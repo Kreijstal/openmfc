@@ -682,18 +682,18 @@ extern "C" CRuntimeClass* MS_ABI impl__GetThisClass_CMFCVisualManager__SAPEAUCRu
 extern "C" CRuntimeClass* MS_ABI impl__GetRuntimeClass_CMFCVisualManager__UEBAPEAUCRuntimeClass__XZ(CMFCVisualManager* pThis) { return CMFCVisualManager::GetThisClass(); }
 // Symbol: ?GetToolbarDisabledTextColor@CMFCVisualManager@@UEAAKXZ
 extern "C" unsigned long MS_ABI impl__GetToolbarDisabledTextColor_CMFCVisualManager__UEAAKXZ(CMFCVisualManager* pThis) {
-    return pThis ? pThis->GetToolbarDisabledTextColor() : ::GetSysColor(COLOR_GRAYTEXT);
+    return pThis ? pThis->CMFCVisualManager::GetToolbarDisabledTextColor() : ::GetSysColor(COLOR_GRAYTEXT);
 }
 // Symbol: ?GetToolbarHighlightColor@CMFCVisualManager@@UEAAKXZ
 extern "C" unsigned long MS_ABI impl__GetToolbarHighlightColor_CMFCVisualManager__UEAAKXZ(CMFCVisualManager* pThis) {
-    return pThis ? pThis->GetToolbarHighlightColor() : ::GetSysColor(COLOR_HIGHLIGHT);
+    return pThis ? pThis->CMFCVisualManager::GetToolbarHighlightColor() : ::GetSysColor(COLOR_HIGHLIGHT);
 }
 // Symbol: ?GetShowAllMenuItemsHeight@CMFCVisualManager@@UEAAHPEAVCDC@@AEBVCSize@@@Z
 extern "C" int MS_ABI impl__GetShowAllMenuItemsHeight_CMFCVisualManager__UEAAHPEAVCDC__AEBVCSize___Z(
     CMFCVisualManager* pThis, CDC* pDC, const CSize* pSize) {
     static const CSize defaultSize(0, 16);
     const CSize& size = pSize != nullptr ? *pSize : defaultSize;
-    return pThis ? pThis->GetShowAllMenuItemsHeight(pDC, size) : (size.cy > 0 ? size.cy : 16);
+    return pThis ? pThis->CMFCVisualManager::GetShowAllMenuItemsHeight(pDC, size) : (size.cy > 0 ? size.cy : 16);
 }
 // Symbol: ?OnDrawButtonBorder@CMFCVisualManager@@UEAAXPEAVCDC@@PEAVCMFCToolBarButton@@VCRect@@W4AFX_BUTTON_STATE@1@@Z
 extern "C" void MS_ABI impl__OnDrawButtonBorder_CMFCVisualManager__UEAAXPEAVCDC__PEAVCMFCToolBarButton__VCRect__W4AFX_BUTTON_STATE_1__Z(

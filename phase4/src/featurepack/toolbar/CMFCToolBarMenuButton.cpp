@@ -238,19 +238,19 @@ extern "C" void MS_ABI impl__Initialize_CMFCToolBarMenuButton__IEAAXXZ(CMFCToolB
 }
 // Symbol: ?CreateFromMenu@CMFCToolBarMenuButton@@UEAAXPEAUHMENU__@@@Z
 extern "C" void MS_ABI impl__CreateFromMenu_CMFCToolBarMenuButton__UEAAXPEAUHMENU_____Z(CMFCToolBarMenuButton* pThis, HMENU hMenu) {
-    if (pThis) pThis->CreateFromMenu(hMenu);
+    if (pThis) pThis->CMFCToolBarMenuButton::CreateFromMenu(hMenu);
 }
 // Symbol: ?CreateMenu@CMFCToolBarMenuButton@@UEBAPEAUHMENU__@@XZ
 extern "C" HMENU MS_ABI impl__CreateMenu_CMFCToolBarMenuButton__UEBAPEAUHMENU____XZ(const CMFCToolBarMenuButton* pThis) {
-    return pThis ? pThis->CreateMenu() : nullptr;
+    return pThis ? pThis->CMFCToolBarMenuButton::CreateMenu() : nullptr;
 }
 // Symbol: ?CopyFrom@CMFCToolBarMenuButton@@UEAAXAEBVCMFCToolBarButton@@@Z
 extern "C" void MS_ABI impl__CopyFrom_CMFCToolBarMenuButton__UEAAXAEBVCMFCToolBarButton___Z(CMFCToolBarMenuButton* pThis, const CMFCToolBarButton* pSrc) {
-    if (pThis && pSrc) pThis->CopyFrom(*pSrc);
+    if (pThis && pSrc) pThis->CMFCToolBarMenuButton::CopyFrom(*pSrc);
 }
 // Symbol: ?CompareWith@CMFCToolBarMenuButton@@UEBAHAEBVCMFCToolBarButton@@@Z
 extern "C" int MS_ABI impl__CompareWith_CMFCToolBarMenuButton__UEBAHAEBVCMFCToolBarButton___Z(const CMFCToolBarMenuButton* pThis, const CMFCToolBarButton* pOther) {
-    return (pThis && pOther) ? pThis->CompareWith(*pOther) : 0;
+    return (pThis && pOther) ? pThis->CMFCToolBarMenuButton::CompareWith(*pOther) : 0;
 }
 IMPLEMENT_SERIAL(CMFCToolBarMenuButton, CMFCToolBarButton, VERSIONABLE_SCHEMA | 1)
 
@@ -619,7 +619,7 @@ SIZE CMFCToolBarMenuButton::OnCalculateSize(CDC* dc, const CSize& defaultSize, B
 extern "C" SIZE* MS_ABI impl__OnCalculateSize_CMFCToolBarMenuButton__UEAA_AUtagSIZE__PEAVCDC__AEBVCSize__H_Z(
     CMFCToolBarMenuButton* button, SIZE* result, CDC* dc, const CSize* defaultSize, BOOL horizontal)
 {
-    if (result) *result = button && defaultSize ? button->OnCalculateSize(dc, *defaultSize, horizontal) : SIZE{};
+    if (result) *result = button && defaultSize ? button->CMFCToolBarMenuButton::OnCalculateSize(dc, *defaultSize, horizontal) : SIZE{};
     return result;
 }
 
@@ -756,7 +756,7 @@ extern "C" void MS_ABI impl__OnDraw_CMFCToolBarMenuButton__UEAAXPEAVCDC__AEBVCRe
     CMFCToolBarMenuButton* button, CDC* dc, const CRect* bounds, CMFCToolBarImages* images,
     BOOL horizontal, BOOL customize, BOOL hot, BOOL drawBorder, BOOL grayDisabled)
 {
-    if (button && bounds) button->OnDraw(dc, *bounds, images, horizontal, customize, hot, drawBorder, grayDisabled);
+    if (button && bounds) button->CMFCToolBarMenuButton::OnDraw(dc, *bounds, images, horizontal, customize, hot, drawBorder, grayDisabled);
 }
 
 // Symbol: ?OnDrawOnCustomizeList@CMFCToolBarMenuButton@@UEAAHPEAVCDC@@AEBVCRect@@H@Z
@@ -797,7 +797,7 @@ BOOL CMFCToolBarMenuButton::OpenPopupMenu(CWnd* parent) {
 extern "C" int MS_ABI impl__OpenPopupMenu_CMFCToolBarMenuButton__UEAAHPEAVCWnd___Z(
     CMFCToolBarMenuButton* button, CWnd* parent)
 {
-    return button ? button->OpenPopupMenu(parent) : FALSE;
+    return button ? button->CMFCToolBarMenuButton::OpenPopupMenu(parent) : FALSE;
 }
 
 // Retail RVA 0x176000 (mfc140u; slot 38 of the retail vftable), fully transcribed:
@@ -1013,5 +1013,5 @@ void CMFCToolBarMenuButton::SetTearOff(UINT id) {
 }
 // Symbol: ?SetTearOff@CMFCToolBarMenuButton@@UEAAXI@Z
 extern "C" void MS_ABI impl__SetTearOff_CMFCToolBarMenuButton__UEAAXI_Z(CMFCToolBarMenuButton* button, UINT id) {
-    if (button) button->SetTearOff(id);
+    if (button) button->CMFCToolBarMenuButton::SetTearOff(id);
 }

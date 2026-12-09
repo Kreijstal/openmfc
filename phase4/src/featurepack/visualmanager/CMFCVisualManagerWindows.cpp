@@ -31,7 +31,7 @@ extern "C" void MS_ABI impl__OnDrawStatusBarProgress_CMFCVisualManagerWindows__U
     CMFCVisualManagerWindows* pThis, CDC* pDC, CMFCStatusBar* pBar,
     CRect rectProgress, int nProgressTotal, int nProgressCurr,
     unsigned long clrBar, unsigned long clrProgressBarDest, unsigned long clrProgressText, int bProgressText) {
-    pThis->OnDrawStatusBarProgress(pDC, pBar, rectProgress, nProgressTotal, nProgressCurr,
+    pThis->CMFCVisualManagerWindows::OnDrawStatusBarProgress(pDC, pBar, rectProgress, nProgressTotal, nProgressCurr,
                                    clrBar, clrProgressBarDest, clrProgressText, bProgressText);
 }
 CMFCVisualManagerWindows::CMFCVisualManagerWindows() {

@@ -124,7 +124,7 @@ extern "C" unsigned long long MS_ABI impl__GetPosition_CStdioFile__UEBA_KXZ(cons
 // Symbol: ?ReadString@CStdioFile@@UEAAHAEAV?$CStringT@_WV?$StrTraitMFC_DLL@_WV?$ChTraitsCRT@_W@ATL@@@@@ATL@@@Z
 extern "C" int MS_ABI impl__ReadString_CStdioFile__UEAAHAEAV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL___Z(
     CStdioFile* pThis, CString& rString) {
-    return pThis ? pThis->ReadString(rString) : 0;
+    return pThis ? pThis->CStdioFile::ReadString(rString) : 0;
 }
 // Symbol: ?LockRange@CStdioFile@@UEAAX_K0@Z
 extern "C" void MS_ABI impl__LockRange_CStdioFile__UEAAX_K0_Z(CStdioFile* pThis, unsigned long long dwPos, unsigned long long dwCount) {

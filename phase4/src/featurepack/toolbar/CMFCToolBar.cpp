@@ -3796,12 +3796,12 @@ extern "C" int MS_ABI impl__CanBeRestored_CMFCToolBar__UEBAHXZ(const CMFCToolBar
 extern "C" int MS_ABI impl__LoadToolBar_CMFCToolBar__UEAAHIIIHIII_Z(
     CMFCToolBar* pThis, unsigned int p0, unsigned int p1, unsigned int p2,
     int p3, unsigned int p4, unsigned int p5, unsigned int p6) {
-    return (int)pThis->LoadToolBar(p0, p1, p2, p3, p4, p5, p6);
+    return (int)pThis->CMFCToolBar::LoadToolBar(p0, p1, p2, p3, p4, p5, p6);
 }
 // Symbol: ?SetButtons@CMFCToolBar@@UEAAHPEBIHH@Z
 extern "C" int MS_ABI impl__SetButtons_CMFCToolBar__UEAAHPEBIHH_Z(
     CMFCToolBar* pThis, const unsigned int* p0, int p1, int p2) {
-    return (int)pThis->SetButtons(p0, p1, p2);
+    return (int)pThis->CMFCToolBar::SetButtons(p0, p1, p2);
 }
 // Symbol: ?SetSizes@CMFCToolBar@@SAXUtagSIZE@@0@Z
 extern "C" void MS_ABI impl__SetSizes_CMFCToolBar__SAXUtagSIZE__0_Z(SIZE p0, SIZE p1) {
@@ -3809,11 +3809,11 @@ extern "C" void MS_ABI impl__SetSizes_CMFCToolBar__SAXUtagSIZE__0_Z(SIZE p0, SIZ
 }
 // Symbol: ?EnableDocking@CMFCToolBar@@UEAAXK@Z
 extern "C" void MS_ABI impl__EnableDocking_CMFCToolBar__UEAAXK_Z(CMFCToolBar* pThis, unsigned long p0) {
-    pThis->EnableDocking(p0);
+    pThis->CMFCToolBar::EnableDocking(p0);
 }
 // Symbol: ?AdjustLayout@CMFCToolBar@@UEAAXXZ
 extern "C" void MS_ABI impl__AdjustLayout_CMFCToolBar__UEAAXXZ(CMFCToolBar* pThis) {
-    pThis->AdjustLayout();
+    pThis->CMFCToolBar::AdjustLayout();
 }
 // Symbol: ?AdjustSize@CMFCToolBar@@QEAAXXZ
 extern "C" void MS_ABI impl__AdjustSize_CMFCToolBar__QEAAXXZ(CMFCToolBar* pThis) {
@@ -5083,7 +5083,7 @@ void CMFCToolBar::DoPaint(CDC* dc) {
 
 // Symbol: ?DoPaint@CMFCToolBar@@MEAAXPEAVCDC@@@Z
 extern "C" void MS_ABI impl__DoPaint_CMFCToolBar__MEAAXPEAVCDC___Z(CMFCToolBar* toolbar, CDC* dc) {
-    if (toolbar) toolbar->DoPaint(dc);
+    if (toolbar) toolbar->CMFCToolBar::DoPaint(dc);
 }
 
 // Symbol: ?DrawButton@CMFCToolBar@@MEAAHPEAVCDC@@PEAVCMFCToolBarButton@@PEAVCMFCToolBarImages@@HH@Z

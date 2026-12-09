@@ -167,11 +167,11 @@ extern "C" void* MS_ABI impl___0CRichEditDoc__IEAA_XZ() {
 }
 // Symbol: ?GetInPlaceActiveItem@CRichEditDoc@@UEAAPEAVCOleClientItem@@PEAVCWnd@@@Z
 extern "C" void* MS_ABI impl__GetInPlaceActiveItem_CRichEditDoc__UEAAPEAVCOleClientItem__PEAVCWnd___Z(CRichEditDoc* pThis, CWnd* pWnd) {
-    return pThis ? pThis->GetInPlaceActiveItem(pWnd) : nullptr;
+    return pThis ? pThis->CRichEditDoc::GetInPlaceActiveItem(pWnd) : nullptr;
 }
 // Symbol: ?GetPrimarySelectedItem@CRichEditDoc@@UEAAPEAVCOleClientItem@@PEAVCView@@@Z
 extern "C" void* MS_ABI impl__GetPrimarySelectedItem_CRichEditDoc__UEAAPEAVCOleClientItem__PEAVCView___Z(CRichEditDoc* pThis, CView* pView) {
-    return pThis ? pThis->GetPrimarySelectedItem(pView) : nullptr;
+    return pThis ? pThis->CRichEditDoc::GetPrimarySelectedItem(pView) : nullptr;
 }
 // Symbol: ?LookupItem@CRichEditDoc@@QEBAPEAVCRichEditCntrItem@@PEAUIOleObject@@@Z
 extern "C" void* MS_ABI impl__LookupItem_CRichEditDoc__QEBAPEAVCRichEditCntrItem__PEAUIOleObject___Z(CRichEditDoc* pThis, IOleObject* pOleObject) {
@@ -321,7 +321,7 @@ extern "C" void MS_ABI impl__DeleteUnmarkedItems_CRichEditDoc__IEBAXXZ(const CRi
 // Symbol: ?GetStartPosition@CRichEditDoc@@UEBAPEAU__POSITION@@XZ
 extern "C" void* MS_ABI impl__GetStartPosition_CRichEditDoc__UEBAPEAU__POSITION__XZ(const CRichEditDoc* pThis) {
     if (!pThis) return nullptr;
-    return reinterpret_cast<void*>(pThis->GetStartPosition());   // COleDocument::GetStartPosition
+    return reinterpret_cast<void*>(pThis->CRichEditDoc::GetStartPosition());   // COleDocument::GetStartPosition
 }
 
 // CRichEditDoc::GetView() const -- mfc140u 0x286c30:

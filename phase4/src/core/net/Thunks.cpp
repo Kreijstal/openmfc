@@ -1191,7 +1191,7 @@ extern "C" void MS_ABI impl___1CSocketFile__UEAA_XZ(void* pThis) {
 // Symbol: ?Accept@CSocket@@UEAAHAEAVCAsyncSocket@@PEAUsockaddr@@PEAH@Z
 // CSocket::Accept
 extern "C" int MS_ABI impl__Accept_CSocket__UEAAHAEAVCAsyncSocket__PEAUsockaddr__PEAH_Z(CSocket* pThis, CAsyncSocket* p0, sockaddr* p1, int* p2) {
-    return (int)pThis->Accept((*p0), p1, p2);
+    return (int)pThis->CSocket::Accept((*p0), p1, p2);
 }
 // Symbol: ?AsyncSelect@CAsyncSocket@@QEAAHJ@Z
 // CAsyncSocket::AsyncSelect
@@ -1221,22 +1221,22 @@ extern "C" void MS_ABI impl__CancelBlockingCall_CSocket__QEAAXXZ(CSocket* pThis)
 // Symbol: ?Close@CAsyncSocket@@UEAAXXZ
 // CAsyncSocket::Close
 extern "C" void MS_ABI impl__Close_CAsyncSocket__UEAAXXZ(CAsyncSocket* pThis) {
-    pThis->Close();
+    pThis->CAsyncSocket::Close();
 }
 // Symbol: ?Close@CInternetSession@@UEAAXXZ
 // CInternetSession::Close
 extern "C" void MS_ABI impl__Close_CInternetSession__UEAAXXZ(CInternetSession* pThis) {
-    pThis->Close();
+    pThis->CInternetSession::Close();
 }
 // Symbol: ?Close@CSocket@@UEAAXXZ
 // CSocket::Close
 extern "C" void MS_ABI impl__Close_CSocket__UEAAXXZ(CSocket* pThis) {
-    pThis->Close();
+    pThis->CSocket::Close();
 }
 // Symbol: ?Close@CSocketFile@@UEAAXXZ
 // CSocketFile::Close
 extern "C" void MS_ABI impl__Close_CSocketFile__UEAAXXZ(CSocketFile* pThis) {
-    pThis->Close();
+    pThis->CSocketFile::Close();
 }
 // Symbol: ?Command@CFtpConnection@@QEAAPEAVCInternetFile@@PEB_WW4CmdResponseType@1@K_K@Z
 // CFtpConnection::Command
@@ -1251,7 +1251,7 @@ extern "C" int MS_ABI impl__Connect_CAsyncSocket__QEAAHPEB_WI_Z(CAsyncSocket* pT
 // Symbol: ?ConnectHelper@CAsyncSocket@@MEAAHPEBUsockaddr@@H@Z
 // CAsyncSocket::ConnectHelper
 extern "C" int MS_ABI impl__ConnectHelper_CAsyncSocket__MEAAHPEBUsockaddr__H_Z(CAsyncSocket* pThis, const sockaddr* p0, int p1) {
-    return (int)pThis->ConnectHelper(p0, p1);
+    return (int)pThis->CAsyncSocket::ConnectHelper(p0, p1);
 }
 // Symbol: ?Create@CAsyncSocket@@QEAAHIHJPEB_W@Z
 // CAsyncSocket::Create
@@ -1301,7 +1301,7 @@ extern "C" int MS_ABI impl__EndRequest_CHttpFile__QEAAHKPEAU_INTERNET_BUFFERSW__
 // Symbol: ?FindFile@CFtpFileFind@@UEAAHPEB_WK@Z
 // CFtpFileFind::FindFile
 extern "C" int MS_ABI impl__FindFile_CFtpFileFind__UEAAHPEB_WK_Z(CFtpFileFind* pThis, const wchar_t* p0, unsigned long p1) {
-    return (int)pThis->FindFile(p0, p1);
+    return (int)pThis->CFtpFileFind::FindFile(p0, p1);
 }
 // Symbol: ?GetFile@CFtpConnection@@QEAAHPEB_W0HKK_K@Z
 // CFtpConnection::GetFile
@@ -1331,7 +1331,7 @@ extern "C" CHttpConnection* MS_ABI impl__GetHttpConnection_CInternetSession__QEA
 // Symbol: ?GetLength@CInternetFile@@UEBA_KXZ
 // CInternetFile::GetLength
 extern "C" unsigned __int64 MS_ABI impl__GetLength_CInternetFile__UEBA_KXZ(const CInternetFile* pThis) {
-    return (unsigned __int64)pThis->GetLength();
+    return (unsigned __int64)pThis->CInternetFile::GetLength();
 }
 // Symbol: ?OpenFile@CFtpConnection@@QEAAPEAVCInternetFile@@PEB_WKK_K@Z
 // CFtpConnection::OpenFile
@@ -1366,22 +1366,22 @@ extern "C" int MS_ABI impl__QueryOption_CInternetSession__QEBAHKPEAXPEAK_Z(const
 // Symbol: ?Read@CInternetFile@@UEAAIPEAXI@Z
 // CInternetFile::Read
 extern "C" unsigned int MS_ABI impl__Read_CInternetFile__UEAAIPEAXI_Z(CInternetFile* pThis, void* p0, unsigned int p1) {
-    return (unsigned int)pThis->Read(p0, p1);
+    return (unsigned int)pThis->CInternetFile::Read(p0, p1);
 }
 // Symbol: ?Read@CSocketFile@@UEAAIPEAXI@Z
 // CSocketFile::Read
 extern "C" unsigned int MS_ABI impl__Read_CSocketFile__UEAAIPEAXI_Z(CSocketFile* pThis, void* p0, unsigned int p1) {
-    return (unsigned int)pThis->Read(p0, p1);
+    return (unsigned int)pThis->CSocketFile::Read(p0, p1);
 }
 // Symbol: ?Receive@CAsyncSocket@@UEAAHPEAXHH@Z
 // CAsyncSocket::Receive
 extern "C" int MS_ABI impl__Receive_CAsyncSocket__UEAAHPEAXHH_Z(CAsyncSocket* pThis, void* p0, int p1, int p2) {
-    return (int)pThis->Receive(p0, p1, p2);
+    return (int)pThis->CAsyncSocket::Receive(p0, p1, p2);
 }
 // Symbol: ?Receive@CSocket@@UEAAHPEAXHH@Z
 // CSocket::Receive
 extern "C" int MS_ABI impl__Receive_CSocket__UEAAHPEAXHH_Z(CSocket* pThis, void* p0, int p1, int p2) {
-    return (int)pThis->Receive(p0, p1, p2);
+    return (int)pThis->CSocket::Receive(p0, p1, p2);
 }
 // Symbol: ?Remove@CFtpConnection@@QEAAHPEB_W@Z
 // CFtpConnection::Remove
@@ -1396,22 +1396,22 @@ extern "C" int MS_ABI impl__Rename_CFtpConnection__QEAAHPEB_W0_Z(CFtpConnection*
 // Symbol: ?Seek@CInternetFile@@UEAA_K_JI@Z
 // CInternetFile::Seek
 extern "C" unsigned __int64 MS_ABI impl__Seek_CInternetFile__UEAA_K_JI_Z(CInternetFile* pThis, __int64 p0, unsigned int p1) {
-    return (unsigned __int64)pThis->Seek(p0, p1);
+    return (unsigned __int64)pThis->CInternetFile::Seek(p0, p1);
 }
 // Symbol: ?Seek@CSocketFile@@UEAA_K_JI@Z
 // CSocketFile::Seek
 extern "C" unsigned __int64 MS_ABI impl__Seek_CSocketFile__UEAA_K_JI_Z(CSocketFile* pThis, __int64 p0, unsigned int p1) {
-    return (unsigned __int64)pThis->Seek(p0, p1);
+    return (unsigned __int64)pThis->CSocketFile::Seek(p0, p1);
 }
 // Symbol: ?Send@CAsyncSocket@@UEAAHPEBXHH@Z
 // CAsyncSocket::Send
 extern "C" int MS_ABI impl__Send_CAsyncSocket__UEAAHPEBXHH_Z(CAsyncSocket* pThis, const void* p0, int p1, int p2) {
-    return (int)pThis->Send(p0, p1, p2);
+    return (int)pThis->CAsyncSocket::Send(p0, p1, p2);
 }
 // Symbol: ?Send@CSocket@@UEAAHPEBXHH@Z
 // CSocket::Send
 extern "C" int MS_ABI impl__Send_CSocket__UEAAHPEBXHH_Z(CSocket* pThis, const void* p0, int p1, int p2) {
-    return (int)pThis->Send(p0, p1, p2);
+    return (int)pThis->CSocket::Send(p0, p1, p2);
 }
 // Symbol: ?SendRequest@CHttpFile@@QEAAHPEB_WKPEAXK@Z
 // CHttpFile::SendRequest
@@ -1446,5 +1446,5 @@ extern "C" int MS_ABI impl__SetWriteBufferSize_CInternetFile__QEAAHI_Z(CInternet
 // Symbol: ?Write@CSocketFile@@UEAAXPEBXI@Z
 // CSocketFile::Write
 extern "C" void MS_ABI impl__Write_CSocketFile__UEAAXPEBXI_Z(CSocketFile* pThis, const void* p0, unsigned int p1) {
-    pThis->Write(p0, p1);
+    pThis->CSocketFile::Write(p0, p1);
 }

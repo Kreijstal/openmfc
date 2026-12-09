@@ -21,23 +21,23 @@ extern "C" void MS_ABI impl__PreSubclassWindow_CDragListBox__UEAAXXZ(CDragListBo
 }
 // Symbol: ?BeginDrag@CDragListBox@@UEAAHVCPoint@@@Z
 extern "C" int MS_ABI impl__BeginDrag_CDragListBox__UEAAHVCPoint___Z(CDragListBox* pThis, CPoint pt) {
-    return pThis ? pThis->BeginDrag(pt) : FALSE;
+    return pThis ? pThis->CDragListBox::BeginDrag(pt) : FALSE;
 }
 // Symbol: ?CancelDrag@CDragListBox@@UEAAXVCPoint@@@Z
 extern "C" void MS_ABI impl__CancelDrag_CDragListBox__UEAAXVCPoint___Z(CDragListBox* pThis, CPoint pt) {
-    if (pThis) pThis->CancelDrag(pt);
+    if (pThis) pThis->CDragListBox::CancelDrag(pt);
 }
 // Symbol: ?Dragging@CDragListBox@@UEAAIVCPoint@@@Z
 extern "C" unsigned int MS_ABI impl__Dragging_CDragListBox__UEAAIVCPoint___Z(CDragListBox* pThis, CPoint pt) {
-    return pThis ? pThis->Dragging(pt) : (unsigned int)LB_ERR;
+    return pThis ? pThis->CDragListBox::Dragging(pt) : (unsigned int)LB_ERR;
 }
 // Symbol: ?Dropped@CDragListBox@@UEAAXHVCPoint@@@Z
 extern "C" void MS_ABI impl__Dropped_CDragListBox__UEAAXHVCPoint___Z(CDragListBox* pThis, int nSrcIndex, CPoint pt) {
-    if (pThis) pThis->Dropped(nSrcIndex, pt);
+    if (pThis) pThis->CDragListBox::Dropped(nSrcIndex, pt);
 }
 // Symbol: ?DrawInsert@CDragListBox@@UEAAXH@Z
 extern "C" void MS_ABI impl__DrawInsert_CDragListBox__UEAAXH_Z(CDragListBox* pThis, int nItem) {
-    if (pThis) pThis->DrawInsert(nItem);
+    if (pThis) pThis->CDragListBox::DrawInsert(nItem);
 }
 // Symbol: ?DrawSingle@CDragListBox@@QEAAXH@Z
 extern "C" void MS_ABI impl__DrawSingle_CDragListBox__QEAAXH_Z(CDragListBox* pThis, int nItem) {

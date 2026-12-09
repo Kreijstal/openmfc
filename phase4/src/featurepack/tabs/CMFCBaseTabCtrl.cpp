@@ -521,7 +521,7 @@ extern "C" void MS_ABI impl__AddTab_CMFCBaseTabCtrl__UEAAXPEAVCWnd__PEB_WIH_Z(
     unsigned int uiImageId, int bDetachable)
 {
     if (!pThis) return;
-    pThis->AddTab(pTabWnd, lpszTabLabel, uiImageId, bDetachable ? TRUE : FALSE);
+    pThis->CMFCBaseTabCtrl::AddTab(pTabWnd, lpszTabLabel, uiImageId, bDetachable ? TRUE : FALSE);
 }
 extern "C" CBasePane* MS_ABI impl__FindPaneByID_CDockingManager__UEAAPEAVCBasePane__IH_Z(
     CDockingManager*, UINT, int);
@@ -622,7 +622,7 @@ extern "C" void MS_ABI impl__CleanUp_CMFCBaseTabCtrl__UEAAXXZ(
 // Symbol: ?ClearImageList@CMFCBaseTabCtrl@@UEAAXXZ
 extern "C" void MS_ABI impl__ClearImageList_CMFCBaseTabCtrl__UEAAXXZ(CMFCBaseTabCtrl* pThis)
 {
-    if (pThis) pThis->ClearImageList();
+    if (pThis) pThis->CMFCBaseTabCtrl::ClearImageList();
 }
 // Retail (0x1800192b0): resolves the parent frame (+0x288) and, when the tab
 // control class or state requires it, allocates the wrapper window (0x500),
@@ -929,7 +929,7 @@ extern "C" int MS_ABI impl__GetTabFullWidth_CMFCBaseTabCtrl__UEBAHH_Z(
 extern "C" HICON MS_ABI impl__GetTabHicon_CMFCBaseTabCtrl__UEBAPEAUHICON____H_Z(
     const CMFCBaseTabCtrl* pThis, int index)
 {
-    return pThis ? pThis->GetTabHicon(index) : nullptr;
+    return pThis ? pThis->CMFCBaseTabCtrl::GetTabHicon(index) : nullptr;
 }
 // Retail (0x180016860): bounds-checks and returns the ID stored at +0x3c of
 // the tab record; out of bounds returns -1. The per-tab record is unmodeled;
@@ -1035,7 +1035,7 @@ extern "C" int MS_ABI impl__GetVisibleTabsNum_CMFCBaseTabCtrl__UEBAHXZ(
 // Symbol: ?HasImage@CMFCBaseTabCtrl@@UEBAHH@Z
 extern "C" int MS_ABI impl__HasImage_CMFCBaseTabCtrl__UEBAHH_Z(const CMFCBaseTabCtrl* pThis, int index)
 {
-    return pThis && pThis->HasImage(index);
+    return pThis && pThis->CMFCBaseTabCtrl::HasImage(index);
 }
 // Retail (0x180019ea0): early-returns when the +0x1f4 flag already equals
 // bHide; otherwise stores it and, when m_hWnd is valid, triggers the
@@ -1045,7 +1045,7 @@ extern "C" int MS_ABI impl__HasImage_CMFCBaseTabCtrl__UEBAHH_Z(const CMFCBaseTab
 extern "C" void MS_ABI impl__HideSingleTab_CMFCBaseTabCtrl__UEAAXH_Z(
     CMFCBaseTabCtrl* pThis, int bHide)
 {
-    if (pThis) pThis->HideSingleTab(bHide);
+    if (pThis) pThis->CMFCBaseTabCtrl::HideSingleTab(bHide);
 }
 // Symbol: ?InitAutoColors@CMFCBaseTabCtrl@@MEAAXXZ
 extern "C" void MS_ABI impl__InitAutoColors_CMFCBaseTabCtrl__MEAAXXZ(CMFCBaseTabCtrl* pThis)
@@ -1085,7 +1085,7 @@ extern "C" void MS_ABI impl__InsertTab_CMFCBaseTabCtrl__UEAAXPEAVCWnd__PEB_WHIH_
     CMFCBaseTabCtrl* pThis, CWnd* window, const wchar_t* label,
     int index, UINT image, int detachable)
 {
-    if (pThis) pThis->InsertTab(window, label, index, image, detachable);
+    if (pThis) pThis->CMFCBaseTabCtrl::InsertTab(window, label, index, image, detachable);
 }
 // Retail (0x180018270): returns immediately for iTab < 0, otherwise runs the
 // vslot-0x380 GetTabRect(iTab, &rect) virtual and, on a hit, CWnd::
@@ -1123,13 +1123,13 @@ extern "C" int MS_ABI impl__IsColored_CMFCBaseTabCtrl__UEBAHXZ(
 // Symbol: ?SetTabIcon@CMFCBaseTabCtrl@@UEAAHHI@Z
 extern "C" int MS_ABI impl__SetTabIcon_CMFCBaseTabCtrl__UEAAHHI_Z(CMFCBaseTabCtrl* pThis, int index, UINT icon)
 {
-    return pThis && pThis->SetTabIcon(index, icon);
+    return pThis && pThis->CMFCBaseTabCtrl::SetTabIcon(index, icon);
 }
 // Symbol: ?SetTabIconOnly@CMFCBaseTabCtrl@@UEAAHHHH@Z
 extern "C" int MS_ABI impl__SetTabIconOnly_CMFCBaseTabCtrl__UEAAHHHH_Z(
     CMFCBaseTabCtrl* pThis, int index, BOOL iconOnly, BOOL tooltipAlways)
 {
-    return pThis && pThis->SetTabIconOnly(index, iconOnly, tooltipAlways);
+    return pThis && pThis->CMFCBaseTabCtrl::SetTabIconOnly(index, iconOnly, tooltipAlways);
 }
 // Symbol: ?SetTabLabel@CMFCBaseTabCtrl@@UEAAHHAEBV?$CStringT@_WV?$StrTraitMFC_DLL@_WV?$ChTraitsCRT@_W@ATL@@@@@ATL@@@Z
 extern "C" int MS_ABI
@@ -1166,7 +1166,7 @@ extern "C" int MS_ABI impl__ShowTab_CMFCBaseTabCtrl__UEAAHHHHH_Z(
     CMFCBaseTabCtrl* pThis, int iTab, int bShow, int bDontShowActive,
     int bChangeActiveTab)
 {
-    return pThis && pThis->ShowTab(iTab, bShow, bDontShowActive, bChangeActiveTab);
+    return pThis && pThis->CMFCBaseTabCtrl::ShowTab(iTab, bShow, bDontShowActive, bChangeActiveTab);
 }
 // Symbol: ?StartRenameTab@CMFCBaseTabCtrl@@UEAAHH@Z
 extern "C" int MS_ABI impl__StartRenameTab_CMFCBaseTabCtrl__UEAAHH_Z(CMFCBaseTabCtrl* pThis, int index)
@@ -1177,7 +1177,7 @@ extern "C" int MS_ABI impl__StartRenameTab_CMFCBaseTabCtrl__UEAAHH_Z(CMFCBaseTab
 extern "C" void MS_ABI impl__SwapTabs_CMFCBaseTabCtrl__UEAAXHH_Z(
     CMFCBaseTabCtrl* pThis, int first, int second)
 {
-    if (pThis) pThis->SwapTabs(first, second);
+    if (pThis) pThis->CMFCBaseTabCtrl::SwapTabs(first, second);
 }
 // Retail (0x18001b050): rejects a non-VT_I4 child id with E_INVALIDARG,
 // otherwise walks the visible tabs (record +0x48 flag set, +0x20 rect
@@ -1447,7 +1447,7 @@ extern "C" long MS_ABI impl__get_accValue_CMFCBaseTabCtrl__MEAAJUtagVARIANT__PEA
 // Symbol: ?IsTabIconOnly@CMFCBaseTabCtrl@@UEBAHH@Z
 extern "C" int MS_ABI impl__IsTabIconOnly_CMFCBaseTabCtrl__UEBAHH_Z(const CMFCBaseTabCtrl* pThis, int index)
 {
-    return pThis && pThis->IsTabIconOnly(index);
+    return pThis && pThis->CMFCBaseTabCtrl::IsTabIconOnly(index);
 }
 // Retail (0x180017000): identical shape to IsTabIconOnly but returns the
 // per-tab "visible" flag at +0x48.
@@ -1462,7 +1462,7 @@ extern "C" int MS_ABI impl__IsTabVisible_CMFCBaseTabCtrl__UEBAHH_Z(
 extern "C" void MS_ABI impl__MoveTab_CMFCBaseTabCtrl__UEAAXHH_Z(
     CMFCBaseTabCtrl* pThis, int from, int to)
 {
-    if (pThis) pThis->MoveTab(from, to);
+    if (pThis) pThis->CMFCBaseTabCtrl::MoveTab(from, to);
 }
 // Symbol: ?OnCancelMode@CMFCBaseTabCtrl@@IEAAXXZ
 extern "C" void MS_ABI impl__OnCancelMode_CMFCBaseTabCtrl__IEAAXXZ(CMFCBaseTabCtrl* pThis)
@@ -1720,12 +1720,12 @@ extern "C" int MS_ABI impl__SetACCData_CMFCBaseTabCtrl__MEAAHPEAVCMFCTabInfo__AE
 // Symbol: ?SetActiveTabColor@CMFCBaseTabCtrl@@UEAAXK@Z
 extern "C" void MS_ABI impl__SetActiveTabColor_CMFCBaseTabCtrl__UEAAXK_Z(CMFCBaseTabCtrl* pThis, COLORREF color)
 {
-    if (pThis) pThis->SetActiveTabColor(color);
+    if (pThis) pThis->CMFCBaseTabCtrl::SetActiveTabColor(color);
 }
 // Symbol: ?SetActiveTabTextColor@CMFCBaseTabCtrl@@UEAAXK@Z
 extern "C" void MS_ABI impl__SetActiveTabTextColor_CMFCBaseTabCtrl__UEAAXK_Z(CMFCBaseTabCtrl* pThis, COLORREF color)
 {
-    if (pThis) pThis->SetActiveTabTextColor(color);
+    if (pThis) pThis->CMFCBaseTabCtrl::SetActiveTabTextColor(color);
 }
 // Symbol: ?SetAutoColors@CMFCBaseTabCtrl@@QEAAXAEBV?$CArray@KK@@@Z
 extern "C" void MS_ABI impl__SetAutoColors_CMFCBaseTabCtrl__QEAAXAEBV__CArray_KK___Z(
@@ -1759,13 +1759,13 @@ extern "C" void MS_ABI impl__SetDrawNoPrefix_CMFCBaseTabCtrl__QEAAXHH_Z(
 extern "C" int MS_ABI impl__SetImageList_CMFCBaseTabCtrl__UEAAHIHK_Z(
     CMFCBaseTabCtrl* pThis, UINT resource, int width, COLORREF transparent)
 {
-    return pThis && pThis->SetImageList(resource, width, transparent);
+    return pThis && pThis->CMFCBaseTabCtrl::SetImageList(resource, width, transparent);
 }
 // Symbol: ?SetImageList@CMFCBaseTabCtrl@@UEAAHPEAU_IMAGELIST@@@Z
 extern "C" int MS_ABI impl__SetImageList_CMFCBaseTabCtrl__UEAAHPEAU_IMAGELIST___Z(
     CMFCBaseTabCtrl* pThis, HIMAGELIST images)
 {
-    return pThis && pThis->SetImageList(images);
+    return pThis && pThis->CMFCBaseTabCtrl::SetImageList(images);
 }
 // Retail (0x18001a6a0): stores the location enum at +0xf8, runs the vslot-0x318
 // relayout and posts a registered message (0x185) to the window. The +0xf8
@@ -1774,7 +1774,7 @@ extern "C" int MS_ABI impl__SetImageList_CMFCBaseTabCtrl__UEAAHPEAU_IMAGELIST___
 extern "C" void MS_ABI impl__SetLocation_CMFCBaseTabCtrl__UEAAXW4Location_1__Z(
     CMFCBaseTabCtrl* pThis, int location)
 {
-    if (pThis) pThis->SetLocation(location);
+    if (pThis) pThis->CMFCBaseTabCtrl::SetLocation(location);
 }
 // Retail (0x180019a50): bounds-checks `0 <= iTab < tabs count (+0x150)` and
 // stores the color at +0x44 of the tab record; returns 1 when applied, 0 when
@@ -1792,7 +1792,7 @@ extern "C" int MS_ABI impl__SetTabBkColor_CMFCBaseTabCtrl__UEAAHHK_Z(
 extern "C" int MS_ABI impl__SetTabHicon_CMFCBaseTabCtrl__UEAAHHPEAUHICON_____Z(
     CMFCBaseTabCtrl* pThis, int index, HICON icon)
 {
-    return pThis && pThis->SetTabHicon(index, icon);
+    return pThis && pThis->CMFCBaseTabCtrl::SetTabHicon(index, icon);
 }
 static_assert(sizeof(CMFCBaseTabCtrl) == 0x3c0);
 

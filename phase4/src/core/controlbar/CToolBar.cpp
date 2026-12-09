@@ -601,7 +601,7 @@ extern "C" long MS_ABI impl__get_accName_CToolBar__UEAAJUtagVARIANT__PEAPEA_W_Z(
 }
 // Symbol: ?GetRuntimeClass@CToolBar@@UEBAPEAUCRuntimeClass@@XZ
 extern "C" CRuntimeClass* MS_ABI impl__GetRuntimeClass_CToolBar__UEBAPEAUCRuntimeClass__XZ(const CToolBar* pThis) {
-    return pThis ? pThis->GetRuntimeClass() : CToolBar::GetThisClass();
+    return pThis ? pThis->CToolBar::GetRuntimeClass() : CToolBar::GetThisClass();
 }
 // Symbol: ?GetThisClass@CToolBar@@SAPEAUCRuntimeClass@@XZ
 extern "C" CRuntimeClass* MS_ABI impl__GetThisClass_CToolBar__SAPEAUCRuntimeClass__XZ() {

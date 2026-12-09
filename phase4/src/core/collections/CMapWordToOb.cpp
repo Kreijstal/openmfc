@@ -44,4 +44,4 @@ extern "C" void MS_ABI impl__RemoveAll_CMapWordToOb__QEAAXXZ(CMapWordToOb* pThis
 // Symbol: ?RemoveKey@CMapWordToOb@@QEAAHG@Z
 extern "C" int MS_ABI impl__RemoveKey_CMapWordToOb__QEAAHG_Z(CMapWordToOb* pThis, unsigned short key) { return (pThis && pThis->RemoveKey(key)) ? 1 : 0; }
 // Symbol: ?Serialize@CMapWordToOb@@UEAAXAEAVCArchive@@@Z
-extern "C" void MS_ABI impl__Serialize_CMapWordToOb__UEAAXAEAVCArchive___Z(CMapWordToOb* pThis, CArchive& ar) { if (pThis) pThis->Serialize(ar); }
+extern "C" void MS_ABI impl__Serialize_CMapWordToOb__UEAAXAEAVCArchive___Z(CMapWordToOb* pThis, CArchive& ar) { if (pThis) pThis->CMapWordToOb::Serialize(ar); }

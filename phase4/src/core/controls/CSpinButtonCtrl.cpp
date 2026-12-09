@@ -19,7 +19,7 @@ extern "C" CRuntimeClass* MS_ABI impl__GetThisClass_CSpinButtonCtrl__SAPEAUCRunt
 extern "C" int MS_ABI impl__CreateEx_CSpinButtonCtrl__UEAAHKKAEBUtagRECT__PEAVCWnd__I_Z(
     CSpinButtonCtrl* pThis, DWORD dwExStyle, DWORD dwStyle, const RECT* pRect, CWnd* pParentWnd, UINT nID) {
     if (!pThis || !pRect) return FALSE;
-    return pThis->CreateEx(dwExStyle, L"msctls_updown32", L"", dwStyle, pRect->left, pRect->top,
+    return pThis->CSpinButtonCtrl::CreateEx(dwExStyle, L"msctls_updown32", L"", dwStyle, pRect->left, pRect->top,
                            pRect->right - pRect->left, pRect->bottom - pRect->top,
                            pParentWnd ? pParentWnd->GetSafeHwnd() : nullptr, (HMENU)(uintptr_t)nID, nullptr);
 }

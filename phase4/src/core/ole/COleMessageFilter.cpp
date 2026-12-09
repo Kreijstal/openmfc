@@ -17,7 +17,7 @@ extern "C" unsigned long MS_ABI impl__HandleInComingCall_XMessageFilter_COleMess
 // Ordinal: 8006
 extern "C" int MS_ABI impl__IsSignificantMessage_COleMessageFilter__UEAAHPEAUtagMSG___Z(
     COleMessageFilter* pThis, tagMSG* pMsg) {
-    return (int)pThis->IsSignificantMessage(pMsg);
+    return (int)pThis->COleMessageFilter::IsSignificantMessage(pMsg);
 }
 // Symbol: ?MessagePending@XMessageFilter@COleMessageFilter@@UEAAKPEAUHTASK__@@KK@Z
 // Ordinal: 8450
@@ -30,7 +30,7 @@ extern "C" unsigned long MS_ABI impl__MessagePending_XMessageFilter_COleMessageF
 // Ordinal: 10692
 extern "C" int MS_ABI impl__OnNotRespondingDialog_COleMessageFilter__UEAAHPEAUHTASK_____Z(
     COleMessageFilter* pThis, HTASK__* hTaskBusy) {
-    return (int)pThis->OnNotRespondingDialog(hTaskBusy);
+    return (int)pThis->COleMessageFilter::OnNotRespondingDialog(hTaskBusy);
 }
 // Symbol: ?RetryRejectedCall@XMessageFilter@COleMessageFilter@@UEAAKPEAUHTASK__@@KK@Z
 // Ordinal: 12562

@@ -1166,12 +1166,12 @@ extern "C" void MS_ABI impl___1CPaneFrameWnd__UEAA_XZ(void* pThis) {
 // Symbol: ?CanAutoHide@CDockablePane@@UEBAHXZ
 // CDockablePane::CanAutoHide
 extern "C" int MS_ABI impl__CanAutoHide_CDockablePane__UEBAHXZ(const CDockablePane* pThis) {
-    return (int)pThis->CanAutoHide();
+    return (int)pThis->CDockablePane::CanAutoHide();
 }
 // Symbol: ?CanFloat@CBasePane@@UEBAHXZ
 // CBasePane::CanFloat
 extern "C" int MS_ABI impl__CanFloat_CBasePane__UEBAHXZ(const CBasePane* pThis) {
-    return (int)pThis->CanFloat();
+    return (int)pThis->CBasePane::CanFloat();
 }
 // Symbol: ?DockPane@CDockingManager@@QEAAXPEAVCBasePane@@IPEBUtagRECT@@@Z
 // CDockingManager::DockPane
@@ -1191,21 +1191,21 @@ extern "C" int MS_ABI impl__EnableDocking_CDockingManager__QEAAHK_Z(CDockingMana
 // Symbol: ?RecalcLayout@CPane@@UEAAXXZ
 // CPane::RecalcLayout
 extern "C" void MS_ABI impl__RecalcLayout_CPane__UEAAXXZ(CPane* pThis) {
-    pThis->RecalcLayout();
+    pThis->CPane::RecalcLayout();
 }
 // Symbol: ?SetAutoHideMode@CDockablePane@@UEAAPEAVCMFCAutoHideBar@@HKPEAV2@H@Z
 // CDockablePane::SetAutoHideMode
 extern "C" CMFCAutoHideBar* MS_ABI impl__SetAutoHideMode_CDockablePane__UEAAPEAVCMFCAutoHideBar__HKPEAV2_H_Z(
     CDockablePane* pane, BOOL mode, DWORD alignment, CMFCAutoHideBar* bar, BOOL useTimer) {
-    return pane ? pane->SetAutoHideMode(mode, alignment, bar, useTimer) : nullptr;
+    return pane ? pane->CDockablePane::SetAutoHideMode(mode, alignment, bar, useTimer) : nullptr;
 }
 // Symbol: ?SetDockState@CDockingManager@@UEAAXXZ
 // CDockingManager::SetDockState
 extern "C" void MS_ABI impl__SetDockState_CDockingManager__UEAAXXZ(CDockingManager* pThis) {
-    pThis->SetDockState();
+    pThis->CDockingManager::SetDockState();
 }
 // Symbol: ?SetWindowPos@CBasePane@@UEAAPEAXPEBVCWnd@@HHHHIPEAX@Z
 // CBasePane::SetWindowPos
 extern "C" void* MS_ABI impl__SetWindowPos_CBasePane__UEAAPEAXPEBVCWnd__HHHHIPEAX_Z(CBasePane* pThis, const CWnd* p0, int p1, int p2, int p3, int p4, unsigned int p5, void* p6) {
-    return (void*)pThis->SetWindowPos(p0, p1, p2, p3, p4, p5, p6);
+    return (void*)pThis->CBasePane::SetWindowPos(p0, p1, p2, p3, p4, p5, p6);
 }

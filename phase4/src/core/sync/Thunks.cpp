@@ -1151,12 +1151,12 @@ extern "C" int MS_ABI impl__Lock_CSingleLock__QEAAHK_Z(CSingleLock* pThis, unsig
 // Symbol: ?Lock@CSyncObject@@UEAAHK@Z
 // CSyncObject::Lock
 extern "C" int MS_ABI impl__Lock_CSyncObject__UEAAHK_Z(CSyncObject* pThis, unsigned long p0) {
-    return (int)pThis->Lock(p0);
+    return (int)pThis->CSyncObject::Lock(p0);
 }
 // Symbol: ?Unlock@CEvent@@UEAAHXZ
 // CEvent::Unlock
 extern "C" int MS_ABI impl__Unlock_CEvent__UEAAHXZ(CEvent* pThis) {
-    return (int)pThis->Unlock();
+    return (int)pThis->CEvent::Unlock();
 }
 // Symbol: ?Unlock@CMultiLock@@QEAAHJPEAJ@Z
 // CMultiLock::Unlock
@@ -1171,12 +1171,12 @@ extern "C" int MS_ABI impl__Unlock_CMultiLock__QEAAHXZ(CMultiLock* pThis) {
 // Symbol: ?Unlock@CMutex@@UEAAHXZ
 // CMutex::Unlock
 extern "C" int MS_ABI impl__Unlock_CMutex__UEAAHXZ(CMutex* pThis) {
-    return (int)pThis->Unlock();
+    return (int)pThis->CMutex::Unlock();
 }
 // Symbol: ?Unlock@CSemaphore@@UEAAHJPEAJ@Z
 // CSemaphore::Unlock
 extern "C" int MS_ABI impl__Unlock_CSemaphore__UEAAHJPEAJ_Z(CSemaphore* pThis, long p0, long* p1) {
-    return (int)pThis->Unlock(p0, p1);
+    return (int)pThis->CSemaphore::Unlock(p0, p1);
 }
 // Symbol: ?Unlock@CSingleLock@@QEAAHJPEAJ@Z
 // CSingleLock::Unlock

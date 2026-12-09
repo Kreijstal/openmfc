@@ -142,17 +142,17 @@ extern "C" void MS_ABI impl__Show_CMFCPropertyGridProperty__QEAAXHH_Z(
 // Symbol: ?FormatProperty@CMFCPropertyGridProperty@@UEAA?AV?$CStringT@_WV?$StrTraitMFC_DLL@_WV?$ChTraitsCRT@_W@ATL@@@@@ATL@@XZ
 extern "C" void MS_ABI impl__FormatProperty_CMFCPropertyGridProperty__UEAA_AV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL__XZ(
     CString* pRet, CMFCPropertyGridProperty* pThis) {
-    new(pRet) CString(pThis ? pThis->FormatProperty() : CString());
+    new(pRet) CString(pThis ? pThis->CMFCPropertyGridProperty::FormatProperty() : CString());
 }
 // Symbol: ?GetNameTooltip@CMFCPropertyGridProperty@@UEAA?AV?$CStringT@_WV?$StrTraitMFC_DLL@_WV?$ChTraitsCRT@_W@ATL@@@@@ATL@@XZ
 extern "C" void MS_ABI impl__GetNameTooltip_CMFCPropertyGridProperty__UEAA_AV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL__XZ(
     CString* pRet, CMFCPropertyGridProperty* pThis) {
-    new(pRet) CString(pThis ? pThis->GetNameTooltip() : CString());
+    new(pRet) CString(pThis ? pThis->CMFCPropertyGridProperty::GetNameTooltip() : CString());
 }
 // Symbol: ?GetValueTooltip@CMFCPropertyGridProperty@@UEAA?AV?$CStringT@_WV?$StrTraitMFC_DLL@_WV?$ChTraitsCRT@_W@ATL@@@@@ATL@@XZ
 extern "C" void MS_ABI impl__GetValueTooltip_CMFCPropertyGridProperty__UEAA_AV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL__XZ(
     CString* pRet, CMFCPropertyGridProperty* pThis) {
-    new(pRet) CString(pThis ? pThis->GetValueTooltip() : CString());
+    new(pRet) CString(pThis ? pThis->CMFCPropertyGridProperty::GetValueTooltip() : CString());
 }
 // Symbol: ?HasButton@CMFCPropertyGridProperty@@MEBAHXZ
 extern "C" int MS_ABI impl__HasButton_CMFCPropertyGridProperty__MEBAHXZ(CMFCPropertyGridProperty* pThis) {

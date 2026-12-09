@@ -12,52 +12,52 @@ extern "C" void* MS_ABI impl___0CInternetFile__IEAA_PEAXPEB_WPEAVCInternetConnec
 }
 // Symbol: ?Abort@CInternetFile@@UEAAXXZ
 extern "C" void MS_ABI impl__Abort_CInternetFile__UEAAXXZ(CInternetFile* pThis) {
-    pThis->Abort();
+    pThis->CInternetFile::Abort();
 }
 // Symbol: ?Close@CInternetFile@@UEAAXXZ
 extern "C" void MS_ABI impl__Close_CInternetFile__UEAAXXZ(CInternetFile* pThis) {
-    pThis->Close();
+    pThis->CInternetFile::Close();
 }
 // Symbol: ?Duplicate@CInternetFile@@UEBAPEAVCFile@@XZ
 extern "C" CFile* MS_ABI impl__Duplicate_CInternetFile__UEBAPEAVCFile__XZ(const CInternetFile* pThis) {
-    return pThis->Duplicate();
+    return pThis->CInternetFile::Duplicate();
 }
 // Symbol: ?Flush@CInternetFile@@UEAAXXZ
 extern "C" void MS_ABI impl__Flush_CInternetFile__UEAAXXZ(CInternetFile* pThis) {
-    pThis->Flush();
+    pThis->CInternetFile::Flush();
 }
 // Symbol: ?LockRange@CInternetFile@@UEAAX_K0@Z
 extern "C" void MS_ABI impl__LockRange_CInternetFile__UEAAX_K0_Z(
     CInternetFile* pThis, unsigned __int64 dwPos, unsigned __int64 dwCount) {
-    pThis->LockRange(dwPos, dwCount);
+    pThis->CInternetFile::LockRange(dwPos, dwCount);
 }
 // Symbol: ?UnlockRange@CInternetFile@@UEAAX_K0@Z
 extern "C" void MS_ABI impl__UnlockRange_CInternetFile__UEAAX_K0_Z(
     CInternetFile* pThis, unsigned __int64 dwPos, unsigned __int64 dwCount) {
-    pThis->UnlockRange(dwPos, dwCount);
+    pThis->CInternetFile::UnlockRange(dwPos, dwCount);
 }
 // Symbol: ?SetLength@CInternetFile@@UEAAX_K@Z
 extern "C" void MS_ABI impl__SetLength_CInternetFile__UEAAX_K_Z(CInternetFile* pThis, unsigned __int64 dwNewLen) {
-    pThis->SetLength(dwNewLen);
+    pThis->CInternetFile::SetLength(dwNewLen);
 }
 // Symbol: ?Write@CInternetFile@@UEAAXPEBXI@Z
 extern "C" void MS_ABI impl__Write_CInternetFile__UEAAXPEBXI_Z(
     CInternetFile* pThis, const void* lpBuf, unsigned int nCount) {
-    pThis->Write(lpBuf, nCount);
+    pThis->CInternetFile::Write(lpBuf, nCount);
 }
 // Symbol: ?WriteString@CInternetFile@@UEAAXPEB_W@Z
 extern "C" void MS_ABI impl__WriteString_CInternetFile__UEAAXPEB_W_Z(CInternetFile* pThis, const wchar_t* pstr) {
-    pThis->WriteString(pstr);
+    pThis->CInternetFile::WriteString(pstr);
 }
 // Symbol: ?ReadString@CInternetFile@@UEAAPEA_WPEA_WI@Z
 extern "C" wchar_t* MS_ABI impl__ReadString_CInternetFile__UEAAPEA_WPEA_WI_Z(
     CInternetFile* pThis, wchar_t* pstr, unsigned int nMax) {
-    return pThis->ReadString(pstr, nMax);
+    return pThis->CInternetFile::ReadString(pstr, nMax);
 }
 // Symbol: ?ReadString@CInternetFile@@UEAAHAEAV?$CStringT@_WV?$StrTraitMFC_DLL@_WV?$ChTraitsCRT@_W@ATL@@@@@ATL@@@Z
 extern "C" int MS_ABI impl__ReadString_CInternetFile__UEAAHAEAV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL___Z(
     CInternetFile* pThis, CString& str) {
-    return pThis->ReadString(str);
+    return pThis->CInternetFile::ReadString(str);
 }
 // Symbol: ?SetOption@CInternetFile@@QEAAHKPEAXKK@Z
 extern "C" int MS_ABI impl__SetOption_CInternetFile__QEAAHKPEAXKK_Z(

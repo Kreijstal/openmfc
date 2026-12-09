@@ -866,7 +866,7 @@ extern "C" int MS_ABI impl__OnNotify_CWnd__MEAAH_K_JPEA_J_Z(
     if (pResult) {
         *pResult = 0;
     }
-    return pThis ? pThis->OnNotify(static_cast<uintptr_t>(wParam), lParam, reinterpret_cast<intptr_t*>(pResult)) : FALSE;
+    return pThis ? pThis->CWnd::OnNotify(static_cast<uintptr_t>(wParam), lParam, reinterpret_cast<intptr_t*>(pResult)) : FALSE;
 }
 void CWnd::CancelToolTips(int p0)
 {

@@ -25,7 +25,7 @@ extern "C" int MS_ABI impl__GetAttribute_CGopherConnection__QEAAHAEAVCGopherLoca
 }
 // Symbol: ?GetRuntimeClass@CGopherConnection@@UEBAPEAUCRuntimeClass@@XZ
 extern "C" CRuntimeClass* MS_ABI impl__GetRuntimeClass_CGopherConnection__UEBAPEAUCRuntimeClass__XZ(const CGopherConnection* pThis) {
-    return pThis ? pThis->GetRuntimeClass() : CGopherConnection::GetThisClass();
+    return pThis ? pThis->CGopherConnection::GetRuntimeClass() : CGopherConnection::GetThisClass();
 }
 // Symbol: ?GetThisClass@CGopherConnection@@SAPEAUCRuntimeClass@@XZ
 extern "C" CRuntimeClass* MS_ABI impl__GetThisClass_CGopherConnection__SAPEAUCRuntimeClass__XZ() {

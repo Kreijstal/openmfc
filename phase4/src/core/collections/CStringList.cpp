@@ -63,7 +63,7 @@ extern "C" void MS_ABI impl__RemoveHead_CStringList__QEAA_AV__CStringT__WV__StrT
 // Symbol: ?RemoveTail@CStringList@@QEAA?AV?$CStringT@_WV?$StrTraitMFC_DLL@_WV?$ChTraitsCRT@_W@ATL@@@@@ATL@@XZ
 extern "C" void MS_ABI impl__RemoveTail_CStringList__QEAA_AV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL__XZ(CStringList* pThis, void* ret) { new (ret) CString(pThis ? pThis->RemoveTail() : CString()); }
 // Symbol: ?Serialize@CStringList@@UEAAXAEAVCArchive@@@Z
-extern "C" void MS_ABI impl__Serialize_CStringList__UEAAXAEAVCArchive___Z(CStringList* pThis, CArchive& ar) { if (pThis) pThis->Serialize(ar); }
+extern "C" void MS_ABI impl__Serialize_CStringList__UEAAXAEAVCArchive___Z(CStringList* pThis, CArchive& ar) { if (pThis) pThis->CStringList::Serialize(ar); }
 CStringList::CStringList(INT_PTR nBlockSize) {
     std::lock_guard<std::mutex> lock(g_collectionStateMutex);
     EnsureCollectionState<CStringList, ListWrapperState<CString, const CString&>>(this, ClampCollectionBlockSize(nBlockSize));

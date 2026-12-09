@@ -34,7 +34,7 @@ extern "C" void MS_ABI impl__OnDrawMenuBorder_CMFCVisualManagerWindows7__UEAAXPE
 extern "C" void MS_ABI impl__OnDrawRibbonProgressBar_CMFCVisualManagerWindows7__UEAAXPEAVCDC__PEAVCMFCRibbonProgressBar__VCRect__2H_Z(
     CMFCVisualManagerWindows7* pThis, CDC* pDC, CMFCRibbonProgressBar* pProgress,
     CRect rectProgress, CRect rectChunk, int bInfiniteMode) {
-    pThis->OnDrawRibbonProgressBar(pDC, pProgress, rectProgress, rectChunk, bInfiniteMode);
+    pThis->CMFCVisualManagerWindows7::OnDrawRibbonProgressBar(pDC, pProgress, rectProgress, rectChunk, bInfiniteMode);
 }
 CMFCVisualManagerWindows7::CMFCVisualManagerWindows7() {
     memset(_pad, 0, sizeof(_pad));

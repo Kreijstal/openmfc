@@ -242,7 +242,7 @@ BOOL CBaseTabbedPane::ShowTab(CWnd* window, BOOL show, BOOL activate) {
 // Symbol: ?AddTab@CBaseTabbedPane@@UEAAHPEAVCWnd@@HHH@Z
 extern "C" int MS_ABI impl__AddTab_CBaseTabbedPane__UEAAHPEAVCWnd__HHH_Z(
     CBaseTabbedPane* pThis, CWnd* pNewBar, int bVisible, int bSetActive, int bDetachable) {
-    return pThis && pThis->AddTab(pNewBar, bVisible, bSetActive, bDetachable);
+    return pThis && pThis->CBaseTabbedPane::AddTab(pNewBar, bVisible, bSetActive, bDetachable);
 }
 
 extern "C" void MS_ABI impl__ApplyRestoredTabInfo_CMFCBaseTabCtrl__UEAAXH_Z(CMFCBaseTabCtrl*, int);
@@ -680,13 +680,13 @@ extern "C" void MS_ABI impl__OnSize_CBaseTabbedPane__IEAAXIHH_Z(
 
 // Symbol: ?RecalcLayout@CBaseTabbedPane@@UEAAXXZ
 extern "C" void MS_ABI impl__RecalcLayout_CBaseTabbedPane__UEAAXXZ(CBaseTabbedPane* pThis) {
-    if (pThis) pThis->RecalcLayout();
+    if (pThis) pThis->CBaseTabbedPane::RecalcLayout();
 }
 
 // Symbol: ?RemovePane@CBaseTabbedPane@@UEAAHPEAVCWnd@@@Z
 extern "C" int MS_ABI impl__RemovePane_CBaseTabbedPane__UEAAHPEAVCWnd___Z(
     CBaseTabbedPane* pThis, CWnd* pBar) {
-    return pThis && pThis->RemovePane(pBar);
+    return pThis && pThis->CBaseTabbedPane::RemovePane(pBar);
 }
 
 // Symbol: ?SaveSiblingBarIDs@CBaseTabbedPane@@UEAAXAEAVCArchive@@@Z
@@ -893,7 +893,7 @@ extern "C" CMFCAutoHideBar* MS_ABI impl__SetAutoHideMode_CBaseTabbedPane__UEAAPE
 extern "C" int MS_ABI impl__ShowTab_CBaseTabbedPane__UEAAHPEAVCWnd__HHH_Z(
     CBaseTabbedPane* pThis, CWnd* pBar, int bShow, int bDelay, int bActivate) {
     (void)bDelay;
-    return pThis && pThis->ShowTab(pBar, bShow, bActivate);
+    return pThis && pThis->CBaseTabbedPane::ShowTab(pBar, bShow, bActivate);
 }
 
 // OpenMFC approximation from the mfc140.dll ANSI-twin entry RVA 0x13b70:

@@ -19,7 +19,7 @@ extern "C" CRuntimeClass* MS_ABI impl__GetThisClass_CSliderCtrl__SAPEAUCRuntimeC
 extern "C" int MS_ABI impl__CreateEx_CSliderCtrl__UEAAHKKAEBUtagRECT__PEAVCWnd__I_Z(
     CSliderCtrl* pThis, DWORD dwExStyle, DWORD dwStyle, const RECT* pRect, CWnd* pParentWnd, UINT nID) {
     if (!pThis || !pRect) return FALSE;
-    return pThis->CreateEx(dwExStyle, L"msctls_trackbar32", L"", dwStyle, pRect->left, pRect->top,
+    return pThis->CSliderCtrl::CreateEx(dwExStyle, L"msctls_trackbar32", L"", dwStyle, pRect->left, pRect->top,
                            pRect->right - pRect->left, pRect->bottom - pRect->top,
                            pParentWnd ? pParentWnd->GetSafeHwnd() : nullptr, (HMENU)(uintptr_t)nID, nullptr);
 }

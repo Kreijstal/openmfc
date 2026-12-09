@@ -10,23 +10,23 @@ extern "C" void* MS_ABI impl___0CMFCControlRenderer__QEAA_XZ(void* self) { retur
 // Symbol: ??1CMFCControlRenderer@@UEAA@XZ
 extern "C" void MS_ABI impl___1CMFCControlRenderer__UEAA_XZ(CMFCControlRenderer* self) { if (self) self->~CMFCControlRenderer(); }
 // Symbol: ?Create@CMFCControlRenderer@@UEAAHAEBVCMFCControlRendererInfo@@H@Z
-extern "C" int MS_ABI impl__Create_CMFCControlRenderer__UEAAHAEBVCMFCControlRendererInfo__H_Z(CMFCControlRenderer* self, const CMFCControlRendererInfo* info, int flip) { return self && info ? self->Create(*info, flip) : FALSE; }
+extern "C" int MS_ABI impl__Create_CMFCControlRenderer__UEAAHAEBVCMFCControlRendererInfo__H_Z(CMFCControlRenderer* self, const CMFCControlRendererInfo* info, int flip) { return self && info ? self->CMFCControlRenderer::Create(*info, flip) : FALSE; }
 // Symbol: ?CleanUp@CMFCControlRenderer@@UEAAXXZ
-extern "C" void MS_ABI impl__CleanUp_CMFCControlRenderer__UEAAXXZ(CMFCControlRenderer* self) { if (self) self->CleanUp(); }
+extern "C" void MS_ABI impl__CleanUp_CMFCControlRenderer__UEAAXXZ(CMFCControlRenderer* self) { if (self) self->CMFCControlRenderer::CleanUp(); }
 // Symbol: ?Mirror@CMFCControlRenderer@@UEAAXXZ
-extern "C" void MS_ABI impl__Mirror_CMFCControlRenderer__UEAAXXZ(CMFCControlRenderer* self) { if (self) self->Mirror(); }
+extern "C" void MS_ABI impl__Mirror_CMFCControlRenderer__UEAAXXZ(CMFCControlRenderer* self) { if (self) self->CMFCControlRenderer::Mirror(); }
 // Symbol: ?OnSysColorChange@CMFCControlRenderer@@UEAAXXZ
-extern "C" void MS_ABI impl__OnSysColorChange_CMFCControlRenderer__UEAAXXZ(CMFCControlRenderer* self) { if (self) self->OnSysColorChange(); }
+extern "C" void MS_ABI impl__OnSysColorChange_CMFCControlRenderer__UEAAXXZ(CMFCControlRenderer* self) { if (self) self->CMFCControlRenderer::OnSysColorChange(); }
 // Symbol: ?SmoothResize@CMFCControlRenderer@@QEAAHN@Z
 extern "C" int MS_ABI impl__SmoothResize_CMFCControlRenderer__QEAAHN_Z(CMFCControlRenderer* self, double scale) { return self ? self->SmoothResize(scale) : FALSE; }
 // Symbol: ?Draw@CMFCControlRenderer@@UEAAXPEAVCDC@@VCRect@@IE@Z
-extern "C" void MS_ABI impl__Draw_CMFCControlRenderer__UEAAXPEAVCDC__VCRect__IE_Z(CMFCControlRenderer* self, CDC* dc, CRect rect, unsigned int index, unsigned char alpha) { if (self) self->Draw(dc, rect, index, alpha); }
+extern "C" void MS_ABI impl__Draw_CMFCControlRenderer__UEAAXPEAVCDC__VCRect__IE_Z(CMFCControlRenderer* self, CDC* dc, CRect rect, unsigned int index, unsigned char alpha) { if (self) self->CMFCControlRenderer::Draw(dc, rect, index, alpha); }
 // Symbol: ?DrawFrame@CMFCControlRenderer@@UEAAXPEAVCDC@@VCRect@@IE@Z
-extern "C" void MS_ABI impl__DrawFrame_CMFCControlRenderer__UEAAXPEAVCDC__VCRect__IE_Z(CMFCControlRenderer* self, CDC* dc, CRect rect, unsigned int index, unsigned char alpha) { if (self) self->DrawFrame(dc, rect, index, alpha); }
+extern "C" void MS_ABI impl__DrawFrame_CMFCControlRenderer__UEAAXPEAVCDC__VCRect__IE_Z(CMFCControlRenderer* self, CDC* dc, CRect rect, unsigned int index, unsigned char alpha) { if (self) self->CMFCControlRenderer::DrawFrame(dc, rect, index, alpha); }
 // Symbol: ?FillInterior@CMFCControlRenderer@@UEAAXPEAVCDC@@VCRect@@IE@Z
-extern "C" void MS_ABI impl__FillInterior_CMFCControlRenderer__UEAAXPEAVCDC__VCRect__IE_Z(CMFCControlRenderer* self, CDC* dc, CRect rect, unsigned int index, unsigned char alpha) { if (self) self->FillInterior(dc, rect, index, alpha); }
+extern "C" void MS_ABI impl__FillInterior_CMFCControlRenderer__UEAAXPEAVCDC__VCRect__IE_Z(CMFCControlRenderer* self, CDC* dc, CRect rect, unsigned int index, unsigned char alpha) { if (self) self->CMFCControlRenderer::FillInterior(dc, rect, index, alpha); }
 // Symbol: ?FillInterior@CMFCControlRenderer@@UEAAXPEAVCDC@@VCRect@@W4ImageAlignHorz@CMFCToolBarImages@@W4ImageAlignVert@5@IE@Z
-extern "C" void MS_ABI impl__FillInterior_CMFCControlRenderer__UEAAXPEAVCDC__VCRect__W4ImageAlignHorz_CMFCToolBarImages__W4ImageAlignVert_5_IE_Z(CMFCControlRenderer* self, CDC* dc, CRect rect, int horz, int vert, unsigned int index, unsigned char alpha) { if (self) self->FillInterior(dc, rect, horz, vert, index, alpha); }
+extern "C" void MS_ABI impl__FillInterior_CMFCControlRenderer__UEAAXPEAVCDC__VCRect__W4ImageAlignHorz_CMFCToolBarImages__W4ImageAlignVert_5_IE_Z(CMFCControlRenderer* self, CDC* dc, CRect rect, int horz, int vert, unsigned int index, unsigned char alpha) { if (self) self->CMFCControlRenderer::FillInterior(dc, rect, horz, vert, index, alpha); }
 CMFCControlRenderer::CMFCControlRenderer() {
     memset(_controlrenderer_padding, 0, sizeof(_controlrenderer_padding));
     g_controlRendererStates[this] = ControlRendererState();

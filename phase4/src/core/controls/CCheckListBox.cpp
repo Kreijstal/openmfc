@@ -28,7 +28,7 @@ bool CheckListIsOwnObject(const void* pObject) {
 // Symbol: ?Create@CCheckListBox@@UEAAHKAEBUtagRECT@@PEAVCWnd@@I@Z
 extern "C" int MS_ABI impl__Create_CCheckListBox__UEAAHKAEBUtagRECT__PEAVCWnd__I_Z(
     CCheckListBox* pThis, DWORD dwStyle, const RECT* pRect, CWnd* pParentWnd, UINT nID) {
-    return (pThis && pRect) ? pThis->Create(dwStyle, *pRect, pParentWnd, nID) : FALSE;
+    return (pThis && pRect) ? pThis->CCheckListBox::Create(dwStyle, *pRect, pParentWnd, nID) : FALSE;
 }
 // Symbol: ?SetCheck@CCheckListBox@@QEAAXHH@Z
 extern "C" void MS_ABI impl__SetCheck_CCheckListBox__QEAAXHH_Z(CCheckListBox* pThis, int nIndex, int nCheck) {

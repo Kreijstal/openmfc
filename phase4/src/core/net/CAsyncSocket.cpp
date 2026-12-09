@@ -23,44 +23,44 @@ extern "C" void MS_ABI impl__KillSocket_CAsyncSocket__SAX_KPEAV1__Z(
 // Symbol: ?OnAccept@CAsyncSocket@@MEAAXH@Z
 extern "C" void MS_ABI impl__OnAccept_CAsyncSocket__MEAAXH_Z(
         CAsyncSocket* pThis, int nErrorCode) {
-    pThis->OnAccept(nErrorCode);
+    pThis->CAsyncSocket::OnAccept(nErrorCode);
 }
 // Symbol: ?OnClose@CAsyncSocket@@MEAAXH@Z
 extern "C" void MS_ABI impl__OnClose_CAsyncSocket__MEAAXH_Z(
         CAsyncSocket* pThis, int nErrorCode) {
-    pThis->OnClose(nErrorCode);
+    pThis->CAsyncSocket::OnClose(nErrorCode);
 }
 // Symbol: ?OnConnect@CAsyncSocket@@MEAAXH@Z
 extern "C" void MS_ABI impl__OnConnect_CAsyncSocket__MEAAXH_Z(
         CAsyncSocket* pThis, int nErrorCode) {
-    pThis->OnConnect(nErrorCode);
+    pThis->CAsyncSocket::OnConnect(nErrorCode);
 }
 // Symbol: ?OnOutOfBandData@CAsyncSocket@@MEAAXH@Z
 extern "C" void MS_ABI impl__OnOutOfBandData_CAsyncSocket__MEAAXH_Z(
         CAsyncSocket* pThis, int nErrorCode) {
-    pThis->OnOutOfBandData(nErrorCode);
+    pThis->CAsyncSocket::OnOutOfBandData(nErrorCode);
 }
 // Symbol: ?OnReceive@CAsyncSocket@@MEAAXH@Z
 extern "C" void MS_ABI impl__OnReceive_CAsyncSocket__MEAAXH_Z(
         CAsyncSocket* pThis, int nErrorCode) {
-    pThis->OnReceive(nErrorCode);
+    pThis->CAsyncSocket::OnReceive(nErrorCode);
 }
 // Symbol: ?OnSend@CAsyncSocket@@MEAAXH@Z
 extern "C" void MS_ABI impl__OnSend_CAsyncSocket__MEAAXH_Z(
         CAsyncSocket* pThis, int nErrorCode) {
-    pThis->OnSend(nErrorCode);
+    pThis->CAsyncSocket::OnSend(nErrorCode);
 }
 // Symbol: ?ReceiveFromHelper@CAsyncSocket@@MEAAHPEAXHPEAUsockaddr@@PEAHH@Z
 extern "C" int MS_ABI impl__ReceiveFromHelper_CAsyncSocket__MEAAHPEAXHPEAUsockaddr__PEAHH_Z(
         CAsyncSocket* pThis, void* lpBuf, int nBufLen,
         sockaddr* lpSockAddr, int* lpSockAddrLen, int nFlags) {
-    return pThis->ReceiveFromHelper(lpBuf, nBufLen, lpSockAddr, lpSockAddrLen, nFlags);
+    return pThis->CAsyncSocket::ReceiveFromHelper(lpBuf, nBufLen, lpSockAddr, lpSockAddrLen, nFlags);
 }
 // Symbol: ?SendToHelper@CAsyncSocket@@MEAAHPEBXHPEBUsockaddr@@HH@Z
 extern "C" int MS_ABI impl__SendToHelper_CAsyncSocket__MEAAHPEBXHPEBUsockaddr__HH_Z(
         CAsyncSocket* pThis, const void* lpBuf, int nBufLen,
         const sockaddr* lpSockAddr, int nSockAddrLen, int nFlags) {
-    return pThis->SendToHelper(lpBuf, nBufLen, lpSockAddr, nSockAddrLen, nFlags);
+    return pThis->CAsyncSocket::SendToHelper(lpBuf, nBufLen, lpSockAddr, nSockAddrLen, nFlags);
 }
 // Symbol: ?GetRuntimeClass@CAsyncSocket@@UEBAPEAUCRuntimeClass@@XZ
 extern "C" CRuntimeClass* MS_ABI impl__GetRuntimeClass_CAsyncSocket__UEBAPEAUCRuntimeClass__XZ(

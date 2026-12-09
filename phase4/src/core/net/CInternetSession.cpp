@@ -18,7 +18,7 @@ extern "C" CRuntimeClass* MS_ABI impl__GetThisClass_CInternetSession__SAPEAUCRun
 extern "C" void MS_ABI impl__OnStatusCallback_CInternetSession__UEAAX_KKPEAXK_Z(
     CInternetSession* pThis, unsigned __int64 dwContext, unsigned long dwInternetStatus,
     void* lpvStatusInformation, unsigned long dwStatusInformationLength) {
-    pThis->OnStatusCallback((DWORD_PTR)dwContext, dwInternetStatus, lpvStatusInformation, dwStatusInformationLength);
+    pThis->CInternetSession::OnStatusCallback((DWORD_PTR)dwContext, dwInternetStatus, lpvStatusInformation, dwStatusInformationLength);
 }
 // Symbol: ?GetCookieLength@CInternetSession@@SAKPEB_W0@Z
 extern "C" unsigned long MS_ABI impl__GetCookieLength_CInternetSession__SAKPEB_W0_Z(

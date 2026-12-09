@@ -1141,17 +1141,17 @@ extern "C" int MS_ABI impl__AddProperty_CMFCPropertyGridCtrl__QEAAHPEAVCMFCPrope
 // Symbol: ?AdjustLayout@CMFCPropertyGridCtrl@@UEAAXXZ
 // CMFCPropertyGridCtrl::AdjustLayout
 extern "C" void MS_ABI impl__AdjustLayout_CMFCPropertyGridCtrl__UEAAXXZ(CMFCPropertyGridCtrl* pThis) {
-    pThis->AdjustLayout();
+    pThis->CMFCPropertyGridCtrl::AdjustLayout();
 }
 // Symbol: ?CompareProps@CMFCPropertyGridCtrl@@MEBAHPEBVCMFCPropertyGridProperty@@0@Z
 // CMFCPropertyGridCtrl::CompareProps
 extern "C" int MS_ABI impl__CompareProps_CMFCPropertyGridCtrl__MEBAHPEBVCMFCPropertyGridProperty__0_Z(const CMFCPropertyGridCtrl* pThis, const CMFCPropertyGridProperty* p0, const CMFCPropertyGridProperty* p1) {
-    return (int)pThis->CompareProps(p0, p1);
+    return (int)pThis->CMFCPropertyGridCtrl::CompareProps(p0, p1);
 }
 // Symbol: ?Create@CMFCPropertyGridCtrl@@UEAAHKAEBUtagRECT@@PEAVCWnd@@I@Z
 // CMFCPropertyGridCtrl::Create
 extern "C" int MS_ABI impl__Create_CMFCPropertyGridCtrl__UEAAHKAEBUtagRECT__PEAVCWnd__I_Z(CMFCPropertyGridCtrl* pThis, unsigned long p0, const RECT* p1, CWnd* p2, unsigned int p3) {
-    return (int)pThis->Create(p0, (*p1), p2, p3);
+    return (int)pThis->CMFCPropertyGridCtrl::Create(p0, (*p1), p2, p3);
 }
 // Symbol: ?DeleteProperty@CMFCPropertyGridCtrl@@QEAAHAEAPEAVCMFCPropertyGridProperty@@HH@Z
 // CMFCPropertyGridCtrl::DeleteProperty
@@ -1236,7 +1236,7 @@ extern "C" int MS_ABI impl__IsSubItem_CMFCPropertyGridProperty__IEBAHPEAV1__Z(co
 // Symbol: ?IsValueChanged@CMFCPropertyGridProperty@@MEBAHXZ
 // CMFCPropertyGridProperty::IsValueChanged
 extern "C" int MS_ABI impl__IsValueChanged_CMFCPropertyGridProperty__MEBAHXZ(const CMFCPropertyGridProperty* pThis) {
-    return (int)pThis->IsValueChanged();
+    return (int)pThis->CMFCPropertyGridProperty::IsValueChanged();
 }
 // Symbol: ?MarkModifiedProperties@CMFCPropertyGridCtrl@@QEAAXHH@Z
 // CMFCPropertyGridCtrl::MarkModifiedProperties
@@ -1246,27 +1246,27 @@ extern "C" void MS_ABI impl__MarkModifiedProperties_CMFCPropertyGridCtrl__QEAAXH
 // Symbol: ?OnCloseCombo@CMFCPropertyGridProperty@@UEAAXXZ
 // CMFCPropertyGridProperty::OnCloseCombo
 extern "C" void MS_ABI impl__OnCloseCombo_CMFCPropertyGridProperty__UEAAXXZ(CMFCPropertyGridProperty* pThis) {
-    pThis->OnCloseCombo();
+    pThis->CMFCPropertyGridProperty::OnCloseCombo();
 }
 // Symbol: ?OnEndEdit@CMFCPropertyGridProperty@@UEAAHXZ
 // CMFCPropertyGridProperty::OnEndEdit
 extern "C" int MS_ABI impl__OnEndEdit_CMFCPropertyGridProperty__UEAAHXZ(CMFCPropertyGridProperty* pThis) {
-    return (int)pThis->OnEndEdit();
+    return (int)pThis->CMFCPropertyGridProperty::OnEndEdit();
 }
 // Symbol: ?OnRotateListValue@CMFCPropertyGridProperty@@MEAAHH@Z
 // CMFCPropertyGridProperty::OnRotateListValue
 extern "C" int MS_ABI impl__OnRotateListValue_CMFCPropertyGridProperty__MEAAHH_Z(CMFCPropertyGridProperty* pThis, int p0) {
-    return (int)pThis->OnRotateListValue(p0);
+    return (int)pThis->CMFCPropertyGridProperty::OnRotateListValue(p0);
 }
 // Symbol: ?OnSelectCombo@CMFCPropertyGridProperty@@UEAAXXZ
 // CMFCPropertyGridProperty::OnSelectCombo
 extern "C" void MS_ABI impl__OnSelectCombo_CMFCPropertyGridProperty__UEAAXXZ(CMFCPropertyGridProperty* pThis) {
-    pThis->OnSelectCombo();
+    pThis->CMFCPropertyGridProperty::OnSelectCombo();
 }
 // Symbol: ?OnUpdateValue@CMFCPropertyGridProperty@@UEAAHXZ
 // CMFCPropertyGridProperty::OnUpdateValue
 extern "C" int MS_ABI impl__OnUpdateValue_CMFCPropertyGridProperty__UEAAHXZ(CMFCPropertyGridProperty* pThis) {
-    return (int)pThis->OnUpdateValue();
+    return (int)pThis->CMFCPropertyGridProperty::OnUpdateValue();
 }
 // Symbol: ?Redraw@CMFCPropertyGridProperty@@QEAAXXZ
 // CMFCPropertyGridProperty::Redraw
@@ -1291,7 +1291,7 @@ extern "C" int MS_ABI impl__RemoveSubItem_CMFCPropertyGridProperty__QEAAHAEAPEAV
 // Symbol: ?ResetOriginalValue@CMFCPropertyGridProperty@@UEAAXXZ
 // CMFCPropertyGridProperty::ResetOriginalValue
 extern "C" void MS_ABI impl__ResetOriginalValue_CMFCPropertyGridProperty__UEAAXXZ(CMFCPropertyGridProperty* pThis) {
-    pThis->ResetOriginalValue();
+    pThis->CMFCPropertyGridProperty::ResetOriginalValue();
 }
 // Symbol: ?ResetOriginalValues@CMFCPropertyGridCtrl@@QEAAXH@Z
 // CMFCPropertyGridCtrl::ResetOriginalValues
@@ -1346,10 +1346,10 @@ extern "C" void MS_ABI impl__SetOwnerList_CMFCPropertyGridProperty__IEAAXPEAVCMF
 // Symbol: ?SetValue@CMFCPropertyGridProperty@@UEAAXAEBVCOleVariant@@@Z
 // CMFCPropertyGridProperty::SetValue
 extern "C" void MS_ABI impl__SetValue_CMFCPropertyGridProperty__UEAAXAEBVCOleVariant___Z(CMFCPropertyGridProperty* pThis, const COleVariant* p0) {
-    pThis->SetValue((*p0));
+    pThis->CMFCPropertyGridProperty::SetValue((*p0));
 }
 // Symbol: ?SetOriginalValue@CMFCPropertyGridProperty@@UEAAXAEBVCOleVariant@@@Z
 // CMFCPropertyGridProperty::SetOriginalValue
 extern "C" void MS_ABI impl__SetOriginalValue_CMFCPropertyGridProperty__UEAAXAEBVCOleVariant___Z(CMFCPropertyGridProperty* pThis, const COleVariant* p0) {
-    pThis->SetOriginalValue((*p0));
+    pThis->CMFCPropertyGridProperty::SetOriginalValue((*p0));
 }

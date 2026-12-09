@@ -12,7 +12,7 @@ extern "C" void* MS_ABI impl___0CInternetConnection__QEAA_PEAVCInternetSession__
 }
 // Symbol: ?Close@CInternetConnection@@UEAAXXZ
 extern "C" void MS_ABI impl__Close_CInternetConnection__UEAAXXZ(CInternetConnection* pThis) {
-    pThis->Close();
+    pThis->CInternetConnection::Close();
 }
 // Symbol: ?QueryOption@CInternetConnection@@QEBAHKPEAXPEAK@Z
 extern "C" int MS_ABI impl__QueryOption_CInternetConnection__QEBAHKPEAXPEAK_Z(

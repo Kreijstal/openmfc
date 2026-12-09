@@ -105,31 +105,31 @@ extern "C" int MS_ABI impl__FindNextFileW_CFileFind__UEAAHXZ(CFileFind* pThis) {
 // Symbol: ?GetFileName@CFileFind@@UEBA?AV?$CStringT@_WV?$StrTraitMFC_DLL@_WV?$ChTraitsCRT@_W@ATL@@@@@ATL@@XZ
 extern "C" void MS_ABI impl__GetFileName_CFileFind__UEBA_AV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL__XZ(
     CString* pRet, const CFileFind* pThis) {
-    openmfcConstructString(pRet, pThis ? pThis->GetFileName() : CString());
+    openmfcConstructString(pRet, pThis ? pThis->CFileFind::GetFileName() : CString());
 }
 // Symbol: ?GetFilePath@CFileFind@@UEBA?AV?$CStringT@_WV?$StrTraitMFC_DLL@_WV?$ChTraitsCRT@_W@ATL@@@@@ATL@@XZ
 extern "C" void MS_ABI impl__GetFilePath_CFileFind__UEBA_AV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL__XZ(
     CString* pRet, const CFileFind* pThis) {
-    openmfcConstructString(pRet, pThis ? pThis->GetFilePath() : CString());
+    openmfcConstructString(pRet, pThis ? pThis->CFileFind::GetFilePath() : CString());
 }
 // Symbol: ?GetFileTitle@CFileFind@@UEBA?AV?$CStringT@_WV?$StrTraitMFC_DLL@_WV?$ChTraitsCRT@_W@ATL@@@@@ATL@@XZ
 extern "C" void MS_ABI impl__GetFileTitle_CFileFind__UEBA_AV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL__XZ(
     CString* pRet, const CFileFind* pThis) {
-    openmfcConstructString(pRet, pThis ? pThis->GetFileTitle() : CString());
+    openmfcConstructString(pRet, pThis ? pThis->CFileFind::GetFileTitle() : CString());
 }
 // Symbol: ?GetFileURL@CFileFind@@UEBA?AV?$CStringT@_WV?$StrTraitMFC_DLL@_WV?$ChTraitsCRT@_W@ATL@@@@@ATL@@XZ
 extern "C" void MS_ABI impl__GetFileURL_CFileFind__UEBA_AV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL__XZ(
     CString* pRet, const CFileFind* pThis) {
-    openmfcConstructString(pRet, pThis ? pThis->GetFileURL() : CString());
+    openmfcConstructString(pRet, pThis ? pThis->CFileFind::GetFileURL() : CString());
 }
 // Symbol: ?GetRoot@CFileFind@@UEBA?AV?$CStringT@_WV?$StrTraitMFC_DLL@_WV?$ChTraitsCRT@_W@ATL@@@@@ATL@@XZ
 extern "C" void MS_ABI impl__GetRoot_CFileFind__UEBA_AV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL__XZ(
     CString* pRet, const CFileFind* pThis) {
-    openmfcConstructString(pRet, pThis ? pThis->GetRoot() : CString());
+    openmfcConstructString(pRet, pThis ? pThis->CFileFind::GetRoot() : CString());
 }
 // Symbol: ?GetRuntimeClass@CFileFind@@UEBAPEAUCRuntimeClass@@XZ
 extern "C" CRuntimeClass* MS_ABI impl__GetRuntimeClass_CFileFind__UEBAPEAUCRuntimeClass__XZ(const CFileFind* pThis) {
-    return pThis ? pThis->GetRuntimeClass() : CFileFind::GetThisClass();
+    return pThis ? pThis->CFileFind::GetRuntimeClass() : CFileFind::GetThisClass();
 }
 // Symbol: ?GetThisClass@CFileFind@@SAPEAUCRuntimeClass@@XZ
 extern "C" CRuntimeClass* MS_ABI impl__GetThisClass_CFileFind__SAPEAUCRuntimeClass__XZ() {

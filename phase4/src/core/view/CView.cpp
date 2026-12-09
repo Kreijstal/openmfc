@@ -129,19 +129,19 @@ extern "C" void MS_ABI impl__OnDestroy_CView__IEAAXXZ(CView* pThis) { if (pThis 
 extern "C" void MS_ABI impl__OnDragLeave_CView__UEAAXXZ(CView* pThis) { if (pThis && pThis->m_hWnd && ::GetCapture() == pThis->m_hWnd) ::ReleaseCapture(); }
 // Symbol: ?OnDragEnter@CView@@UEAAKPEAVCOleDataObject@@KVCPoint@@@Z
 extern "C" unsigned long MS_ABI impl__OnDragEnter_CView__UEAAKPEAVCOleDataObject__KVCPoint___Z(CView* pThis, COleDataObject* p0, unsigned long p1, CPoint p2) {
-    return (unsigned long)pThis->OnDragEnter(p0, p1, p2);
+    return (unsigned long)pThis->CView::OnDragEnter(p0, p1, p2);
 }
 // Symbol: ?OnDragOver@CView@@UEAAKPEAVCOleDataObject@@KVCPoint@@@Z
 extern "C" unsigned long MS_ABI impl__OnDragOver_CView__UEAAKPEAVCOleDataObject__KVCPoint___Z(CView* pThis, COleDataObject* p0, unsigned long p1, CPoint p2) {
-    return (unsigned long)pThis->OnDragOver(p0, p1, p2);
+    return (unsigned long)pThis->CView::OnDragOver(p0, p1, p2);
 }
 // Symbol: ?OnDrop@CView@@UEAAHPEAVCOleDataObject@@KVCPoint@@@Z
 extern "C" int MS_ABI impl__OnDrop_CView__UEAAHPEAVCOleDataObject__KVCPoint___Z(CView* pThis, COleDataObject* p0, unsigned long p1, CPoint p2) {
-    return (int)pThis->OnDrop(p0, p1, p2);
+    return (int)pThis->CView::OnDrop(p0, p1, p2);
 }
 // Symbol: ?OnDropEx@CView@@UEAAKPEAVCOleDataObject@@KKVCPoint@@@Z
 extern "C" unsigned long MS_ABI impl__OnDropEx_CView__UEAAKPEAVCOleDataObject__KKVCPoint___Z(CView* pThis, COleDataObject* p0, unsigned long p1, unsigned long p2, CPoint p3) {
-    return (unsigned long)pThis->OnDropEx(p0, p1, p2, p3);
+    return (unsigned long)pThis->CView::OnDropEx(p0, p1, p2, p3);
 }
 // Symbol: ?OnDragScroll@CView@@UEAAKKVCPoint@@@Z
 extern "C" unsigned long MS_ABI impl__OnDragScroll_CView__UEAAKKVCPoint___Z(CView* pThis, unsigned long keyState, CPoint point) {

@@ -1136,12 +1136,12 @@ extern "C" void MS_ABI impl___1CMFCTabCtrl__UEAA_XZ(void* pThis) {
 // Symbol: ?GetTabWnd@CMFCBaseTabCtrl@@UEBAPEAVCWnd@@H@Z
 // CMFCBaseTabCtrl::GetTabWnd
 extern "C" CWnd* MS_ABI impl__GetTabWnd_CMFCBaseTabCtrl__UEBAPEAVCWnd__H_Z(const CMFCBaseTabCtrl* pThis, int p0) {
-    return (CWnd*)pThis->GetTabWnd(p0);
+    return (CWnd*)pThis->CMFCBaseTabCtrl::GetTabWnd(p0);
 }
 // Symbol: ?IsTabDetachable@CMFCBaseTabCtrl@@UEBAHH@Z
 // CMFCBaseTabCtrl::IsTabDetachable
 extern "C" int MS_ABI impl__IsTabDetachable_CMFCBaseTabCtrl__UEBAHH_Z(const CMFCBaseTabCtrl* pThis, int p0) {
-    return (int)pThis->IsTabDetachable(p0);
+    return (int)pThis->CMFCBaseTabCtrl::IsTabDetachable(p0);
 }
 // Symbol: ?SetTabBorderSize@CMFCBaseTabCtrl@@UEAAXHH@Z
 // CMFCBaseTabCtrl::SetTabBorderSize
@@ -1170,10 +1170,10 @@ extern "C" void MS_ABI impl__SetTabsHeight_CMFCTabCtrl__MEAAXXZ(CMFCTabCtrl* pTh
     if (!pThis) {
         return;
     }
-    pThis->SetTabsHeight(0);
+    pThis->CMFCTabCtrl::SetTabsHeight(0);
 }
 // Symbol: ?RemoveTab@CMFCBaseTabCtrl@@UEAAHHH@Z
 // CMFCBaseTabCtrl::RemoveTab
 extern "C" int MS_ABI impl__RemoveTab_CMFCBaseTabCtrl__UEAAHHH_Z(CMFCBaseTabCtrl* pThis, int p0, int p1) {
-    return (int)pThis->RemoveTab(p0, p1);
+    return (int)pThis->CMFCBaseTabCtrl::RemoveTab(p0, p1);
 }

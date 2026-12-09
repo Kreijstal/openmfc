@@ -8,7 +8,7 @@
 // Symbol: ?Create@CSplitButton@@UEAAHPEB_WKAEBUtagRECT@@PEAVCWnd@@I@Z
 extern "C" int MS_ABI impl__Create_CSplitButton__UEAAHPEB_WKAEBUtagRECT__PEAVCWnd__I_Z(
     CSplitButton* pThis, const wchar_t* lpszCaption, DWORD dwStyle, const RECT* pRect, CWnd* pParentWnd, UINT nID) {
-    return (pThis && pRect) ? pThis->Create(lpszCaption, dwStyle, *pRect, pParentWnd, nID) : FALSE;
+    return (pThis && pRect) ? pThis->CSplitButton::Create(lpszCaption, dwStyle, *pRect, pParentWnd, nID) : FALSE;
 }
 // Symbol: ?SetDropDownMenu@CSplitButton@@QEAAXII@Z
 extern "C" void MS_ABI impl__SetDropDownMenu_CSplitButton__QEAAXII_Z(CSplitButton* pThis, unsigned int nMenuId, unsigned int nSubMenu) {

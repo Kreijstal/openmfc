@@ -13,7 +13,7 @@
 // CVSListBoxBase (itself over CStatic), so CListBox is nowhere in the chain.
 // Symbol: ?GetRuntimeClass@CVSListBox@@UEBAPEAUCRuntimeClass@@XZ
 extern "C" CRuntimeClass* MS_ABI impl__GetRuntimeClass_CVSListBox__UEBAPEAUCRuntimeClass__XZ(const CVSListBox* pThis) {
-    return pThis ? pThis->GetRuntimeClass() : CVSListBox::GetThisClass();
+    return pThis ? pThis->CVSListBox::GetRuntimeClass() : CVSListBox::GetThisClass();
 }
 // Symbol: ?GetThisClass@CVSListBox@@SAPEAUCRuntimeClass@@XZ
 extern "C" CRuntimeClass* MS_ABI impl__GetThisClass_CVSListBox__SAPEAUCRuntimeClass__XZ() {
@@ -83,45 +83,45 @@ extern "C" int MS_ABI impl__PreTranslateMessage_CVSListBox__UEAAHPEAUtagMSG___Z(
 // Symbol: ?AddItem@CVSListBox@@UEAAHAEBV?$CStringT@_WV?$StrTraitMFC_DLL@_WV?$ChTraitsCRT@_W@ATL@@@@@ATL@@_KH@Z
 extern "C" int MS_ABI impl__AddItem_CVSListBox__UEAAHAEBV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL___KH_Z(
     CVSListBox* pThis, const CString* p0, uintptr_t p1, int p2) {
-    return pThis && p0 ? pThis->AddItem(*p0, p1, p2) : LB_ERR;
+    return pThis && p0 ? pThis->CVSListBox::AddItem(*p0, p1, p2) : LB_ERR;
 }
 // Symbol: ?RemoveItem@CVSListBox@@UEAAHH@Z
 extern "C" int MS_ABI impl__RemoveItem_CVSListBox__UEAAHH_Z(CVSListBox* pThis, int p0) {
-    return pThis ? pThis->RemoveItem(p0) : LB_ERR;
+    return pThis ? pThis->CVSListBox::RemoveItem(p0) : LB_ERR;
 }
 // Symbol: ?GetCount@CVSListBox@@UEBAHXZ
 extern "C" int MS_ABI impl__GetCount_CVSListBox__UEBAHXZ(const CVSListBox* pThis) {
-    return pThis ? pThis->GetCount() : 0;
+    return pThis ? pThis->CVSListBox::GetCount() : 0;
 }
 // Symbol: ?GetSelItem@CVSListBox@@UEBAHXZ
 extern "C" int MS_ABI impl__GetSelItem_CVSListBox__UEBAHXZ(const CVSListBox* pThis) {
-    return pThis ? pThis->GetSelItem() : LB_ERR;
+    return pThis ? pThis->CVSListBox::GetSelItem() : LB_ERR;
 }
 // Symbol: ?SelectItem@CVSListBox@@UEAAHH@Z
 extern "C" int MS_ABI impl__SelectItem_CVSListBox__UEAAHH_Z(CVSListBox* pThis, int p0) {
-    return pThis ? pThis->SelectItem(p0) : LB_ERR;
+    return pThis ? pThis->CVSListBox::SelectItem(p0) : LB_ERR;
 }
 // Symbol: ?EditItem@CVSListBox@@UEAAHH@Z
 extern "C" int MS_ABI impl__EditItem_CVSListBox__UEAAHH_Z(CVSListBox* pThis, int p0) {
-    return pThis ? pThis->EditItem(p0) : LB_ERR;
+    return pThis ? pThis->CVSListBox::EditItem(p0) : LB_ERR;
 }
 // Symbol: ?GetItemData@CVSListBox@@UEBA_KH@Z
 extern "C" uintptr_t MS_ABI impl__GetItemData_CVSListBox__UEBA_KH_Z(const CVSListBox* pThis, int p0) {
-    return pThis ? pThis->GetItemData(p0) : 0;
+    return pThis ? pThis->CVSListBox::GetItemData(p0) : 0;
 }
 // Symbol: ?SetItemData@CVSListBox@@UEAAXH_K@Z
 extern "C" void MS_ABI impl__SetItemData_CVSListBox__UEAAXH_K_Z(CVSListBox* pThis, int p0, uintptr_t p1) {
-    if (pThis) pThis->SetItemData(p0, p1);
+    if (pThis) pThis->CVSListBox::SetItemData(p0, p1);
 }
 // Symbol: ?GetItemText@CVSListBox@@UEBA?AV?$CStringT@_WV?$StrTraitMFC_DLL@_WV?$ChTraitsCRT@_W@ATL@@@@@ATL@@H@Z
 extern "C" void MS_ABI impl__GetItemText_CVSListBox__UEBA_AV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL__H_Z(
     CString* __ret, const CVSListBox* pThis, int p0) {
-    new(__ret) CString(pThis ? pThis->GetItemText(p0) : CString());
+    new(__ret) CString(pThis ? pThis->CVSListBox::GetItemText(p0) : CString());
 }
 // Symbol: ?SetItemText@CVSListBox@@MEAAXHAEBV?$CStringT@_WV?$StrTraitMFC_DLL@_WV?$ChTraitsCRT@_W@ATL@@@@@ATL@@@Z
 extern "C" void MS_ABI impl__SetItemText_CVSListBox__MEAAXHAEBV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL___Z(
     CVSListBox* pThis, int p0, const CString* p1) {
-    if (pThis && p1) pThis->SetItemText(p0, *p1);
+    if (pThis && p1) pThis->CVSListBox::SetItemText(p0, *p1);
 }
 int CVSListBox::AddItem(const CString& strText, uintptr_t dwData, int bSelect) {
     int nIndex = CListBox::AddString((const wchar_t*)strText);

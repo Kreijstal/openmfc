@@ -309,16 +309,16 @@ inline const MenuBarObNode* ObNodeFromPos(CObList::POSITION pos) {
 
 // Symbol: ?Create@CMFCMenuBar@@UEAAHPEAVCWnd@@KI@Z
 extern "C" int MS_ABI impl__Create_CMFCMenuBar__UEAAHPEAVCWnd__KI_Z(CMFCMenuBar* pThis, CWnd* pParentWnd, unsigned long dwStyle, unsigned int nID) {
-    return pThis ? pThis->Create(pParentWnd, dwStyle, nID) : FALSE;
+    return pThis ? pThis->CMFCMenuBar::Create(pParentWnd, dwStyle, nID) : FALSE;
 }
 // Symbol: ?CreateEx@CMFCMenuBar@@UEAAHPEAVCWnd@@KKVCRect@@I@Z
 extern "C" int MS_ABI impl__CreateEx_CMFCMenuBar__UEAAHPEAVCWnd__KKVCRect__I_Z(
     CMFCMenuBar* pThis, CWnd* pParentWnd, unsigned long dwCtrlStyle, unsigned long dwStyle, CRect rcBorders, unsigned int nID) {
-    return pThis ? pThis->CreateEx(pParentWnd, dwCtrlStyle, dwStyle, rcBorders, nID) : FALSE;
+    return pThis ? pThis->CMFCMenuBar::CreateEx(pParentWnd, dwCtrlStyle, dwStyle, rcBorders, nID) : FALSE;
 }
 // Symbol: ?CreateFromMenu@CMFCMenuBar@@UEAAXPEAUHMENU__@@HH@Z
 extern "C" void MS_ABI impl__CreateFromMenu_CMFCMenuBar__UEAAXPEAUHMENU____HH_Z(CMFCMenuBar* pThis, HMENU hMenu, int bDefaultMenu, int bForceUpdate) {
-    if (pThis) pThis->CreateFromMenu(hMenu, bDefaultMenu, bForceUpdate);
+    if (pThis) pThis->CMFCMenuBar::CreateFromMenu(hMenu, bDefaultMenu, bForceUpdate);
 }
 // Symbol: ?GetMenuItem@CMFCMenuBar@@QEBAPEAVCMFCToolBarButton@@H@Z
 extern "C" CMFCToolBarButton* MS_ABI impl__GetMenuItem_CMFCMenuBar__QEBAPEAVCMFCToolBarButton__H_Z(const CMFCMenuBar* pThis, int nIndex) {
@@ -332,11 +332,11 @@ extern "C" void MS_ABI impl__CalcFixedLayout_CMFCMenuBar__UEAA_AVCSize__HH_Z(CSi
 }
 // Symbol: ?CalcLayout@CMFCMenuBar@@UEAA?AVCSize@@KH@Z
 extern "C" void MS_ABI impl__CalcLayout_CMFCMenuBar__UEAA_AVCSize__KH_Z(CSize* pRet, CMFCMenuBar* pThis, unsigned long dwMode, int nLength) {
-    new (pRet) CSize(pThis ? pThis->CalcLayout(dwMode, nLength) : CSize());
+    new (pRet) CSize(pThis ? pThis->CMFCMenuBar::CalcLayout(dwMode, nLength) : CSize());
 }
 // Symbol: ?AdjustLocations@CMFCMenuBar@@UEAAXXZ
 extern "C" void MS_ABI impl__AdjustLocations_CMFCMenuBar__UEAAXXZ(CMFCMenuBar* pThis) {
-    if (pThis) pThis->AdjustLocations();
+    if (pThis) pThis->CMFCMenuBar::AdjustLocations();
 }
 // Symbol: ?GetMenuFont@CMFCMenuBar@@SAAEBVCFont@@H@Z
 extern "C" CFont* MS_ABI impl__GetMenuFont_CMFCMenuBar__SAAEBVCFont__H_Z(int bHorz) {

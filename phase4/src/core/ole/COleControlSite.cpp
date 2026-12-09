@@ -913,7 +913,7 @@ extern "C" long MS_ABI impl__CreateControl_COleControlSite__UEAAJPEAVCWnd__AEBU_
 extern "C" void MS_ABI impl__GetProperty_COleControlSite__UEBAXJGPEAX_Z(
     COleControlSite* pThis, long dispid, unsigned short vtProp, void* pvProp) {
     if (!pThis) return;
-    pThis->GetProperty(dispid, static_cast<VARTYPE>(vtProp), pvProp);
+    pThis->COleControlSite::GetProperty(dispid, static_cast<VARTYPE>(vtProp), pvProp);
 }
 
 // Symbol: ?AttachWindow@COleControlSite@@QEAAXXZ

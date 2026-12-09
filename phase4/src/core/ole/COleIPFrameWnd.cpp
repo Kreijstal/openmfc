@@ -376,7 +376,7 @@ extern "C" int MS_ABI impl__OnCreateControlBars_COleIPFrameWnd__UEAAHPEAVCWnd__0
 
 // Symbol: ?BuildSharedMenu@COleIPFrameWnd@@MEAAHXZ
 extern "C" int MS_ABI impl__BuildSharedMenu_COleIPFrameWnd__MEAAHXZ(COleIPFrameWnd* frame) {
-    return frame && frame->BuildSharedMenu() == S_OK;
+    return frame && frame->COleIPFrameWnd::BuildSharedMenu() == S_OK;
 }
 
 HRESULT COleIPFrameWnd::BuildSharedMenu(BOOL docObject) {

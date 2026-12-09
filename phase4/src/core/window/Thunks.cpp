@@ -1152,7 +1152,7 @@ extern "C" void MS_ABI impl__CheckRadioButton_CWnd__QEAAXHHH_Z(CWnd* pThis, int 
 // Symbol: ?CreateControlContainer@CWnd@@MEAAHPEAPEAVCOleControlContainer@@@Z
 // CWnd::CreateControlContainer
 extern "C" int MS_ABI impl__CreateControlContainer_CWnd__MEAAHPEAPEAVCOleControlContainer___Z(CWnd* pThis, COleControlContainer** p0) {
-    return (int)pThis->CreateControlContainer(p0);
+    return (int)pThis->CWnd::CreateControlContainer(p0);
 }
 // Symbol: ?CreateDlg@CWnd@@IEAAHPEB_WPEAV1@@Z
 // CWnd::CreateDlg
@@ -1167,7 +1167,7 @@ extern "C" CObject* MS_ABI impl__CreateObject_CWnd__SAPEAVCObject__XZ() {
 // Symbol: ?DrawItem@CMenu@@UEAAXPEAUtagDRAWITEMSTRUCT@@@Z
 // CMenu::DrawItem
 extern "C" void MS_ABI impl__DrawItem_CMenu__UEAAXPEAUtagDRAWITEMSTRUCT___Z(CMenu* pThis, DRAWITEMSTRUCT* p0) {
-    pThis->DrawItem(p0);
+    pThis->CMenu::DrawItem(p0);
 }
 // Symbol: ?EnableToolTips@CWnd@@QEAAHH@Z
 // CWnd::EnableToolTips
@@ -1262,7 +1262,7 @@ extern "C" int MS_ABI impl__GetGestureConfig_CWnd__QEAAHPEAVCGestureConfig___Z(C
 // Symbol: ?GetInterfaceMap@CWnd@@MEBAPEBUAFX_INTERFACEMAP@@XZ
 // CWnd::GetInterfaceMap
 extern "C" const AFX_INTERFACEMAP* MS_ABI impl__GetInterfaceMap_CWnd__MEBAPEBUAFX_INTERFACEMAP__XZ(const CWnd* pThis) {
-    return (const AFX_INTERFACEMAP*)pThis->GetInterfaceMap();
+    return (const AFX_INTERFACEMAP*)pThis->CWnd::GetInterfaceMap();
 }
 // Symbol: ?GetNextDlgGroupItem@CWnd@@QEBAPEAUCOleControlSiteOrWnd@@PEAU2@@Z
 // CWnd::GetNextDlgGroupItem
@@ -1277,7 +1277,7 @@ extern "C" COleControlSiteOrWnd* MS_ABI impl__GetNextDlgTabItem_CWnd__QEBAPEAUCO
 // Symbol: ?GetOccDialogInfo@CWnd@@MEAAPEAU_AFX_OCC_DIALOG_INFO@@XZ
 // CWnd::GetOccDialogInfo
 extern "C" _AFX_OCC_DIALOG_INFO* MS_ABI impl__GetOccDialogInfo_CWnd__MEAAPEAU_AFX_OCC_DIALOG_INFO__XZ(CWnd* pThis) {
-    return (_AFX_OCC_DIALOG_INFO*)pThis->GetOccDialogInfo();
+    return (_AFX_OCC_DIALOG_INFO*)pThis->CWnd::GetOccDialogInfo();
 }
 // Symbol: ?GetOleControlSite@CWnd@@QEBAPEAVCOleControlSite@@I@Z
 // CWnd::GetOleControlSite
@@ -1343,7 +1343,7 @@ extern "C" unsigned int MS_ABI impl__IsDlgButtonChecked_CWnd__QEBAIH_Z(const CWn
 // Symbol: ?MeasureItem@CMenu@@UEAAXPEAUtagMEASUREITEMSTRUCT@@@Z
 // CMenu::MeasureItem
 extern "C" void MS_ABI impl__MeasureItem_CMenu__UEAAXPEAUtagMEASUREITEMSTRUCT___Z(CMenu* pThis, MEASUREITEMSTRUCT* p0) {
-    pThis->MeasureItem(p0);
+    pThis->CMenu::MeasureItem(p0);
 }
 // Symbol: ?MessageBoxW@CWnd@@QEAAHPEB_W0I@Z
 // CWnd::MessageBoxW
@@ -1373,7 +1373,7 @@ extern "C" int MS_ABI impl__OnCharToItem_CWnd__IEAAHIPEAVCListBox__I_Z(CWnd* pTh
 // Symbol: ?OnChildNotify@CWnd@@MEAAHI_K_JPEA_J@Z
 // CWnd::OnChildNotify
 extern "C" int MS_ABI impl__OnChildNotify_CWnd__MEAAHI_K_JPEA_J_Z(CWnd* pThis, unsigned int p0, unsigned __int64 p1, __int64 p2, __int64* p3) {
-    return (int)pThis->OnChildNotify(p0, p1, p2, p3);
+    return (int)pThis->CWnd::OnChildNotify(p0, p1, p2, p3);
 }
 // Symbol: ?OnCompareItem@CWnd@@IEAAHHPEAUtagCOMPAREITEMSTRUCT@@@Z
 // CWnd::OnCompareItem
@@ -1529,7 +1529,7 @@ extern "C" int MS_ABI impl__SetGestureConfig_CWnd__QEAAHPEAVCGestureConfig___Z(C
 // Symbol: ?SetOccDialogInfo@CWnd@@MEAAHPEAU_AFX_OCC_DIALOG_INFO@@@Z
 // CWnd::SetOccDialogInfo
 extern "C" int MS_ABI impl__SetOccDialogInfo_CWnd__MEAAHPEAU_AFX_OCC_DIALOG_INFO___Z(CWnd* pThis, _AFX_OCC_DIALOG_INFO* p0) {
-    return (int)pThis->SetOccDialogInfo(p0);
+    return (int)pThis->CWnd::SetOccDialogInfo(p0);
 }
 // Symbol: ?SetWindowPlacement@CWnd@@QEAAHPEBUtagWINDOWPLACEMENT@@@Z
 // CWnd::SetWindowPlacement

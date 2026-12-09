@@ -1146,5 +1146,5 @@ extern "C" void MS_ABI impl___1CMFCPopupMenuBar__UEAA_XZ(void* pThis) {
 // Symbol: ?Create@CMFCPopupMenu@@UEAAHPEAVCWnd@@HHPEAUHMENU__@@HH@Z
 // CMFCPopupMenu::Create
 extern "C" int MS_ABI impl__Create_CMFCPopupMenu__UEAAHPEAVCWnd__HHPEAUHMENU____HH_Z(CMFCPopupMenu* pThis, CWnd* p0, int p1, int p2, HMENU__* p3, int p4, int p5) {
-    return (int)pThis->Create(p0, p1, p2, p3, p4, p5);
+    return (int)pThis->CMFCPopupMenu::Create(p0, p1, p2, p3, p4, p5);
 }

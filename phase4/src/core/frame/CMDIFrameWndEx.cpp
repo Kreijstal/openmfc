@@ -909,7 +909,7 @@ CMDIChildWndEx* CMDIFrameWndEx::ControlBarToTabbedDocument(CDockablePane* pane) 
 // Symbol: ?ControlBarToTabbedDocument@CMDIFrameWndEx@@UEAAPEAVCMDIChildWndEx@@PEAVCDockablePane@@@Z
 extern "C" CMDIChildWndEx* MS_ABI impl__ControlBarToTabbedDocument_CMDIFrameWndEx__UEAAPEAVCMDIChildWndEx__PEAVCDockablePane___Z(
     CMDIFrameWndEx* pThis, CDockablePane* pBar) {
-    return pThis ? pThis->ControlBarToTabbedDocument(pBar) : nullptr;
+    return pThis ? pThis->CMDIFrameWndEx::ControlBarToTabbedDocument(pBar) : nullptr;
 }
 
 CMDIChildWndEx* CMDIFrameWndEx::CreateDocumentWindow(const wchar_t*, CObject*) {
@@ -1619,7 +1619,7 @@ BOOL CMDIFrameWndEx::OnCreateClient(CREATESTRUCTW* create, CCreateContext*) {
 // Symbol: ?OnCreateClient@CMDIFrameWndEx@@MEAAHPEAUtagCREATESTRUCTW@@PEAUCCreateContext@@@Z
 extern "C" int MS_ABI impl__OnCreateClient_CMDIFrameWndEx__MEAAHPEAUtagCREATESTRUCTW__PEAUCCreateContext___Z(
     CMDIFrameWndEx* pThis, CREATESTRUCTW* lpcs, CCreateContext* pContext) {
-    return pThis && pThis->OnCreateClient(lpcs, pContext);
+    return pThis && pThis->CMDIFrameWndEx::OnCreateClient(lpcs, pContext);
 }
 
 // CMDIFrameWndEx::OnDestroy() — retail entry RVA 0x893b0. In order:
@@ -2809,7 +2809,7 @@ BOOL CMDIFrameWndEx::TabbedDocumentToControlBar(CMDIChildWndEx* document) {
 // Symbol: ?TabbedDocumentToControlBar@CMDIFrameWndEx@@UEAAHPEAVCMDIChildWndEx@@@Z
 extern "C" int MS_ABI impl__TabbedDocumentToControlBar_CMDIFrameWndEx__UEAAHPEAVCMDIChildWndEx___Z(
     CMDIFrameWndEx* pThis, CMDIChildWndEx* pMDIChildWnd) {
-    return pThis && pThis->TabbedDocumentToControlBar(pMDIChildWnd);
+    return pThis && pThis->CMDIFrameWndEx::TabbedDocumentToControlBar(pMDIChildWnd);
 }
 
 // Symbol: ?UpdateMDITabbedBarsIcons@CMDIFrameWndEx@@QEAAXXZ

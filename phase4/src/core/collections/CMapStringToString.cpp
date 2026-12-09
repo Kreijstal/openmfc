@@ -58,7 +58,7 @@ extern "C" void MS_ABI impl__RemoveAll_CMapStringToString__QEAAXXZ(CMapStringToS
 // Symbol: ?RemoveKey@CMapStringToString@@QEAAHPEB_W@Z
 extern "C" int MS_ABI impl__RemoveKey_CMapStringToString__QEAAHPEB_W_Z(CMapStringToString* pThis, const wchar_t* key) { return (pThis && pThis->RemoveKey(key)) ? 1 : 0; }
 // Symbol: ?Serialize@CMapStringToString@@UEAAXAEAVCArchive@@@Z
-extern "C" void MS_ABI impl__Serialize_CMapStringToString__UEAAXAEAVCArchive___Z(CMapStringToString* pThis, CArchive& ar) { if (pThis) pThis->Serialize(ar); }
+extern "C" void MS_ABI impl__Serialize_CMapStringToString__UEAAXAEAVCArchive___Z(CMapStringToString* pThis, CArchive& ar) { if (pThis) pThis->CMapStringToString::Serialize(ar); }
 CMapStringToString::CMapStringToString(INT_PTR nBlockSize) { std::lock_guard<std::mutex> lock(g_collectionStateMutex); EnsureCStringMapStringStorage(this, ClampCollectionBlockSize(nBlockSize)); }
 CMapStringToString::~CMapStringToString() { std::lock_guard<std::mutex> lock(g_collectionStateMutex); RemoveCollectionState<CMapStringToString, CStringMapStringState>(this); }
 INT_PTR CMapStringToString::GetCount() const { std::lock_guard<std::mutex> lock(g_collectionStateMutex); const auto* state = FindCStringMapStringStorage(this); return state ? state->data.GetCount() : 0; }

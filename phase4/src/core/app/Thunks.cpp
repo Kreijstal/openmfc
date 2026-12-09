@@ -1116,5 +1116,5 @@
 // Symbol: ?InitApplication@CWinApp@@UEAAHXZ
 // CWinApp::InitApplication
 extern "C" int MS_ABI impl__InitApplication_CWinApp__UEAAHXZ(CWinApp* pThis) {
-    return (int)pThis->InitApplication();
+    return (int)pThis->CWinApp::InitApplication();
 }

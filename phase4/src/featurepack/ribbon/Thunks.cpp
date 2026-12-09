@@ -1484,10 +1484,10 @@ extern "C" int MS_ABI impl__Create_CMFCRibbonBar__QEAAHPEAVCWnd__KI_Z(CMFCRibbon
 // Symbol: ?SetID@CMFCRibbonBaseElement@@UEAAXI@Z
 // CMFCRibbonBaseElement::SetID
 extern "C" void MS_ABI impl__SetID_CMFCRibbonBaseElement__UEAAXI_Z(CMFCRibbonBaseElement* pThis, unsigned int p0) {
-    pThis->SetID(p0);
+    pThis->CMFCRibbonBaseElement::SetID(p0);
 }
 // Symbol: ?SetText@CMFCRibbonBaseElement@@UEAAXPEB_W@Z
 // CMFCRibbonBaseElement::SetText
 extern "C" void MS_ABI impl__SetText_CMFCRibbonBaseElement__UEAAXPEB_W_Z(CMFCRibbonBaseElement* pThis, const wchar_t* p0) {
-    pThis->SetText(p0);
+    pThis->CMFCRibbonBaseElement::SetText(p0);
 }

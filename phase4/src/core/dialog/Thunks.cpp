@@ -1166,7 +1166,7 @@ extern "C" void MS_ABI impl__CancelToClose_CPropertyPage__QEAAXXZ(CPropertyPage*
 // Symbol: ?Create@CPropertySheet@@UEAAHPEAVCWnd@@KK@Z
 // CPropertySheet::Create
 extern "C" int MS_ABI impl__Create_CPropertySheet__UEAAHPEAVCWnd__KK_Z(CPropertySheet* pThis, CWnd* p0, unsigned long p1, unsigned long p2) {
-    return (int)pThis->Create(p0, p1, p2);
+    return (int)pThis->CPropertySheet::Create(p0, p1, p2);
 }
 // Symbol: ?CreatePrinterDC@CPrintDialogEx@@QEAAPEAUHDC__@@XZ
 // CPrintDialogEx::CreatePrinterDC
@@ -1176,27 +1176,27 @@ extern "C" HDC__* MS_ABI impl__CreatePrinterDC_CPrintDialogEx__QEAAPEAUHDC____XZ
 // Symbol: ?DoModal@CColorDialog@@UEAA_JXZ
 // CColorDialog::DoModal
 extern "C" __int64 MS_ABI impl__DoModal_CColorDialog__UEAA_JXZ(CColorDialog* pThis) {
-    return (__int64)pThis->DoModal();
+    return (__int64)pThis->CColorDialog::DoModal();
 }
 // Symbol: ?DoModal@CFontDialog@@UEAA_JXZ
 // CFontDialog::DoModal
 extern "C" __int64 MS_ABI impl__DoModal_CFontDialog__UEAA_JXZ(CFontDialog* pThis) {
-    return (__int64)pThis->DoModal();
+    return (__int64)pThis->CFontDialog::DoModal();
 }
 // Symbol: ?DoModal@CPrintDialog@@UEAA_JXZ
 // CPrintDialog::DoModal
 extern "C" __int64 MS_ABI impl__DoModal_CPrintDialog__UEAA_JXZ(CPrintDialog* pThis) {
-    return (__int64)pThis->DoModal();
+    return (__int64)pThis->CPrintDialog::DoModal();
 }
 // Symbol: ?DoModal@CPrintDialogEx@@UEAA_JXZ
 // CPrintDialogEx::DoModal
 extern "C" __int64 MS_ABI impl__DoModal_CPrintDialogEx__UEAA_JXZ(CPrintDialogEx* pThis) {
-    return (__int64)pThis->DoModal();
+    return (__int64)pThis->CPrintDialogEx::DoModal();
 }
 // Symbol: ?DoModal@CPropertySheet@@UEAA_JXZ
 // CPropertySheet::DoModal
 extern "C" __int64 MS_ABI impl__DoModal_CPropertySheet__UEAA_JXZ(CPropertySheet* pThis) {
-    return (__int64)pThis->DoModal();
+    return (__int64)pThis->CPropertySheet::DoModal();
 }
 // Symbol: ?DoModal@CTaskDialog@@QEAA_JPEAUHWND__@@@Z
 // CTaskDialog::DoModal
@@ -1266,7 +1266,7 @@ extern "C" int MS_ABI impl__GetPageIndex_CPropertySheet__QEAAHPEAVCPropertyPage_
 // Symbol: ?GetParentSheet@CPropertyPage@@UEAAPEAVCPropertySheet@@XZ
 // CPropertyPage::GetParentSheet
 extern "C" CPropertySheet* MS_ABI impl__GetParentSheet_CPropertyPage__UEAAPEAVCPropertySheet__XZ(CPropertyPage* pThis) {
-    return (CPropertySheet*)pThis->GetParentSheet();
+    return (CPropertySheet*)pThis->CPropertyPage::GetParentSheet();
 }
 // Symbol: ?GetSavedCustomColors@CColorDialog@@SAPEAKXZ
 // Static: CColorDialog::GetSavedCustomColors
@@ -1276,57 +1276,57 @@ extern "C" unsigned long* MS_ABI impl__GetSavedCustomColors_CColorDialog__SAPEAK
 // Symbol: ?OnApply@CPropertyPage@@UEAAHXZ
 // CPropertyPage::OnApply
 extern "C" int MS_ABI impl__OnApply_CPropertyPage__UEAAHXZ(CPropertyPage* pThis) {
-    return (int)pThis->OnApply();
+    return (int)pThis->CPropertyPage::OnApply();
 }
 // Symbol: ?OnCancel@CPropertyPage@@UEAAXXZ
 // CPropertyPage::OnCancel
 extern "C" void MS_ABI impl__OnCancel_CPropertyPage__UEAAXXZ(CPropertyPage* pThis) {
-    pThis->OnCancel();
+    pThis->CPropertyPage::OnCancel();
 }
 // Symbol: ?OnInitDialog@CPropertySheet@@UEAAHXZ
 // CPropertySheet::OnInitDialog
 extern "C" int MS_ABI impl__OnInitDialog_CPropertySheet__UEAAHXZ(CPropertySheet* pThis) {
-    return (int)pThis->OnInitDialog();
+    return (int)pThis->CPropertySheet::OnInitDialog();
 }
 // Symbol: ?OnKillActive@CPropertyPage@@UEAAHXZ
 // CPropertyPage::OnKillActive
 extern "C" int MS_ABI impl__OnKillActive_CPropertyPage__UEAAHXZ(CPropertyPage* pThis) {
-    return (int)pThis->OnKillActive();
+    return (int)pThis->CPropertyPage::OnKillActive();
 }
 // Symbol: ?OnOK@CPropertyPage@@UEAAXXZ
 // CPropertyPage::OnOK
 extern "C" void MS_ABI impl__OnOK_CPropertyPage__UEAAXXZ(CPropertyPage* pThis) {
-    pThis->OnOK();
+    pThis->CPropertyPage::OnOK();
 }
 // Symbol: ?OnQueryCancel@CPropertyPage@@UEAAHXZ
 // CPropertyPage::OnQueryCancel
 extern "C" int MS_ABI impl__OnQueryCancel_CPropertyPage__UEAAHXZ(CPropertyPage* pThis) {
-    return (int)pThis->OnQueryCancel();
+    return (int)pThis->CPropertyPage::OnQueryCancel();
 }
 // Symbol: ?OnReset@CPropertyPage@@UEAAXXZ
 // CPropertyPage::OnReset
 extern "C" void MS_ABI impl__OnReset_CPropertyPage__UEAAXXZ(CPropertyPage* pThis) {
-    pThis->OnReset();
+    pThis->CPropertyPage::OnReset();
 }
 // Symbol: ?OnSetActive@CPropertyPage@@UEAAHXZ
 // CPropertyPage::OnSetActive
 extern "C" int MS_ABI impl__OnSetActive_CPropertyPage__UEAAHXZ(CPropertyPage* pThis) {
-    return (int)pThis->OnSetActive();
+    return (int)pThis->CPropertyPage::OnSetActive();
 }
 // Symbol: ?OnWizardBack@CPropertyPage@@UEAA_JXZ
 // CPropertyPage::OnWizardBack
 extern "C" __int64 MS_ABI impl__OnWizardBack_CPropertyPage__UEAA_JXZ(CPropertyPage* pThis) {
-    return (__int64)pThis->OnWizardBack();
+    return (__int64)pThis->CPropertyPage::OnWizardBack();
 }
 // Symbol: ?OnWizardFinish@CPropertyPage@@UEAAHXZ
 // CPropertyPage::OnWizardFinish
 extern "C" int MS_ABI impl__OnWizardFinish_CPropertyPage__UEAAHXZ(CPropertyPage* pThis) {
-    return (int)pThis->OnWizardFinish();
+    return (int)pThis->CPropertyPage::OnWizardFinish();
 }
 // Symbol: ?OnWizardNext@CPropertyPage@@UEAA_JXZ
 // CPropertyPage::OnWizardNext
 extern "C" __int64 MS_ABI impl__OnWizardNext_CPropertyPage__UEAA_JXZ(CPropertyPage* pThis) {
-    return (__int64)pThis->OnWizardNext();
+    return (__int64)pThis->CPropertyPage::OnWizardNext();
 }
 // Symbol: ?QuerySiblings@CPropertyPage@@QEAA_J_K_J@Z
 // CPropertyPage::QuerySiblings

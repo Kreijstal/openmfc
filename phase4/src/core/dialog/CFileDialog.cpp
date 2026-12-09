@@ -224,7 +224,7 @@ CString CFileDialog::GetNextPathName(void*& pos) const {
 // Symbol: ?GetInterfaceMap@CFileDialog@@MEBAPEBUAFX_INTERFACEMAP@@XZ
 extern "C" const AFX_INTERFACEMAP* MS_ABI impl__GetInterfaceMap_CFileDialog__MEBAPEBUAFX_INTERFACEMAP__XZ(
     const CFileDialog* pThis) {
-    return pThis ? pThis->GetInterfaceMap() : CWnd::GetThisInterfaceMap();
+    return pThis ? pThis->CFileDialog::GetInterfaceMap() : CWnd::GetThisInterfaceMap();
 }
 // Symbol: ?GetOFN@CFileDialog@@QEAAAEAUtagOFNW@@XZ
 extern "C" OPENFILENAMEW* MS_ABI impl__GetOFN_CFileDialog__QEAAAEAUtagOFNW__XZ(CFileDialog* pThis) {

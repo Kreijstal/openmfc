@@ -1178,17 +1178,17 @@ extern "C" void MS_ABI impl___1CSplitterWnd__UEAA_XZ(void* pThis) {
 // Symbol: ?ActivateFrame@CFrameWnd@@UEAAXH@Z
 // CFrameWnd::ActivateFrame
 extern "C" void MS_ABI impl__ActivateFrame_CFrameWnd__UEAAXH_Z(CFrameWnd* pThis, int p0) {
-    pThis->ActivateFrame(p0);
+    pThis->CFrameWnd::ActivateFrame(p0);
 }
 // Symbol: ?ActivateFrame@CMDIChildWnd@@UEAAXH@Z
 // CMDIChildWnd::ActivateFrame
 extern "C" void MS_ABI impl__ActivateFrame_CMDIChildWnd__UEAAXH_Z(CMDIChildWnd* pThis, int p0) {
-    pThis->ActivateFrame(p0);
+    pThis->CMDIChildWnd::ActivateFrame(p0);
 }
 // Symbol: ?BeginModalState@CFrameWnd@@UEAAXXZ
 // CFrameWnd::BeginModalState
 extern "C" void MS_ABI impl__BeginModalState_CFrameWnd__UEAAXXZ(CFrameWnd* pThis) {
-    pThis->BeginModalState();
+    pThis->CFrameWnd::BeginModalState();
 }
 // Symbol: ?BringToTop@CFrameWnd@@IEAAXH@Z
 // CFrameWnd::BringToTop
@@ -1208,7 +1208,7 @@ extern "C" int MS_ABI impl__CanEnterHelpMode_CFrameWnd__QEAAHXZ(CFrameWnd* pThis
 // Symbol: ?Create@CMDIChildWnd@@UEAAHPEB_W0KAEBUtagRECT@@PEAVCMDIFrameWnd@@PEAUCCreateContext@@@Z
 // CMDIChildWnd::Create
 extern "C" int MS_ABI impl__Create_CMDIChildWnd__UEAAHPEB_W0KAEBUtagRECT__PEAVCMDIFrameWnd__PEAUCCreateContext___Z(CMDIChildWnd* pThis, const wchar_t* p0, const wchar_t* p1, unsigned long p2, const RECT* p3, CMDIFrameWnd* p4, CCreateContext* p5) {
-    return (int)pThis->Create(p0, p1, p2, (*p3), p4, p5);
+    return (int)pThis->CMDIChildWnd::Create(p0, p1, p2, (*p3), p4, p5);
 }
 // Symbol: ?Create@CSplitterWnd@@UEAAHPEAVCWnd@@HHUtagSIZE@@PEAUCCreateContext@@KI@Z
 // CSplitterWnd::Create
@@ -1218,7 +1218,7 @@ extern "C" int MS_ABI impl__Create_CSplitterWnd__UEAAHPEAVCWnd__HHUtagSIZE__PEAU
 // Symbol: ?CreateClient@CMDIFrameWnd@@UEAAHPEAUtagCREATESTRUCTW@@PEAVCMenu@@@Z
 // CMDIFrameWnd::CreateClient
 extern "C" int MS_ABI impl__CreateClient_CMDIFrameWnd__UEAAHPEAUtagCREATESTRUCTW__PEAVCMenu___Z(CMDIFrameWnd* pThis, CREATESTRUCTW* p0, CMenu* p1) {
-    return (int)pThis->CreateClient(p0, p1);
+    return (int)pThis->CMDIFrameWnd::CreateClient(p0, p1);
 }
 // Symbol: ?CreateFloatingFrame@CFrameWnd@@QEAAPEAVCMiniDockFrameWnd@@K@Z
 // CFrameWnd::CreateFloatingFrame
@@ -1248,7 +1248,7 @@ extern "C" void MS_ABI impl__DestroyDockBars_CFrameWnd__QEAAXXZ(CFrameWnd* pThis
 // Symbol: ?DestroyWindow@CMDIChildWnd@@UEAAHXZ
 // CMDIChildWnd::DestroyWindow
 extern "C" int MS_ABI impl__DestroyWindow_CMDIChildWnd__UEAAHXZ(CMDIChildWnd* pThis) {
-    return (int)pThis->DestroyWindow();
+    return (int)pThis->CMDIChildWnd::DestroyWindow();
 }
 // Symbol: ?DockControlBar@CFrameWnd@@QEAAXPEAVCControlBar@@IPEBUtagRECT@@@Z
 // CFrameWnd::DockControlBar
@@ -1273,7 +1273,7 @@ extern "C" int MS_ABI impl__EnableDocking_CFrameWndEx__QEAAHK_Z(CFrameWndEx* pTh
 // Symbol: ?EndModalState@CFrameWnd@@UEAAXXZ
 // CFrameWnd::EndModalState
 extern "C" void MS_ABI impl__EndModalState_CFrameWnd__UEAAXXZ(CFrameWnd* pThis) {
-    pThis->EndModalState();
+    pThis->CFrameWnd::EndModalState();
 }
 // Symbol: ?ExitHelpMode@CFrameWnd@@UEAAXXZ
 // CFrameWnd::ExitHelpMode
@@ -1308,7 +1308,7 @@ extern "C" CMDIFrameWnd* MS_ABI impl__GetMDIFrame_CMDIChildWnd__QEAAPEAVCMDIFram
 // Symbol: ?GetMenu@CFrameWnd@@UEBAPEAVCMenu@@XZ
 // CFrameWnd::GetMenu
 extern "C" CMenu* MS_ABI impl__GetMenu_CFrameWnd__UEBAPEAVCMenu__XZ(const CFrameWnd* pThis) {
-    return (CMenu*)pThis->GetMenu();
+    return (CMenu*)pThis->CFrameWnd::GetMenu();
 }
 // Symbol: ?GetMenuBarInfo@CFrameWnd@@QEBAHJJPEAUtagMENUBARINFO@@@Z
 // CFrameWnd::GetMenuBarInfo
@@ -1318,7 +1318,7 @@ extern "C" int MS_ABI impl__GetMenuBarInfo_CFrameWnd__QEBAHJJPEAUtagMENUBARINFO_
 // Symbol: ?GetMessageBar@CFrameWnd@@UEAAPEAVCWnd@@XZ
 // CFrameWnd::GetMessageBar
 extern "C" CWnd* MS_ABI impl__GetMessageBar_CFrameWnd__UEAAPEAVCWnd__XZ(CFrameWnd* pThis) {
-    return (CWnd*)pThis->GetMessageBar();
+    return (CWnd*)pThis->CFrameWnd::GetMessageBar();
 }
 // Symbol: ?GetPane@CSplitterWnd@@QEBAPEAVCWnd@@HH@Z
 // CSplitterWnd::GetPane
@@ -1343,7 +1343,7 @@ extern "C" void MS_ABI impl__LoadBarState_CFrameWnd__QEAAXPEB_W_Z(CFrameWnd* pTh
 // Symbol: ?LoadFrame@CFrameWndEx@@UEAAHIKPEAVCWnd@@PEAUCCreateContext@@@Z
 // CFrameWndEx::LoadFrame
 extern "C" int MS_ABI impl__LoadFrame_CFrameWndEx__UEAAHIKPEAVCWnd__PEAUCCreateContext___Z(CFrameWndEx* pThis, unsigned int p0, unsigned long p1, CWnd* p2, CCreateContext* p3) {
-    return (int)pThis->LoadFrame(p0, p1, p2, p3);
+    return (int)pThis->CFrameWndEx::LoadFrame(p0, p1, p2, p3);
 }
 // Symbol: ?MDIGetActive@CMDIFrameWnd@@QEBAPEAVCMDIChildWnd@@PEAH@Z
 // CMDIFrameWnd::MDIGetActive
@@ -1353,7 +1353,7 @@ extern "C" CMDIChildWnd* MS_ABI impl__MDIGetActive_CMDIFrameWnd__QEBAPEAVCMDIChi
 // Symbol: ?NegotiateBorderSpace@CFrameWnd@@UEAAHIPEAUtagRECT@@@Z
 // CFrameWnd::NegotiateBorderSpace
 extern "C" int MS_ABI impl__NegotiateBorderSpace_CFrameWnd__UEAAHIPEAUtagRECT___Z(CFrameWnd* pThis, unsigned int p0, RECT* p1) {
-    return (int)pThis->NegotiateBorderSpace(p0, p1);
+    return (int)pThis->CFrameWnd::NegotiateBorderSpace(p0, p1);
 }
 // Symbol: ?NotifyFloatingWindows@CFrameWnd@@QEAAXK@Z
 // CFrameWnd::NotifyFloatingWindows
@@ -1548,7 +1548,7 @@ extern "C" __int64 MS_ABI impl__OnSetMessageString_CFrameWnd__IEAA_J_K_J_Z(CFram
 // Symbol: ?OnSetPreviewMode@CFrameWnd@@UEAAXHPEAUCPrintPreviewState@@@Z
 // CFrameWnd::OnSetPreviewMode
 extern "C" void MS_ABI impl__OnSetPreviewMode_CFrameWnd__UEAAXHPEAUCPrintPreviewState___Z(CFrameWnd* pThis, int p0, CPrintPreviewState* p1) {
-    pThis->OnSetPreviewMode(p0, p1);
+    pThis->CFrameWnd::OnSetPreviewMode(p0, p1);
 }
 // Symbol: ?OnSize@CFrameWnd@@IEAAXIHH@Z
 // CFrameWnd::OnSize
@@ -1578,12 +1578,12 @@ extern "C" void MS_ABI impl__OnUpdateControlBarMenu_CFrameWnd__QEAAXPEAVCCmdUI__
 // Symbol: ?OnUpdateFrameMenu@CFrameWnd@@UEAAXPEAUHMENU__@@@Z
 // CFrameWnd::OnUpdateFrameMenu
 extern "C" void MS_ABI impl__OnUpdateFrameMenu_CFrameWnd__UEAAXPEAUHMENU_____Z(CFrameWnd* pThis, HMENU__* p0) {
-    pThis->OnUpdateFrameMenu(p0);
+    pThis->CFrameWnd::OnUpdateFrameMenu(p0);
 }
 // Symbol: ?OnUpdateFrameTitle@CFrameWnd@@UEAAXH@Z
 // CFrameWnd::OnUpdateFrameTitle
 extern "C" void MS_ABI impl__OnUpdateFrameTitle_CFrameWnd__UEAAXH_Z(CFrameWnd* pThis, int p0) {
-    pThis->OnUpdateFrameTitle(p0);
+    pThis->CFrameWnd::OnUpdateFrameTitle(p0);
 }
 // Symbol: ?OnUpdateKeyIndicator@CFrameWnd@@IEAAXPEAVCCmdUI@@@Z
 // CFrameWnd::OnUpdateKeyIndicator
@@ -1598,7 +1598,7 @@ extern "C" void MS_ABI impl__OnVScroll_CFrameWnd__IEAAXIIPEAVCScrollBar___Z(CFra
 // Symbol: ?PostNcDestroy@CFrameWnd@@MEAAXXZ
 // CFrameWnd::PostNcDestroy
 extern "C" void MS_ABI impl__PostNcDestroy_CFrameWnd__MEAAXXZ(CFrameWnd* pThis) {
-    pThis->PostNcDestroy();
+    pThis->CFrameWnd::PostNcDestroy();
 }
 // Symbol: ?ProcessHelpMsg@CFrameWnd@@IEAAHAEAUtagMSG@@PEAK@Z
 // CFrameWnd::ProcessHelpMsg
@@ -1608,7 +1608,7 @@ extern "C" int MS_ABI impl__ProcessHelpMsg_CFrameWnd__IEAAHAEAUtagMSG__PEAK_Z(CF
 // Symbol: ?RecalcLayout@CFrameWnd@@UEAAXH@Z
 // CFrameWnd::RecalcLayout
 extern "C" void MS_ABI impl__RecalcLayout_CFrameWnd__UEAAXH_Z(CFrameWnd* pThis, int p0) {
-    pThis->RecalcLayout(p0);
+    pThis->CFrameWnd::RecalcLayout(p0);
 }
 // Symbol: ?RecalcLayout@CSplitterWnd@@UEAAXXZ
 // CSplitterWnd::RecalcLayout
@@ -1648,7 +1648,7 @@ extern "C" HWND__* MS_ABI impl__SetHelpCapture_CFrameWnd__IEAAPEAUHWND____UtagPO
 // Symbol: ?SetMenu@CFrameWnd@@UEAAHPEAVCMenu@@@Z
 // CFrameWnd::SetMenu
 extern "C" int MS_ABI impl__SetMenu_CFrameWnd__UEAAHPEAVCMenu___Z(CFrameWnd* pThis, CMenu* p0) {
-    return (int)pThis->SetMenu(p0);
+    return (int)pThis->CFrameWnd::SetMenu(p0);
 }
 // Symbol: ?SetMessageText@CFrameWnd@@QEAAXI@Z
 // CFrameWnd::SetMessageText

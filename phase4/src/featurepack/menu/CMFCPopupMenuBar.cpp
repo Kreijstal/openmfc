@@ -7,11 +7,11 @@
 
 // Symbol: ?ImportFromMenu@CMFCPopupMenuBar@@UEAAHPEAUHMENU__@@H@Z
 extern "C" int MS_ABI impl__ImportFromMenu_CMFCPopupMenuBar__UEAAHPEAUHMENU____H_Z(CMFCPopupMenuBar* pThis, HMENU hMenu, int bShowAllCommands) {
-    return pThis ? pThis->ImportFromMenu(hMenu, bShowAllCommands) : FALSE;
+    return pThis ? pThis->CMFCPopupMenuBar::ImportFromMenu(hMenu, bShowAllCommands) : FALSE;
 }
 // Symbol: ?ExportToMenu@CMFCPopupMenuBar@@UEBAPEAUHMENU__@@XZ
 extern "C" HMENU MS_ABI impl__ExportToMenu_CMFCPopupMenuBar__UEBAPEAUHMENU____XZ(const CMFCPopupMenuBar* pThis) {
-    return pThis ? pThis->ExportToMenu() : nullptr;
+    return pThis ? pThis->CMFCPopupMenuBar::ExportToMenu() : nullptr;
 }
 // Symbol: ?BuildOrigItems@CMFCPopupMenuBar@@QEAAHI@Z
 extern "C" int MS_ABI impl__BuildOrigItems_CMFCPopupMenuBar__QEAAHI_Z(CMFCPopupMenuBar* pThis, unsigned int uiMenuResID) {
@@ -23,19 +23,19 @@ extern "C" int MS_ABI impl__GetGutterWidth_CMFCPopupMenuBar__QEAAHXZ(CMFCPopupMe
 }
 // Symbol: ?CalcSize@CMFCPopupMenuBar@@MEAA?AVCSize@@H@Z
 extern "C" void MS_ABI impl__CalcSize_CMFCPopupMenuBar__MEAA_AVCSize__H_Z(CSize* pRet, CMFCPopupMenuBar* pThis, int bVertDock) {
-    new (pRet) CSize(pThis ? pThis->CalcSize(bVertDock) : CSize());
+    new (pRet) CSize(pThis ? pThis->CMFCPopupMenuBar::CalcSize(bVertDock) : CSize());
 }
 // Symbol: ?AdjustLayout@CMFCPopupMenuBar@@MEAAXXZ
 extern "C" void MS_ABI impl__AdjustLayout_CMFCPopupMenuBar__MEAAXXZ(CMFCPopupMenuBar* pThis) {
-    if (pThis) pThis->AdjustLayout();
+    if (pThis) pThis->CMFCPopupMenuBar::AdjustLayout();
 }
 // Symbol: ?AdjustLocations@CMFCPopupMenuBar@@MEAAXXZ
 extern "C" void MS_ABI impl__AdjustLocations_CMFCPopupMenuBar__MEAAXXZ(CMFCPopupMenuBar* pThis) {
-    if (pThis) pThis->AdjustLocations();
+    if (pThis) pThis->CMFCPopupMenuBar::AdjustLocations();
 }
 // Symbol: ?CloseDelayedSubMenu@CMFCPopupMenuBar@@UEAAXXZ
 extern "C" void MS_ABI impl__CloseDelayedSubMenu_CMFCPopupMenuBar__UEAAXXZ(CMFCPopupMenuBar* pThis) {
-    if (pThis) pThis->CloseDelayedSubMenu();
+    if (pThis) pThis->CMFCPopupMenuBar::CloseDelayedSubMenu();
 }
 CMFCPopupMenuBar::CMFCPopupMenuBar() {
     memset(_mfcpopupmenubar_padding, 0, sizeof(_mfcpopupmenubar_padding));

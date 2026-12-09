@@ -1146,32 +1146,32 @@ extern "C" void MS_ABI impl__Close_CFileFind__QEAAXXZ(CFileFind* pThis) {
 // Symbol: ?Close@CStdioFile@@UEAAXXZ
 // CStdioFile::Close
 extern "C" void MS_ABI impl__Close_CStdioFile__UEAAXXZ(CStdioFile* pThis) {
-    pThis->Close();
+    pThis->CStdioFile::Close();
 }
 // Symbol: ?FindFile@CFileFind@@UEAAHPEB_WK@Z
 // CFileFind::FindFile
 extern "C" int MS_ABI impl__FindFile_CFileFind__UEAAHPEB_WK_Z(CFileFind* pThis, const wchar_t* p0, unsigned long p1) {
-    return (int)pThis->FindFile(p0, p1);
+    return (int)pThis->CFileFind::FindFile(p0, p1);
 }
 // Symbol: ?Flush@CStdioFile@@UEAAXXZ
 // CStdioFile::Flush
 extern "C" void MS_ABI impl__Flush_CStdioFile__UEAAXXZ(CStdioFile* pThis) {
-    pThis->Flush();
+    pThis->CStdioFile::Flush();
 }
 // Symbol: ?GetCreationTime@CFileFind@@UEBAHPEAU_FILETIME@@@Z
 // CFileFind::GetCreationTime
 extern "C" int MS_ABI impl__GetCreationTime_CFileFind__UEBAHPEAU_FILETIME___Z(const CFileFind* pThis, _FILETIME* p0) {
-    return (int)pThis->GetCreationTime(p0);
+    return (int)pThis->CFileFind::GetCreationTime(p0);
 }
 // Symbol: ?GetLastAccessTime@CFileFind@@UEBAHPEAU_FILETIME@@@Z
 // CFileFind::GetLastAccessTime
 extern "C" int MS_ABI impl__GetLastAccessTime_CFileFind__UEBAHPEAU_FILETIME___Z(const CFileFind* pThis, _FILETIME* p0) {
-    return (int)pThis->GetLastAccessTime(p0);
+    return (int)pThis->CFileFind::GetLastAccessTime(p0);
 }
 // Symbol: ?GetLastWriteTime@CFileFind@@UEBAHPEAU_FILETIME@@@Z
 // CFileFind::GetLastWriteTime
 extern "C" int MS_ABI impl__GetLastWriteTime_CFileFind__UEBAHPEAU_FILETIME___Z(const CFileFind* pThis, _FILETIME* p0) {
-    return (int)pThis->GetLastWriteTime(p0);
+    return (int)pThis->CFileFind::GetLastWriteTime(p0);
 }
 // Symbol: ?GetLength@CFileFind@@QEBA_KXZ
 // CFileFind::GetLength
@@ -1181,35 +1181,35 @@ extern "C" unsigned __int64 MS_ABI impl__GetLength_CFileFind__QEBA_KXZ(const CFi
 // Symbol: ?IsDots@CFileFind@@UEBAHXZ
 // CFileFind::IsDots
 extern "C" int MS_ABI impl__IsDots_CFileFind__UEBAHXZ(const CFileFind* pThis) {
-    return (int)pThis->IsDots();
+    return (int)pThis->CFileFind::IsDots();
 }
 // Symbol: ?MatchesMask@CFileFind@@UEBAHK@Z
 // CFileFind::MatchesMask
 extern "C" int MS_ABI impl__MatchesMask_CFileFind__UEBAHK_Z(const CFileFind* pThis, unsigned long p0) {
-    return (int)pThis->MatchesMask(p0);
+    return (int)pThis->CFileFind::MatchesMask(p0);
 }
 // Symbol: ?Read@CStdioFile@@UEAAIPEAXI@Z
 // CStdioFile::Read
 extern "C" unsigned int MS_ABI impl__Read_CStdioFile__UEAAIPEAXI_Z(CStdioFile* pThis, void* p0, unsigned int p1) {
-    return (unsigned int)pThis->Read(p0, p1);
+    return (unsigned int)pThis->CStdioFile::Read(p0, p1);
 }
 // Symbol: ?ReadString@CStdioFile@@UEAAPEA_WPEA_WI@Z
 // CStdioFile::ReadString
 extern "C" wchar_t* MS_ABI impl__ReadString_CStdioFile__UEAAPEA_WPEA_WI_Z(CStdioFile* pThis, wchar_t* p0, unsigned int p1) {
-    return (wchar_t*)pThis->ReadString(p0, p1);
+    return (wchar_t*)pThis->CStdioFile::ReadString(p0, p1);
 }
 // Symbol: ?Seek@CStdioFile@@UEAA_K_JI@Z
 // CStdioFile::Seek
 extern "C" unsigned __int64 MS_ABI impl__Seek_CStdioFile__UEAA_K_JI_Z(CStdioFile* pThis, __int64 p0, unsigned int p1) {
-    return (unsigned __int64)pThis->Seek(p0, p1);
+    return (unsigned __int64)pThis->CStdioFile::Seek(p0, p1);
 }
 // Symbol: ?Write@CStdioFile@@UEAAXPEBXI@Z
 // CStdioFile::Write
 extern "C" void MS_ABI impl__Write_CStdioFile__UEAAXPEBXI_Z(CStdioFile* pThis, const void* p0, unsigned int p1) {
-    pThis->Write(p0, p1);
+    pThis->CStdioFile::Write(p0, p1);
 }
 // Symbol: ?WriteString@CStdioFile@@UEAAXPEB_W@Z
 // CStdioFile::WriteString
 extern "C" void MS_ABI impl__WriteString_CStdioFile__UEAAXPEB_W_Z(CStdioFile* pThis, const wchar_t* p0) {
-    pThis->WriteString(p0);
+    pThis->CStdioFile::WriteString(p0);
 }

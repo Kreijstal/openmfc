@@ -26,13 +26,13 @@ extern "C" int MS_ABI impl__Run_CWinApp__UEAAHXZ(CWinApp* pThis) {
 // Symbol: ?InitInstance@CWinApp@@UEAAHXZ
 // Ordinal: 7726
 extern "C" int MS_ABI impl__InitInstance_CWinApp__UEAAHXZ(CWinApp* pThis) {
-    return pThis->InitInstance();
+    return pThis->CWinApp::InitInstance();
 }
 // CWinApp::ExitInstance - exported lifecycle implementation
 // Symbol: ?ExitInstance@CWinApp@@UEAAHXZ
 // Ordinal: 4455
 extern "C" int MS_ABI impl__ExitInstance_CWinApp__UEAAHXZ(CWinApp* pThis) {
-    return pThis->ExitInstance();
+    return pThis->CWinApp::ExitInstance();
 }
 
 // Symbol: ?ParseCommandLine@CWinApp@@QEAAXAEAVCCommandLineInfo@@@Z

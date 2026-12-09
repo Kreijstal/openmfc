@@ -513,7 +513,7 @@ extern "C" CObject* MS_ABI impl__CreateObject_CMFCRibbonComboBox__SAPEAVCObject_
 // Symbol: ?AddItem@CMFCRibbonComboBox@@UEAA_JPEB_W_K@Z
 extern "C" INT_PTR MS_ABI impl__AddItem_CMFCRibbonComboBox__UEAA_JPEB_W_K_Z(
     CMFCRibbonComboBox* combo, const wchar_t* text, DWORD_PTR data) {
-    return combo ? combo->AddItem(text, data) : -1;
+    return combo ? combo->CMFCRibbonComboBox::AddItem(text, data) : -1;
 }
 
 // Base version has no item-data destructor callback.
@@ -532,7 +532,7 @@ extern "C" void MS_ABI impl__CommonInit_CMFCRibbonComboBox__IEAAXXZ(CMFCRibbonCo
 extern "C" void MS_ABI impl__CopyFrom_CMFCRibbonComboBox__MEAAXAEBVCMFCRibbonBaseElement___Z(
     CMFCRibbonComboBox* combo, const CMFCRibbonBaseElement* source) {
     if (combo && source && source->IsKindOf(CMFCRibbonComboBox::GetThisClass())) {
-        combo->CopyFrom(*static_cast<const CMFCRibbonComboBox*>(source));
+        combo->CMFCRibbonComboBox::CopyFrom(*static_cast<const CMFCRibbonComboBox*>(source));
     }
 }
 
@@ -558,7 +558,7 @@ extern "C" BOOL MS_ABI impl__DeleteItem_CMFCRibbonComboBox__QEAAHPEB_W_Z(CMFCRib
 
 // Symbol: ?DropDownList@CMFCRibbonComboBox@@MEAAXXZ
 extern "C" void MS_ABI impl__DropDownList_CMFCRibbonComboBox__MEAAXXZ(CMFCRibbonComboBox* combo) {
-    if (combo) combo->DropDownList();
+    if (combo) combo->CMFCRibbonComboBox::DropDownList();
 }
 
 // Symbol: ?FindItem@CMFCRibbonComboBox@@QEBAHPEB_W@Z
@@ -569,7 +569,7 @@ extern "C" int MS_ABI impl__FindItem_CMFCRibbonComboBox__QEBAHPEB_W_Z(const CMFC
 // Symbol: ?GetIntermediateSize@CMFCRibbonComboBox@@UEAA?AVCSize@@PEAVCDC@@@Z
 extern "C" CSize* MS_ABI impl__GetIntermediateSize_CMFCRibbonComboBox__UEAA_AVCSize__PEAVCDC___Z(
     CMFCRibbonComboBox* combo, CSize* result, CDC* dc) {
-    if (result) *result = combo ? combo->GetIntermediateSize(dc) : CSize(0, 0);
+    if (result) *result = combo ? combo->CMFCRibbonComboBox::GetIntermediateSize(dc) : CSize(0, 0);
     return result;
 }
 
@@ -590,7 +590,7 @@ extern "C" void MS_ABI impl__OnAfterChangeRect_CMFCRibbonComboBox__MEAAXPEAVCDC_
 
 // Symbol: ?OnDraw@CMFCRibbonComboBox@@MEAAXPEAVCDC@@@Z
 extern "C" void MS_ABI impl__OnDraw_CMFCRibbonComboBox__MEAAXPEAVCDC___Z(CMFCRibbonComboBox* combo, CDC* dc) {
-    if (combo) combo->OnDraw(dc);
+    if (combo) combo->CMFCRibbonComboBox::OnDraw(dc);
 }
 
 // The default list renderer handles rows when the combo supplies no override.
@@ -607,7 +607,7 @@ extern "C" CSize* MS_ABI impl__OnGetDropListItemSize_CMFCRibbonComboBox__MEAA_AV
 
 // Symbol: ?OnLButtonDown@CMFCRibbonComboBox@@MEAAXVCPoint@@@Z
 extern "C" void MS_ABI impl__OnLButtonDown_CMFCRibbonComboBox__MEAAXVCPoint___Z(CMFCRibbonComboBox* combo, long long point) {
-    if (combo) combo->OnLButtonDown(UnpackPoint(point));
+    if (combo) combo->CMFCRibbonComboBox::OnLButtonDown(UnpackPoint(point));
 }
 
 // Symbol: ?OnLButtonUp@CMFCRibbonComboBox@@MEAAXVCPoint@@@Z
@@ -615,7 +615,7 @@ extern "C" void MS_ABI impl__OnLButtonUp_CMFCRibbonComboBox__MEAAXVCPoint___Z(CM
 
 // Symbol: ?OnSelectItem@CMFCRibbonComboBox@@UEAAXH@Z
 extern "C" void MS_ABI impl__OnSelectItem_CMFCRibbonComboBox__UEAAXH_Z(CMFCRibbonComboBox* combo, int index) {
-    if (combo) combo->OnSelectItem(index);
+    if (combo) combo->CMFCRibbonComboBox::OnSelectItem(index);
 }
 
 // Symbol: ?RemoveAllItems@CMFCRibbonComboBox@@QEAAXXZ

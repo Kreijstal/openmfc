@@ -1131,12 +1131,12 @@ extern "C" int MS_ABI impl__CanPaste_CRichEditView__QEBAHXZ(const CRichEditView*
 // Symbol: ?Create@CFormView@@MEAAHPEB_W0KAEBUtagRECT@@PEAVCWnd@@IPEAUCCreateContext@@@Z
 // CFormView::Create
 extern "C" int MS_ABI impl__Create_CFormView__MEAAHPEB_W0KAEBUtagRECT__PEAVCWnd__IPEAUCCreateContext___Z(CFormView* pThis, const wchar_t* p0, const wchar_t* p1, unsigned long p2, const RECT* p3, CWnd* p4, unsigned int p5, CCreateContext* p6) {
-    return (int)pThis->Create(p0, p1, p2, (*p3), p4, p5, p6);
+    return (int)pThis->CFormView::Create(p0, p1, p2, (*p3), p4, p5, p6);
 }
 // Symbol: ?CreateControlSite@CDHtmlDialog@@UEAAHPEAVCOleControlContainer@@PEAPEAVCOleControlSite@@IAEBU_GUID@@@Z
 // CDHtmlDialog::CreateControlSite
 extern "C" int MS_ABI impl__CreateControlSite_CDHtmlDialog__UEAAHPEAVCOleControlContainer__PEAPEAVCOleControlSite__IAEBU_GUID___Z(CDHtmlDialog* pThis, COleControlContainer* p0, COleControlSite** p1, unsigned int p2, const _GUID* p3) {
-    return (int)pThis->CreateControlSite(p0, p1, p2, (*p3));
+    return (int)pThis->CDHtmlDialog::CreateControlSite(p0, p1, p2, (*p3));
 }
 // Symbol: ?FindTextW@CRichEditView@@QEAAHPEB_WHHH@Z
 // CRichEditView::FindTextW
@@ -1146,17 +1146,17 @@ extern "C" int MS_ABI impl__FindTextW_CRichEditView__QEAAHPEB_WHHH_Z(CRichEditVi
 // Symbol: ?OnDraw@CFormView@@MEAAXPEAVCDC@@@Z
 // CFormView::OnDraw
 extern "C" void MS_ABI impl__OnDraw_CFormView__MEAAXPEAVCDC___Z(CFormView* pThis, CDC* p0) {
-    pThis->OnDraw(p0);
+    pThis->CFormView::OnDraw(p0);
 }
 // Symbol: ?OnInitialUpdate@CRichEditView@@MEAAXXZ
 // CRichEditView::OnInitialUpdate
 extern "C" void MS_ABI impl__OnInitialUpdate_CRichEditView__MEAAXXZ(CRichEditView* pThis) {
-    pThis->OnInitialUpdate();
+    pThis->CRichEditView::OnInitialUpdate();
 }
 // Symbol: ?OnTextNotFound@CRichEditView@@MEAAXPEB_W@Z
 // CRichEditView::OnTextNotFound
 extern "C" void MS_ABI impl__OnTextNotFound_CRichEditView__MEAAXPEB_W_Z(CRichEditView* pThis, const wchar_t* p0) {
-    pThis->OnTextNotFound(p0);
+    pThis->CRichEditView::OnTextNotFound(p0);
 }
 // Symbol: ?PrintInsideRect@CRichEditView@@QEAAJPEAVCDC@@AEAUtagRECT@@JJH@Z
 // CRichEditView::PrintInsideRect
@@ -1171,12 +1171,12 @@ extern "C" long MS_ABI impl__PrintPage_CRichEditView__QEAAJPEAVCDC__JJ_Z(CRichEd
 // Symbol: ?Serialize@CEditView@@UEAAXAEAVCArchive@@@Z
 // CEditView::Serialize
 extern "C" void MS_ABI impl__Serialize_CEditView__UEAAXAEAVCArchive___Z(CEditView* pThis, CArchive* p0) {
-    pThis->Serialize((*p0));
+    pThis->CEditView::Serialize((*p0));
 }
 // Symbol: ?Serialize@CRichEditView@@UEAAXAEAVCArchive@@@Z
 // CRichEditView::Serialize
 extern "C" void MS_ABI impl__Serialize_CRichEditView__UEAAXAEAVCArchive___Z(CRichEditView* pThis, CArchive* p0) {
-    pThis->Serialize((*p0));
+    pThis->CRichEditView::Serialize((*p0));
 }
 // Symbol: ?SetCharFormat@CRichEditView@@QEAAXUCHARFORMAT2W@@@Z
 // CRichEditView::SetCharFormat
@@ -1201,5 +1201,5 @@ extern "C" void MS_ABI impl__TextNotFound_CRichEditView__QEAAXPEB_W_Z(CRichEditV
 // Symbol: ?WrapChanged@CRichEditView@@MEAAXXZ
 // CRichEditView::WrapChanged
 extern "C" void MS_ABI impl__WrapChanged_CRichEditView__MEAAXXZ(CRichEditView* pThis) {
-    pThis->WrapChanged();
+    pThis->CRichEditView::WrapChanged();
 }

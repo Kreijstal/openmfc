@@ -229,7 +229,7 @@ extern "C" void MS_ABI impl__ClearData_CMFCRibbonFontComboBox__MEAAXXZ(CMFCRibbo
 extern "C" void MS_ABI impl__CopyFrom_CMFCRibbonFontComboBox__MEAAXAEBVCMFCRibbonBaseElement___Z(
     CMFCRibbonFontComboBox* combo, const CMFCRibbonBaseElement* source) {
     if (combo && source && source->IsKindOf(CMFCRibbonFontComboBox::GetThisClass())) {
-        combo->CopyFrom(*static_cast<const CMFCRibbonFontComboBox*>(source));
+        combo->CMFCRibbonFontComboBox::CopyFrom(*static_cast<const CMFCRibbonFontComboBox*>(source));
     }
 }
 
@@ -240,7 +240,7 @@ extern "C" CObject* MS_ABI impl__CreateObject_CMFCRibbonFontComboBox__SAPEAVCObj
 
 // Symbol: ?DropDownList@CMFCRibbonFontComboBox@@MEAAXXZ
 extern "C" void MS_ABI impl__DropDownList_CMFCRibbonFontComboBox__MEAAXXZ(CMFCRibbonFontComboBox* combo) {
-    if (combo) combo->DropDownList();
+    if (combo) combo->CMFCRibbonFontComboBox::DropDownList();
 }
 
 // Symbol: ?GetFontsCount@CMFCRibbonFontComboBox@@IEAAHPEB_WAEBVCObList@@@Z
@@ -262,7 +262,7 @@ extern "C" int MS_ABI impl__GetFontsCount_CMFCRibbonFontComboBox__IEAAHPEB_WAEBV
 // Symbol: ?OnDrawDropListItem@CMFCRibbonFontComboBox@@MEAAHPEAVCDC@@HPEAVCMFCToolBarMenuButton@@H@Z
 extern "C" BOOL MS_ABI impl__OnDrawDropListItem_CMFCRibbonFontComboBox__MEAAHPEAVCDC__HPEAVCMFCToolBarMenuButton__H_Z(
     CMFCRibbonFontComboBox* combo, CDC* dc, int index, CMFCToolBarMenuButton* item, BOOL hot) {
-    return combo && combo->OnDrawDropListItem(dc, index, item, hot);
+    return combo && combo->CMFCRibbonFontComboBox::OnDrawDropListItem(dc, index, item, hot);
 }
 
 // Symbol: ?OnGetDropListItemSize@CMFCRibbonFontComboBox@@MEAA?AVCSize@@PEAVCDC@@HPEAVCMFCToolBarMenuButton@@V2@@Z
@@ -272,7 +272,7 @@ extern "C" CSize* MS_ABI impl__OnGetDropListItemSize_CMFCRibbonFontComboBox__MEA
     CSize fallback;
     static_assert(sizeof(fallback) == sizeof(packed));
     std::memcpy(&fallback, &packed, sizeof(fallback));
-    *result = combo ? combo->OnGetDropListItemSize(dc, index, item, fallback) : CSize(fallback.cx + kFontTextInset, fallback.cy);
+    *result = combo ? combo->CMFCRibbonFontComboBox::OnGetDropListItemSize(dc, index, item, fallback) : CSize(fallback.cx + kFontTextInset, fallback.cy);
     return result;
 }
 

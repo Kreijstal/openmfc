@@ -734,15 +734,15 @@ BOOL CMFCToolBarComboBoxButton::SelectItemAll(UINT uiCmd, DWORD_PTR dwData) {
 }
 // Symbol: ?AddItem@CMFCToolBarComboBoxButton@@UEAA_JPEB_W_K@Z
 extern "C" INT_PTR MS_ABI impl__AddItem_CMFCToolBarComboBoxButton__UEAA_JPEB_W_K_Z(CMFCToolBarComboBoxButton* pThis, const wchar_t* p0, DWORD_PTR p1) {
-    return pThis->AddItem(p0, p1);
+    return pThis->CMFCToolBarComboBoxButton::AddItem(p0, p1);
 }
 // Symbol: ?AddSortedItem@CMFCToolBarComboBoxButton@@UEAA_JPEB_W_K@Z
 extern "C" INT_PTR MS_ABI impl__AddSortedItem_CMFCToolBarComboBoxButton__UEAA_JPEB_W_K_Z(CMFCToolBarComboBoxButton* pThis, const wchar_t* p0, DWORD_PTR p1) {
-    return pThis->AddSortedItem(p0, p1);
+    return pThis->CMFCToolBarComboBoxButton::AddSortedItem(p0, p1);
 }
 // Symbol: ?Compare@CMFCToolBarComboBoxButton@@UEAAHPEB_W0@Z
 extern "C" int MS_ABI impl__Compare_CMFCToolBarComboBoxButton__UEAAHPEB_W0_Z(CMFCToolBarComboBoxButton* pThis, const wchar_t* p0, const wchar_t* p1) {
-    return pThis->Compare(p0, p1);
+    return pThis->CMFCToolBarComboBoxButton::Compare(p0, p1);
 }
 // Symbol: ?DeleteItem@CMFCToolBarComboBoxButton@@QEAAHH@Z
 extern "C" int MS_ABI impl__DeleteItem_CMFCToolBarComboBoxButton__QEAAHH_Z(CMFCToolBarComboBoxButton* pThis, int p0) {

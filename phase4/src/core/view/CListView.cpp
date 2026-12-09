@@ -38,7 +38,7 @@ extern "C" void MS_ABI impl__DrawItem_CListView__UEAAXPEAUtagDRAWITEMSTRUCT___Z(
 // Symbol: ?OnChildNotify@CListView@@MEAAHI_K_JPEA_J@Z
 extern "C" int MS_ABI impl__OnChildNotify_CListView__MEAAHI_K_JPEA_J_Z(CListView* pThis, unsigned int p0, unsigned long long p1, long long p2, long long* p3) {
     if (!pThis) return FALSE;
-    return (int)pThis->OnChildNotify(p0, p1, p2, p3);
+    return (int)pThis->CListView::OnChildNotify(p0, p1, p2, p3);
 }
 // Symbol: ?OnNcDestroy@CListView@@QEAAXXZ
 extern "C" void MS_ABI impl__OnNcDestroy_CListView__QEAAXXZ(CListView* pThis) { if (pThis) pThis->m_pListCtrl=nullptr; }

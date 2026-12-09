@@ -316,7 +316,7 @@ struct HwndListNode { HwndListNode* pNext; HwndListNode* pPrev; HWND data; };
 extern "C" void MS_ABI impl__DrawResizeDragRect_CMFCTabCtrl__MEAAXAEAVCRect__0_Z(
     CMFCTabCtrl* pThis, CRect& next, CRect& previous)
 {
-    if (pThis) pThis->DrawResizeDragRect(next, previous);
+    if (pThis) pThis->CMFCTabCtrl::DrawResizeDragRect(next, previous);
 }
 // Symbol: ?EnableActiveTabCloseButton@CMFCTabCtrl@@QEAAXH@Z
 extern "C" void MS_ABI impl__EnableActiveTabCloseButton_CMFCTabCtrl__QEAAXH_Z(
@@ -338,7 +338,7 @@ extern "C" void MS_ABI impl__EnableTabDocumentsMenu_CMFCTabCtrl__QEAAXH_Z(
 // Symbol: ?EnsureVisible@CMFCTabCtrl@@UEAAHH@Z
 extern "C" int MS_ABI impl__EnsureVisible_CMFCTabCtrl__UEAAHH_Z(CMFCTabCtrl* pThis, int index)
 {
-    return pThis && pThis->EnsureVisible(index);
+    return pThis && pThis->CMFCTabCtrl::EnsureVisible(index);
 }
 // Symbol: ?FindTargetWnd@CMFCTabCtrl@@MEAAPEAVCWnd@@AEBVCPoint@@@Z
 extern "C" CWnd* MS_ABI impl__FindTargetWnd_CMFCTabCtrl__MEAAPEAVCWnd__AEBVCPoint___Z(
@@ -388,7 +388,7 @@ extern "C" void MS_ABI impl__HideNoTabs_CMFCTabCtrl__QEAAXH_Z(
 extern "C" void MS_ABI impl__HideSingleTab_CMFCTabCtrl__UEAAXH_Z(
     CMFCTabCtrl* pThis, int bHide)
 {
-    if (pThis) pThis->HideSingleTab(bHide);
+    if (pThis) pThis->CMFCTabCtrl::HideSingleTab(bHide);
 }
 // Retail (0x18013ce50) resolves the parent window (FromHandlePermanent of
 // GetParent(m_hWnd)) and returns whether it IsKindOf(CMDIClientAreaWnd)
@@ -469,7 +469,7 @@ extern "C" int MS_ABI impl__ModifyTabStyle_CMFCTabCtrl__QEAAHW4Style_1__Z(
 // Symbol: ?MoveTab@CMFCTabCtrl@@UEAAXHH@Z
 extern "C" void MS_ABI impl__MoveTab_CMFCTabCtrl__UEAAXHH_Z(CMFCTabCtrl* pThis, int from, int to)
 {
-    if (pThis) pThis->MoveTab(from, to);
+    if (pThis) pThis->CMFCTabCtrl::MoveTab(from, to);
 }
 // Symbol: ?OnCancelMode@CMFCTabCtrl@@IEAAXXZ
 extern "C" void MS_ABI impl__OnCancelMode_CMFCTabCtrl__IEAAXXZ(CMFCTabCtrl* pThis)
@@ -1742,7 +1742,7 @@ extern "C" void MS_ABI impl__AdjustTabsScroll_CMFCTabCtrl__MEAAXXZ(CMFCTabCtrl* 
 // Symbol: ?AdjustWndScroll@CMFCTabCtrl@@MEAAXXZ
 extern "C" void MS_ABI impl__AdjustWndScroll_CMFCTabCtrl__MEAAXXZ(CMFCTabCtrl* pThis)
 {
-    if (pThis) pThis->AdjustWndScroll();
+    if (pThis) pThis->CMFCTabCtrl::AdjustWndScroll();
 }
 // Symbol: ?Create@CMFCTabCtrl@@QEAAHW4Style@1@AEBUtagRECT@@PEAVCWnd@@IW4Location@CMFCBaseTabCtrl@@H@Z
 extern "C" int MS_ABI impl__Create_CMFCTabCtrl__QEAAHW4Style_1_AEBUtagRECT__PEAVCWnd__IW4Location_CMFCBaseTabCtrl__H_Z(
@@ -2134,7 +2134,7 @@ extern "C" int MS_ABI impl__PreTranslateMessage_CMFCTabCtrl__UEAAHPEAUtagMSG___Z
 // Symbol: ?RecalcLayout@CMFCTabCtrl@@UEAAXXZ
 extern "C" void MS_ABI impl__RecalcLayout_CMFCTabCtrl__UEAAXXZ(CMFCTabCtrl* pThis)
 {
-    if (pThis) pThis->RecalcLayout();
+    if (pThis) pThis->CMFCTabCtrl::RecalcLayout();
 }
 
 // Retail RVA 0x13bfa0 (mfc140u): walks m_lstButtons (CList<HWND> at +0x3d30;
@@ -2268,7 +2268,7 @@ extern "C" void MS_ABI impl__StopResize_CMFCTabCtrl__QEAAXH_Z(CMFCTabCtrl* pThis
 // Symbol: ?SwapTabs@CMFCTabCtrl@@UEAAXHH@Z
 extern "C" void MS_ABI impl__SwapTabs_CMFCTabCtrl__UEAAXHH_Z(CMFCTabCtrl* pThis, int first, int second)
 {
-    if (pThis) pThis->SwapTabs(first, second);
+    if (pThis) pThis->CMFCTabCtrl::SwapTabs(first, second);
 }
 
 // Symbol: ?SynchronizeScrollBar@CMFCTabCtrl@@QEAAHPEAUtagSCROLLINFO@@@Z

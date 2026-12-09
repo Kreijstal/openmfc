@@ -57,11 +57,11 @@ extern "C" int MS_ABI impl__FindNextFileW_CFtpFileFind__UEAAHXZ(CFtpFileFind* pT
 // Symbol: ?GetFileURL@CFtpFileFind@@UEBA?AV?$CStringT@_WV?$StrTraitMFC_DLL@_WV?$ChTraitsCRT@_W@ATL@@@@@ATL@@XZ
 extern "C" void MS_ABI impl__GetFileURL_CFtpFileFind__UEBA_AV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL__XZ(
     CString* pRet, const CFtpFileFind* pThis) {
-    openmfcConstructString(pRet, pThis ? pThis->GetFileURL() : CString());
+    openmfcConstructString(pRet, pThis ? pThis->CFtpFileFind::GetFileURL() : CString());
 }
 // Symbol: ?GetRuntimeClass@CFtpFileFind@@UEBAPEAUCRuntimeClass@@XZ
 extern "C" CRuntimeClass* MS_ABI impl__GetRuntimeClass_CFtpFileFind__UEBAPEAUCRuntimeClass__XZ(const CFtpFileFind* pThis) {
-    return pThis ? pThis->GetRuntimeClass() : CFtpFileFind::GetThisClass();
+    return pThis ? pThis->CFtpFileFind::GetRuntimeClass() : CFtpFileFind::GetThisClass();
 }
 // Symbol: ?GetThisClass@CFtpFileFind@@SAPEAUCRuntimeClass@@XZ
 extern "C" CRuntimeClass* MS_ABI impl__GetThisClass_CFtpFileFind__SAPEAUCRuntimeClass__XZ() {

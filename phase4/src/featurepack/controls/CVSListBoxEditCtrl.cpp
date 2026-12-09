@@ -39,7 +39,7 @@ static_assert(offsetof(WINDOWPOS, flags) == 0x20, "WINDOWPOS flags offset");
 // be here returned CEdit's map, skipping CMFCEditBrowseCtrl.
 // Symbol: ?GetRuntimeClass@CVSListBoxEditCtrl@@UEBAPEAUCRuntimeClass@@XZ
 extern "C" CRuntimeClass* MS_ABI impl__GetRuntimeClass_CVSListBoxEditCtrl__UEBAPEAUCRuntimeClass__XZ(const CVSListBoxEditCtrl* pThis) {
-    return pThis ? pThis->GetRuntimeClass() : CVSListBoxEditCtrl::GetThisClass();
+    return pThis ? pThis->CVSListBoxEditCtrl::GetRuntimeClass() : CVSListBoxEditCtrl::GetThisClass();
 }
 // Symbol: ?GetThisClass@CVSListBoxEditCtrl@@SAPEAUCRuntimeClass@@XZ
 extern "C" CRuntimeClass* MS_ABI impl__GetThisClass_CVSListBoxEditCtrl__SAPEAUCRuntimeClass__XZ() {

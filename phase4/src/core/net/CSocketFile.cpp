@@ -13,53 +13,53 @@ extern "C" void* MS_ABI impl___0CSocketFile__QEAA_PEAVCSocket__H_Z(
 }
 // Symbol: ?Flush@CSocketFile@@UEAAXXZ
 extern "C" void MS_ABI impl__Flush_CSocketFile__UEAAXXZ(CSocketFile* pThis) {
-    pThis->Flush();
+    pThis->CSocketFile::Flush();
 }
 // Symbol: ?Abort@CSocketFile@@UEAAXXZ
 extern "C" void MS_ABI impl__Abort_CSocketFile__UEAAXXZ(CSocketFile* pThis) {
-    pThis->Abort();
+    pThis->CSocketFile::Abort();
 }
 // Symbol: ?GetLength@CSocketFile@@UEBA_KXZ
 extern "C" unsigned long long MS_ABI impl__GetLength_CSocketFile__UEBA_KXZ(
         const CSocketFile* pThis) {
-    return pThis->GetLength();
+    return pThis->CSocketFile::GetLength();
 }
 // Symbol: ?GetPosition@CSocketFile@@UEBA_KXZ
 extern "C" unsigned long long MS_ABI impl__GetPosition_CSocketFile__UEBA_KXZ(
         const CSocketFile* pThis) {
-    return pThis->GetPosition();
+    return pThis->CSocketFile::GetPosition();
 }
 // Symbol: ?SetLength@CSocketFile@@UEAAX_K@Z
 extern "C" void MS_ABI impl__SetLength_CSocketFile__UEAAX_K_Z(
         CSocketFile* pThis, unsigned long long dwNewLen) {
-    pThis->SetLength(dwNewLen);
+    pThis->CSocketFile::SetLength(dwNewLen);
 }
 // Symbol: ?Duplicate@CSocketFile@@UEBAPEAVCFile@@XZ
 extern "C" CFile* MS_ABI impl__Duplicate_CSocketFile__UEBAPEAVCFile__XZ(
         const CSocketFile* pThis) {
-    return pThis->Duplicate();
+    return pThis->CSocketFile::Duplicate();
 }
 // Symbol: ?GetBufferPtr@CSocketFile@@UEAAIIIPEAPEAX0@Z
 extern "C" unsigned int MS_ABI impl__GetBufferPtr_CSocketFile__UEAAIIIPEAPEAX0_Z(
         CSocketFile* pThis, unsigned int nCommand, unsigned int nCount,
         void** ppBufStart, void** ppBufMax) {
-    return pThis->GetBufferPtr(nCommand, nCount, ppBufStart, ppBufMax);
+    return pThis->CSocketFile::GetBufferPtr(nCommand, nCount, ppBufStart, ppBufMax);
 }
 // Symbol: ?LockRange@CSocketFile@@UEAAX_K0@Z
 extern "C" void MS_ABI impl__LockRange_CSocketFile__UEAAX_K0_Z(
         CSocketFile* pThis, unsigned long long dwPos, unsigned long long dwCount) {
-    pThis->LockRange(dwPos, dwCount);
+    pThis->CSocketFile::LockRange(dwPos, dwCount);
 }
 // Symbol: ?UnlockRange@CSocketFile@@UEAAX_K0@Z
 extern "C" void MS_ABI impl__UnlockRange_CSocketFile__UEAAX_K0_Z(
         CSocketFile* pThis, unsigned long long dwPos, unsigned long long dwCount) {
-    pThis->UnlockRange(dwPos, dwCount);
+    pThis->CSocketFile::UnlockRange(dwPos, dwCount);
 }
 // Symbol: ?Open@CSocketFile@@UEAAHPEB_WIPEAVCFileException@@@Z
 extern "C" int MS_ABI impl__Open_CSocketFile__UEAAHPEB_WIPEAVCFileException___Z(
         CSocketFile* pThis, const wchar_t* lpszFileName,
         unsigned int nOpenFlags, CFileException* pError) {
-    return pThis->Open(lpszFileName, nOpenFlags, pError);
+    return pThis->CSocketFile::Open(lpszFileName, nOpenFlags, pError);
 }
 // Symbol: ?GetRuntimeClass@CSocketFile@@UEBAPEAUCRuntimeClass@@XZ
 extern "C" CRuntimeClass* MS_ABI impl__GetRuntimeClass_CSocketFile__UEBAPEAUCRuntimeClass__XZ(

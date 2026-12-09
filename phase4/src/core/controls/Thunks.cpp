@@ -1136,7 +1136,7 @@ extern "C" int MS_ABI impl__Create_CRichEditCtrl__QEAAHKAEBUtagRECT__PEAVCWnd__I
 // Symbol: ?Create@CToolTipCtrl@@UEAAHPEAVCWnd@@K@Z
 // CToolTipCtrl::Create
 extern "C" int MS_ABI impl__Create_CToolTipCtrl__UEAAHPEAVCWnd__K_Z(CToolTipCtrl* pThis, CWnd* p0, unsigned long p1) {
-    return (int)pThis->Create(p0, p1);
+    return (int)pThis->CToolTipCtrl::Create(p0, p1);
 }
 // Symbol: ?CreateEx@CRichEditCtrl@@QEAAHKKAEBUtagRECT@@PEAVCWnd@@I@Z
 // CRichEditCtrl::CreateEx

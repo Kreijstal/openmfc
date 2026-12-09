@@ -1371,7 +1371,7 @@ extern "C" void MS_ABI impl__AttachDataObject_COleClientItem__QEBAXAEAVCOleDataO
 // Symbol: ?BeginBusyState@COleMessageFilter@@UEAAXXZ
 // COleMessageFilter::BeginBusyState
 extern "C" void MS_ABI impl__BeginBusyState_COleMessageFilter__UEAAXXZ(COleMessageFilter* pThis) {
-    pThis->BeginBusyState();
+    pThis->COleMessageFilter::BeginBusyState();
 }
 // Symbol: ?BeginEnumFormats@COleDataObject@@QEAAXXZ
 // COleDataObject::BeginEnumFormats
@@ -1391,7 +1391,7 @@ extern "C" int MS_ABI impl__BoundPropertyRequestEdit_COleControl__QEAAHJ_Z(COleC
 // Symbol: ?CanActivate@COleClientItem@@MEAAHXZ
 // COleClientItem::CanActivate
 extern "C" int MS_ABI impl__CanActivate_COleClientItem__MEAAHXZ(COleClientItem* pThis) {
-    return (int)pThis->CanActivate();
+    return (int)pThis->COleClientItem::CanActivate();
 }
 // Symbol: ?Close@COleClientItem@@QEAAXW4tagOLECLOSE@@@Z
 // COleClientItem::Close
@@ -1406,7 +1406,7 @@ extern "C" void MS_ABI impl__CommonConstruct_COleObjectFactory__IEAAXAEBU_GUID__
 // Symbol: ?ConvertTo@COleClientItem@@UEAAHAEBU_GUID@@@Z
 // COleClientItem::ConvertTo
 extern "C" int MS_ABI impl__ConvertTo_COleClientItem__UEAAHAEBU_GUID___Z(COleClientItem* pThis, const _GUID* p0) {
-    return (int)pThis->ConvertTo((*p0));
+    return (int)pThis->COleClientItem::ConvertTo((*p0));
 }
 // Symbol: ?CopyToClipboard@COleClientItem@@QEAAXH@Z
 // COleClientItem::CopyToClipboard
@@ -1426,7 +1426,7 @@ extern "C" void MS_ABI impl__Create_COleSafeArray__QEAAXGKPEAUtagSAFEARRAYBOUND_
 // Symbol: ?CreateControl@COleControlSite@@UEAAJPEAVCWnd@@AEBU_GUID@@PEB_WKAEBUtagRECT@@IPEAVCFile@@HPEA_W@Z
 // COleControlSite::CreateControl
 extern "C" long MS_ABI impl__CreateControl_COleControlSite__UEAAJPEAVCWnd__AEBU_GUID__PEB_WKAEBUtagRECT__IPEAVCFile__HPEA_W_Z(COleControlSite* pThis, CWnd* p0, const _GUID* p1, const wchar_t* p2, unsigned long p3, const RECT* p4, unsigned int p5, CFile* p6, int p7, wchar_t* p8) {
-    return (long)pThis->CreateControl(p0, (*p1), p2, p3, (*p4), p5, p6, p7, p8);
+    return (long)pThis->COleControlSite::CreateControl(p0, (*p1), p2, p3, (*p4), p5, p6, p7, p8);
 }
 // Symbol: ?CreateFromClipboard@COleClientItem@@QEAAHW4tagOLERENDER@@GPEAUtagFORMATETC@@@Z
 // COleClientItem::CreateFromClipboard
@@ -1476,7 +1476,7 @@ extern "C" void MS_ABI impl__Destroy_COleSafeArray__QEAAXXZ(COleSafeArray* pThis
 // Symbol: ?DestroyControl@COleControlSite@@UEAAHXZ
 // COleControlSite::DestroyControl
 extern "C" int MS_ABI impl__DestroyControl_COleControlSite__UEAAHXZ(COleControlSite* pThis) {
-    return (int)pThis->DestroyControl();
+    return (int)pThis->COleControlSite::DestroyControl();
 }
 // Symbol: ?Detach@COleDataObject@@QEAAPEAUIDataObject@@XZ
 // COleDataObject::Detach
@@ -1496,22 +1496,22 @@ extern "C" int MS_ABI impl__DoConvert_COleConvertDialog__QEAAHPEAVCOleClientItem
 // Symbol: ?DoModal@COleBusyDialog@@UEAA_JXZ
 // COleBusyDialog::DoModal
 extern "C" __int64 MS_ABI impl__DoModal_COleBusyDialog__UEAA_JXZ(COleBusyDialog* pThis) {
-    return (__int64)pThis->DoModal();
+    return (__int64)pThis->COleBusyDialog::DoModal();
 }
 // Symbol: ?DoModal@COleChangeIconDialog@@UEAA_JXZ
 // COleChangeIconDialog::DoModal
 extern "C" __int64 MS_ABI impl__DoModal_COleChangeIconDialog__UEAA_JXZ(COleChangeIconDialog* pThis) {
-    return (__int64)pThis->DoModal();
+    return (__int64)pThis->COleChangeIconDialog::DoModal();
 }
 // Symbol: ?DoModal@COleChangeSourceDialog@@UEAA_JXZ
 // COleChangeSourceDialog::DoModal
 extern "C" __int64 MS_ABI impl__DoModal_COleChangeSourceDialog__UEAA_JXZ(COleChangeSourceDialog* pThis) {
-    return (__int64)pThis->DoModal();
+    return (__int64)pThis->COleChangeSourceDialog::DoModal();
 }
 // Symbol: ?DoModal@COleConvertDialog@@UEAA_JXZ
 // COleConvertDialog::DoModal
 extern "C" __int64 MS_ABI impl__DoModal_COleConvertDialog__UEAA_JXZ(COleConvertDialog* pThis) {
-    return (__int64)pThis->DoModal();
+    return (__int64)pThis->COleConvertDialog::DoModal();
 }
 // Symbol: ?DoModal@COleInsertDialog@@QEAA_JK@Z
 // COleInsertDialog::DoModal
@@ -1521,37 +1521,37 @@ extern "C" __int64 MS_ABI impl__DoModal_COleInsertDialog__QEAA_JK_Z(COleInsertDi
 // Symbol: ?DoModal@COleInsertDialog@@UEAA_JXZ
 // COleInsertDialog::DoModal
 extern "C" __int64 MS_ABI impl__DoModal_COleInsertDialog__UEAA_JXZ(COleInsertDialog* pThis) {
-    return (__int64)pThis->DoModal();
+    return (__int64)pThis->COleInsertDialog::DoModal();
 }
 // Symbol: ?DoModal@COleLinksDialog@@UEAA_JXZ
 // COleLinksDialog::DoModal
 extern "C" __int64 MS_ABI impl__DoModal_COleLinksDialog__UEAA_JXZ(COleLinksDialog* pThis) {
-    return (__int64)pThis->DoModal();
+    return (__int64)pThis->COleLinksDialog::DoModal();
 }
 // Symbol: ?DoModal@COlePasteSpecialDialog@@UEAA_JXZ
 // COlePasteSpecialDialog::DoModal
 extern "C" __int64 MS_ABI impl__DoModal_COlePasteSpecialDialog__UEAA_JXZ(COlePasteSpecialDialog* pThis) {
-    return (__int64)pThis->DoModal();
+    return (__int64)pThis->COlePasteSpecialDialog::DoModal();
 }
 // Symbol: ?DoModal@COlePropertiesDialog@@UEAA_JXZ
 // COlePropertiesDialog::DoModal
 extern "C" __int64 MS_ABI impl__DoModal_COlePropertiesDialog__UEAA_JXZ(COlePropertiesDialog* pThis) {
-    return (__int64)pThis->DoModal();
+    return (__int64)pThis->COlePropertiesDialog::DoModal();
 }
 // Symbol: ?DoModal@COleUpdateDialog@@UEAA_JXZ
 // COleUpdateDialog::DoModal
 extern "C" __int64 MS_ABI impl__DoModal_COleUpdateDialog__UEAA_JXZ(COleUpdateDialog* pThis) {
-    return (__int64)pThis->DoModal();
+    return (__int64)pThis->COleUpdateDialog::DoModal();
 }
 // Symbol: ?DoPropExchange@COleControl@@UEAAXPEAVCPropExchange@@@Z
 // COleControl::DoPropExchange
 extern "C" void MS_ABI impl__DoPropExchange_COleControl__UEAAXPEAVCPropExchange___Z(COleControl* pThis, CPropExchange* p0) {
-    pThis->DoPropExchange(p0);
+    pThis->COleControl::DoPropExchange(p0);
 }
 // Symbol: ?DoVerb@COleClientItem@@UEAAHJPEAVCView@@PEAUtagMSG@@@Z
 // COleClientItem::DoVerb
 extern "C" int MS_ABI impl__DoVerb_COleClientItem__UEAAHJPEAVCView__PEAUtagMSG___Z(COleClientItem* pThis, long p0, CView* p1, MSG* p2) {
-    return (int)pThis->DoVerb(p0, p1, p2);
+    return (int)pThis->COleClientItem::DoVerb(p0, p1, p2);
 }
 // Symbol: ?Draw@COleClientItem@@QEAAHPEAVCDC@@PEBUtagRECT@@W4tagDVASPECT@@@Z
 // COleClientItem::Draw
@@ -1567,7 +1567,7 @@ extern "C" int MS_ABI impl__EnableWindow_COleControlSite__UEAAHH_Z(COleControlSi
 // Symbol: ?EndBusyState@COleMessageFilter@@UEAAXXZ
 // COleMessageFilter::EndBusyState
 extern "C" void MS_ABI impl__EndBusyState_COleMessageFilter__UEAAXXZ(COleMessageFilter* pThis) {
-    pThis->EndBusyState();
+    pThis->COleMessageFilter::EndBusyState();
 }
 // Symbol: ?EnsureClipboardObject@COleDataObject@@QEAAXXZ
 // COleDataObject::EnsureClipboardObject
@@ -1582,7 +1582,7 @@ extern "C" long MS_ABI impl__ExecCommand_COleDocObjectItem__QEAAJKKPEBU_GUID___Z
 // Symbol: ?FindItem@COleControlContainer@@UEBAPEAVCOleControlSite@@I@Z
 // COleControlContainer::FindItem
 extern "C" COleControlSite* MS_ABI impl__FindItem_COleControlContainer__UEBAPEAVCOleControlSite__I_Z(const COleControlContainer* pThis, unsigned int p0) {
-    return (COleControlSite*)pThis->FindItem(p0);
+    return (COleControlSite*)pThis->COleControlContainer::FindItem(p0);
 }
 // Symbol: ?FireEvent@COleControl@@QEAAXJPEAEZZ
 // COleControl::FireEvent
@@ -1622,7 +1622,7 @@ extern "C" short MS_ABI impl__GetBorderStyle_COleControl__QEAAFXZ(COleControl* p
 // Symbol: ?GetControlFlags@COleControl@@UEAAKXZ
 // COleControl::GetControlFlags
 extern "C" unsigned long MS_ABI impl__GetControlFlags_COleControl__UEAAKXZ(COleControl* pThis) {
-    return (unsigned long)pThis->GetControlFlags();
+    return (unsigned long)pThis->COleControl::GetControlFlags();
 }
 // Symbol: ?GetControlSize@COleControl@@QEAAXPEAH0@Z
 // COleControl::GetControlSize
@@ -1682,12 +1682,12 @@ extern "C" IDataObject* MS_ABI impl__GetIDataObject_COleDataObject__QEAAPEAUIDat
 // Symbol: ?GetLicenseKey@COleObjectFactory@@MEAAHKPEAPEA_W@Z
 // COleObjectFactory::GetLicenseKey
 extern "C" int MS_ABI impl__GetLicenseKey_COleObjectFactory__MEAAHKPEAPEA_W_Z(COleObjectFactory* pThis, unsigned long p0, wchar_t** p1) {
-    return (int)pThis->GetLicenseKey(p0, p1);
+    return (int)pThis->COleObjectFactory::GetLicenseKey(p0, p1);
 }
 // Symbol: ?GetMoniker@COleLinkingDoc@@UEAAPEAUIMoniker@@W4tagOLEGETMONIKER@@@Z
 // COleLinkingDoc::GetMoniker
 extern "C" IMoniker* MS_ABI impl__GetMoniker_COleLinkingDoc__UEAAPEAUIMoniker__W4tagOLEGETMONIKER___Z(COleLinkingDoc* pThis, tagOLEGETMONIKER p0) {
-    return (IMoniker*)pThis->GetMoniker(p0);
+    return (IMoniker*)pThis->COleLinkingDoc::GetMoniker(p0);
 }
 // Symbol: ?GetNextClientItem@COleDocument@@QEBAPEAVCOleClientItem@@AEAPEAU__POSITION@@@Z
 // COleDocument::GetNextClientItem
@@ -1702,7 +1702,7 @@ extern "C" int MS_ABI impl__GetNextFormat_COleDataObject__QEAAHPEAUtagFORMATETC_
 // Symbol: ?GetPrimarySelectedItem@COleDocument@@UEAAPEAVCOleClientItem@@PEAVCView@@@Z
 // COleDocument::GetPrimarySelectedItem
 extern "C" COleClientItem* MS_ABI impl__GetPrimarySelectedItem_COleDocument__UEAAPEAVCOleClientItem__PEAVCView___Z(COleDocument* pThis, CView* p0) {
-    return (COleClientItem*)pThis->GetPrimarySelectedItem(p0);
+    return (COleClientItem*)pThis->COleDocument::GetPrimarySelectedItem(p0);
 }
 // Symbol: ?GetReadyState@COleControl@@QEAAJXZ
 // COleControl::GetReadyState
@@ -1727,7 +1727,7 @@ extern "C" unsigned int MS_ABI impl__GetSelectionType_COlePasteSpecialDialog__QE
 // Symbol: ?GetStartPosition@COleDocument@@UEBAPEAU__POSITION@@XZ
 // COleDocument::GetStartPosition
 extern "C" void* MS_ABI impl__GetStartPosition_COleDocument__UEBAPEAU__POSITION__XZ(const COleDocument* pThis) {
-    return (void*)pThis->GetStartPosition();
+    return (void*)pThis->COleDocument::GetStartPosition();
 }
 // Symbol: ?GetStyle@COleControlSiteOrWnd@@QEBAKXZ
 // COleControlSiteOrWnd::GetStyle
@@ -1747,12 +1747,12 @@ extern "C" int MS_ABI impl__HasBlankItems_COleDocument__QEBAHXZ(const COleDocume
 // Symbol: ?InvokeHelper@COleControlSite@@UEAAXJGGPEAXPEBEZZ
 // COleControlSite::InvokeHelper
 extern "C" void MS_ABI impl__InvokeHelper_COleControlSite__UEAAXJGGPEAXPEBEZZ(COleControlSite* pThis, long p0, unsigned short p1, unsigned short p2, void* p3, const unsigned char* p4) {
-    pThis->InvokeHelper(p0, p1, p2, p3, p4);
+    pThis->COleControlSite::InvokeHelper(p0, p1, p2, p3, p4);
 }
 // Symbol: ?InvokeHelperV@COleControlSite@@UEAAXJGGPEAXPEBEPEAD@Z
 // COleControlSite::InvokeHelperV
 extern "C" void MS_ABI impl__InvokeHelperV_COleControlSite__UEAAXJGGPEAXPEBEPEAD_Z(COleControlSite* pThis, long p0, unsigned short p1, unsigned short p2, void* p3, const unsigned char* p4, char* p5) {
-    pThis->InvokeHelperV(p0, p1, p2, p3, p4, p5);
+    pThis->COleControlSite::InvokeHelperV(p0, p1, p2, p3, p4, p5);
 }
 // Symbol: ?IsConnected@COleServerItem@@QEBAHXZ
 // COleServerItem::IsConnected
@@ -1777,7 +1777,7 @@ extern "C" int MS_ABI impl__IsModified_COleClientItem__QEBAHXZ(const COleClientI
 // Symbol: ?IsSubclassedControl@COleControl@@UEAAHXZ
 // COleControl::IsSubclassedControl
 extern "C" int MS_ABI impl__IsSubclassedControl_COleControl__UEAAHXZ(COleControl* pThis) {
-    return (int)pThis->IsSubclassedControl();
+    return (int)pThis->COleControl::IsSubclassedControl();
 }
 // Symbol: ?MapResult@COleDialog@@QEAAHI@Z
 // COleDialog::MapResult
@@ -1792,77 +1792,77 @@ extern "C" void MS_ABI impl__NotifyRename_COleServerDoc__QEAAXPEB_W_Z(COleServer
 // Symbol: ?OnActivate@COleClientItem@@UEAAXXZ
 // COleClientItem::OnActivate
 extern "C" void MS_ABI impl__OnActivate_COleClientItem__UEAAXXZ(COleClientItem* pThis) {
-    pThis->OnActivate();
+    pThis->COleClientItem::OnActivate();
 }
 // Symbol: ?OnAmbientPropertyChange@COleControl@@UEAAXJ@Z
 // COleControl::OnAmbientPropertyChange
 extern "C" void MS_ABI impl__OnAmbientPropertyChange_COleControl__UEAAXJ_Z(COleControl* pThis, long p0) {
-    pThis->OnAmbientPropertyChange(p0);
+    pThis->COleControl::OnAmbientPropertyChange(p0);
 }
 // Symbol: ?OnBusyDialog@COleMessageFilter@@UEAAHPEAUHTASK__@@@Z
 // COleMessageFilter::OnBusyDialog
 extern "C" int MS_ABI impl__OnBusyDialog_COleMessageFilter__UEAAHPEAUHTASK_____Z(COleMessageFilter* pThis, HTASK__* p0) {
-    return (int)pThis->OnBusyDialog(p0);
+    return (int)pThis->COleMessageFilter::OnBusyDialog(p0);
 }
 // Symbol: ?OnChange@COleClientItem@@UEAAXW4OLE_NOTIFICATION@@K@Z
 // COleClientItem::OnChange
 extern "C" void MS_ABI impl__OnChange_COleClientItem__UEAAXW4OLE_NOTIFICATION__K_Z(COleClientItem* pThis, OLE_NOTIFICATION p0, unsigned long p1) {
-    pThis->OnChange(p0, p1);
+    pThis->COleClientItem::OnChange(p0, p1);
 }
 // Symbol: ?OnChangeItemPosition@COleClientItem@@MEAAHAEBVCRect@@@Z
 // COleClientItem::OnChangeItemPosition
 extern "C" int MS_ABI impl__OnChangeItemPosition_COleClientItem__MEAAHAEBVCRect___Z(COleClientItem* pThis, const CRect* p0) {
-    return (int)pThis->OnChangeItemPosition((*p0));
+    return (int)pThis->COleClientItem::OnChangeItemPosition((*p0));
 }
 // Symbol: ?OnClose@COleControl@@UEAAXK@Z
 // COleControl::OnClose
 extern "C" void MS_ABI impl__OnClose_COleControl__UEAAXK_Z(COleControl* pThis, unsigned long p0) {
-    pThis->OnClose(p0);
+    pThis->COleControl::OnClose(p0);
 }
 // Symbol: ?OnCmdMsg@COleTemplateServer@@MEAAHIHPEAXPEAUAFX_CMDHANDLERINFO@@@Z
 // COleTemplateServer::OnCmdMsg
 extern "C" int MS_ABI impl__OnCmdMsg_COleTemplateServer__MEAAHIHPEAXPEAUAFX_CMDHANDLERINFO___Z(COleTemplateServer* pThis, unsigned int p0, int p1, void* p2, AFX_CMDHANDLERINFO* p3) {
-    return (int)pThis->OnCmdMsg(p0, p1, p2, p3);
+    return (int)pThis->COleTemplateServer::OnCmdMsg(p0, p1, p2, p3);
 }
 // Symbol: ?OnCreateControlBars@COleIPFrameWnd@@UEAAHPEAVCFrameWnd@@0@Z
 // COleIPFrameWnd::OnCreateControlBars
 extern "C" int MS_ABI impl__OnCreateControlBars_COleIPFrameWnd__UEAAHPEAVCFrameWnd__0_Z(COleIPFrameWnd* pThis, CFrameWnd* p0, CFrameWnd* p1) {
-    return (int)pThis->OnCreateControlBars(p0, p1);
+    return (int)pThis->COleIPFrameWnd::OnCreateControlBars(p0, p1);
 }
 // Symbol: ?OnCreateObject@COleObjectFactory@@MEAAPEAVCCmdTarget@@XZ
 // COleObjectFactory::OnCreateObject
 extern "C" CCmdTarget* MS_ABI impl__OnCreateObject_COleObjectFactory__MEAAPEAVCCmdTarget__XZ(COleObjectFactory* pThis) {
-    return (CCmdTarget*)pThis->OnCreateObject();
+    return (CCmdTarget*)pThis->COleObjectFactory::OnCreateObject();
 }
 // Symbol: ?OnCreateObject@COleTemplateServer@@MEAAPEAVCCmdTarget@@XZ
 // COleTemplateServer::OnCreateObject
 extern "C" CCmdTarget* MS_ABI impl__OnCreateObject_COleTemplateServer__MEAAPEAVCCmdTarget__XZ(COleTemplateServer* pThis) {
-    return (CCmdTarget*)pThis->OnCreateObject();
+    return (CCmdTarget*)pThis->COleTemplateServer::OnCreateObject();
 }
 // Symbol: ?OnDeactivate@COleClientItem@@UEAAXXZ
 // COleClientItem::OnDeactivate
 extern "C" void MS_ABI impl__OnDeactivate_COleClientItem__UEAAXXZ(COleClientItem* pThis) {
-    pThis->OnDeactivate();
+    pThis->COleClientItem::OnDeactivate();
 }
 // Symbol: ?OnDiscardUndoState@COleClientItem@@MEAAXXZ
 // COleClientItem::OnDiscardUndoState
 extern "C" void MS_ABI impl__OnDiscardUndoState_COleClientItem__MEAAXXZ(COleClientItem* pThis) {
-    pThis->OnDiscardUndoState();
+    pThis->COleClientItem::OnDiscardUndoState();
 }
 // Symbol: ?OnDocActivate@COleFrameHook@@UEAAHH@Z
 // COleFrameHook::OnDocActivate
 extern "C" int MS_ABI impl__OnDocActivate_COleFrameHook__UEAAHH_Z(COleFrameHook* pThis, int p0) {
-    return (int)pThis->OnDocActivate(p0);
+    return (int)pThis->COleFrameHook::OnDocActivate(p0);
 }
 // Symbol: ?OnDraw@COleControl@@UEAAXPEAVCDC@@AEBVCRect@@1@Z
 // COleControl::OnDraw
 extern "C" void MS_ABI impl__OnDraw_COleControl__UEAAXPEAVCDC__AEBVCRect__1_Z(COleControl* pThis, CDC* p0, const CRect* p1, const CRect* p2) {
-    pThis->OnDraw(p0, (*p1), (*p2));
+    pThis->COleControl::OnDraw(p0, (*p1), (*p2));
 }
 // Symbol: ?OnDrawEx@COleServerItem@@UEAAHPEAVCDC@@W4tagDVASPECT@@AEAVCSize@@@Z
 // COleServerItem::OnDrawEx
 extern "C" int MS_ABI impl__OnDrawEx_COleServerItem__UEAAHPEAVCDC__W4tagDVASPECT__AEAVCSize___Z(COleServerItem* pThis, CDC* p0, tagDVASPECT p1, CSize* p2) {
-    return (int)pThis->OnDrawEx(p0, p1, (*p2));
+    return (int)pThis->COleServerItem::OnDrawEx(p0, p1, (*p2));
 }
 // Symbol: ?OnEditLinks@COleDocument@@IEAAXXZ
 // COleDocument::OnEditLinks
@@ -1872,102 +1872,102 @@ extern "C" void MS_ABI impl__OnEditLinks_COleDocument__IEAAXXZ(COleDocument* pTh
 // Symbol: ?OnEditProperty@COlePropertyPage@@UEAAHJ@Z
 // COlePropertyPage::OnEditProperty
 extern "C" int MS_ABI impl__OnEditProperty_COlePropertyPage__UEAAHJ_Z(COlePropertyPage* pThis, long p0) {
-    return (int)pThis->OnEditProperty(p0);
+    return (int)pThis->COlePropertyPage::OnEditProperty(p0);
 }
 // Symbol: ?OnGetControlInfo@COleControl@@UEAAXPEAUtagCONTROLINFO@@@Z
 // COleControl::OnGetControlInfo
 extern "C" void MS_ABI impl__OnGetControlInfo_COleControl__UEAAXPEAUtagCONTROLINFO___Z(COleControl* pThis, CONTROLINFO* p0) {
-    pThis->OnGetControlInfo(p0);
+    pThis->COleControl::OnGetControlInfo(p0);
 }
 // Symbol: ?OnGetExtent@COleServerItem@@UEAAHW4tagDVASPECT@@AEAVCSize@@@Z
 // COleServerItem::OnGetExtent
 extern "C" int MS_ABI impl__OnGetExtent_COleServerItem__UEAAHW4tagDVASPECT__AEAVCSize___Z(COleServerItem* pThis, tagDVASPECT p0, CSize* p1) {
-    return (int)pThis->OnGetExtent(p0, (*p1));
+    return (int)pThis->COleServerItem::OnGetExtent(p0, (*p1));
 }
 // Symbol: ?OnGetItemPosition@COleClientItem@@MEAAXAEAVCRect@@@Z
 // COleClientItem::OnGetItemPosition
 extern "C" void MS_ABI impl__OnGetItemPosition_COleClientItem__MEAAXAEAVCRect___Z(COleClientItem* pThis, CRect* p0) {
-    pThis->OnGetItemPosition((*p0));
+    pThis->COleClientItem::OnGetItemPosition((*p0));
 }
 // Symbol: ?OnMapPropertyToPage@COleControl@@UEAAHJPEAU_GUID@@PEAH@Z
 // COleControl::OnMapPropertyToPage
 extern "C" int MS_ABI impl__OnMapPropertyToPage_COleControl__UEAAHJPEAU_GUID__PEAH_Z(COleControl* pThis, long p0, _GUID* p1, int* p2) {
-    return (int)pThis->OnMapPropertyToPage(p0, p1, p2);
+    return (int)pThis->COleControl::OnMapPropertyToPage(p0, p1, p2);
 }
 // Symbol: ?OnMessagePending@COleMessageFilter@@UEAAHPEBUtagMSG@@@Z
 // COleMessageFilter::OnMessagePending
 extern "C" int MS_ABI impl__OnMessagePending_COleMessageFilter__UEAAHPEBUtagMSG___Z(COleMessageFilter* pThis, const MSG* p0) {
-    return (int)pThis->OnMessagePending(p0);
+    return (int)pThis->COleMessageFilter::OnMessagePending(p0);
 }
 // Symbol: ?OnMnemonic@COleControl@@UEAAXPEAUtagMSG@@@Z
 // COleControl::OnMnemonic
 extern "C" void MS_ABI impl__OnMnemonic_COleControl__UEAAXPEAUtagMSG___Z(COleControl* pThis, MSG* p0) {
-    pThis->OnMnemonic(p0);
+    pThis->COleControl::OnMnemonic(p0);
 }
 // Symbol: ?OnObjectsChanged@COlePropertyPage@@UEAAXXZ
 // COlePropertyPage::OnObjectsChanged
 extern "C" void MS_ABI impl__OnObjectsChanged_COlePropertyPage__UEAAXXZ(COlePropertyPage* pThis) {
-    pThis->OnObjectsChanged();
+    pThis->COlePropertyPage::OnObjectsChanged();
 }
 // Symbol: ?OnProperties@COleControl@@UEAAHPEAUtagMSG@@PEAUHWND__@@PEBUtagRECT@@@Z
 // COleControl::OnProperties
 extern "C" int MS_ABI impl__OnProperties_COleControl__UEAAHPEAUtagMSG__PEAUHWND____PEBUtagRECT___Z(COleControl* pThis, MSG* p0, HWND__* p1, const RECT* p2) {
-    return (int)pThis->OnProperties(p0, p1, p2);
+    return (int)pThis->COleControl::OnProperties(p0, p1, p2);
 }
 // Symbol: ?OnRequestPositionChange@COleIPFrameWnd@@MEAAXPEBUtagRECT@@@Z
 // COleIPFrameWnd::OnRequestPositionChange
 extern "C" void MS_ABI impl__OnRequestPositionChange_COleIPFrameWnd__MEAAXPEBUtagRECT___Z(COleIPFrameWnd* pThis, const RECT* p0) {
-    pThis->OnRequestPositionChange(p0);
+    pThis->COleIPFrameWnd::OnRequestPositionChange(p0);
 }
 // Symbol: ?OnResetState@COleControl@@UEAAXXZ
 // COleControl::OnResetState
 extern "C" void MS_ABI impl__OnResetState_COleControl__UEAAXXZ(COleControl* pThis) {
-    pThis->OnResetState();
+    pThis->COleControl::OnResetState();
 }
 // Symbol: ?OnSetClientSite@COleControl@@UEAAXXZ
 // COleControl::OnSetClientSite
 extern "C" void MS_ABI impl__OnSetClientSite_COleControl__UEAAXXZ(COleControl* pThis) {
-    pThis->OnSetClientSite();
+    pThis->COleControl::OnSetClientSite();
 }
 // Symbol: ?OnSetExtent@COleServerItem@@UEAAHW4tagDVASPECT@@AEBVCSize@@@Z
 // COleServerItem::OnSetExtent
 extern "C" int MS_ABI impl__OnSetExtent_COleServerItem__UEAAHW4tagDVASPECT__AEBVCSize___Z(COleServerItem* pThis, tagDVASPECT p0, const CSize* p1) {
-    return (int)pThis->OnSetExtent(p0, (*p1));
+    return (int)pThis->COleServerItem::OnSetExtent(p0, (*p1));
 }
 // Symbol: ?OnSetHostNames@COleServerDoc@@MEAAXPEB_W0@Z
 // COleServerDoc::OnSetHostNames
 extern "C" void MS_ABI impl__OnSetHostNames_COleServerDoc__MEAAXPEB_W0_Z(COleServerDoc* pThis, const wchar_t* p0, const wchar_t* p1) {
-    pThis->OnSetHostNames(p0, p1);
+    pThis->COleServerDoc::OnSetHostNames(p0, p1);
 }
 // Symbol: ?OnSetObjectRects@COleControl@@UEAAHPEBUtagRECT@@0@Z
 // COleControl::OnSetObjectRects
 extern "C" int MS_ABI impl__OnSetObjectRects_COleControl__UEAAHPEBUtagRECT__0_Z(COleControl* pThis, const RECT* p0, const RECT* p1) {
-    return (int)pThis->OnSetObjectRects(p0, p1);
+    return (int)pThis->COleControl::OnSetObjectRects(p0, p1);
 }
 // Symbol: ?OnSetPageSite@COlePropertyPage@@UEAAXXZ
 // COlePropertyPage::OnSetPageSite
 extern "C" void MS_ABI impl__OnSetPageSite_COlePropertyPage__UEAAXXZ(COlePropertyPage* pThis) {
-    pThis->OnSetPageSite();
+    pThis->COlePropertyPage::OnSetPageSite();
 }
 // Symbol: ?OnShowControlBars@COleClientItem@@UEAAHPEAVCFrameWnd@@H@Z
 // COleClientItem::OnShowControlBars
 extern "C" int MS_ABI impl__OnShowControlBars_COleClientItem__UEAAHPEAVCFrameWnd__H_Z(COleClientItem* pThis, CFrameWnd* p0, int p1) {
-    return (int)pThis->OnShowControlBars(p0, p1);
+    return (int)pThis->COleClientItem::OnShowControlBars(p0, p1);
 }
 // Symbol: ?OnShowItem@COleClientItem@@MEAAXXZ
 // COleClientItem::OnShowItem
 extern "C" void MS_ABI impl__OnShowItem_COleClientItem__MEAAXXZ(COleClientItem* pThis) {
-    pThis->OnShowItem();
+    pThis->COleClientItem::OnShowItem();
 }
 // Symbol: ?OnShowViews@COleDocument@@UEAAXH@Z
 // COleDocument::OnShowViews
 extern "C" void MS_ABI impl__OnShowViews_COleDocument__UEAAXH_Z(COleDocument* pThis, int p0) {
-    pThis->OnShowViews(p0);
+    pThis->COleDocument::OnShowViews(p0);
 }
 // Symbol: ?PreInitDialog@COleChangeSourceDialog@@UEAAXXZ
 // COleChangeSourceDialog::PreInitDialog
 extern "C" void MS_ABI impl__PreInitDialog_COleChangeSourceDialog__UEAAXXZ(COleChangeSourceDialog* pThis) {
-    pThis->PreInitDialog();
+    pThis->COleChangeSourceDialog::PreInitDialog();
 }
 // Symbol: ?Register@COleMessageFilter@@QEAAHXZ
 // COleMessageFilter::Register
@@ -1977,12 +1977,12 @@ extern "C" int MS_ABI impl__Register_COleMessageFilter__QEAAHXZ(COleMessageFilte
 // Symbol: ?Register@COleObjectFactory@@UEAAHXZ
 // COleObjectFactory::Register
 extern "C" int MS_ABI impl__Register_COleObjectFactory__UEAAHXZ(COleObjectFactory* pThis) {
-    return (int)pThis->Register();
+    return (int)pThis->COleObjectFactory::Register();
 }
 // Symbol: ?Register@COleTemplateServer@@UEAAHXZ
 // COleTemplateServer::Register
 extern "C" int MS_ABI impl__Register_COleTemplateServer__UEAAHXZ(COleTemplateServer* pThis) {
-    return (int)pThis->Register();
+    return (int)pThis->COleTemplateServer::Register();
 }
 // Symbol: ?RegisterAll@COleObjectFactory@@SAHXZ
 // Static: COleObjectFactory::RegisterAll
@@ -1992,7 +1992,7 @@ extern "C" int MS_ABI impl__RegisterAll_COleObjectFactory__SAHXZ() {
 // Symbol: ?RegisterIfServerAttached@COleLinkingDoc@@MEAAHPEB_WH@Z
 // COleLinkingDoc::RegisterIfServerAttached
 extern "C" int MS_ABI impl__RegisterIfServerAttached_COleLinkingDoc__MEAAHPEB_WH_Z(COleLinkingDoc* pThis, const wchar_t* p0, int p1) {
-    return (int)pThis->RegisterIfServerAttached(p0, p1);
+    return (int)pThis->COleLinkingDoc::RegisterIfServerAttached(p0, p1);
 }
 // Symbol: ?Release@COleDataObject@@QEAAXXZ
 // COleDataObject::Release
@@ -2037,12 +2037,12 @@ extern "C" void MS_ABI impl__SaveEmbedding_COleServerDoc__QEAAXXZ(COleServerDoc*
 // Symbol: ?Serialize@COleClientItem@@UEAAXAEAVCArchive@@@Z
 // COleClientItem::Serialize
 extern "C" void MS_ABI impl__Serialize_COleClientItem__UEAAXAEAVCArchive___Z(COleClientItem* pThis, CArchive* p0) {
-    pThis->Serialize((*p0));
+    pThis->COleClientItem::Serialize((*p0));
 }
 // Symbol: ?Serialize@COleControl@@MEAAXAEAVCArchive@@@Z
 // COleControl::Serialize
 extern "C" void MS_ABI impl__Serialize_COleControl__MEAAXAEAVCArchive___Z(COleControl* pThis, CArchive* p0) {
-    pThis->Serialize((*p0));
+    pThis->COleControl::Serialize((*p0));
 }
 // Symbol: ?SetAppearance@COleControl@@QEAAXF@Z
 // COleControl::SetAppearance
@@ -2132,7 +2132,7 @@ extern "C" void MS_ABI impl__SetPageName_COlePropertyPage__QEAAXPEB_W_Z(COleProp
 // Symbol: ?SetProperty@COleControlSite@@UEAAXJGZZ
 // COleControlSite::SetProperty
 extern "C" void MS_ABI impl__SetProperty_COleControlSite__UEAAXJGZZ(COleControlSite* pThis, long p0, unsigned short p1) {
-    pThis->SetProperty(p0, p1);
+    pThis->COleControlSite::SetProperty(p0, p1);
 }
 // Symbol: ?SetText@COleControl@@QEAAXPEB_W@Z
 // COleControl::SetText
@@ -2167,7 +2167,7 @@ extern "C" int MS_ABI impl__UpdateLink_COleClientItem__QEAAHXZ(COleClientItem* p
 // Symbol: ?UpdateRegistry@COleObjectFactory@@MEAAHH@Z
 // COleObjectFactory::UpdateRegistry
 extern "C" int MS_ABI impl__UpdateRegistry_COleObjectFactory__MEAAHH_Z(COleObjectFactory* pThis, int p0) {
-    return (int)pThis->UpdateRegistry(p0);
+    return (int)pThis->COleObjectFactory::UpdateRegistry(p0);
 }
 // Symbol: ?UpdateRegistry@COleTemplateServer@@QEAAXW4OLE_APPTYPE@@PEAPEB_W1H@Z
 // COleTemplateServer::UpdateRegistry
@@ -2182,10 +2182,10 @@ extern "C" int MS_ABI impl__UpdateRegistryAll_COleObjectFactory__SAHH_Z(int p0) 
 // Symbol: ?VerifyLicenseKey@COleObjectFactory@@MEAAHPEA_W@Z
 // COleObjectFactory::VerifyLicenseKey
 extern "C" int MS_ABI impl__VerifyLicenseKey_COleObjectFactory__MEAAHPEA_W_Z(COleObjectFactory* pThis, wchar_t* p0) {
-    return (int)pThis->VerifyLicenseKey(p0);
+    return (int)pThis->COleObjectFactory::VerifyLicenseKey(p0);
 }
 // Symbol: ?VerifyUserLicense@COleObjectFactory@@MEAAHXZ
 // COleObjectFactory::VerifyUserLicense
 extern "C" int MS_ABI impl__VerifyUserLicense_COleObjectFactory__MEAAHXZ(COleObjectFactory* pThis) {
-    return (int)pThis->VerifyUserLicense();
+    return (int)pThis->COleObjectFactory::VerifyUserLicense();
 }

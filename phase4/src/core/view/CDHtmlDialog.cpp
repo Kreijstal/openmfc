@@ -177,7 +177,7 @@ extern "C" long MS_ABI impl__GetEvent_CDHtmlDialog__QEAAJPEAPEAUIHTMLEventObj___
 // Symbol: ?GetDHtmlDocument@CDHtmlDialog@@UEAAJPEAPEAUIHTMLDocument2@@@Z
 extern "C" long MS_ABI impl__GetDHtmlDocument_CDHtmlDialog__UEAAJPEAPEAUIHTMLDocument2___Z(
     CDHtmlDialog* pThis, IHTMLDocument2** ppDocument) {
-    return pThis->GetDHtmlDocument(ppDocument);
+    return pThis->CDHtmlDialog::GetDHtmlDocument(ppDocument);
 }
 // Symbol: ?OnDDXError@CDHtmlDialog@@IEAAXPEB_WIH@Z
 extern "C" void MS_ABI impl__OnDDXError_CDHtmlDialog__IEAAXPEB_WIH_Z(
@@ -187,17 +187,17 @@ extern "C" void MS_ABI impl__OnDDXError_CDHtmlDialog__IEAAXPEB_WIH_Z(
 // Symbol: ?OnBeforeNavigate@CDHtmlDialog@@UEAAXPEAUIDispatch@@PEB_W@Z
 extern "C" void MS_ABI impl__OnBeforeNavigate_CDHtmlDialog__UEAAXPEAUIDispatch__PEB_W_Z(
     CDHtmlDialog* pThis, IDispatch* pDisp, const wchar_t* lpszURL) {
-    pThis->OnBeforeNavigate(pDisp, lpszURL);
+    pThis->CDHtmlDialog::OnBeforeNavigate(pDisp, lpszURL);
 }
 // Symbol: ?OnNavigateComplete@CDHtmlDialog@@UEAAXPEAUIDispatch@@PEB_W@Z
 extern "C" void MS_ABI impl__OnNavigateComplete_CDHtmlDialog__UEAAXPEAUIDispatch__PEB_W_Z(
     CDHtmlDialog* pThis, IDispatch* pDisp, const wchar_t* lpszURL) {
-    pThis->OnNavigateComplete(pDisp, lpszURL);
+    pThis->CDHtmlDialog::OnNavigateComplete(pDisp, lpszURL);
 }
 // Symbol: ?OnDocumentComplete@CDHtmlDialog@@UEAAXPEAUIDispatch@@PEB_W@Z
 extern "C" void MS_ABI impl__OnDocumentComplete_CDHtmlDialog__UEAAXPEAUIDispatch__PEB_W_Z(
     CDHtmlDialog* pThis, IDispatch* pDisp, const wchar_t* lpszURL) {
-    pThis->OnDocumentComplete(pDisp, lpszURL);
+    pThis->CDHtmlDialog::OnDocumentComplete(pDisp, lpszURL);
 }
 // Symbol: ?FindSinkForObject@CDHtmlDialog@@IEAAHPEB_W@Z
 extern "C" int MS_ABI impl__FindSinkForObject_CDHtmlDialog__IEAAHPEB_W_Z(
@@ -217,85 +217,85 @@ extern "C" long MS_ABI impl__Select_FindString_CDHtmlDialog__IEAAJPEAUIHTMLSelec
 // Symbol: ?GetHostInfo@CDHtmlDialog@@UEAAJPEAU_DOCHOSTUIINFO@@@Z
 extern "C" long MS_ABI impl__GetHostInfo_CDHtmlDialog__UEAAJPEAU_DOCHOSTUIINFO___Z(
     CDHtmlDialog* pThis, DOCHOSTUIINFO* pInfo) {
-    return pThis->GetHostInfo(pInfo);
+    return pThis->CDHtmlDialog::GetHostInfo(pInfo);
 }
 // Symbol: ?GetOptionKeyPath@CDHtmlDialog@@UEAAJPEAPEA_WK@Z
 extern "C" long MS_ABI impl__GetOptionKeyPath_CDHtmlDialog__UEAAJPEAPEA_WK_Z(
     CDHtmlDialog* pThis, wchar_t** ppszKey, unsigned long dwReserved) {
-    return pThis->GetOptionKeyPath(ppszKey, dwReserved);
+    return pThis->CDHtmlDialog::GetOptionKeyPath(ppszKey, dwReserved);
 }
 // Symbol: ?TranslateUrl@CDHtmlDialog@@UEAAJKPEA_WPEAPEA_W@Z
 extern "C" long MS_ABI impl__TranslateUrl_CDHtmlDialog__UEAAJKPEA_WPEAPEA_W_Z(
     CDHtmlDialog* pThis, unsigned long dwTranslate, wchar_t* pchURLIn, wchar_t** ppchURLOut) {
-    return pThis->TranslateUrl(dwTranslate, pchURLIn, ppchURLOut);
+    return pThis->CDHtmlDialog::TranslateUrl(dwTranslate, pchURLIn, ppchURLOut);
 }
 // Symbol: ?ShowContextMenu@CDHtmlDialog@@UEAAJKPEAUtagPOINT@@PEAUIUnknown@@PEAUIDispatch@@@Z
 extern "C" long MS_ABI impl__ShowContextMenu_CDHtmlDialog__UEAAJKPEAUtagPOINT__PEAUIUnknown__PEAUIDispatch___Z(
     CDHtmlDialog* pThis, unsigned long dwID, POINT* ppt, IUnknown* pReserved, IDispatch* pDisp) {
-    return pThis->ShowContextMenu(dwID, ppt, pReserved, pDisp);
+    return pThis->CDHtmlDialog::ShowContextMenu(dwID, ppt, pReserved, pDisp);
 }
 // Symbol: ?ShowUI@CDHtmlDialog@@UEAAJKPEAUIOleInPlaceActiveObject@@PEAUIOleCommandTarget@@PEAUIOleInPlaceFrame@@PEAUIOleInPlaceUIWindow@@@Z
 extern "C" long MS_ABI impl__ShowUI_CDHtmlDialog__UEAAJKPEAUIOleInPlaceActiveObject__PEAUIOleCommandTarget__PEAUIOleInPlaceFrame__PEAUIOleInPlaceUIWindow___Z(
     CDHtmlDialog* pThis, unsigned long dwID, IOleInPlaceActiveObject* pActiveObject,
     IOleCommandTarget* pCommandTarget, IOleInPlaceFrame* pFrame,
     IOleInPlaceUIWindow* pDoc) {
-    return pThis->ShowUI(dwID, pActiveObject, pCommandTarget, pFrame, pDoc);
+    return pThis->CDHtmlDialog::ShowUI(dwID, pActiveObject, pCommandTarget, pFrame, pDoc);
 }
 // Symbol: ?HideUI@CDHtmlDialog@@UEAAJXZ
 extern "C" long MS_ABI impl__HideUI_CDHtmlDialog__UEAAJXZ(CDHtmlDialog* pThis) {
-    return pThis->HideUI();
+    return pThis->CDHtmlDialog::HideUI();
 }
 // Symbol: ?UpdateUI@CDHtmlDialog@@UEAAJXZ
 extern "C" long MS_ABI impl__UpdateUI_CDHtmlDialog__UEAAJXZ(CDHtmlDialog* pThis) {
-    return pThis->UpdateUI();
+    return pThis->CDHtmlDialog::UpdateUI();
 }
 // Symbol: ?EnableModeless@CDHtmlDialog@@UEAAJH@Z
 extern "C" long MS_ABI impl__EnableModeless_CDHtmlDialog__UEAAJH_Z(
     CDHtmlDialog* pThis, int fEnable) {
-    return pThis->EnableModeless(fEnable);
+    return pThis->CDHtmlDialog::EnableModeless(fEnable);
 }
 // Symbol: ?OnDocWindowActivate@CDHtmlDialog@@UEAAJH@Z
 extern "C" long MS_ABI impl__OnDocWindowActivate_CDHtmlDialog__UEAAJH_Z(
     CDHtmlDialog* pThis, int fActivate) {
-    return pThis->OnDocWindowActivate(fActivate);
+    return pThis->CDHtmlDialog::OnDocWindowActivate(fActivate);
 }
 // Symbol: ?OnFrameWindowActivate@CDHtmlDialog@@UEAAJH@Z
 extern "C" long MS_ABI impl__OnFrameWindowActivate_CDHtmlDialog__UEAAJH_Z(
     CDHtmlDialog* pThis, int fActivate) {
-    return pThis->OnFrameWindowActivate(fActivate);
+    return pThis->CDHtmlDialog::OnFrameWindowActivate(fActivate);
 }
 // Symbol: ?ResizeBorder@CDHtmlDialog@@UEAAJPEBUtagRECT@@PEAUIOleInPlaceUIWindow@@H@Z
 extern "C" long MS_ABI impl__ResizeBorder_CDHtmlDialog__UEAAJPEBUtagRECT__PEAUIOleInPlaceUIWindow__H_Z(
     CDHtmlDialog* pThis, const RECT* prcBorder, IOleInPlaceUIWindow* pUIWindow, int fRameWindow) {
-    return pThis->ResizeBorder(prcBorder, pUIWindow, fRameWindow);
+    return pThis->CDHtmlDialog::ResizeBorder(prcBorder, pUIWindow, fRameWindow);
 }
 // Symbol: ?TranslateAcceleratorW@CDHtmlDialog@@UEAAJPEAUtagMSG@@PEBU_GUID@@K@Z
 extern "C" long MS_ABI impl__TranslateAcceleratorW_CDHtmlDialog__UEAAJPEAUtagMSG__PEBU_GUID__K_Z(
     CDHtmlDialog* pThis, LPMSG lpMsg, const GUID* pguidCmdGroup, unsigned long nCmdID) {
-    return pThis->TranslateAcceleratorW(lpMsg, pguidCmdGroup, nCmdID);
+    return pThis->CDHtmlDialog::TranslateAcceleratorW(lpMsg, pguidCmdGroup, nCmdID);
 }
 // Symbol: ?GetDropTarget@CDHtmlDialog@@UEAAJPEAUIDropTarget@@PEAPEAU2@@Z
 extern "C" long MS_ABI impl__GetDropTarget_CDHtmlDialog__UEAAJPEAUIDropTarget__PEAPEAU2__Z(
     CDHtmlDialog* pThis, IDropTarget* pDropTarget, IDropTarget** ppDropTarget) {
-    return pThis->GetDropTarget(pDropTarget, ppDropTarget);
+    return pThis->CDHtmlDialog::GetDropTarget(pDropTarget, ppDropTarget);
 }
 // Symbol: ?GetExternal@CDHtmlDialog@@UEAAJPEAPEAUIDispatch@@@Z
 extern "C" long MS_ABI impl__GetExternal_CDHtmlDialog__UEAAJPEAPEAUIDispatch___Z(
     CDHtmlDialog* pThis, IDispatch** ppDispatch) {
-    return pThis->GetExternal(ppDispatch);
+    return pThis->CDHtmlDialog::GetExternal(ppDispatch);
 }
 // Symbol: ?FilterDataObject@CDHtmlDialog@@UEAAJPEAUIDataObject@@PEAPEAU2@@Z
 extern "C" long MS_ABI impl__FilterDataObject_CDHtmlDialog__UEAAJPEAUIDataObject__PEAPEAU2__Z(
     CDHtmlDialog* pThis, IDataObject* pDO, IDataObject** ppDORet) {
-    return pThis->FilterDataObject(pDO, ppDORet);
+    return pThis->CDHtmlDialog::FilterDataObject(pDO, ppDORet);
 }
 // Symbol: ?IsExternalDispatchSafe@CDHtmlDialog@@UEAAHXZ
 extern "C" int MS_ABI impl__IsExternalDispatchSafe_CDHtmlDialog__UEAAHXZ(CDHtmlDialog* pThis) {
-    return SUCCEEDED(pThis->IsExternalDispatchSafe()) ? TRUE : FALSE;
+    return SUCCEEDED(pThis->CDHtmlDialog::IsExternalDispatchSafe()) ? TRUE : FALSE;
 }
 // Symbol: ?CanAccessExternal@CDHtmlDialog@@UEAAHXZ
 extern "C" int MS_ABI impl__CanAccessExternal_CDHtmlDialog__UEAAHXZ(CDHtmlDialog* pThis) {
-    return SUCCEEDED(pThis->CanAccessExternal()) ? TRUE : FALSE;
+    return SUCCEEDED(pThis->CDHtmlDialog::CanAccessExternal()) ? TRUE : FALSE;
 }
 // Symbol: ?SetExternalDispatch@CDHtmlDialog@@QEAAXPEAUIDispatch@@@Z
 extern "C" void MS_ABI impl__SetExternalDispatch_CDHtmlDialog__QEAAXPEAUIDispatch___Z(

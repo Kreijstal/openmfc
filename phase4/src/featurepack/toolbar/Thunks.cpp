@@ -1166,12 +1166,12 @@ extern "C" void MS_ABI impl___1CMFCToolBarMenuButton__UEAA_XZ(void* pThis) {
 // Symbol: ?Create@CMFCToolBar@@UEAAHPEAVCWnd@@KI@Z
 // CMFCToolBar::Create
 extern "C" int MS_ABI impl__Create_CMFCToolBar__UEAAHPEAVCWnd__KI_Z(CMFCToolBar* pThis, CWnd* p0, unsigned long p1, unsigned int p2) {
-    return (int)pThis->Create(p0, p1, p2);
+    return (int)pThis->CMFCToolBar::Create(p0, p1, p2);
 }
 // Symbol: ?CreateEx@CMFCToolBar@@UEAAHPEAVCWnd@@KKVCRect@@I@Z
 // CMFCToolBar::CreateEx
 extern "C" int MS_ABI impl__CreateEx_CMFCToolBar__UEAAHPEAVCWnd__KKVCRect__I_Z(CMFCToolBar* pThis, CWnd* p0, unsigned long p1, unsigned long p2, CRect p3, unsigned int p4) {
-    return (int)pThis->CreateEx(p0, p1, p2, p3, p4);
+    return (int)pThis->CMFCToolBar::CreateEx(p0, p1, p2, p3, p4);
 }
 // Symbol: ?GetButton@CMFCToolBar@@QEBAPEAVCMFCToolBarButton@@H@Z
 // CMFCToolBar::GetButton

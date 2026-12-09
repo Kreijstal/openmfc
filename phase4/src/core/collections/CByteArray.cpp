@@ -53,7 +53,7 @@ extern "C" void MS_ABI impl__InsertAt_CByteArray__QEAAX_JPEAV1__Z(CByteArray* pT
 // Symbol: ?RemoveAt@CByteArray@@QEAAX_J0@Z
 extern "C" void MS_ABI impl__RemoveAt_CByteArray__QEAAX_J0_Z(CByteArray* pThis, long long nIndex, long long nCount) { if (pThis) pThis->RemoveAt(nIndex, nCount); }
 // Symbol: ?Serialize@CByteArray@@UEAAXAEAVCArchive@@@Z
-extern "C" void MS_ABI impl__Serialize_CByteArray__UEAAXAEAVCArchive___Z(CByteArray* pThis, CArchive& ar) { if (pThis) pThis->Serialize(ar); }
+extern "C" void MS_ABI impl__Serialize_CByteArray__UEAAXAEAVCArchive___Z(CByteArray* pThis, CArchive& ar) { if (pThis) pThis->CByteArray::Serialize(ar); }
 // Symbol: ?SetAtGrow@CByteArray@@QEAAX_JE@Z
 extern "C" void MS_ABI impl__SetAtGrow_CByteArray__QEAAX_JE_Z(CByteArray* pThis, long long nIndex, unsigned char value) { if (pThis) pThis->SetAtGrow(nIndex, value); }
 // Symbol: ?SetSize@CByteArray@@QEAAX_J0@Z

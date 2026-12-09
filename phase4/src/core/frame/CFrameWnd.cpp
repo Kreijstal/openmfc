@@ -52,7 +52,7 @@ extern "C" const AFX_MSGMAP* MS_ABI impl__GetThisMessageMap_CFrameWnd__KAPEBUAFX
 // Symbol: ?OnCommand@CFrameWnd@@MEAAH_K_J@Z
 // CFrameWnd::OnCommand
 extern "C" int MS_ABI impl__OnCommand_CFrameWnd__MEAAH_K_J_Z(CFrameWnd* pThis, WPARAM wParam, LPARAM lParam) {
-    return pThis ? pThis->OnCommand(wParam, lParam) : FALSE;
+    return pThis ? pThis->CFrameWnd::OnCommand(wParam, lParam) : FALSE;
 }
 // Symbol: ?rectDefault@CFrameWnd@@2VCRect@@B
 // Retail data is {CW_USEDEFAULT, CW_USEDEFAULT, 0, 0}; mfc140 RVA 0x3ab470
@@ -261,7 +261,7 @@ extern "C" void MS_ABI impl__GetMessageString_CFrameWnd__UEBAXIAEAV__CStringT__W
     }
     rMessage->Empty();
     if (pThis) {
-        pThis->GetMessageString(nID, *rMessage);
+        pThis->CFrameWnd::GetMessageString(nID, *rMessage);
     }
 }
 

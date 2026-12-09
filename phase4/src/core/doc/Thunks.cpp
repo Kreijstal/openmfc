@@ -1131,12 +1131,12 @@ extern "C" void MS_ABI impl__AddView_CDocument__QEAAXPEAVCView___Z(CDocument* pT
 // Symbol: ?GetFirstViewPosition@CDocument@@UEBAPEAU__POSITION@@XZ
 // CDocument::GetFirstViewPosition
 extern "C" void* MS_ABI impl__GetFirstViewPosition_CDocument__UEBAPEAU__POSITION__XZ(const CDocument* pThis) {
-    return (void*)pThis->GetFirstViewPosition();
+    return (void*)pThis->CDocument::GetFirstViewPosition();
 }
 // Symbol: ?GetNextView@CDocument@@UEBAPEAVCView@@AEAPEAU__POSITION@@@Z
 // CDocument::GetNextView
 extern "C" CView* MS_ABI impl__GetNextView_CDocument__UEBAPEAVCView__AEAPEAU__POSITION___Z(const CDocument* pThis, void** p0) {
-    return (CView*)pThis->GetNextView((*p0));
+    return (CView*)pThis->CDocument::GetNextView((*p0));
 }
 // Symbol: ?RemoveView@CDocument@@QEAAXPEAVCView@@@Z
 // CDocument::RemoveView
@@ -1146,7 +1146,7 @@ extern "C" void MS_ABI impl__RemoveView_CDocument__QEAAXPEAVCView___Z(CDocument*
 // Symbol: ?Serialize@CDocItem@@UEAAXAEAVCArchive@@@Z
 // CDocItem::Serialize
 extern "C" void MS_ABI impl__Serialize_CDocItem__UEAAXAEAVCArchive___Z(CDocItem* pThis, CArchive* p0) {
-    pThis->Serialize((*p0));
+    pThis->CDocItem::Serialize((*p0));
 }
 // Symbol: ?UpdateAllViews@CDocument@@QEAAXPEAVCView@@_JPEAVCObject@@@Z
 // CDocument::UpdateAllViews

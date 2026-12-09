@@ -102,14 +102,14 @@ extern "C" void MS_ABI impl___1CStatusBarCtrl__UEAA_XZ(void* pThis) {
 extern "C" void MS_ABI impl__DrawItem_CStatusBarCtrl__UEAAXPEAUtagDRAWITEMSTRUCT___Z(
     CStatusBarCtrl* pThis, DRAWITEMSTRUCT* lpDrawItemStruct) {
     if (pThis) {
-        pThis->DrawItem(lpDrawItemStruct);
+        pThis->CStatusBarCtrl::DrawItem(lpDrawItemStruct);
     }
 }
 // Symbol: ?OnChildNotify@CStatusBarCtrl@@MEAAHI_K_JPEA_J@Z
 extern "C" int MS_ABI impl__OnChildNotify_CStatusBarCtrl__MEAAHI_K_JPEA_J_Z(
     CStatusBarCtrl* pThis, unsigned int message, unsigned __int64 wParam, __int64 lParam, __int64* pResult) {
     if (pThis) {
-        return (int)pThis->OnChildNotify(message, wParam, lParam, pResult);
+        return (int)pThis->CStatusBarCtrl::OnChildNotify(message, wParam, lParam, pResult);
     }
     return 0;
 }

@@ -319,12 +319,12 @@ extern "C" void MS_ABI impl__PutProperty_CHtmlView__QEAAXPEB_WAEBUtagVARIANT___Z
 // Symbol: ?GetSource@CHtmlView@@UEAAHAEAV?$CStringT@_WV?$StrTraitMFC_DLL@_WV?$ChTraitsCRT@_W@ATL@@@@@ATL@@@Z
 extern "C" int MS_ABI impl__GetSource_CHtmlView__UEAAHAEAV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL___Z(
     CHtmlView* pThis, CString& strRef) {
-    return pThis->GetSource(strRef);
+    return pThis->CHtmlView::GetSource(strRef);
 }
 // Symbol: ?OnGetOptionKeyPath@CHtmlView@@UEAAJPEAPEA_WK@Z
 extern "C" long MS_ABI impl__OnGetOptionKeyPath_CHtmlView__UEAAJPEAPEA_WK_Z(
     CHtmlView* pThis, wchar_t** ppszKey, unsigned long dwReserved) {
-    return pThis->OnGetOptionKeyPath(ppszKey, dwReserved);
+    return pThis->CHtmlView::OnGetOptionKeyPath(ppszKey, dwReserved);
 }
 // CHtmlView event sink stubs
 // Symbol: ?OnBeforeNavigate2@CHtmlView@@UEAAXPEB_WK0AEAVCByteArray@@0PEAH@Z
@@ -332,95 +332,95 @@ extern "C" void MS_ABI impl__OnBeforeNavigate2_CHtmlView__UEAAXPEB_WK0AEAVCByteA
     CHtmlView* pThis, const wchar_t* lpszURL, unsigned long nFlags,
     const wchar_t* lpszTargetFrameName, CByteArray& baPostData,
     const wchar_t* lpszHeaders, BOOL* pbCancel) {
-    pThis->OnBeforeNavigate2(lpszURL, nFlags, lpszTargetFrameName,
+    pThis->CHtmlView::OnBeforeNavigate2(lpszURL, nFlags, lpszTargetFrameName,
                              baPostData, lpszHeaders, pbCancel);
 }
 // Symbol: ?OnNavigateComplete2@CHtmlView@@UEAAXPEB_W@Z
 extern "C" void MS_ABI impl__OnNavigateComplete2_CHtmlView__UEAAXPEB_W_Z(
     CHtmlView* pThis, const wchar_t* lpszURL) {
-    pThis->OnNavigateComplete2(lpszURL);
+    pThis->CHtmlView::OnNavigateComplete2(lpszURL);
 }
 // Symbol: ?OnDocumentComplete@CHtmlView@@UEAAXPEB_W@Z
 extern "C" void MS_ABI impl__OnDocumentComplete_CHtmlView__UEAAXPEB_W_Z(
     CHtmlView* pThis, const wchar_t* lpszURL) {
-    pThis->OnDocumentComplete(lpszURL);
+    pThis->CHtmlView::OnDocumentComplete(lpszURL);
 }
 // Symbol: ?OnProgressChange@CHtmlView@@UEAAXJJ@Z
 extern "C" void MS_ABI impl__OnProgressChange_CHtmlView__UEAAXJJ_Z(
     CHtmlView* pThis, long lProgress, long lProgressMax) {
-    pThis->OnProgressChange(lProgress, lProgressMax);
+    pThis->CHtmlView::OnProgressChange(lProgress, lProgressMax);
 }
 // Symbol: ?OnTitleChange@CHtmlView@@UEAAXPEB_W@Z
 extern "C" void MS_ABI impl__OnTitleChange_CHtmlView__UEAAXPEB_W_Z(
     CHtmlView* pThis, const wchar_t* lpszText) {
-    pThis->OnTitleChange(lpszText);
+    pThis->CHtmlView::OnTitleChange(lpszText);
 }
 // Symbol: ?OnStatusTextChange@CHtmlView@@UEAAXPEB_W@Z
 extern "C" void MS_ABI impl__OnStatusTextChange_CHtmlView__UEAAXPEB_W_Z(
     CHtmlView* pThis, const wchar_t* lpszText) {
-    pThis->OnStatusTextChange(lpszText);
+    pThis->CHtmlView::OnStatusTextChange(lpszText);
 }
 // Symbol: ?OnCommandStateChange@CHtmlView@@UEAAXJH@Z
 extern "C" void MS_ABI impl__OnCommandStateChange_CHtmlView__UEAAXJH_Z(
     CHtmlView* pThis, long lCommand, int bEnable) {
-    pThis->OnCommandStateChange(lCommand, bEnable);
+    pThis->CHtmlView::OnCommandStateChange(lCommand, bEnable);
 }
 // Symbol: ?OnDownloadBegin@CHtmlView@@UEAAXXZ
 extern "C" void MS_ABI impl__OnDownloadBegin_CHtmlView__UEAAXXZ(CHtmlView* pThis) {
-    pThis->OnDownloadBegin();
+    pThis->CHtmlView::OnDownloadBegin();
 }
 // Symbol: ?OnDownloadComplete@CHtmlView@@UEAAXXZ
 extern "C" void MS_ABI impl__OnDownloadComplete_CHtmlView__UEAAXXZ(CHtmlView* pThis) {
-    pThis->OnDownloadComplete();
+    pThis->CHtmlView::OnDownloadComplete();
 }
 // Symbol: ?OnFullScreen@CHtmlView@@UEAAXH@Z
 extern "C" void MS_ABI impl__OnFullScreen_CHtmlView__UEAAXH_Z(CHtmlView* pThis, int bFullScreen) {
-    pThis->OnFullScreen(bFullScreen);
+    pThis->CHtmlView::OnFullScreen(bFullScreen);
 }
 // Symbol: ?OnMenuBar@CHtmlView@@UEAAXH@Z
 extern "C" void MS_ABI impl__OnMenuBar_CHtmlView__UEAAXH_Z(CHtmlView* pThis, int bMenuBar) {
-    pThis->OnMenuBar(bMenuBar);
+    pThis->CHtmlView::OnMenuBar(bMenuBar);
 }
 // Symbol: ?OnNavigateError@CHtmlView@@UEAAXPEB_W0KPEAH@Z
 extern "C" void MS_ABI impl__OnNavigateError_CHtmlView__UEAAXPEB_W0KPEAH_Z(
     CHtmlView* pThis, const wchar_t* lpszURL, const wchar_t* lpszFrame,
     unsigned long dwError, BOOL* pbCancel) {
-    pThis->OnNavigateError(lpszURL, lpszFrame, dwError, pbCancel);
+    pThis->CHtmlView::OnNavigateError(lpszURL, lpszFrame, dwError, pbCancel);
 }
 // Symbol: ?OnNewWindow2@CHtmlView@@UEAAXPEAPEAUIDispatch@@PEAH@Z
 extern "C" void MS_ABI impl__OnNewWindow2_CHtmlView__UEAAXPEAPEAUIDispatch__PEAH_Z(
     CHtmlView* pThis, IDispatch** ppDisp, BOOL* bCancel) {
-    pThis->OnNewWindow2(ppDisp, bCancel);
+    pThis->CHtmlView::OnNewWindow2(ppDisp, bCancel);
 }
 // Symbol: ?OnPropertyChange@CHtmlView@@UEAAXPEB_W@Z
 extern "C" void MS_ABI impl__OnPropertyChange_CHtmlView__UEAAXPEB_W_Z(
     CHtmlView* pThis, const wchar_t* lpszProperty) {
-    pThis->OnPropertyChange(lpszProperty);
+    pThis->CHtmlView::OnPropertyChange(lpszProperty);
 }
 // Symbol: ?OnQuit@CHtmlView@@UEAAXXZ
 extern "C" void MS_ABI impl__OnQuit_CHtmlView__UEAAXXZ(CHtmlView* pThis) {
-    pThis->OnQuit();
+    pThis->CHtmlView::OnQuit();
 }
 // Symbol: ?OnStatusBar@CHtmlView@@UEAAXH@Z
 extern "C" void MS_ABI impl__OnStatusBar_CHtmlView__UEAAXH_Z(CHtmlView* pThis, int bStatusBar) {
-    pThis->OnStatusBar(bStatusBar);
+    pThis->CHtmlView::OnStatusBar(bStatusBar);
 }
 // Symbol: ?OnTheaterMode@CHtmlView@@UEAAXH@Z
 extern "C" void MS_ABI impl__OnTheaterMode_CHtmlView__UEAAXH_Z(CHtmlView* pThis, int bTheaterMode) {
-    pThis->OnTheaterMode(bTheaterMode);
+    pThis->CHtmlView::OnTheaterMode(bTheaterMode);
 }
 // Symbol: ?OnToolBar@CHtmlView@@UEAAXH@Z
 extern "C" void MS_ABI impl__OnToolBar_CHtmlView__UEAAXH_Z(CHtmlView* pThis, int bToolBar) {
-    pThis->OnToolBar(bToolBar);
+    pThis->CHtmlView::OnToolBar(bToolBar);
 }
 // Symbol: ?OnVisible@CHtmlView@@UEAAXH@Z
 extern "C" void MS_ABI impl__OnVisible_CHtmlView__UEAAXH_Z(CHtmlView* pThis, int bVisible) {
-    pThis->OnVisible(bVisible);
+    pThis->CHtmlView::OnVisible(bVisible);
 }
 // Symbol: ?OnTranslateUrl@CHtmlView@@UEAAJKPEA_WPEAPEA_W@Z
 extern "C" long MS_ABI impl__OnTranslateUrl_CHtmlView__UEAAJKPEA_WPEAPEA_W_Z(
     CHtmlView* pThis, unsigned long dwTranslate, wchar_t* pchURLIn, wchar_t** ppchURLOut) {
-    return pThis->OnTranslateUrl(dwTranslate, pchURLIn, ppchURLOut);
+    return pThis->CHtmlView::OnTranslateUrl(dwTranslate, pchURLIn, ppchURLOut);
 }
 // Retail OnUpdateEditCopy/Cut/Paste (mfc140u 0x27d5f0 / 0x27d650 / 0x27d6b0, the
 // bodies that follow each OnEdit* thunk):

@@ -953,7 +953,7 @@ extern "C" int MS_ABI impl__ProcessPaneContextMenuCommand_CDockingManager__QEAAH
 }
 // Symbol: ?RecalcLayout@CDockingManager@@UEAAXH@Z
 extern "C" void MS_ABI impl__RecalcLayout_CDockingManager__UEAAXH_Z(CDockingManager* pThis, int) {
-    if (pThis) pThis->RecalcLayout();
+    if (pThis) pThis->CDockingManager::RecalcLayout();
 }
 // Symbol: ?RedrawAllMiniFrames@CDockingManager@@QEAAXXZ
 extern "C" void MS_ABI impl__RedrawAllMiniFrames_CDockingManager__QEAAXXZ(CDockingManager* pThis) {
