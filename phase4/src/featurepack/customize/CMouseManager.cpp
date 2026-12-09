@@ -210,8 +210,13 @@ inline AtlStrT<wchar_t>* Str(wchar_t** pp) { return reinterpret_cast<AtlStrT<wch
 // AFXGetRegPath's by-value return is received into such a pointer below.
 static_assert(sizeof(CString) == sizeof(wchar_t*), "CString is { m_pszData }");
 
+} // namespace
+
 // Retail's afxMouseManager (0x1803be268, mfc140u; not exported).  See the file header.
+// External linkage: CWinAppEx::OnViewDoubleClick reads it.
 void* g_pAfxMouseManager = nullptr;
+
+namespace {
 
 // The member-touching thunks' guard (DEVIATION, see the file header).
 inline S_CMouseManager* Live(const void* pThis) {

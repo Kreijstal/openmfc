@@ -146,7 +146,7 @@ def latest(path):
     return sorted(path.iterdir(), key=lambda item: [int(part) for part in item.name.split('.')])[-1]
 
 
-def compile_flags(sdk):
+def compile_flags(sdk, compiler='clang-cl'):
     flags = ['/nologo', '/EHs', '/MD', '/std:c++17', '/Gy', '/Gw', '/W0',
              '/DUNICODE', '/D_UNICODE', '/DNOMINMAX', '/D_WIN32_WINNT=0x0601',
              '/FIwinsock2.h', '/FIobjbase.h', '/FIcommdlg.h', '/FIshellapi.h',
@@ -155,7 +155,10 @@ def compile_flags(sdk):
     if sdk:
         vc = latest(sdk / 'VC/Tools/MSVC')
         kit = latest(sdk / 'Windows Kits/10/Include')
-        flags += ['/I' + str(path) for path in [vc / 'include'] + [kit / name for name in ('ucrt', 'um', 'shared')]]
+        # /imsvc directories are searched after clang-cl's own headers: with /I, MSVC's <intrin.h> shadows clang's
+        # and the SSE2 intrinsics in <wchar.h> become unresolved external calls.
+        system = '/imsvc' if 'clang-cl' in Path(compiler).name.lower() else '/I'
+        flags += [system + str(path) for path in [vc / 'include'] + [kit / name for name in ('ucrt', 'um', 'shared')]]
         libraries = [vc / 'lib/x64'] + [sdk / 'Windows Kits/10/Lib' / kit.name / name / 'x64' for name in ('ucrt', 'um')]
     flags.append('/DOPENMFC_EXPORTS')
     return flags, libraries
@@ -224,7 +227,7 @@ def main():
         parser.error('use ml64 or llvm-ml for x64 MASM sources')
     out = args.build.resolve()
     out.mkdir(parents=True, exist_ok=True)
-    flags, libraries = compile_flags(args.sdk.resolve() if args.sdk else None)
+    flags, libraries = compile_flags(args.sdk.resolve() if args.sdk else None, args.compiler)
     if 'clang-cl' in Path(args.compiler).name.lower():
         # SDK headers use the Windows filesystem's case-insensitive includes.
         flags = [part for flag in flags for part in (['-imsvc', flag[2:]] if flag.startswith('/I') and args.sdk and not flag[2:].startswith(str(ROOT)) else [flag])]
