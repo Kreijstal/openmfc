@@ -5,6 +5,8 @@
 
 #include "detail/DlgcoreSupport.h"
 #include "detail/ModuleThreadStateSupport.h"
+#include <uxtheme.h>
+#include <cwchar>
 
 
 // Implementations this unit calls that are defined with their own class.
@@ -17,6 +19,10 @@ extern "C" void MS_ABI impl__OnDestroy_CDialogImpl__IEAAXXZ(void* pThis);
 extern "C" int MS_ABI impl__OnCommand_CDialogImpl__IEAAH_K_J_Z(
     void* pThis, unsigned __int64 wParam, __int64 lParam);
 extern "C" void MS_ABI impl__OnNcActivate_CDialogImpl__IEAAXAEAH_Z(void* pThis, int* pbActive);
+class CMFCPopupMenu;
+extern "C" void MS_ABI impl__SetActiveMenu_CDialogImpl__IEAAXPEAVCMFCPopupMenu___Z(void* pThis, CMFCPopupMenu* pMenu); // core/dialog/CDialogImpl.cpp
+extern "C" BOOL MS_ABI impl__SendChildNotifyLastMsg_CWnd__QEAAHPEA_J_Z(CWnd* self, LONGLONG* result);              // core/window/WindowMessageContext.cpp
+extern "C" int MS_ABI impl__SetBkMode_CDC__QEAAHH_Z(CDC* pThis, int nBkMode);                                    // core/gdi/CDC.cpp
 extern "C" void MS_ABI impl__OnDestroy_CWnd__IEAAXXZ(CWnd* pThis);
 extern "C" int MS_ABI impl__OnCommand_CWnd__MEAAH_K_J_Z(CWnd* pThis, WPARAM wParam, LPARAM lParam);
 extern "C" LRESULT MS_ABI impl__DefWindowProcW_CWnd__MEAA_JI_K_J_Z(
@@ -161,17 +167,35 @@ extern "C" int MS_ABI impl__OnCommand_CDialogEx__MEAAH_K_J_Z(
     }
     return impl__OnCommand_CWnd__MEAAH_K_J_Z(static_cast<CWnd*>(pThis), wParam, lParam);
 }
-// Retail mfc140u RVA 0x3f230 has a theme/brush path and bitmap-dependent
-// behavior beyond the base handler. The local layout does not model those
-// objects closely enough for a faithful transcription, so keep this stubbed.
+// Retail mfc140u RVA 0x3f230:
+//   if ((m_brBkgr.m_hObject (+0x148) || m_hBkgrBitmap (+0x130)) && nCtlColor == CTLCOLOR_STATIC) {
+//     GetClassNameW(pWnd ? pWnd->m_hWnd : NULL, buf, 255); CString strClass(buf);
+//     if (strClass == L"Button" || strClass == L"Static") {
+//       pDC->SetBkMode(TRANSPARENT);
+//       return (m_brBkgr.m_hObject && IsAppThemed()) ? m_brBkgr.m_hObject : GetStockObject(HOLLOW_BRUSH);
+//     }
+//   }
+//   LRESULT lResult; if (pWnd->SendChildNotifyLastMsg(&lResult)) return (HBRUSH)lResult;
+//   return (HBRUSH)Default();
 // Symbol: ?OnCtlColor@CDialogEx@@IEAAPEAUHBRUSH__@@PEAVCDC@@PEAVCWnd@@I@Z
 extern "C" HBRUSH MS_ABI impl__OnCtlColor_CDialogEx__IEAAPEAUHBRUSH____PEAVCDC__PEAVCWnd__I_Z(
     CDialogEx* pThis, CDC* pDC, CWnd* pWnd, UINT nCtlColor) {
-    (void)pThis;
-    (void)pDC;
-    (void)pWnd;
-    (void)nCtlColor;
-    return nullptr;
+    auto* bytes = reinterpret_cast<unsigned char*>(pThis);
+    HBRUSH hBrush = *reinterpret_cast<HBRUSH*>(bytes + 0x148);
+    HBITMAP hBitmap = *reinterpret_cast<HBITMAP*>(bytes + 0x130);
+    if ((hBrush || hBitmap) && nCtlColor == CTLCOLOR_STATIC) {
+        wchar_t szClassName[256];
+        ::GetClassNameW(pWnd ? pWnd->m_hWnd : nullptr, szClassName, 255);
+        if (std::wcscmp(szClassName, L"Button") == 0 || std::wcscmp(szClassName, L"Static") == 0) {
+            impl__SetBkMode_CDC__QEAAHH_Z(pDC, TRANSPARENT);
+            if (hBrush && ::IsAppThemed()) return hBrush;
+            return static_cast<HBRUSH>(::GetStockObject(HOLLOW_BRUSH));
+        }
+    }
+    LONGLONG lResult = 0;
+    if (impl__SendChildNotifyLastMsg_CWnd__QEAAHPEA_J_Z(pWnd, &lResult))
+        return reinterpret_cast<HBRUSH>(lResult);
+    return reinterpret_cast<HBRUSH>(impl__Default_CWnd__IEAA_JXZ(static_cast<CWnd*>(pThis)));
 }
 // Retail mfc140u RVA 0x3f1e0 destroys the bitmap only when the auto-destroy
 // flag at +0x168 is set, then calls CDialogImpl::OnDestroy and CWnd::OnDestroy.
@@ -297,14 +321,13 @@ extern "C" int MS_ABI impl__PreTranslateMessage_CDialogEx__UEAAHPEAUtagMSG___Z(
     CDialogEx* pThis, MSG* pMsg) {
     return impl__PreTranslateMessage_CDialog__UEAAHPEAUtagMSG___Z(pThis, pMsg);
 }
-// No CDialogEx SetActiveMenu entry is present in the retail message map, and
-// the exact symbol has no resolved RVA. Do not assume the CMFCPropertyPage
-// forwarding body applies to CDialogEx.
+// Retail mfc140u RVA 0x3f3f0 (folded with CMFCPropertyPage::SetActiveMenu):
+// `add $0x158,%rcx; jmp CDialogImpl::SetActiveMenu` -- forwards to m_Impl.
 // Symbol: ?SetActiveMenu@CDialogEx@@IEAAXPEAVCMFCPopupMenu@@@Z
 extern "C" void MS_ABI impl__SetActiveMenu_CDialogEx__IEAAXPEAVCMFCPopupMenu___Z(
     CDialogEx* pThis, void* pMenu) {
-    (void)pThis;
-    (void)pMenu;
+    impl__SetActiveMenu_CDialogImpl__IEAAXPEAVCMFCPopupMenu___Z(
+        reinterpret_cast<unsigned char*>(pThis) + 0x158, static_cast<CMFCPopupMenu*>(pMenu));
 }
 // Symbol: ?SetBackgroundColor@CDialogEx@@QEAAXKH@Z
 extern "C" void MS_ABI impl__SetBackgroundColor_CDialogEx__QEAAXKH_Z(

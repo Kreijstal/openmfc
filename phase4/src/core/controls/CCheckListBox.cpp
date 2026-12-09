@@ -4,9 +4,26 @@
 #define OPENMFC_APPCORE_IMPL
 
 #include "detail/CCheckListBoxSupport.h"
+#include <uxtheme.h>
 
 extern "C" LONGLONG MS_ABI impl__Default_CWnd__IEAA_JXZ(CWnd* pThis);
 extern "C" DWORD MS_ABI impl__GetStyle_CWnd__QEBAKXZ(const CWnd* pThis);
+extern "C" IMAGE_DOS_HEADER __ImageBase;
+extern "C" CRect* MS_ABI impl__OnGetCheckPosition_CCheckListBox__UEAA_AVCRect__V2_0_Z(
+    CCheckListBox* pThis, CRect* pRet, CRect rectItem, CRect rectCheck);
+extern "C" int MS_ABI impl__CompareItem_CListBox__UEAAHPEAUtagCOMPAREITEMSTRUCT___Z(
+    CListBox* pThis, COMPAREITEMSTRUCT* pCompare);   // core/controls/CListBox.cpp
+namespace {
+// Client-built objects carry an MSVC vftable with retail slot numbers; objects
+// built by this DLL use OpenMFC's own vtable (same scheme as core/frame/CMDIChildWnd.cpp).
+bool CheckListIsOwnObject(const void* pObject) {
+    const unsigned char* vptr = *static_cast<const unsigned char* const*>(pObject);
+    const unsigned char* base = reinterpret_cast<const unsigned char*>(&__ImageBase);
+    const IMAGE_NT_HEADERS* nt = reinterpret_cast<const IMAGE_NT_HEADERS*>(
+        base + reinterpret_cast<const IMAGE_DOS_HEADER*>(base)->e_lfanew);
+    return vptr >= base && vptr < base + nt->OptionalHeader.SizeOfImage;
+}
+} // namespace
 
 // Symbol: ?Create@CCheckListBox@@UEAAHKAEBUtagRECT@@PEAVCWnd@@I@Z
 extern "C" int MS_ABI impl__Create_CCheckListBox__UEAAHKAEBUtagRECT__PEAVCWnd__I_Z(
@@ -194,15 +211,16 @@ extern "C" int MS_ABI impl__OnCreate_CCheckListBox__IEAAHPEAUtagCREATESTRUCTW___
     }
     return 0;
 }
+// Retail RVA 0x2979c0 (mfc140u): `*ret = rectCheckBox; return ret;` -- the
+// default check position is the rectangle the caller computed. (MSVC member
+// ABI: this in RCX, hidden return slot in RDX, by-value CRects by address.)
 // Symbol: ?OnGetCheckPosition@CCheckListBox@@UEAA?AVCRect@@V2@0@Z
-extern "C" void MS_ABI impl__OnGetCheckPosition_CCheckListBox__UEAA_AVCRect__V2_0_Z(
-    CRect* pRet, CCheckListBox* pThis, CRect rectItem, CRect rectCheck) {
+extern "C" CRect* MS_ABI impl__OnGetCheckPosition_CCheckListBox__UEAA_AVCRect__V2_0_Z(
+    CCheckListBox* pThis, CRect* pRet, CRect rectItem, CRect rectCheck) {
     (void)pThis;
-    RECT rc = {rectItem.left, rectItem.top, rectItem.right, rectItem.bottom};
-    if (rectCheck.right > rectCheck.left && rectCheck.bottom > rectCheck.top) {
-        rc = {rectCheck.left, rectCheck.top, rectCheck.right, rectCheck.bottom};
-    }
-    if (pRet) *pRet = CheckListBoxCheckRect(rc);
+    (void)rectItem;
+    *pRet = rectCheck;
+    return pRet;
 }
 // Symbol: ?OnKeyDown@CCheckListBox@@IEAAXIII@Z
 extern "C" void MS_ABI impl__OnKeyDown_CCheckListBox__IEAAXIII_Z(
@@ -285,17 +303,23 @@ extern "C" void MS_ABI impl__OnSetFont_CCheckListBox__IEAAXPEAVCFont__H_Z(
     if (!pThis || !pThis->m_hWnd) return;
     ::SendMessageW(pThis->m_hWnd, WM_SETFONT, (WPARAM)(pFont ? pFont->GetSafeHandle() : nullptr), MAKELPARAM(bRedraw, 0));
 }
-// Stub: ANSI twin RVA 0x296470 (mfc140.dll) copies COMPAREITEMSTRUCT, unwraps
-// nonzero/non-LB_ERR itemData pointers through their +8 user-data field, then
-// calls vtable slot 0x2f0 (CompareItem). OpenMFC has no matching AFX_CHECK_DATA
-// item-data wrapper; its checklist state is kept in side maps, so dereferencing
-// the retail wrapper here would be unsafe.
+// Retail RVA 0x2983c0 (mfc140u): copy the COMPAREITEMSTRUCT; for itemData1
+// (+0x18) and itemData2 (+0x28) that are neither 0 nor LB_ERR (-1), substitute
+// the AFX_CHECK_DATA wrapper's m_dwUserData (+8); then return
+// this->CompareItem(&copy) through vtable slot +0x2f0.
+// DEVIATION: OpenMFC's checklist keeps check/enable state in side maps and
+// stores the caller's item data unwrapped (OnLBSetItemData/OnLBGetItemData pass
+// straight through), so the item data already are the user data and no unwrap
+// is done. CompareItem is reached through the slot for client-built objects and
+// to the CListBox base body (retail 0x71e0, returns 0) for objects built in this DLL.
 // Symbol: ?PreCompareItem@CCheckListBox@@IEAAHPEAUtagCOMPAREITEMSTRUCT@@@Z
 extern "C" int MS_ABI impl__PreCompareItem_CCheckListBox__IEAAHPEAUtagCOMPAREITEMSTRUCT___Z(
     CCheckListBox* pThis, COMPAREITEMSTRUCT* pCompare) {
-    (void)pThis;
-    (void)pCompare;
-    return 0;
+    COMPAREITEMSTRUCT cis = *pCompare;
+    if (CheckListIsOwnObject(pThis))   // OpenMFC's CListBox declares no CompareItem virtual
+        return impl__CompareItem_CListBox__UEAAHPEAUtagCOMPAREITEMSTRUCT___Z(pThis, &cis);
+    using CompareItemFn = int (MS_ABI*)(void*, COMPAREITEMSTRUCT*);
+    return reinterpret_cast<CompareItemFn>((*reinterpret_cast<void* const* const*>(pThis))[0x2f0 / 8])(pThis, &cis);
 }
 // Symbol: ?PreDeleteItem@CCheckListBox@@IEAAXPEAUtagDELETEITEMSTRUCT@@@Z
 extern "C" void MS_ABI impl__PreDeleteItem_CCheckListBox__IEAAXPEAUtagDELETEITEMSTRUCT___Z(
@@ -322,20 +346,58 @@ extern "C" void MS_ABI impl__PreDrawItemNonThemed_CCheckListBox__IEAAXPEAVCDC__A
     (void)bEnabled;
     impl__DrawItem_CCheckListBox__UEAAXPEAUtagDRAWITEMSTRUCT___Z(pThis, pDraw);
 }
-// Stub: ANSI twin RVA 0x295d20 (mfc140.dll) gates on IsAppThemed/OpenThemeData,
-// then uses GetThemePartSize, CopyRect, DrawThemeBackground, and CloseThemeData.
-// This multi-step themed geometry/drawing path is not transcribed here; the
-// existing plain DrawFrameControl path is not a verified substitute. No mfc140u
-// RVA is resolved for this export.
+// Retail RVA 0x297c70 (mfc140u). The fourth parameter is the item height (cyItem).
+//   bool bRet = false;
+//   if (IsAppThemed() && (hTheme = OpenThemeData(m_hWnd, L"Button"))) {
+//     state = nCheck==1 ? CBS_CHECKEDNORMAL(5) : nCheck==2 ? CBS_MIXEDNORMAL(9) : CBS_UNCHECKEDNORMAL(1);
+//     if (SUCCEEDED(GetThemePartSize(hTheme, pDC->m_hDC, BP_CHECKBOX, state, NULL, TS_TRUE, &size))) {
+//       CopyRect(&rcCheck, &rcItem); rcCheck.left += 1;
+//       rcCheck.top += 1 + max(0, (cyItem - size.cy) / 2);
+//       rcCheck.right = rcCheck.left + size.cx; rcCheck.bottom = rcCheck.top + size.cy;
+//       CopyRect(&rcBox, &rcItem); rcBox.right = rcBox.left + size.cx + 2;
+//       rc = this->OnGetCheckPosition(rcBox, rcCheck);            // vtable slot +0x310
+//       if (SUCCEEDED(DrawThemeBackground(hTheme, pDC->m_hDC, BP_CHECKBOX, state, &rc, NULL))) {
+//         bRet = true; drawItem.rcItem.left += size.cx + 3; }
+//     }
+//     CloseThemeData(hTheme);
+//   }
+//   return bRet;
 // Symbol: ?PreDrawItemThemed@CCheckListBox@@IEAA_NPEAVCDC@@AEAUtagDRAWITEMSTRUCT@@HH@Z
-extern "C" BOOL MS_ABI impl__PreDrawItemThemed_CCheckListBox__IEAA_NPEAVCDC__AEAUtagDRAWITEMSTRUCT__HH_Z(
-    CCheckListBox* pThis, CDC* pDC, DRAWITEMSTRUCT* pDraw, int nCheck, int bEnabled) {
-    (void)pThis;
-    (void)pDC;
-    (void)pDraw;
-    (void)nCheck;
-    (void)bEnabled;
-    return FALSE;
+extern "C" bool MS_ABI impl__PreDrawItemThemed_CCheckListBox__IEAA_NPEAVCDC__AEAUtagDRAWITEMSTRUCT__HH_Z(
+    CCheckListBox* pThis, CDC* pDC, DRAWITEMSTRUCT* pDraw, int nCheck, int cyItem) {
+    bool bRet = false;
+    if (!::IsAppThemed()) return bRet;
+    HTHEME hTheme = ::OpenThemeData(pThis->m_hWnd, L"Button");
+    if (!hTheme) return bRet;
+    int nState = (nCheck == 1) ? 5 : (nCheck == 2) ? 9 : 1;
+    SIZE size;
+    if (SUCCEEDED(::GetThemePartSize(hTheme, pDC->m_hDC, 3 /*BP_CHECKBOX*/, nState, nullptr, TS_TRUE, &size))) {
+        RECT rectCheck;
+        ::CopyRect(&rectCheck, &pDraw->rcItem);
+        rectCheck.left += 1;
+        int nOffset = (cyItem - size.cy) / 2;
+        rectCheck.top += 1 + (nOffset < 0 ? 0 : nOffset);
+        rectCheck.right = rectCheck.left + size.cx;
+        rectCheck.bottom = rectCheck.top + size.cy;
+        RECT rectItem;
+        ::CopyRect(&rectItem, &pDraw->rcItem);
+        rectItem.right = rectItem.left + size.cx + 2;
+        CRect rectCheckBox;
+        if (CheckListIsOwnObject(pThis)) {
+            impl__OnGetCheckPosition_CCheckListBox__UEAA_AVCRect__V2_0_Z(pThis, &rectCheckBox, CRect(rectItem), CRect(rectCheck));
+        } else {
+            using OnGetCheckPositionFn = CRect* (MS_ABI*)(void*, CRect*, CRect, CRect);
+            reinterpret_cast<OnGetCheckPositionFn>((*reinterpret_cast<void* const* const*>(pThis))[0x310 / 8])(
+                pThis, &rectCheckBox, CRect(rectItem), CRect(rectCheck));
+        }
+        RECT rc = {rectCheckBox.left, rectCheckBox.top, rectCheckBox.right, rectCheckBox.bottom};
+        if (SUCCEEDED(::DrawThemeBackground(hTheme, pDC->m_hDC, 3 /*BP_CHECKBOX*/, nState, &rc, nullptr))) {
+            bRet = true;
+            pDraw->rcItem.left += size.cx + 3;
+        }
+    }
+    ::CloseThemeData(hTheme);
+    return bRet;
 }
 // Symbol: ?PreMeasureItem@CCheckListBox@@IEAAXPEAUtagMEASUREITEMSTRUCT@@@Z
 extern "C" void MS_ABI impl__PreMeasureItem_CCheckListBox__IEAAXPEAUtagMEASUREITEMSTRUCT___Z(

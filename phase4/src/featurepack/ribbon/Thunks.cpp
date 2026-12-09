@@ -27,6 +27,7 @@
 
 // For memcpy
 #include <cstring>
+#include <cstddef>
 
 extern "C" void MS_ABI impl___1XElement_CMFCRibbonInfo__UEAA_XZ(void* pThis);
 
@@ -1243,10 +1244,38 @@ extern "C" void MS_ABI impl___1XElementProgressBar_CMFCRibbonInfo__UEAA_XZ(void*
     impl___1XElement_CMFCRibbonInfo__UEAA_XZ(pThis);
 }
 // Symbol: ?Read@XElementProgressBar@CMFCRibbonInfo@@UEAAHAEAVXRibbonInfoParser@2@@Z
+// Retail RVA 0x104010 (mfc140u), transcribed:
+//     rParser.ReadInt(L"WIDTH",  m_nWidth);    // +0x50   parser vtable +0x40 (ReadInt)
+//     rParser.ReadInt(L"HEIGHT", m_nHeight);   // +0x54
+//     rParser.ReadInt(L"MIN",    m_nMin);      // +0x58
+//     rParser.ReadInt(L"MAX",    m_nMax);      // +0x5c
+//     rParser.ReadInt(L"POS",    m_nPos);      // +0x60
+//     m_nPos = min(max(m_nMin, m_nPos), m_nMax);   // cmovle/cmovl at 0x1041d5..0x1041e7
+//     rParser.ReadBool(L"INFINITE", m_bInfinite);  // +0x64   parser vtable +0x30 (ReadBool)
+//     return XElement::Read(rParser);          // tail jump to 0x1002c0
+// Each tag name is a CString temporary, as at the retail call sites; the
+// parser is dispatched through its vtable like CMFCRibbonInfo.cpp's readers.
+extern "C" int MS_ABI impl__Read_XElement_CMFCRibbonInfo__UEAAHAEAVXRibbonInfoParser_2__Z(void* pThis, void* pParser);
+namespace {
+typedef int (MS_ABI* XProgressReadIntFn)(void*, const CString*, int*);
+inline int XProgressRead(void* parser, std::size_t slotOffset, const wchar_t* name, void* pThis, std::size_t off) {
+    CString n(name);
+    auto fn = reinterpret_cast<XProgressReadIntFn>((*static_cast<void***>(parser))[slotOffset / sizeof(void*)]);
+    return fn(parser, &n, reinterpret_cast<int*>(static_cast<char*>(pThis) + off));
+}
+} // namespace
 extern "C" int MS_ABI impl__Read_XElementProgressBar_CMFCRibbonInfo__UEAAHAEAVXRibbonInfoParser_2__Z(
     void* pThis, void* /*XRibbonInfoParser&*/ parser) {
-    (void)pThis; (void)parser;
-    return 1;  // STUB: reports success without reading parser input.
+    XProgressRead(parser, 0x40, L"WIDTH", pThis, 0x50);
+    XProgressRead(parser, 0x40, L"HEIGHT", pThis, 0x54);
+    XProgressRead(parser, 0x40, L"MIN", pThis, 0x58);
+    XProgressRead(parser, 0x40, L"MAX", pThis, 0x5c);
+    XProgressRead(parser, 0x40, L"POS", pThis, 0x60);
+    int* v = reinterpret_cast<int*>(static_cast<char*>(pThis) + 0x58);   // m_nMin, m_nMax, m_nPos
+    int pos = (v[0] <= v[2]) ? v[2] : v[0];
+    v[2] = (pos < v[1]) ? pos : v[1];
+    XProgressRead(parser, 0x30, L"INFINITE", pThis, 0x64);
+    return impl__Read_XElement_CMFCRibbonInfo__UEAAHAEAVXRibbonInfoParser_2__Z(pThis, parser);
 }
 // Symbol: ??0CMFCRibbonBaseElement@@QEAA@XZ
 // Constructor: CMFCRibbonBaseElement::CMFCRibbonBaseElement
@@ -1328,15 +1357,49 @@ extern "C" void* MS_ABI impl___0CMFCRibbonProgressBar__QEAA_XZ(void* pThis) {
 extern "C" void* MS_ABI impl___0CMFCRibbonSeparator__QEAA_H_Z(void* pThis, int p0) {
     return new(pThis) CMFCRibbonSeparator(p0);
 }
+// CMFCRibbonSlider keeps its state at the retail offsets (see
+// featurepack/ribbon/CMFCRibbonSlider.cpp), and these exported constructors are
+// only reached with retail-sized (0x1e0-byte) client storage.  After the
+// clean-room construction (which only covers the first sizeof(CMFCRibbonSlider)
+// bytes) the retail-layout state is initialised as the retail constructors do:
+//   * the CMFCRibbonBaseElement scalars beyond the clean-room object, per the
+//     retail base ctor (RVA 0xfb30, mfc140u): everything zero except
+//     m_nRow(+0x11c) = -1, m_bIsVisible(+0x15c) = 1, m_bDrawDefaultIcon(+0x168) = 1,
+//     m_bEnableUpdateTooltipInfo(+0x174) = 1, m_bEnableTooltipInfoShortcut(+0x178) = 1.
+//     (The five retail CStringT members at +0xa0..+0xc0 are left NULL: OpenMFC's
+//     CString is not the retail CStringT, and the slider code treats NULL as empty.)
+//   * ??0CMFCRibbonSlider@@QEAA@XZ (RVA 0x123b10): the four CRects at
+//     +0x1a0..+0x1df zeroed, then CommonInit();
+//   * ??0CMFCRibbonSlider@@QEAA@IH@Z (RVA 0x123bd0): the same, then
+//     m_nID(+0x118) = nID and m_nWidth(+0x190) = nWidth.
+extern "C" void MS_ABI impl__CommonInit_CMFCRibbonSlider__IEAAXXZ(CMFCRibbonSlider* pThis);
+static void InitRetailSliderState(void* pThis) {
+    static_assert(sizeof(CMFCRibbonSlider) <= 0xa0, "clean-room slider ends before the retail element members");
+    char* p = static_cast<char*>(pThis);
+    std::memset(p + sizeof(CMFCRibbonSlider), 0, 0x1e0 - sizeof(CMFCRibbonSlider));
+    const int minusOne = -1, one = 1;
+    std::memcpy(p + 0x11c, &minusOne, sizeof(int));
+    std::memcpy(p + 0x15c, &one, sizeof(int));
+    std::memcpy(p + 0x168, &one, sizeof(int));
+    std::memcpy(p + 0x174, &one, sizeof(int));
+    std::memcpy(p + 0x178, &one, sizeof(int));
+    impl__CommonInit_CMFCRibbonSlider__IEAAXXZ(static_cast<CMFCRibbonSlider*>(pThis));
+}
 // Symbol: ??0CMFCRibbonSlider@@QEAA@IH@Z
 // Constructor: CMFCRibbonSlider::CMFCRibbonSlider
 extern "C" void* MS_ABI impl___0CMFCRibbonSlider__QEAA_IH_Z(void* pThis, unsigned int p0, int p1) {
-    return new(pThis) CMFCRibbonSlider(p0, p1);
+    void* pObj = new(pThis) CMFCRibbonSlider(p0, p1);
+    InitRetailSliderState(pThis);
+    std::memcpy(static_cast<char*>(pThis) + 0x118, &p0, sizeof(p0));
+    std::memcpy(static_cast<char*>(pThis) + 0x190, &p1, sizeof(p1));
+    return pObj;
 }
 // Symbol: ??0CMFCRibbonSlider@@QEAA@XZ
 // Constructor: CMFCRibbonSlider::CMFCRibbonSlider
 extern "C" void* MS_ABI impl___0CMFCRibbonSlider__QEAA_XZ(void* pThis) {
-    return new(pThis) CMFCRibbonSlider();
+    void* pObj = new(pThis) CMFCRibbonSlider();
+    InitRetailSliderState(pThis);
+    return pObj;
 }
 // Symbol: ??0CMFCRibbonStatusBar@@QEAA@XZ
 // Constructor: CMFCRibbonStatusBar::CMFCRibbonStatusBar

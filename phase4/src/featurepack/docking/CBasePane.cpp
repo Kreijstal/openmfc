@@ -319,6 +319,48 @@ extern "C" void* MS_ABI impl__GetParentTabWnd_CBasePane__QEBAPEAVCMFCBaseTabCtrl
     const CBasePane* pThis, HWND* phWndTab);
 extern "C" void MS_ABI impl__DoPaint_CBasePane__MEAAXPEAVCDC___Z(CBasePane* pThis, CDC* pDC);
 extern "C" void* MS_ABI impl__GetDockSiteFrameWnd_CBasePane__UEBAPEAVCWnd__XZ(const CBasePane* pThis);
+extern "C" CRuntimeClass* MS_ABI impl__GetThisClass_CFrameWndEx__SAPEAUCRuntimeClass__XZ();
+extern "C" CRuntimeClass* MS_ABI impl__GetThisClass_CMDIFrameWndEx__SAPEAUCRuntimeClass__XZ();
+extern "C" int MS_ABI impl__AddPane_CFrameWndEx__QEAAHPEAVCBasePane__H_Z(
+    CFrameWndEx* pThis, CBasePane* pBar, int bSelect);
+extern "C" int MS_ABI impl__AddPane_CMDIFrameWndEx__QEAAHPEAVCBasePane__H_Z(
+    CMDIFrameWndEx* pThis, CBasePane* pBar, int bSelect);
+extern "C" int MS_ABI impl__AddPane_CDockingManager__QEAAHPEAVCBasePane__HHH_Z(
+    CDockingManager* pThis, CBasePane* pPane, int bTail, int bAutoHide, int bInsertForOuterEdge);
+
+extern "C" CRuntimeClass* MS_ABI impl__GetThisClass_COleIPFrameWndEx__SAPEAUCRuntimeClass__XZ();
+extern "C" CRuntimeClass* MS_ABI impl__GetThisClass_COleDocIPFrameWndEx__SAPEAUCRuntimeClass__XZ();
+extern "C" CRuntimeClass* MS_ABI impl__GetThisClass_CMDIChildWndEx__SAPEAUCRuntimeClass__XZ();
+extern "C" CRuntimeClass* MS_ABI impl__GetThisClass_COleCntrFrameWndEx__SAPEAUCRuntimeClass__XZ();
+extern "C" CRuntimeClass* MS_ABI impl__GetThisClass_CMultiPaneFrameWnd__SAPEAUCRuntimeClass__XZ();
+extern "C" void MS_ABI impl__OnPaneRecalcLayout_CPaneFrameWnd__UEAAXXZ(void* pThis);
+extern "C" void MS_ABI impl__OnPaneRecalcLayout_CMultiPaneFrameWnd__UEAAXXZ(void* pThis);
+extern "C" void MS_ABI impl__AdjustDockingLayout_CFrameWndEx__UEAAXPEAX_Z(CFrameWndEx* pThis, void* pParam);
+extern "C" void MS_ABI impl__AdjustDockingLayout_CMDIFrameWndEx__UEAAXPEAX_Z(CMDIFrameWndEx* pThis, void* pParam);
+extern "C" void MS_ABI impl__AdjustDockingLayout_COleIPFrameWndEx__UEAAXPEAX_Z(void* frame, void* hdwp);
+extern "C" void MS_ABI impl__AdjustDockingLayout_COleDocIPFrameWndEx__UEAAXPEAX_Z(void* frame, void* hdwp);
+extern "C" void MS_ABI impl__AdjustDockingLayout_CMDIChildWndEx__UEAAXPEAX_Z(CMDIChildWndEx* pThis, void* pLayout);
+extern "C" void MS_ABI impl__AdjustDockingLayout_COleCntrFrameWndEx__UEAAXPEAX_Z(void* pThis, void* hdwp);
+extern "C" CFrameWnd* MS_ABI impl__AFXGetParentFrame__YAPEAVCFrameWnd__PEBVCWnd___Z(const CWnd* pWnd);
+extern "C" void MS_ABI impl__DockPane_CDockingManager__QEAAXPEAVCBasePane__IPEBUtagRECT___Z(
+    CDockingManager* pThis, CBasePane* pBar, unsigned int nDockBarID, const RECT* lpRect);
+extern "C" void MS_ABI impl__DockPane_CMDIChildWndEx__QEAAXPEAVCBasePane__IPEBUtagRECT___Z(
+    CMDIChildWndEx* pThis, CBasePane* pBar, unsigned int nDockBarID, const RECT* lpRect);
+extern "C" int MS_ABI impl__InsertPane_CMultiPaneFrameWnd__UEAAHPEAVCBasePane__0H_Z(
+    void* pThis, void* pControlBar, void* pTarget, int bAfter);
+extern "C" int MS_ABI impl__InsertPane_CDockingManager__QEAAHPEAVCBasePane__0H_Z(
+    CDockingManager* pThis, CBasePane* pControlBar, CBasePane* pTarget, int bAfter);
+extern "C" void MS_ABI impl__AfxThrowInvalidArgException__YAXXZ();
+extern "C" BOOL MS_ABI impl__PreTranslateMessage_CWnd__UEAAHPEAUtagMSG___Z(CWnd* self, MSG* message);
+extern "C" BOOL MS_ABI impl__IsDialogMessageW_CWnd__QEAAHPEAUtagMSG___Z(CWnd* self, MSG* message);
+extern "C" CFrameWnd* MS_ABI impl__GetTopLevelFrame_CWnd__QEBAPEAVCFrameWnd__XZ(const CWnd* pThis);
+extern "C" void MS_ABI impl__RemovePaneFromDockManager_CDockingManager__QEAAXPEAVCBasePane__HHH0_Z(
+    CDockingManager* pThis, CBasePane* pPane, int bDestroy, int bAdjustLayout, int bAutoHide,
+    CBasePane* pBarReplacement);
+extern "C" void MS_ABI impl__RemovePaneFromDockManager_COleCntrFrameWndEx__QEAAXPEAVCBasePane__HHH0_Z(
+    void* pThis, CBasePane* pBar, int bDestroy, int bAdjustLayout, int bAutoHide, CBasePane* pBarReplacement);
+extern "C" LRESULT MS_ABI impl__WindowProc_CWnd__MEAA_JI_K_J_Z(
+    CWnd* pThis, UINT message, WPARAM wParam, LPARAM lParam);
 
 namespace {
 // Retail treats CHILDID_SELF as varChild.lVal == 0 with varChild.vt == VT_I4;
@@ -452,30 +494,89 @@ extern "C" long MS_ABI impl__accSelect_CBasePane__UEAAJJUtagVARIANT___Z(
     return pThis->m_pStdObject->accSelect(flagsSelect, *pvarChild);
 }
 
-// STUB.  Retail entry RVA 0xb710 (mfc140u).  It obtains the owning frame via
-// vtable slot 105 and returns without dispatch if the frame is null or the
-// global docking-suppression flag is set.  Its RTTI branches call the
-// CFrameWndEx/CMDIFrameWndEx AddPane methods directly; the remaining supported
-// frame branches call CDockingManager::AddPane on managers embedded at frame
-// offsets +0x428, +0x3a8, and +0x1e0.  OpenMFC does not model those embedded
-// manager layouts or the suppression flag.  Implementing only the two direct
-// frame branches would silently drop panes for other supported frame types.
+// CBasePane::AddPane -- transcribed from retail mfc140u entry RVA 0xb710:
+//     CWnd* pFrame = GetDockSiteFrameWnd();                 // vslot 105 (+0x348)
+//     if (pFrame == NULL || afxGlobalUtils.m_bDialogApp) return;   // +8 of the export
+//     if (pFrame->IsKindOf(RUNTIME_CLASS(CFrameWndEx)))     ((CFrameWndEx*)pFrame)->AddPane(pBar, TRUE);
+//     else if (IsKindOf(CMDIFrameWndEx))                     ((CMDIFrameWndEx*)pFrame)->AddPane(pBar, TRUE);
+//     else if (IsKindOf(COleIPFrameWndEx) || IsKindOf(COleDocIPFrameWndEx))  mgr at +0x428
+//     else if (IsKindOf(CMDIChildWndEx))                     mgr at +0x3a8
+//     else if (IsKindOf(COleCntrFrameWndEx))                 mgr at +0x1e0
+//     mgr->AddPane(pBar, TRUE, FALSE, FALSE);
+// The four embedded-manager branches are exactly the ones resolved by
+// openmfc::detail::mfccore::DockingManagerForFrame (core/runtime/CGlobalUtils.cpp),
+// in the same order, so that helper supplies OpenMFC's manager for each frame type.
+// Deviation: GetDockSiteFrameWnd is called through this file's thunk (no vtable).
 // Symbol: ?AddPane@CBasePane@@QEAAXPEAV1@@Z
 extern "C" void MS_ABI impl__AddPane_CBasePane__QEAAXPEAV1__Z(CBasePane* pThis, CBasePane* pBar) {
-    (void)pThis;
-    (void)pBar;
+    if (pThis == nullptr) return;
+    CWnd* pFrame = static_cast<CWnd*>(impl__GetDockSiteFrameWnd_CBasePane__UEBAPEAVCWnd__XZ(pThis));
+    if (pFrame == nullptr) return;
+    BOOL bDialogApp = FALSE;
+    std::memcpy(&bDialogApp, impl__afxGlobalUtils__3VCGlobalUtils__A + 8, sizeof(bDialogApp));
+    if (bDialogApp) return;
+    if (impl__IsKindOf_CObject__QEBAHPEBUCRuntimeClass___Z(pFrame, impl__GetThisClass_CFrameWndEx__SAPEAUCRuntimeClass__XZ())) {
+        impl__AddPane_CFrameWndEx__QEAAHPEAVCBasePane__H_Z(reinterpret_cast<CFrameWndEx*>(pFrame), pBar, TRUE);
+        return;
+    }
+    if (impl__IsKindOf_CObject__QEBAHPEBUCRuntimeClass___Z(pFrame, impl__GetThisClass_CMDIFrameWndEx__SAPEAUCRuntimeClass__XZ())) {
+        impl__AddPane_CMDIFrameWndEx__QEAAHPEAVCBasePane__H_Z(reinterpret_cast<CMDIFrameWndEx*>(pFrame), pBar, TRUE);
+        return;
+    }
+    CDockingManager* pManager = openmfc::detail::mfccore::DockingManagerForFrame(pFrame);
+    if (pManager == nullptr) return;
+    impl__AddPane_CDockingManager__QEAAHPEAVCBasePane__HHH_Z(pManager, pBar, TRUE, FALSE, FALSE);
 }
 
-// STUB.  Retail entry RVA 0xbd30 (mfc140u).  It first calls the parent
-// mini-frame's vtable slot +0x3a8 with hdwp when a mini-frame exists. Otherwise
-// it obtains the dock-site frame through slot 105, checks the docking-suppression
-// flag, and performs RTTI dispatch to frame virtual slots +0x390, +0x3a0,
-// +0x3d8, +0x3d8, +0x3a8, or +0x398. Those frame vtables/layouts and the
-// suppression flag are not modeled, so these calls cannot be reproduced here.
+// CBasePane::AdjustDockingLayout -- transcribed from retail mfc140u entry RVA 0xbd30:
+//     CPaneFrameWnd* pMiniFrame = GetParentMiniFrame(FALSE);   // vslot 140
+//     if (pMiniFrame != NULL) { pMiniFrame->OnPaneRecalcLayout(); return; }  // frame vslot 117
+//     CWnd* pFrame = GetDockSiteFrameWnd();                    // vslot 105
+//     if (afxGlobalUtils.m_bDialogApp || pFrame == NULL) return;
+//     CFrameWndEx        -> pFrame->AdjustDockingLayout(hdwp)   // its vslot 114
+//     CMDIFrameWndEx     -> ...                                 // its vslot 116
+//     COleIPFrameWndEx / COleDocIPFrameWndEx                    // vslot 123
+//     CMDIChildWndEx                                            // vslot 117
+//     COleCntrFrameWndEx                                        // vslot 115
+// Each frame slot was resolved from that class's vftable (located from its
+// constructor) to the class's own exported AdjustDockingLayout; the mini-frame
+// slot 117 holds CPaneFrameWnd::OnPaneRecalcLayout, overridden by
+// CMultiPaneFrameWnd::OnPaneRecalcLayout.  Deviation: no vtables are modeled,
+// so those exported bodies are called directly (IsKindOf selects the
+// mini-frame override); an application-derived override is not reached.
 // Symbol: ?AdjustDockingLayout@CBasePane@@UEAAXPEAX@Z
 extern "C" void MS_ABI impl__AdjustDockingLayout_CBasePane__UEAAXPEAX_Z(CBasePane* pThis, void* hdwp) {
-    (void)pThis;
-    (void)hdwp;
+    if (pThis == nullptr) return;
+    void* pMiniFrame = impl__GetParentMiniFrame_CBasePane__UEBAPEAVCPaneFrameWnd__H_Z(pThis, FALSE);
+    if (pMiniFrame != nullptr) {
+        if (impl__IsKindOf_CObject__QEBAHPEBUCRuntimeClass___Z(static_cast<const CObject*>(pMiniFrame),
+                impl__GetThisClass_CMultiPaneFrameWnd__SAPEAUCRuntimeClass__XZ())) {
+            impl__OnPaneRecalcLayout_CMultiPaneFrameWnd__UEAAXXZ(pMiniFrame);
+        } else {
+            impl__OnPaneRecalcLayout_CPaneFrameWnd__UEAAXXZ(pMiniFrame);
+        }
+        return;
+    }
+    CWnd* pFrame = static_cast<CWnd*>(impl__GetDockSiteFrameWnd_CBasePane__UEBAPEAVCWnd__XZ(pThis));
+    BOOL bDialogApp = FALSE;
+    std::memcpy(&bDialogApp, impl__afxGlobalUtils__3VCGlobalUtils__A + 8, sizeof(bDialogApp));
+    if (bDialogApp || pFrame == nullptr) return;
+    auto isKind = [pFrame](CRuntimeClass* pClass) {
+        return impl__IsKindOf_CObject__QEBAHPEBUCRuntimeClass___Z(pFrame, pClass) != 0;
+    };
+    if (isKind(impl__GetThisClass_CFrameWndEx__SAPEAUCRuntimeClass__XZ())) {
+        impl__AdjustDockingLayout_CFrameWndEx__UEAAXPEAX_Z(reinterpret_cast<CFrameWndEx*>(pFrame), hdwp);
+    } else if (isKind(impl__GetThisClass_CMDIFrameWndEx__SAPEAUCRuntimeClass__XZ())) {
+        impl__AdjustDockingLayout_CMDIFrameWndEx__UEAAXPEAX_Z(reinterpret_cast<CMDIFrameWndEx*>(pFrame), hdwp);
+    } else if (isKind(impl__GetThisClass_COleIPFrameWndEx__SAPEAUCRuntimeClass__XZ())) {
+        impl__AdjustDockingLayout_COleIPFrameWndEx__UEAAXPEAX_Z(pFrame, hdwp);
+    } else if (isKind(impl__GetThisClass_COleDocIPFrameWndEx__SAPEAUCRuntimeClass__XZ())) {
+        impl__AdjustDockingLayout_COleDocIPFrameWndEx__UEAAXPEAX_Z(pFrame, hdwp);
+    } else if (isKind(impl__GetThisClass_CMDIChildWndEx__SAPEAUCRuntimeClass__XZ())) {
+        impl__AdjustDockingLayout_CMDIChildWndEx__UEAAXPEAX_Z(reinterpret_cast<CMDIChildWndEx*>(pFrame), hdwp);
+    } else if (isKind(impl__GetThisClass_COleCntrFrameWndEx__SAPEAUCRuntimeClass__XZ())) {
+        impl__AdjustDockingLayout_COleCntrFrameWndEx__UEAAXPEAX_Z(pFrame, hdwp);
+    }
 }
 
 // CBasePane::CopyState -- transcribed from retail entry RVA 0xce40. The body
@@ -507,17 +608,50 @@ extern "C" void MS_ABI impl__CopyState_CBasePane__UEAAXPEAV1__Z(CBasePane* pThis
     pThis->m_dwControlBarStyle = pOrgBar->m_dwControlBarStyle;
 }
 
-// STUB.  Retail entry RVA 0xbe70 (mfc140u). It selects m_pDockSite (+0x110)
-// when bUseDockSite is true, otherwise obtains the parent frame; it returns
-// when that frame is null or docking is suppressed, then RTTI-dispatches to
-// DockPane calls using embedded manager offsets +0x380, +0x228, +0x428, or
-// +0x1e0 (and a frame virtual at +0x398 on one path). OpenMFC does not model
-// these frame layouts or the suppression flag, so the six-way dispatch is not
-// available to implement faithfully.
+// CBasePane::DockPaneUsingRTTI -- transcribed from retail mfc140u entry RVA 0xbe70:
+//     CWnd* pFrame = bUseDockSite ? (CWnd*)m_pDockSite /*+0x110*/ : AFXGetParentFrame(this);
+//     if (pFrame == NULL || afxGlobalUtils.m_bDialogApp) return;
+//     CFrameWndEx            -> mgr at +0x380 ->DockPane(this, 0, NULL)
+//     CMDIFrameWndEx         -> mgr at +0x228 ->DockPane(this, 0, NULL)
+//     COleIPFrameWndEx / COleDocIPFrameWndEx -> mgr at +0x428 ->DockPane(this, 0, NULL)
+//     CMDIChildWndEx         -> ((CMDIChildWndEx*)pFrame)->DockPane(this, 0, NULL)
+//     COleCntrFrameWndEx     -> mgr at +0x1e0 ->DockPane(this, 0, NULL);
+//                               pFrame->AdjustDockingLayout(NULL)      // its vslot 115
+// The embedded managers are the ones DockingManagerForFrame
+// (core/runtime/CGlobalUtils.cpp) resolves for those frame classes.
+// Deviation: COleCntrFrameWndEx's AdjustDockingLayout is called through its
+// exported body (vslot 115 resolves to it), not through a vtable.
 // Symbol: ?DockPaneUsingRTTI@CBasePane@@QEAAXH@Z
 extern "C" void MS_ABI impl__DockPaneUsingRTTI_CBasePane__QEAAXH_Z(CBasePane* pThis, int bUseDockSite) {
-    (void)pThis;
-    (void)bUseDockSite;
+    if (pThis == nullptr) return;
+    CWnd* pFrame = bUseDockSite
+        ? reinterpret_cast<CWnd*>(pThis->m_pDockSite)
+        : static_cast<CWnd*>(impl__AFXGetParentFrame__YAPEAVCFrameWnd__PEBVCWnd___Z(pThis));
+    if (pFrame == nullptr) return;
+    BOOL bDialogApp = FALSE;
+    std::memcpy(&bDialogApp, impl__afxGlobalUtils__3VCGlobalUtils__A + 8, sizeof(bDialogApp));
+    if (bDialogApp) return;
+    auto isKind = [pFrame](CRuntimeClass* pClass) {
+        return impl__IsKindOf_CObject__QEBAHPEBUCRuntimeClass___Z(pFrame, pClass) != 0;
+    };
+    if (isKind(impl__GetThisClass_CFrameWndEx__SAPEAUCRuntimeClass__XZ()) ||
+        isKind(impl__GetThisClass_CMDIFrameWndEx__SAPEAUCRuntimeClass__XZ()) ||
+        isKind(impl__GetThisClass_COleIPFrameWndEx__SAPEAUCRuntimeClass__XZ()) ||
+        isKind(impl__GetThisClass_COleDocIPFrameWndEx__SAPEAUCRuntimeClass__XZ())) {
+        CDockingManager* pManager = openmfc::detail::mfccore::DockingManagerForFrame(pFrame);
+        if (pManager != nullptr) {
+            impl__DockPane_CDockingManager__QEAAXPEAVCBasePane__IPEBUtagRECT___Z(pManager, pThis, 0, nullptr);
+        }
+    } else if (isKind(impl__GetThisClass_CMDIChildWndEx__SAPEAUCRuntimeClass__XZ())) {
+        impl__DockPane_CMDIChildWndEx__QEAAXPEAVCBasePane__IPEBUtagRECT___Z(
+            reinterpret_cast<CMDIChildWndEx*>(pFrame), pThis, 0, nullptr);
+    } else if (isKind(impl__GetThisClass_COleCntrFrameWndEx__SAPEAUCRuntimeClass__XZ())) {
+        CDockingManager* pManager = openmfc::detail::mfccore::DockingManagerForFrame(pFrame);
+        if (pManager != nullptr) {
+            impl__DockPane_CDockingManager__QEAAXPEAVCBasePane__IPEBUtagRECT___Z(pManager, pThis, 0, nullptr);
+        }
+        impl__AdjustDockingLayout_COleCntrFrameWndEx__UEAAXPEAX_Z(pFrame, nullptr);
+    }
 }
 
 // CBasePane::DoPaint -- transcribed from retail entry RVA 0xb1b0 (mfc140u):
@@ -1052,20 +1186,39 @@ extern "C" __int64 MS_ABI impl__HandleInitDialog_CBasePane__IEAA_J_K_J_Z(
     return impl__UpdateData_CWnd__QEAAHH_Z(static_cast<CWnd*>(pThis), FALSE) != 0 ? 1 : 0;
 }
 
-// STUB. Retail entry RVA 0xbbd0 (mfc140u). It first checks for a parent
-// multi-pane mini-frame and, when found, calls that object's vtable slot +0x4c0.
-// Otherwise it gets the dock-site frame (slot 105), returns TRUE if there is no
-// frame or docking is suppressed, and RTTI-dispatches to InsertPane using
-// embedded CDockingManager offsets +0x380, +0x228, +0x428, +0x3a8, or +0x1e0;
-// an unmatched frame returns FALSE. Those frame layouts are not modeled.
+// CBasePane::InsertPane -- transcribed from retail mfc140u entry RVA 0xbbd0:
+//     CPaneFrameWnd* pMiniFrame = GetParentMiniFrame(FALSE);          // vslot 140
+//     if (pMiniFrame != NULL && pMiniFrame->IsKindOf(RUNTIME_CLASS(CMultiPaneFrameWnd)))
+//         return pMiniFrame->InsertPane(pControlBar, pTarget, bAfter);  // vslot 152
+//     CWnd* pFrame = GetDockSiteFrameWnd();                            // vslot 105
+//     if (pFrame == NULL || afxGlobalUtils.m_bDialogApp) return TRUE;
+//     CFrameWndEx +0x380 / CMDIFrameWndEx +0x228 / COleIPFrameWndEx,
+//     COleDocIPFrameWndEx +0x428 / CMDIChildWndEx +0x3a8 / COleCntrFrameWndEx +0x1e0:
+//         return mgr->InsertPane(pControlBar, pTarget, bAfter);
+//     return FALSE;
+// Slot 152 of the CMultiPaneFrameWnd vftable (mfc140u RVA 0x2f07e8) is
+// ?InsertPane@CMultiPaneFrameWnd@@, called here through its thunk.  The six
+// embedded managers are exactly the frame classes DockingManagerForFrame
+// resolves (core/runtime/CGlobalUtils.cpp), so it supplies the manager.
 // Symbol: ?InsertPane@CBasePane@@QEAAHPEAV1@0H@Z
 extern "C" int MS_ABI impl__InsertPane_CBasePane__QEAAHPEAV1_0H_Z(
     CBasePane* pThis, CBasePane* pControlBar, CBasePane* pTarget, int bAfter) {
-    (void)pThis;
-    (void)pControlBar;
-    (void)pTarget;
-    (void)bAfter;
-    return FALSE;
+    if (pThis == nullptr) return FALSE;
+    void* pMiniFrame = impl__GetParentMiniFrame_CBasePane__UEBAPEAVCPaneFrameWnd__H_Z(pThis, FALSE);
+    if (pMiniFrame != nullptr &&
+        impl__IsKindOf_CObject__QEBAHPEBUCRuntimeClass___Z(static_cast<const CObject*>(pMiniFrame),
+            impl__GetThisClass_CMultiPaneFrameWnd__SAPEAUCRuntimeClass__XZ())) {
+        return impl__InsertPane_CMultiPaneFrameWnd__UEAAHPEAVCBasePane__0H_Z(
+            pMiniFrame, pControlBar, pTarget, bAfter);
+    }
+    CWnd* pFrame = static_cast<CWnd*>(impl__GetDockSiteFrameWnd_CBasePane__UEBAPEAVCWnd__XZ(pThis));
+    if (pFrame == nullptr) return TRUE;
+    BOOL bDialogApp = FALSE;
+    std::memcpy(&bDialogApp, impl__afxGlobalUtils__3VCGlobalUtils__A + 8, sizeof(bDialogApp));
+    if (bDialogApp) return TRUE;
+    CDockingManager* pManager = openmfc::detail::mfccore::DockingManagerForFrame(pFrame);
+    if (pManager == nullptr) return FALSE;
+    return impl__InsertPane_CDockingManager__QEAAHPEAVCBasePane__0H_Z(pManager, pControlBar, pTarget, bAfter);
 }
 
 // CBasePane::IsDocked -- the export folded onto the body at RVA 0xb300 that the
@@ -1530,33 +1683,87 @@ extern "C" CBasePane* MS_ABI impl__PaneFromPoint_CBasePane__QEBAPEAV1_VCPoint__H
         manager, point, sensitivity, exact, filter, FALSE, nullptr);
 }
 
-// STUB. The ANSI twin's entry RVA 0xcbb0 (mfc140) first calls
-// CWnd::PreTranslateMessage, then performs pane/frame/dialog-message handling
-// using parent-frame dispatch and message state not reproduced in OpenMFC.
-// The Unicode symbol has no resolved map entry; this body was verified in the
-// byte-identical ANSI twin but is left stubbed rather than partially emulated.
+// CBasePane::PreTranslateMessage -- transcribed from retail mfc140u entry RVA 0xcb30:
+//     if (m_hWnd == NULL) AfxThrowInvalidArgException();             // ENSURE
+//     if (CWnd::PreTranslateMessage(pMsg)) return TRUE;               // 0x28bc00
+//     CWnd* pOwner = CWnd::FromHandle(m_hWndOwner /*+0xa0*/ != NULL
+//                                     ? m_hWndOwner : ::GetParent(m_hWnd));
+//     CFrameWnd* pTop = GetTopLevelFrame();                           // 0x28e490
+//     if (pTop != NULL && pTop->m_bHelpMode /*+0x104*/) return FALSE;
+//     while (pOwner != NULL) {
+//         if (pOwner->PreTranslateMessage(pMsg)) return TRUE;         // CWnd vslot 69
+//         if (!::IsWindow(pOwner->m_hWnd)) break;
+//         pOwner = pOwner->GetParentFrame();                          // 0x28e200
+//     }
+//     if ((pMsg->message >= WM_KEYFIRST && pMsg->message <= WM_KEYFIRST + 9) ||
+//         (pMsg->message >= WM_MOUSEFIRST && pMsg->message <= WM_MOUSEFIRST + 9))
+//         return IsDialogMessage(pMsg);                               // 0x2a9630
+//     return FALSE;
+// (GetParent / IsWindow resolved through the import table.)
 // Symbol: ?PreTranslateMessage@CBasePane@@UEAAHPEAUtagMSG@@@Z
 extern "C" int MS_ABI impl__PreTranslateMessage_CBasePane__UEAAHPEAUtagMSG___Z(
     CBasePane* pThis, MSG* pMsg) {
-    (void)pThis;
-    (void)pMsg;
-    return 0;
+    if (pThis == nullptr || pThis->m_hWnd == nullptr) {
+        impl__AfxThrowInvalidArgException__YAXXZ();
+        return FALSE;
+    }
+    if (impl__PreTranslateMessage_CWnd__UEAAHPEAUtagMSG___Z(pThis, pMsg)) return TRUE;
+    HWND hOwner = pThis->m_hWndOwner;
+    if (hOwner == nullptr) hOwner = ::GetParent(pThis->m_hWnd);
+    CWnd* pOwner = impl__FromHandle_CWnd__SAPEAV1_PEAUHWND_____Z(hOwner);
+    const CFrameWnd* pTop = impl__GetTopLevelFrame_CWnd__QEBAPEAVCFrameWnd__XZ(pThis);
+    if (pTop != nullptr && pTop->m_retailMiddle.m_bHelpMode) return FALSE;
+    while (pOwner != nullptr) {
+        if (pOwner->PreTranslateMessage(pMsg)) return TRUE;   // CWnd vslot 69
+        if (!::IsWindow(pOwner->m_hWnd)) break;
+        pOwner = impl__GetParentFrame_CWnd__QEBAPEAVCFrameWnd__XZ(pOwner);
+    }
+    const UINT message = pMsg->message;
+    if ((message >= WM_KEYFIRST && message <= WM_KEYFIRST + 9) ||
+        (message >= WM_MOUSEFIRST && message <= WM_MOUSEFIRST + 9)) {
+        return impl__IsDialogMessageW_CWnd__QEAAHPEAUtagMSG___Z(pThis, pMsg);
+    }
+    return FALSE;
 }
 
-// STUB. The ANSI twin's entry RVA 0xb8a0 (mfc140) dispatches removal through
-// RTTI-selected frame/docking-manager subobjects and reads the docking-
-// suppression flag. Those embedded frame manager layouts and the flag are not
-// modeled here; the Unicode symbol has no resolved map entry.
+// CBasePane::RemovePaneFromDockManager -- transcribed from retail mfc140u entry RVA 0xb820:
+//     CWnd* pFrame = GetDockSiteFrameWnd();                         // vslot 105
+//     if (pFrame == NULL || afxGlobalUtils.m_bDialogApp) return;
+//     CFrameWndEx +0x380 / CMDIFrameWndEx +0x228 / COleIPFrameWndEx,
+//     COleDocIPFrameWndEx +0x428 / CMDIChildWndEx +0x3a8:
+//         mgr->RemovePaneFromDockManager(pBar, bDestroy, bAdjustLayout,
+//                                        bAutoHide, pBarReplacement);
+//     COleCntrFrameWndEx: ((COleCntrFrameWndEx*)pFrame)->RemovePaneFromDockManager(
+//                                        pBar, bDestroy, bAdjustLayout, bAutoHide, pBarReplacement);
+// The embedded managers are the ones DockingManagerForFrame resolves.
 // Symbol: ?RemovePaneFromDockManager@CBasePane@@QEAAXPEAV1@HHH0@Z
 extern "C" void MS_ABI impl__RemovePaneFromDockManager_CBasePane__QEAAXPEAV1_HHH0_Z(
     CBasePane* pThis, CBasePane* pBar, int bDestroy, int bAdjustLayout,
     int bAutoHide, CBasePane* pBarReplacement) {
-    (void)pThis;
-    (void)pBar;
-    (void)bDestroy;
-    (void)bAdjustLayout;
-    (void)bAutoHide;
-    (void)pBarReplacement;
+    if (pThis == nullptr) return;
+    CWnd* pFrame = static_cast<CWnd*>(impl__GetDockSiteFrameWnd_CBasePane__UEBAPEAVCWnd__XZ(pThis));
+    if (pFrame == nullptr) return;
+    BOOL bDialogApp = FALSE;
+    std::memcpy(&bDialogApp, impl__afxGlobalUtils__3VCGlobalUtils__A + 8, sizeof(bDialogApp));
+    if (bDialogApp) return;
+    auto isKind = [pFrame](CRuntimeClass* pClass) {
+        return impl__IsKindOf_CObject__QEBAHPEBUCRuntimeClass___Z(pFrame, pClass) != 0;
+    };
+    if (!isKind(impl__GetThisClass_CFrameWndEx__SAPEAUCRuntimeClass__XZ()) &&
+        !isKind(impl__GetThisClass_CMDIFrameWndEx__SAPEAUCRuntimeClass__XZ()) &&
+        !isKind(impl__GetThisClass_COleIPFrameWndEx__SAPEAUCRuntimeClass__XZ()) &&
+        !isKind(impl__GetThisClass_COleDocIPFrameWndEx__SAPEAUCRuntimeClass__XZ()) &&
+        !isKind(impl__GetThisClass_CMDIChildWndEx__SAPEAUCRuntimeClass__XZ())) {
+        if (isKind(impl__GetThisClass_COleCntrFrameWndEx__SAPEAUCRuntimeClass__XZ())) {
+            impl__RemovePaneFromDockManager_COleCntrFrameWndEx__QEAAXPEAVCBasePane__HHH0_Z(
+                pFrame, pBar, bDestroy, bAdjustLayout, bAutoHide, pBarReplacement);
+        }
+        return;
+    }
+    CDockingManager* pManager = openmfc::detail::mfccore::DockingManagerForFrame(pFrame);
+    if (pManager == nullptr) return;
+    impl__RemovePaneFromDockManager_CDockingManager__QEAAXPEAVCBasePane__HHH0_Z(
+        pManager, pBar, bDestroy, bAdjustLayout, bAutoHide, pBarReplacement);
 }
 
 // CBasePane::SaveState -- the symbol has no mapped RVA, but CBasePane vtable
@@ -1621,16 +1828,65 @@ extern "C" void MS_ABI impl__Serialize_CBasePane__UEAAXAEAVCArchive___Z(
     }
 }
 
-// STUB. The ANSI twin's entry RVA 0xcaa0 (mfc140) has message-specific
-// handling followed by CWnd/default-window processing. The Unicode symbol has
-// no resolved map entry, and the complete message-state dispatch is not
-// reproduced here.
+// CBasePane::WindowProc -- transcribed from retail mfc140u entry RVA 0xca20:
+//     switch (message) {
+//     case WM_DRAWITEM: case WM_MEASUREITEM: case WM_DELETEITEM:
+//     case WM_VKEYTOITEM: case WM_CHARTOITEM: case WM_COMPAREITEM:
+//     case WM_NOTIFY: case WM_COMMAND: {
+//         LRESULT lResult;
+//         if (OnWndMsg(message, wParam, lParam, &lResult)) return lResult;   // CWnd vslot 72
+//         lResult = ::SendMessage(CWnd::FromHandle(m_hWndOwner /*+0xa0*/ != NULL
+//                       ? m_hWndOwner : ::GetParent(m_hWnd))->m_hWnd, message, wParam, lParam);
+//         if (message != WM_NOTIFY) return lResult;
+//         NMHDR* p = (NMHDR*)lParam;
+//         if (p->code == TTN_GETDISPINFOA) {                 // -520
+//             if (((NMTTDISPINFOA*)p)->hinst /*+0x70*/ != NULL) return lResult;
+//             if (lpszText /*+0x18*/ != NULL && *lpszText != 0) return lResult;
+//         } else if (p->code == TTN_GETDISPINFOW) {          // -530
+//             if (((NMTTDISPINFOW*)p)->hinst /*+0xc0*/ != NULL) return lResult;
+//             if (lpszText != NULL && *lpszText != 0) return lResult;
+//         } else return lResult;
+//     }   }
+//     return CWnd::WindowProc(message, wParam, lParam);       // 0x28d140
+// OnWndMsg is dispatched through slot 72 of the object's own vtable, as
+// core/window/CWndMessageDispatch.cpp does for CWnd::WindowProc.
 // Symbol: ?WindowProc@CBasePane@@MEAA_JI_K_J@Z
 extern "C" __int64 MS_ABI impl__WindowProc_CBasePane__MEAA_JI_K_J_Z(
     CBasePane* pThis, unsigned int message, unsigned __int64 wParam, __int64 lParam) {
-    (void)pThis;
-    (void)message;
-    (void)wParam;
-    (void)lParam;
-    return 0;
+    switch (message) {
+    case WM_DRAWITEM:
+    case WM_MEASUREITEM:
+    case WM_DELETEITEM:
+    case WM_VKEYTOITEM:
+    case WM_CHARTOITEM:
+    case WM_COMPAREITEM:
+    case WM_NOTIFY:
+    case WM_COMMAND: {
+        LRESULT lResult = 0;
+        using OnWndMsgFn = BOOL (MS_ABI*)(void*, UINT, WPARAM, LPARAM, LRESULT*);
+        OnWndMsgFn pfnOnWndMsg = reinterpret_cast<OnWndMsgFn>((*reinterpret_cast<void***>(pThis))[72]);
+        if (pfnOnWndMsg(pThis, message, wParam, lParam, &lResult)) return lResult;
+        HWND hOwner = pThis->m_hWndOwner;
+        if (hOwner == nullptr) hOwner = ::GetParent(pThis->m_hWnd);
+        CWnd* pOwner = impl__FromHandle_CWnd__SAPEAV1_PEAUHWND_____Z(hOwner);
+        lResult = ::SendMessageW(pOwner->m_hWnd, message, wParam, lParam);
+        if (message != WM_NOTIFY) return lResult;
+        const NMHDR* pHdr = reinterpret_cast<const NMHDR*>(lParam);
+        if (pHdr->code == TTN_GETDISPINFOA) {
+            const auto* pInfo = reinterpret_cast<const NMTTDISPINFOA*>(pHdr);
+            if (pInfo->hinst != nullptr) return lResult;
+            if (pInfo->lpszText != nullptr && *pInfo->lpszText != 0) return lResult;
+        } else if (pHdr->code == TTN_GETDISPINFOW) {
+            const auto* pInfo = reinterpret_cast<const NMTTDISPINFOW*>(pHdr);
+            if (pInfo->hinst != nullptr) return lResult;
+            if (pInfo->lpszText != nullptr && *pInfo->lpszText != 0) return lResult;
+        } else {
+            return lResult;
+        }
+        break;
+    }
+    default:
+        break;
+    }
+    return impl__WindowProc_CWnd__MEAA_JI_K_J_Z(pThis, message, wParam, lParam);
 }

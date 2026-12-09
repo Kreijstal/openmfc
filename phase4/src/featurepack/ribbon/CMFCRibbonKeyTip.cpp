@@ -30,6 +30,9 @@ extern "C" void MS_ABI impl___1CWnd__UEAA_XZ(CWnd* pThis);
 extern "C" int MS_ABI impl__ShowWindow_CWnd__QEAAHH_Z(CWnd* pThis, int nCmdShow);
 extern "C" void MS_ABI impl__OnDestroy_CWnd__IEAAXXZ(CWnd* pThis);
 extern "C" void MS_ABI impl__UpdateMenuShadow_CMFCRibbonKeyTip__IEAAXXZ(void* pThis);
+extern "C" void* impl__m_pActivePopupMenu_CMFCPopupMenu__1PEAV1_EA;
+extern "C" CWnd* MS_ABI impl__FromHandlePermanent_CWnd__SAPEAV1_PEAUHWND_____Z(HWND hWnd);
+extern "C" void MS_ABI impl__UpdateAllShadows_CMFCPopupMenu__SAXPEAUtagRECT___Z(RECT* pRectExclude);
 
 // Symbol: ??0CMFCRibbonKeyTip@@QEAA@PEAVCMFCRibbonBaseElement@@H@Z
 extern "C" void* MS_ABI impl___0CMFCRibbonKeyTip__QEAA_PEAVCMFCRibbonBaseElement__H_Z(
@@ -84,14 +87,14 @@ extern "C" void MS_ABI impl__OnDestroy_CMFCRibbonKeyTip__IEAAXXZ(void* pThis) {
     impl__OnDestroy_CWnd__IEAAXXZ(pWnd);
 }
 
-// No resolved mfc140u RVA; the background-erasure behavior cannot be
-// established from the available key-tip layout or surrounding implementation.
+// Retail mfc140u RVA 0x3a60 is the shared identical-code-folded `return TRUE`
+// body (mov eax, 1; ret): the key tip paints its whole client area in OnPaint.
 // Symbol: ?OnEraseBkgnd@CMFCRibbonKeyTip@@IEAAHPEAVCDC@@@Z
 extern "C" int MS_ABI impl__OnEraseBkgnd_CMFCRibbonKeyTip__IEAAHPEAVCDC___Z(
     void* pThis, CDC* pDC) {
     (void)pThis;
     (void)pDC;
-    return 0;
+    return TRUE;
 }
 
 // The matching ANSI-twin entry (mfc140 RVA 0xdbf0) is exactly `mov eax, 3; ret`;
@@ -106,17 +109,18 @@ extern "C" int MS_ABI impl__OnMouseActivate_CMFCRibbonKeyTip__IEAAHPEAVCWnd__II_
     return 3;
 }
 
-// The matching ANSI-twin body starts at mfc140 RVA 0x10ee90 and performs
-// nontrivial DC acquisition, key-tip drawing, and GDI cleanup. The drawing
-// state and element implementation are not modeled here, so retain this stub.
+// STUB: retail mfc140u RVA 0x10e0f0 builds a CPaintDC and draws through the
+// element's CMFCRibbonBaseElement vtable (slot +0x3b0, OnDrawKeyTip), which
+// OpenMFC's CMFCRibbonBaseElement (CObject virtuals only) does not have.
 // Symbol: ?OnPaint@CMFCRibbonKeyTip@@IEAAXXZ
 extern "C" void MS_ABI impl__OnPaint_CMFCRibbonKeyTip__IEAAXXZ(void* pThis) {
     (void)pThis;
 }
 
-// The matching ANSI-twin entry at mfc140 RVA 0x10efe0 builds geometry from the
-// key-tip element and creates/repositions a window with several failure paths.
-// That element/window infrastructure is not modeled here, so retain this stub.
+// STUB: retail mfc140u RVA 0x10e230 gets the parent window and key-tip rect
+// from the element through CMFCRibbonBaseElement vtable slots +0x158
+// (GetParentWnd), +0x3c0 (GetKeyTipRect) and +0x1c8 before CreateEx; OpenMFC's
+// CMFCRibbonBaseElement has no such slots, so the geometry cannot be obtained.
 // Symbol: ?Show@CMFCRibbonKeyTip@@QEAAHH@Z
 extern "C" int MS_ABI impl__Show_CMFCRibbonKeyTip__QEAAHH_Z(void* pThis, int bRepos) {
     (void)pThis;
@@ -124,16 +128,25 @@ extern "C" int MS_ABI impl__Show_CMFCRibbonKeyTip__QEAAHH_Z(void* pThis, int bRe
     return 0;
 }
 
-// This export has no resolved mfc140u RVA. The private helper reached by
-// Hide/OnDestroy (entry RVA 0x10e570, mfc140u) checks a global pointer and then
-// tests/updates the +0xf0 screen rectangle through unmodeled popup/geometry code.
+// Retail mfc140u RVA 0x10e570:
+//   if (CMFCPopupMenu::m_pActivePopupMenu != NULL &&
+//       CWnd::FromHandlePermanent(m_pActivePopupMenu->m_hWnd) != NULL &&
+//       !m_rectScreen.IsRectEmpty())
+//       CMFCPopupMenu::UpdateAllShadows(m_rectScreen);
 // Symbol: ?UpdateMenuShadow@CMFCRibbonKeyTip@@IEAAXXZ
 extern "C" void MS_ABI impl__UpdateMenuShadow_CMFCRibbonKeyTip__IEAAXXZ(void* pThis) {
-    (void)pThis;
+    CWnd* pActive = static_cast<CWnd*>(impl__m_pActivePopupMenu_CMFCPopupMenu__1PEAV1_EA);
+    if (pActive == nullptr) return;
+    if (impl__FromHandlePermanent_CWnd__SAPEAV1_PEAUHWND_____Z(pActive->m_hWnd) == nullptr) return;
+    RECT* rect = &static_cast<RibbonKeyTipLayout*>(pThis)->rectScreen;
+    if (::IsRectEmpty(rect)) return;
+    impl__UpdateAllShadows_CMFCPopupMenu__SAXPEAUtagRECT___Z(rect);
 }
 
-// This is a data export (mfc140u RVA 0x3c2498), not a function body. The
-// retail initializer/value was not established, so this only provides correctly
-// typed CString storage and does not claim to reproduce its class-name value.
+// Data export (mfc140u RVA 0x3c2498). Retail's static initializer only
+// default-constructs it (empty); Show (RVA 0x10e230) assigns the
+// AfxRegisterWndClass(CS_SAVEBITS, IDC_ARROW cursor, COLOR_BTNFACE+1) name
+// before every CreateEx.  The default-constructed CString here matches that
+// initial state.
 // Symbol: ?m_strClassName@CMFCRibbonKeyTip@@1V?$CStringT@_WV?$StrTraitMFC_DLL@_WV?$ChTraitsCRT@_W@ATL@@@@@ATL@@A
 extern "C" CString impl__m_strClassName_CMFCRibbonKeyTip__1V__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL__A{};

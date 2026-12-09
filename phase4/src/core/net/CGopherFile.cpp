@@ -85,10 +85,12 @@ CGopherFile::CGopherFile(HINTERNET hFile, CGopherLocator& refLocator,
 }
 CGopherFile::~CGopherFile() {}
 
-// STUB: retail initializes the CInternetFile base, installs CGopherFile's
-// vtable, then constructs CGopherLocator at this+0x80. OpenMFC's declared class has
-// neither this overload nor a locator subobject at the required offset; it cannot
-// safely initialize this retail object without the missing layout declaration.
+// STUB: retail CInternetFile(hFile, hSession, L"", L"", dwContext, TRUE) (0x22e480),
+// CGopherFile vptr, then CGopherLocator(pstrLocator, dwLocLen) at this+0x80 (0x231850).
+// Missing: that CInternetFile ctor is itself unconstructed in core/net/CInternetFile.cpp
+// (OpenMFC CInternetFile layout lacks the retail members), and OpenMFC's CGopherLocator is
+// 0x20 bytes, which would overrun the retail 0x98-byte object at +0x80 (retail's is 0x18).
+// Only the ctor's return value (this) is reproduced.
 // Retail evidence: ctor entry RVA 0x230ef0 (mfc140u); call at 0x230f22 to
 // CInternetFile ctor entry RVA 0x22e480 and call at 0x230f41 to CGopherLocator
 // ctor entry RVA 0x231850.
@@ -96,12 +98,11 @@ CGopherFile::~CGopherFile() {}
 extern "C" void* MS_ABI impl___0CGopherFile__IEAA_PEAX0PEB_WK_K_Z(
     void* pThis, void* hFile, void* hSession, const wchar_t* pstrLocator,
     unsigned long dwLocLen, unsigned __int64 dwContext) {
-    (void)pThis;
     (void)hFile;
     (void)hSession;
     (void)pstrLocator;
     (void)dwLocLen;
     (void)dwContext;
-    return nullptr;
+    return pThis;
 }
 

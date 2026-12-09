@@ -146,6 +146,10 @@ extern "C" void       MS_ABI impl___1CWindowDC__UEAA_XZ(CWindowDC* pThis);      
 extern "C" void MS_ABI impl__Draw3dRect_CDC__QEAAXPEBUtagRECT__KK_Z(
     CDC* pThis, const RECT* lpRect, unsigned long clrTopLeft, unsigned long clrBottomRight);                  // core/gdi/CDC.cpp:583
 extern "C" int  MS_ABI impl__AfxMessageBox__YAHIII_Z(UINT nIDPrompt, UINT nType, UINT nIDHelp);                // core/collections/Globals.cpp:378
+extern "C" void MS_ABI impl__TransparentBlt_CMFCToolBarImages__KAXPEAUHDC____HHHHPEAVCDC__HHKHH_Z(
+    HDC hdcDest, int nXDest, int nYDest, int nWidth, int nHeight, CDC* pDcSrc,
+    int nXSrc, int nYSrc, unsigned long colorTransparent, int nWidthDest, int nHeightDest);               // featurepack/toolbar/CMFCToolBarImages.cpp
+extern "C" CDC* MS_ABI impl__FromHandle_CDC__SAPEAV1_PEAUHDC_____Z(HDC hDC);                                   // core/gdi/CDC.cpp
 // CMFCImagePaintArea::SetColor -- featurepack/controls/CMFCImagePaintArea.cpp is
 // still a generated placeholder whose parameter list LOST `this`
 // (`void impl__SetColor_...(unsigned long p0) {}`).  The declaration here is the
@@ -482,24 +486,103 @@ extern "C" void MS_ABI impl__OnToolLine_CMFCImageEditorDialog__IEAAXXZ(void* pTh
     SetPaintAreaMode(pThis, kModeLine);
 }
 
-// OnToolPaste -- left a stub.  Retail RVA 0x70340 (mfc140) was disassembled: a stack
-// COleDataObject with m_bClipboard = TRUE checks IsDataAvailable(CF_BITMAP), then
-// ::OleGetClipboard + Attach(pDataObj, TRUE), IDataObject::GetData(CF_BITMAP,
-// DVASPECT_CONTENT, lindex -1, tymed -1), ::GetObject on the returned HBITMAP, fills the
-// image with brBtnFace, and copies the clipboard bitmap in centred (clamped to
-// m_sizeImage) through CMFCToolBarImages::TransparentBlt(..., RGB(192,192,192), -1, -1)
-// (0x16ddc0 mfc140) before invalidating the preview and the paint area; each failure
-// shows IDP_AFXBARRES_CANT_PASTE_BITMAP.  It is NOT implemented because TransparentBlt
-// (featurepack/toolbar/CMFCToolBarImages.cpp:943) is still an empty placeholder: a
-// transcription would erase the user's image to the button face colour and paste
-// nothing -- worse than doing nothing.
+// Retail RVA 0x702c0 (mfc140u), transcribed:
+//     COleDataObject data; data.m_bClipboard = TRUE;            // +0x10 (+0x14 m_bAutoRelease = TRUE)
+//     if (!data.IsDataAvailable(CF_BITMAP)) goto fail;          // 0x252ec0 -> ::IsClipboardFormatAvailable
+//     IDataObject* pDataObj;
+//     if (::OleGetClipboard(&pDataObj) != S_OK) goto fail;      // IAT OleGetClipboard
+//     data.Attach(pDataObj, TRUE);                              // 0x2528e0
+//     if (data.m_lpDataObject == NULL) goto fail;
+//     FORMATETC fmt = { CF_BITMAP, NULL, DVASPECT_CONTENT, -1, (DWORD)-1 };
+//     STGMEDIUM stg;
+//     if (FAILED(data.m_lpDataObject->GetData(&fmt, &stg))) goto fail;   // IDataObject vslot 3
+//     CBitmap* pBmp = (CBitmap*)CGdiObject::FromHandle(stg.hBitmap);      // 0x2a3ea0
+//     if (pBmp == NULL) goto fail;
+//     BITMAP bmp; ::GetObject(pBmp->m_hObject, sizeof(BITMAP), &bmp);
+//     CDC memDCSrc; memDCSrc.Attach(::CreateCompatibleDC(NULL));          // 0x2a2480
+//     CDC memDCDst; memDCDst.Attach(::CreateCompatibleDC(NULL));
+//     CBitmap* pOldSrc = memDCSrc.SelectObject(pBmp);
+//     if (pOldSrc == NULL) { AfxMessageBox(IDP_AFXBARRES_CANT_PASTE_BITMAP); goto dcs; }
+//     CBitmap* pOldDst = memDCDst.SelectObject(m_pBitmap);
+//     if (pOldDst == NULL) { AfxMessageBox(...); memDCSrc.SelectObject(pOldSrc); goto dcs; }
+//     memDCDst.FillRect(CRect(0, 0, m_sizeImage.cx, m_sizeImage.cy), &GetGlobalData()->brBtnFace);
+//     int x = max(0, (m_sizeImage.cx - bmp.bmWidth) / 2);
+//     int y = max(0, (m_sizeImage.cy - bmp.bmHeight) / 2);
+//     int cx = min(bmp.bmWidth, m_sizeImage.cx - x), cy = min(bmp.bmHeight, m_sizeImage.cy - y);
+//     if (cx > 0 && cy > 0)
+//         CMFCToolBarImages::TransparentBlt(memDCDst.m_hDC, x, y, cx, cy, &memDCSrc, 0, 0,
+//                                           RGB(192, 192, 192), -1, -1);       // 0x16f7a0
+//     memDCDst.SelectObject(pOldDst); memDCSrc.SelectObject(pOldSrc);
+//     ::InvalidateRect(m_hWnd, &m_rectPreviewImage, TRUE);
+//     ::InvalidateRect(m_wndLargeDrawArea.m_hWnd, NULL, TRUE);
+//   dcs: ~memDCSrc, ~memDCDst (DeleteDC);  goto done;
+//   fail: AfxMessageBox(IDP_AFXBARRES_CANT_PASTE_BITMAP, 0, -1);         // 0x1cec70
+//   done: ~COleDataObject: release the enumerator, then the data object (m_bAutoRelease).
+// The STGMEDIUM is never released (retail leaks it too).  m_lpEnumerator stays NULL.
+// DEVIATION (no observable effect): the COleDataObject, the two CDCs and the
+// SelectObject results are raw handles/pointers (CGdiObject::FromHandle returns
+// NULL exactly when the handle is NULL); TransparentBlt receives the CDC wrapper
+// CDC::FromHandle builds for the source DC, of which it reads only m_hDC.
 // Symbol: ?OnToolPaste@CMFCImageEditorDialog@@IEAAXXZ
 extern "C" void MS_ABI impl__OnToolPaste_CMFCImageEditorDialog__IEAAXXZ(void* pThis) {
-    (void)pThis;
+    S_ImageEditorDlg* d = D(pThis);
+    IDataObject* pDataObj = nullptr;
+    bool bFail = true;
+    do {
+        if (!::IsClipboardFormatAvailable(CF_BITMAP)) break;
+        IDataObject* pClip = nullptr;
+        if (::OleGetClipboard(&pClip) != S_OK) break;
+        pDataObj = pClip;                                  // Attach(pClip, TRUE)
+        if (pDataObj == nullptr) break;
+        FORMATETC fmt = { CF_BITMAP, nullptr, DVASPECT_CONTENT, -1, static_cast<DWORD>(-1) };
+        STGMEDIUM stg;
+        if (FAILED(pDataObj->GetData(&fmt, &stg))) break;
+        HBITMAP hBmp = stg.hBitmap;
+        if (hBmp == nullptr) break;                        // CGdiObject::FromHandle(NULL) == NULL
+        bFail = false;
+
+        BITMAP bmp;
+        ::GetObjectW(hBmp, sizeof(BITMAP), &bmp);
+        HDC hdcSrc = ::CreateCompatibleDC(nullptr);
+        HDC hdcDst = ::CreateCompatibleDC(nullptr);
+        HGDIOBJ hOldSrc = ::SelectObject(hdcSrc, hBmp);
+        if (hOldSrc == nullptr) {
+            impl__AfxMessageBox__YAHIII_Z(kIdpCantPasteBitmap, 0, static_cast<UINT>(-1));
+        } else {
+            HGDIOBJ hOldDst = ::SelectObject(hdcDst, SafeHandle(d->m_pBitmap));
+            if (hOldDst == nullptr) {
+                impl__AfxMessageBox__YAHIII_Z(kIdpCantPasteBitmap, 0, static_cast<UINT>(-1));
+                ::SelectObject(hdcSrc, hOldSrc);
+            } else {
+                EnsureGlobalData();
+                RECT rect = { 0, 0, d->m_sizeImage.cx, d->m_sizeImage.cy };
+                ::FillRect(hdcDst, &rect, GlobalData<HBRUSH>(kGD_brBtnFace_h));
+                int x = (d->m_sizeImage.cx - bmp.bmWidth) / 2;
+                if (x < 0) x = 0;
+                int y = (d->m_sizeImage.cy - bmp.bmHeight) / 2;
+                if (y < 0) y = 0;
+                int cx = d->m_sizeImage.cx - x;
+                if (bmp.bmWidth < cx) cx = bmp.bmWidth;
+                int cy = d->m_sizeImage.cy - y;
+                if (bmp.bmHeight < cy) cy = bmp.bmHeight;
+                if (cx > 0 && cy > 0)
+                    impl__TransparentBlt_CMFCToolBarImages__KAXPEAUHDC____HHHHPEAVCDC__HHKHH_Z(
+                        hdcDst, x, y, cx, cy, impl__FromHandle_CDC__SAPEAV1_PEAUHDC_____Z(hdcSrc),
+                        0, 0, RGB(192, 192, 192), -1, -1);
+                ::SelectObject(hdcDst, hOldDst);
+                ::SelectObject(hdcSrc, hOldSrc);
+                ::InvalidateRect(d->m_hWnd, &d->m_rectPreviewImage, TRUE);
+                ::InvalidateRect(PaintAreaHwnd(pThis), nullptr, TRUE);
+            }
+        }
+        if (hdcSrc != nullptr) ::DeleteDC(hdcSrc);         // ~CDC memDCSrc
+        if (hdcDst != nullptr) ::DeleteDC(hdcDst);         // ~CDC memDCDst
+    } while (false);
+    if (bFail)
+        impl__AfxMessageBox__YAHIII_Z(kIdpCantPasteBitmap, 0, static_cast<UINT>(-1));
+    if (pDataObj != nullptr) pDataObj->Release();          // ~COleDataObject (m_bAutoRelease)
 }
 
-// Retail RVA 0x70730 (mfc140): `movl $0, 0x5c8(%rcx); ret` --
-// SetMode(CMFCImagePaintArea::IMAGE_EDIT_MODE_PEN).
 // Symbol: ?OnToolPen@CMFCImageEditorDialog@@IEAAXXZ
 extern "C" void MS_ABI impl__OnToolPen_CMFCImageEditorDialog__IEAAXXZ(void* pThis) {
     SetPaintAreaMode(pThis, kModePen);

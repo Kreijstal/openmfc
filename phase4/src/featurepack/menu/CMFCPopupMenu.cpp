@@ -77,6 +77,9 @@ constexpr int kOffRectScrollDn            = 0x16bc;  // CRect m_rectScrollDn
 constexpr int kOffScrollMode              = 0x16cc;  // int  m_iScrollMode (-1 up, 0 none, 1 down)
 constexpr int kOffScrollBarVert           = 0x16e0;  // CScrollBar m_wndScrollBarVert (embedded)
 constexpr int kOffShadowSize              = 0x1810;  // int  m_iShadowSize
+constexpr int kOffBmpShadowRight         = 0x1818;  // CBitmap m_bmpShadowRight (UpdateShadow, RVA 0xba8a0)
+constexpr int kOffBmpShadowBottom        = 0x1828;  // CBitmap m_bmpShadowBottom
+constexpr int kOffBarInUpdateShadow      = 0x111c;  // CMFCPopupMenuBar::m_bInUpdateShadow (bar-relative)
 constexpr int kOffWndShadow               = 0x1838;  // CMFCShadowWnd* m_pWndShadow
 constexpr int kOffTearOffTracking         = 0x1840;  // BOOL m_bTearOffTracking
 constexpr int kOffTearOffCaptionActive    = 0x1844;  // BOOL m_bIsTearOffCaptionActive
@@ -187,6 +190,8 @@ extern "C" int MS_ABI impl__SetWindowPos_CWnd__QEAAHPEBV1_HHHHI_Z(
 extern "C" int MS_ABI impl__OnNotify_CWnd__MEAAH_K_JPEA_J_Z(CWnd* pThis, WPARAM wParam, LPARAM lParam, LRESULT* pResult);
 extern "C" __int64 MS_ABI impl__Default_CWnd__IEAA_JXZ(CWnd* pThis);
 extern "C" unsigned long MS_ABI impl__GetExStyle_CWnd__QEBAKXZ(const CWnd* pThis);
+extern "C" void MS_ABI impl__ScreenToClient_CWnd__QEBAXPEAUtagRECT___Z(const CWnd* pThis, RECT* lpRect);
+extern "C" int MS_ABI impl__DeleteObject_CGdiObject__QEAAHXZ(CGdiObject* pThis);
 extern "C" void MS_ABI impl__ClientToScreen_CWnd__QEBAXPEAUtagRECT___Z(const CWnd* pThis, RECT* pRect);
 extern "C" void* MS_ABI impl__GetTopLevelParent_CWnd__QEBAPEAV1_XZ(const CWnd* pThis);
 extern "C" int MS_ABI impl__OnSetCursor_CFrameWnd__IEAAHPEAVCWnd__II_Z(CFrameWnd* pThis, CWnd* pWnd, unsigned int nHitTest, unsigned int message);
@@ -3210,12 +3215,126 @@ extern "C" void MS_ABI impl__UpdateBottomWindows_CMFCPopupMenu__IEAAXH_Z(void* p
     ::UpdateWindow(pWndTop->m_hWnd);
 }
 
-// Retail (RVA 0xba8a0, mfc140u): repaints the layered shadow window / the
-// saved shadow bitmaps for this popup.  Not on this batch's list; only the
-// parameter list was corrected (this, LPRECT) so UpdateAllShadows can call it.
-// TODO(clean-room): not transcribed.
+// Retail (RVA 0xba8a0, mfc140u), transcribed:
+//     if (m_iShadowSize <= 0) return;                              // +0x1810
+//     CWnd* pWndTop = GetTopLevelParent();                         // 0x28e2e0
+//     if (pWndTop == NULL || pWndTop->m_hWnd == NULL) return;
+//     BOOL bRTL = GetExStyle() & WS_EX_LAYOUTRTL;                  // 0x2a96c0
+//     CRect rectClient; ::GetClientRect(m_hWnd, &rectClient);
+//     CRect rectShadowRight = rectClient, rectShadowBottom = rectClient;
+//     if (lprectScreen) {
+//         CRect rectScreen(lprectScreen); ScreenToClient(&rectScreen);   // 0x2a32b0
+//         CRect r = rectClient;
+//         if (bRTL) r.right = rectClient.left + m_iShadowSize + 1; else r.left = rectClient.right - m_iShadowSize - 1;
+//         if (!IntersectRect(&rectShadowRight, &rectScreen, &r)) SetRectEmpty(&rectShadowRight);
+//         r = rectClient; r.top = rectClient.bottom - m_iShadowSize - 1;
+//         if (!IntersectRect(&rectShadowBottom, &rectScreen, &r)) SetRectEmpty(&rectShadowBottom);
+//         if (IsRectEmpty(&rectShadowRight) && IsRectEmpty(&rectShadowBottom)) return;
+//     }
+//     CRect rectWindow; ::GetWindowRect(m_hWnd, &rectWindow);
+//     if (!m_bForceShadow) {                                       // 0x3b1b34
+//         CRect rectTop; ::GetWindowRect(pWndTop->m_hWnd, &rectTop);
+//         CRect rectUnion; UnionRect(&rectUnion, &rectWindow, &rectTop);
+//         if (!EqualRect(&rectUnion, &rectTop)) return;
+//     }
+//     int iShadowSize = m_iShadowSize; m_iShadowSize = 0;
+//     m_bmpShadowRight.DeleteObject(); m_bmpShadowBottom.DeleteObject();   // +0x1818/+0x1828, only when m_hObject
+//     GetMenuBar()->m_bInUpdateShadow = TRUE;                      // vslot 0x3a0, bar +0x111c
+//     SetWindowPos(NULL, x, y, cx - iShadow, cy - iShadow, flags);  // RTL: window pos shifted by iShadow, 0x41c; else -1,-1, 0x41e
+//     redraw each non-empty shadow strip on pWndTop (MapWindowPoints + RedrawWindow 0x185),
+//     the bottom one only if it differs from the right one; ::UpdateWindow(pWndTop->m_hWnd);
+//     m_iShadowSize = iShadowSize; SetWindowPos back to the full client size;
+//     InvalidateRect the same strips on this window; ::UpdateWindow(m_hWnd);
+//     GetMenuBar()->m_bInUpdateShadow = FALSE;
+// DEVIATION: GetMenuBar() is the base-class answer (retail's base body at RVA
+// 0x34cf0 is `lea 0x230(%rcx)`), not the vslot-0x3a0 dispatch.
 // Symbol: ?UpdateShadow@CMFCPopupMenu@@QEAAXPEAUtagRECT@@@Z
 extern "C" void MS_ABI impl__UpdateShadow_CMFCPopupMenu__QEAAXPEAUtagRECT___Z(void* pThis, RECT* lprectScreen)
 {
-    (void)pThis; (void)lprectScreen;
+    if (!pThis) return;
+    if (At<int>(pThis, kOffShadowSize) <= 0) return;
+    CWnd* pWndTop = static_cast<CWnd*>(impl__GetTopLevelParent_CWnd__QEBAPEAV1_XZ(AsWnd(pThis)));
+    if (pWndTop == nullptr || pWndTop->m_hWnd == nullptr) return;
+    const HWND hWnd = HWndOf(pThis);
+    const bool bRTL = (impl__GetExStyle_CWnd__QEBAKXZ(AsWnd(pThis)) & WS_EX_LAYOUTRTL) != 0;
+
+    RECT rectClient = { 0, 0, 0, 0 };
+    ::GetClientRect(hWnd, &rectClient);
+    RECT rectShadowRight = rectClient;
+    RECT rectShadowBottom = rectClient;
+
+    if (lprectScreen != nullptr) {
+        RECT rectScreen;
+        ::CopyRect(&rectScreen, lprectScreen);
+        impl__ScreenToClient_CWnd__QEBAXPEAUtagRECT___Z(AsWnd(pThis), &rectScreen);
+        const int nShadow = At<int>(pThis, kOffShadowSize);
+        RECT r = rectClient;
+        if (bRTL) r.right = rectClient.left + 1 + nShadow;
+        else      r.left = rectClient.right - nShadow - 1;
+        if (!::IntersectRect(&rectShadowRight, &rectScreen, &r)) ::SetRectEmpty(&rectShadowRight);
+        r = rectClient;
+        r.top = rectClient.bottom - At<int>(pThis, kOffShadowSize) - 1;
+        if (!::IntersectRect(&rectShadowBottom, &rectScreen, &r)) ::SetRectEmpty(&rectShadowBottom);
+        if (::IsRectEmpty(&rectShadowRight) && ::IsRectEmpty(&rectShadowBottom)) return;
+    }
+
+    RECT rectWindow = { 0, 0, 0, 0 };
+    ::GetWindowRect(hWnd, &rectWindow);
+    if (impl__m_bForceShadow_CMFCPopupMenu__1HA == 0) {
+        RECT rectTop = { 0, 0, 0, 0 };
+        ::GetWindowRect(pWndTop->m_hWnd, &rectTop);
+        RECT rectUnion = { 0, 0, 0, 0 };
+        ::UnionRect(&rectUnion, &rectWindow, &rectTop);
+        if (!::EqualRect(&rectUnion, &rectTop)) return;
+    }
+
+    const int iShadowSize = At<int>(pThis, kOffShadowSize);
+    At<int>(pThis, kOffShadowSize) = 0;
+    for (int off : { kOffBmpShadowRight, kOffBmpShadowBottom }) {
+        CGdiObject* pBmp = reinterpret_cast<CGdiObject*>(static_cast<char*>(pThis) + off);
+        if (At<HGDIOBJ>(pBmp, 8) != nullptr) impl__DeleteObject_CGdiObject__QEAAHXZ(pBmp);
+    }
+
+    int& bInUpdateShadow = At<int>(pThis, kOffMenuBar + kOffBarInUpdateShadow);
+    bInUpdateShadow = TRUE;
+
+    RECT rectWnd = { 0, 0, 0, 0 };
+    UINT uiFlags;
+    if (bRTL) {
+        uiFlags = SWP_NOZORDER | SWP_NOREDRAW | SWP_NOACTIVATE | SWP_NOOWNERZORDER;   // 0x41c
+        ::GetWindowRect(hWnd, &rectWnd);
+        impl__SetWindowPos_CWnd__QEAAHPEBV1_HHHHI_Z(AsWnd(pThis), nullptr,
+            rectWnd.left + iShadowSize, rectWnd.top,
+            rectClient.right - iShadowSize - rectClient.left,
+            rectClient.bottom - iShadowSize - rectClient.top, uiFlags);
+    } else {
+        uiFlags = SWP_NOMOVE | SWP_NOZORDER | SWP_NOREDRAW | SWP_NOACTIVATE | SWP_NOOWNERZORDER;   // 0x41e
+        impl__SetWindowPos_CWnd__QEAAHPEBV1_HHHHI_Z(AsWnd(pThis), nullptr, -1, -1,
+            rectClient.right - iShadowSize - rectClient.left,
+            rectClient.bottom - iShadowSize - rectClient.top, uiFlags);
+    }
+
+    const UINT uiRedraw = RDW_INVALIDATE | RDW_ERASE | RDW_ALLCHILDREN | RDW_UPDATENOW;   // 0x185
+    RECT rect = rectShadowRight;
+    if (!::IsRectEmpty(&rectShadowRight)) {
+        ::MapWindowPoints(hWnd, pWndTop->m_hWnd, reinterpret_cast<POINT*>(&rect), 2);
+        ::RedrawWindow(pWndTop->m_hWnd, &rect, nullptr, uiRedraw);
+    }
+    rect = rectShadowBottom;
+    if (!::IsRectEmpty(&rectShadowBottom) && !::EqualRect(&rectShadowRight, &rectShadowBottom)) {
+        ::MapWindowPoints(hWnd, pWndTop->m_hWnd, reinterpret_cast<POINT*>(&rect), 2);
+        ::RedrawWindow(pWndTop->m_hWnd, &rect, nullptr, uiRedraw);
+    }
+    ::UpdateWindow(pWndTop->m_hWnd);
+
+    At<int>(pThis, kOffShadowSize) = iShadowSize;
+    impl__SetWindowPos_CWnd__QEAAHPEBV1_HHHHI_Z(AsWnd(pThis), nullptr,
+        bRTL ? rectWnd.left : -1, bRTL ? rectWnd.top : -1,
+        rectClient.right - rectClient.left, rectClient.bottom - rectClient.top, uiFlags);
+
+    if (!::IsRectEmpty(&rectShadowRight)) ::InvalidateRect(hWnd, &rectShadowRight, TRUE);
+    if (!::IsRectEmpty(&rectShadowBottom) && !::EqualRect(&rectShadowRight, &rectShadowBottom))
+        ::InvalidateRect(hWnd, &rectShadowBottom, TRUE);
+    ::UpdateWindow(hWnd);
+    bInUpdateShadow = FALSE;
 }

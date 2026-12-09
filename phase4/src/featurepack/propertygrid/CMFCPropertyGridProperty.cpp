@@ -13,6 +13,20 @@ extern "C" int MS_ABI impl__OnRotateListValue_CMFCPropertyGridProperty__MEAAHH_Z
 extern "C" int MS_ABI impl__IsSubItem_CMFCPropertyGridProperty__IEBAHPEAV1__Z(const CMFCPropertyGridProperty* pThis, void* pProp);
 // ?AfxThrowMemoryException@@YAXXZ
 extern "C" void MS_ABI impl__AfxThrowMemoryException__YAXXZ();
+// Window-object construction for CreateCombo / CreateInPlaceEdit / CreateSpinControl:
+// detail/MemcoreSupport.cpp (??2@ / ??3@), core/window/CWndConstruction.cpp
+// (??0CWnd@@ / ??1CWnd@@), featurepack/controls/CMFCSpinButtonCtrl.cpp.
+extern "C" void* MS_ABI impl___2_YAPEAX_K_Z(std::size_t size);
+extern "C" void MS_ABI impl___3_YAXPEAX_Z(void* ptr);
+extern "C" void* MS_ABI impl___0CWnd__QEAA_XZ(void* pThis);
+extern "C" void MS_ABI impl___1CWnd__UEAA_XZ(CWnd* pThis);
+extern "C" void* MS_ABI impl___0CMFCSpinButtonCtrl__QEAA_XZ(void* pThis);
+// Retail allocation sizes: CComboBox / CEdit are 0xe8 (= sizeof CWnd, CreateCombo
+// RVA 0xc3810 / CreateInPlaceEdit RVA 0xc3590), CMFCSpinButtonCtrl 0x100
+// (CreateSpinControl RVA 0xc3700).
+constexpr std::size_t kPgWndObjectSize = 0xe8;
+constexpr std::size_t kPgSpinObjectSize = 0x100;
+static_assert(sizeof(CWnd) == kPgWndObjectSize, "OpenMFC CWnd must be retail's 0xe8 bytes");
 
 namespace {
 // Local transcriptions of the retail COleVariant assignment operators that
@@ -688,57 +702,136 @@ extern "C" int MS_ABI impl__AddSubItem_CMFCPropertyGridProperty__QEAAHPEAV1__Z(
 }
 
 // Symbol: ?CreateCombo@CMFCPropertyGridProperty@@MEAAPEAVCComboBox@@PEAVCWnd@@VCRect@@@Z
-// STUB. Retail RVA 0xc3810 (mfc140u): sets rect.bottom = rect.top + 400,
-// operator new(0xe8) + CWnd ctor (0x28a700) + CComboBox vftable, then
-// CComboBox::Create(0x40200403, rect, pWndParent, 3) (devirtualised against
-// RVA 0x294150 when the vtable slot 0x2d8/8 = 91 matches); on failure it
-// destroys the object through vtable slot 1 and returns NULL, else returns it.
-// It touches no member of this.  Not implemented: the object retail hands
-// back is an MSVC-laid-out CComboBox that its caller keeps in m_pWndCombo
-// (+0x108, absent from OpenMFC's layout) and later drives through vtable
-// slots 26 and 1 (see OnDestroyWindow below); an OpenMFC CComboBox is a
-// mingw-built header class whose vtable order has not been verified against
-// that, and its inline Create calls CWnd::Create, which is not a linkable
-// symbol inside this DLL.  Left returning NULL.
+// Transcribed from retail RVA 0xc3810 (mfc140u); it touches no member of this:
+//     rect.bottom = rect.top + 400;                       // the callee's by-value copy
+//     CComboBox* pWndCombo = new CComboBox;               // 0xe8 bytes: ??0CWnd@@ (0x28a700) + CComboBox vftable
+//     if (!pWndCombo->Create(WS_CHILD | WS_VISIBLE | WS_VSCROLL | CBS_DROPDOWNLIST | CBS_NOINTEGRALHEIGHT
+//                            /* 0x40200403 */, rect, pWndParent, AFX_PROPLIST_ID_INPLACE /* 3 */)) {   // vslot 91
+//         delete pWndCombo;                               // vslot 1 (scalar deleting dtor, 1)
+//         return NULL;
+//     }
+//     return pWndCombo;
+// DEVIATION (same as CMFCToolBarComboBoxButton::CreateCombo): CComboBox's ctor
+// is inline in MFC and not exported, so the object is built through ??2@ + the
+// exported ??0CWnd@@QEAA@XZ and keeps OpenMFC's CWnd vftable; Create therefore
+// goes straight to the exported ?Create@CComboBox@@ thunk the retail slot
+// holds, and the failure path releases it through the exported ??1CWnd@@ and
+// ??3@ instead of vslot 1.
 // CRect by value is passed as a pointer to the caller's copy under the x64 ABI.
 extern "C" void* MS_ABI impl__CreateCombo_CMFCPropertyGridProperty__MEAAPEAVCComboBox__PEAVCWnd__VCRect___Z(
-    CMFCPropertyGridProperty* pThis, CWnd* pWndParent, const RECT* pRect) {
-    (void)pThis; (void)pWndParent; (void)pRect;
-    return nullptr;
+    CMFCPropertyGridProperty* pThis, CWnd* pWndParent, RECT* pRect) {
+    (void)pThis;
+    pRect->bottom = pRect->top + 400;
+    void* pStorage = impl___2_YAPEAX_K_Z(kPgWndObjectSize);
+    if (pStorage == nullptr) return nullptr;   // retail: operator new failure leaves NULL (then faults on its vptr)
+    std::memset(pStorage, 0, kPgWndObjectSize);
+    CComboBox* pWndCombo = static_cast<CComboBox*>(impl___0CWnd__QEAA_XZ(pStorage));
+    if (!impl__Create_CComboBox__UEAAHKAEBUtagRECT__PEAVCWnd__I_Z(
+            pWndCombo, 0x40200403, pRect, pWndParent, 3)) {
+        impl___1CWnd__UEAA_XZ(pWndCombo);
+        impl___3_YAXPEAX_Z(pWndCombo);
+        return nullptr;
+    }
+    return pWndCombo;
 }
 
 // Symbol: ?CreateInPlaceEdit@CMFCPropertyGridProperty@@UEAAPEAVCWnd@@VCRect@@AEAH@Z
-// STUB. Retail RVA 0xc3590 (mfc140u): returns NULL for value types outside
-// its editable set unless the flag at +0x80 is set; otherwise allocates a
-// plain CEdit (0xe8 bytes) when the edit mask/template/valid-chars strings
-// (+0xb0/+0xb8/+0xc0) are all empty, else a CMFCMaskedEdit (0x128 bytes,
-// ctor 0x78d70) configured from them, and creates it via CEdit::Create
-// (0x294320) with parent m_pWndList (+0x118) and ID 3.  OpenMFC keeps
-// neither m_pWndList nor the mask strings in the property (the constructor
-// discards lpszEditMask/lpszEditTemplate/lpszValidChars); left returning NULL.
+// Transcribed from retail RVA 0xc3590 (mfc140u):
+//     switch (m_varValue.vt) {                                         // +0x08
+//     case VT_BSTR: case VT_R4: case VT_R8: case VT_UI1: case VT_I2: case VT_INT:
+//     case VT_UINT: case VT_I4: case VT_UI2: case VT_UI4: case VT_BOOL: break;
+//     default: if (!m_bIsValueList) return NULL;                       // +0x80
+//     }
+//     CEdit* pWndEdit = NULL;
+//     if (!m_strEditMask.IsEmpty() || !m_strEditTempl.IsEmpty() || !m_strValidChars.IsEmpty()) {   // +0xb0/+0xb8/+0xc0
+//         CMFCMaskedEdit* pWndEditMask = new CMFCMaskedEdit;          // 0x128 bytes, ctor 0x78d70
+//         *(QWORD*)((BYTE*)pWndEditMask + 0x110) = 0;                 // a member store, not named here
+//         if (!m_strEditMask.IsEmpty() && !m_strEditTempl.IsEmpty())
+//             pWndEditMask->EnableMask(m_strEditMask, m_strEditTempl, L' ', NULL);   // 0x78f60
+//         if (!m_strValidChars.IsEmpty()) pWndEditMask->SetValidChars(m_strValidChars);   // 0x79060
+//         pWndEdit = pWndEditMask;
+//     } else pWndEdit = new CEdit;                                     // 0xe8 bytes: ??0CWnd@@ + CEdit vftable
+//     DWORD dwStyle = WS_VISIBLE | WS_CHILD | ES_AUTOHSCROLL;          // 0x50000080
+//     if (!m_bEnabled || !m_bAllowEdit) dwStyle |= ES_READONLY;        // +0x78, +0x7c -> 0x50000880
+//     pWndEdit->Create(dwStyle, rectEdit, m_pWndList, AFX_PROPLIST_ID_INPLACE /* 3 */);   // 0x294320, result unchecked
+//     bDefaultFormat = TRUE;
+//     return pWndEdit;
+// Model substitutions: m_varValue is GetValue(); m_pWndList is the owner the
+// PropertyGridPropertyState side table records; m_bEnabled is IsEnabled().
+// OpenMFC's constructors discard lpszEditMask/lpszEditTemplate/lpszValidChars,
+// so the three mask strings are always empty and the plain-CEdit branch is the
+// one retail takes for such a property.  m_bIsValueList has no OpenMFC
+// counterpart (no constructor records it), so it reads FALSE; m_bAllowEdit has
+// no exported setter (AllowEdit is inline in afxpropertygridctrl.h) and is
+// TRUE from retail Init (0xc0e80: `movl $1, 0x7c(%rcx)`), so it is taken as TRUE.
+// DEVIATION: CEdit's ctor is inline and not exported; the object is built
+// through ??2@ + ??0CWnd@@QEAA@XZ and keeps OpenMFC's CWnd vftable (see
+// CreateCombo above), and Create goes to the exported ?Create@CEdit@@ thunk.
 extern "C" void* MS_ABI impl__CreateInPlaceEdit_CMFCPropertyGridProperty__UEAAPEAVCWnd__VCRect__AEAH_Z(
     CMFCPropertyGridProperty* pThis, const RECT* pRectEdit, int* pbDefaultFormat) {
-    (void)pThis; (void)pRectEdit; (void)pbDefaultFormat;
-    return nullptr;
+    switch (pThis->GetValue().vt) {
+    case VT_BSTR: case VT_R4: case VT_R8: case VT_UI1: case VT_I2: case VT_INT:
+    case VT_UINT: case VT_I4: case VT_UI2: case VT_UI4: case VT_BOOL:
+        break;
+    default:
+        return nullptr;   // !m_bIsValueList (not modelled: FALSE)
+    }
+    void* pStorage = impl___2_YAPEAX_K_Z(kPgWndObjectSize);
+    if (pStorage == nullptr) return nullptr;
+    std::memset(pStorage, 0, kPgWndObjectSize);
+    CEdit* pWndEdit = static_cast<CEdit*>(impl___0CWnd__QEAA_XZ(pStorage));
+    DWORD dwStyle = WS_VISIBLE | WS_CHILD | ES_AUTOHSCROLL;
+    if (!pThis->IsEnabled() /* || !m_bAllowEdit (TRUE) */) dwStyle |= ES_READONLY;
+    const PropertyGridPropertyState* state = FindPropertyGridPropertyState(pThis);
+    CWnd* pWndList = state ? reinterpret_cast<CWnd*>(state->owner) : nullptr;
+    (void)impl__Create_CEdit__QEAAHKAEBUtagRECT__PEAVCWnd__I_Z(pWndEdit, dwStyle, pRectEdit, pWndList, 3);
+    *pbDefaultFormat = TRUE;
+    return pWndEdit;
 }
 
 // Symbol: ?CreateSpinControl@CMFCPropertyGridProperty@@UEAAPEAVCSpinButtonCtrl@@VCRect@@@Z
-// STUB. Retail RVA 0xc3700 (mfc140u): operator new(0x100) + CMFCSpinButtonCtrl
-// ctor (0x132520), then vtable slot 0x2d8/8 = 91 called with (0x500000a2,
-// rect, m_pWndList (+0x118), 3) -- the Create call -- returning NULL if that
-// fails.  Then SendMessage(UDM_SETBUDDY 0x469, m_pWndInPlace (+0x100) HWND or
-// NULL), and SendMessage(UDM_SETRANGE32 0x46f, min +0x94, max +0x98) unless
-// both are 0.  Not implemented: the parent (m_pWndList) and the buddy
-// (m_pWndInPlace) are members OpenMFC's layout does not have, and the caller
-// stores the result in m_pWndSpin (+0x110), which it does not have either.
+// Transcribed from retail RVA 0xc3700 (mfc140u):
+//     CSpinButtonCtrl* pWndSpin = new CMFCSpinButtonCtrl;             // 0x100 bytes, ctor 0x132520
+//     if (!pWndSpin->Create(WS_CHILD | WS_VISIBLE | UDS_ARROWKEYS | UDS_SETBUDDYINT | UDS_NOTHOUSANDS
+//                           /* 0x500000a2 */, rectSpin, m_pWndList /* +0x118 */, AFX_PROPLIST_ID_INPLACE))   // vslot 91
+//         return NULL;                                                 // (retail does not free it)
+//     pWndSpin->SetBuddy(m_pWndInPlace);                               // UDM_SETBUDDY 0x469, HWND or NULL; result through CWnd::FromHandle
+//     if (m_nMinValue != 0 || m_nMaxValue != 0)                        // +0x94, +0x98
+//         pWndSpin->SetRange32(m_nMinValue, m_nMaxValue);              // UDM_SETRANGE32 0x46f
+//     return pWndSpin;
+// Model substitutions: m_pWndList is the side table's owner; m_nMinValue /
+// m_nMaxValue are its spinMin / spinMax (set by EnableSpinControl above).
+// m_pWndInPlace: OpenMFC never creates or records an in-place edit window
+// (CMFCPropertyGridCtrl.cpp states the same convention), so the buddy is NULL.
+// The object comes from the exported ??0CMFCSpinButtonCtrl@@ (which keeps the
+// OpenMFC CWnd vptr), so Create goes to the exported ?Create@CSpinButtonCtrl@@
+// thunk that retail's slot 91 holds.  The FromHandle call on SETBUDDY's result
+// only wraps the discarded previous buddy and is not repeated.
 extern "C" void* MS_ABI impl__CreateSpinControl_CMFCPropertyGridProperty__UEAAPEAVCSpinButtonCtrl__VCRect___Z(
     CMFCPropertyGridProperty* pThis, const RECT* pRectSpin) {
-    (void)pThis; (void)pRectSpin;
-    return nullptr;
+    void* pStorage = impl___2_YAPEAX_K_Z(kPgSpinObjectSize);
+    if (pStorage == nullptr) return nullptr;
+    std::memset(pStorage, 0, kPgSpinObjectSize);
+    CSpinButtonCtrl* pWndSpin = static_cast<CSpinButtonCtrl*>(impl___0CMFCSpinButtonCtrl__QEAA_XZ(pStorage));
+    const PropertyGridPropertyState* state = FindPropertyGridPropertyState(pThis);
+    CWnd* pWndList = state ? reinterpret_cast<CWnd*>(state->owner) : nullptr;
+    if (!impl__Create_CSpinButtonCtrl__UEAAHKAEBUtagRECT__PEAVCWnd__I_Z(
+            pWndSpin, 0x500000a2, pRectSpin, pWndList, 3)) {
+        return nullptr;
+    }
+    const HWND hSpin = reinterpret_cast<CWnd*>(pWndSpin)->m_hWnd;
+    ::SendMessageW(hSpin, UDM_SETBUDDY, 0 /* m_pWndInPlace == NULL */, 0);
+    const int nMin = state ? state->spinMin : 0;
+    const int nMax = state ? state->spinMax : 0;
+    if (nMin != 0 || nMax != 0) {
+        ::SendMessageW(hSpin, UDM_SETRANGE32, static_cast<WPARAM>(static_cast<INT_PTR>(nMin)),
+                       static_cast<LPARAM>(nMax));
+    }
+    return pWndSpin;
 }
 
 // Symbol: ?OnCtlColor@CMFCPropertyGridProperty@@MEAAPEAUHBRUSH__@@PEAVCDC@@I@Z
-// STUB. Retail RVA 0xc42a0 (mfc140u) reads the grid's custom colours at
+// STUB: retail RVA 0xc42a0 (mfc140u) reads the grid's custom colours at
 // m_pWndList +0x688 and +0x684 (each skipped when -1) and the CBrush at
 // +0x6a0, passing the colours to pDC through its vtable slots 0x70/8 and
 // 0x68/8 and returning that brush's handle when it has one.  Otherwise, for
@@ -754,7 +847,7 @@ extern "C" HBRUSH MS_ABI impl__OnCtlColor_CMFCPropertyGridProperty__MEAAPEAUHBRU
 }
 
 // Symbol: ?OnDestroyWindow@CMFCPropertyGridProperty@@MEAAXXZ
-// STUB. Retail RVA 0xc10a0 (mfc140u): for each of m_pWndCombo (+0x108),
+// STUB: retail RVA 0xc10a0 (mfc140u): for each of m_pWndCombo (+0x108),
 // m_pWndInPlace (+0x100) and m_pWndSpin (+0x110), in that order: if non-NULL,
 // call its vtable slot 0xd0/8 = 26 (DestroyWindow), then, if still non-NULL,
 // slot 1 with 1 (deleting destructor), then zero the member.  Finally, if
@@ -771,7 +864,7 @@ extern "C" void MS_ABI impl__OnDestroyWindow_CMFCPropertyGridProperty__MEAAXXZ(
 }
 
 // Symbol: ?Reposition@CMFCPropertyGridProperty@@IEAAXAEAH@Z
-// STUB. Retail RVA 0xc1a80 (mfc140u; not in the RVA symbol map, resolved by
+// STUB: retail RVA 0xc1a80 (mfc140u; not in the RVA symbol map, resolved by
 // export ordinal).  When the property is shown (+0x90 and IsParentExpanded,
 // RVA 0xc1980, or the grid's alphabetic flag at m_pWndList +0x554) it
 // recomputes m_Rect (+0x44) from the grid's layout fields (m_pWndList +0x590,
@@ -790,11 +883,12 @@ extern "C" void MS_ABI impl__Reposition_CMFCPropertyGridProperty__IEAAXAEAH_Z(
 }
 
 // Symbol: ?SetFlags@CMFCPropertyGridProperty@@IEAAXXZ
-// STUB. Retail RVA 0xc0e60 (mfc140u) is exactly
+// STUB: retail RVA 0xc0e60 (mfc140u) is exactly
 //   m_dwFlags /*+0x40*/ = (m_varValue.vt == VT_BOOL) ? AFX_PROP_HAS_LIST /*1*/ : 0;
 // OpenMFC's CMFCPropertyGridProperty has no m_dwFlags member (HasButton is
-// derived from the option list instead), so there is nothing to store into;
-// see headerRequests.
+// derived from the option list instead), and retail's +0x40 is OpenMFC's
+// m_bVisible (offsetof verified with clang-cl: m_bExpanded +0x44, the 64-byte
+// padding +0x48..+0x88), so storing there would clobber visibility.
 extern "C" void MS_ABI impl__SetFlags_CMFCPropertyGridProperty__IEAAXXZ(
     CMFCPropertyGridProperty* pThis) {
     (void)pThis;

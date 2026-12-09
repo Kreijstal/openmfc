@@ -15,6 +15,40 @@ CMFCToolBarImages impl__m_Images_CMFCOutlookBarPane__1VCMFCToolBarImages__A =
 // Static cache of the last loaded image size (mfc140u VA 0x1803c2458).
 CSize impl__m_csImage_CMFCOutlookBarPane__1VCSize__A = CSize(0, 0);
 } // extern "C"
+
+// Thunks used by AdjustLocations (each checked against its definition).
+extern "C" CSize* MS_ABI impl__Size_CMenuImages__SA_AVCSize__XZ(CSize* pRet);                       // featurepack/controls/CMFCReBar.cpp
+extern "C" CClientDC* MS_ABI impl___0CClientDC__QEAA_PEAVCWnd___Z(CClientDC* pThis, CWnd* pWnd);     // core/gdi/CClientDC.cpp
+extern "C" void MS_ABI impl___1CClientDC__UEAA_XZ(CClientDC* pThis);                                 // core/gdi/CClientDC.cpp
+extern "C" void MS_ABI impl__Initialize_AFX_GLOBAL_DATA__QEAAXXZ(void* pThis);                       // core/runtime/AFX_GLOBAL_DATA.cpp
+extern "C" unsigned char impl__afxGlobalData__3UAFX_GLOBAL_DATA__A[720];                              // featurepack/CMFC_misc_stubs.cpp
+extern "C" CFont* MS_ABI impl__SelectObject_CDC__UEAAPEAVCFont__PEAV2__Z(CDC* pThis, CFont* pFont);  // core/gdi/CDC.cpp
+extern "C" int MS_ABI impl__SetWindowPos_CWnd__QEAAHPEBV1_HHHHI_Z(
+    CWnd* pThis, const CWnd* pWndInsertAfter, int x, int y, int cx, int cy, unsigned int nFlags);
+extern "C" int MS_ABI impl__ShowWindow_CWnd__QEAAHH_Z(CWnd* pThis, int nCmdShow);                    // core/window/CWnd.cpp
+extern "C" const unsigned char impl__wndTop_CWnd__2V1_B[];                                            // core/window/CWnd.cpp
+extern "C" void MS_ABI impl__OnMouseLeave_CMFCToolBar__IEAAXXZ(CMFCToolBar* pThis);                  // featurepack/toolbar/CMFCToolBar.cpp
+extern "C" void MS_ABI impl__UpdateTooltips_CMFCToolBar__IEAAXXZ(CMFCToolBar* pThis);                // featurepack/toolbar/CMFCToolBar.cpp
+extern "C" void MS_ABI impl__AfxThrowInvalidArgException__YAXXZ();
+extern "C" void* impl__m_pVisManager_CMFCVisualManager__1PEAV1_EA;                                   // core/runtime/StaticData.cpp
+extern "C" CRuntimeClass* MS_ABI impl__GetThisClass_CMFCVisualManagerWindows__SAPEAUCRuntimeClass__XZ();
+extern "C" CSize* MS_ABI impl__GetButtonExtraBorder_CMFCVisualManagerWindows__UEBA_AVCSize__XZ(
+    const CMFCVisualManagerWindows* pThis, CSize* pRet);                                              // featurepack/visualmanager/CMFCVisualManagerWindows.cpp
+extern "C" int MS_ABI impl__IsKindOf_CObject__QEBAHPEBUCRuntimeClass___Z(const CObject* pThis, const CRuntimeClass* pClass);
+extern "C" void* MS_ABI impl__OnCalculateSize_CMFCOutlookBarPaneButton__UEAA_AUtagSIZE__PEAVCDC__AEBVCSize__H_Z(
+    void* pThis, void* pSizeOut, void* pDC, const void* pSizeImage, int bHorz);                       // outlookbar/CMFCOutlookBarPaneButton.cpp
+namespace {
+constexpr std::size_t kGlobalFontRegular = 0x1a8;   // AFX_GLOBAL_DATA::fontRegular (0x1803c17c8 - 0x1803c1620)
+constexpr std::size_t kScrollUpButton    = 0x14f8;  // CMFCOutlookBarScrollButton m_btnUp
+constexpr std::size_t kScrollDownButton  = 0x2018;  // CMFCOutlookBarScrollButton m_btnDown
+constexpr std::size_t kButtonsHead       = 0x1190;  // m_Buttons.m_pNodeHead (CObList at +0x1188)
+static_assert(offsetof(OutlookBarPane, m_hwndScrollUp) == kScrollUpButton + 0x40, "m_btnUp.m_hWnd");
+static_assert(offsetof(OutlookBarPane, m_hwndScrollDown) == kScrollDownButton + 0x40, "m_btnDown.m_hWnd");
+static_assert(offsetof(OutlookBarPane, m_nScrollOffset) == 0x2b40, "+0x2b40");
+static_assert(offsetof(OutlookBarPane, m_nScrollRangeStart) == 0x2b44, "+0x2b44");
+static_assert(offsetof(OutlookBarPane, m_nScrollRangeEnd) == 0x2b48, "+0x2b48");
+static_assert(offsetof(OutlookBarPane, m_bCanScrollDown) == 0x2b58, "+0x2b58");
+}
 // Retail (0x1800989f0): ignores `this`; caches the bitmap's size into the
 // four global statics at 0x1803c2458/0x1803c2328 (once, guarded by the init
 // flag 0x1803c22c8) and tail-calls the static image well at 0x1803c22c0
@@ -101,20 +135,156 @@ extern "C" int MS_ABI impl__AddButton_CMFCOutlookBarPane__QEAAHPEAUHICON____PEB_
     // TODO(clean-room): not transcribed -- see AddBitmapImage / InternalAddButton.
     return 0;
 }
-// Retail mfc140u RVA 0x99120: returns for null this or null m_hWnd; otherwise
-// computes the layout, configures both scroll-button objects, walks m_Buttons
-// to update button dimensions/rectangles, updates the scroll gate, and repaints.
-// The pass uses unmodeled global/image machinery and virtual slots at byte
-// offsets 0x6c8 (slot 0xd9), 0x290 (0x52), 0x40 (8), 0x48 (9), 0x60 (0xc),
-// 0x70 (0xe), 0x80 (0x10), 0xb0 (0x16), and 0x790 (0xf2). Retail also reads
-// base-toolbar dwords at +0x10b8, +0x10c8, +0x1134, +0x1138, +0x113c,
-// and +0x1148, which have no named fields in the shadow.
+// Retail mfc140u RVA 0x99120, transcribed:
+//     if (this == NULL || m_hWnd == NULL) return;
+//     CSize sizeScroll = CMenuImages::Size() + CSize(6, 6);         // 0x8f600
+//     CClientDC dc(this);                                           // 0x2a3b20
+//     CFont* pOldFont = dc.SelectObject(&GetGlobalData()->fontRegular); // afxGlobalData+0x1a8
+//     CRect rectClient; ::GetClientRect(m_hWnd, &rectClient);
+//     CSize sizeDefault(rectClient.Width() - 2, m_csImage.cy);      // 0x1803c245c
+//     if (IsButtonExtraSizeAvailable())                             // vslot 0x6c8 (0x3a60: return 1)
+//         sizeDefault += CMFCVisualManager::GetInstance()->GetButtonExtraBorder(); // 0x9774, vslot 0x290
+//     int y = rectClient.top - m_nScrollOffset /*+0x2b40*/ + m_nScrollRangeEnd /*+0x2b48*/;
+//     if (m_nScrollRangeStart /*+0x2b44*/ > 0 &&
+//         sizeScroll.cx <= rectClient.Width() - 5 && sizeScroll.cy <= rectClient.Height() - 5) {
+//         m_btnUp /*+0x14f8*/.SetWindowPos(NULL, rectClient.right - sizeScroll.cx - 5,
+//                                          rectClient.top + 5, -1, -1, 0x15);
+//         m_btnUp.ShowWindow(SW_SHOWNOACTIVATE);
+//     } else m_btnUp.ShowWindow(SW_HIDE);
+//     for (POSITION pos = m_Buttons.GetHeadPosition() /*+0x1190*/; pos != NULL;) {
+//         CMFCToolBarButton* pButton = m_Buttons.GetNext(pos);   // NULL -> AfxThrowInvalidArgException
+//         pButton->+0x1c = this->+0x10c8;                          // dword copy
+//         pButton->+0x90 = m_csImage;                              // CSize copy
+//         CSize sizeButton = pButton->OnCalculateSize(&dc, sizeDefault, FALSE); // vslot 0x48
+//         int cxMax = rectClient.Width() - 1;
+//         int cx = min(sizeButton.cx, cxMax);
+//         int x = rectClient.left + (cxMax - cx) / 2;
+//         pButton->m_rect /*+0x68*/ = CRect(x, y, x + cx, y + sizeButton.cy);
+//         y += sizeButton.cy + m_nScrollRangeEnd /*+0x2b48*/;
+//         pButton->OnMove();                                       // vslot 0x70
+//     }
+//     m_bCanScrollDown /*+0x2b58*/ = y > rectClient.bottom;
+//     if (y > rectClient.bottom &&
+//         sizeScroll.cx <= rectClient.Width() - 5 && sizeScroll.cy <= rectClient.Height() - 5) {
+//         m_btnDown /*+0x2018*/.SetWindowPos(&CWnd::wndTop, rectClient.right - sizeScroll.cx - 5,
+//                                            rectClient.bottom - sizeScroll.cy - 5, -1, -1, 0x11);
+//         m_btnDown.ShowWindow(SW_SHOWNOACTIVATE);
+//     } else m_btnDown.ShowWindow(SW_HIDE);
+//     dc.SelectObject(pOldFont);
+//     ::RedrawWindow(m_btnUp.m_hWnd, NULL, NULL, 0x105);
+//     ::RedrawWindow(m_btnDown.m_hWnd, NULL, NULL, 0x105);
+//     CMFCToolBar::OnMouseLeave();                                 // 0x1567a0
+//     CMFCToolBar::UpdateTooltips();                               // 0x159ce0
+// Deviations (devirtualised slots, as elsewhere in this file):
+//  * vslot 0x6c8 is IsButtonExtraSizeAvailable; this class's vftable holds the
+//    folded `return 1` body, so the test is taken unconditionally.
+//  * GetInstance (0x9774) lazily creates the default manager; here the exported
+//    m_pVisManager pointer is read and, when NULL, the base manager's
+//    GetButtonExtraBorder (folded body 0x88e0, CSize(0,0)) is used.  A
+//    CMFCVisualManagerWindows instance is dispatched to its thunk; any other
+//    derived manager falls back to the base body.
+//  * vslot 0x48 is dispatched to CMFCOutlookBarPaneButton::OnCalculateSize
+//    (the only button class this pane creates; vftable slot verified at
+//    0x9acb0) and vslot 0x70 is OnMove, an empty `ret` (0x27d0) in that
+//    class's vftable, so it is omitted.
 // Symbol: ?AdjustLocations@CMFCOutlookBarPane@@MEAAXXZ
 extern "C" void MS_ABI impl__AdjustLocations_CMFCOutlookBarPane__MEAAXXZ(void* pThis)
 {
-    (void)pThis;
-    // TODO(clean-room): keep stubbed until the missing base-toolbar layout and
-    // global/image/virtual layout machinery are modeled.
+    if (pThis == nullptr)
+        return;
+    OutlookBarPane* self = static_cast<OutlookBarPane*>(pThis);
+    if (self->m_hWnd == nullptr)
+        return;
+    unsigned char* const base = static_cast<unsigned char*>(pThis);
+
+    CSize sizeMenu(0, 0);
+    impl__Size_CMenuImages__SA_AVCSize__XZ(&sizeMenu);
+    const int cyScroll = sizeMenu.cy + 6;
+    const int cxScroll = sizeMenu.cx + 6;
+
+    alignas(CClientDC) unsigned char dcStorage[sizeof(CClientDC)];
+    CClientDC* pDC = impl___0CClientDC__QEAA_PEAVCWnd___Z(
+        reinterpret_cast<CClientDC*>(dcStorage), static_cast<CWnd*>(pThis));
+
+    if (*reinterpret_cast<int*>(impl__afxGlobalData__3UAFX_GLOBAL_DATA__A) == 0) {
+        impl__Initialize_AFX_GLOBAL_DATA__QEAAXXZ(impl__afxGlobalData__3UAFX_GLOBAL_DATA__A);
+        *reinterpret_cast<int*>(impl__afxGlobalData__3UAFX_GLOBAL_DATA__A) = 1;
+    }
+    CFont* pOldFont = impl__SelectObject_CDC__UEAAPEAVCFont__PEAV2__Z(
+        pDC, reinterpret_cast<CFont*>(impl__afxGlobalData__3UAFX_GLOBAL_DATA__A + kGlobalFontRegular));
+
+    RECT rectClient = { 0, 0, 0, 0 };
+    ::GetClientRect(self->m_hWnd, &rectClient);
+    CSize sizeDefault(rectClient.right - rectClient.left - 2,
+                      impl__m_csImage_CMFCOutlookBarPane__1VCSize__A.cy);
+    {
+        CSize sizeExtra(0, 0);
+        CMFCVisualManager* pVM = static_cast<CMFCVisualManager*>(impl__m_pVisManager_CMFCVisualManager__1PEAV1_EA);
+        if (pVM != nullptr &&
+            impl__IsKindOf_CObject__QEBAHPEBUCRuntimeClass___Z(
+                reinterpret_cast<const CObject*>(pVM),
+                impl__GetThisClass_CMFCVisualManagerWindows__SAPEAUCRuntimeClass__XZ())) {
+            impl__GetButtonExtraBorder_CMFCVisualManagerWindows__UEBA_AVCSize__XZ(
+                reinterpret_cast<const CMFCVisualManagerWindows*>(pVM), &sizeExtra);
+        }
+        sizeDefault.cx += sizeExtra.cx;
+        sizeDefault.cy += sizeExtra.cy;
+    }
+
+    int y = self->m_nScrollRangeEnd - self->m_nScrollOffset + rectClient.top;
+    CWnd* pBtnUp = reinterpret_cast<CWnd*>(base + kScrollUpButton);
+    CWnd* pBtnDown = reinterpret_cast<CWnd*>(base + kScrollDownButton);
+    if (self->m_nScrollRangeStart > 0 &&
+        cxScroll <= rectClient.right - rectClient.left - 5 &&
+        cyScroll <= rectClient.bottom - rectClient.top - 5) {
+        impl__SetWindowPos_CWnd__QEAAHPEBV1_HHHHI_Z(pBtnUp, nullptr,
+            rectClient.right - cxScroll - 5, rectClient.top + 5, -1, -1, 0x15);
+        impl__ShowWindow_CWnd__QEAAHH_Z(pBtnUp, SW_SHOWNOACTIVATE);
+    } else {
+        impl__ShowWindow_CWnd__QEAAHH_Z(pBtnUp, SW_HIDE);
+    }
+
+    struct Node { Node* pNext; Node* pPrev; unsigned char* data; };
+    for (Node* pNode = *reinterpret_cast<Node**>(base + kButtonsHead); pNode != nullptr;) {
+        unsigned char* pButton = pNode->data;
+        if (pButton == nullptr)
+            impl__AfxThrowInvalidArgException__YAXXZ();
+        pNode = pNode->pNext;
+        *reinterpret_cast<int*>(pButton + 0x1c) = *reinterpret_cast<const int*>(base + 0x10c8);
+        *reinterpret_cast<CSize*>(pButton + 0x90) = impl__m_csImage_CMFCOutlookBarPane__1VCSize__A;
+        SIZE sizeButton = { 0, 0 };
+        impl__OnCalculateSize_CMFCOutlookBarPaneButton__UEAA_AUtagSIZE__PEAVCDC__AEBVCSize__H_Z(
+            pButton, &sizeButton, pDC, &sizeDefault, FALSE);
+        const int cxMax = rectClient.right - rectClient.left - 1;
+        const int cx = (cxMax < sizeButton.cx) ? cxMax : static_cast<int>(sizeButton.cx);
+        const int x = (cxMax - cx) / 2 + rectClient.left;
+        const int bottom = static_cast<int>(sizeButton.cy) + y;
+        RECT* pRect = reinterpret_cast<RECT*>(pButton + 0x68);
+        pRect->left = x;
+        pRect->top = y;
+        pRect->right = x + cx;
+        pRect->bottom = bottom;
+        y = self->m_nScrollRangeEnd + bottom;
+    }
+
+    self->m_bCanScrollDown = (y > rectClient.bottom) ? TRUE : FALSE;
+    if (y > rectClient.bottom &&
+        cxScroll <= rectClient.right - rectClient.left - 5 &&
+        cyScroll <= rectClient.bottom - rectClient.top - 5) {
+        impl__SetWindowPos_CWnd__QEAAHPEBV1_HHHHI_Z(pBtnDown,
+            reinterpret_cast<const CWnd*>(impl__wndTop_CWnd__2V1_B),
+            rectClient.right - cxScroll - 5, rectClient.bottom - cyScroll - 5, -1, -1, 0x11);
+        impl__ShowWindow_CWnd__QEAAHH_Z(pBtnDown, SW_SHOWNOACTIVATE);
+    } else {
+        impl__ShowWindow_CWnd__QEAAHH_Z(pBtnDown, SW_HIDE);
+    }
+
+    impl__SelectObject_CDC__UEAAPEAVCFont__PEAV2__Z(pDC, pOldFont);
+    ::RedrawWindow(self->m_hwndScrollUp, nullptr, nullptr, 0x105);
+    ::RedrawWindow(self->m_hwndScrollDown, nullptr, nullptr, 0x105);
+    impl__OnMouseLeave_CMFCToolBar__IEAAXXZ(static_cast<CMFCToolBar*>(pThis));
+    impl__UpdateTooltips_CMFCToolBar__IEAAXXZ(static_cast<CMFCToolBar*>(pThis));
+    impl___1CClientDC__UEAA_XZ(pDC);
 }
 // Retail (0x180098e20):
 //     CSize size;

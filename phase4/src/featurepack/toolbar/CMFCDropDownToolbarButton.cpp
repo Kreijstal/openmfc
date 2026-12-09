@@ -827,13 +827,9 @@ extern "C" SIZE* MS_ABI impl__OnCalculateSize_CMFCDropDownToolbarButton__UEAA_AU
 //     CRuntimeClass::CreateObject or as new CMFCVisualManager(FALSE)
 //     (0x108 bytes, ctor 0x184030).  Slot 36 (0x120) of the CMFCVisualManager
 //     vftable (0x18031c128, mfc140u) is ?OnDrawButtonBorder@CMFCVisualManager@@.
-// STUB: the body depends on CMFCToolBarImages::PrepareDrawImage /
-// EndDrawImage and tagAFXDrawState, the locked image lists of the toolbar,
-// CMFCToolBar::m_pUserImages and the base OnDraw / FillInterior; the base
-// OnDraw and FillInterior are still empty stubs in OpenMFC
-// (featurepack/toolbar/CMFCToolBarButton.cpp), and so is PrepareDrawImage
-// (a placeholder-signature stub returning 0 in
-// featurepack/toolbar/CMFCToolBarImages.cpp); a partial transcription would
+// STUB: the body depends on the base CMFCToolBarButton::OnDraw, which is still
+// a stub (featurepack/toolbar/CMFCToolBarButton.cpp), and on
+// ?Draw@CMFCToolBarImages@@, a no-op in OpenMFC; a partial transcription would
 // draw only the arrow (and the visual manager's hot border) over an
 // unpainted button.  The parameter list is the
 // one the mangled name describes (the previous placeholder list was not).

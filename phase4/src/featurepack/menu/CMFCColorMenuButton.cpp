@@ -289,8 +289,7 @@ extern "C" void MS_ABI impl__CopyFrom_CMFCColorMenuButton__MEAAXAEBVCMFCToolBarB
 // Symbol: ?CreateObject@CMFCColorMenuButton@@SAPEAVCObject@@XZ
 extern "C" CObject* MS_ABI impl__CreateObject_CMFCColorMenuButton__SAPEAVCObject__XZ(void)
 {
-    // TODO(clean-room): no compatible derived vftable or member construction is
-    // available, so do not expose an allocated object with invalid virtual state.
+    // STUB: needs a CMFCColorMenuButton MSVC vftable, which requires an MSVC-layout CMFCToolBarMenuButton vtable (none exists; toolbar/CMFCToolBarMenuButton.cpp)
     return nullptr;
 }
 // Retail CreatePopupMenu entry RVA 0x2bad0 (mfc140u) conditionally performs a
@@ -497,32 +496,88 @@ extern "C" void MS_ABI impl__SetColorName_CMFCColorMenuButton__SAXKAEBV__CString
         impl__m_ColorNames_CMFCColorBar__1V__CMap_KKV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL__PEB_W__A);
     SetRetailString(map, static_cast<std::uint32_t>(clr), name);
 }
-// Retail destructor entry RVA 0x2a8c0 (mfc140u) releases the +0x180/+0x188/
-// +0x190 CString references, destroys the +0x158 and +0x130 array members, and
-// calls the CMFCToolBarMenuButton base destructor entry RVA 0x172bf0 (mfc140u).
-// This no-op remains a stub because those member lifetimes are not represented.
+// ---------------------------------------------------------------------------
+// Member lifetimes (afxcolormenubutton.h order; offsets from the retail ctor at
+// RVA 0x2a560 / 0x2a6e0 and dtor at RVA 0x2a8c0, mfc140u):
+//   +0x128 COLORREF m_Color, +0x12c m_colorAutomatic,
+//   +0x130 CArray<COLORREF,COLORREF> m_Colors, +0x158 CPalette m_Palette,
+//   +0x168 m_nColumns, +0x16c m_nVertDockColumns, +0x170 m_nHorzDockRows,
+//   +0x174/+0x178/+0x17c BOOL flags, +0x180/+0x188/+0x190 CString labels,
+//   +0x198 BOOL m_bStdColorDlg.
+// DEVIATION (both ctors and the dtor): the CMFCColorMenuButton vftable store
+// is omitted -- OpenMFC has no MSVC-layout CMFCToolBarMenuButton vtable to
+// derive one from (see CreateObject), so the object keeps the base vptr. The
+// CArray/CPalette sub-objects get OpenMFC's own (CObject-layout) vftables.
+// ---------------------------------------------------------------------------
+namespace {
+using ColorArray = CArray<COLORREF, COLORREF>;
+constexpr std::size_t kOffColors = 0x130;
+constexpr std::size_t kOffPalette = 0x158;
+constexpr std::size_t kOffStrLabels[3] = { 0x180, 0x188, 0x190 };
+static_assert(sizeof(ColorArray) == 0x28, "retail CArray<COLORREF,COLORREF> size");
+static_assert(sizeof(CPalette) == 0x10, "retail CPalette size");
+static_assert(sizeof(CString) == 8, "retail CString size");
+
+template <class T> T* MemberAt(void* pThis, std::size_t off) {
+    return reinterpret_cast<T*>(static_cast<unsigned char*>(pThis) + off);
+}
+
+void ConstructColorMenuButtonMembers(void* pThis) {
+    ::new (static_cast<void*>(MemberAt<ColorArray>(pThis, kOffColors))) ColorArray();
+    ::new (static_cast<void*>(MemberAt<CPalette>(pThis, kOffPalette))) CPalette();
+    for (std::size_t off : kOffStrLabels)
+        ::new (static_cast<void*>(MemberAt<CString>(pThis, off))) CString();
+    impl__Initialize_CMFCColorMenuButton__IEAAXXZ(pThis);   // same stores as the inlined retail tail
+}
+} // namespace
+
+extern "C" void* MS_ABI impl___0CMFCToolBarMenuButton__QEAA_XZ(void* pThis);              // featurepack/toolbar/Thunks.cpp
+extern "C" void* MS_ABI impl___0CMFCToolBarMenuButton__QEAA_IPEAUHMENU____HPEB_WH_Z(       // detail/CbarcoreSupport.cpp
+    void* pThis, unsigned int uiID, HMENU hMenu, int iImage, const wchar_t* lpszText, int bUserButton);
+extern "C" void MS_ABI impl___1CMFCToolBarMenuButton__UEAA_XZ(void* pThis);               // featurepack/toolbar/Thunks.cpp
+extern "C" void* MS_ABI impl__GetCmdMgr__YAPEAVCCommandManager__XZ();                       // featurepack/CMFC_misc_stubs.cpp
+extern "C" int MS_ABI impl__GetCmdImage_CCommandManager__QEBAHIH_Z(const void* pThis, unsigned int uiCmd, int bUserImage);
+extern "C" int MS_ABI impl__InitColors_CMFCColorBar__KAHPEAVCPalette__AEAV__CArray_KK___Z(void* pPalette, void* pArColors);
+
+// Retail destructor RVA 0x2a8c0 (mfc140u): releases the +0x190/+0x188/+0x180
+// CStrings, destroys m_Palette (CGdiObject dtor -> DeleteObject, RVA 0x1c6f0)
+// and m_Colors (free(m_pData), RVA 0x1b85c), then tail-jumps to
+// CMFCToolBarMenuButton::~CMFCToolBarMenuButton (RVA 0x172bf0).
 // Symbol: ??1CMFCColorMenuButton@@UEAA@XZ
 extern "C" void MS_ABI impl___1CMFCColorMenuButton__UEAA_XZ(void* pThis) {
-    (void)pThis;
+    if (pThis == nullptr) return;
+    for (int i = 2; i >= 0; --i)
+        MemberAt<CString>(pThis, kOffStrLabels[i])->~CString();
+    MemberAt<CPalette>(pThis, kOffPalette)->CPalette::~CPalette();
+    MemberAt<ColorArray>(pThis, kOffColors)->ColorArray::~ColorArray();
+    impl___1CMFCToolBarMenuButton__UEAA_XZ(pThis);
 }
-// Retail constructor entry RVA 0x2a6e0 (mfc140u) calls the
-// CMFCToolBarMenuButton parameterized constructor entry RVA 0x172870 (mfc140u), initializes the
-// derived vftable/array/CString state, calls the palette helper at RVA 0x265f0
-// (mfc140u), and seeds the color from GetColorByCmdID. The opaque constructor
-// is not transcribed; returning pThis is a documented stub only.
+// Retail constructor RVA 0x2a6e0 (mfc140u):
+//     int iImage = afxCommandManager->m_CommandIndex.Lookup(uiCmdID) or -1;   // 0x3c1478 = GetCmdMgr()+8, 0x2f610
+//     CMFCToolBarMenuButton(uiCmdID, NULL, iImage, lpszText, FALSE);           // 0x172870
+//     <members as the default ctor>;
+//     CMFCColorBar::InitColors(pPalette, m_Colors);                            // 0x265f0
+//     m_Color = GetColorByCmdID(uiCmdID);                                      // 0x2bcd0
+// The inlined Lookup is CCommandManager::GetCmdImage(uiCmdID, FALSE).
 // Symbol: ??0CMFCColorMenuButton@@QEAA@IPEB_WPEAVCPalette@@@Z
 extern "C" void* MS_ABI impl___0CMFCColorMenuButton__QEAA_IPEB_WPEAVCPalette___Z(
     void* pThis, int id, const wchar_t* text, void* pPalette) {
-    (void)id;
-    (void)text;
-    (void)pPalette;
+    if (pThis == nullptr) return pThis;
+    const unsigned int uiCmdID = static_cast<unsigned int>(id);
+    const int iImage = impl__GetCmdImage_CCommandManager__QEBAHIH_Z(
+        impl__GetCmdMgr__YAPEAVCCommandManager__XZ(), uiCmdID, FALSE);
+    impl___0CMFCToolBarMenuButton__QEAA_IPEAUHMENU____HPEB_WH_Z(pThis, uiCmdID, nullptr, iImage, text, FALSE);
+    ConstructColorMenuButtonMembers(pThis);
+    impl__InitColors_CMFCColorBar__KAHPEAVCPalette__AEAV__CArray_KK___Z(pPalette, MemberAt<ColorArray>(pThis, kOffColors));
+    StoreButtonDword(pThis, 0x128, impl__GetColorByCmdID_CMFCColorMenuButton__SAKI_Z(uiCmdID));
     return pThis;
 }
-// Retail default-constructor entry RVA 0x2a560 (mfc140u) calls the base
-// constructor entry RVA 0x172790 (mfc140u), installs a derived vftable, sets
-// up the +0x130 array and three CString slots, then initializes scalar state.
-// This opaque constructor is not transcribed; returning pThis is only a stub.
+// Retail default constructor RVA 0x2a560 (mfc140u): CMFCToolBarMenuButton()
+// (0x172790), then the members and the Initialize() scalar stores.
 // Symbol: ??0CMFCColorMenuButton@@QEAA@XZ
 extern "C" void* MS_ABI impl___0CMFCColorMenuButton__QEAA_XZ(void* pThis) {
+    if (pThis == nullptr) return pThis;
+    impl___0CMFCToolBarMenuButton__QEAA_XZ(pThis);
+    ConstructColorMenuButtonMembers(pThis);
     return pThis;
 }

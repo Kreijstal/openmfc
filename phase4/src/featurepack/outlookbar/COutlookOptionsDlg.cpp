@@ -16,7 +16,7 @@
 //
 // Every implemented body was transcribed from the retail disassembly (the
 // method described in the header of core/ole/COleControl.cpp); the constructor
-// and OnReset are still stubs (see each).  All RVAs below are mfc140u
+// is still a stub (see it).  All RVAs below are mfc140u
 // function ENTRIES.  The exports were resolved through their ordinal and
 // mfc140u.dll's export address table (six of them -- OnInitDialog, OnMoveDown,
 // OnMoveUp, OnOK, OnReset, OnSelchange -- have no entry in
@@ -112,6 +112,8 @@ extern "C" void  MS_ABI impl__SetCheck_CCheckListBox__QEAAXHH_Z(CCheckListBox* p
 extern "C" int   MS_ABI impl__GetTabLabel_CMFCBaseTabCtrl__UEBAHHAEAV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL___Z(const CMFCBaseTabCtrl* pThis, int iTab, CString& strLabel);   // featurepack/tabs/CMFCBaseTabCtrl.cpp
 extern "C" int   MS_ABI impl__IsTabVisible_CMFCBaseTabCtrl__UEBAHH_Z(const CMFCBaseTabCtrl* pThis, int iTab);         // featurepack/tabs/CMFCBaseTabCtrl.cpp
 extern "C" int   MS_ABI impl__ShowTab_CMFCBaseTabCtrl__UEAAHHHHH_Z(CMFCBaseTabCtrl* pThis, int iTab, int bShow, int bRecalcLayout, int bActivate);   // featurepack/tabs/CMFCBaseTabCtrl.cpp
+extern "C" int   MS_ABI impl__GetTabByID_CMFCBaseTabCtrl__UEBAHH_Z(const CMFCBaseTabCtrl* pThis, int nID);   // featurepack/tabs/CMFCBaseTabCtrl.cpp
+extern "C" void  MS_ABI impl__FillDefaultTabsOrderArray_CBaseTabbedPane__QEAAXXZ(CBaseTabbedPane* pThis);   // featurepack/docking/CBaseTabbedPane.cpp
 extern "C" int   MS_ABI impl__SetTabsOrder_CMFCBaseTabCtrl__QEAAHAEBV__CArray_HH___Z(CMFCBaseTabCtrl* pThis, const CArray<int, int>& arOrder);   // featurepack/tabs/CMFCBaseTabCtrl.cpp
 
 // This file's own thunks that earlier bodies call.
@@ -148,7 +150,8 @@ constexpr int kIdcMoveUp   = 17025;   // IDC_AFXBARRES_MOVEUP   (0x4281)
 constexpr int kIdcMoveDown = 17026;   // IDC_AFXBARRES_MOVEDOWN (0x4282)
 constexpr int kIdcList     = 16923;   // IDC_AFXBARRES_LIST     (0x421b)
 constexpr int kIdcReset    = 16613;   // IDC_AFXBARRES_RESET    (0x40e5)
-constexpr std::size_t kTabsNumOffset = 0x150;   // CMFCBaseTabCtrl::m_iTabsNum (retail)
+constexpr std::size_t kTabsNumOffset = 0x150;
+constexpr std::size_t kDefaultTabsOrderOffset = 0x4f0;   // CBaseTabbedPane::m_arDefaultTabsOrder (retail)   // CMFCBaseTabCtrl::m_iTabsNum (retail)
 
 inline S_OutlookOptionsDlg* D(void* p) { return static_cast<S_OutlookOptionsDlg*>(p); }
 inline CWnd* Wnd(void* p) { return static_cast<CWnd*>(p); }
@@ -402,38 +405,77 @@ extern "C" void MS_ABI impl__OnOK_COutlookOptionsDlg__MEAAXXZ(void* pThis) {
     if (arTabsOrder.m_pData != nullptr) std::free(arTabsOrder.m_pData);
 }
 
-// Retail (RVA 0x9ee60, mfc140u), read but NOT transcribed:
+// Retail (RVA 0x9ee60, mfc140u), transcribed:
 //     CWnd* pWnd = CWnd::FromHandle(::GetParent(m_parent.m_hWnd));
 //     if (pWnd == NULL || !pWnd->IsKindOf(RUNTIME_CLASS(CMFCOutlookBar))) return;
 //     CMFCOutlookBar* pBar = (CMFCOutlookBar*)pWnd;
 //     CArray<int,int> arTabsOrder;
 //     for (int i = 0; i < pBar->GetDefaultTabsOrder().GetSize(); i++) {
-//         // GetDefaultTabsOrder() is inline: FillDefaultTabsOrderArray() when
-//         // m_arDefaultTabsOrder (+0x4f0: m_pData +0x4f8, m_nSize +0x500) is empty
-//         int iTab = m_parent.GetTabByID(pBar->GetDefaultTabsOrder()[i]);   // vslot 138
+//         // GetDefaultTabsOrder() is inline: FillDefaultTabsOrderArray() (0x14b10)
+//         // when m_arDefaultTabsOrder (+0x4f0: m_pData +0x4f8, m_nSize +0x500)
+//         // is empty; the element access is bounds-checked (AfxThrowInvalidArgException).
+//         int iTab = m_parent.GetTabByID(pBar->GetDefaultTabsOrder()[i]);   // vslot 138 (+0x450)
 //         if (iTab < 0) return;                                    // array freed, list untouched
-//         arTabsOrder.Add(iTab);
+//         arTabsOrder.Add(iTab);                                   // SetSize 0x15034
 //     }
 //     m_wndList.ResetContent();                                    // LB_RESETCONTENT
 //     for (int i = 0; i < arTabsOrder.GetSize(); i++) {
 //         int iTab = arTabsOrder[i];
-//         CString strLabel;  m_parent.GetTabLabel(iTab, strLabel); // vslot 113
-//         int nIndex = m_wndList.AddString(strLabel);
-//         m_wndList.SetItemData(nIndex, iTab);
-//         m_wndList.SetCheck(nIndex, TRUE);
+//         CString strLabel;  m_parent.GetTabLabel(iTab, strLabel); // vslot 113 (+0x388)
+//         int nIndex = m_wndList.AddString(strLabel);              // LB_ADDSTRING
+//         m_wndList.SetItemData(nIndex, iTab);                     // LB_SETITEMDATA
+//         m_wndList.SetCheck(nIndex, TRUE);                        // 0x2977c0
 //     }
 //     m_wndList.SetCurSel(0);
-//     OnSelchange();
-// Left a stub: CBaseTabbedPane::m_arDefaultTabsOrder (+0x4f0) is not modeled
-// in OpenMFC -- its CBaseTabbedPane (afxmfc.h:1108) adds only 96 bytes of
-// opaque padding to CDockablePane and measures 0x4d8 bytes in total, so
-// +0x4f0..+0x508 lies past its end; no CMFCOutlookBar class is declared and
-// its exported constructor (CMFCOutlookBar.cpp) is a stub -- and the
-// FillDefaultTabsOrderArray thunk (featurepack/docking/CBaseTabbedPane.cpp) has
-// a placeholder signature with no `this` and an empty body.
+//     OnSelchange();                                               // 0x9ea20
+// The CBaseTabbedPane default-order array lives in OpenMFC's CBaseTabbedPane
+// storage at the retail offsets (m_pTabWnd is asserted at +0x4e8 in
+// featurepack/docking/CBaseTabbedPane.cpp, followed by the 0x28-byte
+// CArray<int,int> block ending at sizeof == 0x518, asserted below).
+// Deviations (1) and (4) apply; the bounds checks cannot fail (i < m_nSize).
 // Symbol: ?OnReset@COutlookOptionsDlg@@IEAAXXZ
 extern "C" void MS_ABI impl__OnReset_COutlookOptionsDlg__IEAAXXZ(void* pThis) {
-    (void)pThis;
+    if (pThis == nullptr) return;
+    S_OutlookOptionsDlg* d = D(pThis);
+    if (d->m_pParent == nullptr) return;
+    CWnd* pWnd = impl__FromHandle_CWnd__SAPEAV1_PEAUHWND_____Z(::GetParent(ParentHwnd(d)));
+    if (pWnd == nullptr ||
+        !impl__IsKindOf_CObject__QEBAHPEBUCRuntimeClass___Z(pWnd, impl__GetThisClass_CMFCOutlookBar__SAPEAUCRuntimeClass__XZ())) {
+        return;
+    }
+    static_assert(sizeof(CBaseTabbedPane) == 0x518, "default-order CArray<int,int> occupies +0x4f0..+0x518");
+    CBaseTabbedPane* pBar = reinterpret_cast<CBaseTabbedPane*>(pWnd);
+    const S_IntArray& arDefault = *reinterpret_cast<const S_IntArray*>(
+        reinterpret_cast<const unsigned char*>(pBar) + kDefaultTabsOrderOffset);
+
+    S_IntArray arTabsOrder = {};
+    for (int i = 0;; i++) {
+        if (arDefault.m_nSize == 0) impl__FillDefaultTabsOrderArray_CBaseTabbedPane__QEAAXXZ(pBar);
+        if (static_cast<std::ptrdiff_t>(i) >= arDefault.m_nSize) break;
+        if (arDefault.m_nSize == 0) impl__FillDefaultTabsOrderArray_CBaseTabbedPane__QEAAXXZ(pBar);
+        const int iTab = impl__GetTabByID_CMFCBaseTabCtrl__UEBAHH_Z(d->m_pParent, arDefault.m_pData[i]);
+        if (iTab < 0) {
+            if (arTabsOrder.m_pData != nullptr) std::free(arTabsOrder.m_pData);
+            return;
+        }
+        IntArrayAdd(arTabsOrder, iTab);
+    }
+
+    ListSend(d, LB_RESETCONTENT);
+    for (std::ptrdiff_t i = 0; i < arTabsOrder.m_nSize; i++) {
+        const int iTab = arTabsOrder.m_pData[i];
+        CString strLabel;
+        impl__GetTabLabel_CMFCBaseTabCtrl__UEBAHHAEAV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL___Z(
+            d->m_pParent, iTab, strLabel);
+        const int nIndex = static_cast<int>(ListSend(d, LB_ADDSTRING, 0,
+                                                     reinterpret_cast<LPARAM>(static_cast<LPCTSTR>(strLabel))));
+        ListSend(d, LB_SETITEMDATA, static_cast<WPARAM>(static_cast<INT_PTR>(nIndex)),
+                 static_cast<LPARAM>(static_cast<INT_PTR>(iTab)));
+        impl__SetCheck_CCheckListBox__QEAAXHH_Z(List(d), nIndex, TRUE);
+    }
+    ListSend(d, LB_SETCURSEL, 0);
+    impl__OnSelchange_COutlookOptionsDlg__IEAAXXZ(pThis);
+    if (arTabsOrder.m_pData != nullptr) std::free(arTabsOrder.m_pData);
 }
 
 // Retail (RVA 0x9ea20, mfc140u), transcribed:

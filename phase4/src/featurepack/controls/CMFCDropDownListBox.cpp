@@ -53,6 +53,107 @@ CPoint UnpackPoint(long long point) {
 }
 }
 
+extern "C" int MS_ABI impl__AdjustScroll_CMFCPopupMenu__IEAAHH_Z(void* pThis, int bForceMenuBarResize);   // featurepack/menu/CMFCPopupMenu.cpp
+extern "C" void MS_ABI impl__UpdateShadow_CMFCPopupMenu__QEAAXPEAUtagRECT___Z(void* pThis, RECT* lprectScreen);   // featurepack/menu/CMFCPopupMenu.cpp
+extern "C" CWnd* MS_ABI impl__FromHandle_CWnd__SAPEAV1_PEAUHWND_____Z(HWND hWnd);                              // core/window/CWnd.cpp
+extern "C" int MS_ABI impl__IsKindOf_CObject__QEBAHPEBUCRuntimeClass___Z(const CObject* pThis, const CRuntimeClass* pClass);
+extern "C" CRuntimeClass* MS_ABI impl__GetThisClass_CDialogEx__SAPEAUCRuntimeClass__XZ();                     // core/dialog/CDialogEx.cpp
+extern "C" CRuntimeClass* MS_ABI impl__GetThisClass_CMFCPropertyPage__SAPEAUCRuntimeClass__XZ();              // featurepack/propertygrid/RuntimeClasses.cpp
+extern "C" void MS_ABI impl__SetActiveMenu_CDialogImpl__IEAAXPEAVCMFCPopupMenu___Z(void* pThis, void* pMenu);   // core/dialog/CDialogImpl.cpp
+
+namespace {
+bool UsesForeignDropDownLayout(const DropDownListBox* list) {
+    MEMORY_BASIC_INFORMATION region{};
+    const void* table = *reinterpret_cast<void* const*>(list);
+    return table && ::VirtualQuery(table, &region, sizeof(region)) && region.State == MEM_COMMIT &&
+        region.Type == MEM_IMAGE && region.AllocationBase != &__ImageBase;
+}
+
+struct DropDownListBoxShadow {
+    unsigned char popupMenu[0x19c8];
+    unsigned char menuStorage[0x10];
+    int nCurSel;
+    int nMinWidth;
+    void* pEditCtrl;
+    void* pRibbonCombo;
+};
+
+static DropDownListBoxShadow* DropDownState(void* pThis) {
+    return static_cast<DropDownListBoxShadow*>(pThis);
+}
+static CMenu* DropDownMenu(void* pThis) {
+    return reinterpret_cast<CMenu*>(static_cast<unsigned char*>(pThis) + 0x19c8);
+}
+
+// The CMFCPopupMenu virtual at byte offset 0x3a0 returns its embedded menu bar.
+static CMFCToolBar* PopupMenuBar(void* pThis) {
+    void** vtable = *reinterpret_cast<void***>(pThis);
+    using GetMenuBarFn = void* (MS_ABI *)(void*);
+    auto getMenuBar = reinterpret_cast<GetMenuBarFn>(vtable[0x3a0 / sizeof(void*)]);
+    return static_cast<CMFCToolBar*>(getMenuBar(pThis));
+}
+
+
+void HighlightNativeDropDown(void* pThis, int nIndex) {
+    CMFCToolBar* pMenuBar = PopupMenuBar(pThis);
+    if (nIndex < 0) return;
+    unsigned char* bar = reinterpret_cast<unsigned char*>(pMenuBar);
+    std::memcpy(bar + 0x1138, &nIndex, sizeof nIndex);
+    SCROLLINFO scrollInfo;
+    std::memset(&scrollInfo, 0, sizeof scrollInfo);
+    scrollInfo.cbSize = sizeof(SCROLLINFO);
+    scrollInfo.fMask = SIF_ALL;
+    HWND hwndScroll;
+    std::memcpy(&hwndScroll, static_cast<unsigned char*>(pThis) + 0x1720, sizeof hwndScroll);
+    ::GetScrollInfo(hwndScroll, SB_CTL, &scrollInfo);
+    int iOffset = scrollInfo.nMax;
+    if (nIndex < iOffset) iOffset = nIndex;
+    int iCurOffset;
+    std::memcpy(&iCurOffset, bar + 0x1364, sizeof iCurOffset);
+    if (iOffset == iCurOffset) return;
+    std::memcpy(bar + 0x1364, &iOffset, sizeof iOffset);
+    using AdjustLocationsFn = void (MS_ABI*)(void*);
+    reinterpret_cast<AdjustLocationsFn>((*reinterpret_cast<void***>(bar))[0x7d8 / sizeof(void*)])(bar);
+    std::memcpy(&hwndScroll, static_cast<unsigned char*>(pThis) + 0x1720, sizeof hwndScroll);
+    ::SetScrollPos(hwndScroll, SB_CTL, iOffset, TRUE);
+    impl__AdjustScroll_CMFCPopupMenu__IEAAHH_Z(pThis, FALSE);
+}
+
+void TrackNativeDropDown(void* pThis, long long point, CWnd* pWndOwner) {
+    const unsigned long long u = static_cast<unsigned long long>(point);
+    const int x = static_cast<int>(static_cast<unsigned int>(u & 0xffffffffu));
+    const int y = static_cast<int>(static_cast<unsigned int>(u >> 32));
+    HMENU hMenu = DropDownMenu(pThis)->m_hMenu;
+    using CreateFn = int (MS_ABI*)(void*, CWnd*, int, int, HMENU, int, int);
+    if (!reinterpret_cast<CreateFn>((*reinterpret_cast<void***>(pThis))[0x430 / sizeof(void*)])(
+            pThis, pWndOwner, x, y, hMenu, FALSE, TRUE))
+        return;
+    unsigned char* bar = reinterpret_cast<unsigned char*>(PopupMenuBar(pThis));
+    DropDownListBoxShadow* d = DropDownState(pThis);
+    std::memcpy(bar + 0x1374, &d->nMinWidth, sizeof(int));
+    const int bTrue = TRUE;
+    std::memcpy(bar + 0x1350, &bTrue, sizeof bTrue);
+    HighlightNativeDropDown(pThis, d->nCurSel);
+    ::RedrawWindow(reinterpret_cast<CWnd*>(bar)->m_hWnd, nullptr, nullptr, RDW_INVALIDATE | RDW_ERASE | RDW_ALLCHILDREN);
+    RECT rect = { 0, 0, 0, 0 };
+    ::GetWindowRect(reinterpret_cast<CWnd*>(pThis)->m_hWnd, &rect);
+    impl__UpdateShadow_CMFCPopupMenu__QEAAXPEAUtagRECT___Z(pThis, &rect);
+    if (pWndOwner == nullptr) return;
+    if (impl__FromHandle_CWnd__SAPEAV1_PEAUHWND_____Z(::GetParent(pWndOwner->m_hWnd)) != nullptr) {
+        CWnd* pParent = impl__FromHandle_CWnd__SAPEAV1_PEAUHWND_____Z(::GetParent(pWndOwner->m_hWnd));
+        if (pParent != nullptr &&
+            impl__IsKindOf_CObject__QEBAHPEBUCRuntimeClass___Z(pParent, impl__GetThisClass_CDialogEx__SAPEAUCRuntimeClass__XZ()))
+            impl__SetActiveMenu_CDialogImpl__IEAAXPEAVCMFCPopupMenu___Z(reinterpret_cast<unsigned char*>(pParent) + 0x158, pThis);
+    }
+    if (impl__FromHandle_CWnd__SAPEAV1_PEAUHWND_____Z(::GetParent(pWndOwner->m_hWnd)) != nullptr) {
+        CWnd* pParent = impl__FromHandle_CWnd__SAPEAV1_PEAUHWND_____Z(::GetParent(pWndOwner->m_hWnd));
+        if (pParent != nullptr &&
+            impl__IsKindOf_CObject__QEBAHPEBUCRuntimeClass___Z(pParent, impl__GetThisClass_CMFCPropertyPage__SAPEAUCRuntimeClass__XZ()))
+            impl__SetActiveMenu_CDialogImpl__IEAAXPEAVCMFCPopupMenu___Z(reinterpret_cast<unsigned char*>(pParent) + 0x158, pThis);
+    }
+}
+}
+
 DropDownListBox::DropDownListBox() {
     menu.CreatePopupMenu();
 }
@@ -262,7 +363,9 @@ extern "C" void MS_ABI impl__GetText_CMFCDropDownListBox__QEBAXHAEAV__CStringT__
 
 // Symbol: ?HighlightItem@CMFCDropDownListBox@@IEAAXH@Z
 extern "C" void MS_ABI impl__HighlightItem_CMFCDropDownListBox__IEAAXH_Z(DropDownListBox* list, int index) {
-    if (list) list->HighlightItem(index);
+    if (!list) return;
+    if (UsesForeignDropDownLayout(list)) HighlightNativeDropDown(list, index);
+    else list->HighlightItem(index);
 }
 
 // Symbol: ?OnChangeHot@CMFCDropDownListBox@@UEAAXH@Z
@@ -309,5 +412,7 @@ extern "C" int MS_ABI impl__SetCurSel_CMFCDropDownListBox__QEAAHH_Z(DropDownList
 // Symbol: ?Track@CMFCDropDownListBox@@QEAAXVCPoint@@PEAVCWnd@@@Z
 extern "C" void MS_ABI impl__Track_CMFCDropDownListBox__QEAAXVCPoint__PEAVCWnd___Z(
     DropDownListBox* list, long long point, CWnd* owner) {
-    if (list) list->Track(UnpackPoint(point), owner);
+    if (!list) return;
+    if (UsesForeignDropDownLayout(list)) TrackNativeDropDown(list, point, owner);
+    else list->Track(UnpackPoint(point), owner);
 }

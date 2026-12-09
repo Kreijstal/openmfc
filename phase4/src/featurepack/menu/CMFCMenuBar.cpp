@@ -504,6 +504,7 @@ CFont& CMFCMenuBar::GetMenuFont(BOOL) {
 // a resource-smart-update CWinAppEx, which today is always.
 // Symbol: ?BuildOrigItems@CMFCMenuBar@@MEAAHI@Z
 extern "C" int MS_ABI impl__BuildOrigItems_CMFCMenuBar__MEAAHI_Z(CMFCMenuBar* pThis, unsigned int uiMenuResID) {
+    // STUB: CWinAppEx::m_bResourceSmartUpdate (+0x1bc) and CMFCMenuBar::m_pMenuButtonRTC (+0x13b8) are not modeled in include/openmfc/afxmfc.h
     (void)pThis; (void)uiMenuResID;
     return FALSE;
 }
@@ -902,6 +903,7 @@ extern "C" int MS_ABI impl__IsPureMenuButton_CMFCMenuBar__MEBAHPEAVCMFCToolBarBu
 // transcription would restore nothing and could clear a live bar.
 // Symbol: ?LoadState@CMFCMenuBar@@UEAAHPEB_WHI@Z
 extern "C" int MS_ABI impl__LoadState_CMFCMenuBar__UEAAHPEB_WHI_Z(CMFCMenuBar* pThis, const wchar_t* lpszProfileName, int nIndex, unsigned int uiID) {
+    // STUB: CMultiDocTemplate::m_hMenuShared (+0xf0) is never initialised (core/doc) and CMenuHash stores no button lists
     (void)pThis; (void)lpszProfileName; (void)nIndex; (void)uiID;
     return FALSE;
 }
@@ -1409,6 +1411,7 @@ extern "C" void MS_ABI impl__ResetImages_CMFCMenuBar__MEAAXXZ(CMFCMenuBar* pThis
 // GetSystemMenu / GetSystemButton reading ordinary menu buttons as system ones.
 // Symbol: ?RestoreMaximizeMode@CMFCMenuBar@@IEAAXH@Z
 extern "C" void MS_ABI impl__RestoreMaximizeMode_CMFCMenuBar__IEAAXH_Z(CMFCMenuBar* pThis, int bRecalcLayout) {
+    // STUB: system/min/max/close buttons need CMFCToolBarSystemMenuButton / CMFCToolBarMenuButtonsButton MSVC vtables (InsertButton clones via GetRuntimeClass)
     (void)pThis; (void)bRecalcLayout;
 }
 
@@ -1444,6 +1447,7 @@ extern "C" void MS_ABI impl__RestoreMaximizeMode_CMFCMenuBar__IEAAXH_Z(CMFCMenuB
 // rebuilding the bar.
 // Symbol: ?RestoreOriginalState@CMFCMenuBar@@UEAAHXZ
 extern "C" int MS_ABI impl__RestoreOriginalState_CMFCMenuBar__UEAAHXZ(CMFCMenuBar* pThis) {
+    // STUB: CMultiDocTemplate::m_hMenuShared, CFrameWndEx default-menu members and m_pMenuPage (+0x13b0) are not modeled
     (void)pThis;
     return FALSE;
 }
@@ -1462,6 +1466,7 @@ extern "C" int MS_ABI impl__RestoreOriginalState_CMFCMenuBar__UEAAHXZ(CMFCMenuBa
 // menus and CMenuHash button lists are not modelled here).
 // Symbol: ?SaveState@CMFCMenuBar@@UEAAHPEB_WHI@Z
 extern "C" int MS_ABI impl__SaveState_CMFCMenuBar__UEAAHPEB_WHI_Z(CMFCMenuBar* pThis, const wchar_t* lpszProfileName, int nIndex, unsigned int uiID) {
+    // STUB: CMultiDocTemplate::m_hMenuShared (+0xf0) is never initialised (core/doc) and CMenuHash stores no button lists
     (void)pThis; (void)lpszProfileName; (void)nIndex; (void)uiID;
     return FALSE;
 }
@@ -1514,6 +1519,7 @@ extern "C" void MS_ABI impl__SetDefaultMenuResId_CMFCMenuBar__QEAAXI_Z(CMFCMenuB
 // CMFCToolBarSystemMenuButton, wrong-layout CMFCToolBarMenuButtonsButton).
 // Symbol: ?SetMaximizeMode@CMFCMenuBar@@QEAAXHPEAVCWnd@@H@Z
 extern "C" void MS_ABI impl__SetMaximizeMode_CMFCMenuBar__QEAAXHPEAVCWnd__H_Z(CMFCMenuBar* pThis, int bMax, CWnd* pWnd, int bRecalcLayout) {
+    // STUB: system/min/max/close buttons need CMFCToolBarSystemMenuButton / CMFCToolBarMenuButtonsButton MSVC vtables (InsertButton clones via GetRuntimeClass)
     (void)pThis; (void)bMax; (void)pWnd; (void)bRecalcLayout;
 }
 
@@ -1629,5 +1635,6 @@ extern "C" void MS_ABI impl__SetShowAllCommands_CMFCMenuBar__SAXH_Z(int bShowAll
 // core/doc/CMultiDocTemplate.cpp / core/frame/CFrameWnd.cpp.
 // Symbol: ?UpdateMDIChildrenMenus@CMFCMenuBar@@KAXPEAVCMultiDocTemplate@@@Z
 extern "C" void MS_ABI impl__UpdateMDIChildrenMenus_CMFCMenuBar__KAXPEAVCMultiDocTemplate___Z(CMultiDocTemplate* pTemplate) {
+    // STUB: CMultiDocTemplate m_hMenuShared/m_hAccelTable (+0xf0/+0xf8) are never initialised by OpenMFC ctors (core/doc/CMultiDocTemplate.cpp); copying them would clobber child accel tables
     (void)pTemplate;
 }

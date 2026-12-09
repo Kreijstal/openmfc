@@ -254,7 +254,15 @@ extern "C" void* MS_ABI impl___2_YAPEAX_K_Z(std::size_t size);                  
 extern "C" int   MS_ABI impl__ProcessCommand_CMFCDesktopAlertWnd__QEAAHPEAUHWND_____Z(void* pThis, HWND hwnd);
 extern "C" void  MS_ABI impl__StartWindowMove_CMFCDesktopAlertWnd__IEAAXXZ(void* pThis);
 
+extern "C" BOOL MS_ABI impl__Create_CDialog__UEAAHIPEAVCWnd___Z(CDialog* self, UINT id, CWnd* parent);        // core/dialog/CDialog.cpp:165
+extern "C" int MS_ABI impl__Create_CStatic__UEAAHPEB_WKAEBUtagRECT__PEAVCWnd__I_Z(
+    CStatic* pThis, const wchar_t* lpszText, DWORD dwStyle, const RECT* pRect, CWnd* pParentWnd, UINT nID);  // detail/CtrlcoreSupport.cpp:184
+extern "C" int MS_ABI impl__Create_CButton__UEAAHPEB_WKAEBUtagRECT__PEAVCWnd__I_Z(
+    CButton* pThis, const wchar_t* lpszCaption, DWORD dwStyle, const RECT* pRect, CWnd* pParentWnd, UINT nID); // detail/CtrlcoreSupport.cpp:43
+
 // This file's own thunks, called by siblings below.
+extern "C" SIZE* MS_ABI impl__GetOptimalTextSize_CMFCDesktopAlertDialog__IEAA_AVCSize__V__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL___Z(
+    void* pThis, SIZE* pRet, CString* pStr);
 extern "C" void* MS_ABI impl___0CMFCDesktopAlertDialog__QEAA_XZ(void* pThis);
 extern "C" void  MS_ABI impl__OnDraw_CMFCDesktopAlertDialog__MEAAXPEAVCDC___Z(void* pThis, void* pDC);
 
@@ -372,8 +380,7 @@ extern "C" void MS_ABI impl___1CMFCDesktopAlertDialog__UEAA_XZ(void* pThis) {
     impl___1CDialog__UEAA_XZ(reinterpret_cast<CDialog*>(pThis));
 }
 
-// Retail RVA 0x3c160 (1232 bytes).  NOT transcribed -- see the `stubbed`
-// report.  What it does, in order, for whoever picks this up:
+// Retail RVA 0x3c160 (1232 bytes), transcribed:
 //   * if (!Create(IDD 0x42a2, pParent)) return FALSE;  -- this vftable slot 91
 //     (+0x2d8), CDialog::Create(UINT, CWnd*);
 //   * m_Params = params (m_hIcon, the two CString operator= at 0xde30,
@@ -401,20 +408,110 @@ extern "C" void MS_ABI impl___1CMFCDesktopAlertDialog__UEAA_XZ(void* pThis) {
 //                        bottom of the last text/URL control + margin,
 //                        or just margin when neither was created)
 //     (0x3c5a6..0x3c5ad).  m_bDefault is NOT written here.
-// It cannot be written honestly while m_btnURL is not a real object: the
-// CMFCLinkCtrl constructor and destructor thunks
-// (featurepack/controls/CMFCLinkCtrl.cpp:7/:11) are generated stubs, so
-// creating a button window on m_btnURL would subclass an HWND onto an
-// unconstructed CMFCButton; and the link control's members at +0xb20..+0xb28
-// are not modelled anywhere in this tree.  The only retail call site is the
-// call at 0x3cd93 inside CMFCDesktopAlertWnd::CommonCreate (entry 0x3cc00,
-// mfc140u), which the params overload of Create reaches; CommonCreate is
-// itself still a stub in featurepack/controls/CMFCDesktopAlertWnd.cpp.
+// DEVIATIONS: the four Create calls are virtual in retail (slot 91, +0x2d8, on
+// this / m_wndIcon / m_wndText / m_btnURL); per deviation (1) they go to the
+// exported bodies those slots hold in retail: CDialog::Create(UINT, CWnd*),
+// CStatic::Create and (CMFCLinkCtrl inherits it) CButton::Create.
 // Symbol: ?CreateFromParams@CMFCDesktopAlertDialog@@QEAAHAEAVCMFCDesktopAlertWndInfo@@PEAVCMFCDesktopAlertWnd@@@Z
 extern "C" int MS_ABI impl__CreateFromParams_CMFCDesktopAlertDialog__QEAAHAEAVCMFCDesktopAlertWndInfo__PEAVCMFCDesktopAlertWnd___Z(
     void* pThis, void* params, void* pParent) {
-    (void)pThis; (void)params; (void)pParent;
-    return FALSE;
+    if (pThis == nullptr) return FALSE;
+    S_AlertDlg* d = D(pThis);
+    S_AlertInfo* pInfo = static_cast<S_AlertInfo*>(params);
+    if (!impl__Create_CDialog__UEAAHIPEAVCWnd___Z(static_cast<CDialog*>(pThis), 0x42a2,
+                                                  static_cast<CWnd*>(pParent)))
+        return FALSE;
+
+    d->m_Params.m_hIcon = pInfo->m_hIcon;                                   // 0x3c1b9
+    StrAt(d->m_Params.m_strText) = StrAt(pInfo->m_strText);                 // 0xde30
+    StrAt(d->m_Params.m_strURL) = StrAt(pInfo->m_strURL);
+    d->m_Params.m_nURLCmdID = pInfo->m_nURLCmdID;
+
+    // afxGlobalData.GetRibbonImageScale(): +0x2c0 m_bIsRibbonImageScale, +0x2b8 m_dblRibbonImageScale.
+    GdEnsureInitialized();
+    double dblScale = 1.0;
+    if (GdInt(0x2c0) != 0)
+        std::memcpy(&dblScale, impl__afxGlobalData__3UAFX_GLOBAL_DATA__A + 0x2b8, sizeof dblScale);
+    int nMargin = 10;
+    if (dblScale > 1.0) nMargin = static_cast<int>(dblScale * 10.0 + 0.5);
+
+    int xText = nMargin;          // [rsp+0x44]
+    int yCur = nMargin;           // r12
+    int cxIcon = 0;               // [rsp+0x40]: margin + icon width when there is an icon
+    int cyIcon = 0;               // r13
+
+    CString strText(StrAt(d->m_Params.m_strText));
+    if (strText.GetLength() > 512) strText = strText.Left(511);
+    CString strURL(StrAt(d->m_Params.m_strURL));
+    if (strURL.GetLength() > 512) strURL = strURL.Left(511);
+
+    // GetOptimalTextSize takes its CString by value (the callee destroys it).
+    SIZE sizeText, sizeURL;
+    alignas(CString) unsigned char argText[sizeof(CString)];
+    ::new (static_cast<void*>(argText)) CString(strText);
+    impl__GetOptimalTextSize_CMFCDesktopAlertDialog__IEAA_AVCSize__V__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL___Z(
+        pThis, &sizeText, reinterpret_cast<CString*>(argText));
+    alignas(CString) unsigned char argURL[sizeof(CString)];
+    ::new (static_cast<void*>(argURL)) CString(strURL);
+    impl__GetOptimalTextSize_CMFCDesktopAlertDialog__IEAA_AVCSize__V__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL___Z(
+        pThis, &sizeURL, reinterpret_cast<CString*>(argURL));
+    const int cxMax = sizeText.cx > sizeURL.cx ? sizeText.cx : sizeURL.cx;
+
+    int xLeft;
+    if (d->m_Params.m_hIcon != nullptr) {
+        ICONINFO ii;
+        ::GetIconInfo(d->m_Params.m_hIcon, &ii);                             // IAT GetIconInfo
+        BITMAP bmp;
+        ::GetObjectW(ii.hbmColor, sizeof(BITMAP), &bmp);
+        ::DeleteObject(ii.hbmColor);
+        ::DeleteObject(ii.hbmMask);
+        int cx = bmp.bmWidth;
+        int cy = bmp.bmHeight;
+        if (dblScale > 1.0) {
+            cx = static_cast<int>(static_cast<double>(cx) * dblScale + 0.5);
+            cy = static_cast<int>(static_cast<double>(cy) * dblScale + 0.5);
+        }
+        RECT rectIcon = { nMargin, nMargin, nMargin + cx, nMargin + cy };
+        cxIcon = nMargin + cx;
+        impl__Create_CStatic__UEAAHPEB_WKAEBUtagRECT__PEAVCWnd__I_Z(
+            reinterpret_cast<CStatic*>(d->m_wndIcon), L"", 0x40000083, &rectIcon,
+            static_cast<CWnd*>(pThis), 0xffff);
+        ::SendMessageW(HwndOf(d->m_wndIcon), STM_SETICON,
+                       reinterpret_cast<WPARAM>(d->m_Params.m_hIcon), 0);
+        cyIcon = cy + 2 * nMargin;
+        xLeft = cxIcon + nMargin;
+        xText = xLeft;
+    } else {
+        xLeft = nMargin;
+    }
+
+    if (!strText.IsEmpty()) {
+        RECT rect = { xLeft, nMargin, xLeft + cxMax, nMargin + sizeText.cy };
+        impl__Create_CStatic__UEAAHPEB_WKAEBUtagRECT__PEAVCWnd__I_Z(
+            reinterpret_cast<CStatic*>(d->m_wndText), strText.GetString(), WS_CHILD | WS_VISIBLE,
+            &rect, static_cast<CWnd*>(pThis), 0xffff);
+        GdEnsureInitialized();
+        HGDIOBJ hFont = reinterpret_cast<CGdiObject*>(impl__afxGlobalData__3UAFX_GLOBAL_DATA__A + kGdFontRegular)->m_hObject;
+        ::SendMessageW(HwndOf(d->m_wndText), WM_SETFONT, reinterpret_cast<WPARAM>(hFont), TRUE);
+        yCur = rect.bottom + nMargin;
+    }
+
+    if (!strURL.IsEmpty()) {
+        RECT rect = { xText, yCur, xText + cxMax, yCur + sizeURL.cy };
+        impl__Create_CButton__UEAAHPEB_WKAEBUtagRECT__PEAVCWnd__I_Z(
+            reinterpret_cast<CButton*>(d->m_btnURL), strURL.GetString(), WS_CHILD | WS_VISIBLE,
+            &rect, static_cast<CWnd*>(pThis), d->m_Params.m_nURLCmdID);
+        const unsigned long long one = 1;                                    // 0x3c56f: 8-byte store
+        std::memcpy(d->m_btnURL + 0xb20, &one, sizeof one);                  // m_bMultilineText (+0xb24 = 0)
+        const int bTrue = 1, bFalse = 0;
+        std::memcpy(d->m_btnURL + 0xb28, &bTrue, sizeof bTrue);              // m_bDefaultClickProcess
+        std::memcpy(d->m_btnURL + 0xfc, &bFalse, sizeof bFalse);             // CMFCButton::m_bDrawFocus
+        yCur = rect.bottom + nMargin;
+    }
+
+    d->m_sizeDlg.cx = cxMax + 2 * nMargin + cxIcon;                          // 0x3c597
+    d->m_sizeDlg.cy = yCur > cyIcon ? yCur : cyIcon;                         // 0x3c5a6
+    return TRUE;
 }
 
 // Retail RVA 0x3b580, transcribed:

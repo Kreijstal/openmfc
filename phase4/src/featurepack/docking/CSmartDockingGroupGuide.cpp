@@ -24,8 +24,36 @@
 // four bodies is therefore complete as written.
 
 #include "detail/ManualSmallStubImplementationsSupport.h"
+#include "featurepack/docking/SmartDockingThemeSupport.h"
 
 #include <cstddef>
+#include <new>
+
+// featurepack/docking/CSmartDockingStandaloneGuide.cpp -- the base class.
+extern "C" void* MS_ABI impl___0CSmartDockingStandaloneGuide__QEAA_XZ(void* pThis);
+extern "C" void MS_ABI impl___1CSmartDockingStandaloneGuide__UEAA_XZ(void* pThis);
+extern "C" void MS_ABI impl__InitImages_CSmartDockingStandaloneGuide__MEAAXAEAVCSmartDockingInfo___Z(
+    void* pThis, void* params);
+// featurepack/docking/RuntimeClasses.cpp -- vftable slot 0.
+extern "C" CRuntimeClass* MS_ABI impl__GetRuntimeClass_CSmartDockingStandaloneGuide__UEBAPEAUCRuntimeClass__XZ(const void*);
+// core/gdi/*.cpp
+extern "C" int MS_ABI impl__Attach_CGdiObject__QEAAHPEAX_Z(CGdiObject* pThis, HGDIOBJ hObject);
+extern "C" CPen* MS_ABI impl___0CPen__QEAA_HHK_Z(CPen* pThis, int nPenStyle, int nWidth, unsigned long crColor);
+extern "C" CPen* MS_ABI impl__SelectObject_CDC__QEAAPEAVCPen__PEAV2__Z(CDC* pThis, CPen* pPen);
+extern "C" CPoint MS_ABI impl__MoveTo_CDC__QEAA_AVCPoint__HH_Z(CDC* pThis, int x, int y);
+extern "C" int MS_ABI impl__LineTo_CDC__QEAAHHH_Z(CDC* pThis, int x, int y);
+// featurepack/toolbar/CMFCToolBarImages.cpp (declared per the mangled names).
+extern "C" HRGN MS_ABI impl__CreateRegionFromImage_CMFCToolBarImages__SAPEAUHRGN____PEAUHBITMAP____K_Z(
+    HBITMAP hBitmap, unsigned long clrTransparent);
+extern "C" int MS_ABI impl__DrawEx_CMFCToolBarImages__QEAAHPEAVCDC__VCRect__HW4ImageAlignHorz_1_W4ImageAlignVert_1_1E_Z(
+    CMFCToolBarImages* pThis, CDC* pDC, CRect rect, int iImageIndex,
+    int horzAlign, int vertAlign, CRect rectSrc, unsigned char alphaSrc);
+extern "C" int MS_ABI impl__PrepareDrawImage_CMFCToolBarImages__QEAAHAEAUtagAFXDrawState__VCSize__H_Z(
+    CMFCToolBarImages* pThis, void* pDS, long long sizeImageDest, int bFadeInactive);
+extern "C" int MS_ABI impl__Draw_CMFCToolBarImages__QEAAHPEAVCDC__HHHHHHHHE_Z(
+    CMFCToolBarImages* pThis, CDC* pDC, int x, int y, int iImage, int bHilite, int bDisabled,
+    int bIndeterminate, int bShadow, int bInactive, unsigned char alphaSrc);
+extern "C" void MS_ABI impl__EndDrawImage_CMFCToolBarImages__QEAAXAEAUtagAFXDrawState___Z(CMFCToolBarImages* pThis, void* pDS);
 
 // core/gdi/CGdiObject.cpp -- used on the embedded m_Rgn by DestroyImages.
 extern "C" int MS_ABI impl__DeleteObject_CGdiObject__QEAAHXZ(CGdiObject* pThis);
@@ -127,23 +155,118 @@ inline HWND CentralWndHwnd(const SdGroupGuideLayout* g) {
 
 } // namespace
 
+// The class vftable (retail VA 0x18030f670, mfc140u), slot for slot:
+//   0 CSmartDockingStandaloneGuide::GetRuntimeClass (0x12ee40; the class is not DYNAMIC)
+//   1 scalar deleting dtor (0x12fd00)   2..4 Serialize / AssertValid / Dump (0x27d0)
+//   5 Create(SDMarkerPlace, CWnd*)  6 Destroy  7 Show  8 AdjustPos   (all 0x27d0, empty)
+//   9 Highlight (0x12fda0)  10 IsPtIn (0x12fe00)
+//   11 CSmartDockingStandaloneGuide::InitImages (0x12f540, inherited)
+//   12 Create(SDMarkerPlace, CSmartDockingGroupGuidesManager*) (0x12fe50)
+//   13 DestroyImages (0x130010)  14 Draw (0x130020)
+extern "C" void* MS_ABI impl___0CSmartDockingGroupGuide__QEAA_XZ(void* pThis);
+extern "C" void MS_ABI impl___1CSmartDockingGroupGuide__UEAA_XZ(void* pThis);
+extern "C" void MS_ABI impl__AdjustPos_CSmartDockingGroupGuide__UEAAXVCRect___Z(void* pThis, const RECT* prcHost);
+extern "C" void MS_ABI impl__Create_CSmartDockingGroupGuide__MEAAXW4SDMarkerPlace_CSmartDockingStandaloneGuide__PEAVCSmartDockingGroupGuidesManager___Z(
+    void* pThis, int nSideNo, void* pCentralGroup);
+extern "C" void MS_ABI impl__Create_CSmartDockingGroupGuide__UEAAXW4SDMarkerPlace_CSmartDockingStandaloneGuide__PEAVCWnd___Z(
+    void* pThis, int nSideNo, CWnd* pwndOwner);
+extern "C" void MS_ABI impl__Destroy_CSmartDockingGroupGuide__UEAAXXZ(void* pThis);
+extern "C" void MS_ABI impl__DestroyImages_CSmartDockingGroupGuide__MEAAXXZ(void* pThis);
+extern "C" void MS_ABI impl__Draw_CSmartDockingGroupGuide__MEAAXAEAVCDC__H_Z(void* pThis, CDC* pDC, int bAlpha);
+extern "C" void MS_ABI impl__Highlight_CSmartDockingGroupGuide__UEAAXH_Z(void* pThis, int bHiLite);
+extern "C" int MS_ABI impl__IsPtIn_CSmartDockingGroupGuide__UEBAHVCPoint___Z(const void* pThis, long long point);
+extern "C" void MS_ABI impl__Show_CSmartDockingGroupGuide__UEAAXH_Z(void* pThis, int bShow);
+
+namespace {
+
+// Slot 1, retail 0x12fd00 (mfc140u):
+//     this->~CSmartDockingGroupGuide();
+//     if (flags & 1) { if (flags & 4) operator delete(this, 0x4a8); else free(this); }
+//     return this;
+void* MS_ABI SdGroupGuideScalarDeletingDtor(void* pThis, unsigned int flags) {
+    impl___1CSmartDockingGroupGuide__UEAA_XZ(pThis);
+    if ((flags & 1) != 0) {
+        ::operator delete(pThis);
+    }
+    return pThis;
+}
+// Slots 2..4: CObject::Serialize / AssertValid / Dump, the bare `ret` at 0x27d0.
+void MS_ABI SdGroupGuideNoOp(void*, void*) {}
+
+using VSlot = void*;
+VSlot const g_SdGroupGuideVtbl[15] = {
+    reinterpret_cast<VSlot>(&impl__GetRuntimeClass_CSmartDockingStandaloneGuide__UEBAPEAUCRuntimeClass__XZ),
+    reinterpret_cast<VSlot>(&SdGroupGuideScalarDeletingDtor),
+    reinterpret_cast<VSlot>(&SdGroupGuideNoOp),
+    reinterpret_cast<VSlot>(&SdGroupGuideNoOp),
+    reinterpret_cast<VSlot>(&SdGroupGuideNoOp),
+    reinterpret_cast<VSlot>(&impl__Create_CSmartDockingGroupGuide__UEAAXW4SDMarkerPlace_CSmartDockingStandaloneGuide__PEAVCWnd___Z),
+    reinterpret_cast<VSlot>(&impl__Destroy_CSmartDockingGroupGuide__UEAAXXZ),
+    reinterpret_cast<VSlot>(&impl__Show_CSmartDockingGroupGuide__UEAAXH_Z),
+    reinterpret_cast<VSlot>(&impl__AdjustPos_CSmartDockingGroupGuide__UEAAXVCRect___Z),
+    reinterpret_cast<VSlot>(&impl__Highlight_CSmartDockingGroupGuide__UEAAXH_Z),
+    reinterpret_cast<VSlot>(&impl__IsPtIn_CSmartDockingGroupGuide__UEBAHVCPoint___Z),
+    reinterpret_cast<VSlot>(&impl__InitImages_CSmartDockingStandaloneGuide__MEAAXAEAVCSmartDockingInfo___Z),
+    reinterpret_cast<VSlot>(&impl__Create_CSmartDockingGroupGuide__MEAAXW4SDMarkerPlace_CSmartDockingStandaloneGuide__PEAVCSmartDockingGroupGuidesManager___Z),
+    reinterpret_cast<VSlot>(&impl__DestroyImages_CSmartDockingGroupGuide__MEAAXXZ),
+    reinterpret_cast<VSlot>(&impl__Draw_CSmartDockingGroupGuide__MEAAXAEAVCDC__H_Z),
+};
+
+// this->InitImages(params) through the object's own vftable, slot 11 (+0x58).
+inline void VInitImages(void* pThis, void* params) {
+    using PFN = void (MS_ABI*)(void*, void*);
+    void* const* vtbl = *static_cast<void* const* const*>(pThis);
+    reinterpret_cast<PFN>(vtbl[11])(pThis, params);
+}
+
+inline CPen* PenFrame(SdGroupGuideLayout* g) { return reinterpret_cast<CPen*>(&g->m_penFrame_vfptr); }
+inline CPen* PenHighlight(SdGroupGuideLayout* g) { return reinterpret_cast<CPen*>(&g->m_penHighlight_vfptr); }
+inline CMFCToolBarImages* Img(unsigned char* img) { return reinterpret_cast<CMFCToolBarImages*>(img); }
+// CMFCToolBarImages members read by offset (afxmfc.h harvested layout; protected there).
+constexpr std::size_t kImgSizeImage = 0x68;   // m_sizeImage
+constexpr std::size_t kImgImageWell = 0xa0;   // m_hbmImageWell
+inline SIZE ImgSize(const unsigned char* img) { return *reinterpret_cast<const SIZE*>(img + kImgSizeImage); }
+inline HBITMAP ImgWell(const unsigned char* img) { return *reinterpret_cast<HBITMAP const*>(img + kImgImageWell); }
+static_assert(sizeof(CPen) == 0x10, "CPen = vfptr + m_hObject");
+static_assert(sizeof(CMFCToolBarImages) == 0x198, "CMFCToolBarImages retail size");
+
+} // namespace
+
 // Symbol: ??0CSmartDockingGroupGuide@@QEAA@XZ
+// Transcribed from retail RVA 0x12fc90 (mfc140u):
+//     CSmartDockingStandaloneGuide::CSmartDockingStandaloneGuide();   // 0x12efc0
+//     m_clrFrame = (COLORREF)-1;
+//     vfptr = &CSmartDockingGroupGuide::`vftable';                    // 0x18030f670
+//     m_pCentralGroup = NULL;
+//     m_penFrame, m_penHighlight: CPen vftable (0x1802e0d70), m_hObject = NULL   // inline CPen()
+//     m_bVisible = TRUE;
+// m_nOffsetX / m_nOffsetY are left unwritten, as in retail.
 extern "C" void* MS_ABI impl___0CSmartDockingGroupGuide__QEAA_XZ(void* pThis) {
+    SdGroupGuideLayout* g = Guide(pThis);
+    impl___0CSmartDockingStandaloneGuide__QEAA_XZ(pThis);
+    g->m_clrFrame = 0xFFFFFFFFu;
+    g->vfptr = const_cast<VSlot*>(g_SdGroupGuideVtbl);
+    g->m_pCentralGroup = nullptr;
+    new (PenFrame(g)) CPen();
+    new (PenHighlight(g)) CPen();
+    g->m_bVisible = TRUE;
     return pThis;
 }
 // Symbol: ??1CSmartDockingGroupGuide@@UEAA@XZ
-// STUB.  Retail (RVA 0x12fd50 mfc140u) re-installs the class vftable (mfc140u
-// VA 0x18030f670), destroys m_penHighlight (+0x488) and then m_penFrame (+0x478)
-// -- each by storing the CPen vftable and calling the unexported ~CGdiObject at
-// RVA 0x1c6f0 (mfc140u), which installs the CGdiObject vftable and calls
-// CGdiObject::DeleteObject -- and tail-jumps to ??1CSmartDockingStandaloneGuide
-// (RVA 0x12f090 mfc140u).  Not reproduced: the constructor above is still a stub
-// that constructs none of those members, and ??1CSmartDockingStandaloneGuide is
-// itself a stub for the same reason, so running the member destructors here
-// would act on uninitialised memory.
-extern "C" void* MS_ABI impl___1CSmartDockingGroupGuide__UEAA_XZ(void* pThis) {
-    (void)pThis;
-    return nullptr;
+// Transcribed from retail RVA 0x12fd50 (mfc140u):
+//     vfptr = &CSmartDockingGroupGuide::`vftable';
+//     m_penHighlight.~CPen();  m_penFrame.~CPen();   // CPen vftable store + ~CGdiObject (0x1c6f0: DeleteObject)
+//     CSmartDockingStandaloneGuide::~CSmartDockingStandaloneGuide();   // tail jump 0x12f090
+// CGdiObject::DeleteObject runs through its thunk first, so OpenMFC's ~CPen then
+// finds a NULL handle.  (The previous stub's signature returned a pointer.)
+extern "C" void MS_ABI impl___1CSmartDockingGroupGuide__UEAA_XZ(void* pThis) {
+    SdGroupGuideLayout* g = Guide(pThis);
+    g->vfptr = const_cast<VSlot*>(g_SdGroupGuideVtbl);
+    impl__DeleteObject_CGdiObject__QEAAHXZ(PenHighlight(g));
+    PenHighlight(g)->~CPen();
+    impl__DeleteObject_CGdiObject__QEAAHXZ(PenFrame(g));
+    PenFrame(g)->~CPen();
+    impl___1CSmartDockingStandaloneGuide__UEAA_XZ(pThis);
 }
 
 // Symbol: ?AdjustPos@CSmartDockingGroupGuide@@UEAAXVCRect@@@Z
@@ -157,41 +280,72 @@ extern "C" void MS_ABI impl__AdjustPos_CSmartDockingGroupGuide__UEAAXVCRect___Z(
 }
 
 // Symbol: ?Create@CSmartDockingGroupGuide@@MEAAXW4SDMarkerPlace@CSmartDockingStandaloneGuide@@PEAVCSmartDockingGroupGuidesManager@@@Z
-// STUB.  Retail (RVA 0x12fe50 mfc140u):
-//   * m_nSideNo = nSideNo; m_pCentralGroup = pCentralGroup;
-//   * InitImages(CDockingManager::m_SDParams) through this vftable +0x58
-//     (slot 11), passing mfc140u VA 0x1803c15b0;
-//   * if m_bIsDefaultImage: switch on the unexported Theme() helper (RVA
-//     0x12ee88 mfc140u; described at CSmartDockingStandaloneGuide::Create):
-//     Theme()==1 writes 0x58 to the two ints at mfc140u VA 0x1803c15b8 /
-//     0x1803c15bc and 9 to 0x1803c15c0; Theme()==2 writes 0x6e / 0x6e / 5;
-//     other values write nothing (these are m_SDParams + 0x8 / +0xc / +0x10);
-//   * calls the unexported CMFCVisualManager singleton getter (RVA 0x9774
-//     mfc140u) and its vftable +0x3b0 (slot 118) with (&local, &m_clrFrame):
-//     in the CMFCVisualManager vftable (mfc140u VA 0x18031c128, installed by
-//     ??0CMFCVisualManager@@QEAA@H@Z, RVA 0x184030 mfc140u) slot 118 is
-//     GetSmartDockingBaseGuideColors(COLORREF& clrBaseGroupBackground,
-//     COLORREF& clrBaseGroupBorder) (RVA 0x18b080 mfc140u), so m_clrFrame
-//     receives the base-group BORDER colour and the local is discarded;
-//   * m_penFrame.Attach(::CreatePen(PS_SOLID /*0*/, 1, m_clrFrame));
-//     m_penHighlight.Attach(::CreatePen(PS_SOLID, 1, RGB(0x41,0x70,0xca)));
-//   * computes m_nOffsetX / m_nOffsetY from m_SDParams.m_sizeTotal (W, H at
-//     m_SDParams + 0x8 / +0xc; see detail/CSmartDockingInfoSupport.h) and the
-//     8-byte image size (w, h) at this+0x178 (m_Image + 0x68), per side:
-//     sdCLEFT (4): X = 0, Y = (H - h)/2; sdCRIGHT (5): X = W - w, Y = (H - h)/2;
-//     sdCTOP (6): X = (W - w)/2, Y = 0; sdCBOTTOM (7): X = (W - w)/2, Y = H - h;
-//     sdCMIDDLE (8): X = (W - w)/2, Y = (H - h)/2; other sides leave both;
-//     (the halvings are signed cltd/sub/sar divisions by 2);
-//   * m_Rgn.Attach(CMFCToolBarImages::CreateRegionFromImage(m_Image.m_hbmImageWell
-//     (this+0x1b0), the COLORREF at mfc140u VA 0x1803c15c4 = m_SDParams + 0x14));
-//   * ::OffsetRgn(m_Rgn.m_hObject, m_nOffsetX, m_nOffsetY).
-// Not reproduced: OpenMFC's exported CDockingManager::m_SDParams is an 8-byte
-// placeholder, not a CSmartDockingInfo (see CDockingManager.cpp); Theme() needs
-// the unexported m_SDTheme; and OpenMFC has no vftable for this class to
-// dispatch InitImages through.
+// Transcribed from retail RVA 0x12fe50 (mfc140u):
+//     m_nSideNo = nSideNo;  m_pCentralGroup = pCentralGroup;
+//     InitImages(CDockingManager::m_SDParams);                    // vftable +0x58
+//     if (m_bIsDefaultImage) switch (Theme()) {                    // 0x12ee88
+//         case 1: m_SDParams.m_sizeTotal = CSize(0x58, 0x58); m_SDParams.m_nCentralGroupOffset = 9; break;
+//         case 2: m_SDParams.m_sizeTotal = CSize(0x6e, 0x6e); m_SDParams.m_nCentralGroupOffset = 5; break;
+//     }
+//     COLORREF clrBaseGroupBackground;                             // discarded
+//     CMFCVisualManager::GetInstance()->GetSmartDockingBaseGuideColors(
+//         clrBaseGroupBackground, m_clrFrame);                     // 0x9774, vslot 118 (+0x3b0)
+//     m_penFrame.Attach(::CreatePen(PS_SOLID, 1, m_clrFrame));
+//     m_penHighlight.Attach(::CreatePen(PS_SOLID, 1, RGB(0x41, 0x70, 0xca)));
+//     CSize sizeTotal = m_SDParams.m_sizeTotal, sizeImage = m_Image.GetImageSize();
+//     switch (m_nSideNo) {
+//     case sdCLEFT:   m_nOffsetX = 0;                         m_nOffsetY = (H - h) / 2; break;
+//     case sdCRIGHT:  m_nOffsetX = W - w;                     m_nOffsetY = (H - h) / 2; break;
+//     case sdCTOP:    m_nOffsetX = (W - w) / 2;               m_nOffsetY = 0;           break;
+//     case sdCBOTTOM: m_nOffsetX = (W - w) / 2;               m_nOffsetY = H - h;       break;
+//     case sdCMIDDLE: m_nOffsetX = (W - w) / 2;               m_nOffsetY = (H - h) / 2; break;
+//     }
+//     m_Rgn.Attach(CMFCToolBarImages::CreateRegionFromImage(
+//         m_Image.m_hbmImageWell, m_SDParams.m_clrTransparent));  // 0x171170, 0x2a3ed0
+//     ::OffsetRgn(m_Rgn, m_nOffsetX, m_nOffsetY);
+// (The halvings are signed cltd/sub/sar divisions, i.e. C's `/ 2`.)  Theme() is
+// SdTheme() and the visual-manager call SdGetBaseGuideColors()
+// (SmartDockingThemeSupport.h).
 extern "C" void MS_ABI impl__Create_CSmartDockingGroupGuide__MEAAXW4SDMarkerPlace_CSmartDockingStandaloneGuide__PEAVCSmartDockingGroupGuidesManager___Z(
     void* pThis, int nSideNo, void* pCentralGroup) {
-    (void)pThis; (void)nSideNo; (void)pCentralGroup;
+    SdGroupGuideLayout* g = Guide(pThis);
+    S_Csmartdockinginfo& params = SdParams();
+    g->m_nSideNo = nSideNo;
+    g->m_pCentralGroup = pCentralGroup;
+    VInitImages(pThis, &params);
+    if (g->m_bIsDefaultImage != 0) {
+        const int theme = SdTheme();
+        if (theme == 1) {
+            params.m_nCentralGroupOffset = 9;
+            params.cx = 0x58;
+            params.cy = 0x58;
+        } else if (theme == 2) {
+            params.m_nCentralGroupOffset = 5;
+            params.cx = 0x6e;
+            params.cy = 0x6e;
+        }
+    }
+    unsigned long clrBaseGroupBackground = 0;   // discarded, as in retail
+    unsigned long clrFrame = g->m_clrFrame;
+    SdGetBaseGuideColors(clrBaseGroupBackground, clrFrame);
+    g->m_clrFrame = clrFrame;
+    impl__Attach_CGdiObject__QEAAHPEAX_Z(PenFrame(g), ::CreatePen(PS_SOLID, 1, g->m_clrFrame));
+    impl__Attach_CGdiObject__QEAAHPEAX_Z(PenHighlight(g), ::CreatePen(PS_SOLID, 1, 0xca7041));
+    const int W = params.cx;
+    const int H = params.cy;
+    const SIZE sizeImage = ImgSize(g->m_Image);
+    switch (g->m_nSideNo) {
+    case 4: g->m_nOffsetX = 0;                      g->m_nOffsetY = (H - sizeImage.cy) / 2; break;
+    case 5: g->m_nOffsetX = W - sizeImage.cx;       g->m_nOffsetY = (H - sizeImage.cy) / 2; break;
+    case 6: g->m_nOffsetX = (W - sizeImage.cx) / 2; g->m_nOffsetY = 0;                      break;
+    case 7: g->m_nOffsetX = (W - sizeImage.cx) / 2; g->m_nOffsetY = H - sizeImage.cy;       break;
+    case 8: g->m_nOffsetX = (W - sizeImage.cx) / 2; g->m_nOffsetY = (H - sizeImage.cy) / 2; break;
+    default: break;
+    }
+    HRGN hRgn = impl__CreateRegionFromImage_CMFCToolBarImages__SAPEAUHRGN____PEAUHBITMAP____K_Z(
+        ImgWell(g->m_Image), params.m_clrTransparent);
+    impl__Attach_CGdiObject__QEAAHPEAX_Z(reinterpret_cast<CGdiObject*>(&g->m_Rgn_vfptr), hRgn);
+    ::OffsetRgn(g->m_Rgn_hObject, g->m_nOffsetX, g->m_nOffsetY);
 }
 
 // Symbol: ?Create@CSmartDockingGroupGuide@@UEAAXW4SDMarkerPlace@CSmartDockingStandaloneGuide@@PEAVCWnd@@@Z
@@ -222,34 +376,124 @@ extern "C" void MS_ABI impl__DestroyImages_CSmartDockingGroupGuide__MEAAXXZ(void
 }
 
 // Symbol: ?Draw@CSmartDockingGroupGuide@@MEAAXAEAVCDC@@H@Z
-// STUB.  Retail (RVA 0x130020 mfc140u) picks the image to draw (m_ImageHot at
-// +0x2a8 when m_bHiLited and m_ImageHot.m_hbmImageWell (+0x348) is non-NULL,
-// else m_Image at +0x110; an "inactive" flag is set when neither m_bHiLited,
-// m_bIsDefaultImage nor m_ImageHot's bitmap is set).  When bAlpha && !m_bHiLited
-// it calls CMFCToolBarImages::DrawEx (RVA 0x16d0b0 mfc140u) with the rectangle
-// (m_nOffsetX, m_nOffsetY, m_nOffsetX + w, m_nOffsetY + h) -- w/h from the image
-// at +0x68 -- and a final byte argument of 0xc0, and returns.  Otherwise it calls
-// PrepareDrawImage(ds, CSize(0,0), inactive) (RVA 0x16c060), Draw(pDC, m_nOffsetX,
-// m_nOffsetY, 0, 0, 0, 0, 0, inactive, 0xff) (RVA 0x16c6d0; the flag goes to the
-// 9th parameter, bInactive -- NOT bDisabled) and EndDrawImage (RVA 0x16c270), all
-// mfc140u,
-// and then, only when m_bIsDefaultImage and Theme() != 2, ::GetRgnBox(m_Rgn),
-// CDC::SelectObject(m_bHiLited ? &m_penHighlight : &m_penFrame) (RVA 0x2a2730
-// mfc140u), and for sdCLEFT..sdCBOTTOM draws a three-segment frame with one end
-// inset by 7 pixels (CDC::MoveTo / LineTo, RVAs 0x2a30c0 / 0x2a3120 mfc140u)
-// followed by the unexported helper at RVA 0x12eec4 (mfc140u) with (pDC, &rect,
-// bVert): bVert is 1 for sdCTOP and sdCBOTTOM, 0 for sdCLEFT and sdCRIGHT (both
-// the 6 and 7 paths reach the `mov $0x1,%r8d` at 0x13021d); sdCMIDDLE draws no
-// frame and skips the helper; finally the old pen is re-selected.
-// The helper (disassembled): ::InflateRect(&rect, -1, -1); then for i = 0, 1 it
-// constructs CPen(PS_SOLID, 1, i ? RGB(0xce,0xce,0xce) : RGB(0xc6,0xc6,0xc6)),
-// selects it, and draws MoveTo(left+i, top)/LineTo(left+i, bottom) when bVert,
-// else MoveTo(left, top+i)/LineTo(right, top+i), then re-selects the old pen.
-// Not reproduced: Theme() needs the unexported m_SDTheme and the real
-// CDockingManager::m_SDParams (see Create).
+// Transcribed from retail RVA 0x130020 (mfc140u):
+//     BOOL bInactive = !m_bHiLited && !m_bIsDefaultImage && m_ImageHot.m_hbmImageWell == NULL;
+//     CMFCToolBarImages* pImage = (m_bHiLited && m_ImageHot.m_hbmImageWell != NULL)
+//                                 ? &m_ImageHot : &m_Image;
+//     if (bAlpha && !m_bHiLited) {
+//         CSize size = pImage->GetImageSize();                    // +0x68
+//         pImage->DrawEx(&dc, CRect(m_nOffsetX, m_nOffsetY, m_nOffsetX + size.cx,
+//                        m_nOffsetY + size.cy), 0, ImageAlignHorzLeft, ImageAlignVertTop,
+//                        CRect(0, 0, 0, 0), 0xc0);               // 0x16d0b0
+//         return;
+//     }
+//     CAfxDrawState ds;
+//     pImage->PrepareDrawImage(ds, CSize(0, 0), bInactive);      // 0x16c060
+//     pImage->Draw(&dc, m_nOffsetX, m_nOffsetY, 0, FALSE, FALSE, FALSE, FALSE,
+//                  bInactive, 0xff);                             // 0x16c6d0
+//     pImage->EndDrawImage(ds);                                  // 0x16c270
+//     if (!m_bIsDefaultImage || Theme() == 2) return;            // 0x12ee88
+//     CRect rect(0, 0, 0, 0);  ::GetRgnBox(m_Rgn, &rect);
+//     CPen* pOld = dc.SelectObject(m_bHiLited ? &m_penHighlight : &m_penFrame);   // 0x2a2730
+//     switch (m_nSideNo) {
+//     case sdCLEFT:   rect.right -= 7;  MoveTo(right, top);  LineTo(left, top);
+//                     LineTo(left, bottom);  LineTo(right, bottom);  DrawGripLines(rect, FALSE); break;
+//     case sdCRIGHT:  rect.left += 7;   MoveTo(left, top);  LineTo(right-1, top);
+//                     LineTo(right-1, bottom);  LineTo(left, bottom);  DrawGripLines(rect, FALSE); break;
+//     case sdCTOP:    rect.bottom -= 7; MoveTo(left, bottom);  LineTo(left, top);
+//                     LineTo(right, top);  LineTo(right, bottom);  DrawGripLines(rect, TRUE); break;
+//     case sdCBOTTOM: rect.top += 7;    MoveTo(left, top);  LineTo(left, bottom-1);
+//                     LineTo(right, bottom-1);  LineTo(right, top);  DrawGripLines(rect, TRUE); break;
+//     }
+//     dc.SelectObject(pOld);
+// DrawGripLines is the unexported helper at RVA 0x12eec4 (mfc140u), transcribed in
+// CSmartDockingStandaloneGuideWnd.cpp's OnPaint comment; it receives the adjusted
+// rect by value.  Theme() is SdTheme() (SmartDockingThemeSupport.h).
+namespace {
+void SdGroupDrawGripLines(CDC* pDC, RECT rect, BOOL bIsVert) {   // RVA 0x12eec4 (mfc140u)
+    ::InflateRect(&rect, -1, -1);
+    const COLORREF clr[2] = {0xc6c6c6, 0xcecece};
+    for (int i = 0; i < 2; ++i) {
+        alignas(void*) unsigned char penStorage[sizeof(CPen)] = {};
+        CPen* pPen = reinterpret_cast<CPen*>(penStorage);
+        impl___0CPen__QEAA_HHK_Z(pPen, PS_SOLID, 1, clr[i]);
+        CPen* pOld = impl__SelectObject_CDC__QEAAPEAVCPen__PEAV2__Z(pDC, pPen);
+        if (bIsVert) {
+            impl__MoveTo_CDC__QEAA_AVCPoint__HH_Z(pDC, rect.left + i, rect.top);
+            impl__LineTo_CDC__QEAAHHH_Z(pDC, rect.left + i, rect.bottom);
+        } else {
+            impl__MoveTo_CDC__QEAA_AVCPoint__HH_Z(pDC, rect.left, rect.top + i);
+            impl__LineTo_CDC__QEAAHHH_Z(pDC, rect.right, rect.top + i);
+        }
+        impl__SelectObject_CDC__QEAAPEAVCPen__PEAV2__Z(pDC, pOld);
+        impl__DeleteObject_CGdiObject__QEAAHXZ(pPen);
+    }
+}
+} // namespace
 extern "C" void MS_ABI impl__Draw_CSmartDockingGroupGuide__MEAAXAEAVCDC__H_Z(
     void* pThis, CDC* pDC, int bAlpha) {
-    (void)pThis; (void)pDC; (void)bAlpha;
+    SdGroupGuideLayout* g = Guide(pThis);
+    const BOOL bInactive = (g->m_bHiLited == 0 && g->m_bIsDefaultImage == 0 &&
+                            ImgWell(g->m_ImageHot) == nullptr) ? TRUE : FALSE;
+    unsigned char* pImage = (g->m_bHiLited != 0 && ImgWell(g->m_ImageHot) != nullptr)
+                            ? g->m_ImageHot : g->m_Image;
+    if (bAlpha != 0 && g->m_bHiLited == 0) {
+        const SIZE size = ImgSize(pImage);
+        CRect rectDst(g->m_nOffsetX, g->m_nOffsetY, g->m_nOffsetX + size.cx, g->m_nOffsetY + size.cy);
+        CRect rectSrc(0, 0, 0, 0);
+        impl__DrawEx_CMFCToolBarImages__QEAAHPEAVCDC__VCRect__HW4ImageAlignHorz_1_W4ImageAlignVert_1_1E_Z(
+            Img(pImage), pDC, rectDst, 0, 0, 0, rectSrc, 0xc0);
+        return;
+    }
+    HBITMAP ds[3] = {nullptr, nullptr, nullptr};   // AFXDrawState
+    impl__PrepareDrawImage_CMFCToolBarImages__QEAAHAEAUtagAFXDrawState__VCSize__H_Z(Img(pImage), ds, 0, bInactive);
+    impl__Draw_CMFCToolBarImages__QEAAHPEAVCDC__HHHHHHHHE_Z(
+        Img(pImage), pDC, g->m_nOffsetX, g->m_nOffsetY, 0, FALSE, FALSE, FALSE, FALSE, bInactive, 0xff);
+    impl__EndDrawImage_CMFCToolBarImages__QEAAXAEAUtagAFXDrawState___Z(Img(pImage), ds);
+    if (g->m_bIsDefaultImage == 0 || SdTheme() == 2) {
+        return;
+    }
+    RECT rect = {0, 0, 0, 0};
+    ::GetRgnBox(g->m_Rgn_hObject, &rect);
+    CPen* pOld = impl__SelectObject_CDC__QEAAPEAVCPen__PEAV2__Z(
+        pDC, g->m_bHiLited != 0 ? PenHighlight(g) : PenFrame(g));
+    switch (g->m_nSideNo) {
+    case 4:
+        rect.right -= 7;
+        impl__MoveTo_CDC__QEAA_AVCPoint__HH_Z(pDC, rect.right, rect.top);
+        impl__LineTo_CDC__QEAAHHH_Z(pDC, rect.left, rect.top);
+        impl__LineTo_CDC__QEAAHHH_Z(pDC, rect.left, rect.bottom);
+        impl__LineTo_CDC__QEAAHHH_Z(pDC, rect.right, rect.bottom);
+        SdGroupDrawGripLines(pDC, rect, FALSE);
+        break;
+    case 5:
+        rect.left += 7;
+        impl__MoveTo_CDC__QEAA_AVCPoint__HH_Z(pDC, rect.left, rect.top);
+        impl__LineTo_CDC__QEAAHHH_Z(pDC, rect.right - 1, rect.top);
+        impl__LineTo_CDC__QEAAHHH_Z(pDC, rect.right - 1, rect.bottom);
+        impl__LineTo_CDC__QEAAHHH_Z(pDC, rect.left, rect.bottom);
+        SdGroupDrawGripLines(pDC, rect, FALSE);
+        break;
+    case 6:
+        rect.bottom -= 7;
+        impl__MoveTo_CDC__QEAA_AVCPoint__HH_Z(pDC, rect.left, rect.bottom);
+        impl__LineTo_CDC__QEAAHHH_Z(pDC, rect.left, rect.top);
+        impl__LineTo_CDC__QEAAHHH_Z(pDC, rect.right, rect.top);
+        impl__LineTo_CDC__QEAAHHH_Z(pDC, rect.right, rect.bottom);
+        SdGroupDrawGripLines(pDC, rect, TRUE);
+        break;
+    case 7:
+        rect.top += 7;
+        impl__MoveTo_CDC__QEAA_AVCPoint__HH_Z(pDC, rect.left, rect.top);
+        impl__LineTo_CDC__QEAAHHH_Z(pDC, rect.left, rect.bottom - 1);
+        impl__LineTo_CDC__QEAAHHH_Z(pDC, rect.right, rect.bottom - 1);
+        impl__LineTo_CDC__QEAAHHH_Z(pDC, rect.right, rect.top);
+        SdGroupDrawGripLines(pDC, rect, TRUE);
+        break;
+    default:
+        break;
+    }
+    impl__SelectObject_CDC__QEAAPEAVCPen__PEAV2__Z(pDC, pOld);
 }
 
 // Symbol: ?Highlight@CSmartDockingGroupGuide@@UEAAXH@Z

@@ -75,8 +75,11 @@ extern "C" void MS_ABI impl___1CPreviewViewEx__MEAA_XZ(void* pThis) {
     // offset +0x650 (slot 0xca), then conditionally call a helper for +0x1570.
     // It then calls CMFCToolBar::~CMFCToolBar on the subobject at +0x218 and
     // tail-jumps CPreviewView::~CPreviewView (entry RVA 0x280430, mfc140u).
-    // The counter and cleanup-target behavior are not modeled here; omitting
-    // those conditional steps would make a partial teardown unsafe.
+    // STUB: this file's ctor (retail 0xbff90: CPreviewView ctor, CMFCToolBar at
+    // +0x218, fields +0x1568..+0x1598) and the CPreviewView base ctor/dtor
+    // (core/view/CPreviewView.cpp) construct nothing, and OnCreate does not
+    // maintain the module counter (0x1803c3458) this decrements, so tearing
+    // down the +0x218 toolbar here would destroy an unconstructed object.
     (void)pThis;
 }
 // Symbol: ?CreateObject@CPreviewViewEx@@SAPEAVCObject@@XZ
@@ -123,8 +126,9 @@ extern "C" void MS_ABI impl__SetToolbarSize_CPreviewViewEx__IEAAXXZ(void* pThis)
     // CWnd::SetWindowPos. It updates the value reached through +0x178 at +0x14c;
     // when the computed dimensions differ from +0x1594/+0x1598, it stores them,
     // dispatches frame slot +0x300 (slot 0x60), and calls UpdateWindow.
-    // The toolbar virtual targets at +0x4d0 and +0x480 have no validated
-    // project dispatch wrappers here, so leave this stubbed rather than call
-    // those slots through an unverified local vtable.
+    // (mfc140u RVA 0xc07c0 has the same body.)
+    // STUB: the +0x218 toolbar is never constructed by this file's ctor (see the
+    // destructor), so its vtable slots +0x4d0 / +0x480
+    // cannot be dispatched.
     (void)pThis;
 }

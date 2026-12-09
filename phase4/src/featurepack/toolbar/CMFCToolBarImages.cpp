@@ -987,12 +987,74 @@ void CMFCToolBarImages::EndDrawImage(tagAFXDrawState& state) {
     ::LeaveCriticalSection(&dcs.cs);
 }
 
+extern "C" std::int32_t impl__m_bMultiThreaded_CMFCToolBarImages__2HA;   // toolbar/StaticData.cpp (0x3be384)
+extern "C" void MS_ABI impl__AfxThrowInvalidArgException__YAXXZ();       // detail/MfcExceptionsSupport.cpp
+extern "C" CGdiObject* MS_ABI impl__FromHandle_CGdiObject__SAPEAV1_PEAX_Z(HGDIOBJ hObject);
+extern "C" HGDIOBJ MS_ABI impl__Detach_CGdiObject__QEAAPEAXXZ(CGdiObject* pThis);
+extern "C" HDC MS_ABI impl__Detach_CDC__QEAAPEAUHDC____XZ(CDC* self);
+extern "C" BOOL MS_ABI impl__Attach_CDC__QEAAHPEAUHDC_____Z(CDC* self, HDC handle);
+extern "C" int MS_ABI impl__Attach_CGdiObject__QEAAHPEAX_Z(CGdiObject* pThis, HGDIOBJ hObject);
+
+#define TI_OFF_8(p, off)    (*reinterpret_cast<unsigned long long*>(reinterpret_cast<char*>(p) + (off)))
+#define TI_OFF_BOOL(p, off) (*reinterpret_cast<BOOL*>(reinterpret_cast<char*>(p) + (off)))
+#define TI_OFF_INT(p, off)  (*reinterpret_cast<int*>(reinterpret_cast<char*>(p) + (off)))
+#define TI_OFF_PTR(p, off)  (*reinterpret_cast<void**>(reinterpret_cast<char*>(p) + (off)))
+#define TI_OFF_ULONG(p, off)(*reinterpret_cast<unsigned long*>(reinterpret_cast<char*>(p) + (off)))
+// Retail (RVA 0x16c270, mfc140u), transcribed:
+//     if (m_bCreateMonoDC) {                                  // +0x44
+//         SelectObject(hDCMono, ds.hbmMonoOld);
+//         if (ds.hbmMono != NULL) { DeleteObject(ds.hbmMono); ds.hbmMono = NULL; }
+//     }
+//     SelectObject(hDCGlyphs, ds.hbmOldGlyphs);
+//     m_sizeImageDest = CSize(0, 0);  m_rectLastDraw.SetRectEmpty();   // +0x78, +0x80
+//     COLORREF clrTransparent = (m_nBitsPerPixel == 32) ? (COLORREF)-1 : m_clrTransparent;
+//     if (m_bStretch || clrTransparent != (COLORREF)-1) {     // +0x24
+//         ENSURE(m_pBmpOriginal != NULL);                     // +0xd0
+//         CGdiObject::FromHandle(::SelectObject(m_dcMem.m_hDC, m_pBmpOriginal->m_hObject));
+//         m_pBmpOriginal = NULL;
+//         ::DeleteObject(m_bmpMem.Detach());                  // +0xc0
+//         ::DeleteDC(m_dcMem.Detach());                       // +0x48
+//     }
+//     if (m_bMultiThreaded) LeaveCriticalSection(&g_cs);       // 0x3be384 / 0x3b2148
+// hDCGlyphs / hDCMono are the two image-module DCs (0x3c38a8 / 0x3c39b8, see
+// GlobalImageDCs()).
 // Symbol: ?EndDrawImage@CMFCToolBarImages@@QEAAXAEAUtagAFXDrawState@@@Z
 extern "C" void MS_ABI impl__EndDrawImage_CMFCToolBarImages__QEAAXAEAUtagAFXDrawState___Z(
-    CMFCToolBarImages* images, tagAFXDrawState* state)
+    CMFCToolBarImages* pThis, tagAFXDrawState* pState)
 {
-    if (images && state) images->EndDrawImage(*state);
+    ImageDCs& dcs = GlobalImageDCs();
+    if (TI_OFF_BOOL(pThis, 0x44)) {                 // m_bCreateMonoDC
+        ::SelectObject(dcs.hDCMono, pState->hbmMonoOld);
+        if (pState->hbmMono != nullptr) {
+            ::DeleteObject(pState->hbmMono);
+            pState->hbmMono = nullptr;
+        }
+    }
+    ::SelectObject(dcs.hDCGlyphs, pState->hbmOldGlyphs);
+
+    TI_OFF_8(pThis, 0x78) = 0;                      // m_sizeImageDest
+    std::memset(reinterpret_cast<char*>(pThis) + 0x80, 0, 16); // m_rectLastDraw
+
+    const BOOL bStretch = TI_OFF_BOOL(pThis, 0x24);
+    const int nBpp = TI_OFF_INT(pThis, 0x0C);
+    const unsigned long clrTransparent = (nBpp == 32) ? static_cast<unsigned long>(-1) : TI_OFF_ULONG(pThis, 0xD8);
+    if (bStretch || clrTransparent != static_cast<unsigned long>(-1)) {
+        CGdiObject* pBmpOriginal = static_cast<CGdiObject*>(TI_OFF_PTR(pThis, 0xD0));
+        if (pBmpOriginal == nullptr) impl__AfxThrowInvalidArgException__YAXXZ();
+        CDC* pDcMem = reinterpret_cast<CDC*>(reinterpret_cast<char*>(pThis) + 0x48);
+        CGdiObject* pBmpMem = reinterpret_cast<CGdiObject*>(reinterpret_cast<char*>(pThis) + 0xC0);
+        impl__FromHandle_CGdiObject__SAPEAV1_PEAX_Z(::SelectObject(pDcMem->m_hDC, pBmpOriginal->m_hObject));
+        TI_OFF_PTR(pThis, 0xD0) = nullptr;
+        ::DeleteObject(impl__Detach_CGdiObject__QEAAPEAXXZ(pBmpMem));
+        ::DeleteDC(impl__Detach_CDC__QEAAPEAUHDC____XZ(pDcMem));
+    }
+    if (impl__m_bMultiThreaded_CMFCToolBarImages__2HA) ::LeaveCriticalSection(&dcs.cs);
 }
+#undef TI_OFF_8
+#undef TI_OFF_BOOL
+#undef TI_OFF_INT
+#undef TI_OFF_PTR
+#undef TI_OFF_ULONG
 // Symbol: ?FillDitheredRect@CMFCToolBarImages@@SAXPEAVCDC@@AEBVCRect@@@Z
 extern "C" void MS_ABI impl__FillDitheredRect_CMFCToolBarImages__SAXPEAVCDC__AEBVCRect___Z(
     CDC* dc, const CRect* bounds)
@@ -1656,11 +1718,93 @@ BOOL CMFCToolBarImages::PrepareDrawImage(tagAFXDrawState& state, CSize size, BOO
     return TRUE;
 }
 
+// Retail (RVA 0x16c060, mfc140u), transcribed:
+//     if (m_hbmImageWell == NULL) return FALSE;                        // +0xa0
+//     if (m_bMultiThreaded) EnterCriticalSection(&g_cs);
+//     m_bStretch = FALSE;                                              // +0x24
+//     ENSURE(m_hbmImageWell != NULL && m_dcMem.GetSafeHdc() == NULL &&
+//            m_bmpMem.GetSafeHandle() == NULL && m_pBmpOriginal == NULL);   // +0x48, +0xc0, +0xd0
+//     ds.hbmOldGlyphs = ::SelectObject(hDCGlyphs, m_hbmImageWell);
+//     if (ds.hbmOldGlyphs == NULL) goto fail;
+//     if (m_bCreateMonoDC) {                                           // +0x44
+//         ds.hbmMono = ::CreateBitmap(m_sizeImage.cx + 2, m_sizeImage.cy + 2, 1, 1, NULL);
+//         ds.hbmMonoOld = ::SelectObject(hDCMono, ds.hbmMono);
+//         if (ds.hbmMono == NULL) goto fail;
+//         if (ds.hbmMonoOld == NULL) { ::DeleteObject(ds.hbmMono); ds.hbmMono = NULL; goto fail; }
+//     }
+//     m_sizeImageDest = (sizeImageDest.cx > 0 && sizeImageDest.cy > 0) ? sizeImageDest : m_sizeImage;   // +0x78, +0x68
+//     COLORREF clrTransparent = (m_nBitsPerPixel == 32) ? (COLORREF)-1 : m_clrTransparent;   // +0x0c, +0xd8
+//     if (m_sizeImageDest != m_sizeImage || clrTransparent != (COLORREF)-1) {
+//         CWindowDC dc(NULL);                                          // 0x2a3c20
+//         m_bStretch = (m_sizeImageDest != m_sizeImage);
+//         m_dcMem.Attach(::CreateCompatibleDC(NULL));                  // 0x2a2480
+//         m_bmpMem.Attach(::CreateCompatibleBitmap(dc.GetSafeHdc(), m_sizeImage.cx + 2, m_sizeImage.cy + 2));   // 0x2a3ed0
+//         m_pBmpOriginal = CGdiObject::FromHandle(::SelectObject(m_dcMem.GetSafeHdc(), m_bmpMem.GetSafeHandle()));   // 0x2a3ea0
+//         ENSURE(m_pBmpOriginal != NULL);
+//     }
+//     return TRUE;
+// fail:
+//     if (m_bMultiThreaded) LeaveCriticalSection(&g_cs);
+//     return FALSE;
+// bFadeInactive is never read.  The CWindowDC is the raw ::GetWindowDC(NULL) /
+// ::ReleaseDC pair here (no handle-map entry).  Parameters: CSize by value is
+// one 8-byte register (long long).
 // Symbol: ?PrepareDrawImage@CMFCToolBarImages@@QEAAHAEAUtagAFXDrawState@@VCSize@@H@Z
 extern "C" int MS_ABI impl__PrepareDrawImage_CMFCToolBarImages__QEAAHAEAUtagAFXDrawState__VCSize__H_Z(
-    CMFCToolBarImages* images, tagAFXDrawState* state, CSize size, BOOL fadeInactive)
+    CMFCToolBarImages* pThis, tagAFXDrawState* pDrawState, long long sizeImageDest, int bFadeInactive)
 {
-    return images && state && images->PrepareDrawImage(*state, size, fadeInactive);
+    (void)bFadeInactive;
+    HBITMAP hWell = TbiField<HBITMAP>(pThis, TbiOffsets::kImageWell);
+    if (hWell == nullptr) return FALSE;
+    ImageDCs& dcs = GlobalImageDCs();
+    const bool bMT = impl__m_bMultiThreaded_CMFCToolBarImages__2HA != 0;
+    if (bMT) ::EnterCriticalSection(&dcs.cs);
+    TbiField<BOOL>(pThis, 0x24) = FALSE;                              // m_bStretch
+    CDC* pDcMem = reinterpret_cast<CDC*>(reinterpret_cast<char*>(pThis) + 0x48);
+    CGdiObject* pBmpMem = reinterpret_cast<CGdiObject*>(reinterpret_cast<char*>(pThis) + 0xC0);
+    if (pDcMem->m_hDC != nullptr || pBmpMem->m_hObject != nullptr || TbiField<void*>(pThis, 0xD0) != nullptr)
+        impl__AfxThrowInvalidArgException__YAXXZ();
+
+    pDrawState->hbmOldGlyphs = ::SelectObject(dcs.hDCGlyphs, hWell);
+    bool bOk = pDrawState->hbmOldGlyphs != nullptr;
+    if (bOk && TbiField<BOOL>(pThis, 0x44)) {                        // m_bCreateMonoDC
+        const int cx = TbiField<int>(pThis, TbiOffsets::kSizeImage);
+        const int cy = TbiField<int>(pThis, TbiOffsets::kSizeImage + 4);
+        pDrawState->hbmMono = ::CreateBitmap(cx + 2, cy + 2, 1, 1, nullptr);
+        pDrawState->hbmMonoOld = ::SelectObject(dcs.hDCMono, pDrawState->hbmMono);
+        if (pDrawState->hbmMono == nullptr) {
+            bOk = false;
+        } else if (pDrawState->hbmMonoOld == nullptr) {
+            ::DeleteObject(pDrawState->hbmMono);
+            pDrawState->hbmMono = nullptr;
+            bOk = false;
+        }
+    }
+    if (!bOk) {
+        if (bMT) ::LeaveCriticalSection(&dcs.cs);
+        return FALSE;
+    }
+
+    const int cxDest = static_cast<int>(sizeImageDest & 0xffffffff);
+    const int cyDest = static_cast<int>(sizeImageDest >> 32);
+    if (cxDest > 0 && cyDest > 0) TbiField<long long>(pThis, 0x78) = sizeImageDest;
+    else TbiField<long long>(pThis, 0x78) = TbiField<long long>(pThis, TbiOffsets::kSizeImage);
+    const unsigned long clrTransparent = (TbiField<int>(pThis, 0x0C) == 32)
+        ? static_cast<unsigned long>(-1) : TbiField<unsigned long>(pThis, 0xD8);
+    const bool bSizeDiffers = TbiField<int>(pThis, 0x78) != TbiField<int>(pThis, TbiOffsets::kSizeImage) ||
+                              TbiField<int>(pThis, 0x7C) != TbiField<int>(pThis, TbiOffsets::kSizeImage + 4);
+    if (bSizeDiffers || clrTransparent != static_cast<unsigned long>(-1)) {
+        HDC hdcScreen = ::GetWindowDC(nullptr);
+        TbiField<BOOL>(pThis, 0x24) = bSizeDiffers ? TRUE : FALSE;
+        impl__Attach_CDC__QEAAHPEAUHDC_____Z(pDcMem, ::CreateCompatibleDC(nullptr));
+        impl__Attach_CGdiObject__QEAAHPEAX_Z(pBmpMem, ::CreateCompatibleBitmap(hdcScreen,
+            TbiField<int>(pThis, TbiOffsets::kSizeImage) + 2, TbiField<int>(pThis, TbiOffsets::kSizeImage + 4) + 2));
+        void* pOriginal = impl__FromHandle_CGdiObject__SAPEAV1_PEAX_Z(::SelectObject(pDcMem->m_hDC, pBmpMem->m_hObject));
+        TbiField<void*>(pThis, 0xD0) = pOriginal;
+        ::ReleaseDC(nullptr, hdcScreen);
+        if (pOriginal == nullptr) impl__AfxThrowInvalidArgException__YAXXZ();
+    }
+    return TRUE;
 }
 
 // Retail RVA 0x171320 (mfc140u).  Transcribed: when m_hbmImageWell is set and
@@ -1690,6 +1834,7 @@ extern "C" void MS_ABI impl__SetSingleImage_CMFCToolBarImages__QEAAXXZ(CMFCToolB
 // each output pixel in double precision.  Those internal helpers are not
 // exported and are not reimplemented in OpenMFC, so a transcription is not
 // attempted here.
+// STUB: the filtered resampler and its DIB / weight-table helpers (internal, unexported) are not transcribed.
 // Symbol: ?SmoothResize@CMFCToolBarImages@@QEAAHN@Z
 extern "C" int MS_ABI impl__SmoothResize_CMFCToolBarImages__QEAAHN_Z(
     CMFCToolBarImages* pThis, double dblImageScale)

@@ -5,6 +5,8 @@
 
 #include <cstddef>
 #include <cstdint>
+#include <cstdlib>
+#include <cstring>
 
 namespace {
 // The new member-function bodies below use defensive null-this guards; retail
@@ -250,41 +252,157 @@ extern "C" void MS_ABI impl__OnDestroy_CMFCRibbonPanelMenu__IEAAXXZ(void* pThis)
     impl__OnDestroy_CMFCPopupMenu__IEAAXXZ(pThis);
 }
 
-// Neither the mfc140u nor ANSI export map resolves this symbol to a body; keep
-// it stubbed rather than infer message behavior from a neighboring class.
+extern "C" int MS_ABI impl__IsScrollUpAvailable_CMFCRibbonPanelMenu__UEAAHXZ(void* pThis);
+extern "C" int MS_ABI impl__IsScrollDnAvailable_CMFCRibbonPanelMenu__UEAAHXZ(void* pThis);
+
+// Embedded-bar / base-popup / panel thunks the three message handlers below
+// reach (definitions: CMFCRibbonPanelMenuBar.cpp, menu/CMFCPopupMenu.cpp,
+// CMFCRibbonMainPanel.cpp).
+extern "C" int MS_ABI impl__OnKey_CMFCRibbonPanelMenuBar__UEAAHI_Z(void* pThis, unsigned int nChar);
+extern "C" void MS_ABI impl__OnKeyDown_CMFCPopupMenu__IEAAXIII_Z(
+    void* pThis, unsigned int nChar, unsigned int nRepCnt, unsigned int nFlags);
+extern "C" void MS_ABI impl__OnLButtonDown_CMFCPopupMenu__IEAAXIVCPoint___Z(
+    void* pThis, unsigned int nFlags, long long point);
+extern "C" void MS_ABI impl__OnVScroll_CMFCRibbonPanelMenuBar__IEAAXIIPEAVCScrollBar___Z(
+    void* pThis, unsigned int nSBCode, unsigned int nPos, CScrollBar* pScrollBar);
+extern "C" void MS_ABI impl__AdjustLocations_CMFCRibbonPanelMenuBar__UEAAXXZ(void* pThis);
+extern "C" int MS_ABI impl__AdjustScroll_CMFCPopupMenu__IEAAHH_Z(void* pThis, int bForceMenuBarResize);
+extern "C" void* MS_ABI impl__MouseButtonDown_CMFCRibbonMainPanel__MEAAPEAVCMFCRibbonBaseElement__VCPoint___Z(
+    void* pThis, long long point);
+
+namespace {
+constexpr std::size_t kOffMenuHWnd = 0x40;            // CWnd::m_hWnd of the popup
+constexpr std::size_t kOffRibbonBar = 0x19c8;         // m_wndRibbonBar
+constexpr std::size_t kOffRibbonBarHWnd = 0x19c8 + 0x40;
+constexpr std::size_t kOffRibbonBarScrollVert = 0x19c8 + 0x1470; // m_wndScrollBarVert
+
+// CMFCRibbonPanel::IsMainPanel() is the unexported vtable slot +0x178:
+// CMFCRibbonPanel's target (mfc140u 0x71e0) returns FALSE, CMFCRibbonMainPanel's
+// (vftable 0x3079a8 +0x178 -> 0x3a60) returns TRUE.  OpenMFC panels carry
+// OpenMFC vtables, so the slot is folded to a class test (walking the
+// m_pfnGetBaseClass chain by name, as CMFCRibbonPanel.cpp does, because the
+// ribbon classes have two descriptor instances).
+bool PanelIsMainPanel(const void* pPanel) {
+    if (pPanel == nullptr) return false;
+    const CRuntimeClass* pClass = static_cast<const CObject*>(pPanel)->GetRuntimeClass();
+    while (pClass != nullptr) {
+        if (pClass->m_lpszClassName != nullptr &&
+            std::strcmp(pClass->m_lpszClassName, "CMFCRibbonMainPanel") == 0) {
+            return true;
+        }
+        pClass = pClass->m_pfnGetBaseClass ? pClass->m_pfnGetBaseClass() : nullptr;
+    }
+    return false;
+}
+} // namespace
+
+// Retail RVA 0x121280 (mfc140u):
+//     if (!m_wndRibbonBar.OnKey(nChar))                 // bar vtable +0x810
+//         CMFCPopupMenu::OnKeyDown(nChar, nRepCnt, nFlags);   // 0xb70b0
+// The bar's +0x810 slot (vftable 0x30a748) is CMFCRibbonPanelMenuBar::OnKey
+// (0x1207e0); it is called through its thunk.
 // Symbol: ?OnKeyDown@CMFCRibbonPanelMenu@@IEAAXIII@Z
 extern "C" void MS_ABI impl__OnKeyDown_CMFCRibbonPanelMenu__IEAAXIII_Z(
     void* pThis, unsigned int nChar, unsigned int nRepCnt, unsigned int nFlags)
 {
-    (void)pThis;
-    (void)nChar;
-    (void)nRepCnt;
-    (void)nFlags;
+    if (!pThis) return;
+    if (impl__OnKey_CMFCRibbonPanelMenuBar__UEAAHI_Z(static_cast<char*>(pThis) + kOffRibbonBar, nChar) == 0) {
+        impl__OnKeyDown_CMFCPopupMenu__IEAAXIII_Z(pThis, nChar, nRepCnt, nFlags);
+    }
 }
 
-// Neither the mfc140u nor ANSI export map resolves this symbol to a body; keep
-// it stubbed rather than infer message behavior from a neighboring class.
-// CPoint is an 8-byte by-value aggregate under the MS x64 ABI.
+// Retail RVA 0x1214b0 (mfc140u):
+//     CMFCPopupMenu::OnLButtonDown(nFlags, point);       // 0xb9d00
+//     if (m_wndRibbonBar.m_pPanel != NULL && m_pPanel->IsMainPanel()) {  // +0x2f28, slot +0x178
+//         ::ClientToScreen(m_hWnd, &point);
+//         ::ScreenToClient(m_hWnd, &point);              // both on this->m_hWnd (+0x40)
+//         m_pPanel->MouseButtonDown(point);              // panel vtable +0x240
+//     }
+// IsMainPanel is folded to a class test (see PanelIsMainPanel); the panel is
+// then a CMFCRibbonMainPanel, whose +0x240 slot is
+// CMFCRibbonMainPanel::MouseButtonDown (vftable 0x3079a8 -> 0x110b20), called
+// through its thunk.  CPoint travels as an 8-byte by-value aggregate.
 // Symbol: ?OnLButtonDown@CMFCRibbonPanelMenu@@IEAAXIVCPoint@@@Z
 extern "C" void MS_ABI impl__OnLButtonDown_CMFCRibbonPanelMenu__IEAAXIVCPoint___Z(
     void* pThis, unsigned int nFlags, long long point)
 {
-    (void)pThis;
-    (void)nFlags;
-    (void)point;
+    if (!pThis) return;
+    impl__OnLButtonDown_CMFCPopupMenu__IEAAXIVCPoint___Z(pThis, nFlags, point);
+    auto* layout = static_cast<CMFCRibbonPanelMenuLayout*>(pThis);
+    if (layout->panel == nullptr || !PanelIsMainPanel(layout->panel)) return;
+    POINT pt;
+    std::memcpy(&pt, &point, sizeof pt);
+    HWND hWnd = *reinterpret_cast<HWND*>(static_cast<char*>(pThis) + kOffMenuHWnd);
+    ::ClientToScreen(hWnd, &pt);
+    ::ScreenToClient(hWnd, &pt);
+    long long packed = 0;
+    std::memcpy(&packed, &pt, sizeof pt);
+    impl__MouseButtonDown_CMFCRibbonMainPanel__MEAAPEAVCMFCRibbonBaseElement__VCPoint___Z(
+        layout->panel, packed);
 }
 
-// Neither the mfc140u nor ANSI export map resolves this symbol to a body; keep
-// it stubbed rather than infer message behavior from a neighboring class.
-// CPoint is an 8-byte by-value aggregate under the MS x64 ABI.
+// Retail RVA 0x1212d0 (mfc140u), transcribed:
+//     int nSteps = abs(zDelta) / 120;
+//     int nOldOffset = m_wndRibbonBar.m_iOffset;                    // +0x2d2c
+//     for (int i = 0; i < nSteps; i++) {
+//         if (!IsScrollUpAvailable() && !IsScrollDnAvailable()) {   // own vtable +0x3d8 / +0x3e0
+//             m_wndRibbonBar.OnVScroll(zDelta < 0 ? SB_LINEDOWN : SB_LINEUP, 0,
+//                                      &m_wndRibbonBar.m_wndScrollBarVert);   // 0x120bd0, +0x2e38
+//             continue;
+//         }
+//         int nOffset = m_wndRibbonBar.m_iOffset;
+//         if (zDelta > 0) { if (!IsScrollUpAvailable()) continue; nOffset--; }
+//         else            { if (!IsScrollDnAvailable()) continue; nOffset++; }
+//         if (m_wndRibbonBar.m_iOffset != nOffset) {
+//             m_wndRibbonBar.m_iOffset = nOffset;
+//             m_wndRibbonBar.AdjustLocations();                      // bar vtable +0x7d8
+//         }
+//         AdjustScroll(FALSE);                                       // 0xb9820
+//     }
+//     if (m_wndRibbonBar.m_iOffset != nOldOffset)
+//         ::RedrawWindow(m_wndRibbonBar.m_hWnd, NULL, NULL,
+//                        RDW_INVALIDATE | RDW_ERASE | RDW_FRAME);    // 0x105
+//     return TRUE;
+// Own slots +0x3d8 / +0x3e0 (vftable 0x30a128) are this class's
+// IsScrollUpAvailable / IsScrollDnAvailable and the bar's +0x7d8 (vftable
+// 0x30a748) is CMFCRibbonPanelMenuBar::AdjustLocations; all are called through
+// their thunks.
 // Symbol: ?OnMouseWheel@CMFCRibbonPanelMenu@@IEAAHIFVCPoint@@@Z
 extern "C" int MS_ABI impl__OnMouseWheel_CMFCRibbonPanelMenu__IEAAHIFVCPoint___Z(
     void* pThis, unsigned int nFlags, short zDelta, long long point)
 {
-    (void)pThis;
     (void)nFlags;
-    (void)zDelta;
     (void)point;
-    return 0;
+    if (!pThis) return 0;
+    auto* layout = static_cast<CMFCRibbonPanelMenuLayout*>(pThis);
+    char* bar = static_cast<char*>(pThis) + kOffRibbonBar;
+    const int nSteps = std::abs(static_cast<int>(zDelta)) / 120;
+    const int nOldOffset = layout->menuOffset;
+    for (int i = 0; i < nSteps; ++i) {
+        if (!impl__IsScrollUpAvailable_CMFCRibbonPanelMenu__UEAAHXZ(pThis) &&
+            !impl__IsScrollDnAvailable_CMFCRibbonPanelMenu__UEAAHXZ(pThis)) {
+            impl__OnVScroll_CMFCRibbonPanelMenuBar__IEAAXIIPEAVCScrollBar___Z(
+                bar, zDelta < 0 ? SB_LINEDOWN : SB_LINEUP, 0,
+                reinterpret_cast<CScrollBar*>(static_cast<char*>(pThis) + kOffRibbonBarScrollVert));
+            continue;
+        }
+        int nOffset = layout->menuOffset;
+        if (zDelta > 0) {
+            if (!impl__IsScrollUpAvailable_CMFCRibbonPanelMenu__UEAAHXZ(pThis)) continue;
+            --nOffset;
+        } else {
+            if (!impl__IsScrollDnAvailable_CMFCRibbonPanelMenu__UEAAHXZ(pThis)) continue;
+            ++nOffset;
+        }
+        if (layout->menuOffset != nOffset) {
+            layout->menuOffset = nOffset;
+            impl__AdjustLocations_CMFCRibbonPanelMenuBar__UEAAXXZ(bar);
+        }
+        impl__AdjustScroll_CMFCPopupMenu__IEAAHH_Z(pThis, FALSE);
+    }
+    if (layout->menuOffset != nOldOffset) {
+        HWND hWndBar = *reinterpret_cast<HWND*>(static_cast<char*>(pThis) + kOffRibbonBarHWnd);
+        ::RedrawWindow(hWndBar, nullptr, nullptr, RDW_INVALIDATE | RDW_ERASE | RDW_FRAME);
+    }
+    return TRUE;
 }
-

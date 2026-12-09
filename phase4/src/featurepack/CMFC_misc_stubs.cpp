@@ -4,6 +4,7 @@
 #include <cstddef>
 #include <cwchar>
 #include <cstring>
+#include <cstdlib>
 #include <iterator>
 #include <string>
 #include <windows.h>
@@ -17,6 +18,8 @@
 #include "detail/WincoreSupport.h"
 #include "detail/InetcoreSupport.h"
 #include "openmfc/afxmfc.h"
+#include "openmfc/afxstat_.h"
+#include <prsht.h>
 // Harvested layout of CControlSiteFactoryMgr (size 0x48 = 72, confirmed
 // against the retail allocation size in mfc140u!<site factory mgr factory>
 // RVA 0x238540: `mov ecx, 0x48; call operator new`).
@@ -866,13 +869,22 @@ extern "C" unsigned long MS_ABI impl__AfxApplicationRecoveryWrapper__YAKPEAX_Z(v
     return impl__ApplicationRecoveryCallback_CWinApp__UEAAKPEAX_Z(pApp, p0);
 }
 // Symbol: ?AfxAutosaveTimerProc@@YAXPEAUHWND__@@I_KK@Z
-extern "C" void MS_ABI impl__AfxAutosaveTimerProc__YAXPEAUHWND____I_KK_Z(void* /*struct*/* p0, unsigned int p1, unsigned __int64 p2, unsigned long p3) {
-    // Real MFC's WM_TIMER callback drives CWinApp's m_pDataRecoveryHandler
-    // (CDataRecoveryHandler::AutosaveAllDocumentInfo) on an interval. OpenMFC
-    // has no CWinApp field exposing a CDataRecoveryHandler instance to call
-    // through (CDataRecoveryHandler::AutosaveAllDocumentInfo is itself a
-    // no-op stub), so there is no live subsystem for this proc to drive.
-    (void)p0; (void)p1; (void)p2; (void)p3;
+// Retail, RVA 0x373f0 (mfc140u):
+//     CWinApp* pApp = AfxGetModuleState()->m_pCurrentWinApp;    // 0x133930, +0x8
+//     if (pApp) { CDataRecoveryHandler* p = pApp->GetDataRecoveryHandler();  // vslot +0x208
+//                 if (p) p->SetSaveDocumentInfoOnIdle(TRUE); }              // vslot +0x68
+// Both calls are virtual in retail and are made here through the objects' own vfptrs
+// by slot number (the CWinApp/CDataRecoveryHandler slot numbers are documented in
+// core/app/CDataRecoveryHandler.cpp, slot 13 = SetSaveDocumentInfoOnIdle).
+extern "C" void MS_ABI impl__AfxAutosaveTimerProc__YAXPEAUHWND____I_KK_Z(HWND hWnd, UINT uMsg, UINT_PTR idEvent, DWORD dwTime) {
+    (void)hWnd; (void)uMsg; (void)idEvent; (void)dwTime;
+    CWinApp* pApp = impl__AfxGetApp__YAPEAVCWinApp__XZ();
+    if (pApp == nullptr) return;
+    using GetHandlerFn = void* (MS_ABI*)(CWinApp*);
+    void* pHandler = reinterpret_cast<GetHandlerFn>((*reinterpret_cast<void* const* const*>(pApp))[0x208 / 8])(pApp);
+    if (pHandler == nullptr) return;
+    using SetOnIdleFn = void (MS_ABI*)(void*, BOOL);
+    reinterpret_cast<SetOnIdleFn>((*static_cast<void* const* const*>(pHandler))[0x68 / 8])(pHandler, TRUE);
 }
 // Symbol: ?AfxCheckError@@YAXJ@Z
 extern "C" void MS_ABI impl__AfxCheckError__YAXJ_Z(long p0) {
@@ -918,23 +930,21 @@ extern "C" int MS_ABI impl__AfxConnectionUnadvise__YAHPEAUIUnknown__AEBU_GUID__0
 }
 // Symbol: ?AfxCoreInitModule@@YAXXZ
 extern "C" void MS_ABI impl__AfxCoreInitModule__YAXXZ() {
-    // STUB. Retail AfxCoreInitModule (RVA 0x2af4b0, mfc140u):
+    // STUB: needs the core DLL's own AFX_EXTENSION_MODULE (retail static 0x3c3a28,
+    // filled by mfc140u's DllMain); this tree has neither DllMain nor that static.
+    // Retail AfxCoreInitModule (RVA 0x2af4b0, mfc140u):
     //     p = operator new(0x80);                       // sizeof(CDynLinkLibrary)
-    //     if (p) CDynLinkLibrary::CDynLinkLibrary(p, <static
-    //            AFX_EXTENSION_MODULE of the core DLL>, TRUE);  // call 0x2ae800
+    //     if (p) CDynLinkLibrary::CDynLinkLibrary(p, coreDLL /* 0x3c3a28 */, TRUE);  // 0x2ae800
     //     p->+0x60 = NULL;
-    //     pModuleState = AfxGetModuleState();           // call 0x133930
-    //     pAppState    = AfxGetAppModuleState();        // call 0x133900
-    //     if (pModuleState->+0x98 == NULL)              // m_appLangDLL
-    //         pModuleState->+0x98 = pAppState->+0x98;
-    // Not transcribable here: (1) the core DLL's own AFX_EXTENSION_MODULE static
-    // has no counterpart in this tree (grepped for m_libraryList /
-    // m_pFirstSharedDLL / any owner of CDynLinkLibrary::m_pNextDLL: none, so a
-    // CDynLinkLibrary built here would be chained onto nothing); (2) this repo's
-    // AFX_MODULE_STATE (detail/RegcoreSupport.h:124 and the
-    // LocalAFX_MODULE_STATE returned by impl__AfxGetModuleState,
-    // detail/ManualSmallStubImplementationsSupport.h:632) has three members
-    // and no field at +0x98, so the m_appLangDLL copy would write past it.
+    //     pModuleState = AfxGetModuleState();           // 0x133930
+    //     pAppState    = AfxGetAppModuleState();        // 0x133900
+    //     if (pModuleState->m_appLangDLL == NULL)       // +0x98
+    //         pModuleState->m_appLangDLL = pAppState->m_appLangDLL;
+    // The CDynLinkLibrary constructor (core/runtime/CDynLinkLibrary.cpp) and the
+    // m_appLangDLL member (detail/RegcoreSupport.h) now exist; chaining a library
+    // built from an all-zero AFX_EXTENSION_MODULE (NULL hModule/hResource, no class
+    // list) onto m_libraryList would make AfxFindResourceHandle search a NULL module,
+    // which is worse than not registering one.
 }
 // Symbol: ?AfxCreateDC@@YAPEAUHDC__@@PEAX0@Z
 extern "C" void* MS_ABI impl__AfxCreateDC__YAPEAUHDC____PEAX0_Z(void* p0, void* p1) {
@@ -1457,21 +1467,91 @@ extern "C" void MS_ABI impl__AfxGetModuleShortFileName__YAXPEAUHINSTANCE____AEAV
 extern "C" int MS_ABI impl__AfxGetPerUserRegistration__YAHXZ() {
     return g_bPerUserRegistration;
 }
-// Symbol: ?AfxGetPropSheetFont@@YAHAEAV?$CStringT@_WV?$StrTraitMFC_DLL@_WV?$ChTraitsCRT@_W@ATL@@@@@ATL@@AEAGH@Z
-// Left stubbed: the demangled signature is `int AfxGetPropSheetFont(CStringT<...>&, WORD&, int)`
-// -- three logical arguments (RCX/RDX/R8 in the real x64 ABI) -- but the
-// auto-generated stub below has 5 parameters (p0..p4), which looks like the
-// demangler mis-parsed the nested CStringT<wchar_t, StrTraitMFC_DLL<...>>
-// template argument into extra params. If real callers only ever pass 3
-// register args, the WORD& and int the function actually needs land in
-// p1/p2, not the p3/p4 this stub declares -- but that's a guess, and this
-// looks like a pre-existing signature-generation issue affecting how this
-// symbol's thunk is called, not something safe to paper over inside the
-// function body without risking reading the wrong registers as the wrong
-// types.
-extern "C" int MS_ABI impl__AfxGetPropSheetFont__YAHAEAV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL__AEAGH_Z(void* /*class*/* p0, void** p1, void* p2, unsigned short* p3, int p4) {
-    (void)p0; (void)p1; (void)p2; (void)p3; (void)p4;
+namespace {
+// Retail keeps the cached property-sheet font in a CProcessLocal<_AFX_PROPPAGEFONTINFO>
+// (0x3c4138; the 0x18-byte object built by the factory at 0x1de3b0: vfptr, LPTSTR
+// m_pszFaceName at +0x8, WORD m_wSize at +0x10, both zeroed).  Only the two data
+// members are observable, so a process-wide file-local static holds them here.
+struct G7_PropPageFontInfo { wchar_t* m_pszFaceName; WORD m_wSize; };
+G7_PropPageFontInfo g7_propPageFontInfo = { nullptr, 0 };
+
+// EnumFontFamiliesExW callback, RVA 0x1de120: `if (lParam) *(BOOL*)lParam = TRUE; return 0;`
+int CALLBACK G7_FontFoundProc(const LOGFONTW*, const TEXTMETRICW*, DWORD, LPARAM lParam) {
+    if (lParam) *reinterpret_cast<BOOL*>(lParam) = TRUE;
     return 0;
+}
+}  // namespace
+extern "C" int MS_ABI impl__GetFont_CDialogTemplate__SAHPEBUDLGTEMPLATE__AEAV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL__AEAG_Z(
+    const DLGTEMPLATE* tmpl, CString* fontName, unsigned short* fontSize);
+// Symbol: ?AfxGetPropSheetFont@@YAHAEAV?$CStringT@_WV?$StrTraitMFC_DLL@_WV?$ChTraitsCRT@_W@ATL@@@@@ATL@@AEAGH@Z
+// BOOL AfxGetPropSheetFont(CString& strFace, WORD& wSize, BOOL bWizard), retail RVA
+// 0x1de130 (mfc140u).  On first use it reads the font of comctl32's own property-sheet
+// dialog template (RT_DIALOG 1006, or 1020 for a wizard) and caches it:
+//   * Japanese UI language (GetUserDefaultUILanguage() & 0x3ff == 0x11) with an
+//     installed "MS UI Gothic" (EnumFontFamiliesExW, DEFAULT_CHARSET): the template is
+//     first looked up with FindResourceExW(..., wLanguage 0xfc11);
+//   * otherwise / on failure FindResourceW(hInst, id, RT_DIALOG);
+//   * LoadResource -> CDialogTemplate::GetFont (0x21a2f0) fills strFace / wSize.
+// The (possibly unchanged) strFace is then copied into a GlobalAlloc(GPTR) buffer and wSize
+// cached.  Every call ends with strFace = cached face, wSize = cached size and returns
+// wSize != 0xFFFF.  Error paths: the size overflow raises AtlThrow(0x80070216); a NULL
+// GlobalAlloc or wcscpy_s ENOMEM raises a memory exception, any other wcscpy_s failure
+// except STRUNCATE an invalid-argument exception (0x227720 / 0x2276c0).
+extern "C" int MS_ABI impl__AfxGetPropSheetFont__YAHAEAV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL__AEAGH_Z(
+    CString* pStrFace, WORD* pwSize, int bWizard) {
+    G7_PropPageFontInfo* pFontInfo = &g7_propPageFontInfo;
+    if (pFontInfo->m_wSize == 0) {
+        HINSTANCE hInst = ::GetModuleHandleW(L"comctl32.dll");
+        if (hInst != nullptr) {
+            const WORD wId = bWizard ? 0x3fc : 0x3ee;   // IDD_WIZARD / IDD_PROPSHEET
+            HRSRC hResource = nullptr;
+            if ((::GetUserDefaultUILanguage() & 0x3ff) == LANG_JAPANESE) {
+                LOGFONTW lf;
+                std::memset(&lf, 0, sizeof(lf));
+                const wchar_t* kFace = L"MS UI Gothic";
+                if (std::wcslen(kFace) >= LF_FACESIZE) AfxThrowInvalidArgException();
+                const errno_t e = wcscpy_s(lf.lfFaceName, LF_FACESIZE, kFace);
+                if (e != 0) {
+                    if (e == ENOMEM) AfxThrowMemoryException();
+                    if (e != STRUNCATE) AfxThrowInvalidArgException();
+                }
+                lf.lfCharSet = DEFAULT_CHARSET;
+                BOOL bFound = FALSE;
+                HDC hDC = ::GetDC(nullptr);
+                if (hDC != nullptr) {
+                    ::EnumFontFamiliesExW(hDC, &lf, &G7_FontFoundProc, reinterpret_cast<LPARAM>(&bFound), 0);
+                    ::ReleaseDC(nullptr, hDC);
+                }
+                if (bFound)
+                    hResource = ::FindResourceExW(hInst, RT_DIALOG, MAKEINTRESOURCEW(wId), 0xfc11);
+            }
+            if (hResource == nullptr)
+                hResource = ::FindResourceW(hInst, MAKEINTRESOURCEW(wId), RT_DIALOG);
+            if (hResource != nullptr) {
+                HGLOBAL hTemplate = ::LoadResource(hInst, hResource);
+                if (hTemplate != nullptr)
+                    impl__GetFont_CDialogTemplate__SAHPEBUDLGTEMPLATE__AEAV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL__AEAG_Z(
+                        static_cast<const DLGTEMPLATE*>(static_cast<void*>(hTemplate)), pStrFace, pwSize);
+            }
+        }
+        const unsigned long long cch = static_cast<unsigned long long>(static_cast<unsigned>(pStrFace->GetLength() + 1));
+        // AtlThrow(0x80070216) (0x333c): not E_OUTOFMEMORY, so it raises AfxThrowOleException (0x25f2c0).
+        if (cch * 2 > 0xffffffffull) AfxThrowOleException(static_cast<LONG>(0x80070216));
+        pFontInfo->m_pszFaceName = static_cast<wchar_t*>(::GlobalAlloc(GPTR, static_cast<SIZE_T>(cch * 2)));
+        if (pFontInfo->m_pszFaceName == nullptr) AfxThrowMemoryException();
+        const errno_t e = wcscpy_s(pFontInfo->m_pszFaceName, static_cast<rsize_t>(pStrFace->GetLength() + 1),
+                                   static_cast<const wchar_t*>(*pStrFace));
+        if (e != 0) {
+            if (e == ENOMEM) AfxThrowMemoryException();
+            if (e != STRUNCATE) AfxThrowInvalidArgException();
+        }
+        pFontInfo->m_wSize = *pwSize;
+    }
+    // CSimpleStringT::SetString(psz, wcslen(psz)) (0x2e30); a NULL face gives length 0.
+    const wchar_t* psz = pFontInfo->m_pszFaceName;
+    pStrFace->SetString(psz, psz ? static_cast<int>(std::wcslen(psz)) : 0);
+    *pwSize = pFontInfo->m_wSize;
+    return pFontInfo->m_wSize != 0xFFFF;
 }
 // Symbol: ?AfxGlobalsAddRef@@YAXXZ
 // Real MFC increments a process-wide refcount shared with AfxGlobalsRelease,
@@ -2416,14 +2496,29 @@ extern "C" unsigned int MS_ABI impl__AfxPropPageCallback__YAIPEAUHWND____IPEAU_P
     return (p1 == PSPCB_CREATE) ? 1u : 0u;
 }
 // Symbol: ?AfxPropSheetCallback@@YAHPEAUHWND__@@I_J@Z
-extern "C" int MS_ABI impl__AfxPropSheetCallback__YAHPEAUHWND____I_J_Z(void* /*struct*/* p0, unsigned int p1, __int64 p2) {
-    // Same situation as AfxPropPageCallback above: no CPropertySheet state
-    // (e.g. m_psh.hIcon) is reachable from here to act on PSCB_INITIALIZED
-    // etc. The PropSheetProc callback's return value is documented as
-    // ignored by Windows for every message it can receive, so 0 is the
-    // honest pass-through in the absence of that state.
-    (void)p0; (void)p1; (void)p2;
-    return 0;
+// Retail, RVA 0x217780 (mfc140u).  On PSCB_PRECREATE (2) lParam is the sheet's
+// DLGTEMPLATE; CPropertySheet stores the style it wants in the thread state
+// (_AFX_THREAD_STATE::m_dwPropStyle / m_dwPropExStyle, +0x38 / +0x3c, read through
+// AfxGetThreadState 0x1332a0) and this callback patches the template with them:
+//     if (msg != PSCB_PRECREATE) return 0;
+//     if (tmpl->style == st->m_dwPropStyle && tmpl->dwExtendedStyle == st->m_dwPropExStyle) return 0;
+//     VirtualProtect(tmpl, sizeof(DWORD)*2, PAGE_READWRITE, &dwOld);
+//     tmpl->style = (st->m_dwPropStyle & ~DS_SETFONT) | (tmpl->style & DS_SETFONT);
+//     tmpl->dwExtendedStyle = st->m_dwPropExStyle;
+//     return 1;
+extern "C" int MS_ABI impl__AfxPropSheetCallback__YAHPEAUHWND____I_J_Z(HWND hWnd, UINT message, LPARAM lParam) {
+    (void)hWnd;
+    if (message != PSCB_PRECREATE) return 0;
+    _AFX_THREAD_STATE* pState = impl__AfxGetThreadState__YAPEAV_AFX_THREAD_STATE__XZ();
+    DWORD* pTemplate = reinterpret_cast<DWORD*>(lParam);   // DLGTEMPLATE: style, dwExtendedStyle
+    if (pTemplate[0] == pState->m_dwPropStyle && pTemplate[1] == pState->m_dwPropExStyle) return 0;
+    DWORD dwOldProtect;
+    ::VirtualProtect(pTemplate, sizeof(DWORD) * 2, PAGE_READWRITE, &dwOldProtect);
+    DWORD dwStyle = pState->m_dwPropStyle;
+    if (pTemplate[0] & DS_SETFONT) dwStyle |= DS_SETFONT; else dwStyle &= ~static_cast<DWORD>(DS_SETFONT);
+    pTemplate[0] = dwStyle;
+    pTemplate[1] = pState->m_dwPropExStyle;
+    return 1;
 }
 // Symbol: ?AfxRegCreateKey@@YAJPEAUHKEY__@@PEB_WPEAPEAU1@PEAVCAtlTransactionManager@ATL@@@Z
 extern "C" long MS_ABI impl__AfxRegCreateKey__YAJPEAUHKEY____PEB_WPEAPEAU1_PEAVCAtlTransactionManager_ATL___Z(
@@ -3026,6 +3121,10 @@ extern "C" int MS_ABI impl__IsHelpKey__YAHPEAUtagMSG___Z(void* /*struct*/* p0) {
 }
 // Symbol: ?TaskDialogCallback@@YAJPEAUHWND__@@I_K_J2@Z
 extern "C" long MS_ABI impl__TaskDialogCallback__YAJPEAUHWND____I_K_J2_Z(void* /*struct*/* p0, unsigned int p1, unsigned __int64 p2, __int64 p3, unsigned __int64 p4) {
+    // STUB: retail (RVA 0x140a60) drives the CTaskDialog at lpCallbackData through
+    // its retail layout (m_hWnd +0x8, options +0x1c, button arrays +0x48/+0x70,
+    // progress fields +0xd0..+0xe8); include/openmfc/afxole.h's CTaskDialog has no
+    // m_hWnd and a different member layout, so the body cannot be transcribed.
     // PFTASKDIALOGCALLBACK. CTaskDialog.cpp (phase4/src/core/dialog) doesn't
     // wire a callback into its TASKDIALOGCONFIG at all, so there's no
     // per-instance state (CTaskDialog* via lpCallbackData) reachable from
@@ -3063,19 +3162,51 @@ extern "C" void* MS_ABI impl___AfxFindSiteOrWnd__YAPEAUCOleControlSiteOrWnd__PEA
 // (?AFX_WM_ON_MOVETOTABGROUP@@3IA) == 720. Zero-initialised; AFX_GLOBAL_DATA's real
 // ctor (system metrics, sys colours, GDI objects) has no counterpart in this repo.
 extern "C" alignas(16) unsigned char MS_ABI impl__afxGlobalData__3UAFX_GLOBAL_DATA__A[720] = {};
+// Retail constructs it in the CRT dynamic initializer at RVA 0x13c0 (mfc140u):
+// `AFX_GLOBAL_DATA::AFX_GLOBAL_DATA(&afxGlobalData)` (0x6a590) then atexit of a thunk
+// that runs ~AFX_GLOBAL_DATA.  The same pair runs here through the exported thunks
+// (core/runtime/AFX_GLOBAL_DATA.cpp), in the library initializer segment (.CRT$XCL,
+// what MFC's `#pragma init_seg(lib)` uses) so it precedes ordinary user-level statics.
+extern "C" void* MS_ABI impl___0AFX_GLOBAL_DATA__QEAA_XZ(void* pThis);
+extern "C" void MS_ABI impl___1AFX_GLOBAL_DATA__QEAA_XZ(void* pThis);
+namespace {
+void __cdecl G8_DestroyGlobalData() { impl___1AFX_GLOBAL_DATA__QEAA_XZ(impl__afxGlobalData__3UAFX_GLOBAL_DATA__A); }
+void __cdecl G8_ConstructGlobalData() {
+    impl___0AFX_GLOBAL_DATA__QEAA_XZ(impl__afxGlobalData__3UAFX_GLOBAL_DATA__A);
+    std::atexit(&G8_DestroyGlobalData);
+}
+}  // namespace
 // Symbol: ?afxGlobalUtils@@3VCGlobalUtils@@A
 // Exported data object (an instance of CGlobalUtils, not a CRuntimeClass pointer).
 // sizeof(CGlobalUtils) == 16, align 8 -- afxglobalutils.h via cl.exe, the PDB
 // LF_STRUCTURE, and the mfc140 RVA gap 0x3aacf8 -> 0x3aad08 all give 16
 // (vfptr at 0, BOOL m_bDialogApp at 8, BOOL m_bIsDragging at 12).
-// Left zero-initialised, and it must stay that way: OpenMFC's own CGlobalUtils
-// (include/openmfc/afxmfc.h) is 40 bytes, not 16, so placement-constructing one
-// here -- e.g. via impl___0CGlobalUtils__QEAA_XZ, which does exist and is a real
-// definition (core/runtime/CGlobalUtils.cpp) -- would overrun this ABI-correct
-// storage by 24 bytes, and would publish an Itanium vptr at offset 0 where an
-// MSVC client expects an MSVC vftable. Giving this object a live vptr needs a
-// hand-authored MSVC vftable (the CFile approach), which is out of scope here.
+// Retail initializes it statically (mfc140u .data at 0x3b1cf8 holds the vftable
+// 0x1802ea3b8, then m_bDialogApp = 0 and m_bIsDragging = 0); other OpenMFC files
+// already address the members at their retail offsets (+8, e.g. CMFCStatusBar.cpp).
+// The vftable has a single slot, the scalar deleting destructor (RVA 0x6cab0):
+//     this->vfptr = &vftable; if (flags & 1) operator delete(this, 0x10); return this;
+// OpenMFC's own CGlobalUtils class (40 bytes) is deliberately not constructed here.
+// The vfptr is stored by the library-segment initializer below, before any client code.
 extern "C" alignas(16) unsigned char MS_ABI impl__afxGlobalUtils__3VCGlobalUtils__A[16] = {};
+namespace {
+void* MS_ABI G8_GlobalUtils_ScalarDeletingDtor(void* pThis, unsigned int flags);
+void* const g8_GlobalUtilsVftable[1] = { reinterpret_cast<void*>(&G8_GlobalUtils_ScalarDeletingDtor) };
+void* MS_ABI G8_GlobalUtils_ScalarDeletingDtor(void* pThis, unsigned int flags) {
+    *static_cast<const void**>(pThis) = g8_GlobalUtilsVftable;
+    if (flags & 1) ::operator delete(pThis);
+    return pThis;
+}
+void __cdecl G8_InitGlobalUtils() {
+    const void* pVftable = g8_GlobalUtilsVftable;
+    std::memcpy(impl__afxGlobalUtils__3VCGlobalUtils__A, &pVftable, sizeof(pVftable));
+}
+void __cdecl G8_LibInit() { G8_InitGlobalUtils(); G8_ConstructGlobalData(); }
+}  // namespace
+#pragma section(".CRT$XCL", read)
+extern "C" __declspec(allocate(".CRT$XCL")) void (__cdecl* const g8_pfnLibInit)() = &G8_LibInit;
+#pragma comment(linker, "/include:g8_pfnLibInit")
+
 // Symbol: ?afxKeyboardManager@@3PEAVCKeyboardManager@@EA
 // Pointer-typed export (PEAV... = pointer to class): 8 bytes, matching the mfc140
 // RVA gap to the next exported datum. Correctly sized already; left as a null CKeyboardManager*.

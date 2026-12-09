@@ -1,8 +1,11 @@
 // OpenMFC class-specific implementations and fallback stubs for unresolved symbols
 
+#include "openmfc/afxwin.h"
+
 #include <cstddef>
 #include <cstdint>
 #include <cstring>
+#include <cwchar>
 
 #ifdef __GNUC__
   #define MS_ABI __attribute__((ms_abi))
@@ -11,6 +14,9 @@
 #endif
 
 extern "C" void MS_ABI impl__Initialize_AFX_GLOBAL_DATA__QEAAXXZ(void* pThis);
+extern "C" int MS_ABI impl__IsKindOf_CObject__QEBAHPEBUCRuntimeClass___Z(
+    const CObject* pThis, const CRuntimeClass* pClass);
+extern "C" CRuntimeClass* MS_ABI impl__GetThisClass_CMFCRibbonButton__SAPEAUCRuntimeClass__XZ();
 extern "C" unsigned char impl__afxGlobalData__3UAFX_GLOBAL_DATA__A[720];
 
 namespace {
@@ -89,6 +95,7 @@ static_assert(offsetof(RibbonRecentFilesListShadow, buttonCount) == 0x190,
 // vtable, then initializes the label through an internal text routine (RVA
 // 0xfe50). OpenMFC has no CMFCRibbonRecentFilesList declaration/vtable, so
 // constructing this derived object here would require inventing its vtable.
+// STUB: needs the retail CMFCRibbonButtonsGroup base ctor (RVA 0xe9f30) and this class's vftable; neither exists in OpenMFC.
 // Symbol: ?CreateObject@CMFCRibbonRecentFilesList@@SAPEAVCObject@@XZ
 extern "C" void* MS_ABI impl__CreateObject_CMFCRibbonRecentFilesList__SAPEAVCObject__XZ() {
     return nullptr;
@@ -98,6 +105,7 @@ extern "C" void* MS_ABI impl__CreateObject_CMFCRibbonRecentFilesList__SAPEAVCObj
 // file collection, normalizes paths, and constructs/inserts ribbon entries.
 // The associated global collection and temporary string/list infrastructure
 // are not modeled in this translation unit, so this remains a documented stub.
+// STUB: needs CMFCRibbonButtonsGroup::RemoveAll/AddButton (RVA 0xea1c0/0xea100; the OpenMFC thunks are storage-less no-ops), retail-constructed CMFCRibbonLabel/CMFCRibbonButton children and the app's CRecentFileList internals.
 // Symbol: ?FillList@CMFCRibbonRecentFilesList@@QEAAXXZ
 extern "C" void MS_ABI impl__FillList_CMFCRibbonRecentFilesList__QEAAXXZ(void* /*pThis*/) {}
 
@@ -210,10 +218,65 @@ extern "C" void MS_ABI impl__OnDraw_CMFCRibbonRecentFilesList__MEAAXPEAVCDC___Z(
     }
 }
 
-// The retail export has no resolved RVA in the mfc140u symbol map. Without
-// that body, the key handling order/dispatch cannot be transcribed safely.
+// CMFCRibbonRecentFilesList::OnMenuKey(UINT) -- retail mfc140u RVA 0x10f950:
+//     for (int i = 0; i < m_arButtons.GetSize(); i++) {          // +0x188/+0x190
+//         CMFCRibbonBaseElement* pElem = m_arButtons[i];
+//         if (pElem == NULL || !pElem->IsKindOf(RUNTIME_CLASS(CMFCRibbonButton)))
+//             continue;                                         // IsKindOf 0x234cf0
+//         CString strText = pElem->m_strText;                   // +0xa0
+//         if (strText.GetLength() <= 0) continue;
+//         const wchar_t* pAmp = wcschr(strText, L'&');
+//         if (pAmp == NULL) continue;
+//         int nIndex = (int)(pAmp - strText);
+//         if (nIndex < 0 || nIndex >= strText.GetLength() - 1) continue;
+//         wchar_t szChar[2] = { strText[nIndex + 1], 0 };
+//         CharUpperW(szChar);
+//         if (szChar[0] == nUpperChar && !pElem->IsDisabled()) {   // vtable +0x1c8
+//             pElem->OnClick(pElem->m_rect.TopLeft());             // vtable +0x4d8, rect +0xc8
+//             return TRUE;
+//         }
+//     }
+//     return FALSE;
+// In the CMFCRibbonButton vftable (0x300570) slot +0x1c8 is the inline
+// IsDisabled (RVA 0xdf10: `mov 0x148(%rcx),%eax`) and +0x4d8 is
+// ?OnClick@CMFCRibbonButton@@ (RVA 0xe7480).  Like the other bodies in this
+// file the child calls go through the child's vtable at the retail slots.
 // Symbol: ?OnMenuKey@CMFCRibbonRecentFilesList@@MEAAHI@Z
 extern "C" int MS_ABI impl__OnMenuKey_CMFCRibbonRecentFilesList__MEAAHI_Z(
-    void* /*pThis*/, unsigned int /*nUpperChar*/) {
-    return 0;
+    void* pThis, unsigned int nUpperChar) {
+    auto* pList = static_cast<RibbonRecentFilesListShadow*>(pThis);
+    for (int i = 0; i < pList->buttonCount; ++i) {
+        void* pButton = pList->buttons[i];
+        if (pButton == nullptr ||
+            !impl__IsKindOf_CObject__QEBAHPEBUCRuntimeClass___Z(
+                static_cast<const CObject*>(pButton),
+                impl__GetThisClass_CMFCRibbonButton__SAPEAUCRuntimeClass__XZ())) {
+            continue;
+        }
+        const CString strText(*reinterpret_cast<const CString*>(
+            static_cast<const char*>(pButton) + 0xa0));
+        const int nLength = strText.GetLength();
+        if (nLength <= 0) continue;
+        const wchar_t* pszText = strText.GetString();
+        const wchar_t* pAmp = std::wcschr(pszText, L'&');
+        if (pAmp == nullptr) continue;
+        const int nIndex = static_cast<int>(pAmp - pszText);
+        if (nIndex < 0 || nIndex >= nLength - 1) continue;
+
+        wchar_t szChar[2] = {pszText[nIndex + 1], 0};
+        ::CharUpperW(szChar);
+        if (static_cast<unsigned int>(szChar[0]) != nUpperChar) continue;
+
+        void** vtable = *reinterpret_cast<void***>(pButton);
+        using IsDisabledFn = int (MS_ABI *)(void*);
+        using OnClickFn = void (MS_ABI *)(void*, long long);
+        if (reinterpret_cast<IsDisabledFn>(vtable[0x1c8 / sizeof(void*)])(pButton) != 0) {
+            continue;
+        }
+        long long topLeft;
+        std::memcpy(&topLeft, static_cast<const char*>(pButton) + 0xc8, sizeof(topLeft));
+        reinterpret_cast<OnClickFn>(vtable[0x4d8 / sizeof(void*)])(pButton, topLeft);
+        return TRUE;
+    }
+    return FALSE;
 }

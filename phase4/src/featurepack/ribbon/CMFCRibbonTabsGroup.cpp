@@ -142,7 +142,56 @@ bool AppendPointer(S_RibbonArrayView* array, void* value) {
     return true;
 }
 
+// The CAccessibilityData reset retail inlines at the head of OnSetAccData
+// (RVA 0xebc30) and SetACCData (RVA 0xebb50), in its exact order: the scalar
+// tail (+0x30 role/state as one qword, +0x38 hit, +0x3c rect, +0x4c point) is
+// zeroed, then CSimpleStringT::Empty (RVA 0x33b0) runs on name, value,
+// description, keys, help, name again, and default action.
+void ResetAccData(CAccessibilityData& data) {
+    data.m_nAccRole = 0;
+    data.m_bAccState = 0;
+    data.m_nAccHit = 0;
+    data.m_rectAccLocation.SetRectEmpty();
+    data.m_ptAccHit.x = 0;
+    data.m_ptAccHit.y = 0;
+    data.m_strAccName.Empty();
+    data.m_strAccValue.Empty();
+    data.m_strDescription.Empty();
+    data.m_strAccKeys.Empty();
+    data.m_strAccHelp.Empty();
+    data.m_strAccName.Empty();
+    data.m_strAccDefAction.Empty();
+}
+
 } // namespace
+
+// CMFCRibbonBaseElement::m_AccData (+0x40) and m_rect (+0xc8) of the retail
+// group, and the CMFCRibbonBar fields accNavigate reads.  The bar layout is the
+// retail one OpenMFC declares (sizeof 8400): +0x480 m_pMainButton, +0xb08
+// m_pActiveCategory, the m_TabElements group at +0x498 (its m_arButtons data at
+// +0x620 / size +0x628), the embedded QAT at +0x1380 whose m_bIsVisible (base
+// element +0x15c) is +0x14dc.
+constexpr size_t kOffAccData = 0x40;
+// oleacc.h NAVDIR_* values (retail's `sub $3 / sub $1 ...` dispatch chain).
+constexpr long NAVDIR_LEFT = 3, NAVDIR_RIGHT = 4, NAVDIR_NEXT = 5, NAVDIR_PREVIOUS = 6,
+               NAVDIR_FIRSTCHILD = 7, NAVDIR_LASTCHILD = 8;
+constexpr size_t kOffRect = 0xc8;
+static_assert(offsetof(CWnd, m_hWnd) == 0x40, "CWnd::m_hWnd @+0x40");
+static_assert(offsetof(CMFCRibbonBar, m_pMainButton) == 0x480, "m_pMainButton @+0x480");
+static_assert(offsetof(CMFCRibbonBar, m_TabElements) == 0x498, "m_TabElements @+0x498");
+static_assert(offsetof(CMFCRibbonBar, m_TabElements) + 0x188 == 0x620, "tab elements data @+0x620");
+static_assert(offsetof(CMFCRibbonBar, m_pActiveCategory) == 0xb08, "m_pActiveCategory @+0xb08");
+static_assert(offsetof(CMFCRibbonBar, m_QAToolbar) == 0x1380, "m_QAToolbar @+0x1380");
+
+inline CAccessibilityData& AccDataOf(void* pThis) {
+    return *reinterpret_cast<CAccessibilityData*>(static_cast<unsigned char*>(pThis) + kOffAccData);
+}
+
+extern "C" int MS_ABI impl__SetACCData_CMFCRibbonTab__UEAAHPEAVCWnd__AEAVCAccessibilityData___Z(
+    CMFCRibbonTab* pThis, CWnd* pParentWnd, CAccessibilityData& data);
+extern "C" void MS_ABI impl__OnAccDefaultAction_CMFCRibbonTab__UEAAXXZ(CMFCRibbonTab* pThis);
+extern "C" void MS_ABI impl__ClientToScreen_CWnd__QEBAXPEAUtagRECT___Z(
+    const CWnd* pThis, RECT* pRect);
 
 // Symbol: ??0CMFCRibbonTabsGroup@@QEAA@PEAVCMFCRibbonBaseElement@@@Z
 extern "C" void* MS_ABI impl___0CMFCRibbonTabsGroup__QEAA_PEAVCMFCRibbonBaseElement___Z(
@@ -158,6 +207,7 @@ extern "C" void* MS_ABI impl___0CMFCRibbonTabsGroup__QEAA_XZ(void* pThis) {
 // Retail mfc140u RVA 0xeba20 allocates 0x670 bytes and invokes the no-argument
 // constructor, but OpenMFC has no correctly-sized CMFCRibbonButtonsGroup base or local ribbon
 // vtable with which to construct that object. Keep dynamic creation explicit.
+// STUB: needs a retail-layout CMFCRibbonButtonsGroup base ctor and the group vftable (0x300ab8).
 // Symbol: ?CreateObject@CMFCRibbonTabsGroup@@SAPEAVCObject@@XZ
 extern "C" CObject* MS_ABI impl__CreateObject_CMFCRibbonTabsGroup__SAPEAVCObject__XZ() {
     return nullptr;
@@ -175,33 +225,59 @@ extern "C" void MS_ABI impl___1CMFCRibbonTabsGroup__UEAA_XZ(void* pThis) {
     SetPointerArraySize(&layout->m_arButtons, 0);
 }
 
-// The ANSI twin body at RVA 0xec830 (mfc140.dll) resets the embedded
-// CAccessibilityData and, when the parent bar/HWND and 1-based child index
-// are valid, directly dereferences the selected tab and calls its vtable slot
-// 0x168 (slot 45) without a null check. OpenMFC's sibling
-// CMFCRibbonTab::SetACCData definition is still a p0/p1 placeholder and its
-// local C++ vtable does not provide that retail slot; additionally, the +0x40
-// CString block is not constructed in OpenMFC's zero-filled opaque m_Tabs.
-// This cannot safely reset or dispatch the retail accessibility data. The
-// Unicode export has no resolved RVA.
+// CMFCRibbonTabsGroup::OnSetAccData(long) -- retail mfc140u RVA 0xebc30:
+//     m_AccData reset (see ResetAccData);
+//     if (m_pRibbonBar (+0xd8) == NULL || m_pRibbonBar->m_hWnd == NULL) return FALSE;
+//     int i = nIndex - 1;
+//     if (i < 0 || i >= m_arButtons.GetSize()) return FALSE;
+//     return m_arButtons[i]->SetACCData(m_pRibbonBar, m_AccData);   // vtable +0x168
+// The m_arButtons entries are the categories' embedded CMFCRibbonTab objects
+// (see UpdateTabs below); slot +0x168 of the CMFCRibbonTab vftable (0x301bd0)
+// is ?SetACCData@CMFCRibbonTab@@ (RVA 0xec690), called here directly.
 // Symbol: ?OnSetAccData@CMFCRibbonTabsGroup@@MEAAHJ@Z
 extern "C" int MS_ABI impl__OnSetAccData_CMFCRibbonTabsGroup__MEAAHJ_Z(
-    void* /*pThis*/, long /*lVal*/) {
-    return 0;
+    void* pThis, long nIndex) {
+    auto* layout = reinterpret_cast<S_CMFCRibbonTabsGroupLayout*>(pThis);
+    CAccessibilityData& data = AccDataOf(pThis);
+    ResetAccData(data);
+
+    auto* parentBar = static_cast<CWnd*>(
+        reinterpret_cast<CMFCRibbonBar*>(layout->m_pParentRibbonBar));
+    if (parentBar == nullptr || parentBar->m_hWnd == nullptr) return FALSE;
+    const long long index = static_cast<long long>(nIndex) - 1;
+    if (static_cast<int>(nIndex - 1) < 0 || index >= layout->m_arButtons.size) return FALSE;
+    auto* pTab = static_cast<CMFCRibbonTab**>(layout->m_arButtons.data)[index];
+    return impl__SetACCData_CMFCRibbonTab__UEAAHPEAVCWnd__AEAVCAccessibilityData___Z(
+        pTab, parentBar, data);
 }
 
-// The ANSI twin body at RVA 0xec750 (mfc140.dll) ignores its two explicit
-// arguments and writes the embedded CAccessibilityData at +0x40: it sets the
-// name to "Ribbon Tabs" and role 0x14, copies the element rect at +0xc8, and
-// maps it through the parent ribbon bar when that bar has an HWND. OpenMFC's
-// CMFCRibbonBaseElement does not construct that embedded data block: the local
-// ribbon-bar constructor zeroes the opaque m_Tabs storage, so its CString
-// members are not valid objects for Empty()/assignment. Keep this explicit
-// stub until the native base layout/constructor is modeled.
+// CMFCRibbonTabsGroup::SetACCData(CWnd*, CAccessibilityData&) -- retail mfc140u
+// RVA 0xebb50 ignores both arguments and fills its own m_AccData (+0x40):
+//     m_AccData reset;
+//     m_AccData.m_strAccName = L"Ribbon Tabs";            // literal at RVA 0x340d30
+//     m_AccData.m_nAccRole = ROLE_SYSTEM_PAGETABLIST (0x14); m_bAccState = 0;
+//     m_AccData.m_rectAccLocation = m_rect (+0xc8);
+//     if (m_pRibbonBar != NULL && m_pRibbonBar->m_hWnd != NULL)
+//         m_pRibbonBar->ClientToScreen(&m_AccData.m_rectAccLocation);
+//     return TRUE;
 // Symbol: ?SetACCData@CMFCRibbonTabsGroup@@MEAAHPEAVCWnd@@AEAVCAccessibilityData@@@Z
 extern "C" int MS_ABI impl__SetACCData_CMFCRibbonTabsGroup__MEAAHPEAVCWnd__AEAVCAccessibilityData___Z(
-    void* /*pThis*/, CWnd* /*pParent*/, CAccessibilityData& /*accData*/) {
-    return 0;
+    void* pThis, CWnd* /*pParent*/, CAccessibilityData& /*accData*/) {
+    auto* layout = reinterpret_cast<S_CMFCRibbonTabsGroupLayout*>(pThis);
+    CAccessibilityData& data = AccDataOf(pThis);
+    ResetAccData(data);
+    data.m_strAccName = L"Ribbon Tabs";
+    data.m_nAccRole = 0x14;
+    data.m_bAccState = 0;
+    std::memcpy(&data.m_rectAccLocation, static_cast<unsigned char*>(pThis) + kOffRect, sizeof(RECT));
+
+    auto* parentBar = static_cast<CWnd*>(
+        reinterpret_cast<CMFCRibbonBar*>(layout->m_pParentRibbonBar));
+    if (parentBar != nullptr && parentBar->m_hWnd != nullptr) {
+        impl__ClientToScreen_CWnd__QEBAXPEAUtagRECT___Z(
+            parentBar, reinterpret_cast<RECT*>(&data.m_rectAccLocation));
+    }
+    return TRUE;
 }
 
 // The ANSI twin body at RVA 0xecca0 (mfc140.dll) clears m_arButtons, then
@@ -231,10 +307,10 @@ extern "C" void MS_ABI impl__UpdateTabs_CMFCRibbonTabsGroup__QEAAXAEAV__CArray_P
 }
 
 // Retail mfc140u RVA 0xebea0 validates VT_I4 and the 1-based child index,
-// returns S_FALSE for child 0 or a null child, and otherwise invokes a child
-// virtual at vtable byte offset 0x2c8 (slot 89). Reproduce the validation and
-// null-child results; a non-null child's action cannot be dispatched through
-// OpenMFC's shorter placeholder vtable.
+// returns S_FALSE for child 0 or a null child, and otherwise invokes the
+// child's OnAccDefaultAction (vtable +0x2c8; in the CMFCRibbonTab vftable
+// 0x301bd0 that slot is ?OnAccDefaultAction@CMFCRibbonTab@@, RVA 0xec8c0,
+// called here directly) and returns S_OK.
 // Symbol: ?accDoDefaultAction@CMFCRibbonTabsGroup@@MEAAJUtagVARIANT@@@Z
 extern "C" long MS_ABI impl__accDoDefaultAction_CMFCRibbonTabsGroup__MEAAJUtagVARIANT___Z(
     void* pThis, VARIANT varChild) {
@@ -247,29 +323,162 @@ extern "C" long MS_ABI impl__accDoDefaultAction_CMFCRibbonTabsGroup__MEAAJUtagVA
     if (index >= layout->m_arButtons.size) return E_INVALIDARG;
     auto** buttons = static_cast<void**>(layout->m_arButtons.data);
     if (buttons[index] == nullptr) return S_FALSE;
-    return E_NOTIMPL;
+    impl__OnAccDefaultAction_CMFCRibbonTab__UEAAXXZ(static_cast<CMFCRibbonTab*>(buttons[index]));
+    return S_OK;
 }
 
-// Retail mfc140u RVA 0xebd10 converts the point with ScreenToClient, tests
-// each tab rect with PtInRect, and on a hit calls the tab's SetACCData virtual
-// at vtable byte offset 0x168 (slot 45). The sibling thunk is still a
-// p0/p1 placeholder and the local tab vtable lacks the retail slot, so this
-// callback-dependent operation remains unsupported. ScreenToClient (IAT
-// 0x1802c7318) and PtInRect (IAT 0x1802c72f8) were resolved with iatu.py.
+// CMFCRibbonTabsGroup::accHitTest(long, long, VARIANT*) -- retail mfc140u
+// RVA 0xebd10:
+//     if (pvarChild == NULL) return E_INVALIDARG;
+//     if (m_pRibbonBar == NULL || m_pRibbonBar->m_hWnd == NULL) return S_FALSE;
+//     pvarChild->vt = VT_I4; pvarChild->lVal = 0;
+//     CPoint pt(xLeft, yTop); ::ScreenToClient(m_pRibbonBar->m_hWnd, &pt);
+//     for (int i = 0; i < m_arButtons.GetSize(); i++) {
+//         CMFCRibbonBaseElement* pTab = m_arButtons[i];
+//         if (pTab != NULL && ::PtInRect(&pTab->m_rect (+0xc8), pt)) {
+//             pvarChild->lVal = i + 1;
+//             pTab->SetACCData(m_pRibbonBar, m_AccData);       // vtable +0x168
+//             break;
+//         }
+//     }
+//     return S_OK;
+// The tab's SetACCData is ?SetACCData@CMFCRibbonTab@@ (slot +0x168 of the
+// CMFCRibbonTab vftable 0x301bd0, RVA 0xec690), called here directly; its
+// result is ignored, as in retail.
 // Symbol: ?accHitTest@CMFCRibbonTabsGroup@@MEAAJJJPEAUtagVARIANT@@@Z
 extern "C" long MS_ABI impl__accHitTest_CMFCRibbonTabsGroup__MEAAJJJPEAUtagVARIANT___Z(
-    void* /*pThis*/, long /*x*/, long /*y*/, VARIANT* /*varChild*/) {
-    return E_NOTIMPL;
+    void* pThis, long xLeft, long yTop, VARIANT* pvarChild) {
+    if (pvarChild == nullptr) return E_INVALIDARG;
+    auto* layout = reinterpret_cast<S_CMFCRibbonTabsGroupLayout*>(pThis);
+    auto* parentBar = static_cast<CWnd*>(
+        reinterpret_cast<CMFCRibbonBar*>(layout->m_pParentRibbonBar));
+    if (parentBar == nullptr || parentBar->m_hWnd == nullptr) return S_FALSE;
+
+    pvarChild->vt = VT_I4;
+    pvarChild->lVal = 0;
+    POINT pt = {xLeft, yTop};
+    ::ScreenToClient(parentBar->m_hWnd, &pt);
+
+    for (int i = 0; i < layout->m_arButtons.size; ++i) {
+        auto* pTab = static_cast<unsigned char*>(static_cast<void**>(layout->m_arButtons.data)[i]);
+        if (pTab == nullptr) continue;
+        RECT rect;
+        std::memcpy(&rect, pTab + kOffRect, sizeof(rect));
+        if (::PtInRect(&rect, pt)) {
+            pvarChild->lVal = i + 1;
+            impl__SetACCData_CMFCRibbonTab__UEAAHPEAVCWnd__AEAVCAccessibilityData___Z(
+                reinterpret_cast<CMFCRibbonTab*>(pTab), parentBar, AccDataOf(pThis));
+            break;
+        }
+    }
+    return S_OK;
 }
 
-// Retail mfc140u RVA 0xebf30 navigates among child tabs and ribbon-bar
-// keyboard/context targets using state at parent-bar offsets +0x620, +0x628,
-// +0xb08, +0x14dc, and +0x480. That state and its navigation objects are not
-// modeled, so this remains an explicit unsupported stub.
+// CMFCRibbonTabsGroup::accNavigate(long, VARIANT, VARIANT*) -- retail mfc140u
+// RVA 0xebf30:
+//     pvarEndUpAt->vt = VT_EMPTY;                   // written before any check
+//     if (varStart.vt != VT_I4) return E_INVALIDARG;
+//     if (m_pRibbonBar == NULL || m_pRibbonBar->m_hWnd == NULL) return S_FALSE;
+//     switch (navDir) {
+//     case NAVDIR_RIGHT: case NAVDIR_NEXT:          // 4, 5
+//         if (varStart.lVal != 0) {
+//             pvarEndUpAt->vt = VT_I4; pvarEndUpAt->lVal = varStart.lVal + 1;
+//             if (pvarEndUpAt->lVal > m_arButtons.GetSize()) { vt = VT_EMPTY; return S_FALSE; }
+//             return S_OK;
+//         }
+//         pElem = bar->m_TabElements.m_arButtons.GetSize() > 0
+//               ? bar->m_TabElements.m_arButtons[0] : bar->m_pActiveCategory;
+//         break;
+//     case NAVDIR_LEFT: case NAVDIR_PREVIOUS:       // 3, 6
+//         if (varStart.lVal != 0) {
+//             pvarEndUpAt->vt = VT_I4; pvarEndUpAt->lVal = varStart.lVal - 1;
+//             if (pvarEndUpAt->lVal > 0) return S_OK;
+//             pvarEndUpAt->vt = VT_EMPTY; return S_FALSE;
+//         }
+//         if (bar->m_QAToolbar.m_bIsVisible) pElem = &bar->m_QAToolbar;
+//         else pElem = bar->m_pMainButton;
+//         break;
+//     case NAVDIR_FIRSTCHILD:                       // 7
+//         if (varStart.lVal != 0) return S_FALSE;
+//         pvarEndUpAt->vt = VT_I4; pvarEndUpAt->lVal = 1; return S_OK;
+//     case NAVDIR_LASTCHILD:                        // 8
+//         if (varStart.lVal != 0) return S_FALSE;
+//         pvarEndUpAt->vt = VT_I4; pvarEndUpAt->lVal = (int)m_arButtons.GetSize(); return S_OK;
+//     default: return S_FALSE;
+//     }
+//     if (pElem == NULL) return S_FALSE;
+//     pvarEndUpAt->vt = VT_DISPATCH; pElem->ExternalAddRef();          // 0x26cd80
+//     pvarEndUpAt->pdispVal = (IDispatch*)pElem->GetInterface(&IID_IDispatch);  // 0x26ce40
+//     return S_OK;
+// The control flow, the VT_EMPTY pre-write and the index stepping are exact.
+// Deviation (same as CMFCRibbonPanel::accNavigate): the lVal == 0 branches
+// hand back the IDispatch of a CCmdTarget-derived retail element, but OpenMFC's
+// ribbon elements/categories derive from CObject and carry no IDispatch, so
+// once retail would have found such an element this returns S_FALSE with
+// VT_EMPTY.  A NULL target yields S_FALSE in both.
 // Symbol: ?accNavigate@CMFCRibbonTabsGroup@@MEAAJJUtagVARIANT@@PEAU2@@Z
 extern "C" long MS_ABI impl__accNavigate_CMFCRibbonTabsGroup__MEAAJJUtagVARIANT__PEAU2__Z(
-    void* /*pThis*/, long /*navDir*/, VARIANT /*varStart*/, VARIANT* /*varEnd*/) {
-    return E_NOTIMPL;
+    void* pThis, long navDir, VARIANT varStart, VARIANT* pvarEndUpAt) {
+    pvarEndUpAt->vt = VT_EMPTY;
+    if (varStart.vt != VT_I4) return E_INVALIDARG;
+
+    auto* layout = reinterpret_cast<S_CMFCRibbonTabsGroupLayout*>(pThis);
+    auto* bar = reinterpret_cast<CMFCRibbonBar*>(layout->m_pParentRibbonBar);
+    if (bar == nullptr || static_cast<CWnd*>(bar)->m_hWnd == nullptr) return S_FALSE;
+    auto* barBytes = reinterpret_cast<unsigned char*>(bar);
+
+    void* pElem = nullptr;
+    switch (navDir) {
+    case NAVDIR_RIGHT:
+    case NAVDIR_NEXT:
+        if (varStart.lVal != 0) {
+            pvarEndUpAt->vt = VT_I4;
+            pvarEndUpAt->lVal = varStart.lVal + 1;
+            if (static_cast<long long>(pvarEndUpAt->lVal) > layout->m_arButtons.size) {
+                pvarEndUpAt->vt = VT_EMPTY;
+                return S_FALSE;
+            }
+            return S_OK;
+        } else {
+            const auto* tabElements = reinterpret_cast<const S_RibbonArrayView*>(
+                bar->m_TabElements + offsetof(S_CMFCRibbonTabsGroupLayout, m_arButtons));
+            if (static_cast<int>(tabElements->size) > 0) {
+                pElem = static_cast<void**>(tabElements->data)[0];
+            } else {
+                pElem = bar->m_pActiveCategory;
+            }
+        }
+        break;
+    case NAVDIR_LEFT:
+    case NAVDIR_PREVIOUS:
+        if (varStart.lVal != 0) {
+            pvarEndUpAt->vt = VT_I4;
+            pvarEndUpAt->lVal = varStart.lVal - 1;
+            if (pvarEndUpAt->lVal > 0) return S_OK;
+            pvarEndUpAt->vt = VT_EMPTY;
+            return S_FALSE;
+        }
+        if (*reinterpret_cast<const int*>(barBytes + 0x14dc) != 0) {
+            pElem = bar->m_QAToolbar;
+        } else {
+            pElem = bar->m_pMainButton;
+        }
+        break;
+    case NAVDIR_FIRSTCHILD:
+        if (varStart.lVal != 0) return S_FALSE;
+        pvarEndUpAt->vt = VT_I4;
+        pvarEndUpAt->lVal = 1;
+        return S_OK;
+    case NAVDIR_LASTCHILD:
+        if (varStart.lVal != 0) return S_FALSE;
+        pvarEndUpAt->vt = VT_I4;
+        pvarEndUpAt->lVal = static_cast<long>(layout->m_arButtons.size);
+        return S_OK;
+    default:
+        return S_FALSE;
+    }
+    (void)pElem;   // found or NULL: no IDispatch to hand back (see deviation above)
+    return S_FALSE;
 }
 
 // Retail mfc140u RVA 0xebf10 returns E_INVALIDARG for a null output pointer;
@@ -283,13 +492,27 @@ extern "C" long MS_ABI impl__get_accChildCount_CMFCRibbonTabsGroup__MEAAJPEAJ_Z(
     return S_OK;
 }
 
-// Retail mfc140u RVA 0xebe40 refreshes this object's accessibility data and
-// returns a BSTR from m_strAccDefAction. That refresh requires the unmodeled
-// CMFCRibbonTab::SetACCData virtual callback described above.
+// CMFCRibbonTabsGroup::get_accDefaultAction(VARIANT, BSTR*) -- retail mfc140u
+// RVA 0xebe40:
+//     if (varChild.vt != VT_I4 || varChild.lVal < 1) return S_FALSE;
+//     OnSetAccData(varChild.lVal);                              // vtable +0x160
+//     *pszDefaultAction = m_AccData.m_strAccDefAction.AllocSysString();
+//     return S_OK;
+// AllocSysString is inlined as SysAllocStringLen (OLEAUT32 #4) on the +0x68
+// string; a NULL result throws through CSimpleStringT::ThrowMemoryException
+// (RVA 0x3160).  Slot +0x160 of the group's vftable (0x300ab8) is this class's
+// own OnSetAccData (RVA 0xebc30), called directly.  Retail does not NULL-check
+// the output pointer.
 // Symbol: ?get_accDefaultAction@CMFCRibbonTabsGroup@@MEAAJUtagVARIANT@@PEAPEA_W@Z
 extern "C" long MS_ABI impl__get_accDefaultAction_CMFCRibbonTabsGroup__MEAAJUtagVARIANT__PEAPEA_W_Z(
-    void* /*pThis*/, VARIANT /*varChild*/, wchar_t** /*defaultAction*/) {
-    return E_NOTIMPL;
+    void* pThis, VARIANT varChild, wchar_t** pszDefaultAction) {
+    if (varChild.vt != VT_I4 || varChild.lVal < 1) return S_FALSE;
+    impl__OnSetAccData_CMFCRibbonTabsGroup__MEAAHJ_Z(pThis, varChild.lVal);
+    const CString& action = AccDataOf(pThis).m_strAccDefAction;
+    BSTR bstr = ::SysAllocStringLen(action.GetString(), static_cast<UINT>(action.GetLength()));
+    if (bstr == nullptr) impl__AfxThrowMemoryException__YAXXZ();
+    *pszDefaultAction = bstr;
+    return S_OK;
 }
 
 // The ANSI twin body at RVA 0xd9090 (mfc140.dll) validates and clears the

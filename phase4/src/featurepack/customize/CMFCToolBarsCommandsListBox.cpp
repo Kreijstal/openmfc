@@ -84,15 +84,12 @@
 //      manager's override (Office2003 / OfficeXP / VS2008 / Windows have
 //      exports) is NOT honoured.
 //
-//  (3) Button virtuals cannot be dispatched.  DrawItem and OnLButtonDown call
-//      CMFCToolBarButton virtuals (OnDrawOnCustomizeList, vslot 29 +0xe8;
-//      PrepareDrag, vslot 5 +0x28).  An OpenMFC button's vptr is the mingw
-//      (Itanium) vtable -- OpenMFC_PatchToolBarButtonVtable has no caller, see
-//      visualmanager/CMFCVisualManagerOfficeXP.cpp -- so those slots cannot be
-//      read, and the base-class exports in toolbar/CMFCToolBarButton.cpp are
-//      still `return 0` placeholders with parameter lists that do not match
-//      their mangled names.  Both handlers are therefore left stubbed, with
-//      the retail body recorded above each.
+//  (3) Button virtuals.  DrawItem and OnLButtonDown call CMFCToolBarButton
+//      virtuals (OnDrawOnCustomizeList, vslot 29 +0xe8; PrepareDrag, vslot 5
+//      +0x28).  An OpenMFC-built button's clang-cl vtable does not follow the
+//      retail slot order, so such a button is served by the exported base body
+//      (its override is not reached); a client-built button is dispatched
+//      through the retail slot.  See VOnDrawOnCustomizeList below.
 //
 //  (4) Message routing.  OnLButtonDown / OnEraseBkgnd are reached in retail
 //      through this class's message map.  OpenMFC's map for it
@@ -115,6 +112,20 @@ extern "C" CSize* MS_ABI impl__GetMenuImageSize_CMFCToolBar__SA_AVCSize__XZ(CSiz
 extern "C" unsigned long MS_ABI impl__OnFillCommandsListBackground_CMFCVisualManager__UEAAKPEAVCDC__VCRect__H_Z(
     CMFCVisualManager* pThis, CDC* pDC, CRect rect, int bIsSelected);                            // featurepack/visualmanager/CMFCVisualManager.cpp
 extern "C" void* impl__m_pVisManager_CMFCVisualManager__1PEAV1_EA;                               // core/runtime/StaticData.cpp
+extern "C" CDC*  MS_ABI impl__FromHandle_CDC__SAPEAV1_PEAUHDC_____Z(HDC hDC);                       // core/gdi/CDC.cpp
+extern "C" void  MS_ABI impl__GetText_CListBox__QEBAXHAEAV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL___Z(
+    const CListBox* pThis, int nIndex, CString* rString);                                        // core/controls/CListBox.cpp
+extern "C" int   MS_ABI impl__OnDrawOnCustomizeList_CMFCToolBarButton__UEAAHPEAVCDC__AEBVCRect__H_Z(
+    void* pThis, CDC* pDC, const RECT* pRect, int bSelected);                                    // featurepack/toolbar/CMFCToolBarButton.cpp
+extern "C" int   MS_ABI impl__PrepareDrag_CMFCToolBarButton__UEAAHAEAVCOleDataSource___Z(
+    void* pThis, COleDataSource* pSource);                                                       // featurepack/toolbar/CMFCToolBarButton.cpp
+extern "C" __int64 MS_ABI impl__Default_CWnd__IEAA_JXZ(CWnd* pThis);                              // core/window/Thunks.cpp
+extern "C" HINSTANCE MS_ABI impl__AfxFindResourceHandle__YAPEAUHINSTANCE____PEB_W0_Z(const wchar_t* lpszResource, const wchar_t* lpszType);   // core/runtime/Globals.cpp
+extern "C" COleDataSource* impl___0COleDataSource__QEAA_XZ(void* p);                              // core/ole/COleDataSource.cpp
+extern "C" void impl___1COleDataSource__UEAA_XZ(COleDataSource* p);                               // core/ole/COleDataSource.cpp
+extern "C" DROPEFFECT impl__DoDragDrop_COleDataSource__QEAAKKPEBUtagRECT__PEAVCOleDropSource___Z(
+    COleDataSource* p, DWORD e, LPCRECT r, COleDropSource* d);                                    // core/ole/COleDataSource.cpp
+extern "C" IMAGE_DOS_HEADER __ImageBase;
 
 namespace {
 
@@ -136,6 +147,36 @@ inline HWND Hwnd(const void* p) { return static_cast<const CWnd*>(p)->m_hWnd; }
 
 // The vptr impl___0CWnd__QEAA_XZ installs; see deviation (1).
 void* s_cwndVptr = nullptr;
+
+// Button virtual dispatch, the convention of toolbar/CMFCToolBarButton.cpp: a
+// button whose vptr lies in this image is an OpenMFC-built object (its clang-cl
+// vtable does not have the retail slot order) and is served by the exported base
+// body; any other button is a client-built object whose MSVC vtable has the
+// retail layout and is dispatched through the retail slot.
+bool IsOwnObject(const void* pObject) {
+    const void* vptr = *reinterpret_cast<const void* const*>(pObject);
+    const unsigned char* base = reinterpret_cast<const unsigned char*>(&__ImageBase);
+    const IMAGE_NT_HEADERS* nt = reinterpret_cast<const IMAGE_NT_HEADERS*>(
+        base + reinterpret_cast<const IMAGE_DOS_HEADER*>(base)->e_lfanew);
+    const unsigned char* p = static_cast<const unsigned char*>(vptr);
+    return p >= base && p < base + nt->OptionalHeader.SizeOfImage;
+}
+template <typename Fn>
+Fn VSlot(const void* pObject, int nSlot) {
+    return reinterpret_cast<Fn>((*reinterpret_cast<void* const* const*>(pObject))[nSlot]);
+}
+int VOnDrawOnCustomizeList(void* pButton, CDC* pDC, const RECT* pRect, int bSelected) {   // vslot 29 (+0xe8)
+    if (IsOwnObject(pButton))
+        return impl__OnDrawOnCustomizeList_CMFCToolBarButton__UEAAHPEAVCDC__AEBVCRect__H_Z(pButton, pDC, pRect, bSelected);
+    typedef int (MS_ABI* Fn)(void*, CDC*, const RECT*, int);
+    return VSlot<Fn>(pButton, 29)(pButton, pDC, pRect, bSelected);
+}
+int VPrepareDrag(void* pButton, COleDataSource* pSrc) {                                     // vslot 5 (+0x28)
+    if (IsOwnObject(pButton))
+        return impl__PrepareDrag_CMFCToolBarButton__UEAAHAEAVCOleDataSource___Z(pButton, pSrc);
+    typedef int (MS_ABI* Fn)(void*, COleDataSource*);
+    return VSlot<Fn>(pButton, 5)(pButton, pSrc);
+}
 
 } // namespace
 
@@ -169,7 +210,7 @@ extern "C" void MS_ABI impl___1CMFCToolBarsCommandsListBox__UEAA_XZ(void* pThis)
 }
 
 // Symbol: ?DrawItem@CMFCToolBarsCommandsListBox@@UEAAXPEAUtagDRAWITEMSTRUCT@@@Z
-// STUB -- deviation (3).  Retail 0x176970 (mfc140u):
+// Retail 0x176970 (mfc140u), transcribed:
 //     CDC* pDC = CDC::FromHandle(lpDIS->hDC);                  // 0x2a2450, +0x20
 //     CRect rect; ::CopyRect(&rect, &lpDIS->rcItem);            // IAT 0x1802c7218, +0x28
 //     if (lpDIS->itemID == (UINT)-1) return;                    // +0x08
@@ -182,13 +223,26 @@ extern "C" void MS_ABI impl___1CMFCToolBarsCommandsListBox__UEAA_XZ(void* pThis)
 //     pButton->OnDrawOnCustomizeList(pDC, rect,                 // button vslot 29 (+0xe8)
 //         (lpDIS->itemState & (ODS_SELECTED | ODS_FOCUS)) == (ODS_SELECTED | ODS_FOCUS));   // +0x10, and $0x11
 //     pButton->m_strText = strText;                             // 0xde30, then strText released
-// The button draw -- the part that paints each command's image and text --
-// cannot be reached (deviation (3)), so the body is not implemented; painting
-// only the background would leave every item blank.
+// Deviation (2) for the visual manager; the button call follows the dispatch
+// convention above VOnDrawOnCustomizeList.
 extern "C" void MS_ABI impl__DrawItem_CMFCToolBarsCommandsListBox__UEAAXPEAUtagDRAWITEMSTRUCT___Z(
     void* pThis, DRAWITEMSTRUCT* lpDIS) {
-    (void)pThis;
-    (void)lpDIS;
+    CDC* pDC = impl__FromHandle_CDC__SAPEAV1_PEAUHDC_____Z(lpDIS->hDC);
+    RECT rect;
+    ::CopyRect(&rect, &lpDIS->rcItem);
+    if (lpDIS->itemID == static_cast<UINT>(-1)) return;
+    unsigned char* pButton = reinterpret_cast<unsigned char*>(
+        ::SendMessageW(Hwnd(pThis), LB_GETITEMDATA, static_cast<WPARAM>(static_cast<int>(lpDIS->itemID)), 0));
+    CString* pButtonText = reinterpret_cast<CString*>(pButton + 0x38);   // CMFCToolBarButton::m_strText
+    CString strText(*pButtonText);
+    impl__GetText_CListBox__QEBAXHAEAV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL___Z(
+        static_cast<const CListBox*>(static_cast<CWnd*>(pThis)), static_cast<int>(lpDIS->itemID), pButtonText);
+    CMFCVisualManager* pVM = static_cast<CMFCVisualManager*>(impl__m_pVisManager_CMFCVisualManager__1PEAV1_EA);
+    if (pVM != nullptr)
+        impl__OnFillCommandsListBackground_CMFCVisualManager__UEAAKPEAVCDC__VCRect__H_Z(pVM, pDC, CRect(rect), FALSE);
+    VOnDrawOnCustomizeList(pButton, pDC, &rect,
+                           (lpDIS->itemState & (ODS_SELECTED | ODS_FOCUS)) == (ODS_SELECTED | ODS_FOCUS));
+    *pButtonText = strText;
 }
 
 // Symbol: ?MeasureItem@CMFCToolBarsCommandsListBox@@UEAAXPEAUtagMEASUREITEMSTRUCT@@@Z
@@ -227,7 +281,7 @@ extern "C" int MS_ABI impl__OnEraseBkgnd_CMFCToolBarsCommandsListBox__IEAAHPEAVC
 }
 
 // Symbol: ?OnLButtonDown@CMFCToolBarsCommandsListBox@@IEAAXIVCPoint@@@Z
-// STUB -- deviation (3).  Retail 0x1767c0 (mfc140u):
+// Retail 0x1767c0 (mfc140u), transcribed:
 //     CWnd::Default();                                          // 0x28ac80
 //     int iIndex = (int)::SendMessage(m_hWnd, LB_GETCURSEL /*0x188*/, 0, 0);
 //     if (iIndex == -1) return;
@@ -241,20 +295,42 @@ extern "C" int MS_ABI impl__OnEraseBkgnd_CMFCToolBarsCommandsListBox__IEAAHPEAVC
 //     pButton->m_bDragFromCollection = TRUE;                    // +0x20
 //     pButton->PrepareDrag(srcItem);                            // button vslot 5 (+0x28)
 //     pButton->m_bDragFromCollection = FALSE;
-//     ::SetCursor(AfxGetApp()->LoadCursor(IDC_AFXBARRES_DELETE /*16133*/));
-//         // AfxGetModuleState 0x133930 (result unused: CWinApp::LoadCursor is
-//         // inline), AfxFindResourceHandle(0x3f05, RT_GROUP_CURSOR) 0x2aeb50,
-//         // IAT LoadCursorW 0x1802c71a8, SetCursor 0x1802c71e0
+//     ::SetCursor(::LoadCursor(AfxFindResourceHandle(MAKEINTRESOURCE(16133), RT_GROUP_CURSOR),
+//                              MAKEINTRESOURCE(16133)));       // 0x2aeb50, IAT LoadCursorW / SetCursor
+//         // (AfxGetModuleState 0x133930 is called first; its result is unused --
+//         //  CWinApp::LoadCursor is inline)
 //     srcItem.DoDragDrop(DROPEFFECT_COPY | DROPEFFECT_MOVE, &rect,
 //                        &CMFCToolBar::m_DropSource);           // 0x25a690; static 0x1803c2510
 //     // ~COleDataSource                                        // 0x252fd0
-// PrepareDrag -- which fills the drag data -- cannot be reached (deviation
-// (3)), so the body is not implemented.
+// DEVIATION: the drop source passed is NULL (COleDataSource's default source):
+// OpenMFC's ?m_DropSource@CMFCToolBar@@ (toolbar/CMFCToolBar.cpp) is a
+// 144-byte data blob with no vtable, and DoDragDrop calls its virtuals.
 extern "C" void MS_ABI impl__OnLButtonDown_CMFCToolBarsCommandsListBox__IEAAXIVCPoint___Z(
     void* pThis, unsigned int nFlags, long long point) {
-    (void)pThis;
-    (void)nFlags;
-    (void)point;
+    const POINT pt = { static_cast<LONG>(static_cast<unsigned int>(static_cast<unsigned long long>(point) & 0xffffffffu)),
+                       static_cast<LONG>(static_cast<unsigned int>(static_cast<unsigned long long>(point) >> 32)) };
+    impl__Default_CWnd__IEAA_JXZ(static_cast<CWnd*>(pThis));
+    const int iIndex = static_cast<int>(::SendMessageW(Hwnd(pThis), LB_GETCURSEL, 0, 0));
+    if (iIndex == -1) return;
+    RECT rect = { 0, 0, 0, 0 };
+    ::SendMessageW(Hwnd(pThis), LB_GETITEMRECT, static_cast<WPARAM>(iIndex), reinterpret_cast<LPARAM>(&rect));
+    if (!::PtInRect(&rect, pt)) return;
+    ::SendMessageW(Hwnd(pThis), WM_LBUTTONUP, nFlags,
+                   static_cast<LPARAM>(static_cast<unsigned int>(MAKELONG(pt.x, pt.y))));
+    unsigned char* pButton = reinterpret_cast<unsigned char*>(
+        ::SendMessageW(Hwnd(pThis), LB_GETITEMDATA, static_cast<WPARAM>(iIndex), 0));
+    alignas(8) unsigned char srcBuf[sizeof(COleDataSource)];
+    impl___0COleDataSource__QEAA_XZ(srcBuf);
+    COleDataSource* pSrc = reinterpret_cast<COleDataSource*>(srcBuf);
+    const int bTrue = TRUE, bFalse = FALSE;
+    std::memcpy(pButton + 0x20, &bTrue, sizeof bTrue);      // m_bDragFromCollection
+    VPrepareDrag(pButton, pSrc);
+    std::memcpy(pButton + 0x20, &bFalse, sizeof bFalse);
+    ::SetCursor(::LoadCursorW(impl__AfxFindResourceHandle__YAPEAUHINSTANCE____PEB_W0_Z(MAKEINTRESOURCEW(16133), RT_GROUP_CURSOR),
+                              MAKEINTRESOURCEW(16133)));
+    impl__DoDragDrop_COleDataSource__QEAAKKPEBUtagRECT__PEAVCOleDropSource___Z(
+        pSrc, DROPEFFECT_COPY | DROPEFFECT_MOVE, &rect, nullptr);
+    impl___1COleDataSource__UEAA_XZ(pSrc);
 }
 
 // Symbol: ?PreSubclassWindow@CMFCToolBarsCommandsListBox@@MEAAXXZ

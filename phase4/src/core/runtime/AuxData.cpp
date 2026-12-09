@@ -11,7 +11,10 @@
 // ?afxData is data at RVA 0x3c32c0 (mfc140u). Preserve its existing 176-byte
 // storage extent: the shadow has a 120-byte known prefix and an opaque tail.
 // Retail's initializer entry RVA 0x2270 (mfc140u) stores 2 at AUX_DATA+0x10
-// and +0x14 (instruction RVAs 0x22c8 and 0x22ce).
+// and +0x14 (instruction RVAs 0x22c8 and 0x22ce). Its full sequence -- UpdateSysMetrics
+// (0x1d5e40), hbrBtnFace=NULL, UpdateSysColors (0x1d5dbc), hcurWait/hcurArrow =
+// LoadCursorW(NULL, IDC_WAIT/IDC_ARROW), hbmMenuDot=NULL, cx/cyBorder2=2, +0x58=NULL,
+// atexit(destructor) -- is what InitializeAuxData/AuxDataLifetime below perform.
 namespace openmfc { namespace detail {
 struct AuxDataExportStorage {
     AuxData data;

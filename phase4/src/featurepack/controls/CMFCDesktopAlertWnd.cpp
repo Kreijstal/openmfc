@@ -34,8 +34,10 @@
 // the symbol name is unaffected and a pointer parameter is ABI-identical.
 #include <windows.h>
 #include <cstddef>
+#include <cstdlib>
 #include <cstring>
 #include <ctime>
+#include <cwchar>
 
 #ifdef __GNUC__
   #define MS_ABI __attribute__((ms_abi))
@@ -228,6 +230,8 @@ constexpr int kGlobalDataIsRemoteSess   = 0x25c;
 constexpr int kGlobalDataMenuAnimation  = 0x26c;
 constexpr int kGlobalDataMenuFadeEffect = 0x270;
 constexpr int kGlobalDataBitsPerPixel   = 0x288;
+constexpr int kGlobalDataSizeSmallIcon  = 0x1a0;   // CSize m_sizeSmallIcon (OnDraw 0x3dc6b reads 0x1803c17c0)
+constexpr int kGlobalDataFontRegular    = 0x1a8;   // CFont fontRegular   (OnDraw 0x3dd61 loads 0x1803c17c8)
 
 } // namespace
 
@@ -250,6 +254,18 @@ extern "C" void    MS_ABI impl___1CPaintDC__UEAA_XZ(void* pThis);               
 extern "C" void    MS_ABI impl__Initialize_AFX_GLOBAL_DATA__QEAAXXZ(void* pThis);         // featurepack/CMFC_misc_stubs.cpp
 extern "C" unsigned char impl__afxGlobalData__3UAFX_GLOBAL_DATA__A[720];                  // featurepack/CMFC_misc_stubs.cpp:3652
 extern "C" unsigned int  impl__AFX_WM_ON_CLOSEPOPUPWINDOW__3IA;                           // core/runtime/Globals.cpp:125
+extern "C" void* impl__m_pVisManager_CMFCVisualManager__1PEAV1_EA;                       // core/runtime/StaticData.cpp
+// CRect by value is a 16-byte aggregate: the MS x64 ABI passes it as a pointer to a
+// caller-owned copy, so `const RECT*` is the ABI-identical spelling in this TU.
+extern "C" void MS_ABI impl__OnDrawPopupWindowBorder_CMFCVisualManager__UEAAXPEAVCDC__VCRect___Z(
+    void* pVM, void* pDC, const RECT* pRect);                                              // featurepack/visualmanager/Thunks.cpp
+extern "C" unsigned long MS_ABI impl__OnDrawPopupWindowCaption_CMFCVisualManager__UEAAKPEAVCDC__VCRect__PEAVCMFCDesktopAlertWnd___Z(
+    void* pVM, void* pDC, const RECT* pRect, void* pPopupWnd);                             // featurepack/visualmanager/Thunks.cpp
+extern "C" unsigned long MS_ABI impl__SetTextColor_CDC__UEAAKK_Z(void* pThis, unsigned long crColor);   // core/gdi/CDC.cpp
+extern "C" int   MS_ABI impl__SetBkMode_CDC__QEAAHH_Z(void* pThis, int nBkMode);                       // core/gdi/CDC.cpp
+extern "C" void* MS_ABI impl__SelectObject_CDC__UEAAPEAVCFont__PEAV2__Z(void* pThis, void* pFont);     // core/gdi/CDC.cpp
+extern "C" int   MS_ABI impl__DrawTextW_CDC__QEAAHPEB_WHPEAUTAGRECT__I_Z(
+    void* pThis, const wchar_t* lpszString, int nCount, RECT* lpRect, unsigned int nFormat);         // detail/GdicoreSupport.cpp
 
 // CMFCDesktopAlertDialog::HasFocus -- featurepack/controls/CMFCDesktopAlertDialog.cpp:36
 // is still a generated stub whose parameter list LOST the `this` pointer
@@ -669,32 +685,108 @@ extern "C" void* MS_ABI impl__GetDialogSize_CMFCDesktopAlertWnd__UEAA_AVCSize__X
 // Painting
 // ===========================================================================
 
-// Retail RVA 0x3d960 (mfc140).  NOT transcribed -- see the `stubbed` report.
-// The body reads ::GetClientRect, then dispatches twice on the visual
-// manager: slot 122 (+0x3d0), which is
-// ?OnDrawPopupWindowBorder@CMFCVisualManager@@UEAAXPEAVCDC@@VCRect@@@Z
-// (RVA 0x189730, mfc140 -- read out of the vftable qword preceding the one
-// below), and slot 123 (+0x3d8), which is
-// ?OnDrawPopupWindowCaption@CMFCVisualManager@@UEAAKPEAVCDC@@VCRect@@PEAVCMFCDesktopAlertWnd@@@Z
-// (RVA 0x189810, mfc140, the qword at VA 0x18031a350) and returns the caption
-// text colour.  Then -- only when m_bSmallCaption is FALSE -- it moves the
-// caption rect's LEFT edge in by 4, pulls its right edge in to 4 px left of
-// the menu button (or, if that has no HWND, the close button) via
-// ::GetWindowRect + CWnd::ScreenToClient (0x2a11f0), fetches the icon with
-// ::SendMessage(m_hWnd, WM_GETICON, 0, 0), paints it with
-// ::DrawState(pDC->m_hDC, NULL, NULL, (LPARAM)hIcon, 0, x, y, cx, cy,
-// DST_ICON) at afxGlobalData.m_sizeSmallIcon (+0x1a0), and finally draws the
-// window text with DT_SINGLELINE|DT_VCENTER|DT_END_ELLIPSIS (0x8024) in
-// afxGlobalData.fontRegular (+0x1a8 -- the first CFont after m_sizeSmallIcon
-// in afxglobals.h, NOT fontBold).  That last half needs CWnd::GetWindowText
-// (0x28a280) into a CString, CDC::SetBkMode (0x2a07a0) and five CDC vftable
-// dispatches at three slots (+0x70 twice, +0x60 twice, +0xe0 once, i.e.
-// slots 14, 12 and 28 -- their MFC names are not verified here); this tree's
-// CString-by-reference ABI and CDC vftable are not settled enough to
-// transcribe it faithfully, and a half-painted caption is worse than none.
+// Retail RVA 0x3db10 (mfc140u), transcribed:
+//     CRect rectClient; ::GetClientRect(m_hWnd, &rectClient);
+//     CMFCVisualManager::GetInstance()->OnDrawPopupWindowBorder(pDC, rectClient);       // vslot 122 (+0x3d0)
+//     CRect rectCaption = GetCaptionRect();                                              // 0x3d810
+//     COLORREF clrText = CMFCVisualManager::GetInstance()
+//         ->OnDrawPopupWindowCaption(pDC, rectCaption, this);                            // vslot 123 (+0x3d8)
+//     if (m_bSmallCaption) return;                                                       // +0x10c
+//     CRect rectText = rectCaption;  rectText.left += 4;
+//     CWnd* pBtn = m_btnMenu.GetSafeHwnd() ? &m_btnMenu (+0xc60)
+//                : m_btnClose.GetSafeHwnd() ? &m_btnClose (+0x138) : NULL;
+//     if (pBtn) { CRect r; ::GetWindowRect(pBtn->m_hWnd, &r); ScreenToClient(&r);   // 0x2a32b0
+//                 rectText.right = r.left - 4; }
+//     HICON hIcon = (HICON)::SendMessage(m_hWnd, WM_GETICON, 0, 0);
+//     if (hIcon != NULL) {
+//         CSize sizeIcon = GetGlobalData()->m_sizeSmallIcon;                             // +0x1a0
+//         int x = rectCaption.left + 4;
+//         int y = rectCaption.top + (rectCaption.Height() - sizeIcon.cy) / 2;
+//         ::DrawState(pDC->m_hDC, NULL, NULL, (LPARAM)hIcon, 0, x, y,
+//                     sizeIcon.cx, sizeIcon.cy, DST_ICON);
+//         rectText.left = x + sizeIcon.cx + 4;
+//     }
+//     CString strText; GetWindowText(strText);                                           // 0x28be00
+//     if (!strText.IsEmpty()) {
+//         COLORREF clrOld = pDC->SetTextColor(clrText);                                  // CDC vslot 14
+//         pDC->SetBkMode(TRANSPARENT);                                                   // 0x2a2860
+//         CFont* pOldFont = pDC->SelectObject(&GetGlobalData()->fontRegular);            // CDC vslot 12, +0x1a8
+//         pDC->DrawText(strText, strText.GetLength(), rectText,
+//                       DT_SINGLELINE | DT_VCENTER | DT_END_ELLIPSIS);                   // CDC vslot 28, 0x8024
+//         pDC->SelectObject(pOldFont);  pDC->SetTextColor(clrOld);
+//     }
+// DEVIATIONS: GetInstance (non-exported 0x9774) becomes the exported
+// ?m_pVisManager@ pointer (calls skipped while NULL); the two manager thunks
+// dispatch virtually on the OpenMFC manager object.  GetCaptionRect is this
+// file's thunk (no MSVC vftable, see GetCaptionRect).  The CDC virtuals go to the
+// exported CDC thunks / the DLL's DrawTextW helper, as CMFCDesktopAlertDialog.cpp
+// does.  The window text is read with ::GetWindowTextLength/::GetWindowText into
+// a heap buffer (what CWnd::GetWindowText does into the CString's buffer).
 // Symbol: ?OnDraw@CMFCDesktopAlertWnd@@UEAAXPEAVCDC@@@Z
 extern "C" void MS_ABI impl__OnDraw_CMFCDesktopAlertWnd__UEAAXPEAVCDC___Z(void* pThis, void* pDC) {
-    (void)pThis; (void)pDC;
+    if (pThis == nullptr || pDC == nullptr) return;
+    AlertWndLayout* p = L(pThis);
+    void* pVM = impl__m_pVisManager_CMFCVisualManager__1PEAV1_EA;
+
+    RECT rectClient = { 0, 0, 0, 0 };
+    ::GetClientRect(HWndOf(pThis), &rectClient);
+    if (pVM != nullptr) {
+        RECT rcArg = rectClient;
+        impl__OnDrawPopupWindowBorder_CMFCVisualManager__UEAAXPEAVCDC__VCRect___Z(pVM, pDC, &rcArg);
+    }
+    RECT rectCaption;
+    impl__GetCaptionRect_CMFCDesktopAlertWnd__IEAA_AVCRect__XZ(pThis, &rectCaption);
+    COLORREF clrText = 0;
+    if (pVM != nullptr) {
+        RECT rcArg = rectCaption;
+        clrText = impl__OnDrawPopupWindowCaption_CMFCVisualManager__UEAAKPEAVCDC__VCRect__PEAVCMFCDesktopAlertWnd___Z(
+            pVM, pDC, &rcArg, pThis);
+    }
+    if (p->m_bSmallCaption) return;
+
+    RECT rectText = rectCaption;
+    rectText.left += 4;
+    const void* pBtn = nullptr;
+    if (HWndOf(p->m_btnMenu) != nullptr) pBtn = p->m_btnMenu;
+    else if (HWndOf(p->m_btnClose) != nullptr) pBtn = p->m_btnClose;
+    if (pBtn != nullptr) {
+        RECT rectBtn = { 0, 0, 0, 0 };
+        ::GetWindowRect(HWndOf(pBtn), &rectBtn);
+        impl__ScreenToClient_CWnd__QEBAXPEAUtagRECT___Z(pThis, &rectBtn);
+        rectText.right = rectBtn.left - 4;
+    }
+
+    HICON hIcon = reinterpret_cast<HICON>(::SendMessageW(HWndOf(pThis), WM_GETICON, 0, 0));
+    if (hIcon != nullptr) {
+        EnsureGlobalData();
+        SIZE sizeIcon;
+        std::memcpy(&sizeIcon, impl__afxGlobalData__3UAFX_GLOBAL_DATA__A + kGlobalDataSizeSmallIcon, sizeof sizeIcon);
+        const int x = rectCaption.left + 4;
+        const int y = rectCaption.top + (rectCaption.bottom - sizeIcon.cy - rectCaption.top) / 2;
+        HDC hdc;
+        std::memcpy(&hdc, static_cast<unsigned char*>(pDC) + 8, sizeof hdc);   // CDC::m_hDC
+        ::DrawStateW(hdc, nullptr, nullptr, reinterpret_cast<LPARAM>(hIcon), 0,
+                     x, y, sizeIcon.cx, sizeIcon.cy, DST_ICON);
+        rectText.left = x + sizeIcon.cx + 4;
+    }
+
+    const int nLen = ::GetWindowTextLengthW(HWndOf(pThis));
+    wchar_t* pszText = static_cast<wchar_t*>(std::calloc(static_cast<size_t>(nLen) + 1, sizeof(wchar_t)));
+    if (pszText == nullptr) return;
+    ::GetWindowTextW(HWndOf(pThis), pszText, nLen + 1);
+    const int nTextLen = static_cast<int>(std::wcslen(pszText));
+    if (nTextLen != 0) {
+        const unsigned long clrOld = impl__SetTextColor_CDC__UEAAKK_Z(pDC, clrText);
+        impl__SetBkMode_CDC__QEAAHH_Z(pDC, TRANSPARENT);
+        EnsureGlobalData();
+        void* pOldFont = impl__SelectObject_CDC__UEAAPEAVCFont__PEAV2__Z(
+            pDC, impl__afxGlobalData__3UAFX_GLOBAL_DATA__A + kGlobalDataFontRegular);
+        impl__DrawTextW_CDC__QEAAHPEB_WHPEAUTAGRECT__I_Z(pDC, pszText, nTextLen, &rectText,
+                                                        DT_SINGLELINE | DT_VCENTER | DT_END_ELLIPSIS);
+        impl__SelectObject_CDC__UEAAPEAVCFont__PEAV2__Z(pDC, pOldFont);
+        impl__SetTextColor_CDC__UEAAKK_Z(pDC, clrOld);
+    }
+    std::free(pszText);
 }
 
 // Retail: the WM_ERASEBKGND entry of the message map at 0x1802e20c0 (mfc140)

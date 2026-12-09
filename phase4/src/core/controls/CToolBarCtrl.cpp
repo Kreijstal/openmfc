@@ -6,6 +6,9 @@
 #include "detail/CbarcoreSupport.h"
 #include "detail/ManualSmallStubImplementationsSupport.h"
 
+extern "C" BOOL MS_ABI impl__DestroyWindow_CWnd__UEAAHXZ(CWnd* self);   // core/window/CWndLifetime.cpp
+extern "C" void MS_ABI impl___1CWnd__UEAA_XZ(CWnd* self);              // core/window/CWndConstruction.cpp
+
 // Symbol: ?AddString@CToolBarCtrl@@QEAAHI@Z
 extern "C" int MS_ABI impl__AddString_CToolBarCtrl__QEAAHI_Z(CWnd* pThis, unsigned int nStringID) {
     if (!pThis || !pThis->GetSafeHwnd()) return -1;
@@ -88,15 +91,15 @@ extern "C" int MS_ABI impl__GetString_CToolBarCtrl__QEBAHHAEAV__CStringT__WV__St
     *pString = buffer.data();
     return static_cast<int>(copied);
 }
-// Retail CToolBarCtrl::~CToolBarCtrl (entry RVA 0x294a40, mfc140u) first
-// installs the CToolBarCtrl vfptr, then destroys the window and calls
-// CWnd::~CWnd. This tree has no CToolBarCtrl declaration or local vftable;
-// without that store, dispatch depends on the caller's current vfptr rather
-// than the retail CToolBarCtrl vfptr. Leave this as a stub instead of partially
-// reproducing the destructor without a local table.
+// Retail CToolBarCtrl::~CToolBarCtrl (entry RVA 0x294a40, mfc140u):
+//   vptr = CToolBarCtrl vftable; CWnd::DestroyWindow() (direct call 0x28baf0);
+//   tail-jump CWnd::~CWnd (0x28b740).
+// DEVIATION: the own-vftable store is omitted (no CToolBarCtrl vftable here),
+// as in core/window/CScreenWnd.cpp.
 // Symbol: ??1CToolBarCtrl@@UEAA@XZ
 extern "C" void MS_ABI impl___1CToolBarCtrl__UEAA_XZ(void* pThis) {
-    (void)pThis;
+    impl__DestroyWindow_CWnd__UEAAHXZ(static_cast<CWnd*>(pThis));
+    impl___1CWnd__UEAA_XZ(static_cast<CWnd*>(pThis));
 }
 // Symbol: ?AddBitmap@CToolBarCtrl@@QEAAHHI@Z
 extern "C" int MS_ABI impl__AddBitmap_CToolBarCtrl__QEAAHHI_Z(

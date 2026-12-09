@@ -43,6 +43,8 @@
 #include <cstddef>
 #include <cstdint>
 #include <cstring>
+#include <cstdlib>
+#include <new>
 
 // ---------------------------------------------------------------------------
 // Cross-file thunks.  Each was grepped to its definition (file named); the
@@ -546,10 +548,23 @@ extern "C" void MS_ABI impl__RecalcLayout_CMFCDropDownFrame__UEAAXH_Z(void* pThi
 }
 
 // Data export (a protected static CString, mfc140u VA 0x1803c1610), not a
-// function.  Retail's Create assigns it the AfxRegisterWndClass result before
-// every CreateEx.  STUB: left as the null CStringT slot it was, like the other
-// m_strClassName exports (CMFCRibbonKeyTip, CMFCPropertyGridToolTipCtrl):
-// handing out a CStringData this build's CStringT does not own would be worse
-// than an untouched slot, and Create (above) is itself still a stub.
+// function.  Retail's CRT dynamic initializer at RVA 0x1330 (mfc140u) builds it as
+// an empty CString -- the string manager's nil string (afxStringManager 0x1803b25e8,
+// vslot 3 GetNilString, + 0x18 = the character pointer) -- and registers its
+// destructor with atexit (thunk 0x2c50f0).  The same is done below with OpenMFC's
+// CString, which has the same single-pointer ATL layout.  Retail's Create assigns
+// it the AfxRegisterWndClass result before every CreateEx.
 // Symbol: ?m_strClassName@CMFCDropDownFrame@@1V?$CStringT@_WV?$StrTraitMFC_DLL@_WV?$ChTraitsCRT@_W@ATL@@@@@ATL@@A
 extern "C" void* /*CRuntimeClass*/ MS_ABI impl__m_strClassName_CMFCDropDownFrame__1V__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL__A = {};
+static_assert(sizeof(CString) == sizeof(void*), "ATL-layout CString is one pointer");
+namespace {
+void __cdecl DropDownFrameClassNameDtor() {
+    reinterpret_cast<CString*>(&impl__m_strClassName_CMFCDropDownFrame__1V__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL__A)->~CString();
+}
+struct DropDownFrameClassNameInit {
+    DropDownFrameClassNameInit() {
+        ::new (static_cast<void*>(&impl__m_strClassName_CMFCDropDownFrame__1V__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL__A)) CString();
+        std::atexit(&DropDownFrameClassNameDtor);
+    }
+} g_dropDownFrameClassNameInit;
+} // namespace

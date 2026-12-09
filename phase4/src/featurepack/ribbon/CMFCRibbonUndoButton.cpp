@@ -52,7 +52,7 @@ extern "C" void MS_ABI impl__OnClick_CMFCRibbonButton__UEAAXVCPoint___Z(
 extern "C" int MS_ABI impl__IsKindOf_CObject__QEBAHPEBUCRuntimeClass___Z(
     const CObject* pThis, const CRuntimeClass* pClass);
 extern "C" CRuntimeClass* MS_ABI impl__GetThisClass_CMFCRibbonButton__SAPEAUCRuntimeClass__XZ();
-extern "C" void MS_ABI impl__Copy_CMFCRibbonGallery__MEAAXAEBVCMFCRibbonBaseElement___Z(
+extern "C" void MS_ABI impl__CopyFrom_CMFCRibbonGallery__MEAAXAEBVCMFCRibbonBaseElement___Z(
     void* pThis, const CMFCRibbonBaseElement* pSource);
 extern "C" void MS_ABI impl__Copy_CStringArray__QEAAXAEBV1__Z(
     CStringArray* pThis, const CStringArray* pSource);
@@ -101,6 +101,7 @@ extern "C" void* MS_ABI impl___0CMFCRibbonUndoButton__QEAA_XZ(void* pThis) {
 // CMFCRibbonGallery::~CMFCRibbonGallery at RVA 0x112770 (mfc140u). The local
 // constructors initialize only scalar bookkeeping, not the CString/array
 // objects, so releasing those members here would be unsafe.
+// STUB: ctors construct neither the CStrings (+0x508..+0x518), the 0x28-byte retail label CArray (+0x520) nor the CMFCRibbonGallery base (dtor RVA 0x112770), so nothing can be released faithfully.
 // Symbol: ??1CMFCRibbonUndoButton@@UEAA@XZ
 extern "C" void MS_ABI impl___1CMFCRibbonUndoButton__UEAA_XZ(void* pThis) {
     (void)pThis;
@@ -177,7 +178,7 @@ extern "C" void MS_ABI impl__CopyFrom_CMFCRibbonUndoButton__MEAAXAEBVCMFCRibbonB
         return;
     }
 
-    impl__Copy_CMFCRibbonGallery__MEAAXAEBVCMFCRibbonBaseElement___Z(
+    impl__CopyFrom_CMFCRibbonGallery__MEAAXAEBVCMFCRibbonBaseElement___Z(
         pThis, static_cast<const CMFCRibbonBaseElement*>(pSource));
 
     auto* destinationLabels = reinterpret_cast<CStringArray*>(
@@ -200,6 +201,7 @@ extern "C" void MS_ABI impl__CopyFrom_CMFCRibbonUndoButton__MEAAXAEBVCMFCRibbonB
 // default constructor at RVA 0x1286e0 (mfc140u). The local default constructor
 // sets scalar bookkeeping but does not establish a ribbon vtable or initialize
 // its CString/array objects, so returning a partially constructed object is unsafe.
+// STUB: the default ctor installs no vftable (retail 0x30d758) and no gallery base, so a created object would crash on first virtual call.
 // Symbol: ?CreateObject@CMFCRibbonUndoButton@@SAPEAVCObject@@XZ
 extern "C" void* MS_ABI impl__CreateObject_CMFCRibbonUndoButton__SAPEAVCObject__XZ() {
     return nullptr;
@@ -217,6 +219,7 @@ extern "C" void* MS_ABI impl__GetIconSize_CMFCRibbonUndoButton__MEBA_AVCSize__XZ
 // Stub: retail at RVA 0x128ce0 (mfc140u) updates the action index, adjusts the
 // selected gallery item, uses popup/panel state and then delegates to the base
 // highlight handler. Those gallery and popup objects are not modeled here.
+// STUB: needs constructed CString members (+0x508/+0x510/+0x518), the popup at +0x108 (CMFCRibbonPanelMenu +0x2f28 bar) and then tail-calls CMFCRibbonBaseElement::NotifyHighlightListItem (RVA 0x11ab0); the members it reads are not modeled.
 // Symbol: ?NotifyHighlightListItem@CMFCRibbonUndoButton@@MEAAXH@Z
 extern "C" void MS_ABI impl__NotifyHighlightListItem_CMFCRibbonUndoButton__MEAAXH_Z(
     void* pThis, int nIndex) {
@@ -257,6 +260,7 @@ extern "C" int MS_ABI impl__OnClickPaletteSubItem_CMFCRibbonUndoButton__MEAAHPEA
 // Stub: retail at RVA 0x128ea0 (mfc140u) manipulates CDC and gallery-icon
 // state, calls multiple virtual drawing methods, and reads the undo-label
 // array. Those drawing objects and virtual dispatches are not modeled.
+// STUB: reads the labels through the retail CArray data/size (+0x528/+0x530), which OpenMFC's 8-byte CStringArray wrapper at +0x520 does not provide; also needs CDC/visual-manager virtual dispatch.
 // Symbol: ?OnDrawPaletteIcon@CMFCRibbonUndoButton@@MEAAXPEAVCDC@@VCRect@@HPEAVCMFCRibbonGalleryIcon@@K@Z
 extern "C" void MS_ABI impl__OnDrawPaletteIcon_CMFCRibbonUndoButton__MEAAXPEAVCDC__VCRect__HPEAVCMFCRibbonGalleryIcon__K_Z(
     void* pThis, void* pDC, const void* rectIcon, int nIconIndex,
@@ -269,14 +273,14 @@ extern "C" void MS_ABI impl__OnDrawPaletteIcon_CMFCRibbonUndoButton__MEAAXPEAVCD
     (void)clrText;
 }
 
-// Stub: the Unicode lookup did not resolve. ANSI-twin entry RVA 0x129db0
-// (mfc140) first calls a helper, then zeroes +0x4d4. If either cached CSize
+// Retail mfc140u RVA 0x129050 (ANSI twin 0x129db0 in mfc140) first calls a helper, then zeroes +0x4d4. If either cached CSize
 // dimension at +0x4fc/+0x500 is nonzero, it skips the measurement path; if both
 // are zero, it measures every m_arLabels entry (+0x520), then also measures the
 // three CString members at +0x508/+0x510/+0x518. It caches the maximum dimensions
 // and adds 10 to the width. Both paths set +0x4f8 to -1 and tail-jump to
 // CMFCRibbonGallery::OnShowPopupMenu at RVA 0x114f70 (mfc140). This popup/layout
 // pipeline is not modeled here.
+// STUB: measures retail-CArray labels (+0x528/+0x530) and unconstructed CStrings (+0x508..+0x518), then tail-calls CMFCRibbonGallery::OnShowPopupMenu (RVA 0x1141e0), whose gallery state is not modeled.
 // Symbol: ?OnShowPopupMenu@CMFCRibbonUndoButton@@MEAAXXZ
 extern "C" void MS_ABI impl__OnShowPopupMenu_CMFCRibbonUndoButton__MEAAXXZ(
     void* pThis) {

@@ -23,6 +23,16 @@
   #define MS_ABI
 #endif
 
+extern "C" IMAGE_DOS_HEADER __ImageBase;
+extern "C" CWnd* MS_ABI impl__FromHandlePermanent_CWnd__SAPEAV1_PEAUHWND_____Z(HWND hWnd);   // core/window/CWnd.cpp
+extern "C" CDC* MS_ABI impl__FromHandle_CDC__SAPEAV1_PEAUHDC_____Z(HDC hDC);                 // core/gdi/CDC.cpp
+extern "C" int MS_ABI impl__IsKindOf_CObject__QEBAHPEBUCRuntimeClass___Z(const CObject* pThis, const CRuntimeClass* pClass);
+extern "C" CRuntimeClass* MS_ABI impl__GetThisClass_CPageSetupDialog__SAPEAUCRuntimeClass__XZ();
+extern "C" unsigned int MS_ABI impl__OnDrawPage_CPageSetupDialog__UEAAIPEAVCDC__IPEAUtagRECT___Z(
+    CPageSetupDialog* pThis, CDC* pDC, unsigned int nMessage, RECT* lpRect);
+extern "C" unsigned int MS_ABI impl__PreDrawPage_CPageSetupDialog__UEAAIGGPEAUtagPSDW___Z(
+    CPageSetupDialog* pThis, unsigned short wPaper, unsigned short wFlags, PAGESETUPDLGW* pPSD);
+
 namespace {
 // Retail CPageSetupDialog embeds PAGESETUPDLGW at +0x130; constructor RVA
 // 0x2189d0 (mfc140u) initializes that 0x80-byte block. The current public
@@ -152,7 +162,7 @@ extern "C" CRuntimeClass* MS_ABI impl__GetThisClass_CPageSetupDialog__SAPEAUCRun
     return CPageSetupDialog::GetThisClass();
 }
 // Symbol: ?OnDrawPage@CPageSetupDialog@@UEAAIPEAVCDC@@IPEAUtagRECT@@@Z
-// Both retail symbol lookups are unresolved; the header gives the override signature but not its base behavior.
+// Retail mfc140u: folded RVA 0x71e0 (`xor %eax,%eax; ret`).
 extern "C" unsigned int MS_ABI impl__OnDrawPage_CPageSetupDialog__UEAAIPEAVCDC__IPEAUtagRECT___Z(
     CPageSetupDialog* pThis, CDC* pDC, unsigned int nMessage, RECT* lpRect) {
     (void)pThis;
@@ -162,17 +172,53 @@ extern "C" unsigned int MS_ABI impl__OnDrawPage_CPageSetupDialog__UEAAIPEAVCDC__
     return 0;
 }
 // Symbol: ?PaintHookProc@CPageSetupDialog@@KAIPEAUHWND__@@I_K_J@Z
-// mfc140.dll RVA 0x2171c0 dispatches through slots 101/102; the current OpenMFC class omits those virtuals, so its vtable cannot safely support this dispatch. The --u lookup has no mapped RVA.
+// Retail mfc140u RVA 0x218d60:
+//   if (!hWnd) return 0;
+//   pDlg = DYNAMIC_DOWNCAST(CPageSetupDialog, CWnd::FromHandlePermanent(::GetParent(hWnd)));
+//   if (!pDlg) return 0;
+//   WM_PSD_PAGESETUPDLG (0x400): return pDlg->PreDrawPage(LOWORD(wParam), wParam >> 16,
+//                                       (LPPAGESETUPDLG)lParam);            // vslot +0x328
+//   WM_PSD_FULLPAGERECT..WM_PSD_YAFULLPAGERECT (0x401..0x406):
+//       return pDlg->OnDrawPage(CDC::FromHandle((HDC)wParam), message, (LPRECT)lParam); // vslot +0x330
+//   otherwise return 0.
+// Both virtuals are reached through their slots for client-built dialogs; a dialog
+// object built by this DLL gets the base bodies (retail 0x71e0, `return 0`).
 extern "C" unsigned int MS_ABI impl__PaintHookProc_CPageSetupDialog__KAIPEAUHWND____I_K_J_Z(
     HWND hWnd, unsigned int message, unsigned __int64 wParam, __int64 lParam) {
-    (void)hWnd;
-    (void)message;
-    (void)wParam;
-    (void)lParam;
+    if (!hWnd) return 0;
+    CWnd* pParent = impl__FromHandlePermanent_CWnd__SAPEAV1_PEAUHWND_____Z(::GetParent(hWnd));
+    if (!pParent) return 0;
+    if (!impl__IsKindOf_CObject__QEBAHPEBUCRuntimeClass___Z(
+            pParent, impl__GetThisClass_CPageSetupDialog__SAPEAUCRuntimeClass__XZ()))
+        return 0;
+    void* pDlg = pParent;
+    const unsigned char* vptr = *static_cast<const unsigned char* const*>(pDlg);
+    const unsigned char* base = reinterpret_cast<const unsigned char*>(&__ImageBase);
+    const IMAGE_NT_HEADERS* nt = reinterpret_cast<const IMAGE_NT_HEADERS*>(
+        base + reinterpret_cast<const IMAGE_DOS_HEADER*>(base)->e_lfanew);
+    const bool bOwn = vptr >= base && vptr < base + nt->OptionalHeader.SizeOfImage;
+    void* const* vtbl = *static_cast<void* const* const*>(pDlg);
+    switch (message) {
+    case 0x400: {   // WM_PSD_PAGESETUPDLG
+        WORD wPaper = LOWORD(wParam);
+        WORD wFlags = static_cast<WORD>(wParam >> 16);
+        if (bOwn) return impl__PreDrawPage_CPageSetupDialog__UEAAIGGPEAUtagPSDW___Z(
+                      static_cast<CPageSetupDialog*>(pDlg), wPaper, wFlags, reinterpret_cast<PAGESETUPDLGW*>(lParam));
+        using PreDrawPageFn = unsigned int (MS_ABI*)(void*, WORD, WORD, PAGESETUPDLGW*);
+        return reinterpret_cast<PreDrawPageFn>(vtbl[0x328 / 8])(pDlg, wPaper, wFlags, reinterpret_cast<PAGESETUPDLGW*>(lParam));
+    }
+    case 0x401: case 0x402: case 0x403: case 0x404: case 0x405: case 0x406: {
+        CDC* pDC = impl__FromHandle_CDC__SAPEAV1_PEAUHDC_____Z(reinterpret_cast<HDC>(wParam));
+        if (bOwn) return impl__OnDrawPage_CPageSetupDialog__UEAAIPEAVCDC__IPEAUtagRECT___Z(
+                      static_cast<CPageSetupDialog*>(pDlg), pDC, message, reinterpret_cast<RECT*>(lParam));
+        using OnDrawPageFn = unsigned int (MS_ABI*)(void*, CDC*, unsigned int, RECT*);
+        return reinterpret_cast<OnDrawPageFn>(vtbl[0x330 / 8])(pDlg, pDC, message, reinterpret_cast<RECT*>(lParam));
+    }
+    }
     return 0;
 }
 // Symbol: ?PreDrawPage@CPageSetupDialog@@UEAAIGGPEAUtagPSDW@@@Z
-// Both retail symbol lookups are unresolved; the header gives the override signature but not its base behavior.
+// Retail mfc140u: folded RVA 0x71e0 (`xor %eax,%eax; ret`).
 extern "C" unsigned int MS_ABI impl__PreDrawPage_CPageSetupDialog__UEAAIGGPEAUtagPSDW___Z(
     CPageSetupDialog* pThis, unsigned short wPaper, unsigned short wFlags, PAGESETUPDLGW* pPSD) {
     (void)pThis;

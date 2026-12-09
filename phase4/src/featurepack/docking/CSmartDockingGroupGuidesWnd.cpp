@@ -42,20 +42,33 @@
 // handlers is dispatched by OpenMFC's window procedure yet; they are correct
 // when reached by export.
 //
-// Why OnPaint and Update are still stubs.  Both read
-// CDockingManager::m_SDParams (a CSmartDockingInfo; ?m_SDParams@CDockingManager@@
-// is at VA 0x1803c15b0 mfc140u, field offsets in detail/CSmartDockingInfoSupport.h)
-// -- OnPaint its m_clrTransparent (+0x14), Update its m_bIsAlphaMarkers (+0x58)
-// and, through the unexported Theme() helper, m_uiMarkerBmpResID[0] (+0x28).
-// OpenMFC exports m_SDParams as an 8-byte placeholder
-// (featurepack/docking/CDockingManager.cpp), so none of those fields exists.
-// Both also delegate the actual drawing to
-// CSmartDockingGroupGuidesManager::DrawCentralGroupGuides, which is itself a
-// stub in CSmartDockingGroupGuidesManager.cpp.
+// m_SDParams is the real CSmartDockingInfo (CDockingManager.cpp) and Theme() is
+// SdTheme() (SmartDockingThemeSupport.h).  The window keeps the vptr ??0CWnd@@
+// installs (no MSVC-layout vftable is emitted for this class; its retail table,
+// VA 0x18030f788, differs from CWnd's only in GetMessageMap and the destructor).
 
 #include "detail/ManualSmallStubImplementationsSupport.h"
+#include "detail/CMemDCSupport.h"
+#include "featurepack/docking/SmartDockingThemeSupport.h"
 
 #include <cstddef>
+#include <new>
+
+extern "C" void* MS_ABI impl___0CWnd__QEAA_XZ(void* pThis);                                  // core/window/CtorDtorPlacement.cpp
+extern "C" int MS_ABI impl__Attach_CGdiObject__QEAAHPEAX_Z(CGdiObject* pThis, HGDIOBJ hObject);   // core/gdi/CGdiObject.cpp
+extern "C" int MS_ABI impl__DeleteObject_CGdiObject__QEAAHXZ(CGdiObject* pThis);              // core/gdi/CGdiObject.cpp
+extern "C" CPaintDC* MS_ABI impl___0CPaintDC__QEAA_PEAVCWnd___Z(CPaintDC* pThis, CWnd* pWnd);   // core/gdi/CPaintDC.cpp
+extern "C" void MS_ABI impl___1CPaintDC__UEAA_XZ(CPaintDC* pThis);                             // core/gdi/CPaintDC.cpp
+extern "C" CClientDC* MS_ABI impl___0CClientDC__QEAA_PEAVCWnd___Z(CClientDC* pThis, CWnd* pWnd);   // core/gdi/CClientDC.cpp
+extern "C" void MS_ABI impl___1CClientDC__UEAA_XZ(CClientDC* pThis);                           // core/gdi/CClientDC.cpp
+extern "C" CDC* MS_ABI impl___0CDC__QEAA_XZ(CDC* pThis);                                       // core/gdi/CDCMessageSupport.cpp
+extern "C" void MS_ABI impl___1CDC__UEAA_XZ(CDC* pThis);                                       // core/gdi/CDCMessageSupport.cpp
+extern "C" BOOL MS_ABI impl__Attach_CDC__QEAAHPEAUHDC_____Z(CDC* pThis, HDC hDC);               // core/gdi/CDCHandleMap.cpp
+extern "C" HBITMAP MS_ABI impl__CreateBitmap_32_CDrawingManager__SAPEAUHBITMAP____AEBVCSize__PEAPEAX_Z(
+    const CSize* pSize, void** pBits);                                                        // core/gdi/CDrawingManager.cpp
+// featurepack/docking/CSmartDockingGroupGuidesManager.cpp
+extern "C" void MS_ABI impl__DrawCentralGroupGuides_CSmartDockingGroupGuidesManager__IEAAXAEAVCDC__AEAVCBrush__1VCRect___Z(
+    void* pThis, CDC* pDC, CBrush* pbrBaseBackground, CBrush* pbrBaseBorder, const RECT* prectClient);
 
 namespace {
 
@@ -75,22 +88,46 @@ static_assert(offsetof(S_SdGroupGuidesWnd, m_brBaseBackground_vfptr) == 0xf0, "m
 static_assert(offsetof(S_SdGroupGuidesWnd, m_brBaseBorder_vfptr) == 0x100, "m_brBaseBorder +0x100");
 static_assert(sizeof(S_SdGroupGuidesWnd) == 0x110, "embedded as the 0x110-byte m_Wnd of CSmartDockingGroupGuidesManager");
 static_assert(offsetof(CWnd, m_hWnd) == 0x40, "retail reads HWNDs at +0x40");
+static_assert(sizeof(CBrush) == 0x10, "CBrush = vfptr + m_hObject");
+
+inline S_SdGroupGuidesWnd* L(void* p) { return static_cast<S_SdGroupGuidesWnd*>(p); }
+inline CBrush* BrBackground(S_SdGroupGuidesWnd* w) { return reinterpret_cast<CBrush*>(&w->m_brBaseBackground_vfptr); }
+inline CBrush* BrBorder(S_SdGroupGuidesWnd* w) { return reinterpret_cast<CBrush*>(&w->m_brBaseBorder_vfptr); }
 
 } // namespace
 
 // Symbol: ??0CSmartDockingGroupGuidesWnd@@IEAA@XZ
-// STUB -- constructs nothing.  Retail (entry RVA 0x12f7d0, mfc140u) calls
-// ??0CWnd@@QEAA@XZ (0x28a700), stores the class vftable (VA 0x18030f788),
-// sets m_pCentralGroup (+0xe8) = NULL, default-constructs the two CBrushes
-// (+0xf0, +0x100; CBrush vftable VA 0x1802dde08, m_hObject = NULL), calls
-// CMFCVisualManager::GetInstance()->GetSmartDockingBaseGuideColors(clrBg,
-// clrBorder) (vftable +0x3b0, slot 118) unconditionally, then Attaches
-// ::CreateSolidBrush(m_SDParams.m_clrBaseBackground (VA 0x1803c15d0), or clrBg
-// when that is -1) to m_brBaseBackground and likewise m_clrBaseBorder
-// (VA 0x1803c15d4) / clrBorder to m_brBaseBorder -- all mfc140u.  Not
-// reproduced: it needs the m_SDParams fields (8-byte placeholder, file header)
-// and a CSmartDockingGroupGuidesWnd vftable, which OpenMFC does not emit.
+// Transcribed from retail entry RVA 0x12f7d0 (mfc140u):
+//     CWnd::CWnd();                                             // 0x28a700
+//     vfptr = &CSmartDockingGroupGuidesWnd::`vftable';          // VA 0x18030f788
+//     m_pCentralGroup = NULL;
+//     m_brBaseBackground, m_brBaseBorder: CBrush vftable (0x1802dde08), m_hObject = NULL
+//     COLORREF clrBaseGroupBackground, clrBaseGroupBorder;
+//     CMFCVisualManager::GetInstance()->GetSmartDockingBaseGuideColors(
+//         clrBaseGroupBackground, clrBaseGroupBorder);          // 0x9774, vslot 118 (+0x3b0)
+//     m_brBaseBackground.Attach(::CreateSolidBrush(
+//         m_SDParams.m_clrBaseBackground == -1 ? clrBaseGroupBackground
+//                                              : m_SDParams.m_clrBaseBackground));   // +0x20
+//     m_brBaseBorder.Attach(::CreateSolidBrush(
+//         m_SDParams.m_clrBaseBorder == -1 ? clrBaseGroupBorder : m_SDParams.m_clrBaseBorder));   // +0x24
+// DEVIATIONS: the vptr stays OpenMFC's CWnd one (file header); the visual-manager
+// call is SdGetBaseGuideColors() (SmartDockingThemeSupport.h), which leaves the
+// two locals at 0 when no manager exists yet (retail's are uninitialised and
+// retail would have created the default manager).
 extern "C" void* MS_ABI impl___0CSmartDockingGroupGuidesWnd__IEAA_XZ(void* pThis) {
+    impl___0CWnd__QEAA_XZ(pThis);
+    S_SdGroupGuidesWnd* w = L(pThis);
+    w->m_pCentralGroup = nullptr;
+    new (BrBackground(w)) CBrush();
+    new (BrBorder(w)) CBrush();
+    unsigned long clrBaseGroupBackground = 0;
+    unsigned long clrBaseGroupBorder = 0;
+    SdGetBaseGuideColors(clrBaseGroupBackground, clrBaseGroupBorder);
+    const S_Csmartdockinginfo& params = SdParams();
+    impl__Attach_CGdiObject__QEAAHPEAX_Z(BrBackground(w), ::CreateSolidBrush(
+        params.m_clrBaseBackground == 0xFFFFFFFFu ? clrBaseGroupBackground : params.m_clrBaseBackground));
+    impl__Attach_CGdiObject__QEAAHPEAX_Z(BrBorder(w), ::CreateSolidBrush(
+        params.m_clrBaseBorder == 0xFFFFFFFFu ? clrBaseGroupBorder : params.m_clrBaseBorder));
     return pThis;
 }
 
@@ -119,37 +156,45 @@ extern "C" int MS_ABI impl__OnEraseBkgnd_CSmartDockingGroupGuidesWnd__QEAAHPEAVC
 }
 
 // Symbol: ?OnPaint@CSmartDockingGroupGuidesWnd@@QEAAXXZ
-// STUB.  Retail (entry RVA 0x12fb70, mfc140u; the same instruction sequence,
-// differing only in RIP-relative displacements, sits at 0x1307f0 in
-// mfc140.dll), complete, IAT slots resolved with iatu.py:
+// Transcribed from retail entry RVA 0x12fb70 (mfc140u):
 //     CPaintDC dc(this);                                        // 0x2a3d20
 //     CMemDC memDC(dc, this);                                   // 0x69f50
-//     CDC* pDC = &memDC.GetDC();     // inlined: m_bMemDC (+0x10) ? m_dcMem (+0x20) : m_dc (+0x8)
+//     CDC* pDC = &memDC.GetDC();     // inlined: m_bMemDC (+0x10) ? &m_dcMem (+0x20) : m_dc (+0x8)
 //     CRect rectClient(0, 0, 0, 0);
 //     ::GetClientRect(m_hWnd, &rectClient);                     // IAT 0x1802c7330
 //     CBrush br;  br.Attach(::CreateSolidBrush(                 // IAT 0x1802c6298; Attach 0x2a3ed0
-//         CDockingManager::m_SDParams.m_clrTransparent));       // VA 0x1803c15c4 = m_SDParams + 0x14
+//         CDockingManager::m_SDParams.m_clrTransparent));       // m_SDParams + 0x14
 //     ::FillRect(pDC->m_hDC, &rectClient, (HBRUSH)br.m_hObject);   // IAT 0x1802c7208
 //     m_pCentralGroup->DrawCentralGroupGuides(*pDC, m_brBaseBackground,
 //                                             m_brBaseBorder, rectClient);  // 0x130a70, no NULL test
-//     // ~CBrush: CBrush vftable 0x1802dde08 store, then the unexported
-//     //   ~CGdiObject at 0x1c6f0 (CGdiObject::DeleteObject 0x2a3f60);
-//     // ~CMemDC (0x6a380); ~CPaintDC (0x2a3dd0)             -- all mfc140u
-// Not reproduced: the background colour is m_SDParams.m_clrTransparent (the
-// colour key the manager's Create gives ::SetLayeredWindowAttributes), which
-// does not exist in OpenMFC's 8-byte m_SDParams placeholder (file header); and
-// everything else the handler paints comes from DrawCentralGroupGuides, a stub
-// in CSmartDockingGroupGuidesManager.cpp.  A body filling with an invented
-// colour key would paint the whole window opaque instead of transparent.
+//     // ~CBrush (~CGdiObject 0x1c6f0: DeleteObject); ~CMemDC (0x6a380); ~CPaintDC (0x2a3dd0)
+// DEVIATION: the temporary CBrush is a raw HBRUSH; CGdiObject::Attach / DeleteObject
+// only add and remove its permanent handle-map entry in between, which nothing
+// observes.
 extern "C" void MS_ABI impl__OnPaint_CSmartDockingGroupGuidesWnd__QEAAXXZ(void* pThis) {
-    (void)pThis;
+    S_SdGroupGuidesWnd* w = L(pThis);
+    alignas(void*) unsigned char dcStorage[sizeof(CPaintDC)] = {};
+    CPaintDC* pPaintDC = reinterpret_cast<CPaintDC*>(dcStorage);
+    impl___0CPaintDC__QEAA_PEAVCWnd___Z(pPaintDC, static_cast<CWnd*>(pThis));
+    alignas(void*) unsigned char memStorage[sizeof(S_Cmemdc)] = {};
+    S_Cmemdc* pMemDC = reinterpret_cast<S_Cmemdc*>(memStorage);
+    impl___0CMemDC__QEAA_AEAVCDC__PEAVCWnd___Z(pMemDC, pPaintDC, pThis);
+    CDC* pDC = pMemDC->m_bMemDC ? reinterpret_cast<CDC*>(&pMemDC->m_dcMem) : static_cast<CDC*>(pMemDC->m_dc);
+    RECT rectClient = {0, 0, 0, 0};
+    ::GetClientRect(w->m_hWnd, &rectClient);
+    HBRUSH hbr = ::CreateSolidBrush(SdParams().m_clrTransparent);
+    ::FillRect(pDC->m_hDC, &rectClient, hbr);
+    RECT rectArg = rectClient;
+    impl__DrawCentralGroupGuides_CSmartDockingGroupGuidesManager__IEAAXAEAVCDC__AEAVCBrush__1VCRect___Z(
+        w->m_pCentralGroup, pDC, BrBackground(w), BrBorder(w), &rectArg);
+    if (hbr != nullptr) ::DeleteObject(hbr);
+    impl___1CMemDC__UEAA_XZ(pMemDC);
+    impl___1CPaintDC__UEAA_XZ(pPaintDC);
 }
 
 // Symbol: ?Update@CSmartDockingGroupGuidesWnd@@QEAAXXZ
-// STUB.  Retail (entry RVA 0x12f960, mfc140u; the same instruction sequence,
-// differing only in RIP-relative displacements, sits at 0x1305e0 in
-// mfc140.dll), complete, IAT slots resolved with iatu.py:
-//     if (!CDockingManager::m_SDParams.m_bIsAlphaMarkers         // VA 0x1803c1608 = m_SDParams + 0x58
+// Transcribed from retail entry RVA 0x12f960 (mfc140u):
+//     if (!CDockingManager::m_SDParams.m_bIsAlphaMarkers         // m_SDParams + 0x58
 //         && Theme() != 2) {                                     // unexported 0x12ee88
 //         ::RedrawWindow(m_hWnd, NULL, NULL,
 //                        RDW_INVALIDATE | RDW_ERASE | RDW_UPDATENOW);   // IAT 0x1802c7130, 0x105
@@ -160,10 +205,9 @@ extern "C" void MS_ABI impl__OnPaint_CSmartDockingGroupGuidesWnd__QEAAXXZ(void* 
 //     LPVOID pBits = NULL;
 //     HBITMAP hBitmap = CDrawingManager::CreateBitmap_32(size, &pBits);   // 0x56580
 //     if (hBitmap == NULL) return;
-//     CBitmap bitmap;  bitmap.Attach(hBitmap);                   // CBitmap vftable 0x1802ddc10; 0x2a3ed0
+//     CBitmap bitmap;  bitmap.Attach(hBitmap);                   // 0x2a3ed0
 //     CClientDC clientDC(this);                                  // 0x2a3b20
-//     CDC dc;  dc.Attach(::CreateCompatibleDC(clientDC.m_hDC));  // CDC vftable 0x18033b510;
-//                                                                //   IAT 0x1802c6288; 0x2a2480
+//     CDC dc;  dc.Attach(::CreateCompatibleDC(clientDC.m_hDC));  // IAT 0x1802c6288; 0x2a2480
 //     CBitmap* pOld = (CBitmap*)CGdiObject::FromHandle(
 //         ::SelectObject(dc.m_hDC, bitmap.m_hObject));           // IAT 0x1802c64f8; 0x2a3ea0
 //     m_pCentralGroup->DrawCentralGroupGuides(dc, m_brBaseBackground,
@@ -171,25 +215,48 @@ extern "C" void MS_ABI impl__OnPaint_CSmartDockingGroupGuidesWnd__QEAAXXZ(void* 
 //     BLENDFUNCTION bf = { AC_SRC_OVER, 0, 255, AC_SRC_ALPHA };  // dword 0x01ff0000
 //     ::UpdateLayeredWindow(m_hWnd, NULL, NULL, &size, dc.m_hDC, &point,
 //                           0, &bf, ULW_ALPHA);                  // IAT 0x1802c6dd8; result ignored
-//     CGdiObject::FromHandle(::SelectObject(dc.m_hDC,
-//                            pOld ? pOld->m_hObject : NULL));    // IAT 0x1802c64f8; 0x2a3ea0
+//     CGdiObject::FromHandle(::SelectObject(dc.m_hDC, pOld ? pOld->m_hObject : NULL));
 //     // ~CDC (inlined): if (dc.m_hDC != NULL) ::DeleteDC(dc.Detach());   // 0x2a24d0, IAT 0x1802c6148
-//     // ~CClientDC (0x2a3be0); ~CBitmap: vftable 0x1802ddc10 store, then the
-//     //   unexported ~CGdiObject at 0x1c6f0                -- all mfc140u
-// Theme() (0x12ee88 mfc140u) returns 0 when m_SDParams.m_uiMarkerBmpResID[0]
-// (VA 0x1803c15d8 = m_SDParams + 0x28) is non-zero, else the unexported int at
-// VA 0x1803be20c when non-zero, else
-// CMFCVisualManager::GetInstance()->GetSmartDockingTheme() (vftable +0x3c0,
-// slot 120).
-// Not reproduced: the opening gate needs m_SDParams.m_bIsAlphaMarkers and
-// Theme(), neither of which OpenMFC models (file header), so it cannot be
-// decided whether retail would merely ::RedrawWindow or rebuild the layered
-// bitmap; and the alpha path's content comes from DrawCentralGroupGuides, a
-// stub in CSmartDockingGroupGuidesManager.cpp (an ::UpdateLayeredWindow with an
-// all-zero 32-bit bitmap would make the window fully transparent).
-// The parameter list takes `this`, as the mangled name describes and as the
-// callers in CSmartDockingGroupGuidesManager.cpp (AdjustPos) and
-// CSmartDockingGroupGuide.cpp declare it.
+//     // ~CClientDC (0x2a3be0); ~CBitmap (~CGdiObject 0x1c6f0: DeleteObject)
+// The memory DC is a real CDC (DrawCentralGroupGuides draws through it); its ~CDC
+// thunk performs the DeleteDC.  DEVIATION: the CBitmap is a raw HBITMAP and the
+// FromHandle wrappers are skipped (pOld->m_hObject is the old handle itself); the
+// handle-map traffic they cause is not observable.
 extern "C" void MS_ABI impl__Update_CSmartDockingGroupGuidesWnd__QEAAXXZ(void* pThis) {
-    (void)pThis;
+    S_SdGroupGuidesWnd* w = L(pThis);
+    if (SdParams().m_bIsAlphaMarkers == 0 && SdTheme() != 2) {
+        ::RedrawWindow(w->m_hWnd, nullptr, nullptr, RDW_INVALIDATE | RDW_ERASE | RDW_UPDATENOW);
+        return;
+    }
+    RECT rectClient = {0, 0, 0, 0};
+    ::GetClientRect(w->m_hWnd, &rectClient);
+    POINT point = {0, 0};
+    SIZE size = {rectClient.right - rectClient.left, rectClient.bottom - rectClient.top};
+    void* pBits = nullptr;
+    const CSize csize(size);
+    HBITMAP hBitmap = impl__CreateBitmap_32_CDrawingManager__SAPEAUHBITMAP____AEBVCSize__PEAPEAX_Z(&csize, &pBits);
+    if (hBitmap == nullptr) {
+        return;
+    }
+    alignas(void*) unsigned char clientStorage[sizeof(CClientDC)] = {};
+    CClientDC* pClientDC = reinterpret_cast<CClientDC*>(clientStorage);
+    impl___0CClientDC__QEAA_PEAVCWnd___Z(pClientDC, static_cast<CWnd*>(pThis));
+    alignas(void*) unsigned char dcStorage[sizeof(CDC)] = {};
+    CDC* pDC = reinterpret_cast<CDC*>(dcStorage);
+    impl___0CDC__QEAA_XZ(pDC);
+    impl__Attach_CDC__QEAAHPEAUHDC_____Z(pDC, ::CreateCompatibleDC(pClientDC->m_hDC));
+    HGDIOBJ hOld = ::SelectObject(pDC->m_hDC, hBitmap);
+    RECT rectArg = rectClient;
+    impl__DrawCentralGroupGuides_CSmartDockingGroupGuidesManager__IEAAXAEAVCDC__AEAVCBrush__1VCRect___Z(
+        w->m_pCentralGroup, pDC, BrBackground(w), BrBorder(w), &rectArg);
+    BLENDFUNCTION bf;
+    bf.BlendOp = AC_SRC_OVER;
+    bf.BlendFlags = 0;
+    bf.SourceConstantAlpha = 255;
+    bf.AlphaFormat = AC_SRC_ALPHA;
+    ::UpdateLayeredWindow(w->m_hWnd, nullptr, nullptr, &size, pDC->m_hDC, &point, 0, &bf, ULW_ALPHA);
+    ::SelectObject(pDC->m_hDC, hOld);
+    impl___1CDC__UEAA_XZ(pDC);
+    impl___1CClientDC__UEAA_XZ(pClientDC);
+    ::DeleteObject(hBitmap);
 }

@@ -631,10 +631,10 @@ extern "C" void MS_ABI impl__OnDefaultImage_CMFCToolBarButtonCustomizeDialog__IE
 //     m_pImages->UpdateImage(m_iSelImage, (HBITMAP)bitmap.m_hObject);
 //     ::InvalidateRect(m_wndButtonList.m_hWnd, NULL, TRUE);
 // STUB: the editing step cannot run in OpenMFC, for the reasons given at
-// OnAddImage; in addition ?PrepareDrawImage@CMFCToolBarImages@@ (which gates
-// the body) and ?UpdateImage@CMFCToolBarImages@@ are still auto-generated
-// placeholders in toolbar/CMFCToolBarImages.cpp that take no `this` and
-// return 0, so this body would return at the PrepareDrawImage test.
+// OnAddImage (CMFCImageEditorDialog's constructor and
+// CMFCToolBarsCustomizeDialog::OnEditToolbarMenuImage are placeholders in files
+// outside this one); ?Draw@CMFCToolBarImages@@ is also still a no-op, so even
+// the preview bitmap would stay blank.
 // Symbol: ?OnEditImage@CMFCToolBarButtonCustomizeDialog@@IEAAXXZ
 extern "C" void MS_ABI impl__OnEditImage_CMFCToolBarButtonCustomizeDialog__IEAAXXZ(void* pThis) {
     (void)pThis;

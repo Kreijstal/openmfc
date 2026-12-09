@@ -4,6 +4,8 @@
 #include "detail/ManualSmallStubImplementationsSupport.h"
 
 #include <cstddef>
+#include <cstring>
+#include <new>
 
 // CDockablePaneAdapter is not declared in include/openmfc. Mirror only the
 // observed retail tail storage; the base portion is opaque here. The constructor
@@ -77,9 +79,54 @@ wchar_t* MakeAdapterStateSection(const wchar_t* lpszProfileName, int nIndex,
 }
 } // namespace
 
+extern "C" CRuntimeClass* MS_ABI impl__GetThisClass_CDockablePaneAdapter__SAPEAUCRuntimeClass__XZ();
+extern "C" const AFX_MSGMAP* MS_ABI impl__GetThisMessageMap_CDockablePaneAdapter__KAPEBUAFX_MSGMAP__XZ();
+extern "C" CRuntimeClass* MS_ABI impl__GetThisClass_CBasePane__SAPEAUCRuntimeClass__XZ();
+extern "C" CRuntimeClass* MS_ABI impl__GetThisClass_CPane__SAPEAUCRuntimeClass__XZ();
+
+namespace {
+// OpenMFC's concrete CDockablePaneAdapter object.  include/openmfc declares no
+// such class, so it is modeled here as a C++ subclass of OpenMFC's
+// CDockablePane (0x478 bytes; the retail CDockablePane is 0x4e0 and the
+// adapter's own members start there) padded so the members land at the retail
+// offsets pinned by S_CDockablePaneAdapterLayout above, with the retail
+// allocation size 0x500 (CreateObject RVA 0x46830 requests 0x500 bytes).
+// The runtime class and message map are the exported adapter descriptors.
+class DockablePaneAdapterObject : public CDockablePane {
+public:
+    DockablePaneAdapterObject() {
+        // Retail ctor RVA 0x468a0: m_rectInitial zeroed then
+        // ::SetRect(&m_rectInitial, 30, 30, 180, 180); m_dwEnabledAlignmentInitial = 0xf000;
+        // m_pWnd = NULL.
+        std::memset(m_tail, 0, sizeof(m_tail));
+        m_pWnd = nullptr;
+        m_dwEnabledAlignmentInitial = 0xf000;   // CBRS_ALIGN_ANY
+        ::SetRect(&m_rectInitial, 30, 30, 180, 180);
+    }
+    CRuntimeClass* GetRuntimeClass() const override {
+        return impl__GetThisClass_CDockablePaneAdapter__SAPEAUCRuntimeClass__XZ();
+    }
+protected:
+    const AFX_MSGMAP* GetMessageMap() const override {
+        return impl__GetThisMessageMap_CDockablePaneAdapter__KAPEBUAFX_MSGMAP__XZ();
+    }
+public:
+    unsigned char m_tail[0x4e0 - sizeof(CDockablePane)];
+    RECT m_rectInitial;                 // +0x4e0
+    DWORD m_dwEnabledAlignmentInitial;  // +0x4f0
+    CWnd* m_pWnd;                       // +0x4f8
+};
+static_assert(offsetof(DockablePaneAdapterObject, m_rectInitial) == 0x4e0, "adapter m_rectInitial");
+static_assert(offsetof(DockablePaneAdapterObject, m_dwEnabledAlignmentInitial) == 0x4f0, "adapter alignment");
+static_assert(offsetof(DockablePaneAdapterObject, m_pWnd) == 0x4f8, "adapter wrapped window");
+static_assert(sizeof(DockablePaneAdapterObject) == 0x500, "adapter retail allocation size");
+}  // namespace
+
 // Symbol: ??0CDockablePaneAdapter@@QEAA@XZ
+// Retail RVA 0x468a0 (mfc140u): CDockablePane::CDockablePane, install the
+// adapter vftable, then initialize the members (see DockablePaneAdapterObject).
 extern "C" void* MS_ABI impl___0CDockablePaneAdapter__QEAA_XZ(void* pThis) {
-    return pThis;
+    return new (pThis) DockablePaneAdapterObject();
 }
 // Symbol: ??1CDockablePaneAdapter@@UEAA@XZ
 // Retail RVA 0x46950 (mfc140u) installs the adapter vftable and tail-jumps to
@@ -90,13 +137,9 @@ extern "C" void MS_ABI impl___1CDockablePaneAdapter__UEAA_XZ(void* pThis) {
     impl___1CDockablePane__UEAA_XZ(pThis);
 }
 // Symbol: ?CreateObject@CDockablePaneAdapter@@SAPEAVCObject@@XZ
-// NOT IMPLEMENTED: RVA 0x46830 (mfc140u) requests 0x500 bytes and, if the
-// allocation succeeds, invokes the constructor at RVA 0x468a0 (mfc140u). The local
-// adapter constructor thunk only
-// returns pThis, and OpenMFC has no CDockablePaneAdapter vftable to install, so
-// allocation plus that thunk cannot produce a correctly initialized adapter.
+// Retail RVA 0x46830 (mfc140u): `p = operator new(0x500); if (p) p = new(p) CDockablePaneAdapter;`
 extern "C" void* MS_ABI impl__CreateObject_CDockablePaneAdapter__SAPEAVCObject__XZ() {
-    return nullptr;
+    return static_cast<CObject*>(new DockablePaneAdapterObject());
 }
 
 // Symbol: ?LoadState@CDockablePaneAdapter@@UEAAHPEB_WHI@Z
@@ -193,16 +236,44 @@ extern "C" int MS_ABI impl__SaveState_CDockablePaneAdapter__UEAAHPEB_WHI_Z(
 }
 
 // Symbol: ?SetWrappedWnd@CDockablePaneAdapter@@UEAAHPEAVCWnd@@@Z
-// NOT IMPLEMENTED: the ANSI twin at RVA 0x46820 (mfc140) calls USER32!SetParent
-// (IAT slot 0x1802c52b0 (mfc140)), stores pWnd at +0x4f8, then branches through
-// several virtual/helper calls; one branch copies 16 bytes at +0x3d8 and others
-// access +0x4f0 and +0xec. Those inherited-state and virtual-slot contracts are
-// not established by this adapter shadow, so reproducing only the HWND reparent
-// would be incomplete.
+// CDockablePaneAdapter::SetWrappedWnd -- transcribed from retail mfc140u RVA 0x469d0:
+//     CWnd::FromHandle(::SetParent(pWnd->m_hWnd, GetSafeHwnd()));
+//     m_pWnd = pWnd;                                                  // +0x4f8
+//     if (pWnd->IsKindOf(RUNTIME_CLASS(CBasePane))) {
+//         CBasePane* p = (CBasePane*)pWnd;
+//         EnableDocking(p->GetEnabledAlignment());       // vslots 125/104: +0x100
+//         m_bRecentVisibleState = p->GetRecentVisibleState();        // vslot 109: +0xec
+//         SetRestoredFromRegistry(p->IsRestoredFromRegistry());      // vslots 111/110: +0xf0
+//         if (pWnd->IsKindOf(RUNTIME_CLASS(CPane)))
+//             m_rectSavedDockedRect = ((CPane*)pWnd)->m_rectSavedDockedRect;   // +0x3d8, 16 bytes
+//     } else {
+//         EnableDocking(m_dwEnabledAlignmentInitial);                 // +0x4f0
+//     }
+//     return TRUE;
+// Every slot used resolves (adapter vftable mfc140u RVA 0x2e58c8) to an
+// unexported one-instruction inline accessor of the CBasePane member noted, so
+// the members are read and written directly.
+// Symbol: ?SetWrappedWnd@CDockablePaneAdapter@@UEAAHPEAVCWnd@@@Z
 extern "C" int MS_ABI impl__SetWrappedWnd_CDockablePaneAdapter__UEAAHPEAVCWnd___Z(
     void* pThis, void* pWnd) {
-    (void)pThis;
-    (void)pWnd;
-    return 0;
+    CPane* pSelf = static_cast<CPane*>(pThis);
+    CWnd* pWrapped = static_cast<CWnd*>(pWnd);
+    if (pWrapped == nullptr) return FALSE;   // deviation: retail dereferences pWnd unconditionally
+    CWnd::FromHandle(::SetParent(pWrapped->m_hWnd, pSelf != nullptr ? pSelf->m_hWnd : nullptr));
+    if (pSelf == nullptr) return TRUE;
+    auto* pLayout = static_cast<S_CDockablePaneAdapterLayout*>(pThis);
+    pLayout->wrappedWnd = pWrapped;
+    if (pWrapped->IsKindOf(impl__GetThisClass_CBasePane__SAPEAUCRuntimeClass__XZ())) {
+        const CBasePane* pBase = static_cast<const CBasePane*>(pWrapped);
+        pSelf->m_dwEnabledAlignment = pBase->m_dwEnabledAlignment;
+        pSelf->m_bRecentVisibleState = pBase->m_bRecentVisibleState;
+        pSelf->m_bIsRestoredFromRegistry = pBase->m_bIsRestoredFromRegistry;
+        if (pWrapped->IsKindOf(impl__GetThisClass_CPane__SAPEAUCRuntimeClass__XZ())) {
+            pSelf->m_rectSavedDockedRect = static_cast<const CPane*>(pWrapped)->m_rectSavedDockedRect;
+        }
+    } else {
+        pSelf->m_dwEnabledAlignment = pLayout->alignmentInitial;
+    }
+    return TRUE;
 }
 

@@ -5,11 +5,25 @@
 
 #include <cstddef>
 #include <cstdint>
+#include <cstring>
 
 extern "C" void* MS_ABI impl___0CWnd__QEAA_XZ(void* pThis);
 extern "C" void* MS_ABI impl___0__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL__QEAA_XZ(void* pThis);
 extern "C" void MS_ABI impl___1__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL__QEAA_XZ(void* pThis);
 extern "C" void MS_ABI impl___1CRichEditCtrl__UEAA_XZ(void* pThis);
+
+class CMFCRibbonRichEditCtrl;
+extern "C" void MS_ABI impl__OnSetFocus_CWnd__IEAAXPEAV1__Z(CWnd* pThis, void* pOldWnd);
+extern "C" void MS_ABI impl__OnSetFocus_CMFCRibbonEdit__UEAAXH_Z(void* pThis, int bSet);
+extern "C" void MS_ABI impl__Redraw_CMFCRibbonEdit__UEAAXXZ(void* pThis);
+extern "C" void MS_ABI impl__GetWindowTextW_CWnd__QEBAXAEAV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL___Z(
+    const CWnd* pThis, CString* rString);
+extern "C" CWnd* MS_ABI impl__GetParentWnd_CMFCRibbonBaseElement__UEBAPEAVCWnd__XZ(const CMFCRibbonBaseElement* pThis);
+extern "C" CMFCRibbonBar* MS_ABI impl__GetTopLevelRibbonBar_CMFCRibbonBaseElement__QEBAPEAVCMFCRibbonBar__XZ(
+    const CMFCRibbonBaseElement* pThis);
+extern "C" void MS_ABI impl__OnEditContextMenu_CMFCRibbonBar__UEAAXPEAVCMFCRibbonRichEditCtrl__VCPoint___Z(
+    CMFCRibbonBar* pThis, CMFCRibbonRichEditCtrl* pEdit, CPoint point);
+extern "C" void* impl__m_pActivePopupMenu_CMFCPopupMenu__1PEAV1_EA;
 
 namespace {
 // This class is not fully declared in include/openmfc. The retail header declares
@@ -67,31 +81,51 @@ extern "C" void MS_ABI impl___1CMFCRibbonRichEditCtrl__UEAA_XZ(void* pThis) {
     impl___1CRichEditCtrl__UEAA_XZ(pThis);
 }
 
-// The body at RVA 0xfd150 (mfc140u) reads the control text into a CString,
-// assigns the owner's edit string, then enters an internal recursive helper.
-// That helper and the owner's matching state/layout are not available here.
+// Retail RVA 0xfd150 (mfc140u):
+//     CString str; GetWindowText(str);
+//     m_edit.m_strEdit = str;                 // owner +0x298
+//     m_edit.SetEditText(str);                // 0xfb280
+// STUB: the owner's m_strEdit (+0x298) is a retail CStringT that OpenMFC's
+// clean-room CMFCRibbonEdit constructor never builds, so it cannot be assigned.
 // Symbol: ?OnChange@CMFCRibbonRichEditCtrl@@IEAAXXZ
 extern "C" void MS_ABI impl__OnChange_CMFCRibbonRichEditCtrl__IEAAXXZ(void* pThis) {
     (void)pThis;
 }
 
-// Retail RVA 0xfd5a0 (mfc140u) gates on a global pointer, gets the top-level
-// ribbon bar, sets +0xf8 while calling its vtable byte offset 0x6a0, then clears
-// the flag. The global is not modeled, and the existing GetTopLevelRibbonBar
-// thunk returns nullptr (CMFCRibbonBaseElement.cpp), so this path cannot be
-// faithfully forwarded in this build.
+// Retail RVA 0xfd5a0 (mfc140u):
+//     if (CMFCPopupMenu::m_pActivePopupMenu != NULL) return;     // 0x1803be288
+//     CMFCRibbonBar* pRibbonBar = m_edit.GetTopLevelRibbonBar(); // 0x10140
+//     if (pRibbonBar == NULL) return;
+//     m_bIsContextMenu = TRUE;                                   // +0xf8
+//     pRibbonBar->OnEditContextMenu(this, point);                // bar vtable +0x6a0
+//     m_bIsContextMenu = FALSE;
+// Slot +0x6a0 of the CMFCRibbonBar vftable (0x2fee78) is
+// ?OnEditContextMenu@CMFCRibbonBar@@UEAAXPEAVCMFCRibbonRichEditCtrl@@VCPoint@@@Z;
+// OpenMFC's CMFCRibbonBar does not declare that virtual, so the exported thunk
+// is called directly (an override in a CMFCRibbonBar subclass is not reached).
 // Symbol: ?OnContextMenu@CMFCRibbonRichEditCtrl@@IEAAXPEAVCWnd@@VCPoint@@@Z
 extern "C" void MS_ABI impl__OnContextMenu_CMFCRibbonRichEditCtrl__IEAAXPEAVCWnd__VCPoint___Z(
-    void* pThis, void* pWnd, long long point) {
-    (void)pThis;
-    (void)pWnd;
-    (void)point;
+    void* pThis, void* /*pWnd*/, long long point) {
+    if (impl__m_pActivePopupMenu_CMFCPopupMenu__1PEAV1_EA != nullptr) return;
+    auto* layout = reinterpret_cast<S_CMFCRibbonRichEditCtrl*>(pThis);
+    CMFCRibbonBar* pRibbonBar = impl__GetTopLevelRibbonBar_CMFCRibbonBaseElement__QEBAPEAVCMFCRibbonBar__XZ(
+        static_cast<const CMFCRibbonBaseElement*>(layout->m_edit));
+    if (pRibbonBar == nullptr) return;
+    layout->m_bIsContextMenu = TRUE;
+    CPoint pt(static_cast<int>(static_cast<unsigned int>(static_cast<unsigned long long>(point) & 0xffffffffu)),
+              static_cast<int>(static_cast<unsigned int>(static_cast<unsigned long long>(point) >> 32)));
+    impl__OnEditContextMenu_CMFCRibbonBar__UEAAXPEAVCMFCRibbonRichEditCtrl__VCPoint___Z(
+        pRibbonBar, reinterpret_cast<CMFCRibbonRichEditCtrl*>(pThis), pt);
+    layout->m_bIsContextMenu = FALSE;
 }
 
-// Inspected the ANSI twin at RVA 0xfde20 (mfc140.dll); the Unicode symbol map
-// has no resolved RVA. This body changes CMFCRibbonEdit state, redraws the
-// control, copies CString text, and calls further owner methods. OpenMFC's
-// CMFCRibbonEdit declaration is a placeholder rather than that retail layout.
+// Retail RVA 0xfd270 (mfc140u): Default(); m_edit.m_bIsEditFocused(+0x290) =
+// FALSE; m_edit.Redraw(); SetSel(0, 0); ::RedrawWindow(m_hWnd, 0, 0, 0x105);
+// GetWindowText(m_strOldText); m_edit.m_strEdit(+0x298) = m_strOldText; if
+// (m_edit.+0x294) { m_edit.NotifyCommand(TRUE); m_edit.+0x294 = TRUE; }
+// m_edit.OnSetFocus(FALSE) (owner vtable +0x458).
+// STUB: assigns the owner's m_strEdit (+0x298), a retail CStringT that
+// OpenMFC's clean-room CMFCRibbonEdit constructor never builds.
 // Symbol: ?OnKillFocus@CMFCRibbonRichEditCtrl@@IEAAXPEAVCWnd@@@Z
 extern "C" void MS_ABI impl__OnKillFocus_CMFCRibbonRichEditCtrl__IEAAXPEAVCWnd___Z(
     void* pThis, void* pNewWnd) {
@@ -99,37 +133,79 @@ extern "C" void MS_ABI impl__OnKillFocus_CMFCRibbonRichEditCtrl__IEAAXPEAVCWnd__
     (void)pNewWnd;
 }
 
-// Inspected the ANSI twin at RVA 0xfe0c0 (mfc140.dll); the Unicode symbol map
-// has no resolved RVA. It calls a CMFCRibbonEdit vtable entry and dispatches
-// WM_MOUSELEAVE / redraw behavior using the highlighted/tracked state. The
-// owner's retail vtable is not represented by OpenMFC's placeholder class.
+// Retail RVA 0xfd510 (mfc140u):
+//     if (m_edit.GetParentWnd() != NULL)                          // owner vtable +0x158
+//         ::SendMessage(m_edit.GetParentWnd()->GetSafeHwnd(), WM_MOUSELEAVE, 0, 0);
+//     if (m_bIsHighlighted) {                                     // +0xf4
+//         m_bIsHighlighted = FALSE;
+//         ::RedrawWindow(m_hWnd, NULL, NULL, RDW_INVALIDATE | RDW_ERASE | RDW_FRAME);
+//     }
+//     m_bTracked = FALSE;                                         // +0xf0
+// Slot +0x158 of the CMFCRibbonEdit vftable (0x3051a8) is
+// ?GetParentWnd@CMFCRibbonBaseElement@@UEBAPEAVCWnd@@XZ; the owner carries an
+// OpenMFC vtable, so the thunk is called directly (twice, as retail does).
 // Symbol: ?OnMouseLeave@CMFCRibbonRichEditCtrl@@IEAAXXZ
 extern "C" void MS_ABI impl__OnMouseLeave_CMFCRibbonRichEditCtrl__IEAAXXZ(void* pThis) {
-    (void)pThis;
+    auto* layout = reinterpret_cast<S_CMFCRibbonRichEditCtrl*>(pThis);
+    const auto* pEdit = static_cast<const CMFCRibbonBaseElement*>(layout->m_edit);
+    if (impl__GetParentWnd_CMFCRibbonBaseElement__UEBAPEAVCWnd__XZ(pEdit) != nullptr) {
+        CWnd* pParent = impl__GetParentWnd_CMFCRibbonBaseElement__UEBAPEAVCWnd__XZ(pEdit);
+        ::SendMessageW(pParent->m_hWnd, WM_MOUSELEAVE, 0, 0);
+    }
+    if (layout->m_bIsHighlighted) {
+        layout->m_bIsHighlighted = FALSE;
+        ::RedrawWindow(reinterpret_cast<CWnd*>(pThis)->m_hWnd, nullptr, nullptr,
+                       RDW_INVALIDATE | RDW_ERASE | RDW_FRAME);
+    }
+    layout->m_bTracked = FALSE;
 }
 
-// Inspected the ANSI twin at RVA 0xfdf00 (mfc140.dll); the Unicode symbol map
-// has no resolved RVA. Painting calls multiple owner virtuals and depends on
-// ribbon state not represented by this file's available layout.
+// Retail RVA 0xfd350 (mfc140u, reached through the message map) fills the
+// client rect via the visual manager (vtable +0x598) using the owner's
+// GetParentWnd/IsDisabled/IsHighlighted/IsFocused/IsDroppedDown virtuals and
+// m_bIsHighlighted, sends EM_SETBKGNDCOLOR, then Default() and repaints the
+// owner's border using further owner state (+0x138, +0xd8 ...).
+// STUB: needs the owner CMFCRibbonEdit's retail state (+0x138/+0xd8 and the
+// focus flags), which OpenMFC's clean-room CMFCRibbonEdit never initialises.
 // Symbol: ?OnPaint@CMFCRibbonRichEditCtrl@@IEAAXXZ
 extern "C" void MS_ABI impl__OnPaint_CMFCRibbonRichEditCtrl__IEAAXXZ(void* pThis) {
     (void)pThis;
 }
 
-// Inspected the ANSI twin at RVA 0xfddb0 (mfc140.dll); the Unicode symbol map
-// has no resolved RVA. Although the CWnd base call is available, this body also
-// updates owner fields at +0x290/+0x294 and calls owner vtable slots +0x458/+0x380;
-// those entries are not modeled by OpenMFC's CMFCRibbonEdit placeholder.
+// Retail RVA 0xfd200 (mfc140u):
+//     CWnd::OnSetFocus(pOldWnd);                                  // 0x28f2a0
+//     m_edit.m_bIsEditFocused = TRUE;                             // owner +0x290
+//     m_edit.m_bNotifyCommand = TRUE;                             // owner +0x294
+//     m_edit.OnSetFocus(TRUE);                                    // owner vtable +0x458
+//     m_edit.Redraw();                                            // owner vtable +0x380
+//     GetWindowText(m_strOldText);                                // +0x100, tail call
+// CMFCRibbonEdit vftable (0x3051a8) +0x458 is ?OnSetFocus@CMFCRibbonEdit@@UEAAXH@Z
+// and +0x380 is ?Redraw@CMFCRibbonEdit@@UEAAXXZ; the owner carries an OpenMFC
+// vtable, so those thunks are called directly.  The two owner BOOLs lie in
+// the owner's retail-sized storage (a rich-edit control is only constructed
+// with a client-allocated CMFCRibbonEdit).
 // Symbol: ?OnSetFocus@CMFCRibbonRichEditCtrl@@IEAAXPEAVCWnd@@@Z
 extern "C" void MS_ABI impl__OnSetFocus_CMFCRibbonRichEditCtrl__IEAAXPEAVCWnd___Z(
     void* pThis, void* pOldWnd) {
-    (void)pThis;
-    (void)pOldWnd;
+    impl__OnSetFocus_CWnd__IEAAXPEAV1__Z(reinterpret_cast<CWnd*>(pThis), pOldWnd);
+    auto* layout = reinterpret_cast<S_CMFCRibbonRichEditCtrl*>(pThis);
+    unsigned char* pEdit = static_cast<unsigned char*>(layout->m_edit);
+    const BOOL one = TRUE;
+    std::memcpy(pEdit + 0x290, &one, sizeof one);
+    std::memcpy(pEdit + 0x294, &one, sizeof one);
+    impl__OnSetFocus_CMFCRibbonEdit__UEAAXH_Z(layout->m_edit, TRUE);
+    impl__Redraw_CMFCRibbonEdit__UEAAXXZ(layout->m_edit);
+    impl__GetWindowTextW_CWnd__QEBAXAEAV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL___Z(
+        reinterpret_cast<const CWnd*>(pThis), reinterpret_cast<CString*>(layout->m_strOldText));
 }
 
-// Inspected the ANSI twin at RVA 0xfd710 (mfc140.dll); the Unicode symbol map
-// has no resolved RVA. Its message-routing body depends on owner virtuals and
-// ribbon/input state not represented by the available class layout.
+// Retail RVA 0xfcb60 (mfc140u) routes WM_ERASEBKGND, the context-menu
+// (+0xf8) case, WM_LBUTTONDOWN/WM_MOUSEMOVE/key messages through the owner's
+// m_bIsEditFocused (+0x290), m_bIsFocused (+0x140), IsDisabled and
+// OnSetFocus/notify virtuals, the clipboard accelerators and CWnd's
+// PreTranslateMessage.
+// STUB: every branch reads owner CMFCRibbonEdit retail state that OpenMFC's
+// clean-room CMFCRibbonEdit constructor never initialises.
 // Symbol: ?PreTranslateMessage@CMFCRibbonRichEditCtrl@@UEAAHPEAUtagMSG@@@Z
 extern "C" int MS_ABI impl__PreTranslateMessage_CMFCRibbonRichEditCtrl__UEAAHPEAUtagMSG___Z(
     void* pThis, MSG* pMsg) {

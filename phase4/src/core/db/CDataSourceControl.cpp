@@ -531,6 +531,7 @@ extern "C" void* MS_ABI impl__GetCursor_CDataSourceControl__UEAAPEAUIUnknown__XZ
 }
 
 // Symbol: ?GetMetaData@CDataSourceControl@@QEAAJXZ
+// STUB: needs the ATL OLE DB consumer layer (CRowset/CDynamicAccessor) OpenMFC lacks.
 // Not implemented.  Retail RVA 0x23d9e0 (mfc140u) is a ~400-instruction body
 // that builds m_pMetaRowData (0x40-byte METAROWTYPE entries, filled through
 // CopyColumnID), calling two non-exported helpers (ANSI 0x236f2c and
@@ -543,6 +544,7 @@ extern "C" long MS_ABI impl__GetMetaData_CDataSourceControl__QEAAJXZ(void* pThis
 }
 
 // Symbol: ?Initialize@CDataSourceControl@@QEAAJXZ
+// STUB: needs the site's m_pWndCtrl (retail +0x50, side state private to core/ole/COleControlSite.cpp) and GetMetaData.
 // Not implemented.  Retail RVA 0x23d690 (mfc140u) starts from the control
 // window at retail site+0x50 (m_pWndCtrl -- no OpenMFC equivalent) and its
 // CWnd::GetTopLevelParent(); a null site, window or top-level parent ends in
@@ -569,6 +571,8 @@ extern "C" long MS_ABI impl__Initialize_CDataSourceControl__QEAAJXZ(void* pThis)
 }
 
 // Symbol: ?UpdateControls@CDataSourceControl@@UEAAJXZ
+// STUB: the OLE DB branch needs the non-exported ToVariant helper (mfc140u 0x23e590) over the
+// ATL CDynamicAccessor OpenMFC lacks; COleControlSite's retail tail is being reworked in the OLE shard.
 // Not implemented.  Retail (vtable slot 5, mfc140u 0x23ee50; ANSI twin
 // 0x23d450) sets m_bUpdateInProgress, and for every site in every column's
 // client list sets retail site+0xd0 to 1; if the site's IOleObject (+0x80) is
@@ -584,6 +588,7 @@ extern "C" long MS_ABI impl__UpdateControls_CDataSourceControl__UEAAJXZ(void* pT
 }
 
 // Symbol: ?UpdateCursor@CDataSourceControl@@UEAAJXZ
+// STUB: needs the ATL OLE DB consumer layer and site binding state (+0x100/+0x108).
 // Not implemented.  Retail (vtable slot 6, mfc140u 0x23f070; ANSI twin
 // 0x23d670) is a ~400-instruction body.  On the OLE DB path it walks every
 // column's client list, reads per-site binding state at retail offsets

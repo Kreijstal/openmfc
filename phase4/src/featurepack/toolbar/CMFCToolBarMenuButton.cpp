@@ -946,8 +946,7 @@ extern "C" void MS_ABI impl__Serialize_CMFCToolBarMenuButton__UEAAXAEAVCArchive_
 //     data.m_strAccDefAction = m_bMenuMode ? L"Execute" : L"Open";           // +0xcc
 //     return TRUE;
 // (Strings read from mfc140u .rdata at 0x342dd8 / 0x33d4d8 / 0x340ce0.)
-// Note that OpenMFC's base SetACCData is currently a stub returning FALSE, so
-// this body returns FALSE until that is implemented -- as retail would.
+// The base CMFCToolBarButton::SetACCData (toolbar/CMFCToolBarButton.cpp) always returns TRUE, as retail's does.
 // Symbol: ?SetACCData@CMFCToolBarMenuButton@@UEAAHPEAVCWnd@@AEAVCAccessibilityData@@@Z
 extern "C" int MS_ABI impl__SetACCData_CMFCToolBarMenuButton__UEAAHPEAVCWnd__AEAVCAccessibilityData___Z(
     CMFCToolBarMenuButton* pThis, CWnd* pParent, CAccessibilityData* pData)

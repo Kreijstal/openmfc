@@ -192,9 +192,13 @@ int CSocket::PumpMessages(UINT uStopFlag) {
 // Symbol: ?ConnectHelper@CSocket@@MEAAHPEBUsockaddr@@H@Z
 extern "C" int MS_ABI impl__ConnectHelper_CSocket__MEAAHPEBUsockaddr__H_Z(
         CSocket* pThis, const sockaddr* lpSockAddr, int nSockAddrLen) {
-    // Deliberate stub: retail mfc140u RVA 0x2728a0 uses +0x18/+0x20 as the
-    // blocking-call pointer/error state and waits through PumpMessages(FD_CONNECT).
-    // The local CSocket/CAsyncSocket declarations do not model those retail fields.
+    // STUB: retail mfc140u RVA 0x2728a0: if m_pbBlocking (+0x18) -> WSASetLastError(
+    // WSAEINPROGRESS), FALSE; m_nConnectError (+0x20) = -1; ::connect(m_hSocket, ...);
+    // on WSAEWOULDBLOCK loop PumpMessages(FD_CONNECT) (vslot +0x98) until
+    // m_nConnectError != -1, then WSASetLastError(it) and return it == 0.
+    // Missing: OpenMFC's CSocket/CAsyncSocket layout (include/openmfc/afxsock.h,
+    // CAsyncSocket is 72 bytes) has no m_pbBlocking/m_nConnectError, and its
+    // DoCallBack/PumpMessages never record the FD_CONNECT error the loop waits on.
     (void)pThis;
     (void)lpSockAddr;
     (void)nSockAddrLen;

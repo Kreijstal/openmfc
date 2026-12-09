@@ -152,6 +152,7 @@ extern "C" int MS_ABI impl__OnPreparePrinting_CView__UEAAHPEAX_Z(
 extern "C" void MS_ABI impl__OnBeginPrinting_CView__UEAAXPEAX0_Z(
     CView* pThis, void* pDC, void* pInfo)
 {
+    // Backs ?OnBeginPrinting@CView@@MEAAXPEAVCDC@@PEAUCPrintInfo@@@Z: retail 0x27d0 is a bare `ret`.
     (void)pThis;
     (void)pDC;
     (void)pInfo;
@@ -159,6 +160,7 @@ extern "C" void MS_ABI impl__OnBeginPrinting_CView__UEAAXPEAX0_Z(
 extern "C" void MS_ABI impl__OnEndPrinting_CView__UEAAXPEAX0_Z(
     CView* pThis, void* pDC, void* pInfo)
 {
+    // Backs ?OnEndPrinting@CView@@MEAAXPEAVCDC@@PEAUCPrintInfo@@@Z: retail 0x27d0 is a bare `ret`.
     (void)pThis;
     (void)pDC;
     (void)pInfo;
@@ -215,9 +217,9 @@ extern "C" void MS_ABI impl__OnInitialUpdate_CScrollView__UEAAXXZ(CScrollView* p
 extern "C" void MS_ABI impl__OnDraw_CScrollView__UEAAXPEAX_Z(
     CScrollView* pThis, void* pDC)
 {
+    // Internal helper: CScrollView has no OnDraw export (pure in CView); nothing to draw.
     (void)pThis;
     (void)pDC;
-    // Default: nothing to draw
 }
 extern "C" void MS_ABI impl___0CFormView__QEAA_XZ(CFormView* pThis) {
     if (!pThis) return;
@@ -230,16 +232,21 @@ extern "C" void MS_ABI impl___0CFormView__QEAA_XZ(CFormView* pThis) {
 extern "C" void MS_ABI impl__OnDraw_CFormView__UEAAXPEAX_Z(
     CFormView* pThis, void* pDC)
 {
-    (void)pThis;
-    (void)pDC;
-    // Form views are drawn by their child controls
+    // Retail ?OnDraw@CFormView@@MEAAXPEAVCDC@@@Z (0x27a7f0): controls paint themselves;
+    // if m_pCtrlCont (+0xC8) is set, call its vtable slot 0x140 (COleControlContainer::OnPaint(pDC)).
+    if (!pThis) return;
+    void* pCtrlCont = *reinterpret_cast<void**>(reinterpret_cast<char*>(pThis) + 0xC8);
+    if (pCtrlCont) {
+        using OnPaintFn = void (MS_ABI*)(void*, void*);
+        (*reinterpret_cast<OnPaintFn* const*>(pCtrlCont))[0x140 / 8](pCtrlCont, pDC);
+    }
 }
 extern "C" void MS_ABI impl__DoDataExchange_CFormView__UEAAXPEAX_Z(
     CFormView* pThis, void* pDX)
 {
+    // Internal helper: CFormView adds no DoDataExchange export; CWnd's default is empty.
     (void)pThis;
     (void)pDX;
-    // Override in derived class to transfer data
 }
 extern "C" CEdit* MS_ABI impl__GetEditCtrl_CEditView__QEBAPEAVCEdit__XZ(
     const CEditView* pThis)
@@ -249,9 +256,9 @@ extern "C" CEdit* MS_ABI impl__GetEditCtrl_CEditView__QEBAPEAVCEdit__XZ(
 extern "C" void MS_ABI impl__OnDraw_CEditView__UEAAXPEAX_Z(
     CEditView* pThis, void* pDC)
 {
+    // Inherits CCtrlView::OnDraw (?OnDraw@CCtrlView@@MEAAXPEAVCDC@@@Z, retail 0x27d0 = `ret`).
     (void)pThis;
     (void)pDC;
-    // Edit control draws itself
 }
 extern "C" void MS_ABI impl___0CListView__QEAA_XZ(CListView* pThis) {
     if (!pThis) return;
@@ -269,9 +276,9 @@ extern "C" CListCtrl* MS_ABI impl__GetListCtrl_CListView__QEBAPEAVCListCtrl__XZ(
 extern "C" void MS_ABI impl__OnDraw_CListView__UEAAXPEAX_Z(
     CListView* pThis, void* pDC)
 {
+    // Inherits CCtrlView::OnDraw (?OnDraw@CCtrlView@@MEAAXPEAVCDC@@@Z, retail 0x27d0 = `ret`).
     (void)pThis;
     (void)pDC;
-    // List control draws itself
 }
 extern "C" void MS_ABI impl__OnInitialUpdate_CListView__UEAAXXZ(CListView* pThis) {
     impl__OnInitialUpdate_CView__UEAAXXZ(pThis);
@@ -292,9 +299,9 @@ extern "C" CTreeCtrl* MS_ABI impl__GetTreeCtrl_CTreeView__QEBAPEAVCTreeCtrl__XZ(
 extern "C" void MS_ABI impl__OnDraw_CTreeView__UEAAXPEAX_Z(
     CTreeView* pThis, void* pDC)
 {
+    // Inherits CCtrlView::OnDraw (?OnDraw@CCtrlView@@MEAAXPEAVCDC@@@Z, retail 0x27d0 = `ret`).
     (void)pThis;
     (void)pDC;
-    // Tree control draws itself
 }
 extern "C" void MS_ABI impl__OnInitialUpdate_CTreeView__UEAAXXZ(CTreeView* pThis) {
     impl__OnInitialUpdate_CView__UEAAXXZ(pThis);

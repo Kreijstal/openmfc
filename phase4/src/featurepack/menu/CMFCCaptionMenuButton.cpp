@@ -24,13 +24,13 @@ impl___0CMFCCaptionMenuButton__QEAA_XZ(void* pThis) {
 }
 // Symbol: ??1CMFCCaptionMenuButton@@UEAA@XZ
 extern "C" void MS_ABI
-impl___1CMFCCaptionMenuButton__UEAA_XZ(void* /*pThis*/) {
-    // Retail's entry (RVA 0x22e10, mfc140.dll ANSI twin) only stores the base
-    // vfptr also installed by CMFCCaptionButton's ctor (entry RVA 0x22d50 in
-    // that image). OpenMFC has no separate CMFCCaptionButton vtable here: its
-    // base-dtor thunk virtually dispatches through this object's slot 1, which
-    // re-enters this destructor. Leave this as a safe stub rather than recurse
-    // or install an unmodeled vfptr.
+impl___1CMFCCaptionMenuButton__UEAA_XZ(void* pThis) {
+    // Retail RVA 0x22d50 (mfc140u) is identical-code-folded with
+    // ??1CMFCCaptionButton / ??1CMFCCaptionButtonEx: CMFCCaptionMenuButton adds
+    // no members needing destruction, so the body only re-installs the
+    // CMFCCaptionButton vftable. Run the base destructor non-virtually (a
+    // virtual ~ call would re-enter this destructor through slot 1).
+    static_cast<CMFCCaptionButton*>(pThis)->CMFCCaptionButton::~CMFCCaptionButton();
 }
 // Symbol: ?OnDraw@CMFCCaptionMenuButton@@UEAAXPEAVCDC@@HHHH@Z
 extern "C" void MS_ABI impl__OnDraw_CMFCCaptionMenuButton__UEAAXPEAVCDC__HHHH_Z(

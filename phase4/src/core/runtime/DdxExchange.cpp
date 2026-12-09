@@ -12,6 +12,22 @@
   #define MS_ABI
 #endif
 
+// COlePropertyPage::SetProp* thunks (core/ole/COlePropertyPage.cpp). pDX layout:
+// +0 m_bSaveAndValidate (BOOL), +8 m_pDlgWnd (the COlePropertyPage for DDP_*).
+class COlePropertyPage;
+extern "C" void MS_ABI impl__AfxThrowInvalidArgException__YAXXZ();
+extern "C" int MS_ABI impl__SetPropCheck_COlePropertyPage__QEAAHPEB_WH_Z(COlePropertyPage*, const wchar_t*, int);
+extern "C" int MS_ABI impl__SetPropRadio_COlePropertyPage__QEAAHPEB_WH_Z(COlePropertyPage*, const wchar_t*, int);
+extern "C" int MS_ABI impl__SetPropText_COlePropertyPage__QEAAHPEB_WAEAE_Z(COlePropertyPage*, const wchar_t*, unsigned char*);
+extern "C" int MS_ABI impl__SetPropText_COlePropertyPage__QEAAHPEB_WAEAF_Z(COlePropertyPage*, const wchar_t*, short*);
+extern "C" int MS_ABI impl__SetPropText_COlePropertyPage__QEAAHPEB_WAEAH_Z(COlePropertyPage*, const wchar_t*, int*);
+extern "C" int MS_ABI impl__SetPropText_COlePropertyPage__QEAAHPEB_WAEAI_Z(COlePropertyPage*, const wchar_t*, unsigned int*);
+extern "C" int MS_ABI impl__SetPropText_COlePropertyPage__QEAAHPEB_WAEAJ_Z(COlePropertyPage*, const wchar_t*, long*);
+extern "C" int MS_ABI impl__SetPropText_COlePropertyPage__QEAAHPEB_WAEAK_Z(COlePropertyPage*, const wchar_t*, unsigned long*);
+extern "C" int MS_ABI impl__SetPropText_COlePropertyPage__QEAAHPEB_WAEAM_Z(COlePropertyPage*, const wchar_t*, float*);
+extern "C" int MS_ABI impl__SetPropText_COlePropertyPage__QEAAHPEB_WAEAN_Z(COlePropertyPage*, const wchar_t*, double*);
+extern "C" int MS_ABI impl__SetPropText_COlePropertyPage__QEAAHPEB_WAEAV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL___Z(COlePropertyPage*, const wchar_t*, void*);
+
 
 
 
@@ -101,47 +117,102 @@ extern "C" void MS_ABI impl__DDP_Check__YAXPEAVCDataExchange__HAEAHPEB_W_Z(void*
 }
 // Symbol: ?DDP_EndCheck@@YAXPEAVCDataExchange@@HPEAHPEB_W@Z
 extern "C" void MS_ABI impl__DDP_EndCheck__YAXPEAVCDataExchange__HPEAHPEB_W_Z(void* pDX, int nIDC, void* pv, const wchar_t* name) {
-    (void)pDX;(void)nIDC;(void)pv;(void)name;
+    // Retail 0x1ecb20: ENSURE(pDX->m_pDlgWnd); on save, SetProp*(name, *member).
+    (void)nIDC;
+    if (!*reinterpret_cast<void**>(static_cast<char*>(pDX) + 8)) impl__AfxThrowInvalidArgException__YAXXZ();
+    if (*static_cast<int*>(pDX))
+        impl__SetPropCheck_COlePropertyPage__QEAAHPEB_WH_Z(
+            *reinterpret_cast<COlePropertyPage**>(static_cast<char*>(pDX) + 8), name, *static_cast<int*>(pv));
 }
 // Symbol: ?DDP_EndRadio@@YAXPEAVCDataExchange@@HPEAHPEB_W@Z
 extern "C" void MS_ABI impl__DDP_EndRadio__YAXPEAVCDataExchange__HPEAHPEB_W_Z(void* pDX, int nIDC, void* pv, const wchar_t* name) {
-    (void)pDX;(void)nIDC;(void)pv;(void)name;
+    // Retail 0x1ecc00: ENSURE(pDX->m_pDlgWnd); on save, SetProp*(name, *member).
+    (void)nIDC;
+    if (!*reinterpret_cast<void**>(static_cast<char*>(pDX) + 8)) impl__AfxThrowInvalidArgException__YAXXZ();
+    if (*static_cast<int*>(pDX))
+        impl__SetPropRadio_COlePropertyPage__QEAAHPEB_WH_Z(
+            *reinterpret_cast<COlePropertyPage**>(static_cast<char*>(pDX) + 8), name, *static_cast<int*>(pv));
 }
 // Symbol: ?DDP_EndText@@YAXPEAVCDataExchange@@HPEAEPEB_W@Z
 extern "C" void MS_ABI impl__DDP_EndText__YAXPEAVCDataExchange__HPEAEPEB_W_Z(void* pDX, int nIDC, void* pv, const wchar_t* name) {
-    (void)pDX;(void)nIDC;(void)pv;(void)name;
+    // Retail 0x1ec3d0: ENSURE(pDX->m_pDlgWnd); on save, SetPropText(name, *member).
+    (void)nIDC;
+    if (!*reinterpret_cast<void**>(static_cast<char*>(pDX) + 8)) impl__AfxThrowInvalidArgException__YAXXZ();
+    if (*static_cast<int*>(pDX))
+        impl__SetPropText_COlePropertyPage__QEAAHPEB_WAEAE_Z(
+            *reinterpret_cast<COlePropertyPage**>(static_cast<char*>(pDX) + 8), name, static_cast<unsigned char*>(pv));
 }
 // Symbol: ?DDP_EndText@@YAXPEAVCDataExchange@@HPEAFPEB_W@Z
 extern "C" void MS_ABI impl__DDP_EndText__YAXPEAVCDataExchange__HPEAFPEB_W_Z(void* pDX, int nIDC, void* pv, const wchar_t* name) {
-    (void)pDX;(void)nIDC;(void)pv;(void)name;
+    // Retail 0x1ec4b0: ENSURE(pDX->m_pDlgWnd); on save, SetPropText(name, *member).
+    (void)nIDC;
+    if (!*reinterpret_cast<void**>(static_cast<char*>(pDX) + 8)) impl__AfxThrowInvalidArgException__YAXXZ();
+    if (*static_cast<int*>(pDX))
+        impl__SetPropText_COlePropertyPage__QEAAHPEB_WAEAF_Z(
+            *reinterpret_cast<COlePropertyPage**>(static_cast<char*>(pDX) + 8), name, static_cast<short*>(pv));
 }
 // Symbol: ?DDP_EndText@@YAXPEAVCDataExchange@@HPEAHPEB_W@Z
 extern "C" void MS_ABI impl__DDP_EndText__YAXPEAVCDataExchange__HPEAHPEB_W_Z(void* pDX, int nIDC, void* pv, const wchar_t* name) {
-    (void)pDX;(void)nIDC;(void)pv;(void)name;
+    // Retail 0x1ec590: ENSURE(pDX->m_pDlgWnd); on save, SetPropText(name, *member).
+    (void)nIDC;
+    if (!*reinterpret_cast<void**>(static_cast<char*>(pDX) + 8)) impl__AfxThrowInvalidArgException__YAXXZ();
+    if (*static_cast<int*>(pDX))
+        impl__SetPropText_COlePropertyPage__QEAAHPEB_WAEAH_Z(
+            *reinterpret_cast<COlePropertyPage**>(static_cast<char*>(pDX) + 8), name, static_cast<int*>(pv));
 }
 // Symbol: ?DDP_EndText@@YAXPEAVCDataExchange@@HPEAIPEB_W@Z
 extern "C" void MS_ABI impl__DDP_EndText__YAXPEAVCDataExchange__HPEAIPEB_W_Z(void* pDX, int nIDC, void* pv, const wchar_t* name) {
-    (void)pDX;(void)nIDC;(void)pv;(void)name;
+    // Retail 0x1ec590: ENSURE(pDX->m_pDlgWnd); on save, SetPropText(name, *member).
+    (void)nIDC;
+    if (!*reinterpret_cast<void**>(static_cast<char*>(pDX) + 8)) impl__AfxThrowInvalidArgException__YAXXZ();
+    if (*static_cast<int*>(pDX))
+        impl__SetPropText_COlePropertyPage__QEAAHPEB_WAEAI_Z(
+            *reinterpret_cast<COlePropertyPage**>(static_cast<char*>(pDX) + 8), name, static_cast<unsigned int*>(pv));
 }
 // Symbol: ?DDP_EndText@@YAXPEAVCDataExchange@@HPEAJPEB_W@Z
 extern "C" void MS_ABI impl__DDP_EndText__YAXPEAVCDataExchange__HPEAJPEB_W_Z(void* pDX, int nIDC, void* pv, const wchar_t* name) {
-    (void)pDX;(void)nIDC;(void)pv;(void)name;
+    // Retail 0x1ec590: ENSURE(pDX->m_pDlgWnd); on save, SetPropText(name, *member).
+    (void)nIDC;
+    if (!*reinterpret_cast<void**>(static_cast<char*>(pDX) + 8)) impl__AfxThrowInvalidArgException__YAXXZ();
+    if (*static_cast<int*>(pDX))
+        impl__SetPropText_COlePropertyPage__QEAAHPEB_WAEAJ_Z(
+            *reinterpret_cast<COlePropertyPage**>(static_cast<char*>(pDX) + 8), name, static_cast<long*>(pv));
 }
 // Symbol: ?DDP_EndText@@YAXPEAVCDataExchange@@HPEAKPEB_W@Z
 extern "C" void MS_ABI impl__DDP_EndText__YAXPEAVCDataExchange__HPEAKPEB_W_Z(void* pDX, int nIDC, void* pv, const wchar_t* name) {
-    (void)pDX;(void)nIDC;(void)pv;(void)name;
+    // Retail 0x1ec590: ENSURE(pDX->m_pDlgWnd); on save, SetPropText(name, *member).
+    (void)nIDC;
+    if (!*reinterpret_cast<void**>(static_cast<char*>(pDX) + 8)) impl__AfxThrowInvalidArgException__YAXXZ();
+    if (*static_cast<int*>(pDX))
+        impl__SetPropText_COlePropertyPage__QEAAHPEB_WAEAK_Z(
+            *reinterpret_cast<COlePropertyPage**>(static_cast<char*>(pDX) + 8), name, static_cast<unsigned long*>(pv));
 }
 // Symbol: ?DDP_EndText@@YAXPEAVCDataExchange@@HPEAMPEB_W@Z
 extern "C" void MS_ABI impl__DDP_EndText__YAXPEAVCDataExchange__HPEAMPEB_W_Z(void* pDX, int nIDC, void* pv, const wchar_t* name) {
-    (void)pDX;(void)nIDC;(void)pv;(void)name;
+    // Retail 0x1ec880: ENSURE(pDX->m_pDlgWnd); on save, SetPropText(name, *member).
+    (void)nIDC;
+    if (!*reinterpret_cast<void**>(static_cast<char*>(pDX) + 8)) impl__AfxThrowInvalidArgException__YAXXZ();
+    if (*static_cast<int*>(pDX))
+        impl__SetPropText_COlePropertyPage__QEAAHPEB_WAEAM_Z(
+            *reinterpret_cast<COlePropertyPage**>(static_cast<char*>(pDX) + 8), name, static_cast<float*>(pv));
 }
 // Symbol: ?DDP_EndText@@YAXPEAVCDataExchange@@HPEANPEB_W@Z
 extern "C" void MS_ABI impl__DDP_EndText__YAXPEAVCDataExchange__HPEANPEB_W_Z(void* pDX, int nIDC, void* pv, const wchar_t* name) {
-    (void)pDX;(void)nIDC;(void)pv;(void)name;
+    // Retail 0x1ec960: ENSURE(pDX->m_pDlgWnd); on save, SetPropText(name, *member).
+    (void)nIDC;
+    if (!*reinterpret_cast<void**>(static_cast<char*>(pDX) + 8)) impl__AfxThrowInvalidArgException__YAXXZ();
+    if (*static_cast<int*>(pDX))
+        impl__SetPropText_COlePropertyPage__QEAAHPEB_WAEAN_Z(
+            *reinterpret_cast<COlePropertyPage**>(static_cast<char*>(pDX) + 8), name, static_cast<double*>(pv));
 }
 // Symbol: ?DDP_EndText@@YAXPEAVCDataExchange@@HPEAV?$CStringT@_WV?$StrTraitMFC_DLL@_WV?$ChTraitsCRT@_W@ATL@@@@@ATL@@PEB_W@Z
 extern "C" void MS_ABI impl__DDP_EndText__YAXPEAVCDataExchange__HPEAV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL__PEB_W_Z(void* pDX, int nIDC, void* pv, const wchar_t* name) {
-    (void)pDX;(void)nIDC;(void)pv;(void)name;
+    // Retail 0x1eca40: ENSURE(pDX->m_pDlgWnd); on save, SetPropText(name, *member).
+    (void)nIDC;
+    if (!*reinterpret_cast<void**>(static_cast<char*>(pDX) + 8)) impl__AfxThrowInvalidArgException__YAXXZ();
+    if (*static_cast<int*>(pDX))
+        impl__SetPropText_COlePropertyPage__QEAAHPEB_WAEAV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL___Z(
+            *reinterpret_cast<COlePropertyPage**>(static_cast<char*>(pDX) + 8), name, static_cast<void*>(pv));
 }
 // Symbol: ?DDP_PostProcessing@@YAXPEAVCDataExchange@@@Z
 extern "C" void MS_ABI impl__DDP_PostProcessing__YAXPEAVCDataExchange___Z(void* pDX) {

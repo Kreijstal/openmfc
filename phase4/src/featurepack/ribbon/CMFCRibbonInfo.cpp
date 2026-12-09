@@ -9,6 +9,8 @@
 #include <cwchar>
 #include <new>
 #include <wchar.h>
+#include <vector>
+#include <msxml6.h>
 
 // ===========================================================================
 // CMFCRibbonInfo::X* -- the ribbon XML/state model.
@@ -28,9 +30,8 @@
 //      stores 0x180303c60, and each retail vtable is
 //      { vector deleting dtor, Read, Write }).  OpenMFC does not model an
 //      MSVC-layout vtable for this family -- there is no vector deleting
-//      destructor to put in slot 0, and every ?Write@X* thunk is still a
-//      placeholder (the `return 0` stubs at the end of this file and the
-//      RecordRibbonWrite bodies in featurepack/ribbon/Thunks.cpp) -- so the
+//      destructor to put in slot 0, and the ?Write@X* thunks that live in
+//      featurepack/ribbon/Thunks.cpp are RecordRibbonWrite placeholders -- so the
 //      constructors store nullptr there instead, and the destructors leave
 //      the slot alone rather than rewriting it to the base-class vtable as
 //      retail does.  A virtual call on one of these objects therefore faults
@@ -187,6 +188,14 @@ extern "C" int MS_ABI impl__Read_XQAT_CMFCRibbonInfo__UEAAHAEAVXRibbonInfoParser
 extern "C" int MS_ABI impl__Read_XQATItem_XQAT_CMFCRibbonInfo__QEAAHAEAVXRibbonInfoParser_3__Z(void* pThis, void* pParser);
 extern "C" int MS_ABI impl__Read_XRibbonBar_CMFCRibbonInfo__UEAAHAEAVXRibbonInfoParser_2__Z(void* pThis, void* pParser);
 extern "C" int MS_ABI impl__Write_XRibbonBar_CMFCRibbonInfo__UEAAHAEAVXRibbonInfoParser_2__Z(void* pThis, void* pParser);
+
+namespace {
+// Local equivalents of the retail base-class vftables that the XBase and
+// XRibbonInfoParser* constructors/destructors install (defined at the end of
+// this file, see ri_base_vftable).
+enum RI_BaseVftable { RIV_XBase, RIV_Parser, RIV_ParserCollection, RIV_ParserRoot };
+void* ri_base_vftable(RI_BaseVftable which);
+} // namespace
 
 namespace {
 
@@ -1092,14 +1101,21 @@ extern "C" void* MS_ABI impl___0XRibbonBar_CMFCRibbonInfo__QEAA_XZ(void* pThis) 
 }
 // Symbol: ??0XRibbonInfoParser@CMFCRibbonInfo@@IEAA@XZ
 extern "C" void* MS_ABI impl___0XRibbonInfoParser_CMFCRibbonInfo__IEAA_XZ(void* pThis) {
+    // Retail RVA 0x108b80 (mfc140u): installs the XRibbonInfoParser vftable
+    // (0x306058; local equivalent, see ri_base_vftable) and returns this.
+    *static_cast<void**>(pThis) = ri_base_vftable(RIV_Parser);
     return pThis;
 }
 // Symbol: ??0XRibbonInfoParserCollection@CMFCRibbonInfo@@IEAA@XZ
 extern "C" void* MS_ABI impl___0XRibbonInfoParserCollection_CMFCRibbonInfo__IEAA_XZ(void* pThis) {
+    // Retail RVA 0x108b30 (mfc140u): installs the collection vftable (0x3060e8).
+    *static_cast<void**>(pThis) = ri_base_vftable(RIV_ParserCollection);
     return pThis;
 }
 // Symbol: ??0XRibbonInfoParserRoot@CMFCRibbonInfo@@IEAA@XZ
 extern "C" void* MS_ABI impl___0XRibbonInfoParserRoot_CMFCRibbonInfo__IEAA_XZ(void* pThis) {
+    // Retail RVA 0x108ae0 (mfc140u): installs the root vftable (0x306108).
+    *static_cast<void**>(pThis) = ri_base_vftable(RIV_ParserRoot);
     return pThis;
 }
 
@@ -1365,35 +1381,543 @@ extern "C" int MS_ABI impl__Read_CMFCRibbonInfo__MEAAHAEAVXRibbonInfoParser_1__Z
     return 1;
 }
 
+// ---- MSXML front end ---------------------------------------------------------
+// Retail CMFCRibbonInfo::Read/Write(LPBYTE / IStream*) run over DLL-internal,
+// non-exported classes: a document wrapper (vftable 0x306130: IXMLDOMDocument
+// pointer, last-error description, line and line position, CoInitialize flag),
+// CXMLParserRoot (vftable 0x305f70), CXMLParser (0x305fa8, one IXMLDOMNode)
+// and CXMLParserCollection (0x306038, an array of CXMLParser*).  They are
+// reproduced below as file-local classes.  RI_XmlParser / RI_XmlParserCollection
+// are handed to the Read/Write bodies above, which dispatch on them by
+// XRibbonInfoParser slot index, so their virtual functions are declared in
+// exactly the afxribboninfo.h order (slot 0 = deleting destructor).
+extern "C" int MS_ABI impl__ReadColor_XRibbonInfoParser_CMFCRibbonInfo__UEAAHAEBV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL__AEAK_Z(void*, const CString*, unsigned long*);
+extern "C" int MS_ABI impl__ReadBool_XRibbonInfoParser_CMFCRibbonInfo__UEAAHAEBV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL__AEAH_Z(void*, const CString*, int*);
+extern "C" int MS_ABI impl__ReadSize_XRibbonInfoParser_CMFCRibbonInfo__UEAAHAEBV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL__AEAVCSize___Z(void*, const CString*, CSize*);
+extern "C" int MS_ABI impl__ReadInt_XRibbonInfoParser_CMFCRibbonInfo__UEAAHAEBV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL__AEAH_Z(void*, const CString*, int*);
+extern "C" int MS_ABI impl__ReadUInt_XRibbonInfoParser_CMFCRibbonInfo__UEAAHAEBV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL__AEAI_Z(void*, const CString*, unsigned*);
+extern "C" int MS_ABI impl__WriteColor_XRibbonInfoParser_CMFCRibbonInfo__UEAAHAEBV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL__KK_Z(void*, const CString*, unsigned long, unsigned long);
+extern "C" int MS_ABI impl__WriteBool_XRibbonInfoParser_CMFCRibbonInfo__UEAAHAEBV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL__HH_Z(void*, const CString*, int, int);
+extern "C" int MS_ABI impl__WriteSize_XRibbonInfoParser_CMFCRibbonInfo__UEAAHAEBV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL__AEBVCSize__1_Z(void*, const CString*, const CSize*, const CSize*);
+extern "C" int MS_ABI impl__WriteInt_XRibbonInfoParser_CMFCRibbonInfo__UEAAHAEBV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL__HH_Z(void*, const CString*, int, int);
+extern "C" int MS_ABI impl__WriteUInt_XRibbonInfoParser_CMFCRibbonInfo__UEAAHAEBV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL__II_Z(void*, const CString*, unsigned, unsigned);
+extern "C" int MS_ABI impl__Read_CMFCRibbonInfo__MEAAHAEAVXRibbonInfoParser_1__Z(void* pThis, void* pParser);
+extern "C" int MS_ABI impl__Write_CMFCRibbonInfo__MEAAHAEAVXRibbonInfoParser_1__Z(void* pThis, void* pParser);
+
+namespace {
+
+// retail CLSID_DOMDocument60 {88d96a05-f192-11d4-a65f-0040963251e5} (RVA 0x2da0f0),
+// IID_IXMLDOMDocument {2933bf81-7b36-11d2-b20e-00c04f983e60} (RVA 0x341940) and
+// the IXMLDOMDocument2 IID queried for setProperty (RVA 0x341950).
+const CLSID kClsidDOMDocument60 = { 0x88d96a05, 0xf192, 0x11d4, { 0xa6, 0x5f, 0x00, 0x40, 0x96, 0x32, 0x51, 0xe5 } };
+
+// BSTR from a CString exactly as retail builds it: SysAllocStringLen(psz, GetLength()).
+BSTR ri_bstr(const CString& s) { return ::SysAllocStringLen(s.GetString(), static_cast<UINT>(s.GetLength())); }
+
+template <class T> void ri_release(T*& p) { if (p != nullptr) { p->Release(); p = nullptr; } }
+
+class RI_XmlParserCollection;
+
+class RI_XmlParser {
+public:
+    explicit RI_XmlParser(IXMLDOMNode* pNode) : m_pNode(pNode) { if (m_pNode) m_pNode->AddRef(); }
+    // slot 0 -- retail ??_G at RVA 0x10a0d0: release the node, free 0x18 bytes.
+    virtual ~RI_XmlParser() { ri_release(m_pNode); }
+    virtual BOOL Add(const CString& strName, RI_XmlParser** val);                       // 1  RVA 0x109580
+    virtual BOOL Read(const CString& strName, RI_XmlParser** val);                      // 2  RVA 0x109830
+    virtual BOOL ReadCollection(const CString& strName, RI_XmlParserCollection** val);  // 3  RVA 0x109910
+    virtual BOOL ReadString(const CString& strName, CString& val);                      // 4  RVA 0x109a50
+    // 5..9: not overridden in retail (the vftable holds the XRibbonInfoParser defaults).
+    virtual BOOL ReadColor(const CString& n, COLORREF& v) { return impl__ReadColor_XRibbonInfoParser_CMFCRibbonInfo__UEAAHAEBV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL__AEAK_Z(this, &n, &v); }
+    virtual BOOL ReadBool(const CString& n, BOOL& v) { return impl__ReadBool_XRibbonInfoParser_CMFCRibbonInfo__UEAAHAEBV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL__AEAH_Z(this, &n, &v); }
+    virtual BOOL ReadSize(const CString& n, CSize& v) { return impl__ReadSize_XRibbonInfoParser_CMFCRibbonInfo__UEAAHAEBV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL__AEAVCSize___Z(this, &n, &v); }
+    virtual BOOL ReadInt(const CString& n, int& v) { return impl__ReadInt_XRibbonInfoParser_CMFCRibbonInfo__UEAAHAEBV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL__AEAH_Z(this, &n, &v); }
+    virtual BOOL ReadUInt(const CString& n, UINT& v) { return impl__ReadUInt_XRibbonInfoParser_CMFCRibbonInfo__UEAAHAEBV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL__AEAI_Z(this, &n, &v); }
+    virtual BOOL ReadValue(CString& val);                                               // 10 RVA 0x109cd0
+    virtual BOOL WriteString(const CString& strName, const CString& val, const CString& valDefault); // 11 RVA 0x109d00
+    // 12..16: XRibbonInfoParser defaults, as in retail.
+    virtual BOOL WriteColor(const CString& n, COLORREF v, COLORREF d) { return impl__WriteColor_XRibbonInfoParser_CMFCRibbonInfo__UEAAHAEBV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL__KK_Z(this, &n, v, d); }
+    virtual BOOL WriteBool(const CString& n, BOOL v, BOOL d) { return impl__WriteBool_XRibbonInfoParser_CMFCRibbonInfo__UEAAHAEBV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL__HH_Z(this, &n, v, d); }
+    virtual BOOL WriteSize(const CString& n, const CSize& v, const CSize& d) { return impl__WriteSize_XRibbonInfoParser_CMFCRibbonInfo__UEAAHAEBV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL__AEBVCSize__1_Z(this, &n, &v, &d); }
+    virtual BOOL WriteInt(const CString& n, int v, int d) { return impl__WriteInt_XRibbonInfoParser_CMFCRibbonInfo__UEAAHAEBV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL__HH_Z(this, &n, v, d); }
+    virtual BOOL WriteUInt(const CString& n, UINT v, UINT d) { return impl__WriteUInt_XRibbonInfoParser_CMFCRibbonInfo__UEAAHAEBV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL__II_Z(this, &n, v, d); }
+
+    IXMLDOMNode* m_pNode;
+};
+
+class RI_XmlParserCollection {
+public:
+    // Retail ??0CXMLParserCollection (RVA 0x10a140): one CXMLParser per list item
+    // (get_length, then get_item(i) for i < length; a failed allocation is
+    // skipped), then the list is released.
+    explicit RI_XmlParserCollection(IXMLDOMNodeList* pList) {
+        if (pList == nullptr) return;
+        pList->AddRef();
+        long length = 0;
+        if (pList->get_length(&length) == S_OK) {
+            for (long i = 0; i < length; ++i) {
+                IXMLDOMNode* pNode = nullptr;
+                pList->get_item(i, &pNode);
+                RI_XmlParser* p = new (std::nothrow) RI_XmlParser(pNode);
+                if (p != nullptr) m_arItems.push_back(p);
+                ri_release(pNode);
+            }
+        }
+        pList->Release();
+    }
+    // slot 0 -- retail ??_G RVA 0x109540 / destructor RVA 0x109414: delete every
+    // item through its vftable, free the array.
+    virtual ~RI_XmlParserCollection() {
+        for (RI_XmlParser* p : m_arItems) delete p;
+    }
+    virtual UINT GetCount() const { return static_cast<UINT>(m_arItems.size()); }  // 1 RVA 0x1094e0
+    virtual RI_XmlParser* GetItem(UINT nIndex) {                                   // 2 RVA 0x1094f0
+        if (nIndex >= GetCount()) return nullptr;
+        return m_arItems[nIndex];
+    }
+    std::vector<RI_XmlParser*> m_arItems;
+};
+
+// Node helpers of the retail node wrapper (vftable 0x305ef0).
+// RVA 0x10c18c: selectSingleNode(CString(name)); E_POINTER without a node.
+HRESULT ri_select_single(IXMLDOMNode* pNode, const wchar_t* name, IXMLDOMNode** ppOut) {
+    if (pNode == nullptr) return E_POINTER;
+    if (name == nullptr) return E_INVALIDARG;
+    CString strName(name);
+    BSTR b = ri_bstr(strName);
+    if (b == nullptr) return E_OUTOFMEMORY;  // retail: AtlThrow(E_OUTOFMEMORY)
+    HRESULT hr = pNode->selectSingleNode(b, ppOut);
+    ::SysFreeString(b);
+    return hr;
+}
+// RVA 0x10c244: get_text into a CString.
+HRESULT ri_get_text(IXMLDOMNode* pNode, CString& val) {
+    if (pNode == nullptr) return E_POINTER;
+    BSTR b = nullptr;
+    HRESULT hr = pNode->get_text(&b);
+    if (hr == S_OK) {
+        val = CString(b);
+    }
+    if (b != nullptr) ::SysFreeString(b);
+    return hr;
+}
+// RVA 0x1088f4: pDoc->createElement(CString(name)).
+HRESULT ri_create_element(IXMLDOMDocument* pDoc, const wchar_t* name, IXMLDOMElement** ppOut) {
+    if (pDoc == nullptr) return E_POINTER;
+    CString strName(name);
+    BSTR b = ri_bstr(strName);
+    if (b == nullptr) return E_OUTOFMEMORY;
+    HRESULT hr = pDoc->createElement(b, ppOut);
+    ::SysFreeString(b);
+    return hr;
+}
+// parent->appendChild(child), discarding the returned node.
+HRESULT ri_append(IXMLDOMNode* pParent, IXMLDOMNode* pChild) {
+    if (pParent == nullptr) return E_POINTER;
+    if (pChild == nullptr) return E_INVALIDARG;
+    IXMLDOMNode* pOut = nullptr;
+    HRESULT hr = pParent->appendChild(pChild, &pOut);
+    ri_release(pOut);
+    return hr;
+}
+bool ri_ok(HRESULT hr) { return SUCCEEDED(hr) && hr != S_FALSE; }
+
+BOOL RI_XmlParser::Add(const CString& strName, RI_XmlParser** val) {
+    // Retail RVA 0x109580: ownerDocument->createElement(name), appendChild to
+    // this node, *val = new CXMLParser(element); TRUE when appendChild is S_OK.
+    if (m_pNode == nullptr || val == nullptr) return FALSE;
+    IXMLDOMDocument* pDoc = nullptr;
+    BOOL bRes = FALSE;
+    HRESULT hr = m_pNode->get_ownerDocument(&pDoc);
+    if (ri_ok(hr)) {
+        IXMLDOMElement* pElem = nullptr;
+        if (pDoc != nullptr) {
+            hr = ri_create_element(pDoc, strName.GetString(), &pElem);
+            if (ri_ok(hr) && m_pNode != nullptr && pElem != nullptr) {
+                hr = ri_append(m_pNode, pElem);
+                if (ri_ok(hr)) {
+                    *val = new (std::nothrow) RI_XmlParser(pElem);
+                    bRes = hr == S_OK;
+                }
+            }
+        }
+        ri_release(pElem);
+    }
+    ri_release(pDoc);
+    return bRes;
+}
+
+BOOL RI_XmlParser::Read(const CString& strName, RI_XmlParser** val) {
+    // Retail RVA 0x109830: *val = NULL; selectSingleNode(name); on S_OK
+    // *val = new CXMLParser(node).
+    if (m_pNode == nullptr || val == nullptr) return FALSE;
+    *val = nullptr;
+    IXMLDOMNode* pNode = nullptr;
+    BOOL bRes = FALSE;
+    HRESULT hr = ri_select_single(m_pNode, strName.GetString(), &pNode);
+    if (ri_ok(hr)) {
+        *val = new (std::nothrow) RI_XmlParser(pNode);
+        bRes = hr == S_OK;
+    }
+    ri_release(pNode);
+    return bRes;
+}
+
+BOOL RI_XmlParser::ReadCollection(const CString& strName, RI_XmlParserCollection** val) {
+    // Retail RVA 0x109910: *val = NULL; selectNodes(name); on S_OK
+    // *val = new CXMLParserCollection(list).
+    if (m_pNode == nullptr || val == nullptr) return FALSE;
+    *val = nullptr;
+    IXMLDOMNodeList* pList = nullptr;
+    BOOL bRes = FALSE;
+    if (m_pNode != nullptr && strName.GetString() != nullptr) {
+        BSTR b = ri_bstr(strName);
+        if (b == nullptr) return FALSE;
+        HRESULT hr = m_pNode->selectNodes(b, &pList);
+        ::SysFreeString(b);
+        if (ri_ok(hr)) {
+            *val = new (std::nothrow) RI_XmlParserCollection(pList);
+            bRes = hr == S_OK;
+        }
+    }
+    ri_release(pList);
+    return bRes;
+}
+
+BOOL RI_XmlParser::ReadString(const CString& strName, CString& val) {
+    // Retail RVA 0x109a50: the text of selectSingleNode(name); TRUE when both
+    // the lookup and get_text return S_OK.
+    if (m_pNode == nullptr) return FALSE;
+    IXMLDOMNode* pNode = nullptr;
+    BOOL bRes = FALSE;
+    HRESULT hr = ri_select_single(m_pNode, strName.GetString(), &pNode);
+    if (ri_ok(hr) && pNode != nullptr) {
+        bRes = ri_get_text(pNode, val) == S_OK;
+    }
+    ri_release(pNode);
+    return bRes;
+}
+
+BOOL RI_XmlParser::ReadValue(CString& val) {
+    // Retail RVA 0x109cd0: this node's own text.
+    if (m_pNode == nullptr) return FALSE;
+    return ri_get_text(m_pNode, val) == S_OK;
+}
+
+BOOL RI_XmlParser::WriteString(const CString& strName, const CString& val, const CString& valDefault) {
+    // Retail RVA 0x109d00: nothing is written (TRUE) when val equals the
+    // default; otherwise <name>val</name> is appended to this node:
+    // ownerDocument->createElement(name), createTextNode(val), element
+    // appendChild(text), this->appendChild(element).  TRUE only when every
+    // step returned S_OK.
+    if (m_pNode == nullptr) return FALSE;
+    if (std::wcscmp(val.GetString(), valDefault.GetString()) == 0) return TRUE;
+    BOOL bRes = FALSE;
+    IXMLDOMDocument* pDoc = nullptr;
+    HRESULT hr = m_pNode->get_ownerDocument(&pDoc);
+    if (ri_ok(hr)) {
+        IXMLDOMElement* pElem = nullptr;
+        if (pDoc != nullptr) {
+            hr = ri_create_element(pDoc, strName.GetString(), &pElem);
+            if (hr == S_OK) {
+                IXMLDOMText* pText = nullptr;
+                BSTR b = ri_bstr(val);
+                if (b == nullptr) {
+                    hr = E_OUTOFMEMORY;
+                } else {
+                    hr = pDoc->createTextNode(b, &pText);
+                    ::SysFreeString(b);
+                }
+                if (hr == S_OK) {
+                    if (pElem == nullptr) hr = E_POINTER;
+                    else if (pText == nullptr) hr = E_INVALIDARG;
+                    else hr = ri_append(pElem, pText);
+                }
+                ri_release(pText);
+            }
+            if (ri_ok(hr) && m_pNode != nullptr && pElem != nullptr) {
+                hr = ri_append(m_pNode, pElem);
+                bRes = hr == S_OK;
+            }
+        }
+        ri_release(pElem);
+    }
+    ri_release(pDoc);
+    return bRes;
+}
+
+// The document wrapper embedded at +0x08 of CXMLParserRoot (retail vftable
+// 0x306130; constructor inlined at RVA 0x10a2c4, destructor RVA 0x108444).
+struct RI_XmlDoc {
+    IXMLDOMDocument* m_pDoc = nullptr;  // +0x08
+    CString m_strError;                 // +0x10
+    int m_nLine = -1;                   // +0x18
+    int m_nLinePos = -1;                // +0x1c
+    BOOL m_bCoInit = FALSE;             // +0x20
+
+    void ClearError() { m_strError.Empty(); m_nLine = -1; m_nLinePos = -1; }
+
+    // RVA 0x108444: CoUninitialize when Create initialised COM, then the
+    // CString and the document are released, in that order.
+    ~RI_XmlDoc() {
+        if (m_bCoInit) ::CoUninitialize();
+        m_strError.Empty();
+        ri_release(m_pDoc);
+    }
+
+    // RVA 0x1089a0: S_OK when a document exists; otherwise CoInitialize(NULL),
+    // CoCreateInstance(CLSID_DOMDocument60, IID_IXMLDOMDocument) and
+    // put_async(FALSE), put_validateOnParse(FALSE), put_resolveExternals(FALSE),
+    // put_preserveWhiteSpace(TRUE); a failing put releases the document.
+    HRESULT Create() {
+        if (m_pDoc != nullptr) return S_OK;
+        HRESULT hr = ::CoInitialize(nullptr);
+        if (FAILED(hr)) return hr;
+        m_bCoInit = TRUE;
+        hr = ::CoCreateInstance(kClsidDOMDocument60, nullptr, CLSCTX_INPROC_SERVER,
+                                __uuidof(IXMLDOMDocument), reinterpret_cast<void**>(&m_pDoc));
+        if (hr != S_OK) return hr;
+        hr = m_pDoc->put_async(VARIANT_FALSE);
+        if (SUCCEEDED(hr)) hr = m_pDoc->put_validateOnParse(VARIANT_FALSE);
+        if (SUCCEEDED(hr)) hr = m_pDoc->put_resolveExternals(VARIANT_FALSE);
+        if (SUCCEEDED(hr)) hr = m_pDoc->put_preserveWhiteSpace(VARIANT_TRUE);
+        if (FAILED(hr)) ri_release(m_pDoc);
+        return hr;
+    }
+
+    // RVA 0x1084b0 (also inlined into the LPBYTE Load): load(VARIANT(VT_UNKNOWN
+    // stream)); on success select XPath; on failure record the parse error's
+    // reason, line and line position (1 when those getters fail).
+    HRESULT LoadStream(IStream* pStream) {
+        ClearError();
+        if (pStream == nullptr) return E_INVALIDARG;
+        HRESULT hr = Create();
+        if (hr != S_OK) return hr;
+        if (m_pDoc == nullptr) return E_POINTER;
+        VARIANT_BOOL bOK = VARIANT_FALSE;
+        VARIANT v;
+        ::VariantInit(&v);
+        v.vt = VT_UNKNOWN;
+        v.punkVal = pStream;
+        pStream->AddRef();
+        hr = m_pDoc->load(v, &bOK);
+        ::VariantClear(&v);
+        if (hr == S_OK && bOK != VARIANT_FALSE) {
+            IXMLDOMDocument2* pDoc2 = nullptr;
+            hr = m_pDoc->QueryInterface(__uuidof(IXMLDOMDocument2), reinterpret_cast<void**>(&pDoc2));
+            if (hr == S_OK) {
+                BSTR name = ::SysAllocString(L"SelectionLanguage");
+                VARIANT val;
+                ::VariantInit(&val);
+                val.vt = VT_BSTR;
+                val.bstrVal = ::SysAllocString(L"XPath");
+                hr = pDoc2->setProperty(name, val);
+                ::SysFreeString(name);
+                ::VariantClear(&val);
+            }
+            ri_release(pDoc2);
+            return hr;
+        }
+        if (hr == S_OK) hr = S_FALSE;
+        if (m_pDoc != nullptr) {
+            ClearError();
+            IXMLDOMParseError* pErr = nullptr;
+            if (m_pDoc->get_parseError(&pErr) == S_OK && pErr != nullptr) {
+                BSTR reason = nullptr;
+                if (SUCCEEDED(pErr->get_reason(&reason))) {
+                    m_strError = CString(reason);
+                }
+                if (reason != nullptr) ::SysFreeString(reason);
+                long n = 0;
+                if (FAILED(pErr->get_line(&n))) m_nLine = 1; else m_nLine = static_cast<int>(n);
+                if (FAILED(pErr->get_linepos(&n))) m_nLinePos = 1; else m_nLinePos = static_cast<int>(n);
+            }
+            ri_release(pErr);
+        }
+        return hr;
+    }
+
+    // RVA 0x10aa90 (CXMLParserRoot::Load): copy the bytes into a GHND global,
+    // wrap it in a stream, LoadStream; TRUE only on S_OK.
+    BOOL Load(const unsigned char* lpBuffer, UINT size) {
+        ClearError();
+        if (lpBuffer == nullptr || size == 0) return FALSE;
+        if (Create() != S_OK) return FALSE;
+        if (m_pDoc == nullptr) return FALSE;
+        HGLOBAL h = ::GlobalAlloc(GHND, size);
+        if (h == nullptr) return FALSE;
+        HRESULT hr = E_FAIL;
+        void* p = ::GlobalLock(h);
+        if (p != nullptr) {
+            std::memcpy(p, lpBuffer, size);
+            ::GlobalUnlock(h);
+            IStream* pStream = nullptr;
+            hr = ::CreateStreamOnHGlobal(h, FALSE, &pStream);
+            if (SUCCEEDED(hr)) {
+                hr = LoadStream(pStream);
+            }
+            ri_release(pStream);
+        }
+        ::GlobalFree(h);
+        return hr == S_OK;
+    }
+
+    // RVA 0x10a370 (CXMLParserRoot::GetRoot): with no document yet, create one
+    // holding the <?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+    // instruction and an empty <strName> element; then wrap documentElement.
+    BOOL GetRoot(const CString& strName, RI_XmlParser** pParser) {
+        if (pParser == nullptr) return FALSE;
+        if (m_pDoc == nullptr) {
+            ClearError();
+            if (FAILED(Create())) return FALSE;
+            CString strData = CString(L"version=\"") + CString(L"1.0") + L"\"";
+            strData += CString(L" encoding=\"") + CString(L"UTF-8") + L"\" standalone=" + CString(L"\"yes\"");
+            HRESULT hr;
+            IXMLDOMProcessingInstruction* pPI = nullptr;
+            {
+                BSTR target = ::SysAllocString(L"xml");
+                BSTR data = ri_bstr(strData);
+                if (data == nullptr) { ::SysFreeString(target); return FALSE; }
+                hr = m_pDoc->createProcessingInstruction(target, data, &pPI);
+                ::SysFreeString(target);
+                ::SysFreeString(data);
+            }
+            if (hr == S_OK) {
+                hr = ri_append(m_pDoc, pPI);
+                if (hr == S_OK && strName.GetString() != nullptr) {
+                    IXMLDOMElement* pElem = nullptr;
+                    hr = ri_create_element(m_pDoc, strName.GetString(), &pElem);
+                    if (hr == S_OK) {
+                        hr = ri_append(m_pDoc, pElem);
+                    }
+                    ri_release(pElem);
+                }
+            }
+            ri_release(pPI);
+            if (FAILED(hr) || hr == S_FALSE) return FALSE;
+        }
+        IXMLDOMElement* pRoot = nullptr;
+        BOOL bRes = FALSE;
+        if (m_pDoc != nullptr) {
+            HRESULT hr = m_pDoc->get_documentElement(&pRoot);
+            if (ri_ok(hr)) {
+                *pParser = new (std::nothrow) RI_XmlParser(pRoot);
+                bRes = hr == S_OK;
+            }
+        }
+        ri_release(pRoot);
+        return bRes;
+    }
+
+    // RVA 0x10b050 (CXMLParserRoot::Save): save into a GHND stream, then copy it
+    // into a buffer from this DLL's operator new; TRUE only when the final
+    // IStream::Read returned S_OK.
+    BOOL Save(unsigned char** lpBuffer, UINT& size) {
+        if (m_pDoc == nullptr) return FALSE;
+        if (lpBuffer == nullptr) return FALSE;
+        size = 0;
+        HRESULT hr = E_FAIL;
+        *lpBuffer = nullptr;
+        HGLOBAL h = ::GlobalAlloc(GHND, 0);
+        if (h == nullptr) return FALSE;
+        IStream* pStream = nullptr;
+        if (SUCCEEDED(::CreateStreamOnHGlobal(h, FALSE, &pStream)) && m_pDoc != nullptr && pStream != nullptr) {
+            VARIANT v;
+            ::VariantInit(&v);
+            v.vt = VT_UNKNOWN;
+            v.punkVal = pStream;
+            pStream->AddRef();
+            HRESULT hrSave = m_pDoc->save(v);
+            ::VariantClear(&v);
+            if (SUCCEEDED(hrSave)) {
+                STATSTG st;
+                std::memset(&st, 0, sizeof(st));
+                if (SUCCEEDED(pStream->Stat(&st, STATFLAG_NONAME))) {
+                    size = st.cbSize.LowPart;
+                    if (size != 0) {
+                        *lpBuffer = static_cast<unsigned char*>(impl___2_YAPEAX_K_Z(size));
+                        if (*lpBuffer != nullptr) {
+                            LARGE_INTEGER zero = {};
+                            pStream->Seek(zero, STREAM_SEEK_SET, nullptr);
+                            hr = pStream->Read(*lpBuffer, size, nullptr);
+                        }
+                    }
+                }
+            }
+        }
+        ri_release(pStream);
+        ::GlobalFree(h);
+        return hr == S_OK;
+    }
+
+    // RVA 0x10afc0: pDoc->save(VARIANT(VT_UNKNOWN stream)).
+    BOOL SaveStream(IStream* pStream) {
+        if (m_pDoc == nullptr) return FALSE;
+        if (pStream == nullptr) return FALSE;
+        VARIANT v;
+        ::VariantInit(&v);
+        v.vt = VT_UNKNOWN;
+        v.punkVal = pStream;
+        pStream->AddRef();
+        HRESULT hr = m_pDoc->save(v);
+        ::VariantClear(&v);
+        return hr == S_OK;
+    }
+};
+
+// Shared tail of the two Read overloads (RVAs 0x10bce0 / 0x10bb40):
+// GetRoot(L"AFX_RIBBON") -> e_ErrorInvalidRoot (2) when absent, else
+// Read(*pParser) (CMFCRibbonInfo vftable slot 1; called directly, deviation 1).
+int ri_info_read_root(void* pThis, RI_XmlDoc& doc, RI_XInfoError* pError) {
+    RI_XmlParser* pParser = nullptr;
+    doc.GetRoot(CString(L"AFX_RIBBON"), &pParser);
+    if (pParser == nullptr) {
+        CString empty;
+        impl__SetError_XInfoError_CMFCRibbonInfo__QEAAXW4XError_12_AEBV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL__JJ_Z(
+            pError, 2, &empty, -1, -1);
+        return 0;
+    }
+    int bRes = impl__Read_CMFCRibbonInfo__MEAAHAEAVXRibbonInfoParser_1__Z(pThis, pParser);
+    delete pParser;
+    return bRes;
+}
+
+} // namespace
+
 // Symbol: ?Read@CMFCRibbonInfo@@UEAAHPEAEI@Z
 extern "C" int MS_ABI impl__Read_CMFCRibbonInfo__UEAAHPEAEI_Z(
     void* pThis, unsigned char* pData, unsigned int cb) {
-    // STUB.  Retail RVA 0x10bce0 (mfc140u): m_Error.Empty(); if (!lpBuffer ||
-    // !nSize) return FALSE; then it builds a DLL-internal CXMLParserRoot on the
-    // stack (constructor at 0x10a2c4, an MSXML IXMLDOMDocument wrapper that is
-    // not exported), calls its Load(lpBuffer, nSize) (0x10aa90), on failure
-    // SetError(e_ErrorFile, description, line, linepos) from the parser's
-    // error fields, otherwise GetRoot(CString(L"AFX_RIBBON"), &pParser)
-    // (0x10a370), SetError(e_ErrorInvalidRoot) when that yields nothing, and
-    // finally Read(*pParser) through vtable slot 1 followed by delete pParser.
-    // OpenMFC has no CXMLParser* implementation (featurepack/ribbon/
-    // CXMLParserCollection.cpp is a bare stub), so the XML front end cannot be
-    // reproduced.
-    (void)pThis;
-    (void)pData;
-    (void)cb;
-    return 0;
+    // Retail RVA 0x10bce0 (mfc140u): m_Error.Empty(); FALSE for a NULL/empty
+    // buffer; a stack CXMLParserRoot Load()s the bytes -- on failure
+    // SetError(e_ErrorFile = 1, parse reason, line, linepos) and FALSE --
+    // then GetRoot(L"AFX_RIBBON") and Read(*pParser) (ri_info_read_root).
+    RI_CMFCRibbonInfo* p = static_cast<RI_CMFCRibbonInfo*>(pThis);
+    impl__Empty_XInfoError_CMFCRibbonInfo__QEAAXXZ(&p->m_Error);
+    if (pData == nullptr || cb == 0) return 0;
+    RI_XmlDoc doc;
+    if (!doc.Load(pData, cb)) {
+        impl__SetError_XInfoError_CMFCRibbonInfo__QEAAXW4XError_12_AEBV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL__JJ_Z(
+            &p->m_Error, 1, &doc.m_strError, doc.m_nLine, doc.m_nLinePos);
+        return 0;
+    }
+    return ri_info_read_root(pThis, doc, reinterpret_cast<RI_XInfoError*>(&p->m_Error));
 }
 
 // Symbol: ?Read@CMFCRibbonInfo@@UEAAHPEAUIStream@@@Z
 extern "C" int MS_ABI impl__Read_CMFCRibbonInfo__UEAAHPEAUIStream___Z(void* pThis, IStream* pStream) {
-    // STUB.  Retail RVA 0x10bb40 (mfc140u): the same shape as the LPBYTE
-    // overload above (m_Error.Empty(); NULL stream -> FALSE; CXMLParserRoot
-    // loaded from the IStream via 0x1084b0; GetRoot("AFX_RIBBON"); Read(*p)),
-    // and blocked by the same missing MSXML parser.
-    (void)pThis;
-    (void)pStream;
-    return 0;
+    // Retail RVA 0x10bb40 (mfc140u): the IStream twin of the LPBYTE overload;
+    // the stream goes straight to the document wrapper's load (RVA 0x1084b0),
+    // whose non-S_OK HRESULT is reported as e_ErrorFile.
+    RI_CMFCRibbonInfo* p = static_cast<RI_CMFCRibbonInfo*>(pThis);
+    impl__Empty_XInfoError_CMFCRibbonInfo__QEAAXXZ(&p->m_Error);
+    if (pStream == nullptr) return 0;
+    RI_XmlDoc doc;
+    if (doc.LoadStream(pStream) != S_OK) {
+        impl__SetError_XInfoError_CMFCRibbonInfo__QEAAXW4XError_12_AEBV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL__JJ_Z(
+            &p->m_Error, 1, &doc.m_strError, doc.m_nLine, doc.m_nLinePos);
+        return 0;
+    }
+    return ri_info_read_root(pThis, doc, reinterpret_cast<RI_XInfoError*>(&p->m_Error));
 }
 
 // Symbol: ?Write@CMFCRibbonInfo@@MEAAHAEAVXRibbonInfoParser@1@@Z
@@ -1456,43 +1980,58 @@ extern "C" int MS_ABI impl__Write_CMFCRibbonInfo__MEAAHAEAVXRibbonInfoParser_1__
 // Symbol: ?Write@CMFCRibbonInfo@@UEAAHPEAPEAEAEAI@Z
 extern "C" int MS_ABI impl__Write_CMFCRibbonInfo__UEAAHPEAPEAEAEAI_Z(
     void* pThis, unsigned char** ppData, unsigned int* pcData) {
-    // STUB.  Retail RVA 0x10bfb0 (mfc140u): m_Error.Empty(); if (!lpBuffer)
-    // return FALSE; *lpBuffer = NULL; size = 0; then a stack CXMLParserRoot
-    // (0x10a2c4), GetRoot(CString(L"AFX_RIBBON"), &pParser) (0x10a370),
-    // Write(*pParser) through vtable slot 4, delete pParser, and -- only when
-    // that Write returned TRUE -- the root's Save(lpBuffer, size) (0x10b050)
-    // to serialise the MSXML document.  Blocked by the missing CXMLParser*
-    // implementation.
-    (void)pThis;
-    (void)ppData;
-    (void)pcData;
-    return 0;
+    // Retail RVA 0x10bfb0 (mfc140u): m_Error.Empty(); FALSE for a NULL
+    // lpBuffer; *lpBuffer = NULL, nSize = 0; a fresh CXMLParserRoot's
+    // GetRoot(L"AFX_RIBBON") creates the document, Write(*pParser) (vftable
+    // slot 4; called directly, deviation 1) fills it, and only then Save()
+    // serialises it into a buffer allocated with this DLL's operator new.
+    RI_CMFCRibbonInfo* p = static_cast<RI_CMFCRibbonInfo*>(pThis);
+    impl__Empty_XInfoError_CMFCRibbonInfo__QEAAXXZ(&p->m_Error);
+    if (ppData == nullptr) return 0;
+    *ppData = nullptr;
+    *pcData = 0;
+    RI_XmlDoc doc;
+    RI_XmlParser* pParser = nullptr;
+    doc.GetRoot(CString(L"AFX_RIBBON"), &pParser);
+    if (pParser == nullptr) return 0;
+    const int bRes = impl__Write_CMFCRibbonInfo__MEAAHAEAVXRibbonInfoParser_1__Z(pThis, pParser);
+    delete pParser;
+    if (!bRes) return 0;
+    UINT size = 0;
+    const BOOL bSaved = doc.Save(ppData, size);
+    *pcData = size;
+    return bSaved;
 }
 
 // Symbol: ?Write@CMFCRibbonInfo@@UEAAHPEAUIStream@@@Z
 extern "C" int MS_ABI impl__Write_CMFCRibbonInfo__UEAAHPEAUIStream___Z(void* pThis, IStream* pStream) {
-    // STUB.  Retail RVA 0x10be90 (mfc140u): the IStream twin of the LPBYTE*
-    // overload above (NULL stream -> FALSE; CXMLParserRoot; GetRoot; Write;
-    // save to the stream), blocked by the same missing MSXML parser.
-    (void)pThis;
-    (void)pStream;
-    return 0;
+    // Retail RVA 0x10be90 (mfc140u): the IStream twin of the LPBYTE* overload;
+    // the document is saved straight into the caller's stream (RVA 0x10afc0).
+    RI_CMFCRibbonInfo* p = static_cast<RI_CMFCRibbonInfo*>(pThis);
+    impl__Empty_XInfoError_CMFCRibbonInfo__QEAAXXZ(&p->m_Error);
+    if (pStream == nullptr) return 0;
+    RI_XmlDoc doc;
+    RI_XmlParser* pParser = nullptr;
+    doc.GetRoot(CString(L"AFX_RIBBON"), &pParser);
+    if (pParser == nullptr) return 0;
+    const int bRes = impl__Write_CMFCRibbonInfo__MEAAHAEAVXRibbonInfoParser_1__Z(pThis, pParser);
+    delete pParser;
+    if (!bRes) return 0;
+    return doc.SaveStream(pStream);
 }
 
 // Symbol: ??1XRibbonInfoParserCollection@CMFCRibbonInfo@@UEAA@XZ
 extern "C" void MS_ABI impl___1XRibbonInfoParserCollection_CMFCRibbonInfo__UEAA_XZ(void* pThis) {
-    // STUB: Retail RVA 0x108b70 (mfc140u) stores the parser-collection vtable
-    // at +0x00. This file has no compatible vtable to store, so this thunk
-    // cannot reproduce that operation.
-    (void)pThis;
+    // Retail RVA 0x108b70 (mfc140u) stores the parser-collection vftable
+    // (0x3060e8) at +0x00; the local equivalent is ri_base_vftable.
+    *static_cast<void**>(pThis) = ri_base_vftable(RIV_ParserCollection);
 }
 
 // Symbol: ??1XRibbonInfoParserRoot@CMFCRibbonInfo@@UEAA@XZ
 extern "C" void MS_ABI impl___1XRibbonInfoParserRoot_CMFCRibbonInfo__UEAA_XZ(void* pThis) {
-    // STUB: Retail RVA 0x108b20 (mfc140u) stores the parser-root vtable at
-    // +0x00. This file has no compatible vtable to store, so this thunk cannot
-    // reproduce that operation.
-    (void)pThis;
+    // Retail RVA 0x108b20 (mfc140u) stores the parser-root vftable
+    // (0x306108) at +0x00; the local equivalent is ri_base_vftable.
+    *static_cast<void**>(pThis) = ri_base_vftable(RIV_ParserRoot);
 }
 
 // Symbol: ??0XElementButtonLaunch@CMFCRibbonInfo@@QEAA@XZ
@@ -1678,10 +2217,11 @@ extern "C" void* MS_ABI impl___0XGalleryGroup_XElementButtonGallery_CMFCRibbonIn
 
 // Symbol: ??1XBase@CMFCRibbonInfo@@UEAA@XZ
 extern "C" void MS_ABI impl___1XBase_CMFCRibbonInfo__UEAA_XZ(void* pThis) {
-    // STUB: Retail RVA 0xfda60 (mfc140u) stores the XBase vtable at +0x00.
-    // This file has no compatible vtable to store, so this thunk cannot
-    // reproduce that operation.
-    (void)pThis;
+    // Retail RVA 0xfda60 (mfc140u) stores the XBase vftable (0x305ed0) at
+    // +0x00.  Unlike the XBase constructors (deviation 1, which leave +0x00
+    // null) this installs the local equivalent table from ri_base_vftable:
+    // { scalar deleting dtor, _purecall (Read), XBase::Write }.
+    *static_cast<void**>(pThis) = ri_base_vftable(RIV_XBase);
 }
 
 // Symbol: ??1XCategory@CMFCRibbonInfo@@UEAA@XZ
@@ -2016,10 +2556,9 @@ extern "C" void MS_ABI impl___1XRibbonBar_CMFCRibbonInfo__UEAA_XZ(void* pThis) {
 
 // Symbol: ??1XRibbonInfoParser@CMFCRibbonInfo@@UEAA@XZ
 extern "C" void MS_ABI impl___1XRibbonInfoParser_CMFCRibbonInfo__UEAA_XZ(void* pThis) {
-    // STUB: Retail RVA 0x108bc0 (mfc140u) stores the parser vtable at +0x00.
-    // This file has no compatible vtable to store, so this thunk cannot
-    // reproduce that operation.
-    (void)pThis;
+    // Retail RVA 0x108bc0 (mfc140u) stores the XRibbonInfoParser vftable
+    // (0x306058) at +0x00; the local equivalent is ri_base_vftable.
+    *static_cast<void**>(pThis) = ri_base_vftable(RIV_Parser);
 }
 
 // Symbol: ?AddItem@XQAT@CMFCRibbonInfo@@QEAA_JAEBVXQATItem@12@@Z
@@ -2837,121 +3376,501 @@ extern "C" void MS_ABI impl__SetError_XInfoError_CMFCRibbonInfo__QEAAXW4XError_1
     p->m_nLine    = nLine;
 }
 
+// ---- Write side -------------------------------------------------------------
+// Writes of the classes whose bodies live in featurepack/ribbon/Thunks.cpp
+// (retail calls XID::Write / XImage::Write / XGalleryGroup::Write / XElementEdit::Write
+// directly, and Write through vtable slot 2 for array elements).
+extern "C" void  MS_ABI impl__AfxThrowInvalidArgException__YAXXZ();
+extern "C" int MS_ABI impl__Write_XID_CMFCRibbonInfo__QEAAHAEAVXRibbonInfoParser_2__Z(void* pThis, void* pParser);
+extern "C" int MS_ABI impl__Write_XImage_CMFCRibbonInfo__QEAAHAEAVXRibbonInfoParser_2__Z(void* pThis, void* pParser);
+extern "C" int MS_ABI impl__Write_XGalleryGroup_XElementButtonGallery_CMFCRibbonInfo__QEAAHAEAVXRibbonInfoParser_3__Z(void* pThis, void* pParser);
+extern "C" int MS_ABI impl__Write_XElementEdit_CMFCRibbonInfo__UEAAHAEAVXRibbonInfoParser_2__Z(void* pThis, void* pParser);
+extern "C" int MS_ABI impl__Write_XElementFontComboBox_CMFCRibbonInfo__UEAAHAEAVXRibbonInfoParser_2__Z(void* pThis, void* pParser);
+extern "C" int MS_ABI impl__Write_XElementGroup_CMFCRibbonInfo__UEAAHAEAVXRibbonInfoParser_2__Z(void* pThis, void* pParser);
+extern "C" int MS_ABI impl__Write_XElementLabel_CMFCRibbonInfo__UEAAHAEAVXRibbonInfoParser_2__Z(void* pThis, void* pParser);
+extern "C" int MS_ABI impl__Write_XElementProgressBar_CMFCRibbonInfo__UEAAHAEAVXRibbonInfoParser_2__Z(void* pThis, void* pParser);
+extern "C" int MS_ABI impl__Write_XElementSeparator_CMFCRibbonInfo__UEAAHAEAVXRibbonInfoParser_2__Z(void* pThis, void* pParser);
+extern "C" int MS_ABI impl__Write_XElementSlider_CMFCRibbonInfo__UEAAHAEAVXRibbonInfoParser_2__Z(void* pThis, void* pParser);
+extern "C" int MS_ABI impl__Write_XPanel_CMFCRibbonInfo__UEAAHAEAVXRibbonInfoParser_2__Z(void* pThis, void* pParser);
+extern "C" int MS_ABI impl__Write_XQAT_CMFCRibbonInfo__UEAAHAEAVXRibbonInfoParser_2__Z(void* pThis, void* pParser);
+extern "C" int MS_ABI impl__Write_XBase_CMFCRibbonInfo__UEAAHAEAVXRibbonInfoParser_2__Z(void* pThis, void* pParser);
+extern "C" int MS_ABI impl__Write_XElement_CMFCRibbonInfo__UEAAHAEAVXRibbonInfoParser_2__Z(void* pThis, void* pParser);
+extern "C" int MS_ABI impl__Write_XElementButton_CMFCRibbonInfo__UEAAHAEAVXRibbonInfoParser_2__Z(void* pThis, void* pParser);
+extern "C" int MS_ABI impl__Write_XElementButtonApplication_CMFCRibbonInfo__UEAAHAEAVXRibbonInfoParser_2__Z(void* pThis, void* pParser);
+extern "C" int MS_ABI impl__Write_XElementButtonCheck_CMFCRibbonInfo__UEAAHAEAVXRibbonInfoParser_2__Z(void* pThis, void* pParser);
+extern "C" int MS_ABI impl__Write_XElementButtonColor_CMFCRibbonInfo__UEAAHAEAVXRibbonInfoParser_2__Z(void* pThis, void* pParser);
+extern "C" int MS_ABI impl__Write_XElementButtonGallery_CMFCRibbonInfo__UEAAHAEAVXRibbonInfoParser_2__Z(void* pThis, void* pParser);
+extern "C" int MS_ABI impl__Write_XElementButtonLaunch_CMFCRibbonInfo__UEAAHAEAVXRibbonInfoParser_2__Z(void* pThis, void* pParser);
+extern "C" int MS_ABI impl__Write_XElementButtonLinkCtrl_CMFCRibbonInfo__UEAAHAEAVXRibbonInfoParser_2__Z(void* pThis, void* pParser);
+extern "C" int MS_ABI impl__Write_XElementButtonMainPanel_CMFCRibbonInfo__UEAAHAEAVXRibbonInfoParser_2__Z(void* pThis, void* pParser);
+extern "C" int MS_ABI impl__Write_XElementButtonUndo_CMFCRibbonInfo__UEAAHAEAVXRibbonInfoParser_2__Z(void* pThis, void* pParser);
+extern "C" int MS_ABI impl__Write_XElementComboBox_CMFCRibbonInfo__UEAAHAEAVXRibbonInfoParser_2__Z(void* pThis, void* pParser);
+extern "C" int MS_ABI impl__Write_XCategory_CMFCRibbonInfo__UEAAHAEAVXRibbonInfoParser_2__Z(void* pThis, void* pParser);
+extern "C" int MS_ABI impl__Write_XCategoryMain_CMFCRibbonInfo__UEAAHAEAVXRibbonInfoParser_2__Z(void* pThis, void* pParser);
+extern "C" int MS_ABI impl__Write_XContext_CMFCRibbonInfo__UEAAHAEAVXRibbonInfoParser_2__Z(void* pThis, void* pParser);
+
+namespace {
+
+// Remaining XRibbonInfoParser slots (afxribboninfo.h declaration order; the
+// slot offsets below are the ones the retail Write bodies load: +0x58
+// WriteString, +0x60 WriteColor, +0x68 WriteBool, +0x70 WriteSize, +0x78 WriteInt).
+enum {
+    RIP_WriteString = 11,
+    RIP_WriteColor = 12,
+    RIP_WriteBool = 13,
+    RIP_WriteInt = 15
+};
+typedef int (MS_ABI* RIP_WStrFn)(void*, const CString*, const CString*, const CString*);
+typedef int (MS_ABI* RIP_WColorFn)(void*, const CString*, unsigned long, unsigned long);
+typedef int (MS_ABI* RIP_WIntFn)(void*, const CString*, int, int);
+
+// Every retail site builds both the name and (when no explicit default is
+// given) an empty default CString as temporaries.
+int rip_write_string(void* parser, const wchar_t* name, const CString& val, const CString& valDefault) {
+    CString n(name);
+    return reinterpret_cast<RIP_WStrFn>(ri_slot(parser, RIP_WriteString))(parser, &n, &val, &valDefault);
+}
+int rip_write_string(void* parser, const wchar_t* name, const CString& val) {
+    CString def;
+    return rip_write_string(parser, name, val, def);
+}
+int rip_write_color(void* parser, const wchar_t* name, unsigned long val, unsigned long valDefault) {
+    CString n(name);
+    return reinterpret_cast<RIP_WColorFn>(ri_slot(parser, RIP_WriteColor))(parser, &n, val, valDefault);
+}
+int rip_write_bool(void* parser, const wchar_t* name, int val, int valDefault) {
+    CString n(name);
+    return reinterpret_cast<RIP_WIntFn>(ri_slot(parser, RIP_WriteBool))(parser, &n, val, valDefault);
+}
+int rip_write_int(void* parser, const wchar_t* name, int val, int valDefault) {
+    CString n(name);
+    return reinterpret_cast<RIP_WIntFn>(ri_slot(parser, RIP_WriteInt))(parser, &n, val, valDefault);
+}
+
+// Retail helper at RVA 0xfd678 (mfc140u), the Write twin of ri_read_id:
+//   if (id.m_Name.IsEmpty() && id.m_Value == 0) return TRUE;
+//   XRibbonInfoParser* p = NULL; rParser.Add(name, &p);
+//   BOOL bRes = TRUE; if (p) { bRes = id.Write(*p); delete p; } return bRes;
+int ri_write_id(const wchar_t* name, const RI_XID& id, void* parser) {
+    if (id.m_Name.IsEmpty() && id.m_Value == 0) return 1;
+    void* sub = nullptr;
+    int bRes = 1;
+    rip_sub(parser, RIP_Add, name, &sub);
+    if (sub != nullptr) {
+        bRes = impl__Write_XID_CMFCRibbonInfo__QEAAHAEAVXRibbonInfoParser_2__Z(const_cast<RI_XID*>(&id), sub);
+        rip_delete(sub);
+    }
+    return bRes;
+}
+// Retail helper at RVA 0xfd770 (mfc140u): same shape, plus an early TRUE when
+// the qword at XImage+0xc0 (inside the embedded CMFCToolBarImages, +0xa0 of it)
+// is zero, then XImage::Write (RVA 0xffb80).
+int ri_write_image(const wchar_t* name, const RI_XImage& img, void* parser) {
+    if (img.m_ID.m_Name.IsEmpty() && img.m_ID.m_Value == 0) return 1;
+    if (*reinterpret_cast<void* const*>(reinterpret_cast<const unsigned char*>(&img) + 0xc0) == nullptr) return 1;
+    void* sub = nullptr;
+    int bRes = 1;
+    rip_sub(parser, RIP_Add, name, &sub);
+    if (sub != nullptr) {
+        bRes = impl__Write_XImage_CMFCRibbonInfo__QEAAHAEAVXRibbonInfoParser_2__Z(const_cast<RI_XImage*>(&img), sub);
+        rip_delete(sub);
+    }
+    return bRes;
+}
+
+// pElement->Write(rParser): retail dispatches through vtable slot 2; as with
+// ri_element_read, deviation (1) leaves no vtable, so dispatch on m_ElementType.
+int ri_element_write(void* elem, void* parser) {
+    switch (static_cast<RI_XBase*>(elem)->m_ElementType) {
+    case 0:  return impl__Write_XElementButton_CMFCRibbonInfo__UEAAHAEAVXRibbonInfoParser_2__Z(elem, parser);
+    case 1:  return impl__Write_XElementButtonCheck_CMFCRibbonInfo__UEAAHAEAVXRibbonInfoParser_2__Z(elem, parser);
+    case 2:  return impl__Write_XElementButtonColor_CMFCRibbonInfo__UEAAHAEAVXRibbonInfoParser_2__Z(elem, parser);
+    case 3:  return impl__Write_XElementButtonUndo_CMFCRibbonInfo__UEAAHAEAVXRibbonInfoParser_2__Z(elem, parser);
+    case 4:  return impl__Write_XElementButtonGallery_CMFCRibbonInfo__UEAAHAEAVXRibbonInfoParser_2__Z(elem, parser);
+    case 5:  return impl__Write_XElementButtonLinkCtrl_CMFCRibbonInfo__UEAAHAEAVXRibbonInfoParser_2__Z(elem, parser);
+    case 6:  return impl__Write_XElementButtonApplication_CMFCRibbonInfo__UEAAHAEAVXRibbonInfoParser_2__Z(elem, parser);
+    case 7:  return impl__Write_XElementButtonMainPanel_CMFCRibbonInfo__UEAAHAEAVXRibbonInfoParser_2__Z(elem, parser);
+    case 8:  return impl__Write_XElementButtonLaunch_CMFCRibbonInfo__UEAAHAEAVXRibbonInfoParser_2__Z(elem, parser);
+    case 9:  return impl__Write_XElementLabel_CMFCRibbonInfo__UEAAHAEAVXRibbonInfoParser_2__Z(elem, parser);
+    case 10: return impl__Write_XElementEdit_CMFCRibbonInfo__UEAAHAEAVXRibbonInfoParser_2__Z(elem, parser);
+    case 11: return impl__Write_XElementComboBox_CMFCRibbonInfo__UEAAHAEAVXRibbonInfoParser_2__Z(elem, parser);
+    case 12: return impl__Write_XElementFontComboBox_CMFCRibbonInfo__UEAAHAEAVXRibbonInfoParser_2__Z(elem, parser);
+    case 13: return impl__Write_XElementSlider_CMFCRibbonInfo__UEAAHAEAVXRibbonInfoParser_2__Z(elem, parser);
+    case 14: return impl__Write_XElementProgressBar_CMFCRibbonInfo__UEAAHAEAVXRibbonInfoParser_2__Z(elem, parser);
+    case 15: return impl__Write_XElementSeparator_CMFCRibbonInfo__UEAAHAEAVXRibbonInfoParser_2__Z(elem, parser);
+    case 16: return impl__Write_XElementGroup_CMFCRibbonInfo__UEAAHAEAVXRibbonInfoParser_2__Z(elem, parser);
+    case 17: return impl__Write_XPanel_CMFCRibbonInfo__UEAAHAEAVXRibbonInfoParser_2__Z(elem, parser);
+    case 18: return impl__Write_XCategory_CMFCRibbonInfo__UEAAHAEAVXRibbonInfoParser_2__Z(elem, parser);
+    case 19: return impl__Write_XContext_CMFCRibbonInfo__UEAAHAEAVXRibbonInfoParser_2__Z(elem, parser);
+    case 20: return impl__Write_XCategoryMain_CMFCRibbonInfo__UEAAHAEAVXRibbonInfoParser_2__Z(elem, parser);
+    case 21: return impl__Write_XQAT_CMFCRibbonInfo__UEAAHAEAVXRibbonInfoParser_2__Z(elem, parser);
+    case 22: return impl__Write_XRibbonBar_CMFCRibbonInfo__UEAAHAEAVXRibbonInfoParser_2__Z(elem, parser);
+    default: return 0;
+    }
+}
+
+// The "<OUTER><INNER>..</INNER>..</OUTER>" write idiom inlined into
+// XElementButton::Write (0x101220), XCategory::Write (0x1051f0),
+// XCategoryMain::Write (0x106100) and XContext::Write (0x1059d0), all mfc140u.
+// Callers only reach it with a non-empty array.
+//   XRibbonInfoParser* pOuter = NULL; rParser.Add(CString(outer), &pOuter);
+//   if (!pOuter) return FALSE;
+//   BOOL bRes = TRUE;
+//   for (i = 0; i < arr.GetSize(); i++) {
+//     XRibbonInfoParser* pItem = NULL; pOuter->Add(CString(inner), &pItem);
+//     if (pItem) { bRes = arr[i]->Write(*pItem) && bRes; delete pItem; }   (arr[i] bounds-checked)
+//     else bRes = FALSE;
+//   }
+//   delete pOuter; return bRes;
+int ri_write_element_array(void* parser, const wchar_t* outer, const wchar_t* inner, const RI_Array& arr) {
+    void* pOuter = nullptr;
+    rip_sub(parser, RIP_Add, outer, &pOuter);
+    if (pOuter == nullptr) return 0;
+    int bRes = 1;
+    for (long long i = 0; i < arr.m_nSize; ++i) {
+        void* pItem = nullptr;
+        rip_sub(pOuter, RIP_Add, inner, &pItem);
+        if (pItem != nullptr) {
+            if (i < 0 || i >= arr.m_nSize) impl__AfxThrowInvalidArgException__YAXXZ();
+            if (!ri_element_write(static_cast<void**>(arr.m_pData)[i], pItem)) bRes = 0;
+            rip_delete(pItem);
+        } else {
+            bRes = 0;
+        }
+    }
+    rip_delete(pOuter);
+    return bRes;
+}
+
+} // namespace
+
 // Symbol: ?Write@XBase@CMFCRibbonInfo@@UEAAHAEAVXRibbonInfoParser@2@@Z
 extern "C" int MS_ABI impl__Write_XBase_CMFCRibbonInfo__UEAAHAEAVXRibbonInfoParser_2__Z(
     void* pThis, void* pParser) {
-    // STUB: --u has no RVA for this symbol; no Unicode body was established.
-    (void)pThis; (void)pParser;
-    return 0;
+    // Retail RVA 0xffe90 (mfc140u): look the type up in the element-name table
+    // (0x33dc90); an out-of-range type or a NULL name is TRUE, otherwise
+    //   return rParser.WriteString(CString(L"ELEMENT_NAME"), CString(name), CString());
+    const unsigned type = static_cast<unsigned>(static_cast<RI_XBase*>(pThis)->m_ElementType);
+    if (type > 22) return 1;
+    const wchar_t* name = ri_element_names[type];
+    if (name == nullptr) return 1;
+    CString val(name);
+    return rip_write_string(pParser, L"ELEMENT_NAME", val);
 }
 
 // Symbol: ?Write@XCategory@CMFCRibbonInfo@@UEAAHAEAVXRibbonInfoParser@2@@Z
 extern "C" int MS_ABI impl__Write_XCategory_CMFCRibbonInfo__UEAAHAEAVXRibbonInfoParser_2__Z(
     void* pThis, void* pParser) {
-    // STUB: --u has no RVA for this symbol; no Unicode body was established.
-    (void)pThis; (void)pParser;
-    return 0;
+    // Retail RVA 0x1051f0 (mfc140u): XBase::Write; NAME and KEYS strings;
+    // IMAGE_SMALL / IMAGE_LARGE (results ignored); then the PANELS/PANEL array
+    // (a FALSE result returns FALSE) and the ELEMENTS/ELEMENT array.
+    RI_XCategory* p = static_cast<RI_XCategory*>(pThis);
+    if (!impl__Write_XBase_CMFCRibbonInfo__UEAAHAEAVXRibbonInfoParser_2__Z(pThis, pParser)) return 0;
+    rip_write_string(pParser, L"NAME", p->m_strName);
+    rip_write_string(pParser, L"KEYS", p->m_strKeys);
+    ri_write_image(L"IMAGE_SMALL", p->m_SmallImages, pParser);
+    ri_write_image(L"IMAGE_LARGE", p->m_LargeImages, pParser);
+    if (p->m_arPanels.m_nSize > 0) {
+        if (!ri_write_element_array(pParser, L"PANELS", L"PANEL", p->m_arPanels)) return 0;
+    }
+    if (p->m_arElements.m_nSize > 0) {
+        return ri_write_element_array(pParser, L"ELEMENTS", L"ELEMENT", p->m_arElements) != 0;
+    }
+    return 1;
 }
 
 // Symbol: ?Write@XCategoryMain@CMFCRibbonInfo@@UEAAHAEAVXRibbonInfoParser@2@@Z
 extern "C" int MS_ABI impl__Write_XCategoryMain_CMFCRibbonInfo__UEAAHAEAVXRibbonInfoParser_2__Z(
     void* pThis, void* pParser) {
-    // STUB: --u has no RVA for this symbol; no Unicode body was established.
-    (void)pThis; (void)pParser;
-    return 0;
+    // Retail RVA 0x106100 (mfc140u): nothing to write (TRUE) when there are no
+    // elements and the recent-file list is disabled; otherwise XBase::Write,
+    // NAME, IMAGE_SMALL/IMAGE_LARGE, the ELEMENTS/ELEMENT array (FALSE on
+    // failure), then a RECENT_FILE_LIST child with ENABLE (default FALSE),
+    // LABEL and WIDTH (default 300), returning TRUE.
+    RI_XCategoryMain* p = static_cast<RI_XCategoryMain*>(pThis);
+    if (p->m_arElements.m_nSize == 0 && p->m_bRecentListEnable == 0) return 1;
+    if (!impl__Write_XBase_CMFCRibbonInfo__UEAAHAEAVXRibbonInfoParser_2__Z(pThis, pParser)) return 0;
+    rip_write_string(pParser, L"NAME", p->m_strName);
+    ri_write_image(L"IMAGE_SMALL", p->m_SmallImages, pParser);
+    ri_write_image(L"IMAGE_LARGE", p->m_LargeImages, pParser);
+    if (p->m_arElements.m_nSize > 0) {
+        if (!ri_write_element_array(pParser, L"ELEMENTS", L"ELEMENT", p->m_arElements)) return 0;
+    }
+    void* recent = nullptr;
+    rip_sub(pParser, RIP_Add, L"RECENT_FILE_LIST", &recent);
+    if (recent != nullptr) {
+        rip_write_bool(recent, L"ENABLE", p->m_bRecentListEnable, 0);
+        rip_write_string(recent, L"LABEL", p->m_strRecentListLabel);
+        rip_write_int(recent, L"WIDTH", p->m_nRecentListWidth, 300);
+        rip_delete(recent);
+    }
+    return 1;
 }
 
 // Symbol: ?Write@XContext@CMFCRibbonInfo@@UEAAHAEAVXRibbonInfoParser@2@@Z
 extern "C" int MS_ABI impl__Write_XContext_CMFCRibbonInfo__UEAAHAEAVXRibbonInfoParser_2__Z(
     void* pThis, void* pParser) {
-    // STUB: --u has no RVA for this symbol; no Unicode body was established.
-    (void)pThis; (void)pParser;
-    return 0;
+    // Retail RVA 0x1059d0 (mfc140u): XBase::Write; ID (result ignored); TEXT;
+    // COLOR as WriteInt with default 0; then the CATEGORIES/CATEGORY array,
+    // whose result is returned (TRUE when empty).
+    RI_XContext* p = static_cast<RI_XContext*>(pThis);
+    if (!impl__Write_XBase_CMFCRibbonInfo__UEAAHAEAVXRibbonInfoParser_2__Z(pThis, pParser)) return 0;
+    ri_write_id(L"ID", p->m_ID, pParser);
+    rip_write_string(pParser, L"TEXT", p->m_strText);
+    rip_write_int(pParser, L"COLOR", p->m_Color, 0);
+    if (p->m_arCategories.m_nSize > 0) {
+        return ri_write_element_array(pParser, L"CATEGORIES", L"CATEGORY", p->m_arCategories);
+    }
+    return 1;
 }
 
 // Symbol: ?Write@XElement@CMFCRibbonInfo@@UEAAHAEAVXRibbonInfoParser@2@@Z
 extern "C" int MS_ABI impl__Write_XElement_CMFCRibbonInfo__UEAAHAEAVXRibbonInfoParser_2__Z(
     void* pThis, void* pParser) {
-    // STUB: --u has no RVA for this symbol; no Unicode body was established.
-    (void)pThis; (void)pParser;
-    return 0;
+    // Retail RVA 0x100590 (mfc140u): XBase::Write (FALSE -> FALSE); ID; TEXT,
+    // TOOLTIP, DESCRIPTION, KEYS, KEYS_MENU strings; PALETTE_TOP and
+    // ALWAYS_LARGE bools (default FALSE); every result after XBase is ignored
+    // and the function returns TRUE.
+    RI_XElement* p = static_cast<RI_XElement*>(pThis);
+    if (!impl__Write_XBase_CMFCRibbonInfo__UEAAHAEAVXRibbonInfoParser_2__Z(pThis, pParser)) return 0;
+    ri_write_id(L"ID", p->m_ID, pParser);
+    rip_write_string(pParser, L"TEXT", p->m_strText);
+    rip_write_string(pParser, L"TOOLTIP", p->m_strToolTip);
+    rip_write_string(pParser, L"DESCRIPTION", p->m_strDescription);
+    rip_write_string(pParser, L"KEYS", p->m_strKeys);
+    rip_write_string(pParser, L"KEYS_MENU", p->m_strMenuKeys);
+    rip_write_bool(pParser, L"PALETTE_TOP", p->m_bIsOnPaletteTop, 0);
+    rip_write_bool(pParser, L"ALWAYS_LARGE", p->m_bIsAlwaysLarge, 0);
+    return 1;
 }
 
 // Symbol: ?Write@XElementButton@CMFCRibbonInfo@@UEAAHAEAVXRibbonInfoParser@2@@Z
 extern "C" int MS_ABI impl__Write_XElementButton_CMFCRibbonInfo__UEAAHAEAVXRibbonInfoParser_2__Z(
     void* pThis, void* pParser) {
-    // STUB: --u has no RVA for this symbol; no Unicode body was established.
-    (void)pThis; (void)pParser;
-    return 0;
+    // Retail RVA 0x101220 (mfc140u): XElement::Write; INDEX_SMALL/INDEX_LARGE
+    // (WriteInt, default -1); DEFAULT_COMMAND (WriteBool, default TRUE);
+    // ALWAYS_DESCRIPTION (default FALSE) only for e_TypeButton (type 0); then
+    // the ELEMENTS/ELEMENT sub-item array, whose result is returned.
+    RI_XElementButton* p = static_cast<RI_XElementButton*>(pThis);
+    if (!impl__Write_XElement_CMFCRibbonInfo__UEAAHAEAVXRibbonInfoParser_2__Z(pThis, pParser)) return 0;
+    rip_write_int(pParser, L"INDEX_SMALL", p->m_nSmallImageIndex, -1);
+    rip_write_int(pParser, L"INDEX_LARGE", p->m_nLargeImageIndex, -1);
+    rip_write_bool(pParser, L"DEFAULT_COMMAND", p->m_bIsDefaultCommand, 1);
+    if (p->m_ElementType == 0) {
+        rip_write_bool(pParser, L"ALWAYS_DESCRIPTION", p->m_bIsAlwaysShowDescription, 0);
+    }
+    if (p->m_arSubItems.m_nSize > 0) {
+        return ri_write_element_array(pParser, L"ELEMENTS", L"ELEMENT", p->m_arSubItems);
+    }
+    return 1;
 }
 
 // Symbol: ?Write@XElementButtonApplication@CMFCRibbonInfo@@UEAAHAEAVXRibbonInfoParser@2@@Z
 extern "C" int MS_ABI impl__Write_XElementButtonApplication_CMFCRibbonInfo__UEAAHAEAVXRibbonInfoParser_2__Z(
     void* pThis, void* pParser) {
-    // STUB: --u has no RVA for this symbol; no Unicode body was established.
-    (void)pThis; (void)pParser;
-    return 0;
+    // Retail RVA 0x103ab0 (mfc140u): XElementButton::Write, then IMAGE
+    // (result ignored), TRUE.
+    if (!impl__Write_XElementButton_CMFCRibbonInfo__UEAAHAEAVXRibbonInfoParser_2__Z(pThis, pParser)) return 0;
+    ri_write_image(L"IMAGE", static_cast<RI_XElementButtonApplication*>(pThis)->m_Image, pParser);
+    return 1;
 }
 
 // Symbol: ?Write@XElementButtonCheck@CMFCRibbonInfo@@UEAAHAEAVXRibbonInfoParser@2@@Z
 extern "C" int MS_ABI impl__Write_XElementButtonCheck_CMFCRibbonInfo__UEAAHAEAVXRibbonInfoParser_2__Z(
     void* pThis, void* pParser) {
-    // STUB: --u has no RVA for this symbol; no Unicode body was established.
-    (void)pThis; (void)pParser;
-    return 0;
+    // Retail RVA 0x1015a0 (mfc140u, folded with the Launch/MainPanel Writes):
+    // a tail jump to XElementButton::Write.
+    return impl__Write_XElementButton_CMFCRibbonInfo__UEAAHAEAVXRibbonInfoParser_2__Z(pThis, pParser);
 }
 
 // Symbol: ?Write@XElementButtonColor@CMFCRibbonInfo@@UEAAHAEAVXRibbonInfoParser@2@@Z
 extern "C" int MS_ABI impl__Write_XElementButtonColor_CMFCRibbonInfo__UEAAHAEAVXRibbonInfoParser_2__Z(
     void* pThis, void* pParser) {
-    // STUB: --u has no RVA for this symbol; no Unicode body was established.
-    (void)pThis; (void)pParser;
-    return 0;
+    // Retail RVA 0x103440 (mfc140u): XElementButtonGallery::Write; COLOR
+    // (WriteColor, default 0); SIMPLE_LOOK (default FALSE); an AUTOMATIC_BTN
+    // child with LABEL, TOOLTIP, COLOR (default 0), PALETTE_TOP (default TRUE)
+    // and BORDER (default FALSE); an OTHER_BTN child with LABEL and TOOLTIP.
+    // Child results are ignored; returns TRUE.
+    RI_XElementButtonColor* p = static_cast<RI_XElementButtonColor*>(pThis);
+    if (!impl__Write_XElementButtonGallery_CMFCRibbonInfo__UEAAHAEAVXRibbonInfoParser_2__Z(pThis, pParser)) return 0;
+    rip_write_color(pParser, L"COLOR", p->m_clrColor, 0);
+    rip_write_bool(pParser, L"SIMPLE_LOOK", p->m_bSimpleButtonLook, 0);
+    void* sub = nullptr;
+    rip_sub(pParser, RIP_Add, L"AUTOMATIC_BTN", &sub);
+    if (sub != nullptr) {
+        rip_write_string(sub, L"LABEL", p->m_strAutomaticBtnLabel);
+        rip_write_string(sub, L"TOOLTIP", p->m_strAutomaticBtnToolTip);
+        rip_write_color(sub, L"COLOR", p->m_clrAutomaticBtnColor, 0);
+        rip_write_bool(sub, L"PALETTE_TOP", p->m_bAutomaticBtnOnTop, 1);
+        rip_write_bool(sub, L"BORDER", p->m_bAutomaticBtnBorder, 0);
+        rip_delete(sub);
+        sub = nullptr;
+    }
+    rip_sub(pParser, RIP_Add, L"OTHER_BTN", &sub);
+    if (sub != nullptr) {
+        rip_write_string(sub, L"LABEL", p->m_strOtherBtnLabel);
+        rip_write_string(sub, L"TOOLTIP", p->m_strOtherBtnToolTip);
+        rip_delete(sub);
+    }
+    return 1;
 }
 
 // Symbol: ?Write@XElementButtonGallery@CMFCRibbonInfo@@UEAAHAEAVXRibbonInfoParser@2@@Z
 extern "C" int MS_ABI impl__Write_XElementButtonGallery_CMFCRibbonInfo__UEAAHAEAVXRibbonInfoParser_2__Z(
     void* pThis, void* pParser) {
-    // STUB: --u has no RVA for this symbol; no Unicode body was established.
-    (void)pThis; (void)pParser;
-    return 0;
+    // Retail RVA 0x102c00 (mfc140u): XElementButton::Write; BUTTON_MODE
+    // (default TRUE), MENU_RESIZE, MENU_RESIZE_VERTICAL (default FALSE);
+    // ICONS_IN_ROW (WriteInt, default -1); SIZE_ICON (default CSize(0,0));
+    // IMAGE; then a GROUPS child holding one GROUP per gallery group written
+    // with XGalleryGroup::Write (RVA 0x1026c0, called directly; results ignored).
+    // Returns TRUE once XElementButton::Write succeeded.
+    RI_XElementButtonGallery* p = static_cast<RI_XElementButtonGallery*>(pThis);
+    if (!impl__Write_XElementButton_CMFCRibbonInfo__UEAAHAEAVXRibbonInfoParser_2__Z(pThis, pParser)) return 0;
+    rip_write_bool(pParser, L"BUTTON_MODE", p->m_bIsButtonMode, 1);
+    rip_write_bool(pParser, L"MENU_RESIZE", p->m_bEnableMenuResize, 0);
+    rip_write_bool(pParser, L"MENU_RESIZE_VERTICAL", p->m_bMenuResizeVertical, 0);
+    rip_write_int(pParser, L"ICONS_IN_ROW", p->m_nIconsInRow, -1);
+    const RI_Size sizeIcon = { p->m_sizeIcon_cx, p->m_sizeIcon_cy };
+    const RI_Size sizeDefault = { 0, 0 };
+    rip_write_size(pParser, L"SIZE_ICON", sizeIcon, sizeDefault);
+    ri_write_image(L"IMAGE", p->m_Images, pParser);
+    if (p->m_arGroups.m_nSize > 0) {
+        void* groups = nullptr;
+        rip_sub(pParser, RIP_Add, L"GROUPS", &groups);
+        if (groups != nullptr) {
+            for (long long i = 0; i < p->m_arGroups.m_nSize; ++i) {
+                void* group = nullptr;
+                rip_sub(groups, RIP_Add, L"GROUP", &group);
+                if (group != nullptr) {
+                    if (i < 0 || i >= p->m_arGroups.m_nSize) impl__AfxThrowInvalidArgException__YAXXZ();
+                    impl__Write_XGalleryGroup_XElementButtonGallery_CMFCRibbonInfo__QEAAHAEAVXRibbonInfoParser_3__Z(
+                        static_cast<void**>(p->m_arGroups.m_pData)[i], group);
+                    rip_delete(group);
+                }
+            }
+            rip_delete(groups);
+        }
+    }
+    return 1;
 }
 
 // Symbol: ?Write@XElementButtonLaunch@CMFCRibbonInfo@@UEAAHAEAVXRibbonInfoParser@2@@Z
 extern "C" int MS_ABI impl__Write_XElementButtonLaunch_CMFCRibbonInfo__UEAAHAEAVXRibbonInfoParser_2__Z(
     void* pThis, void* pParser) {
-    // STUB: --u has no RVA for this symbol; no Unicode body was established.
-    (void)pThis; (void)pParser;
-    return 0;
+    // Retail RVA 0x1015a0 (mfc140u): folded tail jump to XElementButton::Write.
+    return impl__Write_XElementButton_CMFCRibbonInfo__UEAAHAEAVXRibbonInfoParser_2__Z(pThis, pParser);
 }
 
 // Symbol: ?Write@XElementButtonLinkCtrl@CMFCRibbonInfo@@UEAAHAEAVXRibbonInfoParser@2@@Z
 extern "C" int MS_ABI impl__Write_XElementButtonLinkCtrl_CMFCRibbonInfo__UEAAHAEAVXRibbonInfoParser_2__Z(
     void* pThis, void* pParser) {
-    // STUB: --u has no RVA for this symbol; no Unicode body was established.
-    (void)pThis; (void)pParser;
-    return 0;
+    // Retail RVA 0x101640 (mfc140u): XElementButton::Write, then LINK
+    // (result ignored), TRUE.
+    if (!impl__Write_XElementButton_CMFCRibbonInfo__UEAAHAEAVXRibbonInfoParser_2__Z(pThis, pParser)) return 0;
+    rip_write_string(pParser, L"LINK", static_cast<RI_XElementButtonLinkCtrl*>(pThis)->m_strLink);
+    return 1;
 }
 
 // Symbol: ?Write@XElementButtonMainPanel@CMFCRibbonInfo@@UEAAHAEAVXRibbonInfoParser@2@@Z
 extern "C" int MS_ABI impl__Write_XElementButtonMainPanel_CMFCRibbonInfo__UEAAHAEAVXRibbonInfoParser_2__Z(
     void* pThis, void* pParser) {
-    // STUB: --u has no RVA for this symbol; no Unicode body was established.
-    (void)pThis; (void)pParser;
-    return 0;
+    // Retail RVA 0x1015a0 (mfc140u): folded tail jump to XElementButton::Write.
+    return impl__Write_XElementButton_CMFCRibbonInfo__UEAAHAEAVXRibbonInfoParser_2__Z(pThis, pParser);
 }
 
 // Symbol: ?Write@XElementButtonUndo@CMFCRibbonInfo@@UEAAHAEAVXRibbonInfoParser@2@@Z
 extern "C" int MS_ABI impl__Write_XElementButtonUndo_CMFCRibbonInfo__UEAAHAEAVXRibbonInfoParser_2__Z(void* pThis, void* pParser) {
-    // STUB: --u has no RVA for this symbol; no Unicode body was established.
-    (void)pThis; (void)pParser;
-    return 0;
+    // Retail RVA 0x103a20 (mfc140u): a tail jump to XElementButtonGallery::Write.
+    return impl__Write_XElementButtonGallery_CMFCRibbonInfo__UEAAHAEAVXRibbonInfoParser_2__Z(pThis, pParser);
 }
 
 // Symbol: ?Write@XElementComboBox@CMFCRibbonInfo@@UEAAHAEAVXRibbonInfoParser@2@@Z
 extern "C" int MS_ABI impl__Write_XElementComboBox_CMFCRibbonInfo__UEAAHAEAVXRibbonInfoParser_2__Z(
     void* pThis, void* pParser) {
-    // STUB: --u has no RVA for this symbol; no Unicode body was established.
-    (void)pThis; (void)pParser;
-    return 0;
+    // Retail RVA 0x101fa0 (mfc140u): XElementEdit::Write (RVA 0x101970, called
+    // directly); EDIT_BOX (default FALSE), DROPDOWN_LIST and
+    // DROPDOWN_LIST_RESIZE (default TRUE); VALUE (the combo's own m_strValue at
+    // +0xe0); then an ITEMS child with one ITEM per string, each written with
+    // the default `item + L"_"` so it is never elided.  FALSE when ITEMS could
+    // not be added, otherwise TRUE.
+    RI_XElementComboBox* p = static_cast<RI_XElementComboBox*>(pThis);
+    if (!impl__Write_XElementEdit_CMFCRibbonInfo__UEAAHAEAVXRibbonInfoParser_2__Z(pThis, pParser)) return 0;
+    rip_write_bool(pParser, L"EDIT_BOX", p->m_bHasEditBox, 0);
+    rip_write_bool(pParser, L"DROPDOWN_LIST", p->m_bHasDropDownList, 1);
+    rip_write_bool(pParser, L"DROPDOWN_LIST_RESIZE", p->m_bResizeDropDownList, 1);
+    rip_write_string(pParser, L"VALUE", p->m_strValue);
+    if (p->m_arItems.m_nSize <= 0) return 1;
+    void* items = nullptr;
+    rip_sub(pParser, RIP_Add, L"ITEMS", &items);
+    if (items == nullptr) return 0;
+    const CString* arr = static_cast<const CString*>(p->m_arItems.m_pData);
+    for (long long i = 0; i < p->m_arItems.m_nSize; ++i) {
+        if (i < 0 || i >= p->m_arItems.m_nSize) impl__AfxThrowInvalidArgException__YAXXZ();
+        CString def = arr[i] + L"_";
+        rip_write_string(items, L"ITEM", arr[i], def);
+    }
+    rip_delete(items);
+    return 1;
 }
+
+// ---- base-class vftables -----------------------------------------------------
+extern "C" int __cdecl _purecall(void);
+extern "C" void MS_ABI impl___1XBase_CMFCRibbonInfo__UEAA_XZ(void* pThis);
+extern "C" void MS_ABI impl___1XRibbonInfoParser_CMFCRibbonInfo__UEAA_XZ(void* pThis);
+extern "C" void MS_ABI impl___1XRibbonInfoParserCollection_CMFCRibbonInfo__UEAA_XZ(void* pThis);
+extern "C" void MS_ABI impl___1XRibbonInfoParserRoot_CMFCRibbonInfo__UEAA_XZ(void* pThis);
+extern "C" int MS_ABI impl__ReadBool_XRibbonInfoParser_CMFCRibbonInfo__UEAAHAEBV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL__AEAH_Z(void*, const CString*, int*);
+extern "C" int MS_ABI impl__ReadInt_XRibbonInfoParser_CMFCRibbonInfo__UEAAHAEBV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL__AEAH_Z(void*, const CString*, int*);
+extern "C" int MS_ABI impl__ReadUInt_XRibbonInfoParser_CMFCRibbonInfo__UEAAHAEBV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL__AEAI_Z(void*, const CString*, unsigned*);
+extern "C" int MS_ABI impl__ReadSize_XRibbonInfoParser_CMFCRibbonInfo__UEAAHAEBV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL__AEAVCSize___Z(void*, const CString*, CSize*);
+extern "C" int MS_ABI impl__WriteBool_XRibbonInfoParser_CMFCRibbonInfo__UEAAHAEBV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL__HH_Z(void*, const CString*, int, int);
+extern "C" int MS_ABI impl__WriteColor_XRibbonInfoParser_CMFCRibbonInfo__UEAAHAEBV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL__KK_Z(void*, const CString*, unsigned long, unsigned long);
+extern "C" int MS_ABI impl__WriteInt_XRibbonInfoParser_CMFCRibbonInfo__UEAAHAEBV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL__HH_Z(void*, const CString*, int, int);
+extern "C" int MS_ABI impl__WriteSize_XRibbonInfoParser_CMFCRibbonInfo__UEAAHAEBV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL__AEBVCSize__1_Z(void*, const CString*, const CSize*, const CSize*);
+extern "C" int MS_ABI impl__WriteUInt_XRibbonInfoParser_CMFCRibbonInfo__UEAAHAEBV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL__II_Z(void*, const CString*, unsigned, unsigned);
+
+namespace {
+// Scalar deleting destructors of the four base classes (mfc140u RVAs 0xfda30,
+// 0x108b90, 0x108b40, 0x108af0): run the destructor body (which re-stores the
+// class vftable), then operator delete(this, size) when bit 0 of flags is set.
+void* MS_ABI ri_sdd_xbase(void* p, unsigned f)  { impl___1XBase_CMFCRibbonInfo__UEAA_XZ(p); if (f & 1u) impl___3_YAXPEAX_Z(p); return p; }
+void* MS_ABI ri_sdd_parser(void* p, unsigned f) { impl___1XRibbonInfoParser_CMFCRibbonInfo__UEAA_XZ(p); if (f & 1u) impl___3_YAXPEAX_Z(p); return p; }
+void* MS_ABI ri_sdd_coll(void* p, unsigned f)   { impl___1XRibbonInfoParserCollection_CMFCRibbonInfo__UEAA_XZ(p); if (f & 1u) impl___3_YAXPEAX_Z(p); return p; }
+void* MS_ABI ri_sdd_root(void* p, unsigned f)   { impl___1XRibbonInfoParserRoot_CMFCRibbonInfo__UEAA_XZ(p); if (f & 1u) impl___3_YAXPEAX_Z(p); return p; }
+
+#define RI_FN(f) reinterpret_cast<void*>(&f)
+// Slot layouts copied from the retail tables: XBase 0x305ed0 = { ??_G, purecall
+// (Read), Write }; XRibbonInfoParser 0x306058 = { ??_G, purecall x4 (Add, Read,
+// ReadCollection, ReadString), ReadColor, ReadBool, ReadSize, ReadInt, ReadUInt,
+// purecall (ReadValue), purecall (WriteString), WriteColor, WriteBool, WriteSize,
+// WriteInt, WriteUInt }; collection 0x3060e8 = { ??_G, purecall x2 }; root
+// 0x306108 = { ??_G, purecall x3 }.
+void* const g_riVftXBase[3] = { RI_FN(ri_sdd_xbase), RI_FN(_purecall),
+    RI_FN(impl__Write_XBase_CMFCRibbonInfo__UEAAHAEAVXRibbonInfoParser_2__Z) };
+void* const g_riVftParser[17] = { RI_FN(ri_sdd_parser),
+    RI_FN(_purecall), RI_FN(_purecall), RI_FN(_purecall), RI_FN(_purecall),
+    RI_FN(impl__ReadColor_XRibbonInfoParser_CMFCRibbonInfo__UEAAHAEBV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL__AEAK_Z),
+    RI_FN(impl__ReadBool_XRibbonInfoParser_CMFCRibbonInfo__UEAAHAEBV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL__AEAH_Z),
+    RI_FN(impl__ReadSize_XRibbonInfoParser_CMFCRibbonInfo__UEAAHAEBV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL__AEAVCSize___Z),
+    RI_FN(impl__ReadInt_XRibbonInfoParser_CMFCRibbonInfo__UEAAHAEBV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL__AEAH_Z),
+    RI_FN(impl__ReadUInt_XRibbonInfoParser_CMFCRibbonInfo__UEAAHAEBV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL__AEAI_Z),
+    RI_FN(_purecall), RI_FN(_purecall),
+    RI_FN(impl__WriteColor_XRibbonInfoParser_CMFCRibbonInfo__UEAAHAEBV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL__KK_Z),
+    RI_FN(impl__WriteBool_XRibbonInfoParser_CMFCRibbonInfo__UEAAHAEBV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL__HH_Z),
+    RI_FN(impl__WriteSize_XRibbonInfoParser_CMFCRibbonInfo__UEAAHAEBV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL__AEBVCSize__1_Z),
+    RI_FN(impl__WriteInt_XRibbonInfoParser_CMFCRibbonInfo__UEAAHAEBV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL__HH_Z),
+    RI_FN(impl__WriteUInt_XRibbonInfoParser_CMFCRibbonInfo__UEAAHAEBV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL__II_Z) };
+void* const g_riVftColl[3] = { RI_FN(ri_sdd_coll), RI_FN(_purecall), RI_FN(_purecall) };
+void* const g_riVftRoot[4] = { RI_FN(ri_sdd_root), RI_FN(_purecall), RI_FN(_purecall), RI_FN(_purecall) };
+#undef RI_FN
+
+void* ri_base_vftable(RI_BaseVftable which) {
+    switch (which) {
+    case RIV_XBase:            return const_cast<void**>(g_riVftXBase);
+    case RIV_Parser:           return const_cast<void**>(g_riVftParser);
+    case RIV_ParserCollection: return const_cast<void**>(g_riVftColl);
+    case RIV_ParserRoot:       return const_cast<void**>(g_riVftRoot);
+    }
+    return nullptr;
+}
+} // namespace

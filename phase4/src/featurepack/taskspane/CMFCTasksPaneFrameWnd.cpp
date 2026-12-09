@@ -40,23 +40,13 @@
 // StopCaptionButtonsTracking read it.  (This file's OnPressButtons never
 // reaches the write -- see its note.)
 //
-// The CPaneFrameWnd sub-object is NOT retail-shaped in OpenMFC: the public
-// class (include/openmfc/afxmfc.h) is a CMiniFrameWnd subclass with a trailing
-// 128-byte `_paneframewnd_padding`, sizeof 632 == 0x278 under the phase4
-// mingw flags (measured; the padding starts at +0x1f4 because mingw reuses
-// CMiniFrameWnd's tail padding).  That is LARGER than this class's retail
-// 0x260, so OpenMFC's CPaneFrameWnd constructor cannot be run over a
-// CMFCTasksPaneFrameWnd allocation: its body (docking/CPaneFrameWnd.cpp)
-// memsets the whole padding array, +0x1f4..+0x274, i.e. 0x14 bytes past the
-// end of the block (see the constructor below).  The retail CPaneFrameWnd
-// members this class's bodies reach -- the caption-button CObList
-// m_lstCaptionButtons at +0x180 (head +0x188, count +0x198), the tooltip control pointer at +0x1b8, m_dwCaptionButtons at
-// +0x12c -- have no counterpart in this object; docking/CPaneFrameWnd.cpp
-// keeps m_dwCaptionButtons in a C++ side table (CPaneFrameWndSupport.h
-// `rollupFlags`) and has no caption-button list at all.  Bodies that need
-// those members follow that file's convention: a missing list is read as an
-// EMPTY list and a missing tooltip control as a NULL one, and each body says
-// exactly which part of the retail code that removes.
+// OpenMFC's CPaneFrameWnd (include/openmfc/afxmfc.h) is retail-sized (0x258,
+// static_assert in docking/CPaneFrameWnd.cpp), so the file-local
+// TasksPaneFrameWnd class below is the 0x260-byte object.  The retail
+// CPaneFrameWnd members these bodies reach -- m_lstCaptionButtons (+0x180),
+// m_bPinned (+0xfc), m_dwCaptionButtons (+0x12c) -- live in that class's
+// this-keyed side table (PaneFrameState, detail/CPaneFrameWndSupport.h),
+// guarded by g_other6Mutex; the caption list's front is the retail head.
 //
 // Retail CMFCTasksPaneFrameWnd vftable (mfc140.dll .rdata 0x312bb8, the
 // address the constructor stores at +0), slots the bodies below touch:
@@ -75,6 +65,16 @@
 // ---------------------------------------------------------------------------
 
 #include "detail/ManualSmallStubImplementationsSupport.h"
+#include "detail/CPaneFrameWndSupport.h"          // PaneFrameState side table (caption list, m_dwCaptionButtons)
+#include "detail/CMFCCaptionMenuButtonSupport.h"  // S_Cmfccaptionmenubutton (retail 0x48-byte layout)
+#include "detail/CMFCTasksPaneSupport.h"          // S_MfcFeature20Impl (retail CMFCTasksPane view)
+
+#include <cstring>
+#include <vector>
+
+#include <memory>
+#include <mutex>
+#include <new>
 
 #include <cstddef>
 #include <type_traits>
@@ -95,8 +95,22 @@ extern "C" void* MS_ABI impl__GetPane_CPaneFrameWnd__UEBAPEAVCWnd__XZ(void* pThi
 // taskspane/CMFCTasksPane.cpp
 extern "C" void  MS_ABI impl__OnPressBackButton_CMFCTasksPane__UEAAXXZ(CMFCTasksPane* pThis);
 extern "C" void  MS_ABI impl__OnPressForwardButton_CMFCTasksPane__UEAAXXZ(CMFCTasksPane* pThis);
-// taskspane/RuntimeClasses.cpp
+extern "C" void  MS_ABI impl__RemoveAllCaptionButtons_CPaneFrameWnd__IEAAXXZ(void* pThis);
+extern "C" void  MS_ABI impl__SetCaptionButtonsToolTips_CPaneFrameWnd__IEAAXXZ(void* pThis);
+extern "C" void  MS_ABI impl__ArrangeCaptionButtons_CPaneFrameWnd__IEAAXXZ(void* pThis);
+// taskspane/CMFCTasksPane.cpp
+extern "C" void  MS_ABI impl__OnPressOtherButton_CMFCTasksPane__UEAAXPEAVCMFCCaptionMenuButton__PEAVCWnd___Z(
+    CMFCTasksPane* pThis, void* pBtn, CWnd* pWndOwner);
+// core/collections/CObList.cpp
+extern "C" CObList::POSITION MS_ABI impl__FindIndex_CObList__QEBAPEAU__POSITION____J_Z(
+    const CObList* pThis, long long nIndex);
+// menu/CMFCCaptionMenuButton.cpp
+extern "C" void* MS_ABI impl___0CMFCCaptionMenuButton__QEAA_XZ(void* pThis);
+// taskspane/RuntimeClasses.cpp / MessageMaps.cpp
 extern "C" CRuntimeClass* MS_ABI impl__GetThisClass_CMFCTasksPane__SAPEAUCRuntimeClass__XZ();
+extern "C" CRuntimeClass* MS_ABI impl__GetThisClass_CMFCTasksPaneFrameWnd__SAPEAUCRuntimeClass__XZ();
+extern "C" const AFX_MSGMAP* MS_ABI impl__GetMessageMap_CMFCTasksPaneFrameWnd__MEBAPEBUAFX_MSGMAP__XZ(const void*);
+extern "C" void  MS_ABI impl__CalcBorderSize_CMFCTasksPaneFrameWnd__UEBAXAEAVCRect___Z(const void* pThis, CRect* pRectBorderSize);
 // core/runtime/CObject.cpp
 extern "C" int   MS_ABI impl__IsKindOf_CObject__QEBAHPEBUCRuntimeClass___Z(const CObject* pThis, const CRuntimeClass* pClass);
 // detail/MfcExceptionsSupport.cpp
@@ -133,59 +147,107 @@ constexpr unsigned int kHitBack    = 0x17;   // back button
 constexpr unsigned int kHitForward = 0x18;   // forward button
 constexpr unsigned int kHitMenu    = 0x19;   // CMFCCaptionMenuButton (tasks menu)
 
+// The C++ object the exported constructor builds: OpenMFC's (retail-sized,
+// 0x258-byte) CPaneFrameWnd plus the one retail member.  The overrides are the
+// ones OpenMFC's CPaneFrameWnd declares virtual and this class overrides in
+// retail (GetRuntimeClass, GetMessageMap, CalcBorderSize).
+class TasksPaneFrameWnd : public CPaneFrameWnd {
+public:
+    BOOL m_bMenuBtnPressed = FALSE;   // +0x258
+
+    CRuntimeClass* GetRuntimeClass() const override {
+        return impl__GetThisClass_CMFCTasksPaneFrameWnd__SAPEAUCRuntimeClass__XZ();
+    }
+    void CalcBorderSize(CRect& rect) const override {
+        impl__CalcBorderSize_CMFCTasksPaneFrameWnd__UEBAXAEAVCRect___Z(this, &rect);
+    }
+protected:
+    const AFX_MSGMAP* GetMessageMap() const override {
+        return impl__GetMessageMap_CMFCTasksPaneFrameWnd__MEBAPEBUAFX_MSGMAP__XZ(this);
+    }
+};
+static_assert(sizeof(CPaneFrameWnd) == 0x258, "CPaneFrameWnd retail size");
+static_assert(sizeof(TasksPaneFrameWnd) == 0x260, "CMFCTasksPaneFrameWnd retail size (CreateObject news 0x260)");
+static_assert(offsetof(TasksPaneFrameWnd, m_bMenuBtnPressed) == 0x258, "m_bMenuBtnPressed @0x258");
+static_assert(sizeof(S_Cmfccaptionmenubutton) == 0x48, "CMFCCaptionMenuButton retail size");
+static_assert(offsetof(S_Cmfccaptionmenubutton, m_bOSMenu) == 0x3c, "m_bOSMenu @0x3c");
+
+// Caller holds g_other6Mutex.  Head-to-tail walk of the caption list.
+CMFCCaptionButton* FindButton(const PaneFrameState& state, unsigned int nHit) {
+    for (const auto& b : state.captionButtons)
+        if (b && b->m_nHit == nHit) return b.get();
+    return nullptr;
+}
+
 }  // namespace
 
 // Symbol: ??0CMFCTasksPaneFrameWnd@@QEAA@XZ
-// Retail (RVA 0x14a6d0 mfc140.dll / 0x14c060 mfc140u) -- see the layout note at
-// the top of this file: base ctor, m_bMenuBtnPressed = FALSE, vfptr store.
-// PARTIAL: only the m_bMenuBtnPressed store is made.  The CPaneFrameWnd base
-// constructor is NOT run: OpenMFC's ??0CPaneFrameWnd@@ (docking/Thunks.cpp)
-// placement-news a 0x278-byte object whose constructor memsets its padding
-// through +0x274, and a CMFCTasksPaneFrameWnd allocation is 0x260 bytes
-// (retail CreateObject; any client compiled against the shipping headers), so
-// it would write 0x14 bytes past the end of the block.  No vfptr is
-// stored either (no retail-shaped vtable exists in this DLL).
+// Retail (RVA 0x14c060 mfc140u): CPaneFrameWnd::CPaneFrameWnd(),
+// m_bMenuBtnPressed /*+0x258*/ = FALSE, vfptr store.  OpenMFC's CPaneFrameWnd
+// is now retail-sized (0x258, pinned by docking/CPaneFrameWnd.cpp), so the
+// file-local TasksPaneFrameWnd below runs the real base constructor inside the
+// 0x260-byte allocation and installs its own vtable.
 extern "C" void* MS_ABI impl___0CMFCTasksPaneFrameWnd__QEAA_XZ(void* pThis) {
     if (pThis == nullptr) return pThis;
-    Self(pThis)->m_bMenuBtnPressed = FALSE;
-    return pThis;
+    return ::new (pThis) TasksPaneFrameWnd();
 }
 // Symbol: ??1CMFCTasksPaneFrameWnd@@UEAA@XZ
-// Retail (RVA 0x14a750 mfc140.dll / 0x14c0e0 mfc140u):
+// Retail (RVA 0x14c0e0 mfc140u), in full:
 //     vfptr = &CMFCTasksPaneFrameWnd::vftable;
-//     CPaneFrameWnd::~CPaneFrameWnd();              // tail jump 0xad890 (mfc140.dll)
-// STUB: this must stay paired with the constructor above, which does not
-// construct the CPaneFrameWnd base (it cannot fit in the 0x260-byte object);
-// running OpenMFC's ~CPaneFrameWnd over members that were never constructed
-// would tear down garbage.
+//     CPaneFrameWnd::~CPaneFrameWnd();              // tail jump 0xad2d0
+// The class adds no members needing destruction; the non-virtual explicit
+// call runs exactly that base destructor.
 extern "C" void MS_ABI impl___1CMFCTasksPaneFrameWnd__UEAA_XZ(void* pThis) {
-    (void)pThis;
+    if (pThis == nullptr) return;
+    static_cast<TasksPaneFrameWnd*>(pThis)->TasksPaneFrameWnd::~TasksPaneFrameWnd();
 }
 
 // Symbol: ?AddButton@CMFCTasksPaneFrameWnd@@MEAAXI@Z
-// Retail (RVA 0x14a8b0 mfc140.dll / 0x14c240 mfc140u):
+// Retail (RVA 0x14c240 mfc140u):
 //     for (node = m_lstCaptionButtons.m_pNodeHead /*0x188*/; node; node = node->pNext)
 //         if (((CMFCCaptionButton*)node->data)->m_nHit /*+0x20*/ == nHit) break;
 //     if (<found a non-NULL button>) return;
 //     switch (nHit) {
-//     case 0x17: case 0x18:  p = new CMFCCaptionButton   /*0x38 bytes*/, m_nHit = nHit; break;
-//     case 0x19:             p = new CMFCCaptionMenuButton /*0x48 bytes*/, m_nHit = 0x19; break;
-//     default:               CPaneFrameWnd::AddButton(nHit); return;   // call 0xb1510
+//     case 0x17: case 0x18:  p = new CMFCCaptionButton (0x38 bytes): m_nHit = nHit,
+//                            m_bLeftAlign /*+0x1c*/ = TRUE, m_bEnabled = TRUE, rest 0 / -1;
+//     case 0x19:             p = new CMFCCaptionMenuButton (0x48 bytes), default
+//                            ctor fields, then m_bOSMenu /*+0x3c*/ = FALSE, m_nHit = 0x19;
+//     default:               CPaneFrameWnd::AddButton(nHit); return;   // call 0xb0f50
 //     }
-//     m_lstCaptionButtons.AddHead(p);          // call 0x230440 with this+0x180
-// (The list is a CObList per afxpaneframewnd.h; the symbol map names the
-// shared entry 0x230440 ?AddHead@CPtrList@@ -- identical code folded.  The
-// vfptrs stored are .rdata 0x2ddd78, whose slot +0x30 is
-// CMFCCaptionButton::OnDraw, and 0x2dddc0, whose slot +0x30 is
-// CMFCCaptionMenuButton::OnDraw.)
-// PARTIAL: there is no caption-button list in this object layout (see the file
-// header), so the search finds nothing and the three task-pane buttons
-// (0x17/0x18/0x19) have nowhere to go -- they are NOT created.  Only the
-// default branch, a direct (non-virtual) call to the base, is reproduced.
+//     m_lstCaptionButtons.AddHead(p);          // call 0x231e20
+// OpenMFC keeps m_lstCaptionButtons in CPaneFrameWnd's side table
+// (PaneFrameState::captionButtons, detail/CPaneFrameWndSupport.h, front ==
+// head); the same table docking/CPaneFrameWnd.cpp's AddButton fills.
+// Deviation: unlike retail, the 0x17/0x18/0x19 buttons are not marked
+// "mini-frame" buttons either way (retail never calls SetMiniFrameButton
+// here; the field stays 0, which is what is stored).
 extern "C" void MS_ABI impl__AddButton_CMFCTasksPaneFrameWnd__MEAAXI_Z(void* pThis, unsigned int nHit) {
     if (pThis == nullptr) return;
-    if (nHit == kHitBack || nHit == kHitForward || nHit == kHitMenu) return;
-    impl__AddButton_CPaneFrameWnd__MEAAXI_Z(pThis, nHit);
+    if (nHit != kHitBack && nHit != kHitForward && nHit != kHitMenu) {
+        {
+            std::lock_guard<std::mutex> lock(g_other6Mutex);
+            if (FindButton(GetState(pThis), nHit) != nullptr) return;
+        }
+        impl__AddButton_CPaneFrameWnd__MEAAXI_Z(pThis, nHit);
+        return;
+    }
+    std::lock_guard<std::mutex> lock(g_other6Mutex);
+    PaneFrameState& state = GetState(pThis);
+    if (FindButton(state, nHit) != nullptr) return;
+    state.captionButtonsConfigured = true;
+    CMFCCaptionButton* pButton = nullptr;
+    if (nHit == kHitMenu) {
+        void* p = ::operator new(sizeof(S_Cmfccaptionmenubutton));
+        impl___0CMFCCaptionMenuButton__QEAA_XZ(p);
+        auto* pMenu = static_cast<S_Cmfccaptionmenubutton*>(p);
+        pMenu->m_bOSMenu = FALSE;
+        pMenu->m_nHit = kHitMenu;
+        pButton = static_cast<CMFCCaptionButton*>(p);
+    } else {
+        pButton = new CMFCCaptionButton(nHit, TRUE);
+    }
+    state.captionButtons.insert(state.captionButtons.begin(),
+                                std::unique_ptr<CMFCCaptionButton>(pButton));
 }
 
 // Symbol: ?CalcBorderSize@CMFCTasksPaneFrameWnd@@UEBAXAEAVCRect@@@Z
@@ -201,16 +263,14 @@ extern "C" void MS_ABI impl__CalcBorderSize_CMFCTasksPaneFrameWnd__UEBAXAEAVCRec
 }
 
 // Symbol: ?CreateObject@CMFCTasksPaneFrameWnd@@SAPEAVCObject@@XZ
-// Retail (RVA 0x14a660 mfc140.dll / 0x14bff0 mfc140u):
-//     void* p = operator new(0x260);          // call 0x2840 (??2@YAPEAX_K@Z)
-//     if (p) CMFCTasksPaneFrameWnd::CMFCTasksPaneFrameWnd(p);   // call 0x14a6d0
+// Retail (RVA 0x14bff0 mfc140u):
+//     void* p = operator new(0x260);          // call 0x27f0 (??2@YAPEAX_K@Z)
+//     if (p) CMFCTasksPaneFrameWnd::CMFCTasksPaneFrameWnd(p);   // call 0x14c060
 //     return p;
-// STUB: the constructor above cannot build the CPaneFrameWnd base or install a
-// vfptr (see its note), so the object this would return has no vtable; the
-// first virtual call a CRuntimeClass::CreateObject caller makes on it would
-// fault.  NULL is the documented failure value of CreateObject.
 extern "C" void* MS_ABI impl__CreateObject_CMFCTasksPaneFrameWnd__SAPEAVCObject__XZ() {
-    return nullptr;
+    void* p = ::operator new(sizeof(TasksPaneFrameWnd));
+    if (p == nullptr) return nullptr;
+    return impl___0CMFCTasksPaneFrameWnd__QEAA_XZ(p);
 }
 
 // Symbol: ?OnDrawBorder@CMFCTasksPaneFrameWnd@@MEAAXPEAVCDC@@@Z
@@ -222,27 +282,37 @@ extern "C" void MS_ABI impl__OnDrawBorder_CMFCTasksPaneFrameWnd__MEAAXPEAVCDC___
 }
 
 // Symbol: ?OnDrawCaptionButtons@CMFCTasksPaneFrameWnd@@MEAAXPEAVCDC@@@Z
-// Retail (RVA 0x14ab30 mfc140.dll / 0x14c4c0 mfc140u), in full:
+// Retail (RVA 0x14c4c0 mfc140u), in full:
 //     for (node = m_lstCaptionButtons.m_pNodeHead /*0x188*/; node; node = node->pNext) {
 //         CMFCCaptionButton* b = (CMFCCaptionButton*)node->data;
-//         BOOL b4 = (b->m_nHit /*+0x20*/ == 9) ? (<this dword +0xfc> == 0) : TRUE;
-//         b->OnDraw(pDC, FALSE, TRUE, b4, FALSE);        // button vtable +0x30
+//         BOOL bMax = (b->m_nHit /*+0x20*/ == 9) ? (m_bPinned /*+0xfc*/ == 0) : TRUE;
+//         b->OnDraw(pDC, FALSE, TRUE, bMax, FALSE);        // button vtable +0x30
 //     }
-// (CMFCCaptionButton::OnDraw(CDC*, BOOL bActive, BOOL bHorz, BOOL bMaximized,
-// BOOL bDisabled) is slot +0x30 of the CMFCCaptionButton vftable at .rdata
-// 0x2ddd78; the arguments are r8 = 0, r9 = 1, [rsp+0x20] = b4, [rsp+0x28] = 0.)
-// There is no base-class call.
-// STUB: the loop is the whole body and there is no caption-button list in this
-// object layout (see the file header), so there is nothing to draw.
+// There is no base-class call.  The list and m_bPinned are the CPaneFrameWnd
+// side-table fields (PaneFrameState::captionButtons / pinned).  The list is
+// snapshotted under the lock and drawn outside it, as the base
+// OnDrawCaptionButtons in docking/CPaneFrameWnd.cpp does.
 extern "C" void MS_ABI impl__OnDrawCaptionButtons_CMFCTasksPaneFrameWnd__MEAAXPEAVCDC___Z(void* pThis, void* pDC) {
-    (void)pThis;
-    (void)pDC;
+    if (pThis == nullptr) return;
+    std::vector<CMFCCaptionButton*> buttons;
+    BOOL pinned = FALSE;
+    {
+        std::lock_guard<std::mutex> lock(g_other6Mutex);
+        if (const PaneFrameState* state = FindStatePtr(pThis)) {
+            for (const auto& b : state->captionButtons) buttons.push_back(b.get());
+            pinned = state->pinned ? TRUE : FALSE;
+        }
+    }
+    for (CMFCCaptionButton* b : buttons) {
+        const BOOL bMax = (b->m_nHit == 9) ? (pinned == FALSE) : TRUE;
+        b->OnDraw(static_cast<CDC*>(pDC), FALSE, TRUE, bMax, FALSE);
+    }
 }
 
 // Symbol: ?OnNcPaint@CMFCTasksPaneFrameWnd@@IEAAXXZ
-// Retail (RVA 0x14aa10 mfc140.dll / 0x14c3a0 mfc140u, by ordinal 10644):
+// Retail (RVA 0x14c3a0 mfc140u):
 //     CWnd* p = GetPane();                                   // vtable +0x360
-//     CMFCTasksPane* pTP = (p && p->IsKindOf(RUNTIME_CLASS(CMFCTasksPane)))  // 0x233310, RTC 0x1803aa568
+//     CMFCTasksPane* pTP = (p && p->IsKindOf(RUNTIME_CLASS(CMFCTasksPane)))  // 0x234cf0, RTC 0x1803b1568
 //                          ? (CMFCTasksPane*)p : NULL;
 //     BOOL bMultiPage = pTP && pTP->m_lstTasksPanes.m_nCount /*+0x620*/ > 1;
 //     BOOL bNavBar    = pTP && pTP->m_bUseNavigationToolbar /*+0x4e4*/;
@@ -254,21 +324,41 @@ extern "C" void MS_ABI impl__OnDrawCaptionButtons_CMFCTasksPaneFrameWnd__MEAAXPE
 //         else if (b->m_nHit == 0x18)
 //             b->m_bEnabled /*+0x14*/ = pTP && pTP->m_iActivePage
 //                                   < pTP->m_arrHistoryStack.m_nSize /*+0x788*/ - 1;
-// (Member names are the shipping headers': afxtaskspane.h for CMFCTasksPane,
-// afxcaptionbutton.h for CMFCCaptionButton, whose declaration order -- vfptr,
-// m_bPushed, m_bFocused, m_bHidden, m_bEnabled, m_bDroppedDown, m_bLeftAlign,
-// m_nHit -- puts m_bHidden at +0x10, m_bEnabled at +0x14 and m_nHit at +0x20.
-// The CMFCTasksPane offsets agree with detail/CMFCTasksPaneSupport.h, which
-// spells two of them differently: the +0x620 count lives inside its
-// m_lstTasksPanes blob, and +0x788 is its m_nHistorySize.)
-//     UpdateTooltips();                                      // direct call 0xb1870
-//     CPaneFrameWnd::OnNcPaint();                            // tail jump 0xaf9d0
-// Both trailing calls are UNCONDITIONAL and are reproduced.  The loop is not:
-// there is no caption-button list in this object layout (see the file header),
-// so it has nothing to iterate, and the GetPane/IsKindOf lookup only feeds that
-// loop, so it is omitted too.
+//     UpdateTooltips();                                      // direct call 0xb12b0
+//     CPaneFrameWnd::OnNcPaint();                            // tail jump 0xaf410
+// Deviations: GetPane is the exported CPaneFrameWnd thunk.  The pane members
+// are read through its retail-offset view (detail/CMFCTasksPaneSupport.h), the
+// page list through the CObList FindIndex export, as taskspane/CMFCTasksPane.cpp does.
 extern "C" void MS_ABI impl__OnNcPaint_CMFCTasksPaneFrameWnd__IEAAXXZ(void* pThis) {
     if (pThis == nullptr) return;
+    CWnd* pPane = static_cast<CWnd*>(impl__GetPane_CPaneFrameWnd__UEBAPEAVCWnd__XZ(pThis));
+    const S_MfcFeature20Impl* pTP = nullptr;
+    if (pPane != nullptr &&
+        impl__IsKindOf_CObject__QEBAHPEBUCRuntimeClass___Z(pPane, impl__GetThisClass_CMFCTasksPane__SAPEAUCRuntimeClass__XZ()))
+        pTP = reinterpret_cast<const S_MfcFeature20Impl*>(pPane);
+    BOOL bMultiPage = FALSE, bNavBar = FALSE;
+    if (pTP != nullptr) {
+        // OpenMFC's CObList keeps its contents in a side table keyed by the
+        // list address (see taskspane/CMFCTasksPane.cpp), so "count > 1" is
+        // asked as "does index 1 exist".
+        bMultiPage = impl__FindIndex_CObList__QEBAPEAU__POSITION____J_Z(
+                         reinterpret_cast<const CObList*>(pTP->m_lstTasksPanes), 1) != nullptr;
+        bNavBar = pTP->m_bUseNavigationToolbar != 0;
+    }
+    {
+        std::lock_guard<std::mutex> lock(g_other6Mutex);
+        if (PaneFrameState* state = FindStatePtr(pThis)) {
+            for (auto& b : state->captionButtons) {
+                const UINT hit = b->m_nHit;
+                if (hit == kHitBack || hit == kHitForward || hit == kHitMenu)
+                    b->m_bHidden = !(bMultiPage && !bNavBar);
+                if (hit == kHitBack)
+                    b->m_bEnabled = pTP != nullptr && pTP->m_iActivePage > 0;
+                else if (hit == kHitForward)
+                    b->m_bEnabled = pTP != nullptr && pTP->m_iActivePage < pTP->m_nHistorySize - 1;
+            }
+        }
+    }
     impl__UpdateTooltips_CPaneFrameWnd__IEAAXXZ(pThis);
     impl__OnNcPaint_CPaneFrameWnd__IEAAXXZ(pThis);
 }
@@ -322,9 +412,8 @@ extern "C" int MS_ABI impl__OnNeedTipText_CMFCTasksPaneFrameWnd__IEAAHIPEAUtagNM
 // Deviations: GetPane and the two CMFCTasksPane virtuals are called through
 // their exported thunks, so an override in a further-derived class is not
 // reached (the same choice taskspane/CMFCTasksPane.cpp's own OnPressButtons
-// makes for these two slots).  The 0x19 branch finds no button: there is no
-// caption-button list in this object layout (see the file header), so it ends
-// at retail's b == NULL test and OnPressOtherButton is never reached.
+// makes for these two slots, and OnPressOtherButton likewise).  The caption
+// list is CPaneFrameWnd's side table (PaneFrameState::captionButtons).
 extern "C" void MS_ABI impl__OnPressButtons_CMFCTasksPaneFrameWnd__MEAAXI_Z(void* pThis, unsigned int nHit) {
     if (pThis == nullptr) return;
     CWnd* pPane = static_cast<CWnd*>(impl__GetPane_CPaneFrameWnd__UEBAPEAVCWnd__XZ(pThis));
@@ -339,10 +428,20 @@ extern "C" void MS_ABI impl__OnPressButtons_CMFCTasksPaneFrameWnd__MEAAXI_Z(void
         case kHitForward:
             impl__OnPressForwardButton_CMFCTasksPane__UEAAXXZ(pTasksPane);
             break;
-        case kHitMenu:
-            // Retail looks the menu button up in the list at 0x188; none exists
-            // in this layout, so this is retail's "not found" path.
+        case kHitMenu: {
+            CMFCCaptionButton* pBtn = nullptr;
+            {
+                std::lock_guard<std::mutex> lock(g_other6Mutex);
+                if (const PaneFrameState* state = FindStatePtr(pThis)) pBtn = FindButton(*state, kHitMenu);
+            }
+            if (pBtn != nullptr) {
+                Self(pThis)->m_bMenuBtnPressed = TRUE;
+                impl__OnPressOtherButton_CMFCTasksPane__UEAAXPEAVCMFCCaptionMenuButton__PEAVCWnd___Z(
+                    pTasksPane, pBtn, static_cast<CWnd*>(pThis));
+                Self(pThis)->m_bMenuBtnPressed = FALSE;
+            }
             break;
+        }
         default:
             break;
         }
@@ -364,48 +463,64 @@ extern "C" void MS_ABI impl__OnTrackCaptionButtons_CMFCTasksPaneFrameWnd__MEAAXV
     }
 }
 
-// Symbol: ?SetCaptionButtons@CMFCTasksPaneFrameWnd@@UEAAXK@Z
-// Retail (RVA 0x14a770 mfc140.dll / 0x14c100 mfc140u, by ordinal 12999):
-//     RemoveAllCaptionButtons();                             // direct call 0xb1810
+// CMFCTasksPaneFrameWnd::SetCaptionButtons
+// Retail (RVA 0x14c100 mfc140u):
+//     RemoveAllCaptionButtons();                             // direct call 0xb1250
 //     if (dwButtons & 2) {
 //         CWnd* p = GetPane();                               // vtable +0x360
-//         if (p && p->IsKindOf(RUNTIME_CLASS(CBasePane))     // 0x233310, RTC 0x1802da490
-//               && p-><CBasePane vtable +0x3a0>())
+//         if (p && p->IsKindOf(RUNTIME_CLASS(CBasePane))     // 0x234cf0, RTC 0x1802dc540
+//               && p->CanBeClosed())                         // CBasePane vtable +0x3a0
 //             AddButton(0x14);                               // vtable +0x470
 //     }
 //     if (dwButtons & 1) AddButton(9);                       // vtable +0x470
 //     if (dwButtons & 4) AddButton(8);
 //     AddButton(0x17); AddButton(0x18); AddButton(0x19);     // unconditional
 //     m_dwCaptionButtons /*0x12c*/ = dwButtons | 0x70;
-//     SetCaptionButtonsToolTips();                           // direct call 0xb4300
-//     ArrangeCaptionButtons();                               // direct call 0xb1990
-//     ::SendMessage(m_hWnd /*+0x40*/, WM_NCPAINT, 0, 0);     // tail jump via import
-//                                                            // slot 0x1802c5378 (SendMessageA
-//                                                            // in mfc140.dll -> W in mfc140u)
-// STUB: the m_dwCaptionButtons store is not made from this translation unit.
-// In this build that field is docking/CPaneFrameWnd.cpp's side-table word
-// PaneFrameState::rollupFlags (detail/CPaneFrameWndSupport.h), reachable only
-// through the C++ helper openmfc::detail::cpaneframewnd::GetState (defined in
-// detail/CPaneFrameWndSupport.cpp).  That helper would link, but it is a
-// mangled C++ symbol, and this campaign's per-file link audit rejects every
-// new C++ (_Z) undefined symbol; there is no extern "C" accessor for the word.
-// Without the store the mask that SetRollUpTimer, KillRollupTimer and
-// SetTaskPaneCaptionButtons read back would be wrong, so a body that ran the
-// rest of the sequence would leave the frame in a state retail never
-// produces.
+//     SetCaptionButtonsToolTips();                           // direct call 0xb3d40
+//     ArrangeCaptionButtons();                               // direct call 0xb13d0
+//     ::SendMessageW(m_hWnd, WM_NCPAINT, 0, 0);              // tail jump via import
+// m_dwCaptionButtons is CPaneFrameWnd's side-table word PaneFrameState::rollupFlags
+// (detail/CPaneFrameWndSupport.h).  GetPane / CanBeClosed are the C++
+// virtuals OpenMFC's CPaneFrameWnd / CBasePane declare (as the base
+// SetCaptionButtons in docking/CPaneFrameWnd.cpp calls them); AddButton has
+// no OpenMFC vtable slot and is this class's export.
+// Symbol: ?SetCaptionButtons@CMFCTasksPaneFrameWnd@@UEAAXK@Z
 extern "C" void MS_ABI impl__SetCaptionButtons_CMFCTasksPaneFrameWnd__UEAAXK_Z(void* pThis, unsigned long dwButtons) {
-    (void)pThis;
-    (void)dwButtons;
+    if (pThis == nullptr) return;
+    impl__RemoveAllCaptionButtons_CPaneFrameWnd__IEAAXXZ(pThis);
+    if ((dwButtons & 0x2) != 0) {
+        CWnd* pPane = static_cast<CPaneFrameWnd*>(pThis)->GetPane();
+        if (pPane != nullptr && pPane->IsKindOf(RUNTIME_CLASS(CBasePane)) &&
+            static_cast<CBasePane*>(pPane)->CanBeClosed())
+            impl__AddButton_CMFCTasksPaneFrameWnd__MEAAXI_Z(pThis, 0x14);
+    }
+    if ((dwButtons & 0x1) != 0) impl__AddButton_CMFCTasksPaneFrameWnd__MEAAXI_Z(pThis, 9);
+    if ((dwButtons & 0x4) != 0) impl__AddButton_CMFCTasksPaneFrameWnd__MEAAXI_Z(pThis, 8);
+    impl__AddButton_CMFCTasksPaneFrameWnd__MEAAXI_Z(pThis, kHitBack);
+    impl__AddButton_CMFCTasksPaneFrameWnd__MEAAXI_Z(pThis, kHitForward);
+    impl__AddButton_CMFCTasksPaneFrameWnd__MEAAXI_Z(pThis, kHitMenu);
+    {
+        std::lock_guard<std::mutex> lock(g_other6Mutex);
+        GetState(pThis).rollupFlags = static_cast<int>(dwButtons | 0x70UL);
+    }
+    impl__SetCaptionButtonsToolTips_CPaneFrameWnd__IEAAXXZ(pThis);
+    impl__ArrangeCaptionButtons_CPaneFrameWnd__IEAAXXZ(pThis);
+    ::SendMessageW(static_cast<CWnd*>(pThis)->m_hWnd, WM_NCPAINT, 0, 0);
 }
 
 // Symbol: ?SetTaskPaneCaptionButtons@CMFCTasksPaneFrameWnd@@QEAAXXZ
-// Retail (RVA 0x14a9f0 mfc140.dll / 0x14c380 mfc140u, by ordinal 13655), in full:
+// Retail (RVA 0x14c380 mfc140u), in full:
 //     SetCaptionButtons(m_dwCaptionButtons /*0x12c*/ | 0x70);   // tail jump, vtable +0x328
-// STUB: m_dwCaptionButtons is not readable from this translation unit (see
-// SetCaptionButtons above), and the SetCaptionButtons it would call is itself
-// a stub for the same reason.
+// Deviation: the virtual is called as this class's export (no OpenMFC slot).
 extern "C" void MS_ABI impl__SetTaskPaneCaptionButtons_CMFCTasksPaneFrameWnd__QEAAXXZ(void* pThis) {
-    (void)pThis;
+    if (pThis == nullptr) return;
+    unsigned long dwButtons = 0;
+    {
+        std::lock_guard<std::mutex> lock(g_other6Mutex);
+        if (const PaneFrameState* state = FindStatePtr(pThis))
+            dwButtons = static_cast<unsigned long>(state->rollupFlags);
+    }
+    impl__SetCaptionButtons_CMFCTasksPaneFrameWnd__UEAAXK_Z(pThis, dwButtons | 0x70UL);
 }
 
 // Symbol: ?StopCaptionButtonsTracking@CMFCTasksPaneFrameWnd@@MEAAXXZ

@@ -168,6 +168,12 @@ extern "C" int MS_ABI impl__OnActivateByTab_CMFCPropertyGridProperty__MEAAHXZ(CM
 // also carries top-level asm(".set") aliases that add undefined C++ symbols to
 // every unit including it (the campaign's link audit rejects them).
 extern "C" _AFX_THREAD_STATE* MS_ABI impl__AfxGetThreadState__YAPEAV_AFX_THREAD_STATE__XZ();
+// TrackHeader / TrackDescr / UpdateColor: core/gdi/CClientDC.cpp,
+// featurepack/propertygrid/CMFCPropertyGridColorProperty.cpp (SetColor, OnUpdateValue).
+extern "C" CClientDC* MS_ABI impl___0CClientDC__QEAA_PEAVCWnd___Z(CClientDC* pThis, CWnd* pWnd);
+extern "C" void MS_ABI impl___1CClientDC__UEAA_XZ(CClientDC* pThis);
+extern "C" void MS_ABI impl__SetColor_CMFCPropertyGridColorProperty__QEAAXK_Z(void* pThis, unsigned long color);
+extern "C" int MS_ABI impl__OnUpdateValue_CMFCPropertyGridColorProperty__UEAAHXZ(void* pThis);
 // The sibling defines this one with the auto-generated list `(void** p0, unsigned p1)`
 // (no `this`); it is a `return nullptr` stub, so the extra argument is harmless.
 // Its real signature per the mangled name is the one declared here.
@@ -202,6 +208,8 @@ struct PropertyGridWndState {
     BOOL bFocused = FALSE;                 // +0x5f8
     BOOL bControlBarColors = FALSE;        // +0x5fc
     BOOL bShowDragContext = TRUE;          // +0x604 (name inferred from its use in TrackHeader; retail ctor 1)
+    RECT rectTrackHeader = {0, 0, 0, 0};   // +0x5d0 m_rectTrackHeader (TrackHeader 0xc7da0)
+    RECT rectTrackDescr = {0, 0, 0, 0};    // +0x5e0 m_rectTrackDescr  (TrackDescr 0xc7f60)
 };
 
 // Share native thread storage with the window-creation hooks.
@@ -987,8 +995,9 @@ extern "C" CScrollBar* MS_ABI impl__GetScrollBarCtrl_CMFCPropertyGridCtrl__UEBAP
 // Retail entry RVA 0xc66c0 (mfc140u):
 //     CRect rectDummy; rectDummy.SetRectEmpty();
 //     GetHeaderCtrl().Create(WS_CHILD | WS_VISIBLE, rectDummy, this, 1);   // vslot 91 -> +0x208; CWnd vslot 91
-// STUB: OpenMFC has no CMFCHeaderCtrl member to create, and the sibling's
-// ?Create@CMFCHeaderCtrl@@ is itself a stub.
+// STUB: OpenMFC's grid has no CMFCHeaderCtrl member (retail m_wndHeader +0x208,
+// reached through the inline GetHeaderCtrl) and no side-table home for one, so
+// there is no object to Create; every header call in this file is skipped.
 extern "C" void MS_ABI impl__InitHeader_CMFCPropertyGridCtrl__UEAAXXZ(CMFCPropertyGridCtrl* pThis) {
     (void)pThis;
 }
@@ -1085,8 +1094,8 @@ extern "C" void MS_ABI impl__OnCloseCombo_CMFCPropertyGridCtrl__IEAAXXZ(CMFCProp
 //     if (::IsChild(m_hWnd, pFocus ? pFocus->m_hWnd : NULL)) return;
 //     if (!EndEditItem(TRUE)) m_pSel->m_pWndCombo->SetFocus();               // grid vslot 100
 //     else OnKillFocus(CWnd::FromHandle(::GetFocus()));
-// STUB: OpenMFC's property has no m_pWndCombo and never creates a combo (the
-// sibling's CreateCombo is a stub), so retail's first test always fails here;
+// STUB: OpenMFC's property has no m_pWndCombo and its OnEdit never calls
+// CreateCombo or records a combo, so retail's first test always fails here;
 // nothing past it can be exercised honestly.
 extern "C" void MS_ABI impl__OnComboKillFocus_CMFCPropertyGridCtrl__IEAAXXZ(CMFCPropertyGridCtrl* pThis) {
     (void)pThis;
@@ -2345,8 +2354,15 @@ extern "C" __int64 MS_ABI impl__OnUpdateSpin_CMFCPropertyGridCtrl__IEAA_J_K_J_Z(
 }
 
 // Symbol: ?OnVScroll@CMFCPropertyGridCtrl@@IEAAXIIPEAVCScrollBar@@@Z
-// Parameter list corrected to the mangled signature (this, nSBCode, nPos,
-// pScrollBar); the body is still a stub (retail entry RVA 0xc9e40 mfc140u).
+// STUB: retail entry RVA 0xc9e40 (mfc140u) ignores the spin's scroll messages
+// (m_pSel->m_pWndSpin +0x110), hides m_IPToolTip, EndEditItem(TRUE)s, moves
+// m_nVertScrollOffset (+0x5c4) by the SB_ code clamped to
+// [0, m_nVertScrollTotal - m_nVertScrollPage + 1], then SetScrollPos,
+// ReposProperties and ScrollWindow(0, delta * m_nRowHeight, NULL, &m_rectList).
+// Not done: OpenMFC's row layout (PropertyGridItemRect / HitTest in
+// detail/MfccoreSupport.cpp) ignores the scroll offset and SetScrollSizes never
+// raises the totals (no scroll bar), so shifting the offset and ScrollWindow'ing
+// the client area would desynchronise the painted rows from hit-testing.
 extern "C" void MS_ABI impl__OnVScroll_CMFCPropertyGridCtrl__IEAAXIIPEAVCScrollBar___Z(
     CMFCPropertyGridCtrl* pThis, unsigned int nSBCode, unsigned int nPos, CScrollBar* pScrollBar) {
     (void)pThis; (void)nSBCode; (void)nPos; (void)pScrollBar;
@@ -2550,8 +2566,13 @@ extern "C" int MS_ABI impl__ProcessClipboardAccelerators_CMFCPropertyGridCtrl__M
 }
 
 // Symbol: ?ReposProperties@CMFCPropertyGridCtrl@@IEAAXXZ
-// Parameter list corrected to the mangled signature (this); the body is still a
-// stub (retail entry RVA 0xc6a60 mfc140u).
+// STUB: retail entry RVA 0xc6a60 (mfc140u) removes every tool from m_ToolTip
+// (+0xe8, DelTool x m_nTooltipsCount), then walks m_lstProps / m_lstTerminalProps
+// calling CMFCPropertyGridProperty::Reposition (0xc1a80) from
+// y = m_rectList.top - m_nVertScrollOffset * m_nRowHeight - 1.  Reposition is a
+// stub (no per-property m_Rect / m_rectButton in OpenMFC's property) and the
+// grid has no m_ToolTip; row geometry here comes from PropertyGridItemRect
+// (detail/MfccoreSupport.cpp, fixed 18px rows, no scroll offset).
 extern "C" void MS_ABI impl__ReposProperties_CMFCPropertyGridCtrl__IEAAXXZ(CMFCPropertyGridCtrl* pThis) {
     (void)pThis;
 }
@@ -2606,19 +2627,87 @@ extern "C" void MS_ABI impl__SetVSDotNetLook_CMFCPropertyGridCtrl__QEAAXH_Z(CMFC
 }
 
 // Symbol: ?TrackDescr@CMFCPropertyGridCtrl@@IEAAXH@Z
-// Parameter list corrected to the mangled signature (this, nOffset); the body is
-// still a stub (retail entry RVA 0xc7f60 mfc140u: InvertRect tracking of
-// m_rectTrackDescr, which has no OpenMFC home).
+// Transcribed from retail entry RVA 0xc7f60 (mfc140u):
+//     CClientDC dc(this);                                              // 0x2a3b20 / ~ 0x2a3be0
+//     if (!m_rectTrackDescr.IsRectEmpty()) dc.InvertRect(m_rectTrackDescr);   // +0x5e0; ::IsRectEmpty, ::InvertRect
+//     if (nOffset == INT_MIN) { m_rectTrackDescr.SetRectEmpty(); return; }
+//     CRect rectClient; ::GetClientRect(m_hWnd, &rectClient);
+//     nOffset = max(nOffset, rectClient.top + m_nHeaderHeight + m_nRowHeight);   // +0x5b8, +0x5bc
+//     nOffset = min(nOffset, rectClient.bottom - m_nRowHeight);
+//     m_rectTrackDescr = rectClient;
+//     m_rectTrackDescr.top = nOffset - 1;  m_rectTrackDescr.bottom = nOffset + 1;
+//     dc.InvertRect(m_rectTrackDescr);
+// m_rectTrackDescr, m_nHeaderHeight and m_nRowHeight live in PropertyGridWndState.
 extern "C" void MS_ABI impl__TrackDescr_CMFCPropertyGridCtrl__IEAAXH_Z(CMFCPropertyGridCtrl* pThis, int nOffset) {
-    (void)pThis; (void)nOffset;
+    if (!pThis) return;
+    PropertyGridWndState& wnd = WndState(pThis);
+    alignas(16) unsigned char dcStorage[sizeof(CClientDC)];
+    CClientDC* pDC = impl___0CClientDC__QEAA_PEAVCWnd___Z(reinterpret_cast<CClientDC*>(dcStorage), pThis);
+    if (!::IsRectEmpty(&wnd.rectTrackDescr)) ::InvertRect(pDC->m_hDC, &wnd.rectTrackDescr);
+    if (nOffset == INT_MIN) {
+        ::SetRectEmpty(&wnd.rectTrackDescr);
+    } else {
+        RECT rectClient = {0, 0, 0, 0};
+        ::GetClientRect(pThis->m_hWnd, &rectClient);
+        nOffset = std::max(nOffset, static_cast<int>(rectClient.top) + wnd.nHeaderHeight + wnd.nRowHeight);
+        nOffset = std::min(nOffset, static_cast<int>(rectClient.bottom) - wnd.nRowHeight);
+        wnd.rectTrackDescr = rectClient;
+        wnd.rectTrackDescr.top = nOffset - 1;
+        wnd.rectTrackDescr.bottom = nOffset + 1;
+        ::InvertRect(pDC->m_hDC, &wnd.rectTrackDescr);
+    }
+    impl___1CClientDC__UEAA_XZ(pDC);
 }
 
 // Symbol: ?TrackHeader@CMFCPropertyGridCtrl@@IEAAXH@Z
-// Parameter list corrected to the mangled signature (this, nOffset); the body is
-// still a stub (retail entry RVA 0xc7da0 mfc140u: InvertRect tracking of
-// m_rectTrackHeader plus the live header resize, neither of which has an OpenMFC home).
+// Transcribed from retail entry RVA 0xc7da0 (mfc140u):
+//     CClientDC dc(this);
+//     if (!m_rectTrackHeader.IsRectEmpty() && !m_bShowDragContext)    // +0x5d0, +0x604
+//         dc.InvertRect(m_rectTrackHeader);
+//     if (nOffset < 0) { m_rectTrackHeader.SetRectEmpty(); return; }
+//     m_rectTrackHeader = m_rectList;                                  // +0x590
+//     m_rectTrackHeader.left += nOffset;
+//     m_rectTrackHeader.right = m_rectTrackHeader.left + 1;
+//     if (m_bShowDragContext) {
+//         CRect rectClient; ::GetClientRect(m_hWnd, &rectClient);
+//         m_nLeftColumnWidth = min(max(m_nRowHeight, nOffset),         // +0x5c0, +0x5bc
+//                                  rectClient.Width() - ::GetSystemMetrics(SM_CXHSCROLL) - 5);
+//         HDITEM hdItem; hdItem.mask = HDI_WIDTH; hdItem.cxy = m_nLeftColumnWidth + 2;
+//         GetHeaderCtrl().SetItem(0, &hdItem);                         // vslot 91; HDM_SETITEM 0x120c
+//         hdItem.cxy = rectClient.Width() + 10;
+//         GetHeaderCtrl().SetItem(1, &hdItem);
+//     } else dc.InvertRect(m_rectTrackHeader);
+// (The min/max is exactly retail's two-branch compare against
+// Width - SM_CXHSCROLL(0x15) - 5.)  m_rectList is ListRectOf; the other members
+// live in PropertyGridWndState.  DEVIATION (as in OnLButtonUp / OnLButtonDblClk
+// above): OpenMFC has no header control, so the two HDM_SETITEM calls are
+// skipped; the column width is still stored.
 extern "C" void MS_ABI impl__TrackHeader_CMFCPropertyGridCtrl__IEAAXH_Z(CMFCPropertyGridCtrl* pThis, int nOffset) {
-    (void)pThis; (void)nOffset;
+    if (!pThis) return;
+    PropertyGridWndState& wnd = WndState(pThis);
+    alignas(16) unsigned char dcStorage[sizeof(CClientDC)];
+    CClientDC* pDC = impl___0CClientDC__QEAA_PEAVCWnd___Z(reinterpret_cast<CClientDC*>(dcStorage), pThis);
+    if (!::IsRectEmpty(&wnd.rectTrackHeader) && !wnd.bShowDragContext) {
+        ::InvertRect(pDC->m_hDC, &wnd.rectTrackHeader);
+    }
+    if (nOffset < 0) {
+        ::SetRectEmpty(&wnd.rectTrackHeader);
+    } else {
+        const CRect rectList = ListRectOf(pThis);
+        wnd.rectTrackHeader = {rectList.left, rectList.top, rectList.right, rectList.bottom};
+        wnd.rectTrackHeader.left += nOffset;
+        wnd.rectTrackHeader.right = wnd.rectTrackHeader.left + 1;
+        if (wnd.bShowDragContext) {
+            RECT rectClient = {0, 0, 0, 0};
+            ::GetClientRect(pThis->m_hWnd, &rectClient);
+            const int nMaxWidth = static_cast<int>(rectClient.right - rectClient.left) - ::GetSystemMetrics(SM_CXHSCROLL) - 5;
+            wnd.nLeftColumnWidth = std::min(std::max(wnd.nRowHeight, nOffset), nMaxWidth);
+            // GetHeaderCtrl().SetItem(0 / 1, &hdItem): no header control (see above).
+        } else {
+            ::InvertRect(pDC->m_hDC, &wnd.rectTrackHeader);
+        }
+    }
+    impl___1CClientDC__UEAA_XZ(pDC);
 }
 
 // Symbol: ?TrackToolTip@CMFCPropertyGridCtrl@@IEAAXVCPoint@@@Z
@@ -2659,17 +2748,18 @@ extern "C" void MS_ABI impl__TrackHeader_CMFCPropertyGridCtrl__IEAAXH_Z(CMFCProp
 // (Only the offsets above are read from the image; the +0x84 / +0x88 / +0x8c /
 // +0x550 flag names are not established here.)
 // STUB: the body exists to position m_IPToolTip (+0x348 CMFCPropertyGridToolTipCtrl),
-// which has no OpenMFC member and whose sibling Create/Track are themselves
-// stubs; every path that does not return early ends in a call on it, so there
-// is nothing honest to transcribe.  The truncation flags it reads are not
-// modelled either.  Parameter list corrected to the mangled signature (this, point).
+// which has no home in OpenMFC's grid object or side table and is never
+// created (retail Init does m_IPToolTip.Create(this); this file's Init does
+// not); every path that does not return early ends in a call on it.  The
+// name/value-truncated flags (+0x84/+0x88) it tests are set by retail's
+// OnDrawName/OnDrawValue and are not modelled either.  Parameter list corrected to the mangled signature (this, point).
 extern "C" void MS_ABI impl__TrackToolTip_CMFCPropertyGridCtrl__IEAAXVCPoint___Z(CMFCPropertyGridCtrl* pThis, CPoint point) {
     (void)pThis; (void)point;
 }
 
 // Symbol: ?UpdateColor@CMFCPropertyGridCtrl@@UEAAXK@Z
-// Retail entry RVA 0xcad10 (mfc140u):
-//     if (m_pSel == NULL || !m_pSel->IsKindOf(RUNTIME_CLASS(CMFCPropertyGridColorProperty))) return;   // ?IsKindOf@CObject@@ 0x234cf0
+// Transcribed from retail entry RVA 0xcad10 (mfc140u):
+//     if (m_pSel == NULL || !m_pSel->IsKindOf(RUNTIME_CLASS(CMFCPropertyGridColorProperty))) return;   // +0x678; 0x234cf0
 //     CMFCPropertyGridColorProperty* pColorProp = (CMFCPropertyGridColorProperty*)m_pSel;
 //     COLORREF colorOld = pColorProp->m_Color;                                      // +0x160
 //     pColorProp->SetColor(color);                                                  // ?SetColor@CMFCPropertyGridColorProperty@@ 0xc51e0
@@ -2677,12 +2767,21 @@ extern "C" void MS_ABI impl__TrackToolTip_CMFCPropertyGridCtrl__IEAAXVCPoint___Z
 //     if (color == (COLORREF)-1 && m_pSel->m_pWndInPlace != NULL && ::IsWindow(m_pSel->m_pWndInPlace->m_hWnd))   // +0x100
 //         m_pSel->m_pWndInPlace->SetWindowText(L"");                                // ?SetWindowTextW@CWnd@@ 0x2a9790
 //     m_pSel->OnUpdateValue();                                                      // property vslot 12
-// STUB: OpenMFC declares no CMFCPropertyGridColorProperty class at all (no
-// m_Color; the sibling's SetColor is a placeholder-typed no-op without `this`),
-// so neither the colour store nor the changed-comparison that gates
-// OnPropertyChanged can be reproduced; calling only the trailing OnUpdateValue
-// would notify a value that never changed.  Parameter list corrected to the
-// mangled signature (this, color).
+// m_pSel is PropertyGridCtrlState::current.  m_Color is read at its retail
+// offset +0x160 (pinned in CMFCPropertyGridColorProperty.cpp's ColorPropertyTail).
+// OpenMFC never creates an in-place edit window, so the SetWindowText branch is
+// not reachable.  Vslot 12 is dispatched to the colour property's own
+// OnUpdateValue thunk (the selection was just proved to be one), since objects
+// built by its constructor keep the OpenMFC base vptr.
 extern "C" void MS_ABI impl__UpdateColor_CMFCPropertyGridCtrl__UEAAXK_Z(CMFCPropertyGridCtrl* pThis, unsigned long color) {
-    (void)pThis; (void)color;
+    CMFCPropertyGridProperty* pSel = CurSelOf(pThis);
+    if (pSel == nullptr) return;
+    if (!impl__IsKindOf_CObject__QEBAHPEBUCRuntimeClass___Z(pSel, impl__GetThisClass_CMFCPropertyGridColorProperty__SAPEAUCRuntimeClass__XZ())) return;
+    COLORREF colorOld;
+    std::memcpy(&colorOld, reinterpret_cast<const unsigned char*>(pSel) + 0x160, sizeof colorOld);
+    impl__SetColor_CMFCPropertyGridColorProperty__QEAAXK_Z(pSel, color);
+    if (color != colorOld) {
+        impl__OnPropertyChanged_CMFCPropertyGridCtrl__UEBAXPEAVCMFCPropertyGridProperty___Z(pThis, pSel);
+    }
+    (void)impl__OnUpdateValue_CMFCPropertyGridColorProperty__UEAAHXZ(pSel);
 }

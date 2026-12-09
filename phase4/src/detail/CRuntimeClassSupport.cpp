@@ -20,9 +20,9 @@ extern "C" void MS_ABI impl__Serialize_CObject__UEAAXAEAVCArchive___Z(
     CObject* pThis,      // RCX = this pointer
     CArchive* ar         // RDX = archive
 ) {
+    // Internal helper (CObject::Serialize is not exported by mfc140u): the base does nothing.
     (void)pThis;
     (void)ar;
-    // Base CObject::Serialize does nothing
 }
 // Symbol: ?AfxDynamicDownCast@@YAPEAVCObject@@PEAUCRuntimeClass@@PEAV1@@Z
 extern "C" CObject* MS_ABI impl__AfxDynamicDownCast__YAPEAVCObject__PEAUCRuntimeClass__PEAV1__Z(

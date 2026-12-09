@@ -324,6 +324,193 @@ LPARAM PackLParam(long lo, long hi)
 
 }  // namespace
 
+// ---- shared infrastructure for the retail-transcribed bodies below ----------
+extern "C" void* MS_ABI impl___0AFX_MAINTAIN_STATE2__QEAA_PEAVAFX_MODULE_STATE___Z(
+    void*, AFX_MODULE_STATE*);
+extern "C" void MS_ABI impl___1AFX_MAINTAIN_STATE2__QEAA_XZ(void*);
+extern "C" unsigned long MS_ABI impl__ExternalQueryInterface_CCmdTarget__QEAAKPEBXPEAPEAX_Z(
+    CCmdTarget* pThis, const void* iid, void** ppvObj);
+extern "C" unsigned long MS_ABI impl__ExternalAddRef_CCmdTarget__QEAAKXZ(CCmdTarget* pThis);
+extern "C" unsigned long MS_ABI impl__ExternalRelease_CCmdTarget__QEAAKXZ(CCmdTarget* pThis);
+
+namespace {
+
+// Retail virtual dispatch.  A live COleControl is always an instance of a
+// client-derived class whose vtable was laid out by the client's compiler from
+// the real afxctl.h, so retail's `call *<off>(vfptr)` is reproduced by reading
+// the very same byte offset out of the object's own vtable.  (OpenMFC's own
+// C++ declaration of COleControl does not share that slot order, which is why
+// the bodies below never call COleControl virtuals as C++ members.)
+template <class Fn>
+inline Fn CtlVirt(const void* pObj, size_t byteOffset)
+{
+    const void* const* vft = *static_cast<const void* const* const*>(pObj);
+    return reinterpret_cast<Fn>(const_cast<void*>(vft[byteOffset / sizeof(void*)]));
+}
+
+// COM interface dispatch by vtable index (IUnknown = 0..2).
+template <class Fn>
+inline Fn ComSlot(const void* pItf, unsigned index)
+{
+    const void* const* vft = *static_cast<const void* const* const*>(pItf);
+    return reinterpret_cast<Fn>(const_cast<void*>(vft[index]));
+}
+
+// METHOD_PROLOGUE_EX: retail recovers the outer COleControl by subtracting the
+// nested interface's member offset from the interface pointer.
+inline COleControl* CtlFromIface(const void* pItf, size_t memberOffset)
+{
+    return reinterpret_cast<COleControl*>(
+        const_cast<char*>(static_cast<const char*>(pItf)) - memberOffset);
+}
+
+// AFX_MANAGE_STATE(pThis->m_pModuleState) -- every nested-interface body in
+// retail opens with ??0AFX_MAINTAIN_STATE2 on CCmdTarget+0x38 (u 0x133170).
+class CtlModuleScope {
+    void* m_fields[2];
+public:
+    explicit CtlModuleScope(COleControl* pCtl)
+    {
+        impl___0AFX_MAINTAIN_STATE2__QEAA_PEAVAFX_MODULE_STATE___Z(
+            m_fields, pCtl->m_pModuleState);
+    }
+    ~CtlModuleScope() { impl___1AFX_MAINTAIN_STATE2__QEAA_XZ(m_fields); }
+    CtlModuleScope(const CtlModuleScope&) = delete;
+    CtlModuleScope& operator=(const CtlModuleScope&) = delete;
+};
+
+}  // namespace
+
+// ==== BEGIN w1 helpers ====
+// ==== END w1 helpers ====
+// ==== BEGIN w2 helpers ====
+// ==== END w2 helpers ====
+// ==== BEGIN w3 helpers ====
+extern "C" void MS_ABI impl__GetUserType_COleControl__IEAAXPEA_W_Z(COleControl* pThis, wchar_t* lpszUserType);
+extern "C" int MS_ABI impl__AmbientUIDead_COleControl__QEAAHXZ(COleControl* pThis);
+extern "C" int MS_ABI impl__GetAmbientProperty_COleControl__QEAAHJGPEAX_Z(
+    COleControl* pThis, long dispid, unsigned short vtProp, void* pvProp);
+extern "C" void MS_ABI impl__ReleaseDispatch_COleDispatchDriver__QEAAXXZ(COleDispatchDriver* pThis);
+extern "C" unsigned long MS_ABI impl__InternalQueryInterface_CCmdTarget__QEAAKPEBXPEAPEAX_Z(
+    CCmdTarget* pThis, const void* iid, void** ppvObj);
+namespace {
+// Unexported u 0x1e77b4: CoTaskMemAlloc copy of a wide string (NULL in -> NULL).
+wchar_t* W3_TaskStrDup(const wchar_t* psz)
+{
+    if (psz == nullptr) return nullptr;
+    const size_t cb = (std::wcslen(psz) + 1) * sizeof(wchar_t);
+    wchar_t* p = static_cast<wchar_t*>(::CoTaskMemAlloc(cb));
+    if (p != nullptr) std::memcpy(p, psz, cb);
+    return p;
+}
+
+// The aggregation-aware QI retail inlines in QuickActivate (mfc140u 0x1f37fe):
+// m_pOuterUnknown ? m_pOuterUnknown->QueryInterface : InternalQueryInterface.
+long W3_QueryControl(COleControl* pThis, const IID& iid, void** ppv)
+{
+    if (pThis->m_pOuterUnknown != nullptr)
+        return pThis->m_pOuterUnknown->QueryInterface(iid, ppv);
+    return static_cast<long>(
+        impl__InternalQueryInterface_CCmdTarget__QEAAKPEBXPEAPEAX_Z(pThis, &iid, ppv));
+}
+
+// Retail keeps a CThreadLocal ambient cache (a 0x30-byte CNoTrackObject, factory
+// u 0x1e2a90) that QuickActivate fills from QACONTAINER through u 0x1f36d4:
+//     m_bValid = (pQaContainer != NULL);
+//     if (valid) { m_dwAmbientFlags, m_colorFore, m_colorBack, m_pFont (AddRef'd),
+//                  m_pUndoMgr, m_dwAppearance } = the QACONTAINER fields;
+//     else { Release m_pFont; zero every field }.
+// The fields are modeled here so the cached values exist per thread exactly
+// as in retail.  NOTE: OpenMFC's COleControl::GetAmbientProperty does not
+// consult this cache yet; ambient reads still go to the client site.
+struct W3_AmbientCache {
+    BOOL      m_bValid;
+    DWORD     m_dwAmbientFlags;
+    OLE_COLOR m_colorFore;
+    OLE_COLOR m_colorBack;
+    IFont*    m_pFont;
+    void*     m_pReserved;      // QACONTAINER +0x40, copied without AddRef
+    DWORD     m_dwAppearance;
+};
+thread_local W3_AmbientCache t_w3AmbientCache = {};
+
+void W3_CacheQuickActivateAmbients(const QACONTAINER* pQa)
+{
+    W3_AmbientCache& c = t_w3AmbientCache;
+    c.m_bValid = pQa != nullptr;
+    if (pQa != nullptr) {
+        c.m_dwAmbientFlags = pQa->dwAmbientFlags;
+        c.m_colorFore = pQa->colorFore;
+        c.m_colorBack = pQa->colorBack;
+        c.m_pFont = pQa->pFont;
+        c.m_pReserved = pQa->pUndoMgr;
+        c.m_dwAppearance = pQa->dwAppearance;
+        if (c.m_pFont != nullptr) c.m_pFont->AddRef();
+        return;
+    }
+    if (c.m_pFont != nullptr) c.m_pFont->Release();
+    c.m_dwAmbientFlags = 0; c.m_colorFore = 0; c.m_colorBack = 0;
+    c.m_pFont = nullptr; c.m_pReserved = nullptr; c.m_dwAppearance = 0;
+}
+}  // namespace
+// ==== END w3 helpers ====
+// ==== BEGIN w4 helpers ====
+extern "C" void* MS_ABI impl__QueryDefHandler_COleControl__IEAAPEAXAEBU_GUID___Z(
+    COleControl* pThis, const GUID& iid);
+extern "C" int MS_ABI impl__Attach_CDC__QEAAHPEAUHDC_____Z(CDC* pThis, HDC hDC);
+extern "C" HDC MS_ABI impl__Detach_CDC__QEAAPEAUHDC____XZ(CDC* pThis);
+extern "C" void MS_ABI impl__SetAttribDC_CMetaFileDC__UEAAXPEAUHDC_____Z(CMetaFileDC* pThis, HDC hDC);
+extern "C" void MS_ABI impl__DrawContent_COleControl__IEAAXPEAVCDC__AEAVCRect___Z(
+    COleControl* pThis, CDC* pDC, CRect& rc);
+extern "C" void MS_ABI impl__DrawMetafile_COleControl__IEAAXPEAVCDC__AEAVCRect___Z(
+    COleControl* pThis, CDC* pDC, CRect& rc);
+namespace {
+// Retail's view-advise record behind m_pAdviseInfo (+0x1b8): a zeroed 16-byte
+// operator-new block, see XViewObject::SetAdvise (mfc140u 0x1f61f0).
+struct W4_AdviseInfo {
+    DWORD        m_dwAspects;   // +0x00
+    DWORD        m_dwAdvf;      // +0x04
+    IAdviseSink* m_pAdvSink;    // +0x08
+};
+static_assert(sizeof(W4_AdviseInfo) == 0x10, "retail advise record is 16 bytes");
+
+// The lazy default-cache lookup every XOleCache body opens with (mfc140u
+// 0x1dee10 ff.): if (!m_pDefIOleCache) m_pDefIOleCache = QueryDefHandler(IID_IOleCache).
+void* W4_DefOleCache(COleControl* pThis)
+{
+    if (pThis->m_pDefIOleCache == nullptr)
+        pThis->m_pDefIOleCache =
+            impl__QueryDefHandler_COleControl__IEAAPEAXAEBU_GUID___Z(pThis, IID_IOleCache);
+    return pThis->m_pDefIOleCache;
+}
+
+// _AfxOleCreateDC, unexported, mfc140u 0x260690:
+//     if (!ptd) return CreateDC(L"DISPLAY", NULL, NULL, NULL);
+//     DEVMODE* pdm = ptd->tdExtDevmodeOffset ? (BYTE*)ptd + off : NULL;
+//     return CreateDC(driver, device, port, pdm);   // the three name offsets
+HDC W4_OleCreateDC(DVTARGETDEVICE* ptd)
+{
+    if (ptd == nullptr) return ::CreateDCW(L"DISPLAY", nullptr, nullptr, nullptr);
+    const BYTE* base = reinterpret_cast<const BYTE*>(ptd);
+    const DEVMODEW* pdm = ptd->tdExtDevmodeOffset != 0
+        ? reinterpret_cast<const DEVMODEW*>(base + ptd->tdExtDevmodeOffset) : nullptr;
+    return ::CreateDCW(reinterpret_cast<const wchar_t*>(base + ptd->tdDriverNameOffset),
+                       reinterpret_cast<const wchar_t*>(base + ptd->tdDeviceNameOffset),
+                       reinterpret_cast<const wchar_t*>(base + ptd->tdPortNameOffset), pdm);
+}
+}  // namespace
+// ==== END w4 helpers ====
+// ==== BEGIN w5 helpers ====
+// ==== END w5 helpers ====
+// ==== BEGIN w6 helpers ====
+extern "C" long MS_ABI impl__GetTypeInfoOfGuid_CCmdTarget__QEAAJKAEBU_GUID__PEAPEAUITypeInfo___Z(
+    CCmdTarget*, unsigned long, const void*, void**);
+extern "C" void MS_ABI impl__BoundPropertyChanged_COleControl__QEAAXJ_Z(COleControl* pThis, long dispid);
+extern "C" void MS_ABI impl__AfxThrowMemoryException__YAXXZ();
+extern "C" void MS_ABI impl__AfxThrowInvalidArgException__YAXXZ();
+extern "C" void MS_ABI impl__DestroyTracker_COleControl__IEAAXXZ(COleControl* pThis);
+// ==== END w6 helpers ====
+
 
 
 
@@ -2857,13 +3044,10 @@ extern "C" const void* MS_ABI impl__GetThisEventMap_COleControl__KAPEBUAFX_EVENT
 extern "C" void MS_ABI impl__GetUserType_COleControl__IEAAXPEA_W_Z(
     COleControl* pThis, wchar_t* lpszUserType)
 {
-    if (!pThis || !lpszUserType) return;
     *lpszUserType = L'\0';
-    // TODO(clean-room): transcribed partially. The string id comes from virtual
-    // slot 0x538, which OpenMFC's COleControl does not declare, so no string is
-    // loaded. Retail also writes the terminator first, so a caller that checks
-    // for an empty result behaves the same way as it does when the resource is
-    // missing.
+    const unsigned int nID =
+        CtlVirt<unsigned int (MS_ABI*)(COleControl*)>(pThis, 0x538)(pThis);
+    impl__AfxLoadString__YAHIPEA_WI_Z(nID, lpszUserType, 256);
 }
 
 
@@ -4559,14 +4743,31 @@ extern "C" void MS_ABI impl__PreModalDialog_COleControl__QEAAXPEAUHWND_____Z(
 {
 }
 
-// COleControl::QueryDefHandler() — retail mfc140u RVA 0x1e08a0 lazily obtains
-// and caches a default handler, then queries its interface. OpenMFC does not
-// construct that default-handler aggregate, so this remains a stub.
+// COleControl::QueryDefHandler(REFIID) — retail mfc140u 0x1e08a0:
+//     IUnknown* pUnk = m_pOuterUnknown ? m_pOuterUnknown : GetInterface(&IID_IUnknown);
+//     CLSID clsid; <virtual 0x300>(&clsid);                 // GetClassID
+//     if (!m_pDefIUnknown &&
+//         FAILED(CreateDataCache(pUnk, clsid, IID_IUnknown, &m_pDefIUnknown))) return NULL;
+//     void* pv; if (SUCCEEDED(m_pDefIUnknown->QueryInterface(iid, &pv)))
+//         pUnk->Release();      // aggregation: undo the outer AddRef the QI produced
+//     return pv;
 // Symbol: ?QueryDefHandler@COleControl@@IEAAPEAXAEBU_GUID@@@Z
 extern "C" void* MS_ABI impl__QueryDefHandler_COleControl__IEAAPEAXAEBU_GUID___Z(
-    COleControl* /*pThis*/, const GUID* /*riid*/)
+    COleControl* pThis, const GUID& iid)
 {
-    return nullptr;
+    IUnknown* pUnk = pThis->m_pOuterUnknown;
+    if (pUnk == nullptr)
+        pUnk = impl__GetInterface_CCmdTarget__QEAAPEAUIUnknown__PEBX_Z(pThis, &IID_IUnknown);
+    CLSID clsid;
+    CtlVirt<long (MS_ABI*)(COleControl*, CLSID*)>(pThis, 0x300)(pThis, &clsid);
+    if (pThis->m_pDefIUnknown == nullptr &&
+        ::CreateDataCache(pUnk, clsid, IID_IUnknown,
+                          reinterpret_cast<void**>(&pThis->m_pDefIUnknown)) < 0)
+        return nullptr;
+    void* pv = nullptr;
+    if (pThis->m_pDefIUnknown->QueryInterface(iid, &pv) >= 0)
+        pUnk->Release();
+    return pv;
 }
 
 // COleControl::RecreateControlWindow() — retail mfc140u RVA 0x1e1b90 coordinates
@@ -4763,49 +4964,226 @@ extern "C" __int64 MS_ABI impl__WindowProc_COleControl__UEAA_JI_K_J_Z(unsigned i
     return 0;
 }
 
+// XOleObject::Advise — retail mfc140u 0x1e76e0 (this = +0x268, no state switch):
+//     if (!m_pOleAdviseHolder && FAILED(hr = CreateOleAdviseHolder(&m_pOleAdviseHolder)))
+//         return hr;
+//     return m_pOleAdviseHolder->Advise(pAdvSink, pdwConnection);
 // Symbol: ?Advise@XOleObject@COleControl@@UEAAJPEAUIAdviseSink@@PEAK@Z
-extern "C" long MS_ABI impl__Advise_XOleObject_COleControl__UEAAJPEAUIAdviseSink__PEAK_Z(void* /*struct*/* p0, unsigned long* p1) {
-    return 0;
+extern "C" long MS_ABI impl__Advise_XOleObject_COleControl__UEAAJPEAUIAdviseSink__PEAK_Z(
+    void* pItf, IAdviseSink* pAdvSink, unsigned long* pdwConnection)
+{
+    COleControl* pThis = CtlFromIface(pItf, offsetof(COleControl, m_xOleObject));
+    if (pThis->m_pOleAdviseHolder == nullptr) {
+        const long hr = ::CreateOleAdviseHolder(&pThis->m_pOleAdviseHolder);
+        if (hr < 0) return hr;
+    }
+    return pThis->m_pOleAdviseHolder->Advise(pAdvSink, pdwConnection);
 }
 
+// XOleCache::Cache — retail mfc140u 0x1dee10 (this = +0x290; no state switch):
+//     if (!m_pDefIOleCache) m_pDefIOleCache = QueryDefHandler(IID_IOleCache);
+//     return m_pDefIOleCache->Cache(pformatetc, advf, pdwConnection);   // slot 3
 // Symbol: ?Cache@XOleCache@COleControl@@UEAAJPEAUtagFORMATETC@@KPEAK@Z
-extern "C" long MS_ABI impl__Cache_XOleCache_COleControl__UEAAJPEAUtagFORMATETC__KPEAK_Z(void* /*struct*/* p0, unsigned long p1, unsigned long* p2) {
-    return 0;
+extern "C" long MS_ABI impl__Cache_XOleCache_COleControl__UEAAJPEAUtagFORMATETC__KPEAK_Z(
+    void* pItf, FORMATETC* pformatetc, unsigned long advf, unsigned long* pdwConnection)
+{
+    void* pCache = W4_DefOleCache(CtlFromIface(pItf, offsetof(COleControl, m_xOleCache)));
+    return ComSlot<long (STDMETHODCALLTYPE*)(void*, FORMATETC*, DWORD, DWORD*)>(pCache, 3)(
+        pCache, pformatetc, advf, pdwConnection);
 }
 
+// XOleObject::Close — retail mfc140u 0x1e7010:
+//     <virtual 0x328>(dwSaveOption);  return S_OK;        // OnClose
 // Symbol: ?Close@XOleObject@COleControl@@UEAAJK@Z
-extern "C" long MS_ABI impl__Close_XOleObject_COleControl__UEAAJK_Z(unsigned long p0) {
-    return 0;
+extern "C" long MS_ABI impl__Close_XOleObject_COleControl__UEAAJK_Z(void* pItf, unsigned long dwSaveOption)
+{
+    COleControl* pThis = CtlFromIface(pItf, offsetof(COleControl, m_xOleObject));
+    CtlModuleScope state(pThis);
+    CtlVirt<void (MS_ABI*)(COleControl*, unsigned long)>(pThis, 0x328)(pThis, dwSaveOption);
+    return S_OK;
 }
 
+// mfc140u RVA 0xf4d0 (ICF-folded `mov eax,0x80004001 ; ret`): E_NOTIMPL.
 // Symbol: ?ContextSensitiveHelp@XOleInPlaceActiveObject@COleControl@@UEAAJH@Z
-extern "C" long MS_ABI impl__ContextSensitiveHelp_XOleInPlaceActiveObject_COleControl__UEAAJH_Z(int p0) {
-    return 0;
+extern "C" long MS_ABI impl__ContextSensitiveHelp_XOleInPlaceActiveObject_COleControl__UEAAJH_Z(void* /*pItf*/)
+{
+    return static_cast<long>(0x80004001L);  // E_NOTIMPL
 }
 
+// mfc140u RVA 0xf4d0 (ICF-folded `mov eax,0x80004001 ; ret`): E_NOTIMPL.
 // Symbol: ?ContextSensitiveHelp@XOleInPlaceObject@COleControl@@UEAAJH@Z
-extern "C" long MS_ABI impl__ContextSensitiveHelp_XOleInPlaceObject_COleControl__UEAAJH_Z(int p0) {
-    return 0;
+extern "C" long MS_ABI impl__ContextSensitiveHelp_XOleInPlaceObject_COleControl__UEAAJH_Z(void* /*pItf*/)
+{
+    return static_cast<long>(0x80004001L);  // E_NOTIMPL
 }
 
+// XDataObject::DAdvise — retail mfc140u 0x1e2f70 (this = +0x278, no state switch):
+//     *pdwConnection = 0;
+//     if (!m_pDataAdviseHolder && CreateDataAdviseHolder(&m_pDataAdviseHolder) != S_OK)
+//         return E_OUTOFMEMORY;
+//     return m_pDataAdviseHolder->Advise(this_itf, pFormatetc, advf, pAdvSink, pdwConnection);
 // Symbol: ?DAdvise@XDataObject@COleControl@@UEAAJPEAUtagFORMATETC@@KPEAUIAdviseSink@@PEAK@Z
-extern "C" long MS_ABI impl__DAdvise_XDataObject_COleControl__UEAAJPEAUtagFORMATETC__KPEAUIAdviseSink__PEAK_Z(void* /*struct*/* p0, unsigned long p1, void* /*struct*/* p2, unsigned long* p3) {
-    return 0;
+extern "C" long MS_ABI impl__DAdvise_XDataObject_COleControl__UEAAJPEAUtagFORMATETC__KPEAUIAdviseSink__PEAK_Z(
+    void* pItf, FORMATETC* pFormatetc, unsigned long advf, IAdviseSink* pAdvSink,
+    unsigned long* pdwConnection)
+{
+    COleControl* pThis = CtlFromIface(pItf, offsetof(COleControl, m_xDataObject));
+    *pdwConnection = 0;
+    if (pThis->m_pDataAdviseHolder == nullptr &&
+        ::CreateDataAdviseHolder(&pThis->m_pDataAdviseHolder) != S_OK)
+        return E_OUTOFMEMORY;
+    return pThis->m_pDataAdviseHolder->Advise(static_cast<IDataObject*>(pItf), pFormatetc,
+                                              advf, pAdvSink, pdwConnection);
 }
 
+// XDataObject::DUnadvise — retail mfc140u 0x1e2ff0:
+//     return m_pDataAdviseHolder ? m_pDataAdviseHolder->Unadvise(dw) : E_FAIL;
 // Symbol: ?DUnadvise@XDataObject@COleControl@@UEAAJK@Z
-extern "C" long MS_ABI impl__DUnadvise_XDataObject_COleControl__UEAAJK_Z(unsigned long p0) {
-    return 0;
+extern "C" long MS_ABI impl__DUnadvise_XDataObject_COleControl__UEAAJK_Z(void* pItf, unsigned long dwConnection)
+{
+    COleControl* pThis = CtlFromIface(pItf, offsetof(COleControl, m_xDataObject));
+    if (pThis->m_pDataAdviseHolder == nullptr) return E_FAIL;
+    return pThis->m_pDataAdviseHolder->Unadvise(dwConnection);
 }
 
+// XOleObject::DoVerb — retail mfc140u 0x1e70f0:
+//     if (<virtual 0x430>(iVerb, lpmsg, hwndParent, lprcPosRect)) return S_OK;  // OnDoVerb
+//     switch (iVerb) {
+//     case OLEIVERB_PROPERTIES (-7):
+//         return <virtual 0x440>(lpmsg, hwndParent, lprcPosRect) ? S_OK : E_FAIL; // OnProperties
+//     case OLEIVERB_INPLACEACTIVATE (-5): case OLEIVERB_UIACTIVATE (-4):
+//         if (m_bOpen) return OLE_E_NOT_INPLACEACTIVE;
+//         /* fall through */
+//     case OLEIVERB_PRIMARY (0):
+//         if (lprcPosRect) CopyRect(&m_rcPos, lprcPosRect); else memset(&m_rcPos, 0, 16);
+//         return <virtual 0x508>(iVerb != OLEIVERB_INPLACEACTIVATE, lpmsg);   // OnActivateInPlace
+//     case OLEIVERB_HIDE (-3):
+//         m_xOleInPlaceObject.UIDeactivate();  return <virtual 0x500>();      // OnHide
+//     case OLEIVERB_OPEN (-2):  return <virtual 0x4e0>(FALSE, lpmsg);         // OnOpen
+//     case OLEIVERB_SHOW (-1):  return <virtual 0x4e0>(-1, lpmsg);
+//     default:
+//         if (iVerb < 0) return E_NOTIMPL;
+//         hr = this_itf->DoVerb(OLEIVERB_PRIMARY, <same arguments>);
+//         return SUCCEEDED(hr) ? OLEOBJ_S_INVALIDVERB : hr;
+//     }
 // Symbol: ?DoVerb@XOleObject@COleControl@@UEAAJJPEAUtagMSG@@PEAUIOleClientSite@@JPEAUHWND__@@PEBUtagRECT@@@Z
-extern "C" long MS_ABI impl__DoVerb_XOleObject_COleControl__UEAAJJPEAUtagMSG__PEAUIOleClientSite__JPEAUHWND____PEBUtagRECT___Z(long p0, void* /*struct*/* p1, void* /*struct*/* p2, long p3, void* /*struct*/* p4, const void* /*struct*/* p5) {
-    return 0;
+extern "C" long MS_ABI impl__DoVerb_XOleObject_COleControl__UEAAJJPEAUtagMSG__PEAUIOleClientSite__JPEAUHWND____PEBUtagRECT___Z(
+    void* pItf, long iVerb, MSG* lpmsg, IOleClientSite* pActiveSite, long lindex,
+    HWND hwndParent, const RECT* lprcPosRect)
+{
+    COleControl* pThis = CtlFromIface(pItf, offsetof(COleControl, m_xOleObject));
+    CtlModuleScope state(pThis);
+    if (CtlVirt<int (MS_ABI*)(COleControl*, long, MSG*, HWND, const RECT*)>(pThis, 0x430)(
+            pThis, iVerb, lpmsg, hwndParent, lprcPosRect))
+        return S_OK;
+    using OpenFn = long (MS_ABI*)(COleControl*, int, MSG*);
+    switch (iVerb) {
+    case -7: {
+        const int b = CtlVirt<int (MS_ABI*)(COleControl*, MSG*, HWND, const RECT*)>(pThis, 0x440)(
+            pThis, lpmsg, hwndParent, lprcPosRect);
+        return b ? S_OK : E_FAIL;
+    }
+    case -5:
+    case -4:
+        if (pThis->m_bOpen) return static_cast<long>(0x80040010L);  // OLE_E_NOT_INPLACEACTIVE
+        // fall through
+    case 0: {
+        RECT* pPos = reinterpret_cast<RECT*>(&pThis->m_rcPos);
+        if (lprcPosRect != nullptr) ::CopyRect(pPos, lprcPosRect);
+        else std::memset(pPos, 0, sizeof(RECT));
+        return CtlVirt<OpenFn>(pThis, 0x508)(pThis, iVerb != -5, lpmsg);
+    }
+    case -3: {
+        void* pInPlace = &pThis->m_xOleInPlaceObject;
+        ComSlot<long (STDMETHODCALLTYPE*)(void*)>(pInPlace, 6)(pInPlace);
+        return CtlVirt<long (MS_ABI*)(COleControl*)>(pThis, 0x500)(pThis);
+    }
+    case -2:
+        return CtlVirt<OpenFn>(pThis, 0x4e0)(pThis, 0, lpmsg);
+    case -1:
+        return CtlVirt<OpenFn>(pThis, 0x4e0)(pThis, -1, lpmsg);
+    default:
+        break;
+    }
+    if (iVerb < 0) return static_cast<long>(0x80004001L);  // E_NOTIMPL
+    const long hr = ComSlot<long (STDMETHODCALLTYPE*)(void*, LONG, MSG*, IOleClientSite*, LONG,
+                                                      HWND, const RECT*)>(pItf, 11)(
+        pItf, 0, lpmsg, pActiveSite, lindex, hwndParent, lprcPosRect);
+    return hr >= 0 ? static_cast<long>(0x00040180L) : hr;  // OLEOBJ_S_INVALIDVERB
 }
 
+// XViewObject::Draw — retail mfc140u 0x1f5e40 (this = +0x270):
+//     CRect rc(0,0,0,0);
+//     if (!lprcBounds) { if (!m_bInPlaceSiteWndless) return E_INVALIDARG; rc = m_rcPos; }
+//     else SetRect(&rc, *lprcBounds);
+//     if (pvAspect && (<virtual 0x478>() & canOptimizeDraw /*0x20*/))
+//         m_bOptimizedDraw = ((DVASPECTINFO*)pvAspect)->dwFlags & DVASPECTINFOFLAG_CANOPTIMIZE;
+//     AfxLockTempMaps();                       // inlined ++AfxGetModuleThreadState()->+0x20
+//     if (dwDrawAspect != DVASPECT_CONTENT) {
+//         if (!m_pDefIViewObject) m_pDefIViewObject = QueryDefHandler(IID_IViewObject);
+//         if (m_pDefIViewObject) hr = m_pDefIViewObject->Draw(<all arguments>);
+//     } else {
+//         if (!hdcDraw) AfxThrowInvalidArgException();
+//         if (GetDeviceCaps(hdcDraw, TECHNOLOGY) == DT_METAFILE) {
+//             HDC hAttrib = hicTargetDev ? hicTargetDev : _AfxOleCreateDC(ptd);  // u 0x260690
+//             CMetaFileDC dc; dc.Attach(hdcDraw); dc.SetAttribDC(hAttrib);
+//             DrawMetafile(&dc, rc);
+//             dc.SetAttribDC(NULL) (inlined); dc.Detach();
+//             if (!hicTargetDev) DeleteDC(hAttrib);
+//         } else DrawContent(CDC::FromHandle(hdcDraw), rc);
+//     }
+//     AfxUnlockTempMaps(TRUE); m_bOptimizedDraw = FALSE; return hr;
 // Symbol: ?Draw@XViewObject@COleControl@@UEAAJKJPEAXPEAUtagDVTARGETDEVICE@@PEAUHDC__@@2PEBU_RECTL@@3P6AH_K@Z4@Z
-extern "C" long MS_ABI impl__Draw_XViewObject_COleControl__UEAAJKJPEAXPEAUtagDVTARGETDEVICE__PEAUHDC____2PEBU_RECTL__3P6AH_K_Z4_Z(unsigned long p0, long p1, void* p2, void* /*struct*/* p3, void* /*struct*/* p4, void* p5, const void* /*struct*/* p6, void* /*struct*/* p7, void* /*fnptr*/ p8, const void* /*struct*/* p9) {
-    return 0;
+extern "C" long MS_ABI impl__Draw_XViewObject_COleControl__UEAAJKJPEAXPEAUtagDVTARGETDEVICE__PEAUHDC____2PEBU_RECTL__3P6AH_K_Z4_Z(
+    void* pItf, unsigned long dwDrawAspect, long lindex, void* pvAspect, DVTARGETDEVICE* ptd,
+    HDC hicTargetDev, HDC hdcDraw, const RECTL* lprcBounds, const RECTL* lprcWBounds,
+    BOOL (STDMETHODCALLTYPE* pfnContinue)(ULONG_PTR), ULONG_PTR dwContinue)
+{
+    COleControl* pThis = CtlFromIface(pItf, offsetof(COleControl, m_xViewObject));
+    CtlModuleScope state(pThis);
+    CRect rc(0, 0, 0, 0);
+    if (lprcBounds == nullptr) {
+        if (!pThis->m_bInPlaceSiteWndless) return E_INVALIDARG;
+        ::CopyRect(reinterpret_cast<RECT*>(&rc), reinterpret_cast<const RECT*>(&pThis->m_rcPos));
+    } else {
+        ::SetRect(reinterpret_cast<RECT*>(&rc), lprcBounds->left, lprcBounds->top, lprcBounds->right, lprcBounds->bottom);
+    }
+    long hr = S_OK;
+    if (pvAspect != nullptr &&
+        (CtlVirt<unsigned long (MS_ABI*)(COleControl*)>(pThis, 0x478)(pThis) & 0x20))
+        pThis->m_bOptimizedDraw = (static_cast<const DVASPECTINFO*>(pvAspect)->dwFlags & 1);
+    impl__AfxLockTempMaps__YAXXZ();
+    if (dwDrawAspect != DVASPECT_CONTENT) {
+        if (pThis->m_pDefIViewObject == nullptr)
+            pThis->m_pDefIViewObject =
+                impl__QueryDefHandler_COleControl__IEAAPEAXAEBU_GUID___Z(pThis, IID_IViewObject);
+        if (void* pView = pThis->m_pDefIViewObject) {
+            hr = ComSlot<long (STDMETHODCALLTYPE*)(void*, DWORD, LONG, void*, DVTARGETDEVICE*,
+                                                   HDC, HDC, const RECTL*, const RECTL*,
+                                                   BOOL (STDMETHODCALLTYPE*)(ULONG_PTR),
+                                                   ULONG_PTR)>(pView, 3)(
+                pView, dwDrawAspect, lindex, pvAspect, ptd, hicTargetDev, hdcDraw,
+                lprcBounds, lprcWBounds, pfnContinue, dwContinue);
+        }
+    } else {
+        if (hdcDraw == nullptr) impl__AfxThrowInvalidArgException__YAXXZ();
+        if (::GetDeviceCaps(hdcDraw, TECHNOLOGY) == DT_METAFILE) {
+            HDC hAttrib = hicTargetDev != nullptr ? hicTargetDev : W4_OleCreateDC(ptd);
+            CMetaFileDC dc;
+            impl__Attach_CDC__QEAAHPEAUHDC_____Z(&dc, hdcDraw);
+            impl__SetAttribDC_CMetaFileDC__UEAAXPEAUHDC_____Z(&dc, hAttrib);
+            impl__DrawMetafile_COleControl__IEAAXPEAVCDC__AEAVCRect___Z(pThis, &dc, rc);
+            impl__SetAttribDC_CMetaFileDC__UEAAXPEAUHDC_____Z(&dc, nullptr);
+            impl__Detach_CDC__QEAAPEAUHDC____XZ(&dc);
+            if (hicTargetDev == nullptr) ::DeleteDC(hAttrib);
+        } else {
+            impl__DrawContent_COleControl__IEAAXPEAVCDC__AEAVCRect___Z(
+                pThis, impl__FromHandle_CDC__SAPEAV1_PEAUHDC_____Z(hdcDraw), rc);
+        }
+    }
+    impl__AfxUnlockTempMaps__YAHH_Z(TRUE);
+    pThis->m_bOptimizedDraw = 0;
+    return hr;
 }
 
 // Symbol: ?EnableModeless@XOleInPlaceActiveObject@COleControl@@UEAAJH@Z
@@ -4813,54 +5191,137 @@ extern "C" long MS_ABI impl__EnableModeless_XOleInPlaceActiveObject_COleControl_
     return 0;
 }
 
+// XOleObject::EnumAdvise — retail mfc140u 0x1e7760:
+//     return m_pOleAdviseHolder ? m_pOleAdviseHolder->EnumAdvise(ppenum) : E_FAIL;
 // Symbol: ?EnumAdvise@XOleObject@COleControl@@UEAAJPEAPEAUIEnumSTATDATA@@@Z
-extern "C" long MS_ABI impl__EnumAdvise_XOleObject_COleControl__UEAAJPEAPEAUIEnumSTATDATA___Z(void* /*struct*/** p0) {
-    return 0;
+extern "C" long MS_ABI impl__EnumAdvise_XOleObject_COleControl__UEAAJPEAPEAUIEnumSTATDATA___Z(
+    void* pItf, IEnumSTATDATA** ppenumAdvise)
+{
+    COleControl* pThis = CtlFromIface(pItf, offsetof(COleControl, m_xOleObject));
+    if (pThis->m_pOleAdviseHolder == nullptr) return E_FAIL;
+    return pThis->m_pOleAdviseHolder->EnumAdvise(ppenumAdvise);
 }
 
+// XOleCache::EnumCache — retail mfc140u 0x1deed0: lazy m_pDefIOleCache as in
+// Cache, then tail-calls IOleCache::EnumCache (slot 5).
 // Symbol: ?EnumCache@XOleCache@COleControl@@UEAAJPEAPEAUIEnumSTATDATA@@@Z
-extern "C" long MS_ABI impl__EnumCache_XOleCache_COleControl__UEAAJPEAPEAUIEnumSTATDATA___Z(void* /*struct*/** p0) {
-    return 0;
+extern "C" long MS_ABI impl__EnumCache_XOleCache_COleControl__UEAAJPEAPEAUIEnumSTATDATA___Z(
+    void* pItf, IEnumSTATDATA** ppenum)
+{
+    void* pCache = W4_DefOleCache(CtlFromIface(pItf, offsetof(COleControl, m_xOleCache)));
+    return ComSlot<long (STDMETHODCALLTYPE*)(void*, IEnumSTATDATA**)>(pCache, 5)(pCache, ppenum);
 }
 
+// XDataObject::EnumDAdvise — retail mfc140u 0x1e3010:
+//     *ppenum = NULL;
+//     return m_pDataAdviseHolder ? m_pDataAdviseHolder->EnumAdvise(ppenum) : E_FAIL;
 // Symbol: ?EnumDAdvise@XDataObject@COleControl@@UEAAJPEAPEAUIEnumSTATDATA@@@Z
-extern "C" long MS_ABI impl__EnumDAdvise_XDataObject_COleControl__UEAAJPEAPEAUIEnumSTATDATA___Z(void* /*struct*/** p0) {
-    return 0;
+extern "C" long MS_ABI impl__EnumDAdvise_XDataObject_COleControl__UEAAJPEAPEAUIEnumSTATDATA___Z(
+    void* pItf, IEnumSTATDATA** ppenum)
+{
+    COleControl* pThis = CtlFromIface(pItf, offsetof(COleControl, m_xDataObject));
+    *ppenum = nullptr;
+    if (pThis->m_pDataAdviseHolder == nullptr) return E_FAIL;
+    return pThis->m_pDataAdviseHolder->EnumAdvise(ppenum);
 }
 
+// XDataObject::EnumFormatEtc — retail mfc140u 0x1e2f20:
+//     CControlDataSource* p = GetDataSource(); if (!p) return E_OUTOFMEMORY;
+//     return p->m_xDataObject.EnumFormatEtc(dwDirection, ppenum);   // COleDataSource+0x58
+// STUB: OpenMFC's COleControl::CControlDataSource (include/openmfc/afxole.h) is a
+// 16-byte placeholder, not the retail COleDataSource subclass with an IDataObject
+// at +0x58, so there is no data object to forward to.
 // Symbol: ?EnumFormatEtc@XDataObject@COleControl@@UEAAJKPEAPEAUIEnumFORMATETC@@@Z
-extern "C" long MS_ABI impl__EnumFormatEtc_XDataObject_COleControl__UEAAJKPEAPEAUIEnumFORMATETC___Z(unsigned long p0, void* /*struct*/** p1) {
-    return 0;
+extern "C" long MS_ABI impl__EnumFormatEtc_XDataObject_COleControl__UEAAJKPEAPEAUIEnumFORMATETC___Z(
+    void* /*pItf*/, unsigned long /*dwDirection*/, IEnumFORMATETC** ppenum)
+{
+    if (ppenum != nullptr) *ppenum = nullptr;
+    return static_cast<long>(0x80004001L);  // E_NOTIMPL
 }
 
+// XOleObject::EnumVerbs — retail mfc140u 0x1e7360:
+//     return <virtual 0x428>(ppEnumOleVerb) ? S_OK : OLEOBJ_E_NOVERBS;    // OnEnumVerbs
 // Symbol: ?EnumVerbs@XOleObject@COleControl@@UEAAJPEAPEAUIEnumOLEVERB@@@Z
-extern "C" long MS_ABI impl__EnumVerbs_XOleObject_COleControl__UEAAJPEAPEAUIEnumOLEVERB___Z(void* /*struct*/** p0) {
-    return 0;
+extern "C" long MS_ABI impl__EnumVerbs_XOleObject_COleControl__UEAAJPEAPEAUIEnumOLEVERB___Z(
+    void* pItf, IEnumOLEVERB** ppEnumOleVerb)
+{
+    COleControl* pThis = CtlFromIface(pItf, offsetof(COleControl, m_xOleObject));
+    CtlModuleScope state(pThis);
+    const int b = CtlVirt<int (MS_ABI*)(COleControl*, IEnumOLEVERB**)>(pThis, 0x428)(
+        pThis, ppEnumOleVerb);
+    return b ? S_OK : static_cast<long>(0x80040180L);
 }
 
+// mfc140u RVA 0xf4d0 (ICF-folded `mov eax,0x80004001 ; ret`): E_NOTIMPL.
 // Symbol: ?Freeze@XViewObject@COleControl@@UEAAJKJPEAXPEAK@Z
-extern "C" long MS_ABI impl__Freeze_XViewObject_COleControl__UEAAJKJPEAXPEAK_Z(unsigned long p0, long p1, void* p2, unsigned long* p3) {
-    return 0;
+extern "C" long MS_ABI impl__Freeze_XViewObject_COleControl__UEAAJKJPEAXPEAK_Z(void* /*pItf*/)
+{
+    return static_cast<long>(0x80004001L);  // E_NOTIMPL
 }
 
+// XOleControl::FreezeEvents — retail mfc140u 0x1e19e0 (this = +0x298):
+//     m_cEventsFrozen += bFreeze ? 1 : -1;
+//     if ((m_cEventsFrozen == 1 && bFreeze) || (m_cEventsFrozen == 0 && !bFreeze))
+//         <virtual 0x3b0>(bFreeze);                          // OnFreezeEvents
+//     return S_OK;
 // Symbol: ?FreezeEvents@XOleControl@COleControl@@UEAAJH@Z
-extern "C" long MS_ABI impl__FreezeEvents_XOleControl_COleControl__UEAAJH_Z(int p0) {
-    return 0;
+extern "C" long MS_ABI impl__FreezeEvents_XOleControl_COleControl__UEAAJH_Z(void* pItf, int bFreeze)
+{
+    COleControl* pThis = CtlFromIface(pItf, offsetof(COleControl, m_xOleControl));
+    CtlModuleScope state(pThis);
+    const int n = pThis->m_cEventsFrozen + (bFreeze ? 1 : -1);
+    pThis->m_cEventsFrozen = n;
+    if ((n == 1 && bFreeze) || (n == 0 && !bFreeze))
+        CtlVirt<void (MS_ABI*)(COleControl*, int)>(pThis, 0x3b0)(pThis, bFreeze);
+    return S_OK;
 }
 
+// XPointerInactive::GetActivationPolicy — retail mfc140u 0x1e63b0 (this = +0x2c8):
+//     *pdwPolicy = <virtual 0x480>(); return S_OK;          // GetActivationPolicy
 // Symbol: ?GetActivationPolicy@XPointerInactive@COleControl@@UEAAJPEAK@Z
-extern "C" long MS_ABI impl__GetActivationPolicy_XPointerInactive_COleControl__UEAAJPEAK_Z(unsigned long* p0) {
-    return 0;
+extern "C" long MS_ABI impl__GetActivationPolicy_XPointerInactive_COleControl__UEAAJPEAK_Z(
+    void* pItf, unsigned long* pdwPolicy)
+{
+    COleControl* pThis = CtlFromIface(pItf, offsetof(COleControl, m_xPointerInactive));
+    *pdwPolicy = CtlVirt<unsigned long (MS_ABI*)(COleControl*)>(pThis, 0x480)(pThis);
+    return S_OK;
 }
 
+// XViewObject::GetAdvise — retail mfc140u 0x1f62b0 (no state switch). The
+// advise record at m_pAdviseInfo (+0x1b8) is { DWORD aspects; DWORD advf;
+// IAdviseSink* pSink; }:
+//     if (info && info->pSink) { copy each field to the non-NULL outs; AddRef sink }
+//     else zero the non-NULL outs;
+//     return S_OK;
 // Symbol: ?GetAdvise@XViewObject@COleControl@@UEAAJPEAK0PEAPEAUIAdviseSink@@@Z
-extern "C" long MS_ABI impl__GetAdvise_XViewObject_COleControl__UEAAJPEAK0PEAPEAUIAdviseSink___Z(unsigned long* p0, unsigned long* p1, void* /*struct*/** p2) {
-    return 0;
+extern "C" long MS_ABI impl__GetAdvise_XViewObject_COleControl__UEAAJPEAK0PEAPEAUIAdviseSink___Z(
+    void* pItf, unsigned long* pAspects, unsigned long* pAdvf, IAdviseSink** ppAdvSink)
+{
+    COleControl* pThis = CtlFromIface(pItf, offsetof(COleControl, m_xViewObject));
+    W4_AdviseInfo* pInfo = static_cast<W4_AdviseInfo*>(pThis->m_pAdviseInfo);
+    if (pInfo != nullptr && pInfo->m_pAdvSink != nullptr) {
+        if (pAspects) *pAspects = pInfo->m_dwAspects;
+        if (pAdvf) *pAdvf = pInfo->m_dwAdvf;
+        if (ppAdvSink) {
+            *ppAdvSink = pInfo->m_pAdvSink;
+            if (*ppAdvSink) (*ppAdvSink)->AddRef();
+        }
+    } else {
+        if (pAspects) *pAspects = 0;
+        if (pAdvf) *pAdvf = 0;
+        if (ppAdvSink) *ppAdvSink = nullptr;
+    }
+    return S_OK;
 }
 
+// XDataObject::GetCanonicalFormatEtc — retail mfc140u 0x1e2e70: forwards to
+// GetDataSource()->m_xDataObject.GetCanonicalFormatEtc (E_OUTOFMEMORY if none).
+// STUB: same missing COleDataSource-derived CControlDataSource as EnumFormatEtc.
 // Symbol: ?GetCanonicalFormatEtc@XDataObject@COleControl@@UEAAJPEAUtagFORMATETC@@0@Z
-extern "C" long MS_ABI impl__GetCanonicalFormatEtc_XDataObject_COleControl__UEAAJPEAUtagFORMATETC__0_Z(void* /*struct*/* p0, void* /*struct*/* p1) {
-    return 0;
+extern "C" long MS_ABI impl__GetCanonicalFormatEtc_XDataObject_COleControl__UEAAJPEAUtagFORMATETC__0_Z(
+    void* /*pItf*/, FORMATETC* /*pIn*/, FORMATETC* /*pOut*/)
+{
+    return static_cast<long>(0x80004001L);  // E_NOTIMPL
 }
 
 // Symbol: ?GetClassID@XPersistMemory@COleControl@@UEAAJPEAU_GUID@@@Z
@@ -4883,144 +5344,446 @@ extern "C" long MS_ABI impl__GetClassID_XPersistStreamInit_COleControl__UEAAJPEA
     return 0;
 }
 
+// XProvideClassInfo::GetClassInfo — retail mfc140u 0x1df0f0 (this = +0x2a0):
+//     CLSID clsid; <virtual 0x300>(&clsid);           // COleControl::GetClassID
+//     return GetTypeInfoOfGuid(GetUserDefaultLCID(), clsid, ppTypeInfo);
 // Symbol: ?GetClassInfoW@XProvideClassInfo@COleControl@@UEAAJPEAPEAUITypeInfo@@@Z
-extern "C" long MS_ABI impl__GetClassInfoW_XProvideClassInfo_COleControl__UEAAJPEAPEAUITypeInfo___Z(void* /*struct*/** p0) {
-    return 0;
+extern "C" long MS_ABI impl__GetClassInfoW_XProvideClassInfo_COleControl__UEAAJPEAPEAUITypeInfo___Z(
+    void* pItf, ITypeInfo** ppTypeInfo)
+{
+    COleControl* pThis = CtlFromIface(pItf, offsetof(COleControl, m_xProvideClassInfo));
+    CtlModuleScope state(pThis);
+    CLSID clsid;
+    CtlVirt<long (MS_ABI*)(COleControl*, CLSID*)>(pThis, 0x300)(pThis, &clsid);
+    return impl__GetTypeInfoOfGuid_CCmdTarget__QEAAJKAEBU_GUID__PEAPEAUITypeInfo___Z(
+        pThis, ::GetUserDefaultLCID(), &clsid, reinterpret_cast<void**>(ppTypeInfo));
 }
 
+// XOleObject::GetClientSite — retail mfc140u 0x1e6fd0:
+//     *ppClientSite = m_pClientSite; if (it) it->AddRef();
+//     return it ? S_OK : E_FAIL;
 // Symbol: ?GetClientSite@XOleObject@COleControl@@UEAAJPEAPEAUIOleClientSite@@@Z
-extern "C" long MS_ABI impl__GetClientSite_XOleObject_COleControl__UEAAJPEAPEAUIOleClientSite___Z(void* /*struct*/** p0) {
-    return 0;
+extern "C" long MS_ABI impl__GetClientSite_XOleObject_COleControl__UEAAJPEAPEAUIOleClientSite___Z(
+    void* pItf, IOleClientSite** ppClientSite)
+{
+    COleControl* pThis = CtlFromIface(pItf, offsetof(COleControl, m_xOleObject));
+    IOleClientSite* p = pThis->m_pClientSite;
+    *ppClientSite = p;
+    if (p != nullptr) p->AddRef();
+    return p != nullptr ? S_OK : E_FAIL;
 }
 
+// mfc140u RVA 0xf4d0 (ICF-folded `mov eax,0x80004001 ; ret`): E_NOTIMPL.
 // Symbol: ?GetClipboardData@XOleObject@COleControl@@UEAAJKPEAPEAUIDataObject@@@Z
-extern "C" long MS_ABI impl__GetClipboardData_XOleObject_COleControl__UEAAJKPEAPEAUIDataObject___Z(unsigned long p0, void* /*struct*/** p1) {
-    return 0;
+extern "C" long MS_ABI impl__GetClipboardData_XOleObject_COleControl__UEAAJKPEAPEAUIDataObject___Z(void* /*pItf*/)
+{
+    return static_cast<long>(0x80004001L);  // E_NOTIMPL
 }
 
+// XViewObject::GetColorSet — retail mfc140u 0x1f6160:
+//     if (dwDrawAspect == DVASPECT_CONTENT && lindex == -1 &&
+//         <virtual 0x3d0>(ptd, hicTargetDev, ppColorSet)) return S_OK;   // OnGetColorSet
+//     return E_FAIL;
 // Symbol: ?GetColorSet@XViewObject@COleControl@@UEAAJKJPEAXPEAUtagDVTARGETDEVICE@@PEAUHDC__@@PEAPEAUtagLOGPALETTE@@@Z
-extern "C" long MS_ABI impl__GetColorSet_XViewObject_COleControl__UEAAJKJPEAXPEAUtagDVTARGETDEVICE__PEAUHDC____PEAPEAUtagLOGPALETTE___Z(unsigned long p0, long p1, void* p2, void* /*struct*/* p3, void* /*struct*/* p4, void* /*struct*/** p5) {
-    return 0;
+extern "C" long MS_ABI impl__GetColorSet_XViewObject_COleControl__UEAAJKJPEAXPEAUtagDVTARGETDEVICE__PEAUHDC____PEAPEAUtagLOGPALETTE___Z(
+    void* pItf, unsigned long dwDrawAspect, long lindex, void* /*pvAspect*/,
+    DVTARGETDEVICE* ptd, HDC hicTargetDev, LOGPALETTE** ppColorSet)
+{
+    COleControl* pThis = CtlFromIface(pItf, offsetof(COleControl, m_xViewObject));
+    CtlModuleScope state(pThis);
+    long hr = E_FAIL;
+    if (dwDrawAspect == DVASPECT_CONTENT && lindex == -1 &&
+        CtlVirt<int (MS_ABI*)(COleControl*, DVTARGETDEVICE*, HDC, LOGPALETTE**)>(pThis, 0x3d0)(
+            pThis, ptd, hicTargetDev, ppColorSet))
+        hr = S_OK;
+    return hr;
 }
 
+// XQuickActivate::GetContentExtent — retail mfc140u 0x1f39c0: adjusts `this`
+// to the sibling XOleObject (+0x268) and tail-calls
+// IOleObject::GetExtent(DVASPECT_CONTENT, pSizel) (vtable slot 18).
 // Symbol: ?GetContentExtent@XQuickActivate@COleControl@@UEAAJPEAUtagSIZE@@@Z
-extern "C" long MS_ABI impl__GetContentExtent_XQuickActivate_COleControl__UEAAJPEAUtagSIZE___Z(void* /*struct*/* p0) {
-    return 0;
+extern "C" long MS_ABI impl__GetContentExtent_XQuickActivate_COleControl__UEAAJPEAUtagSIZE___Z(
+    void* pItf, SIZE* pSizel)
+{
+    void* pOleObj = static_cast<char*>(pItf) - 0x58;
+    return ComSlot<long (STDMETHODCALLTYPE*)(void*, DWORD, SIZE*)>(pOleObj, 18)(
+        pOleObj, DVASPECT_CONTENT, pSizel);
 }
 
+// XOleControl::GetControlInfo — retail mfc140u 0x1e1890:
+//     <virtual 0x398>(pCI); return S_OK;                    // OnGetControlInfo
 // Symbol: ?GetControlInfo@XOleControl@COleControl@@UEAAJPEAUtagCONTROLINFO@@@Z
-extern "C" long MS_ABI impl__GetControlInfo_XOleControl_COleControl__UEAAJPEAUtagCONTROLINFO___Z(void* /*struct*/* p0) {
-    return 0;
+extern "C" long MS_ABI impl__GetControlInfo_XOleControl_COleControl__UEAAJPEAUtagCONTROLINFO___Z(
+    void* pItf, CONTROLINFO* pCI)
+{
+    COleControl* pThis = CtlFromIface(pItf, offsetof(COleControl, m_xOleControl));
+    CtlModuleScope state(pThis);
+    CtlVirt<void (MS_ABI*)(COleControl*, CONTROLINFO*)>(pThis, 0x398)(pThis, pCI);
+    return S_OK;
 }
 
+// XDataObject::GetData — retail mfc140u 0x1e2d90: forwards to
+// GetDataSource()->m_xDataObject.GetData (E_OUTOFMEMORY if none).
+// STUB: same missing COleDataSource-derived CControlDataSource as EnumFormatEtc.
 // Symbol: ?GetData@XDataObject@COleControl@@UEAAJPEAUtagFORMATETC@@PEAUtagSTGMEDIUM@@@Z
-extern "C" long MS_ABI impl__GetData_XDataObject_COleControl__UEAAJPEAUtagFORMATETC__PEAUtagSTGMEDIUM___Z(void* /*struct*/* p0, void* /*struct*/* p1) {
-    return 0;
+extern "C" long MS_ABI impl__GetData_XDataObject_COleControl__UEAAJPEAUtagFORMATETC__PEAUtagSTGMEDIUM___Z(
+    void* /*pItf*/, FORMATETC* /*pFormatetc*/, STGMEDIUM* /*pmedium*/)
+{
+    return static_cast<long>(0x80004001L);  // E_NOTIMPL
 }
 
+// XDataObject::GetDataHere — retail mfc140u 0x1e2de0: forwards to
+// GetDataSource()->m_xDataObject.GetDataHere (E_OUTOFMEMORY if none).
+// STUB: same missing COleDataSource-derived CControlDataSource as EnumFormatEtc.
 // Symbol: ?GetDataHere@XDataObject@COleControl@@UEAAJPEAUtagFORMATETC@@PEAUtagSTGMEDIUM@@@Z
-extern "C" long MS_ABI impl__GetDataHere_XDataObject_COleControl__UEAAJPEAUtagFORMATETC__PEAUtagSTGMEDIUM___Z(void* /*struct*/* p0, void* /*struct*/* p1) {
-    return 0;
+extern "C" long MS_ABI impl__GetDataHere_XDataObject_COleControl__UEAAJPEAUtagFORMATETC__PEAUtagSTGMEDIUM___Z(
+    void* /*pItf*/, FORMATETC* /*pFormatetc*/, STGMEDIUM* /*pmedium*/)
+{
+    return static_cast<long>(0x80004001L);  // E_NOTIMPL
 }
 
+// XPerPropertyBrowsing::GetDisplayString — retail mfc140u 0x1eed30 (this = +0x2b0):
+//     CString str; BOOL b = <virtual 0x448>(dispid, str);   // OnGetDisplayString
+//     if (pBstr) *pBstr = b ? SysAllocStringLen(str, len) /*throws on NULL*/ : NULL;
+//     return b ? S_OK : S_FALSE;
 // Symbol: ?GetDisplayString@XPerPropertyBrowsing@COleControl@@UEAAJJPEAPEA_W@Z
-extern "C" long MS_ABI impl__GetDisplayString_XPerPropertyBrowsing_COleControl__UEAAJJPEAPEA_W_Z(long p0, wchar_t** p1) {
-    return 0;
+extern "C" long MS_ABI impl__GetDisplayString_XPerPropertyBrowsing_COleControl__UEAAJJPEAPEA_W_Z(
+    void* pItf, long dispid, wchar_t** pBstr)
+{
+    COleControl* pThis = CtlFromIface(pItf, offsetof(COleControl, m_xPerPropertyBrowsing));
+    CtlModuleScope state(pThis);
+    CString str;
+    const int bResult =
+        CtlVirt<int (MS_ABI*)(COleControl*, long, CString&)>(pThis, 0x448)(pThis, dispid, str);
+    if (pBstr != nullptr) {
+        BSTR bstr = nullptr;
+        if (bResult) {
+            bstr = ::SysAllocStringLen(str.GetString(), static_cast<UINT>(str.GetLength()));
+            if (bstr == nullptr) impl__AfxThrowMemoryException__YAXXZ();
+        }
+        *pBstr = bstr;
+    }
+    return bResult ? S_OK : S_FALSE;
 }
 
+// XOleInPlaceObject::GetDropTarget — retail mfc140u 0x1e6530 (this = +0x280):
+//     *ppDropTarget = <virtual 0x4a0>();               // COleControl::GetDropTarget
+//     return *ppDropTarget ? S_OK : E_NOTIMPL;
 // Symbol: ?GetDropTarget@XOleInPlaceObject@COleControl@@UEAAJPEAPEAUIDropTarget@@@Z
-extern "C" long MS_ABI impl__GetDropTarget_XOleInPlaceObject_COleControl__UEAAJPEAPEAUIDropTarget___Z(void* /*struct*/** p0) {
-    return 0;
+extern "C" long MS_ABI impl__GetDropTarget_XOleInPlaceObject_COleControl__UEAAJPEAPEAUIDropTarget___Z(
+    void* pItf, IDropTarget** ppDropTarget)
+{
+    COleControl* pThis = CtlFromIface(pItf, offsetof(COleControl, m_xOleInPlaceObject));
+    IDropTarget* p = CtlVirt<IDropTarget* (MS_ABI*)(COleControl*)>(pThis, 0x4a0)(pThis);
+    *ppDropTarget = p;
+    return p != nullptr ? S_OK : static_cast<long>(0x80004001L);
 }
 
+// XOleObject::GetExtent — retail mfc140u 0x1e76a0 (no state switch):
+//     if (!(dwDrawAspect & DVASPECT_CONTENT)) return E_NOTIMPL;
+//     if (!lpsizel) AfxThrowInvalidArgException();
+//     lpsizel->cx = m_cxExtent; lpsizel->cy = m_cyExtent; return S_OK;
 // Symbol: ?GetExtent@XOleObject@COleControl@@UEAAJKPEAUtagSIZE@@@Z
-extern "C" long MS_ABI impl__GetExtent_XOleObject_COleControl__UEAAJKPEAUtagSIZE___Z(unsigned long p0, void* /*struct*/* p1) {
-    return 0;
+extern "C" long MS_ABI impl__GetExtent_XOleObject_COleControl__UEAAJKPEAUtagSIZE___Z(
+    void* pItf, unsigned long dwDrawAspect, SIZE* lpsizel)
+{
+    COleControl* pThis = CtlFromIface(pItf, offsetof(COleControl, m_xOleObject));
+    if (!(dwDrawAspect & DVASPECT_CONTENT)) return static_cast<long>(0x80004001L);
+    if (lpsizel == nullptr) impl__AfxThrowInvalidArgException__YAXXZ();
+    lpsizel->cx = pThis->m_cxExtent;
+    lpsizel->cy = pThis->m_cyExtent;
+    return S_OK;
 }
 
+// XViewObject::GetExtent (IViewObject2) — retail mfc140u 0x1f6320:
+//     return <virtual 0x3d8>(dwDrawAspect, lindex, ptd, lpsizel) ? S_OK : E_FAIL;
 // Symbol: ?GetExtent@XViewObject@COleControl@@UEAAJKJPEAUtagDVTARGETDEVICE@@PEAUtagSIZE@@@Z
-extern "C" long MS_ABI impl__GetExtent_XViewObject_COleControl__UEAAJKJPEAUtagDVTARGETDEVICE__PEAUtagSIZE___Z(unsigned long p0, long p1, void* /*struct*/* p2, void* /*struct*/* p3) {
-    return 0;
+extern "C" long MS_ABI impl__GetExtent_XViewObject_COleControl__UEAAJKJPEAUtagDVTARGETDEVICE__PEAUtagSIZE___Z(
+    void* pItf, unsigned long dwDrawAspect, long lindex, DVTARGETDEVICE* ptd, SIZE* lpsizel)
+{
+    COleControl* pThis = CtlFromIface(pItf, offsetof(COleControl, m_xViewObject));
+    const int b = CtlVirt<int (MS_ABI*)(COleControl*, unsigned long, long, DVTARGETDEVICE*, SIZE*)>(
+        pThis, 0x3d8)(pThis, dwDrawAspect, lindex, ptd, lpsizel);
+    return b ? S_OK : E_FAIL;
 }
 
+// XProvideClassInfo::GetGUID — retail mfc140u 0x1df180 (no module-state switch):
+//     if (dwGuidKind == GUIDKIND_DEFAULT_SOURCE_DISP_IID) { *pGUID = *m_piidEvents; return S_OK; }
+//     *pGUID = GUID_NULL; return E_INVALIDARG;
 // Symbol: ?GetGUID@XProvideClassInfo@COleControl@@UEAAJKPEAU_GUID@@@Z
-extern "C" long MS_ABI impl__GetGUID_XProvideClassInfo_COleControl__UEAAJKPEAU_GUID___Z(unsigned long p0, void* /*struct*/* p1) {
-    return 0;
+extern "C" long MS_ABI impl__GetGUID_XProvideClassInfo_COleControl__UEAAJKPEAU_GUID___Z(
+    void* pItf, unsigned long dwGuidKind, GUID* pGUID)
+{
+    COleControl* pThis = CtlFromIface(pItf, offsetof(COleControl, m_xProvideClassInfo));
+    if (dwGuidKind == 1) {
+        *pGUID = *pThis->m_piidEvents;
+        return S_OK;
+    }
+    *pGUID = GUID_NULL;
+    return E_INVALIDARG;
 }
 
+// XEventConnPt::GetIID — retail mfc140u 0x1df210.  `this` is the CConnectionPoint
+// at +0x2d0; retail reads m_piidEvents at this-0x1e0 (= +0xf0):
+//     return m_piidEvents ? *m_piidEvents : GUID_NULL;
 // Symbol: ?GetIID@XEventConnPt@COleControl@@UEAAAEBU_GUID@@XZ
-extern "C" void* MS_ABI impl__GetIID_XEventConnPt_COleControl__UEAAAEBU_GUID__XZ(void* p0, void* /*struct*/ p1) {
-    return nullptr;
+extern "C" const GUID* MS_ABI impl__GetIID_XEventConnPt_COleControl__UEAAAEBU_GUID__XZ(
+    void* pConnPt)
+{
+    COleControl* pThis = CtlFromIface(pConnPt, offsetof(COleControl, m_xEventConnPt));
+    return pThis->m_piidEvents != nullptr ? pThis->m_piidEvents : &GUID_NULL;
 }
 
+// XOleObject::GetMiscStatus — retail mfc140u 0x1e7780:
+//     *pdwStatus = (dwAspect == DVASPECT_CONTENT) ? <virtual 0x540>() : 0;  // GetMiscStatus
+//     return S_OK;
 // Symbol: ?GetMiscStatus@XOleObject@COleControl@@UEAAJKPEAK@Z
-extern "C" long MS_ABI impl__GetMiscStatus_XOleObject_COleControl__UEAAJKPEAK_Z(unsigned long p0, unsigned long* p1) {
-    return 0;
+extern "C" long MS_ABI impl__GetMiscStatus_XOleObject_COleControl__UEAAJKPEAK_Z(
+    void* pItf, unsigned long dwAspect, unsigned long* pdwStatus)
+{
+    COleControl* pThis = CtlFromIface(pItf, offsetof(COleControl, m_xOleObject));
+    *pdwStatus = dwAspect == DVASPECT_CONTENT
+        ? CtlVirt<unsigned long (MS_ABI*)(COleControl*)>(pThis, 0x540)(pThis) : 0;
+    return S_OK;
 }
 
+// mfc140u RVA 0xf4d0 (ICF-folded `mov eax,0x80004001 ; ret`): E_NOTIMPL.
 // Symbol: ?GetMoniker@XOleObject@COleControl@@UEAAJKKPEAPEAUIMoniker@@@Z
-extern "C" long MS_ABI impl__GetMoniker_XOleObject_COleControl__UEAAJKKPEAPEAUIMoniker___Z(unsigned long p0, unsigned long p1, void* /*struct*/** p2) {
-    return 0;
+extern "C" long MS_ABI impl__GetMoniker_XOleObject_COleControl__UEAAJKKPEAPEAUIMoniker___Z(void* /*pItf*/)
+{
+    return static_cast<long>(0x80004001L);  // E_NOTIMPL
 }
 
+// XViewObject::GetNaturalExtent (IViewObjectEx) — retail mfc140u 0x1f6440:
+//     return <virtual 0x400>(dwAspect, lindex, ptd, hicTargetDev, pExtentInfo, psizel)
+//            ? S_OK : E_NOTIMPL;
 // Symbol: ?GetNaturalExtent@XViewObject@COleControl@@UEAAJKJPEAUtagDVTARGETDEVICE@@PEAUHDC__@@PEAUtagExtentInfo@@PEAUtagSIZE@@@Z
-extern "C" long MS_ABI impl__GetNaturalExtent_XViewObject_COleControl__UEAAJKJPEAUtagDVTARGETDEVICE__PEAUHDC____PEAUtagExtentInfo__PEAUtagSIZE___Z(unsigned long p0, long p1, void* /*struct*/* p2, void* /*struct*/* p3, void* /*struct*/* p4, void* /*struct*/* p5) {
-    return 0;
+extern "C" long MS_ABI impl__GetNaturalExtent_XViewObject_COleControl__UEAAJKJPEAUtagDVTARGETDEVICE__PEAUHDC____PEAUtagExtentInfo__PEAUtagSIZE___Z(
+    void* pItf, unsigned long dwAspect, long lindex, DVTARGETDEVICE* ptd, HDC hicTargetDev,
+    DVEXTENTINFO* pExtentInfo, SIZE* psizel)
+{
+    COleControl* pThis = CtlFromIface(pItf, offsetof(COleControl, m_xViewObject));
+    const int b = CtlVirt<int (MS_ABI*)(COleControl*, unsigned long, long, DVTARGETDEVICE*, HDC,
+                                        DVEXTENTINFO*, SIZE*)>(pThis, 0x400)(
+        pThis, dwAspect, lindex, ptd, hicTargetDev, pExtentInfo, psizel);
+    return b ? S_OK : static_cast<long>(0x80004001L);
 }
 
+// XSpecifyPropertyPages::GetPages — retail mfc140u 0x1e26f0 (this = +0x2a8):
+//     if (!pPages) return E_POINTER;
+//     pPages->cElems = 0; pPages->pElems = NULL;
+//     ULONG n; LPCLSID p = <virtual 0x530>(n);         // GetPropPageIDs(ULONG&)
+//     if (n) { if (n*16 overflows ULONG) return E_OUTOFMEMORY;
+//              pElems = CoTaskMemAlloc(n*16); if (!pElems) return E_OUTOFMEMORY;
+//              cElems = n; memcpy(pElems, p, n*16); }
+//     return S_OK;
 // Symbol: ?GetPages@XSpecifyPropertyPages@COleControl@@UEAAJPEAUtagCAUUID@@@Z
-extern "C" long MS_ABI impl__GetPages_XSpecifyPropertyPages_COleControl__UEAAJPEAUtagCAUUID___Z(void* /*struct*/* p0) {
-    return 0;
+extern "C" long MS_ABI impl__GetPages_XSpecifyPropertyPages_COleControl__UEAAJPEAUtagCAUUID___Z(
+    void* pItf, CAUUID* pPages)
+{
+    COleControl* pThis = CtlFromIface(pItf, offsetof(COleControl, m_xSpecifyPropertyPages));
+    CtlModuleScope state(pThis);
+    if (pPages == nullptr) return E_POINTER;
+    pPages->cElems = 0;
+    pPages->pElems = nullptr;
+    ULONG n = 0;
+    const CLSID* pIDs =
+        CtlVirt<const CLSID* (MS_ABI*)(COleControl*, ULONG&)>(pThis, 0x530)(pThis, n);
+    if (n == 0) return S_OK;
+    const unsigned long long cb = static_cast<unsigned long long>(n) << 4;
+    if (cb > 0xFFFFFFFFull) return E_OUTOFMEMORY;
+    void* pMem = ::CoTaskMemAlloc(static_cast<SIZE_T>(cb));
+    pPages->pElems = static_cast<GUID*>(pMem);
+    if (pMem == nullptr) return E_OUTOFMEMORY;
+    pPages->cElems = n;
+    if (pIDs != nullptr) std::memcpy(pMem, pIDs, static_cast<size_t>(cb));
+    return S_OK;
 }
 
+// XPerPropertyBrowsing::GetPredefinedStrings — retail mfc140u 0x1eef90 (this = +0x2b0):
+//     if (!pCaStrings || !pCaCookies) return E_POINTER;
+//     CStringArray strs; CDWordArray cookies;
+//     BOOL b = <virtual 0x458>(dispid, &strs, &cookies);  // OnGetPredefinedStrings
+//     if (b) { n = strs.GetSize();
+//              if ((UINT)(n-1) > 0x1ffffffe) -> E_OUTOFMEMORY;   (n == 0 included)
+//              pElems = CoTaskMemAlloc(n*8); cookies.pElems = CoTaskMemAlloc(n*8);
+//              cElems = n for both; each string copied with CoTaskMemAlloc+wcscpy_s,
+//              cookies copied; any allocation failure frees everything -> E_OUTOFMEMORY;
+//              out-of-range element access -> AfxThrowInvalidArgException }
+//     return b ? S_OK : S_FALSE;
 // Symbol: ?GetPredefinedStrings@XPerPropertyBrowsing@COleControl@@UEAAJJPEAUtagCALPOLESTR@@PEAUtagCADWORD@@@Z
-extern "C" long MS_ABI impl__GetPredefinedStrings_XPerPropertyBrowsing_COleControl__UEAAJJPEAUtagCALPOLESTR__PEAUtagCADWORD___Z(long p0, void* /*struct*/* p1, void* /*struct*/* p2) {
-    return 0;
+extern "C" long MS_ABI impl__GetPredefinedStrings_XPerPropertyBrowsing_COleControl__UEAAJJPEAUtagCALPOLESTR__PEAUtagCADWORD___Z(
+    void* pItf, long dispid, CALPOLESTR* pCaStringsOut, CADWORD* pCaCookiesOut)
+{
+    COleControl* pThis = CtlFromIface(pItf, offsetof(COleControl, m_xPerPropertyBrowsing));
+    CtlModuleScope state(pThis);
+    if (pCaStringsOut == nullptr || pCaCookiesOut == nullptr) return E_POINTER;
+
+    // Retail-sized (0x28-byte) storage for both arrays, constructed and destroyed
+    // through the export thunks exactly as the retail frame does.
+    alignas(16) unsigned char rawStrings[sizeof(CStringArray) > 0x28 ? sizeof(CStringArray) : 0x28];
+    alignas(16) unsigned char rawCookies[sizeof(CDWordArray) > 0x28 ? sizeof(CDWordArray) : 0x28];
+    CStringArray* pStrings = reinterpret_cast<CStringArray*>(rawStrings);
+    CDWordArray* pCookies = reinterpret_cast<CDWordArray*>(rawCookies);
+    impl___0CStringArray__QEAA_XZ(pStrings);
+    impl___0CDWordArray__QEAA_XZ(pCookies);
+
+    const int bResult = CtlVirt<int (MS_ABI*)(COleControl*, long, CStringArray*, CDWordArray*)>(
+        pThis, 0x458)(pThis, dispid, pStrings, pCookies);
+    long hr = bResult ? S_OK : S_FALSE;
+    if (bResult) {
+        const INT_PTR nStrings = pStrings->GetSize();
+        const INT_PTR nCookies = pCookies->GetSize();
+        const unsigned int n = static_cast<unsigned int>(nStrings);
+        LPOLESTR* pElems = nullptr;
+        DWORD* pDw = nullptr;
+        if (n - 1u <= 0x1ffffffeu) {
+            const SIZE_T cb = static_cast<SIZE_T>(n) * 8;
+            pElems = static_cast<LPOLESTR*>(::CoTaskMemAlloc(cb));
+            pCaStringsOut->pElems = pElems;
+            if (pElems != nullptr) {
+                pDw = static_cast<DWORD*>(::CoTaskMemAlloc(cb));
+                pCaCookiesOut->pElems = pDw;
+                if (pDw == nullptr) ::CoTaskMemFree(pElems);
+            }
+        }
+        if (pElems == nullptr || pDw == nullptr) {
+            hr = E_OUTOFMEMORY;
+        } else {
+            pCaStringsOut->cElems = n;
+            pCaCookiesOut->cElems = n;
+            for (int i = 0; i < static_cast<int>(n); ++i) {
+                if (i >= nStrings) impl__AfxThrowInvalidArgException__YAXXZ();
+                const CString& s = pStrings->ElementAt(i);
+                const wchar_t* psz = s.GetString();
+                LPOLESTR pCopy = nullptr;
+                if (psz != nullptr) {
+                    const size_t cch = std::wcslen(psz) + 1;
+                    pCopy = static_cast<LPOLESTR>(::CoTaskMemAlloc(cch * sizeof(wchar_t)));
+                    if (pCopy != nullptr) ::wcscpy_s(pCopy, cch, psz);
+                }
+                if (pCopy == nullptr) {
+                    for (int j = i - 1; j >= 0; --j) ::CoTaskMemFree(pElems[j]);
+                    ::CoTaskMemFree(pDw);
+                    ::CoTaskMemFree(pElems);
+                    hr = E_OUTOFMEMORY;
+                    break;
+                }
+                pElems[i] = pCopy;
+                if (i >= nCookies) impl__AfxThrowInvalidArgException__YAXXZ();
+                pDw[i] = pCookies->GetAt(i);
+            }
+        }
+    }
+    impl___1CDWordArray__UEAA_XZ(pCookies);
+    impl___1CStringArray__UEAA_XZ(pStrings);
+    return hr;
 }
 
+// XPerPropertyBrowsing::GetPredefinedValue — retail mfc140u 0x1ef350 (this = +0x2b0):
+//     return <virtual 0x460>(dispid, dwCookie, pVarOut) ? S_OK : E_FAIL;  // OnGetPredefinedValue
 // Symbol: ?GetPredefinedValue@XPerPropertyBrowsing@COleControl@@UEAAJJKPEAUtagVARIANT@@@Z
-extern "C" long MS_ABI impl__GetPredefinedValue_XPerPropertyBrowsing_COleControl__UEAAJJKPEAUtagVARIANT___Z(long p0, unsigned long p1, void* /*struct*/* p2) {
-    return 0;
+extern "C" long MS_ABI impl__GetPredefinedValue_XPerPropertyBrowsing_COleControl__UEAAJJKPEAUtagVARIANT___Z(
+    void* pItf, long dispid, unsigned long dwCookie, VARIANT* pVarOut)
+{
+    COleControl* pThis = CtlFromIface(pItf, offsetof(COleControl, m_xPerPropertyBrowsing));
+    CtlModuleScope state(pThis);
+    const int b = CtlVirt<int (MS_ABI*)(COleControl*, long, unsigned long, VARIANT*)>(
+        pThis, 0x460)(pThis, dispid, dwCookie, pVarOut);
+    return b ? S_OK : E_FAIL;
 }
 
+// XViewObject::GetRect (IViewObjectEx) — retail mfc140u 0x1f6360:
+//     return <virtual 0x3e0>(dwAspect, pRect) ? S_OK : DV_E_DVASPECT;
 // Symbol: ?GetRect@XViewObject@COleControl@@UEAAJKPEAU_RECTL@@@Z
-extern "C" long MS_ABI impl__GetRect_XViewObject_COleControl__UEAAJKPEAU_RECTL___Z(unsigned long p0, void* /*struct*/* p1) {
-    return 0;
+extern "C" long MS_ABI impl__GetRect_XViewObject_COleControl__UEAAJKPEAU_RECTL___Z(
+    void* pItf, unsigned long dwAspect, RECTL* pRect)
+{
+    COleControl* pThis = CtlFromIface(pItf, offsetof(COleControl, m_xViewObject));
+    const int b = CtlVirt<int (MS_ABI*)(COleControl*, unsigned long, RECTL*)>(pThis, 0x3e0)(
+        pThis, dwAspect, pRect);
+    return b ? S_OK : static_cast<long>(0x8004006BL);  // DV_E_DVASPECT
 }
 
+// mfc140u RVA 0xf4d0 (ICF-folded `mov eax,0x80004001 ; ret`): E_NOTIMPL.
 // Symbol: ?GetSizeMax@XPersistMemory@COleControl@@UEAAJPEAK@Z
-extern "C" long MS_ABI impl__GetSizeMax_XPersistMemory_COleControl__UEAAJPEAK_Z(unsigned long* p0) {
-    return 0;
+extern "C" long MS_ABI impl__GetSizeMax_XPersistMemory_COleControl__UEAAJPEAK_Z(void* /*pItf*/)
+{
+    return static_cast<long>(0x80004001L);  // E_NOTIMPL
 }
 
+// mfc140u RVA 0xf4d0 (ICF-folded `mov eax,0x80004001 ; ret`): E_NOTIMPL.
 // Symbol: ?GetSizeMax@XPersistStreamInit@COleControl@@UEAAJPEAT_ULARGE_INTEGER@@@Z
-extern "C" long MS_ABI impl__GetSizeMax_XPersistStreamInit_COleControl__UEAAJPEAT_ULARGE_INTEGER___Z(void** p0, int p1, void* /*struct*/ p2) {
-    return 0;
+extern "C" long MS_ABI impl__GetSizeMax_XPersistStreamInit_COleControl__UEAAJPEAT_ULARGE_INTEGER___Z(void* /*pItf*/)
+{
+    return static_cast<long>(0x80004001L);  // E_NOTIMPL
 }
 
+// XOleObject::GetUserClassID — retail mfc140u 0x1e73e0: tail-calls
+// <virtual 0x300>(pClsid) (COleControl::GetClassID) and returns its HRESULT.
 // Symbol: ?GetUserClassID@XOleObject@COleControl@@UEAAJPEAU_GUID@@@Z
-extern "C" long MS_ABI impl__GetUserClassID_XOleObject_COleControl__UEAAJPEAU_GUID___Z(void* /*struct*/* p0) {
-    return 0;
+extern "C" long MS_ABI impl__GetUserClassID_XOleObject_COleControl__UEAAJPEAU_GUID___Z(
+    void* pItf, GUID* pClsid)
+{
+    COleControl* pThis = CtlFromIface(pItf, offsetof(COleControl, m_xOleObject));
+    return CtlVirt<long (MS_ABI*)(COleControl*, GUID*)>(pThis, 0x300)(pThis, pClsid);
 }
 
+// XOleObject::GetUserType — retail mfc140u 0x1e7400 (dwFormOfType unused):
+//     TCHAR sz[256]; GetUserType(sz);
+//     *ppszUserType = <CoTaskMemAlloc copy of sz>;      // unexported u 0x1e77b4
+//     return S_OK;
 // Symbol: ?GetUserType@XOleObject@COleControl@@UEAAJKPEAPEA_W@Z
-extern "C" long MS_ABI impl__GetUserType_XOleObject_COleControl__UEAAJKPEAPEA_W_Z(unsigned long p0, wchar_t** p1) {
-    return 0;
+extern "C" long MS_ABI impl__GetUserType_XOleObject_COleControl__UEAAJKPEAPEA_W_Z(
+    void* pItf, unsigned long /*dwFormOfType*/, wchar_t** ppszUserType)
+{
+    COleControl* pThis = CtlFromIface(pItf, offsetof(COleControl, m_xOleObject));
+    CtlModuleScope state(pThis);
+    wchar_t sz[256];
+    impl__GetUserType_COleControl__IEAAXPEA_W_Z(pThis, sz);
+    *ppszUserType = W3_TaskStrDup(sz);
+    return S_OK;
 }
 
+// XViewObject::GetViewStatus — retail mfc140u 0x1f6390:
+//     *pdwStatus = <virtual 0x3e8>(); return S_OK;     // OnGetViewStatus
 // Symbol: ?GetViewStatus@XViewObject@COleControl@@UEAAJPEAK@Z
-extern "C" long MS_ABI impl__GetViewStatus_XViewObject_COleControl__UEAAJPEAK_Z(unsigned long* p0) {
-    return 0;
+extern "C" long MS_ABI impl__GetViewStatus_XViewObject_COleControl__UEAAJPEAK_Z(
+    void* pItf, unsigned long* pdwStatus)
+{
+    COleControl* pThis = CtlFromIface(pItf, offsetof(COleControl, m_xViewObject));
+    *pdwStatus = CtlVirt<unsigned long (MS_ABI*)(COleControl*)>(pThis, 0x3e8)(pThis);
+    return S_OK;
 }
 
+// XOleInPlaceActiveObject::GetWindow — retail mfc140u 0x1e5b90: adjusts `this`
+// by -8 to the sibling XOleInPlaceObject (+0x280) and tail-calls its
+// IOleWindow::GetWindow (vtable slot 3).
 // Symbol: ?GetWindow@XOleInPlaceActiveObject@COleControl@@UEAAJPEAPEAUHWND__@@@Z
-extern "C" long MS_ABI impl__GetWindow_XOleInPlaceActiveObject_COleControl__UEAAJPEAPEAUHWND_____Z(void* /*struct*/** p0) {
-    return 0;
+extern "C" long MS_ABI impl__GetWindow_XOleInPlaceActiveObject_COleControl__UEAAJPEAPEAUHWND_____Z(
+    void* pItf, HWND* phwnd)
+{
+    void* pInPlace = static_cast<char*>(pItf) - 8;
+    return ComSlot<long (STDMETHODCALLTYPE*)(void*, HWND*)>(pInPlace, 3)(pInPlace, phwnd);
 }
 
+// XOleInPlaceObject::GetWindow — retail mfc140u 0x1e5610 (no module-state switch):
+//     HWND h = NULL;
+//     if (m_bInPlaceActive) h = (m_pReflect ? m_pReflect : this)->m_hWnd;
+//     *phwnd = h; return h ? S_OK : E_FAIL;
 // Symbol: ?GetWindow@XOleInPlaceObject@COleControl@@UEAAJPEAPEAUHWND__@@@Z
-extern "C" long MS_ABI impl__GetWindow_XOleInPlaceObject_COleControl__UEAAJPEAPEAUHWND_____Z(void* /*struct*/** p0) {
-    return 0;
+extern "C" long MS_ABI impl__GetWindow_XOleInPlaceObject_COleControl__UEAAJPEAPEAUHWND_____Z(
+    void* pItf, HWND* phwnd)
+{
+    COleControl* pThis = CtlFromIface(pItf, offsetof(COleControl, m_xOleInPlaceObject));
+    HWND h = nullptr;
+    if (pThis->m_bInPlaceActive) {
+        CWnd* pWnd = pThis->m_pReflect != nullptr ? pThis->m_pReflect : pThis;
+        h = pWnd->m_hWnd;
+    }
+    *phwnd = h;
+    return h != nullptr ? S_OK : E_FAIL;
 }
 
 // Symbol: ?HandsOffStorage@XPersistStorage@COleControl@@UEAAJXZ
@@ -5028,19 +5791,59 @@ extern "C" long MS_ABI impl__HandsOffStorage_XPersistStorage_COleControl__UEAAJX
     return 0;
 }
 
+// XOleInPlaceObject::InPlaceDeactivate — retail mfc140u 0x1e5650:
+//     if (!m_bInPlaceActive) return S_OK;
+//     m_bInPlaceActive = FALSE;
+//     if (m_bUIActive) this_itf->UIDeactivate();          // IOleInPlaceObject slot 6
+//     if (m_bInPlaceSiteEx && (<virtual 0x478>() & 8)) {  // GetControlFlags & noFlickerActivate
+//         if (!m_bInPlaceSiteWndless) { ::UpdateWindow(m_hWnd); <virtual 0x500>(); }
+//         m_pInPlaceSiteEx->OnInPlaceDeactivateEx(TRUE);  // slot 16
+//     } else {
+//         <virtual 0x500>();
+//         m_pInPlaceSite->OnInPlaceDeactivate();          // slot 11
+//     }
+//     return S_OK;
 // Symbol: ?InPlaceDeactivate@XOleInPlaceObject@COleControl@@UEAAJXZ
-extern "C" long MS_ABI impl__InPlaceDeactivate_XOleInPlaceObject_COleControl__UEAAJXZ() {
-    return 0;
+extern "C" long MS_ABI impl__InPlaceDeactivate_XOleInPlaceObject_COleControl__UEAAJXZ(void* pItf)
+{
+    COleControl* pThis = CtlFromIface(pItf, offsetof(COleControl, m_xOleInPlaceObject));
+    CtlModuleScope state(pThis);
+    if (!pThis->m_bInPlaceActive) return S_OK;
+    pThis->m_bInPlaceActive = 0;
+    if (pThis->m_bUIActive)
+        ComSlot<long (STDMETHODCALLTYPE*)(void*)>(pItf, 6)(pItf);
+    using VoidFn = void (MS_ABI*)(COleControl*);
+    if (pThis->m_bInPlaceSiteEx &&
+        (CtlVirt<unsigned long (MS_ABI*)(COleControl*)>(pThis, 0x478)(pThis) & 8)) {
+        if (!pThis->m_bInPlaceSiteWndless) {
+            ::UpdateWindow(pThis->m_hWnd);
+            CtlVirt<VoidFn>(pThis, 0x500)(pThis);
+        }
+        void* pSite = pThis->m_pInPlaceSite;
+        ComSlot<long (STDMETHODCALLTYPE*)(void*, BOOL)>(pSite, 16)(pSite, TRUE);
+    } else {
+        CtlVirt<VoidFn>(pThis, 0x500)(pThis);
+        void* pSite = pThis->m_pInPlaceSite;
+        ComSlot<long (STDMETHODCALLTYPE*)(void*)>(pSite, 11)(pSite);
+    }
+    return S_OK;
 }
 
+// XOleCache::InitCache — retail mfc140u 0x1def30: lazy m_pDefIOleCache, then
+// tail-calls IOleCache::InitCache (slot 6).
 // Symbol: ?InitCache@XOleCache@COleControl@@UEAAJPEAUIDataObject@@@Z
-extern "C" long MS_ABI impl__InitCache_XOleCache_COleControl__UEAAJPEAUIDataObject___Z(void* /*struct*/* p0) {
-    return 0;
+extern "C" long MS_ABI impl__InitCache_XOleCache_COleControl__UEAAJPEAUIDataObject___Z(
+    void* pItf, IDataObject* pDataObject)
+{
+    void* pCache = W4_DefOleCache(CtlFromIface(pItf, offsetof(COleControl, m_xOleCache)));
+    return ComSlot<long (STDMETHODCALLTYPE*)(void*, IDataObject*)>(pCache, 6)(pCache, pDataObject);
 }
 
+// mfc140u RVA 0xf4d0 (ICF-folded `mov eax,0x80004001 ; ret`): E_NOTIMPL.
 // Symbol: ?InitFromData@XOleObject@COleControl@@UEAAJPEAUIDataObject@@HK@Z
-extern "C" long MS_ABI impl__InitFromData_XOleObject_COleControl__UEAAJPEAUIDataObject__HK_Z(void* /*struct*/* p0, int p1, unsigned long p2) {
-    return 0;
+extern "C" long MS_ABI impl__InitFromData_XOleObject_COleControl__UEAAJPEAUIDataObject__HK_Z(void* /*pItf*/)
+{
+    return static_cast<long>(0x80004001L);  // E_NOTIMPL
 }
 
 // Symbol: ?InitNew@XPersistMemory@COleControl@@UEAAJXZ
@@ -5103,27 +5906,80 @@ extern "C" long MS_ABI impl__Load_XPersistStreamInit_COleControl__UEAAJPEAUIStre
     return 0;
 }
 
+// XPerPropertyBrowsing::MapPropertyToPage — retail mfc140u 0x1eee90 (this = +0x2b0):
+//     CLSID clsid = GUID_NULL; BOOL bPageOptional = FALSE;
+//     BOOL b = <virtual 0x450>(dispid, &clsid, &bPageOptional);   // OnMapPropertyToPage
+//     if (pClsid) *pClsid = b ? clsid : GUID_NULL;
+//     return b ? (bPageOptional ? S_OK : S_FALSE) : PERPROP_E_NOPAGEAVAILABLE;
+// (the `sete cl` on bPageOptional == 0 yields 1 = S_FALSE for a mandatory page.)
 // Symbol: ?MapPropertyToPage@XPerPropertyBrowsing@COleControl@@UEAAJJPEAU_GUID@@@Z
-extern "C" long MS_ABI impl__MapPropertyToPage_XPerPropertyBrowsing_COleControl__UEAAJJPEAU_GUID___Z(long p0, void* /*struct*/* p1) {
-    return 0;
+extern "C" long MS_ABI impl__MapPropertyToPage_XPerPropertyBrowsing_COleControl__UEAAJJPEAU_GUID___Z(
+    void* pItf, long dispid, GUID* pClsid)
+{
+    COleControl* pThis = CtlFromIface(pItf, offsetof(COleControl, m_xPerPropertyBrowsing));
+    CtlModuleScope state(pThis);
+    CLSID clsid = GUID_NULL;
+    BOOL bPageOptional = FALSE;
+    const int b = CtlVirt<int (MS_ABI*)(COleControl*, long, CLSID*, BOOL*)>(pThis, 0x450)(
+        pThis, dispid, &clsid, &bPageOptional);
+    if (pClsid != nullptr) *pClsid = b ? clsid : GUID_NULL;
+    if (!b) return static_cast<long>(0x80040200L);  // PERPROP_E_NOPAGEAVAILABLE
+    return bPageOptional == 0 ? S_FALSE : S_OK;
 }
 
+// XEventConnPt::OnAdvise — retail mfc140u 0x1df1b0.  `this` is the
+// CConnectionPoint at +0x2d0:  <virtual 0x338>(bAdvise)   // OnEventAdvise
 // Symbol: ?OnAdvise@XEventConnPt@COleControl@@UEAAXH@Z
-extern "C" void MS_ABI impl__OnAdvise_XEventConnPt_COleControl__UEAAXH_Z(int p0) {}
+extern "C" void MS_ABI impl__OnAdvise_XEventConnPt_COleControl__UEAAXH_Z(void* pConnPt, int bAdvise)
+{
+    COleControl* pThis = CtlFromIface(pConnPt, offsetof(COleControl, m_xEventConnPt));
+    CtlModuleScope state(pThis);
+    CtlVirt<void (MS_ABI*)(COleControl*, int)>(pThis, 0x338)(pThis, bAdvise);
+}
 
+// XOleControl::OnAmbientPropertyChange — retail mfc140u 0x1e1950:
+//     if (dispid == DISPID_AMBIENT_UIDEAD || dispid == DISPID_UNKNOWN)
+//         m_bUIDead = (BYTE)AmbientUIDead();
+//     <virtual 0x3a8>(dispid);  return S_OK;                // OnAmbientPropertyChange
 // Symbol: ?OnAmbientPropertyChange@XOleControl@COleControl@@UEAAJJ@Z
-extern "C" long MS_ABI impl__OnAmbientPropertyChange_XOleControl_COleControl__UEAAJJ_Z(long p0) {
-    return 0;
+extern "C" long MS_ABI impl__OnAmbientPropertyChange_XOleControl_COleControl__UEAAJJ_Z(
+    void* pItf, long dispid)
+{
+    COleControl* pThis = CtlFromIface(pItf, offsetof(COleControl, m_xOleControl));
+    CtlModuleScope state(pThis);
+    if (dispid == -710 || dispid == -1)
+        pThis->m_bUIDead = static_cast<unsigned char>(impl__AmbientUIDead_COleControl__QEAAHXZ(pThis)) & 1;
+    CtlVirt<void (MS_ABI*)(COleControl*, long)>(pThis, 0x3a8)(pThis, dispid);
+    return S_OK;
 }
 
+// XFontNotification::OnChanged — retail mfc140u 0x1ee4c0 (this = +0x2b8; dispid
+// is ignored):  <virtual 0x388>();  m_bModified = TRUE;
+//               BoundPropertyChanged(DISPID_FONT);  return S_OK;
 // Symbol: ?OnChanged@XFontNotification@COleControl@@UEAAJJ@Z
-extern "C" long MS_ABI impl__OnChanged_XFontNotification_COleControl__UEAAJJ_Z(long p0) {
-    return 0;
+extern "C" long MS_ABI impl__OnChanged_XFontNotification_COleControl__UEAAJJ_Z(
+    void* pItf, long /*dispid*/)
+{
+    COleControl* pThis = CtlFromIface(pItf, offsetof(COleControl, m_xFontNotification));
+    CtlModuleScope state(pThis);
+    CtlVirt<void (MS_ABI*)(COleControl*)>(pThis, 0x388)(pThis);
+    pThis->m_bModified = 1;
+    impl__BoundPropertyChanged_COleControl__QEAAXJ_Z(pThis, -512 /* DISPID_FONT */);
+    return S_OK;
 }
 
+// XOleInPlaceActiveObject::OnDocWindowActivate — retail mfc140u 0x1e5c50:
+//     if (fActivate && m_bUIActive) <virtual 0x510>(); else <virtual 0x3c8>();
+//     return S_OK;
 // Symbol: ?OnDocWindowActivate@XOleInPlaceActiveObject@COleControl@@UEAAJH@Z
-extern "C" long MS_ABI impl__OnDocWindowActivate_XOleInPlaceActiveObject_COleControl__UEAAJH_Z(int p0) {
-    return 0;
+extern "C" long MS_ABI impl__OnDocWindowActivate_XOleInPlaceActiveObject_COleControl__UEAAJH_Z(
+    void* pItf, int fActivate)
+{
+    COleControl* pThis = CtlFromIface(pItf, offsetof(COleControl, m_xOleInPlaceActiveObject));
+    CtlModuleScope state(pThis);
+    const size_t slot = (fActivate && pThis->m_bUIActive) ? 0x510 : 0x3c8;
+    CtlVirt<void (MS_ABI*)(COleControl*)>(pThis, slot)(pThis);
+    return S_OK;
 }
 
 // Symbol: ?OnFrameWindowActivate@XOleInPlaceActiveObject@COleControl@@UEAAJH@Z
@@ -5131,19 +5987,39 @@ extern "C" long MS_ABI impl__OnFrameWindowActivate_XOleInPlaceActiveObject_COleC
     return 0;
 }
 
+// XPointerInactive::OnInactiveMouseMove — retail mfc140u 0x1e6420:
+//     <virtual 0x490>(pRectBounds, x, y, dwMouseMsg); return S_OK;
 // Symbol: ?OnInactiveMouseMove@XPointerInactive@COleControl@@UEAAJPEBUtagRECT@@JJK@Z
-extern "C" long MS_ABI impl__OnInactiveMouseMove_XPointerInactive_COleControl__UEAAJPEBUtagRECT__JJK_Z(const void* /*struct*/* p0, long p1, long p2, unsigned long p3) {
-    return 0;
+extern "C" long MS_ABI impl__OnInactiveMouseMove_XPointerInactive_COleControl__UEAAJPEBUtagRECT__JJK_Z(
+    void* pItf, const RECT* pRectBounds, long x, long y, unsigned long dwMouseMsg)
+{
+    COleControl* pThis = CtlFromIface(pItf, offsetof(COleControl, m_xPointerInactive));
+    CtlVirt<void (MS_ABI*)(COleControl*, const RECT*, long, long, unsigned long)>(pThis, 0x490)(
+        pThis, pRectBounds, x, y, dwMouseMsg);
+    return S_OK;
 }
 
+// XPointerInactive::OnInactiveSetCursor — retail mfc140u 0x1e63e0:
+//     return <virtual 0x488>(pRectBounds, x, y, dwMouseMsg, bSetAlways) ? S_OK : S_FALSE;
 // Symbol: ?OnInactiveSetCursor@XPointerInactive@COleControl@@UEAAJPEBUtagRECT@@JJKH@Z
-extern "C" long MS_ABI impl__OnInactiveSetCursor_XPointerInactive_COleControl__UEAAJPEBUtagRECT__JJKH_Z(const void* /*struct*/* p0, long p1, long p2, unsigned long p3, int p4) {
-    return 0;
+extern "C" long MS_ABI impl__OnInactiveSetCursor_XPointerInactive_COleControl__UEAAJPEBUtagRECT__JJKH_Z(
+    void* pItf, const RECT* pRectBounds, long x, long y, unsigned long dwMouseMsg, int bSetAlways)
+{
+    COleControl* pThis = CtlFromIface(pItf, offsetof(COleControl, m_xPointerInactive));
+    const int b = CtlVirt<int (MS_ABI*)(COleControl*, const RECT*, long, long, unsigned long, int)>(
+        pThis, 0x488)(pThis, pRectBounds, x, y, dwMouseMsg, bSetAlways);
+    return b ? S_OK : S_FALSE;
 }
 
+// XOleControl::OnMnemonic — retail mfc140u 0x1e18f0:
+//     <virtual 0x3a0>(pMsg); return S_OK;                   // OnMnemonic
 // Symbol: ?OnMnemonic@XOleControl@COleControl@@UEAAJPEAUtagMSG@@@Z
-extern "C" long MS_ABI impl__OnMnemonic_XOleControl_COleControl__UEAAJPEAUtagMSG___Z(void* /*struct*/* p0) {
-    return 0;
+extern "C" long MS_ABI impl__OnMnemonic_XOleControl_COleControl__UEAAJPEAUtagMSG___Z(void* pItf, MSG* pMsg)
+{
+    COleControl* pThis = CtlFromIface(pItf, offsetof(COleControl, m_xOleControl));
+    CtlModuleScope state(pThis);
+    CtlVirt<void (MS_ABI*)(COleControl*, MSG*)>(pThis, 0x3a0)(pThis, pMsg);
+    return S_OK;
 }
 
 // Symbol: ?OnRequestEdit@XFontNotification@COleControl@@UEAAJJ@Z
@@ -5151,39 +6027,137 @@ extern "C" long MS_ABI impl__OnRequestEdit_XFontNotification_COleControl__UEAAJJ
     return 0;
 }
 
+// XOleInPlaceObject::OnWindowMessage (IOleInPlaceObjectWindowless) — retail
+// mfc140u 0x1e64f0 (no module-state switch):
+//     return <virtual 0x498>(msg, wParam, lParam, plResult) ? S_OK : S_FALSE;
 // Symbol: ?OnWindowMessage@XOleInPlaceObject@COleControl@@UEAAJI_K_JPEA_J@Z
-extern "C" long MS_ABI impl__OnWindowMessage_XOleInPlaceObject_COleControl__UEAAJI_K_JPEA_J_Z(unsigned int p0, unsigned __int64 p1, __int64 p2, __int64* p3) {
-    return 0;
+extern "C" long MS_ABI impl__OnWindowMessage_XOleInPlaceObject_COleControl__UEAAJI_K_JPEA_J_Z(
+    void* pItf, unsigned int msg, unsigned long long wParam, long long lParam, long long* plResult)
+{
+    COleControl* pThis = CtlFromIface(pItf, offsetof(COleControl, m_xOleInPlaceObject));
+    const int b = CtlVirt<int (MS_ABI*)(COleControl*, unsigned int, unsigned long long,
+                                        long long, long long*)>(pThis, 0x498)(
+        pThis, msg, wParam, lParam, plResult);
+    return b ? S_OK : S_FALSE;
 }
 
+// XDataObject::QueryGetData — retail mfc140u 0x1e2e30: forwards to
+// GetDataSource()->m_xDataObject.QueryGetData (E_OUTOFMEMORY if none).
+// STUB: same missing COleDataSource-derived CControlDataSource as EnumFormatEtc.
 // Symbol: ?QueryGetData@XDataObject@COleControl@@UEAAJPEAUtagFORMATETC@@@Z
-extern "C" long MS_ABI impl__QueryGetData_XDataObject_COleControl__UEAAJPEAUtagFORMATETC___Z(void* /*struct*/* p0) {
-    return 0;
+extern "C" long MS_ABI impl__QueryGetData_XDataObject_COleControl__UEAAJPEAUtagFORMATETC___Z(
+    void* /*pItf*/, FORMATETC* /*pFormatetc*/)
+{
+    return static_cast<long>(0x80004001L);  // E_NOTIMPL
 }
 
+// XViewObject::QueryHitPoint — retail mfc140u 0x1f63c0:
+//     return <virtual 0x3f0>(dwAspect, pRectBounds, ptlLoc, lCloseHint, pHitResult)
+//            ? S_OK : E_FAIL;
 // Symbol: ?QueryHitPoint@XViewObject@COleControl@@UEAAJKPEBUtagRECT@@UtagPOINT@@JPEAK@Z
-extern "C" long MS_ABI impl__QueryHitPoint_XViewObject_COleControl__UEAAJKPEBUtagRECT__UtagPOINT__JPEAK_Z(unsigned long p0, const void* /*struct*/* p1, void* /*struct*/ p2, long p3, unsigned long* p4) {
-    return 0;
+extern "C" long MS_ABI impl__QueryHitPoint_XViewObject_COleControl__UEAAJKPEBUtagRECT__UtagPOINT__JPEAK_Z(
+    void* pItf, unsigned long dwAspect, const RECT* pRectBounds, POINT ptlLoc, long lCloseHint,
+    unsigned long* pHitResult)
+{
+    COleControl* pThis = CtlFromIface(pItf, offsetof(COleControl, m_xViewObject));
+    const int b = CtlVirt<int (MS_ABI*)(COleControl*, unsigned long, const RECT*, POINT, long,
+                                        unsigned long*)>(pThis, 0x3f0)(
+        pThis, dwAspect, pRectBounds, ptlLoc, lCloseHint, pHitResult);
+    return b ? S_OK : E_FAIL;
 }
 
+// XViewObject::QueryHitRect — retail mfc140u 0x1f6400:
+//     return <virtual 0x3f8>(dwAspect, pRectBounds, prcLoc, lCloseHint, pHitResult)
+//            ? S_OK : E_FAIL;
 // Symbol: ?QueryHitRect@XViewObject@COleControl@@UEAAJKPEBUtagRECT@@0JPEAK@Z
-extern "C" long MS_ABI impl__QueryHitRect_XViewObject_COleControl__UEAAJKPEBUtagRECT__0JPEAK_Z(unsigned long p0, const void* /*struct*/* p1, unsigned long p2, long p3, unsigned long* p4) {
-    return 0;
+extern "C" long MS_ABI impl__QueryHitRect_XViewObject_COleControl__UEAAJKPEBUtagRECT__0JPEAK_Z(
+    void* pItf, unsigned long dwAspect, const RECT* pRectBounds, const RECT* prcLoc,
+    long lCloseHint, unsigned long* pHitResult)
+{
+    COleControl* pThis = CtlFromIface(pItf, offsetof(COleControl, m_xViewObject));
+    const int b = CtlVirt<int (MS_ABI*)(COleControl*, unsigned long, const RECT*, const RECT*,
+                                        long, unsigned long*)>(pThis, 0x3f8)(
+        pThis, dwAspect, pRectBounds, prcLoc, lCloseHint, pHitResult);
+    return b ? S_OK : E_FAIL;
 }
 
+// XEventConnPt::QuerySinkInterface — retail mfc140u 0x1df230 (`this` = +0x2d0):
+//     *ppv = NULL;
+//     hr = pUnkSink->QueryInterface(*m_piidEvents, ppv);
+//     if (FAILED(hr)) hr = pUnkSink->QueryInterface(IID_IDispatch, ppv);
 // Symbol: ?QuerySinkInterface@XEventConnPt@COleControl@@UEAAJPEAUIUnknown@@PEAPEAX@Z
-extern "C" long MS_ABI impl__QuerySinkInterface_XEventConnPt_COleControl__UEAAJPEAUIUnknown__PEAPEAX_Z(void* /*struct*/* p0, void** p1) {
-    return 0;
+extern "C" long MS_ABI impl__QuerySinkInterface_XEventConnPt_COleControl__UEAAJPEAUIUnknown__PEAPEAX_Z(
+    void* pConnPt, IUnknown* pUnkSink, void** ppInterface)
+{
+    COleControl* pThis = CtlFromIface(pConnPt, offsetof(COleControl, m_xEventConnPt));
+    *ppInterface = nullptr;
+    long hr = pUnkSink->QueryInterface(*pThis->m_piidEvents, ppInterface);
+    if (hr < 0) hr = pUnkSink->QueryInterface(IID_IDispatch, ppInterface);
+    return hr;
 }
 
+// XQuickActivate::QuickActivate — retail mfc140u 0x1f37e0 (this = +0x2c0):
+//     IOleObject* pOleObj = NULL;
+//     hr = m_pOuterUnknown ? m_pOuterUnknown->QueryInterface(IID_IOleObject, &pOleObj)
+//                          : InternalQueryInterface(&IID_IOleObject, &pOleObj);
+//     if (FAILED(hr)) return hr;
+//     <thread-local ambient cache>.Cache(pQaContainer);        // u 0x1f36d4
+//     pOleObj->SetClientSite(pQaContainer->pClientSite);
+//     if (pQaContainer->pAdviseSink) pOleObj->Advise(pQaContainer->pAdviseSink, &dwTmp);
+//     if (pQaContainer->pPropertyNotifySink)
+//         m_xPropConnPt.Advise(sink, &pQaControl->dwPropNotifyCookie);   // this+0x388
+//     if (pQaContainer->pUnkEventSink)
+//         m_xEventConnPt.Advise(sink, &pQaControl->dwEventCookie);       // this+0x328
+//     if (SUCCEEDED(QI(IID_IViewObjectEx, &pView))) {
+//         pView->GetViewStatus(&pQaControl->dwViewStatus);
+//         if (pQaContainer->pAdviseSink) pView->SetAdvise(DVASPECT_CONTENT, 0, pAdviseSink);
+//         pView->Release();
+//     } else pQaControl->dwViewStatus = 0;
+//     pOleObj->GetMiscStatus(DVASPECT_CONTENT, &pQaControl->dwMiscStatus);
+//     pOleObj->Release();  return S_OK;
 // Symbol: ?QuickActivate@XQuickActivate@COleControl@@UEAAJPEAUtagQACONTAINER@@PEAUtagQACONTROL@@@Z
-extern "C" long MS_ABI impl__QuickActivate_XQuickActivate_COleControl__UEAAJPEAUtagQACONTAINER__PEAUtagQACONTROL___Z(void* /*struct*/* p0, void* /*struct*/* p1) {
-    return 0;
+extern "C" long MS_ABI impl__QuickActivate_XQuickActivate_COleControl__UEAAJPEAUtagQACONTAINER__PEAUtagQACONTROL___Z(
+    void* pItf, QACONTAINER* pQaContainer, QACONTROL* pQaControl)
+{
+    COleControl* pThis = CtlFromIface(pItf, offsetof(COleControl, m_xQuickActivate));
+    IOleObject* pOleObj = nullptr;
+    long hr = W3_QueryControl(pThis, IID_IOleObject, reinterpret_cast<void**>(&pOleObj));
+    if (hr < 0) return hr;
+    W3_CacheQuickActivateAmbients(pQaContainer);
+    pOleObj->SetClientSite(pQaContainer->pClientSite);
+    if (pQaContainer->pAdviseSink != nullptr) {
+        DWORD dwCookie;
+        pOleObj->Advise(pQaContainer->pAdviseSink, &dwCookie);
+    }
+    using AdviseFn = long (STDMETHODCALLTYPE*)(void*, IUnknown*, DWORD*);
+    if (pQaContainer->pPropertyNotifySink != nullptr) {
+        void* pCP = &pThis->m_xPropConnPt.m_xConnPtVftable;
+        ComSlot<AdviseFn>(pCP, 5)(pCP, pQaContainer->pPropertyNotifySink,
+                                  &pQaControl->dwPropNotifyCookie);
+    }
+    if (pQaContainer->pUnkEventSink != nullptr) {
+        void* pCP = &pThis->m_xEventConnPt.m_xConnPtVftable;
+        ComSlot<AdviseFn>(pCP, 5)(pCP, pQaContainer->pUnkEventSink, &pQaControl->dwEventCookie);
+    }
+    IViewObjectEx* pView = nullptr;
+    if (W3_QueryControl(pThis, IID_IViewObjectEx, reinterpret_cast<void**>(&pView)) >= 0) {
+        pView->GetViewStatus(&pQaControl->dwViewStatus);
+        if (pQaContainer->pAdviseSink != nullptr)
+            pView->SetAdvise(DVASPECT_CONTENT, 0, pQaContainer->pAdviseSink);
+        pView->Release();
+    } else {
+        pQaControl->dwViewStatus = 0;
+    }
+    pOleObj->GetMiscStatus(DVASPECT_CONTENT, &pQaControl->dwMiscStatus);
+    pOleObj->Release();
+    return S_OK;
 }
 
+// mfc140u RVA 0xf4d0 (ICF-folded `mov eax,0x80004001 ; ret`): E_NOTIMPL.
 // Symbol: ?ReactivateAndUndo@XOleInPlaceObject@COleControl@@UEAAJXZ
-extern "C" long MS_ABI impl__ReactivateAndUndo_XOleInPlaceObject_COleControl__UEAAJXZ() {
-    return 0;
+extern "C" long MS_ABI impl__ReactivateAndUndo_XOleInPlaceObject_COleControl__UEAAJXZ(void* /*pItf*/)
+{
+    return static_cast<long>(0x80004001L);  // E_NOTIMPL
 }
 
 // Symbol: ?ResizeBorder@XOleInPlaceActiveObject@COleControl@@UEAAJPEBUtagRECT@@PEAUIOleInPlaceUIWindow@@H@Z
@@ -5191,9 +6165,11 @@ extern "C" long MS_ABI impl__ResizeBorder_XOleInPlaceActiveObject_COleControl__U
     return 0;
 }
 
+// mfc140u RVA 0xf4d0 (ICF-folded `mov eax,0x80004001 ; ret`): E_NOTIMPL.
 // Symbol: ?Save@XPersistMemory@COleControl@@UEAAJPEAXHK@Z
-extern "C" long MS_ABI impl__Save_XPersistMemory_COleControl__UEAAJPEAXHK_Z(void* p0, int p1, unsigned long p2) {
-    return 0;
+extern "C" long MS_ABI impl__Save_XPersistMemory_COleControl__UEAAJPEAXHK_Z(void* /*pItf*/)
+{
+    return static_cast<long>(0x80004001L);  // E_NOTIMPL
 }
 
 // Symbol: ?Save@XPersistPropertyBag@COleControl@@UEAAJPEAUIPropertyBag@@HH@Z
@@ -5216,39 +6192,132 @@ extern "C" long MS_ABI impl__SaveCompleted_XPersistStorage_COleControl__UEAAJPEA
     return 0;
 }
 
+// XViewObject::SetAdvise — retail mfc140u 0x1f61f0:
+//     if (!m_pAdviseInfo) m_pAdviseInfo = new (zeroed 16-byte record);
+//     if (!m_pAdviseInfo) return E_OUTOFMEMORY;
+//     if (info->pSink) info->pSink->Release();
+//     info->aspects = aspects; info->advf = advf; info->pSink = pAdvSink;
+//     if (pAdvSink) pAdvSink->AddRef();
+//     return S_OK;
 // Symbol: ?SetAdvise@XViewObject@COleControl@@UEAAJKKPEAUIAdviseSink@@@Z
-extern "C" long MS_ABI impl__SetAdvise_XViewObject_COleControl__UEAAJKKPEAUIAdviseSink___Z(unsigned long p0, unsigned long p1, void* /*struct*/* p2) {
-    return 0;
+extern "C" long MS_ABI impl__SetAdvise_XViewObject_COleControl__UEAAJKKPEAUIAdviseSink___Z(
+    void* pItf, unsigned long aspects, unsigned long advf, IAdviseSink* pAdvSink)
+{
+    COleControl* pThis = CtlFromIface(pItf, offsetof(COleControl, m_xViewObject));
+    if (pThis->m_pAdviseInfo == nullptr)
+        pThis->m_pAdviseInfo = new (std::nothrow) W4_AdviseInfo{0, 0, nullptr};
+    W4_AdviseInfo* pInfo = static_cast<W4_AdviseInfo*>(pThis->m_pAdviseInfo);
+    if (pInfo == nullptr) return E_OUTOFMEMORY;
+    if (pInfo->m_pAdvSink != nullptr) pInfo->m_pAdvSink->Release();
+    pInfo->m_dwAspects = aspects;
+    pInfo->m_dwAdvf = advf;
+    pInfo->m_pAdvSink = pAdvSink;
+    if (pAdvSink != nullptr) pAdvSink->AddRef();
+    return S_OK;
 }
 
+// XOleObject::SetClientSite — retail mfc140u 0x1e6e10:
+//     if (pClientSite) pClientSite->AddRef();
+//     RELEASE(m_pClientSite); m_pClientSite = pClientSite;
+//     m_ambientDispDriver.ReleaseDispatch();
+//     if (pClientSite) {
+//         BOOL b;
+//         m_bAutoClip   = GetAmbientProperty(DISPID_AMBIENT_AUTOCLIP, VT_BOOL, &b) ? b : 0;
+//         m_bMsgReflect = GetAmbientProperty(DISPID_AMBIENT_MESSAGEREFLECT, VT_BOOL, &b) ? b : 0;
+//         m_bUIDead     = (BYTE)AmbientUIDead();
+//     }
+//     RELEASE(m_pInPlaceSite);
+//     RELEASE(m_pControlSite);      m_pControlSite = QI(pClientSite, IID_IOleControlSite);
+//     RELEASE(m_pSimpleFrameSite);  m_pSimpleFrameSite =
+//         (pClientSite && m_bSimpleFrame) ? QI(pClientSite, IID_ISimpleFrameSite) : NULL;
+//     <virtual 0x318>();            // OnSetClientSite
+//     m_bCountOnAmbients = FALSE;   return S_OK;
 // Symbol: ?SetClientSite@XOleObject@COleControl@@UEAAJPEAUIOleClientSite@@@Z
-extern "C" long MS_ABI impl__SetClientSite_XOleObject_COleControl__UEAAJPEAUIOleClientSite___Z(void* /*struct*/* p0) {
-    return 0;
+extern "C" long MS_ABI impl__SetClientSite_XOleObject_COleControl__UEAAJPEAUIOleClientSite___Z(
+    void* pItf, IOleClientSite* pClientSite)
+{
+    COleControl* pThis = CtlFromIface(pItf, offsetof(COleControl, m_xOleObject));
+    CtlModuleScope state(pThis);
+    if (pClientSite != nullptr) pClientSite->AddRef();
+    ReleaseIface(reinterpret_cast<void**>(&pThis->m_pClientSite));
+    pThis->m_pClientSite = pClientSite;
+    impl__ReleaseDispatch_COleDispatchDriver__QEAAXXZ(&pThis->m_ambientDispDriver);
+    if (pClientSite != nullptr) {
+        BOOL bValue = FALSE;
+        int got = impl__GetAmbientProperty_COleControl__QEAAHJGPEAX_Z(pThis, -715, VT_BOOL, &bValue);
+        pThis->m_bAutoClip = got ? (bValue & 1) : 0;
+        got = impl__GetAmbientProperty_COleControl__QEAAHJGPEAX_Z(pThis, -706, VT_BOOL, &bValue);
+        pThis->m_bMsgReflect = got ? (bValue & 1) : 0;
+        pThis->m_bUIDead =
+            static_cast<unsigned char>(impl__AmbientUIDead_COleControl__QEAAHXZ(pThis)) & 1;
+    }
+    ReleaseIface(&pThis->m_pInPlaceSite);
+    void* p = nullptr;
+    if (pClientSite == nullptr || pClientSite->QueryInterface(IID_IOleControlSite, &p) < 0)
+        p = nullptr;
+    ReleaseIface(&pThis->m_pControlSite);
+    pThis->m_pControlSite = p;
+    if (pClientSite == nullptr || !pThis->m_bSimpleFrame ||
+        pClientSite->QueryInterface(IID_ISimpleFrameSite, &p) < 0)
+        p = nullptr;
+    ReleaseIface(&pThis->m_pSimpleFrameSite);
+    pThis->m_pSimpleFrameSite = p;
+    CtlVirt<void (MS_ABI*)(COleControl*)>(pThis, 0x318)(pThis);
+    pThis->m_bCountOnAmbients = 0;
+    return S_OK;
 }
 
+// mfc140u RVA 0xf4d0 (ICF-folded `mov eax,0x80004001 ; ret`): E_NOTIMPL.
 // Symbol: ?SetColorScheme@XOleObject@COleControl@@UEAAJPEAUtagLOGPALETTE@@@Z
-extern "C" long MS_ABI impl__SetColorScheme_XOleObject_COleControl__UEAAJPEAUtagLOGPALETTE___Z(void* /*struct*/* p0) {
-    return 0;
+extern "C" long MS_ABI impl__SetColorScheme_XOleObject_COleControl__UEAAJPEAUtagLOGPALETTE___Z(void* /*pItf*/)
+{
+    return static_cast<long>(0x80004001L);  // E_NOTIMPL
 }
 
+// XQuickActivate::SetContentExtent — retail mfc140u 0x1f39a0: adjusts `this`
+// to XOleObject (+0x268) and tail-calls IOleObject::SetExtent(DVASPECT_CONTENT,
+// pSizel) (vtable slot 17).
 // Symbol: ?SetContentExtent@XQuickActivate@COleControl@@UEAAJPEAUtagSIZE@@@Z
-extern "C" long MS_ABI impl__SetContentExtent_XQuickActivate_COleControl__UEAAJPEAUtagSIZE___Z(void* /*struct*/* p0) {
-    return 0;
+extern "C" long MS_ABI impl__SetContentExtent_XQuickActivate_COleControl__UEAAJPEAUtagSIZE___Z(
+    void* pItf, SIZE* pSizel)
+{
+    void* pOleObj = static_cast<char*>(pItf) - 0x58;
+    return ComSlot<long (STDMETHODCALLTYPE*)(void*, DWORD, SIZE*)>(pOleObj, 17)(
+        pOleObj, DVASPECT_CONTENT, pSizel);
 }
 
+// XDataObject::SetData — retail mfc140u 0x1e2ec0: forwards to
+// GetDataSource()->m_xDataObject.SetData (E_OUTOFMEMORY if none).
+// STUB: same missing COleDataSource-derived CControlDataSource as EnumFormatEtc.
 // Symbol: ?SetData@XDataObject@COleControl@@UEAAJPEAUtagFORMATETC@@PEAUtagSTGMEDIUM@@H@Z
-extern "C" long MS_ABI impl__SetData_XDataObject_COleControl__UEAAJPEAUtagFORMATETC__PEAUtagSTGMEDIUM__H_Z(void* /*struct*/* p0, void* /*struct*/* p1, int p2) {
-    return 0;
+extern "C" long MS_ABI impl__SetData_XDataObject_COleControl__UEAAJPEAUtagFORMATETC__PEAUtagSTGMEDIUM__H_Z(
+    void* /*pItf*/, FORMATETC* /*pFormatetc*/, STGMEDIUM* /*pmedium*/, int /*fRelease*/)
+{
+    return static_cast<long>(0x80004001L);  // E_NOTIMPL
 }
 
+// XOleCache::SetData — retail mfc140u 0x1def90: lazy m_pDefIOleCache, then
+// IOleCache::SetData (slot 7).
 // Symbol: ?SetData@XOleCache@COleControl@@UEAAJPEAUtagFORMATETC@@PEAUtagSTGMEDIUM@@H@Z
-extern "C" long MS_ABI impl__SetData_XOleCache_COleControl__UEAAJPEAUtagFORMATETC__PEAUtagSTGMEDIUM__H_Z(void* /*struct*/* p0, void* /*struct*/* p1, int p2) {
-    return 0;
+extern "C" long MS_ABI impl__SetData_XOleCache_COleControl__UEAAJPEAUtagFORMATETC__PEAUtagSTGMEDIUM__H_Z(
+    void* pItf, FORMATETC* pformatetc, STGMEDIUM* pmedium, int fRelease)
+{
+    void* pCache = W4_DefOleCache(CtlFromIface(pItf, offsetof(COleControl, m_xOleCache)));
+    return ComSlot<long (STDMETHODCALLTYPE*)(void*, FORMATETC*, STGMEDIUM*, BOOL)>(pCache, 7)(
+        pCache, pformatetc, pmedium, fRelease);
 }
 
+// XOleObject::SetExtent — retail mfc140u 0x1e74d0 (no state switch):
+//     if (!(dwDrawAspect & DVASPECT_CONTENT)) return E_NOTIMPL;
+//     return <virtual 0x320>(lpsizel) ? S_OK : E_FAIL;    // OnSetExtent(LPSIZEL)
 // Symbol: ?SetExtent@XOleObject@COleControl@@UEAAJKPEAUtagSIZE@@@Z
-extern "C" long MS_ABI impl__SetExtent_XOleObject_COleControl__UEAAJKPEAUtagSIZE___Z(unsigned long p0, void* /*struct*/* p1) {
-    return 0;
+extern "C" long MS_ABI impl__SetExtent_XOleObject_COleControl__UEAAJKPEAUtagSIZE___Z(
+    void* pItf, unsigned long dwDrawAspect, SIZE* lpsizel)
+{
+    COleControl* pThis = CtlFromIface(pItf, offsetof(COleControl, m_xOleObject));
+    if (!(dwDrawAspect & DVASPECT_CONTENT)) return static_cast<long>(0x80004001L);
+    const int b = CtlVirt<int (MS_ABI*)(COleControl*, SIZE*)>(pThis, 0x320)(pThis, lpsizel);
+    return b ? S_OK : E_FAIL;
 }
 
 // Symbol: ?SetHostNames@XOleObject@COleControl@@UEAAJPEB_W0@Z
@@ -5256,39 +6325,103 @@ extern "C" long MS_ABI impl__SetHostNames_XOleObject_COleControl__UEAAJPEB_W0_Z(
     return 0;
 }
 
+// mfc140u RVA 0xf4d0 (ICF-folded `mov eax,0x80004001 ; ret`): E_NOTIMPL.
 // Symbol: ?SetMoniker@XOleObject@COleControl@@UEAAJKPEAUIMoniker@@@Z
-extern "C" long MS_ABI impl__SetMoniker_XOleObject_COleControl__UEAAJKPEAUIMoniker___Z(unsigned long p0, void* /*struct*/* p1) {
-    return 0;
+extern "C" long MS_ABI impl__SetMoniker_XOleObject_COleControl__UEAAJKPEAUIMoniker___Z(void* /*pItf*/)
+{
+    return static_cast<long>(0x80004001L);  // E_NOTIMPL
 }
 
+// XOleInPlaceObject::SetObjectRects — retail mfc140u 0x1e5840:
+//     return <virtual 0x330>(lprcPos, lprcClip) ? S_OK : E_FAIL;   // OnSetObjectRects
 // Symbol: ?SetObjectRects@XOleInPlaceObject@COleControl@@UEAAJPEBUtagRECT@@0@Z
-extern "C" long MS_ABI impl__SetObjectRects_XOleInPlaceObject_COleControl__UEAAJPEBUtagRECT__0_Z(const void* /*struct*/* p0, const void* /*struct*/* p1) {
-    return 0;
+extern "C" long MS_ABI impl__SetObjectRects_XOleInPlaceObject_COleControl__UEAAJPEBUtagRECT__0_Z(
+    void* pItf, const RECT* lprcPos, const RECT* lprcClip)
+{
+    COleControl* pThis = CtlFromIface(pItf, offsetof(COleControl, m_xOleInPlaceObject));
+    CtlModuleScope state(pThis);
+    const int b = CtlVirt<int (MS_ABI*)(COleControl*, const RECT*, const RECT*)>(pThis, 0x330)(
+        pThis, lprcPos, lprcClip);
+    return b ? S_OK : E_FAIL;
 }
 
+// XOleInPlaceActiveObject::TranslateAccelerator — retail mfc140u 0x1e5bb0:
+//     if (<virtual 0x228>(pMsg)) return S_OK;              // PreTranslateMessage
+//     if (m_pControlSite)
+//         return m_pControlSite->TranslateAccelerator(pMsg, (short)GetShiftState()); // slot 7
+//     return S_FALSE;
 // Symbol: ?TranslateAcceleratorW@XOleInPlaceActiveObject@COleControl@@UEAAJPEAUtagMSG@@@Z
-extern "C" long MS_ABI impl__TranslateAcceleratorW_XOleInPlaceActiveObject_COleControl__UEAAJPEAUtagMSG___Z(void* /*struct*/* p0) {
-    return 0;
+extern "C" long MS_ABI impl__TranslateAcceleratorW_XOleInPlaceActiveObject_COleControl__UEAAJPEAUtagMSG___Z(
+    void* pItf, MSG* pMsg)
+{
+    COleControl* pThis = CtlFromIface(pItf, offsetof(COleControl, m_xOleInPlaceActiveObject));
+    CtlModuleScope state(pThis);
+    if (CtlVirt<int (MS_ABI*)(COleControl*, MSG*)>(pThis, 0x228)(pThis, pMsg)) return S_OK;
+    void* pSite = pThis->m_pControlSite;
+    if (pSite == nullptr) return S_FALSE;
+    return ComSlot<long (STDMETHODCALLTYPE*)(void*, MSG*, DWORD)>(pSite, 7)(
+        pSite, pMsg, static_cast<DWORD>(static_cast<long>(GetShiftState())));
 }
 
+// XOleInPlaceObject::UIDeactivate — retail mfc140u 0x1e5760:
+//     m_bPendingUIActivation = FALSE;
+//     if (m_bUIActive) {
+//         DestroyTracker();  m_bUIActive = FALSE;
+//         if (m_pInPlaceDoc) m_pInPlaceDoc->SetActiveObject(NULL, NULL);   // slot 8
+//         m_pInPlaceFrame->SetActiveObject(NULL, NULL);
+//         <virtual 0x518>();  <virtual 0x528>();
+//         m_pInPlaceSite->OnUIDeactivate(FALSE);                           // slot 10
+//     }
+//     return S_OK;
 // Symbol: ?UIDeactivate@XOleInPlaceObject@COleControl@@UEAAJXZ
-extern "C" long MS_ABI impl__UIDeactivate_XOleInPlaceObject_COleControl__UEAAJXZ() {
-    return 0;
+extern "C" long MS_ABI impl__UIDeactivate_XOleInPlaceObject_COleControl__UEAAJXZ(void* pItf)
+{
+    COleControl* pThis = CtlFromIface(pItf, offsetof(COleControl, m_xOleInPlaceObject));
+    CtlModuleScope state(pThis);
+    pThis->m_bPendingUIActivation = 0;
+    if (pThis->m_bUIActive) {
+        impl__DestroyTracker_COleControl__IEAAXXZ(pThis);
+        pThis->m_bUIActive = 0;
+        using SetActiveFn = long (STDMETHODCALLTYPE*)(void*, void*, const wchar_t*);
+        if (void* pDoc = pThis->m_pInPlaceDoc) ComSlot<SetActiveFn>(pDoc, 8)(pDoc, nullptr, nullptr);
+        void* pFrame = pThis->m_pInPlaceFrame;
+        ComSlot<SetActiveFn>(pFrame, 8)(pFrame, nullptr, nullptr);
+        CtlVirt<void (MS_ABI*)(COleControl*)>(pThis, 0x518)(pThis);
+        CtlVirt<void (MS_ABI*)(COleControl*)>(pThis, 0x528)(pThis);
+        void* pSite = pThis->m_pInPlaceSite;
+        ComSlot<long (STDMETHODCALLTYPE*)(void*, BOOL)>(pSite, 10)(pSite, FALSE);
+    }
+    return S_OK;
 }
 
+// XOleObject::Unadvise — retail mfc140u 0x1e7740:
+//     return m_pOleAdviseHolder ? m_pOleAdviseHolder->Unadvise(dwConnection) : E_FAIL;
 // Symbol: ?Unadvise@XOleObject@COleControl@@UEAAJK@Z
-extern "C" long MS_ABI impl__Unadvise_XOleObject_COleControl__UEAAJK_Z(unsigned long p0) {
-    return 0;
+extern "C" long MS_ABI impl__Unadvise_XOleObject_COleControl__UEAAJK_Z(void* pItf, unsigned long dwConnection)
+{
+    COleControl* pThis = CtlFromIface(pItf, offsetof(COleControl, m_xOleObject));
+    if (pThis->m_pOleAdviseHolder == nullptr) return E_FAIL;
+    return pThis->m_pOleAdviseHolder->Unadvise(dwConnection);
 }
 
+// XOleCache::Uncache — retail mfc140u 0x1dee70: the only cache method that
+// checks the lazily created handler:
+//     if (!m_pDefIOleCache && !(m_pDefIOleCache = QueryDefHandler(IID_IOleCache)))
+//         return E_NOINTERFACE;
+//     return m_pDefIOleCache->Uncache(dwConnection);    // slot 4
 // Symbol: ?Uncache@XOleCache@COleControl@@UEAAJK@Z
-extern "C" long MS_ABI impl__Uncache_XOleCache_COleControl__UEAAJK_Z(unsigned long p0) {
-    return 0;
+extern "C" long MS_ABI impl__Uncache_XOleCache_COleControl__UEAAJK_Z(void* pItf, unsigned long dwConnection)
+{
+    void* pCache = W4_DefOleCache(CtlFromIface(pItf, offsetof(COleControl, m_xOleCache)));
+    if (pCache == nullptr) return E_NOINTERFACE;
+    return ComSlot<long (STDMETHODCALLTYPE*)(void*, DWORD)>(pCache, 4)(pCache, dwConnection);
 }
 
+// mfc140u RVA 0xf4d0 (ICF-folded `mov eax,0x80004001 ; ret`): E_NOTIMPL.
 // Symbol: ?Unfreeze@XViewObject@COleControl@@UEAAJK@Z
-extern "C" long MS_ABI impl__Unfreeze_XViewObject_COleControl__UEAAJK_Z(unsigned long p0) {
-    return 0;
+extern "C" long MS_ABI impl__Unfreeze_XViewObject_COleControl__UEAAJK_Z(void* /*pItf*/)
+{
+    return static_cast<long>(0x80004001L);  // E_NOTIMPL
 }
 
 // Symbol: ?Update@XOleObject@COleControl@@UEAAJXZ

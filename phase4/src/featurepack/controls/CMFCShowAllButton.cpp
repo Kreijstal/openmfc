@@ -22,6 +22,12 @@ extern "C" void MS_ABI impl__StartPopupMenuTimer_CMFCPopupMenuBar__QEAAXPEAVCMFC
 extern "C" void MS_ABI impl__ShowAllCommands_CMFCPopupMenu__QEAAXXZ(void* pThis);
 extern "C" std::int32_t impl__m_bShowAllMenusDelay_CMFCMenuBar__1HA;
 extern "C" void* impl__m_pVisManager_CMFCVisualManager__1PEAV1_EA;
+extern "C" void MS_ABI impl__FillInterior_CMFCToolBarButton__IEAAXPEAVCDC__AEBVCRect__HH_Z(
+    void* pThis, CDC* pDC, const CRect* pRect, int bHighlight, int bMenuImage);                 // featurepack/toolbar/CMFCToolBarButton.cpp
+extern "C" void MS_ABI impl__OnDrawShowAllMenuItems_CMFCVisualManager__UEAAXPEAVCDC__VCRect__W4AFX_BUTTON_STATE_1__Z(
+    CMFCVisualManager* pThis, CDC* pDC, CRect rect, CMFCVisualManager::AFX_BUTTON_STATE state); // featurepack/visualmanager/CMFCVisualManager.cpp
+extern "C" void MS_ABI impl__OnDrawButtonBorder_CMFCVisualManager__UEAAXPEAVCDC__PEAVCMFCToolBarButton__VCRect__W4AFX_BUTTON_STATE_1__Z(
+    CMFCVisualManager* pThis, CDC* pDC, CMFCToolBarButton* pButton, CRect rect, CMFCVisualManager::AFX_BUTTON_STATE state);
 extern "C" int MS_ABI impl__GetShowAllMenuItemsHeight_CMFCVisualManager__UEAAHPEAVCDC__AEBVCSize___Z(
     CMFCVisualManager* pThis, CDC* pDC, const CSize* pSize);
 extern "C" void* MS_ABI impl___0CMFCToolBarMenuButton__QEAA_XZ(void* pThis);
@@ -120,16 +126,43 @@ extern "C" int MS_ABI impl__OnClick_CMFCShowAllButton__UEAAHPEAVCWnd__H_Z(
     return TRUE;
 }
 
-// Stub: retail RVA 0x12ea60 (mfc140u) insets the rectangle, calls
-// CMFCToolBarButton::FillInterior, and then dispatches visual-manager drawing and
-// border slots. FillInterior's current impl__ body is empty, so forwarding to it
-// would still omit the retail fill; do not claim a partial drawing path as complete.
+// Retail RVA 0x12ea60 (mfc140u), transcribed:
+//     CRect rectBorder = rect; rectBorder.DeflateRect(1, 1);          // IAT InflateRect(-1, -1)
+//     FillInterior(pDC, rect, bHighlight);                            // 0x15e300 (bMenuImage FALSE)
+//     AFX_BUTTON_STATE state = bHighlight ? ButtonsIsHighlighted (2)
+//         : (m_nStyle & (TBBS_PRESSED | TBBS_CHECKED)) ? ButtonsIsPressed (1) : ButtonsIsRegular (0);
+//     CMFCVisualManager::GetInstance()->OnDrawShowAllMenuItems(pDC, rectBorder, state);   // vslot +0x608
+//     if (m_nStyle & (TBBS_PRESSED | TBBS_CHECKED))                   // +0x28 & 0x30000
+//         CMFCVisualManager::GetInstance()->OnDrawButtonBorder(pDC, this, rectBorder, ButtonsIsPressed);  // vslot +0x120
+//     else if (bHighlight)
+//         CMFCVisualManager::GetInstance()->OnDrawButtonBorder(pDC, this, rectBorder, ButtonsIsHighlighted);
+// DEVIATION: GetInstance (the non-exported lazy accessor 0x9774) is replaced by the
+// exported ?m_pVisManager@CMFCVisualManager@@ pointer, and the two manager virtuals
+// go to the base-class exports, as the sibling OnCalculateSize does; a NULL manager
+// skips the manager calls.
 // Symbol: ?OnDraw@CMFCShowAllButton@@UEAAXPEAVCDC@@AEBVCRect@@PEAVCMFCToolBarImages@@HHHHH@Z
 extern "C" void MS_ABI impl__OnDraw_CMFCShowAllButton__UEAAXPEAVCDC__AEBVCRect__PEAVCMFCToolBarImages__HHHHH_Z(
     void* pThis, CDC* pDC, const CRect* pRect, CMFCToolBarImages* pImages,
     int bHorz, int bCustomizeMode, int bHighlight, int bDrawBorder, int bGrayDisabledButtons) {
-    (void)pThis; (void)pDC; (void)pRect; (void)pImages;
-    (void)bHorz; (void)bCustomizeMode; (void)bHighlight; (void)bDrawBorder; (void)bGrayDisabledButtons;
+    (void)pImages; (void)bHorz; (void)bCustomizeMode; (void)bDrawBorder; (void)bGrayDisabledButtons;
+    auto* pButton = static_cast<CMFCToolBarButton*>(pThis);
+    RECT rectBorder = { pRect->left, pRect->top, pRect->right, pRect->bottom };
+    ::InflateRect(&rectBorder, -1, -1);
+    impl__FillInterior_CMFCToolBarButton__IEAAXPEAVCDC__AEBVCRect__HH_Z(pThis, pDC, pRect, bHighlight, FALSE);
+    int state;
+    if (bHighlight) state = 2;
+    else state = (pButton->m_nStyle & 0x30000u) != 0 ? 1 : 0;
+    auto* pManager = static_cast<CMFCVisualManager*>(impl__m_pVisManager_CMFCVisualManager__1PEAV1_EA);
+    if (pManager == nullptr) return;
+    impl__OnDrawShowAllMenuItems_CMFCVisualManager__UEAAXPEAVCDC__VCRect__W4AFX_BUTTON_STATE_1__Z(
+        pManager, pDC, CRect(rectBorder), static_cast<CMFCVisualManager::AFX_BUTTON_STATE>(state));
+    if (pButton->m_nStyle & 0x30000u) {
+        impl__OnDrawButtonBorder_CMFCVisualManager__UEAAXPEAVCDC__PEAVCMFCToolBarButton__VCRect__W4AFX_BUTTON_STATE_1__Z(
+            pManager, pDC, pButton, CRect(rectBorder), static_cast<CMFCVisualManager::AFX_BUTTON_STATE>(1));
+    } else if (bHighlight) {
+        impl__OnDrawButtonBorder_CMFCVisualManager__UEAAXPEAVCDC__PEAVCMFCToolBarButton__VCRect__W4AFX_BUTTON_STATE_1__Z(
+            pManager, pDC, pButton, CRect(rectBorder), static_cast<CMFCVisualManager::AFX_BUTTON_STATE>(2));
+    }
 }
 
 // Retail RVA 0x12ec90 (mfc140u; located via the Unicode ordinal/RVA map although

@@ -8,6 +8,7 @@
 #include "detail/MfccoreSupport.h"
 #include "detail/FeaturePackDockSite.h"
 #include "detail/DragFrameSupport.h"
+#include "detail/CPaneFrameWndSupport.h"
 
 #include <cstddef>
 #include <cstdint>
@@ -169,6 +170,9 @@ extern "C" std::int32_t impl__m_bCustomizeMode_CMFCToolBar__1HA;
 extern "C" void* impl__g_pTopLevelFrame__3PEAVCFrameWnd__EA;
 extern "C" void MS_ABI impl__Initialize_AFX_GLOBAL_DATA__QEAAXXZ(void* pThis);
 extern "C" unsigned char impl__afxGlobalData__3UAFX_GLOBAL_DATA__A[720];
+
+extern "C" void* MS_ABI impl__GetPane_CPaneFrameWnd__UEBAPEAVCWnd__XZ(void* pThis);
+extern "C" CRuntimeClass* MS_ABI impl__GetThisClass_CMultiPaneFrameWnd__SAPEAUCRuntimeClass__XZ();
 
 // Sibling thunks defined further down in THIS file.
 extern "C" void MS_ABI impl__UpdateVirtualRect_CPane__QEAAXXZ(CPane* pThis);
@@ -1602,15 +1606,25 @@ extern "C" void MS_ABI impl__OnBeforeChangeParent_CPane__UEAAXPEAVCWnd__H_Z(
 }
 
 // Symbol: ?OnBeforeDock@CPane@@MEAAHPEAPEAVCBasePane@@PEBUtagRECT@@W4AFX_DOCK_METHOD@@@Z
-// STUB (preserves the prior return-TRUE approximation). Retail mfc140u entry
-// RVA 0xa0340 gets the parent mini-frame and, if present, copies its m_bPinned
-// (+0xfc) into this pane's m_bPinState (+0x21c), then returns TRUE. The pin bit
-// lives in PaneFrameState in CPaneFrameWndSupport.h, but the available state
-// accessors are C++ helpers defined in another TU; calling one here adds a new
-// C++ undefined symbol rejected by checkfile's link audit. A C-linkage accessor
-// is needed to reproduce the conditional pin-state copy.
+// Retail mfc140u entry RVA 0xa0340, transcribed:
+//   CPaneFrameWnd* pMiniFrame = GetParentMiniFrame(FALSE);   // slot 140
+//   if (pMiniFrame != NULL) m_bPinState = pMiniFrame->m_bPinned;   // +0x21c <- +0xfc
+//   return TRUE;
+// OpenMFC keeps CPaneFrameWnd::m_bPinned in the PaneFrameState side table
+// (detail/CPaneFrameWndSupport.h, `pinned`), read under its mutex.
 extern "C" int MS_ABI impl__OnBeforeDock_CPane__MEAAHPEAPEAVCBasePane__PEBUtagRECT__W4AFX_DOCK_METHOD___Z(
-    CPane*, CBasePane**, const RECT*, int) {
+    CPane* pThis, CBasePane**, const RECT*, int) {
+    if (pThis == nullptr) return TRUE;
+    void* pMiniFrame = impl__GetParentMiniFrame_CBasePane__UEBAPEAVCPaneFrameWnd__H_Z(pThis, FALSE);
+    if (pMiniFrame != nullptr) {
+        BOOL bPinned = FALSE;
+        {
+            std::lock_guard<std::mutex> lock(openmfc::detail::cpaneframewnd::g_other6Mutex);
+            const auto* pState = openmfc::detail::cpaneframewnd::FindStatePtr(pMiniFrame);
+            if (pState != nullptr) bPinned = pState->pinned ? TRUE : FALSE;
+        }
+        pThis->m_bPinState = bPinned;
+    }
     return TRUE;
 }
 
@@ -1793,6 +1807,94 @@ extern "C" void MS_ABI impl__OnLButtonDblClk_CPane__IEAAXIVCPoint___Z(
     RECT rectFloat = pThis->m_recentDockInfo.m_layout.m_rectRecentFloatingRect;
     impl__FloatPane_CPane__UEAAHVCRect__W4AFX_DOCK_METHOD___N_Z(
         pThis, &rectFloat, kDockMethodDblClick, true);
+    impl__Default_CWnd__IEAA_JXZ(static_cast<CWnd*>(pThis));
+}
+
+namespace {
+// CPaneFrameWnd::GetPaneCount() -- CPaneFrameWnd vtable slot 106 (+0x350).  In
+// the CPaneFrameWnd vftable (mfc140u RVA 0x2f7b88) the slot holds the unexported
+// inline body at mfc140u RVA 0xad030, afxpaneframewnd.h:125:
+//     return CWnd::FromHandlePermanent(m_hEmbeddedBar) != NULL ? 1 : 0;
+// CMultiPaneFrameWnd overrides it (afxmultipaneframewnd.h:52) with
+//     return m_barContainerManager.GetPaneCount();   // m_lstControlBars.GetCount()
+// No vtable is modeled, so the dispatch is reproduced with an IsKindOf test.
+// The single-pane path uses CPaneFrameWnd::GetPane's thunk, which is OpenMFC's
+// model of the m_hEmbeddedBar lookup; the multi-pane path reads
+// m_lstControlBars.m_nCount (+0x8 list, +0x18 count => +0x20) of the embedded
+// retail-shaped manager (CPaneContainerManager.cpp pins those offsets).
+int MiniFramePaneCount(void* pMiniFrame) {
+    if (impl__IsKindOf_CObject__QEBAHPEBUCRuntimeClass___Z(
+            static_cast<const CObject*>(pMiniFrame),
+            impl__GetThisClass_CMultiPaneFrameWnd__SAPEAUCRuntimeClass__XZ())) {
+        const unsigned char* pManager = static_cast<const unsigned char*>(
+            static_cast<CMultiPaneFrameWnd*>(pMiniFrame)->GetContainerManager());
+        INT_PTR nCount = 0;
+        std::memcpy(&nCount, pManager + 0x20, sizeof(nCount));
+        return static_cast<int>(nCount);
+    }
+    return impl__GetPane_CPaneFrameWnd__UEBAPEAVCWnd__XZ(pMiniFrame) != nullptr ? 1 : 0;
+}
+}  // namespace
+
+// CPane::OnLButtonDown -- transcribed from retail mfc140u entry RVA 0x9f810:
+//   if (!m_bCaptured && CanFloat()) {                         // +0x210, slot 117
+//       CPaneFrameWnd* pMiniFrame = GetParentMiniFrame(FALSE);   // slot 140
+//       if ((GetDockingMode() & DT_IMMEDIATE) || pMiniFrame != NULL) {  // slot 112
+//           StoreRecentDockSiteInfo();                        // slot 201
+//           if (pMiniFrame == NULL) {
+//               EnterDragMode(TRUE);                          // slot 199
+//               m_bWasFloatingBeforeMove = FALSE;             // +0x3ec
+//           } else if (pMiniFrame->GetPaneCount() == 1) {     // frame slot 106
+//               ::MapWindowPoints(m_hWnd, pMiniFrame->m_hWnd, &point, 1);
+//               ::SendMessage(pMiniFrame->m_hWnd, WM_LBUTTONDOWN, nFlags,
+//                             MAKELPARAM(point.x, point.y));
+//               m_bWasFloatingBeforeMove = TRUE;
+//               return;                                       // no Default()
+//           } else {
+//               EnterDragMode(TRUE);
+//               m_bWasFloatingBeforeMove = FALSE;
+//               return;                                       // no Default()
+//           }
+//       } else if (GetDockingMode() & DT_STANDARD) {
+//           EnterDragMode(TRUE);
+//       }
+//   }
+//   Default();                                                // 0x28ac80
+// (MapWindowPoints / SendMessageW resolved through the import table.)
+// As elsewhere in this file, the CPane virtuals are reached through their
+// exported implementations' thunks (no vtable), losing derived overrides.
+// Symbol: ?OnLButtonDown@CPane@@IEAAXIVCPoint@@@Z
+extern "C" void MS_ABI impl__OnLButtonDown_CPane__IEAAXIVCPoint___Z(
+    CPane* pThis, unsigned int nFlags, CPoint point) {
+    if (pThis == nullptr) return;
+    if (!pThis->m_bCaptured && impl__CanFloat_CBasePane__UEBAHXZ(pThis)) {
+        void* pMiniFrame = impl__GetParentMiniFrame_CBasePane__UEBAPEAVCPaneFrameWnd__H_Z(pThis, FALSE);
+        const int nMode = impl__GetDockingMode_CBasePane__UEBA_AW4AFX_DOCK_TYPE__XZ(pThis);
+        if ((nMode & kDockTypeImmediate) != 0 || pMiniFrame != nullptr) {
+            impl__StoreRecentDockSiteInfo_CPane__MEAAXXZ(pThis);
+            if (pMiniFrame == nullptr) {
+                impl__EnterDragMode_CPane__MEAAXH_Z(pThis, TRUE);
+                pThis->m_bWasFloatingBeforeMove = FALSE;
+            } else {
+                BOOL bForwarded = FALSE;
+                if (MiniFramePaneCount(pMiniFrame) == 1) {
+                    const HWND hWndMini = reinterpret_cast<CWnd*>(pMiniFrame)->m_hWnd;
+                    POINT pt = {point.x, point.y};
+                    ::MapWindowPoints(pThis->m_hWnd, hWndMini, &pt, 1);
+                    ::SendMessageW(hWndMini, WM_LBUTTONDOWN, static_cast<WPARAM>(nFlags),
+                                   MAKELPARAM(static_cast<WORD>(pt.x), static_cast<WORD>(pt.y)));
+                    bForwarded = TRUE;
+                } else {
+                    impl__EnterDragMode_CPane__MEAAXH_Z(pThis, TRUE);
+                }
+                pThis->m_bWasFloatingBeforeMove = bForwarded;
+                return;
+            }
+        } else if ((impl__GetDockingMode_CBasePane__UEBA_AW4AFX_DOCK_TYPE__XZ(pThis) &
+                    kDockTypeStandard) != 0) {
+            impl__EnterDragMode_CPane__MEAAXH_Z(pThis, TRUE);
+        }
+    }
     impl__Default_CWnd__IEAA_JXZ(static_cast<CWnd*>(pThis));
 }
 

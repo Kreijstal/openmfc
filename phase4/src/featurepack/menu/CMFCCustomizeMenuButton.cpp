@@ -101,6 +101,7 @@ extern "C" void MS_ABI impl__CopyFrom_CMFCCustomizeMenuButton__MEAAXAEBVCMFCTool
 // Symbol: ?CreateObject@CMFCCustomizeMenuButton@@SAPEAVCObject@@XZ
 extern "C" CObject* MS_ABI impl__CreateObject_CMFCCustomizeMenuButton__SAPEAVCObject__XZ(void)
 {
+    // STUB: needs a CMFCCustomizeMenuButton MSVC vftable; no MSVC-layout CMFCToolBarMenuButton vtable exists to derive it from
     // TODO(clean-room): leave stubbed until the derived-vftable installation
     // can be represented; the local constructor only initializes the base.
     return nullptr;
@@ -225,6 +226,7 @@ extern "C" void MS_ABI impl__OnDraw_CMFCCustomizeMenuButton__MEAAXPEAVCDC__AEBVC
     void* pThis, void* pDC, const CRect* pRect, void* pImages,
     int bHorz, int bCustomizeMode, int bHighlight, int bDrawBorder, int bGrayDisabledButtons)
 {
+    // STUB: needs button virtual dispatch (slots 0x128/0x208) and CMFCVisualManager vslots 0x5c8/0xa0/0x130/0x140, none of which have retail-layout vtables in OpenMFC
     (void)pThis;
     (void)pDC;
     (void)pRect;

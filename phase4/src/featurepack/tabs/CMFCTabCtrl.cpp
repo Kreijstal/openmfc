@@ -39,7 +39,10 @@
 #include "openmfc/afxwin.h"
 #include "openmfc/afxmfc.h"
 
+#include <cstddef>
 #include <cstdint>
+#include <cstdlib>
+#include <cstring>
 #include <limits>
 
 #ifdef __GNUC__
@@ -73,11 +76,121 @@ extern "C" int MS_ABI impl__SetImageList_CMFCBaseTabCtrl__UEAAHPEAU_IMAGELIST___
 extern "C" int MS_ABI impl__GetTabFromPoint_CMFCBaseTabCtrl__UEBAHAEAVCPoint___Z(const CMFCBaseTabCtrl*, CPoint&);
 extern "C" UINT impl__AFX_WM_CHANGING_ACTIVE_TAB__3IA;
 extern "C" UINT impl__AFX_WM_CHANGE_ACTIVE_TAB__3IA;
+extern "C" UINT impl__AFX_WM_ON_DRAGCOMPLETE__3IA;                       // core/runtime/Globals.cpp
+extern "C" CWnd* MS_ABI impl__FromHandle_CWnd__SAPEAV1_PEAUHWND_____Z(HWND hWnd);  // core/window/CWnd.cpp
+extern "C" int MS_ABI impl__GetVisibleTabsNum_CMFCBaseTabCtrl__UEBAHXZ(const CMFCBaseTabCtrl* pThis);
+extern "C" void MS_ABI impl__SwapTabs_CMFCBaseTabCtrl__UEAAXHH_Z(CMFCBaseTabCtrl* pThis, int iTab1, int iTab2);
+extern "C" BOOL MS_ABI impl__GetScrollInfo_CWnd__QEAAHHPEAUtagSCROLLINFO__I_Z(
+    CWnd* self, int bar, SCROLLINFO* info, UINT mask);                    // core/window/CWndScrolling.cpp
+extern "C" void MS_ABI impl__SetStdImage_CMFCButton__QEAAXW4IMAGES_IDS_CMenuImages__W4IMAGE_STATE_3_0_Z(
+    void* pThis, int nImageId, int nState, int nStateDisabled);           // featurepack/controls/CMFCButton.cpp
+extern "C" int MS_ABI impl__CreateToolTip_CTooltipManager__SAHAEAPEAVCToolTipCtrl__PEAVCWnd__I_Z(
+    CToolTipCtrl** ppToolTip, CWnd* parent, unsigned int type);           // featurepack/customize/CTooltipManager.cpp
+extern "C" void MS_ABI impl__DeleteToolTip_CTooltipManager__SAXAEAPEAVCToolTipCtrl___Z(
+    CToolTipCtrl** ppToolTip);                                            // featurepack/customize/CTooltipManager.cpp
+extern "C" int MS_ABI impl__AddTool_CToolTipCtrl__QEAAHPEAVCWnd__PEB_WPEBUtagRECT___K_Z(
+    CToolTipCtrl* pThis, CWnd* pWnd, const wchar_t* lpszText, const RECT* lpRectTool,
+    unsigned __int64 nIDTool);                                            // core/controls/Thunks.cpp
+extern "C" unsigned int MS_ABI impl__TrackPopupMenu_CContextMenuManager__UEAAIPEAUHMENU____HHPEAVCWnd__H_Z(
+    CContextMenuManager* pThis, HMENU hMenu, int x, int y, CWnd* pWndOwner, int bRightAlign);  // featurepack/menu/CContextMenuManager.cpp
+extern "C" CWinApp* MS_ABI impl__AfxGetApp__YAPEAVCWinApp__XZ();
+extern "C" int MS_ABI impl__IsKindOf_CObject__QEBAHPEBUCRuntimeClass___Z(const CObject* pThis, const CRuntimeClass* pClass);
 extern "C" UINT impl__AFX_WM_ON_HSCROLL__3IA;
 extern "C" UINT impl__AFX_WM_UPDATETOOLTIPS__3IA;
 extern "C" UINT impl__AFX_WM_GETDRAGBOUNDS__3IA;
-extern "C" UINT impl__AFX_WM_ON_DRAGCOMPLETE__3IA;
 extern "C" CRuntimeClass* MS_ABI impl__GetThisClass_CWinAppEx__SAPEAUCRuntimeClass__XZ();
+extern "C" void MS_ABI impl___3_YAXPEAX_Z(void* ptr);                     // detail/MemcoreSupport.cpp
+extern "C" void MS_ABI impl__AfxThrowInvalidArgException__YAXXZ();        // detail/MfcExceptionsSupport.cpp
+
+// Exports of this file used before their definitions.
+extern "C" void MS_ABI impl__DrawResizeDragRect_CMFCTabCtrl__MEAAXAEAVCRect__0_Z(
+    CMFCTabCtrl* pThis, CRect& rectNew, CRect& rectLast);
+extern "C" void MS_ABI impl__HideActiveWindowHorzScrollBar_CMFCTabCtrl__QEAAXXZ(CMFCTabCtrl* pThis);
+extern "C" void MS_ABI impl__AdjustTabs_CMFCTabCtrl__MEAAXXZ(CMFCTabCtrl* pThis);
+extern "C" int MS_ABI impl__SetActiveTab_CMFCTabCtrl__UEAAHH_Z(CMFCTabCtrl* pThis, int iTab);
+extern "C" int MS_ABI impl__SynchronizeScrollBar_CMFCTabCtrl__QEAAHPEAUtagSCROLLINFO___Z(
+    CMFCTabCtrl* pThis, SCROLLINFO* pScrollInfo);
+extern "C" void MS_ABI impl__UpdateScrollButtonsState_CMFCTabCtrl__IEAAXXZ(CMFCTabCtrl* pThis);
+
+//------------------------------------------------------------------------------
+// Typed views over retail member offsets.
+//
+// CMFCBaseTabCtrl is retail-sized (0x3c0) and CMFCTabCtrl's only member is the
+// opaque _mfctabctrl_padding that follows it up to the retail sizeof 0x3d68,
+// so every retail CMFCTabCtrl member offset in [0x3c0, 0x3d68) names bytes of
+// that padding. The few base-class offsets used below (0x1b8/0x1c0 tooltips,
+// 0x1c8 m_bCustomToolTips, 0x1cc m_iCurTab, 0x3b8 m_bUserSelectedTab) fall in
+// CMFCBaseTabCtrl's opaque option/tail blocks. Fields our side-table layout
+// never writes stay zero, i.e. read as the retail constructor's defaults.
+//------------------------------------------------------------------------------
+namespace {
+static_assert(sizeof(CMFCBaseTabCtrl) == 0x3c0, "retail CMFCBaseTabCtrl size");
+static_assert(sizeof(CMFCTabCtrl) == 0x3d68, "retail CMFCTabCtrl size");
+
+template <class T>
+inline T& TabField(const CMFCBaseTabCtrl* p, std::size_t off)
+{
+    return *reinterpret_cast<T*>(reinterpret_cast<unsigned char*>(
+        const_cast<CMFCBaseTabCtrl*>(p)) + off);
+}
+inline int& TabInt(const CMFCBaseTabCtrl* p, std::size_t off) { return TabField<int>(p, off); }
+inline CRect& TabRect(const CMFCBaseTabCtrl* p, std::size_t off) { return TabField<CRect>(p, off); }
+inline HWND TabHwnd(const CMFCBaseTabCtrl* p) { return p->GetSafeHwnd(); }
+
+// Retail CMFCTabCtrl members (offsets from the mfc140u bodies cited below).
+constexpr std::size_t kFlat             = 0x3c0;  // m_bFlat
+constexpr std::size_t kIsOneNoteStyle   = 0x3c4;  // 3D OneNote style
+constexpr std::size_t kIsVS2005Style    = 0x3c8;
+constexpr std::size_t kLeftRightRounded = 0x3cc;
+constexpr std::size_t kSharedScroll     = 0x3d0;
+constexpr std::size_t kScroll           = 0x3d4;
+constexpr std::size_t kTabCloseButton   = 0x3d8;
+constexpr std::size_t kDrawFrame        = 0x3f0;
+constexpr std::size_t kHideNoTabs       = 0x3f4;
+constexpr std::size_t kActiveTabBold    = 0x3f8;
+constexpr std::size_t kActiveTabCloseBtn= 0x3fc;
+constexpr std::size_t kTabDocumentsMenu = 0x400;
+constexpr std::size_t kHiddenDocuments  = 0x404;
+constexpr std::size_t kResize           = 0x40c;
+constexpr std::size_t kScrollLeft       = 0x410;  // int scroll-bar strip left
+constexpr std::size_t kTabsHorzOffset   = 0x414;
+constexpr std::size_t kTabsHorzOffsetMax= 0x418;
+constexpr std::size_t kTabsTotalWidth   = 0x41c;
+constexpr std::size_t kFirstVisibleTab  = 0x420;
+constexpr std::size_t kHorzScrollWidth  = 0x424;
+constexpr std::size_t kTabMaxWidth      = 0x428;
+constexpr std::size_t kRectTabSplitter  = 0x42c;  // CRect
+constexpr std::size_t kRectTabsArea2    = 0x43c;  // CRect (Draw3DTab clip)
+constexpr std::size_t kRectTabsArea     = 0x44c;  // CRect
+constexpr std::size_t kRectResizeDrag   = 0x47c;  // CRect
+constexpr std::size_t kRectResizeBounds = 0x48c;  // CRect
+constexpr std::size_t kWndScroll        = 0x4a0;  // embedded CScrollBar (m_hWnd at +0x40)
+constexpr std::size_t kBtnScrollLeft    = 0x588;  // embedded CMFCTabButton, 0xb20 bytes each
+constexpr std::size_t kBtnScrollRight   = 0x10a8;
+constexpr std::size_t kBtnClose         = 0x3208;
+constexpr std::size_t kResizeMode       = 0x3d28;
+constexpr std::size_t kButtonsListHead  = 0x3d38; // CList<HWND,HWND> m_lstButtons (at 0x3d30), m_pNodeHead
+// Retail CMFCBaseTabCtrl members.
+constexpr std::size_t kTabsArraySize    = 0x110;  // m_arTabs.GetSize()
+constexpr std::size_t kToolTip          = 0x1b8;  // CToolTipCtrl* m_pToolTip
+constexpr std::size_t kToolTipClose     = 0x1c0;  // CToolTipCtrl* m_pToolTipClose
+constexpr std::size_t kCustomToolTips   = 0x1c8;
+constexpr std::size_t kCurTab           = 0x1cc;  // m_iCurTab
+
+inline bool AnyRoundedStyle(const CMFCBaseTabCtrl* p)
+{
+    return TabInt(p, kIsOneNoteStyle) || TabInt(p, kIsVS2005Style) || TabInt(p, kLeftRightRounded);
+}
+inline HWND ChildHwnd(const CMFCBaseTabCtrl* p, std::size_t off)
+{
+    return TabField<HWND>(p, off + 0x40);  // CWnd::m_hWnd of the embedded child
+}
+
+// CList<HWND,HWND>::CNode: pNext +0, pPrev +8, data +0x10.
+struct HwndListNode { HwndListNode* pNext; HwndListNode* pPrev; HWND data; };
+
+} // namespace
+
 
 
 //=============================================================================
@@ -402,8 +515,12 @@ extern "C" int MS_ABI impl__OnCreate_CMFCTabCtrl__IEAAHPEAUtagCREATESTRUCTW___Z(
 extern "C" void MS_ABI impl__OnDestroy_CMFCTabCtrl__IEAAXXZ(CMFCTabCtrl* pThis)
 {
     if (!pThis) return;
-    // TODO(clean-room): partially transcribed -- the tooltip and handler-list
-    // sub-objects at +0x210/+0x3d30/+0x1b8/+0x1c0 are not modeled.
+    // TODO(clean-room): partially transcribed -- the tab font (+0x210) and the
+    // m_lstButtons list (+0x3d30) are never populated by this model. The two
+    // tooltips OnUpdateToolTips creates (+0x1b8/+0x1c0) are released through
+    // CTooltipManager::DeleteToolTip (0x1824a0) as retail does.
+    impl__DeleteToolTip_CTooltipManager__SAXAEAPEAVCToolTipCtrl___Z(&TabField<CToolTipCtrl*>(pThis, kToolTip));
+    impl__DeleteToolTip_CTooltipManager__SAXAEAPEAVCToolTipCtrl___Z(&TabField<CToolTipCtrl*>(pThis, kToolTipClose));
     impl__OnDestroy_CWnd__IEAAXXZ(pThis);
 }
 // Retail (0x18009da20) is a single tail-call to the owner drop-target virtual
@@ -1585,12 +1702,41 @@ extern "C" void MS_ABI impl__AdjustTabs_CMFCTabCtrl__MEAAXXZ(CMFCTabCtrl* pThis)
     if (pThis) pThis->RecalcLayout();
 }
 
-// STUB: Retail RVA 0x13af90 (mfc140 ANSI twin) updates the strip scroll
-// offsets and scrollbar state using unmodeled geometry and flags.
+// Retail RVA 0x13a310 (mfc140u), transcribed over the retail member offsets:
+//   !m_bScroll (+0x3d4)         -> m_nTabsHorzOffset = m_nFirstVisibleTab = 0
+//   m_iTabsNum == 0             -> offset = offsetMax = firstVisible = 0
+//   offsetMax = max(0, m_nTabsTotalWidth - m_rectTabsArea.Width());
+//   offset = rounded styles ? max(0, offset) : min(max(0, offset), offsetMax);
+//   on change: AdjustTabs() (vslot 0x5c8), InvalidateRect(m_rectTabsArea,
+//   TRUE), UpdateWindow(); then UpdateScrollButtonsState().
 // Symbol: ?AdjustTabsScroll@CMFCTabCtrl@@MEAAXXZ
 extern "C" void MS_ABI impl__AdjustTabsScroll_CMFCTabCtrl__MEAAXXZ(CMFCTabCtrl* pThis)
 {
-    (void)pThis;
+    if (!pThis) return;
+    if (!TabInt(pThis, kScroll)) {
+        TabInt(pThis, kTabsHorzOffset) = 0;
+        TabInt(pThis, kFirstVisibleTab) = 0;
+        return;
+    }
+    if (TabInt(pThis, 0x150) == 0) {  // m_iTabsNum
+        TabInt(pThis, kTabsHorzOffset) = 0;
+        TabInt(pThis, kTabsHorzOffsetMax) = 0;
+        TabInt(pThis, kFirstVisibleTab) = 0;
+        return;
+    }
+    const CRect& rectTabsArea = TabRect(pThis, kRectTabsArea);
+    const int nPrevHorzOffset = TabInt(pThis, kTabsHorzOffset);
+    const int nMax = (std::max)(0, TabInt(pThis, kTabsTotalWidth) - rectTabsArea.Width());
+    TabInt(pThis, kTabsHorzOffsetMax) = nMax;
+    int nOffset = (std::max)(0, nPrevHorzOffset);
+    if (!AnyRoundedStyle(pThis)) nOffset = (std::min)(nOffset, nMax);
+    TabInt(pThis, kTabsHorzOffset) = nOffset;
+    if (nPrevHorzOffset != nOffset) {
+        impl__AdjustTabs_CMFCTabCtrl__MEAAXXZ(pThis);
+        ::InvalidateRect(TabHwnd(pThis), rectTabsArea, TRUE);
+        ::UpdateWindow(TabHwnd(pThis));
+    }
+    impl__UpdateScrollButtonsState_CMFCTabCtrl__IEAAXXZ(pThis);
 }
 
 // Symbol: ?AdjustWndScroll@CMFCTabCtrl@@MEAAXXZ
@@ -1606,22 +1752,39 @@ extern "C" int MS_ABI impl__Create_CMFCTabCtrl__QEAAHW4Style_1_AEBUtagRECT__PEAV
     return pThis && pRect && pThis->CreateTabs(style, *pRect, pParentWnd, nID, location, bCloseBtn);
 }
 
-// STUB: Retail RVA 0x139f70 (mfc140 ANSI twin) checks style/rectangle
-// conditions and invokes global drawing services; the geometry and renderer are unmodeled.
+// Retail RVA 0x1392f0 (mfc140u): with a rounded style (+0x3c4/+0x3c8/+0x3cc)
+// a tab whose rect.left (CMFCTabInfo +0x20) is left of m_rectTabsArea.left
+// (+0x44c) is skipped; visible tabs (CMFCTabInfo +0x48) are drawn when the
+// clip rect (+0x43c) is empty or intersects the tab rect, through
+// CMFCVisualManager::GetInstance()->OnDrawTab(pDC, pTab->m_rect, m_iCurTab
+// (+0x1cc), bActive, this) (vslot 0x1f8).
 // Symbol: ?Draw3DTab@CMFCTabCtrl@@MEAAXPEAVCDC@@PEAVCMFCTabInfo@@H@Z
 extern "C" void MS_ABI impl__Draw3DTab_CMFCTabCtrl__MEAAXPEAVCDC__PEAVCMFCTabInfo__H_Z(
-    CMFCTabCtrl* pThis, CDC* pDC, void* pTabInfo, int nTab)
+    CMFCTabCtrl* pThis, CDC* pDC, void* pTabInfo, int bActive)
 {
-    (void)pThis; (void)pDC; (void)pTabInfo; (void)nTab;
+    if (!pThis || !pTabInfo) return;
+    unsigned char* pTab = static_cast<unsigned char*>(pTabInfo);
+    const CRect& rectTab = *reinterpret_cast<const CRect*>(pTab + 0x20);
+    if (AnyRoundedStyle(pThis) && rectTab.left < TabRect(pThis, kRectTabsArea).left) return;
+    if (!*reinterpret_cast<const int*>(pTab + 0x48)) return;
+    const CRect& rectClip = TabRect(pThis, kRectTabsArea2);
+    CRect rectInter(0, 0, 0, 0);
+    if (!::IsRectEmpty(rectClip) && !::IntersectRect(rectInter, rectTab, rectClip)) return;
+    CMFCVisualManager::GetInstance()->OnDrawTab(pDC, rectTab, TabInt(pThis, kCurTab), bActive, pThis);
 }
 
-// STUB: Retail RVA 0x13a050 (mfc140 ANSI twin) draws through global visual
-// data and tab geometry that are not represented in OpenMFC.
+// Retail RVA 0x1393d0 (mfc140u): for a visible tab (CMFCTabInfo +0x48) call
+// CMFCVisualManager::GetInstance()->OnDrawTab(pDC, pTab->m_rect (+0x20),
+// m_iCurTab (+0x1cc), bActive, this) (vslot 0x1f8).
 // Symbol: ?DrawFlatTab@CMFCTabCtrl@@MEAAXPEAVCDC@@PEAVCMFCTabInfo@@H@Z
 extern "C" void MS_ABI impl__DrawFlatTab_CMFCTabCtrl__MEAAXPEAVCDC__PEAVCMFCTabInfo__H_Z(
-    CMFCTabCtrl* pThis, CDC* pDC, void* pTabInfo, int nTab)
+    CMFCTabCtrl* pThis, CDC* pDC, void* pTabInfo, int bActive)
 {
-    (void)pThis; (void)pDC; (void)pTabInfo; (void)nTab;
+    if (!pThis || !pTabInfo) return;
+    unsigned char* pTab = static_cast<unsigned char*>(pTabInfo);
+    if (!*reinterpret_cast<const int*>(pTab + 0x48)) return;
+    CMFCVisualManager::GetInstance()->OnDrawTab(pDC, *reinterpret_cast<const CRect*>(pTab + 0x20),
+        TabInt(pThis, kCurTab), bActive, pThis);
 }
 
 // Symbol: ?OnSetCursor@CMFCTabCtrl@@IEAAHPEAVCWnd@@II@Z
@@ -1974,13 +2137,39 @@ extern "C" void MS_ABI impl__RecalcLayout_CMFCTabCtrl__UEAAXXZ(CMFCTabCtrl* pThi
     if (pThis) pThis->RecalcLayout();
 }
 
-// STUB: Retail RVA 0x13cc20 (mfc140 ANSI twin) repositions internal buttons
-// from two by-value geometry aggregates and internal control members.
+// Retail RVA 0x13bfa0 (mfc140u): walks m_lstButtons (CList<HWND> at +0x3d30;
+// a NULL entry raises AfxThrowInvalidArgException). A button is hidden
+// (SetWindowPos 0,0,0,0) when bHide, when it is the close button (+0x3208)
+// and the close button is not shown (+0x3d8 set and +0x3fc clear), or when it
+// is the first button and the documents menu (+0x400) is on. Otherwise it is
+// placed at pt (the first button of a rounded style left of the tabs area,
+// m_rectTabsArea.left - cx - 1, without advancing pt) with sizeButton, and pt.x
+// advances by cx + nButtonMargin. Each button is invalidated and updated.
 // Symbol: ?ReposButtons@CMFCTabCtrl@@IEAAXVCPoint@@VCSize@@HH@Z
 extern "C" void MS_ABI impl__ReposButtons_CMFCTabCtrl__IEAAXVCPoint__VCSize__HH_Z(
-    CMFCTabCtrl* pThis, long long point, long long size, int bHide, int nButtonMargin)
+    CMFCTabCtrl* pThis, CPoint pt, CSize sizeButton, int bHide, int nButtonMargin)
 {
-    (void)pThis; (void)point; (void)size; (void)bHide; (void)nButtonMargin;
+    if (!pThis) return;
+    BOOL bIsFirst = TRUE;
+    for (HwndListNode* pos = TabField<HwndListNode*>(pThis, kButtonsListHead); pos != nullptr; ) {
+        HWND hWndButton = pos->data;
+        if (!hWndButton) { impl__AfxThrowInvalidArgException__YAXXZ(); return; }
+        pos = pos->pNext;
+        const BOOL bCloseHidden = TabInt(pThis, kTabCloseButton) && !TabInt(pThis, kActiveTabCloseBtn);
+        if (bHide || (!bCloseHidden && hWndButton == ChildHwnd(pThis, kBtnClose)) ||
+            (TabInt(pThis, kTabDocumentsMenu) && bIsFirst)) {
+            ::SetWindowPos(hWndButton, nullptr, 0, 0, 0, 0, SWP_NOACTIVATE | SWP_NOZORDER);
+        } else {
+            const bool bLeftOfArea = AnyRoundedStyle(pThis) && bIsFirst;
+            const int x = bLeftOfArea ? TabRect(pThis, kRectTabsArea).left - sizeButton.cx - 1 : pt.x;
+            ::SetWindowPos(hWndButton, nullptr, x, pt.y, sizeButton.cx, sizeButton.cy,
+                SWP_NOACTIVATE | SWP_NOZORDER);
+            if (!bLeftOfArea) pt.x += sizeButton.cx + nButtonMargin;
+        }
+        ::InvalidateRect(hWndButton, nullptr, TRUE);
+        ::UpdateWindow(hWndButton);
+        bIsFirst = FALSE;
+    }
 }
 
 // STUB: Retail RVA 0x138eb0 (mfc140 ANSI twin) validates and activates tabs,
@@ -1996,7 +2185,11 @@ extern "C" int MS_ABI impl__SetActiveTab_CMFCTabCtrl__UEAAHH_Z(
 // Symbol: ?SetActiveTabBoldFont@CMFCTabCtrl@@QEAAXH@Z
 extern "C" void MS_ABI impl__SetActiveTabBoldFont_CMFCTabCtrl__QEAAXH_Z(CMFCTabCtrl* pThis, BOOL enable)
 {
-    if (pThis) pThis->SetActiveTabBoldFont(enable);
+    if (!pThis) return;
+    const HWND control = pThis->m_hWnd;
+    pThis->SetActiveTabBoldFont(enable);
+    if (control && CWnd::FromHandlePermanent(control) == pThis)
+        impl__SynchronizeScrollBar_CMFCTabCtrl__QEAAHPEAUtagSCROLLINFO___Z(pThis, nullptr);
 }
 
 // Symbol: ?SetDrawFrame@CMFCTabCtrl@@QEAAXH@Z
@@ -2031,12 +2224,33 @@ extern "C" void MS_ABI impl__SetResizeMode_CMFCTabCtrl__QEAAXW4ResizeMode_1__Z(
     if (pThis) pThis->SetResizeMode(static_cast<CMFCTabCtrl::ResizeMode>(mode));
 }
 
-// STUB: Retail RVA 0x13d080 (mfc140 ANSI twin) configures the internal scroll
-// and documents buttons from style flags and child-control objects not modeled.
+// Retail RVA 0x13c400 (mfc140u): auto-repeat delay (CMFCButton +0x144) of the
+// left (+0x588) and right (+0x10a8) scroll buttons = 50 unless the OneNote
+// style (+0x3c4) or the documents menu (+0x400) is on (then 0); std images
+// via CMFCButton::SetStdImage with state 4 (no rounded style) or 0:
+// left IdArrowLeftLarge(0x15)/0x17, right documents ? 0xd/0xd : 0x14/0x16,
+// close (+0x3208) 5/0.
 // Symbol: ?SetScrollButtons@CMFCTabCtrl@@IEAAXXZ
 extern "C" void MS_ABI impl__SetScrollButtons_CMFCTabCtrl__IEAAXXZ(CMFCTabCtrl* pThis)
 {
-    (void)pThis;
+    if (!pThis) return;
+    const int nAutoRepeat =
+        (!TabInt(pThis, kIsOneNoteStyle) && !TabInt(pThis, kTabDocumentsMenu)) ? 50 : 0;
+    TabInt(pThis, kBtnScrollRight + 0x144) = nAutoRepeat;
+    TabInt(pThis, kBtnScrollLeft + 0x144) = nAutoRepeat;
+    unsigned char* base = reinterpret_cast<unsigned char*>(pThis);
+    const int nState = AnyRoundedStyle(pThis) ? 0 : 4;
+    impl__SetStdImage_CMFCButton__QEAAXW4IMAGES_IDS_CMenuImages__W4IMAGE_STATE_3_0_Z(
+        base + kBtnScrollLeft, 0x15, nState, 0x17);
+    if (TabInt(pThis, kTabDocumentsMenu)) {
+        impl__SetStdImage_CMFCButton__QEAAXW4IMAGES_IDS_CMenuImages__W4IMAGE_STATE_3_0_Z(
+            base + kBtnScrollRight, 0xd, nState, 0xd);
+    } else {
+        impl__SetStdImage_CMFCButton__QEAAXW4IMAGES_IDS_CMenuImages__W4IMAGE_STATE_3_0_Z(
+            base + kBtnScrollRight, 0x14, nState, 0x16);
+    }
+    impl__SetStdImage_CMFCButton__QEAAXW4IMAGES_IDS_CMenuImages__W4IMAGE_STATE_3_0_Z(
+        base + kBtnClose, 5, nState, 0);
 }
 
 // Symbol: ?SetTabMaxWidth@CMFCTabCtrl@@QEAAXH@Z
@@ -2063,11 +2277,58 @@ extern "C" int MS_ABI impl__SynchronizeScrollBar_CMFCTabCtrl__QEAAHPEAUtagSCROLL
 {
     return pThis && pThis->SynchronizeScrollBar(info);
 }
-// STUB: Retail RVA 0x13ce50 (mfc140 ANSI twin) updates the internal scroll
-// and documents buttons from tab/style state and child controls not modeled.
+// Retail RVA 0x13c1d0 (mfc140u): only with a window, m_bScroll (+0x3d4) and
+// not m_bFlat (+0x3c0). Without a rounded style: left button enabled when
+// m_nTabsHorzOffset (+0x414) > 0, right when the documents menu (+0x400) is
+// on or the offset is below its max (+0x418). With one: both disabled when
+// there are no tabs (m_arTabs size +0x110), else left enabled when
+// m_nFirstVisibleTab (+0x420) > 0 and right when the documents menu is on or
+// the last tab's rect.right (CMFCTabInfo +0x28) passes m_rectTabsArea.right
+// and the first visible tab precedes it. With the documents menu the right
+// button image is 0xd (or 0x21 with hidden documents, +0x404). Finally every
+// disabled button of m_lstButtons gets WM_CANCELMODE. CWnd::EnableWindow on
+// the embedded buttons is their ::EnableWindow(m_hWnd) (no control site).
+// The tab-record array is this model's side table, so the last tab's rect is
+// the side-table rect.
 // Symbol: ?UpdateScrollButtonsState@CMFCTabCtrl@@IEAAXXZ
 extern "C" void MS_ABI impl__UpdateScrollButtonsState_CMFCTabCtrl__IEAAXXZ(
     CMFCTabCtrl* pThis)
 {
-    (void)pThis;
+    if (!pThis) return;
+    if (!TabHwnd(pThis) || !TabInt(pThis, kScroll) || TabInt(pThis, kFlat)) return;
+    const HWND hLeft = ChildHwnd(pThis, kBtnScrollLeft);
+    const HWND hRight = ChildHwnd(pThis, kBtnScrollRight);
+    BOOL bEnableRight = FALSE;
+    if (!AnyRoundedStyle(pThis)) {
+        ::EnableWindow(hLeft, TabInt(pThis, kTabsHorzOffset) > 0);
+        bEnableRight = TabInt(pThis, kTabDocumentsMenu) ||
+            TabInt(pThis, kTabsHorzOffset) < TabInt(pThis, kTabsHorzOffsetMax);
+    } else {
+        std::vector<TabEntry> tabs;
+        if (const auto* state = FindTabCtrlState(pThis)) tabs = state->tabs;
+        if (tabs.empty()) {
+            ::EnableWindow(hLeft, FALSE);
+        } else {
+            ::EnableWindow(hLeft, TabInt(pThis, kFirstVisibleTab) > 0);
+            const int iLast = static_cast<int>(tabs.size()) - 1;
+            if (TabInt(pThis, kTabDocumentsMenu)) {
+                bEnableRight = TRUE;
+            } else {
+                bEnableRight = tabs[iLast].rect.right > TabRect(pThis, kRectTabsArea).right &&
+                    TabInt(pThis, kFirstVisibleTab) < iLast;
+            }
+        }
+    }
+    ::EnableWindow(hRight, bEnableRight);
+    if (TabInt(pThis, kTabDocumentsMenu)) {
+        impl__SetStdImage_CMFCButton__QEAAXW4IMAGES_IDS_CMenuImages__W4IMAGE_STATE_3_0_Z(
+            reinterpret_cast<unsigned char*>(pThis) + kBtnScrollRight,
+            TabInt(pThis, kHiddenDocuments) ? 0x21 : 0xd, AnyRoundedStyle(pThis) ? 0 : 4, 0xd);
+    }
+    for (HwndListNode* pos = TabField<HwndListNode*>(pThis, kButtonsListHead); pos != nullptr; ) {
+        HWND hWndButton = pos->data;
+        if (!hWndButton) { impl__AfxThrowInvalidArgException__YAXXZ(); return; }
+        pos = pos->pNext;
+        if (!::IsWindowEnabled(hWndButton)) ::SendMessageW(hWndButton, WM_CANCELMODE, 0, 0);
+    }
 }
