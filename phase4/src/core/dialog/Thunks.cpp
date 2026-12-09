@@ -1151,7 +1151,7 @@ extern "C" void* MS_ABI impl___0CPropertySheet__QEAA_XZ(void* pThis) {
 // Symbol: ??1CTaskDialog@@UEAA@XZ
 // Destructor: CTaskDialog::~CTaskDialog
 extern "C" void MS_ABI impl___1CTaskDialog__UEAA_XZ(void* pThis) {
-    ((CTaskDialog*)pThis)->~CTaskDialog();
+    ((CTaskDialog*)pThis)->CTaskDialog::~CTaskDialog();
 }
 // Symbol: ?AddPage@CPropertySheet@@QEAAXPEAVCPropertyPage@@@Z
 // CPropertySheet::AddPage

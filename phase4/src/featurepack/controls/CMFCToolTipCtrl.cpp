@@ -251,7 +251,7 @@ extern "C" void* MS_ABI impl___0CMFCToolTipCtrl__QEAA_PEAVCMFCToolTipInfo___Z(vo
 
 // Symbol: ??1CMFCToolTipCtrl@@UEAA@XZ
 extern "C" void MS_ABI impl___1CMFCToolTipCtrl__UEAA_XZ(CMFCToolTipCtrl* tooltip) {
-    if (tooltip) tooltip->~CMFCToolTipCtrl();
+    if (tooltip) tooltip->CMFCToolTipCtrl::~CMFCToolTipCtrl();
 }
 
 // Symbol: ?CreateObject@CMFCToolTipCtrl@@SAPEAVCObject@@XZ

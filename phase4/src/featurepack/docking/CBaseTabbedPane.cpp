@@ -147,7 +147,7 @@ void openmfc::detail::FinishTabInsertion(CBaseTabbedPane& group, CWnd& pane, HWN
 // Symbol: ??0CBaseTabbedPane@@QEAA@H@Z
 extern "C" void* MS_ABI impl___0CBaseTabbedPane__QEAA_H_Z(void* pThis, int iStyle) { return new (pThis) CBaseTabbedPane(iStyle); }
 // Symbol: ??1CBaseTabbedPane@@UEAA@XZ
-extern "C" void MS_ABI impl___1CBaseTabbedPane__UEAA_XZ(CBaseTabbedPane* pThis) { if (pThis) pThis->~CBaseTabbedPane(); }
+extern "C" void MS_ABI impl___1CBaseTabbedPane__UEAA_XZ(CBaseTabbedPane* pThis) { if (pThis) pThis->CBaseTabbedPane::~CBaseTabbedPane(); }
 CBaseTabbedPane::CBaseTabbedPane(int) {
     static_assert(offsetof(CBaseTabbedPane, m_bAutoDestroy) == 0x4e0);
     static_assert(offsetof(CBaseTabbedPane, m_pTabWnd) == 0x4e8);

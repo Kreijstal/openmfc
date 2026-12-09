@@ -94,7 +94,7 @@ extern "C" CWnd* MS_ABI impl__CreateDlgControl_CMFCControlContainer__IEAAPEAVCWn
 // Symbol: ??0CMFCControlContainer@@QEAA@PEAVCWnd@@@Z
 extern "C" void* MS_ABI impl___0CMFCControlContainer__QEAA_PEAVCWnd___Z(void* self,CWnd* parent) {return new(self) CMFCControlContainer(parent);}
 // Symbol: ??1CMFCControlContainer@@UEAA@XZ
-extern "C" void MS_ABI impl___1CMFCControlContainer__UEAA_XZ(CMFCControlContainer* self) {self->~CMFCControlContainer();}
+extern "C" void MS_ABI impl___1CMFCControlContainer__UEAA_XZ(CMFCControlContainer* self) {self->CMFCControlContainer::~CMFCControlContainer();}
 // Symbol: ?FreeSubclassedControls@CMFCControlContainer@@QEAAXXZ
 extern "C" void MS_ABI impl__FreeSubclassedControls_CMFCControlContainer__QEAAXXZ(CMFCControlContainer* self) {self->FreeSubclassedControls();}
 // Symbol: ?ClearControlData@CMFCControlContainer@@QEAAXXZ

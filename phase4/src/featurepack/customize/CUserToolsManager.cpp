@@ -82,7 +82,7 @@ extern "C" void* MS_ABI impl___0CUserToolsManager__QEAA_IIIPEAUCRuntimeClass__II
 // Symbol: ??0CUserToolsManager@@QEAA@XZ
 extern "C" void* MS_ABI impl___0CUserToolsManager__QEAA_XZ(void* pThis) { return new (pThis) CUserToolsManager(); }
 // Symbol: ??1CUserToolsManager@@UEAA@XZ
-extern "C" void MS_ABI impl___1CUserToolsManager__UEAA_XZ(CUserToolsManager* pThis) { if (pThis) pThis->~CUserToolsManager(); }
+extern "C" void MS_ABI impl___1CUserToolsManager__UEAA_XZ(CUserToolsManager* pThis) { if (pThis) pThis->CUserToolsManager::~CUserToolsManager(); }
 CUserToolsManager::CUserToolsManager() {
     memset(_usertoolsmanager_padding, 0, sizeof(_usertoolsmanager_padding));
 }

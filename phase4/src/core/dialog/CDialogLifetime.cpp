@@ -24,7 +24,7 @@ extern "C" void* MS_ABI impl___0CDialog__QEAA_IPEAVCWnd___Z(void* self,UINT id,C
 // Symbol: ??0CDialog@@QEAA@PEB_WPEAVCWnd@@@Z
 extern "C" void* MS_ABI impl___0CDialog__QEAA_PEB_WPEAVCWnd___Z(void* self,const wchar_t* name,CWnd* parent){return new(self) CDialog(name,parent);}
 // Symbol: ??1CDialog@@UEAA@XZ
-extern "C" void MS_ABI impl___1CDialog__UEAA_XZ(CDialog* self){self->~CDialog();}
+extern "C" void MS_ABI impl___1CDialog__UEAA_XZ(CDialog* self){self->CDialog::~CDialog();}
 // Symbol: ?Initialize@CDialog@@QEAAXXZ
 extern "C" void MS_ABI impl__Initialize_CDialog__QEAAXXZ(CDialog* self){self->Initialize();}
 // Symbol: ?InitModalIndirect@CDialog@@QEAAHPEAXPEAVCWnd@@@Z

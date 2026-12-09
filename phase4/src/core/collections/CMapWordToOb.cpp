@@ -9,7 +9,7 @@
 // Symbol: ??0CMapWordToOb@@QEAA@_J@Z
 OPENMFC_WRAP_CTOR1(impl___0CMapWordToOb__QEAA__J_Z, CMapWordToOb, long long)
 #undef OPENMFC_WRAP_CTOR1
-#define OPENMFC_WRAP_DTOR(fn_name, class_name) extern "C" void MS_ABI fn_name(class_name* pThis) { if (pThis) pThis->~class_name(); }
+#define OPENMFC_WRAP_DTOR(fn_name, class_name) extern "C" void MS_ABI fn_name(class_name* pThis) { if (pThis) pThis->class_name::~class_name(); }
 // Symbol: ??1CMapWordToOb@@UEAA@XZ
 OPENMFC_WRAP_DTOR(impl___1CMapWordToOb__UEAA_XZ, CMapWordToOb)
 #undef OPENMFC_WRAP_DTOR

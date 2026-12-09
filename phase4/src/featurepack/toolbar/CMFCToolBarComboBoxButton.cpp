@@ -2089,5 +2089,5 @@ extern "C" void* MS_ABI impl___0CMFCToolBarComboBoxButton__QEAA_XZ(void* pThis) 
 // Symbol: ??1CMFCToolBarComboBoxButton@@UEAA@XZ
 // Destructor: CMFCToolBarComboBoxButton::~CMFCToolBarComboBoxButton
 extern "C" void MS_ABI impl___1CMFCToolBarComboBoxButton__UEAA_XZ(void* pThis) {
-    ((CMFCToolBarComboBoxButton*)pThis)->~CMFCToolBarComboBoxButton();
+    ((CMFCToolBarComboBoxButton*)pThis)->CMFCToolBarComboBoxButton::~CMFCToolBarComboBoxButton();
 }

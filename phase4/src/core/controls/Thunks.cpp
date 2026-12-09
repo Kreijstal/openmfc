@@ -1116,7 +1116,7 @@
 // Symbol: ??1CRichEditCtrl@@UEAA@XZ
 // Destructor: CRichEditCtrl::~CRichEditCtrl
 extern "C" void MS_ABI impl___1CRichEditCtrl__UEAA_XZ(void* pThis) {
-    ((CRichEditCtrl*)pThis)->~CRichEditCtrl();
+    ((CRichEditCtrl*)pThis)->CRichEditCtrl::~CRichEditCtrl();
 }
 // Symbol: ?AddTool@CToolTipCtrl@@QEAAHPEAVCWnd@@PEB_WPEBUtagRECT@@_K@Z
 // CToolTipCtrl::AddTool

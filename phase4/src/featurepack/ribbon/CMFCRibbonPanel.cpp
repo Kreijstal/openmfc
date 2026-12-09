@@ -252,7 +252,7 @@ extern "C" void MS_ABI impl___1CMFCRibbonPanel__UEAA_XZ(void* pThis) {
         }
     }
 
-    panel->~CMFCRibbonPanel();
+    panel->CMFCRibbonPanel::~CMFCRibbonPanel();
 }
 // Symbol: ?Add@CMFCRibbonPanel@@UEAAXPEAVCMFCRibbonBaseElement@@@Z
 extern "C" void MS_ABI impl__Add_CMFCRibbonPanel__UEAAXPEAVCMFCRibbonBaseElement___Z(

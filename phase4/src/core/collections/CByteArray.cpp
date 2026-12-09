@@ -14,7 +14,7 @@ OPENMFC_WRAP_CTOR0(impl___0CByteArray__QEAA_XZ, CByteArray)
 #undef OPENMFC_WRAP_CTOR0
 #define OPENMFC_WRAP_DTOR(fn_name, class_name) \
 extern "C" void MS_ABI fn_name(class_name* pThis) { \
-    if (pThis) pThis->~class_name(); \
+    if (pThis) pThis->class_name::~class_name(); \
 }
 // Symbol: ??1CByteArray@@UEAA@XZ
 OPENMFC_WRAP_DTOR(impl___1CByteArray__UEAA_XZ, CByteArray)

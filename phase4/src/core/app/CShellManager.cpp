@@ -129,7 +129,7 @@ extern "C" void* MS_ABI impl___0CShellManager__QEAA_XZ(CShellManager* pThis) {
 }
 // Symbol: ??1CShellManager@@UEAA@XZ
 extern "C" void MS_ABI impl___1CShellManager__UEAA_XZ(CShellManager* pThis) {
-    if (pThis) pThis->~CShellManager();
+    if (pThis) pThis->CShellManager::~CShellManager();
 }
 // Implemented in cbarcore.cpp; this unit had a second, unlinked copy.
 // Symbol: ?BrowseCallbackProc@CShellManager@@KAHPEAUHWND__@@I_J1@Z

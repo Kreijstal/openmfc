@@ -136,19 +136,19 @@ VDC_DESC(CFolderPickerDialog, CFileDialog, 1424);
 
 // Symbol: ??1CFileDialog@@UEAA@XZ
 extern "C" void MS_ABI impl___1CFileDialog__UEAA_XZ(CFileDialog* pThis) {
-    if (pThis) pThis->~CFileDialog();
+    if (pThis) pThis->CFileDialog::~CFileDialog();
 }
 // Symbol: ??1CFolderPickerDialog@@UEAA@XZ
 extern "C" void MS_ABI impl___1CFolderPickerDialog__UEAA_XZ(CFileDialog* pThis) {
-    if (pThis) pThis->~CFileDialog();
+    if (pThis) pThis->CFileDialog::~CFileDialog();
 }
 // Symbol: ??1CPropertyPage@@UEAA@XZ
 extern "C" void MS_ABI impl___1CPropertyPage__UEAA_XZ(CPropertyPage* pThis) {
-    if (pThis) pThis->~CPropertyPage();
+    if (pThis) pThis->CPropertyPage::~CPropertyPage();
 }
 // Symbol: ??1CPropertySheet@@UEAA@XZ
 extern "C" void MS_ABI impl___1CPropertySheet__UEAA_XZ(CPropertySheet* pThis) {
-    if (pThis) pThis->~CPropertySheet();
+    if (pThis) pThis->CPropertySheet::~CPropertySheet();
 }
 // Symbol: ?GetThisClass@CPrintDialogEx@@SAPEAUCRuntimeClass@@XZ
 extern "C" CRuntimeClass* MS_ABI impl__GetThisClass_CPrintDialogEx__SAPEAUCRuntimeClass__XZ() {

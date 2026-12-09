@@ -90,7 +90,7 @@ extern "C" void MS_ABI impl__DrawToolIcon_CUserTool__QEAAXPEAVCDC__AEBVCRect___Z
 // Symbol: ??0CUserTool@@QEAA@XZ
 extern "C" void* MS_ABI impl___0CUserTool__QEAA_XZ(void* pThis) { return new (pThis) CUserTool(); }
 // Symbol: ??1CUserTool@@UEAA@XZ
-extern "C" void MS_ABI impl___1CUserTool__UEAA_XZ(CUserTool* pThis) { if (pThis) pThis->~CUserTool(); }
+extern "C" void MS_ABI impl___1CUserTool__UEAA_XZ(CUserTool* pThis) { if (pThis) pThis->CUserTool::~CUserTool(); }
 CUserTool::CUserTool() : m_uiCmdId(0), m_hIcon(nullptr) {}
 CUserTool::~CUserTool() {}
 int CUserTool::Invoke() {

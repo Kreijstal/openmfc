@@ -1146,22 +1146,22 @@ extern "C" void MS_ABI impl___1CControlBar__UEAA_XZ(void* pThis) {
 // Symbol: ??1CDialogBar@@UEAA@XZ
 // Destructor: CDialogBar::~CDialogBar
 extern "C" void MS_ABI impl___1CDialogBar__UEAA_XZ(void* pThis) {
-    ((CDialogBar*)pThis)->~CDialogBar();
+    ((CDialogBar*)pThis)->CDialogBar::~CDialogBar();
 }
 // Symbol: ??1COleResizeBar@@UEAA@XZ
 // Destructor: COleResizeBar::~COleResizeBar
 extern "C" void MS_ABI impl___1COleResizeBar__UEAA_XZ(void* pThis) {
-    ((COleResizeBar*)pThis)->~COleResizeBar();
+    ((COleResizeBar*)pThis)->COleResizeBar::~COleResizeBar();
 }
 // Symbol: ??1CStatusBar@@UEAA@XZ
 // Destructor: CStatusBar::~CStatusBar
 extern "C" void MS_ABI impl___1CStatusBar__UEAA_XZ(void* pThis) {
-    ((CStatusBar*)pThis)->~CStatusBar();
+    ((CStatusBar*)pThis)->CStatusBar::~CStatusBar();
 }
 // Symbol: ??1CToolBar@@UEAA@XZ
 // Destructor: CToolBar::~CToolBar
 extern "C" void MS_ABI impl___1CToolBar__UEAA_XZ(void* pThis) {
-    ((CToolBar*)pThis)->~CToolBar();
+    ((CToolBar*)pThis)->CToolBar::~CToolBar();
 }
 // Symbol: ?CommandToIndex@CStatusBar@@QEBAHI@Z
 // CStatusBar::CommandToIndex

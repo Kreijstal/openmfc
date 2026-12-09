@@ -1153,27 +1153,27 @@ extern "C" void* MS_ABI impl___0CSplitterWnd__QEAA_XZ(void* pThis) {
 // Symbol: ??1CFrameWndEx@@MEAA@XZ
 // Destructor: CFrameWndEx::~CFrameWndEx
 extern "C" void MS_ABI impl___1CFrameWndEx__MEAA_XZ(void* pThis) {
-    ((CFrameWndEx*)pThis)->~CFrameWndEx();
+    ((CFrameWndEx*)pThis)->CFrameWndEx::~CFrameWndEx();
 }
 // Symbol: ??1CMDIChildWndEx@@MEAA@XZ
 // Destructor: CMDIChildWndEx::~CMDIChildWndEx
 extern "C" void MS_ABI impl___1CMDIChildWndEx__MEAA_XZ(void* pThis) {
-    ((CMDIChildWndEx*)pThis)->~CMDIChildWndEx();
+    ((CMDIChildWndEx*)pThis)->CMDIChildWndEx::~CMDIChildWndEx();
 }
 // Symbol: ??1CMDIFrameWndEx@@MEAA@XZ
 // Destructor: CMDIFrameWndEx::~CMDIFrameWndEx
 extern "C" void MS_ABI impl___1CMDIFrameWndEx__MEAA_XZ(void* pThis) {
-    ((CMDIFrameWndEx*)pThis)->~CMDIFrameWndEx();
+    ((CMDIFrameWndEx*)pThis)->CMDIFrameWndEx::~CMDIFrameWndEx();
 }
 // Symbol: ??1CMiniFrameWnd@@UEAA@XZ
 // Destructor: CMiniFrameWnd::~CMiniFrameWnd
 extern "C" void MS_ABI impl___1CMiniFrameWnd__UEAA_XZ(void* pThis) {
-    ((CMiniFrameWnd*)pThis)->~CMiniFrameWnd();
+    ((CMiniFrameWnd*)pThis)->CMiniFrameWnd::~CMiniFrameWnd();
 }
 // Symbol: ??1CSplitterWnd@@UEAA@XZ
 // Destructor: CSplitterWnd::~CSplitterWnd
 extern "C" void MS_ABI impl___1CSplitterWnd__UEAA_XZ(void* pThis) {
-    ((CSplitterWnd*)pThis)->~CSplitterWnd();
+    ((CSplitterWnd*)pThis)->CSplitterWnd::~CSplitterWnd();
 }
 // Symbol: ?ActivateFrame@CFrameWnd@@UEAAXH@Z
 // CFrameWnd::ActivateFrame

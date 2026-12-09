@@ -502,7 +502,7 @@ extern "C" void* MS_ABI impl___0CMFCRibbonComboBox__QEAA_IHHPEB_WH_Z(
 
 // Symbol: ??1CMFCRibbonComboBox@@UEAA@XZ
 extern "C" void MS_ABI impl___1CMFCRibbonComboBox__UEAA_XZ(CMFCRibbonComboBox* combo) {
-    if (combo) combo->~CMFCRibbonComboBox();
+    if (combo) combo->CMFCRibbonComboBox::~CMFCRibbonComboBox();
 }
 
 // Symbol: ?CreateObject@CMFCRibbonComboBox@@SAPEAVCObject@@XZ

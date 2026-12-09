@@ -8,7 +8,7 @@
 // Symbol: ??0CContextMenuManager@@QEAA@XZ
 extern "C" void* MS_ABI impl___0CContextMenuManager__QEAA_XZ(void* pThis) { return new (pThis) CContextMenuManager(); }
 // Symbol: ??1CContextMenuManager@@UEAA@XZ
-extern "C" void MS_ABI impl___1CContextMenuManager__UEAA_XZ(CContextMenuManager* pThis) { if (pThis) pThis->~CContextMenuManager(); }
+extern "C" void MS_ABI impl___1CContextMenuManager__UEAA_XZ(CContextMenuManager* pThis) { if (pThis) pThis->CContextMenuManager::~CContextMenuManager(); }
 // Symbol: ?AddMenu@CContextMenuManager@@QEAAHII@Z
 extern "C" int MS_ABI impl__AddMenu_CContextMenuManager__QEAAHII_Z(CContextMenuManager* pThis, unsigned int nameId, unsigned int menuId) { return pThis ? pThis->AddMenu(nameId, menuId) : FALSE; }
 // Symbol: ?AddMenu@CContextMenuManager@@QEAAHPEB_WI@Z

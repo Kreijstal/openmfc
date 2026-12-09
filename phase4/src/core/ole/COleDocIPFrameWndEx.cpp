@@ -333,7 +333,7 @@ extern "C" void* MS_ABI impl___1COleDocIPFrameWndEx__MEAA_XZ(void* pThis) {
         // token is released first here, because the C++ destructor below
         // tears down the dock manager and the base together.
         impl___1CFrameImpl__UEAA_XZ(IpfxFrameImpl(pThis));
-        static_cast<FeaturePackInPlaceFrame*>(pThis)->~FeaturePackInPlaceFrame();
+        static_cast<FeaturePackInPlaceFrame*>(pThis)->FeaturePackInPlaceFrame::~FeaturePackInPlaceFrame();
     }
     return pThis;
 }

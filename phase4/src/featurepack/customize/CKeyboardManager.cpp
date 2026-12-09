@@ -224,7 +224,7 @@ constexpr const wchar_t* kEntryData  = L"Accelerators";
 // Symbol: ??0CKeyboardManager@@QEAA@XZ
 extern "C" void* MS_ABI impl___0CKeyboardManager__QEAA_XZ(void* pThis) { return new (pThis) CKeyboardManager(); }
 // Symbol: ??1CKeyboardManager@@UEAA@XZ
-extern "C" void MS_ABI impl___1CKeyboardManager__UEAA_XZ(CKeyboardManager* pThis) { if (pThis) pThis->~CKeyboardManager(); }
+extern "C" void MS_ABI impl___1CKeyboardManager__UEAA_XZ(CKeyboardManager* pThis) { if (pThis) pThis->CKeyboardManager::~CKeyboardManager(); }
 // Symbol: ?IsKeyPrintable@CKeyboardManager@@SAHI@Z
 extern "C" int MS_ABI impl__IsKeyPrintable_CKeyboardManager__SAHI_Z(unsigned int ch) { return CKeyboardManager::IsKeyPrintable(ch); }
 // Symbol: ?TranslateCharToUpper@CKeyboardManager@@SAII@Z

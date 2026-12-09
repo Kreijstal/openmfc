@@ -49,7 +49,7 @@ extern "C" void MS_ABI impl__Cleanup_CSplitButton__IEAAXXZ(CSplitButton* pThis) 
 }
 // Symbol: ??1CSplitButton@@UEAA@XZ
 extern "C" void MS_ABI impl___1CSplitButton__UEAA_XZ(CSplitButton* pThis) {
-    if (pThis) pThis->~CSplitButton();
+    if (pThis) pThis->CSplitButton::~CSplitButton();
 }
 int CSplitButton::Create(const wchar_t* lpszCaption, DWORD dwStyle, const RECT& rect, CWnd* pParentWnd, unsigned int nID) {
     return CButton::Create(lpszCaption, dwStyle | BS_SPLITBUTTON, rect, pParentWnd, nID);

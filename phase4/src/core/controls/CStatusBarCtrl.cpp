@@ -95,7 +95,7 @@ extern "C" int MS_ABI impl__GetTextLength_CStatusBarCtrl__QEBAHHPEAH_Z(
 // Symbol: ??1CStatusBarCtrl@@UEAA@XZ
 extern "C" void MS_ABI impl___1CStatusBarCtrl__UEAA_XZ(void* pThis) {
     if (pThis) {
-        reinterpret_cast<CStatusBarCtrl*>(pThis)->~CStatusBarCtrl();
+        reinterpret_cast<CStatusBarCtrl*>(pThis)->CStatusBarCtrl::~CStatusBarCtrl();
     }
 }
 // Symbol: ?DrawItem@CStatusBarCtrl@@UEAAXPEAUtagDRAWITEMSTRUCT@@@Z

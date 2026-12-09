@@ -93,7 +93,7 @@ extern "C" void* MS_ABI impl___0CCtrlView__QEAA_PEB_WK_Z(
 // its document; unlike retail ~CView it does not go on to run ~CWnd.
 // Symbol: ??1CCtrlView@@UEAA@XZ
 extern "C" void MS_ABI impl___1CCtrlView__UEAA_XZ(void* pThis) {
-    CtrlViewStrClass(pThis)->~CString();
+    CtrlViewStrClass(pThis)->CString::~CString();
     impl___1CView__UEAA_XZ(static_cast<CView*>(pThis));
 }
 

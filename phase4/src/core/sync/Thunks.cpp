@@ -1116,27 +1116,27 @@
 // Symbol: ??1CEvent@@UEAA@XZ
 // Destructor: CEvent::~CEvent
 extern "C" void MS_ABI impl___1CEvent__UEAA_XZ(void* pThis) {
-    ((CEvent*)pThis)->~CEvent();
+    ((CEvent*)pThis)->CEvent::~CEvent();
 }
 // Symbol: ??1CMultiLock@@QEAA@XZ
 // Destructor: CMultiLock::~CMultiLock
 extern "C" void MS_ABI impl___1CMultiLock__QEAA_XZ(void* pThis) {
-    ((CMultiLock*)pThis)->~CMultiLock();
+    ((CMultiLock*)pThis)->CMultiLock::~CMultiLock();
 }
 // Symbol: ??1CMutex@@UEAA@XZ
 // Destructor: CMutex::~CMutex
 extern "C" void MS_ABI impl___1CMutex__UEAA_XZ(void* pThis) {
-    ((CMutex*)pThis)->~CMutex();
+    ((CMutex*)pThis)->CMutex::~CMutex();
 }
 // Symbol: ??1CSemaphore@@UEAA@XZ
 // Destructor: CSemaphore::~CSemaphore
 extern "C" void MS_ABI impl___1CSemaphore__UEAA_XZ(void* pThis) {
-    ((CSemaphore*)pThis)->~CSemaphore();
+    ((CSemaphore*)pThis)->CSemaphore::~CSemaphore();
 }
 // Symbol: ??1CSyncObject@@UEAA@XZ
 // Destructor: CSyncObject::~CSyncObject
 extern "C" void MS_ABI impl___1CSyncObject__UEAA_XZ(void* pThis) {
-    ((CSyncObject*)pThis)->~CSyncObject();
+    ((CSyncObject*)pThis)->CSyncObject::~CSyncObject();
 }
 // Symbol: ?Lock@CMultiLock@@QEAAKKHK@Z
 // CMultiLock::Lock

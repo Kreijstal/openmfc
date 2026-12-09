@@ -31,14 +31,14 @@ extern "C" void* MS_ABI impl___0CVSListBoxBase__IEAA_XZ(void* pThis) { return ne
 // Symbol: ??0CVSListBoxEditCtrl@@QEAA@XZ
 extern "C" void* MS_ABI impl___0CVSListBoxEditCtrl__QEAA_XZ(void* pThis) { return new (pThis) CVSListBoxEditCtrl(); }
 // Symbol: ??1CMFCCaptionButton@@UEAA@XZ
-extern "C" void MS_ABI impl___1CMFCCaptionButton__UEAA_XZ(void* pThis) { static_cast<CMFCCaptionButton*>(pThis)->~CMFCCaptionButton(); }
+extern "C" void MS_ABI impl___1CMFCCaptionButton__UEAA_XZ(void* pThis) { static_cast<CMFCCaptionButton*>(pThis)->CMFCCaptionButton::~CMFCCaptionButton(); }
 // Symbol: ??1CMFCDesktopAlertWnd@@UEAA@XZ
-extern "C" void MS_ABI impl___1CMFCDesktopAlertWnd__UEAA_XZ(void* pThis) { static_cast<CMFCDesktopAlertWnd*>(pThis)->~CMFCDesktopAlertWnd(); }
+extern "C" void MS_ABI impl___1CMFCDesktopAlertWnd__UEAA_XZ(void* pThis) { static_cast<CMFCDesktopAlertWnd*>(pThis)->CMFCDesktopAlertWnd::~CMFCDesktopAlertWnd(); }
 // Symbol: ??1CMFCHeaderCtrl@@UEAA@XZ
-extern "C" void MS_ABI impl___1CMFCHeaderCtrl__UEAA_XZ(void* pThis) { static_cast<CMFCHeaderCtrl*>(pThis)->~CMFCHeaderCtrl(); }
+extern "C" void MS_ABI impl___1CMFCHeaderCtrl__UEAA_XZ(void* pThis) { static_cast<CMFCHeaderCtrl*>(pThis)->CMFCHeaderCtrl::~CMFCHeaderCtrl(); }
 // Symbol: ??1CVSListBox@@UEAA@XZ
-extern "C" void MS_ABI impl___1CVSListBox__UEAA_XZ(void* pThis) { static_cast<CVSListBox*>(pThis)->~CVSListBox(); }
+extern "C" void MS_ABI impl___1CVSListBox__UEAA_XZ(void* pThis) { static_cast<CVSListBox*>(pThis)->CVSListBox::~CVSListBox(); }
 // Symbol: ??1CVSListBoxBase@@UEAA@XZ
-extern "C" void MS_ABI impl___1CVSListBoxBase__UEAA_XZ(void* pThis) { static_cast<CVSListBoxBase*>(pThis)->~CVSListBoxBase(); }
+extern "C" void MS_ABI impl___1CVSListBoxBase__UEAA_XZ(void* pThis) { static_cast<CVSListBoxBase*>(pThis)->CVSListBoxBase::~CVSListBoxBase(); }
 // Symbol: ??1CVSListBoxEditCtrl@@UEAA@XZ
-extern "C" void MS_ABI impl___1CVSListBoxEditCtrl__UEAA_XZ(void* pThis) { static_cast<CVSListBoxEditCtrl*>(pThis)->~CVSListBoxEditCtrl(); }
+extern "C" void MS_ABI impl___1CVSListBoxEditCtrl__UEAA_XZ(void* pThis) { static_cast<CVSListBoxEditCtrl*>(pThis)->CVSListBoxEditCtrl::~CVSListBoxEditCtrl(); }

@@ -310,7 +310,7 @@ CRuntimeClass classCOleDocIPFrameWndEx = {
 
 // Symbol: ??1COleControlSiteOrWnd@@QEAA@XZ
 extern "C" void MS_ABI impl___1COleControlSiteOrWnd__QEAA_XZ(COleControlSiteOrWnd* pThis) {
-    if (pThis) pThis->~COleControlSiteOrWnd();
+    if (pThis) pThis->COleControlSiteOrWnd::~COleControlSiteOrWnd();
 }
 #define FRAMES_DOCS_PREVIEW_GETTERS(Cls, GetThisSym, GetRtSym) \
     extern "C" CRuntimeClass* MS_ABI GetThisSym() { return &class##Cls; } \

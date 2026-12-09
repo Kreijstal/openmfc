@@ -83,5 +83,5 @@ extern "C" int MS_ABI impl__SetImageList_CReBarCtrl__QEAAHPEAVCImageList___Z(
 
 // Symbol: ??1CReBarCtrl@@UEAA@XZ
 extern "C" void MS_ABI impl___1CReBarCtrl__UEAA_XZ(void* pThis) {
-    if (pThis) static_cast<CWnd*>(pThis)->~CWnd();
+    if (pThis) static_cast<CWnd*>(pThis)->CWnd::~CWnd();
 }

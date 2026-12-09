@@ -1141,27 +1141,27 @@ extern "C" void* MS_ABI impl___0CPaneFrameWnd__QEAA_XZ(void* pThis) {
 // Symbol: ??1CBasePane@@UEAA@XZ
 // Destructor: CBasePane::~CBasePane
 extern "C" void MS_ABI impl___1CBasePane__UEAA_XZ(void* pThis) {
-    ((CBasePane*)pThis)->~CBasePane();
+    ((CBasePane*)pThis)->CBasePane::~CBasePane();
 }
 // Symbol: ??1CDockablePane@@UEAA@XZ
 // Destructor: CDockablePane::~CDockablePane
 extern "C" void MS_ABI impl___1CDockablePane__UEAA_XZ(void* pThis) {
-    ((CDockablePane*)pThis)->~CDockablePane();
+    ((CDockablePane*)pThis)->CDockablePane::~CDockablePane();
 }
 // Symbol: ??1CDockingManager@@UEAA@XZ
 // Destructor: CDockingManager::~CDockingManager
 extern "C" void MS_ABI impl___1CDockingManager__UEAA_XZ(void* pThis) {
-    ((CDockingManager*)pThis)->~CDockingManager();
+    ((CDockingManager*)pThis)->CDockingManager::~CDockingManager();
 }
 // Symbol: ??1CPane@@UEAA@XZ
 // Destructor: CPane::~CPane
 extern "C" void MS_ABI impl___1CPane__UEAA_XZ(void* pThis) {
-    ((CPane*)pThis)->~CPane();
+    ((CPane*)pThis)->CPane::~CPane();
 }
 // Symbol: ??1CPaneFrameWnd@@UEAA@XZ
 // Destructor: CPaneFrameWnd::~CPaneFrameWnd
 extern "C" void MS_ABI impl___1CPaneFrameWnd__UEAA_XZ(void* pThis) {
-    ((CPaneFrameWnd*)pThis)->~CPaneFrameWnd();
+    ((CPaneFrameWnd*)pThis)->CPaneFrameWnd::~CPaneFrameWnd();
 }
 // Symbol: ?CanAutoHide@CDockablePane@@UEBAHXZ
 // CDockablePane::CanAutoHide

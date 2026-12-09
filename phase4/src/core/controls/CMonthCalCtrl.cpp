@@ -51,7 +51,7 @@ void TimeTToSt(__time64_t t, SYSTEMTIME* st) {
 
 // Symbol: ??1CMonthCalCtrl@@UEAA@XZ
 extern "C" void MS_ABI impl___1CMonthCalCtrl__UEAA_XZ(void* pThis) {
-    if (pThis) static_cast<CWnd*>(pThis)->~CWnd();
+    if (pThis) static_cast<CWnd*>(pThis)->CWnd::~CWnd();
 }
 
 // Symbol: ?Create@CMonthCalCtrl@@UEAAHKAEBUtagPOINT@@PEAVCWnd@@I@Z

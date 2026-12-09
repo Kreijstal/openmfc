@@ -257,7 +257,7 @@ extern "C" int MS_ABI impl__StringFromDecimal_CGlobalUtils__QEAAHAEAV__CStringT_
 // Symbol: ??0CGlobalUtils@@QEAA@XZ
 extern "C" void* MS_ABI impl___0CGlobalUtils__QEAA_XZ(void* pThis) { return new (pThis) CGlobalUtils(); }
 // Symbol: ??1CGlobalUtils@@UEAA@XZ
-extern "C" void MS_ABI impl___1CGlobalUtils__UEAA_XZ(CGlobalUtils* pThis) { if (pThis) pThis->~CGlobalUtils(); }
+extern "C" void MS_ABI impl___1CGlobalUtils__UEAA_XZ(CGlobalUtils* pThis) { if (pThis) pThis->CGlobalUtils::~CGlobalUtils(); }
 // Symbol: ?AdjustRectToWorkArea@CGlobalUtils@@QEAAXAEAVCRect@@PEAV2@@Z
 extern "C" void MS_ABI impl__AdjustRectToWorkArea_CGlobalUtils__QEAAXAEAVCRect__PEAV2__Z(CGlobalUtils* pThis, CRect* rect, CRect* delta) { if (pThis && rect) pThis->AdjustRectToWorkArea(*rect, delta); }
 // Symbol: ?FlipRect@CGlobalUtils@@QEAAXAEAVCRect@@H@Z

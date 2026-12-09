@@ -20,7 +20,7 @@ extern void* g_pAfxMouseManager;
 // Symbol: ??0CWinAppEx@@QEAA@H@Z
 extern "C" void* MS_ABI impl___0CWinAppEx__QEAA_H_Z(void* pThis, int smart) { return new (pThis) CWinAppEx(smart); }
 // Symbol: ??1CWinAppEx@@UEAA@XZ
-extern "C" void MS_ABI impl___1CWinAppEx__UEAA_XZ(CWinAppEx* pThis) { if (pThis) pThis->~CWinAppEx(); }
+extern "C" void MS_ABI impl___1CWinAppEx__UEAA_XZ(CWinAppEx* pThis) { if (pThis) pThis->CWinAppEx::~CWinAppEx(); }
 // Symbol: ?InitContextMenuManager@CWinAppEx@@QEAAHXZ
 extern "C" int MS_ABI impl__InitContextMenuManager_CWinAppEx__QEAAHXZ(CWinAppEx* pThis) { return pThis ? pThis->InitContextMenuManager() : FALSE; }
 // Symbol: ?InitKeyboardManager@CWinAppEx@@QEAAHXZ

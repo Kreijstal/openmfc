@@ -1146,37 +1146,37 @@ extern "C" void* MS_ABI impl___0CMFCVisualManagerWindows7__QEAA_XZ(void* pThis) 
 // Symbol: ??1CMFCVisualManager@@UEAA@XZ
 // Destructor: CMFCVisualManager::~CMFCVisualManager
 extern "C" void MS_ABI impl___1CMFCVisualManager__UEAA_XZ(void* pThis) {
-    ((CMFCVisualManager*)pThis)->~CMFCVisualManager();
+    ((CMFCVisualManager*)pThis)->CMFCVisualManager::~CMFCVisualManager();
 }
 // Symbol: ??1CMFCVisualManagerOffice2003@@UEAA@XZ
 // Destructor: CMFCVisualManagerOffice2003::~CMFCVisualManagerOffice2003
 extern "C" void MS_ABI impl___1CMFCVisualManagerOffice2003__UEAA_XZ(void* pThis) {
-    ((CMFCVisualManagerOffice2003*)pThis)->~CMFCVisualManagerOffice2003();
+    ((CMFCVisualManagerOffice2003*)pThis)->CMFCVisualManagerOffice2003::~CMFCVisualManagerOffice2003();
 }
 // Symbol: ??1CMFCVisualManagerOffice2007@@MEAA@XZ
 // Destructor: CMFCVisualManagerOffice2007::~CMFCVisualManagerOffice2007
 extern "C" void MS_ABI impl___1CMFCVisualManagerOffice2007__MEAA_XZ(void* pThis) {
-    ((CMFCVisualManagerOffice2007*)pThis)->~CMFCVisualManagerOffice2007();
+    ((CMFCVisualManagerOffice2007*)pThis)->CMFCVisualManagerOffice2007::~CMFCVisualManagerOffice2007();
 }
 // Symbol: ??1CMFCVisualManagerOfficeXP@@UEAA@XZ
 // Destructor: CMFCVisualManagerOfficeXP::~CMFCVisualManagerOfficeXP
 extern "C" void MS_ABI impl___1CMFCVisualManagerOfficeXP__UEAA_XZ(void* pThis) {
-    ((CMFCVisualManagerOfficeXP*)pThis)->~CMFCVisualManagerOfficeXP();
+    ((CMFCVisualManagerOfficeXP*)pThis)->CMFCVisualManagerOfficeXP::~CMFCVisualManagerOfficeXP();
 }
 // Symbol: ??1CMFCVisualManagerVS2005@@UEAA@XZ
 // Destructor: CMFCVisualManagerVS2005::~CMFCVisualManagerVS2005
 extern "C" void MS_ABI impl___1CMFCVisualManagerVS2005__UEAA_XZ(void* pThis) {
-    ((CMFCVisualManagerVS2005*)pThis)->~CMFCVisualManagerVS2005();
+    ((CMFCVisualManagerVS2005*)pThis)->CMFCVisualManagerVS2005::~CMFCVisualManagerVS2005();
 }
 // Symbol: ??1CMFCVisualManagerWindows@@UEAA@XZ
 // Destructor: CMFCVisualManagerWindows::~CMFCVisualManagerWindows
 extern "C" void MS_ABI impl___1CMFCVisualManagerWindows__UEAA_XZ(void* pThis) {
-    ((CMFCVisualManagerWindows*)pThis)->~CMFCVisualManagerWindows();
+    ((CMFCVisualManagerWindows*)pThis)->CMFCVisualManagerWindows::~CMFCVisualManagerWindows();
 }
 // Symbol: ??1CMFCVisualManagerWindows7@@UEAA@XZ
 // Destructor: CMFCVisualManagerWindows7::~CMFCVisualManagerWindows7
 extern "C" void MS_ABI impl___1CMFCVisualManagerWindows7__UEAA_XZ(void* pThis) {
-    ((CMFCVisualManagerWindows7*)pThis)->~CMFCVisualManagerWindows7();
+    ((CMFCVisualManagerWindows7*)pThis)->CMFCVisualManagerWindows7::~CMFCVisualManagerWindows7();
 }
 // Symbol: ?OnDrawBarGripper@CMFCVisualManager@@UEAAXPEAVCDC@@VCRect@@HPEAVCBasePane@@@Z
 // CMFCVisualManager::OnDrawBarGripper

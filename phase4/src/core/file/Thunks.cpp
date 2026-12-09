@@ -1131,12 +1131,12 @@ extern "C" void* MS_ABI impl___0CStdioFile__QEAA_XZ(void* pThis) {
 // Symbol: ??1CFileFind@@UEAA@XZ
 // Destructor: CFileFind::~CFileFind
 extern "C" void MS_ABI impl___1CFileFind__UEAA_XZ(void* pThis) {
-    ((CFileFind*)pThis)->~CFileFind();
+    ((CFileFind*)pThis)->CFileFind::~CFileFind();
 }
 // Symbol: ??1CStdioFile@@UEAA@XZ
 // Destructor: CStdioFile::~CStdioFile
 extern "C" void MS_ABI impl___1CStdioFile__UEAA_XZ(void* pThis) {
-    ((CStdioFile*)pThis)->~CStdioFile();
+    ((CStdioFile*)pThis)->CStdioFile::~CStdioFile();
 }
 // Symbol: ?Close@CFileFind@@QEAAXXZ
 // CFileFind::Close

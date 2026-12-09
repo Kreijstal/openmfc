@@ -1166,117 +1166,117 @@ extern "C" void* MS_ABI impl___0COleTemplateServer__QEAA_XZ(void* pThis) {
 // Symbol: ??1CEnumOleVerb@@UEAA@XZ
 // Destructor: CEnumOleVerb::~CEnumOleVerb
 extern "C" void MS_ABI impl___1CEnumOleVerb__UEAA_XZ(void* pThis) {
-    ((CEnumOleVerb*)pThis)->~CEnumOleVerb();
+    ((CEnumOleVerb*)pThis)->CEnumOleVerb::~CEnumOleVerb();
 }
 // Symbol: ??1COleBusyDialog@@UEAA@XZ
 // Destructor: COleBusyDialog::~COleBusyDialog
 extern "C" void MS_ABI impl___1COleBusyDialog__UEAA_XZ(void* pThis) {
-    ((COleBusyDialog*)pThis)->~COleBusyDialog();
+    ((COleBusyDialog*)pThis)->COleBusyDialog::~COleBusyDialog();
 }
 // Symbol: ??1COleChangeIconDialog@@UEAA@XZ
 // Destructor: COleChangeIconDialog::~COleChangeIconDialog
 extern "C" void MS_ABI impl___1COleChangeIconDialog__UEAA_XZ(void* pThis) {
-    ((COleChangeIconDialog*)pThis)->~COleChangeIconDialog();
+    ((COleChangeIconDialog*)pThis)->COleChangeIconDialog::~COleChangeIconDialog();
 }
 // Symbol: ??1COleChangeSourceDialog@@UEAA@XZ
 // Destructor: COleChangeSourceDialog::~COleChangeSourceDialog
 extern "C" void MS_ABI impl___1COleChangeSourceDialog__UEAA_XZ(void* pThis) {
-    ((COleChangeSourceDialog*)pThis)->~COleChangeSourceDialog();
+    ((COleChangeSourceDialog*)pThis)->COleChangeSourceDialog::~COleChangeSourceDialog();
 }
 // Symbol: ??1COleClientItem@@UEAA@XZ
 // Destructor: COleClientItem::~COleClientItem
 extern "C" void MS_ABI impl___1COleClientItem__UEAA_XZ(void* pThis) {
-    ((COleClientItem*)pThis)->~COleClientItem();
+    ((COleClientItem*)pThis)->COleClientItem::~COleClientItem();
 }
 // Symbol: ??1COleControl@@UEAA@XZ
 // Destructor: COleControl::~COleControl
 extern "C" void MS_ABI impl___1COleControl__UEAA_XZ(void* pThis) {
-    ((COleControl*)pThis)->~COleControl();
+    ((COleControl*)pThis)->COleControl::~COleControl();
 }
 // Symbol: ??1COleControlContainer@@UEAA@XZ
 // Destructor: COleControlContainer::~COleControlContainer
 extern "C" void MS_ABI impl___1COleControlContainer__UEAA_XZ(void* pThis) {
-    ((COleControlContainer*)pThis)->~COleControlContainer();
+    ((COleControlContainer*)pThis)->COleControlContainer::~COleControlContainer();
 }
 // Symbol: ??1COleControlSite@@UEAA@XZ
 // Destructor: COleControlSite::~COleControlSite
 extern "C" void MS_ABI impl___1COleControlSite__UEAA_XZ(void* pThis) {
-    ((COleControlSite*)pThis)->~COleControlSite();
+    ((COleControlSite*)pThis)->COleControlSite::~COleControlSite();
 }
 // Symbol: ??1COleConvertDialog@@UEAA@XZ
 // Destructor: COleConvertDialog::~COleConvertDialog
 extern "C" void MS_ABI impl___1COleConvertDialog__UEAA_XZ(void* pThis) {
-    ((COleConvertDialog*)pThis)->~COleConvertDialog();
+    ((COleConvertDialog*)pThis)->COleConvertDialog::~COleConvertDialog();
 }
 // Symbol: ??1COleDocObjectItem@@UEAA@XZ
 // Destructor: COleDocObjectItem::~COleDocObjectItem
 extern "C" void MS_ABI impl___1COleDocObjectItem__UEAA_XZ(void* pThis) {
-    ((COleDocObjectItem*)pThis)->~COleDocObjectItem();
+    ((COleDocObjectItem*)pThis)->COleDocObjectItem::~COleDocObjectItem();
 }
 // Symbol: ??1COleDocument@@UEAA@XZ
 // Destructor: COleDocument::~COleDocument
 extern "C" void MS_ABI impl___1COleDocument__UEAA_XZ(void* pThis) {
-    ((COleDocument*)pThis)->~COleDocument();
+    ((COleDocument*)pThis)->COleDocument::~COleDocument();
 }
 // Symbol: ??1COleFrameHook@@UEAA@XZ
 // Destructor: COleFrameHook::~COleFrameHook
 extern "C" void MS_ABI impl___1COleFrameHook__UEAA_XZ(void* pThis) {
-    ((COleFrameHook*)pThis)->~COleFrameHook();
+    ((COleFrameHook*)pThis)->COleFrameHook::~COleFrameHook();
 }
 // Symbol: ??1COleInsertDialog@@UEAA@XZ
 // Destructor: COleInsertDialog::~COleInsertDialog
 extern "C" void MS_ABI impl___1COleInsertDialog__UEAA_XZ(void* pThis) {
-    ((COleInsertDialog*)pThis)->~COleInsertDialog();
+    ((COleInsertDialog*)pThis)->COleInsertDialog::~COleInsertDialog();
 }
 // Symbol: ??1COleIPFrameWnd@@UEAA@XZ
 // Destructor: COleIPFrameWnd::~COleIPFrameWnd
 extern "C" void MS_ABI impl___1COleIPFrameWnd__UEAA_XZ(void* pThis) {
-    ((COleIPFrameWnd*)pThis)->~COleIPFrameWnd();
+    ((COleIPFrameWnd*)pThis)->COleIPFrameWnd::~COleIPFrameWnd();
 }
 // Symbol: ??1COleLinkingDoc@@UEAA@XZ
 // Destructor: COleLinkingDoc::~COleLinkingDoc
 extern "C" void MS_ABI impl___1COleLinkingDoc__UEAA_XZ(void* pThis) {
-    ((COleLinkingDoc*)pThis)->~COleLinkingDoc();
+    ((COleLinkingDoc*)pThis)->COleLinkingDoc::~COleLinkingDoc();
 }
 // Symbol: ??1COleLinksDialog@@UEAA@XZ
 // Destructor: COleLinksDialog::~COleLinksDialog
 extern "C" void MS_ABI impl___1COleLinksDialog__UEAA_XZ(void* pThis) {
-    ((COleLinksDialog*)pThis)->~COleLinksDialog();
+    ((COleLinksDialog*)pThis)->COleLinksDialog::~COleLinksDialog();
 }
 // Symbol: ??1COleMessageFilter@@UEAA@XZ
 // Destructor: COleMessageFilter::~COleMessageFilter
 extern "C" void MS_ABI impl___1COleMessageFilter__UEAA_XZ(void* pThis) {
-    ((COleMessageFilter*)pThis)->~COleMessageFilter();
+    ((COleMessageFilter*)pThis)->COleMessageFilter::~COleMessageFilter();
 }
 // Symbol: ??1COleObjectFactory@@UEAA@XZ
 // Destructor: COleObjectFactory::~COleObjectFactory
 extern "C" void MS_ABI impl___1COleObjectFactory__UEAA_XZ(void* pThis) {
-    ((COleObjectFactory*)pThis)->~COleObjectFactory();
+    ((COleObjectFactory*)pThis)->COleObjectFactory::~COleObjectFactory();
 }
 // Symbol: ??1COlePasteSpecialDialog@@UEAA@XZ
 // Destructor: COlePasteSpecialDialog::~COlePasteSpecialDialog
 extern "C" void MS_ABI impl___1COlePasteSpecialDialog__UEAA_XZ(void* pThis) {
-    ((COlePasteSpecialDialog*)pThis)->~COlePasteSpecialDialog();
+    ((COlePasteSpecialDialog*)pThis)->COlePasteSpecialDialog::~COlePasteSpecialDialog();
 }
 // Symbol: ??1COlePropertyPage@@UEAA@XZ
 // Destructor: COlePropertyPage::~COlePropertyPage
 extern "C" void MS_ABI impl___1COlePropertyPage__UEAA_XZ(void* pThis) {
-    ((COlePropertyPage*)pThis)->~COlePropertyPage();
+    ((COlePropertyPage*)pThis)->COlePropertyPage::~COlePropertyPage();
 }
 // Symbol: ??1COleServerDoc@@UEAA@XZ
 // Destructor: COleServerDoc::~COleServerDoc
 extern "C" void MS_ABI impl___1COleServerDoc__UEAA_XZ(void* pThis) {
-    ((COleServerDoc*)pThis)->~COleServerDoc();
+    ((COleServerDoc*)pThis)->COleServerDoc::~COleServerDoc();
 }
 // Symbol: ??1COleServerItem@@UEAA@XZ
 // Destructor: COleServerItem::~COleServerItem
 extern "C" void MS_ABI impl___1COleServerItem__UEAA_XZ(void* pThis) {
-    ((COleServerItem*)pThis)->~COleServerItem();
+    ((COleServerItem*)pThis)->COleServerItem::~COleServerItem();
 }
 // Symbol: ??1COleUpdateDialog@@UEAA@XZ
 // Destructor: COleUpdateDialog::~COleUpdateDialog
 extern "C" void MS_ABI impl___1COleUpdateDialog__UEAA_XZ(void* pThis) {
-    ((COleUpdateDialog*)pThis)->~COleUpdateDialog();
+    ((COleUpdateDialog*)pThis)->COleUpdateDialog::~COleUpdateDialog();
 }
 // Symbol: ?AccessData@COleSafeArray@@QEAAXPEAPEAX@Z
 // COleSafeArray::AccessData

@@ -45,7 +45,7 @@ END_MESSAGE_MAP()
 // Symbol: ??0CMFCFontComboBox@@QEAA@XZ
 extern "C" void* MS_ABI impl___0CMFCFontComboBox__QEAA_XZ(void* self){return new(self) CMFCFontComboBox;}
 // Symbol: ??1CMFCFontComboBox@@UEAA@XZ
-extern "C" void MS_ABI impl___1CMFCFontComboBox__UEAA_XZ(CMFCFontComboBox* self){self->~CMFCFontComboBox();}
+extern "C" void MS_ABI impl___1CMFCFontComboBox__UEAA_XZ(CMFCFontComboBox* self){self->CMFCFontComboBox::~CMFCFontComboBox();}
 // Symbol: ?GetMessageMap@CMFCFontComboBox@@MEBAPEBUAFX_MSGMAP@@XZ
 extern "C" const AFX_MSGMAP* MS_ABI impl__GetMessageMap_CMFCFontComboBox__MEBAPEBUAFX_MSGMAP__XZ(const CMFCFontComboBox*){return CMFCFontComboBox::GetThisMessageMap();}
 // Symbol: ?GetThisMessageMap@CMFCFontComboBox@@KAPEBUAFX_MSGMAP@@XZ

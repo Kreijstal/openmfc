@@ -187,7 +187,7 @@ extern "C" void MS_ABI impl___1CMFCRibbonBar__UEAA_XZ(void* pThis) {
         }
     }
 
-    bar->~CMFCRibbonBar();
+    bar->CMFCRibbonBar::~CMFCRibbonBar();
 }
 // Symbol: ?AddCategory@CMFCRibbonBar@@QEAAPEAVCMFCRibbonCategory@@PEB_WIIVCSize@@1HPEAUCRuntimeClass@@@Z
 extern "C" CMFCRibbonCategory* MS_ABI impl__AddCategory_CMFCRibbonBar__QEAAPEAVCMFCRibbonCategory__PEB_WIIVCSize__1HPEAUCRuntimeClass___Z(

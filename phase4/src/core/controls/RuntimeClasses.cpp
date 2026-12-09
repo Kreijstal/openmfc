@@ -425,63 +425,63 @@ extern "C" int MS_ABI impl__CreateEx_CNetAddressCtrl__UEAAHKKAEBUtagRECT__PEAVCW
 }
 // Symbol: ??1CAnimateCtrl@@UEAA@XZ
 extern "C" void MS_ABI impl___1CAnimateCtrl__UEAA_XZ(void* pThis) {
-    if (pThis) static_cast<CWnd*>(pThis)->~CWnd();
+    if (pThis) static_cast<CWnd*>(pThis)->CWnd::~CWnd();
 }
 // Symbol: ??1CComboBoxEx@@UEAA@XZ
 extern "C" void MS_ABI impl___1CComboBoxEx__UEAA_XZ(void* pThis) {
-    if (pThis) static_cast<CComboBox*>(pThis)->~CComboBox();
+    if (pThis) static_cast<CComboBox*>(pThis)->CComboBox::~CComboBox();
 }
 // Symbol: ??1CDateTimeCtrl@@UEAA@XZ
 extern "C" void MS_ABI impl___1CDateTimeCtrl__UEAA_XZ(void* pThis) {
-    if (pThis) static_cast<CWnd*>(pThis)->~CWnd();
+    if (pThis) static_cast<CWnd*>(pThis)->CWnd::~CWnd();
 }
 // Symbol: ??1CEdit@@UEAA@XZ
 extern "C" void MS_ABI impl___1CEdit__UEAA_XZ(CEdit* pThis) {
-    if (pThis) pThis->~CEdit();
+    if (pThis) pThis->CEdit::~CEdit();
 }
 // Symbol: ??1CStatic@@UEAA@XZ
 extern "C" void MS_ABI impl___1CStatic__UEAA_XZ(CStatic* pThis) {
-    if (pThis) pThis->~CStatic();
+    if (pThis) pThis->CStatic::~CStatic();
 }
 // Symbol: ??1CListBox@@UEAA@XZ
 extern "C" void MS_ABI impl___1CListBox__UEAA_XZ(CListBox* pThis) {
-    if (pThis) pThis->~CListBox();
+    if (pThis) pThis->CListBox::~CListBox();
 }
 // Symbol: ??1CHeaderCtrl@@UEAA@XZ
 extern "C" void MS_ABI impl___1CHeaderCtrl__UEAA_XZ(void* pThis) {
-    if (pThis) static_cast<CWnd*>(pThis)->~CWnd();
+    if (pThis) static_cast<CWnd*>(pThis)->CWnd::~CWnd();
 }
 // Symbol: ??1CIPAddressCtrl@@UEAA@XZ
 extern "C" void MS_ABI impl___1CIPAddressCtrl__UEAA_XZ(void* pThis) {
-    if (pThis) static_cast<CWnd*>(pThis)->~CWnd();
+    if (pThis) static_cast<CWnd*>(pThis)->CWnd::~CWnd();
 }
 // Symbol: ??1CListCtrl@@UEAA@XZ
 extern "C" void MS_ABI impl___1CListCtrl__UEAA_XZ(CListCtrl* pThis) {
-    if (pThis) pThis->~CListCtrl();
+    if (pThis) pThis->CListCtrl::~CListCtrl();
 }
 // Symbol: ??1CLinkCtrl@@UEAA@XZ
 extern "C" void MS_ABI impl___1CLinkCtrl__UEAA_XZ(void* pThis) {
-    if (pThis) static_cast<CWnd*>(pThis)->~CWnd();
+    if (pThis) static_cast<CWnd*>(pThis)->CWnd::~CWnd();
 }
 // Symbol: ??1CProgressCtrl@@UEAA@XZ
 extern "C" void MS_ABI impl___1CProgressCtrl__UEAA_XZ(CProgressCtrl* pThis) {
-    if (pThis) pThis->~CProgressCtrl();
+    if (pThis) pThis->CProgressCtrl::~CProgressCtrl();
 }
 // Symbol: ??1CScrollBar@@UEAA@XZ
 extern "C" void MS_ABI impl___1CScrollBar__UEAA_XZ(CScrollBar* pThis) {
-    if (pThis) pThis->~CScrollBar();
+    if (pThis) pThis->CScrollBar::~CScrollBar();
 }
 // Symbol: ??1CSliderCtrl@@UEAA@XZ
 extern "C" void MS_ABI impl___1CSliderCtrl__UEAA_XZ(CSliderCtrl* pThis) {
-    if (pThis) pThis->~CSliderCtrl();
+    if (pThis) pThis->CSliderCtrl::~CSliderCtrl();
 }
 // Symbol: ??1CSpinButtonCtrl@@UEAA@XZ
 extern "C" void MS_ABI impl___1CSpinButtonCtrl__UEAA_XZ(CSpinButtonCtrl* pThis) {
-    if (pThis) pThis->~CSpinButtonCtrl();
+    if (pThis) pThis->CSpinButtonCtrl::~CSpinButtonCtrl();
 }
 // Symbol: ??1CTabCtrl@@UEAA@XZ
 extern "C" void MS_ABI impl___1CTabCtrl__UEAA_XZ(CTabCtrl* pThis) {
-    if (pThis) pThis->~CTabCtrl();
+    if (pThis) pThis->CTabCtrl::~CTabCtrl();
 }
 // Symbol: ?GetThisClass@CMonthCalCtrl@@SAPEAUCRuntimeClass@@XZ
 extern "C" CRuntimeClass* MS_ABI impl__GetThisClass_CMonthCalCtrl__SAPEAUCRuntimeClass__XZ() {

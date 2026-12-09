@@ -31,7 +31,7 @@ extern "C" _AFX_THREAD_STATE* AFXAPI impl___0_AFX_THREAD_STATE__QEAA_XZ(_AFX_THR
 }
 // Symbol: ??1_AFX_THREAD_STATE@@UEAA@XZ
 extern "C" void AFXAPI impl___1_AFX_THREAD_STATE__UEAA_XZ(_AFX_THREAD_STATE* state) {
-    if(state)state->~_AFX_THREAD_STATE();
+    if(state)state->_AFX_THREAD_STATE::~_AFX_THREAD_STATE();
 }
 extern "C" void* MS_ABI impl__GetData_CThreadLocalObject__QEAAPEAVCNoTrackObject__P6APEAV2_XZ_Z(S_Cthreadlocalobject*,void*);
 extern "C" void* MS_ABI impl__GetDataNA_CThreadLocalObject__QEAAPEAVCNoTrackObject__XZ(S_Cthreadlocalobject*);

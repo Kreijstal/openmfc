@@ -1419,62 +1419,62 @@ extern "C" void* MS_ABI impl___0CMFCRibbonTab__QEAA_XZ(void* pThis) {
 // Symbol: ??1CMFCRibbonBaseElement@@UEAA@XZ
 // Destructor: CMFCRibbonBaseElement::~CMFCRibbonBaseElement
 extern "C" void MS_ABI impl___1CMFCRibbonBaseElement__UEAA_XZ(void* pThis) {
-    ((CMFCRibbonBaseElement*)pThis)->~CMFCRibbonBaseElement();
+    ((CMFCRibbonBaseElement*)pThis)->CMFCRibbonBaseElement::~CMFCRibbonBaseElement();
 }
 // Symbol: ??1CMFCRibbonButton@@UEAA@XZ
 // Destructor: CMFCRibbonButton::~CMFCRibbonButton
 extern "C" void MS_ABI impl___1CMFCRibbonButton__UEAA_XZ(void* pThis) {
-    ((CMFCRibbonButton*)pThis)->~CMFCRibbonButton();
+    ((CMFCRibbonButton*)pThis)->CMFCRibbonButton::~CMFCRibbonButton();
 }
 // Symbol: ??1CMFCRibbonButtonsGroup@@UEAA@XZ
 // Destructor: CMFCRibbonButtonsGroup::~CMFCRibbonButtonsGroup
 extern "C" void MS_ABI impl___1CMFCRibbonButtonsGroup__UEAA_XZ(void* pThis) {
-    ((CMFCRibbonButtonsGroup*)pThis)->~CMFCRibbonButtonsGroup();
+    ((CMFCRibbonButtonsGroup*)pThis)->CMFCRibbonButtonsGroup::~CMFCRibbonButtonsGroup();
 }
 // Symbol: ??1CMFCRibbonCheckBox@@UEAA@XZ
 // Destructor: CMFCRibbonCheckBox::~CMFCRibbonCheckBox
 extern "C" void MS_ABI impl___1CMFCRibbonCheckBox__UEAA_XZ(void* pThis) {
-    ((CMFCRibbonCheckBox*)pThis)->~CMFCRibbonCheckBox();
+    ((CMFCRibbonCheckBox*)pThis)->CMFCRibbonCheckBox::~CMFCRibbonCheckBox();
 }
 // Symbol: ??1CMFCRibbonEdit@@UEAA@XZ
 // Destructor: CMFCRibbonEdit::~CMFCRibbonEdit
 extern "C" void MS_ABI impl___1CMFCRibbonEdit__UEAA_XZ(void* pThis) {
-    ((CMFCRibbonEdit*)pThis)->~CMFCRibbonEdit();
+    ((CMFCRibbonEdit*)pThis)->CMFCRibbonEdit::~CMFCRibbonEdit();
 }
 // Symbol: ??1CMFCRibbonGallery@@UEAA@XZ
 // Destructor: CMFCRibbonGallery::~CMFCRibbonGallery
 extern "C" void MS_ABI impl___1CMFCRibbonGallery__UEAA_XZ(void* pThis) {
-    ((CMFCRibbonGallery*)pThis)->~CMFCRibbonGallery();
+    ((CMFCRibbonGallery*)pThis)->CMFCRibbonGallery::~CMFCRibbonGallery();
 }
 // Symbol: ??1CMFCRibbonLabel@@UEAA@XZ
 // Destructor: CMFCRibbonLabel::~CMFCRibbonLabel
 extern "C" void MS_ABI impl___1CMFCRibbonLabel__UEAA_XZ(void* pThis) {
-    ((CMFCRibbonLabel*)pThis)->~CMFCRibbonLabel();
+    ((CMFCRibbonLabel*)pThis)->CMFCRibbonLabel::~CMFCRibbonLabel();
 }
 // Symbol: ??1CMFCRibbonMainPanel@@UEAA@XZ
 // Destructor: CMFCRibbonMainPanel::~CMFCRibbonMainPanel
 extern "C" void MS_ABI impl___1CMFCRibbonMainPanel__UEAA_XZ(void* pThis) {
-    ((CMFCRibbonMainPanel*)pThis)->~CMFCRibbonMainPanel();
+    ((CMFCRibbonMainPanel*)pThis)->CMFCRibbonMainPanel::~CMFCRibbonMainPanel();
 }
 // Symbol: ??1CMFCRibbonProgressBar@@UEAA@XZ
 // Destructor: CMFCRibbonProgressBar::~CMFCRibbonProgressBar
 extern "C" void MS_ABI impl___1CMFCRibbonProgressBar__UEAA_XZ(void* pThis) {
-    ((CMFCRibbonProgressBar*)pThis)->~CMFCRibbonProgressBar();
+    ((CMFCRibbonProgressBar*)pThis)->CMFCRibbonProgressBar::~CMFCRibbonProgressBar();
 }
 // Symbol: ??1CMFCRibbonSlider@@UEAA@XZ
 // Destructor: CMFCRibbonSlider::~CMFCRibbonSlider
 extern "C" void MS_ABI impl___1CMFCRibbonSlider__UEAA_XZ(void* pThis) {
-    ((CMFCRibbonSlider*)pThis)->~CMFCRibbonSlider();
+    ((CMFCRibbonSlider*)pThis)->CMFCRibbonSlider::~CMFCRibbonSlider();
 }
 // Symbol: ??1CMFCRibbonStatusBar@@UEAA@XZ
 // Destructor: CMFCRibbonStatusBar::~CMFCRibbonStatusBar
 extern "C" void MS_ABI impl___1CMFCRibbonStatusBar__UEAA_XZ(void* pThis) {
-    ((CMFCRibbonStatusBar*)pThis)->~CMFCRibbonStatusBar();
+    ((CMFCRibbonStatusBar*)pThis)->CMFCRibbonStatusBar::~CMFCRibbonStatusBar();
 }
 // Symbol: ??1CMFCRibbonStatusBarPane@@UEAA@XZ
 // Destructor: CMFCRibbonStatusBarPane::~CMFCRibbonStatusBarPane
 extern "C" void MS_ABI impl___1CMFCRibbonStatusBarPane__UEAA_XZ(void* pThis) {
-    ((CMFCRibbonStatusBarPane*)pThis)->~CMFCRibbonStatusBarPane();
+    ((CMFCRibbonStatusBarPane*)pThis)->CMFCRibbonStatusBarPane::~CMFCRibbonStatusBarPane();
 }
 // Symbol: ?Create@CMFCRibbonBar@@QEAAHPEAVCWnd@@KI@Z
 // CMFCRibbonBar::Create

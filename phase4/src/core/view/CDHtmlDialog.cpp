@@ -25,7 +25,7 @@ extern "C" void* MS_ABI impl___0CDHtmlDialog__QEAA_PEB_W0PEAVCWnd___Z(
 }
 // Symbol: ??1CDHtmlDialog@@UEAA@XZ
 extern "C" void MS_ABI impl___1CDHtmlDialog__UEAA_XZ(CDHtmlDialog* pThis) {
-    pThis->~CDHtmlDialog();
+    pThis->CDHtmlDialog::~CDHtmlDialog();
 }
 // Symbol: ?OnInitDialog@CDHtmlDialog@@UEAAHXZ
 extern "C" int MS_ABI impl__OnInitDialog_CDHtmlDialog__UEAAHXZ(CDHtmlDialog* pThis) {

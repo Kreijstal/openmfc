@@ -1128,12 +1128,12 @@ extern "C" void* MS_ABI impl___0CMFCStatusBar__QEAA_XZ(void* pThis) {
 // Symbol: ??1CMFCButton@@UEAA@XZ
 // Destructor: CMFCButton::~CMFCButton
 extern "C" void MS_ABI impl___1CMFCButton__UEAA_XZ(void* pThis) {
-    ((CMFCButton*)pThis)->~CMFCButton();
+    ((CMFCButton*)pThis)->CMFCButton::~CMFCButton();
 }
 // Symbol: ??1CMFCStatusBar@@UEAA@XZ
 // Destructor: CMFCStatusBar::~CMFCStatusBar
 extern "C" void MS_ABI impl___1CMFCStatusBar__UEAA_XZ(void* pThis) {
-    ((CMFCStatusBar*)pThis)->~CMFCStatusBar();
+    ((CMFCStatusBar*)pThis)->CMFCStatusBar::~CMFCStatusBar();
 }
 // Symbol: ?EnableFullTextTooltip@CMFCButton@@QEAAXH@Z
 // CMFCButton::EnableFullTextTooltip

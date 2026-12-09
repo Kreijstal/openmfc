@@ -445,9 +445,9 @@ extern "C" void* MS_ABI impl___0CMFCToolBarsMenuPropertyPage__QEAA_PEAVCFrameWnd
 extern "C" void MS_ABI impl___1CMFCToolBarsMenuPropertyPage__UEAA_XZ(void* pThis) {
     if (pThis == nullptr) return;
     S_MenuPage* d = D(pThis);
-    Str(d->m_strMenuName)->~CString();
-    Str(d->m_strContextMenuName)->~CString();
-    Str(d->m_strMenuDescr)->~CString();
+    Str(d->m_strMenuName)->CString::~CString();
+    Str(d->m_strContextMenuName)->CString::~CString();
+    Str(d->m_strMenuDescr)->CString::~CString();
     impl___1CComboBox__UEAA_XZ(d->m_wndMenuesList);
     impl___1CComboBox__UEAA_XZ(d->m_wndContextMenus);
     impl___1CComboBox__UEAA_XZ(d->m_wndMenuAnimations);

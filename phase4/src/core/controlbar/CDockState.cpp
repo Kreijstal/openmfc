@@ -212,7 +212,7 @@ extern "C" void MS_ABI impl___1CDockState__UEAA_XZ(void* pThis) {
     for (INT_PTR i = 0; i < s->bars.GetSize(); ++i) {
         DeleteBarInfo(static_cast<S_Ccontrolbarinfo*>(s->bars[i]));
     }
-    s->~DockStateLayout();
+    s->DockStateLayout::~DockStateLayout();
 }
 
 // Symbol: ?Clear@CDockState@@QEAAXXZ

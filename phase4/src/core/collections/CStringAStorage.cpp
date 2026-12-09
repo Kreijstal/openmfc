@@ -103,7 +103,7 @@ extern "C" CSimpleStringA* impl___4__CSimpleStringT_D_00_ATL__QEAAAEAV01_AEBV__C
 // Symbol: ??4?$CSimpleStringT@D$00@ATL@@QEAAAEAV01@AEBV01@@Z
 extern "C" CSimpleStringA* impl___4__CSimpleStringT_D_00_ATL__QEAAAEAV01_AEBV01__Z(CSimpleStringA* self,const CSimpleStringA* source) {*self=*source;return self;}
 // Symbol: ??1?$CSimpleStringT@D$00@ATL@@QEAA@XZ
-extern "C" void impl___1__CSimpleStringT_D_00_ATL__QEAA_XZ(CSimpleStringA* self) {self->~CSimpleStringA();}
+extern "C" void impl___1__CSimpleStringT_D_00_ATL__QEAA_XZ(CSimpleStringA* self) {self->CSimpleStringA::~CSimpleStringA();}
 // Symbol: ??0?$CSimpleStringT@D$00@ATL@@QEAA@PEBDPEAUIAtlStringMgr@1@@Z
 extern "C" CSimpleStringA* impl___0__CSimpleStringT_D_00_ATL__QEAA_PEBDPEAUIAtlStringMgr_1__Z(CSimpleStringA* self,const char* source,IAtlStringMgr* manager) {return ::new(self) CSimpleStringA(source,manager);}
 // Symbol: ??0?$CSimpleStringT@D$00@ATL@@QEAA@PEBDHPEAUIAtlStringMgr@1@@Z
@@ -133,7 +133,7 @@ extern "C" CStringA* impl___4__CStringT_DV__StrTraitMFC_DLL_DV__ChTraitsCRT_D_AT
 // Symbol: ??4?$CStringT@DV?$StrTraitMFC_DLL@DV?$ChTraitsCRT@D@ATL@@@@@ATL@@QEAAAEAV01@AEBV01@@Z
 extern "C" CStringA* impl___4__CStringT_DV__StrTraitMFC_DLL_DV__ChTraitsCRT_D_ATL_____ATL__QEAAAEAV01_AEBV01__Z(CStringA* self,const CStringA* source) {*self=*source;return self;}
 // Symbol: ??1?$CStringT@DV?$StrTraitMFC_DLL@DV?$ChTraitsCRT@D@ATL@@@@@ATL@@QEAA@XZ
-extern "C" void impl___1__CStringT_DV__StrTraitMFC_DLL_DV__ChTraitsCRT_D_ATL_____ATL__QEAA_XZ(CStringA* self) {self->~CStringA();}
+extern "C" void impl___1__CStringT_DV__StrTraitMFC_DLL_DV__ChTraitsCRT_D_ATL_____ATL__QEAA_XZ(CStringA* self) {self->CStringA::~CStringA();}
 // Symbol: ??0?$CStringT@DV?$StrTraitMFC_DLL@DV?$ChTraitsCRT@D@ATL@@@@@ATL@@QEAA@_WH@Z
 extern "C" CStringA* impl___0__CStringT_DV__StrTraitMFC_DLL_DV__ChTraitsCRT_D_ATL_____ATL__QEAA__WH_Z(CStringA* self,wchar_t value,int count) {return ::new(self) CStringA(value,count);}
 // Symbol: ??0?$CStringT@DV?$StrTraitMFC_DLL@DV?$ChTraitsCRT@D@ATL@@@@@ATL@@QEAA@XZ

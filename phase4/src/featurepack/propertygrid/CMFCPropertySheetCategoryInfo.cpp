@@ -25,6 +25,6 @@ extern "C" void* MS_ABI impl___0CMFCPropertySheetCategoryInfo__QEAA_PEB_WHHPEBV0
 // Symbol: ??1CMFCPropertySheetCategoryInfo@@UEAA@XZ
 extern "C" void MS_ABI impl___1CMFCPropertySheetCategoryInfo__UEAA_XZ(void* pThis) {
     if (pThis) {
-        static_cast<CObject*>(pThis)->~CObject();
+        static_cast<CObject*>(pThis)->CObject::~CObject();
     }
 }

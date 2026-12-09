@@ -263,9 +263,9 @@ extern "C" void MS_ABI impl___1CSmartDockingGroupGuide__UEAA_XZ(void* pThis) {
     SdGroupGuideLayout* g = Guide(pThis);
     g->vfptr = const_cast<VSlot*>(g_SdGroupGuideVtbl);
     impl__DeleteObject_CGdiObject__QEAAHXZ(PenHighlight(g));
-    PenHighlight(g)->~CPen();
+    PenHighlight(g)->CPen::~CPen();
     impl__DeleteObject_CGdiObject__QEAAHXZ(PenFrame(g));
-    PenFrame(g)->~CPen();
+    PenFrame(g)->CPen::~CPen();
     impl___1CSmartDockingStandaloneGuide__UEAA_XZ(pThis);
 }
 

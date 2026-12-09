@@ -1146,22 +1146,22 @@ extern "C" void* MS_ABI impl___0CMFCToolBarMenuButton__QEAA_XZ(void* pThis) {
 // Symbol: ??1CMFCToolBar@@UEAA@XZ
 // Destructor: CMFCToolBar::~CMFCToolBar
 extern "C" void MS_ABI impl___1CMFCToolBar__UEAA_XZ(void* pThis) {
-    ((CMFCToolBar*)pThis)->~CMFCToolBar();
+    ((CMFCToolBar*)pThis)->CMFCToolBar::~CMFCToolBar();
 }
 // Symbol: ??1CMFCToolBarButton@@UEAA@XZ
 // Destructor: CMFCToolBarButton::~CMFCToolBarButton
 extern "C" void MS_ABI impl___1CMFCToolBarButton__UEAA_XZ(void* pThis) {
-    ((CMFCToolBarButton*)pThis)->~CMFCToolBarButton();
+    ((CMFCToolBarButton*)pThis)->CMFCToolBarButton::~CMFCToolBarButton();
 }
 // Symbol: ??1CMFCToolBarEditBoxButton@@UEAA@XZ
 // Destructor: CMFCToolBarEditBoxButton::~CMFCToolBarEditBoxButton
 extern "C" void MS_ABI impl___1CMFCToolBarEditBoxButton__UEAA_XZ(void* pThis) {
-    ((CMFCToolBarEditBoxButton*)pThis)->~CMFCToolBarEditBoxButton();
+    ((CMFCToolBarEditBoxButton*)pThis)->CMFCToolBarEditBoxButton::~CMFCToolBarEditBoxButton();
 }
 // Symbol: ??1CMFCToolBarMenuButton@@UEAA@XZ
 // Destructor: CMFCToolBarMenuButton::~CMFCToolBarMenuButton
 extern "C" void MS_ABI impl___1CMFCToolBarMenuButton__UEAA_XZ(void* pThis) {
-    ((CMFCToolBarMenuButton*)pThis)->~CMFCToolBarMenuButton();
+    ((CMFCToolBarMenuButton*)pThis)->CMFCToolBarMenuButton::~CMFCToolBarMenuButton();
 }
 // Symbol: ?Create@CMFCToolBar@@UEAAHPEAVCWnd@@KI@Z
 // CMFCToolBar::Create

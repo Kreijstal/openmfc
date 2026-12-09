@@ -224,7 +224,7 @@ extern "C" void MS_ABI impl___1CHtmlControlSite__UEAA_XZ(void* pThis) {
     if (pThis == nullptr) {
         return;
     }
-    static_cast<COleControlSite*>(pThis)->~COleControlSite();
+    static_cast<COleControlSite*>(pThis)->COleControlSite::~COleControlSite();
 }
 
 //-----------------------------------------------------------------------------

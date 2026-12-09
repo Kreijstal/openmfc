@@ -312,9 +312,9 @@ extern "C" void MS_ABI impl___1CMFCToolBarsToolsPropertyPage__UEAA_XZ(void* pThi
     S_ToolsPage* d = D(pThis);
     impl__DestroyMenu_CMenu__QEAAHXZ(Menu(d->m_menuInitialDir));
     impl__DestroyMenu_CMenu__QEAAHXZ(Menu(d->m_menuArguments));
-    Str(d->m_strInitialDirectory)->~CString();
-    Str(d->m_strArguments)->~CString();
-    Str(d->m_strCommand)->~CString();
+    Str(d->m_strInitialDirectory)->CString::~CString();
+    Str(d->m_strArguments)->CString::~CString();
+    Str(d->m_strCommand)->CString::~CString();
     impl___1CVSListBox__UEAA_XZ(d->m_wndToolsList);
     impl___1CButton__UEAA_XZ(d->m_wndBrowseBtn);
     impl___1CEdit__UEAA_XZ(reinterpret_cast<CEdit*>(d->m_wndCommandEdit));

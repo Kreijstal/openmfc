@@ -30,7 +30,7 @@ extern "C" void* MS_ABI impl___0CMFCControlRendererInfo__QEAA_PEB_WKAEBVCRect__1
     return new (self) CMFCControlRendererInfo(id, color, image ? *image : empty, corners ? *corners : empty, sides ? *sides : empty, interior ? *interior : empty, pre);
 }
 // Symbol: ??1CMFCControlRendererInfo@@QEAA@XZ
-extern "C" void MS_ABI impl___1CMFCControlRendererInfo__QEAA_XZ(CMFCControlRendererInfo* self) { if (self) self->~CMFCControlRendererInfo(); }
+extern "C" void MS_ABI impl___1CMFCControlRendererInfo__QEAA_XZ(CMFCControlRendererInfo* self) { if (self) self->CMFCControlRendererInfo::~CMFCControlRendererInfo(); }
 // Symbol: ??4CMFCControlRendererInfo@@QEAAAEAV0@AEBV0@@Z
 extern "C" CMFCControlRendererInfo* MS_ABI impl___4CMFCControlRendererInfo__QEAAAEAV0_AEBV0__Z(CMFCControlRendererInfo* self, const CMFCControlRendererInfo* src) { return self && src ? &(*self = *src) : self; }
 // Symbol: ?CommonInit@CMFCControlRendererInfo@@QEAAXXZ

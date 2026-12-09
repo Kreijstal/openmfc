@@ -358,7 +358,7 @@ HRESULT QueryDocObjectServer(CDocObjectServer* server, bool queryOwner, REFIID i
 
 // Symbol: ??1CDocObjectServer@@UEAA@XZ
 extern "C" void MS_ABI impl___1CDocObjectServer__UEAA_XZ(CDocObjectServer* server) {
-    if (server) server->~CDocObjectServer();
+    if (server) server->CDocObjectServer::~CDocObjectServer();
 }
 extern "C" void MS_ABI impl__ReleaseDocSite_CDocObjectServer__QEAAXXZ(void*);
 // Symbol: ?ActivateDocObject@CDocObjectServer@@QEAAXXZ

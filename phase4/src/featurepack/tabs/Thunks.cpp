@@ -1126,12 +1126,12 @@ extern "C" void* MS_ABI impl___0CMFCTabCtrl__QEAA_XZ(void* pThis) {
 // Symbol: ??1CMFCBaseTabCtrl@@UEAA@XZ
 // Destructor: CMFCBaseTabCtrl::~CMFCBaseTabCtrl
 extern "C" void MS_ABI impl___1CMFCBaseTabCtrl__UEAA_XZ(void* pThis) {
-    ((CMFCBaseTabCtrl*)pThis)->~CMFCBaseTabCtrl();
+    ((CMFCBaseTabCtrl*)pThis)->CMFCBaseTabCtrl::~CMFCBaseTabCtrl();
 }
 // Symbol: ??1CMFCTabCtrl@@UEAA@XZ
 // Destructor: CMFCTabCtrl::~CMFCTabCtrl
 extern "C" void MS_ABI impl___1CMFCTabCtrl__UEAA_XZ(void* pThis) {
-    ((CMFCTabCtrl*)pThis)->~CMFCTabCtrl();
+    ((CMFCTabCtrl*)pThis)->CMFCTabCtrl::~CMFCTabCtrl();
 }
 // Symbol: ?GetTabWnd@CMFCBaseTabCtrl@@UEBAPEAVCWnd@@H@Z
 // CMFCBaseTabCtrl::GetTabWnd

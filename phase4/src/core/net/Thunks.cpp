@@ -1131,62 +1131,62 @@ extern "C" void* MS_ABI impl___0CSocket__QEAA_XZ(void* pThis) {
 // Symbol: ??1CAsyncSocket@@UEAA@XZ
 // Destructor: CAsyncSocket::~CAsyncSocket
 extern "C" void MS_ABI impl___1CAsyncSocket__UEAA_XZ(void* pThis) {
-    ((CAsyncSocket*)pThis)->~CAsyncSocket();
+    ((CAsyncSocket*)pThis)->CAsyncSocket::~CAsyncSocket();
 }
 // Symbol: ??1CFtpConnection@@UEAA@XZ
 // Destructor: CFtpConnection::~CFtpConnection
 extern "C" void MS_ABI impl___1CFtpConnection__UEAA_XZ(void* pThis) {
-    ((CFtpConnection*)pThis)->~CFtpConnection();
+    ((CFtpConnection*)pThis)->CFtpConnection::~CFtpConnection();
 }
 // Symbol: ??1CFtpFileFind@@UEAA@XZ
 // Destructor: CFtpFileFind::~CFtpFileFind
 extern "C" void MS_ABI impl___1CFtpFileFind__UEAA_XZ(void* pThis) {
-    ((CFtpFileFind*)pThis)->~CFtpFileFind();
+    ((CFtpFileFind*)pThis)->CFtpFileFind::~CFtpFileFind();
 }
 // Symbol: ??1CGopherConnection@@UEAA@XZ
 // Destructor: CGopherConnection::~CGopherConnection
 extern "C" void MS_ABI impl___1CGopherConnection__UEAA_XZ(void* pThis) {
-    ((CGopherConnection*)pThis)->~CGopherConnection();
+    ((CGopherConnection*)pThis)->CGopherConnection::~CGopherConnection();
 }
 // Symbol: ??1CGopherFile@@UEAA@XZ
 // Destructor: CGopherFile::~CGopherFile
 extern "C" void MS_ABI impl___1CGopherFile__UEAA_XZ(void* pThis) {
-    ((CGopherFile*)pThis)->~CGopherFile();
+    ((CGopherFile*)pThis)->CGopherFile::~CGopherFile();
 }
 // Symbol: ??1CHttpConnection@@UEAA@XZ
 // Destructor: CHttpConnection::~CHttpConnection
 extern "C" void MS_ABI impl___1CHttpConnection__UEAA_XZ(void* pThis) {
-    ((CHttpConnection*)pThis)->~CHttpConnection();
+    ((CHttpConnection*)pThis)->CHttpConnection::~CHttpConnection();
 }
 // Symbol: ??1CHttpFile@@UEAA@XZ
 // Destructor: CHttpFile::~CHttpFile
 extern "C" void MS_ABI impl___1CHttpFile__UEAA_XZ(void* pThis) {
-    ((CHttpFile*)pThis)->~CHttpFile();
+    ((CHttpFile*)pThis)->CHttpFile::~CHttpFile();
 }
 // Symbol: ??1CInternetConnection@@UEAA@XZ
 // Destructor: CInternetConnection::~CInternetConnection
 extern "C" void MS_ABI impl___1CInternetConnection__UEAA_XZ(void* pThis) {
-    ((CInternetConnection*)pThis)->~CInternetConnection();
+    ((CInternetConnection*)pThis)->CInternetConnection::~CInternetConnection();
 }
 // Symbol: ??1CInternetFile@@UEAA@XZ
 // Destructor: CInternetFile::~CInternetFile
 extern "C" void MS_ABI impl___1CInternetFile__UEAA_XZ(void* pThis) {
-    ((CInternetFile*)pThis)->~CInternetFile();
+    ((CInternetFile*)pThis)->CInternetFile::~CInternetFile();
 }
 // Symbol: ??1CInternetSession@@UEAA@XZ
 // Destructor: CInternetSession::~CInternetSession
 extern "C" void MS_ABI impl___1CInternetSession__UEAA_XZ(void* pThis) {
-    ((CInternetSession*)pThis)->~CInternetSession();
+    ((CInternetSession*)pThis)->CInternetSession::~CInternetSession();
 }
 // Symbol: ??1CSocket@@UEAA@XZ
 // Destructor: CSocket::~CSocket
 extern "C" void MS_ABI impl___1CSocket__UEAA_XZ(void* pThis) {
-    ((CSocket*)pThis)->~CSocket();
+    ((CSocket*)pThis)->CSocket::~CSocket();
 }
 // Symbol: ??1CSocketFile@@UEAA@XZ
 // Destructor: CSocketFile::~CSocketFile
 extern "C" void MS_ABI impl___1CSocketFile__UEAA_XZ(void* pThis) {
-    ((CSocketFile*)pThis)->~CSocketFile();
+    ((CSocketFile*)pThis)->CSocketFile::~CSocketFile();
 }
 // Symbol: ?Accept@CSocket@@UEAAHAEAVCAsyncSocket@@PEAUsockaddr@@PEAH@Z
 // CSocket::Accept

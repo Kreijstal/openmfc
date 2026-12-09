@@ -75,7 +75,7 @@ BOOL CMFCDynamicLayoutData::ApplyLayoutDataTo(CWnd* host,BOOL update) { return i
 // Symbol: ??0CMFCDynamicLayout@@QEAA@XZ
 extern "C" void* MS_ABI impl___0CMFCDynamicLayout__QEAA_XZ(void* storage) { return new(storage) CMFCDynamicLayout; }
 // Symbol: ??1CMFCDynamicLayout@@UEAA@XZ
-extern "C" void* MS_ABI impl___1CMFCDynamicLayout__UEAA_XZ(CMFCDynamicLayout* self) { self->~CMFCDynamicLayout();return self; }
+extern "C" void* MS_ABI impl___1CMFCDynamicLayout__UEAA_XZ(CMFCDynamicLayout* self) { self->CMFCDynamicLayout::~CMFCDynamicLayout();return self; }
 // Symbol: ?GetThisClass@CMFCDynamicLayout@@SAPEAUCRuntimeClass@@XZ
 extern "C" CRuntimeClass* MS_ABI impl__GetThisClass_CMFCDynamicLayout__SAPEAUCRuntimeClass__XZ() { return CMFCDynamicLayout::GetThisClass(); }
 // Symbol: ?GetRuntimeClass@CMFCDynamicLayout@@UEBAPEAUCRuntimeClass@@XZ

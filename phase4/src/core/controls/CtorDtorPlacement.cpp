@@ -21,10 +21,10 @@
 // Symbol: ??0CToolTipCtrl@@QEAA@XZ
 extern "C" void* MS_ABI impl___0CToolTipCtrl__QEAA_XZ(void* pThis) { return new (pThis) CToolTipCtrl(); }
 // Symbol: ??1CButton@@UEAA@XZ
-extern "C" void MS_ABI impl___1CButton__UEAA_XZ(void* pThis) { static_cast<CButton*>(pThis)->~CButton(); }
+extern "C" void MS_ABI impl___1CButton__UEAA_XZ(void* pThis) { static_cast<CButton*>(pThis)->CButton::~CButton(); }
 // Symbol: ??1CComboBox@@UEAA@XZ
-extern "C" void MS_ABI impl___1CComboBox__UEAA_XZ(void* pThis) { static_cast<CComboBox*>(pThis)->~CComboBox(); }
+extern "C" void MS_ABI impl___1CComboBox__UEAA_XZ(void* pThis) { static_cast<CComboBox*>(pThis)->CComboBox::~CComboBox(); }
 // Symbol: ??1CToolTipCtrl@@UEAA@XZ
-extern "C" void MS_ABI impl___1CToolTipCtrl__UEAA_XZ(void* pThis) { static_cast<CToolTipCtrl*>(pThis)->~CToolTipCtrl(); }
+extern "C" void MS_ABI impl___1CToolTipCtrl__UEAA_XZ(void* pThis) { static_cast<CToolTipCtrl*>(pThis)->CToolTipCtrl::~CToolTipCtrl(); }
 // Symbol: ??1CTreeCtrl@@UEAA@XZ
-extern "C" void MS_ABI impl___1CTreeCtrl__UEAA_XZ(void* pThis) { static_cast<CTreeCtrl*>(pThis)->~CTreeCtrl(); }
+extern "C" void MS_ABI impl___1CTreeCtrl__UEAA_XZ(void* pThis) { static_cast<CTreeCtrl*>(pThis)->CTreeCtrl::~CTreeCtrl(); }

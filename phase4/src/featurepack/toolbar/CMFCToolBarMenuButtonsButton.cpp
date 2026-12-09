@@ -96,7 +96,7 @@ extern "C" void* MS_ABI impl___0CMFCToolBarMenuButtonsButton__QEAA_I_Z(void* pTh
 }
 // Symbol: ??1CMFCToolBarMenuButtonsButton@@UEAA@XZ
 extern "C" void MS_ABI impl___1CMFCToolBarMenuButtonsButton__UEAA_XZ(CMFCToolBarMenuButtonsButton* pThis) {
-    if (pThis) pThis->~CMFCToolBarMenuButtonsButton();
+    if (pThis) pThis->CMFCToolBarMenuButtonsButton::~CMFCToolBarMenuButtonsButton();
 }
 CMFCToolBarMenuButtonsButton::CMFCToolBarMenuButtonsButton()
     : m_uiSystemCommand(0) {

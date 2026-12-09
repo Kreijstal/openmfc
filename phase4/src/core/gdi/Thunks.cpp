@@ -1121,5 +1121,5 @@ extern "C" void* MS_ABI impl___0CMetaFileDC__QEAA_XZ(void* pThis) {
 // Symbol: ??1CMetaFileDC@@UEAA@XZ
 // Destructor: CMetaFileDC::~CMetaFileDC
 extern "C" void MS_ABI impl___1CMetaFileDC__UEAA_XZ(void* pThis) {
-    ((CMetaFileDC*)pThis)->~CMetaFileDC();
+    ((CMetaFileDC*)pThis)->CMetaFileDC::~CMetaFileDC();
 }

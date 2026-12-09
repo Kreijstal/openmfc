@@ -10,7 +10,7 @@ IMPLEMENT_SERIAL(CStringList,CObject,0)
 // Symbol: ??0CStringList@@QEAA@_J@Z
 OPENMFC_WRAP_CTOR1(impl___0CStringList__QEAA__J_Z, CStringList, long long)
 #undef OPENMFC_WRAP_CTOR1
-#define OPENMFC_WRAP_DTOR(fn_name, class_name) extern "C" void MS_ABI fn_name(class_name* pThis) { if (pThis) pThis->~class_name(); }
+#define OPENMFC_WRAP_DTOR(fn_name, class_name) extern "C" void MS_ABI fn_name(class_name* pThis) { if (pThis) pThis->class_name::~class_name(); }
 // Symbol: ??1CStringList@@UEAA@XZ
 OPENMFC_WRAP_DTOR(impl___1CStringList__UEAA_XZ, CStringList)
 #undef OPENMFC_WRAP_DTOR

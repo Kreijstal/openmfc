@@ -8,7 +8,7 @@
 // Symbol: ??0CMFCControlRenderer@@QEAA@XZ
 extern "C" void* MS_ABI impl___0CMFCControlRenderer__QEAA_XZ(void* self) { return new (self) CMFCControlRenderer(); }
 // Symbol: ??1CMFCControlRenderer@@UEAA@XZ
-extern "C" void MS_ABI impl___1CMFCControlRenderer__UEAA_XZ(CMFCControlRenderer* self) { if (self) self->~CMFCControlRenderer(); }
+extern "C" void MS_ABI impl___1CMFCControlRenderer__UEAA_XZ(CMFCControlRenderer* self) { if (self) self->CMFCControlRenderer::~CMFCControlRenderer(); }
 // Symbol: ?Create@CMFCControlRenderer@@UEAAHAEBVCMFCControlRendererInfo@@H@Z
 extern "C" int MS_ABI impl__Create_CMFCControlRenderer__UEAAHAEBVCMFCControlRendererInfo__H_Z(CMFCControlRenderer* self, const CMFCControlRendererInfo* info, int flip) { return self && info ? self->CMFCControlRenderer::Create(*info, flip) : FALSE; }
 // Symbol: ?CleanUp@CMFCControlRenderer@@UEAAXXZ

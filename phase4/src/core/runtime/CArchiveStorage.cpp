@@ -192,7 +192,7 @@ extern "C" void impl__CheckCount_CArchive__QEAAXXZ(CArchive* self) {self->CheckC
 // Symbol: ??0CArchive@@QEAA@PEAVCFile@@IHPEAX@Z
 extern "C" CArchive* impl___0CArchive__QEAA_PEAVCFile__IHPEAX_Z(void* storage,CFile* file,UINT mode,int size,void* buffer) {return ::new(storage) CArchive(file,mode,size,buffer);}
 // Symbol: ??1CArchive@@QEAA@XZ
-extern "C" void impl___1CArchive__QEAA_XZ(CArchive* self) {self->~CArchive();}
+extern "C" void impl___1CArchive__QEAA_XZ(CArchive* self) {self->CArchive::~CArchive();}
 // Symbol: ?Abort@CArchive@@QEAAXXZ
 extern "C" void impl__Abort_CArchive__QEAAXXZ(CArchive* self) {self->Abort();}
 // Symbol: ?Close@CArchive@@QEAAXXZ

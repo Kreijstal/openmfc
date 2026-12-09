@@ -26,7 +26,7 @@ extern "C" void* MS_ABI impl___0CD2DTextLayout__QEAA_PEAVCRenderTarget__AEBV__CS
 }
 // Symbol: ??1CD2DTextLayout@@UEAA@XZ
 extern "C" void MS_ABI impl___1CD2DTextLayout__UEAA_XZ(void* self) {
-    if (self) static_cast<CD2DTextLayout*>(self)->~CD2DTextLayout();
+    if (self) static_cast<CD2DTextLayout*>(self)->CD2DTextLayout::~CD2DTextLayout();
 }
 // The 8-byte DWRITE_TEXT_RANGE aggregate arrives in R8 in the MSVC x64 ABI.
 // Symbol: ?SetFontFamilyName@CD2DTextLayout@@QEAAHPEB_WUDWRITE_TEXT_RANGE@@@Z

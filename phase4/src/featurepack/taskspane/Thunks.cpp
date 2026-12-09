@@ -1121,7 +1121,7 @@ extern "C" void* MS_ABI impl___0CMFCTasksPane__QEAA_XZ(void* pThis) {
 // Symbol: ??1CMFCTasksPane@@UEAA@XZ
 // Destructor: CMFCTasksPane::~CMFCTasksPane
 extern "C" void MS_ABI impl___1CMFCTasksPane__UEAA_XZ(void* pThis) {
-    ((CMFCTasksPane*)pThis)->~CMFCTasksPane();
+    ((CMFCTasksPane*)pThis)->CMFCTasksPane::~CMFCTasksPane();
 }
 // Symbol: ?AddTask@CMFCTasksPane@@QEAAHHPEB_WHI_K@Z
 // CMFCTasksPane::AddTask

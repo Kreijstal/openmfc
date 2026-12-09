@@ -26,7 +26,7 @@ extern "C" void* MS_ABI impl___0CMFCPropertySheet__QEAA_XZ(void* pThis) {
 // Symbol: ??1CMFCPropertySheet@@UEAA@XZ
 extern "C" void MS_ABI impl___1CMFCPropertySheet__UEAA_XZ(void* pThis) {
     if (pThis) {
-        static_cast<CPropertySheet*>(pThis)->~CPropertySheet();
+        static_cast<CPropertySheet*>(pThis)->CPropertySheet::~CPropertySheet();
         std::lock_guard<std::mutex> lock(g_stateMutex);
         for (auto it = g_categoryMap.begin(); it != g_categoryMap.end();) {
             if (CategoryGetOwnerPtr(it->first) == pThis) {

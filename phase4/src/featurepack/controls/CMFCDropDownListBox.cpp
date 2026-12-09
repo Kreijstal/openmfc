@@ -321,7 +321,7 @@ extern "C" void* MS_ABI impl___0CMFCDropDownListBox__QEAA_PEB_WPEAVCMFCDropDownT
 
 // Symbol: ??1CMFCDropDownListBox@@UEAA@XZ
 extern "C" void MS_ABI impl___1CMFCDropDownListBox__UEAA_XZ(DropDownListBox* list) {
-    if (list) list->~DropDownListBox();
+    if (list) list->DropDownListBox::~DropDownListBox();
 }
 
 // Symbol: ?AddString@CMFCDropDownListBox@@QEAAXPEB_W@Z

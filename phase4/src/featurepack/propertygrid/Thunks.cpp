@@ -1121,12 +1121,12 @@ extern "C" void* MS_ABI impl___0CMFCPropertyGridCtrl__QEAA_XZ(void* pThis) {
 // Symbol: ??1CMFCPropertyGridCtrl@@UEAA@XZ
 // Destructor: CMFCPropertyGridCtrl::~CMFCPropertyGridCtrl
 extern "C" void MS_ABI impl___1CMFCPropertyGridCtrl__UEAA_XZ(void* pThis) {
-    ((CMFCPropertyGridCtrl*)pThis)->~CMFCPropertyGridCtrl();
+    ((CMFCPropertyGridCtrl*)pThis)->CMFCPropertyGridCtrl::~CMFCPropertyGridCtrl();
 }
 // Symbol: ??1CMFCPropertyGridProperty@@UEAA@XZ
 // Destructor: CMFCPropertyGridProperty::~CMFCPropertyGridProperty
 extern "C" void MS_ABI impl___1CMFCPropertyGridProperty__UEAA_XZ(void* pThis) {
-    ((CMFCPropertyGridProperty*)pThis)->~CMFCPropertyGridProperty();
+    ((CMFCPropertyGridProperty*)pThis)->CMFCPropertyGridProperty::~CMFCPropertyGridProperty();
 }
 // Symbol: ?AddOption@CMFCPropertyGridProperty@@QEAAHPEB_WH@Z
 // CMFCPropertyGridProperty::AddOption

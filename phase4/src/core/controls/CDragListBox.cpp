@@ -45,7 +45,7 @@ extern "C" void MS_ABI impl__DrawSingle_CDragListBox__QEAAXH_Z(CDragListBox* pTh
 }
 // Symbol: ??1CDragListBox@@UEAA@XZ
 extern "C" void MS_ABI impl___1CDragListBox__UEAA_XZ(CDragListBox* pThis) {
-    if (pThis) pThis->~CDragListBox();
+    if (pThis) pThis->CDragListBox::~CDragListBox();
 }
 int CDragListBox::BeginDrag(CPoint pt) {
     int nIndex = ListBoxItemFromPoint_Ctrlcore(m_hWnd, pt);

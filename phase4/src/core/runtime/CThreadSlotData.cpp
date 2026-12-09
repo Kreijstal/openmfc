@@ -215,7 +215,7 @@ extern "C" CThreadSlotData* MS_ABI impl___0CThreadSlotData__QEAA_XZ(CThreadSlotD
 }
 // Symbol: ??1CThreadSlotData@@QEAA@XZ
 extern "C" void MS_ABI impl___1CThreadSlotData__QEAA_XZ(CThreadSlotData* self) {
-    self->~CThreadSlotData();
+    self->CThreadSlotData::~CThreadSlotData();
 }
 // Symbol: ?AllocSlot@CThreadSlotData@@QEAAHXZ
 extern "C" int MS_ABI impl__AllocSlot_CThreadSlotData__QEAAHXZ(CThreadSlotData* self) {

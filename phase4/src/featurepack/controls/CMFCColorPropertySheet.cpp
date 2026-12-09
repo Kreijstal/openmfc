@@ -42,7 +42,7 @@ extern "C" void* MS_ABI impl___0CMFCColorPropertySheet__QEAA_PEB_WPEAVCWnd__I_Z(
 // Symbol: ??1CMFCColorPropertySheet@@UEAA@XZ
 extern "C" void MS_ABI impl___1CMFCColorPropertySheet__UEAA_XZ(void* pThis) {
     if (pThis) {
-        static_cast<CPropertySheet*>(pThis)->~CPropertySheet();
+        static_cast<CPropertySheet*>(pThis)->CPropertySheet::~CPropertySheet();
     }
 }
 // Symbol: ?OnInitDialog@CMFCColorPropertySheet@@UEAAHXZ

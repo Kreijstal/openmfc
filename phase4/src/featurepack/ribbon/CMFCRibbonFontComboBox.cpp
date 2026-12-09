@@ -211,7 +211,7 @@ extern "C" void* MS_ABI impl___0CMFCRibbonFontComboBox__QEAA_IHEEH_Z(
 
 // Symbol: ??1CMFCRibbonFontComboBox@@UEAA@XZ
 extern "C" void MS_ABI impl___1CMFCRibbonFontComboBox__UEAA_XZ(CMFCRibbonFontComboBox* combo) {
-    if (combo) combo->~CMFCRibbonFontComboBox();
+    if (combo) combo->CMFCRibbonFontComboBox::~CMFCRibbonFontComboBox();
 }
 
 // Symbol: ?BuildFonts@CMFCRibbonFontComboBox@@QEAAXHEE@Z

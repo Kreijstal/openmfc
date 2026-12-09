@@ -1121,7 +1121,7 @@ extern "C" void* MS_ABI impl___0CDocItem__IEAA_XZ(void* pThis) {
 // Symbol: ??1CDocItem@@UEAA@XZ
 // Destructor: CDocItem::~CDocItem
 extern "C" void MS_ABI impl___1CDocItem__UEAA_XZ(void* pThis) {
-    ((CDocItem*)pThis)->~CDocItem();
+    ((CDocItem*)pThis)->CDocItem::~CDocItem();
 }
 // Symbol: ?AddView@CDocument@@QEAAXPEAVCView@@@Z
 // CDocument::AddView

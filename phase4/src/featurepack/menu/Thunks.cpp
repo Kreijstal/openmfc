@@ -1131,17 +1131,17 @@ extern "C" void* MS_ABI impl___0CMFCPopupMenuBar__QEAA_XZ(void* pThis) {
 // Symbol: ??1CMFCMenuBar@@UEAA@XZ
 // Destructor: CMFCMenuBar::~CMFCMenuBar
 extern "C" void MS_ABI impl___1CMFCMenuBar__UEAA_XZ(void* pThis) {
-    ((CMFCMenuBar*)pThis)->~CMFCMenuBar();
+    ((CMFCMenuBar*)pThis)->CMFCMenuBar::~CMFCMenuBar();
 }
 // Symbol: ??1CMFCPopupMenu@@UEAA@XZ
 // Destructor: CMFCPopupMenu::~CMFCPopupMenu
 extern "C" void MS_ABI impl___1CMFCPopupMenu__UEAA_XZ(void* pThis) {
-    ((CMFCPopupMenu*)pThis)->~CMFCPopupMenu();
+    ((CMFCPopupMenu*)pThis)->CMFCPopupMenu::~CMFCPopupMenu();
 }
 // Symbol: ??1CMFCPopupMenuBar@@UEAA@XZ
 // Destructor: CMFCPopupMenuBar::~CMFCPopupMenuBar
 extern "C" void MS_ABI impl___1CMFCPopupMenuBar__UEAA_XZ(void* pThis) {
-    ((CMFCPopupMenuBar*)pThis)->~CMFCPopupMenuBar();
+    ((CMFCPopupMenuBar*)pThis)->CMFCPopupMenuBar::~CMFCPopupMenuBar();
 }
 // Symbol: ?Create@CMFCPopupMenu@@UEAAHPEAVCWnd@@HHPEAUHMENU__@@HH@Z
 // CMFCPopupMenu::Create

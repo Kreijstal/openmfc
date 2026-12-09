@@ -59,7 +59,7 @@ extern "C" _AFX_D2D_STATE* MS_ABI impl___0_AFX_D2D_STATE__QEAA_XZ(void* self) {
 }
 // Symbol: ??1_AFX_D2D_STATE@@UEAA@XZ
 extern "C" void MS_ABI impl___1_AFX_D2D_STATE__UEAA_XZ(void* self) {
-    if (self) static_cast<_AFX_D2D_STATE*>(self)->~_AFX_D2D_STATE();
+    if (self) static_cast<_AFX_D2D_STATE*>(self)->_AFX_D2D_STATE::~_AFX_D2D_STATE();
 }
 // Symbol: ?InitD2D@_AFX_D2D_STATE@@QEAAHW4D2D1_FACTORY_TYPE@@W4DWRITE_FACTORY_TYPE@@@Z
 extern "C" int MS_ABI impl__InitD2D__AFX_D2D_STATE__QEAAHW4D2D1_FACTORY_TYPE__W4DWRITE_FACTORY_TYPE___Z(

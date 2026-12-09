@@ -250,7 +250,7 @@ extern "C" void MS_ABI impl___1CSmartDockingStandaloneGuide__UEAA_XZ(void* pThis
     g->vfptr = const_cast<VSlot*>(g_SdStandaloneGuideVtbl);
     impl__Destroy_CSmartDockingStandaloneGuide__UEAAXXZ(pThis);
     impl__DeleteObject_CGdiObject__QEAAHXZ(Rgn(g));
-    Rgn(g)->~CRgn();
+    Rgn(g)->CRgn::~CRgn();
     impl___1CMFCToolBarImages__UEAA_XZ(g->m_ImageHot);
     impl___1CMFCToolBarImages__UEAA_XZ(g->m_Image);
     impl___1CSmartDockingStandaloneGuideWnd__UEAA_XZ(g->m_wndBmp);

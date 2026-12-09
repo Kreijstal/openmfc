@@ -107,7 +107,7 @@ extern "C" void MS_ABI impl__SetTabAutoColors_CTabbedPane__SAXAEBV__CArray_KK___
 // Symbol: ??0CTabbedPane@@QEAA@H@Z
 extern "C" void* MS_ABI impl___0CTabbedPane__QEAA_H_Z(void* pThis, int iStyle) { return new (pThis) CTabbedPane(iStyle); }
 // Symbol: ??1CTabbedPane@@UEAA@XZ
-extern "C" void MS_ABI impl___1CTabbedPane__UEAA_XZ(CTabbedPane* pThis) { if (pThis) pThis->~CTabbedPane(); }
+extern "C" void MS_ABI impl___1CTabbedPane__UEAA_XZ(CTabbedPane* pThis) { if (pThis) pThis->CTabbedPane::~CTabbedPane(); }
 static_assert(sizeof(CTabbedPane) == 0x518);
 
 CTabbedPane::CTabbedPane(int style) : CBaseTabbedPane(style) {}

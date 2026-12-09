@@ -1197,7 +1197,7 @@ extern "C" int MS_ABI impl__SmartUpdate_CMFCOutlookBarPane__UEAAHAEBVCObList___Z
 // Symbol: ??1CMFCOutlookBarPane@@UEAA@XZ
 extern "C" void MS_ABI impl___1CMFCOutlookBarPane__UEAA_XZ(void* pThis) {
     if (pThis != nullptr) {
-        static_cast<CWnd*>(pThis)->~CWnd();
+        static_cast<CWnd*>(pThis)->CWnd::~CWnd();
     }
 }
 // Symbol: ??0CMFCOutlookBarPane@@QEAA@XZ

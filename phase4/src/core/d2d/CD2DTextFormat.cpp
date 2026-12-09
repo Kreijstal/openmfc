@@ -30,7 +30,7 @@ extern "C" void* MS_ABI impl___0CD2DTextFormat__QEAA_PEAVCRenderTarget__AEBV__CS
 }
 // Symbol: ??1CD2DTextFormat@@UEAA@XZ
 extern "C" void MS_ABI impl___1CD2DTextFormat__UEAA_XZ(void* self) {
-    if (self) static_cast<CD2DTextFormat*>(self)->~CD2DTextFormat();
+    if (self) static_cast<CD2DTextFormat*>(self)->CD2DTextFormat::~CD2DTextFormat();
 }
 // CString member return ABI: RCX=this, RDX=result, RAX=result.
 // Symbol: ?GetFontFamilyName@CD2DTextFormat@@QEBA?AV?$CStringT@_WV?$StrTraitMFC_DLL@_WV?$ChTraitsCRT@_W@ATL@@@@@ATL@@XZ

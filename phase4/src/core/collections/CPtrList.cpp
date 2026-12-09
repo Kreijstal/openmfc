@@ -14,7 +14,7 @@ extern "C" OpenMFC_CPtrList* MS_ABI impl___0CPtrList__QEAA__J_Z(OpenMFC_CPtrList
 // Symbol: ??1CPtrList@@UEAA@XZ
 extern "C" void MS_ABI impl___1CPtrList__UEAA_XZ(OpenMFC_CPtrList* pThis) {
     if (pThis == nullptr) return;
-    pThis->~OpenMFC_CPtrList();
+    pThis->OpenMFC_CPtrList::~OpenMFC_CPtrList();
 }
 // Symbol: ?AddHead@CPtrList@@QEAAPEAU__POSITION@@PEAX@Z
 extern "C" __POSITION* MS_ABI impl__AddHead_CPtrList__QEAAPEAU__POSITION__PEAX_Z(OpenMFC_CPtrList* pThis, void* newElement) {

@@ -1138,14 +1138,14 @@ extern "C" void MS_ABI impl___1CMFCCaptionBar__UEAA_XZ(void* pThis) {
     if (pThis == nullptr) return;
     void* vptr = g_captionBarPaneVptr.load(std::memory_order_relaxed);
     if (vptr != nullptr) std::memcpy(pThis, &vptr, sizeof vptr);
-    CapStr(pThis, kOffStrBtnDesc)->~CString();
-    CapStr(pThis, kOffStrBtnToolTip)->~CString();
-    CapStr(pThis, kOffStrBtnText)->~CString();
+    CapStr(pThis, kOffStrBtnDesc)->CString::~CString();
+    CapStr(pThis, kOffStrBtnToolTip)->CString::~CString();
+    CapStr(pThis, kOffStrBtnText)->CString::~CString();
     impl___1CStringArray__UEAA_XZ(
         reinterpret_cast<CStringArray*>(static_cast<char*>(pThis) + kOffArTextParts));
-    CapStr(pThis, kOffStrText)->~CString();
-    CapStr(pThis, kOffStrImageDesc)->~CString();
-    CapStr(pThis, kOffStrImageToolTip)->~CString();
+    CapStr(pThis, kOffStrText)->CString::~CString();
+    CapStr(pThis, kOffStrImageDesc)->CString::~CString();
+    CapStr(pThis, kOffStrImageToolTip)->CString::~CString();
     impl___1CMFCToolBarImages__UEAA_XZ(static_cast<char*>(pThis) + kOffBitmap);
     impl___1CPane__UEAA_XZ(pThis);
 }

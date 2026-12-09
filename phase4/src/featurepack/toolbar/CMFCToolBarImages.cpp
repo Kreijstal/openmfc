@@ -422,7 +422,7 @@ extern "C" void* MS_ABI impl___0CMFCToolBarImages__QEAA_H_Z(void* pThis, int p0)
 }
 // Symbol: ??1CMFCToolBarImages@@UEAA@XZ
 extern "C" void MS_ABI impl___1CMFCToolBarImages__UEAA_XZ(void* pThis) {
-    ((CMFCToolBarImages*)pThis)->~CMFCToolBarImages();
+    ((CMFCToolBarImages*)pThis)->CMFCToolBarImages::~CMFCToolBarImages();
 }
 // Symbol: ?Load@CMFCToolBarImages@@QEAAHIPEAUHINSTANCE__@@H@Z
 extern "C" int MS_ABI impl__Load_CMFCToolBarImages__QEAAHIPEAUHINSTANCE____H_Z(CMFCToolBarImages* pThis, unsigned int nID, HINSTANCE hInst, int bAdd) {

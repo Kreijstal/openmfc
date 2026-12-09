@@ -94,7 +94,7 @@ VIEWS_RENDERTARGET_DESC(CMDITabProxyWnd, 240, 0xFFFF, &CWnd::classCWnd);
 
 // Symbol: ??1CGopherLocator@@UEAA@XZ
 extern "C" void MS_ABI impl___1CGopherLocator__UEAA_XZ(CGopherLocator* pThis) {
-    if (pThis) pThis->~CGopherLocator();
+    if (pThis) pThis->CGopherLocator::~CGopherLocator();
 }
 #define DEF_GETTERS(Cls, GT, GRC) \
     extern "C" CRuntimeClass* MS_ABI GT() { return &class##Cls; } \
@@ -181,5 +181,5 @@ extern "C" void* MS_ABI impl___0CGopherFileFind__QEAA_PEAVCGopherConnection___K_
 }
 // Symbol: ??1CGopherFileFind@@UEAA@XZ
 extern "C" void MS_ABI impl___1CGopherFileFind__UEAA_XZ(void* pThis) {
-    ((GopherFileFind*)pThis)->~GopherFileFind();
+    ((GopherFileFind*)pThis)->GopherFileFind::~GopherFileFind();
 }

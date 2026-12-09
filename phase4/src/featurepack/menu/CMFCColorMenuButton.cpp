@@ -547,7 +547,7 @@ extern "C" int MS_ABI impl__InitColors_CMFCColorBar__KAHPEAVCPalette__AEAV__CArr
 extern "C" void MS_ABI impl___1CMFCColorMenuButton__UEAA_XZ(void* pThis) {
     if (pThis == nullptr) return;
     for (int i = 2; i >= 0; --i)
-        MemberAt<CString>(pThis, kOffStrLabels[i])->~CString();
+        MemberAt<CString>(pThis, kOffStrLabels[i])->CString::~CString();
     MemberAt<CPalette>(pThis, kOffPalette)->CPalette::~CPalette();
     MemberAt<ColorArray>(pThis, kOffColors)->ColorArray::~ColorArray();
     impl___1CMFCToolBarMenuButton__UEAA_XZ(pThis);
