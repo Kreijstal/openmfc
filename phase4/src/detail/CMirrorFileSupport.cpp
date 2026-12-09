@@ -1,7 +1,7 @@
 #include "CMirrorFileSupport.h"
 
-static_assert(sizeof(CMirrorFile) == 32, "CMirrorFile must be 32 bytes (0x20)");
-static_assert(true, "");
+// CFile is 0x28 bytes (vptr, m_hFile, m_bCloseOnDelete, m_strFileName, m_pTM); m_strMirrorName follows at +0x28.
+static_assert(sizeof(CFile) == 0x28 && sizeof(CMirrorFile) == 0x30, "CMirrorFile must be 48 bytes (0x30)");
 int CMirrorFile::Open(const wchar_t* lpszFileName, UINT nOpenFlags, void* /*pException*/) {
     CMirrorFileAccessor::InvokeCommonInit(this, lpszFileName, nOpenFlags, nullptr);
     return m_hFile != (void*)INVALID_HANDLE_VALUE ? 1 : 0;
@@ -21,7 +21,7 @@ void CMirrorFile::Abort() {
 namespace openmfc { namespace detail { namespace cmirrorfile {
 CRuntimeClass g_runtimeClass_CMirrorFile = {
     "CMirrorFile",                 // m_lpszClassName
-    (int)sizeof(CMirrorFile),      // m_nObjectSize == 32
+    (int)sizeof(CMirrorFile),      // m_nObjectSize == 48
     0xFFFF,                        // m_wSchema (no serialization)
     nullptr,                       // m_pfnCreateObject
     nullptr,                       // m_pfnGetBaseClass

@@ -20,8 +20,8 @@
     static_assert(offsetof(COleControlSite, m_retailTail) + \
                       offsetof(COleControlSite::RetailTailStorage, member) == (offset), \
                   "COleControlSite::RetailTailStorage::" #member)
-static_assert(sizeof(COleControlSite) == 0x1a0,
-              "COleControlSite's current OpenMFC size remains 0x1a0");
+static_assert(sizeof(COleControlSite) == 0x180,
+              "COleControlSite is 0x180 bytes (retail CHtmlControlSite ctor RVA 0x27ad80 places its first member there)");
 static_assert(offsetof(COleControlSite, m_retailTail) == 0x78,
               "COleControlSite tail begins at +0x78");
 ASSERT_CONTROLSITE_TAIL(m_reserved_78, 0x78);
@@ -47,9 +47,8 @@ ASSERT_CONTROLSITE_TAIL(m_strDataFieldStorage, 0xf8);
 ASSERT_CONTROLSITE_TAIL(m_bIsDirty, 0x100);
 ASSERT_CONTROLSITE_TAIL(m_reserved_104, 0x104);
 ASSERT_CONTROLSITE_TAIL(m_varResult, 0x108);
-ASSERT_CONTROLSITE_TAIL(m_dispDriverStorage, 0x118);
-ASSERT_CONTROLSITE_TAIL(m_pDC, 0x128);
-ASSERT_CONTROLSITE_TAIL(m_reserved_130, 0x130);
+ASSERT_CONTROLSITE_TAIL(m_dispDriverStorage, 0x120);
+ASSERT_CONTROLSITE_TAIL(m_pDC, 0x130);
 ASSERT_CONTROLSITE_TAIL(m_xOleClientSiteVftable, 0x138);
 ASSERT_CONTROLSITE_TAIL(m_xOleIPSiteVftable, 0x140);
 ASSERT_CONTROLSITE_TAIL(m_xOleControlSiteVftable, 0x148);
@@ -59,7 +58,6 @@ ASSERT_CONTROLSITE_TAIL(m_xEventSinkVftable, 0x160);
 ASSERT_CONTROLSITE_TAIL(m_xBoundObjectSiteVftable, 0x168);
 ASSERT_CONTROLSITE_TAIL(m_xNotifyDBEventsVftable, 0x170);
 ASSERT_CONTROLSITE_TAIL(m_xRowsetNotifyVftable, 0x178);
-ASSERT_CONTROLSITE_TAIL(m_reserved_180, 0x180);
 #undef ASSERT_CONTROLSITE_TAIL
 
 //=============================================================================
@@ -2838,9 +2836,7 @@ extern "C" long MS_ABI impl__OnUIDeactivate_XOleIPSite_COleControlSite__UEAAJH_Z
 // released against the container window and the cache cleared:
 //   ::ReleaseDC(m_pCtrlCont->m_pWnd->m_hWnd, cachedDC->m_hDC);  m_pDC = NULL;
 //   return S_OK;
-// The cache is OleControlSiteState::dc, filled by XOleIPSite::GetDC.  (The
-// RetailTailStorage member named m_pDC sits at +0x128, which is not the offset
-// these two methods use, so it is not touched.)  Retail dereferences a null
+// The cache is OleControlSiteState::dc, filled by XOleIPSite::GetDC.  Retail dereferences a null
 // cache; that case only clears it here.
 extern "C" long MS_ABI impl__ReleaseDC_XOleIPSite_COleControlSite__UEAAJPEAUHDC_____Z(
     void* pThisItf, HDC hDC) {

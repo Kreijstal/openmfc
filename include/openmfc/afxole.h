@@ -1903,10 +1903,9 @@ public:
         void* m_strDataFieldStorage;            // CString +0xf8; ctor RVA 0x2394e0 (mfc140u)
         BOOL m_bIsDirty;                        // +0x100; retail afxocc.h member order
         DWORD m_reserved_104;                   // +0x104; alignment before VARIANT
-        BYTE m_varResult[0x10];                 // VARIANT +0x108; ctor RVA 0x2394e0 (mfc140u)
-        void* m_dispDriverStorage[2];           // COleDispatchDriver +0x118; ctor RVA 0x2394e0 (mfc140u)
-        CDC* m_pDC;                             // +0x128; ctor RVA 0x2394e0 (mfc140u)
-        BYTE m_reserved_130[8];                 // through +0x138; ctor RVA 0x2394e0 (mfc140u)
+        BYTE m_varResult[0x18];                 // VARIANT +0x108; VariantInit clears 0x18 bytes, ctor RVA 0x2394e0 (mfc140u)
+        void* m_dispDriverStorage[2];           // COleDispatchDriver +0x120 (lpDispatch, +0x128 m_bAutoRelease); ctor RVA 0x2394e0 (mfc140u)
+        CDC* m_pDC;                             // +0x130; ctor RVA 0x2394e0 (mfc140u)
         void* m_xOleClientSiteVftable;          // interface part +0x138; ctor RVA 0x2394e0 (mfc140u)
         void* m_xOleIPSiteVftable;              // interface part +0x140; ctor RVA 0x2394e0 (mfc140u)
         void* m_xOleControlSiteVftable;          // interface part +0x148; ctor RVA 0x2394e0 (mfc140u)
@@ -1916,11 +1915,10 @@ public:
         void* m_xBoundObjectSiteVftable;         // interface part +0x168; ctor RVA 0x2394e0 (mfc140u)
         void* m_xNotifyDBEventsVftable;          // interface part +0x170; ctor RVA 0x2394e0 (mfc140u)
         void* m_xRowsetNotifyVftable;            // interface part +0x178; ctor RVA 0x2394e0 (mfc140u)
-        BYTE m_reserved_180[0x20];               // compact-only existing tail; no retail field modeled here
     };
     union {
         RetailTailStorage m_retailTail;
-        char _olecontrolsite_padding[296];
+        char _olecontrolsite_padding[0x180 - 0x78];   // retail sizeof 0x180
     };
 };
 

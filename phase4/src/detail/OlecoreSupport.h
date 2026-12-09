@@ -852,10 +852,9 @@ struct RetailCOleControlSiteLayout {
     void* m_strDataFieldStorage;             // +0xf8; CString storage, ctor RVA 0x2394e0 (mfc140u)
     BOOL m_bIsDirty;                         // +0x100; afxocc.h member order
     DWORD m_reserved_104;                    // +0x104; alignment before ctor-initialized VARIANT, RVA 0x2394e0 (mfc140u)
-    BYTE m_varResult[0x10];                  // +0x108; retail VARIANT storage, ctor RVA 0x2394e0 (mfc140u)
-    void* m_dispDriverStorage[2];            // +0x118; COleDispatchDriver storage, ctor RVA 0x2394e0 (mfc140u)
-    CDC* m_pDC;                              // +0x128; retail member order / ctor RVA 0x2394e0 (mfc140u)
-    BYTE m_reserved_130[8];                  // +0x130; gap before nested interface parts initialized at ctor RVA 0x2394e0 (mfc140u)
+    BYTE m_varResult[0x18];                  // +0x108; retail VARIANT storage, ctor RVA 0x2394e0 (mfc140u)
+    void* m_dispDriverStorage[2];            // +0x120; COleDispatchDriver storage, ctor RVA 0x2394e0 (mfc140u)
+    CDC* m_pDC;                              // +0x130; retail member order / ctor RVA 0x2394e0 (mfc140u)
     void* m_xOleClientSiteVftable;           // +0x138; ctor RVA 0x2394e0 (mfc140u)
     void* m_xOleIPSiteVftable;               // +0x140; ctor RVA 0x2394e0 (mfc140u)
     void* m_xOleControlSiteVftable;          // +0x148; ctor RVA 0x2394e0 (mfc140u)
@@ -898,9 +897,8 @@ ASSERT_RETAIL_SITE(m_strDataFieldStorage, 0xf8);
 ASSERT_RETAIL_SITE(m_bIsDirty, 0x100);
 ASSERT_RETAIL_SITE(m_reserved_104, 0x104);
 ASSERT_RETAIL_SITE(m_varResult, 0x108);
-ASSERT_RETAIL_SITE(m_dispDriverStorage, 0x118);
-ASSERT_RETAIL_SITE(m_pDC, 0x128);
-ASSERT_RETAIL_SITE(m_reserved_130, 0x130);
+ASSERT_RETAIL_SITE(m_dispDriverStorage, 0x120);
+ASSERT_RETAIL_SITE(m_pDC, 0x130);
 ASSERT_RETAIL_SITE(m_xOleClientSiteVftable, 0x138);
 ASSERT_RETAIL_SITE(m_xOleIPSiteVftable, 0x140);
 ASSERT_RETAIL_SITE(m_xOleControlSiteVftable, 0x148);
@@ -2223,8 +2221,8 @@ struct OleControlSiteState {
     CString dataField;                                // +0xf8; ctor RVA 0x2394e0 (mfc140u)
     BOOL dirty = FALSE;                               // +0x100; retail afxocc.h member order
     VARIANT result{};                                 // +0x108; ctor RVA 0x2394e0 (mfc140u)
-    LPDISPATCH dispatch = nullptr;                    // COleDispatchDriver side storage at +0x118
-    CDC* dc = nullptr;                                // +0x128; ctor RVA 0x2394e0 (mfc140u)
+    LPDISPATCH dispatch = nullptr;                    // COleDispatchDriver side storage at +0x120
+    CDC* dc = nullptr;                                // +0x130; ctor RVA 0x2394e0 (mfc140u)
     ControlSiteAdapter* adapter = nullptr;
     IPropertyNotifySink* propertyNotifySink = nullptr; // borrowed until a site adapter owns it
     IDispatch* eventSink = nullptr;                    // borrowed until a site adapter owns it
