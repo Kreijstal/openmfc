@@ -2,6 +2,7 @@
 // Sources: manual_small_stub_implementations.cpp
 
 #include "detail/ManualSmallStubImplementationsSupport.h"
+#include "detail/RibbonContainerSupport.h"
 
 #include <cstddef>
 #include <cstdint>
@@ -400,40 +401,15 @@ constexpr int kVisualManagerQatChevronOffset = 0;   // no retail override exists
 } // namespace
 
 // Symbol: ??0CMFCRibbonQuickAccessToolBar@@QEAA@XZ
-// OpenMFC has no retail QAT vtable/base implementation. Initialize the
-// retail-layout arrays and rectangles used by this file so its destructor and
-// simple accessors never consume uninitialized storage; this is not a complete
-// QAT construction.
 extern "C" void* MS_ABI impl___0CMFCRibbonQuickAccessToolBar__QEAA_XZ(void* pThis) {
-    if (pThis == nullptr) {
-        return nullptr;
-    }
-    auto* bytes = static_cast<unsigned char*>(pThis);
-    auto* group = static_cast<RibbonButtonsGroupArrayShadow*>(pThis);
-    auto* qat = static_cast<RibbonQuickAccessToolBarShadow*>(pThis);
-    InitializeRibbonCArray(&group->elements);
-    InitializeRibbonCArray(&qat->defaultCommands);
-    InitializeRibbonCArray(&qat->defaultVisible);
-    *reinterpret_cast<void**>(bytes) = nullptr;
-    *reinterpret_cast<void**>(bytes + 0xd8) = nullptr;
-    *reinterpret_cast<RibbonRectShadow*>(bytes + 0xc8) = {};
-    qat->commandsRect = {};
-    return pThis;
+    // Retail 0x1226f0.
+    openmfc::ribbon::ConstructGroup(pThis,g_retailVft_CMFCRibbonQuickAccessToolBar);return pThis;
 }
 
 // Symbol: ??1CMFCRibbonQuickAccessToolBar@@UEAA@XZ
-// Retail RVA 0x1227e0 (mfc140u) rewrites the vptr to the group vtable, destroys
-// the visibility and command CArrays, then runs the CMFCRibbonButtonsGroup base
-// destructor. The CArray destructor helpers at RVAs 0x14f60 and 0xf96d0
-// (mfc140u) release their data through the CRT free import (slot 0x2c74e8,
-// resolved with iatu.py). The matching array pointers are initialized by the
-// partial constructor above. OpenMFC has no retail-compatible QAT vtable to
-// install, so that transient rewrite is omitted.
 extern "C" void MS_ABI impl___1CMFCRibbonQuickAccessToolBar__UEAA_XZ(void* pThis) {
-    auto* qat = static_cast<RibbonQuickAccessToolBarShadow*>(pThis);
-    std::free(qat->defaultVisible.data);
-    std::free(qat->defaultCommands.data);
-    impl___1CMFCRibbonButtonsGroup__UEAA_XZ(pThis);
+    // Retail 0x1227e0.
+    openmfc::ribbon::DestroyGroup(pThis);
 }
 
 // CMFCRibbonQuickAccessToolBar::accDoDefaultAction(VARIANT) -- retail mfc140u
@@ -654,13 +630,10 @@ extern "C" long MS_ABI impl__accNavigate_CMFCRibbonQuickAccessToolBar__MEAAJJUta
 extern "C" void MS_ABI impl__Add_CMFCRibbonQuickAccessToolBar__IEAAXPEAVCMFCRibbonBaseElement___Z(
     void* /*pThis*/, void* /*pElement*/) {}
 
-// Retail RVA 0x1226b0 (mfc140u) allocates 0x6d0 bytes and, on success, invokes
-// the QAT constructor (RVA 0x1226f0), which runs the CMFCRibbonButtonsGroup
-// base constructor and installs the QAT vftable (0x30b528).
-// STUB: OpenMFC's QAT ctor installs no vftable (it stores NULL) and no group base, so a created object would crash on its first virtual call.
 // Symbol: ?CreateObject@CMFCRibbonQuickAccessToolBar@@SAPEAVCObject@@XZ
 extern "C" void* MS_ABI impl__CreateObject_CMFCRibbonQuickAccessToolBar__SAPEAVCObject__XZ() {
-    return nullptr;
+    // Retail 0x1226b0.
+    return impl___0CMFCRibbonQuickAccessToolBar__QEAA_XZ(::operator new(0x6d0));
 }
 
 // CMFCRibbonQuickAccessToolBar::get_accChildCount(long*) -- retail mfc140u

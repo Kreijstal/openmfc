@@ -41,6 +41,16 @@ inline auto GroupItems(void* group) { return Array(Field<ElementArray>(group,0x1
 void ConstructPopupMembers(void*);
 void DestroyPopupMembers(void*);
 void ConstructScalarMap(void*);
+bool ScalarMapLookup(const void*,int,int&);
+void ScalarMapSet(void*,int,int);
+bool IsCompactElement(const void*);
+RECT& ElementBounds(void*);
+BOOL& ElementBool(void*,size_t);
+int& ElementRow(void*);
+BOOL ElementTest(void*,size_t);
+CSize ElementSize(void*,CDC*,size_t=0x1f8);
+void ElementCalcText(void*,CDC*);
+void ElementMode(void*,BOOL);
 void DestroyScalarMap(void*);
 void ConstructPopupMenuBarTail(void*);
 void DestroyPopupMenuBarTail(void*);
@@ -72,3 +82,5 @@ extern void* const g_retailVft_CMFCRibbonCaptionButton[];
 extern void* const g_retailVft_CMFCRibbonInfo[];
 
 extern void* const g_retailVft_CScrollBar[];
+
+extern void* const g_retailVft_CMFCRibbonSeparator[];

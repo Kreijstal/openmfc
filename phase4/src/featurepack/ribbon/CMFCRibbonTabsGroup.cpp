@@ -3,6 +3,8 @@
 // are represented by the local shadow views below.
 
 #include "detail/ManualSmallStubImplementationsSupport.h"
+#include "detail/RibbonContainerSupport.h"
+extern "C" void impl__AddButton_CMFCRibbonButtonsGroup__QEAAXPEAVCMFCRibbonBaseElement___Z(CMFCRibbonButtonsGroup*,CMFCRibbonBaseElement*);
 
 #include <cstddef>
 #include <cstdlib>
@@ -196,33 +198,26 @@ extern "C" void MS_ABI impl__ClientToScreen_CWnd__QEBAXPEAUtagRECT___Z(
 // Symbol: ??0CMFCRibbonTabsGroup@@QEAA@PEAVCMFCRibbonBaseElement@@@Z
 extern "C" void* MS_ABI impl___0CMFCRibbonTabsGroup__QEAA_PEAVCMFCRibbonBaseElement___Z(
     void* pThis, void* pBaseElement) {
-    (void)pBaseElement;
-    return pThis;
+    // Retail 0xebae0.
+    openmfc::ribbon::ConstructGroup(pThis,g_retailVft_CMFCRibbonTabsGroup);
+    impl__AddButton_CMFCRibbonButtonsGroup__QEAAXPEAVCMFCRibbonBaseElement___Z(static_cast<CMFCRibbonButtonsGroup*>(pThis),static_cast<CMFCRibbonBaseElement*>(pBaseElement));return pThis;
 }
 // Symbol: ??0CMFCRibbonTabsGroup@@QEAA@XZ
 extern "C" void* MS_ABI impl___0CMFCRibbonTabsGroup__QEAA_XZ(void* pThis) {
-    return pThis;
+    // Retail 0xeba60.
+    openmfc::ribbon::ConstructGroup(pThis,g_retailVft_CMFCRibbonTabsGroup);return pThis;
 }
 
-// Retail mfc140u RVA 0xeba20 allocates 0x670 bytes and invokes the no-argument
-// constructor, but OpenMFC has no correctly-sized CMFCRibbonButtonsGroup base or local ribbon
-// vtable with which to construct that object. Keep dynamic creation explicit.
-// STUB: needs a retail-layout CMFCRibbonButtonsGroup base ctor and the group vftable (0x300ab8).
 // Symbol: ?CreateObject@CMFCRibbonTabsGroup@@SAPEAVCObject@@XZ
 extern "C" CObject* MS_ABI impl__CreateObject_CMFCRibbonTabsGroup__SAPEAVCObject__XZ() {
-    return nullptr;
+    // Retail 0xeba20.
+    void* memory=::operator new(0x670);openmfc::ribbon::ConstructGroup(memory,g_retailVft_CMFCRibbonTabsGroup);return static_cast<CObject*>(memory);
 }
 
-// Retail mfc140u RVA 0xebb20 clears the inherited button array, adjusts the
-// vptr to the base, then runs CMFCRibbonButtonsGroup's destructor (which also
-// destroys image/list members not modeled by the OpenMFC placeholder). Release
-// the button-array allocation owned by UpdateTabs, but do not invoke that
-// incompatible base destructor.
 // Symbol: ??1CMFCRibbonTabsGroup@@UEAA@XZ
 extern "C" void MS_ABI impl___1CMFCRibbonTabsGroup__UEAA_XZ(void* pThis) {
-    if (pThis == nullptr) return;
-    auto* layout = reinterpret_cast<S_CMFCRibbonTabsGroupLayout*>(pThis);
-    SetPointerArraySize(&layout->m_arButtons, 0);
+    // Retail 0xebb20.
+    openmfc::ribbon::DestroyGroup(pThis);
 }
 
 // CMFCRibbonTabsGroup::OnSetAccData(long) -- retail mfc140u RVA 0xebc30:

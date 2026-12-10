@@ -42,6 +42,7 @@ class CMFCPopupMenu;
 namespace openmfc { namespace ribbon_side {
 
 struct ElementState {
+    int row=-1; // compact adapter for native m_nRow +0x11c
     RECT rect = {0, 0, 0, 0};                      // m_rect              +0xc8
     CMFCRibbonBar* pRibbonBar = nullptr;           // m_pRibbonBar        +0xd8
     CMFCRibbonCategory* pParent = nullptr;         // m_pParent           +0xe0

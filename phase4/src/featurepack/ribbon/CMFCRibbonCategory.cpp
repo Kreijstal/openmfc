@@ -1,6 +1,25 @@
 #include <ctime>
 extern "C" void* impl___0CMFCBaseAccessibleObject__QEAA_XZ(void*);
 #include "detail/RibbonContainerSupport.h"
+extern "C" CClientDC* impl___0CClientDC__QEAA_PEAVCWnd___Z(CClientDC*,CWnd*);
+extern "C" void impl___1CClientDC__UEAA_XZ(CClientDC*);
+extern "C" CFont* impl__SelectObject_CDC__UEAAPEAVCFont__PEAV2__Z(CDC*,CFont*);
+extern "C" CGdiObject* impl__FromHandle_CGdiObject__SAPEAV1_PEAX_Z(HGDIOBJ);
+extern "C" void impl__UpdateScrollButtons_CMFCRibbonCategory__IEAAXXZ(CMFCRibbonCategory*);
+
+extern "C" void* impl___0CMFCRibbonPanelMenu__QEAA_PEAVCMFCRibbonCategory__VCSize___Z(void*,CMFCRibbonCategory*,CSize);
+extern "C" void impl__SetDroppedDown_CMFCRibbonBaseElement__IEAAXPEAVCMFCPopupMenu___Z(CMFCRibbonBaseElement*,CMFCPopupMenu*);
+
+extern "C" int impl__SmoothResize_CMFCToolBarImages__QEAAHN_Z(CMFCToolBarImages*,double);
+#include "detail/CMFCToolBarImagesSupport.h"
+extern "C" void impl__CommonInit_CMFCRibbonPanel__IEAAXPEB_WPEAUHICON_____Z(CMFCRibbonPanel*,const wchar_t*,HICON);
+extern "C" CMFCRibbonBaseElement* impl__FindByID_CMFCRibbonPanel__QEBAPEAVCMFCRibbonBaseElement__I_Z(const CMFCRibbonPanel*,UINT);
+extern "C" int impl__HasElement_CMFCRibbonPanel__QEBAHPEBVCMFCRibbonBaseElement___Z(const CMFCRibbonPanel*,const CMFCRibbonBaseElement*);
+extern "C" void impl__GetElements_CMFCRibbonPanel__QEAAXAEAV__CArray_PEAVCMFCRibbonBaseElement__PEAV1____Z(CMFCRibbonPanel*,openmfc::ribbon::ElementArray&);
+extern "C" void impl__GetElementsByID_CMFCRibbonPanel__QEAAXIAEAV__CArray_PEAVCMFCRibbonBaseElement__PEAV1____Z(CMFCRibbonPanel*,UINT,openmfc::ribbon::ElementArray&);
+extern "C" void impl__GetItemIDsList_CMFCRibbonPanel__QEBAXAEAV__CList_II___Z(const CMFCRibbonPanel*,CList<UINT,UINT>&);
+extern "C" void impl__GetVisibleElements_CMFCRibbonPanel__QEAAXAEAV__CArray_PEAVCMFCRibbonBaseElement__PEAV1____Z(CMFCRibbonPanel*,openmfc::ribbon::ElementArray&);
+extern "C" int impl__IsCollapsed_CMFCRibbonPanel__QEBAHXZ(const CMFCRibbonPanel*);
 #include "detail/RibbonElementSideState.h"
 extern "C" CObject* impl__CreateObject_CRuntimeClass__QEAAPEAVCObject__XZ(CRuntimeClass*);
 extern "C" int impl__CopyTo_CMFCToolBarImages__QEAAHAEAV1__Z(CMFCToolBarImages*,CMFCToolBarImages*);
@@ -76,17 +95,9 @@ extern "C" void MS_ABI impl___1CMFCRibbonCategory__UEAA_XZ(void* pThis) {
     if (pThis) static_cast<CMFCRibbonCategory*>(pThis)->CMFCRibbonCategory::~CMFCRibbonCategory();
 }
 // Symbol: ?AddPanel@CMFCRibbonCategory@@QEAAPEAVCMFCRibbonPanel@@PEB_WPEAUHICON__@@PEAUCRuntimeClass@@@Z
-extern "C" CMFCRibbonPanel* MS_ABI impl__AddPanel_CMFCRibbonCategory__QEAAPEAVCMFCRibbonPanel__PEB_WPEAUHICON____PEAUCRuntimeClass___Z(
-    CMFCRibbonCategory* pThis, const wchar_t* lpszLabel, HICON__* hIcon, CRuntimeClass*) {
-    if (!pThis) return nullptr;
-
-    auto* panel = new CMFCRibbonPanel(lpszLabel, hIcon);
-    std::lock_guard<std::mutex> lock(g_ribbonMutex);
-
-    openmfc::ribbon::Array(pThis->m_arPanels).push_back(panel);
-
-    panel->m_pParent=pThis;
-    return panel;
+extern "C" CMFCRibbonPanel* MS_ABI impl__AddPanel_CMFCRibbonCategory__QEAAPEAVCMFCRibbonPanel__PEB_WPEAUHICON____PEAUCRuntimeClass___Z(CMFCRibbonCategory* pThis,const wchar_t* lpszLabel,HICON hIcon,CRuntimeClass* pClass) {
+    // Retail 0xed860.
+    return pThis->CMFCRibbonCategory::AddPanel(lpszLabel,hIcon,pClass);
 }
 // Symbol: ?GetPanel@CMFCRibbonCategory@@QEAAPEAVCMFCRibbonPanel@@H@Z
 extern "C" CMFCRibbonPanel* MS_ABI impl__GetPanel_CMFCRibbonCategory__QEAAPEAVCMFCRibbonPanel__H_Z(
@@ -197,29 +208,14 @@ extern "C" CMFCRibbonBaseElement* MS_ABI impl__FindByData_CMFCRibbonCategory__QE
     if (!pThis) return nullptr;
     return nullptr;
 }
-// CMFCRibbonCategory::FindByID(unsigned int, int) const -- retail scans the
-// hidden list first (when nIndexToStart == 0) and then each panel's elements
-// for the first element whose ID matches. Implemented over the side tables;
-// hidden elements are not modeled and never match.
-// TODO(clean-room): partially transcribed -- hidden elements are not modeled.
+
 // Symbol: ?FindByID@CMFCRibbonCategory@@QEBAPEAVCMFCRibbonBaseElement@@IH@Z
-extern "C" CMFCRibbonBaseElement* MS_ABI impl__FindByID_CMFCRibbonCategory__QEBAPEAVCMFCRibbonBaseElement__IH_Z(
-    const CMFCRibbonCategory* pThis, unsigned int nID, int /*nIndexToStart*/)
-{
-    if (!pThis) return nullptr;
-
-    std::lock_guard<std::mutex> lock(RibbonMutex());
-
-
-    for (CMFCRibbonPanel* pPanel : openmfc::ribbon::Array(pThis->m_arPanels)) {
-        if (!pPanel) continue;
-
-        for (CMFCRibbonBaseElement* pElem : openmfc::ribbon::Array(pPanel->m_arElements)) {
-            if (pElem && pElem->GetID() == nID) {
-                return pElem;
-            }
-        }
-    }
+extern "C" CMFCRibbonBaseElement* MS_ABI impl__FindByID_CMFCRibbonCategory__QEBAPEAVCMFCRibbonBaseElement__IH_Z(const CMFCRibbonCategory* pThis,UINT nID,int visibleOnly) {
+    // Retail 0xeebc0.
+    if(!pThis) return nullptr;
+    if(!visibleOnly) for(auto* element:openmfc::ribbon::Array(pThis->m_arElements)) if(element->GetID()==nID) return element;
+    for(auto* panel:openmfc::ribbon::Array(pThis->m_arPanels))
+        if(auto* found=impl__FindByID_CMFCRibbonPanel__QEBAPEAVCMFCRibbonBaseElement__I_Z(panel,nID)) return found;
     return nullptr;
 }
 // CMFCRibbonCategory::FindPanelWithElem(const CMFCRibbonBaseElement*) --
@@ -229,21 +225,10 @@ extern "C" CMFCRibbonBaseElement* MS_ABI impl__FindByID_CMFCRibbonCategory__QEBA
 // CMFCRibbonPanel::Add in cbarcore.cpp).
 // Symbol: ?FindPanelWithElem@CMFCRibbonCategory@@QEAAPEAVCMFCRibbonPanel@@PEBVCMFCRibbonBaseElement@@@Z
 extern "C" CMFCRibbonPanel* MS_ABI impl__FindPanelWithElem_CMFCRibbonCategory__QEAAPEAVCMFCRibbonPanel__PEBVCMFCRibbonBaseElement___Z(
-    CMFCRibbonCategory* pThis, const CMFCRibbonBaseElement* pElement)
-{
-    if (!pThis || !pElement) return nullptr;
-
-    std::lock_guard<std::mutex> lock(RibbonMutex());
-
-
-    for (CMFCRibbonPanel* pPanel : openmfc::ribbon::Array(pThis->m_arPanels)) {
-        if (!pPanel) continue;
-
-        const auto elements = openmfc::ribbon::Array(pPanel->m_arElements);
-        if (std::find(elements.begin(), elements.end(), pElement) != elements.end()) {
-            return pPanel;
-        }
-    }
+    CMFCRibbonCategory* pThis, const CMFCRibbonBaseElement* pElement) {
+    // Retail 0xeeeb0.
+    for(auto* panel:openmfc::ribbon::Array(pThis->m_arPanels))
+        if(impl__HasElement_CMFCRibbonPanel__QEBAHPEBVCMFCRibbonBaseElement___Z(panel,pElement)) return panel;
     return nullptr;
 }
 // Symbol: ?GetDroppedDown@CMFCRibbonCategory@@QEAAPEAVCMFCRibbonBaseElement@@XZ
@@ -253,82 +238,33 @@ extern "C" CMFCRibbonBaseElement* MS_ABI impl__GetDroppedDown_CMFCRibbonCategory
     for(auto* panel:openmfc::ribbon::Array(pThis->m_arPanels)) { if(auto* element=impl__GetDroppedDown_CMFCRibbonPanel__QEBAPEAVCMFCRibbonBaseElement__XZ(panel)) return element; }
     return nullptr;
 }
-// CMFCRibbonCategory::GetElements(CArray<CMFCRibbonBaseElement*,
-// CMFCRibbonBaseElement*>&) -- retail clears the array then appends every
-// panel element followed by every hidden element. Implemented over the side
-// tables; hidden elements are not modeled.
-// TODO(clean-room): partially transcribed -- hidden elements are not modeled.
+
 // Symbol: ?GetElements@CMFCRibbonCategory@@QEAAXAEAV?$CArray@PEAVCMFCRibbonBaseElement@@PEAV1@@@@Z
 extern "C" void MS_ABI impl__GetElements_CMFCRibbonCategory__QEAAXAEAV__CArray_PEAVCMFCRibbonBaseElement__PEAV1____Z(
     CMFCRibbonCategory* pThis,
-    CArray<CMFCRibbonBaseElement*, CMFCRibbonBaseElement*>& arElements)
-{
-    if (!pThis) return;
+    CArray<CMFCRibbonBaseElement*, CMFCRibbonBaseElement*>& arElements) {
     arElements.RemoveAll();
-
-    std::lock_guard<std::mutex> lock(RibbonMutex());
-
-
-    for (CMFCRibbonPanel* pPanel : openmfc::ribbon::Array(pThis->m_arPanels)) {
-        if (!pPanel) continue;
-
-        for (CMFCRibbonBaseElement* pElem : openmfc::ribbon::Array(pPanel->m_arElements)) {
-            if (pElem) {
-                arElements.Add(pElem);
-            }
-        }
-    }
+    for(auto* panel:openmfc::ribbon::Array(pThis->m_arPanels)) impl__GetElements_CMFCRibbonPanel__QEAAXAEAV__CArray_PEAVCMFCRibbonBaseElement__PEAV1____Z(panel,arElements);
+    for(auto* element:openmfc::ribbon::Array(pThis->m_arElements)) arElements.Add(element);
 }
-// CMFCRibbonCategory::GetElementsByID(unsigned int, CArray<...>&) -- retail
-// appends (without clearing, matching the panel helper contract) every panel
-// element whose ID matches, then the hidden elements with a matching ID.
-// Implemented over the side tables; hidden elements are not modeled.
-// TODO(clean-room): partially transcribed -- hidden elements are not modeled.
+
 // Symbol: ?GetElementsByID@CMFCRibbonCategory@@QEAAXIAEAV?$CArray@PEAVCMFCRibbonBaseElement@@PEAV1@@@@Z
 extern "C" void MS_ABI impl__GetElementsByID_CMFCRibbonCategory__QEAAXIAEAV__CArray_PEAVCMFCRibbonBaseElement__PEAV1____Z(
     CMFCRibbonCategory* pThis, unsigned int uiCmd,
-    CArray<CMFCRibbonBaseElement*, CMFCRibbonBaseElement*>& arElements)
-{
-    if (!pThis) return;
-
-    std::lock_guard<std::mutex> lock(RibbonMutex());
-
-
-    for (CMFCRibbonPanel* pPanel : openmfc::ribbon::Array(pThis->m_arPanels)) {
-        if (!pPanel) continue;
-
-        for (CMFCRibbonBaseElement* pElem : openmfc::ribbon::Array(pPanel->m_arElements)) {
-            if (pElem && pElem->GetID() == uiCmd) {
-                arElements.Add(pElem);
-            }
-        }
-    }
+    CArray<CMFCRibbonBaseElement*, CMFCRibbonBaseElement*>& arElements) {
+    for(auto* panel:openmfc::ribbon::Array(pThis->m_arPanels)) impl__GetElementsByID_CMFCRibbonPanel__QEAAXIAEAV__CArray_PEAVCMFCRibbonBaseElement__PEAV1____Z(panel,uiCmd,arElements);
+    for(auto* element:openmfc::ribbon::Array(pThis->m_arElements)) if(element->GetID()==uiCmd) arElements.Add(element);
 }
-// CMFCRibbonCategory::GetFirstVisibleElement() const -- retail checks the
-// first panel's visibility and returns its first element (or the panel's
-// element collection). OpenMFC tracks no visibility flags, so the side-table
-// approximation returns the first non-null element of the first panel that
-// has any elements.
-// TODO(clean-room): transcribed partially -- panel visibility is not modeled.
+
 // Symbol: ?GetFirstVisibleElement@CMFCRibbonCategory@@QEBAPEAVCMFCRibbonBaseElement@@XZ
 extern "C" CMFCRibbonBaseElement* MS_ABI impl__GetFirstVisibleElement_CMFCRibbonCategory__QEBAPEAVCMFCRibbonBaseElement__XZ(
-    const CMFCRibbonCategory* pThis)
-{
-    if (!pThis) return nullptr;
-
-    std::lock_guard<std::mutex> lock(RibbonMutex());
-
-
-    for (CMFCRibbonPanel* pPanel : openmfc::ribbon::Array(pThis->m_arPanels)) {
-        if (!pPanel) continue;
-
-        for (CMFCRibbonBaseElement* pElem : openmfc::ribbon::Array(pPanel->m_arElements)) {
-            if (pElem) {
-                return pElem;
-            }
-        }
-    }
-    return nullptr;
+    const CMFCRibbonCategory* pThis) {
+    if(pThis->m_arPanels.IsEmpty()) return nullptr;
+    auto* category=const_cast<CMFCRibbonCategory*>(pThis);
+    if(category->m_nScrollOffset>0) openmfc::ribbon::Call<void>(category,0x1d0,TRUE,category->m_nScrollOffset);
+    auto* panel=category->m_arPanels[0];
+    if(impl__IsCollapsed_CMFCRibbonPanel__QEBAHXZ(panel)) return reinterpret_cast<CMFCRibbonBaseElement*>(panel->m_btnDefault);
+    return panel->m_arElements.IsEmpty()?nullptr:panel->m_arElements[0];
 }
 // Symbol: ?GetFocused@CMFCRibbonCategory@@QEAAPEAVCMFCRibbonBaseElement@@XZ
 extern "C" CMFCRibbonBaseElement* MS_ABI impl__GetFocused_CMFCRibbonCategory__QEAAPEAVCMFCRibbonBaseElement__XZ(CMFCRibbonCategory* pThis)
@@ -351,62 +287,22 @@ extern "C" CSize* MS_ABI impl__GetImageSize_CMFCRibbonCategory__QEBA_AVCSize__H_
     if (result) *result = category ? category->GetImageSize(large) : CSize(0, 0);
     return result;
 }
-// CMFCRibbonCategory::GetItemIDsList(CList<UINT, UINT>&, int) const --
-// retail, when nCategoryIndex == 0, appends every panel element ID via the
-// panel's GetItemIDsList, and always appends the hidden-element IDs. The
-// list is not cleared (callers own the fill contract). Implemented over the
-// side tables; hidden elements are not modeled.
-// TODO(clean-room): partially transcribed -- hidden elements are not modeled.
+
 // Symbol: ?GetItemIDsList@CMFCRibbonCategory@@QEBAXAEAV?$CList@II@@H@Z
-extern "C" void MS_ABI impl__GetItemIDsList_CMFCRibbonCategory__QEBAXAEAV__CList_II__H_Z(
-    const CMFCRibbonCategory* pThis, CList<unsigned int, unsigned int>& lstIDs,
-    int nCategoryIndex)
-{
-    if (!pThis) return;
-
-    std::lock_guard<std::mutex> lock(RibbonMutex());
-
-
-    if (nCategoryIndex == 0) {
-        for (CMFCRibbonPanel* pPanel : openmfc::ribbon::Array(pThis->m_arPanels)) {
-            if (!pPanel) continue;
-
-            for (CMFCRibbonBaseElement* pElem : openmfc::ribbon::Array(pPanel->m_arElements)) {
-                if (pElem) {
-                    lstIDs.AddTail(pElem->GetID());
-                }
-            }
-        }
-    }
+extern "C" void MS_ABI impl__GetItemIDsList_CMFCRibbonCategory__QEBAXAEAV__CList_II__H_Z(const CMFCRibbonCategory* pThis,CList<UINT,UINT>& ids,int hiddenOnly) {
+    if(!hiddenOnly) for(auto* panel:openmfc::ribbon::Array(pThis->m_arPanels)) impl__GetItemIDsList_CMFCRibbonPanel__QEBAXAEAV__CList_II___Z(panel,ids);
+    for(auto* element:openmfc::ribbon::Array(pThis->m_arElements)) openmfc::ribbon_side::CallGetItemIDsList(element,ids);
 }
-// CMFCRibbonCategory::GetLastVisibleElement() const -- retail scans the
-// panels backwards and returns the last element of the last visible panel.
-// OpenMFC tracks no visibility flags, so the side-table approximation returns
-// the last non-null element of the last panel that has any elements.
-// TODO(clean-room): transcribed partially -- panel visibility is not modeled.
+
 // Symbol: ?GetLastVisibleElement@CMFCRibbonCategory@@QEBAPEAVCMFCRibbonBaseElement@@XZ
 extern "C" CMFCRibbonBaseElement* MS_ABI impl__GetLastVisibleElement_CMFCRibbonCategory__QEBAPEAVCMFCRibbonBaseElement__XZ(
-    const CMFCRibbonCategory* pThis)
-{
-    if (!pThis) return nullptr;
-
-    std::lock_guard<std::mutex> lock(RibbonMutex());
-
-
-    CMFCRibbonBaseElement* pFound = nullptr;
-    for (auto pPanelIt = openmfc::ribbon::Array(pThis->m_arPanels).rbegin(); pPanelIt != openmfc::ribbon::Array(pThis->m_arPanels).rend(); ++pPanelIt) {
-        CMFCRibbonPanel* pPanel = *pPanelIt;
-        if (!pPanel) continue;
-
-        const auto elements = openmfc::ribbon::Array(pPanel->m_arElements);
-        for (auto elemIt = elements.rbegin(); elemIt != elements.rend(); ++elemIt) {
-            if (*elemIt) {
-                pFound = *elemIt;
-                return pFound;
-            }
-        }
-    }
-    return nullptr;
+    const CMFCRibbonCategory* pThis) {
+    if(pThis->m_arPanels.IsEmpty()) return nullptr;
+    auto* category=const_cast<CMFCRibbonCategory*>(pThis);
+    while(!::IsRectEmpty(&openmfc::ribbon::Field<RECT>(category->m_ScrollRight,0xc8))) openmfc::ribbon::Call<void>(category,0x1d0,FALSE,0);
+    auto* panel=category->m_arPanels[category->m_arPanels.GetUpperBound()];
+    if(impl__IsCollapsed_CMFCRibbonPanel__QEBAHXZ(panel)) return reinterpret_cast<CMFCRibbonBaseElement*>(panel->m_btnDefault);
+    return panel->m_arElements.IsEmpty()?nullptr:panel->m_arElements[panel->m_arElements.GetUpperBound()];
 }
 // CMFCRibbonCategory::GetMaxHeight(CDC*) -- retail returns the maximum of the
 // panels' GetMaxHeight results plus the category rect height (+7). Panel
@@ -468,18 +364,37 @@ extern "C" CMFCRibbonBaseElement* MS_ABI impl__GetParentButton_CMFCRibbonCategor
     if (!pThis) return nullptr;
     return nullptr;
 }
-void CMFCRibbonCategory::SetImageResources(UINT smallResource, UINT largeResource, CSize smallSize, CSize largeSize) {
-    // Retail CommonInit 0xed240: configure and load the embedded image strips.
-    m_uiSmallImagesResID=smallResource; m_uiLargeImagesResID=largeResource;
-    if(smallSize.cx||smallSize.cy) openmfc::ribbon::Field<CSize>(&m_SmallImages,0x68)=smallSize;
-    if(largeSize.cx||largeSize.cy) openmfc::ribbon::Field<CSize>(&m_LargeImages,0x68)=largeSize;
-    if(smallResource && !m_SmallImages.Load(smallResource)) m_uiSmallImagesResID=0;
-    if(largeResource && !m_LargeImages.Load(largeResource)) m_uiLargeImagesResID=0;
+void CMFCRibbonCategory::SetImageResources(UINT smallResource,UINT largeResource,CSize smallSize,CSize largeSize) {
+    using namespace openmfc::ribbon;
+    m_uiSmallImagesResID=smallResource;m_uiLargeImagesResID=largeResource;
+    if(smallSize.cx||smallSize.cy) Field<CSize>(&m_SmallImages,0x68)=smallSize;
+    if(largeSize.cx||largeSize.cy) Field<CSize>(&m_LargeImages,0x68)=largeSize;
+    if(smallResource&&!m_SmallImages.Load(WORD(smallResource))) m_uiSmallImagesResID=0;
+    if(largeResource&&!m_LargeImages.Load(WORD(largeResource))) m_uiLargeImagesResID=0;
+    auto* data=impl__afxGlobalData__3UAFX_GLOBAL_DATA__A;
+    if(!Field<int>(data,0)) impl__Initialize_AFX_GLOBAL_DATA__QEAAXXZ(data);
+    double scale=Field<int>(data,0x2c0)?Field<double>(data,0x2b8):1.0;
+    if(scale!=1.0) {
+        if(smallSize.cx==16&&smallSize.cy==16) impl__SmoothResize_CMFCToolBarImages__QEAAHN_Z(&m_SmallImages,scale);
+        if(largeSize.cx==32&&largeSize.cy==32) impl__SmoothResize_CMFCToolBarImages__QEAAHN_Z(&m_LargeImages,scale);
+    }
 }
 CSize CMFCRibbonCategory::GetImageSize(BOOL large) const { return (large ? m_LargeImages : m_SmallImages).GetImageSize(); }
 int CMFCRibbonCategory::GetImageCount(BOOL large) const { return (large ? m_LargeImages : m_SmallImages).GetCount(); }
-BOOL CMFCRibbonCategory::OnDrawImage(CDC* dc, CRect rect, CMFCRibbonBaseElement*, BOOL large, int index, BOOL center) {
-    return (large ? m_LargeImages : m_SmallImages).DrawEx(dc,rect,index,center ? 1:0,1);
+BOOL CMFCRibbonCategory::OnDrawImage(CDC* dc,CRect rect,CMFCRibbonBaseElement* element,BOOL large,int index,BOOL center) {
+    // Retail 0xeef90.
+    using namespace openmfc::ribbon;
+    auto& images=large?m_LargeImages:m_SmallImages;
+    if(index>=images.GetCount()) return FALSE;
+    CSize size=images.GetImageSize();int x=rect.left,y=rect.top;
+    if(center) { x+=std::max(0,(rect.Width()-size.cx)/2);y+=std::max(0,(rect.Height()-size.cy)/2); }
+    auto* data=impl__afxGlobalData__3UAFX_GLOBAL_DATA__A;
+    if(!Field<int>(data,0)) impl__Initialize_AFX_GLOBAL_DATA__QEAAXXZ(data);
+    Field<COLORREF>(&images,0xd8)=Field<COLORREF>(data,0x28);
+    tagAFXDrawState state{};images.PrepareDrawImage(state,size,FALSE);
+    BOOL disabled=IsCompactElement(element)?ElementBool(element,0x148):Call<BOOL>(element,0x1c8);
+    images.Draw(dc,x,y,index,FALSE,FALSE,disabled,FALSE,FALSE,255);
+    images.EndDrawImage(state);return TRUE;
 }
 CMFCRibbonBar* CMFCRibbonCategory::GetParentRibbonBar() const { return m_pParentRibbonBar; }
 
@@ -496,6 +411,12 @@ void CMFCRibbonCategory::CommonInit(CMFCRibbonBar* bar, const wchar_t* name, UIN
     impl__SetName_CMFCRibbonCategory__QEAAXPEB_W_Z(this,name);
     SetParentRibbonBar(bar);
     SetImageResources(smallResource, large, smallSize, largeSize);
+    int newline=m_strName.Find(L'\n');
+    if(newline>=0) {
+        CString keys=m_strName.Mid(newline+1);
+        openmfc::ribbon::Call<void>(m_Tab,0x180,keys.GetString(),static_cast<const wchar_t*>(nullptr));
+        m_strName=m_strName.Left(newline);
+    }
 }
 
 CMFCRibbonCategory::CMFCRibbonCategory(const wchar_t* name, UINT smallResource, UINT large) {
@@ -514,24 +435,23 @@ CMFCRibbonCategory::~CMFCRibbonCategory() {
     openmfc::ribbon::DestroyEmbeddedElement(m_ScrollLeft,true);
     openmfc::ribbon::DestroyEmbeddedElement(m_Tab,false);
 }
-CMFCRibbonPanel* CMFCRibbonCategory::AddPanel(const wchar_t* lpszLabel, HICON hIcon, CRuntimeClass*) {
-    auto* panel = new (std::nothrow) CMFCRibbonPanel(lpszLabel, hIcon);
-    if (!panel) return nullptr;
-
-    openmfc::ribbon::Array(this->m_arPanels).push_back(panel);
-    panel->m_pParent=this;
-
-    return panel;
+CMFCRibbonPanel* CMFCRibbonCategory::AddPanel(const wchar_t* label,HICON icon,CRuntimeClass* rtc) {
+    if(!label) AfxThrowInvalidArgException();
+    CMFCRibbonPanel* panel;
+    if(rtc) {
+        auto* object=impl__CreateObject_CRuntimeClass__QEAAPEAVCObject__XZ(rtc);
+        if(!object||!openmfc::ribbon_side::IsKindOf(object,"CMFCRibbonPanel")) return nullptr;
+        panel=static_cast<CMFCRibbonPanel*>(object);
+        impl__CommonInit_CMFCRibbonPanel__IEAAXPEB_WPEAUHICON_____Z(panel,label,icon);
+    } else panel=new CMFCRibbonPanel(label,icon);
+    AddPanel(panel);return panel;
 }
-void CMFCRibbonCategory::AddPanel(CMFCRibbonPanel* pPanel) {
-    if (!pPanel) return;
-
-    if (std::find(openmfc::ribbon::Array(this->m_arPanels).begin(), openmfc::ribbon::Array(this->m_arPanels).end(), pPanel) == openmfc::ribbon::Array(this->m_arPanels).end()) {
-        openmfc::ribbon::Array(this->m_arPanels).push_back(pPanel);
-    pPanel->m_pParent=this;
-    }
-
-
+void CMFCRibbonCategory::AddPanel(CMFCRibbonPanel* panel) {
+    if(!panel) return;
+    m_arPanels.Add(panel);panel->m_pParent=this;
+    openmfc::ribbon::Field<void*>(panel->m_btnLaunch,0xe0)=this;
+    openmfc::ribbon::Field<void*>(panel->m_btnDefault,0xe0)=this;
+    m_nLastCategoryWidth=m_nMinWidth=-1;
 }
 int CMFCRibbonCategory::GetPanelCount() const {
 
@@ -792,33 +712,11 @@ extern "C" int MS_ABI impl__GetTextTopLine_CMFCRibbonCategory__QEBAHXZ(
     return size.cx || size.cy ? size.cy + 5 : -1;
 }
 
-// CMFCRibbonCategory::GetVisibleElements(CArray<CMFCRibbonBaseElement*,
-// CMFCRibbonBaseElement*>&) — retail (RVA 0xf0bb0) walks m_arPanels and calls
-// CMFCRibbonPanel::GetVisibleElements(arElements) (RVA 0x11dd10) on each; it
-// never clears the array, so the caller owns the fill contract.  That loop is
-// transcribed here over the side-table panel/element lists.  OpenMFC models
-// no per-element visibility flag, so every element in a panel counts as
-// visible — the same approximation GetElements above makes.
-// TODO(clean-room): transcribed partially — element visibility is not modeled.
 // Symbol: ?GetVisibleElements@CMFCRibbonCategory@@QEAAXAEAV?$CArray@PEAVCMFCRibbonBaseElement@@PEAV1@@@@Z
 extern "C" void MS_ABI impl__GetVisibleElements_CMFCRibbonCategory__QEAAXAEAV__CArray_PEAVCMFCRibbonBaseElement__PEAV1____Z(
     CMFCRibbonCategory* pThis,
-    CArray<CMFCRibbonBaseElement*, CMFCRibbonBaseElement*>& arElements)
-{
-    if (!pThis) return;
-
-    std::lock_guard<std::mutex> lock(RibbonMutex());
-
-
-    for (CMFCRibbonPanel* pPanel : openmfc::ribbon::Array(pThis->m_arPanels)) {
-        if (!pPanel) continue;
-
-        for (CMFCRibbonBaseElement* pElem : openmfc::ribbon::Array(pPanel->m_arElements)) {
-            if (pElem) {
-                arElements.Add(pElem);
-            }
-        }
-    }
+    CArray<CMFCRibbonBaseElement*, CMFCRibbonBaseElement*>& arElements) {
+    for(auto* panel:openmfc::ribbon::Array(pThis->m_arPanels)) impl__GetVisibleElements_CMFCRibbonPanel__QEAAXAEAV__CArray_PEAVCMFCRibbonBaseElement__PEAV1____Z(panel,arElements);
 }
 
 // CMFCRibbonCategory::HighlightPanel(CMFCRibbonPanel*, CPoint) — retail (RVA
@@ -839,21 +737,12 @@ extern "C" CMFCRibbonPanel* MS_ABI impl__HighlightPanel_CMFCRibbonCategory__QEAA
     return nullptr;
 }
 
-// CMFCRibbonCategory::HitTest(CPoint, BOOL) const — retail (RVA 0xef0e0)
-// first calls HitTestScrollButtons(point) and, when that returns a button,
-// returns that button.  Otherwise it calls GetPanelFromPoint(point) and
-// returns NULL when no panel is under the point; with a panel it returns the
-// panel's virtual at vtable+0x180 (the panel's own HitTest) called with
-// (point, bCheckPanelCaption).  Both the scroll buttons and the panel rects
-// are unmodeled — GetPanelFromPoint above already returns NULL for that
-// reason — so no element can be hit.
-// TODO(clean-room): transcribed partially — panel rects and scroll buttons
-// are not modeled.
 // Symbol: ?HitTest@CMFCRibbonCategory@@QEBAPEAVCMFCRibbonBaseElement@@VCPoint@@H@Z
-extern "C" CMFCRibbonBaseElement* MS_ABI impl__HitTest_CMFCRibbonCategory__QEBAPEAVCMFCRibbonBaseElement__VCPoint__H_Z(
-    const CMFCRibbonCategory* pThis, CPoint /*point*/, int /*bCheckPanelCaption*/)
-{
-    if (!pThis) return nullptr;
+extern "C" CMFCRibbonBaseElement* MS_ABI impl__HitTest_CMFCRibbonCategory__QEBAPEAVCMFCRibbonBaseElement__VCPoint__H_Z(const CMFCRibbonCategory* pThis,CPoint point,int bCheckPanelCaption) {
+    // Retail 0xee510, scroll hit-test 0xee570, panel selection 0xee640.
+    using namespace openmfc::ribbon;POINT pt{point.x,point.y};
+    for(auto* scroll:{pThis->m_ScrollLeft,pThis->m_ScrollRight}) if(::PtInRect(&Field<RECT>(scroll,0xc8),pt)) return reinterpret_cast<CMFCRibbonBaseElement*>(const_cast<unsigned char*>(scroll));
+    for(auto* panel:Array(pThis->m_arPanels)) if(::PtInRect(reinterpret_cast<const RECT*>(&panel->m_rect),pt)) return Call<CMFCRibbonBaseElement*>(panel,0x180,point,bCheckPanelCaption);
     return nullptr;
 }
 
@@ -903,24 +792,14 @@ extern "C" int MS_ABI impl__IsWindows7Look_CMFCRibbonCategory__QEBAHXZ(
     return 0;
 }
 
-// CMFCRibbonCategory::NormalizeFloatingRect(CMFCRibbonBar*, CRect&) — retail
-// (RVA 0xf08a0) calls GetWindowRect on the bar's window (+0x40), feeds that
-// rect's top-left corner to MonitorFromPoint(MONITOR_DEFAULTTONEAREST) and
-// takes rcWork from GetMonitorInfo, falling back to SystemParametersInfo
-// (SPI_GETWORKAREA, 0x30) when GetMonitorInfo fails.  It then clamps the
-// caller's rect against that work area in one direction each:
-//   rect.bottom = min(rect.bottom, work.bottom);   (cmp/cmovl at 0x1800f092c)
-//   rect.left   = max(rect.left,   work.left);     (cmp/cmovg at 0x1800f093a)
-// rect.top and rect.right are left alone.  It needs the parent bar's HWND,
-// which OpenMFC's category cannot reach (no m_pParentRibbonBar member); clamping
-// against a work area we cannot identify would corrupt the caller's rect.
-// TODO(clean-room): not transcribed — the parent ribbon bar window is not
-// modeled.
 // Symbol: ?NormalizeFloatingRect@CMFCRibbonCategory@@AEAAXPEAVCMFCRibbonBar@@AEAVCRect@@@Z
-extern "C" void MS_ABI impl__NormalizeFloatingRect_CMFCRibbonCategory__AEAAXPEAVCMFCRibbonBar__AEAVCRect___Z(
-    CMFCRibbonCategory* pThis, CMFCRibbonBar* /*pBar*/, CRect& /*rect*/)
-{
-    if (!pThis) return;
+extern "C" void MS_ABI impl__NormalizeFloatingRect_CMFCRibbonCategory__AEAAXPEAVCMFCRibbonBar__AEAVCRect___Z(CMFCRibbonCategory*,CMFCRibbonBar* bar,CRect& rect) {
+    // Retail 0xefcd0 clamps right and left against the bar monitor's work area.
+    RECT window{},work{};::GetWindowRect(openmfc::ribbon::Field<HWND>(bar,0x40),&window);
+    MONITORINFO info{};info.cbSize=sizeof(info);
+    if(::GetMonitorInfoW(::MonitorFromPoint(POINT{window.left,window.top},MONITOR_DEFAULTTONEAREST),&info)) work=info.rcWork;
+    else ::SystemParametersInfoW(SPI_GETWORKAREA,0,&work,0);
+    rect.right=std::min(rect.right,int(work.right));rect.left=std::max(rect.left,int(work.left));
 }
 
 // CMFCRibbonCategory::NotifyControlCommand(BOOL, int, WPARAM, LPARAM) —
@@ -1036,37 +915,29 @@ extern "C" void MS_ABI impl__OnMouseMove_CMFCRibbonCategory__UEAAXVCPoint___Z(
     if (!pThis) return;
 }
 
-// CMFCRibbonCategory::OnRTLChanged(BOOL) — retail (RVA 0xf02d0) calls the
-// panel virtual at vtable+0x230 for every panel, then the element virtual at
-// vtable+0x3f8 for every element of the non-visible m_arElements
-// (+0xb08/+0xb10), and finally writes -1 to the cached layout width
-// m_nLastCategoryWidth (+0xb0).  OpenMFC's
-// CMFCRibbonPanel declares no OnRTLChanged, the hidden list is not modeled and
-// neither is the size cache.
-// TODO(clean-room): not transcribed — panel RTL handling and the size cache
-// are not modeled.
 // Symbol: ?OnRTLChanged@CMFCRibbonCategory@@UEAAXH@Z
-extern "C" void MS_ABI impl__OnRTLChanged_CMFCRibbonCategory__UEAAXH_Z(
-    CMFCRibbonCategory* pThis, int /*bIsRTL*/)
-{
-    if (!pThis) return;
+extern "C" void MS_ABI impl__OnRTLChanged_CMFCRibbonCategory__UEAAXH_Z(CMFCRibbonCategory* pThis,int bIsRTL) {
+    // Retail 0xef700.
+    for(auto* panel:openmfc::ribbon::Array(pThis->m_arPanels)) openmfc::ribbon::Call<void>(panel,0x230,bIsRTL);
+    for(auto* element:openmfc::ribbon::Array(pThis->m_arElements)) openmfc::ribbon_side::CallOnRTLChanged(element,bIsRTL);
+    pThis->m_nLastCategoryWidth=-1;
 }
 
-// CMFCRibbonCategory::OnScrollHorz(BOOL, int) — retail (RVA 0xf0550) moves
-// the horizontal scroll offset at +0x758 by nScrollOffset (default 0x32 when
-// zero is passed; it subtracts when bScrollLeft is non-zero and adds when it
-// is zero), clamps it to [0, m_nMinWidth(+0x770) - rect.Width()], then
-// re-runs ReposPanels on a client DC, refreshes the scroll buttons and
-// redraws; it returns TRUE only if the offset actually changed.  The scroll
-// offset, the width cache and the category rect are not modeled.
-// TODO(clean-room): not transcribed — the horizontal scroll model is not
-// modeled.
 // Symbol: ?OnScrollHorz@CMFCRibbonCategory@@UEAAHHH@Z
-extern "C" int MS_ABI impl__OnScrollHorz_CMFCRibbonCategory__UEAAHHH_Z(
-    CMFCRibbonCategory* pThis, int /*bScrollLeft*/, int /*nScrollOffset*/)
-{
-    if (!pThis) return 0;
-    return 0;
+extern "C" int MS_ABI impl__OnScrollHorz_CMFCRibbonCategory__UEAAHHH_Z(CMFCRibbonCategory* pThis,int bScrollLeft,int nScrollOffset) {
+    // Retail 0xef980.
+    using namespace openmfc::ribbon;
+    int previous=pThis->m_nScrollOffset,delta=nScrollOffset?nScrollOffset:50;
+    pThis->m_nScrollOffset=std::min(std::max(0,previous+(bScrollLeft?-delta:delta)),pThis->m_nMinWidth-pThis->m_rect.Width());
+    auto* bar=pThis->m_pParentRibbonBar;
+    alignas(CClientDC) unsigned char storage[sizeof(CClientDC)];auto* dc=impl___0CClientDC__QEAA_PEAVCWnd___Z(reinterpret_cast<CClientDC*>(storage),bar);
+    auto* font=static_cast<CFont*>(impl__FromHandle_CGdiObject__SAPEAV1_PEAX_Z(reinterpret_cast<HGDIOBJ>(::SendMessageW(bar->m_hWnd,WM_GETFONT,0,0))));
+    auto* old=impl__SelectObject_CDC__UEAAPEAVCFont__PEAV2__Z(dc,font);
+    Call<void>(pThis,0x1d8,dc);impl__SelectObject_CDC__UEAAPEAVCFont__PEAV2__Z(dc,old);
+    impl__UpdateScrollButtons_CMFCRibbonCategory__IEAAXXZ(pThis);
+    if(pThis->m_pParentMenuBar) ::RedrawWindow(pThis->m_pParentMenuBar->m_hWnd,nullptr,nullptr,0x105);
+    else ::RedrawWindow(bar->m_hWnd,reinterpret_cast<const RECT*>(&pThis->m_rect),nullptr,0x105);
+    impl___1CClientDC__UEAA_XZ(dc);return previous!=pThis->m_nScrollOffset;
 }
 
 // CMFCRibbonCategory::OnSetAccData(long) — retail (RVA 0xf0f20) first resets
@@ -1150,40 +1021,28 @@ extern "C" void MS_ABI impl__RecalcPanelWidths_CMFCRibbonCategory__IEAAXPEAVCDC_
 // exported destructor thunk, then release the storage.
 // Symbol: ?RemovePanel@CMFCRibbonCategory@@QEAAHHH@Z
 extern "C" int MS_ABI impl__RemovePanel_CMFCRibbonCategory__QEAAHHH_Z(
-    CMFCRibbonCategory* pThis, int nIndex, int bDelete)
-{
-    if (!pThis || nIndex < 0) return 0;
-
-    CMFCRibbonPanel* pPanel = nullptr;
-    {
-        std::lock_guard<std::mutex> lock(RibbonMutex());
-
-
-        auto panels = openmfc::ribbon::Array(pThis->m_arPanels);
-        if (nIndex >= static_cast<int>(panels.size())) return 0;
-
-        pPanel = panels[static_cast<size_t>(nIndex)];
-        panels.erase(panels.begin() + nIndex);
-
-    }
-
-    if (bDelete && pPanel) {
-        impl___1CMFCRibbonPanel__UEAA_XZ(pPanel);
-        ::operator delete(pPanel);
-    }
-    return 1;
+    CMFCRibbonCategory* pThis, int nIndex, int bDelete) {
+    // Retail 0xed940.
+    if(nIndex<0||nIndex>=pThis->m_arPanels.GetSize()) return FALSE;
+    auto* panel=pThis->m_arPanels[nIndex];pThis->m_arPanels.RemoveAt(nIndex);
+    if(bDelete&&panel) openmfc::ribbon::Call<void*>(panel,8,1u);
+    return TRUE;
 }
 
-// CMFCRibbonCategory::ReposPanels(CDC*) — retail (RVA 0xeecb0) positions the
-// panels across the category rect (read as four dwords at +0xc0..+0xcc),
-// offset by m_nScrollOffset (+0x758) and bounded by m_nMinWidth (+0x770).
-// Every input is an unmodeled member.
-// TODO(clean-room): not transcribed — category geometry is not modeled.
 // Symbol: ?ReposPanels@CMFCRibbonCategory@@UEAAXPEAVCDC@@@Z
-extern "C" void MS_ABI impl__ReposPanels_CMFCRibbonCategory__UEAAXPEAVCDC___Z(
-    CMFCRibbonCategory* pThis, CDC* /*pDC*/)
-{
-    if (!pThis) return;
+extern "C" void MS_ABI impl__ReposPanels_CMFCRibbonCategory__UEAAXPEAVCDC___Z(CMFCRibbonCategory* pThis,CDC* pDC) {
+    // Retail 0xee0e0.
+    using namespace openmfc::ribbon;
+    int start=pThis->m_rect.left+4,x=start-pThis->m_nScrollOffset,top=pThis->m_rect.top+3,bottom=pThis->m_rect.bottom-4;
+    int available=pThis->m_rect.right-4-start;
+    for(auto* panel:Array(pThis->m_arPanels)) {
+      if(available<=pThis->m_nMinWidth) {panel->m_bForceCollpapse=TRUE;panel->m_nCurrWidthIndex=int(panel->m_arWidths.GetSize())-1;}
+      CRect bounds(x,top,x+panel->m_arWidths[panel->m_nCurrWidthIndex]+2*panel->m_nXMargin,bottom);
+      Call<void>(panel,0x1e8,pDC,&bounds);x=panel->m_rect.right+2;
+      if(bounds.right<=start+4||bounds.left>=pThis->m_rect.right-8) {bounds.SetRectEmpty();Call<void>(panel,0x1e8,pDC,&bounds);}
+      if(available<=pThis->m_nMinWidth) panel->m_bForceCollpapse=TRUE;
+      Call<void>(panel,0x210,pDC);
+    }
 }
 // Symbol: ?ResetPanelsLayout@CMFCRibbonCategory@@IEAAXXZ
 extern "C" void MS_ABI impl__ResetPanelsLayout_CMFCRibbonCategory__IEAAXXZ(
@@ -1323,32 +1182,30 @@ extern "C" void MS_ABI impl__ShowElements_CMFCRibbonCategory__IEAAXH_Z(CMFCRibbo
     openmfc::ribbon::Call<void>(frame,0x300,TRUE);
 }
 
-// CMFCRibbonCategory::ShowFloating(CRect) — retail (RVA 0xefe30) does nothing
-// unless bit 0 (AFX_RIBBONBAR_HIDE_ELEMENTS) of the ribbon bar's
-// m_dwHideFlags (+0x478 of m_pParentRibbonBar) is set; it then allocates a
-// 0x2f60-byte CMFCRibbonPanelMenu (ctor at RVA 0x121eb0) for this category
-// and shows it as a floating popup at the given rect.  Neither the parent
-// ribbon bar nor CMFCRibbonPanelMenu construction is modeled.
-// TODO(clean-room): not transcribed — the floating panel menu is not modeled.
 // Symbol: ?ShowFloating@CMFCRibbonCategory@@IEAAXVCRect@@@Z
-extern "C" void MS_ABI impl__ShowFloating_CMFCRibbonCategory__IEAAXVCRect___Z(
-    CMFCRibbonCategory* pThis, CRect /*rect*/)
-{
-    if (!pThis) return;
+extern "C" void MS_ABI impl__ShowFloating_CMFCRibbonCategory__IEAAXVCRect___Z(CMFCRibbonCategory* pThis,CRect rect) {
+    // Retail 0xef260.
+    using namespace openmfc::ribbon;
+    auto* bar=pThis->m_pParentRibbonBar;if(!(Field<DWORD>(bar,0x478)&1)) return;
+    BOOL rtl=(::GetWindowLongPtrW(Field<HWND>(bar,0x40),GWL_EXSTYLE)&WS_EX_LAYOUTRTL)!=0;
+    auto* popup=static_cast<CMFCPopupMenu*>(::operator new(0x2f60));
+    impl___0CMFCRibbonPanelMenu__QEAA_PEAVCMFCRibbonCategory__VCSize___Z(popup,pThis,CSize(rect.Width(),rect.Height()));
+    impl__SetDroppedDown_CMFCRibbonBaseElement__IEAAXPEAVCMFCPopupMenu___Z(reinterpret_cast<CMFCRibbonBaseElement*>(pThis->m_Tab),popup);
+    Call<BOOL>(popup,0x430,bar,rtl?rect.right:rect.left,rect.top,HMENU(nullptr),FALSE,FALSE);
 }
 
-// CMFCRibbonCategory::UpdateScrollButtons() — retail (RVA 0xeeb50) copies
-// m_pParentMenuBar (+0x768) into each scroll button's own m_pParentMenu
-// (+0x360 and +0x5d8, i.e. +0xf8 into m_ScrollLeft/m_ScrollRight), then sizes
-// and positions the left/right buttons from the category rect, m_nScrollOffset
-// (+0x758) and the afxGlobalData DPI scale, enabling each only when there is
-// room to scroll that way.  The buttons, the rect and the offset are
-// not modeled.
-// TODO(clean-room): not transcribed — the category scroll buttons are not
-// modeled.
 // Symbol: ?UpdateScrollButtons@CMFCRibbonCategory@@IEAAXXZ
 extern "C" void MS_ABI impl__UpdateScrollButtons_CMFCRibbonCategory__IEAAXXZ(
-    CMFCRibbonCategory* pThis)
-{
-    if (!pThis) return;
+    CMFCRibbonCategory* pThis) {
+    // Retail 0xedf80.
+    using namespace openmfc::ribbon;
+    Field<void*>(pThis->m_ScrollLeft,0xf8)=Field<void*>(pThis->m_ScrollRight,0xf8)=pThis->m_pParentMenuBar;
+    RECT previous=Field<RECT>(pThis->m_ScrollRight,0xc8),left{},right{};
+    auto* data=impl__afxGlobalData__3UAFX_GLOBAL_DATA__A;if(!Field<int>(data,0)) impl__Initialize_AFX_GLOBAL_DATA__QEAAXXZ(data);
+    int width=int(13*(Field<BOOL>(data,0x2c0)?Field<double>(data,0x2b8):1.));
+    const auto& bounds=pThis->m_rect;
+    if(pThis->m_nScrollOffset>0) left={bounds.left,bounds.top,bounds.left+width,bounds.bottom};
+    if(bounds.Width()+pThis->m_nScrollOffset<pThis->m_nMinWidth) right={bounds.right-width,bounds.top,bounds.right,bounds.bottom};
+    Field<RECT>(pThis->m_ScrollLeft,0xc8)=left;Field<RECT>(pThis->m_ScrollRight,0xc8)=right;
+    if(::IsRectEmpty(&right)&&!::IsRectEmpty(&previous)) ::RedrawWindow(pThis->m_pParentRibbonBar->m_hWnd,&previous,nullptr,0x105);
 }

@@ -117,8 +117,8 @@ extern "C" void MS_ABI impl__OnKillFocus_CMFCRibbonRichEditCtrl__IEAAXPEAVCWnd__
 extern "C" void MS_ABI impl__OnMouseLeave_CMFCRibbonRichEditCtrl__IEAAXXZ(void* pThis) {
     auto* layout = reinterpret_cast<CMFCRibbonRichEditCtrl*>(pThis);
     const auto* pEdit = static_cast<const CMFCRibbonBaseElement*>(layout->m_edit);
-    if (impl__GetParentWnd_CMFCRibbonBaseElement__UEBAPEAVCWnd__XZ(pEdit) != nullptr) {
-        CWnd* pParent = impl__GetParentWnd_CMFCRibbonBaseElement__UEBAPEAVCWnd__XZ(pEdit);
+    if ((openmfc::ribbon::IsCompactElement(pEdit)?impl__GetParentWnd_CMFCRibbonBaseElement__UEBAPEAVCWnd__XZ(pEdit):openmfc::ribbon::Slot<decltype(&impl__GetParentWnd_CMFCRibbonBaseElement__UEBAPEAVCWnd__XZ)>(pEdit,0x158)(pEdit)) != nullptr) {
+        CWnd* pParent = (openmfc::ribbon::IsCompactElement(pEdit)?impl__GetParentWnd_CMFCRibbonBaseElement__UEBAPEAVCWnd__XZ(pEdit):openmfc::ribbon::Slot<decltype(&impl__GetParentWnd_CMFCRibbonBaseElement__UEBAPEAVCWnd__XZ)>(pEdit,0x158)(pEdit));
         ::SendMessageW(pParent->m_hWnd, WM_MOUSELEAVE, 0, 0);
     }
     if (layout->m_bIsHighlighted) {
@@ -162,8 +162,13 @@ extern "C" void MS_ABI impl__OnSetFocus_CMFCRibbonRichEditCtrl__IEAAXPEAVCWnd___
     const BOOL one = TRUE;
     std::memcpy(pEdit + 0x290, &one, sizeof one);
     std::memcpy(pEdit + 0x294, &one, sizeof one);
-    impl__OnSetFocus_CMFCRibbonEdit__UEAAXH_Z(layout->m_edit, TRUE);
-    impl__Redraw_CMFCRibbonEdit__UEAAXXZ(layout->m_edit);
+    if(openmfc::ribbon::IsCompactElement(layout->m_edit)) {
+        impl__OnSetFocus_CMFCRibbonEdit__UEAAXH_Z(layout->m_edit,TRUE);
+        impl__Redraw_CMFCRibbonEdit__UEAAXXZ(layout->m_edit);
+    } else {
+        openmfc::ribbon::Call<void>(layout->m_edit,0x458,TRUE);
+        openmfc::ribbon::Call<void>(layout->m_edit,0x380);
+    }
     impl__GetWindowTextW_CWnd__QEBAXAEAV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL___Z(
         reinterpret_cast<const CWnd*>(pThis), &layout->m_strOldText);
 }

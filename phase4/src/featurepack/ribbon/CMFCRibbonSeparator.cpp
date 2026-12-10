@@ -37,13 +37,9 @@ extern "C" void MS_ABI impl__CopyFrom_CMFCRibbonSeparator__MEAAXAEBVCMFCRibbonBa
 // the hidden return slot and returns it, ignoring the element and the DC.
 // Transcribed faithfully (4px x 4px is the retail separator size).
 // Symbol: ?GetRegularSize@CMFCRibbonSeparator@@MEAA?AVCSize@@PEAVCDC@@@Z
-extern "C" CSize* MS_ABI impl__GetRegularSize_CMFCRibbonSeparator__MEAA_AVCSize__PEAVCDC___Z(
-    CSize* pRet, CMFCRibbonSeparator* /*pThis*/, CDC* /*pDC*/)
-{
-    if (!pRet) return nullptr;
-    pRet->cx = 4;
-    pRet->cy = 4;
-    return pRet;
+extern "C" CSize* MS_ABI impl__GetRegularSize_CMFCRibbonSeparator__MEAA_AVCSize__PEAVCDC___Z(CMFCRibbonSeparator*,CSize* pRet,CDC*) {
+    // Retail 0xf750.
+    pRet->cx=pRet->cy=4;return pRet;
 }
 // CMFCRibbonSeparator::OnDraw(CDC*) -- retail (RVA 0xf780) computes the
 // separator line rect from the element rect (+0xc8) and the +0x180 flag and

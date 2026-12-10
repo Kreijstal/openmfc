@@ -1,4 +1,6 @@
 #include "detail/RibbonContainerSupport.h"
+extern "C" void* impl__m_pActivePopupMenu_CMFCPopupMenu__1PEAV1_EA;
+extern "C" CWnd* impl__FromHandle_CWnd__SAPEAV1_PEAUHWND_____Z(HWND);
 #include "detail/RibbonElementSideState.h"
 extern "C" void impl__CloseMenu_CMFCPopupMenu__QEAAXH_Z(CMFCPopupMenu*,int);
 
@@ -154,7 +156,19 @@ extern "C" void MS_ABI impl__CopyFrom_CMFCRibbonBaseElement__UEAAXAEBV1__Z(CMFCR
     // Retail 0x10350. Preserve the compact element adapter until that family
     // is migrated; embedded ribbon members already use the native representation.
     if(!pThis) return;
-    if(openmfc::ribbon_side::IsOwnObject(pThis)||openmfc::ribbon_side::IsOwnObject(&src)) { pThis->SetID(src.GetID());return; }
+    if(openmfc::ribbon_side::IsOwnObject(pThis)||openmfc::ribbon_side::IsOwnObject(&src)) {
+      using namespace openmfc::ribbon;using openmfc::ribbon_side::State;
+      pThis->SetID(src.GetID());
+      CString text=IsCompactElement(&src)?src.GetText():Field<CString>(&src,0xa0);
+      if(IsCompactElement(pThis)) pThis->SetText(text);else Field<CString>(pThis,0xa0)=text;
+      for(size_t offset:{size_t(0x124),size_t(0x138),size_t(0x15c),size_t(0x160),size_t(0x150),size_t(0x164),size_t(0x16c),size_t(0x174),size_t(0x178)}) ElementBool(pThis,offset)=ElementBool(const_cast<CMFCRibbonBaseElement*>(&src),offset);
+      auto data=IsCompactElement(&src)?State(&src).dwData:Field<DWORD_PTR>(&src,0x110);
+      auto* parent=IsCompactElement(&src)?State(&src).pParent:Field<CMFCRibbonCategory*>(&src,0xe0);
+      auto* group=IsCompactElement(&src)?State(&src).pParentGroup:Field<CMFCRibbonButtonsGroup*>(&src,0xf0);
+      if(IsCompactElement(pThis)) {State(pThis).dwData=data;State(pThis).pParent=parent;State(pThis).pParentGroup=group;}
+      else {Field<DWORD_PTR>(pThis,0x110)=data;Field<CMFCRibbonCategory*>(pThis,0xe0)=parent;Field<CMFCRibbonButtonsGroup*>(pThis,0xf0)=group;}
+      return;
+    }
     using namespace openmfc::ribbon;
     Field<UINT>(pThis,0x118)=Field<UINT>(&src,0x118);Field<DWORD_PTR>(pThis,0x110)=Field<DWORD_PTR>(&src,0x110);
     for(size_t offset:{size_t(0x124),size_t(0x138),size_t(0x15c),size_t(0x160),size_t(0x150),size_t(0x164),size_t(0x16c),size_t(0x174),size_t(0x178)}) Field<BOOL>(pThis,offset)=Field<BOOL>(&src,offset);
@@ -259,27 +273,17 @@ extern "C" void MS_ABI impl__GetElementsByID_CMFCRibbonBaseElement__UEAAXIAEAV__
         arElements.Add(pThis);
     }
 }
-// CMFCRibbonBaseElement::GetFocused() -- retail calls the virtual IsFocused
-// (vtable+0x1b8) and returns this when focused.  The vtable slot is not
-// modeled.
-// TODO(clean-room): transcribed partially -- focus state is not modeled.
+
 // Symbol: ?GetFocused@CMFCRibbonBaseElement@@UEAAPEAV1@XZ
-extern "C" CMFCRibbonBaseElement* MS_ABI impl__GetFocused_CMFCRibbonBaseElement__UEAAPEAV1_XZ(
-    CMFCRibbonBaseElement* pThis)
-{
-    if (!pThis) return nullptr;
-    return nullptr;
+extern "C" CMFCRibbonBaseElement* MS_ABI impl__GetFocused_CMFCRibbonBaseElement__UEAAPEAV1_XZ(CMFCRibbonBaseElement* pThis) {
+    // Retail 0x10310: preserve the state-query override.
+    return openmfc::ribbon::ElementTest(pThis,0x1b8)?pThis:nullptr;
 }
-// CMFCRibbonBaseElement::GetHighlighted() -- retail calls the virtual
-// IsHighlighted (vtable+0x1b0) and returns this when highlighted.  The vtable
-// slot is not modeled.
-// TODO(clean-room): transcribed partially -- highlight state is not modeled.
+
 // Symbol: ?GetHighlighted@CMFCRibbonBaseElement@@UEAAPEAV1@XZ
-extern "C" CMFCRibbonBaseElement* MS_ABI impl__GetHighlighted_CMFCRibbonBaseElement__UEAAPEAV1_XZ(
-    CMFCRibbonBaseElement* pThis)
-{
-    if (!pThis) return nullptr;
-    return nullptr;
+extern "C" CMFCRibbonBaseElement* MS_ABI impl__GetHighlighted_CMFCRibbonBaseElement__UEAAPEAV1_XZ(CMFCRibbonBaseElement* pThis) {
+    // Retail 0x102e0: preserve the state-query override.
+    return openmfc::ribbon::ElementTest(pThis,0x1b0)?pThis:nullptr;
 }
 // CMFCRibbonBaseElement::GetItemIDsList(CList<UINT, UINT>&) const -- retail
 // adds m_nID (+0x118) to the list when it passes the range guard (skip only
@@ -515,10 +519,10 @@ CMFCRibbonBar* CMFCRibbonBaseElement::GetTopLevelRibbonBar() const {
 CSize CMFCRibbonBaseElement::GetImageSize(RibbonImageType) const { return CSize(0, 0); }
 void CMFCRibbonBaseElement::DrawImage(CDC*, RibbonImageType, CRect) {}
 
-UINT CMFCRibbonBaseElement::GetID() const { return m_nID; }
-void CMFCRibbonBaseElement::SetID(UINT nID) { m_nID = nID; }
-CString CMFCRibbonBaseElement::GetText() const { return m_strText; }
-void CMFCRibbonBaseElement::SetText(const wchar_t* lpszText) { if(lpszText) m_strText = lpszText; }
+UINT CMFCRibbonBaseElement::GetID() const { return openmfc::ribbon_side::IsOwnObject(this)?m_nID:openmfc::ribbon::Field<UINT>(this,0x118); }
+void CMFCRibbonBaseElement::SetID(UINT nID) { if(openmfc::ribbon_side::IsOwnObject(this)) m_nID=nID;else openmfc::ribbon::Field<UINT>(this,0x118)=nID; }
+CString CMFCRibbonBaseElement::GetText() const { return openmfc::ribbon::IsCompactElement(this)?m_strText:openmfc::ribbon::Field<CString>(this,0xa0); }
+void CMFCRibbonBaseElement::SetText(const wchar_t* lpszText) { if(openmfc::ribbon::IsCompactElement(this)) {if(lpszText) m_strText=lpszText;} else openmfc::ribbon::Field<CString>(this,0xa0)=lpszText?lpszText:L""; }
 // Retail RVA 0x11690 (mfc140u) reads the key-tip strings at +0xa0/+0xa8,
 // checks state at +0x138/+0xf8, then measures text through the supplied CDC.
 // The class declaration does not model those fields. For this aggregate return,
@@ -543,22 +547,28 @@ extern "C" CMFCRibbonPanel* MS_ABI impl__GetParentPanel_CMFCRibbonBaseElement__U
     return nullptr;
 }
 
-// Retail RVA 0x104a0 (mfc140u) reads parent pointers at +0xd8/+0xf8/+0xe0,
-// including the parent object's +0x760 field; this layout is not modeled.
 // Symbol: ?GetParentWnd@CMFCRibbonBaseElement@@UEBAPEAVCWnd@@XZ
-extern "C" CWnd* MS_ABI impl__GetParentWnd_CMFCRibbonBaseElement__UEBAPEAVCWnd__XZ(
-    const CMFCRibbonBaseElement* /*pThis*/)
-{
-    return nullptr;
+extern "C" CWnd* MS_ABI impl__GetParentWnd_CMFCRibbonBaseElement__UEBAPEAVCWnd__XZ(const CMFCRibbonBaseElement* pThis) {
+    // Retail 0x104a0.
+    using namespace openmfc::ribbon;
+    if(IsCompactElement(pThis)) {
+        auto& state=openmfc::ribbon_side::State(pThis);
+        if(state.pRibbonBar) return state.pRibbonBar;
+        if(state.pParentMenu) return state.pParentMenu;
+        return state.pParent?state.pParent->m_pParentRibbonBar:nullptr;
+    }
+    if(auto* bar=Field<CWnd*>(pThis,0xd8)) return bar;
+    if(auto* menu=Field<CWnd*>(pThis,0xf8)) return menu;
+    auto* category=Field<CMFCRibbonCategory*>(pThis,0xe0);
+    return category?category->m_pParentRibbonBar:nullptr;
 }
 
 // Retail RVA 0x10280 (mfc140u) calls the virtual at vtable byte offset 0x1c0
 // and returns this only when it reports true; that slot is absent from the model.
 // Symbol: ?GetPressed@CMFCRibbonBaseElement@@UEAAPEAV1@XZ
-extern "C" CMFCRibbonBaseElement* MS_ABI impl__GetPressed_CMFCRibbonBaseElement__UEAAPEAV1_XZ(
-    CMFCRibbonBaseElement* /*pThis*/)
-{
-    return nullptr;
+extern "C" CMFCRibbonBaseElement* MS_ABI impl__GetPressed_CMFCRibbonBaseElement__UEAAPEAV1_XZ(CMFCRibbonBaseElement* pThis) {
+    // Retail 0x10280: preserve the state-query override.
+    return openmfc::ribbon::ElementTest(pThis,0x1c0)?pThis:nullptr;
 }
 
 // Symbol: ?GetTopLevelRibbonBar@CMFCRibbonBaseElement@@QEBAPEAVCMFCRibbonBar@@XZ
@@ -568,13 +578,10 @@ extern "C" CMFCRibbonBar* MS_ABI impl__GetTopLevelRibbonBar_CMFCRibbonBaseElemen
     return element ? element->GetTopLevelRibbonBar() : nullptr;
 }
 
-// Retail RVA 0x11b70 (mfc140u) appends this to the array only if the CRect at
-// +0xc8 is nonempty; the rectangle is not present in the declared class.
 // Symbol: ?GetVisibleElements@CMFCRibbonBaseElement@@UEAAXAEAV?$CArray@PEAVCMFCRibbonBaseElement@@PEAV1@@@@Z
-extern "C" void MS_ABI impl__GetVisibleElements_CMFCRibbonBaseElement__UEAAXAEAV__CArray_PEAVCMFCRibbonBaseElement__PEAV1____Z(
-    CMFCRibbonBaseElement* /*pThis*/,
-    CArray<CMFCRibbonBaseElement*, CMFCRibbonBaseElement*>& /*arElements*/)
-{
+extern "C" void MS_ABI impl__GetVisibleElements_CMFCRibbonBaseElement__UEAAXAEAV__CArray_PEAVCMFCRibbonBaseElement__PEAV1____Z(CMFCRibbonBaseElement* pThis,CArray<CMFCRibbonBaseElement*,CMFCRibbonBaseElement*>& arElements) {
+    // Retail 0x11b70.
+    if(!::IsRectEmpty(&openmfc::ribbon::ElementBounds(pThis))) arElements.Add(pThis);
 }
 
 // The ANSI twin's body at RVA 0x10190 (mfc140) is `mov rcx, rax; ret`;
@@ -748,11 +755,20 @@ extern "C" int MS_ABI impl__SetACCData_CMFCRibbonBaseElement__UEAAHPEAVCWnd__AEA
     return 0;
 }
 
-// The ANSI twin's body at RVA 0x101e0 (mfc140) writes popup state at +0x108,
-// +0x154, +0x144 and +0x13c, then invokes virtual callbacks. Those fields and
-// slots are not modeled.
 // Symbol: ?SetDroppedDown@CMFCRibbonBaseElement@@IEAAXPEAVCMFCPopupMenu@@@Z
-extern "C" void MS_ABI impl__SetDroppedDown_CMFCRibbonBaseElement__IEAAXPEAVCMFCPopupMenu___Z(
-    CMFCRibbonBaseElement* /*pThis*/, CMFCPopupMenu* /*pPopupMenu*/)
-{
+extern "C" void MS_ABI impl__SetDroppedDown_CMFCRibbonBaseElement__IEAAXPEAVCMFCPopupMenu___Z(CMFCRibbonBaseElement* pThis,CMFCPopupMenu* pPopupMenu) {
+    // Retail 0x10180.
+    using namespace openmfc::ribbon;
+    if(!pThis) return;
+    auto& popup=IsCompactElement(pThis)?openmfc::ribbon_side::State(pThis).pPopupMenu:Field<CMFCPopupMenu*>(pThis,0x108);
+    popup=pPopupMenu;
+    if(pPopupMenu) Field<void*>(pPopupMenu,0x19b8)=pThis;
+    else if(!IsCompactElement(pThis)) Call<void>(pThis,0x410,-1);
+    BOOL old=ElementBool(pThis,0x154);
+    ElementBool(pThis,0x154)=pPopupMenu!=nullptr;
+    if(!pPopupMenu) ElementBool(pThis,0x144)=ElementBool(pThis,0x13c)=FALSE;
+    if(old!=ElementBool(pThis,0x154)) openmfc::ribbon_side::CallRedraw(pThis);
+    auto* menu=IsCompactElement(pThis)?openmfc::ribbon_side::State(pThis).pParentMenu:Field<CMFCRibbonPanelMenuBar*>(pThis,0xf8);
+    if(menu&&!pPopupMenu&&Field<HWND>(menu,0x40)) impl__m_pActivePopupMenu_CMFCPopupMenu__1PEAV1_EA=impl__FromHandle_CWnd__SAPEAV1_PEAUHWND_____Z(::GetParent(Field<HWND>(menu,0x40)));
+    ElementBool(pThis,0x170)=FALSE;
 }

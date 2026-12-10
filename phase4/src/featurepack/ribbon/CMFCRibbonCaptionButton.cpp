@@ -4,6 +4,7 @@
 #define OPENMFC_APPCORE_IMPL
 
 #include "detail/MfccoreSupport.h"
+#include "detail/RibbonContainerSupport.h"
 
 extern "C" void MS_ABI impl__OnDrawRibbonCaptionButton_CMFCVisualManager__UEAAXPEAVCDC__PEAVCMFCRibbonCaptionButton___Z(
     CMFCVisualManager* pThis, CDC* pDC, CMFCRibbonCaptionButton* pButton);
@@ -15,7 +16,8 @@ CMFCRibbonCaptionButton::~CMFCRibbonCaptionButton() {}
 // default constructor, so faithful construction needs the header layout corrected.
 // Symbol: ?CreateObject@CMFCRibbonCaptionButton@@SAPEAVCObject@@XZ
 extern "C" CObject* MS_ABI impl__CreateObject_CMFCRibbonCaptionButton__SAPEAVCObject__XZ() {
-    return nullptr;
+    // Retail 0xd7be0.
+    void* memory=::operator new(0x278);openmfc::ribbon::ConstructEmbeddedElement(memory,g_retailVft_CMFCRibbonCaptionButton,0x278,true);return static_cast<CObject*>(memory);
 }
 
 // Retail RVA 0xd7db0 (mfc140u) calls USER32!GetSystemMetrics with 0x37 then

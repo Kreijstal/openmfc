@@ -132,6 +132,7 @@ extern "C" int MS_ABI impl__Write_XRibbonBar_CMFCRibbonInfo__UEAAHAEAVXRibbonInf
 extern "C" void* RibbonInfoModelVftable(const char*);
 using namespace openmfc::ribbon_info;
 
+extern void* const g_retailVft_CStringArray[];
 namespace {
 // Local equivalents of the retail base-class vftables that the XBase and
 // XRibbonInfoParser* constructors/destructors install (defined at the end of
@@ -153,8 +154,8 @@ static_assert(sizeof(CMFCToolBarImages) == 0x198,
 static_assert(sizeof(RI_Array) == 0x28, "CArray is 0x28 bytes on x64");
 
 // Retail stores the CArray vtable in vfptr and zeroes the rest; see deviation (1).
-void ri_array_init(RI_Array& a) {
-    new(&a) CArray<void*,void*>;
+template<class T,class Arg=T> void ri_array_init(RI_Array& a) {
+    new(&a) CArray<T,Arg>;
     a.m_pData   = nullptr;
     a.m_nSize   = 0;
     a.m_nMaxSize = 0;
@@ -593,8 +594,8 @@ extern "C" void* MS_ABI impl___0XCategory_CMFCRibbonInfo__QEAA_XZ(void* pThis) {
     ri_str_init(p->m_strKeys);
     impl___0XImage_CMFCRibbonInfo__QEAA_XZ(&p->m_SmallImages);
     impl___0XImage_CMFCRibbonInfo__QEAA_XZ(&p->m_LargeImages);
-    ri_array_init(p->m_arPanels);
-    ri_array_init(p->m_arElements);
+    ri_array_init<RI_XPanel*>(p->m_arPanels);
+    ri_array_init<RI_XElement*>(p->m_arElements);
     return pThis;
 }
 // Symbol: ??0XCategoryMain@CMFCRibbonInfo@@QEAA@XZ
@@ -606,7 +607,7 @@ extern "C" void* MS_ABI impl___0XCategoryMain_CMFCRibbonInfo__QEAA_XZ(void* pThi
     ri_str_init(p->m_strName);
     impl___0XImage_CMFCRibbonInfo__QEAA_XZ(&p->m_SmallImages);
     impl___0XImage_CMFCRibbonInfo__QEAA_XZ(&p->m_LargeImages);
-    ri_array_init(p->m_arElements);
+    ri_array_init<RI_XElement*>(p->m_arElements);
     p->m_bRecentListEnable = 0;
     ri_str_init(p->m_strRecentListLabel);
     p->m_nRecentListWidth = 300;
@@ -621,7 +622,7 @@ extern "C" void* MS_ABI impl___0XContext_CMFCRibbonInfo__QEAA_XZ(void* pThis) {
     impl___0XID_CMFCRibbonInfo__QEAA_XZ(&p->m_ID);
     ri_str_init(p->m_strText);
     p->m_Color = 0;
-    ri_array_init(p->m_arCategories);
+    ri_array_init<RI_XCategory*>(p->m_arCategories);
     return pThis;
 }
 // Symbol: ??0XElement@CMFCRibbonInfo@@IEAA@W4XElementType@1@@Z
@@ -651,7 +652,7 @@ extern "C" void* MS_ABI impl___0XElementButton_CMFCRibbonInfo__IEAA_W4XElementTy
     p->m_bIsDefaultCommand   = 1;
     p->m_nSmallImageIndex    = -1;
     p->m_nLargeImageIndex    = -1;
-    ri_array_init(p->m_arSubItems);
+    ri_array_init<RI_XElement*>(p->m_arSubItems);
     *static_cast<void**>(pThis)=RibbonInfoModelVftable("XElementButton");
     return pThis;
 }
@@ -664,7 +665,7 @@ extern "C" void* MS_ABI impl___0XElementButton_CMFCRibbonInfo__QEAA_XZ(void* pTh
     p->m_bIsAlwaysShowDescription = 0;
     p->m_nSmallImageIndex         = -1;
     p->m_nLargeImageIndex         = -1;
-    ri_array_init(p->m_arSubItems);
+    ri_array_init<RI_XElement*>(p->m_arSubItems);
     *static_cast<void**>(pThis)=RibbonInfoModelVftable("XElementButton");
     return pThis;
 }
@@ -717,7 +718,7 @@ extern "C" void* MS_ABI impl___0XElementButtonGallery_CMFCRibbonInfo__IEAA_W4XEl
     p->m_sizeIcon_cx         = 0;
     p->m_sizeIcon_cy         = 0;
     impl___0XImage_CMFCRibbonInfo__QEAA_XZ(&p->m_Images);
-    ri_array_init(p->m_arGroups);
+    ri_array_init<RI_XGalleryGroup*>(p->m_arGroups);
     *static_cast<void**>(pThis)=RibbonInfoModelVftable("XElementButtonGallery");
     return pThis;
 }
@@ -733,7 +734,7 @@ extern "C" void* MS_ABI impl___0XElementButtonGallery_CMFCRibbonInfo__QEAA_XZ(vo
     p->m_sizeIcon_cx         = 0;
     p->m_sizeIcon_cy         = 0;
     impl___0XImage_CMFCRibbonInfo__QEAA_XZ(&p->m_Images);
-    ri_array_init(p->m_arGroups);
+    ri_array_init<RI_XGalleryGroup*>(p->m_arGroups);
     *static_cast<void**>(pThis)=RibbonInfoModelVftable("XElementButtonGallery");
     return pThis;
 }
@@ -776,7 +777,7 @@ extern "C" void* MS_ABI impl___0XPanel_CMFCRibbonInfo__QEAA_XZ(void* pThis) {
     p->m_bJustifyColumns   = 0;
     p->m_bCenterColumnVert = 0;
     impl___0XElementButtonLaunch_CMFCRibbonInfo__QEAA_XZ(&p->m_btnLaunch);
-    ri_array_init(p->m_arElements);
+    ri_array_init<RI_XElement*>(p->m_arElements);
     return pThis;
 }
 // Symbol: ??0XQAT@CMFCRibbonInfo@@QEAA@XZ
@@ -785,7 +786,7 @@ extern "C" void* MS_ABI impl___0XQAT_CMFCRibbonInfo__QEAA_XZ(void* pThis) {
     RI_XQAT* p = static_cast<RI_XQAT*>(pThis);
     p->m_ElementType = 21;
     p->vfptr = RibbonInfoModelVftable("XQAT");
-    ri_array_init(p->m_arItems);
+    ri_array_init<RI_XQATItem>(p->m_arItems);
     p->m_bOnTop = 1;
     *static_cast<void**>(pThis)=RibbonInfoModelVftable("XQAT");
     return pThis;
@@ -813,11 +814,11 @@ extern "C" void* MS_ABI impl___0XRibbonBar_CMFCRibbonInfo__QEAA_XZ(void* pThis) 
     p->m_MainCategory = nullptr;
     p->m_QAT.m_ElementType = 21;
     p->m_QAT.vfptr = RibbonInfoModelVftable("XQAT");
-    ri_array_init(p->m_QAT.m_arItems);
+    ri_array_init<RI_XQATItem>(p->m_QAT.m_arItems);
     p->m_QAT.m_bOnTop = 1;
     impl___0XElementGroup_CMFCRibbonInfo__QEAA_XZ(&p->m_TabElements);
-    ri_array_init(p->m_arCategories);
-    ri_array_init(p->m_arContexts);
+    ri_array_init<RI_XCategory*>(p->m_arCategories);
+    ri_array_init<RI_XContext*>(p->m_arContexts);
     p->m_btnMain = nullptr;
     *static_cast<void**>(pThis)=RibbonInfoModelVftable("XRibbonBar");
     return pThis;
@@ -1715,7 +1716,7 @@ extern "C" int MS_ABI impl__Write_CMFCRibbonInfo__UEAAHPEAPEAEAEAI_Z(
     RI_XmlParser* pParser = nullptr;
     doc.GetRoot(CString(L"AFX_RIBBON"), &pParser);
     if (pParser == nullptr) return 0;
-    const int bRes = openmfc::ribbon::Slot<decltype(&impl__Write_CMFCRibbonInfo__MEAAHAEAVXRibbonInfoParser_1__Z)>(pThis,0x30)(pThis, pParser);
+    const int bRes = openmfc::ribbon::Slot<decltype(&impl__Write_CMFCRibbonInfo__MEAAHAEAVXRibbonInfoParser_1__Z)>(pThis,0x20)(pThis, pParser);
     delete pParser;
     if (!bRes) return 0;
     UINT size = 0;
@@ -1735,7 +1736,7 @@ extern "C" int MS_ABI impl__Write_CMFCRibbonInfo__UEAAHPEAUIStream___Z(void* pTh
     RI_XmlParser* pParser = nullptr;
     doc.GetRoot(CString(L"AFX_RIBBON"), &pParser);
     if (pParser == nullptr) return 0;
-    const int bRes = openmfc::ribbon::Slot<decltype(&impl__Write_CMFCRibbonInfo__MEAAHAEAVXRibbonInfoParser_1__Z)>(pThis,0x30)(pThis, pParser);
+    const int bRes = openmfc::ribbon::Slot<decltype(&impl__Write_CMFCRibbonInfo__MEAAHAEAVXRibbonInfoParser_1__Z)>(pThis,0x20)(pThis, pParser);
     delete pParser;
     if (!bRes) return 0;
     return doc.SaveStream(pStream);
@@ -1796,7 +1797,8 @@ extern "C" void* MS_ABI impl___0XElementComboBox_CMFCRibbonInfo__IEAA_W4XElement
     p->m_bHasEditBox         = 0;
     p->m_bHasDropDownList    = 1;
     p->m_bResizeDropDownList = 1;
-    ri_array_init(p->m_arItems);
+    ri_array_init<CString,const CString&>(p->m_arItems);
+    p->m_arItems.vfptr=const_cast<void**>(g_retailVft_CStringArray);
     ri_str_init(p->m_strValue);
     p->m_nWidth = 108;
     *static_cast<void**>(pThis)=RibbonInfoModelVftable("XElementComboBox");
@@ -1811,7 +1813,8 @@ extern "C" void* MS_ABI impl___0XElementComboBox_CMFCRibbonInfo__QEAA_XZ(void* p
     p->m_bHasEditBox         = 0;
     p->m_bHasDropDownList    = 1;
     p->m_bResizeDropDownList = 1;
-    ri_array_init(p->m_arItems);
+    ri_array_init<CString,const CString&>(p->m_arItems);
+    p->m_arItems.vfptr=const_cast<void**>(g_retailVft_CStringArray);
     ri_str_init(p->m_strValue);
     p->m_nWidth = 108;
     *static_cast<void**>(pThis)=RibbonInfoModelVftable("XElementComboBox");
@@ -1868,7 +1871,7 @@ extern "C" void* MS_ABI impl___0XElementGroup_CMFCRibbonInfo__QEAA_XZ(void* pThi
     RI_XElementGroup* p = static_cast<RI_XElementGroup*>(pThis);
     impl___0XElement_CMFCRibbonInfo__IEAA_W4XElementType_1__Z(pThis, 16);
     impl___0XImage_CMFCRibbonInfo__QEAA_XZ(&p->m_Images);
-    ri_array_init(p->m_arButtons);
+    ri_array_init<RI_XElement*>(p->m_arButtons);
     *static_cast<void**>(pThis)=RibbonInfoModelVftable("XElementGroup");
     return pThis;
 }
@@ -1927,8 +1930,8 @@ extern "C" void MS_ABI impl___1XCategory_CMFCRibbonInfo__UEAA_XZ(void* pThis) {
     // Retail mfc140u RVA 0xfeff0.
     *static_cast<void**>(pThis)=RibbonInfoModelVftable("XCategory");
     RI_XCategory* p = static_cast<RI_XCategory*>(pThis);
-    ri_delete_pointer_array(p->m_arElements);
     ri_delete_pointer_array(p->m_arPanels);
+    ri_delete_pointer_array(p->m_arElements);
 
     impl___1XImage_CMFCRibbonInfo__QEAA_XZ(&p->m_LargeImages);
     impl___1XImage_CMFCRibbonInfo__QEAA_XZ(&p->m_SmallImages);
@@ -2231,11 +2234,11 @@ extern "C" void MS_ABI impl___1XRibbonBar_CMFCRibbonInfo__UEAA_XZ(void* pThis) {
     // Retail mfc140u RVA 0xff720.
     *static_cast<void**>(pThis)=RibbonInfoModelVftable("XRibbonBar");
     RI_XRibbonBar* p = static_cast<RI_XRibbonBar*>(pThis);
-    ri_delete_pointer_array(p->m_arContexts);
-    ri_delete_pointer_array(p->m_arCategories);
     if(p->m_btnMain) { using D=void*(*)(void*,unsigned);reinterpret_cast<D>((*static_cast<void***>(p->m_btnMain))[0])(p->m_btnMain,1);p->m_btnMain=nullptr; }
     if(p->m_MainCategory) { using D=void*(*)(void*,unsigned);reinterpret_cast<D>((*static_cast<void***>(p->m_MainCategory))[0])(p->m_MainCategory,1);p->m_MainCategory=nullptr; }
 
+    ri_delete_pointer_array(p->m_arCategories);
+    ri_delete_pointer_array(p->m_arContexts);
     impl___1XElementGroup_CMFCRibbonInfo__UEAA_XZ(&p->m_TabElements);
     impl___1XQAT_CMFCRibbonInfo__UEAA_XZ(&p->m_QAT);
     impl___1XImage_CMFCRibbonInfo__QEAA_XZ(&p->m_Images);

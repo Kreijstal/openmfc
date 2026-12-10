@@ -1,5 +1,6 @@
 #include "RibbonContainerSupport.h"
 #include <cstring>
+#include "RibbonElementSideState.h"
 extern void* const g_retailVft_CMFCRibbonBaseElement[];
 extern void* const g_retailVft_CMFCRibbonButton[];
 extern "C" void impl__ClosePopupMenu_CMFCRibbonBaseElement__UEAAXXZ(CMFCRibbonBaseElement*);
@@ -8,7 +9,87 @@ extern void* const g_retailVft_CToolTipCtrl[];
 extern "C" void* impl___0CMFCBaseAccessibleObject__QEAA_XZ(void*);
 extern "C" void impl___1CMFCBaseAccessibleObject__UEAA_XZ(void*);
 
+extern "C" void impl__SetDroppedDown_CMFCRibbonBaseElement__IEAAXPEAVCMFCPopupMenu___Z(CMFCRibbonBaseElement*,CMFCPopupMenu*);
+extern "C" CSize* impl__GetRegularSize_CMFCRibbonButton__UEAA_AVCSize__PEAVCDC___Z(const CMFCRibbonButton*,CSize*,CDC*);
+extern "C" CSize* impl__GetCompactSize_CMFCRibbonButton__UEAA_AVCSize__PEAVCDC___Z(const CMFCRibbonButton*,CSize*,CDC*);
+extern "C" CSize* impl__GetIntermediateSize_CMFCRibbonButton__UEAA_AVCSize__PEAVCDC___Z(const CMFCRibbonButton*,CSize*,CDC*);
+extern "C" long long* impl__GetRegularSize_CMFCRibbonButtonsGroup__UEAA_AVCSize__PEAVCDC___Z(void*,long long*,void*);
+extern "C" void impl__OnCalcTextSize_CMFCRibbonButton__UEAAXPEAVCDC___Z(CMFCRibbonButton*,CDC*);
 namespace openmfc::ribbon {
+bool IsCompactElement(const void* p) { return ribbon_side::IsOwnObject(p); }
+RECT& ElementBounds(void* p) { return IsCompactElement(p)?ribbon_side::State(p).rect:Field<RECT>(p,0xc8); }
+BOOL& ElementBool(void* p,size_t offset) {
+ if(!IsCompactElement(p)) return Field<BOOL>(p,offset);
+ auto& s=ribbon_side::State(p);
+ switch(offset) {
+ case 0x124: return s.bTextAlwaysOnRight;
+ case 0x128: return s.bDontNotify;
+ case 0x12c: return s.bCompactMode;
+ case 0x130: return s.bIntermediateMode;
+ case 0x134: return s.bFloatyMode;
+ case 0x138: return s.bQuickAccessMode;
+ case 0x13c: return s.bIsHighlighted;
+ case 0x140: return s.bIsFocused;
+ case 0x144: return s.bIsPressed;
+ case 0x148: return s.bIsDisabled;
+ case 0x14c: return s.bIsChecked;
+ case 0x150: return s.bIsRadio;
+ case 0x154: return s.bIsDroppedDown;
+ case 0x158: return s.bShowGroupBorder;
+ case 0x15c: return s.bIsVisible;
+ case 0x160: return s.bIsDefaultMenuLook;
+ case 0x164: return s.bIsAlwaysLarge;
+ case 0x168: return s.bDrawDefaultIcon;
+ case 0x16c: return s.bIsOnPaletteTop;
+ case 0x170: return s.bOnBeforeShowItemMenuIsSent;
+ case 0x174: return s.bEnableUpdateTooltipInfo;
+ case 0x178: return s.bEnableTooltipInfoShortcut;
+ case 0x17c: return s.bIsTabElement;
+ default: AfxThrowInvalidArgException(); }
+}
+int& ElementRow(void* element) { return IsCompactElement(element)?ribbon_side::State(element).row:Field<int>(element,0x11c); }
+BOOL ElementTest(void* element,size_t slot) {
+ if(!IsCompactElement(element)) return Call<BOOL>(element,slot);
+ switch(slot) {
+ case 0x1b0:return ElementBool(element,0x13c);
+ case 0x1b8:return ElementBool(element,0x140);
+ case 0x1c0:return ElementBool(element,0x144);
+ case 0x1c8:return ElementBool(element,0x148);
+ case 0x240:return ribbon_side::IsKindOf(element,"CMFCRibbonSeparator");
+ case 0x248:return !ElementBool(element,0x148)&&!ribbon_side::IsKindOf(element,"CMFCRibbonSeparator");
+ case 0x218:return ribbon_side::IsKindOf(element,"CMFCRibbonButton")&&static_cast<CMFCRibbonButton*>(element)->IsLargeImage();
+ case 0x220:case 0x228:return ribbon_side::IsKindOf(element,"CMFCRibbonButton");
+ case 0x320:case 0x338:return TRUE;
+ default:return FALSE;
+ }
+}
+void ElementCalcText(void* element,CDC* dc) {
+ if(!IsCompactElement(element)) Call<void>(element,0x310,dc);
+ else if(ribbon_side::IsKindOf(element,"CMFCRibbonButton")) impl__OnCalcTextSize_CMFCRibbonButton__UEAAXPEAVCDC___Z(static_cast<CMFCRibbonButton*>(element),dc);
+}
+CSize ElementSize(void* element,CDC* dc,size_t slot) {
+ CSize size(0,0);
+ if(!IsCompactElement(element)) { Call<void*>(element,slot,&size,dc);return size; }
+ if(ribbon_side::IsKindOf(element,"CMFCRibbonSeparator")) return CSize(4,4);
+ if(ribbon_side::IsKindOf(element,"CMFCRibbonButtonsGroup")) { impl__GetRegularSize_CMFCRibbonButtonsGroup__UEAA_AVCSize__PEAVCDC___Z(element,reinterpret_cast<long long*>(&size),dc);return size; }
+ if(ribbon_side::IsKindOf(element,"CMFCRibbonButton")) {
+  if(slot==0x1f8) slot=ElementBool(element,0x130)?0x210:ElementBool(element,0x12c)?0x208:0x200;
+  auto* button=static_cast<CMFCRibbonButton*>(element);
+  if(slot==0x208) impl__GetCompactSize_CMFCRibbonButton__UEAA_AVCSize__PEAVCDC___Z(button,&size,dc);
+  else if(slot==0x210) impl__GetIntermediateSize_CMFCRibbonButton__UEAA_AVCSize__PEAVCDC___Z(button,&size,dc);
+  else impl__GetRegularSize_CMFCRibbonButton__UEAA_AVCSize__PEAVCDC___Z(button,&size,dc);
+ }
+ return size;
+}
+void ElementMode(void* element,BOOL row) {
+ if(!IsCompactElement(element)) { Call<void>(element,0x230,row);return; }
+ ElementBool(element,0x12c)=ElementBool(element,0x130)=FALSE;
+ auto& state=ribbon_side::State(element);
+ if(state.pParentGroup||row) {
+  if(ElementTest(element,0x228)) ElementBool(element,0x12c)=TRUE;
+  else if(ElementTest(element,0x220)) ElementBool(element,0x130)=TRUE;
+ } else if(!ElementTest(element,0x218)) ElementBool(element,0x130)=ElementTest(element,0x220);
+}
 void ConstructEmbeddedElement(void* memory,void* const* table,size_t size,bool button) {
     // Retail base element 0xfb30; button defaults also verified
     // by the CRibbonCategoryScroll constructor at 0xecd40.
@@ -65,6 +146,9 @@ void ConstructGroup(void* memory,void* const* table) {
     }
 }
 void DestroyGroup(void* memory) {
+    // Retail TabsGroup 0xebb20 owns the array, but borrows the category tabs.
+    if(*static_cast<void* const**>(memory)==g_retailVft_CMFCRibbonTabsGroup)
+        Field<ElementArray>(memory,0x180).RemoveAll();
     if(*static_cast<void* const**>(memory)==g_retailVft_CMFCRibbonQuickAccessToolBar) {
         Field<CArray<int,int>>(memory,0x698).~CArray();
         Field<CArray<UINT,UINT>>(memory,0x670).~CArray();
@@ -131,9 +215,60 @@ namespace openmfc::ribbon {
 namespace {
 CRuntimeClass* MapRuntimeClass(const void*) { return CObject::GetThisClass(); }
 void MapNoop() {}
-void* MapDeletingDestructor(void* memory,unsigned flags) { DestroyScalarMap(memory);if(flags&1) ::operator delete(memory);return memory; }
+extern "C" void impl__WriteCount_CArchive__QEAAX_K_Z(CArchive*,ULONGLONG);
+extern "C" ULONGLONG impl__ReadCount_CArchive__QEAA_KXZ(CArchive*);
+extern "C" UINT impl__Read_CArchive__QEAAIPEAXI_Z(CArchive*,void*,UINT);
+extern "C" void impl__Write_CArchive__QEAAXPEBXI_Z(CArchive*,const void*,UINT);
+void MapSerialize(void* map,CArchive& ar) {
+ // Retail 0x235a0 uses SerializeElements<int> for both key and value.
+ if(!(Field<WORD>(&ar,0x20)&1)) {
+  impl__WriteCount_CArchive__QEAAX_K_Z(&ar,Field<INT_PTR>(map,0x18));
+  auto** buckets=Field<void**>(map,8);
+  if(buckets) for(UINT i=0;i<Field<UINT>(map,0x10);++i)
+   for(void* node=buckets[i];node;node=Field<void*>(node,8)) {
+    impl__Write_CArchive__QEAAXPEBXI_Z(&ar,node,4);
+    impl__Write_CArchive__QEAAXPEBXI_Z(&ar,static_cast<char*>(node)+4,4);
+   }
+ } else {
+  auto count=impl__ReadCount_CArchive__QEAA_KXZ(&ar);
+  while(count--) { int key,value;
+   if(impl__Read_CArchive__QEAAIPEAXI_Z(&ar,&key,4)!=4||impl__Read_CArchive__QEAAIPEAXI_Z(&ar,&value,4)!=4)
+    AfxThrowArchiveException(CArchiveException::endOfFile);
+   ScalarMapSet(map,key,value);
+  }
+ }
+}
+void* MapDeletingDestructor(void* memory,unsigned flags) { DestroyScalarMap(memory);if((flags&1)&&!(flags&4)) ::operator delete(memory);return memory; }
 void* const scalarMapVft[]={reinterpret_cast<void*>(&MapRuntimeClass),reinterpret_cast<void*>(&MapDeletingDestructor),
-    reinterpret_cast<void*>(&MapNoop),reinterpret_cast<void*>(&MapNoop),reinterpret_cast<void*>(&MapNoop)};
+    reinterpret_cast<void*>(&MapSerialize),reinterpret_cast<void*>(&MapNoop),reinterpret_cast<void*>(&MapNoop)};
+}
+bool ScalarMapLookup(const void* map,int key,int& value) {
+ auto* buckets=Field<void**>(map,8);if(!buckets) return false;
+ int quotient=key/127773,remainder=key%127773;unsigned mixed=unsigned(remainder)*16807u-unsigned(quotient)*2836u;
+ if(int(mixed)<0) mixed+=0x7fffffffu;UINT hash=mixed%Field<UINT>(map,0x10);
+ for(void* node=buckets[hash];node;node=Field<void*>(node,8)) if(Field<UINT>(node,0x10)==mixed&&Field<int>(node,0)==key) {value=Field<int>(node,4);return true;}return false;
+}
+void ScalarMapSet(void* map,int key,int value) {
+ // Retail 0x2346c / 0x236e0, CMap<int,int,int,int>.
+ UINT bucketsCount=Field<UINT>(map,0x10);
+ auto*& buckets=Field<void**>(map,8);
+ if(!buckets) { buckets=static_cast<void**>(std::calloc(bucketsCount,sizeof(void*)));if(!buckets) AfxThrowMemoryException(); }
+ int quotient=key/127773,remainder=key%127773;
+ unsigned mixed=unsigned(remainder)*16807u-unsigned(quotient)*2836u;
+ if(int(mixed)<0) mixed+=0x7fffffffu;
+ UINT hash=mixed%bucketsCount;
+ for(void* node=buckets[hash];node;node=Field<void*>(node,8))
+  if(Field<UINT>(node,0x10)==mixed&&Field<int>(node,0)==key) { Field<int>(node,4)=value;return; }
+ auto*& freeList=Field<void*>(map,0x20);
+ if(!freeList) {
+  auto count=Field<INT_PTR>(map,0x30);
+  void* block=std::malloc(8+size_t(count)*0x18);if(!block) AfxThrowMemoryException();
+  Field<void*>(block,0)=Field<void*>(map,0x28);Field<void*>(map,0x28)=block;
+  for(INT_PTR i=count;i-->0;) { void* node=static_cast<char*>(block)+8+i*0x18;Field<void*>(node,8)=freeList;freeList=node; }
+ }
+ void* node=freeList;freeList=Field<void*>(node,8);std::memset(node,0,0x18);
+ Field<int>(node,0)=key;Field<int>(node,4)=value;Field<UINT>(node,0x10)=mixed;
+ Field<void*>(node,8)=buckets[hash];buckets[hash]=node;++Field<INT_PTR>(map,0x18);
 }
 void ConstructScalarMap(void* memory) {
     // Retail scalar CMap constructor: panel 0x115e10 and popup bar 0xbbfe3.
@@ -214,6 +349,14 @@ void ConstructPopupMembers(void* memory) {
     Field<int>(memory,0x19b0)=2;
 }
 void DestroyPopupMembers(void* memory) {
+    // Retail CMFCPopupMenu destructor 0xb5210: detach before member destruction.
+    if(auto* element=Field<CMFCRibbonBaseElement*>(memory,0x19b8))
+        impl__SetDroppedDown_CMFCRibbonBaseElement__IEAAXPEAVCMFCPopupMenu___Z(element,nullptr);
+    Field<void*>(memory,0x19b8)=nullptr;
+    if(Field<BOOL>(memory,0x1660)&&Field<HMENU>(memory,0x1658)) ::DestroyMenu(Field<HMENU>(memory,0x1658));
+    Field<HMENU>(memory,0x1658)=nullptr;Field<BOOL>(memory,0x1660)=FALSE;
+    if(HWND hwnd=Field<HWND>(memory,0x19c0);hwnd&&::IsWindow(hwnd)) ::SendMessageW(hwnd,WM_CLOSE,0,0);
+    Field<HWND>(memory,0x19c0)=nullptr;
     impl___1CToolTipCtrl__UEAA_XZ(static_cast<char*>(memory)+0x1858);
     for(size_t offset:{size_t(0x1828),size_t(0x1818),size_t(0x17e8),size_t(0x17d8),size_t(0x17c8)}) Field<CBitmap>(memory,offset).CBitmap::~CBitmap();
     impl___1CWnd__UEAA_XZ(&Field<CWnd>(memory,0x16e0));
@@ -231,9 +374,13 @@ extern "C" void RibbonDestroyStringArray(void* memory) {
 }
 
 extern "C" bool OpenMfcRibbonIsNativeElementTable(const void* table) {
-    return table==g_retailVft_CMFCRibbonBaseElement||table==g_retailVft_CMFCRibbonButton||
+    return table==g_retailVft_CMFCRibbonSeparator||table==g_retailVft_CMFCRibbonBaseElement||table==g_retailVft_CMFCRibbonButton||
         table==g_retailVft_CMFCRibbonLaunchButton||table==g_retailVft_CMFCRibbonDefaultPanelButton||
         table==g_retailVft_CMFCRibbonTab||table==g_retailVft_CMFCRibbonCaptionButton||
         table==g_retailVft_CMFCRibbonButtonsGroup||table==g_retailVft_CMFCRibbonQuickAccessToolBar||
         table==g_retailVft_CMFCRibbonTabsGroup||table==g_retailVft_CRibbonCategoryScroll;
+}
+
+extern "C" void RibbonSerializeStringArray(void* memory,CArchive& archive) {
+    static_cast<CArray<CString,const CString&>*>(memory)->CArray<CString,const CString&>::Serialize(archive);
 }

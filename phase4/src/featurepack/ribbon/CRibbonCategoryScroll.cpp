@@ -3,6 +3,8 @@
 
 #include "detail/CRibbonCategoryScrollSupport.h"
 #include "detail/RibbonContainerSupport.h"
+extern "C" void impl__CopyFrom_CMFCRibbonButton__MEAAXAEBVCMFCRibbonBaseElement___Z(CMFCRibbonButton*,const CMFCRibbonBaseElement&);
+
 
 #include "openmfc/afxmfc.h"
 
@@ -42,6 +44,8 @@ impl___0CRibbonCategoryScroll__AEAA_XZ(void* pThis) {
 extern "C" void MS_ABI
 impl__CopyFrom_CRibbonCategoryScroll__EEAAXAEBVCMFCRibbonBaseElement___Z(
         void* pThis, const void* src) {
+    // Retail 0xecd70 copies the complete button before its direction flag.
+    impl__CopyFrom_CMFCRibbonButton__MEAAXAEBVCMFCRibbonBaseElement___Z(static_cast<CMFCRibbonButton*>(pThis),*static_cast<const CMFCRibbonBaseElement*>(src));
     S_Cribboncategoryscroll* self = (S_Cribboncategoryscroll*)pThis;
     if (src) {
         const S_Cribboncategoryscroll* other = (const S_Cribboncategoryscroll*)src;

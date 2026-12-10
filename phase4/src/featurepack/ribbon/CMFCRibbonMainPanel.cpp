@@ -108,7 +108,8 @@ extern "C" CRect* MS_ABI impl__GetCommandsFrame_CMFCRibbonMainPanel__QEBA_AVCRec
     auto* panel=static_cast<CMFCRibbonMainPanel*>(pThis);
     *result=panel->m_rectMenuElements;
     if(panel->m_pElemOnRight) {
-        auto rect=openmfc::ribbon_side::State(panel->m_pElemOnRight).rect;
+        auto* right=panel->m_pElemOnRight;
+        auto rect=openmfc::ribbon_side::IsOwnObject(right)?openmfc::ribbon_side::State(right).rect:openmfc::ribbon::Field<RECT>(right,0xc8);
         if(!::IsRectEmpty(&rect)) result->right=rect.right;
     }
     return result;

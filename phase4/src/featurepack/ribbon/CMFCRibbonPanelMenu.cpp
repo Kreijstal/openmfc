@@ -3,6 +3,8 @@
 
 #include "detail/ManualSmallStubImplementationsSupport.h"
 #include "detail/RibbonContainerSupport.h"
+extern "C" int impl__GetBorderSize_CMFCRibbonPanelMenu__MEBAHXZ(const void*);
+extern "C" CSize* impl__GetPaltteMinSize_CMFCRibbonPanel__IEBA_AVCSize__XZ(const CMFCRibbonPanel*,CSize*);
 
 #include <cstddef>
 #include <cstdint>
@@ -67,9 +69,26 @@ extern "C" void* MS_ABI impl___0CMFCRibbonPanelMenu__QEAA_PEAVCMFCRibbonCategory
 // Symbol: ??0CMFCRibbonPanelMenu@@QEAA@PEAVCMFCRibbonGallery@@@Z
 extern "C" void* MS_ABI impl___0CMFCRibbonPanelMenu__QEAA_PEAVCMFCRibbonGallery___Z(
     void* pThis, void* pGallery) {
+    // Retail 0x121060.
+    using namespace openmfc::ribbon;
     ConstructMenuBase(pThis);
-    impl___0CMFCRibbonPanelMenuBar__QEAA_PEAVCMFCRibbonGallery___Z(
-        &static_cast<CMFCRibbonPanelMenu*>(pThis)->m_wndRibbonBar,static_cast<CMFCRibbonGallery*>(pGallery));
+    auto* menu=static_cast<CMFCRibbonPanelMenu*>(pThis);
+    impl___0CMFCRibbonPanelMenuBar__QEAA_PEAVCMFCRibbonGallery___Z(&menu->m_wndRibbonBar,static_cast<CMFCRibbonGallery*>(pGallery));
+    Field<BOOL>(pThis,0x16a4)=TRUE;
+    if(pGallery&&Field<BOOL>(pGallery,0x4d8)) {
+        CSize minimum;impl__GetPaltteMinSize_CMFCRibbonPanel__IEBA_AVCSize__XZ(menu->m_wndRibbonBar.m_pPanel,&minimum);
+        if(minimum.cx>0&&minimum.cy>0) {
+            int packed=impl__GetBorderSize_CMFCRibbonPanelMenu__MEBAHXZ(pThis);
+            minimum.cx+=2*short(packed);minimum.cy+=2*short(unsigned(packed)>>16);
+            if(Field<BOOL>(pGallery,0x4dc)) {
+                Field<BOOL>(pThis,0x1984)=minimum.cy>0;Field<int>(pThis,0x1988)=0;Field<int>(pThis,0x198c)=minimum.cy;
+            } else {
+                Field<BOOL>(pThis,0x1984)=minimum.cx||minimum.cy;
+                if(Field<BOOL>(pThis,0x1984)) minimum.cy+=minimum.cx>0?12:9;
+                Field<CSize>(pThis,0x1988)=minimum;
+            }
+        }
+    }
     return pThis;
 }
 // Symbol: ??0CMFCRibbonPanelMenu@@QEAA@PEAVCMFCRibbonPanel@@@Z
@@ -298,7 +317,7 @@ extern "C" void MS_ABI impl__OnLButtonDown_CMFCRibbonPanelMenu__IEAAXIVCPoint___
     if (!pThis) return;
     impl__OnLButtonDown_CMFCPopupMenu__IEAAXIVCPoint___Z(pThis, nFlags, point);
     auto* layout = static_cast<CMFCRibbonPanelMenu*>(pThis);
-    if (layout->m_wndRibbonBar.m_pPanel == nullptr || !PanelIsMainPanel(layout->m_wndRibbonBar.m_pPanel)) return;
+    if (layout->m_wndRibbonBar.m_pPanel == nullptr || !openmfc::ribbon::Call<BOOL>(layout->m_wndRibbonBar.m_pPanel,0x178)) return;
     POINT pt;
     std::memcpy(&pt, &point, sizeof pt);
     HWND hWnd = *reinterpret_cast<HWND*>(static_cast<char*>(pThis) + kOffMenuHWnd);
@@ -306,8 +325,7 @@ extern "C" void MS_ABI impl__OnLButtonDown_CMFCRibbonPanelMenu__IEAAXIVCPoint___
     ::ScreenToClient(hWnd, &pt);
     long long packed = 0;
     std::memcpy(&packed, &pt, sizeof pt);
-    impl__MouseButtonDown_CMFCRibbonMainPanel__MEAAPEAVCMFCRibbonBaseElement__VCPoint___Z(
-        layout->m_wndRibbonBar.m_pPanel, packed);
+    openmfc::ribbon::Call<CMFCRibbonBaseElement*>(layout->m_wndRibbonBar.m_pPanel,0x240,packed);
 }
 
 // Retail RVA 0x1212d0 (mfc140u), transcribed:

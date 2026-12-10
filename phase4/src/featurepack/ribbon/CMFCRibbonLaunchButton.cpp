@@ -2,6 +2,7 @@
 // Sources: manual_small_stub_implementations.cpp
 
 #include "detail/ManualSmallStubImplementationsSupport.h"
+#include "detail/RibbonContainerSupport.h"
 
 #include <cstddef>
 #include <cstdint>
@@ -52,7 +53,8 @@ extern "C" int MS_ABI impl__SetACCData_CMFCRibbonButton__UEAAHPEAVCWnd__AEAVCAcc
 
 // Symbol: ??0CMFCRibbonLaunchButton@@QEAA@XZ
 extern "C" void* MS_ABI impl___0CMFCRibbonLaunchButton__QEAA_XZ(void* pThis) {
-    return pThis;
+    // Retail 0x115420.
+    openmfc::ribbon::ConstructEmbeddedElement(pThis,g_retailVft_CMFCRibbonLaunchButton,0x278,true);return pThis;
 }
 // Retail mfc140u RVA 0x1153e0 allocates 0x278 bytes and invokes the constructor
 // at RVA 0x115420. The existing constructor thunk in this file only returns
@@ -60,7 +62,8 @@ extern "C" void* MS_ABI impl___0CMFCRibbonLaunchButton__QEAA_XZ(void* pThis) {
 // Returning that allocation would therefore produce an invalid MFC object.
 // Symbol: ?CreateObject@CMFCRibbonLaunchButton@@SAPEAVCObject@@XZ
 extern "C" void* MS_ABI impl__CreateObject_CMFCRibbonLaunchButton__SAPEAVCObject__XZ() {
-    return nullptr;
+    // Retail 0x1153e0.
+    return impl___0CMFCRibbonLaunchButton__QEAA_XZ(::operator new(0x278));
 }
 
 // Retail mfc140u RVA 0x115520 uses m_pParentPanel at +0x270. With a panel it

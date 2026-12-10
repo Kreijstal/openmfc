@@ -9,6 +9,7 @@ template<class T> T& F(void* p,ptrdiff_t offset) { return *reinterpret_cast<T*>(
 template<class R,class... A> R V(void* p,size_t offset,A... args) { return reinterpret_cast<R(*)(void*,A...)>((*static_cast<void***>(p))[offset/8])(p,args...); }
 }
 extern "C" void RibbonDestroyStringArray(void*);
+extern "C" void RibbonSerializeStringArray(void*,void*);
 extern "C" void RibbonDestroyElement(void*,int);
 extern "C" void RibbonAppendElement(void*,void*);
 extern "C" void* RibbonDefaultTip(void*,void*);
@@ -413,7 +414,7 @@ extern "C" void impl__get_accValue_CBasePane__UEAAJUtagVARIANT__PEAPEA_W_Z();
 extern "C" void impl__put_accName_CWnd__UEAAJUtagVARIANT__PEA_W_Z();
 extern "C" void impl__put_accValue_CWnd__UEAAJUtagVARIANT__PEA_W_Z();
 extern "C" void MS_ABI impl___1CMFCPopupMenuBar__UEAA_XZ(void*);
-static void* MS_ABI CMFCPopupMenuBar_DeletingDtor(void* p, unsigned int flags) { impl___1CMFCPopupMenuBar__UEAA_XZ(p); if (flags & 1) ::operator delete(p); return p; }
+static void* MS_ABI CMFCPopupMenuBar_DeletingDtor(void* p, unsigned int flags) { impl___1CMFCPopupMenuBar__UEAA_XZ(p); if ((flags & 1) && !(flags & 4)) ::operator delete(p); return p; }
 extern void* const g_retailVft_CMFCPopupMenuBar[278] = {
     (void*)&impl__GetRuntimeClass_CMFCPopupMenuBar__UEBAPEAUCRuntimeClass__XZ,   // 0 +0x0 0x24500
     (void*)&CMFCPopupMenuBar_DeletingDtor,   // 1 +0x8 CMFCPopupMenuBar::~CMFCPopupMenuBar() [vector deleting]
@@ -889,7 +890,7 @@ extern "C" void impl__get_accValue_CBasePane__UEAAJUtagVARIANT__PEAPEA_W_Z();
 extern "C" void impl__put_accName_CWnd__UEAAJUtagVARIANT__PEA_W_Z();
 extern "C" void impl__put_accValue_CWnd__UEAAJUtagVARIANT__PEA_W_Z();
 extern "C" void MS_ABI impl___1CMFCRibbonBar__UEAA_XZ(void*);
-static void* MS_ABI CMFCRibbonBar_DeletingDtor(void* p, unsigned int flags) { impl___1CMFCRibbonBar__UEAA_XZ(p); if (flags & 1) ::operator delete(p); return p; }
+static void* MS_ABI CMFCRibbonBar_DeletingDtor(void* p, unsigned int flags) { impl___1CMFCRibbonBar__UEAA_XZ(p); if ((flags & 1) && !(flags & 4)) ::operator delete(p); return p; }
 extern void* const g_retailVft_CMFCRibbonBar[220] = {
     (void*)&impl__GetRuntimeClass_CMFCRibbonBar__UEBAPEAUCRuntimeClass__XZ,   // 0 +0x0 0xd93c0
     (void*)&CMFCRibbonBar_DeletingDtor,   // 1 +0x8 CMFCRibbonBar::~CMFCRibbonBar() [vector deleting]
@@ -1243,7 +1244,7 @@ extern "C" void impl__get_accValue_CMFCBaseAccessibleObject__UEAAJUtagVARIANT__P
 extern "C" void impl__put_accName_CMFCBaseAccessibleObject__UEAAJUtagVARIANT__PEA_W_Z();
 extern "C" void impl__put_accValue_CMFCBaseAccessibleObject__UEAAJUtagVARIANT__PEA_W_Z();
 extern "C" void MS_ABI impl___1CMFCRibbonBaseElement__UEAA_XZ(void*);
-static void* MS_ABI CMFCRibbonBaseElement_DeletingDtor(void* p, unsigned int flags) { RibbonDestroyElement(p,0); if (flags & 1) ::operator delete(p); return p; }
+static void* MS_ABI CMFCRibbonBaseElement_DeletingDtor(void* p, unsigned int flags) { RibbonDestroyElement(p,0); if ((flags & 1) && !(flags & 4)) ::operator delete(p); return p; }
 extern void* const g_retailVft_CMFCRibbonBaseElement[149] = {
     (void*)&impl__GetRuntimeClass_CMFCRibbonBaseElement__UEBAPEAUCRuntimeClass__XZ,   // 0 +0x0 0xf690
     (void*)&CMFCRibbonBaseElement_DeletingDtor,   // 1 +0x8 CMFCRibbonBaseElement::~CMFCRibbonBaseElement() [vector deleting]
@@ -1534,7 +1535,7 @@ extern "C" void impl__get_accValue_CMFCBaseAccessibleObject__UEAAJUtagVARIANT__P
 extern "C" void impl__put_accName_CMFCBaseAccessibleObject__UEAAJUtagVARIANT__PEA_W_Z();
 extern "C" void impl__put_accValue_CMFCBaseAccessibleObject__UEAAJUtagVARIANT__PEA_W_Z();
 extern "C" void MS_ABI impl___1CMFCRibbonButton__UEAA_XZ(void*);
-static void* MS_ABI CMFCRibbonButton_DeletingDtor(void* p, unsigned int flags) { RibbonDestroyElement(p,1); if (flags & 1) ::operator delete(p); return p; }
+static void* MS_ABI CMFCRibbonButton_DeletingDtor(void* p, unsigned int flags) { RibbonDestroyElement(p,1); if ((flags & 1) && !(flags & 4)) ::operator delete(p); return p; }
 extern void* const g_retailVft_CMFCRibbonButton[162] = {
     (void*)&impl__GetRuntimeClass_CMFCRibbonButton__UEBAPEAUCRuntimeClass__XZ,   // 0 +0x0 0xd7c10
     (void*)&CMFCRibbonButton_DeletingDtor,   // 1 +0x8 CMFCRibbonButton::~CMFCRibbonButton() [vector deleting]
@@ -1837,7 +1838,7 @@ extern "C" void impl__get_accValue_CMFCBaseAccessibleObject__UEAAJUtagVARIANT__P
 extern "C" void impl__put_accName_CMFCBaseAccessibleObject__UEAAJUtagVARIANT__PEA_W_Z();
 extern "C" void impl__put_accValue_CMFCBaseAccessibleObject__UEAAJUtagVARIANT__PEA_W_Z();
 extern "C" void MS_ABI impl___1CMFCRibbonButtonsGroup__UEAA_XZ(void*);
-static void* MS_ABI CMFCRibbonButtonsGroup_DeletingDtor(void* p, unsigned int flags) { impl___1CMFCRibbonButtonsGroup__UEAA_XZ(p); if (flags & 1) ::operator delete(p); return p; }
+static void* MS_ABI CMFCRibbonButtonsGroup_DeletingDtor(void* p, unsigned int flags) { impl___1CMFCRibbonButtonsGroup__UEAA_XZ(p); if ((flags & 1) && !(flags & 4)) ::operator delete(p); return p; }
 extern void* const g_retailVft_CMFCRibbonButtonsGroup[151] = {
     (void*)&impl__GetRuntimeClass_CMFCRibbonButtonsGroup__UEBAPEAUCRuntimeClass__XZ,   // 0 +0x0 0xe9f20
     (void*)&CMFCRibbonButtonsGroup_DeletingDtor,   // 1 +0x8 CMFCRibbonButtonsGroup::~CMFCRibbonButtonsGroup() [vector deleting]
@@ -2131,7 +2132,7 @@ extern "C" void impl__get_accValue_CMFCBaseAccessibleObject__UEAAJUtagVARIANT__P
 extern "C" void impl__put_accName_CMFCBaseAccessibleObject__UEAAJUtagVARIANT__PEA_W_Z();
 extern "C" void impl__put_accValue_CMFCBaseAccessibleObject__UEAAJUtagVARIANT__PEA_W_Z();
 extern "C" void MS_ABI impl___1CMFCRibbonCaptionButton__UEAA_XZ(void*);
-static void* MS_ABI CMFCRibbonCaptionButton_DeletingDtor(void* p, unsigned int flags) { RibbonDestroyElement(p,1); if (flags & 1) ::operator delete(p); return p; }
+static void* MS_ABI CMFCRibbonCaptionButton_DeletingDtor(void* p, unsigned int flags) { RibbonDestroyElement(p,1); if ((flags & 1) && !(flags & 4)) ::operator delete(p); return p; }
 extern void* const g_retailVft_CMFCRibbonCaptionButton[162] = {
     (void*)&impl__GetRuntimeClass_CMFCRibbonCaptionButton__UEBAPEAUCRuntimeClass__XZ,   // 0 +0x0 0xd7c20
     (void*)&CMFCRibbonCaptionButton_DeletingDtor,   // 1 +0x8 CMFCRibbonCaptionButton::~CMFCRibbonCaptionButton() [vector deleting]
@@ -2358,7 +2359,7 @@ extern "C" void impl__get_accValue_CMFCBaseAccessibleObject__UEAAJUtagVARIANT__P
 extern "C" void impl__put_accName_CMFCBaseAccessibleObject__UEAAJUtagVARIANT__PEA_W_Z();
 extern "C" void impl__put_accValue_CMFCBaseAccessibleObject__UEAAJUtagVARIANT__PEA_W_Z();
 extern "C" void MS_ABI impl___1CMFCRibbonCategory__UEAA_XZ(void*);
-static void* MS_ABI CMFCRibbonCategory_DeletingDtor(void* p, unsigned int flags) { impl___1CMFCRibbonCategory__UEAA_XZ(p); if (flags & 1) ::operator delete(p); return p; }
+static void* MS_ABI CMFCRibbonCategory_DeletingDtor(void* p, unsigned int flags) { impl___1CMFCRibbonCategory__UEAA_XZ(p); if ((flags & 1) && !(flags & 4)) ::operator delete(p); return p; }
 extern void* const g_retailVft_CMFCRibbonCategory[61] = {
     (void*)&impl__GetRuntimeClass_CMFCRibbonCategory__UEBAPEAUCRuntimeClass__XZ,   // 0 +0x0 0xecf10
     (void*)&CMFCRibbonCategory_DeletingDtor,   // 1 +0x8 CMFCRibbonCategory::~CMFCRibbonCategory() [vector deleting]
@@ -2557,7 +2558,7 @@ extern "C" void impl__get_accValue_CMFCBaseAccessibleObject__UEAAJUtagVARIANT__P
 extern "C" void impl__put_accName_CMFCBaseAccessibleObject__UEAAJUtagVARIANT__PEA_W_Z();
 extern "C" void impl__put_accValue_CMFCBaseAccessibleObject__UEAAJUtagVARIANT__PEA_W_Z();
 extern "C" void MS_ABI impl___1CMFCRibbonDefaultPanelButton__UEAA_XZ(void*);
-static void* MS_ABI CMFCRibbonDefaultPanelButton_DeletingDtor(void* p, unsigned int flags) { RibbonDestroyElement(p,1); if (flags & 1) ::operator delete(p); return p; }
+static void* MS_ABI CMFCRibbonDefaultPanelButton_DeletingDtor(void* p, unsigned int flags) { RibbonDestroyElement(p,1); if ((flags & 1) && !(flags & 4)) ::operator delete(p); return p; }
 extern void* const g_retailVft_CMFCRibbonDefaultPanelButton[162] = {
     (void*)&impl__GetRuntimeClass_CMFCRibbonDefaultPanelButton__UEBAPEAUCRuntimeClass__XZ,   // 0 +0x0 0x115640
     (void*)&CMFCRibbonDefaultPanelButton_DeletingDtor,   // 1 +0x8 CMFCRibbonDefaultPanelButton::~CMFCRibbonDefaultPanelButton() [vector deleting]
@@ -2832,7 +2833,7 @@ extern "C" void impl__get_accValue_CWnd__UEAAJUtagVARIANT__PEAPEA_W_Z();
 extern "C" void impl__put_accName_CWnd__UEAAJUtagVARIANT__PEA_W_Z();
 extern "C" void impl__put_accValue_CWnd__UEAAJUtagVARIANT__PEA_W_Z();
 extern "C" void MS_ABI impl___1CMFCRibbonKeyTip__UEAA_XZ(void*);
-static void* MS_ABI CMFCRibbonKeyTip_DeletingDtor(void* p, unsigned int flags) { impl___1CMFCRibbonKeyTip__UEAA_XZ(p); if (flags & 1) ::operator delete(p); return p; }
+static void* MS_ABI CMFCRibbonKeyTip_DeletingDtor(void* p, unsigned int flags) { impl___1CMFCRibbonKeyTip__UEAA_XZ(p); if ((flags & 1) && !(flags & 4)) ::operator delete(p); return p; }
 extern void* const g_retailVft_CMFCRibbonKeyTip[91] = {
     (void*)&impl__GetRuntimeClass_CWnd__UEBAPEAUCRuntimeClass__XZ,   // 0 +0x0 0xac90
     (void*)&CMFCRibbonKeyTip_DeletingDtor,   // 1 +0x8 CMFCRibbonKeyTip::~CMFCRibbonKeyTip() [vector deleting]
@@ -3065,7 +3066,7 @@ extern "C" void impl__get_accValue_CMFCBaseAccessibleObject__UEAAJUtagVARIANT__P
 extern "C" void impl__put_accName_CMFCBaseAccessibleObject__UEAAJUtagVARIANT__PEA_W_Z();
 extern "C" void impl__put_accValue_CMFCBaseAccessibleObject__UEAAJUtagVARIANT__PEA_W_Z();
 extern "C" void MS_ABI impl___1CMFCRibbonLaunchButton__UEAA_XZ(void*);
-static void* MS_ABI CMFCRibbonLaunchButton_DeletingDtor(void* p, unsigned int flags) { RibbonDestroyElement(p,1); if (flags & 1) ::operator delete(p); return p; }
+static void* MS_ABI CMFCRibbonLaunchButton_DeletingDtor(void* p, unsigned int flags) { RibbonDestroyElement(p,1); if ((flags & 1) && !(flags & 4)) ::operator delete(p); return p; }
 extern void* const g_retailVft_CMFCRibbonLaunchButton[162] = {
     (void*)&impl__GetRuntimeClass_CMFCRibbonLaunchButton__UEBAPEAUCRuntimeClass__XZ,   // 0 +0x0 0x115410
     (void*)&CMFCRibbonLaunchButton_DeletingDtor,   // 1 +0x8 CMFCRibbonLaunchButton::~CMFCRibbonLaunchButton() [vector deleting]
@@ -3306,7 +3307,7 @@ extern "C" void impl__get_accValue_CMFCBaseAccessibleObject__UEAAJUtagVARIANT__P
 extern "C" void impl__put_accName_CMFCBaseAccessibleObject__UEAAJUtagVARIANT__PEA_W_Z();
 extern "C" void impl__put_accValue_CMFCBaseAccessibleObject__UEAAJUtagVARIANT__PEA_W_Z();
 extern "C" void MS_ABI impl___1CMFCRibbonMainPanel__UEAA_XZ(void*);
-static void* MS_ABI CMFCRibbonMainPanel_DeletingDtor(void* p, unsigned int flags) { impl___1CMFCRibbonMainPanel__UEAA_XZ(p); if (flags & 1) ::operator delete(p); return p; }
+static void* MS_ABI CMFCRibbonMainPanel_DeletingDtor(void* p, unsigned int flags) { impl___1CMFCRibbonMainPanel__UEAA_XZ(p); if ((flags & 1) && !(flags & 4)) ::operator delete(p); return p; }
 extern void* const g_retailVft_CMFCRibbonMainPanel[74] = {
     (void*)&impl__GetRuntimeClass_CMFCRibbonMainPanel__UEBAPEAUCRuntimeClass__XZ,   // 0 +0x0 0x10fb40
     (void*)&CMFCRibbonMainPanel_DeletingDtor,   // 1 +0x8 CMFCRibbonMainPanel::~CMFCRibbonMainPanel() [vector deleting]
@@ -3517,7 +3518,7 @@ extern "C" void impl__get_accValue_CWnd__UEAAJUtagVARIANT__PEAPEA_W_Z();
 extern "C" void impl__put_accName_CWnd__UEAAJUtagVARIANT__PEA_W_Z();
 extern "C" void impl__put_accValue_CWnd__UEAAJUtagVARIANT__PEA_W_Z();
 extern "C" void MS_ABI impl___1CMFCRibbonMiniToolBar__UEAA_XZ(void*);
-static void* MS_ABI CMFCRibbonMiniToolBar_DeletingDtor(void* p, unsigned int flags) { impl___1CMFCRibbonMiniToolBar__UEAA_XZ(p); if (flags & 1) ::operator delete(p); return p; }
+static void* MS_ABI CMFCRibbonMiniToolBar_DeletingDtor(void* p, unsigned int flags) { impl___1CMFCRibbonMiniToolBar__UEAA_XZ(p); if ((flags & 1) && !(flags & 4)) ::operator delete(p); return p; }
 extern void* const g_retailVft_CMFCRibbonMiniToolBar[136] = {
     (void*)&impl__GetRuntimeClass_CMFCRibbonMiniToolBar__UEBAPEAUCRuntimeClass__XZ,   // 0 +0x0 0x110ea0
     (void*)&CMFCRibbonMiniToolBar_DeletingDtor,   // 1 +0x8 CMFCRibbonMiniToolBar::~CMFCRibbonMiniToolBar() [vector deleting]
@@ -3732,7 +3733,7 @@ extern "C" void impl__get_accValue_CMFCBaseAccessibleObject__UEAAJUtagVARIANT__P
 extern "C" void impl__put_accName_CMFCBaseAccessibleObject__UEAAJUtagVARIANT__PEA_W_Z();
 extern "C" void impl__put_accValue_CMFCBaseAccessibleObject__UEAAJUtagVARIANT__PEA_W_Z();
 extern "C" void MS_ABI impl___1CMFCRibbonPanel__UEAA_XZ(void*);
-static void* MS_ABI CMFCRibbonPanel_DeletingDtor(void* p, unsigned int flags) { impl___1CMFCRibbonPanel__UEAA_XZ(p); if (flags & 1) ::operator delete(p); return p; }
+static void* MS_ABI CMFCRibbonPanel_DeletingDtor(void* p, unsigned int flags) { impl___1CMFCRibbonPanel__UEAA_XZ(p); if ((flags & 1) && !(flags & 4)) ::operator delete(p); return p; }
 extern void* const g_retailVft_CMFCRibbonPanel[74] = {
     (void*)&impl__GetRuntimeClass_CMFCRibbonPanel__UEBAPEAUCRuntimeClass__XZ,   // 0 +0x0 0x10fb30
     (void*)&CMFCRibbonPanel_DeletingDtor,   // 1 +0x8 CMFCRibbonPanel::~CMFCRibbonPanel() [vector deleting]
@@ -3943,7 +3944,7 @@ extern "C" void impl__get_accValue_CWnd__UEAAJUtagVARIANT__PEAPEA_W_Z();
 extern "C" void impl__put_accName_CWnd__UEAAJUtagVARIANT__PEA_W_Z();
 extern "C" void impl__put_accValue_CWnd__UEAAJUtagVARIANT__PEA_W_Z();
 extern "C" void MS_ABI impl___1CMFCRibbonPanelMenu__UEAA_XZ(void*);
-static void* MS_ABI CMFCRibbonPanelMenu_DeletingDtor(void* p, unsigned int flags) { impl___1CMFCRibbonPanelMenu__UEAA_XZ(p); if (flags & 1) ::operator delete(p); return p; }
+static void* MS_ABI CMFCRibbonPanelMenu_DeletingDtor(void* p, unsigned int flags) { impl___1CMFCRibbonPanelMenu__UEAA_XZ(p); if ((flags & 1) && !(flags & 4)) ::operator delete(p); return p; }
 extern void* const g_retailVft_CMFCRibbonPanelMenu[136] = {
     (void*)&impl__GetRuntimeClass_CMFCRibbonPanelMenu__UEBAPEAUCRuntimeClass__XZ,   // 0 +0x0 0x110e90
     (void*)&CMFCRibbonPanelMenu_DeletingDtor,   // 1 +0x8 CMFCRibbonPanelMenu::~CMFCRibbonPanelMenu() [vector deleting]
@@ -4334,7 +4335,7 @@ extern "C" void impl__get_accValue_CBasePane__UEAAJUtagVARIANT__PEAPEA_W_Z();
 extern "C" void impl__put_accName_CWnd__UEAAJUtagVARIANT__PEA_W_Z();
 extern "C" void impl__put_accValue_CWnd__UEAAJUtagVARIANT__PEA_W_Z();
 extern "C" void MS_ABI impl___1CMFCRibbonPanelMenuBar__UEAA_XZ(void*);
-static void* MS_ABI CMFCRibbonPanelMenuBar_DeletingDtor(void* p, unsigned int flags) { impl___1CMFCRibbonPanelMenuBar__UEAA_XZ(p); if (flags & 1) ::operator delete(p); return p; }
+static void* MS_ABI CMFCRibbonPanelMenuBar_DeletingDtor(void* p, unsigned int flags) { impl___1CMFCRibbonPanelMenuBar__UEAA_XZ(p); if ((flags & 1) && !(flags & 4)) ::operator delete(p); return p; }
 extern void* const g_retailVft_CMFCRibbonPanelMenuBar[281] = {
     (void*)&impl__GetRuntimeClass_CMFCRibbonPanelMenuBar__UEBAPEAUCRuntimeClass__XZ,   // 0 +0x0 0x11dbe0
     (void*)&CMFCRibbonPanelMenuBar_DeletingDtor,   // 1 +0x8 CMFCRibbonPanelMenuBar::~CMFCRibbonPanelMenuBar() [vector deleting]
@@ -4756,7 +4757,7 @@ extern "C" void impl__get_accValue_CMFCBaseAccessibleObject__UEAAJUtagVARIANT__P
 extern "C" void impl__put_accName_CMFCBaseAccessibleObject__UEAAJUtagVARIANT__PEA_W_Z();
 extern "C" void impl__put_accValue_CMFCBaseAccessibleObject__UEAAJUtagVARIANT__PEA_W_Z();
 extern "C" void MS_ABI impl___1CMFCRibbonQuickAccessToolBar__UEAA_XZ(void*);
-static void* MS_ABI CMFCRibbonQuickAccessToolBar_DeletingDtor(void* p, unsigned int flags) { impl___1CMFCRibbonQuickAccessToolBar__UEAA_XZ(p); if (flags & 1) ::operator delete(p); return p; }
+static void* MS_ABI CMFCRibbonQuickAccessToolBar_DeletingDtor(void* p, unsigned int flags) { impl___1CMFCRibbonQuickAccessToolBar__UEAA_XZ(p); if ((flags & 1) && !(flags & 4)) ::operator delete(p); return p; }
 extern void* const g_retailVft_CMFCRibbonQuickAccessToolBar[151] = {
     (void*)&impl__GetRuntimeClass_CMFCRibbonQuickAccessToolBar__UEBAPEAUCRuntimeClass__XZ,   // 0 +0x0 0x1226e0
     (void*)&CMFCRibbonQuickAccessToolBar_DeletingDtor,   // 1 +0x8 CMFCRibbonQuickAccessToolBar::~CMFCRibbonQuickAccessToolBar() [vector deleting]
@@ -5001,7 +5002,7 @@ extern "C" void impl__get_accValue_CWnd__UEAAJUtagVARIANT__PEAPEA_W_Z();
 extern "C" void impl__put_accName_CWnd__UEAAJUtagVARIANT__PEA_W_Z();
 extern "C" void impl__put_accValue_CWnd__UEAAJUtagVARIANT__PEA_W_Z();
 extern "C" void MS_ABI impl___1CMFCRibbonRichEditCtrl__UEAA_XZ(void*);
-static void* MS_ABI CMFCRibbonRichEditCtrl_DeletingDtor(void* p, unsigned int flags) { impl___1CMFCRibbonRichEditCtrl__UEAA_XZ(p); if (flags & 1) ::operator delete(p); return p; }
+static void* MS_ABI CMFCRibbonRichEditCtrl_DeletingDtor(void* p, unsigned int flags) { impl___1CMFCRibbonRichEditCtrl__UEAA_XZ(p); if ((flags & 1) && !(flags & 4)) ::operator delete(p); return p; }
 extern void* const g_retailVft_CMFCRibbonRichEditCtrl[91] = {
     (void*)&impl__GetRuntimeClass_CMFCRibbonRichEditCtrl__UEBAPEAUCRuntimeClass__XZ,   // 0 +0x0 0xfca30
     (void*)&CMFCRibbonRichEditCtrl_DeletingDtor,   // 1 +0x8 CMFCRibbonRichEditCtrl::~CMFCRibbonRichEditCtrl() [vector deleting]
@@ -5292,7 +5293,7 @@ extern "C" void impl__get_accValue_CBasePane__UEAAJUtagVARIANT__PEAPEA_W_Z();
 extern "C" void impl__put_accName_CWnd__UEAAJUtagVARIANT__PEA_W_Z();
 extern "C" void impl__put_accValue_CWnd__UEAAJUtagVARIANT__PEA_W_Z();
 extern "C" void MS_ABI impl___1CMFCRibbonStatusBar__UEAA_XZ(void*);
-static void* MS_ABI CMFCRibbonStatusBar_DeletingDtor(void* p, unsigned int flags) { impl___1CMFCRibbonStatusBar__UEAA_XZ(p); if (flags & 1) ::operator delete(p); return p; }
+static void* MS_ABI CMFCRibbonStatusBar_DeletingDtor(void* p, unsigned int flags) { impl___1CMFCRibbonStatusBar__UEAA_XZ(p); if ((flags & 1) && !(flags & 4)) ::operator delete(p); return p; }
 extern void* const g_retailVft_CMFCRibbonStatusBar[222] = {
     (void*)&impl__GetRuntimeClass_CMFCRibbonStatusBar__UEBAPEAUCRuntimeClass__XZ,   // 0 +0x0 0x124cf0
     (void*)&CMFCRibbonStatusBar_DeletingDtor,   // 1 +0x8 CMFCRibbonStatusBar::~CMFCRibbonStatusBar() [vector deleting]
@@ -5652,7 +5653,7 @@ extern "C" void impl__get_accValue_CMFCBaseAccessibleObject__UEAAJUtagVARIANT__P
 extern "C" void impl__put_accName_CMFCBaseAccessibleObject__UEAAJUtagVARIANT__PEA_W_Z();
 extern "C" void impl__put_accValue_CMFCBaseAccessibleObject__UEAAJUtagVARIANT__PEA_W_Z();
 extern "C" void MS_ABI impl___1CMFCRibbonTab__UEAA_XZ(void*);
-static void* MS_ABI CMFCRibbonTab_DeletingDtor(void* p, unsigned int flags) { RibbonDestroyElement(p,0); if (flags & 1) ::operator delete(p); return p; }
+static void* MS_ABI CMFCRibbonTab_DeletingDtor(void* p, unsigned int flags) { RibbonDestroyElement(p,0); if ((flags & 1) && !(flags & 4)) ::operator delete(p); return p; }
 extern void* const g_retailVft_CMFCRibbonTab[149] = {
     (void*)&impl__GetRuntimeClass_CMFCRibbonTab__UEBAPEAUCRuntimeClass__XZ,   // 0 +0x0 0xec1c0
     (void*)&CMFCRibbonTab_DeletingDtor,   // 1 +0x8 CMFCRibbonTab::~CMFCRibbonTab() [vector deleting]
@@ -5942,7 +5943,7 @@ extern "C" void impl__get_accValue_CMFCBaseAccessibleObject__UEAAJUtagVARIANT__P
 extern "C" void impl__put_accName_CMFCBaseAccessibleObject__UEAAJUtagVARIANT__PEA_W_Z();
 extern "C" void impl__put_accValue_CMFCBaseAccessibleObject__UEAAJUtagVARIANT__PEA_W_Z();
 extern "C" void MS_ABI impl___1CMFCRibbonTabsGroup__UEAA_XZ(void*);
-static void* MS_ABI CMFCRibbonTabsGroup_DeletingDtor(void* p, unsigned int flags) { impl___1CMFCRibbonTabsGroup__UEAA_XZ(p); if (flags & 1) ::operator delete(p); return p; }
+static void* MS_ABI CMFCRibbonTabsGroup_DeletingDtor(void* p, unsigned int flags) { impl___1CMFCRibbonTabsGroup__UEAA_XZ(p); if ((flags & 1) && !(flags & 4)) ::operator delete(p); return p; }
 extern void* const g_retailVft_CMFCRibbonTabsGroup[151] = {
     (void*)&impl__GetRuntimeClass_CMFCRibbonTabsGroup__UEBAPEAUCRuntimeClass__XZ,   // 0 +0x0 0xeba50
     (void*)&CMFCRibbonTabsGroup_DeletingDtor,   // 1 +0x8 CMFCRibbonTabsGroup::~CMFCRibbonTabsGroup() [vector deleting]
@@ -6234,7 +6235,7 @@ extern "C" void impl__get_accValue_CMFCBaseAccessibleObject__UEAAJUtagVARIANT__P
 extern "C" void impl__put_accName_CMFCBaseAccessibleObject__UEAAJUtagVARIANT__PEA_W_Z();
 extern "C" void impl__put_accValue_CMFCBaseAccessibleObject__UEAAJUtagVARIANT__PEA_W_Z();
 extern "C" void MS_ABI impl___1CRibbonCategoryScroll__UEAA_XZ(void*);
-static void* MS_ABI CRibbonCategoryScroll_DeletingDtor(void* p, unsigned int flags) { impl___1CRibbonCategoryScroll__UEAA_XZ(p); if (flags & 1) ::operator delete(p); return p; }
+static void* MS_ABI CRibbonCategoryScroll_DeletingDtor(void* p, unsigned int flags) { impl___1CRibbonCategoryScroll__UEAA_XZ(p); if ((flags & 1) && !(flags & 4)) ::operator delete(p); return p; }
 extern void* const g_retailVft_CRibbonCategoryScroll[162] = {
     (void*)&impl__GetRuntimeClass_CMFCRibbonButton__UEBAPEAUCRuntimeClass__XZ,   // 0 +0x0 0xd7c10
     (void*)&CRibbonCategoryScroll_DeletingDtor,   // 1 +0x8 CRibbonCategoryScroll::~CRibbonCategoryScroll() [vector deleting]
@@ -6491,7 +6492,17 @@ extern "C" void impl__get_accValue_CWnd__UEAAJUtagVARIANT__PEAPEA_W_Z();
 extern "C" void impl__put_accName_CWnd__UEAAJUtagVARIANT__PEA_W_Z();
 extern "C" void impl__put_accValue_CWnd__UEAAJUtagVARIANT__PEA_W_Z();
 extern "C" void MS_ABI impl___1CScrollBar__UEAA_XZ(void*);
-static void* MS_ABI CScrollBar_DeletingDtor(void* p, unsigned int flags) { impl___1CScrollBar__UEAA_XZ(p); if (flags & 1) ::operator delete(p); return p; }
+static void* MS_ABI CScrollBar_DeletingDtor(void* p, unsigned int flags) { // Retail 0x2b08d0: reverse array destruction uses the cookie at p-8.
+    if(flags&2) {
+        auto* allocation=static_cast<unsigned char*>(p)-8;
+        size_t count=*reinterpret_cast<size_t*>(allocation);
+        while(count) { void* item=static_cast<unsigned char*>(p)+(--count)*0xe8;
+            impl___1CScrollBar__UEAA_XZ(item);
+        }
+        if(flags&1) ::operator delete(allocation);
+        return allocation;
+    }
+    impl___1CScrollBar__UEAA_XZ(p); if((flags&1)&&!(flags&4)) ::operator delete(p); return p; }
 extern void* const g_retailVft_CScrollBar[92] = {
     (void*)&impl__GetRuntimeClass_CScrollBar__UEBAPEAUCRuntimeClass__XZ,   // 0 +0x0 0x294450
     (void*)&CScrollBar_DeletingDtor,   // 1 +0x8 CScrollBar::~CScrollBar() [vector deleting]
@@ -6593,11 +6604,21 @@ extern "C" void impl__AddDockSite_CFrameWndEx__QEAAXXZ();
 extern "C" void impl__GetRuntimeClass_CStringArray__UEBAPEAUCRuntimeClass__XZ();
 extern "C" void impl__Serialize_CStringArray__UEAAXAEAVCArchive___Z();
 extern "C" void MS_ABI impl___1CStringArray__UEAA_XZ(void*);
-static void* MS_ABI CStringArray_DeletingDtor(void* p, unsigned int flags) { RibbonDestroyStringArray(p); if (flags & 1) ::operator delete(p); return p; }
+static void* MS_ABI CStringArray_DeletingDtor(void* p, unsigned int flags) { // Retail 0x2b0c30: reverse array destruction uses the cookie at p-8.
+    if(flags&2) {
+        auto* allocation=static_cast<unsigned char*>(p)-8;
+        size_t count=*reinterpret_cast<size_t*>(allocation);
+        while(count) { void* item=static_cast<unsigned char*>(p)+(--count)*0x28;
+            RibbonDestroyStringArray(item);
+        }
+        if(flags&1) ::operator delete(allocation);
+        return allocation;
+    }
+    RibbonDestroyStringArray(p); if((flags&1)&&!(flags&4)) ::operator delete(p); return p; }
 extern void* const g_retailVft_CStringArray[5] = {
     (void*)&impl__GetRuntimeClass_CStringArray__UEBAPEAUCRuntimeClass__XZ,   // 0 +0x0 0x1d55c0
     (void*)&CStringArray_DeletingDtor,   // 1 +0x8 CStringArray::~CStringArray() [vector deleting]
-    (void*)&impl__Serialize_CStringArray__UEAAXAEAVCArchive___Z,   // 2 +0x10 0x1d54e0
+    (void*)&RibbonSerializeStringArray,   // 2 +0x10 0x1d54e0
     (void*)&impl__AddDockSite_CFrameWndEx__QEAAXXZ, // 3 +0x18 folded RVA 0x27d0 void CObject::AssertValid() const
     (void*)&impl__AddDockSite_CFrameWndEx__QEAAXXZ, // 4 +0x20 folded RVA 0x27d0 void CObject::Dump(CDumpContext &) const
 };
@@ -6694,7 +6715,17 @@ extern "C" void impl__get_accValue_CWnd__UEAAJUtagVARIANT__PEAPEA_W_Z();
 extern "C" void impl__put_accName_CWnd__UEAAJUtagVARIANT__PEA_W_Z();
 extern "C" void impl__put_accValue_CWnd__UEAAJUtagVARIANT__PEA_W_Z();
 extern "C" void MS_ABI impl___1CToolTipCtrl__UEAA_XZ(void*);
-static void* MS_ABI CToolTipCtrl_DeletingDtor(void* p, unsigned int flags) { impl___1CToolTipCtrl__UEAA_XZ(p); if (flags & 1) ::operator delete(p); return p; }
+static void* MS_ABI CToolTipCtrl_DeletingDtor(void* p, unsigned int flags) { // Retail 0x2b1600: reverse array destruction uses the cookie at p-8.
+    if(flags&2) {
+        auto* allocation=static_cast<unsigned char*>(p)-8;
+        size_t count=*reinterpret_cast<size_t*>(allocation);
+        while(count) { void* item=static_cast<unsigned char*>(p)+(--count)*0x120;
+            impl___1CToolTipCtrl__UEAA_XZ(item);
+        }
+        if(flags&1) ::operator delete(allocation);
+        return allocation;
+    }
+    impl___1CToolTipCtrl__UEAA_XZ(p); if((flags&1)&&!(flags&4)) ::operator delete(p); return p; }
 extern void* const g_retailVft_CToolTipCtrl[93] = {
     (void*)&impl__GetRuntimeClass_CToolTipCtrl__UEBAPEAUCRuntimeClass__XZ,   // 0 +0x0 0x180bc0
     (void*)&CToolTipCtrl_DeletingDtor,   // 1 +0x8 CToolTipCtrl::~CToolTipCtrl() [vector deleting]
@@ -6789,4 +6820,289 @@ extern void* const g_retailVft_CToolTipCtrl[93] = {
     (void*)&impl__GetOccDialogInfo_CWnd__MEAAPEAU_AFX_OCC_DIALOG_INFO__XZ,   // 90 +0x2d0 0x71e0
     (void*)&impl__Create_CToolTipCtrl__UEAAHPEAVCWnd__K_Z,   // 91 +0x2d8 0x274ce0
     (void*)&impl__CreateEx_CToolTipCtrl__UEAAHPEAVCWnd__KK_Z,   // 92 +0x2e0 0x274d90
+};
+
+extern "C" void impl__AddRef_COleUILinkInfo__UEAAKXZ();
+extern "C" void impl__AddRef_COleUILinkInfo__UEAAKXZ();
+extern "C" void impl__AddDockSite_CFrameWndEx__QEAAXXZ();
+extern "C" void impl__AddDockSite_CFrameWndEx__QEAAXXZ();
+extern "C" void impl__AddDockSite_CFrameWndEx__QEAAXXZ();
+extern "C" void impl__AddDockSite_CFrameWndEx__QEAAXXZ();
+extern "C" void impl__AddDockSite_CFrameWndEx__QEAAXXZ();
+extern "C" void impl__AddDockSite_CFrameWndEx__QEAAXXZ();
+extern "C" void impl__AddDockSite_CFrameWndEx__QEAAXXZ();
+extern "C" void impl__AddRef_COleUILinkInfo__UEAAKXZ();
+extern "C" void impl__AddDockSite_CFrameWndEx__QEAAXXZ();
+extern "C" void impl__AddDockSite_CFrameWndEx__QEAAXXZ();
+extern "C" void impl__AddRef_COleUILinkInfo__UEAAKXZ();
+extern "C" void impl__AddDockSite_CFrameWndEx__QEAAXXZ();
+extern "C" void impl__accDoDefaultAction_CMFCBaseAccessibleObject__UEAAJUtagVARIANT___Z();
+extern "C" void impl__AddDockSite_CFrameWndEx__QEAAXXZ();
+extern "C" void impl__AddRef_COleUILinkInfo__UEAAKXZ();
+extern "C" void impl__accDoDefaultAction_CMFCBaseAccessibleObject__UEAAJUtagVARIANT___Z();
+extern "C" void impl__AddDockSite_CFrameWndEx__QEAAXXZ();
+extern "C" void impl__AddDockSite_CFrameWndEx__QEAAXXZ();
+extern "C" void impl__AddRef_COleUILinkInfo__UEAAKXZ();
+extern "C" void impl__AddRef_COleUILinkInfo__UEAAKXZ();
+extern "C" void impl__AddRef_COleUILinkInfo__UEAAKXZ();
+extern "C" void impl__AddRef_COleUILinkInfo__UEAAKXZ();
+extern "C" void impl__AddRef_COleUILinkInfo__UEAAKXZ();
+extern "C" void impl__AddDockSite_CFrameWndEx__QEAAXXZ();
+extern "C" void impl__AddDockSite_CFrameWndEx__QEAAXXZ();
+extern "C" void impl__AddRef_COleUILinkInfo__UEAAKXZ();
+extern "C" void impl__accDoDefaultAction_CMFCBaseAccessibleObject__UEAAJUtagVARIANT___Z();
+extern "C" void impl__GetNcBtnSize_CMFCVisualManager__UEBA_AVCSize__H_Z();
+extern "C" void impl__AddRef_COleUILinkInfo__UEAAKXZ();
+extern "C" void impl__accDoDefaultAction_CMFCBaseAccessibleObject__UEAAJUtagVARIANT___Z();
+extern "C" void impl__AddRef_COleUILinkInfo__UEAAKXZ();
+extern "C" void impl__GetCompactSize_CMFCRibbonGalleryIcon__MEAA_AVCSize__PEAVCDC___Z();
+extern "C" void impl__GetCompactSize_CMFCRibbonGalleryIcon__MEAA_AVCSize__PEAVCDC___Z();
+extern "C" void impl__GetBackColor_COleControl__QEAAKXZ();
+extern "C" void impl__IsSelected_CMFCRibbonTab__QEBAHXZ();
+extern "C" void impl__AddDockSite_CFrameWndEx__QEAAXXZ();
+extern "C" void impl__AddDockSite_CFrameWndEx__QEAAXXZ();
+extern "C" void impl__AddDockSite_CFrameWndEx__QEAAXXZ();
+// Retail vftable of CMFCRibbonSeparator: mfc140u RVA 0x2dca70, 149 slots.
+extern "C" void impl__AddToKeyList_CMFCRibbonBaseElement__UEAAXAEAV__CArray_PEAVCMFCRibbonKeyTip__PEAV1____Z();
+extern "C" void impl__AddToListBox_CMFCRibbonSeparator__UEAAHPEAVCMFCRibbonCommandsListBox__H_Z();
+extern "C" void impl__CanBeAddedToQuickAccessToolBar_CMFCRibbonBaseElement__UEBAHXZ();
+extern "C" void impl__ClosePopupMenu_CMFCRibbonBaseElement__UEAAXXZ();
+extern "C" void impl__CopyFrom_CMFCRibbonSeparator__MEAAXAEBVCMFCRibbonBaseElement___Z();
+extern "C" void impl__FindByData_CMFCRibbonBaseElement__UEAAPEAV1__K_Z();
+extern "C" void impl__FindByID_CMFCRibbonBaseElement__UEAAPEAV1_I_Z();
+extern "C" void impl__FindByOriginal_CMFCRibbonBaseElement__UEAAPEAV1_PEAV1__Z();
+extern "C" void impl__Find_CMFCRibbonBaseElement__UEAAPEAV1_PEBV1__Z();
+extern "C" void impl__GetCommandMap_CCmdTarget__MEBAPEBUAFX_OLECMDMAP__XZ();
+extern "C" void impl__GetConnectionHook_CCmdTarget__MEAAPEAUIConnectionPoint__AEBU_GUID___Z();
+extern "C" void impl__GetConnectionMap_CCmdTarget__MEBAPEBUAFX_CONNECTIONMAP__XZ();
+extern "C" void impl__GetDescription_CMFCRibbonBaseElement__UEBA_AV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL__XZ();
+extern "C" void impl__GetDispatchIID_CCmdTarget__UEAAHPEAU_GUID___Z();
+extern "C" void impl__GetDispatchMap_CCmdTarget__MEBAPEBUAFX_DISPMAP__XZ();
+extern "C" void impl__GetDropDownImageWidth_CMFCRibbonBaseElement__MEBAHXZ();
+extern "C" void impl__GetDroppedDown_CMFCRibbonBaseElement__UEAAPEAV1_XZ();
+extern "C" void impl__GetElementsByID_CMFCRibbonBaseElement__UEAAXIAEAV__CArray_PEAVCMFCRibbonBaseElement__PEAV1____Z();
+extern "C" void impl__GetEventSinkMap_CCmdTarget__MEBAPEBUAFX_EVENTSINKMAP__XZ();
+extern "C" void impl__GetExtraConnectionPoints_CCmdTarget__MEAAHPEAVCPtrArray___Z();
+extern "C" void impl__GetFocused_CMFCRibbonBaseElement__UEAAPEAV1_XZ();
+extern "C" void impl__GetHighlighted_CMFCRibbonBaseElement__UEAAPEAV1_XZ();
+extern "C" void impl__GetInterfaceHook_CCmdTarget__UEAAPEAUIUnknown__PEBX_Z();
+extern "C" void impl__GetInterfaceMap_CMFCBaseAccessibleObject__MEBAPEBUAFX_INTERFACEMAP__XZ();
+extern "C" void impl__GetItemIDsList_CMFCRibbonBaseElement__MEBAXAEAV__CList_II___Z();
+extern "C" void impl__GetKeyTipSize_CMFCRibbonBaseElement__UEAA_AVCSize__PEAVCDC___Z();
+extern "C" void impl__GetMessageMap_CCmdTarget__MEBAPEBUAFX_MSGMAP__XZ();
+extern "C" void impl__GetParentPanel_CMFCRibbonBaseElement__UEBAPEAVCMFCRibbonPanel__XZ();
+extern "C" void impl__GetParentWnd_CMFCRibbonBaseElement__UEBAPEAVCWnd__XZ();
+extern "C" void impl__GetPressed_CMFCRibbonBaseElement__UEAAPEAV1_XZ();
+extern "C" void impl__GetRegularSize_CMFCRibbonSeparator__MEAA_AVCSize__PEAVCDC___Z();
+extern "C" void impl__GetRuntimeClass_CMFCRibbonSeparator__UEBAPEAUCRuntimeClass__XZ();
+extern "C" void impl__GetToolTipText_CMFCRibbonBaseElement__UEBA_AV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL__XZ();
+extern "C" void impl__GetTypeInfoCount_CCmdTarget__UEAAIXZ();
+extern "C" void impl__GetTypeLibCache_CCmdTarget__UEAAPEAVCTypeLibCache__XZ();
+extern "C" void impl__GetTypeLib_CCmdTarget__UEAAJKPEAPEAUITypeLib___Z();
+extern "C" void impl__GetVisibleElements_CMFCRibbonBaseElement__UEAAXAEAV__CArray_PEAVCMFCRibbonBaseElement__PEAV1____Z();
+extern "C" void impl__HitTest_CMFCRibbonBaseElement__UEAAPEAV1_VCPoint___Z();
+extern "C" void impl__IsInvokeAllowed_CCmdTarget__UEAAHJ_Z();
+extern "C" void impl__NotifyControlCommand_CMFCRibbonBaseElement__MEAAHHH_K_J_Z();
+extern "C" void impl__NotifyHighlightListItem_CMFCRibbonBaseElement__UEAAXH_Z();
+extern "C" void impl__OnAccDefaultAction_CMFCRibbonBaseElement__UEAAXXZ();
+extern "C" void impl__OnAddToQAToolbar_CMFCRibbonBaseElement__UEAAHAEAVCMFCRibbonQuickAccessToolBar___Z();
+extern "C" void impl__OnAfterChangeRect_CMFCRibbonBaseElement__UEAAXPEAVCDC___Z();
+extern "C" void impl__OnCmdMsg_CCmdTarget__UEAAHIHPEAXPEAUAFX_CMDHANDLERINFO___Z();
+extern "C" void impl__OnCreateAggregates_CCmdTarget__UEAAHXZ();
+extern "C" void impl__OnDrawKeyTip_CMFCRibbonBaseElement__UEAAXPEAVCDC__AEBVCRect__H_Z();
+extern "C" void impl__OnDrawOnList_CMFCRibbonSeparator__MEAAXPEAVCDC__V__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL__HVCRect__HH_Z();
+extern "C" void impl__OnDraw_CMFCRibbonSeparator__MEAAXPEAVCDC___Z();
+extern "C" void impl__OnFinalRelease_CCmdTarget__UEAAXXZ();
+extern "C" void impl__OnKey_CMFCRibbonBaseElement__UEAAHH_Z();
+extern "C" void impl__OnLButtonDown_CMFCRibbonBaseElement__MEAAXVCPoint___Z();
+extern "C" void impl__OnSetAccData_CMFCBaseAccessibleObject__UEAAHJ_Z();
+extern "C" void impl__OnShowPopupMenu_CMFCRibbonBaseElement__UEAAXXZ();
+extern "C" void impl__OnUpdateCmdUI_CMFCRibbonBaseElement__MEAAXPEAVCMFCRibbonCmdUI__PEAVCFrameWnd__H_Z();
+extern "C" void impl__Redraw_CMFCRibbonBaseElement__UEAAXXZ();
+extern "C" void impl__ReplaceByID_CMFCRibbonBaseElement__MEAAHIPEAV1__Z();
+extern "C" void impl__SetACCData_CMFCRibbonBaseElement__UEAAHPEAVCWnd__AEAVCAccessibilityData___Z();
+extern "C" void impl__SetDescription_CMFCRibbonBaseElement__UEAAXPEB_W_Z();
+extern "C" void impl__SetID_CMFCRibbonBaseElement__UEAAXI_Z();
+extern "C" void impl__SetKeys_CMFCRibbonBaseElement__UEAAXPEB_W0_Z();
+extern "C" void impl__SetOriginal_CMFCRibbonBaseElement__UEAAXPEAV1__Z();
+extern "C" void impl__SetParentCategory_CMFCRibbonBaseElement__UEAAXPEAVCMFCRibbonCategory___Z();
+extern "C" void impl__SetParentMenu_CMFCRibbonBaseElement__UEAAXPEAVCMFCRibbonPanelMenuBar___Z();
+extern "C" void impl__SetTextAlwaysOnRight_CMFCRibbonBaseElement__UEAAXH_Z();
+extern "C" void impl__SetText_CMFCRibbonBaseElement__UEAAXPEB_W_Z();
+extern "C" void impl__SetToolTipText_CMFCRibbonBaseElement__UEAAXPEB_W_Z();
+extern "C" void impl__StretchToWholeRow_CMFCRibbonBaseElement__UEAAHPEAVCDC__H_Z();
+extern "C" void impl__UpdateTooltipInfo_CMFCRibbonBaseElement__UEAAXXZ();
+extern "C" void impl__accDoDefaultAction_CMFCRibbonBaseElement__UEAAJUtagVARIANT___Z();
+extern "C" void impl__accHitTest_CMFCRibbonBaseElement__UEAAJJJPEAUtagVARIANT___Z();
+extern "C" void impl__accLocation_CMFCRibbonBaseElement__UEAAJPEAJ000UtagVARIANT___Z();
+extern "C" void impl__accNavigate_CMFCRibbonBaseElement__UEAAJJUtagVARIANT__PEAU2__Z();
+extern "C" void impl__accSelect_CMFCBaseAccessibleObject__UEAAJJUtagVARIANT___Z();
+extern "C" void impl__get_accChildCount_CMFCBaseAccessibleObject__UEAAJPEAJ_Z();
+extern "C" void impl__get_accChild_CMFCBaseAccessibleObject__UEAAJUtagVARIANT__PEAPEAUIDispatch___Z();
+extern "C" void impl__get_accDefaultAction_CMFCBaseAccessibleObject__UEAAJUtagVARIANT__PEAPEA_W_Z();
+extern "C" void impl__get_accDescription_CMFCBaseAccessibleObject__UEAAJUtagVARIANT__PEAPEA_W_Z();
+extern "C" void impl__get_accFocus_CMFCBaseAccessibleObject__UEAAJPEAUtagVARIANT___Z();
+extern "C" void impl__get_accHelpTopic_CMFCBaseAccessibleObject__UEAAJPEAPEA_WUtagVARIANT__PEAJ_Z();
+extern "C" void impl__get_accHelp_CMFCBaseAccessibleObject__UEAAJUtagVARIANT__PEAPEA_W_Z();
+extern "C" void impl__get_accKeyboardShortcut_CMFCBaseAccessibleObject__UEAAJUtagVARIANT__PEAPEA_W_Z();
+extern "C" void impl__get_accName_CMFCBaseAccessibleObject__UEAAJUtagVARIANT__PEAPEA_W_Z();
+extern "C" void impl__get_accParent_CMFCRibbonBaseElement__UEAAJPEAPEAUIDispatch___Z();
+extern "C" void impl__get_accRole_CMFCBaseAccessibleObject__UEAAJUtagVARIANT__PEAU2__Z();
+extern "C" void impl__get_accSelection_CMFCBaseAccessibleObject__UEAAJPEAUtagVARIANT___Z();
+extern "C" void impl__get_accState_CMFCBaseAccessibleObject__UEAAJUtagVARIANT__PEAU2__Z();
+extern "C" void impl__get_accValue_CMFCBaseAccessibleObject__UEAAJUtagVARIANT__PEAPEA_W_Z();
+extern "C" void impl__put_accName_CMFCBaseAccessibleObject__UEAAJUtagVARIANT__PEA_W_Z();
+extern "C" void impl__put_accValue_CMFCBaseAccessibleObject__UEAAJUtagVARIANT__PEA_W_Z();
+extern "C" void MS_ABI impl___1CMFCRibbonSeparator__UEAA_XZ(void*);
+static void* MS_ABI CMFCRibbonSeparator_DeletingDtor(void* p, unsigned int flags) { RibbonDestroyElement(p,0); if ((flags & 1) && !(flags & 4)) ::operator delete(p); return p; }
+extern void* const g_retailVft_CMFCRibbonSeparator[149] = {
+    (void*)&impl__GetRuntimeClass_CMFCRibbonSeparator__UEBAPEAUCRuntimeClass__XZ,   // 0 +0x0 0xf6a0
+    (void*)&CMFCRibbonSeparator_DeletingDtor,   // 1 +0x8 CMFCRibbonSeparator::~CMFCRibbonSeparator() [vector deleting]
+    (void*)&impl__AddDockSite_CFrameWndEx__QEAAXXZ, // 2 +0x10 retail 0x27d0 void CObject::Serialize(CArchive &)
+    (void*)&impl__AddDockSite_CFrameWndEx__QEAAXXZ, // 3 +0x18 retail 0x27d0 void CObject::AssertValid() const
+    (void*)&impl__AddDockSite_CFrameWndEx__QEAAXXZ, // 4 +0x20 retail 0x27d0 void CObject::Dump(CDumpContext &) const
+    (void*)&impl__OnCmdMsg_CCmdTarget__UEAAHIHPEAXPEAUAFX_CMDHANDLERINFO___Z,   // 5 +0x28 0x1de460
+    (void*)&impl__OnFinalRelease_CCmdTarget__UEAAXXZ,   // 6 +0x30 0x1de880
+    (void*)&impl__IsInvokeAllowed_CCmdTarget__UEAAHJ_Z,   // 7 +0x38 0x3a60
+    (void*)&impl__GetDispatchIID_CCmdTarget__UEAAHPEAU_GUID___Z,   // 8 +0x40 0x71e0
+    (void*)&impl__GetTypeInfoCount_CCmdTarget__UEAAIXZ,   // 9 +0x48 0x71e0
+    (void*)&impl__GetTypeLibCache_CCmdTarget__UEAAPEAVCTypeLibCache__XZ,   // 10 +0x50 0x71e0
+    (void*)&impl__GetTypeLib_CCmdTarget__UEAAJKPEAPEAUITypeLib___Z,   // 11 +0x58 0x1de7a0
+    (void*)&impl__GetMessageMap_CCmdTarget__MEBAPEBUAFX_MSGMAP__XZ,   // 12 +0x60 0x1de840
+    (void*)&impl__GetCommandMap_CCmdTarget__MEBAPEBUAFX_OLECMDMAP__XZ,   // 13 +0x68 0x1de8f0
+    (void*)&impl__GetDispatchMap_CCmdTarget__MEBAPEBUAFX_DISPMAP__XZ,   // 14 +0x70 0x1de850
+    (void*)&impl__GetConnectionMap_CCmdTarget__MEBAPEBUAFX_CONNECTIONMAP__XZ,   // 15 +0x78 0x1de8e0
+    (void*)&impl__GetInterfaceMap_CMFCBaseAccessibleObject__MEBAPEBUAFX_INTERFACEMAP__XZ,   // 16 +0x80 0xe2b0
+    (void*)&impl__GetEventSinkMap_CCmdTarget__MEBAPEBUAFX_EVENTSINKMAP__XZ,   // 17 +0x88 0x1de860
+    (void*)&impl__OnCreateAggregates_CCmdTarget__UEAAHXZ,   // 18 +0x90 0x3a60
+    (void*)&impl__GetInterfaceHook_CCmdTarget__UEAAPEAUIUnknown__PEBX_Z,   // 19 +0x98 0x71e0
+    (void*)&impl__GetExtraConnectionPoints_CCmdTarget__MEAAHPEAVCPtrArray___Z,   // 20 +0xa0 0x71e0
+    (void*)&impl__GetConnectionHook_CCmdTarget__MEAAPEAUIConnectionPoint__AEBU_GUID___Z,   // 21 +0xa8 0x71e0
+    (void*)&impl__get_accParent_CMFCRibbonBaseElement__UEAAJPEAPEAUIDispatch___Z,   // 22 +0xb0 0x11bd0
+    (void*)&impl__get_accChildCount_CMFCBaseAccessibleObject__UEAAJPEAJ_Z,   // 23 +0xb8 0xcf50
+    (void*)&impl__get_accChild_CMFCBaseAccessibleObject__UEAAJUtagVARIANT__PEAPEAUIDispatch___Z,   // 24 +0xc0 0xf0e0
+    (void*)&impl__get_accName_CMFCBaseAccessibleObject__UEAAJUtagVARIANT__PEAPEA_W_Z,   // 25 +0xc8 0xf110
+    (void*)&impl__get_accValue_CMFCBaseAccessibleObject__UEAAJUtagVARIANT__PEAPEA_W_Z,   // 26 +0xd0 0xf1c0
+    (void*)&impl__get_accDescription_CMFCBaseAccessibleObject__UEAAJUtagVARIANT__PEAPEA_W_Z,   // 27 +0xd8 0xf270
+    (void*)&impl__get_accRole_CMFCBaseAccessibleObject__UEAAJUtagVARIANT__PEAU2__Z,   // 28 +0xe0 0xf320
+    (void*)&impl__get_accState_CMFCBaseAccessibleObject__UEAAJUtagVARIANT__PEAU2__Z,   // 29 +0xe8 0xf3c0
+    (void*)&impl__get_accHelp_CMFCBaseAccessibleObject__UEAAJUtagVARIANT__PEAPEA_W_Z,   // 30 +0xf0 0xf460
+    (void*)&impl__get_accHelpTopic_CMFCBaseAccessibleObject__UEAAJPEAPEA_WUtagVARIANT__PEAJ_Z,   // 31 +0xf8 0xf4d0
+    (void*)&impl__get_accKeyboardShortcut_CMFCBaseAccessibleObject__UEAAJUtagVARIANT__PEAPEA_W_Z,   // 32 +0x100 0xf4e0
+    (void*)&impl__get_accFocus_CMFCBaseAccessibleObject__UEAAJPEAUtagVARIANT___Z,   // 33 +0x108 0xf590
+    (void*)&impl__get_accSelection_CMFCBaseAccessibleObject__UEAAJPEAUtagVARIANT___Z,   // 34 +0x110 0xf590
+    (void*)&impl__get_accDefaultAction_CMFCBaseAccessibleObject__UEAAJUtagVARIANT__PEAPEA_W_Z,   // 35 +0x118 0xf5a0
+    (void*)&impl__accSelect_CMFCBaseAccessibleObject__UEAAJJUtagVARIANT___Z,   // 36 +0x120 0x3a60
+    (void*)&impl__accLocation_CMFCRibbonBaseElement__UEAAJPEAJ000UtagVARIANT___Z,   // 37 +0x128 0x11c30
+    (void*)&impl__accNavigate_CMFCRibbonBaseElement__UEAAJJUtagVARIANT__PEAU2__Z,   // 38 +0x130 0x11d70
+    (void*)&impl__accHitTest_CMFCRibbonBaseElement__UEAAJJJPEAUtagVARIANT___Z,   // 39 +0x138 0x11ea0
+    (void*)&impl__accDoDefaultAction_CMFCRibbonBaseElement__UEAAJUtagVARIANT___Z,   // 40 +0x140 0x11f00
+    (void*)&impl__put_accName_CMFCBaseAccessibleObject__UEAAJUtagVARIANT__PEA_W_Z,   // 41 +0x148 0x3a60
+    (void*)&impl__put_accValue_CMFCBaseAccessibleObject__UEAAJUtagVARIANT__PEA_W_Z,   // 42 +0x150 0x3a60
+    (void*)&impl__GetParentWnd_CMFCRibbonBaseElement__UEBAPEAVCWnd__XZ,   // 43 +0x158 0x104a0
+    (void*)&impl__OnSetAccData_CMFCBaseAccessibleObject__UEAAHJ_Z,   // 44 +0x160 0x71e0
+    (void*)&impl__SetACCData_CMFCRibbonBaseElement__UEAAHPEAVCWnd__AEAVCAccessibilityData___Z,   // 45 +0x168 0x11200
+    (void*)&impl__SetID_CMFCRibbonBaseElement__UEAAXI_Z,   // 46 +0x170 0xfe40
+    (void*)&impl__SetText_CMFCRibbonBaseElement__UEAAXPEB_W_Z,   // 47 +0x178 0xfe50
+    (void*)&impl__SetKeys_CMFCRibbonBaseElement__UEAAXPEB_W0_Z,   // 48 +0x180 0xff80
+    (void*)&impl__SetTextAlwaysOnRight_CMFCRibbonBaseElement__UEAAXH_Z,   // 49 +0x188 0xfff0
+    (void*)&impl__GetToolTipText_CMFCRibbonBaseElement__UEBA_AV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL__XZ,   // 50 +0x190 0x105d0
+    (void*)&impl__GetDescription_CMFCRibbonBaseElement__UEBA_AV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL__XZ,   // 51 +0x198 0x10820
+    (void*)&impl__SetToolTipText_CMFCRibbonBaseElement__UEAAXPEB_W_Z,   // 52 +0x1a0 0x10850
+    (void*)&impl__SetDescription_CMFCRibbonBaseElement__UEAAXPEB_W_Z,   // 53 +0x1a8 0x108a0
+    (void*)&f_dee0, // 54 +0x1b0 retail 0xdee0 BOOL CMFCRibbonBaseElement::IsHighlighted() const
+    (void*)&impl__IsSelected_CMFCRibbonTab__QEBAHXZ, // 55 +0x1b8 retail 0xdef0 BOOL CMFCRibbonBaseElement::IsFocused() const
+    (void*)&f_df00, // 56 +0x1c0 retail 0xdf00 BOOL CMFCRibbonBaseElement::IsPressed() const
+    (void*)&f_df10, // 57 +0x1c8 retail 0xdf10 BOOL CMFCRibbonBaseElement::IsDisabled() const
+    (void*)&f_df20, // 58 +0x1d0 retail 0xdf20 BOOL CMFCRibbonBaseElement::IsChecked() const
+    (void*)&f_df30, // 59 +0x1d8 retail 0xdf30 BOOL CMFCRibbonBaseElement::IsDroppedDown() const
+    (void*)&impl__GetBackColor_COleControl__QEAAKXZ, // 60 +0x1e0 retail 0xdf40 BOOL CMFCRibbonBaseElement::IsAlwaysLargeImage() const
+    (void*)&f_df50, // 61 +0x1e8 retail 0xdf50 void CMFCRibbonBaseElement::SetCompactMode(BOOL)
+    (void*)&f_dff0, // 62 +0x1f0 retail 0xdff0 BOOL CMFCRibbonBaseElement::CanBeCompacted() const
+    (void*)&f_e050, // 63 +0x1f8 retail 0xe050 CSize CMFCRibbonBaseElement::GetSize(CDC *)
+    (void*)&impl__GetRegularSize_CMFCRibbonSeparator__MEAA_AVCSize__PEAVCDC___Z,   // 64 +0x200 0xf740
+    (void*)&impl__GetCompactSize_CMFCRibbonGalleryIcon__MEAA_AVCSize__PEAVCDC___Z, // 65 +0x208 retail 0xe0b0 CSize CMFCRibbonBaseElement::GetCompactSize(CDC *)
+    (void*)&impl__GetCompactSize_CMFCRibbonGalleryIcon__MEAA_AVCSize__PEAVCDC___Z, // 66 +0x210 retail 0xe0b0 CSize CMFCRibbonBaseElement::GetIntermediateSize(CDC *)
+    (void*)&impl__AddRef_COleUILinkInfo__UEAAKXZ, // 67 +0x218 retail 0x71e0 BOOL CMFCRibbonBaseElement::HasLargeMode() const
+    (void*)&impl__accDoDefaultAction_CMFCBaseAccessibleObject__UEAAJUtagVARIANT___Z, // 68 +0x220 retail 0x3a60 BOOL CMFCRibbonBaseElement::HasIntermediateMode() const
+    (void*)&impl__AddRef_COleUILinkInfo__UEAAKXZ, // 69 +0x228 retail 0x71e0 BOOL CMFCRibbonBaseElement::HasCompactMode() const
+    (void*)&f_e0e0, // 70 +0x230 retail 0xe0e0 void CMFCRibbonBaseElement::SetInitialMode(BOOL)
+    (void*)&impl__GetNcBtnSize_CMFCVisualManager__UEBA_AVCSize__H_Z, // 71 +0x238 retail 0x88e0 CSize CMFCRibbonBaseElement::GetImageSize(RibbonImageType) const
+    (void*)&impl__accDoDefaultAction_CMFCBaseAccessibleObject__UEAAJUtagVARIANT___Z, // 72 +0x240 retail 0x3a60 BOOL CMFCRibbonSeparator::IsSeparator() const
+    (void*)&impl__AddRef_COleUILinkInfo__UEAAKXZ, // 73 +0x248 retail 0x71e0 BOOL CMFCRibbonSeparator::IsTabStop() const
+    (void*)&impl__AddDockSite_CFrameWndEx__QEAAXXZ, // 74 +0x250 retail 0x27d0 void CMFCRibbonBaseElement::DrawImage(CDC *, RibbonImageType, CRect)
+    (void*)&impl__OnAfterChangeRect_CMFCRibbonBaseElement__UEAAXPEAVCDC___Z,   // 75 +0x258 0x10a80
+    (void*)&impl__AddDockSite_CFrameWndEx__QEAAXXZ, // 76 +0x260 retail 0x27d0 void CMFCRibbonBaseElement::OnShow(BOOL)
+    (void*)&impl__HitTest_CMFCRibbonBaseElement__UEAAPEAV1_VCPoint___Z,   // 77 +0x268 0x10130
+    (void*)&impl__GetParentPanel_CMFCRibbonBaseElement__UEBAPEAVCMFCRibbonPanel__XZ,   // 78 +0x270 0x104d0
+    (void*)&f_e180, // 79 +0x278 retail 0xe180 void CMFCRibbonBaseElement::SetParentRibbonBar(CMFCRibbonBar *)
+    (void*)&impl__AddRef_COleUILinkInfo__UEAAKXZ, // 80 +0x280 retail 0x71e0 BOOL CMFCRibbonBaseElement::HasMenu() const
+    (void*)&impl__OnShowPopupMenu_CMFCRibbonBaseElement__UEAAXXZ,   // 81 +0x288 0x11b10
+    (void*)&impl__CanBeAddedToQuickAccessToolBar_CMFCRibbonBaseElement__UEBAHXZ,   // 82 +0x290 0x11120
+    (void*)&impl__AddRef_COleUILinkInfo__UEAAKXZ, // 83 +0x298 retail 0x71e0 BOOL CMFCRibbonBaseElement::IsWholeRowHeight() const
+    (void*)&f_e190, // 84 +0x2a0 retail 0xe190 UINT CMFCRibbonBaseElement::GetNotifyID()
+    (void*)&impl__AddRef_COleUILinkInfo__UEAAKXZ, // 85 +0x2a8 retail 0x71e0 BOOL CMFCRibbonBaseElement::IsAutoRepeatMode(int &) const
+    (void*)&impl__AddRef_COleUILinkInfo__UEAAKXZ, // 86 +0x2b0 retail 0x71e0 BOOL CMFCRibbonBaseElement::OnAutoRepeat()
+    (void*)&impl__StretchToWholeRow_CMFCRibbonBaseElement__UEAAHPEAVCDC__H_Z,   // 87 +0x2b8 0x111a0
+    (void*)&f_e1a0, // 88 +0x2c0 retail 0xe1a0 BOOL CMFCRibbonBaseElement::OnDrawMenuImage(CDC *, CRect)
+    (void*)&impl__OnAccDefaultAction_CMFCRibbonBaseElement__UEAAXXZ,   // 89 +0x2c8 0x115e0
+    (void*)&impl__AddRef_COleUILinkInfo__UEAAKXZ, // 90 +0x2d0 retail 0x71e0 BOOL CMFCRibbonBaseElement::HasFocus() const
+    (void*)&impl__SetParentCategory_CMFCRibbonBaseElement__UEAAXPEAVCMFCRibbonCategory___Z,   // 91 +0x2d8 0x10340
+    (void*)&impl__CopyFrom_CMFCRibbonSeparator__MEAAXAEBVCMFCRibbonBaseElement___Z,   // 92 +0x2e0 0xf750
+    (void*)&impl__SetParentMenu_CMFCRibbonBaseElement__UEAAXPEAVCMFCRibbonPanelMenuBar___Z,   // 93 +0x2e8 0x10470
+    (void*)&impl__SetOriginal_CMFCRibbonBaseElement__UEAAXPEAV1__Z,   // 94 +0x2f0 0x10480
+    (void*)&impl__AddToListBox_CMFCRibbonSeparator__UEAAHPEAVCMFCRibbonCommandsListBox__H_Z,   // 95 +0x2f8 0xf950
+    (void*)&impl__OnDrawOnList_CMFCRibbonSeparator__MEAAXPEAVCDC__V__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL__HVCRect__HH_Z,   // 96 +0x300 0xfa80
+    (void*)&impl__OnDraw_CMFCRibbonSeparator__MEAAXPEAVCDC___Z,   // 97 +0x308 0xf780
+    (void*)&impl__AddDockSite_CFrameWndEx__QEAAXXZ, // 98 +0x310 retail 0x27d0 void CMFCRibbonBaseElement::OnCalcTextSize(CDC *)
+    (void*)&impl__AddDockSite_CFrameWndEx__QEAAXXZ, // 99 +0x318 retail 0x27d0 void CMFCRibbonBaseElement::CleanUpSizes()
+    (void*)&impl__accDoDefaultAction_CMFCBaseAccessibleObject__UEAAJUtagVARIANT___Z, // 100 +0x320 retail 0x3a60 BOOL CMFCRibbonBaseElement::CanBeStretched()
+    (void*)&impl__AddRef_COleUILinkInfo__UEAAKXZ, // 101 +0x328 retail 0x71e0 BOOL CMFCRibbonBaseElement::CanBeStretchedHorizontally()
+    (void*)&impl__AddDockSite_CFrameWndEx__QEAAXXZ, // 102 +0x330 retail 0x27d0 void CMFCRibbonBaseElement::StretchHorizontally()
+    (void*)&impl__accDoDefaultAction_CMFCBaseAccessibleObject__UEAAJUtagVARIANT___Z, // 103 +0x338 retail 0x3a60 BOOL CMFCRibbonBaseElement::IsAlignByColumn() const
+    (void*)&impl__ClosePopupMenu_CMFCRibbonBaseElement__UEAAXXZ,   // 104 +0x340 0x110a0
+    (void*)&impl__Find_CMFCRibbonBaseElement__UEAAPEAV1_PEBV1__Z,   // 105 +0x348 0x10240
+    (void*)&impl__FindByID_CMFCRibbonBaseElement__UEAAPEAV1_I_Z,   // 106 +0x350 0x10250
+    (void*)&impl__FindByData_CMFCRibbonBaseElement__UEAAPEAV1__K_Z,   // 107 +0x358 0x10260
+    (void*)&impl__FindByOriginal_CMFCRibbonBaseElement__UEAAPEAV1_PEAV1__Z,   // 108 +0x360 0x10270
+    (void*)&impl__UpdateTooltipInfo_CMFCRibbonBaseElement__UEAAXXZ,   // 109 +0x368 0x10930
+    (void*)&impl__OnAddToQAToolbar_CMFCRibbonBaseElement__UEAAHAEAVCMFCRibbonQuickAccessToolBar___Z,   // 110 +0x370 0x11180
+    (void*)&f_e190, // 111 +0x378 retail 0xe190 UINT CMFCRibbonBaseElement::GetQuickAccessToolBarID() const
+    (void*)&impl__Redraw_CMFCRibbonBaseElement__UEAAXXZ,   // 112 +0x380 0x10550
+    (void*)&impl__AddDockSite_CFrameWndEx__QEAAXXZ, // 113 +0x388 retail 0x27d0 void CMFCRibbonBaseElement::DestroyCtrl()
+    (void*)&impl__GetPressed_CMFCRibbonBaseElement__UEAAPEAV1_XZ,   // 114 +0x390 0x10280
+    (void*)&impl__GetDroppedDown_CMFCRibbonBaseElement__UEAAPEAV1_XZ,   // 115 +0x398 0x102b0
+    (void*)&impl__GetHighlighted_CMFCRibbonBaseElement__UEAAPEAV1_XZ,   // 116 +0x3a0 0x102e0
+    (void*)&impl__GetFocused_CMFCRibbonBaseElement__UEAAPEAV1_XZ,   // 117 +0x3a8 0x10310
+    (void*)&impl__OnDrawKeyTip_CMFCRibbonBaseElement__UEAAXPEAVCDC__AEBVCRect__H_Z,   // 118 +0x3b0 0x115f0
+    (void*)&impl__GetKeyTipSize_CMFCRibbonBaseElement__UEAA_AVCSize__PEAVCDC___Z,   // 119 +0x3b8 0x11690
+    (void*)&f_e1e0, // 120 +0x3c0 retail 0xe1e0 CRect CMFCRibbonBaseElement::GetKeyTipRect(CDC *, BOOL)
+    (void*)&impl__OnKey_CMFCRibbonBaseElement__UEAAHH_Z,   // 121 +0x3c8 0x11850
+    (void*)&impl__AddToKeyList_CMFCRibbonBaseElement__UEAAXAEAV__CArray_PEAVCMFCRibbonKeyTip__PEAV1____Z,   // 122 +0x3d0 0x119b0
+    (void*)&impl__AddRef_COleUILinkInfo__UEAAKXZ, // 123 +0x3d8 retail 0x71e0 BOOL CMFCRibbonBaseElement::OnMenuKey(UINT)
+    (void*)&impl__GetElementsByID_CMFCRibbonBaseElement__UEAAXIAEAV__CArray_PEAVCMFCRibbonBaseElement__PEAV1____Z,   // 124 +0x3e0 0x10cf0
+    (void*)&f_e1f0, // 125 +0x3e8 retail 0xe1f0 void CMFCRibbonBaseElement::GetElements(CArray<CMFCRibbonBaseElement *, CMFCRibbonBaseElement *> &)
+    (void*)&impl__GetVisibleElements_CMFCRibbonBaseElement__UEAAXAEAV__CArray_PEAVCMFCRibbonBaseElement__PEAV1____Z,   // 126 +0x3f0 0x11b70
+    (void*)&impl__AddDockSite_CFrameWndEx__QEAAXXZ, // 127 +0x3f8 retail 0x27d0 void CMFCRibbonBaseElement::OnRTLChanged(BOOL)
+    (void*)&f_e240, // 128 +0x400 retail 0xe240 BOOL CMFCRibbonBaseElement::IsShowTooltipOnBottom() const
+    (void*)&impl__AddDockSite_CFrameWndEx__QEAAXXZ, // 129 +0x408 retail 0x27d0 void CMFCRibbonBaseElement::OnChangeMenuHighlight(CMFCRibbonPanelMenuBar *, CMFCRibbonBaseElement *)
+    (void*)&impl__NotifyHighlightListItem_CMFCRibbonBaseElement__UEAAXH_Z,   // 130 +0x410 0x11ab0
+    (void*)&impl__AddRef_COleUILinkInfo__UEAAKXZ, // 131 +0x418 retail 0x71e0 BOOL CMFCRibbonBaseElement::IsGalleryIcon() const
+    (void*)&f_e250, // 132 +0x420 retail 0xe250 CMFCRibbonBaseElement *CMFCRibbonBaseElement::GetFirstTabStop()
+    (void*)&f_e250, // 133 +0x428 retail 0xe250 CMFCRibbonBaseElement *CMFCRibbonBaseElement::GetLastTabStop()
+    (void*)&impl__OnLButtonDown_CMFCRibbonBaseElement__MEAAXVCPoint___Z,   // 134 +0x430 0x10000
+    (void*)&impl__AddDockSite_CFrameWndEx__QEAAXXZ, // 135 +0x438 retail 0x27d0 void CMFCRibbonBaseElement::OnLButtonUp(CPoint)
+    (void*)&impl__AddDockSite_CFrameWndEx__QEAAXXZ, // 136 +0x440 retail 0x27d0 void CMFCRibbonBaseElement::OnMouseMove(CPoint)
+    (void*)&impl__AddDockSite_CFrameWndEx__QEAAXXZ, // 137 +0x448 retail 0x27d0 void CMFCRibbonBaseElement::OnLButtonDblClk(CPoint)
+    (void*)&impl__AddDockSite_CFrameWndEx__QEAAXXZ, // 138 +0x450 retail 0x27d0 void CMFCRibbonBaseElement::OnHighlight(BOOL)
+    (void*)&impl__AddDockSite_CFrameWndEx__QEAAXXZ, // 139 +0x458 retail 0x27d0 void CMFCRibbonBaseElement::OnSetFocus(BOOL)
+    (void*)&impl__OnUpdateCmdUI_CMFCRibbonBaseElement__MEAAXPEAVCMFCRibbonCmdUI__PEAVCFrameWnd__H_Z,   // 140 +0x460 0x100c0
+    (void*)&impl__NotifyControlCommand_CMFCRibbonBaseElement__MEAAHHH_K_J_Z,   // 141 +0x468 0x71e0
+    (void*)&impl__ReplaceByID_CMFCRibbonBaseElement__MEAAHIPEAV1__Z,   // 142 +0x470 0x71e0
+    (void*)&impl__GetItemIDsList_CMFCRibbonBaseElement__MEBAXAEAV__CList_II___Z,   // 143 +0x478 0x10d40
+    (void*)&impl__AddDockSite_CFrameWndEx__QEAAXXZ, // 144 +0x480 retail 0x27d0 void CMFCRibbonBaseElement::OnEnable(BOOL)
+    (void*)&impl__AddDockSite_CFrameWndEx__QEAAXXZ, // 145 +0x488 retail 0x27d0 void CMFCRibbonBaseElement::OnCheck(BOOL)
+    (void*)&impl__GetDropDownImageWidth_CMFCRibbonBaseElement__MEBAHXZ,   // 146 +0x490 0x11a90
+    (void*)&impl__AddRef_COleUILinkInfo__UEAAKXZ, // 147 +0x498 retail 0x71e0 BOOL CMFCRibbonBaseElement::OnProcessKey(UINT)
+    (void*)&impl__AddRef_COleUILinkInfo__UEAAKXZ, // 148 +0x4a0 retail 0x71e0 BOOL CMFCRibbonBaseElement::IsCaptionButton() const
 };

@@ -2,6 +2,8 @@
 // Sources: manual_small_stub_implementations.cpp
 
 #include "detail/ManualSmallStubImplementationsSupport.h"
+#include "detail/RibbonContainerSupport.h"
+extern "C" void impl__CopyFrom_CMFCRibbonButton__MEAAXAEBVCMFCRibbonBaseElement___Z(CMFCRibbonButton*,const CMFCRibbonBaseElement*);
 
 extern "C" void MS_ABI impl__OnDraw_CMFCRibbonButton__UEAAXPEAVCDC___Z(
     CMFCRibbonButton* pThis, CDC* pDC);
@@ -27,29 +29,26 @@ static_assert(sizeof(CMFCRibbonDefaultPanelButtonRetailTail) == 0x280,
 // Symbol: ??0CMFCRibbonDefaultPanelButton@@QEAA@PEAVCMFCRibbonPanel@@@Z
 extern "C" void* MS_ABI impl___0CMFCRibbonDefaultPanelButton__QEAA_PEAVCMFCRibbonPanel___Z(
     void* pThis, void* pPanel) {
-    (void)pPanel;
-    return pThis;
+    // Retail 0x115650.
+    openmfc::ribbon::ConstructEmbeddedElement(pThis,g_retailVft_CMFCRibbonDefaultPanelButton,0x280,true);
+    openmfc::ribbon::Field<void*>(pThis,0x278)=pPanel;return pThis;
 }
-// Retail entry RVA 0x1156d0 (mfc140u) calls CMFCRibbonButton::CopyFrom (entry
-// RVA 0xe7aa0, mfc140u), copies fields at +0x278 and +0xe0, then when +0x278 is non-null
-// follows its +0x140 field and calls a helper with this+0xb8. Those layouts
-// and the helper's behavior are not modeled here.
-// TODO(clean-room): keep stubbed until the required ribbon-button shadow layout is available.
+
 // Symbol: ?CopyFrom@CMFCRibbonDefaultPanelButton@@UEAAXAEBVCMFCRibbonBaseElement@@@Z
 extern "C" void MS_ABI impl__CopyFrom_CMFCRibbonDefaultPanelButton__UEAAXAEBVCMFCRibbonBaseElement___Z(
     void* pThis, const CMFCRibbonBaseElement& source) {
-    (void)pThis;
-    (void)source;
+    // Retail 0x1156d0.
+    using namespace openmfc::ribbon;
+    impl__CopyFrom_CMFCRibbonButton__MEAAXAEBVCMFCRibbonBaseElement___Z(static_cast<CMFCRibbonButton*>(pThis),&source);
+    auto* panel=Field<CMFCRibbonPanel*>(&source,0x278);Field<void*>(pThis,0x278)=panel;
+    Field<void*>(pThis,0xe0)=Field<void*>(&source,0xe0);
+    if(panel) Field<CString>(pThis,0xb8)=panel->m_strName;
 }
 
-// Retail RVA 0x115610 (mfc140u) allocates 0x280 bytes and calls this class's
-// constructor at RVA 0x115650. The existing constructor thunk in this file
-// only returns pThis and does not initialize the allocated object, so using it
-// here would not create a valid CObject.
-// TODO(clean-room): factory requires a faithful constructor/vtable implementation.
 // Symbol: ?CreateObject@CMFCRibbonDefaultPanelButton@@SAPEAVCObject@@XZ
 extern "C" void* MS_ABI impl__CreateObject_CMFCRibbonDefaultPanelButton__SAPEAVCObject__XZ() {
-    return nullptr;
+    // Retail 0x115610.
+    return impl___0CMFCRibbonDefaultPanelButton__QEAA_PEAVCMFCRibbonPanel___Z(::operator new(0x280),nullptr);
 }
 
 // Retail RVA 0x1159c0 (mfc140u) dispatches to a qualifying original element;
