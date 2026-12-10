@@ -54,23 +54,23 @@ extern "C" void MS_ABI impl__GetPathName_CFileDialog__QEBA_AV__CStringT__WV__Str
     new(__ret) CString(pThis->GetPathName());
 }
 extern "C" void MS_ABI impl__GetFileName_CFileDialog__QEBA_AV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL__XZ(
-    CString* __ret, const CFileDialog* pThis) {
+    const CFileDialog* pThis, CString* __ret) {
     new(__ret) CString(pThis->GetFileName());
 }
 extern "C" void MS_ABI impl__GetFileExt_CFileDialog__QEBA_AV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL__XZ(
-    CString* __ret, const CFileDialog* pThis) {
+    const CFileDialog* pThis, CString* __ret) {
     new(__ret) CString(pThis->GetFileExt());
 }
 extern "C" void MS_ABI impl__GetFileTitle_CFileDialog__QEBA_AV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL__XZ(
-    CString* __ret, const CFileDialog* pThis) {
+    const CFileDialog* pThis, CString* __ret) {
     new(__ret) CString(pThis->GetFileTitle());
 }
 extern "C" void MS_ABI impl__GetFolderPath_CFileDialog__QEBA_AV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL__XZ(
-    CString* __ret, const CFileDialog* pThis) {
+    const CFileDialog* pThis, CString* __ret) {
     new(__ret) CString(pThis->GetFolderPath());
 }
 extern "C" void MS_ABI impl__GetNextPathName_CFileDialog__QEBA_AV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL__AEAPEAU__POSITION___Z(
-    CString* __ret, const CFileDialog* pThis, void** p0) {
+    const CFileDialog* pThis, CString* __ret, void** p0) {
     new(__ret) CString(pThis->GetNextPathName(*p0));
 }
 COLORREF s_acrCustClr[16] = {

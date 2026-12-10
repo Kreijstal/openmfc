@@ -48,8 +48,18 @@ struct IShellItem;
 
 extern "C" void MS_ABI impl__AfxThrowInvalidArgException__YAXXZ();
 extern "C" void MS_ABI impl__AfxThrowMemoryException__YAXXZ();
+extern "C" void MS_ABI impl__AfxThrowNotSupportedException__YAXXZ();
 extern "C" void* MS_ABI impl___2_YAPEAX_K_Z(size_t);
 
+extern "C" HWND MS_ABI impl__PreModal_CDialog__IEAAPEAUHWND____XZ(CDialog*);
+extern "C" void MS_ABI impl__PostModal_CDialog__IEAAXXZ(CDialog*);
+extern "C" int MS_ABI impl__AfxUnhookWindowCreate__YAHXZ();
+extern "C" void MS_ABI impl__AfxHookWindowCreate__YAXPEAVCWnd___Z(CWnd*);
+extern "C" CWnd* MS_ABI impl__FromHandlePermanent_CWnd__SAPEAV1_PEAUHWND_____Z(HWND);
+extern "C" int MS_ABI impl__SubclassWindow_CWnd__QEAAHPEAUHWND_____Z(CWnd*,HWND);
+extern "C" INT_PTR CALLBACK impl__AfxDlgProc__YA_JPEAUHWND____I_K_J_Z(HWND,UINT,WPARAM,LPARAM);
+extern "C" void MS_ABI impl__ApplyOFNToShellDialog_CFileDialog__QEAAXXZ(CFileDialog*);
+namespace { UINT_PTR CALLBACK FileDialogHook(HWND,UINT,WPARAM,LPARAM); }
 namespace {
 using openmfc::detail::WindowSlot;
 // Retail IID data: 0x34c5d8, 0x34c5e8, 0x34c5f8, 0x34c608, 0x2d9958.
@@ -85,7 +95,16 @@ HRESULT CreateFileDialogShellItem(const wchar_t* path, const GUID& iid, void** o
     }
     return create ? create(path, nullptr, iid, out) : E_FAIL;
 }
+struct FileDialogModuleScope {
+    alignas(void*) void* storage[2];
+    explicit FileDialogModuleScope(CFileDialog* outer) {
+        auto* module = *reinterpret_cast<AFX_MODULE_STATE**>(reinterpret_cast<char*>(outer) + 0x38);
+        impl___0AFX_MAINTAIN_STATE2__QEAA_PEAVAFX_MODULE_STATE___Z(storage, module);
+    }
+    ~FileDialogModuleScope() { impl___1AFX_MAINTAIN_STATE2__QEAA_XZ(storage); }
+};
 void InitializeFileDialogShell(CFileDialog* dialog);
+void InstallFileDialogCallbacks(CFileDialog* dialog);
 }
 
 
@@ -106,125 +125,124 @@ void InitializeFileDialogShell(CFileDialog* dialog);
 
 // Symbol: ?DoModal@CFileDialog@@UEAA_JXZ
 intptr_t CFileDialog::DoModal() {
-    CFileDialogControlState* state = GetFileDialogState(this, true);
-    if (state) {
-        state->selectedPaths.clear();
-        state->controlStates.clear();
-        state->checkState.clear();
-        state->editText.clear();
-        state->controlLabels.clear();
-        state->selectedItem.clear();
-        state->controlItems.clear();
-        state->visualGroupActive = false;
-    }
-
-    // Allocate buffer for multiple file selection
-    const size_t nBufferSize = 65536;
-    std::vector<wchar_t> buffer(nBufferSize);
-    wchar_t* szFile = buffer.data();
-    memset(szFile, 0, nBufferSize * sizeof(wchar_t));
-
-    if (!state->fileName.IsEmpty()) {
-        wcsncpy(szFile, (const wchar_t*)state->fileName, MAX_PATH - 1);
-    }
-
-    OPENFILENAMEW ofn;
-    memset(&ofn, 0, sizeof(ofn));
-    ofn.lStructSize = sizeof(ofn);
-    ofn.hwndOwner = state ? state->owner : nullptr;
-    ofn.lpstrFile = szFile;
-    ofn.nMaxFile = (DWORD)nBufferSize;
-    ofn.lpstrFilter = m_strFilter.IsEmpty() ? L"All Files\0*.*\0" : (const wchar_t*)m_strFilter;
-    ofn.nFilterIndex = 1;
-    ofn.lpstrDefExt = state->defExt.IsEmpty() ? nullptr : (const wchar_t*)state->defExt;
-    ofn.lpstrInitialDir = state->initialDir.IsEmpty() ? nullptr : (const wchar_t*)state->initialDir;
-    ofn.Flags = state->flags | OFN_EXPLORER;
-
-    BOOL bResult;
-    if (m_bOpenFileDialog) {
-        bResult = GetOpenFileNameW(&ofn);
-    } else {
-        bResult = GetSaveFileNameW(&ofn);
-    }
-
-    if (bResult) {
-        // Check for multiple file selection (OFN_ALLOWMULTISELECT flag)
-        if ((state->flags & OFN_ALLOWMULTISELECT) && szFile[wcslen(szFile) + 1] != L'\0') {
-            // Multiple files selected: directory followed by null-separated filenames
-            state->folderPath = szFile;
-            if (state) {
-                const wchar_t* pFirstFile = szFile + wcslen(szFile) + 1;
-                while (*pFirstFile != L'\0') {
-                    const wchar_t* pNextNull = pFirstFile + wcslen(pFirstFile) + 1;
-                    CString filePath = state->folderPath + L"\\" + CString(pFirstFile);
-                    state->selectedPaths.push_back(filePath);
-                    pFirstFile = pNextNull;
-                }
-
-                if (!state->selectedPaths.empty()) {
-                    state->pathName = state->selectedPaths[0];
-                    const wchar_t* pFileName = wcsrchr((const wchar_t*)state->pathName, L'\\');
-                    state->fileNameOnly = pFileName != nullptr ? CString(pFileName + 1) : state->pathName;
-                }
-            }
-        } else {
-            CString fullPath = szFile;
-            state->pathName = fullPath;
-            if (state) {
-                state->selectedPaths.clear();
-                state->selectedPaths.push_back(fullPath);
-            }
-
-            // Extract file name from path
-            const wchar_t* pFileName = wcsrchr((const wchar_t*)fullPath, L'\\');
-            if (pFileName != nullptr) {
-                state->fileNameOnly = pFileName + 1;
-                state->folderPath = state->pathName.Left((int)(pFileName - (const wchar_t*)fullPath));
-            } else {
-                state->fileNameOnly = szFile;
-                state->folderPath = L"";
-            }
-        }
-
-        // Extract extension
-        const wchar_t* pExt = wcsrchr((const wchar_t*)state->fileNameOnly, L'.');
-        if (pExt != nullptr) {
-            state->fileExt = pExt + 1;
-            state->fileTitle = state->fileNameOnly.Left((int)(pExt - (const wchar_t*)state->fileNameOnly));
-        } else {
-            state->fileExt = L"";
-            state->fileTitle = state->fileNameOnly;
-        }
-
-        return IDOK;
-    }
-
-    return IDCANCEL;
+    // Retail RVA 0x20c0a0.
+    size_t length = wcslen(m_pOFN->lpstrFile) + 1;
+    memset(m_pOFN->lpstrFile + length,0,(m_pOFN->nMaxFile - length)*sizeof(wchar_t));
+    HWND focus = ::GetFocus();
+    m_pOFN->hwndOwner = impl__PreModal_CDialog__IEAAPEAUHWND____XZ(this);
+    impl__AfxUnhookWindowCreate__YAHXZ();
+    HWND owner = m_pOFN->hwndOwner;
+    BOOL disabled = owner && ::IsWindowEnabled(owner);
+    if (disabled) ::EnableWindow(owner,FALSE);
+    auto* thread = impl__AfxGetThreadState__YAPEAV_AFX_THREAD_STATE__XZ();
+    if (m_bVistaStyle != TRUE && (m_pOFN->Flags & OFN_EXPLORER)) thread->m_pAlternateWndInit = this;
+    else impl__AfxHookWindowCreate__YAXPEAVCWnd___Z(this);
+    INT_PTR result;
+    if (m_bVistaStyle == TRUE) {
+        impl__ApplyOFNToShellDialog_CFileDialog__QEAAXXZ(this);
+        HRESULT hr = WindowSlot<HRESULT (MS_ABI*)(void*,HWND)>(m_pIFileDialog,3)(m_pIFileDialog,owner);
+        result = hr == S_OK ? IDOK : IDCANCEL;
+    } else result = m_bOpenFileDialog ? GetOpenFileNameW(m_pOFN) : GetSaveFileNameW(m_pOFN);
+    thread->m_pAlternateWndInit = nullptr;
+    if (disabled) ::EnableWindow(owner,TRUE);
+    if (IsWindow(focus)) ::SetFocus(focus);
+    impl__PostModal_CDialog__IEAAXXZ(this);
+    return result ? result : IDCANCEL;
+}
+namespace {
+CString LegacyFileDialogText(HWND window, UINT message, bool* succeeded = nullptr) {
+    CString text;
+    wchar_t* buffer = text.GetBuffer(260);
+    LRESULT result = ::SendMessageW(::GetParent(window), message, 260, reinterpret_cast<LPARAM>(buffer));
+    if (succeeded) *succeeded = result >= 0;
+    if (result < 0) text.ReleaseBuffer(0); else text.ReleaseBuffer();
+    return text;
+}
 }
 // Symbol: ?GetPathName@CFileDialog@@QEBA?AV?$CStringT@_WV?$StrTraitMFC_DLL@_WV?$ChTraitsCRT@_W@ATL@@@@@ATL@@XZ
 CString CFileDialog::GetPathName() const {
-    auto* state = GetFileDialogState(this, true);
-    return state->pathName.IsEmpty() ? CString(m_pOFN->lpstrFile) : state->pathName;
+    // Retail RVA 0x20c350: live selection, then OFN fallback.
+    if (m_bVistaStyle == TRUE) {
+        if (!m_hWnd) return CString(m_pOFN->lpstrFile);
+        void* item = nullptr;
+        CString text;
+        if (SUCCEEDED(WindowSlot<HRESULT (MS_ABI*)(void*,void**)>(m_pIFileDialog,14)(m_pIFileDialog,&item))) {
+            DWORD attributes = 0;
+            HRESULT hr = WindowSlot<HRESULT (MS_ABI*)(void*,DWORD,DWORD*)>(item,6)(item,0x400000,&attributes);
+            bool skip = false;
+            if (hr == S_FALSE) skip = WindowSlot<HRESULT (MS_ABI*)(void*,DWORD,DWORD*)>(item,6)(item,0x20000000,&attributes) == S_OK;
+            if (!skip) {
+                wchar_t* path = nullptr;
+                if (SUCCEEDED(WindowSlot<HRESULT (MS_ABI*)(void*,DWORD,wchar_t**)>(item,5)(item,0x80058000,&path))) {
+                    text = path; CoTaskMemFree(path);
+                }
+            }
+            ReleaseFileDialogInterface(item);
+        }
+        return text;
+    }
+    if ((m_pOFN->Flags & OFN_EXPLORER) && m_hWnd) {
+        CString text = LegacyFileDialogText(m_hWnd,0x464);
+        if (!text.IsEmpty()) {
+            bool ok;
+            text = LegacyFileDialogText(m_hWnd,0x465,&ok);
+            if (ok) return text;
+        }
+    }
+    return CString(m_pOFN->lpstrFile);
 }
 // Symbol: ?GetFileName@CFileDialog@@QEBA?AV?$CStringT@_WV?$StrTraitMFC_DLL@_WV?$ChTraitsCRT@_W@ATL@@@@@ATL@@XZ
 CString CFileDialog::GetFileName() const {
-    auto* state = GetFileDialogState(this, true);
-    return state->fileNameOnly;
+    // Retail RVA 0x20c7b0.
+    if (m_bVistaStyle == TRUE) {
+        if (m_hWnd) {
+            wchar_t* name = nullptr;
+            if (SUCCEEDED(WindowSlot<HRESULT (MS_ABI*)(void*,wchar_t**)>(m_pIFileDialog,16)(m_pIFileDialog,&name))) {
+                CString text(name); CoTaskMemFree(name); return text;
+            }
+        }
+    } else if ((m_pOFN->Flags & OFN_EXPLORER) && m_hWnd) {
+        bool ok;
+        CString text = LegacyFileDialogText(m_hWnd,0x464,&ok);
+        if (ok) return text;
+    }
+    return CString(m_pOFN->lpstrFileTitle);
 }
 // Symbol: ?GetFileExt@CFileDialog@@QEBA?AV?$CStringT@_WV?$StrTraitMFC_DLL@_WV?$ChTraitsCRT@_W@ATL@@@@@ATL@@XZ
 CString CFileDialog::GetFileExt() const {
-    auto* state = GetFileDialogState(this, true);
-    return state->fileExt;
+    // Retail RVA 0x20ca10.
+    if (m_bVistaStyle == TRUE || ((m_pOFN->Flags & OFN_EXPLORER) && m_hWnd)) {
+        CString text;
+        if (m_bVistaStyle == TRUE) text = m_hWnd ? GetFileName() : GetPathName();
+        else {
+            bool ok; text = LegacyFileDialogText(m_hWnd,0x464,&ok);
+            if (!ok) return CString();
+        }
+        const wchar_t* extension = PathFindExtensionW(text);
+        return CString(extension && *extension == L'.' ? extension + 1 : L"");
+    }
+    auto* ofn = m_pofnTemp ? m_pofnTemp : m_pOFN;
+    return CString(ofn->nFileExtension ? ofn->lpstrFile + ofn->nFileExtension : L"");
 }
 // Symbol: ?GetFileTitle@CFileDialog@@QEBA?AV?$CStringT@_WV?$StrTraitMFC_DLL@_WV?$ChTraitsCRT@_W@ATL@@@@@ATL@@XZ
 CString CFileDialog::GetFileTitle() const {
-    auto* state = GetFileDialogState(this, true);
-    return state->fileTitle;
+    // Retail RVA 0x20ccf0.
+    CString text = GetFileName();
+    PathRemoveExtensionW(text.GetBuffer()); text.ReleaseBuffer(); return text;
 }
 // Symbol: ?GetFolderPath@CFileDialog@@QEBA?AV?$CStringT@_WV?$StrTraitMFC_DLL@_WV?$ChTraitsCRT@_W@ATL@@@@@ATL@@XZ
 CString CFileDialog::GetFolderPath() const {
-    auto* state = GetFileDialogState(this, true);
-    return state->folderPath;
+    // Retail RVA 0x20d190: failure yields an empty string.
+    if (m_bVistaStyle != TRUE) return LegacyFileDialogText(m_hWnd,0x466);
+    CString text; void* item = nullptr;
+    if (SUCCEEDED(WindowSlot<HRESULT (MS_ABI*)(void*,void**)>(m_pIFileDialog,13)(m_pIFileDialog,&item))) {
+        wchar_t* name = nullptr;
+        if (SUCCEEDED(WindowSlot<HRESULT (MS_ABI*)(void*,DWORD,wchar_t**)>(item,5)(item,0x80058000,&name))) {
+            text = name; CoTaskMemFree(name);
+        }
+        ReleaseFileDialogInterface(item);
+    }
+    return text;
 }
 // Symbol: ?GetNextPathName@CFileDialog@@QEBA?AV?$CStringT@_WV?$StrTraitMFC_DLL@_WV?$ChTraitsCRT@_W@ATL@@@@@ATL@@AEAPEAU__POSITION@@@Z
 CString CFileDialog::GetNextPathName(void*& pos) const {
@@ -635,12 +653,13 @@ extern "C" void MS_ABI impl__HideControl_CFileDialog__QEAAXH_Z(CFileDialog* pThi
 // hr = p->MakeProminent(dwIDCtl) (slot 0xe0/8 = 28), p->Release(), return hr.
 // Note retail does not null-check p on the Vista path; on that path the result
 // is whatever IFileDialogCustomize::MakeProminent returned (S_OK on success).
-// STUB: MakeProminent forwarding is not implemented; this still returns S_OK
 // without calling the shell customization interface.
 extern "C" HRESULT MS_ABI impl__MakeProminent_CFileDialog__QEAAJK_Z(CFileDialog* pThis, unsigned long dwIDCtl) {
-    (void)pThis;
-    (void)dwIDCtl;
-    return S_OK;
+    // Retail RVA 0x20e2a0.
+    if (!static_cast<CFileDialogAccess*>(pThis)->m_bVistaStyle) return E_NOTIMPL;
+    void* customize = impl__GetIFileDialogCustomize_CFileDialog__QEAAPEAUIFileDialogCustomize__XZ(pThis);
+    HRESULT hr = WindowSlot<HRESULT (MS_ABI*)(void*,DWORD)>(customize,28)(customize,dwIDCtl);
+    ReleaseFileDialogInterface(customize); return hr;
 }
 // The eight overridables below share one retail body: export RVA 0x27d0 in
 // mfc140u, resolved through the mfc140u export address table (ordinals 8708
@@ -860,12 +879,13 @@ extern "C" HRESULT MS_ABI impl__SetSelectedControlItem_CFileDialog__QEAAJKK_Z(
 //     m_pOFN->lpTemplateName = (m_pOFN->Flags & OFN_EXPLORER) ? lpWin4ID : lpWin3ID;
 //     m_pOFN->Flags |= OFN_ENABLETEMPLATE;
 // (+0x138 m_bVistaStyle, +0x130 m_pOFN, OFN +0x60 Flags, +0x80 lpTemplateName.)
-// STUB: SetTemplate has not yet been ported to the persistent OFN fields.
 extern "C" void MS_ABI impl__SetTemplate_CFileDialog__QEAAXPEB_W0_Z(
     CFileDialog* pThis, const wchar_t* lpWin3ID, const wchar_t* lpWin4ID) {
-    (void)pThis;
-    (void)lpWin3ID;
-    (void)lpWin4ID;
+    // Retail RVA 0x20d140.
+    auto* self = static_cast<CFileDialogAccess*>(pThis);
+    if (self->m_bVistaStyle == TRUE) impl__AfxThrowNotSupportedException__YAXXZ();
+    self->m_pOFN->lpTemplateName = (self->m_pOFN->Flags & OFN_EXPLORER) ? lpWin4ID : lpWin3ID;
+    self->m_pOFN->Flags |= OFN_ENABLETEMPLATE;
 }
 // Symbol: ?StartVisualGroup@CFileDialog@@QEAAJKAEBV?$CStringT@_WV?$StrTraitMFC_DLL@_WV?$ChTraitsCRT@_W@ATL@@@@@ATL@@@Z
 extern "C" HRESULT MS_ABI impl__StartVisualGroup_CFileDialog__QEAAJKAEBV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL___Z(
@@ -878,21 +898,79 @@ extern "C" HRESULT MS_ABI impl__StartVisualGroup_CFileDialog__QEAAJKAEBV__CStrin
     return S_OK;
 }
 // Symbol: ?UpdateOFNFromShellDialog@CFileDialog@@UEAAXXZ
-// Retail (RVA 0x20a680, mfc140u; ~0x900 bytes): returns immediately unless
-// m_bVistaStyle (+0x138) == 1; then m_pIFileDialog (+0x148)->GetResult(&psi)
-// (slot 0xa0/8 = 20).  On success: if GetIFileSaveDialog() (0x20b740) is
-// non-null, GetProperties (slot 0xf0/8 = 30) + ApplyProperties(psi, store,
-// m_hWnd, NULL) (slot 0xf8/8 = 31) and both are Release()d; then
-// psi->GetDisplayName(SIGDN_FILESYSPATH = 0x80058000, &pszPath) and the path
-// is copied back into m_pOFN.  On GetResult FAILURE it is not an error: if
-// m_pOFN->Flags (+0x60) has OFN_ALLOWMULTISELECT (0x200) it QIs
-// IID_IFileOpenDialog (0x34c5f8), GetResults (slot 0xd8/8 = 27),
-// IShellItemArray::EnumItems (slot 0x48/8 = 9) and walks IEnumShellItems::Next
-// (slot 3) to build the multi-selection.  (The copy-back tails were not read
-// instruction by instruction.)
-// STUB: shell selection and property copying back into the OFN is not implemented.
 extern "C" void MS_ABI impl__UpdateOFNFromShellDialog_CFileDialog__UEAAXXZ(CFileDialog* pThis) {
-    (void)pThis;
+    // Retail RVA 0x20a680..0x20af33.
+    auto* self = static_cast<CFileDialogAccess*>(pThis);
+    if (self->m_bVistaStyle != TRUE) return;
+    auto* ofn = self->m_pOFN;
+    void* dialog = self->m_pIFileDialog;
+    void* item = nullptr;
+    HRESULT hr = WindowSlot<HRESULT (MS_ABI*)(void*,void**)>(dialog,20)(dialog,&item);
+    if (SUCCEEDED(hr)) {
+        void* save = impl__GetIFileSaveDialog_CFileDialog__QEAAPEAUIFileSaveDialog__XZ(pThis);
+        if (save) {
+            void* properties = nullptr;
+            if (SUCCEEDED(WindowSlot<HRESULT (MS_ABI*)(void*,void**)>(save,30)(save,&properties))) {
+                WindowSlot<HRESULT (MS_ABI*)(void*,void*,void*,HWND,void*)>(save,31)(save,item,properties,pThis->m_hWnd,nullptr);
+                ReleaseFileDialogInterface(properties);
+            }
+            ReleaseFileDialogInterface(save);
+        }
+        wchar_t* name = nullptr;
+        if (SUCCEEDED(WindowSlot<HRESULT (MS_ABI*)(void*,DWORD,wchar_t**)>(item,5)(item,0x80058000,&name))) {
+            CString folder(name); PathRemoveFileSpecW(folder.GetBuffer()); folder.ReleaseBuffer();
+            size_t start = folder.GetLength(); if (name[start] == L'\\') ++start;
+            wcsncpy_s(ofn->lpstrFile,ofn->nMaxFile,name,_TRUNCATE);
+            wcsncpy_s(ofn->lpstrFileTitle,ofn->nMaxFileTitle,name+start,_TRUNCATE);
+            ofn->lpstrFile[wcslen(ofn->lpstrFile)+1] = 0;
+            CoTaskMemFree(name);
+        }
+        ReleaseFileDialogInterface(item);
+    } else if (ofn->Flags & OFN_ALLOWMULTISELECT) {
+        void* open = nullptr;
+        if (SUCCEEDED(QueryFileDialogInterface(dialog,fileOpenIID,&open))) {
+            void* array = nullptr;
+            if (SUCCEEDED(WindowSlot<HRESULT (MS_ABI*)(void*,void**)>(open,27)(open,&array))) {
+                void* enumerator = nullptr;
+                if (SUCCEEDED(WindowSlot<HRESULT (MS_ABI*)(void*,void**)>(array,9)(array,&enumerator))) {
+                    ULONG fetched = 0;
+                    void* selected = nullptr;
+                    auto next = [&]() { return WindowSlot<HRESULT (MS_ABI*)(void*,ULONG,void**,ULONG*)>(enumerator,3)(enumerator,1,&selected,&fetched); };
+                    if (next() == S_OK) {
+                        wchar_t* cursor = ofn->lpstrFile;
+                        wchar_t* name = nullptr;
+                        if (SUCCEEDED(WindowSlot<HRESULT (MS_ABI*)(void*,DWORD,wchar_t**)>(selected,5)(selected,0x80058000,&name))) {
+                            PathRemoveFileSpecW(name);
+                            wcsncpy_s(cursor,ofn->nMaxFile,name,_TRUNCATE);
+                            cursor += wcslen(name)+1; CoTaskMemFree(name);
+                        }
+                        do {
+                            name = nullptr;
+                            if (SUCCEEDED(WindowSlot<HRESULT (MS_ABI*)(void*,DWORD,wchar_t**)>(selected,5)(selected,0x80058000,&name))) {
+                                CString folder(name); PathRemoveFileSpecW(folder.GetBuffer()); folder.ReleaseBuffer();
+                                size_t start = folder.GetLength(); if (name[start] == L'\\') ++start;
+                                size_t remaining = ofn->nMaxFile - (cursor-ofn->lpstrFile);
+                                wcsncpy_s(cursor,remaining,name+start,_TRUNCATE);
+                                cursor += wcslen(name+start)+1; CoTaskMemFree(name);
+                            }
+                            ReleaseFileDialogInterface(selected);
+                        } while (cursor < ofn->lpstrFile+ofn->nMaxFile-1 && next() == S_OK);
+                        if (cursor < ofn->lpstrFile+ofn->nMaxFile-1) *cursor = 0;
+                        else ofn->lpstrFile[ofn->nMaxFile-2] = ofn->lpstrFile[ofn->nMaxFile-1] = 0;
+                    }
+                    ReleaseFileDialogInterface(enumerator);
+                }
+                ReleaseFileDialogInterface(array);
+            }
+            ReleaseFileDialogInterface(open);
+        }
+    }
+    CString path = pThis->CFileDialog::GetPathName();
+    const wchar_t* file = PathFindFileNameW(path);
+    const wchar_t* extension = PathFindExtensionW(path);
+    ofn->nFileOffset = static_cast<WORD>(path.GetLength() - wcslen(file));
+    ofn->nFileExtension = static_cast<WORD>(path.GetLength() - ((extension && *extension == L'.') ? wcslen(extension+1) : 0));
+
 }
 CFileDialog::CFileDialog(int bOpenFileDialog,
                          const wchar_t* lpszDefExt,
@@ -902,12 +980,13 @@ CFileDialog::CFileDialog(int bOpenFileDialog,
                          CWnd* pParentWnd,
                          unsigned long dwSize,
                          int bVistaStyle)
-    : CDialog(), m_pOFN(nullptr), m_bVistaStyle(FALSE), m_bPickFoldersMode(FALSE),
+    : CDialog(UINT(0), pParentWnd), m_pOFN(nullptr), m_bVistaStyle(FALSE), m_bPickFoldersMode(FALSE),
       m_bPickNonFileSysFoldersMode(FALSE), m_dwCookie(0), m_pIFileDialog(nullptr),
       m_pIFileDialogCustomize(nullptr), m_bOpenFileDialog(bOpenFileDialog),
       m_pofnTemp(nullptr), m_bFileTypesSet(FALSE), m_xFileDialogEvents(nullptr),
       m_xFileDialogControlEvents(nullptr) {
 
+    InstallFileDialogCallbacks(this);
     CFileDialogControlState* state = GetFileDialogState(this, true);
     if (state) {
         state->owner = pParentWnd ? pParentWnd->GetSafeHwnd() : nullptr;
@@ -921,6 +1000,9 @@ CFileDialog::CFileDialog(int bOpenFileDialog,
     if (!m_pOFN) impl__AfxThrowMemoryException__YAXXZ();
     m_szFileName[0] = m_szFileTitle[0] = 0;
     if (lpszFileName) wcsncpy_s(m_szFileName, 260, lpszFileName, _TRUNCATE);
+    m_nIDHelp = bOpenFileDialog ? 0x7004 : 0x7005;
+    m_pOFN->hInstance = AfxGetInstanceHandle();
+    m_pOFN->lpfnHook = FileDialogHook;
     m_pOFN->lStructSize = size;
     m_pOFN->lpstrFile = m_szFileName;
     m_pOFN->nMaxFile = 260;
@@ -943,21 +1025,26 @@ CFileDialog::CFileDialog(int bOpenFileDialog,
     m_bVistaStyle = version.dwMajorVersion >= 6 ? bVistaStyle : FALSE;
     if (m_bVistaStyle == TRUE) InitializeFileDialogShell(this);
 }
-CFileDialog::~CFileDialog() {
-    // Retail destructor RVA 0x20a5b0: unadvise, release both COM references.
-    free(m_pOFN);
-    if (m_bVistaStyle == TRUE) {
-        CheckFileDialogHR(WindowSlot<HRESULT (MS_ABI*)(void*, DWORD)>(m_pIFileDialog, 8)(m_pIFileDialog, m_dwCookie));
-        ReleaseFileDialogInterface(m_pIFileDialogCustomize);
-        ReleaseFileDialogInterface(m_pIFileDialog);
+namespace {
+void FileDialogTeardown(CFileDialogAccess* self) {
+    // Retail RVA 0x20a5b0.
+    free(self->m_pOFN);
+    if (self->m_bVistaStyle == TRUE) {
+        CheckFileDialogHR(WindowSlot<HRESULT (MS_ABI*)(void*,DWORD)>(self->m_pIFileDialog,8)(self->m_pIFileDialog,self->m_dwCookie));
+        ReleaseFileDialogInterface(self->m_pIFileDialogCustomize);
+        ReleaseFileDialogInterface(self->m_pIFileDialog);
         CoUninitialize();
     }
+}
+}
+CFileDialog::~CFileDialog() {
+    FileDialogTeardown(static_cast<CFileDialogAccess*>(this));
     EraseFileDialogState(this);
 }
-void CFileDialog::SetDefExt(const wchar_t* lpszDefExt) {
-    auto* state = GetFileDialogState(this, true);
-    state->defExt = lpszDefExt;
-    m_pOFN->lpstrDefExt = state->defExt;
+void CFileDialog::SetDefExt(const wchar_t* extension) {
+    // Retail RVA 0x20d4d0: update the active dialog only.
+    if (m_bVistaStyle == TRUE) CheckFileDialogHR(SetFileDialogText(m_pIFileDialog,22,extension));
+    else ::SendMessageW(::GetParent(m_hWnd),0x46a,0,reinterpret_cast<LPARAM>(extension));
 }
 // Symbol: ??0CFileDialog@@QEAA@HPEB_W0K0PEAVCWnd@@KH@Z
 extern "C" void* MS_ABI impl___0CFileDialog__QEAA_HPEB_W0K0PEAVCWnd__KH_Z(
@@ -984,66 +1071,58 @@ extern "C" void* MS_ABI impl___0CFileDialog__QEAA_HPEB_W0K0PEAVCWnd__KH_Z(
 //     0x358/8 = 107 OnFolderChange             0x360/8 = 108 OnTypeChange
 //     0x368/8 = 109 OnItemSelected             0x370/8 = 110 OnButtonClicked
 //     0x378/8 = 111 OnCheckButtonToggled       0x380/8 = 112 OnControlActivating
-// CFileDialog now owns both interface parts, but afxwin.h still lacks the
-// retail callback virtual slots. Methods that dispatch to an outer virtual
-// therefore stay stubs. The three callbacks whose
-// retail body only switches/restores module state and returns S_OK reproduce
-// that guard using the existing AFX_MAINTAIN_STATE2 thunks.
+// Primary callback slots 101..112 follow the retail order in afxdlgs.h.
 // ---------------------------------------------------------------------------
 
 // Symbol: ?OnButtonClicked@XFileDialogControlEvents@CFileDialog@@UEAAJPEAUIFileDialogCustomize@@K@Z
 // Retail (RVA 0x20bf70, mfc140u): METHOD_PROLOGUE(-0x588); pThis->OnButtonClicked(dwIDCtl)
-// via slot 110; return S_OK.  STUB: the outer callback virtual slot is not installed.
 extern "C" HRESULT MS_ABI impl__OnButtonClicked_XFileDialogControlEvents_CFileDialog__UEAAJPEAUIFileDialogCustomize__K_Z(
     void* pInner, IFileDialogCustomize* pfdc, unsigned long dwIDCtl) {
-    (void)pInner;
-    (void)pfdc;
-    (void)dwIDCtl;
+    auto* outer = reinterpret_cast<CFileDialog*>(static_cast<char*>(pInner) - 1416);
+    FileDialogModuleScope scope(outer);
+    WindowSlot<void (MS_ABI*)(CFileDialog*, DWORD)>(outer,110)(outer, dwIDCtl);
     return S_OK;
 }
 
 // Symbol: ?OnCheckButtonToggled@XFileDialogControlEvents@CFileDialog@@UEAAJPEAUIFileDialogCustomize@@KH@Z
 // Retail (RVA 0x20bfd0, mfc140u): METHOD_PROLOGUE(-0x588);
 // pThis->OnCheckButtonToggled(dwIDCtl, bChecked) via slot 111; return S_OK.
-// STUB: the outer callback virtual slot is not installed.
 extern "C" HRESULT MS_ABI impl__OnCheckButtonToggled_XFileDialogControlEvents_CFileDialog__UEAAJPEAUIFileDialogCustomize__KH_Z(
     void* pInner, IFileDialogCustomize* pfdc, unsigned long dwIDCtl, int bChecked) {
-    (void)pInner;
-    (void)pfdc;
-    (void)dwIDCtl;
-    (void)bChecked;
+    auto* outer = reinterpret_cast<CFileDialog*>(static_cast<char*>(pInner) - 1416);
+    FileDialogModuleScope scope(outer);
+    WindowSlot<void (MS_ABI*)(CFileDialog*, DWORD, BOOL)>(outer,111)(outer, dwIDCtl, bChecked);
     return S_OK;
 }
 
 // Symbol: ?OnControlActivating@XFileDialogControlEvents@CFileDialog@@UEAAJPEAUIFileDialogCustomize@@K@Z
 // Retail (RVA 0x20c040, mfc140u): METHOD_PROLOGUE(-0x588); pThis->OnControlActivating(dwIDCtl)
-// via slot 112; return S_OK.  STUB: the outer callback virtual slot is not installed.
 extern "C" HRESULT MS_ABI impl__OnControlActivating_XFileDialogControlEvents_CFileDialog__UEAAJPEAUIFileDialogCustomize__K_Z(
     void* pInner, IFileDialogCustomize* pfdc, unsigned long dwIDCtl) {
-    (void)pInner;
-    (void)pfdc;
-    (void)dwIDCtl;
+    auto* outer = reinterpret_cast<CFileDialog*>(static_cast<char*>(pInner) - 1416);
+    FileDialogModuleScope scope(outer);
+    WindowSlot<void (MS_ABI*)(CFileDialog*, DWORD)>(outer,112)(outer, dwIDCtl);
     return S_OK;
 }
 
 // Symbol: ?OnFileOk@XFileDialogEvents@CFileDialog@@UEAAJPEAUIFileDialog@@@Z
 // Retail (RVA 0x20b9b0, mfc140u): METHOD_PROLOGUE(-0x580);
 // pThis->UpdateOFNFromShellDialog() (slot 101); return pThis->OnFileNameOK()
-// (slot 103) ? S_FALSE : S_OK.  STUB: outer callback virtual slots are not installed; S_OK is what the base-class OnFileNameOK (FALSE) yields.
 extern "C" HRESULT MS_ABI impl__OnFileOk_XFileDialogEvents_CFileDialog__UEAAJPEAUIFileDialog___Z(
     void* pInner, IFileDialog* pfd) {
-    (void)pInner;
-    (void)pfd;
-    return S_OK;
+    auto* outer = reinterpret_cast<CFileDialog*>(static_cast<char*>(pInner) - 0x580);
+    FileDialogModuleScope scope(outer);
+    WindowSlot<void (MS_ABI*)(CFileDialog*)>(outer,101)(outer);
+    return WindowSlot<BOOL (MS_ABI*)(CFileDialog*)>(outer,103)(outer) ? S_FALSE : S_OK;
 }
 
 // Symbol: ?OnFolderChange@XFileDialogEvents@CFileDialog@@UEAAJPEAUIFileDialog@@@Z
 // Retail (RVA 0x20ba20, mfc140u): METHOD_PROLOGUE(-0x580); pThis->OnFolderChange()
-// via slot 107; return S_OK.  STUB: the outer callback virtual slot is not installed.
 extern "C" HRESULT MS_ABI impl__OnFolderChange_XFileDialogEvents_CFileDialog__UEAAJPEAUIFileDialog___Z(
     void* pInner, IFileDialog* pfd) {
-    (void)pInner;
-    (void)pfd;
+    auto* outer = reinterpret_cast<CFileDialog*>(static_cast<char*>(pInner) - 1408);
+    FileDialogModuleScope scope(outer);
+    WindowSlot<void (MS_ABI*)(CFileDialog*)>(outer,107)(outer);
     return S_OK;
 }
 
@@ -1092,13 +1171,11 @@ extern "C" HRESULT MS_ABI impl__OnHelp_XFileDialogEvents_CFileDialog__UEAAJPEAUI
 // Symbol: ?OnItemSelected@XFileDialogControlEvents@CFileDialog@@UEAAJPEAUIFileDialogCustomize@@KK@Z
 // Retail (RVA 0x20bf00, mfc140u): METHOD_PROLOGUE(-0x588);
 // pThis->OnItemSelected(dwIDCtl, dwIDItem) via slot 109; return S_OK.
-// STUB: the outer callback virtual slot is not installed.
 extern "C" HRESULT MS_ABI impl__OnItemSelected_XFileDialogControlEvents_CFileDialog__UEAAJPEAUIFileDialogCustomize__KK_Z(
     void* pInner, IFileDialogCustomize* pfdc, unsigned long dwIDCtl, unsigned long dwIDItem) {
-    (void)pInner;
-    (void)pfdc;
-    (void)dwIDCtl;
-    (void)dwIDItem;
+    auto* outer = reinterpret_cast<CFileDialog*>(static_cast<char*>(pInner) - 1416);
+    FileDialogModuleScope scope(outer);
+    WindowSlot<void (MS_ABI*)(CFileDialog*, DWORD, DWORD)>(outer,109)(outer, dwIDCtl, dwIDItem);
     return S_OK;
 }
 
@@ -1120,11 +1197,11 @@ extern "C" HRESULT MS_ABI impl__OnOverwrite_XFileDialogEvents_CFileDialog__UEAAJ
 
 // Symbol: ?OnSelectionChange@XFileDialogEvents@CFileDialog@@UEAAJPEAUIFileDialog@@@Z
 // Retail (RVA 0x20baa0, mfc140u): METHOD_PROLOGUE(-0x580); pThis->OnFileNameChange()
-// via slot 106; return S_OK.  STUB: the outer callback virtual slot is not installed.
 extern "C" HRESULT MS_ABI impl__OnSelectionChange_XFileDialogEvents_CFileDialog__UEAAJPEAUIFileDialog___Z(
     void* pInner, IFileDialog* pfd) {
-    (void)pInner;
-    (void)pfd;
+    auto* outer = reinterpret_cast<CFileDialog*>(static_cast<char*>(pInner) - 1408);
+    FileDialogModuleScope scope(outer);
+    WindowSlot<void (MS_ABI*)(CFileDialog*)>(outer,106)(outer);
     return S_OK;
 }
 
@@ -1136,13 +1213,17 @@ extern "C" HRESULT MS_ABI impl__OnSelectionChange_XFileDialogEvents_CFileDialog_
 // r = pThis->OnShareViolation(strPath) via slot 102; if pResponse == NULL ->
 // AfxThrowInvalidArgException; if r is 0, 1 or 2 (FDESVR_DEFAULT / ACCEPT /
 // REFUSE) *pResponse = r, any other value leaves *pResponse untouched; S_OK.
-// STUB: the outer callback virtual slot is not installed.
 extern "C" HRESULT MS_ABI impl__OnShareViolation_XFileDialogEvents_CFileDialog__UEAAJPEAUIFileDialog__PEAUIShellItem__PEAW4FDE_SHAREVIOLATION_RESPONSE___Z(
     void* pInner, IFileDialog* pfd, IShellItem* psi, int* pResponse) {
-    (void)pInner;
-    (void)pfd;
-    (void)psi;
-    (void)pResponse;
+    auto* outer = reinterpret_cast<CFileDialog*>(static_cast<char*>(pInner) - 0x580);
+    FileDialogModuleScope scope(outer);
+    if (!psi) impl__AfxThrowInvalidArgException__YAXXZ();
+    wchar_t* name = nullptr;
+    CheckFileDialogHR(WindowSlot<HRESULT (MS_ABI*)(void*,DWORD,wchar_t**)>(psi,5)(psi,0x80058000,&name));
+    CString path(name); CoTaskMemFree(name);
+    UINT response = WindowSlot<UINT (MS_ABI*)(CFileDialog*,const wchar_t*)>(outer,102)(outer,path);
+    if (!pResponse) impl__AfxThrowInvalidArgException__YAXXZ();
+    if (response <= 2) *pResponse = response;
     return S_OK;
 }
 
@@ -1151,11 +1232,13 @@ extern "C" HRESULT MS_ABI impl__OnShareViolation_XFileDialogEvents_CFileDialog__
 // pThis->m_pIFileDialog->GetFileTypeIndex(&idx) (IFileDialog slot 6, idx
 // preset to 0, HRESULT ignored); pThis->m_pOFN->nFilterIndex (+0x2c) = idx;
 // pThis->OnTypeChange() via slot 108; return S_OK.
-// STUB: OnTypeChange has not yet been ported to the shell fields and callback slot.
 extern "C" HRESULT MS_ABI impl__OnTypeChange_XFileDialogEvents_CFileDialog__UEAAJPEAUIFileDialog___Z(
     void* pInner, IFileDialog* pfd) {
-    (void)pInner;
-    (void)pfd;
+    auto* outer = reinterpret_cast<CFileDialogAccess*>(static_cast<char*>(pInner) - 0x580);
+    FileDialogModuleScope scope(outer); UINT index = 0;
+    WindowSlot<HRESULT (MS_ABI*)(void*,UINT*)>(outer->m_pIFileDialog,6)(outer->m_pIFileDialog,&index);
+    outer->m_pOFN->nFilterIndex = index;
+    WindowSlot<void (MS_ABI*)(CFileDialog*)>(outer,108)(outer);
     return S_OK;
 }
 
@@ -1164,14 +1247,6 @@ extern "C" ULONG MS_ABI impl__ExternalRelease_CCmdTarget__QEAAKXZ(CCmdTarget*);
 extern "C" ULONG MS_ABI impl__ExternalQueryInterface_CCmdTarget__QEAAKPEBXPEAPEAX_Z(CCmdTarget*, const void*, void**);
 
 namespace {
-struct FileDialogModuleScope {
-    alignas(void*) void* storage[2];
-    explicit FileDialogModuleScope(CFileDialog* outer) {
-        auto* module = *reinterpret_cast<AFX_MODULE_STATE**>(reinterpret_cast<char*>(outer) + 0x38);
-        impl___0AFX_MAINTAIN_STATE2__QEAA_PEAVAFX_MODULE_STATE___Z(storage, module);
-    }
-    ~FileDialogModuleScope() { impl___1AFX_MAINTAIN_STATE2__QEAA_XZ(storage); }
-};
 // Retail sink IUnknown wrappers: 0x20b890/0x20b8d0/0x20b930 and
 // 0x20bdd0/0x20be10/0x20be70, using the outer CCmdTarget's lifetime.
 template<size_t Offset> CFileDialog* FileDialogOuter(void* part) {
@@ -1251,4 +1326,71 @@ const AFX_INTERFACEMAP* CFileDialog::GetThisInterfaceMap() {
 }
 const AFX_INTERFACEMAP* CFileDialog::GetInterfaceMap() const {
     return CFileDialog::GetThisInterfaceMap();
+}
+
+namespace {
+UINT_PTR CALLBACK FileDialogHook(HWND window, UINT message, WPARAM wParam, LPARAM lParam) {
+    // Retail RVA 0x207940.
+    static UINT share, fileOK, lbChanged, help, colorOK;
+    if (!window) return 0;
+    auto* thread = impl__AfxGetThreadState__YAPEAV_AFX_THREAD_STATE__XZ();
+    if (!thread) impl__AfxThrowInvalidArgException__YAXXZ();
+    if (thread->m_pAlternateWndInit && !impl__FromHandlePermanent_CWnd__SAPEAV1_PEAUHWND_____Z(window)) {
+        impl__SubclassWindow_CWnd__QEAAHPEAUHWND_____Z(thread->m_pAlternateWndInit,window);
+        thread->m_pAlternateWndInit = nullptr;
+    }
+    if (message == WM_INITDIALOG) {
+        lbChanged = RegisterWindowMessageW(L"commdlg_LBSelChangedNotify");
+        share = RegisterWindowMessageW(L"commdlg_ShareViolation");
+        fileOK = RegisterWindowMessageW(L"commdlg_FileNameOK");
+        colorOK = RegisterWindowMessageW(L"commdlg_ColorOK");
+        help = RegisterWindowMessageW(L"commdlg_help");
+        RegisterWindowMessageW(L"commdlg_SetRGBColor");
+        return impl__AfxDlgProc__YA_JPEAUHWND____I_K_J_Z(window,message,wParam,lParam);
+    }
+    if (message == help || (message == WM_COMMAND && LOWORD(wParam) == 0x40e)) {
+        ::SendMessageW(window,WM_COMMAND,0xe146,0); return 1;
+    }
+    if (message < 0xc000) return 0;
+    auto* outer = static_cast<CFileDialogAccess*>(impl__FromHandlePermanent_CWnd__SAPEAV1_PEAUHWND_____Z(window));
+    if (!outer || (outer->m_pOFN->Flags & OFN_EXPLORER)) return 0;
+    if (message == share) return WindowSlot<UINT (MS_ABI*)(CFileDialog*,const wchar_t*)>(outer,102)(outer,reinterpret_cast<const wchar_t*>(lParam));
+    if (message == fileOK) {
+        outer->m_pofnTemp = reinterpret_cast<OPENFILENAMEW*>(lParam);
+        BOOL result = WindowSlot<BOOL (MS_ABI*)(CFileDialog*)>(outer,103)(outer);
+        outer->m_pofnTemp = nullptr; return result;
+    }
+    if (message == lbChanged) WindowSlot<void (MS_ABI*)(CFileDialog*,UINT,UINT,UINT)>(outer,104)(outer,static_cast<UINT>(wParam),LOWORD(lParam),HIWORD(lParam));
+    if (message == colorOK) return WindowSlot<BOOL (MS_ABI*)(CFileDialog*)>(outer,101)(outer);
+    return 0;
+}
+}
+
+namespace {
+void InstallFileDialogCallbacks(CFileDialog* dialog) {
+    // Native CDialog supplies retail slots 0..100. The compiler vtable dump
+    // verifies that prefix; retail CFileDialog appends slots 101..112
+    // (mfc140u vftable RVA 0x325fa8, afxdlgs.h).
+    struct CallbackTable {
+        void* entries[114]; // RTTI locator, then 113 function pointers.
+        explicit CallbackTable(void** native) {
+            memcpy(entries,native-1,102*sizeof(void*));
+            entries[102] = reinterpret_cast<void*>(&impl__UpdateOFNFromShellDialog_CFileDialog__UEAAXXZ);
+            entries[103] = reinterpret_cast<void*>(&impl__OnShareViolation_CFileDialog__MEAAIPEB_W_Z);
+            entries[104] = reinterpret_cast<void*>(&impl__OnFileNameOK_CFileDialog__MEAAHXZ);
+            entries[105] = reinterpret_cast<void*>(&impl__OnLBSelChangedNotify_CFileDialog__MEAAXIII_Z);
+            entries[106] = reinterpret_cast<void*>(&impl__OnInitDone_CFileDialog__MEAAXXZ);
+            entries[107] = reinterpret_cast<void*>(&impl__OnFileNameChange_CFileDialog__MEAAXXZ);
+            entries[108] = reinterpret_cast<void*>(&impl__OnFolderChange_CFileDialog__MEAAXXZ);
+            entries[109] = reinterpret_cast<void*>(&impl__OnTypeChange_CFileDialog__MEAAXXZ);
+            entries[110] = reinterpret_cast<void*>(&impl__OnItemSelected_CFileDialog__MEAAXKK_Z);
+            entries[111] = reinterpret_cast<void*>(&impl__OnButtonClicked_CFileDialog__MEAAXK_Z);
+            entries[112] = reinterpret_cast<void*>(&impl__OnCheckButtonToggled_CFileDialog__MEAAXKH_Z);
+            entries[113] = reinterpret_cast<void*>(&impl__OnControlActivating_CFileDialog__MEAAXK_Z);
+        }
+    };
+    auto** object = reinterpret_cast<void***>(dialog);
+    static const CallbackTable table(*object);
+    *object = const_cast<void**>(table.entries+1);
+}
 }

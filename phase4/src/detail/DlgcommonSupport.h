@@ -150,31 +150,31 @@ extern "C" void MS_ABI impl__GetPathName_CFileDialog__QEBA_AV__CStringT__WV__Str
 
 namespace openmfc { namespace detail { namespace dlgcommon {
 extern "C" void MS_ABI impl__GetFileName_CFileDialog__QEBA_AV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL__XZ(
-    CString* __ret, const CFileDialog* pThis);
+    const CFileDialog* pThis, CString* __ret);
 } } }
 
 
 namespace openmfc { namespace detail { namespace dlgcommon {
 extern "C" void MS_ABI impl__GetFileExt_CFileDialog__QEBA_AV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL__XZ(
-    CString* __ret, const CFileDialog* pThis);
+    const CFileDialog* pThis, CString* __ret);
 } } }
 
 
 namespace openmfc { namespace detail { namespace dlgcommon {
 extern "C" void MS_ABI impl__GetFileTitle_CFileDialog__QEBA_AV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL__XZ(
-    CString* __ret, const CFileDialog* pThis);
+    const CFileDialog* pThis, CString* __ret);
 } } }
 
 
 namespace openmfc { namespace detail { namespace dlgcommon {
 extern "C" void MS_ABI impl__GetFolderPath_CFileDialog__QEBA_AV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL__XZ(
-    CString* __ret, const CFileDialog* pThis);
+    const CFileDialog* pThis, CString* __ret);
 } } }
 
 
 namespace openmfc { namespace detail { namespace dlgcommon {
 extern "C" void MS_ABI impl__GetNextPathName_CFileDialog__QEBA_AV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL__AEAPEAU__POSITION___Z(
-    CString* __ret, const CFileDialog* pThis, void** p0);
+    const CFileDialog* pThis, CString* __ret, void** p0);
 } } }
 
 
