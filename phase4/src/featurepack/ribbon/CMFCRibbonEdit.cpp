@@ -7,22 +7,32 @@
 #include "detail/CbarcoreSupport.h"
 #include "detail/MfccoreSupport.h"
 #include "detail/RibbonElementSideState.h"
+extern "C" int MS_ABI impl__SetACCData_CMFCRibbonButton__UEAAHPEAVCWnd__AEAVCAccessibilityData___Z(CMFCRibbonButton*,CWnd*,CAccessibilityData&);
 extern "C" void MS_ABI impl__CopyFrom_CMFCRibbonButton__MEAAXAEBVCMFCRibbonBaseElement___Z(CMFCRibbonButton*,const CMFCRibbonBaseElement*);
 
+extern double OpenMfcRibbonImageScale();
 // Retail mfc140u RVA 0xfb230.
 // Symbol: ?GetCompactSize@CMFCRibbonEdit@@UEAA?AVCSize@@PEAVCDC@@@Z
-extern "C" void* MS_ABI impl__GetCompactSize_CMFCRibbonEdit__UEAA_AVCSize__PEAVCDC___Z(const CMFCRibbonEdit* pThis, void* pRet, CDC* /*pDC*/) {
-    BuildCSizeResult(pRet, 80 + RibbonTextPixels(pThis), 22);
-
-    return pRet;
+extern "C" void* MS_ABI impl__GetCompactSize_CMFCRibbonEdit__UEAA_AVCSize__PEAVCDC___Z(const CMFCRibbonEdit* pThis, void* pRet, CDC* pDC) {
+    auto* e=const_cast<CMFCRibbonEdit*>(pThis); LONG width=e->m_sizeTextRight.cx; e->m_sizeTextRight.cx=0;
+    openmfc::ribbon_side::VSlot<void* (MS_ABI*)(void*,void*,CDC*)>(e,0x210)(e,pRet,pDC); e->m_sizeTextRight.cx=width; return pRet;
 }
 
 // Retail mfc140u RVA 0xfb040.
 // Symbol: ?GetIntermediateSize@CMFCRibbonEdit@@UEAA?AVCSize@@PEAVCDC@@@Z
-extern "C" void* MS_ABI impl__GetIntermediateSize_CMFCRibbonEdit__UEAA_AVCSize__PEAVCDC___Z(const CMFCRibbonEdit* pThis, void* pRet, CDC* /*pDC*/) {
-    BuildCSizeResult(pRet, 120 + RibbonTextPixels(pThis), 22);
-
-    return pRet;
+extern "C" void* MS_ABI impl__GetIntermediateSize_CMFCRibbonEdit__UEAA_AVCSize__PEAVCDC___Z(const CMFCRibbonEdit* pThis, void* pRet, CDC* pDC) {
+    auto* e=const_cast<CMFCRibbonEdit*>(pThis); int width=e->m_bFloatyMode?e->m_nWidthFloaty:e->m_nWidth;
+    double scale=OpenMfcRibbonImageScale(); if(scale>1.) width=static_cast<int>(width*scale+.5);
+    TEXTMETRICW tm{}; ::GetTextMetricsW(pDC->m_hAttribDC,&tm); int textHeight=tm.tmHeight+(tm.tmHeight&1);
+    if(e->m_pParent) e->m_szMargin.cy=(std::max)(2,(e->m_pParent->GetImageSize(FALSE).cy-textHeight+6)/2);
+    e->m_nLabelImageWidth=0; int height=textHeight+2*e->m_szMargin.cy;
+    if(!e->m_bQuickAccessMode && !e->m_bFloatyMode) {
+        CSize image; openmfc::ribbon_side::VSlot<CSize* (MS_ABI*)(void*,CSize*,int)>(e,0x238)(e,&image,1);
+        if(image.cx || image.cy) { e->m_nLabelImageWidth+=image.cx+2*e->m_szMargin.cx; height=(std::max)(height,int(image.cy)); }
+        if(e->m_sizeTextRight.cx>0) { e->m_nLabelImageWidth+=e->m_sizeTextRight.cx+2*e->m_szMargin.cx; height=(std::max)(height,int(e->m_sizeTextRight.cy)); }
+        width+=e->m_nLabelImageWidth;
+    }
+    BuildCSizeResult(pRet,width,height); return pRet;
 }
 // Symbol: ?OnDraw@CMFCRibbonEdit@@UEAAXPEAVCDC@@@Z
 extern "C" void MS_ABI impl__OnDraw_CMFCRibbonEdit__UEAAXPEAVCDC___Z(CMFCRibbonEdit* pThis, CDC* pDC) {
@@ -35,9 +45,8 @@ extern "C" void MS_ABI impl__OnDraw_CMFCRibbonEdit__UEAAXPEAVCDC___Z(CMFCRibbonE
 // Retail mfc140u RVA 0xfc760.
 // Symbol: ?OnEnable@CMFCRibbonEdit@@UEAAXH@Z
 extern "C" void MS_ABI impl__OnEnable_CMFCRibbonEdit__UEAAXH_Z(CMFCRibbonEdit* pThis, int bEnable) {
-    if (!pThis) return;
-    std::lock_guard<std::mutex> lock(g_ribbonMutex);
-    pThis->m_bIsDisabled = !bEnable;
+    if(pThis->m_pWndEdit && pThis->m_pWndEdit->m_hWnd) ::EnableWindow(pThis->m_pWndEdit->m_hWnd,bEnable);
+    if(pThis->m_pWndSpin && pThis->m_pWndSpin->m_hWnd) ::EnableWindow(pThis->m_pWndSpin->m_hWnd,bEnable);
 }
 CMFCRibbonEdit::CMFCRibbonEdit() { m_nMin = m_nMax = 0x7fffffff; m_bNotifyCommand = m_bForceDrawBorder = TRUE; m_szMargin = CSize(2,3); OpenMfcInstallRetailVft_CMFCRibbonEdit(this); }
 extern "C" void MS_ABI impl__DestroyCtrl_CMFCRibbonEdit__UEAAXXZ(void*);
@@ -241,15 +250,20 @@ extern "C" void MS_ABI impl__RepositionRibbonEditCtrl_CMFCRibbonEdit__IEAAXXZ(
     (void)pThis;
 }
 
+// Retail mfc140u RVA 0xfc9a0.
 // Symbol: ?SetACCData@CMFCRibbonEdit@@UEAAHPEAVCWnd@@AEAVCAccessibilityData@@@Z
 // mfc140.dll ANSI-twin entry RVA 0xfd550 calls base accessibility handling,
 // copies text from +0x298 and dispatches virtual getters; --u has no resolved entry.
 extern "C" int MS_ABI impl__SetACCData_CMFCRibbonEdit__UEAAHPEAVCWnd__AEAVCAccessibilityData___Z(
     void* pThis, CWnd* pParent, CAccessibilityData* pData) {
-    (void)pThis;
-    (void)pParent;
-    (void)pData;
-    return 0;
+    auto* p=static_cast<CMFCRibbonEdit*>(pThis);
+    impl__SetACCData_CMFCRibbonButton__UEAAHPEAVCWnd__AEAVCAccessibilityData___Z(p,pParent,*pData);
+    pData->m_strAccValue=p->m_strEdit;
+    BOOL spin=openmfc::ribbon_side::VSlot<BOOL (MS_ABI*)(void*)>(p,0x4c0)(p);
+    pData->m_nAccRole=spin ? ROLE_SYSTEM_PUSHBUTTON : ROLE_SYSTEM_TEXT;
+    if(spin) pData->m_bAccState=0;
+    if(openmfc::ribbon_side::VSlot<BOOL (MS_ABI*)(void*)>(p,0x1b8)(p)) pData->m_bAccState|=STATE_SYSTEM_PRESSED;
+    return TRUE;
 }
 
 extern "C" void MS_ABI impl__GetElementsByID_CMFCRibbonBar__QEAAXIAEAV__CArray_PEAVCMFCRibbonBaseElement__PEAV1____Z(CMFCRibbonBar*,UINT,RibbonElementArray&);

@@ -1,3 +1,4 @@
+#include "detail/RibbonElementSideState.h"
 #include "detail/RibbonRetailVtables.h"
 // CMFCRibbonStatusBarPane — OpenMFC implementation.
 // Sources: cbarcore.cpp, mfccore.cpp
@@ -28,6 +29,7 @@ extern "C" void MS_ABI impl__SetAnimationList_CMFCRibbonStatusBarPane__QEAAXPEAU
 extern "C" void MS_ABI impl__AnimTimerProc_CMFCRibbonStatusBarPane__KAXPEAUHWND____I_KK_Z(HWND, UINT, UINT_PTR, DWORD);
 namespace { std::mutex g_paneAnimationsLock; std::unordered_map<UINT_PTR, CMFCRibbonStatusBarPane*> g_paneAnimations; }
 
+extern "C" void MS_ABI impl__OnCalcTextSize_CMFCRibbonButton__UEAAXPEAVCDC___Z(CMFCRibbonButton*,CDC*);
 // Retail mfc140u RVA 0x1277a0.
 // Symbol: ??0CMFCRibbonStatusBarPane@@QEAA@IPEB_WHPEAUHICON__@@0H@Z
 extern "C" void* MS_ABI impl___0CMFCRibbonStatusBarPane__QEAA_IPEB_WHPEAUHICON____0H_Z(
@@ -57,20 +59,24 @@ extern "C" void* MS_ABI impl___0CMFCRibbonStatusBarPane__QEAA_IPEB_WPEAUHBITMAP_
     impl__SetAnimationList_CMFCRibbonStatusBarPane__QEAAXPEAUHBITMAP____HK_Z(p,hBmpAnimation,cxAnimation,dwAnimationSpeed); return p;
 }
 
+extern "C" void* MS_ABI impl__GetIntermediateSize_CMFCRibbonButton__UEAA_AVCSize__PEAVCDC___Z(const CMFCRibbonButton*,void*,CDC*);
 // Retail mfc140u RVA 0x127f10.
 // Symbol: ?GetIntermediateSize@CMFCRibbonStatusBarPane@@MEAA?AVCSize@@PEAVCDC@@@Z
-extern "C" void* MS_ABI impl__GetIntermediateSize_CMFCRibbonStatusBarPane__MEAA_AVCSize__PEAVCDC___Z(const CMFCRibbonStatusBarPane* pThis, void* pRet, CDC* /*pDC*/) {
-    BuildCSizeResult(pRet, 96 + RibbonTextPixels(pThis), 22);
-
+extern "C" void* MS_ABI impl__GetIntermediateSize_CMFCRibbonStatusBarPane__MEAA_AVCSize__PEAVCDC___Z(const CMFCRibbonStatusBarPane* pThis, void* pRet, CDC* pDC) {
+    if(pThis->m_AnimImages.GetCount()>0) { CSize size=pThis->m_AnimImages.GetImageSize(); BuildCSizeResult(pRet,size.cx+2*pThis->m_szMargin.cx,size.cy+2*pThis->m_szMargin.cy); }
+    else { impl__GetIntermediateSize_CMFCRibbonButton__UEAA_AVCSize__PEAVCDC___Z(pThis,pRet,pDC);
+        static_cast<CSize*>(pRet)->cx-=openmfc::ribbon_side::VSlot<int (MS_ABI*)(const void*)>(pThis,0x500)(pThis)+1; }
     return pRet;
 }
 
 // Retail mfc140u RVA 0x127c10.
 // Symbol: ?OnCalcTextSize@CMFCRibbonStatusBarPane@@MEAAXPEAVCDC@@@Z
 extern "C" void MS_ABI impl__OnCalcTextSize_CMFCRibbonStatusBarPane__MEAAXPEAVCDC___Z(CMFCRibbonStatusBarPane* pThis, CDC* pDC) {
-    if (!pThis) return;
-    std::lock_guard<std::mutex> lock(g_ribbonMutex);
-    pThis->m_sizeTextRight = MeasureRibbonText(pThis, pDC);
+    impl__OnCalcTextSize_CMFCRibbonButton__UEAAXPEAVCDC___Z(pThis,pDC);
+    if(!pThis->m_strAlmostLargeText.IsEmpty()) {
+        SIZE text{}; ::GetTextExtentPoint32W(pDC->m_hAttribDC,pThis->m_strAlmostLargeText,pThis->m_strAlmostLargeText.GetLength(),&text);
+        pThis->m_bIsTextTruncated=text.cx<pThis->m_sizeTextRight.cx; pThis->m_sizeTextRight.cx=text.cx;
+    }
 }
 // Symbol: ?OnDraw@CMFCRibbonStatusBarPane@@MEAAXPEAVCDC@@@Z
 extern "C" void MS_ABI impl__OnDraw_CMFCRibbonStatusBarPane__MEAAXPEAVCDC___Z(CMFCRibbonStatusBarPane* pThis, CDC* pDC) {
@@ -82,7 +88,7 @@ extern "C" void MS_ABI impl__OnDraw_CMFCRibbonStatusBarPane__MEAAXPEAVCDC___Z(CM
     }
 }
 // Symbol: ?OnFillBackground@CMFCRibbonStatusBarPane@@UEAAKPEAVCDC@@@Z
-extern "C" unsigned long MS_ABI impl__OnFillBackground_CMFCRibbonStatusBarPane__UEAAKPEAVCDC___Z(CMFCRibbonStatusBarPane* /*pThis*/, CDC* /*pDC*/) {
+extern "C" unsigned long MS_ABI impl__OnFillBackground_CMFCRibbonStatusBarPane__UEAAKPEAVCDC___Z(CMFCRibbonStatusBarPane* /*pThis*/, CDC* pDC) {
     const COLORREF color = SystemColor(COLOR_BTNFACE);
     return color;
 }
@@ -100,13 +106,13 @@ extern "C" void* MS_ABI impl__GetToolTipText_CMFCRibbonStatusBarPane__MEBA_AV__C
 // Symbol: ?SetAnimationList@CMFCRibbonStatusBarPane@@QEAAHIHK@Z
 extern "C" int MS_ABI impl__SetAnimationList_CMFCRibbonStatusBarPane__QEAAHIHK_Z(
     CMFCRibbonStatusBarPane* pThis, UINT nAnimationListResID, int cxAnimation, DWORD dwAnimationSpeed) {
-    pThis->m_AnimImages.Clear();
-    if (!pThis->m_AnimImages.Load(nAnimationListResID)) return FALSE;
-    BITMAP bitmap{};
-    auto image = *reinterpret_cast<HBITMAP*>(reinterpret_cast<char*>(&pThis->m_AnimImages)+0xa0);
-    GetObjectW(image, sizeof(bitmap), &bitmap);
-    *reinterpret_cast<CSize*>(reinterpret_cast<char*>(&pThis->m_AnimImages)+0x68) = CSize(cxAnimation, bitmap.bmHeight);
-    *reinterpret_cast<COLORREF*>(reinterpret_cast<char*>(&pThis->m_AnimImages)+0xd8) = dwAnimationSpeed;
+    if(*reinterpret_cast<HBITMAP*>(reinterpret_cast<char*>(&pThis->m_AnimImages)+0xa0)) pThis->m_AnimImages.Clear();
+    if(!nAnimationListResID) return TRUE;
+    *reinterpret_cast<COLORREF*>(reinterpret_cast<char*>(&pThis->m_AnimImages)+0xd8)=dwAnimationSpeed;
+    if(!pThis->m_AnimImages.Load(LOWORD(nAnimationListResID))) return FALSE;
+    BITMAP bitmap{}; HBITMAP image=*reinterpret_cast<HBITMAP*>(reinterpret_cast<char*>(&pThis->m_AnimImages)+0xa0);
+    ::GetObjectW(image,sizeof(bitmap),&bitmap);
+    *reinterpret_cast<CSize*>(reinterpret_cast<char*>(&pThis->m_AnimImages)+0x68)=CSize(cxAnimation,bitmap.bmHeight);
     return TRUE;
 }
 

@@ -47,3 +47,15 @@ double OpenMfcRibbonImageScale() {
     if (!*reinterpret_cast<int*>(gd)) { impl__Initialize_AFX_GLOBAL_DATA__QEAAXXZ(gd); *reinterpret_cast<int*>(gd)=1; }
     return *reinterpret_cast<int*>(gd+0x2c0) ? *reinterpret_cast<double*>(gd+0x2b8) : 1.;
 }
+
+// Retail 0x128810 / 0x128920 use the owner-draw gallery constructor.
+CMFCRibbonUndoButton::CMFCRibbonUndoButton(UINT id,const wchar_t* text,int smallImage,int large)
+    : CMFCRibbonGallery(id,text,smallImage,large,CSize(0,0),0,FALSE) {
+    OpenMfcInstallRetailVft_CMFCRibbonUndoButton(this);
+    impl__CommonInit_CMFCRibbonUndoButton__IEAAXXZ(this);
+}
+CMFCRibbonUndoButton::CMFCRibbonUndoButton(UINT id,const wchar_t* text,HICON icon)
+    : CMFCRibbonGallery(id,text,-1,-1,CSize(0,0),0,FALSE) {
+    OpenMfcInstallRetailVft_CMFCRibbonUndoButton(this);
+    impl__CommonInit_CMFCRibbonUndoButton__IEAAXXZ(this); m_hIcon=icon;
+}

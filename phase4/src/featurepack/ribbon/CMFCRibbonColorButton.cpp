@@ -18,8 +18,8 @@ extern "C" int MS_ABI impl__Remove___CStringT__WV__StrTraitMFC_DLL__WV__ChTraits
     void* pThis, wchar_t ch);
 extern "C" void* MS_ABI impl___0__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL__QEAA_XZ(
     void* pThis);
-extern "C" int MS_ABI impl__SetACCData_CMFCRibbonBaseElement__UEAAHPEAVCWnd__AEAVCAccessibilityData___Z(
-    CMFCRibbonBaseElement* pThis, CWnd* pParent, CAccessibilityData& data);
+extern "C" int MS_ABI impl__SetACCData_CMFCRibbonButton__UEAAHPEAVCWnd__AEAVCAccessibilityData___Z(
+    CMFCRibbonButton* pThis, CWnd* pParent, CAccessibilityData& data);
 extern "C" void MS_ABI impl__NotifyHighlightListItem_CMFCRibbonBaseElement__UEAAXH_Z(
     CMFCRibbonBaseElement* pThis, int index);
 
@@ -30,18 +30,18 @@ extern "C" void MS_ABI impl__SetColorBoxSize_CMFCRibbonColorButton__QEAAXVCSize_
 // Retail mfc140u RVA 0xf3f70.
 // Symbol: ??0CMFCRibbonColorButton@@QEAA@IPEB_WHHHK@Z
 extern "C" void* MS_ABI impl___0CMFCRibbonColorButton__QEAA_IPEB_WHHHK_Z(
-    void* pThis, int id, const wchar_t* text, int red, int green, int blue, int alpha) {
+    void* pThis, int id, const wchar_t* text, int simpleLook, int smallIndex, int largeIndex, COLORREF color) {
     auto* p=new(pThis) CMFCRibbonColorButton();
-    p->m_nID=id; p->SetText(text); p->m_nSmallImageIndex=red; p->m_nLargeImageIndex=green;
-    p->m_bSimpleButtonLook=blue; p->m_Color=static_cast<COLORREF>(alpha); return p;
+    p->m_nID=id; p->SetText(text); p->m_nSmallImageIndex=smallIndex; p->m_nLargeImageIndex=largeIndex;
+    p->m_bSimpleButtonLook=simpleLook; p->m_Color=color; return p;
 }
 
 // Retail mfc140u RVA 0xf3df0.
 // Symbol: ??0CMFCRibbonColorButton@@QEAA@IPEB_WHK@Z
 extern "C" void* MS_ABI impl___0CMFCRibbonColorButton__QEAA_IPEB_WHK_Z(
-    void* pThis, UINT id, const wchar_t* text, BOOL simpleLook, COLORREF color) {
+    void* pThis, UINT id, const wchar_t* text, int smallIndex, COLORREF color) {
     auto* p = new(pThis) CMFCRibbonColorButton();
-    p->m_nID = id; p->SetText(text); p->m_bSimpleButtonLook = simpleLook; p->m_Color = color;
+    p->m_nID = id; p->SetText(text); p->m_nSmallImageIndex = smallIndex; p->m_Color = color;
     return p;
 }
 
@@ -229,15 +229,15 @@ extern "C" int MS_ABI impl__SetACCData_CMFCRibbonColorButton__UEAAHPEAVCWnd__AEA
     void* pThis, CWnd* pParent, CAccessibilityData* pData) {
     if (!pThis || !pData) return FALSE;
 
-    (void)impl__SetACCData_CMFCRibbonBaseElement__UEAAHPEAVCWnd__AEAVCAccessibilityData___Z(
-        static_cast<CMFCRibbonBaseElement*>(pThis), pParent, *pData);
+    (void)impl__SetACCData_CMFCRibbonButton__UEAAHPEAVCWnd__AEAVCAccessibilityData___Z(
+        static_cast<CMFCRibbonButton*>(pThis), pParent, *pData);
 
     const auto color = static_cast<const CMFCRibbonColorButton*>(pThis)->m_Color;
     wchar_t rgb[32];
     std::swprintf(rgb, sizeof(rgb) / sizeof(rgb[0]), L"RGB(%u, %u, %u)",
         color & 0xffu, (color >> 8) & 0xffu, (color >> 16) & 0xffu);
     pData->m_nAccRole = 0x3a;
-    impl__SetString___CSimpleStringT__W_00_ATL__QEAAXPEB_W_Z(&pData->m_strAccName, rgb);
+    impl__SetString___CSimpleStringT__W_00_ATL__QEAAXPEB_W_Z(&pData->m_strAccValue, rgb);
     return TRUE;
 }
 

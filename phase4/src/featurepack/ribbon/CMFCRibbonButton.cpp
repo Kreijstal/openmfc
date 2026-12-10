@@ -1,4 +1,5 @@
 #include "detail/RibbonElementSideState.h"
+extern double OpenMfcRibbonImageScale();
 #include "detail/RibbonRetailVtables.h"
 // CMFCRibbonButton — OpenMFC implementation.
 // Sources: cbarcore.cpp, global_mfc-feature-22_impl.cpp, mfccore.cpp
@@ -19,6 +20,26 @@ extern "C" void MS_ABI impl__GetElementsByID_CMFCRibbonBaseElement__UEAAXIAEAV__
     CMFCRibbonBaseElement* pThis, unsigned int nID,
     CArray<CMFCRibbonBaseElement*, CMFCRibbonBaseElement*>& elements);
 
+
+extern "C" unsigned char impl__afxGlobalData__3UAFX_GLOBAL_DATA__A[720];
+extern "C" int MS_ABI impl__GetGroupButtonExtraWidth_CMFCRibbonButton__IEAAHXZ(CMFCRibbonButton*);
+extern "C" CSize* MS_ABI impl__DrawBottomText_CMFCRibbonButton__QEAA_AVCSize__PEAVCDC__H_Z(CMFCRibbonButton*,CSize*,CDC*,int);
+extern "C" CSize* MS_ABI impl__Size_CMenuImages__SA_AVCSize__XZ(CSize*);
+extern "C" void MS_ABI impl__Draw_CMenuImages__SAXPEAVCDC__W4IMAGES_IDS_1_AEBVCRect__W4IMAGE_STATE_1_AEBVCSize___Z(CDC*,int,const CRect*,int,const CSize*);
+extern "C" CRuntimeClass* MS_ABI impl__GetThisClass_CMFCRibbonButton__SAPEAUCRuntimeClass__XZ();
+namespace {
+using openmfc::ribbon_side::VSlot;
+static int ButtonQuery(const void* b,unsigned slot) { return VSlot<int (MS_ABI*)(const void*)>(b,slot)(b); }
+static CSize ButtonImage(const void* b,int type) { CSize r; VSlot<CSize* (MS_ABI*)(const void*,CSize*,int)>(b,0x238)(b,&r,type); return r; }
+static void ButtonMargin(CMFCRibbonButton* b,CSize size) { VSlot<void (MS_ABI*)(void*,const CSize&)>(b,0x508)(b,size); }
+static void ButtonChildrenCategory(CMFCRibbonButton* b) {
+    for(INT_PTR i=0;i<b->m_arSubItems.GetSize();++i) openmfc::ribbon_side::CallSetParentCategory(b->m_arSubItems[i],b->m_pParent);
+}
+static CString ButtonPlainText(CString text) { text.Replace(L"&&",L"\1\1"); text.Remove(L'&'); text.Replace(L"\1\1",L"&"); return text; }
+static CSize ButtonMeasure(CDC* dc,const CString& text) { SIZE r{}; ::GetTextExtentPoint32W(dc->m_hAttribDC,text,text.GetLength(),&r); return CSize(r.cx,r.cy); }
+}
+
+extern "C" int MS_ABI impl__SetACCData_CMFCRibbonBaseElement__UEAAHPEAVCWnd__AEAVCAccessibilityData___Z(CMFCRibbonBaseElement*,CWnd*,CAccessibilityData&);
 // Symbol: ??0CMFCRibbonButton@@QEAA@IPEB_WPEAUHICON__@@H1HH@Z
 extern "C" void* MS_ABI impl___0CMFCRibbonButton__QEAA_IPEB_WPEAUHICON____H1HH_Z(
     void* pThis, UINT nID, const wchar_t* lpszText, HICON hIcon, int bAlwaysShowDescription,
@@ -43,34 +64,86 @@ extern "C" int MS_ABI impl__CanBeStretched_CMFCRibbonButton__UEAAHXZ(CMFCRibbonB
 
 // Retail mfc140u RVA 0xe6a40.
 // Symbol: ?GetRegularSize@CMFCRibbonButton@@UEAA?AVCSize@@PEAVCDC@@@Z
-extern "C" void* MS_ABI impl__GetRegularSize_CMFCRibbonButton__UEAA_AVCSize__PEAVCDC___Z(const CMFCRibbonButton* pThis, void* pRet, CDC* /*pDC*/) {
-    BuildCSizeResult(pRet, 32 + RibbonTextPixels(pThis), 22);
-
-    return pRet;
+extern "C" void* MS_ABI impl__GetRegularSize_CMFCRibbonButton__UEAA_AVCSize__PEAVCDC___Z(const CMFCRibbonButton* pThis, void* pRet, CDC* pDC) {
+    auto* b=const_cast<CMFCRibbonButton*>(pThis); ButtonChildrenCategory(b);
+    if(b->m_bQuickAccessMode || b->m_bFloatyMode) return VSlot<void* (MS_ABI*)(void*,void*,CDC*)>(b,0x208)(b,pRet,pDC);
+    if(!ButtonQuery(b,0x218)) return VSlot<void* (MS_ABI*)(void*,void*,CDC*)>(b,0x210)(b,pRet,pDC);
+    CSize large=ButtonImage(b,0),image=ButtonImage(b,1);
+    if(ButtonQuery(b,0x4b0)) { *static_cast<CSize*>(pRet)=large; return pRet; }
+    int extra=impl__GetGroupButtonExtraWidth_CMFCRibbonButton__IEAAHXZ(b),width,height;
+    if((large.cx || large.cy) && !b->m_bTextAlwaysOnRight) {
+        ButtonMargin(b,CSize(5,1)); if(ButtonQuery(b,0x4a8)) large.cx+=2+2*b->m_szMargin.cx;
+        width=(std::max)(large.cx+2*b->m_szMargin.cx,b->m_sizeTextBottom.cx+5);
+        if(ButtonQuery(b,0x4a8)) width+=2;
+        if(b->m_bIsDefaultMenuLook) width+=6;
+        height=large.cy+1+(std::max)(b->m_sizeTextBottom.cy,large.cy+1);
+    } else {
+        bool right=b->m_bTextAlwaysOnRight && (large.cx || large.cy);
+        if(right) { image=CSize(large.cx+2,large.cy+2); b->m_szMargin.cy=5; }
+        width=image.cx+2*b->m_szMargin.cx;
+        if(b->m_sizeTextRight.cx>0) { width+=b->m_sizeTextRight.cx+b->m_szMargin.cx; if(right) width+=b->m_szMargin.cx; }
+        if(right) width+=b->m_szMargin.cx;
+        height=(std::max)(image.cy,b->m_sizeTextRight.cy)+2*b->m_szMargin.cy;
+        if(image.cy==0) height+=2*b->m_szMargin.cy;
+        if(ButtonQuery(b,0x280)) { width+=ButtonQuery(b,0x490); if(b->m_bIsDefaultCommand && b->m_nID && b->m_nID!=UINT(-1) && b->m_sizeTextRight.cx>0) width+=b->m_nMenuArrowMargin; }
+        if(b->m_bIsDefaultMenuLook && !b->m_bQuickAccessMode) width+=6;
+    }
+    BuildCSizeResult(pRet,width+extra,height); return pRet;
 }
 
 // Retail mfc140u RVA 0xe6d70.
 // Symbol: ?GetCompactSize@CMFCRibbonButton@@UEAA?AVCSize@@PEAVCDC@@@Z
-extern "C" void* MS_ABI impl__GetCompactSize_CMFCRibbonButton__UEAA_AVCSize__PEAVCDC___Z(const CMFCRibbonButton* pThis, void* pRet, CDC* /*pDC*/) {
-    BuildCSizeResult(pRet, 22 + RibbonTextPixels(pThis), 22);
-
-    return pRet;
+extern "C" void* MS_ABI impl__GetCompactSize_CMFCRibbonButton__UEAA_AVCSize__PEAVCDC___Z(const CMFCRibbonButton* pThis, void* pRet, CDC* pDC) {
+    auto* b=const_cast<CMFCRibbonButton*>(pThis); ButtonChildrenCategory(b);
+    CSize image=ButtonImage(b,1);
+    if(ButtonQuery(b,0x4b0)) { *static_cast<CSize*>(pRet)=image; return pRet; }
+    int arrow=ButtonQuery(b,0x490),extra=0;
+    if(!b->m_bQuickAccessMode && !b->m_bFloatyMode) {
+        ButtonMargin(b,CSize(3,3)); extra=impl__GetGroupButtonExtraWidth_CMFCRibbonButton__IEAAHXZ(b);
+        if(b->m_bIsDefaultMenuLook) extra+=6;
+    } else {
+        double scale=OpenMfcRibbonImageScale(); ButtonMargin(b,CSize(3,scale==1. ? 3 : 2));
+        if(!image.cx && !image.cy) image=CSize(static_cast<int>(16*scale+.5),static_cast<int>(16*scale+.5));
+    }
+    int menu=0;
+    if(ButtonQuery(b,0x280)) menu=b->m_bIsDefaultCommand ? arrow+b->m_szMargin.cx/2+1 : arrow-b->m_szMargin.cx/2-1;
+    BuildCSizeResult(pRet,image.cx+2*b->m_szMargin.cx+extra+menu,image.cy+2*b->m_szMargin.cy); return pRet;
 }
 
 // Retail mfc140u RVA 0xe70a0.
 // Symbol: ?GetIntermediateSize@CMFCRibbonButton@@UEAA?AVCSize@@PEAVCDC@@@Z
-extern "C" void* MS_ABI impl__GetIntermediateSize_CMFCRibbonButton__UEAA_AVCSize__PEAVCDC___Z(const CMFCRibbonButton* pThis, void* pRet, CDC* /*pDC*/) {
-    BuildCSizeResult(pRet, 26 + RibbonTextPixels(pThis), 22);
-
-    return pRet;
+extern "C" void* MS_ABI impl__GetIntermediateSize_CMFCRibbonButton__UEAA_AVCSize__PEAVCDC___Z(const CMFCRibbonButton* pThis, void* pRet, CDC* pDC) {
+    auto* b=const_cast<CMFCRibbonButton*>(pThis); ButtonChildrenCategory(b);
+    if(b->m_bQuickAccessMode || b->m_bFloatyMode) return VSlot<void* (MS_ABI*)(void*,void*,CDC*)>(b,0x208)(b,pRet,pDC);
+    ButtonMargin(b,CSize(3,3)); int arrow=ButtonQuery(b,0x280) ? ButtonQuery(b,0x490) : 0;
+    CSize image=ButtonImage(b,1); image.cy=(std::max)(16,image.cy);
+    int offset=ButtonQuery(b,0x500)+impl__GetGroupButtonExtraWidth_CMFCRibbonButton__IEAAHXZ(b);
+    BuildCSizeResult(pRet,image.cx+b->m_sizeTextRight.cx+2*b->m_szMargin.cx+1+(b->m_bIsDefaultMenuLook?6:0)+offset+arrow,
+        (std::max)(image.cy,b->m_sizeTextRight.cy)+2*b->m_szMargin.cy); return pRet;
 }
 
 // Retail mfc140u RVA 0xe55d0.
 // Symbol: ?OnCalcTextSize@CMFCRibbonButton@@UEAAXPEAVCDC@@@Z
 extern "C" void MS_ABI impl__OnCalcTextSize_CMFCRibbonButton__UEAAXPEAVCDC___Z(CMFCRibbonButton* pThis, CDC* pDC) {
-    if (!pThis) return;
-    std::lock_guard<std::mutex> lock(g_ribbonMutex);
-    pThis->m_sizeTextRight = MeasureRibbonText(pThis, pDC);
+    if(pThis->m_strText.IsEmpty() || ButtonQuery(pThis,0x4b0)) { pThis->m_sizeTextRight=pThis->m_sizeTextBottom=CSize(0,0); return; }
+    if((pThis->m_sizeTextRight.cx || pThis->m_sizeTextRight.cy) && (pThis->m_sizeTextBottom.cx || pThis->m_sizeTextBottom.cy)) return;
+    CString text=ButtonPlainText(pThis->m_strText);
+    if(pThis->m_bAlwaysShowDescription && !pThis->m_strDescription.IsEmpty()) {
+        OpenMfcRibbonImageScale(); // retail global-data initialization before fontBold
+        auto select=VSlot<void* (MS_ABI*)(void*,void*)>(pDC,0x60);
+        void* old=select(pDC,impl__afxGlobalData__3UAFX_GLOBAL_DATA__A+0x1c8); if(!old) AfxThrowInvalidArgException();
+        CSize title=ButtonMeasure(pDC,text); select(pDC,old);
+        CRect description; int height=0;
+        for(int width=title.cx;width<title.cx*10;width+=10) {
+            description=CRect(0,0,width,10000);
+            height=VSlot<int (MS_ABI*)(void*,const wchar_t*,int,CRect*,UINT)>(pDC,0xe0)(pDC,pThis->m_strDescription,pThis->m_strDescription.GetLength(),&description,0x410);
+            if(height<=2*title.cy) break;
+        }
+        pThis->m_sizeTextRight=CSize((std::max)(title.cx,description.Width()),title.cy+(std::min)(2*title.cy,height)+2*pThis->m_szMargin.cy);
+    } else pThis->m_sizeTextRight=ButtonMeasure(pDC,text);
+    CSize large=ButtonImage(pThis,0);
+    if(!large.cx && !large.cy) pThis->m_sizeTextBottom=CSize(0,0);
+    else impl__DrawBottomText_CMFCRibbonButton__QEAA_AVCSize__PEAVCDC__H_Z(pThis,&pThis->m_sizeTextBottom,pDC,TRUE);
 }
 // Symbol: ?OnDraw@CMFCRibbonButton@@UEAAXPEAVCDC@@@Z
 extern "C" void MS_ABI impl__OnDraw_CMFCRibbonButton__UEAAXPEAVCDC___Z(CMFCRibbonButton* pThis, CDC* pDC) {
@@ -91,7 +164,7 @@ extern "C" void MS_ABI impl__OnDrawBorder_CMFCRibbonButton__UEAAXPEAVCDC___Z(CMF
     }
 }
 // Symbol: ?OnFillBackground@CMFCRibbonButton@@UEAAKPEAVCDC@@@Z
-extern "C" unsigned long MS_ABI impl__OnFillBackground_CMFCRibbonButton__UEAAKPEAVCDC___Z(CMFCRibbonButton* /*pThis*/, CDC* /*pDC*/) {
+extern "C" unsigned long MS_ABI impl__OnFillBackground_CMFCRibbonButton__UEAAKPEAVCDC___Z(CMFCRibbonButton* /*pThis*/, CDC* pDC) {
     const COLORREF color = FeaturePackBackgroundColor();
     return color;
 }
@@ -166,17 +239,19 @@ extern "C" int MS_ABI impl__RemoveSubItem_CMFCRibbonButton__QEAAHH_Z(
     if (p) openmfc::ribbon_side::VSlot<void* (MS_ABI*)(void*,UINT)>(p,8)(p,1);
     pThis->m_arSubItems.RemoveAt(nIndex); return TRUE;
 }
-// CMFCRibbonButton::SetACCData(CWnd*, CAccessibilityData&) -- retail first
-// delegates to the base routine (RVA 0x11200 (mfc140u), which initializes the
-// data block), then derives the role and state flags from virtual calls
-// including vtable+0x4b8. For non-null this, the OpenMFC body below only
-// returns TRUE; it does not initialize/populate the block. The fields/virtuals are unmodeled.
-// TODO(clean-room): retained pre-existing return-value approximation; output data differs from retail.
+// Retail mfc140u RVA 0xe83b0.
 // Symbol: ?SetACCData@CMFCRibbonButton@@UEAAHPEAVCWnd@@AEAVCAccessibilityData@@@Z
 extern "C" int MS_ABI impl__SetACCData_CMFCRibbonButton__UEAAHPEAVCWnd__AEAVCAccessibilityData___Z(
-    CMFCRibbonButton* pThis, CWnd* /*pWndParent*/, CAccessibilityData& /*data*/)
+    CMFCRibbonButton* pThis, CWnd* pWndParent, CAccessibilityData& data)
 {
-    if (!pThis) return FALSE;
+    if(!impl__SetACCData_CMFCRibbonBaseElement__UEAAHPEAVCWnd__AEAVCAccessibilityData___Z(pThis,pWndParent,data)) return FALSE;
+    if(ButtonQuery(pThis,0x280)) {
+        data.m_nAccRole=ButtonQuery(pThis,0x4b8)?62:56;
+        if(!ButtonQuery(pThis,0x4b8)) {
+            data.m_bAccState|=0x40000000; data.m_strAccDefAction=L"Open";
+            if(ButtonQuery(pThis,0x1d8)) { data.m_bAccState|=8; data.m_strAccDefAction=L"Close"; }
+        }
+    }
     return TRUE;
 }
 // CMFCRibbonButton::SetDescription(const wchar_t*) -- retail forwards to
@@ -299,26 +374,25 @@ BOOL CMFCRibbonButton::IsLargeImage() const {
 }
 
 CSize CMFCRibbonButton::GetImageSize(RibbonImageType type) const {
-    if (auto* original = GetOriginal(); original && original->IsKindOf(RUNTIME_CLASS(CMFCRibbonButton)))
-        return openmfc::ribbon_side::CallImageSize(original,type);
-    const BOOL large = type == RibbonImageLarge;
-    if (m_hIcon || (!large && m_hIconSmall)) {
-        const int size = large ? 32 : 16;
-        return CSize(size, size);
-    }
-    const int index = GetImageIndex(large);
-    const auto* category = GetParentCategory();
-    return category && index >= 0 && index < category->GetImageCount(large)
-        ? category->GetImageSize(large) : CSize(0, 0);
+    if (m_pOriginal && openmfc::ribbon_side::IsKindOf(m_pOriginal,"CMFCRibbonButton")) return openmfc::ribbon_side::CallImageSize(m_pOriginal,type);
+    const BOOL large=type==RibbonImageLarge;
+    if (m_hIcon) { int side=int((large ? 32 : 16)*OpenMfcRibbonImageScale()+0.5); return CSize(side,side); }
+    int index=large ? m_nLargeImageIndex : m_nSmallImageIndex;
+    if(index<0) return CSize(0,0);
+    if(m_pParentGroup && m_pParentGroup->m_Images.GetCount()>0) return m_pParentGroup->m_Images.GetImageSize();
+    return m_pParent && index<m_pParent->GetImageCount(large) ? m_pParent->GetImageSize(large) : CSize(0,0);
 }
 
 void CMFCRibbonButton::DrawImage(CDC* dc, RibbonImageType type, CRect bounds) {
-    const HDC hdc = dc ? dc->GetSafeHdc() : nullptr;
-    if (!hdc || bounds.IsRectEmpty()) return;
-    if (auto* original = GetOriginal(); original && original->IsKindOf(RUNTIME_CLASS(CMFCRibbonButton))) {
+    if (auto* original = GetOriginal(); original && original->IsKindOf(impl__GetThisClass_CMFCRibbonButton__SAPEAUCRuntimeClass__XZ())) {
+        BOOL disabled=original->m_bIsDisabled; CRect rect=original->m_rect;
+        original->m_bIsDisabled=m_bIsDisabled; original->m_rect=m_rect;
         openmfc::ribbon_side::CallDrawImage(original,dc,type,bounds);
+        original->m_bIsDisabled=disabled; original->m_rect=rect;
         return;
     }
+    const HDC hdc=dc ? dc->GetSafeHdc() : nullptr;
+    if(!hdc || bounds.IsRectEmpty()) return;
     const BOOL large = type == RibbonImageLarge;
     const HICON icon = !large && m_hIconSmall ? m_hIconSmall : m_hIcon;
     if (icon) {
@@ -413,15 +487,64 @@ extern "C" void MS_ABI impl__CopyFrom_CMFCRibbonButton__MEAAXAEBVCMFCRibbonBaseE
     pThis->m_arWordIndexes.Copy(src.m_arWordIndexes);
 }
 
-// Partial: mfc140u RVA 0xe97e0 measures/draws text using button and parent state
-// that OpenMFC does not model. Initialize the MS ABI CSize result buffer safely.
+// Retail mfc140u RVA 0xe97e0.
 // Symbol: ?DrawBottomText@CMFCRibbonButton@@QEAA?AVCSize@@PEAVCDC@@H@Z
 extern "C" CSize* MS_ABI impl__DrawBottomText_CMFCRibbonButton__QEAA_AVCSize__PEAVCDC__H_Z(
-    CMFCRibbonButton* /*pThis*/, CSize* pResult, CDC* /*pDC*/, int /*bCalcOnly*/) {
-    BuildCSizeResult(pResult, 0, 0);
+    CMFCRibbonButton* pThis, CSize* pResult, CDC* pDC, int bCalcOnly) {
+    *pResult=CSize(0,0);
+    if(!pThis->m_pParent || pThis->m_strText.IsEmpty()) return pResult;
+    CSize large=pThis->m_pParent->GetImageSize(TRUE); if(!large.cx && !large.cy) return pResult;
+    CSize full=ButtonMeasure(pDC,pThis->m_strText); int arrow=0;
+    if(ButtonQuery(pThis,0x280) || ButtonQuery(pThis,0x4a8)) { CSize glyph; impl__Size_CMenuImages__SA_AVCSize__XZ(&glyph); arrow=glyph.cx; double scale=OpenMfcRibbonImageScale(); if(scale>1.) arrow=static_cast<int>(arrow*scale+.5); }
+    if(bCalcOnly) {
+        pThis->m_nWrapIndex=-1; int best=full.cx;
+        if(pThis->m_arWordIndexes.GetSize()) {
+            best=0x7fff;
+            for(INT_PTR i=0;i<pThis->m_arWordIndexes.GetSize();++i) {
+                int index=pThis->m_arWordIndexes[i]; CString first=pThis->m_strText.Left(index),second=pThis->m_strText.Mid(index+1);
+                if(!ButtonQuery(pThis,0x4a8)) { first=ButtonPlainText(first); second=ButtonPlainText(second); }
+                int width=(std::max)(ButtonMeasure(pDC,first).cx,ButtonMeasure(pDC,second).cx+arrow);
+                if(width<best) { best=width; pThis->m_nWrapIndex=index; }
+            }
+        }
+        pResult->cx=best-(best&1); pResult->cy=2*full.cy; return pResult;
+    }
+    // Retail 0xe9b59..0xe9eaf: separate line and arrow rectangles.
+    int textTop=pThis->m_rect.top+large.cy+(ButtonQuery(pThis,0x4a8)?8:6);
+    UINT flags=ButtonQuery(pThis,0x4a8)?0x821:0x21;
+    CRect text=pThis->m_rect; text.top=textTop; CRect arrowRect;
+    auto draw=VSlot<int (MS_ABI*)(void*,const wchar_t*,int,CRect*,UINT)>(pDC,0xe0);
+    if(pThis->m_nWrapIndex==-1) {
+        draw(pDC,pThis->m_strText,pThis->m_strText.GetLength(),&text,flags);
+        if(ButtonQuery(pThis,0x280) || ButtonQuery(pThis,0x4a8)) {
+            arrowRect=pThis->m_rect; arrowRect.top=textTop+full.cy+2;
+            CSize glyph; impl__Size_CMenuImages__SA_AVCSize__XZ(&glyph);
+            arrowRect.left=(pThis->m_rect.left+pThis->m_rect.right)/2-glyph.cx/2-1;
+        }
+    } else {
+        CString first=pThis->m_strText.Left(pThis->m_nWrapIndex);
+        draw(pDC,first,first.GetLength(),&text,flags);
+        text.top=textTop+full.cy; text.right-=arrow;
+        CString second=pThis->m_strText.Mid(pThis->m_nWrapIndex+1);
+        draw(pDC,second,second.GetLength(),&text,flags);
+        if(ButtonQuery(pThis,0x280) || ButtonQuery(pThis,0x4a8)) {
+            arrowRect=text; arrowRect.top+=2;
+            arrowRect.left=text.right-(text.Width()-ButtonMeasure(pDC,second).cx)/2;
+        }
+    }
+    if(!arrowRect.IsRectEmpty()) {
+        CSize glyph; impl__Size_CMenuImages__SA_AVCSize__XZ(&glyph);
+        arrowRect.bottom=arrowRect.top+glyph.cy; arrowRect.right=arrowRect.left+arrow;
+        CRect shadow=arrowRect; shadow.OffsetRect(0,1); CSize zero(0,0);
+        int id=OpenMfcRibbonImageScale()>1.?13:0;
+        impl__Draw_CMenuImages__SAXPEAVCDC__W4IMAGES_IDS_1_AEBVCRect__W4IMAGE_STATE_1_AEBVCSize___Z(pDC,id,&shadow,3,&zero);
+        impl__Draw_CMenuImages__SAXPEAVCDC__W4IMAGES_IDS_1_AEBVCRect__W4IMAGE_STATE_1_AEBVCSize___Z(pDC,id,&arrowRect,pThis->m_bIsDisabled?1:0,&zero);
+    }
+
     return pResult;
 }
 
+// Retail mfc140u RVA 0xe7dd0.
 // Symbol: ?DrawImage@CMFCRibbonButton@@UEAAXPEAVCDC@@W4RibbonImageType@CMFCRibbonBaseElement@@VCRect@@@Z
 extern "C" void MS_ABI impl__DrawImage_CMFCRibbonButton__UEAAXPEAVCDC__W4RibbonImageType_CMFCRibbonBaseElement__VCRect___Z(
     CMFCRibbonButton* button, CDC* dc, int type, const CRect* bounds) {
@@ -499,15 +622,17 @@ extern "C" void MS_ABI impl__GetElementsByID_CMFCRibbonButton__MEAAXIAEAV__CArra
     for (INT_PTR i=0; i<pThis->m_arSubItems.GetSize(); ++i) openmfc::ribbon_side::CallGetElementsByID(pThis->m_arSubItems[i],uiCmdID,elements);
 }
 
-// Stub: mfc140u RVA 0xe9790 reads this+0xf0, the referenced object's +0x190,
-// and conditionally this+0x100 to compute 0, 1, or 2. Those base/button/group
-// fields are not represented at the retail offsets in the declared layout.
+// Retail mfc140u RVA 0xe9790.
 // Symbol: ?GetGroupButtonExtraWidth@CMFCRibbonButton@@IEAAHXZ
 extern "C" int MS_ABI impl__GetGroupButtonExtraWidth_CMFCRibbonButton__IEAAHXZ(CMFCRibbonButton* pThis) {
-    (void)pThis;
-    return 0;
+    if(!pThis->m_pParentGroup) return 0;
+    int count=static_cast<int>(pThis->m_pParentGroup->m_arButtons.GetSize());
+    if(count==1) return 2;
+    if(count==2 && pThis->m_Location!=2) return 0;
+    return pThis->m_Location==2 || pThis->m_Location==3 ? 1 : 2;
 }
 
+// Retail mfc140u RVA 0xe81c0.
 // Symbol: ?GetImageSize@CMFCRibbonButton@@UEBA?AVCSize@@W4RibbonImageType@CMFCRibbonBaseElement@@@Z
 extern "C" CSize* MS_ABI impl__GetImageSize_CMFCRibbonButton__UEBA_AVCSize__W4RibbonImageType_CMFCRibbonBaseElement___Z(
     const CMFCRibbonButton* button, CSize* result, int type) {
@@ -520,7 +645,7 @@ extern "C" CSize* MS_ABI impl__GetImageSize_CMFCRibbonButton__UEBA_AVCSize__W4Ri
 // geometry that is not modeled. Initialize its MS ABI CRect result buffer safely.
 // Symbol: ?GetKeyTipRect@CMFCRibbonButton@@MEAA?AVCRect@@PEAVCDC@@H@Z
 extern "C" CRect* MS_ABI impl__GetKeyTipRect_CMFCRibbonButton__MEAA_AVCRect__PEAVCDC__H_Z(
-    CMFCRibbonButton* /*pThis*/, CRect* pResult, CDC* /*pDC*/, int /*bIsMenu*/) {
+    CMFCRibbonButton* /*pThis*/, CRect* pResult, CDC* pDC, int /*bIsMenu*/) {
     if (!pResult) return nullptr;
     return new (pResult) CRect();
 }

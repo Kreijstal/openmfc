@@ -38,27 +38,36 @@ extern "C" void* MS_ABI impl___0CMFCRibbonGallery__QEAA_IPEB_WHHAEAVCMFCToolBarI
 extern "C" void* MS_ABI impl___0CMFCRibbonGallery__QEAA_IPEB_WHHVCSize__HH_Z(
     void* pThis, UINT nID, const wchar_t* lpszText, int nSmallImageIndex, int nLargeImageIndex,
     CSize sizeIcon, int nIcons, int defaultButtonStyle) {
-    auto* p = new(pThis) CMFCRibbonGallery();
-    p->m_nID = nID; p->SetText(lpszText); p->m_nSmallImageIndex=nSmallImageIndex; p->m_nLargeImageIndex=nLargeImageIndex;
-    p->m_bIsOwnerDraw=TRUE; p->m_bDefaultButtonStyle=defaultButtonStyle; p->m_nIcons=nIcons;
-    *reinterpret_cast<CSize*>(reinterpret_cast<char*>(&p->m_imagesPalette)+0x68)=sizeIcon;
-    return p;
+    return new(pThis) CMFCRibbonGallery(nID,lpszText,nSmallImageIndex,nLargeImageIndex,sizeIcon,nIcons,defaultButtonStyle);
 }
 
+
+extern "C" void* MS_ABI impl__GetRegularSize_CMFCRibbonButton__UEAA_AVCSize__PEAVCDC___Z(const CMFCRibbonButton*,void*,CDC*);
+extern "C" void* MS_ABI impl__GetCompactSize_CMFCRibbonButton__UEAA_AVCSize__PEAVCDC___Z(const CMFCRibbonButton*,void*,CDC*);
 // Retail mfc140u RVA 0x112f90.
 // Symbol: ?GetRegularSize@CMFCRibbonGallery@@UEAA?AVCSize@@PEAVCDC@@@Z
-extern "C" void* MS_ABI impl__GetRegularSize_CMFCRibbonGallery__UEAA_AVCSize__PEAVCDC___Z(const CMFCRibbonGallery* pThis, void* pRet, CDC* /*pDC*/) {
-    BuildCSizeResult(pRet, 96 + RibbonTextPixels(pThis), 42);
-
-    return pRet;
+extern "C" void* MS_ABI impl__GetRegularSize_CMFCRibbonGallery__UEAA_AVCSize__PEAVCDC___Z(const CMFCRibbonGallery* pThis, void* pRet, CDC* pDC) {
+    auto* g=const_cast<CMFCRibbonGallery*>(pThis); CSize icon;
+    openmfc::ribbon_side::VSlot<CSize* (MS_ABI*)(void*,CSize*)>(g,0x528)(g,&icon);
+    int smallHeight=g->m_pParent?g->m_pParent->GetImageSize(FALSE).cy:16; g->m_bSmallIcons=icon.cy<=smallHeight*3/2;
+    if(g->m_bResetColumns && !g->m_bSmallIcons) { g->m_nPanelColumns=6; if(g->m_pParentMenu && !*reinterpret_cast<void**>(reinterpret_cast<char*>(g->m_pParentMenu)+0x1580)) g->m_nPanelColumns=3; }
+    g->m_bResetColumns=FALSE;
+    if(!pThis->m_bQuickAccessMode && !pThis->m_bFloatyMode && !pThis->m_bIsButtonMode && !pThis->m_bIsCollapsed && !pThis->m_pParentGroup && pThis->m_nIcons!=0) {
+        if(g->m_arIcons.IsEmpty()) impl__CreateIcons_CMFCRibbonGallery__IEAAXXZ(g);
+        CSize large=g->m_pParent?g->m_pParent->GetImageSize(TRUE):CSize(0,0); int width,height;
+        if(g->m_bSmallIcons) { int rows=3; if((large.cx || large.cy) && icon.cy) rows=(std::max)(3,2*large.cy/icon.cy); width=g->m_nPanelColumns*icon.cx; height=rows*icon.cy+6; }
+        else { width=g->m_nPanelColumns*(icon.cx+8); height=icon.cy+18; }
+        width+=openmfc::ribbon_side::VSlot<int (MS_ABI*)(void*)>(g,0x490)(g)+12;
+        BuildCSizeResult(pRet,width,height); return pRet;
+    }
+    return impl__GetRegularSize_CMFCRibbonButton__UEAA_AVCSize__PEAVCDC___Z(g,pRet,pDC);
 }
 
 // Retail mfc140u RVA 0x112f30.
 // Symbol: ?GetCompactSize@CMFCRibbonGallery@@UEAA?AVCSize@@PEAVCDC@@@Z
-extern "C" void* MS_ABI impl__GetCompactSize_CMFCRibbonGallery__UEAA_AVCSize__PEAVCDC___Z(const CMFCRibbonGallery* pThis, void* pRet, CDC* /*pDC*/) {
-    BuildCSizeResult(pRet, 64 + RibbonTextPixels(pThis), 32);
-
-    return pRet;
+extern "C" void* MS_ABI impl__GetCompactSize_CMFCRibbonGallery__UEAA_AVCSize__PEAVCDC___Z(const CMFCRibbonGallery* pThis, void* pRet, CDC* pDC) {
+    if(!pThis->m_bQuickAccessMode && !pThis->m_bFloatyMode && !pThis->m_bIsButtonMode && !pThis->m_bIsCollapsed && !pThis->m_pParentGroup && pThis->m_nIcons!=0) return impl__GetRegularSize_CMFCRibbonButton__UEAA_AVCSize__PEAVCDC___Z(pThis,pRet,pDC);
+    return impl__GetCompactSize_CMFCRibbonButton__UEAA_AVCSize__PEAVCDC___Z(pThis,pRet,pDC);
 }
 // Symbol: ?OnDraw@CMFCRibbonGallery@@UEAAXPEAVCDC@@@Z
 extern "C" void MS_ABI impl__OnDraw_CMFCRibbonGallery__UEAAXPEAVCDC___Z(CMFCRibbonGallery* pThis, CDC* pDC) {
@@ -71,9 +80,7 @@ extern "C" void MS_ABI impl__OnDraw_CMFCRibbonGallery__UEAAXPEAVCDC___Z(CMFCRibb
 // Retail mfc140u RVA 0x114a10.
 // Symbol: ?OnEnable@CMFCRibbonGallery@@UEAAXH@Z
 extern "C" void MS_ABI impl__OnEnable_CMFCRibbonGallery__UEAAXH_Z(CMFCRibbonGallery* pThis, int bEnable) {
-    if (!pThis) return;
-    std::lock_guard<std::mutex> lock(g_ribbonMutex);
-    pThis->m_bIsDisabled = !bEnable;
+    for(INT_PTR i=0;i<pThis->m_arIcons.GetSize();++i) pThis->m_arIcons[i]->m_bIsDisabled=!bEnable;
 }
 // Symbol: ?SelectItem@CMFCRibbonGallery@@QEAAXH@Z
 extern "C" void MS_ABI impl__SelectItem_CMFCRibbonGallery__QEAAXH_Z(CMFCRibbonGallery* pThis, int nItem) {
@@ -321,12 +328,11 @@ extern "C" CString* MS_ABI impl__GetIconDescription_CMFCRibbonGallery__MEBA_AV__
     return pResult;
 }
 
-// Stub: mfc140u entry RVA 0x114c70 returns the CSize stored at +0x350; the retail image-list
-// member and that size are not present in the declared gallery layout.
+// Retail mfc140u RVA 0x114c70.
 // Symbol: ?GetIconSize@CMFCRibbonGallery@@MEBA?AVCSize@@XZ
 extern "C" CSize* MS_ABI impl__GetIconSize_CMFCRibbonGallery__MEBA_AVCSize__XZ(
     const CMFCRibbonGallery* pThis, CSize* pResult) {
-    (void)pThis;
+    *pResult=pThis->m_imagesPalette.GetImageSize();
     return pResult;
 }
 
@@ -492,4 +498,11 @@ CMFCRibbonGallery::CMFCRibbonGallery(UINT id, const wchar_t* text, int smallImag
         double scale=OpenMfcRibbonImageScale();
         if (scale!=1.) impl__SmoothResize_CMFCToolBarImages__QEAAHN_Z(&m_imagesPalette,scale);
     }
+}
+
+// Retail owner-draw base constructor, 0x112600.
+CMFCRibbonGallery::CMFCRibbonGallery(UINT id,const wchar_t* text,int smallImage,int large,CSize icon,int count,BOOL defaultStyle) : CMFCRibbonGallery() {
+    m_nID=id; SetText(text); m_nSmallImageIndex=smallImage; m_nLargeImageIndex=large;
+    m_bIsOwnerDraw=TRUE; m_bDefaultButtonStyle=defaultStyle; m_nIcons=count;
+    *reinterpret_cast<CSize*>(reinterpret_cast<char*>(&m_imagesPalette)+0x68)=icon;
 }

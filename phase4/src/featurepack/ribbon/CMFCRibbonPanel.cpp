@@ -82,6 +82,7 @@ CMFCRibbonCategory* ElementCategoryForPanel(const CMFCRibbonPanel* panel) {
 }
 
 struct PanelExtraState {
+    CMFCRibbonGallery* pPaletteButton = nullptr;
     CMFCRibbonBaseElement* pHighlighted = nullptr;   // m_pHighlighted      +0x3e8
     BOOL bIsHighlighted = FALSE;                     // m_bIsHighlighted    +0xa8
     BOOL bMouseIsDown = FALSE;                       // m_bMouseIsDown      +0xe0
@@ -464,7 +465,7 @@ extern "C" CMFCRibbonBaseElement* MS_ABI impl__FindByID_CMFCRibbonPanel__QEBAPEA
 // modeled.
 // Symbol: ?GetCaptionSize@CMFCRibbonPanel@@IEBA?AVCSize@@PEAVCDC@@@Z
 extern "C" CSize* MS_ABI impl__GetCaptionSize_CMFCRibbonPanel__IEBA_AVCSize__PEAVCDC___Z(
-    const CMFCRibbonPanel* /*pThis*/, CSize* pRet, CDC* /*pDC*/)
+    const CMFCRibbonPanel* pThis, CSize* pRet, CDC* /*pDC*/)
 {
     if (!pRet) return nullptr;
     pRet->cx = 0;
@@ -519,14 +520,17 @@ CMFCRibbonBaseElement* CMFCRibbonPanel::GetElement(int nIndex) const {
 CString CMFCRibbonPanel::GetName() const { return m_strName; }
 // Symbol: ??0CMFCRibbonPanel@@IEAA@PEAVCMFCRibbonGallery@@@Z
 // CMFCRibbonPanel::CMFCRibbonPanel()
-extern "C" void* MS_ABI impl___0CMFCRibbonPanel__IEAA_PEAVCMFCRibbonGallery___Z(void* /*p0*/) {
-    return new CMFCRibbonPanel();
+extern "C" void* MS_ABI impl___0CMFCRibbonPanel__IEAA_PEAVCMFCRibbonGallery___Z(void* pThis, CMFCRibbonGallery* gallery) {
+    auto* panel=new(pThis) CMFCRibbonPanel();
+    { std::lock_guard<std::mutex> lock(PanelExtrasMutex()); PanelExtras()[panel].pPaletteButton=gallery; }
+    return panel;
 }
 // Symbol: ??0CMFCRibbonPanel@@IEAA@PEB_WPEAUHICON__@@@Z
 // CMFCRibbonPanel::CMFCRibbonPanel(const wchar_t* lpszName, HICON hIcon)
 extern "C" void* MS_ABI impl___0CMFCRibbonPanel__IEAA_PEB_WPEAUHICON_____Z(
-    const wchar_t* pName, void* hIcon) {
-    return new CMFCRibbonPanel(pName, static_cast<HICON>(hIcon));
+    void* pThis, const wchar_t* pName, HICON hIcon) {
+    // Retail 0x115d70 constructs the caller-provided panel.
+    return new(pThis) CMFCRibbonPanel(pName,hIcon);
 }
 //=============================================================================
 // CMFCRibbonPanel -- element-collection and list-mutation exports.
@@ -1004,27 +1008,26 @@ extern "C" void MS_ABI impl__GetElementsByID_CMFCRibbonPanel__QEAAXIAEAV__CArray
     }
 }
 
-// CMFCRibbonPanel::GetFirstTabStop() const -- retail (RVA 0x11d270) runs up
-// to three forward scans of m_arElements.  When the +0x168 parent pointer is
-// non-null it first scans for elements that are of NEITHER of the runtime
-// classes at 0x180306990 / 0x1803092c8 (mfc140u) and whose +0x16c flag is
-// non-zero, then for elements that ARE of the 0x1803092c8 class; when +0x168
-// is NULL it goes straight to the third, unfiltered scan.  Every scan asks the element
-// for its own first tab stop (vtable +0x420; the base implementation returns
-// this only when its tab-stop predicate holds and the element rect at +0xc8
-// is not empty) and returns the first non-null answer, else NULL.  OpenMFC models
-// neither the +0x168 parent pointer nor the element rects, so it cannot
-// determine whether any element qualifies as a tab stop.  The panel's element pointers are tracked in the
-// ribbon_state side table, but tab-stop dispatch is not modeled.
-// (mfc140u RVA 0x11c500; the RVA above is the ANSI twin's.)
-// TODO(clean-room): transcribed partially -- element rects and the +0x168
-// parent link are not modeled.
-// STUB: element tab-stop virtual (vftable +0x420, unexported 0xe250) and element rects are not modeled; m_pPaletteButton filter scans need element +0x16c.
+// Retail mfc140u RVA 0x11c500.
 // Symbol: ?GetFirstTabStop@CMFCRibbonPanel@@IEBAPEAVCMFCRibbonBaseElement@@XZ
 extern "C" CMFCRibbonBaseElement* MS_ABI impl__GetFirstTabStop_CMFCRibbonPanel__IEBAPEAVCMFCRibbonBaseElement__XZ(
-    const CMFCRibbonPanel* /*pThis*/)
+    const CMFCRibbonPanel* pThis)
 {
-    return nullptr;
+    auto elements=PanelElements(pThis);
+    bool palette;
+    { std::lock_guard<std::mutex> lock(PanelExtrasMutex()); palette=PanelExtras()[pThis].pPaletteButton!=nullptr; }
+    auto scan=[&](int filter)->CMFCRibbonBaseElement* {
+        for(INT_PTR step=0;step<INT_PTR(elements.size());++step) {
+            auto* child=elements[step]; if(!child) continue;
+            bool label=openmfc::ribbon_side::IsKindOf(child,"CMFCRibbonLabel"), icon=openmfc::ribbon_side::IsKindOf(child,"CMFCRibbonGalleryIcon");
+            if(filter==1 && (label || icon || !child->m_bIsOnPaletteTop)) continue;
+            if(filter==2 && !icon) continue;
+            if(auto* result=openmfc::ribbon_side::VSlot<CMFCRibbonBaseElement* (MS_ABI*)(void*)>(child,0x420)(child)) return result;
+        }
+        return nullptr;
+    };
+    if(palette) { if(auto* result=scan(1)) return result; if(auto* result=scan(2)) return result; }
+    return scan(0);
 }
 
 // CMFCRibbonPanel::GetFocused() const -- retail (mfc140u RVA 0x11cee0):
@@ -1087,7 +1090,7 @@ extern "C" CRect* MS_ABI impl__GetGalleryRect_CMFCRibbonPanel__QEAA_AVCRect__XZ(
 // STUB: needs element/default-button size virtuals (unexported slots) and panel layout geometry, none modeled.
 // Symbol: ?GetHeight@CMFCRibbonPanel@@MEBAHPEAVCDC@@@Z
 extern "C" int MS_ABI impl__GetHeight_CMFCRibbonPanel__MEBAHPEAVCDC___Z(
-    const CMFCRibbonPanel* /*pThis*/, CDC* /*pDC*/)
+    const CMFCRibbonPanel* pThis, CDC* /*pDC*/)
 {
     return 0;
 }
@@ -1158,25 +1161,26 @@ extern "C" void MS_ABI impl__GetItemIDsList_CMFCRibbonPanel__QEBAXAEAV__CList_II
     }
 }
 
-// CMFCRibbonPanel::GetLastTabStop() const -- retail (RVA 0x11d3e0) is the
-// backwards mirror of GetFirstTabStop: up to three reverse scans of
-// m_arElements gated the same way on the +0x168 parent pointer and the same
-// two runtime classes (this one wants +0x16c == 0 in its first scan), the
-// last of which calls the element's GetLastTabStop (vtable +0x428).  Both
-// +0x420 and +0x428 fold to the same base behavior: return this only when the
-// tab-stop predicate holds and the element rect at +0xc8 is not empty.
-// OpenMFC models neither the +0x168 parent pointer nor the element
-// rects.  Its element pointers are tracked in the ribbon_state side table,
-// but tab-stop dispatch is not modeled.
-// (mfc140u RVA 0x11c670; the RVA above is the ANSI twin's.)
-// TODO(clean-room): transcribed partially -- element rects and the +0x168
-// parent link are not modeled.
-// STUB: element tab-stop virtual (vftable +0x428, unexported 0xe250) and element rects are not modeled.
+// Retail mfc140u RVA 0x11c670.
 // Symbol: ?GetLastTabStop@CMFCRibbonPanel@@IEBAPEAVCMFCRibbonBaseElement@@XZ
 extern "C" CMFCRibbonBaseElement* MS_ABI impl__GetLastTabStop_CMFCRibbonPanel__IEBAPEAVCMFCRibbonBaseElement__XZ(
-    const CMFCRibbonPanel* /*pThis*/)
+    const CMFCRibbonPanel* pThis)
 {
-    return nullptr;
+    auto elements=PanelElements(pThis);
+    bool palette;
+    { std::lock_guard<std::mutex> lock(PanelExtrasMutex()); palette=PanelExtras()[pThis].pPaletteButton!=nullptr; }
+    auto scan=[&](int filter)->CMFCRibbonBaseElement* {
+        for(INT_PTR step=0;step<INT_PTR(elements.size());++step) {
+            auto* child=elements[elements.size()-1-step]; if(!child) continue;
+            bool label=openmfc::ribbon_side::IsKindOf(child,"CMFCRibbonLabel"), icon=openmfc::ribbon_side::IsKindOf(child,"CMFCRibbonGalleryIcon");
+            if(filter==1 && (label || icon || child->m_bIsOnPaletteTop)) continue;
+            if(filter==2 && !icon) continue;
+            if(auto* result=openmfc::ribbon_side::VSlot<CMFCRibbonBaseElement* (MS_ABI*)(void*)>(child,0x428)(child)) return result;
+        }
+        return nullptr;
+    };
+    if(palette) { if(auto* result=scan(1)) return result; if(auto* result=scan(2)) return result; }
+    return scan(0);
 }
 
 // CMFCRibbonPanel::GetMinWidth(CDC*) const -- retail (RVA 0x11b2a0) calls
@@ -1209,7 +1213,7 @@ extern "C" int MS_ABI impl__GetMinWidth_CMFCRibbonPanel__IEAAHPEAVCDC___Z(
 // is reachable; the palette measurement path is not modeled.
 // Symbol: ?GetPaltteMinSize@CMFCRibbonPanel@@IEBA?AVCSize@@XZ
 extern "C" CSize* MS_ABI impl__GetPaltteMinSize_CMFCRibbonPanel__IEBA_AVCSize__XZ(
-    const CMFCRibbonPanel* /*pThis*/, CSize* pRet)
+    const CMFCRibbonPanel* pThis, CSize* pRet)
 {
     if (!pRet) return nullptr;
     pRet->cx = -1;
@@ -1235,7 +1239,7 @@ extern "C" CSize* MS_ABI impl__GetPaltteMinSize_CMFCRibbonPanel__IEBA_AVCSize__X
 // STUB: needs m_pParentMenuBar (+0x160), which no OpenMFC CMFCRibbonPanelMenuBar ever attaches to a panel.
 // Symbol: ?GetParentButton@CMFCRibbonPanel@@QEBAPEAVCMFCRibbonBaseElement@@XZ
 extern "C" CMFCRibbonBaseElement* MS_ABI impl__GetParentButton_CMFCRibbonPanel__QEBAPEAVCMFCRibbonBaseElement__XZ(
-    const CMFCRibbonPanel* /*pThis*/)
+    const CMFCRibbonPanel* pThis)
 {
     return nullptr;
 }
@@ -1584,7 +1588,7 @@ extern "C" int MS_ABI impl__InsertSeparator_CMFCRibbonPanel__UEAAHH_Z(
 // STUB: reads m_btnDefault.m_rect (+0x4b8), set only by ShowDefaultButton/Reposition, which are not modeled.
 // Symbol: ?IsCollapsed@CMFCRibbonPanel@@QEBAHXZ
 extern "C" int MS_ABI impl__IsCollapsed_CMFCRibbonPanel__QEBAHXZ(
-    const CMFCRibbonPanel* /*pThis*/)
+    const CMFCRibbonPanel* pThis)
 {
     return 0;
 }
@@ -1614,18 +1618,17 @@ extern "C" int MS_ABI impl__IsWindows7Look_CMFCRibbonPanel__QEBAHXZ(
     return pBar->m_bWindows7Look;
 }
 
-// CMFCRibbonPanel::JustifyElementsInColumn(int, int) -- retail (RVA
-// 0x11ae60) returns immediately when nFirst > nLast or either index is
-// negative; otherwise it takes the widest element rect (+0xd0 minus +0xc8)
-// over [nFirst..nLast] and stretches every element in that range to it.
-// Element rects are not modeled.
-// (mfc140u RVA 0x11a0e0; the RVA above is the ANSI twin's.)
-// TODO(clean-room): transcribed partially -- element rects are not modeled.
-// STUB: rewrites element rects (+0xc8/+0xd0); element geometry is not modeled.
+// Retail mfc140u RVA 0x11a0e0.
 // Symbol: ?JustifyElementsInColumn@CMFCRibbonPanel@@IEAAXHH@Z
 extern "C" void MS_ABI impl__JustifyElementsInColumn_CMFCRibbonPanel__IEAAXHH_Z(
-    CMFCRibbonPanel* /*pThis*/, int /*nFirst*/, int /*nLast*/)
+    CMFCRibbonPanel* pThis, int nFirst, int nLast)
 {
+    if(nFirst>nLast || nFirst<0 || nLast<0) return;
+    auto elements=PanelElements(pThis);
+    if(nLast>=int(elements.size())) AfxThrowInvalidArgException();
+    int maximum=0;
+    for(int i=nFirst;i<=nLast;++i) maximum=(std::max)(maximum,elements[i]->m_rect.Width());
+    for(int i=nFirst;i<=nLast;++i) elements[i]->m_rect.right=elements[i]->m_rect.left+maximum;
 }
 
 // CMFCRibbonPanel::MakeGalleryItemVisible(CMFCRibbonBaseElement* pItem) --
@@ -2190,19 +2193,7 @@ extern "C" void MS_ABI impl__ReposPalette_CMFCRibbonPanel__MEAAXPEAVCDC__AEBVCRe
 {
 }
 
-// CMFCRibbonPanel::ScrollPalette(int nScrollOffset, BOOL bIsDelta) -- retail
-// (mfc140u RVA 0x11c830), transcribed:
-//     int nDelta = bIsDelta ? nScrollOffset : m_nScrollOffset - nScrollOffset;
-//     if (nDelta == 0) return;
-//     m_nScrollOffset = bIsDelta ? m_nScrollOffset - nDelta : nScrollOffset;   // +0xf8
-//     for (i = 0; i < m_arElements.GetSize(); i++) {
-//         CMFCRibbonBaseElement* p = m_arElements[i];
-//         if (p->IsKindOf(RUNTIME_CLASS(CMFCRibbonLabel))              // 0x306990
-//             || p->IsKindOf(RUNTIME_CLASS(CMFCRibbonGalleryIcon)))    // 0x3092c8
-//             ::OffsetRect(&p->m_rect, 0, nDelta);                     // +0xc8
-//     }
-// m_nScrollOffset is kept in the PanelExtras() side table.
-// STUB: the element-rect offset is not applied -- element rects (+0xc8) are not modeled (see the top of this file).
+// Retail mfc140u RVA 0x11c830.
 // Symbol: ?ScrollPalette@CMFCRibbonPanel@@IEAAXHH@Z
 extern "C" void MS_ABI impl__ScrollPalette_CMFCRibbonPanel__IEAAXHH_Z(
     CMFCRibbonPanel* pThis, int nScrollOffset, int bIsDelta)
@@ -2213,6 +2204,7 @@ extern "C" void MS_ABI impl__ScrollPalette_CMFCRibbonPanel__IEAAXHH_Z(
     const int nDelta = bIsDelta ? nScrollOffset : st.nScrollOffset - nScrollOffset;
     if (nDelta == 0) return;
     st.nScrollOffset = bIsDelta ? st.nScrollOffset - nDelta : nScrollOffset;
+    for(auto* child:PanelElements(pThis)) if(child && (openmfc::ribbon_side::IsKindOf(child,"CMFCRibbonLabel") || openmfc::ribbon_side::IsKindOf(child,"CMFCRibbonGalleryIcon"))) child->m_rect.OffsetRect(0,nDelta);
 }
 
 // CMFCRibbonPanel::SetACCData(CWnd*, CAccessibilityData&) -- retail (mfc140u
@@ -2404,41 +2396,26 @@ extern "C" CMFCRibbonBaseElement* MS_ABI impl__SetElementRTCByID_CMFCRibbonPanel
     return pElem;
 }
 
-// CMFCRibbonPanel::SetFocused(CMFCRibbonBaseElement* pNewFocus) -- retail
-// (mfc140u RVA 0x11d050), transcribed:
-//     CMFCRibbonBaseElement* pOld = GetFocused();                        // 0x11cee0
-//     if (pOld == pNewFocus) return;
-//     if (pOld != NULL) {
-//         pOld->m_bIsFocused = FALSE; pOld->OnSetFocus(FALSE);            // +0x140, +0x458
-//         if (pOld->m_bIsHighlighted) {                                   // +0x13c
-//             pOld->m_bIsHighlighted = FALSE; pOld->OnHighlight(FALSE);   // +0x450
-//             if (m_pHighlighted == pOld) m_pHighlighted = NULL;
-//         }
-//         pOld->Redraw();                                                 // +0x380
-//     }
-//     if (pNewFocus != NULL) {
-//         pNewFocus->m_bIsHighlighted = pNewFocus->m_bIsFocused = TRUE;
-//         pNewFocus->OnSetFocus(TRUE); pNewFocus->OnHighlight(TRUE);
-//         pNewFocus->Redraw();
-//         m_pHighlighted = pNewFocus;
-//     }
-// Element flag writes are skipped and their reads are clear, OnSetFocus /
-// OnHighlight are base inline no-ops and Redraw is the exported base thunk
-// (see the top of this file); m_pHighlighted is in the side table.
+// Retail mfc140u RVA 0x11d050.
 // Symbol: ?SetFocused@CMFCRibbonPanel@@QEAAXPEAVCMFCRibbonBaseElement@@@Z
 extern "C" void MS_ABI impl__SetFocused_CMFCRibbonPanel__QEAAXPEAVCMFCRibbonBaseElement___Z(
     CMFCRibbonPanel* pThis, CMFCRibbonBaseElement* pNewFocus)
 {
-    if (!pThis) return;
-    CMFCRibbonBaseElement* pOld = impl__GetFocused_CMFCRibbonPanel__QEBAPEAVCMFCRibbonBaseElement__XZ(pThis);
-    if (pOld == pNewFocus) return;
-    if (pOld != nullptr) {
-        // pOld->m_bIsHighlighted reads clear: m_pHighlighted is left as is.
-        PanelElementRedraw(pOld);
+    auto* old=impl__GetFocused_CMFCRibbonPanel__QEBAPEAVCMFCRibbonBaseElement__XZ(pThis);
+    if(old==pNewFocus) return;
+    if(old) {
+        old->m_bIsFocused=FALSE; openmfc::ribbon_side::VSlot<void (MS_ABI*)(void*,BOOL)>(old,0x458)(old,FALSE);
+        if(old->m_bIsHighlighted) {
+            old->m_bIsHighlighted=FALSE; openmfc::ribbon_side::VSlot<void (MS_ABI*)(void*,BOOL)>(old,0x450)(old,FALSE);
+            if(PanelHighlighted(pThis)==old) SetPanelHighlighted(pThis,nullptr);
+        }
+        openmfc::ribbon_side::CallRedraw(old);
     }
-    if (pNewFocus != nullptr) {
-        PanelElementRedraw(pNewFocus);
-        SetPanelHighlighted(pThis, pNewFocus);
+    if(pNewFocus) {
+        pNewFocus->m_bIsHighlighted=pNewFocus->m_bIsFocused=TRUE;
+        openmfc::ribbon_side::VSlot<void (MS_ABI*)(void*,BOOL)>(pNewFocus,0x458)(pNewFocus,TRUE);
+        openmfc::ribbon_side::VSlot<void (MS_ABI*)(void*,BOOL)>(pNewFocus,0x450)(pNewFocus,TRUE);
+        openmfc::ribbon_side::CallRedraw(pNewFocus); SetPanelHighlighted(pThis,pNewFocus);
     }
 }
 

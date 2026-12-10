@@ -1,3 +1,4 @@
+#include "detail/RibbonElementSideState.h"
 // CMFCRibbonLinkCtrl — OpenMFC implementation.
 // Sources: retail mfc140/mfc140u disassembly; manual_small_stub_implementations.cpp.
 
@@ -101,18 +102,19 @@ extern "C" void* MS_ABI impl__CreateObject_CMFCRibbonLinkCtrl__SAPEAVCObject__XZ
 // Symbol: ?GetCompactSize@CMFCRibbonLinkCtrl@@UEAA?AVCSize@@PEAVCDC@@@Z
 extern "C" void* MS_ABI impl__GetCompactSize_CMFCRibbonLinkCtrl__UEAA_AVCSize__PEAVCDC___Z(
     void* pThis, void* pResult, CDC* pDC) {
-    impl__GetCompactSize_CMFCRibbonButton__UEAA_AVCSize__PEAVCDC___Z(
-        static_cast<const CMFCRibbonButton*>(pThis), pResult, pDC);
-    return pResult;
+    return openmfc::ribbon_side::VSlot<void* (MS_ABI*)(void*,void*,CDC*)>(pThis,0x200)(pThis,pResult,pDC);
 }
 
 // Retail mfc140u RVA 0x10edb0.
 // Symbol: ?GetRegularSize@CMFCRibbonLinkCtrl@@UEAA?AVCSize@@PEAVCDC@@@Z
 extern "C" void* MS_ABI impl__GetRegularSize_CMFCRibbonLinkCtrl__UEAA_AVCSize__PEAVCDC___Z(
     void* pThis, void* pResult, CDC* pDC) {
-    impl__GetRegularSize_CMFCRibbonButton__UEAA_AVCSize__PEAVCDC___Z(
-        static_cast<const CMFCRibbonButton*>(pThis), pResult, pDC);
-    return pResult;
+    auto* link=static_cast<CMFCRibbonLinkCtrl*>(pThis);
+    openmfc::ribbon_side::VSlot<void (MS_ABI*)(void*)>(link,0x510)(link);
+    CSize size;
+    if(!link->m_bQuickAccessMode && !link->m_bFloatyMode) ::GetTextExtentPoint32W(pDC->m_hAttribDC,link->m_strText,link->m_strText.GetLength(),reinterpret_cast<SIZE*>(&size));
+    else openmfc::ribbon_side::VSlot<CSize* (MS_ABI*)(void*,CSize*,int)>(link,0x238)(link,&size,1);
+    size.cx+=2*link->m_szMargin.cx; size.cy+=2*link->m_szMargin.cy; *static_cast<CSize*>(pResult)=size; return pResult;
 }
 
 // Retail mfc140u entry RVA 0x10f2d0 tail-jumps to the OpenLink helper at

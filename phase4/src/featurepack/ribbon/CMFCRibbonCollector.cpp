@@ -1,3 +1,4 @@
+#include "detail/RibbonElementSideState.h"
 // CMFCRibbonCollector — OpenMFC implementation.
 // Sources: manual_small_stub_implementations.cpp
 
@@ -212,7 +213,9 @@ extern "C" void MS_ABI impl__GetID_CMFCRibbonCollector__MEAAXAEBVCMFCRibbonBaseE
 
     const auto* base = static_cast<const CMFCRibbonBaseElement*>(pBase);
     auto* xid = static_cast<RibbonCollectorXIDValueView*>(pID);
-    xid->m_Value = (base->m_nID == 0xffffffffu) ? 0u : base->m_nID;
+    UINT id=base->m_nID;
+    if((id==0 || id==UINT(-1)) && openmfc::ribbon_side::IsKindOf(base,"CMFCRibbonContextCaption")) id=static_cast<const CMFCRibbonContextCaption*>(base)->m_uiID;
+    xid->m_Value=id==UINT(-1) ? 0 : id;
 }
 
 // Symbol: ?GetRibbonBarImages@CMFCRibbonCollector@@MEAAXAEBVCMFCRibbonBar@@AEAVXRibbonBar@CMFCRibbonInfo@@@Z

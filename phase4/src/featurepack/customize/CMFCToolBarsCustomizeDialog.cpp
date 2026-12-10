@@ -377,13 +377,13 @@ inline CMFCToolBarButton* Btn(CObject* p) { return static_cast<CMFCToolBarButton
 
 // OpenMFC list contents (deviation 2).
 typedef CList<CObject*, CObject*> ObListData;
-typedef CList<CString, const CString&> StrListData;
+typedef CStringList StrListData;
 inline const ObListData* ListData(const CObList* p) {
     return p ? openmfc::detail::filecore::FindListStorage<CObList, CObject*, CObject*>(p) : nullptr;
 }
 inline ObListData* ListData(CObList* p) { return const_cast<ObListData*>(ListData(static_cast<const CObList*>(p))); }
 inline const StrListData* StringListData(const CStringList* p) {
-    return p ? openmfc::detail::filecore::FindListStorage<CStringList, CString, const CString&>(p) : nullptr;
+    return p;
 }
 inline StrListData* StringListData(CStringList* p) { return const_cast<StrListData*>(StringListData(static_cast<const CStringList*>(p))); }
 inline INT_PTR ListCount(const CObList* p) { const ObListData* l = ListData(p); return l ? l->GetCount() : 0; }

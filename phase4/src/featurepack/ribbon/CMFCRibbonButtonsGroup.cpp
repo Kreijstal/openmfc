@@ -9,6 +9,10 @@
 #include "openmfc/afxole.h"
 #include "openmfc/afxmfc.h"
 #include "detail/RibbonElementSideState.h"
+#include "detail/CMFCToolBarImagesSupport.h"
+extern double OpenMfcRibbonImageScale();
+extern "C" unsigned char impl__afxGlobalData__3UAFX_GLOBAL_DATA__A[720];
+extern "C" int MS_ABI impl__SmoothResize_CMFCToolBarImages__QEAAHN_Z(CMFCToolBarImages*,double);
 
 #ifdef __GNUC__
   #define MS_ABI __attribute__((ms_abi))
@@ -122,6 +126,8 @@ extern "C" void MS_ABI impl__CopyFrom_CMFCRibbonButtonsGroup__MEAAXAEBVCMFCRibbo
         rs::CallCopyFrom(pNew, *pSrcButton);
         Buttons(pThis).Add(pNew);
     }
+    const auto& group=static_cast<const CMFCRibbonButtonsGroup&>(src);
+    group.m_Images.CopyTo(pThis->m_Images); group.m_HotImages.CopyTo(pThis->m_HotImages); group.m_DisabledImages.CopyTo(pThis->m_DisabledImages);
 }
 
 // Retail mfc140u RVA 0xeaa40.
@@ -235,12 +241,12 @@ extern "C" CMFCRibbonBaseElement* MS_ABI impl__GetHighlighted_CMFCRibbonButtonsG
 }
 
 // Symbol: ?GetImageSize@CMFCRibbonButtonsGroup@@QEBA?BVCSize@@XZ
-// Retail RVA 0xeb7e0 (mfc140u) writes its CSize through the hidden result pointer
-// and returns that pointer. Preserve the ABI with a zero-size stub; the required
-// image fields at +0x1b0/+0x210 are not modeled here.
+// Retail mfc140u RVA 0xeb7e0.
 extern "C" long long* MS_ABI impl__GetImageSize_CMFCRibbonButtonsGroup__QEBA_BVCSize__XZ(
-    const void* /*pThis*/, long long* pResult) {
-    *pResult = 0;
+    const void* pThis, long long* pResult) {
+    const auto* group=static_cast<const CMFCRibbonButtonsGroup*>(pThis);
+    CSize size=group->m_Images.GetCount()>0 ? group->m_Images.GetImageSize() : CSize(0,0);
+    memcpy(pResult,&size,sizeof(size));
     return pResult;
 }
 
@@ -310,40 +316,75 @@ extern "C" CMFCRibbonBaseElement* MS_ABI impl__HitTest_CMFCRibbonButtonsGroup__M
     return nullptr;
 }
 
-// Retail RVA 0xea580 (mfc140u) lays the buttons out inside m_rect: it asks the
-// parent bar (IsKindOf CMFCRibbonQuickAccessToolBar's bar, +0x434/+0x468), the
-// group's IsQuickAccessToolBar (+0x4b0), each button's GetSize (+0x1f8),
-// IsDrawTooltipImage/ibid (+0x240), the bar's IsQATItemVisible (+0x698) and
-// then calls each button's SetParentCategory, OnAfterChangeRect (+0x258) and
-// sets m_Location (+0x100).
-// STUB: the per-button sizing virtual GetSize (+0x1f8) and OnAfterChangeRect
-// (+0x258) have no exported OpenMFC implementation a DLL-built button can be
-// dispatched to, so the layout cannot be computed.
+// Retail mfc140u RVA 0xea580.
 // Symbol: ?OnAfterChangeRect@CMFCRibbonButtonsGroup@@MEAAXPEAVCDC@@@Z
 extern "C" void MS_ABI impl__OnAfterChangeRect_CMFCRibbonButtonsGroup__MEAAXPEAVCDC___Z(
-    CMFCRibbonButtonsGroup* /*pThis*/, CDC* /*pDC*/) {}
+    CMFCRibbonButtonsGroup* pThis, CDC* pDC) {
+    // Retail 0xea580.
+    bool status=pThis->m_pRibbonBar && rs::IsKindOf(pThis->m_pRibbonBar,"CMFCRibbonStatusBar");
+    bool qat=rs::VSlot<BOOL (MS_ABI*)(void*)>(pThis,0x4b0)(pThis)!=FALSE;
+    int top=qat && pThis->m_pRibbonBar && (!pThis->m_pRibbonBar->m_bQuickAccessToolbarOnTop || !pThis->m_pRibbonBar->m_bReplaceFrameCaption) ? 2 : status ? 1 : 0;
+    int bottom=(qat || status) ? 1 : 0;
+    int height=pThis->m_rect.Height()-bottom-top;
+    int x=pThis->m_rect.left+(qat ? 2 : 0), limit=pThis->m_rect.right;
+    INT_PTR custom=qat && pThis->m_arButtons.GetSize()>0 ? pThis->m_arButtons.GetSize()-1 : -1;
+    if(custom>=0) { CSize size; rs::VSlot<CSize* (MS_ABI*)(void*,CSize*,CDC*)>(pThis->m_arButtons[custom],0x1f8)(pThis->m_arButtons[custom],&size,pDC); limit-=size.cx; }
+    bool hidden=false,first=true;
+    for(INT_PTR i=0;i<pThis->m_arButtons.GetSize();++i) {
+        auto* child=pThis->m_arButtons[i]; child->m_bShowGroupBorder=TRUE;
+        if(child->m_pRibbonBar) child->m_bShowGroupBorder=rs::VSlot<BOOL (MS_ABI*)(void*,CMFCRibbonButtonsGroup*)>(child->m_pRibbonBar,0x698)(child->m_pRibbonBar,pThis);
+        if(pThis->m_rect.IsRectEmpty()) {
+            child->m_rect.SetRectEmpty(); rs::VSlot<void (MS_ABI*)(void*,CDC*)>(child,0x258)(child,pDC); continue;
+        }
+        rs::CallSetParentCategory(child,pThis->m_pParent);
+        CSize size; rs::VSlot<CSize* (MS_ABI*)(void*,CSize*,CDC*)>(child,0x1f8)(child,&size,pDC);
+        int y=pThis->m_rect.top+(i==custom ? 0 : top), h=height-(i==custom ? 1 : 0);
+        child->m_rect=CRect(x,y,x+size.cx,y+h);
+        bool separator=hidden && rs::VSlot<BOOL (MS_ABI*)(void*)>(child,0x240)(child);
+        if((child->m_rect.right>limit || separator) && i!=custom) { child->m_rect.SetRectEmpty(); hidden=true; }
+        else x+=size.cx;
+        rs::VSlot<void (MS_ABI*)(void*,CDC*)>(child,0x258)(child,pDC);
+        child->m_Location=first ? (i==pThis->m_arButtons.GetSize()-1 ? 1 : 2) : (i==pThis->m_arButtons.GetSize()-1 ? 3 : 4);
+        first=false;
+    }
+}
 
-// Retail RVA 0xea240 (mfc140u): returns for an empty m_rect; otherwise draws
-// the group frame through CMFCVisualManager slot +0x4d8
-// (OnDrawRibbonButtonsGroup), sets the returned text colour, and for every
-// button with a non-empty rect clears its text when GetImageSize (+0x238) is
-// non-zero, calls its OnDraw (+0x308) and restores the text.
-// STUB: needs the button OnDraw/GetImageSize virtuals of DLL-built buttons
-// and the visual-manager group painter, none of which is dispatchable here.
+// Retail mfc140u RVA 0xea240.
 // Symbol: ?OnDraw@CMFCRibbonButtonsGroup@@MEAAXPEAVCDC@@@Z
 extern "C" void MS_ABI impl__OnDraw_CMFCRibbonButtonsGroup__MEAAXPEAVCDC___Z(
-    CMFCRibbonButtonsGroup* /*pThis*/, CDC* /*pDC*/) {}
+    CMFCRibbonButtonsGroup* pThis, CDC* pDC) {
+    if(pThis->m_rect.IsRectEmpty()) return;
+    auto* vm=CMFCVisualManager::GetInstance(); CRect rect=pThis->m_rect;
+    COLORREF color=rs::VSlot<COLORREF (MS_ABI*)(void*,CDC*,CMFCRibbonButtonsGroup*,const CRect*)>(vm,0x4d8)(vm,pDC,pThis,&rect);
+    COLORREF previous=COLORREF(-1);
+    if(color!=COLORREF(-1)) previous=rs::VSlot<COLORREF (MS_ABI*)(void*,COLORREF)>(pDC,0x70)(pDC,color);
+    for(INT_PTR i=0;i<pThis->m_arButtons.GetSize();++i) {
+        auto* child=pThis->m_arButtons[i]; if(child->m_rect.IsRectEmpty()) continue;
+        CString text=child->m_strText; CSize image=rs::CallImageSize(child,1);
+        if(image.cx || image.cy) child->m_strText.Empty();
+        rs::VSlot<void (MS_ABI*)(void*,CDC*)>(child,0x308)(child,pDC);
+        child->m_strText=text;
+    }
+    if(previous!=COLORREF(-1)) rs::VSlot<COLORREF (MS_ABI*)(void*,COLORREF)>(pDC,0x70)(pDC,previous);
+}
 
-// Retail RVA 0xeb000 (mfc140u) picks the disabled (+0x4d8), hot (+0x340) or
-// normal (+0x1a8) image list from the button's IsDisabled/IsHighlighted state,
-// and draws image nImageIndex through CMFCToolBarImages::PrepareDrawImage /
-// Draw / EndDrawImage (0x16c060 / 0x16c6d0 / 0x16c270).
-// STUB: CMFCToolBarImages' draw pipeline (PrepareDrawImage/Draw/EndDrawImage)
-// is not available as OpenMFC exports with retail semantics.
+// Retail mfc140u RVA 0xeb000.
 // Symbol: ?OnDrawImage@CMFCRibbonButtonsGroup@@UEAAXPEAVCDC@@VCRect@@PEAVCMFCRibbonBaseElement@@H@Z
 extern "C" void MS_ABI impl__OnDrawImage_CMFCRibbonButtonsGroup__UEAAXPEAVCDC__VCRect__PEAVCMFCRibbonBaseElement__H_Z(
-    CMFCRibbonButtonsGroup* /*pThis*/, CDC* /*pDC*/, const RECT* /*rectImage*/,
-    CMFCRibbonBaseElement* /*pButton*/, int /*nImageIndex*/) {}
+    CMFCRibbonButtonsGroup* pThis, CDC* pDC, const RECT* rectImage,
+    CMFCRibbonBaseElement* pButton, int nImageIndex) {
+    BOOL disabled=rs::VSlot<BOOL (MS_ABI*)(void*)>(pButton,0x1c8)(pButton);
+    CMFCToolBarImages* images=&pThis->m_Images;
+    if(disabled && pThis->m_DisabledImages.GetCount()>0) images=&pThis->m_DisabledImages;
+    else if(rs::VSlot<BOOL (MS_ABI*)(void*)>(pButton,0x1b0)(pButton) && pThis->m_HotImages.GetCount()>0) images=&pThis->m_HotImages;
+    if(images->GetCount()<=0) return;
+    OpenMfcRibbonImageScale();
+    *reinterpret_cast<COLORREF*>(reinterpret_cast<char*>(images)+0xd8)=*reinterpret_cast<COLORREF*>(impl__afxGlobalData__3UAFX_GLOBAL_DATA__A+0x28);
+    tagAFXDrawState state{}; images->PrepareDrawImage(state,CSize(0,0),FALSE);
+    BOOL faded=rs::VSlot<BOOL (MS_ABI*)(void*)>(pButton,0x1c8)(pButton) && pThis->m_DisabledImages.GetCount()==0;
+    images->Draw(pDC,rectImage->left+1,rectImage->top,nImageIndex,FALSE,faded,FALSE,FALSE,FALSE,255);
+    images->EndDrawImage(state);
+}
 
 // Retail mfc140u RVA 0xeb760.
 // Symbol: ?OnRTLChanged@CMFCRibbonButtonsGroup@@MEAAXH@Z
@@ -408,18 +449,23 @@ extern "C" int MS_ABI impl__ReplaceByID_CMFCRibbonButtonsGroup__MEAAHIPEAVCMFCRi
     return FALSE;
 }
 
-// Retail RVA 0xeae70 (mfc140u) copies each non-NULL argument into the
-// matching embedded image list with CMFCToolBarImages::CopyTo (0x16f2f0); then,
-// when the global ribbon image scale differs from 1.0 and the normal list's
-// image size is 16x16, it SmoothResize (0x171a30)s all three lists to that scale.
-// STUB: the global ribbon image-scale state (afxGlobalData at 0x3c1620 /
-// 0x3c18d8 / 0x3c18e0) is not modeled, so the resize tail cannot be
-// reproduced; and CMFCToolBarImages::CopyTo is itself a stub, so the copy
-// would not transfer any image either.
+// Retail mfc140u RVA 0xeae70.
 // Symbol: ?SetImages@CMFCRibbonButtonsGroup@@QEAAXPEAVCMFCToolBarImages@@00@Z
 extern "C" void MS_ABI impl__SetImages_CMFCRibbonButtonsGroup__QEAAXPEAVCMFCToolBarImages__00_Z(
-    CMFCRibbonButtonsGroup* /*pThis*/, CMFCToolBarImages* /*pImages*/,
-    CMFCToolBarImages* /*pHotImages*/, CMFCToolBarImages* /*pDisabledImages*/) {}
+    CMFCRibbonButtonsGroup* pThis, CMFCToolBarImages* pImages,
+    CMFCToolBarImages* pHotImages, CMFCToolBarImages* pDisabledImages) {
+    if(pImages) pImages->CopyTo(pThis->m_Images);
+    if(pHotImages) pHotImages->CopyTo(pThis->m_HotImages);
+    if(pDisabledImages) pDisabledImages->CopyTo(pThis->m_DisabledImages);
+    double scale=OpenMfcRibbonImageScale(); CSize size=pThis->m_Images.GetImageSize();
+    if(scale!=1. && size.cx==16 && size.cy==16) {
+        COLORREF transparent=*reinterpret_cast<COLORREF*>(impl__afxGlobalData__3UAFX_GLOBAL_DATA__A+0x28);
+        for(auto* images : {&pThis->m_Images,&pThis->m_HotImages,&pThis->m_DisabledImages}) {
+            *reinterpret_cast<COLORREF*>(reinterpret_cast<char*>(images)+0xd8)=transparent;
+            impl__SmoothResize_CMFCToolBarImages__QEAAHN_Z(images,scale);
+        }
+    }
+}
 
 // Retail mfc140u RVA 0xeb330.
 // Symbol: ?SetOriginal@CMFCRibbonButtonsGroup@@MEAAXPEAVCMFCRibbonBaseElement@@@Z

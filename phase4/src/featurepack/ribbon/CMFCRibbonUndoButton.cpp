@@ -1,3 +1,4 @@
+#include "detail/RibbonElementSideState.h"
 #include "detail/RibbonRetailVtables.h"
 // CMFCRibbonUndoButton — OpenMFC implementation.
 // Sources: manual_small_stub_implementations.cpp
@@ -23,21 +24,20 @@ extern "C" void MS_ABI impl__SetAtGrow_CStringArray__QEAAX_JPEB_W_Z(
 extern "C" void MS_ABI impl__SetSize_CStringArray__QEAAX_J0_Z(
     CStringArray* pThis, long long nNewSize, long long nGrowBy);
 
+extern "C" void MS_ABI impl__OnShowPopupMenu_CMFCRibbonBaseElement__UEAAXXZ(CMFCRibbonBaseElement*);
+extern "C" void MS_ABI impl__OnShowPopupMenu_CMFCRibbonGallery__MEAAXXZ(CMFCRibbonGallery*);
 // Retail mfc140u RVA 0x128810.
 // Symbol: ??0CMFCRibbonUndoButton@@QEAA@IPEB_WHH@Z
 extern "C" void* MS_ABI impl___0CMFCRibbonUndoButton__QEAA_IPEB_WHH_Z(
     void* pThis, int id, const wchar_t* text, int width, int height) {
-    auto* p = new(pThis) CMFCRibbonUndoButton();
-    p->m_nID = id; p->SetText(text); p->m_nSmallImageIndex = width; p->m_nLargeImageIndex = height;
-    return p;
+    return new(pThis) CMFCRibbonUndoButton(id,text,width,height);
 }
 
 // Retail mfc140u RVA 0x128920.
 // Symbol: ??0CMFCRibbonUndoButton@@QEAA@IPEB_WPEAUHICON__@@@Z
 extern "C" void* MS_ABI impl___0CMFCRibbonUndoButton__QEAA_IPEB_WPEAUHICON_____Z(
     void* pThis, int id, const wchar_t* text, void* icon) {
-    auto* p = new(pThis) CMFCRibbonUndoButton();
-    p->m_nID = id; p->SetText(text); p->m_hIcon = static_cast<HICON>(icon); return p;
+    return new(pThis) CMFCRibbonUndoButton(id,text,static_cast<HICON>(icon));
 }
 
 // Retail mfc140u RVA 0x1286e0.
@@ -150,33 +150,40 @@ extern "C" int MS_ABI impl__OnClickPaletteSubItem_CMFCRibbonUndoButton__MEAAHPEA
     return 1;
 }
 
-// Stub: retail at RVA 0x128ea0 (mfc140u) manipulates CDC and gallery-icon
-// state, calls multiple virtual drawing methods, and reads the undo-label
-// array. Those drawing objects and virtual dispatches are not modeled.
-// STUB: reads the labels through the retail CArray data/size (+0x528/+0x530), which OpenMFC's 8-byte CStringArray wrapper at +0x520 does not provide; also needs CDC/visual-manager virtual dispatch.
+// Retail mfc140u RVA 0x128ea0.
 // Symbol: ?OnDrawPaletteIcon@CMFCRibbonUndoButton@@MEAAXPEAVCDC@@VCRect@@HPEAVCMFCRibbonGalleryIcon@@K@Z
 extern "C" void MS_ABI impl__OnDrawPaletteIcon_CMFCRibbonUndoButton__MEAAXPEAVCDC__VCRect__HPEAVCMFCRibbonGalleryIcon__K_Z(
     void* pThis, void* pDC, const void* rectIcon, int nIconIndex,
     void* pIcon, unsigned long clrText) {
-    (void)pThis;
-    (void)pDC;
-    (void)rectIcon;
-    (void)nIconIndex;
-    (void)pIcon;
-    (void)clrText;
+    auto* undo=static_cast<CMFCRibbonUndoButton*>(pThis); auto* icon=static_cast<CMFCRibbonGalleryIcon*>(pIcon);
+    auto* dc=static_cast<CDC*>(pDC); BOOL checked=icon->m_bIsChecked,highlighted=icon->m_bIsHighlighted;
+    icon->m_bIsChecked=FALSE; icon->m_bIsHighlighted=nIconIndex<undo->m_nActionNumber;
+    openmfc::ribbon_side::VSlot<void (MS_ABI*)(void*,CDC*)>(icon,0x4f0)(icon,dc);
+    CRect rect=*static_cast<const CRect*>(rectIcon); rect.DeflateRect(5,0); COLORREF old=COLORREF(-1);
+    if(clrText!=COLORREF(-1)) old=openmfc::ribbon_side::VSlot<COLORREF (MS_ABI*)(void*,COLORREF)>(dc,0x70)(dc,clrText);
+    if(nIconIndex<0 || nIconIndex>=undo->m_arLabels.GetSize()) AfxThrowInvalidArgException();
+    const CString& label=undo->m_arLabels[nIconIndex];
+    openmfc::ribbon_side::VSlot<int (MS_ABI*)(void*,const wchar_t*,int,CRect*,UINT)>(dc,0xe0)(dc,label,label.GetLength(),&rect,0x24);
+    if(clrText!=COLORREF(-1)) openmfc::ribbon_side::VSlot<COLORREF (MS_ABI*)(void*,COLORREF)>(dc,0x70)(dc,old);
+    openmfc::ribbon_side::VSlot<void (MS_ABI*)(void*,CDC*)>(icon,0x4f8)(icon,dc);
+    icon->m_bIsChecked=checked; icon->m_bIsHighlighted=highlighted;
 }
 
-// Retail mfc140u RVA 0x129050 (ANSI twin 0x129db0 in mfc140) first calls a helper, then zeroes +0x4d4. If either cached CSize
-// dimension at +0x4fc/+0x500 is nonzero, it skips the measurement path; if both
-// are zero, it measures every m_arLabels entry (+0x520), then also measures the
-// three CString members at +0x508/+0x510/+0x518. It caches the maximum dimensions
-// and adds 10 to the width. Both paths set +0x4f8 to -1 and tail-jump to
-// CMFCRibbonGallery::OnShowPopupMenu at RVA 0x114f70 (mfc140). This popup/layout
-// pipeline is not modeled here.
-// STUB: measures retail-CArray labels (+0x528/+0x530) and unconstructed CStrings (+0x508..+0x518), then tail-calls CMFCRibbonGallery::OnShowPopupMenu (RVA 0x1141e0), whose gallery state is not modeled.
+// Retail mfc140u RVA 0x129050.
 // Symbol: ?OnShowPopupMenu@CMFCRibbonUndoButton@@MEAAXXZ
 extern "C" void MS_ABI impl__OnShowPopupMenu_CMFCRibbonUndoButton__MEAAXXZ(
     void* pThis) {
-    (void)pThis;
+    auto* undo=static_cast<CMFCRibbonUndoButton*>(pThis);
+    impl__OnShowPopupMenu_CMFCRibbonBaseElement__UEAAXXZ(undo); undo->m_bSmallIcons=FALSE;
+    if(undo->m_sizeMaxText.cx==0 && undo->m_sizeMaxText.cy==0) {
+        auto* bar=undo->GetTopLevelRibbonBar(); HWND window=bar->m_hWnd; HDC dc=::GetDC(window);
+        HGDIOBJ font=reinterpret_cast<HGDIOBJ>(::SendMessageW(window,WM_GETFONT,0,0)); HGDIOBJ old=::SelectObject(dc,font);
+        for(INT_PTR i=0;i<undo->m_arLabels.GetSize();++i) { SIZE size{}; const CString& label=undo->m_arLabels[i]; ::GetTextExtentPoint32W(dc,label,label.GetLength(),reinterpret_cast<SIZE*>(&size));
+            undo->m_sizeMaxText.cx=(std::max)(undo->m_sizeMaxText.cx,int(size.cx)); undo->m_sizeMaxText.cy=(std::max)(undo->m_sizeMaxText.cy,int(size.cy)); }
+        const CString* labels[]={&undo->m_strCancel,&undo->m_strUndoOne,&undo->m_strUndoFmt};
+        for(auto* label:labels) { SIZE size{}; ::GetTextExtentPoint32W(dc,*label,label->GetLength(),reinterpret_cast<SIZE*>(&size)); undo->m_sizeMaxText.cx=(std::max)(undo->m_sizeMaxText.cx,int(size.cx)); }
+        undo->m_sizeMaxText.cx+=10; ::SelectObject(dc,old); ::ReleaseDC(window,dc);
+    }
+    undo->m_nActionNumber=-1; impl__OnShowPopupMenu_CMFCRibbonGallery__MEAAXXZ(undo);
 }
 

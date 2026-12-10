@@ -589,8 +589,7 @@ BOOL CMFCRibbonCategory::OnDrawImage(CDC* dc, CRect rect, CMFCRibbonBaseElement*
 }
 
 CMFCRibbonBar* CMFCRibbonCategory::GetParentRibbonBar() const {
-    const auto found = g_ribbonBarStates.find(m_parentRibbonBar);
-    return found == g_ribbonBarStates.end() ? nullptr : m_parentRibbonBar;
+    return m_parentRibbonBar;
 }
 
 void CMFCRibbonCategory::CommonInit(CMFCRibbonBar* bar, const wchar_t* name, UINT smallResource, UINT large,

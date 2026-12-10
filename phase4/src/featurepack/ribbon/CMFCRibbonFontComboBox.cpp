@@ -143,8 +143,9 @@ BOOL CMFCRibbonFontComboBox::SetFont(const wchar_t* name, BYTE charSet, BOOL exa
 }
 
 void CMFCRibbonFontComboBox::ClearFontData() {
-    CloseDropDown();
-    ClearItemValues();
+    // Retail 0xf7110: clones share their original's font descriptors.
+    if(!m_pOriginal) for(auto position=m_lstItemData.GetHeadPosition();position.pNode;)
+        delete reinterpret_cast<CMFCFontInfo*>(m_lstItemData.GetNext(position));
 }
 
 void CMFCRibbonFontComboBox::ReleaseFontItem(DWORD_PTR value) {

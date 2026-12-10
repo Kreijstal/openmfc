@@ -1858,6 +1858,22 @@ public:
     void InsertAt(INT_PTR nStartIndex, CStringArray* pNewArray);
     void InsertEmpty(INT_PTR nIndex, INT_PTR nCount);
     virtual void Serialize(CArchive& ar) override;
+protected:
+    CString* m_pData{};
+    INT_PTR m_nSize{};
+    INT_PTR m_nMaxSize{};
+    INT_PTR m_nGrowBy{};
+private:
+    static size_t Bytes(INT_PTR n) { return size_t(n)*sizeof(CString); }
+    static INT_PTR Sum(INT_PTR a,INT_PTR b) { return INT_PTR(UINT_PTR(a)+UINT_PTR(b)); }
+    static CString* Allocate(INT_PTR n) { return reinterpret_cast<CString*>(new BYTE[Bytes(n)]); }
+    static void Free(CString* p) { ::operator delete[](p); }
+    static void Construct(CString* p,INT_PTR n) { for(INT_PTR i=0;i<n;++i) new(p+i) CString; }
+    static void Destroy(CString* p,INT_PTR n) { for(INT_PTR i=0;i<n;++i) p[i].~CString(); }
+    static void Relocate(CString* to,INT_PTR capacity,const CString* from,INT_PTR n) {
+        if(memcpy_s(to,Bytes(capacity),from,Bytes(n))) AfxThrowInvalidArgException();
+    }
+
 };
 
 OPENMFC_DECLARE_LIST_WRAPPER(CObList, CObject*, CObject*, OPENMFC_DECLARE_MFC_SERIAL)
@@ -1900,7 +1916,27 @@ public:
     POSITION InsertAfter(POSITION position, const wchar_t* newElement);
     void RemoveAll();
     virtual void Serialize(CArchive& ar) override;
+public:
+    using CNode = std::remove_pointer_t<decltype(POSITION{}.pNode)>;
+    struct CBlock { CBlock* pNext; };
+    CNode* m_pNodeHead{};
+    CNode* m_pNodeTail{};
+    INT_PTR m_nCount{};
+    CNode* m_pNodeFree{};
+    CBlock* m_pBlocks{};
+    INT_PTR m_nBlockSize{};
+    void* AllocateNode(void* prev,void* next) { return NewNode(static_cast<CNode*>(prev),static_cast<CNode*>(next)); }
+    void ReleaseNode(void* node);
+private:
+    CNode* NewNode(CNode* prev,CNode* next);
+
 };
+
+struct CStringArrayLayoutProbe : CStringArray { using CStringArray::m_pData; using CStringArray::m_nSize; using CStringArray::m_nMaxSize; using CStringArray::m_nGrowBy; };
+static_assert(sizeof(CStringArray)==0x28,"retail CStringArray size");
+static_assert(offsetof(CStringArrayLayoutProbe,m_pData)==8 && offsetof(CStringArrayLayoutProbe,m_nSize)==0x10 && offsetof(CStringArrayLayoutProbe,m_nMaxSize)==0x18 && offsetof(CStringArrayLayoutProbe,m_nGrowBy)==0x20,"retail CStringArray offsets");
+static_assert(sizeof(CStringList)==0x38,"retail CStringList size");
+static_assert(offsetof(CStringList,m_pNodeHead)==8 && offsetof(CStringList,m_pNodeTail)==0x10 && offsetof(CStringList,m_nCount)==0x18 && offsetof(CStringList,m_pNodeFree)==0x20 && offsetof(CStringList,m_pBlocks)==0x28 && offsetof(CStringList,m_nBlockSize)==0x30,"retail CStringList offsets");
 
 struct __POSITION;
 class CMapPtrToPtr : public CObject {

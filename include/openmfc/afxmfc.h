@@ -1312,9 +1312,19 @@ protected:
     HIMAGELIST m_largeRibbonImages = nullptr;
     CSize m_smallRibbonImageSize{16, 16};
     CSize m_largeRibbonImageSize{32, 32};
-    CMFCRibbonBar* m_parentRibbonBar = nullptr;
+    unsigned char m_unmodelledCategoryToKeys[0x150]{}; // keys at retail +0x180
+    CString m_strKeys;
+    unsigned char m_unmodelledCategoryToRibbonBar[0x5d8]{};
+    CMFCRibbonBar* m_parentRibbonBar = nullptr; // retail +0x760
     char _ribboncategory_padding[24]{};
 };
+
+struct OpenMfcCategoryParentLayout : CMFCRibbonCategory {
+    using CMFCRibbonCategory::m_strKeys;
+    using CMFCRibbonCategory::m_parentRibbonBar;
+};
+static_assert(offsetof(OpenMfcCategoryParentLayout,m_strKeys)==0x180,"retail category keys");
+static_assert(offsetof(OpenMfcCategoryParentLayout,m_parentRibbonBar)==0x760,"retail category parent ribbon bar");
 
 //=============================================================================
 // CMFCRibbonBar - Ribbon bar control
@@ -2683,22 +2693,22 @@ protected:
     DECLARE_MESSAGE_MAP()
 };
 
-class CMFCRibbonButtonsGroup : public CMFCRibbonBaseElement { DECLARE_DYNAMIC(CMFCRibbonButtonsGroup) public: CMFCRibbonButtonsGroup(); virtual ~CMFCRibbonButtonsGroup(); 
+class CMFCRibbonButtonsGroup : public CMFCRibbonBaseElement { DECLARE_DYNAMIC(CMFCRibbonButtonsGroup) public: CMFCRibbonButtonsGroup(); virtual ~CMFCRibbonButtonsGroup();
     CArray<CMFCRibbonBaseElement *, CMFCRibbonBaseElement *> m_arButtons{}; // 0x180
     CMFCToolBarImages m_Images{}; // 0x1a8
     CMFCToolBarImages m_HotImages{}; // 0x340
     CMFCToolBarImages m_DisabledImages{}; // 0x4d8
  };
-class CMFCRibbonCaptionButton : public CMFCRibbonButton { DECLARE_DYNAMIC(CMFCRibbonCaptionButton) public: CMFCRibbonCaptionButton(); virtual ~CMFCRibbonCaptionButton(); 
+class CMFCRibbonCaptionButton : public CMFCRibbonButton { DECLARE_DYNAMIC(CMFCRibbonCaptionButton) public: CMFCRibbonCaptionButton(); virtual ~CMFCRibbonCaptionButton();
     HWND m_hwndMDIChild{}; // 0x270
  };
 class CMFCRibbonCategoryScroll : public CMFCRibbonBaseElement { DECLARE_DYNAMIC(CMFCRibbonCategoryScroll) public: CMFCRibbonCategoryScroll(); virtual ~CMFCRibbonCategoryScroll(); char _pad[32]; };
-class CMFCRibbonTab : public CMFCRibbonBaseElement { DECLARE_DYNAMIC(CMFCRibbonTab) public: CMFCRibbonTab(); virtual ~CMFCRibbonTab(); 
+class CMFCRibbonTab : public CMFCRibbonBaseElement { DECLARE_DYNAMIC(CMFCRibbonTab) public: CMFCRibbonTab(); virtual ~CMFCRibbonTab();
     int m_Color{}; // 0x180
     BOOL m_bIsTruncated{}; // 0x184
     int m_nFullWidth{}; // 0x188
  };
-class CMFCRibbonContextCaption : public CMFCRibbonButton { DECLARE_DYNAMIC(CMFCRibbonContextCaption) public: CMFCRibbonContextCaption(); virtual ~CMFCRibbonContextCaption(); 
+class CMFCRibbonContextCaption : public CMFCRibbonButton { DECLARE_DYNAMIC(CMFCRibbonContextCaption) public: CMFCRibbonContextCaption(); virtual ~CMFCRibbonContextCaption();
     int m_Color{}; // 0x270
     UINT m_uiID{}; // 0x274
     int m_nRightTabX{}; // 0x278
@@ -2742,10 +2752,10 @@ public:
 
     DECLARE_MESSAGE_MAP()
 };
-class CMFCRibbonCheckBox : public CMFCRibbonButton { DECLARE_DYNAMIC(CMFCRibbonCheckBox) public: CMFCRibbonCheckBox(); CMFCRibbonCheckBox(UINT id, const wchar_t* text); virtual ~CMFCRibbonCheckBox(); 
+class CMFCRibbonCheckBox : public CMFCRibbonButton { DECLARE_DYNAMIC(CMFCRibbonCheckBox) public: CMFCRibbonCheckBox(); CMFCRibbonCheckBox(UINT id, const wchar_t* text); virtual ~CMFCRibbonCheckBox();
 
  };
-class CMFCRibbonEdit : public CMFCRibbonButton { DECLARE_DYNAMIC(CMFCRibbonEdit) public: CMFCRibbonEdit(); CMFCRibbonEdit(UINT nID, int width, const wchar_t* text, int image); virtual ~CMFCRibbonEdit(); 
+class CMFCRibbonEdit : public CMFCRibbonButton { DECLARE_DYNAMIC(CMFCRibbonEdit) public: CMFCRibbonEdit(); CMFCRibbonEdit(UINT nID, int width, const wchar_t* text, int image); virtual ~CMFCRibbonEdit();
     int m_nWidth{}; // 0x270
     int m_nWidthFloaty{}; // 0x274
     int m_nMin{}; // 0x278
@@ -2799,7 +2809,7 @@ public:
     virtual BOOL OnDrawDropListItem(CDC* dc, int index, CMFCToolBarMenuButton* item, BOOL hot);
     virtual CSize OnGetDropListItemSize(CDC* dc, int index, CMFCToolBarMenuButton* item, CSize sizeDefault);
 
-    CList<CString, const CString&> m_lstItems; // native CStringList node representation
+    CStringList m_lstItems; // 0x2b0
     CList<unsigned long long, unsigned long long> m_lstItemData{}; // 0x2e8
     int m_iSelIndex{}; // 0x320
     int m_nDropDownHeight{}; // 0x324
@@ -2851,12 +2861,12 @@ public:
     DWORD_PTR CopyFontItem(const CMFCRibbonComboBox& source, DWORD_PTR value) const;
 };
 
-class CMFCRibbonGallery : public CMFCRibbonButton { DECLARE_DYNAMIC(CMFCRibbonGallery) public: CMFCRibbonGallery(); CMFCRibbonGallery(UINT id, const wchar_t* text, int smallImage, int largeImage, UINT palette, int width); virtual ~CMFCRibbonGallery(); 
+class CMFCRibbonGallery : public CMFCRibbonButton { DECLARE_DYNAMIC(CMFCRibbonGallery) public: CMFCRibbonGallery(); CMFCRibbonGallery(UINT id, const wchar_t* text, int smallImage, int largeImage, UINT palette, int width); CMFCRibbonGallery(UINT id,const wchar_t* text,int smallImage,int largeImage,CSize iconSize,int count,BOOL defaultStyle); virtual ~CMFCRibbonGallery();
     CArray<CMFCRibbonBaseElement *, CMFCRibbonBaseElement *> m_arIcons{}; // 0x270
-    CArray<CString, const CString&> m_arGroupNames{}; // 0x298
+    CStringArray m_arGroupNames{}; // 0x298
     CArray<int, int> m_arGroupLen{}; // 0x2c0
     CMFCToolBarImages m_imagesPalette{}; // 0x2e8
-    CArray<CString, const CString&> m_arToolTips{}; // 0x480
+    CStringArray m_arToolTips{}; // 0x480
     UINT m_nPaletteID{}; // 0x4a8
     int m_nImagesInRow{}; // 0x4ac
     int m_nPanelColumns{}; // 0x4b0
@@ -2877,11 +2887,11 @@ class CMFCRibbonGallery : public CMFCRibbonButton { DECLARE_DYNAMIC(CMFCRibbonGa
     BOOL m_bIsCollapsed{}; // 0x4ec
     BOOL m_bResetColumns{}; // 0x4f0
  };
-class CMFCRibbonLabel : public CMFCRibbonButton { DECLARE_DYNAMIC(CMFCRibbonLabel) public: CMFCRibbonLabel(); CMFCRibbonLabel(const wchar_t* text, int multiline); virtual ~CMFCRibbonLabel(); 
+class CMFCRibbonLabel : public CMFCRibbonButton { DECLARE_DYNAMIC(CMFCRibbonLabel) public: CMFCRibbonLabel(); CMFCRibbonLabel(const wchar_t* text, int multiline); virtual ~CMFCRibbonLabel();
 
  };
 class CMFCRibbonMainPanel : public CMFCRibbonBaseElement { DECLARE_DYNAMIC(CMFCRibbonMainPanel) public: CMFCRibbonMainPanel(); virtual ~CMFCRibbonMainPanel(); char _pad[32]; };
-class CMFCRibbonProgressBar : public CMFCRibbonBaseElement { DECLARE_DYNAMIC(CMFCRibbonProgressBar) public: CMFCRibbonProgressBar(); CMFCRibbonProgressBar(UINT id, int width, int height); virtual ~CMFCRibbonProgressBar(); void SetRange(int nMin, int nMax); void SetPos(int nPos, int bRedraw); void SetInfiniteMode(int bSet); virtual void OnDraw(CDC* pDC); virtual CSize GetRegularSize(CDC* pDC) const; virtual void CopyFrom(const CMFCRibbonBaseElement& src); virtual void OnDrawOnList(CDC* pDC, const CString& strText, int nTextOffset, CRect rect, int bIsHighlighted, int bIsDisabled); virtual int SetACCData(CWnd* pParentWnd, CAccessibilityData& data); public: void CommonInit(); 
+class CMFCRibbonProgressBar : public CMFCRibbonBaseElement { DECLARE_DYNAMIC(CMFCRibbonProgressBar) public: CMFCRibbonProgressBar(); CMFCRibbonProgressBar(UINT id, int width, int height); virtual ~CMFCRibbonProgressBar(); void SetRange(int nMin, int nMax); void SetPos(int nPos, int bRedraw); void SetInfiniteMode(int bSet); virtual void OnDraw(CDC* pDC); virtual CSize GetRegularSize(CDC* pDC) const; virtual void CopyFrom(const CMFCRibbonBaseElement& src); virtual void OnDrawOnList(CDC* pDC, const CString& strText, int nTextOffset, CRect rect, int bIsHighlighted, int bIsDisabled); virtual int SetACCData(CWnd* pParentWnd, CAccessibilityData& data); public: void CommonInit();
     int m_nMin{}; // 0x180
     int m_nMax{}; // 0x184
     int m_nPos{}; // 0x188
@@ -2889,10 +2899,10 @@ class CMFCRibbonProgressBar : public CMFCRibbonBaseElement { DECLARE_DYNAMIC(CMF
     int m_nHeight{}; // 0x190
     BOOL m_bInfiniteMode{}; // 0x194
  };
-class CMFCRibbonSeparator : public CMFCRibbonBaseElement { DECLARE_DYNAMIC(CMFCRibbonSeparator) public: CMFCRibbonSeparator(); CMFCRibbonSeparator(int horiz); virtual ~CMFCRibbonSeparator(); 
+class CMFCRibbonSeparator : public CMFCRibbonBaseElement { DECLARE_DYNAMIC(CMFCRibbonSeparator) public: CMFCRibbonSeparator(); CMFCRibbonSeparator(int horiz); virtual ~CMFCRibbonSeparator();
     BOOL m_bIsHoriz{}; // 0x180
  };
-class CMFCRibbonSlider : public CMFCRibbonBaseElement { DECLARE_DYNAMIC(CMFCRibbonSlider) public: CMFCRibbonSlider(); CMFCRibbonSlider(UINT id, int width); virtual ~CMFCRibbonSlider(); 
+class CMFCRibbonSlider : public CMFCRibbonBaseElement { DECLARE_DYNAMIC(CMFCRibbonSlider) public: CMFCRibbonSlider(); CMFCRibbonSlider(UINT id, int width); virtual ~CMFCRibbonSlider();
     int m_nMin{}; // 0x180
     int m_nMax{}; // 0x184
     int m_nPos{}; // 0x188
@@ -2907,7 +2917,7 @@ class CMFCRibbonSlider : public CMFCRibbonBaseElement { DECLARE_DYNAMIC(CMFCRibb
     CRect m_rectThumb{}; // 0x1d0
  };
 class CMFCRibbonStatusBar : public CBasePane { DECLARE_DYNAMIC(CMFCRibbonStatusBar) public: CMFCRibbonStatusBar(); virtual ~CMFCRibbonStatusBar(); char _pad[64]; };
-class CMFCRibbonStatusBarPane : public CMFCRibbonButton { DECLARE_DYNAMIC(CMFCRibbonStatusBarPane) public: CMFCRibbonStatusBarPane(); virtual ~CMFCRibbonStatusBarPane(); 
+class CMFCRibbonStatusBarPane : public CMFCRibbonButton { DECLARE_DYNAMIC(CMFCRibbonStatusBarPane) public: CMFCRibbonStatusBarPane(); virtual ~CMFCRibbonStatusBarPane();
     BOOL m_bIsStatic{}; // 0x270
     BOOL m_bIsExtended{}; // 0x274
     BOOL m_bIsTextTruncated{}; // 0x278
@@ -2960,13 +2970,15 @@ public:
 class CMFCRibbonUndoButton : public CMFCRibbonGallery {
 public:
     CMFCRibbonUndoButton();
+    CMFCRibbonUndoButton(UINT id,const wchar_t* text,int smallImage,int largeImage);
+    CMFCRibbonUndoButton(UINT id,const wchar_t* text,HICON icon);
     ~CMFCRibbonUndoButton() override;
     int m_nActionNumber{}; // 0x4f8
     CSize m_sizeMaxText{}; // 0x4fc
     CString m_strCancel{}; // 0x508
     CString m_strUndoOne{}; // 0x510
     CString m_strUndoFmt{}; // 0x518
-    CArray<CString, const CString&> m_arLabels{}; // 0x520
+    CStringArray m_arLabels{}; // 0x520
 };
 
 class CMFCRibbonLinkCtrl : public CMFCRibbonButton {

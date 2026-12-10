@@ -543,14 +543,17 @@ BOOL CMFCToolTipCtrl::OnDrawIcon(CDC* pDC, CRect rectImage) {
         if (!pDC || !pDC->m_hDC || rectImage.IsRectEmpty()) return FALSE;
         const CSize size = GetIconSize();
         if (size.cx <= 0 || size.cy <= 0) return FALSE;
+        BOOL disabled=m_pRibbonButton->m_bIsDisabled; m_pRibbonButton->m_bIsDisabled=FALSE;
         openmfc::ribbon_side::CallDrawImage(m_pRibbonButton,pDC,
             static_cast<CMFCRibbonBaseElement::RibbonImageType>(m_nRibbonImageType), rectImage);
+        m_pRibbonButton->m_bIsDisabled=disabled;
         return TRUE;
     }
     return m_pHotButton && m_pToolBarImages &&
         m_pToolBarImages->DrawEx(pDC, rectImage, m_pHotButton->GetImage());
 }
 
+// Retail mfc140u RVA 0x181980.
 // Symbol: ?OnDrawIcon@CMFCToolTipCtrl@@UEAAHPEAVCDC@@VCRect@@@Z
 extern "C" int MS_ABI impl__OnDrawIcon_CMFCToolTipCtrl__UEAAHPEAVCDC__VCRect___Z(CMFCToolTipCtrl* tooltip, CDC* dc, CRect rect) {
     return tooltip && tooltip->CMFCToolTipCtrl::OnDrawIcon(dc, rect);

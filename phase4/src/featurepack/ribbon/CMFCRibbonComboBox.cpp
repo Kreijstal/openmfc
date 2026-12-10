@@ -54,6 +54,9 @@ using RibbonElements = CArray<CMFCRibbonBaseElement*, CMFCRibbonBaseElement*&>;
 extern "C" void MS_ABI impl__GetElementsByID_CMFCRibbonBar__QEAAXIAEAV__CArray_PEAVCMFCRibbonBaseElement__PEAV1____Z(
     CMFCRibbonBar* bar, UINT id, RibbonElements& elements);
 
+extern "C" void MS_ABI impl__CopyFrom_CMFCRibbonEdit__UEAAXAEBVCMFCRibbonBaseElement___Z(void*,const CMFCRibbonBaseElement*);
+extern "C" int MS_ABI impl__SetACCData_CMFCRibbonEdit__UEAAHPEAVCWnd__AEAVCAccessibilityData___Z(void*,CWnd*,CAccessibilityData*);
+extern "C" void MS_ABI impl__OnLButtonDown_CMFCRibbonBaseElement__MEAAXVCPoint___Z(CMFCRibbonBaseElement*,long long);
 namespace {
 class RibbonComboList final : public openmfc::detail::mfccore::DropDownListBox {
 public:
@@ -130,7 +133,7 @@ const wchar_t* CMFCRibbonComboBox::GetItem(int index) const {
     if (index < 0) return nullptr;
     auto pos = m_lstItems.FindIndex(index);
     if (pos == CList<CString, const CString&>::POSITION(nullptr)) return nullptr;
-    return const_cast<CList<CString, const CString&>&>(m_lstItems).GetNext(pos).GetString();
+    return const_cast<CStringList&>(m_lstItems).GetNext(pos).GetString();
 }
 
 DWORD_PTR CMFCRibbonComboBox::GetItemData(int index) const {
@@ -158,18 +161,15 @@ BOOL CMFCRibbonComboBox::ApplySelection(int index) {
 }
 
 BOOL CMFCRibbonComboBox::SelectItem(int index) {
-    if (!ApplySelection(index)) return FALSE;
-    if (auto* bar = GetTopLevelRibbonBar()) {
+    if(!ApplySelection(index)) return FALSE;
+    if(!m_bDontNotify) if(auto* bar=GetTopLevelRibbonBar()) {
         RibbonElements peers;
-        impl__GetElementsByID_CMFCRibbonBar__QEAAXIAEAV__CArray_PEAVCMFCRibbonBaseElement__PEAV1____Z(bar, GetID(), peers);
-        for (INT_PTR i = 0; i < peers.GetSize(); ++i) {
-            auto* element = peers.GetAt(i);
-            if (element && element != this && element->IsKindOf(GetThisClass())) {
-                static_cast<CMFCRibbonComboBox*>(element)->ApplySelection(index);
-            }
+        impl__GetElementsByID_CMFCRibbonBar__QEAAXIAEAV__CArray_PEAVCMFCRibbonBaseElement__PEAV1____Z(bar,GetID(),peers);
+        for(INT_PTR i=0;i<peers.GetSize();++i) if(auto* element=peers[i]; element && element!=this && element->IsKindOf(GetThisClass())) {
+            element->m_bDontNotify=TRUE; static_cast<CMFCRibbonComboBox*>(element)->SelectItem(index); element->m_bDontNotify=FALSE;
         }
     }
-    return TRUE;
+    openmfc::ribbon_side::CallRedraw(this); return TRUE;
 }
 
 BOOL CMFCRibbonComboBox::SelectItem(DWORD_PTR data) {
@@ -186,23 +186,21 @@ BOOL CMFCRibbonComboBox::SelectItem(const wchar_t* text) {
 }
 
 BOOL CMFCRibbonComboBox::DeleteItem(int index) {
-    if (index < 0 || index >= GetCount()) return FALSE;
-    CloseDropDown();
-    auto dataPos = m_lstItemData.FindIndex(index);
-    ReleaseItemValue(m_lstItemData.GetAt(dataPos));
-    m_lstItemData.RemoveAt(dataPos); m_lstItems.RemoveAt(m_lstItems.FindIndex(index));
-    if (index == m_iSelIndex) SelectItem((std::min)(index,static_cast<int>(GetCount())-1));
-    else if (index < m_iSelIndex) --m_iSelIndex;
+    // Retail mfc140u RVA 0xf5f40 removes list nodes without disposing item data.
+    if(index<0 || index>=m_lstItems.GetCount()) return FALSE;
+    auto item=m_lstItems.FindIndex(index); if(!item.pNode) return FALSE;
+    m_lstItems.RemoveAt(item);
+    if(index>=m_lstItemData.GetCount()) return FALSE;
+    auto data=m_lstItemData.FindIndex(index); if(!data.pNode) return FALSE;
+    m_lstItemData.RemoveAt(data);
+    if(index==m_iSelIndex) SelectItem((std::min)(index,static_cast<int>(m_lstItems.GetCount())-1));
     return TRUE;
 }
 
 void CMFCRibbonComboBox::RemoveAllItems() {
-    CloseDropDown();
-    m_lstItems.RemoveAll();
-    ClearItemValues();
-    ClearItemData(*this);
-    m_iSelIndex = -1;
-    SetEditText(nullptr);
+    openmfc::ribbon_side::VSlot<void (MS_ABI*)(void*)>(this,0x558)(this);
+    m_lstItems.RemoveAll(); m_lstItemData.RemoveAll(); m_strEdit.Empty(); m_iSelIndex=-1;
+    openmfc::ribbon_side::CallRedraw(this);
 }
 
 void CMFCRibbonComboBox::ReleaseItemValue(DWORD_PTR value) {
@@ -251,14 +249,9 @@ void CMFCRibbonComboBox::SetID(UINT id) {
     m_nID = id;
 }
 
+extern "C" CSize* MS_ABI impl__GetIntermediateSize_CMFCRibbonComboBox__UEAA_AVCSize__PEAVCDC___Z(CMFCRibbonComboBox*,CSize*,CDC*);
 CSize CMFCRibbonComboBox::GetIntermediateSize(CDC* dc) const {
-    const CString label = GetText();
-    RECT text{};
-    if (dc && dc->GetSafeHdc()) {
-        ::DrawTextW(dc->GetSafeHdc(), label, label.GetLength(), &text, DT_CALCRECT | DT_SINGLELINE);
-    }
-    return CSize((std::max)(m_nWidth, 48) + (text.right ? text.right + 8 : 0) +
-                 ::GetSystemMetrics(SM_CXVSCROLL), (std::max)(24L, text.bottom + 8));
+    CSize result; impl__GetIntermediateSize_CMFCRibbonComboBox__UEAA_AVCSize__PEAVCDC___Z(const_cast<CMFCRibbonComboBox*>(this),&result,dc); return result;
 }
 
 void CMFCRibbonComboBox::OnDraw(CDC* dc) const {
@@ -356,9 +349,10 @@ void CMFCRibbonComboBox::DestroyEditWindow() {
 }
 
 void CMFCRibbonComboBox::OnLButtonDown(CPoint point) {
-    if (!(m_bHasEditBox ? m_rectMenu : m_rect).PtInRect(point)) return;
-    if (m_pPopupMenu) CloseDropDown();
-    else openmfc::ribbon_side::VSlot<void (MS_ABI*)(void*)>(this,0x540)(this);
+    long long packed; std::memcpy(&packed,&point,sizeof(packed));
+    impl__OnLButtonDown_CMFCRibbonBaseElement__MEAAXVCPoint___Z(this,packed);
+    if(!m_rectMenu.PtInRect(point) && m_bHasEditBox) return;
+    if(!openmfc::ribbon_side::VSlot<BOOL (MS_ABI*)(void*)>(this,0x1d8)(this)) openmfc::ribbon_side::VSlot<void (MS_ABI*)(void*)>(this,0x540)(this);
 }
 
 HWND CMFCRibbonComboBox::CommandWindow() const {
@@ -418,30 +412,17 @@ void CMFCRibbonComboBox::OnListClosed(const CMFCPopupMenu* popup) {
 }
 
 void CMFCRibbonComboBox::CopyFrom(const CMFCRibbonComboBox& source) {
-    if (this == &source) return;
-    RemoveAllItems();
+    impl__CopyFrom_CMFCRibbonEdit__UEAAXAEBVCMFCRibbonBaseElement___Z(this,&source);
+    m_strEdit=source.m_strEdit; m_bHasEditBox=source.m_bHasEditBox;
     DestroyEditWindow();
-    SetID(source.GetID());
-    SetText(source.GetText());
-    m_nWidth = source.m_nWidth;
-    m_bHasEditBox = source.m_bHasEditBox;
-    m_nDropDownHeight = source.m_nDropDownHeight;
-    m_bResizeDropDownList = source.m_bResizeDropDownList;
-    auto dataPos = source.m_lstItemData.GetHeadPosition();
-    for (auto pos = source.m_lstItems.GetHeadPosition(); pos != CList<CString, const CString&>::POSITION(nullptr);) {
-        const auto text = source.m_lstItems.GetNext(pos);
-        const DWORD_PTR value = CopyItemValue(source, dataPos.pNode ? source.m_lstItemData.GetNext(dataPos) : 0);
-        try {
-            AddItem(text, value);
-        } catch (...) {
-            ReleaseItemValue(value);
-            throw;
-        }
-    }
-    m_iSelIndex = source.m_iSelIndex;
-    SetEditText(source.m_strEdit);
+    m_lstItems.RemoveAll(); m_lstItems.AddTail(const_cast<CStringList*>(&source.m_lstItems));
+    m_lstItemData.RemoveAll();
+    for(auto pos=source.m_lstItemData.GetHeadPosition();pos.pNode;) m_lstItemData.AddTail(source.m_lstItemData.GetNext(pos));
+    m_iSelIndex=source.m_iSelIndex; m_nDropDownHeight=source.m_nDropDownHeight; m_bResizeDropDownList=source.m_bResizeDropDownList;
 }
 
+// Retail mfc140u RVA 0xf5a80.
+extern "C" void* MS_ABI impl__GetIntermediateSize_CMFCRibbonEdit__UEAA_AVCSize__PEAVCDC___Z(const CMFCRibbonEdit*,void*,CDC*);
 // Retail mfc140u RVA 0xf5a80.
 // Symbol: ??0CMFCRibbonComboBox@@IEAA@XZ
 extern "C" void* MS_ABI impl___0CMFCRibbonComboBox__IEAA_XZ(void* storage) {
@@ -449,6 +430,7 @@ extern "C" void* MS_ABI impl___0CMFCRibbonComboBox__IEAA_XZ(void* storage) {
     p->m_nWidth = p->m_nWidthFloaty = 0; return p;
 }
 
+// Retail mfc140u RVA 0xf5930.
 // Symbol: ??0CMFCRibbonComboBox@@QEAA@IHHPEB_WH@Z
 extern "C" void* MS_ABI impl___0CMFCRibbonComboBox__QEAA_IHHPEB_WH_Z(
     void* storage, UINT id, BOOL hasEditBox, int width, const wchar_t* label, int image) {
@@ -479,16 +461,15 @@ extern "C" void MS_ABI impl__ClearData_CMFCRibbonComboBox__MEAAXXZ(CMFCRibbonCom
 // Retail mfc140u RVA 0xf5b50.
 // Symbol: ?CommonInit@CMFCRibbonComboBox@@IEAAXXZ
 extern "C" void MS_ABI impl__CommonInit_CMFCRibbonComboBox__IEAAXXZ(CMFCRibbonComboBox* combo) {
-    if (!combo) return;
-    combo->m_iSelIndex = -1;
-    combo->m_nDropDownHeight = 150;
-    combo->m_bResizeDropDownList = TRUE;
+    combo->m_bHasDropDownList=TRUE; combo->m_iSelIndex=-1; combo->m_nDropDownHeight=150;
+    combo->m_bHasEditBox=FALSE; combo->m_bResizeDropDownList=TRUE; combo->m_nMenuArrowMargin=3;
 }
 
+// Retail mfc140u RVA 0xf6400.
 // Symbol: ?CopyFrom@CMFCRibbonComboBox@@MEAAXAEBVCMFCRibbonBaseElement@@@Z
 extern "C" void MS_ABI impl__CopyFrom_CMFCRibbonComboBox__MEAAXAEBVCMFCRibbonBaseElement___Z(
     CMFCRibbonComboBox* combo, const CMFCRibbonBaseElement* source) {
-    if (combo && source && source->IsKindOf(CMFCRibbonComboBox::GetThisClass())) {
+    if (combo && source) {
         combo->CMFCRibbonComboBox::CopyFrom(*static_cast<const CMFCRibbonComboBox*>(source));
     }
 }
@@ -504,11 +485,13 @@ extern "C" BOOL MS_ABI impl__DeleteItem_CMFCRibbonComboBox__QEAAH_K_Z(CMFCRibbon
     return FALSE;
 }
 
+// Retail mfc140u RVA 0xf5f40.
 // Symbol: ?DeleteItem@CMFCRibbonComboBox@@QEAAHH@Z
 extern "C" BOOL MS_ABI impl__DeleteItem_CMFCRibbonComboBox__QEAAHH_Z(CMFCRibbonComboBox* combo, int index) {
     return combo && combo->DeleteItem(index);
 }
 
+// Retail mfc140u RVA 0xf6030.
 // Symbol: ?DeleteItem@CMFCRibbonComboBox@@QEAAHPEB_W@Z
 extern "C" BOOL MS_ABI impl__DeleteItem_CMFCRibbonComboBox__QEAAHPEB_W_Z(CMFCRibbonComboBox* combo, const wchar_t* text) {
     return combo && combo->DeleteItem(combo->FindItem(text));
@@ -524,11 +507,12 @@ extern "C" int MS_ABI impl__FindItem_CMFCRibbonComboBox__QEBAHPEB_W_Z(const CMFC
     return combo ? combo->FindItem(text) : -1;
 }
 
+// Retail mfc140u RVA 0xf60e0.
 // Symbol: ?GetIntermediateSize@CMFCRibbonComboBox@@UEAA?AVCSize@@PEAVCDC@@@Z
 extern "C" CSize* MS_ABI impl__GetIntermediateSize_CMFCRibbonComboBox__UEAA_AVCSize__PEAVCDC___Z(
     CMFCRibbonComboBox* combo, CSize* result, CDC* dc) {
-    if (result) *result = combo ? combo->CMFCRibbonComboBox::GetIntermediateSize(dc) : CSize(0, 0);
-    return result;
+    impl__GetIntermediateSize_CMFCRibbonEdit__UEAA_AVCSize__PEAVCDC___Z(combo,result,dc);
+    result->cx+=2*combo->m_nMenuArrowMargin+1+openmfc::ribbon_side::VSlot<int (MS_ABI*)(const void*)>(combo,0x490)(combo); return result;
 }
 
 // Symbol: ?GetItem@CMFCRibbonComboBox@@QEBAPEB_WH@Z
@@ -563,6 +547,7 @@ extern "C" CSize* MS_ABI impl__OnGetDropListItemSize_CMFCRibbonComboBox__MEAA_AV
     return result;
 }
 
+// Retail mfc140u RVA 0xf6390.
 // Symbol: ?OnLButtonDown@CMFCRibbonComboBox@@MEAAXVCPoint@@@Z
 extern "C" void MS_ABI impl__OnLButtonDown_CMFCRibbonComboBox__MEAAXVCPoint___Z(CMFCRibbonComboBox* combo, long long point) {
     if (combo) combo->CMFCRibbonComboBox::OnLButtonDown(UnpackPoint(point));
@@ -576,6 +561,7 @@ extern "C" void MS_ABI impl__OnSelectItem_CMFCRibbonComboBox__UEAAXH_Z(CMFCRibbo
     if (combo) combo->CMFCRibbonComboBox::OnSelectItem(index);
 }
 
+// Retail mfc140u RVA 0xf5cd0.
 // Symbol: ?RemoveAllItems@CMFCRibbonComboBox@@QEAAXXZ
 extern "C" void MS_ABI impl__RemoveAllItems_CMFCRibbonComboBox__QEAAXXZ(CMFCRibbonComboBox* combo) {
     if (combo) combo->RemoveAllItems();
@@ -600,16 +586,10 @@ extern "C" BOOL MS_ABI impl__SelectItem_CMFCRibbonComboBox__QEAAHPEB_W_Z(CMFCRib
 // Symbol: ?SetACCData@CMFCRibbonComboBox@@MEAAHPEAVCWnd@@AEAVCAccessibilityData@@@Z
 extern "C" BOOL MS_ABI impl__SetACCData_CMFCRibbonComboBox__MEAAHPEAVCWnd__AEAVCAccessibilityData___Z(
     CMFCRibbonComboBox* combo, CWnd* parent, CAccessibilityData* data) {
-    if (!combo || !data) return FALSE;
-    data->m_strAccName = combo->GetText();
-    data->m_strAccValue = combo->GetEditText();
-    data->m_nAccRole = ROLE_SYSTEM_COMBOBOX;
-    data->m_bAccState = combo->m_pPopupMenu ? STATE_SYSTEM_EXPANDED : STATE_SYSTEM_COLLAPSED;
-    if (!combo->m_bHasEditBox) data->m_bAccState |= STATE_SYSTEM_READONLY;
-    data->m_rectAccLocation = combo->GetRect();
-    if (parent && parent->GetSafeHwnd()) {
-        ::MapWindowPoints(parent->GetSafeHwnd(), nullptr, reinterpret_cast<POINT*>(&data->m_rectAccLocation), 2);
-    }
+    impl__SetACCData_CMFCRibbonEdit__UEAAHPEAVCWnd__AEAVCAccessibilityData___Z(combo,parent,data);
+    data->m_nAccRole=ROLE_SYSTEM_COMBOBOX;
+    if(!combo->m_bHasEditBox) data->m_bAccState=STATE_SYSTEM_READONLY;
+    if(combo->m_bIsDisabled) data->m_bAccState=STATE_SYSTEM_UNAVAILABLE;
     return TRUE;
 }
 

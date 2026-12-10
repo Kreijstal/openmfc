@@ -1,3 +1,4 @@
+#include "detail/RibbonElementSideState.h"
 // CMFCRibbonQuickAccessToolBar — OpenMFC implementation.
 // Sources: manual_small_stub_implementations.cpp
 
@@ -12,6 +13,8 @@
 extern "C" void MS_ABI impl__AfxThrowMemoryException__YAXXZ();
 extern "C" void MS_ABI impl__AfxThrowInvalidArgException__YAXXZ();
 
+extern "C" CMFCRibbonBaseElement* MS_ABI impl__FindByID_CMFCRibbonBar__QEBAPEAVCMFCRibbonBaseElement__IHH_Z(const CMFCRibbonBar*,UINT,int,int);
+extern void OpenMfcRibbonGroupRemoveAll(CMFCRibbonButtonsGroup*);
 namespace {
 
 using RibbonPointerArray = CArray<CMFCRibbonBaseElement*, CMFCRibbonBaseElement*>;
@@ -387,18 +390,17 @@ extern "C" long MS_ABI impl__accNavigate_CMFCRibbonQuickAccessToolBar__MEAAJJUta
     }
 }
 
-// Retail RVA 0x122fe0 (mfc140u):
-//     pClone = pElem->GetRuntimeClass()->CreateObject();
-//     pClone->CopyFrom(*pElem);                              // vtable +0x2e0
-//     pClone->m_pRibbonBar = m_pRibbonBar;                   // +0xd8
-//     pClone->SetOriginal(pElem->m_pOriginal ? pElem->m_pOriginal : pElem); // +0x2f0, +0xe8
-//     pClone->m_bQuickAccessMode = TRUE;                     // +0x138
-//     m_arButtons.InsertAt(m_arButtons.GetSize() - 1, pClone);
-//     RebuildKeys();
-// STUB: OpenMFC's ribbon-element CreateObject factories build clean-room objects (e.g. CMFCRibbonButton is far smaller than the retail 0x270), so the retail-offset writes into the clone would overrun it.
+// Retail mfc140u RVA 0x122fe0.
 // Symbol: ?Add@CMFCRibbonQuickAccessToolBar@@IEAAXPEAVCMFCRibbonBaseElement@@@Z
 extern "C" void MS_ABI impl__Add_CMFCRibbonQuickAccessToolBar__IEAAXPEAVCMFCRibbonBaseElement___Z(
-    void* /*pThis*/, void* /*pElement*/) {}
+    void* pThis, void* pElement) {
+    auto* qat=static_cast<CMFCRibbonQuickAccessToolBar*>(pThis); auto* source=static_cast<CMFCRibbonBaseElement*>(pElement);
+    auto* clone=static_cast<CMFCRibbonBaseElement*>(source->GetRuntimeClass()->CreateObject());
+    openmfc::ribbon_side::CallCopyFrom(clone,*source); clone->m_pRibbonBar=qat->m_pRibbonBar;
+    openmfc::ribbon_side::CallSetOriginal(clone,source->m_pOriginal ? source->m_pOriginal : source);
+    clone->m_bQuickAccessMode=TRUE; qat->m_arButtons.InsertAt(qat->m_arButtons.GetSize()-1,clone);
+    impl__RebuildKeys_CMFCRibbonQuickAccessToolBar__IEAAXXZ(qat);
+}
 
 // Retail mfc140u RVA 0x1226b0.
 // Symbol: ?CreateObject@CMFCRibbonQuickAccessToolBar@@SAPEAVCObject@@XZ
@@ -554,7 +556,7 @@ extern "C" void MS_ABI impl__OnAfterChangeRect_CMFCRibbonQuickAccessToolBar__MEA
         }
     }
     std::memcpy(static_cast<unsigned char*>(pCustomize) + kOffRect, &rect, sizeof(rect));
-    impl__OnAfterChangeRect_CMFCRibbonButton__MEAAXPEAVCDC___Z(pCustomize, pDC);
+    openmfc::ribbon_side::VSlot<void (MS_ABI*)(void*,void*)>(pCustomize,0x258)(pCustomize,pDC);
 }
 
 // CMFCRibbonQuickAccessToolBar::OnSetAccData(long) -- retail mfc140u RVA
@@ -628,7 +630,7 @@ extern "C" void MS_ABI impl__RebuildKeys_CMFCRibbonQuickAccessToolBar__IEAAXXZ(
                                      static_cast<wchar_t>(L'a' + (i - 18) % 26), 0};
             strKeys = keys;
         }
-        impl__SetKeys_CMFCRibbonBaseElement__UEAAXPEB_W0_Z(pElem, strKeys.GetString(), nullptr);
+        openmfc::ribbon_side::VSlot<void (MS_ABI*)(void*,const wchar_t*,const wchar_t*)>(pElem,0x180)(pElem,strKeys.GetString(),nullptr);
     }
 }
 
@@ -705,17 +707,39 @@ extern "C" int MS_ABI impl__SetACCData_CMFCRibbonQuickAccessToolBar__MEAAHPEAVCW
     return TRUE;
 }
 
-// Retail mfc140u RVA 0x1228a0: RemoveAll on the group, then per command either a
-// new CMFCRibbonSeparator(TRUE) or pRibbonBar->FindByID() cloned through
-// GetRuntimeClass()->CreateObject() + CopyFrom/SetOriginal with +0xd8/+0x138
-// writes; then appends the customize button and calls RebuildKeys (0x1231c0).
-// STUB: CMFCRibbonButtonsGroup::RemoveAll is a storage-less no-op (retail deletes the old elements) and the clean-room element clones are smaller than the retail offsets written into them.
+// Retail mfc140u RVA 0x1228a0.
 // Symbol: ?SetCommands@CMFCRibbonQuickAccessToolBar@@IEAAXPEAVCMFCRibbonBar@@AEBV?$CList@II@@PEAVCMFCRibbonQuickAccessCustomizeButton@@@Z
 extern "C" void MS_ABI impl__SetCommands_CMFCRibbonQuickAccessToolBar__IEAAXPEAVCMFCRibbonBar__AEBV__CList_II__PEAVCMFCRibbonQuickAccessCustomizeButton___Z(
-    void* /*pThis*/, void* /*pRibbonBar*/, const void* /*commands*/,
-    void* /*pCustomizeButton*/) {}
+    void* pThis, void* pRibbonBar, const void* commands,
+    void* pCustomizeButton) {
+    auto* qat=static_cast<CMFCRibbonQuickAccessToolBar*>(pThis);
+    bool supplied=pCustomizeButton!=nullptr;
+    auto* customize=static_cast<CMFCRibbonBaseElement*>(pCustomizeButton);
+    if(!customize) {
+        if(qat->m_arButtons.IsEmpty()) return;
+        customize=static_cast<CMFCRibbonBaseElement*>(LastCustomizeButton(qat));
+        qat->m_arButtons.RemoveAt(qat->m_arButtons.GetSize()-1);
+    }
+    OpenMfcRibbonGroupRemoveAll(qat); qat->m_pRibbonBar=static_cast<CMFCRibbonBar*>(pRibbonBar);
+    bool defaults=supplied && qat->m_DefaultState.m_arCommands.GetSize()==0;
+    auto& list=*static_cast<const CList<UINT,UINT>*>(commands);
+    for(auto position=list.GetHeadPosition();position.pNode;) {
+        UINT id=list.GetNext(position); CMFCRibbonBaseElement* clone;
+        if(id==0) clone=new CMFCRibbonSeparator(TRUE);
+        else {
+            auto* source=impl__FindByID_CMFCRibbonBar__QEBAPEAVCMFCRibbonBaseElement__IHH_Z(qat->m_pRibbonBar,id,FALSE,FALSE);
+            if(!source) continue;
+            clone=static_cast<CMFCRibbonBaseElement*>(source->GetRuntimeClass()->CreateObject());
+            openmfc::ribbon_side::CallCopyFrom(clone,*source); openmfc::ribbon_side::CallSetOriginal(clone,source);
+            if(defaults) { qat->m_DefaultState.m_arCommands.Add(id); qat->m_DefaultState.m_arVisible.Add(TRUE); }
+        }
+        clone->m_pRibbonBar=qat->m_pRibbonBar; clone->m_bQuickAccessMode=TRUE; qat->m_arButtons.Add(clone);
+    }
+    customize->m_pRibbonBar=qat->m_pRibbonBar; qat->m_arButtons.Add(customize);
+    impl__RebuildKeys_CMFCRibbonQuickAccessToolBar__IEAAXXZ(qat);
+}
 
-// STUB: this overload builds a CMFCRibbonQuickAccessCustomizeButton and runs the same element-cloning path as the overload above, whose dependencies are missing.
+// Retail mfc140u RVA 0x122830.
 // Symbol: ?SetCommands@CMFCRibbonQuickAccessToolBar@@IEAAXPEAVCMFCRibbonBar@@AEBV?$CList@II@@PEB_W@Z
 extern "C" void MS_ABI impl__SetCommands_CMFCRibbonQuickAccessToolBar__IEAAXPEAVCMFCRibbonBar__AEBV__CList_II__PEB_W_Z(
     void* /*pThis*/, void* /*pRibbonBar*/, const void* /*commands*/,
