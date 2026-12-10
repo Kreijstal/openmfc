@@ -101,7 +101,7 @@ CInternetFile::CInternetFile(HINTERNET file,HINTERNET session,const wchar_t* nam
 // Retail 0x22e5b0 obtains context and server name from the base connection.
 CInternetFile::CInternetFile(HINTERNET file,const wchar_t* name,CInternetConnection* connection,int read)
     : CInternetFile(file,nullptr,name,connection->m_strServerName,connection->m_dwContext,read) {
-    if (auto* session=connection->m_pSession) g_sessionMap[file]=session;
+    if (auto* session=connection->m_pSession) RegisterInternetHandle(file,session);
 }
 CInternetFile::~CInternetFile() {
     OpenMFC_InstallRetailVft_CInternetFile(this);
@@ -180,7 +180,7 @@ void CInternetFile::Flush() {
 void CInternetFile::Close() {
     if (!m_hFile) return;
     OpenMFC_RetailCoreCall<void>(this,21);
-    ::InternetCloseHandle(m_hFile);g_sessionMap.erase(m_hFile);m_hFile=nullptr;
+    ::InternetCloseHandle(m_hFile);UnregisterInternetHandle(m_hFile);m_hFile=nullptr;
     free(m_pbWriteBuffer);m_pbWriteBuffer=nullptr;
     free(m_pbReadBuffer);m_pbReadBuffer=nullptr;
 }
@@ -201,24 +201,36 @@ int CInternetFile::SetOption(DWORD dwOption, void* lpBuffer, DWORD dwBufLen, DWO
     if (!m_hFile) return FALSE;
     return InternetSetOptionW(m_hFile, dwOption, lpBuffer, dwBufLen);
 }
-wchar_t* CInternetFile::ReadString(wchar_t* pstr, UINT nMax) {
-    if (!pstr || nMax == 0) return nullptr;
-    std::vector<char> bytes;
-    bytes.reserve(nMax);
-    for (UINT i = 0; i + 1 < nMax; ++i) {
-        char ch = 0;
-        if (Read(&ch, 1) != 1) break;
-        bytes.push_back(ch);
-        if (ch == '\n') break;
+wchar_t* CInternetFile::ReadString(wchar_t* text,UINT limit) {
+    // Retail 0x22f070 copies bytes without an ACP conversion, filtering CR bytes.
+    if (!m_pbReadBuffer) {
+        if (!SetReadBufferSize(0x1000)) return nullptr;
+        DWORD read;
+        if (!::InternetReadFile(m_hFile,m_pbReadBuffer,m_nReadBufferSize,&read))
+            impl__AfxThrowInternetException__YAX_KK_Z(m_dwContext,0);
+        m_nReadBufferBytes=read;m_nReadBufferPos=0;
     }
-    if (bytes.empty()) return nullptr;
-    bytes.push_back('\0');
-    int converted = MultiByteToWideChar(CP_ACP, 0, bytes.data(), -1, pstr, (int)nMax);
-    if (converted <= 0) {
-        pstr[0] = L'\0';
-        return nullptr;
+    UINT remaining=2*limit-2;
+    auto* out=reinterpret_cast<BYTE*>(text);
+    while (remaining) {
+        if (m_nReadBufferPos>=m_nReadBufferBytes) {
+            DWORD read;
+            if (!::InternetReadFile(m_hFile,m_pbReadBuffer,m_nReadBufferSize,&read))
+                impl__AfxThrowInternetException__YAX_KK_Z(m_dwContext,0);
+            m_nReadBufferBytes=read;
+            if (!read) {
+                // Retail 0x22f15b pads an odd byte count before the wide terminator.
+                memset(out,0,(remaining&1)+2);
+                return out==reinterpret_cast<BYTE*>(text) ? nullptr : text;
+            }
+            m_nReadBufferPos=0;
+        }
+        const BYTE ch=m_pbReadBuffer[m_nReadBufferPos++];
+        if (ch!='\r') { *out++=ch;--remaining; }
+        if (ch=='\n') break;
     }
-    return pstr;
+    memset(out,0,(remaining&1)+2);
+    return text;
 }
 int CInternetFile::ReadString(CString& text) {
     // Retail 0x22f1a0 reads 127-character chunks through the buffer overload
@@ -242,15 +254,11 @@ int CInternetFile::ReadString(CString& text) {
     text.ReleaseBuffer();
     return result || length;
 }
-void CInternetFile::WriteString(const wchar_t* pstr) {
-    if (!pstr) return;
-    int bytesNeeded = WideCharToMultiByte(CP_ACP, 0, pstr, -1, nullptr, 0, nullptr, nullptr);
-    if (bytesNeeded <= 1) return;
-    std::vector<char> bytes((size_t)bytesNeeded);
-    if (!WideCharToMultiByte(CP_ACP, 0, pstr, -1, bytes.data(), bytesNeeded, nullptr, nullptr)) {
-        return;
-    }
-    Write(bytes.data(), (UINT)(bytesNeeded - 1));
+void CInternetFile::WriteString(const wchar_t* text) {
+    // Retail 0x22f000 dispatches Write (+0x88) with the original UTF-16 bytes.
+    if (m_bReadMode==TRUE) impl__AfxThrowInternetException__YAX_KK_Z(m_dwContext,ERROR_INVALID_HANDLE); // retail 0x22f05e: 6
+    const UINT bytes=text ? static_cast<UINT>(wcslen(text)*sizeof(wchar_t)) : 0;
+    OpenMFC_RetailCoreCall<void>(this,17,text,bytes);
 }
 int CInternetFile::SetReadBufferSize(UINT size) {
     // Retail 0x22e750, including its UINT_MAX query/no-change case.

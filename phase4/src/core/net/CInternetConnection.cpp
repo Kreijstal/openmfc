@@ -56,7 +56,7 @@ CInternetConnection::~CInternetConnection() {
 void CInternetConnection::Close() {
     if (m_hConnection) {
         InternetCloseHandle(m_hConnection);
-        g_sessionMap.erase(m_hConnection);
+        UnregisterInternetHandle(m_hConnection);
         m_hConnection = nullptr;
     }
 }

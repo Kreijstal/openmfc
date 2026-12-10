@@ -52,7 +52,8 @@ using namespace openmfc::detail::inetcore;
 // Map for looking up sessions by handle
 #include <unordered_map>
 namespace openmfc { namespace detail { namespace inetcore {
-extern std::unordered_map<HINTERNET, CInternetSession*> g_sessionMap;
+void RegisterInternetHandle(HINTERNET handle,CInternetSession* session);
+void UnregisterInternetHandle(HINTERNET handle);
 } } }
 
 

@@ -76,7 +76,7 @@ CFtpConnection::CFtpConnection(CInternetSession* pSession, HINTERNET hConnected,
     ::InternetQueryOptionW(m_hConnection,INTERNET_OPTION_HANDLE_TYPE,&type,&bytes);
     if (!m_hConnection || type!=INTERNET_HANDLE_TYPE_CONNECT_FTP)
         impl__AfxThrowInternetException__YAX_KK_Z(m_dwContext,ERROR_INVALID_HANDLE);
-    g_sessionMap[m_hConnection]=m_pSession;
+    RegisterInternetHandle(m_hConnection,m_pSession);
 }
 CFtpConnection::CFtpConnection(CInternetSession* pSession, const wchar_t* pstrServer,
                                  const wchar_t* pstrUserName, const wchar_t* pstrPassword,
@@ -98,7 +98,7 @@ CFtpConnection::CFtpConnection(CInternetSession* pSession, const wchar_t* pstrSe
         );
     }
     if (!m_hConnection) impl__AfxThrowInternetException__YAX_KK_Z(m_dwContext,0);
-    g_sessionMap[m_hConnection]=m_pSession;
+    RegisterInternetHandle(m_hConnection,m_pSession);
 }
 CFtpConnection::~CFtpConnection() {
 }
@@ -200,7 +200,7 @@ CInternetFile* CFtpConnection::OpenFile(const wchar_t* pstrFileName,
 void CFtpConnection::Close() {
     if (m_hConnection) {
         InternetCloseHandle(m_hConnection);
-        g_sessionMap.erase(m_hConnection);
+        UnregisterInternetHandle(m_hConnection);
         m_hConnection = nullptr;
     }
 }

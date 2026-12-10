@@ -88,7 +88,7 @@ public:
     virtual int ConnectHelper(const struct sockaddr* lpSockAddr, int nSockAddrLen);
     virtual int ReceiveFromHelper(void* lpBuf, int nBufLen, struct sockaddr* lpSockAddr, int* lpSockAddrLen, int nFlags);
     virtual int SendToHelper(const void* lpBuf, int nBufLen, const struct sockaddr* lpSockAddr, int nSockAddrLen, int nFlags);
-    static void PASCAL DoCallBack(SOCKET hSocket, long lParam);
+    static void PASCAL DoCallBack(SOCKET hSocket, LPARAM lParam);
 
 public:
     SOCKET m_hSocket;
@@ -121,7 +121,7 @@ public:
     int CancelBlockingCall();
     int IsBlocking() const;
 
-    static void AuxQueueAdd(UINT message, SOCKET hSocket, long lParam);
+    static void AuxQueueAdd(UINT message, SOCKET hSocket, LPARAM lParam);
     static int ProcessAuxQueue();
     int SendChunk(const void* lpBuf, int nBufLen, int nFlags);
     int _OpenMfcConnectHelper(const sockaddr* a,int n) { return CSocket::ConnectHelper(a,n); }

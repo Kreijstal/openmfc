@@ -136,15 +136,22 @@ int CAsyncSocket::Listen(int nConnectionBacklog) {
     if (m_hSocket == INVALID_SOCKET) return FALSE;
     return ::listen(m_hSocket, nConnectionBacklog) != SOCKET_ERROR;
 }
-int CAsyncSocket::Accept(CAsyncSocket& rConnectedSocket,
-                          sockaddr* lpSockAddr, int* lpSockAddrLen) {
-    if (m_hSocket == INVALID_SOCKET) return FALSE;
-
-    SOCKET hNew = ::accept(m_hSocket, lpSockAddr, lpSockAddrLen);
-    if (hNew == INVALID_SOCKET) return FALSE;
-
-    rConnectedSocket.Attach(hNew);
-    return TRUE;
+int CAsyncSocket::Accept(CAsyncSocket& socket,sockaddr* address,int* length) {
+    // Retail 0x271790 reserves -1 so callbacks during accept can bind the new handle.
+    AttachHandle(INVALID_SOCKET,&socket,FALSE);
+    if (!LookupHandle(INVALID_SOCKET,FALSE)) return FALSE;
+    const SOCKET accepted=::accept(m_hSocket,address,length);
+    if (accepted==INVALID_SOCKET) {
+        const int error=::WSAGetLastError();
+        DetachHandle(socket.m_hSocket,FALSE);
+        socket.m_hSocket=INVALID_SOCKET;
+        ::SetLastError(error);
+    } else if (LookupHandle(INVALID_SOCKET,FALSE)) {
+        socket.m_hSocket=accepted;
+        DetachHandle(INVALID_SOCKET,FALSE);
+        AttachHandle(accepted,&socket,FALSE);
+    }
+    return accepted!=INVALID_SOCKET;
 }
 int CAsyncSocket::Connect(const wchar_t* lpszHostAddress, UINT nHostPort) {
     if (m_hSocket == INVALID_SOCKET) return FALSE;
@@ -290,9 +297,18 @@ int CAsyncSocket::GetLastError(int* pnErrorCode) {
 void CAsyncSocket::SetLastError(int nErrorCode) {
     WSASetLastError(nErrorCode);
 }
-void CAsyncSocket::DoCallBack(SOCKET hSocket, long lParam) {
-    CAsyncSocket* pSocket = LookupHandle(hSocket, FALSE);
-    if (!pSocket) return;
+void CAsyncSocket::DoCallBack(SOCKET hSocket, LPARAM lParam) {
+    // Retail 0x27233a / 0x272350 suppress stale notifications, including reused handles.
+    if ((!hSocket && !lParam) || LookupHandle(hSocket,TRUE)) return;
+    CAsyncSocket* pSocket=LookupHandle(hSocket,FALSE);
+    if (!pSocket) {
+        pSocket=LookupHandle(INVALID_SOCKET,FALSE);
+        if (!pSocket) return;
+        // Retail 0x272383 associates the accepted socket before dispatching its event.
+        pSocket->m_hSocket=hSocket;
+        DetachHandle(INVALID_SOCKET,FALSE);
+        AttachHandle(hSocket,pSocket,FALSE);
+    }
 
     int nErrorCode = WSAGETSELECTERROR(lParam);
     switch (WSAGETSELECTEVENT(lParam)) {
@@ -326,34 +342,46 @@ void CAsyncSocket::DoCallBack(SOCKET hSocket, long lParam) {
         break;
     }
 }
-SOCKET CAsyncSocket::DetachHandle(SOCKET hSocket, int bDeadSocket) {
-    (void)bDeadSocket;
-    std::lock_guard<std::mutex> lock(g_socketMapMutex);
-    g_socketMap.erase(hSocket);
-    return hSocket;
-}
-void CAsyncSocket::AttachHandle(SOCKET hSocket, CAsyncSocket* pSocket, int bDeadSocket) {
-    (void)bDeadSocket;
-    std::lock_guard<std::mutex> lock(g_socketMapMutex);
-    if (pSocket) {
-        g_socketMap[hSocket] = pSocket;
+SOCKET CAsyncSocket::DetachHandle(SOCKET socket,int dead) {
+    // Retail 0x27224c decrements the dead reference count without touching live entries.
+    if (dead) {
+        auto it=g_deadSocketMap.find(socket);
+        if (it!=g_deadSocketMap.end() && !--it->second) g_deadSocketMap.erase(it);
     } else {
-        g_socketMap.erase(hSocket);
+        g_socketMap.erase(socket);
+        // Retail 0x2721d0 destroys the sink and drains state when the last live entry goes.
+        if (g_socketMap.empty()) {
+            if (g_socketWindow) ::DestroyWindow(g_socketWindow);
+            g_socketWindow=nullptr;
+            g_deadSocketMap.clear();
+            g_auxQueue.clear();
+        }
+    }
+    return socket;
+}
+void CAsyncSocket::AttachHandle(SOCKET socket,CAsyncSocket* object,int dead) {
+    // Retail 0x272129 stores counts in the dead map and object pointers in the live map.
+    if (dead) ++g_deadSocketMap[socket];
+    else {
+        if (g_socketMap.empty() && !OpenMFC_SocketWindow()) impl__AfxThrowResourceException__YAXXZ();
+        g_socketMap[socket]=object;
     }
 }
-CAsyncSocket* CAsyncSocket::LookupHandle(SOCKET hSocket, int bDeadSocket) {
-    (void)bDeadSocket;
-    std::lock_guard<std::mutex> lock(g_socketMapMutex);
-    auto it = g_socketMap.find(hSocket);
-    if (it != g_socketMap.end()) {
-        return it->second;
+CAsyncSocket* CAsyncSocket::LookupHandle(SOCKET socket,int dead) {
+    if (dead) {
+        auto it=g_deadSocketMap.find(socket);
+        return it==g_deadSocketMap.end() ? nullptr : reinterpret_cast<CAsyncSocket*>(it->second);
     }
-    return nullptr;
+    auto it=g_socketMap.find(socket);
+    return it==g_socketMap.end() ? nullptr : it->second;
 }
-void CAsyncSocket::KillSocket(SOCKET hSocket, CAsyncSocket* pSocket) {
-    (void)pSocket;
-    std::lock_guard<std::mutex> lock(g_socketMapMutex);
-    g_socketMap.erase(hSocket);
+void CAsyncSocket::KillSocket(SOCKET socket,CAsyncSocket* object) {
+    // Retail 0x2722a0 defers retirement until older notifications have been consumed.
+    DetachHandle(socket,FALSE);
+    if (g_socketWindow) {
+        ::PostMessageW(g_socketWindow,kSocketDeadMessage,socket,0);
+        AttachHandle(socket,object,TRUE);
+    }
 }
 int CAsyncSocket::Socket(int type,long event,int protocol,int family) {
     m_hSocket=::socket(family,type,protocol);

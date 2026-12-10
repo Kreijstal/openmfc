@@ -38,10 +38,9 @@ extern WSADATA g_wsaData;
 
 // Simple socket handle map for LookupHandle/KillSocket/AttachHandle
 namespace openmfc { namespace detail { namespace sockcore {
-extern std::map<SOCKET, CAsyncSocket*> g_socketMap;
-} } }
-namespace openmfc { namespace detail { namespace sockcore {
-extern std::mutex g_socketMapMutex;
+extern thread_local std::map<SOCKET, CAsyncSocket*> g_socketMap;
+extern thread_local std::map<SOCKET, UINT_PTR> g_deadSocketMap;
+extern thread_local HWND g_socketWindow;
 } } }
 static constexpr UINT kSocketNotifyMessage = 0x373;
 static constexpr UINT kSocketDeadMessage = 0x374;
@@ -49,14 +48,11 @@ static constexpr UINT kSocketDeadMessage = 0x374;
 struct AuxSocketMessage {
     UINT message;
     SOCKET socket;
-    long lParam;
+    LPARAM lParam;
 };
 
 namespace openmfc { namespace detail { namespace sockcore {
-extern std::deque<AuxSocketMessage> g_auxQueue;
-} } }
-namespace openmfc { namespace detail { namespace sockcore {
-extern std::mutex g_auxQueueMutex;
+extern thread_local std::deque<AuxSocketMessage> g_auxQueue;
 } } }
 
 //=============================================================================

@@ -52,7 +52,7 @@ CGopherConnection::CGopherConnection(CInternetSession* pSession, HINTERNET hConn
     ::InternetQueryOptionW(m_hConnection,INTERNET_OPTION_HANDLE_TYPE,&type,&bytes);
     if (!m_hConnection || type!=INTERNET_HANDLE_TYPE_CONNECT_GOPHER)
         impl__AfxThrowInternetException__YAX_KK_Z(m_dwContext,0);
-    g_sessionMap[m_hConnection]=m_pSession;
+    RegisterInternetHandle(m_hConnection,m_pSession);
 }
 CGopherConnection::CGopherConnection(CInternetSession* pSession, const wchar_t* pstrServer,
                                       const wchar_t* pstrUserName, const wchar_t* pstrPassword,
@@ -72,7 +72,7 @@ CGopherConnection::CGopherConnection(CInternetSession* pSession, const wchar_t* 
     }
     OpenMFC_InstallRetailVft_CGopherConnection(this);
     if (!m_hConnection) impl__AfxThrowInternetException__YAX_KK_Z(m_dwContext,0);
-    g_sessionMap[m_hConnection]=m_pSession;
+    RegisterInternetHandle(m_hConnection,m_pSession);
 }
 CGopherConnection::~CGopherConnection() {}
 CGopherFile* CGopherConnection::OpenFile(GOPHER_FIND_DATAW* pFindData,

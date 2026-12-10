@@ -4,6 +4,7 @@
 #define OPENMFC_APPCORE_IMPL
 
 #include "detail/SockcoreSupport.h"
+extern "C" void MS_ABI impl__Delete_CException__QEAAXXZ(CException*);
 
 // Symbol: ?SendChunk@CSocket@@QEAAHPEBXHH@Z
 extern "C" int MS_ABI impl__SendChunk_CSocket__QEAAHPEBXHH_Z(
@@ -128,27 +129,18 @@ int CSocket::OnMessagePending() {
     return FALSE;
 }
 int CSocket::ProcessAuxQueue() {
-    std::deque<AuxSocketMessage> pending;
-    {
-        std::lock_guard<std::mutex> lock(g_auxQueueMutex);
-        if (g_auxQueue.empty()) return TRUE;
-        pending.swap(g_auxQueue);
+    // Retail 0x272a70 drains the thread's live queue, including reentrant additions.
+    const BOOL hadMessages=!g_auxQueue.empty();
+    while (!g_auxQueue.empty()) {
+        const AuxSocketMessage item=g_auxQueue.front();
+        g_auxQueue.pop_front();
+        if (item.message==kSocketNotifyMessage) CAsyncSocket::DoCallBack(item.socket,item.lParam);
+        else CAsyncSocket::DetachHandle(item.socket,TRUE);
     }
-
-    for (const auto& item : pending) {
-        if (item.message == kSocketNotifyMessage) {
-            CAsyncSocket::DoCallBack(item.socket, item.lParam);
-        } else if (item.message == kSocketDeadMessage) {
-            constexpr int kLookupDeadSocket = TRUE;
-            CAsyncSocket* pSocket = CAsyncSocket::LookupHandle(item.socket, kLookupDeadSocket);
-            if (pSocket) pSocket->Close();
-        }
-    }
-    return TRUE;
+    return hadMessages;
 }
-void CSocket::AuxQueueAdd(UINT message, SOCKET hSocket, long lParam) {
-    std::lock_guard<std::mutex> lock(g_auxQueueMutex);
-    g_auxQueue.push_back({message, hSocket, lParam});
+void CSocket::AuxQueueAdd(UINT message,SOCKET socket,LPARAM event) {
+    g_auxQueue.push_back({message,socket,event});
 }
 // Retail 0x272b40: socket-window notifications, timer, reentrant cancellation flag.
 int CSocket::PumpMessages(UINT stop) {
@@ -159,6 +151,7 @@ int CSocket::PumpMessages(UINT stop) {
     bool idle=true;
     try {
         while (blocking) {
+          try {
             MSG msg;
             if (::PeekMessageW(&msg,window,kSocketNotifyMessage,kSocketDeadMessage,PM_REMOVE)) {
                 if (msg.message==kSocketNotifyMessage && msg.wParam==m_hSocket) {
@@ -166,7 +159,7 @@ int CSocket::PumpMessages(UINT stop) {
                     if (event==FD_CLOSE) break;
                     if (event==stop) { if (stop==FD_CONNECT) m_nConnectError=WSAGETSELECTERROR(msg.lParam); break; }
                 }
-                if (msg.wParam || msg.lParam) AuxQueueAdd(msg.message,static_cast<SOCKET>(msg.wParam),static_cast<long>(msg.lParam));
+                if (msg.wParam || msg.lParam) AuxQueueAdd(msg.message,static_cast<SOCKET>(msg.wParam),msg.lParam);
                 idle=true;
             } else if (::PeekMessageW(&msg,window,WM_TIMER,WM_TIMER,PM_REMOVE)) break;
             else if (!idle) { ::WaitMessage();idle=true;continue; }
@@ -175,6 +168,11 @@ int CSocket::PumpMessages(UINT stop) {
                     if (auto* thread=AfxGetThread()) OpenMFC_RetailCoreCall<BOOL>(thread,26,LONG(-1));
                 } else idle=false;
             } else { ::WaitMessage();idle=true; }
+          } catch (CException* error) {
+            // Retail handler 0x2c4092 and continuation 0x272cfa keep this wait alive.
+            if (error) impl__Delete_CException__QEAAXXZ(error);
+            idle=true;
+          }
         }
     } catch (...) { ::KillTimer(window,timer);m_pbBlocking=nullptr;throw; }
     ::KillTimer(window,timer);

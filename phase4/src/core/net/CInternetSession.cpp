@@ -58,7 +58,7 @@ CInternetSession::CInternetSession(const wchar_t* pstrAgent,
                                 pstrProxyBypass,
                                 dwFlags);
     if (m_hSession) {
-        g_sessionMap[m_hSession] = this;
+        RegisterInternetHandle(m_hSession,this);
     } else impl__AfxThrowInternetException__YAX_KK_Z(m_dwContext,0);
 }
 CInternetSession::~CInternetSession() {
@@ -67,7 +67,7 @@ CInternetSession::~CInternetSession() {
 void CInternetSession::Close() {
     if (m_bCallbackEnabled) EnableStatusCallback(FALSE);
     if (m_hSession) {
-        g_sessionMap.erase(m_hSession);
+        UnregisterInternetHandle(m_hSession);
         InternetCloseHandle(m_hSession);
         m_hSession = nullptr;
     }

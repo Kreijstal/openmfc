@@ -45,7 +45,7 @@ CHttpConnection::CHttpConnection(CInternetSession* pSession, HINTERNET hConnecte
     ::InternetQueryOptionW(m_hConnection,INTERNET_OPTION_HANDLE_TYPE,&type,&bytes);
     if (!m_hConnection || type!=INTERNET_HANDLE_TYPE_CONNECT_HTTP)
         impl__AfxThrowInternetException__YAX_KK_Z(m_dwContext,ERROR_INVALID_HANDLE);
-    g_sessionMap[m_hConnection]=m_pSession;
+    RegisterInternetHandle(m_hConnection,m_pSession);
 }
 CHttpConnection::CHttpConnection(CInternetSession* pSession, const wchar_t* pstrServer,
                                    INTERNET_PORT nPort, DWORD_PTR dwContext)
@@ -66,7 +66,7 @@ CHttpConnection::CHttpConnection(CInternetSession* pSession, const wchar_t* pstr
         );
     }
     if (!m_hConnection) impl__AfxThrowInternetException__YAX_KK_Z(m_dwContext,0);
-    g_sessionMap[m_hConnection]=m_pSession;
+    RegisterInternetHandle(m_hConnection,m_pSession);
 }
 CHttpConnection::CHttpConnection(CInternetSession* pSession, const wchar_t* pstrServer,
                                    INTERNET_PORT nPort, const wchar_t* pstrUserName,
@@ -88,7 +88,7 @@ CHttpConnection::CHttpConnection(CInternetSession* pSession, const wchar_t* pstr
         );
     }
     if (!m_hConnection) impl__AfxThrowInternetException__YAX_KK_Z(m_dwContext,0);
-    g_sessionMap[m_hConnection]=m_pSession;
+    RegisterInternetHandle(m_hConnection,m_pSession);
 }
 CHttpConnection::CHttpConnection(CInternetSession* pSession, const wchar_t* pstrServer,
                                    DWORD dwFlags, INTERNET_PORT nPort, DWORD_PTR dwContext)
@@ -109,7 +109,7 @@ CHttpConnection::CHttpConnection(CInternetSession* pSession, const wchar_t* pstr
         );
     }
     if (!m_hConnection) impl__AfxThrowInternetException__YAX_KK_Z(m_dwContext,0);
-    g_sessionMap[m_hConnection]=m_pSession;
+    RegisterInternetHandle(m_hConnection,m_pSession);
 }
 CHttpConnection::CHttpConnection(CInternetSession* pSession, const wchar_t* pstrServer,
                                    DWORD dwFlags, INTERNET_PORT nPort,
@@ -132,7 +132,7 @@ CHttpConnection::CHttpConnection(CInternetSession* pSession, const wchar_t* pstr
         );
     }
     if (!m_hConnection) impl__AfxThrowInternetException__YAX_KK_Z(m_dwContext,0);
-    g_sessionMap[m_hConnection]=m_pSession;
+    RegisterInternetHandle(m_hConnection,m_pSession);
 }
 CHttpConnection::~CHttpConnection() {
 }
