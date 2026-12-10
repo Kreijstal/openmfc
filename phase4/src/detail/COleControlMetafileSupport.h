@@ -69,7 +69,8 @@ static void* MS_ABI CMetaFileDC_DeletingDtor(void* p, unsigned int flags)
         return cookie;
     }
     impl___1CMetaFileDC__UEAA_XZ(p);
-    if (flags & 1) ::operator delete(p);
+    // Retail 0x2b03de: flag 4 selects the no-op sized-deletion hook.
+    if ((flags & 1) && !(flags & 4)) ::operator delete(p);
     return p;
 }
 static void* const kCtlMetaFileVtable[32] = {

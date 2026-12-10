@@ -33,7 +33,8 @@ namespace {
 static void MS_ABI CtlConnectionNoop(void*) {}
 static void* MS_ABI CtlConnectionDeletingDtor(void* p, unsigned flags) {
     impl___1CConnectionPoint__UEAA_XZ(p);
-    if (flags & 1) impl___3_YAXPEAX_Z(p);
+    // Retail 0x1e2b2d: flag 4 selects the no-op sized-deletion hook.
+    if ((flags & 1) && !(flags & 4)) impl___3_YAXPEAX_Z(p);
     return p;
 }
 static void* const kCtlEventConnectionVtable[27] = {

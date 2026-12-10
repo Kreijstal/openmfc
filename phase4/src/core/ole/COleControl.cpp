@@ -96,7 +96,14 @@ extern "C" void** MS_ABI impl___ACMapWordToPtr__QEAAAEAPEAXG_Z(CMapWordToPtr*, u
 
 namespace openmfc { namespace detail { namespace colecontrol {
 AFX_MODULE_STATE* ParkingModuleState();
+void RegisterParkingWindowClass();
 } } }
+
+extern "C" BOOL AFXAPI impl__DestroyWindow_CWnd__UEAAHXZ(CWnd*);
+extern "C" HWND MS_ABI impl__Detach_CWnd__QEAAPEAUHWND____XZ(CWnd*);
+extern "C" BOOL impl__OnRenderData_COleDataSource__UEAAHPEAUtagFORMATETC__PEAUtagSTGMEDIUM___Z(COleDataSource*, FORMATETC*, STGMEDIUM*);
+extern "C" void impl__DelayRenderData_COleDataSource__QEAAXGPEAUtagFORMATETC___Z(COleDataSource*, CLIPFORMAT, FORMATETC*);
+extern "C" void impl__DelaySetData_COleDataSource__QEAAXGPEAUtagFORMATETC___Z(COleDataSource*, CLIPFORMAT, FORMATETC*);
 
 // ---- sibling impl_ exports called by the bodies in this file ----
 // (see the link rule at the top of the campaign briefing: C++ methods of other
@@ -657,15 +664,9 @@ HWND CtlParkingWindow()
         CtlParkingWnd* window = nullptr;
         try {
             window = new CtlParkingWnd;
-            WNDCLASSW cls = {};
-            cls.style = 0x8b;
-            cls.lpfnWndProc = ::DefWindowProcW;
-            cls.hInstance = AfxGetInstanceHandle();
-            cls.hCursor = ::LoadCursorW(nullptr, IDC_ARROW);
-            cls.lpszClassName = L"AfxOleControl140u";
-            ::RegisterClassW(&cls);
+            RegisterParkingWindowClass();
             impl__CreateEx_CWnd__UEAAHKPEB_W0KHHHHPEAUHWND____PEAUHMENU____PEAX_Z(
-                window, 0x84, cls.lpszClassName, nullptr, WS_CHILD | WS_VISIBLE,
+                window, 0x84, L"AfxOleControl140u", nullptr, WS_CHILD | WS_VISIBLE,
                 -1000, -1000, 1, 1, ::GetDesktopWindow(), nullptr, nullptr);
         } catch (CException* error) {
             // Retail unwind destroys the failed object, then 0x1df558 clears
@@ -677,6 +678,26 @@ HWND CtlParkingWindow()
         thread->m_pWndPark = window;
     }
     return thread->m_pWndPark ? thread->m_pWndPark->m_hWnd : nullptr;
+}
+// Retail 0x1df93f..0x1df9e9: the last control releases the thread's
+// parking window after detaching it and restoring its system window procedure.
+void CtlReleaseParkingWindow()
+{
+    static_assert(offsetof(_AFX_THREAD_STATE, m_nCtrlRef) == 0x1d8, "retail control count");
+    auto* thread = impl__AfxGetThreadState__YAPEAV_AFX_THREAD_STATE__XZ();
+    if (thread->m_nCtrlRef && --thread->m_nCtrlRef) return;
+    if (!thread->m_pWndPark) return;
+    void* savedState[2];
+    impl___0AFX_MAINTAIN_STATE2__QEAA_PEAVAFX_MODULE_STATE___Z(savedState, ParkingModuleState());
+    struct RestoreState {
+        void* p;
+        ~RestoreState() { impl___1AFX_MAINTAIN_STATE2__QEAA_XZ(p); }
+    } restore{savedState};
+    HWND window = impl__Detach_CWnd__QEAAPEAUHWND____XZ(thread->m_pWndPark);
+    ::SetWindowLongPtrW(window, GWLP_WNDPROC, reinterpret_cast<LONG_PTR>(::DefWindowProcW));
+    ::DestroyWindow(window);
+    delete static_cast<CtlParkingWnd*>(thread->m_pWndPark);
+    thread->m_pWndPark = nullptr;
 }
 // Helpers at 0x1ecee8 / 0x1ecf44 toggle the corresponding style bit and
 // force a nonclient recalculation when the exchanged value changes.
@@ -1993,115 +2014,116 @@ extern "C" GUID* MS_ABI impl__GetPropPageIDs_COleControl__MEAAPEAU_GUID__AEAK_Z(
     if (pcPages) *pcPages = 0;
     return nullptr;
 }
-// Symbol: ??0CControlDataSource@COleControl@@QEAA@PEAV1@@Z
-extern "C" void* MS_ABI impl___0CControlDataSource_COleControl__QEAA_PEAV1__Z(void* pThis, void* pContainer) {
-    (void)pContainer;
-    return pThis;
+namespace {
+// Retail 0x1e2bdc/0x1e2c98, GUIDs at 0x2d9908 and 0x2d9918.
+const GUID kCtlPropertySets[2] = {
+    {0xfb8f0821,0x0164,0x101b,{0x84,0xed,0x08,0x00,0x2b,0x2e,0xc7,0x13}},
+    {0xfb8f0822,0x0164,0x101b,{0x84,0xed,0x08,0x00,0x2b,0x2e,0xc7,0x13}}
+};
+CLIPFORMAT CtlPropertySetFormat(unsigned index)
+{
+    static CLIPFORMAT formats[2] = {};
+    if (!formats[index])
+        formats[index] = static_cast<CLIPFORMAT>(::RegisterClipboardFormatW(index ?
+            L"{FB8F0822-0164-101B-84ED-08002B2EC713}" :
+            L"{FB8F0821-0164-101B-84ED-08002B2EC713}"));
+    return formats[index];
 }
-// Symbol: ?GetDataSource@COleControl@@IEAAPEAVCControlDataSource@1@XZ
-extern "C" void* MS_ABI impl__GetDataSource_COleControl__IEAAPEAVCControlDataSource_1_XZ(
-    void* p0, void* /*p1*/, void* /*p2*/, void* /*p3*/, void* /*p4*/, void* /*p5*/, void* /*p6*/,
-    char /*p7*/, void* /*p8*/, void* /*p9*/, void* /*p10*/, void* /*p11*/, void* /*p12*/, void* /*p13*/,
-    void* /*p14*/, void* /*p15*/, void* /*p16*/, char /*p17*/) {
-    auto* control = static_cast<COleControl*>(p0);
-    if (!control) return nullptr;
-
-    if (!control->m_pDataSource) {
-        return new COleControl::CControlDataSource(control);
-    }
-
-    return control->m_pDataSource;
-}
-// Symbol: ?OnRenderData@CControlDataSource@COleControl@@MEAAHPEAUtagFORMATETC@@PEAUtagSTGMEDIUM@@@Z
-extern "C" int MS_ABI impl__OnRenderData_CControlDataSource_COleControl__MEAAHPEAUtagFORMATETC__PEAUtagSTGMEDIUM___Z(
-    void* p0, FORMATETC* p0Format, STGMEDIUM* p1) {
-    auto* source = static_cast<COleControl::CControlDataSource*>(p0);
-    if (!source || !p0Format || !p1) return FALSE;
-
-    COleControl* control = GetControlFromDataSource(source);
-    if (!control) return FALSE;
-
-    FORMATETC request = MakeFormatEtc(0, p0Format);
-    OleControlDataSourceCacheEntry* entry = FindControlDataSourceEntry(control, request, false);
-    if (!entry || !entry->hasMedium) return FALSE;
-
-    return CopyStorageMedium(entry->medium, p1) ? TRUE : FALSE;
-}
-// Symbol: ?OnRenderFileData@CControlDataSource@COleControl@@MEAAHPEAUtagFORMATETC@@PEAVCFile@@@Z
-extern "C" int MS_ABI impl__OnRenderFileData_CControlDataSource_COleControl__MEAAHPEAUtagFORMATETC__PEAVCFile___Z(
-    void* p0, FORMATETC* p0Format, CFile* p1) {
-    auto* source = static_cast<COleControl::CControlDataSource*>(p0);
-    if (!source || !p0Format || !p1) return FALSE;
-
-    COleControl* control = GetControlFromDataSource(source);
-    if (!control) return FALSE;
-
-    OleControlDataSourceCacheEntry* entry = FindControlDataSourceEntry(control, *p0Format, false);
-    if (!entry || !entry->hasMedium) return FALSE;
-
-    const STGMEDIUM& medium = entry->medium;
-    if (medium.tymed == TYMED_HGLOBAL && medium.hGlobal) {
-        SIZE_T size = GlobalSize(medium.hGlobal);
-        void* data = GlobalLock(medium.hGlobal);
-        if (!data) return FALSE;
-        p1->Write(data, static_cast<UINT>(size));
-        GlobalUnlock(medium.hGlobal);
-        return TRUE;
-    }
-
-    if (medium.tymed == TYMED_FILE && medium.lpszFileName) {
-        CFile sourceFile(medium.lpszFileName, CFile::modeRead | CFile::shareDenyNone | CFile::typeBinary);
-        if (sourceFile.m_hFile == INVALID_HANDLE_VALUE) {
-            return FALSE;
-        }
-        BYTE buffer[4096] = {};
-        UINT read = 0;
-        while ((read = sourceFile.Read(buffer, sizeof(buffer))) > 0) {
-            p1->Write(buffer, read);
-        }
-        return TRUE;
-    }
-
+BOOL CtlPropertySetId(CLIPFORMAT format, GUID* id)
+{
+    if (format == CtlPropertySetFormat(0)) { *id = kCtlPropertySets[0]; return TRUE; }
+    if (format == CtlPropertySetFormat(1)) { *id = kCtlPropertySets[1]; return TRUE; }
     return FALSE;
 }
-// Symbol: ?OnRenderGlobalData@CControlDataSource@COleControl@@MEAAHPEAUtagFORMATETC@@PEAPEAX@Z
-extern "C" int MS_ABI impl__OnRenderGlobalData_CControlDataSource_COleControl__MEAAHPEAUtagFORMATETC__PEAPEAX_Z(
-    void* p0, FORMATETC* p0Format, void** p0Medium) {
-    auto* source = static_cast<COleControl::CControlDataSource*>(p0);
-    if (!source || !p0Medium) return FALSE;
-
-    COleControl* control = GetControlFromDataSource(source);
-    if (!control) return FALSE;
-
-    if (!p0Format) return FALSE;
-    OleControlDataSourceCacheEntry* entry = FindControlDataSourceEntry(control, *p0Format, false);
-    if (!entry || !entry->hasMedium || entry->medium.tymed != TYMED_HGLOBAL || !entry->medium.hGlobal) {
-        *p0Medium = nullptr;
-        return FALSE;
+}
+// Symbol: ??0CControlDataSource@COleControl@@QEAA@PEAV1@@Z
+extern "C" void* MS_ABI impl___0CControlDataSource_COleControl__QEAA_PEAV1__Z(void* pThis, void* pContainer)
+{
+    // Retail 0x1e3040: COleDataSource base, owner at +0x60, growth of four.
+    return new (pThis) COleControl::CControlDataSource(static_cast<COleControl*>(pContainer));
+}
+// Symbol: ?GetDataSource@COleControl@@IEAAPEAVCControlDataSource@1@XZ
+extern "C" COleControl::CControlDataSource* MS_ABI impl__GetDataSource_COleControl__IEAAPEAVCControlDataSource_1_XZ(COleControl* control)
+{
+    // Retail 0x1e32d0. Publish the cache before SetInitialDataFormats so
+    // callbacks can recursively obtain this same source. MFC exceptions leave
+    // an already-published source intact and are deleted by the catch.
+    if (!control->m_pDataSource) {
+        try {
+            CtlModuleScope state(control);
+            void* storage = impl___2_YAPEAX_K_Z(sizeof(COleControl::CControlDataSource));
+            COleControl::CControlDataSource* source = nullptr;
+            if (storage) {
+                try { source = new (storage) COleControl::CControlDataSource(control); }
+                catch (...) { impl___3_YAXPEAX_Z(storage); throw; }
+            }
+            control->m_pDataSource = source;
+            CtlVirt<void (MS_ABI*)(COleControl*)>(control, 0x4c8)(control);
+        } catch (CException* error) {
+            error->Delete();
+        }
     }
-
-    *p0Medium = DuplicateGlobalMemory(entry->medium.hGlobal);
-    return *p0Medium != nullptr;
+    return static_cast<COleControl::CControlDataSource*>(control->m_pDataSource);
+}
+// Symbol: ?OnRenderData@CControlDataSource@COleControl@@MEAAHPEAUtagFORMATETC@@PEAUtagSTGMEDIUM@@@Z
+extern "C" int MS_ABI impl__OnRenderData_CControlDataSource_COleControl__MEAAHPEAUtagFORMATETC__PEAUtagSTGMEDIUM___Z(void* pThis, FORMATETC* format, STGMEDIUM* medium)
+{
+    // Retail 0x1e3130: control override first, base source renderer second.
+    auto* source = static_cast<COleControl::CControlDataSource*>(pThis);
+    COleControl* control = source->m_pCtrl;
+    if (!control) impl__AfxThrowInvalidArgException__YAXXZ();
+    if (CtlVirt<BOOL (MS_ABI*)(COleControl*, FORMATETC*, STGMEDIUM*)>(control, 0x418)(control, format, medium))
+        return TRUE;
+    return impl__OnRenderData_COleDataSource__UEAAHPEAUtagFORMATETC__PEAUtagSTGMEDIUM___Z(source, format, medium);
+}
+// Symbol: ?OnRenderFileData@CControlDataSource@COleControl@@MEAAHPEAUtagFORMATETC@@PEAVCFile@@@Z
+extern "C" int MS_ABI impl__OnRenderFileData_CControlDataSource_COleControl__MEAAHPEAUtagFORMATETC__PEAVCFile___Z(void* pThis, FORMATETC* format, CFile* file)
+{
+    // Retail 0x1e3100: forward to the owning control's virtual callback.
+    auto* source = static_cast<COleControl::CControlDataSource*>(pThis);
+    COleControl* control = source->m_pCtrl;
+    if (!control) impl__AfxThrowInvalidArgException__YAXXZ();
+    return CtlVirt<BOOL (MS_ABI*)(COleControl*, FORMATETC*, CFile*)>(control, 0x410)(control, format, file);
+}
+// Symbol: ?OnRenderGlobalData@CControlDataSource@COleControl@@MEAAHPEAUtagFORMATETC@@PEAPEAX@Z
+extern "C" int MS_ABI impl__OnRenderGlobalData_CControlDataSource_COleControl__MEAAHPEAUtagFORMATETC__PEAPEAX_Z(void* pThis, FORMATETC* format, void** global)
+{
+    // Retail 0x1e30d0: forward to the owning control's virtual callback.
+    auto* source = static_cast<COleControl::CControlDataSource*>(pThis);
+    COleControl* control = source->m_pCtrl;
+    if (!control) impl__AfxThrowInvalidArgException__YAXXZ();
+    return CtlVirt<BOOL (MS_ABI*)(COleControl*, FORMATETC*, HGLOBAL*)>(control, 0x408)(control, format, global);
 }
 // Symbol: ?OnSetData@CControlDataSource@COleControl@@MEAAHPEAUtagFORMATETC@@PEAUtagSTGMEDIUM@@H@Z
-extern "C" int MS_ABI impl__OnSetData_CControlDataSource_COleControl__MEAAHPEAUtagFORMATETC__PEAUtagSTGMEDIUM__H_Z(
-    void* p0, FORMATETC* p0Format, STGMEDIUM* p1Medium, int /*p2*/) {
-    auto* source = static_cast<COleControl::CControlDataSource*>(p0);
-    if (!source || !p0Format || !p1Medium) return FALSE;
-
-    COleControl* control = GetControlFromDataSource(source);
-    if (!control) return FALSE;
-
-    OleControlDataSourceCacheEntry* entry = FindControlDataSourceEntry(control, *p0Format, true);
-    if (!entry) return FALSE;
-
-    ReleaseDataSourceEntryMedium(*entry);
-    entry->format = MakeFormatEtc(0, p0Format);
-    entry->hasMedium = CopyStorageMedium(*p1Medium, &entry->medium);
-    return entry->hasMedium ? TRUE : FALSE;
+extern "C" int MS_ABI impl__OnSetData_CControlDataSource_COleControl__MEAAHPEAUtagFORMATETC__PEAUtagSTGMEDIUM__H_Z(void* pThis, FORMATETC* format, STGMEDIUM* medium, int release)
+{
+    // Retail 0x1e3190: forward to the owning control's virtual callback.
+    auto* source = static_cast<COleControl::CControlDataSource*>(pThis);
+    COleControl* control = source->m_pCtrl;
+    if (!control) impl__AfxThrowInvalidArgException__YAXXZ();
+    return CtlVirt<BOOL (MS_ABI*)(COleControl*, FORMATETC*, STGMEDIUM*, BOOL)>(control, 0x420)(control, format, medium, release);
 }
-COleControl::CControlDataSource::CControlDataSource(COleControl* pCtrl) {
-    if (pCtrl) pCtrl->m_pDataSource = this;
+static_assert(sizeof(COleControl::CControlDataSource) == 0x68, "retail control data source size");
+static_assert(offsetof(COleControl::CControlDataSource, m_pCtrl) == 0x60, "retail data source owner");
+COleControl::CControlDataSource::CControlDataSource(COleControl* control) : m_pCtrl(control)
+{
+    m_nGrowBy = 4; // Retail 0x1e306b.
+}
+BOOL COleControl::CControlDataSource::OnRenderGlobalData(FORMATETC* f, HGLOBAL* g)
+{
+    return impl__OnRenderGlobalData_CControlDataSource_COleControl__MEAAHPEAUtagFORMATETC__PEAPEAX_Z(this, f, g);
+}
+BOOL COleControl::CControlDataSource::OnRenderFileData(FORMATETC* f, CFile* file)
+{
+    return impl__OnRenderFileData_CControlDataSource_COleControl__MEAAHPEAUtagFORMATETC__PEAVCFile___Z(this, f, file);
+}
+BOOL COleControl::CControlDataSource::OnRenderData(FORMATETC* f, STGMEDIUM* medium)
+{
+    return impl__OnRenderData_CControlDataSource_COleControl__MEAAHPEAUtagFORMATETC__PEAUtagSTGMEDIUM___Z(this, f, medium);
+}
+BOOL COleControl::CControlDataSource::OnSetData(FORMATETC* f, STGMEDIUM* medium, BOOL release)
+{
+    return impl__OnSetData_CControlDataSource_COleControl__MEAAHPEAUtagFORMATETC__PEAUtagSTGMEDIUM__H_Z(this, f, medium, release);
 }
 COleControl::COleControl() {
     // Zero the whole retail member block, then set the members whose retail
@@ -2135,16 +2157,19 @@ COleControl::COleControl() {
     m_xEventConnPt.m_nOffset = offsetof(COleControl, m_xEventConnPt);
     impl___0CConnectionPoint__QEAA_XZ(&m_xPropConnPt);
     m_xPropConnPt.m_nOffset = offsetof(COleControl, m_xPropConnPt);
+    ++impl__AfxGetThreadState__YAPEAV_AFX_THREAD_STATE__XZ()->m_nCtrlRef; // Retail 0x1df782.
     GetOleControlState(this, true);
 }
 COleControl::~COleControl() {
-    impl___1CConnectionPoint__UEAA_XZ(&m_xPropConnPt);
-    impl___1CConnectionPoint__UEAA_XZ(&m_xEventConnPt);
     if (m_pDataSource) {
         auto* source = static_cast<COleControl::CControlDataSource*>(m_pDataSource);
         m_pDataSource = nullptr;
         delete source;
     }
+    if (m_hWnd) impl__DestroyWindow_CWnd__UEAAHXZ(this);
+    CtlReleaseParkingWindow();
+    impl___1CConnectionPoint__UEAA_XZ(&m_xPropConnPt);
+    impl___1CConnectionPoint__UEAA_XZ(&m_xEventConnPt);
     RemoveOleControlState(this);
 }
 BOOL COleControl::CreateControl(REFCLSID clsid, const wchar_t* lpszWindowName,
@@ -4938,14 +4963,18 @@ extern "C" void MS_ABI impl__OnReflectorDestroyed_COleControl__MEAAXXZ(
     if (pThis) pThis->m_pReflect = nullptr;
 }
 
-// COleControl::OnRenderData() — retail mfc140u RVA 0x1e31c0 routes formats
-// through the metafile/property-set render paths. Those paths require the
-// control's private rendering and persistence infrastructure, so this remains
-// an explicit stub rather than claiming that FALSE is the retail body.
+// COleControl::OnRenderData — retail mfc140u RVA 0x1e31c0.
 // Symbol: ?OnRenderData@COleControl@@UEAAHPEAUtagFORMATETC@@PEAUtagSTGMEDIUM@@@Z
-extern "C" int MS_ABI impl__OnRenderData_COleControl__UEAAHPEAUtagFORMATETC__PEAUtagSTGMEDIUM___Z(
-    COleControl* /*pThis*/, FORMATETC* /*pFormatEtc*/, STGMEDIUM* /*pMedium*/)
+extern "C" int MS_ABI impl__OnRenderData_COleControl__UEAAHPEAUtagFORMATETC__PEAUtagSTGMEDIUM___Z(COleControl* control, FORMATETC* format, STGMEDIUM* medium)
 {
+    // Retail 0x1e31c0: only non-indexed metafile/property-set requests.
+    if (!format) impl__AfxThrowInvalidArgException__YAXXZ();
+    if (format->lindex != -1) return FALSE;
+    if (format->cfFormat == CF_METAFILEPICT)
+        return impl__GetMetafileData_COleControl__IEAAHPEAUtagFORMATETC__PEAUtagSTGMEDIUM___Z(control, format, medium);
+    GUID id;
+    if (CtlPropertySetId(format->cfFormat, &id))
+        return impl__GetPropsetData_COleControl__IEAAHPEAUtagFORMATETC__PEAUtagSTGMEDIUM__AEBU_GUID___Z(control, format, medium, &id);
     return FALSE;
 }
 
@@ -4977,15 +5006,19 @@ extern "C" int MS_ABI impl__OnSetCursor_COleControl__IEAAHPEAVCWnd__II_Z(
     return FALSE;
 }
 
-// COleControl::OnSetData() — retail mfc140u RVA 0x1e3230 validates the format,
-// writes through the property-set path, and releases a transferred medium.
-// That data/cache path is not modeled, so this remains an explicit stub.
+extern "C" int MS_ABI impl__SetPropsetData_COleControl__IEAAHPEAUtagFORMATETC__PEAUtagSTGMEDIUM__AEBU_GUID___Z(COleControl*, FORMATETC*, STGMEDIUM*, const GUID*);
+// COleControl::OnSetData — retail mfc140u RVA 0x1e3230.
 // Symbol: ?OnSetData@COleControl@@UEAAHPEAUtagFORMATETC@@PEAUtagSTGMEDIUM@@H@Z
-extern "C" int MS_ABI impl__OnSetData_COleControl__UEAAHPEAUtagFORMATETC__PEAUtagSTGMEDIUM__H_Z(
-    COleControl* /*pThis*/, FORMATETC* /*pFormatEtc*/, STGMEDIUM* /*pMedium*/,
-    BOOL /*bRelease*/)
+extern "C" int MS_ABI impl__OnSetData_COleControl__UEAAHPEAUtagFORMATETC__PEAUtagSTGMEDIUM__H_Z(COleControl* control, FORMATETC* format, STGMEDIUM* medium, BOOL release)
 {
-    return FALSE;
+    // Retail 0x1e3230: transfer medium ownership only after a successful load.
+    if (!format || !medium) impl__AfxThrowInvalidArgException__YAXXZ();
+    GUID id;
+    BOOL result = FALSE;
+    if (CtlPropertySetId(format->cfFormat, &id))
+        result = impl__SetPropsetData_COleControl__IEAAHPEAUtagFORMATETC__PEAUtagSTGMEDIUM__AEBU_GUID___Z(control, format, medium, &id);
+    if (result && release) ::ReleaseStgMedium(medium);
+    return result;
 }
 
 // COleControl::OnSetFocus(CWnd*) — retail mfc140u RVA 0x1e2890 calls
@@ -5335,7 +5368,21 @@ extern "C" void* MS_ABI impl__SetFocus_COleControl__QEAAPEAVCWnd__XZ() {
 }
 
 // Symbol: ?SetInitialDataFormats@COleControl@@MEAAXXZ
-extern "C" void MS_ABI impl__SetInitialDataFormats_COleControl__MEAAXXZ() {}
+extern "C" void MS_ABI impl__SetInitialDataFormats_COleControl__MEAAXXZ(COleControl* control)
+{
+    // Retail 0x1e3360: one metafile and one property-set GET entry,
+    // followed by the two property-set SET entries, all delayed.
+    auto* source = static_cast<COleControl::CControlDataSource*>(control->m_pDataSource);
+    if (!source) impl__AfxThrowInvalidArgException__YAXXZ();
+    FORMATETC format = {CF_METAFILEPICT, nullptr, DVASPECT_CONTENT, -1, TYMED_MFPICT};
+    impl__DelayRenderData_COleDataSource__QEAAXGPEAUtagFORMATETC___Z(source, 0, &format);
+    format.cfFormat = CtlPropertySetFormat(0);
+    format.tymed = TYMED_ISTREAM | TYMED_ISTORAGE;
+    impl__DelayRenderData_COleDataSource__QEAAXGPEAUtagFORMATETC___Z(source, 0, &format);
+    impl__DelaySetData_COleDataSource__QEAAXGPEAUtagFORMATETC___Z(source, 0, &format);
+    format.cfFormat = CtlPropertySetFormat(1);
+    impl__DelaySetData_COleDataSource__QEAAXGPEAUtagFORMATETC___Z(source, 0, &format);
+}
 
 // Symbol: ?SetNotPermitted@COleControl@@QEAAXXZ
 extern "C" void MS_ABI impl__SetNotPermitted_COleControl__QEAAXXZ() {}
@@ -5344,7 +5391,8 @@ extern "C" void MS_ABI impl__SetNotPermitted_COleControl__QEAAXXZ() {}
 extern "C" void MS_ABI impl__SetNotSupported_COleControl__QEAAXXZ() {}
 
 // Symbol: ?SetPropsetData@COleControl@@IEAAHPEAUtagFORMATETC@@PEAUtagSTGMEDIUM@@AEBU_GUID@@@Z
-extern "C" int MS_ABI impl__SetPropsetData_COleControl__IEAAHPEAUtagFORMATETC__PEAUtagSTGMEDIUM__AEBU_GUID___Z(void* /*struct*/* p0, void* /*struct*/* p1, const void* /*struct*/* p2) {
+extern "C" int MS_ABI impl__SetPropsetData_COleControl__IEAAHPEAUtagFORMATETC__PEAUtagSTGMEDIUM__AEBU_GUID___Z(
+    COleControl* /*control*/, FORMATETC* /*format*/, STGMEDIUM* /*medium*/, const GUID* /*id*/) {
     return 0;
 }
 
@@ -5663,15 +5711,14 @@ extern "C" long MS_ABI impl__EnumDAdvise_XDataObject_COleControl__UEAAJPEAPEAUIE
 // XDataObject::EnumFormatEtc — retail mfc140u 0x1e2f20:
 //     CControlDataSource* p = GetDataSource(); if (!p) return E_OUTOFMEMORY;
 //     return p->m_xDataObject.EnumFormatEtc(dwDirection, ppenum);   // COleDataSource+0x58
-// STUB: OpenMFC's COleControl::CControlDataSource (include/openmfc/afxole.h) is a
-// 16-byte placeholder, not the retail COleDataSource subclass with an IDataObject
-// at +0x58, so there is no data object to forward to.
 // Symbol: ?EnumFormatEtc@XDataObject@COleControl@@UEAAJKPEAPEAUIEnumFORMATETC@@@Z
-extern "C" long MS_ABI impl__EnumFormatEtc_XDataObject_COleControl__UEAAJKPEAPEAUIEnumFORMATETC___Z(
-    void* /*pItf*/, unsigned long /*dwDirection*/, IEnumFORMATETC** ppenum)
+extern "C" long MS_ABI impl__EnumFormatEtc_XDataObject_COleControl__UEAAJKPEAPEAUIEnumFORMATETC___Z(void* pItf, DWORD direction, IEnumFORMATETC** formats)
 {
-    if (ppenum != nullptr) *ppenum = nullptr;
-    return static_cast<long>(0x80004001L);  // E_NOTIMPL
+    auto* source = impl__GetDataSource_COleControl__IEAAPEAVCControlDataSource_1_XZ(
+        CtlFromIface(pItf, offsetof(COleControl, m_xDataObject)));
+    if (!source) return E_OUTOFMEMORY;
+    void* dataObject = &source->m_xDataObject;
+    return ComSlot<HRESULT (STDMETHODCALLTYPE*)(void*, DWORD, IEnumFORMATETC**)>(dataObject, 8)(dataObject, direction, formats);
 }
 
 // XOleObject::EnumVerbs — retail mfc140u 0x1e7360:
@@ -5751,12 +5798,14 @@ extern "C" long MS_ABI impl__GetAdvise_XViewObject_COleControl__UEAAJPEAK0PEAPEA
 
 // XDataObject::GetCanonicalFormatEtc — retail mfc140u 0x1e2e70: forwards to
 // GetDataSource()->m_xDataObject.GetCanonicalFormatEtc (E_OUTOFMEMORY if none).
-// STUB: same missing COleDataSource-derived CControlDataSource as EnumFormatEtc.
 // Symbol: ?GetCanonicalFormatEtc@XDataObject@COleControl@@UEAAJPEAUtagFORMATETC@@0@Z
-extern "C" long MS_ABI impl__GetCanonicalFormatEtc_XDataObject_COleControl__UEAAJPEAUtagFORMATETC__0_Z(
-    void* /*pItf*/, FORMATETC* /*pIn*/, FORMATETC* /*pOut*/)
+extern "C" long MS_ABI impl__GetCanonicalFormatEtc_XDataObject_COleControl__UEAAJPEAUtagFORMATETC__0_Z(void* pItf, FORMATETC* input, FORMATETC* output)
 {
-    return static_cast<long>(0x80004001L);  // E_NOTIMPL
+    auto* source = impl__GetDataSource_COleControl__IEAAPEAVCControlDataSource_1_XZ(
+        CtlFromIface(pItf, offsetof(COleControl, m_xDataObject)));
+    if (!source) return E_OUTOFMEMORY;
+    void* dataObject = &source->m_xDataObject;
+    return ComSlot<HRESULT (STDMETHODCALLTYPE*)(void*, FORMATETC*, FORMATETC*)>(dataObject, 6)(dataObject, input, output);
 }
 
 // Symbol: ?GetClassID@XPersistMemory@COleControl@@UEAAJPEAU_GUID@@@Z
@@ -5860,22 +5909,26 @@ extern "C" long MS_ABI impl__GetControlInfo_XOleControl_COleControl__UEAAJPEAUta
 
 // XDataObject::GetData — retail mfc140u 0x1e2d90: forwards to
 // GetDataSource()->m_xDataObject.GetData (E_OUTOFMEMORY if none).
-// STUB: same missing COleDataSource-derived CControlDataSource as EnumFormatEtc.
 // Symbol: ?GetData@XDataObject@COleControl@@UEAAJPEAUtagFORMATETC@@PEAUtagSTGMEDIUM@@@Z
-extern "C" long MS_ABI impl__GetData_XDataObject_COleControl__UEAAJPEAUtagFORMATETC__PEAUtagSTGMEDIUM___Z(
-    void* /*pItf*/, FORMATETC* /*pFormatetc*/, STGMEDIUM* /*pmedium*/)
+extern "C" long MS_ABI impl__GetData_XDataObject_COleControl__UEAAJPEAUtagFORMATETC__PEAUtagSTGMEDIUM___Z(void* pItf, FORMATETC* format, STGMEDIUM* medium)
 {
-    return static_cast<long>(0x80004001L);  // E_NOTIMPL
+    auto* source = impl__GetDataSource_COleControl__IEAAPEAVCControlDataSource_1_XZ(
+        CtlFromIface(pItf, offsetof(COleControl, m_xDataObject)));
+    if (!source) return E_OUTOFMEMORY;
+    void* dataObject = &source->m_xDataObject;
+    return ComSlot<HRESULT (STDMETHODCALLTYPE*)(void*, FORMATETC*, STGMEDIUM*)>(dataObject, 3)(dataObject, format, medium);
 }
 
 // XDataObject::GetDataHere — retail mfc140u 0x1e2de0: forwards to
 // GetDataSource()->m_xDataObject.GetDataHere (E_OUTOFMEMORY if none).
-// STUB: same missing COleDataSource-derived CControlDataSource as EnumFormatEtc.
 // Symbol: ?GetDataHere@XDataObject@COleControl@@UEAAJPEAUtagFORMATETC@@PEAUtagSTGMEDIUM@@@Z
-extern "C" long MS_ABI impl__GetDataHere_XDataObject_COleControl__UEAAJPEAUtagFORMATETC__PEAUtagSTGMEDIUM___Z(
-    void* /*pItf*/, FORMATETC* /*pFormatetc*/, STGMEDIUM* /*pmedium*/)
+extern "C" long MS_ABI impl__GetDataHere_XDataObject_COleControl__UEAAJPEAUtagFORMATETC__PEAUtagSTGMEDIUM___Z(void* pItf, FORMATETC* format, STGMEDIUM* medium)
 {
-    return static_cast<long>(0x80004001L);  // E_NOTIMPL
+    auto* source = impl__GetDataSource_COleControl__IEAAPEAVCControlDataSource_1_XZ(
+        CtlFromIface(pItf, offsetof(COleControl, m_xDataObject)));
+    if (!source) return E_OUTOFMEMORY;
+    void* dataObject = &source->m_xDataObject;
+    return ComSlot<HRESULT (STDMETHODCALLTYPE*)(void*, FORMATETC*, STGMEDIUM*)>(dataObject, 4)(dataObject, format, medium);
 }
 
 // XPerPropertyBrowsing::GetDisplayString — retail mfc140u 0x1eed30 (this = +0x2b0):
@@ -6478,12 +6531,14 @@ extern "C" long MS_ABI impl__OnWindowMessage_XOleInPlaceObject_COleControl__UEAA
 
 // XDataObject::QueryGetData — retail mfc140u 0x1e2e30: forwards to
 // GetDataSource()->m_xDataObject.QueryGetData (E_OUTOFMEMORY if none).
-// STUB: same missing COleDataSource-derived CControlDataSource as EnumFormatEtc.
 // Symbol: ?QueryGetData@XDataObject@COleControl@@UEAAJPEAUtagFORMATETC@@@Z
-extern "C" long MS_ABI impl__QueryGetData_XDataObject_COleControl__UEAAJPEAUtagFORMATETC___Z(
-    void* /*pItf*/, FORMATETC* /*pFormatetc*/)
+extern "C" long MS_ABI impl__QueryGetData_XDataObject_COleControl__UEAAJPEAUtagFORMATETC___Z(void* pItf, FORMATETC* format)
 {
-    return static_cast<long>(0x80004001L);  // E_NOTIMPL
+    auto* source = impl__GetDataSource_COleControl__IEAAPEAVCControlDataSource_1_XZ(
+        CtlFromIface(pItf, offsetof(COleControl, m_xDataObject)));
+    if (!source) return E_OUTOFMEMORY;
+    void* dataObject = &source->m_xDataObject;
+    return ComSlot<HRESULT (STDMETHODCALLTYPE*)(void*, FORMATETC*)>(dataObject, 5)(dataObject, format);
 }
 
 // XViewObject::QueryHitPoint — retail mfc140u 0x1f63c0:
@@ -6723,12 +6778,14 @@ extern "C" long MS_ABI impl__SetContentExtent_XQuickActivate_COleControl__UEAAJP
 
 // XDataObject::SetData — retail mfc140u 0x1e2ec0: forwards to
 // GetDataSource()->m_xDataObject.SetData (E_OUTOFMEMORY if none).
-// STUB: same missing COleDataSource-derived CControlDataSource as EnumFormatEtc.
 // Symbol: ?SetData@XDataObject@COleControl@@UEAAJPEAUtagFORMATETC@@PEAUtagSTGMEDIUM@@H@Z
-extern "C" long MS_ABI impl__SetData_XDataObject_COleControl__UEAAJPEAUtagFORMATETC__PEAUtagSTGMEDIUM__H_Z(
-    void* /*pItf*/, FORMATETC* /*pFormatetc*/, STGMEDIUM* /*pmedium*/, int /*fRelease*/)
+extern "C" long MS_ABI impl__SetData_XDataObject_COleControl__UEAAJPEAUtagFORMATETC__PEAUtagSTGMEDIUM__H_Z(void* pItf, FORMATETC* format, STGMEDIUM* medium, int release)
 {
-    return static_cast<long>(0x80004001L);  // E_NOTIMPL
+    auto* source = impl__GetDataSource_COleControl__IEAAPEAVCControlDataSource_1_XZ(
+        CtlFromIface(pItf, offsetof(COleControl, m_xDataObject)));
+    if (!source) return E_OUTOFMEMORY;
+    void* dataObject = &source->m_xDataObject;
+    return ComSlot<HRESULT (STDMETHODCALLTYPE*)(void*, FORMATETC*, STGMEDIUM*, BOOL)>(dataObject, 7)(dataObject, format, medium, release);
 }
 
 // XOleCache::SetData — retail mfc140u 0x1def90: lazy m_pDefIOleCache, then
