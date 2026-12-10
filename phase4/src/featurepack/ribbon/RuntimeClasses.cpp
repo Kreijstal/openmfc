@@ -127,24 +127,28 @@ PROPGRID_DESC(CMFCPropertyGridCtrl, 1720, 0xFFFF, &CWnd::classCWnd);
 #define RIBBON_ELEMENTS_DESC(Cls, Size, Schema, BaseDesc) \
     static CRuntimeClass* AFXAPI _openmfc_gb_##Cls() { return (BaseDesc); } \
     CRuntimeClass class##Cls = { #Cls, (Size), (Schema), nullptr, &_openmfc_gb_##Cls, nullptr, nullptr }
+#define RIBBON_CONCRETE_DESC(Cls, Size, Schema, BaseDesc) \
+    static CRuntimeClass* AFXAPI _openmfc_gb_##Cls() { return (BaseDesc); } \
+    static CObject* PASCAL _openmfc_create_##Cls() { return new Cls(); } \
+    CRuntimeClass class##Cls = { #Cls, (Size), (Schema), &_openmfc_create_##Cls, &_openmfc_gb_##Cls, nullptr, nullptr }
 RIBBON_ELEMENTS_DESC(CMFCBaseAccessibleObject, 160, 0xFFFF, &CCmdTarget::classCCmdTarget);
 RIBBON_ELEMENTS_DESC(CMFCRibbonBaseElement, 384, 0xFFFF, &classCMFCBaseAccessibleObject);
-RIBBON_ELEMENTS_DESC(CMFCRibbonButton, 624, 0xFFFF, &classCMFCRibbonBaseElement);
-RIBBON_ELEMENTS_DESC(CMFCRibbonApplicationButton, 1440, 0xFFFF, &classCMFCRibbonButton);
-RIBBON_ELEMENTS_DESC(CMFCRibbonButtonsGroup, 1648, 0xFFFF, &classCMFCRibbonBaseElement);
-RIBBON_ELEMENTS_DESC(CMFCRibbonCaptionButton, 632, 0xFFFF, &classCMFCRibbonButton);
-RIBBON_ELEMENTS_DESC(CMFCRibbonCheckBox, 624, 0xFFFF, &classCMFCRibbonButton);
-RIBBON_ELEMENTS_DESC(CMFCRibbonGallery, 1272, 0xFFFF, &classCMFCRibbonButton);
-RIBBON_ELEMENTS_DESC(CMFCRibbonColorButton, 1496, 0xFFFF, &classCMFCRibbonGallery);
+RIBBON_CONCRETE_DESC(CMFCRibbonButton, 624, 0xFFFF, &classCMFCRibbonBaseElement);
+RIBBON_CONCRETE_DESC(CMFCRibbonApplicationButton, 1440, 0xFFFF, &classCMFCRibbonButton);
+RIBBON_CONCRETE_DESC(CMFCRibbonButtonsGroup, 1648, 0xFFFF, &classCMFCRibbonBaseElement);
+RIBBON_CONCRETE_DESC(CMFCRibbonCaptionButton, 632, 0xFFFF, &classCMFCRibbonButton);
+RIBBON_CONCRETE_DESC(CMFCRibbonCheckBox, 624, 0xFFFF, &classCMFCRibbonButton);
+RIBBON_CONCRETE_DESC(CMFCRibbonGallery, 1272, 0xFFFF, &classCMFCRibbonButton);
+RIBBON_CONCRETE_DESC(CMFCRibbonColorButton, 1496, 0xFFFF, &classCMFCRibbonGallery);
 RIBBON_ELEMENTS_DESC(CMFCRibbonColorMenuButton, 640, 0xFFFF, &classCMFCRibbonButton);
-RIBBON_ELEMENTS_DESC(CMFCRibbonEdit, 688, 0xFFFF, &classCMFCRibbonButton);
+RIBBON_CONCRETE_DESC(CMFCRibbonEdit, 688, 0xFFFF, &classCMFCRibbonButton);
 static CRuntimeClass* AFXAPI _openmfc_gb_CMFCRibbonComboBox() { return &classCMFCRibbonEdit; }
-static CObject* AFXAPI CreateRibbonCombo() { return new CMFCRibbonComboBox(0, FALSE); }
+static CObject* AFXAPI CreateRibbonCombo() { auto* p=new CMFCRibbonComboBox(0,FALSE); p->m_nWidth=p->m_nWidthFloaty=0; return p; }
 CRuntimeClass classCMFCRibbonComboBox = {
     "CMFCRibbonComboBox", sizeof(CMFCRibbonComboBox), 0xFFFF, CreateRibbonCombo,
     &_openmfc_gb_CMFCRibbonComboBox, nullptr, nullptr
 };
-RIBBON_ELEMENTS_DESC(CMFCRibbonContextCaption, 640, 0xFFFF, &classCMFCRibbonButton);
+RIBBON_CONCRETE_DESC(CMFCRibbonContextCaption, 640, 0xFFFF, &classCMFCRibbonButton);
 RIBBON_ELEMENTS_DESC(CMFCRibbonDefaultPanelButton, 640, 0xFFFF, &classCMFCRibbonButton);
 static CRuntimeClass* AFXAPI _openmfc_gb_CMFCRibbonFontComboBox() { return &classCMFCRibbonComboBox; }
 static CObject* AFXAPI CreateRibbonFontCombo() { return new CMFCRibbonFontComboBox(); }
@@ -152,23 +156,26 @@ CRuntimeClass classCMFCRibbonFontComboBox = {
     "CMFCRibbonFontComboBox", sizeof(CMFCRibbonFontComboBox), 0xFFFF, CreateRibbonFontCombo,
     &_openmfc_gb_CMFCRibbonFontComboBox, nullptr, nullptr
 };
-RIBBON_ELEMENTS_DESC(CMFCRibbonGalleryIcon, 656, 0xFFFF, &classCMFCRibbonButton);
-RIBBON_ELEMENTS_DESC(CMFCRibbonLabel, 624, 0xFFFF, &classCMFCRibbonButton);
+RIBBON_CONCRETE_DESC(CMFCRibbonGalleryIcon, 656, 0xFFFF, &classCMFCRibbonButton);
+RIBBON_CONCRETE_DESC(CMFCRibbonLabel, 624, 0xFFFF, &classCMFCRibbonButton);
 RIBBON_ELEMENTS_DESC(CMFCRibbonLaunchButton, 632, 0xFFFF, &classCMFCRibbonButton);
-RIBBON_ELEMENTS_DESC(CMFCRibbonLinkCtrl, 632, 0xFFFF, &classCMFCRibbonButton);
+RIBBON_CONCRETE_DESC(CMFCRibbonLinkCtrl, 632, 0xFFFF, &classCMFCRibbonButton);
 RIBBON_ELEMENTS_DESC(CMFCRibbonMainPanelButton, 624, 0xFFFF, &classCMFCRibbonButton);
-RIBBON_ELEMENTS_DESC(CMFCRibbonProgressBar, 408, 0xFFFF, &classCMFCRibbonBaseElement);
+RIBBON_CONCRETE_DESC(CMFCRibbonProgressBar, 408, 0xFFFF, &classCMFCRibbonBaseElement);
 RIBBON_ELEMENTS_DESC(CMFCRibbonQuickAccessCustomizeButton, 672, 0xFFFF, &classCMFCRibbonButton);
-RIBBON_ELEMENTS_DESC(CMFCRibbonQuickAccessToolBar, 1744, 0xFFFF, &classCMFCRibbonButtonsGroup);
+RIBBON_CONCRETE_DESC(CMFCRibbonQuickAccessToolBar, 1744, 0xFFFF, &classCMFCRibbonButtonsGroup);
 RIBBON_ELEMENTS_DESC(CMFCRibbonRecentFilesList, 1648, 0xFFFF, &classCMFCRibbonButtonsGroup);
-RIBBON_ELEMENTS_DESC(CMFCRibbonSeparator, 392, 0xFFFF, &classCMFCRibbonBaseElement);
-RIBBON_ELEMENTS_DESC(CMFCRibbonSlider, 480, 0xFFFF, &classCMFCRibbonBaseElement);
+RIBBON_CONCRETE_DESC(CMFCRibbonSeparator, 392, 0xFFFF, &classCMFCRibbonBaseElement);
+RIBBON_CONCRETE_DESC(CMFCRibbonSlider, 480, 0xFFFF, &classCMFCRibbonBaseElement);
 RIBBON_ELEMENTS_DESC(CMFCRibbonStatusBarCustomizeButton, 624, 0xFFFF, &classCMFCRibbonButton);
-RIBBON_ELEMENTS_DESC(CMFCRibbonStatusBarPane, 1072, 0xFFFF, &classCMFCRibbonButton);
+RIBBON_CONCRETE_DESC(CMFCRibbonStatusBarPane, 1072, 0xFFFF, &classCMFCRibbonButton);
 RIBBON_ELEMENTS_DESC(CMFCRibbonTab, 400, 0xFFFF, &classCMFCRibbonBaseElement);
 RIBBON_ELEMENTS_DESC(CMFCRibbonTabsGroup, 1648, 0xFFFF, &classCMFCRibbonButtonsGroup);
-RIBBON_ELEMENTS_DESC(CMFCRibbonUndoButton, 1352, 0xFFFF, &classCMFCRibbonGallery);
-RIBBON_ELEMENTS_DESC(CRibbonUndoLabel, 624, 0xFFFF, &classCMFCRibbonButton);
+RIBBON_CONCRETE_DESC(CMFCRibbonUndoButton, 1352, 0xFFFF, &classCMFCRibbonGallery);
+extern "C" CObject* MS_ABI impl__CreateObject_CRibbonUndoLabel__SAPEAVCObject__XZ();
+static CRuntimeClass* AFXAPI _openmfc_gb_CRibbonUndoLabel() { return &classCMFCRibbonButton; }
+CRuntimeClass classCRibbonUndoLabel = { "CRibbonUndoLabel", 624, 0xFFFF,
+    &impl__CreateObject_CRibbonUndoLabel__SAPEAVCObject__XZ, &_openmfc_gb_CRibbonUndoLabel, nullptr, nullptr };
 #undef RIBBON_ELEMENTS_DESC
 
 #define RIBBON_ELEMENTS_GETTERS(Cls, GetThisSym, GetRtSym) \

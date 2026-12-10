@@ -2,14 +2,21 @@
 #include "detail/FrameVirtualCall.h"
 #include "MenuTearOffSupport.h"
 
-IMPLEMENT_DYNAMIC(CMFCVisualManager, CObject)
+extern "C" CObject* MS_ABI impl__CreateObject_CMFCVisualManager__SAPEAVCObject__XZ();
+CRuntimeClass* AFXAPI CMFCVisualManager::_GetBaseClass() { return CObject::GetThisClass(); }
+CRuntimeClass CMFCVisualManager::classCMFCVisualManager = {
+    "CMFCVisualManager",sizeof(CMFCVisualManager),0xffff,
+    &impl__CreateObject_CMFCVisualManager__SAPEAVCObject__XZ,
+    &CMFCVisualManager::_GetBaseClass,nullptr,nullptr
+};
 alignas(CFont) unsigned char g_menuFontStorage[sizeof(CFont)] = {};
-IMPLEMENT_DYNAMIC(CMFCVisualManagerOffice2003, CMFCVisualManager)
-IMPLEMENT_DYNAMIC(CMFCVisualManagerOffice2007, CMFCVisualManager)
-IMPLEMENT_DYNAMIC(CMFCVisualManagerOfficeXP, CMFCVisualManager)
-IMPLEMENT_DYNAMIC(CMFCVisualManagerVS2005, CMFCVisualManager)
-IMPLEMENT_DYNAMIC(CMFCVisualManagerWindows, CMFCVisualManager)
-IMPLEMENT_DYNAMIC(CMFCVisualManagerWindows7, CMFCVisualManager)
+IMPLEMENT_DYNCREATE(CMFCVisualManagerOffice2003, CMFCVisualManagerOfficeXP)
+IMPLEMENT_DYNCREATE(CMFCVisualManagerOffice2007, CMFCVisualManagerOffice2003)
+IMPLEMENT_DYNCREATE(CMFCVisualManagerOfficeXP, CMFCVisualManager)
+IMPLEMENT_DYNCREATE(CMFCVisualManagerVS2005, CMFCVisualManagerOffice2003)
+IMPLEMENT_DYNCREATE(CMFCVisualManagerWindows, CMFCVisualManagerOfficeXP)
+IMPLEMENT_DYNCREATE(CMFCVisualManagerWindows7, CMFCVisualManagerWindows)
+IMPLEMENT_DYNCREATE(CMFCVisualManagerVS2008, CMFCVisualManagerVS2005)
 IMPLEMENT_DYNAMIC(CMFCVisualManagerAero, CMFCVisualManager)
 IMPLEMENT_DYNAMIC(CBasePane, CWnd)
 IMPLEMENT_DYNAMIC(CPane, CBasePane)

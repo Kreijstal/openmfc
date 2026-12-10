@@ -277,7 +277,7 @@ struct StrNode {
 };
 static_assert(sizeof(CStringList::POSITION) == sizeof(void*), "POSITION is one pointer");
 inline StrNode* FirstNode(const CStringList* pList) {
-    CStringList::POSITION pos = openmfc::detail::FrameStringPosition(impl__FindIndex_CStringList__QEBAPEAU__POSITION____J_Z(pList, 0));
+    void* pos = impl__FindIndex_CStringList__QEBAPEAU__POSITION____J_Z(pList, 0);
     StrNode* p = nullptr;
     std::memcpy(&p, &pos, sizeof p);
     return p;

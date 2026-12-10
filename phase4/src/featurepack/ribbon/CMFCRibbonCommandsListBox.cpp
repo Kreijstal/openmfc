@@ -38,16 +38,10 @@ static_assert(offsetof(CMFCRibbonCommandsListBoxRetailPrefix, m_pSeparator) == 0
 // CMFCRibbonBaseElement declaration places m_nID immediately after its 8-byte
 // CObject vptr. This local view reads OpenMFC-created elements without relying
 // on a retail offset that may be outside their allocation.
-struct CMFCRibbonBaseElementOpenMfcPrefix {
-    void* m_vftable;
-    UINT m_nID;
-};
-static_assert(offsetof(CMFCRibbonBaseElementOpenMfcPrefix, m_nID) == sizeof(CObject),
-              "OpenMFC CMFCRibbonBaseElement::m_nID follows the CObject vptr");
 
 namespace {
 UINT RibbonCommandsListBoxElementId(const void* pElement) {
-    return reinterpret_cast<const CMFCRibbonBaseElementOpenMfcPrefix*>(pElement)->m_nID;
+    return reinterpret_cast<const CMFCRibbonBaseElement*>(pElement)->m_nID;
 }
 
 HWND RibbonCommandsListBoxHwnd(void* pThis) {

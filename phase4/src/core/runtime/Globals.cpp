@@ -336,6 +336,8 @@ extern "C" int MS_ABI impl__AfxIsValidAtom__YAHPEB_W_Z(const wchar_t* lpszAtomNa
     ATOM atom = ::GlobalFindAtomW(lpszAtomName);
     return (atom != 0) ? TRUE : FALSE;
 }
+extern "C" void MS_ABI impl__AfxLockGlobals__YAXH_Z(int);
+extern "C" void MS_ABI impl__AfxUnlockGlobals__YAXH_Z(int);
 // AfxRegisterClass - Register a window class with MFC-style defaults
 // Symbol: ?AfxRegisterClass@@YAHPEAUtagWNDCLASSW@@@Z
 // Ordinal: 2311
@@ -356,6 +358,21 @@ extern "C" int MS_ABI impl__AfxRegisterClass__YAHPEAUtagWNDCLASSW___Z(WNDCLASSW*
             return TRUE;  // Already registered, that's ok
         }
         return FALSE;
+    }
+
+    // Retail 0x28c41f..0x28c477 tracks newly registered DLL classes in
+    // the current module's newline-separated unregister list.
+    auto* module = ResolveCurrentModuleState();
+    if (module->m_bDLL) {
+        impl__AfxLockGlobals__YAXH_Z(1);
+        try {
+            module->m_strUnregisterList += lpWndClass->lpszClassName;
+            module->m_strUnregisterList += L'\n';
+        } catch (...) {
+            impl__AfxUnlockGlobals__YAXH_Z(1);
+            throw;
+        }
+        impl__AfxUnlockGlobals__YAXH_Z(1);
     }
 
     // Track the registered class

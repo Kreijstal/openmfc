@@ -6,6 +6,7 @@
 // Small factory exports backed by concrete runtime-class callbacks or complete classes.
 
 #include "openmfc/afxmfc.h"
+#include "detail/RibbonRetailVtables.h"
 
 #include <new>
 
@@ -106,4 +107,9 @@ extern "C" CObject* MS_ABI impl__CreateObject_CMFCRibbonStatusBarCustomizeButton
 { return CreateSized<CMFCRibbonButton, 624>(); }
 // Symbol: ?CreateObject@CRibbonUndoLabel@@SAPEAVCObject@@XZ
 extern "C" CObject* MS_ABI impl__CreateObject_CRibbonUndoLabel__SAPEAVCObject__XZ()
-{ return CreateSized<CMFCRibbonButton, 624>(); }
+{
+    auto* label=new CMFCRibbonButton();
+    OpenMfcInstallRetailVft_CRibbonUndoLabel(label);
+    label->m_szMargin=CSize(0,0); label->m_bIsOnPaletteTop=FALSE;
+    return label;
+}

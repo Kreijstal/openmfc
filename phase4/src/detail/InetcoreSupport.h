@@ -52,7 +52,8 @@ using namespace openmfc::detail::inetcore;
 // Map for looking up sessions by handle
 #include <unordered_map>
 namespace openmfc { namespace detail { namespace inetcore {
-extern std::unordered_map<HINTERNET, CInternetSession*> g_sessionMap;
+void RegisterInternetHandle(HINTERNET handle,CInternetSession* session);
+void UnregisterInternetHandle(HINTERNET handle);
 } } }
 
 
@@ -65,7 +66,7 @@ CString LocatorToString(const CGopherLocator* pLocator);
 } } }
 
 namespace openmfc { namespace detail { namespace inetcore {
-void FillLocator_Inetcore(CGopherLocator* pRet, const CString& locator);
+void FillLocator_Inetcore(CGopherLocator* pRet, const CString& locator, DWORD bufferLength = MAXDWORD);
 } } }
 
 namespace openmfc { namespace detail { namespace inetcore {
@@ -91,7 +92,7 @@ CString LocatorTypeFromApi(const CGopherLocator& refLocator);
 
 namespace openmfc { namespace detail { namespace inetcore {
 bool BuildGopherLocator(CString& out, const CString& host, INTERNET_PORT port,
-                       const CString& display, const CString& selector, DWORD gopherType);
+                       const CString& display, const CString& selector, DWORD gopherType, DWORD* bufferLength = nullptr);
 } } }
 
 namespace openmfc { namespace detail { namespace inetcore {
@@ -434,3 +435,7 @@ int openmfcFileTimeToCTimeStorage(const FILETIME& fileTime, void* pTime);
 
 
 
+
+#include "detail/RetailCoreVtables.h"
+extern "C" void* MS_ABI impl___2_YAPEAX_K_Z(size_t);
+extern "C" void MS_ABI impl__AfxThrowInternetException__YAX_KK_Z(DWORD_PTR,DWORD);

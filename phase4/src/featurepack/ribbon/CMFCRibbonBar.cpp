@@ -131,7 +131,7 @@ LRESULT CALLBACK RibbonWindowSubclass(HWND window, UINT message, WPARAM wp, LPAR
     } else if (message == WM_COMMAND && HIWORD(wp) == EN_CHANGE && lp) {
         const HWND edit = reinterpret_cast<HWND>(lp);
         VisitRibbonCombos(bar, [&](CMFCRibbonComboBox& combo, bool) {
-            if (combo.m_editWindow && combo.m_editWindow->GetSafeHwnd() == edit) combo.SyncEditText();
+            if (combo.m_pWndEdit && combo.m_pWndEdit->GetSafeHwnd() == edit) combo.SyncEditText();
         });
     } else if (message == WM_LBUTTONDOWN) {
         const CPoint point(static_cast<short>(LOWORD(lp)), static_cast<short>(HIWORD(lp)));
@@ -594,10 +594,8 @@ extern "C" CMFCRibbonBaseElement* MS_ABI impl__HitTest_CMFCRibbonBar__UEAAPEAVCM
     if (recalcLayout) LayoutRibbonCombos(*pThis);
     return HitRibbonCombo(*pThis, point);
 }
-// CMFCRibbonBar::GetDroppedDown() -- retail queries the main-button group,
-// the QAT group, the tab group and the active category's panel group for a
-// dropped-down element. None of those groups is modeled.
-// TODO(clean-room): partially transcribed -- ribbon groups are not modeled.
+
+// Retail mfc140u RVA 0xe1040.
 // Symbol: ?GetDroppedDown@CMFCRibbonBar@@UEAAPEAVCMFCRibbonBaseElement@@XZ
 extern "C" CMFCRibbonBaseElement* MS_ABI impl__GetDroppedDown_CMFCRibbonBar__UEAAPEAVCMFCRibbonBaseElement__XZ(
     CMFCRibbonBar* pThis)
@@ -605,7 +603,7 @@ extern "C" CMFCRibbonBaseElement* MS_ABI impl__GetDroppedDown_CMFCRibbonBar__UEA
     if (!pThis) return nullptr;
     CMFCRibbonComboBox* dropped = nullptr;
     VisitRibbonCombos(*pThis, [&](CMFCRibbonComboBox& combo, bool) {
-        if (combo.m_openList) dropped = &combo;
+        if (combo.m_pPopupMenu) dropped = &combo;
     });
     return dropped;
 }

@@ -1,3 +1,4 @@
+#include "detail/RibbonRetailVtables.h"
 // CMFCRibbonTab — OpenMFC implementation.
 // Sources: mfccore.cpp
 
@@ -11,7 +12,7 @@ extern "C" void MS_ABI impl__CopyFrom_CMFCRibbonBaseElement__UEAAXAEBV1__Z(
 
 #include <cstring>
 
-CMFCRibbonTab::CMFCRibbonTab() { memset(_pad, 0, sizeof(_pad)); }
+CMFCRibbonTab::CMFCRibbonTab() { OpenMfcInstallRetailVft_CMFCRibbonTab(this); }
 CMFCRibbonTab::~CMFCRibbonTab() {}
 
 // Retail mfc140u RVA 0xeca40 checks the output pointer, then writes VT_I4 / 0.
@@ -26,18 +27,21 @@ extern "C" long MS_ABI impl__accHitTest_CMFCRibbonTab__UEAAJJJPEAUtagVARIANT___Z
     return S_OK;
 }
 
-// Retail RVA 0xecae0 (mfc140u) validates the four out pointers, requires
-// CHILDID_SELF and m_pParent->m_pParentRibbonBar->m_hWnd, then maps m_rect
-// with ClientToScreen.
-// STUB: OpenMFC categories are clean-room objects without the retail
-// m_pParentRibbonBar (+0x760) / m_strName (+0xd0) / m_bIsActive (+0xa4) block and never
-// own a CMFCRibbonTab, so the tab's m_pParent (+0xe0) chain cannot be followed.
+// Retail mfc140u RVA 0xecae0.
 // Symbol: ?accLocation@CMFCRibbonTab@@UEAAJPEAJ000UtagVARIANT@@@Z
 extern "C" long MS_ABI impl__accLocation_CMFCRibbonTab__UEAAJPEAJ000UtagVARIANT___Z(
-    CMFCRibbonTab* /*pThis*/, long* /*pxLeft*/, long* /*pyTop*/, long* /*pcxWidth*/,
-    long* /*pcyHeight*/, VARIANT /*varChild*/)
+    CMFCRibbonTab* pThis, long* pxLeft, long* pyTop, long* pcxWidth,
+    long* pcyHeight, VARIANT varChild)
 {
-    return 0;
+    if(!pxLeft || !pyTop || !pcxWidth || !pcyHeight) return E_INVALIDARG;
+    auto* bar=pThis->m_pParent ? pThis->m_pParent->GetParentRibbonBar() : nullptr;
+    if(!bar || !bar->m_hWnd) return S_FALSE;
+    if(varChild.vt==VT_I4 && varChild.lVal==CHILDID_SELF) {
+        CRect rect=pThis->m_rect;
+        ::MapWindowPoints(bar->m_hWnd,nullptr,reinterpret_cast<POINT*>(&rect),2);
+        *pxLeft=rect.left; *pyTop=rect.top; *pcxWidth=rect.Width(); *pcyHeight=rect.Height();
+    }
+    return S_OK;
 }
 
 // Retail RVA 0xecc40 (mfc140u) validates VT_I4, then walks the bar's tabs
@@ -206,16 +210,15 @@ extern "C" void MS_ABI impl__OnLButtonDown_CMFCRibbonTab__UEAAXVCPoint___Z(
 {
 }
 
-// Retail RVA 0xec800 (mfc140u): unless m_rect is empty, RedrawWindow on
-// m_pParent->m_pParentRibbonBar->m_hWnd with m_rect inflated by (10, 10) and
-// RDW_INVALIDATE | RDW_ERASE | RDW_FRAME.
-// STUB: OpenMFC categories are clean-room objects without the retail
-// m_pParentRibbonBar (+0x760) / m_strName (+0xd0) / m_bIsActive (+0xa4) block and never
-// own a CMFCRibbonTab, so the tab's m_pParent (+0xe0) chain cannot be followed.
+// Retail mfc140u RVA 0xec800.
 // Symbol: ?Redraw@CMFCRibbonTab@@UEAAXXZ
 extern "C" void MS_ABI impl__Redraw_CMFCRibbonTab__UEAAXXZ(
-    CMFCRibbonTab* /*pThis*/)
+    CMFCRibbonTab* pThis)
 {
+    if(pThis->m_rect.IsRectEmpty()) return;
+    auto* bar=pThis->m_pParent->GetParentRibbonBar();
+    CRect rect=pThis->m_rect; rect.InflateRect(10,10);
+    ::RedrawWindow(bar->m_hWnd,reinterpret_cast<const RECT*>(&rect),nullptr,0x105);
 }
 
 // Retail RVA 0xec690 (mfc140u): FALSE unless m_pParent->m_pParentRibbonBar->

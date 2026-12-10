@@ -139,7 +139,7 @@ extern "C" void* MS_ABI impl___0CStringList__QEAA__J_Z(CStringList* pThis, long 
 extern "C" void MS_ABI impl___1CStringList__UEAA_XZ(CStringList* pThis);
 extern "C" void* MS_ABI impl__AddTail_CStringList__QEAAPEAU__POSITION__AEBV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL___Z(
     CStringList* pThis, const CString& value);
-extern "C" void MS_ABI impl__RemoveHead_CStringList__QEAA_AV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL__XZ(
+extern "C" void* MS_ABI impl__RemoveHead_CStringList__QEAA_AV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL__XZ(
     CStringList* pThis, void* ret);
 extern "C" void* MS_ABI impl__FindIndex_CStringList__QEBAPEAU__POSITION____J_Z(const CStringList* pThis, long long nIndex);
 //   core/runtime/CObject.cpp : ?GetRuntimeClass@CObject@@UEBAPEAUCRuntimeClass@@XZ
@@ -733,7 +733,7 @@ extern "C" void* MS_ABI impl___0CDataRecoveryHandler__QEAA_KH_Z(void* pThis, DWO
 extern "C" void MS_ABI impl___1CDataRecoveryHandler__UEAA_XZ(void* pThis) {
     S_DRH* s = Self(pThis);
     s->vfptr = const_cast<void**>(g_DRH_Vtbl);
-    while (openmfc::detail::FrameStringPosition(impl__FindIndex_CStringList__QEBAPEAU__POSITION____J_Z(List(s), 0)) != CStringList::POSITION(nullptr)) {
+    while (impl__FindIndex_CStringList__QEBAPEAU__POSITION____J_Z(List(s), 0) != nullptr) {
         RetStr strFile;
         impl__RemoveHead_CStringList__QEAA_AV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL__XZ(List(s), strFile.slot());
         ::DeleteFileW(strFile.get());
