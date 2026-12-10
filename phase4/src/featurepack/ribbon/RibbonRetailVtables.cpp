@@ -104,7 +104,7 @@ extern "C" void impl__get_accValue_CMFCBaseAccessibleObject__UEAAJUtagVARIANT__P
 extern "C" void impl__put_accName_CMFCBaseAccessibleObject__UEAAJUtagVARIANT__PEA_W_Z();
 extern "C" void impl__put_accValue_CMFCBaseAccessibleObject__UEAAJUtagVARIANT__PEA_W_Z();
 extern "C" void MS_ABI impl___1CMFCRibbonApplicationButton__UEAA_XZ(void*);
-static void* MS_ABI CMFCRibbonApplicationButton_DeletingDtor(void* p, unsigned int flags) { impl___1CMFCRibbonApplicationButton__UEAA_XZ(p); if (flags & 1) ::operator delete(p); return p; }
+static void* MS_ABI CMFCRibbonApplicationButton_DeletingDtor(void* p, unsigned int flags) { impl___1CMFCRibbonApplicationButton__UEAA_XZ(p); if ((flags & 5) == 1) ::operator delete(p); return p; }
 extern void* const g_retailVft_CMFCRibbonApplicationButton[162] = {
     (void*)&impl__GetRuntimeClass_CMFCRibbonApplicationButton__UEBAPEAUCRuntimeClass__XZ,   // 0 +0x0 0xd8940
     (void*)&CMFCRibbonApplicationButton_DeletingDtor,   // 1 +0x8 CMFCRibbonApplicationButton::~CMFCRibbonApplicationButton() [vector deleting]
@@ -361,7 +361,7 @@ extern "C" void impl__get_accValue_CMFCBaseAccessibleObject__UEAAJUtagVARIANT__P
 extern "C" void impl__put_accName_CMFCBaseAccessibleObject__UEAAJUtagVARIANT__PEA_W_Z();
 extern "C" void impl__put_accValue_CMFCBaseAccessibleObject__UEAAJUtagVARIANT__PEA_W_Z();
 extern "C" void MS_ABI impl___1CMFCRibbonBaseElement__UEAA_XZ(void*);
-static void* MS_ABI CMFCRibbonBaseElement_DeletingDtor(void* p, unsigned int flags) { impl___1CMFCRibbonBaseElement__UEAA_XZ(p); if (flags & 1) ::operator delete(p); return p; }
+static void* MS_ABI CMFCRibbonBaseElement_DeletingDtor(void* p, unsigned int flags) { impl___1CMFCRibbonBaseElement__UEAA_XZ(p); if ((flags & 5) == 1) ::operator delete(p); return p; }
 extern void* const g_retailVft_CMFCRibbonBaseElement[149] = {
     (void*)&impl__GetRuntimeClass_CMFCRibbonBaseElement__UEBAPEAUCRuntimeClass__XZ,   // 0 +0x0 0xf690
     (void*)&CMFCRibbonBaseElement_DeletingDtor,   // 1 +0x8 CMFCRibbonBaseElement::~CMFCRibbonBaseElement() [vector deleting]
@@ -621,7 +621,7 @@ extern "C" void impl__get_accValue_CMFCBaseAccessibleObject__UEAAJUtagVARIANT__P
 extern "C" void impl__put_accName_CMFCBaseAccessibleObject__UEAAJUtagVARIANT__PEA_W_Z();
 extern "C" void impl__put_accValue_CMFCBaseAccessibleObject__UEAAJUtagVARIANT__PEA_W_Z();
 extern "C" void MS_ABI impl___1CMFCRibbonButton__UEAA_XZ(void*);
-static void* MS_ABI CMFCRibbonButton_DeletingDtor(void* p, unsigned int flags) { impl___1CMFCRibbonButton__UEAA_XZ(p); if (flags & 1) ::operator delete(p); return p; }
+static void* MS_ABI CMFCRibbonButton_DeletingDtor(void* p, unsigned int flags) { impl___1CMFCRibbonButton__UEAA_XZ(p); if ((flags & 5) == 1) ::operator delete(p); return p; }
 extern void* const g_retailVft_CMFCRibbonButton[162] = {
     (void*)&impl__GetRuntimeClass_CMFCRibbonButton__UEBAPEAUCRuntimeClass__XZ,   // 0 +0x0 0xd7c10
     (void*)&CMFCRibbonButton_DeletingDtor,   // 1 +0x8 CMFCRibbonButton::~CMFCRibbonButton() [vector deleting]
@@ -887,7 +887,7 @@ extern "C" void impl__get_accValue_CMFCBaseAccessibleObject__UEAAJUtagVARIANT__P
 extern "C" void impl__put_accName_CMFCBaseAccessibleObject__UEAAJUtagVARIANT__PEA_W_Z();
 extern "C" void impl__put_accValue_CMFCBaseAccessibleObject__UEAAJUtagVARIANT__PEA_W_Z();
 extern "C" void MS_ABI impl___1CMFCRibbonButtonsGroup__UEAA_XZ(void*);
-static void* MS_ABI CMFCRibbonButtonsGroup_DeletingDtor(void* p, unsigned int flags) { impl___1CMFCRibbonButtonsGroup__UEAA_XZ(p); if (flags & 1) ::operator delete(p); return p; }
+static void* MS_ABI CMFCRibbonButtonsGroup_DeletingDtor(void* p, unsigned int flags) { impl___1CMFCRibbonButtonsGroup__UEAA_XZ(p); if ((flags & 5) == 1) ::operator delete(p); return p; }
 extern void* const g_retailVft_CMFCRibbonButtonsGroup[151] = {
     (void*)&impl__GetRuntimeClass_CMFCRibbonButtonsGroup__UEBAPEAUCRuntimeClass__XZ,   // 0 +0x0 0xe9f20
     (void*)&CMFCRibbonButtonsGroup_DeletingDtor,   // 1 +0x8 CMFCRibbonButtonsGroup::~CMFCRibbonButtonsGroup() [vector deleting]
@@ -1147,7 +1147,7 @@ extern "C" void impl__get_accValue_CMFCBaseAccessibleObject__UEAAJUtagVARIANT__P
 extern "C" void impl__put_accName_CMFCBaseAccessibleObject__UEAAJUtagVARIANT__PEA_W_Z();
 extern "C" void impl__put_accValue_CMFCBaseAccessibleObject__UEAAJUtagVARIANT__PEA_W_Z();
 extern "C" void MS_ABI impl___1CMFCRibbonCaptionButton__UEAA_XZ(void*);
-static void* MS_ABI CMFCRibbonCaptionButton_DeletingDtor(void* p, unsigned int flags) { impl___1CMFCRibbonCaptionButton__UEAA_XZ(p); if (flags & 1) ::operator delete(p); return p; }
+static void* MS_ABI CMFCRibbonCaptionButton_DeletingDtor(void* p, unsigned int flags) { impl___1CMFCRibbonCaptionButton__UEAA_XZ(p); if ((flags & 5) == 1) ::operator delete(p); return p; }
 extern void* const g_retailVft_CMFCRibbonCaptionButton[162] = {
     (void*)&impl__GetRuntimeClass_CMFCRibbonCaptionButton__UEBAPEAUCRuntimeClass__XZ,   // 0 +0x0 0xd7c20
     (void*)&CMFCRibbonCaptionButton_DeletingDtor,   // 1 +0x8 CMFCRibbonCaptionButton::~CMFCRibbonCaptionButton() [vector deleting]
@@ -1418,7 +1418,7 @@ extern "C" void impl__get_accValue_CMFCBaseAccessibleObject__UEAAJUtagVARIANT__P
 extern "C" void impl__put_accName_CMFCBaseAccessibleObject__UEAAJUtagVARIANT__PEA_W_Z();
 extern "C" void impl__put_accValue_CMFCBaseAccessibleObject__UEAAJUtagVARIANT__PEA_W_Z();
 extern "C" void MS_ABI impl___1CMFCRibbonCheckBox__UEAA_XZ(void*);
-static void* MS_ABI CMFCRibbonCheckBox_DeletingDtor(void* p, unsigned int flags) { impl___1CMFCRibbonCheckBox__UEAA_XZ(p); if (flags & 1) ::operator delete(p); return p; }
+static void* MS_ABI CMFCRibbonCheckBox_DeletingDtor(void* p, unsigned int flags) { impl___1CMFCRibbonCheckBox__UEAA_XZ(p); if ((flags & 5) == 1) ::operator delete(p); return p; }
 extern void* const g_retailVft_CMFCRibbonCheckBox[162] = {
     (void*)&impl__GetRuntimeClass_CMFCRibbonCheckBox__UEBAPEAUCRuntimeClass__XZ,   // 0 +0x0 0xf0ad0
     (void*)&CMFCRibbonCheckBox_DeletingDtor,   // 1 +0x8 CMFCRibbonCheckBox::~CMFCRibbonCheckBox() [vector deleting]
@@ -1702,7 +1702,7 @@ extern "C" void impl__get_accValue_CMFCBaseAccessibleObject__UEAAJUtagVARIANT__P
 extern "C" void impl__put_accName_CMFCBaseAccessibleObject__UEAAJUtagVARIANT__PEA_W_Z();
 extern "C" void impl__put_accValue_CMFCBaseAccessibleObject__UEAAJUtagVARIANT__PEA_W_Z();
 extern "C" void MS_ABI impl___1CMFCRibbonColorButton__UEAA_XZ(void*);
-static void* MS_ABI CMFCRibbonColorButton_DeletingDtor(void* p, unsigned int flags) { impl___1CMFCRibbonColorButton__UEAA_XZ(p); if (flags & 1) ::operator delete(p); return p; }
+static void* MS_ABI CMFCRibbonColorButton_DeletingDtor(void* p, unsigned int flags) { impl___1CMFCRibbonColorButton__UEAA_XZ(p); if ((flags & 5) == 1) ::operator delete(p); return p; }
 extern void* const g_retailVft_CMFCRibbonColorButton[173] = {
     (void*)&impl__GetRuntimeClass_CMFCRibbonColorButton__UEBAPEAUCRuntimeClass__XZ,   // 0 +0x0 0xf3c20
     (void*)&CMFCRibbonColorButton_DeletingDtor,   // 1 +0x8 CMFCRibbonColorButton::~CMFCRibbonColorButton() [vector deleting]
@@ -2001,7 +2001,7 @@ extern "C" void impl__get_accValue_CMFCBaseAccessibleObject__UEAAJUtagVARIANT__P
 extern "C" void impl__put_accName_CMFCBaseAccessibleObject__UEAAJUtagVARIANT__PEA_W_Z();
 extern "C" void impl__put_accValue_CMFCBaseAccessibleObject__UEAAJUtagVARIANT__PEA_W_Z();
 extern "C" void MS_ABI impl___1CMFCRibbonComboBox__UEAA_XZ(void*);
-static void* MS_ABI CMFCRibbonComboBox_DeletingDtor(void* p, unsigned int flags) { impl___1CMFCRibbonComboBox__UEAA_XZ(p); if (flags & 1) ::operator delete(p); return p; }
+static void* MS_ABI CMFCRibbonComboBox_DeletingDtor(void* p, unsigned int flags) { impl___1CMFCRibbonComboBox__UEAA_XZ(p); if ((flags & 5) == 1) ::operator delete(p); return p; }
 extern void* const g_retailVft_CMFCRibbonComboBox[174] = {
     (void*)&impl__GetRuntimeClass_CMFCRibbonComboBox__UEBAPEAUCRuntimeClass__XZ,   // 0 +0x0 0xf5920
     (void*)&CMFCRibbonComboBox_DeletingDtor,   // 1 +0x8 CMFCRibbonComboBox::~CMFCRibbonComboBox() [vector deleting]
@@ -2287,7 +2287,7 @@ extern "C" void impl__get_accValue_CMFCBaseAccessibleObject__UEAAJUtagVARIANT__P
 extern "C" void impl__put_accName_CMFCBaseAccessibleObject__UEAAJUtagVARIANT__PEA_W_Z();
 extern "C" void impl__put_accValue_CMFCBaseAccessibleObject__UEAAJUtagVARIANT__PEA_W_Z();
 extern "C" void MS_ABI impl___1CMFCRibbonContextCaption__UEAA_XZ(void*);
-static void* MS_ABI CMFCRibbonContextCaption_DeletingDtor(void* p, unsigned int flags) { impl___1CMFCRibbonContextCaption__UEAA_XZ(p); if (flags & 1) ::operator delete(p); return p; }
+static void* MS_ABI CMFCRibbonContextCaption_DeletingDtor(void* p, unsigned int flags) { impl___1CMFCRibbonContextCaption__UEAA_XZ(p); if ((flags & 5) == 1) ::operator delete(p); return p; }
 extern void* const g_retailVft_CMFCRibbonContextCaption[162] = {
     (void*)&impl__GetRuntimeClass_CMFCRibbonContextCaption__UEBAPEAUCRuntimeClass__XZ,   // 0 +0x0 0xd7e20
     (void*)&CMFCRibbonContextCaption_DeletingDtor,   // 1 +0x8 CMFCRibbonContextCaption::~CMFCRibbonContextCaption() [vector deleting]
@@ -2569,7 +2569,7 @@ extern "C" void impl__get_accValue_CMFCBaseAccessibleObject__UEAAJUtagVARIANT__P
 extern "C" void impl__put_accName_CMFCBaseAccessibleObject__UEAAJUtagVARIANT__PEA_W_Z();
 extern "C" void impl__put_accValue_CMFCBaseAccessibleObject__UEAAJUtagVARIANT__PEA_W_Z();
 extern "C" void MS_ABI impl___1CMFCRibbonEdit__UEAA_XZ(void*);
-static void* MS_ABI CMFCRibbonEdit_DeletingDtor(void* p, unsigned int flags) { impl___1CMFCRibbonEdit__UEAA_XZ(p); if (flags & 1) ::operator delete(p); return p; }
+static void* MS_ABI CMFCRibbonEdit_DeletingDtor(void* p, unsigned int flags) { impl___1CMFCRibbonEdit__UEAA_XZ(p); if ((flags & 5) == 1) ::operator delete(p); return p; }
 extern void* const g_retailVft_CMFCRibbonEdit[169] = {
     (void*)&impl__GetRuntimeClass_CMFCRibbonEdit__UEBAPEAUCRuntimeClass__XZ,   // 0 +0x0 0xf5910
     (void*)&CMFCRibbonEdit_DeletingDtor,   // 1 +0x8 CMFCRibbonEdit::~CMFCRibbonEdit() [vector deleting]
@@ -2864,7 +2864,7 @@ extern "C" void impl__get_accValue_CMFCBaseAccessibleObject__UEAAJUtagVARIANT__P
 extern "C" void impl__put_accName_CMFCBaseAccessibleObject__UEAAJUtagVARIANT__PEA_W_Z();
 extern "C" void impl__put_accValue_CMFCBaseAccessibleObject__UEAAJUtagVARIANT__PEA_W_Z();
 extern "C" void MS_ABI impl___1CMFCRibbonFontComboBox__UEAA_XZ(void*);
-static void* MS_ABI CMFCRibbonFontComboBox_DeletingDtor(void* p, unsigned int flags) { impl___1CMFCRibbonFontComboBox__UEAA_XZ(p); if (flags & 1) ::operator delete(p); return p; }
+static void* MS_ABI CMFCRibbonFontComboBox_DeletingDtor(void* p, unsigned int flags) { impl___1CMFCRibbonFontComboBox__UEAA_XZ(p); if ((flags & 5) == 1) ::operator delete(p); return p; }
 extern void* const g_retailVft_CMFCRibbonFontComboBox[174] = {
     (void*)&impl__GetRuntimeClass_CMFCRibbonFontComboBox__UEBAPEAUCRuntimeClass__XZ,   // 0 +0x0 0xf6c30
     (void*)&CMFCRibbonFontComboBox_DeletingDtor,   // 1 +0x8 CMFCRibbonFontComboBox::~CMFCRibbonFontComboBox() [vector deleting]
@@ -3158,7 +3158,7 @@ extern "C" void impl__get_accValue_CMFCBaseAccessibleObject__UEAAJUtagVARIANT__P
 extern "C" void impl__put_accName_CMFCBaseAccessibleObject__UEAAJUtagVARIANT__PEA_W_Z();
 extern "C" void impl__put_accValue_CMFCBaseAccessibleObject__UEAAJUtagVARIANT__PEA_W_Z();
 extern "C" void MS_ABI impl___1CMFCRibbonGallery__UEAA_XZ(void*);
-static void* MS_ABI CMFCRibbonGallery_DeletingDtor(void* p, unsigned int flags) { impl___1CMFCRibbonGallery__UEAA_XZ(p); if (flags & 1) ::operator delete(p); return p; }
+static void* MS_ABI CMFCRibbonGallery_DeletingDtor(void* p, unsigned int flags) { impl___1CMFCRibbonGallery__UEAA_XZ(p); if ((flags & 5) == 1) ::operator delete(p); return p; }
 extern void* const g_retailVft_CMFCRibbonGallery[172] = {
     (void*)&impl__GetRuntimeClass_CMFCRibbonGallery__UEBAPEAUCRuntimeClass__XZ,   // 0 +0x0 0xf3c10
     (void*)&CMFCRibbonGallery_DeletingDtor,   // 1 +0x8 CMFCRibbonGallery::~CMFCRibbonGallery() [vector deleting]
@@ -3444,7 +3444,7 @@ extern "C" void impl__get_accValue_CMFCBaseAccessibleObject__UEAAJUtagVARIANT__P
 extern "C" void impl__put_accName_CMFCBaseAccessibleObject__UEAAJUtagVARIANT__PEA_W_Z();
 extern "C" void impl__put_accValue_CMFCBaseAccessibleObject__UEAAJUtagVARIANT__PEA_W_Z();
 extern "C" void MS_ABI impl___1CMFCRibbonGalleryIcon__UEAA_XZ(void*);
-static void* MS_ABI CMFCRibbonGalleryIcon_DeletingDtor(void* p, unsigned int flags) { impl___1CMFCRibbonGalleryIcon__UEAA_XZ(p); if (flags & 1) ::operator delete(p); return p; }
+static void* MS_ABI CMFCRibbonGalleryIcon_DeletingDtor(void* p, unsigned int flags) { impl___1CMFCRibbonGalleryIcon__UEAA_XZ(p); if ((flags & 5) == 1) ::operator delete(p); return p; }
 extern void* const g_retailVft_CMFCRibbonGalleryIcon[162] = {
     (void*)&impl__GetRuntimeClass_CMFCRibbonGalleryIcon__UEBAPEAUCRuntimeClass__XZ,   // 0 +0x0 0x111710
     (void*)&CMFCRibbonGalleryIcon_DeletingDtor,   // 1 +0x8 CMFCRibbonGalleryIcon::~CMFCRibbonGalleryIcon() [vector deleting]
@@ -3713,7 +3713,7 @@ extern "C" void impl__get_accValue_CMFCBaseAccessibleObject__UEAAJUtagVARIANT__P
 extern "C" void impl__put_accName_CMFCBaseAccessibleObject__UEAAJUtagVARIANT__PEA_W_Z();
 extern "C" void impl__put_accValue_CMFCBaseAccessibleObject__UEAAJUtagVARIANT__PEA_W_Z();
 extern "C" void MS_ABI impl___1CMFCRibbonLabel__UEAA_XZ(void*);
-static void* MS_ABI CMFCRibbonLabel_DeletingDtor(void* p, unsigned int flags) { impl___1CMFCRibbonLabel__UEAA_XZ(p); if (flags & 1) ::operator delete(p); return p; }
+static void* MS_ABI CMFCRibbonLabel_DeletingDtor(void* p, unsigned int flags) { impl___1CMFCRibbonLabel__UEAA_XZ(p); if ((flags & 5) == 1) ::operator delete(p); return p; }
 extern void* const g_retailVft_CMFCRibbonLabel[162] = {
     (void*)&impl__GetRuntimeClass_CMFCRibbonLabel__UEBAPEAUCRuntimeClass__XZ,   // 0 +0x0 0x10e630
     (void*)&CMFCRibbonLabel_DeletingDtor,   // 1 +0x8 CMFCRibbonLabel::~CMFCRibbonLabel() [vector deleting]
@@ -3987,7 +3987,7 @@ extern "C" void impl__get_accValue_CMFCBaseAccessibleObject__UEAAJUtagVARIANT__P
 extern "C" void impl__put_accName_CMFCBaseAccessibleObject__UEAAJUtagVARIANT__PEA_W_Z();
 extern "C" void impl__put_accValue_CMFCBaseAccessibleObject__UEAAJUtagVARIANT__PEA_W_Z();
 extern "C" void MS_ABI impl___1CMFCRibbonLinkCtrl__UEAA_XZ(void*);
-static void* MS_ABI CMFCRibbonLinkCtrl_DeletingDtor(void* p, unsigned int flags) { impl___1CMFCRibbonLinkCtrl__UEAA_XZ(p); if (flags & 1) ::operator delete(p); return p; }
+static void* MS_ABI CMFCRibbonLinkCtrl_DeletingDtor(void* p, unsigned int flags) { impl___1CMFCRibbonLinkCtrl__UEAA_XZ(p); if ((flags & 5) == 1) ::operator delete(p); return p; }
 extern void* const g_retailVft_CMFCRibbonLinkCtrl[163] = {
     (void*)&impl__GetRuntimeClass_CMFCRibbonLinkCtrl__UEBAPEAUCRuntimeClass__XZ,   // 0 +0x0 0x10ec20
     (void*)&CMFCRibbonLinkCtrl_DeletingDtor,   // 1 +0x8 CMFCRibbonLinkCtrl::~CMFCRibbonLinkCtrl() [vector deleting]
@@ -4247,7 +4247,7 @@ extern "C" void impl__get_accValue_CMFCBaseAccessibleObject__UEAAJUtagVARIANT__P
 extern "C" void impl__put_accName_CMFCBaseAccessibleObject__UEAAJUtagVARIANT__PEA_W_Z();
 extern "C" void impl__put_accValue_CMFCBaseAccessibleObject__UEAAJUtagVARIANT__PEA_W_Z();
 extern "C" void MS_ABI impl___1CMFCRibbonProgressBar__UEAA_XZ(void*);
-static void* MS_ABI CMFCRibbonProgressBar_DeletingDtor(void* p, unsigned int flags) { impl___1CMFCRibbonProgressBar__UEAA_XZ(p); if (flags & 1) ::operator delete(p); return p; }
+static void* MS_ABI CMFCRibbonProgressBar_DeletingDtor(void* p, unsigned int flags) { impl___1CMFCRibbonProgressBar__UEAA_XZ(p); if ((flags & 5) == 1) ::operator delete(p); return p; }
 extern void* const g_retailVft_CMFCRibbonProgressBar[149] = {
     (void*)&impl__GetRuntimeClass_CMFCRibbonProgressBar__UEBAPEAUCRuntimeClass__XZ,   // 0 +0x0 0x121650
     (void*)&CMFCRibbonProgressBar_DeletingDtor,   // 1 +0x8 CMFCRibbonProgressBar::~CMFCRibbonProgressBar() [vector deleting]
@@ -4500,7 +4500,7 @@ extern "C" void impl__get_accValue_CMFCBaseAccessibleObject__UEAAJUtagVARIANT__P
 extern "C" void impl__put_accName_CMFCBaseAccessibleObject__UEAAJUtagVARIANT__PEA_W_Z();
 extern "C" void impl__put_accValue_CMFCBaseAccessibleObject__UEAAJUtagVARIANT__PEA_W_Z();
 extern "C" void MS_ABI impl___1CMFCRibbonQuickAccessToolBar__UEAA_XZ(void*);
-static void* MS_ABI CMFCRibbonQuickAccessToolBar_DeletingDtor(void* p, unsigned int flags) { impl___1CMFCRibbonQuickAccessToolBar__UEAA_XZ(p); if (flags & 1) ::operator delete(p); return p; }
+static void* MS_ABI CMFCRibbonQuickAccessToolBar_DeletingDtor(void* p, unsigned int flags) { impl___1CMFCRibbonQuickAccessToolBar__UEAA_XZ(p); if ((flags & 5) == 1) ::operator delete(p); return p; }
 extern void* const g_retailVft_CMFCRibbonQuickAccessToolBar[151] = {
     (void*)&impl__GetRuntimeClass_CMFCRibbonQuickAccessToolBar__UEBAPEAUCRuntimeClass__XZ,   // 0 +0x0 0x1226e0
     (void*)&CMFCRibbonQuickAccessToolBar_DeletingDtor,   // 1 +0x8 CMFCRibbonQuickAccessToolBar::~CMFCRibbonQuickAccessToolBar() [vector deleting]
@@ -4748,7 +4748,7 @@ extern "C" void impl__get_accValue_CMFCBaseAccessibleObject__UEAAJUtagVARIANT__P
 extern "C" void impl__put_accName_CMFCBaseAccessibleObject__UEAAJUtagVARIANT__PEA_W_Z();
 extern "C" void impl__put_accValue_CMFCBaseAccessibleObject__UEAAJUtagVARIANT__PEA_W_Z();
 extern "C" void MS_ABI impl___1CMFCRibbonSeparator__UEAA_XZ(void*);
-static void* MS_ABI CMFCRibbonSeparator_DeletingDtor(void* p, unsigned int flags) { impl___1CMFCRibbonSeparator__UEAA_XZ(p); if (flags & 1) ::operator delete(p); return p; }
+static void* MS_ABI CMFCRibbonSeparator_DeletingDtor(void* p, unsigned int flags) { impl___1CMFCRibbonSeparator__UEAA_XZ(p); if ((flags & 5) == 1) ::operator delete(p); return p; }
 extern void* const g_retailVft_CMFCRibbonSeparator[149] = {
     (void*)&impl__GetRuntimeClass_CMFCRibbonSeparator__UEBAPEAUCRuntimeClass__XZ,   // 0 +0x0 0xf6a0
     (void*)&CMFCRibbonSeparator_DeletingDtor,   // 1 +0x8 CMFCRibbonSeparator::~CMFCRibbonSeparator() [vector deleting]
@@ -4998,7 +4998,7 @@ extern "C" void impl__get_accValue_CMFCBaseAccessibleObject__UEAAJUtagVARIANT__P
 extern "C" void impl__put_accName_CMFCBaseAccessibleObject__UEAAJUtagVARIANT__PEA_W_Z();
 extern "C" void impl__put_accValue_CMFCBaseAccessibleObject__UEAAJUtagVARIANT__PEA_W_Z();
 extern "C" void MS_ABI impl___1CMFCRibbonSlider__UEAA_XZ(void*);
-static void* MS_ABI CMFCRibbonSlider_DeletingDtor(void* p, unsigned int flags) { impl___1CMFCRibbonSlider__UEAA_XZ(p); if (flags & 1) ::operator delete(p); return p; }
+static void* MS_ABI CMFCRibbonSlider_DeletingDtor(void* p, unsigned int flags) { impl___1CMFCRibbonSlider__UEAA_XZ(p); if ((flags & 5) == 1) ::operator delete(p); return p; }
 extern void* const g_retailVft_CMFCRibbonSlider[149] = {
     (void*)&impl__GetRuntimeClass_CMFCRibbonSlider__UEBAPEAUCRuntimeClass__XZ,   // 0 +0x0 0x123b00
     (void*)&CMFCRibbonSlider_DeletingDtor,   // 1 +0x8 CMFCRibbonSlider::~CMFCRibbonSlider() [vector deleting]
@@ -5257,7 +5257,7 @@ extern "C" void impl__get_accValue_CMFCBaseAccessibleObject__UEAAJUtagVARIANT__P
 extern "C" void impl__put_accName_CMFCBaseAccessibleObject__UEAAJUtagVARIANT__PEA_W_Z();
 extern "C" void impl__put_accValue_CMFCBaseAccessibleObject__UEAAJUtagVARIANT__PEA_W_Z();
 extern "C" void MS_ABI impl___1CMFCRibbonStatusBarPane__UEAA_XZ(void*);
-static void* MS_ABI CMFCRibbonStatusBarPane_DeletingDtor(void* p, unsigned int flags) { impl___1CMFCRibbonStatusBarPane__UEAA_XZ(p); if (flags & 1) ::operator delete(p); return p; }
+static void* MS_ABI CMFCRibbonStatusBarPane_DeletingDtor(void* p, unsigned int flags) { impl___1CMFCRibbonStatusBarPane__UEAA_XZ(p); if ((flags & 5) == 1) ::operator delete(p); return p; }
 extern void* const g_retailVft_CMFCRibbonStatusBarPane[163] = {
     (void*)&impl__GetRuntimeClass_CMFCRibbonStatusBarPane__UEBAPEAUCRuntimeClass__XZ,   // 0 +0x0 0x1276a0
     (void*)&CMFCRibbonStatusBarPane_DeletingDtor,   // 1 +0x8 CMFCRibbonStatusBarPane::~CMFCRibbonStatusBarPane() [vector deleting]
@@ -5519,7 +5519,7 @@ extern "C" void impl__get_accValue_CMFCBaseAccessibleObject__UEAAJUtagVARIANT__P
 extern "C" void impl__put_accName_CMFCBaseAccessibleObject__UEAAJUtagVARIANT__PEA_W_Z();
 extern "C" void impl__put_accValue_CMFCBaseAccessibleObject__UEAAJUtagVARIANT__PEA_W_Z();
 extern "C" void MS_ABI impl___1CMFCRibbonTab__UEAA_XZ(void*);
-static void* MS_ABI CMFCRibbonTab_DeletingDtor(void* p, unsigned int flags) { impl___1CMFCRibbonTab__UEAA_XZ(p); if (flags & 1) ::operator delete(p); return p; }
+static void* MS_ABI CMFCRibbonTab_DeletingDtor(void* p, unsigned int flags) { impl___1CMFCRibbonTab__UEAA_XZ(p); if ((flags & 5) == 1) ::operator delete(p); return p; }
 extern void* const g_retailVft_CMFCRibbonTab[149] = {
     (void*)&impl__GetRuntimeClass_CMFCRibbonTab__UEBAPEAUCRuntimeClass__XZ,   // 0 +0x0 0xec1c0
     (void*)&CMFCRibbonTab_DeletingDtor,   // 1 +0x8 CMFCRibbonTab::~CMFCRibbonTab() [vector deleting]
@@ -5789,7 +5789,7 @@ extern "C" void impl__get_accValue_CMFCBaseAccessibleObject__UEAAJUtagVARIANT__P
 extern "C" void impl__put_accName_CMFCBaseAccessibleObject__UEAAJUtagVARIANT__PEA_W_Z();
 extern "C" void impl__put_accValue_CMFCBaseAccessibleObject__UEAAJUtagVARIANT__PEA_W_Z();
 extern "C" void MS_ABI impl___1CMFCRibbonUndoButton__UEAA_XZ(void*);
-static void* MS_ABI CMFCRibbonUndoButton_DeletingDtor(void* p, unsigned int flags) { impl___1CMFCRibbonUndoButton__UEAA_XZ(p); if (flags & 1) ::operator delete(p); return p; }
+static void* MS_ABI CMFCRibbonUndoButton_DeletingDtor(void* p, unsigned int flags) { impl___1CMFCRibbonUndoButton__UEAA_XZ(p); if ((flags & 5) == 1) ::operator delete(p); return p; }
 extern void* const g_retailVft_CMFCRibbonUndoButton[172] = {
     (void*)&impl__GetRuntimeClass_CMFCRibbonUndoButton__UEBAPEAUCRuntimeClass__XZ,   // 0 +0x0 0x1286d0
     (void*)&CMFCRibbonUndoButton_DeletingDtor,   // 1 +0x8 CMFCRibbonUndoButton::~CMFCRibbonUndoButton() [vector deleting]
@@ -6070,7 +6070,7 @@ extern "C" void impl__get_accValue_CMFCBaseAccessibleObject__UEAAJUtagVARIANT__P
 extern "C" void impl__put_accName_CMFCBaseAccessibleObject__UEAAJUtagVARIANT__PEA_W_Z();
 extern "C" void impl__put_accValue_CMFCBaseAccessibleObject__UEAAJUtagVARIANT__PEA_W_Z();
 extern "C" void MS_ABI impl___1CMFCRibbonButton__UEAA_XZ(void*);
-static void* MS_ABI CRibbonUndoLabel_DeletingDtor(void* p, unsigned int flags) { impl___1CMFCRibbonButton__UEAA_XZ(p); if (flags & 1) ::operator delete(p); return p; }
+static void* MS_ABI CRibbonUndoLabel_DeletingDtor(void* p, unsigned int flags) { impl___1CMFCRibbonButton__UEAA_XZ(p); if ((flags & 5) == 1) ::operator delete(p); return p; }
 extern void* const g_retailVft_CRibbonUndoLabel[162] = {
     (void*)&ri_128690,   // 0 +0x0 UNRESOLVED RVA 0x128690 CRuntimeClass *CMFCRibbonButton::GetRuntimeClass() const
     (void*)&CRibbonUndoLabel_DeletingDtor,   // 1 +0x8 CMFCRibbonButton::~CMFCRibbonButton() [vector deleting]

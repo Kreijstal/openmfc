@@ -2128,12 +2128,6 @@ extern "C" unsigned long MS_ABI impl__RibbonCategoryColorToRGB_CMFCVisualManager
     }
 }
 
-extern "C" int MS_ABI impl__OnSetWindowRegion_CMFCVisualManager__UEAAHPEAVCWnd__VCSize___Z(CMFCVisualManager*, CWnd*, long long);
-BOOL CMFCVisualManager::OnSetWindowRegion(CWnd* window, CSize size) {
-    long long packed; std::memcpy(&packed, &size, sizeof(packed));
-    return impl__OnSetWindowRegion_CMFCVisualManager__UEAAHPEAVCWnd__VCSize___Z(this, window, packed);
-}
-
 // Typed base slots retain the shared retail theme-table implementations.
 BOOL CMFCBaseVisualManager::DrawPushButton(CDC * p0, CRect p1, CMFCButton * p2, UINT p3) { return reinterpret_cast<BOOL (*)(const void*, CDC *, CRect, CMFCButton *, UINT)>(g_retailVft_CMFCBaseVisualManager[5])(this, p0, p1, p2, p3); }
 BOOL CMFCBaseVisualManager::DrawStatusBarProgress(CDC * p0, CMFCStatusBar * p1, CRect p2, int p3, int p4, COLORREF p5, COLORREF p6, COLORREF p7, BOOL p8) { return reinterpret_cast<BOOL (*)(const void*, CDC *, CMFCStatusBar *, CRect, int, int, COLORREF, COLORREF, COLORREF, BOOL)>(g_retailVft_CMFCBaseVisualManager[6])(this, p0, p1, p2, p3, p4, p5, p6, p7, p8); }

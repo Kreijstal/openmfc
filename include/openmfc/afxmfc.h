@@ -199,6 +199,7 @@ public:
 
 class CMFCToolBarImages : public CObject {
     friend class CMFCControlRenderer;
+    friend class CMFCButton;
 public:
     CMFCToolBarImages();
     explicit CMFCToolBarImages(BOOL bReadOnly);

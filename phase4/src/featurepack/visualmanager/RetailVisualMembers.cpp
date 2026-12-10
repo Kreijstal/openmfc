@@ -126,6 +126,3 @@ BOOL ActivateVisualFrame(CMFCVisualManager* manager,CMFCVisualActivationMap& map
     return TRUE;
 }
 
-// CFont's default constructor is inline in retail. Office2007 (0x199c0e)
-// and Windows7 (0x1bc2dc) install its table and clear m_hObject.
-CFont::CFont() = default;

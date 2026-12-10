@@ -905,30 +905,9 @@ extern "C" void MS_ABI impl__OnNcDestroy_CMFCDesktopAlertWnd__IEAAXXZ(void* pThi
 //     OnCancelMode();                              // 0x3e940
 //     return TRUE;
 //
-// DEVIATIONS, both because the pieces do not exist in this tree:
-//  * the afxContextMenuManager branch is not taken.  That global is not an
-//    export and OpenMFC keeps no equivalent -- the same gap
-//    featurepack/ribbon/CMFCRibbonBar.cpp:3643 (at this same mfc140 address
-//    0x3b6f10) and featurepack/menu/CMFCPopupMenuBar.cpp:870 (which cites the
-//    global under a different address, 0x3be1b0) already document -- so this always takes the ::TrackPopupMenu fallback,
-//    which is the branch retail itself takes when the manager is absent;
-//  * the two `m_pWndDlg-><+0xeb8> = 1/0` writes around the menu are skipped
-//    (the unidentified global at 0x1803aab00 is only touched on the skipped
-//    context-menu-manager branch): +0xeb8 lies past OpenMFC's placeholder
-//    CMFCDesktopAlertDialog, so there is nothing to write to.  In retail that
-//    flag is read by CMFCDesktopAlertDialog::HasFocus (0x3b840, mfc140),
-//    which returns TRUE while it is set -- so the menu being up keeps
-//    OnTimer's 0xec10 arm reporting the alert active and holds off the
-//    auto-close.  OpenMFC's HasFocus is a null stub returning 0, so skipping
-//    the write loses nothing today; it must be restored together with
-//    HasFocus.
-extern "C" CWinApp* MS_ABI impl__AfxGetApp__YAPEAVCWinApp__XZ();
+// The shared manager is nullable; reading it preserves the native-menu fallback
+// without creating a manager through CWinAppEx::GetContextMenuManager.
 extern "C" int impl__m_bMenuShadows_CMFCMenuBar__1HA;
-struct AlertWinAppExAccess : CWinAppEx { using CWinAppEx::m_pContextMenuManager; };
-static CContextMenuManager* AlertContextMenuManager() {
-    auto* app = impl__AfxGetApp__YAPEAVCWinApp__XZ();
-    return app && app->IsKindOf(RUNTIME_CLASS(CWinAppEx)) ? static_cast<AlertWinAppExAccess*>(app)->m_pContextMenuManager : nullptr;
-}
 // Symbol: ?ProcessCommand@CMFCDesktopAlertWnd@@QEAAHPEAUHWND__@@@Z
 extern "C" int MS_ABI impl__ProcessCommand_CMFCDesktopAlertWnd__QEAAHPEAUHWND_____Z(void* pThis, HWND hwnd) {
     if (pThis == nullptr) return FALSE;
@@ -946,7 +925,7 @@ extern "C" int MS_ABI impl__ProcessCommand_CMFCDesktopAlertWnd__QEAAHPEAUHWND___
     // Retail 0x3d949: tracking keeps the dialog active and suppresses menu shadows.
     *reinterpret_cast<BOOL*>(reinterpret_cast<BYTE*>(p->m_pWndDlg) + 0xeb8) = TRUE;
     UINT nCmd;
-    if (auto* manager = AlertContextMenuManager()) {
+    if (auto* manager = openmfc::detail::g_pContextMenuManager) {
         BOOL shadows = impl__m_bMenuShadows_CMFCMenuBar__1HA;
         impl__m_bMenuShadows_CMFCMenuBar__1HA = FALSE;
         nCmd = RetailControlCall<UINT>(manager, 7, p->m_hMenu, int(rectBtn.left), int(rectBtn.bottom), static_cast<CWnd*>(static_cast<CMFCDesktopAlertWnd*>(pThis)), FALSE);

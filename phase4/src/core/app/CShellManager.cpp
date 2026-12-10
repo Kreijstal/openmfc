@@ -284,15 +284,5 @@ HRESULT CShellManager::ItemFromPath(const wchar_t* lpszPath, LPITEMIDLIST& pidl)
 }
 
 extern "C" void* impl__afxShellManager__3PEAVCShellManager__EA;
-CShellManager::CShellManager() {
-    // Retail 0x12c9c0.
-    if (impl__afxShellManager__3PEAVCShellManager__EA) AfxThrowInvalidArgException();
-    impl__afxShellManager__3PEAVCShellManager__EA = this;
-    m_lpszInitialPath = nullptr;
-    if (FAILED(::SHGetMalloc(&m_pMalloc))) AfxThrowInvalidArgException();
-}
-CShellManager::~CShellManager() {
-    // Retail 0x12ca60.
-    impl__afxShellManager__3PEAVCShellManager__EA = nullptr;
-    if (m_pMalloc) { m_pMalloc->Release(); m_pMalloc = nullptr; }
-}
+// The constructor and destructor are in controls/ControlsConstruction.cpp, which
+// also installs the retail vtable.
