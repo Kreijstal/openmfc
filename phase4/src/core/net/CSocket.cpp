@@ -116,7 +116,7 @@ int CSocket::ReceiveFromHelper(void* buffer,int count,sockaddr* address,int* len
     }
 }
 int CSocket::SendToHelper(const void* buffer,int count,const sockaddr* address,int length,int flags) {
-    if (m_pbBlocking) { ::WSASetLastError(WSAEINPROGRESS);return 0; }
+    if (m_pbBlocking) { ::WSASetLastError(WSAEINPROGRESS);return SOCKET_ERROR; } // retail 0x2729f9
     for (;;) { int result=::sendto(m_hSocket,static_cast<const char*>(buffer),count,flags,address,length);
         if (result!=SOCKET_ERROR) return result;
         if (::WSAGetLastError()!=WSAEWOULDBLOCK || !PumpMessages(FD_WRITE)) return SOCKET_ERROR;

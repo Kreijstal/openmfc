@@ -101,6 +101,12 @@ int CFtpFileFind::FindNextFile() {
     void* temp=m_pFoundInfo;m_pFoundInfo=m_pNextInfo;m_pNextInfo=temp;
     return ::InternetFindNextFileW(m_hContext,m_pNextInfo);
 }
-void CFtpFileFind::CloseContext() { ::InternetCloseHandle(m_hContext); }
+void CFtpFileFind::CloseContext() {
+    // Retail 0x231330 leaves the two invalid sentinels alone.
+    if (m_hContext && m_hContext!=INVALID_HANDLE_VALUE) {
+        ::InternetCloseHandle(m_hContext);
+        m_hContext=nullptr;
+    }
+}
 void CFtpFileFind::Close() { CFileFind::Close(); }
 CString CFtpFileFind::GetFileURL() const { if (!m_hContext) return CString(); return L"ftp://"+static_cast<CInternetConnection*>(m_pConnection)->m_strServerName+GetFilePath(); }

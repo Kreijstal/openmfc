@@ -768,8 +768,8 @@ public:
     
     // Retail CStdioFile appends these slots after CFile (+0xc0,+0xc8,+0xd0).
     virtual void WriteString(const wchar_t* lpsz);
-    virtual int ReadString(CString& rString);
     virtual wchar_t* ReadString(wchar_t* lpsz, UINT nMax);
+    virtual int ReadString(CString& rString);
     
 protected:
     FILE* m_pStream;

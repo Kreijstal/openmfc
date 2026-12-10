@@ -5,6 +5,7 @@
 
 #include "detail/InetcoreSupport.h"
 extern "C" void MS_ABI impl__AfxThrowNotSupportedException__YAXXZ();
+extern "C" void MS_ABI impl__AfxThrowOleException__YAXJ_Z(LONG);
 
 // Symbol: ??0CInternetFile@@IEAA@PEAXPEB_WPEAVCInternetConnection@@H@Z
 extern "C" void* MS_ABI impl___0CInternetFile__IEAA_PEAXPEB_WPEAVCInternetConnection__H_Z(
@@ -219,15 +220,27 @@ wchar_t* CInternetFile::ReadString(wchar_t* pstr, UINT nMax) {
     }
     return pstr;
 }
-int CInternetFile::ReadString(CString& rString) {
-    wchar_t buf[1024];
-    wchar_t* p = ReadString(buf, 1024);
-    if (!p) {
-        rString.Empty();
-        return FALSE;
+int CInternetFile::ReadString(CString& text) {
+    // Retail 0x22f1a0 reads 127-character chunks through the buffer overload
+    // at +0xd0, accumulates long lines, then removes only the final LF.
+    text=L"";
+    wchar_t* chunk=text.GetBuffer(128);
+    wchar_t* result;
+    for (;;) {
+        result=OpenMFC_RetailCoreCall<wchar_t*>(this,26,chunk,UINT(128));
+        text.ReleaseBuffer();
+        if (!result || !chunk) break;
+        const size_t length=wcslen(chunk);
+        if (length<127 || chunk[length-1]==L'\n') break;
+        const int offset=text.GetLength();
+        if (offset>INT_MAX-128) impl__AfxThrowOleException__YAXJ_Z(E_INVALIDARG);
+        chunk=text.GetBuffer(offset+128)+offset;
     }
-    rString = p;
-    return TRUE;
+    const int length=text.GetLength();
+    wchar_t* data=text.GetBuffer(0);
+    if (length && data[length-1]==L'\n') data[length-1]=0;
+    text.ReleaseBuffer();
+    return result || length;
 }
 void CInternetFile::WriteString(const wchar_t* pstr) {
     if (!pstr) return;

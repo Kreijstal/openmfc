@@ -33,8 +33,9 @@ template<class Map> struct NativeCoreMap {
         return assoc;
     }
     static void Destroy(Assoc* assoc) {
-        if constexpr (stringKey) assoc->key.~CString();
+        // Retail 0x233b20 releases the value before the key.
         if constexpr (std::is_same_v<Map,CMapStringToString>) assoc->value.~CString();
+        if constexpr (stringKey) assoc->key.~CString();
     }
     static void RemoveAll(Map& map) {
         if constexpr (stringKey) {
@@ -58,7 +59,7 @@ template<class Map> struct NativeCoreMap {
         if (!--map.m_nCount) RemoveAll(map);
     }
     static void Init(Map& map, UINT size, BOOL allocate) {
-        if (!size) AfxThrowInvalidArgException();
+        if (!size) size=17; // retail 0x232bf8: default bucket count
         free(map.m_pHashTable);
         map.m_pHashTable=nullptr;
         if (allocate) {

@@ -20,7 +20,6 @@ using namespace openmfc::detail::inetfilefindrtti;
 #include <cstdlib>
 #include <new>
 #include <string>
-#include <unordered_map>
 #include <vector>
 
 #ifdef GetObject
@@ -35,17 +34,6 @@ using namespace openmfc::detail::inetfilefindrtti;
 
 
 namespace openmfc { namespace detail { namespace inetfilefindrtti {
-struct GopherFindState {
-    GOPHER_FIND_DATAW data;
-    CString locator;
-};
-} } }
-
-namespace openmfc { namespace detail { namespace inetfilefindrtti {
-std::unordered_map<const void*, GopherFindState>& GopherStates();
-} } }
-
-namespace openmfc { namespace detail { namespace inetfilefindrtti {
 bool HasFileTime(const FILETIME& ft);
 } } }
 
@@ -58,23 +46,23 @@ const wchar_t* LocatorString(const CGopherLocator* pLocator);
 } } }
 
 namespace openmfc { namespace detail { namespace inetfilefindrtti {
-CString FinderName(const CFtpFileFind* pThis);
+CString FinderName(const CGopherFileFind* pThis);
 } } }
 
 namespace openmfc { namespace detail { namespace inetfilefindrtti {
-CString FinderLocator(const CFtpFileFind* pThis);
+CString FinderLocator(const CGopherFileFind* pThis);
 } } }
 
 namespace openmfc { namespace detail { namespace inetfilefindrtti {
-FILETIME FinderWriteTime(const CFtpFileFind* pThis);
+FILETIME FinderWriteTime(const CGopherFileFind* pThis);
 } } }
 
 namespace openmfc { namespace detail { namespace inetfilefindrtti {
-ULONGLONG FinderLength(const CFtpFileFind* pThis);
+ULONGLONG FinderLength(const CGopherFileFind* pThis);
 } } }
 
 namespace openmfc { namespace detail { namespace inetfilefindrtti {
-CString FinderUrl(const CFtpFileFind* pThis);
+CString FinderUrl(const CGopherFileFind* pThis);
 } } }
 
 namespace openmfc { namespace detail { namespace inetfilefindrtti {
@@ -86,12 +74,12 @@ void FillLocator_InetFilefindRtti(CGopherLocator* pRet, const CString& locator);
 } } }
 
 namespace openmfc { namespace detail { namespace inetfilefindrtti {
-void CloseGopherFinder(CFtpFileFind* pThis);
+void CloseGopherFinder(CGopherFileFind* pThis);
 } } }
 
 namespace openmfc { namespace detail { namespace inetfilefindrtti {
-int FindGopher(CFtpFileFind* pThis, const wchar_t* locator,
-               const wchar_t* search, DWORD flags);
+int FindGopher(CGopherFileFind* pThis, const wchar_t* locator,
+               const wchar_t* search, DWORD flags, bool allocateCurrent = false);
 } } }
 
 

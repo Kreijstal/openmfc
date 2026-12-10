@@ -239,7 +239,6 @@ BOOL CMFCRibbonComboBox::DeleteItem(int index) {
     ReleaseItemValue(item->value);
     delete item;
     if (index == m_selectedIndex) SelectItem((std::min)(index, static_cast<int>(list.count) - 1));
-    else if (index < m_selectedIndex) --m_selectedIndex;
     return TRUE;
 }
 

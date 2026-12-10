@@ -4,6 +4,8 @@
 #define OPENMFC_APPCORE_IMPL
 
 #include "detail/SynccoreSupport.h"
+extern "C" void MS_ABI impl__AfxThrowOleException__YAXJ_Z(LONG);
+extern "C" void MS_ABI impl__AfxThrowMemoryException__YAXXZ();
 
 // Symbol: ?GetRuntimeClass@CCriticalSection@@UEBAPEAUCRuntimeClass@@XZ
 extern "C" CRuntimeClass* MS_ABI
@@ -18,7 +20,14 @@ impl__GetThisClass_CCriticalSection__SAPEAUCRuntimeClass__XZ() {
 }
 CCriticalSection::CCriticalSection() : CSyncObject(nullptr) {
     OpenMFC_InstallRetailVft_CCriticalSection(this);
-    if (!::InitializeCriticalSectionAndSpinCount(&m_sect,0)) impl__AfxThrowResourceException__YAXXZ();
+    // Retail inline initialization at 0x2380, AtlThrow helper at 0x333c.
+    if (!::InitializeCriticalSectionAndSpinCount(&m_sect,0)) {
+        const HRESULT result=HRESULT_FROM_WIN32(::GetLastError());
+        if (FAILED(result)) {
+            if (result==E_OUTOFMEMORY) impl__AfxThrowMemoryException__YAXXZ();
+            else impl__AfxThrowOleException__YAXJ_Z(result);
+        }
+    }
 }
 CCriticalSection::~CCriticalSection() {
     ::DeleteCriticalSection(&m_sect);

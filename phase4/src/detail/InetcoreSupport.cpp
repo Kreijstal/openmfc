@@ -11,13 +11,14 @@ IMPLEMENT_DYNAMIC(CHttpConnection, CInternetConnection)
 IMPLEMENT_DYNAMIC(CFtpConnection, CInternetConnection)
 IMPLEMENT_DYNAMIC(CFileFind, CObject)
 IMPLEMENT_DYNAMIC(CFtpFileFind, CFileFind)
-IMPLEMENT_DYNAMIC(GopherFileFind, CFtpFileFind)
+IMPLEMENT_DYNAMIC(CGopherFileFind, CFileFind)
 IMPLEMENT_DYNAMIC(CGopherConnection, CInternetConnection)
 namespace openmfc { namespace detail { namespace inetcore {
 std::unordered_map<HINTERNET, CInternetSession*> g_sessionMap;
 thread_local CString g_lastFileName;
 CString LocatorToString(const CGopherLocator* locator) { return locator && locator->m_dwBufferLength ? CString(locator->m_Locator.GetString()) : CString(); }
-void FillLocator_Inetcore(CGopherLocator* out,const CString& locator) { CGopherLocator value(locator.GetString(),static_cast<DWORD>((locator.GetLength()+1)*sizeof(wchar_t))); out->m_Locator=value.m_Locator;out->m_dwBufferLength=value.m_dwBufferLength; }
+// Retail 0x22ff30 passes the character count; API-created locators retain the API length.
+void FillLocator_Inetcore(CGopherLocator* out,const CString& locator,DWORD bufferLength) { CGopherLocator value(locator.GetString(),bufferLength==MAXDWORD ? static_cast<DWORD>(locator.GetLength()) : bufferLength); out->m_Locator=value.m_Locator;out->m_dwBufferLength=value.m_dwBufferLength; }
 CInternetSession* SessionForHandle(HINTERNET hInternet) {
     auto it = g_sessionMap.find(hInternet);
     if (it != g_sessionMap.end()) return it->second;
@@ -81,7 +82,7 @@ CString LocatorTypeFromApi(const CGopherLocator& refLocator) {
     return CString();
 }
 bool BuildGopherLocator(CString& out, const CString& host, INTERNET_PORT port,
-                       const CString& display, const CString& selector, DWORD gopherType) {
+                       const CString& display, const CString& selector, DWORD gopherType, DWORD* bufferLength) {
     CString safeHost = host.IsEmpty() ? CString() : host;
     CString safeDisplay = display;
     CString safeSelector = selector;
@@ -99,6 +100,7 @@ bool BuildGopherLocator(CString& out, const CString& host, INTERNET_PORT port,
         return false;
     }
     out = buffer.data();
+    if (bufferLength) *bufferLength=required;
     return true;
 }
 void AppendGopherType(CString& locator, unsigned long gopherType) {

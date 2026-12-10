@@ -101,9 +101,9 @@ CGopherLocator CGopherConnection::CreateLocator(const wchar_t* pstrDisplayString
         GopherGetLocatorTypeW(selector, &gopherType);
     }
 
-    CString built;
-    if (BuildGopherLocator(built, m_strServerName, m_nPort, display, selector, gopherType)) {
-        FillLocator_Inetcore(&loc, built);
+    CString built; DWORD bufferLength=0;
+    if (BuildGopherLocator(built, m_strServerName, m_nPort, display, selector, gopherType,&bufferLength)) {
+        FillLocator_Inetcore(&loc, built,bufferLength);
         return loc;
     }
 
@@ -140,9 +140,9 @@ CGopherLocator CGopherConnection::CreateLocator(const wchar_t* pstrDisplayString
         selector += right;
     }
 
-    CString built;
-    if (BuildGopherLocator(built, CString(), INTERNET_INVALID_PORT_NUMBER, display, selector, nGopherType)) {
-        FillLocator_Inetcore(&loc, built);
+    CString built; DWORD bufferLength=0;
+    if (BuildGopherLocator(built, CString(), INTERNET_INVALID_PORT_NUMBER, display, selector, nGopherType,&bufferLength)) {
+        FillLocator_Inetcore(&loc, built,bufferLength);
         return loc;
     }
 
@@ -160,9 +160,9 @@ CGopherLocator CGopherConnection::CreateLocator(const wchar_t* pstrDisplayString
     CString display = pstrDisplayString ? pstrDisplayString : L"";
     CString selector = pstrSelectorString ? pstrSelectorString : L"";
 
-    CString built;
-    if (BuildGopherLocator(built, m_strServerName, m_nPort, display, selector, dwGopherType)) {
-        FillLocator_Inetcore(&loc, built);
+    CString built; DWORD bufferLength=0;
+    if (BuildGopherLocator(built, m_strServerName, m_nPort, display, selector, dwGopherType,&bufferLength)) {
+        FillLocator_Inetcore(&loc, built,bufferLength);
         return loc;
     }
 
@@ -180,8 +180,8 @@ CString CGopherConnection::GetLocatorType(const CGopherLocator& refLocator) {
     if (!locator.IsEmpty()) return locator.Left(1);
     return CString();
 }
-CFtpFileFind* CGopherConnection::CreateFileFind(CGopherLocator* pLocator) {
-    auto* pFind = new GopherFileFind(reinterpret_cast<CFtpConnection*>(this), m_dwContext);
+CGopherFileFind* CGopherConnection::CreateFileFind(CGopherLocator* pLocator) {
+    auto* pFind = new CGopherFileFind(this, m_dwContext);
     if (pFind && pLocator) pFind->m_strRoot = LocatorToString(pLocator);
     return pFind;
 }

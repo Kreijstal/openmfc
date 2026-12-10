@@ -105,10 +105,8 @@ int CAsyncSocket::Create(UINT port,int type,long event,const wchar_t* address) {
 }
 SOCKET CAsyncSocket::Detach() {
     SOCKET h = m_hSocket;
-    if (h != INVALID_SOCKET) {
-        AsyncSelect(0);
-        KillSocket(h, this);
-    }
+    if (!AsyncSelect(0)) return INVALID_SOCKET; // retail 0x27161a preserves ownership on failure
+    KillSocket(h, this);
     m_hSocket = INVALID_SOCKET;
 
     return h;
@@ -296,11 +294,17 @@ void CAsyncSocket::DoCallBack(SOCKET hSocket, long lParam) {
     CAsyncSocket* pSocket = LookupHandle(hSocket, FALSE);
     if (!pSocket) return;
 
-    const int nErrorCode = WSAGETSELECTERROR(lParam);
+    int nErrorCode = WSAGETSELECTERROR(lParam);
     switch (WSAGETSELECTEVENT(lParam)) {
-    case FD_READ:
-        pSocket->OnReceive(nErrorCode);
+    case FD_READ: {
+        // Retail 0x272416 rechecks readiness before dispatching a queued read event.
+        fd_set readSet; FD_ZERO(&readSet); FD_SET(pSocket->m_hSocket,&readSet);
+        timeval timeout={};
+        const int ready=::select(0,&readSet,nullptr,nullptr,&timeout);
+        if (ready==SOCKET_ERROR) nErrorCode=::WSAGetLastError();
+        if (ready==1 || nErrorCode) pSocket->OnReceive(nErrorCode);
         break;
+    }
     case FD_WRITE:
         pSocket->OnSend(nErrorCode);
         break;

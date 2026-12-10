@@ -4280,8 +4280,8 @@ public:
 
     // Operations
     virtual BOOL Lock(DWORD dwTimeout = INFINITE);
-    virtual BOOL Unlock(LONG lCount, LPLONG lpPrevCount = nullptr);
     virtual BOOL Unlock();
+    virtual BOOL Unlock(LONG lCount, LPLONG lpPrevCount = nullptr);
 
     // Attributes
     operator HANDLE() const { return m_hObject; }

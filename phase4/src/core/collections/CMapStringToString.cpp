@@ -99,11 +99,13 @@ CMapStringToString::CPair* CMapStringToString::PLookup(const wchar_t* key) { UIN
 const CMapStringToString::CPair* CMapStringToString::PLookup(const wchar_t* key) const { UINT b,h; return GetAssocAt(key,b,h); }
 CMapStringToString::CPair* CMapStringToString::PGetFirstAssoc() { return openmfc::detail::NativeCoreMap<CMapStringToString>::First(*this); }
 const CMapStringToString::CPair* CMapStringToString::PGetFirstAssoc() const { return openmfc::detail::NativeCoreMap<CMapStringToString>::First(*this); }
-CMapStringToString::CPair* CMapStringToString::PGetNextAssoc(const CPair* a) { return openmfc::detail::NativeCoreMap<CMapStringToString>::Next(*this,static_cast<const CAssoc*>(a)); }
-const CMapStringToString::CPair* CMapStringToString::PGetNextAssoc(const CPair* a) const { return openmfc::detail::NativeCoreMap<CMapStringToString>::Next(*this,static_cast<const CAssoc*>(a)); }
+// Retail 0x233ef0 accepts a null association or an unallocated table.
+CMapStringToString::CPair* CMapStringToString::PGetNextAssoc(const CPair* a) { if (!a || !m_pHashTable) return nullptr; return openmfc::detail::NativeCoreMap<CMapStringToString>::Next(*this,static_cast<const CAssoc*>(a)); }
+const CMapStringToString::CPair* CMapStringToString::PGetNextAssoc(const CPair* a) const { if (!a || !m_pHashTable) return nullptr; return openmfc::detail::NativeCoreMap<CMapStringToString>::Next(*this,static_cast<const CAssoc*>(a)); }
 void CMapStringToString::Serialize(CArchive& ar) {
     if (ar.IsStoring()) { ar.WriteCount(m_nCount); POSITION p=GetStartPosition(); while (p) { CString key; CString value; GetNextAssoc(p,key,value); ar << key << value; } }
-    else { auto n=ar.ReadCount(); while (n--) { CString key; CString value; ar >> key >> value; SetAt(key,value); } }
+    // Retail 0x234031 assigns loaded values through LPCTSTR (wcslen).
+    else { auto n=ar.ReadCount(); while (n--) { CString key; CString value; ar >> key >> value; SetAt(static_cast<const wchar_t*>(key),static_cast<const wchar_t*>(value)); } }
 }
 extern "C" CMapStringToString::CPair* MS_ABI impl__PGetNextAssoc_CMapStringToString__QEAAPEAUCPair_1_PEBU21__Z(CMapStringToString* pThis, const CMapStringToString::CPair* pAssoc) { return impl__PGetNextAssoc_CMapStringToString__QEAAPEAUCPair_1_PEBU21___Z(pThis, pAssoc); }
 extern "C" const CMapStringToString::CPair* MS_ABI impl__PGetNextAssoc_CMapStringToString__QEBAPEBUCPair_1_PEBU21__Z(const CMapStringToString* pThis, const CMapStringToString::CPair* pAssoc) { return impl__PGetNextAssoc_CMapStringToString__QEBAPEBUCPair_1_PEBU21___Z(pThis, pAssoc); }

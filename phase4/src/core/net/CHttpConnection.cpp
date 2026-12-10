@@ -143,22 +143,13 @@ CHttpFile* CHttpConnection::OpenRequest(const wchar_t* pstrVerb,
                                          const wchar_t** pstrAcceptTypes,
                                          const wchar_t* pstrVersion,
                                          DWORD dwFlags) {
-    if (!m_hConnection) return nullptr;
-
-    HINTERNET hRequest = HttpOpenRequestW(
-        m_hConnection,
-        pstrVerb ? pstrVerb : L"GET",
-        pstrObjectName,
-        pstrVersion,
-        pstrReferer,
-        pstrAcceptTypes,
-        dwFlags,
-        dwContext
-    );
-
-    if (!hRequest) return nullptr;
-
-    return new CHttpFile(hRequest, m_hConnection, pstrVerb, pstrObjectName, this);
+    // Retail 0x230650 constructs the file even when HttpOpenRequestW returns null.
+    if (dwContext==1) dwContext=m_dwContext;
+    HINTERNET request=::HttpOpenRequestW(m_hConnection,pstrVerb,pstrObjectName,
+        pstrVersion ? pstrVersion : L"HTTP/1.0",pstrReferer,pstrAcceptTypes,dwFlags,dwContext);
+    auto* file=new CHttpFile(request,pstrVerb,pstrObjectName,this);
+    file->m_dwContext=dwContext;
+    return file;
 }
 // Retained pre-existing C++ approximation: retail's integer export treats its first
 // argument as a verb selector (POST, GET, HEAD, PUT, LINK, DELETE, UNLINK), and
@@ -212,9 +203,7 @@ extern "C" CHttpFile* MS_ABI impl__OpenRequest_CHttpConnection__QEAAPEAVCHttpFil
     HINTERNET hRequest = HttpOpenRequestW(
         pThis->m_hConnection, pstrVerb, pstrObjectName, version, pstrReferer,
         pstrAcceptTypes, dwFlags, context);
-    if (!hRequest) return nullptr;
-
-    auto* file=new CHttpFile(hRequest, pThis->m_hConnection, pstrVerb, pstrObjectName, pThis);
+    auto* file=new CHttpFile(hRequest, pstrVerb, pstrObjectName, pThis);
     file->m_dwContext=context;
     return file;
 }

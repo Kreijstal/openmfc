@@ -345,9 +345,8 @@ public:
     // Command
     CInternetFile* Command(const wchar_t* pstrCommand,
                             CmdResponseType eResponse = CmdRespNone,
-                            CmdResponseType eResponse2 = CmdRespNone,
-                            unsigned long dwContext = 0,
-                            unsigned __int64 dwFlags = 0);
+                            DWORD dwFlags = FTP_TRANSFER_TYPE_BINARY,
+                            DWORD_PTR dwContext = 1);
     int Command(const wchar_t* pstrCommand,
                  DWORD dwCmdResponse = FTP_TRANSFER_TYPE_ASCII,
                  DWORD_PTR dwContext = 1);
@@ -393,7 +392,7 @@ public:
                                   const wchar_t* pstrSelectorString,
                                   DWORD dwGopherType);
     static CString GetLocatorType(const CGopherLocator& refLocator);
-    CFtpFileFind* CreateFileFind(CGopherLocator* pLocator = nullptr);
+    CGopherFileFind* CreateFileFind(CGopherLocator* pLocator = nullptr);
 
 public:
 
@@ -437,12 +436,12 @@ public:
     virtual CString GetFileTitle() const;
     virtual CString GetFileURL() const;
     virtual CString GetRoot() const;
-    virtual int GetLastWriteTime(long long&) const;
     virtual int GetLastWriteTime(FILETIME*) const;
-    virtual int GetLastAccessTime(long long&) const;
+    virtual int GetLastWriteTime(long long&) const;
     virtual int GetLastAccessTime(FILETIME*) const;
-    virtual int GetCreationTime(long long&) const;
+    virtual int GetLastAccessTime(long long&) const;
     virtual int GetCreationTime(FILETIME*) const;
+    virtual int GetCreationTime(long long&) const;
     virtual int MatchesMask(DWORD) const;
     virtual int IsDots() const;
     virtual int FindFile(const wchar_t*, DWORD = 0);
@@ -484,17 +483,36 @@ public:
 //=============================================================================
 // CGopherFileFind - Gopher file finder
 //=============================================================================
-class GopherFileFind : public CFtpFileFind {
-    DECLARE_DYNAMIC(GopherFileFind)
+class CGopherFileFind : public CFileFind {
+    DECLARE_DYNAMIC(CGopherFileFind)
 public:
-    GopherFileFind(CFtpConnection* pFtp, DWORD_PTR dwContext = 1);
-    virtual ~GopherFileFind();
-
-    virtual CString GetFileName() const override;
-    virtual CString GetScreenName() const;
-    virtual CGopherLocator GetLocator() const;
-    virtual int GetFileLength(DWORD_PTR& dwLength) const;
+    CGopherFileFind(CGopherConnection* connection, DWORD_PTR context = 1);
+    virtual ~CGopherFileFind();
+    virtual int FindFile(CGopherLocator& locator, const wchar_t* search, DWORD flags = INTERNET_FLAG_RELOAD);
+    int FindFile(const wchar_t* search, DWORD flags = INTERNET_FLAG_RELOAD) override;
+    int FindNextFile() override;
+    int IsDots() const override;
+    int GetLastWriteTime(FILETIME*) const override;
+    int GetLastAccessTime(FILETIME*) const override;
+    int GetCreationTime(FILETIME*) const override;
+    int GetLastWriteTime(long long&) const override;
+    int GetLastAccessTime(long long&) const override;
+    int GetCreationTime(long long&) const override;
+    CGopherLocator GetLocator() const;
+    CString GetScreenName() const;
+    virtual ULONGLONG GetLength() const;
+    void CloseContext() override;
+    CGopherConnection* m_pConnection;
+    DWORD_PTR m_dwContext;
+    CString GetFileName() const override;
+    CString GetFilePath() const override;
+    CString GetFileTitle() const override;
+    CString GetFileURL() const override;
+    CString GetRoot() const override;
+    int GetFileLength(DWORD_PTR& length) const;
 };
+using GopherFileFind=CGopherFileFind;
+static_assert(sizeof(CGopherFileFind)==0x48 && offsetof(CGopherFileFind,m_pConnection)==0x38 && offsetof(CGopherFileFind,m_dwContext)==0x40,"retail gopher finder");
 
 //=============================================================================
 // CGopherFile - Gopher file

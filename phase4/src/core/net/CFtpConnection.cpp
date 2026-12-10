@@ -208,26 +208,17 @@ int CFtpConnection::GetCurrentDirectory(wchar_t* pstrDirName, DWORD* pdwLen) con
     if (!m_hConnection || !pstrDirName || !pdwLen) return 0;
     return ::FtpGetCurrentDirectoryW(m_hConnection, pstrDirName, pdwLen) ? 1 : 0;
 }
-CInternetFile* CFtpConnection::Command(const wchar_t* pstrCommand, CmdResponseType eResponse,
-                                        CmdResponseType eResponse2, unsigned long dwContext,
-                                        unsigned __int64 dwFlags) {
-    (void)eResponse2;
-    if (!m_hConnection || !pstrCommand) return nullptr;
-    HINTERNET hResponse = nullptr;
-    const BOOL expectResponse = (eResponse != CmdRespNone) ? TRUE : FALSE;
-    if (!::FtpCommandW(m_hConnection, expectResponse, (DWORD)dwFlags, pstrCommand, dwContext, &hResponse)) {
-        return nullptr;
-    }
-    if (!expectResponse || !hResponse) {
-        if (hResponse) {
-            ::InternetCloseHandle(hResponse);
-        }
-        return nullptr;
-    }
-    return new CInternetFile(hResponse, pstrCommand, this, static_cast<int>(eResponse)==1);
+// Retail 0x22fc30: one response enum, DWORD flags, and a pointer-width context.
+CInternetFile* CFtpConnection::Command(const wchar_t* command, CmdResponseType response,
+                                        DWORD flags, DWORD_PTR context) {
+    if (context==1) context=m_dwContext;
+    HINTERNET handle=nullptr;
+    if (!::FtpCommandW(m_hConnection,response!=CmdRespNone,flags,command,context,&handle))
+        impl__AfxThrowInternetException__YAX_KK_Z(context,0);
+    return handle ? new CInternetFile(handle,command,this,static_cast<int>(response)==1) : nullptr;
 }
 int CFtpConnection::Command(const wchar_t* pstrCommand, DWORD dwCmdResponse,
                              DWORD_PTR dwContext) {
-    if (!m_hConnection || !pstrCommand) return FALSE;
+    if (dwContext==1) dwContext=m_dwContext; // retail 0x22fce0
     return ::FtpCommandW(m_hConnection, FALSE, dwCmdResponse, pstrCommand, dwContext, nullptr);
 }

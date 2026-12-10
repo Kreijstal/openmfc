@@ -71,7 +71,12 @@ extern "C" void MS_ABI impl__SetSize_CStringArray__QEAAX_J0_Z(CStringArray* pThi
 CStringArray::CStringArray() : m_pData(nullptr), m_nSize(0), m_nMaxSize(0), m_nGrowBy(0) {
     OpenMFC_InstallRetailVft_CStringArray(this);
 }
-CStringArray::~CStringArray() { SetSize(0); }
+CStringArray::~CStringArray() {
+    // Retail 0x1d4db0 releases elements/storage without clearing the member words.
+    OpenMFC_InstallRetailVft_CStringArray(this);
+    for (INT_PTR i=0;i<m_nSize;++i) m_pData[i].~CString();
+    free(m_pData);
+}
 INT_PTR CStringArray::GetSize() const { return m_nSize; }
 INT_PTR CStringArray::GetCount() const { return m_nSize; }
 BOOL CStringArray::IsEmpty() const { return !m_nSize; }
@@ -111,7 +116,17 @@ CString CStringArray::operator[](INT_PTR i) const { return GetAt(i); }
 CString& CStringArray::operator[](INT_PTR i) { return ElementAt(i); }
 CString* CStringArray::GetData() { return m_pData; }
 const CString* CStringArray::GetData() const { return m_pData; }
-void CStringArray::SetAtGrow(INT_PTR i, const CString& value) { if (i<0 || i==INTPTR_MAX) AfxThrowInvalidArgException(); if (i>=m_nSize) SetSize(i+1); m_pData[i]=value; }
+void CStringArray::SetAtGrow(INT_PTR i, const CString& value) {
+    if (i<0 || i==INTPTR_MAX) AfxThrowInvalidArgException();
+    if (i>=m_nSize) {
+        // Retail 0x1d5173 rejects a source in the allocation before reallocating it.
+        const auto source=reinterpret_cast<UINT_PTR>(&value);
+        const auto begin=reinterpret_cast<UINT_PTR>(m_pData);
+        if (i>=m_nMaxSize && source>=begin && source<begin+size_t(m_nMaxSize)*sizeof(CString)) AfxThrowInvalidArgException();
+        SetSize(i+1);
+    }
+    m_pData[i]=value;
+}
 void CStringArray::SetAtGrow(INT_PTR i, const wchar_t* value) { SetAtGrow(i,CString(value)); }
 INT_PTR CStringArray::Add(const CString& value) { INT_PTR i=m_nSize; SetAtGrow(i,value); return i; }
 INT_PTR CStringArray::Append(const CStringArray& src) {
