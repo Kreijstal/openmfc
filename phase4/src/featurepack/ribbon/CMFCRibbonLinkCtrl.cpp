@@ -1,3 +1,4 @@
+#include "detail/RibbonElementSideState.h"
 // CMFCRibbonLinkCtrl — OpenMFC implementation.
 // Sources: retail mfc140/mfc140u disassembly; manual_small_stub_implementations.cpp.
 
@@ -24,10 +25,10 @@ extern "C" void MS_ABI impl__CopyFrom_CMFCRibbonButton__MEAAXAEBVCMFCRibbonBaseE
 extern "C" int MS_ABI impl__OpenLink_CMFCRibbonLinkCtrl__QEAAHXZ(void* pThis);
 extern "C" int MS_ABI impl__SetACCData_CMFCRibbonButton__UEAAHPEAVCWnd__AEAVCAccessibilityData___Z(
     CMFCRibbonButton* pThis, CWnd* pWnd, CAccessibilityData& data);
-extern "C" CSize* MS_ABI impl__GetCompactSize_CMFCRibbonButton__UEAA_AVCSize__PEAVCDC___Z(
-    const CMFCRibbonButton* pThis, CSize* pResult, CDC* pDC);
-extern "C" CSize* MS_ABI impl__GetRegularSize_CMFCRibbonButton__UEAA_AVCSize__PEAVCDC___Z(
-    const CMFCRibbonButton* pThis, CSize* pResult, CDC* pDC);
+extern "C" void* MS_ABI impl__GetCompactSize_CMFCRibbonButton__UEAA_AVCSize__PEAVCDC___Z(
+    const CMFCRibbonButton* pThis, void* pResult, CDC* pDC);
+extern "C" void* MS_ABI impl__GetRegularSize_CMFCRibbonButton__UEAA_AVCSize__PEAVCDC___Z(
+    const CMFCRibbonButton* pThis, void* pResult, CDC* pDC);
 extern "C" void MS_ABI impl__SetString___CSimpleStringT__W_00_ATL__QEAAXPEB_W_Z(
     void* pThis, const wchar_t* text);
 
@@ -35,29 +36,15 @@ namespace {
 // CMFCRibbonLinkCtrl is not declared in include/openmfc. Retail's Unicode
 // default constructor stores m_strLink at +0x270 (RVA 0x10ec30, mfc140u),
 // and CreateObject allocates 0x278 bytes (RVA 0x10ebf0, mfc140u).
-struct S_CMFCRibbonLinkCtrlLayout {
-    std::uint8_t inheritedButtonStorage[0x270];
-    alignas(8) std::uint8_t m_strLink[sizeof(CString)];
-};
-static_assert(sizeof(CString) == 8, "CString storage size used by retail CMFCRibbonLinkCtrl");
-static_assert(sizeof(SHELLEXECUTEINFOW) == 0x70,
-              "retail CMFCRibbonLinkCtrl ShellExecuteExW structure size");
-static_assert(offsetof(S_CMFCRibbonLinkCtrlLayout, m_strLink) == 0x270,
-              "retail CMFCRibbonLinkCtrl::m_strLink offset");
-static_assert(sizeof(S_CMFCRibbonLinkCtrlLayout) == 0x278,
-              "retail CMFCRibbonLinkCtrl size");
-
 CString* link_string(void* pThis) {
-    return reinterpret_cast<CString*>(static_cast<std::uint8_t*>(pThis) + 0x270);
+    return &static_cast<CMFCRibbonLinkCtrl*>(pThis)->m_strLink;
 }
 const CString* link_string(const void* pThis) {
-    return reinterpret_cast<const CString*>(static_cast<const std::uint8_t*>(pThis) + 0x270);
+    return &static_cast<const CMFCRibbonLinkCtrl*>(pThis)->m_strLink;
 }
 
 void construct_link_ctrl(void* pThis) {
-    impl___0CMFCRibbonButton__QEAA_XZ(pThis);
-    impl___0__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL__QEAA_XZ(
-        link_string(pThis));
+    new(pThis) CMFCRibbonLinkCtrl();
 }
 } // namespace
 
@@ -85,14 +72,10 @@ extern "C" void* MS_ABI impl___0CMFCRibbonLinkCtrl__QEAA_XZ(void* pThis) {
     return pThis;
 }
 
-// Retail mfc140u entry RVA 0x10ed60 releases m_strLink (+0x270), then enters
-// the inherited destructor path. Both subobjects are initialized by these
-// OpenMFC constructors; invoke their matching destructors in member/base order.
+// Retail mfc140u RVA 0x10ed60.
 // Symbol: ??1CMFCRibbonLinkCtrl@@UEAA@XZ
 extern "C" void MS_ABI impl___1CMFCRibbonLinkCtrl__UEAA_XZ(void* pThis) {
-    impl___1__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL__QEAA_XZ(
-        link_string(pThis));
-    impl___1CMFCRibbonButton__UEAA_XZ(pThis);
+    static_cast<CMFCRibbonLinkCtrl*>(pThis)->CMFCRibbonLinkCtrl::~CMFCRibbonLinkCtrl();
 }
 
 // Retail mfc140u RVA 0x10f050 calls CMFCRibbonButton::CopyFrom (entry RVA
@@ -109,35 +92,29 @@ extern "C" void MS_ABI impl__CopyFrom_CMFCRibbonLinkCtrl__UEAAXAEBVCMFCRibbonBas
         link_string(pThis), link_string(pSource));
 }
 
-// Retail mfc140u entry RVA 0x10ebf0 allocates 0x278 bytes and calls the
-// constructor at RVA 0x10ec30. The descriptor's factory callback is null in
-// RuntimeClasses.cpp, and OpenMFC still lacks the LinkCtrl-derived vtable; a
-// button-vtable approximation is not a retail-compatible factory result.
+// Retail mfc140u RVA 0x10ebf0.
 // Symbol: ?CreateObject@CMFCRibbonLinkCtrl@@SAPEAVCObject@@XZ
 extern "C" void* MS_ABI impl__CreateObject_CMFCRibbonLinkCtrl__SAPEAVCObject__XZ() {
-    return nullptr;
+    return new CMFCRibbonLinkCtrl();
 }
 
-// Retail's ANSI twin (entry RVA 0xe160, mfc140.dll) forwards through vtable
-// byte offset +0x200 (slot 64). OpenMFC does not model that LinkCtrl vtable
-// slot, so use its available CMFCRibbonButton sizing approximation instead.
+// Retail mfc140u RVA 0xe0b0.
 // Symbol: ?GetCompactSize@CMFCRibbonLinkCtrl@@UEAA?AVCSize@@PEAVCDC@@@Z
 extern "C" void* MS_ABI impl__GetCompactSize_CMFCRibbonLinkCtrl__UEAA_AVCSize__PEAVCDC___Z(
     void* pThis, void* pResult, CDC* pDC) {
-    impl__GetCompactSize_CMFCRibbonButton__UEAA_AVCSize__PEAVCDC___Z(
-        static_cast<const CMFCRibbonButton*>(pThis), static_cast<CSize*>(pResult), pDC);
-    return pResult;
+    return openmfc::ribbon_side::VSlot<void* (MS_ABI*)(void*,void*,CDC*)>(pThis,0x200)(pThis,pResult,pDC);
 }
 
-// Retail mfc140u entry RVA 0x10edb0 forwards through vtable byte offset
-// +0x510 and then applies inherited size/flag logic. Use the existing button
-// sizing approximation because the LinkCtrl vtable and retail state aren't modeled.
+// Retail mfc140u RVA 0x10edb0.
 // Symbol: ?GetRegularSize@CMFCRibbonLinkCtrl@@UEAA?AVCSize@@PEAVCDC@@@Z
 extern "C" void* MS_ABI impl__GetRegularSize_CMFCRibbonLinkCtrl__UEAA_AVCSize__PEAVCDC___Z(
     void* pThis, void* pResult, CDC* pDC) {
-    impl__GetRegularSize_CMFCRibbonButton__UEAA_AVCSize__PEAVCDC___Z(
-        static_cast<const CMFCRibbonButton*>(pThis), static_cast<CSize*>(pResult), pDC);
-    return pResult;
+    auto* link=static_cast<CMFCRibbonLinkCtrl*>(pThis);
+    openmfc::ribbon_side::VSlot<void (MS_ABI*)(void*)>(link,0x510)(link);
+    CSize size;
+    if(!link->m_bQuickAccessMode && !link->m_bFloatyMode) ::GetTextExtentPoint32W(pDC->m_hAttribDC,link->m_strText,link->m_strText.GetLength(),reinterpret_cast<SIZE*>(&size));
+    else openmfc::ribbon_side::VSlot<CSize* (MS_ABI*)(void*,CSize*,int)>(link,0x238)(link,&size,1);
+    size.cx+=2*link->m_szMargin.cx; size.cy+=2*link->m_szMargin.cy; *static_cast<CSize*>(pResult)=size; return pResult;
 }
 
 // Retail mfc140u entry RVA 0x10f2d0 tail-jumps to the OpenLink helper at

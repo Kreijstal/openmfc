@@ -1,3 +1,5 @@
+#include "detail/FramePosition.h"
+#include "detail/FrameVirtualCall.h"
 // CMFCToolBar — OpenMFC implementation.
 // Sources: global_mfc-feature-3_impl.cpp, global_mfc-feature-4_impl.cpp, global_mfc-feature-5_impl.cpp, global_mfctoolbar_batch1.cpp, global_mfctoolbar_batch2.cpp, mfccore.cpp
 
@@ -115,8 +117,7 @@ extern "C" void MS_ABI impl__RestoreFocus_CMFCToolBar__UEAAXXZ(CMFCToolBar* pThi
 // exist in the DLL only as those thunks from this translation unit's point of
 // view, so they are called through the thunks -- see AGENTS.md §"impl__".
 extern "C" void MS_ABI impl__RemoveAll_CObList__QEAAXXZ(CObList* pThis);
-extern "C" CObList::POSITION MS_ABI
-    impl__AddTail_CObList__QEAAPEAU__POSITION__PEAVCObject___Z(CObList* pThis, CObject* value);
+extern "C" void* MS_ABI impl__AddTail_CObList__QEAAPEAU__POSITION__PEAVCObject___Z(CObList* pThis, CObject* value);
 
 // Cross-file thunks used by the InsertButton / drag-over / focus / row-height
 // bodies further down.  Each one was grepped to a definition in the file named;
@@ -202,7 +203,7 @@ extern "C" void MS_ABI impl__AdjustLayout_CMFCToolBar__UEAAXXZ(CMFCToolBar* pThi
 namespace {
 constexpr UINT kTbbsSeparator = 0x0001;   // TBBS_SEPARATOR (afxres.h: TBSTYLE_SEP)
 // The live button list (mfccore.cpp side table; see InsertButton).
-inline std::vector<CMFCToolBarButton*>& SideButtons(CMFCToolBar* pThis)
+inline openmfc::detail::FrameListView<CMFCToolBarButton*>& SideButtons(CMFCToolBar* pThis)
 {
     return g_toolBarStates[pThis].buttons;
 }
@@ -211,7 +212,9 @@ inline std::vector<CMFCToolBarButton*>& SideButtons(CMFCToolBar* pThis)
 inline void DeleteSideButton(CMFCToolBar* pThis, CMFCToolBarButton* pButton)
 {
     if (!pButton) return;
-    g_toolBarStates[pThis].ownedButtons.erase(pButton);
+    auto& state = g_toolBarStates[pThis];
+    state.ownedButtons.erase(pButton);
+    if (state.customizeButton.get() == pButton) state.customizeButton.release();
     if (impl__IsKindOf_CObject__QEBAHPEBUCRuntimeClass___Z(
             pButton, impl__GetThisClass_CMFCToolBarMenuButton__SAPEAUCRuntimeClass__XZ()))
         g_menuButtonStates.erase(reinterpret_cast<CMFCToolBarMenuButton*>(pButton));
@@ -221,9 +224,7 @@ inline void DeleteSideButton(CMFCToolBar* pThis, CMFCToolBarButton* pButton)
 // (afxtoolbarbutton.h), CMFCToolBarMenuButton overrides it (exported body).
 inline void ButtonOnCancelMode(CMFCToolBarButton* pButton)
 {
-    if (pButton && impl__IsKindOf_CObject__QEBAHPEBUCRuntimeClass___Z(
-            pButton, impl__GetThisClass_CMFCToolBarMenuButton__SAPEAUCRuntimeClass__XZ()))
-        impl__OnCancelMode_CMFCToolBarMenuButton__UEAAXXZ(pButton);
+    if (pButton) openmfc::detail::FrameCompatibleVirtualCall<0xc0>(pButton, &CMFCToolBarButton::OnCancelMode);
 }
 } // namespace
 
@@ -397,9 +398,8 @@ extern "C" void* impl__m_hookMouseHelp_CMFCToolBar__1PEAUHHOOK____EA;
 // CObList::InsertBefore as this DLL defines it (core/collections/CObList.cpp):
 // note that definition takes the POSITION *by address* and dereferences it,
 // so it is called with &pos here.
-extern "C" CObList::POSITION MS_ABI
-    impl__InsertBefore_CObList__QEAAPEAU__POSITION__PEAU2_PEAVCObject___Z(
-        CObList* pThis, CObList::POSITION* pPos, CObject* value);
+extern "C" void* MS_ABI impl__InsertBefore_CObList__QEAAPEAU__POSITION__PEAU2_PEAVCObject___Z(
+        CObList* pThis, CObList::POSITION pPos, CObject* value);
 
 //   featurepack/toolbar/Thunks.cpp         : ??0CMFCToolBarButton@@QEAA@XZ
 extern "C" void* MS_ABI impl___0CMFCToolBarButton__QEAA_XZ(void* pThis);
@@ -1498,7 +1498,7 @@ extern "C" int MS_ABI impl__LoadResetOriginalState_CMFCToolBar__IEAAHAEAVCSettin
             CObject* p = lst.GetNext(pos);
             if (p && impl__IsKindOf_CObject__QEBAHPEBUCRuntimeClass___Z(
                          p, impl__GetThisClass_CMFCToolBarButton__SAPEAUCRuntimeClass__XZ()))
-                impl__AddTail_CObList__QEAAPEAU__POSITION__PEAVCObject___Z(&pThis->m_OrigResetButtons, p);
+                openmfc::detail::FramePosition(impl__AddTail_CObList__QEAAPEAU__POSITION__PEAVCObject___Z(&pThis->m_OrigResetButtons, p));
         }
     }
     impl__RemoveAll_CObList__QEAAXXZ(&lst);
@@ -1701,7 +1701,7 @@ extern "C" void MS_ABI impl__OnAfterButtonDelete_CMFCToolBar__MEAAXXZ(CMFCToolBa
 {
     if (!pThis) return;
     if (pThis->m_bFloating) {
-        pThis->AdjustLayout();
+        openmfc::detail::FrameCompatibleVirtualCall<0x428>(pThis, &CMFCToolBar::AdjustLayout);
     } else {
         impl__AdjustSizeImmediate_CPane__UEAAXH_Z(pThis, TRUE);
     }
@@ -1876,7 +1876,7 @@ extern "C" void MS_ABI impl__OnChangeVisualManager_CMFCToolBar__UEAAXXZ(CMFCTool
     }
 
     if (!pThis->m_bLocked) {
-        pThis->AdjustLayout();
+        openmfc::detail::FrameCompatibleVirtualCall<0x428>(pThis, &CMFCToolBar::AdjustLayout);
     }
 
     // retail tail (0x180151890): per-image adjustments + RedrawWindow.
@@ -2250,7 +2250,7 @@ extern "C" void MS_ABI impl__OnSettingChange_CMFCToolBar__IEAAXIPEB_W_Z(
     if (wParam <= 0x2f && ((mask >> wParam) & 1ULL)) {
         // TODO(clean-room): retail inits AFX_GLOBAL_DATA and calls UpdateFonts
         // (0x18006a9e0); the global data object is not modeled.
-        pThis->AdjustLayout();
+        openmfc::detail::FrameCompatibleVirtualCall<0x428>(pThis, &CMFCToolBar::AdjustLayout);
     }
 }
 // Retail (0x18015ad00):
@@ -2428,7 +2428,7 @@ extern "C" void MS_ABI impl__OnToolbarImage_CMFCToolBar__IEAAXXZ(CMFCToolBar* pT
 
     // TODO(clean-room): retail shows the CMFCToolBarButtonCustomizeDialog for
     // image-less buttons and restores m_bText/m_bImage on cancel; not modeled.
-    pThis->AdjustLayout();
+    openmfc::detail::FrameCompatibleVirtualCall<0x428>(pThis, &CMFCToolBar::AdjustLayout);
     pThis->m_bDrawTextLabels = TRUE;    // retail vslot 0x5b8 SetDrawTextLabels(TRUE)
 }
 // Retail (0x1801543c0):
@@ -2458,7 +2458,7 @@ extern "C" void MS_ABI impl__OnToolbarImageAndText_CMFCToolBar__IEAAXXZ(CMFCTool
         pButton->m_bImage = TRUE;
     }
 
-    pThis->AdjustLayout();
+    openmfc::detail::FrameCompatibleVirtualCall<0x428>(pThis, &CMFCToolBar::AdjustLayout);
 }
 // Retail (RVA 0x1587e0, mfc140u), decoded but NOT implemented:
 //     CMFCToolBarMenuButton* p = new CMFCToolBarMenuButton();      // 0x128 bytes, ctor 0x172790
@@ -2527,21 +2527,40 @@ extern "C" void MS_ABI impl__OnToolbarReset_CMFCToolBar__IEAAXXZ(CMFCToolBar* pT
     // TODO(clean-room): the CCommandManager image lookup (0x1803b1f90) and the
     // button-state reset are not modeled; only the layout/redraw is kept.
     (void)pButton;
-    pThis->AdjustLayout();
+    openmfc::detail::FrameCompatibleVirtualCall<0x428>(pThis, &CMFCToolBar::AdjustLayout);
     pThis->RedrawWindow(nullptr, nullptr, 0x505);
 }
-// Retail (0x180154500) walks the real m_Buttons CObList for the button at
-// m_iSelected and toggles a group separator (InsertSeparator via vslot 0x6a0
-// or RemoveButton of the previous button), then AdjustLayout. The walk uses
-// the real CObList which OpenMFC keeps empty (live buttons are side-table
-// backed in mfccore.cpp), so only the relayout survives.
+// Retail 0x154500 toggles the separator preceding m_iSelected.
 // Symbol: ?OnToolbarStartGroup@CMFCToolBar@@IEAAXXZ
 extern "C" void MS_ABI impl__OnToolbarStartGroup_CMFCToolBar__IEAAXXZ(CMFCToolBar* pThis)
 {
-    if (!pThis) return;
-    // TODO(clean-room): partially transcribed -- the separator toggle walks the
-    // real m_Buttons list and uses the InsertSeparator virtual; not modeled.
-    pThis->AdjustLayout();
+    // Retail 0x154500: inspect the predecessor of the selected native entry.
+    CObject* previous = nullptr;
+    auto position = pThis->m_Buttons.GetHeadPosition();
+    int index = 0;
+    while (position != CObList::POSITION(nullptr)) {
+        CObject* current = pThis->m_Buttons.GetNext(position);
+        if (index == pThis->m_iSelected) {
+            if (!previous) AfxThrowInvalidArgException();
+            auto* button = static_cast<CMFCToolBarButton*>(previous);
+            if (button->m_nStyle & TBSTYLE_SEP) {
+                if (button->m_bVisible) {
+                    if (openmfc::detail::FrameUsesRetailSlots(pThis))
+                        openmfc::detail::FrameSlotCall<0x6a8, BOOL>(pThis, index - 1);
+                    else impl__RemoveButton_CMFCToolBar__UEAAHH_Z(pThis, index - 1);
+                }
+            } else {
+                pThis->m_iSelected = index + 1;
+                if (openmfc::detail::FrameUsesRetailSlots(pThis))
+                    openmfc::detail::FrameSlotCall<0x6a0, int>(pThis, static_cast<INT_PTR>(index));
+                else impl__InsertSeparator_CMFCToolBar__UEAAH_J_Z(pThis, index);
+            }
+            break;
+        }
+        previous = current;
+        ++index;
+    }
+    openmfc::detail::FrameCompatibleVirtualCall<0x428>(pThis, &CMFCToolBar::AdjustLayout);
 }
 // Retail (0x1801545a0):
 //     pButton = GetButton(m_iSelected); if NULL return;
@@ -2567,7 +2586,7 @@ extern "C" void MS_ABI impl__OnToolbarText_CMFCToolBar__IEAAXXZ(CMFCToolBar* pTh
         pButton->m_bImage = TRUE;
     }
 
-    pThis->AdjustLayout();
+    openmfc::detail::FrameCompatibleVirtualCall<0x428>(pThis, &CMFCToolBar::AdjustLayout);
     pThis->m_bDrawTextLabels = TRUE;    // retail vslot 0x5b8 SetDrawTextLabels(TRUE)
 }
 // Retail (0x180151c80) builds a stack CMFCToolBarCmdUI and routes every
@@ -2980,7 +2999,7 @@ extern "C" void MS_ABI impl__RemoveAllButtons_CMFCToolBar__UEAAXXZ(CMFCToolBar* 
     pThis->m_iButtonCapture = -1;
     pThis->m_iHighlighted = -1;
     pThis->m_iSelected = -1;
-    std::vector<CMFCToolBarButton*>& buttons = SideButtons(pThis);
+    openmfc::detail::FrameListView<CMFCToolBarButton*>& buttons = SideButtons(pThis);
     while (!buttons.empty()) {
         CMFCToolBarButton* pButton = buttons.front();
         buttons.erase(buttons.begin());
@@ -3050,7 +3069,7 @@ bool RemoveLiveToolbarButton(CMFCToolBar& toolbar, ToolBarState& state, int inde
 // Symbol: ?RemoveButton@CMFCToolBar@@UEAAHH@Z
 extern "C" int MS_ABI impl__RemoveButton_CMFCToolBar__UEAAHH_Z(CMFCToolBar* pThis, int iIndex)
 {
-    std::vector<CMFCToolBarButton*>& buttons = SideButtons(pThis);
+    openmfc::detail::FrameListView<CMFCToolBarButton*>& buttons = SideButtons(pThis);
     const int nCount = static_cast<int>(buttons.size());
     if (iIndex >= nCount || iIndex < 0) return FALSE;
     if (iIndex == nCount - 1 && pThis->m_pCustomizeBtn != nullptr) return FALSE;
@@ -3074,7 +3093,7 @@ extern "C" int MS_ABI impl__RemoveButton_CMFCToolBar__UEAAHH_Z(CMFCToolBar* pThi
 
     // Trailing separators (never the first button, never the customize button).
     {
-        std::vector<CMFCToolBarButton*>& v = SideButtons(pThis);
+        openmfc::detail::FrameListView<CMFCToolBarButton*>& v = SideButtons(pThis);
         int iNode = static_cast<int>(v.size()) - 1;
         if (iNode >= 0 && v[iNode] == pThis->m_pCustomizeBtn) --iNode;
         while (iNode > 0) {
@@ -3408,19 +3427,27 @@ extern "C" int MS_ABI impl__SmartUpdate_CMFCToolBar__MEAAHAEBVCObList___Z(
     // (0x180159950) is not modeled.
     return 0;
 }
-// Retail (0x180154c40) computes the size via SizeToolBar and CanBeResized.
-// CSize is returned through the hidden return pointer used by MSVC for the
-// exported ?AVCSize@@ methods (see cbarcore.cpp).
+
+extern "C" int MS_ABI impl__CalcMaxButtonHeight_CMFCToolBar__MEAAHXZ(CMFCToolBar*);
+extern "C" CSize* MS_ABI impl__CalcSize_CMFCToolBar__UEAA_AVCSize__H_Z(CMFCToolBar*, CSize*, int);
+// Retail 0x154c40: native members and retail virtual dispatch.
 // Symbol: ?StretchPane@CMFCToolBar@@UEAA?AVCSize@@HH@Z
-extern "C" void MS_ABI impl__StretchPane_CMFCToolBar__UEAA_AVCSize__HH_Z(
-    CSize* pRet, CMFCToolBar* pThis, int cx, int cy)
+extern "C" CSize* MS_ABI impl__StretchPane_CMFCToolBar__UEAA_AVCSize__HH_Z(CMFCToolBar* pThis, CSize* pRet, int cx, int cy)
 {
-    if (!pRet) return;
-    new(pRet) CSize(0, 0);
-    if (!pThis) return;
-    (void)cx; (void)cy;
-    // TODO(clean-room): transcribed partially -- retail sizes the pane through
-    // SizeToolBar and CanBeResized (vslot 0x2d8); not modeled.
+    // Retail 0x154c40; preserve every override and the hidden result ABI.
+    if (pThis->m_pCustomizeBtn) *reinterpret_cast<BOOL*>(reinterpret_cast<unsigned char*>(pThis->m_pCustomizeBtn) + 0x148) = FALSE;
+    const bool native = openmfc::detail::FrameUsesRetailSlots(pThis);
+    *reinterpret_cast<int*>(reinterpret_cast<unsigned char*>(pThis) + 0x1130) = native ?
+        openmfc::detail::FrameSlotCall<0x848, int>(pThis) : impl__CalcMaxButtonHeight_CMFCToolBar__MEAAHXZ(pThis);
+    new (pRet) CSize(0, 0);
+    impl__SizeToolBar_CMFCToolBar__IEAAXHH_Z(pThis, cx, cy);
+    const BOOL vertical = !(native ? openmfc::detail::FrameSlotCall<0x2d8, BOOL>(pThis) : (pThis->m_dwStyle & CBRS_ORIENT_HORZ));
+    if (native) {
+        auto calc = reinterpret_cast<CSize*(*)(void*, CSize*, BOOL)>((*reinterpret_cast<void***>(pThis))[0x558 / 8]);
+        calc(pThis, pRet, vertical);
+    } else impl__CalcSize_CMFCToolBar__UEAA_AVCSize__H_Z(pThis, pRet, vertical);
+    if (!*reinterpret_cast<void**>(reinterpret_cast<unsigned char*>(pThis) + 0x128)) pThis->m_nMRUWidth = vertical ? pRet->cy : pRet->cx;
+    return pRet;
 }
 // Retail (RVA 0x156cb0, mfc140u) is the WH_MOUSE hook procedure SetHelpMode
 // installs.  Its first branch is transcribed:
@@ -3720,7 +3747,7 @@ extern "C" void MS_ABI impl__EnableTextLabels_CMFCToolBar__QEAAXH_Z(
     if (!pThis) return;
     if (pThis->m_bMenuMode) return;
     pThis->m_bTextLabels = bEnable;
-    pThis->AdjustLayout();
+    openmfc::detail::FrameCompatibleVirtualCall<0x428>(pThis, &CMFCToolBar::AdjustLayout);
 }
 // CMFCToolBar::GetHighlightedButton() — retail:
 //     mov edx,[rcx+0x1138]      ; m_iHighlighted
@@ -4094,6 +4121,9 @@ CMFCToolBar::CMFCToolBar() {
     m_bShowHotBorder = TRUE;
 }
 CMFCToolBar::~CMFCToolBar() {
+    // Retail 0x14d6b0 owns both original-button lists.
+    while (!m_OrigButtons.IsEmpty()) delete m_OrigButtons.RemoveHead();
+    while (!m_OrigResetButtons.IsEmpty()) delete m_OrigResetButtons.RemoveHead();
     if (m_bStretchButton) EndToolbarStretch(*this, false);
     if (impl__m_pSelToolbar_CMFCToolBar__1PEAV1_EA == this) impl__m_pSelToolbar_CMFCToolBar__1PEAV1_EA = nullptr;
     m_DropTarget.Revoke();
@@ -4101,8 +4131,7 @@ CMFCToolBar::~CMFCToolBar() {
     if (m_hWnd) ::RemoveWindowSubclass(m_hWnd, FeatureToolbarPaintSubclass, reinterpret_cast<UINT_PTR>(this));
     // Retail (~CMFCToolBar, RVA 0x14d6b0 mfc140u) ends with
     // m_AccelKeys.RemoveAll() at 0x14d759; release the map's blocks the same
-    // way.  (Retail also deletes the m_OrigButtons / m_OrigResetButtons items
-    // and calls RemoveAllButtons first; those are not reproduced here.)
+    // way. ClearToolBarState below releases the live native button list.
     AccelMapRemoveAll(AccelKeysOf(this));
     ClearToolBarState(this);
 }
@@ -4115,7 +4144,7 @@ BOOL CMFCToolBar::Create(CWnd* pParentWnd, DWORD dwStyle, UINT nID) {
 
     if (!::SetWindowSubclass(m_hWnd, FeatureToolbarPaintSubclass, reinterpret_cast<UINT_PTR>(this),
                              reinterpret_cast<DWORD_PTR>(this))) {
-        DestroyWindow();
+        openmfc::detail::FrameCompatibleVirtualCall<0x0d0>(this, &CWnd::DestroyWindow);
         return FALSE;
     }
     m_dwStyle = (m_dwStyle & ~0xf000u) | (dwStyle & 0xf000u);
@@ -4135,6 +4164,7 @@ BOOL CMFCToolBar::SetButtons(const UINT* lpIDArray, int nIDCount, BOOL bImages) 
     if (m_bStretchButton) EndToolbarStretch(*this);
     ToolBarState& state = g_toolBarStates[this];
     ClearToolBarButtons(state);
+    m_pCustomizeBtn = nullptr;
 
     for (int i = 0; i < nIDCount; ++i) {
         UINT id = lpIDArray[i];
@@ -4204,14 +4234,11 @@ BOOL CMFCToolBar::ReplaceButton(UINT nID, const CMFCToolBarButton& button, BOOL)
     return FALSE;
 }
 int CMFCToolBar::GetCount() const {
-    auto it = g_toolBarStates.find(this);
-    return it == g_toolBarStates.end() ? 0 : static_cast<int>(it->second.buttons.size());
+    return static_cast<int>(m_Buttons.GetCount());
 }
-CMFCToolBarButton* CMFCToolBar::GetButton(int nIndex) const {
-    auto it = g_toolBarStates.find(this);
-    if (it == g_toolBarStates.end()) return nullptr;
-    if (nIndex < 0 || nIndex >= static_cast<int>(it->second.buttons.size())) return nullptr;
-    return it->second.buttons[nIndex];
+CMFCToolBarButton* CMFCToolBar::GetButton(int index) const {
+    auto position = m_Buttons.FindIndex(index);
+    return position == CObList::POSITION(nullptr) ? nullptr : static_cast<CMFCToolBarButton*>(m_Buttons.GetAt(position));
 }
 void CMFCToolBar::SetSizes(SIZE sizeButton, SIZE sizeImage) {
     for (auto& entry : g_toolBarStates) {
@@ -4260,7 +4287,7 @@ void CMFCToolBar::AdjustLayout() {
     }
 }
 void CMFCToolBar::AdjustSize() {
-    AdjustLayout();
+    openmfc::detail::FrameCompatibleVirtualCall<0x428>(this, &CMFCToolBar::AdjustLayout);
 }
 CString CMFCToolBar::GetButtonText(int nIndex) const {
     CMFCToolBarButton* button = GetButton(nIndex);
@@ -5410,8 +5437,8 @@ CObList& OpenMFC_AllToolbars()
     for (auto& entry : g_toolBarStates) {
         CMFCToolBar* pBar = const_cast<CMFCToolBar*>(entry.first);
         if (pBar) {
-            impl__AddTail_CObList__QEAAPEAU__POSITION__PEAVCObject___Z(
-                &s_lstAllToolbars, static_cast<CObject*>(pBar));
+            openmfc::detail::FramePosition(impl__AddTail_CObList__QEAAPEAU__POSITION__PEAVCObject___Z(
+                &s_lstAllToolbars, static_cast<CObject*>(pBar)));
         }
     }
     return s_lstAllToolbars;
@@ -5512,8 +5539,8 @@ extern "C" int MS_ABI impl__GetCommandButtons_CMFCToolBar__SAHIAEAVCObList___Z(
             CMFCToolBarButton* pButton = pBar->GetButton(i);
             if (!pButton) break;
             if (pButton->m_nID == uiCmd) {
-                impl__AddTail_CObList__QEAAPEAU__POSITION__PEAVCObject___Z(
-                    pLstButtons, static_cast<CObject*>(pButton));
+                openmfc::detail::FramePosition(impl__AddTail_CObList__QEAAPEAU__POSITION__PEAVCObject___Z(
+                    pLstButtons, static_cast<CObject*>(pButton)));
                 ++nCount;
             }
         }
@@ -5974,7 +6001,7 @@ extern "C" int MS_ABI impl__InsertResetStateButton_CMFCToolBar__IEAAHAEBVCMFCToo
     impl__CopyFrom_CMFCToolBarButton__UEAAXAEBV1__Z(pButton, pSrc);
 
     if (iInsertAt == -1 || iInsertAt == nCount) {
-        impl__AddTail_CObList__QEAAPEAU__POSITION__PEAVCObject___Z(&pThis->m_OrigResetButtons, pButton);
+        openmfc::detail::FramePosition(impl__AddTail_CObList__QEAAPEAU__POSITION__PEAVCObject___Z(&pThis->m_OrigResetButtons, pButton));
         return static_cast<int>(pThis->m_OrigResetButtons.GetCount() - 1);
     }
 
@@ -5983,8 +6010,8 @@ extern "C" int MS_ABI impl__InsertResetStateButton_CMFCToolBar__IEAAHAEBVCMFCToo
         delete pButton;   // retail throws before allocating; keep no leak
         return -1;
     }
-    impl__InsertBefore_CObList__QEAAPEAU__POSITION__PEAU2_PEAVCObject___Z(
-        &pThis->m_OrigResetButtons, &pos, pButton);
+    openmfc::detail::FramePosition(impl__InsertBefore_CObList__QEAAPEAU__POSITION__PEAU2_PEAVCObject___Z(
+        &pThis->m_OrigResetButtons, pos, pButton));
     return iInsertAt;
 }
 
@@ -7129,7 +7156,7 @@ extern "C" void MS_ABI impl__ResetImages_CMFCToolBar__UEAAXXZ(CMFCToolBar* pThis
     }
 
     if (pThis->m_bFloating) {
-        pThis->AdjustLayout();
+        openmfc::detail::FrameCompatibleVirtualCall<0x428>(pThis, &CMFCToolBar::AdjustLayout);
     }
 }
 
@@ -7202,8 +7229,8 @@ extern "C" int MS_ABI impl__RestoreOriginalState_CMFCToolBar__UEAAHXZ(CMFCToolBa
     if (!pThis) return FALSE;
     if (pThis->m_uiOriginalResID == 0) return FALSE;
 
-    const int bRet = pThis->LoadToolBar(pThis->m_uiOriginalResID, 0, 0, FALSE, 0, 0, 0) ? TRUE : FALSE;
-    pThis->AdjustLayout();
+    const int bRet = openmfc::detail::FrameCompatibleVirtualCall<0x670>(pThis, &CMFCToolBar::LoadToolBar, pThis->m_uiOriginalResID, 0, 0, FALSE, 0, 0, 0) ? TRUE : FALSE;
+    openmfc::detail::FrameCompatibleVirtualCall<0x428>(pThis, &CMFCToolBar::AdjustLayout);
 
     if (pThis->m_bFloating) {
         impl__RecalcLayout_CPane__UEAAXXZ(pThis);
@@ -7585,6 +7612,9 @@ void CMFCToolBar::Serialize(CArchive& archive) {
     if (ownsCustomize) state.ownedButtons.erase(customize);
     state.buttons.swap(restored.buttons);
     state.ownedButtons.swap(restored.ownedButtons);
+    // The customize button has moved to the new live list; the old snapshot borrows it.
+    if (retainInList)
+        restored.buttons.erase(std::remove(restored.buttons.begin(), restored.buttons.end(), customize), restored.buttons.end());
     ClearToolBarButtons(restored);
     m_iButtonCapture = -1;
     m_iHighlighted = -1;
@@ -7634,7 +7664,7 @@ extern "C" void MS_ABI impl__SetButtonInfo_CMFCToolBar__QEAAXHIIH_Z(
     impl__SetImage_CMFCToolBarButton__UEAAXH_Z(pButton, iImage);   // TODO(clean-room): vslot 0x190 not dispatched
 
     if ((nStyle & 1u) != 0 && iImage > 0) {   // kTbbsSeparator: a separator's "image" is its width
-        pThis->AdjustLayout();
+        openmfc::detail::FrameCompatibleVirtualCall<0x428>(pThis, &CMFCToolBar::AdjustLayout);
     }
     impl__InvalidateButton_CMFCToolBar__QEAAPEAVCMFCToolBarButton__H_Z(pThis, nIndex);
 }

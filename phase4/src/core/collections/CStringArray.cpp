@@ -4,14 +4,8 @@
 #define OPENMFC_APPCORE_IMPL
 
 #include "detail/FilecoreSupport.h"
-// Ribbon-info combo boxes contain a native CStringArray. Keep compact array
-// instances on their existing adapter; native instances use their real CArray fields.
-extern void* const g_retailVft_CStringArray[];
-namespace {
-using RibbonStrings=CArray<CString,const CString&>;
-bool NativeStrings(const void* p) {return *static_cast<void* const* const*>(p)==g_retailVft_CStringArray;}
-RibbonStrings& NativeStringsAt(const void* p) {return *reinterpret_cast<RibbonStrings*>(const_cast<void*>(p));}
-}
+#include "detail/RetailCoreVtables.h"
+extern "C" void* MS_ABI impl___2_YAPEAX_K_Z(size_t);
 IMPLEMENT_SERIAL(CStringArray,CObject,0)
 
 #define OPENMFC_WRAP_CTOR0(fn_name, class_name) \
@@ -28,7 +22,7 @@ extern "C" void MS_ABI fn_name(class_name* pThis) { \
 // Symbol: ??1CStringArray@@UEAA@XZ
 extern "C" void MS_ABI impl___1CStringArray__UEAA_XZ(CStringArray* pThis) {
  if(!pThis) return;
- if(NativeStrings(pThis)) NativeStringsAt(pThis).~CArray();else pThis->CStringArray::~CStringArray();
+ pThis->CStringArray::~CStringArray();
 }
 #undef OPENMFC_WRAP_DTOR
 // Symbol: ?Append@CStringArray@@QEAA_JAEBV1@@Z
@@ -76,37 +70,94 @@ extern "C" void MS_ABI impl__SetAtGrow_CStringArray__QEAAX_JAEBV__CStringT__WV__
 extern "C" void MS_ABI impl__SetAtGrow_CStringArray__QEAAX_JPEB_W_Z(CStringArray* pThis, long long nIndex, const wchar_t* value) { if (pThis) pThis->SetAtGrow(nIndex, value); }
 // Symbol: ?SetSize@CStringArray@@QEAAX_J0@Z
 extern "C" void MS_ABI impl__SetSize_CStringArray__QEAAX_J0_Z(CStringArray* pThis, long long nNewSize, long long nGrowBy) { if (pThis) pThis->SetSize(nNewSize, nGrowBy); }
-CStringArray::CStringArray() {
-    std::lock_guard<std::mutex> lock(g_collectionStateMutex);
-    EnsureCollectionState<CStringArray, ArrayWrapperState<CString, const CString&>>(this);
+// Retail 0x1d4d90: all four members start at zero.
+CStringArray::CStringArray() : m_pData(nullptr), m_nSize(0), m_nMaxSize(0), m_nGrowBy(0) {
+    OpenMFC_InstallRetailVft_CStringArray(this);
 }
 CStringArray::~CStringArray() {
-    std::lock_guard<std::mutex> lock(g_collectionStateMutex);
-    RemoveCollectionState<CStringArray, ArrayWrapperState<CString, const CString&>>(this);
+    // Retail 0x1d4db0 releases elements/storage without clearing the member words.
+    OpenMFC_InstallRetailVft_CStringArray(this);
+    for (INT_PTR i=0;i<m_nSize;++i) m_pData[i].~CString();
+    free(m_pData);
 }
-INT_PTR CStringArray::GetSize() const { if(NativeStrings(this)) {return NativeStringsAt(this).GetSize();}  std::lock_guard<std::mutex> lock(g_collectionStateMutex); const auto* data = FindArrayStorage<CStringArray, CString, const CString&>(this); return data ? data->GetSize() : 0; }
-INT_PTR CStringArray::GetCount() const { return GetSize(); }
-BOOL CStringArray::IsEmpty() const { return GetSize() == 0; }
-INT_PTR CStringArray::GetUpperBound() const { return GetSize() - 1; }
-void CStringArray::SetSize(INT_PTR nNewSize, INT_PTR nGrowBy) { if(NativeStrings(this)) {NativeStringsAt(this).SetSize(nNewSize,nGrowBy);return;}  std::lock_guard<std::mutex> lock(g_collectionStateMutex); EnsureArrayStorage<CStringArray, CString, const CString&>(this).SetSize(ClampCollectionSize(nNewSize), ClampCollectionGrow(nGrowBy)); }
-void CStringArray::FreeExtra() { if(NativeStrings(this)) {NativeStringsAt(this).FreeExtra();return;}  std::lock_guard<std::mutex> lock(g_collectionStateMutex); EnsureArrayStorage<CStringArray, CString, const CString&>(this).FreeExtra(); }
-void CStringArray::RemoveAll() { if(NativeStrings(this)) {NativeStringsAt(this).RemoveAll();return;}  std::lock_guard<std::mutex> lock(g_collectionStateMutex); EnsureArrayStorage<CStringArray, CString, const CString&>(this).RemoveAll(); }
-CString CStringArray::GetAt(INT_PTR nIndex) const { if(NativeStrings(this)) {return NativeStringsAt(this).GetAt(nIndex);}  std::lock_guard<std::mutex> lock(g_collectionStateMutex); return EnsureArrayStorage<CStringArray, CString, const CString&>(this).GetAt(ClampCollectionSize(nIndex)); }
-void CStringArray::SetAt(INT_PTR nIndex, const CString& newElement) { if(NativeStrings(this)) {NativeStringsAt(this).SetAt(nIndex,newElement);return;}  std::lock_guard<std::mutex> lock(g_collectionStateMutex); EnsureArrayStorage<CStringArray, CString, const CString&>(this).SetAt(ClampCollectionSize(nIndex), newElement); }
-CString& CStringArray::ElementAt(INT_PTR nIndex) { if(NativeStrings(this)) {return NativeStringsAt(this).ElementAt(nIndex);}  std::lock_guard<std::mutex> lock(g_collectionStateMutex); return EnsureArrayStorage<CStringArray, CString, const CString&>(this).ElementAt(ClampCollectionSize(nIndex)); }
-const CString& CStringArray::ElementAt(INT_PTR nIndex) const { if(NativeStrings(this)) {return NativeStringsAt(this).ElementAt(nIndex);}  std::lock_guard<std::mutex> lock(g_collectionStateMutex); return EnsureArrayStorage<CStringArray, CString, const CString&>(this).ElementAt(ClampCollectionSize(nIndex)); }
-CString CStringArray::operator[](INT_PTR nIndex) const { return GetAt(nIndex); }
-CString& CStringArray::operator[](INT_PTR nIndex) { return ElementAt(nIndex); }
-CString* CStringArray::GetData() { if(NativeStrings(this)) {return NativeStringsAt(this).GetData();}  std::lock_guard<std::mutex> lock(g_collectionStateMutex); return EnsureArrayStorage<CStringArray, CString, const CString&>(this).GetData(); }
-const CString* CStringArray::GetData() const { if(NativeStrings(this)) {return NativeStringsAt(this).GetData();}  std::lock_guard<std::mutex> lock(g_collectionStateMutex); return EnsureArrayStorage<CStringArray, CString, const CString&>(this).GetData(); }
-void CStringArray::SetAtGrow(INT_PTR nIndex, const CString& newElement) { if(NativeStrings(this)) {NativeStringsAt(this).SetAtGrow(nIndex,newElement);return;}  std::lock_guard<std::mutex> lock(g_collectionStateMutex); EnsureArrayStorage<CStringArray, CString, const CString&>(this).SetAtGrow(ClampCollectionSize(nIndex), newElement); }
-void CStringArray::SetAtGrow(INT_PTR nIndex, const wchar_t* newElement) { SetAtGrow(nIndex, NormalizeStringKey(newElement)); }
-INT_PTR CStringArray::Add(const CString& newElement) { if(NativeStrings(this)) {return NativeStringsAt(this).Add(newElement);}  std::lock_guard<std::mutex> lock(g_collectionStateMutex); return EnsureArrayStorage<CStringArray, CString, const CString&>(this).Add(newElement); }
-INT_PTR CStringArray::Append(const CStringArray& src) { if(NativeStrings(this)||NativeStrings(&src)) {INT_PTR base=GetSize(),count=src.GetSize();SetSize(base+count);for(INT_PTR i=0;i<count;++i) SetAt(base+i,src.GetAt(i));return base;} std::lock_guard<std::mutex> lock(g_collectionStateMutex); auto& data = EnsureArrayStorage<CStringArray, CString, const CString&>(this); const auto& srcData = EnsureArrayStorage<CStringArray, CString, const CString&>(&src); return data.Append(srcData); }
-void CStringArray::Copy(const CStringArray& src) { if(NativeStrings(this)||NativeStrings(&src)) {if(this==&src) return;SetSize(src.GetSize());for(INT_PTR i=0;i<src.GetSize();++i) SetAt(i,src.GetAt(i));return;} std::lock_guard<std::mutex> lock(g_collectionStateMutex); auto& data = EnsureArrayStorage<CStringArray, CString, const CString&>(this); const auto& srcData = EnsureArrayStorage<CStringArray, CString, const CString&>(&src); data.Copy(srcData); }
-void CStringArray::InsertAt(INT_PTR nIndex, const CString& newElement, INT_PTR nCount) { if(NativeStrings(this)) {NativeStringsAt(this).InsertAt(nIndex,newElement,nCount);return;}  std::lock_guard<std::mutex> lock(g_collectionStateMutex); EnsureArrayStorage<CStringArray, CString, const CString&>(this).InsertAt(ClampCollectionSize(nIndex), newElement, ClampCollectionSize(nCount)); }
-void CStringArray::InsertAt(INT_PTR nIndex, const wchar_t* newElement, INT_PTR nCount) { InsertAt(nIndex, NormalizeStringKey(newElement), nCount); }
-void CStringArray::RemoveAt(INT_PTR nIndex, INT_PTR nCount) { if(NativeStrings(this)) {NativeStringsAt(this).RemoveAt(nIndex,nCount);return;}  std::lock_guard<std::mutex> lock(g_collectionStateMutex); EnsureArrayStorage<CStringArray, CString, const CString&>(this).RemoveAt(ClampCollectionSize(nIndex), ClampCollectionSize(nCount)); }
-void CStringArray::InsertAt(INT_PTR nStartIndex, CStringArray* pNewArray) { if(pNewArray&&(NativeStrings(this)||NativeStrings(pNewArray))) {INT_PTR count=pNewArray->GetSize();if(count) {InsertAt(nStartIndex,pNewArray->GetAt(0),count);for(INT_PTR i=0;i<count;++i) SetAt(nStartIndex+i,pNewArray->GetAt(i));}return;} if (!pNewArray) return; std::lock_guard<std::mutex> lock(g_collectionStateMutex); auto& data = EnsureArrayStorage<CStringArray, CString, const CString&>(this); auto& srcData = EnsureArrayStorage<CStringArray, CString, const CString&>(pNewArray); data.InsertAt(ClampCollectionSize(nStartIndex), &srcData); }
-void CStringArray::Serialize(CArchive& ar) { if(NativeStrings(this)) {NativeStringsAt(this).Serialize(ar);return;}  std::lock_guard<std::mutex> lock(g_collectionStateMutex); auto& data = EnsureArrayStorage<CStringArray, CString, const CString&>(this); if (ar.IsStoring()) ar << data; else ar >> data; }
-void CStringArray::InsertEmpty(INT_PTR nIndex, INT_PTR nCount) { if(NativeStrings(this)) {NativeStringsAt(this).InsertAt(nIndex,CString(),nCount);return;}  std::lock_guard<std::mutex> lock(g_collectionStateMutex); EnsureArrayStorage<CStringArray, CString, const CString&>(this).InsertAt(ClampCollectionSize(nIndex), CString(), ClampCollectionSize(nCount)); }
+INT_PTR CStringArray::GetSize() const { return m_nSize; }
+INT_PTR CStringArray::GetCount() const { return m_nSize; }
+BOOL CStringArray::IsEmpty() const { return !m_nSize; }
+INT_PTR CStringArray::GetUpperBound() const { return m_nSize-1; }
+void CStringArray::SetSize(INT_PTR size, INT_PTR grow) {
+    if (size<0 || size>INT_PTR(SIZE_MAX/sizeof(CString))) AfxThrowInvalidArgException();
+    if (grow>=0) m_nGrowBy=grow;
+    if (!size) {
+        for (INT_PTR i=0;i<m_nSize;++i) m_pData[i].~CString();
+        free(m_pData); m_pData=nullptr; m_nSize=m_nMaxSize=0; return;
+    }
+    if (size>m_nMaxSize) {
+        INT_PTR extra=m_nGrowBy;
+        if (!extra) { extra=m_nSize/8; if (extra<4) extra=4; if (extra>1024) extra=1024; }
+        INT_PTR capacity=m_pData && size<m_nMaxSize+extra ? m_nMaxSize+extra : size;
+        if (capacity<size || capacity>INT_PTR(SIZE_MAX/sizeof(CString))) AfxThrowInvalidArgException();
+        CString* data=static_cast<CString*>(impl___2_YAPEAX_K_Z(size_t(capacity)*sizeof(CString)));
+        if (m_nSize) memcpy(data,m_pData,size_t(m_nSize)*sizeof(CString));
+        free(m_pData); m_pData=data; m_nMaxSize=capacity;
+    }
+    if (size>m_nSize) for (INT_PTR i=m_nSize;i<size;++i) new (m_pData+i) CString();
+    else for (INT_PTR i=size;i<m_nSize;++i) m_pData[i].~CString();
+    m_nSize=size;
+}
+void CStringArray::FreeExtra() {
+    if (m_nSize==m_nMaxSize) return;
+    CString* data=nullptr;
+    if (m_nSize) { data=static_cast<CString*>(impl___2_YAPEAX_K_Z(size_t(m_nSize)*sizeof(CString))); memcpy(data,m_pData,size_t(m_nSize)*sizeof(CString)); }
+    free(m_pData); m_pData=data; m_nMaxSize=m_nSize;
+}
+void CStringArray::RemoveAll() { SetSize(0); }
+CString CStringArray::GetAt(INT_PTR i) const { return ElementAt(i); }
+void CStringArray::SetAt(INT_PTR i, const CString& value) { ElementAt(i)=value; }
+CString& CStringArray::ElementAt(INT_PTR i) { if (i<0 || i>=m_nSize) AfxThrowInvalidArgException(); return m_pData[i]; }
+const CString& CStringArray::ElementAt(INT_PTR i) const { if (i<0 || i>=m_nSize) AfxThrowInvalidArgException(); return m_pData[i]; }
+CString CStringArray::operator[](INT_PTR i) const { return GetAt(i); }
+CString& CStringArray::operator[](INT_PTR i) { return ElementAt(i); }
+CString* CStringArray::GetData() { return m_pData; }
+const CString* CStringArray::GetData() const { return m_pData; }
+void CStringArray::SetAtGrow(INT_PTR i, const CString& value) {
+    if (i<0 || i==INTPTR_MAX) AfxThrowInvalidArgException();
+    if (i>=m_nSize) {
+        // Retail 0x1d5173 rejects a source in the allocation before reallocating it.
+        const auto source=reinterpret_cast<UINT_PTR>(&value);
+        const auto begin=reinterpret_cast<UINT_PTR>(m_pData);
+        if (i>=m_nMaxSize && source>=begin && source<begin+size_t(m_nMaxSize)*sizeof(CString)) AfxThrowInvalidArgException();
+        SetSize(i+1);
+    }
+    m_pData[i]=value;
+}
+void CStringArray::SetAtGrow(INT_PTR i, const wchar_t* value) { SetAtGrow(i,CString(value)); }
+INT_PTR CStringArray::Add(const CString& value) { INT_PTR i=m_nSize; SetAtGrow(i,value); return i; }
+INT_PTR CStringArray::Append(const CStringArray& src) {
+    if (&src==this || src.m_nSize>INTPTR_MAX-m_nSize) AfxThrowInvalidArgException();
+    INT_PTR old=m_nSize; SetSize(old+src.m_nSize);
+    for (INT_PTR i=0;i<src.m_nSize;++i) m_pData[old+i]=src.m_pData[i];
+    return old;
+}
+void CStringArray::Copy(const CStringArray& src) { if (&src==this) return; SetSize(src.m_nSize); for (INT_PTR i=0;i<m_nSize;++i) m_pData[i]=src.m_pData[i]; }
+void CStringArray::InsertEmpty(INT_PTR i, INT_PTR count) {
+    if (i<0 || count<=0 || count>INTPTR_MAX-i || count>INTPTR_MAX-m_nSize) AfxThrowInvalidArgException();
+    if (i>=m_nSize) { SetSize(i+count); return; }
+    INT_PTR old=m_nSize; SetSize(old+count);
+    // Transfer the tail; the duplicate bytes are raw storage, not extra CString owners.
+    for (INT_PTR n=old;n<old+count;++n) m_pData[n].~CString();
+    memmove(m_pData+i+count,m_pData+i,size_t(old-i)*sizeof(CString));
+    for (INT_PTR n=i;n<i+count;++n) new (m_pData+n) CString();
+}
+void CStringArray::InsertAt(INT_PTR i, const CString& value, INT_PTR count) { InsertEmpty(i,count); for (INT_PTR n=0;n<count;++n) m_pData[i+n]=value; }
+void CStringArray::InsertAt(INT_PTR i, const wchar_t* value, INT_PTR count) { InsertEmpty(i,count); for (INT_PTR n=0;n<count;++n) m_pData[i+n]=value; }
+void CStringArray::RemoveAt(INT_PTR i, INT_PTR count) {
+    if (i<0 || count<0 || i>m_nSize || count>m_nSize-i) AfxThrowInvalidArgException();
+    for (INT_PTR n=i;n<i+count;++n) m_pData[n].~CString();
+    memmove(m_pData+i,m_pData+i+count,size_t(m_nSize-i-count)*sizeof(CString));
+    m_nSize-=count;
+}
+void CStringArray::InsertAt(INT_PTR i, CStringArray* src) { if (!src || i<0) AfxThrowInvalidArgException(); if (src->m_nSize) { INT_PTR count=src->m_nSize; InsertEmpty(i,count); for (INT_PTR n=0;n<count;++n) m_pData[i+n]=src->m_pData[n]; } }
+void CStringArray::Serialize(CArchive& ar) {
+    if (ar.IsStoring()) { ar.WriteCount(m_nSize); for (INT_PTR i=0;i<m_nSize;++i) ar << m_pData[i]; }
+    else { SetSize(static_cast<INT_PTR>(ar.ReadCount())); for (INT_PTR i=0;i<m_nSize;++i) ar >> m_pData[i]; }
+}

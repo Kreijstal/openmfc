@@ -168,38 +168,38 @@ POPUPMENU_BUTTON_DESC(CMFCMenuButton, 2888, 0xFFFF, &classCMFCButton);
 #define RIBBON_ELEMENTS_DESC(Cls, Size, Schema, BaseDesc) \
     static CRuntimeClass* AFXAPI _openmfc_gb_##Cls() { return (BaseDesc); } \
     CRuntimeClass class##Cls = { #Cls, (Size), (Schema), nullptr, &_openmfc_gb_##Cls, nullptr, nullptr }
-RIBBON_ELEMENTS_DESC(CMFCBaseAccessibleObject, 160, 0xFFFF, &CCmdTarget::classCCmdTarget);
-RIBBON_ELEMENTS_DESC(CMFCRibbonBaseElement, 384, 0xFFFF, &classCMFCBaseAccessibleObject);
-RIBBON_ELEMENTS_DESC(CMFCRibbonButton, 624, 0xFFFF, &classCMFCRibbonBaseElement);
-RIBBON_ELEMENTS_DESC(CMFCRibbonApplicationButton, 1440, 0xFFFF, &classCMFCRibbonButton);
-RIBBON_ELEMENTS_DESC(CMFCRibbonButtonsGroup, 1648, 0xFFFF, &classCMFCRibbonBaseElement);
-RIBBON_ELEMENTS_DESC(CMFCRibbonCaptionButton, 632, 0xFFFF, &classCMFCRibbonButton);
-RIBBON_ELEMENTS_DESC(CMFCRibbonCheckBox, 624, 0xFFFF, &classCMFCRibbonButton);
-RIBBON_ELEMENTS_DESC(CMFCRibbonGallery, 1272, 0xFFFF, &classCMFCRibbonButton);
-RIBBON_ELEMENTS_DESC(CMFCRibbonColorButton, 1496, 0xFFFF, &classCMFCRibbonGallery);
+extern CRuntimeClass classCMFCBaseAccessibleObject; // Defined by the ribbon family.
+extern CRuntimeClass classCMFCRibbonBaseElement; // Defined by the ribbon family.
+extern CRuntimeClass classCMFCRibbonButton; // Defined by the ribbon family.
+extern CRuntimeClass classCMFCRibbonApplicationButton; // Defined by the ribbon family.
+extern CRuntimeClass classCMFCRibbonButtonsGroup; // Defined by the ribbon family.
+extern CRuntimeClass classCMFCRibbonCaptionButton; // Defined by the ribbon family.
+extern CRuntimeClass classCMFCRibbonCheckBox; // Defined by the ribbon family.
+extern CRuntimeClass classCMFCRibbonGallery; // Defined by the ribbon family.
+extern CRuntimeClass classCMFCRibbonColorButton; // Defined by the ribbon family.
 RIBBON_ELEMENTS_DESC(CMFCRibbonColorMenuButton, 640, 0xFFFF, &classCMFCRibbonButton);
-RIBBON_ELEMENTS_DESC(CMFCRibbonEdit, 688, 0xFFFF, &classCMFCRibbonButton);
-RIBBON_ELEMENTS_DESC(CMFCRibbonComboBox, 816, 0xFFFF, &classCMFCRibbonEdit);
-RIBBON_ELEMENTS_DESC(CMFCRibbonContextCaption, 640, 0xFFFF, &classCMFCRibbonButton);
+extern CRuntimeClass classCMFCRibbonEdit; // Defined by the ribbon family.
+extern CRuntimeClass classCMFCRibbonComboBox; // Defined by the ribbon family.
+extern CRuntimeClass classCMFCRibbonContextCaption; // Defined by the ribbon family.
 RIBBON_ELEMENTS_DESC(CMFCRibbonDefaultPanelButton, 640, 0xFFFF, &classCMFCRibbonButton);
-RIBBON_ELEMENTS_DESC(CMFCRibbonFontComboBox, 840, 0xFFFF, &classCMFCRibbonComboBox);
-RIBBON_ELEMENTS_DESC(CMFCRibbonGalleryIcon, 656, 0xFFFF, &classCMFCRibbonButton);
-RIBBON_ELEMENTS_DESC(CMFCRibbonLabel, 624, 0xFFFF, &classCMFCRibbonButton);
+extern CRuntimeClass classCMFCRibbonFontComboBox; // Defined by the ribbon family.
+extern CRuntimeClass classCMFCRibbonGalleryIcon; // Defined by the ribbon family.
+extern CRuntimeClass classCMFCRibbonLabel; // Defined by the ribbon family.
 RIBBON_ELEMENTS_DESC(CMFCRibbonLaunchButton, 632, 0xFFFF, &classCMFCRibbonButton);
-RIBBON_ELEMENTS_DESC(CMFCRibbonLinkCtrl, 632, 0xFFFF, &classCMFCRibbonButton);
+extern CRuntimeClass classCMFCRibbonLinkCtrl; // Defined by the ribbon family.
 RIBBON_ELEMENTS_DESC(CMFCRibbonMainPanelButton, 624, 0xFFFF, &classCMFCRibbonButton);
-RIBBON_ELEMENTS_DESC(CMFCRibbonProgressBar, 408, 0xFFFF, &classCMFCRibbonBaseElement);
+extern CRuntimeClass classCMFCRibbonProgressBar; // Defined by the ribbon family.
 RIBBON_ELEMENTS_DESC(CMFCRibbonQuickAccessCustomizeButton, 672, 0xFFFF, &classCMFCRibbonButton);
-RIBBON_ELEMENTS_DESC(CMFCRibbonQuickAccessToolBar, 1744, 0xFFFF, &classCMFCRibbonButtonsGroup);
+extern CRuntimeClass classCMFCRibbonQuickAccessToolBar; // Defined by the ribbon family.
 RIBBON_ELEMENTS_DESC(CMFCRibbonRecentFilesList, 1648, 0xFFFF, &classCMFCRibbonButtonsGroup);
-RIBBON_ELEMENTS_DESC(CMFCRibbonSeparator, 392, 0xFFFF, &classCMFCRibbonBaseElement);
-RIBBON_ELEMENTS_DESC(CMFCRibbonSlider, 480, 0xFFFF, &classCMFCRibbonBaseElement);
+extern CRuntimeClass classCMFCRibbonSeparator; // Defined by the ribbon family.
+extern CRuntimeClass classCMFCRibbonSlider; // Defined by the ribbon family.
 RIBBON_ELEMENTS_DESC(CMFCRibbonStatusBarCustomizeButton, 624, 0xFFFF, &classCMFCRibbonButton);
-RIBBON_ELEMENTS_DESC(CMFCRibbonStatusBarPane, 1072, 0xFFFF, &classCMFCRibbonButton);
-RIBBON_ELEMENTS_DESC(CMFCRibbonTab, 400, 0xFFFF, &classCMFCRibbonBaseElement);
+extern CRuntimeClass classCMFCRibbonStatusBarPane; // Defined by the ribbon family.
+extern CRuntimeClass classCMFCRibbonTab; // Defined by the ribbon family.
 RIBBON_ELEMENTS_DESC(CMFCRibbonTabsGroup, 1648, 0xFFFF, &classCMFCRibbonButtonsGroup);
-RIBBON_ELEMENTS_DESC(CMFCRibbonUndoButton, 1352, 0xFFFF, &classCMFCRibbonGallery);
-RIBBON_ELEMENTS_DESC(CRibbonUndoLabel, 624, 0xFFFF, &classCMFCRibbonButton);
+extern CRuntimeClass classCMFCRibbonUndoButton; // Defined by the ribbon family.
+extern CRuntimeClass classCRibbonUndoLabel; // Defined by the ribbon family.
 #undef RIBBON_ELEMENTS_DESC
 
 #define RIBBON_ELEMENTS_GETTERS(Cls, GetThisSym, GetRtSym) \

@@ -16,9 +16,9 @@
 
 using namespace openmfc::detail::mfccore;
 
-static_assert(offsetof(DropDownListBox, scrollable) == 0x16a4);
-static_assert(offsetof(DropDownListBox, showScrollBar) == 0x16a8);
-static_assert(offsetof(DropDownListBox, maxHeight) == 0x16d4);
+static_assert(offsetof(DropDownListBox, m_bScrollable) == 0x16a4);
+static_assert(offsetof(DropDownListBox, m_bShowScrollBar) == 0x16a8);
+static_assert(offsetof(DropDownListBox, m_nMaxHeight) == 0x16d4);
 static_assert(offsetof(DropDownListBox, menu) == 0x19c8);
 static_assert(offsetof(DropDownListBox, selection) == 0x19d8);
 static_assert(offsetof(DropDownListBox, minWidth) == 0x19dc);
@@ -335,7 +335,7 @@ extern "C" void MS_ABI impl__CommonInit_CMFCDropDownListBox__IEAAXXZ(DropDownLis
     list->edit = nullptr;
     list->ribbonCombo = nullptr;
     list->minWidth = -1;
-    list->maxHeight = -1;
+    list->m_nMaxHeight = -1;
     list->ResetContent();
 }
 

@@ -55,27 +55,10 @@ struct MenuTearOffState {
 } } }
 
 namespace openmfc { namespace detail { namespace collectionsstrings {
-struct ControlRendererInfoState {
-    std::wstring resourceId;
-    unsigned int resourceNumericId = 0;
-    unsigned long transparentColor = CLR_INVALID;
-    CRect image;
-    CRect corners;
-    CRect sides;
-    CRect interior;
-    bool hasImage = false;
-    bool preMultiplyCheck = false;
-};
+
 } } }
 
-namespace openmfc { namespace detail { namespace collectionsstrings {
-struct ControlRendererState {
-    ControlRendererInfoState info;
-    bool valid = false;
-    bool mirrored = false;
-    double imageScale = 1.0;
-};
-} } }
+
 
 namespace openmfc { namespace detail { namespace collectionsstrings {
 struct ToolTipInfoState {
@@ -161,10 +144,10 @@ namespace openmfc { namespace detail { namespace collectionsstrings {
 extern std::map<void*, MenuTearOffState> g_menuTearOffStates;
 } } }
 namespace openmfc { namespace detail { namespace collectionsstrings {
-extern std::map<void*, ControlRendererInfoState> g_controlRendererInfoStates;
+
 } } }
 namespace openmfc { namespace detail { namespace collectionsstrings {
-extern std::map<void*, ControlRendererState> g_controlRendererStates;
+
 } } }
 namespace openmfc { namespace detail { namespace collectionsstrings {
 extern std::map<void*, ToolTipInfoState> g_toolTipInfoStates;
@@ -234,7 +217,6 @@ bool ParseRectText(const std::map<std::wstring, std::wstring>& values, const wch
 } } }
 
 namespace openmfc { namespace detail { namespace collectionsstrings {
-bool ParseControlRendererInfoText(const wchar_t* text, ControlRendererInfoState* info);
 } } }
 
 namespace openmfc { namespace detail { namespace collectionsstrings {
@@ -278,7 +260,7 @@ bool ReadFileToWideString(const wchar_t* path, std::wstring* output);
 } } }
 
 namespace openmfc { namespace detail { namespace collectionsstrings {
-bool ResourceToWideString(HRSRC resource, std::wstring* output);
+bool ResourceToWideString(HRSRC resource, std::wstring* output, HMODULE module = nullptr);
 } } }
 
 bool ReadDialogFont(const DLGTEMPLATE* tmpl, CString* fontName, unsigned short* fontSize);

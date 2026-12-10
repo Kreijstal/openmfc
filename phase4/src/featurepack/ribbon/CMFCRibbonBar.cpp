@@ -172,7 +172,7 @@ LRESULT CALLBACK RibbonWindowSubclass(HWND window, UINT message, WPARAM wp, LPAR
     } else if (message == WM_COMMAND && HIWORD(wp) == EN_CHANGE && lp) {
         const HWND edit = reinterpret_cast<HWND>(lp);
         VisitRibbonCombos(bar, [&](CMFCRibbonComboBox& combo, bool) {
-            if (combo.m_editWindow && combo.m_editWindow->GetSafeHwnd() == edit) combo.SyncEditText();
+            if (combo.m_pWndEdit && combo.m_pWndEdit->GetSafeHwnd() == edit) combo.SyncEditText();
         });
     } else if (message == WM_LBUTTONDOWN) {
         const CPoint point(static_cast<short>(LOWORD(lp)), static_cast<short>(HIWORD(lp)));
@@ -1515,8 +1515,7 @@ void CMFCRibbonBar::SetQuickAccessToolbar(CMFCRibbonButtonsGroup* pQAT) {
     auto elements=openmfc::ribbon::GroupItems(m_QAToolbar);
     elements.clear();
     if(pQAT) {
-      if(openmfc::ribbon::IsCompactElement(pQAT)) for(auto element:openmfc::ribbon_side::State(pQAT).items) elements.push_back(element);
-      else for(auto element:openmfc::ribbon::GroupItems(pQAT)) elements.push_back(element);
+      for(auto element:openmfc::ribbon::GroupItems(pQAT)) elements.push_back(element);
     }
 }
 void CMFCRibbonBar::SetQuickAccessToolbarOnTop(BOOL bOnTop) {

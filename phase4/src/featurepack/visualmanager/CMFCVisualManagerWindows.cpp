@@ -4,6 +4,7 @@
 #define OPENMFC_APPCORE_IMPL
 
 #include "detail/MfccoreSupport.h"
+#include "detail/RetailVisualVtables.h"
 
 // Symbol: ?CreateObject@CMFCVisualManagerWindows@@SAPEAVCObject@@XZ
 extern "C" CObject* MS_ABI impl__CreateObject_CMFCVisualManagerWindows__SAPEAVCObject__XZ() { return new CMFCVisualManagerWindows(); }
@@ -34,12 +35,21 @@ extern "C" void MS_ABI impl__OnDrawStatusBarProgress_CMFCVisualManagerWindows__U
     pThis->CMFCVisualManagerWindows::OnDrawStatusBarProgress(pDC, pBar, rectProgress, nProgressTotal, nProgressCurr,
                                    clrBar, clrProgressBarDest, clrProgressText, bProgressText);
 }
-CMFCVisualManagerWindows::CMFCVisualManagerWindows() {
-    memset(_pad, 0, sizeof(_pad));
-    impl__m_b3DTabsXPTheme_CMFCVisualManagerWindows__2HA = TRUE;
+extern "C" void MS_ABI impl__OnUpdateSystemColors_CMFCVisualManagerWindows__UEAAXXZ(CMFCVisualManagerWindows*);
+extern "C" unsigned char impl__afxGlobalData__3UAFX_GLOBAL_DATA__A[720];
+extern "C" void MS_ABI impl__UpdateSysColors_AFX_GLOBAL_DATA__QEAAXXZ(void*);
+CMFCVisualManagerWindows::CMFCVisualManagerWindows(int temporary) : CMFCVisualManagerOfficeXP(temporary) {
+    InstallVisualVtable(this, g_retailVft_CMFCVisualManagerWindows);
+    m_bShadowHighlightedImage = FALSE; m_bOfficeStyleMenus = FALSE;
+    m_nVertMargin = m_nHorzMargin = m_nTasksHorzOffset = 12;
+    m_nGroupVertOffset = 15; m_nGroupCaptionHeight = 25;
+    m_nGroupCaptionHorzOffset = 13; m_nGroupCaptionVertOffset = 7;
+    m_nTasksIconHorzOffset = 5; m_nTasksIconVertOffset = 4; m_bActiveCaptions = TRUE;
+    impl__UpdateSysColors_AFX_GLOBAL_DATA__QEAAXXZ(impl__afxGlobalData__3UAFX_GLOBAL_DATA__A);
+    impl__OnUpdateSystemColors_CMFCVisualManagerWindows__UEAAXXZ(this);
     ApplyVisualPaletteForClass(GetThisClass());
 }
-CMFCVisualManagerWindows::~CMFCVisualManagerWindows() {}
+CMFCVisualManagerWindows::~CMFCVisualManagerWindows() { InstallVisualVtable(this, g_retailVft_CMFCVisualManagerWindows); }
 CObject* CMFCVisualManagerWindows::CreateObject() { return new CMFCVisualManagerWindows(); }
 
 // ---------------------------------------------------------------------------
@@ -333,9 +343,9 @@ void VMW_Draw3dRect(CDC* pDC, const CRect& rect, COLORREF clrTopLeft, COLORREF c
 // which left an MSVC caller's CSize uninitialised.)
 // Symbol: ?GetButtonExtraBorder@CMFCVisualManagerWindows@@UEBA?AVCSize@@XZ
 extern "C" CSize* MS_ABI impl__GetButtonExtraBorder_CMFCVisualManagerWindows__UEBA_AVCSize__XZ(
-    const CMFCVisualManagerWindows* /*pThis*/, CSize* pRet)
+    const CMFCVisualManagerWindows* pThis, CSize* pRet)
 {
-    if (pRet != nullptr) { pRet->cx = 0; pRet->cy = 0; }
+    if (pRet != nullptr) { pRet->cx = pRet->cy = pThis->m_hThemeWindow?2:0; }
     return pRet;
 }
 
@@ -406,29 +416,7 @@ extern "C" int MS_ABI impl__IsDefaultWinXPPopupButton_CMFCVisualManagerWindows__
     return FALSE;
 }
 
-// CMFCVisualManagerWindows::IsWinXPThemeAvailable (retail 0x1b7110), a static:
-//     CMFCVisualManager* p = CMFCVisualManager::m_pVisManager;          // 0x1b7119
-//     if (p != NULL && p->IsKindOf(RUNTIME_CLASS(CMFCVisualManagerWindows)))  // 0x233310
-//         return p->m_hThemeWindow(+0x08) != NULL;                      // 0x1b7138..0x1b713e
-//     CMFCVisualManagerWindows vm(TRUE);   // ??0CMFCVisualManagerWindows@@QEAA@H@Z, 0x1b6fe0
-//     BOOL b = vm.m_hThemeWindow(+0x08) != NULL;                        // 0x1b715b
-//     vm.~CMFCVisualManagerWindows();      // inlined: the ctor's own vftable pointer
-//                                          // is stored back, then the call to
-//                                          // ??1CMFCVisualManagerOfficeXP (0x1abff0)
-//     return b;
-// The descriptor IsKindOf is handed (0x31cd98, mfc140 image) is the
-// CRuntimeClass named "CMFCVisualManagerWindows" (read out of the PE; its
-// m_nObjectSize is 0x218).  The first path is transcribed: OpenMFC keeps
-// m_pVisManager in sync with the live manager (SyncVisualManagerExports,
-// detail/MfccoreSupport.cpp), and +0x08 lies inside OpenMFC's object (the
-// zero-filled 256-byte padding of CMFCVisualManager, +0x08..+0x107).
-// DEVIATION on the second path: no temporary manager is constructed.
-// OpenMFC's constructor has global side effects retail's bIsTemporary=TRUE
-// constructor avoids -- CMFCVisualManager() installs itself as the current
-// manager when there is none, and CMFCVisualManagerWindows() sets
-// m_b3DTabsXPTheme and calls ApplyVisualPaletteForClass -- and it never opens
-// a theme (nothing in this tree writes +0x08; CMFCVisualManager() zero-fills
-// it), so the temporary's +0x08 would read NULL.  FALSE is returned directly.
+// Retail RVA 0x1b8b10; uses the in-object retail state and virtual slots.
 // Symbol: ?IsWinXPThemeAvailable@CMFCVisualManagerWindows@@SAHXZ
 extern "C" int MS_ABI impl__IsWinXPThemeAvailable_CMFCVisualManagerWindows__SAHXZ()
 {
@@ -438,7 +426,8 @@ extern "C" int MS_ABI impl__IsWinXPThemeAvailable_CMFCVisualManagerWindows__SAHX
         impl__IsKindOf_CObject__QEBAHPEBUCRuntimeClass___Z(p, CMFCVisualManagerWindows::GetThisClass())) {
         return VMW_ThemeHandle(p, kVMW_hThemeWindow) != nullptr ? TRUE : FALSE;
     }
-    return FALSE;
+    CMFCVisualManagerWindows temporary(TRUE);
+    return temporary.m_hThemeWindow!=nullptr;
 }
 
 // CMFCVisualManagerWindows::OnDrawBarGripper (retail 0x1b7480):
@@ -530,8 +519,8 @@ extern "C" void MS_ABI impl__OnDrawCaptionButtonIcon_CMFCVisualManagerWindows__U
 extern "C" void MS_ABI impl__OnDrawCheckBoxEx_CMFCVisualManagerWindows__UEAAXPEAVCDC__VCRect__HHHH_Z(
     CMFCVisualManagerWindows* pThis, CDC* pDC, CRect rect, int nState, int bHighlighted, int bPressed, int bEnabled)
 {
-    if (!impl__DrawCheckBox_CMFCBaseVisualManager__UEAAHPEAVCDC__VCRect__HHHH_Z(
-            pThis, pDC, rect, bHighlighted, nState, bEnabled, bPressed)) {
+    if (!reinterpret_cast<BOOL (MS_ABI*)(void*,CDC*,CRect,int,int,int,int)>(
+            (*reinterpret_cast<void***>(pThis))[10])(pThis,pDC,rect,bHighlighted,nState,bEnabled,bPressed)) {
         impl__OnDrawCheckBoxEx_CMFCVisualManager__UEAAXPEAVCDC__VCRect__HHHH_Z(
             pThis, pDC, rect, nState, bHighlighted, bPressed, bEnabled);
     }
@@ -1261,23 +1250,10 @@ extern "C" void MS_ABI impl__OnUpdateSystemColors_CMFCVisualManagerWindows__UEAA
     }
 }
 
-// CMFCVisualManagerWindows::SetOfficeStyleMenus (retail 0x1b7180) is the single
-// instruction `mov %edx,0x210(%rcx)` -- m_bOfficeStyleMenus = bOn.
-// STUB, not an implementation: +0x210 lies past the end of OpenMFC's object.
-// OpenMFC's CMFCVisualManagerWindows is CMFCVisualManager (0x108) + `char
-// _pad[64]` = 0x148 bytes, while retail's is 0x218 (the m_nObjectSize of its
-// CRuntimeClass, 0x31cd98 in mfc140), deriving from CMFCVisualManagerOfficeXP
-// (0x210).  Every manager this DLL creates (CreateObject, the default-manager
-// path) is 0x148 bytes, so the store would corrupt the heap.  A side table
-// would not reach the other readers of the flag, which read +0x210 directly:
-// the retail header's inlines (IsOfficeStyleMenus, and GetPopupMenuGap /
-// IsHighlightWholeMenuItem / IsOfficeXPStyleMenus when a client binds them
-// statically), and retail CMFCVisualManagerWindows7::IsHighlightWholeMenuItem
-// (0x1bb550, mfc140: `cmp %eax,0x210(%rbx)` at 0x1bb562), whose OpenMFC thunk
-// in CMFCVisualManagerWindows7.cpp documents the same unmodelled +0x210.
-// Needs the class layout fixed in include/openmfc/afxmfc.h (headerRequest filed).
+// Retail RVA 0x1b8b80: store the flag observed by client header inlines.
 // Symbol: ?SetOfficeStyleMenus@CMFCVisualManagerWindows@@QEAAXH@Z
 extern "C" void MS_ABI impl__SetOfficeStyleMenus_CMFCVisualManagerWindows__QEAAXH_Z(
-    CMFCVisualManagerWindows* /*pThis*/, int /*bOn*/)
+    CMFCVisualManagerWindows* pThis, int bOn)
 {
+    pThis->m_bOfficeStyleMenus = bOn;
 }

@@ -203,7 +203,7 @@ void* ParentCustomizeDialog(void* pThis) {
 // deviation (4).
 typedef CList<CObject*, CObject*> ObListData;
 inline const ObListData* CategoryButtons(const CObList* p) {
-    return p ? openmfc::detail::filecore::FindListStorage<CObList, CObject*, CObject*>(p) : nullptr;
+    return p ? reinterpret_cast<const CList<CObject*, CObject*>*>(p) : nullptr;
 }
 
 // CWaitCursor as retail inlines it: the ctor is

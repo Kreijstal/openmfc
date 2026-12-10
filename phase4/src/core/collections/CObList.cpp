@@ -6,7 +6,72 @@
 #include "detail/FilecoreSupport.h"
 
 IMPLEMENT_SERIAL(CObList, CObject, 0)
-OPENMFC_DEFINE_LIST_METHODS(CObList, CObject*, CObject*)
+// Retail CObList (0x231d20) has the same native nodes and header as
+// CList<CObject*, CObject*>. Use those members directly, including writes made
+// by a retail client's inline GetHead/GetNext; no collection side record.
+namespace {
+using NativeObList = CList<CObject*, CObject*>;
+NativeObList& Native(CObList* p) { return *reinterpret_cast<NativeObList*>(p); }
+const NativeObList& Native(const CObList* p) { return *reinterpret_cast<const NativeObList*>(p); }
+struct ObListHeader {
+    void* vft;
+    ListNodeSnapshot<CObject*>* head;
+    ListNodeSnapshot<CObject*>* tail;
+    INT_PTR count;
+    ListNodeSnapshot<CObject*>* free;
+    void* blocks;
+    INT_PTR blockSize;
+};
+static_assert(sizeof(ObListHeader) == sizeof(CObList));
+}
+CObList::CObList(INT_PTR blockSize) : m_pNodeHead(nullptr), m_pNodeTail(nullptr), m_nCount(0),
+    m_pNodeFree(nullptr), m_pBlocks(nullptr), m_nBlockSize(blockSize) {}
+CObList::~CObList() { Native(this).RemoveAll(); }
+void CObList::SyncNativeList() {}
+INT_PTR CObList::GetCount() const { return m_nCount; }
+BOOL CObList::IsEmpty() const { return m_nCount == 0; }
+CObject*& CObList::GetHead() { return Native(this).GetHead(); }
+CObject* CObList::GetHead() const { return Native(this).GetHead(); }
+CObject*& CObList::GetTail() { return Native(this).GetTail(); }
+CObject* CObList::GetTail() const { return Native(this).GetTail(); }
+CObList::POSITION CObList::GetHeadPosition() const { return Native(this).GetHeadPosition(); }
+CObList::POSITION CObList::GetTailPosition() const { return Native(this).GetTailPosition(); }
+CObject*& CObList::GetNext(POSITION& pos) { return Native(this).GetNext(pos); }
+CObject* CObList::GetNext(POSITION& pos) const { return Native(this).GetNext(pos); }
+CObject*& CObList::GetPrev(POSITION& pos) { return Native(this).GetPrev(pos); }
+CObject* CObList::GetPrev(POSITION& pos) const { return Native(this).GetPrev(pos); }
+CObject* CObList::GetAt(POSITION pos) const { return Native(this).GetAt(pos); }
+void CObList::SetAt(POSITION pos, CObject* value) { Native(this).SetAt(pos, value); }
+void CObList::RemoveAt(POSITION pos) { Native(this).RemoveAt(pos); if (!m_nCount) Native(this).RemoveAll(); }
+CObList::POSITION CObList::FindIndex(INT_PTR index) const { return index < 0 ? POSITION(nullptr) : Native(this).FindIndex(index); }
+CObList::POSITION CObList::Find(CObject* value, POSITION after) const { return Native(this).Find(value, after); }
+CObList::POSITION CObList::AddHead(CObject* value) { Native(this).AddHead(value); return GetHeadPosition(); }
+CObList::POSITION CObList::AddTail(CObject* value) { Native(this).AddTail(value); return GetTailPosition(); }
+void CObList::AddHead(CObList* other) { if (other) Native(this).AddHead(&Native(other)); }
+void CObList::AddTail(CObList* other) { if (other) Native(this).AddTail(&Native(other)); }
+CObject* CObList::RemoveHead() { auto* value = Native(this).RemoveHead(); if (!m_nCount) Native(this).RemoveAll(); return value; }
+CObject* CObList::RemoveTail() { auto* value = Native(this).RemoveTail(); if (!m_nCount) Native(this).RemoveAll(); return value; }
+CObList::POSITION CObList::InsertBefore(POSITION pos, CObject* value) {
+    if (pos == POSITION(nullptr)) return AddHead(value);
+    Native(this).InsertBefore(pos, value); Native(this).GetPrev(pos); return pos;
+}
+CObList::POSITION CObList::InsertAfter(POSITION pos, CObject* value) {
+    if (pos == POSITION(nullptr)) return AddTail(value);
+    Native(this).InsertAfter(pos, value); Native(this).GetNext(pos); return pos;
+}
+void CObList::RemoveAll() { Native(this).RemoveAll(); }
+void CObList::Serialize(CArchive& ar) {
+    // Retail 0x232170 archives objects, not pointer representations.
+    if (ar.IsStoring()) {
+        ar.WriteCount(GetCount());
+        auto position = GetHeadPosition();
+        while (position != POSITION(nullptr)) ar.WriteObject(GetNext(position));
+    } else {
+        auto count = ar.ReadCount();
+        while (count--) AddTail(ar.ReadObject(nullptr));
+    }
+}
+
 
 #define OPENMFC_WRAP_CTOR1(fn_name, class_name, arg_type) extern "C" void* MS_ABI fn_name(class_name* pThis, arg_type arg0) { return pThis ? new (pThis) class_name(arg0) : nullptr; }
 // Symbol: ??0CObList@@QEAA@_J@Z
@@ -17,11 +82,11 @@ OPENMFC_WRAP_CTOR1(impl___0CObList__QEAA__J_Z, CObList, long long)
 OPENMFC_WRAP_DTOR(impl___1CObList__UEAA_XZ, CObList)
 #undef OPENMFC_WRAP_DTOR
 // Symbol: ?AddHead@CObList@@QEAAPEAU__POSITION@@PEAVCObject@@@Z
-extern "C" CObList::POSITION MS_ABI impl__AddHead_CObList__QEAAPEAU__POSITION__PEAVCObject___Z(CObList* pThis, CObject* value) { return pThis ? pThis->AddHead(value) : CObList::POSITION(nullptr); }
+extern "C" void* MS_ABI impl__AddHead_CObList__QEAAPEAU__POSITION__PEAVCObject___Z(CObList* pThis, CObject* value) { return pThis ? pThis->AddHead(value).pNode : nullptr; }
 // Symbol: ?AddHead@CObList@@QEAAXPEAV1@@Z
 extern "C" void MS_ABI impl__AddHead_CObList__QEAAXPEAV1__Z(CObList* pThis, CObList* pNewList) { if (pThis) pThis->AddHead(pNewList); }
 // Symbol: ?AddTail@CObList@@QEAAPEAU__POSITION@@PEAVCObject@@@Z
-extern "C" CObList::POSITION MS_ABI impl__AddTail_CObList__QEAAPEAU__POSITION__PEAVCObject___Z(CObList* pThis, CObject* value) { return pThis ? pThis->AddTail(value) : CObList::POSITION(nullptr); }
+extern "C" void* MS_ABI impl__AddTail_CObList__QEAAPEAU__POSITION__PEAVCObject___Z(CObList* pThis, CObject* value) { return pThis ? pThis->AddTail(value).pNode : nullptr; }
 // Symbol: ?AddTail@CObList@@QEAAXPEAV1@@Z
 extern "C" void MS_ABI impl__AddTail_CObList__QEAAXPEAV1__Z(CObList* pThis, CObList* pNewList) { if (pThis) pThis->AddTail(pNewList); }
 #define OPENMFC_WRAP_CREATEOBJECT(fn_name, class_name) extern "C" CObject* MS_ABI fn_name() { return class_name::CreateObject(); }
@@ -29,9 +94,9 @@ extern "C" void MS_ABI impl__AddTail_CObList__QEAAXPEAV1__Z(CObList* pThis, CObL
 OPENMFC_WRAP_CREATEOBJECT(impl__CreateObject_CObList__SAPEAVCObject__XZ, CObList)
 #undef OPENMFC_WRAP_CREATEOBJECT
 // Symbol: ?Find@CObList@@QEBAPEAU__POSITION@@PEAVCObject@@PEAU2@@Z
-extern "C" CObList::POSITION MS_ABI impl__Find_CObList__QEBAPEAU__POSITION__PEAVCObject__PEAU2__Z(const CObList* pThis, CObject* value, CObList::POSITION* pStartAfter) { return pThis ? pThis->Find(value, pStartAfter ? *pStartAfter : CObList::POSITION(nullptr)) : CObList::POSITION(nullptr); }
+extern "C" void* MS_ABI impl__Find_CObList__QEBAPEAU__POSITION__PEAVCObject__PEAU2__Z(const CObList* pThis, CObject* value, CObList::POSITION pStartAfter) { return pThis ? pThis->Find(value, pStartAfter).pNode : nullptr; }
 // Symbol: ?FindIndex@CObList@@QEBAPEAU__POSITION@@_J@Z
-extern "C" CObList::POSITION MS_ABI impl__FindIndex_CObList__QEBAPEAU__POSITION____J_Z(const CObList* pThis, long long nIndex) { return pThis ? pThis->FindIndex(nIndex) : CObList::POSITION(nullptr); }
+extern "C" void* MS_ABI impl__FindIndex_CObList__QEBAPEAU__POSITION____J_Z(const CObList* pThis, long long nIndex) { return pThis ? pThis->FindIndex(nIndex).pNode : nullptr; }
 // Symbol: ?FreeNode@CObList@@IEAAXPEAUCNode@1@@Z
 extern "C" void MS_ABI impl__FreeNode_CObList__IEAAXPEAUCNode_1___Z(CObList* /*pThis*/, void* pNode) { delete static_cast<ListNodeSnapshot<CObject*>*>(pNode); }
 #define OPENMFC_WRAP_GETRUNTIMECLASS(fn_name, class_name) extern "C" CRuntimeClass* MS_ABI fn_name(const class_name* pThis) { return class_name::GetThisClass(); }
@@ -43,19 +108,19 @@ OPENMFC_WRAP_GETRUNTIMECLASS(impl__GetRuntimeClass_CObList__UEBAPEAUCRuntimeClas
 OPENMFC_WRAP_GETTHISCLASS(impl__GetThisClass_CObList__SAPEAUCRuntimeClass__XZ, CObList)
 #undef OPENMFC_WRAP_GETTHISCLASS
 // Symbol: ?InsertAfter@CObList@@QEAAPEAU__POSITION@@PEAU2@PEAVCObject@@@Z
-extern "C" CObList::POSITION MS_ABI impl__InsertAfter_CObList__QEAAPEAU__POSITION__PEAU2_PEAVCObject___Z(CObList* pThis, CObList::POSITION* pPos, CObject* value) { return pThis ? pThis->InsertAfter(pPos ? *pPos : CObList::POSITION(nullptr), value) : CObList::POSITION(nullptr); }
+extern "C" void* MS_ABI impl__InsertAfter_CObList__QEAAPEAU__POSITION__PEAU2_PEAVCObject___Z(CObList* pThis, CObList::POSITION pPos, CObject* value) { return pThis ? pThis->InsertAfter(pPos, value).pNode : nullptr; }
 // Symbol: ?InsertBefore@CObList@@QEAAPEAU__POSITION@@PEAU2@PEAVCObject@@@Z
-extern "C" CObList::POSITION MS_ABI impl__InsertBefore_CObList__QEAAPEAU__POSITION__PEAU2_PEAVCObject___Z(CObList* pThis, CObList::POSITION* pPos, CObject* value) { return pThis ? pThis->InsertBefore(pPos ? *pPos : CObList::POSITION(nullptr), value) : CObList::POSITION(nullptr); }
+extern "C" void* MS_ABI impl__InsertBefore_CObList__QEAAPEAU__POSITION__PEAU2_PEAVCObject___Z(CObList* pThis, CObList::POSITION pPos, CObject* value) { return pThis ? pThis->InsertBefore(pPos, value).pNode : nullptr; }
 // Symbol: ?NewNode@CObList@@IEAAPEAUCNode@1@PEAU21@0@Z
 extern "C" void* MS_ABI impl__NewNode_CObList__IEAAPEAUCNode_1__PEAU21_0_Z(CObList* /*pThis*/, void* pPrev, void* pNext) { auto* node = new ListNodeSnapshot<CObject*>(); node->pPrev = static_cast<ListNodeSnapshot<CObject*>*>(pPrev); node->pNext = static_cast<ListNodeSnapshot<CObject*>*>(pNext); return node; }
 // Symbol: ?RemoveAll@CObList@@QEAAXXZ
 extern "C" void MS_ABI impl__RemoveAll_CObList__QEAAXXZ(CObList* pThis) { if (pThis) pThis->RemoveAll(); }
 // Symbol: ?RemoveAt@CObList@@QEAAXPEAU__POSITION@@@Z
-extern "C" void MS_ABI impl__RemoveAt_CObList__QEAAXPEAU__POSITION___Z(CObList* pThis, CObList::POSITION* pPos) { if (pThis && pPos) pThis->RemoveAt(*pPos); }
+extern "C" void MS_ABI impl__RemoveAt_CObList__QEAAXPEAU__POSITION___Z(CObList* pThis, CObList::POSITION pPos) { if (pThis) pThis->RemoveAt(pPos); }
 // Symbol: ?RemoveHead@CObList@@QEAAPEAVCObject@@XZ
 extern "C" CObject* MS_ABI impl__RemoveHead_CObList__QEAAPEAVCObject__XZ(CObList* pThis) { return pThis ? pThis->RemoveHead() : nullptr; }
 // Symbol: ?RemoveTail@CObList@@QEAAPEAVCObject@@XZ
 extern "C" CObject* MS_ABI impl__RemoveTail_CObList__QEAAPEAVCObject__XZ(CObList* pThis) { return pThis ? pThis->RemoveTail() : nullptr; }
 // Symbol: ?Serialize@CObList@@UEAAXAEAVCArchive@@@Z
 extern "C" void MS_ABI impl__Serialize_CObList__UEAAXAEAVCArchive___Z(CObList* pThis, CArchive& ar) { if (pThis) pThis->CObList::Serialize(ar); }
-extern "C" CObList::POSITION MS_ABI impl__FindIndex_CObList__QEBAPEAU__POSITION___J_Z(const CObList* pThis, long long nIndex) { return impl__FindIndex_CObList__QEBAPEAU__POSITION____J_Z(pThis, nIndex); }
+extern "C" void* MS_ABI impl__FindIndex_CObList__QEBAPEAU__POSITION___J_Z(const CObList* pThis, long long nIndex) { return impl__FindIndex_CObList__QEBAPEAU__POSITION____J_Z(pThis, nIndex); }

@@ -1,3 +1,4 @@
+#include "detail/FramePosition.h"
 // CAnimationGroup — OpenMFC implementation.
 // Sources: manual_small_stub_implementations.cpp
 //
@@ -78,7 +79,7 @@ extern "C" void* MS_ABI impl___0CObList__QEAA__J_Z(CObList* pThis, long long nBl
 extern "C" void MS_ABI impl___1CObList__UEAA_XZ(CObList* pThis);
 extern "C" void MS_ABI impl__RemoveAll_CObList__QEAAXXZ(CObList* pThis);
 extern "C" CObject* MS_ABI impl__RemoveTail_CObList__QEAAPEAVCObject__XZ(CObList* pThis);
-extern "C" CObList::POSITION MS_ABI impl__FindIndex_CObList__QEBAPEAU__POSITION____J_Z(
+extern "C" void* MS_ABI impl__FindIndex_CObList__QEBAPEAU__POSITION____J_Z(
     const CObList* pThis, long long nIndex);
 extern "C" int MS_ABI impl__IsKindOf_CObject__QEBAHPEBUCRuntimeClass___Z(
     const CObject* pThis, const CRuntimeClass* pClass);
@@ -155,7 +156,7 @@ static_assert(offsetof(GrpNode, data) == 0x10, "CNode::data");
 
 // Replaces retail's direct read of CObList::m_pNodeHead (see the file header).
 inline GrpNode* HeadNode(const CObList* list) {
-    CObList::POSITION pos = impl__FindIndex_CObList__QEBAPEAU__POSITION____J_Z(list, 0);
+    CObList::POSITION pos = openmfc::detail::FramePosition(impl__FindIndex_CObList__QEBAPEAU__POSITION____J_Z(list, 0));
     GrpNode* node = nullptr;
     std::memcpy(&node, &pos, sizeof(node));
     return node;

@@ -17,79 +17,15 @@ extern "C" long long* impl__GetRegularSize_CMFCRibbonButtonsGroup__UEAA_AVCSize_
 extern "C" void impl__OnCalcTextSize_CMFCRibbonButton__UEAAXPEAVCDC___Z(CMFCRibbonButton*,CDC*);
 namespace openmfc::ribbon {
 bool IsCompactElement(const void* p) { return ribbon_side::IsOwnObject(p); }
-RECT& ElementBounds(void* p) { return IsCompactElement(p)?ribbon_side::State(p).rect:Field<RECT>(p,0xc8); }
-BOOL& ElementBool(void* p,size_t offset) {
- if(!IsCompactElement(p)) return Field<BOOL>(p,offset);
- auto& s=ribbon_side::State(p);
- switch(offset) {
- case 0x124: return s.bTextAlwaysOnRight;
- case 0x128: return s.bDontNotify;
- case 0x12c: return s.bCompactMode;
- case 0x130: return s.bIntermediateMode;
- case 0x134: return s.bFloatyMode;
- case 0x138: return s.bQuickAccessMode;
- case 0x13c: return s.bIsHighlighted;
- case 0x140: return s.bIsFocused;
- case 0x144: return s.bIsPressed;
- case 0x148: return s.bIsDisabled;
- case 0x14c: return s.bIsChecked;
- case 0x150: return s.bIsRadio;
- case 0x154: return s.bIsDroppedDown;
- case 0x158: return s.bShowGroupBorder;
- case 0x15c: return s.bIsVisible;
- case 0x160: return s.bIsDefaultMenuLook;
- case 0x164: return s.bIsAlwaysLarge;
- case 0x168: return s.bDrawDefaultIcon;
- case 0x16c: return s.bIsOnPaletteTop;
- case 0x170: return s.bOnBeforeShowItemMenuIsSent;
- case 0x174: return s.bEnableUpdateTooltipInfo;
- case 0x178: return s.bEnableTooltipInfoShortcut;
- case 0x17c: return s.bIsTabElement;
- default: AfxThrowInvalidArgException(); }
-}
-int& ElementRow(void* element) { return IsCompactElement(element)?ribbon_side::State(element).row:Field<int>(element,0x11c); }
-BOOL ElementTest(void* element,size_t slot) {
- if(!IsCompactElement(element)) return Call<BOOL>(element,slot);
- switch(slot) {
- case 0x1b0:return ElementBool(element,0x13c);
- case 0x1b8:return ElementBool(element,0x140);
- case 0x1c0:return ElementBool(element,0x144);
- case 0x1c8:return ElementBool(element,0x148);
- case 0x240:return ribbon_side::IsKindOf(element,"CMFCRibbonSeparator");
- case 0x248:return !ElementBool(element,0x148)&&!ribbon_side::IsKindOf(element,"CMFCRibbonSeparator");
- case 0x218:return ribbon_side::IsKindOf(element,"CMFCRibbonButton")&&static_cast<CMFCRibbonButton*>(element)->IsLargeImage();
- case 0x220:case 0x228:return ribbon_side::IsKindOf(element,"CMFCRibbonButton");
- case 0x320:case 0x338:return TRUE;
- default:return FALSE;
- }
-}
-void ElementCalcText(void* element,CDC* dc) {
- if(!IsCompactElement(element)) Call<void>(element,0x310,dc);
- else if(ribbon_side::IsKindOf(element,"CMFCRibbonButton")) impl__OnCalcTextSize_CMFCRibbonButton__UEAAXPEAVCDC___Z(static_cast<CMFCRibbonButton*>(element),dc);
-}
+RECT& ElementBounds(void* p) { return Field<RECT>(p,0xc8); }
+BOOL& ElementBool(void* p,size_t offset) { return Field<BOOL>(p,offset); }
+int& ElementRow(void* p) { return Field<int>(p,0x11c); }
+BOOL ElementTest(void* element,size_t slot) { return Call<BOOL>(element,slot); }
+void ElementCalcText(void* element,CDC* dc) { Call<void>(element,0x310,dc); }
 CSize ElementSize(void* element,CDC* dc,size_t slot) {
- CSize size(0,0);
- if(!IsCompactElement(element)) { Call<void*>(element,slot,&size,dc);return size; }
- if(ribbon_side::IsKindOf(element,"CMFCRibbonSeparator")) return CSize(4,4);
- if(ribbon_side::IsKindOf(element,"CMFCRibbonButtonsGroup")) { impl__GetRegularSize_CMFCRibbonButtonsGroup__UEAA_AVCSize__PEAVCDC___Z(element,reinterpret_cast<long long*>(&size),dc);return size; }
- if(ribbon_side::IsKindOf(element,"CMFCRibbonButton")) {
-  if(slot==0x1f8) slot=ElementBool(element,0x130)?0x210:ElementBool(element,0x12c)?0x208:0x200;
-  auto* button=static_cast<CMFCRibbonButton*>(element);
-  if(slot==0x208) impl__GetCompactSize_CMFCRibbonButton__UEAA_AVCSize__PEAVCDC___Z(button,&size,dc);
-  else if(slot==0x210) impl__GetIntermediateSize_CMFCRibbonButton__UEAA_AVCSize__PEAVCDC___Z(button,&size,dc);
-  else impl__GetRegularSize_CMFCRibbonButton__UEAA_AVCSize__PEAVCDC___Z(button,&size,dc);
- }
- return size;
+    CSize size(0,0);Call<void*>(element,slot,&size,dc);return size;
 }
-void ElementMode(void* element,BOOL row) {
- if(!IsCompactElement(element)) { Call<void>(element,0x230,row);return; }
- ElementBool(element,0x12c)=ElementBool(element,0x130)=FALSE;
- auto& state=ribbon_side::State(element);
- if(state.pParentGroup||row) {
-  if(ElementTest(element,0x228)) ElementBool(element,0x12c)=TRUE;
-  else if(ElementTest(element,0x220)) ElementBool(element,0x130)=TRUE;
- } else if(!ElementTest(element,0x218)) ElementBool(element,0x130)=ElementTest(element,0x220);
-}
+void ElementMode(void* element,BOOL row) { Call<void>(element,0x230,row); }
 void ConstructEmbeddedElement(void* memory,void* const* table,size_t size,bool button) {
     // Retail base element 0xfb30; button defaults also verified
     // by the CRibbonCategoryScroll constructor at 0xecd40.

@@ -1362,39 +1362,10 @@ extern "C" void* MS_ABI impl___0CMFCRibbonProgressBar__QEAA_XZ(void* pThis) {
 extern "C" void* MS_ABI impl___0CMFCRibbonSeparator__QEAA_H_Z(void* pThis, int p0) {
     return new(pThis) CMFCRibbonSeparator(p0);
 }
-// CMFCRibbonSlider keeps its state at the retail offsets (see
-// featurepack/ribbon/CMFCRibbonSlider.cpp), and these exported constructors are
-// only reached with retail-sized (0x1e0-byte) client storage.  After the
-// clean-room construction (which only covers the first sizeof(CMFCRibbonSlider)
-// bytes) the retail-layout state is initialised as the retail constructors do:
-//   * the CMFCRibbonBaseElement scalars beyond the clean-room object, per the
-//     retail base ctor (RVA 0xfb30, mfc140u): everything zero except
-//     m_nRow(+0x11c) = -1, m_bIsVisible(+0x15c) = 1, m_bDrawDefaultIcon(+0x168) = 1,
-//     m_bEnableUpdateTooltipInfo(+0x174) = 1, m_bEnableTooltipInfoShortcut(+0x178) = 1.
-//     (The five retail CStringT members at +0xa0..+0xc0 are left NULL: OpenMFC's
-//     CString is not the retail CStringT, and the slider code treats NULL as empty.)
-//   * ??0CMFCRibbonSlider@@QEAA@XZ (RVA 0x123b10): the four CRects at
-//     +0x1a0..+0x1df zeroed, then CommonInit();
-//   * ??0CMFCRibbonSlider@@QEAA@IH@Z (RVA 0x123bd0): the same, then
-//     m_nID(+0x118) = nID and m_nWidth(+0x190) = nWidth.
-extern "C" void MS_ABI impl__CommonInit_CMFCRibbonSlider__IEAAXXZ(CMFCRibbonSlider* pThis);
-static void InitRetailSliderState(void* pThis) {
-    static_assert(sizeof(CMFCRibbonSlider) <= 0xa0, "clean-room slider ends before the retail element members");
-    char* p = static_cast<char*>(pThis);
-    std::memset(p + sizeof(CMFCRibbonSlider), 0, 0x1e0 - sizeof(CMFCRibbonSlider));
-    const int minusOne = -1, one = 1;
-    std::memcpy(p + 0x11c, &minusOne, sizeof(int));
-    std::memcpy(p + 0x15c, &one, sizeof(int));
-    std::memcpy(p + 0x168, &one, sizeof(int));
-    std::memcpy(p + 0x174, &one, sizeof(int));
-    std::memcpy(p + 0x178, &one, sizeof(int));
-    impl__CommonInit_CMFCRibbonSlider__IEAAXXZ(static_cast<CMFCRibbonSlider*>(pThis));
-}
 // Symbol: ??0CMFCRibbonSlider@@QEAA@IH@Z
 // Constructor: CMFCRibbonSlider::CMFCRibbonSlider
 extern "C" void* MS_ABI impl___0CMFCRibbonSlider__QEAA_IH_Z(void* pThis, unsigned int p0, int p1) {
     void* pObj = new(pThis) CMFCRibbonSlider(p0, p1);
-    InitRetailSliderState(pThis);
     std::memcpy(static_cast<char*>(pThis) + 0x118, &p0, sizeof(p0));
     std::memcpy(static_cast<char*>(pThis) + 0x190, &p1, sizeof(p1));
     return pObj;
@@ -1403,7 +1374,6 @@ extern "C" void* MS_ABI impl___0CMFCRibbonSlider__QEAA_IH_Z(void* pThis, unsigne
 // Constructor: CMFCRibbonSlider::CMFCRibbonSlider
 extern "C" void* MS_ABI impl___0CMFCRibbonSlider__QEAA_XZ(void* pThis) {
     void* pObj = new(pThis) CMFCRibbonSlider();
-    InitRetailSliderState(pThis);
     return pObj;
 }
 // Symbol: ??0CMFCRibbonStatusBar@@QEAA@XZ

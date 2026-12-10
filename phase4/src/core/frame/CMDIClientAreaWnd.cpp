@@ -1,3 +1,4 @@
+#include "detail/FrameFamilyVtables.h"
 // CMDIClientAreaWnd — OpenMFC implementation.
 // Sources: cbarcore.cpp
 //
@@ -174,7 +175,7 @@ extern "C" int MS_ABI impl__IsKindOf_CObject__QEBAHPEBUCRuntimeClass___Z(const C
 extern "C" void MS_ABI impl__AfxThrowInvalidArgException__YAXXZ();
 extern "C" CWinApp* MS_ABI impl__AfxGetApp__YAPEAVCWinApp__XZ();
 extern "C" int MS_ABI impl__IsTaskbarInteractionEnabled_CWinApp__UEAAHXZ(CWinApp* pThis);
-extern "C" void MS_ABI impl__Initialize_AFX_GLOBAL_DATA__QEAAXXZ();
+extern "C" void MS_ABI impl__Initialize_AFX_GLOBAL_DATA__QEAAXXZ(void*);
 extern "C" unsigned char impl__afxGlobalData__3UAFX_GLOBAL_DATA__A[720];
 extern "C" unsigned int impl__AFX_WM_ON_MOVETOTABGROUP__3IA;
 extern "C" const unsigned char impl__wndBottom_CWnd__2V1_B[];            // ?wndBottom@CWnd@@2V1@B (core/window/CWnd.cpp)
@@ -686,7 +687,7 @@ HWND ChildTabProxyHwnd(CMDIChildWndEx* pChild) {
 void EnsureGlobalDataInitialized() {
     int* pInitialized = reinterpret_cast<int*>(impl__afxGlobalData__3UAFX_GLOBAL_DATA__A);
     if (*pInitialized == 0) {
-        impl__Initialize_AFX_GLOBAL_DATA__QEAAXXZ();
+        impl__Initialize_AFX_GLOBAL_DATA__QEAAXXZ(impl__afxGlobalData__3UAFX_GLOBAL_DATA__A);
         *pInitialized = 1;
     }
 }
@@ -792,6 +793,7 @@ extern "C" void* MS_ABI impl___0CMDIClientAreaWnd__QEAA_XZ(void* pThis) {
     ::SetRectEmpty(&self->m_rectNewTabGroup);
     self->m_nTotalResizeRest = 0;
 
+    openmfc::detail::InstallRetailVft(pThis, g_retailVft_CMDIClientAreaWnd);
     RegisterInstance(pThis);
     return pThis;
 }
@@ -1411,7 +1413,7 @@ void* openmfc::detail::mdi::CreateClientArea() {
     return area;
 }
 
-void openmfc::detail::mdi::DeleteClientArea(void* area) {
+void openmfc::detail::mdi::DeleteClientArea(void* area, bool releaseStorage) {
     auto* self = Self(area);
     if (!self) return;
     if (HWND client = WndHandle(self)) {
@@ -1424,7 +1426,7 @@ void openmfc::detail::mdi::DeleteClientArea(void* area) {
         SelfWnd(self)->Detach();
     }
     impl___1CMDIClientAreaWnd__UEAA_XZ(self);
-    delete self;
+    if (releaseStorage) delete self;
 }
 
 bool openmfc::detail::mdi::AttachClientArea(void* area, HWND window) {

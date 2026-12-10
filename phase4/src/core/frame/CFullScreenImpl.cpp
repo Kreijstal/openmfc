@@ -2,6 +2,8 @@
 // Sources: global_cfullscreenimpl.cpp
 
 #include "detail/CFullScreenImplSupport.h"
+#include "openmfc/afxmfc.h"
+#include <new>
 
 // Symbol: ??0CFullScreenImpl@@QEAA@PEAVCFrameImpl@@@Z
 extern "C" void* MS_ABI impl___0CFullScreenImpl__QEAA_PEAVCFrameImpl___Z(void* pThis, void* pFrameImpl)
@@ -14,19 +16,18 @@ extern "C" void* MS_ABI impl___0CFullScreenImpl__QEAA_PEAVCFrameImpl___Z(void* p
     self->m_bShowMenu = TRUE;          // main menu shown by default
     SetRectEmpty(&self->m_rectFramePrev);
     self->m_pImpl = pFrameImpl;
-    self->m_uiFullScreenID = 0;
+    self->m_uiFullScreenID = UINT(-1);
     self->m_bTabsArea = TRUE;
-    self->m_strRegSection = NULL;      // empty CString
+    new (&self->m_strRegSection) CString(); // retail 0x68ec0: valid empty string
     return pThis;
 }
 // Symbol: ??1CFullScreenImpl@@UEAA@XZ
 extern "C" void MS_ABI impl___1CFullScreenImpl__UEAA_XZ(void* pThis)
 {
-    // CFullScreenImpl owns no heap resources (m_strRegSection is an empty,
-    // shared-null CString here; panes/toolbars are owned by the frame).
-    // Re-seat the vfptr as MSVC does at the top of a virtual dtor.
+    // Retail 0x68fc0 releases the native CString.
     S_Cfullscreenimpl* self = reinterpret_cast<S_Cfullscreenimpl*>(pThis);
     self->vfptr = const_cast<void*>(reinterpret_cast<const void*>(&g_CFullScreenImpl_vtbl[0]));
+    reinterpret_cast<CString*>(&self->m_strRegSection)->CString::~CString();
 }
 // Symbol: ?OnGetMinMaxInfo@CFullScreenImpl@@QEAAXPEAUtagMINMAXINFO@@@Z
 extern "C" void MS_ABI impl__OnGetMinMaxInfo_CFullScreenImpl__QEAAXPEAUtagMINMAXINFO___Z(void* pThis, MINMAXINFO* lpMMI)
@@ -147,12 +148,11 @@ extern "C" void MS_ABI impl__RestoreState_CFullScreenImpl__QEAAXPEAVCFrameWnd___
 // Symbol: ?ShowFullScreen@CFullScreenImpl@@QEAAXXZ
 extern "C" void MS_ABI impl__ShowFullScreen_CFullScreenImpl__QEAAXXZ(void* pThis)
 {
-    // Toggle: derive the owning CFrameWnd from CFrameImpl (its first member
-    // is CFrameWnd* m_pFrame), then enter or leave full screen accordingly.
+    // Toggle using the native CFrameImpl owner at +0x118.
     S_Cfullscreenimpl* self = reinterpret_cast<S_Cfullscreenimpl*>(pThis);
     if (!self->m_pImpl) return;
 
-    void* pFrame = *reinterpret_cast<void**>(self->m_pImpl); // CFrameImpl::m_pFrame @0
+    void* pFrame = static_cast<CFrameImpl*>(self->m_pImpl)->m_pFrame;
     if (self->m_bFullScreen)
         impl__RestoreState_CFullScreenImpl__QEAAXPEAVCFrameWnd___Z(pThis, pFrame);
     else

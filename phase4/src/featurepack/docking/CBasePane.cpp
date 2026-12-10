@@ -1,3 +1,4 @@
+#include "detail/FrameVirtualCall.h"
 // CBasePane — OpenMFC implementation.
 // Sources: cbarcore.cpp, mfccore.cpp
 
@@ -77,7 +78,7 @@ BOOL CBasePane::CanAutoHide() const {
 BOOL CBasePane::CanBeAttached() const { return TRUE; }
 BOOL CBasePane::CanBeClosed() const { return TRUE; }
 BOOL CBasePane::CanBeDocked() const { return TRUE; }
-BOOL CBasePane::CanBeFloating() const { return CanFloat(); }
+BOOL CBasePane::CanBeFloating() const { return openmfc::detail::FrameCompatibleVirtualCall<0x3a8>(this, &CBasePane::CanFloat); }
 BOOL CBasePane::CanBeResized() const { return TRUE; }
 BOOL CBasePane::CanFloat() const {
     std::lock_guard<std::mutex> lock(g_paneCoreStateMutex_Mfccore);
@@ -1424,7 +1425,7 @@ extern "C" int MS_ABI impl__OnEraseBkgnd_CBasePane__IEAAHPEAVCDC___Z(CBasePane* 
 extern "C" __int64 MS_ABI impl__OnGetObject_CBasePane__IEAA_J_K_J_Z(
     CBasePane* pThis, unsigned __int64 wParam, __int64 lParam) {
     if (pThis == nullptr) return 0;
-    if (!pThis->IsAccessibilityCompatible()) return 0;
+    if (!openmfc::detail::FrameCompatibleVirtualCall<0x4c0>(pThis, &CBasePane::IsAccessibilityCompatible)) return 0;
     return impl__OnGetObject_CWnd__IEAA_J_K_J_Z(static_cast<CWnd*>(pThis), wParam, lParam);
 }
 

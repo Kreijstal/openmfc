@@ -250,7 +250,7 @@ struct PromptTemp {
 // (GetContextMenuManager would create one on demand and turn retail's "none
 // exists" gate into "always").
 struct WinAppExAccess : CWinAppEx {
-    using CWinAppEx::m_pContextMenuManager;
+
 };
 CContextMenuManager* CurrentContextMenuManager() {
     CWinApp* pApp = impl__AfxGetApp__YAPEAVCWinApp__XZ();
@@ -258,7 +258,7 @@ CContextMenuManager* CurrentContextMenuManager() {
         !impl__IsKindOf_CObject__QEBAHPEBUCRuntimeClass___Z(pApp, impl__GetThisClass_CWinAppEx__SAPEAUCRuntimeClass__XZ())) {
         return nullptr;
     }
-    return static_cast<WinAppExAccess*>(static_cast<CWinAppEx*>(pApp))->m_pContextMenuManager;
+    return openmfc::detail::g_pContextMenuManager;
 }
 
 // The vptr ??0CWnd@@QEAA@XZ installs, recorded by the first constructor to run

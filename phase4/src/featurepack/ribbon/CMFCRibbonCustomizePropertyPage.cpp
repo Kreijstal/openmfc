@@ -30,11 +30,6 @@ static_assert(offsetof(S_CMFCRibbonCustomizePropertyPage, m_bQAToolbarOnBottom) 
 
 // CMFCRibbonBaseElement's abbreviated OpenMFC layout stores m_nID immediately after CObject's
 // vptr; retail GetCommandIndex (entry RVA 0xf7f00, mfc140u) reads +0x118, not valid for these objects.
-struct S_CMFCRibbonBaseElementOpenMfcPrefix {
-    void* vftable;
-    UINT m_nID;
-};
-static_assert(offsetof(S_CMFCRibbonBaseElementOpenMfcPrefix, m_nID) == sizeof(CObject));
 } // namespace
 
 extern "C" void MS_ABI impl__DDX_Control__YAXPEAVCDataExchange__HAEAVCWnd___Z(
@@ -196,7 +191,7 @@ extern "C" void MS_ABI impl__OnSelchangeCommandsList_CMFCRibbonCustomizeProperty
     int enableAdd = FALSE;
     if (selected != nullptr) {
         const unsigned int commandId =
-            static_cast<const S_CMFCRibbonBaseElementOpenMfcPrefix*>(selected)->m_nID;
+            static_cast<const CMFCRibbonBaseElement*>(selected)->m_nID;
         enableAdd = commandId == 0 ||
             impl__GetCommandIndex_CMFCRibbonCommandsListBox__QEBAHI_Z(
                 self->m_wndQATList, commandId) < 0;

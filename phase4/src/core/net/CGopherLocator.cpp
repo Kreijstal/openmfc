@@ -53,23 +53,18 @@ extern "C" void MS_ABI impl__CommonInit_CStdioFile__IEAAXPEB_WIPEAVCAtlTransacti
 
 
 
-// CGopherLocator::CGopherLocator(const wchar_t* pstrLocator, DWORD dwLen) —
-// private ctor that takes ownership of a copy of the locator buffer. dwLen is the
-// locator length in characters; the buffer is malloc'd to match ~CGopherLocator,
-// which releases it with free().
-// Symbol: ??0CGopherLocator@@AEAA@PEB_WK@Z
-extern "C" void* MS_ABI impl___0CGopherLocator__AEAA_PEB_WK_Z(
-    void* pThis, const wchar_t* pstrLocator, DWORD dwLen)
-{
-    CGopherLocator* p = new (pThis) CGopherLocator();
-    if (pstrLocator) {
-        wchar_t* buf = static_cast<wchar_t*>(std::malloc((static_cast<size_t>(dwLen) + 1) * sizeof(wchar_t)));
-        if (buf) {
-            std::memcpy(buf, pstrLocator, static_cast<size_t>(dwLen) * sizeof(wchar_t));
-            buf[dwLen] = L'\0';
-            p->m_lpBuffer = buf;
-            p->m_dwBufferLength = dwLen;
-        }
-    }
-    return p;
+#include "detail/RetailCoreVtables.h"
+// Retail 0x231850: buffer length is a byte count copied into a CString buffer
+// whose logical length is dwLen (the locator may contain embedded NULs).
+CGopherLocator::CGopherLocator() : m_dwBufferLength(0) { OpenMFC_InstallRetailVft_CGopherLocator(this); }
+CGopherLocator::CGopherLocator(const wchar_t* data,DWORD length) : m_dwBufferLength(length) {
+    OpenMFC_InstallRetailVft_CGopherLocator(this);
+    if (length>INT_MAX) AfxThrowInvalidArgException();
+    wchar_t* buffer=m_Locator.GetBufferSetLength(static_cast<int>(length));
+    if (length) { if (!data) AfxThrowInvalidArgException(); memcpy(buffer,data,length); }
+    m_Locator.ReleaseBuffer(static_cast<int>(length));
 }
+CGopherLocator::CGopherLocator(const CGopherLocator& source) : m_Locator(source.m_Locator),m_dwBufferLength(source.m_dwBufferLength) { OpenMFC_InstallRetailVft_CGopherLocator(this); }
+CGopherLocator::~CGopherLocator() {}
+// Symbol: ??0CGopherLocator@@AEAA@PEB_WK@Z
+extern "C" void* MS_ABI impl___0CGopherLocator__AEAA_PEB_WK_Z(void* pThis,const wchar_t* data,DWORD length) { return new(pThis) CGopherLocator(data,length); }

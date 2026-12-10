@@ -1,3 +1,4 @@
+#include "detail/FrameVirtualCall.h"
 // CWnd — OpenMFC implementation.
 // Sources: dlgcore.cpp, global_core-windows_impl.cpp, global_ctor_quickwins.cpp, menucore.cpp, wincore.cpp
 
@@ -9,6 +10,7 @@
 #include "detail/CMenuSupport.h"
 #include "detail/WincoreSupport.h"
 #include "detail/WindowHandleMapSupport.h"
+#include "detail/WindowMessageSupport.h"
 
 // Hand-written real implementations for header-defined classes that were one
 // export short of complete. Constructors placement-new into the caller-provided
@@ -832,7 +834,7 @@ extern "C" int MS_ABI impl__OnCommand_CWnd__MEAAH_K_J_Z(CWnd* pThis, WPARAM wPar
     unsigned int nID = static_cast<unsigned int>(LOWORD(static_cast<UINT>(wParam)));
     int nCode = static_cast<int>(HIWORD(static_cast<UINT>(wParam)));
     void* pExtra = reinterpret_cast<void*>(lParam);
-    if (pThis->OnCmdMsg(nID, nCode, pExtra, nullptr)) {
+    if (openmfc::detail::FrameCompatibleVirtualCall<0x028>(pThis, &CCmdTarget::OnCmdMsg, nID, nCode, pExtra, nullptr)) {
         return TRUE;
     }
 
@@ -846,27 +848,25 @@ extern "C" int MS_ABI impl__OnCommand_CWnd__MEAAH_K_J_Z(CWnd* pThis, WPARAM wPar
 }
 // Symbol: ?OnFinalRelease@CWnd@@UEAAXXZ
 extern "C" void MS_ABI impl__OnFinalRelease_CWnd__UEAAXXZ(CWnd* pThis) {
-    if (!pThis) {
-        return;
-    }
-
-    if (pThis->m_hWnd && ::IsWindow(pThis->m_hWnd)) {
-        // Release window resources as part of final COM/OLE lifetime transition.
-        if (!::DestroyWindow(pThis->m_hWnd)) {
-            pThis->PostNcDestroy();
-        }
-        return;
-    }
-
-    pThis->PostNcDestroy();
+    // Retail 0x28bac0: the two branches tail-dispatch distinct lifetime hooks.
+    if (pThis->m_hWnd) openmfc::detail::FrameCompatibleVirtualCall<0xd0>(pThis, &CWnd::DestroyWindow);
+    else openmfc::detail::FrameCompatibleVirtualCall<0x250>(pThis, &CWnd::PostNcDestroy);
 }
 // Symbol: ?OnNotify@CWnd@@MEAAH_K_JPEA_J@Z
 extern "C" int MS_ABI impl__OnNotify_CWnd__MEAAH_K_JPEA_J_Z(
     CWnd* pThis, WPARAM wParam, LPARAM lParam, LRESULT* pResult) {
-    if (pResult) {
-        *pResult = 0;
-    }
-    return pThis ? pThis->CWnd::OnNotify(static_cast<uintptr_t>(wParam), lParam, reinterpret_cast<intptr_t*>(pResult)) : FALSE;
+    // Retail RVA 0x28e150: lockout/reflection precede packed WM_NOTIFY routing.
+    const auto* notification = reinterpret_cast<const NMHDR*>(lParam);
+    HWND sender = notification->hwndFrom;
+    int id = ::GetDlgCtrlID(sender);
+    UINT code = notification->code;
+    auto* thread = impl__AfxGetThreadState__YAPEAV_AFX_THREAD_STATE__XZ();
+    if (!thread) impl__AfxThrowInvalidArgException__YAXXZ();
+    static_assert(offsetof(_AFX_THREAD_STATE,m_hLockoutNotifyWindow) == 0x198);
+    if (thread->m_hLockoutNotifyWindow == pThis->m_hWnd || CWnd::ReflectLastMsg(sender,pResult)) return TRUE;
+    struct Notify { LRESULT* result; const NMHDR* header; } extra{pResult,notification};
+    return openmfc::detail::WindowSlot<BOOL (MS_ABI*)(CWnd*,UINT,int,void*,AFX_CMDHANDLERINFO*)>(pThis,5)(
+        pThis,static_cast<UINT>(id),static_cast<int>(0x4e0000 | (code & 0xffff)),&extra,nullptr);
 }
 void CWnd::CancelToolTips(int p0)
 {
@@ -986,12 +986,8 @@ int CWnd::ModifyStyleEx(HWND p0, DWORD p1, DWORD p2, UINT p3)
 int CWnd::ReflectLastMsg(HWND p0, LONGLONG* p1)
 {
     CWnd* pWnd = p0 ? impl__FromHandlePermanent_CWnd__SAPEAV1_PEAUHWND_____Z(p0) : nullptr;
-    if (!pWnd) {
-        if (p1) {
-            *p1 = 0;
-        }
-        return FALSE;
-    }
+    // Retail RVA 0x28f0b5: a missing reflected target leaves the result alone.
+    if (!pWnd) return FALSE;
     return pWnd->SendChildNotifyLastMsg(p1);
 }
 
@@ -1199,7 +1195,7 @@ int CWnd::CreateControlSite(COleControlContainer* p0, COleControlSite** p1, UINT
 
     COleControlContainer* pContainer = p0;
     if (!pContainer) {
-        if (!CreateControlContainer(&pContainer) || !pContainer) {
+        if (!openmfc::detail::FrameCompatibleVirtualCall<0x2b8>(this, &CWnd::CreateControlContainer, &pContainer) || !pContainer) {
             return FALSE;
         }
     }
@@ -1631,7 +1627,7 @@ int CWnd::HandleFloatingSysCommand(UINT p0, INT_PTR p1)
 int CWnd::InitControlContainer(int p0)
 {
     COleControlContainer* pContainer = nullptr;
-    int result = CreateControlContainer(&pContainer);
+    int result = openmfc::detail::FrameCompatibleVirtualCall<0x2b8>(this, &CWnd::CreateControlContainer, &pContainer);
     (void)p0;
     return result;
 }
@@ -2315,7 +2311,7 @@ void CWnd::PrepareForHelp()
 }
 int CWnd::ReflectChildNotify(UINT p0, ULONGLONG p1, LONGLONG p2, LONGLONG* p3)
 {
-    if (OnChildNotify(p0, p1, p2, p3)) {
+    if (openmfc::detail::FrameCompatibleVirtualCall<0x258>(this, &CWnd::OnChildNotify, p0, p1, p2, p3)) {
         return TRUE;
     }
     return 0;

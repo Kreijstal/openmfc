@@ -1,3 +1,4 @@
+#include "detail/RibbonRetailVtables.h"
 // CMFCRibbonCheckBox — OpenMFC implementation.
 // Sources: manual_small_stub_implementations.cpp, mfccore.cpp
 
@@ -55,5 +56,7 @@ extern "C" void MS_ABI impl__OnDrawOnList_CMFCRibbonCheckBox__UEAAXPEAVCDC__V__C
         ::FrameRect(pDC->GetSafeHdc(), itemRect, (HBRUSH)(intptr_t)(COLOR_3DLIGHT + 1));
     }
 }
-CMFCRibbonCheckBox::CMFCRibbonCheckBox() { memset(_pad, 0, sizeof(_pad)); }
+CMFCRibbonCheckBox::CMFCRibbonCheckBox() { OpenMfcInstallRetailVft_CMFCRibbonCheckBox(this); }
 CMFCRibbonCheckBox::~CMFCRibbonCheckBox() {}
+
+CMFCRibbonCheckBox::CMFCRibbonCheckBox(UINT id, const wchar_t* text) : CMFCRibbonCheckBox() { m_nID = id; SetText(text); }

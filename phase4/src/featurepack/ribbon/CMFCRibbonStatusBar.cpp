@@ -24,7 +24,7 @@ namespace {
 
 BOOL& ElementVisible(CMFCRibbonBaseElement* element) {
     // Compact elements are owned by the separate element groundwork family.
-    if(openmfc::ribbon_side::IsOwnObject(element)) return openmfc::ribbon_side::State(element).bIsVisible;
+    if(openmfc::ribbon_side::IsOwnObject(element)) return element->m_bIsVisible;
     return openmfc::ribbon::Field<BOOL>(element,0x15c);
 }
 BOOL IsElementVisible(const CMFCRibbonStatusBar&, const CMFCRibbonBaseElement* element) {
@@ -33,7 +33,7 @@ BOOL IsElementVisible(const CMFCRibbonStatusBar&, const CMFCRibbonBaseElement* e
 
 // Element m_rect (+0xc8): not modeled, see above.
 RECT ElementRect(const CMFCRibbonBaseElement* element) {
-    return openmfc::ribbon_side::IsOwnObject(element)?openmfc::ribbon_side::State(element).rect:openmfc::ribbon::Field<RECT>(element,0xc8);
+    return openmfc::ribbon::Field<RECT>(element,0xc8);
 }
 
 // `delete pElement` through the virtual deleting destructor (vtable slot 1,
@@ -235,17 +235,7 @@ extern "C" void MS_ABI impl__AddElement_CMFCRibbonStatusBar__QEAAXPEAVCMFCRibbon
     impl__CleanUpCustomizeItems_CMFCRibbonStatusBar__IEAAXXZ(pThis);
 }
 
-// CMFCRibbonStatusBar::AddExtendedElement(CMFCRibbonBaseElement*, LPCTSTR,
-// BOOL) -- retail RVA 0x1254d0 (mfc140u), transcribed:
-//     ENSURE(pElement != NULL && lpszLabel != NULL);
-//     pElement->SetParentRibbonBar(this);              // vtable +0x278
-//     pElement->m_bIsVisible = bIsVisible;             // +0x15c
-//     if (pElement->IsKindOf(RUNTIME_CLASS(CMFCRibbonStatusBarPane)))   // 0x30d1a0
-//         ((CMFCRibbonStatusBarPane*)pElement)->m_bIsExtended = TRUE;   // +0x274
-//     m_arExElements.Add(pElement);
-//     m_arExElementLabels.Add(lpszLabel);
-//     CleanUpCustomizeItems();
-// m_bIsExtended is the pane side-table field (detail/RibbonStatusPaneFields.h).
+// Retail mfc140u RVA 0x1254d0.
 // Symbol: ?AddExtendedElement@CMFCRibbonStatusBar@@QEAAXPEAVCMFCRibbonBaseElement@@PEB_WH@Z
 extern "C" void MS_ABI impl__AddExtendedElement_CMFCRibbonStatusBar__QEAAXPEAVCMFCRibbonBaseElement__PEB_WH_Z(
     CMFCRibbonStatusBar* pThis, CMFCRibbonBaseElement* pElement,
@@ -260,7 +250,7 @@ extern "C" void MS_ABI impl__AddExtendedElement_CMFCRibbonStatusBar__QEAAXPEAVCM
     ElementVisible(pElement) = bVisible;
     if (impl__IsKindOf_CObject__QEBAHPEBUCRuntimeClass___Z(
             pElement, impl__GetThisClass_CMFCRibbonStatusBarPane__SAPEAUCRuntimeClass__XZ())) {
-        openmfc::ribbon_status_pane::FieldsOf(pElement).bIsExtended = TRUE;
+        RibbonPane(pElement).m_bIsExtended = TRUE;
     }
     openmfc::ribbon::Array(st.m_arExElements).push_back(pElement);
     openmfc::ribbon::Array(st.m_arExElementLabels).push_back(CString(pszLabel));

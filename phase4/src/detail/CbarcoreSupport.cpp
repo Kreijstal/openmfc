@@ -17,11 +17,6 @@ decltype(openmfc::ribbon_state::RibbonMutex()) g_ribbonMutex = openmfc::ribbon_s
 std::unordered_map<UINT, std::wstring> g_ribbonToolTips;
 std::unordered_map<UINT, std::wstring> g_ribbonDescriptions;
 std::unordered_map<UINT, int> g_galleryLastSelectedByID;
-std::unordered_map<const CMFCRibbonBaseElement*, bool> g_ribbonElementsEnabled;
-std::unordered_map<const CMFCRibbonBaseElement*, CSize> g_ribbonTextSizeById;
-std::unordered_map<UINT, RibbonSliderState> g_sliderStates;
-std::unordered_map<UINT, RibbonProgressState> g_progressStates;
-std::unordered_map<UINT, RibbonStatusPaneState> g_statusPaneStates;
 std::mutex g_typeLibCacheMutex;
 std::unordered_map<std::wstring, std::unique_ptr<TypeLibCacheHandle>> g_guidTypeLibCaches;
 std::mutex g_splitterWndMutex;
@@ -123,8 +118,7 @@ std::vector<int> SplitterSizesFromInfo(int total, const std::vector<SplitterDim>
     return sizes;
 }
 std::mutex g_userToolMutex;
-std::unordered_map<void*, UserToolState> g_userTools;
-std::unordered_map<void*, UserToolsManagerState> g_userToolManagers;
+
 std::mutex g_taskDialogMutex;
 std::unordered_map<CTaskDialog*, TaskDialogState> g_taskDialogs;
 std::mutex g_tabbedPaneMutex;
@@ -257,7 +251,6 @@ BOOL TryCreatePaneWindow(CWnd* paneWnd, const wchar_t* className, DWORD style, c
     return paneWnd->Create(useClass, L"", useStyle, *static_cast<const RECT*>(rect), parentWnd, id, context);
 }
 std::mutex g_featurePackStateMutex;
-std::unordered_map<CFrameImpl*, FrameImplState> g_frameImplStates;
 std::unordered_map<CMDIChildWndEx*, std::wstring> g_taskbarTabText;
 static CRuntimeClass* AFXAPI _openmfc_gb_g_cmdiClientAreaRuntimeClass() { return &CWnd::classCWnd; }
 CRuntimeClass g_cmdiClientAreaRuntimeClass = {

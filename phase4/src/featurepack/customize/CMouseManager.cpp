@@ -122,7 +122,7 @@ extern "C" CString* MS_ABI impl__AFXGetRegPath__YA_AV__CStringT__WV__StrTraitMFC
     CString* pRet, const wchar_t* lpszPostFix, const wchar_t* lpszProfileName);
 extern "C" void* MS_ABI impl___2_YAPEAX_K_Z(std::size_t size);
 extern "C" void  MS_ABI impl__RemoveAll_CStringList__QEAAXXZ(void* pList);
-extern "C" void* MS_ABI impl__AddTail_CStringList__QEAAPEAU__POSITION__PEB_W_Z(void* pList, const wchar_t* value);
+extern "C" void* MS_ABI impl__AddTail_CStringList__QEAAPEAU__POSITION__PEB_W_Z(CStringList* pList, const wchar_t* value);
 extern "C" unsigned int MS_ABI impl__Read_CArchive__QEAAIPEAXI_Z(CArchive* pThis, void* lpBuf, unsigned int nMax);
 extern "C" void  MS_ABI impl__Write_CArchive__QEAAXPEBXI_Z(CArchive* pThis, const void* lpBuf, unsigned int nMax);
 extern "C" void  MS_ABI impl__Flush_CArchive__QEAAXXZ(CArchive* pThis);
@@ -684,7 +684,7 @@ extern "C" void MS_ABI impl__GetViewNames_CMouseManager__QEBAXAEAVCStringList___
     impl__RemoveAll_CStringList__QEAAXXZ(listOfNames);
     for (void* pos = MM_GetStartPosition(&self->m_ViewsNames); pos != nullptr;) {
         const MM_StrAssoc* pAssoc = MM_GetNextAssoc(&self->m_ViewsNames, pos);
-        impl__AddTail_CStringList__QEAAPEAU__POSITION__PEB_W_Z(listOfNames, pAssoc->key);
+        impl__AddTail_CStringList__QEAAPEAU__POSITION__PEB_W_Z(static_cast<CStringList*>(listOfNames), pAssoc->key);
     }
 }
 

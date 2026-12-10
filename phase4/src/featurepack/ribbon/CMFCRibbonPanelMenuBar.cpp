@@ -31,7 +31,6 @@ constexpr int kOffToolTip              = 0x12e8;  // CMFCToolBar::m_pToolTip (CM
 constexpr int kOffDisableSideBarInXP   = 0x1350;  // CMFCPopupMenuBar::m_bDisableSideBarInXPMode
 constexpr int kOffOffset               = 0x1364;  // CMFCPopupMenuBar::m_iOffset
 constexpr int kOffResizeTracking       = 0x13a4;  // CMFCPopupMenuBar::m_bResizeTracking
-constexpr int kOffPopupMenuBarOwnEnd   = 0x13b0;  // end of OpenMFC's clean-room CMFCPopupMenuBar
 constexpr int kOffPopupMenuBarEnd      = 0x1420;  // end of the retail CMFCPopupMenuBar
 // Own members (afxribbonpanelmenu.h order).
 constexpr int kOffTracked              = 0x1420;
@@ -64,7 +63,7 @@ static_assert(offsetof(CMFCToolBar, m_bInUpdateShadow) == kOffInUpdateShadow, "C
 static_assert(offsetof(CMFCToolBar, m_iAccHotItem) == kOffAccHotItem, "CMFCToolBar::m_iAccHotItem");
 static_assert(offsetof(CMFCToolBar, m_pToolTip) == kOffToolTip, "CMFCToolBar::m_pToolTip");
 static_assert(sizeof(CMFCToolBar) == kOffDisableSideBarInXP, "CMFCPopupMenuBar's own members start at 0x1350");
-static_assert(sizeof(CMFCPopupMenuBar) == kOffPopupMenuBarOwnEnd, "OpenMFC's CMFCPopupMenuBar is 0x13b0 bytes");
+static_assert(sizeof(CMFCPopupMenuBar) == kOffPopupMenuBarEnd, "CMFCPopupMenuBar retail size 0x1420");
 static_assert(sizeof(CWnd) == 0xe8 && kOffScrollBarVert + 0xe8 == kOffRibbonBar, "m_wndScrollBarVert is a 0xe8-byte CWnd");
 static_assert(sizeof(CScrollBar) == sizeof(CWnd), "OpenMFC's CScrollBar adds no members to CWnd");
 static_assert(kOffPressed + 8 == kRetailSize, "retail CMFCRibbonPanelMenuBar is 0x1590 bytes");
