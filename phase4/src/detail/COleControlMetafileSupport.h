@@ -54,7 +54,24 @@ static BOOL MS_ABI CtlMetaGrayString(CDC* dc, CBrush* brush, GRAYSTRINGPROC outp
         output, data, count, x, y, width, height);
 }
 extern "C" void MS_ABI impl___1CMetaFileDC__UEAA_XZ(void*);
-static void* MS_ABI CMetaFileDC_DeletingDtor(void* p, unsigned int flags) { impl___1CMetaFileDC__UEAA_XZ(p); if (flags & 1) ::operator delete(p); return p; }
+static void* MS_ABI CMetaFileDC_DeletingDtor(void* p, unsigned int flags)
+{
+    // Retail mfc140u 0x2b0380: array cookie, reverse destruction, optional
+    // allocation release; the array branch returns the cookie address.
+    if (flags & 2) {
+        static_assert(sizeof(CMetaFileDC) == 0x20, "retail metafile DC array stride");
+        BYTE* elements = static_cast<BYTE*>(p);
+        BYTE* cookie = elements - sizeof(size_t);
+        size_t count = *reinterpret_cast<const size_t*>(cookie);
+        while (count != 0)
+            impl___1CMetaFileDC__UEAA_XZ(elements + --count * 0x20);
+        if (flags & 1) ::operator delete(cookie);
+        return cookie;
+    }
+    impl___1CMetaFileDC__UEAA_XZ(p);
+    if (flags & 1) ::operator delete(p);
+    return p;
+}
 static void* const kCtlMetaFileVtable[32] = {
     (void*)&impl__GetRuntimeClass_CMetaFileDC__UEBAPEAUCRuntimeClass__XZ,   // 0 +0x0 0x205e90
     (void*)&CMetaFileDC_DeletingDtor,   // 1 +0x8 CMetaFileDC::~CMetaFileDC() [vector deleting]

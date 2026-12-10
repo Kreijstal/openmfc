@@ -4,6 +4,7 @@
 #define OPENMFC_APPCORE_IMPL
 
 #include "detail/COleControlSupport.h"
+#include "detail/AuxDataSupport.h"
 #include "detail/Ole6ImplSupport.h"
 #include "detail/OlecontrolBatch2Support.h"
 #include "detail/ManualSmallStubImplementationsSupport.h"
@@ -584,13 +585,11 @@ struct CtlMapLock {
 // _AfxHimetricToPixel, mfc140u 0x26080c, uses the cached screen DPI.
 SIZE CtlHimetricToPixel(LONG cx, LONG cy)
 {
-    static const SIZE dpi = [] {
-        HDC screen = ::GetDC(nullptr);
-        SIZE value = { ::GetDeviceCaps(screen, LOGPIXELSX), ::GetDeviceCaps(screen, LOGPIXELSY) };
-        ::ReleaseDC(nullptr, screen);
-        return value;
-    }();
-    return { ::MulDiv(dpi.cx, cx, 2540), ::MulDiv(dpi.cy, cy, 2540) };
+    // Retail reloads AUX_DATA+0x18/+0x1c for every conversion (0x26081b).
+    const auto& data = openmfc::detail::GetAuxData();
+    const int dpiX = data.cxPixelsPerInch;
+    const int dpiY = data.cyPixelsPerInch;
+    return { ::MulDiv(dpiX, cx, 2540), ::MulDiv(dpiY, cy, 2540) };
 }
 // CParkingWnd::WindowProc, mfc140u 0x1f3b80, reflects control
 // notifications and keeps the WORD-ID lookup needed by WM_MEASUREITEM.
@@ -655,7 +654,7 @@ HWND CtlParkingWindow()
             void* p;
             ~RestoreState() { impl___1AFX_MAINTAIN_STATE2__QEAA_XZ(p); }
         } restore{savedState};
-        CWnd* window = nullptr;
+        CtlParkingWnd* window = nullptr;
         try {
             window = new CtlParkingWnd;
             WNDCLASSW cls = {};
@@ -669,6 +668,10 @@ HWND CtlParkingWindow()
                 window, 0x84, cls.lpszClassName, nullptr, WS_CHILD | WS_VISIBLE,
                 -1000, -1000, 1, 1, ::GetDesktopWindow(), nullptr, nullptr);
         } catch (CException* error) {
+            // Retail unwind destroys the failed object, then 0x1df558 clears
+            // the cached pointer so a later call can retry creation.
+            delete window;
+            window = nullptr;
             error->Delete();
         }
         thread->m_pWndPark = window;
@@ -1088,19 +1091,22 @@ extern "C" void MS_ABI impl__ExchangeStockProps_COleControl__QEAAXPEAVCPropExcha
     DWORD stored = supported;
     impl__PX_ULong__YAHPEAVCPropExchange__PEB_WAEAK_Z(pPX, L"_StockProps", &stored);
     if (supported & 0x12) {
-        try {
-            CString text;
-            if (stored & 0x12) {
-                if (!loading)
-                    text = *impl__InternalGetText_COleControl__QEAAAEBV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL__XZ(pThis);
-                if (supported & 2)
-                    impl__PX_String__YAHPEAVCPropExchange__PEB_WAEAV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL__1_Z(pPX, L"Caption", &text, L"");
-                if (supported & 0x10)
-                    impl__PX_String__YAHPEAVCPropExchange__PEB_WAEAV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL__1_Z(pPX, L"Text", &text, L"");
+        CString text;
+        if (stored & 0x12) {
+            if (!loading)
+                text = *impl__InternalGetText_COleControl__QEAAAEBV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL__XZ(pThis);
+            if (supported & 2)
+                impl__PX_String__YAHPEAVCPropExchange__PEB_WAEAV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL__1_Z(pPX, L"Caption", &text, L"");
+            if (supported & 0x10)
+                impl__PX_String__YAHPEAVCPropExchange__PEB_WAEAV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL__1_Z(pPX, L"Text", &text, L"");
+        }
+        if (loading) {
+            // Only SetText (0x1ed097..0x1ed0a5) is inside retail's catch.
+            try {
+                impl__SetText_COleControl__QEAAXPEB_W_Z(pThis, text.GetString());
+            } catch (CException* error) {
+                error->Delete();
             }
-            if (loading) impl__SetText_COleControl__QEAAXPEB_W_Z(pThis, text.GetString());
-        } catch (CException* error) {
-            error->Delete();
         }
     }
     if (supported & 8) {
@@ -2103,6 +2109,12 @@ COleControl::COleControl() {
     // clears exactly the region a real client would inspect.
     std::memset(reinterpret_cast<char*>(this) + sizeof(CWnd), 0,
                 sizeof(COleControl) - sizeof(CWnd));
+    // Retail 0x1df83e/0x1df847 and SetInitialSize(100, 50) at 0x1df869.
+    m_bModified = TRUE;
+    m_bDataPathPropertiesLoaded = TRUE;
+    const auto& data = openmfc::detail::GetAuxData();
+    m_cxExtent = ::MulDiv(2540, 100, data.cxPixelsPerInch);
+    m_cyExtent = ::MulDiv(2540, 50, data.cyPixelsPerInch);
     m_bAutoMenuEnable = 1;
     m_bAutoClip = 1;
     m_bCountOnAmbients = 1;
