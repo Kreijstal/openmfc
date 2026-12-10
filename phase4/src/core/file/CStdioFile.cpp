@@ -170,7 +170,7 @@ CStdioFile::CStdioFile(const wchar_t* lpszFileName, UINT nOpenFlags) : m_pStream
     wchar_t szMode[4] = { 0 };
     int nModeIdx = 0;
 
-    bool bText = (nOpenFlags & typeText) != 0;
+    bool bText = (nOpenFlags & typeBinary) == 0;
 
     if ((nOpenFlags & 0x0003) == modeRead) {
         szMode[nModeIdx++] = L'r';
@@ -236,20 +236,34 @@ wchar_t* CStdioFile::ReadString(wchar_t* lpsz, UINT nMax) {
     return fgetws(lpsz, nMax, m_pStream);
 }
 int CStdioFile::ReadString(CString& rString) {
+    // Retail 0x22c7c0: retain a final unterminated line, strip only its LF,
+    // and report an empty line as a successful read.
     rString.Empty();
-    if (!m_pStream) return 0;
-
-    wchar_t buf[256];
-    while (fgetws(buf, 256, m_pStream)) {
-        rString += buf;
-        // Check if we got a complete line
-        int len = rString.GetLength();
-        if (len > 0 && ((const wchar_t*)rString)[len - 1] == L'\n') {
+    if (!m_pStream) return FALSE;
+    wchar_t buf[129];
+    bool read = false;
+    for (;;) {
+        if (!fgetws(buf, 129, m_pStream)) {
+            if (!feof(m_pStream)) {
+                clearerr(m_pStream);
+                unsigned long error = 0;
+                _get_doserrno(&error);
+                impl__AfxThrowFileException__YAXHJPEB_W_Z(1, long(error), m_strFileName);
+            }
             break;
         }
+        read = true;
+        rString += buf;
+        int length = rString.GetLength();
+        if (length && rString.GetString()[length - 1] == L'\n') {
+            rString = CString(rString.GetString(), length - 1);
+            break;
+        }
+        if (wcslen(buf) < 128) break;
     }
-    return rString.GetLength() > 0 ? 1 : 0;
+    return read ? TRUE : FALSE;
 }
+
 void CStdioFile::WriteString(const wchar_t* lpsz) {
     if (!m_pStream || !lpsz) return;
     fputws(lpsz, m_pStream);

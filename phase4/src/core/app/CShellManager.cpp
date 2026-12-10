@@ -118,14 +118,15 @@ extern "C" int MS_ABI impl__BrowseForFolder_CShellManager__QEAAHAEAV__CStringT__
     bi.lpfn = reinterpret_cast<BFFCALLBACK>(impl__BrowseCallbackProc_CShellManager__KAHPEAUHWND____I_J1_Z);
     static_cast<CShellManager*>(pThis)->m_lpszInitialPath = initialFolder;
     bi.lParam = reinterpret_cast<LPARAM>(pThis);
-    bi.iImage = image ? *image : 0;
+    bi.iImage = -1;
     PIDLIST_ABSOLUTE pidl = ::SHBrowseForFolderW(&bi);
-    if (!pidl) return FALSE;
+    if (!pidl) { static_cast<CShellManager*>(pThis)->m_lpszInitialPath = nullptr; return FALSE; }
     wchar_t path[MAX_PATH] = {};
     BOOL ok = ::SHGetPathFromIDListW(pidl, path);
     if (ok && outFolder) *outFolder = path;
-    if (image) *image = bi.iImage;
+    if (ok && image) *image = bi.iImage;
     static_cast<CShellManager*>(pThis)->FreeItem(pidl);
+    static_cast<CShellManager*>(pThis)->m_lpszInitialPath = nullptr;
     return ok;
 }
 // Symbol: ??0CShellManager@@QEAA@XZ
@@ -165,14 +166,14 @@ int CALLBACK CShellManager::BrowseCallbackProc(HWND hwnd, UINT uMsg, LPARAM, LPA
     }
     return 0;
 }
-BOOL CShellManager::BrowseForFolder(CString& strOutFolder, CWnd* pWndParent, const wchar_t* lpszTitle,
-                                    const wchar_t* lpszInitialFolder, UINT ulFlags, int* piFolderImage) {
+BOOL CShellManager::BrowseForFolder(CString& strOutFolder, CWnd* pWndParent, const wchar_t* lpszInitialFolder,
+                                    const wchar_t* lpszTitle, UINT ulFlags, int* piFolderImage) {
     using SHBrowseForFolderWFn = LPITEMIDLIST (WINAPI*)(LPBROWSEINFOW);
     using SHGetPathFromIDListWFn = BOOL (WINAPI*)(LPCITEMIDLIST, LPWSTR);
 
     auto browseForFolder = LoadShell32Function<SHBrowseForFolderWFn>("SHBrowseForFolderW");
     auto getPathFromIDList = LoadShell32Function<SHGetPathFromIDListWFn>("SHGetPathFromIDListW");
-    if (!browseForFolder || !getPathFromIDList) return FALSE;
+    if (!browseForFolder || !getPathFromIDList) { m_lpszInitialPath = nullptr; return FALSE; }
 
     wchar_t displayName[MAX_PATH] = {};
     BROWSEINFOW browseInfo = {};
@@ -183,16 +184,17 @@ BOOL CShellManager::BrowseForFolder(CString& strOutFolder, CWnd* pWndParent, con
     browseInfo.lpfn = &CShellManager::BrowseCallbackProc;
     m_lpszInitialPath = lpszInitialFolder;
     browseInfo.lParam = reinterpret_cast<LPARAM>(this);
-    browseInfo.iImage = 0;
+    browseInfo.iImage = -1;
 
     LPITEMIDLIST selected = browseForFolder(&browseInfo);
-    if (!selected) return FALSE;
+    if (!selected) { m_lpszInitialPath = nullptr; return FALSE; }
 
     wchar_t path[MAX_PATH] = {};
     BOOL ok = getPathFromIDList(selected, path);
     if (ok) strOutFolder = path;
-    if (piFolderImage) *piFolderImage = browseInfo.iImage;
+    if (ok && piFolderImage) *piFolderImage = browseInfo.iImage;
     FreeItem(selected);
+    m_lpszInitialPath = nullptr;
     return ok;
 }
 LPITEMIDLIST CShellManager::CreateItem(UINT bytes) { return static_cast<LPITEMIDLIST>(ShellAllocate(this, bytes)); }

@@ -840,21 +840,14 @@ extern "C" void MS_ABI impl__OnClose_CMFCDesktopAlertWnd__IEAAXXZ(void* pThis) {
 // retail CMFCDesktopAlertDialog vftable (0x1802e1d18 in mfc140, the vfptr its
 // constructor 0x3b420 stores) is ?DestroyWindow@CWnd@@UEAAHXZ itself, so only
 // a client-derived dialog overriding DestroyWindow would behave differently.
-// DEVIATION: `delete m_pWndDlg` is not performed here.  Retail reaches the
-// dialog's deleting destructor through its own MSVC vftable slot 1; OpenMFC
-// authors no such vftable for CMFCDesktopAlertDialog, and its destructor thunk
-// (featurepack/controls/CMFCDesktopAlertDialog.cpp:11) is a generated stub
-// that takes no `this` and returns nullptr, freeing nothing, so calling it
-// would only mis-report progress.
-// Since OpenMFC's Create never allocates the dialog (both Create overloads are
-// stubs), m_pWndDlg is always NULL today and nothing leaks; this becomes a
-// real leak the moment CommonCreate is implemented -- flagged in the report.
+// Retail 0x3da80: DestroyWindow may clear the owned dialog pointer.
 // Symbol: ?OnDestroy@CMFCDesktopAlertWnd@@IEAAXXZ
 extern "C" void MS_ABI impl__OnDestroy_CMFCDesktopAlertWnd__IEAAXXZ(void* pThis) {
     if (pThis == nullptr) return;
     AlertWndLayout* p = L(pThis);
     if (p->m_pWndDlg != nullptr) {
-        impl__DestroyWindow_CWnd__UEAAHXZ(reinterpret_cast<CWnd*>(p->m_pWndDlg));
+        RetailControlCall<BOOL>(p->m_pWndDlg, 26);
+        if (p->m_pWndDlg) RetailControlCall<void*>(p->m_pWndDlg, 1, 1u);
         p->m_pWndDlg = nullptr;
     }
     impl__OnDestroy_CWnd__IEAAXXZ(pThis);

@@ -4,6 +4,7 @@
 #define OPENMFC_APPCORE_IMPL
 
 #include "detail/MfccoreSupport.h"
+#include "detail/RetailControlVftables.h"
 // CMFCCaptionBar is only forward-declared in afxmfc.h; its retail layout is
 // mirrored by openmfc::detail::cmfccaptionbar::CB (m_bDrawBackground at 0x404
 // is the flag retail's caption-bar bodies and the two caption-bar visual-manager
@@ -752,6 +753,11 @@ extern "C" unsigned long MS_ABI impl__OnDrawPropertySheetListItem_CMFCVisualMana
 }
 CMFCVisualManager::CMFCVisualManager() {
     memset(_visualmanager_padding, 0, sizeof(_visualmanager_padding));
+    // Retail 0x184030: tasks-pane default metrics at +0xd0..+0xf0.
+    const int taskMetrics[] = {12, 12, 15, 25, 13, 7, 12, 5, 4};
+    memcpy(reinterpret_cast<BYTE*>(this) + 0xd0, taskMetrics, sizeof(taskMetrics));
+    *reinterpret_cast<int*>(reinterpret_cast<BYTE*>(this) + 0xf4) = 2;
+    InstallControlVft(this, g_retailVft_CMFCVisualManager);
     if (g_pVisualManager == nullptr) {
         g_pVisualManager = this;
         SyncVisualManagerExports();

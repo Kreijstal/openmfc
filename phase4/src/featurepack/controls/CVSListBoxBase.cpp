@@ -9,6 +9,7 @@
 #include "detail/RetailControlMap.h"
 #include "detail/RetailControlDispatch.h"
 #include <new>
+extern "C" int MS_ABI impl__OnCommand_CWnd__MEAAH_K_J_Z(CWnd*, unsigned __int64, __int64);
 
 #include <cstddef>
 #include <cstdint>
@@ -233,36 +234,51 @@ extern "C" void MS_ABI impl__Init_CVSListBoxBase__IEAAXXZ(CVSListBoxBase* pThis)
         impl__AdjustLayout_CVSListBoxBase__IEAAXXZ(pThis);
     }
 }
-// STUB.  Retail entry RVA 0x1c5cc0 (mfc140u) returns at once when
-// m_uiStandardBtns (+0x190) is 0, otherwise reads GetSelItem (vslot 0x300) and
-// maps the button index through GetButtonID (0x1c6290), then dispatches on the
-// standard IDs: -11 NEW -> CreateNewItem (vslot 0x390); -12 DELETE -> if the
-// selection is >= 0 and OnBeforeRemoveItem(sel) (0x360) returns nonzero,
-// RemoveItem(sel) (0x2f0); -13 UP / -14 DOWN -> return unless sel >= 0 and
-// (UP) sel != 0 or (DOWN) sel != GetCount()-1 (0x2f8), then a WM_SETREDRAW-
-// bracketed (sent to this window) GetItemText/GetItemData/RemoveItem/AddItem(
-// sel-1 or sel+1)/SelectItem move (m_bIsActualDelete, +0x198, is set FALSE before
-// the RemoveItem and TRUE after it), ::InvalidateRect on the GetListHwnd window,
-// then OnAfterMoveItemUp/Down (0x378/0x380).  Other IDs do nothing.  Not transcribed: this file's
-// GetButtonID is still a placeholder that returns its argument (retail looks the
-// index up in m_lstButtons/m_mapButtonIDs), and those members are never
-// constructed by OpenMFC's ctor, so any transcription would dispatch on wrong IDs.
+// Retail mfc140u RVA 0x1c5cc0.
 // Symbol: ?OnClickButton@CVSListBoxBase@@UEAAXH@Z
-extern "C" void MS_ABI impl__OnClickButton_CVSListBoxBase__UEAAXH_Z(CVSListBoxBase* pThis, int) {
-    (void)pThis;
+extern "C" void MS_ABI impl__OnClickButton_CVSListBoxBase__UEAAXH_Z(CVSListBoxBase* pThis, int index) {
+    if (!pThis->m_uiStandardBtns) return;
+    int selected = RetailControlCall<int>(pThis, 96);
+    UINT command = impl__GetButtonID_CVSListBoxBase__QEBAIH_Z(pThis, index);
+    if (command == UINT(-11)) { RetailControlCall<void>(pThis, 114); return; }
+    if (command == UINT(-12)) {
+        if (selected >= 0 && RetailControlCall<BOOL>(pThis, 108, selected)) RetailControlCall<BOOL>(pThis, 94, selected);
+        return;
+    }
+    if (command != UINT(-13) && command != UINT(-14)) return;
+    if (selected < 0 || (command == UINT(-13) ? selected == 0 : selected == RetailControlCall<int>(pThis, 95) - 1)) return;
+    ::SendMessageW(pThis->m_hWnd, WM_SETREDRAW, FALSE, 0);
+    CString text;
+    RetailControlCall<CString*>(pThis, 98, &text, selected);
+    DWORD_PTR data = RetailControlCall<DWORD_PTR>(pThis, 100, selected);
+    pThis->m_bIsActualDelete = FALSE;
+    RetailControlCall<BOOL>(pThis, 94, selected);
+    pThis->m_bIsActualDelete = TRUE;
+    selected += command == UINT(-13) ? -1 : 1;
+    RetailControlCall<int>(pThis, 93, &text, data, selected);
+    RetailControlCall<BOOL>(pThis, 97, selected);
+    ::SendMessageW(pThis->m_hWnd, WM_SETREDRAW, TRUE, 0);
+    HWND list = RetailControlCall<HWND>(pThis, 115);
+    if (list) ::InvalidateRect(list, nullptr, TRUE);
+    RetailControlCall<void>(pThis, command == UINT(-13) ? 111 : 112, selected);
 }
-// STUB.  Retail entry RVA 0x1c5c00 (mfc140u) walks m_lstButtons (CList head at
-// +0xf0; ENSURE on a NULL button) comparing each button's m_hWnd (+0x40) with
-// lParam; on a match it
-// focuses the list (GetListHwnd vslot 0x398 -> CWnd::FromHandle -> SetFocus),
-// calls OnClickButton(index) (vslot 0x338) and returns TRUE; with no match it
-// returns CWnd::OnCommand(wParam, lParam) (0x28e040).  Not transcribed: OpenMFC's
-// ctor never constructs m_lstButtons (+0xe8), so walking it would read
-// uninitialised memory.
+// Retail mfc140u RVA 0x1c5c00.
 // Symbol: ?OnCommand@CVSListBoxBase@@MEAAH_K_J@Z
-extern "C" int MS_ABI impl__OnCommand_CVSListBoxBase__MEAAH_K_J_Z(CVSListBoxBase* pThis, unsigned __int64, __int64) {
-    (void)pThis;
-    return FALSE;
+extern "C" int MS_ABI impl__OnCommand_CVSListBoxBase__MEAAH_K_J_Z(CVSListBoxBase* pThis, unsigned __int64 wParam, __int64 lParam) {
+    int index = 0;
+    auto position = pThis->m_lstButtons.GetHeadPosition();
+    while (position != nullptr) {
+        auto* button = pThis->m_lstButtons.GetNext(position);
+        if (!button) { AfxThrowResourceException(); return FALSE; }
+        if (button->m_hWnd == HWND(lParam)) {
+            HWND list = RetailControlCall<HWND>(pThis, 115);
+            if (list) ::SetFocus(list);
+            RetailControlCall<void>(pThis, 103, index);
+            return TRUE;
+        }
+        ++index;
+    }
+    return impl__OnCommand_CWnd__MEAAH_K_J_Z(pThis, wParam, lParam);
 }
 // Symbol: ?OnCreate@CVSListBoxBase@@IEAAHPEAUtagCREATESTRUCTW@@@Z
 extern "C" int MS_ABI impl__OnCreate_CVSListBoxBase__IEAAHPEAUtagCREATESTRUCTW___Z(CVSListBoxBase* pThis, CREATESTRUCTW*) {
@@ -392,21 +408,29 @@ extern "C" void* MS_ABI impl__OnGetFont_CVSListBoxBase__IEAAPEAUHFONT____XZ(void
         static_cast<uintptr_t>(pWnd->SendMessageW(WM_GETFONT, 0, 0)));
     return pFontHandle;
 }
-// STUB.  Retail entry RVA 0x1c56f0 (mfc140u) paints the caption strip with a
-// CPaintDC: ::FillRect(m_rectCaption (+0x1b0), the afxGlobalData brush at +0xb0),
-// CDC::Draw3dRect, ::InflateRect(-5, 0), SetBkMode(TRANSPARENT), text colour
-// chosen by IsWindowEnabled, selects
-// m_font (+0x1c0) if its handle is non-NULL, else the parent's WM_GETFONT font
-// (skipped when that is NULL; ENSURE -- AfxThrowInvalidArgException -- when the
-// SelectObject of the parent font returns NULL), then draws
-// either the window text (m_bDefaultCaption, +0x1a4) or m_strCaption (+0x1d0)
-// with DT_SINGLELINE|DT_VCENTER.  Not transcribed: m_font and m_strCaption are
-// never constructed by OpenMFC's ctor.  CVSListBoxBase's OpenMFC message map
-// (featurepack/controls/MessageMaps.cpp) has no WM_PAINT entry, so this thunk is
-// not reached by OpenMFC's own dispatch.
+// Retail mfc140u RVA 0x1c56f0.
 // Symbol: ?OnPaint@CVSListBoxBase@@IEAAXXZ
-extern "C" void MS_ABI impl__OnPaint_CVSListBoxBase__IEAAXXZ(void* pThis) {
-    (void)pThis;
+extern "C" void MS_ABI impl__OnPaint_CVSListBoxBase__IEAAXXZ(void* rawThis) {
+    auto* pThis = static_cast<CVSListBoxBase*>(rawThis);
+    CPaintDC dc(pThis);
+    HDC hdc = dc.GetSafeHdc();
+    ::FillRect(hdc, static_cast<const RECT*>(pThis->m_rectCaption), ::GetSysColorBrush(COLOR_BTNFACE));
+    RECT border = *static_cast<const RECT*>(pThis->m_rectCaption);
+    ::DrawEdge(hdc, &border, BDR_SUNKENOUTER, BF_RECT);
+    CRect textRect = pThis->m_rectCaption; textRect.DeflateRect(5, 0);
+    ::SetBkMode(hdc, TRANSPARENT);
+    ::SetTextColor(hdc, ::GetSysColor(::IsWindowEnabled(pThis->m_hWnd) ? COLOR_BTNTEXT : COLOR_GRAYTEXT));
+    HFONT font = HFONT(pThis->m_font.m_hObject);
+    if (!font) font = HFONT(::SendMessageW(::GetParent(pThis->m_hWnd), WM_GETFONT, 0, 0));
+    HGDIOBJ oldFont = font ? ::SelectObject(hdc, font) : nullptr;
+    CString text = pThis->m_strCaption;
+    if (pThis->m_bDefaultCaption) {
+        int count = ::GetWindowTextLengthW(pThis->m_hWnd);
+        std::wstring caption(count + 1, L'\0'); ::GetWindowTextW(pThis->m_hWnd, &caption[0], count + 1);
+        text = caption.c_str();
+    }
+    RetailControlCall<int>(&dc, 28, text.GetString(), text.GetLength(), &textRect, UINT(0x24));
+    if (oldFont) ::SelectObject(hdc, oldFont);
 }
 // Symbol: ?OnSetFont@CVSListBoxBase@@IEAAXPEAVCFont@@H@Z
 extern "C" void MS_ABI impl__OnSetFont_CVSListBoxBase__IEAAXPEAVCFont__H_Z(

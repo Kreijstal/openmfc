@@ -7,6 +7,8 @@
 #include "detail/CMFCTasksPaneSupport.h"
 #include "detail/RetailControlVftables.h"
 #include "detail/RetailControlDispatch.h"
+#include "detail/RetailControlPainting.h"
+#include "detail/RetailControlVftables.h"
 extern "C" CRuntimeClass* MS_ABI impl__GetRuntimeClass_CObject__UEBAPEAUCRuntimeClass__XZ(const void*);
 #include "detail/MfccoreSupport.h"
 #include "detail/CMFCTasksPaneTaskGroupSupport.h"     // S_Cmfctaskspanetaskgroup (retail group record)
@@ -96,7 +98,17 @@ extern "C" CRuntimeClass* MS_ABI impl__GetThisClass_CMultiPaneFrameWnd__SAPEAUCR
 extern "C" CRuntimeClass* MS_ABI impl__GetThisClass_CMFCTasksPaneFrameWnd__SAPEAUCRuntimeClass__XZ();
 extern "C" std::int32_t impl__m_nLastCommandIndex_CMFCPopupMenuBar__1HA;
 extern "C" void* impl__g_pTopLevelFrame__3PEAVCFrameWnd__EA;
-extern "C" void MS_ABI impl__UpdateButtons_CMFCTasksPaneToolBar__QEAAXXZ();
+extern "C" void* OpenMFCControlVisualManager();
+extern "C" void MS_ABI impl__Initialize_AFX_GLOBAL_DATA__QEAAXXZ(void*);
+extern "C" void MS_ABI impl__SetLockedSizes_CMFCToolBar__QEAAXUtagSIZE__0H_Z(CMFCToolBar*, SIZE, SIZE, int);
+extern "C" void* MS_ABI impl___0CMFCToolBarButton__QEAA_IHPEB_WHH_Z(void*, UINT, int, const wchar_t*, int, int);
+extern "C" void* MS_ABI impl___0CMFCToolBarMenuButton__QEAA_XZ(void*);
+extern "C" void* MS_ABI impl___0CMFCToolBarMenuButton__QEAA_IPEAUHMENU____HPEB_WH_Z(void*, UINT, HMENU, int, const wchar_t*, int);
+extern "C" void MS_ABI impl__SetImage_CMFCToolBarButton__UEAAXH_Z(void*, int);
+extern "C" void MS_ABI impl__CreateFromMenu_CMFCToolBarMenuButton__UEAAXPEAUHMENU_____Z(void*, HMENU);
+extern "C" void* MS_ABI impl__AfxFindStringResourceHandle__YAPEAUHINSTANCE____I_Z(UINT);
+extern "C" int MS_ABI impl__LoadStringW___CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL__QEAAHPEAUHINSTANCE____I_Z(void*, HINSTANCE, UINT);
+extern "C" void MS_ABI impl__UpdateButtons_CMFCTasksPaneToolBar__QEAAXXZ(void*);
 extern "C" void MS_ABI impl__AfxThrowInvalidArgException__YAXXZ();
 extern "C" int MS_ABI impl__SetACCData_CMFCTasksPaneTask__UEAAHPEAVCWnd__AEAVCAccessibilityData___Z(
     void* pThis, void* pWindow, void* pData);
@@ -875,26 +887,57 @@ extern "C" void MS_ABI impl__OnTrackCaptionButtons_CMFCTasksPane__MEAAXVCPoint__
 {
     if (!pThis) return;
 }
-// CMFCTasksPane::OnDrawTasks(CDC*, CRect) -- retail (RVA 0x145360) renders
-// the task groups through the CMFCVisualManager virtuals (slots 0x2d8/0x2e0/
-// 0x2f0/0x2f8/0x300/0x308, visual-manager accessor at 0x180009774) walking
-// the group/task lists at 0x640/0x608.
-// TODO(clean-room): partially transcribed -- task rendering is not modeled.
+// Retail mfc140u RVA 0x145360.
 // Symbol: ?OnDrawTasks@CMFCTasksPane@@MEAAXPEAVCDC@@VCRect@@@Z
 extern "C" void MS_ABI impl__OnDrawTasks_CMFCTasksPane__MEAAXPEAVCDC__VCRect___Z(
-    CMFCTasksPane* pThis, CDC* /*pDC*/, CRect /*rect*/)
+    CMFCTasksPane* pThis, CDC* pDC, CRect rect)
 {
-    if (!pThis) return;
+    CRect background = pThis->m_rectTasks;
+    background.top -= pThis->m_nRowHeight * pThis->m_nVertScrollOffset;
+    RetailControlCall<void>(pThis, 244, pDC, background);
+    int pageIndex = 0;
+    if (!HistoryAt(pThis, pThis->m_iActivePage, pageIndex)) { impl__AfxThrowInvalidArgException__YAXXZ(); return; }
+    TpNode* page = NodeAt(PageList(pThis), pageIndex);
+    if (!page) { impl__AfxThrowInvalidArgException__YAXXZ(); return; }
+    void* manager = OpenMFCControlVisualManager();
+    HRGN clip = ::CreateRectRgn(0, 0, 0, 0);
+    HDC dc = pDC->GetSafeHdc();
+    for (TpNode* node = HeadNode(GroupList(pThis)); node; node = node->pNext) {
+        auto* group = static_cast<CMFCTasksPaneTaskGroup*>(node->data);
+        if (group->m_pPage != page->data) continue;
+        BOOL animating = pThis->m_bAnimationEnabled && group == pThis->m_pAnimatedGroup && pThis->m_sizeAnim.cy > 0;
+        if (group->m_bIsCollapsed && !group->m_strName.IsEmpty() && !animating) {
+            if (!group->m_rect.IsRectEmpty()) RetailControlCall<void>(manager, 92, pDC, group, group == pThis->m_pHotGroupCaption, FALSE, pThis->m_bCanCollapse);
+            continue;
+        }
+        if (!group->m_rectGroup.IsRectEmpty()) RetailControlCall<void>(manager, 94, pDC, group->m_rectGroup, FALSE);
+        if (!group->m_rect.IsRectEmpty()) RetailControlCall<void>(manager, 92, pDC, group, group == pThis->m_pHotGroupCaption, FALSE, pThis->m_bCanCollapse);
+        if (group->m_rectGroup.IsRectEmpty()) continue;
+        SIZE border = {}; RetailControlCall<SIZE*>(pThis, 248, &border);
+        if (border.cx > 0 || border.cy > 0) RetailControlCall<void>(manager, 95, pDC, group->m_rectGroup, group->m_bIsSpecial, group->m_strName.IsEmpty());
+        for (TpNode* tn = HeadNode(TaskList(group)); tn; tn = tn->pNext) {
+            auto* task = static_cast<CMFCTasksPaneTask*>(tn->data);
+            if (!task->m_bVisible || task->m_hwndTask) continue;
+            const CRect& r = task->m_rect;
+            ::SetRectRgn(clip, r.left, r.top, r.right, r.bottom); ::SelectClipRgn(dc, clip);
+            RetailControlCall<void>(manager, 96, pDC, task, &pThis->m_lstIcons, task == pThis->m_pHotTask, FALSE);
+            ::SelectClipRgn(dc, nullptr);
+        }
+    }
+    ::DeleteObject(clip);
+    if (pThis->m_bUseNavigationToolbar) { ::InvalidateRect(pThis->m_wndToolBar.m_hWnd, nullptr, TRUE); ::UpdateWindow(pThis->m_wndToolBar.m_hWnd); }
+    if (pThis->m_bUseScrollButtons) {
+        if (pThis->m_nVertScrollOffset > 0) RetailControlCall<void>(manager, 97, pDC, &pThis->m_rectScrollUp, 1, 7, pThis->m_iScrollMode < 0);
+        if (pThis->m_nVertScrollTotal > 0 && pThis->m_nVertScrollOffset <= pThis->m_nVertScrollTotal - pThis->m_nVertScrollPage)
+            RetailControlCall<void>(manager, 97, pDC, &pThis->m_rectScrollDn, 1, 0, pThis->m_iScrollMode > 0);
+    }
 }
-// CMFCTasksPane::OnFillBackground(CDC*, CRect) -- retail (RVA 0x1457d0)
-// paints the pane background through the visual manager.
-// TODO(clean-room): partially transcribed -- background rendering is not
-// modeled.
+// Retail mfc140u RVA 0x1457d0.
 // Symbol: ?OnFillBackground@CMFCTasksPane@@MEAAXPEAVCDC@@VCRect@@@Z
 extern "C" void MS_ABI impl__OnFillBackground_CMFCTasksPane__MEAAXPEAVCDC__VCRect___Z(
-    CMFCTasksPane* pThis, CDC* /*pDC*/, CRect /*rect*/)
+    CMFCTasksPane* pThis, CDC* pDC, CRect rect)
 {
-    if (!pThis) return;
+    RetailControlCall<void>(OpenMFCControlVisualManager(), 91, pDC, rect);
 }
 // CMFCTasksPane::OnPaint() -- retail (RVA 0x148620) constructs a CPaintDC,
 // calls the draw virtual (vtable slot 0x4d8) and destroys it. No-op here:
@@ -1033,6 +1076,45 @@ extern "C" void* MS_ABI impl___0CMFCToolBar__QEAA_XZ(void*);
 extern "C" void MS_ABI impl___1CMFCToolBar__UEAA_XZ(void*);
 extern "C" CSize* MS_ABI impl__Size_CMenuImages__SA_AVCSize__XZ(CSize*);
 extern "C" unsigned char impl__afxGlobalData__3UAFX_GLOBAL_DATA__A[720];
+static void EnsureTasksGlobalData() {
+    if (!*reinterpret_cast<BOOL*>(impl__afxGlobalData__3UAFX_GLOBAL_DATA__A)) {
+        impl__Initialize_AFX_GLOBAL_DATA__QEAAXXZ(impl__afxGlobalData__3UAFX_GLOBAL_DATA__A);
+        *reinterpret_cast<BOOL*>(impl__afxGlobalData__3UAFX_GLOBAL_DATA__A) = TRUE;
+    }
+}
+static void ConfigureTasksToolbar(CMFCTasksPane* pane) {
+    EnsureTasksGlobalData();
+    const BYTE* global = impl__afxGlobalData__3UAFX_GLOBAL_DATA__A;
+    bool color = *reinterpret_cast<const BOOL*>(global + 0x268) && *reinterpret_cast<const int*>(global + 0x288) >= 16
+        && !*reinterpret_cast<const BOOL*>(global + 0x260) && !*reinterpret_cast<const BOOL*>(global + 0x264);
+    CSize image(color ? 16 : 12, color ? 16 : 12), button(image.cx + 4, image.cy + 4);
+    if (pane->m_uiToolbarBmpRes && (pane->m_sizeToolbarImage.cx || pane->m_sizeToolbarImage.cy)) {
+        image = pane->m_sizeToolbarImage;
+        button = pane->m_sizeToolbarButton.cx || pane->m_sizeToolbarButton.cy ? pane->m_sizeToolbarButton : CSize(image.cx + 4, image.cy + 4);
+    }
+    double scale = *reinterpret_cast<const BOOL*>(global + 0x2c0) ? *reinterpret_cast<const double*>(global + 0x2b8) : 1.;
+    if (scale != 1.) { button.cx = int(button.cx * scale + .5); button.cy = int(button.cy * scale + .5); }
+    impl__SetLockedSizes_CMFCToolBar__QEAAXUtagSIZE__0H_Z(&pane->m_wndToolBar, SIZE{button.cx, button.cy}, SIZE{image.cx, image.cy}, FALSE);
+    RetailControlCall<BOOL>(&pane->m_wndToolBar, 205, pane->m_uiToolbarBmpRes ? pane->m_uiToolbarBmpRes : UINT(color ? 0x429c : 0x427b), UINT(0), UINT(0), TRUE, UINT(0), UINT(0));
+}
+static CMFCToolBarButton* TasksNavigateButton(UINT id, int image, const CString& label) {
+    auto* button = static_cast<CMFCToolBarButton*>(impl___0CMFCToolBarButton__QEAA_IHPEB_WHH_Z(::operator new(0x88), id, image, label, FALSE, TRUE));
+    InstallControlVft(button, g_retailVft_CTasksPaneNavigateButton);
+    return button;
+}
+static CMFCToolBarMenuButton* TasksHistoryButton(UINT id, int image, const CString& label) {
+    auto* button = static_cast<CMFCToolBarMenuButton*>(impl___0CMFCToolBarMenuButton__QEAA_XZ(::operator new(0x168)));
+    InstallControlVft(button, g_retailVft_CTasksPaneHistoryButton);
+    new(reinterpret_cast<BYTE*>(button) + 0x130) CStringList;
+    button->m_nID = id;
+    *reinterpret_cast<BOOL*>(reinterpret_cast<BYTE*>(button) + 8) = FALSE;
+    impl__SetImage_CMFCToolBarButton__UEAAXH_Z(button, image);
+    button->m_strText = label;
+    HMENU menu = ::CreatePopupMenu(); impl__CreateFromMenu_CMFCToolBarMenuButton__UEAAXPEAUHMENU_____Z(button, menu); ::DestroyMenu(menu);
+    *reinterpret_cast<void**>(reinterpret_cast<BYTE*>(button) + 0x128) = nullptr;
+    return button;
+}
+
 // Retail constructor RVA 0x144040; embedded members construct before this body.
 CMFCTasksPane::CMFCTasksPane() {
     InstallControlVft(this, g_retailVft_CMFCTasksPane);
@@ -1618,122 +1700,72 @@ extern "C" HMENU MS_ABI impl__CreateMenu_CMFCTasksPane__QEBAPEAUHMENU____XZ(cons
     return hMenu;
 }
 
-// STUB.  CMFCTasksPane::CreateNavigationToolbar() -- retail entry RVA
-// 0x14a930 (mfc140u; ANSI twin mfc140 0x148fa0).  What the body does (read
-// from the mfc140u disassembly; not transcribed):
-//   if (this == NULL || m_hWnd == NULL) return FALSE;
-//   if (!m_wndToolBar.Create(this, 0x50402838, 1)) return FALSE;  // toolbar vtable +0x650
-//   toolbar vtable +0x3d8 (`m_dwStyle = edx`, 0x8830) with the value of
-//   vtable +0x390 (`return m_dwStyle`, 0x87c0; both +0x104) with bit
-//   0x400000 cleared (`btr $0x16`);
-//   this+0x858 (toolbar +0xa0) = m_hWnd;  this+0x18ac (toolbar +0x10f4) = 0;
-//   when m_uiToolbarBmpRes (+0x54c) is 0: default image/button sizes (16/20
-//   or 12/16, picked from afxGlobalData fields, which are initialised on
-//   demand) and bitmap 0x427b or 0x429c (same condition); otherwise
-//   m_sizeToolbarImage / m_sizeToolbarButton (+0x590 / +0x598, each replaced
-//   by a default when zero) and m_uiToolbarBmpRes; the button size is scaled
-//   by a double read from afxGlobalData when it is not 1.0; SetLockedSizes
-//   (mfc140u 0x14dc40, named in mfc140 at 0x14c2b0); LoadBitmap through
-//   toolbar vtable +0x668;
-//   four strings 0x427c..0x427f via AfxFindStringResourceHandle (0x2aee00) +
-//   CStringT::LoadStringW (0xdb70), each failure -> AfxThrowInvalidArgException;
-//   RemoveAllButtons (vtable +0x6b0); then, depending on m_bHistoryMenuButtons
-//   (+0x4e8), either two 0x168-byte history buttons (constructed by the
-//   unexported helper at mfc140u 0x143640, stored in the toolbar's
-//   m_pBtnBack / m_pBtnForward at this+0x1b08 / +0x1b10; after insertion
-//   each gets +0x100 = this, its vtable +0x60 called with this, +0xc8 = 1)
-//   or two 0x88-byte CTasksPaneNavigateButtons for 0x427c / 0x427d
-//   (??0CMFCToolBarButton at 0x15bf40, vfptr then set to 0x180314218, whose
-//   slot 0 is ?GetRuntimeClass@CTasksPaneNavigateButton); then, on both
-//   paths, a third navigate button for 0x427e (home); a separator
-//   (InsertSeparator, vtable +0x6a0); a 0x130-byte CTasksPaneMenuButton
-//   (??0CMFCToolBarMenuButton at 0x172870, vfptr then set to 0x180313df8,
-//   slot 0 ?GetRuntimeClass@CTasksPaneMenuButton) built on m_menuOther's
-//   HMENU (+0x5f0) and given further field setup after insertion; and a
-//   fourth navigate button for 0x427f.  So 0x15bf40 runs four times on the
-//   non-history path and twice on the history path.  Every insertion goes
-//   through InsertButton, toolbar vtable +0x690.  Returns TRUE.  (All
-//   addresses in this paragraph are mfc140u.)
-// Blocked: every step dispatches through m_wndToolBar's vptr, and OpenMFC's
-// CMFCTasksPane never constructs that sub-object (the exported ctor thunk in
-// taskspane/Thunks.cpp placement-news OpenMFC's own CMFCTasksPane, whose
-// afxmfc.h declaration has only a 128-byte padding member after CBasePane),
-// so there is no toolbar object to create.  The CTasksPaneNavigateButton /
-// CTasksPaneMenuButton constructors are inlined into this body and the
-// history-button helper (0x143640, mfc140u) is not exported; only the
-// CMFCToolBarButton / CMFCToolBarMenuButton base constructors are.  The CMFCTasksPaneToolBar exports in
-// taskspane/CMFCTasksPaneToolBar.cpp are implemented, but they operate on a
-// toolbar that already exists.  Signature corrected to carry `this`.
+// Retail mfc140u RVA 0x14a930.
 // Symbol: ?CreateNavigationToolbar@CMFCTasksPane@@IEAAHXZ
 extern "C" int MS_ABI impl__CreateNavigationToolbar_CMFCTasksPane__IEAAHXZ(CMFCTasksPane* pThis) {
-    // STUB: m_wndToolBar (+0x7b8, a full CMFCTasksPaneToolBar in retail) is never constructed by OpenMFC's CMFCTasksPane (needs include/openmfc/afxmfc.h layout change).
-    (void)pThis;
-    return FALSE;
+    if (!pThis || !pThis->m_hWnd) return FALSE;
+    auto* toolbar = &pThis->m_wndToolBar;
+    if (!RetailControlCall<BOOL>(toolbar, 202, static_cast<CWnd*>(pThis), DWORD(0x50402838), UINT(1))) return FALSE;
+    DWORD style = RetailControlCall<DWORD>(toolbar, 114);
+    RetailControlCall<void>(toolbar, 123, style & ~DWORD(0x400000));
+    *reinterpret_cast<HWND*>(reinterpret_cast<BYTE*>(toolbar) + 0xa0) = pThis->m_hWnd;
+    *reinterpret_cast<BOOL*>(reinterpret_cast<BYTE*>(pThis) + 0x18ac) = FALSE;
+    ConfigureTasksToolbar(pThis);
+    CString labels[4];
+    for (UINT i = 0; i < 4; ++i) {
+        HINSTANCE module = static_cast<HINSTANCE>(impl__AfxFindStringResourceHandle__YAPEAUHINSTANCE____I_Z(0x427c + i));
+        if (!module || !impl__LoadStringW___CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL__QEAAHPEAUHINSTANCE____I_Z(&labels[i], module, 0x427c + i)) { impl__AfxThrowInvalidArgException__YAXXZ(); return FALSE; }
+    }
+    RetailControlCall<void>(toolbar, 214);
+    for (int i = 0; i < 2; ++i) {
+        if (pThis->m_bHistoryMenuButtons) {
+            auto* button = TasksHistoryButton(0x427c + i, i, labels[i]);
+            (i ? toolbar->m_pBtnForward : toolbar->m_pBtnBack) = button;
+            RetailControlCall<int>(toolbar, 210, static_cast<CMFCToolBarButton*>(button), -1);
+            *reinterpret_cast<void**>(reinterpret_cast<BYTE*>(button) + 0x100) = pThis;
+            RetailControlCall<void>(button, 12, static_cast<CWnd*>(pThis));
+            *reinterpret_cast<BOOL*>(reinterpret_cast<BYTE*>(button) + 0xc8) = TRUE;
+        } else RetailControlCall<int>(toolbar, 210, TasksNavigateButton(0x427c + i, i, labels[i]), -1);
+    }
+    RetailControlCall<int>(toolbar, 210, TasksNavigateButton(0x427e, 2, labels[2]), -1);
+    RetailControlCall<int>(toolbar, 212, INT_PTR(-1));
+    auto* menu = static_cast<CMFCToolBarMenuButton*>(impl___0CMFCToolBarMenuButton__QEAA_IPEAUHMENU____HPEB_WH_Z(::operator new(0x130), UINT(-1), pThis->m_menuOther.m_hMenu, -1, nullptr, FALSE));
+    InstallControlVft(menu, g_retailVft_CTasksPaneMenuButton);
+    *reinterpret_cast<void**>(reinterpret_cast<BYTE*>(menu) + 0x128) = nullptr;
+    RetailControlCall<int>(toolbar, 210, static_cast<CMFCToolBarButton*>(menu), -1);
+    *reinterpret_cast<ULONGLONG*>(reinterpret_cast<BYTE*>(menu) + 0xc) = 1;
+    menu->m_bLocked = TRUE;
+    menu->m_strText = L"Tasks Pane";
+    *reinterpret_cast<void**>(reinterpret_cast<BYTE*>(menu) + 0x100) = pThis;
+    RetailControlCall<void>(menu, 12, static_cast<CWnd*>(pThis));
+    RetailControlCall<int>(toolbar, 210, TasksNavigateButton(0x427f, 3, labels[3]), -1);
+    return TRUE;
 }
 
-// STUB.  CMFCTasksPane::DoPaint(CDC* pDC) -- retail mfc140u RVA 0x148690:
-//   CMemDC memDC(*pDC, this);  CDC* pPaint = memDC.m_bMemDC ? &memDC.m_dcMem : pDC;  // 0x69f50 = ??0CMemDC@@QEAA@AEAVCDC@@PEAVCWnd@@@Z
-//   GetClientRect(rectClient); rectBorder = rectClient; SetRectEmpty(&rectBorder);
-//   if (IsToolBox()) { rectBorder = rectClient; InflateRect(&rectClient, -1, -1); }   // vtable +0x798
-//   OnDrawTasks(pPaint, rectClient);                                  // vtable +0x7a8 (0x145360);
-//                                                                     // OnDrawTasks itself calls
-//                                                                     // OnFillBackground (+0x7a0) --
-//                                                                     // DoPaint does NOT
-//   if (!IsRectEmpty(&rectBorder))
-//       CMFCVisualManager::GetInstance()->{vtable +0x310}(pPaint, rectBorder);   // 0x9774
-//   memDC.~CMemDC();                                                  // 0x6a380 = ??1CMemDC@@UEAA@XZ
-// (Review: an earlier version of this note listed an OnFillBackground call in
-// DoPaint and said the CMemDC exports were unimplemented; neither is true --
-// the retail body has one virtual draw call, and both CMemDC exports are
-// implemented in detail/CMemDCSupport.cpp.)  Left a stub because OnDrawTasks
-// (this file) is a stub: a transcription would construct a CMemDC around a
-// no-op and then blit that buffer over the pane.  Signature corrected to
-// carry `this`.
+// Retail mfc140u RVA 0x148690.
 // Symbol: ?DoPaint@CMFCTasksPane@@MEAAXPEAVCDC@@@Z
 extern "C" void MS_ABI impl__DoPaint_CMFCTasksPane__MEAAXPEAVCDC___Z(CMFCTasksPane* pThis, CDC* pDC) {
-    // STUB: OnDrawTasks (this file) is still a stub; a CMemDC around it would blit an undrawn buffer over the pane.
-    (void)pThis; (void)pDC;
+    RetailControlPaintBuffer buffer(pDC, pThis);
+    CDC* dc = buffer.GetDC();
+    CRect client; ::GetClientRect(pThis->m_hWnd, reinterpret_cast<RECT*>(&client));
+    CRect border(0, 0, 0, 0);
+    if (RetailControlCall<BOOL>(pThis, 243)) { border = client; client.DeflateRect(1, 1); }
+    RetailControlCall<void>(pThis, 245, dc, client);
+    if (!border.IsRectEmpty()) RetailControlCall<void>(OpenMFCControlVisualManager(), 98, dc, &border);
 }
 
-// CMFCTasksPane::DrawCaption(CDC* pDC, CRect rectCaption) -- transcribed from
-// mfc140u RVA 0x148e60:
-//   for (i = 0; i < m_arrButtons.m_nSize /*+0x498*/; i++) {          // bounds-checked
-//     CMFCCaptionButton* b = m_arrButtons[i];                        // m_pData +0x490
-//     if (b->m_nHit /*+0x20*/ in {0x17,0x18,0x19})
-//         b->m_bHidden /*+0x10*/ = !(b->m_bHidden == 0 &&
-//             m_lstTasksPanes.m_nCount /*+0x620*/ > 1 && !m_bUseNavigationToolbar /*+0x4e4*/);
-//     if (b->m_nHit == 0x17) b->m_bEnabled /*+0x14*/ = m_iActivePage /*+0x504*/ > 0;
-//     else if (b->m_nHit == 0x18)
-//         b->m_bEnabled = m_iActivePage < m_arrHistoryStack.m_nSize /*+0x788*/ - 1;
-//   }
-//   CDockablePane::UpdateTooltips();                                 // 0x405f0
-//   CDockablePane::DrawCaption(pDC, rectCaption);                    // 0x446a0 (CRect copied)
-// m_arrButtons is the CDockablePane PaneCoreState semantic array (see
-// SetCaptionButtons above); m_bHidden is its `visible` field inverted.  The
-// page count is a list walk (see the header note).  Signature: `this`, CDC*,
-// and the by-value CRect (16 bytes -> passed by hidden pointer).
+// Retail mfc140u RVA 0x148e60.
 // Symbol: ?DrawCaption@CMFCTasksPane@@MEAAXPEAVCDC@@VCRect@@@Z
 extern "C" void MS_ABI impl__DrawCaption_CMFCTasksPane__MEAAXPEAVCDC__VCRect___Z(CMFCTasksPane* pThis, CDC* pDC, const RECT* pRectCaption) {
     if (pThis == nullptr) return;
     const TP* self = View(pThis);
     const bool bMultiPage = ListCount(PageList(pThis)) > 1;
-    {
-        std::lock_guard<std::mutex> lock(g_paneCoreStateMutex_Mfccore);
-        auto it = g_paneCoreState_Mfccore.find(pThis);
-        if (it != g_paneCoreState_Mfccore.end() && it->second.captionButtons != nullptr) {
-            for (INT_PTR i = 0; i < it->second.captionButtonCount; ++i) {
-                auto& b = it->second.captionButtons[i];
-                if (b.id == 0x17 || b.id == 0x18 || b.id == 0x19) {
-                    const BOOL bHidden = !(b.visible != FALSE && bMultiPage &&
-                                           self->m_bUseNavigationToolbar == 0);
-                    b.visible = bHidden ? FALSE : TRUE;
-                }
-                if (b.id == 0x17)
-                    b.enabled = self->m_iActivePage > 0;
-                else if (b.id == 0x18)
-                    b.enabled = self->m_iActivePage < self->m_arrHistoryStack.GetSize() - 1;
-            }
-        }
+    for (INT_PTR i = 0; i < pThis->m_arrButtons.GetSize(); ++i) {
+        auto* b = pThis->m_arrButtons[i];
+        if (b->m_nHit == 0x17 || b->m_nHit == 0x18 || b->m_nHit == 0x19)
+            b->m_bHidden = !(bMultiPage && self->m_bUseNavigationToolbar == 0);
+        if (b->m_nHit == 0x17) b->m_bEnabled = self->m_iActivePage > 0;
+        else if (b->m_nHit == 0x18) b->m_bEnabled = self->m_iActivePage < self->m_arrHistoryStack.GetSize() - 1;
     }
     impl__UpdateTooltips_CDockablePane__IEAAXXZ(reinterpret_cast<CDockablePane*>(pThis));
     RECT rectCopy = *pRectCaption;
@@ -1751,10 +1783,6 @@ extern "C" void MS_ABI impl__DrawCaption_CMFCTasksPane__MEAAXPEAVCDC__VCRect___Z
 //   } else {
 //       m_bHistoryMenuButtons = bEnable;
 //   }
-// DestroyWindow goes through the exported CWnd thunk; CreateNavigationToolbar
-// (this file) and CMFCTasksPaneToolBar::UpdateButtons (CMFCTasksPaneToolBar.cpp,
-// still a stub whose placeholder list omits `this`; harmless under the MS x64
-// ABI because the body reads nothing) are called as exports.
 // Symbol: ?EnableHistoryMenuButtons@CMFCTasksPane@@QEAAXH@Z
 extern "C" void MS_ABI impl__EnableHistoryMenuButtons_CMFCTasksPane__QEAAXH_Z(CMFCTasksPane* pThis, int bEnable)
 {
@@ -1763,29 +1791,28 @@ extern "C" void MS_ABI impl__EnableHistoryMenuButtons_CMFCTasksPane__QEAAXH_Z(CM
     if (self->m_bHistoryMenuButtons == bEnable) return;
     CWnd* pToolBar = reinterpret_cast<CWnd*>(&self->m_wndToolBar);
     if (pToolBar->m_hWnd != nullptr) {
-        impl__DestroyWindow_CWnd__UEAAHXZ(pToolBar);
+        RetailControlCall<BOOL>(pToolBar, 26);
         self->m_bHistoryMenuButtons = bEnable;
         impl__CreateNavigationToolbar_CMFCTasksPane__IEAAHXZ(pThis);
-        impl__UpdateButtons_CMFCTasksPaneToolBar__QEAAXXZ();
+        impl__UpdateButtons_CMFCTasksPaneToolBar__QEAAXXZ(&pThis->m_wndToolBar);
     } else {
         self->m_bHistoryMenuButtons = bEnable;
     }
 }
 
-// STUB.  CMFCTasksPane::EnableNavigationToolbar(BOOL bEnable, UINT
-// uiToolbarBmpRes, CSize sizeToolbarImage, CSize sizeToolbarButton) -- retail
-// mfc140u RVA 0x14b460.  Stores the four arguments (m_bUseNavigationToolbar
-// +0x4e4, m_uiToolbarBmpRes +0x54c, m_sizeToolbarImage +0x590,
-// m_sizeToolbarButton +0x598), destroys and recreates the navigation toolbar
-// (CMFCToolBarImages::Clear, CreateNavigationToolbar, UpdateButtons,
-// UpdateCaption, AdjustScroll) and redraws.  Blocked for the same reason as
-// CreateNavigationToolbar.  Signature corrected: `this`, BOOL, UINT and the two
-// by-value CSizes (8 bytes each -> one register each).
+// Retail mfc140u RVA 0x14b460.
 // Symbol: ?EnableNavigationToolbar@CMFCTasksPane@@QEAAXHIVCSize@@0@Z
 extern "C" void MS_ABI impl__EnableNavigationToolbar_CMFCTasksPane__QEAAXHIVCSize__0_Z(
     CMFCTasksPane* pThis, int bEnable, unsigned int uiToolbarBmpRes, long long sizeToolbarImage, long long sizeToolbarButton) {
-    // STUB: reconfigures m_wndToolBar internals (+0x7b8 / +0x1874), a sub-object OpenMFC never constructs (see CreateNavigationToolbar).
-    (void)pThis; (void)bEnable; (void)uiToolbarBmpRes; (void)sizeToolbarImage; (void)sizeToolbarButton;
+    auto* toolbar = &pThis->m_wndToolBar;
+    BOOL reload = toolbar->m_hWnd && pThis->m_uiToolbarBmpRes != uiToolbarBmpRes;
+    pThis->m_bUseNavigationToolbar = bEnable;
+    pThis->m_uiToolbarBmpRes = uiToolbarBmpRes;
+    memcpy(&pThis->m_sizeToolbarImage, &sizeToolbarImage, 8);
+    memcpy(&pThis->m_sizeToolbarButton, &sizeToolbarButton, 8);
+    *reinterpret_cast<BOOL*>(reinterpret_cast<BYTE*>(pThis) + 0x1874) = FALSE;
+    if (reload) { toolbar->m_ImagesLocked.Clear(); ConfigureTasksToolbar(pThis); }
+    impl__UpdateCaption_CMFCTasksPane__IEAAXXZ(pThis);
 }
 
 // CMFCTasksPane::GetGroupLocation(CMFCTasksPaneTaskGroup* pGroup, int& nGroup)
@@ -2493,7 +2520,7 @@ extern "C" void MS_ABI impl__RebuildMenu_CMFCTasksPane__IEAAXXZ(CMFCTasksPane* p
     CMenu* pMenu = &self->m_menuOther;
     if (pMenu->m_hMenu != nullptr) impl__DestroyMenu_CMenu__QEAAHXZ(pMenu);
     impl__Attach_CMenu__QEAAHPEAUHMENU_____Z(pMenu, impl__CreateMenu_CMFCTasksPane__QEBAPEAUHMENU____XZ(pThis));
-    impl__UpdateButtons_CMFCTasksPaneToolBar__QEAAXXZ();
+    impl__UpdateButtons_CMFCTasksPaneToolBar__QEAAXXZ(&pThis->m_wndToolBar);
     struct CaptionButtonView { void* vfptr; void* p8; int m_bHidden; int m_bEnabled; int p18; int p1c; int m_nHit; };
     static_assert(offsetof(CaptionButtonView, m_bEnabled) == 0x14 && offsetof(CaptionButtonView, m_nHit) == 0x20,
                   "CMFCCaptionButton fields read by retail at +0x14 / +0x20");
@@ -2758,25 +2785,130 @@ extern "C" int MS_ABI impl__RemoveTask_CMFCTasksPane__QEAAHHHH_Z(CMFCTasksPane* 
     return TRUE;
 }
 
-// STUB.  CMFCTasksPane::ReposTasks(BOOL bCalcHeightOnly) -- retail mfc140
-// RVA 0x142eb0 (ANSI twin; the export has no entry in the mfc140u map and the
-// byte search did not locate it, but the CMFCTasksPane vftable at mfc140u
-// 0x1803135b8 holds 0x144840 at +0x7d0, the slot the refresh idiom calls with
-// %edx = 0).  The ANSI body is 1,011 instructions: it takes a CClientDC,
-// selects fonts through SetFont@CMFCTasksPane (a second-batch symbol) and
-// CDC::SelectObject(CFont*), measures text with GetTextExtentPoint32 /
-// GetTextMetrics, queries the visual manager 22 times through the inline
-// GetInstance helper at 0x97f4 (see docking/CDockablePane.cpp) plus 15 guarded
-// virtual calls, clips with CreateRectRgnIndirect / SelectClipRgn, positions
-// task windows with CWnd::SetWindowPos / ShowWindow via CWnd::FromHandle, and
-// ends with InvalidateRect / UpdateWindow.  Blocked: the visual-manager
-// metrics, the fonts and the per-record rectangles it fills are not
-// reproduced by OpenMFC.  Signature corrected to carry `this`.
+// Retail mfc140u RVA 0x144840.
 // Symbol: ?ReposTasks@CMFCTasksPane@@MEAAHH@Z
 extern "C" int MS_ABI impl__ReposTasks_CMFCTasksPane__MEAAHH_Z(CMFCTasksPane* pThis, int bCalcHeightOnly) {
-    // STUB: ~1000-instruction layout driven by visual-manager metrics, fonts and per-record rects OpenMFC does not model.
-    (void)pThis; (void)bCalcHeightOnly;
-    return 0;
+    EnsureTasksGlobalData();
+    if (*reinterpret_cast<BOOL*>(impl__afxGlobalData__3UAFX_GLOBAL_DATA__A + 0x25c)) pThis->m_bAnimationEnabled = FALSE;
+    if (!pThis || !pThis->m_hWnd || !ListCount(GroupList(pThis)) || pThis->m_rectTasks.top < 0 || pThis->m_rectTasks.left < 0 || pThis->m_rectTasks.IsRectEmpty()) return 0;
+    void* manager = OpenMFCControlVisualManager();
+    auto metric = [manager](int custom, size_t offset) { return custom == -1 ? *reinterpret_cast<int*>(static_cast<BYTE*>(manager) + offset) : custom; };
+    CRect inner = pThis->m_rectTasks;
+    inner.DeflateRect(metric(pThis->m_nHorzMargin, 0xd4), metric(pThis->m_nVertMargin, 0xd0));
+    CClientDC dc(pThis); HDC hdc = dc.GetSafeHdc();
+    HGDIOBJ original = ::SelectObject(hdc, pThis->m_fontBold.m_hObject);
+    TEXTMETRICW tm = {}; ::GetTextMetricsW(hdc, &tm);
+    pThis->m_nRowHeight = std::max<int>(tm.tmHeight, pThis->m_sizeIcon.cy);
+    pThis->m_nAnimGroupExtraHeight = 0;
+    int pageIndex = 0;
+    if (!HistoryAt(pThis, pThis->m_iActivePage, pageIndex)) { impl__AfxThrowInvalidArgException__YAXXZ(); return 0; }
+    TpNode* pageNode = NodeAt(PageList(pThis), pageIndex);
+    if (!pageNode) { impl__AfxThrowInvalidArgException__YAXXZ(); return 0; }
+    auto* page = static_cast<CMFCTasksPanePropertyPage*>(pageNode->data);
+    int y = inner.top - pThis->m_nRowHeight * pThis->m_nVertScrollOffset;
+    CMFCTasksPaneTaskGroup* last = nullptr;
+    const int iconGapY = metric(pThis->m_nTasksIconVertOffset, 0xf0);
+    for (TpNode* node = HeadNode(GroupList(pThis)); node; node = node->pNext) {
+        auto* group = static_cast<CMFCTasksPaneTaskGroup*>(node->data);
+        if (group->m_pPage != page) continue;
+        last = group;
+        ::SelectObject(hdc, pThis->m_fontBold.m_hObject);
+        int captionHeight = 0;
+        if (!group->m_strName.IsEmpty()) {
+            HGDIOBJ old = ::SelectObject(hdc, *reinterpret_cast<HGDIOBJ*>(impl__afxGlobalData__3UAFX_GLOBAL_DATA__A + 0x1d0));
+            SIZE extent = {}; ::GetTextExtentPoint32W(hdc, group->m_strName, group->m_strName.GetLength(), &extent); ::SelectObject(hdc, old);
+            int captionOffset = metric(pThis->m_nGroupCaptionVertOffset, 0xe4);
+            captionHeight = metric(pThis->m_nGroupCaptionHeight, 0xdc);
+            if (RetailControlCall<BOOL>(pThis, 243)) { captionOffset = std::max(captionOffset, 5); if (pThis->m_nGroupCaptionHeight == -1) captionHeight = 18; }
+            captionHeight = std::max<int>(captionHeight, extent.cy + captionOffset);
+        }
+        if (group->m_hIcon && group->m_sizeIcon.cx < inner.Width() - captionHeight && group->m_sizeIcon.cy > captionHeight) y += group->m_sizeIcon.cy - captionHeight;
+        if (!bCalcHeightOnly) group->m_rect.SetRect(inner.left, y, inner.right, y + captionHeight);
+        y += captionHeight;
+        HFONT font = pThis->m_hFont ? pThis->m_hFont : HFONT(::GetStockObject(DEFAULT_GUI_FONT)); ::SelectObject(hdc, font);
+        BOOL animating = pThis->m_bAnimationEnabled && group == pThis->m_pAnimatedGroup && pThis->m_sizeAnim.cy > 0 && !bCalcHeightOnly;
+        if (pThis->m_bCanCollapse && group->m_bIsCollapsed && !group->m_strName.IsEmpty() && !animating) {
+            if (!bCalcHeightOnly) {
+                group->m_rectGroup.SetRect(inner.left, y - 1, inner.right, y - 1);
+                for (TpNode* tn = HeadNode(TaskList(group)); tn; tn = tn->pNext) { auto* task = static_cast<CMFCTasksPaneTask*>(tn->data); if (!task->m_hwndTask) task->m_rect.SetRectEmpty(); }
+            }
+        } else {
+            int groupTop = y; BOOL first = TRUE, previousWindow = TRUE;
+            SIZE borders = {}; RetailControlCall<SIZE*>(pThis, 248, &borders);
+            for (TpNode* tn = HeadNode(TaskList(group)); tn; tn = tn->pNext) {
+                auto* task = static_cast<CMFCTasksPaneTask*>(tn->data);
+                if (!task->m_hwndTask) {
+                    if (task->m_bVisible) {
+                        if (first) y += iconGapY;
+                        int taskOffset = metric(pThis->m_nTasksHorzOffset, 0xe8), iconOffset = metric(pThis->m_nTasksIconHorzOffset, 0xec);
+                        int height;
+                        CRect taskRect = inner; taskRect.DeflateRect(taskOffset, 0); taskRect.top = y; taskRect.bottom = y + pThis->m_sizeIcon.cy;
+                        HGDIOBJ old = ::SelectObject(hdc, *reinterpret_cast<HGDIOBJ*>(impl__afxGlobalData__3UAFX_GLOBAL_DATA__A + 0x1f0));
+                        if (task->m_uiCommandID ? pThis->m_bWrapTasks : pThis->m_bWrapLabels) {
+                            CRect text = taskRect; text.left += pThis->m_sizeIcon.cx + iconOffset;
+                            int measured = RetailControlCall<int>(&dc, 28, task->m_strName.GetString(), task->m_strName.GetLength(), &text, UINT(0x410));
+                            if (task->m_bIsSeparator) measured = std::max(measured, 10);
+                            height = std::max(measured, pThis->m_sizeIcon.cy);
+                        } else {
+                            SIZE extent = {}; ::GetTextExtentPoint32W(hdc, task->m_strName, task->m_strName.GetLength(), &extent);
+                            height = std::max<int>(extent.cy, pThis->m_sizeIcon.cy);
+                            if (task->m_bIsSeparator) height = std::max(height, 10);
+                            taskRect.right = std::max(taskRect.left, inner.right - taskOffset);
+                        }
+                        ::SelectObject(hdc, old); taskRect.bottom = y + height;
+                        if (!bCalcHeightOnly) task->m_rect = taskRect;
+                        y += height + iconGapY; first = previousWindow = FALSE;
+                    } else if (!bCalcHeightOnly) task->m_rect.SetRectEmpty();
+                } else {
+                    if (first && task->m_bVisible) y += pThis->m_bOffsetCustomControls ? iconGapY : borders.cy;
+                    if (!bCalcHeightOnly) {
+                        CRect taskRect = inner;
+                        int bottom = y + (task->m_bVisible ? task->m_nWindowHeight : 0);
+                        taskRect.top = std::max<int>(y, pThis->m_rectTasks.top + 1);
+                        int hiddenHeight = task->m_nWindowHeight - bottom + taskRect.top;
+                        taskRect.bottom = std::min<int>(bottom, pThis->m_rectTasks.bottom);
+                        taskRect.DeflateRect(pThis->m_bOffsetCustomControls ? metric(pThis->m_nTasksHorzOffset, 0xe8) : borders.cx, 0);
+                        task->m_rect = taskRect;
+                        if (RetailControlCall<BOOL>(pThis, 243)) RetailControlCall<void>(pThis, 249, task->m_hwndTask, taskRect.IsRectEmpty() ? 0 : hiddenHeight);
+                    }
+                    if (task->m_bVisible) { y += task->m_nWindowHeight; first = previousWindow = TRUE; }
+                    if (previousWindow && task->m_bVisible) y += pThis->m_bOffsetCustomControls ? iconGapY : borders.cy;
+                }
+                if (!bCalcHeightOnly && pThis->m_bAnimationEnabled && group == pThis->m_pAnimatedGroup && y > groupTop + pThis->m_sizeAnim.cy) {
+                    int full = y; y = groupTop + std::max(pThis->m_sizeAnim.cy, 0);
+                    task->m_rect.bottom = std::max<LONG>(task->m_rect.top, std::min<LONG>(task->m_rect.bottom, y - 1));
+                    pThis->m_nAnimGroupExtraHeight += full - y;
+                }
+            }
+            if (!bCalcHeightOnly) group->m_rectGroup.SetRect(inner.left, groupTop, inner.right, y);
+        }
+        y += metric(pThis->m_nGroupVertOffset, 0xd8);
+    }
+    if (!bCalcHeightOnly) {
+        if (last && last->m_bIsBottom && ListCount(TaskList(last)) && !pThis->m_nVertScrollTotal) {
+            BOOL visible = FALSE; for (TpNode* tn = HeadNode(TaskList(last)); tn; tn = tn->pNext) if (static_cast<CMFCTasksPaneTask*>(tn->data)->m_bVisible) visible = TRUE;
+            int offset = inner.bottom - last->m_rectGroup.bottom;
+            if (visible && offset > 0) {
+                last->m_rect.OffsetRect(0, offset); last->m_rectGroup.OffsetRect(0, offset);
+                for (TpNode* tn = HeadNode(TaskList(last)); tn; tn = tn->pNext) { auto* task = static_cast<CMFCTasksPaneTask*>(tn->data); if (task->m_bVisible) task->m_rect.OffsetRect(0, offset); }
+            }
+        }
+        for (TpNode* node = HeadNode(GroupList(pThis)); node; node = node->pNext) {
+            auto* group = static_cast<CMFCTasksPaneTaskGroup*>(node->data); if (group->m_pPage != page) continue;
+            BOOL collapsed = pThis->m_bCanCollapse && group->m_bIsCollapsed && !group->m_strName.IsEmpty();
+            BOOL animated = pThis->m_bAnimationEnabled && group == pThis->m_pAnimatedGroup && pThis->m_sizeAnim.cy > 0;
+            for (TpNode* tn = HeadNode(TaskList(group)); tn; tn = tn->pNext) {
+                auto* task = static_cast<CMFCTasksPaneTask*>(tn->data); if (!task->m_hwndTask) continue;
+                if ((!collapsed || animated) && task->m_bVisible && !task->m_rect.IsRectEmpty()) {
+                    CWnd* window = impl__FromHandle_CWnd__SAPEAV1_PEAUHWND_____Z(task->m_hwndTask);
+                    impl__SetWindowPos_CWnd__QEAAHPEBV1_HHHHI_Z(window, nullptr, task->m_rect.left, task->m_rect.top, task->m_rect.Width(), task->m_rect.Height(), 0x14);
+                    ::ShowWindow(task->m_hwndTask, SW_SHOWNOACTIVATE);
+                } else ::ShowWindow(task->m_hwndTask, SW_HIDE);
+            }
+        }
+    }
+    ::SelectObject(hdc, original);
+    return y + pThis->m_nRowHeight * pThis->m_nVertScrollOffset - metric(pThis->m_nGroupVertOffset, 0xd8) + metric(pThis->m_nVertMargin, 0xd0);
 }
 
 // CMFCTasksPane::SaveHistory(int nPage) -- transcribed from mfc140u RVA
@@ -2980,45 +3112,11 @@ extern "C" void MS_ABI impl__SetActivePage_CMFCTasksPane__QEAAXH_Z(CMFCTasksPane
     impl__ChangeActivePage_CMFCTasksPane__IEAAXHH_Z(pThis, self->m_iActivePage, nOld);
 }
 
-// CMFCTasksPane::SetCaptionButtons() -- transcribed from mfc140u RVA 0x148b60:
-//   CDockablePane::SetCaptionButtons();                              // 0x460e0
-//   m_arrButtons /*+0x488*/.SetAtGrow(m_nSize, new CMFCCaptionButton:
-//       m_nHit = 0x17, m_bLeftAlign = TRUE, m_bEnabled = TRUE);      // 0x1d4910
-//   same for m_nHit = 0x18;
-//   m_arrButtons.SetAtGrow(m_nSize, new CMFCCaptionMenuButton:
-//       m_nHit = 0x19, m_bLeftAlign = FALSE, m_bOSMenu = FALSE);     // tail jmp 0x1d4910
-// OpenMFC's CDockablePane models m_arrButtons as the semantic
-// CaptionButtonState array in its PaneCoreState side table
-// (detail/DockingState.h, filled by docking/CDockablePane.cpp's
-// SetCaptionButtons, read by its EnableButton / IsButtonEnabled / hit tests).
-// The three buttons are appended to that array with retail's visible
-// (m_bHidden = 0) and enabled (m_bEnabled = 1) states.  Deviation: the
-// record has no m_bLeftAlign / m_bOSMenu fields, so those two stores have no
-// counterpart.
+// Retail mfc140u RVA 0x148b60.
 // Symbol: ?SetCaptionButtons@CMFCTasksPane@@MEAAXXZ
 extern "C" void MS_ABI impl__SetCaptionButtons_CMFCTasksPane__MEAAXXZ(CMFCTasksPane* pThis) {
-    if (pThis == nullptr) return;
-    impl__SetCaptionButtons_CDockablePane__MEAAXXZ(reinterpret_cast<CDockablePane*>(pThis));
-    constexpr UINT ids[] = {0x17, 0x18, 0x19};
-    std::lock_guard<std::mutex> lock(g_paneCoreStateMutex_Mfccore);
-    auto& state = g_paneCoreState_Mfccore[pThis];
-    using openmfc::docking_state::CaptionButtonState;
-    const INT_PTR nOld = state.captionButtons != nullptr ? state.captionButtonCount : 0;
-    const SIZE_T bytes = sizeof(CaptionButtonState) * static_cast<SIZE_T>(nOld + 3);
-    void* p = state.captionButtons != nullptr
-        ? ::HeapReAlloc(::GetProcessHeap(), HEAP_ZERO_MEMORY, state.captionButtons, bytes)
-        : ::HeapAlloc(::GetProcessHeap(), HEAP_ZERO_MEMORY, bytes);
-    if (p == nullptr) return;
-    auto* buttons = static_cast<CaptionButtonState*>(p);
-    for (INT_PTR i = 0; i < 3; ++i) {
-        CaptionButtonState* b = ::new (static_cast<void*>(&buttons[nOld + i])) CaptionButtonState{};
-        b->id = ids[i];
-        b->visible = TRUE;
-        b->enabled = TRUE;
-    }
-    state.captionButtons = buttons;
-    state.captionButtonCount = nOld + 3;
-    state.captionButtonCapacity = state.captionButtonCount;
+    impl__SetCaptionButtons_CDockablePane__MEAAXXZ(pThis);
+    for (UINT id : {0x17u, 0x18u, 0x19u}) pThis->m_arrButtons.Add(new CMFCCaptionButton(id, TRUE));
 }
 
 // CMFCTasksPane::SetFont(CDC* pDC) -- transcribed from the retail body at

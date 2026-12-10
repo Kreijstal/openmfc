@@ -671,12 +671,7 @@ protected:
     void PostNcDestroy() override;
     DECLARE_MESSAGE_MAP()
 
-    // The retail prefix through m_ahSlideMode fits in the existing 0x80-byte
-    // tail. The explicit alignment keeps this storage on the native eight-byte
-    // boundary at +0x3f8. The byte array is retained
-    // only as a source-compatibility view for the old constructor's memset; the
-    // primary model is the named POD field struct. Later retail members live
-    // in the pThis-keyed docking_state::PaneCoreState, not in a grown object.
+public: // Retail CDockablePane storage, constructor RVA 0x3fe60.
     union alignas(8) {
         struct {
             RECT m_rectCloseButton;             // +0x3f8, ctor entry 0x3fe60 (mfc140u)
@@ -705,7 +700,25 @@ protected:
         };
         char _dockablepane_padding[0x80];
     };
+    CMFCAutoHideButton* m_pAutoHideButton; // 0x478
+    CMFCAutoHideBar* m_pAutoHideBar; // 0x480
+    CTypedPtrArray<CObArray, CMFCCaptionButton*> m_arrButtons; // 0x488
+    CRuntimeClass* m_pTabbedControlBarRTC; // 0x4b0
+    CToolTipCtrl* m_pToolTip; // 0x4b8
+    HWND m_hDefaultSlider; // 0x4c0
+    HWND m_hRestoredDefaultSlider; // 0x4c8
+    UINT m_nHot; // 0x4d0
+    UINT m_nHit; // 0x4d4
+    BOOL m_bCaptionButtonsCaptured; // 0x4d8
 };
+static_assert(sizeof(CDockablePane) == 0x4e0);
+static_assert(offsetof(CDockablePane, m_pAutoHideButton) == 0x478);
+static_assert(offsetof(CDockablePane, m_arrButtons) == 0x488);
+static_assert(offsetof(CDockablePane, m_pTabbedControlBarRTC) == 0x4b0);
+static_assert(offsetof(CDockablePane, m_hDefaultSlider) == 0x4c0);
+static_assert(offsetof(CDockablePane, m_nHot) == 0x4d0);
+static_assert(offsetof(CDockablePane, m_bCaptionButtonsCaptured) == 0x4d8);
+
 
 //=============================================================================
 // CMFCToolBarButton
@@ -802,7 +815,7 @@ public:
 //=============================================================================
 // CMFCToolBarImages - Feature Pack toolbar image collection
 //=============================================================================
-class CMFCToolBarImages {
+class CMFCToolBarImages : public CObject {
     friend class CMFCButton;
 public:
     CMFCToolBarImages();
@@ -1625,7 +1638,6 @@ public:
     void OnSize(UINT type, int width, int height);
 
 protected:
-    char _tabbedPaneBaseTail[0x68]{};
     BOOL m_bAutoDestroy = FALSE;
     BOOL m_bSetCaptionTextToTabName = FALSE;
     CMFCTabCtrl* m_pTabWnd = nullptr;
@@ -2192,7 +2204,6 @@ public:
     void OnUpdateClose(CCmdUI* pCmdUI);
     void OnUpdateForward(CCmdUI* pCmdUI);
 public: // Retail data layout (layout.py, MSVC x64).
-    unsigned char m_unmodelledDockablePaneTail[0x4e0 - sizeof(CDockablePane)];
     BOOL m_bCanCollapse; // 0x4e0
     BOOL m_bUseNavigationToolbar; // 0x4e4
     BOOL m_bHistoryMenuButtons; // 0x4e8

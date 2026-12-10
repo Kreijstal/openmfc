@@ -18,30 +18,52 @@ extern "C" void MS_ABI impl___1CTagManager__UEAA_XZ(void* self) {
 extern "C" void MS_ABI impl__SetBuffer_CTagManager__QEAAXPEB_W_Z(void* self, const wchar_t* buffer) {
     static_cast<CTagManager*>(self)->m_strBuffer = buffer ? buffer : L"";
 }
+extern "C" HINSTANCE MS_ABI impl__AfxFindResourceHandle__YAPEAUHINSTANCE____PEB_W0_Z(const wchar_t*, const wchar_t*);
+extern "C" int MS_ABI impl__Open_CStdioFile__UEAAHPEB_WIPEAVCFileException___Z(CStdioFile*, const wchar_t*, UINT, void*);
+static BOOL TagLoadResource(CTagManager* self, const wchar_t* name, const wchar_t* type) {
+    // Retail 0x13d980: resources contain a null-terminated ACP string.
+    if (!name || !type) return FALSE;
+    HINSTANCE module = impl__AfxFindResourceHandle__YAPEAUHINSTANCE____PEB_W0_Z(name, type);
+    HRSRC resource = ::FindResourceW(module, name, type);
+    if (!resource) return FALSE;
+    HGLOBAL loaded = ::LoadResource(module, resource);
+    if (!loaded) return FALSE;
+    const char* text = static_cast<const char*>(::LockResource(loaded));
+    if (!text) { AfxThrowResourceException(); return FALSE; }
+    int count = ::MultiByteToWideChar(CP_ACP, 0, text, -1, nullptr, 0);
+    if (!count) return FALSE;
+    std::wstring wide(count, L'\0');
+    if (!::MultiByteToWideChar(CP_ACP, 0, text, -1, &wide[0], count)) return FALSE;
+    self->m_strBuffer = wide.c_str();
+    return TRUE;
+}
 // Symbol: ?LoadFromFile@CTagManager@@QEAAHPEB_W@Z
 extern "C" int MS_ABI impl__LoadFromFile_CTagManager__QEAAHPEB_W_Z(void* self, const wchar_t* path) {
-    std::wstring buffer;
-    if (!ReadFileToWideString(path, &buffer)) return FALSE;
-    static_cast<CTagManager*>(self)->m_strBuffer = buffer.c_str();
+    auto* tag = static_cast<CTagManager*>(self);
+    tag->m_strBuffer.Empty();
+    std::wstring filename = path ? path : L"";
+    if (filename.find_first_of(L"\\/:") == std::wstring::npos) {
+        wchar_t module[MAX_PATH] = {};
+        if (::GetModuleFileNameW(nullptr, module, MAX_PATH)) {
+            std::wstring directory(module);
+            size_t split = directory.find_last_of(L"\\/");
+            if (split != std::wstring::npos) filename = directory.substr(0, split + 1) + filename;
+        }
+    }
+    CStdioFile file;
+    if (!impl__Open_CStdioFile__UEAAHPEB_WIPEAVCFileException___Z(&file, filename.c_str(), 0, nullptr)) return FALSE;
+    CString line, buffer;
+    while (file.CStdioFile::ReadString(line)) buffer += line;
+    tag->m_strBuffer = buffer;
     return TRUE;
 }
 // Symbol: ?LoadFromResource@CTagManager@@QEAAHIPEB_W@Z
 extern "C" int MS_ABI impl__LoadFromResource_CTagManager__QEAAHIPEB_W_Z(void* self, unsigned int resourceId, const wchar_t* type) {
-    HMODULE module = GetModuleHandleW(nullptr);
-    HRSRC resource = FindResourceW(module, MAKEINTRESOURCEW(resourceId), type);
-    std::wstring buffer;
-    if (!ResourceToWideString(resource, &buffer)) return FALSE;
-    static_cast<CTagManager*>(self)->m_strBuffer = buffer.c_str();
-    return TRUE;
+    return TagLoadResource(static_cast<CTagManager*>(self), MAKEINTRESOURCEW(resourceId), type);
 }
 // Symbol: ?LoadFromResource@CTagManager@@QEAAHPEB_W0@Z
 extern "C" int MS_ABI impl__LoadFromResource_CTagManager__QEAAHPEB_W0_Z(void* self, const wchar_t* resourceName, const wchar_t* type) {
-    HMODULE module = GetModuleHandleW(nullptr);
-    HRSRC resource = FindResourceW(module, resourceName, type);
-    std::wstring buffer;
-    if (!ResourceToWideString(resource, &buffer)) return FALSE;
-    static_cast<CTagManager*>(self)->m_strBuffer = buffer.c_str();
-    return TRUE;
+    return TagLoadResource(static_cast<CTagManager*>(self), resourceName, type);
 }
 // Symbol: ?ParseColor@CTagManager@@SAHAEBV?$CStringT@_WV?$StrTraitMFC_DLL@_WV?$ChTraitsCRT@_W@ATL@@@@@ATL@@AEAK@Z
 extern "C" int MS_ABI impl__ParseColor_CTagManager__SAHAEBV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL__AEAK_Z(

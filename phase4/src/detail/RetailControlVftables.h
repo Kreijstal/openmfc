@@ -24,3 +24,23 @@ OPENMFC_CONTROL_VFT(CMFCPropertyGridToolTipCtrl);
 OPENMFC_CONTROL_VFT(CMFCTasksPaneToolBar);
 #undef OPENMFC_CONTROL_VFT
 inline void InstallControlVft(void* object, void* const* table) { *static_cast<void* const**>(object) = table; }
+
+extern void* const g_retailVft_CDockablePane[234];
+
+extern void* const g_retailVft_CEdit[91];
+
+extern void* const g_retailVft_CComboBox[96];
+
+extern void* const g_retailVft_CMFCMaskedEdit[92];
+
+extern void* const g_retailVft_CMFCSpinButtonCtrl[94];
+
+extern void* const g_retailVft_CMFCPropertyGridColorProperty[50];
+
+extern void* const g_retailVft_CMFCVisualManager[194];
+
+extern void* const g_retailVft_CTasksPaneNavigateButton[53];
+
+extern void* const g_retailVft_CTasksPaneMenuButton[65];
+
+extern void* const g_retailVft_CTasksPaneHistoryButton[65];

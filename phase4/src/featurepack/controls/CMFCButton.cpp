@@ -6,6 +6,9 @@
 #include "detail/CMFCButtonSupport.h"
 #include "detail/RetailControlVftables.h"
 #include "detail/RetailControlDispatch.h"
+extern "C" int MS_ABI impl__PrepareDrawImage_CMFCToolBarImages__QEAAHAEAUtagAFXDrawState__VCSize__H_Z(CMFCToolBarImages*, tagAFXDrawState*, long long, int);
+extern "C" void MS_ABI impl__EndDrawImage_CMFCToolBarImages__QEAAXAEAUtagAFXDrawState___Z(CMFCToolBarImages*, tagAFXDrawState*);
+extern "C" void MS_ABI impl__Draw_CMenuImages__SAXPEAVCDC__W4IMAGES_IDS_1_AEBVCRect__W4IMAGE_STATE_1_AEBVCSize___Z(CDC*, int, const CRect*, int, const CSize*);
 extern "C" void MS_ABI impl__Clear_CMFCToolBarImages__QEAAXXZ(CMFCToolBarImages*);
 extern "C" CDC* MS_ABI impl__FromHandle_CDC__SAPEAV1_PEAUHDC_____Z(HDC);
 extern "C" void* MS_ABI impl___0CMemDC__QEAA_AEAVCDC__PEAVCWnd___Z(void*, void*, void*);
@@ -212,10 +215,9 @@ extern "C" int MS_ABI impl__PreTranslateMessage_CMFCButton__UEAAHPEAUtagMSG___Z(
     // retail tail-calls the base PreTranslateMessage here
     return 0;
 }
-// SelectFont(CDC*): validates the cached menu font and selects it into the
-// DC (or the stock DEFAULT_GUI_FONT when none is set).  The retail body
-// (RVA 0x1eaa0) returns the previously selected CFont* through the CDC
-// SelectObject virtual; the previous font is not tracked here.
+extern "C" CGdiObject* MS_ABI impl__FromHandle_CGdiObject__SAPEAV1_PEAX_Z(HGDIOBJ);
+static CFont* ButtonFontFromHandle(HFONT font) { return reinterpret_cast<CFont*>(impl__FromHandle_CGdiObject__SAPEAV1_PEAX_Z(font)); }
+// Retail mfc140u RVA 0x1eaa0.
 // Symbol: ?SelectFont@CMFCButton@@MEAAPEAVCFont@@PEAVCDC@@@Z
 extern "C" void* MS_ABI impl__SelectFont_CMFCButton__MEAAPEAVCFont__PEAVCDC___Z(
     void* pThis, void* pDC)
@@ -226,16 +228,11 @@ extern "C" void* MS_ABI impl__SelectFont_CMFCButton__MEAAPEAVCFont__PEAVCDC___Z(
         ::GetObjectType(reinterpret_cast<HGDIOBJ>(s->m_hFont)) != OBJ_FONT) {
         s->m_hFont = nullptr;
     }
-    HFONT hFont = reinterpret_cast<HFONT>(s->m_hFont);
-    HDC hdc = hdc_of_Cmfcbutton(pDC);
-    if (hdc != nullptr) {
-        if (hFont == nullptr) {
-            hFont = reinterpret_cast<HFONT>(::GetStockObject(DEFAULT_GUI_FONT));
-        }
-        ::SelectObject(hdc, hFont);
-    }
-    // TODO(clean-room): previously selected CFont* not returned.
-    return nullptr;
+    void* previous = s->m_hFont
+        ? RetailControlCall<void*>(pDC, 12, ButtonFontFromHandle(s->m_hFont))
+        : RetailControlCall<void*>(pDC, 11, int(DEFAULT_GUI_FONT));
+    if (!previous) AfxThrowResourceException();
+    return previous;
 }
 // SetAutorepeatMode(int): stores the autorepeat timer interval.  Retail RVA
 // 0x1f0d0 (single store into m_nAutoRepeatTimeDelay at 0x144).
@@ -1117,54 +1114,96 @@ extern "C" void MS_ABI impl__OnDrawBorder_CMFCButton__MEAAXPEAVCDC__AEAVCRect__I
     impl__DrawBorder_CMFCButton__IEAAXPEAVCDC__AEAVCRect__I_Z(
         pThis, pDC, rectClient, uiState);
 }
-// OnDrawText(CDC*, const CRect&, const CString&, UINT, UINT): draws the button
-// text centred with the supplied format.  (uiState is unused in the retail
-// body; the mangled name ends `II` = two UINT params.)
+// Retail mfc140u RVA 0x1d590.
 // Symbol: ?OnDrawText@CMFCButton@@MEAAXPEAVCDC@@AEBVCRect@@AEBV?$CStringT@_WV?$StrTraitMFC_DLL@_WV?$ChTraitsCRT@_W@ATL@@@@@ATL@@II@Z
 extern "C" void MS_ABI impl__OnDrawText_CMFCButton__MEAAXPEAVCDC__AEBVCRect__AEBV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL__II_Z(
     void* pThis, void* pDC, const RECT* rect, const void* strText,
     unsigned int uiFormat, unsigned int /*uiState*/)
 {
-    if (pThis == nullptr || pDC == nullptr || rect == nullptr || strText == nullptr) return;
-    HDC hdc = hdc_of_MfcFeature34Impl(pDC);
-    if (hdc == nullptr) return;
-    const wchar_t* psz = *reinterpret_cast<const wchar_t* const*>(strText);
-    if (psz == nullptr) return;
-    // ATL CStringData: nDataLength precedes the buffer by 16 bytes.
-    const int nLen = *reinterpret_cast<const int*>(
-        reinterpret_cast<const char*>(psz) - 0x10);
-    RECT r = *rect;
-    ::DrawTextW(hdc, psz, nLen, &r, uiFormat);
+    const auto& text = *static_cast<const CString*>(strText);
+    RECT copy = *rect;
+    RetailControlCall<int>(pDC, 28, text.GetString(), text.GetLength(), &copy, uiFormat);
 }
-// OnDraw(CDC*, const CRect&, UINT): main draw -- fills the background and draws
-// the window text.  The image/icon and hot-text rendering paths of the retail
-// body (RVA 0x1cf60) require the unmodeled image objects and visual-manager
-// globals, so they are not reproduced.
+// Retail mfc140u RVA 0x1cf60.
 // Symbol: ?OnDraw@CMFCButton@@MEAAXPEAVCDC@@AEBVCRect@@I@Z
 extern "C" void MS_ABI impl__OnDraw_CMFCButton__MEAAXPEAVCDC__AEBVCRect__I_Z(
     void* pThis, void* pDC, const RECT* rect, unsigned int uiState)
 {
-    if (pThis == nullptr || pDC == nullptr || rect == nullptr) return;
-    S_MfcFeature34Impl* s = reinterpret_cast<S_MfcFeature34Impl*>(pThis);
-    HDC hdc = hdc_of_MfcFeature34Impl(pDC);
-    if (hdc == nullptr) return;
-
-    RetailControlCall<void>(pThis, 96, pDC, rect);
-
-    if (s->m_bHighlightChecked != 0) {
-        wchar_t buf[1024];
-        int nLen = ::GetWindowTextW(s->m_hWnd, buf, 1024);
-        if (nLen > 0) {
-            RECT r = *rect;
-            UINT format = DT_SINGLELINE | DT_CENTER | DT_VCENTER;
-            // afxbutton.h AlignStyle: LEFT=0, RIGHT=1, CENTER=2.
-            if (s->m_nAlignStyle == 0) format = DT_SINGLELINE | DT_LEFT | DT_VCENTER;
-            else if (s->m_nAlignStyle == 1) format = DT_SINGLELINE | DT_RIGHT | DT_VCENTER;
-            // TODO(clean-room): image/icon + hot-text color rendering not modeled.
-            ::SetTextColor(hdc, ::GetSysColor(COLOR_BTNTEXT));
-            ::DrawTextW(hdc, buf, nLen, &r, format);
+    auto* button = static_cast<CMFCButton*>(pThis);
+    auto* dc = static_cast<CDC*>(pDC);
+    RECT textRect = *rect, imageRect = *rect;
+    int length = ::GetWindowTextLengthW(button->m_hWnd);
+    std::wstring caption(length + 1, L'\0'); ::GetWindowTextW(button->m_hWnd, &caption[0], length + 1);
+    CString text(caption.c_str());
+    const int cx = button->m_sizeImage.cx, cy = button->m_sizeImage.cy;
+    if (cx) {
+        if (!text.IsEmpty()) {
+            if (button->m_bTopImage) {
+                int margin = RetailControlCall<int>(button, 103);
+                textRect.top = imageRect.bottom = imageRect.top + cy + margin;
+                textRect.bottom -= RetailControlCall<int>(button, 103);
+            } else if (button->m_bRightImage) {
+                textRect.right = imageRect.left = textRect.right - cx - RetailControlCall<int>(button, 102) / 2;
+                imageRect.right -= RetailControlCall<int>(button, 102) / 2;
+            } else {
+                textRect.left += cx + RetailControlCall<int>(button, 102) / 2;
+                imageRect.left += RetailControlCall<int>(button, 102) / 2;
+                imageRect.right = textRect.left;
+            }
+        }
+        ::InflateRect(&imageRect, -(imageRect.right - imageRect.left - cx) / 2, -std::max<LONG>((imageRect.bottom - imageRect.top - cy) / 2, 0));
+    } else ::SetRectEmpty(&imageRect);
+    auto* previous = RetailControlCall<CFont*>(button, 101, dc);
+    if (!previous) { AfxThrowResourceException(); return; }
+    ::SetBkMode(dc->GetSafeHdc(), TRANSPARENT);
+    COLORREF color = button->m_clrRegular == COLORREF(-1) ? ::GetSysColor(COLOR_BTNTEXT) : button->m_clrRegular;
+    if (button->m_bHighlighted && button->m_clrHover != COLORREF(-1)) color = button->m_clrHover;
+    BOOL singleLine = text.IsEmpty() || wcschr(text.GetString(), L'\n') == nullptr;
+    UINT format = singleLine ? 0x8024 : 0x8000;
+    if (!singleLine) ::InflateRect(&textRect, 0, -RetailControlCall<int>(button, 103) / 2);
+    if (button->m_nAlignStyle == 2) format |= DT_CENTER;
+    else if (button->m_nAlignStyle == 1) { format |= DT_RIGHT; textRect.right -= RetailControlCall<int>(button, 102) / 2; }
+    else if (button->m_nAlignStyle == 0) textRect.left += RetailControlCall<int>(button, 102) / 2;
+    if (::GetWindowLongPtrW(button->m_hWnd, GWL_EXSTYLE) & WS_EX_LAYOUTRTL) format |= DT_RTLREADING;
+    BOOL disabled = (uiState & ODS_DISABLED) && button->m_bGrayDisabled;
+    if (disabled) {
+        RetailControlCall<COLORREF>(dc, 14, ::GetSysColor(COLOR_BTNHIGHLIGHT));
+        RECT shadow = textRect; ::OffsetRect(&shadow, 1, 1);
+        RetailControlCall<void>(button, 100, dc, &shadow, &text, format, uiState);
+        color = ::GetSysColor(COLOR_GRAYTEXT);
+    }
+    RetailControlCall<COLORREF>(dc, 14, color);
+    if (button->m_bDelayFullTextTooltipSet) {
+        SIZE extent = {};
+        ::GetTextExtentPoint32W(dc->m_hAttribDC, text.GetString(), text.GetLength(), &extent);
+        button->SetTooltip(singleLine && extent.cx > textRect.right - textRect.left ? text.GetString() : nullptr);
+        button->m_bDelayFullTextTooltipSet = FALSE;
+    }
+    RetailControlCall<void>(button, 100, dc, &textRect, &text, format, uiState);
+    if (!::IsRectEmpty(&imageRect)) {
+        if (button->m_nStdImageId != -1) {
+            int id = button->m_nStdImageId;
+            if (disabled && button->m_nStdImageDisabledId) id = button->m_nStdImageDisabledId;
+            CRect image(imageRect); CSize zero(0, 0);
+            impl__Draw_CMenuImages__SAXPEAVCDC__W4IMAGES_IDS_1_AEBVCRect__W4IMAGE_STATE_1_AEBVCSize___Z(dc, id, &image, button->m_StdImageState, &zero);
+        } else {
+            CMFCToolBarImages* checked = disabled && button->m_ImageCheckedDisabled.GetCount() ? &button->m_ImageCheckedDisabled :
+                button->m_bHighlighted && button->m_ImageCheckedHot.GetCount() ? &button->m_ImageCheckedHot : &button->m_ImageChecked;
+            CMFCToolBarImages* ordinary = disabled && button->m_ImageDisabled.GetCount() ? &button->m_ImageDisabled :
+                button->m_bHighlighted && button->m_ImageHot.GetCount() ? &button->m_ImageHot : &button->m_Image;
+            BOOL useChecked = button->m_bChecked && checked->GetCount();
+            CMFCToolBarImages* images = useChecked ? checked : ordinary;
+            if (images->GetCount()) {
+                alignas(void*) unsigned char storage[0x18] = {};
+                auto* state = reinterpret_cast<tagAFXDrawState*>(storage);
+                impl__PrepareDrawImage_CMFCToolBarImages__QEAAHAEAUtagAFXDrawState__VCSize__H_Z(images, state, 0, FALSE);
+                BOOL gray = disabled && !(useChecked ? button->m_ImageCheckedDisabled.GetCount() : button->m_ImageDisabled.GetCount());
+                images->Draw(dc, imageRect.left, imageRect.top, 0, FALSE, gray, FALSE, FALSE, FALSE, 255);
+                impl__EndDrawImage_CMFCToolBarImages__QEAAXAEAUtagAFXDrawState___Z(images, state);
+            }
         }
     }
+    RetailControlCall<CFont*>(dc, 12, previous);
 }
 // DrawItem(LPDRAWITEMSTRUCT): owner-draw entry point -- validates the control
 // type, then invokes OnFillBackground, OnDrawBorder, OnDraw and OnDrawFocusRect.
@@ -1261,7 +1300,7 @@ void CMFCButton::SetFaceColor(COLORREF color, BOOL redraw) {
 void CMFCButton::SetTextColor(COLORREF color) { m_clrRegular = color; }
 void CMFCButton::SetTextHotColor(COLORREF color) { m_clrHover = color; }
 BOOL CMFCButton::IsOwnerDraw() const { return (GetStyle() & BS_TYPEMASK) == BS_OWNERDRAW; }
-void CMFCButton::EnableFullTextTooltip(BOOL enable) { m_bFullTextTooltip = enable; }
+void CMFCButton::EnableFullTextTooltip(BOOL enable) { m_bFullTextTooltip = m_bDelayFullTextTooltipSet = enable; }
 // Retail 0x1e700, using the existing tooltip-manager exports.
 void CMFCButton::SetTooltip(const wchar_t* text) {
     if (!m_hWnd) { impl__AfxThrowInvalidArgException__YAXXZ(); return; }

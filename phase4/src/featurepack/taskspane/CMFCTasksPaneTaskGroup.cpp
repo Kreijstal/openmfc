@@ -8,6 +8,7 @@
 #include "detail/ManualSmallStubImplementationsSupport.h"
 #include "detail/MfccoreSupport.h"
 
+extern "C" void MS_ABI impl__ClientToScreen_CWnd__QEBAXPEAUtagRECT___Z(const CWnd*, RECT*);
 // Symbol: ?SetACCData@CMFCTasksPaneTaskGroup@@UEAAHPEAVCWnd@@AEAVCAccessibilityData@@@Z
 extern "C" int MS_ABI impl__SetACCData_CMFCTasksPaneTaskGroup__UEAAHPEAVCWnd__AEAVCAccessibilityData___Z(
     void* pThis, void* pWindow, void* pData) {
@@ -21,9 +22,7 @@ extern "C" int MS_ABI impl__SetACCData_CMFCTasksPaneTaskGroup__UEAAHPEAVCWnd__AE
     data.m_nAccHit = 1;
     data.m_rectAccLocation = self->m_rect;
     if (pWindow) {
-        HWND parent = static_cast<CWnd*>(pWindow)->m_hWnd;
-        ::ClientToScreen(parent, reinterpret_cast<POINT*>(&data.m_rectAccLocation.left));
-        ::ClientToScreen(parent, reinterpret_cast<POINT*>(&data.m_rectAccLocation.right));
+        impl__ClientToScreen_CWnd__QEBAXPEAUtagRECT___Z(static_cast<CWnd*>(pWindow), reinterpret_cast<RECT*>(&data.m_rectAccLocation));
     }
     return TRUE;
 }

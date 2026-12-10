@@ -2,6 +2,8 @@
 // Sources: cbarcore.cpp, mfccore.cpp
 
 #define OPENMFC_APPCORE_IMPL
+#include "detail/RetailControlVftables.h"
+#include "detail/RetailControlDispatch.h"
 
 #include "detail/PaneContainerLayout.h"
 #include "detail/MultiPaneFrameSupport.h"
@@ -20,8 +22,8 @@
 #include <new>
 #include <unordered_map>
 
-static_assert(sizeof(CDockablePane) == 0x478,
-              "preserve the existing compact CDockablePane allocation");
+static_assert(sizeof(CDockablePane) == 0x4e0,
+              "retail CDockablePane allocation");
 
 // Implementations this unit calls that are defined with their own class.
 extern "C" int MS_ABI impl__Dock_CPane__MEAAHPEAVCBasePane__PEBUtagRECT__W4AFX_DOCK_METHOD___Z(
@@ -76,14 +78,7 @@ extern "C" void MS_ABI impl__CopyState_CPane__UEAAXPEAV1__Z(CPane* pThis, CPane*
 //   +0x4D4  UINT     m_nHit                   (*) OnLButtonDown 0x41150 writes
 //   +0x4D8  BOOL     m_bCaptionButtonsCaptured (*) OnContextMenu 0x46200 tests
 //
-// OpenMFC now names and asserts the retail prefix through +0x474 in the
-// existing compact 0x478-byte CDockablePane allocation. alignas(8) on the first
-// tail member prevents MinGW from reusing CPane's four-byte base tail padding,
-// so both MinGW and clang-cl place the prefix at the retail +0x3f8. Retail
-// fields beginning at +0x478 exceed this allocation and remain pThis-keyed in
-// PaneCoreState / DockablePaneExtra; they are semantic side state, not raw
-// offsets into a larger object. The outstanding stubs are described alongside
-// their symbols below.
+// The complete retail allocation and its caption array are declared in afxmfc.h.
 // ---------------------------------------------------------------------------
 
 // Sibling thunks used below. BRIEFING S1: the C++ methods do not exist inside
@@ -350,13 +345,9 @@ extern "C" void MS_ABI impl__SetCaptionButtons_CDockablePane__MEAAXXZ(CDockableP
 extern "C" void MS_ABI impl__UpdateTooltips_CDockablePane__IEAAXXZ(CDockablePane* pThis);
 
 namespace {
-// --- Retail prefix fields in the compact CDockablePane allocation ------------
-// afxmfc.h now names the retail members from +0x3f8 through +0x477. The first
-// field is alignas(8), which ensures MinGW does not reuse CPane's tail padding
-// and clang-cl/MSVC uses the same retail offsets. The 0x478-byte local object
-// still does not contain fields from +0x478 onward; those remain in side state.
+// Retail CDockablePane prefix and complete 0x4e0-byte allocation.
 static_assert(sizeof(CPane) == 0x3f8, "CPane layout changed; recheck the offsets below");
-static_assert(sizeof(CDockablePane) == 0x478, "CDockablePane compact allocation changed");
+static_assert(sizeof(CDockablePane) == 0x4e0, "retail CDockablePane allocation changed");
 
 const size_t kOffPrepareToFloat = 0x408;   // bool   m_bPrepareToFloat
 const size_t kOffLastPercent    = 0x410;   // int    m_nLastPercent
@@ -383,7 +374,7 @@ static_assert(kOffRectRestored + sizeof(RECT) <= kOffFirstSideTable, "field runs
 static_assert(kOffCyGripper >= sizeof(CPane), "field would alias the CPane sub-object");
 static_assert(kOffIsHiding + sizeof(BOOL) <= kOffFirstSideTable, "field runs past local storage");
 static_assert(kOffIsResizing + sizeof(BOOL) <= kOffFirstSideTable, "field runs past local storage");
-static_assert(kOffFirstSideTable == sizeof(CDockablePane), "side-table boundary changed");
+static_assert(kOffFirstSideTable == offsetof(CDockablePane, m_pAutoHideButton), "retail tail boundary");
 
 template <typename T>
 inline T& DockablePaneField(CDockablePane* pThis, size_t off) {
@@ -434,9 +425,7 @@ const unsigned __int64 kTimerCheckAutoHide    = 0xEC03;  // AFX_TIMER_ID_CHECK_A
 
 // The button registration stores the bar in the shared docking state.
 inline void* AutoHideBarOf(const CDockablePane* pThis) {
-    std::lock_guard<std::mutex> lock(g_paneCoreStateMutex_Mfccore);
-    auto it = g_paneCoreState_Mfccore.find(pThis);
-    return it != g_paneCoreState_Mfccore.end() ? it->second.autoHideBar : nullptr;
+    return pThis->m_pAutoHideBar;
 }
 
 CDockingManager* AutoHideManagerOf(const CDockablePane* pane) {
@@ -446,44 +435,8 @@ CDockingManager* AutoHideManagerOf(const CDockablePane* pane) {
         ? found->second.autoHideRestore->manager : nullptr;
 }
 
-// --- File-private side table for retail fields with no storage here ---------
-// The retail members from +0x474 up (see the offset note near the top) have no
-// bytes inside OpenMFC's 1144-byte object, so the ones the bodies below need
-// are kept in this table, keyed by `this`, exactly as m_pAutoHideBar already is
-// in the shared PaneCoreState. The entry is erased by ~CDockablePane below
-// (which the exported ??1CDockablePane@@UEAA@XZ thunk at docking/Thunks.cpp:1148
-// runs), so a new pane constructed at a recycled address starts with a NULL
-// slider and button exactly as retail's zero-initialised members do. This is a
-// storage deviation only: the values and the code that reads them are retail's.
-struct DockablePaneExtra {
-    HWND  hDefaultSlider  = nullptr;   // retail +0x4C0 m_hDefaultSlider
-    void* pAutoHideButton = nullptr;   // retail +0x478 m_pAutoHideButton
-};
-inline std::mutex& DockablePaneExtraMutex() {
-    static std::mutex m;
-    return m;
-}
-inline std::unordered_map<const void*, DockablePaneExtra>& DockablePaneExtras() {
-    static std::unordered_map<const void*, DockablePaneExtra> t;
-    return t;
-}
-inline DockablePaneExtra ExtraOf(const CDockablePane* pThis) {
-    std::lock_guard<std::mutex> lock(DockablePaneExtraMutex());
-    auto it = DockablePaneExtras().find(pThis);
-    return it != DockablePaneExtras().end() ? it->second : DockablePaneExtra();
-}
-inline void SetDefaultSliderOf(const CDockablePane* pThis, HWND h) {
-    std::lock_guard<std::mutex> lock(DockablePaneExtraMutex());
-    DockablePaneExtras()[pThis].hDefaultSlider = h;
-}
-inline void SetAutoHideButtonOf(const CDockablePane* pThis, void* p) {
-    std::lock_guard<std::mutex> lock(DockablePaneExtraMutex());
-    DockablePaneExtras()[pThis].pAutoHideButton = p;
-}
-inline void EraseExtraOf(const CDockablePane* pThis) {
-    std::lock_guard<std::mutex> lock(DockablePaneExtraMutex());
-    DockablePaneExtras().erase(pThis);
-}
+inline void SetDefaultSliderOf(const CDockablePane* self, HWND window) { const_cast<CDockablePane*>(self)->m_hDefaultSlider = window; }
+inline void SetAutoHideButtonOf(const CDockablePane* self, void* button) { const_cast<CDockablePane*>(self)->m_pAutoHideButton = static_cast<CMFCAutoHideButton*>(button); }
 inline CString& DockablePaneTipTextCache() {
     static CString text;
     return text;
@@ -493,13 +446,10 @@ inline std::mutex& DockablePaneTipTextMutex() {
     return mutex;
 }
 inline CToolTipCtrl* DockablePaneToolTipOf(const CDockablePane* pThis) {
-    std::lock_guard<std::mutex> lock(g_paneCoreStateMutex_Mfccore);
-    auto it = g_paneCoreState_Mfccore.find(pThis);
-    return it != g_paneCoreState_Mfccore.end() ? it->second.toolTip : nullptr;
+    return pThis->m_pToolTip;
 }
 inline void SetDockablePaneToolTip(const CDockablePane* pThis, CToolTipCtrl* pToolTip) {
-    std::lock_guard<std::mutex> lock(g_paneCoreStateMutex_Mfccore);
-    g_paneCoreState_Mfccore[pThis].toolTip = pToolTip;
+    const_cast<CDockablePane*>(pThis)->m_pToolTip = pToolTip;
 }
 CDockingManager* FindPaneDockingManager(const CDockablePane* pane) {
     CGlobalUtils utils;
@@ -689,6 +639,7 @@ extern "C" void MS_ABI impl__ShowPane_CDockablePane__UEAAXHHH_Z(CDockablePane* p
     impl__ShowPane_CBasePane__UEAAXHHH_Z(reinterpret_cast<CBasePane*>(pThis), bShow, bDelay, bActivate);
 }
 CDockablePane::CDockablePane() {
+    InstallControlVft(this, g_retailVft_CDockablePane);
     static_assert(offsetof(CDockablePane, _dockablepane_padding) == 0x3f8, "CDockablePane storage view offset");
     static_assert(offsetof(CDockablePane, m_rectCloseButton) == 0x3f8, "m_rectCloseButton offset");
     static_assert(offsetof(CDockablePane, m_bPrepareToFloat) == 0x408, "m_bPrepareToFloat offset");
@@ -714,6 +665,16 @@ CDockablePane::CDockablePane() {
     static_assert(offsetof(CDockablePane, m_bIsHiding) == 0x470, "m_bIsHiding offset");
     static_assert(offsetof(CDockablePane, m_ahSlideMode) == 0x474, "m_ahSlideMode offset");
     std::memset(reinterpret_cast<char*>(this) + 0x3f8, 0, 0x80);
+    m_nLastPercent = 100;
+    m_bEnableAutoHideAll = TRUE;
+    m_ahSlideMode = impl__m_ahSlideModeGlobal_CDockingManager__2IA;
+    m_pAutoHideButton = nullptr;
+    m_pAutoHideBar = nullptr;
+    m_pTabbedControlBarRTC = CTabbedPane::GetThisClass();
+    m_pToolTip = nullptr;
+    m_hDefaultSlider = m_hRestoredDefaultSlider = nullptr;
+    m_nHot = m_nHit = 0;
+    m_bCaptionButtonsCaptured = FALSE;
     std::lock_guard<std::mutex> lock(g_paneCoreStateMutex_Mfccore);
     PaneCoreState& state = g_paneCoreState_Mfccore[this];
     state.canFloat = TRUE;
@@ -721,26 +682,22 @@ CDockablePane::CDockablePane() {
     state.hasGripper = TRUE;
 }
 CDockablePane::~CDockablePane() {
+    InstallControlVft(this, g_retailVft_CDockablePane);
     if (m_hWnd) RemovePaneTab(this, ::GetParent(m_hWnd));
     EndAutoHide(FALSE);
     if (auto* toolTip = DockablePaneToolTipOf(this)) {
         SetDockablePaneToolTip(this, nullptr);
         impl__DeleteToolTip_CTooltipManager__SAXAEAPEAVCToolTipCtrl___Z(&toolTip);
     }
-    CMFCAutoHideButton* button = nullptr;
-    {
-        std::lock_guard<std::mutex> lock(g_paneCoreStateMutex_Mfccore);
-        const auto found = g_paneCoreState_Mfccore.find(this);
-        if (found != g_paneCoreState_Mfccore.end()) {
-            button = found->second.autoHideButton;
-        }
-    }
+    CMFCAutoHideButton* button = m_pAutoHideButton;
+    for (INT_PTR i = 0; i < m_arrButtons.GetSize(); ++i) delete m_arrButtons[i];
+    m_arrButtons.RemoveAll();
     if (button) {
         auto* bar = button->m_pParentBar;
         if (!bar || !bar->RemoveAutoHideWindow(this)) button->ReplacePane(nullptr);
     }
     impl__SetDefaultPaneDivider_CDockablePane__QEAAXPEAUHWND_____Z(this, nullptr);
-    EraseExtraOf(this);
+
 }
 BOOL CDockablePane::CanBeAttached() const { return TRUE; }
 BOOL CDockablePane::CanAutoHide() const {
@@ -799,7 +756,7 @@ CMFCAutoHideBar* CDockablePane::BeginAutoHide(
     restore.manager = &manager;
     restore.parent = ::GetParent(m_hWnd);
     restore.frame = frame->m_hWnd;
-    restore.previousDivider = ExtraOf(this).hDefaultSlider;
+    restore.previousDivider = m_hDefaultSlider;
     restore.dividerVisible = ::IsWindowVisible(restore.previousDivider);
     restore.alignment = m_dwStyle & CBRS_ALIGN_ANY;
     restore.hasGripper = HasGripper();
@@ -881,7 +838,7 @@ void CDockablePane::EndAutoHide(BOOL restoreWindow) {
         if (found == states.end() || !found->second.autoHideRestore) return;
         auto& state = found->second;
         restore = std::exchange(state.autoHideRestore, std::nullopt);
-        bar = static_cast<CMFCAutoHideBar*>(state.autoHideBar);
+        bar = static_cast<CMFCAutoHideBar*>(m_pAutoHideBar);
         state.autoHideMode = FALSE;
         state.autoHideAlignment = 0;
         state.hasGripper = restore->hasGripper;
@@ -1587,10 +1544,9 @@ extern "C" int MS_ABI impl__CheckAutoHideCondition_CDockablePane__MEAAHXZ(CDocka
     if (pToolTip != nullptr && pToolTip->m_hWnd != nullptr &&
         ::IsWindowVisible(pToolTip->m_hWnd)) return FALSE;
 
-    const DockablePaneExtra extra = ExtraOf(pThis);
     CWnd* pBar = static_cast<CWnd*>(static_cast<CBasePane*>(AutoHideBarOf(pThis)));
-    if (extra.pAutoHideButton == nullptr || pBar == nullptr) return FALSE;   // deviation: retail faults
-    RECT rectButton = *static_cast<const RECT*>(static_cast<CMFCAutoHideButton*>(extra.pAutoHideButton)->m_rect);
+    if (pThis->m_pAutoHideButton == nullptr || pBar == nullptr) return FALSE;   // deviation: retail faults
+    RECT rectButton = *static_cast<const RECT*>(static_cast<CMFCAutoHideButton*>(pThis->m_pAutoHideButton)->m_rect);
     impl__ClientToScreen_CWnd__QEBAXPEAUtagRECT___Z(static_cast<const CWnd*>(pBar), &rectButton);
 
     POINT pt = {0, 0};
@@ -1598,7 +1554,7 @@ extern "C" int MS_ABI impl__CheckAutoHideCondition_CDockablePane__MEAAHXZ(CDocka
     int bIsOwn = FALSE;
     for (CWnd* p = impl__FromHandle_CWnd__SAPEAV1_PEAUHWND_____Z(::WindowFromPoint(pt)); p != nullptr;
          p = impl__FromHandle_CWnd__SAPEAV1_PEAUHWND_____Z(::GetParent(p->m_hWnd))) {
-        if (p == static_cast<CWnd*>(pThis) || p->m_hWnd == extra.hDefaultSlider ||
+        if (p == static_cast<CWnd*>(pThis) || p->m_hWnd == pThis->m_hDefaultSlider ||
             impl__IsKindOf_CObject__QEBAHPEBUCRuntimeClass___Z(
                 static_cast<const CObject*>(p),
                 impl__GetThisClass_CMFCPropertyGridToolTipCtrl__SAPEAUCRuntimeClass__XZ())) {
@@ -1610,8 +1566,8 @@ extern "C" int MS_ABI impl__CheckAutoHideCondition_CDockablePane__MEAAHXZ(CDocka
     RECT rectWnd = {0, 0, 0, 0};
     ::GetWindowRect(pThis->m_hWnd, &rectWnd);
     RECT rectSlider = {0, 0, 0, 0};
-    if (extra.hDefaultSlider != nullptr) {   // retail calls it unchecked; a NULL HWND fails and leaves the zero rect
-        ::GetWindowRect(extra.hDefaultSlider, &rectSlider);
+    if (pThis->m_hDefaultSlider != nullptr) {   // retail calls it unchecked; a NULL HWND fails and leaves the zero rect
+        ::GetWindowRect(pThis->m_hDefaultSlider, &rectSlider);
     }
     ::UnionRect(&rectWnd, &rectWnd, &rectSlider);
     if (::PtInRect(&rectWnd, pt)) return FALSE;
@@ -1785,7 +1741,7 @@ extern "C" void* MS_ABI impl__CreateTabbedPane_CDockablePane__UEAAPEAVCTabbedPan
     CRuntimeClass* type = nullptr;
     {
         std::lock_guard<std::mutex> lock(g_paneCoreStateMutex_Mfccore);
-        type = g_paneCoreState_Mfccore[pane].tabbedControlBarRTC;
+        type = pane->m_pTabbedControlBarRTC;
     }
     if (!type) type = CTabbedPane::GetThisClass();
     if (!type->IsDerivedFrom(RUNTIME_CLASS(CTabbedPane))) return nullptr;
@@ -1976,25 +1932,11 @@ extern "C" void MS_ABI impl__DrawCaption_CDockablePane__MEAAXPEAVCDC__VCRect___Z
     (void)pRectCaption;
 }
 
-// CDockablePane::EnableButton -- transcribed from entry RVA 0x45410 (mfc140u):
-// it calls FindButtonByHit(nHit), and when that returns non-NULL writes bEnable
-// to the button's +0x14 m_bEnabled field. The semantic PaneCoreState array now
-// carries each standard button's ID/enabled state, so this body updates that
-// record directly. It does not make the semantic record a raw CMFCCaptionButton
-// pointer; FindButtonByHit remains blocked on that ABI-compatible representation.
+// Retail mfc140u RVA 0x45410.
 // Symbol: ?EnableButton@CDockablePane@@IEAAXIH@Z
 extern "C" void MS_ABI impl__EnableButton_CDockablePane__IEAAXIH_Z(CDockablePane* pThis, unsigned int nHit, int bEnable) {
-    if (pThis == nullptr) return;   // deviation: retail has no NULL check
-    std::lock_guard<std::mutex> lock(g_paneCoreStateMutex_Mfccore);
-    auto it = g_paneCoreState_Mfccore.find(pThis);
-    if (it == g_paneCoreState_Mfccore.end() || it->second.captionButtons == nullptr) return;
-    for (INT_PTR i = 0; i < it->second.captionButtonCount; ++i) {
-        auto& button = it->second.captionButtons[i];
-        if (button.id == nHit) {
-            button.enabled = bEnable ? TRUE : FALSE;
-            return;
-        }
-    }
+    for (INT_PTR i = 0; i < pThis->m_arrButtons.GetSize(); ++i)
+        if (pThis->m_arrButtons[i]->m_nHit == nHit) { pThis->m_arrButtons[i]->m_bEnabled = bEnable; return; }
 }
 
 // CDockablePane::EnableGripper -- transcribed from entry RVA 0x40310 (mfc140u).
@@ -2044,36 +1986,31 @@ extern "C" void MS_ABI impl__EnterDragMode_CDockablePane__MEAAXH_Z(
     impl__EnterDragMode_CPane__MEAAXH_Z(static_cast<CPane*>(pThis), bChangeHotPoint);
 }
 
-// STUB. Retail mfc140.dll ANSI-twin entry RVA 0x45110 (mfc140u RVA 0x452c0). It scans m_arrButtons (m_pData at
-// this+0x490, m_nSize at this+0x498) to find the button under `point`.
-// PaneCoreState now stores semantic button rectangles, but this export returns
-// a CMFCCaptionButton* which consumers use as a raw retail-layout object; that
-// pointer representation and its GetRect virtual are not modeled.
-// Signature corrected to carry `this`; the by-value CPoint occupies one register.
+// Retail mfc140u RVA 0x452c0: hit-test each real caption button through GetRect.
 // Symbol: ?FindButton@CDockablePane@@IEBAPEAVCMFCCaptionButton@@VCPoint@@@Z
 extern "C" void* MS_ABI impl__FindButton_CDockablePane__IEBAPEAVCMFCCaptionButton__VCPoint___Z(
-    const CDockablePane* pThis, void* point) {
-    (void)pThis;
-    (void)point;
+    const CDockablePane* pThis, CPoint point) {
+    RECT window = {}; ::GetWindowRect(pThis->m_hWnd, &window);
+    impl__ScreenToClient_CWnd__QEBAXPEAUtagRECT___Z(pThis, &window);
+    for (INT_PTR i = 0; i < pThis->m_arrButtons.GetSize(); ++i) {
+        auto* button = pThis->m_arrButtons[i];
+        CRect bounds;
+        RetailControlCall<CRect*>(button, 5, &bounds);
+        bounds.OffsetRect(window.left, window.top);
+        impl__ClientToScreen_CWnd__QEBAXPEAUtagRECT___Z(pThis, reinterpret_cast<RECT*>(&bounds));
+        if (bounds.PtInRect(point)) return button;
+    }
     return nullptr;
 }
 
-// STUB. Retail mfc140.dll ANSI-twin entry RVA 0x45210 (mfc140u RVA 0x453c0), fully decoded:
-//     for (i = 0; i < m_arrButtons.m_nSize; i++)          // +0x498
-//         if (m_arrButtons.m_pData[i]->{+0x20} == nHit)   // +0x490
-//             return m_arrButtons.m_pData[i];
-//     return NULL;
-// (out-of-range indices call AfxThrowInvalidArgException, RVA 0x225b80.)
-// PaneCoreState has semantic IDs, but this export returns a pointer to a
-// retail-layout button (consumers read fields at +0x14/+0x20); returning a
-// CaptionButtonState* would violate that ABI. The layout-compatible pointer
-// array is a headerRequest.
-// Signature corrected to carry `this`.
+// Retail mfc140u RVA 0x453c0.
 // Symbol: ?FindButtonByHit@CDockablePane@@IEBAPEAVCMFCCaptionButton@@I@Z
 extern "C" void* MS_ABI impl__FindButtonByHit_CDockablePane__IEBAPEAVCMFCCaptionButton__I_Z(
     const CDockablePane* pThis, unsigned int nHit) {
-    (void)pThis;
-    (void)nHit;
+    for (INT_PTR i = 0; i < pThis->m_arrButtons.GetSize(); ++i) {
+        auto* button = pThis->m_arrButtons[i];
+        if (button->m_nHit == nHit) return button;
+    }
     return nullptr;
 }
 
@@ -2120,7 +2057,7 @@ extern "C" int MS_ABI impl__GetCaptionHeight_CDockablePane__UEBAHXZ(const CDocka
 // Symbol: ?GetDefaultPaneDivider@CDockablePane@@QEBAPEAVCPaneDivider@@XZ
 extern "C" void* MS_ABI impl__GetDefaultPaneDivider_CDockablePane__QEBAPEAVCPaneDivider__XZ(const CDockablePane* pThis) {
     if (pThis == nullptr) return nullptr;   // deviation: retail has no NULL check
-    void* p = impl__FromHandlePermanent_CWnd__SAPEAV1_PEAUHWND_____Z(ExtraOf(pThis).hDefaultSlider);
+    void* p = impl__FromHandlePermanent_CWnd__SAPEAV1_PEAUHWND_____Z(pThis->m_hDefaultSlider);
     if (p == nullptr) return nullptr;
     if (!impl__IsKindOf_CObject__QEBAHPEBUCRuntimeClass___Z(
             static_cast<const CObject*>(static_cast<CWnd*>(p)),
@@ -2254,21 +2191,11 @@ extern "C" int MS_ABI impl__HitTest_CDockablePane__UEAAHVCPoint__H_Z(
     return HTERROR;
 }
 
-// CDockablePane::IsButtonEnabled -- transcribed from entry RVA 0x45430
-// (mfc140u): it calls FindButtonByHit(nHit) and returns the button's +0x14
-// m_bEnabled, or FALSE when no button matches. This reads the corresponding
-// semantic state field; it does not depend on exposing a raw caption-button
-// pointer.
+// Retail mfc140u RVA 0x45430.
 // Symbol: ?IsButtonEnabled@CDockablePane@@IEBAHI@Z
 extern "C" int MS_ABI impl__IsButtonEnabled_CDockablePane__IEBAHI_Z(const CDockablePane* pThis, unsigned int nHit) {
-    if (pThis == nullptr) return FALSE;   // deviation: retail has no NULL check
-    std::lock_guard<std::mutex> lock(g_paneCoreStateMutex_Mfccore);
-    auto it = g_paneCoreState_Mfccore.find(pThis);
-    if (it == g_paneCoreState_Mfccore.end() || it->second.captionButtons == nullptr) return FALSE;
-    for (INT_PTR i = 0; i < it->second.captionButtonCount; ++i) {
-        const auto& button = it->second.captionButtons[i];
-        if (button.id == nHit) return button.enabled;
-    }
+    for (INT_PTR i = 0; i < pThis->m_arrButtons.GetSize(); ++i)
+        if (pThis->m_arrButtons[i]->m_nHit == nHit) return pThis->m_arrButtons[i]->m_bEnabled;
     return FALSE;
 }
 
@@ -2567,7 +2494,7 @@ extern "C" void MS_ABI impl__OnContextMenu_CDockablePane__IEAAXPEAVCWnd__VCPoint
     {
         std::lock_guard<std::mutex> lock(g_paneCoreStateMutex_Mfccore);
         auto it = g_paneCoreState_Mfccore.find(pThis);
-        if (it != g_paneCoreState_Mfccore.end()) buttonsCaptured = it->second.captionButtonsCaptured;
+        buttonsCaptured = pThis->m_bCaptionButtonsCaptured;
     }
     if (buttonsCaptured) impl__StopCaptionButtonsTracking_CDockablePane__MEAAXXZ(pThis);
     impl__OnContextMenu_CPane__IEAAXPEAVCWnd__VCPoint___Z(
@@ -3267,7 +3194,7 @@ extern "C" void MS_ABI impl__OnSettingChange_CDockablePane__IEAAXIPEB_W_Z(
 // checked before the downstream calls.
 // Symbol: ?OnSlide@CDockablePane@@MEAAXH@Z
 extern "C" void MS_ABI impl__OnSlide_CDockablePane__MEAAXH_Z(CDockablePane* pThis, int bSlideOut) {
-    const HWND hSlider = ExtraOf(pThis).hDefaultSlider;
+    const HWND hSlider = pThis->m_hDefaultSlider;
     if (!pThis->IsAutoHideMode() && !::IsWindow(hSlider)) return;
 
     CWnd* pFrame = impl__GetDockSiteFrameWnd_CBasePane__UEBAPEAVCWnd__XZ(
@@ -3386,7 +3313,7 @@ extern "C" void MS_ABI impl__OnTimer_CDockablePane__IEAAX_K_Z(CDockablePane* pTh
                     AutoHideManagerOf(pThis), divider, TRUE);
                 ::RedrawWindow(pThis->m_hWnd, nullptr, nullptr,
                                RDW_INVALIDATE | RDW_ERASE | RDW_ALLCHILDREN | RDW_UPDATENOW | RDW_FRAME);
-                const HWND hSlider = ExtraOf(pThis).hDefaultSlider;
+                const HWND hSlider = pThis->m_hDefaultSlider;
                 if (hSlider != nullptr) {   // deviation: retail passes it unchecked
                     ::RedrawWindow(hSlider, nullptr, nullptr, RDW_INVALIDATE);
                 }
@@ -3624,28 +3551,11 @@ extern "C" void MS_ABI impl__RedrawButton_CDockablePane__IEAAXPEBVCMFCCaptionBut
     (void)pButton;
 }
 
-// CDockablePane::RemoveCaptionButtons -- transcribed from entry RVA 0x46060
-// (mfc140.dll ANSI twin; the Unicode export was not resolved by the RVA map).
-// Retail deletes each non-NULL array element and removes all entries. The
-// modeled PaneCoreState array contains trivial semantic records rather than
-// CMFCCaptionButton objects, so this clears and frees that array instead.
-// Deviation: NULL `this` is ignored; retail dereferences it.
+// Retail mfc140u RVA 0x46210.
 // Symbol: ?RemoveCaptionButtons@CDockablePane@@IEAAXXZ
 extern "C" void MS_ABI impl__RemoveCaptionButtons_CDockablePane__IEAAXXZ(CDockablePane* pThis) {
-    if (pThis == nullptr) return;   // deviation: retail has no NULL check
-    openmfc::docking_state::CaptionButtonState* buttons = nullptr;
-    {
-        std::lock_guard<std::mutex> lock(g_paneCoreStateMutex_Mfccore);
-        auto it = g_paneCoreState_Mfccore.find(pThis);
-        if (it == g_paneCoreState_Mfccore.end()) return;
-        auto& state = it->second;
-        buttons = state.captionButtons;
-        state.captionButtons = nullptr;
-        state.captionButtonCount = 0;
-        state.captionButtonCapacity = 0;
-        state.captionButtonGrowBy = 0;
-    }
-    if (buttons != nullptr) ::HeapFree(::GetProcessHeap(), 0, buttons);
+    for (INT_PTR i = 0; i < pThis->m_arrButtons.GetSize(); ++i) delete pThis->m_arrButtons[i];
+    pThis->m_arrButtons.RemoveAll();
 }
 
 // CDockablePane::RemoveFromDefaultPaneDivider -- transcribed from retail entry
@@ -3658,7 +3568,7 @@ extern "C" void MS_ABI impl__RemoveCaptionButtons_CDockablePane__IEAAXXZ(CDockab
 // Symbol: ?RemoveFromDefaultPaneDivider@CDockablePane@@QEAAXXZ
 extern "C" void MS_ABI impl__RemoveFromDefaultPaneDivider_CDockablePane__QEAAXXZ(CDockablePane* pThis) {
     if (pThis == nullptr) return;   // deviation: retail has no NULL check
-    if (ExtraOf(pThis).hDefaultSlider != nullptr) {
+    if (pThis->m_hDefaultSlider != nullptr) {
         impl__SetDefaultPaneDivider_CDockablePane__QEAAXPEAUHWND_____Z(pThis, nullptr);
     }
 }
@@ -3709,7 +3619,7 @@ extern "C" int MS_ABI impl__ReplacePane_CDockablePane__QEAAHPEAV1_W4AFX_DOCK_MET
         }
         return TRUE;
     }
-    if (ExtraOf(pThis).hDefaultSlider == nullptr) return FALSE;
+    if (pThis->m_hDefaultSlider == nullptr) return FALSE;
     void* pSlider = impl__GetDefaultPaneDivider_CDockablePane__QEBAPEAVCPaneDivider__XZ(pThis);
     if (pSlider == nullptr) return FALSE;
     if (!impl__ReplacePane_CPaneDivider__UEAAHPEAVCDockablePane__0_Z(pSlider, pThis, pBarToReplaceWith)) {
@@ -3819,65 +3729,20 @@ void CDockablePane::Serialize(CArchive& archive) {
     impl__Serialize_CDockablePane__UEAAXAEAVCArchive___Z(this, archive);
 }
 
-// CDockablePane::SetAutoHideParents -- transcribed from retail entry RVA
-// 0x432a0 (mfc140u; 0x430f0 in mfc140), whose whole body is
-//     mov %rdx,0x480(%rcx)      ; m_pAutoHideBar    = pAutoHideBar
-//     mov %r8,0x478(%rcx)       ; m_pAutoHideButton = pAutoHideButton
-//     ret
-// Neither field has storage in the 1144-byte object (see the offset note near
-// the top). m_pAutoHideBar goes to the shared PaneCoreState::autoHideBar slot
-// that this file's C++ SetAutoHideMode already fills and that AutoHideBarOf()
-// reads back (IsVisible, CalcCorrectOffset); m_pAutoHideButton goes to the
-// file-private DockablePaneExtra table. Storage deviation only.
-// Deviation: NULL check on `this`.
-// Signature corrected to carry `this`.
+// Retail mfc140u RVA 0x432a0.
 // Symbol: ?SetAutoHideParents@CDockablePane@@QEAAXPEAVCMFCAutoHideBar@@PEAVCMFCAutoHideButton@@@Z
 extern "C" void MS_ABI impl__SetAutoHideParents_CDockablePane__QEAAXPEAVCMFCAutoHideBar__PEAVCMFCAutoHideButton___Z(
     CDockablePane* pThis, void* pAutoHideBar, void* pAutoHideButton) {
-    if (pThis == nullptr) return;   // deviation: retail has no NULL check
-    {
-        std::lock_guard<std::mutex> lock(g_paneCoreStateMutex_Mfccore);
-        auto& state = g_paneCoreState_Mfccore[pThis];
-        state.autoHideBar = pAutoHideBar;
-        state.autoHideButton = static_cast<CMFCAutoHideButton*>(pAutoHideButton);
-    }
-    SetAutoHideButtonOf(pThis, pAutoHideButton);
+    pThis->m_pAutoHideBar = static_cast<CMFCAutoHideBar*>(pAutoHideBar);
+    pThis->m_pAutoHideButton = static_cast<CMFCAutoHideButton*>(pAutoHideButton);
 }
 
-// CDockablePane::SetCaptionButtons -- transcribed from entry RVA 0x45f30
-// (mfc140.dll ANSI twin; the Unicode export was not resolved by the RVA map).
-// Retail first removes old entries, then appends three enabled, initially
-// unhidden CMFCCaptionButton objects with IDs 0x13, 9 and 8. This stores those
-// defaults in the modeled semantic CaptionButtonState array; it does not create
-// raw 0x38-byte CMFCCaptionButton objects, whose pointer-compatible layout is
-// still needed by FindButton / FindButtonByHit and drawing consumers.
-// Deviation: NULL `this` is ignored; retail dereferences it.
+// Retail mfc140u RVA 0x460e0.
 // Symbol: ?SetCaptionButtons@CDockablePane@@MEAAXXZ
 extern "C" void MS_ABI impl__SetCaptionButtons_CDockablePane__MEAAXXZ(CDockablePane* pThis) {
-    if (pThis == nullptr) return;   // deviation: retail has no NULL check
-    constexpr UINT ids[] = {0x13, 0x9, 0x8};
-    auto* buttons = static_cast<openmfc::docking_state::CaptionButtonState*>(
-        ::HeapAlloc(::GetProcessHeap(), HEAP_ZERO_MEMORY,
-                    sizeof(openmfc::docking_state::CaptionButtonState) * 3));
-    if (buttons != nullptr) {
-        for (std::size_t i = 0; i < 3; ++i) {
-            ::new (static_cast<void*>(&buttons[i])) openmfc::docking_state::CaptionButtonState{};
-            buttons[i].id = ids[i];
-            buttons[i].visible = TRUE;
-            buttons[i].enabled = TRUE;
-        }
-    }
-    {
-        std::lock_guard<std::mutex> lock(g_paneCoreStateMutex_Mfccore);
-        auto& state = g_paneCoreState_Mfccore[pThis];
-        if (state.captionButtons != nullptr) {
-            ::HeapFree(::GetProcessHeap(), 0, state.captionButtons);
-        }
-        state.captionButtons = buttons;
-        state.captionButtonCount = buttons != nullptr ? 3 : 0;
-        state.captionButtonCapacity = state.captionButtonCount;
-        state.captionButtonGrowBy = 0;
-    }
+    for (INT_PTR i = 0; i < pThis->m_arrButtons.GetSize(); ++i) delete pThis->m_arrButtons[i];
+    pThis->m_arrButtons.RemoveAll();
+    for (UINT id : {0x13u, 9u, 8u}) pThis->m_arrButtons.Add(new CMFCCaptionButton(id));
 }
 
 // CDockablePane::SetDefaultPaneDivider -- transcribed from retail entry RVA
@@ -3896,7 +3761,7 @@ extern "C" void MS_ABI impl__SetCaptionButtons_CDockablePane__MEAAXXZ(CDockableP
 // Symbol: ?SetDefaultPaneDivider@CDockablePane@@QEAAXPEAUHWND__@@@Z
 extern "C" void MS_ABI impl__SetDefaultPaneDivider_CDockablePane__QEAAXPEAUHWND_____Z(CDockablePane* pThis, HWND hDivider) {
     if (pThis == nullptr) return;   // deviation: retail has no NULL check
-    if (ExtraOf(pThis).hDefaultSlider != hDivider) {
+    if (pThis->m_hDefaultSlider != hDivider) {
         void* pOld = impl__GetDefaultPaneDivider_CDockablePane__QEBAPEAVCPaneDivider__XZ(pThis);
         if (pOld != nullptr) {
             impl__RemovePane_CPaneDivider__UEAAXPEAVCDockablePane___Z(pOld, pThis);
@@ -3972,7 +3837,7 @@ extern "C" void MS_ABI impl__Slide_CDockablePane__UEAAXHH_Z(CDockablePane* pThis
         DockablePaneField<RECT>(pThis, kOffRectRestored) = rectWindow;
         impl__OnSlide_CDockablePane__MEAAXH_Z(pThis, FALSE);
         impl__ShowWindow_CWnd__QEAAHH_Z(static_cast<CWnd*>(pThis), SW_HIDE);
-        ::ShowWindow(ExtraOf(pThis).hDefaultSlider, SW_HIDE);
+        ::ShowWindow(pThis->m_hDefaultSlider, SW_HIDE);
         DockablePaneField<BOOL>(pThis, kOffIsSliding) = FALSE;
         return;
     }
@@ -3980,7 +3845,7 @@ extern "C" void MS_ABI impl__Slide_CDockablePane__UEAAXHH_Z(CDockablePane* pThis
     CWnd* pFrame = impl__GetDockSiteFrameWnd_CBasePane__UEBAPEAVCWnd__XZ(
         static_cast<const CBasePane*>(pThis));
     CDockingManager* pManager = AutoHideManagerOf(pThis);
-    const HWND hSlider = ExtraOf(pThis).hDefaultSlider;
+    const HWND hSlider = pThis->m_hDefaultSlider;
     if (bSlideOut) {
         if (pManager != nullptr) {
             impl__HideAutoHidePanes_CDockingManager__QEAAXPEAVCDockablePane__H_Z(
@@ -4041,48 +3906,17 @@ extern "C" void MS_ABI impl__Slide_CDockablePane__UEAAXHH_Z(CDockablePane* pThis
     DockablePaneField<int>(pThis, kOffIsSliding) = TRUE;
 }
 
-// CDockablePane::StopCaptionButtonsTracking -- transcribed from the ANSI-twin
-// entry RVA 0x45030 (mfc140.dll; the Unicode export was not resolved by the RVA
-// map). Retail clears the hit ID and releases capture when m_nHit is nonzero,
-// clears that button's pushed state, then does the same for m_nHot and its
-// focused state; finally it clears m_bCaptionButtonsCaptured. The equivalent
-// IDs/flags are updated in PaneCoreState. RedrawButton is omitted because these
-// records are not ABI-compatible CMFCCaptionButton pointers. The side-state's
-// UINT_MAX initial value is treated as an unset ID rather than releasing capture
-// for a nonexistent button.
-// Deviations: NULL `this` is ignored; retail dereferences it.
+// Retail mfc140u RVA 0x451e0.
 // Symbol: ?StopCaptionButtonsTracking@CDockablePane@@MEAAXXZ
 extern "C" void MS_ABI impl__StopCaptionButtonsTracking_CDockablePane__MEAAXXZ(CDockablePane* pThis) {
-    if (pThis == nullptr) return;   // deviation: retail has no NULL check
-    UINT hitID = 0;
-    UINT hotID = 0;
-    bool hadHit = false;
-    bool hadHot = false;
-    {
-        std::lock_guard<std::mutex> lock(g_paneCoreStateMutex_Mfccore);
-        auto it = g_paneCoreState_Mfccore.find(pThis);
-        if (it == g_paneCoreState_Mfccore.end()) return;
-        hitID = it->second.hitCaptionButtonID;
-        hotID = it->second.hotCaptionButtonID;
-        hadHit = hitID != 0 && hitID != static_cast<UINT>(-1);
-        hadHot = hotID != 0 && hotID != static_cast<UINT>(-1);
-        it->second.hitCaptionButtonID = 0;
-        it->second.hotCaptionButtonID = 0;
+    UINT hit = pThis->m_nHit, hot = pThis->m_nHot;
+    pThis->m_nHit = pThis->m_nHot = 0;
+    for (INT_PTR i = 0; i < pThis->m_arrButtons.GetSize(); ++i) {
+        auto* button = pThis->m_arrButtons[i];
+        if (hit && button->m_nHit == hit) { button->m_bPushed = FALSE; ::ReleaseCapture(); }
+        if (hot && button->m_nHit == hot) { button->m_bFocused = FALSE; ::ReleaseCapture(); }
     }
-    if (hadHit) ::ReleaseCapture();
-    if (hadHot) ::ReleaseCapture();
-
-    std::lock_guard<std::mutex> lock(g_paneCoreStateMutex_Mfccore);
-    auto it = g_paneCoreState_Mfccore.find(pThis);
-    if (it == g_paneCoreState_Mfccore.end()) return;
-    if (it->second.captionButtons != nullptr) {
-        for (INT_PTR i = 0; i < it->second.captionButtonCount; ++i) {
-            auto& button = it->second.captionButtons[i];
-            if (button.id == hitID && hadHit) button.pressed = FALSE;
-            if (button.id == hotID && hadHot) button.hot = FALSE;
-        }
-    }
-    it->second.captionButtonsCaptured = FALSE;
+    pThis->m_bCaptionButtonsCaptured = FALSE;
 }
 
 // CDockablePane::StoreRecentDockSiteInfo -- transcribed from retail entry RVA
@@ -4239,32 +4073,16 @@ extern "C" void MS_ABI impl__UnSetAutoHideMode_CDockablePane__UEAAXPEAV1__Z(
     if (pane) pane->EndAutoHide(TRUE);
 }
 
-// CDockablePane::UpdateTooltips -- transcribed from the ANSI-twin entry
-// RVA 0x40440 (mfc140.dll; the Unicode export was not resolved by the RVA map).
-// Retail returns without a tooltip window, otherwise obtains the pane rectangle,
-// limits its button loop by TTM_GETTOOLCOUNT, offsets each button's GetRect()
-// result by the pane client origin and calls CToolTipCtrl::SetToolRect with IDs
-// 1..N. This port uses PaneCoreState's semantic button rectangles and copies at
-// most the three standard records. No current caption-layout path populates those
-// rectangles (SetCaptionButtons initializes them empty), so this only updates
-// non-empty geometry if another owned path has supplied it; custom raw button
-// objects and their layout remain unsupported.
+// Retail mfc140u RVA 0x405f0.
 // Symbol: ?UpdateTooltips@CDockablePane@@IEAAXXZ
 extern "C" void MS_ABI impl__UpdateTooltips_CDockablePane__IEAAXXZ(CDockablePane* pThis) {
     if (pThis == nullptr) return;   // deviation: retail has no NULL check
     CToolTipCtrl* pToolTip = DockablePaneToolTipOf(pThis);
     if (pToolTip == nullptr || pToolTip->m_hWnd == nullptr) return;
 
-    openmfc::docking_state::CaptionButtonState buttons[3]{};
-    std::size_t count = 0;
-    {
-        std::lock_guard<std::mutex> lock(g_paneCoreStateMutex_Mfccore);
-        auto it = g_paneCoreState_Mfccore.find(pThis);
-        if (it == g_paneCoreState_Mfccore.end() || it->second.captionButtons == nullptr) return;
-        const INT_PTR modeledCount = it->second.captionButtonCount;
-        count = modeledCount > 0 ? (modeledCount < 3 ? static_cast<std::size_t>(modeledCount) : 3) : 0;
-        for (std::size_t i = 0; i < count; ++i) buttons[i] = it->second.captionButtons[i];
-    }
+    RECT buttons[3]{};
+    std::size_t count = std::min<std::size_t>(3, pThis->m_arrButtons.GetSize());
+    for (std::size_t i = 0; i < count; ++i) buttons[i] = *static_cast<const RECT*>(pThis->m_arrButtons[i]->GetRect());
 
     RECT rectWindow = {0, 0, 0, 0};
     ::GetWindowRect(pThis->m_hWnd, &rectWindow);
@@ -4273,7 +4091,7 @@ extern "C" void MS_ABI impl__UpdateTooltips_CDockablePane__IEAAXXZ(CDockablePane
     if (toolCount <= 0) return;
     if (count > static_cast<std::size_t>(toolCount)) count = static_cast<std::size_t>(toolCount);
     for (std::size_t i = 0; i < count; ++i) {
-        RECT rect = buttons[i].rect;
+        RECT rect = buttons[i];
         ::OffsetRect(&rect, rectWindow.left, rectWindow.top);
         impl__SetToolRect_CToolTipCtrl__QEAAXPEAVCWnd___KPEBUtagRECT___Z(
             pToolTip, static_cast<CWnd*>(pThis), static_cast<unsigned __int64>(i + 1), &rect);

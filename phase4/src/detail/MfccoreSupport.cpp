@@ -1108,24 +1108,13 @@ RECT NativeRect(const CRect& rect) {
     return nativeRect;
 }
 CRect PropertyGridItemRect(CMFCPropertyGridCtrl* pCtrl, int childID) {
-    RECT rcClient{0, 0, 240, 18};
-    if (pCtrl && pCtrl->GetSafeHwnd()) {
-        pCtrl->GetClientRect(&rcClient);
-    }
-
-    const int rowHeight = 18;
-    int top = 0;
-    if (childID > CHILDID_SELF) {
-        top = (childID - 1) * rowHeight;
-    }
-    return CRect(rcClient.left, top, rcClient.right, top + rowHeight);
+    auto* property = PropertyGridPropertyFromChildID(pCtrl, childID);
+    return property ? property->m_Rect : CRect(0, 0, 0, 0);
 }
 CMFCPropertyGridProperty* PropertyGridHitTestByPoint(CMFCPropertyGridCtrl* pCtrl, CPoint point) {
-    if (!pCtrl) return nullptr;
-    const int rowHeight = 18;
-    if (point.y < 0) return nullptr;
-    int childID = point.y / rowHeight + 1;
-    return PropertyGridPropertyFromChildID(pCtrl, childID);
+    if (!pCtrl || !pCtrl->m_rectList.PtInRect(point)) return nullptr;
+    for (auto* property : VisiblePropertyGridItems(pCtrl)) if (property->m_Rect.PtInRect(point)) return property;
+    return nullptr;
 }
 CMFCPropertyGridProperty* FindPropertyGridSubItemByData(CMFCPropertyGridProperty* pProp, DWORD_PTR dwData) {
     const CMFCPropertyGridProperty* state = FindPropertyGridPropertyState(pProp);

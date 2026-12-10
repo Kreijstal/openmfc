@@ -4,6 +4,8 @@
 #define OPENMFC_APPCORE_IMPL
 
 #include "detail/DlgcommonSupport.h"
+#include "detail/RetailControlDispatch.h"
+extern "C" int MS_ABI impl__PreTranslateMessage_CWnd__UEAAHPEAUtagMSG___Z(CWnd*, MSG*);
 
 // GetMessageMap/GetThisMessageMap for CVSListBox live in featurepack/controls/MessageMaps.cpp
 // (classCVSListBox_msgmap, base map CVSListBoxBase). Retail agrees: ?GetThisMessageMap@
@@ -63,22 +65,28 @@ extern "C" void MS_ABI impl__OnSizeList_CVSListBox__MEAAXXZ(CVSListBox* pThis) {
         ::InvalidateRect(pThis->GetSafeHwnd(), nullptr, TRUE);
     }
 }
-// STUB. Retail mfc140.dll (ANSI twin) disassembly at entry RVA 0x1c5560 handles
-// WM_LBUTTONDOWN/WM_LBUTTONUP using the embedded list-control pointer at +0x1d8,
-// click-point state at +0x1e0/+0x1e4, list hit-testing, capture, drag metrics,
-// and a virtual EditItem call at vtable byte offset +0x330; unhandled paths call
-// CWnd::PreTranslateMessage. The --u lookup for this decorated name did not
-// resolve. More importantly, include/openmfc/afxmfc.h declares CVSListBox as
-// deriving from CListBox and has no corresponding list-control/click-point
-// members, whereas the retail SDK's afxvslistbox.h declares it over
-// CVSListBoxBase with those members. There is no CVSListBox shadow layout with
-// offset assertions in phase4/src/detail, so leave this unimplemented rather
-// than accessing fields at unverified local offsets.
+// Retail mfc140u RVA 0x1c6f80.
 // Symbol: ?PreTranslateMessage@CVSListBox@@UEAAHPEAUtagMSG@@@Z
 extern "C" int MS_ABI impl__PreTranslateMessage_CVSListBox__UEAAHPEAUtagMSG___Z(CVSListBox* pThis, MSG* pMsg) {
-    (void)pThis;
-    (void)pMsg;
-    return FALSE;
+    CWnd* list = pThis->m_pWndList;
+    if (pMsg->message == WM_LBUTTONDOWN && list && !::SendMessageW(list->m_hWnd, LVM_GETEDITCONTROL, 0, 0) && ::GetFocus() == list->m_hWnd) {
+        pThis->m_ptClick = CPoint(-1, -1);
+        LVHITTESTINFO hit = {}; hit.pt = pMsg->pt; ::ScreenToClient(list->m_hWnd, &hit.pt);
+        int item = int(::SendMessageW(list->m_hWnd, LVM_HITTEST, 0, LPARAM(&hit)));
+        if (item >= 0 && (hit.flags & LVHT_ONITEMLABEL) && (::SendMessageW(list->m_hWnd, LVM_GETITEMSTATE, item, 3) & 3) == 3) {
+            pThis->m_ptClick = CPoint(hit.pt.x, hit.pt.y);
+            ::SetCapture(pThis->m_hWnd); return TRUE;
+        }
+    } else if (pMsg->message == WM_LBUTTONUP && (pThis->m_ptClick.x != -1 || pThis->m_ptClick.y != -1)) {
+        ::ReleaseCapture();
+        LVHITTESTINFO hit = {}; hit.pt = pMsg->pt; ::ScreenToClient(list->m_hWnd, &hit.pt);
+        int item = int(::SendMessageW(list->m_hWnd, LVM_HITTEST, 0, LPARAM(&hit)));
+        BOOL edit = item >= 0 && std::abs(hit.pt.x - pThis->m_ptClick.x) < ::GetSystemMetrics(SM_CXDRAG) && std::abs(hit.pt.y - pThis->m_ptClick.y) < ::GetSystemMetrics(SM_CYDRAG);
+        pThis->m_ptClick = CPoint(-1, -1);
+        if (edit) RetailControlCall<BOOL>(pThis, 102, item);
+        return TRUE;
+    }
+    return impl__PreTranslateMessage_CWnd__UEAAHPEAUtagMSG___Z(pThis, pMsg);
 }
 // Symbol: ?AddItem@CVSListBox@@UEAAHAEBV?$CStringT@_WV?$StrTraitMFC_DLL@_WV?$ChTraitsCRT@_W@ATL@@@@@ATL@@_KH@Z
 extern "C" int MS_ABI impl__AddItem_CVSListBox__UEAAHAEBV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL___KH_Z(

@@ -17,8 +17,8 @@ extern "C" int MS_ABI impl__OnChildNotify_CDragListBox__MEAAHI_K_JPEA_J_Z(
 }
 // Symbol: ?PreSubclassWindow@CDragListBox@@UEAAXXZ
 extern "C" void MS_ABI impl__PreSubclassWindow_CDragListBox__UEAAXXZ(CDragListBox* pThis) {
-    pThis->m_nLast = -1;
-    impl__PreSubclassWindow_CWnd__UEAAXXZ(pThis);
+    // Retail 0x2944e0 tail-calls the native drag-list initializer.
+    ::MakeDragList(pThis->m_hWnd);
 }
 // Symbol: ?BeginDrag@CDragListBox@@UEAAHVCPoint@@@Z
 extern "C" int MS_ABI impl__BeginDrag_CDragListBox__UEAAHVCPoint___Z(CDragListBox* pThis, CPoint pt) {

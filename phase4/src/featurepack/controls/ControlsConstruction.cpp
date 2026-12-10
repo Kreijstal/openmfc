@@ -136,3 +136,9 @@ extern "C" void* OpenMFCControlVisualManager() { return CMFCVisualManager::GetIn
 // afxwin1.inl: CFont adds no state to the null-handle CGdiObject base.
 CFont::CFont() {}
 static_assert(sizeof(CFont) == 0x10 && offsetof(CFont, m_hObject) == 8);
+extern "C" BOOL OpenMFCControlButtonIsEditable(const void* button) {
+    return static_cast<const CMFCToolBarButton*>(button)->CMFCToolBarButton::IsEditable();
+}
+extern "C" void openmfcDestroyTasksHistoryList(void* button) {
+    reinterpret_cast<CStringList*>(static_cast<BYTE*>(button) + 0x130)->CStringList::~CStringList();
+}

@@ -55,7 +55,8 @@ void OpenStdioFile(CStdioFile* pThis, const wchar_t* lpszFileName, unsigned int 
     if (!lpszFileName) return;
     wchar_t szMode[4] = {0};
     int idx = 0;
-    bool bText = (nOpenFlags & CFile::typeText) != 0;
+    // Retail CStdioFile::Open 0x22c4ef defaults to text unless typeBinary is set.
+    bool bText = (nOpenFlags & CFile::typeBinary) == 0;
     unsigned int accessMode = nOpenFlags & 0x0003;
     if (accessMode == CFile::modeRead) szMode[idx++] = L'r';
     else if (accessMode == CFile::modeWrite) szMode[idx++] = L'w';

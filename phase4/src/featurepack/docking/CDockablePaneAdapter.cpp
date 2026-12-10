@@ -98,7 +98,6 @@ public:
         // Retail ctor RVA 0x468a0: m_rectInitial zeroed then
         // ::SetRect(&m_rectInitial, 30, 30, 180, 180); m_dwEnabledAlignmentInitial = 0xf000;
         // m_pWnd = NULL.
-        std::memset(m_tail, 0, sizeof(m_tail));
         m_pWnd = nullptr;
         m_dwEnabledAlignmentInitial = 0xf000;   // CBRS_ALIGN_ANY
         ::SetRect(&m_rectInitial, 30, 30, 180, 180);
@@ -111,7 +110,6 @@ protected:
         return impl__GetThisMessageMap_CDockablePaneAdapter__KAPEBUAFX_MSGMAP__XZ();
     }
 public:
-    unsigned char m_tail[0x4e0 - sizeof(CDockablePane)];
     RECT m_rectInitial;                 // +0x4e0
     DWORD m_dwEnabledAlignmentInitial;  // +0x4f0
     CWnd* m_pWnd;                       // +0x4f8
