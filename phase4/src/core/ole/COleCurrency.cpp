@@ -12,22 +12,19 @@
 extern "C" int MS_ABI impl__ParseCurrency_COleCurrency__QEAAHPEB_WKK_Z(
     void* pThis, const wchar_t* lpszCurrency, unsigned long dwFlags, unsigned long lcid)
 {
-    if (!pThis) return 0;
-    COleCurrency* p = reinterpret_cast<COleCurrency*>(pThis);
-    if (!lpszCurrency) {
-        p->m_cur.int64 = 0;
-        p->m_status = COleCurrency::CY_INVALID;
-        return 0;
+    auto* currency=static_cast<COleCurrency*>(pThis);
+    // Retail RVA 0x26f6d0: normalize through CString, retaining the supplied LCID.
+    CString text(lpszCurrency);
+    HRESULT result=::VarCyFromStr(const_cast<wchar_t*>(text.GetString()),lcid,dwFlags,&currency->m_cur);
+    if(SUCCEEDED(result)) { currency->m_status=COleCurrency::CY_VALID;return TRUE; }
+    if(result==DISP_E_TYPEMISMATCH || result==DISP_E_OVERFLOW) {
+        currency->m_cur.int64=result==DISP_E_OVERFLOW?INT64_MIN:0;
+        currency->m_status=COleCurrency::CY_INVALID;
+        return FALSE;
     }
-    LCID useLcid = lcid ? (LCID)lcid : GetThreadLocale();
-    HRESULT hr = VarCyFromStr(const_cast<wchar_t*>(lpszCurrency), useLcid, dwFlags, &p->m_cur);
-    if (SUCCEEDED(hr)) {
-        p->m_status = COleCurrency::CY_VALID;
-        return 1;
-    }
-    p->m_cur.int64 = 0;
-    p->m_status = COleCurrency::CY_INVALID;
-    return 0;
+    if(result==E_OUTOFMEMORY)AfxThrowMemoryException();
+    AfxThrowOleException(result);
+    return FALSE;
 }
 // Symbol: ??4COleCurrency@@QEAAAEBV0@AEBUtagVARIANT@@@Z
 // COleCurrency::operator=(tagVARIANT const&)

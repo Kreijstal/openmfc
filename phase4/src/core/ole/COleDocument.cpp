@@ -433,13 +433,14 @@ COleDocument::COleDocument()
 }
 COleDocument::~COleDocument() {
     openmfc::ole_dialog_abi::Install(this,g_retailVft_COleDocument);
-    while(!m_docItemList.IsEmpty()) {
-        auto* item=static_cast<CDocItem*>(m_docItemList.RemoveHead());
-        if(item) { item->m_pDocument=nullptr;delete item; }
+    auto pos=m_docItemList.GetHeadPosition();
+    while(pos!=nullptr) {
+        auto* item=static_cast<CDocItem*>(m_docItemList.GetNext(pos));
+        if(item->m_pDocument==this)openmfc::ole_dialog_abi::Call<1,void>(item,1u);
     }
     if(m_lpRootStg)m_lpRootStg->Release();
     if(m_ptd)::CoTaskMemFree(m_ptd);
-    impl__AfxOleUnlockApp();
+    impl__AfxOleUnlockApp(); // retail 0x253f90
 }
 void COleDocument::AddItem(COleClientItem* pItem) {
     if (pItem) AddDocumentItem(this, pItem);
@@ -472,12 +473,12 @@ void COleDocument::EnableCompoundFile(BOOL bEnable) {
     m_bCompoundFile = bEnable;
 }
 BOOL COleDocument::HasBlankItems() const {
-    DocumentState* state = GetDocumentState(const_cast<COleDocument*>(this), false);
-    if (!state) return FALSE;
-    for (COleClientItem* item : ClientItems(state)) {
-        if (item && item->GetItemState() == OLE_EMPTY) return TRUE;
+    void* pos=openmfc::ole_dialog_abi::Call<71,void*>(this);
+    while(pos) {
+        auto* item=openmfc::ole_dialog_abi::Call<72,CDocItem*>(this,&pos);
+        if(openmfc::ole_dialog_abi::Call<22,BOOL>(item))return TRUE;
     }
-    return FALSE;
+    return FALSE; // retail 0x2545b0
 }
 BOOL COleDocument::IsInPlaceActive() const {
     DocumentState* state = GetDocumentState(const_cast<COleDocument*>(this), false);
@@ -761,62 +762,30 @@ extern "C" int MS_ABI impl__ApplyPrintDevice_COleDocument__QEAAHPEBUtagPDW___Z(C
     return bResult;
 }
 
-// COleDocument::CommitItems(BOOL, LPSTORAGE) -- mfc140u 0x254510:
-//     POSITION pos = GetStartPosition();                         // vtable slot 71
-//     COleClientItem* pItem;
-//     while ((pItem = GetNextClientItem(pos)) != NULL) {
-//         if (pItem->[+0x7f] /*BYTE flag*/ && pNewStorage != NULL) {
-//             RELEASE(pItem->[+0x88]);                           // an IUnknown* slot
-//             pNewStorage->AddRef(); pItem->[+0x88] = pNewStorage;
-//         }
-//         pItem->CommitItem(bSuccess);                           // item vtable slot 57
-//     }
-// OpenMFC's COleClientItem declares neither the +0x7f flag nor the +0x88
-// interface (see the offsets table in core/ole/COleClientItem.cpp), so the
-// storage hand-over is not reproduced and pNewStorage is unused; OpenMFC's
-// header does not declare CommitItem at all, so its thunk is called directly.
 // Symbol: ?CommitItems@COleDocument@@QEAAXHPEAUIStorage@@@Z
+// Retail mfc140u RVA 0x254510.
 extern "C" void MS_ABI impl__CommitItems_COleDocument__QEAAXHPEAUIStorage___Z(COleDocument* pThis, int bSuccess, IStorage* pNewStorage) {
-    (void)pNewStorage;
-    if (!pThis) return;
-    POSITION pos = reinterpret_cast<POSITION>(openmfc::ole_dialog_abi::Call<71,COleClientItem*>(pThis));
-    COleClientItem* pItem;
-    while ((pItem = pThis->GetNextClientItem(pos)) != nullptr) {
-        impl__CommitItem_COleClientItem__UEAAXH_Z(pItem, bSuccess);
-    }
+    POSITION pos=reinterpret_cast<POSITION>(openmfc::ole_dialog_abi::Call<71,void*>(pThis));
+    while(auto* item=pThis->GetNextClientItem(pos)) {
+        if(item->m_bNeedCommit && pNewStorage) {
+            if(item->m_lpNewStorage)item->m_lpNewStorage->Release();
+            pNewStorage->AddRef();item->m_lpNewStorage=pNewStorage;
+        }
+        openmfc::ole_dialog_abi::Call<57,void>(item,bSuccess);
+    } // retail 0x254510
 }
 
-// COleDocument::DeleteContents() -- mfc140u 0x2541a0:
-//     POSITION pos = GetStartPosition();                         // vtable slot 71
-//     COleClientItem* pItem;
-//     while ((pItem = GetNextClientItem(pos)) != NULL) {
-//         if (pItem->m_lpObject != NULL)                         // +0x48
-//             pItem->Release(OLECLOSE_NOSAVE);                   // item vtable slot 24
-//         RemoveItem(pItem);                                     // vtable slot 74
-//         pItem->InternalRelease();                              // 0x26cdb0: drops the
-//     }                                                          //  document's reference,
-//                                                                //  which deletes the item
-//     if (IsSearchAndOrganizeHandler())                          // +0x128|+0x12c|+0x130
-//         RELEASE(m_lpRootStg);                                  // +0x1c8
-// Each removal shifts the POSITION indices, so the walk restarts at the head.
 // Symbol: ?DeleteContents@COleDocument@@UEAAXXZ
+// Retail mfc140u RVA 0x2541a0.
 extern "C" void MS_ABI impl__DeleteContents_COleDocument__UEAAXXZ(COleDocument* pThis) {
-    if (!pThis) return;
-    for (;;) {
-        POSITION pos = reinterpret_cast<POSITION>(openmfc::ole_dialog_abi::Call<71,COleClientItem*>(pThis));
-        COleClientItem* pItem = pThis->GetNextClientItem(pos);
-        if (pItem == nullptr) break;
-        if (pItem->m_lpObject != nullptr) {
-            pItem->Release(OLECLOSE_NOSAVE);
-        }
-        impl__RemoveItem_COleDocument__UEAAXPEAVCDocItem___Z(pThis, pItem);
-        if (pItem->m_pDocument == pThis || pItem->ContainerDocRef() == pThis) break;   // still attached: stop rather than spin
-        impl__InternalRelease_CCmdTarget__QEAAKXZ(pItem);
+    POSITION pos=reinterpret_cast<POSITION>(openmfc::ole_dialog_abi::Call<71,void*>(pThis));
+    while(auto* item=pThis->GetNextClientItem(pos)) {
+        if(!item->m_lpObject)continue;
+        openmfc::ole_dialog_abi::Call<24,void>(item,OLECLOSE_NOSAVE);
+        openmfc::ole_dialog_abi::Call<74,void>(pThis,item);
+        impl__InternalRelease_CCmdTarget__QEAAKXZ(item);
     }
-    if (impl__IsSearchAndOrganizeHandler_CDocument__QEBAHXZ(pThis)) {
-        COleDocument* extra = pThis;
-        if (extra) ReleaseAndClear(extra->m_lpRootStg);
-    }
+    if(impl__IsSearchAndOrganizeHandler_CDocument__QEBAHXZ(pThis))ReleaseAndClear(pThis->m_lpRootStg); // 0x254190
 }
 void COleDocument::DeleteContents() {
     impl__DeleteContents_COleDocument__UEAAXXZ(this);
@@ -865,40 +834,19 @@ extern "C" void* MS_ABI impl__GetFirstFrame_COleDocument__QEAAPEAVCFrameWnd__XZ(
     return impl__GetParentFrame_CWnd__QEBAPEAVCFrameWnd__XZ(pView);
 }
 
-// COleDocument::GetInPlaceActiveItem(CWnd*) -- mfc140u 0x26c6b0:
-//     if (!pWnd->IsFrameWnd()) {                                 // CWnd vtable slot 86
-//         CFrameWnd* pFrame = pWnd->GetParentFrame();            // 0x28e200
-//         if (pFrame != NULL) pWnd = pFrame;
-//     }
-//     POSITION pos = GetStartPosition();                         // vtable slot 71
-//     COleClientItem* pItem;
-//     while ((pItem = GetNextClientItem(pos)) != NULL) {
-//         if (pItem->m_pView != NULL &&                          // item +0x98
-//             (pItem->m_nItemState == activeState ||             // item +0x90 in {3,4}
-//              pItem->m_nItemState == activeUIState) &&
-//             (pItem->m_pView == pWnd || pItem->m_pView->GetParentFrame() == pWnd))
-//             return pItem;
-//     }
-//     return NULL;
-// Deviation: OpenMFC's COleClientItem has no m_pView (core/ole/COleClientItem.cpp
-// lists it as a retail-only member), so the "active in THIS frame" test cannot
-// be evaluated; the first in-place-active client item (COleClientItem::
-// IsInPlaceActive, the item-state test above) is returned for any frame.  With
-// several frames each hosting an active item this can name the wrong one.
 // Symbol: ?GetInPlaceActiveItem@COleDocument@@UEAAPEAVCOleClientItem@@PEAVCWnd@@@Z
+// Retail mfc140u RVA 0x26c6b0.
 extern "C" void* MS_ABI impl__GetInPlaceActiveItem_COleDocument__UEAAPEAVCOleClientItem__PEAVCWnd___Z(COleDocument* pThis, CWnd* pWnd) {
-    if (!pThis) return nullptr;
-    if (pWnd != nullptr && !impl__IsFrameWnd_CWnd__UEBAHXZ(pWnd)) {
-        CFrameWnd* pFrame = impl__GetParentFrame_CWnd__QEBAPEAVCFrameWnd__XZ(pWnd);
-        if (pFrame != nullptr) pWnd = pFrame;
+    if(!openmfc::ole_dialog_abi::Call<86,BOOL>(pWnd)) {
+        auto* frame=impl__GetParentFrame_CWnd__QEBAPEAVCFrameWnd__XZ(pWnd);
+        if(frame)pWnd=frame;
     }
-    (void)pWnd;   // no per-item view to compare against (see above)
-    POSITION pos = reinterpret_cast<POSITION>(openmfc::ole_dialog_abi::Call<71,COleClientItem*>(pThis));
-    COleClientItem* pItem;
-    while ((pItem = pThis->GetNextClientItem(pos)) != nullptr) {
-        if (pItem->IsInPlaceActive()) return pItem;
+    POSITION pos=reinterpret_cast<POSITION>(openmfc::ole_dialog_abi::Call<71,void*>(pThis));
+    while(auto* item=pThis->GetNextClientItem(pos)) {
+        auto* view=item->m_retailTail.m_pView;
+        if(view && static_cast<UINT>(item->m_retailTail.m_nItemState-3)<=1 && (view==pWnd || impl__GetParentFrame_CWnd__QEBAPEAVCFrameWnd__XZ(view)==pWnd))return item;
     }
-    return nullptr;
+    return nullptr; // retail 0x26c6b0
 }
 
 // COleDocument::GetMoniker(OLEGETMONIKER) -- mfc140u 0x2549d0:
@@ -968,19 +916,11 @@ extern "C" void MS_ABI impl__LoadFromStorage_COleDocument__MEAAXXZ(COleDocument*
     sf_Close(&file);
 }
 
-// COleDocument::OnCloseDocument() -- mfc140u 0x254f30:
-//     if (IsSearchAndOrganizeHandler() && !m_bFinalRelease)      // +0x128.. / +0x94
-//         return;
-//     BOOL bAutoDelete = m_bAutoDelete; m_bAutoDelete = FALSE;   // +0x120
-//     CDocument::OnCloseDocument();                              // 0x21c480
-//     RELEASE(m_lpRootStg);                                      // +0x1c8
-//     if (bAutoDelete) delete this;                              // vtable slot 1
-// CDocument::m_bFinalRelease (set by CDocument::OnFinalRelease, mfc140u
-// 0x21acb0) is not modeled in OpenMFC, so it reads as FALSE here.
 // Symbol: ?OnCloseDocument@COleDocument@@UEAAXXZ
+// Retail mfc140u RVA 0x254f30.
 extern "C" void MS_ABI impl__OnCloseDocument_COleDocument__UEAAXXZ(COleDocument* pThis) {
     if (!pThis) return;
-    if (impl__IsSearchAndOrganizeHandler_CDocument__QEBAHXZ(pThis)) return;
+    if (impl__IsSearchAndOrganizeHandler_CDocument__QEBAHXZ(pThis) && !pThis->m_bFinalRelease) return;
     int bAutoDelete = pThis->m_bAutoDelete;
     pThis->m_bAutoDelete = FALSE;
     pThis->CDocument::OnCloseDocument();
@@ -989,25 +929,8 @@ extern "C" void MS_ABI impl__OnCloseDocument_COleDocument__UEAAXXZ(COleDocument*
     if (bAutoDelete) delete pThis;
 }
 
-// COleDocument::OnCmdMsg(UINT, int, void*, AFX_CMDHANDLERINFO*) -- mfc140u 0x26c540:
-//     if (nCode == CN_COMMAND /*0*/) {
-//         if (nID == ID_OLE_VERB_POPUP) nID = ID_OLE_VERB_FIRST;
-//         if (nID - ID_OLE_VERB_FIRST <= 0xF) {                  // ID_OLE_VERB_FIRST..LAST
-//             CView* pView = AfxGetThreadState()->m_pRoutingView;        // +0x1a8
-//             COleClientItem* pItem = GetPrimarySelectedItem(pView);     // vtable slot 76
-//             if (pItem != NULL) {
-//                 if (pHandlerInfo != NULL) { pHandlerInfo->pTarget = this; return TRUE; }
-//                 CWaitCursor wait;                              // AfxGetApp()->BeginWaitCursor()
-//                 pItem->DoVerb(nID - ID_OLE_VERB_FIRST, pView, NULL);   // item vtable slot 25
-//                 return TRUE;                                   // ~CWaitCursor -> EndWaitCursor
-//             }
-//         }
-//     }
-//     return CDocument::OnCmdMsg(nID, nCode, pExtra, pHandlerInfo);      // 0x21c840
-// Deviations as in OnEditChangeIcon (routing view via GetRoutingView_,
-// GetPrimarySelectedItem non-virtual here).  pTarget is the first member of
-// retail's AFX_CMDHANDLERINFO, which OpenMFC only forward-declares.
 // Symbol: ?OnCmdMsg@COleDocument@@UEAAHIHPEAXPEAUAFX_CMDHANDLERINFO@@@Z
+// Retail mfc140u RVA 0x26c540.
 extern "C" int MS_ABI impl__OnCmdMsg_COleDocument__UEAAHIHPEAXPEAUAFX_CMDHANDLERINFO___Z(COleDocument* pThis, unsigned int nID, int nCode, void* pExtra, AFX_CMDHANDLERINFO* pHandlerInfo) {
     if (!pThis) return FALSE;
     if (nCode == 0 /*CN_COMMAND*/) {
@@ -1022,8 +945,7 @@ extern "C" int MS_ABI impl__OnCmdMsg_COleDocument__UEAAHIHPEAXPEAUAFX_CMDHANDLER
                 }
                 CCmdTarget* pApp = impl__AfxGetApp__YAPEAVCWinApp__XZ();   // AfxGetModuleState()->m_pCurrentWinApp in retail
                 impl__BeginWaitCursor_CCmdTarget__QEAAXXZ(pApp);
-                impl__DoVerb_COleClientItem__UEAAHJPEAVCView__PEAUtagMSG___Z(
-                    pItem, static_cast<long>(nID - kID_OLE_VERB_FIRST), pView, nullptr);
+                openmfc::ole_dialog_abi::Call<25,BOOL>(pItem,static_cast<long>(nID-kID_OLE_VERB_FIRST),pView,static_cast<MSG*>(nullptr));
                 impl__EndWaitCursor_CCmdTarget__QEAAXXZ(pApp);
                 return TRUE;
             }
@@ -1051,28 +973,11 @@ extern "C" void MS_ABI impl__OnFileSendMail_COleDocument__IEAAXXZ(COleDocument* 
     pThis->m_bRemember = TRUE;
 }
 
-// COleDocument::OnIdle() -- mfc140u 0x2548a0:
-//     if (IsSearchAndOrganizeHandler()) return;                  // +0x128|+0x12c|+0x130
-//     CDocument::OnIdle();                                       // 0x21c620 (unnamed)
-//     BOOL bVisible = FALSE;
-//     POSITION pos = GetFirstViewPosition();                     // vtable slot 28
-//     while (pos != NULL) {
-//         CView* pView = GetNextView(pos);                       // vtable slot 29
-//         ENSURE(pView);                                         // 0x227720 on NULL
-//         CFrameWnd* pFrame = pView->GetParentFrame();           // 0x28e200
-//         ENSURE(pFrame);
-//         if (pFrame->GetStyle() & WS_VISIBLE) { bVisible = TRUE; break; }   // 0x2a9690, bit 28
-//     }
-//     if (bVisible != m_bLastVisible) {                          // +0x1bc
-//         OnShowViews(bVisible);                                 // vtable slot 77
-//         m_bLastVisible = bVisible;
-//     }
-// OnShowViews is not virtual in OpenMFC's header, so this file's definition
-// is called.
 // Symbol: ?OnIdle@COleDocument@@UEAAXXZ
+// Retail mfc140u RVA 0x2548a0.
 extern "C" void MS_ABI impl__OnIdle_COleDocument__UEAAXXZ(COleDocument* pThis) {
     if (!pThis) return;
-    if (impl__IsSearchAndOrganizeHandler_CDocument__QEBAHXZ(pThis)) return;
+    if (impl__IsSearchAndOrganizeHandler_CDocument__QEBAHXZ(pThis) && !pThis->m_bFinalRelease) return;
     impl__OnIdle_CDocument__UEAAXXZ(pThis);
     BOOL bVisible = FALSE;
     void* pos = openmfc::ole_dialog_abi::Call<28,void*>(pThis);
@@ -1284,52 +1189,8 @@ extern "C" int MS_ABI impl__OnOpenDocument_COleDocument__UEAAHPEB_W_Z(COleDocume
     return TRUE;
 }
 
-// COleDocument::OnSaveDocument(LPCTSTR) -- mfc140u 0x254d20 (mfc140 0x253df0):
-//     if (!m_bCompoundFile && m_lpRootStg == NULL)
-//         return CDocument::OnSaveDocument(lpszPathName);        // 0x21c2c0 (unnamed)
-//     LPSTORAGE lpOrigStg = NULL;
-//     if (lpszPathName != NULL)
-//         m_bSameAsLoad = AfxComparePath(m_strPathName, lpszPathName);   // +0x1d0; 0x228d60
-//     BOOL bResult = FALSE;
-//     TRY {
-//         if (lpszPathName != NULL && !m_bSameAsLoad) {
-//             lpOrigStg = m_lpRootStg; m_lpRootStg = NULL;
-//             LPSTORAGE lpStorage;
-//             HRESULT sc = ::StgCreateDocfile(lpszPathName,
-//                 STGM_READWRITE|STGM_TRANSACTED|STGM_SHARE_EXCLUSIVE|STGM_CREATE /*0x11022*/, 0, &lpStorage);
-//             if (sc != S_OK) AfxThrowOleException(sc);
-//             m_lpRootStg = lpStorage;
-//         }
-//         SaveToStorage(NULL);                                   // vtable slot 81
-//         if (lpszPathName != NULL) {
-//             CommitItems(m_bRemember && !m_bSameAsLoad, NULL);  // 0x254510
-//             if (m_bRemember) {                                 // +0x1d4
-//                 SetModifiedFlag(FALSE);                        // slot 27
-//                 m_strPathName = lpszPathName;                  // +0x48
-//                 m_strStorageName = lpszPathName;               // +0x1d8
-//             }
-//             if (!m_bSameAsLoad) {
-//                 if (m_bRemember) lpOrigStg->Release();         // no NULL check in retail
-//                 else { m_lpRootStg->Release(); m_lpRootStg = lpOrigStg; }
-//             }
-//         }
-//         bResult = TRUE;
-//     } CATCH_ALL(e) {                                           // funclet mfc140u 0x2c3022
-//         if (lpOrigStg != NULL) { RELEASE(m_lpRootStg); m_lpRootStg = lpOrigStg; }
-//         if (lpszPathName == NULL) THROW_LAST();
-//         ReportSaveLoadException(lpszPathName, e, TRUE, AFX_IDP_FAILED_TO_SAVE_DOC);
-//         DELETE_EXCEPTION(e);
-//     }
-//     m_bSameAsLoad = TRUE; m_bRemember = TRUE;
-//     return bResult;
-// The CATCH_ALL branch (restoring the original storage) is not reproduced
-// (see the exceptions note in the section banner).  The trailing
-// m_bSameAsLoad/m_bRemember reset is a scope guard that only runs on the
-// normal path: verified 2026-09-19 that gcc destructors do NOT run while one
-// of this DLL's _CxxThrowException-raised exceptions unwinds through a gcc
-// frame, so after a throw both flags keep the values retail would also have
-// reset.  AfxComparePath is evaluated by the local SamePath (see its comment).
 // Symbol: ?OnSaveDocument@COleDocument@@UEAAHPEB_W@Z
+// Retail mfc140u RVA 0x254d20.
 extern "C" int MS_ABI impl__OnSaveDocument_COleDocument__UEAAHPEB_W_Z(COleDocument* pThis, const wchar_t* lpszPathName) {
     if (!pThis) return FALSE;
     COleDocument* extra = pThis;
@@ -1354,7 +1215,7 @@ extern "C" int MS_ABI impl__OnSaveDocument_COleDocument__UEAAHPEB_W_Z(COleDocume
         if (sc != S_OK) impl__AfxThrowOleException__YAXJ_Z(sc);
         extra->m_lpRootStg = lpStorage;
     }
-    impl__SaveToStorage_COleDocument__MEAAXPEAVCObject___Z(pThis, nullptr);
+    openmfc::ole_dialog_abi::Call<81,void>(pThis,static_cast<CObject*>(nullptr));
     if (lpszPathName != nullptr) {
         impl__CommitItems_COleDocument__QEAAXHPEAUIStorage___Z(
             pThis, (pThis->m_bRemember && !extra->m_bSameAsLoad) ? TRUE : FALSE, nullptr);
@@ -1394,26 +1255,8 @@ extern "C" void MS_ABI impl__PreCloseFrame_COleDocument__UEAAXPEAVCFrameWnd___Z(
     }
 }
 
-// COleDocument::SaveModified() -- mfc140u 0x254700 (mfc140 0x2537d0):
-//     if (::InSendMessage()) {
-//         POSITION pos = GetStartPosition();                     // vtable slot 71
-//         COleClientItem* pItem;
-//         while ((pItem = GetNextClientItem(pos)) != NULL) {     // 0x254120
-//             HRESULT sc = pItem->m_lpObject->IsUpToDate();      // +0x48, IOleObject slot 14
-//             if (sc != OLE_E_NOTRUNNING /*0x80040005*/ && FAILED(sc)) {
-//                 CString name = m_strPathName;                  // +0x48
-//                 if (name.IsEmpty()) name.LoadString(AFX_IDS_UNTITLED);
-//                 CString prompt;
-//                 AfxFormatStrings(prompt, AFX_IDP_ASK_TO_DISCARD, &name, 1);  // 0x1cdc90 (AfxFormatString1)
-//                 return AfxMessageBox(prompt, MB_OKCANCEL|MB_DEFBUTTON2 /*0x101*/,
-//                                      AFX_IDP_ASK_TO_DISCARD) == IDOK;         // 0x1cec10
-//             }
-//         }
-//     }
-//     UpdateModifiedFlag();                                      // vtable slot 75
-//     return CDocument::SaveModified();                          // 0x21b5b0 (unnamed)
-// Retail dereferences m_lpObject unconditionally; a blank item is skipped here.
 // Symbol: ?SaveModified@COleDocument@@UEAAHXZ
+// Retail mfc140u RVA 0x254700.
 extern "C" int MS_ABI impl__SaveModified_COleDocument__UEAAHXZ(COleDocument* pThis) {
     if (!pThis) return TRUE;
     if (::InSendMessage()) {
@@ -1434,7 +1277,7 @@ extern "C" int MS_ABI impl__SaveModified_COleDocument__UEAAHXZ(COleDocument* pTh
             }
         }
     }
-    impl__UpdateModifiedFlag_COleDocument__UEAAXXZ(pThis);
+    openmfc::ole_dialog_abi::Call<75,void>(pThis);
     return pThis->CDocument::SaveModified();
 }
 

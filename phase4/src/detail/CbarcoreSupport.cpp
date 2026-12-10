@@ -133,9 +133,9 @@ std::mutex g_tabbedPaneMutex;
 std::unordered_map<void*, TabbedPaneState> g_tabbedPanes;
 std::unordered_map<void*, HDC> g_windowlessDCs;
 void AddTaskDialogButton(CTaskDialog::CTaskDialogButtonArray& array, int id, const wchar_t* label, int enabled, int elevation) {
-    auto index = FindTaskDialogButtonIndex(array, id);
-    CTaskDialog::_CTaskDialogButton value(id, CString(label), BYTE((enabled ? 1 : 0) | (elevation ? 2 : 0)));
-    if (index < 0) array.Add(value); else array[index] = value;
+    // Retail 0x141b70 / 0x141eb0 appends duplicate IDs too.
+    if(id<=0 || !label || !*label)AfxThrowInvalidArgException();
+    array.Add(CTaskDialog::_CTaskDialogButton(id,CString(label),BYTE((enabled?1:0)|(elevation?2:0))));
 }
 TASKDIALOG_BUTTON* FirstTaskDialogButton(const CTaskDialog::CTaskDialogButtonArray& array) {
     auto* out = new TASKDIALOG_BUTTON[array.GetSize()];
@@ -179,11 +179,12 @@ int CommonButtonFlagByIndex(int commonButtons, int index) {
     return 0;
 }
 void FillTaskDialogConfig(CTaskDialog* dialog, TASKDIALOGCONFIG& config) {
-    memset(&config, 0, sizeof(config));
     config.cbSize = sizeof(TASKDIALOGCONFIG);
     if (!dialog) return;
 
     config.dwFlags = dialog->m_nFlags;
+    if(dialog->m_aButtons.IsEmpty())config.dwFlags&=~(TDF_USE_COMMAND_LINKS|TDF_USE_COMMAND_LINKS_NO_ICON);
+    if(dialog->m_strFooter.IsEmpty() && dialog->m_footerIcon.hIcon)dialog->m_strFooter=L" ";
 
     config.pfCallback = ::OpenMfcTaskDialogCallback;
     config.lpCallbackData = reinterpret_cast<LONG_PTR>(dialog);
@@ -193,22 +194,27 @@ void FillTaskDialogConfig(CTaskDialog* dialog, TASKDIALOGCONFIG& config) {
     config.pszContent = dialog->m_strContent;
     config.hMainIcon = dialog->m_mainIcon.hIcon;
     config.hFooterIcon = dialog->m_footerIcon.hIcon;
-    config.pszFooter = dialog->m_strFooter.IsEmpty() ? nullptr : (const wchar_t*)dialog->m_strFooter;
+    config.pszFooter = (const wchar_t*)dialog->m_strFooter;
     config.pszVerificationText =
         dialog->m_strVerification.IsEmpty() ? nullptr : (const wchar_t*)dialog->m_strVerification;
     config.pszExpandedInformation =
-        dialog->m_strInformation.IsEmpty() ? nullptr : (const wchar_t*)dialog->m_strInformation;
+        (const wchar_t*)dialog->m_strInformation;
     config.pszExpandedControlText =
-        dialog->m_strExpand.IsEmpty() ? nullptr : (const wchar_t*)dialog->m_strExpand;
+        (const wchar_t*)dialog->m_strExpand;
     config.pszCollapsedControlText =
-        dialog->m_strCollapse.IsEmpty() ? nullptr : (const wchar_t*)dialog->m_strCollapse;
-    if (dialog->m_nWidth > 0) config.cxWidth = dialog->m_nWidth;
+        (const wchar_t*)dialog->m_strCollapse;
+    config.cxWidth=dialog->m_nWidth;
+    if(dialog->m_strVerification.IsEmpty())config.dwFlags&=~TDF_VERIFICATION_FLAG_CHECKED;
 
-    config.pButtons = FirstTaskDialogButton(dialog->m_aButtons);
-    config.cButtons = static_cast<UINT>(dialog->m_aButtons.GetSize());
+    if(!dialog->m_aButtons.IsEmpty()) {
+        config.pButtons=FirstTaskDialogButton(dialog->m_aButtons);
+        config.cButtons=static_cast<UINT>(dialog->m_aButtons.GetSize());
+    }
     config.nDefaultButton = dialog->m_nDefaultCommandControl;
-    config.pRadioButtons = FirstTaskDialogButton(dialog->m_aRadioButtons);
-    config.cRadioButtons = static_cast<UINT>(dialog->m_aRadioButtons.GetSize());
+    if(!dialog->m_aRadioButtons.IsEmpty()) {
+        config.pRadioButtons=FirstTaskDialogButton(dialog->m_aRadioButtons);
+        config.cRadioButtons=static_cast<UINT>(dialog->m_aRadioButtons.GetSize());
+    }
     config.nDefaultRadioButton = dialog->m_nDefaultRadioButton;
 
 }

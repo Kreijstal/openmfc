@@ -49,8 +49,8 @@ extern "C" int   MS_ABI impl__IsFieldNull_CRecordset__QEAAHPEAX_Z(void* pThis, v
 extern "C" int   MS_ABI impl__IsFieldNullable_CRecordset__QEAAHPEAX_Z(void* pThis, void* pv);
 extern "C" void  MS_ABI impl__SetFieldNull_CRecordset__QEAAXPEAXH_Z(void* pThis, void* pv, int bNull);
 extern "C" int   MS_ABI impl__ParseCurrency_COleCurrency__QEAAHPEB_WKK_Z(void* pThis, const wchar_t* lpsz, unsigned long dwFlags, unsigned long lcid);
-extern "C" void  MS_ABI impl__Format_COleCurrency__QEBA_AV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL__KK_Z(
-    void* pRet, const void* pThis, unsigned long dwFormat, unsigned long lcid);
+extern "C" void* MS_ABI impl__Format_COleCurrency__QEBA_AV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL__KK_Z(
+    const void* pThis, void* pRet, unsigned long dwFormat, unsigned long lcid);
 extern "C" void* MS_ABI impl__GetControlContainer_CWnd__QEAAPEAVCOleControlContainer__XZ(void* pThis);
 extern "C" void* MS_ABI impl__FindItem_COleControlContainer__UEBAPEAVCOleControlSite__I_Z(const void* pThis, unsigned int nID);
 extern "C" void  MS_ABI impl__GetProperty_COleControlSite__UEBAXJGPEAX_Z(void* pThis, long dispid, unsigned short vtProp, void* pvProp);
@@ -1157,7 +1157,7 @@ extern "C" void MS_ABI impl__DDX_Text__YAXPEAVCDataExchange__HAEAVCOleCurrency__
     } else {
         CStrSlot str;
         impl__Format_COleCurrency__QEBA_AV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL__KK_Z(
-            &str, pValue, 0, LANG_USER_DEFAULT_);
+            pValue, &str, 0, LANG_USER_DEFAULT_);
         impl__AfxSetWindowText__YAXPEAUHWND____PEB_W_Z(hWndCtrl, str.c_str());
     }
 }

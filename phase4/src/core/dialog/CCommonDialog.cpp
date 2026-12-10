@@ -54,6 +54,8 @@ extern "C" CWnd* MS_ABI impl__FromHandlePermanent_CWnd__SAPEAV1_PEAUHWND_____Z(H
 extern "C" BOOL MS_ABI impl__SubclassWindow_CWnd__QEAAHPEAUHWND_____Z(CWnd*,HWND);
 extern "C" INT_PTR CALLBACK impl__AfxDlgProc__YA_JPEAUHWND____I_K_J_Z(HWND,UINT,WPARAM,LPARAM);
 
+UINT openmfcCommDlgSetRGBMessage=0;
+
 // Internal common-dialog hook, retail 0x207940. The creation hook owns the
 // pending CWnd; bind it before WM_INITDIALOG reaches the virtual override.
 extern "C" UINT_PTR CALLBACK impl__AfxCommDlgProc__YA_KPEAUHWND____I_K_J_Z(
@@ -67,19 +69,36 @@ extern "C" UINT_PTR CALLBACK impl__AfxCommDlgProc__YA_KPEAUHWND____I_K_J_Z(
         impl__SubclassWindow_CWnd__QEAAHPEAUHWND_____Z(window,hwnd);
         thread->m_pWndInit=nullptr;
     }
-    static UINT help=0,colorOK=0;
+    static UINT help=0,colorOK=0,listChange=0,shareViolation=0,fileOK=0;
     if (message==WM_INITDIALOG) {
-        RegisterWindowMessageW(LBSELCHSTRINGW);
-        RegisterWindowMessageW(SHAREVISTRINGW);
-        RegisterWindowMessageW(FILEOKSTRINGW);
+        listChange=RegisterWindowMessageW(LBSELCHSTRINGW);
+        shareViolation=RegisterWindowMessageW(SHAREVISTRINGW);
+        fileOK=RegisterWindowMessageW(FILEOKSTRINGW);
         colorOK=RegisterWindowMessageW(COLOROKSTRINGW);
         help=RegisterWindowMessageW(HELPMSGSTRINGW);
-        RegisterWindowMessageW(SETRGBSTRINGW);
-        return window ? openmfc::ole_dialog_abi::Call<96,BOOL>(window) : TRUE;
+        openmfcCommDlgSetRGBMessage=RegisterWindowMessageW(SETRGBSTRINGW);
+        return impl__AfxDlgProc__YA_JPEAUHWND____I_K_J_Z(hwnd,message,w,l);
     }
     if (message==help || (message==WM_COMMAND && LOWORD(w)==0x40e)) {
         ::SendMessageW(hwnd,WM_COMMAND,0xe146,0);
         return TRUE;
+    }
+    if(message>=0xc000 && window) {
+        if(window->IsKindOf(CFileDialog::GetThisClass())) {
+            auto* ofn=*reinterpret_cast<OPENFILENAMEW**>(reinterpret_cast<BYTE*>(window)+0x130);
+            if(ofn && reinterpret_cast<UINT_PTR>(ofn)>0xffff && (ofn->Flags&OFN_EXPLORER))return 0;
+        }
+        if(message==shareViolation)return openmfc::ole_dialog_abi::Call<102,UINT>(window,reinterpret_cast<const wchar_t*>(l));
+        if(message==fileOK) {
+            auto** current=reinterpret_cast<void**>(reinterpret_cast<BYTE*>(window)+0x570);
+            *current=reinterpret_cast<void*>(l);
+            int result=openmfc::ole_dialog_abi::Call<103,BOOL>(window);
+            *current=nullptr;return result;
+        }
+        if(message==listChange) {
+            openmfc::ole_dialog_abi::Call<104,void>(window,static_cast<UINT>(w),static_cast<UINT>(LOWORD(l)),static_cast<UINT>(HIWORD(l)));
+            return 0;
+        }
     }
     if (message==colorOK && window)
         return openmfc::ole_dialog_abi::Call<101,BOOL>(window);

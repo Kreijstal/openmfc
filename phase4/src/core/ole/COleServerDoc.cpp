@@ -851,24 +851,34 @@ void COleServerDoc::NotifyChanged() {
 void COleServerDoc::NotifyClosed() {
     if (m_dwRegister || m_lpMoniker) Revoke();
 }
+extern "C" int MS_ABI impl__Register_COleLinkingDoc__QEAAHPEAVCOleObjectFactory__PEB_W_Z(COleLinkingDoc*,COleObjectFactory*,const wchar_t*);
+extern "C" void* MS_ABI impl__GetMoniker_COleServerItem__QEAAPEAUIMoniker__W4tagOLEGETMONIKER___Z(COleServerItem*,int);
+extern "C" void MS_ABI impl__NotifyClient_COleServerItem__QEAAXW4OLE_NOTIFICATION___K_Z(COleServerItem*,unsigned int,ULONG_PTR);
+extern "C" int MS_ABI impl__OnSaveDocument_COleLinkingDoc__UEAAHPEB_W_Z(COleLinkingDoc*,const wchar_t*);
+extern "C" void MS_ABI impl__AfxFormatString1__YAXAEAV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL__IPEB_W_Z(CString*,UINT,const wchar_t*);
+extern "C" int MS_ABI impl__AfxMessageBox__YAHPEB_WII_Z(const wchar_t*,UINT,UINT);
+extern "C" void MS_ABI impl__AfxFormatString2__YAXAEAV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL__IPEB_W1_Z(CString*,UINT,const wchar_t*,const wchar_t*);
 void COleServerDoc::NotifyRename(const wchar_t* lpszNewName) {
-    const wchar_t* newName = lpszNewName ? lpszNewName : L"";
-    openmfc::ole_dialog_abi::Call<23,void>(this,newName);
-    if (*newName) {
-        openmfc::ole_dialog_abi::Call<24,void>(this,newName, FALSE);
-        openmfc::ole_dialog_abi::Call<84,BOOL>(this,newName, FALSE);
-    }
+    if(!m_pFactory)return;
+    Revoke();impl__Register_COleLinkingDoc__QEAAHPEAVCOleObjectFactory__PEB_W_Z(this,m_pFactory,lpszNewName);
+    void* pos=openmfc::ole_dialog_abi::Call<71,void*>(this);
+    while(pos) {
+        auto* item=openmfc::ole_dialog_abi::Call<72,CDocItem*>(this,&pos);
+        if(!item->IsKindOf(COleServerItem::GetThisClass()))continue;
+        auto* server=static_cast<COleServerItem*>(item);
+        auto* moniker=static_cast<IMoniker*>(impl__GetMoniker_COleServerItem__QEAAPEAUIMoniker__W4tagOLEGETMONIKER___Z(server,1));
+        impl__NotifyClient_COleServerItem__QEAAXW4OLE_NOTIFICATION___K_Z(server,3,reinterpret_cast<ULONG_PTR>(moniker));
+        if(moniker)moniker->Release();
+    } // retail 0x265af0
 }
 void COleServerDoc::NotifySaved() {
     openmfc::ole_dialog_abi::Call<27,void>(this,FALSE);
 }
 void COleServerDoc::SaveEmbedding() {
-    const wchar_t* path = CDocument::GetPathName();
-    if (path && *path) {
-        openmfc::ole_dialog_abi::Call<34,BOOL>(this,path);
-    } else {
-        openmfc::ole_dialog_abi::Call<27,void>(this,FALSE);
-    }
+    if(m_retailTail.m_clientSite && !::InSendMessage()) {
+        HRESULT result=m_retailTail.m_clientSite->SaveObject();
+        if(result!=S_OK)AfxThrowOleException(result);
+    } // retail 0x2662a0
 }
 COleServerItem* COleServerDoc::GetEmbeddedItem() {
     // Retail RVA 0x265a40: lazy virtual creation, cached with an external ref.
@@ -895,12 +905,18 @@ COleServerItem* COleServerDoc::GetLinkedServerItem(const wchar_t* lpszItemName) 
     return state->items().size() == 1 ? state->items().front() : nullptr;
 }
 BOOL COleServerDoc::OnSetHostNames(const wchar_t* lpszHost, const wchar_t* lpszHostObj) {
-    ServerDocState* state = GetServerDocState(this, true);
-    if (state) {
-        state->hostName = lpszHost ? lpszHost : L"";
-        state->hostObjectName() = lpszHostObj ? lpszHostObj : L"";
+    (void)lpszHost;
+    if(m_retailTail.m_clientSite) {
+        if(lpszHostObj)m_retailTail.m_strHostObj=lpszHostObj;
+        else m_retailTail.m_strHostObj.LoadString(0xf003);
+        CString type;
+        if(openmfc::ole_dialog_abi::Call<102,BOOL>(this,&type)) {
+            CString title;
+            impl__AfxFormatString2__YAXAEAV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL__IPEB_W1_Z(&title,0xe003,type,m_retailTail.m_strHostObj);
+            openmfc::ole_dialog_abi::Call<23,void>(this,static_cast<const wchar_t*>(title));
+        }
     }
-    return TRUE;
+    return TRUE; // retail 0x266120
 }
 //=============================================================================
 // COleServerDoc — wave 3
@@ -995,48 +1011,18 @@ extern "C" int MS_ABI impl__SaveModifiedPrompt_COleServerDoc__IEAAHXZ(COleServer
 extern "C" int MS_ABI impl__SaveModified_COleServerDoc__MEAAHXZ(COleServerDoc* pThis);
 extern "C" int MS_ABI impl__OnUpdateDocument_COleServerDoc__UEAAHXZ(COleServerDoc* pThis);
 
-// COleServerDoc::OnClose(OLECLOSE) — retail 0x264c60:
-//     if (flag@0x244 != 0) return;   // the same flag CanCloseFrame above sets
-//     CFrameWnd* pFrame = GetFirstFrame();                       // 0x253a50
-//     if (pFrame != NULL && ::IsWindowVisible(pFrame->m_hWnd@0x40))
-//         dwCloseOption = 0;                                     // OLECLOSE_SAVEIFDIRTY
-//     if (IsModified()) {                                        // slot 26
-//         if (dwCloseOption == OLECLOSE_SAVEIFDIRTY)
-//             SaveEmbedding();                                   // 0x265050
-//         else if (dwCloseOption == OLECLOSE_PROMPTSAVE &&
-//                  !SaveModifiedPrompt())                        // 0x264d40
-//             AfxThrowOleException(OLE_E_PROMPTSAVECANCELLED);   // 0x25e200, 0x8004000c
-//     }
-//     if (m_pInPlaceFrame@0x250 != NULL) openmfc::ole_dialog_abi::Call<92,void>(this);         // slot 92
-//     BOOL bAutoDelete = m_bAutoDelete@0x120; m_bAutoDelete = FALSE;
-//     OnCloseDocument();                                         // slot 35
-//     m_bAutoDelete = bAutoDelete;
-// The 0x120 = m_bAutoDelete identification is not a guess: COleServerDoc::
-// OnCloseDocument (0x265420) reads that same slot at 0x2654d5 and uses it to
-// decide whether to invoke the scalar-deleting destructor (vtable slot 1) on
-// the document at 0x265517.  The save/clear/restore around OnCloseDocument is
-// therefore load-bearing here too -- OpenMFC's CDocument::OnCloseDocument
-// (core/doc/CDocument.cpp:83) also ends in `if (m_bAutoDelete) delete pThis;`,
-// so removing the guard would free the document under the caller.
-// Transcribed except for the m_bInPlaceCloseDeactivate guard and the in-place
-// deactivation, neither of which OpenMFC models (see the offsets note above).
-// The GetFirstFrame/IsWindowVisible override is kept as written; the
-// COleDocument::GetFirstFrame thunk it goes through currently returns NULL,
-// so the override does not fire yet and will start working on its own once
-// that thunk is implemented.
 // Symbol: ?OnClose@COleServerDoc@@MEAAXW4tagOLECLOSE@@@Z
+// Retail mfc140u RVA 0x265eb0.
 extern "C" void MS_ABI impl__OnClose_COleServerDoc__MEAAXW4tagOLECLOSE___Z(
     COleServerDoc* document, unsigned long closeOption)
 {
-    if (!document) return;
-    // TODO(clean-room): retail returns early here when the unmodeled flag at
-    // retail offset 0x244 is set (the one CanCloseFrame above sets/clears).
+    if(document->m_retailTail.m_bClosing)return; // retail 0x265ec4
     CWnd* pFrame = reinterpret_cast<CWnd*>(
         impl__GetFirstFrame_COleDocument__QEAAPEAVCFrameWnd__XZ(document));
     if (pFrame != nullptr && ::IsWindowVisible(pFrame->m_hWnd))
         closeOption = OLECLOSE_SAVEIFDIRTY;
 
-    if (document->IsModified()) {
+    if (openmfc::ole_dialog_abi::Call<26,BOOL>(document)) {
         if (closeOption == OLECLOSE_SAVEIFDIRTY) {
             document->SaveEmbedding();
         } else if (closeOption == OLECLOSE_PROMPTSAVE) {
@@ -1047,7 +1033,7 @@ extern "C" void MS_ABI impl__OnClose_COleServerDoc__MEAAXW4tagOLECLOSE___Z(
     if (document->m_retailTail.m_pInPlaceFrame) openmfc::ole_dialog_abi::Call<92,void>(document);
     const BOOL autoDelete = std::exchange(document->m_bAutoDelete, FALSE);
     try {
-        document->OnCloseDocument();
+        openmfc::ole_dialog_abi::Call<35,void>(document);
     } catch (...) {
         document->m_bAutoDelete = autoDelete;
         throw;
@@ -1059,73 +1045,29 @@ void COleServerDoc::OnClose(OLECLOSE closeOption) {
     impl__OnClose_COleServerDoc__MEAAXW4tagOLECLOSE___Z(this, closeOption);
 }
 
-// COleServerDoc::OnCloseDocument() — retail RVA 0x266670 (mfc140u; the same
-// body is at 0x265420 in mfc140), transcribed from the mfc140u disassembly:
-//     if ((m_bPreviewHandlerMode@0x12c || m_bSearchMode@0x130 ||
-//          m_bGetThumbnailMode@0x128) && !m_bFinalRelease@0x94)
-//         return;                        // the three-flag test is exactly
-//                                        // IsSearchAndOrganizeHandler (0x21cdf0)
-//     if (m_pInPlaceFrame@0x250 != NULL) {
-//         if (GetFirstViewPosition() != NULL)   // vtable byte 0xe0 (slot 28),
-//             return;                           // ?GetFirstViewPosition@CDocument@@
-//         m_pInPlaceFrame = NULL;               // stores the NULL it just got back
-//     }
-//     InternalAddRef();                         // `lock incl 0x8(%rdi)`
-//     UpdateVisibleLock(FALSE, FALSE);          // call 0x25e3a0 (COleLinkingDoc)
-//     if (m_lpClientSite@0x230 != NULL && m_bCntrVisible@0x240) {
-//         m_lpClientSite->OnShowWindow(FALSE);  // IOleClientSite byte 0x38
-//         m_bCntrVisible = FALSE;
-//     }
-//     NotifyAllItems(OLE_CLOSED /*2*/, 0);      // call 0x265ba0
-//     BOOL bAutoDelete = m_bAutoDelete@0x120; m_bAutoDelete = FALSE;
-//     COleLinkingDoc::OnCloseDocument();        // call 0x25e2e0
-//     RELEASE(m_lpClientSite);                  // call 0x26ccc4: Release + NULL
-//     ::CoDisconnectObject(GetInterface(&IID_IUnknown), 0);
-//                                  // GetInterface = call 0x26ce40; the import is
-//                                  // slot 0x1802c7880 (mfc140u) = ole32!CoDisconnectObject
-//     InterlockedDecrement(&m_dwRef);           // `lock decl 0x8(%rdi)`, NOT
-//                                               // InternalRelease: no final-release
-//     if (bAutoDelete) delete this;             // vtable byte 0x08, arg 1
-// Slot 28 was named from the vftable at mfc140u .rdata 0x2f1ed8 (+0xe0 ->
-// 0x21c730).  That table is COleServerDocEx's (its slot 0 is
-// ?GetRuntimeClass@COleServerDocEx@@); COleServerDoc has no vftable of its
-// own in the image (see the "Vtable slots, recovered ..." note in the
-// wave-3 block header further down), and
-// slot 28 is not overridden there, so the name holds for COleServerDoc too.
-// Deviations, each forced by what OpenMFC models:
-//   * the early-out is the IsSearchAndOrganizeHandler thunk alone, as in
-//     COleLinkingDoc/COleDocument::OnCloseDocument.  m_bFinalRelease does
-//     exist in OpenMFC -- core/doc/CDocument.cpp lays it over the padding at
-//     retail +0x94 -- but it is only ever initialised to FALSE there, so the
-//     `&& !m_bFinalRelease` term is always true and is not re-read here: a
-//     handler-mode document is never closed here.  (OpenMFC's thunk tests its
-//     own side-table flag, not the +0x128/+0x12c/+0x130 words.)
-//   * OpenMFC clears the client site through XOleObject::SetClientSite, which
-//     also detaches the DocObject server. Container window notification is
-//     still pending because OpenMFC does not track m_bCntrVisible here.
-//   * GetFirstViewPosition and the final delete are not dispatched through
-//     retail's vtable slots: the thunk is called directly and `delete` goes
-//     through OpenMFC's own virtual destructor, as COleLinkingDoc's body does.
-//     The +0x250 frame word is zero-filled padding that nothing in OpenMFC
-//     writes, so that branch does not run today.
-//   * a NULL pThis returns; retail would fault.
 // Symbol: ?OnCloseDocument@COleServerDoc@@UEAAXXZ
+// Retail mfc140u RVA 0x266670.
 extern "C" void MS_ABI impl__OnCloseDocument_COleServerDoc__UEAAXXZ(COleServerDoc* pThis) {
     if (!pThis) return;
-    if (impl__IsSearchAndOrganizeHandler_CDocument__QEBAHXZ(pThis)) return;
+    if (impl__IsSearchAndOrganizeHandler_CDocument__QEBAHXZ(pThis) && !pThis->m_bFinalRelease) return;
 
-    if (pThis->m_retailTail.m_inPlaceTransition()) return;
+    if(pThis->m_retailTail.m_pInPlaceFrame) {
+        if(openmfc::ole_dialog_abi::Call<28,void*>(pThis))return;
+        pThis->m_retailTail.m_pInPlaceFrame=nullptr;
+    }
     ::InterlockedIncrement(RefWord(pThis));
-    if (pThis->m_retailTail.m_inPlaceState() || pThis->m_retailTail.m_pInPlaceFrame)
-        openmfc::ole_dialog_abi::Call<92,void>(pThis);
 
-    impl__UpdateVisibleLock_COleLinkingDoc__IEAAXHH_Z(pThis, FALSE, FALSE);
+    impl__UpdateVisibleLock_COleLinkingDoc__IEAAXHH_Z(pThis,FALSE,FALSE);
+    if(pThis->m_retailTail.m_clientSite && pThis->m_retailTail.m_bCntrVisible) {
+        pThis->m_retailTail.m_clientSite->OnShowWindow(FALSE);
+        pThis->m_retailTail.m_bCntrVisible=FALSE;
+    }
     impl__NotifyAllItems_COleServerDoc__IEAAXW4OLE_NOTIFICATION___K_Z(pThis, 2 /*OLE_CLOSED*/, 0);
 
     const int bAutoDelete = pThis->m_bAutoDelete;
     pThis->m_bAutoDelete = FALSE;
     impl__OnCloseDocument_COleLinkingDoc__UEAAXXZ(pThis);
-    pThis->m_retailTail.m_xOleObject.SetClientSite(nullptr);
+    if(pThis->m_retailTail.m_clientSite){pThis->m_retailTail.m_clientSite->Release();pThis->m_retailTail.m_clientSite=nullptr;}
 
     IUnknown* pUnk = impl__GetInterface_CCmdTarget__QEAAPEAUIUnknown__PEBX_Z(pThis, &kIID_IUnknown);
     if (pUnk != nullptr) ::CoDisconnectObject(pUnk, 0);
@@ -1570,36 +1512,15 @@ void COleServerDoc::OnResizeBorder(LPCRECT border, IOleInPlaceUIWindow* window, 
     LayoutInPlaceBars(wrapper, nullptr, &available);
 }
 
-// COleServerDoc::OnSaveDocument(LPCTSTR) — retail 0x265390:
-//     BOOL bModified = IsModified();          // vtable slot 26
-//     BOOL bRemember = m_bRemember@0x1d4;
-//     if (!COleLinkingDoc::OnSaveDocument(lpszPathName))   // 0x25d160
-//         return FALSE;
-//     if (!bRemember)
-//         SetModifiedFlag(bModified);         // vtable slot 27
-//     if (lpszPathName != NULL && bRemember &&
-//         AfxComparePath(m_strPathName@0x48, lpszPathName))   // 0x2271a0
-//         NotifyAllItems(OLE_SAVED /*1*/, 0);                 // 0x264950
-//     return TRUE;
-// Transcribed, with one substitution: OpenMFC's
-// COleLinkingDoc::OnSaveDocument is still an empty stub that returns FALSE
-// (core/ole/COleLinkingDoc.cpp:77), which would make this function
-// unconditionally fail, so the base call goes to CDocument::OnSaveDocument —
-// the nearest base that is actually implemented here.  This mirrors what
-// DeleteContents above already does.
-// Argument order checked against the disassembly (wave-4): bModified is read
-// from IsModified() and bRemember from +0x1d4 *before* the base call, and the
-// AfxComparePath test uses m_strPathName@0x48 (OpenMFC: GetPathName()) as its
-// first argument, so the sequence below is the retail one, not a plausible
-// re-ordering of it.
 // Symbol: ?OnSaveDocument@COleServerDoc@@UEAAHPEB_W@Z
+// Retail mfc140u RVA 0x2665e0.
 extern "C" int MS_ABI impl__OnSaveDocument_COleServerDoc__UEAAHPEB_W_Z(
     COleServerDoc* pThis, const wchar_t* lpszPathName)
 {
     if (!pThis) return FALSE;
     int bModified = openmfc::ole_dialog_abi::Call<26,BOOL>(pThis);
     int bRemember = pThis->m_bRemember;
-    if (!impl__OnSaveDocument_CDocument__UEAAHPEB_W_Z(pThis, lpszPathName))
+    if (!impl__OnSaveDocument_COleLinkingDoc__UEAAHPEB_W_Z(pThis, lpszPathName))
         return FALSE;
     if (!bRemember)
         openmfc::ole_dialog_abi::Call<27,void>(pThis,bModified);
@@ -1869,31 +1790,17 @@ extern "C" int MS_ABI impl__SaveModified_COleServerDoc__MEAAHXZ(COleServerDoc* p
     return impl__SaveModified_CDocument__UEAAHXZ(pThis);
 }
 
-// COleServerDoc::SaveModifiedPrompt() — retail 0x264d40:
-//     if (m_lpClientSite@0x230 == NULL)
-//         return SaveModified();                        // vtable slot 56
-//     UpdateModifiedFlag();                             // vtable slot 75
-//     if (!IsModified()) return TRUE;                   // vtable slot 26
-//     CString prompt;
-//     AfxFormatString1(prompt, 0xF187, m_strTitle@0x40);  // AfxFormatStrings 0x1cbc00
-//     switch (AfxMessageBox(prompt, MB_YESNOCANCEL /*3*/, 0xF187)) { // 0x1ccb40
-//     case IDCANCEL /*2*/: return FALSE;
-//     case IDYES    /*6*/: OnUpdateDocument(); break;    // vtable slot 85
-//     }
-//     return TRUE;
-// OpenMFC never stores a client site, so the first branch always applies and
-// this reduces to the virtual SaveModified.  CORRECTION (wave-4): this used to
-// call impl__SaveModified_COleServerDoc directly, which de-virtualises the
-// retail slot-56 dispatch and would ignore an application subclass's
-// SaveModified override.  It now goes through the C++ virtual, which is what
-// retail does.  For a plain COleServerDoc that lands on CDocument::SaveModified
-// either way, because OpenMFC's COleServerDoc does not override SaveModified in
-// include/openmfc/afxole.h.  The prompt path is not reached and is not
-// reproduced here.
 // Symbol: ?SaveModifiedPrompt@COleServerDoc@@IEAAHXZ
+// Retail mfc140u RVA 0x265f90.
 extern "C" int MS_ABI impl__SaveModifiedPrompt_COleServerDoc__IEAAHXZ(COleServerDoc* pThis) {
-    if (!pThis) return TRUE;
-    return openmfc::ole_dialog_abi::Call<56,BOOL>(pThis);
+    if(!pThis->m_retailTail.m_clientSite)return openmfc::ole_dialog_abi::Call<56,BOOL>(pThis);
+    openmfc::ole_dialog_abi::Call<75,void>(pThis);
+    if(!openmfc::ole_dialog_abi::Call<26,BOOL>(pThis))return TRUE;
+    CString prompt;impl__AfxFormatString1__YAXAEAV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL__IPEB_W_Z(&prompt,0xf187,pThis->m_strTitle);
+    int answer=impl__AfxMessageBox__YAHPEB_WII_Z(prompt,MB_YESNOCANCEL,0xf187);
+    if(answer==IDCANCEL)return FALSE;
+    if(answer==IDYES)openmfc::ole_dialog_abi::Call<85,void>(pThis);
+    return TRUE; // retail 0x265f90
 }
 
 // COleServerDoc::ScrollContainerBy(CSize) — retail RVA 0x268070 (mfc140u):
@@ -2070,25 +1977,22 @@ extern "C" long MS_ABI impl__DUnadvise_XDataObject_COleServerDoc__UEAAJK_Z(void*
 }
 
 // Symbol: ?DoVerb@XOleObject@COleServerDoc@@UEAAJJPEAUtagMSG@@PEAUIOleClientSite@@JPEAUHWND__@@PEBUtagRECT@@@Z
+// Retail mfc140u RVA 0x268af0.
 extern "C" long MS_ABI impl__DoVerb_XOleObject_COleServerDoc__UEAAJJPEAUtagMSG__PEAUIOleClientSite__JPEAUHWND____PEBUtagRECT___Z(
     void* part, LONG verb, MSG*, IOleClientSite* site, LONG, HWND, LPCRECT) {
-    if (!part) return E_UNEXPECTED;
-    auto* document = DocFromPart(part, kOff_m_xOleObject);
-    if (site && site != document->m_retailTail.m_clientSite) {
-        const HRESULT attached = document->m_retailTail.m_xOleObject.SetClientSite(site);
-        if (FAILED(attached)) return attached;
+    (void)site;
+    auto* document=DocFromPart(part,kOff_m_xOleObject);
+    openmfc::detail::CmdTargetModuleScope scope(document->m_pModuleState);
+    ::InterlockedIncrement(RefWord(document));
+    HRESULT result=S_OK;
+    try {
+        COleServerItem* item=document->GetEmbeddedItem();
+        openmfc::ole_dialog_abi::Call<28,void>(item,verb);
+    } catch(CException* exception) {
+        result=ProcessAndDelete(exception);
     }
-    if (verb == OLEIVERB_HIDE) {
-        openmfc::ole_dialog_abi::Call<92,void>(document);
-        return S_OK;
-    }
-    if (verb == OLEIVERB_PRIMARY || verb == OLEIVERB_SHOW ||
-        verb == OLEIVERB_INPLACEACTIVATE || verb == OLEIVERB_UIACTIVATE) {
-        if (auto* server = document->m_retailTail.m_pDocObjectServer)
-            return server->RequestActivation();
-        if (document->ActivateInPlace()) return S_OK;
-    }
-    return OLEOBJ_E_INVALIDVERB;
+    impl__InternalRelease_CCmdTarget__QEAAKXZ(document);
+    return result; // retail 0x268af0
 }
 
 // COleServerDoc::XOleInPlaceActiveObject::EnableModeless(BOOL) -- retail RVA

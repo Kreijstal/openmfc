@@ -9,6 +9,20 @@ static void MS_ABI OleDialogEndModal(BYTE* p) { ::EnableWindow(*reinterpret_cast
 static int MS_ABI OleFactoryIsRegistered(BYTE* p) { return *reinterpret_cast<DWORD*>(p+0x48)!=0; }
 extern "C" int impl__Create_CDialog__UEAAHIPEAVCWnd___Z(void*, UINT, void*);
 
+// Retail vector deleting wrappers (e.g. RVA 0x2b2300) own the cookie at p-8.
+static void* OleDialogVectorDelete(void* object,unsigned flags,size_t stride,void (__cdecl* destroy)(void*)) {
+    if(flags&2) {
+        auto* cookie=static_cast<BYTE*>(object)-sizeof(size_t);
+        size_t count=*reinterpret_cast<size_t*>(cookie);
+        while(count)destroy(static_cast<BYTE*>(object)+(--count)*stride);
+        if(flags&1)::operator delete(cookie);
+        return cookie;
+    }
+    destroy(object);
+    if(flags&1)::operator delete(object);
+    return object;
+}
+
 // Retail vftable of COleObjectFactory: mfc140u RVA 0x32fa10, 29 slots.
 extern "C" void impl__GetCommandMap_CCmdTarget__MEBAPEBUAFX_OLECMDMAP__XZ();
 extern "C" void impl__GetConnectionHook_CCmdTarget__MEAAPEAUIConnectionPoint__AEBU_GUID___Z();
@@ -95,7 +109,7 @@ extern "C" void impl__UpdateRegistry_COleObjectFactory__MEAAHH_Z();
 extern "C" void impl__VerifyLicenseKey_COleObjectFactory__MEAAHPEA_W_Z();
 extern "C" void impl__VerifyUserLicense_COleObjectFactory__MEAAHXZ();
 extern "C" void MS_ABI openmfcDestroyCOleTemplateServer(void*);
-static void* MS_ABI COleTemplateServer_DeletingDtor(void* p, unsigned int flags) { openmfcDestroyCOleTemplateServer(p); if (flags & 1) ::operator delete(p); return p; }
+static void* MS_ABI COleTemplateServer_DeletingDtor(void* p, unsigned int flags) { return OleDialogVectorDelete(p,flags,0x90,openmfcDestroyCOleTemplateServer); }
 extern void* g_retailVft_COleTemplateServer[30] = {
     nullptr, // MSVC complete-object locator; captured from the native C++ table.
     (void*)&impl__GetRuntimeClass_COleObjectFactory__UEBAPEAUCRuntimeClass__XZ,   // 0 +0x0 0x25c9f0
@@ -332,7 +346,7 @@ extern "C" void impl__Serialize_COleClientItem__UEAAXAEAVCArchive___Z();
 extern "C" void impl__SetDrawAspect_CRichEditCntrItem__UEAAXW4tagDVASPECT___Z();
 extern "C" void impl__WriteItem_COleClientItem__UEAAXAEAVCArchive___Z();
 extern "C" void MS_ABI impl___1CRichEditCntrItem__UEAA_XZ(void*);
-static void* MS_ABI CRichEditCntrItem_DeletingDtor(void* p, unsigned int flags) { impl___1CRichEditCntrItem__UEAA_XZ(p); if (flags & 1) ::operator delete(p); return p; }
+static void* MS_ABI CRichEditCntrItem_DeletingDtor(void* p, unsigned int flags) { return OleDialogVectorDelete(p,flags,0x100,impl___1CRichEditCntrItem__UEAA_XZ); }
 extern void* g_retailVft_CRichEditCntrItem[59] = {
     nullptr, // MSVC complete-object locator; captured from the native C++ table.
     (void*)&impl__GetRuntimeClass_CRichEditCntrItem__UEBAPEAUCRuntimeClass__XZ,   // 0 +0x0 0x2877f0
@@ -937,7 +951,7 @@ extern "C" void impl__get_accValue_CWnd__UEAAJUtagVARIANT__PEAPEA_W_Z();
 extern "C" void impl__put_accName_CWnd__UEAAJUtagVARIANT__PEA_W_Z();
 extern "C" void impl__put_accValue_CWnd__UEAAJUtagVARIANT__PEA_W_Z();
 extern "C" void MS_ABI openmfcDestroyCPageSetupDialog(void*);
-static void* MS_ABI CPageSetupDialog_DeletingDtor(void* p, unsigned int flags) { openmfcDestroyCPageSetupDialog(p); if (flags & 1) ::operator delete(p); return p; }
+static void* MS_ABI CPageSetupDialog_DeletingDtor(void* p, unsigned int flags) { return OleDialogVectorDelete(p,flags,0x1b0,openmfcDestroyCPageSetupDialog); }
 extern void* g_retailVft_CPageSetupDialog[104] = {
     nullptr, // MSVC complete-object locator; captured from the native C++ table.
     (void*)&impl__GetRuntimeClass_CPageSetupDialog__UEBAPEAUCRuntimeClass__XZ,   // 0 +0x0 0x219410
@@ -1355,8 +1369,8 @@ extern void* const g_retailVft_DHtmlEventSink[10] = {
     (void*)&impl__GetTypeInfo_CDHtmlEventSink__UEAAJIKPEAPEAUITypeInfo___Z,
     (void*)&impl__GetIDsOfNames_CDHtmlEventSink__UEAAJAEBU_GUID__PEAPEA_WIKPEAJ_Z,
     (void*)&impl__Invoke_CDHtmlEventSink__UEAAJJAEBU_GUID__KGPEAUtagDISPPARAMS__PEAUtagVARIANT__PEAUtagEXCEPINFO__PEAI_Z,
-    (void*)&DHtmlSinkHook,
     (void*)&impl__GetDHtmlEventMap_CDHtmlDialog__MEAAPEBUDHtmlEventMapEntry__XZ,
+    (void*)&DHtmlSinkHook,
     (void*)&impl__GetDHtmlDocument_CDHtmlDialog__UEAAJPEAPEAUIHTMLDocument2___Z
 };
 
@@ -1958,11 +1972,19 @@ extern "C" unsigned long impl__ExternalQueryInterface_CCmdTarget__QEAAKPEBXPEAPE
 // CDocument's five nested COM parts: retail constructor RVA 0x21a9c0.
 extern "C" unsigned long impl__ExternalAddRef_CCmdTarget__QEAAKXZ(void*);
 extern "C" unsigned long impl__ExternalRelease_CCmdTarget__QEAAKXZ(void*);
+extern "C" void* impl__AfxSetModuleState__YAPEAVAFX_MODULE_STATE__PEAV1__Z(void*);
+class OleDialogModuleScope {
+    void* previous;
+public:
+    explicit OleDialogModuleScope(void* state):previous(impl__AfxSetModuleState__YAPEAVAFX_MODULE_STATE__PEAV1__Z(state)){}
+    ~OleDialogModuleScope(){impl__AfxSetModuleState__YAPEAVAFX_MODULE_STATE__PEAV1__Z(previous);}
+};
 template<size_t offset> static long DocPartQI(BYTE* p,const void* iid,void** out) {
+    OleDialogModuleScope scope(*reinterpret_cast<void**>(p-offset+0x38));
     return impl__ExternalQueryInterface_CCmdTarget__QEAAKPEBXPEAPEAX_Z(p-offset,iid,out);
 }
-template<size_t offset> static unsigned long DocPartAddRef(BYTE* p) { return impl__ExternalAddRef_CCmdTarget__QEAAKXZ(p-offset); }
-template<size_t offset> static unsigned long DocPartRelease(BYTE* p) { return impl__ExternalRelease_CCmdTarget__QEAAKXZ(p-offset); }
+template<size_t offset> static unsigned long DocPartAddRef(BYTE* p) { OleDialogModuleScope scope(*reinterpret_cast<void**>(p-offset+0x38)); return impl__ExternalAddRef_CCmdTarget__QEAAKXZ(p-offset); }
+template<size_t offset> static unsigned long DocPartRelease(BYTE* p) { OleDialogModuleScope scope(*reinterpret_cast<void**>(p-offset+0x38)); return impl__ExternalRelease_CCmdTarget__QEAAKXZ(p-offset); }
 extern "C" void impl__Initialize_XInitializeWithStream_CDocument__UEAAJPEAUIStream__K_Z();
 extern void* const g_retailVft_CDocument_XInitializeWithStream[4] = {(void*)&DocPartQI<336>,(void*)&DocPartAddRef<336>,(void*)&DocPartRelease<336>,(void*)&impl__Initialize_XInitializeWithStream_CDocument__UEAAJPEAUIStream__K_Z};
 extern "C" void impl__SetWindow_XPreviewHandler_CDocument__UEAAJPEAUHWND____PEBUtagRECT___Z();
@@ -2095,4 +2117,196 @@ extern void* g_retailVft_CDocument[71] = {
     (void*)&impl__OnCreatePreviewFrame_CDocument__UEAAHXZ,   // 67 +0x218 0x21ca20
     (void*)&impl__OnUnloadHandler_CDocument__UEAAXXZ,   // 68 +0x220 0x27d0
     (void*)&impl__OnDrawThumbnail_CDocument__UEAAXAEAVCDC__PEAUtagRECT___Z,   // 69 +0x228 0x27d0
+};
+
+
+extern "C" unsigned long impl__ExternalQueryInterface_CCmdTarget__QEAAKPEBXPEAPEAX_Z(void*,const void*,void**);
+extern "C" unsigned long impl__ExternalAddRef_CCmdTarget__QEAAKXZ(void*);
+extern "C" unsigned long impl__ExternalRelease_CCmdTarget__QEAAKXZ(void*);
+template<size_t offset> static long SitePartQI(BYTE* p,const GUID* iid,void** out) {
+    auto* owner=p-offset; OleDialogModuleScope scope(*reinterpret_cast<void**>(owner+0x38));
+    return impl__ExternalQueryInterface_CCmdTarget__QEAAKPEBXPEAPEAX_Z(owner,iid,out);
+}
+template<size_t offset> static unsigned long SitePartAddRef(BYTE* p) {
+    auto* owner=p-offset; OleDialogModuleScope scope(*reinterpret_cast<void**>(owner+0x38));
+    return impl__ExternalAddRef_CCmdTarget__QEAAKXZ(owner);
+}
+template<size_t offset> static unsigned long SitePartRelease(BYTE* p) {
+    auto* owner=p-offset; OleDialogModuleScope scope(*reinterpret_cast<void**>(owner+0x38));
+    return impl__ExternalRelease_CCmdTarget__QEAAKXZ(owner);
+}
+static unsigned long SiteSinkAddRef(void*){return 1;} // retail 0x3a60
+static unsigned long SiteSinkRelease(void*){return 0;} // retail 0x71e0
+static long SitePropertyNotifySinkQI(BYTE* p,const GUID* iid,void** out) {
+ static const GUID id={0x9bfbbc02,0xeff1,0x101a,{0x84,0xed,0x0,0xaa,0x0,0x34,0x1d,0x7}};
+ if(!IsEqualGUID(*iid,IID_IUnknown) && !IsEqualGUID(*iid,id))return E_NOINTERFACE;
+ *out=p; reinterpret_cast<unsigned long(__cdecl*)(void*)>((*reinterpret_cast<void***>(p))[1])(p);return 0;
+}
+static long SiteEventSinkQI(BYTE* p,const GUID* iid,void** out) {
+ static const GUID id={0x20400,0x0,0x0,{0xc0,0x0,0x0,0x0,0x0,0x0,0x0,0x46}};
+ if(!IsEqualGUID(*iid,IID_IUnknown) && !IsEqualGUID(*iid,id) && !IsEqualGUID(*iid,*reinterpret_cast<const GUID*>(p-0xf4)))return E_NOINTERFACE;
+ *out=p; reinterpret_cast<unsigned long(__cdecl*)(void*)>((*reinterpret_cast<void***>(p))[1])(p);return 0;
+}
+static long SiteNotifyDBEventsQI(BYTE* p,const GUID* iid,void** out) {
+ static const GUID id={0xdb526cc0,0xd188,0x11cd,{0xad,0x48,0x0,0xaa,0x0,0x3c,0x9c,0xb6}};
+ if(!IsEqualGUID(*iid,IID_IUnknown) && !IsEqualGUID(*iid,id))return E_NOINTERFACE;
+ *out=p; reinterpret_cast<unsigned long(__cdecl*)(void*)>((*reinterpret_cast<void***>(p))[1])(p);return 0;
+}
+static long SiteRowsetNotifyQI(BYTE* p,const GUID* iid,void** out) {
+ static const GUID id={0xc733a83,0x2a1c,0x11ce,{0xad,0xe5,0x0,0xaa,0x0,0x44,0x77,0x3d}};
+ if(!IsEqualGUID(*iid,IID_IUnknown) && !IsEqualGUID(*iid,id))return E_NOINTERFACE;
+ *out=p; reinterpret_cast<unsigned long(__cdecl*)(void*)>((*reinterpret_cast<void***>(p))[1])(p);return 0;
+}
+
+extern "C" void impl__AboutToDo_XNotifyDBEvents_COleControlSite__UEAAJKKQEAUtagDBNOTIFYREASON___Z();
+extern "C" void impl__AdjustRect_XOleIPSite_COleControlSite__UEAAJPEAUtagRECT___Z();
+extern "C" void impl__CanInPlaceActivate_XOleIPSite_COleControlSite__UEAAJXZ();
+extern "C" void impl__CanWindowlessActivate_XOleIPSite_COleControlSite__UEAAJXZ();
+extern "C" void impl__Cancelled_XNotifyDBEvents_COleControlSite__UEAAJKKQEAUtagDBNOTIFYREASON___Z();
+extern "C" void impl__ContextSensitiveHelp_XOleIPSite_COleControlSite__UEAAJH_Z();
+extern "C" void impl__DeactivateAndUndo_XOleIPSite_COleControlSite__UEAAJXZ();
+extern "C" void impl__DidEvent_XNotifyDBEvents_COleControlSite__UEAAJKKQEAUtagDBNOTIFYREASON___Z();
+extern "C" void impl__FailedToDo_XNotifyDBEvents_COleControlSite__UEAAJKKQEAUtagDBNOTIFYREASON___Z();
+extern "C" void impl__GetCapture_XOleIPSite_COleControlSite__UEAAJXZ();
+extern "C" void impl__GetContainer_XOleClientSite_COleControlSite__UEAAJPEAPEAUIOleContainer___Z();
+extern "C" void impl__GetCursor_XBoundObjectSite_COleControlSite__UEAAJJPEAPEAUICursor__PEAPEAX_Z();
+extern "C" void impl__GetDC_XOleIPSite_COleControlSite__UEAAJPEBUtagRECT__KPEAPEAUHDC_____Z();
+extern "C" void impl__GetExtendedControl_XOleControlSite_COleControlSite__UEAAJPEAPEAUIDispatch___Z();
+extern "C" void impl__GetIDsOfNames_XAmbientProps_COleControlSite__UEAAJAEBU_GUID__PEAPEA_WIKPEAJ_Z();
+extern "C" void impl__GetIDsOfNames_XEventSink_COleControlSite__UEAAJAEBU_GUID__PEAPEA_WIKPEAJ_Z();
+extern "C" void impl__GetMoniker_XOleClientSite_COleControlSite__UEAAJKKPEAPEAUIMoniker___Z();
+extern "C" void impl__GetWindowContext_XOleIPSite_COleControlSite__UEAAJPEAPEAUIOleInPlaceFrame__PEAPEAUIOleInPlaceUIWindow__PEAUtagRECT__2PEAUtagOIFI___Z();
+extern "C" void impl__GetWindow_XOleIPSite_COleControlSite__UEAAJPEAPEAUHWND_____Z();
+extern "C" void impl__InvalidateRect_XOleIPSite_COleControlSite__UEAAJPEBUtagRECT__H_Z();
+extern "C" void impl__InvalidateRgn_XOleIPSite_COleControlSite__UEAAJPEAUHRGN____H_Z();
+extern "C" void impl__Invoke_XAmbientProps_COleControlSite__UEAAJJAEBU_GUID__KGPEAUtagDISPPARAMS__PEAUtagVARIANT__PEAUtagEXCEPINFO__PEAI_Z();
+extern "C" void impl__Invoke_XEventSink_COleControlSite__UEAAJJAEBU_GUID__KGPEAUtagDISPPARAMS__PEAUtagVARIANT__PEAUtagEXCEPINFO__PEAI_Z();
+extern "C" void impl__OKToDo_XNotifyDBEvents_COleControlSite__UEAAJKKQEAUtagDBNOTIFYREASON___Z();
+extern "C" void impl__OnChanged_XPropertyNotifySink_COleControlSite__UEAAJJ_Z();
+extern "C" void impl__OnControlInfoChanged_XOleControlSite_COleControlSite__UEAAJXZ();
+extern "C" void impl__OnFieldChange_XRowsetNotify_COleControlSite__UEAAJPEAUIRowset___K1QEA_KKKH_Z();
+extern "C" void impl__OnFocus_XOleControlSite_COleControlSite__UEAAJH_Z();
+extern "C" void impl__OnInPlaceActivateEx_XOleIPSite_COleControlSite__UEAAJPEAHK_Z();
+extern "C" void impl__OnInPlaceDeactivateEx_XOleIPSite_COleControlSite__UEAAJH_Z();
+extern "C" void impl__OnInPlaceDeactivate_XOleIPSite_COleControlSite__UEAAJXZ();
+extern "C" void impl__OnPosRectChange_XOleIPSite_COleControlSite__UEAAJPEBUtagRECT___Z();
+extern "C" void impl__OnRequestEdit_XPropertyNotifySink_COleControlSite__UEAAJJ_Z();
+extern "C" void impl__OnRowChange_XRowsetNotify_COleControlSite__UEAAJPEAUIRowset___KQEB_KKKH_Z();
+extern "C" void impl__OnRowsetChange_XRowsetNotify_COleControlSite__UEAAJPEAUIRowset__KKH_Z();
+extern "C" void impl__OnShowWindow_XOleClientSite_COleControlSite__UEAAJH_Z();
+extern "C" void impl__OnUIActivate_XOleIPSite_COleControlSite__UEAAJXZ();
+extern "C" void impl__OnUIDeactivate_XOleIPSite_COleControlSite__UEAAJH_Z();
+extern "C" void impl__ReleaseDC_XOleIPSite_COleControlSite__UEAAJPEAUHDC_____Z();
+extern "C" void impl__Scroll_XOleIPSite_COleControlSite__UEAAJUtagSIZE___Z();
+extern "C" void impl__SetCapture_XOleIPSite_COleControlSite__UEAAJH_Z();
+extern "C" void impl__SetFocus_XOleIPSite_COleControlSite__UEAAJH_Z();
+extern "C" void impl__ShowObject_XOleClientSite_COleControlSite__UEAAJXZ();
+extern "C" void impl__SyncAfter_XNotifyDBEvents_COleControlSite__UEAAJKKQEAUtagDBNOTIFYREASON___Z();
+extern "C" void impl__SyncBefore_XNotifyDBEvents_COleControlSite__UEAAJKKQEAUtagDBNOTIFYREASON___Z();
+extern "C" void impl__TransformCoords_XOleControlSite_COleControlSite__UEAAJPEAU_POINTL__PEAUtagPOINTF__K_Z();
+extern void* const g_retailVft_SiteOleClientSite[] = {
+ (void*)&SitePartQI<312>, // 0 0x23c2d0
+ (void*)&SitePartAddRef<312>, // 1 0x23c2b0
+ (void*)&SitePartRelease<312>, // 2 0x23c2c0
+ (void*)&impl__GetMoniker_XOleClientSite_COleControlSite__UEAAJKKPEAPEAUIMoniker___Z, // 3 0xf4d0
+ (void*)&impl__GetMoniker_XOleClientSite_COleControlSite__UEAAJKKPEAPEAUIMoniker___Z, // 4 0xf4d0
+ (void*)&impl__GetContainer_XOleClientSite_COleControlSite__UEAAJPEAPEAUIOleContainer___Z, // 5 0x23c2e0
+ (void*)&impl__ShowObject_XOleClientSite_COleControlSite__UEAAJXZ, // 6 0x23c300
+ (void*)&impl__OnShowWindow_XOleClientSite_COleControlSite__UEAAJH_Z, // 7 0x71e0
+ (void*)&impl__GetMoniker_XOleClientSite_COleControlSite__UEAAJKKPEAPEAUIMoniker___Z, // 8 0xf4d0
+};
+extern void* const g_retailVft_SiteOleIPSite[] = {
+ (void*)&SitePartQI<320>, // 0 0x23c360
+ (void*)&SitePartAddRef<320>, // 1 0x23c340
+ (void*)&SitePartRelease<320>, // 2 0x23c350
+ (void*)&impl__GetWindow_XOleIPSite_COleControlSite__UEAAJPEAPEAUHWND_____Z, // 3 0x23c370
+ (void*)&impl__ContextSensitiveHelp_XOleIPSite_COleControlSite__UEAAJH_Z, // 4 0xf4d0
+ (void*)&impl__CanInPlaceActivate_XOleIPSite_COleControlSite__UEAAJXZ, // 5 0x71e0
+ (void*)&impl__CanInPlaceActivate_XOleIPSite_COleControlSite__UEAAJXZ, // 6 0x71e0
+ (void*)&impl__OnUIActivate_XOleIPSite_COleControlSite__UEAAJXZ, // 7 0x23c3a0
+ (void*)&impl__GetWindowContext_XOleIPSite_COleControlSite__UEAAJPEAPEAUIOleInPlaceFrame__PEAPEAUIOleInPlaceUIWindow__PEAUtagRECT__2PEAUtagOIFI___Z, // 8 0x23c3e0
+ (void*)&impl__Scroll_XOleIPSite_COleControlSite__UEAAJUtagSIZE___Z, // 9 0x3a60
+ (void*)&impl__OnUIDeactivate_XOleIPSite_COleControlSite__UEAAJH_Z, // 10 0x23c4b0
+ (void*)&impl__OnInPlaceDeactivate_XOleIPSite_COleControlSite__UEAAJXZ, // 11 0x23c4e0
+ (void*)&impl__CanInPlaceActivate_XOleIPSite_COleControlSite__UEAAJXZ, // 12 0x71e0
+ (void*)&impl__DeactivateAndUndo_XOleIPSite_COleControlSite__UEAAJXZ, // 13 0x23c560
+ (void*)&impl__OnPosRectChange_XOleIPSite_COleControlSite__UEAAJPEBUtagRECT___Z, // 14 0x23c590
+ (void*)&impl__OnInPlaceActivateEx_XOleIPSite_COleControlSite__UEAAJPEAHK_Z, // 15 0x23c640
+ (void*)&impl__OnInPlaceDeactivateEx_XOleIPSite_COleControlSite__UEAAJH_Z, // 16 0x129d90
+ (void*)&impl__CanWindowlessActivate_XOleIPSite_COleControlSite__UEAAJXZ, // 17 0x23c6e0
+ (void*)&impl__CanWindowlessActivate_XOleIPSite_COleControlSite__UEAAJXZ, // 18 0x23c6e0
+ (void*)&impl__GetCapture_XOleIPSite_COleControlSite__UEAAJXZ, // 19 0x23c750
+ (void*)&impl__SetCapture_XOleIPSite_COleControlSite__UEAAJH_Z, // 20 0x23cb30
+ (void*)&impl__AdjustRect_XOleIPSite_COleControlSite__UEAAJPEAUtagRECT___Z, // 21 0x23c710
+ (void*)&impl__SetFocus_XOleIPSite_COleControlSite__UEAAJH_Z, // 22 0x23cbb0
+ (void*)&impl__GetDC_XOleIPSite_COleControlSite__UEAAJPEBUtagRECT__KPEAPEAUHDC_____Z, // 23 0x23c7a0
+ (void*)&impl__ReleaseDC_XOleIPSite_COleControlSite__UEAAJPEAUHDC_____Z, // 24 0x23cad0
+ (void*)&impl__InvalidateRect_XOleIPSite_COleControlSite__UEAAJPEBUtagRECT__H_Z, // 25 0x23c8f0
+ (void*)&impl__InvalidateRgn_XOleIPSite_COleControlSite__UEAAJPEAUHRGN____H_Z, // 26 0x23c9c0
+ (void*)&impl__AdjustRect_XOleIPSite_COleControlSite__UEAAJPEAUtagRECT___Z, // 27 0x23c710
+ (void*)&impl__AdjustRect_XOleIPSite_COleControlSite__UEAAJPEAUtagRECT___Z, // 28 0x23c710
+ (void*)&impl__AdjustRect_XOleIPSite_COleControlSite__UEAAJPEAUtagRECT___Z, // 29 0x23c710
+};
+extern void* const g_retailVft_SiteOleControlSite[] = {
+ (void*)&SitePartQI<328>, // 0 0x23cc40
+ (void*)&SitePartAddRef<328>, // 1 0x23cc20
+ (void*)&SitePartRelease<328>, // 2 0x23cc30
+ (void*)&impl__OnControlInfoChanged_XOleControlSite_COleControlSite__UEAAJXZ, // 3 0x23cc50
+ (void*)&impl__GetExtendedControl_XOleControlSite_COleControlSite__UEAAJPEAPEAUIDispatch___Z, // 4 0xf4d0
+ (void*)&impl__GetExtendedControl_XOleControlSite_COleControlSite__UEAAJPEAPEAUIDispatch___Z, // 5 0xf4d0
+ (void*)&impl__TransformCoords_XOleControlSite_COleControlSite__UEAAJPEAU_POINTL__PEAUtagPOINTF__K_Z, // 6 0x23cc70
+ (void*)&impl__GetExtendedControl_XOleControlSite_COleControlSite__UEAAJPEAPEAUIDispatch___Z, // 7 0xf4d0
+ (void*)&impl__OnFocus_XOleControlSite_COleControlSite__UEAAJH_Z, // 8 0x71e0
+ (void*)&impl__GetExtendedControl_XOleControlSite_COleControlSite__UEAAJPEAPEAUIDispatch___Z, // 9 0xf4d0
+};
+extern void* const g_retailVft_SiteAmbientProps[] = {
+ (void*)&SitePartQI<336>, // 0 0x23cdd0
+ (void*)&SitePartAddRef<336>, // 1 0x23cdb0
+ (void*)&SitePartRelease<336>, // 2 0x23cdc0
+ (void*)&impl__GetIDsOfNames_XAmbientProps_COleControlSite__UEAAJAEBU_GUID__PEAPEA_WIKPEAJ_Z, // 3 0xf4d0
+ (void*)&impl__GetIDsOfNames_XAmbientProps_COleControlSite__UEAAJAEBU_GUID__PEAPEA_WIKPEAJ_Z, // 4 0xf4d0
+ (void*)&impl__GetIDsOfNames_XAmbientProps_COleControlSite__UEAAJAEBU_GUID__PEAPEA_WIKPEAJ_Z, // 5 0xf4d0
+ (void*)&impl__Invoke_XAmbientProps_COleControlSite__UEAAJJAEBU_GUID__KGPEAUtagDISPPARAMS__PEAUtagVARIANT__PEAUtagEXCEPINFO__PEAI_Z, // 6 0x23cde0
+};
+extern void* const g_retailVft_SitePropertyNotifySink[] = {
+ (void*)&SitePropertyNotifySinkQI, // 0 0x23ce60
+ (void*)&SiteSinkAddRef, // 1 0x3a60
+ (void*)&SiteSinkRelease, // 2 0x71e0
+ (void*)&impl__OnChanged_XPropertyNotifySink_COleControlSite__UEAAJJ_Z, // 3 0x23cee0
+ (void*)&impl__OnRequestEdit_XPropertyNotifySink_COleControlSite__UEAAJJ_Z, // 4 0x23d0c0
+};
+extern void* const g_retailVft_SiteEventSink[] = {
+ (void*)&SiteEventSinkQI, // 0 0x23d160
+ (void*)&SiteSinkAddRef, // 1 0x3a60
+ (void*)&SiteSinkRelease, // 2 0x71e0
+ (void*)&impl__GetIDsOfNames_XEventSink_COleControlSite__UEAAJAEBU_GUID__PEAPEA_WIKPEAJ_Z, // 3 0xf4d0
+ (void*)&impl__GetIDsOfNames_XEventSink_COleControlSite__UEAAJAEBU_GUID__PEAPEA_WIKPEAJ_Z, // 4 0xf4d0
+ (void*)&impl__GetIDsOfNames_XEventSink_COleControlSite__UEAAJAEBU_GUID__PEAPEA_WIKPEAJ_Z, // 5 0xf4d0
+ (void*)&impl__Invoke_XEventSink_COleControlSite__UEAAJJAEBU_GUID__KGPEAUtagDISPPARAMS__PEAUtagVARIANT__PEAUtagEXCEPINFO__PEAI_Z, // 6 0x23d1f0
+};
+extern void* const g_retailVft_SiteBoundObjectSite[] = {
+ (void*)&SitePartQI<360>, // 0 0x21d940
+ (void*)&SitePartAddRef<360>, // 1 0x21d8a0
+ (void*)&SitePartRelease<360>, // 2 0x21d8e0
+ (void*)&impl__GetCursor_XBoundObjectSite_COleControlSite__UEAAJJPEAPEAUICursor__PEAPEAX_Z, // 3 0x240330
+};
+extern void* const g_retailVft_SiteNotifyDBEvents[] = {
+ (void*)&SiteNotifyDBEventsQI, // 0 0x240390
+ (void*)&SiteSinkAddRef, // 1 0x3a60
+ (void*)&SiteSinkRelease, // 2 0x71e0
+ (void*)&impl__OKToDo_XNotifyDBEvents_COleControlSite__UEAAJKKQEAUtagDBNOTIFYREASON___Z, // 3 0x240410
+ (void*)&impl__Cancelled_XNotifyDBEvents_COleControlSite__UEAAJKKQEAUtagDBNOTIFYREASON___Z, // 4 0x2404c0
+ (void*)&impl__SyncBefore_XNotifyDBEvents_COleControlSite__UEAAJKKQEAUtagDBNOTIFYREASON___Z, // 5 0x240530
+ (void*)&impl__AboutToDo_XNotifyDBEvents_COleControlSite__UEAAJKKQEAUtagDBNOTIFYREASON___Z, // 6 0x2405c0
+ (void*)&impl__FailedToDo_XNotifyDBEvents_COleControlSite__UEAAJKKQEAUtagDBNOTIFYREASON___Z, // 7 0x240630
+ (void*)&impl__SyncAfter_XNotifyDBEvents_COleControlSite__UEAAJKKQEAUtagDBNOTIFYREASON___Z, // 8 0x2406a0
+ (void*)&impl__DidEvent_XNotifyDBEvents_COleControlSite__UEAAJKKQEAUtagDBNOTIFYREASON___Z, // 9 0x240760
+};
+extern void* const g_retailVft_SiteRowsetNotify[] = {
+ (void*)&SiteRowsetNotifyQI, // 0 0x240940
+ (void*)&SiteSinkAddRef, // 1 0x3a60
+ (void*)&SiteSinkRelease, // 2 0x71e0
+ (void*)&impl__OnFieldChange_XRowsetNotify_COleControlSite__UEAAJPEAUIRowset___K1QEA_KKKH_Z, // 3 0x2409c0
+ (void*)&impl__OnRowChange_XRowsetNotify_COleControlSite__UEAAJPEAUIRowset___KQEB_KKKH_Z, // 4 0x240ac0
+ (void*)&impl__OnRowsetChange_XRowsetNotify_COleControlSite__UEAAJPEAUIRowset__KKH_Z, // 5 0x240c60
 };

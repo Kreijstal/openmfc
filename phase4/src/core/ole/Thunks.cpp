@@ -1436,7 +1436,8 @@ extern "C" void MS_ABI impl__Create_COleSafeArray__QEAAXGKPEAUtagSAFEARRAYBOUND_
 // Symbol: ?CreateControl@COleControlSite@@UEAAJPEAVCWnd@@AEBU_GUID@@PEB_WKAEBUtagRECT@@IPEAVCFile@@HPEA_W@Z
 // COleControlSite::CreateControl
 extern "C" long MS_ABI impl__CreateControl_COleControlSite__UEAAJPEAVCWnd__AEBU_GUID__PEB_WKAEBUtagRECT__IPEAVCFile__HPEA_W_Z(COleControlSite* pThis, CWnd* p0, const _GUID* p1, const wchar_t* p2, unsigned long p3, const RECT* p4, unsigned int p5, CFile* p6, int p7, wchar_t* p8) {
-    return (long)pThis->COleControlSite::CreateControl(p0, (*p1), p2, p3, (*p4), p5, p6, p7, p8);
+    POINT pt={p4->left,p4->top};SIZE size={p4->right-p4->left,p4->bottom-p4->top};
+    return openmfc::ole_dialog_abi::Call<22,HRESULT>(pThis,p0,p1,p2,p3,&pt,&size,p5,p6,p7,p8); // retail 0x239a50
 }
 // Symbol: ?CreateFromClipboard@COleClientItem@@QEAAHW4tagOLERENDER@@GPEAUtagFORMATETC@@@Z
 // COleClientItem::CreateFromClipboard
@@ -1754,15 +1755,26 @@ extern "C" wchar_t* MS_ABI impl__GetText_COleControl__QEAAPEA_WXZ(COleControl* p
 extern "C" int MS_ABI impl__HasBlankItems_COleDocument__QEBAHXZ(const COleDocument* pThis) {
     return (int)pThis->HasBlankItems();
 }
+extern "C" void MS_ABI impl__AttachDispatch_COleDispatchDriver__QEAAXPEAUIDispatch__H_Z(COleDispatchDriver*,IDispatch*,BOOL);
+extern "C" void MS_ABI impl__InvokeHelperV_COleDispatchDriver__QEAAXJGGPEAXPEBEPEAD_Z(COleDispatchDriver*,DISPID,WORD,VARTYPE,void*,const BYTE*,va_list);
 // Symbol: ?InvokeHelper@COleControlSite@@UEAAXJGGPEAXPEBEZZ
 // COleControlSite::InvokeHelper
-extern "C" void MS_ABI impl__InvokeHelper_COleControlSite__UEAAXJGGPEAXPEBEZZ(COleControlSite* pThis, long p0, unsigned short p1, unsigned short p2, void* p3, const unsigned char* p4) {
-    pThis->COleControlSite::InvokeHelper(p0, p1, p2, p3, p4);
+extern "C" void MS_ABI impl__InvokeHelper_COleControlSite__UEAAXJGGPEAXPEBEZZ(COleControlSite* pThis, long p0, unsigned short p1, unsigned short p2, void* p3, const unsigned char* p4, ...) {
+    va_list args;va_start(args,p4);
+    openmfc::ole_dialog_abi::Call<26,void>(pThis,p0,p1,p2,p3,p4,args);
+    va_end(args);
 }
 // Symbol: ?InvokeHelperV@COleControlSite@@UEAAXJGGPEAXPEBEPEAD@Z
 // COleControlSite::InvokeHelperV
 extern "C" void MS_ABI impl__InvokeHelperV_COleControlSite__UEAAXJGGPEAXPEBEPEAD_Z(COleControlSite* pThis, long p0, unsigned short p1, unsigned short p2, void* p3, const unsigned char* p4, char* p5) {
-    pThis->COleControlSite::InvokeHelperV(p0, p1, p2, p3, p4, p5);
+    // Retail 0x23b5f0 lazily QIs IDispatch and invokes the embedded driver.
+    auto& driver=pThis->m_dispDriver;
+    if(!driver.GetIDispatch() && pThis->m_pObject) {
+        IDispatch* dispatch=nullptr;
+        if(SUCCEEDED(pThis->m_pObject->QueryInterface(IID_IDispatch,reinterpret_cast<void**>(&dispatch))))
+            impl__AttachDispatch_COleDispatchDriver__QEAAXPEAUIDispatch__H_Z(&driver,dispatch,TRUE);
+    }
+    if(driver.GetIDispatch())impl__InvokeHelperV_COleDispatchDriver__QEAAXJGGPEAXPEBEPEAD_Z(&driver,p0,p1,p2,p3,p4,p5);
 }
 // Symbol: ?IsConnected@COleServerItem@@QEBAHXZ
 // COleServerItem::IsConnected
@@ -2141,8 +2153,10 @@ extern "C" void MS_ABI impl__SetPageName_COlePropertyPage__QEAAXPEB_W_Z(COleProp
 }
 // Symbol: ?SetProperty@COleControlSite@@UEAAXJGZZ
 // COleControlSite::SetProperty
-extern "C" void MS_ABI impl__SetProperty_COleControlSite__UEAAXJGZZ(COleControlSite* pThis, long p0, unsigned short p1) {
-    pThis->COleControlSite::SetProperty(p0, p1);
+extern "C" void MS_ABI impl__SetProperty_COleControlSite__UEAAXJGZZ(COleControlSite* pThis, long p0, unsigned short p1, ...) {
+    va_list args;va_start(args,p1);
+    openmfc::ole_dialog_abi::Call<27,void>(pThis,p0,p1,args);
+    va_end(args);
 }
 // Symbol: ?SetText@COleControl@@QEAAXPEB_W@Z
 // COleControl::SetText

@@ -1250,7 +1250,7 @@ extern "C" void MS_ABI impl__UIActivateControl_COccManager__KAXPEAVCWnd___Z(CWnd
 // m_pCtrlCont is CWnd::GetControlContainer (OpenMFC's stand-in, see the file
 // header); the container's +0xc8 is read through GetOccContainerUIActiveSite
 // (the actual m_pSiteUIActive member); the
-// site's +0xb4 flag is its m_retailTail.m_bIsWindowless, at the retail
+// site's +0xb4 flag is its m_bIsWindowless, at the retail
 // offset.  OpenMFC's container has no retail-layout vtable, so OnUIActivate is
 // called through its thunk.
 namespace openmfc { namespace detail { namespace olecore {
@@ -1273,7 +1273,7 @@ extern "C" void MS_ABI impl__UIDeactivateIfNecessary_COccManager__KAXPEAVCWnd__0
     }
     COleControlSite* pSiteUIActive = openmfc::detail::olecore::GetOccContainerUIActiveSite(pCtrlCont);
     CWnd* pWndUIActive = nullptr;
-    if (pSiteUIActive && !pSiteUIActive->m_retailTail.m_bIsWindowless) {
+    if (pSiteUIActive && !pSiteUIActive->m_bIsWindowless) {
         pWndUIActive = impl__FromHandle_CWnd__SAPEAV1_PEAUHWND_____Z(pSiteUIActive->m_hWnd);
         if (!pWndUIActive) {
             return;

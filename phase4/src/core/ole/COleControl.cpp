@@ -1886,6 +1886,7 @@ COleControl::~COleControl() {
     }
     RemoveOleControlState(this);
 }
+extern "C" int MS_ABI impl__CreateControl_COleControlContainer__QEAAHPEAVCWnd__AEBU_GUID__PEB_WKAEBUtagRECT__IPEAVCFile__HPEA_WPEAPEAVCOleControlSite___Z(COleControlContainer*,CWnd*,const GUID*,const wchar_t*,DWORD,const RECT*,UINT,CFile*,int,wchar_t*,COleControlSite**);
 BOOL COleControl::CreateControl(REFCLSID clsid, const wchar_t* lpszWindowName,
                                  DWORD dwStyle, const RECT& rect, CWnd* pParentWnd,
                                  UINT nID, CFile* pPersist, BOOL bStorage, BSTR bstrLicKey) {
@@ -1896,15 +1897,8 @@ BOOL COleControl::CreateControl(REFCLSID clsid, const wchar_t* lpszWindowName,
         if (!pParentWnd->CreateControlContainer(&container) || !container) return FALSE;
     }
 
-    COleControlSite* site = container->CreateSite(container);
-    if (!site) return FALSE;
-    site->m_pControl = this;
-
-    if (!site->CreateControl(this, clsid, lpszWindowName, dwStyle, rect, nID, pPersist, bStorage, bstrLicKey)) {
-        site->m_pControl = nullptr;
-        container->DeleteSite(site);
-        return FALSE;
-    }
+    COleControlSite* site=nullptr;
+    if(!impl__CreateControl_COleControlContainer__QEAAHPEAVCWnd__AEBU_GUID__PEB_WKAEBUtagRECT__IPEAVCFile__HPEA_WPEAPEAVCOleControlSite___Z(container,this,&clsid,lpszWindowName,dwStyle,&rect,nID,pPersist,bStorage,bstrLicKey,&site))return FALSE;
 
     if (OleControlState* state = GetOleControlState(this, true)) {
         state->container = container;

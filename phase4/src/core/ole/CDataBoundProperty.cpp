@@ -1,3 +1,4 @@
+#include "detail/OleDialogAbi.h"
 // CDataBoundProperty — OpenMFC implementation.
 // Sources: manual_small_stub_implementations.cpp
 //
@@ -114,22 +115,14 @@ extern "C" void* MS_ABI impl___0CDataBoundProperty__QEAA_PEAV0_JG_Z(
 }
 
 // Symbol: ?GetCursor@CDataBoundProperty@@QEAAPEAUIUnknown@@XZ
-// Only the null-DSC path is implemented.  Retail RVA 0x240280 (mfc140u) /
-// 0x23e880 (mfc140):
-//   if (m_pDSCSite(+0x10) == NULL) return NULL;
-//   m_pDSCSite->EnableDSC();                              // site vtable +0x178
-//   m_pDSCSite->m_pDataSourceControl(+0xd8)->BindProp(this, TRUE);   // DSC vtable +0x10
-//   return m_pDSCSite->m_pDataSourceControl->GetCursor();  // DSC vtable +0x08, tail jump
-// (The three indirect calls go through the CFG dispatch pointer with the
-// target in %rax; the DSC slot names are those in core/db/CDataSourceControl.cpp.)
-// Not reproduced: OpenMFC's COleControlSite has no member for the retail
-// site+0xd8 CDataSourceControl* and its EnableDSC thunk is a no-op, so there is
-// no data-source control to bind to or take a cursor from.  With a non-null
-// DSC site this returns NULL where retail returns the DSC's cursor.
+// Retail mfc140u RVA 0x240280.
 extern "C" IUnknown* MS_ABI impl__GetCursor_CDataBoundProperty__QEAAPEAUIUnknown__XZ(void* pThis) {
-    S_DataBoundProperty* p = Self(pThis);
-    if (p->m_pDSCSite == nullptr) return nullptr;
-    return nullptr;   // see above: the DSC path has nothing to run against
+    // Retail 0x240280: enable, bind this property and return the source cursor.
+    auto* site=Self(pThis)->m_pDSCSite;
+    if(!site)return nullptr;
+    openmfc::ole_dialog_abi::Call<47,void>(site);
+    openmfc::ole_dialog_abi::Call<2,void>(site->m_pDataSourceControl,pThis,TRUE);
+    return openmfc::ole_dialog_abi::Call<1,IUnknown*>(site->m_pDataSourceControl);
 }
 
 // Symbol: ?GetNext@CDataBoundProperty@@QEAAPEAV1@XZ

@@ -5,7 +5,18 @@
 
 #include "detail/OlecoreSupport.h"
 #include "detail/OleDialogAbi.h"
+extern "C" unsigned long MS_ABI impl__InternalQueryInterface_CCmdTarget__QEAAKPEBXPEAPEAX_Z(CCmdTarget*,const void*,void**);
+extern "C" HWND __cdecl impl__Detach_CWnd__QEAAPEAUHWND____XZ(CWnd*);
 extern void* g_retailVft_COleControlSite[];
+extern void* const g_retailVft_SiteOleClientSite[];
+extern void* const g_retailVft_SiteOleIPSite[];
+extern void* const g_retailVft_SiteOleControlSite[];
+extern void* const g_retailVft_SiteAmbientProps[];
+extern void* const g_retailVft_SitePropertyNotifySink[];
+extern void* const g_retailVft_SiteEventSink[];
+extern void* const g_retailVft_SiteBoundObjectSite[];
+extern void* const g_retailVft_SiteNotifyDBEvents[];
+extern void* const g_retailVft_SiteRowsetNotify[];
 
 #include "openmfc/afxole.h"
 #include "openmfc/afxmfc.h"
@@ -18,50 +29,10 @@ extern void* g_retailVft_COleControlSite[];
   #define MS_ABI
 #endif
 
-#define ASSERT_CONTROLSITE_TAIL(member, offset) \
-    static_assert(offsetof(COleControlSite, m_retailTail) + \
-                      offsetof(COleControlSite::RetailTailStorage, member) == (offset), \
-                  "COleControlSite::RetailTailStorage::" #member)
-static_assert(sizeof(COleControlSite) == 0x180,
-              "COleControlSite is 0x180 bytes (retail CHtmlControlSite ctor RVA 0x27ad80 places its first member there)");
-static_assert(offsetof(COleControlSite, m_retailTail) == 0x78,
-              "COleControlSite tail begins at +0x78");
-ASSERT_CONTROLSITE_TAIL(m_reserved_78, 0x78);
-ASSERT_CONTROLSITE_TAIL(m_pObject, 0x80);
-ASSERT_CONTROLSITE_TAIL(m_pInPlaceObject, 0x88);
-ASSERT_CONTROLSITE_TAIL(m_pActiveObject, 0x90);
-ASSERT_CONTROLSITE_TAIL(m_pWindowlessObject, 0x98);
-ASSERT_CONTROLSITE_TAIL(m_dwEventSink, 0xa0);
-ASSERT_CONTROLSITE_TAIL(m_dwPropNotifySink, 0xa4);
-ASSERT_CONTROLSITE_TAIL(m_dwStyleMask, 0xa8);
-ASSERT_CONTROLSITE_TAIL(m_dwStyleRetail, 0xac);
-ASSERT_CONTROLSITE_TAIL(m_dwMiscStatus, 0xb0);
-ASSERT_CONTROLSITE_TAIL(m_bIsWindowless, 0xb4);
-ASSERT_CONTROLSITE_TAIL(m_ctlInfo, 0xb8);
-ASSERT_CONTROLSITE_TAIL(m_bIgnoreNotify, 0xd0);
-ASSERT_CONTROLSITE_TAIL(m_dwNotifyDBEvents, 0xd4);
-ASSERT_CONTROLSITE_TAIL(m_pDataSourceControl, 0xd8);
-ASSERT_CONTROLSITE_TAIL(m_pBindings, 0xe0);
-ASSERT_CONTROLSITE_TAIL(m_pDSCSiteOrRowSource, 0xe8);
-ASSERT_CONTROLSITE_TAIL(m_defdispid, 0xf0);
-ASSERT_CONTROLSITE_TAIL(m_dwType, 0xf4);
-ASSERT_CONTROLSITE_TAIL(m_strDataFieldStorage, 0xf8);
-ASSERT_CONTROLSITE_TAIL(m_bIsDirty, 0x100);
-ASSERT_CONTROLSITE_TAIL(m_reserved_104, 0x104);
-ASSERT_CONTROLSITE_TAIL(m_varResult, 0x108);
-ASSERT_CONTROLSITE_TAIL(m_dispDriverStorage, 0x120);
-ASSERT_CONTROLSITE_TAIL(m_pDC, 0x130);
-ASSERT_CONTROLSITE_TAIL(m_xOleClientSiteVftable, 0x138);
-ASSERT_CONTROLSITE_TAIL(m_xOleIPSiteVftable, 0x140);
-ASSERT_CONTROLSITE_TAIL(m_xOleControlSiteVftable, 0x148);
-ASSERT_CONTROLSITE_TAIL(m_xAmbientPropsVftable, 0x150);
-ASSERT_CONTROLSITE_TAIL(m_xPropertyNotifySinkVftable, 0x158);
-ASSERT_CONTROLSITE_TAIL(m_xEventSinkVftable, 0x160);
-ASSERT_CONTROLSITE_TAIL(m_xBoundObjectSiteVftable, 0x168);
-ASSERT_CONTROLSITE_TAIL(m_xNotifyDBEventsVftable, 0x170);
-ASSERT_CONTROLSITE_TAIL(m_xRowsetNotifyVftable, 0x178);
-#undef ASSERT_CONTROLSITE_TAIL
-
+static_assert(sizeof(COleControlSite)==0x180,"retail control site");
+static_assert(offsetof(COleControlSite,m_hWnd)==0x48 && offsetof(COleControlSite,m_pWndCtrl)==0x50 && offsetof(COleControlSite,m_nID)==0x58,"retail site prefix");
+static_assert(offsetof(COleControlSite,m_pObject)==0x80 && offsetof(COleControlSite,m_pActiveObject)==0x90,"retail OLE pointers");
+static_assert(offsetof(COleControlSite,m_strDataField)==0xf8 && offsetof(COleControlSite,m_dispDriver)==0x120 && offsetof(COleControlSite,m_xRowsetNotifyVftable)==0x178,"retail site members");
 //=============================================================================
 // COleControlSite — retail-decoded implementations
 //
@@ -74,29 +45,6 @@ ASSERT_CONTROLSITE_TAIL(m_xRowsetNotifyVftable, 0x178);
 // "mfc140u.dll" explicitly and carry that DLL's RVAs, which do not match
 // mfc140.dll's.  A few members also sit at different offsets between the two
 // builds; the map below is mfc140.dll's.
-//
-// The retail member layout is NOT OpenMFC's.  The offsets quoted in the
-// comments below are the ones the shipping code actually dereferences; this is
-// how they were mapped onto OpenMFC state:
-//
-//   retail +0x40  m_pCtrlCont          -> COleControlSite::m_pCtrlCont
-//   retail +0x48  m_hWnd               -> COleControlSite::m_hWnd
-//   retail +0x50  m_pWndCtrl (CWnd*)   -> OleControlSiteState::windowControl
-//   retail +0x58  control id           -> OleControlSiteState::controlId and
-//                                          the shared control-site id accessor
-//   retail +0x5c  position RECT        -> OleControlSiteState::rect
-//   retail +0x6c  event IID            -> OleControlSiteState::eventIID
-//   retail +0x80  IOleObject*          -> COleControlSite::m_lpObject
-//   retail +0x88  IOleInPlaceObject*   -> COleControlSite::m_lpInPlaceObject
-//   retail +0xa8  style mask           -> no OpenMFC equivalent (no mask applied)
-//   retail +0xac  m_dwStyle            -> COleControlSite::m_dwStyle
-//   retail +0xb0  cached misc status   -> queried from IOleObject on demand
-//   retail +0xb4  "windowless-active"  -> approximated by (m_hWnd == NULL)
-//   retail +0x98  IOleInPlaceObjectWindowless -> no OpenMFC equivalent
-//   retail +0xb8  cached CONTROLINFO   -> OleControlSiteState::controlInfo
-//   retail +0xd8  CDataSourceControl*  -> OleControlSiteState::dataSourceControl
-//   retail +0xe0  CDataBoundProperty*  -> OleControlSiteState::bindings
-//   retail +0x138 nested IOleClientSite-> detail::olecore::ControlSiteAdapter
 //
 // Retail vtable slots referenced below were read out of the COleControlSite
 // vftable at RVA 0x32b308 (mfc140u), installed by the retail constructor:
@@ -121,11 +69,6 @@ ASSERT_CONTROLSITE_TAIL(m_xRowsetNotifyVftable, 0x178);
 //   * COccManager::UIDeactivateIfNecessary (0x2402d0; the test is at 0x24033f)
 //     does the opposite: it only maps the site's m_hWnd(+0x48) to a CWnd when
 //     the flag is clear.
-// A windowless control has no HWND, so OpenMFC substitutes "m_hWnd == NULL"
-// for it in GetStyle, IsWindowEnabled and SetFocus.  That implication only
-// runs one way -- a site that simply has not been activated yet also has a
-// null m_hWnd -- so the substitution is an approximation, and each user says
-// so.
 //=============================================================================
 
 // Forward declarations for the exports in this file that other exports here
@@ -169,94 +112,34 @@ extern "C" HDC MS_ABI impl__Detach_CDC__QEAAPEAUHDC____XZ(CDC*);                
 extern "C" void MS_ABI impl__HIMETRICtoDP_CDC__QEBAXPEAUtagSIZE___Z(const CDC*, SIZE*); // core/gdi/CDC.cpp
 extern "C" void MS_ABI impl__DPtoHIMETRIC_CDC__QEBAXPEAUtagSIZE___Z(const CDC*, SIZE*); // core/gdi/CDC.cpp
 
+extern "C" void MS_ABI impl__DisconnectSink_COleControlSite__IEAAXAEBU_GUID__K_Z(COleControlSite*,const GUID*,DWORD);
+extern "C" void MS_ABI impl__BindProperty_COleControlSite__UEAAXJPEAVCWnd___Z(void*,long,void*);
 namespace {
-
-// Retail stores the position RECT at +0x5c and CONTROLINFO at +0xb8. Both
-// now live in OleControlSiteState, keyed by the site. This small local list is
-// retained only for the separately allocated CDataSourceControl, whose cleanup
-// is tied to this translation unit's placement thunks.
-//
-// The list is plain singly linked rather than a std::map on purpose:
-// std::map's insert/erase pull in the out-of-line libstdc++ red-black-tree
-// helpers, and this translation unit is checked for exactly that kind of new
-// external reference.  Sites are few, so a linear scan is adequate, and
-// RemoveSiteExtra() below is called from ~COleControlSite (defined in this
-// file) so entries do not outlive their site.
-struct SiteExtra {
-    const COleControlSite* site;
-    SiteExtra* next;
-    void* dataSourceControl;
-};
 
 // GetControlInfo entry RVA 0x23b1b0 (mfc140u) writes sizeof(CONTROLINFO) == 0x18 into ctlInfo.cb.
 static_assert(sizeof(CONTROLINFO) == 0x18, "CONTROLINFO must match the retail 0x18-byte cb");
 // Retail sizes its accelerator scratch buffer as cAccel * 6 (0x239885).
 static_assert(sizeof(ACCEL) == 6, "ACCEL must be the packed 6-byte Win32 layout");
 
-SiteExtra* g_pSiteExtraHead = nullptr;
-
-SiteExtra& SiteExtraOf(COleControlSite* pSite) {
-    for (SiteExtra* p = g_pSiteExtraHead; p; p = p->next) {
-        if (p->site == pSite) return *p;
-    }
-    SiteExtra* p = new SiteExtra();
-    p->site = pSite;
-    p->next = g_pSiteExtraHead;
-    p->dataSourceControl = nullptr;
-    g_pSiteExtraHead = p;
-    return *p;
-}
-
-void RemoveSiteExtra(const COleControlSite* pSite) {
-    SiteExtra** pp = &g_pSiteExtraHead;
-    while (*pp) {
-        if ((*pp)->site == pSite) {
-            SiteExtra* dead = *pp;
-            *pp = dead->next;
-            if (dead->dataSourceControl) {
-                impl___1CDataSourceControl__UEAA_XZ(dead->dataSourceControl);
-                impl___3_YAXPEAX_Z(dead->dataSourceControl);
-            }
-            delete dead;
-            return;
-        }
-        pp = &(*pp)->next;
-    }
-}
-
 // The site position rect (retail +0x5c).  Seeded once from the live window so
 // that sites created through OpenMFC's CreateControl() still report a rect.
 RECT& SiteRect(COleControlSite* pSite) {
-    OleControlSiteState* state = GetOleControlSiteState(pSite, true);
-    if (!state->rectValid) {
-        state->rect = GetSitePositionRect(pSite);
-        state->rectValid = true;
-    }
-    return state->rect;
+    return pSite->m_rect;
 }
 
 // The control id retail keeps at +0x58. The shared per-site state is also the
 // copy COleControlContainer reads through TryGetControlSiteId.
 UINT SiteControlId(COleControlSite* pSite) {
-    if (!pSite) return 0;
-    OleControlSiteState* state = GetOleControlSiteState(pSite, true);
-    return state->controlId;
+    return pSite->m_nID;
 }
 
 void SetSiteControlId(COleControlSite* pSite, UINT nID) {
-    if (!pSite) return;
-    GetOleControlSiteState(pSite, true)->controlId = nID;
-    SetControlSiteId(pSite, nID);
+    pSite->m_nID=nID;
 }
 
-// Retail caches the object's misc status in a member at +0xb0 when the control
-// is created.  OpenMFC keeps no such member, so it is asked for on demand.
+// Retail caches misc status at +0xb0 during creation.
 DWORD SiteMiscStatus(COleControlSite* pSite) {
-    DWORD dwMisc = 0;
-    if (pSite && pSite->m_lpObject) {
-        pSite->m_lpObject->GetMiscStatus(DVASPECT_CONTENT, &dwMisc);
-    }
-    return dwMisc;
+    return pSite->m_dwMiscStatus;
 }
 
 template <class TInterface>
@@ -270,51 +153,16 @@ TInterface* SiteQueryObject(COleControlSite* pSite, REFIID iid) {
     return p;
 }
 
-// COleControlSite::SetPropertyV — retail 0x239ca0.  The retail body rewrites
-// the VARTYPE into MFC's one-byte VTS parameter code and picks PROPERTYPUT vs
-// PROPERTYPUTREF from it:
-//    vt & VT_BYREF -> vt = (vt & ~VT_BYREF) | 0x40   (MFC's byref marker)
-//    vt == VT_BSTR -> parameter code 0x0e, PROPERTYPUT
-//    vt & 0x8000   -> strip the bit, PROPERTYPUTREF
-//    vt == VT_DISPATCH -> PROPERTYPUTREF
-//    otherwise     -> PROPERTYPUT
-// OpenMFC's MakeDispatchVariant() uses plain VT_ codes, where VT_BSTR already
-// means "an LPCWSTR argument" — the same thing retail's 0x0e means — so the
-// VT_BSTR rewrite is a no-op here.  MakeDispatchVariant does not decode the
-// 0x40 byref marker; a byref put therefore fails with DISP_E_TYPEMISMATCH
-// rather than being marshalled.
-HRESULT SitePutPropertyV(COleControlSite* pSite, DISPID dispid, VARTYPE vtProp, va_list argList) {
-    if (!pSite) return E_POINTER;
-    WORD wFlags = DISPATCH_PROPERTYPUT;
-    unsigned vt = vtProp;
-    if (vt & VT_BYREF) {
-        vt = (vt & ~static_cast<unsigned>(VT_BYREF)) | 0x40u;
-    }
-    if (vt == VT_BSTR) {
-        // retail: parameter code 0x0e; OpenMFC spells the same thing VT_BSTR.
-    } else if (vt & 0x8000u) {
-        vt &= 0x7fffu;
-        wFlags = DISPATCH_PROPERTYPUTREF;
-    } else if (vt == VT_DISPATCH) {
-        wFlags = DISPATCH_PROPERTYPUTREF;
-    }
-    BYTE params[2] = { static_cast<BYTE>(vt), 0 };
-    return pSite->InvokeHelperV(dispid, wFlags, VT_EMPTY, nullptr, params, argList);
-}
-
-// COleControlSite::SafeSetProperty — retail 0x239de0.  The straight-line path
-// is `call SetPropertyV (slot 0xd8); mov $0x1,%eax`, and the exception
-// continuation at 0x239e10 reloads eax from a stack slot that only the catch
-// funclet writes, so the failure value is not visible in the linear
-// disassembly; the documented contract is nonzero on success and 0 when the
-// put throws.  OpenMFC's InvokeHelperV reports failure as an HRESULT instead of
-// throwing, so success is the SUCCEEDED() of that call.
-BOOL SiteSafeSetProperty(COleControlSite* pSite, DISPID dispid, int vtProp, ...) {
-    va_list argList;
-    va_start(argList, vtProp);
-    HRESULT hr = SitePutPropertyV(pSite, dispid, static_cast<VARTYPE>(vtProp), argList);
-    va_end(argList);
-    return SUCCEEDED(hr);
+// Retail 0x23b6a0 rewrites BYREF into VTS's 0x40 marker, then invokes
+// the retail InvokeHelperV slot (26); SetPropertyV itself is slot 27.
+void SitePutPropertyV(COleControlSite* site,DISPID dispid,VARTYPE type,va_list args) {
+    unsigned code=type;
+    if(code&VT_BYREF)code=(code&~unsigned(VT_BYREF))|0x40;
+    WORD flags=DISPATCH_PROPERTYPUT;
+    if(code&0x8000){code&=0x7fff;flags=DISPATCH_PROPERTYPUTREF;}
+    else if(code==VT_DISPATCH)flags=DISPATCH_PROPERTYPUTREF;
+    BYTE parameters[2]={static_cast<BYTE>(code),0};
+    openmfc::ole_dialog_abi::Call<26,void>(site,dispid,flags,static_cast<VARTYPE>(VT_EMPTY),static_cast<void*>(nullptr),static_cast<const BYTE*>(parameters),args);
 }
 
 // The unexported style helper at retail 0x288bf8 (MFC calls it AfxModifyStyle;
@@ -430,9 +278,9 @@ long DscUpdateCursor(void* pDsc) {                                   // slot 6
 }
 
 // Retail site+0xd8 (m_pDataSourceControl).  EnableDSC stores the object in the
-// RetailTailStorage member at that very offset (and in SiteExtra, which owns it).
+// member at that offset; the destructor owns it.
 void* SiteDataSourceControl(COleControlSite* pSite) {
-    return pSite->m_retailTail.m_pDataSourceControl;
+    return pSite->m_pDataSourceControl;
 }
 
 // The owner of an MFC nested interface part: retail METHOD_PROLOGUE subtracts
@@ -463,124 +311,67 @@ void AdjustOccContainerWindowlessCount(COleControlContainer* p, int delta) { if 
 void SetOccContainerFocusSite(COleControlContainer* pCont, COleControlSite* pSite);
 } } }
 
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
 // Symbol: ??0COleControlSite@@QEAA@PEAVCOleControlContainer@@@Z
-// COleControlSite::COleControlSite(COleControlContainer* pCtrlCont)
-extern "C" COleControlSite* MS_ABI impl___0COleControlSite__QEAA_PEAVCOleControlContainer___Z(
-    COleControlSite* pThis, COleControlContainer* pCtrlCont) {
-    return ::new (static_cast<void*>(pThis)) COleControlSite(pCtrlCont);
-}
+// Retail mfc140u RVA 0x2394e0.
+extern "C" COleControlSite* MS_ABI impl___0COleControlSite__QEAA_PEAVCOleControlContainer___Z(COleControlSite* pThis,COleControlContainer* pCtrlCont) { return new(pThis) COleControlSite(pCtrlCont); }
 COleControlSite::COleControlSite(COleControlContainer* pCtrlCont)
-    : m_pCtrlCont(pCtrlCont), m_pControl(nullptr),
-      m_lpObject(nullptr), m_lpInPlaceObject(nullptr), m_lpDispatch(nullptr),
-      m_hWnd(nullptr), m_bInPlaceActive(FALSE), m_dwStyle(0) {
-    memset(_olecontrolsite_padding, 0, sizeof(_olecontrolsite_padding));
+    : m_pCtrlCont(pCtrlCont), m_pWndCtrl(nullptr), m_nID(UINT(-1)), m_rect{},
+      m_pObject(nullptr), m_pInPlaceObject(nullptr), m_pActiveObject(nullptr),
+      m_pWindowlessObject(nullptr),m_dwEventSink(0),m_dwPropNotifySink(0),
+      m_dwMiscStatus(0),m_bIsWindowless(FALSE),m_bIgnoreNotify(FALSE),m_dwNotifyDBEvents(0),
+      m_pDataSourceControl(nullptr),m_pBindings(nullptr),m_pDSCSiteOrRowSource(nullptr),
+      m_defdispid(0),m_dwType(0),m_bIsDirty(FALSE),m_pDC(nullptr) {
+    // Retail 0x2394e0 deliberately leaves HWND, event IID, styles and CONTROLINFO untouched.
     openmfc::ole_dialog_abi::Install(this,g_retailVft_COleControlSite);
+    m_xOleClientSiteVftable=const_cast<void**>(g_retailVft_SiteOleClientSite);
+    m_xOleIPSiteVftable=const_cast<void**>(g_retailVft_SiteOleIPSite);
+    m_xOleControlSiteVftable=const_cast<void**>(g_retailVft_SiteOleControlSite);
+    m_xAmbientPropsVftable=const_cast<void**>(g_retailVft_SiteAmbientProps);
+    m_xPropertyNotifySinkVftable=const_cast<void**>(g_retailVft_SitePropertyNotifySink);
+    m_xEventSinkVftable=const_cast<void**>(g_retailVft_SiteEventSink);
+    m_xBoundObjectSiteVftable=const_cast<void**>(g_retailVft_SiteBoundObjectSite);
+    m_xNotifyDBEventsVftable=const_cast<void**>(g_retailVft_SiteNotifyDBEvents);
+    m_xRowsetNotifyVftable=const_cast<void**>(g_retailVft_SiteRowsetNotify);
+    memset(&m_varResult,0,sizeof(m_varResult));
 }
+
 COleControlSite::~COleControlSite() {
+    // Retail 0x2396b0: destruction owns interface and binding cleanup.
     openmfc::ole_dialog_abi::Install(this,g_retailVft_COleControlSite);
-    COleControlSite::DestroyControl();
-    RemoveControlSiteState(this);
-    RemoveSiteExtra(this);
-    ForgetCaptureSite(this);
+    if(m_pCtrlCont && m_pCtrlCont->m_pSiteCapture==this)m_pCtrlCont->m_pSiteCapture=nullptr;
+    if(m_pDataSourceControl) {
+        openmfc::ole_dialog_abi::Call<0,void>(m_pDataSourceControl,1u);
+        m_pDataSourceControl=nullptr;
+    }
+    impl__DetachWindow_COleControlSite__QEAAXXZ(this);
+    impl__DisconnectSink_COleControlSite__IEAAXAEBU_GUID__K_Z(this,&m_iidEvents,m_dwEventSink);
+    impl__DisconnectSink_COleControlSite__IEAAXAEBU_GUID__K_Z(this,&IID_IPropertyNotifySink,m_dwPropNotifySink);
+    static const GUID notifyDB={0xdb526cc0,0xd188,0x11cd,{0xad,0x48,0,0xaa,0,0x3c,0x9c,0xb6}};
+    impl__DisconnectSink_COleControlSite__IEAAXAEBU_GUID__K_Z(this,&notifyDB,m_dwNotifyDBEvents);
+    if(m_pWindowlessObject){m_pWindowlessObject->Release();m_pWindowlessObject=nullptr;}
+    if(m_pInPlaceObject){m_pInPlaceObject->InPlaceDeactivate();m_pInPlaceObject->Release();m_pInPlaceObject=nullptr;}
+    if(m_pActiveObject){m_pActiveObject->Release();m_pActiveObject=nullptr;}
+    if(m_pObject){m_pObject->SetClientSite(nullptr);m_pObject->Close(OLECLOSE_NOSAVE);m_pObject->Release();m_pObject=nullptr;}
+    ::VariantClear(&m_varResult);
+    impl__BindProperty_COleControlSite__UEAAXJPEAVCWnd___Z(this,-1,nullptr);
+    if(m_defdispid && m_pDSCSiteOrRowSource) {
+        auto* source=static_cast<COleControlSite*>(m_pDSCSiteOrRowSource);
+        if(source->m_pDataSourceControl)DscBindPropSite(source->m_pDataSourceControl,this,FALSE);
+    }
+    if(m_pCtrlCont && m_bIsWindowless)--m_pCtrlCont->m_nWindowlessControls;
+    auto module=::GetModuleHandleW(L"mfcm140u.dll");
+    using ReleaseManaged=void(__cdecl*)(IUnknown*);
+    auto releaseManaged=module?reinterpret_cast<ReleaseManaged>(::GetProcAddress(module,"AfxmReleaseManagedReferences")):nullptr;
+    for(IUnknown* part:{reinterpret_cast<IUnknown*>(&m_xPropertyNotifySinkVftable),reinterpret_cast<IUnknown*>(&m_xEventSinkVftable)}) {
+        IUnknown* identity=nullptr;
+        if(SUCCEEDED(part->QueryInterface(IID_IUnknown,reinterpret_cast<void**>(&identity))) && identity){if(releaseManaged)releaseManaged(identity);identity->Release();}
+    }
 }
-BOOL COleControlSite::CreateControl(CWnd* pWndCtrl, REFCLSID clsid, const wchar_t* lpszWindowName,
+HRESULT COleControlSite::CreateControl(CWnd* pWndCtrl, REFCLSID clsid, const wchar_t* lpszWindowName,
                                      DWORD dwStyle, const RECT& rect, UINT nID, CFile* pPersist,
                                      BOOL bStorage, BSTR bstrLicKey) {
-    (void)lpszWindowName; (void)pPersist; (void)bStorage;
-    m_dwStyle = dwStyle;
-    SetSiteControlId(this, nID);
-
-    // Use CoCreateInstance (with optional license via IClassFactory2)
-    IUnknown* pUnk = nullptr;
-    HRESULT hr;
-    if (bstrLicKey) {
-        IClassFactory2* pCF2 = nullptr;
-        hr = CoGetClassObject(clsid, CLSCTX_INPROC_SERVER, nullptr, IID_IClassFactory2,
-                              reinterpret_cast<void**>(&pCF2));
-        if (SUCCEEDED(hr) && pCF2) {
-            hr = pCF2->CreateInstanceLic(nullptr, nullptr, IID_IUnknown, bstrLicKey,
-                                          reinterpret_cast<void**>(&pUnk));
-            pCF2->Release();
-        } else {
-            hr = CoCreateInstance(clsid, nullptr, CLSCTX_INPROC_SERVER, IID_IUnknown,
-                                  reinterpret_cast<void**>(&pUnk));
-        }
-    } else {
-        hr = CoCreateInstance(clsid, nullptr, CLSCTX_INPROC_SERVER, IID_IUnknown,
-                              reinterpret_cast<void**>(&pUnk));
-    }
-    if (FAILED(hr) || !pUnk) return FALSE;
-
-    // Get IOleObject
-    hr = pUnk->QueryInterface(IID_IOleObject, reinterpret_cast<void**>(&m_lpObject));
-    if (FAILED(hr)) { pUnk->Release(); return FALSE; }
-
-    // Get IDispatch
-    pUnk->QueryInterface(IID_IDispatch, reinterpret_cast<void**>(&m_lpDispatch));
-
-    // Get IOleInPlaceObject
-    pUnk->QueryInterface(IID_IOleInPlaceObject, reinterpret_cast<void**>(&m_lpInPlaceObject));
-
-    pUnk->Release();
-
-    ControlSiteAdapter* pAdapter = GetControlSiteAdapter(this, true);
-    if (!pAdapter) {
-        openmfc::ole_dialog_abi::Call<24,BOOL>(this);
-        return FALSE;
-    }
-    hr = m_lpObject->SetClientSite(static_cast<IOleClientSite*>(pAdapter));
-    if (FAILED(hr)) {
-        openmfc::ole_dialog_abi::Call<24,BOOL>(this);
-        return FALSE;
-    }
-    OleSetContainedObject(m_lpObject, TRUE);
-
-    // Set host names
-    m_lpObject->SetHostNames(L"OpenMFC", lpszWindowName ? lpszWindowName : L"");
-
-    // Activate in-place if we have a parent window
-    HWND hParent = pWndCtrl ? pWndCtrl->GetSafeHwnd() : nullptr;
-    if (!hParent) {
-        hParent = GetSiteParentWindow(this);
-    }
-    if (hParent) {
-        hr = m_lpObject->DoVerb(OLEIVERB_INPLACEACTIVATE, nullptr,
-                                static_cast<IOleClientSite*>(pAdapter), 0, hParent, &rect);
-        if (SUCCEEDED(hr)) {
-            m_bInPlaceActive = TRUE;
-            // Retrieve the in-place window handle
-            if (m_lpInPlaceObject) {
-                m_lpInPlaceObject->GetWindow(&m_hWnd);
-                m_lpInPlaceObject->SetObjectRects(&rect, &rect);
-            }
-        }
-    }
-
-    return TRUE;
+    POINT pt={rect.left,rect.top};SIZE size={rect.right-rect.left,rect.bottom-rect.top};
+    return openmfc::ole_dialog_abi::Call<22,HRESULT>(this,pWndCtrl,&clsid,lpszWindowName,dwStyle,&pt,&size,nID,pPersist,bStorage,bstrLicKey);
 }
 BOOL COleControlSite::CreateControl(CWnd* pWndCtrl, const wchar_t* lpszProgID,
                                      DWORD dwStyle, const RECT& rect, UINT nID) {
@@ -591,28 +382,16 @@ BOOL COleControlSite::CreateControl(CWnd* pWndCtrl, const wchar_t* lpszProgID,
     return CreateControl(pWndCtrl, clsid, L"", dwStyle, rect, nID);
 }
 BOOL COleControlSite::DestroyControl() {
-    // Attached CWnd wrappers and the active-object reference now have live
-    // users through the container's retail interfaces. Clear both on teardown.
-    if(auto* state=GetOleControlSiteState(this,false)) {
-        auto* window=state->windowControl;
-        state->windowControl=nullptr;
-        if(window && window->m_pCtrlSite==this)window->m_pCtrlSite=nullptr;
-        auto* active=state->activeObject;
-        state->activeObject=nullptr;
-        if(active)active->Release();
-    }
-    if (m_lpObject) { m_lpObject->SetClientSite(nullptr); }
-    if (m_lpObject) { m_lpObject->Release(); m_lpObject = nullptr; }
-    if (m_lpInPlaceObject) { m_lpInPlaceObject->Release(); m_lpInPlaceObject = nullptr; }
-    if (m_lpDispatch) { m_lpDispatch->Release(); m_lpDispatch = nullptr; }
-    m_pControl = nullptr;
-    m_hWnd = nullptr;
-    m_bInPlaceActive = FALSE;
+    // Retail 0x23a3d0 hides the control through ShowWindow slot 42.
+    if(m_hWnd)m_pCtrlCont->m_siteMap.RemoveKey(m_hWnd);
+    openmfc::ole_dialog_abi::Call<42,BOOL>(this,FALSE);
+    if(!m_pCtrlCont->COleControlContainer::DeleteSite(this))
+        openmfc::ole_dialog_abi::Call<1,void>(this,1u);
     return TRUE;
 }
 void COleControlSite::Activate(BOOL bActivate) {
     if (bActivate) {
-        if (!m_bInPlaceActive && m_lpObject) {
+        if (!m_pInPlaceObject && m_lpObject) {
             HWND hParent = m_hWnd ? ::GetParent(m_hWnd) : nullptr;
             if (!hParent && m_pCtrlCont && m_pCtrlCont->GetWnd())
                 hParent = m_pCtrlCont->GetWnd()->GetSafeHwnd();
@@ -623,14 +402,14 @@ void COleControlSite::Activate(BOOL bActivate) {
                 } else {
                     ::GetClientRect(hParent, &rc);
                 }
-                ControlSiteAdapter* pAdapter = GetControlSiteAdapter(this, true);
+                IOleClientSite* pAdapter = GetControlSiteClientSite(this, true);
                 if (!pAdapter) {
                     return;
                 }
                 HRESULT hr = m_lpObject->DoVerb(OLEIVERB_INPLACEACTIVATE, nullptr,
                                                 static_cast<IOleClientSite*>(pAdapter), 0, hParent, &rc);
                 if (SUCCEEDED(hr)) {
-                    m_bInPlaceActive = TRUE;
+
                     if (m_lpInPlaceObject && !m_hWnd)
                         m_lpInPlaceObject->GetWindow(&m_hWnd);
                     if (m_lpInPlaceObject)
@@ -643,36 +422,36 @@ void COleControlSite::Activate(BOOL bActivate) {
     }
 }
 void COleControlSite::Deactivate() {
-    if (m_bInPlaceActive && m_lpInPlaceObject) {
+    if (m_pInPlaceObject && m_lpInPlaceObject) {
         m_lpInPlaceObject->InPlaceDeactivate();
     }
-    m_bInPlaceActive = FALSE;
+
 }
 BOOL COleControlSite::IsInPlaceActive() const {
-    return m_bInPlaceActive;
+    return m_pInPlaceObject!=nullptr;
 }
 void COleControlSite::SetProperty(DISPID dwDispID, VARTYPE vtProp, ...) {
-    BYTE params[2] = { static_cast<BYTE>(vtProp), 0 };
-    va_list args;
-    va_start(args, vtProp);
-    InvokeHelperV(dwDispID, DISPATCH_PROPERTYPUT, VT_EMPTY, nullptr,
-                  params, args);
+    va_list args;va_start(args,vtProp);
+    openmfc::ole_dialog_abi::Call<27,void>(this,dwDispID,vtProp,args);
     va_end(args);
 }
 void COleControlSite::GetProperty(DISPID dwDispID, VARTYPE vtProp, void* pvProp) {
-    InvokeHelper(dwDispID, DISPATCH_PROPERTYGET, vtProp, pvProp, nullptr);
+    openmfc::ole_dialog_abi::Call<28,void>(this,dwDispID,static_cast<WORD>(DISPATCH_PROPERTYGET),vtProp,pvProp,static_cast<const BYTE*>(nullptr));
 }
 HRESULT COleControlSite::InvokeHelper(DISPID dwDispID, WORD wFlags, VARTYPE vtRet,
                                        void* pvRet, const BYTE* pbParamInfo, ...) {
-    va_list args;
-    va_start(args, pbParamInfo);
-    HRESULT hr = InvokeHelperV(dwDispID, wFlags, vtRet, pvRet, pbParamInfo, args);
-    va_end(args);
-    return hr;
+    va_list args;va_start(args,pbParamInfo);
+    openmfc::ole_dialog_abi::Call<26,void>(this,dwDispID,wFlags,vtRet,pvRet,pbParamInfo,args);
+    va_end(args);return S_OK;
 }
 HRESULT COleControlSite::InvokeHelperV(DISPID dwDispID, WORD wFlags, VARTYPE vtRet,
                                         void* pvRet, const BYTE* pbParamInfo, va_list argList) {
-    if (!m_lpDispatch) return E_POINTER;
+    // Retail 0x23b5f0 lazily attaches the object's IDispatch to the real driver.
+    if(!m_dispDriver.GetIDispatch() && m_pObject) {
+        IDispatch* dispatch=nullptr;
+        if(SUCCEEDED(m_pObject->QueryInterface(IID_IDispatch,reinterpret_cast<void**>(&dispatch))))m_dispDriver.AttachDispatch(dispatch,TRUE);
+    }
+    if (!m_dispDriver.GetIDispatch()) return E_POINTER;
 
     int cParams = CountDispatchParams(pbParamInfo);
     std::vector<VARIANTARG> params(static_cast<size_t>(cParams));
@@ -702,7 +481,7 @@ HRESULT COleControlSite::InvokeHelperV(DISPID dwDispID, WORD wFlags, VARTYPE vtR
     VariantInit(&result);
     EXCEPINFO excep = {};
     UINT argErr = 0;
-    HRESULT hr = m_lpDispatch->Invoke(dwDispID, IID_NULL, LOCALE_USER_DEFAULT, wFlags,
+    HRESULT hr = m_dispDriver.GetIDispatch()->Invoke(dwDispID, IID_NULL, LOCALE_USER_DEFAULT, wFlags,
                                       &dispParams, &result, &excep, &argErr);
 
     for (int i = 0; i < cParams; ++i) {
@@ -727,7 +506,7 @@ BOOL COleControlSite::GetAmbientProperty(DISPID dwDispid, VARTYPE vtProp, void* 
         return FALSE;
     }
 
-    if (m_lpDispatch &&
+    if (m_dispDriver.GetIDispatch() &&
         SUCCEEDED(InvokeHelper(dwDispid, DISPATCH_PROPERTYGET, vtProp, pvProp, nullptr))) {
         return TRUE;
     }
@@ -771,10 +550,6 @@ long COleControlSite::GetContainer(IOleContainer** ppContainer) {
     return E_NOINTERFACE;
 }
 void COleControlSite::ShowPropertyFrame() {
-    if (m_pControl) {
-        m_pControl->ShowPropertyPages();
-        return;
-    }
     if (!m_lpObject) {
         return;
     }
@@ -810,7 +585,7 @@ COleControlContainer* COleControlSite::GetContainer() const {
     return m_pCtrlCont;
 }
 COleControl* COleControlSite::GetControl() const {
-    return m_pControl;
+    return m_pWndCtrl && m_pWndCtrl->IsKindOf(COleControl::GetThisClass()) ? static_cast<COleControl*>(m_pWndCtrl) : nullptr;
 }
 LPOLEOBJECT COleControlSite::GetOleObject() {
     return m_lpObject;
@@ -819,32 +594,21 @@ LPOLEINPLACEOBJECT COleControlSite::GetInPlaceObject() {
     return m_lpInPlaceObject;
 }
 LPDISPATCH COleControlSite::GetDispatch() {
-    return m_lpDispatch;
+    return m_dispDriver.GetIDispatch();
 }
 
-// === Moved from ManualThunks.cpp ===
-// COleControlSite::CreateControl(CWnd*, const CControlCreationInfo&, ...) —
-// mfc140u 0x239c00 is a forwarder to CreateControlCommon (vtable slot 0x198):
-//   return CreateControlCommon(pWndCtrl, creationInfo.m_clsid (+0x10), creationInfo,
-//                              NULL, dwStyle, ppt, psize, nID, NULL, FALSE, NULL);
-// OpenMFC calls the CreateControlCommon thunk directly (no retail vtable).
+// Symbol: ?CreateControl@COleControlSite@@QEAAJPEAVCWnd@@AEBVCControlCreationInfo@@KPEBUtagPOINT@@PEBUtagSIZE@@I@Z
+// Retail mfc140u RVA 0x239c00.
 extern "C" long MS_ABI impl__CreateControl_COleControlSite__QEAAJPEAVCWnd__AEBVCControlCreationInfo__KPEBUtagPOINT__PEBUtagSIZE__I_Z(
     COleControlSite* pThis, CWnd* pWndCtrl, const CControlCreationInfo& creationInfo,
     DWORD dwStyle, const POINT* ppt, const SIZE* psize, UINT nID) {
     const GUID& clsid = *reinterpret_cast<const GUID*>(
         reinterpret_cast<const BYTE*>(&creationInfo) + 0x10);
-    return impl__CreateControlCommon_COleControlSite__MEAAJPEAVCWnd__AEBU_GUID__AEBVCControlCreationInfo__PEB_WKPEBUtagPOINT__PEBUtagSIZE__IPEAVCFile__HPEA_W_Z(
-        pThis, pWndCtrl, clsid, creationInfo, nullptr, dwStyle, ppt, psize, nID,
-        nullptr, FALSE, nullptr);
+    return openmfc::ole_dialog_abi::Call<51,HRESULT>(pThis,pWndCtrl,&clsid,&creationInfo,static_cast<const wchar_t*>(nullptr),dwStyle,ppt,psize,nID,static_cast<CFile*>(nullptr),FALSE,static_cast<BSTR>(nullptr));
 }
 
-
-// COleControlSite::CreateControl(CWnd*, REFCLSID, ...) — mfc140u 0x239b30
-// builds a default CControlCreationInfo on the stack (m_hk = NullHandle (2) at
-// +0x00, m_nHandle = 0 at +0x08; the CLSID at +0x10 is left unwritten) and
-// forwards every argument to CreateControlCommon (vtable slot 0x198).  The
-// local record follows the layout pinned in detail/CControlCreationInfoSupport.h;
-// its unread CLSID is zeroed here.
+// Symbol: ?CreateControl@COleControlSite@@UEAAJPEAVCWnd@@AEBU_GUID@@PEB_WKPEBUtagPOINT@@PEBUtagSIZE@@IPEAVCFile@@HPEA_W@Z
+// Retail mfc140u RVA 0x239b30.
 extern "C" long MS_ABI impl__CreateControl_COleControlSite__UEAAJPEAVCWnd__AEBU_GUID__PEB_WKPEBUtagPOINT__PEBUtagSIZE__IPEAVCFile__HPEA_W_Z(
     COleControlSite* pThis, CWnd* pWndCtrl, const GUID& clsid, const wchar_t* lpszWindowName,
     DWORD dwStyle, const POINT* ppt, const SIZE* psize, UINT nID, CFile* pPersist,
@@ -861,21 +625,15 @@ extern "C" long MS_ABI impl__CreateControl_COleControlSite__UEAAJPEAVCWnd__AEBU_
     CreationInfoRecord info = {};
     info.m_hk = 2;   // CControlCreationInfo::NullHandle
     info.m_nHandle = 0;
-    return impl__CreateControlCommon_COleControlSite__MEAAJPEAVCWnd__AEBU_GUID__AEBVCControlCreationInfo__PEB_WKPEBUtagPOINT__PEBUtagSIZE__IPEAVCFile__HPEA_W_Z(
-        pThis, pWndCtrl, clsid, *reinterpret_cast<const CControlCreationInfo*>(&info),
-        lpszWindowName, dwStyle, ppt, psize, nID, pPersist, bStorage, bstrLicKey);
+    return openmfc::ole_dialog_abi::Call<51,HRESULT>(pThis,pWndCtrl,&clsid,&info,lpszWindowName,dwStyle,ppt,psize,nID,pPersist,bStorage,bstrLicKey);
 }
 
-
 // Symbol: ?GetProperty@COleControlSite@@UEBAXJGPEAX@Z
-// COleControlSite::GetProperty() — retail vtable slot 0xe8 (0x239d70); the
-// other members of this class reach the control's property through it.  It is
-// the same lookup OpenMFC's C++ COleControlSite::GetProperty performs
-// (InvokeHelper with DISPATCH_PROPERTYGET), which is defined in this file.
+// Retail mfc140u RVA 0x23b770.
 extern "C" void MS_ABI impl__GetProperty_COleControlSite__UEBAXJGPEAX_Z(
     COleControlSite* pThis, long dispid, unsigned short vtProp, void* pvProp) {
-    if (!pThis) return;
-    pThis->COleControlSite::GetProperty(dispid, static_cast<VARTYPE>(vtProp), pvProp);
+    // Retail 0x23b770 delegates to InvokeHelper slot 28.
+    openmfc::ole_dialog_abi::Call<28,void>(pThis,dispid,static_cast<WORD>(DISPATCH_PROPERTYGET),vtProp,pvProp,static_cast<const BYTE*>(nullptr));
 }
 
 // Symbol: ?AttachWindow@COleControlSite@@QEAAXXZ
@@ -900,28 +658,12 @@ extern "C" void MS_ABI impl__AttachWindow_COleControlSite__QEAAXXZ(COleControlSi
     pThis->m_hWnd = hWnd;
 }
 
-// COleControlSite::BindDefaultProperty() — mfc140u 0x23c050:
-//   if (m_pDSCSite(+0xe8)) {
-//       m_pDSCSite->m_pDataSourceControl(+0xd8)->BindProp(this, FALSE);   // slot 3
-//       m_pDSCSite->m_pDataSourceControl->BindColumns();                  // slot 4
-//       m_pDSCSite = NULL;
-//   }
-//   if (pDSCWnd) {
-//       pDSCWnd->m_pCtrlSite(CWnd+0xd0)->EnableDSC();                     // slot 0x178
-//       m_pDSCSite = pDSCWnd->m_pCtrlSite;
-//       m_defdispid(+0xf0) = dispid;  m_dwType(+0xf4) = vtProp;
-//       m_strDataField(+0xf8).SetString(lpszFieldName, lpszFieldName ? wcslen : 0);
-//       m_pDSCSite->m_pDataSourceControl->BindProp(this, TRUE);           // slot 3
-//       m_pDSCSite->m_pDataSourceControl->BindColumns();                  // slot 4
-//   }
-// +0xd8/+0xe8/+0xf0/+0xf4 are RetailTailStorage fields at those offsets.  The
-// tail's +0xf8 CString storage is raw (never constructed), so the field name is
-// kept in OleControlSiteState::dataField.  EnableDSC is called through its
-// thunk.  Retail dereferences a null pDSCWnd->m_pCtrlSite; that case returns.
+// Symbol: ?BindDefaultProperty@COleControlSite@@UEAAXJGPEB_WPEAVCWnd@@@Z
+// Retail mfc140u RVA 0x23c050.
 extern "C" void MS_ABI impl__BindDefaultProperty_COleControlSite__UEAAXJGPEB_WPEAVCWnd___Z(
     void* pThis, long dispid, unsigned short vtProp, const wchar_t* lpszFieldName, void* pDSCWnd) {
     COleControlSite* pSite = static_cast<COleControlSite*>(pThis);
-    COleControlSite::RetailTailStorage& tail = pSite->m_retailTail;
+    COleControlSite& tail = *pSite;
     if (tail.m_pDSCSiteOrRowSource) {
         COleControlSite* pOld = static_cast<COleControlSite*>(tail.m_pDSCSiteOrRowSource);
         DscBindPropSite(SiteDataSourceControl(pOld), pSite, FALSE);
@@ -935,30 +677,13 @@ extern "C" void MS_ABI impl__BindDefaultProperty_COleControlSite__UEAAXJGPEB_WPE
     tail.m_pDSCSiteOrRowSource = pDscSite;
     tail.m_defdispid = dispid;
     tail.m_dwType = vtProp;
-    GetOleControlSiteState(pSite, true)->dataField = lpszFieldName ? lpszFieldName : L"";
+    pSite->m_strDataField = lpszFieldName ? lpszFieldName : L"";
     DscBindPropSite(SiteDataSourceControl(pDscSite), pSite, TRUE);
     DscBindColumns(SiteDataSourceControl(pDscSite));
 }
 
-// COleControlSite::BindProperty() — mfc140u 0x23c170.  The bound-property
-// list head is m_pBindings (+0xe0), whose nodes are 0x28-byte
-// CDataBoundProperty records (layout pinned in core/ole/CDataBoundProperty.cpp:
-// m_pClientSite +0x00, m_ctlid +0x08, m_dispid +0x0c, m_pDSCSite +0x10,
-// m_bIsDirty +0x1c, m_pNext +0x20).
-//   if (pWndDSC && dispid != DISPID_UNKNOWN (-1)) {
-//       node = new CDataBoundProperty(m_pBindings, dispid, 0);   // inlined ctor
-//       m_pBindings = node;
-//       node->m_pDSCSite = pWndDSC->m_pCtrlSite(CWnd+0xd0);
-//       node->m_pClientSite = this;
-//       node->m_pDSCSite->EnableDSC();                              // slot 0x178
-//       node->m_pDSCSite->m_pDataSourceControl(+0xd8)->BindProp(node, TRUE);  // slot 2
-//   } else {
-//       walk m_pBindings for the first node with (dispid == -1 || node->m_dispid
-//       == dispid) && (!pWndDSC || node->m_pDSCSite == pWndDSC->m_pCtrlSite);
-//       unlink it; if (node->m_pDSCSite && its m_pDataSourceControl)
-//           ->BindProp(node, FALSE);                                // slot 2
-//       operator delete(node, 0x28);
-//   }
+// Symbol: ?BindProperty@COleControlSite@@UEAAXJPEAVCWnd@@@Z
+// Retail mfc140u RVA 0x23c170.
 extern "C" void MS_ABI impl__BindProperty_COleControlSite__UEAAXJPEAVCWnd___Z(
     void* pThis, long dispid, void* pDSCWnd) {
     struct BoundPropertyNode {
@@ -978,7 +703,7 @@ extern "C" void MS_ABI impl__BindProperty_COleControlSite__UEAAXJPEAVCWnd___Z(
     static_assert(sizeof(BoundPropertyNode) == 0x28, "CDataBoundProperty size");
 
     COleControlSite* pSite = static_cast<COleControlSite*>(pThis);
-    void*& head = pSite->m_retailTail.m_pBindings;
+    void*& head = pSite->m_pBindings;
     CWnd* pWnd = static_cast<CWnd*>(pDSCWnd);
     if (pWnd && dispid != -1) {
         BoundPropertyNode* node = static_cast<BoundPropertyNode*>(impl___2_YAPEAX_K_Z(0x28));
@@ -1036,45 +761,176 @@ extern "C" unsigned long MS_ABI impl__ConnectSink_COleControlSite__IEAAKAEBU_GUI
     return dwCookie;
 }
 
+extern "C" int MS_ABI impl__AfxOleInit__YAHXZ();
+extern "C" void* MS_ABI impl___0CArchiveStream__QEAA_PEAVCArchive___Z(void*,CArchive*);
+extern "C" int MS_ABI impl__GetEventIID_COleControlSite__QEAAHPEAU_GUID___Z(COleControlSite*,GUID*);
+extern "C" void MS_ABI impl__GetControlInfo_COleControlSite__IEAAXXZ(COleControlSite*);
+extern "C" BOOL MS_ABI impl__Attach_CWnd__QEAAHPEAUHWND_____Z(CWnd*,HWND);
+extern "C" HWND MS_ABI impl__UnsubclassWindow_CWnd__QEAAPEAUHWND____XZ(CWnd*);
+
 // Symbol: ?CreateControlCommon@COleControlSite@@MEAAJPEAVCWnd@@AEBU_GUID@@AEBVCControlCreationInfo@@PEB_WKPEBUtagPOINT@@PEBUtagSIZE@@IPEAVCFile@@HPEA_W@Z
-// Not implemented. Retail entry RVA 0x239c90 (mfc140u) writes the control
-// window/id/rect/style, misc-status and sink-cookie fields now represented by
-// RetailCOleControlSiteLayout and OleControlSiteState. It also back-links
-// pWndCtrl->m_pCtrlSite (+0xd0), dispatches virtual CreateOrLoad slots 0x1a0/
-// 0x1a8, and advises nested property/event sink interfaces at +0x158/+0x160.
-// OpenMFC still lacks the compatible nested interface vtables and CWnd site
-// backlink, so this body remains an explicit stub rather than a partial guess.
-// Signature retained with the mangled export's reference and aggregate types.
+// Retail mfc140u RVA 0x239c90.
 extern "C" long MS_ABI impl__CreateControlCommon_COleControlSite__MEAAJPEAVCWnd__AEBU_GUID__AEBVCControlCreationInfo__PEB_WKPEBUtagPOINT__PEBUtagSIZE__IPEAVCFile__HPEA_W_Z(
     COleControlSite* pThis, CWnd* pWndCtrl, const GUID& clsid,
     const CControlCreationInfo& creationInfo, const wchar_t* lpszWindowName,
     DWORD dwStyle, const POINT* ppt, const SIZE* psize, UINT nID, CFile* pPersist,
     BOOL bStorage, wchar_t* bstrLicKey) {
-    (void)pThis; (void)pWndCtrl; (void)clsid; (void)creationInfo; (void)lpszWindowName;
-    (void)dwStyle; (void)ppt; (void)psize; (void)nID; (void)pPersist; (void)bStorage; (void)bstrLicKey;
-    return E_FAIL;
+    // Retail 0x239c90: creation precedes window activation and ownership registration.
+    pThis->m_hWnd=nullptr;
+    if(pWndCtrl){pThis->m_pWndCtrl=pWndCtrl;pWndCtrl->m_pCtrlSite=pThis;}
+    auto* thread=reinterpret_cast<BYTE*>(AfxGetThreadState());
+    if(!*reinterpret_cast<BOOL*>(thread+0x1dc) && !impl__AfxOleInit__YAHXZ())return E_FAIL;
+    HRESULT result=*reinterpret_cast<const int*>(&creationInfo)==2
+        ? openmfc::ole_dialog_abi::Call<52,HRESULT>(pThis,&clsid,pPersist,bStorage,bstrLicKey)
+        : openmfc::ole_dialog_abi::Call<53,HRESULT>(pThis,&creationInfo);
+    if(FAILED(result))return result;
+    if(!pThis->m_pObject || !ppt)AfxThrowInvalidArgException();
+    pThis->m_nID=nID;
+    SIZE extent={};
+    if(!psize) {
+        pThis->m_pObject->GetExtent(DVASPECT_CONTENT,&extent);
+        HDC dc=::GetDC(nullptr);
+        extent.cx=MulDiv(extent.cx,::GetDeviceCaps(dc,LOGPIXELSX),2540);
+        extent.cy=MulDiv(extent.cy,::GetDeviceCaps(dc,LOGPIXELSY),2540);
+        ::ReleaseDC(nullptr,dc);psize=&extent;
+    }
+    pThis->m_rect={ppt->x,ppt->y,ppt->x+psize->cx,ppt->y+psize->cy};
+    pThis->m_dwStyleMask=0x30000|((pThis->m_dwMiscStatus&OLEMISC_ACTSLIKEBUTTON)?1:0);
+    if(pThis->m_dwMiscStatus&OLEMISC_INVISIBLEATRUNTIME)dwStyle&=~WS_VISIBLE;
+    pThis->m_dwStyle=dwStyle&pThis->m_dwStyleMask;
+    static const GUID notifyDB={0xdb526cc0,0xd188,0x11cd,{0xad,0x48,0,0xaa,0,0x3c,0x9c,0xb6}};
+    if(result!=S_FALSE) {
+        pThis->m_dwEventSink=impl__ConnectSink_COleControlSite__IEAAKAEBU_GUID__PEAUIUnknown___Z(pThis,&pThis->m_iidEvents,reinterpret_cast<IUnknown*>(&pThis->m_xEventSinkVftable));
+        pThis->m_dwPropNotifySink=impl__ConnectSink_COleControlSite__IEAAKAEBU_GUID__PEAUIUnknown___Z(pThis,&IID_IPropertyNotifySink,reinterpret_cast<IUnknown*>(&pThis->m_xPropertyNotifySinkVftable));
+    }
+    pThis->m_dwNotifyDBEvents=impl__ConnectSink_COleControlSite__IEAAKAEBU_GUID__PEAUIUnknown___Z(pThis,&notifyDB,reinterpret_cast<IUnknown*>(&pThis->m_xNotifyDBEventsVftable));
+    impl__SetExtent_COleControlSite__IEAAHXZ(pThis);
+    result=pThis->m_pObject->QueryInterface(IID_IOleInPlaceObject,reinterpret_cast<void**>(&pThis->m_pInPlaceObject));
+    if(SUCCEEDED(result)) {
+        if(dwStyle&WS_VISIBLE)result=openmfc::ole_dialog_abi::Call<25,HRESULT>(pThis,LONG(OLEIVERB_INPLACEACTIVATE),static_cast<MSG*>(nullptr));
+        else {
+            ::OffsetRect(&pThis->m_rect,-32000,-32000);
+            result=openmfc::ole_dialog_abi::Call<25,HRESULT>(pThis,LONG(OLEIVERB_INPLACEACTIVATE),static_cast<MSG*>(nullptr));
+            if(SUCCEEDED(result))result=openmfc::ole_dialog_abi::Call<25,HRESULT>(pThis,LONG(OLEIVERB_HIDE),static_cast<MSG*>(nullptr));
+            if(SUCCEEDED(result)) {
+                ::OffsetRect(&pThis->m_rect,32000,32000);
+                result=pThis->m_pInPlaceObject->SetObjectRects(&pThis->m_rect,&pThis->m_rect);
+            }
+        }
+        if(SUCCEEDED(result)) {
+            pThis->m_pCtrlCont->m_pSiteFocus=pThis;
+            impl__GetControlInfo_COleControlSite__IEAAXXZ(pThis);
+        }
+    }
+    if(FAILED(result)) {
+        if(pThis->m_pInPlaceObject){pThis->m_pInPlaceObject->Release();pThis->m_pInPlaceObject=nullptr;}
+        impl__DisconnectSink_COleControlSite__IEAAXAEBU_GUID__K_Z(pThis,&pThis->m_iidEvents,pThis->m_dwEventSink);
+        impl__DisconnectSink_COleControlSite__IEAAXAEBU_GUID__K_Z(pThis,&IID_IPropertyNotifySink,pThis->m_dwPropNotifySink);
+        impl__DisconnectSink_COleControlSite__IEAAXAEBU_GUID__K_Z(pThis,&notifyDB,pThis->m_dwNotifyDBEvents);
+        pThis->m_dwEventSink=pThis->m_dwPropNotifySink=pThis->m_dwNotifyDBEvents=0;
+        pThis->m_pObject->Release();pThis->m_pObject=nullptr;
+        return result;
+    }
+    if(!pThis->m_pInPlaceObject)AfxThrowInvalidArgException();
+    HWND window=nullptr;
+    if(SUCCEEDED(pThis->m_pInPlaceObject->GetWindow(&window)) && window!=pThis->m_hWnd) {
+        pThis->m_hWnd=window;
+        if(pThis->m_pWndCtrl) {
+            if(window)impl__Attach_CWnd__QEAAHPEAUHWND_____Z(pThis->m_pWndCtrl,window);
+            pThis->m_pWndCtrl->m_pCtrlSite=pThis;
+        }
+    }
+    if(lpszWindowName)openmfc::ole_dialog_abi::Call<36,void>(pThis,lpszWindowName);
+    openmfc::ole_dialog_abi::Call<34,BOOL>(pThis,DWORD(0),(dwStyle&0x08800000)|pThis->m_dwStyle,UINT(0));
+    return result;
 }
 
 // Symbol: ?CreateOrLoad@COleControlSite@@MEAAJAEBU_GUID@@PEAVCFile@@HPEA_W@Z
-// Not implemented.  Retail 0x238d50 (mfc140u.dll 0x23a750) is ~340
-// instructions (0x238d50..0x2392a0).  What was actually decoded of it: when
-// m_pObject(+0x80) is still null it creates the object, taking CoGetClassObject +
-// IClassFactory2::CreateInstanceLic when bstrLicKey has a non-zero
-// SysStringLen and plain CoCreateInstance otherwise; then it fills the event
-// IID member at +0x6c by calling GetEventIID (0x239570), tries
-// QuickActivate through vtable slot 0x190, and on failure falls back to
-// IOleObject::GetMiscStatus(DVASPECT_CONTENT) into the cached misc status at
-// +0xb0, honouring OLEMISC_SETCLIENTSITEFIRST (0x20000) by calling
-// SetClientSite with the nested client site at this+0x138 before anything
-// else.  The remainder handles the persist/load path and the sink advises.
-// The +0xb0 misc-status cache and +0x6c event IID are now represented in
-// OleControlSiteState. The object/interface slots are modeled, but compatible
-// nested vtables and a complete persist/load adapter are still absent.
+// Retail mfc140u RVA 0x23a750.
 extern "C" long MS_ABI impl__CreateOrLoad_COleControlSite__MEAAJAEBU_GUID__PEAVCFile__HPEA_W_Z(
     COleControlSite* pThis, const GUID& clsid, CFile* pPersist, BOOL bStorage,
     wchar_t* bstrLicKey) {
-    (void)pThis; (void)clsid; (void)pPersist; (void)bStorage; (void)bstrLicKey;
-    return E_FAIL;
+    HRESULT result=S_OK;
+    if(!pThis->m_pObject) {
+        if(::SysStringLen(bstrLicKey)) {
+            IClassFactory2* factory=nullptr;result=::CoGetClassObject(clsid,3,nullptr,IID_IClassFactory2,reinterpret_cast<void**>(&factory));
+            if(SUCCEEDED(result)){result=factory->CreateInstanceLic(nullptr,nullptr,IID_IOleObject,bstrLicKey,reinterpret_cast<void**>(&pThis->m_pObject));factory->Release();}
+        } else {
+            IClassFactory* factory=nullptr;result=::CoGetClassObject(clsid,3,nullptr,IID_IClassFactory,reinterpret_cast<void**>(&factory));
+            if(SUCCEEDED(result)){result=factory->CreateInstance(nullptr,IID_IOleObject,reinterpret_cast<void**>(&pThis->m_pObject));factory->Release();}
+        }
+        if(FAILED(result))return result;
+    }
+    impl__GetEventIID_COleControlSite__QEAAHPEAU_GUID___Z(pThis,&pThis->m_iidEvents);
+    BOOL quick=openmfc::ole_dialog_abi::Call<50,BOOL>(pThis);
+    auto* site=reinterpret_cast<IOleClientSite*>(&pThis->m_xOleClientSiteVftable);
+    if(!quick) {
+        pThis->m_pObject->GetMiscStatus(DVASPECT_CONTENT,&pThis->m_dwMiscStatus);
+        if(pThis->m_dwMiscStatus&OLEMISC_SETCLIENTSITEFIRST)result=pThis->m_pObject->SetClientSite(site);
+    }
+    if(SUCCEEDED(result)) {
+        bool loaded=false;
+        if(!bStorage) {
+            IPersistMemory* memory=nullptr;
+            if(pPersist && SUCCEEDED(pThis->m_pObject->QueryInterface(IID_IPersistMemory,reinterpret_cast<void**>(&memory))) && memory) {
+                if(openmfc::ole_dialog_abi::Call<23,UINT>(pPersist,UINT(3),UINT(0),static_cast<void**>(nullptr),static_cast<void**>(nullptr))) {
+                    void* begin=nullptr;void* end=nullptr;
+                    UINT length=openmfc::ole_dialog_abi::Call<23,UINT>(pPersist,UINT(0),UINT(-1),&begin,&end);
+                    result=memory->Load(begin,length);loaded=true;
+                }
+                memory->Release();
+            }
+            if(!loaded) {
+                IPersistStreamInit* stream=nullptr;
+                if(SUCCEEDED(pThis->m_pObject->QueryInterface(IID_IPersistStreamInit,reinterpret_cast<void**>(&stream))) && stream) {
+                    if(!pPersist)result=stream->InitNew();
+                    else {
+                        CArchive archive(pPersist,CArchive::load);
+                        alignas(8) BYTE storage[0x10];impl___0CArchiveStream__QEAA_PEAVCArchive___Z(storage,&archive);
+                        result=stream->Load(reinterpret_cast<IStream*>(storage));archive.Close();
+                    }
+                    stream->Release();loaded=true;
+                }
+            }
+        }
+        if(!loaded) {
+            IPersistStorage* persist=nullptr;
+            if(SUCCEEDED(pThis->m_pObject->QueryInterface(IID_IPersistStorage,reinterpret_cast<void**>(&persist))) && persist) {
+                if(!pPersist) {
+                    ILockBytes* bytes=nullptr;IStorage* storage=nullptr;
+                    result=::CreateILockBytesOnHGlobal(nullptr,TRUE,&bytes);
+                    if(SUCCEEDED(result)) {
+                        result=::StgCreateDocfileOnILockBytes(bytes,0x1012,0,&storage);
+                        if(SUCCEEDED(result)){result=persist->InitNew(storage);storage->Release();}
+                        bytes->Release();
+                    }
+                } else if(!bStorage)result=E_UNEXPECTED;
+                else {
+                    ULONGLONG length=openmfc::ole_dialog_abi::Call<15,ULONGLONG>(pPersist);
+                    if(length>=UINT(-1))result=E_OUTOFMEMORY;
+                    else {
+                        HGLOBAL data=::GlobalAlloc(0,static_cast<SIZE_T>(length));
+                        void* buffer=data?::GlobalLock(data):nullptr;
+                        if(!buffer){if(data)GlobalFree(data);result=E_OUTOFMEMORY;}
+                        else {
+                            openmfc::ole_dialog_abi::Call<16,UINT>(pPersist,buffer,static_cast<UINT>(length));::GlobalUnlock(data);
+                            ILockBytes* bytes=nullptr;IStorage* storage=nullptr;
+                            result=::CreateILockBytesOnHGlobal(data,TRUE,&bytes);
+                            if(SUCCEEDED(result)) {
+                                result=::StgOpenStorageOnILockBytes(bytes,nullptr,0x12,nullptr,0,&storage);
+                                if(SUCCEEDED(result)){result=persist->Load(storage);storage->Release();}
+                                bytes->Release();
+                            }
+                        }
+                    }
+                }
+                persist->Release();
+            }
+        }
+        if(SUCCEEDED(result) && !quick && !(pThis->m_dwMiscStatus&OLEMISC_SETCLIENTSITEFIRST))result=pThis->m_pObject->SetClientSite(site);
+    }
+    if(FAILED(result) && pThis->m_pObject){pThis->m_pObject->Close(OLECLOSE_NOSAVE);pThis->m_pObject->Release();pThis->m_pObject=nullptr;}
+    return quick && SUCCEEDED(result)?S_FALSE:result; // retail 0x23a750
 }
 
 // Symbol: ?CreateOrLoad@COleControlSite@@MEAAJAEBVCControlCreationInfo@@@Z
@@ -1090,13 +946,17 @@ extern "C" long MS_ABI impl__CreateOrLoad_COleControlSite__MEAAJAEBVCControlCrea
 }
 
 // Symbol: ?DetachWindow@COleControlSite@@QEAAXXZ
-// COleControlSite::DetachWindow() — retail 0x239ad0 clears m_hWnd(+0x48) and
-// then, if the retail m_pWndCtrl(+0x50) is attached, unsubclasses/detaches that
-// CWnd and clears its m_pCtrlSite back-pointer (CWnd+0xd0).  OpenMFC has no
-// m_pWndCtrl, so only the handle is cleared.
+// Retail mfc140u RVA 0x23b4d0.
 extern "C" void MS_ABI impl__DetachWindow_COleControlSite__QEAAXXZ(COleControlSite* pThis) {
-    if (!pThis) return;
-    pThis->m_hWnd = nullptr;
+    pThis->m_hWnd=nullptr;
+    if(auto* window=pThis->m_pWndCtrl) {
+        if(window->m_hWnd) {
+            auto** super=openmfc::ole_dialog_abi::Call<65,void**>(window);
+            if(::IsWindow(window->m_hWnd) && *super)impl__UnsubclassWindow_CWnd__QEAAPEAUHWND____XZ(window);
+            impl__Detach_CWnd__QEAAPEAUHWND____XZ(window);
+        }
+        window->m_pCtrlSite=nullptr;
+    } // retail 0x23b4d0
 }
 
 // Symbol: ?DisconnectSink@COleControlSite@@IEAAXAEBU_GUID@@K@Z
@@ -1119,21 +979,13 @@ extern "C" void MS_ABI impl__DisconnectSink_COleControlSite__IEAAXAEBU_GUID__K_Z
 }
 
 // Symbol: ?DoVerb@COleControlSite@@UEAAJJPEAUtagMSG@@@Z
-// COleControlSite::DoVerb() — retail 0x2392b0:
-//   m_pObject(+0x80)->DoVerb(nVerb, lpMsg, (IOleClientSite*)(this+0x138), 0,
-//                            m_pCtrlCont(+0x40)->m_pWnd(+0x40)->m_hWnd(+0x40),
-//                            (RECT*)(this+0x5c))
-//   (IOleObject vtable slot 11 = 0x58).  A null object, container or container
-//   window makes retail call AfxThrowInvalidArgException.
-//   OpenMFC's client site is the heap-allocated detail::ControlSiteAdapter
-//   rather than a nested subobject, and the parent HWND comes from
-//   GetSiteParentWindow().
+// Retail mfc140u RVA 0x23acb0.
 extern "C" long MS_ABI impl__DoVerb_COleControlSite__UEAAJJPEAUtagMSG___Z(
     COleControlSite* pThis, long nVerb, MSG* lpMsg) {
     if (!pThis || !pThis->m_lpObject) return E_UNEXPECTED;
     HWND hwndParent = GetSiteParentWindow(pThis);
     if (!hwndParent) return E_UNEXPECTED;
-    ControlSiteAdapter* pAdapter = GetControlSiteAdapter(pThis, true);
+    IOleClientSite* pAdapter = GetControlSiteClientSite(pThis, true);
     if (!pAdapter) return E_OUTOFMEMORY;
     RECT rc = SiteRect(pThis);
     return pThis->m_lpObject->DoVerb(nVerb, lpMsg, static_cast<IOleClientSite*>(pAdapter),
@@ -1141,30 +993,14 @@ extern "C" long MS_ABI impl__DoVerb_COleControlSite__UEAAJJPEAUtagMSG___Z(
 }
 
 // Symbol: ?EnableDSC@COleControlSite@@UEAAXXZ
-// Retail mfc140u.dll RVA 0x23c000 returns if the site's +0xd8 pointer is
-// already set; otherwise it allocates 0xb8 bytes, constructs
-// CDataSourceControl with the site when allocation succeeds, stores the
-// pointer, then calls Initialize even if allocation returned null. OpenMFC has
-// the CDataSourceControl constructor/destructor thunks, but no +0xd8 site
-// member, so SiteExtra holds the association. Its existing Initialize thunk is
-// still a stub; this reproduces EnableDSC's allocation/construction/dispatch
-// path without claiming the data-source initialization itself is implemented.
-// This wrapper also returns for a null pThis, whereas retail dereferences it.
+// Retail mfc140u RVA 0x23c000.
 extern "C" void MS_ABI impl__EnableDSC_COleControlSite__UEAAXXZ(void* pThis) {
-    if (!pThis) return;
-    SiteExtra& extra = SiteExtraOf(static_cast<COleControlSite*>(pThis));
-    if (extra.dataSourceControl) return;
-
-    void* pDataSourceControl = impl___2_YAPEAX_K_Z(0xb8);
-    if (pDataSourceControl) {
-        impl___0CDataSourceControl__QEAA_PEAVCOleControlSite___Z(pDataSourceControl, pThis);
-        extra.dataSourceControl = pDataSourceControl;
-        GetOleControlSiteState(static_cast<COleControlSite*>(pThis), true)->dataSourceControl =
-            pDataSourceControl;
-        // retail +0xd8, which RetailTailStorage overlays at the same offset
-        static_cast<COleControlSite*>(pThis)->m_retailTail.m_pDataSourceControl = pDataSourceControl;
-    }
-    impl__Initialize_CDataSourceControl__QEAAJXZ(pDataSourceControl);
+    auto* site=static_cast<COleControlSite*>(pThis);
+    if(site->m_pDataSourceControl)return;
+    void* dsc=impl___2_YAPEAX_K_Z(0xb8);
+    if(dsc)impl___0CDataSourceControl__QEAA_PEAVCOleControlSite___Z(dsc,site);
+    site->m_pDataSourceControl=dsc;
+    impl__Initialize_CDataSourceControl__QEAAJXZ(dsc);
 }
 
 // Symbol: ?FreezeEvents@COleControlSite@@QEAAXH@Z
@@ -1180,13 +1016,10 @@ extern "C" void MS_ABI impl__FreezeEvents_COleControlSite__QEAAXH_Z(COleControlS
 }
 
 // Symbol: ?GetControlInfo@COleControlSite@@IEAAXXZ
-// COleControlSite::GetControlInfo() — retail 0x2397b0: zero the cached
-// CONTROLINFO at +0xb8, set cb = 0x18, then QueryInterface(IID_IOleControl) on
-// m_pObject(+0x80) and IOleControl::GetControlInfo(&m_ctlInfo) (slot 3 = 0x18).
-// OpenMFC keeps the cache in the file-local side table instead of a member.
+// Retail mfc140u RVA 0x23b1b0.
 extern "C" void MS_ABI impl__GetControlInfo_COleControlSite__IEAAXXZ(COleControlSite* pThis) {
     if (!pThis) return;
-    CONTROLINFO& info = GetOleControlSiteState(pThis, true)->controlInfo;
+    CONTROLINFO& info = pThis->m_ctlInfo;
     memset(&info, 0, sizeof(info));
     info.cb = sizeof(CONTROLINFO);
     IOleControl* pControl = SiteQueryObject<IOleControl>(pThis, IID_IOleControl);
@@ -1195,20 +1028,20 @@ extern "C" void MS_ABI impl__GetControlInfo_COleControlSite__IEAAXXZ(COleControl
     pControl->Release();
 }
 
+extern "C" IUnknown* MS_ABI impl__GetCursor_CDataBoundProperty__QEAAPEAUIUnknown__XZ(void*);
+
 // Symbol: ?GetCursor@COleControlSite@@IEAAJJPEAPEAUIUnknown@@PEAPEAX@Z
-// Not implemented.  Retail 0x23e8f0 (mfc140u.dll 0x2402f0) clears *ppReserved,
-// walks the bound-property list at +0xe0 for the node whose dispid (node+0x0c)
-// matches, and on a hit stores CDataBoundProperty::GetCursor() (0x23e880) into
-// *ppUnkCursor.  It returns 0 on every path, and on a miss it leaves
-// *ppUnkCursor untouched.  OpenMFC has no bound-property list, so the miss
-// path is the only one reachable; *ppUnkCursor is cleared here rather than
-// left undefined, which is the one deliberate departure from retail.
+// Retail mfc140u RVA 0x2402f0.
 extern "C" long MS_ABI impl__GetCursor_COleControlSite__IEAAJJPEAPEAUIUnknown__PEAPEAX_Z(
     void* pThis, long dispid, IUnknown** ppUnkCursor, void** ppReserved) {
-    (void)pThis; (void)dispid;
-    if (ppReserved) *ppReserved = nullptr;   // retail clears this out-parameter first
-    if (ppUnkCursor) *ppUnkCursor = nullptr; // see the note above: retail does not
-    return S_OK;                             // retail returns 0 on every path
+    // Retail 0x2402f0: a miss preserves the caller's cursor output.
+    if(ppReserved)*ppReserved=nullptr;
+    auto* node=static_cast<BYTE*>(static_cast<COleControlSite*>(pThis)->m_pBindings);
+    while(node) {
+        if(*reinterpret_cast<DISPID*>(node+0x0c)==dispid){*ppUnkCursor=impl__GetCursor_CDataBoundProperty__QEAAPEAUIUnknown__XZ(node);break;}
+        node=*reinterpret_cast<BYTE**>(node+0x20);
+    }
+    return S_OK;
 }
 
 // Symbol: ?GetDefBtnCode@COleControlSite@@QEAAKXZ
@@ -1291,74 +1124,44 @@ extern "C" int MS_ABI impl__GetEventIID_COleControlSite__QEAAHPEAU_GUID___Z(
 }
 
 // Symbol: ?GetExStyle@COleControlSite@@UEBAKXZ
-// COleControlSite::GetExStyle() — retail 0x239f10:
-//   DWORD ex = ::GetWindowLong(m_hWnd(+0x48), GWL_EXSTYLE);
-//   short appearance = 0;
-//   GetProperty(DISPID_APPEARANCE, VT_I2, &appearance);   // vtable slot 0xe8
-//   if (appearance == 1) ex |= 0x200;                     // WS_EX_CLIENTEDGE
-//   return ex;
+// Retail mfc140u RVA 0x23b910.
 extern "C" unsigned long MS_ABI impl__GetExStyle_COleControlSite__UEBAKXZ(COleControlSite* pThis) {
     if (!pThis) return 0;
     DWORD dwExStyle = static_cast<DWORD>(::GetWindowLongW(pThis->m_hWnd, GWL_EXSTYLE));
     short nAppearance = 0;
-    pThis->GetProperty(DISPID_APPEARANCE, VT_I2, &nAppearance);
+    openmfc::ole_dialog_abi::Call<29,void>(pThis,DISPID_APPEARANCE, VT_I2, &nAppearance);
     if (nAppearance == 1) dwExStyle |= WS_EX_CLIENTEDGE;
     return dwExStyle;
 }
 
 // Symbol: ?GetStyle@COleControlSite@@UEBAKXZ
-// COleControlSite::GetStyle() — retail entry RVA 0x23b820 (mfc140u):
-//   DWORD style = m_dwStyle(+0xac);
-//   if (*(int*)(this+0xb4) == 0)
-//       style |= ::GetWindowLong(m_hWnd, GWL_STYLE) & 0x18000000;  // VISIBLE|DISABLED
-//   BOOL enabled = TRUE;
-//   GetProperty(DISPID_ENABLED, VT_BOOL, &enabled);
-//   enabled ? style &= ~WS_DISABLED : style |= WS_DISABLED;
-//   short border = 0;
-//   GetProperty(DISPID_BORDERSTYLE, VT_I2, &border);
-//   if (border == 1) style |= WS_BORDER;
-// The gate at +0xb4 is the windowless-active flag identified in the file header
-// above; OpenMFC has no such member and gates on "the site has a window"
-// instead, which is a one-way approximation of it.
+// Retail mfc140u RVA 0x23b820.
 extern "C" unsigned long MS_ABI impl__GetStyle_COleControlSite__UEBAKXZ(COleControlSite* pThis) {
     if (!pThis) return 0;
     DWORD dwStyle = pThis->m_dwStyle;
-    if (pThis->m_hWnd) {
+    if (!pThis->m_bIsWindowless) {
         dwStyle |= static_cast<DWORD>(::GetWindowLongW(pThis->m_hWnd, GWL_STYLE)) &
                    static_cast<DWORD>(WS_VISIBLE | WS_DISABLED);
     }
     BOOL bEnabled = TRUE;
-    pThis->GetProperty(DISPID_ENABLED, VT_BOOL, &bEnabled);
+    openmfc::ole_dialog_abi::Call<29,void>(pThis,DISPID_ENABLED, VT_BOOL, &bEnabled);
     if (bEnabled) {
         dwStyle &= ~static_cast<DWORD>(WS_DISABLED);
     } else {
         dwStyle |= static_cast<DWORD>(WS_DISABLED);
     }
     short nBorder = 0;
-    pThis->GetProperty(DISPID_BORDERSTYLE, VT_I2, &nBorder);
+    openmfc::ole_dialog_abi::Call<29,void>(pThis,DISPID_BORDERSTYLE, VT_I2, &nBorder);
     if (nBorder == 1) dwStyle |= static_cast<DWORD>(WS_BORDER);
     return dwStyle;
 }
 
 // Symbol: ?GetWindowTextW@COleControlSite@@UEBAXAEAV?$CStringT@_WV?$StrTraitMFC_DLL@_WV?$ChTraitsCRT@_W@ATL@@@@@ATL@@@Z
-// COleControlSite::GetWindowText(CString&) — retail mfc140u.dll 0x23bb60 is
-// four instructions: GetProperty(DISPID_CAPTION (-518), VT_BSTR (8), &str)
-// through vtable slot 0xe8, and nothing else.  (The ANSI twin
-// ?GetWindowTextA@COleControlSite@@... at mfc140.dll 0x23a160 is identical.)
-// Retail's InvokeHelperV writes the CString itself (the VT_BSTR return arm at
-// 0x25151b assigns from the BSTR and then frees it), while OpenMFC's shared
-// CopyDispatchResult hands VT_BSTR back as a raw BSTR, so the BSTR is adopted
-// and copied into the caller's string here.  One divergence follows from that:
-// retail throws out of a failed property get and leaves the caller's CString
-// untouched, whereas OpenMFC swallows the HRESULT and this body then assigns an
-// empty string.
+// Retail mfc140u RVA 0x23bb60.
 extern "C" void MS_ABI impl__GetWindowTextW_COleControlSite__UEBAXAEAV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL___Z(
     COleControlSite* pThis, CString* pString) {
-    if (!pString) return;
-    BSTR bstr = nullptr;
-    if (pThis) pThis->GetProperty(DISPID_CAPTION, VT_BSTR, &bstr);
-    *pString = bstr ? bstr : L"";
-    if (bstr) SysFreeString(bstr);
+    // Retail 0x23bb60: InvokeHelperV's VT_BSTR result is a CString, not BSTR*.
+    openmfc::ole_dialog_abi::Call<29,void>(pThis,DISPID_CAPTION,static_cast<VARTYPE>(VT_BSTR),pString);
 }
 
 // Symbol: ?IsDefaultButton@COleControlSite@@QEAAHXZ
@@ -1372,20 +1175,11 @@ extern "C" int MS_ABI impl__IsDefaultButton_COleControlSite__QEAAHXZ(COleControl
 }
 
 // Symbol: ?IsMatchingMnemonic@COleControlSite@@QEAAHPEAUtagMSG@@@Z
-// COleControlSite::IsMatchingMnemonic() — retail 0x239850:
-//   if (m_ctlInfo.cAccel(+0xc8) == 0 || m_ctlInfo.hAccel(+0xc0) == NULL) return FALSE;
-//   ACCEL* p = new ACCEL[cAccel];                       // cAccel * 6 bytes
-//   int n = ::CopyAcceleratorTable(hAccel, p, cAccel);
-//   UINT want = (pMsg->message == WM_SYSCHAR) ? FALT : 0;
-//   for (i = 0; i < n; i++)
-//       if ((p[i].fVirt & ~FNOINVERT) == want && p[i].key == LOWORD(pMsg->wParam))
-//           { found = TRUE; break; }
-//   delete[] p; return found;
-// The CONTROLINFO cache lives in OleControlSiteState; GetControlInfo fills it.
+// Retail mfc140u RVA 0x23b250.
 extern "C" int MS_ABI impl__IsMatchingMnemonic_COleControlSite__QEAAHPEAUtagMSG___Z(
     COleControlSite* pThis, MSG* pMsg) {
     if (!pThis || !pMsg) return FALSE;
-    const CONTROLINFO& info = GetOleControlSiteState(pThis, true)->controlInfo;
+    const CONTROLINFO& info = pThis->m_ctlInfo;
     if (info.cAccel == 0 || info.hAccel == nullptr) return FALSE;
     std::vector<ACCEL> accel(static_cast<size_t>(info.cAccel));
     int nCopied = ::CopyAcceleratorTableW(info.hAccel, accel.data(), info.cAccel);
@@ -1398,62 +1192,30 @@ extern "C" int MS_ABI impl__IsMatchingMnemonic_COleControlSite__QEAAHPEAUtagMSG_
 }
 
 // Symbol: ?IsWindowEnabled@COleControlSite@@UEBAHXZ
-// COleControlSite::IsWindowEnabled() — retail 0x23a3f0:
-//   int enabled = 1;
-//   if (*(int*)(this+0xb4) == 0) enabled = ::IsWindowEnabled(m_hWnd(+0x48));
-//   GetProperty(DISPID_ENABLED, VT_BOOL, &enabled);   // vtable slot 0xe8
-//   return enabled;                                   // the raw 4-byte slot
-// The scratch slot really is a 4-byte int seeded with 1 (0x23a3f9), and
-// GetProperty is asked for VT_BOOL (r8d == 0xb at 0x23a41b); the slot is
-// returned verbatim, with no normalisation of its own.  The dispatch-result
-// copy that fills it was decoded: COleControlSite::GetProperty (0x239d70)
-// -> InvokeHelper (slot 0xe0) -> InvokeHelperV (0x239bf0) -> the shared
-// COleDispatchDriver::InvokeHelperV (0x250ef0), whose VT_BOOL return arm at
-// 0x251568 is `cmp %si,0x58(%rsp); setne %cl; mov %ecx,(pvRet)` -- a full
-// 4-byte 0 or 1, not 0xFFFF -- after the result has been coerced to the
-// requested VARTYPE by VariantChangeType (oleaut32 ordinal 12, called at
-// 0x2514a4).  So retail's return is 0 or 1 and this body matches it.  One
-// difference does survive, and it is not in this file: OpenMFC's shared
-// CopyDispatchResult (detail/OlecoreSupport.cpp) neither coerces nor uses
-// retail's `!= 0` test -- it compares the raw boolVal against VARIANT_TRUE --
-// so a control answering VARIANT_BOOL 1 reads as FALSE here and TRUE in
-// retail.  As in GetStyle, the +0xb4 windowless-active flag is replaced by
-// "the site has a window".
+// Retail mfc140u RVA 0x23bdf0.
 extern "C" int MS_ABI impl__IsWindowEnabled_COleControlSite__UEBAHXZ(COleControlSite* pThis) {
     if (!pThis) return FALSE;
     BOOL bEnabled = TRUE;
-    if (pThis->m_hWnd) bEnabled = ::IsWindowEnabled(pThis->m_hWnd);
-    pThis->GetProperty(DISPID_ENABLED, VT_BOOL, &bEnabled);
+    if (!pThis->m_bIsWindowless) bEnabled = ::IsWindowEnabled(pThis->m_hWnd);
+    openmfc::ole_dialog_abi::Call<29,void>(pThis,DISPID_ENABLED, VT_BOOL, &bEnabled);
     return bEnabled ? TRUE : FALSE;
 }
 
 // Symbol: ?ModifyStyle@COleControlSite@@UEAAHKKI@Z
-// COleControlSite::ModifyStyle() — retail 0x239f80:
-//   m_dwStyle = ((m_dwStyle & ~dwRemove) | dwAdd) & m_dwStyleMask(+0xa8);
-//   if ((dwRemove|dwAdd) & WS_DISABLED)
-//       if (SafeSetProperty(DISPID_ENABLED, VT_BOOL, ~dwAdd & WS_DISABLED))
-//           dwRemove &= ~WS_DISABLED, dwAdd &= ~WS_DISABLED;
-//   if ((dwRemove|dwAdd) & WS_BORDER)
-//       if (SafeSetProperty(DISPID_BORDERSTYLE, VT_I2, dwAdd & WS_BORDER))
-//           dwRemove &= ~WS_BORDER, dwAdd &= ~WS_BORDER;
-//   return m_hWnd ? AfxModifyStyle(m_hWnd, GWL_STYLE, dwRemove, dwAdd, nFlags)
-//                 : TRUE;
-// The literal values retail passes to SafeSetProperty are kept: the border
-// value really is dwAdd & WS_BORDER (0x800000), not a normalised 0/1.
-// OpenMFC has no style mask (retail +0xa8), so no mask is applied.
+// Retail mfc140u RVA 0x23b980.
 extern "C" int MS_ABI impl__ModifyStyle_COleControlSite__UEAAHKKI_Z(
     COleControlSite* pThis, unsigned long dwRemove, unsigned long dwAdd, unsigned int nFlags) {
     if (!pThis) return FALSE;
-    pThis->m_dwStyle = (pThis->m_dwStyle & ~dwRemove) | dwAdd;
+    pThis->m_dwStyle = ((pThis->m_dwStyle & ~dwRemove) | dwAdd) & pThis->m_dwStyleMask;
     if ((dwRemove | dwAdd) & static_cast<unsigned long>(WS_DISABLED)) {
-        if (SiteSafeSetProperty(pThis, DISPID_ENABLED, VT_BOOL,
+        if (openmfc::ole_dialog_abi::Call<31,BOOL>(pThis, DISPID_ENABLED, VT_BOOL,
                                 static_cast<int>(~dwAdd & static_cast<unsigned long>(WS_DISABLED)))) {
             dwRemove &= ~static_cast<unsigned long>(WS_DISABLED);
             dwAdd    &= ~static_cast<unsigned long>(WS_DISABLED);
         }
     }
     if ((dwRemove | dwAdd) & static_cast<unsigned long>(WS_BORDER)) {
-        if (SiteSafeSetProperty(pThis, DISPID_BORDERSTYLE, VT_I2,
+        if (openmfc::ole_dialog_abi::Call<31,BOOL>(pThis, DISPID_BORDERSTYLE, VT_I2,
                                 static_cast<int>(dwAdd & static_cast<unsigned long>(WS_BORDER)))) {
             dwRemove &= ~static_cast<unsigned long>(WS_BORDER);
             dwAdd    &= ~static_cast<unsigned long>(WS_BORDER);
@@ -1464,19 +1226,12 @@ extern "C" int MS_ABI impl__ModifyStyle_COleControlSite__UEAAHKKI_Z(
 }
 
 // Symbol: ?ModifyStyleEx@COleControlSite@@UEAAHKKI@Z
-// COleControlSite::ModifyStyleEx() — retail 0x23a060:
-//   if ((dwRemove|dwAdd) & WS_EX_CLIENTEDGE)
-//       if (SafeSetProperty(DISPID_APPEARANCE, VT_I2, dwAdd & WS_EX_CLIENTEDGE))
-//           dwRemove &= ~WS_EX_CLIENTEDGE, dwAdd &= ~WS_EX_CLIENTEDGE;
-//   return m_hWnd ? AfxModifyStyle(m_hWnd, GWL_EXSTYLE, dwRemove, dwAdd, nFlags)
-//                 : TRUE;
-// Note that retail never touches m_dwStyle here, and that the appearance value
-// it passes is the raw dwAdd & 0x200 rather than 0/1.
+// Retail mfc140u RVA 0x23ba60.
 extern "C" int MS_ABI impl__ModifyStyleEx_COleControlSite__UEAAHKKI_Z(
     COleControlSite* pThis, unsigned long dwRemove, unsigned long dwAdd, unsigned int nFlags) {
     if (!pThis) return FALSE;
     if ((dwRemove | dwAdd) & static_cast<unsigned long>(WS_EX_CLIENTEDGE)) {
-        if (SiteSafeSetProperty(pThis, DISPID_APPEARANCE, VT_I2,
+        if (openmfc::ole_dialog_abi::Call<31,BOOL>(pThis, DISPID_APPEARANCE, VT_I2,
                                 static_cast<int>(dwAdd & static_cast<unsigned long>(WS_EX_CLIENTEDGE)))) {
             dwRemove &= ~static_cast<unsigned long>(WS_EX_CLIENTEDGE);
             dwAdd    &= ~static_cast<unsigned long>(WS_EX_CLIENTEDGE);
@@ -1508,20 +1263,12 @@ extern "C" void MS_ABI impl__MoveWindow_COleControlSite__UEAAXHHHH_Z(
     pThis->m_lpInPlaceObject->SetObjectRects(&rect, &rect);
 }
 
-// COleControlSite::OnEvent() — mfc140u 0x23b550:
-//   if (m_pWndCtrl(+0x50) &&
-//       m_pWndCtrl->OnCmdMsg(m_nID(+0x58), CN_EVENT (-2), pEvent, NULL))  // slot 5
-//       return TRUE;
-//   if (!m_pCtrlCont(+0x40) || !m_pCtrlCont->m_pWnd(+0x40))
-//       AfxThrowInvalidArgException();
-//   return m_pCtrlCont->m_pWnd->OnCmdMsg(m_nID, CN_EVENT, pEvent, NULL);
-// m_pWndCtrl and m_nID live in OleControlSiteState (see the map at the top of
-// the file); OnCmdMsg is reached through CWnd vtable slot 5, as retail does.
+// Symbol: ?OnEvent@COleControlSite@@IEAAHPEAUAFX_EVENT@@@Z
+// Retail mfc140u RVA 0x23b550.
 extern "C" int MS_ABI impl__OnEvent_COleControlSite__IEAAHPEAUAFX_EVENT___Z(void* pThis, void* pEvent) {
     using OnCmdMsgFn = int (MS_ABI*)(void*, unsigned int, int, void*, void*);
     COleControlSite* pSite = static_cast<COleControlSite*>(pThis);
-    OleControlSiteState* state = GetOleControlSiteState(pSite, false);
-    CWnd* pWndCtrl = state ? state->windowControl : nullptr;
+    CWnd* pWndCtrl = pSite->m_pWndCtrl;
     const UINT nID = SiteControlId(pSite);
     if (pWndCtrl) {
         OnCmdMsgFn pfn = reinterpret_cast<OnCmdMsgFn>((*reinterpret_cast<void***>(pWndCtrl))[5]);
@@ -1536,39 +1283,49 @@ extern "C" int MS_ABI impl__OnEvent_COleControlSite__IEAAHPEAUAFX_EVENT___Z(void
     return pfn(pWnd, nID, -2, pEvent, nullptr);
 }
 
-// COleControlSite::QuickActivate() — mfc140u 0x23a470.  Throws for a null
-// m_pObject (+0x80); QueryInterface(IID_IQuickActivate) failing returns FALSE.
-// It then fills a 0x70-byte QACONTAINER whose pClientSite, pPropertyNotifySink
-// and pUnkEventSink are the site's nested interface parts at +0x138, +0x158 and
-// +0x160, gathers eight ambient properties (table at 0x18034d860) plus
-// DISPID_AMBIENT_BACKCOLOR/FORECOLOR/APPEARANCE/LOCALEID/FONT through the
-// container window's CWnd::OnAmbientProperty (vtable byte 0x230), calls
-// IQuickActivate::QuickActivate(&qaContainer, &qaControl) and on success caches
-// qaControl.dwMiscStatus/dwEventCookie/dwPropNotifyCookie into +0xb0/+0xa0/+0xa4
-// and returns TRUE.
-// STUB: OpenMFC's COleControlSite constructor installs no COM vtables at the
-// +0x138/+0x158/+0x160 parts, so there are no IOleClientSite/IPropertyNotifySink/
-// event-sink pointers to hand the control.
+// Symbol: ?QuickActivate@COleControlSite@@UEAAHXZ
+// Retail mfc140u RVA 0x23a470.
 extern "C" int MS_ABI impl__QuickActivate_COleControlSite__UEAAHXZ(void* pThis) {
-    (void)pThis;
-    return FALSE;
+    auto* site=static_cast<COleControlSite*>(pThis);
+    if(!site->m_pObject)AfxThrowInvalidArgException();
+    IQuickActivate* quick=nullptr;
+    if(FAILED(site->m_pObject->QueryInterface(IID_IQuickActivate,reinterpret_cast<void**>(&quick))))return FALSE;
+    if(!quick || !site->m_pCtrlCont || !site->m_pCtrlCont->m_pWnd)AfxThrowInvalidArgException();
+    QACONTAINER container={};container.cbSize=sizeof(container);
+    container.pClientSite=reinterpret_cast<IOleClientSite*>(&site->m_xOleClientSiteVftable);
+    container.pPropertyNotifySink=reinterpret_cast<IPropertyNotifySink*>(&site->m_xPropertyNotifySinkVftable);
+    container.pUnkEventSink=reinterpret_cast<IUnknown*>(&site->m_xEventSinkVftable);
+    VARIANT value;memset(&value,0,sizeof(value));
+    auto* window=site->m_pCtrlCont->m_pWnd;
+    static const struct { DISPID id;DWORD mask; } flags[]={{-709,4},{-710,16},{-711,2},{-712,1},{-713,8},{-715,32},{-706,64},{-714,128}};
+    auto ambient=[&](DISPID id){openmfc::ole_dialog_abi::Call<70,BOOL>(window,site,id,&value);};
+    for(auto flag:flags){ambient(flag.id);if(value.boolVal)container.dwAmbientFlags|=flag.mask;}
+    ambient(DISPID_AMBIENT_BACKCOLOR);container.colorBack=value.lVal;
+    ambient(DISPID_AMBIENT_FORECOLOR);container.colorFore=value.lVal;
+    ambient(DISPID_AMBIENT_APPEARANCE);container.dwAppearance=value.iVal;
+    ambient(DISPID_AMBIENT_LOCALEID);container.lcid=value.lVal;
+    ambient(DISPID_AMBIENT_FONT);
+    IFont* font=nullptr;
+    value.pdispVal->QueryInterface(IID_IFont,reinterpret_cast<void**>(&font));container.pFont=font;
+    QACONTROL control={};control.cbSize=sizeof(control);
+    HRESULT result=quick->QuickActivate(&container,&control);
+    if(SUCCEEDED(result)){site->m_dwMiscStatus=control.dwMiscStatus;site->m_dwEventSink=control.dwEventCookie;site->m_dwPropNotifySink=control.dwPropNotifyCookie;}
+    quick->Release();if(font)font->Release();VariantClear(&value);
+    return SUCCEEDED(result); // retail 0x23a470
 }
 
 // Symbol: ?SafeSetProperty@COleControlSite@@UEAAHJGZZ
-// COleControlSite::SafeSetProperty() — retail 0x239de0 forwards the varargs to
-// SetPropertyV (vtable slot 0xd8) and returns TRUE (mov $0x1,%eax at
-// 0x239e09); the exception continuation at 0x239e10 returns whatever the catch
-// funclet left at [rsp+0x30], which the documented contract says is 0.
-// OpenMFC's InvokeHelperV reports failure as an HRESULT instead of throwing, so
-// the SUCCEEDED() of that HRESULT is the return.  See SiteSafeSetProperty at
-// the top of this file.
+// Retail mfc140u RVA 0x23b7e0.
 extern "C" int MS_ABI impl__SafeSetProperty_COleControlSite__UEAAHJGZZ(
     COleControlSite* pThis, long dispid, unsigned short vtProp, ...) {
-    va_list argList;
-    va_start(argList, vtProp);
-    HRESULT hr = SitePutPropertyV(pThis, dispid, static_cast<VARTYPE>(vtProp), argList);
-    va_end(argList);
-    return SUCCEEDED(hr);
+    // Retail 0x23b7e0: virtual SetPropertyV, TRUE unless a CException is caught.
+    va_list args;va_start(args,vtProp);
+    try {
+        openmfc::ole_dialog_abi::Call<27,void>(pThis,dispid,vtProp,args);
+        va_end(args);return TRUE;
+    } catch(CException* exception) {
+        va_end(args);exception->Delete();return FALSE;
+    }
 }
 
 // Symbol: ?SendMnemonic@COleControlSite@@QEAAXPEAUtagMSG@@@Z
@@ -1667,23 +1424,13 @@ extern "C" int MS_ABI impl__SetExtent_COleControlSite__IEAAHXZ(COleControlSite* 
     return SUCCEEDED(hr);
 }
 
-// COleControlSite::SetFocus(MSG*) — mfc140u 0x23bf60:
-//   if ((m_dwMiscStatus(+0xb0) & OLEMISC_NOUIACTIVATE) && !m_bIsWindowless(+0xb4))
-//       return CWnd::FromHandle(::SetFocus(m_hWnd(+0x48)));
-//   CWnd* pOld = CWnd::FromHandle(::GetFocus());
-//   if (!(m_dwMiscStatus & OLEMISC_INVISIBLEATRUNTIME))
-//       if (SUCCEEDED(DoVerb(OLEIVERB_UIACTIVATE, pMsg)))     // vtable slot 0xc8
-//           m_pCtrlCont(+0x40)->m_pSiteFocus(+0xd8) = this;
-//   return pOld;
-// The windowless-active flag is the RetailTailStorage member at +0xb4 (set by
-// XOleIPSite::OnInPlaceActivateEx); the container's focus site is modelled by
-// core/ole/COleControlContainer.cpp (SetOccContainerFocusSite).  The misc
-// status is queried on demand (SiteMiscStatus).
+// Symbol: ?SetFocus@COleControlSite@@UEAAPEAVCWnd@@PEAUtagMSG@@@Z
+// Retail mfc140u RVA 0x23bf60.
 extern "C" CWnd* MS_ABI impl__SetFocus_COleControlSite__UEAAPEAVCWnd__PEAUtagMSG___Z(
     COleControlSite* pThis, MSG* pMsg) {
     if (!pThis) return nullptr;
     const DWORD dwMisc = SiteMiscStatus(pThis);
-    if ((dwMisc & OLEMISC_NOUIACTIVATE) && !pThis->m_retailTail.m_bIsWindowless) {
+    if ((dwMisc & OLEMISC_NOUIACTIVATE) && !pThis->m_bIsWindowless) {
         return CWnd::FromHandle(::SetFocus(pThis->m_hWnd));
     }
     CWnd* pOldFocus = CWnd::FromHandle(::GetFocus());
@@ -1704,7 +1451,7 @@ extern "C" CWnd* MS_ABI impl__SetFocus_COleControlSite__UEAAPEAVCWnd__XZ(COleCon
 }
 
 // Symbol: ?SetPropertyV@COleControlSite@@UEAAXJGPEAD@Z
-// COleControlSite::SetPropertyV() — retail 0x239ca0.  The VARTYPE-to-parameter
+// COleControlSite::SetPropertyV() — retail 0x23b6a0.  The VARTYPE-to-parameter
 // -code and PROPERTYPUT/PROPERTYPUTREF rules are transcribed in
 // SitePutPropertyV() at the top of this file.  The exported signature takes the
 // va_list as a char*, which is exactly what a Microsoft-x64 va_list is.
@@ -1753,18 +1500,12 @@ extern "C" int MS_ABI impl__SetWindowPos_COleControlSite__UEAAHPEBVCWnd__HHHHI_Z
 }
 
 // Symbol: ?SetWindowTextW@COleControlSite@@UEAAXPEB_W@Z
-// COleControlSite::SetWindowText() — retail mfc140u.dll 0x23bae0:
-//   if (!lpsz) AfxThrowInvalidArgException();               // 0x227720
-//   if (!SafeSetProperty(DISPID_CAPTION (-518), VT_BSTR (8), lpsz))  // slot 0xf8
-//       SafeSetProperty(DISPID_TEXT (-517), VT_BSTR, lpsz);
-// (The ANSI twin ?SetWindowTextA@COleControlSite@@UEAAXPEBD@Z at mfc140.dll
-// 0x23a0e0 is the same body.)  OpenMFC returns instead of throwing on a null
-// string.
+// Retail mfc140u RVA 0x23bae0.
 extern "C" void MS_ABI impl__SetWindowTextW_COleControlSite__UEAAXPEB_W_Z(
     COleControlSite* pThis, const wchar_t* lpszString) {
     if (!pThis || !lpszString) return;
-    if (!SiteSafeSetProperty(pThis, DISPID_CAPTION, VT_BSTR, lpszString)) {
-        SiteSafeSetProperty(pThis, DISPID_TEXT, VT_BSTR, lpszString);
+    if (!openmfc::ole_dialog_abi::Call<31,BOOL>(pThis, DISPID_CAPTION, VT_BSTR, lpszString)) {
+        openmfc::ole_dialog_abi::Call<31,BOOL>(pThis, DISPID_TEXT, VT_BSTR, lpszString);
     }
 }
 
@@ -2053,23 +1794,11 @@ extern "C" long MS_ABI impl__GetCapture_XOleIPSite_COleControlSite__UEAAJXZ(void
 }
 
 // Symbol: ?GetContainer@XOleClientSite@COleControlSite@@UEAAJPEAPEAUIOleContainer@@@Z
-// COleControlSite::XOleClientSite::GetContainer() — retail 0x23a8e0 is a
-// four-instruction tail call:
-//     mov -0xf8(%rcx),%rcx         ; site+0x40 = m_pCtrlCont
-//     mov %rdx,%r8                 ; ppContainer
-//     lea 0x1802d7ac8(%rip),%rdx   ; &IID_IOleContainer
-//     jmp 0x18026bda0              ; CCmdTarget::InternalQueryInterface
-// i.e. `return m_pCtrlCont->InternalQueryInterface(&IID_IOleContainer,
-// ppContainer);`, with no null check on either the container or ppContainer.
-// Left as generated except for the return value: the container is
-// unreachable from here, and answering S_OK while leaving *ppContainer
-// untouched would hand the caller an uninitialised interface pointer, so this
-// reports E_FAIL.  That is a deviation from retail, which would return
-// whatever InternalQueryInterface answered.
+// Retail mfc140u RVA 0x23c2e0.
 extern "C" long MS_ABI impl__GetContainer_XOleClientSite_COleControlSite__UEAAJPEAPEAUIOleContainer___Z(
     void* pThisItf, void** ppContainer) {
-    (void)pThisItf; (void)ppContainer;
-    return E_FAIL;
+    auto* site=SiteFromPart(pThisItf,0x138);
+    return static_cast<long>(impl__InternalQueryInterface_CCmdTarget__QEAAKPEBXPEAPEAX_Z(site->m_pCtrlCont,&IID_IOleContainer,reinterpret_cast<void**>(ppContainer))); // retail 0x23c2e0
 }
 
 // Symbol: ?GetCursor@XBoundObjectSite@COleControlSite@@UEAAJJPEAPEAUICursor@@PEAPEAX@Z
@@ -2086,19 +1815,8 @@ extern "C" long MS_ABI impl__GetCursor_XBoundObjectSite_COleControlSite__UEAAJJP
     return E_FAIL;
 }
 
-// COleControlSite::XOleIPSite::GetDC() — mfc140u 0x23c7a0:
-//   AFX_MAINTAIN_STATE2(site->m_pModuleState);  CRgn rgn;
-//   if (!phDC) AfxThrowInvalidArgException();
-//   *phDC = NULL;
-//   if (m_pDC(+0x130) != NULL) return E_FAIL;          // one DC at a time
-//   m_pDC = CDC::FromHandle(::GetDC(m_pCtrlCont->m_pWnd->m_hWnd));
-//   if (!m_pDC) return E_FAIL;
-//   RECT rc; lprcRect ? ::IntersectRect(&rc, lprcRect, &m_rect(+0x5c)) : rc = m_rect;
-//   rgn.Attach(::CreateRectRgnIndirect(&rc));
-//   m_pDC->SelectClipRgn(&rgn, RGN_AND);
-//   *phDC = m_pDC->GetSafeHdc();  return S_OK;           // ~CRgn deletes the region
-// grfFlags is never read.  The DC cache is OleControlSiteState::dc (see
-// ReleaseDC) and the position rect is SiteRect().
+// Symbol: ?GetDC@XOleIPSite@COleControlSite@@UEAAJPEBUtagRECT@@KPEAPEAUHDC__@@@Z
+// Retail mfc140u RVA 0x23c7a0.
 extern "C" long MS_ABI impl__GetDC_XOleIPSite_COleControlSite__UEAAJPEBUtagRECT__KPEAPEAUHDC_____Z(
     void* pThisItf, const RECT* lprcRect, unsigned long grfFlags, HDC* phDC) {
     (void)grfFlags;
@@ -2110,10 +1828,10 @@ extern "C" long MS_ABI impl__GetDC_XOleIPSite_COleControlSite__UEAAJPEBUtagRECT_
         return E_POINTER;
     }
     *phDC = nullptr;
-    OleControlSiteState* state = GetOleControlSiteState(pSite, true);
-    if (state->dc) return E_FAIL;
-    state->dc = impl__FromHandle_CDC__SAPEAV1_PEAUHDC_____Z(::GetDC(SiteContainerHwnd(pSite)));
-    if (!state->dc) return E_FAIL;
+    COleControlSite* state = pSite;
+    if (state->m_pDC) return E_FAIL;
+    state->m_pDC = impl__FromHandle_CDC__SAPEAV1_PEAUHDC_____Z(::GetDC(SiteContainerHwnd(pSite)));
+    if (!state->m_pDC) return E_FAIL;
     RECT rc;
     const RECT& siteRect = SiteRect(pSite);
     if (lprcRect) {
@@ -2122,8 +1840,8 @@ extern "C" long MS_ABI impl__GetDC_XOleIPSite_COleControlSite__UEAAJPEBUtagRECT_
         rc = siteRect;
     }
     impl__Attach_CGdiObject__QEAAHPEAX_Z(&rgn, ::CreateRectRgnIndirect(&rc));
-    impl__SelectClipRgn_CDC__QEAAHPEAVCRgn__H_Z(state->dc, &rgn, RGN_AND);
-    *phDC = state->dc ? state->dc->m_hDC : nullptr;
+    impl__SelectClipRgn_CDC__QEAAHPEAVCRgn__H_Z(state->m_pDC, &rgn, RGN_AND);
+    *phDC = state->m_pDC ? state->m_pDC->m_hDC : nullptr;
     return S_OK;
 }
 
@@ -2411,33 +2129,13 @@ extern "C" long MS_ABI impl__OKToDo_XNotifyDBEvents_COleControlSite__UEAAJKKQEAU
     return S_OK;
 }
 
-// COleControlSite::XPropertyNotifySink::OnChanged() — mfc140u 0x23cee0:
-//   site = this-0x158; AFX_MAINTAIN_STATE2(site->m_pModuleState);
-//   if (m_bIgnoreNotify(+0xd0)) return S_OK;
-//   if (!m_pDataSourceControl(+0xd8)) {
-//       AFX_EVENT event(AFX_EVENT::propChanged (2), dispid);
-//       OnEvent(&event);
-//       if (event.m_hResult != S_OK) return event.m_hResult;
-//   }
-//   if (dispid != m_defdispid(+0xf0)) return S_OK;
-//   VariantClear(&m_varResult(+0x108));
-//   if (!m_pObject(+0x80)) AfxThrowInvalidArgException();
-//   if (FAILED(m_pObject->QueryInterface(IID_IDispatch, &pDisp))) return S_OK;
-//   EXCEPINFO excep = {0}; DISPPARAMS params = {0}; UINT argErr;
-//   if (!pDisp) AfxThrowInvalidArgException();
-//   hr = pDisp->Invoke(dispid, IID_NULL, 0, DISPATCH_PROPERTYGET, &params,
-//                      &m_varResult, &excep, &argErr);
-//   SysFreeString(excep.bstrSource / bstrDescription / bstrHelpFile);
-//   pDisp->Release();
-//   if (SUCCEEDED(hr)) m_bIsDirty(+0x100) = TRUE;
-//   return S_OK;
-// The +0xd0/+0xd8/+0xf0/+0x100/+0x108 members are the RetailTailStorage
-// fields at those offsets; m_pObject is OpenMFC's m_lpObject.
+// Symbol: ?OnChanged@XPropertyNotifySink@COleControlSite@@UEAAJJ@Z
+// Retail mfc140u RVA 0x23cee0.
 extern "C" long MS_ABI impl__OnChanged_XPropertyNotifySink_COleControlSite__UEAAJJ_Z(
     void* pThisItf, long dispid) {
     COleControlSite* pSite = SiteFromPart(pThisItf, 0x158);
     SiteModuleStateGuard stateGuard(pSite->m_pModuleState);
-    COleControlSite::RetailTailStorage& tail = pSite->m_retailTail;
+    COleControlSite& tail = *pSite;
     if (tail.m_bIgnoreNotify) return S_OK;
     if (!SiteDataSourceControl(pSite)) {
         SiteEvent event = MakeSiteEvent(2, dispid);
@@ -2445,7 +2143,7 @@ extern "C" long MS_ABI impl__OnChanged_XPropertyNotifySink_COleControlSite__UEAA
         if (event.m_hResult != S_OK) return event.m_hResult;
     }
     if (dispid != tail.m_defdispid) return S_OK;
-    VARIANT* pResult = reinterpret_cast<VARIANT*>(tail.m_varResult);
+    VARIANT* pResult = &tail.m_varResult;
     ::VariantClear(pResult);
     if (!pSite->m_lpObject) {
         impl__AfxThrowInvalidArgException__YAXXZ();
@@ -2477,7 +2175,7 @@ extern "C" long MS_ABI impl__OnChanged_XPropertyNotifySink_COleControlSite__UEAA
 // Symbol: ?OnControlInfoChanged@XOleControlSite@COleControlSite@@UEAAJXZ
 // Retail mfc140u entry RVA 0x23cc50 subtracts 0x148 from the XOleControlSite
 // part, calls GetControlInfo (entry RVA 0x23b1b0, mfc140u), then returns S_OK.
-// OpenMFC's getter refreshes the modeled side-table CONTROLINFO cache.
+// GetControlInfo refreshes the real CONTROLINFO member at +0xb8.
 extern "C" long MS_ABI impl__OnControlInfoChanged_XOleControlSite_COleControlSite__UEAAJXZ(void* pThisItf) {
     COleControlSite* pSite = reinterpret_cast<COleControlSite*>(
         static_cast<char*>(pThisItf) - 0x148);
@@ -2561,72 +2259,47 @@ extern "C" long MS_ABI impl__OnInPlaceActivate_XOleIPSite_COleControlSite__UEAAJ
     return S_OK;
 }
 
-// COleControlSite::XOleIPSite::OnInPlaceActivateEx() — mfc140u 0x23c640:
-//   AFX_MAINTAIN_STATE2(site->m_pModuleState);
-//   if (dwFlags & ACTIVATE_WINDOWLESS) {
-//       site->m_pObject(+0x80)->QueryInterface(IID_IOleInPlaceObjectWindowless
-//           {1c2056cc-5ef4-101b-8bc8-00aa003e3b29}, &site->m_pWindowlessObject(+0x98));
-//       site->m_bIsWindowless(+0xb4) = TRUE;     // whatever the QI returned
-//       ++m_pCtrlCont->windowless count(+0xe0);
-//   }
-//   if (pfNoRedraw) *pfNoRedraw = FALSE;
-//   return S_OK;
-// OpenMFC's IOleObject is m_lpObject (see the map at the top of the file).
+// Symbol: ?OnInPlaceActivateEx@XOleIPSite@COleControlSite@@UEAAJPEAHK@Z
+// Retail mfc140u RVA 0x23c640.
 extern "C" long MS_ABI impl__OnInPlaceActivateEx_XOleIPSite_COleControlSite__UEAAJPEAHK_Z(
     void* pThisItf, int* pfNoRedraw, unsigned long dwFlags) {
     COleControlSite* pSite = SiteFromPart(pThisItf, 0x140);
     SiteModuleStateGuard stateGuard(pSite->m_pModuleState);
     if (dwFlags & ACTIVATE_WINDOWLESS) {
         pSite->m_lpObject->QueryInterface(IID_IOleInPlaceObjectWindowless,
-                                          &pSite->m_retailTail.m_pWindowlessObject);
-        pSite->m_retailTail.m_bIsWindowless = TRUE;
+                                          reinterpret_cast<void**>(&pSite->m_pWindowlessObject));
+        pSite->m_bIsWindowless = TRUE;
         AdjustOccContainerWindowlessCount(pSite->m_pCtrlCont, 1);
     }
     if (pfNoRedraw) *pfNoRedraw = FALSE;
     return S_OK;
 }
 
-// COleControlSite::XOleIPSite::OnInPlaceDeactivate() — mfc140u 0x23c4e0:
-//   AFX_MAINTAIN_STATE2(site->m_pModuleState);
-//   site->DetachWindow();                                   // 0x23b4d0
-//   if (site->m_bIsWindowless(+0xb4)) {
-//       if (site->m_pWindowlessObject(+0x98)) { ->Release(); = NULL; }
-//       --m_pCtrlCont->windowless count(+0xe0);
-//       site->m_bIsWindowless = FALSE;
-//   }
-//   return S_OK;
-// The flag and interface are the RetailTailStorage members at +0xb4/+0x98;
-// the container count is the OccContainerSiteState entry (see top of file).
+// Symbol: ?OnInPlaceDeactivate@XOleIPSite@COleControlSite@@UEAAJXZ
+// Retail mfc140u RVA 0x23c4e0.
 extern "C" long MS_ABI impl__OnInPlaceDeactivate_XOleIPSite_COleControlSite__UEAAJXZ(void* pThisItf) {
     COleControlSite* pSite = SiteFromPart(pThisItf, 0x140);
     SiteModuleStateGuard stateGuard(pSite->m_pModuleState);
     impl__DetachWindow_COleControlSite__QEAAXXZ(pSite);
-    if (pSite->m_retailTail.m_bIsWindowless) {
-        IUnknown* pWindowless = static_cast<IUnknown*>(pSite->m_retailTail.m_pWindowlessObject);
+    if (pSite->m_bIsWindowless) {
+        IUnknown* pWindowless = static_cast<IUnknown*>(pSite->m_pWindowlessObject);
         if (pWindowless) {
             pWindowless->Release();
-            pSite->m_retailTail.m_pWindowlessObject = nullptr;
+            pSite->m_pWindowlessObject = nullptr;
         }
         AdjustOccContainerWindowlessCount(pSite->m_pCtrlCont, -1);
-        pSite->m_retailTail.m_bIsWindowless = FALSE;
+        pSite->m_bIsWindowless = FALSE;
     }
     return S_OK;
 }
 
 // Symbol: ?OnInPlaceDeactivateEx@XOleIPSite@COleControlSite@@UEAAJH@Z
-// COleControlSite::XOleIPSite::OnInPlaceDeactivateEx() — no RVA of its own;
-// slot 16 of the XOleIPSite vftable (0x328fa8) points at 0x12ab40, a
-// three-instruction forwarding thunk:
-//     mov (%rcx),%rax ; mov 0x58(%rax),%rax ; rex.W jmp *__guard_dispatch
-// i.e. a tail call through the sub-object's own vftable byte 0x58 = slot 11 =
-// OnInPlaceDeactivate, with fNoRedraw dropped.  Transcribed as a direct call
-// to this file's OnInPlaceDeactivate thunk; that is the one deviation — retail
-// dispatches virtually, and OpenMFC has no vftable here to dispatch through,
-// so a derived override could not be reached.
+// Retail mfc140u RVA 0x129d90.
 extern "C" long MS_ABI impl__OnInPlaceDeactivateEx_XOleIPSite_COleControlSite__UEAAJH_Z(
     void* pThisItf, int fNoRedraw) {
     (void)fNoRedraw;
-    return impl__OnInPlaceDeactivate_XOleIPSite_COleControlSite__UEAAJXZ(pThisItf);
+    return openmfc::ole_dialog_abi::Call<11,HRESULT>(pThisItf); // retail forwarding thunk 0x12ab40
+
 }
 
 // COleControlSite::XOleIPSite::OnPosRectChange() — mfc140u 0x23c590, no
@@ -2652,17 +2325,13 @@ extern "C" long MS_ABI impl__OnPosRectChange_XOleIPSite_COleControlSite__UEAAJPE
     return pSite->m_lpInPlaceObject->SetObjectRects(&siteRect, &clip);
 }
 
-// COleControlSite::XPropertyNotifySink::OnRequestEdit() — mfc140u 0x23d0c0:
-//   site = this-0x158; AFX_MAINTAIN_STATE2(site->m_pModuleState);
-//   if (m_bIgnoreNotify(+0xd0) || m_pDataSourceControl(+0xd8)) return S_OK;
-//   AFX_EVENT event(AFX_EVENT::propRequest (1), dispid);
-//   OnEvent(&event);  return event.m_hResult;
-// Both members are the RetailTailStorage fields at those offsets.
+// Symbol: ?OnRequestEdit@XPropertyNotifySink@COleControlSite@@UEAAJJ@Z
+// Retail mfc140u RVA 0x23d0c0.
 extern "C" long MS_ABI impl__OnRequestEdit_XPropertyNotifySink_COleControlSite__UEAAJJ_Z(
     void* pThisItf, long dispid) {
     COleControlSite* pSite = SiteFromPart(pThisItf, 0x158);
     SiteModuleStateGuard stateGuard(pSite->m_pModuleState);
-    if (pSite->m_retailTail.m_bIgnoreNotify || SiteDataSourceControl(pSite)) return S_OK;
+    if (pSite->m_bIgnoreNotify || SiteDataSourceControl(pSite)) return S_OK;
     SiteEvent event = MakeSiteEvent(1, dispid);
     impl__OnEvent_COleControlSite__IEAAHPEAUAFX_EVENT___Z(pSite, &event);
     return event.m_hResult;
@@ -2793,21 +2462,16 @@ extern "C" long MS_ABI impl__OnUIDeactivate_XOleIPSite_COleControlSite__UEAAJH_Z
     return S_OK;
 }
 
-// COleControlSite::XOleIPSite::ReleaseDC() — mfc140u 0x23cad0.  The caller's
-// HDC is ignored; the site's cached CDC (retail site+0x130, part-0x10) is
-// released against the container window and the cache cleared:
-//   ::ReleaseDC(m_pCtrlCont->m_pWnd->m_hWnd, cachedDC->m_hDC);  m_pDC = NULL;
-//   return S_OK;
-// The cache is OleControlSiteState::dc, filled by XOleIPSite::GetDC.  Retail dereferences a null
-// cache; that case only clears it here.
+// Symbol: ?ReleaseDC@XOleIPSite@COleControlSite@@UEAAJPEAUHDC__@@@Z
+// Retail mfc140u RVA 0x23cad0.
 extern "C" long MS_ABI impl__ReleaseDC_XOleIPSite_COleControlSite__UEAAJPEAUHDC_____Z(
     void* pThisItf, HDC hDC) {
     (void)hDC;
     COleControlSite* pSite = SiteFromPart(pThisItf, 0x140);
     SiteModuleStateGuard stateGuard(pSite->m_pModuleState);
-    OleControlSiteState* state = GetOleControlSiteState(pSite, true);
-    if (state->dc) ::ReleaseDC(SiteContainerHwnd(pSite), state->dc->m_hDC);
-    state->dc = nullptr;
+    COleControlSite* state = pSite;
+    if (state->m_pDC) ::ReleaseDC(SiteContainerHwnd(pSite), state->m_pDC->m_hDC);
+    state->m_pDC = nullptr;
     return S_OK;
 }
 

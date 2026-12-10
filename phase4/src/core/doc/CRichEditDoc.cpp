@@ -18,6 +18,7 @@
 
 // Cross-file thunks (each definition located with grep; parameter lists follow
 // the mangled names).
+extern "C" void MS_ABI impl__DeleteContents_COleServerDoc__UEAAXXZ(COleServerDoc*);
 extern "C" int MS_ABI impl__IsKindOf_CObject__QEBAHPEBUCRuntimeClass___Z(const CObject* pThis, const CRuntimeClass* pClass);  // core/runtime/CObject.cpp
 extern "C" CRuntimeClass* MS_ABI impl__GetThisClass_CRichEditView__SAPEAUCRuntimeClass__XZ();          // core/view/RuntimeClasses.cpp
 extern "C" CRuntimeClass* MS_ABI impl__GetThisClass_CRichEditCntrItem__SAPEAUCRuntimeClass__XZ();      // core/ole/RuntimeClasses.cpp
@@ -131,11 +132,12 @@ COleClientItem* CRichEditDoc::GetPrimarySelectedItem(CView* view) {
     return impl__GetSelectedItem_CRichEditView__QEBAPEAVCRichEditCntrItem__XZ(static_cast<CRichEditView*>(view));
 }
 CRichEditCntrItem* CRichEditDoc::LookupItem(IOleObject* pOleObject) const {
-    POSITION pos = reinterpret_cast<POSITION>(openmfc::ole_dialog_abi::Call<71,void*>(this));
-    while (COleClientItem* item = GetNextClientItem(pos)) {
-        if (item && item->GetObject() == pOleObject) {
+    // Retail RVA 0x286e40 reads the list directly to avoid cache-refresh recursion.
+    auto pos=m_docItemList.GetHeadPosition();
+    while(pos!=nullptr) {
+        auto* item=static_cast<CDocItem*>(m_docItemList.GetNext(pos));
+        if(IsRichEditItem(item) && static_cast<CRichEditCntrItem*>(item)->m_lpObject==pOleObject)
             return static_cast<CRichEditCntrItem*>(item);
-        }
     }
     return nullptr;
 }
@@ -148,76 +150,33 @@ extern "C" CRichEditCntrItem* MS_ABI impl__CreateClientItem_CRichEditDoc__UEBAPE
     return new CRichEditCntrItem(preo, const_cast<CRichEditDoc*>(pThis));
 }
 
-// CRichEditDoc::DeleteContents() -- mfc140u 0x287150:
-//     COleServerDoc::DeleteContents();              // mfc140u 0x265960
-//     CWaitCursor wait;                             // AfxGetModuleState()->m_pCurrentWinApp->BeginWaitCursor()
-//     CRichEditView* pView = GetView();             // vtable slot 107 (+0x358)
-//     if (pView != NULL) {
-//         pView->DeleteContents();                  // view vtable slot 121 (+0x3c8)
-//         ::SendMessage(pView->m_hWnd, EM_SETMODIFY, 0, 0);   // import SendMessageW
-//     }
-//     // ~CWaitCursor: m_pCurrentWinApp->EndWaitCursor()
-// COleServerDoc::DeleteContents (mfc140u 0x265960) first calls
-// COleDocument::DeleteContents (mfc140u 0x2541a0: release, unlist and drop
-// every COleClientItem), then makes three passes over the COleServerItems
-// (InternalAddRef each; delete those with m_bAutoDelete; InternalRelease each).
-// Deviations: OpenMFC's CRichEditDoc is a COleDocument, not a COleServerDoc, so
-// the base step here is the COleDocument::DeleteContents thunk
-// (core/ole/COleDocument.cpp; OpenMFC's header does not declare that override,
-// hence the direct thunk call) and the three COleServerItem passes are not
-// reproduced.  The view's DeleteContents is called through its thunk rather
-// than virtually.  The wait cursor uses AfxGetApp() and is skipped when there
-// is no app object.
 // Symbol: ?DeleteContents@CRichEditDoc@@UEAAXXZ
+// Retail mfc140u RVA 0x287150.
 extern "C" void MS_ABI impl__DeleteContents_CRichEditDoc__UEAAXXZ(CRichEditDoc* pThis) {
     if (!pThis) return;
-    impl__DeleteContents_COleDocument__UEAAXXZ(pThis);
+    impl__DeleteContents_COleServerDoc__UEAAXXZ(pThis);
     CWinApp* pApp = impl__AfxGetApp__YAPEAVCWinApp__XZ();
     if (pApp) impl__BeginWaitCursor_CCmdTarget__QEAAXXZ(pApp);
     CRichEditView* pView = openmfc::ole_dialog_abi::Call<107, CRichEditView*>(pThis);
     if (pView != nullptr) {
-        impl__DeleteContents_CRichEditView__UEAAXXZ(pView);
+        openmfc::ole_dialog_abi::Call<121,void>(pView);
         ::SendMessageW(ViewCtrlHwnd(pView), EM_SETMODIFY, 0, 0);
     }
     if (pApp) impl__EndWaitCursor_CCmdTarget__QEAAXXZ(pApp);
 }
 
-// CRichEditDoc::DeleteUnmarkedItems() const -- mfc140u 0x286f40:
-//     for (CNode* p = m_docItemList.m_pNodeHead; p != NULL; ) {   // +0x188
-//         CDocItem* pItem = (CDocItem*)p->data; p = p->pNext;     // next taken first
-//         if (pItem->IsKindOf(RUNTIME_CLASS(CRichEditCntrItem)) &&
-//             !pItem->m_bMark /*+0xf8*/ && !pItem->m_bLock /*+0xfc*/)
-//             delete pItem;                                       // vtable slot 1, flag 1
-//     }
-// Here the list is OpenMFC's COleDocument item list, whose POSITION is an
-// index that deleting an item (which unlists itself in ~COleClientItem)
-// would shift, so the candidates are collected first and deleted afterwards.
-// m_bMark comes from the side table; m_bLock has no OpenMFC counterpart and
-// nothing here can set it, so it reads as FALSE.
 // Symbol: ?DeleteUnmarkedItems@CRichEditDoc@@IEBAXXZ
+// Retail mfc140u RVA 0x286f40.
 extern "C" void MS_ABI impl__DeleteUnmarkedItems_CRichEditDoc__IEBAXXZ(const CRichEditDoc* pThis) {
-    if (!pThis) return;
-    size_t count = 0;
-    void* pos = reinterpret_cast<void*>(pThis->COleDocument::GetStartPosition());
-    while (pos != nullptr) {
-        CDocItem* pItem = static_cast<CDocItem*>(
-            impl__GetNextItem_COleDocument__UEBAPEAVCDocItem__AEAPEAU__POSITION___Z(pThis, &pos));
-        if (pItem && IsRichEditItem(pItem) && !static_cast<const CRichEditCntrItem*>(pItem)->m_bMark) ++count;
+    // Retail RVA 0x286f40 captures the next node before deleting an unlocked item.
+    auto pos=pThis->m_docItemList.GetHeadPosition();
+    while(pos!=nullptr) {
+        auto* item=static_cast<CDocItem*>(pThis->m_docItemList.GetNext(pos));
+        if(IsRichEditItem(item)) {
+            auto* rich=static_cast<CRichEditCntrItem*>(item);
+            if(!rich->m_bMark && !rich->m_bLock)delete rich;
+        }
     }
-    if (count == 0) return;
-    CDocItem** victims = static_cast<CDocItem**>(std::malloc(count * sizeof(CDocItem*)));
-    if (victims == nullptr) return;
-    size_t n = 0;
-    pos = reinterpret_cast<void*>(pThis->COleDocument::GetStartPosition());
-    while (pos != nullptr && n < count) {
-        CDocItem* pItem = static_cast<CDocItem*>(
-            impl__GetNextItem_COleDocument__UEBAPEAVCDocItem__AEAPEAU__POSITION___Z(pThis, &pos));
-        if (pItem && IsRichEditItem(pItem) && !static_cast<const CRichEditCntrItem*>(pItem)->m_bMark) victims[n++] = pItem;
-    }
-    for (size_t i = 0; i < n; ++i) {
-        delete victims[i];
-    }
-    std::free(victims);
 }
 
 // CRichEditDoc::GetStartPosition() const -- mfc140u 0x286fb0:

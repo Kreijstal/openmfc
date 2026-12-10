@@ -58,7 +58,7 @@ BOOL COleDocObjectItem::IsDocObject() const {
     if (document) document->Release();
     return SUCCEEDED(hr);
 }
-BOOL COleDocObjectItem::IsActive() const { return InPlaceActiveRef() && IsOpen(); }
+BOOL COleDocObjectItem::IsActive() const { return COleClientItem::IsInPlaceActive(); }
 IOleDocumentView* COleDocObjectItem::GetActiveView() const {
     return m_retailTail.m_pActiveView;
 }
@@ -88,12 +88,11 @@ void COleDocObjectItem::ActivateAndShow() {
     if (view == GetActiveView()) view->Show(TRUE);
     view->Release();
 }
-BOOL COleDocObjectItem::IsOpen() const { return StatusRef() == OLE_OPEN; }
+BOOL COleDocObjectItem::IsOpen() const { return COleClientItem::IsOpen(); }
 void COleDocObjectItem::OnActivateView() {
     if (!m_lpObject) return;
     if (GetActiveView()) ActivateAndShow();
     else if (FAILED(m_retailTail.m_xOleDocumentSite.ActivateMe(nullptr))) return;
-    if (InPlaceObjectRef()) InPlaceActiveRef() = TRUE;
     StatusRef() = OLE_OPEN;
 }
 BOOL COleDocObjectItem::OnPreparePrinting(void* pInfo) { (void)pInfo; return TRUE; }

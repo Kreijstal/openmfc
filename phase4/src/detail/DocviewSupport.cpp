@@ -1,3 +1,4 @@
+#include "detail/OleDialogAbi.h"
 #include "DocviewSupport.h"
 
 // Implementations this unit calls that are defined with their own class.
@@ -38,7 +39,8 @@ extern "C" void MS_ABI impl__AddView_CDocument__UEAAXPEAVCView___Z(
     if (!pThis || !pView) return;
 
     pView->m_pDocument=pThis;
-    if(pThis->m_viewList.Find(pView)==nullptr)pThis->m_viewList.AddTail(pView);
+    pThis->m_viewList.AddTail(pView);
+    openmfc::ole_dialog_abi::Call<30,void>(pThis); // retail 0x21c6b6
 }
 extern "C" void MS_ABI impl__RemoveView_CDocument__UEAAXPEAVCView___Z(
     CDocument* pThis, CView* pView)
@@ -47,7 +49,8 @@ extern "C" void MS_ABI impl__RemoveView_CDocument__UEAAXPEAVCView___Z(
 
     auto pos=pThis->m_viewList.Find(pView);
     if(pos!=nullptr)pThis->m_viewList.RemoveAt(pos);
-    if(pView->m_pDocument==pThis)pView->m_pDocument=nullptr;
+    pView->m_pDocument=nullptr;
+    openmfc::ole_dialog_abi::Call<30,void>(pThis); // retail 0x21c70e
 }
 extern "C" void* MS_ABI impl__GetFirstViewPosition_CDocument__UEBAPEAXXZ(
     const CDocument* pThis)
@@ -68,15 +71,11 @@ extern "C" CView* MS_ABI impl__GetNextView_CDocument__UEBAPEAVCView__AEAPEAX_Z(
 extern "C" void MS_ABI impl__UpdateAllViews_CDocument__UEAAXPEAVCView__KPEAVCObject___Z(
     CDocument* pThis, CView* pSender, LPARAM lHint, CObject* pHint)
 {
-    if (!pThis) return;
-
-    CView* pView = (pThis->m_viewList.IsEmpty()?nullptr:static_cast<CView*>(pThis->m_viewList.GetHead()));
-    while (pView) {
-        if (pView != pSender) {
-            pView->OnUpdate(pSender, lHint, pHint);
-        }
-        pView = NextView(pView);
-    }
+    void* pos=openmfc::ole_dialog_abi::Call<28,void*>(pThis);
+    while(pos) {
+        auto* view=openmfc::ole_dialog_abi::Call<29,CView*>(pThis,&pos);
+        if(view!=pSender)openmfc::ole_dialog_abi::Call<104,void>(view,pSender,lHint,pHint);
+    } // retail 0x21c750
 }
 extern "C" void MS_ABI impl__Serialize_CDocument__UEAAXAEAVCArchive___Z(
     CDocument* pThis, CArchive* ar)

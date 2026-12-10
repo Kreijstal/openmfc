@@ -1432,7 +1432,7 @@ IUnknown* CWnd::GetControlUnknown()
         if (!pSite) {
             continue;
         }
-        if ((pSite->m_hWnd == m_hWnd || pSite->m_pControl == this) && pSite->m_lpObject) {
+        if ((pSite->m_hWnd == m_hWnd || pSite->m_pWndCtrl == this) && pSite->m_lpObject) {
             return pSite->m_lpObject;
         }
     }

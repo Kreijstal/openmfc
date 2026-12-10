@@ -375,40 +375,30 @@ CDHtmlDialog::~CDHtmlDialog() {
 BOOL CDHtmlDialog::Create(const wchar_t* lpszTemplateName, CWnd* pParentWnd) {
     return CDialog::Create(lpszTemplateName, pParentWnd);
 }
+extern "C" void MS_ABI impl__AfxEnableControlContainer__YAXPEAVCOccManager___Z(void*);
+extern "C" BOOL MS_ABI impl__Attach_CWnd__QEAAHPEAUHWND_____Z(CWnd*,HWND);
+extern "C" CWnd* MS_ABI impl__GetDlgItem_CWnd__QEBAPEAV1_H_Z(const CWnd*,int);
+extern "C" int MS_ABI impl__CreateControl_CWnd__QEAAHAEBU_GUID__PEB_WKAEBUtagRECT__PEAV1_IPEAVCFile__HPEA_W_Z(CWnd*,const GUID&,const wchar_t*,DWORD,const RECT&,CWnd*,UINT,CFile*,int,wchar_t*);
 BOOL CDHtmlDialog::OnInitDialog() {
-    BOOL bRet = CDialog::OnInitDialog();
-
-    // Create WebBrowser control in the dialog
-    HRESULT hr = CoCreateInstance(CLSID_WebBrowser, nullptr, CLSCTX_INPROC_SERVER,
-                                   IID_IWebBrowser2, (void**)&m_pBrowserApp);
-    if (SUCCEEDED(hr) && m_pBrowserApp) {
-        // Set up client site
-        CHtmlViewClientSite* pSite = new CHtmlViewClientSite(m_hWnd);
-        pSite->SetBrowser(m_pBrowserApp);
-
-        IOleObject* pOleObject = nullptr;
-        hr = m_pBrowserApp->QueryInterface(IID_IOleObject, (void**)&pOleObject);
-        if (SUCCEEDED(hr)) {
-            pOleObject->SetClientSite(pSite);
-            OleSetContainedObject(pOleObject, TRUE);
-
-            RECT rcClient;
-            ::GetClientRect(m_hWnd, &rcClient);
-            pOleObject->DoVerb(OLEIVERB_INPLACEACTIVATE, nullptr, pSite, 0, m_hWnd, &rcClient);
-            pOleObject->Release();
-        }
-        pSite->Release();
-
-        m_pBrowserApp->put_Visible(VARIANT_TRUE);
-
-        // Load HTML if specified
-        if (m_nHtmlResID)
-            LoadFromResource(m_nHtmlResID);
-        else if (m_szHtmlResID != nullptr)
-            LoadFromResource(m_szHtmlResID);
+    impl__AfxEnableControlContainer__YAXPEAVCOccManager___Z(nullptr);
+    CDialog::OnInitDialog();
+    RECT client;::GetClientRect(m_hWnd,&client);
+    if(!m_lpszTemplateName)::SetWindowTextW(m_hWnd,m_strDlgCaption);
+    auto* existing=impl__GetDlgItem_CWnd__QEBAPEAV1_H_Z(this,0x66);
+    if(existing && existing->m_pCtrlSite && existing->m_pCtrlSite->m_pObject && SUCCEEDED(existing->m_pCtrlSite->m_pObject->QueryInterface(IID_IWebBrowser2,reinterpret_cast<void**>(&m_pBrowserApp)))) {
+        impl__Attach_CWnd__QEAAHPEAUHWND_____Z(&m_wndBrowser,existing->m_hWnd);m_bAttachedControl=TRUE;
     }
-
-    return bRet;
+    if(!m_pBrowserApp) {
+        impl__CreateControl_CWnd__QEAAHAEBU_GUID__PEB_WKAEBUtagRECT__PEAV1_IPEAVCFile__HPEA_W_Z(&m_wndBrowser,CLSID_WebBrowser,nullptr,0x50000000,client,this,0x66,nullptr,FALSE,nullptr);
+        auto* object=m_wndBrowser.m_pCtrlSite?m_wndBrowser.m_pCtrlSite->m_pObject:nullptr;
+        if(!object || FAILED(object->QueryInterface(IID_IWebBrowser2,reinterpret_cast<void**>(&m_pBrowserApp)))) {
+            openmfc::ole_dialog_abi::Call<26,BOOL>(&m_wndBrowser);openmfc::ole_dialog_abi::Call<26,BOOL>(this);return TRUE;
+        }
+    }
+    if(m_nHtmlResID)LoadFromResource(m_nHtmlResID);
+    else if(m_szHtmlResID)LoadFromResource(m_szHtmlResID);
+    else if(static_cast<const wchar_t*>(m_strCurrentUrl))Navigate(m_strCurrentUrl);
+    return TRUE; // retail 0x211e20
 }
 BOOL CDHtmlDialog::LoadFromResource(UINT nHtmlResID) {
     if (m_pBrowserApp) {
@@ -448,58 +438,30 @@ void CDHtmlDialog::Navigate(const wchar_t* lpszURL, DWORD dwFlags,
                             const wchar_t* lpszTargetFrameName,
                             const wchar_t* lpszHeaders,
                             void* lpvPostData, DWORD dwPostDataLen) {
-    if (!m_pBrowserApp) return;
-    BSTR bstrUrl = SysAllocString(lpszURL);
-    m_pBrowserApp->Navigate(bstrUrl, nullptr, nullptr, nullptr, nullptr);
-    SysFreeString(bstrUrl);
-    (void)dwFlags; (void)lpszTargetFrameName; (void)lpszHeaders;
-    (void)lpvPostData; (void)dwPostDataLen;
-}
-long CDHtmlDialog::GetElement(const wchar_t* lpszElementId, IDispatch** ppDisp, int* pfCollection) {
-    (void)pfCollection;
-    if (!m_pBrowserApp || !lpszElementId || !ppDisp) return E_POINTER;
-    *ppDisp = nullptr;
-
-    LPDISPATCH pDocDisp = nullptr;
-    HRESULT hr = m_pBrowserApp->get_Document(&pDocDisp);
-    if (FAILED(hr) || !pDocDisp) return hr;
-
-    IHTMLDocument3* pDoc3 = nullptr;
-    hr = pDocDisp->QueryInterface(IID_IHTMLDocument3, (void**)&pDoc3);
-    pDocDisp->Release();
-
-    if (SUCCEEDED(hr) && pDoc3) {
-        BSTR bstrId = SysAllocString(lpszElementId);
-        IHTMLElement* pElem = nullptr;
-        hr = pDoc3->getElementById(bstrId, &pElem);
-        SysFreeString(bstrId);
-        if (SUCCEEDED(hr) && pElem) {
-            hr = pElem->QueryInterface(IID_IDispatch, (void**)ppDisp);
-            pElem->Release();
-        }
-        pDoc3->Release();
+    BSTR url=lpszURL?::SysAllocString(lpszURL):nullptr;
+    if(lpszURL && !url)AfxThrowMemoryException();
+    VARIANT flags,frame,headers,post;VariantInit(&flags);VariantInit(&frame);VariantInit(&headers);VariantInit(&post);
+    flags.vt=VT_I4;flags.lVal=dwFlags;
+    frame.vt=VT_BSTR;frame.bstrVal=::SysAllocString(lpszTargetFrameName);
+    headers.vt=VT_BSTR;headers.bstrVal=::SysAllocString(lpszHeaders);
+    if(lpvPostData) {
+        ULONG length=dwPostDataLen?dwPostDataLen:static_cast<ULONG>(wcslen(static_cast<const wchar_t*>(lpvPostData)));
+        post.vt=VT_ARRAY|VT_UI1;post.parray=::SafeArrayCreateVector(VT_UI1,0,length);
+        if(!post.parray){VariantClear(&frame);VariantClear(&headers);SysFreeString(url);AfxThrowMemoryException();}
+        void* data=nullptr;::SafeArrayAccessData(post.parray,&data);memcpy(data,lpvPostData,length);::SafeArrayUnaccessData(post.parray);
     }
-
-    return hr;
+    m_pBrowserApp->Navigate(url,&flags,&frame,&post,&headers);
+    VariantClear(&flags);VariantClear(&frame);VariantClear(&headers);VariantClear(&post);SysFreeString(url); // 0x211b10
+}
+namespace { HRESULT DHtmlGetElementByName(CDHtmlDialog*,const wchar_t*,IDispatch**,BOOL*); }
+long CDHtmlDialog::GetElement(const wchar_t* lpszElementId, IDispatch** ppDisp, int* pfCollection) {
+    return DHtmlGetElementByName(this,lpszElementId,ppDisp,pfCollection);
 }
 long CDHtmlDialog::GetElement(const wchar_t* lpszElementId, IHTMLElement** ppElement) {
-    if (!ppElement) return E_POINTER;
-    *ppElement = nullptr;
-    if (!m_pBrowserApp || !lpszElementId) return E_POINTER;
-
-    LPDISPATCH pDocDisp = nullptr;
-    HRESULT hr = m_pBrowserApp->get_Document(&pDocDisp);
-    if (FAILED(hr) || !pDocDisp) return hr ? hr : E_FAIL;
-
-    IHTMLDocument3* pDoc3 = nullptr;
-    hr = pDocDisp->QueryInterface(IID_IHTMLDocument3, (void**)&pDoc3);
-    pDocDisp->Release();
-    if (SUCCEEDED(hr) && pDoc3) {
-        BSTR bstrId = SysAllocString(lpszElementId);
-        hr = pDoc3->getElementById(bstrId, ppElement);
-        SysFreeString(bstrId);
-        pDoc3->Release();
-    }
+    if(!ppElement)AfxThrowInvalidArgException();
+    *ppElement=nullptr;
+    IDispatch* dispatch=nullptr;HRESULT hr=GetElement(lpszElementId,&dispatch,nullptr);
+    if(dispatch){hr=dispatch->QueryInterface(IID_IHTMLElement,reinterpret_cast<void**>(ppElement));dispatch->Release();}
     return hr;
 }
 HRESULT CDHtmlDialog::SetElementProperty(const wchar_t* lpszElementId,
@@ -683,47 +645,14 @@ void CDHtmlDialog::SetControlProperty(IDispatch* pDisp, DISPID dispId, VARIANT* 
                   DISPATCH_PROPERTYPUT, &dp, nullptr, nullptr, nullptr);
 }
 long CDHtmlDialog::GetEvent(IHTMLEventObj** ppEventObj) {
-    if (!ppEventObj) {
-        return E_POINTER;
-    }
-    *ppEventObj = nullptr;
-    if (!m_pBrowserApp) {
-        return S_FALSE;
-    }
-
-    LPDISPATCH pDocDisp = nullptr;
-    HRESULT hr = m_pBrowserApp->get_Document(&pDocDisp);
-    if (FAILED(hr) || !pDocDisp) {
-        return hr;
-    }
-
-    IHTMLDocument2* pDoc2 = nullptr;
-    hr = pDocDisp->QueryInterface(IID_IHTMLDocument2, (void**)&pDoc2);
-    if (FAILED(hr) || !pDoc2) {
-        pDocDisp->Release();
-        return hr;
-    }
-
-    IHTMLWindow2* pWindow = nullptr;
-    hr = pDoc2->get_parentWindow((IHTMLWindow2**)&pWindow);
-    pDoc2->Release();
-    pDocDisp->Release();
-    if (FAILED(hr) || !pWindow) {
-        return hr;
-    }
-
-    IHTMLEventObj* pEvent = nullptr;
-    hr = pWindow->get_event(&pEvent);
-    pWindow->Release();
-    if (FAILED(hr)) {
-        return hr;
-    }
-    if (!pEvent) {
-        return S_FALSE;
-    }
-
-    *ppEventObj = pEvent;
-    return S_OK;
+    if(!ppEventObj)AfxThrowInvalidArgException();
+    *ppEventObj=nullptr;
+    IHTMLDocument2* document=nullptr;
+    HRESULT hr=openmfc::ole_dialog_abi::Call<9,HRESULT>(&m_dhtmlEventSink,&document);
+    if(!document)return hr;
+    IHTMLWindow2* window=nullptr;hr=document->get_parentWindow(&window);document->Release();
+    if(window){hr=window->get_event(ppEventObj);window->Release();}
+    return hr; // retail 0x215080
 }
 HRESULT CDHtmlDialog::GetDHtmlDocument(IHTMLDocument2** ppDocument) {
     return openmfc::ole_dialog_abi::Call<9,HRESULT>(&m_dhtmlEventSink,ppDocument);
@@ -755,24 +684,23 @@ void CDHtmlDialog::OnDocumentComplete(IDispatch* disp, const wchar_t*) {
     impl__UpdateData_CWnd__QEAAHH_Z(this,FALSE);
 }
 int CDHtmlDialog::FindSinkForObject(const wchar_t* lpszId) {
-    if (!lpszId || !*lpszId || !m_pBrowserApp) return -1;
-    IHTMLElement* pElem = nullptr;
-    if (SUCCEEDED(GetElement(lpszId, &pElem)) && pElem) {
-        pElem->Release();
-        return 0;
+    for(int i=0;i<m_ControlSinks.size;++i) {
+        auto* sink=static_cast<BYTE*>(m_ControlSinks.data[i]);
+        if(wcscmp(*reinterpret_cast<const wchar_t**>(sink+8),lpszId)==0)return TRUE;
     }
-    return -1;
+    return FALSE; // retail 0x214000
 }
 void CDHtmlDialog::SetFocusToElement(const wchar_t* lpszId) {
-    if (!lpszId || !m_pBrowserApp) return;
-    IHTMLElement* pElem = nullptr;
-    if (FAILED(GetElement(lpszId, &pElem)) || !pElem) return;
-    IHTMLElement2* pElem2 = nullptr;
-    HRESULT hr = pElem->QueryInterface(IID_IHTMLElement2, (void**)&pElem2);
-    pElem->Release();
-    if (FAILED(hr) || !pElem2) return;
-    pElem2->focus();
-    pElem2->Release();
+    IHTMLElement* element=nullptr;
+    if(FAILED(GetElement(lpszId,&element)) || !element)return;
+    IHTMLControlElement* control=nullptr;
+    element->QueryInterface(IID_IHTMLControlElement,reinterpret_cast<void**>(&control));
+    if(control){control->focus();control->Release();element->Release();return;}
+    IHTMLAnchorElement* anchor=nullptr;
+    element->QueryInterface(IID_IHTMLAnchorElement,reinterpret_cast<void**>(&anchor));
+    if(anchor){anchor->focus();anchor->Release();element->Release();return;}
+    VARIANT top;VariantInit(&top);top.vt=VT_BOOL;top.boolVal=VARIANT_TRUE;
+    element->scrollIntoView(top);element->Release(); // retail 0x213890
 }
 long CDHtmlDialog::Select_FindString(IHTMLSelectElement* pSelect, wchar_t* lpszFind, int bExact) {
     if (!pSelect || !lpszFind || !*lpszFind) {
@@ -924,14 +852,10 @@ BOOL CDHtmlDialog::CreateControlSite(COleControlContainer* pContainer,
     return TRUE;
 }
 void CDHtmlDialog::SetExternalDispatch(IDispatch* pDispatch) {
-    if (m_spExternalDisp) {
-        m_spExternalDisp->Release();
-        m_spExternalDisp = nullptr;
-    }
-    m_spExternalDisp = pDispatch;
-    if (m_spExternalDisp) {
-        m_spExternalDisp->AddRef();
-    }
+    if(m_spExternalDisp==pDispatch)return;
+    if(pDispatch)pDispatch->AddRef();
+    auto* previous=m_spExternalDisp;m_spExternalDisp=pDispatch;
+    if(previous)previous->Release(); // retail 0x215180
 }
 void CDHtmlDialog::SetHostFlags(DWORD dwFlags) {
     m_dwHostFlags = dwFlags;
@@ -1044,7 +968,7 @@ bool DHtmlSimpleScanf(const wchar_t* lpszText, const wchar_t* lpszFormat, va_lis
 // returns E_OUTOFMEMORY instead of AfxThrowMemoryException.
 HRESULT DHtmlGetElementByName(CDHtmlDialog* pThis, const wchar_t* szElementId,
                               IDispatch** ppdisp, BOOL* pbCollection) {
-    if (!ppdisp) return E_POINTER;
+    if (!ppdisp) AfxThrowInvalidArgException();
     IHTMLElementCollection* pAll = nullptr;
     IHTMLElementCollection* pColl = nullptr;
     IDispatch* pdispElem = nullptr;
@@ -1054,7 +978,7 @@ HRESULT DHtmlGetElementByName(CDHtmlDialog* pThis, const wchar_t* szElementId,
     VariantInit(&varIndex);
     *ppdisp = nullptr;
     if (pbCollection) *pbCollection = FALSE;
-    HRESULT hr = pThis->GetDHtmlDocument(&pDoc);
+    HRESULT hr = openmfc::ole_dialog_abi::Call<9,HRESULT>(&pThis->m_dhtmlEventSink,&pDoc);
     if (!pDoc) return hr;
     if (!szElementId) {
         pDoc->Release();
@@ -1064,7 +988,7 @@ HRESULT DHtmlGetElementByName(CDHtmlDialog* pThis, const wchar_t* szElementId,
     varName.bstrVal = ::SysAllocStringLen(szElementId, static_cast<UINT>(wcslen(szElementId)));
     if (!varName.bstrVal) {
         pDoc->Release();
-        return E_OUTOFMEMORY;
+        AfxThrowMemoryException();
     }
     hr = pDoc->get_all(&pAll);                          // IHTMLDocument2 slot 8 (+0x40)
     if (pAll) {
@@ -1198,19 +1122,66 @@ extern "C" VARIANT* MS_ABI impl__GetControlProperty_CDHtmlDialog__QEAA_AUtagVARI
     return pRet;
 }
 
-// CDHtmlDialog::ConnectDHtmlElementEvents(DWORD_PTR dwThunkOffset) -- mfc140u
-// 0x213b20. Retail walks GetDHtmlEventMap() (sink vtable slot 8 at +0x130)
-// and, per DHTMLEVENTMAPENTRY_ELEMENT/CONTROL entry, creates a
-// CDHtmlElementEventSink / CDHtmlControlSink whose handler is the
-// CDHtmlEventSink subobject (this + 0x130), Advise()s it on the element and
-// appends it to m_SinkedElements (+0x278) / m_ControlSinks (+0x268).
-// STUB: nonempty event maps still require functional control and element sink
-// constructors/Invoke implementations; these are separate unfinished classes.
+// Retail 0x213b20 constructs and owns the existing element/control sinks.
+extern "C" void* MS_ABI impl___0CDHtmlElementEventSink__QEAA_PEAVCDHtmlEventSink__PEAUIDispatch___Z(void*,void*,void*);
+extern "C" long MS_ABI impl__Advise_CDHtmlElementEventSink__QEAAJPEAUIUnknown__AEBU_GUID___Z(void*,IUnknown*,const GUID*);
+extern "C" void* MS_ABI impl___0CDHtmlControlSink__QEAA_PEAUIUnknown__PEAVCDHtmlSinkHandler__PEB_W_K_Z(void*,IUnknown*,void*,const wchar_t*,unsigned long long);
+template<class Array> static bool DHtmlAppendSink(Array& array,void* sink) {
+    if(array.size==array.capacity) {
+        int capacity=array.capacity?array.capacity*2:1;
+        if(capacity<0 || capacity>0xfffffff)return false;
+        auto** data=static_cast<void**>(_recalloc(array.data,capacity,sizeof(void*)));
+        if(!data)return false;
+        array.data=data;array.capacity=capacity;
+    }
+    array.data[array.size++]=sink;return true;
+}
+
 // Symbol: ?ConnectDHtmlElementEvents@CDHtmlDialog@@IEAAJ_K@Z
+// Retail mfc140u RVA 0x213b20.
 extern "C" long MS_ABI impl__ConnectDHtmlElementEvents_CDHtmlDialog__IEAAJ_K_Z(
     CDHtmlDialog* pThis, unsigned __int64 dwThunkOffset) {
-    (void)pThis; (void)dwThunkOffset;
-    return S_OK;
+    // Retail 0x213b20: type 3 advises a DOM element, type 4 connects its control.
+    auto* map=static_cast<const BYTE*>(openmfc::ole_dialog_abi::Call<7,const void*>(&pThis->m_dhtmlEventSink));
+    HRESULT result=S_OK;
+    if(!map)return result;
+    for(;*reinterpret_cast<const int*>(map)!=5;map+=0x20) {
+        int type=*reinterpret_cast<const int*>(map);
+        if(type!=3 && type!=4)continue;
+        auto* id=*reinterpret_cast<const wchar_t* const*>(map+8);
+        if(type==4 && static_cast<CDHtmlDialogAccess*>(pThis)->FindSinkForObject(id))continue;
+        IDispatch* dispatch=nullptr;pThis->GetElement(id,&dispatch,nullptr);
+        if(!dispatch)continue;
+        if(type==3) {
+            IUnknown* identity=nullptr;dispatch->QueryInterface(IID_IUnknown,reinterpret_cast<void**>(&identity));
+            bool found=false;
+            for(int i=0;i<pThis->m_SinkedElements.size;++i) {
+                auto* sink=static_cast<BYTE*>(pThis->m_SinkedElements.data[i]);
+                if(*reinterpret_cast<IUnknown**>(sink+0x10)==identity){found=true;break;}
+            }
+            if(identity)identity->Release();
+            if(!found) {
+                void* sink=::operator new(0x20);
+                impl___0CDHtmlElementEventSink__QEAA_PEAVCDHtmlEventSink__PEAUIDispatch___Z(sink,&pThis->m_dhtmlEventSink,dispatch);
+                result=impl__Advise_CDHtmlElementEventSink__QEAAJPEAUIUnknown__AEBU_GUID___Z(sink,dispatch,&IID_IDispatch);
+                if(FAILED(result))openmfc::ole_dialog_abi::Call<7,void*>(sink,1u);
+                else DHtmlAppendSink(pThis->m_SinkedElements,sink);
+            }
+        } else {
+            IHTMLObjectElement* element=nullptr;dispatch->QueryInterface(IID_IHTMLObjectElement,reinterpret_cast<void**>(&element));
+            if(element) {
+                IDispatch* control=nullptr;element->get_object(&control);
+                if(control) {
+                    void* sink=::operator new(0x60);
+                    impl___0CDHtmlControlSink__QEAA_PEAUIUnknown__PEAVCDHtmlSinkHandler__PEB_W_K_Z(sink,control,&pThis->m_dhtmlEventSink,id,dwThunkOffset);
+                    DHtmlAppendSink(pThis->m_ControlSinks,sink);control->Release();
+                }
+                element->Release();
+            }
+        }
+        dispatch->Release();
+    }
+    return result;
 }
 
 // CDHtmlDialog::ConnectDHtmlEvents(IUnknown* punkDoc) -- mfc140u 0x213a00:
@@ -1279,31 +1250,12 @@ extern "C" void MS_ABI impl__DDX_DHtml_AxControl_CDHtmlDialog__QEAAXPEAVCDataExc
         pThis, szId, dispid, pVar, DHtmlSaveAndValidate(pDX));
 }
 
-// CDHtmlDialog::DDX_DHtml_CheckBox(LPCTSTR, int&, BOOL) -- mfc140u 0x2128c0,
-// transcribed:
-//     CComVariant varUnused;                       ; memset 24 + VariantClear, never read
-//     CComPtr<IHTMLDocument2> spDoc; GetDHtmlDocument(&spDoc);   ; sink slot 9
-//     if (spDoc) {
-//         CComPtr<IHTMLOptionButtonElement> spOpt;
-//         GetElementInterface(szId, IID_IHTMLOptionButtonElement (0x34c7f8), &spOpt);
-//         if (spOpt) {
-//             if (bSave) {
-//                 VARIANT_BOOL vbChecked, vbIndeterminate;
-//                 if (SUCCEEDED(spOpt->get_checked(&vbChecked))            ; slot 13 (+0x68)
-//                  && SUCCEEDED(spOpt->get_indeterminate(&vbIndeterminate)))  ; slot 23 (+0xb8)
-//                     value = (vbIndeterminate ? 2 : 0) | (vbChecked ? 1 : 0);
-//             } else {
-//                 if (SUCCEEDED(spOpt->put_checked((value & 1) ? VARIANT_TRUE : VARIANT_FALSE)))   ; slot 12 (+0x60)
-//                     spOpt->put_indeterminate((value & 2) ? VARIANT_TRUE : VARIANT_FALSE);        ; slot 22 (+0xb0)
-//             }
-//         }
-//     }
-// The unused CComVariant is dropped here (no observable effect).
 // Symbol: ?DDX_DHtml_CheckBox@CDHtmlDialog@@IEAAXPEB_WAEAHH@Z
+// Retail mfc140u RVA 0x2128c0.
 extern "C" void MS_ABI impl__DDX_DHtml_CheckBox_CDHtmlDialog__IEAAXPEB_WAEAHH_Z(
     CDHtmlDialog* pThis, const wchar_t* szId, int* pValue, int bSave) {
     IHTMLDocument2* pDoc = nullptr;
-    pThis->GetDHtmlDocument(&pDoc);
+    openmfc::ole_dialog_abi::Call<9,HRESULT>(&pThis->m_dhtmlEventSink,&pDoc);
     if (!pDoc) return;
     IHTMLOptionButtonElement* pOpt = nullptr;
     pThis->GetElementInterface(szId, IID_IHTMLOptionButtonElement, reinterpret_cast<void**>(&pOpt));
@@ -1530,46 +1482,12 @@ extern "C" void MS_ABI impl__DDX_DHtml_ElementTextWithFormat_CDHtmlDialog__IEAAX
     va_end(pData);
 }
 
-// CDHtmlDialog::DDX_DHtml_Radio(LPCTSTR, long&, BOOL) -- mfc140u 0x212a10,
-// transcribed:
-//     CComVariant varUnused;                                   ; memset/VariantClear only
-//     CComPtr<IHTMLDocument2> spDoc; GetDHtmlDocument(&spDoc); ; sink slot 9
-//     if (spDoc) {
-//         CComPtr<IHTMLOptionButtonElement> spOpt; CComPtr<IDispatch> spdispColl, spdispItem;
-//         CComPtr<IHTMLElementCollection> spColl; BOOL bIsCollection = FALSE;
-//         CComVariant varIndex(VT_I4, 0), varEmpty;
-//         GetElement(szId, &spdispColl, &bIsCollection);       ; 0x214290
-//         if (spdispColl && bIsCollection) {
-//             spdispColl->QueryInterface(IID_IHTMLElementCollection (0x34c7e8), &spColl);
-//             if (spColl) {
-//                 if (bSave) value = -1;
-//                 long nCount = 0; spColl->get_length(&nCount);              ; slot 9 (+0x48)
-//                 for (long i = 0; i < nCount; i++) {
-//                     spdispItem.Release(); spOpt.Release();
-//                     varIndex.lVal = i;
-//                     spColl->item(varIndex, varEmpty, &spdispItem);         ; slot 11 (+0x58)
-//                     if (!spdispItem) break;
-//                     spdispItem->QueryInterface(IID_IHTMLOptionButtonElement (0x34c7f8), &spOpt);
-//                     if (bSave) {
-//                         VARIANT_BOOL vb; if (FAILED(spOpt->get_checked(&vb))) break;   ; slot 13
-//                         if (vb) { value = varIndex.lVal; break; }
-//                     } else if (varIndex.lVal == value) {
-//                         spOpt->put_checked(VARIANT_TRUE); break;           ; slot 12
-//                     }
-//                 }
-//             }
-//         }
-//     }
-// Deviations: retail does not test spOpt after the QueryInterface and would
-// fault on a non-radio member of the collection; this body skips such an item
-// (continues the loop).  The element lookup goes through the file-local
-// DHtmlGetElementByName (retail GetElement 0x214290) because this file's
-// CDHtmlDialog::GetElement never reports a collection -- see its comment.
 // Symbol: ?DDX_DHtml_Radio@CDHtmlDialog@@IEAAXPEB_WAEAJH@Z
+// Retail mfc140u RVA 0x212a10.
 extern "C" void MS_ABI impl__DDX_DHtml_Radio_CDHtmlDialog__IEAAXPEB_WAEAJH_Z(
     CDHtmlDialog* pThis, const wchar_t* szId, long* pValue, int bSave) {
     IHTMLDocument2* pDoc = nullptr;
-    pThis->GetDHtmlDocument(&pDoc);
+    openmfc::ole_dialog_abi::Call<9,HRESULT>(&pThis->m_dhtmlEventSink,&pDoc);
     if (!pDoc) return;
 
     IDispatch* pdispColl = nullptr;
@@ -1628,22 +1546,12 @@ extern "C" void MS_ABI impl__DDX_DHtml_Radio_CDHtmlDialog__QEAAXPEAVCDataExchang
     impl__DDX_DHtml_Radio_CDHtmlDialog__IEAAXPEB_WAEAJH_Z(pThis, szId, pValue, DHtmlSaveAndValidate(pDX));
 }
 
-// CDHtmlDialog::DDX_DHtml_SelectIndex(LPCTSTR, long&, BOOL) -- mfc140u 0x2130e0,
-// transcribed:
-//     CComPtr<IHTMLDocument2> spDoc; GetDHtmlDocument(&spDoc);          ; sink slot 9
-//     if (spDoc) {
-//         CComPtr<IHTMLSelectElement> spSelect;
-//         GetElementInterface(szId, IID_IHTMLSelectElement (0x34c7d8), &spSelect);   ; 0x2145e0
-//         if (spSelect) {
-//             if (bSave) spSelect->get_selectedIndex(&value);            ; slot 17 (+0x88)
-//             else       spSelect->put_selectedIndex(value);             ; slot 16 (+0x80)
-//         }
-//     }
 // Symbol: ?DDX_DHtml_SelectIndex@CDHtmlDialog@@IEAAXPEB_WAEAJH@Z
+// Retail mfc140u RVA 0x2130e0.
 extern "C" void MS_ABI impl__DDX_DHtml_SelectIndex_CDHtmlDialog__IEAAXPEB_WAEAJH_Z(
     CDHtmlDialog* pThis, const wchar_t* szId, long* pValue, int bSave) {
     IHTMLDocument2* pDoc = nullptr;
-    pThis->GetDHtmlDocument(&pDoc);
+    openmfc::ole_dialog_abi::Call<9,HRESULT>(&pThis->m_dhtmlEventSink,&pDoc);
     if (!pDoc) return;
     IHTMLSelectElement* pSelect = nullptr;
     pThis->GetElementInterface(szId, IID_IHTMLSelectElement, reinterpret_cast<void**>(&pSelect));
@@ -1674,26 +1582,11 @@ extern "C" void MS_ABI impl__DestroyModeless_CDHtmlDialog__QEAAXXZ(CDHtmlDialog*
     ::PostMessage(pThis->m_hWnd, g_wmDestroyModeless, 0, 0);
 }
 
-// CDHtmlDialog::DisconnectDHtmlElementEvents() -- mfc140u 0x214120.  Retail:
-//     if (GetDHtmlEventMap() /* sink slot 7 (+0x38) on the +0x130 vptr */) {
-//         for each CDHtmlElementEventSink* in m_SinkedElements (+0x278/+0x280):
-//             Unadvise(sink->m_spunkElem /* +0x10 */, IID_IDispatch (0x34c848), sink->m_dwCookie /* +0x18 */);
-//             delete sink;                     ; virtual deleting dtor, slot 7 (+0x38), flag 1
-//         free(array) (IAT 0x1802c74e8); m_SinkedElements = {};
-//         for each CDHtmlControlSink* in m_ControlSinks (+0x268/+0x270):
-//             Unadvise(sink->m_spunkObj /* +0x18 */, sink->m_iid /* +0x20 */, sink->m_dwCookie /* +0x10 */);
-//             if (sink) delete sink;           ; slot 7 (+0x38), flag 1
-//         free(array); m_ControlSinks = {};
-//     }
-// "Unadvise" here is the non-exported helper at 0x2156d0 (punk, REFIID, DWORD
-// cookie by value: QI IConnectionPointContainer, FindConnectionPoint,
-// IConnectionPoint::Unadvise); the exported
-// CDHtmlEventSink::DisconnectFromConnectionPoint (0x20f7a0) is only a
-// register shuffle that dereferences its DWORD& and tail-jumps to it.
 // Symbol: ?DisconnectDHtmlElementEvents@CDHtmlDialog@@IEAAXXZ
+// Retail mfc140u RVA 0x214120.
 extern "C" void MS_ABI impl__DisconnectDHtmlElementEvents_CDHtmlDialog__IEAAXXZ(CDHtmlDialog* pThis) {
     // Retail 0x214120: no map means no owned element/control sinks.
-    if(!openmfc::ole_dialog_abi::Call<8,const void*>(&pThis->m_dhtmlEventSink))return;
+    if(!openmfc::ole_dialog_abi::Call<7,const void*>(&pThis->m_dhtmlEventSink))return;
     for(int i=0;i<pThis->m_SinkedElements.size;++i) {
         auto* sink=static_cast<BYTE*>(pThis->m_SinkedElements.data[i]);
         DHtmlUnadvise(*reinterpret_cast<IUnknown**>(sink+0x10),IID_IDispatch,*reinterpret_cast<DWORD*>(sink+0x18));
@@ -1708,20 +1601,11 @@ extern "C" void MS_ABI impl__DisconnectDHtmlElementEvents_CDHtmlDialog__IEAAXXZ(
     free(pThis->m_ControlSinks.data);pThis->m_ControlSinks={};
 }
 
-// CDHtmlDialog::DisconnectDHtmlEvents() -- mfc140u 0x213a20.  Retail:
-//     CComPtr<IHTMLDocument2> spDoc; GetDHtmlDocument(&spDoc);          ; sink slot 9 (+0x48)
-//     if (spDoc) {
-//         DWORD dwCookie = m_dwDHtmlEventSinkCookie;                    ; +0x260, read up front
-//         if (SUCCEEDED(spDoc->QueryInterface(IID_IConnectionPointContainer (0x34c858), &spCPC))
-//          && SUCCEEDED(spCPC->FindConnectionPoint(DIID_HTMLDocumentEvents (0x34c7b8), &spCP)))  ; slot 4 (+0x20)
-//             spCP->Unadvise(dwCookie);                                 ; slot 6 (+0x30), HRESULT dropped
-//         spCP.Release(); spCPC.Release();
-//         DisconnectDHtmlElementEvents();                               ; 0x214120, runs even if the QI/Find failed
-//     }
 // Symbol: ?DisconnectDHtmlEvents@CDHtmlDialog@@IEAAXXZ
+// Retail mfc140u RVA 0x213a20.
 extern "C" void MS_ABI impl__DisconnectDHtmlEvents_CDHtmlDialog__IEAAXXZ(CDHtmlDialog* pThis) {
     IHTMLDocument2* document=nullptr;
-    pThis->GetDHtmlDocument(&document);
+    openmfc::ole_dialog_abi::Call<9,HRESULT>(&pThis->m_dhtmlEventSink,&document);
     if(document) {
         DHtmlUnadvise(document,DIID_HTMLDocumentEvents,pThis->m_dwDHtmlEventSinkCookie);
         impl__DisconnectDHtmlElementEvents_CDHtmlDialog__IEAAXXZ(pThis);
@@ -1816,34 +1700,13 @@ extern "C" __int64 MS_ABI impl__OnDestroyModeless_CDHtmlDialog__IEAA_J_K_J_Z(
     return 0;
 }
 
-// CDHtmlDialog::OnDocumentReadyStateChange(IHTMLElement*) -- mfc140u 0x212250,
-// transcribed (the IHTMLElement argument is never read):
-//     CComPtr<IHTMLDocument2> spDoc; GetDHtmlDocument(&spDoc);           ; sink slot 9
-//     if (spDoc) {
-//         BSTR bstrState = NULL; spDoc->get_readyState(&bstrState);       ; slot 22 (+0xb0)
-//         if (bstrState) {
-//             BSTR b = SysAllocString(L"complete" (0x34c738));            ; OLEAUT32 #2; NULL -> AfxThrowOleException(E_OUTOFMEMORY)
-//             int cmp = VarBstrCmp(bstrState, b, LOCALE_USER_DEFAULT, 0); ; OLEAUT32 #314
-//             SysFreeString(b);                                           ; OLEAUT32 #6
-//             if (cmp == VARCMP_EQ)
-//                 ConnectDHtmlElementEvents((CDHtmlEventSink*)this - this /* 0x130 */);   ; 0x213b20
-//             else {
-//                 b = SysAllocString(L"loading" (0x34c750)); cmp = VarBstrCmp(...); SysFreeString(b);
-//                 if (cmp == VARCMP_EQ) DisconnectDHtmlElementEvents();  ; 0x214120
-//             }
-//             SysFreeString(bstrState);
-//         }
-//     }
-//     return S_OK;
-// Deviations: a failed SysAllocString returns E_OUTOFMEMORY instead of
-// throwing; the thunk offset passed to ConnectDHtmlElementEvents is 0 because
-// this layout has no CDHtmlEventSink subobject (and that callee is a stub).
 // Symbol: ?OnDocumentReadyStateChange@CDHtmlDialog@@QEAAJPEAUIHTMLElement@@@Z
+// Retail mfc140u RVA 0x212250.
 extern "C" long MS_ABI impl__OnDocumentReadyStateChange_CDHtmlDialog__QEAAJPEAUIHTMLElement___Z(
     CDHtmlDialog* pThis, IHTMLElement* pElement) {
     (void)pElement;
     IHTMLDocument2* pDoc = nullptr;
-    pThis->GetDHtmlDocument(&pDoc);
+    openmfc::ole_dialog_abi::Call<9,HRESULT>(&pThis->m_dhtmlEventSink,&pDoc);
     if (!pDoc) return S_OK;
     BSTR bstrState = nullptr;
     pDoc->get_readyState(&bstrState);

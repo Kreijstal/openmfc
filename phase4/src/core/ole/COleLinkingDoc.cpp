@@ -356,46 +356,7 @@ extern "C" void MS_ABI impl__OnShowViews_COleLinkingDoc__MEAAXH_Z(COleLinkingDoc
 }
 
 // Symbol: ?Register@COleLinkingDoc@@QEAAHPEAVCOleObjectFactory@@PEB_W@Z
-// COleLinkingDoc::Register(COleObjectFactory* pFactory, LPCTSTR lpszPathName) --
-// retail 0x25cdf0:
-//     m_pFactory = pFactory;                                   // 0x25ce0e
-//     AfxRelease(&m_lpMonikerROT);                             // 0x25ce23
-//     m_strMoniker.Empty();                                    // 0x25ce32
-//     BOOL bResult = TRUE;
-//     if (lpszPathName != NULL) {                              // 0x25ce37
-//         CString str(lpszPathName);
-//         bResult = (::CreateFileMoniker(str, &m_lpMonikerROT) == S_OK);
-//     }                                                        // 0x25ce7c
-//     if (m_lpMonikerROT != NULL) {                            // 0x25ce82
-//         LPRUNNINGOBJECTTABLE pROT = NULL;
-//         ::GetRunningObjectTable(0, &pROT);                   // 0x25ce9a
-//         LPMONIKER pmkDup = NULL;
-//         if (pROT->GetObject(m_lpMonikerROT, &pmkDup) == S_OK) {  // IROT slot 6
-//             pmkDup->Release();                               // 0x25cec7
-//             AfxRelease(&m_lpMonikerROT);                     // 0x25ced0
-//             return FALSE;          // already running -- 0x25ced5
-//                 // (retail leaks pROT on this path: no Release)
-//         }
-//         HRESULT hr = pROT->Register(0, GetInterface(&IID_IUnknown),
-//                                     m_lpMonikerROT, &m_dwRegister); // slot 3
-//         pROT->Release();                                     // 0x25cf27
-//         m_strMoniker.SetString(lpszPathName, lstrlen(lpszPathName)); // 0x25cf48
-//         if (hr != S_OK) bResult = FALSE;                     // cmovne 0x25cf51
-//     }
-//     // then, for every COleClientItem in the document (GetStartPosition
-//     // through vftable slot 0x238 and GetNextItemOfKind 0x2531e0 with
-//     // RUNTIME_CLASS(COleClientItem) at .rdata 0x32c5f8), retail calls
-//     //     pItem->m_lpObject->SetMoniker(OLEWHICHMK_CONTAINER, m_lpMonikerROT)
-//     // (IOleObject vftable byte 0x38) guarded by a BOOL byte at item+0x7d.
-//     return bResult;
-// Two small additions over retail, both confined to failure paths: pROT is
-// NULL-checked (below), and it is Released on the already-running path, where
-// retail leaks the reference.
-// DEVIATION: that final item loop is NOT reproduced.  OpenMFC's COleClientItem
-// declares neither the byte at +0x7d that gates it nor any equivalent, so the
-// loop could only be run unguarded -- telling every embedded item about the
-// container moniker, including the ones retail deliberately skips.  Everything
-// up to and including the ROT registration is transcribed as-is.
+// Retail mfc140u RVA 0x25dee0.
 extern "C" int MS_ABI impl__Register_COleLinkingDoc__QEAAHPEAVCOleObjectFactory__PEB_W_Z(
         COleLinkingDoc* pThis, COleObjectFactory* pFactory, const wchar_t* lpszPathName) {
     if (!pThis) return FALSE;
@@ -440,6 +401,10 @@ extern "C" int MS_ABI impl__Register_COleLinkingDoc__QEAAHPEAVCOleObjectFactory_
         SetMonikerPath(x, lpszPathName);
         if (hr != S_OK) bResult = FALSE;
     }
+    POSITION pos=reinterpret_cast<POSITION>(openmfc::ole_dialog_abi::Call<71,void*>(pThis));
+    while(auto* item=pThis->GetNextClientItem(pos))
+        if(item->m_bMoniker)item->m_lpObject->SetMoniker(OLEWHICHMK_CONTAINER,pThis->m_lpMonikerROT);
+
     return bResult;
 }
 
@@ -703,33 +668,7 @@ extern "C" long MS_ABI impl__IsDirty_XPersistFile_COleLinkingDoc__UEAAJXZ(void* 
 }
 
 // Symbol: ?Load@XPersistFile@COleLinkingDoc@@UEAAJPEB_WK@Z
-// XPersistFile::Load(LPCOLESTR lpszFileName, DWORD dwMode) -- retail 0x25d6c0:
-//     METHOD_PROLOGUE_EX_(COleLinkingDoc, PersistFile)
-//     SCODE sc = E_FAIL;
-//     ++pThis->m_bDeferErrors;              // BeginDeferErrors, incl 0x1f0
-//     CString strFileName(lpszFileName);
-//     BOOL bUserCtrl = AfxOleGetUserCtrl();                      // 0x25d704
-//     if (!openmfc::ole_dialog_abi::Call<33,BOOL>(pThis,strFileName)) {   // vftable byte 0x108
-//         AfxOleSetUserCtrl(bUserCtrl);                          // 0x25d728
-//         return E_FAIL;                   // (after EndDeferErrors is skipped:
-//                                          //  0x25d76a returns 0x80004005)
-//     }
-//     pThis->SendInitialUpdate();                                // 0x21acc0
-//     openmfc::ole_dialog_abi::Call<24,void>(pThis,strFileName, FALSE);   // vftable byte 0xc0
-//     AfxOleSetUserCtrl(bUserCtrl);                              // 0x25d797
-//     sc = S_OK;
-//     return pThis->EndDeferErrors(sc);                          // 0x25d560
-// Note the failure path really does return E_FAIL *without* running
-// EndDeferErrors -- the deferred-error counter stays incremented; that is
-// reproduced literally.  dwMode is never read.
-// NOT reproduced: retail wraps everything between BeginDeferErrors and the
-// EndDeferErrors call in TRY/END_TRY.  The catch continuation at 0x25d7a7
-// (no branch in the body targets it; 0x25d7a5 jumps over it) reloads sc from
-// its stack slot -- initialised to E_FAIL at 0x25d6e8 and only overwritten by
-// the success path at 0x25d7a1 -- and falls into EndDeferErrors(sc).  This DLL raises
-// its MFC exceptions through _CxxThrowException, which a gcc catch clause
-// cannot see (see the note in core/ole/CMonikerFile.cpp), so a CException
-// escaping OnOpenDocument propagates out of this method instead.
+// Retail mfc140u RVA 0x25e7b0.
 extern "C" long MS_ABI impl__Load_XPersistFile_COleLinkingDoc__UEAAJPEB_WK_Z(
         void* pThisItf, const wchar_t* lpszFileName, unsigned long dwMode) {
     (void)dwMode;
@@ -743,7 +682,7 @@ extern "C" long MS_ABI impl__Load_XPersistFile_COleLinkingDoc__UEAAJPEB_WK_Z(
         return E_FAIL;
     }
     impl__SendInitialUpdate_CDocument__QEAAXXZ(pThis);
-    impl__SetPathName_COleDocument__UEAAXPEB_WH_Z(pThis, lpszFileName, FALSE);
+    openmfc::ole_dialog_abi::Call<24,void>(pThis,lpszFileName,FALSE);
     impl__AfxOleSetUserCtrl__YAXH_Z(bUserCtrl);
     return impl__EndDeferErrors_COleLinkingDoc__QEAAJJ_Z(pThis, S_OK);
 }
@@ -779,20 +718,13 @@ extern "C" long MS_ABI impl__Save_XPersistFile_COleLinkingDoc__UEAAJPEB_WH_Z(
 }
 
 // Symbol: ?SaveCompleted@XPersistFile@COleLinkingDoc@@UEAAJPEB_W@Z
-// XPersistFile::SaveCompleted(LPCOLESTR lpszFileName) -- retail 0x25d8f0:
-//     METHOD_PROLOGUE_EX_(COleLinkingDoc, PersistFile)
-//     if (lpszFileName != NULL) {                              // 0x25d918
-//         CString str(lpszFileName);
-//         openmfc::ole_dialog_abi::Call<24,void>(pThis,str, FALSE);       // vftable byte 0xc0, r8d = 0
-//     }
-//     return S_OK;                                             // 0x25d982
-// There is no BeginDeferErrors/EndDeferErrors pair here.
+// Retail mfc140u RVA 0x25e9e0.
 extern "C" long MS_ABI impl__SaveCompleted_XPersistFile_COleLinkingDoc__UEAAJPEB_W_Z(
         void* pThisItf, const wchar_t* lpszFileName) {
     COleLinkingDoc* pThis = DocFromPersistFile(pThisItf);
     openmfc::detail::CmdTargetModuleScope state(pThis->m_pModuleState);
     if (lpszFileName != nullptr)
-        impl__SetPathName_COleDocument__UEAAXPEB_WH_Z(pThis, lpszFileName, FALSE);
+        openmfc::ole_dialog_abi::Call<24,void>(pThis,lpszFileName,FALSE);
     return S_OK;
 }
 

@@ -1,3 +1,4 @@
+#include "detail/CCmdTargetVirtualsSupport.h"
 #include "OlecoreSupport.h"
 #include "OleDialogAbi.h"
 #include "CCmdTargetVirtualsSupport.h"
@@ -1308,21 +1309,32 @@ STDMETHODIMP_(ULONG) COleMessageFilter::XMessageFilter::HandleInComingCall(
 }
 STDMETHODIMP_(ULONG) COleMessageFilter::XMessageFilter::RetryRejectedCall(
     HTASK htaskCallee, DWORD dwTickCount, DWORD dwRejectType) {
-    (void)htaskCallee; (void)dwTickCount;
-    if (!Outer() || !Outer()->m_bEnableBusy) return (ULONG)-1;
-    if (Outer()->m_nRetryReply != 0) return Outer()->m_nRetryReply;
-    return dwRejectType == SERVERCALL_RETRYLATER ? 250 : (ULONG)-1;
+    auto* filter=Outer();openmfc::detail::CmdTargetModuleScope scope(filter->m_pModuleState);
+    if(dwRejectType==SERVERCALL_REJECTED)return ULONG(-1);
+    if(dwTickCount<=filter->m_nRetryReply)return 0;
+    if(filter->m_bEnableBusy) {
+        int result=openmfc::ole_dialog_abi::Call<26,int>(filter,htaskCallee);
+        if(result==-1)return ULONG(-1);
+        if(result==2)return 0;
+    }
+    return filter->m_nRetryReply; // retail 0x261520
 }
 STDMETHODIMP_(ULONG) COleMessageFilter::XMessageFilter::MessagePending(
     HTASK htaskCallee, DWORD dwTickCount, DWORD dwType) {
-    (void)htaskCallee; (void)dwTickCount; (void)dwType;
-    MSG msg;
-    if (Outer() && ::PeekMessageW(&msg, nullptr, 0, 0, PM_REMOVE)) {
-        if (openmfc::ole_dialog_abi::Call<25,BOOL>(Outer(),&msg)) return PENDINGMSG_WAITDEFPROCESS;
-        if (msg.message >= WM_KEYFIRST && msg.message <= WM_KEYLAST) return PENDINGMSG_CANCELCALL;
-        ::DispatchMessageW(&msg);
+    (void)dwType;
+    auto* filter=Outer();openmfc::detail::CmdTargetModuleScope scope(filter->m_pModuleState);
+    MSG message;
+    if(dwTickCount>filter->m_nTimeout && !filter->m_bUnblocking && openmfc::ole_dialog_abi::Call<25,BOOL>(filter,&message) && filter->m_bEnableNotResponding) {
+        filter->m_bUnblocking=TRUE;
+        while(::PeekMessageW(&message,nullptr,0x200,0x209,3)){}
+        while(::PeekMessageW(&message,nullptr,0x100,0x109,3)){}
+        openmfc::ole_dialog_abi::Call<27,void>(filter,htaskCallee);
+        filter->m_bUnblocking=FALSE;
+        return 1;
     }
-    return PENDINGMSG_WAITDEFPROCESS;
+    if(filter->m_bUnblocking)return 2;
+    if(::PeekMessageW(&message,nullptr,0,0,PM_NOREMOVE|PM_NOYIELD))openmfc::ole_dialog_abi::Call<24,BOOL>(filter,&message);
+    return 1; // retail 0x2615a0
 }
 STDMETHODIMP_(ULONG) COleObjectFactory::XClassFactory::AddRef() {
     return InterlockedIncrement(&Outer()->m_dwRef);
@@ -1348,19 +1360,7 @@ HWND GetSiteParentWindow(const COleControlSite* pSite) {
     return nullptr;
 }
 RECT GetSitePositionRect(const COleControlSite* pSite) {
-    RECT rc = {};
-    HWND hwndParent = GetSiteParentWindow(pSite);
-    if (pSite && pSite->m_hWnd) {
-        ::GetWindowRect(pSite->m_hWnd, &rc);
-        if (hwndParent) {
-            ::MapWindowPoints(nullptr, hwndParent, reinterpret_cast<POINT*>(&rc), 2);
-        }
-        return rc;
-    }
-    if (hwndParent) {
-        ::GetClientRect(hwndParent, &rc);
-    }
-    return rc;
+    return pSite->m_rect;
 }
 void SetVariantBool(VARIANT* pVar, BOOL value) {
     VariantInit(pVar);
@@ -1380,58 +1380,15 @@ BOOL TryGetAmbientOverride(COleControlSite* pSite, DISPID dispid, VARIANT* pVarR
     VariantClear(pVarResult);
     return FALSE;
 }
-std::map<const COleControlSite*, OleControlSiteState> g_oleControlSiteState;
-extern "C" OleControlSiteState* GetOleControlSiteState(COleControlSite* pSite, bool create) {
-    if (!pSite) return nullptr;
-    auto it = g_oleControlSiteState.find(pSite);
-    if (it == g_oleControlSiteState.end()) {
-        if (!create) return nullptr;
-        it = g_oleControlSiteState.emplace(pSite, OleControlSiteState{}).first;
-    }
-    return &it->second;
+void SetControlSiteId(const COleControlSite* site,UINT id) {
+    const_cast<COleControlSite*>(site)->m_nID=id;
 }
-void SetControlSiteId(const COleControlSite* pSite, UINT controlId) {
-    if (!pSite) {
-        return;
-    }
-    g_oleControlSiteState[pSite].controlId = controlId;
+BOOL TryGetControlSiteId(const COleControlSite* site,UINT* id) {
+    if(!site || !id)return FALSE;
+    *id=site->m_nID;return TRUE;
 }
-void RemoveControlSiteState(const COleControlSite* pSite) {
-    auto it = g_oleControlSiteState.find(pSite);
-    if (it != g_oleControlSiteState.end()) {
-        if (it->second.adapter) {
-            it->second.adapter->DetachSite();
-            it->second.adapter->Release();
-        }
-        g_oleControlSiteState.erase(it);
-    }
-}
-BOOL TryGetControlSiteId(const COleControlSite* pSite, UINT* pControlId) {
-    if (!pSite || !pControlId) {
-        return FALSE;
-    }
-    auto it = g_oleControlSiteState.find(pSite);
-    if (it == g_oleControlSiteState.end()) {
-        return FALSE;
-    }
-    *pControlId = it->second.controlId;
-    return TRUE;
-}
-ControlSiteAdapter* GetControlSiteAdapter(COleControlSite* pSite, bool create) {
-    if (!pSite) {
-        return nullptr;
-    }
-    auto it = g_oleControlSiteState.find(pSite);
-    if (it == g_oleControlSiteState.end()) {
-        if (!create) {
-            return nullptr;
-        }
-        it = g_oleControlSiteState.emplace(pSite, OleControlSiteState{}).first;
-    }
-    if (!it->second.adapter && create) {
-        it->second.adapter = new(std::nothrow) ControlSiteAdapter(pSite);
-    }
-    return it->second.adapter;
+IOleClientSite* GetControlSiteClientSite(COleControlSite* site,bool) {
+    return site?reinterpret_cast<IOleClientSite*>(&site->m_xOleClientSiteVftable):nullptr;
 }
 } } }
 

@@ -349,7 +349,6 @@ struct AppRuntimeState {
     std::vector<CDocTemplate*> templates;
     std::vector<std::wstring> recentEntries;
     unsigned int maxRecent = 4;
-    unsigned char dataRecoveryHandler{};
     std::unordered_map<std::wstring, unsigned int> profileInts;
     std::unordered_map<std::wstring, std::wstring> profileStrings;
     std::unordered_map<std::wstring, std::vector<unsigned char>> profileBinary;

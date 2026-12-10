@@ -6,6 +6,7 @@
 #include "detail/DocviewSupport.h"
 #include "detail/MDIClientSupport.h"
 #include "detail/WindowCreationSupport.h"
+#include "detail/OleDialogAbi.h"
 
 // Implementations this unit calls that are defined with their own class.
 extern "C" void MS_ABI impl__OnIdle_CDocument__UEAAXXZ(CDocument* pThis);
@@ -280,9 +281,29 @@ void CDocTemplate::SetServerInfo(UINT embeddingId, UINT inPlaceId,
     state.serverMenu = std::move(menu);
 }
 // Symbol: ?SetPreviewInfo@CDocTemplate@@QEAAXIPEAUCRuntimeClass@@0@Z
-extern "C" void MS_ABI impl__SetPreviewInfo_CDocTemplate__QEAAXIPEAUCRuntimeClass__0_Z(CDocTemplate* pThis, unsigned int id, CRuntimeClass* viewClass, CRuntimeClass* frameClass) { if (pThis) { auto& s=g_templateExtraStates[pThis]; s.previewId=id; s.previewViewClass=viewClass; s.previewFrameClass=frameClass; } }
+extern "C" void MS_ABI impl__SetPreviewInfo_CDocTemplate__QEAAXIPEAUCRuntimeClass__0_Z(CDocTemplate* pThis, unsigned int id, CRuntimeClass* frameClass, CRuntimeClass* viewClass) { if (pThis) { auto& s=g_templateExtraStates[pThis]; s.previewId=id; s.previewViewClass=viewClass; s.previewFrameClass=frameClass; } }
+extern "C" int MS_ABI impl__AfxEndDeferRegisterClass__YAHJ_Z(long);
+extern "C" const wchar_t* MS_ABI impl__AfxRegisterWndClass__YAPEB_WIPEAUHICON____PEAUHBRUSH____0_Z(UINT,HICON,HBRUSH,HICON);
+
 // Symbol: ?CreatePreviewFrame@CDocTemplate@@QEAAPEAVCFrameWnd@@PEAVCWnd@@PEAVCDocument@@@Z
-extern "C" CFrameWnd* MS_ABI impl__CreatePreviewFrame_CDocTemplate__QEAAPEAVCFrameWnd__PEAVCWnd__PEAVCDocument___Z(CDocTemplate* pThis, CWnd*, CDocument* doc) { return pThis ? pThis->CreateNewFrame(doc, nullptr) : nullptr; }
+// Retail mfc140u RVA 0x2267e0.
+extern "C" CFrameWnd* MS_ABI impl__CreatePreviewFrame_CDocTemplate__QEAAPEAVCFrameWnd__PEAVCWnd__PEAVCDocument___Z(CDocTemplate* pThis, CWnd* parent, CDocument* doc) {
+    // Retail 0x2267e0: preview-specific runtime classes, parent and context.
+    const auto& preview=g_templateExtraStates[pThis];
+    CCreateContext context{};context.m_pCurrentDoc=doc;
+    context.m_pNewViewClass=preview.previewViewClass?preview.previewViewClass:pThis->m_pViewClass;
+    auto* runtime=preview.previewFrameClass?preview.previewFrameClass:CFrameWnd::GetThisClass();
+    auto* frame=static_cast<CFrameWnd*>(runtime->CreateObject());
+    if(!frame)return nullptr;
+    if(preview.previewId)
+        return openmfc::ole_dialog_abi::Call<92,BOOL>(frame,preview.previewId,DWORD(0x44000000),parent,&context)?frame:nullptr;
+    impl__AfxEndDeferRegisterClass__YAHJ_Z(8);
+    WNDCLASSW cls{};
+    if(!::GetClassInfoW(AfxGetInstanceHandle(),L"AfxFrameOrView140u",&cls))return frame;
+    auto* name=impl__AfxRegisterWndClass__YAPEB_WIPEAUHICON____PEAUHBRUSH____0_Z(cls.style,cls.hCursor,cls.hbrBackground,nullptr);
+    RECT rect{};
+    return openmfc::ole_dialog_abi::Call<91,BOOL>(frame,name,L"",DWORD(0x44000000),&rect,parent,static_cast<const wchar_t*>(nullptr),DWORD(0),&context)?frame:nullptr;
+}
 // Symbol: ?CreateOleFrame@CDocTemplate@@QEAAPEAVCFrameWnd@@PEAVCWnd@@PEAVCDocument@@H@Z
 extern "C" CFrameWnd* MS_ABI impl__CreateOleFrame_CDocTemplate__QEAAPEAVCFrameWnd__PEAVCWnd__PEAVCDocument__H_Z(
     CDocTemplate* pThis, CWnd* parent, CDocument* document, BOOL createView) {

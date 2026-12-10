@@ -7,6 +7,8 @@
 #include "detail/DlgcommonSupport.h"
 
 #include "detail/OleDialogAbi.h"
+extern "C" void MS_ABI impl__AfxHookWindowCreate__YAXPEAVCWnd___Z(CWnd*);
+extern "C" int MS_ABI impl__AfxUnhookWindowCreate__YAHXZ();
 extern "C" UINT_PTR CALLBACK impl__AfxCommDlgProc__YA_KPEAUHWND____I_K_J_Z(HWND, UINT, WPARAM, LPARAM);
 
 // Symbol: ?GetRuntimeClass@CFindReplaceDialog@@UEBAPEAUCRuntimeClass@@XZ
@@ -20,7 +22,7 @@ extern "C" CRuntimeClass* MS_ABI impl__GetThisClass_CFindReplaceDialog__SAPEAUCR
 }
 // Symbol: ?PostNcDestroy@CFindReplaceDialog@@MEAAXXZ
 extern "C" void MS_ABI impl__PostNcDestroy_CFindReplaceDialog__MEAAXXZ(CFindReplaceDialog* pThis) {
-    if (pThis) pThis->m_hWnd = nullptr;
+    if(pThis)openmfc::ole_dialog_abi::Call<1,void>(pThis,1u); // retail 0x20f410
 }
 // Symbol: ?Create@CFindReplaceDialog@@UEAAHHPEB_W0KPEAVCWnd@@@Z
 int CFindReplaceDialog::Create(int bFindDialogOnly,
@@ -46,15 +48,18 @@ int CFindReplaceDialog::Create(int bFindDialogOnly,
     // Setup the FINDREPLACE structure
     FINDREPLACEW* pfr = &m_fr;
     pfr->lStructSize = sizeof(FINDREPLACEW);
-    pfr->hwndOwner = pParentWnd ? pParentWnd->m_hWnd : nullptr;
+    m_nIDHelp=bFindDialogOnly?0x700a:0x700b;
+    if(!pParentWnd) { auto* app=AfxGetApp(); if(app)pParentWnd=openmfc::ole_dialog_abi::Call<31,CWnd*>(app); }
+    pfr->hwndOwner=pParentWnd?pParentWnd->m_hWnd:nullptr;
     pfr->hInstance = nullptr;
-    pfr->Flags = dwFlags;
+    pfr->Flags |= dwFlags;
     pfr->lpstrFindWhat = m_szFindWhat;
     pfr->lpstrReplaceWith = m_szReplaceWith;
     pfr->wFindWhatLen = sizeof(m_szFindWhat) / sizeof(wchar_t);
     pfr->wReplaceWithLen = sizeof(m_szReplaceWith) / sizeof(wchar_t);
     pfr->lCustData = reinterpret_cast<LPARAM>(this);  // Store 'this' for GetNotifier
 
+    impl__AfxHookWindowCreate__YAXPEAVCWnd___Z(this);
     HWND hDlg;
     if (bFindDialogOnly) {
         hDlg = FindTextW(pfr);
@@ -62,12 +67,8 @@ int CFindReplaceDialog::Create(int bFindDialogOnly,
         hDlg = ReplaceTextW(pfr);
     }
 
-    if (hDlg != nullptr) {
-        m_hWnd = hDlg;
-        return TRUE;
-    }
-
-    return FALSE;
+    if(!impl__AfxUnhookWindowCreate__YAHXZ())openmfc::ole_dialog_abi::Call<74,void>(this);
+    return hDlg!=nullptr; // retail 0x20f430
 }
 CFindReplaceDialog::CFindReplaceDialog()
     : CCommonDialog() {

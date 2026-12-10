@@ -5,6 +5,8 @@
 
 #include "detail/CWinAppSupport.h"
 #include "detail/AppProfile.h"
+#include "detail/OleDialogAbi.h"
+extern "C" void* MS_ABI impl___0CDataRecoveryHandler__QEAA_KH_Z(void*,DWORD,int);
 #include "openmfc/afxstat_.h"
 
 // Implementations this unit calls that are defined with their own class.
@@ -299,8 +301,19 @@ extern "C" HKEY MS_ABI impl__GetSectionKey_CWinApp__QEAAPEAUHKEY____PEB_WPEAVCAt
 }
 // Symbol: ?GetDataRecoveryHandler@CWinApp@@UEAAPEAVCDataRecoveryHandler@@XZ
 extern "C" void* MS_ABI impl__GetDataRecoveryHandler_CWinApp__UEAAPEAVCDataRecoveryHandler__XZ(CWinApp* pThis) {
-    if (!pThis) return nullptr;
-    return &g_appRuntimeStates[pThis].dataRecoveryHandler;
+    // Retail 0x1cd0d0: real application member, initialized at most once.
+    static BOOL attempted=FALSE;
+    auto*& handler=*reinterpret_cast<void**>(reinterpret_cast<BYTE*>(pThis)+0x120);
+    if((openmfc::ole_dialog_abi::Call<56,BOOL>(pThis) || openmfc::ole_dialog_abi::Call<57,BOOL>(pThis)) && !attempted && !handler) {
+        DWORD flags=*reinterpret_cast<DWORD*>(reinterpret_cast<BYTE*>(pThis)+0x14c);
+        int interval=*reinterpret_cast<int*>(reinterpret_cast<BYTE*>(pThis)+0x150);
+        handler=impl___0CDataRecoveryHandler__QEAA_KH_Z(::operator new(0x188),flags,interval);
+        if(!openmfc::ole_dialog_abi::Call<5,BOOL>(handler)) {
+            openmfc::ole_dialog_abi::Call<1,void*>(handler,1u);handler=nullptr;
+        }
+    }
+    attempted=TRUE;
+    return handler;
 }
 // Symbol: ?GetITaskbarList@CWinApp@@QEAAPEAUITaskbarList@@XZ
 extern "C" ITaskbarList* MS_ABI impl__GetITaskbarList_CWinApp__QEAAPEAUITaskbarList__XZ(CWinApp* pThis) {

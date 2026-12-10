@@ -1555,7 +1555,6 @@ public:
     COleControlSite*& ControlSiteRef() const;
     IOleInPlaceFrame*& FrameRef() const;
     IOleInPlaceUIWindow*& DocFrameRef() const;
-    BOOL& InPlaceActiveRef() const;
 
 #ifdef __GNUC__
 protected:
@@ -1897,7 +1896,7 @@ public:
     virtual ~COleControlSite();
 
     // Control management
-    BOOL CreateControl(CWnd* pWndCtrl, REFCLSID clsid, const wchar_t* lpszWindowName,
+    HRESULT CreateControl(CWnd* pWndCtrl, REFCLSID clsid, const wchar_t* lpszWindowName,
                        DWORD dwStyle, const RECT& rect, UINT nID, CFile* pPersist = nullptr,
                        BOOL bStorage = FALSE, BSTR bstrLicKey = nullptr);
     BOOL CreateControl(CWnd* pWndCtrl, const wchar_t* lpszProgID,
@@ -1937,61 +1936,41 @@ public:
     LPDISPATCH GetDispatch();
 
 public:
-    COleControlContainer* m_pCtrlCont;
-    COleControl* m_pControl;
-    LPOLEOBJECT m_lpObject;
-    LPOLEINPLACEOBJECT m_lpInPlaceObject;
-    LPDISPATCH m_lpDispatch;
+    COleControlContainer* m_pCtrlCont; // retail 0x40
     HWND m_hWnd;
-    BOOL m_bInPlaceActive;
-    DWORD m_dwStyle;
-
-public:
-    // Retail state beyond the compact public prefix overlays the existing
-    // 296-byte tail. Embedded CString/VARIANT/dispatch-driver values are raw
-    // storage only; their constructors are not added to this compact class.
-    // RetailCOleControlSiteLayout and per-field offset assertions live in the
-    // OLE support/family sources. Evidence is cited beside each overlay field.
-    struct RetailTailStorage {
-        BYTE m_reserved_78[8];                  // through +0x80; ctor RVA 0x2394e0 (mfc140u)
-        LPOLEOBJECT m_pObject;                  // +0x80; ctor RVA 0x2394e0 (mfc140u)
-        LPOLEINPLACEOBJECT m_pInPlaceObject;    // +0x88; ctor RVA 0x2394e0 (mfc140u)
-        void* m_pActiveObject;                  // +0x90; ctor RVA 0x2394e0 (mfc140u)
-        void* m_pWindowlessObject;              // +0x98; ctor RVA 0x2394e0 (mfc140u)
-        DWORD m_dwEventSink;                    // +0xa0; CreateControlCommon RVA 0x239c90 (mfc140u)
-        DWORD m_dwPropNotifySink;               // +0xa4; CreateControlCommon RVA 0x239c90 (mfc140u)
-        DWORD m_dwStyleMask;                    // +0xa8; CreateControlCommon RVA 0x239c90 (mfc140u)
-        DWORD m_dwStyleRetail;                  // +0xac; CreateControlCommon RVA 0x239c90 (mfc140u)
-        DWORD m_dwMiscStatus;                   // +0xb0; ctor RVA 0x2394e0 (mfc140u)
-        BOOL m_bIsWindowless;                   // +0xb4; GetStyle entry RVA 0x23b820 (mfc140u)
-        CONTROLINFO m_ctlInfo;                  // +0xb8; GetControlInfo RVA 0x23b1b0 (mfc140u)
-        BOOL m_bIgnoreNotify;                   // +0xd0; ctor RVA 0x2394e0 (mfc140u)
-        DWORD m_dwNotifyDBEvents;               // +0xd4; CreateControlCommon RVA 0x239c90 (mfc140u)
-        void* m_pDataSourceControl;             // +0xd8; ctor RVA 0x2394e0 (mfc140u)
-        void* m_pBindings;                      // +0xe0; ctor RVA 0x2394e0 (mfc140u)
-        void* m_pDSCSiteOrRowSource;            // +0xe8; ctor RVA 0x2394e0 (mfc140u)
-        DISPID m_defdispid;                     // +0xf0; ctor RVA 0x2394e0 (mfc140u)
-        UINT m_dwType;                          // +0xf4; retail afxocc.h member order
-        void* m_strDataFieldStorage;            // CString +0xf8; ctor RVA 0x2394e0 (mfc140u)
-        BOOL m_bIsDirty;                        // +0x100; retail afxocc.h member order
-        DWORD m_reserved_104;                   // +0x104; alignment before VARIANT
-        BYTE m_varResult[0x18];                 // VARIANT +0x108; VariantInit clears 0x18 bytes, ctor RVA 0x2394e0 (mfc140u)
-        void* m_dispDriverStorage[2];           // COleDispatchDriver +0x120 (lpDispatch, +0x128 m_bAutoRelease); ctor RVA 0x2394e0 (mfc140u)
-        CDC* m_pDC;                             // +0x130; ctor RVA 0x2394e0 (mfc140u)
-        void* m_xOleClientSiteVftable;          // interface part +0x138; ctor RVA 0x2394e0 (mfc140u)
-        void* m_xOleIPSiteVftable;              // interface part +0x140; ctor RVA 0x2394e0 (mfc140u)
-        void* m_xOleControlSiteVftable;          // interface part +0x148; ctor RVA 0x2394e0 (mfc140u)
-        void* m_xAmbientPropsVftable;            // interface part +0x150; ctor RVA 0x2394e0 (mfc140u)
-        void* m_xPropertyNotifySinkVftable;      // interface part +0x158; ctor RVA 0x2394e0 (mfc140u)
-        void* m_xEventSinkVftable;               // interface part +0x160; ctor RVA 0x2394e0 (mfc140u)
-        void* m_xBoundObjectSiteVftable;         // interface part +0x168; ctor RVA 0x2394e0 (mfc140u)
-        void* m_xNotifyDBEventsVftable;          // interface part +0x170; ctor RVA 0x2394e0 (mfc140u)
-        void* m_xRowsetNotifyVftable;            // interface part +0x178; ctor RVA 0x2394e0 (mfc140u)
-    };
-    union {
-        RetailTailStorage m_retailTail;
-        char _olecontrolsite_padding[0x180 - 0x78];   // retail sizeof 0x180
-    };
+    CWnd* m_pWndCtrl;
+    UINT m_nID;
+    RECT m_rect;
+    IID m_iidEvents;
+    union { IOleObject* m_pObject; IOleObject* m_lpObject; };
+    union { IOleInPlaceObject* m_pInPlaceObject; IOleInPlaceObject* m_lpInPlaceObject; };
+    IOleInPlaceActiveObject* m_pActiveObject;
+    IOleInPlaceObjectWindowless* m_pWindowlessObject;
+    DWORD m_dwEventSink, m_dwPropNotifySink, m_dwStyleMask, m_dwStyle;
+    DWORD m_dwMiscStatus;
+    BOOL m_bIsWindowless;
+    CONTROLINFO m_ctlInfo;
+    BOOL m_bIgnoreNotify;
+    DWORD m_dwNotifyDBEvents;
+    void* m_pDataSourceControl;
+    void* m_pBindings;
+    void* m_pDSCSiteOrRowSource;
+    DISPID m_defdispid;
+    UINT m_dwType;
+    CString m_strDataField;
+    BOOL m_bIsDirty;
+    VARIANT m_varResult;
+    COleDispatchDriver m_dispDriver;
+    CDC* m_pDC;
+    void* m_xOleClientSiteVftable;
+    void* m_xOleIPSiteVftable;
+    void* m_xOleControlSiteVftable;
+    void* m_xAmbientPropsVftable;
+    void* m_xPropertyNotifySinkVftable;
+    void* m_xEventSinkVftable;
+    void* m_xBoundObjectSiteVftable;
+    void* m_xNotifyDBEventsVftable;
+    void* m_xRowsetNotifyVftable;
 };
 
 //=============================================================================
