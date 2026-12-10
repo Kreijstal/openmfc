@@ -23,8 +23,11 @@ IMPLEMENT_DYNAMIC(CMFCToolBar, CMFCBaseToolBar)
 IMPLEMENT_DYNAMIC(CMFCMenuBar, CMFCToolBar)
 IMPLEMENT_DYNAMIC(CMFCRibbonBaseElement, CObject)
 IMPLEMENT_DYNAMIC(CMFCRibbonButton, CMFCRibbonBaseElement)
-IMPLEMENT_DYNAMIC(CMFCRibbonPanel, CObject)
-IMPLEMENT_DYNAMIC(CMFCRibbonCategory, CObject)
+extern CRuntimeClass classCMFCBaseAccessibleObject;
+CRuntimeClass* AFXAPI CMFCRibbonPanel::_GetBaseClass() { return &classCMFCBaseAccessibleObject; }
+CRuntimeClass CMFCRibbonPanel::classCMFCRibbonPanel={"CMFCRibbonPanel",sizeof(CMFCRibbonPanel),0xffff,&CMFCRibbonPanel::CreateObject,&CMFCRibbonPanel::_GetBaseClass,nullptr,nullptr};
+CRuntimeClass* AFXAPI CMFCRibbonCategory::_GetBaseClass() { return &classCMFCBaseAccessibleObject; }
+CRuntimeClass CMFCRibbonCategory::classCMFCRibbonCategory={"CMFCRibbonCategory",sizeof(CMFCRibbonCategory),0xffff,&CMFCRibbonCategory::CreateObject,&CMFCRibbonCategory::_GetBaseClass,nullptr,nullptr};
 IMPLEMENT_DYNAMIC(CMFCRibbonBar, CPane)
 static_assert(sizeof(CMFCRibbonBar) == 8400, "CMFCRibbonBar sizeof 8400");
 static_assert(offsetof(CMFCRibbonBar, m_nTabsHeight) == 1016, "m_nTabsHeight @1016");
@@ -88,11 +91,13 @@ IMPLEMENT_DYNAMIC(CMFCRibbonCheckBox, CMFCRibbonBaseElement)
 IMPLEMENT_DYNAMIC(CMFCRibbonEdit, CMFCRibbonBaseElement)
 IMPLEMENT_DYNAMIC(CMFCRibbonGallery, CMFCRibbonBaseElement)
 IMPLEMENT_DYNAMIC(CMFCRibbonLabel, CMFCRibbonBaseElement)
-IMPLEMENT_DYNAMIC(CMFCRibbonMainPanel, CMFCRibbonBaseElement)
+extern "C" CObject* impl__CreateObject_CMFCRibbonMainPanel__SAPEAVCObject__XZ();
+CRuntimeClass* AFXAPI CMFCRibbonMainPanel::_GetBaseClass() { return &CMFCRibbonPanel::classCMFCRibbonPanel; }
+CRuntimeClass CMFCRibbonMainPanel::classCMFCRibbonMainPanel={"CMFCRibbonMainPanel",sizeof(CMFCRibbonMainPanel),0xffff,&impl__CreateObject_CMFCRibbonMainPanel__SAPEAVCObject__XZ,&CMFCRibbonMainPanel::_GetBaseClass,nullptr,nullptr};
 IMPLEMENT_DYNAMIC(CMFCRibbonProgressBar, CMFCRibbonBaseElement)
 IMPLEMENT_DYNAMIC(CMFCRibbonSeparator, CMFCRibbonBaseElement)
 IMPLEMENT_DYNAMIC(CMFCRibbonSlider, CMFCRibbonBaseElement)
-IMPLEMENT_DYNAMIC(CMFCRibbonStatusBar, CBasePane)
+IMPLEMENT_DYNAMIC(CMFCRibbonStatusBar, CMFCRibbonBar)
 IMPLEMENT_DYNAMIC(CMFCRibbonStatusBarPane, CMFCRibbonBaseElement)
 IMPLEMENT_DYNAMIC(CMFCTasksPaneTaskGroup, CObject)
 namespace openmfc { namespace detail { namespace mfccore {
@@ -167,9 +172,6 @@ UINT PaneCommandID(const CBasePane* pPane) {
 thread_local std::unordered_map<const CMFCPopupMenu*, PopupMenuState> g_popupMenuStates;
 thread_local std::unordered_map<const CMFCMenuBar*, MenuBarState> g_menuBarStates;
 thread_local std::unordered_map<const CMFCToolBar*, ToolBarState> g_toolBarStates;
-decltype(openmfc::ribbon_state::RibbonPanelStates()) g_ribbonPanelStates = openmfc::ribbon_state::RibbonPanelStates();
-decltype(openmfc::ribbon_state::RibbonCategoryStates()) g_ribbonCategoryStates = openmfc::ribbon_state::RibbonCategoryStates();
-decltype(openmfc::ribbon_state::RibbonBarStates()) g_ribbonBarStates = openmfc::ribbon_state::RibbonBarStates();
 thread_local std::unordered_map<const CMFCPopupMenuBar*, PopupMenuBarState> g_popupMenuBarStates;
 thread_local std::unordered_map<const CMFCToolBarMenuButton*, MenuButtonState> g_menuButtonStates;
 thread_local std::unordered_map<const CContextMenuManager*, ContextMenuState> g_contextMenuStates;
@@ -239,61 +241,9 @@ const TabCtrlState* FindTabCtrlState(const CMFCBaseTabCtrl* pCtrl) {
 void RemoveTabCtrlState(const CMFCBaseTabCtrl* pCtrl) {
     g_tabCtrlStates.erase(pCtrl);
 }
-void ClearRibbonPanelState(const CMFCRibbonPanel* pPanel) {
-    if (!pPanel) return;
-    auto it = g_ribbonPanelStates.find(pPanel);
-    if (it != g_ribbonPanelStates.end()) {
-        std::vector<CMFCRibbonBaseElement*> ownedElements(it->second.ownedElements.begin(), it->second.ownedElements.end());
-        g_ribbonPanelStates.erase(it);
-        for (CMFCRibbonBaseElement* element : ownedElements) {
-            delete element;
-        }
-    }
 
-    for (auto& entry : g_ribbonCategoryStates) {
-        entry.second.ownedPanels.erase(const_cast<CMFCRibbonPanel*>(pPanel));
-        auto& panels = entry.second.panels;
-        panels.erase(std::remove(panels.begin(), panels.end(), pPanel), panels.end());
-    }
-}
-void ClearRibbonCategoryState(const CMFCRibbonCategory* pCategory) {
-    if (!pCategory) return;
 
-    std::vector<CMFCRibbonPanel*> ownedPanels;
-    auto it = g_ribbonCategoryStates.find(pCategory);
-    if (it != g_ribbonCategoryStates.end()) {
-        ownedPanels.assign(it->second.ownedPanels.begin(), it->second.ownedPanels.end());
-        g_ribbonCategoryStates.erase(it);
-    }
 
-    for (auto& entry : g_ribbonBarStates) {
-        RibbonBarState& state = entry.second;
-        if (state.activeCategory == pCategory) {
-            state.activeCategory = nullptr;
-        }
-        state.ownedCategories.erase(const_cast<CMFCRibbonCategory*>(pCategory));
-        auto& categories = state.categories;
-        categories.erase(std::remove(categories.begin(), categories.end(), pCategory), categories.end());
-    }
-
-    for (CMFCRibbonPanel* panel : ownedPanels) {
-        delete panel;
-    }
-}
-void ClearRibbonBarState(const CMFCRibbonBar* pBar) {
-    if (!pBar) return;
-
-    std::vector<CMFCRibbonCategory*> ownedCategories;
-    auto it = g_ribbonBarStates.find(pBar);
-    if (it != g_ribbonBarStates.end()) {
-        ownedCategories.assign(it->second.ownedCategories.begin(), it->second.ownedCategories.end());
-        g_ribbonBarStates.erase(it);
-    }
-
-    for (CMFCRibbonCategory* category : ownedCategories) {
-        delete category;
-    }
-}
 void CopyToolBarButtonBaseFields(CMFCToolBarButton* dst, const CMFCToolBarButton& src) {
     if (!dst) return;
     dst->m_bUserButton = src.m_bUserButton;

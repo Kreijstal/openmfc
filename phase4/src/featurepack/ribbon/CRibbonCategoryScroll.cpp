@@ -2,6 +2,7 @@
 // Sources: global_cribboncategoryscroll.cpp
 
 #include "detail/CRibbonCategoryScrollSupport.h"
+#include "detail/RibbonContainerSupport.h"
 
 #include "openmfc/afxmfc.h"
 
@@ -30,11 +31,8 @@ extern "C" void* impl__m_pVisManager_CMFCVisualManager__1PEAV1_EA;
 // flag (CMFCRibbonCategory sets m_bIsLeft afterwards).
 extern "C" void* MS_ABI
 impl___0CRibbonCategoryScroll__AEAA_XZ(void* pThis) {
-    S_Cribboncategoryscroll* self = (S_Cribboncategoryscroll*)pThis;
-    std::memset(self, 0, sizeof(S_Cribboncategoryscroll));           // zero-init the full object (base ctors do this)
-    self->vfptr    = (void*)&g_CRibbonCategoryScroll_vtbl[0];
-    InstallBaseDefaults(self);                 // non-zero base defaults (harvested, byte-verified)
-    self->m_bIsLeft = FALSE;
+    openmfc::ribbon::ConstructEmbeddedElement(pThis,g_retailVft_CRibbonCategoryScroll,sizeof(CRibbonCategoryScroll),true);
+    static_cast<CRibbonCategoryScroll*>(pThis)->m_bIsLeft=FALSE;
     return pThis;
 }
 // Symbol: ?CopyFrom@CRibbonCategoryScroll@@EEAAXAEBVCMFCRibbonBaseElement@@@Z
@@ -65,8 +63,7 @@ impl__OnAutoRepeat_CRibbonCategoryScroll__EEAAHXZ(void* pThis) {
     if (::IsRectEmpty(rect)) return FALSE;
     CMFCRibbonCategory* pParent = ScrollParent(pThis);
     if (pParent == nullptr) return FALSE;
-    return impl__OnScrollHorz_CMFCRibbonCategory__UEAAHHH_Z(
-        pParent, static_cast<S_Cribboncategoryscroll*>(pThis)->m_bIsLeft, 0);
+    return openmfc::ribbon::Slot<decltype(&impl__OnScrollHorz_CMFCRibbonCategory__UEAAHHH_Z)>(pParent,0x1d0)(pParent, static_cast<S_Cribboncategoryscroll*>(pThis)->m_bIsLeft, 0);
 }
 // Symbol: ?OnDraw@CRibbonCategoryScroll@@EEAAXPEAVCDC@@@Z
 // virtual void OnDraw(CDC* pDC) -- retail RVA 0xecda0 (mfc140u):
@@ -125,17 +122,4 @@ impl__OnMouseMove_CRibbonCategoryScroll__EEAAXVCPoint___Z(
     impl__Redraw_CMFCRibbonBaseElement__UEAAXXZ(static_cast<CMFCRibbonBaseElement*>(pThis));
 }
 
-// CRibbonCategoryScroll's MSVC-layout vtable: defined here, next to the
-// implementations it points at.
-extern void* const g_CRibbonCategoryScroll_vtbl[10] = {
-    (void*)&slot_GetRuntimeClass_Cribboncategoryscroll,    // 0 CMFCRibbonButton::GetRuntimeClass
-    (void*)&slot_vecDelDtor_Cribboncategoryscroll,         // 1 {dtor}
-    (void*)&slot_Serialize_Cribboncategoryscroll,          // 2 CObject::Serialize
-    (void*)&slot_AssertValid_Cribboncategoryscroll,        // 3 CObject::AssertValid
-    (void*)&slot_Dump_Cribboncategoryscroll,               // 4 CObject::Dump
-    (void*)&slot_OnCmdMsg,           // 5 CCmdTarget::OnCmdMsg
-    (void*)&slot_OnFinalRelease,     // 6 CCmdTarget::OnFinalRelease
-    (void*)&slot_IsInvokeAllowed,    // 7 CCmdTarget::IsInvokeAllowed
-    (void*)&slot_GetDispatchIID,     // 8 CCmdTarget::GetDispatchIID
-    (void*)&slot_GetTypeInfoCount,   // 9 CCmdTarget::GetTypeInfoCount
-};
+// The complete retail table is defined in RibbonContainerVTables.cpp.

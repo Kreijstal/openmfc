@@ -4,16 +4,34 @@
 #define OPENMFC_APPCORE_IMPL
 
 #include "detail/MfccoreSupport.h"
+#include "detail/RibbonContainerSupport.h"
+#include "detail/RibbonElementSideState.h"
+extern "C" void impl__CopyFrom_CMFCRibbonPanel__MEAAXAEAV1__Z(CMFCRibbonPanel*,CMFCRibbonPanel&);
+extern "C" int impl__IsKindOf_CObject__QEBAHPEBUCRuntimeClass___Z(const CObject*,const CRuntimeClass*);
+extern "C" CRuntimeClass* impl__GetThisClass_CMFCRibbonButtonsGroup__SAPEAUCRuntimeClass__XZ();
+extern "C" void impl__RemoveAll_CMFCRibbonButtonsGroup__QEAAXXZ(CMFCRibbonButtonsGroup*);
 
-CMFCRibbonMainPanel::CMFCRibbonMainPanel() { memset(_pad, 0, sizeof(_pad)); }
-CMFCRibbonMainPanel::~CMFCRibbonMainPanel() {}
+
+CMFCRibbonMainPanel::CMFCRibbonMainPanel() {
+    // Retail 0x10fb50: the named-panel base is constructed with null name/icon.
+    m_nBottomElementsNum=m_nTopMargin=m_nRightPaneWidth=0;
+    m_rectMenuElements.SetRectEmpty(); m_pMainButton=nullptr; m_pElemOnRight=nullptr;
+    m_bMenuMode=TRUE;
+    *reinterpret_cast<void* const**>(this)=g_retailVft_CMFCRibbonMainPanel;
+}
+CMFCRibbonMainPanel::~CMFCRibbonMainPanel() {
+    // Retail 0x10fc10; all owned elements belong to the panel base.
+    *reinterpret_cast<void* const**>(this)=g_retailVft_CMFCRibbonMainPanel;
+}
 
 // Symbol: ?Add@CMFCRibbonMainPanel@@UEAAXPEAVCMFCRibbonBaseElement@@@Z
-// Stub: retail mfc140u RVA 0x110490 calls the element's vtable slot +0x2d8 with the parent at +0x158, then inserts into the embedded array at +0x6d0 (backing pointer +0x6d8), before the optional right element. OpenMFC's declaration omits the CMFCRibbonPanel base and these fields, so using those offsets would be unsafe.
 extern "C" void MS_ABI impl__Add_CMFCRibbonMainPanel__UEAAXPEAVCMFCRibbonBaseElement___Z(
     void* pThis, void* pElement) {
-    (void)pThis;
-    (void)pElement;
+    // Retail 0x110490: insert before right and bottom elements.
+    auto* panel=static_cast<CMFCRibbonMainPanel*>(pThis);
+    auto* element=static_cast<CMFCRibbonBaseElement*>(pElement);
+    openmfc::ribbon_side::CallSetParentCategory(element,panel->m_pParent);
+    panel->m_arElements.InsertAt(panel->m_arElements.GetSize()-panel->m_nBottomElementsNum-(panel->m_pElemOnRight?1:0),element);
 }
 
 // Symbol: ?AddRecentFilesList@CMFCRibbonMainPanel@@QEAAXPEB_WH@Z
@@ -26,28 +44,45 @@ extern "C" void MS_ABI impl__AddRecentFilesList_CMFCRibbonMainPanel__QEAAXPEB_WH
 }
 
 // Symbol: ?AddToBottom@CMFCRibbonMainPanel@@QEAAXPEAVCMFCRibbonMainPanelButton@@@Z
-// Stub: retail mfc140u RVA 0x110410 increments the bottom-element count at +0x6f8, calls the element's vtable slot +0x2d8 with the parent at +0x158, grows the embedded array at +0x6d0, and stores through its backing pointer at +0x6d8. These fields are absent from the declared class layout.
 extern "C" void MS_ABI impl__AddToBottom_CMFCRibbonMainPanel__QEAAXPEAVCMFCRibbonMainPanelButton___Z(
     void* pThis, void* pButton) {
-    (void)pThis;
-    (void)pButton;
+    // Retail 0x110410.
+    auto* panel=static_cast<CMFCRibbonMainPanel*>(pThis);
+    auto* element=static_cast<CMFCRibbonBaseElement*>(pButton);
+    ++panel->m_nBottomElementsNum;
+    openmfc::ribbon_side::CallSetParentCategory(element,panel->m_pParent);
+    panel->m_arElements.Add(element);
 }
 
 // Symbol: ?AddToRight@CMFCRibbonMainPanel@@QEAAXPEAVCMFCRibbonBaseElement@@H@Z
-// Stub: retail mfc140u RVA 0x110340 removes an existing right-pane element from the array, assigns the new element to the parent at +0x158, inserts it into the array at +0x6d0, then stores it at +0x720 and its width at +0x700. The required array and field layout is absent from the OpenMFC declaration.
 extern "C" void MS_ABI impl__AddToRight_CMFCRibbonMainPanel__QEAAXPEAVCMFCRibbonBaseElement__H_Z(
     void* pThis, void* pElement, int count) {
-    (void)pThis;
-    (void)pElement;
-    (void)count;
+    // Retail 0x110340: replace and destroy the previous right element.
+    auto* panel=static_cast<CMFCRibbonMainPanel*>(pThis);
+    auto* element=static_cast<CMFCRibbonBaseElement*>(pElement);
+    if(panel->m_pElemOnRight) {
+        panel->m_arElements.RemoveAt(panel->m_arElements.GetSize()-panel->m_nBottomElementsNum-1);
+        delete panel->m_pElemOnRight;
+        panel->m_pElemOnRight=nullptr;
+    }
+    openmfc::ribbon_side::CallSetParentCategory(element,panel->m_pParent);
+    panel->m_arElements.InsertAt(panel->m_arElements.GetSize()-panel->m_nBottomElementsNum,element);
+    panel->m_pElemOnRight=element; panel->m_nRightPaneWidth=count;
 }
 
 // Symbol: ?CopyFrom@CMFCRibbonMainPanel@@MEAAXAEAVCMFCRibbonPanel@@@Z
-// Stub: retail mfc140u RVA 0x110520 first calls the base-panel CopyFrom, copies fields at +0x6f8/+0x6fc/+0x718/+0x700, clears +0x720, then remaps the right element by its source-array index and conditionally calls an internal routine on it. The source and destination retail layouts are not modeled.
-extern "C" void MS_ABI impl__CopyFrom_CMFCRibbonMainPanel__MEAAXAEAVCMFCRibbonPanel___Z(
-    void* pThis, void* pPanel) {
-    (void)pThis;
-    (void)pPanel;
+extern "C" void MS_ABI impl__CopyFrom_CMFCRibbonMainPanel__MEAAXAEAVCMFCRibbonPanel___Z(void* pThis,void* pPanel)
+{
+    // Retail 0x110520.
+    auto* self=static_cast<CMFCRibbonMainPanel*>(pThis);auto* src=static_cast<CMFCRibbonMainPanel*>(pPanel);
+    impl__CopyFrom_CMFCRibbonPanel__MEAAXAEAV1__Z(self,*src);
+    self->m_nBottomElementsNum=src->m_nBottomElementsNum;self->m_nTopMargin=src->m_nTopMargin;
+    self->m_pMainButton=src->m_pMainButton;self->m_nRightPaneWidth=src->m_nRightPaneWidth;self->m_pElemOnRight=nullptr;
+    if(src->m_pElemOnRight) {
+        for(INT_PTR i=0;i<src->m_arElements.GetSize();++i) if(src->m_arElements[i]==src->m_pElemOnRight) { self->m_pElemOnRight=self->m_arElements[i];break; }
+        if(self->m_pElemOnRight&&impl__IsKindOf_CObject__QEBAHPEBUCRuntimeClass___Z(self->m_pElemOnRight,impl__GetThisClass_CMFCRibbonButtonsGroup__SAPEAUCRuntimeClass__XZ()))
+            impl__RemoveAll_CMFCRibbonButtonsGroup__QEAAXXZ(reinterpret_cast<CMFCRibbonButtonsGroup*>(self->m_pElemOnRight));
+    }
 }
 
 // Symbol: ?DoPaint@CMFCRibbonMainPanel@@MEAAXPEAVCDC@@@Z
@@ -68,16 +103,22 @@ extern "C" void MS_ABI impl__DrawApplicationButton_CMFCRibbonMainPanel__IEAAXPEA
 }
 
 // Symbol: ?GetCommandsFrame@CMFCRibbonMainPanel@@QEBA?AVCRect@@XZ
-extern "C" CRect MS_ABI impl__GetCommandsFrame_CMFCRibbonMainPanel__QEBA_AVCRect__XZ(void* pThis) {
-    (void)pThis;
-    return CRect();
+extern "C" CRect* MS_ABI impl__GetCommandsFrame_CMFCRibbonMainPanel__QEBA_AVCRect__XZ(void* pThis,CRect* result) {
+    // Retail 0x110980 (member-function aggregate return uses RDX).
+    auto* panel=static_cast<CMFCRibbonMainPanel*>(pThis);
+    *result=panel->m_rectMenuElements;
+    if(panel->m_pElemOnRight) {
+        auto rect=openmfc::ribbon_side::State(panel->m_pElemOnRight).rect;
+        if(!::IsRectEmpty(&rect)) result->right=rect.right;
+    }
+    return result;
 }
 
 // Symbol: ?GetMenuElements@CMFCRibbonMainPanel@@IEBAHXZ
-// Stub: retail mfc140u RVA 0x110500 returns count(+0x6e0) - bottomCount(+0x6f8) - (rightElement(+0x720) ? 1 : 0). The OpenMFC declaration and constructor do not provide this retail storage.
 extern "C" int MS_ABI impl__GetMenuElements_CMFCRibbonMainPanel__IEBAHXZ(void* pThis) {
-    (void)pThis;
-    return 0;
+    // Retail 0x110500.
+    auto* panel=static_cast<CMFCRibbonMainPanel*>(pThis);
+    return int(panel->m_arElements.GetSize())-panel->m_nBottomElementsNum-(panel->m_pElemOnRight?1:0);
 }
 
 // Symbol: ?GetPreferedMenuLocation@CMFCRibbonMainPanel@@MEAAHAEAVCRect@@@Z

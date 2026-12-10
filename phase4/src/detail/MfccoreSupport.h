@@ -75,13 +75,10 @@ void OpenMFC_CopyEditButtonState(CMFCToolBarEditBoxButton* dst, const CMFCToolBa
 
 
 namespace openmfc { namespace detail { namespace mfccore {
-using openmfc::ribbon_state::RibbonBarState;
 } } }
 namespace openmfc { namespace detail { namespace mfccore {
-using openmfc::ribbon_state::RibbonCategoryState;
 } } }
 namespace openmfc { namespace detail { namespace mfccore {
-using openmfc::ribbon_state::RibbonPanelState;
 } } }
 namespace openmfc { namespace detail { namespace mfccore {
 using openmfc::docking_state::PaneCoreState;
@@ -456,13 +453,10 @@ namespace openmfc { namespace detail { namespace mfccore {
 extern thread_local std::unordered_map<const CMFCToolBar*, ToolBarState> g_toolBarStates;
 } } }
 namespace openmfc { namespace detail { namespace mfccore {
-extern decltype(openmfc::ribbon_state::RibbonPanelStates()) g_ribbonPanelStates;
 } } }
 namespace openmfc { namespace detail { namespace mfccore {
-extern decltype(openmfc::ribbon_state::RibbonCategoryStates()) g_ribbonCategoryStates;
 } } }
 namespace openmfc { namespace detail { namespace mfccore {
-extern decltype(openmfc::ribbon_state::RibbonBarStates()) g_ribbonBarStates;
 } } }
 namespace openmfc { namespace detail { namespace mfccore {
 extern thread_local std::unordered_map<const CMFCPopupMenuBar*, PopupMenuBarState> g_popupMenuBarStates;

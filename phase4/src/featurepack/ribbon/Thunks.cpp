@@ -1227,12 +1227,15 @@ extern "C" int MS_ABI impl__WriteUInt_XRibbonInfoParser_CMFCRibbonInfo__UEAAHAEB
     void* pThis, const CString* name, unsigned int value, unsigned int defaultValue) {
     return RecordRibbonAttribute(pThis, name, ManualThunkUIntText(value, defaultValue));
 }
+extern "C" void* MS_ABI impl___0XElement_CMFCRibbonInfo__IEAA_W4XElementType_1__Z(void*,int);
+extern "C" void* RibbonInfoModelVftable(const char*);
 // Symbol: ??0XElementProgressBar@CMFCRibbonInfo@@QEAA@XZ
 extern "C" void* MS_ABI impl___0XElementProgressBar_CMFCRibbonInfo__QEAA_XZ(void* pThis) {
-    (void)pThis;
-    // STUB: unlike retail's constructor (RVA 0xfec50, mfc140u), which invokes
-    // XElement(type 14) and initializes the progress values, this leaves the
-    // supplied storage untouched. CreateFromType currently excludes type 14.
+    // Retail 0xfec50: XElement(type 14), width 100, height 22, range 0..100.
+    impl___0XElement_CMFCRibbonInfo__IEAA_W4XElementType_1__Z(pThis,14);
+    *static_cast<void**>(pThis)=RibbonInfoModelVftable("XElementProgressBar");
+    int values[]={100,22,0,100,0,FALSE};
+    std::memcpy(static_cast<char*>(pThis)+0x50,values,sizeof(values));
     return pThis;
 }
 // Symbol: ??1XElementProgressBar@CMFCRibbonInfo@@UEAA@XZ

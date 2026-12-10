@@ -133,7 +133,12 @@ POPUPMENU_BUTTON_DESC(CMFCPopupMenu, 6600, 0x80000001, &CMiniFrameWnd::classCMin
 POPUPMENU_BUTTON_DESC(CMFCColorPopupMenu, 11992, 0xFFFF, &classCMFCPopupMenu);
 POPUPMENU_BUTTON_DESC(CMFCDropDownListBox, 6640, 0xFFFF, &classCMFCPopupMenu);
 POPUPMENU_BUTTON_DESC(CMFCRibbonPanelMenu, 12128, 0xFFFF, &classCMFCPopupMenu);
-POPUPMENU_BUTTON_DESC(CMFCRibbonMiniToolBar, 12144, 0xFFFF, &classCMFCRibbonPanelMenu);
+extern "C" void* impl__CreateObject_CMFCRibbonMiniToolBar__SAPEAVCObject__XZ();
+static CObject* AFXAPI RibbonMiniToolBarRuntimeFactory() {
+    return static_cast<CObject*>(impl__CreateObject_CMFCRibbonMiniToolBar__SAPEAVCObject__XZ());
+}
+static CRuntimeClass* AFXAPI _openmfc_gb_CMFCRibbonMiniToolBar() { return &classCMFCRibbonPanelMenu; }
+CRuntimeClass classCMFCRibbonMiniToolBar={"CMFCRibbonMiniToolBar",12144,0xffff,&RibbonMiniToolBarRuntimeFactory,&_openmfc_gb_CMFCRibbonMiniToolBar,nullptr,nullptr};
 POPUPMENU_BUTTON_DESC(CMFCButton, 2848, 0xFFFF, &CButton::classCButton);
 POPUPMENU_BUTTON_DESC(CMFCColorButton, 3016, 0xFFFF, &classCMFCButton);
 POPUPMENU_BUTTON_DESC(CMFCLinkCtrl, 2880, 0xFFFF, &classCMFCButton);

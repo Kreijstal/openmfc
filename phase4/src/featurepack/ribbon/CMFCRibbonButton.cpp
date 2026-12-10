@@ -7,6 +7,15 @@
 #include "detail/CMFCRibbonBaseElementSupport.h"
 #include "detail/MfccoreSupport.h"
 
+#include "detail/RibbonContainerSupport.h"
+extern "C" bool OpenMfcRibbonIsNativeElementTable(const void*);
+namespace {
+int ContainerButtonTextPixels(const CMFCRibbonButton* button) {
+    if(button&&OpenMfcRibbonIsNativeElementTable(*reinterpret_cast<void* const*>(button)))
+        return (std::max)(0,openmfc::ribbon::Field<CString>(button,0xa0).GetLength())*openmfc::detail::cbarcore::kApproxRibbonCharPx;
+    return RibbonTextPixels(button);
+}
+}
 extern "C" void MS_ABI impl__GetToolTipText_CMFCRibbonBaseElement__UEBA_AV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL__XZ(
     void* pResult, const CMFCRibbonBaseElement* pThis);
 extern "C" CMFCRibbonBaseElement* MS_ABI impl__FindByID_CMFCRibbonBaseElement__UEAAPEAV1_I_Z(
@@ -32,16 +41,25 @@ extern "C" int MS_ABI impl__CanBeStretched_CMFCRibbonButton__UEAAHXZ(CMFCRibbonB
     return pThis ? TRUE : FALSE;
 }
 // Symbol: ?GetRegularSize@CMFCRibbonButton@@UEAA?AVCSize@@PEAVCDC@@@Z
-extern "C" void MS_ABI impl__GetRegularSize_CMFCRibbonButton__UEAA_AVCSize__PEAVCDC___Z(void* pRet, const CMFCRibbonButton* pThis, CDC* /*pDC*/) {
-    BuildCSizeResult(pRet, 32 + RibbonTextPixels(pThis), 22);
+extern "C" CSize* MS_ABI impl__GetRegularSize_CMFCRibbonButton__UEAA_AVCSize__PEAVCDC___Z(const CMFCRibbonButton* pThis, CSize* pRet, CDC* /*pDC*/) {
+    // Native member-return ABI: RCX=this, RDX=result. Preserve the existing
+    // button-family sizing approximation until its measurement code is ported.
+    BuildCSizeResult(pRet, 32 + ContainerButtonTextPixels(pThis), 22);
+    return pRet;
 }
 // Symbol: ?GetCompactSize@CMFCRibbonButton@@UEAA?AVCSize@@PEAVCDC@@@Z
-extern "C" void MS_ABI impl__GetCompactSize_CMFCRibbonButton__UEAA_AVCSize__PEAVCDC___Z(void* pRet, const CMFCRibbonButton* pThis, CDC* /*pDC*/) {
-    BuildCSizeResult(pRet, 22 + RibbonTextPixels(pThis), 22);
+extern "C" CSize* MS_ABI impl__GetCompactSize_CMFCRibbonButton__UEAA_AVCSize__PEAVCDC___Z(const CMFCRibbonButton* pThis, CSize* pRet, CDC* /*pDC*/) {
+    // Native member-return ABI: RCX=this, RDX=result. Preserve the existing
+    // button-family sizing approximation until its measurement code is ported.
+    BuildCSizeResult(pRet, 22 + ContainerButtonTextPixels(pThis), 22);
+    return pRet;
 }
 // Symbol: ?GetIntermediateSize@CMFCRibbonButton@@UEAA?AVCSize@@PEAVCDC@@@Z
-extern "C" void MS_ABI impl__GetIntermediateSize_CMFCRibbonButton__UEAA_AVCSize__PEAVCDC___Z(void* pRet, const CMFCRibbonButton* pThis, CDC* /*pDC*/) {
-    BuildCSizeResult(pRet, 26 + RibbonTextPixels(pThis), 22);
+extern "C" CSize* MS_ABI impl__GetIntermediateSize_CMFCRibbonButton__UEAA_AVCSize__PEAVCDC___Z(const CMFCRibbonButton* pThis, CSize* pRet, CDC* /*pDC*/) {
+    // Native member-return ABI: RCX=this, RDX=result. Preserve the existing
+    // button-family sizing approximation until its measurement code is ported.
+    BuildCSizeResult(pRet, 26 + ContainerButtonTextPixels(pThis), 22);
+    return pRet;
 }
 // Symbol: ?OnCalcTextSize@CMFCRibbonButton@@UEAAXPEAVCDC@@@Z
 extern "C" void MS_ABI impl__OnCalcTextSize_CMFCRibbonButton__UEAAXPEAVCDC___Z(CMFCRibbonButton* pThis, CDC* pDC) {

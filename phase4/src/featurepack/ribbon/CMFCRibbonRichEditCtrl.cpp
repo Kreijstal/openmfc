@@ -2,6 +2,7 @@
 // Sources: manual_small_stub_implementations.cpp
 
 #include "detail/ManualSmallStubImplementationsSupport.h"
+#include "detail/RibbonContainerSupport.h"
 
 #include <cstddef>
 #include <cstdint>
@@ -25,59 +26,28 @@ extern "C" void MS_ABI impl__OnEditContextMenu_CMFCRibbonBar__UEAAXPEAVCMFCRibbo
     CMFCRibbonBar* pThis, CMFCRibbonRichEditCtrl* pEdit, CPoint point);
 extern "C" void* impl__m_pActivePopupMenu_CMFCPopupMenu__1PEAV1_EA;
 
-namespace {
-// This class is not fully declared in include/openmfc. The retail header declares
-// CMFCRibbonEdit& followed by three BOOLs and CString; the Unicode constructor
-// (RVA 0xfca40 (mfc140u)) stores those members at the offsets asserted below.
-// CMFCRibbonEdit::CreateEdit allocates exactly 0x108 bytes (RVA 0xfc1d0 (mfc140u)),
-// pinning this shadow's total size.
-struct S_CMFCRibbonRichEditCtrl {
-    unsigned char m_richEditCtrlBase[0xe8];
-    void* m_edit;
-    BOOL m_bTracked;
-    BOOL m_bIsHighlighted;
-    BOOL m_bIsContextMenu;
-    alignas(8) unsigned char m_strOldText[sizeof(CString)];
-};
-
-static_assert(sizeof(CWnd) == 0xe8, "CWnd base ends at the retail rich-edit owner reference");
-static_assert(sizeof(CRichEditCtrl) == 0xe8, "CRichEditCtrl adds no data beyond CWnd");
-static_assert(offsetof(S_CMFCRibbonRichEditCtrl, m_edit) == 0xe8, "m_edit +0xe8");
-static_assert(offsetof(S_CMFCRibbonRichEditCtrl, m_bTracked) == 0xf0, "m_bTracked +0xf0");
-static_assert(offsetof(S_CMFCRibbonRichEditCtrl, m_bIsHighlighted) == 0xf4, "m_bIsHighlighted +0xf4");
-static_assert(offsetof(S_CMFCRibbonRichEditCtrl, m_bIsContextMenu) == 0xf8, "m_bIsContextMenu +0xf8");
-static_assert(offsetof(S_CMFCRibbonRichEditCtrl, m_strOldText) == 0x100, "m_strOldText +0x100");
-static_assert(sizeof(CString) == 0x8, "CString is one data pointer on x64");
-static_assert(sizeof(S_CMFCRibbonRichEditCtrl) == 0x108, "retail CMFCRibbonRichEditCtrl size");
-} // namespace
-
-// OpenMFC has no complete class definition or usable derived vtable for
-// CMFCRibbonRichEditCtrl, so this initializes the CWnd base and fields but cannot
-// install the retail derived vtable; the object retains CWnd's vptr and virtual
-// rich-edit dispatch therefore differs.
-// Retail's constructor is RVA 0xfca40 (mfc140u).
 // Symbol: ??0CMFCRibbonRichEditCtrl@@QEAA@AEAVCMFCRibbonEdit@@@Z
 extern "C" void* MS_ABI impl___0CMFCRibbonRichEditCtrl__QEAA_AEAVCMFCRibbonEdit___Z(void* pThis, void* pEdit) {
+    // Retail mfc140u RVA 0xfca40.
     impl___0CWnd__QEAA_XZ(pThis);
-    auto* layout = reinterpret_cast<S_CMFCRibbonRichEditCtrl*>(pThis);
-    layout->m_edit = pEdit;
+    auto* layout = reinterpret_cast<CMFCRibbonRichEditCtrl*>(pThis);
+    layout->m_edit = static_cast<CMFCRibbonEdit*>(pEdit);
     layout->m_bTracked = FALSE;
     layout->m_bIsHighlighted = FALSE;
     layout->m_bIsContextMenu = FALSE;
     impl___0__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL__QEAA_XZ(
-        layout->m_strOldText);
+        &layout->m_strOldText);
+    *static_cast<void* const**>(pThis)=g_retailVft_CMFCRibbonRichEditCtrl;
     return pThis;
 }
 
-// Retail destructor entry RVA 0xfcb00 (mfc140u) releases the CString at +0x100
-// before tail-calling CRichEditCtrl::~CRichEditCtrl at RVA 0x296b00 (mfc140u).
-// Pair the cleanup with the base/member initialization above; the derived-vtable
-// limitation noted there remains because this class is not declared in OpenMFC.
 // Symbol: ??1CMFCRibbonRichEditCtrl@@UEAA@XZ
 extern "C" void MS_ABI impl___1CMFCRibbonRichEditCtrl__UEAA_XZ(void* pThis) {
-    auto* layout = reinterpret_cast<S_CMFCRibbonRichEditCtrl*>(pThis);
+    *static_cast<void* const**>(pThis)=g_retailVft_CMFCRibbonRichEditCtrl;
+    // Retail mfc140u RVA 0xfcb00.
+    auto* layout = reinterpret_cast<CMFCRibbonRichEditCtrl*>(pThis);
     impl___1__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL__QEAA_XZ(
-        layout->m_strOldText);
+        &layout->m_strOldText);
     impl___1CRichEditCtrl__UEAA_XZ(pThis);
 }
 
@@ -107,15 +77,14 @@ extern "C" void MS_ABI impl__OnChange_CMFCRibbonRichEditCtrl__IEAAXXZ(void* pThi
 extern "C" void MS_ABI impl__OnContextMenu_CMFCRibbonRichEditCtrl__IEAAXPEAVCWnd__VCPoint___Z(
     void* pThis, void* /*pWnd*/, long long point) {
     if (impl__m_pActivePopupMenu_CMFCPopupMenu__1PEAV1_EA != nullptr) return;
-    auto* layout = reinterpret_cast<S_CMFCRibbonRichEditCtrl*>(pThis);
+    auto* layout = reinterpret_cast<CMFCRibbonRichEditCtrl*>(pThis);
     CMFCRibbonBar* pRibbonBar = impl__GetTopLevelRibbonBar_CMFCRibbonBaseElement__QEBAPEAVCMFCRibbonBar__XZ(
         static_cast<const CMFCRibbonBaseElement*>(layout->m_edit));
     if (pRibbonBar == nullptr) return;
     layout->m_bIsContextMenu = TRUE;
     CPoint pt(static_cast<int>(static_cast<unsigned int>(static_cast<unsigned long long>(point) & 0xffffffffu)),
               static_cast<int>(static_cast<unsigned int>(static_cast<unsigned long long>(point) >> 32)));
-    impl__OnEditContextMenu_CMFCRibbonBar__UEAAXPEAVCMFCRibbonRichEditCtrl__VCPoint___Z(
-        pRibbonBar, reinterpret_cast<CMFCRibbonRichEditCtrl*>(pThis), pt);
+    openmfc::ribbon::Slot<decltype(&impl__OnEditContextMenu_CMFCRibbonBar__UEAAXPEAVCMFCRibbonRichEditCtrl__VCPoint___Z)>(pRibbonBar,0x6a0)(pRibbonBar, reinterpret_cast<CMFCRibbonRichEditCtrl*>(pThis), pt);
     layout->m_bIsContextMenu = FALSE;
 }
 
@@ -146,7 +115,7 @@ extern "C" void MS_ABI impl__OnKillFocus_CMFCRibbonRichEditCtrl__IEAAXPEAVCWnd__
 // OpenMFC vtable, so the thunk is called directly (twice, as retail does).
 // Symbol: ?OnMouseLeave@CMFCRibbonRichEditCtrl@@IEAAXXZ
 extern "C" void MS_ABI impl__OnMouseLeave_CMFCRibbonRichEditCtrl__IEAAXXZ(void* pThis) {
-    auto* layout = reinterpret_cast<S_CMFCRibbonRichEditCtrl*>(pThis);
+    auto* layout = reinterpret_cast<CMFCRibbonRichEditCtrl*>(pThis);
     const auto* pEdit = static_cast<const CMFCRibbonBaseElement*>(layout->m_edit);
     if (impl__GetParentWnd_CMFCRibbonBaseElement__UEBAPEAVCWnd__XZ(pEdit) != nullptr) {
         CWnd* pParent = impl__GetParentWnd_CMFCRibbonBaseElement__UEBAPEAVCWnd__XZ(pEdit);
@@ -188,15 +157,15 @@ extern "C" void MS_ABI impl__OnPaint_CMFCRibbonRichEditCtrl__IEAAXXZ(void* pThis
 extern "C" void MS_ABI impl__OnSetFocus_CMFCRibbonRichEditCtrl__IEAAXPEAVCWnd___Z(
     void* pThis, void* pOldWnd) {
     impl__OnSetFocus_CWnd__IEAAXPEAV1__Z(reinterpret_cast<CWnd*>(pThis), pOldWnd);
-    auto* layout = reinterpret_cast<S_CMFCRibbonRichEditCtrl*>(pThis);
-    unsigned char* pEdit = static_cast<unsigned char*>(layout->m_edit);
+    auto* layout = reinterpret_cast<CMFCRibbonRichEditCtrl*>(pThis);
+    unsigned char* pEdit = reinterpret_cast<unsigned char*>(layout->m_edit);
     const BOOL one = TRUE;
     std::memcpy(pEdit + 0x290, &one, sizeof one);
     std::memcpy(pEdit + 0x294, &one, sizeof one);
     impl__OnSetFocus_CMFCRibbonEdit__UEAAXH_Z(layout->m_edit, TRUE);
     impl__Redraw_CMFCRibbonEdit__UEAAXXZ(layout->m_edit);
     impl__GetWindowTextW_CWnd__QEBAXAEAV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL___Z(
-        reinterpret_cast<const CWnd*>(pThis), reinterpret_cast<CString*>(layout->m_strOldText));
+        reinterpret_cast<const CWnd*>(pThis), &layout->m_strOldText);
 }
 
 // Retail RVA 0xfcb60 (mfc140u) routes WM_ERASEBKGND, the context-menu

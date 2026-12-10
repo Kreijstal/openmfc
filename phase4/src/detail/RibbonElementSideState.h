@@ -142,12 +142,14 @@ inline bool RectIsEmpty(const RECT& rc) {
 // tells the two apart (same test as core/frame/CFrameImpl.cpp IsOwnObject).
 // ---------------------------------------------------------------------------
 }} // namespace openmfc::ribbon_side
+extern "C" bool OpenMfcRibbonIsNativeElementTable(const void*);
 extern "C" IMAGE_DOS_HEADER __ImageBase;
 namespace openmfc { namespace ribbon_side {
 
 inline bool IsOwnObject(const void* pObject) {
     const void* vptr = *reinterpret_cast<const void* const*>(pObject);
     if (vptr == nullptr) return true;  // see IsKindOf
+    if (OpenMfcRibbonIsNativeElementTable(vptr)) return false;
     const unsigned char* base = reinterpret_cast<const unsigned char*>(&__ImageBase);
     const IMAGE_NT_HEADERS* nt = reinterpret_cast<const IMAGE_NT_HEADERS*>(
         base + reinterpret_cast<const IMAGE_DOS_HEADER*>(base)->e_lfanew);
@@ -202,15 +204,7 @@ inline BOOL ElementFlag(const void* pElement, unsigned slot, BOOL ElementState::
 // CMFCRibbonCategory::m_pParentRibbonBar (+0x760) for OpenMFC's compact
 // category: the bar whose ribbon_state category list holds it.
 inline CMFCRibbonBar* CategoryParentBar(const CMFCRibbonCategory* pCategory) {
-    if (pCategory == nullptr) return nullptr;
-    std::lock_guard<std::mutex> lock(openmfc::ribbon_state::RibbonMutex());
-    for (auto& entry : openmfc::ribbon_state::RibbonBarStates()) {
-        const auto& cats = entry.second.categories;
-        if (std::find(cats.begin(), cats.end(), pCategory) != cats.end()) {
-            return const_cast<CMFCRibbonBar*>(entry.first);
-        }
-    }
-    return nullptr;
+    return pCategory ? pCategory->m_pParentRibbonBar : nullptr;
 }
 
 

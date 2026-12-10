@@ -11,15 +11,9 @@ using namespace openmfc::detail::cmfcribboncategory;
 // objdump). The retail layouts of both classes are much larger than the
 // clean-room declarations in include/openmfc/afxmfc.h model:
 //
-//   CMFCRibbonCategory retail members used here include the panel CArray at
-//   +0x7a8/+0x7b0, the hidden-element CArray at +0xb00/+0xb08/+0xb10, image
-//   sizes at +0x838/+0x9d0, the scroll-button chain (+0x768) and the size
-//   cache members (+0xb0/+0x770). OpenMFC declares only m_strName plus opaque
-//   padding, and keeps the panel list in ribbon_state.h instead, so the
-//   category functions are implemented against that side table where they
-//   can return working results (GetElements / GetElementsByID /
-//   GetItemIDsList / FindByID / FindPanelWithElem / GetPanelIndex /
-//   first/last-visible-element) and conservatively otherwise.
+//   CMFCRibbonCategory now declares its retail members in afxmfc.h. Panels,
+//   hidden elements, image objects, scroll buttons and width caches use those
+//   members directly; there is no category side table.
 //
 //   CMFCRibbonGallery retail members used in these bodies (m_Items at +0x480,
 //   m_arGroups at +0x2a0/+0x2a8, m_Images at +0x2e8, m_nNotifyParentID at
@@ -46,8 +40,6 @@ using namespace openmfc::detail::cmfcribboncategory;
 #endif
 
 using openmfc::ribbon_state::RibbonMutex;
-using openmfc::ribbon_state::RibbonCategoryStates;
-using openmfc::ribbon_state::RibbonPanelStates;
 
 //=============================================================================
 // Static data export
@@ -81,10 +73,7 @@ struct alignas(8) CMap_IIHH_56Bytes {
 //=============================================================================
 // CMFCRibbonCategory
 //=============================================================================
-// The category keeps its panel list in ribbon_state.h (see AddPanel in
-// cbarcore.cpp / mfccore.cpp), so the search/collection methods below are
-// implemented against that side table.  The retail hidden-element CArray
-// (+0xb00) is not modeled, so hidden elements never participate.
+// Category collection/search helpers use the native panel and hidden-element arrays.
 
 
 

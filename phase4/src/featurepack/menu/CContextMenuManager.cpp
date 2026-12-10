@@ -5,8 +5,26 @@
 
 #include "detail/MfccoreSupport.h"
 
+namespace {
+// Retail's non-exported afxContextMenuManager registry (0x3be1b0). The exported
+// constructor is called with retail-sized client storage; internal C++ callers
+// still use this family's compact declaration, whose +0xb8 guard is absent.
+CContextMenuManager* ribbonContextMenuManager=nullptr;
+bool ribbonContextManagerHasNativeStorage=false;
+}
+extern "C" void OpenMfcRibbonResetContextMenuCloseGuard() {
+    if(ribbonContextMenuManager&&ribbonContextManagerHasNativeStorage)
+        *reinterpret_cast<BOOL*>(reinterpret_cast<char*>(ribbonContextMenuManager)+0xb8)=FALSE;
+}
+
 // Symbol: ??0CContextMenuManager@@QEAA@XZ
-extern "C" void* MS_ABI impl___0CContextMenuManager__QEAA_XZ(void* pThis) { return new (pThis) CContextMenuManager(); }
+extern "C" void* MS_ABI impl___0CContextMenuManager__QEAA_XZ(void* pThis) {
+    auto* manager=new(pThis) CContextMenuManager;
+    if(ribbonContextMenuManager==manager) ribbonContextManagerHasNativeStorage=true;
+    // Retail 0x2f640 initializes the public inline guard at +0xb8.
+    *reinterpret_cast<BOOL*>(static_cast<char*>(pThis)+0xb8)=FALSE;
+    return manager;
+}
 // Symbol: ??1CContextMenuManager@@UEAA@XZ
 extern "C" void MS_ABI impl___1CContextMenuManager__UEAA_XZ(CContextMenuManager* pThis) { if (pThis) pThis->CContextMenuManager::~CContextMenuManager(); }
 // Symbol: ?AddMenu@CContextMenuManager@@QEAAHII@Z
@@ -67,8 +85,12 @@ extern "C" void MS_ABI impl__CopyOriginalMenuItemsToMenu_CContextMenuManager__IE
 extern "C" int MS_ABI impl__LoadState_CContextMenuManager__UEAAHPEB_W_Z(CContextMenuManager* pThis, const wchar_t* profile) { return pThis ? pThis->CContextMenuManager::LoadState(profile) : FALSE; }
 // Symbol: ?SaveState@CContextMenuManager@@UEAAHPEB_W@Z
 extern "C" int MS_ABI impl__SaveState_CContextMenuManager__UEAAHPEB_W_Z(CContextMenuManager* pThis, const wchar_t* profile) { return pThis ? pThis->CContextMenuManager::SaveState(profile) : FALSE; }
-CContextMenuManager::CContextMenuManager() { memset(_contextmenumanager_padding, 0, sizeof(_contextmenumanager_padding)); }
+CContextMenuManager::CContextMenuManager() {
+    memset(_contextmenumanager_padding,0,sizeof(_contextmenumanager_padding));
+    if(!ribbonContextMenuManager) { ribbonContextMenuManager=this;ribbonContextManagerHasNativeStorage=false; }
+}
 CContextMenuManager::~CContextMenuManager() {
+    if(ribbonContextMenuManager==this) { ribbonContextMenuManager=nullptr;ribbonContextManagerHasNativeStorage=false; }
     auto it = g_contextMenuStates.find(this);
     if (it != g_contextMenuStates.end()) {
         DestroyContextMenus(it->second);

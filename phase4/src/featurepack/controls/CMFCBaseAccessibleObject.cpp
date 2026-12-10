@@ -467,6 +467,20 @@ extern "C" void MS_ABI impl___1CMFCBaseAccessibleObject__UEAA_XZ(void* pThis) {
     Member<void*>(pThis, kOff_m_pModuleState) = nullptr;
 }
 
+// C++ subobjects use the same accessible prefix without placement-constructing
+// CCmdTarget or CAccessibilityData a second time. Their native C++ lifetime
+// handles the member and base destruction after the disconnect (0xe2c0/0xe360).
+static_assert(offsetof(CMFCBaseAccessibleObject,m_xAccessible)==0x98,"native accessible interface offset");
+CMFCBaseAccessibleObject::CMFCBaseAccessibleObject() {
+    Member<void*>(this,kOff_vfptr)=const_cast<void**>(&g_CMFCBaseAccessibleObject_vtbl[0]);
+    m_xAccessible=const_cast<void**>(&g_XAccessible_vtbl[0]);
+    impl__EnableAutomation_CCmdTarget__QEAAXXZ(this);
+}
+CMFCBaseAccessibleObject::~CMFCBaseAccessibleObject() {
+    Member<void*>(this,kOff_vfptr)=const_cast<void**>(&g_CMFCBaseAccessibleObject_vtbl[0]);
+    impl__ExternalDisconnect_CCmdTarget__QEAAXXZ(this);
+}
+
 //=============================================================================
 // Outer IAccessible-shaped virtuals (retail vtable slots 22..45)
 //=============================================================================

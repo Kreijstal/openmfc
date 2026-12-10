@@ -2,28 +2,7 @@
 // Sources: manual_small_stub_implementations.cpp
 
 #include "detail/ManualSmallStubImplementationsSupport.h"
-
-namespace {
-// CMFCRibbonKeyTip is not declared in include/openmfc. Retail's constructor
-// stores pElement/rectScreen/bIsMenu at +0xe8/+0xf0/+0x100 (mfc140u RVA
-// 0x10e010); the CWnd base size is pinned in afxwin.h.
-struct RibbonKeyTipLayout {
-    alignas(8) unsigned char wnd[sizeof(CWnd)];
-    void* pElement;
-    RECT rectScreen;
-    BOOL bIsMenu;
-};
-static_assert(sizeof(CWnd) == 0xe8, "CWnd base ends at CMFCRibbonKeyTip +0xe8");
-static_assert(offsetof(RibbonKeyTipLayout, pElement) == 0xe8,
-              "CMFCRibbonKeyTip::m_pElement at +0xe8 (mfc140u RVA 0x10e010)");
-static_assert(offsetof(RibbonKeyTipLayout, rectScreen) == 0xf0,
-              "CMFCRibbonKeyTip::m_rectScreen at +0xf0 (mfc140u RVA 0x10e010)");
-static_assert(offsetof(RibbonKeyTipLayout, bIsMenu) == 0x100,
-              "CMFCRibbonKeyTip::m_bIsMenu at +0x100 (mfc140u RVA 0x10e010)");
-static_assert(sizeof(RibbonKeyTipLayout) == 0x108,
-              "CMFCRibbonKeyTip fields extend through +0x104 (mfc140u RVA 0x10e010)");
-static_assert(sizeof(CString) == 8, "retail CString is one data pointer");
-}
+#include "detail/RibbonContainerSupport.h"
 
 extern "C" void* MS_ABI impl___0CWnd__QEAA_XZ(void* pThis);
 extern "C" void MS_ABI impl___1CWnd__UEAA_XZ(CWnd* pThis);
@@ -37,15 +16,13 @@ extern "C" void MS_ABI impl__UpdateAllShadows_CMFCPopupMenu__SAXPEAUtagRECT___Z(
 // Symbol: ??0CMFCRibbonKeyTip@@QEAA@PEAVCMFCRibbonBaseElement@@H@Z
 extern "C" void* MS_ABI impl___0CMFCRibbonKeyTip__QEAA_PEAVCMFCRibbonBaseElement__H_Z(
     void* pThis, void* element, int flags) {
-    // Retail RVA 0x10e010 (mfc140u) constructs the CWnd base, installs the
-    // derived vfptr, zeroes m_rectScreen, stores the element/flag, then calls
-    // SetRectEmpty on that rectangle. The derived vfptr is unavailable here;
-    // keep the OpenMFC CWnd vfptr while initializing the established state.
+    // Retail mfc140u RVA 0x10e010.
     impl___0CWnd__QEAA_XZ(pThis);
-    auto* layout = static_cast<RibbonKeyTipLayout*>(pThis);
-    layout->pElement = element;
-    ::SetRectEmpty(&layout->rectScreen);
-    layout->bIsMenu = flags;
+    auto* layout = static_cast<CMFCRibbonKeyTip*>(pThis);
+    layout->m_pElement = static_cast<CMFCRibbonBaseElement*>(element);
+    layout->m_rectScreen.SetRectEmpty();
+    layout->m_bIsMenu = flags;
+    *static_cast<void* const**>(pThis)=g_retailVft_CMFCRibbonKeyTip;
     return pThis;
 }
 // Retail RVA 0x10e0c0 (mfc140u) writes the CMFCRibbonKeyTip vfptr and then
@@ -54,6 +31,8 @@ extern "C" void* MS_ABI impl___0CMFCRibbonKeyTip__QEAA_PEAVCMFCRibbonBaseElement
 // its own vfptr before cleanup, so call that base destructor thunk directly.
 // Symbol: ??1CMFCRibbonKeyTip@@UEAA@XZ
 extern "C" void MS_ABI impl___1CMFCRibbonKeyTip__UEAA_XZ(void* pThis) {
+    *static_cast<void* const**>(pThis)=g_retailVft_CMFCRibbonKeyTip;
+    // Retail mfc140u RVA 0x10e0c0.
     impl___1CWnd__UEAA_XZ(static_cast<CWnd*>(pThis));
 }
 
@@ -138,7 +117,7 @@ extern "C" void MS_ABI impl__UpdateMenuShadow_CMFCRibbonKeyTip__IEAAXXZ(void* pT
     CWnd* pActive = static_cast<CWnd*>(impl__m_pActivePopupMenu_CMFCPopupMenu__1PEAV1_EA);
     if (pActive == nullptr) return;
     if (impl__FromHandlePermanent_CWnd__SAPEAV1_PEAUHWND_____Z(pActive->m_hWnd) == nullptr) return;
-    RECT* rect = &static_cast<RibbonKeyTipLayout*>(pThis)->rectScreen;
+    RECT* rect = reinterpret_cast<RECT*>(&static_cast<CMFCRibbonKeyTip*>(pThis)->m_rectScreen);
     if (::IsRectEmpty(rect)) return;
     impl__UpdateAllShadows_CMFCPopupMenu__SAXPEAUtagRECT___Z(rect);
 }

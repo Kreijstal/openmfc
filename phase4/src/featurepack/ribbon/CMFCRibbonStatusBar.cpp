@@ -4,6 +4,8 @@
 #define OPENMFC_APPCORE_IMPL
 
 #include "detail/MfccoreSupport.h"
+#include "detail/RibbonContainerSupport.h"
+#include "detail/RibbonElementSideState.h"
 #include "detail/CMFCRibbonCmdUISupport.h"
 #include "detail/RibbonStatusPaneFields.h"
 
@@ -12,87 +14,23 @@
 #include <unordered_map>
 #include <vector>
 
-//=============================================================================
-// State model
-//=============================================================================
-// Retail CMFCRibbonStatusBar derives from CMFCRibbonBar (sizeof 0x20d0) and
-// adds this member block (afxribbonstatusbar.h, MSVC 14.51; offsets read off
-// the retail constructor RVA 0x124d00 and destructor RVA 0x124f00, mfc140u):
-//   +0x20d0 m_cxSizeBox         +0x2108 m_bBottomFrame
-//   +0x20d4 m_cxFree (ctor: -1) +0x2110 m_strInfo
-//   +0x20d8 m_rectSizeBox       +0x2118 m_arElementLabels   (CStringArray)
-//   +0x20e8 m_rectResizeBottom  +0x2140 m_arExElementLabels (CStringArray)
-//   +0x20f8 m_rectInfo          +0x2168 m_arElements / +0x2190 m_arExElements /
-//                               +0x21b8 m_arCustomizeItems (CArray, data +8,
-//                               count +0x10) / +0x21e0 m_lstDynElements (CList)
-// OpenMFC's CMFCRibbonStatusBar (include/openmfc/afxmfc.h) is instead a
-// CBasePane with a 64-byte pad (0x1e8 bytes), so a client compiled against the
-// OpenMFC headers allocates far less than the retail 0x2218 bytes and none of
-// those offsets is addressable.  The block is therefore kept in a file-local
-// side table keyed by `this` (the DockingState.h pattern), created on first
-// use with the retail constructor's values and dropped by the destructor.
-//
-// Two further pieces of retail state have no modeled home:
-//   * the CMFCRibbonBar base (0x3f8..0x20d0): the bar is not a CMFCRibbonBar
-//     here, so none of the CMFCRibbonBar thunks may be called on it (they
-//     address CMFCRibbonBar members at offsets beyond the clean-room object).
-//     Each body says what it does instead where retail calls into that base.
-//   * element fields: CMFCRibbonBaseElement is a clean-room placeholder, so
-//     m_rect (+0xc8), m_pRibbonBar (+0xd8), m_nID (+0x118, reached through the
-//     C++ GetID()) and m_bIsVisible (+0x15c) are not element members.  The
-//     visibility flag, which only the status bar itself writes and reads in
-//     these bodies, is kept in the bar's table; element rectangles are treated
-//     as empty (their zero-initialised value) and the SetParentRibbonBar
-//     stores are not made.  Element virtuals are called through the exported
-//     CMFCRibbonBaseElement thunk the retail base vftable (0x2dc5c0) holds for
-//     the slot, so derived overrides are not reached unless noted.
+// The status-bar member block follows the retail CMFCRibbonBar base. Collection
+// algorithms below operate directly on its arrays and dynamic-element list.
 namespace {
 
-struct RibbonStatusBarState {
-    int   cxSizeBox = 0;                  // ctor: mov %ebp,0x20d0
-    int   cxFree = -1;                    // ctor: movl $-1,0x20d4
-    RECT rectSizeBox{0, 0, 0, 0};
-    RECT rectResizeBottom{0, 0, 0, 0};
-    RECT rectInfo{0, 0, 0, 0};
-    BOOL  bBottomFrame = FALSE;
-    CString strInfo;
-    std::vector<CString> arElementLabels;
-    std::vector<CString> arExElementLabels;
-    std::vector<CMFCRibbonBaseElement*> arElements;
-    std::vector<CMFCRibbonBaseElement*> arExElements;
-    std::vector<CMFCRibbonBaseElement*> arCustomizeItems;
-    std::list<CMFCRibbonBaseElement*> lstDynElements;
-    // CMFCRibbonBaseElement::m_bIsVisible (+0x15c) of the elements added here;
-    // retail's element constructor default is TRUE.
-    std::unordered_map<const CMFCRibbonBaseElement*, BOOL> visible;
-};
-
-std::mutex g_statusBarStatesLock;
-std::unordered_map<const CMFCRibbonStatusBar*, std::unique_ptr<RibbonStatusBarState>> g_statusBarStates;
-
-RibbonStatusBarState& StateOf(const CMFCRibbonStatusBar* pThis) {
-    std::lock_guard<std::mutex> lock(g_statusBarStatesLock);
-    auto& slot = g_statusBarStates[pThis];
-    if (!slot) slot = std::make_unique<RibbonStatusBarState>();
-    return *slot;
+BOOL& ElementVisible(CMFCRibbonBaseElement* element) {
+    // Compact elements are owned by the separate element groundwork family.
+    if(openmfc::ribbon_side::IsOwnObject(element)) return openmfc::ribbon_side::State(element).bIsVisible;
+    return openmfc::ribbon::Field<BOOL>(element,0x15c);
 }
-
-void EraseState(const CMFCRibbonStatusBar* pThis) {
-    std::unique_ptr<RibbonStatusBarState> doomed;
-    std::lock_guard<std::mutex> lock(g_statusBarStatesLock);
-    auto it = g_statusBarStates.find(pThis);
-    if (it == g_statusBarStates.end()) return;
-    doomed = std::move(it->second);
-    g_statusBarStates.erase(it);
-}
-
-BOOL IsElementVisible(const RibbonStatusBarState& st, const CMFCRibbonBaseElement* pElem) {
-    auto it = st.visible.find(pElem);
-    return it == st.visible.end() ? TRUE : it->second;
+BOOL IsElementVisible(const CMFCRibbonStatusBar&, const CMFCRibbonBaseElement* element) {
+    return ElementVisible(const_cast<CMFCRibbonBaseElement*>(element));
 }
 
 // Element m_rect (+0xc8): not modeled, see above.
-RECT ElementRect(const CMFCRibbonBaseElement* /*pElem*/) { return RECT{0, 0, 0, 0}; }
+RECT ElementRect(const CMFCRibbonBaseElement* element) {
+    return openmfc::ribbon_side::IsOwnObject(element)?openmfc::ribbon_side::State(element).rect:openmfc::ribbon::Field<RECT>(element,0xc8);
+}
 
 // `delete pElement` through the virtual deleting destructor (vtable slot 1,
 // flag 1) as retail does it.
@@ -225,12 +163,23 @@ CString StatusBarSection(CMFCRibbonStatusBar* pThis, const wchar_t* lpszProfileN
 }
 } // namespace
 
-CMFCRibbonStatusBar::CMFCRibbonStatusBar() { memset(_pad, 0, sizeof(_pad)); }
+extern void* const g_retailVft_CStringArray[];
+
+CMFCRibbonStatusBar::CMFCRibbonStatusBar() {
+    // Retail 0x124d00. The two label members have CStringArray's native
+    // storage and table; the CArray view only supplies its storage algorithms.
+    *reinterpret_cast<void* const**>(&m_arElementLabels)=g_retailVft_CStringArray;
+    *reinterpret_cast<void* const**>(&m_arExElementLabels)=g_retailVft_CStringArray;
+    m_cxSizeBox=0; m_cxFree=-1; m_bBottomFrame=FALSE;
+    m_rectSizeBox.SetRectEmpty(); m_rectResizeBottom.SetRectEmpty(); m_rectInfo.SetRectEmpty();
+    *reinterpret_cast<void* const**>(this)=g_retailVft_CMFCRibbonStatusBar;
+}
 // Retail ~CMFCRibbonStatusBar (RVA 0x124f00, mfc140u) runs RemoveAll() and then
-// destroys the member block; the side-table entry is that block here.
+// destroys its native arrays and dynamic-element list.
 CMFCRibbonStatusBar::~CMFCRibbonStatusBar() {
+    *reinterpret_cast<void* const**>(this)=g_retailVft_CMFCRibbonStatusBar;
     impl__RemoveAll_CMFCRibbonStatusBar__QEAAXXZ(this);
-    EraseState(this);
+
 }
 
 //=============================================================================
@@ -249,11 +198,11 @@ CMFCRibbonStatusBar::~CMFCRibbonStatusBar() {
 extern "C" void MS_ABI impl__AddDynamicElement_CMFCRibbonStatusBar__QEAAXPEAVCMFCRibbonBaseElement___Z(
     CMFCRibbonStatusBar* pThis, CMFCRibbonBaseElement* pElement) {
     if (!pThis) return;
-    auto& st = StateOf(pThis);
-    st.visible[pElement] = TRUE;
-    st.arElements.push_back(pElement);
-    st.arElementLabels.push_back(CString(L""));
-    st.lstDynElements.push_back(pElement);
+    auto& st = (*const_cast<CMFCRibbonStatusBar*>(pThis));
+    ElementVisible(pElement) = TRUE;
+    openmfc::ribbon::Array(st.m_arElements).push_back(pElement);
+    openmfc::ribbon::Array(st.m_arElementLabels).push_back(CString(L""));
+    st.m_lstDynElements.AddTail(pElement);
 }
 
 // CMFCRibbonStatusBar::AddElement(CMFCRibbonBaseElement*, LPCTSTR, BOOL) --
@@ -273,10 +222,10 @@ extern "C" void MS_ABI impl__AddElement_CMFCRibbonStatusBar__QEAAXPEAVCMFCRibbon
         impl__AfxThrowInvalidArgException__YAXXZ();
         return;
     }
-    auto& st = StateOf(pThis);
-    st.visible[pElement] = bVisible;
-    st.arElements.push_back(pElement);
-    st.arElementLabels.push_back(CString(pszLabel));
+    auto& st = (*const_cast<CMFCRibbonStatusBar*>(pThis));
+    ElementVisible(pElement) = bVisible;
+    openmfc::ribbon::Array(st.m_arElements).push_back(pElement);
+    openmfc::ribbon::Array(st.m_arElementLabels).push_back(CString(pszLabel));
     impl__CleanUpCustomizeItems_CMFCRibbonStatusBar__IEAAXXZ(pThis);
 }
 
@@ -300,14 +249,14 @@ extern "C" void MS_ABI impl__AddExtendedElement_CMFCRibbonStatusBar__QEAAXPEAVCM
         impl__AfxThrowInvalidArgException__YAXXZ();
         return;
     }
-    auto& st = StateOf(pThis);
-    st.visible[pElement] = bVisible;
+    auto& st = (*const_cast<CMFCRibbonStatusBar*>(pThis));
+    ElementVisible(pElement) = bVisible;
     if (impl__IsKindOf_CObject__QEBAHPEBUCRuntimeClass___Z(
             pElement, impl__GetThisClass_CMFCRibbonStatusBarPane__SAPEAUCRuntimeClass__XZ())) {
         openmfc::ribbon_status_pane::FieldsOf(pElement).bIsExtended = TRUE;
     }
-    st.arExElements.push_back(pElement);
-    st.arExElementLabels.push_back(CString(pszLabel));
+    openmfc::ribbon::Array(st.m_arExElements).push_back(pElement);
+    openmfc::ribbon::Array(st.m_arExElementLabels).push_back(CString(pszLabel));
     impl__CleanUpCustomizeItems_CMFCRibbonStatusBar__IEAAXXZ(pThis);
 }
 
@@ -326,9 +275,9 @@ extern "C" void MS_ABI impl__AddSeparator_CMFCRibbonStatusBar__QEAAXXZ(
     if (!pThis) return;
     void* pMem = ::operator new(0x188);
     auto* pSeparator = static_cast<CMFCRibbonBaseElement*>(impl___0CMFCRibbonSeparator__QEAA_H_Z(pMem, FALSE));
-    auto& st = StateOf(pThis);
-    st.arElements.push_back(pSeparator);
-    st.arElementLabels.push_back(CString(L""));
+    auto& st = (*const_cast<CMFCRibbonStatusBar*>(pThis));
+    openmfc::ribbon::Array(st.m_arElements).push_back(pSeparator);
+    openmfc::ribbon::Array(st.m_arElementLabels).push_back(CString(L""));
     impl__CleanUpCustomizeItems_CMFCRibbonStatusBar__IEAAXXZ(pThis);
 }
 
@@ -350,9 +299,9 @@ extern "C" CSize MS_ABI impl__CalcFixedLayout_CMFCRibbonStatusBar__MEAA_AVCSize_
 extern "C" void MS_ABI impl__CleanUpCustomizeItems_CMFCRibbonStatusBar__IEAAXXZ(
     CMFCRibbonStatusBar* pThis) {
     if (!pThis) return;
-    auto& st = StateOf(pThis);
+    auto& st = (*const_cast<CMFCRibbonStatusBar*>(pThis));
     std::vector<CMFCRibbonBaseElement*> items;
-    items.swap(st.arCustomizeItems);
+    openmfc::ribbon::Array(st.m_arCustomizeItems).swap(items);
     for (CMFCRibbonBaseElement* pItem : items) {
         if (pItem != nullptr) DeleteElement(pItem);
     }
@@ -425,9 +374,9 @@ extern "C" int MS_ABI impl__CreateEx_CMFCRibbonStatusBar__QEAAHPEAVCWnd__KKI_Z(
 extern "C" CMFCRibbonBaseElement* MS_ABI impl__FindElement_CMFCRibbonStatusBar__QEAAPEAVCMFCRibbonBaseElement__I_Z(
     CMFCRibbonStatusBar* pThis, UINT uiID) {
     if (!pThis) return nullptr;
-    auto& st = StateOf(pThis);
-    for (CMFCRibbonBaseElement* p : st.arElements) if (p->GetID() == uiID) return p;
-    for (CMFCRibbonBaseElement* p : st.arExElements) if (p->GetID() == uiID) return p;
+    auto& st = (*const_cast<CMFCRibbonStatusBar*>(pThis));
+    for (CMFCRibbonBaseElement* p : openmfc::ribbon::Array(st.m_arElements)) if (p->GetID() == uiID) return p;
+    for (CMFCRibbonBaseElement* p : openmfc::ribbon::Array(st.m_arExElements)) if (p->GetID() == uiID) return p;
     return nullptr;
 }
 
@@ -448,7 +397,7 @@ extern "C" long MS_ABI impl__get_accChildCount_CMFCRibbonStatusBar__MEAAJPEAJ_Z(
 extern "C" int MS_ABI impl__GetCount_CMFCRibbonStatusBar__QEBAHXZ(
     const CMFCRibbonStatusBar* pThis) {
     if (!pThis) return 0;
-    return static_cast<int>(StateOf(pThis).arElements.size());
+    return static_cast<int>(openmfc::ribbon::Array(const_cast<CMFCRibbonStatusBar*>(pThis)->m_arElements).size());
 }
 
 // CMFCRibbonStatusBar::GetDroppedDown() -- retail RVA 0x1267c0 (mfc140u):
@@ -459,10 +408,10 @@ extern "C" int MS_ABI impl__GetCount_CMFCRibbonStatusBar__QEBAHXZ(
 extern "C" CMFCRibbonBaseElement* MS_ABI impl__GetDroppedDown_CMFCRibbonStatusBar__MEAAPEAVCMFCRibbonBaseElement__XZ(
     CMFCRibbonStatusBar* pThis) {
     if (!pThis) return nullptr;
-    auto& st = StateOf(pThis);
-    for (CMFCRibbonBaseElement* p : st.arElements)
+    auto& st = (*const_cast<CMFCRibbonStatusBar*>(pThis));
+    for (CMFCRibbonBaseElement* p : openmfc::ribbon::Array(st.m_arElements))
         if (impl__GetDroppedDown_CMFCRibbonBaseElement__UEAAPEAV1_XZ(p) != nullptr) return p;
-    for (CMFCRibbonBaseElement* p : st.arExElements)
+    for (CMFCRibbonBaseElement* p : openmfc::ribbon::Array(st.m_arExElements))
         if (impl__GetDroppedDown_CMFCRibbonBaseElement__UEAAPEAV1_XZ(p) != nullptr) return p;
     return nullptr;
 }
@@ -474,9 +423,9 @@ extern "C" CMFCRibbonBaseElement* MS_ABI impl__GetDroppedDown_CMFCRibbonStatusBa
 extern "C" CMFCRibbonBaseElement* MS_ABI impl__GetElement_CMFCRibbonStatusBar__QEAAPEAVCMFCRibbonBaseElement__H_Z(
     CMFCRibbonStatusBar* pThis, int nIndex) {
     if (!pThis) return nullptr;
-    auto& st = StateOf(pThis);
-    if (nIndex < 0 || nIndex >= static_cast<int>(st.arElements.size())) return nullptr;
-    return st.arElements[static_cast<size_t>(nIndex)];
+    auto& st = (*const_cast<CMFCRibbonStatusBar*>(pThis));
+    if (nIndex < 0 || nIndex >= static_cast<int>(openmfc::ribbon::Array(st.m_arElements).size())) return nullptr;
+    return openmfc::ribbon::Array(st.m_arElements)[static_cast<size_t>(nIndex)];
 }
 
 // CMFCRibbonStatusBar::GetExCount() const -- retail RVA 0x1259a0:
@@ -485,7 +434,7 @@ extern "C" CMFCRibbonBaseElement* MS_ABI impl__GetElement_CMFCRibbonStatusBar__Q
 extern "C" int MS_ABI impl__GetExCount_CMFCRibbonStatusBar__QEBAHXZ(
     const CMFCRibbonStatusBar* pThis) {
     if (!pThis) return 0;
-    return static_cast<int>(StateOf(pThis).arExElements.size());
+    return static_cast<int>(openmfc::ribbon::Array(const_cast<CMFCRibbonStatusBar*>(pThis)->m_arExElements).size());
 }
 
 // CMFCRibbonStatusBar::GetExElement(int) -- retail RVA 0x1259f0 (mfc140u):
@@ -495,9 +444,9 @@ extern "C" int MS_ABI impl__GetExCount_CMFCRibbonStatusBar__QEBAHXZ(
 extern "C" CMFCRibbonBaseElement* MS_ABI impl__GetExElement_CMFCRibbonStatusBar__QEAAPEAVCMFCRibbonBaseElement__H_Z(
     CMFCRibbonStatusBar* pThis, int nIndex) {
     if (!pThis) return nullptr;
-    auto& st = StateOf(pThis);
-    if (nIndex < 0 || nIndex >= static_cast<int>(st.arExElements.size())) return nullptr;
-    return st.arExElements[static_cast<size_t>(nIndex)];
+    auto& st = (*const_cast<CMFCRibbonStatusBar*>(pThis));
+    if (nIndex < 0 || nIndex >= static_cast<int>(openmfc::ribbon::Array(st.m_arExElements).size())) return nullptr;
+    return openmfc::ribbon::Array(st.m_arExElements)[static_cast<size_t>(nIndex)];
 }
 
 // CMFCRibbonStatusBar::GetExtendedArea(CRect&) const -- retail RVA 0x125ad0
@@ -516,8 +465,8 @@ extern "C" CMFCRibbonBaseElement* MS_ABI impl__GetExElement_CMFCRibbonStatusBar_
 extern "C" int MS_ABI impl__GetExtendedArea_CMFCRibbonStatusBar__UEBAHAEAVCRect___Z(
     const CMFCRibbonStatusBar* pThis, CRect& rect) {
     if (!pThis) return FALSE;
-    auto& st = StateOf(pThis);
-    for (CMFCRibbonBaseElement* p : st.arExElements) {
+    auto& st = (*const_cast<CMFCRibbonStatusBar*>(pThis));
+    for (CMFCRibbonBaseElement* p : openmfc::ribbon::Array(st.m_arExElements)) {
         const RECT rectElem = ElementRect(p);
         if (!::IsRectEmpty(&rectElem)) {
             RECT rectClient = {0, 0, 0, 0};
@@ -545,12 +494,12 @@ extern "C" CMFCRibbonBaseElement* MS_ABI impl__HitTest_CMFCRibbonStatusBar__MEAA
     if (!pThis) return nullptr;
     const POINT pt = { static_cast<LONG>(static_cast<int>(point & 0xffffffff)),
                        static_cast<LONG>(static_cast<int>(point >> 32)) };
-    auto& st = StateOf(pThis);
-    for (CMFCRibbonBaseElement* p : st.arElements) {
+    auto& st = (*const_cast<CMFCRibbonStatusBar*>(pThis));
+    for (CMFCRibbonBaseElement* p : openmfc::ribbon::Array(st.m_arElements)) {
         const RECT rectElem = ElementRect(p);
         if (::PtInRect(&rectElem, pt)) return p;
     }
-    for (CMFCRibbonBaseElement* p : st.arExElements) {
+    for (CMFCRibbonBaseElement* p : openmfc::ribbon::Array(st.m_arExElements)) {
         const RECT rectElem = ElementRect(p);
         if (::PtInRect(&rectElem, pt)) return p;
     }
@@ -564,7 +513,7 @@ extern "C" CMFCRibbonBaseElement* MS_ABI impl__HitTest_CMFCRibbonStatusBar__MEAA
 extern "C" int MS_ABI impl__IsExtendedElement_CMFCRibbonStatusBar__QEBAHPEAVCMFCRibbonBaseElement___Z(
     const CMFCRibbonStatusBar* pThis, CMFCRibbonBaseElement* pElement) {
     if (!pThis) return FALSE;
-    for (CMFCRibbonBaseElement* p : StateOf(pThis).arExElements) if (p == pElement) return TRUE;
+    for (CMFCRibbonBaseElement* p : openmfc::ribbon::Array(const_cast<CMFCRibbonStatusBar*>(pThis)->m_arExElements)) if (p == pElement) return TRUE;
     return FALSE;
 }
 
@@ -595,12 +544,12 @@ extern "C" int MS_ABI impl__LoadState_CMFCRibbonStatusBar__MEAAHPEB_WHI_Z(
     }
     CList<UINT, UINT> lstInvisiblePanes;
     impl__Read_CSettingsStore__UEAAHPEB_WAEAVCObject___Z(pReg, L"MFCStatusBarPanes", &lstInvisiblePanes);
-    auto& st = StateOf(pThis);
-    for (CMFCRibbonBaseElement* p : st.arElements)
-        if (lstInvisiblePanes.Find(p->GetID()) != nullptr) st.visible[p] = FALSE;
-    for (CMFCRibbonBaseElement* p : st.arExElements)
-        if (lstInvisiblePanes.Find(p->GetID()) != nullptr) st.visible[p] = FALSE;
-    impl__RecalcLayout_CMFCRibbonStatusBar__UEAAXXZ(pThis);
+    auto& st = (*const_cast<CMFCRibbonStatusBar*>(pThis));
+    for (CMFCRibbonBaseElement* p : openmfc::ribbon::Array(st.m_arElements))
+        if (lstInvisiblePanes.Find(p->GetID()) != nullptr) ElementVisible(p) = FALSE;
+    for (CMFCRibbonBaseElement* p : openmfc::ribbon::Array(st.m_arExElements))
+        if (lstInvisiblePanes.Find(p->GetID()) != nullptr) ElementVisible(p) = FALSE;
+    openmfc::ribbon::Slot<decltype(&impl__RecalcLayout_CMFCRibbonStatusBar__UEAAXXZ)>(pThis,0x430)(pThis);
     return impl__LoadState_CBasePane__UEAAHPEB_WHI_Z(pThis, pszProfileName, nIndex, uiID);
 }
 
@@ -652,14 +601,14 @@ extern "C" __int64 MS_ABI impl__OnNcHitTest_CMFCRibbonStatusBar__IEAA_JVCPoint__
     const POINT pt = { static_cast<LONG>(static_cast<int>(point & 0xffffffff)),
                        static_cast<LONG>(static_cast<int>(point >> 32)) };
     const unsigned long dwExStyle = impl__GetExStyle_CWnd__QEBAKXZ(pThis);
-    auto& st = StateOf(pThis);
-    if (!::IsRectEmpty(&st.rectSizeBox)) {
-        RECT rect = st.rectSizeBox;
+    auto& st = (*const_cast<CMFCRibbonStatusBar*>(pThis));
+    if (!::IsRectEmpty(reinterpret_cast<RECT*>(&st.m_rectSizeBox))) {
+        RECT rect = *reinterpret_cast<RECT*>(&st.m_rectSizeBox);
         impl__ClientToScreen_CWnd__QEBAXPEAUtagRECT___Z(pThis, &rect);
         if (::PtInRect(&rect, pt)) {
             return (dwExStyle & WS_EX_LAYOUTRTL) ? HTBOTTOMLEFT : HTBOTTOMRIGHT;
         }
-        rect = st.rectResizeBottom;
+        rect = *reinterpret_cast<RECT*>(&st.m_rectResizeBottom);
         impl__ClientToScreen_CWnd__QEBAXPEAUtagRECT___Z(pThis, &rect);
         if (::PtInRect(&rect, pt)) {
             return HTBOTTOM;
@@ -721,10 +670,10 @@ extern "C" void MS_ABI impl__OnPaint_CMFCRibbonStatusBar__IEAAXXZ(
         pVM->OnFillBarBackground(pDC, pThis, CRect(rectClient), CRect(rectClient), FALSE);
     }
 
-    auto& st = StateOf(pThis);
-    if (!::IsRectEmpty(&st.rectSizeBox)) {
-        RECT rectSizeBox = st.rectSizeBox;
-        if (st.bBottomFrame) ::InflateRect(&rectSizeBox, -2, -2);
+    auto& st = (*const_cast<CMFCRibbonStatusBar*>(pThis));
+    if (!::IsRectEmpty(reinterpret_cast<RECT*>(&st.m_rectSizeBox))) {
+        RECT rectSizeBox = *reinterpret_cast<RECT*>(&st.m_rectSizeBox);
+        if (st.m_bBottomFrame) ::InflateRect(&rectSizeBox, -2, -2);
         if (pVM != nullptr) pVM->OnDrawStatusBarSizeBox(pDC, nullptr, CRect(rectSizeBox));
     }
 
@@ -738,10 +687,9 @@ extern "C" void MS_ABI impl__OnPaint_CMFCRibbonStatusBar__IEAAXXZ(
         return;
     }
 
-    if (!st.strInfo.IsEmpty()) {
-        const CRect rectInfo(st.rectInfo);
-        impl__OnDrawInformation_CMFCRibbonStatusBar__MEAAXPEAVCDC__AEAV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL__VCRect___Z(
-            pThis, pDC, st.strInfo, &rectInfo);
+    if (!st.m_strInfo.IsEmpty()) {
+        const CRect rectInfo(st.m_rectInfo);
+        openmfc::ribbon::Slot<decltype(&impl__OnDrawInformation_CMFCRibbonStatusBar__MEAAXPEAVCDC__AEAV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL__VCRect___Z)>(pThis,0x6e8)(pThis, pDC, st.m_strInfo, &rectInfo);
     }
 
     impl__SelectObject_CDC__UEAAPEAVCFont__PEAV2__Z(pDC, pOldFont);
@@ -778,10 +726,10 @@ extern "C" void MS_ABI impl__OnRTLChanged_CMFCRibbonStatusBar__MEAAXH_Z(
     CMFCRibbonStatusBar* pThis, BOOL bIsRTL) {
     if (!pThis) return;
     impl__OnRTLChanged_CPane__MEAAXH_Z(reinterpret_cast<CPane*>(static_cast<CBasePane*>(pThis)), bIsRTL);
-    auto& st = StateOf(pThis);
+    auto& st = (*const_cast<CMFCRibbonStatusBar*>(pThis));
     CRuntimeClass* pPaneClass = impl__GetThisClass_CMFCRibbonStatusBarPane__SAPEAUCRuntimeClass__XZ();
-    for (const auto* pArr : { &st.arElements, &st.arExElements }) {
-        for (CMFCRibbonBaseElement* p : *pArr) {
+    for (const auto* pArr : { &st.m_arElements, &st.m_arExElements }) {
+        for (CMFCRibbonBaseElement* p : openmfc::ribbon::Array(*pArr)) {
             if (impl__IsKindOf_CObject__QEBAHPEBUCRuntimeClass___Z(p, pPaneClass)) {
                 impl__OnRTLChanged_CMFCRibbonStatusBarPane__MEAAXH_Z(
                     static_cast<CMFCRibbonStatusBarPane*>(p), bIsRTL);
@@ -820,7 +768,7 @@ extern "C" void MS_ABI impl__OnSize_CMFCRibbonStatusBar__IEAAXIHH_Z(
     CMFCRibbonStatusBar* pThis, UINT nType, int cx, int cy) {
     if (!pThis) return;
     impl__OnSize_CBasePane__IEAAXIHH_Z(pThis, nType, cx, cy);
-    impl__RecalcLayout_CMFCRibbonStatusBar__UEAAXXZ(pThis);
+    openmfc::ribbon::Slot<decltype(&impl__RecalcLayout_CMFCRibbonStatusBar__UEAAXXZ)>(pThis,0x430)(pThis);
     ::RedrawWindow(pThis->m_hWnd, nullptr, nullptr, RDW_INVALIDATE | RDW_ERASE | RDW_ALLCHILDREN);
 }
 
@@ -834,7 +782,7 @@ extern "C" void MS_ABI impl__OnSize_CMFCRibbonStatusBar__IEAAXIHH_Z(
 extern "C" void MS_ABI impl__OnSysCommand_CMFCRibbonStatusBar__IEAAXI_J_Z(
     CMFCRibbonStatusBar* pThis, UINT nID, LPARAM lParam) {
     if (!pThis) return;
-    if (StateOf(pThis).cxSizeBox != 0 && (nID & 0xFFF0) == SC_SIZE) {
+    if ((*const_cast<CMFCRibbonStatusBar*>(pThis)).m_cxSizeBox != 0 && (nID & 0xFFF0) == SC_SIZE) {
         CFrameWnd* pParentFrame = impl__AFXGetParentFrame__YAPEAVCFrameWnd__PEBVCWnd___Z(pThis);
         if (pParentFrame != nullptr) {
             ::SendMessageW(pParentFrame->m_hWnd, WM_SYSCOMMAND, nID, lParam);
@@ -860,11 +808,11 @@ extern "C" void MS_ABI impl__OnUpdateCmdUI_CMFCRibbonStatusBar__MEAAXPEAVCFrameW
     impl___0CMFCRibbonCmdUI__QEAA_XZ(&state);
     state.m_pOther = static_cast<CWnd*>(pThis);
     auto* pCmdUI = reinterpret_cast<CMFCRibbonCmdUI*>(&state);
-    auto& st = StateOf(pThis);
-    for (CMFCRibbonBaseElement* p : st.arElements)
+    auto& st = (*const_cast<CMFCRibbonStatusBar*>(pThis));
+    for (CMFCRibbonBaseElement* p : openmfc::ribbon::Array(st.m_arElements))
         impl__OnUpdateCmdUI_CMFCRibbonBaseElement__MEAAXPEAVCMFCRibbonCmdUI__PEAVCFrameWnd__H_Z(
             p, pCmdUI, pTarget, bDisableIfNoHandler);
-    for (CMFCRibbonBaseElement* p : st.arExElements)
+    for (CMFCRibbonBaseElement* p : openmfc::ribbon::Array(st.m_arExElements))
         impl__OnUpdateCmdUI_CMFCRibbonBaseElement__MEAAXPEAVCMFCRibbonCmdUI__PEAVCFrameWnd__H_Z(
             p, pCmdUI, pTarget, bDisableIfNoHandler);
     impl__UpdateDialogControls_CWnd__QEAAXPEAVCCmdTarget__H_Z(pThis, pTarget, bDisableIfNoHandler);
@@ -940,43 +888,43 @@ extern "C" int MS_ABI impl__PreCreateWindow_CMFCRibbonStatusBar__MEAAHAEAUtagCRE
 extern "C" void MS_ABI impl__RecalcLayout_CMFCRibbonStatusBar__UEAAXXZ(
     CMFCRibbonStatusBar* pThis) {
     if (!pThis) return;
-    auto& st = StateOf(pThis);
+    auto& st = (*const_cast<CMFCRibbonStatusBar*>(pThis));
     RECT rect = {0, 0, 0, 0};
     ::GetClientRect(pThis->m_hWnd, &rect);
     const int cyClient = rect.bottom - rect.top;
-    st.cxSizeBox = (::GetSystemMetrics(SM_CXVSCROLL) + 1 < cyClient)
+    st.m_cxSizeBox = (::GetSystemMetrics(SM_CXVSCROLL) + 1 < cyClient)
         ? ::GetSystemMetrics(SM_CXVSCROLL) + 1 : cyClient;
     CFrameWnd* pParentFrame = impl__AFXGetParentFrame__YAPEAVCFrameWnd__PEBVCWnd___Z(pThis);
-    if (pParentFrame != nullptr && ::IsZoomed(pParentFrame->m_hWnd)) st.cxSizeBox = 0;
-    if ((impl__GetStyle_CWnd__QEBAKXZ(pThis) & 0x0100 /*SBARS_SIZEGRIP*/) == 0) st.cxSizeBox = 0;
+    if (pParentFrame != nullptr && ::IsZoomed(pParentFrame->m_hWnd)) st.m_cxSizeBox = 0;
+    if ((impl__GetStyle_CWnd__QEBAKXZ(pThis) & 0x0100 /*SBARS_SIZEGRIP*/) == 0) st.m_cxSizeBox = 0;
 
-    rect.right -= st.cxSizeBox;
-    ::SetRectEmpty(&st.rectResizeBottom);
-    if (st.cxSizeBox != 0) {
+    rect.right -= st.m_cxSizeBox;
+    ::SetRectEmpty(reinterpret_cast<RECT*>(&st.m_rectResizeBottom));
+    if (st.m_cxSizeBox != 0) {
         const int cyTopBorder = 0;   // CPane::m_cyTopBorder (+0x1d0), not modeled
-        st.rectSizeBox = rect;
-        st.rectSizeBox.left = rect.right;
-        int cx = st.cxSizeBox;
+        st.m_rectSizeBox = rect;
+        st.m_rectSizeBox.left = rect.right;
+        int cx = st.m_cxSizeBox;
         const int cyLimit = cyTopBorder - rect.top + rect.bottom;
         if (cx >= cyLimit) cx = cyLimit;
-        st.rectSizeBox.right = rect.right + cx;
-        if (st.bBottomFrame) {
-            ::InflateRect(&st.rectSizeBox, 0, -2);
-            st.rectResizeBottom = rect;
-            st.rectResizeBottom.top = st.rectResizeBottom.bottom - ::GetSystemMetrics(SM_CYSIZEFRAME);
+        st.m_rectSizeBox.right = rect.right + cx;
+        if (st.m_bBottomFrame) {
+            ::InflateRect(reinterpret_cast<RECT*>(&st.m_rectSizeBox), 0, -2);
+            st.m_rectResizeBottom = rect;
+            st.m_rectResizeBottom.top = st.m_rectResizeBottom.bottom - ::GetSystemMetrics(SM_CYSIZEFRAME);
         }
     } else {
-        ::SetRectEmpty(&st.rectSizeBox);
+        ::SetRectEmpty(reinterpret_cast<RECT*>(&st.m_rectSizeBox));
     }
     ::InflateRect(&rect, 0, -2);
 
     const int xMax = rect.right - 10;
-    if (!st.strInfo.IsEmpty()) {
-        st.rectInfo = rect;
-        st.rectInfo.right = xMax;
+    if (!st.m_strInfo.IsEmpty()) {
+        st.m_rectInfo = rect;
+        st.m_rectInfo.right = xMax;
     } else {
-        ::SetRectEmpty(&st.rectInfo);
-        st.cxFree = xMax - rect.left;
+        ::SetRectEmpty(reinterpret_cast<RECT*>(&st.m_rectInfo));
+        st.m_cxFree = xMax - rect.left;
     }
 }
 
@@ -990,19 +938,19 @@ extern "C" void MS_ABI impl__RecalcLayout_CMFCRibbonStatusBar__UEAAXXZ(
 extern "C" void MS_ABI impl__RemoveAll_CMFCRibbonStatusBar__QEAAXXZ(
     CMFCRibbonStatusBar* pThis) {
     if (!pThis) return;
-    auto& st = StateOf(pThis);
+    auto& st = (*const_cast<CMFCRibbonStatusBar*>(pThis));
     std::vector<CMFCRibbonBaseElement*> elements;
-    elements.swap(st.arElements);
+    openmfc::ribbon::Array(st.m_arElements).swap(elements);
     for (CMFCRibbonBaseElement* p : elements) {
-        if (p != nullptr) { st.visible.erase(p); DeleteElement(p); }
+        if (p != nullptr) {  DeleteElement(p); }
     }
     std::vector<CMFCRibbonBaseElement*> exElements;
-    exElements.swap(st.arExElements);
+    openmfc::ribbon::Array(st.m_arExElements).swap(exElements);
     for (CMFCRibbonBaseElement* p : exElements) {
-        if (p != nullptr) { st.visible.erase(p); DeleteElement(p); }
+        if (p != nullptr) {  DeleteElement(p); }
     }
-    st.arElementLabels.clear();
-    st.arExElementLabels.clear();
+    openmfc::ribbon::Array(st.m_arElementLabels).clear();
+    openmfc::ribbon::Array(st.m_arExElementLabels).clear();
     impl__CleanUpCustomizeItems_CMFCRibbonStatusBar__IEAAXXZ(pThis);
 }
 
@@ -1024,24 +972,23 @@ extern "C" void MS_ABI impl__RemoveAll_CMFCRibbonStatusBar__QEAAXXZ(
 extern "C" int MS_ABI impl__RemoveElement_CMFCRibbonStatusBar__QEAAHI_Z(
     CMFCRibbonStatusBar* pThis, UINT uiID) {
     if (!pThis) return FALSE;
-    auto& st = StateOf(pThis);
-    for (size_t i = 0; i < st.arElements.size(); ++i) {
-        CMFCRibbonBaseElement* p = st.arElements[i];
+    auto& st = (*const_cast<CMFCRibbonStatusBar*>(pThis));
+    for (size_t i = 0; i < openmfc::ribbon::Array(st.m_arElements).size(); ++i) {
+        CMFCRibbonBaseElement* p = openmfc::ribbon::Array(st.m_arElements)[i];
         if (p->GetID() != uiID) continue;
-        for (auto it = st.lstDynElements.begin(); it != st.lstDynElements.end(); ++it) {
-            if (*it == p) { st.lstDynElements.erase(it); break; }
-        }
-        st.visible.erase(p);
+        auto pos=st.m_lstDynElements.Find(p);
+        if(pos!=nullptr) st.m_lstDynElements.RemoveAt(pos);
+
         DeleteElement(p);
-        st.arElements.erase(st.arElements.begin() + static_cast<std::ptrdiff_t>(i));
+        openmfc::ribbon::Array(st.m_arElements).erase(openmfc::ribbon::Array(st.m_arElements).begin() + static_cast<std::ptrdiff_t>(i));
         return TRUE;
     }
-    for (size_t i = 0; i < st.arExElements.size(); ++i) {
-        CMFCRibbonBaseElement* p = st.arExElements[i];
+    for (size_t i = 0; i < openmfc::ribbon::Array(st.m_arExElements).size(); ++i) {
+        CMFCRibbonBaseElement* p = openmfc::ribbon::Array(st.m_arExElements)[i];
         if (p->GetID() != uiID) continue;
-        st.visible.erase(p);
+
         DeleteElement(p);
-        st.arExElements.erase(st.arExElements.begin() + static_cast<std::ptrdiff_t>(i));
+        openmfc::ribbon::Array(st.m_arExElements).erase(openmfc::ribbon::Array(st.m_arExElements).begin() + static_cast<std::ptrdiff_t>(i));
         return TRUE;
     }
     return FALSE;
@@ -1070,9 +1017,9 @@ extern "C" int MS_ABI impl__SaveState_CMFCRibbonStatusBar__MEAAHPEB_WHI_Z(
         void* pReg = regSP.Create(FALSE, FALSE);
         if (pReg != nullptr && impl__CreateKey_CSettingsStore__UEAAHPEB_W_Z(pReg, strSection.GetString())) {
             CList<UINT, UINT> lstInvisiblePanes;
-            auto& st = StateOf(pThis);
-            for (const auto* pArr : { &st.arElements, &st.arExElements }) {
-                for (CMFCRibbonBaseElement* p : *pArr) {
+            auto& st = (*const_cast<CMFCRibbonStatusBar*>(pThis));
+            for (const auto* pArr : { &st.m_arElements, &st.m_arExElements }) {
+                for (CMFCRibbonBaseElement* p : openmfc::ribbon::Array(*pArr)) {
                     if (!IsElementVisible(st, p) && p->GetID() != 0) lstInvisiblePanes.AddTail(p->GetID());
                 }
             }
@@ -1097,15 +1044,15 @@ extern "C" int MS_ABI impl__SaveState_CMFCRibbonStatusBar__MEAAHPEB_WHI_Z(
 extern "C" void MS_ABI impl__SetInformation_CMFCRibbonStatusBar__QEAAXPEB_W_Z(
     CMFCRibbonStatusBar* pThis, const wchar_t* pszInfo) {
     if (!pThis) return;
-    auto& st = StateOf(pThis);
-    const CString strInfoOld = st.strInfo;
-    st.strInfo = (pszInfo == nullptr) ? L"" : pszInfo;
-    if (std::wcscmp(st.strInfo.GetString(), strInfoOld.GetString()) == 0) return;
-    if (strInfoOld.IsEmpty() != st.strInfo.IsEmpty()) {
-        impl__RecalcLayout_CMFCRibbonStatusBar__UEAAXXZ(pThis);
+    auto& st = (*const_cast<CMFCRibbonStatusBar*>(pThis));
+    const CString strInfoOld = st.m_strInfo;
+    st.m_strInfo = (pszInfo == nullptr) ? L"" : pszInfo;
+    if (std::wcscmp(st.m_strInfo.GetString(), strInfoOld.GetString()) == 0) return;
+    if (strInfoOld.IsEmpty() != st.m_strInfo.IsEmpty()) {
+        openmfc::ribbon::Slot<decltype(&impl__RecalcLayout_CMFCRibbonStatusBar__UEAAXXZ)>(pThis,0x430)(pThis);
         ::RedrawWindow(pThis->m_hWnd, nullptr, nullptr, RDW_INVALIDATE | RDW_ERASE | RDW_ALLCHILDREN);
     } else {
-        const RECT rectInfo = st.rectInfo;
+        const RECT rectInfo = *reinterpret_cast<RECT*>(&st.m_rectInfo);
         ::RedrawWindow(pThis->m_hWnd, &rectInfo, nullptr, RDW_INVALIDATE | RDW_ERASE | RDW_ALLCHILDREN);
     }
     ::PostMessageW(pThis->m_hWnd, 0x465, 0, 0);

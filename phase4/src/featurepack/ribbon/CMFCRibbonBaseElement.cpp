@@ -1,3 +1,7 @@
+#include "detail/RibbonContainerSupport.h"
+#include "detail/RibbonElementSideState.h"
+extern "C" void impl__CloseMenu_CMFCPopupMenu__QEAAXH_Z(CMFCPopupMenu*,int);
+
 // CMFCRibbonBaseElement — OpenMFC implementation.
 // Sources: cbarcore.cpp, global_mfc-feature-22_impl.cpp, global_mfc-feature-23_impl.cpp, mfccore.cpp
 
@@ -80,7 +84,7 @@ extern "C" void MS_ABI impl__AddToKeyList_CMFCRibbonBaseElement__UEAAXAEAV__CArr
 // modeled.
 // Symbol: ?AddToListBox@CMFCRibbonBaseElement@@UEAAHPEAVCMFCRibbonCommandsListBox@@H@Z
 extern "C" int MS_ABI impl__AddToListBox_CMFCRibbonBaseElement__UEAAHPEAVCMFCRibbonCommandsListBox__H_Z(
-    CMFCRibbonBaseElement* pThis, CMFCRibbonCommandsListBox_MfcFeature22Impl* /*pListBox*/, int /*nIndex*/)
+    CMFCRibbonBaseElement* pThis, CMFCRibbonCommandsListBox* /*pListBox*/, int /*nIndex*/)
 {
     if (!pThis) return FALSE;
     return FALSE;
@@ -128,30 +132,34 @@ extern "C" int MS_ABI impl__CanBeAddedToQuickAccessToolBar_CMFCRibbonBaseElement
 
     return TRUE;
 }
-// CMFCRibbonBaseElement::ClosePopupMenu() -- retail closes the popup tracked
-// by the +0x108 pointer (virtual close chain) and zeroes +0x108/+0x170.
-// The popup pointer and menu state are not modeled.
-// TODO(clean-room): transcribed partially -- popup-menu state is not modeled.
 // Symbol: ?ClosePopupMenu@CMFCRibbonBaseElement@@UEAAXXZ
-extern "C" void MS_ABI impl__ClosePopupMenu_CMFCRibbonBaseElement__UEAAXXZ(
-    CMFCRibbonBaseElement* pThis)
+extern "C" void MS_ABI impl__ClosePopupMenu_CMFCRibbonBaseElement__UEAAXXZ(CMFCRibbonBaseElement* pThis)
 {
-    if (!pThis) return;
+    // Retail 0x110a0.
+    if(!pThis) return;
+    bool compact=openmfc::ribbon_side::IsOwnObject(pThis);
+    auto*& popup=compact?openmfc::ribbon_side::State(pThis).pPopupMenu:openmfc::ribbon::Field<CMFCPopupMenu*>(pThis,0x108);
+    if(popup&&::IsWindow(popup->m_hWnd)) {
+        if(openmfc::ribbon::Call<BOOL>(popup,0x3a8)) return;
+        openmfc::ribbon::Field<BOOL>(popup,0x1f0)=FALSE;
+        impl__CloseMenu_CMFCPopupMenu__QEAAXH_Z(popup,FALSE);
+    }
+    popup=nullptr;
+    if(compact) openmfc::ribbon_side::State(pThis).bOnBeforeShowItemMenuIsSent=FALSE;
+    else openmfc::ribbon::Field<BOOL>(pThis,0x170)=FALSE;
 }
-// CMFCRibbonBaseElement::CopyFrom(const CMFCRibbonBaseElement&) -- retail
-// copies m_nID (+0x118), m_dwData (+0x110), scalar members at
-// +0x124/+0x138/+0x15c/+0x160/+0x150/+0x164/+0x16c/+0x174/+0x178, three
-// CStrings (+0xa0/+0xa8/+0xb0), two more CStrings (+0xb8/+0xc0), and parent
-// pointers (+0xe0/+0xf0). This placeholder copies only the modeled command ID;
-// OpenMFC also has m_strText, but its correspondence to these retail strings
-// is not established here.
-// TODO(clean-room): remaining retail state and string mapping are not modeled.
 // Symbol: ?CopyFrom@CMFCRibbonBaseElement@@UEAAXAEBV1@@Z
-extern "C" void MS_ABI impl__CopyFrom_CMFCRibbonBaseElement__UEAAXAEBV1__Z(
-    CMFCRibbonBaseElement* pThis, const CMFCRibbonBaseElement& src)
+extern "C" void MS_ABI impl__CopyFrom_CMFCRibbonBaseElement__UEAAXAEBV1__Z(CMFCRibbonBaseElement* pThis,const CMFCRibbonBaseElement& src)
 {
-    if (!pThis) return;
-    pThis->SetID(src.GetID());
+    // Retail 0x10350. Preserve the compact element adapter until that family
+    // is migrated; embedded ribbon members already use the native representation.
+    if(!pThis) return;
+    if(openmfc::ribbon_side::IsOwnObject(pThis)||openmfc::ribbon_side::IsOwnObject(&src)) { pThis->SetID(src.GetID());return; }
+    using namespace openmfc::ribbon;
+    Field<UINT>(pThis,0x118)=Field<UINT>(&src,0x118);Field<DWORD_PTR>(pThis,0x110)=Field<DWORD_PTR>(&src,0x110);
+    for(size_t offset:{size_t(0x124),size_t(0x138),size_t(0x15c),size_t(0x160),size_t(0x150),size_t(0x164),size_t(0x16c),size_t(0x174),size_t(0x178)}) Field<BOOL>(pThis,offset)=Field<BOOL>(&src,offset);
+    for(size_t offset:{size_t(0xa0),size_t(0xa8),size_t(0xb0),size_t(0xb8),size_t(0xc0)}) Field<CString>(pThis,offset)=Field<CString>(&src,offset);
+    Field<void*>(pThis,0xe0)=Field<void*>(&src,0xe0);Field<void*>(pThis,0xf0)=Field<void*>(&src,0xf0);
 }
 // CMFCRibbonBaseElement::EnableTooltipInfoShortcut(int) -- retail stores the
 // value into the flag at +0x178.  The flag is not modeled.
@@ -228,16 +236,13 @@ extern "C" int MS_ABI impl__GetDropDownImageWidth_CMFCRibbonBaseElement__MEBAHXZ
     if (!pThis) return 0;
     return 0;
 }
-// CMFCRibbonBaseElement::GetDroppedDown() -- retail calls IsDroppedDown at
-// vtable byte offset +0x1d8 and returns this when it is non-zero. The slot is
-// not modeled.
-// TODO(clean-room): transcribed partially -- drop-down state is not modeled.
 // Symbol: ?GetDroppedDown@CMFCRibbonBaseElement@@UEAAPEAV1@XZ
-extern "C" CMFCRibbonBaseElement* MS_ABI impl__GetDroppedDown_CMFCRibbonBaseElement__UEAAPEAV1_XZ(
-    CMFCRibbonBaseElement* pThis)
+extern "C" CMFCRibbonBaseElement* MS_ABI impl__GetDroppedDown_CMFCRibbonBaseElement__UEAAPEAV1_XZ(CMFCRibbonBaseElement* pThis)
 {
-    if (!pThis) return nullptr;
-    return nullptr;
+    // Retail 0x102b0: IsDroppedDown is the retail slot at +0x1d8.
+    if(!pThis) return nullptr;
+    BOOL down=openmfc::ribbon_side::IsOwnObject(pThis)?openmfc::ribbon_side::State(pThis).bIsDroppedDown:openmfc::ribbon::Call<BOOL>(pThis,0x1d8);
+    return down?pThis:nullptr;
 }
 // CMFCRibbonBaseElement::GetElementsByID(unsigned int,
 // CArray<CMFCRibbonBaseElement*, CMFCRibbonBaseElement*>&) -- retail appends
@@ -250,7 +255,7 @@ extern "C" void MS_ABI impl__GetElementsByID_CMFCRibbonBaseElement__UEAAXIAEAV__
     CArray<CMFCRibbonBaseElement*, CMFCRibbonBaseElement*>& arElements)
 {
     if (!pThis) return;
-    if (pThis->GetID() == uiCmd) {
+    if ((openmfc::ribbon_side::IsOwnObject(pThis)?pThis->GetID():openmfc::ribbon::Field<UINT>(pThis,0x118)) == uiCmd) {
         arElements.Add(pThis);
     }
 }
@@ -300,16 +305,17 @@ extern "C" void MS_ABI impl__GetItemIDsList_CMFCRibbonBaseElement__MEBAXAEAV__CL
         lstIDs.AddTail(id);
     }
 }
-// CMFCRibbonBaseElement::SetKeys(const wchar_t*, const wchar_t*) -- retail
-// measures both strings (wcslen) and stores them into the key CStrings at
-// +0xa8/+0xb0.  Neither string member is modeled.
-// TODO(clean-room): transcribed partially -- the key-tip CStrings are not
-// modeled.
 // Symbol: ?SetKeys@CMFCRibbonBaseElement@@UEAAXPEB_W0@Z
-extern "C" void MS_ABI impl__SetKeys_CMFCRibbonBaseElement__UEAAXPEB_W0_Z(
-    CMFCRibbonBaseElement* pThis, const wchar_t* /*lpszKeys*/, const wchar_t* /*lpszKeysExt*/)
+extern "C" void MS_ABI impl__SetKeys_CMFCRibbonBaseElement__UEAAXPEB_W0_Z(CMFCRibbonBaseElement* pThis,const wchar_t* lpszKeys,const wchar_t* lpszKeysExt)
 {
-    if (!pThis) return;
+    // Retail 0xff80. Native embedded members own these two CStrings.
+    if(!pThis) return;
+    if(openmfc::ribbon_side::IsOwnObject(pThis)) {
+        // STUB: the compact element family has no key-string members yet.
+        return;
+    }
+    openmfc::ribbon::Field<CString>(pThis,0xa8)=lpszKeys?lpszKeys:L"";
+    openmfc::ribbon::Field<CString>(pThis,0xb0)=lpszKeysExt?lpszKeysExt:L"";
 }
 // Symbol: ?SetOriginal@CMFCRibbonBaseElement@@UEAAXPEAV1@@Z
 extern "C" void MS_ABI impl__SetOriginal_CMFCRibbonBaseElement__UEAAXPEAV1__Z(
@@ -323,16 +329,13 @@ extern "C" void MS_ABI impl__SetParentCategory_CMFCRibbonBaseElement__UEAAXPEAVC
 {
     if (element) element->CMFCRibbonBaseElement::SetParentCategory(category);
 }
-// CMFCRibbonBaseElement::SetParentMenu(CMFCRibbonPanelMenuBar*) -- retail
-// stores the panel-menu-bar pointer at +0xf8.  The parent-menu member is not
-// modeled.
-// TODO(clean-room): transcribed partially -- the parent panel menu bar is not
-// modeled.
 // Symbol: ?SetParentMenu@CMFCRibbonBaseElement@@UEAAXPEAVCMFCRibbonPanelMenuBar@@@Z
-extern "C" void MS_ABI impl__SetParentMenu_CMFCRibbonBaseElement__UEAAXPEAVCMFCRibbonPanelMenuBar___Z(
-    CMFCRibbonBaseElement* pThis, CMFCRibbonPanelMenuBar* /*pParentMenu*/)
+extern "C" void MS_ABI impl__SetParentMenu_CMFCRibbonBaseElement__UEAAXPEAVCMFCRibbonPanelMenuBar___Z(CMFCRibbonBaseElement* pThis,CMFCRibbonPanelMenuBar* pParentMenu)
 {
-    if (!pThis) return;
+    // Retail 0x10470.
+    if(!pThis) return;
+    if(openmfc::ribbon_side::IsOwnObject(pThis)) openmfc::ribbon_side::State(pThis).pParentMenu=pParentMenu;
+    else openmfc::ribbon::Field<CMFCRibbonPanelMenuBar*>(pThis,0xf8)=pParentMenu;
 }
 // CMFCRibbonBaseElement::SetTextAlwaysOnRight(int) -- retail stores the
 // argument into the +0x124 flag.  The flag is not modeled.
@@ -468,6 +471,11 @@ CMFCRibbonBaseElement::~CMFCRibbonBaseElement() {
 }
 
 void CMFCRibbonBaseElement::SetOriginal(CMFCRibbonBaseElement* original) {
+    if(!openmfc::ribbon_side::IsOwnObject(this)) {
+        // Retail 0x10480.
+        while(original&&openmfc::ribbon::Field<void*>(original,0xe8)) original=openmfc::ribbon::Field<CMFCRibbonBaseElement*>(original,0xe8);
+        openmfc::ribbon::Field<CMFCRibbonBaseElement*>(this,0xe8)=original;return;
+    }
     while (original && original != this) {
         auto* source = original->GetOriginal();
         if (!source) break;
@@ -478,36 +486,24 @@ void CMFCRibbonBaseElement::SetOriginal(CMFCRibbonBaseElement* original) {
 }
 
 CMFCRibbonBaseElement* CMFCRibbonBaseElement::GetOriginal() const {
+    if(!openmfc::ribbon_side::IsOwnObject(this)) return openmfc::ribbon::Field<CMFCRibbonBaseElement*>(this,0xe8);
     const auto it = RibbonOriginals().find(this);
     return it != RibbonOriginals().end() ? it->second : nullptr;
 }
 
 void CMFCRibbonBaseElement::SetParentCategory(CMFCRibbonCategory* category) {
+    if(!openmfc::ribbon_side::IsOwnObject(this)) { openmfc::ribbon::Field<CMFCRibbonCategory*>(this,0xe0)=category;return; }
     m_ribbonCategory = category;
 }
 
 void CMFCRibbonBaseElement::SetParentRibbonBar(CMFCRibbonBar* bar) {
+    if(!openmfc::ribbon_side::IsOwnObject(this)) { openmfc::ribbon::Field<CMFCRibbonBar*>(this,0xd8)=bar;return; }
     m_ribbonBar = bar;
 }
 
 CMFCRibbonCategory* CMFCRibbonBaseElement::GetParentCategory() const {
-    using namespace openmfc::ribbon_state;
-    std::lock_guard<std::mutex> guard(RibbonMutex());
-    if (m_ribbonCategory && RibbonCategoryStates().find(m_ribbonCategory) != RibbonCategoryStates().end())
-        return m_ribbonCategory;
-
-    // Panel membership is kept in the ribbon state. Looking it up also
-    // covers elements reached through Insert and Replace.
-    for (const auto& [category, state] : RibbonCategoryStates()) {
-        for (const auto* panel : state.panels) {
-            const auto found = RibbonPanelStates().find(panel);
-            if (found == RibbonPanelStates().end()) continue;
-            const auto& elements = found->second.elements;
-            if (std::find(elements.begin(), elements.end(), this) != elements.end())
-                return const_cast<CMFCRibbonCategory*>(category);
-        }
-    }
-    return nullptr;
+    if(!openmfc::ribbon_side::IsOwnObject(this)) return openmfc::ribbon::Field<CMFCRibbonCategory*>(this,0xe0);
+    return m_ribbonCategory;
 }
 
 CMFCRibbonBar* CMFCRibbonBaseElement::GetTopLevelRibbonBar() const {

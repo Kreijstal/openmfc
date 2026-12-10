@@ -45,13 +45,10 @@ using namespace openmfc::detail::cbarcore;
 #endif
 
 namespace openmfc { namespace detail { namespace cbarcore {
-using openmfc::ribbon_state::RibbonBarState;
 } } }
 namespace openmfc { namespace detail { namespace cbarcore {
-using openmfc::ribbon_state::RibbonCategoryState;
 } } }
 namespace openmfc { namespace detail { namespace cbarcore {
-using openmfc::ribbon_state::RibbonPanelState;
 } } }
 namespace openmfc { namespace detail { namespace cbarcore {
 using openmfc::docking_state::PaneCoreState;
@@ -61,13 +58,10 @@ namespace openmfc { namespace detail { namespace cbarcore {
 extern decltype(openmfc::ribbon_state::RibbonMutex()) g_ribbonMutex;
 } } }
 namespace openmfc { namespace detail { namespace cbarcore {
-extern decltype(openmfc::ribbon_state::RibbonPanelStates()) g_ribbonPanels;
 } } }
 namespace openmfc { namespace detail { namespace cbarcore {
-extern decltype(openmfc::ribbon_state::RibbonCategoryStates()) g_ribbonCategories;
 } } }
 namespace openmfc { namespace detail { namespace cbarcore {
-extern decltype(openmfc::ribbon_state::RibbonBarStates()) g_ribbonBars;
 } } }
 namespace openmfc { namespace detail { namespace cbarcore {
 constexpr int kApproxRibbonCharPx = 6;

@@ -24,10 +24,10 @@ extern "C" void MS_ABI impl__CopyFrom_CMFCRibbonButton__MEAAXAEBVCMFCRibbonBaseE
 extern "C" int MS_ABI impl__OpenLink_CMFCRibbonLinkCtrl__QEAAHXZ(void* pThis);
 extern "C" int MS_ABI impl__SetACCData_CMFCRibbonButton__UEAAHPEAVCWnd__AEAVCAccessibilityData___Z(
     CMFCRibbonButton* pThis, CWnd* pWnd, CAccessibilityData& data);
-extern "C" void MS_ABI impl__GetCompactSize_CMFCRibbonButton__UEAA_AVCSize__PEAVCDC___Z(
-    void* pResult, const CMFCRibbonButton* pThis, CDC* pDC);
-extern "C" void MS_ABI impl__GetRegularSize_CMFCRibbonButton__UEAA_AVCSize__PEAVCDC___Z(
-    void* pResult, const CMFCRibbonButton* pThis, CDC* pDC);
+extern "C" CSize* MS_ABI impl__GetCompactSize_CMFCRibbonButton__UEAA_AVCSize__PEAVCDC___Z(
+    const CMFCRibbonButton* pThis, CSize* pResult, CDC* pDC);
+extern "C" CSize* MS_ABI impl__GetRegularSize_CMFCRibbonButton__UEAA_AVCSize__PEAVCDC___Z(
+    const CMFCRibbonButton* pThis, CSize* pResult, CDC* pDC);
 extern "C" void MS_ABI impl__SetString___CSimpleStringT__W_00_ATL__QEAAXPEB_W_Z(
     void* pThis, const wchar_t* text);
 
@@ -125,7 +125,7 @@ extern "C" void* MS_ABI impl__CreateObject_CMFCRibbonLinkCtrl__SAPEAVCObject__XZ
 extern "C" void* MS_ABI impl__GetCompactSize_CMFCRibbonLinkCtrl__UEAA_AVCSize__PEAVCDC___Z(
     void* pThis, void* pResult, CDC* pDC) {
     impl__GetCompactSize_CMFCRibbonButton__UEAA_AVCSize__PEAVCDC___Z(
-        pResult, static_cast<const CMFCRibbonButton*>(pThis), pDC);
+        static_cast<const CMFCRibbonButton*>(pThis), static_cast<CSize*>(pResult), pDC);
     return pResult;
 }
 
@@ -136,7 +136,7 @@ extern "C" void* MS_ABI impl__GetCompactSize_CMFCRibbonLinkCtrl__UEAA_AVCSize__P
 extern "C" void* MS_ABI impl__GetRegularSize_CMFCRibbonLinkCtrl__UEAA_AVCSize__PEAVCDC___Z(
     void* pThis, void* pResult, CDC* pDC) {
     impl__GetRegularSize_CMFCRibbonButton__UEAA_AVCSize__PEAVCDC___Z(
-        pResult, static_cast<const CMFCRibbonButton*>(pThis), pDC);
+        static_cast<const CMFCRibbonButton*>(pThis), static_cast<CSize*>(pResult), pDC);
     return pResult;
 }
 

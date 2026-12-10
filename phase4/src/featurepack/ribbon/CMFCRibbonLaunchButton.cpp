@@ -43,8 +43,8 @@ extern "C" void MS_ABI impl__GetKeyTipRect_CMFCRibbonButton__MEAA_AVCRect__PEAVC
     CMFCRibbonButton* pThis, void* pResult, CDC* pDC, int bIsMenu);
 extern "C" void MS_ABI impl__OnClick_CMFCRibbonButton__UEAAXVCPoint___Z(
     CMFCRibbonButton* pThis, long long point);
-extern "C" void MS_ABI impl__GetRegularSize_CMFCRibbonButton__UEAA_AVCSize__PEAVCDC___Z(
-    void* pResult, const CMFCRibbonButton* pThis, CDC* pDC);
+extern "C" CSize* MS_ABI impl__GetRegularSize_CMFCRibbonButton__UEAA_AVCSize__PEAVCDC___Z(
+    const CMFCRibbonButton* pThis, CSize* pResult, CDC* pDC);
 extern "C" void MS_ABI impl__OnDraw_CMFCRibbonButton__UEAAXPEAVCDC___Z(
     CMFCRibbonButton* pThis, CDC* pDC);
 extern "C" int MS_ABI impl__SetACCData_CMFCRibbonButton__UEAAHPEAVCWnd__AEAVCAccessibilityData___Z(
@@ -125,7 +125,7 @@ extern "C" void* MS_ABI impl__GetRegularSize_CMFCRibbonLaunchButton__UEAA_AVCSiz
         std::memset(pResult, 0, sizeof(std::int32_t) * 2);
     } else {
         impl__GetRegularSize_CMFCRibbonButton__UEAA_AVCSize__PEAVCDC___Z(
-            pResult, reinterpret_cast<const CMFCRibbonButton*>(pThis), pDC);
+            reinterpret_cast<const CMFCRibbonButton*>(pThis), static_cast<CSize*>(pResult), pDC);
     }
     return pResult;
 }

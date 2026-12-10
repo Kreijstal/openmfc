@@ -74,7 +74,6 @@ class CMFCRibbonCommandsListBox_MfcFeature23Impl;
 #endif
 
 namespace openmfc { namespace detail { namespace mfcfeature23impl {
-using openmfc::ribbon_state::RibbonPanelStates;
 } } }
 namespace openmfc { namespace detail { namespace mfcfeature23impl {
 using openmfc::ribbon_state::RibbonMutex;
