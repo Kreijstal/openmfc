@@ -21,6 +21,7 @@
 #include "openmfc/afxdb.h"
 #include "openmfc/afxinet.h"
 #include <new>
+#include <cerrno>
 #ifdef __GNUC__
   #define MS_ABI __attribute__((ms_abi))
 #else
@@ -59,6 +60,10 @@ extern "C" CWnd* MS_ABI impl__FromHandlePermanent_CWnd__SAPEAV1_PEAUHWND_____Z(H
 extern "C" int MS_ABI impl__SubclassWindow_CWnd__QEAAHPEAUHWND_____Z(CWnd*,HWND);
 extern "C" INT_PTR CALLBACK impl__AfxDlgProc__YA_JPEAUHWND____I_K_J_Z(HWND,UINT,WPARAM,LPARAM);
 extern "C" void MS_ABI impl__ApplyOFNToShellDialog_CFileDialog__QEAAXXZ(CFileDialog*);
+extern "C" const AFX_MSGMAP* MS_ABI impl__GetMessageMap_CCommonDialog__MEBAPEBUAFX_MSGMAP__XZ(const void*);
+extern "C" void MS_ABI impl__OnOK_CCommonDialog__MEAAXXZ(void*);
+extern "C" void MS_ABI impl__OnCancel_CCommonDialog__MEAAXXZ(void*);
+extern "C" int MS_ABI impl__OnNotify_CWnd__MEAAH_K_JPEA_J_Z(CWnd*,WPARAM,LPARAM,LRESULT*);
 namespace { UINT_PTR CALLBACK FileDialogHook(HWND,UINT,WPARAM,LPARAM); }
 namespace {
 using openmfc::detail::WindowSlot;
@@ -246,21 +251,45 @@ CString CFileDialog::GetFolderPath() const {
 }
 // Symbol: ?GetNextPathName@CFileDialog@@QEBA?AV?$CStringT@_WV?$StrTraitMFC_DLL@_WV?$ChTraitsCRT@_W@ATL@@@@@ATL@@AEAPEAU__POSITION@@@Z
 CString CFileDialog::GetNextPathName(void*& pos) const {
-    const CFileDialogControlState* state = GetFileDialogState(this, false);
-    if (!state) {
-        pos = nullptr;
-        return CString();
+    // Retail RVA 0x20cd90..0x20d135: POSITION is a pointer into lpstrFile.
+    const bool explorer = (m_pOFN->Flags & OFN_EXPLORER) != 0;
+    const wchar_t separator = explorer ? L'\0' : L' ';
+    const wchar_t* begin = m_pOFN->lpstrFile;
+    const wchar_t* cursor = static_cast<const wchar_t*>(pos);
+    if (cursor == begin) {
+        if (!(m_pOFN->Flags & OFN_ALLOWMULTISELECT)) {
+            pos = nullptr; return CString(begin);
+        }
+        while (*cursor && *cursor != separator) ++cursor;
+        ++cursor;
+        if (!*cursor) { pos = nullptr; return CString(begin); }
     }
-
-    size_t index = (pos == nullptr) ? 0 : (reinterpret_cast<uintptr_t>(pos) - 1);
-    if (index >= state->selectedPaths.size()) {
-        pos = nullptr;
-        return CString();
+    CString directory(begin);
+    if (!explorer) {
+        const wchar_t* end = begin;
+        while (*end != separator) ++end;
+        directory = directory.Left(static_cast<int>(end-begin));
     }
+    const wchar_t* nameBegin = cursor;
+    CString name(nameBegin);
+    while (*cursor && *cursor != separator) ++cursor;
+    if (!explorer && *cursor) name = name.Left(static_cast<int>(cursor-nameBegin));
+    ++cursor;
+    pos = *cursor ? const_cast<wchar_t*>(cursor) : nullptr;
 
-    CString result = state->selectedPaths[index];
-    pos = (index + 1 < state->selectedPaths.size()) ? reinterpret_cast<void*>(index + 2) : nullptr;
-    return result;
+    wchar_t drive[3], folder[256], filename[256], extension[256], path[260];
+    auto checkCRT = [](errno_t error) {
+        if (!error || error == 80) return;
+        if (error == ENOMEM) impl__AfxThrowMemoryException__YAXXZ();
+        impl__AfxThrowInvalidArgException__YAXXZ();
+    };
+    checkCRT(_wsplitpath_s(name,drive,3,folder,256,filename,256,extension,256));
+    if (!*drive && !*folder) {
+        if (!(directory.GetLength() == 3 && directory[1] == L':' && directory[2] == L'\\')) directory += L"\\";
+        checkCRT(_wsplitpath_s(directory,drive,3,folder,256,nullptr,0,nullptr,0));
+        checkCRT(_wmakepath_s(path,260,drive,folder,filename,extension));
+    } else checkCRT(wcscpy_s(path,260,name));
+    return CString(path);
 }
 // Symbol: ?GetInterfaceMap@CFileDialog@@MEBAPEBUAFX_INTERFACEMAP@@XZ
 extern "C" const AFX_INTERFACEMAP* MS_ABI impl__GetInterfaceMap_CFileDialog__MEBAPEBUAFX_INTERFACEMAP__XZ(
@@ -747,14 +776,24 @@ extern "C" void MS_ABI impl__OnLBSelChangedNotify_CFileDialog__MEAAXIII_Z(
 }
 // Symbol: ?OnNotify@CFileDialog@@MEAAH_K_JPEA_J@Z
 extern "C" int MS_ABI impl__OnNotify_CFileDialog__MEAAH_K_JPEA_J_Z(
-    CFileDialog* pThis, uintptr_t p0, intptr_t p1, intptr_t* p2) {
-    (void)pThis;
-    (void)p0;
-    (void)p1;
-    if (p2 != nullptr) {
-        *p2 = 0;
+    CFileDialog* pThis, uintptr_t wParam, intptr_t lParam, intptr_t* result) {
+    // Retail RVA 0x20e370: let CWnd handle notifications before CDN dispatch.
+    if (impl__OnNotify_CWnd__MEAAH_K_JPEA_J_Z(pThis,wParam,lParam,result)) return TRUE;
+    const auto* notification = reinterpret_cast<const OFNOTIFYW*>(lParam);
+    switch (notification->hdr.code) {
+    case CDN_INITDONE: WindowSlot<void (MS_ABI*)(CFileDialog*)>(pThis,105)(pThis); break;
+    case CDN_SELCHANGE: WindowSlot<void (MS_ABI*)(CFileDialog*)>(pThis,106)(pThis); break;
+    case CDN_FOLDERCHANGE: WindowSlot<void (MS_ABI*)(CFileDialog*)>(pThis,107)(pThis); break;
+    case CDN_SHAREVIOLATION:
+        *result = WindowSlot<UINT (MS_ABI*)(CFileDialog*,const wchar_t*)>(pThis,102)(pThis,notification->pszFile); break;
+    case CDN_HELP:
+        if (!::SendMessageW(pThis->m_hWnd,WM_COMMAND,0xe146,0)) ::SendMessageW(pThis->m_hWnd,0x365,0,0);
+        break;
+    case CDN_FILEOK: *result = WindowSlot<BOOL (MS_ABI*)(CFileDialog*)>(pThis,103)(pThis); break;
+    case CDN_TYPECHANGE: WindowSlot<void (MS_ABI*)(CFileDialog*)>(pThis,108)(pThis); break;
+    default: return FALSE;
     }
-    return FALSE;
+    return TRUE;
 }
 // Symbol: ?OnShareViolation@CFileDialog@@MEAAIPEB_W@Z
 // Retail RVA 0x71e0 (mfc140u): `xor eax,eax; ret` == OFN_SHAREWARN (0), i.e. let
@@ -949,7 +988,7 @@ extern "C" void MS_ABI impl__UpdateOFNFromShellDialog_CFileDialog__UEAAXXZ(CFile
                             if (SUCCEEDED(WindowSlot<HRESULT (MS_ABI*)(void*,DWORD,wchar_t**)>(selected,5)(selected,0x80058000,&name))) {
                                 CString folder(name); PathRemoveFileSpecW(folder.GetBuffer()); folder.ReleaseBuffer();
                                 size_t start = folder.GetLength(); if (name[start] == L'\\') ++start;
-                                size_t remaining = ofn->nMaxFile - (cursor-ofn->lpstrFile);
+                                size_t remaining = ofn->nMaxFile - (cursor-ofn->lpstrFile) - 1;
                                 wcsncpy_s(cursor,remaining,name+start,_TRUNCATE);
                                 cursor += wcslen(name+start)+1; CoTaskMemFree(name);
                             }
@@ -1265,6 +1304,10 @@ template<size_t Offset> ULONG MS_ABI FileDialogSinkRelease(void* part) {
 template<size_t Offset> HRESULT MS_ABI FileDialogSinkQuery(void* part, const GUID& iid, void** out) {
     auto* outer = FileDialogOuter<Offset>(part);
     FileDialogModuleScope scope(outer);
+    // Retail control-event QI RVA 0x20be9b/0x20beec; event QI has no such check.
+    if constexpr (Offset == 0x588) {
+        if (!out) impl__AfxThrowInvalidArgException__YAXXZ();
+    }
     return static_cast<HRESULT>(impl__ExternalQueryInterface_CCmdTarget__QEAAKPEBXPEAPEAX_Z(outer, &iid, out));
 }
 const void* fileDialogEventsVtable[] = {
@@ -1368,13 +1411,16 @@ UINT_PTR CALLBACK FileDialogHook(HWND window, UINT message, WPARAM wParam, LPARA
 
 namespace {
 void InstallFileDialogCallbacks(CFileDialog* dialog) {
-    // Native CDialog supplies retail slots 0..100. The compiler vtable dump
-    // verifies that prefix; retail CFileDialog appends slots 101..112
-    // (mfc140u vftable RVA 0x325fa8, afxdlgs.h).
+    // Preserve the native prefix, replacing the common-dialog overrides and
+    // appending callback slots 101..112 (retail vftable RVA 0x325fa8).
     struct CallbackTable {
         void* entries[114]; // RTTI locator, then 113 function pointers.
         explicit CallbackTable(void** native) {
             memcpy(entries,native-1,102*sizeof(void*));
+            entries[13] = reinterpret_cast<void*>(&impl__GetMessageMap_CCommonDialog__MEBAPEBUAFX_MSGMAP__XZ);
+            entries[65] = reinterpret_cast<void*>(&impl__OnNotify_CFileDialog__MEAAH_K_JPEA_J_Z);
+            entries[99] = reinterpret_cast<void*>(&impl__OnOK_CCommonDialog__MEAAXXZ);
+            entries[100] = reinterpret_cast<void*>(&impl__OnCancel_CCommonDialog__MEAAXXZ);
             entries[102] = reinterpret_cast<void*>(&impl__UpdateOFNFromShellDialog_CFileDialog__UEAAXXZ);
             entries[103] = reinterpret_cast<void*>(&impl__OnShareViolation_CFileDialog__MEAAIPEB_W_Z);
             entries[104] = reinterpret_cast<void*>(&impl__OnFileNameOK_CFileDialog__MEAAHXZ);
