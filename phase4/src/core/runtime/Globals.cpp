@@ -195,13 +195,13 @@ extern "C" unsigned int impl__AFX_WM_WINDOW_HELP__3IA =
 // Array allocation/deletion exports live in NativeMemoryOperators.cpp.
 // Symbol: ??$HashKey@PEB_W@@YAIPEB_W@Z
 extern "C" unsigned int MS_ABI impl____HashKey_PEB_W__YAIPEB_W_Z(const wchar_t* key) {
-    unsigned int nHash = 0;
-    if (key) {
-        while (*key) {
-            nHash = (nHash << 5) + nHash + static_cast<unsigned int>(*key++);
-        }
-    }
-    return nHash;
+    // Retail 0x2731c0. Sample at length/10+1, multiply before XOR.
+    if (!key) { AfxThrowInvalidArgException(); return 0; }
+    const UINT length = static_cast<UINT>(std::wcslen(key));
+    const UINT stride = length / 10 + 1;
+    UINT hash = 0x811c9dc5;
+    for (UINT i = 0; i < length; i += stride) hash = hash * 0x1000193 ^ static_cast<UINT>(key[i]);
+    return hash;
 }
 // Symbol: ??$HashKey@PEBD@@YAIPEBD@Z
 extern "C" unsigned int MS_ABI impl____HashKey_PEBD__YAIPEBD_Z(const char* key) {

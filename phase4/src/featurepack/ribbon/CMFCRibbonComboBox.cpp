@@ -26,7 +26,7 @@ static_assert(offsetof(CMFCRibbonComboBox, m_editWidth) == 0x270);
 static_assert(offsetof(CMFCRibbonComboBox, m_editText) == 0x298);
 static_assert(offsetof(CMFCRibbonComboBox, m_editWindow) == 0x2a0);
 static_assert(offsetof(CMFCRibbonComboBox, m_itemStrings) == 0x2b0);
-static_assert(offsetof(CMFCRibbonComboBox, m_nativeStringCount) == 0x2c8);
+static_assert((offsetof(CMFCRibbonComboBox, m_itemStrings) + 0x18) == 0x2c8);
 static_assert(offsetof(CMFCRibbonComboBox, m_itemData) == 0x2e8);
 static_assert(offsetof(CMFCRibbonComboBox, m_selectedIndex) == 0x320);
 static_assert(offsetof(CMFCRibbonComboBox, m_dropDownHeight) == 0x324);
@@ -157,7 +157,7 @@ INT_PTR CMFCRibbonComboBox::AddItem(const wchar_t* text, DWORD_PTR data) {
         if (list.tail) list.tail->next = item.get();
         else list.head = item.get();
         list.tail = item.release();
-        m_nativeStringCount = ++list.count;
+        ++list.count;
     }
     return GetCount() - 1;
 }
@@ -235,7 +235,7 @@ BOOL CMFCRibbonComboBox::DeleteItem(int index) {
     else list.head = item->next;
     if (item->next) item->next->prev = item->prev;
     else list.tail = item->prev;
-    m_nativeStringCount = --list.count;
+    --list.count;
     ReleaseItemValue(item->value);
     delete item;
     if (index == m_selectedIndex) SelectItem((std::min)(index, static_cast<int>(list.count) - 1));
@@ -248,7 +248,6 @@ void CMFCRibbonComboBox::RemoveAllItems() {
     m_itemStrings.RemoveAll();
     ClearItemValues();
     ClearItemData(*this);
-    m_nativeStringCount = 0;
     m_selectedIndex = -1;
     SetEditText(nullptr);
 }

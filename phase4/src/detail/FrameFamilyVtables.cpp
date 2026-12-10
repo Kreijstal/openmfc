@@ -10,7 +10,7 @@
 extern "C" void impl__FromHandle_CWnd__SAPEAV1_PEAUHWND_____Z();
 extern "C" void impl__IsKindOf_CObject__QEBAHPEBUCRuntimeClass___Z();
 extern "C" void impl__GetThisClass_CDockablePane__SAPEAUCRuntimeClass__XZ();
-extern "C" void impl__OnShowCustomizePane_CFrameImpl__IEAAHPEAVCMFCPopupMenu__I_Z();
+extern "C" void impl__AddDefaultButtonsToCustomizePane_CFrameImpl__IEAAXPEAVCMFCPopupMenu__I_Z();
 extern "C" void impl__GetMenuImageSize_CMFCToolBar__SA_AVCSize__XZ();
 extern "C" void impl__GetTopLevelFrame_CWnd__QEBAPEAVCFrameWnd__XZ();
 extern "C" void impl__GetAvailableExpandSize_CPane__UEBAHXZ();
@@ -164,9 +164,9 @@ static int MS_ABI in_27f30(void* p) { void* bar = call<void*>(p, 0x3a0); return 
 // Retail RVA 0x27f60.
 static int MS_ABI in_27f60(void* p) { return field<int>(p, 0x169c) != 0 && field<int>(p, 0x16cc) == 0; }
 // Retail RVA 0x66ea0.
-static int MS_ABI in_66ea0(void* p, void* popup, unsigned int id) { reinterpret_cast<void(*)(void*, void*, unsigned int)>(&impl__OnShowCustomizePane_CFrameImpl__IEAAHPEAVCMFCPopupMenu__I_Z)(static_cast<unsigned char*>(p) + 0x1f0, popup, id); return TRUE; }
+static int MS_ABI in_66ea0(void* p, void* popup, unsigned int id) { reinterpret_cast<void(*)(void*, void*, unsigned int)>(&impl__AddDefaultButtonsToCustomizePane_CFrameImpl__IEAAXPEAVCMFCPopupMenu__I_Z)(static_cast<unsigned char*>(p) + 0x1f0, popup, id); return TRUE; }
 // Retail RVA 0x87b20.
-static int MS_ABI in_87b20(void* p, void* popup, unsigned int id) { reinterpret_cast<void(*)(void*, void*, unsigned int)>(&impl__OnShowCustomizePane_CFrameImpl__IEAAHPEAVCMFCPopupMenu__I_Z)(static_cast<unsigned char*>(p) + 0x590, popup, id); return TRUE; }
+static int MS_ABI in_87b20(void* p, void* popup, unsigned int id) { reinterpret_cast<void(*)(void*, void*, unsigned int)>(&impl__AddDefaultButtonsToCustomizePane_CFrameImpl__IEAAXPEAVCMFCPopupMenu__I_Z)(static_cast<unsigned char*>(p) + 0x590, popup, id); return TRUE; }
 // Retail RVA 0x23a80.
 static SIZE* MS_ABI in_23a80(void* p, SIZE* size) { void* bar = field<void*>(p, 0x1358); if (bar && field<int>(bar, 0x10b8)) *size = field<SIZE>(bar, 0x1160); else reinterpret_cast<void(*)(SIZE*)>(&impl__GetMenuImageSize_CMFCToolBar__SA_AVCSize__XZ)(size); return size; }
 // Retail RVA 0x23ac0.
@@ -303,7 +303,7 @@ extern "C" void impl__get_accValue_CWnd__UEAAJUtagVARIANT__PEAPEA_W_Z();
 extern "C" void impl__put_accName_CWnd__UEAAJUtagVARIANT__PEA_W_Z();
 extern "C" void impl__put_accValue_CWnd__UEAAJUtagVARIANT__PEA_W_Z();
 extern "C" void MS_ABI impl___1CFrameWndEx__MEAA_XZ(void*);
-static void* MS_ABI CFrameWndEx_DeletingDtor(void* p, unsigned int flags) { impl___1CFrameWndEx__MEAA_XZ(p); if (flags & 1) ::operator delete(p); return p; }
+static void* MS_ABI CFrameWndEx_DeletingDtor(void* p, unsigned int flags) { impl___1CFrameWndEx__MEAA_XZ(p); if ((flags & 5) == 1) ::operator delete(p); return p; }
 extern void* const g_retailVft_CFrameWndEx[129] = {
     (void*)&impl__GetRuntimeClass_CFrameWndEx__UEBAPEAUCRuntimeClass__XZ,   // 0 +0x0 0x66f00
     (void*)&CFrameWndEx_DeletingDtor,   // 1 +0x8 CFrameWndEx::~CFrameWndEx() [vector deleting]
@@ -564,7 +564,7 @@ extern "C" void impl__get_accValue_CWnd__UEAAJUtagVARIANT__PEAPEA_W_Z();
 extern "C" void impl__put_accName_CWnd__UEAAJUtagVARIANT__PEA_W_Z();
 extern "C" void impl__put_accValue_CWnd__UEAAJUtagVARIANT__PEA_W_Z();
 extern "C" void MS_ABI impl___1CMDIFrameWndEx__MEAA_XZ(void*);
-static void* MS_ABI CMDIFrameWndEx_DeletingDtor(void* p, unsigned int flags) { impl___1CMDIFrameWndEx__MEAA_XZ(p); if (flags & 1) ::operator delete(p); return p; }
+static void* MS_ABI CMDIFrameWndEx_DeletingDtor(void* p, unsigned int flags) { impl___1CMDIFrameWndEx__MEAA_XZ(p); if ((flags & 5) == 1) ::operator delete(p); return p; }
 extern void* const g_retailVft_CMDIFrameWndEx[142] = {
     (void*)&impl__GetRuntimeClass_CMDIFrameWndEx__UEBAPEAUCRuntimeClass__XZ,   // 0 +0x0 0x87b80
     (void*)&CMDIFrameWndEx_DeletingDtor,   // 1 +0x8 CMDIFrameWndEx::~CMDIFrameWndEx() [vector deleting]
@@ -841,7 +841,7 @@ extern "C" void impl__get_accValue_CWnd__UEAAJUtagVARIANT__PEAPEA_W_Z();
 extern "C" void impl__put_accName_CWnd__UEAAJUtagVARIANT__PEA_W_Z();
 extern "C" void impl__put_accValue_CWnd__UEAAJUtagVARIANT__PEA_W_Z();
 extern "C" void MS_ABI impl___1CMDIChildWndEx__MEAA_XZ(void*);
-static void* MS_ABI CMDIChildWndEx_DeletingDtor(void* p, unsigned int flags) { impl___1CMDIChildWndEx__MEAA_XZ(p); if (flags & 1) ::operator delete(p); return p; }
+static void* MS_ABI CMDIChildWndEx_DeletingDtor(void* p, unsigned int flags) { impl___1CMDIChildWndEx__MEAA_XZ(p); if ((flags & 5) == 1) ::operator delete(p); return p; }
 extern void* const g_retailVft_CMDIChildWndEx[140] = {
     (void*)&impl__GetRuntimeClass_CMDIChildWndEx__UEBAPEAUCRuntimeClass__XZ,   // 0 +0x0 0x83810
     (void*)&CMDIChildWndEx_DeletingDtor,   // 1 +0x8 CMDIChildWndEx::~CMDIChildWndEx() [vector deleting]
@@ -1010,7 +1010,7 @@ extern "C" void impl__SetDockState_CDockingManager__UEAAXXZ();
 extern "C" void impl__ShowDelayShowMiniFrames_CDockingManager__UEAAXH_Z();
 extern "C" void impl__ShowPanes_CDockingManager__UEAAHH_Z();
 extern "C" void MS_ABI impl___1CDockingManager__UEAA_XZ(void*);
-static void* MS_ABI CDockingManager_DeletingDtor(void* p, unsigned int flags) { impl___1CDockingManager__UEAA_XZ(p); if (flags & 1) ::operator delete(p); return p; }
+static void* MS_ABI CDockingManager_DeletingDtor(void* p, unsigned int flags) { impl___1CDockingManager__UEAA_XZ(p); if ((flags & 5) == 1) ::operator delete(p); return p; }
 extern void* const g_retailVft_CDockingManager[26] = {
     (void*)&impl__GetRuntimeClass_CObject__UEBAPEAUCRuntimeClass__XZ,   // 0 +0x0 0x37a0
     (void*)&CDockingManager_DeletingDtor,   // 1 +0x8 CDockingManager::~CDockingManager() [vector deleting]
@@ -1217,7 +1217,7 @@ extern "C" void impl__get_accValue_CBasePane__UEAAJUtagVARIANT__PEAPEA_W_Z();
 extern "C" void impl__put_accName_CWnd__UEAAJUtagVARIANT__PEA_W_Z();
 extern "C" void impl__put_accValue_CWnd__UEAAJUtagVARIANT__PEA_W_Z();
 extern "C" void MS_ABI impl___1CDockablePane__UEAA_XZ(void*);
-static void* MS_ABI CDockablePane_DeletingDtor(void* p, unsigned int flags) { impl___1CDockablePane__UEAA_XZ(p); if (flags & 1) ::operator delete(p); return p; }
+static void* MS_ABI CDockablePane_DeletingDtor(void* p, unsigned int flags) { impl___1CDockablePane__UEAA_XZ(p); if ((flags & 5) == 1) ::operator delete(p); return p; }
 extern void* const g_retailVft_CDockablePane[234] = {
     (void*)&impl__GetRuntimeClass_CDockablePane__UEBAPEAUCRuntimeClass__XZ,   // 0 +0x0 0x12f60
     (void*)&CDockablePane_DeletingDtor,   // 1 +0x8 CDockablePane::~CDockablePane() [vector deleting]
@@ -1524,7 +1524,7 @@ extern "C" void impl__WriteProfileBinary_CWinApp__UEAAHPEB_W0PEAEI_Z();
 extern "C" void impl__WriteProfileInt_CWinApp__UEAAHPEB_W0H_Z();
 extern "C" void impl__WriteProfileStringW_CWinApp__UEAAHPEB_W00_Z();
 extern "C" void MS_ABI impl___1CWinAppEx__UEAA_XZ(void*);
-static void* MS_ABI CWinAppEx_DeletingDtor(void* p, unsigned int flags) { impl___1CWinAppEx__UEAA_XZ(p); if (flags & 1) ::operator delete(p); return p; }
+static void* MS_ABI CWinAppEx_DeletingDtor(void* p, unsigned int flags) { impl___1CWinAppEx__UEAA_XZ(p); if ((flags & 5) == 1) ::operator delete(p); return p; }
 extern void* const g_retailVft_CWinAppEx[85] = {
     (void*)&impl__GetRuntimeClass_CWinAppEx__UEBAPEAUCRuntimeClass__XZ,   // 0 +0x0 0x1c73e0
     (void*)&CWinAppEx_DeletingDtor,   // 1 +0x8 CWinAppEx::~CWinAppEx() [vector deleting]
@@ -1622,7 +1622,7 @@ extern "C" void impl__ShowPopupMenu_CContextMenuManager__UEAAHIHHPEAVCWnd__HH_Z(
 extern "C" void impl__ShowPopupMenu_CContextMenuManager__UEAAPEAVCMFCPopupMenu__PEAUHMENU____HHPEAVCWnd__HHH_Z();
 extern "C" void impl__TrackPopupMenu_CContextMenuManager__UEAAIPEAUHMENU____HHPEAVCWnd__H_Z();
 extern "C" void MS_ABI impl___1CContextMenuManager__UEAA_XZ(void*);
-static void* MS_ABI CContextMenuManager_DeletingDtor(void* p, unsigned int flags) { impl___1CContextMenuManager__UEAA_XZ(p); if (flags & 1) ::operator delete(p); return p; }
+static void* MS_ABI CContextMenuManager_DeletingDtor(void* p, unsigned int flags) { impl___1CContextMenuManager__UEAA_XZ(p); if ((flags & 5) == 1) ::operator delete(p); return p; }
 extern void* const g_retailVft_CContextMenuManager[11] = {
     (void*)&impl__GetRuntimeClass_CObject__UEBAPEAUCRuntimeClass__XZ,   // 0 +0x0 0x37a0
     (void*)&CContextMenuManager_DeletingDtor,   // 1 +0x8 CContextMenuManager::~CContextMenuManager() [vector deleting]
@@ -1640,7 +1640,7 @@ extern void* const g_retailVft_CContextMenuManager[11] = {
 // Retail vftable of CKeyboardManager: mfc140u RVA 0x2ebdd8, 5 slots.
 extern "C" void impl__GetRuntimeClass_CObject__UEBAPEAUCRuntimeClass__XZ();
 extern "C" void MS_ABI impl___1CKeyboardManager__UEAA_XZ(void*);
-static void* MS_ABI CKeyboardManager_DeletingDtor(void* p, unsigned int flags) { impl___1CKeyboardManager__UEAA_XZ(p); if (flags & 1) ::operator delete(p); return p; }
+static void* MS_ABI CKeyboardManager_DeletingDtor(void* p, unsigned int flags) { impl___1CKeyboardManager__UEAA_XZ(p); if ((flags & 5) == 1) ::operator delete(p); return p; }
 extern void* const g_retailVft_CKeyboardManager[5] = {
     (void*)&impl__GetRuntimeClass_CObject__UEBAPEAUCRuntimeClass__XZ,   // 0 +0x0 0x37a0
     (void*)&CKeyboardManager_DeletingDtor,   // 1 +0x8 CKeyboardManager::~CKeyboardManager() [vector deleting]
@@ -1652,7 +1652,7 @@ extern void* const g_retailVft_CKeyboardManager[5] = {
 // Retail vftable of CUserToolsManager: mfc140u RVA 0x31c058, 5 slots.
 extern "C" void impl__GetRuntimeClass_CObject__UEBAPEAUCRuntimeClass__XZ();
 extern "C" void MS_ABI impl___1CUserToolsManager__UEAA_XZ(void*);
-static void* MS_ABI CUserToolsManager_DeletingDtor(void* p, unsigned int flags) { impl___1CUserToolsManager__UEAA_XZ(p); if (flags & 1) ::operator delete(p); return p; }
+static void* MS_ABI CUserToolsManager_DeletingDtor(void* p, unsigned int flags) { impl___1CUserToolsManager__UEAA_XZ(p); if ((flags & 5) == 1) ::operator delete(p); return p; }
 extern void* const g_retailVft_CUserToolsManager[5] = {
     (void*)&impl__GetRuntimeClass_CObject__UEBAPEAUCRuntimeClass__XZ,   // 0 +0x0 0x37a0
     (void*)&CUserToolsManager_DeletingDtor,   // 1 +0x8 CUserToolsManager::~CUserToolsManager() [vector deleting]
@@ -1875,7 +1875,7 @@ extern "C" void impl__get_accValue_CBasePane__UEAAJUtagVARIANT__PEAPEA_W_Z();
 extern "C" void impl__put_accName_CWnd__UEAAJUtagVARIANT__PEA_W_Z();
 extern "C" void impl__put_accValue_CWnd__UEAAJUtagVARIANT__PEA_W_Z();
 extern "C" void MS_ABI impl___1CMFCMenuBar__UEAA_XZ(void*);
-static void* MS_ABI CMFCMenuBar_DeletingDtor(void* p, unsigned int flags) { impl___1CMFCMenuBar__UEAA_XZ(p); if (flags & 1) ::operator delete(p); return p; }
+static void* MS_ABI CMFCMenuBar_DeletingDtor(void* p, unsigned int flags) { impl___1CMFCMenuBar__UEAA_XZ(p); if ((flags & 5) == 1) ::operator delete(p); return p; }
 extern void* const g_retailVft_CMFCMenuBar[274] = {
     (void*)&impl__GetRuntimeClass_CMFCMenuBar__UEBAPEAUCRuntimeClass__XZ,   // 0 +0x0 0x8ad40
     (void*)&CMFCMenuBar_DeletingDtor,   // 1 +0x8 CMFCMenuBar::~CMFCMenuBar() [vector deleting]
@@ -2363,7 +2363,7 @@ extern "C" void impl__get_accValue_CBasePane__UEAAJUtagVARIANT__PEAPEA_W_Z();
 extern "C" void impl__put_accName_CWnd__UEAAJUtagVARIANT__PEA_W_Z();
 extern "C" void impl__put_accValue_CWnd__UEAAJUtagVARIANT__PEA_W_Z();
 extern "C" void MS_ABI impl___1CMFCPopupMenuBar__UEAA_XZ(void*);
-static void* MS_ABI CMFCPopupMenuBar_DeletingDtor(void* p, unsigned int flags) { impl___1CMFCPopupMenuBar__UEAA_XZ(p); if (flags & 1) ::operator delete(p); return p; }
+static void* MS_ABI CMFCPopupMenuBar_DeletingDtor(void* p, unsigned int flags) { impl___1CMFCPopupMenuBar__UEAA_XZ(p); if ((flags & 5) == 1) ::operator delete(p); return p; }
 extern void* const g_retailVft_CMFCPopupMenuBar[278] = {
     (void*)&impl__GetRuntimeClass_CMFCPopupMenuBar__UEBAPEAUCRuntimeClass__XZ,   // 0 +0x0 0x24500
     (void*)&CMFCPopupMenuBar_DeletingDtor,   // 1 +0x8 CMFCPopupMenuBar::~CMFCPopupMenuBar() [vector deleting]
@@ -2768,7 +2768,7 @@ extern "C" void impl__get_accValue_CWnd__UEAAJUtagVARIANT__PEAPEA_W_Z();
 extern "C" void impl__put_accName_CWnd__UEAAJUtagVARIANT__PEA_W_Z();
 extern "C" void impl__put_accValue_CWnd__UEAAJUtagVARIANT__PEA_W_Z();
 extern "C" void MS_ABI impl___1CMFCPopupMenu__UEAA_XZ(void*);
-static void* MS_ABI CMFCPopupMenu_DeletingDtor(void* p, unsigned int flags) { impl___1CMFCPopupMenu__UEAA_XZ(p); if (flags & 1) ::operator delete(p); return p; }
+static void* MS_ABI CMFCPopupMenu_DeletingDtor(void* p, unsigned int flags) { impl___1CMFCPopupMenu__UEAA_XZ(p); if ((flags & 5) == 1) ::operator delete(p); return p; }
 extern void* const g_retailVft_CMFCPopupMenu[135] = {
     (void*)&impl__GetRuntimeClass_CMFCPopupMenu__UEBAPEAUCRuntimeClass__XZ,   // 0 +0x0 0x2e680
     (void*)&CMFCPopupMenu_DeletingDtor,   // 1 +0x8 CMFCPopupMenu::~CMFCPopupMenu() [vector deleting]
@@ -2925,7 +2925,7 @@ extern "C" void impl__ResetImageToDefault_CMFCToolBarButton__UEAAXXZ();
 extern "C" void impl__SetACCData_CMFCToolBarButton__UEAAHPEAVCWnd__AEAVCAccessibilityData___Z();
 extern "C" void impl__SetImage_CMFCToolBarButton__UEAAXH_Z();
 extern "C" void MS_ABI impl___1CMFCToolBarMenuButtonsButton__UEAA_XZ(void*);
-static void* MS_ABI CMFCToolBarMenuButtonsButton_DeletingDtor(void* p, unsigned int flags) { impl___1CMFCToolBarMenuButtonsButton__UEAA_XZ(p); if (flags & 1) ::operator delete(p); return p; }
+static void* MS_ABI CMFCToolBarMenuButtonsButton_DeletingDtor(void* p, unsigned int flags) { impl___1CMFCToolBarMenuButtonsButton__UEAA_XZ(p); if ((flags & 5) == 1) ::operator delete(p); return p; }
 extern void* const g_retailVft_CMFCToolBarMenuButtonsButton[53] = {
     (void*)&impl__GetRuntimeClass_CMFCToolBarMenuButtonsButton__UEBAPEAUCRuntimeClass__XZ,   // 0 +0x0 0x1762f0
     (void*)&CMFCToolBarMenuButtonsButton_DeletingDtor,   // 1 +0x8 CMFCToolBarMenuButtonsButton::~CMFCToolBarMenuButtonsButton() [vector deleting]
@@ -3077,7 +3077,7 @@ extern "C" void impl__get_accValue_CWnd__UEAAJUtagVARIANT__PEAPEA_W_Z();
 extern "C" void impl__put_accName_CWnd__UEAAJUtagVARIANT__PEA_W_Z();
 extern "C" void impl__put_accValue_CWnd__UEAAJUtagVARIANT__PEA_W_Z();
 extern "C" void MS_ABI impl___1CMDIClientAreaWnd__UEAA_XZ(void*);
-static void* MS_ABI CMDIClientAreaWnd_DeletingDtor(void* p, unsigned int flags) { impl___1CMDIClientAreaWnd__UEAA_XZ(p); if (flags & 1) ::operator delete(p); return p; }
+static void* MS_ABI CMDIClientAreaWnd_DeletingDtor(void* p, unsigned int flags) { impl___1CMDIClientAreaWnd__UEAA_XZ(p); if ((flags & 5) == 1) ::operator delete(p); return p; }
 extern void* const g_retailVft_CMDIClientAreaWnd[92] = {
     (void*)&impl__GetRuntimeClass_CMDIClientAreaWnd__UEBAPEAUCRuntimeClass__XZ,   // 0 +0x0 0x7c430
     (void*)&CMDIClientAreaWnd_DeletingDtor,   // 1 +0x8 CMDIClientAreaWnd::~CMDIClientAreaWnd() [vector deleting]
@@ -3259,7 +3259,7 @@ extern "C" void impl__get_accValue_CWnd__UEAAJUtagVARIANT__PEAPEA_W_Z();
 extern "C" void impl__put_accName_CWnd__UEAAJUtagVARIANT__PEA_W_Z();
 extern "C" void impl__put_accValue_CWnd__UEAAJUtagVARIANT__PEA_W_Z();
 extern "C" void MS_ABI impl___1CMDITabProxyWnd__UEAA_XZ(void*);
-static void* MS_ABI CMDITabProxyWnd_DeletingDtor(void* p, unsigned int flags) { impl___1CMDITabProxyWnd__UEAA_XZ(p); if (flags & 1) ::operator delete(p); return p; }
+static void* MS_ABI CMDITabProxyWnd_DeletingDtor(void* p, unsigned int flags) { impl___1CMDITabProxyWnd__UEAA_XZ(p); if ((flags & 5) == 1) ::operator delete(p); return p; }
 extern void* const g_retailVft_CMDITabProxyWnd[91] = {
     (void*)&impl__GetRuntimeClass_CMDITabProxyWnd__UEBAPEAUCRuntimeClass__XZ,   // 0 +0x0 0x86b90
     (void*)&CMDITabProxyWnd_DeletingDtor,   // 1 +0x8 CMDITabProxyWnd::~CMDITabProxyWnd() [vector deleting]
@@ -3362,7 +3362,7 @@ extern "C" void impl__LoadDefaultIcon_CUserTool__MEAAPEAUHICON____XZ();
 extern "C" void impl__Serialize_CUserTool__UEAAXAEAVCArchive___Z();
 extern "C" void impl__SetToolIcon_CUserTool__UEAAPEAUHICON____XZ();
 extern "C" void MS_ABI impl___1CUserTool__UEAA_XZ(void*);
-static void* MS_ABI CUserTool_DeletingDtor(void* p, unsigned int flags) { impl___1CUserTool__UEAA_XZ(p); if (flags & 1) ::operator delete(p); return p; }
+static void* MS_ABI CUserTool_DeletingDtor(void* p, unsigned int flags) { impl___1CUserTool__UEAA_XZ(p); if ((flags & 5) == 1) ::operator delete(p); return p; }
 extern void* const g_retailVft_CUserTool[9] = {
     (void*)&impl__GetRuntimeClass_CUserTool__UEBAPEAUCRuntimeClass__XZ,   // 0 +0x0 0x182b10
     (void*)&CUserTool_DeletingDtor,   // 1 +0x8 CUserTool::~CUserTool() [vector deleting]
@@ -3462,7 +3462,19 @@ extern "C" void impl__get_accValue_CWnd__UEAAJUtagVARIANT__PEAPEA_W_Z();
 extern "C" void impl__put_accName_CWnd__UEAAJUtagVARIANT__PEA_W_Z();
 extern "C" void impl__put_accValue_CWnd__UEAAJUtagVARIANT__PEA_W_Z();
 extern "C" void MS_ABI impl___1CScrollBar__UEAA_XZ(void*);
-static void* MS_ABI CScrollBar_DeletingDtor(void* p, unsigned int flags) { impl___1CScrollBar__UEAA_XZ(p); if (flags & 1) ::operator delete(p); return p; }
+// Retail vector deletion (0x2b08e9 / 0x2b1619): flag 2 uses the array cookie.
+static void* MS_ABI CScrollBar_DeletingDtor(void* p, unsigned int flags) {
+    if (flags & 2) {
+        auto* cookie = static_cast<unsigned char*>(p) - 8;
+        auto count = *reinterpret_cast<std::size_t*>(cookie);
+        while (count) impl___1CScrollBar__UEAA_XZ(static_cast<unsigned char*>(p) + --count * 0xe8);
+        if (flags & 1) ::operator delete[](cookie);
+        return cookie;
+    }
+    impl___1CScrollBar__UEAA_XZ(p);
+    if ((flags & 5) == 1) ::operator delete(p);
+    return p;
+}
 extern void* const g_retailVft_CScrollBar[92] = {
     (void*)&impl__GetRuntimeClass_CScrollBar__UEBAPEAUCRuntimeClass__XZ,   // 0 +0x0 0x294450
     (void*)&CScrollBar_DeletingDtor,   // 1 +0x8 CScrollBar::~CScrollBar() [vector deleting]
@@ -3646,7 +3658,19 @@ extern "C" void impl__get_accValue_CWnd__UEAAJUtagVARIANT__PEAPEA_W_Z();
 extern "C" void impl__put_accName_CWnd__UEAAJUtagVARIANT__PEA_W_Z();
 extern "C" void impl__put_accValue_CWnd__UEAAJUtagVARIANT__PEA_W_Z();
 extern "C" void MS_ABI impl___1CToolTipCtrl__UEAA_XZ(void*);
-static void* MS_ABI CToolTipCtrl_DeletingDtor(void* p, unsigned int flags) { impl___1CToolTipCtrl__UEAA_XZ(p); if (flags & 1) ::operator delete(p); return p; }
+// Retail vector deletion (0x2b08e9 / 0x2b1619): flag 2 uses the array cookie.
+static void* MS_ABI CToolTipCtrl_DeletingDtor(void* p, unsigned int flags) {
+    if (flags & 2) {
+        auto* cookie = static_cast<unsigned char*>(p) - 8;
+        auto count = *reinterpret_cast<std::size_t*>(cookie);
+        while (count) impl___1CToolTipCtrl__UEAA_XZ(static_cast<unsigned char*>(p) + --count * 0x120);
+        if (flags & 1) ::operator delete[](cookie);
+        return cookie;
+    }
+    impl___1CToolTipCtrl__UEAA_XZ(p);
+    if ((flags & 5) == 1) ::operator delete(p);
+    return p;
+}
 extern void* const g_retailVft_CToolTipCtrl[93] = {
     (void*)&impl__GetRuntimeClass_CToolTipCtrl__UEBAPEAUCRuntimeClass__XZ,   // 0 +0x0 0x180bc0
     (void*)&CToolTipCtrl_DeletingDtor,   // 1 +0x8 CToolTipCtrl::~CToolTipCtrl() [vector deleting]
@@ -3742,3 +3766,9 @@ extern void* const g_retailVft_CToolTipCtrl[93] = {
     (void*)&impl__Create_CToolTipCtrl__UEAAHPEAVCWnd__K_Z,   // 91 +0x2d8 0x274ce0
     (void*)&impl__CreateEx_CToolTipCtrl__UEAAHPEAVCWnd__KK_Z,   // 92 +0x2e0 0x274d90
 };
+
+extern "C" SIZE openmfc_FrameToolbarButtonBaseSize(void* bar) {
+    const bool large = field<int>(bar, 0x10bc) != FALSE;
+    return field<int>(bar, 0x10b8) ? field<SIZE>(bar, large ? 0x1168 : 0x1158) :
+        field<SIZE>(large ? impl__m_sizeCurButton_CMFCToolBar__1VCSize__A : impl__m_sizeButton_CMFCToolBar__1VCSize__A, 0);
+}

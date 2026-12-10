@@ -756,18 +756,22 @@ CMFCVisualManager::CMFCVisualManager() {
     // Retail constructor 0x184030: popup Initialize consumes these metrics.
     *reinterpret_cast<int*>(reinterpret_cast<unsigned char*>(this) + 0xcc) = 6;
     *reinterpret_cast<int*>(reinterpret_cast<unsigned char*>(this) + 0xf4) = 2;
+    g_pVisualManager = static_cast<CMFCVisualManager*>(impl__m_pVisManager_CMFCVisualManager__1PEAV1_EA);
     if (g_pVisualManager == nullptr) {
         g_pVisualManager = this;
         SyncVisualManagerExports();
     }
 }
 CMFCVisualManager::~CMFCVisualManager() {
+    g_pVisualManager = static_cast<CMFCVisualManager*>(impl__m_pVisManager_CMFCVisualManager__1PEAV1_EA);
     if (g_pVisualManager == this) {
         g_pVisualManager = nullptr;
         SyncVisualManagerExports();
     }
 }
 CMFCVisualManager* CMFCVisualManager::GetInstance() {
+    // Retail header-inline GetInstance reads the exported current manager.
+    g_pVisualManager = static_cast<CMFCVisualManager*>(impl__m_pVisManager_CMFCVisualManager__1PEAV1_EA);
     if (!g_pVisualManager) {
         g_pVisualManager = CreateVisualManagerFromRuntimeClass(g_pDefaultVisualManagerClass);
     }
@@ -934,7 +938,7 @@ void CMFCVisualManager::OnDrawOutlookPageButtonBorder(CDC* pDC, CRect& rect, BOO
     FillAndFrame(pDC, rect, bIsPressed ? ButtonFillForState(ButtonsIsPressed) : (bIsHighlighted ? ButtonFillForState(ButtonsIsHighlighted) : g_visualBackgroundColor), g_visualBorderColor);
 }
 void CMFCVisualManager::OnDrawPaneBorder(CDC* pDC, CBasePane*, CRect& rect) { FrameSolid(pDC, rect, g_visualBorderColor); }
-unsigned long CMFCVisualManager::OnDrawPaneCaption(CDC* pDC, CDockablePane*, int active, CRect rect, int) {
+unsigned long CMFCVisualManager::OnDrawPaneCaption(CDC* pDC, CDockablePane*, int active, CRect rect, CRect) {
     COLORREF fill = active ? g_visualAccentColor : ::GetSysColor(COLOR_INACTIVECAPTION);
     FillAndFrame(pDC, rect, fill, g_visualBorderColor);
     return active ? ::GetSysColor(COLOR_CAPTIONTEXT) : ::GetSysColor(COLOR_INACTIVECAPTIONTEXT);
@@ -2080,4 +2084,10 @@ extern "C" unsigned long MS_ABI impl__RibbonCategoryColorToRGB_CMFCVisualManager
     case 7: return 0x00ff00ff; // Violet
     default: return static_cast<unsigned long>(-1);
     }
+}
+
+extern "C" int MS_ABI impl__OnSetWindowRegion_CMFCVisualManager__UEAAHPEAVCWnd__VCSize___Z(CMFCVisualManager*, CWnd*, long long);
+BOOL CMFCVisualManager::OnSetWindowRegion(CWnd* window, CSize size) {
+    long long packed; std::memcpy(&packed, &size, sizeof(packed));
+    return impl__OnSetWindowRegion_CMFCVisualManager__UEAAHPEAVCWnd__VCSize___Z(this, window, packed);
 }

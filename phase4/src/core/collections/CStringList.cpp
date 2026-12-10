@@ -4,6 +4,26 @@
 #define OPENMFC_APPCORE_IMPL
 
 #include "detail/FilecoreSupport.h"
+namespace {
+struct StringListOffsets : CStringList {
+    static constexpr std::size_t Count() { return offsetof(StringListOffsets, m_nCount); }
+    static constexpr std::size_t BlockSize() { return offsetof(StringListOffsets, m_nBlockSize); }
+};
+static_assert(StringListOffsets::Count() == 0x18);
+static_assert(StringListOffsets::BlockSize() == 0x30);
+struct StringListHeader {
+    void* vft;
+    ListNodeSnapshot<CString>* head;
+    ListNodeSnapshot<CString>* tail;
+    INT_PTR count;
+    ListNodeSnapshot<CString>* free;
+    void* blocks;
+    INT_PTR blockSize;
+};
+static_assert(sizeof(StringListHeader) == sizeof(CStringList));
+static_assert(offsetof(StringListHeader, count) == 0x18);
+static_assert(offsetof(StringListHeader, blockSize) == 0x30);
+}
 IMPLEMENT_SERIAL(CStringList,CObject,0)
 
 #define OPENMFC_WRAP_CTOR1(fn_name, class_name, arg_type) extern "C" void* MS_ABI fn_name(class_name* pThis, arg_type arg0) { return pThis ? new (pThis) class_name(arg0) : nullptr; }
@@ -15,15 +35,15 @@ OPENMFC_WRAP_CTOR1(impl___0CStringList__QEAA__J_Z, CStringList, long long)
 OPENMFC_WRAP_DTOR(impl___1CStringList__UEAA_XZ, CStringList)
 #undef OPENMFC_WRAP_DTOR
 // Symbol: ?AddHead@CStringList@@QEAAPEAU__POSITION@@AEBV?$CStringT@_WV?$StrTraitMFC_DLL@_WV?$ChTraitsCRT@_W@ATL@@@@@ATL@@@Z
-extern "C" CStringList::POSITION MS_ABI impl__AddHead_CStringList__QEAAPEAU__POSITION__AEBV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL___Z(CStringList* pThis, const CString& value) { return pThis ? pThis->AddHead(value) : CStringList::POSITION(nullptr); }
+extern "C" void* MS_ABI impl__AddHead_CStringList__QEAAPEAU__POSITION__AEBV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL___Z(CStringList* pThis, const CString& value) { return pThis ? pThis->AddHead(value).pNode : nullptr; }
 // Symbol: ?AddHead@CStringList@@QEAAPEAU__POSITION@@PEB_W@Z
-extern "C" CStringList::POSITION MS_ABI impl__AddHead_CStringList__QEAAPEAU__POSITION__PEB_W_Z(CStringList* pThis, const wchar_t* value) { return pThis ? pThis->AddHead(value) : CStringList::POSITION(nullptr); }
+extern "C" void* MS_ABI impl__AddHead_CStringList__QEAAPEAU__POSITION__PEB_W_Z(CStringList* pThis, const wchar_t* value) { return pThis ? pThis->AddHead(value).pNode : nullptr; }
 // Symbol: ?AddHead@CStringList@@QEAAXPEAV1@@Z
 extern "C" void MS_ABI impl__AddHead_CStringList__QEAAXPEAV1__Z(CStringList* pThis, CStringList* pNewList) { if (pThis) pThis->AddHead(pNewList); }
 // Symbol: ?AddTail@CStringList@@QEAAPEAU__POSITION@@AEBV?$CStringT@_WV?$StrTraitMFC_DLL@_WV?$ChTraitsCRT@_W@ATL@@@@@ATL@@@Z
-extern "C" CStringList::POSITION MS_ABI impl__AddTail_CStringList__QEAAPEAU__POSITION__AEBV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL___Z(CStringList* pThis, const CString& value) { return pThis ? pThis->AddTail(value) : CStringList::POSITION(nullptr); }
+extern "C" void* MS_ABI impl__AddTail_CStringList__QEAAPEAU__POSITION__AEBV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL___Z(CStringList* pThis, const CString& value) { return pThis ? pThis->AddTail(value).pNode : nullptr; }
 // Symbol: ?AddTail@CStringList@@QEAAPEAU__POSITION@@PEB_W@Z
-extern "C" CStringList::POSITION MS_ABI impl__AddTail_CStringList__QEAAPEAU__POSITION__PEB_W_Z(CStringList* pThis, const wchar_t* value) { return pThis ? pThis->AddTail(value) : CStringList::POSITION(nullptr); }
+extern "C" void* MS_ABI impl__AddTail_CStringList__QEAAPEAU__POSITION__PEB_W_Z(CStringList* pThis, const wchar_t* value) { return pThis ? pThis->AddTail(value).pNode : nullptr; }
 // Symbol: ?AddTail@CStringList@@QEAAXPEAV1@@Z
 extern "C" void MS_ABI impl__AddTail_CStringList__QEAAXPEAV1__Z(CStringList* pThis, CStringList* pNewList) { if (pThis) pThis->AddTail(pNewList); }
 #define OPENMFC_WRAP_CREATEOBJECT(fn_name, class_name) extern "C" CObject* MS_ABI fn_name() { return class_name::CreateObject(); }
@@ -31,11 +51,17 @@ extern "C" void MS_ABI impl__AddTail_CStringList__QEAAXPEAV1__Z(CStringList* pTh
 OPENMFC_WRAP_CREATEOBJECT(impl__CreateObject_CStringList__SAPEAVCObject__XZ, CStringList)
 #undef OPENMFC_WRAP_CREATEOBJECT
 // Symbol: ?Find@CStringList@@QEBAPEAU__POSITION@@PEB_WPEAU2@@Z
-extern "C" CStringList::POSITION MS_ABI impl__Find_CStringList__QEBAPEAU__POSITION__PEB_WPEAU2__Z(const CStringList* pThis, const wchar_t* value, CStringList::POSITION* pStartAfter) { return pThis ? pThis->Find(value, pStartAfter ? *pStartAfter : CStringList::POSITION(nullptr)) : CStringList::POSITION(nullptr); }
+extern "C" void* MS_ABI impl__Find_CStringList__QEBAPEAU__POSITION__PEB_WPEAU2__Z(const CStringList* pThis, const wchar_t* value, CStringList::POSITION pStartAfter) { return pThis ? pThis->Find(value, pStartAfter).pNode : nullptr; }
 // Symbol: ?FindIndex@CStringList@@QEBAPEAU__POSITION@@_J@Z
-extern "C" CStringList::POSITION MS_ABI impl__FindIndex_CStringList__QEBAPEAU__POSITION____J_Z(const CStringList* pThis, long long nIndex) { return pThis ? pThis->FindIndex(nIndex) : CStringList::POSITION(nullptr); }
+extern "C" void* MS_ABI impl__FindIndex_CStringList__QEBAPEAU__POSITION____J_Z(const CStringList* pThis, long long nIndex) { return pThis ? pThis->FindIndex(nIndex).pNode : nullptr; }
 // Symbol: ?FreeNode@CStringList@@IEAAXPEAUCNode@1@@Z
-extern "C" void MS_ABI impl__FreeNode_CStringList__IEAAXPEAUCNode_1___Z(CStringList* /*pThis*/, void* pNode) { delete static_cast<ListNodeSnapshot<CString>*>(pNode); }
+extern "C" void MS_ABI impl__FreeNode_CStringList__IEAAXPEAUCNode_1___Z(CStringList* pThis, void* pNode) {
+    auto& header = *reinterpret_cast<StringListHeader*>(pThis);
+    auto* node = static_cast<ListNodeSnapshot<CString>*>(pNode);
+    node->data.~CString();
+    node->pNext = header.free; header.free = node;
+    if (!--header.count) pThis->RemoveAll();
+}
 #define OPENMFC_WRAP_GETRUNTIMECLASS(fn_name, class_name) extern "C" CRuntimeClass* MS_ABI fn_name(const class_name* pThis) { return class_name::GetThisClass(); }
 // Symbol: ?GetRuntimeClass@CStringList@@UEBAPEAUCRuntimeClass@@XZ
 OPENMFC_WRAP_GETRUNTIMECLASS(impl__GetRuntimeClass_CStringList__UEBAPEAUCRuntimeClass__XZ, CStringList)
@@ -45,63 +71,85 @@ OPENMFC_WRAP_GETRUNTIMECLASS(impl__GetRuntimeClass_CStringList__UEBAPEAUCRuntime
 OPENMFC_WRAP_GETTHISCLASS(impl__GetThisClass_CStringList__SAPEAUCRuntimeClass__XZ, CStringList)
 #undef OPENMFC_WRAP_GETTHISCLASS
 // Symbol: ?InsertAfter@CStringList@@QEAAPEAU__POSITION@@PEAU2@AEBV?$CStringT@_WV?$StrTraitMFC_DLL@_WV?$ChTraitsCRT@_W@ATL@@@@@ATL@@@Z
-extern "C" CStringList::POSITION MS_ABI impl__InsertAfter_CStringList__QEAAPEAU__POSITION__PEAU2_AEBV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL___Z(CStringList* pThis, CStringList::POSITION* pPos, const CString& value) { return pThis ? pThis->InsertAfter(pPos ? *pPos : CStringList::POSITION(nullptr), value) : CStringList::POSITION(nullptr); }
+extern "C" void* MS_ABI impl__InsertAfter_CStringList__QEAAPEAU__POSITION__PEAU2_AEBV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL___Z(CStringList* pThis, CStringList::POSITION pPos, const CString& value) { return pThis ? pThis->InsertAfter(pPos, value).pNode : nullptr; }
 // Symbol: ?InsertAfter@CStringList@@QEAAPEAU__POSITION@@PEAU2@PEB_W@Z
-extern "C" CStringList::POSITION MS_ABI impl__InsertAfter_CStringList__QEAAPEAU__POSITION__PEAU2_PEB_W_Z(CStringList* pThis, CStringList::POSITION* pPos, const wchar_t* value) { return pThis ? pThis->InsertAfter(pPos ? *pPos : CStringList::POSITION(nullptr), value) : CStringList::POSITION(nullptr); }
+extern "C" void* MS_ABI impl__InsertAfter_CStringList__QEAAPEAU__POSITION__PEAU2_PEB_W_Z(CStringList* pThis, CStringList::POSITION pPos, const wchar_t* value) { return pThis ? pThis->InsertAfter(pPos, value).pNode : nullptr; }
 // Symbol: ?InsertBefore@CStringList@@QEAAPEAU__POSITION@@PEAU2@AEBV?$CStringT@_WV?$StrTraitMFC_DLL@_WV?$ChTraitsCRT@_W@ATL@@@@@ATL@@@Z
-extern "C" CStringList::POSITION MS_ABI impl__InsertBefore_CStringList__QEAAPEAU__POSITION__PEAU2_AEBV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL___Z(CStringList* pThis, CStringList::POSITION* pPos, const CString& value) { return pThis ? pThis->InsertBefore(pPos ? *pPos : CStringList::POSITION(nullptr), value) : CStringList::POSITION(nullptr); }
+extern "C" void* MS_ABI impl__InsertBefore_CStringList__QEAAPEAU__POSITION__PEAU2_AEBV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL___Z(CStringList* pThis, CStringList::POSITION pPos, const CString& value) { return pThis ? pThis->InsertBefore(pPos, value).pNode : nullptr; }
 // Symbol: ?InsertBefore@CStringList@@QEAAPEAU__POSITION@@PEAU2@PEB_W@Z
-extern "C" CStringList::POSITION MS_ABI impl__InsertBefore_CStringList__QEAAPEAU__POSITION__PEAU2_PEB_W_Z(CStringList* pThis, CStringList::POSITION* pPos, const wchar_t* value) { return pThis ? pThis->InsertBefore(pPos ? *pPos : CStringList::POSITION(nullptr), value) : CStringList::POSITION(nullptr); }
+extern "C" void* MS_ABI impl__InsertBefore_CStringList__QEAAPEAU__POSITION__PEAU2_PEB_W_Z(CStringList* pThis, CStringList::POSITION pPos, const wchar_t* value) { return pThis ? pThis->InsertBefore(pPos, value).pNode : nullptr; }
 // Symbol: ?NewNode@CStringList@@IEAAPEAUCNode@1@PEAU21@0@Z
-extern "C" void* MS_ABI impl__NewNode_CStringList__IEAAPEAUCNode_1__PEAU21_0_Z(CStringList* /*pThis*/, void* pPrev, void* pNext) { auto* node = new ListNodeSnapshot<CString>(); node->pPrev = static_cast<ListNodeSnapshot<CString>*>(pPrev); node->pNext = static_cast<ListNodeSnapshot<CString>*>(pNext); return node; }
+extern "C" void* MS_ABI impl__NewNode_CStringList__IEAAPEAUCNode_1__PEAU21_0_Z(CStringList* pThis, void* pPrev, void* pNext) {
+    auto& header = *reinterpret_cast<StringListHeader*>(pThis);
+    if (!header.free) {
+        auto count = static_cast<std::size_t>(header.blockSize);
+        auto* block = static_cast<unsigned char*>(::operator new(8 + count * sizeof(ListNodeSnapshot<CString>)));
+        *reinterpret_cast<void**>(block) = header.blocks; header.blocks = block;
+        auto* nodes = reinterpret_cast<ListNodeSnapshot<CString>*>(block + 8);
+        while (count) { auto* node = &nodes[--count]; node->pNext = header.free; header.free = node; }
+    }
+    auto* node = header.free; header.free = node->pNext;
+    node->pPrev = static_cast<ListNodeSnapshot<CString>*>(pPrev);
+    node->pNext = static_cast<ListNodeSnapshot<CString>*>(pNext);
+    new (&node->data) CString;
+    ++header.count;
+    return node;
+}
 // Symbol: ?RemoveAll@CStringList@@QEAAXXZ
 extern "C" void MS_ABI impl__RemoveAll_CStringList__QEAAXXZ(CStringList* pThis) { if (pThis) pThis->RemoveAll(); }
 // Symbol: ?RemoveAt@CStringList@@QEAAXPEAU__POSITION@@@Z
-extern "C" void MS_ABI impl__RemoveAt_CStringList__QEAAXPEAU__POSITION___Z(CStringList* pThis, CStringList::POSITION* pPos) { if (pThis && pPos) pThis->RemoveAt(*pPos); }
+extern "C" void MS_ABI impl__RemoveAt_CStringList__QEAAXPEAU__POSITION___Z(CStringList* pThis, CStringList::POSITION pPos) { if (pThis) pThis->RemoveAt(pPos); }
 // Symbol: ?RemoveHead@CStringList@@QEAA?AV?$CStringT@_WV?$StrTraitMFC_DLL@_WV?$ChTraitsCRT@_W@ATL@@@@@ATL@@XZ
 extern "C" void MS_ABI impl__RemoveHead_CStringList__QEAA_AV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL__XZ(CStringList* pThis, void* ret) { new (ret) CString(pThis ? pThis->RemoveHead() : CString()); }
 // Symbol: ?RemoveTail@CStringList@@QEAA?AV?$CStringT@_WV?$StrTraitMFC_DLL@_WV?$ChTraitsCRT@_W@ATL@@@@@ATL@@XZ
 extern "C" void MS_ABI impl__RemoveTail_CStringList__QEAA_AV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL__XZ(CStringList* pThis, void* ret) { new (ret) CString(pThis ? pThis->RemoveTail() : CString()); }
 // Symbol: ?Serialize@CStringList@@UEAAXAEAVCArchive@@@Z
 extern "C" void MS_ABI impl__Serialize_CStringList__UEAAXAEAVCArchive___Z(CStringList* pThis, CArchive& ar) { if (pThis) pThis->CStringList::Serialize(ar); }
-CStringList::CStringList(INT_PTR nBlockSize) {
-    std::lock_guard<std::mutex> lock(g_collectionStateMutex);
-    EnsureCollectionState<CStringList, ListWrapperState<CString, const CString&>>(this, ClampCollectionBlockSize(nBlockSize));
+// Retail 0x2322d0: CStringList shares CList<CString>'s native header/nodes.
+namespace {
+using NativeStrings = CList<CString, const CString&>;
+NativeStrings& Native(CStringList* list) { return *reinterpret_cast<NativeStrings*>(list); }
+const NativeStrings& Native(const CStringList* list) { return *reinterpret_cast<const NativeStrings*>(list); }
 }
-CStringList::~CStringList() {
-    std::lock_guard<std::mutex> lock(g_collectionStateMutex);
-    RemoveCollectionState<CStringList, ListWrapperState<CString, const CString&>>(this);
+CStringList::CStringList(INT_PTR blockSize) : m_pNodeHead(nullptr), m_pNodeTail(nullptr), m_nCount(0),
+    m_pNodeFree(nullptr), m_pBlocks(nullptr), m_nBlockSize(blockSize) {}
+CStringList::~CStringList() { Native(this).RemoveAll(); }
+INT_PTR CStringList::GetCount() const { return m_nCount; }
+BOOL CStringList::IsEmpty() const { return m_nCount == 0; }
+CString& CStringList::GetHead() { return Native(this).GetHead(); }
+CString CStringList::GetHead() const { return Native(this).GetHead(); }
+CString& CStringList::GetTail() { return Native(this).GetTail(); }
+CString CStringList::GetTail() const { return Native(this).GetTail(); }
+CStringList::POSITION CStringList::GetHeadPosition() const { return Native(this).GetHeadPosition(); }
+CStringList::POSITION CStringList::GetTailPosition() const { return Native(this).GetTailPosition(); }
+CString& CStringList::GetNext(POSITION& pos) { return Native(this).GetNext(pos); }
+CString CStringList::GetNext(POSITION& pos) const { return Native(this).GetNext(pos); }
+CString& CStringList::GetPrev(POSITION& pos) { return Native(this).GetPrev(pos); }
+CString CStringList::GetPrev(POSITION& pos) const { return Native(this).GetPrev(pos); }
+CString CStringList::GetAt(POSITION pos) const { return Native(this).GetAt(pos); }
+void CStringList::SetAt(POSITION pos, const CString& value) { Native(this).SetAt(pos, value); }
+void CStringList::RemoveAt(POSITION pos) { Native(this).RemoveAt(pos); if (!m_nCount) Native(this).RemoveAll(); }
+CStringList::POSITION CStringList::FindIndex(INT_PTR index) const { return index < 0 ? POSITION(nullptr) : Native(this).FindIndex(index); }
+CStringList::POSITION CStringList::Find(const CString& value, POSITION after) const { return Native(this).Find(value, after); }
+CStringList::POSITION CStringList::Find(const wchar_t* value, POSITION after) const { return Find(CString(value), after); }
+CStringList::POSITION CStringList::AddHead(const CString& value) { Native(this).AddHead(value); return GetHeadPosition(); }
+CStringList::POSITION CStringList::AddHead(const wchar_t* value) { return AddHead(CString(value)); }
+CStringList::POSITION CStringList::AddTail(const CString& value) { Native(this).AddTail(value); return GetTailPosition(); }
+CStringList::POSITION CStringList::AddTail(const wchar_t* value) { return AddTail(CString(value)); }
+void CStringList::AddHead(CStringList* other) { if (other && other != this) Native(this).AddHead(&Native(other)); }
+void CStringList::AddTail(CStringList* other) { if (other && other != this) Native(this).AddTail(&Native(other)); }
+CString CStringList::RemoveHead() { CString value = Native(this).RemoveHead(); if (!m_nCount) Native(this).RemoveAll(); return value; }
+CString CStringList::RemoveTail() { CString value = Native(this).RemoveTail(); if (!m_nCount) Native(this).RemoveAll(); return value; }
+CStringList::POSITION CStringList::InsertBefore(POSITION pos, const CString& value) {
+    if (pos == POSITION(nullptr)) return AddHead(value);
+    Native(this).InsertBefore(pos, value); Native(this).GetPrev(pos); return pos;
 }
-INT_PTR CStringList::GetCount() const { std::lock_guard<std::mutex> lock(g_collectionStateMutex); const auto* data = FindListStorage<CStringList, CString, const CString&>(this); return data ? data->GetCount() : 0; }
-BOOL CStringList::IsEmpty() const { return GetCount() == 0; }
-CString& CStringList::GetHead() { std::lock_guard<std::mutex> lock(g_collectionStateMutex); return EnsureListStorage<CStringList, CString, const CString&>(this).GetHead(); }
-CString CStringList::GetHead() const { std::lock_guard<std::mutex> lock(g_collectionStateMutex); return EnsureListStorage<CStringList, CString, const CString&>(this).GetHead(); }
-CString& CStringList::GetTail() { std::lock_guard<std::mutex> lock(g_collectionStateMutex); return EnsureListStorage<CStringList, CString, const CString&>(this).GetTail(); }
-CString CStringList::GetTail() const { std::lock_guard<std::mutex> lock(g_collectionStateMutex); return EnsureListStorage<CStringList, CString, const CString&>(this).GetTail(); }
-CStringList::POSITION CStringList::GetHeadPosition() const { std::lock_guard<std::mutex> lock(g_collectionStateMutex); const auto* data = FindListStorage<CStringList, CString, const CString&>(this); return data ? data->GetHeadPosition() : POSITION(nullptr); }
-CStringList::POSITION CStringList::GetTailPosition() const { std::lock_guard<std::mutex> lock(g_collectionStateMutex); const auto* data = FindListStorage<CStringList, CString, const CString&>(this); return data ? data->GetTailPosition() : POSITION(nullptr); }
-CString& CStringList::GetNext(POSITION& rPosition) { std::lock_guard<std::mutex> lock(g_collectionStateMutex); return EnsureListStorage<CStringList, CString, const CString&>(this).GetNext(rPosition); }
-CString CStringList::GetNext(POSITION& rPosition) const { std::lock_guard<std::mutex> lock(g_collectionStateMutex); return EnsureListStorage<CStringList, CString, const CString&>(this).GetNext(rPosition); }
-CString& CStringList::GetPrev(POSITION& rPosition) { std::lock_guard<std::mutex> lock(g_collectionStateMutex); return EnsureListStorage<CStringList, CString, const CString&>(this).GetPrev(rPosition); }
-CString CStringList::GetPrev(POSITION& rPosition) const { std::lock_guard<std::mutex> lock(g_collectionStateMutex); return EnsureListStorage<CStringList, CString, const CString&>(this).GetPrev(rPosition); }
-CString CStringList::GetAt(POSITION position) const { std::lock_guard<std::mutex> lock(g_collectionStateMutex); return EnsureListStorage<CStringList, CString, const CString&>(this).GetAt(position); }
-void CStringList::SetAt(POSITION pos, const CString& newElement) { std::lock_guard<std::mutex> lock(g_collectionStateMutex); EnsureListStorage<CStringList, CString, const CString&>(this).SetAt(pos, newElement); }
-void CStringList::RemoveAt(POSITION position) { std::lock_guard<std::mutex> lock(g_collectionStateMutex); EnsureListStorage<CStringList, CString, const CString&>(this).RemoveAt(position); }
-CStringList::POSITION CStringList::FindIndex(INT_PTR nIndex) const { std::lock_guard<std::mutex> lock(g_collectionStateMutex); const auto* data = FindListStorage<CStringList, CString, const CString&>(this); return data ? data->FindIndex(ClampCollectionSize(nIndex)) : POSITION(nullptr); }
-CStringList::POSITION CStringList::Find(const CString& searchValue, POSITION startAfter) const { std::lock_guard<std::mutex> lock(g_collectionStateMutex); const auto* data = FindListStorage<CStringList, CString, const CString&>(this); return data ? data->Find(searchValue, startAfter) : POSITION(nullptr); }
-CStringList::POSITION CStringList::Find(const wchar_t* searchValue, POSITION startAfter) const { return Find(NormalizeStringKey(searchValue), startAfter); }
-CStringList::POSITION CStringList::AddHead(const CString& newElement) { std::lock_guard<std::mutex> lock(g_collectionStateMutex); auto& data = EnsureListStorage<CStringList, CString, const CString&>(this); data.AddHead(newElement); return data.GetHeadPosition(); }
-CStringList::POSITION CStringList::AddHead(const wchar_t* newElement) { return AddHead(NormalizeStringKey(newElement)); }
-void CStringList::AddHead(CStringList* pNewList) { if (!pNewList || pNewList == this) return; std::lock_guard<std::mutex> lock(g_collectionStateMutex); auto& data = EnsureListStorage<CStringList, CString, const CString&>(this); auto& srcData = EnsureListStorage<CStringList, CString, const CString&>(pNewList); data.AddHead(&srcData); }
-CStringList::POSITION CStringList::AddTail(const CString& newElement) { std::lock_guard<std::mutex> lock(g_collectionStateMutex); auto& data = EnsureListStorage<CStringList, CString, const CString&>(this); data.AddTail(newElement); return data.GetTailPosition(); }
-CStringList::POSITION CStringList::AddTail(const wchar_t* newElement) { return AddTail(NormalizeStringKey(newElement)); }
-void CStringList::AddTail(CStringList* pNewList) { if (!pNewList || pNewList == this) return; std::lock_guard<std::mutex> lock(g_collectionStateMutex); auto& data = EnsureListStorage<CStringList, CString, const CString&>(this); auto& srcData = EnsureListStorage<CStringList, CString, const CString&>(pNewList); data.AddTail(&srcData); }
-CString CStringList::RemoveHead() { std::lock_guard<std::mutex> lock(g_collectionStateMutex); return EnsureListStorage<CStringList, CString, const CString&>(this).RemoveHead(); }
-CString CStringList::RemoveTail() { std::lock_guard<std::mutex> lock(g_collectionStateMutex); return EnsureListStorage<CStringList, CString, const CString&>(this).RemoveTail(); }
-CStringList::POSITION CStringList::InsertBefore(POSITION position, const CString& newElement) { std::lock_guard<std::mutex> lock(g_collectionStateMutex); auto& data = EnsureListStorage<CStringList, CString, const CString&>(this); POSITION oldPos = position; data.InsertBefore(position, newElement); if (oldPos == POSITION(nullptr)) return data.GetTailPosition(); POSITION pos = data.GetHeadPosition(); POSITION prev(nullptr); while (pos != POSITION(nullptr) && pos != oldPos) { prev = pos; data.GetNext(pos); } return prev; }
-CStringList::POSITION CStringList::InsertBefore(POSITION position, const wchar_t* newElement) { return InsertBefore(position, NormalizeStringKey(newElement)); }
-CStringList::POSITION CStringList::InsertAfter(POSITION position, const CString& newElement) { std::lock_guard<std::mutex> lock(g_collectionStateMutex); auto& data = EnsureListStorage<CStringList, CString, const CString&>(this); POSITION oldPos = position; data.InsertAfter(position, newElement); if (oldPos == POSITION(nullptr)) return data.GetHeadPosition(); POSITION result = oldPos; data.GetNext(result); return result; }
-CStringList::POSITION CStringList::InsertAfter(POSITION position, const wchar_t* newElement) { return InsertAfter(position, NormalizeStringKey(newElement)); }
-void CStringList::RemoveAll() { std::lock_guard<std::mutex> lock(g_collectionStateMutex); EnsureListStorage<CStringList, CString, const CString&>(this).RemoveAll(); }
-void CStringList::Serialize(CArchive& ar) { std::lock_guard<std::mutex> lock(g_collectionStateMutex); auto& data = EnsureListStorage<CStringList, CString, const CString&>(this); if (ar.IsStoring()) ar << data; else ar >> data; }
-extern "C" CStringList::POSITION MS_ABI impl__FindIndex_CStringList__QEBAPEAU__POSITION___J_Z(const CStringList* pThis, long long nIndex) { return impl__FindIndex_CStringList__QEBAPEAU__POSITION____J_Z(pThis, nIndex); }
+CStringList::POSITION CStringList::InsertBefore(POSITION pos, const wchar_t* value) { return InsertBefore(pos, CString(value)); }
+CStringList::POSITION CStringList::InsertAfter(POSITION pos, const CString& value) {
+    if (pos == POSITION(nullptr)) return AddTail(value);
+    Native(this).InsertAfter(pos, value); Native(this).GetNext(pos); return pos;
+}
+CStringList::POSITION CStringList::InsertAfter(POSITION pos, const wchar_t* value) { return InsertAfter(pos, CString(value)); }
+void CStringList::RemoveAll() { Native(this).RemoveAll(); }
+void CStringList::Serialize(CArchive& ar) { Native(this).NativeStrings::Serialize(ar); }
+extern "C" void* MS_ABI impl__FindIndex_CStringList__QEBAPEAU__POSITION___J_Z(const CStringList* pThis, long long nIndex) { return impl__FindIndex_CStringList__QEBAPEAU__POSITION____J_Z(pThis, nIndex); }

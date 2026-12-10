@@ -1,3 +1,4 @@
+#include "detail/FrameRecalcLayout.h"
 #include "detail/FrameVirtualCall.h"
 #include "detail/FrameFamilyVtables.h"
 // CFrameWndEx — OpenMFC implementation.
@@ -1335,53 +1336,11 @@ extern "C" int MS_ABI impl__PreTranslateMessage_CFrameWndEx__UEAAHPEAUtagMSG___Z
     return impl__PreTranslateMessage_CFrameWnd__UEAAHPEAUtagMSG___Z(pThis, pMsg);
 }
 
-// CFrameWndEx::RecalcLayout(BOOL) -- retail (RVA 0x68180):
-//     if (this->[+0x1a0] != 0) return;                 // re-entrancy guard
-//     int nWas = this->[+0x220];   // read as 0x30(this+0x1f0): +0x220 on the
-//                                  // frame IS m_Impl+0x30, same 4 bytes
-//     this->[+0x1a0] = 1;  this->[+0x220] = 0;
-//     COleClientItem* pItem = GetInPlaceActiveItem();  // own vtable +0x3a8
-//     if (pItem && pItem->[+0xa8] && pItem->[+0x90] == 4) {
-//         this->[+0x220] = 1;
-//         this->[+0x224] = (GetStyle() & WS_CAPTION /*0xc00000*/) != 0;
-//     }
-//     if (this->[+0x1e4] == 0) {                       // not minimized
-//         if (m_dockManager.[+0x208] == 0 && this->[+0x120] == 0) {
-//             m_dockManager.RecalcLayout(bNotify);     // CDM vtable +0x78
-//         } else if (m_pViewActive /*this+0x170*/ is a CPreviewViewEx) {
-//             m_dockManager.RecalcLayout(bNotify);
-//             m_pViewActive->SetWindowPos(NULL, this->[+0x548], this->[+0x54c],
-//                                         w, h, SWP_NOZORDER|SWP_NOACTIVATE);
-//             goto done;                               // no AdjustClientArea
-//         } else if (bNotify && this->[+0x120] != 0) {
-//             ActiveItemRecalcLayout();                // 0x180068370
-//             goto done;
-//         } else {
-//             this->[+0x1a0] = 0;
-//             CFrameWnd::RecalcLayout(bNotify);        // 0x1802a0200
-//         }
-//         AdjustClientArea();                          // own vtable +0x3a0
-//     }
-// done:
-//     this->[+0x1a0] = 0;
-//     if (nWas != this->[+0x220]) { ModifyStyle adds or removes WS_CAPTION;
-//         m_Impl.OnChangeVisualManager(); SetWindowPos(...SWP_FRAMECHANGED...); }
-// Almost every discriminator here (the guard at +0x1a0, the in-place item at
-// +0x120, the dock-site count at CDockingManager+0x208, the preview view, the
-// in-place-caption bookkeeping at +0x220/+0x224) is an unmodelled member.
-// DEVIATION, deliberately: OpenMFC calls BOTH CDockingManager::RecalcLayout and
-// CFrameWnd::RecalcLayout, where retail picks exactly one branch.  Retail can
-// take the docking-manager-only branch because its CDockingManager lays the
-// whole frame out; OpenMFC's does not -- its control bars and status bar are
-// positioned by CFrameWnd::RecalcLayout -- so dropping the base call would
-// leave a CFrameWndEx frame with no layout at all.
+// Retail 0x68180: native members and retail virtual dispatch.
 // Symbol: ?RecalcLayout@CFrameWndEx@@UEAAXH@Z
 extern "C" void MS_ABI impl__RecalcLayout_CFrameWndEx__UEAAXH_Z(CFrameWndEx* pThis, int bNotify) {
-    if (!pThis) return;
-    CDockingManager* pDock = pThis->GetDockingManager();
-    if (pDock) openmfc::detail::FrameDockingRecalc(pDock);
-    impl__RecalcLayout_CFrameWnd__UEAAXH_Z(pThis, bNotify);
-    impl__AdjustClientArea_CFrameWndEx__MEAAXXZ(pThis);
+    openmfc::detail::RecalcNativeFrame<0x3a8, 0x3a0>(pThis, bNotify,
+        &impl__ActiveItemRecalcLayout_CFrameWndEx__QEAAXXZ);
 }
 
 // CFrameWndEx::RemovePaneFromDockManager(CBasePane*, BOOL, BOOL, BOOL, CBasePane*) --

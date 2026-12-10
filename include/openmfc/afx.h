@@ -1900,7 +1900,17 @@ public:
     POSITION InsertAfter(POSITION position, const wchar_t* newElement);
     void RemoveAll();
     virtual void Serialize(CArchive& ar) override;
+protected:
+    void* m_pNodeHead;
+    void* m_pNodeTail;
+    INT_PTR m_nCount;
+    void* m_pNodeFree;
+    void* m_pBlocks;
+    INT_PTR m_nBlockSize;
+
 };
+
+static_assert(sizeof(CStringList) == 0x38, "retail CStringList native header");
 
 struct __POSITION;
 class CMapPtrToPtr : public CObject {

@@ -225,6 +225,25 @@ void LayoutDockSites(CDockingManager& manager, const DockingManagerState& state,
 }
 } // namespace
 
+extern "C" int impl__m_bDisableRecalcLayout_CDockingManager__2HA;
+extern "C" void* impl__g_pTopLevelFrame__3PEAVCFrameWnd__EA;
+extern "C" CFrameWnd* MS_ABI impl__GetTopLevelFrame_CWnd__QEBAPEAVCFrameWnd__XZ(const CWnd*);
+extern "C" void MS_ABI impl__AlignByRect_CDockingManager__IEAAXAEBVCRect__AEAV2_KHH_Z(CDockingManager*, const CRect*, CRect*, DWORD, int, int);
+extern "C" void MS_ABI impl__HideAutoHidePanes_CDockingManager__QEAAXPEAVCDockablePane__H_Z(CDockingManager*, CDockablePane*, int);
+extern "C" void MS_ABI impl__RepositionPanes_CDockSite__UEAAXAEAVCRect___Z(void*, CRect*);
+extern "C" void MS_ABI impl__RepositionPanes_CPaneDivider__UEAAXAEAVCRect__AEAPEAX_Z(void*, CRect*, void**);
+extern "C" void* MS_ABI impl__GetDefaultPaneDivider_CDockablePane__QEBAPEAVCPaneDivider__XZ(const CDockablePane*);
+extern "C" CRuntimeClass* MS_ABI impl__GetThisClass_CPaneFrameWnd__SAPEAUCRuntimeClass__XZ();
+extern "C" CRuntimeClass* MS_ABI impl__GetThisClass_CMFCBaseToolBar__SAPEAUCRuntimeClass__XZ();
+namespace {
+template<std::size_t Slot, class Function, class... Args>
+auto DockRetailOrStock(void* object, Function stock, Args... args) -> decltype(stock(object, args...)) {
+    if (openmfc::detail::FrameUsesRetailSlots(object)) stock = reinterpret_cast<Function>((*static_cast<void***>(object))[Slot / 8]);
+    return stock(object, args...);
+}
+bool NativePaneKind(CObject* pane, CRuntimeClass* runtime) { return pane && pane->IsKindOf(runtime); }
+}
+extern "C" DWORD MS_ABI impl__GetCurrentAlignment_CBasePane__UEBAKXZ(const CBasePane*);
 // Symbol: ?AddMiniFrame@CDockingManager@@UEAAHPEAVCPaneFrameWnd@@@Z
 extern "C" int MS_ABI impl__AddMiniFrame_CDockingManager__UEAAHPEAVCPaneFrameWnd___Z(CDockingManager* pThis, void* pFrame) {
     if (!pThis || !pFrame) return FALSE;
@@ -259,8 +278,89 @@ extern "C" int MS_ABI impl__AddPane_CDockingManager__QEAAHPEAVCBasePane__HHH_Z(
     return TRUE;
 }
 // Symbol: ?AdjustDockingLayout@CDockingManager@@UEAAXPEAX@Z
-extern "C" void MS_ABI impl__AdjustDockingLayout_CDockingManager__UEAAXPEAX_Z(CDockingManager* pThis, void*) {
-    if (pThis) openmfc::detail::FrameVirtualCall<0x078>(pThis, &CDockingManager::RecalcLayout);
+extern "C" void MS_ABI impl__AdjustDockingLayout_CDockingManager__UEAAXPEAX_Z(CDockingManager* pThis, void* hdwp) {
+    // Retail 0x49ae0. The supplied HDWP is borrowed; only locally begun batches end here.
+    if (impl__m_bDisableRecalcLayout_CDockingManager__2HA || pThis->m_bAdjustingBarLayout || !pThis->m_pParentWnd) return;
+    auto* parent = pThis->m_pParentWnd;
+    ::GetClientRect(parent->m_hWnd, pThis->m_rectClientAreaBounds);
+    if (!pThis->m_rectInPlace.IsRectEmpty()) pThis->m_rectClientAreaBounds = pThis->m_rectInPlace;
+    if (!pThis->m_bEnableAdjustLayout || pThis->m_lstControlBars.IsEmpty()) return;
+    auto* top = static_cast<CFrameWnd*>(impl__g_pTopLevelFrame__3PEAVCFrameWnd__EA);
+    if (!top) top = impl__GetTopLevelFrame_CWnd__QEBAPEAVCFrameWnd__XZ(parent);
+    if (top && ::IsWindow(top->m_hWnd) && ::IsIconic(top->m_hWnd)) return;
+    pThis->m_bAdjustingBarLayout = TRUE;
+    const CRect previousOuter = pThis->m_rectOuterEdgeBounds;
+    bool ownBatch = !hdwp && !pThis->m_bIsPrintPreviewMode;
+    if (ownBatch) hdwp = ::BeginDeferWindowPos(static_cast<int>(pThis->m_lstControlBars.GetCount()));
+    CRect available;
+    ::GetClientRect(parent->m_hWnd, available);
+    if (!pThis->m_rectInPlace.IsRectEmpty()) available = pThis->m_rectInPlace;
+    ::MapWindowPoints(parent->m_hWnd, nullptr, reinterpret_cast<POINT*>(&available), 2);
+    auto outerBoundary = CObList::POSITION(nullptr);
+    auto reverse = pThis->m_lstControlBars.GetTailPosition();
+    while (reverse != CObList::POSITION(nullptr)) {
+        auto current = reverse;
+        CObject* pane = pThis->m_lstControlBars.GetPrev(reverse);
+        if (reverse == CObList::POSITION(nullptr)) break;
+        if (pane->IsKindOf(CDockSite::GetThisClass()) || pane->IsKindOf(CAutoHideDockSite::GetThisClass())) {
+            outerBoundary = current; pThis->m_lstControlBars.GetNext(outerBoundary); break;
+        }
+    }
+    auto position = pThis->m_lstControlBars.GetHeadPosition();
+    while (position != CObList::POSITION(nullptr)) {
+        auto* pane = static_cast<CBasePane*>(pThis->m_lstControlBars.GetNext(position));
+        bool dockSite = pane->IsKindOf(CDockSite::GetThisClass());
+        bool divider = pane->IsKindOf(CPaneDivider::GetThisClass());
+        if (!(::GetWindowLongW(pane->m_hWnd, GWL_STYLE) & WS_VISIBLE)) {
+            if (pane->IsKindOf(CPane::GetThisClass()) || divider) continue;
+            bool ole = parent->m_hWnd && *reinterpret_cast<void**>(reinterpret_cast<unsigned char*>(parent) + 0x120);
+            if (dockSite && (pThis->m_bIsPrintPreviewMode || ole || pThis->m_bHiddenForOLE)) continue;
+        }
+        if (pane->IsKindOf(CDockablePane::GetThisClass()) && impl__GetDefaultPaneDivider_CDockablePane__QEBAPEAVCPaneDivider__XZ(static_cast<CDockablePane*>(pane))) continue;
+        CRect bounds; ::GetWindowRect(pane->m_hWnd, bounds);
+        DWORD alignment = (openmfc::detail::FrameUsesRetailSlots(pane) ? openmfc::detail::FrameSlotCall<0x338, DWORD>(pane) : impl__GetCurrentAlignment_CBasePane__UEBAKXZ(pane));
+        BOOL horizontal = openmfc::detail::FrameUsesRetailSlots(pane) ? openmfc::detail::FrameSlotCall<0x2d8, BOOL>(pane) : (alignment & (CBRS_ALIGN_TOP | CBRS_ALIGN_BOTTOM)) != 0;
+        BOOL resizable = openmfc::detail::FrameUsesRetailSlots(pane) ? openmfc::detail::FrameSlotCall<0x300, BOOL>(pane) : pane->CanBeResized();
+        CSize size = openmfc::detail::FrameCompatibleVirtualCall<0x4d0>(pane, &CBasePane::CalcFixedLayout, FALSE, horizontal);
+        if (horizontal) { if (alignment & CBRS_ALIGN_TOP) bounds.bottom = bounds.top + size.cy; else bounds.top = bounds.bottom - size.cy; }
+        else { if (alignment & CBRS_ALIGN_LEFT) bounds.right = bounds.left + size.cx; else bounds.left = bounds.right - size.cx; }
+        impl__AlignByRect_CDockingManager__IEAAXAEBVCRect__AEAV2_KHH_Z(pThis, &available, &bounds, alignment, horizontal, resizable);
+        const CRect screenBounds = bounds;
+        if (dockSite) {
+            CRect client = bounds;
+            ::MapWindowPoints(nullptr, pane->m_hWnd, reinterpret_cast<POINT*>(&client), 2);
+            if ((horizontal && client.Width() > 0) || (!horizontal && client.Height() > 0))
+                DockRetailOrStock<0x540>(pane, &impl__RepositionPanes_CDockSite__UEAAXAEAVCRect___Z, &client);
+        }
+        if (divider) DockRetailOrStock<0x518>(pane, &impl__RepositionPanes_CPaneDivider__UEAAXAEAVCRect__AEAPEAX_Z, &bounds, &hdwp);
+        else {
+            CRect client = bounds;
+            ::MapWindowPoints(nullptr, ::GetParent(pane->m_hWnd), reinterpret_cast<POINT*>(&client), 2);
+            hdwp = openmfc::detail::FrameCompatibleVirtualCall<0x480>(pane, &CBasePane::SetWindowPos, static_cast<const CWnd*>(nullptr), client.left, client.top, client.Width(), client.Height(), UINT(0x14), hdwp);
+        }
+        if (alignment & CBRS_ALIGN_TOP) available.top += screenBounds.Height();
+        else if (alignment & CBRS_ALIGN_BOTTOM) available.bottom -= screenBounds.Height();
+        else if (alignment & CBRS_ALIGN_LEFT) available.left += screenBounds.Width();
+        else available.right -= screenBounds.Width();
+        if (position == outerBoundary) pThis->m_rectOuterEdgeBounds = available;
+    }
+    pThis->m_rectClientAreaBounds = available;
+    if (pThis->m_rectOuterEdgeBounds.IsRectEmpty() || (parent->m_hWnd && *reinterpret_cast<void**>(reinterpret_cast<unsigned char*>(parent) + 0x120))) pThis->m_rectOuterEdgeBounds = available;
+    ::MapWindowPoints(nullptr, parent->m_hWnd, reinterpret_cast<POINT*>(&pThis->m_rectClientAreaBounds), 2);
+    ::MapWindowPoints(nullptr, parent->m_hWnd, reinterpret_cast<POINT*>(&pThis->m_rectOuterEdgeBounds), 2);
+    if (!::EqualRect(previousOuter, pThis->m_rectOuterEdgeBounds)) impl__HideAutoHidePanes_CDockingManager__QEAAXPEAVCDockablePane__H_Z(pThis, nullptr, TRUE);
+    position = pThis->m_lstControlBars.GetHeadPosition();
+    while (position != CObList::POSITION(nullptr)) {
+        auto* pane = pThis->m_lstControlBars.GetNext(position);
+        if (pane->IsKindOf(CAutoHideDockSite::GetThisClass())) {
+            *reinterpret_cast<void**>(reinterpret_cast<unsigned char*>(pane) + 0x220) = nullptr;
+            impl__CalcPaneOffset_CDockingManager__IEAAXPEAVCAutoHideDockSite___Z(pThis, reinterpret_cast<CAutoHideDockSite*>(pane));
+        }
+    }
+    if (ownBatch) ::EndDeferWindowPos(static_cast<HDWP>(hdwp));
+    if (*reinterpret_cast<void**>(reinterpret_cast<unsigned char*>(parent) + 0x120))
+        openmfc::detail::FrameCompatibleVirtualCall<0x300>(parent, &CFrameWnd::RecalcLayout, TRUE);
+    pThis->m_bAdjustingBarLayout = FALSE;
 }
 // Symbol: ?AdjustPaneFrames@CDockingManager@@UEAAXXZ
 extern "C" void MS_ABI impl__AdjustPaneFrames_CDockingManager__UEAAXXZ(CDockingManager* pThis) {
@@ -665,7 +765,7 @@ extern "C" BOOL MS_ABI impl__EnableAutoHidePanes_CDockingManager__QEAAHK_Z(CDock
         if (!CreateDockSiteForManager(manager, info, state.dockSites.size())) return FALSE;
         state.enabledAutoHideAlignment |= side;
     }
-    openmfc::detail::FrameDockingRecalc(manager);
+    openmfc::detail::FrameSlotCall<0x80>(manager, static_cast<void*>(nullptr));
     return TRUE;
 }
 // Symbol: ?EnablePaneContextMenu@CDockingManager@@QEAAXHIAEBV?$CStringT@_WV?$StrTraitMFC_DLL@_WV?$ChTraitsCRT@_W@ATL@@@@@ATL@@H@Z
@@ -854,9 +954,38 @@ extern "C" void MS_ABI impl__LockUpdate_CDockingManager__QEAAXH_Z(CDockingManage
 }
 // Symbol: ?OnActivateFrame@CDockingManager@@UEAAXH@Z
 extern "C" void MS_ABI impl__OnActivateFrame_CDockingManager__UEAAXH_Z(CDockingManager* pThis, int bActivate) {
-    if (!pThis || !bActivate) return;
-    openmfc::detail::FrameVirtualCall<0x078>(pThis, &CDockingManager::RecalcLayout);
-    impl__RedrawAllMiniFrames_CDockingManager__QEAAXXZ(pThis);
+    // Retail 0x4d900: restore recorded mini-frames on activation.
+    if (!pThis->m_pParentWnd) return;
+    auto& hidden = pThis->m_lstBarsHiddenOnDeactivate;
+    if (bActivate) {
+        auto position = hidden.GetHeadPosition();
+        while (position != decltype(position)(nullptr)) {
+            HWND window = hidden.GetNext(position);
+            if (!::IsWindow(window)) continue;
+            CWnd* frame = CWnd::FromHandle(window);
+            if (NativePaneKind(frame, impl__GetThisClass_CPaneFrameWnd__SAPEAUCRuntimeClass__XZ())) {
+                int count;
+                if (openmfc::detail::FrameUsesRetailSlots(frame)) count = openmfc::detail::FrameSlotCall<0x350, int>(frame);
+                else count = CWnd::FromHandlePermanent(*reinterpret_cast<HWND*>(reinterpret_cast<unsigned char*>(frame) + 0x148)) ? 1 : 0;
+                if (count > 0) ::ShowWindow(window, SW_SHOWNOACTIVATE);
+            }
+        }
+        hidden.RemoveAll();
+        return;
+    }
+    const bool childFrame = pThis->m_pParentWnd->IsKindOf(CMDIChildWndEx::GetThisClass());
+    auto position = pThis->m_lstMiniFrames.GetHeadPosition();
+    while (position != CObList::POSITION(nullptr)) {
+        auto* frame = static_cast<CWnd*>(pThis->m_lstMiniFrames.GetNext(position));
+        if (!frame || !::IsWindow(frame->m_hWnd) || !::IsWindowVisible(frame->m_hWnd)) continue;
+        if (!childFrame) {
+            auto* pane = openmfc::detail::FrameCompatibleVirtualCall<0x360>(static_cast<CPaneFrameWnd*>(frame), &CPaneFrameWnd::GetPane);
+            if (!NativePaneKind(pane, impl__GetThisClass_CMFCBaseToolBar__SAPEAUCRuntimeClass__XZ())) continue;
+        }
+        HWND window = frame->m_hWnd;
+        ::ShowWindow(window, SW_HIDE);
+        if (hidden.Find(window) == decltype(hidden.GetHeadPosition())(nullptr)) hidden.AddTail(window);
+    }
 }
 // Symbol: ?OnClosePopupMenu@CDockingManager@@QEAAXXZ
 extern "C" void MS_ABI impl__OnClosePopupMenu_CDockingManager__QEAAXXZ(CDockingManager*) {
@@ -1185,12 +1314,6 @@ CDockingManager::~CDockingManager() {
         m_pSDManager = nullptr;
     }
     openmfc::detail::FrameMap<UINT, CPane*>(m_mapControlBarsInMenu).Clear();
-    // Loaded save-info nodes contain a CList<UINT, UINT&> at node +0x30
-    // (retail cleanup 0x4f044); destroy those before releasing outer blocks.
-    for (void* node = *reinterpret_cast<void**>(m_lstLoadedAutoHideBarIDs + 8); node; node = *static_cast<void**>(node)) {
-        void* siblings = static_cast<unsigned char*>(node) + 0x30;
-        reinterpret_cast<void*(*)(void*, unsigned int)>((*static_cast<void***>(siblings))[1])(siblings, 0);
-    }
     reinterpret_cast<void*(*)(void*, unsigned int)>(openmfc::detail::g_frameListVft[1])(m_lstLoadedAutoHideBarIDs, 0);
     RemoveDockingState(this);
 }
@@ -1225,7 +1348,7 @@ BOOL CDockingManager::EnableDocking(DWORD dwDockStyle) {
         if (!CreateDockSiteForManager(this, info, state.dockSites.size())) return FALSE;
         state.enabledAlignment |= side;
     }
-    openmfc::detail::FrameDockingRecalc(this);
+    openmfc::detail::FrameSlotCall<0x80>(this, static_cast<void*>(nullptr));
     return TRUE;
 }
 

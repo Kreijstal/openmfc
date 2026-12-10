@@ -1,3 +1,4 @@
+#include "detail/FrameVirtualCall.h"
 #include "detail/FramePosition.h"
 #include "detail/FrameFamilyVtables.h"
 // CFrameImpl — OpenMFC implementation.
@@ -147,7 +148,7 @@ extern "C" CFrameWnd* MS_ABI impl__GetTopLevelFrame_CWnd__QEBAPEAVCFrameWnd__XZ(
 extern "C" void MS_ABI impl__ScreenToClient_CWnd__QEBAXPEAUtagRECT___Z(const CWnd* pThis, RECT* lpRect);
 // AFX_GLOBAL_DATA / CGlobalUtils (core/runtime, featurepack/CMFC_misc_stubs.cpp)
 extern "C" void MS_ABI impl__Initialize_AFX_GLOBAL_DATA__QEAAXXZ(void*);
-extern "C" int MS_ABI impl__IsDwmCompositionEnabled_AFX_GLOBAL_DATA__QEAAHXZ();
+extern "C" int MS_ABI impl__IsDwmCompositionEnabled_AFX_GLOBAL_DATA__QEAAHXZ(void*);
 extern "C" unsigned char impl__afxGlobalData__3UAFX_GLOBAL_DATA__A[720];
 extern "C" unsigned char impl__afxGlobalUtils__3VCGlobalUtils__A[16];
 extern "C" CSize* MS_ABI impl__GetSystemBorders_CGlobalUtils__QEAA_AVCSize__PEAVCWnd___Z(CGlobalUtils* pThis, CSize* ret, CWnd* wnd);
@@ -275,6 +276,12 @@ static_assert(offsetof(OpenMfcRetailFrameList, nBlockSize) == 0x30, "m_nBlockSiz
 // Defined (and exported) further down, next to its // Symbol: marker.
 extern "C" OpenMfcRetailFrameList impl__m_lstFrames_CFrameImpl__1V__CList_PEAVCFrameWnd__PEAV1___A;
 
+extern "C" int MS_ABI impl__CommandToIndex_CMFCToolBar__QEBAHIH_Z(const CMFCToolBar*, UINT, int);
+extern "C" void MS_ABI impl__BuildPanesMenu_CDockingManager__QEAAXAEAVCMenu__H_Z(CDockingManager*, CMenu*, int);
+extern "C" void MS_ABI impl__RemoveAllItems_CMFCPopupMenu__QEAAXXZ(void*);
+extern "C" int MS_ABI impl__ModifyStyle_CWnd__QEAAHKKI_Z(CWnd*, DWORD, DWORD, UINT);
+extern "C" void MS_ABI impl__OnGetMinMaxInfo_CFrameImpl__IEAAXPEAUtagMINMAXINFO___Z(void*, MINMAXINFO*);
+extern "C" void MS_ABI impl__UpdateCaption_CFrameImpl__IEAAXXZ(void*);
 namespace {
 
 // A minimal singly linked pointer list.  Retail keeps these as CPtrList members of
@@ -282,11 +289,6 @@ namespace {
 // translation unit -- their methods are out-of-line C++ symbols in
 // detail/FilecoreSupport.cpp and this file's link audit rejects any new C++-mangled
 // undefined -- and std::vector / std::list / std::wstring each drag in libstdc++
-// helpers the audit rejects for the same reason.  (The header-only FindListStorage
-// accessor used by GetFreeCtrlBarID below is the one thing that does get through, but
-// it only READS an existing wrapper's state; it cannot stand in for a member list of
-// our own.)  So the storage below is hand-rolled and uses nothing but operator
-// new/delete.
 // A read-only view of the native CObList nodes: every mutation uses CObList,
 // which also publishes its head, tail and count for retail inline readers.
 struct PtrNode { PtrNode* pNext; PtrNode* pPrev; void* pData; };
@@ -337,7 +339,7 @@ void SetGlobalDataInt(size_t offset, int value) {
 // OpenMFC manager that can answer TRUE: every body below that retail gates on it
 // takes the FALSE path.  Kept as one helper so a future manager can be wired in.
 BOOL VisualManagerIsOwnerDrawCaption() {
-    return FALSE;
+    return openmfc::detail::FrameCompatibleVirtualCall<0x3f8>(CMFCVisualManager::GetInstance(), &CMFCVisualManager::IsOwnerDrawCaption);
 }
 
 // Retail 0x97f4: CMFCVisualManager::GetInstance, lazily creating the default
@@ -426,8 +428,7 @@ BOOL DockManagerIsPrintPreview(const CDockingManager* pDockManager) {
 }
 
 // Caption-button list access (retail +0xd0).  The CObList is constructed on first
-// use through the ctor thunk; ForEachSysButton reads it through FindListStorage the
-// way GetFreeCtrlBarID reads its argument list.
+// Caption-button readers traverse the native member list.
 CObList* SysButtons(CFrameImpl& extra) {
     return &extra.m_lstCaptionSysButtons;
 }
@@ -447,7 +448,7 @@ void SnapshotSysButtons(const CFrameImpl& extra, SysButtonSnapshot& out) {
     const CObList* pList = &extra.m_lstCaptionSysButtons;
     typedef CList<CObject*, CObject*> ObListData;
     const ObListData* pData =
-        openmfc::detail::filecore::FindListStorage<CObList, CObject*, CObject*>(pList);
+        reinterpret_cast<const ObListData*>(pList);
     if (pData == nullptr) {
         return;
     }
@@ -1027,61 +1028,7 @@ static_assert(offsetof(CMFCToolBarButton, m_pWndParent) == 0x80, "CMFCToolBarBut
 
 }  // namespace
 
-// Transcribed from retail 0x64130 (mfc140; RVA 0x64300 in mfc140u).  The pWndFrame
-// argument is never read.  Decoded (addresses mfc140):
-//     if (m_pDockManager (+0x120) != NULL
-//         && <+0x308 of it> != NULL && <that>+0x0c && <that>+0x08)            // smart docking started
-//         return FALSE;
-//     if (pMenuPopup != NULL && m_uiControlbarsMenuEntryID (+0x1c) != 0) {
-//         CMFCPopupMenuBar* pBar = pMenuPopup->GetMenuBar();                  // popup vftable +0x3a0 (body: this+0x230)
-//         if (m_pDockManager != NULL && pBar->CommandToIndex(+0x1c, 0) >= 0) {   // 0x14d540
-//             if (CMFCToolBar::m_bCustomizeMode) return FALSE;                  // 0x3b70bc
-//             pMenuPopup->RemoveAllItems();                                     // 0xb7eb0
-//             CMenu menu; menu.Attach(::CreatePopupMenu());                     // 0x2a6020
-//             m_pDockManager->BuildPanesMenu(menu, m_bViewMenuShowsToolbarsOnly (+0x3c));   // 0x4df60
-//             pMenuPopup->GetMenuBar()->ImportFromMenu(menu, TRUE);             // menu-bar vftable +0x880
-//             m_pDockManager-><+0x348> = 1;
-//             menu.DestroyMenu();                                               // inlined: handle-map RemoveKey, ::DestroyMenu
-//             CMFCPopupMenu::m_pActivePopupMenu = pMenuPopup;                   // 0x3b6fe8
-//             goto customize;
-//         }
-//     }
-//     CMFCPopupMenu::m_pActivePopupMenu = pMenuPopup;
-//     if (pMenuPopup == NULL) return TRUE;
-//   customize:
-//     if (IsCustomizePane(pMenuPopup)) ShowQuickCustomizePane(pMenuPopup);     // 0x64fc0, 0x647d0
-//     if (!CMFCToolBar::m_bCustomizeMode) {
-//         CBasePane* pWndParent = NULL;
-//         for (CMFCPopupMenu* p = pMenuPopup; p != NULL; p = p->GetParentPopupMenu()) {   // 0xb7b10
-//             if (p->m_pParentBtn (+0x228) == NULL) break;
-//             pWndParent = DYNAMIC_DOWNCAST(CBasePane, p->m_pParentBtn->m_pWndParent (+0x80));
-//         }
-//         if (pWndParent != NULL && !pWndParent->IsKindOf(RUNTIME_CLASS(CMFCPopupMenuBar))
-//             && pWndParent->IsDocked()                                         // pane vftable +0x2e0
-//             && pWndParent->m_hWnd != ::GetFocus()
-//             && CMFCPopupMenu::m_bForceMenuFocus)                              // 0x3aab28
-//             pWndParent->SetFocus();                                           // 0x2a7a70
-//     }
-//     return TRUE;
-// (The runtime classes were read out of the image: the descriptor at 0x2da490 is
-// "CBasePane", the one at 0x3aa478 "CMFCPopupMenuBar".)
-// Deviations:
-//   * the panes-menu branch is NOT transcribed, and this is a real behaviour gap,
-//     not dead code.  Its gate is m_uiControlbarsMenuEntryID, which in retail the
-//     inline EnablePaneMenu (afxframewndex.h / afxmdiframewndex.h, the AppWizard
-//     default) sets through SetControlbarsMenuId on the frame's embedded m_Impl.
-//     OpenMFC's frames hand this file a separately allocated token instead
-//     (FrameImplOf in core/frame/CMDIFrameWndEx.cpp), so a client's inline write
-//     lands in bytes nothing here reads and CFrameImpl's copy stays 0: the
-//     View-menu placeholder is never replaced by BuildPanesMenu's list.  The branch
-//     would also write CDockingManager +0x348, which OpenMFC's dock manager does
-//     not have.  Were the field ever non-zero, the body below would fall through
-//     to the common path instead;
-//   * the smart-docking gate and IsDocked go through DockManagerSmartDockingStarted
-//     and PaneIsDocked above; IsCustomizePane is implemented for retail-layout
-//     popup objects, but ShowQuickCustomizePane remains a stub, so the customize-pane
-//     action is still inert;
-//   * a pThis the constructor never saw reads as a frame with no dock manager.
+// Retail 0x64300: native members and retail virtual dispatch.
 // Symbol: ?OnShowPopupMenu@CFrameImpl@@IEAAHPEAVCMFCPopupMenu@@PEAVCFrameWnd@@@Z
 extern "C" int MS_ABI impl__OnShowPopupMenu_CFrameImpl__IEAAHPEAVCMFCPopupMenu__PEAVCFrameWnd___Z(
     void* pThis, void* pPopupMenu, CFrameWnd* pWnd) {
@@ -1096,6 +1043,21 @@ extern "C" int MS_ABI impl__OnShowPopupMenu_CFrameImpl__IEAAHPEAVCMFCPopupMenu__
     }
     if (DockManagerSmartDockingStarted(pDockManager)) {
         return FALSE;
+    }
+
+    auto& frame = *static_cast<CFrameImpl*>(pThis);
+    if (pPopupMenu && frame.m_uiControlbarsMenuEntryID) {
+        auto* bar = openmfc::detail::FrameSlotCall<0x3a0, CMFCPopupMenuBar*>(pPopupMenu);
+        if (pDockManager && impl__CommandToIndex_CMFCToolBar__QEBAHIH_Z(bar, frame.m_uiControlbarsMenuEntryID, FALSE) >= 0) {
+            if (impl__m_bCustomizeMode_CMFCToolBar__1HA) return FALSE;
+            impl__RemoveAllItems_CMFCPopupMenu__QEAAXXZ(pPopupMenu);
+            CMenu menu;
+            menu.Attach(::CreatePopupMenu());
+            impl__BuildPanesMenu_CDockingManager__QEAAXAEAVCMenu__H_Z(pDockManager, &menu, frame.m_bViewMenuShowsToolbarsOnly);
+            bar = openmfc::detail::FrameSlotCall<0x3a0, CMFCPopupMenuBar*>(pPopupMenu);
+            openmfc::detail::FrameSlotCall<0x880, BOOL>(bar, menu.m_hMenu, TRUE);
+            pDockManager->m_bControlBarsMenuIsShown = TRUE;
+        }
     }
 
     impl__m_pActivePopupMenu_CMFCPopupMenu__1PEAV1_EA = pPopupMenu;
@@ -1252,51 +1214,81 @@ extern "C" void MS_ABI impl__OnLoadFrame_CFrameImpl__IEAAXXZ(void* pThis) {
         SetGlobalDataInt(0x274, bIsRTL);   // m_bIsRTL
     }
 }
-// NOT a transcription (pre-existing OpenMFC body, kept as-is).  Retail 0x66700 is
-// ~230 instructions: it RecalcLayout's a visible caption-replacing ribbon (vftable
-// +0x430), re-applies the frame's window region through the visual manager's
-// OnSetWindowRegion (+0x400, result stored at +0x24), toggles WS_BORDER via
-// CWnd::ModifyStyle (0x2a7600) around the +0x40 re-entrancy flag when +0x28/+0x2c
-// allow it, and finishes with SetWindowPos/RedrawWindow of the frame.  None of
-// that is reproduced here; this body only refreshes the side-table record and
-// redraws the frame and menu bar.
+
+// Retail 0x668d0: native members and retail virtual dispatch.
 // Symbol: ?OnChangeVisualManager@CFrameImpl@@QEAAXXZ
 extern "C" void MS_ABI impl__OnChangeVisualManager_CFrameImpl__QEAAXXZ(void* pThis) {
-    if (!pThis) {
-        return;
+    // Retail 0x668d0: caption replacement controls border and region ownership.
+    auto& impl = *static_cast<CFrameImpl*>(pThis);
+    CFrameWnd* frame = impl.m_pFrame;
+    BOOL ribbonCaption = FALSE;
+    if (impl.m_pRibbonBar &&
+        (::IsWindowVisible(impl.m_pRibbonBar->m_hWnd) || !::IsWindowVisible(frame->m_hWnd)) &&
+        *reinterpret_cast<BOOL*>(reinterpret_cast<unsigned char*>(impl.m_pRibbonBar) + 0x468)) {
+        ribbonCaption = TRUE;
+        openmfc::detail::FrameSlotCall<0x430>(impl.m_pRibbonBar);
+        EnsureGlobalDataInitialized();
+        if (impl__IsDwmCompositionEnabled_AFX_GLOBAL_DATA__QEAAHXZ(impl__afxGlobalData__3UAFX_GLOBAL_DATA__A)) return;
     }
-
-    auto* frameImpl = reinterpret_cast<CFrameImpl*>(pThis);
-    CFrameWnd* ownerFrame = nullptr;
-    CWnd* menuBarWnd = nullptr;
-
-    {
-        std::lock_guard<std::mutex> lock(g_featurePackStateMutex);
-        ownerFrame = frameImpl->m_pFrame;
-        menuBarWnd = frameImpl->m_pMenuBar;
+    CRect rect;
+    ::GetWindowRect(frame->m_hWnd, rect);
+    const BOOL zoomed = ::IsZoomed(frame->m_hWnd);
+    auto* vm = CMFCVisualManager::GetInstance();
+    const BOOL customCaption = ribbonCaption ||
+        (openmfc::detail::FrameCompatibleVirtualCall<0x3f8>(vm, &CMFCVisualManager::IsOwnerDrawCaption) && !impl.m_bIsOleInPlaceActive);
+    BOOL changedBorder = FALSE;
+    const DWORD style = ::GetWindowLongW(frame->m_hWnd, GWL_STYLE);
+    if (!customCaption) {
+        if (!(style & WS_BORDER) && impl.m_bHasBorder && !impl.m_bIsMDIChildFrame) {
+            impl.m_bWindowPosChanging = TRUE;
+            impl__ModifyStyle_CWnd__QEAAHKKI_Z(frame, 0, WS_BORDER, SWP_FRAMECHANGED);
+            impl.m_bWindowPosChanging = FALSE;
+            changedBorder = TRUE;
+        }
+        if (impl.m_bIsWindowRgn) {
+            impl.m_bIsWindowRgn = FALSE;
+            ::SetWindowRgn(frame->m_hWnd, nullptr, TRUE);
+        }
+        if (zoomed && changedBorder && !impl.m_bIsMDIChildFrame) {
+            NCCALCSIZE_PARAMS calc{}; std::memcpy(&calc.rgrc[0], &rect, sizeof(RECT));
+            openmfc::detail::FrameCompatibleVirtualCall<0xe0>(frame, &CWnd::CalcWindowRect, &calc.rgrc[0], UINT(0));
+            if ((::GetWindowLongW(frame->m_hWnd, GWL_STYLE) & WS_CAPTION) == WS_CAPTION) calc.rgrc[0].top += ::GetSystemMetrics(SM_CYCAPTION);
+            RECT& bounds = calc.rgrc[0];
+            ::SetWindowPos(frame->m_hWnd, nullptr, bounds.left, bounds.top, bounds.right - bounds.left, bounds.bottom - bounds.top, 0x14);
+        } else {
+            ::SetWindowPos(frame->m_hWnd, nullptr, -1, -1, rect.Width() + 1, rect.Height() + 1, 0x16);
+            ::SetWindowPos(frame->m_hWnd, nullptr, -1, -1, rect.Width(), rect.Height(), 0x16);
+        }
+    } else {
+        if ((style & WS_BORDER) && impl.m_bHasBorder && !impl.m_bIsMDIChildFrame) {
+            impl.m_bWindowPosChanging = TRUE;
+            impl__ModifyStyle_CWnd__QEAAHKKI_Z(frame, WS_BORDER, 0, SWP_FRAMECHANGED);
+            impl.m_bWindowPosChanging = FALSE;
+            changedBorder = TRUE;
+        }
+        impl.m_bIsWindowRgn = openmfc::detail::FrameCompatibleVirtualCall<0x400>(vm, &CMFCVisualManager::OnSetWindowRegion, static_cast<CWnd*>(frame), CSize(rect.Width(), rect.Height()));
+        if (zoomed && changedBorder && !impl.m_bIsMDIChildFrame) {
+            MINMAXINFO info{};
+            impl__OnGetMinMaxInfo_CFrameImpl__IEAAXPEAUtagMINMAXINFO___Z(&impl, &info);
+            ::SetWindowPos(frame->m_hWnd, nullptr, info.ptMaxPosition.x, info.ptMaxPosition.y, info.ptMaxSize.x, info.ptMaxSize.y, 0x14);
+        }
     }
-
-    if (ownerFrame != nullptr && ownerFrame->GetSafeHwnd() != nullptr) {
-        ownerFrame->RedrawWindow(nullptr, nullptr, RDW_INVALIDATE | RDW_ERASE | RDW_ALLCHILDREN);
-    }
-    if (menuBarWnd != nullptr && menuBarWnd->GetSafeHwnd() != nullptr) {
-        menuBarWnd->RedrawWindow(nullptr, nullptr, RDW_INVALIDATE | RDW_ERASE | RDW_ALLCHILDREN);
-    }
+    impl__UpdateCaption_CFrameImpl__IEAAXXZ(&impl);
 }
-// NOT a full transcription (pre-existing OpenMFC body).  Retail 0x63480 stores the
-// argument at +0x110 only when +0x110 is still NULL, then caches the frame's HMENU
-// (frame vftable +0xe8 = ?GetMenu@CFrameWnd@@ 0x29eee0, its +0x8 m_hMenu) at +0x48,
-// calls the menu bar's vftable +0x888 (a bare `ret` in CMFCMenuBar's own table,
-// i.e. an override hook) and continues with menu-bar setup.  Here the pointer is
-// stored unconditionally and nothing else is done.
+
+// Retail 0x63650: native members and retail virtual dispatch.
 // Symbol: ?SetMenuBar@CFrameImpl@@IEAAXPEAVCMFCMenuBar@@@Z
 extern "C" void MS_ABI impl__SetMenuBar_CFrameImpl__IEAAXPEAVCMFCMenuBar___Z(void* pThis, void* pMenuBar) {
-    if (!pThis) {
-        return;
-    }
-    auto* frameImpl = reinterpret_cast<CFrameImpl*>(pThis);
-    std::lock_guard<std::mutex> lock(g_featurePackStateMutex);
-    frameImpl->m_pMenuBar = static_cast<CMFCMenuBar*>(pMenuBar);
+    // Retail 0x63650. Duplicate installation is an invalid-argument error.
+    auto& impl = *static_cast<CFrameImpl*>(pThis);
+    if (impl.m_pMenuBar) { impl__AfxThrowInvalidArgException__YAXXZ(); return; }
+    impl.m_pMenuBar = static_cast<CMFCMenuBar*>(pMenuBar);
+    auto* menu = openmfc::detail::FrameCompatibleVirtualCall<0xe8>(impl.m_pFrame, &CFrameWnd::GetMenu);
+    impl.m_hDefaultMenu = menu ? menu->m_hMenu : nullptr;
+    openmfc::detail::FrameSlotCall<0x888>(pMenuBar, impl.m_hDefaultMenu);
+    openmfc::detail::FrameSlotCall<0x878>(pMenuBar, impl.m_hDefaultMenu, TRUE, FALSE);
+    openmfc::detail::FrameCompatibleVirtualCall<0xf0>(impl.m_pFrame, &CFrameWnd::SetMenu, static_cast<CMenu*>(nullptr));
+    impl.m_pMenuBar->m_uiDefMenuResId = impl.m_nIDDefaultResource;
 }
 
 // Retail's static frame list: a CList<CFrameWnd*,CFrameWnd*> at RVA 0x3b1cc0
@@ -1648,27 +1640,7 @@ extern "C" RECT* MS_ABI impl__GetCaptionRect_CFrameImpl__IEAA_AVCRect__XZ(void* 
     return ret;
 }
 
-// Transcribed from retail 0x62790, instruction for instruction:
-//     if (uiStart == (UINT)-1 || uiEnd == (UINT)-1)                    return 0;
-//     if ((INT_PTR)(int)(uiEnd - uiStart + 1) == lst.GetCount())       return 0;
-//     if (uiStart > uiEnd)                                             return 0;   // unsigned
-//     for (UINT id = uiStart; id <= uiEnd; ++id) {                                 // unsigned
-//         BOOL bUsed = FALSE;
-//         for (POSITION pos = lst.GetHeadPosition(); pos != NULL; )
-//             if ((UINT)((CWnd*)lst.GetNext(pos))->GetDlgCtrlID() == id) { bUsed = TRUE; break; }
-//         if (!bUsed) return id;
-//     }
-//     return 0;
-// Retail inlines the whole walk (m_pNodeHead at +0x08, m_nCount at +0x18, node data at
-// +0x10, next at +0x00) and the per-element call is ?GetDlgCtrlID@CWnd@@QEBAHXZ
-// (RVA 0x2a78b0), reached here through impl__GetDlgCtrlID_CWnd__QEBAHXZ.
-// DEVIATION: OpenMFC's CObList keeps its elements in the filecore side table rather
-// than in the object, so the walk goes through FindListStorage<CObList,...> instead of
-// the inline node chain; a list with no state yet reads as empty (GetCount() == 0).
-// It is read without taking openmfc::detail::filecore::g_collectionStateMutex -- that
-// symbol is defined in detail/FilecoreSupport.cpp, but naming it from this file adds a
-// new C++-mangled undefined that the per-file link audit rejects.  Retail is equally
-// unsynchronised here, and every caller is on the UI thread.
+// Retail 0x62790: native members and retail virtual dispatch.
 // Symbol: ?GetFreeCtrlBarID@CFrameImpl@@KAIIIAEBVCObList@@@Z
 extern "C" unsigned int MS_ABI impl__GetFreeCtrlBarID_CFrameImpl__KAIIIAEBVCObList___Z(
     unsigned int uiStart, unsigned int uiEnd, const CObList& lst) {
@@ -1678,7 +1650,7 @@ extern "C" unsigned int MS_ABI impl__GetFreeCtrlBarID_CFrameImpl__KAIIIAEBVCObLi
 
     typedef CList<CObject*, CObject*> ObListData;
     const ObListData* pData =
-        openmfc::detail::filecore::FindListStorage<CObList, CObject*, CObject*>(&lst);
+        reinterpret_cast<const ObListData*>(&lst);
     const INT_PTR nCount = pData != nullptr ? pData->GetCount() : 0;
 
     if (static_cast<INT_PTR>(static_cast<int>(uiEnd - uiStart + 1)) == nCount) {
@@ -2239,7 +2211,7 @@ extern "C" void MS_ABI impl__OnGetMinMaxInfo_CFrameImpl__IEAAXPEAUtagMINMAXINFO_
 
     if (bRibbonCaption) {
         EnsureGlobalDataInitialized();
-        if (impl__IsDwmCompositionEnabled_AFX_GLOBAL_DATA__QEAAHXZ()) {
+        if (impl__IsDwmCompositionEnabled_AFX_GLOBAL_DATA__QEAAHXZ(impl__afxGlobalData__3UAFX_GLOBAL_DATA__A)) {
             ::OffsetRect(&rectWork, -rectWork.left, -rectWork.top);
         }
     }
@@ -2264,7 +2236,7 @@ extern "C" void MS_ABI impl__OnGetMinMaxInfo_CFrameImpl__IEAAXPEAUtagMINMAXINFO_
 
     if (pRibbonBar != nullptr && pRibbonBar->m_hWnd != nullptr && pRibbonBar->m_bReplaceFrameCaption != 0) {
         EnsureGlobalDataInitialized();
-        if (!impl__IsDwmCompositionEnabled_AFX_GLOBAL_DATA__QEAAHXZ()) {
+        if (!impl__IsDwmCompositionEnabled_AFX_GLOBAL_DATA__QEAAHXZ(impl__afxGlobalData__3UAFX_GLOBAL_DATA__A)) {
             lpMMI->ptMinTrackSize.x = ::GetSystemMetrics(SM_CXMINTRACK);
             lpMMI->ptMinTrackSize.y = ::GetSystemMetrics(SM_CYMINTRACK);
         }
@@ -2366,25 +2338,7 @@ extern "C" void MS_ABI impl__OnLButtonUp_CFrameImpl__IEAAXVCPoint___Z(void* pThi
     ::PostMessage(pFrame->m_hWnd, WM_SYSCOMMAND, wSysCommand, 0);
 }
 
-// Transcribed from retail 0x64490:
-//     if (m_pRibbonBar (+0x180) && (m_pRibbonBar->GetStyle() & WS_VISIBLE))
-//         if (m_pRibbonBar->TranslateChar(nChar)) return TRUE;         // CMFCRibbonBar vftable +0x6b8 = 0xe2870
-//     BOOL bPrintPreview = m_pDockManager (+0x120) && m_pDockManager->+0x208;
-//     if (!bPrintPreview && m_pMenuBar (+0x110) && (m_pMenuBar->GetStyle() & WS_VISIBLE))
-//         if (m_pMenuBar->TranslateChar(nChar)) return TRUE;           // CMFCMenuBar vftable +0x738 = ?TranslateChar@CMFCToolBar@@ 0x157bd0
-//     for (node = CMFCToolBar::m_lstAllToolbars.head (0x3ab098; the list object at 0x3ab090 is what
-//          ?GetAllToolbars@CMFCToolBar@@ 0x157c70 returns); node; node = node->next) {
-//         pToolBar = node->data;  if (!pToolBar) AfxThrowInvalidArgException();      // 0x225b80
-//         if (bPrintPreview && !pToolBar->IsKindOf(<CRuntimeClass 0x2f77c8, name "CMFCPrintPreviewToolBar">)) continue;
-//         if (CWnd::FromHandlePermanent(pToolBar->m_hWnd) == NULL) continue;       // 0x2891d0
-//         if (pToolBar == m_pMenuBar) continue;
-//         if (!(pToolBar->GetStyle() & WS_VISIBLE)) continue;
-//         if (pToolBar->GetTopLevelFrame() != m_pFrame) continue;                  // 0x28c910
-//         if (pToolBar->TranslateChar(nChar)) return TRUE;                         // vftable +0x738
-//     }
-//     return FALSE;
-// The toolbar list is read through FindListStorage and TranslateChar uses the
-// class thunks.
+// Retail 0x64660: native members and retail virtual dispatch.
 // Symbol: ?OnMenuChar@CFrameImpl@@IEAAHI@Z
 extern "C" int MS_ABI impl__OnMenuChar_CFrameImpl__IEAAHI_Z(void* pThis, unsigned int nChar) {
     CMFCRibbonBar* pRibbonBar = nullptr;
@@ -2411,7 +2365,7 @@ extern "C" int MS_ABI impl__OnMenuChar_CFrameImpl__IEAAHI_Z(void* pThis, unsigne
     }
     CFrameWnd* pFrame = OwnerFrame(pThis);
     typedef CList<CObject*, CObject*> ObListData;
-    const ObListData* pData = openmfc::detail::filecore::FindListStorage<CObList, CObject*, CObject*>(
+    const ObListData* pData = reinterpret_cast<const ObListData*>(
         impl__GetAllToolbars_CMFCToolBar__SAAEBVCObList__XZ());
     if (pData == nullptr) {
         return FALSE;
@@ -2530,7 +2484,7 @@ extern "C" int MS_ABI impl__OnNcActivate_CFrameImpl__IEAAHH_Z(void* pThis, int b
         return FALSE;
     }
     EnsureGlobalDataInitialized();
-    return impl__IsDwmCompositionEnabled_AFX_GLOBAL_DATA__QEAAHXZ() ? FALSE : TRUE;
+    return impl__IsDwmCompositionEnabled_AFX_GLOBAL_DATA__QEAAHXZ(impl__afxGlobalData__3UAFX_GLOBAL_DATA__A) ? FALSE : TRUE;
 }
 
 // Transcribed from retail 0x655f0 (bCalcValidRects is never read):
@@ -2583,7 +2537,7 @@ extern "C" int MS_ABI impl__OnNcCalcSize_CFrameImpl__IEAAHHPEAUtagNCCALCSIZE_PAR
     if (RibbonReplacesCaption(pRibbonBar, pFrame->m_hWnd)) {
         bRibbonCaption = TRUE;
         EnsureGlobalDataInitialized();
-        if (impl__IsDwmCompositionEnabled_AFX_GLOBAL_DATA__QEAAHXZ()) {
+        if (impl__IsDwmCompositionEnabled_AFX_GLOBAL_DATA__QEAAHXZ(impl__afxGlobalData__3UAFX_GLOBAL_DATA__A)) {
             BOOL bSkipAdjust = FALSE;
             if ((impl__GetStyle_CWnd__QEBAKXZ(pFrame) & WS_MAXIMIZE) != 0 || IsFullScreen()) {
                 EnsureGlobalDataInitialized();
@@ -2641,7 +2595,7 @@ extern "C" unsigned int MS_ABI impl__OnNcHitTest_CFrameImpl__IEAAIVCPoint___Z(vo
     if (pRibbonBar != nullptr && ::IsWindowVisible(pRibbonBar->m_hWnd) &&
         pRibbonBar->m_bReplaceFrameCaption != 0 && pRibbonBar->m_bIsTransparentCaption != 0) {
         EnsureGlobalDataInitialized();
-        if (impl__IsDwmCompositionEnabled_AFX_GLOBAL_DATA__QEAAHXZ()) {
+        if (impl__IsDwmCompositionEnabled_AFX_GLOBAL_DATA__QEAAHXZ(impl__afxGlobalData__3UAFX_GLOBAL_DATA__A)) {
             LRESULT lResult = 0;
             CallDwmDefWindowProc(WndHandle(OwnerFrame(pThis)), WM_NCHITTEST, 0,
                                  MAKELPARAM(static_cast<WORD>(pt.x), static_cast<WORD>(pt.y)), &lResult);
@@ -2731,7 +2685,7 @@ extern "C" int MS_ABI impl__OnNcPaint_CFrameImpl__IEAAHXZ(void* pThis) {
     BOOL bRibbonCaption = FALSE;
     if (RibbonReplacesCaption(RibbonBar(pThis), WndHandle(pFrame))) {
         EnsureGlobalDataInitialized();
-        bRibbonCaption = impl__IsDwmCompositionEnabled_AFX_GLOBAL_DATA__QEAAHXZ() ? FALSE : TRUE;
+        bRibbonCaption = impl__IsDwmCompositionEnabled_AFX_GLOBAL_DATA__QEAAHXZ(impl__afxGlobalData__3UAFX_GLOBAL_DATA__A) ? FALSE : TRUE;
     }
     if (!(VisualManagerIsOwnerDrawCaption() && OleInPlaceActive(pThis) == 0) && !bRibbonCaption) {
         return FALSE;

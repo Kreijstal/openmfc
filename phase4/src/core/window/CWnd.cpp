@@ -847,19 +847,9 @@ extern "C" int MS_ABI impl__OnCommand_CWnd__MEAAH_K_J_Z(CWnd* pThis, WPARAM wPar
 }
 // Symbol: ?OnFinalRelease@CWnd@@UEAAXXZ
 extern "C" void MS_ABI impl__OnFinalRelease_CWnd__UEAAXXZ(CWnd* pThis) {
-    if (!pThis) {
-        return;
-    }
-
-    if (pThis->m_hWnd && ::IsWindow(pThis->m_hWnd)) {
-        // Release window resources as part of final COM/OLE lifetime transition.
-        if (!::DestroyWindow(pThis->m_hWnd)) {
-            openmfc::detail::FrameCompatibleVirtualCall<0x250>(pThis, &CWnd::PostNcDestroy);
-        }
-        return;
-    }
-
-    openmfc::detail::FrameCompatibleVirtualCall<0x250>(pThis, &CWnd::PostNcDestroy);
+    // Retail 0x28bac0: the two branches tail-dispatch distinct lifetime hooks.
+    if (pThis->m_hWnd) openmfc::detail::FrameCompatibleVirtualCall<0xd0>(pThis, &CWnd::DestroyWindow);
+    else openmfc::detail::FrameCompatibleVirtualCall<0x250>(pThis, &CWnd::PostNcDestroy);
 }
 // Symbol: ?OnNotify@CWnd@@MEAAH_K_JPEA_J@Z
 extern "C" int MS_ABI impl__OnNotify_CWnd__MEAAH_K_JPEA_J_Z(

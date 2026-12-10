@@ -19,6 +19,9 @@ extern "C" int MS_ABI impl__Open_CSettingsStore__UEAAHPEB_W_Z(void*, const wchar
 extern "C" int MS_ABI impl__CreateKey_CSettingsStore__UEAAHPEB_W_Z(void*, const wchar_t*);
 extern "C" int MS_ABI impl__Read_CSettingsStore__UEAAHPEB_WAEAVCObject___Z(void*, const wchar_t*, CObject*);
 extern "C" int MS_ABI impl__Write_CSettingsStore__UEAAHPEB_WAEAVCObject___Z(void*, const wchar_t*, CObject*);
+extern "C" const CObList* MS_ABI impl__GetAllToolbars_CMFCToolBar__SAAEBVCObList__XZ();
+extern "C" int MS_ABI impl__CommandToIndex_CMFCToolBar__QEBAHIH_Z(const CMFCToolBar*, UINT, int);
+extern "C" int MS_ABI impl__RemoveButton_CMFCToolBar__UEAAHH_Z(CMFCToolBar*, int);
 namespace {
 struct UserToolAccess : CUserTool {
     static UINT& Command(CUserTool* tool) { return tool->*(&UserToolAccess::m_uiCmdId); }
@@ -104,9 +107,8 @@ extern "C" int MS_ABI impl__MoveToolDown_CUserToolsManager__QEAAHPEAVCUserTool__
     auto next = position;
     list.GetNext(next);
     if (next == CObList::POSITION(nullptr)) return FALSE;
-    auto* neighbour = list.GetAt(next);
-    list.SetAt(position, neighbour);
-    list.SetAt(next, static_cast<CObject*>(tool));
+    list.RemoveAt(position);
+    list.InsertAfter(next, static_cast<CObject*>(tool));
     return TRUE;
 }
 // Symbol: ?MoveToolUp@CUserToolsManager@@QEAAHPEAVCUserTool@@@Z
@@ -117,9 +119,8 @@ extern "C" int MS_ABI impl__MoveToolUp_CUserToolsManager__QEAAHPEAVCUserTool___Z
     auto previous = position;
     list.GetPrev(previous);
     if (previous == CObList::POSITION(nullptr)) return FALSE;
-    auto* neighbour = list.GetAt(previous);
-    list.SetAt(position, neighbour);
-    list.SetAt(previous, static_cast<CObject*>(tool));
+    list.RemoveAt(position);
+    list.InsertBefore(previous, static_cast<CObject*>(tool));
     return TRUE;
 }
 // Symbol: ?RemoveTool@CUserToolsManager@@QEAAHPEAVCUserTool@@@Z
@@ -127,8 +128,22 @@ extern "C" int MS_ABI impl__RemoveTool_CUserToolsManager__QEAAHPEAVCUserTool___Z
     auto& list = static_cast<CUserToolsManager*>(pThis)->m_lstUserTools;
     auto position = list.Find(static_cast<CObject*>(tool));
     if (position == CObList::POSITION(nullptr)) return FALSE;
+    const UINT command = UserToolAccess::Command(static_cast<CUserTool*>(tool));
     list.RemoveAt(position);
     DeleteTool(static_cast<CObject*>(tool));
+    const auto* bars = impl__GetAllToolbars_CMFCToolBar__SAAEBVCObList__XZ();
+    auto pos = bars->GetHeadPosition();
+    while (pos != CObList::POSITION(nullptr)) {
+        auto* bar = static_cast<CMFCToolBar*>(bars->GetNext(pos));
+        int index = impl__CommandToIndex_CMFCToolBar__QEBAHIH_Z(bar, command, FALSE);
+        if (index < 0) continue;
+        do {
+            if (openmfc::detail::FrameUsesRetailSlots(bar)) openmfc::detail::FrameSlotCall<0x6a8, BOOL>(bar, index);
+            else impl__RemoveButton_CMFCToolBar__UEAAHH_Z(bar, index);
+            index = impl__CommandToIndex_CMFCToolBar__QEBAHIH_Z(bar, command, FALSE);
+        } while (index >= 0);
+        openmfc::detail::FrameCompatibleVirtualCall<0x428>(bar, &CMFCToolBar::AdjustLayout);
+    }
     return TRUE;
 }
 // Retail 0x183bb0 creates the profile key and delegates the native list.

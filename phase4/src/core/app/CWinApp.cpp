@@ -537,14 +537,21 @@ extern "C" void MS_ABI impl__SetCurrentHandles_CWinApp__QEAAXXZ(CWinApp* pThis) 
 }
 // Symbol: ?SetRegistryKey@CWinApp@@IEAAXPEB_W@Z
 extern "C" void MS_ABI impl__SetRegistryKey_CWinApp__IEAAXPEB_W_Z(CWinApp* pThis, const wchar_t* key) {
-    if (pThis) g_appRuntimeStates[pThis].registryRoot = key && *key ? std::wstring(L"Software\\") + key : L"Software\\OpenMFC";
+    // Retail 0x1cf7d0 owns copies of both strings in the native fields.
+    std::free(const_cast<wchar_t*>(pThis->m_pszRegistryKey));
+    pThis->m_pszRegistryKey = ::_wcsdup(key);
+    std::free(const_cast<wchar_t*>(pThis->m_pszProfileName));
+    pThis->m_pszProfileName = ::_wcsdup(pThis->m_pszAppName);
+    g_appRuntimeStates[pThis].registryRoot = std::wstring(L"Software\\") + key;
 }
+extern "C" int MS_ABI impl__AfxLoadString__YAHIPEA_WI_Z(UINT, wchar_t*, UINT);
+
 // Symbol: ?SetRegistryKey@CWinApp@@IEAAXI@Z
 extern "C" void MS_ABI impl__SetRegistryKey_CWinApp__IEAAXI_Z(CWinApp* pThis, unsigned int id) {
-    if (!pThis) return;
-    wchar_t buffer[64] = {};
-    std::swprintf(buffer, 64, L"OpenMFC\\%u", id);
-    g_appRuntimeStates[pThis].registryRoot = std::wstring(L"Software\\") + buffer;
+    // Retail 0x1cf830 loads into a 256-character buffer and delegates.
+    wchar_t buffer[256];
+    impl__AfxLoadString__YAHIPEA_WI_Z(id, buffer, 256);
+    impl__SetRegistryKey_CWinApp__IEAAXPEB_W_Z(pThis, buffer);
 }
 // Symbol: ?Unregister@CWinApp@@UEAAHXZ
 extern "C" int MS_ABI impl__Unregister_CWinApp__UEAAHXZ(CWinApp* pThis) {

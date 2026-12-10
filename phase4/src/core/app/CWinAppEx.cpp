@@ -21,6 +21,50 @@ extern void* g_pAfxMouseManager;
 extern "C" void* impl__afxKeyboardManager__3PEAVCKeyboardManager__EA;
 extern "C" void* impl__afxShellManager__3PEAVCShellManager__EA;
 
+extern "C" CString* MS_ABI impl__AFXGetRegPath__YA_AV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL__PEB_W0_Z(CString*, const wchar_t*, const wchar_t*);
+extern "C" void* MS_ABI impl__Create_CSettingsStoreSP__QEAAAEAVCSettingsStore__HH_Z(void*, int, int);
+extern "C" int MS_ABI impl__Open_CSettingsStore__UEAAHPEB_W_Z(void*, const wchar_t*);
+extern "C" int MS_ABI impl__Read_CSettingsStore__UEAAHPEB_WAEAV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL___Z(void*, const wchar_t*, CString*);
+extern "C" int MS_ABI impl__CreateKey_CSettingsStore__UEAAHPEB_W_Z(void*, const wchar_t*);
+extern "C" int MS_ABI impl__Write_CSettingsStore__UEAAHPEB_W0_Z(void*, const wchar_t*, const wchar_t*);
+namespace {
+CString ReadAppString(CWinAppEx* app, const wchar_t* section, const wchar_t* entry, const wchar_t* fallback) {
+    CString result(fallback);
+    if (!app || !section || !entry || !fallback) { AfxThrowInvalidArgException(); return result; }
+    CString path = app->GetRegSectionPath(section);
+    struct StoreOwner {
+        void* slots[2]{};
+        ~StoreOwner() { if (slots[0]) openmfc::detail::FrameSlotCall<8, void*>(slots[0], 1u); }
+    } owner;
+    void* store = impl__Create_CSettingsStoreSP__QEAAAEAVCSettingsStore__HH_Z(owner.slots, FALSE, TRUE);
+    if (!store) return result;
+    auto open = &impl__Open_CSettingsStore__UEAAHPEB_W_Z;
+    auto read = &impl__Read_CSettingsStore__UEAAHPEB_WAEAV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL___Z;
+    if (openmfc::detail::FrameUsesRetailSlots(store)) {
+        open = reinterpret_cast<decltype(open)>((*static_cast<void***>(store))[0x30 / 8]);
+        read = reinterpret_cast<decltype(read)>((*static_cast<void***>(store))[0xa8 / 8]);
+    }
+    CString value;
+    if (open(store, path) && read(store, entry, &value)) result = value;
+    return result;
+}
+BOOL WriteAppString(CWinAppEx* app, const wchar_t* section, const wchar_t* entry, const wchar_t* value) {
+    // Retail 0x1c9270, paired with the read-only settings-store path above.
+    if (!section || !entry || !value) { AfxThrowInvalidArgException(); return FALSE; }
+    CString path = app->GetRegSectionPath(section);
+    struct Owner { void* slots[2]{}; ~Owner() { if (slots[0]) openmfc::detail::FrameSlotCall<8, void*>(slots[0], 1u); } } owner;
+    void* store = impl__Create_CSettingsStoreSP__QEAAAEAVCSettingsStore__HH_Z(owner.slots, FALSE, FALSE);
+    if (!store) return FALSE;
+    auto create = &impl__CreateKey_CSettingsStore__UEAAHPEB_W_Z;
+    auto write = &impl__Write_CSettingsStore__UEAAHPEB_W0_Z;
+    if (openmfc::detail::FrameUsesRetailSlots(store)) {
+        create = reinterpret_cast<decltype(create)>((*static_cast<void***>(store))[0x28 / 8]);
+        write = reinterpret_cast<decltype(write)>((*static_cast<void***>(store))[0x70 / 8]);
+    }
+    return create(store, path) && write(store, entry, value);
+}
+}
+
 // Symbol: ??0CWinAppEx@@QEAA@H@Z
 extern "C" void* MS_ABI impl___0CWinAppEx__QEAA_H_Z(void* pThis, int smart) { return new (pThis) CWinAppEx(smart); }
 // Symbol: ??1CWinAppEx@@UEAA@XZ
@@ -53,13 +97,7 @@ extern "C" CString* MS_ABI impl__GetString_CWinAppEx__QEAA_AV__CStringT__WV__Str
 }
 // Symbol: ?GetSectionString@CWinAppEx@@QEAA?AV?$CStringT@_WV?$StrTraitMFC_DLL@_WV?$ChTraitsCRT@_W@ATL@@@@@ATL@@PEB_W00@Z
 extern "C" CString* MS_ABI impl__GetSectionString_CWinAppEx__QEAA_AV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL__PEB_W00_Z(CWinAppEx* pThis, CString* ret, const wchar_t* section, const wchar_t* entry, const wchar_t* defVal) {
-    if (!pThis) {
-        new (ret) CString(defVal ? defVal : L"");
-        return ret;
-    }
-    auto& state = g_winAppExStates[pThis];
-    auto it = state.strings.find(AppEntryKey(section, entry));
-    new (ret) CString(it == state.strings.end() ? CString(defVal ? defVal : L"") : it->second);
+    new (ret) CString(ReadAppString(pThis, section, entry, defVal));
     return ret;
 }
 // Symbol: ?WriteString@CWinAppEx@@QEAAHPEB_W0@Z
@@ -164,9 +202,7 @@ extern "C" int MS_ABI impl__WriteSectionInt_CWinAppEx__QEAAHPEB_W0H_Z(CWinAppEx*
 }
 // Symbol: ?WriteSectionString@CWinAppEx@@QEAAHPEB_W00@Z
 extern "C" int MS_ABI impl__WriteSectionString_CWinAppEx__QEAAHPEB_W00_Z(CWinAppEx* pThis, const wchar_t* section, const wchar_t* entry, const wchar_t* value) {
-    if (!pThis || !section || !entry) return FALSE;
-    g_winAppExStates[pThis].strings[AppEntryKey(section, entry)] = CString(value ? value : L"");
-    return TRUE;
+    return WriteAppString(pThis, section, entry, value);
 }
 // Symbol: ?GetSectionObject@CWinAppEx@@QEAAHPEB_W0AEAVCObject@@@Z
 extern "C" int MS_ABI impl__GetSectionObject_CWinAppEx__QEAAHPEB_W0AEAVCObject___Z(CWinAppEx* pThis, const wchar_t* section, const wchar_t* entry, CObject*) {
@@ -259,12 +295,12 @@ extern "C" int MS_ABI impl__SaveState_CWinAppEx__QEAAHPEAVCMDIFrameWndEx__PEB_W_
 // Symbol: ?LoadState@CWinAppEx@@QEAAHPEAVCOleIPFrameWndEx@@PEB_W@Z
 extern "C" int MS_ABI impl__LoadState_CWinAppEx__QEAAHPEAVCOleIPFrameWndEx__PEB_W_Z(CWinAppEx* pThis, void* frame, const wchar_t* section) {
     return pThis ? openmfc::detail::FrameVirtualCall<0x230>(pThis, &CWinAppEx::LoadState, section,
-        openmfc::detail::FindTearOffFrameImpl(static_cast<CFrameWnd*>(frame))) : FALSE;
+        static_cast<void*>(static_cast<unsigned char*>(frame) + 0x298)) : FALSE;
 }
 // Symbol: ?SaveState@CWinAppEx@@QEAAHPEAVCOleIPFrameWndEx@@PEB_W@Z
 extern "C" int MS_ABI impl__SaveState_CWinAppEx__QEAAHPEAVCOleIPFrameWndEx__PEB_W_Z(CWinAppEx* pThis, void* frame, const wchar_t* section) {
     return pThis ? openmfc::detail::FrameVirtualCall<0x240>(pThis, &CWinAppEx::SaveState, section,
-        openmfc::detail::FindTearOffFrameImpl(static_cast<CFrameWnd*>(frame))) : FALSE;
+        static_cast<void*>(static_cast<unsigned char*>(frame) + 0x298)) : FALSE;
 }
 // Symbol: ?ReloadWindowPlacement@CWinAppEx@@MEAAHPEAVCFrameWnd@@@Z
 extern "C" int MS_ABI impl__ReloadWindowPlacement_CWinAppEx__MEAAHPEAVCFrameWnd___Z(CWinAppEx* pThis, CFrameWnd* frame) {
@@ -406,11 +442,22 @@ int CWinAppEx::GetDataVersion() const {
     return (m_iSavedVersionMajor << 16) + prefix + (m_iSavedVersionMinor - tens * 10) * (prefix >= 10 ? 16 : 256);
 }
 const wchar_t* CWinAppEx::SetRegistryBase(const wchar_t* lpszSectionName) { m_strRegSection = lpszSectionName ? lpszSectionName : L""; return static_cast<const wchar_t*>(m_strRegSection); }
-CString CWinAppEx::GetRegSectionPath(const wchar_t* lpszSectionAdd) { CString path = m_strRegSection; if (lpszSectionAdd && *lpszSectionAdd) { if (static_cast<const wchar_t*>(path)[0] != 0) path += L"\\"; path += lpszSectionAdd; } return path; }
+CString CWinAppEx::GetRegSectionPath(const wchar_t* lpszSectionAdd) {
+    // Retail 0x1c7afa uses the application registry prefix and a trailing separator.
+    CString path;
+    impl__AFXGetRegPath__YA_AV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL__PEB_W0_Z(&path, m_strRegSection, nullptr);
+    if (lpszSectionAdd && *lpszSectionAdd) { path += lpszSectionAdd; path += L"\\"; }
+    return path;
+}
 int CWinAppEx::GetInt(const wchar_t* lpszEntry, int nDefault) { auto& state = g_winAppExStates[this]; auto it = state.ints.find(AppEntryKey(static_cast<const wchar_t*>(m_strRegSection), lpszEntry)); return it == state.ints.end() ? nDefault : it->second; }
 BOOL CWinAppEx::WriteInt(const wchar_t* lpszEntry, int nValue) { g_winAppExStates[this].ints[AppEntryKey(static_cast<const wchar_t*>(m_strRegSection), lpszEntry)] = nValue; return TRUE; }
-CString CWinAppEx::GetString(const wchar_t* lpszEntry, const wchar_t* lpszDefault) { auto& state = g_winAppExStates[this]; auto it = state.strings.find(AppEntryKey(static_cast<const wchar_t*>(m_strRegSection), lpszEntry)); return it == state.strings.end() ? CString(lpszDefault ? lpszDefault : L"") : it->second; }
-BOOL CWinAppEx::WriteString(const wchar_t* lpszEntry, const wchar_t* lpszValue) { g_winAppExStates[this].strings[AppEntryKey(static_cast<const wchar_t*>(m_strRegSection), lpszEntry)] = CString(lpszValue ? lpszValue : L""); return TRUE; }
+CString CWinAppEx::GetString(const wchar_t* lpszEntry, const wchar_t* lpszDefault) {
+    // Retail GetString delegates to GetSectionString with an empty addition.
+    return ReadAppString(this, L"", lpszEntry, lpszDefault);
+}
+BOOL CWinAppEx::WriteString(const wchar_t* lpszEntry, const wchar_t* lpszValue) {
+    return WriteAppString(this, L"", lpszEntry, lpszValue);
+}
 namespace {
 void* AppTearOffFrame(CWnd* mainWindow, void* impl) {
     if (impl) return impl;

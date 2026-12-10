@@ -715,15 +715,9 @@ __int64 CFrameWnd::OnHelpHitTest(unsigned __int64 wParam, __int64 lParam) {
     return static_cast<__int64>(pHelp->dwContextId);
 }
 __int64 CFrameWnd::OnHelpPromptAddr(unsigned __int64 wParam, __int64 lParam) {
-    (void)wParam;
-    auto* pHelp = reinterpret_cast<HELPINFO*>(static_cast<LPARAM>(lParam));
-    if (pHelp && pHelp->dwContextId) {
-        CString message;
-        openmfc::detail::FrameCompatibleVirtualCall<0x2f8>(this, &CFrameWnd::GetMessageString, static_cast<unsigned int>(pHelp->dwContextId), message);
-        SetMessageText(message.GetString());
-        return 1;
-    }
-    return 0;
+    // Retail 0x29f580 returns the address of m_dwPromptContext.
+    (void)wParam; (void)lParam;
+    return reinterpret_cast<LRESULT>(reinterpret_cast<unsigned char*>(this) + 0x100);
 }
 
 void CFrameWnd::OnHScroll(unsigned int nSBCode, unsigned int nPos, CScrollBar* pScrollBar) {

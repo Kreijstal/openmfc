@@ -59,3 +59,11 @@ decltype(auto) FrameCompatibleVirtualCall(Object* p, Method method, A&&... args)
 }
 
 }
+
+namespace openmfc::detail {
+// Scalar/pointer-returning retail slots, including hooks absent from local declarations.
+template<std::size_t Offset, class Result = void, class... Args>
+Result FrameSlotCall(void* object, Args... args) {
+    return reinterpret_cast<Result(*)(void*, Args...)>((*static_cast<void***>(object))[Offset / 8])(object, args...);
+}
+}

@@ -1,3 +1,4 @@
+#include "detail/FramePosition.h"
 // CDataRecoveryHandler — OpenMFC implementation.
 // Sources: collections_strings.cpp, manual_small_stub_implementations.cpp (placeholders),
 // rewritten from the retail disassembly.
@@ -136,11 +137,11 @@ extern "C" void MS_ABI impl__AfxThrowInvalidArgException__YAXXZ();
 //   core/collections/CStringList.cpp : ctor / dtor / AddTail(const CString&) / RemoveHead / FindIndex
 extern "C" void* MS_ABI impl___0CStringList__QEAA__J_Z(CStringList* pThis, long long nBlockSize);
 extern "C" void MS_ABI impl___1CStringList__UEAA_XZ(CStringList* pThis);
-extern "C" CStringList::POSITION MS_ABI impl__AddTail_CStringList__QEAAPEAU__POSITION__AEBV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL___Z(
+extern "C" void* MS_ABI impl__AddTail_CStringList__QEAAPEAU__POSITION__AEBV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL___Z(
     CStringList* pThis, const CString& value);
 extern "C" void MS_ABI impl__RemoveHead_CStringList__QEAA_AV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL__XZ(
     CStringList* pThis, void* ret);
-extern "C" CStringList::POSITION MS_ABI impl__FindIndex_CStringList__QEBAPEAU__POSITION____J_Z(const CStringList* pThis, long long nIndex);
+extern "C" void* MS_ABI impl__FindIndex_CStringList__QEBAPEAU__POSITION____J_Z(const CStringList* pThis, long long nIndex);
 //   core/runtime/CObject.cpp : ?GetRuntimeClass@CObject@@UEBAPEAUCRuntimeClass@@XZ
 extern "C" CRuntimeClass* MS_ABI impl__GetRuntimeClass_CObject__UEBAPEAUCRuntimeClass__XZ(const void* pThis);
 //   detail/RegcoreSupport.cpp : ?AfxGetApp@@ (retail: AfxGetModuleState()->m_pCurrentWinApp, 0x133930 + 8)
@@ -732,7 +733,7 @@ extern "C" void* MS_ABI impl___0CDataRecoveryHandler__QEAA_KH_Z(void* pThis, DWO
 extern "C" void MS_ABI impl___1CDataRecoveryHandler__UEAA_XZ(void* pThis) {
     S_DRH* s = Self(pThis);
     s->vfptr = const_cast<void**>(g_DRH_Vtbl);
-    while (impl__FindIndex_CStringList__QEBAPEAU__POSITION____J_Z(List(s), 0) != CStringList::POSITION(nullptr)) {
+    while (openmfc::detail::FrameStringPosition(impl__FindIndex_CStringList__QEBAPEAU__POSITION____J_Z(List(s), 0)) != CStringList::POSITION(nullptr)) {
         RetStr strFile;
         impl__RemoveHead_CStringList__QEAA_AV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL__XZ(List(s), strFile.slot());
         ::DeleteFileW(strFile.get());

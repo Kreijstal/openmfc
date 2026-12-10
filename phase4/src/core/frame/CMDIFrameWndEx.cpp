@@ -1,3 +1,4 @@
+#include "detail/FrameRecalcLayout.h"
 #include "detail/FrameVirtualCall.h"
 #include "detail/FrameFamilyVtables.h"
 // CMDIFrameWndEx — OpenMFC implementation.
@@ -404,6 +405,7 @@ CDockingManager* openmfc::detail::mfccore::DockingManagerForMdiFrame(CMDIFrameWn
 
 
 
+extern "C" int MS_ABI impl__SubclassWindow_CWnd__QEAAHPEAUHWND_____Z(CWnd*, HWND);
 // Symbol: ?CreateObject@CMDIFrameWndEx@@SAPEAVCObject@@XZ
 extern "C" CObject* MS_ABI impl__CreateObject_CMDIFrameWndEx__SAPEAVCObject__XZ() {
     return new CMDIFrameWndEx();
@@ -1179,32 +1181,13 @@ extern "C" void MS_ABI impl__OnActivateApp_CMDIFrameWndEx__IEAAXHK_Z(
     (void)pThis; (void)bActive; (void)dwThreadID;
 }
 
-// CMDIFrameWndEx::OnAfterTaskbarActivate(WPARAM, LPARAM) — retail entry RVA
-// 0x8adb0, transcribed:
-//     this-><vtable +0x3a0>(NULL);       // AdjustDockingLayout(NULL)
-//     this-><vtable +0x300>(TRUE);       // RecalcLayout(TRUE)
-//     CWnd::SetWindowPos(NULL, -1, -1, -1, -1, 0x37);
-//     ::RedrawWindow(this->m_hWnd, NULL, NULL, 0x585);
-//     m_dockManager.RedrawAllMiniFrames();          // RVA 0x18004ead0
-//     if (lParam != 0 && ::IsWindow((HWND)lParam)) ::SetFocus((HWND)lParam);
-//     return 0;
-// The two vtable byte offsets are named from the retail CMDIFrameWndEx vtable
-// at RVA 0x2ec8f8: slot 116 (+0x3a0) is AdjustDockingLayout, slot 96 (+0x300)
-// is RecalcLayout. 0x37 = SWP_NOSIZE|SWP_NOMOVE|SWP_NOZORDER|SWP_NOACTIVATE|
-// SWP_FRAMECHANGED; 0x585 = RDW_INVALIDATE|RDW_ERASE|RDW_ALLCHILDREN|
-// RDW_UPDATENOW|RDW_FRAME.
-// DEVIATION: CDockingManager::RedrawAllMiniFrames is skipped — the manager at
-// this+0x228 is not modeled. Everything else is reproduced, except that the
-// AdjustDockingLayout call goes through the impl__ thunk rather than the
-// object's vtable (so a derived client override is not dispatched to), and
-// retail issues the SetWindowPos/RedrawWindow pair unconditionally where this
-// body first checks m_hWnd.
+// Retail 0x8a800: native members and retail virtual dispatch.
 // Symbol: ?OnAfterTaskbarActivate@CMDIFrameWndEx@@IEAA_J_K_J@Z
 extern "C" __int64 MS_ABI impl__OnAfterTaskbarActivate_CMDIFrameWndEx__IEAA_J_K_J_Z(
     CMDIFrameWndEx* pThis, unsigned __int64 wParam, __int64 lParam) {
     (void)wParam;
     if (!pThis) return 0;
-    impl__AdjustDockingLayout_CMDIFrameWndEx__UEAAXPEAX_Z(pThis, nullptr);
+    openmfc::detail::FrameSlotCall<0x3a0>(pThis, static_cast<void*>(nullptr));
     openmfc::detail::FrameVirtualCall<0x300>(pThis, &CMDIFrameWndEx::RecalcLayout, TRUE);
     if (pThis->m_hWnd != nullptr) {
         ::SetWindowPos(pThis->m_hWnd, nullptr, -1, -1, -1, -1,
@@ -1214,6 +1197,7 @@ extern "C" __int64 MS_ABI impl__OnAfterTaskbarActivate_CMDIFrameWndEx__IEAA_J_K_
                        RDW_INVALIDATE | RDW_ERASE | RDW_ALLCHILDREN |
                        RDW_UPDATENOW | RDW_FRAME);
     }
+    impl__RedrawAllMiniFrames_CDockingManager__QEAAXXZ(&pThis->m_dockManager);
     HWND hWndFocus = reinterpret_cast<HWND>(static_cast<INT_PTR>(lParam));
     if (hWndFocus != nullptr && ::IsWindow(hWndFocus)) {
         ::SetFocus(hWndFocus);
@@ -1426,7 +1410,9 @@ int CMDIFrameWndEx::CreateClient(void* create, CMenu* menu) {
 }
 
 BOOL CMDIFrameWndEx::OnCreateClient(CREATESTRUCTW* create, CCreateContext*) {
-    return openmfc::detail::FrameVirtualCall<0x390>(this, &CMDIFrameWnd::CreateClient, create, nullptr);
+    if (!impl__OnCreateClient_CMDIFrameWnd__UEAAHPEAUtagCREATESTRUCTW__PEAUCCreateContext___Z(this, create, nullptr)) return FALSE;
+    if (m_bDoSubclass) impl__SubclassWindow_CWnd__QEAAHPEAUHWND_____Z(reinterpret_cast<CWnd*>(m_wndClientArea), m_hWndMDIClient);
+    return TRUE;
 }
 
 // Symbol: ?OnCreateClient@CMDIFrameWndEx@@MEAAHPEAUtagCREATESTRUCTW@@PEAUCCreateContext@@@Z
@@ -1479,19 +1465,11 @@ extern "C" int MS_ABI impl__OnDrawMenuImage_CMDIFrameWndEx__UEAAHPEAVCDC__PEBVCM
     return FALSE;
 }
 
-// CMDIFrameWndEx::OnExitSizeMove() — retail entry RVA 0x89cf0, transcribed:
-//     this-><vtable +0x300>(TRUE);            // RecalcLayout(TRUE)
-//     jmp m_dockManager.<vtable +0x70>();     // this+0x228, dock mgr slot 14 =
-//        // ?FixupVirtualRects@CDockingManager@@UEAAXXZ (0x1800480e0), read out
-//        // of the manager vtable at RVA 0x2e4070
-// The frame vtable offset is named from the retail CMDIFrameWndEx vtable at
-// RVA 0x2ec8f8: slot 96 (+0x300) is CMDIFrameWndEx::RecalcLayout.
-// DEVIATION: the trailing docking-manager virtual is skipped — no
-// CDockingManager is reachable from OpenMFC's CMDIFrameWndEx.
+// Retail 0x89740: native members and retail virtual dispatch.
 // Symbol: ?OnExitSizeMove@CMDIFrameWndEx@@IEAAXXZ
 extern "C" void MS_ABI impl__OnExitSizeMove_CMDIFrameWndEx__IEAAXXZ(CMDIFrameWndEx* pThis) {
-    if (!pThis) return;
     openmfc::detail::FrameVirtualCall<0x300>(pThis, &CMDIFrameWndEx::RecalcLayout, TRUE);
+    openmfc::detail::FrameSlotCall<0x70>(&pThis->m_dockManager);
 }
 
 // CMDIFrameWndEx::OnGetMinMaxInfo(MINMAXINFO*) — retail entry RVA 0x8a0c0,
@@ -2292,66 +2270,11 @@ extern "C" int MS_ABI impl__PreTranslateMessage_CMDIFrameWndEx__UEAAHPEAUtagMSG_
     return impl__PreTranslateMessage_CMDIFrameWnd__UEAAHPEAUtagMSG___Z(pThis, pMsg);
 }
 
-// CMDIFrameWndEx::RecalcLayout(BOOL bNotify) — retail entry RVA 0x89950
-// (mfc140; 0x893a0 mfc140u), transcribed:
-//     if (m_bInRecalcLayout /* CFrameWnd +0x1a0 */) return;
-//     int nWasInPlace = m_Impl.+0x30;                    // this+0x5c0
-//     m_bInRecalcLayout = 1;  m_Impl.+0x30 = 0;
-//     COleClientItem* pItem = this-><vtable +0x468>();   // GetInPlaceActiveItem
-//     if (pItem && pItem->+0xa8 && pItem->+0x90 == 4 /* activeUIState */) {
-//         m_Impl.+0x30 = 1;  m_Impl.+0x34 /* this+0x5c4 */ = (GetStyle() & 0xc00000 /* WS_CAPTION */) != 0;
-//     }
-//     if (!m_bIsMinimized /* +0x210 */) {
-//         CFrameWnd* pParent = m_dockManager.+0x1b0;     // this+0x3d8, the frame OnCreate stores
-//         if (m_dockManager.+0x208 == 0 &&
-//             (pParent == NULL || pParent->m_hWnd == NULL || pParent->+0x120 /* CFrameWnd::m_pNotifyHook */ == NULL)) {
-//             m_dockManager.<vtable +0x78>(bNotify);     // CDockingManager::RecalcLayout (slot 15)
-//         } else if (m_pViewActive /* +0x170 */ && m_pViewActive->IsKindOf(RUNTIME_CLASS(CPreviewViewEx))) {
-//             m_dockManager.<vtable +0x78>(bNotify);
-//             m_pViewActive->SetWindowPos(NULL, bounds.left, bounds.top, bounds.Width(), bounds.Height(),
-//                                         SWP_NOZORDER | SWP_NOACTIVATE);   // bounds = m_dockManager.+0x1c8 (this+0x3f0)
-//             goto done;
-//         } else if (bNotify && pParent && pParent->m_hWnd && pParent->+0x120) {
-//             ActiveItemRecalcLayout();                  // 0x89b60 mfc140
-//             goto done;
-//         } else {
-//             m_bInRecalcLayout = 0;  CFrameWnd::RecalcLayout(bNotify);   // 0x29e090 mfc140
-//         }
-//         this-><vtable +0x430>();                       // AdjustClientArea (slot 134)
-//     }
-// done:
-//     int nNow = m_Impl.+0x30;  m_bInRecalcLayout = 0;
-//     if (nWasInPlace != nNow) {
-//         if (m_Impl.+0x34 == 0) ModifyStyle(nNow ? WS_CAPTION : 0, nNow ? 0 : WS_CAPTION, 0);   // 0x2a7600
-//         m_Impl.OnChangeVisualManager();                // 0x66700 mfc140
-//         SetWindowPos(NULL, -1, -1, -1, -1, 0x37);       // 0x2a7970 mfc140
-//     }
-// DEVIATIONS, deliberate: (1) the in-place-item bookkeeping needs COleClientItem
-// members OpenMFC does not model, and GetInPlaceActiveItem cannot return an
-// item in this tree, so nWasInPlace == nNow always and the caption toggle is
-// never taken; (2) m_dockManager.+0x208, the preview view's bounds rect at
-// m_dockManager+0x1c8 and CFrameWnd::m_pNotifyHook are not modeled, so the
-// branch cannot be chosen as retail does.  Following core/frame/CFrameWndEx.cpp
-// (see its RecalcLayout), BOTH the docking manager's RecalcLayout and
-// CFrameWnd::RecalcLayout are run: OpenMFC's CDockingManager does not lay the
-// frame out by itself, so dropping the base call would leave the frame without
-// a layout.  The re-entrancy guard is FrameExtra::bInRecalcLayout, a stand-in
-// for the CFrameWnd member OpenMFC does not name.
+// Retail 0x893a0: native members and retail virtual dispatch.
 // Symbol: ?RecalcLayout@CMDIFrameWndEx@@UEAAXH@Z
 extern "C" void MS_ABI impl__RecalcLayout_CMDIFrameWndEx__UEAAXH_Z(CMDIFrameWndEx* pThis, int bNotify) {
-    if (!pThis) return;
-    CMDIFrameWndEx* extra = pThis;
-    if (extra == nullptr || extra->m_retailTail.m_bInRecalcLayout) {
-        return;
-    }
-    extra->m_retailTail.m_bInRecalcLayout = TRUE;
-    if (Tail(pThis)->m_bIsMinimized == 0) {
-        impl__RecalcLayout_CDockingManager__UEAAXH_Z(&extra->m_dockManager, bNotify);
-        extra->m_retailTail.m_bInRecalcLayout = FALSE;
-        impl__RecalcLayout_CFrameWnd__UEAAXH_Z(pThis, bNotify);
-        impl__AdjustClientArea_CMDIFrameWndEx__UEAAXXZ(pThis);
-    }
-    extra->m_retailTail.m_bInRecalcLayout = FALSE;
+    openmfc::detail::RecalcNativeFrame<0x468, 0x430>(pThis, bNotify,
+        &impl__ActiveItemRecalcLayout_CMDIFrameWndEx__QEAAXXZ);
 }
 
 // CMDIFrameWndEx::RegisterAllMDIChildrenWithTaskbar(BOOL bRegister) — retail

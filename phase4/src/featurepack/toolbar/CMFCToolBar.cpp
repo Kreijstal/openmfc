@@ -3408,18 +3408,26 @@ extern "C" int MS_ABI impl__SmartUpdate_CMFCToolBar__MEAAHAEBVCObList___Z(
     // (0x180159950) is not modeled.
     return 0;
 }
-// Retail (0x180154c40) computes the size via SizeToolBar and CanBeResized.
-// CSize is returned through the hidden return pointer used by MSVC for the
-// exported ?AVCSize@@ methods (see cbarcore.cpp).
+
+extern "C" int MS_ABI impl__CalcMaxButtonHeight_CMFCToolBar__MEAAHXZ(CMFCToolBar*);
+extern "C" CSize* MS_ABI impl__CalcSize_CMFCToolBar__UEAA_AVCSize__H_Z(CMFCToolBar*, CSize*, int);
+// Retail 0x154c40: native members and retail virtual dispatch.
 // Symbol: ?StretchPane@CMFCToolBar@@UEAA?AVCSize@@HH@Z
 extern "C" CSize* MS_ABI impl__StretchPane_CMFCToolBar__UEAA_AVCSize__HH_Z(CMFCToolBar* pThis, CSize* pRet, int cx, int cy)
 {
-    if (!pRet) return pRet;
-    new(pRet) CSize(0, 0);
-    if (!pThis) return pRet;
-    (void)cx; (void)cy;
-    // TODO(clean-room): transcribed partially -- retail sizes the pane through
-    // SizeToolBar and CanBeResized (vslot 0x2d8); not modeled.
+    // Retail 0x154c40; preserve every override and the hidden result ABI.
+    if (pThis->m_pCustomizeBtn) *reinterpret_cast<BOOL*>(reinterpret_cast<unsigned char*>(pThis->m_pCustomizeBtn) + 0x148) = FALSE;
+    const bool native = openmfc::detail::FrameUsesRetailSlots(pThis);
+    *reinterpret_cast<int*>(reinterpret_cast<unsigned char*>(pThis) + 0x1130) = native ?
+        openmfc::detail::FrameSlotCall<0x848, int>(pThis) : impl__CalcMaxButtonHeight_CMFCToolBar__MEAAHXZ(pThis);
+    new (pRet) CSize(0, 0);
+    impl__SizeToolBar_CMFCToolBar__IEAAXHH_Z(pThis, cx, cy);
+    const BOOL vertical = !(native ? openmfc::detail::FrameSlotCall<0x2d8, BOOL>(pThis) : (pThis->m_dwStyle & CBRS_ORIENT_HORZ));
+    if (native) {
+        auto calc = reinterpret_cast<CSize*(*)(void*, CSize*, BOOL)>((*reinterpret_cast<void***>(pThis))[0x558 / 8]);
+        calc(pThis, pRet, vertical);
+    } else impl__CalcSize_CMFCToolBar__UEAA_AVCSize__H_Z(pThis, pRet, vertical);
+    if (!*reinterpret_cast<void**>(reinterpret_cast<unsigned char*>(pThis) + 0x128)) pThis->m_nMRUWidth = vertical ? pRet->cy : pRet->cx;
     return pRet;
 }
 // Retail (RVA 0x156cb0, mfc140u) is the WH_MOUSE hook procedure SetHelpMode
@@ -4094,6 +4102,9 @@ CMFCToolBar::CMFCToolBar() {
     m_bShowHotBorder = TRUE;
 }
 CMFCToolBar::~CMFCToolBar() {
+    // Retail 0x14d6b0 owns both original-button lists.
+    while (!m_OrigButtons.IsEmpty()) delete m_OrigButtons.RemoveHead();
+    while (!m_OrigResetButtons.IsEmpty()) delete m_OrigResetButtons.RemoveHead();
     if (m_bStretchButton) EndToolbarStretch(*this, false);
     if (impl__m_pSelToolbar_CMFCToolBar__1PEAV1_EA == this) impl__m_pSelToolbar_CMFCToolBar__1PEAV1_EA = nullptr;
     m_DropTarget.Revoke();
@@ -4101,8 +4112,7 @@ CMFCToolBar::~CMFCToolBar() {
     if (m_hWnd) ::RemoveWindowSubclass(m_hWnd, FeatureToolbarPaintSubclass, reinterpret_cast<UINT_PTR>(this));
     // Retail (~CMFCToolBar, RVA 0x14d6b0 mfc140u) ends with
     // m_AccelKeys.RemoveAll() at 0x14d759; release the map's blocks the same
-    // way.  (Retail also deletes the m_OrigButtons / m_OrigResetButtons items
-    // and calls RemoveAllButtons first; those are not reproduced here.)
+    // way. ClearToolBarState below releases the live native button list.
     AccelMapRemoveAll(AccelKeysOf(this));
     ClearToolBarState(this);
 }

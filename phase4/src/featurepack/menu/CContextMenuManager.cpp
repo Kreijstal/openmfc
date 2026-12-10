@@ -1,3 +1,4 @@
+#include "detail/FrameVirtualCall.h"
 #include "detail/FrameNativeCollections.h"
 #include "detail/FrameFamilyVtables.h"
 // CContextMenuManager — OpenMFC implementation.
@@ -7,6 +8,28 @@
 
 #include "detail/MfccoreSupport.h"
 
+extern "C" unsigned char impl__afxMenuHash__3VCMenuHash__A[128];
+extern "C" int MS_ABI impl__RemoveMenu_CMenuHash__QEAAHPEAUHMENU_____Z(CMenuHash*, HMENU);
+extern "C" void MS_ABI impl__SetOrigButtons_CMFCToolBar__QEAAXAEBVCObList___Z(CMFCToolBar*, const CObList*);
+namespace {
+void DeleteOriginals(CObList& list) { while (!list.IsEmpty()) delete list.RemoveHead(); }
+void CloneOriginals(const CObList& from, CObList& to) {
+    auto position = from.GetHeadPosition();
+    while (position != CObList::POSITION(nullptr)) {
+        CObject* source = from.GetNext(position);
+        auto* runtime = openmfc::detail::FrameSlotCall<0, CRuntimeClass*>(source);
+        if (!runtime) AfxThrowInvalidArgException();
+        CObject* clone = runtime->CreateObject();
+        openmfc::detail::FrameSlotCall<0x38>(clone, source);
+        to.AddTail(clone);
+    }
+}
+void ClearContextOriginals(CContextMenuManager& manager) {
+    openmfc::detail::FrameMap<UINT, CObList*> originals(manager.m_MenuOriginalItems);
+    originals.Each([](UINT, CObList* list) { if (list) { DeleteOriginals(*list); delete list; } });
+    originals.Clear();
+}
+}
 // Symbol: ??0CContextMenuManager@@QEAA@XZ
 extern "C" void* MS_ABI impl___0CContextMenuManager__QEAA_XZ(void* pThis) { return new (pThis) CContextMenuManager(); }
 // Symbol: ??1CContextMenuManager@@UEAA@XZ
@@ -35,9 +58,16 @@ extern "C" void MS_ABI impl__CopyOriginalMenuItemsFromMenu_CContextMenuManager__
     unsigned int uiMenuResId,
     CMFCPopupMenuBar& menuBar)
 {
-    if (!pThis) return;
-    HMENU menu = pThis->GetMenuById(uiMenuResId);
-    if (menu) menuBar.ImportFromMenu(menu, FALSE);
+    // Retail 0x30b90 replaces the button snapshot, retaining both HMENU maps.
+    openmfc::detail::FrameMap<UINT, CObList*> originals(pThis->m_MenuOriginalItems);
+    CObList* list = nullptr;
+    if (auto* entry = originals.Find(uiMenuResId)) { list = *entry; DeleteOriginals(*list); }
+    if (menuBar.m_OrigButtons.IsEmpty()) {
+        if (list) { originals.Remove(uiMenuResId); delete list; }
+        return;
+    }
+    if (!list) originals[uiMenuResId] = list = new CObList;
+    CloneOriginals(menuBar.m_OrigButtons, *list);
 }
 // Symbol: ?CopyOriginalMenuItemsToMenu@CContextMenuManager@@IEAAXIAEAVCMFCPopupMenuBar@@@Z
 extern "C" void MS_ABI impl__CopyOriginalMenuItemsToMenu_CContextMenuManager__IEAAXIAEAVCMFCPopupMenuBar___Z(
@@ -45,16 +75,12 @@ extern "C" void MS_ABI impl__CopyOriginalMenuItemsToMenu_CContextMenuManager__IE
     unsigned int uiMenuResId,
     CMFCPopupMenuBar& menuBar)
 {
-    if (!pThis) return;
-    HMENU originalMenu = pThis->GetMenuById(uiMenuResId);
-    if (!originalMenu) return;
-    HMENU clonedMenu = menuBar.ExportToMenu();
-    if (!clonedMenu) return;
-    openmfc::detail::FrameMap<UINT, HMENU>(pThis->m_Menus)[uiMenuResId] = clonedMenu;
-    openmfc::detail::FrameMap<CString, HMENU>(pThis->m_MenuNames).Each([&](const CString& name, HMENU& menu) {
-        if (menu == originalMenu) menu = clonedMenu;
-    });
-    if (clonedMenu != originalMenu) ::DestroyMenu(originalMenu);
+    // Retail 0x30a70 transfers cloned buttons through SetOrigButtons.
+    auto* entry = openmfc::detail::FrameMap<UINT, CObList*>(pThis->m_MenuOriginalItems).Find(uiMenuResId);
+    if (!entry || (*entry)->IsEmpty()) return;
+    CObList clones;
+    CloneOriginals(**entry, clones);
+    impl__SetOrigButtons_CMFCToolBar__QEAAXAEBVCObList___Z(&menuBar, &clones);
 }
 // Symbol: ?LoadState@CContextMenuManager@@UEAAHPEB_W@Z
 extern "C" int MS_ABI impl__LoadState_CContextMenuManager__UEAAHPEB_W_Z(CContextMenuManager* pThis, const wchar_t* profile) { return pThis ? pThis->CContextMenuManager::LoadState(profile) : FALSE; }
@@ -103,7 +129,7 @@ BOOL CContextMenuManager::AddMenu(const wchar_t* name, UINT id) {
     // Keep ownership in m_Menus: retail stores the complete loaded menu.
     HMENU stored = owned ? owned : menu;
     auto menus = openmfc::detail::FrameMap<UINT, HMENU>(m_Menus);
-    if (auto* old = menus.Find(id); old && *old && *old != stored) ::DestroyMenu(*old);
+    if (menus.Find(id)) { ::DestroyMenu(stored); return FALSE; }
     menus[id] = stored;
     auto names = openmfc::detail::FrameMap<CString, HMENU>(m_MenuNames);
     if (name) names[CString(name)] = stored;
@@ -120,6 +146,7 @@ HMENU CContextMenuManager::GetMenuByName(const wchar_t* name, UINT* id) const {
     return *menu;
 }
 void CContextMenuManager::GetMenuNames(CStringList& names) const {
+    names.RemoveAll();
     openmfc::detail::FrameMap<CString, HMENU>(const_cast<unsigned char*>(m_MenuNames)).Each([&](const CString& name, HMENU) { names.AddTail(name); });
 }
 BOOL CContextMenuManager::ShowPopupMenu(UINT uiMenuResId, int x, int y, CWnd* pWndOwner, BOOL bOwnMessage, BOOL bRightAlign) {
@@ -145,6 +172,12 @@ UINT CContextMenuManager::TrackPopupMenu(HMENU hmenuPopup, int x, int y, CWnd* p
 BOOL CContextMenuManager::LoadState(const wchar_t*) { return TRUE; }
 BOOL CContextMenuManager::SaveState(const wchar_t*) { return TRUE; }
 BOOL CContextMenuManager::ResetState() {
-    ClearContextMenus(*this);
+    // Retail 0x308c0 invalidates cached bars and original items only.
+    openmfc::detail::FrameMap<UINT, HMENU>(m_Menus).Each([](UINT, HMENU menu) {
+        HMENU popup = ::GetSubMenu(menu, 0);
+        if (!popup) AfxThrowInvalidArgException();
+        impl__RemoveMenu_CMenuHash__QEAAHPEAUHMENU_____Z(reinterpret_cast<CMenuHash*>(impl__afxMenuHash__3VCMenuHash__A), popup);
+    });
+    ClearContextOriginals(*this);
     return TRUE;
 }

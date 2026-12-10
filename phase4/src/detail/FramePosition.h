@@ -11,4 +11,9 @@ inline CObList::POSITION FramePosition(void* pointer) {
     std::memcpy(&result, &pointer, sizeof(result));
     return result;
 }
+inline CStringList::POSITION FrameStringPosition(void* pointer) {
+    CStringList::POSITION result;
+    std::memcpy(&result, &pointer, sizeof(result));
+    return result;
+}
 }

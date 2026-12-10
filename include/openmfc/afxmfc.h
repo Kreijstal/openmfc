@@ -204,7 +204,7 @@ public:
     virtual void OnDrawOutlookBarSplitter(CDC* pDC, CRect rectSplitter);
     virtual void OnDrawOutlookPageButtonBorder(CDC* pDC, CRect& rect, BOOL bIsHighlighted, BOOL bIsPressed);
     virtual void OnDrawPaneBorder(CDC* pDC, CBasePane* pBar, CRect& rect);
-    virtual unsigned long OnDrawPaneCaption(CDC* pDC, CDockablePane* pBar, int n1, CRect rectCaption, int n2);
+    virtual unsigned long OnDrawPaneCaption(CDC* pDC, CDockablePane* pBar, int n1, CRect rectCaption, CRect rectButtons);
     virtual void OnDrawPaneDivider(CDC* pDC, CPaneDivider* pSlider, CRect rect, BOOL bAutoHideMode);
     virtual void OnDrawPopupWindowBorder(CDC* pDC, CRect rect);
     virtual void OnDrawPopupWindowButtonBorder(CDC* pDC, CRect rectClient, CMFCDesktopAlertWndButton* pButton);
@@ -258,6 +258,13 @@ public:
     virtual COLORREF GetToolbarHighlightColor();
     virtual int GetShowAllMenuItemsHeight(CDC* pDC, const CSize& sizeDefault);
     virtual CSize GetCaptionButtonExtraBorder() const { return CSize(0, 0); }
+
+    virtual CSize GetButtonExtraBorder() const { return CSize(0, 0); }
+    virtual BOOL IsOwnerDrawCaption() { return FALSE; }
+    virtual BOOL OnSetWindowRegion(CWnd*, CSize);
+    virtual int GetPopupMenuBorderSize() const {
+        return *reinterpret_cast<const int*>(reinterpret_cast<const unsigned char*>(this) + 0xf4);
+    }
 
     COLORREF GetHighlightedColor(UINT nColorIndex) const;
     static COLORREF GetThemeColor(COLORREF clrBase, int nIntensity);
@@ -2942,9 +2949,6 @@ public:
     CWnd* m_editWindow = nullptr;
     unsigned char m_spinSlot[8]{};
     CStringList m_itemStrings;
-    unsigned char m_beforeStringCount[0x18 - sizeof(CStringList)]{};
-    INT_PTR m_nativeStringCount = 0;
-    unsigned char m_afterStringCount[0x18]{};
     alignas(8) unsigned char m_itemData[0x38]{};
     int m_selectedIndex = -1;
     int m_dropDownHeight = 150;

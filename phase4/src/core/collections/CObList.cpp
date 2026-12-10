@@ -60,7 +60,17 @@ CObList::POSITION CObList::InsertAfter(POSITION pos, CObject* value) {
     Native(this).InsertAfter(pos, value); Native(this).GetNext(pos); return pos;
 }
 void CObList::RemoveAll() { Native(this).RemoveAll(); }
-void CObList::Serialize(CArchive& ar) { Native(this).NativeObList::Serialize(ar); }
+void CObList::Serialize(CArchive& ar) {
+    // Retail 0x232170 archives objects, not pointer representations.
+    if (ar.IsStoring()) {
+        ar.WriteCount(GetCount());
+        auto position = GetHeadPosition();
+        while (position != POSITION(nullptr)) ar.WriteObject(GetNext(position));
+    } else {
+        auto count = ar.ReadCount();
+        while (count--) AddTail(ar.ReadObject(nullptr));
+    }
+}
 
 
 #define OPENMFC_WRAP_CTOR1(fn_name, class_name, arg_type) extern "C" void* MS_ABI fn_name(class_name* pThis, arg_type arg0) { return pThis ? new (pThis) class_name(arg0) : nullptr; }
