@@ -31,7 +31,7 @@ void UncheckRadioButtonsInGroupImpl_MfcFeature34Impl(S_MfcFeature34Impl* s) {
         if (hwndNext == nullptr || hwndNext == hwndThis) break;
         HWND hwndBtn = hwndNext;
         void* pObj = impl__FromHandlePermanent_CWnd__SAPEAV1_PEAUHWND_____Z(hwndBtn);
-        if (pObj != nullptr && *reinterpret_cast<int*>(reinterpret_cast<char*>(pObj) + 0x130) != 0) {
+        if (pObj != nullptr && static_cast<CObject*>(pObj)->IsKindOf(RUNTIME_CLASS(CMFCButton)) && *reinterpret_cast<int*>(reinterpret_cast<char*>(pObj) + 0x130) != 0) {
             LONG_PTR style = ::GetWindowLongPtrW(hwndBtn, GWL_STYLE);
             if ((style & WS_TABSTOP) != 0) {
                 ::SetWindowLongPtrW(hwndBtn, GWL_STYLE, style & ~WS_TABSTOP);

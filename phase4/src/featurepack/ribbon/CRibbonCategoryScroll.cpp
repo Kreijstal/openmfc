@@ -87,7 +87,7 @@ impl__OnDraw_CRibbonCategoryScroll__EEAAXPEAVCDC___Z(
         impl__m_pVisManager_CMFCVisualManager__1PEAV1_EA);
     if (pVM == nullptr) return;
     pVM->OnDrawRibbonCategoryScroll(static_cast<CDC*>(pDC),
-                                    reinterpret_cast<CMFCRibbonCategoryScroll*>(pThis));
+                                    reinterpret_cast<CRibbonCategoryScroll*>(pThis));
 }
 // Symbol: ?OnMouseMove@CRibbonCategoryScroll@@EEAAXVCPoint@@@Z
 // virtual void OnMouseMove(CPoint point) -- retail RVA 0xece40 (mfc140u):

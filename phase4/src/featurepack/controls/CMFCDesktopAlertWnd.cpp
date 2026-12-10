@@ -1,4 +1,5 @@
 #include "detail/RetailControlDispatch.h"
+extern "C" void* OpenMFCControlVisualManager();
 // CMFCDesktopAlertWnd — OpenMFC implementation.
 //
 // The desktop-alert ("toast") popup: a WS_POPUP CWnd that hosts a
@@ -689,21 +690,20 @@ extern "C" void* MS_ABI impl__GetDialogSize_CMFCDesktopAlertWnd__UEAA_AVCSize__X
 extern "C" void MS_ABI impl__OnDraw_CMFCDesktopAlertWnd__UEAAXPEAVCDC___Z(void* pThis, void* pDC) {
     if (pThis == nullptr || pDC == nullptr) return;
     AlertWndLayout* p = L(pThis);
-    void* pVM = impl__m_pVisManager_CMFCVisualManager__1PEAV1_EA;
+    void* pVM = OpenMFCControlVisualManager();
 
     RECT rectClient = { 0, 0, 0, 0 };
     ::GetClientRect(HWndOf(pThis), &rectClient);
     if (pVM != nullptr) {
         RECT rcArg = rectClient;
-        impl__OnDrawPopupWindowBorder_CMFCVisualManager__UEAAXPEAVCDC__VCRect___Z(pVM, pDC, &rcArg);
+        RetailControlCall<void>(pVM, 122, pDC, rcArg);
     }
     RECT rectCaption;
     impl__GetCaptionRect_CMFCDesktopAlertWnd__IEAA_AVCRect__XZ(pThis, &rectCaption);
     COLORREF clrText = 0;
     if (pVM != nullptr) {
         RECT rcArg = rectCaption;
-        clrText = impl__OnDrawPopupWindowCaption_CMFCVisualManager__UEAAKPEAVCDC__VCRect__PEAVCMFCDesktopAlertWnd___Z(
-            pVM, pDC, &rcArg, pThis);
+        clrText = RetailControlCall<COLORREF>(pVM, 123, pDC, rcArg, pThis);
     }
     if (p->m_bSmallCaption) return;
 
@@ -922,6 +922,13 @@ extern "C" void MS_ABI impl__OnNcDestroy_CMFCDesktopAlertWnd__IEAAXXZ(void* pThi
 //    auto-close.  OpenMFC's HasFocus is a null stub returning 0, so skipping
 //    the write loses nothing today; it must be restored together with
 //    HasFocus.
+extern "C" CWinApp* MS_ABI impl__AfxGetApp__YAPEAVCWinApp__XZ();
+extern "C" int impl__m_bMenuShadows_CMFCMenuBar__1HA;
+struct AlertWinAppExAccess : CWinAppEx { using CWinAppEx::m_pContextMenuManager; };
+static CContextMenuManager* AlertContextMenuManager() {
+    auto* app = impl__AfxGetApp__YAPEAVCWinApp__XZ();
+    return app && app->IsKindOf(RUNTIME_CLASS(CWinAppEx)) ? static_cast<AlertWinAppExAccess*>(app)->m_pContextMenuManager : nullptr;
+}
 // Symbol: ?ProcessCommand@CMFCDesktopAlertWnd@@QEAAHPEAUHWND__@@@Z
 extern "C" int MS_ABI impl__ProcessCommand_CMFCDesktopAlertWnd__QEAAHPEAUHWND_____Z(void* pThis, HWND hwnd) {
     if (pThis == nullptr) return FALSE;
@@ -936,9 +943,16 @@ extern "C" int MS_ABI impl__ProcessCommand_CMFCDesktopAlertWnd__QEAAHPEAUHWND___
     RECT rectBtn = { 0, 0, 0, 0 };
     ::GetWindowRect(HWndOf(&p->m_btnMenu), &rectBtn);
 
-    const UINT nCmd = static_cast<UINT>(::TrackPopupMenu(
-        p->m_hMenu, TPM_NONOTIFY | TPM_RETURNCMD,
-        rectBtn.left, rectBtn.bottom, 0, HWndOf(pThis), nullptr));
+    // Retail 0x3d949: tracking keeps the dialog active and suppresses menu shadows.
+    *reinterpret_cast<BOOL*>(reinterpret_cast<BYTE*>(p->m_pWndDlg) + 0xeb8) = TRUE;
+    UINT nCmd;
+    if (auto* manager = AlertContextMenuManager()) {
+        BOOL shadows = impl__m_bMenuShadows_CMFCMenuBar__1HA;
+        impl__m_bMenuShadows_CMFCMenuBar__1HA = FALSE;
+        nCmd = RetailControlCall<UINT>(manager, 7, p->m_hMenu, int(rectBtn.left), int(rectBtn.bottom), static_cast<CWnd*>(static_cast<CMFCDesktopAlertWnd*>(pThis)), FALSE);
+        impl__m_bMenuShadows_CMFCMenuBar__1HA = shadows;
+    } else nCmd = UINT(::TrackPopupMenu(p->m_hMenu, TPM_NONOTIFY | TPM_RETURNCMD, rectBtn.left, rectBtn.bottom, 0, HWndOf(pThis), nullptr));
+    *reinterpret_cast<BOOL*>(reinterpret_cast<BYTE*>(p->m_pWndDlg) + 0xeb8) = FALSE;
 
     if (nCmd != 0) {
         HWND hTarget = (p->m_pWndOwner != nullptr) ? HWndOf(p->m_pWndOwner)

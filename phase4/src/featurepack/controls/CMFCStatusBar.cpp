@@ -41,6 +41,9 @@
 #include "detail/MfccoreSupport.h"
 #include "detail/RetailControlVftables.h"
 #include "detail/RetailControlDispatch.h"
+#include "detail/RetailControlPainting.h"
+extern "C" void* OpenMFCControlVisualManager();
+extern "C" void MS_ABI impl__DoPaint_CBasePane__MEAAXPEAVCDC___Z(CBasePane*, CDC*);
 
 #include <algorithm>
 #include <cstddef>
@@ -327,7 +330,7 @@ inline COLORREF GD_clrHilite()  { return ::GetSysColor(COLOR_HIGHLIGHT); } // +0
 // impl__ thunk exists for it), so this reads the exported static only and the
 // callers skip the visual-manager drawing while it is still NULL.
 inline CMFCVisualManager* VisualManager() {
-    return static_cast<CMFCVisualManager*>(impl__m_pVisManager_CMFCVisualManager__1PEAV1_EA);
+    return static_cast<CMFCVisualManager*>(OpenMFCControlVisualManager());
 }
 
 // ---- MSVC-layout CMFCStatusBarCmdUI for OnUpdateCmdUI ----------------------
@@ -726,37 +729,14 @@ extern "C" int MS_ABI impl__CreateEx_CMFCStatusBar__QEAAHPEAVCWnd__KKI_Z(
 //     if (!::IsRectEmpty(&m_rectSizeBox))
 //         CMFCVisualManager::GetInstance()->OnDrawStatusBarSizeBox(pDC, this, m_rectSizeBox);  // vslot 28
 //     pDC->SetTextColor(clrOldText); pDC->SetBkColor(clrOldBk); pDC->SetBkMode(nOldMode);
-// Deviations: no CMemDC (its OpenMFC m_dcMem sub-object carries a NULL vptr,
-// detail/CMemDCSupport.h:130, which the visual-manager virtuals below could
-// dereference), so the panes are painted straight onto pDC; CBasePane::DoPaint
-// is a no-op stub here (featurepack/docking/CBasePane.cpp:490).  Retail's
-// CBasePane::DoPaint (0xb1b0) takes its own GetClipBox/GetClientRect and calls
-// CMFCVisualManager::OnFillBarBackground(pDC, this, rectClient, rectClip, FALSE)
-// (vslot 15); the base body (0x1845c0 mfc140u, 0x182bd0 in the ANSI image)
-// ends, for a plain pane, in ::FillRect(pDC->m_hDC, rectClip -- or rectClient
-// when the clip box is empty -- , afxGlobalData.brBarFace) where the HBRUSH
-// sits at +0x120 of afxGlobalData (+0xb0, brBtnFace, for a dialog-control
-// bar).  The colour initialiser (0x6b1c0) creates that brush from clrBarFace
-// (+0x60), which it fills from ::GetSysColor(COLOR_BTNFACE) (`mov $0xf,%ebx`
-// ... `mov %eax,0x60(%rdi)`), so the stand-in below fills the same rectangle
-// with the COLOR_BTNFACE system brush.  OpenMFC's exported afxGlobalData is
-// zero-filled, so the retail brush handle itself is unavailable.  The size box
-// is only drawn once a visual manager instance exists.
+// Painting uses the selected memory DC and the base-pane virtual background.
 // Symbol: ?DoPaint@CMFCStatusBar@@MEAAXPEAVCDC@@@Z
 extern "C" void MS_ABI impl__DoPaint_CMFCStatusBar__MEAAXPEAVCDC___Z(CMFCStatusBar* pThis, CDC* pDC) {
     if (pThis == nullptr || pDC == nullptr || pDC->m_hDC == nullptr) return;
 
-    RECT rectClip;
-    ::SetRectEmpty(&rectClip);
-    impl__GetClipBox_CDC__UEBAHPEAUtagRECT___Z(pDC, &rectClip);
-    RECT rectClient;
-    ::SetRectEmpty(&rectClient);
-    ::GetClientRect(pThis->m_hWnd, &rectClient);
-
-    // stand-in for CBasePane::DoPaint -> OnFillBarBackground (see above):
-    // the clip box unless it is empty, in the bar-face colour.
-    ::FillRect(pDC->m_hDC, ::IsRectEmpty(&rectClip) ? &rectClient : &rectClip,
-               reinterpret_cast<HBRUSH>(static_cast<INT_PTR>(COLOR_BTNFACE + 1)));
+    RetailControlPaintBuffer buffer(pDC, pThis);
+    pDC = buffer.GetDC();
+    impl__DoPaint_CBasePane__MEAAXPEAVCDC___Z(static_cast<CBasePane*>(pThis), pDC);
 
     HFONT hFont = impl__GetCurrentFont_CMFCStatusBar__IEBAPEAUHFONT____XZ(pThis);
     HGDIOBJ hOldFont = hFont ? ::SelectObject(pDC->m_hDC, hFont) : nullptr;

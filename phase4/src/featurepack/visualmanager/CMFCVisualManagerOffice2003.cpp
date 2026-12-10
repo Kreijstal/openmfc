@@ -2572,3 +2572,6 @@ extern "C" void MS_ABI impl__SetUseGlobalTheme_CMFCVisualManagerOffice2003__SAXH
     }
     impl__RedrawAll_CMFCVisualManager__SAXXZ();
 }
+
+// Retail inline getter at 0x1906d0; this port computes the same palette on demand.
+extern "C" COLORREF OpenMFCOffice2003HighlightMenuColor(void* pThis) { return O2003_Theme(static_cast<CMFCVisualManagerOffice2003*>(pThis)).c244; }

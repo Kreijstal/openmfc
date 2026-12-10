@@ -33,7 +33,7 @@ void UncheckRadioButtonsInGroupImpl_Cmfcbutton(S_Cmfcbutton* s) {
         // m_bRadioButton set; approximated by resolving the HWND and reading
         // m_bRadioButton (0x130) directly.
         void* pObj = impl__FromHandlePermanent_CWnd__SAPEAV1_PEAUHWND_____Z(hwndNext);
-        if (pObj != nullptr &&
+        if (pObj != nullptr && static_cast<CObject*>(pObj)->IsKindOf(RUNTIME_CLASS(CMFCButton)) &&
             *reinterpret_cast<int*>(reinterpret_cast<char*>(pObj) + 0x130) != 0) {
             LONG_PTR style = ::GetWindowLongPtrW(hwndNext, GWL_STYLE);
             if ((style & WS_TABSTOP) != 0) {

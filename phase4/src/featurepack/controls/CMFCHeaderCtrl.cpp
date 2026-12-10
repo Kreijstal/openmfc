@@ -1,4 +1,5 @@
 #include "detail/RetailControlDispatch.h"
+extern "C" void* OpenMFCControlVisualManager();
 // CMFCHeaderCtrl — OpenMFC implementation.
 // Sources: manual_small_stub_implementations.cpp
 
@@ -367,7 +368,7 @@ inline HFONT GD_fontRegular() {
 }
 
 // The visual manager singleton -- deviation (3).
-inline void* VisualManager() { return impl__m_pVisManager_CMFCVisualManager__1PEAV1_EA; }
+inline void* VisualManager() { return OpenMFCControlVisualManager(); }
 
 // ---------------------------------------------------------------------------
 // m_mapColumnsStatus: the afxtempl.h CMap<int,int,int,int> code retail
@@ -673,8 +674,7 @@ extern "C" void MS_ABI impl__OnDrawItem_CMFCHeaderCtrl__MEAAXPEAVCDC__HVCRect__H
 
     void* pVM = VisualManager();
     if (pVM != nullptr) {           // deviation (3): retail would create the default manager
-        impl__OnDrawHeaderCtrlBorder_CMFCVisualManager__UEAAXPEAVCMFCHeaderCtrl__PEAVCDC__AEAVCRect__HH_Z(
-            pVM, pThis, pDC, &rect, bIsPressed, bIsHighlighted);
+        RetailControlCall<void>(pVM, 88, pThis, pDC, &rect, bIsPressed, bIsHighlighted);
     }
 
     if (iItem < 0) return;

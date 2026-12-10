@@ -1192,9 +1192,21 @@ void CMFCTasksPane::SetCaption(const wchar_t* caption) {
     impl__UpdateCaption_CMFCTasksPane__IEAAXXZ(this);
 }
 BOOL CMFCTasksPane::SetGroupName(int index, const wchar_t* name) {
+    // Retail 0x146270.
     TpNode* node = NodeAt(GroupList(this), index);
     if (!node) return FALSE;
-    reinterpret_cast<TPGroup*>(node->data)->m_strName = name ? name : L"";
+    auto* group = reinterpret_cast<TPGroup*>(node->data);
+    BOOL wasEmpty = group->m_strName.IsEmpty();
+    group->m_strName = name ? name : L"";
+    if (m_hWnd) {
+        if (wasEmpty == group->m_strName.IsEmpty()) {
+            ::InvalidateRect(m_hWnd, TpRect(group->m_rect), TRUE); ::UpdateWindow(m_hWnd);
+        } else {
+            impl__AdjustScroll_CMFCTasksPane__IEAAXXZ(this);
+            RetailControlCall<int>(this, 250, FALSE);
+            ::RedrawWindow(m_hWnd, nullptr, nullptr, 0x105);
+        }
+    }
     return TRUE;
 }
 int CMFCTasksPane::AddGroup(const wchar_t* name, BOOL bottom, BOOL special, int) {
@@ -1241,15 +1253,27 @@ int CMFCTasksPane::AddGroup(int pageIndex, const wchar_t* name, BOOL bottom, BOO
 //       new task(pGroup, strName, -1, 0xE110 + i, 0, NULL, 0, 0) inserted before the
 //       remembered node (InsertBefore) or AddTail'd;
 //   AdjustScroll(); ReposTasks(FALSE); return pGroup->m_lstTasks.m_nCount - 1;
-// Blocked: OpenMFC's AFX_MODULE_STATE (detail/RegcoreSupport.h) and CWinApp
-// carry no retail-offset m_pCurrentWinApp / m_pRecentFileList, and
-// include/openmfc/afxwin.h declares no CWinApp::m_pRecentFileList at all, so
-// the recent-file list cannot be reached.  Signature corrected to carry `this`.
+// Existing MRU tasks are removed even when the application has no file list.
 // Symbol: ?AddMRUFilesList@CMFCTasksPane@@QEAAHHH@Z
 extern "C" int MS_ABI impl__AddMRUFilesList_CMFCTasksPane__QEAAHHH_Z(CMFCTasksPane* pThis, int nGroup, int nMaxFiles) {
-    // STUB: no CRecentFileList object exists to read (CWinApp keeps its MRU in core/app/CWinApp.cpp's AppRuntimeState side table; no m_pRecentFileList member).
-    (void)pThis; (void)nGroup; (void)nMaxFiles;
-    return -1;
+    // Retail 0x147c20: remove stale MRU commands before considering the app list.
+    TpNode* groupNode = NodeAt(GroupList(pThis), nGroup);
+    if (!groupNode) return -1;
+    auto* group = reinterpret_cast<TPGroup*>(groupNode->data);
+    CObList* tasks = TaskList(group);
+    for (TpNode* node = HeadNode(tasks); node;) {
+        TpNode* next = node->pNext;
+        auto* task = reinterpret_cast<TPTask*>(node->data);
+        if (task->m_uiCommandID >= 0xe110 && task->m_uiCommandID <= 0xe11f) {
+            DeleteViaVtable(task);
+            ListRemove(tasks, node);
+        }
+        node = next;
+    }
+    // STUB: population needs CWinApp::m_pRecentFileList/CRecentFileList. This
+    // repository stores MRU strings in AppRuntimeState, with no such object.
+    (void)nMaxFiles;
+    return int(ListCount(tasks)) - 1;
 }
 
 // CMFCTasksPane::AddPage(LPCTSTR lpszPageLabel) -- transcribed from mfc140u
@@ -1508,6 +1532,7 @@ extern "C" void MS_ABI impl__ChangeActivePage_CMFCTasksPane__IEAAXHH_Z(CMFCTasks
     }
     if (nNewPage == nOldPage) return;
     if (pThis->m_hWnd == nullptr) {
+        RetailControlCall<void>(pThis, 246);
         impl__RebuildMenu_CMFCTasksPane__IEAAXXZ(pThis);
         return;
     }
@@ -1528,6 +1553,7 @@ extern "C" void MS_ABI impl__ChangeActivePage_CMFCTasksPane__IEAAXHH_Z(CMFCTasks
         }
     }
     impl__UpdateCaption_CMFCTasksPane__IEAAXXZ(pThis);
+    RetailControlCall<void>(pThis, 246);
     impl__RebuildMenu_CMFCTasksPane__IEAAXXZ(pThis);
     self->m_nVertScrollOffset = 0;
     impl__AdjustScroll_CMFCTasksPane__IEAAXXZ(pThis);
@@ -3413,7 +3439,7 @@ extern "C" void MS_ABI impl__SetScrollSizes_CMFCTasksPane__IEAAXXZ(CMFCTasksPane
             h += self->m_rectToolbar.bottom - self->m_rectToolbar.top;
         }
         self->m_nVertScrollPage = h / self->m_nRowHeight - 1;
-        const int nRepos = impl__ReposTasks_CMFCTasksPane__MEAAHH_Z(pThis, TRUE);
+        const int nRepos = RetailControlCall<int>(pThis, 250, TRUE);
         int nTotal;
         if (nRepos != 0 && nRepos > h) {
             nTotal = nRepos / self->m_nRowHeight - 1;

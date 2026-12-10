@@ -3547,8 +3547,14 @@ extern "C" int MS_ABI impl__PreTranslateMessage_CDockablePane__UEAAHPEAUtagMSG__
 // Symbol: ?RedrawButton@CDockablePane@@IEAAXPEBVCMFCCaptionButton@@@Z
 extern "C" void MS_ABI impl__RedrawButton_CDockablePane__IEAAXPEBVCMFCCaptionButton___Z(
     CDockablePane* pThis, const void* pButton) {
-    (void)pThis;
-    (void)pButton;
+    // Retail 0x44990: the NC painter consumes the temporary redraw rectangle.
+    auto* button = static_cast<const CMFCCaptionButton*>(pButton);
+    if (!button || !button->m_bEnabled) return;
+    CRect rect; RetailControlCall<CRect*>(button, 5, &rect);
+    DockablePaneField<CRect>(pThis, 0x428) = rect;
+    ::SendMessageW(pThis->m_hWnd, WM_NCPAINT, 0, 0);
+    DockablePaneField<CRect>(pThis, 0x428).SetRectEmpty();
+    ::UpdateWindow(pThis->m_hWnd);
 }
 
 // Retail mfc140u RVA 0x46210.
@@ -3909,12 +3915,16 @@ extern "C" void MS_ABI impl__Slide_CDockablePane__UEAAXHH_Z(CDockablePane* pThis
 // Retail mfc140u RVA 0x451e0.
 // Symbol: ?StopCaptionButtonsTracking@CDockablePane@@MEAAXXZ
 extern "C" void MS_ABI impl__StopCaptionButtonsTracking_CDockablePane__MEAAXXZ(CDockablePane* pThis) {
-    UINT hit = pThis->m_nHit, hot = pThis->m_nHot;
-    pThis->m_nHit = pThis->m_nHot = 0;
-    for (INT_PTR i = 0; i < pThis->m_arrButtons.GetSize(); ++i) {
-        auto* button = pThis->m_arrButtons[i];
-        if (hit && button->m_nHit == hit) { button->m_bPushed = FALSE; ::ReleaseCapture(); }
-        if (hot && button->m_nHit == hot) { button->m_bFocused = FALSE; ::ReleaseCapture(); }
+    // Retail 0x451e0: hit first, then hot; repaint after each state change.
+    if (pThis->m_nHit) {
+        auto* button = static_cast<CMFCCaptionButton*>(impl__FindButtonByHit_CDockablePane__IEBAPEAVCMFCCaptionButton__I_Z(pThis, pThis->m_nHit));
+        pThis->m_nHit = 0; ::ReleaseCapture();
+        if (button) { button->m_bPushed = FALSE; impl__RedrawButton_CDockablePane__IEAAXPEBVCMFCCaptionButton___Z(pThis, button); }
+    }
+    if (pThis->m_nHot) {
+        auto* button = static_cast<CMFCCaptionButton*>(impl__FindButtonByHit_CDockablePane__IEBAPEAVCMFCCaptionButton__I_Z(pThis, pThis->m_nHot));
+        pThis->m_nHot = 0; ::ReleaseCapture();
+        if (button) { button->m_bFocused = FALSE; impl__RedrawButton_CDockablePane__IEAAXPEBVCMFCCaptionButton___Z(pThis, button); }
     }
     pThis->m_bCaptionButtonsCaptured = FALSE;
 }
@@ -4076,24 +4086,15 @@ extern "C" void MS_ABI impl__UnSetAutoHideMode_CDockablePane__UEAAXPEAV1__Z(
 // Retail mfc140u RVA 0x405f0.
 // Symbol: ?UpdateTooltips@CDockablePane@@IEAAXXZ
 extern "C" void MS_ABI impl__UpdateTooltips_CDockablePane__IEAAXXZ(CDockablePane* pThis) {
-    if (pThis == nullptr) return;   // deviation: retail has no NULL check
-    CToolTipCtrl* pToolTip = DockablePaneToolTipOf(pThis);
-    if (pToolTip == nullptr || pToolTip->m_hWnd == nullptr) return;
-
-    RECT buttons[3]{};
-    std::size_t count = std::min<std::size_t>(3, pThis->m_arrButtons.GetSize());
-    for (std::size_t i = 0; i < count; ++i) buttons[i] = *static_cast<const RECT*>(pThis->m_arrButtons[i]->GetRect());
-
-    RECT rectWindow = {0, 0, 0, 0};
-    ::GetWindowRect(pThis->m_hWnd, &rectWindow);
-    impl__ScreenToClient_CWnd__QEBAXPEAUtagRECT___Z(static_cast<const CWnd*>(pThis), &rectWindow);
-    const LRESULT toolCount = ::SendMessage(pToolTip->m_hWnd, 0x040d /* TTM_GETTOOLCOUNT */, 0, 0);
-    if (toolCount <= 0) return;
-    if (count > static_cast<std::size_t>(toolCount)) count = static_cast<std::size_t>(toolCount);
-    for (std::size_t i = 0; i < count; ++i) {
-        RECT rect = buttons[i];
-        ::OffsetRect(&rect, rectWindow.left, rectWindow.top);
-        impl__SetToolRect_CToolTipCtrl__QEAAXPEAVCWnd___KPEBUtagRECT___Z(
-            pToolTip, static_cast<CWnd*>(pThis), static_cast<unsigned __int64>(i + 1), &rect);
+    // Retail 0x405f0: count can change during GetRect/SetToolRect callbacks.
+    CToolTipCtrl* tooltip = pThis->m_pToolTip;
+    if (!tooltip || !tooltip->m_hWnd) return;
+    RECT window = {}; ::GetWindowRect(pThis->m_hWnd, &window);
+    impl__ScreenToClient_CWnd__QEBAXPEAUtagRECT___Z(pThis, &window);
+    for (INT_PTR i = 0; i < pThis->m_arrButtons.GetSize(); ++i) {
+        if (i >= ::SendMessageW(pThis->m_pToolTip->m_hWnd, TTM_GETTOOLCOUNT, 0, 0)) break;
+        CRect rect; RetailControlCall<CRect*>(pThis->m_arrButtons[i], 5, &rect);
+        rect.OffsetRect(window.left, window.top);
+        impl__SetToolRect_CToolTipCtrl__QEAAXPEAVCWnd___KPEBUtagRECT___Z(pThis->m_pToolTip, pThis, UINT_PTR(i + 1), reinterpret_cast<RECT*>(&rect));
     }
 }

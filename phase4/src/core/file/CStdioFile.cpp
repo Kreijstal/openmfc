@@ -4,6 +4,8 @@
 #define OPENMFC_APPCORE_IMPL
 
 #include "detail/FilecoreSupport.h"
+#include "detail/RetailControlDispatch.h"
+#include "detail/RetailControlVftables.h"
 
 // Hand-written real implementations for header-defined classes that were one
 // export short of complete. Constructors placement-new into the caller-provided
@@ -70,20 +72,24 @@ extern "C" void MS_ABI impl__CommonBaseInit_CStdioFile__IEAAXPEAU_iobuf__PEAVCAt
 }
 // Symbol: ?CommonInit@CStdioFile@@IEAAXPEB_WIPEAVCAtlTransactionManager@ATL@@@Z
 extern "C" void MS_ABI impl__CommonInit_CStdioFile__IEAAXPEB_WIPEAVCAtlTransactionManager_ATL___Z(
-    CStdioFile* pThis, const wchar_t* lpszFileName, unsigned int nOpenFlags, void* /*pTM*/) {
-    OpenStdioFile(pThis, lpszFileName, nOpenFlags);
+    CStdioFile* pThis, const wchar_t* lpszFileName, unsigned int nOpenFlags, void* pTM) {
+    if (!lpszFileName) AfxThrowInvalidArgException();
+    CStdioFileAccessor::Stream(pThis) = nullptr;
+    pThis->m_pTM = static_cast<ATL::CAtlTransactionManager*>(pTM);
+    CFileException error;
+    if (!RetailControlCall<BOOL>(pThis, 11, lpszFileName, nOpenFlags, &error))
+        impl__AfxThrowFileException__YAXHJPEB_W_Z(error.m_cause, error.m_lOsError, error.m_strFileName);
 }
 // Symbol: ?Open@CStdioFile@@UEAAHPEB_WIPEAVCFileException@@@Z
 extern "C" int MS_ABI impl__Open_CStdioFile__UEAAHPEB_WIPEAVCFileException___Z(
-    CStdioFile* pThis, const wchar_t* lpszFileName, unsigned int nOpenFlags, void* /*pException*/) {
-    OpenStdioFile(pThis, lpszFileName, nOpenFlags);
-    return (pThis && CStdioFileAccessor::Stream(pThis)) ? 1 : 0;
+    CStdioFile* pThis, const wchar_t* lpszFileName, unsigned int nOpenFlags, void* pException) {
+    return OpenStdioFile(pThis, lpszFileName, nOpenFlags, static_cast<CFileException*>(pException));
 }
 // Symbol: ?Open@CStdioFile@@UEAAHPEB_WIPEAVCAtlTransactionManager@ATL@@PEAVCFileException@@@Z
 extern "C" int MS_ABI impl__Open_CStdioFile__UEAAHPEB_WIPEAVCAtlTransactionManager_ATL__PEAVCFileException___Z(
     CStdioFile* pThis, const wchar_t* lpszFileName, unsigned int nOpenFlags, void* pTM, void* pException) {
-    (void)pTM;
-    return impl__Open_CStdioFile__UEAAHPEB_WIPEAVCFileException___Z(pThis, lpszFileName, nOpenFlags, pException);
+    pThis->m_pTM = static_cast<ATL::CAtlTransactionManager*>(pTM);
+    return RetailControlCall<BOOL>(pThis, 11, lpszFileName, nOpenFlags, pException);
 }
 // Symbol: ?Abort@CStdioFile@@UEAAXXZ
 extern "C" void MS_ABI impl__Abort_CStdioFile__UEAAXXZ(CStdioFile* pThis) {
@@ -159,42 +165,15 @@ extern "C" CRuntimeClass* MS_ABI impl__GetRuntimeClass_CStdioFile__UEBAPEAUCRunt
 }
 CStdioFile::CStdioFile() : m_pStream(nullptr) {
     m_hFile = INVALID_HANDLE_VALUE;
+    InstallControlVft(this, g_retailVft_CStdioFile);
 }
-CStdioFile::CStdioFile(const wchar_t* lpszFileName, UINT nOpenFlags) : m_pStream(nullptr) {
-    m_hFile = INVALID_HANDLE_VALUE;
-    if (!lpszFileName) return;
-
-    m_strFileName = lpszFileName;
-
-    // Build mode string
-    wchar_t szMode[4] = { 0 };
-    int nModeIdx = 0;
-
-    bool bText = (nOpenFlags & typeBinary) == 0;
-
-    if ((nOpenFlags & 0x0003) == modeRead) {
-        szMode[nModeIdx++] = L'r';
-    } else if ((nOpenFlags & 0x0003) == modeWrite) {
-        szMode[nModeIdx++] = L'w';
-    } else if ((nOpenFlags & 0x0003) == modeReadWrite) {
-        if (nOpenFlags & modeCreate) {
-            szMode[nModeIdx++] = L'w';
-        } else {
-            szMode[nModeIdx++] = L'r';
-        }
-        szMode[nModeIdx++] = L'+';
-    }
-
-    if (!bText) {
-        szMode[nModeIdx++] = L'b';
-    }
-
-    m_pStream = _wfopen(lpszFileName, szMode);
+CStdioFile::CStdioFile(const wchar_t* lpszFileName, UINT nOpenFlags) : CStdioFile() {
+    // Retail ctor 0x22c230 -> CommonInit 0x22c320 (virtual Open, throws on failure).
+    impl__CommonInit_CStdioFile__IEAAXPEB_WIPEAVCAtlTransactionManager_ATL___Z(this, lpszFileName, nOpenFlags, nullptr);
 }
 CStdioFile::~CStdioFile() {
-    if (m_pStream) {
-        fclose(m_pStream);
-    }
+    InstallControlVft(this, g_retailVft_CStdioFile);
+    if (m_pStream && m_bCloseOnDelete) CStdioFile::Close();
 }
 UINT CStdioFile::Read(void* lpBuf, UINT nCount) {
     if (!m_pStream || !lpBuf || nCount == 0) return 0;
@@ -226,9 +205,11 @@ void CStdioFile::Flush() {
     }
 }
 void CStdioFile::Close() {
-    if (m_pStream) {
-        fclose(m_pStream);
-        m_pStream = nullptr;
+    FILE* stream = m_pStream;
+    m_pStream = nullptr; m_hFile = CFile::hFileNull; m_bCloseOnDelete = FALSE;
+    if (stream && fclose(stream)) {
+        unsigned long error = 0; _get_doserrno(&error);
+        impl__AfxThrowFileException__YAXHJPEB_W_Z(1, long(error), m_strFileName);
     }
 }
 wchar_t* CStdioFile::ReadString(wchar_t* lpsz, UINT nMax) {
@@ -303,3 +284,5 @@ extern "C" void* MS_ABI impl___0CStdioFile__QEAA_PEB_WIPEAVCAtlTransactionManage
     impl__CommonInit_CStdioFile__IEAAXPEB_WIPEAVCAtlTransactionManager_ATL___Z(p, p0, p1, pTM);
     return p;
 }
+
+extern "C" void OpenMFCStdioSetFilePath(void* file, const wchar_t* name) { static_cast<CFile*>(file)->CFile::SetFilePath(name); }

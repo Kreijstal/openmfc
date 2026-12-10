@@ -1,3 +1,4 @@
+#include "detail/RetailControlDispatch.h"
 // CBasePane — OpenMFC implementation.
 // Sources: cbarcore.cpp, mfccore.cpp
 
@@ -675,11 +676,9 @@ extern "C" void MS_ABI impl__DoPaint_CBasePane__MEAAXPEAVCDC___Z(CBasePane* pThi
 
     const CRect rectClip(clipRect);
     const CRect rectClient(clientRect);
-    CMFCVisualManager* pVisualManager = reinterpret_cast<CMFCVisualManager*>(
-        impl__m_pVisManager_CMFCVisualManager__1PEAV1_EA);
+    CMFCVisualManager* pVisualManager = CMFCVisualManager::GetInstance();
     if (pVisualManager != nullptr) {
-        impl__OnFillBarBackground_CMFCVisualManager__UEAAXPEAVCDC__PEAVCBasePane__VCRect__2H_Z(
-            pVisualManager, pDC, pThis, rectClient, rectClip, FALSE);
+        RetailControlCall<void>(pVisualManager, 15, pDC, pThis, rectClient, rectClip, FALSE);
     }
 }
 

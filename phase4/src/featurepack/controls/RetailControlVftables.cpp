@@ -3576,7 +3576,19 @@ extern "C" void impl__get_accValue_CWnd__UEAAJUtagVARIANT__PEAPEA_W_Z();
 extern "C" void impl__put_accName_CWnd__UEAAJUtagVARIANT__PEA_W_Z();
 extern "C" void impl__put_accValue_CWnd__UEAAJUtagVARIANT__PEA_W_Z();
 extern "C" void MS_ABI impl___1CEdit__UEAA_XZ(void*);
-static void* MS_ABI CEdit_DeletingDtor(void* p, unsigned int flags) { impl___1CEdit__UEAA_XZ(p); if ((flags & 1) && !(flags & 4)) ::operator delete(p); return p; }
+static void* MS_ABI CEdit_DeletingDtor(void* p, unsigned int flags) {
+    // Retail vector-deleting destructor: cookie and reverse element destruction.
+    if (flags & 2) {
+        auto* allocation = static_cast<BYTE*>(p) - 8;
+        size_t count = *reinterpret_cast<size_t*>(allocation);
+        while (count) impl___1CEdit__UEAA_XZ(static_cast<BYTE*>(p) + --count * 0xe8);
+        if (flags & 1) ::operator delete[](allocation);
+        return allocation;
+    }
+    impl___1CEdit__UEAA_XZ(p);
+    if ((flags & 1) && !(flags & 4)) ::operator delete(p);
+    return p;
+}
 extern void* const g_retailVft_CEdit[91] = {
     (void*)&impl__GetRuntimeClass_CEdit__UEBAPEAUCRuntimeClass__XZ,   // 0 +0x0 0x5f250
     (void*)&CEdit_DeletingDtor,   // 1 +0x8 CEdit::~CEdit() [vector deleting]
@@ -3762,7 +3774,19 @@ extern "C" void impl__get_accValue_CWnd__UEAAJUtagVARIANT__PEAPEA_W_Z();
 extern "C" void impl__put_accName_CWnd__UEAAJUtagVARIANT__PEA_W_Z();
 extern "C" void impl__put_accValue_CWnd__UEAAJUtagVARIANT__PEA_W_Z();
 extern "C" void MS_ABI impl___1CComboBox__UEAA_XZ(void*);
-static void* MS_ABI CComboBox_DeletingDtor(void* p, unsigned int flags) { impl___1CComboBox__UEAA_XZ(p); if ((flags & 1) && !(flags & 4)) ::operator delete(p); return p; }
+static void* MS_ABI CComboBox_DeletingDtor(void* p, unsigned int flags) {
+    // Retail vector-deleting destructor: cookie and reverse element destruction.
+    if (flags & 2) {
+        auto* allocation = static_cast<BYTE*>(p) - 8;
+        size_t count = *reinterpret_cast<size_t*>(allocation);
+        while (count) impl___1CComboBox__UEAA_XZ(static_cast<BYTE*>(p) + --count * 0xe8);
+        if (flags & 1) ::operator delete[](allocation);
+        return allocation;
+    }
+    impl___1CComboBox__UEAA_XZ(p);
+    if ((flags & 1) && !(flags & 4)) ::operator delete(p);
+    return p;
+}
 extern void* const g_retailVft_CComboBox[96] = {
     (void*)&impl__GetRuntimeClass_CComboBox__UEBAPEAUCRuntimeClass__XZ,   // 0 +0x0 0x294440
     (void*)&CComboBox_DeletingDtor,   // 1 +0x8 CComboBox::~CComboBox() [vector deleting]
@@ -4946,4 +4970,275 @@ extern void* const g_retailVft_CTasksPaneHistoryButton[65] = {
     (void*)&inline_71e0, // 62 +0x1f0 0x71e0,
     (void*)&inline_2a4d0, // 63 +0x1f8 0x2a4d0,
     (void*)&impl__SetTearOff_CMFCToolBarMenuButton__UEAAXI_Z, // 64 +0x200 0x175f10
+};
+
+// Retail vftable of CMFCToolBarsListCheckBox: mfc140u RVA 0x319a58, 99 slots.
+extern "C" void impl__CalcWindowRect_CWnd__UEAAXPEAUtagRECT__I_Z();
+extern "C" void impl__CharToItem_CListBox__UEAAHII_Z();
+extern "C" void impl__CheckAutoCenter_CWnd__UEAAHXZ();
+extern "C" void impl__CompareItem_CListBox__UEAAHPEAUtagCOMPAREITEMSTRUCT___Z();
+extern "C" void impl__ContinueModal_CWnd__UEAAHXZ();
+extern "C" void impl__CreateAccessibleProxy_CWnd__UEAAJ_K_JPEA_J_Z();
+extern "C" void impl__CreateControlContainer_CWnd__MEAAHPEAPEAVCOleControlContainer___Z();
+extern "C" void impl__CreateControlSite_CWnd__MEAAHPEAVCOleControlContainer__PEAPEAVCOleControlSite__IAEBU_GUID___Z();
+extern "C" void impl__CreateEx_CWnd__UEAAHKPEB_W0KAEBUtagRECT__PEAV1_IPEAX_Z();
+extern "C" void impl__CreateEx_CWnd__UEAAHKPEB_W0KHHHHPEAUHWND____PEAUHMENU____PEAX_Z();
+extern "C" void impl__Create_CCheckListBox__UEAAHKAEBUtagRECT__PEAVCWnd__I_Z();
+extern "C" void impl__Create_CWnd__UEAAHPEB_W0KAEBUtagRECT__PEAV1_IPEAUCCreateContext___Z();
+extern "C" void impl__DefWindowProcW_CWnd__MEAA_JI_K_J_Z();
+extern "C" void impl__DeleteItem_CListBox__UEAAXPEAUtagDELETEITEMSTRUCT___Z();
+extern "C" void impl__DestroyWindow_CWnd__UEAAHXZ();
+extern "C" void impl__DrawItem_CCheckListBox__UEAAXPEAUtagDRAWITEMSTRUCT___Z();
+extern "C" void impl__EndModalLoop_CWnd__UEAAXH_Z();
+extern "C" void impl__EnsureStdObj_CWnd__UEAAJXZ();
+extern "C" void impl__GetCommandMap_CCmdTarget__MEBAPEBUAFX_OLECMDMAP__XZ();
+extern "C" void impl__GetConnectionHook_CCmdTarget__MEAAPEAUIConnectionPoint__AEBU_GUID___Z();
+extern "C" void impl__GetConnectionMap_CCmdTarget__MEBAPEBUAFX_CONNECTIONMAP__XZ();
+extern "C" void impl__GetDispatchIID_CCmdTarget__UEAAHPEAU_GUID___Z();
+extern "C" void impl__GetDispatchMap_CCmdTarget__MEBAPEBUAFX_DISPMAP__XZ();
+extern "C" void impl__GetEventSinkMap_CCmdTarget__MEBAPEBUAFX_EVENTSINKMAP__XZ();
+extern "C" void impl__GetExtraConnectionPoints_CCmdTarget__MEAAHPEAVCPtrArray___Z();
+extern "C" void impl__GetGestureStatus_CWnd__MEAAKVCPoint___Z();
+extern "C" void impl__GetInterfaceHook_CCmdTarget__UEAAPEAUIUnknown__PEBX_Z();
+extern "C" void impl__GetInterfaceMap_CWnd__MEBAPEBUAFX_INTERFACEMAP__XZ();
+extern "C" void impl__GetMenu_CWnd__UEBAPEAVCMenu__XZ();
+extern "C" void impl__GetMessageMap_CMFCToolBarsListCheckBox__MEBAPEBUAFX_MSGMAP__XZ();
+extern "C" void impl__GetOccDialogInfo_CWnd__MEAAPEAU_AFX_OCC_DIALOG_INFO__XZ();
+extern "C" void impl__GetRuntimeClass_CCheckListBox__UEBAPEAUCRuntimeClass__XZ();
+extern "C" void impl__GetScrollBarCtrl_CWnd__UEBAPEAVCScrollBar__H_Z();
+extern "C" void impl__GetSuperWndProcAddr_CWnd__MEAAPEAP6A_JPEAUHWND____I_K_J_ZXZ();
+extern "C" void impl__GetTypeInfoCount_CCmdTarget__UEAAIXZ();
+extern "C" void impl__GetTypeLibCache_CCmdTarget__UEAAPEAVCTypeLibCache__XZ();
+extern "C" void impl__GetTypeLib_CCmdTarget__UEAAJKPEAPEAUITypeLib___Z();
+extern "C" void impl__HtmlHelpW_CWnd__UEAAX_KI_Z();
+extern "C" void impl__IsFrameWnd_CWnd__UEBAHXZ();
+extern "C" void impl__IsInvokeAllowed_CCmdTarget__UEAAHJ_Z();
+extern "C" void impl__MeasureItem_CCheckListBox__UEAAXPEAUtagMEASUREITEMSTRUCT___Z();
+extern "C" void impl__OnAmbientProperty_CWnd__UEAAHPEAVCOleControlSite__JPEAUtagVARIANT___Z();
+extern "C" void impl__OnChildNotify_CCheckListBox__MEAAHI_K_JPEA_J_Z();
+extern "C" void impl__OnCmdMsg_CCmdTarget__UEAAHIHPEAXPEAUAFX_CMDHANDLERINFO___Z();
+extern "C" void impl__OnCommand_CWnd__MEAAH_K_J_Z();
+extern "C" void impl__OnCreateAggregates_CCmdTarget__UEAAHXZ();
+extern "C" void impl__OnDrawIconicThumbnailOrLivePreview_CWnd__UEAAXAEAVCDC__VCRect__VCSize__HAEAH_Z();
+extern "C" void impl__OnFinalRelease_CWnd__UEAAXXZ();
+extern "C" void impl__OnGesturePan_CWnd__MEAAHVCPoint__0_Z();
+extern "C" void impl__OnGesturePressAndTap_CWnd__MEAAHVCPoint__J_Z();
+extern "C" void impl__OnGestureRotate_CWnd__MEAAHVCPoint__N_Z();
+extern "C" void impl__OnGestureTwoFingerTap_CWnd__MEAAHVCPoint___Z();
+extern "C" void impl__OnGestureZoom_CWnd__MEAAHVCPoint__J_Z();
+extern "C" void impl__OnGetCheckPosition_CCheckListBox__UEAA_AVCRect__V2_0_Z();
+extern "C" void impl__OnNotify_CWnd__MEAAH_K_JPEA_J_Z();
+extern "C" void impl__OnToolHitTest_CWnd__UEBA_JVCPoint__PEAUtagTOOLINFOW___Z();
+extern "C" void impl__OnTouchInput_CWnd__MEAAHVCPoint__HHPEAUtagTOUCHINPUT___Z();
+extern "C" void impl__OnTouchInputs_CWnd__MEAAHIPEAUtagTOUCHINPUT___Z();
+extern "C" void impl__OnWndMsg_CWnd__MEAAHI_K_JPEA_J_Z();
+extern "C" void impl__PostNcDestroy_CWnd__MEAAXXZ();
+extern "C" void impl__PreCreateWindow_CWnd__UEAAHAEAUtagCREATESTRUCTW___Z();
+extern "C" void impl__PreSubclassWindow_CWnd__UEAAXXZ();
+extern "C" void impl__PreTranslateMessage_CWnd__UEAAHPEAUtagMSG___Z();
+extern "C" void impl__ResizeDynamicLayout_CWnd__MEAAXXZ();
+extern "C" void impl__SetMenu_CWnd__UEAAHPEAVCMenu___Z();
+extern "C" void impl__SetOccDialogInfo_CWnd__MEAAHPEAU_AFX_OCC_DIALOG_INFO___Z();
+extern "C" void impl__SetProxy_CWnd__UEAAJPEAUIAccessibleProxy___Z();
+extern "C" void impl__VKeyToItem_CListBox__UEAAHII_Z();
+extern "C" void impl__WinHelpInternal_CWnd__UEAAX_KI_Z();
+extern "C" void impl__WinHelpW_CWnd__UEAAX_KI_Z();
+extern "C" void impl__WindowProc_CWnd__MEAA_JI_K_J_Z();
+extern "C" void impl__accDoDefaultAction_CCheckListBox__MEAAJUtagVARIANT___Z();
+extern "C" void impl__accHitTest_CWnd__UEAAJJJPEAUtagVARIANT___Z();
+extern "C" void impl__accLocation_CWnd__UEAAJPEAJ000UtagVARIANT___Z();
+extern "C" void impl__accNavigate_CWnd__UEAAJJUtagVARIANT__PEAU2__Z();
+extern "C" void impl__accSelect_CWnd__UEAAJJUtagVARIANT___Z();
+extern "C" void impl__get_accChildCount_CWnd__UEAAJPEAJ_Z();
+extern "C" void impl__get_accChild_CWnd__UEAAJUtagVARIANT__PEAPEAUIDispatch___Z();
+extern "C" void impl__get_accDefaultAction_CCheckListBox__MEAAJUtagVARIANT__PEAPEA_W_Z();
+extern "C" void impl__get_accDescription_CWnd__UEAAJUtagVARIANT__PEAPEA_W_Z();
+extern "C" void impl__get_accFocus_CWnd__UEAAJPEAUtagVARIANT___Z();
+extern "C" void impl__get_accHelpTopic_CWnd__UEAAJPEAPEA_WUtagVARIANT__PEAJ_Z();
+extern "C" void impl__get_accHelp_CWnd__UEAAJUtagVARIANT__PEAPEA_W_Z();
+extern "C" void impl__get_accKeyboardShortcut_CWnd__UEAAJUtagVARIANT__PEAPEA_W_Z();
+extern "C" void impl__get_accName_CWnd__UEAAJUtagVARIANT__PEAPEA_W_Z();
+extern "C" void impl__get_accParent_CWnd__UEAAJPEAPEAUIDispatch___Z();
+extern "C" void impl__get_accRole_CCheckListBox__MEAAJUtagVARIANT__PEAU2__Z();
+extern "C" void impl__get_accSelection_CWnd__UEAAJPEAUtagVARIANT___Z();
+extern "C" void impl__get_accState_CCheckListBox__MEAAJUtagVARIANT__PEAU2__Z();
+extern "C" void impl__get_accValue_CWnd__UEAAJUtagVARIANT__PEAPEA_W_Z();
+extern "C" void impl__put_accName_CWnd__UEAAJUtagVARIANT__PEA_W_Z();
+extern "C" void impl__put_accValue_CWnd__UEAAJUtagVARIANT__PEA_W_Z();
+extern "C" void MS_ABI impl___1CMFCToolBarsListCheckBox__UEAA_XZ(void*);
+extern "C" void MS_ABI impl___1CMFCToolBarsListCheckBox__UEAA_XZ(void*);
+static void* MS_ABI CMFCToolBarsListCheckBox_DeletingDtor(void* p, unsigned int flags) {
+    if (flags & 2) {
+        auto* allocation = static_cast<BYTE*>(p) - 8;
+        size_t count = *reinterpret_cast<size_t*>(allocation);
+        while (count) impl___1CMFCToolBarsListCheckBox__UEAA_XZ(static_cast<BYTE*>(p) + --count * 0x118);
+        if (flags & 1) ::operator delete[](allocation);
+        return allocation;
+    }
+    impl___1CMFCToolBarsListCheckBox__UEAA_XZ(p);
+    if ((flags & 1) && !(flags & 4)) ::operator delete(p);
+    return p;
+}
+extern void* const g_retailVft_CMFCToolBarsListCheckBox[99] = {
+    (void*)&impl__GetRuntimeClass_CCheckListBox__UEBAPEAUCRuntimeClass__XZ,   // 0 +0x0 0x2995f0
+    (void*)&CMFCToolBarsListCheckBox_DeletingDtor,   // 1 +0x8 CMFCToolBarsListCheckBox::~CMFCToolBarsListCheckBox() [vector deleting]
+    (void*)&inline_27d0,   // 2 +0x10 inline RVA 0x27d0 void CObject::Serialize(CArchive &)
+    (void*)&inline_27d0,   // 3 +0x18 inline RVA 0x27d0 void CObject::AssertValid() const
+    (void*)&inline_27d0,   // 4 +0x20 inline RVA 0x27d0 void CObject::Dump(CDumpContext &) const
+    (void*)&impl__OnCmdMsg_CCmdTarget__UEAAHIHPEAXPEAUAFX_CMDHANDLERINFO___Z,   // 5 +0x28 0x1de460
+    (void*)&impl__OnFinalRelease_CWnd__UEAAXXZ,   // 6 +0x30 0x28bac0
+    (void*)&impl__IsInvokeAllowed_CCmdTarget__UEAAHJ_Z,   // 7 +0x38 0x3a60
+    (void*)&impl__GetDispatchIID_CCmdTarget__UEAAHPEAU_GUID___Z,   // 8 +0x40 0x71e0
+    (void*)&impl__GetTypeInfoCount_CCmdTarget__UEAAIXZ,   // 9 +0x48 0x71e0
+    (void*)&impl__GetTypeLibCache_CCmdTarget__UEAAPEAVCTypeLibCache__XZ,   // 10 +0x50 0x71e0
+    (void*)&impl__GetTypeLib_CCmdTarget__UEAAJKPEAPEAUITypeLib___Z,   // 11 +0x58 0x1de7a0
+    (void*)&impl__GetMessageMap_CMFCToolBarsListCheckBox__MEBAPEBUAFX_MSGMAP__XZ,   // 12 +0x60 0x17b2b0
+    (void*)&impl__GetCommandMap_CCmdTarget__MEBAPEBUAFX_OLECMDMAP__XZ,   // 13 +0x68 0x1de8f0
+    (void*)&impl__GetDispatchMap_CCmdTarget__MEBAPEBUAFX_DISPMAP__XZ,   // 14 +0x70 0x1de850
+    (void*)&impl__GetConnectionMap_CCmdTarget__MEBAPEBUAFX_CONNECTIONMAP__XZ,   // 15 +0x78 0x1de8e0
+    (void*)&impl__GetInterfaceMap_CWnd__MEBAPEBUAFX_INTERFACEMAP__XZ,   // 16 +0x80 0x28f600
+    (void*)&impl__GetEventSinkMap_CCmdTarget__MEBAPEBUAFX_EVENTSINKMAP__XZ,   // 17 +0x88 0x1de860
+    (void*)&impl__OnCreateAggregates_CCmdTarget__UEAAHXZ,   // 18 +0x90 0x3a60
+    (void*)&impl__GetInterfaceHook_CCmdTarget__UEAAPEAUIUnknown__PEBX_Z,   // 19 +0x98 0x71e0
+    (void*)&impl__GetExtraConnectionPoints_CCmdTarget__MEAAHPEAVCPtrArray___Z,   // 20 +0xa0 0x71e0
+    (void*)&impl__GetConnectionHook_CCmdTarget__MEAAPEAUIConnectionPoint__AEBU_GUID___Z,   // 21 +0xa8 0x71e0
+    (void*)&impl__PreSubclassWindow_CWnd__UEAAXXZ,   // 22 +0xb0 0x27d0
+    (void*)&impl__Create_CWnd__UEAAHPEB_W0KAEBUtagRECT__PEAV1_IPEAUCCreateContext___Z,   // 23 +0xb8 0x28b690
+    (void*)&impl__CreateEx_CWnd__UEAAHKPEB_W0KAEBUtagRECT__PEAV1_IPEAX_Z,   // 24 +0xc0 0x28b440
+    (void*)&impl__CreateEx_CWnd__UEAAHKPEB_W0KHHHHPEAUHWND____PEAUHMENU____PEAX_Z,   // 25 +0xc8 0x28b500
+    (void*)&impl__DestroyWindow_CWnd__UEAAHXZ,   // 26 +0xd0 0x28baf0
+    (void*)&impl__PreCreateWindow_CWnd__UEAAHAEAUtagCREATESTRUCTW___Z,   // 27 +0xd8 0x28b640
+    (void*)&impl__CalcWindowRect_CWnd__UEAAXPEAUtagRECT__I_Z,   // 28 +0xe0 0x28edc0
+    (void*)&impl__GetMenu_CWnd__UEBAPEAVCMenu__XZ,   // 29 +0xe8 0x28aeb0
+    (void*)&impl__SetMenu_CWnd__UEAAHPEAVCMenu___Z,   // 30 +0xf0 0x28aed0
+    (void*)&impl__OnToolHitTest_CWnd__UEBA_JVCPoint__PEAUtagTOOLINFOW___Z,   // 31 +0xf8 0x28bcc0
+    (void*)&impl__GetScrollBarCtrl_CWnd__UEBAPEAVCScrollBar__H_Z,   // 32 +0x100 0x71e0
+    (void*)&impl__WinHelpW_CWnd__UEAAX_KI_Z,   // 33 +0x108 0x28ce40
+    (void*)&impl__HtmlHelpW_CWnd__UEAAX_KI_Z,   // 34 +0x110 0x28ced0
+    (void*)&impl__WinHelpInternal_CWnd__UEAAX_KI_Z,   // 35 +0x118 0x28d050
+    (void*)&impl__ContinueModal_CWnd__UEAAHXZ,   // 36 +0x120 0x291820
+    (void*)&impl__EndModalLoop_CWnd__UEAAXH_Z,   // 37 +0x128 0x291830
+    (void*)&impl__OnDrawIconicThumbnailOrLivePreview_CWnd__UEAAXAEAVCDC__VCRect__VCSize__HAEAH_Z,   // 38 +0x130 0x291870
+    (void*)&impl__EnsureStdObj_CWnd__UEAAJXZ,   // 39 +0x138 0x290460
+    (void*)&impl__get_accParent_CWnd__UEAAJPEAPEAUIDispatch___Z,   // 40 +0x140 0x2904a0
+    (void*)&impl__get_accChildCount_CWnd__UEAAJPEAJ_Z,   // 41 +0x148 0x2904c0
+    (void*)&impl__get_accChild_CWnd__UEAAJUtagVARIANT__PEAPEAUIDispatch___Z,   // 42 +0x150 0x2904e0
+    (void*)&impl__get_accName_CWnd__UEAAJUtagVARIANT__PEAPEA_W_Z,   // 43 +0x158 0x290520
+    (void*)&impl__get_accValue_CWnd__UEAAJUtagVARIANT__PEAPEA_W_Z,   // 44 +0x160 0x290560
+    (void*)&impl__get_accDescription_CWnd__UEAAJUtagVARIANT__PEAPEA_W_Z,   // 45 +0x168 0x2905a0
+    (void*)&impl__get_accRole_CCheckListBox__MEAAJUtagVARIANT__PEAU2__Z,   // 46 +0x170 0x299300
+    (void*)&impl__get_accState_CCheckListBox__MEAAJUtagVARIANT__PEAU2__Z,   // 47 +0x178 0x299290
+    (void*)&impl__get_accHelp_CWnd__UEAAJUtagVARIANT__PEAPEA_W_Z,   // 48 +0x180 0x290660
+    (void*)&impl__get_accHelpTopic_CWnd__UEAAJPEAPEA_WUtagVARIANT__PEAJ_Z,   // 49 +0x188 0x2906a0
+    (void*)&impl__get_accKeyboardShortcut_CWnd__UEAAJUtagVARIANT__PEAPEA_W_Z,   // 50 +0x190 0x2906e0
+    (void*)&impl__get_accFocus_CWnd__UEAAJPEAUtagVARIANT___Z,   // 51 +0x198 0x290720
+    (void*)&impl__get_accSelection_CWnd__UEAAJPEAUtagVARIANT___Z,   // 52 +0x1a0 0x290740
+    (void*)&impl__get_accDefaultAction_CCheckListBox__MEAAJUtagVARIANT__PEAPEA_W_Z,   // 53 +0x1a8 0x299380
+    (void*)&impl__accSelect_CWnd__UEAAJJUtagVARIANT___Z,   // 54 +0x1b0 0x2907a0
+    (void*)&impl__accLocation_CWnd__UEAAJPEAJ000UtagVARIANT___Z,   // 55 +0x1b8 0x2907e0
+    (void*)&impl__accNavigate_CWnd__UEAAJJUtagVARIANT__PEAU2__Z,   // 56 +0x1c0 0x290840
+    (void*)&impl__accHitTest_CWnd__UEAAJJJPEAUtagVARIANT___Z,   // 57 +0x1c8 0x290880
+    (void*)&impl__accDoDefaultAction_CCheckListBox__MEAAJUtagVARIANT___Z,   // 58 +0x1d0 0x2994c0
+    (void*)&impl__put_accName_CWnd__UEAAJUtagVARIANT__PEA_W_Z,   // 59 +0x1d8 0x2908e0
+    (void*)&impl__put_accValue_CWnd__UEAAJUtagVARIANT__PEA_W_Z,   // 60 +0x1e0 0x2908e0
+    (void*)&impl__SetProxy_CWnd__UEAAJPEAUIAccessibleProxy___Z,   // 61 +0x1e8 0x290920
+    (void*)&impl__CreateAccessibleProxy_CWnd__UEAAJ_K_JPEA_J_Z,   // 62 +0x1f0 0x290930
+    (void*)&impl__OnCommand_CWnd__MEAAH_K_J_Z,   // 63 +0x1f8 0x28e040
+    (void*)&impl__OnNotify_CWnd__MEAAH_K_JPEA_J_Z,   // 64 +0x200 0x28e150
+    (void*)&impl__GetSuperWndProcAddr_CWnd__MEAAPEAP6A_JPEAUHWND____I_K_J_ZXZ,   // 65 +0x208 0x28bbf0
+    (void*)&inline_27d0,   // 66 +0x210 inline RVA 0x27d0 void CWnd::DoDataExchange(CDataExchange *)
+    (void*)&inline_3780,   // 67 +0x218 inline RVA 0x3780 void CWnd::BeginModalState()
+    (void*)&inline_3790,   // 68 +0x220 inline RVA 0x3790 void CWnd::EndModalState()
+    (void*)&impl__PreTranslateMessage_CWnd__UEAAHPEAUtagMSG___Z,   // 69 +0x228 0x28bc00
+    (void*)&impl__OnAmbientProperty_CWnd__UEAAHPEAVCOleControlSite__JPEAUtagVARIANT___Z,   // 70 +0x230 0x2a92a0
+    (void*)&impl__WindowProc_CWnd__MEAA_JI_K_J_Z,   // 71 +0x238 0x28d140
+    (void*)&impl__OnWndMsg_CWnd__MEAAHI_K_JPEA_J_Z,   // 72 +0x240 0x28d1b0
+    (void*)&impl__DefWindowProcW_CWnd__MEAA_JI_K_J_Z,   // 73 +0x248 0x28bb80
+    (void*)&impl__PostNcDestroy_CWnd__MEAAXXZ,   // 74 +0x250 0x27d0
+    (void*)&impl__OnChildNotify_CCheckListBox__MEAAHI_K_JPEA_J_Z,   // 75 +0x258 0x2984e0
+    (void*)&impl__OnTouchInputs_CWnd__MEAAHIPEAUtagTOUCHINPUT___Z,   // 76 +0x260 0x28c960
+    (void*)&impl__OnTouchInput_CWnd__MEAAHVCPoint__HHPEAUtagTOUCHINPUT___Z,   // 77 +0x268 0x71e0
+    (void*)&impl__GetGestureStatus_CWnd__MEAAKVCPoint___Z,   // 78 +0x270 0x3a60
+    (void*)&impl__OnGestureZoom_CWnd__MEAAHVCPoint__J_Z,   // 79 +0x278 0x71e0
+    (void*)&impl__OnGesturePan_CWnd__MEAAHVCPoint__0_Z,   // 80 +0x280 0x71e0
+    (void*)&impl__OnGestureRotate_CWnd__MEAAHVCPoint__N_Z,   // 81 +0x288 0x71e0
+    (void*)&impl__OnGestureTwoFingerTap_CWnd__MEAAHVCPoint___Z,   // 82 +0x290 0x71e0
+    (void*)&impl__OnGesturePressAndTap_CWnd__MEAAHVCPoint__J_Z,   // 83 +0x298 0x71e0
+    (void*)&impl__ResizeDynamicLayout_CWnd__MEAAXXZ,   // 84 +0x2a0 0x2923d0
+    (void*)&impl__CheckAutoCenter_CWnd__UEAAHXZ,   // 85 +0x2a8 0x3a60
+    (void*)&impl__IsFrameWnd_CWnd__UEBAHXZ,   // 86 +0x2b0 0x71e0
+    (void*)&impl__CreateControlContainer_CWnd__MEAAHPEAPEAVCOleControlContainer___Z,   // 87 +0x2b8 0x291ef0
+    (void*)&impl__CreateControlSite_CWnd__MEAAHPEAVCOleControlContainer__PEAPEAVCOleControlSite__IAEBU_GUID___Z,   // 88 +0x2c0 0x291f10
+    (void*)&impl__SetOccDialogInfo_CWnd__MEAAHPEAU_AFX_OCC_DIALOG_INFO___Z,   // 89 +0x2c8 0x71e0
+    (void*)&impl__GetOccDialogInfo_CWnd__MEAAPEAU_AFX_OCC_DIALOG_INFO__XZ,   // 90 +0x2d0 0x71e0
+    (void*)&impl__Create_CCheckListBox__UEAAHKAEBUtagRECT__PEAVCWnd__I_Z,   // 91 +0x2d8 0x297790
+    (void*)&impl__DrawItem_CCheckListBox__UEAAXPEAUtagDRAWITEMSTRUCT___Z,   // 92 +0x2e0 0x2979d0
+    (void*)&impl__MeasureItem_CCheckListBox__UEAAXPEAUtagMEASUREITEMSTRUCT___Z,   // 93 +0x2e8 0x27d0
+    (void*)&impl__CompareItem_CListBox__UEAAHPEAUtagCOMPAREITEMSTRUCT___Z,   // 94 +0x2f0 0x71e0
+    (void*)&impl__DeleteItem_CListBox__UEAAXPEAUtagDELETEITEMSTRUCT___Z,   // 95 +0x2f8 0x27d0
+    (void*)&impl__VKeyToItem_CListBox__UEAAHII_Z,   // 96 +0x300 0xda30
+    (void*)&impl__CharToItem_CListBox__UEAAHII_Z,   // 97 +0x308 0xda30
+    (void*)&impl__OnGetCheckPosition_CCheckListBox__UEAA_AVCRect__V2_0_Z,   // 98 +0x310 0x2979c0
+};
+
+extern "C" void MS_ABI impl___1CStdioFile__UEAA_XZ(void*);
+extern "C" void OpenMFCStdioSetFilePath(void*, const wchar_t*);
+static void* MS_ABI CStdioFile_DeletingDtor(void* p, unsigned int flags) {
+    if (flags & 2) { auto* base = static_cast<BYTE*>(p) - 8; size_t count = *reinterpret_cast<size_t*>(base);
+        while (count) impl___1CStdioFile__UEAA_XZ(static_cast<BYTE*>(p) + --count * 0x30);
+        if (flags & 1) ::operator delete[](base); return base; }
+    impl___1CStdioFile__UEAA_XZ(p); if ((flags & 1) && !(flags & 4)) ::operator delete(p); return p;
+}
+// Retail vftable of CStdioFile: mfc140u RVA 0x329df8, 27 slots.
+extern "C" void impl__Abort_CStdioFile__UEAAXXZ();
+extern "C" void impl__Close_CStdioFile__UEAAXXZ();
+extern "C" void impl__Duplicate_CStdioFile__UEBAPEAVCFile__XZ();
+extern "C" void impl__Flush_CStdioFile__UEAAXXZ();
+extern "C" void impl__GetBufferPtr_CFile__UEAAIIIPEAPEAX0_Z();
+extern "C" void impl__GetFileName_CFile__UEBA_AV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL__XZ();
+extern "C" void impl__GetFilePath_CFile__UEBA_AV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL__XZ();
+extern "C" void impl__GetFileTitle_CFile__UEBA_AV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL__XZ();
+extern "C" void impl__GetLength_CStdioFile__UEBA_KXZ();
+extern "C" void impl__GetPosition_CStdioFile__UEBA_KXZ();
+extern "C" void impl__GetRuntimeClass_CStdioFile__UEBAPEAUCRuntimeClass__XZ();
+extern "C" void impl__LockRange_CStdioFile__UEAAX_K0_Z();
+extern "C" void impl__Open_CStdioFile__UEAAHPEB_WIPEAVCAtlTransactionManager_ATL__PEAVCFileException___Z();
+extern "C" void impl__Open_CStdioFile__UEAAHPEB_WIPEAVCFileException___Z();
+extern "C" void impl__ReadString_CStdioFile__UEAAHAEAV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL___Z();
+extern "C" void impl__ReadString_CStdioFile__UEAAPEA_WPEA_WI_Z();
+extern "C" void impl__Read_CStdioFile__UEAAIPEAXI_Z();
+extern "C" void impl__Seek_CStdioFile__UEAA_K_JI_Z();
+extern "C" void impl__SetLength_CFile__UEAAX_K_Z();
+extern "C" void impl__UnlockRange_CStdioFile__UEAAX_K0_Z();
+extern "C" void impl__WriteString_CStdioFile__UEAAXPEB_W_Z();
+extern "C" void impl__Write_CStdioFile__UEAAXPEBXI_Z();
+extern "C" void MS_ABI impl___1CStdioFile__UEAA_XZ(void*);
+extern void* const g_retailVft_CStdioFile[27] = {
+    (void*)&impl__GetRuntimeClass_CStdioFile__UEBAPEAUCRuntimeClass__XZ,   // 0 +0x0 0x22cc30
+    (void*)&CStdioFile_DeletingDtor,   // 1 +0x8 CStdioFile::~CStdioFile() [vector deleting]
+    (void*)&inline_27d0,   // 2 +0x10 inline RVA 0x27d0 void CObject::Serialize(CArchive &)
+    (void*)&inline_27d0,   // 3 +0x18 inline RVA 0x27d0 void CObject::AssertValid() const
+    (void*)&inline_27d0,   // 4 +0x20 inline RVA 0x27d0 void CObject::Dump(CDumpContext &) const
+    (void*)&impl__GetPosition_CStdioFile__UEBA_KXZ,   // 5 +0x28 0x22caf0
+    (void*)&impl__GetFileName_CFile__UEBA_AV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL__XZ,   // 6 +0x30 0x22b660
+    (void*)&impl__GetFileTitle_CFile__UEBA_AV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL__XZ,   // 7 +0x38 0x22b760
+    (void*)&impl__GetFilePath_CFile__UEBA_AV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL__XZ,   // 8 +0x40 0x22b860
+    (void*)&OpenMFCStdioSetFilePath,   // 9 +0x48 inline RVA 0x21e530 void CFile::SetFilePath(LPCTSTR)
+    (void*)&impl__Open_CStdioFile__UEAAHPEB_WIPEAVCAtlTransactionManager_ATL__PEAVCFileException___Z,   // 10 +0x50 0x227c30
+    (void*)&impl__Open_CStdioFile__UEAAHPEB_WIPEAVCFileException___Z,   // 11 +0x58 0x22c460
+    (void*)&impl__Duplicate_CStdioFile__UEBAPEAVCFile__XZ,   // 12 +0x60 0x22b370
+    (void*)&impl__Seek_CStdioFile__UEAA_K_JI_Z,   // 13 +0x68 0x22c970
+    (void*)&impl__SetLength_CFile__UEAAX_K_Z,   // 14 +0x70 0x2281c0
+    (void*)&impl__GetLength_CStdioFile__UEBA_KXZ,   // 15 +0x78 0x22c9f0
+    (void*)&impl__Read_CStdioFile__UEAAIPEAXI_Z,   // 16 +0x80 0x22c5b0
+    (void*)&impl__Write_CStdioFile__UEAAXPEBXI_Z,   // 17 +0x88 0x22c670
+    (void*)&impl__LockRange_CStdioFile__UEAAX_K0_Z,   // 18 +0x90 0x22b370
+    (void*)&impl__UnlockRange_CStdioFile__UEAAX_K0_Z,   // 19 +0x98 0x22b370
+    (void*)&impl__Abort_CStdioFile__UEAAXXZ,   // 20 +0xa0 0x22cbf0
+    (void*)&impl__Flush_CStdioFile__UEAAXXZ,   // 21 +0xa8 0x22cb40
+    (void*)&impl__Close_CStdioFile__UEAAXXZ,   // 22 +0xb0 0x22cb90
+    (void*)&impl__GetBufferPtr_CFile__UEAAIIIPEAPEAX0_Z,   // 23 +0xb8 0x71e0
+    (void*)&impl__WriteString_CStdioFile__UEAAXPEB_W_Z,   // 24 +0xc0 0x22c6e0
+    (void*)&impl__ReadString_CStdioFile__UEAAHAEAV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL___Z,   // 25 +0xc8 0x22c7c0
+    (void*)&impl__ReadString_CStdioFile__UEAAPEA_WPEA_WI_Z,   // 26 +0xd0 0x22c740
 };

@@ -44,3 +44,7 @@ extern void* const g_retailVft_CTasksPaneNavigateButton[53];
 extern void* const g_retailVft_CTasksPaneMenuButton[65];
 
 extern void* const g_retailVft_CTasksPaneHistoryButton[65];
+
+extern void* const g_retailVft_CMFCToolBarsListCheckBox[99];
+
+extern void* const g_retailVft_CStdioFile[27];

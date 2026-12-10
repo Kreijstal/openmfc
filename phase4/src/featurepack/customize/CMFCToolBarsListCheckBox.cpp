@@ -2,6 +2,7 @@
 // Sources: manual_small_stub_implementations.cpp
 
 #include "detail/ManualSmallStubImplementationsSupport.h"
+#include "detail/RetailControlVftables.h"
 
 #include <cstddef>
 #include <cstring>
@@ -54,60 +55,8 @@
 // uses relative to the array: +0x8 m_pData, +0x10 m_nSize, +0x18 m_nMaxSize,
 // +0x20 m_nGrowBy.
 //
-// Structural deviations, applied uniformly:
-//
-//  (1) vtable pointers.  OpenMFC has no MSVC-layout vftable for this class or
-//      for CArray<BOOL,BOOL>, and its CCheckListBox vtable cannot be named
-//      here without a C++ symbol reference (the impl__ thunk rule).  The ctor
-//      therefore builds the CWnd part with the exported CWnd constructor
-//      thunk and leaves its vtable at +0x00 (the pattern
-//      CMFCToolBarsListPropertyPage.cpp and
-//      featurepack/toolbar/CMFCToolBarButtonCustomizeDialog.cpp use for their
-//      embedded controls); the m_arCheckData vptr is left
-//      NULL -- nothing in OpenMFC dispatches through it.  Retail's dtor
-//      re-stamps its own vftable before tearing down the bases; the dtor here
-//      re-stamps the vptr value the CWnd constructor thunk installed (captured
-//      in s_cwndVptr) so the base destructor dispatches on OpenMFC's vtable
-//      even when an MSVC client-derived destructor has stamped its own.
-//
-//  (2) m_bEnableActiveAccessibility.  Retail's `movb $1,0x48(%rbx)` is NOT
-//      performed: OpenMFC's CWnd keeps m_pfnSuper at +0x48 (afxwin.h), and a
-//      byte store there would corrupt it.
-//
-//  (3) Base-class calls go through the exported thunks (each declaration
-//      below names the file that defines it).  OpenMFC's CCheckListBox keeps
-//      check / enabled / style state in side tables keyed by the object's
-//      address (g_checkStates, g_itemEnabledStates, g_checkStyles, defined in
-//      detail/CCheckListBoxSupport.cpp).  A box's whole entry is erased only
-//      by the C++ members CCheckListBox::Create and ~CCheckListBox
-//      (core/controls/CCheckListBox.cpp; PreDeleteItem erases single items).
-//      Neither runs on this object -- it is built on the CWnd constructor and
-//      torn down through ??1CListBox, never as an OpenMFC CCheckListBox -- so
-//      any entry created for it outlives it.  Reaching those tables from here
-//      would need a C++ symbol.
-//
-//  (4) Message routing.  These handlers are reached in retail through
-//      CMFCToolBarsListCheckBox's message map.  In OpenMFC nothing reaches
-//      them today, for three separate reasons, and filling in the map alone
-//      does NOT fix it:
-//        (a) the class map (classCMFCToolBarsListCheckBox_msgmap,
-//            detail/Toolbar22MsgmapSupport.cpp) has no entries of its own;
-//        (b) this object's vptr is OpenMFC's (g++) CWnd vtable (deviation
-//            (1)), so no virtual GetMessageMap dispatched on it can reach
-//            this class's map getter;
-//        (c) OpenMFC's CWnd::OnWndMsg (core/window/CWnd.cpp) walks no message
-//            map at all -- it handles WM_COMMAND and WM_NOTIFY and returns
-//            FALSE for everything else.
-//      So m_arCheckData is not resized as strings are added, and since
-//      EnableCheck / IsCheckEnabled bounds-check exactly as retail does
-//      (AfxThrowInvalidArgException), calling them on an index the array has
-//      not grown to throws.  HAZARD for whoever wires this up: OpenMFC's
-//      CCheckListBox::OnLBAddString / OnLBInsertString (via CheckListBoxSend,
-//      detail/CCheckListBoxSupport.cpp) re-send LB_ADDSTRING / LB_INSERTSTRING
-//      to the control's own HWND with ::SendMessageW.  Once LB_ADDSTRING is
-//      routed to OnLBAddString below, that re-send re-enters it: unbounded
-//      recursion.  Those base thunks must reach the default window procedure
-//      instead before these entries are routed.
+// The constructor installs the complete checklist subclass table and constructs
+// its CArray<BOOL,BOOL> member. Base calls below use the exported thunks.
 //
 //  (5) NULL checks.  Where retail dereferences an unchecked pointer (the
 //      CWnd::FromHandle result in OnLButtonDblClk, a NULL allocation in
@@ -291,18 +240,14 @@ int* BoolArrayAt(const S_BoolArray* a, std::ptrdiff_t nIndex) {
 //   m_cyText = m_nStyle = 0;  vptr = CMFCToolBarsListCheckBox vftable;
 //   m_arCheckData: vptr = CArray<BOOL,BOOL> vftable, m_pData = NULL,
 //                  m_nGrowBy = m_nMaxSize = m_nSize = 0;  return this;
-// Deviations (1) and (2).
 extern "C" void* MS_ABI impl___0CMFCToolBarsListCheckBox__QEAA_XZ(void* pThis) {
     impl___0CWnd__QEAA_XZ(pThis);
-    std::memcpy(&s_cwndVptr, pThis, sizeof s_cwndVptr);
-    S_ToolbarsListCheckBox* d = D(pThis);
-    d->base.m_cyText = 0;
-    d->base.m_nStyle = 0;
-    d->m_arCheckData.vptr = nullptr;
-    d->m_arCheckData.m_pData = nullptr;
-    d->m_arCheckData.m_nGrowBy = 0;
-    d->m_arCheckData.m_nMaxSize = 0;
-    d->m_arCheckData.m_nSize = 0;
+    auto* window = Wnd(pThis);
+    window->m_bEnableActiveAccessibility = true;
+    D(pThis)->base.m_cyText = 0;
+    D(pThis)->base.m_nStyle = 0;
+    InstallControlVft(pThis, g_retailVft_CMFCToolBarsListCheckBox);
+    new (&D(pThis)->m_arCheckData) CArray<BOOL, BOOL>();
     return pThis;
 }
 // Symbol: ??1CMFCToolBarsListCheckBox@@UEAA@XZ
@@ -312,20 +257,17 @@ extern "C" void* MS_ABI impl___0CMFCToolBarsListCheckBox__QEAA_XZ(void* pThis) {
 //                              vftable, then frees m_pData if non-NULL through
 //                              the CRT free import 0x1802c74e8);
 //   tail-jump ??1CListBox@@UEAA@XZ (0x293f30).
-// Deviation (1): the re-stamped vptr is the one the CWnd ctor thunk installed.
 extern "C" void MS_ABI impl___1CMFCToolBarsListCheckBox__UEAA_XZ(void* pThis) {
-    if (s_cwndVptr != nullptr)
-        std::memcpy(pThis, &s_cwndVptr, sizeof s_cwndVptr);
-    S_ToolbarsListCheckBox* d = D(pThis);
-    if (d->m_arCheckData.m_pData != nullptr)
-        impl___3_YAXPEAX_Z(d->m_arCheckData.m_pData);
+    InstallControlVft(pThis, g_retailVft_CMFCToolBarsListCheckBox);
+    using CheckArray = CArray<BOOL, BOOL>;
+    reinterpret_cast<CheckArray*>(&D(pThis)->m_arCheckData)->CheckArray::~CheckArray();
     impl___1CListBox__UEAA_XZ(static_cast<CListBox*>(Wnd(pThis)));
 }
 
 // Symbol: ?EnableCheck@CMFCToolBarsListCheckBox@@QEAAXHH@Z
 // Retail 0x17b480 (mfc140u): m_arCheckData[nIndex] = bEnable, with
 // operator[]'s bounds check (out of range -> AfxThrowInvalidArgException,
-// 0x227720).  See deviation (4) on when the array is sized.
+// 0x227720).
 extern "C" void MS_ABI impl__EnableCheck_CMFCToolBarsListCheckBox__QEAAXHH_Z(void* pThis, int nIndex, int bEnable) {
     int* p = BoolArrayAt(&D(pThis)->m_arCheckData, nIndex);
     if (p != nullptr) *p = bEnable;

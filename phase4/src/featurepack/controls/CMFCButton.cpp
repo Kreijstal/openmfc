@@ -20,6 +20,27 @@ extern "C" void MS_ABI impl__AfxThrowInvalidArgException__YAXXZ();
 #include "detail/MfcFeature34ImplSupport.h"
 #include "detail/MfccoreSupport.h"
 
+extern "C" LONGLONG MS_ABI impl__Default_CWnd__IEAA_JXZ(CWnd*);
+extern "C" BOOL MS_ABI impl__PreCreateWindow_CWnd__UEAAHAEAUtagCREATESTRUCTW___Z(CWnd*, CREATESTRUCTW*);
+extern "C" BOOL MS_ABI impl__PreTranslateMessage_CWnd__UEAAHPEAUtagMSG___Z(CWnd*, MSG*);
+extern "C" long MS_ABI impl__get_accState_CWnd__UEAAJUtagVARIANT__PEAU2__Z(void*, void*, void*);
+extern "C" void* impl__m_pActivePopupMenu_CMFCPopupMenu__1PEAV1_EA;
+extern "C" unsigned char impl__afxGlobalData__3UAFX_GLOBAL_DATA__A[720];
+extern "C" void MS_ABI impl__Initialize_AFX_GLOBAL_DATA__QEAAXXZ(void*);
+extern "C" int MS_ABI impl__DrawParentBackground_AFX_GLOBAL_DATA__QEAAHPEAVCWnd__PEAVCDC__PEAUtagRECT___Z(void*, CWnd*, CDC*, RECT*);
+extern "C" void MS_ABI impl__Draw3dRect_CDC__QEAAXPEBUtagRECT__KK_Z(CDC*, const RECT*, unsigned long, unsigned long);
+extern "C" int MS_ABI impl__CreateToolTip_CTooltipManager__SAHAEAPEAVCToolTipCtrl__PEAVCWnd__I_Z(CToolTipCtrl**, CWnd*, UINT);
+extern "C" void MS_ABI impl__GetText_CToolTipCtrl__QEBAXAEAV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL__PEAVCWnd___K_Z(const CToolTipCtrl*, CString&, CWnd*, UINT_PTR);
+extern "C" int MS_ABI impl__AddTool_CToolTipCtrl__QEAAHPEAVCWnd__PEB_WPEBUtagRECT___K_Z(CToolTipCtrl*, CWnd*, const wchar_t*, const RECT*, unsigned __int64);
+extern "C" void* OpenMFCControlVisualManager();
+static BYTE* ButtonGlobals() {
+    auto* data = impl__afxGlobalData__3UAFX_GLOBAL_DATA__A;
+    if (!*reinterpret_cast<int*>(data)) { impl__Initialize_AFX_GLOBAL_DATA__QEAAXXZ(data); *reinterpret_cast<int*>(data) = 1; }
+    return data;
+}
+static COLORREF ButtonColor(size_t offset) { return *reinterpret_cast<COLORREF*>(ButtonGlobals() + offset); }
+static LRESULT ButtonDefault(void* self) { return impl__Default_CWnd__IEAA_JXZ(static_cast<CWnd*>(self)); }
+
 // OnSetCursor(CWnd*, UINT, UINT): when a custom cursor was installed, sets it
 // while the pointer is over the button client area; otherwise defers to the
 // base dispatch.  Transcribed from retail RVA 0x1e830.
@@ -40,8 +61,7 @@ extern "C" int MS_ABI impl__OnSetCursor_CMFCButton__IEAAHPEAVCWnd__II_Z(
             return 1;
         }
     }
-    // retail tail-calls the CWnd base dispatch here
-    return 0;
+    return int(ButtonDefault(pThis));
 }
 // OnSetFont(CFont*, BOOL): caches the CFont::m_hObject handle (offset 8) into
 // the 0xb00 slot and redraws on request.  Retail RVA 0x1eb20.
@@ -84,7 +104,7 @@ extern "C" void MS_ABI impl__OnSize_CMFCButton__IEAAXIHH_Z(
     if (pThis == nullptr) return;
     S_Cmfcbutton* s = reinterpret_cast<S_Cmfcbutton*>(pThis);
     s->m_bDelayFullTextTooltipSet = s->m_bFullTextTooltip;
-    // retail tail-calls the base OnSize dispatch here
+    ButtonDefault(pThis);
 }
 // OnTimer(UINT_PTR): while the autorepeat timer fires over a clicked/hovered
 // radio-style button, repeats the BN_CLICKED-style WM_COMMAND to the parent.
@@ -98,7 +118,7 @@ extern "C" void MS_ABI impl__OnTimer_CMFCButton__IEAAX_K_Z(
     if (nIDEvent == 0xec0d && s->m_bPushed != 0 && s->m_bHighlighted != 0) {
         SendButtonCommandToParent(pThis);
     }
-    // retail tail-calls the CWnd base dispatch here
+    ButtonDefault(pThis);
 }
 // OnUpdateToolTips(WPARAM, LPARAM): relays the mouse state to the tooltip
 // helper.  The retail body (RVA 0x1f4f0) drives the tooltip-manager global
@@ -107,13 +127,12 @@ extern "C" void MS_ABI impl__OnTimer_CMFCButton__IEAAX_K_Z(
 extern "C" long long MS_ABI impl__OnUpdateToolTips_CMFCButton__IEAA_J_K_J_Z(
     void* pThis, unsigned long long wParam, long long /*lParam*/)
 {
-    if (pThis == nullptr) return 0;
-    S_Cmfcbutton* s = reinterpret_cast<S_Cmfcbutton*>(pThis);
-    if (s->m_pToolTip != nullptr) {
-        HWND hwndHelper = *reinterpret_cast<HWND*>(reinterpret_cast<char*>(s->m_pToolTip) + 0x40);
-        if (hwndHelper != nullptr && (wParam & 0x40) != 0) {
-            // TODO(clean-room): tooltip-manager update not modeled.
-        }
+    auto* button = static_cast<CMFCButton*>(pThis);
+    if (button->m_pToolTip && button->m_pToolTip->m_hWnd && (wParam & 0x40)) {
+        CString text;
+        impl__GetText_CToolTipCtrl__QEBAXAEAV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL__PEAVCWnd___K_Z(button->m_pToolTip, text, button, 0);
+        impl__CreateToolTip_CTooltipManager__SAHAEAPEAVCToolTipCtrl__PEAVCWnd__I_Z(&button->m_pToolTip, button, 0x40);
+        if (button->m_pToolTip) impl__AddTool_CToolTipCtrl__QEAAHPEAVCWnd__PEB_WPEBUtagRECT___K_Z(button->m_pToolTip, button, text, nullptr, 0);
     }
     return 0;
 }
@@ -127,8 +146,7 @@ extern "C" int MS_ABI impl__PreCreateWindow_CMFCButton__MEAAHAEAUtagCREATESTRUCT
     if (pThis == nullptr || lpCreateStruct == nullptr) return FALSE;
     impl__InitStyle_CMFCButton__IEAAXK_Z(pThis, lpCreateStruct->style);
     lpCreateStruct->style = (lpCreateStruct->style & ~1u) | 0xA;
-    // retail tail-calls the base PreCreateWindow, which returns TRUE
-    return TRUE;
+    return impl__PreCreateWindow_CWnd__UEAAHAEAUtagCREATESTRUCTW___Z(static_cast<CWnd*>(pThis), lpCreateStruct);
 }
 // PreSubclassWindow(): decodes the live window style, then forces
 // BS_OWNERDRAW via ModifyStyle(1, 0xB, 0).  Retail RVA 0x1cd00.
@@ -158,7 +176,7 @@ extern "C" int MS_ABI impl__PreTranslateMessage_CMFCButton__UEAAHPEAUtagMSG___Z(
     if (s->m_pToolTip != nullptr) {
         HWND hwndHelper = *reinterpret_cast<HWND*>(reinterpret_cast<char*>(s->m_pToolTip) + 0x40);
         if (hwndHelper != nullptr &&
-            pMsg->message >= WM_MOUSEFIRST && pMsg->message <= WM_MOUSELAST) {
+            pMsg->message >= WM_MOUSEMOVE && pMsg->message <= WM_LBUTTONUP) {
             ::SendMessageW(hwndHelper, 0x407 /* TTM_RELAYEVENT */, 0,
                            reinterpret_cast<LPARAM>(pMsg));
         }
@@ -168,7 +186,7 @@ extern "C" int MS_ABI impl__PreTranslateMessage_CMFCButton__UEAAHPEAUtagMSG___Z(
         // (b) VK_RETURN behaves like a click.  Retail gates this on the global
         // animation pointer (0x1803be288) being null; that global is not
         // modeled, so the path is always taken.
-        if (pMsg->wParam == VK_RETURN) {
+        if (pMsg->wParam == VK_RETURN && !impl__m_pActivePopupMenu_CMFCPopupMenu__1PEAV1_EA) {
             HWND hParent = ::GetParent(s->m_hWnd);
             void* pParent = impl__FromHandlePermanent_CWnd__SAPEAV1_PEAUHWND_____Z(hParent);
             if (pParent != nullptr) {
@@ -212,8 +230,7 @@ extern "C" int MS_ABI impl__PreTranslateMessage_CMFCButton__UEAAHPEAUtagMSG___Z(
             }
         }
     }
-    // retail tail-calls the base PreTranslateMessage here
-    return 0;
+    return impl__PreTranslateMessage_CWnd__UEAAHPEAUtagMSG___Z(static_cast<CWnd*>(pThis), pMsg);
 }
 extern "C" CGdiObject* MS_ABI impl__FromHandle_CGdiObject__SAPEAV1_PEAX_Z(HGDIOBJ);
 static CFont* ButtonFontFromHandle(HFONT font) { return reinterpret_cast<CFont*>(impl__FromHandle_CGdiObject__SAPEAV1_PEAX_Z(font)); }
@@ -231,7 +248,7 @@ extern "C" void* MS_ABI impl__SelectFont_CMFCButton__MEAAPEAVCFont__PEAVCDC___Z(
     void* previous = s->m_hFont
         ? RetailControlCall<void*>(pDC, 12, ButtonFontFromHandle(s->m_hFont))
         : RetailControlCall<void*>(pDC, 11, int(DEFAULT_GUI_FONT));
-    if (!previous) AfxThrowResourceException();
+    if (!previous) AfxThrowInvalidArgException();
     return previous;
 }
 // SetAutorepeatMode(int): stores the autorepeat timer interval.  Retail RVA
@@ -429,8 +446,8 @@ extern "C" CSize* MS_ABI impl__SizeToContent_CMFCButton__UEAA_AVCSize__H_Z(
     const int iconH = s->m_sizeImage.cy;
     const int marginX = RetailControlCall<int>(pThis, 102);
     const int marginY = RetailControlCall<int>(pThis, 103);
-    if (s->m_bTopImage != 0) {
-        // Tiled-image layout: icon sits beside the text.
+    if (s->m_bTopImage == 0) {
+        // Side-by-side layout.
         pRet->cx = iconW + marginX + textW + (textW > 0 ? marginX : 0);
         pRet->cy = 2 * marginY + (textH > iconH ? textH : iconH);
     } else {
@@ -466,23 +483,13 @@ extern "C" void MS_ABI impl__UncheckRadioButtonsInGroup_CMFCButton__IEAAXXZ(
 extern "C" long MS_ABI impl__get_accState_CMFCButton__UEAAJUtagVARIANT__PEAU2__Z(
     void* pThis, const VARIANT& varChild, VARIANT* pvarVal)
 {
-    if (pvarVal == nullptr) return E_INVALIDARG;
-    if (varChild.vt != VT_I4) {
-        // TODO(clean-room): retail converts the child variant through an
-        // internal VariantChangeType helper (0x180290620); only VT_I4 is
-        // modeled.
-        return E_INVALIDARG;
-    }
-    pvarVal->vt = VT_I4;
-    pvarVal->lVal = varChild.lVal;
-    if (pThis == nullptr) return S_OK;
-    S_Cmfcbutton* s = reinterpret_cast<S_Cmfcbutton*>(pThis);
-    if (s->m_bHighlighted != 0) pvarVal->lVal |= 0x80;
-    if (s->m_bChecked != 0) {
-        if (s->m_bRadioButton != 0) pvarVal->lVal |= 0x2;   // STATE_SYSTEM_SELECTED
-        else pvarVal->lVal |= 0x10;                        // STATE_SYSTEM_CHECKED
-    }
-    return S_OK;
+    VARIANT child = varChild;
+    HRESULT result = impl__get_accState_CWnd__UEAAJUtagVARIANT__PEAU2__Z(pThis, &child, pvarVal);
+    if (FAILED(result)) return result;
+    auto* button = static_cast<CMFCButton*>(pThis);
+    if (button->m_bHighlighted) pvarVal->lVal |= STATE_SYSTEM_FOCUSED;
+    if (button->m_bChecked) pvarVal->lVal |= button->m_bRadioButton ? STATE_SYSTEM_SELECTED : STATE_SYSTEM_CHECKED;
+    return result;
 }
 // OnEraseBkgnd always reports the background as erased (the button paints
 // everything itself through the draw virtuals).
@@ -547,10 +554,10 @@ extern "C" void MS_ABI impl__InitStyle_CMFCButton__IEAAXK_Z(
         s->m_bCheckButton = 1;
         break;
     case 0x3: // BS_AUTOCHECKBOX
+        s->m_bCheckButton = 1;
         s->m_bAutoCheck = 1;
         break;
     case 0x4: // BS_RADIOBUTTON
-        s->m_bAutoCheck = 1;
         s->m_bRadioButton = 1;
         break;
     case 0x9: // BS_AUTORADIOBUTTON
@@ -570,24 +577,11 @@ extern "C" void MS_ABI impl__InitStyle_CMFCButton__IEAAXK_Z(
         }
     }
 
-    // One-time WinXP-theme availability probe (retail RVA 0x1cdf7 loads
-    // "uxtheme"-style support via an internal helper; GetProcAddress probe
-    // is the equivalent).
-    // TODO(clean-room): approximated by probing IsAppThemed directly.
-    if (impl__m_bWinXPThemeWasChecked_CMFCButton__1HA == 0) {
-        if (impl__m_bWinXPTheme_CMFCButton__1HA == 0) {
-            int themed = 0;
-            HMODULE hUx = ::LoadLibraryW(L"uxtheme.dll");
-            if (hUx != nullptr) {
-                FARPROC pIsAppThemed = ::GetProcAddress(hUx, "IsAppThemed");
-                if (pIsAppThemed != nullptr) {
-                    typedef BOOL(WINAPI *IsAppThemedFn)();
-                    themed = (reinterpret_cast<IsAppThemedFn>(pIsAppThemed)() != FALSE) ? 1 : 0;
-                }
-            }
-            impl__m_bWinXPTheme_CMFCButton__1HA = themed;
-        }
-        impl__m_bWinXPThemeWasChecked_CMFCButton__1HA = 1;
+    // Retail 0x1cdf7: test manifest resource #1, type L"24", once.
+    if (!impl__m_bWinXPThemeWasChecked_CMFCButton__1HA) {
+        if (!impl__m_bWinXPTheme_CMFCButton__1HA)
+            impl__m_bWinXPTheme_CMFCButton__1HA = impl__AfxFindResourceHandle__YAPEAUHINSTANCE____PEB_W0_Z(MAKEINTRESOURCEW(1), L"24") != nullptr;
+        impl__m_bWinXPThemeWasChecked_CMFCButton__1HA = TRUE;
     }
 }
 // EnableMenuFont(BOOL, BOOL): stores the shared menu font (or NULL when
@@ -702,10 +696,10 @@ extern "C" void MS_ABI impl__OnMouseMove_CMFCButton__IEAAXIVCPoint___Z(
 
     const bool bLeftDown = (nFlags & MK_LBUTTON) != 0;
     const bool bNeedTracking =
-        bLeftDown || s->m_nFlatStyle != 0 || impl__m_bWinXPTheme_CMFCButton__1HA != 0 ||
-        s->m_bDontUseWinXPTheme != 0;
+        bLeftDown || s->m_nFlatStyle != 0 ||
+        (impl__m_bWinXPTheme_CMFCButton__1HA != 0 && !s->m_bDontUseWinXPTheme);
     if (!bNeedTracking) {
-        return; // retail tail-calls the CWnd base dispatch here
+        ButtonDefault(pThis); return;
     }
     HWND hwnd = s->m_hWnd;
     if (hwnd == nullptr) return;
@@ -765,7 +759,7 @@ not_over_button:
         ::InvalidateRect(hwnd, nullptr, TRUE);
         ::UpdateWindow(hwnd);
     }
-    // retail tail-calls the CWnd base dispatch here
+    ButtonDefault(pThis);
 }
 // OnLButtonDown(UINT, CPoint): for multiline buttons forwards the press to the
 // parent as WM_COMMAND; otherwise records pressed state, captures the mouse and
@@ -799,7 +793,7 @@ extern "C" void MS_ABI impl__OnLButtonDown_CMFCButton__IEAAXIVCPoint___Z(
             ::SetTimer(hwnd, 0xec0d, static_cast<UINT>(s->m_nAutoRepeatTimeDelay), nullptr);
         }
     }
-    // retail tail-calls the CWnd base dispatch here
+    ButtonDefault(pThis);
 }
 // OnLButtonUp(UINT, CPoint): completes the click -- toggles radio/check state,
 // sends BN_CLICKED, releases the capture, kills the autorepeat timer and pops
@@ -842,7 +836,7 @@ extern "C" void MS_ABI impl__OnLButtonUp_CMFCButton__IEAAXIVCPoint___Z(
 
     if (::IsWindow(hwnd)) {
         ::RedrawWindow(hwnd, nullptr, nullptr, RDW_INVALIDATE | RDW_ERASE | RDW_UPDATENOW);
-        // retail tail-calls the CWnd base dispatch here
+        ButtonDefault(pThis);
         if (::IsWindow(hwnd)) {
             if (s->m_bCaptured != 0) {
                 ::ReleaseCapture();
@@ -875,7 +869,7 @@ extern "C" void MS_ABI impl__OnLButtonDblClk_CMFCButton__IEAAXIVCPoint___Z(
         ::InvalidateRect(s->m_hWnd, nullptr, TRUE);
         ::UpdateWindow(s->m_hWnd);
     }
-    // retail tail-calls the CWnd base dispatch here
+    ButtonDefault(pThis);
     s->m_bWasDblClk = 1;
 }
 // OnCancelMode(): releases the capture (if held), resets the pressed/hover
@@ -886,7 +880,7 @@ extern "C" void MS_ABI impl__OnCancelMode_CMFCButton__IEAAXXZ(
 {
     if (pThis == nullptr) return;
     S_MfcFeature34Impl* s = reinterpret_cast<S_MfcFeature34Impl*>(pThis);
-    // retail first tail-calls the CWnd base dispatch
+    ButtonDefault(pThis);
     if (s->m_bCaptured != 0) {
         ::ReleaseCapture();
         s->m_bHighlighted = 0;
@@ -911,7 +905,7 @@ extern "C" void MS_ABI impl__OnKillFocus_CMFCButton__IEAAXPEAVCWnd___Z(
 {
     if (pThis == nullptr) return;
     S_MfcFeature34Impl* s = reinterpret_cast<S_MfcFeature34Impl*>(pThis);
-    // retail first tail-calls the CWnd base dispatch
+    ButtonDefault(pThis);
     if (s->m_bCaptured != 0) {
         ::ReleaseCapture();
         s->m_bCaptured = 0;
@@ -946,7 +940,7 @@ extern "C" void MS_ABI impl__OnEnable_CMFCButton__IEAAXH_Z(
         ::RedrawWindow(s->m_hWnd, nullptr, nullptr,
                        RDW_INVALIDATE | RDW_ERASE | RDW_UPDATENOW);
     }
-    // retail tail-calls the CWnd base dispatch here
+    ButtonDefault(pThis);
 }
 // CheckNextPrevRadioButton(BOOL): walks the radio group with
 // GetNextDlgGroupItem, finds the next visible/enabled check-style sibling,
@@ -969,7 +963,7 @@ extern "C" int MS_ABI impl__CheckNextPrevRadioButton_CMFCButton__IEAAHH_Z(
         if (hwndNext == nullptr || hwndNext == hwndThis) return 0;
         void* pNext = impl__FromHandlePermanent_CWnd__SAPEAV1_PEAUHWND_____Z(hwndNext);
         if (pNext == pThis) return 0;
-        if (pNext != nullptr &&
+        if (pNext != nullptr && static_cast<CObject*>(pNext)->IsKindOf(RUNTIME_CLASS(CMFCButton)) &&
             *reinterpret_cast<int*>(reinterpret_cast<char*>(pNext) + 0x130) != 0) {
             // A check-style CMFCButton sibling; require it to be visible and
             // enabled (retail: (style & 0x18000000) == WS_VISIBLE).
@@ -1006,17 +1000,15 @@ extern "C" void MS_ABI impl__OnDrawFocusRect_CMFCButton__MEAAXPEAVCDC__AEBVCRect
 
     COLORREF clrFocus = (s->m_clrFace != -1)
                             ? static_cast<COLORREF>(s->m_clrFace)
-                            : static_cast<COLORREF>(::GetSysColor(COLOR_BTNFACE));
+                            : ButtonColor(0x28);
     // TODO(clean-room): retail reads the color from the global state singleton
     // (0x1803c1648) when m_clrFace == -1.
 
     const bool bThemedTransparent =
-        impl__m_bWinXPTheme_CMFCButton__1HA != 0 && s->m_bDontUseWinXPTheme != 0;
+        impl__m_bWinXPTheme_CMFCButton__1HA != 0 && !s->m_bDontUseWinXPTheme;
     if (!bThemedTransparent) {
         ::InflateRect(&r, -1, -1);
-        HBRUSH hbr = ::CreateSolidBrush(clrFocus);
-        ::FillRect(hdc, &r, hbr);
-        ::DeleteObject(hbr);
+        impl__Draw3dRect_CDC__QEAAXPEBUtagRECT__KK_Z(static_cast<CDC*>(pDC), &r, clrFocus, clrFocus);
     }
     ::DrawFocusRect(hdc, &r);
 }
@@ -1045,16 +1037,13 @@ extern "C" void MS_ABI impl__OnFillBackground_CMFCButton__MEAAXPEAVCDC__AEBVCRec
     HDC hdc = hdc_of_MfcFeature34Impl(pDC);
     if (hdc == nullptr) return;
 
-    if (s->m_bTransparent != 0) {
-        // Retail forwards to the global visual-manager parent-background
-        // helper (0x18006bbd0); not modeled here.
-        // TODO(clean-room): menu-font parent background not modeled.
-        ::FillRect(hdc, rectClient, ::GetSysColorBrush(COLOR_BTNFACE));
+    if (s->m_bTransparent) {
+        impl__DrawParentBackground_AFX_GLOBAL_DATA__QEAAHPEAVCWnd__PEAVCDC__PEAUtagRECT___Z(ButtonGlobals(), static_cast<CWnd*>(pThis), static_cast<CDC*>(pDC), nullptr);
     } else {
-        // Retail fills with a cached brush from the global state; button face
-        // is the closest public approximation.
-        // TODO(clean-room): uses COLOR_BTNFACE instead of the global color.
-        ::FillRect(hdc, rectClient, ::GetSysColorBrush(COLOR_BTNFACE));
+        HBRUSH brush = s->m_clrFace == COLORREF(-1)
+            ? *reinterpret_cast<HBRUSH*>(ButtonGlobals() + 0xb0) : ::CreateSolidBrush(s->m_clrFace);
+        ::FillRect(hdc, rectClient, brush);
+        if (s->m_clrFace != COLORREF(-1)) ::DeleteObject(brush);
     }
 
     if (s->m_bChecked != 0 && s->m_bHighlightChecked != 0) {
@@ -1075,34 +1064,26 @@ extern "C" void MS_ABI impl__OnFillBackground_CMFCButton__MEAAXPEAVCDC__AEBVCRec
 extern "C" void MS_ABI impl__DrawBorder_CMFCButton__IEAAXPEAVCDC__AEAVCRect__I_Z(
     void* pThis, void* pDC, RECT* rectClient, unsigned int uiState)
 {
-    if (pThis == nullptr || pDC == nullptr || rectClient == nullptr) return;
-    S_MfcFeature34Impl* s = reinterpret_cast<S_MfcFeature34Impl*>(pThis);
-    HDC hdc = hdc_of_MfcFeature34Impl(pDC);
-    if (hdc == nullptr) return;
-
-    if (s->m_nFlatStyle == 3) {
-        // Borderless style: retail only deflates the rect.
-        ::InflateRect(rectClient, -2, -2);
-        return;
-    }
-
-    const bool bPressed = (s->m_bHighlighted != 0) || ((uiState & 0x1) != 0);
-    const bool bHot = s->m_bPushed != 0;
-
-    // TODO(clean-room): retail fills the face with global-state colors and uses
-    // finer pressed/hover distinctions; DrawEdge approximates the look.
-    if (s->m_bChecked != 0) {
-        ::DrawEdge(hdc, rectClient, BDR_SUNKENOUTER, BF_RECT | BF_ADJUST);
-        ::InflateRect(rectClient, -1, -1);
-    } else if (bPressed) {
-        ::DrawEdge(hdc, rectClient, BDR_SUNKENOUTER, BF_RECT | BF_ADJUST);
-        ::InflateRect(rectClient, -1, -1);
-    } else if (bHot) {
-        ::DrawEdge(hdc, rectClient, BDR_RAISEDINNER, BF_RECT | BF_ADJUST);
-        ::InflateRect(rectClient, -1, -1);
+    auto* button = static_cast<CMFCButton*>(pThis);
+    auto* dc = static_cast<CDC*>(pDC);
+    if (button->m_nFlatStyle == 3) { ::InflateRect(rectClient, -2, -2); return; }
+    BOOL themed = impl__m_bWinXPTheme_CMFCButton__1HA && !button->m_bDontUseWinXPTheme;
+    BOOL themeDrawn = themed && RetailControlCall<BOOL>(OpenMFCControlVisualManager(), 115, dc, *reinterpret_cast<const CRect*>(rectClient), button, uiState);
+    bool pressed = (button->m_bPushed && button->m_bHighlighted) || (uiState & ODS_SELECTED) || button->m_bChecked;
+    auto frame = [&](size_t light, size_t shadow) { impl__Draw3dRect_CDC__QEAAXPEBUtagRECT__KK_Z(dc, rectClient, ButtonColor(light), ButtonColor(shadow)); };
+    if (!pressed) {
+        if (!themeDrawn && (button->m_nFlatStyle != 1 || button->m_bHighlighted)) {
+            frame(0x30, 0x3c); ::InflateRect(rectClient, -1, -1);
+            if (button->m_nFlatStyle == 0 || (button->m_nFlatStyle == 2 && button->m_bHighlighted)) frame(0x40, 0x2c);
+            ::InflateRect(rectClient, -1, -1);
+        } else ::InflateRect(rectClient, -2, -2);
     } else {
-        ::DrawEdge(hdc, rectClient, BDR_RAISEDINNER, BF_RECT | BF_ADJUST);
-        ::InflateRect(rectClient, -1, -1);
+        if (!themeDrawn) {
+            frame(0x3c, 0x30); ::InflateRect(rectClient, -1, -1);
+            if (button->m_nFlatStyle != 1) frame(0x2c, 0x40);
+            ::InflateRect(rectClient, -1, -1);
+        } else ::InflateRect(rectClient, -2, -2);
+        if (!themed) { rectClient->left += button->m_sizePushOffset.cx; rectClient->top += button->m_sizePushOffset.cy; }
     }
 }
 // OnDrawBorder(CDC*, CRect&, UINT): retail is a direct jump to DrawBorder
