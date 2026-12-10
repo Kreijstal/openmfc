@@ -110,21 +110,12 @@ struct CRenderTargetState {
 };
 } } }
 
-namespace openmfc { namespace detail { namespace gdicore {
-struct CAnimationVariableState {
-    double value = 0.0;
-    std::vector<void*> transitions;
-    bool valueChangedEventEnabled = false;
-    bool integerValueChangedEventEnabled = false;
-    int pendingAutodestroy = TRUE;
-};
-} } }
 
 namespace openmfc { namespace detail { namespace gdicore {
 extern std::unordered_map<const CRenderTarget*, CRenderTargetState> g_renderTargetState;
 } } }
 namespace openmfc { namespace detail { namespace gdicore {
-extern std::unordered_map<const CAnimationVariable*, CAnimationVariableState> g_animationVariableState;
+
 } } }
 namespace openmfc { namespace detail { namespace gdicore {
 extern std::mutex g_wave2StateMutex;

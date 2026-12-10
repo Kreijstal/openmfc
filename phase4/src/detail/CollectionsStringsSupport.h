@@ -68,14 +68,7 @@ struct ControlRendererInfoState {
 };
 } } }
 
-namespace openmfc { namespace detail { namespace collectionsstrings {
-struct ControlRendererState {
-    ControlRendererInfoState info;
-    bool valid = false;
-    bool mirrored = false;
-    double imageScale = 1.0;
-};
-} } }
+
 
 namespace openmfc { namespace detail { namespace collectionsstrings {
 struct ToolTipInfoState {
@@ -161,10 +154,10 @@ namespace openmfc { namespace detail { namespace collectionsstrings {
 extern std::map<void*, MenuTearOffState> g_menuTearOffStates;
 } } }
 namespace openmfc { namespace detail { namespace collectionsstrings {
-extern std::map<void*, ControlRendererInfoState> g_controlRendererInfoStates;
+
 } } }
 namespace openmfc { namespace detail { namespace collectionsstrings {
-extern std::map<void*, ControlRendererState> g_controlRendererStates;
+
 } } }
 namespace openmfc { namespace detail { namespace collectionsstrings {
 extern std::map<void*, ToolTipInfoState> g_toolTipInfoStates;

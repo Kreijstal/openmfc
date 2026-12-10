@@ -4,82 +4,18 @@
 #define OPENMFC_APPCORE_IMPL
 
 #include "detail/MfccoreSupport.h"
+#include "detail/RetailVisualVtables.h"
 
 #include <cstdint>
 #include <cstdlib>
 #include <cstring>
+#include <uxtheme.h>
 
-//=============================================================================
-// Retail decoding notes.
-//
-// Everything below was read out of the retail mfc140.dll shipped with MSVC
-// 14.51.36231 (x64), the ANSI twin of the mfc140u.dll OpenMFC reimplements.
-// Function BODIES are byte-identical between the two images, so control flow,
-// member offsets and constants hold for either; ADDRESSES do not.  Every
-// instruction or data address quoted in this file is an mfc140 address and is
-// tagged "(mfc140)"; each export's entry is also given for mfc140u, resolved
-// through the export table (ordinal -> EAT, urva.py) and tagged "(mfc140u)".
-//
-// Class shape.  Retail CMFCVisualManagerVS2005 derives from
-// CMFCVisualManagerOffice2003 -> OfficeXP -> CMFCVisualManager
-// (afxvisualmanagervs2005.h:27) and adds m_colorActiveTabBorder (+0x2f0),
-// m_penActiveTabBorder (+0x2f8), m_brMenuButtonDroppedDown (+0x308),
-// m_brMenuItemCheckedHighlight (+0x318) and m_CurrAppTheme (+0x328); the
-// offsets are the ones the constructor (0x1b3260, mfc140) and
-// OnUpdateSystemColors (0x1b33c0, mfc140) store to.  OpenMFC declares the class
-// as CMFCVisualManager plus char _pad[64] (include/openmfc/afxmfc.h), 0x148
-// bytes (asserted below), so of the retail state only the OfficeXP colour
-// words +0x108..+0x147 have storage.  The consequences, stated once:
-//
-//  * m_CurrAppTheme (+0x328) is, in retail, the value OnUpdateSystemColors
-//    stores from this->GetStandardWindowsTheme() (vftable +0x60, slot 12,
-//    which the retail VS2005 vftable at 0x18031ba20 (mfc140) holds as
-//    CMFCBaseVisualManager::GetStandardWindowsTheme).  The bodies here call
-//    that thunk instead of reading the member.  OpenMFC's thunk returns 0
-//    (WinXpTheme_NonStandard) because no UxTheme state is modelled
-//    (CMFCBaseVisualManager.cpp), so every `m_CurrAppTheme in {1,2}` /
-//    `in {1,2,3}` arm below is unreachable in this build.
-//  * m_colorActiveTabBorder (+0x2f0) is set to -1 by the constructor (store
-//    at 0x1b32c9); the only other writer among this class's bodies is
-//    OnUpdateSystemColors, which stores -1 unless ::GetThemeColor on the
-//    UxTheme handle at this->[+0x30] succeeds (0x1b3417..0x1b3452).  That
-//    handle is never opened in OpenMFC, and OpenMFC has no storage for the
-//    member anyway, so the bodies below take it as -1.  (Only the VS2005
-//    bodies were checked for writers; a client class writing the protected
-//    member itself is not honoured.)
-//  * The Office2003 palette at +0x214..+0x238 has no storage either.  As
-//    CMFCVisualManagerOffice2003.cpp and CMFCVisualManagerVS2008.cpp already
-//    do, the two members these bodies read are recomputed on demand by
-//    VS05_Palette() below; its comment states exactly what it reproduces.
-//    When a body here delegates to an Office2003 / OfficeXP thunk, that thunk
-//    recomputes its OWN palette, so the VS2005-specific adjustments that
-//    retail's OnUpdateSystemColors applies to the shared members (+0x224,
-//    +0x234, +0x238, +0x124, +0x114, the pen at +0x1e0 -- see that function
-//    below) are not seen by the delegated-to body.  That is a limitation of
-//    the recompute-on-demand model, not something this file can fix.
-//
-// afxGlobalData.  0x1803ba380 (mfc140) is ?afxGlobalData@@3UAFX_GLOBAL_DATA@@A.
-// OpenMFC exports it as a 720-byte blob that AFX_GLOBAL_DATA::Initialize /
-// UpdateSysColors (core/runtime/AFX_GLOBAL_DATA.cpp, real bodies) populate, so
-// -- exactly as CMFCVisualManagerVS2008.cpp does -- this file reads the blob
-// behind the same init gate every retail body inlines, at the offsets that
-// file's AfxGlobalData transcription pins: +0x3c clrBtnDkShadow, +0x40
-// clrBtnLight, +0x48 clrHilite, +0x4c clrTextHilite, +0x60 clrBarFace, +0x64
-// clrBarShadow, +0x6c clrBarDkShadow, +0x70 clrBarLight, +0x80
-// clrCaptionText, +0xf0 brActiveCaption.m_hObject (the CBrush at +0xe8),
-// +0x260 / +0x264 the two high-contrast flags, +0x288 m_nBitsPerPixel.
-//
-// Virtual calls.  OpenMFC's objects carry a mingw (Itanium) vtable with nothing
-// at the MSVC slot indices, so -- as in every sibling visual-manager file --
-// each virtual call on `this` or on an argument is replaced by the function the
-// retail vftable holds in that slot, called through its impl__ thunk.  A client
-// class overriding one of those virtuals is therefore not honoured.  Where the
-// slot belongs to a class whose OpenMFC counterpart cannot answer it (the
-// CMFCBaseTabCtrl query virtuals at +0x510..+0x530, CMFCCaptionButton's), the
-// body is left a stub and says so.
-//=============================================================================
+// Class state and inheritance follow the retail header. Constructor and
+// destructor exports install the complete primary table; palette helpers read
+// the members updated by OnUpdateSystemColors.
 
-// ---- afxGlobalData (featurepack/CMFC_misc_stubs.cpp, core/runtime/AFX_GLOBAL_DATA.cpp) ----
+
 extern "C" unsigned char impl__afxGlobalData__3UAFX_GLOBAL_DATA__A[720];
 extern "C" void MS_ABI impl__Initialize_AFX_GLOBAL_DATA__QEAAXXZ(void* pThis);
 
@@ -155,7 +91,7 @@ extern "C" int MS_ABI impl__CreateAutoHideButtonRegion_CMFCVisualManagerVS2005__
     void* pThis, CRect rect, unsigned long dwAlignment, POINT*& points);
 
 static_assert(sizeof(CMFCVisualManager) == 0x108, "CMFCVisualManager ends where the OfficeXP colour words begin");
-static_assert(sizeof(CMFCVisualManagerVS2005) == 0x148, "OpenMFC's VS2005 object: CMFCVisualManager + 64 bytes (+0x108..+0x147)");
+static_assert(sizeof(CMFCVisualManagerVS2005) == 0x330, "retail VS2005 object");
 
 namespace {
 
@@ -219,7 +155,7 @@ constexpr unsigned long kAlignAny    = 0xF000;
 // m_CurrAppTheme (+0x328): see the file header.
 inline int VS05_CurrAppTheme(void* pThis)
 {
-    return impl__GetStandardWindowsTheme_CMFCBaseVisualManager__UEAA_AW4WinXpTheme_1_XZ(pThis);
+    return static_cast<CMFCVisualManagerVS2005*>(pThis)->m_CurrAppTheme;
 }
 
 inline int VS05_IsKindOf(const void* pObj, const CRuntimeClass* pClass)
@@ -289,22 +225,9 @@ struct VS05Palette {
     COLORREF c218;
 };
 
-VS05Palette VS05_Palette(void* pThis)
-{
-    const COLORREF base = impl__GetBaseThemeColor_CMFCVisualManagerOffice2003__UEAAKXZ(pThis);
-    VS05Palette p;
-    p.c214 = impl__SmartMixColors_CDrawingManager__SAKKKNHH_Z(base, ::GetSysColor(COLOR_3DLIGHT), 0.99, 2, 1);
-    p.c218 = impl__SmartMixColors_CDrawingManager__SAKKKNHH_Z(base, ::GetSysColor(COLOR_WINDOW), 1.0, 1, 4);
-
-    const int nTheme = VS05_CurrAppTheme(pThis);
-    if (impl__m_bDefaultWinXPColors_CMFCVisualManagerOffice2003__1HA != 0 &&
-        static_cast<unsigned>(nTheme - 1) <= 1u) {
-        const COLORREF c220 = impl__SmartMixColors_CDrawingManager__SAKKKNHH_Z(
-            base, ::GetSysColor(COLOR_WINDOW), 1.0, 3, 2);
-        p.c218 = impl__PixelAlpha_CDrawingManager__SAKKH_Z(c220, 0x5f);
-        p.c214 = impl__PixelAlpha_CDrawingManager__SAKKH_Z(p.c214, 0x61);
-    }
-    return p;
+VS05Palette VS05_Palette(void* pThis) {
+    auto* p=static_cast<CMFCVisualManagerVS2005*>(pThis);
+    return {p->m_clrBarGradientDark,p->m_clrBarGradientLight};
 }
 
 //--------------------------------------------------------------------------
@@ -412,11 +335,20 @@ extern "C" CRuntimeClass* MS_ABI impl__GetRuntimeClass_CMFCVisualManagerVS2005__
 // (CDockingManager::m_bDockBarMenu = 1 at 0x1b32d3, m_dockModeGlobal = 0x81 at
 // 0x1b32dc, CMFCAutoHideButton::m_bOverlappingTabs = 0 at 0x1b32ec, and an
 // unnamed static at 0x1803b6f6c = 0) and its member stores are not reproduced.
+extern "C" int impl__m_bDockBarMenu_CDockingManager__1HA;
+extern "C" unsigned int impl__m_dockModeGlobal_CDockingManager__1W4AFX_DOCK_TYPE__A;
+extern "C" int impl__m_bOverlappingTabs_CMFCAutoHideButton__2HA;
 CMFCVisualManagerVS2005::CMFCVisualManagerVS2005() {
-    memset(_pad, 0, sizeof(_pad));
+    InstallVisualVtable(this, g_retailVft_CMFCVisualManagerVS2005);
+    m_bAlwaysFillTab = TRUE; m_b3DTabWideBorder = FALSE;
+    m_bShdowDroppedDownMenuButton = TRUE; m_bDrawLastTabLine = FALSE;
+    m_bFrameMenuCheckedItems = TRUE; m_colorActiveTabBorder = (COLORREF)-1;
+    impl__m_bDockBarMenu_CDockingManager__1HA=TRUE;
+    impl__m_dockModeGlobal_CDockingManager__1W4AFX_DOCK_TYPE__A=0x81;
+    impl__m_bOverlappingTabs_CMFCAutoHideButton__2HA=FALSE;
     ApplyVisualPaletteForClass(GetThisClass());
 }
-CMFCVisualManagerVS2005::~CMFCVisualManagerVS2005() {}
+CMFCVisualManagerVS2005::~CMFCVisualManagerVS2005() { InstallVisualVtable(this, g_retailVft_CMFCVisualManagerVS2005); }
 CObject* CMFCVisualManagerVS2005::CreateObject() { return new CMFCVisualManagerVS2005(); }
 
 // CMFCVisualManagerVS2005::CreateAutoHideButtonRegion(CRect rect, DWORD
@@ -993,73 +925,58 @@ extern "C" unsigned long MS_ABI impl__OnFillMiniFrameCaption_CMFCVisualManagerVS
         pThis, pDC, rectCaption, pFrameWnd, bActive);
 }
 
-// CMFCVisualManagerVS2005::OnUpdateSystemColors() -- entry 0x1b33c0 (mfc140),
-// 0x1b4dc0 (mfc140u).  Retail:
-//     BOOL bDefaultWinXPColors = m_bDefaultWinXPColors;                // latched, 0x1b33d6
-//     m_clrPressedButtonBorder (+0x124) = (COLORREF)-1;                // 0x1b33e0
-//     m_CurrAppTheme (+0x328) = GetStandardWindowsTheme();             // vftable +0x60, 0x1b33f1
-//     if (m_CurrAppTheme != 3) m_bDefaultWinXPColors = FALSE;          // 0x1b33fc
-//     CMFCVisualManagerOffice2003::OnUpdateSystemColors();             // 0x190b30, call at 0x1b3409
-//     if (!bDefaultWinXPColors) return;                                // 0x1b340e
-//     m_colorActiveTabBorder (+0x2f0): -1 unless ::GetThemeColor(this->[+0x30],
-//         5, 0, 0xed9, &m_colorActiveTabBorder) succeeds               // 0x1b3417..0x1b3452
-//     if (<rich-colour desktop>) {                                     // 0x1b347a..0x1b34b4
-//         +0x234 = SmartMixColors(+0x230, afxGlobalData.clrBarFace, 1.5, 1, 1);    // 0x1b34ed
-//         m_CurrAppTheme in {1,2}: +0x21c = PixelAlpha(+0x21c, 0x53),
-//             +0x220 = SmartMixColors(GetBaseThemeColor(), sys(COLOR_WINDOW), 1.0, 3, 2);  // 0x1b3506..0x1b356e
-//         m_CurrAppTheme == 1: +0x230/+0x234/+0x238 re-derived by PixelAlpha;   // 0x1b3585..0x1b35bf
-//         m_CurrAppTheme == 2: +0x230..+0x238, +0x118/+0x11c/+0x120 and the
-//             brushes +0x1a0/+0x1b0/+0x1c0 re-derived;                   // 0x1b35cd..0x1b36e0
-//         m_CurrAppTheme not 1..3: +0x238 = +0x21c;                      // 0x1b36e7
-//         ebp = PixelAlpha(+0x108, 0x6b);  edi = sys(COLOR_HIGHLIGHT);  // 0x1b36fe / 0x1b3712
-//         m_CurrAppTheme in {1,2}: +0x218 / +0x214 (see VS05_Palette);   // 0x1b373b..0x1b375f
-//         +0x224 = SmartMixColors(+0x21c, +0x220, 0.92, 1, 2);            // 0x1b3785
-//         +0x124 = SmartMixColors(+0x138, afxGlobalData.clrBarDkShadow, 0.8, 1, 2);  // 0x1b37c7
-//     }   (else ebp = +0x108, edi = +0x11c, loaded at 0x1b3422 / 0x1b342d)
-//     m_brMenuButtonDroppedDown (+0x308) = CreateSolidBrush(ebp);       // 0x1b37e3
-//     m_brMenuItemCheckedHighlight (+0x318) = CreateSolidBrush(edi);    // 0x1b3805
-//     m_penActiveTabBorder (+0x2f8) = CreatePen(PS_SOLID, 1, +0x2f0) if +0x2f0 != -1;  // 0x1b3833
-//     m_bDefaultWinXPColors = bDefaultWinXPColors;                      // restored, 0x1b384b
-//     m_clrInactiveTabText (+0x114) = afxGlobalData.clrBtnDkShadow;     // 0x1b386d
-//     if (<rich-colour desktop>)
-//         m_penSeparator (+0x1e0) = CreatePen(PS_SOLID, 1,
-//             PixelAlpha(afxGlobalData.clrBarFace, 0x54));              // 0x1b38c4..0x1b3914
-// (Constants read from the image: 0x348be8 = 1.5, 0x348bb0 = 1.0, 0x348b80 =
-// 0.92, 0x348b58 = 0.8.  GetThemeColor / GetSysColor / CreateSolidBrush /
-// CreatePen import slots resolved with iat.py.)
-// What this body does: every call and every store that has storage in
-// OpenMFC's object (+0x108..+0x147, see the static_asserts) -- the latch, the
-// +0x124 = -1 store, the clear-and-restore of the static around the Office2003
-// thunk (which runs OfficeXP's, which writes +0x108..+0x138), and, when the
-// latched value is set, the rich-path +0x124 mix (reading back the +0x138 the
-// OfficeXP body just stored) and the +0x114 store.  Not reproduced, for want
-// of storage: +0x214..+0x238, +0x2f0 and the GDI objects at +0x1a0..+0x1c0,
-// +0x1e0, +0x2f8, +0x308, +0x318 (the palette members the bodies in this file
-// need are recomputed by VS05_Palette(); +0x2f0 is -1 by construction, see
-// the file header); and the m_CurrAppTheme 1/2 arms, which are unreachable in
-// this build.  Nothing in the tree reads +0x114 / +0x124 back (the OfficeXP
-// and Office2003 bodies recompute their palettes), so those two stores are
-// made for fidelity only.  GetStandardWindowsTheme is called through its
-// thunk, not through the object's vftable.
+// Retail RVA 0x1b4dc0; uses the in-object retail state and virtual slots.
 // Symbol: ?OnUpdateSystemColors@CMFCVisualManagerVS2005@@UEAAXXZ
 extern "C" void MS_ABI impl__OnUpdateSystemColors_CMFCVisualManagerVS2005__UEAAXXZ(void* pThis)
 {
-    if (pThis == nullptr) return;
-
-    const std::int32_t bDefaultWinXPColors = impl__m_bDefaultWinXPColors_CMFCVisualManagerOffice2003__1HA;
-    VS05_WriteColor(pThis, 0x124, static_cast<COLORREF>(-1));
-    const int nCurrAppTheme = VS05_CurrAppTheme(pThis);
-    if (nCurrAppTheme != 3) impl__m_bDefaultWinXPColors_CMFCVisualManagerOffice2003__1HA = FALSE;
-
-    impl__OnUpdateSystemColors_CMFCVisualManagerOffice2003__UEAAXXZ(pThis);
-
-    if (!bDefaultWinXPColors) return;
-
+    // Retail RVA 0x1b4dc0. Keep all palette and GDI state in retail members.
+    auto* p=static_cast<CMFCVisualManagerVS2005*>(pThis);
+    const BOOL useDefault=impl__m_bDefaultWinXPColors_CMFCVisualManagerOffice2003__1HA;
+    p->m_clrPressedButtonBorder=(COLORREF)-1;
+    auto** vtable=*reinterpret_cast<void***>(p);
+    p->m_CurrAppTheme=reinterpret_cast<int (MS_ABI*)(void*)>(vtable[12])(p);
+    if (p->m_CurrAppTheme!=3) impl__m_bDefaultWinXPColors_CMFCVisualManagerOffice2003__1HA=FALSE;
+    impl__OnUpdateSystemColors_CMFCVisualManagerOffice2003__UEAAXXZ(p);
+    if (!useDefault) return;
+    COLORREF dropped=p->m_clrBarBkgnd,checked=p->m_clrHighlightDn;
+    if (!p->m_hThemeComboBox || ::GetThemeColor(p->m_hThemeComboBox,5,0,3801,&p->m_colorActiveTabBorder)!=S_OK)
+        p->m_colorActiveTabBorder=(COLORREF)-1;
+    auto alpha=[](COLORREF c,int n) { return impl__PixelAlpha_CDrawingManager__SAKKH_Z(c,n); };
+    auto mix=[](COLORREF a,COLORREF b,double ratio,int wa,int wb) { return impl__SmartMixColors_CDrawingManager__SAKKKNHH_Z(a,b,ratio,wa,wb); };
+    auto themeColor=[&](int n) { return p->m_hThemeWindow?::GetThemeSysColor(p->m_hThemeWindow,n) : ::GetSysColor(n); };
+    auto brush=[](CBrush& b,COLORREF c) { b.DeleteObject(); b.Attach(::CreateSolidBrush(c)); };
     if (VS05_RichColorDesktop()) {
-        VS05_WriteColor(pThis, 0x124, impl__SmartMixColors_CDrawingManager__SAKKKNHH_Z(
-            VS05_ReadColor(pThis, 0x138), GD_clrBarDkShadow(), 0.8, 1, 2));
+        p->m_clrCustomizeButtonGradientLight=mix(p->m_clrCustomizeButtonGradientDark,::GetSysColor(COLOR_BTNFACE),1.5,1,1);
+        if ((unsigned)(p->m_CurrAppTheme-1)<=1) {
+            p->m_clrToolBarGradientDark=alpha(p->m_clrToolBarGradientDark,83);
+            COLORREF base=reinterpret_cast<COLORREF (MS_ABI*)(void*)>(vtable[200])(p);
+            p->m_clrToolBarGradientLight=mix(base,themeColor(COLOR_WINDOW),1.0,3,2);
+        }
+        if (p->m_CurrAppTheme==1) {
+            p->m_clrCustomizeButtonGradientDark=alpha(p->m_clrCustomizeButtonGradientDark,90);
+            p->m_clrCustomizeButtonGradientLight=alpha(p->m_clrCustomizeButtonGradientLight,115);
+            p->m_clrToolBarBottomLine=alpha(p->m_clrToolBarBottomLine,85);
+        } else if (p->m_CurrAppTheme==2) {
+            p->m_clrToolBarBottomLine=p->m_clrCustomizeButtonGradientDark=alpha(p->m_clrToolBarBottomLine,110);
+            p->m_clrCustomizeButtonGradientLight=alpha(p->m_clrCustomizeButtonGradientLight,120);
+            p->m_clrHighlightDn=::GetSysColor(COLOR_HIGHLIGHT);
+            p->m_clrHighlight=alpha(p->m_clrHighlightDn,124);
+            p->m_clrHighlightChecked=alpha(themeColor(27),98);
+            brush(p->m_brHighlight,p->m_clrHighlight); brush(p->m_brHighlightDn,p->m_clrHighlightDn);
+            brush(p->m_brHighlightChecked,p->m_clrHighlightChecked);
+        } else if (p->m_CurrAppTheme!=3) p->m_clrToolBarBottomLine=p->m_clrToolBarGradientDark;
+        dropped=alpha(p->m_clrBarBkgnd,107); checked=themeColor(COLOR_HIGHLIGHT);
+        if ((unsigned)(p->m_CurrAppTheme-1)<=1) {
+            p->m_clrBarGradientLight=alpha(p->m_clrToolBarGradientLight,95);
+            p->m_clrBarGradientDark=alpha(p->m_clrBarGradientDark,97);
+        }
+        p->m_clrToolbarDisabled=mix(p->m_clrToolBarGradientDark,p->m_clrToolBarGradientLight,0.92,1,2);
+        p->m_clrPressedButtonBorder=mix(p->m_clrMenuItemBorder,GD_clrBarDkShadow(),0.8,1,2);
     }
-
-    impl__m_bDefaultWinXPColors_CMFCVisualManagerOffice2003__1HA = bDefaultWinXPColors;
-    VS05_WriteColor(pThis, 0x114, GD_clrBtnDkShadow());
+    brush(p->m_brMenuButtonDroppedDown,dropped); brush(p->m_brMenuItemCheckedHighlight,checked);
+    p->m_penActiveTabBorder.DeleteObject();
+    if (p->m_colorActiveTabBorder!=(COLORREF)-1) p->m_penActiveTabBorder.Attach(::CreatePen(PS_SOLID,1,p->m_colorActiveTabBorder));
+    impl__m_bDefaultWinXPColors_CMFCVisualManagerOffice2003__1HA=useDefault;
+    p->m_clrInactiveTabText=GD_clrBtnDkShadow();
+    if (VS05_RichColorDesktop()) { p->m_penSeparator.DeleteObject(); p->m_penSeparator.Attach(::CreatePen(PS_SOLID,1,alpha(::GetSysColor(COLOR_BTNFACE),84))); }
 }

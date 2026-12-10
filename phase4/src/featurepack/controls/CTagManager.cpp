@@ -183,7 +183,14 @@ extern "C" int MS_ABI impl__ParseControlRendererInfo_CTagManager__SAHAEBV__CStri
     if (!info) return FALSE;
     ControlRendererInfoState parsed;
     if (!ParseControlRendererInfoText(CStringText(value), &parsed)) return FALSE;
-    g_controlRendererInfoStates[info] = parsed;
+    info->m_uiBmpResID = parsed.resourceNumericId;
+    info->m_strBmpResID = parsed.resourceId.c_str();
+    info->m_rectImage = parsed.image;
+    info->m_rectCorners = parsed.corners;
+    info->m_rectSides = parsed.sides;
+    info->m_rectInter = parsed.interior;
+    info->m_clrTransparent = parsed.transparentColor;
+    info->m_bPreMultiplyCheck = parsed.preMultiplyCheck;
     return TRUE;
 }
 // Symbol: ?ParseControlRenderer@CTagManager@@SAHAEBV?$CStringT@_WV?$StrTraitMFC_DLL@_WV?$ChTraitsCRT@_W@ATL@@@@@ATL@@AEAVCMFCControlRenderer@@I@Z

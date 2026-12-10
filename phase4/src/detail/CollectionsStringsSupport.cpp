@@ -51,7 +51,13 @@ bool ReadDialogFont(const DLGTEMPLATE* tmpl, CString* fontName, unsigned short* 
     *fontName = CString(cur);
     return true;
 }
-IMPLEMENT_DYNAMIC(CMFCControlRenderer, CObject)
+extern "C" CObject* MS_ABI impl__CreateObject_CMFCControlRenderer__SAPEAVCObject__XZ();
+CRuntimeClass* AFXAPI CMFCControlRenderer::_GetBaseClass() { return CObject::GetThisClass(); }
+CRuntimeClass CMFCControlRenderer::classCMFCControlRenderer = {
+    "CMFCControlRenderer",sizeof(CMFCControlRenderer),0xffff,
+    &impl__CreateObject_CMFCControlRenderer__SAPEAVCObject__XZ,
+    &CMFCControlRenderer::_GetBaseClass,nullptr,nullptr
+};
 namespace openmfc { namespace detail { namespace collectionsstrings {
 std::mutex g_tagManagerMutex;
 std::map<void*, TagManagerState> g_tagManagerStates;
@@ -59,8 +65,6 @@ std::map<void*, DialogTemplateState> g_dialogTemplateStates;
 std::map<void*, D2DTextState> g_d2dTextFormatStates;
 std::map<void*, D2DTextState> g_d2dTextLayoutStates;
 std::map<void*, MenuTearOffState> g_menuTearOffStates;
-std::map<void*, ControlRendererInfoState> g_controlRendererInfoStates;
-std::map<void*, ControlRendererState> g_controlRendererStates;
 std::map<void*, ToolTipInfoState> g_toolTipInfoStates;
 std::map<void*, SettingsStoreState> g_settingsStoreStates;
 std::map<std::wstring, std::map<std::wstring, SettingsValue>> g_settingsStoreValues;

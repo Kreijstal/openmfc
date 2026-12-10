@@ -4,6 +4,8 @@
 #define OPENMFC_APPCORE_IMPL
 
 #include "detail/MfccoreSupport.h"
+#include "detail/RetailVisualVtables.h"
+#include <uxtheme.h>
 // CMFCCaptionBar is only forward-declared in afxmfc.h; its retail layout is
 // mirrored by openmfc::detail::cmfccaptionbar::CB (m_bDrawBackground at 0x404
 // is the flag retail's caption-bar bodies and the two caption-bar visual-manager
@@ -97,6 +99,13 @@ extern "C" unsigned long MS_ABI impl__GetTabBkColor_CMFCBaseTabCtrl__UEBAKH_Z(
     const CMFCBaseTabCtrl* pThis, int iTab);                                                    // tabs/CMFCBaseTabCtrl.cpp
 extern "C" void MS_ABI impl__FillSolidRect_CDC__QEAAXPEBUtagRECT__K_Z(
     CDC* pThis, const RECT* lpRect, unsigned long clr);                                         // core/gdi/CDC.cpp
+
+extern "C" unsigned char impl__afxGlobalData__3UAFX_GLOBAL_DATA__A[720];
+extern "C" int impl__m_bSDParamsModified_CDockingManager__1HA;
+extern "C" int impl__m_bDockBarMenu_CDockingManager__1HA;
+extern "C" int impl__m_bOverlappingTabs_CMFCAutoHideButton__2HA;
+extern "C" void MS_ABI impl__Initialize_AFX_GLOBAL_DATA__QEAAXXZ(void*);
+extern "C" void MS_ABI impl__UpdateSysColors_AFX_GLOBAL_DATA__QEAAXXZ(void*);
 
 namespace {
 
@@ -666,10 +675,21 @@ extern "C" void MS_ABI impl__AdjustToolbars_CMFCVisualManager__SAXXZ() {
 }
 // Symbol: ?CreateVisualManager@CMFCVisualManager@@KAPEAV1@PEAUCRuntimeClass@@@Z
 extern "C" CMFCVisualManager* MS_ABI impl__CreateVisualManager_CMFCVisualManager__KAPEAV1_PEAUCRuntimeClass___Z(CRuntimeClass* pRTI) {
-    return CreateVisualManagerFromRuntimeClass(pRTI);
+    // Retail RVA 0x1875a0.
+    if (!pRTI) return nullptr;
+    CMFCVisualManager* previous=g_pVisualManager;
+    CObject* object=pRTI->CreateObject();
+    if (!object) return nullptr;
+    if (previous) delete previous;
+    g_pVisualManager=static_cast<CMFCVisualManager*>(object);
+    g_pVisualManager->m_bAutoDestroy=TRUE;
+    SyncVisualManagerExports();
+    return g_pVisualManager;
 }
 // Symbol: ?DestroyInstance@CMFCVisualManager@@SAXH@Z
-extern "C" void MS_ABI impl__DestroyInstance_CMFCVisualManager__SAXH_Z(int) {
+extern "C" void MS_ABI impl__DestroyInstance_CMFCVisualManager__SAXH_Z(int autoOnly) {
+    // Retail RVA 0x187610: inline IsAutoDestroy reads the same real member.
+    if (!g_pVisualManager || (autoOnly && !g_pVisualManager->m_bAutoDestroy)) return;
     delete g_pVisualManager;
     g_pVisualManager = nullptr;
     SyncVisualManagerExports();
@@ -750,15 +770,42 @@ extern "C" unsigned long MS_ABI impl__OnDrawPropertySheetListItem_CMFCVisualMana
     (void)pThis;
     return DrawPropertySheetListItemFallback(pThis, pDC, rect, nItem, nState);
 }
-CMFCVisualManager::CMFCVisualManager() {
-    memset(_visualmanager_padding, 0, sizeof(_visualmanager_padding));
-    if (g_pVisualManager == nullptr) {
+// Retail RVA 0x184030. Paired 64-bit stores in retail initialize adjacent BOOLs.
+CMFCVisualManager::CMFCVisualManager(int temporary) {
+    InstallVisualVtable(this, g_retailVft_CMFCVisualManager);
+    m_bIsTemporary = temporary;
+    m_bAutoDestroy = FALSE;
+    m_bMenuFlatLook = m_bShadowHighlightedImage = FALSE;
+    m_bEmbossDisabledImage = m_bEnableToolbarButtonFill = TRUE;
+    m_bFadeInactiveImage = m_bFrameMenuCheckedItems = FALSE;
+    m_bActiveCaptions = m_b3DTabWideBorder = TRUE;
+    m_bOfficeXPStyleMenus = m_bAlwaysFillTab = FALSE;
+    m_nMenuShadowDepth = 6;
+    m_nVertMargin = m_nHorzMargin = m_nTasksHorzOffset = 12;
+    m_nGroupVertOffset = 15; m_nGroupCaptionHeight = 25;
+    m_nGroupCaptionHorzOffset = 13; m_nGroupCaptionVertOffset = 7;
+    m_nTasksIconHorzOffset = 5; m_nTasksIconVertOffset = 4;
+    m_nMenuBorderSize = 2; m_clrMenuShadowBase = (COLORREF)-1;
+    m_ptRibbonMainImageOffset = CPoint(0,0);
+    if (!temporary) {
+        impl__m_bSDParamsModified_CDockingManager__1HA=TRUE;
+        impl__m_bDockBarMenu_CDockingManager__1HA=FALSE;
+        impl__m_bOverlappingTabs_CMFCAutoHideButton__2HA=TRUE;
+        if (!*reinterpret_cast<int*>(impl__afxGlobalData__3UAFX_GLOBAL_DATA__A)) {
+            impl__Initialize_AFX_GLOBAL_DATA__QEAAXXZ(impl__afxGlobalData__3UAFX_GLOBAL_DATA__A);
+            *reinterpret_cast<int*>(impl__afxGlobalData__3UAFX_GLOBAL_DATA__A)=TRUE;
+        }
+        impl__UpdateSysColors_AFX_GLOBAL_DATA__QEAAXXZ(impl__afxGlobalData__3UAFX_GLOBAL_DATA__A);
+    }
+    if (!temporary && g_pVisualManager == nullptr) {
         g_pVisualManager = this;
         SyncVisualManagerExports();
     }
 }
 CMFCVisualManager::~CMFCVisualManager() {
-    if (g_pVisualManager == this) {
+    InstallVisualVtable(this, g_retailVft_CMFCVisualManager);
+    // Retail RVA 0x1841d0; the base releases every open theme.
+    if (!m_bIsTemporary) {
         g_pVisualManager = nullptr;
         SyncVisualManagerExports();
     }
@@ -766,6 +813,8 @@ CMFCVisualManager::~CMFCVisualManager() {
 CMFCVisualManager* CMFCVisualManager::GetInstance() {
     if (!g_pVisualManager) {
         g_pVisualManager = CreateVisualManagerFromRuntimeClass(g_pDefaultVisualManagerClass);
+        g_pVisualManager->m_bAutoDestroy=TRUE;
+        reinterpret_cast<void (MS_ABI*)(void*)>((*reinterpret_cast<void***>(g_pVisualManager))[14])(g_pVisualManager);
     }
     SyncVisualManagerExports();
     return g_pVisualManager;
@@ -1860,30 +1909,22 @@ extern "C" void MS_ABI impl__OnFillTasksPaneBackground_CMFCVisualManager__UEAAXP
     VmFillSysColor(pDC, rect, COLOR_WINDOW);
 }
 
-// CMFCVisualManager::OnFillToolTip(CDC*, CMFCToolTipCtrl*, CRect, COLORREF&
-// clrText, COLORREF& clrLine) -- retail body (RVA 0x18f100, mfc140u):
-//     HTHEME h = this->[+0x88];
-//     if (h != NULL) {
-//         ::DrawThemeBackground(h, pDC->m_hDC, 1, 0, &rect, NULL);
-//         ::GetThemeColor(h, 1, 0, 0xedb, &clrText);
-//         ::GetThemeColor(h, 1, 0, 0xedf, &clrLine);
-//     } else {
-//         ::FillRect(pDC->m_hDC, &rect, ::GetSysColorBrush(COLOR_INFOBK));
-//     }
-// CMFCVisualManager+0x88 (the tooltip theme handle) is not modeled by OpenMFC,
-// so the NULL-theme arm is the terminal: fill with the COLOR_INFOBK system
-// brush and leave both COLORREF& out-parameters untouched, exactly as retail
-// does on that path.  The tooltip control pointer is never dereferenced.
+// Retail RVA 0x18f100; uses the in-object retail state and virtual slots.
 // Symbol: ?OnFillToolTip@CMFCVisualManager@@UEAAXPEAVCDC@@PEAVCMFCToolTipCtrl@@VCRect@@AEAK3@Z
 extern "C" void MS_ABI impl__OnFillToolTip_CMFCVisualManager__UEAAXPEAVCDC__PEAVCMFCToolTipCtrl__VCRect__AEAK3_Z(
     CMFCVisualManager* pThis, CDC* pDC, void* /*pToolTip*/, CRect rect,
-    unsigned long& /*clrText*/, unsigned long& /*clrLine*/)
+    unsigned long& clrText, unsigned long& clrLine)
 {
     if (!pThis) return;
     HDC hdc = VmHdc(pDC);
     if (hdc == nullptr) return;
     RECT r = VmRect(rect);
-    ::FillRect(hdc, &r, ::GetSysColorBrush(COLOR_INFOBK));
+    if (pThis->m_hThemeToolTip) {
+        // Retail 0x18f100: use the owned tooltip theme, preserving failed queries.
+        ::DrawThemeBackground(pThis->m_hThemeToolTip,hdc,1,0,&r,nullptr);
+        ::GetThemeColor(pThis->m_hThemeToolTip,1,0,3803,&clrText);
+        ::GetThemeColor(pThis->m_hThemeToolTip,1,0,3807,&clrLine);
+    } else ::FillRect(hdc, &r, ::GetSysColorBrush(COLOR_INFOBK));
 }
 
 // CMFCVisualManager::OnHighlightMenuItem(CDC*, CMFCToolBarMenuButton*, CRect,

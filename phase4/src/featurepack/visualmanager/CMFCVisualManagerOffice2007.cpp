@@ -4,6 +4,14 @@
 #define OPENMFC_APPCORE_IMPL
 
 #include "detail/MfccoreSupport.h"
+#include "detail/RetailVisualVtables.h"
+extern BOOL VisualActivationFlag(const CMFCVisualActivationMap&,HWND);
+extern BOOL VisualDwmCompositionEnabled();
+extern BOOL ActivateVisualFrame(CMFCVisualManager*,CMFCVisualActivationMap&,CWnd*,BOOL);
+extern "C" void MS_ABI impl__Clear_CMFCToolBarImages__QEAAXXZ(CMFCToolBarImages*);
+extern "C" void MS_ABI impl__Clear_CMFCVisualManagerBitmapCache__QEAAXXZ(void*);
+static void CleanRenderer(void* p) { reinterpret_cast<void (MS_ABI*)(void*)>((*static_cast<void***>(p))[12])(p); }
+
 
 // OpenMFC: CMFCVisualManagerOffice2007 ribbon/status-bar drawing overrides
 // (Wave 2, feature-36).
@@ -398,12 +406,20 @@ extern "C" void MS_ABI impl__OnDrawRibbonProgressBar_CMFCVisualManagerOffice2007
 }
 static CMFCVisualManagerOffice2007::Style g_office2007Style = CMFCVisualManagerOffice2007::Office2007_LunaBlue;
 CMFCVisualManagerOffice2007::CMFCVisualManagerOffice2007() {
-    memset(_pad, 0, sizeof(_pad));
-    impl__m_bAutoFreeRes_CMFCVisualManagerOffice2007__1HA = TRUE;
-    impl__m_Style_CMFCVisualManagerOffice2007__1W4Style_1_A = static_cast<std::uint32_t>(g_office2007Style);
+    InstallVisualVtable(this, g_retailVft_CMFCVisualManagerOffice2007);
+    m_bLoaded = m_bNcTextCenter = FALSE;
+    m_szNcBtnSize[0] = m_szNcBtnSize[1] = CSize(0,0);
+    m_ptRibbonMainImageOffset = CPoint(0,-1);
+    const int tooltipDefaults[] = {0,1,1,0,1,1,0,200,-1,-1,-1,-1,-1};
+    memcpy(m_ToolTipParams, tooltipDefaults, sizeof tooltipDefaults);
     ApplyVisualPaletteForClass(GetThisClass());
 }
-CMFCVisualManagerOffice2007::~CMFCVisualManagerOffice2007() {}
+extern "C" void MS_ABI impl__SetColor_CMenuImages__SAXW4IMAGE_STATE_1_K_Z(int,unsigned long);
+CMFCVisualManagerOffice2007::~CMFCVisualManagerOffice2007() {
+    // Retail RVA 0x19a270 resets the shared menu glyph palette first.
+    impl__SetColor_CMenuImages__SAXW4IMAGE_STATE_1_K_Z(0,(COLORREF)-1);
+    InstallVisualVtable(this, g_retailVft_CMFCVisualManagerOffice2007);
+}
 CObject* CMFCVisualManagerOffice2007::CreateObject() { return new CMFCVisualManagerOffice2007(); }
 int CMFCVisualManagerOffice2007::SetStyle(CMFCVisualManagerOffice2007::Style style, const wchar_t*) {
     if (style < Office2007_LunaBlue || style > Office2007_Aqua) {
@@ -589,7 +605,177 @@ extern "C" void MS_ABI impl__CleanStyle_CMFCVisualManagerOffice2007__SAXXZ()
 // block chain at +0x28, zeroes +0x18/+0x20), and -- last -- stores 0 into +0x2f0,
 // the "style resources loaded" flag the Office2007 predicate tests. It makes
 // no base-class call. There is no OpenMFC state behind any of it.
-extern "C" void MS_ABI impl__CleanUp_CMFCVisualManagerOffice2007__MEAAXXZ(void* /*pThis*/) {}
+extern "C" void MS_ABI impl__CleanUp_CMFCVisualManagerOffice2007__MEAAXXZ(void* pThis) {
+    // Retail RVA 0x19abe0.
+    auto* p=static_cast<CMFCVisualManagerOffice2007*>(pThis);
+    p->m_clrEditBorder=(COLORREF)-1;
+    p->m_clrEditBorderDisabled=(COLORREF)-1;
+    p->m_clrEditBorderHighlighted=(COLORREF)-1;
+    p->m_clrEditSelection=(COLORREF)-1;
+    p->m_clrComboBorder=(COLORREF)-1;
+    p->m_clrComboBorderDisabled=(COLORREF)-1;
+    p->m_clrComboBorderPressed=(COLORREF)-1;
+    p->m_clrComboBorderHighlighted=(COLORREF)-1;
+    p->m_clrComboBtnStart=(COLORREF)-1;
+    p->m_clrComboBtnFinish=(COLORREF)-1;
+    p->m_clrComboBtnBorder=(COLORREF)-1;
+    p->m_clrComboBtnDisabledStart=(COLORREF)-1;
+    p->m_clrComboBtnDisabledFinish=(COLORREF)-1;
+    p->m_clrComboBtnBorderDisabled=(COLORREF)-1;
+    p->m_clrComboBtnPressedStart=(COLORREF)-1;
+    p->m_clrComboBtnPressedFinish=(COLORREF)-1;
+    p->m_clrComboBtnBorderPressed=(COLORREF)-1;
+    p->m_clrComboBtnHighlightedStart=(COLORREF)-1;
+    p->m_clrComboBtnHighlightedFinish=(COLORREF)-1;
+    p->m_clrComboBtnBorderHighlighted=(COLORREF)-1;
+    p->m_clrComboSelection=(COLORREF)-1;
+    CleanRenderer(static_cast<void*>(&p->m_ctrlComboBoxBtn));
+    impl__Clear_CMFCToolBarImages__QEAAXXZ(&p->m_ToolBarGripper);
+    impl__Clear_CMFCToolBarImages__QEAAXXZ(&p->m_ToolBarTear);
+    CleanRenderer(static_cast<void*>(&p->m_ctrlToolBarBorder));
+    CleanRenderer(static_cast<void*>(&p->m_ctrlStatusBarBack));
+    CleanRenderer(static_cast<void*>(&p->m_ctrlStatusBarBack_Ext));
+    impl__Clear_CMFCToolBarImages__QEAAXXZ(&p->m_StatusBarPaneBorder);
+    impl__Clear_CMFCToolBarImages__QEAAXXZ(&p->m_StatusBarSizeBox);
+    CleanRenderer(static_cast<void*>(&p->m_SysBtnBack[0]));
+    CleanRenderer(static_cast<void*>(&p->m_SysBtnBack[1]));
+    impl__Clear_CMFCToolBarImages__QEAAXXZ(&p->m_SysBtnClose[0]);
+    impl__Clear_CMFCToolBarImages__QEAAXXZ(&p->m_SysBtnClose[1]);
+    impl__Clear_CMFCToolBarImages__QEAAXXZ(&p->m_SysBtnRestore[0]);
+    impl__Clear_CMFCToolBarImages__QEAAXXZ(&p->m_SysBtnRestore[1]);
+    impl__Clear_CMFCToolBarImages__QEAAXXZ(&p->m_SysBtnMaximize[0]);
+    impl__Clear_CMFCToolBarImages__QEAAXXZ(&p->m_SysBtnMaximize[1]);
+    impl__Clear_CMFCToolBarImages__QEAAXXZ(&p->m_SysBtnMinimize[0]);
+    impl__Clear_CMFCToolBarImages__QEAAXXZ(&p->m_SysBtnMinimize[1]);
+    static_cast<CGdiObject*>(&p->m_brMainClientArea)->DeleteObject();
+    static_cast<CGdiObject*>(&p->m_AppCaptionFont)->DeleteObject();
+    static_cast<CGdiObject*>(&p->m_penSeparator2)->DeleteObject();
+    static_cast<CGdiObject*>(&p->m_brGroupBackground)->DeleteObject();
+    static_cast<CGdiObject*>(&p->m_penSeparatorDark)->DeleteObject();
+    CleanRenderer(static_cast<void*>(&p->m_ctrlMainBorder));
+    CleanRenderer(static_cast<void*>(&p->m_ctrlMDIChildBorder));
+    CleanRenderer(static_cast<void*>(&p->m_ctrlMainBorderCaption));
+    CleanRenderer(static_cast<void*>(&p->m_ctrlPopupBorder));
+    CleanRenderer(static_cast<void*>(&p->m_ctrlPopupResizeBar));
+    impl__Clear_CMFCToolBarImages__QEAAXXZ(&p->m_PopupResizeBar_HV);
+    impl__Clear_CMFCToolBarImages__QEAAXXZ(&p->m_PopupResizeBar_HVT);
+    impl__Clear_CMFCToolBarImages__QEAAXXZ(&p->m_PopupResizeBar_V);
+    CleanRenderer(static_cast<void*>(&p->m_ctrlMenuBarBtn));
+    CleanRenderer(static_cast<void*>(&p->m_ctrlMenuItemBack));
+    impl__Clear_CMFCToolBarImages__QEAAXXZ(&p->m_MenuItemMarkerC);
+    impl__Clear_CMFCToolBarImages__QEAAXXZ(&p->m_MenuItemMarkerR);
+    CleanRenderer(static_cast<void*>(&p->m_ctrlMenuItemShowAll));
+    CleanRenderer(static_cast<void*>(&p->m_ctrlMenuHighlighted[0]));
+    CleanRenderer(static_cast<void*>(&p->m_ctrlMenuHighlighted[1]));
+    CleanRenderer(static_cast<void*>(&p->m_ctrlMenuButtonBorder));
+    CleanRenderer(static_cast<void*>(&p->m_ctrlMenuScrollBtn[0]));
+    CleanRenderer(static_cast<void*>(&p->m_ctrlMenuScrollBtn[1]));
+    CleanRenderer(static_cast<void*>(&p->m_ctrlToolBarBtn));
+    CleanRenderer(static_cast<void*>(&p->m_ctrlTaskScrollBtn));
+    CleanRenderer(static_cast<void*>(&p->m_ctrlTab3D[0]));
+    CleanRenderer(static_cast<void*>(&p->m_ctrlTab3D[1]));
+    CleanRenderer(static_cast<void*>(&p->m_ctrlTabFlat[0]));
+    CleanRenderer(static_cast<void*>(&p->m_ctrlTabFlat[1]));
+    static_cast<CGdiObject*>(&p->m_penTabFlatInner[0])->DeleteObject();
+    static_cast<CGdiObject*>(&p->m_penTabFlatInner[1])->DeleteObject();
+    static_cast<CGdiObject*>(&p->m_penTabFlatOuter[0])->DeleteObject();
+    static_cast<CGdiObject*>(&p->m_penTabFlatOuter[1])->DeleteObject();
+    CleanRenderer(static_cast<void*>(&p->m_ctrlOutlookWndBar));
+    CleanRenderer(static_cast<void*>(&p->m_ctrlOutlookWndPageBtn));
+    CleanRenderer(static_cast<void*>(&p->m_ctrlRibbonCaptionQA));
+    CleanRenderer(static_cast<void*>(&p->m_ctrlRibbonCaptionQA_Glass));
+    CleanRenderer(static_cast<void*>(&p->m_ctrlRibbonCategoryBack));
+    CleanRenderer(static_cast<void*>(&p->m_ctrlRibbonCategoryTab));
+    CleanRenderer(static_cast<void*>(&p->m_ctrlRibbonCategoryTabSep));
+    CleanRenderer(static_cast<void*>(&p->m_ctrlRibbonCategoryBtnPage[0]));
+    CleanRenderer(static_cast<void*>(&p->m_ctrlRibbonCategoryBtnPage[1]));
+    CleanRenderer(static_cast<void*>(&p->m_ctrlRibbonPanelBack_T));
+    CleanRenderer(static_cast<void*>(&p->m_ctrlRibbonPanelBack_B));
+    impl__Clear_CMFCToolBarImages__QEAAXXZ(&p->m_RibbonPanelSeparator);
+    CleanRenderer(static_cast<void*>(&p->m_ctrlRibbonPanelQAT));
+    CleanRenderer(static_cast<void*>(&p->m_ctrlRibbonMainPanel));
+    CleanRenderer(static_cast<void*>(&p->m_ctrlRibbonMainPanelBorder));
+    CleanRenderer(static_cast<void*>(&p->m_ctrlRibbonBtnMainPanel));
+    CleanRenderer(static_cast<void*>(&p->m_ctrlRibbonBtnGroup_S));
+    CleanRenderer(static_cast<void*>(&p->m_ctrlRibbonBtnGroup_F));
+    CleanRenderer(static_cast<void*>(&p->m_ctrlRibbonBtnGroup_M));
+    CleanRenderer(static_cast<void*>(&p->m_ctrlRibbonBtnGroup_L));
+    CleanRenderer(static_cast<void*>(&p->m_ctrlRibbonBtnGroupMenu_F[0]));
+    CleanRenderer(static_cast<void*>(&p->m_ctrlRibbonBtnGroupMenu_F[1]));
+    CleanRenderer(static_cast<void*>(&p->m_ctrlRibbonBtnGroupMenu_M[0]));
+    CleanRenderer(static_cast<void*>(&p->m_ctrlRibbonBtnGroupMenu_M[1]));
+    CleanRenderer(static_cast<void*>(&p->m_ctrlRibbonBtnGroupMenu_L[0]));
+    CleanRenderer(static_cast<void*>(&p->m_ctrlRibbonBtnGroupMenu_L[1]));
+    CleanRenderer(static_cast<void*>(&p->m_ctrlRibbonBtn[0]));
+    CleanRenderer(static_cast<void*>(&p->m_ctrlRibbonBtn[1]));
+    CleanRenderer(static_cast<void*>(&p->m_ctrlRibbonBtnMenuH[0]));
+    CleanRenderer(static_cast<void*>(&p->m_ctrlRibbonBtnMenuH[1]));
+    CleanRenderer(static_cast<void*>(&p->m_ctrlRibbonBtnMenuV[0]));
+    CleanRenderer(static_cast<void*>(&p->m_ctrlRibbonBtnMenuV[1]));
+    CleanRenderer(static_cast<void*>(&p->m_ctrlRibbonBtnLaunch));
+    impl__Clear_CMFCToolBarImages__QEAAXXZ(&p->m_RibbonBtnLaunchIcon);
+    CleanRenderer(static_cast<void*>(&p->m_RibbonBtnMain));
+    CleanRenderer(static_cast<void*>(&p->m_ctrlRibbonBtnDefault));
+    CleanRenderer(static_cast<void*>(&p->m_ctrlRibbonBtnDefaultIcon));
+    impl__Clear_CMFCToolBarImages__QEAAXXZ(&p->m_RibbonBtnDefaultImage);
+    CleanRenderer(static_cast<void*>(&p->m_ctrlRibbonBtnDefaultQATIcon));
+    CleanRenderer(static_cast<void*>(&p->m_ctrlRibbonBtnDefaultQAT));
+    CleanRenderer(static_cast<void*>(&p->m_ctrlRibbonBtnCheck));
+    CleanRenderer(static_cast<void*>(&p->m_ctrlRibbonBtnPalette[0]));
+    CleanRenderer(static_cast<void*>(&p->m_ctrlRibbonBtnPalette[1]));
+    CleanRenderer(static_cast<void*>(&p->m_ctrlRibbonBtnPalette[2]));
+    CleanRenderer(static_cast<void*>(&p->m_ctrlRibbonBtnStatusPane));
+    CleanRenderer(static_cast<void*>(&p->m_ctrlRibbonSliderThumb));
+    CleanRenderer(static_cast<void*>(&p->m_ctrlRibbonSliderBtnPlus));
+    CleanRenderer(static_cast<void*>(&p->m_ctrlRibbonSliderBtnMinus));
+    CleanRenderer(static_cast<void*>(&p->m_ctrlRibbonProgressBack));
+    CleanRenderer(static_cast<void*>(&p->m_ctrlRibbonProgressNormal));
+    CleanRenderer(static_cast<void*>(&p->m_ctrlRibbonProgressNormalExt));
+    CleanRenderer(static_cast<void*>(&p->m_ctrlRibbonProgressInfinity));
+    CleanRenderer(static_cast<void*>(&p->m_ctrlRibbonBorder_QAT));
+    CleanRenderer(static_cast<void*>(&p->m_ctrlRibbonBorder_Floaty));
+    CleanRenderer(static_cast<void*>(&p->m_ctrlRibbonKeyTip));
+    CleanRenderer(static_cast<void*>(&p->m_ctrlRibbonComboBoxBtn));
+    impl__Clear_CMFCVisualManagerBitmapCache__QEAAXXZ(&p->m_cacheRibbonCategoryBack);
+    impl__Clear_CMFCVisualManagerBitmapCache__QEAAXXZ(&p->m_cacheRibbonPanelBack_T);
+    impl__Clear_CMFCVisualManagerBitmapCache__QEAAXXZ(&p->m_cacheRibbonPanelBack_B);
+    impl__Clear_CMFCVisualManagerBitmapCache__QEAAXXZ(&p->m_cacheRibbonBtnDefault);
+    impl__Clear_CMFCVisualManagerBitmapCache__QEAAXXZ(&p->m_cacheRibbonBtnGroup_S);
+    impl__Clear_CMFCVisualManagerBitmapCache__QEAAXXZ(&p->m_cacheRibbonBtnGroup_F);
+    impl__Clear_CMFCVisualManagerBitmapCache__QEAAXXZ(&p->m_cacheRibbonBtnGroup_M);
+    impl__Clear_CMFCVisualManagerBitmapCache__QEAAXXZ(&p->m_cacheRibbonBtnGroup_L);
+    impl__Clear_CMFCVisualManagerBitmapCache__QEAAXXZ(&p->m_cacheRibbonBtnGroupMenu_F[0]);
+    impl__Clear_CMFCVisualManagerBitmapCache__QEAAXXZ(&p->m_cacheRibbonBtnGroupMenu_M[0]);
+    impl__Clear_CMFCVisualManagerBitmapCache__QEAAXXZ(&p->m_cacheRibbonBtnGroupMenu_L[0]);
+    impl__Clear_CMFCVisualManagerBitmapCache__QEAAXXZ(&p->m_cacheRibbonBtnGroupMenu_F[1]);
+    impl__Clear_CMFCVisualManagerBitmapCache__QEAAXXZ(&p->m_cacheRibbonBtnGroupMenu_M[1]);
+    impl__Clear_CMFCVisualManagerBitmapCache__QEAAXXZ(&p->m_cacheRibbonBtnGroupMenu_L[1]);
+    CleanRenderer(static_cast<void*>(&p->m_ctrlRibbonContextPanelBack_T));
+    CleanRenderer(static_cast<void*>(&p->m_ctrlRibbonContextPanelBack_B));
+    impl__Clear_CMFCVisualManagerBitmapCache__QEAAXXZ(&p->m_cacheRibbonContextPanelBack_T);
+    impl__Clear_CMFCVisualManagerBitmapCache__QEAAXXZ(&p->m_cacheRibbonContextPanelBack_B);
+    CleanRenderer(static_cast<void*>(&p->m_ctrlRibbonContextSeparator));
+    for (unsigned i=0;i<7;++i) {
+        CleanRenderer(static_cast<void*>(&p->m_ctrlRibbonContextCategory[i].m_ctrlCaption));
+        CleanRenderer(static_cast<void*>(&p->m_ctrlRibbonContextCategory[i].m_ctrlBack));
+        CleanRenderer(static_cast<void*>(&p->m_ctrlRibbonContextCategory[i].m_ctrlTab));
+        CleanRenderer(static_cast<void*>(&p->m_ctrlRibbonContextCategory[i].m_ctrlBtnDefault));
+        impl__Clear_CMFCVisualManagerBitmapCache__QEAAXXZ(&p->m_ctrlRibbonContextCategory[i].m_cacheBack);
+        impl__Clear_CMFCVisualManagerBitmapCache__QEAAXXZ(&p->m_ctrlRibbonContextCategory[i].m_cacheBtnDefault);
+    }
+    p->m_ActivateFlag.RemoveAll();
+    p->m_clrGroupText=(COLORREF)-1;
+    p->m_clrTabFlatBlack=p->m_clrTabFlatHighlight=0xff000000;
+    p->m_clrTabTextActive=p->m_clrTabTextInactive=0xff000000;
+    p->m_clrRibbonKeyTipTextNormal=p->m_clrRibbonKeyTipTextDisabled=(COLORREF)-1;
+    p->m_clrCaptionBarText=::GetSysColor(COLOR_WINDOW);
+    p->m_bToolTipParams=FALSE;
+    const int defaults[]={0,1,1,0,1,1,0,200,-1,-1,-1,-1,-1};
+    memcpy(p->m_ToolTipParams,defaults,sizeof(defaults));
+    p->m_clrRibbonHyperlinkInactive=p->m_clrRibbonHyperlinkActive=(COLORREF)-1;
+    p->m_clrRibbonStatusbarHyperlinkInactive=p->m_clrRibbonStatusbarHyperlinkActive=(COLORREF)-1;
+    p->m_bLoaded=FALSE;
+}
 
 // Symbol: ?DrawNcBtn@CMFCVisualManagerOffice2007@@IEAAXPEAVCDC@@AEBVCRect@@IW4AFX_BUTTON_STATE@CMFCVisualManager@@HHH@Z
 // Retail entry RVA 0x1a2440 (mfc140u) has NO non-themed fallback: it selects one of the embedded
@@ -1170,12 +1356,20 @@ extern "C" unsigned long MS_ABI impl__GetToolbarButtonTextColor_CMFCVisualManage
 // `or $0xffffffff,%r8d`, i.e. it always passes (UINT)-1. That substitution is
 // reproduced below. OpenMFC has no Office2003 override, so the call goes to
 // CMFCVisualManager's implementation.
+extern "C" int MS_ABI impl__GetToolTipInfo_CMFCVisualManagerOffice2003__UEAAHAEAVCMFCToolTipInfo__I_Z(CMFCVisualManagerOffice2003*,CMFCToolTipInfo&,unsigned int);
 extern "C" int MS_ABI impl__GetToolTipInfo_CMFCVisualManagerOffice2007__UEAAHAEAVCMFCToolTipInfo__I_Z(
     CMFCVisualManagerOffice2007* pThis, CMFCToolTipInfo& params, unsigned int /*nType*/)
 {
-    if (!pThis) return 0;
-    return impl__GetToolTipInfo_CMFCVisualManager__UEAAHAEAVCMFCToolTipInfo__I_Z(
-        pThis, params, (unsigned int)-1);
+    // Retail RVA 0x1acd10.
+    HDC dc=::GetDC(nullptr); const int bpp=::GetDeviceCaps(dc,BITSPIXEL); ::ReleaseDC(nullptr,dc);
+    const COLORREF face=::GetSysColor(COLOR_BTNFACE);
+    const bool whiteHC=::GetSysColor(COLOR_3DLIGHT)==0xffffff && face==0;
+    const bool blackHC=::GetSysColor(COLOR_3DDKSHADOW)==0 && face==0xffffff;
+    if (bpp>8 && !whiteHC && !blackHC && pThis->m_bLoaded && pThis->m_bToolTipParams) {
+        memcpy(&params,pThis->m_ToolTipParams,sizeof pThis->m_ToolTipParams);
+        return TRUE;
+    }
+    return impl__GetToolTipInfo_CMFCVisualManagerOffice2003__UEAAHAEAVCMFCToolTipInfo__I_Z(pThis,params,(UINT)-1);
 }
 
 // afxGlobalData and its lazy initialiser (data object defined in
@@ -1256,27 +1450,13 @@ extern "C" int MS_ABI impl__IsRibbonPresent_CMFCVisualManagerOffice2007__QEBAHPE
 }
 
 // Symbol: ?IsWindowActive@CMFCVisualManagerOffice2007@@IEBAHPEAVCWnd@@@Z
-// Retail 0x1a08d0, transcribed completely:
-//     if (pWnd == NULL) return FALSE;
-//     if (pWnd->m_hWnd (+0x40) == NULL) return FALSE;
-//     entry = <CMap assoc lookup, 0x1c07c>(this + 0x10a70, hWnd, &tmp, &tmp);
-//     return entry ? entry->[+8] : TRUE;
-// +0x10a70 is a CMapWordToPtr (the destructor path calls
-// ?RemoveAll@CMapWordToPtr@@QEAAXXZ (0x1bad0) on it at 0x199c52), keyed by
-// HWND. Retail populates it from ?OnNcActivate@CMFCVisualManagerOffice2007@@
-// (0x1a0910), which calls this function and then stores the result through the
-// map's operator[] at 0x1a09ce. OpenMFC models neither the map nor a working
-// OnNcActivate override (this file's OnNcActivate is still a generated stub),
-// so nothing can ever populate it and the lookup always misses. The retail
-// answer therefore reduces here to the two NULL guards followed by TRUE, which
-// is what is implemented -- the lookup branch is a deliberate omission, not an
-// oversight.
+// Retail RVA 0x1a22d0: use the named retail members.
 extern "C" int MS_ABI impl__IsWindowActive_CMFCVisualManagerOffice2007__IEBAHPEAVCWnd___Z(
-    const void* /*pThis*/, CWnd* pWnd)
+    const void* pThis, CWnd* pWnd)
 {
     if (pWnd == nullptr) return FALSE;
     if (pWnd->m_hWnd == nullptr) return FALSE;
-    return TRUE;
+    return VisualActivationFlag(static_cast<const CMFCVisualManagerOffice2007*>(pThis)->m_ActivateFlag,pWnd->m_hWnd);
 }
 
 // Symbol: ?MakeResourceID@CMFCVisualManagerOffice2007@@KA?AV?$CStringT@_WV?$StrTraitMFC_DLL@_WV?$ChTraitsCRT@_W@ATL@@@@@ATL@@PEB_W@Z
@@ -1603,19 +1783,13 @@ extern "C" unsigned long MS_ABI impl__OnFillRibbonButton_CMFCVisualManagerOffice
 extern "C" void MS_ABI impl__OnUpdateSystemColors_CMFCVisualManagerOffice2007__UEAAXXZ(CMFCVisualManagerOffice2007* pThis);
 
 namespace {
-// See the batch banner: the retail base classes are OpenMFC siblings with an
-// identical layout, and the callees never touch the derived block.
-static_assert(sizeof(CMFCVisualManagerOffice2003) == sizeof(CMFCVisualManagerOffice2007),
-              "Office2003/Office2007 layouts must match for the sibling-thunk calls below");
-static_assert(sizeof(CMFCVisualManagerOfficeXP) == sizeof(CMFCVisualManagerOffice2007),
-              "OfficeXP/Office2007 layouts must match for the sibling-thunk calls below");
 inline CMFCVisualManagerOffice2003* AsOffice2003(CMFCVisualManagerOffice2007* p)
 {
-    return reinterpret_cast<CMFCVisualManagerOffice2003*>(p);
+    return static_cast<CMFCVisualManagerOffice2003*>(p);
 }
 inline CMFCVisualManagerOfficeXP* AsOfficeXP(CMFCVisualManagerOffice2007* p)
 {
-    return reinterpret_cast<CMFCVisualManagerOfficeXP*>(p);
+    return static_cast<CMFCVisualManagerOfficeXP*>(p);
 }
 } // namespace
 
@@ -2260,35 +2434,12 @@ extern "C" void MS_ABI impl__OnHighlightRarelyUsedMenuItems_CMFCVisualManagerOff
 }
 
 // Symbol: ?OnNcActivate@CMFCVisualManagerOffice2007@@UEAAHPEAVCWnd@@H@Z
-// Retail 0x1a2310 (mfc140u), no predicate. Transcribed:
-//     if (pWnd == NULL || pWnd->m_hWnd == NULL) return FALSE;
-//     if (afxGlobalData.IsDwmCompositionEnabled()) return FALSE;
-//     if (pWnd->[+0xa8] & 0x20) bActive = TRUE;
-//     if (!pWnd->IsWindowEnabled()) bActive = FALSE;
-//     if (this->vftable[127]() /* byte 0x3f8, non-exported helper mfc140 0x1971f0 */) {
-//         bIsMDIFrame = pWnd->IsKindOf(RUNTIME_CLASS(CMDIFrameWnd));   // descriptor mfc140 0x180339c20
-//         bWasActive  = IsWindowActive(pWnd);                     // this file's thunk
-//     } else bIsMDIFrame = bWasActive = FALSE;
-//     m_ActivateFlag[pWnd->m_hWnd] = bActive;                     // CMap at this+0x10a70, operator[] mfc140 0x1ab868
-//     ::SendMessage(pWnd->m_hWnd, WM_NCPAINT, 0, 0);
-//     if (this->vftable[127]() && bIsMDIFrame && bWasActive != bActive)
-//         ::RedrawWindow(pWnd->[+0x1d8], NULL, NULL, 0x81 /* RDW_INVALIDATE | RDW_ALLCHILDREN */);
-//     return TRUE;
-// (The slot-127 helper, mfc140u 0x198bf0, is `predicate() && !DwmComposition`,
-// so in this build it is FALSE and bIsMDIFrame / bWasActive are FALSE.)
-// Left a stub: the HWND -> BOOL map at +0x10a70 is the state this function
-// exists to maintain (IsWindowActive reads it), and OpenMFC's object has no
-// such member; the +0xa8 / +0x1d8 window members are likewise unmodelled.
-// More importantly, the reachable retail edge returns TRUE, which tells the
-// frame that the visual manager owns non-client activation -- but this
-// file's OnNcPaint never paints the themed caption (its reachable edge is
-// `return FALSE`), so returning TRUE here would suppress the frame's default
-// WM_NCACTIVATE handling and leave captions never changing state. Returning
-// FALSE keeps the default handling; it is the safer deviation.
+// Retail RVA 0x1a2310: use the named retail members.
 extern "C" int MS_ABI impl__OnNcActivate_CMFCVisualManagerOffice2007__UEAAHPEAVCWnd__H_Z(
-    CMFCVisualManagerOffice2007* /*pThis*/, CWnd* /*pWnd*/, int /*bActive*/)
+    CMFCVisualManagerOffice2007* pThis, CWnd* pWnd, int bActive)
 {
-    return FALSE;
+    if (!pWnd || !pWnd->m_hWnd || VisualDwmCompositionEnabled()) return FALSE;
+    return ActivateVisualFrame(pThis,pThis->m_ActivateFlag,pWnd,bActive);
 }
 
 // Symbol: ?OnNcPaint@CMFCVisualManagerOffice2007@@UEAAHPEAVCWnd@@AEBVCObList@@VCRect@@@Z
@@ -2375,11 +2526,9 @@ extern "C" void MS_ABI impl__SetResourceHandle_CMFCVisualManagerOffice2007__SAXP
     impl__m_bAutoFreeRes_CMFCVisualManagerOffice2007__1HA = FALSE;
     if (impl__m_hinstRes_CMFCVisualManagerOffice2007__1PEAUHINSTANCE____EA == hinstRes) return;
     impl__m_hinstRes_CMFCVisualManagerOffice2007__1PEAUHINSTANCE____EA = hinstRes;
-    CMFCVisualManager* pManager =
-        static_cast<CMFCVisualManager*>(impl__m_pVisManager_CMFCVisualManager__1PEAV1_EA);
+    CMFCVisualManager* pManager=CMFCVisualManager::GetInstance();
     if (pManager != nullptr &&
         impl__IsKindOf_CObject__QEBAHPEBUCRuntimeClass___Z(pManager, CMFCVisualManagerOffice2007::GetThisClass())) {
-        impl__OnUpdateSystemColors_CMFCVisualManagerOffice2007__UEAAXXZ(
-            static_cast<CMFCVisualManagerOffice2007*>(pManager));
+        reinterpret_cast<void (MS_ABI*)(void*)>((*reinterpret_cast<void***>(pManager))[14])(pManager);
     }
 }

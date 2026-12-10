@@ -2784,7 +2784,10 @@ extern "C" void MS_ABI impl__RecalcCaptionHeight_CPaneFrameWnd__MEAAXXZ(void* pT
 
 void CPaneFrameWnd::RecalcCaptionHeight() {
     const auto* manager = CMFCVisualManager::GetInstance();
-    const int extra = manager ? manager->GetCaptionButtonExtraBorder().cy : 0;
+    // Retail VM slot 83 returns CSize through a hidden result pointer.
+    CSize extraBorder(0,0);
+    if (manager) reinterpret_cast<CSize* (MS_ABI*)(const void*,CSize*)>((*reinterpret_cast<void* const* const*>(manager))[83])(manager,&extraBorder);
+    const int extra = extraBorder.cy;
     m_nCaptionHeight = ::GetSystemMetrics(SM_CYSMCAPTION) + extra;
     m_sizeMinSize.SetSize(m_nCaptionHeight + 15, m_nCaptionHeight + 15);
 }
