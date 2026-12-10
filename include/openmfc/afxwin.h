@@ -1485,6 +1485,7 @@ class CPageSetupDialog;
 class CFindReplaceDialog;
 
 // CFileDialog - File Open/Save dialog
+struct tagOFNW;
 class CFileDialog : public CDialog {
     DECLARE_DYNAMIC(CFileDialog)
 public:
@@ -1516,26 +1517,26 @@ public:
 
     // Customization
     void SetDefExt(const wchar_t* lpszDefExt);
+    static const AFX_INTERFACEMAP* GetThisInterfaceMap();
+    const AFX_INTERFACEMAP* GetInterfaceMap() const override;
     
+public:
+    struct tagOFNW* m_pOFN;
 protected:
-    int m_bOpenFileDialog;
-    unsigned long m_dwFlags;
-    CString m_strDefExt;
-    CString m_strFileName;
+    BOOL m_bVistaStyle;
+    BOOL m_bPickFoldersMode;
+    BOOL m_bPickNonFileSysFoldersMode;
+    DWORD m_dwCookie;
+    void* m_pIFileDialog;
+    void* m_pIFileDialogCustomize;
+    BOOL m_bOpenFileDialog;
     CString m_strFilter;
-    CString m_strInitialDir;
-    
-    // File results
-    CString m_strPathName;
-    CString m_strFileNameOnly;
-    CString m_strFileExt;
-    CString m_strFileTitle;
-    CString m_strFolderPath;
-    
-    // Multiple files
-    void* m_pFileList;
-    
-    char _filedialog_padding[1032];
+    wchar_t m_szFileTitle[256];
+    wchar_t m_szFileName[260];
+    struct tagOFNW* m_pofnTemp;
+    BOOL m_bFileTypesSet;
+    void* m_xFileDialogEvents;
+    void* m_xFileDialogControlEvents;
 };
 
 // CColorDialog - Color selection dialog
