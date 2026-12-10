@@ -571,40 +571,11 @@ extern "C" void MS_ABI impl__CleanStyle_CMFCVisualManagerOffice2007__SAXXZ()
     impl__m_strStylePrefix_CMFCVisualManagerOffice2007__1V__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL__A = nullptr;
 }
 
+extern "C" unsigned char impl__afxGlobalData__3UAFX_GLOBAL_DATA__A[720];
+namespace { inline void Office2007PredicateInitGate(); }
 // Symbol: ?CleanUp@CMFCVisualManagerOffice2007@@MEAAXXZ
-// Retail (0x1991e0 (mfc140)) resets the whole Office2007 theme block: it
-// stores -1 into the 21 COLORREF fields at +0xc5e4..+0xc634 inclusive, then
-// calls ?Clear@CMFCToolBarImages@@QEAAXXZ (0x16dcb0 (mfc140), 0x16f690
-// (mfc140u)) on the CMFCToolBarImages members at +0x310, +0x4a8, +0x640,
-// +0x7d8 ... and a virtual at vtable +0x60 on the sub-objects at +0x2cf0,
-// +0x22f0, +0x24f0, +0x26f0, +0x28f0 ... (class identified below).
-// None of those members exist in OpenMFC's 64-byte derived block, so there is
-// no state to reset. Deliberately left a no-op.
-// Re-read 2026-09-29 in mfc140u (entry RVA 0x19abe0 (mfc140u)), which adds:
-// the vtable +0x60 sub-objects are CMFCControlRenderer -- the constructor
-// ??0CMFCVisualManagerOffice2007@@IEAA@XZ (0x199610 (mfc140u)) builds the ones
-// at +0x22f0 and +0x2cf0 with ??0CMFCControlRenderer@@QEAA@XZ (0x320c0
-// (mfc140u)), whose vftable 0x1802e30b0 (mfc140u) has
-// ?CleanUp@CMFCControlRenderer@@UEAAXXZ (0x323f0 (mfc140u)) in slot 12; the
-// constructor builds every block from +0x22f0 to +0xc2f0 with that same
-// constructor, directly or as the element constructor handed to the
-// vector-constructor helper 0x2b77c0 (mfc140u). The objects the 7-pass loop
-// below reaches (+0xc778 ...) are built by a different element constructor,
-// 0x19a110 (mfc140u, not exported), and their class was not identified. The body also
-// calls ?DeleteObject@CGdiObject@@QEAAHXZ (0x2a3f60 (mfc140u)) on the GDI
-// objects at +0xc4f0/+0xc500/+0xc510/+0xc520/+0xc530/+0xc540/+0xc550/+0xc560
-// /+0xc570, ?Clear@CMFCVisualManagerBitmapCache@@QEAAXXZ (0x199330
-// (mfc140u)) on the bitmap caches at +0x104b8..+0x109e0, and runs a 7-pass
-// loop (stride 0x8c0) that calls vtable +0x60 on the objects at
-// +0xc778/+0xc978/+0xcb78/+0xcd78 and Clear on the caches at +0xcf88/+0xcfe0;
-// it also stores 0xff000000 into +0xc694/+0xc698/+0xc69c/+0xc6a0, -1 into
-// +0xc66c, +0xc6d0, +0xc6d4 and +0xc764..+0xc770, 0 into +0x2fc, runs the
-// afxGlobalData init gate and copies afxGlobalData+0x78 into +0xc670,
-// re-seeds +0x10a3c..+0x10a6c, empties the map at +0x10a70 through the
-// unnamed helper 0x1ba40 (mfc140u; frees the hash table at +0x8 and the
-// block chain at +0x28, zeroes +0x18/+0x20), and -- last -- stores 0 into +0x2f0,
-// the "style resources loaded" flag the Office2007 predicate tests. It makes
-// no base-class call. There is no OpenMFC state behind any of it.
+// Retail 0x19abe0..0x19b677 releases the embedded GDI objects, images,
+// renderers, caches and activation map, then restores theme-member defaults.
 extern "C" void MS_ABI impl__CleanUp_CMFCVisualManagerOffice2007__MEAAXXZ(void* pThis) {
     // Retail RVA 0x19abe0.
     auto* p=static_cast<CMFCVisualManagerOffice2007*>(pThis);
@@ -768,7 +739,8 @@ extern "C" void MS_ABI impl__CleanUp_CMFCVisualManagerOffice2007__MEAAXXZ(void* 
     p->m_clrTabFlatBlack=p->m_clrTabFlatHighlight=0xff000000;
     p->m_clrTabTextActive=p->m_clrTabTextInactive=0xff000000;
     p->m_clrRibbonKeyTipTextNormal=p->m_clrRibbonKeyTipTextDisabled=(COLORREF)-1;
-    p->m_clrCaptionBarText=::GetSysColor(COLOR_WINDOW);
+    Office2007PredicateInitGate();
+    p->m_clrCaptionBarText=*reinterpret_cast<COLORREF*>(impl__afxGlobalData__3UAFX_GLOBAL_DATA__A+0x78); // Retail 0x19b5d9.
     p->m_bToolTipParams=FALSE;
     const int defaults[]={0,1,1,0,1,1,0,200,-1,-1,-1,-1,-1};
     memcpy(p->m_ToolTipParams,defaults,sizeof(defaults));

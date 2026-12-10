@@ -5,6 +5,7 @@
 
 #include "detail/MfccoreSupport.h"
 #include "detail/RetailVisualVtables.h"
+#include "detail/DockingState.h"
 
 #include <cstdint>
 #include <cstdlib>
@@ -326,17 +327,8 @@ extern "C" CObject* MS_ABI impl__CreateObject_CMFCVisualManagerVS2005__SAPEAVCOb
 extern "C" CRuntimeClass* MS_ABI impl__GetThisClass_CMFCVisualManagerVS2005__SAPEAUCRuntimeClass__XZ() { return CMFCVisualManagerVS2005::GetThisClass(); }
 // Symbol: ?GetRuntimeClass@CMFCVisualManagerVS2005@@UEBAPEAUCRuntimeClass@@XZ
 extern "C" CRuntimeClass* MS_ABI impl__GetRuntimeClass_CMFCVisualManagerVS2005__UEBAPEAUCRuntimeClass__XZ(CMFCVisualManagerVS2005* pThis) { return CMFCVisualManagerVS2005::GetThisClass(); }
-// The retail constructor (??0CMFCVisualManagerVS2005@@QEAA@XZ, entry 0x1b3260
-// (mfc140)) does NOT touch CMFCVisualManagerVS2005::m_bRoundedAutohideButtons:
-// that static lives in .bss (0x1803b7134 (mfc140), so it starts FALSE) and a
-// scan of the whole mfc140 image finds only readers of it (0x1b3210, 0x1b431a,
-// 0x1b4781, 0x1b4990) -- it is a public knob for the application to set.  An
-// earlier version of this constructor stored TRUE into it, which silently
-// switched both auto-hide bodies below onto their rounded-outline paths; that
-// store has been removed.  The static stores retail's constructor DOES make
-// (CDockingManager::m_bDockBarMenu = 1 at 0x1b32d3, m_dockModeGlobal = 0x81 at
-// 0x1b32dc, CMFCAutoHideButton::m_bOverlappingTabs = 0 at 0x1b32ec, and an
-// unnamed static at 0x1803b6f6c = 0) and its member stores are not reproduced.
+// Retail 0x1b4c60 preserves the application's rounded-auto-hide setting,
+// initializes its members, and resets docking mode/theme and overlap globals.
 extern "C" int impl__m_bDockBarMenu_CDockingManager__1HA;
 extern "C" unsigned int impl__m_dockModeGlobal_CDockingManager__1W4AFX_DOCK_TYPE__A;
 extern "C" int impl__m_bOverlappingTabs_CMFCAutoHideButton__2HA;
@@ -347,6 +339,7 @@ CMFCVisualManagerVS2005::CMFCVisualManagerVS2005() {
     m_bFrameMenuCheckedItems = TRUE; m_colorActiveTabBorder = (COLORREF)-1;
     impl__m_bDockBarMenu_CDockingManager__1HA=TRUE;
     impl__m_dockModeGlobal_CDockingManager__1W4AFX_DOCK_TYPE__A=0x81;
+    openmfc::docking_state::DockingSmartTheme()=0; // Retail 0x1b4ce6.
     impl__m_bOverlappingTabs_CMFCAutoHideButton__2HA=FALSE;
     ApplyVisualPaletteForClass(GetThisClass());
 }
@@ -964,7 +957,7 @@ extern "C" void MS_ABI impl__OnUpdateSystemColors_CMFCVisualManagerVS2005__UEAAX
     auto themeColor=[&](int n) { return p->m_hThemeWindow?::GetThemeSysColor(p->m_hThemeWindow,n) : ::GetSysColor(n); };
     auto brush=[](CBrush& b,COLORREF c) { b.DeleteObject(); b.Attach(::CreateSolidBrush(c)); };
     if (VS05_RichColorDesktop()) {
-        p->m_clrCustomizeButtonGradientLight=mix(p->m_clrCustomizeButtonGradientDark,::GetSysColor(COLOR_BTNFACE),1.5,1,1);
+        p->m_clrCustomizeButtonGradientLight=mix(p->m_clrCustomizeButtonGradientDark,GD_U32(0x60),1.5,1,1);
         if ((unsigned)(p->m_CurrAppTheme-1)<=1) {
             p->m_clrToolBarGradientDark=alpha(p->m_clrToolBarGradientDark,83);
             COLORREF base=reinterpret_cast<COLORREF (MS_ABI*)(void*)>(vtable[200])(p);
@@ -977,7 +970,7 @@ extern "C" void MS_ABI impl__OnUpdateSystemColors_CMFCVisualManagerVS2005__UEAAX
         } else if (p->m_CurrAppTheme==2) {
             p->m_clrToolBarBottomLine=p->m_clrCustomizeButtonGradientDark=alpha(p->m_clrToolBarBottomLine,110);
             p->m_clrCustomizeButtonGradientLight=alpha(p->m_clrCustomizeButtonGradientLight,120);
-            p->m_clrHighlightDn=::GetSysColor(COLOR_HIGHLIGHT);
+            p->m_clrHighlightDn=GD_clrHilite();
             p->m_clrHighlight=alpha(p->m_clrHighlightDn,124);
             p->m_clrHighlightChecked=alpha(themeColor(27),98);
             brush(p->m_brHighlight,p->m_clrHighlight); brush(p->m_brHighlightDn,p->m_clrHighlightDn);
@@ -996,5 +989,5 @@ extern "C" void MS_ABI impl__OnUpdateSystemColors_CMFCVisualManagerVS2005__UEAAX
     if (p->m_colorActiveTabBorder!=(COLORREF)-1) p->m_penActiveTabBorder.Attach(::CreatePen(PS_SOLID,1,p->m_colorActiveTabBorder));
     impl__m_bDefaultWinXPColors_CMFCVisualManagerOffice2003__1HA=useDefault;
     p->m_clrInactiveTabText=GD_clrBtnDkShadow();
-    if (VS05_RichColorDesktop()) { p->m_penSeparator.DeleteObject(); p->m_penSeparator.Attach(::CreatePen(PS_SOLID,1,alpha(::GetSysColor(COLOR_BTNFACE),84))); }
+    if (VS05_RichColorDesktop()) { p->m_penSeparator.DeleteObject(); p->m_penSeparator.Attach(::CreatePen(PS_SOLID,1,alpha(GD_U32(0x60),84))); }
 }

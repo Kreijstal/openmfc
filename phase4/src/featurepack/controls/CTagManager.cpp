@@ -223,6 +223,8 @@ extern "C" int MS_ABI impl__ParseControlRendererInfo_CTagManager__SAHAEBV__CStri
 extern "C" int MS_ABI impl__ParseControlRenderer_CTagManager__SAHAEBV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL__AEAVCMFCControlRenderer__I_Z(
     const CString* value, CMFCControlRenderer* renderer, unsigned int id) {
     if (!renderer) return FALSE;
+    // Retail 0x13fdfb: failure must leave the renderer cleared.
+    reinterpret_cast<void (MS_ABI*)(void*)>((*reinterpret_cast<void***>(renderer))[12])(renderer);
     CMFCControlRendererInfo info;
     info.SetResourceID(MAKEINTRESOURCEW(static_cast<WORD>(id)));
     if (!impl__ParseControlRendererInfo_CTagManager__SAHAEBV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL__AEAVCMFCControlRendererInfo___Z(value, &info)) return FALSE;
@@ -232,6 +234,8 @@ extern "C" int MS_ABI impl__ParseControlRenderer_CTagManager__SAHAEBV__CStringT_
 extern "C" int MS_ABI impl__ParseControlRenderer_CTagManager__SAHAEBV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL__AEAVCMFCControlRenderer__PEB_W_Z(
     const CString* value, CMFCControlRenderer* renderer, const wchar_t* resource) {
     if (!renderer) return FALSE;
+    // Retail 0x13fdfb: failure must leave the renderer cleared.
+    reinterpret_cast<void (MS_ABI*)(void*)>((*reinterpret_cast<void***>(renderer))[12])(renderer);
     CMFCControlRendererInfo info; info.SetResourceID(resource);
     if (!impl__ParseControlRendererInfo_CTagManager__SAHAEBV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL__AEAVCMFCControlRendererInfo___Z(value,&info)) return FALSE;
     return renderer->Create(info,FALSE);
