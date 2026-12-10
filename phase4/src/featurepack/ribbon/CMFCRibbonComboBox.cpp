@@ -28,6 +28,7 @@ static_assert(offsetof(CMFCRibbonComboBox, m_nWidth) == 0x270);
 static_assert(offsetof(CMFCRibbonComboBox, m_strEdit) == 0x298);
 static_assert(offsetof(CMFCRibbonComboBox, m_pWndEdit) == 0x2a0);
 static_assert(offsetof(CMFCRibbonComboBox, m_lstItems) == 0x2b0);
+static_assert(offsetof(CMFCRibbonComboBox, m_lstItems) + offsetof(CStringList, m_nCount) == 0x2c8);
 static_assert(offsetof(CMFCRibbonComboBox, m_lstItemData) == 0x2e8);
 static_assert(offsetof(CMFCRibbonComboBox, m_iSelIndex) == 0x320);
 static_assert(offsetof(CMFCRibbonComboBox, m_nDropDownHeight) == 0x324);
@@ -132,7 +133,7 @@ const wchar_t* CMFCRibbonComboBox::GetItem(int index) const {
     if (index == -1) index = m_iSelIndex;
     if (index < 0) return nullptr;
     auto pos = m_lstItems.FindIndex(index);
-    if (pos == CList<CString, const CString&>::POSITION(nullptr)) return nullptr;
+    if (pos == nullptr) return nullptr;
     return const_cast<CStringList&>(m_lstItems).GetNext(pos).GetString();
 }
 
@@ -147,7 +148,7 @@ int CMFCRibbonComboBox::FindItem(const wchar_t* text) const {
         return -1;
     }
     int index = 0;
-    for (auto pos = m_lstItems.GetHeadPosition(); pos != CList<CString, const CString&>::POSITION(nullptr); ++index) {
+    for (auto pos = m_lstItems.GetHeadPosition(); pos != nullptr; ++index) {
         if (m_lstItems.GetNext(pos).CompareNoCase(text) == 0) return index;
     }
     return -1;
@@ -188,7 +189,7 @@ BOOL CMFCRibbonComboBox::SelectItem(const wchar_t* text) {
 BOOL CMFCRibbonComboBox::DeleteItem(int index) {
     // Retail mfc140u RVA 0xf5f40 removes list nodes without disposing item data.
     if(index<0 || index>=m_lstItems.GetCount()) return FALSE;
-    auto item=m_lstItems.FindIndex(index); if(!item.pNode) return FALSE;
+    auto item=m_lstItems.FindIndex(index); if(!item) return FALSE;
     m_lstItems.RemoveAt(item);
     if(index>=m_lstItemData.GetCount()) return FALSE;
     auto data=m_lstItemData.FindIndex(index); if(!data.pNode) return FALSE;
@@ -381,7 +382,7 @@ void CMFCRibbonComboBox::DropDownList() {
     list->edit = m_pWndEdit;
     list->maxHeight = m_nDropDownHeight;
     list->minWidth = m_rect.Width();
-    for (auto pos = m_lstItems.GetHeadPosition(); pos != CList<CString, const CString&>::POSITION(nullptr);) list->AddString(m_lstItems.GetNext(pos));
+    for (auto pos = m_lstItems.GetHeadPosition(); pos != nullptr;) list->AddString(m_lstItems.GetNext(pos));
     list->SetCurSel(m_iSelIndex);
     if (m_bResizeDropDownList) list->EnableVertResize(2 * ::GetSystemMetrics(SM_CYMENU));
     POINT anchor{m_rect.left, m_rect.bottom};

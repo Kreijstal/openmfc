@@ -16,7 +16,6 @@ IMPLEMENT_DYNAMIC(CWindowDC, CDC)
 IMPLEMENT_DYNAMIC(CMetaFileDC, CDC)
 IMPLEMENT_DYNAMIC(CRenderTarget, CObject)
 IMPLEMENT_DYNAMIC(CDCRenderTarget, CRenderTarget)
-IMPLEMENT_DYNAMIC(CAnimationVariable, CObject)
 IMPLEMENT_DYNCREATE(CImageList, CObject)
 namespace openmfc { namespace detail { namespace gdicore {
 thread_local std::unordered_map<AFX_MODULE_STATE*,DCHandleMaps> g_dcHandleMaps;
@@ -54,7 +53,6 @@ void DeleteTempDCMap() {
     maps->temporary.clear();
 }
 std::unordered_map<const CRenderTarget*, CRenderTargetState> g_renderTargetState;
-std::unordered_map<const CAnimationVariable*, CAnimationVariableState> g_animationVariableState;
 std::mutex g_wave2StateMutex;
 extern "C" int MS_ABI impl__CreateCompatibleDC_CDC__QEAAHPEAV1__Z(CDC* pThis, CDC* pDC) {
     if (!pThis) return FALSE;
@@ -222,7 +220,6 @@ extern "C" int MS_ABI impl__LoadBitmapW_CBitmap__QEAAHI_Z(CBitmap* pThis, UINT n
     pThis->m_hObject = ::LoadBitmapW(hInst, MAKEINTRESOURCEW(nIDResource));
     return pThis->m_hObject != nullptr;
 }
-thread_local std::unordered_map<const CMFCToolBarImages*, ToolBarResourceOffsets> g_toolbarResourceOffsets;
 CD2DPointF* InitCD2DPointF(CD2DPointF* pThis, float xValue, float yValue) {
     if (!pThis) return nullptr;
     pThis->x = xValue;

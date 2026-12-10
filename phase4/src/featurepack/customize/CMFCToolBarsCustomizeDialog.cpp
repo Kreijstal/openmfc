@@ -2,11 +2,7 @@
 // Sources: manual_small_stub_implementations.cpp
 
 #include "detail/ManualSmallStubImplementationsSupport.h"
-// FindListStorage / GetCollectionStates: the header-only readers of the side table
-// in which OpenMFC's CObList / CStringList wrappers keep their contents
-// (OPENMFC_DECLARE_LIST_WRAPPER in include/openmfc/afx.h).  Only the find path is
-// instantiated here (see ListData / StringListData below); nothing links a C++
-// collection method.
+// CObList still uses FilecoreSupport; CStringList now owns its retail nodes.
 #include "detail/FilecoreSupport.h"
 
 #include <cstddef>
@@ -48,9 +44,9 @@
 //      bodies' own virtual calls are devirtualised here to the exported base
 //      thunks (each site says so).
 //
-//  (2) OpenMFC's CObList / CStringList keep their nodes in a side table, so the
-//      retail node walks (m_pNodeHead / +0x10 data) become FindListStorage
-//      walks over the same objects.  m_ButtonsByCategory is reproduced with the
+//  (2) OpenMFC's CObList still keeps its nodes in a side table, so its
+//      retail node walks become FindListStorage walks. CStringList now uses
+//      its retail members directly.  m_ButtonsByCategory is reproduced with the
 //      retail node layout (CatAssoc) because CMap<> is an inline template: a
 //      client-derived class that touches this protected member runs its own
 //      afxtempl.h code over these bytes.
@@ -133,8 +129,8 @@ extern "C" CObject* MS_ABI impl__RemoveHead_CObList__QEAAPEAVCObject__XZ(CObList
 extern "C" void  MS_ABI impl__RemoveAll_CObList__QEAAXXZ(CObList* pThis);
 extern "C" void* MS_ABI impl___0CStringList__QEAA__J_Z(CStringList* pThis, long long nBlockSize);
 extern "C" void  MS_ABI impl___1CStringList__UEAA_XZ(CStringList* pThis);
-extern "C" void* MS_ABI impl__AddTail_CStringList__QEAAPEAU__POSITION__PEB_W_Z(CStringList* pThis, const wchar_t* value);
-extern "C" void* MS_ABI impl__Find_CStringList__QEBAPEAU__POSITION__PEB_WPEAU2__Z(const CStringList* pThis, const wchar_t* value, void* pStartAfter);
+extern "C" CStringList::POSITION MS_ABI impl__AddTail_CStringList__QEAAPEAU__POSITION__PEB_W_Z(CStringList* pThis, const wchar_t* value);
+extern "C" CStringList::POSITION MS_ABI impl__Find_CStringList__QEBAPEAU__POSITION__PEB_WPEAU2__Z(const CStringList* pThis, const wchar_t* value, CStringList::POSITION pStartAfter);
 extern "C" void  MS_ABI impl__RemoveAll_CStringList__QEAAXXZ(CStringList* pThis);
 
 extern "C" void* MS_ABI impl___2_YAPEAX_K_Z(std::size_t size);
@@ -282,7 +278,7 @@ static_assert(sizeof(CatMap) == 0x38, "retail CMap is 56 bytes");
 struct S_CustDlg {
     unsigned char base[0x190];                  // CPropertySheet (OpenMFC sizeof == 400)
     CatMap        m_ButtonsByCategory;          // +0x190
-    unsigned char m_strCategoriesList[0x38];    // +0x1c8 CStringList (retail 56 bytes; OpenMFC's 8-byte object sits at +0)
+    unsigned char m_strCategoriesList[0x38];    // +0x1c8 CStringList (retail 56-byte object)
     void*         m_pCustomizePage;             // +0x200 CMFCToolBarsCommandsPropertyPage*
     void*         m_pToolbarsPage;              // +0x208 CMFCToolBarsListPropertyPage*
     void*         m_pKeyboardPage;              // +0x210 CMFCToolBarsKeyboardPropertyPage*

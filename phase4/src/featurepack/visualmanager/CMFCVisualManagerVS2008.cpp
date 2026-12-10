@@ -2,93 +2,17 @@
 // Sources: manual_small_stub_implementations.cpp
 
 #include "detail/ManualSmallStubImplementationsSupport.h"
+#include "detail/RetailVisualVtables.h"
 
 #include <cstdint>
 #include <cstring>
+#include <uxtheme.h>
 
-//=============================================================================
-// Retail decoding notes.
-//
-// Everything below was read out of the retail mfc140.dll shipped with MSVC
-// 14.51.36231 (x64), the ANSI twin of the mfc140u.dll OpenMFC reimplements.
-// Function BODIES are byte-identical between the two images, so control flow,
-// member offsets and constants hold for either; ADDRESSES do not.  Every
-// instruction address quoted in this file is an mfc140 address and is tagged
-// "(mfc140)"; each export's entry is given for both images, the mfc140u one
-// resolved through the export table (ordinal -> EAT) and tagged "(mfc140u)".
-//
-// Class shape.  Retail CMFCVisualManagerVS2008 derives from
-// CMFCVisualManagerVS2005 -> Office2003 -> OfficeXP -> CMFCVisualManager, is
-// 0x338 bytes (CreateObject allocates 0x338; the descriptor in
-// featurepack/visualmanager/RuntimeClasses.cpp carries 824) and adds exactly
-// one member, BOOL m_bOSColors at +0x330 (afxvisualmanagervs2008.h:69; the
-// constructor stores it at 0x1b50a6 (mfc140)).  OpenMFC declares no C++ class
-// for it: the object is OpenMFC's CMFCVisualManagerVS2005 (328 bytes, see
-// include/openmfc/afxmfc.h) placement-constructed at the front of the 0x338
-// block, so +0x330 is free storage this file owns.  Everything else the
-// retail bodies read out of `this` is the Office2003/OfficeXP colour palette
-// at +0x108..+0x2e8, which OpenMFC has no storage for; VS08_Palette() below
-// recomputes the members these bodies need, exactly as
-// CMFCVisualManagerOffice2003.cpp / CMFCVisualManagerOfficeXP.cpp already do
-// for their own classes (their helpers are file-local there, so the few
-// formulas needed here are carried again, each re-read from retail).
-//
-// afxGlobalData.  0x1803ba380 (mfc140) is ?afxGlobalData@@3UAFX_GLOBAL_DATA@@A.
-// OpenMFC exports it as a 720-byte blob (featurepack/CMFC_misc_stubs.cpp) that
-// AFX_GLOBAL_DATA::Initialize / UpdateSysColors (core/runtime/AFX_GLOBAL_DATA.cpp,
-// real transcribed bodies) populate, so this file reads the blob directly
-// behind the same init gate every retail body inlines, at the offsets of the
-// AfxGlobalData transcription in that file: +0x28 clrBtnFace, +0x3c
-// clrBtnDkShadow, +0x48 clrHilite, +0x60 clrBarFace, +0x64 clrBarShadow, +0x74
-// clrBarText, +0x78 clrWindow, +0x80..+0x98 the six caption colours
-// (clrCaptionText, clrActiveCaption, clrInactiveCaption, clrInactiveCaptionText,
-// clrActiveCaptionGradient, clrInactiveCaptionGradient), +0x260 / +0x264 the
-// two high-contrast flags, +0x288 m_nBitsPerPixel.  Of these,
-// +0x28/+0x48/+0x60/+0x64/+0x78/+0x288 carry their own static_assert there;
-// +0x3c/+0x74/+0x80..+0x98/+0x260/+0x264 follow from the
-// member order (with the struct's total size asserted), and every one of them
-// is the offset the retail bodies below actually read.  (Same approach as
-// featurepack/controls/CMFCHeaderCtrl.cpp.)
-//
-// The rich-colour gate.  Nearly every body opens with
-//     if (afxGlobalData.m_nBitsPerPixel (+0x288) > 8 &&
-//         afxGlobalData[+0x264] == 0 && afxGlobalData[+0x260] == 0) ...
-// written here as VS08_RichColorDesktop().
-//
-// Virtual calls on `this`.  OpenMFC cannot dispatch through the retail MSVC
-// vftable of this object (it has none: the vptr left by the VS2005 constructor
-// is OpenMFC's own), so, as in the sibling visual-manager files, each virtual
-// call is replaced by the function the retail CMFCVisualManagerVS2008 vftable
-// (0x18031c0b8, mfc140, installed by the constructor at 0x1b5093) holds in that
-// slot.  Read off that vftable:
-//     +0x060 slot  12  CMFCBaseVisualManager::GetStandardWindowsTheme
-//     +0x138 slot  39  CMFCVisualManagerOfficeXP::GetHighlightedMenuItemTextColor
-//     +0x5c8 slot 185  0xdbf0 (mfc140), `mov $3,%eax; ret` (a folded COMDAT the
-//                      RVA map labels with an unrelated name).  Taken to be
-//                      OfficeXP's inline GetMenuImageMargin() { return 3; }
-//                      (afxvisualmanagerofficexp.h:93): the constant matches and
-//                      both call sites below use the result as a margin
-//                      (OnHighlightRarelyUsedMenuItems doubles it at 0x1b53e5).
-//     +0x630 slot 198  CMFCVisualManagerOffice2003::GetWindowColor
-//     +0x638 slot 199  CMFCVisualManagerVS2005::OnFillHighlightedArea
-//     +0x640 slot 200  CMFCVisualManagerOffice2003::GetBaseThemeColor
-// A client class that overrides one of those virtuals is therefore not
-// honoured here.  GetStandardWindowsTheme's OpenMFC body returns 0
-// (WinXpTheme_NonStandard) because the UxTheme state is unmodelled
-// (CMFCBaseVisualManager.cpp), so the `== 1` (WinXpTheme_Blue) branches below
-// are unreachable in this build; they are transcribed anyway, with the one
-// caveat stated where it applies.
-//
-// m_bOSColors (+0x330).  CMFCVisualManagerVS2008::OnUpdateSystemColors (below)
-// sets it to (m_hThemeExplorerBar (+0x50) != NULL && rich-colour desktop),
-// +0x50 being a UxTheme HTHEME of CMFCBaseVisualManager.  No HTHEME is ever
-// opened in OpenMFC, so every colour update stores 0 there; it is non-zero
-// only if a derived client class stores an HTHEME at +0x50, or writes the
-// (protected) member itself after the last colour update.  The bodies below
-// read the member rather than assume it.
-//=============================================================================
+// Class state and inheritance follow the retail header. Constructor and
+// destructor exports install the complete primary table; palette helpers read
+// the members updated by OnUpdateSystemColors.
 
-// ---- afxGlobalData (featurepack/CMFC_misc_stubs.cpp, core/runtime/AFX_GLOBAL_DATA.cpp) ----
+
 extern "C" unsigned char impl__afxGlobalData__3UAFX_GLOBAL_DATA__A[720];
 extern "C" void MS_ABI impl__Initialize_AFX_GLOBAL_DATA__QEAAXXZ(void* pThis);
 
@@ -233,11 +157,8 @@ inline bool VS08_RichColorDesktop()
 
 constexpr std::ptrdiff_t kOffOSColors = 0x330;   // BOOL m_bOSColors (see the file header)
 
-inline int VS08_OSColors(const void* pThis)
-{
-    int v = 0;
-    std::memcpy(&v, static_cast<const char*>(pThis) + kOffOSColors, sizeof v);
-    return v;
+inline int VS08_OSColors(const void* pThis) {
+    return static_cast<const CMFCVisualManagerVS2008*>(pThis)->m_bOSColors;
 }
 
 // CMFCBaseVisualManager's UxTheme handles, afxvisualmanager.h:144.. order after
@@ -292,11 +213,6 @@ inline bool VS08_IsDroppedDown(const CMFCToolBarButton* pButton)
     return pPopup != nullptr;
 }
 
-// The vptr OpenMFC's CMFCVisualManagerVS2005 constructor installs, captured by
-// this class's constructor (see the destructor below for why).  Every
-// OpenMFC-built VS2005 subobject gets the same value.
-const void* g_pVS2005Vptr = nullptr;
-
 // vftable +0x5c8 (slot 185): see the file header.
 constexpr int kMenuImageMargin = 3;
 
@@ -306,7 +222,7 @@ constexpr int kWinXpThemeBlue = 1;
 
 inline int VS08_StandardWindowsTheme(void* pThis)
 {
-    return impl__GetStandardWindowsTheme_CMFCBaseVisualManager__UEAA_AW4WinXpTheme_1_XZ(pThis);
+    return reinterpret_cast<int (MS_ABI*)(void*)>((*reinterpret_cast<void***>(pThis))[12])(pThis);
 }
 
 //--------------------------------------------------------------------------
@@ -430,47 +346,15 @@ struct VS08Palette {
     COLORREF pen1e0;  // colour of the CPen at +0x1e0
 };
 
-VS08Palette VS08_Palette(void* pThis)
-{
-    VS08Palette p;
-    std::memset(&p, 0, sizeof p);
-
-    if (VS08_RichColorDesktop()) {
-        const COLORREF window     = impl__GetWindowColor_CMFCVisualManagerOffice2003__MEBAKXZ(pThis);
-        const COLORREF clrBarFace = GD_clrBarFace();
-        const COLORREF clrHilite  = GD_clrHilite();
-        p.c110 = VS08_Blend255(window, 0xdb, clrBarFace, 0x24);
-        p.c108 = VS08_Blend255(clrBarFace, 0xd7, window, 0x28);
-        const COLORREF mix = VS08_Blend255(p.c110, 0xb2, clrHilite, 0x4d);
-        double h = 0.0, s = 0.0, l = 0.0;
-        impl__RGBtoHSL_CDrawingManager__SAXKPEAN00_Z(clrHilite, &h, &s, &l);
-        if (l > 0.8) {
-            p.c118 = VS08_PixelAlpha(mix, 0x5b);
-            p.c11c = VS08_PixelAlpha(mix, 0x62);
-            p.c138 = VS08_PixelAlpha(clrHilite, 0x54);
-        } else {
-            p.c118 = VS08_PixelAlpha(mix, 0x66);
-            p.c11c = VS08_PixelAlpha(p.c118, 0x57);
-            p.c138 = clrHilite;
-        }
-
-        const COLORREF base = impl__GetBaseThemeColor_CMFCVisualManagerOffice2003__UEAAKXZ(pThis);
-        p.c21c = impl__SmartMixColors_CDrawingManager__SAKKKNHH_Z(base, ::GetSysColor(COLOR_BTNFACE), 0.93, 2, 1);
-        p.c220 = impl__SmartMixColors_CDrawingManager__SAKKKNHH_Z(base, ::GetSysColor(COLOR_WINDOW), 1.0, 1, 4);
-        p.c248 = p.c118;
-        p.c24c = p.c11c;
-        // See APPROXIMATION (pen +0x1e0) above: the current value of the static
-        // stands in for its value on entry to the last VS2005 colour update.
-        p.pen1e0 = (impl__m_bDefaultWinXPColors_CMFCVisualManagerOffice2003__1HA != 0)
-                       ? VS08_PixelAlpha(clrBarFace, 0x54)
-                       : GD_clrBarShadow();
-    } else {
-        p.c110 = GD_clrWindow();
-        p.c108 = GD_clrBtnFace();
-        p.c118 = p.c11c = (GD_Flag260() != 0) ? GD_clrHilite() : GD_clrBtnFace();
-        p.c138 = (GD_Flag264() == 0 && GD_Flag260() == 0) ? GD_clrHilite() : GD_clrBtnDkShadow();
-    }
-    return p;
+VS08Palette VS08_Palette(void* pThis) {
+    auto* p=static_cast<CMFCVisualManagerVS2008*>(pThis);
+    VS08Palette x={};
+    x.c108=p->m_clrBarBkgnd; x.c110=p->m_clrMenuLight;
+    x.c118=p->m_clrHighlight; x.c11c=p->m_clrHighlightDn; x.c138=p->m_clrMenuItemBorder;
+    x.c21c=p->m_clrToolBarGradientDark; x.c220=p->m_clrToolBarGradientLight;
+    x.c248=p->m_clrHighlightGradientLight; x.c24c=p->m_clrHighlightGradientDark;
+    LOGPEN pen={}; ::GetObjectW(p->m_penSeparator.m_hObject,sizeof(pen),&pen); x.pen1e0=pen.lopnColor;
+    return x;
 }
 
 //--------------------------------------------------------------------------
@@ -532,55 +416,14 @@ inline int VS08_MenuImageWidth()
 
 } // namespace
 
-// ??0CMFCVisualManagerVS2008@@QEAA@XZ -- entry 0x1b5080 (mfc140), 0x1b6a80 (mfc140u):
-//     CMFCVisualManagerVS2005::CMFCVisualManagerVS2005();   // call 0x1b3260 at 0x1b508d
-//     vptr = &CMFCVisualManagerVS2008::`vftable';            // 0x18031c0b8 (mfc140), 0x1b5093
-//     *(void**)(this + 0x200) = NULL;                        // qword store, 0x1b509f
-//     m_bOSColors (+0x330) = FALSE;                          // 0x1b50a6
-//     CMFCVisualManagerVS2008::OnUpdateSystemColors();       // direct call 0x1b6700, 0x1b50af
-//     return this;
-// DEVIATION: OpenMFC has no VS2008 vftable, so the vptr left by OpenMFC's
-// CMFCVisualManagerVS2005 constructor stays in place -- an object built here
-// dispatches (and reports GetRuntimeClass) as CMFCVisualManagerVS2005 inside
-// this DLL.  +0x200 and +0x330 lie beyond OpenMFC's 328-byte VS2005 object and
-// inside the 0x338 bytes a VS2008 object occupies, so the two stores are made
-// exactly as retail makes them.
-// (Not on this file's stub list -- it was a bare `return pThis;` that left the
-// object unconstructed -- but CreateObject below depends on it.)
 // Symbol: ??0CMFCVisualManagerVS2008@@QEAA@XZ
 extern "C" void* MS_ABI impl___0CMFCVisualManagerVS2008__QEAA_XZ(void* pThis) {
-    impl___0CMFCVisualManagerVS2005__QEAA_XZ(pThis);
-    std::memcpy(&g_pVS2005Vptr, pThis, sizeof g_pVS2005Vptr);   // for the destructor
-    char* p = static_cast<char*>(pThis);
-    void* const pNull = nullptr;
-    std::memcpy(p + 0x200, &pNull, sizeof pNull);
-    const int bOSColors = FALSE;
-    std::memcpy(p + kOffOSColors, &bOSColors, sizeof bOSColors);
-    impl__OnUpdateSystemColors_CMFCVisualManagerVS2008__UEAAXXZ(pThis);
-    return pThis;
+    return new(pThis) CMFCVisualManagerVS2008();
 }
 
-// ??1CMFCVisualManagerVS2008@@UEAA@XZ -- entry 0x1b5110 (mfc140), 0x1b6b10 (mfc140u),
-// complete body:
-//     vptr = &CMFCVisualManagerVS2008::`vftable';   // 0x1b5110..0x1b5117
-//     jmp CMFCVisualManagerVS2005::~CMFCVisualManagerVS2005   // 0x1b3350, tail call
-// DEVIATION, forced by the base thunk: OpenMFC's ??1CMFCVisualManagerVS2005
-// thunk (featurepack/visualmanager/Thunks.cpp) is `p->~CMFCVisualManagerVS2005()`,
-// which g++ compiles as a VIRTUAL call through slot 1 of whatever vptr the
-// object holds (`mov (%rcx),%rax; jmp *0x8(%rax)` in
-// build-phase4/obj/featurepack/visualmanager/Thunks.o).  This export's callers
-// are the destructors of MSVC-compiled classes derived from
-// CMFCVisualManagerVS2008, which leave their own MSVC vptr in the object, so
-// slot 1 there would be their scalar deleting destructor.  Standing in for
-// retail's "install this class's vftable" step, the vptr the VS2005
-// constructor installed (captured by the constructor above) is put back
-// first; if no object was ever built through that constructor there is no
-// such vptr and the base destructor is not run.
 // Symbol: ??1CMFCVisualManagerVS2008@@UEAA@XZ
 extern "C" void MS_ABI impl___1CMFCVisualManagerVS2008__UEAA_XZ(void* pThis) {
-    if (pThis == nullptr || g_pVS2005Vptr == nullptr) return;
-    std::memcpy(pThis, &g_pVS2005Vptr, sizeof g_pVS2005Vptr);
-    impl___1CMFCVisualManagerVS2005__UEAA_XZ(pThis);
+    static_cast<CMFCVisualManagerVS2008*>(pThis)->CMFCVisualManagerVS2008::~CMFCVisualManagerVS2008();
 }
 
 // ?CreateObject@CMFCVisualManagerVS2008@@SAPEAVCObject@@XZ -- entry 0x1b5040
@@ -1146,35 +989,7 @@ extern "C" void MS_ABI impl__OnHighlightRarelyUsedMenuItems_CMFCVisualManagerVS2
     impl__OnHighlightRarelyUsedMenuItems_CMFCVisualManagerOffice2003__UEAAXPEAVCDC__VCRect___Z(pThis, pDC, rect);
 }
 
-// ?OnUpdateSystemColors@CMFCVisualManagerVS2008@@UEAAXXZ -- entry 0x1b6700
-// (mfc140), 0x1b8100 (mfc140u):
-//     m_bOSColors (+0x330) = m_hThemeExplorerBar (+0x50) != NULL
-//                            && rich-colour desktop;              // 0x1b6716..0x1b6773
-//     CMFCVisualManagerVS2005::OnUpdateSystemColors();             // 0x1b33c0, call at 0x1b6779
-//     if (!m_bOSColors) return;                                    // 0x1b677e
-//     ::GetThemeColor(m_hThemeExplorerBar, 0, 0, 0xedd, &+0x220);  // UxTheme import, 0x1b67a5
-//     ::GetThemeColor(m_hThemeExplorerBar, 0, 0, 0xee3, &+0x21c);  // 0x1b67c6
-//     ... then +0x214 = SmartMixColors(+0x21c, +0x220, 1.0, 2, 1), +0x218 =
-//         +0x228 = +0x220, +0x22c = PixelAlpha(+0x21c, 0x62), +0x230 = +0x214,
-//         +0x234 = +0x240 = +0x21c, +0x238 = PixelAlpha(+0x21c, 0x55),
-//         brushes +0x190 / +0x2d8 re-created from +0x220, +0x224 =
-//         SmartMixColors(+0x21c, +0x220, 0.92, 1, 1) and pen +0x298 =
-//         CreatePen(PS_SOLID, 1, +0x238)                           // 0x1b67cc..0x1b68c5
-// (GetThemeColor / CreateSolidBrush / CreatePen import slots resolved with
-// iat.py; 0x348bb0 = 1.0 and 0x348b80 = 0.92 as CMFCVisualManagerVS2005.cpp
-// reads them.)
-// Transcribed: the m_bOSColors store, the VS2005 call (a real transcribed
-// body, which runs Office2003's and hence OfficeXP's colour update) and the
-// early return.  DEVIATION: the themed tail is NOT transcribed -- no OpenMFC
-// body opens a theme into +0x50 (see VS08_ThemeHandle), so m_bOSColors is
-// always FALSE here unless a client class stores an HTHEME there itself, and
-// the CBrush / CPen members at +0x190 / +0x2d8 / +0x298 are objects OpenMFC
-// never constructs, so they could not be re-created in place anyway.  The
-// bodies in this file that read the palette under m_bOSColors recompute it
-// through VS08_Palette() instead.  The constructor above clears +0x330
-// itself, as retail's does, before calling this.  The NULL-`this` test is
-// OpenMFC's (retail reads +0x50 unconditionally).  Parameter list corrected
-// from the mangled name (`this` was missing).
+// Retail RVA 0x1b8100; uses the in-object retail state and virtual slots.
 // Symbol: ?OnUpdateSystemColors@CMFCVisualManagerVS2008@@UEAAXXZ
 extern "C" void MS_ABI impl__OnUpdateSystemColors_CMFCVisualManagerVS2008__UEAAXXZ(void* pThis)
 {
@@ -1187,5 +1002,31 @@ extern "C" void MS_ABI impl__OnUpdateSystemColors_CMFCVisualManagerVS2008__UEAAX
     impl__OnUpdateSystemColors_CMFCVisualManagerVS2005__UEAAXXZ(pThis);
 
     if (VS08_OSColors(pThis) == 0) return;
-    // Themed palette tail not transcribed -- see DEVIATION above.
+    // Retail RVA 0x1b818a..0x1b82c5.
+    auto* p=static_cast<CMFCVisualManagerVS2008*>(pThis);
+    ::GetThemeColor(p->m_hThemeExplorerBar,0,0,3805,&p->m_clrToolBarGradientLight);
+    ::GetThemeColor(p->m_hThemeExplorerBar,0,0,3811,&p->m_clrToolBarGradientDark);
+    auto mix=[](COLORREF a,COLORREF b,double r,int wa,int wb) { return impl__SmartMixColors_CDrawingManager__SAKKKNHH_Z(a,b,r,wa,wb); };
+    auto alpha=[](COLORREF c,int n) { return impl__PixelAlpha_CDrawingManager__SAKKH_Z(c,n); };
+    p->m_clrBarGradientDark=mix(p->m_clrToolBarGradientDark,p->m_clrToolBarGradientLight,1.0,2,1);
+    p->m_clrBarGradientLight=p->m_clrToolBarGradientVertLight=p->m_clrToolBarGradientLight;
+    p->m_clrToolBarGradientVertDark=alpha(p->m_clrToolBarGradientDark,98);
+    p->m_clrCustomizeButtonGradientLight=p->m_clrToolBarGradientDark;
+    p->m_clrCustomizeButtonGradientDark=p->m_clrBarGradientDark;
+    p->m_clrToolBarBottomLine=alpha(p->m_clrToolBarGradientDark,85);
+    p->m_colorToolBarCornerBottom=p->m_clrToolBarGradientDark;
+    p->m_brTabBack.DeleteObject(); p->m_brTabBack.Attach(::CreateSolidBrush(p->m_clrToolBarGradientLight));
+    p->m_brFace.DeleteObject(); p->m_brFace.Attach(::CreateSolidBrush(p->m_clrToolBarGradientLight));
+    p->m_clrToolbarDisabled=mix(p->m_clrToolBarGradientDark,p->m_clrToolBarGradientLight,0.92,1,1);
+    p->m_penBottomLine.DeleteObject(); p->m_penBottomLine.Attach(::CreatePen(PS_SOLID,1,p->m_clrToolBarBottomLine));
 }
+
+// Retail 0x1b6a80 / 0x1b6b10.
+CMFCVisualManagerVS2008::CMFCVisualManagerVS2008() {
+    InstallVisualVtable(this, g_retailVft_CMFCVisualManagerVS2008);
+    m_bConnectMenuToParent = m_bShdowDroppedDownMenuButton = FALSE;
+    m_bOSColors = FALSE;
+    impl__OnUpdateSystemColors_CMFCVisualManagerVS2008__UEAAXXZ(this);
+}
+CMFCVisualManagerVS2008::~CMFCVisualManagerVS2008() { InstallVisualVtable(this, g_retailVft_CMFCVisualManagerVS2008); }
+CObject* CMFCVisualManagerVS2008::CreateObject() { return new CMFCVisualManagerVS2008(); }

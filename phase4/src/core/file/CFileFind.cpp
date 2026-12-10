@@ -58,14 +58,12 @@ extern "C" void MS_ABI impl__CommonInit_CStdioFile__IEAAXPEB_WIPEAVCAtlTransacti
 
 
 
-// CFileFind::CFileFind(ATL::CAtlTransactionManager*) — the transacted-file
-// variant. OpenMFC's CFileFind does not model transactions, so this initializes
-// identically to CFileFind::CFileFind(); the transaction-manager argument is
-// accepted for ABI compatibility and otherwise unused.
 // Symbol: ??0CFileFind@@QEAA@PEAVCAtlTransactionManager@ATL@@@Z
-extern "C" void* MS_ABI impl___0CFileFind__QEAA_PEAVCAtlTransactionManager_ATL___Z(void* pThis, void* /*pTM*/)
+extern "C" void* MS_ABI impl___0CFileFind__QEAA_PEAVCAtlTransactionManager_ATL___Z(void* pThis, void* pTM)
 {
-    return new (pThis) CFileFind();
+    auto* p=new (pThis) CFileFind();
+    p->m_pTM=static_cast<ATL::CAtlTransactionManager*>(pTM);
+    return p;
 }
 // ?GetCreationTime@CFileFind@@UEBAHAEAVCTime@ATL@@@Z
 // int GetCreationTime(ATL::CTime& refTime) const
@@ -73,8 +71,8 @@ extern "C" void* MS_ABI impl___0CFileFind__QEAA_PEAVCAtlTransactionManager_ATL__
 extern "C" int MS_ABI impl__GetCreationTime_CFileFind__UEBAHAEAVCTime_ATL___Z(
     const void* pThis, long long* pRefTime)
 {
-    if (!pThis) return 0;
-    return GetTime(pThis, reinterpret_cast<const CFileFindView*>(pThis)->m_findData.ftCreationTime, pRefTime);
+    if (!pThis || !static_cast<const CFileFind*>(pThis)->m_pFoundInfo) return 0;
+    return GetTime(pThis, static_cast<const CFileFind*>(pThis)->FoundData().ftCreationTime, pRefTime);
 }
 // ?GetLastAccessTime@CFileFind@@UEBAHAEAVCTime@ATL@@@Z
 // int GetLastAccessTime(ATL::CTime& refTime) const
@@ -82,8 +80,8 @@ extern "C" int MS_ABI impl__GetCreationTime_CFileFind__UEBAHAEAVCTime_ATL___Z(
 extern "C" int MS_ABI impl__GetLastAccessTime_CFileFind__UEBAHAEAVCTime_ATL___Z(
     const void* pThis, long long* pRefTime)
 {
-    if (!pThis) return 0;
-    return GetTime(pThis, reinterpret_cast<const CFileFindView*>(pThis)->m_findData.ftLastAccessTime, pRefTime);
+    if (!pThis || !static_cast<const CFileFind*>(pThis)->m_pFoundInfo) return 0;
+    return GetTime(pThis, static_cast<const CFileFind*>(pThis)->FoundData().ftLastAccessTime, pRefTime);
 }
 // ?GetLastWriteTime@CFileFind@@UEBAHAEAVCTime@ATL@@@Z
 // int GetLastWriteTime(ATL::CTime& refTime) const
@@ -91,41 +89,46 @@ extern "C" int MS_ABI impl__GetLastAccessTime_CFileFind__UEBAHAEAVCTime_ATL___Z(
 extern "C" int MS_ABI impl__GetLastWriteTime_CFileFind__UEBAHAEAVCTime_ATL___Z(
     const void* pThis, long long* pRefTime)
 {
-    if (!pThis) return 0;
-    return GetTime(pThis, reinterpret_cast<const CFileFindView*>(pThis)->m_findData.ftLastWriteTime, pRefTime);
+    if (!pThis || !static_cast<const CFileFind*>(pThis)->m_pFoundInfo) return 0;
+    return GetTime(pThis, static_cast<const CFileFind*>(pThis)->FoundData().ftLastWriteTime, pRefTime);
 }
 // Symbol: ?CloseContext@CFileFind@@MEAAXXZ
 extern "C" void MS_ABI impl__CloseContext_CFileFind__MEAAXXZ(CFileFind* pThis) {
-    if (pThis) pThis->Close();
+    if (pThis) pThis->CFileFind::CloseContext();
 }
 // Symbol: ?FindNextFileW@CFileFind@@UEAAHXZ
 extern "C" int MS_ABI impl__FindNextFileW_CFileFind__UEAAHXZ(CFileFind* pThis) {
-    return pThis ? pThis->FindNextFile() : FALSE;
+    return pThis ? pThis->CFileFind::FindNextFile() : FALSE;
 }
 // Symbol: ?GetFileName@CFileFind@@UEBA?AV?$CStringT@_WV?$StrTraitMFC_DLL@_WV?$ChTraitsCRT@_W@ATL@@@@@ATL@@XZ
-extern "C" void MS_ABI impl__GetFileName_CFileFind__UEBA_AV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL__XZ(
-    CString* pRet, const CFileFind* pThis) {
+extern "C" CString* MS_ABI impl__GetFileName_CFileFind__UEBA_AV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL__XZ(
+    const CFileFind* pThis, CString* pRet) {
     openmfcConstructString(pRet, pThis ? pThis->CFileFind::GetFileName() : CString());
+    return pRet;
 }
 // Symbol: ?GetFilePath@CFileFind@@UEBA?AV?$CStringT@_WV?$StrTraitMFC_DLL@_WV?$ChTraitsCRT@_W@ATL@@@@@ATL@@XZ
-extern "C" void MS_ABI impl__GetFilePath_CFileFind__UEBA_AV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL__XZ(
-    CString* pRet, const CFileFind* pThis) {
+extern "C" CString* MS_ABI impl__GetFilePath_CFileFind__UEBA_AV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL__XZ(
+    const CFileFind* pThis, CString* pRet) {
     openmfcConstructString(pRet, pThis ? pThis->CFileFind::GetFilePath() : CString());
+    return pRet;
 }
 // Symbol: ?GetFileTitle@CFileFind@@UEBA?AV?$CStringT@_WV?$StrTraitMFC_DLL@_WV?$ChTraitsCRT@_W@ATL@@@@@ATL@@XZ
-extern "C" void MS_ABI impl__GetFileTitle_CFileFind__UEBA_AV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL__XZ(
-    CString* pRet, const CFileFind* pThis) {
+extern "C" CString* MS_ABI impl__GetFileTitle_CFileFind__UEBA_AV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL__XZ(
+    const CFileFind* pThis, CString* pRet) {
     openmfcConstructString(pRet, pThis ? pThis->CFileFind::GetFileTitle() : CString());
+    return pRet;
 }
 // Symbol: ?GetFileURL@CFileFind@@UEBA?AV?$CStringT@_WV?$StrTraitMFC_DLL@_WV?$ChTraitsCRT@_W@ATL@@@@@ATL@@XZ
-extern "C" void MS_ABI impl__GetFileURL_CFileFind__UEBA_AV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL__XZ(
-    CString* pRet, const CFileFind* pThis) {
+extern "C" CString* MS_ABI impl__GetFileURL_CFileFind__UEBA_AV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL__XZ(
+    const CFileFind* pThis, CString* pRet) {
     openmfcConstructString(pRet, pThis ? pThis->CFileFind::GetFileURL() : CString());
+    return pRet;
 }
 // Symbol: ?GetRoot@CFileFind@@UEBA?AV?$CStringT@_WV?$StrTraitMFC_DLL@_WV?$ChTraitsCRT@_W@ATL@@@@@ATL@@XZ
-extern "C" void MS_ABI impl__GetRoot_CFileFind__UEBA_AV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL__XZ(
-    CString* pRet, const CFileFind* pThis) {
+extern "C" CString* MS_ABI impl__GetRoot_CFileFind__UEBA_AV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL__XZ(
+    const CFileFind* pThis, CString* pRet) {
     openmfcConstructString(pRet, pThis ? pThis->CFileFind::GetRoot() : CString());
+    return pRet;
 }
 // Symbol: ?GetRuntimeClass@CFileFind@@UEBAPEAUCRuntimeClass@@XZ
 extern "C" CRuntimeClass* MS_ABI impl__GetRuntimeClass_CFileFind__UEBAPEAUCRuntimeClass__XZ(const CFileFind* pThis) {
@@ -135,87 +138,71 @@ extern "C" CRuntimeClass* MS_ABI impl__GetRuntimeClass_CFileFind__UEBAPEAUCRunti
 extern "C" CRuntimeClass* MS_ABI impl__GetThisClass_CFileFind__SAPEAUCRuntimeClass__XZ() {
     return CFileFind::GetThisClass();
 }
-CFileFind::CFileFind()
-    : m_hFindFile(INVALID_HANDLE_VALUE), m_bGotFirst(0) {
-    memset(&m_findData, 0, sizeof(m_findData));
-    memset(_filefind_padding, 0, sizeof(_filefind_padding));
-}
-CFileFind::~CFileFind() { Close(); }
-int CFileFind::FindFile(const wchar_t* pstrName, DWORD dwUnused) {
-    (void)dwUnused;
-    Close();
-    m_strRoot.Empty();
-    if (!pstrName) return 0;
-    if (pstrName && *pstrName) {
-        const wchar_t* lastSlash = wcsrchr(pstrName, L'\\');
-        const wchar_t* lastForward = wcsrchr(pstrName, L'/');
-        const wchar_t* split = lastSlash;
-        if (!split || (lastForward && lastForward > split)) {
-            split = lastForward;
-        }
-        if (split) {
-            m_strRoot = CString(pstrName).Left((int)(split - pstrName) + 1);
-        }
-    }
-    m_hFindFile = ::FindFirstFileW(pstrName, &m_findData);
-    if (m_hFindFile == INVALID_HANDLE_VALUE) return 0;
-    m_bGotFirst = 1;
-    m_strFileName = m_findData.cFileName;
-    g_lastFileName = m_strFileName;
-    return 1;
+// Retail 0x2291b0: two lazy find-data pointers, null context/TM, backslash separator.
+CFileFind::CFileFind() : m_pFoundInfo(nullptr),m_pNextInfo(nullptr),m_hContext(nullptr),
+    m_chDirSeparator(L'\\'),m_pTM(nullptr) { OpenMFC_InstallRetailVft_CFileFind(this); }
+CFileFind::~CFileFind() { OpenMFC_InstallRetailVft_CFileFind(this); CFileFind::Close(); }
+int CFileFind::FindFile(const wchar_t* name,DWORD unused) {
+    (void)unused;
+    CFileFind::Close();
+    if (!name) name=L"*.*";
+    if (wcslen(name)>=MAX_PATH) { ::SetLastError(ERROR_BAD_ARGUMENTS); return FALSE; }
+    m_pNextInfo=impl___2_YAPEAX_K_Z(sizeof(WIN32_FIND_DATAW));
+    // Retail 0x229340 uses the transaction manager when it owns a transaction.
+    if (m_pTM) {
+        struct TransactionPrefix { HANDLE transaction; BOOL fallback; };
+        auto* tm=reinterpret_cast<TransactionPrefix*>(m_pTM);
+        if (tm->transaction) m_hContext=::FindFirstFileTransactedW(name,FindExInfoStandard,m_pNextInfo,FindExSearchNameMatch,nullptr,0,tm->transaction);
+        else if (!tm->fallback) m_hContext=INVALID_HANDLE_VALUE;
+        else m_hContext=::FindFirstFileW(name,static_cast<WIN32_FIND_DATAW*>(m_pNextInfo));
+    } else m_hContext=::FindFirstFileW(name,static_cast<WIN32_FIND_DATAW*>(m_pNextInfo));
+    if (m_hContext==INVALID_HANDLE_VALUE) { DWORD error=::GetLastError(); Close(); ::SetLastError(error); return FALSE; }
+    wchar_t full[MAX_PATH],drive[3],dir[256];
+    if (!::_wfullpath(full,name,MAX_PATH)) { m_strRoot.Empty(); Close(); ::SetLastError(ERROR_INVALID_NAME); return FALSE; }
+    if (::_wsplitpath_s(full,drive,3,dir,256,nullptr,0,nullptr,0)) AfxThrowInvalidArgException();
+    if (::_wmakepath_s(full,MAX_PATH,drive,dir,nullptr,nullptr)) AfxThrowInvalidArgException();
+    m_strRoot=full;
+    return TRUE;
 }
 int CFileFind::FindNextFile() {
-    if (m_hFindFile == INVALID_HANDLE_VALUE) return 0;
-    if (m_bGotFirst) {
-        m_bGotFirst = 0;
-        m_strFileName = m_findData.cFileName;
-        return 1;
-    }
-    if (!::FindNextFileW(m_hFindFile, &m_findData)) return 0;
-    m_strFileName = m_findData.cFileName;
-    g_lastFileName = m_strFileName;
-    return 1;
+    // Retail 0x2298f0 swaps current/lookahead before fetching; last item is valid on FALSE.
+    if (!m_hContext) return FALSE;
+    if (!m_pFoundInfo) m_pFoundInfo=impl___2_YAPEAX_K_Z(sizeof(WIN32_FIND_DATAW));
+    void* temp=m_pFoundInfo; m_pFoundInfo=m_pNextInfo; m_pNextInfo=temp;
+    int result=::FindNextFileW(m_hContext,static_cast<WIN32_FIND_DATAW*>(m_pNextInfo));
+    g_lastFileName=FoundData().cFileName;
+    return result;
 }
+void CFileFind::CloseContext() { ::FindClose(m_hContext); }
 void CFileFind::Close() {
-    if (m_hFindFile != INVALID_HANDLE_VALUE) {
-        ::FindClose(m_hFindFile);
-        m_hFindFile = INVALID_HANDLE_VALUE;
+    // Retail 0x2292c0 frees both buffers before dispatching CloseContext (+0xa0).
+    free(m_pFoundInfo);m_pFoundInfo=nullptr;
+    free(m_pNextInfo);m_pNextInfo=nullptr;
+    if (m_hContext) {
+        if (m_hContext!=INVALID_HANDLE_VALUE) OpenMFC_RetailCoreCall<void>(this,20);
+        m_hContext=nullptr;
     }
-    m_bGotFirst = 0;
 }
-int CFileFind::IsDirectory() const { return (m_findData.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) != 0; }
-int CFileFind::IsDots() const { return m_strFileName == L"." || m_strFileName == L".."; }
-int CFileFind::IsArchived() const { return (m_findData.dwFileAttributes & FILE_ATTRIBUTE_ARCHIVE) != 0; }
-int CFileFind::IsCompressed() const { return (m_findData.dwFileAttributes & FILE_ATTRIBUTE_COMPRESSED) != 0; }
-int CFileFind::IsHidden() const { return (m_findData.dwFileAttributes & FILE_ATTRIBUTE_HIDDEN) != 0; }
-int CFileFind::IsNormal() const { return m_findData.dwFileAttributes == FILE_ATTRIBUTE_NORMAL; }
-int CFileFind::IsReadOnly() const { return (m_findData.dwFileAttributes & FILE_ATTRIBUTE_READONLY) != 0; }
-int CFileFind::IsSystem() const { return (m_findData.dwFileAttributes & FILE_ATTRIBUTE_SYSTEM) != 0; }
-int CFileFind::IsTemporary() const { return (m_findData.dwFileAttributes & FILE_ATTRIBUTE_TEMPORARY) != 0; }
-int CFileFind::MatchesMask(DWORD dwMask) const { return (m_findData.dwFileAttributes & dwMask) != 0; }
-ULONGLONG CFileFind::GetLength() const { return ((ULONGLONG)m_findData.nFileSizeHigh << 32) | m_findData.nFileSizeLow; }
-CString CFileFind::GetFileName() const { return m_strFileName; }
-CString CFileFind::GetFilePath() const { return m_strRoot + m_strFileName; }
-CString CFileFind::GetFileTitle() const { 
-    CString s = m_strFileName;
-    int pos = s.ReverseFind(L'.');
-    return (pos > 0) ? s.Left(pos) : s;
-}
-CString CFileFind::GetFileURL() const { return L"file://" + GetFilePath(); }
+int CFileFind::IsDirectory() const { return MatchesMask(FILE_ATTRIBUTE_DIRECTORY); }
+int CFileFind::IsDots() const { return m_pFoundInfo && IsDirectory() && (!wcscmp(FoundData().cFileName,L".") || !wcscmp(FoundData().cFileName,L"..")); }
+int CFileFind::IsArchived() const { return MatchesMask(FILE_ATTRIBUTE_ARCHIVE); }
+int CFileFind::IsCompressed() const { return MatchesMask(FILE_ATTRIBUTE_COMPRESSED); }
+int CFileFind::IsHidden() const { return MatchesMask(FILE_ATTRIBUTE_HIDDEN); }
+int CFileFind::IsNormal() const { return MatchesMask(FILE_ATTRIBUTE_NORMAL); }
+int CFileFind::IsReadOnly() const { return MatchesMask(FILE_ATTRIBUTE_READONLY); }
+int CFileFind::IsSystem() const { return MatchesMask(FILE_ATTRIBUTE_SYSTEM); }
+int CFileFind::IsTemporary() const { return MatchesMask(FILE_ATTRIBUTE_TEMPORARY); }
+int CFileFind::MatchesMask(DWORD mask) const { return m_pFoundInfo && (FoundData().dwFileAttributes&mask)!=0; }
+ULONGLONG CFileFind::GetLength() const { return m_pFoundInfo ? (ULONGLONG(FoundData().nFileSizeHigh)<<32)|FoundData().nFileSizeLow : 0; }
+CString CFileFind::GetFileName() const { return m_pFoundInfo ? CString(FoundData().cFileName) : CString(); }
+CString CFileFind::GetFilePath() const { CString path=m_strRoot; if (path.IsEmpty()) AfxThrowInvalidArgException(); if (path[path.GetLength()-1]!=L'\\' && path[path.GetLength()-1]!=L'/') path+=m_chDirSeparator; return path+GetFileName(); }
+CString CFileFind::GetFileTitle() const { CString name=GetFileName(); int pos=name.ReverseFind(L'.'); return pos<0 ? name : name.Left(pos); }
+CString CFileFind::GetFileURL() const { return L"file://"+GetFilePath(); }
 CString CFileFind::GetRoot() const { return m_strRoot; }
-int CFileFind::GetLastWriteTime(FILETIME* pFileTime) const {
-    if (pFileTime) { *pFileTime = m_findData.ftLastWriteTime; return 1; }
-    return 0;
-}
-int CFileFind::GetLastAccessTime(FILETIME* pFileTime) const {
-    if (pFileTime) { *pFileTime = m_findData.ftLastAccessTime; return 1; }
-    return 0;
-}
-int CFileFind::GetCreationTime(FILETIME* pFileTime) const {
-    if (pFileTime) { *pFileTime = m_findData.ftCreationTime; return 1; }
-    return 0;
-}
-int CFileFind::GetFileName(CString& strFileName) {
-    strFileName = g_lastFileName;
-    return static_cast<int>(!strFileName.IsEmpty());
-}
+int CFileFind::GetLastWriteTime(FILETIME* time) const { if (!m_pFoundInfo || !time) return FALSE; *time=FoundData().ftLastWriteTime; return TRUE; }
+int CFileFind::GetLastAccessTime(FILETIME* time) const { if (!m_pFoundInfo || !time) return FALSE; *time=FoundData().ftLastAccessTime; return TRUE; }
+int CFileFind::GetCreationTime(FILETIME* time) const { if (!m_pFoundInfo || !time) return FALSE; *time=FoundData().ftCreationTime; return TRUE; }
+int CFileFind::GetLastWriteTime(long long& time) const { FILETIME ft; return GetLastWriteTime(&ft) ? GetTime(this,ft,&time) : FALSE; }
+int CFileFind::GetLastAccessTime(long long& time) const { FILETIME ft; return GetLastAccessTime(&ft) ? GetTime(this,ft,&time) : FALSE; }
+int CFileFind::GetCreationTime(long long& time) const { FILETIME ft; return GetCreationTime(&ft) ? GetTime(this,ft,&time) : FALSE; }
+int CFileFind::GetFileName(CString& name) { name=g_lastFileName; return !name.IsEmpty(); }

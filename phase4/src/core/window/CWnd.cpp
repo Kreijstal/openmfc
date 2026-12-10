@@ -9,6 +9,7 @@
 #include "detail/CMenuSupport.h"
 #include "detail/WincoreSupport.h"
 #include "detail/WindowHandleMapSupport.h"
+#include "detail/WindowMessageSupport.h"
 
 // Hand-written real implementations for header-defined classes that were one
 // export short of complete. Constructors placement-new into the caller-provided
@@ -863,10 +864,18 @@ extern "C" void MS_ABI impl__OnFinalRelease_CWnd__UEAAXXZ(CWnd* pThis) {
 // Symbol: ?OnNotify@CWnd@@MEAAH_K_JPEA_J@Z
 extern "C" int MS_ABI impl__OnNotify_CWnd__MEAAH_K_JPEA_J_Z(
     CWnd* pThis, WPARAM wParam, LPARAM lParam, LRESULT* pResult) {
-    if (pResult) {
-        *pResult = 0;
-    }
-    return pThis ? pThis->CWnd::OnNotify(static_cast<uintptr_t>(wParam), lParam, reinterpret_cast<intptr_t*>(pResult)) : FALSE;
+    // Retail RVA 0x28e150: lockout/reflection precede packed WM_NOTIFY routing.
+    const auto* notification = reinterpret_cast<const NMHDR*>(lParam);
+    HWND sender = notification->hwndFrom;
+    int id = ::GetDlgCtrlID(sender);
+    UINT code = notification->code;
+    auto* thread = impl__AfxGetThreadState__YAPEAV_AFX_THREAD_STATE__XZ();
+    if (!thread) impl__AfxThrowInvalidArgException__YAXXZ();
+    static_assert(offsetof(_AFX_THREAD_STATE,m_hLockoutNotifyWindow) == 0x198);
+    if (thread->m_hLockoutNotifyWindow == pThis->m_hWnd || CWnd::ReflectLastMsg(sender,pResult)) return TRUE;
+    struct Notify { LRESULT* result; const NMHDR* header; } extra{pResult,notification};
+    return openmfc::detail::WindowSlot<BOOL (MS_ABI*)(CWnd*,UINT,int,void*,AFX_CMDHANDLERINFO*)>(pThis,5)(
+        pThis,static_cast<UINT>(id),static_cast<int>(0x4e0000 | (code & 0xffff)),&extra,nullptr);
 }
 void CWnd::CancelToolTips(int p0)
 {
@@ -986,12 +995,8 @@ int CWnd::ModifyStyleEx(HWND p0, DWORD p1, DWORD p2, UINT p3)
 int CWnd::ReflectLastMsg(HWND p0, LONGLONG* p1)
 {
     CWnd* pWnd = p0 ? impl__FromHandlePermanent_CWnd__SAPEAV1_PEAUHWND_____Z(p0) : nullptr;
-    if (!pWnd) {
-        if (p1) {
-            *p1 = 0;
-        }
-        return FALSE;
-    }
+    // Retail RVA 0x28f0b5: a missing reflected target leaves the result alone.
+    if (!pWnd) return FALSE;
     return pWnd->SendChildNotifyLastMsg(p1);
 }
 
