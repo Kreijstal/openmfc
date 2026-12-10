@@ -212,7 +212,9 @@ inline openmfc::detail::FrameListView<CMFCToolBarButton*>& SideButtons(CMFCToolB
 inline void DeleteSideButton(CMFCToolBar* pThis, CMFCToolBarButton* pButton)
 {
     if (!pButton) return;
-    g_toolBarStates[pThis].ownedButtons.erase(pButton);
+    auto& state = g_toolBarStates[pThis];
+    state.ownedButtons.erase(pButton);
+    if (state.customizeButton.get() == pButton) state.customizeButton.release();
     if (impl__IsKindOf_CObject__QEBAHPEBUCRuntimeClass___Z(
             pButton, impl__GetThisClass_CMFCToolBarMenuButton__SAPEAUCRuntimeClass__XZ()))
         g_menuButtonStates.erase(reinterpret_cast<CMFCToolBarMenuButton*>(pButton));
@@ -222,9 +224,7 @@ inline void DeleteSideButton(CMFCToolBar* pThis, CMFCToolBarButton* pButton)
 // (afxtoolbarbutton.h), CMFCToolBarMenuButton overrides it (exported body).
 inline void ButtonOnCancelMode(CMFCToolBarButton* pButton)
 {
-    if (pButton && impl__IsKindOf_CObject__QEBAHPEBUCRuntimeClass___Z(
-            pButton, impl__GetThisClass_CMFCToolBarMenuButton__SAPEAUCRuntimeClass__XZ()))
-        impl__OnCancelMode_CMFCToolBarMenuButton__UEAAXXZ(pButton);
+    if (pButton) openmfc::detail::FrameCompatibleVirtualCall<0xc0>(pButton, &CMFCToolBarButton::OnCancelMode);
 }
 } // namespace
 
@@ -2530,17 +2530,36 @@ extern "C" void MS_ABI impl__OnToolbarReset_CMFCToolBar__IEAAXXZ(CMFCToolBar* pT
     openmfc::detail::FrameCompatibleVirtualCall<0x428>(pThis, &CMFCToolBar::AdjustLayout);
     pThis->RedrawWindow(nullptr, nullptr, 0x505);
 }
-// Retail (0x180154500) walks the real m_Buttons CObList for the button at
-// m_iSelected and toggles a group separator (InsertSeparator via vslot 0x6a0
-// or RemoveButton of the previous button), then AdjustLayout. The walk uses
-// the real CObList which OpenMFC keeps empty (live buttons are side-table
-// backed in mfccore.cpp), so only the relayout survives.
+// Retail 0x154500 toggles the separator preceding m_iSelected.
 // Symbol: ?OnToolbarStartGroup@CMFCToolBar@@IEAAXXZ
 extern "C" void MS_ABI impl__OnToolbarStartGroup_CMFCToolBar__IEAAXXZ(CMFCToolBar* pThis)
 {
-    if (!pThis) return;
-    // TODO(clean-room): partially transcribed -- the separator toggle walks the
-    // real m_Buttons list and uses the InsertSeparator virtual; not modeled.
+    // Retail 0x154500: inspect the predecessor of the selected native entry.
+    CObject* previous = nullptr;
+    auto position = pThis->m_Buttons.GetHeadPosition();
+    int index = 0;
+    while (position != CObList::POSITION(nullptr)) {
+        CObject* current = pThis->m_Buttons.GetNext(position);
+        if (index == pThis->m_iSelected) {
+            if (!previous) AfxThrowInvalidArgException();
+            auto* button = static_cast<CMFCToolBarButton*>(previous);
+            if (button->m_nStyle & TBSTYLE_SEP) {
+                if (button->m_bVisible) {
+                    if (openmfc::detail::FrameUsesRetailSlots(pThis))
+                        openmfc::detail::FrameSlotCall<0x6a8, BOOL>(pThis, index - 1);
+                    else impl__RemoveButton_CMFCToolBar__UEAAHH_Z(pThis, index - 1);
+                }
+            } else {
+                pThis->m_iSelected = index + 1;
+                if (openmfc::detail::FrameUsesRetailSlots(pThis))
+                    openmfc::detail::FrameSlotCall<0x6a0, int>(pThis, static_cast<INT_PTR>(index));
+                else impl__InsertSeparator_CMFCToolBar__UEAAH_J_Z(pThis, index);
+            }
+            break;
+        }
+        previous = current;
+        ++index;
+    }
     openmfc::detail::FrameCompatibleVirtualCall<0x428>(pThis, &CMFCToolBar::AdjustLayout);
 }
 // Retail (0x1801545a0):
@@ -4145,6 +4164,7 @@ BOOL CMFCToolBar::SetButtons(const UINT* lpIDArray, int nIDCount, BOOL bImages) 
     if (m_bStretchButton) EndToolbarStretch(*this);
     ToolBarState& state = g_toolBarStates[this];
     ClearToolBarButtons(state);
+    m_pCustomizeBtn = nullptr;
 
     for (int i = 0; i < nIDCount; ++i) {
         UINT id = lpIDArray[i];
@@ -7592,6 +7612,9 @@ void CMFCToolBar::Serialize(CArchive& archive) {
     if (ownsCustomize) state.ownedButtons.erase(customize);
     state.buttons.swap(restored.buttons);
     state.ownedButtons.swap(restored.ownedButtons);
+    // The customize button has moved to the new live list; the old snapshot borrows it.
+    if (retainInList)
+        restored.buttons.erase(std::remove(restored.buttons.begin(), restored.buttons.end(), customize), restored.buttons.end());
     ClearToolBarButtons(restored);
     m_iButtonCapture = -1;
     m_iHighlighted = -1;

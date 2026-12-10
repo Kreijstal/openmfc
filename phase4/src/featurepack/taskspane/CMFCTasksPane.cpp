@@ -222,6 +222,7 @@ extern "C" unsigned __int64 MS_ABI impl__GetLength_CMemFile__UEBA_KXZ(const CMem
 extern "C" void* MS_ABI impl___0CArchive__QEAA_PEAVCFile__IHPEAX_Z(void* pThis, CFile* pFile, unsigned int nMode, int nBufSize, void* lpBuf);
 extern "C" void  MS_ABI impl__Flush_CArchive__QEAAXXZ(CArchive* pThis);
 extern "C" void  MS_ABI impl___1CArchive__QEAA_XZ(void* pThis);
+extern "C" void* MS_ABI impl___0CMFCCaptionMenuButton__QEAA_IH_Z(void*, unsigned, int);
 extern "C" void MS_ABI impl__SetCaptionButtons_CDockablePane__MEAAXXZ(CDockablePane* pThis);
 extern "C" void MS_ABI impl__OnUpdateCmdUI_CDockablePane__UEAAXPEAVCFrameWnd__H_Z(CDockablePane* pThis, CFrameWnd* pTarget, int bDisableIfNoHndler);
 extern "C" int  MS_ABI impl__PreTranslateMessage_CDockablePane__UEAAHPEAUtagMSG___Z(CDockablePane* pThis, MSG* pMsg);
@@ -3153,20 +3154,17 @@ extern "C" void MS_ABI impl__SetActivePage_CMFCTasksPane__QEAAXH_Z(CMFCTasksPane
 //   same for m_nHit = 0x18;
 //   m_arrButtons.SetAtGrow(m_nSize, new CMFCCaptionMenuButton:
 //       m_nHit = 0x19, m_bLeftAlign = FALSE, m_bOSMenu = FALSE);     // tail jmp 0x1d4910
-// OpenMFC's CDockablePane models m_arrButtons as the semantic
-// CaptionButtonState array in its PaneCoreState side table
-// (detail/DockingState.h, filled by docking/CDockablePane.cpp's
-// SetCaptionButtons, read by its EnableButton / IsButtonEnabled / hit tests).
-// The three buttons are appended to that array with retail's visible
-// (m_bHidden = 0) and enabled (m_bEnabled = 1) states.  Deviation: the
-// record has no m_bLeftAlign / m_bOSMenu fields, so those two stores have no
-// counterpart.
 // Symbol: ?SetCaptionButtons@CMFCTasksPane@@MEAAXXZ
 extern "C" void MS_ABI impl__SetCaptionButtons_CMFCTasksPane__MEAAXXZ(CMFCTasksPane* pThis) {
-    if (pThis == nullptr) return;
-    impl__SetCaptionButtons_CDockablePane__MEAAXXZ(&TasksCaptionPane(pThis));
-    constexpr UINT ids[] = {0x17, 0x18, 0x19};
-    for (UINT id : ids) TasksCaptionPane(pThis).m_arrButtons.Add(new CMFCCaptionButton(id));
+    // Retail 0x148b60: two left-aligned arrows and a derived history button.
+    auto& pane = TasksCaptionPane(pThis);
+    impl__SetCaptionButtons_CDockablePane__MEAAXXZ(&pane);
+    pane.m_arrButtons.Add(new CMFCCaptionButton(0x17, TRUE));
+    pane.m_arrButtons.Add(new CMFCCaptionButton(0x18, TRUE));
+    void* history = ::operator new(0x48);
+    impl___0CMFCCaptionMenuButton__QEAA_IH_Z(history, 0x19, FALSE);
+    *reinterpret_cast<BOOL*>(static_cast<unsigned char*>(history) + 0x3c) = FALSE;
+    pane.m_arrButtons.Add(static_cast<CObject*>(history));
 }
 
 // CMFCTasksPane::SetFont(CDC* pDC) -- transcribed from the retail body at

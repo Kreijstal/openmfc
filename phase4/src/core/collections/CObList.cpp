@@ -47,8 +47,8 @@ CObList::POSITION CObList::FindIndex(INT_PTR index) const { return index < 0 ? P
 CObList::POSITION CObList::Find(CObject* value, POSITION after) const { return Native(this).Find(value, after); }
 CObList::POSITION CObList::AddHead(CObject* value) { Native(this).AddHead(value); return GetHeadPosition(); }
 CObList::POSITION CObList::AddTail(CObject* value) { Native(this).AddTail(value); return GetTailPosition(); }
-void CObList::AddHead(CObList* other) { if (other && other != this) Native(this).AddHead(&Native(other)); }
-void CObList::AddTail(CObList* other) { if (other && other != this) Native(this).AddTail(&Native(other)); }
+void CObList::AddHead(CObList* other) { if (other) Native(this).AddHead(&Native(other)); }
+void CObList::AddTail(CObList* other) { if (other) Native(this).AddTail(&Native(other)); }
 CObject* CObList::RemoveHead() { auto* value = Native(this).RemoveHead(); if (!m_nCount) Native(this).RemoveAll(); return value; }
 CObject* CObList::RemoveTail() { auto* value = Native(this).RemoveTail(); if (!m_nCount) Native(this).RemoveAll(); return value; }
 CObList::POSITION CObList::InsertBefore(POSITION pos, CObject* value) {

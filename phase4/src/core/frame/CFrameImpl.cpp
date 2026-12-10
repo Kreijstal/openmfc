@@ -1,3 +1,4 @@
+extern "C" void impl__RestoreState_CFullScreenImpl__QEAAXPEAVCFrameWnd___Z(void*, void*);
 #include "detail/FrameVirtualCall.h"
 #include "detail/FramePosition.h"
 #include "detail/FrameFamilyVtables.h"
@@ -273,7 +274,7 @@ static_assert(offsetof(OpenMfcRetailFrameList, pNodeTail) == 0x10, "m_pNodeTail"
 static_assert(offsetof(OpenMfcRetailFrameList, nCount) == 0x18, "m_nCount");
 static_assert(offsetof(OpenMfcRetailFrameList, pNodeFree) == 0x20, "m_pNodeFree");
 static_assert(offsetof(OpenMfcRetailFrameList, nBlockSize) == 0x30, "m_nBlockSize");
-// Defined (and exported) further down, next to its // Symbol: marker.
+// Defined (and exported) further down, next to its Symbol marker.
 extern "C" OpenMfcRetailFrameList impl__m_lstFrames_CFrameImpl__1V__CList_PEAVCFrameWnd__PEAV1___A;
 
 extern "C" int MS_ABI impl__CommandToIndex_CMFCToolBar__QEBAHIH_Z(const CMFCToolBar*, UINT, int);
@@ -349,11 +350,10 @@ CMFCVisualManager* VisualManager() {
     return CMFCVisualManager::GetInstance();
 }
 
-// The retail +0x148 gate is CFullScreenImpl::m_bFullScreen of the sub-object at
-// +0x128 (detail/CFullScreenImplSupport.h).  OpenMFC's CFrameImpl carries no such
-// sub-object, so the flag reads as "not full screen".
-BOOL IsFullScreen() {
-    return FALSE;
+// Native fullscreen state belongs to the embedded CFullScreenImpl.
+BOOL IsFullScreen(void* impl) {
+    // Retail 0x65831: CFullScreenImpl at +0x128, m_bFullScreen at +0x20.
+    return *reinterpret_cast<BOOL*>(static_cast<unsigned char*>(impl) + 0x148);
 }
 
 // Retail 0x61c2c (no export; the body AFX_GLOBAL_DATA::GetShellAutohideBars
@@ -524,11 +524,11 @@ BOOL OleInPlaceActive(const void* pThis) {
 // OnNcCalcSize 0x655f0 and OnNcPaint 0x651d0 all open with (each inlines it as:
 // test +0x180 and its +0x40; IsWindowVisible on it; else test +0x148; else
 // IsWindowVisible on m_pFrame->m_hWnd; then test +0x468).
-BOOL RibbonReplacesCaption(CMFCRibbonBar* pRibbonBar, HWND hWndFrame) {
+BOOL RibbonReplacesCaption(void* impl, CMFCRibbonBar* pRibbonBar, HWND hWndFrame) {
     if (pRibbonBar == nullptr || pRibbonBar->m_hWnd == nullptr) {
         return FALSE;
     }
-    if (!::IsWindowVisible(pRibbonBar->m_hWnd) && !IsFullScreen() && ::IsWindowVisible(hWndFrame)) {
+    if (!::IsWindowVisible(pRibbonBar->m_hWnd) && !IsFullScreen(impl) && ::IsWindowVisible(hWndFrame)) {
         return FALSE;
     }
     return pRibbonBar->m_bReplaceFrameCaption != 0;
@@ -1161,9 +1161,6 @@ extern "C" int MS_ABI impl__OnShowCustomizePane_CFrameImpl__IEAAHPEAVCMFCPopupMe
 //     pApp->OnClosingMainFrame(this);                                             // CWinAppEx vftable (ANSI 0x31e370) +0x268 = 0x1c6b60
 //     StoreWindowPlacement();                                                     // 0x620b0
 // Object-owned state is released by ??1CFrameImpl.
-// DEVIATION: the full-screen flag reads FALSE (IsFullScreen: no CFullScreenImpl
-// sub-object is modeled), so RestoreState is never reached; OnClosingMainFrame goes to
-// the CWinAppEx thunk, not the app's vtable (a client override is not reached).
 // Symbol: ?OnCloseFrame@CFrameImpl@@IEAAXXZ
 extern "C" void MS_ABI impl__OnCloseFrame_CFrameImpl__IEAAXXZ(void* pThis) {
     CWinApp* pApp = impl__AfxGetApp__YAPEAVCWinApp__XZ();
@@ -1171,10 +1168,11 @@ extern "C" void MS_ABI impl__OnCloseFrame_CFrameImpl__IEAAXXZ(void* pThis) {
         !impl__IsKindOf_CObject__QEBAHPEBUCRuntimeClass___Z(pApp, impl__GetThisClass_CWinAppEx__SAPEAUCRuntimeClass__XZ())) {
         return;
     }
-    // retail: if (+0x148 && ::IsWindow(m_pFrame->GetSafeHwnd())) m_FullScreenMgr.RestoreState(m_pFrame);
-    // -- not reachable here, IsFullScreen() is the documented FALSE stand-in.
-    (void)IsFullScreen();
-    impl__OnClosingMainFrame_CWinAppEx__MEAAXPEAVCFrameImpl___Z(static_cast<CWinAppEx*>(pApp), pThis);
+    // Retail 0x62213: restore fullscreen before the application closing hook.
+    CFrameWnd* frame = OwnerFrame(pThis);
+    if (IsFullScreen(pThis) && ::IsWindow(frame ? frame->m_hWnd : nullptr))
+        impl__RestoreState_CFullScreenImpl__QEAAXPEAVCFrameWnd___Z(static_cast<CFrameImpl*>(pThis)->m_FullScreenMgr, frame);
+    openmfc::detail::FrameSlotCall<0x268>(pApp, pThis);
     impl__StoreWindowPlacement_CFrameImpl__IEAAXXZ(pThis);
 }
 // Transcribed from retail 0x623a0:
@@ -1187,14 +1185,12 @@ extern "C" void MS_ABI impl__OnCloseFrame_CFrameImpl__IEAAXXZ(void* pThis) {
 //         m_pRibbonBar->RecalcLayout();                                           // CMFCRibbonBar vftable (ANSI 0x2fccd8) +0x430 = 0xdd0a0
 //     <afxGlobalData Initialize-once prologue>
 //     afxGlobalData.+0x274 = (m_pFrame->GetExStyle() & WS_EX_LAYOUTRTL) != 0;    // 0x2a75d0; the public name is m_bIsRTL
-// DEVIATION: LoadState / RecalcLayout go to the CWinAppEx / CMFCRibbonBar thunks, not
-// the objects' vtables; a NULL frame skips the SetWindowPos and the RTL store.
 // Symbol: ?OnLoadFrame@CFrameImpl@@IEAAXXZ
 extern "C" void MS_ABI impl__OnLoadFrame_CFrameImpl__IEAAXXZ(void* pThis) {
     CWinApp* pApp = impl__AfxGetApp__YAPEAVCWinApp__XZ();
     if (pApp != nullptr &&
         impl__IsKindOf_CObject__QEBAHPEBUCRuntimeClass___Z(pApp, impl__GetThisClass_CWinAppEx__SAPEAUCRuntimeClass__XZ())) {
-        (void)impl__LoadState_CWinAppEx__UEAAHPEB_WPEAVCFrameImpl___Z(static_cast<CWinAppEx*>(pApp), nullptr, pThis);
+        (void)openmfc::detail::FrameSlotCall<0x230, BOOL>(pApp, static_cast<const wchar_t*>(nullptr), pThis);
     }
     CFrameWnd* pFrame = OwnerFrame(pThis);
     CWnd* pRibbonStatusBar = RibbonStatusBar(pThis);
@@ -1206,7 +1202,7 @@ extern "C" void MS_ABI impl__OnLoadFrame_CFrameImpl__IEAAXXZ(void* pThis) {
                 SWP_NOSIZE | SWP_NOMOVE | SWP_NOZORDER | SWP_NOACTIVATE | SWP_FRAMECHANGED);
         }
     } else if (pRibbonBar != nullptr && pRibbonBar->m_hWnd != nullptr) {
-        impl__RecalcLayout_CMFCRibbonBar__UEAAXXZ(pRibbonBar);
+        openmfc::detail::FrameCompatibleVirtualCall<0x430>(pRibbonBar, &CMFCRibbonBar::RecalcLayout);
     }
     if (pFrame != nullptr) {
         const BOOL bIsRTL = (impl__GetExStyle_CWnd__QEBAKXZ(pFrame) & WS_EX_LAYOUTRTL) != 0;
@@ -2164,9 +2160,8 @@ extern "C" void MS_ABI impl__OnCompositionChanged_CFrameImpl__IEAAXXZ(void* pThi
 // (slots: GetWindowRect 0x2c5370, IsIconic 0x2c4ca0, GetWindowPlacement 0x2c52c0,
 // CopyRect 0x2c5240, MonitorFromPoint 0x2c4cc0, GetMonitorInfoA 0x2c4cb8 (-> W),
 // SystemParametersInfoA 0x2c4cc8 (-> W), OffsetRect 0x2c5318, GetSystemMetrics 0x2c4c50.)
-// DEVIATION: a NULL frame returns instead of faulting; the full-screen flag and the
-// shell-autohide recompute are the documented stand-ins (IsFullScreen,
-// GlobalDataShellAutohideBars).
+// DEVIATION: a NULL frame returns instead of faulting; shell-autohide recompute
+// uses the cached value (GlobalDataShellAutohideBars).
 // Symbol: ?OnGetMinMaxInfo@CFrameImpl@@IEAAXPEAUtagMINMAXINFO@@@Z
 extern "C" void MS_ABI impl__OnGetMinMaxInfo_CFrameImpl__IEAAXPEAUtagMINMAXINFO___Z(void* pThis, MINMAXINFO* lpMMI) {
     if (lpMMI == nullptr) {
@@ -2178,7 +2173,7 @@ extern "C" void MS_ABI impl__OnGetMinMaxInfo_CFrameImpl__IEAAXPEAUtagMINMAXINFO_
         return;
     }
     CMFCRibbonBar* pRibbonBar = RibbonBar(pThis);
-    const BOOL bRibbonCaption = RibbonReplacesCaption(pRibbonBar, pFrame->m_hWnd);
+    const BOOL bRibbonCaption = RibbonReplacesCaption(pThis, pRibbonBar, pFrame->m_hWnd);
 
     if ((impl__GetStyle_CWnd__QEBAKXZ(pFrame) & WS_CAPTION) != 0 &&
         (impl__GetStyle_CWnd__QEBAKXZ(pFrame) & WS_BORDER) != 0 && !bRibbonCaption) {
@@ -2534,12 +2529,12 @@ extern "C" int MS_ABI impl__OnNcCalcSize_CFrameImpl__IEAAHHPEAUtagNCCALCSIZE_PAR
     CMFCRibbonBar* pRibbonBar = RibbonBar(pThis);
     BOOL bRibbonCaption = FALSE;
     BOOL bResult = FALSE;
-    if (RibbonReplacesCaption(pRibbonBar, pFrame->m_hWnd)) {
+    if (RibbonReplacesCaption(pThis, pRibbonBar, pFrame->m_hWnd)) {
         bRibbonCaption = TRUE;
         EnsureGlobalDataInitialized();
         if (impl__IsDwmCompositionEnabled_AFX_GLOBAL_DATA__QEAAHXZ(impl__afxGlobalData__3UAFX_GLOBAL_DATA__A)) {
             BOOL bSkipAdjust = FALSE;
-            if ((impl__GetStyle_CWnd__QEBAKXZ(pFrame) & WS_MAXIMIZE) != 0 || IsFullScreen()) {
+            if ((impl__GetStyle_CWnd__QEBAKXZ(pFrame) & WS_MAXIMIZE) != 0 || IsFullScreen(pThis)) {
                 EnsureGlobalDataInitialized();
                 bSkipAdjust = GlobalDataShellAutohideBars() != 0 && ::IsWindowVisible(pFrame->m_hWnd);
             }
@@ -2683,7 +2678,7 @@ extern "C" void MS_ABI impl__OnNcMouseMove_CFrameImpl__IEAAXIVCPoint___Z(void* p
 extern "C" int MS_ABI impl__OnNcPaint_CFrameImpl__IEAAHXZ(void* pThis) {
     CFrameWnd* pFrame = OwnerFrame(pThis);
     BOOL bRibbonCaption = FALSE;
-    if (RibbonReplacesCaption(RibbonBar(pThis), WndHandle(pFrame))) {
+    if (RibbonReplacesCaption(pThis, RibbonBar(pThis), WndHandle(pFrame))) {
         EnsureGlobalDataInitialized();
         bRibbonCaption = impl__IsDwmCompositionEnabled_AFX_GLOBAL_DATA__QEAAHXZ(impl__afxGlobalData__3UAFX_GLOBAL_DATA__A) ? FALSE : TRUE;
     }
@@ -3832,3 +3827,8 @@ void openmfc::detail::TrackTearOffToolbar(CFrameWnd& frame, CBasePane& pane, boo
 }
 
 extern "C" void* openmfc_FrameFamily_VisualManager() { return CMFCVisualManager::GetInstance(); }
+
+extern "C" SIZE openmfc_FrameVisualButtonExtraBorder() {
+    CSize extra = openmfc::detail::FrameCompatibleVirtualCall<0x290>(CMFCVisualManager::GetInstance(), &CMFCVisualManager::GetButtonExtraBorder);
+    return SIZE{extra.cx, extra.cy};
+}

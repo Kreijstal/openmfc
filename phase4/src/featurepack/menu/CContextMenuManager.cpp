@@ -150,9 +150,11 @@ void CContextMenuManager::GetMenuNames(CStringList& names) const {
     openmfc::detail::FrameMap<CString, HMENU>(const_cast<unsigned char*>(m_MenuNames)).Each([&](const CString& name, HMENU) { names.AddTail(name); });
 }
 BOOL CContextMenuManager::ShowPopupMenu(UINT uiMenuResId, int x, int y, CWnd* pWndOwner, BOOL bOwnMessage, BOOL bRightAlign) {
-    HMENU hMenu = GetMenuById(uiMenuResId);
-    if (!hMenu) return FALSE;
-    return ShowPopupMenu(hMenu, x, y, pWndOwner, bOwnMessage, TRUE, bRightAlign) != nullptr;
+    // Retail 0x2fd45: the registered resource owns a root menu.
+    HMENU root = GetMenuById(uiMenuResId);
+    HMENU popup = root ? ::GetSubMenu(root, 0) : nullptr;
+    if (!popup) return FALSE;
+    return openmfc::detail::FrameSlotCall<0x28, CMFCPopupMenu*>(this, popup, x, y, pWndOwner, bOwnMessage, TRUE, bRightAlign) != nullptr;
 }
 CMFCPopupMenu* CContextMenuManager::ShowPopupMenu(HMENU hmenuPopup, int x, int y, CWnd* pWndOwner, BOOL, BOOL bAutoDestroy, BOOL) {
     (void)bAutoDestroy;

@@ -1540,12 +1540,31 @@ extern "C" void MS_ABI impl__SetDefaultMenuResId_CMFCMenuBar__QEAAXI_Z(CMFCMenuB
 //     m_bMaximizeMode = bMax;
 //     if (bRecalcLayout) AdjustLayout();                               // vslot 0x428
 //     if (!m_bExclusiveRow && bRecalcLayout) AdjustSizeImmediate(TRUE);   // +0x218, vslot 0x5b8
-// Left a stub for the reasons given at RestoreMaximizeMode (no constructible
-// CMFCToolBarSystemMenuButton, wrong-layout CMFCToolBarMenuButtonsButton).
+// The disabling branch requires no system-button construction.
 // Symbol: ?SetMaximizeMode@CMFCMenuBar@@QEAAXHPEAVCWnd@@H@Z
 extern "C" void MS_ABI impl__SetMaximizeMode_CMFCMenuBar__QEAAXHPEAVCWnd__H_Z(CMFCMenuBar* pThis, int bMax, CWnd* pWnd, int bRecalcLayout) {
-    // STUB: system/min/max/close buttons need CMFCToolBarSystemMenuButton / CMFCToolBarMenuButtonsButton MSVC vtables (InsertButton clones via GetRuntimeClass)
-    (void)pThis; (void)bMax; (void)pWnd; (void)bRecalcLayout;
+    if (pThis->m_bMaximizeMode == bMax) return;
+    if (bMax && pWnd) {
+        // STUB: enabling needs constructible CMFCToolBarSystemMenuButton and its cloning runtime class.
+        return;
+    }
+    if (bMax) bMax = FALSE;
+    else {
+        // Retail 0x8b9b9: remove system-menu and trailing caption buttons.
+        pThis->m_nSystemButtonsNumSaved = pThis->m_nSystemButtonsNum;
+        if (pThis->m_hSysMenu)
+            openmfc::detail::FrameSlotCall<0x6a8, BOOL>(pThis, 0);
+        int last = static_cast<int>(pThis->m_Buttons.GetCount()) - (pThis->m_pCustomizeBtn ? 2 : 1);
+        for (int i = 0; i < pThis->m_nSystemButtonsNum; ++i)
+            openmfc::detail::FrameSlotCall<0x6a8, BOOL>(pThis, last - i);
+        pThis->m_nSystemButtonsNum = 0;
+    }
+    pThis->m_bMaximizeMode = bMax;
+    if (bRecalcLayout) {
+        openmfc::detail::FrameSlotCall<0x428>(pThis);
+        if (!pThis->m_bExclusiveRow)
+            openmfc::detail::FrameSlotCall<0x5b8>(pThis, bRecalcLayout);
+    }
 }
 
 // Retail (RVA 0x8e1c0, mfc140u), fully decoded:

@@ -1,4 +1,5 @@
 #include "MfccoreSupport.h"
+#include "detail/FrameVirtualCall.h"
 #include "MenuTearOffSupport.h"
 
 IMPLEMENT_DYNAMIC(CMFCVisualManager, CObject)
@@ -186,16 +187,19 @@ COLORREF g_visualBackgroundColor = RGB(240, 240, 240);
 COLORREF g_visualBorderColor = RGB(160, 160, 160);
 namespace {
 void ClearNativeMenuButtons(CMFCToolBar& bar, std::unordered_set<CMFCToolBarButton*> owned) {
-    auto position = bar.m_Buttons.GetHeadPosition();
-    while (position != CObList::POSITION(nullptr))
-        owned.insert(static_cast<CMFCToolBarButton*>(bar.m_Buttons.GetNext(position)));
-    bar.m_Buttons.RemoveAll();
-    auto toolbar = g_toolBarStates.find(&bar);
-    if (toolbar != g_toolBarStates.end()) {
-        for (auto* button : owned) toolbar->second.ownedButtons.erase(button);
-        if (owned.count(toolbar->second.customizeButton.get())) toolbar->second.customizeButton.release();
-    }
-    for (auto* button : owned) delete button;
+    std::unordered_set<CMFCToolBarButton*> deleted;
+    auto destroy = [&](CMFCToolBarButton* button) {
+        if (!button || !deleted.insert(button).second) return;
+        auto toolbar = g_toolBarStates.find(&bar);
+        if (toolbar != g_toolBarStates.end()) {
+            toolbar->second.ownedButtons.erase(button);
+            if (toolbar->second.customizeButton.get() == button) toolbar->second.customizeButton.release();
+        }
+        openmfc::detail::FrameCompatibleVirtualCall<0xc0>(button, &CMFCToolBarButton::OnCancelMode);
+        delete button;
+    };
+    while (!bar.m_Buttons.IsEmpty()) destroy(static_cast<CMFCToolBarButton*>(bar.m_Buttons.RemoveHead()));
+    for (auto* button : owned) destroy(button);
 }
 }
 void ClearPopupMenuState(const CMFCPopupMenu* menu) {
@@ -219,15 +223,32 @@ void ClearMenuBarState(const CMFCMenuBar* menu) {
     if (state != g_menuBarStates.end()) g_menuBarStates.erase(state);
 }
 void ClearToolBarButtons(ToolBarState& state) {
-    for (auto* button : state.ownedButtons) delete button;
-    state.buttons.clear();
+    // Retail 0x14ec50 owns every live native entry, independent of how it arrived.
+    std::unordered_set<CMFCToolBarButton*> deleted;
+    auto destroy = [&](CMFCToolBarButton* button) {
+        if (!button || !deleted.insert(button).second) return;
+        state.ownedButtons.erase(button);
+        if (state.customizeButton.get() == button) state.customizeButton.release();
+        openmfc::detail::FrameCompatibleVirtualCall<0xc0>(button, &CMFCToolBarButton::OnCancelMode);
+        delete button;
+    };
+    while (!state.buttons.empty()) {
+        auto* button = state.buttons.front();
+        state.buttons.erase(state.buttons.begin());
+        destroy(button);
+    }
+    auto remaining = std::move(state.ownedButtons);
+    for (auto* button : remaining) destroy(button);
     state.ownedButtons.clear();
 }
 void ClearToolBarState(const CMFCToolBar* pToolBar) {
-    auto it = g_toolBarStates.find(pToolBar);
-    if (it == g_toolBarStates.end()) return;
-    ClearToolBarButtons(it->second);
-    g_toolBarStates.erase(it);
+    // A client may have populated only m_Buttons, without creating auxiliary state.
+    auto* bar = const_cast<CMFCToolBar*>(pToolBar);
+    bar->m_iButtonCapture = bar->m_iHighlighted = bar->m_iSelected = -1;
+    auto& state = g_toolBarStates[pToolBar];
+    ClearToolBarButtons(state);
+    bar->m_pCustomizeBtn = nullptr;
+    g_toolBarStates.erase(pToolBar);
 }
 MFCButtonState& EnsureMFCButtonState(const CMFCButton* pButton) {
     return g_mfcButtonStates[pButton];

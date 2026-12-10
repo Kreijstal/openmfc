@@ -1148,11 +1148,11 @@ extern "C" void MS_ABI impl__ReleaseEmptyPaneContainers_CDockingManager__QEAAXXZ
 }
 // Symbol: ?RemoveHiddenMDITabbedBar@CDockingManager@@QEAAXPEAVCDockablePane@@@Z
 extern "C" void MS_ABI impl__RemoveHiddenMDITabbedBar_CDockingManager__QEAAXPEAVCDockablePane___Z(CDockingManager* pThis, CDockablePane* pPane) {
+    // Retail 0x4ebf0: unlink only the first matching hidden-list node.
     if (!pThis || !pPane) return;
-    auto& state = EnsureDockingState(pThis);
-    auto& hidden = state.hiddenMDITabbedBars;
-    hidden.erase(std::remove(hidden.begin(), hidden.end(), pPane->m_hWnd), hidden.end());
-    RemoveDockingPane(pThis, pPane);
+    auto& list = pThis->m_lstHiddenMDITabbedBars;
+    auto pos = list.Find(pPane->m_hWnd);
+    if (pos != decltype(pos)(nullptr)) list.RemoveAt(pos);
 }
 // Symbol: ?RemoveMiniFrame@CDockingManager@@UEAAHPEAVCPaneFrameWnd@@@Z
 extern "C" int MS_ABI impl__RemoveMiniFrame_CDockingManager__UEAAHPEAVCPaneFrameWnd___Z(CDockingManager* pThis, void* pFrame) {

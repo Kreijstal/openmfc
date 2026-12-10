@@ -530,6 +530,12 @@ extern "C" int MS_ABI impl__Create_CDockablePane__UEAAHPEB_WPEAVCWnd__AEBUtagREC
     int bHasGripper, unsigned int nID, unsigned long dwStyle, unsigned long dwTabbedStyle,
     unsigned long, CCreateContext* pContext) {
     if (pThis == nullptr) return FALSE;
+    // Retail 0x401e9: WS_CAPTION requests a native gripper instead.
+    if ((dwStyle & WS_CAPTION) || bHasGripper) {
+        bHasGripper = TRUE;
+        pThis->m_bHasGripper = TRUE;
+        dwStyle &= ~WS_CAPTION;
+    }
     CRect useRect = NormalizeRect(&rect, 240, 140);
     {
         std::lock_guard<std::mutex> lock(g_paneCoreStateMutex_Cbarcore);
@@ -539,12 +545,13 @@ extern "C" int MS_ABI impl__Create_CDockablePane__UEAAHPEB_WPEAVCWnd__AEBUtagREC
         state.visible = (dwStyle & WS_VISIBLE) ? TRUE : FALSE;
         state.canFloat = TRUE;
         state.canAutoHide = TRUE;
-        state.hasGripper = bHasGripper ? TRUE : FALSE;
         state.tabbed = (dwTabbedStyle != 0) ? TRUE : FALSE;
         if (state.minSize.cx <= 0) state.minSize.cx = 120;
         if (state.minSize.cy <= 0) state.minSize.cy = 80;
     }
-    return TryCreatePaneWindow(static_cast<CWnd*>(pThis), L"STATIC", dwStyle, useRect, pParentWnd, nID, pContext);
+    BOOL created = TryCreatePaneWindow(static_cast<CWnd*>(pThis), L"STATIC", dwStyle, useRect, pParentWnd, nID, pContext);
+    if (created) openmfc::detail::FrameSlotCall<0x3f0>(pThis, bHasGripper);
+    return created;
 }
 // Symbol: ?Create@CDockablePane@@UEAAHPEB_WPEAVCWnd@@VCSize@@HIKKK@Z
 extern "C" int MS_ABI impl__Create_CDockablePane__UEAAHPEB_WPEAVCWnd__VCSize__HIKKK_Z(
@@ -688,7 +695,6 @@ CDockablePane::CDockablePane() {
     PaneCoreState& state = g_paneCoreState_Mfccore[this];
     state.canFloat = TRUE;
     state.canAutoHide = TRUE;
-    state.hasGripper = FALSE;
     openmfc::detail::InstallRetailVft(this, g_retailVft_CDockablePane);
 }
 CDockablePane::~CDockablePane() {
@@ -781,7 +787,7 @@ CMFCAutoHideBar* CDockablePane::BeginAutoHide(
     restore.previousDivider = m_hDefaultSlider;
     restore.dividerVisible = ::IsWindowVisible(restore.previousDivider);
     restore.alignment = m_dwStyle & CBRS_ALIGN_ANY;
-    restore.hasGripper = HasGripper();
+    restore.hasGripper = m_bHasGripper;
     restore.visible = (::GetWindowLongPtrW(m_hWnd, GWL_STYLE) & WS_VISIBLE) != 0;
     restore.registered = ContainsPtr(managerState.panes, static_cast<CBasePane*>(this));
     restore.hidden = managerState.hiddenPanes.count(this) != 0;
@@ -820,7 +826,6 @@ CMFCAutoHideBar* CDockablePane::BeginAutoHide(
         state.autoHideRestore = restore;
         state.parent = frame;
         state.tabbed = FALSE;
-        state.hasGripper = FALSE;
     }
     if (tab >= 0) tabs->ShowTab(tab, FALSE, FALSE, FALSE);
     m_pDockSite = reinterpret_cast<CDockSite*>(frame);
@@ -861,7 +866,6 @@ void CDockablePane::EndAutoHide(BOOL restoreWindow) {
         restore = std::exchange(state.autoHideRestore, std::nullopt);
         bar = m_pAutoHideBar;
         state.autoHideAlignment = 0;
-        state.hasGripper = restore->hasGripper;
     }
     m_bPinState = FALSE;
     if (m_nSlideTimer) ::KillTimer(m_hWnd, m_nSlideTimer);
@@ -1988,21 +1992,12 @@ extern "C" void MS_ABI impl__EnableButton_CDockablePane__IEAAXIH_Z(CDockablePane
 // (+0x40c); otherwise it stores zero. It then calls SetWindowPos with flags
 // 0x37 to recalculate the nonclient frame. The global-data initializer is a
 // real body at core/runtime/AFX_GLOBAL_DATA.cpp:675 and UpdateTextMetrics writes
-// +0x2a8; it is not an empty stub. CDockablePane::Create records hasGripper in
-// PaneCoreState, so that side-state value is used here instead of the local
-// member that Create does not populate. SetWindowPos dispatches statically.
-// Deviation: a NULL `this` is ignored; retail dereferences it.
+// +0x2a8. The native m_bHasGripper member remains authoritative.
 // Symbol: ?EnableGripper@CDockablePane@@UEAAXH@Z
 extern "C" void MS_ABI impl__EnableGripper_CDockablePane__UEAAXH_Z(CDockablePane* pThis, int bEnable) {
     if (pThis == nullptr) return;
 
-    BOOL hasGripper = DockablePaneField<BOOL>(pThis, kOffHasGripper);
-    {
-        std::lock_guard<std::mutex> lock(g_paneCoreStateMutex_Mfccore);
-        auto it = g_paneCoreState_Mfccore.find(pThis);
-        if (it != g_paneCoreState_Mfccore.end()) hasGripper = it->second.hasGripper;
-    }
-    if (bEnable && hasGripper) {
+    if (bEnable && pThis->m_bHasGripper) {
         EnsureDockingGlobalDataInitialized();
         DockablePaneField<int>(pThis, kOffCyGripper) = DockingGlobalDataInt(0x2a8) + 5;
     } else {

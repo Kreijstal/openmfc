@@ -12,7 +12,8 @@ extern "C" void impl__IsKindOf_CObject__QEBAHPEBUCRuntimeClass___Z();
 extern "C" void impl__GetThisClass_CDockablePane__SAPEAUCRuntimeClass__XZ();
 extern "C" void impl__AddDefaultButtonsToCustomizePane_CFrameImpl__IEAAXPEAVCMFCPopupMenu__I_Z();
 extern "C" void impl__GetMenuImageSize_CMFCToolBar__SA_AVCSize__XZ();
-extern "C" void impl__GetTopLevelFrame_CWnd__QEBAPEAVCFrameWnd__XZ();
+extern "C" void impl__AFXGetParentFrame__YAPEAVCFrameWnd__PEBVCWnd___Z();
+extern "C" SIZE openmfc_FrameVisualButtonExtraBorder();
 extern "C" void impl__GetAvailableExpandSize_CPane__UEBAHXZ();
 extern "C" int impl__m_bHighlightDisabledItems_CMFCMenuBar__1HA;
 extern "C" int impl__m_bHideInAutoHideMode_CDockablePane__2HA;
@@ -32,8 +33,8 @@ SIZE ButtonSize(void* p) {
     if (field<int>(p, 0x10b8)) result = field<SIZE>(p, field<int>(p, 0x10bc) ? 0x1168 : 0x1158);
     else result = field<SIZE>(field<int>(p, 0x10bc) ? impl__m_sizeCurButton_CMFCToolBar__1VCSize__A : impl__m_sizeButton_CMFCToolBar__1VCSize__A, 0);
     if (call<int>(p, 0x6c8)) {
-        void* manager = openmfc_FrameFamily_VisualManager(); SIZE extra;
-        call<SIZE*>(manager, 0x290, &extra); result.cx += extra.cx; result.cy += extra.cy;
+        SIZE extra = openmfc_FrameVisualButtonExtraBorder();
+        result.cx += extra.cx; result.cy += extra.cy;
     }
     return result;
 }
@@ -176,7 +177,7 @@ static int MS_ABI in_12eb0() { return impl__m_bHideInAutoHideMode_CDockablePane_
 // Retail RVA 0x23760.
 static int MS_ABI in_23760(void* p) { unsigned int id = field<unsigned int>(p, 0x24); if (id - 0xe110 <= 15 || id - 0xf000 <= 0x1ef || static_cast<int>(id) >= 0xff00 || id - 0xe210 <= 15) return FALSE; if (impl__afxUserToolsManager__3PEAVCUserToolsManager__EA && field<unsigned int>(impl__afxUserToolsManager__3PEAVCUserToolsManager__EA, 0x40) == id) return FALSE; auto* node = field<void*>(impl__m_lstProtectedCommands_CMFCToolBarButton__1V__CList_II__A, 8); for (; node; node = field<void*>(node, 0)) if (field<unsigned int>(node, 0x10) == id) return FALSE; return TRUE; }
 // Retail RVA 0x5cbd0.
-static void* MS_ABI in_5cbd0(void* p) { HWND owner = field<HWND>(p, 0xa0); if (!owner) owner = ::GetParent(field<HWND>(p, 0x40)); void* target = reinterpret_cast<void*(*)(HWND)>(&impl__FromHandle_CWnd__SAPEAV1_PEAUHWND_____Z)(owner); if (target && (!field<int>(p, 0x10f4) || call<int>(target, 0x2b0))) return target; return reinterpret_cast<void*(*)(void*)>(&impl__GetTopLevelFrame_CWnd__QEBAPEAVCFrameWnd__XZ)(p); }
+static void* MS_ABI in_5cbd0(void* p) { HWND owner = field<HWND>(p, 0xa0); if (!owner) owner = ::GetParent(field<HWND>(p, 0x40)); void* target = reinterpret_cast<void*(*)(HWND)>(&impl__FromHandle_CWnd__SAPEAV1_PEAUHWND_____Z)(owner); if (target && (!field<int>(p, 0x10f4) || call<int>(target, 0x2b0))) return target; return reinterpret_cast<void*(*)(void*)>(&impl__AFXGetParentFrame__YAPEAVCFrameWnd__PEBVCWnd___Z)(p); }
 // Retail RVA 0x8a940.
 static int MS_ABI in_8a940(void* p) { return field<int>(p, 0x218) ? 0xffff : reinterpret_cast<int(*)(void*)>(&impl__GetAvailableExpandSize_CPane__UEBAHXZ)(p); }
 // Retail RVA 0x23980.

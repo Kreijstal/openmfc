@@ -34,6 +34,7 @@ struct UserToolMembers : CUserTool {
     static CString& Command(void* p) { return static_cast<CUserTool*>(p)->*(&UserToolMembers::m_strCommand); }
 };
 }
+extern "C" int MS_ABI impl__AfxMessageBox__YAHIII_Z(UINT, UINT, UINT);
 // Symbol: ?CopyIconToClipboard@CUserTool@@QEAAHXZ
 extern "C" int MS_ABI impl__CopyIconToClipboard_CUserTool__QEAAHXZ(void* pThis) {
     // Retail 0x183000 renders into a compatible bitmap and publishes CF_BITMAP.
@@ -50,11 +51,12 @@ extern "C" int MS_ABI impl__CopyIconToClipboard_CUserTool__QEAAHXZ(void* pThis) 
     ::SelectObject(memory, previous);
     ::DeleteDC(memory); ::ReleaseDC(nullptr, screen);
     if (!::OpenClipboard(ToolOwner())) { ::DeleteObject(bitmap); return FALSE; }
-    BOOL result = FALSE;
-    if (::EmptyClipboard()) result = ::SetClipboardData(CF_BITMAP, bitmap) != nullptr;
+    if (!::EmptyClipboard()) { ::CloseClipboard(); ::DeleteObject(bitmap); return FALSE; }
+    // Retail 0x1832e1 detaches before publishing; even failure retains this lifetime.
+    if (!::SetClipboardData(CF_BITMAP, bitmap))
+        impl__AfxMessageBox__YAHIII_Z(0x3e8a, 0, static_cast<UINT>(-1));
     ::CloseClipboard();
-    if (!result) ::DeleteObject(bitmap);
-    return result;
+    return TRUE;
 }
 // Symbol: ?CreateObject@CUserTool@@SAPEAVCObject@@XZ
 extern "C" CObject* MS_ABI impl__CreateObject_CUserTool__SAPEAVCObject__XZ() {

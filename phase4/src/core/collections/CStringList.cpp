@@ -136,8 +136,8 @@ CStringList::POSITION CStringList::AddHead(const CString& value) { Native(this).
 CStringList::POSITION CStringList::AddHead(const wchar_t* value) { return AddHead(CString(value)); }
 CStringList::POSITION CStringList::AddTail(const CString& value) { Native(this).AddTail(value); return GetTailPosition(); }
 CStringList::POSITION CStringList::AddTail(const wchar_t* value) { return AddTail(CString(value)); }
-void CStringList::AddHead(CStringList* other) { if (other && other != this) Native(this).AddHead(&Native(other)); }
-void CStringList::AddTail(CStringList* other) { if (other && other != this) Native(this).AddTail(&Native(other)); }
+void CStringList::AddHead(CStringList* other) { if (other) Native(this).AddHead(&Native(other)); }
+void CStringList::AddTail(CStringList* other) { if (other) Native(this).AddTail(&Native(other)); }
 CString CStringList::RemoveHead() { CString value = Native(this).RemoveHead(); if (!m_nCount) Native(this).RemoveAll(); return value; }
 CString CStringList::RemoveTail() { CString value = Native(this).RemoveTail(); if (!m_nCount) Native(this).RemoveAll(); return value; }
 CStringList::POSITION CStringList::InsertBefore(POSITION pos, const CString& value) {
