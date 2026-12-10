@@ -10,20 +10,8 @@ using namespace openmfc::detail::cmfcbutton;
 // (14.51.36231, x64) by decoding the export table (ordinal -> RVA -> objdump
 // of the retail body).
 //
-// CMFCButton is a CWnd-derived owner-drawn button (0xB20 = 2848 bytes) whose
-// retail bodies address members by raw byte offsets.  The afxmfc.h declaration
-// carries only public methods plus opaque padding, so the class is accessed
-// through the file-local layout mirror below (offsets cross-checked against
-// global_mfc-feature-34_impl.cpp, which implements the rest of the class).
-//
-// The image setter family (SetImage / SetCheckedImage / SetImageInternal) is
-// routed to the three SetImageInternal overloads (retail RVAs 0x1d6f0, 0x1da00,
-// 0x1dd00).  The retail overloads drive six unmodeled 408-byte image objects
-// (m_Images at 0x158); the observable subset kept here is the primary handle
-// slot at 0x1f8 (read back by OnGetImage) plus the icon size at 0x148/0x14c
-// (read back by SizeToContent).  The internal CWnd dispatch tail calls
-// (0x18028ac80 / 0x18028bc00 / 0x18028b640) and the image-object /
-// visual-manager globals are not modeled and are marked "TODO(clean-room)".
+// CMFCButton and its six image members use the retail declarations in afxmfc.h.
+// The aliases below keep the existing handlers on that same storage.
 //
 // Conventions (see IMPLEMENTATION_GUIDE.md):
 //   * every export is `extern "C"` + `__attribute__((ms_abi))`;
@@ -69,55 +57,7 @@ extern "C" void MS_ABI impl__SetImageInternal_CMFCButton__IEAAXPEAUHICON____H0H0
 
 
 namespace openmfc { namespace detail { namespace cmfcbutton {
-struct S_Cmfcbutton {
-    void*         vfptr;            // 0x000: CObject vtable
-    unsigned long m_dwRef;          // 0x008: CCmdTarget refcount
-    char          _pad0c[0x40 - 0x0c];
-    HWND          m_hWnd;           // 0x040: CWnd::m_hWnd
-    char          _pad48[0xe8 - 0x48];
-    int           m_nStyle;         // 0x0e8: 0..3
-    int           m_nFlatStyle;     // 0x0ec
-    int           m_nImageOffset;   // 0x0f0
-    int           m_bImageIsTiled;  // 0x0f4: BOOL
-    int           m_bMenuFont;      // 0x0f8: BOOL
-    int           m_bDrawFocus;     // 0x0fc: BOOL
-    int           m_bDrawText;      // 0x100: BOOL
-    int           m_bNotifyCommand; // 0x104: BOOL
-    int           m_bMultiline;     // 0x108: BOOL
-    int           m_bTransparent;   // 0x10c: BOOL
-    int           m_bPushed;        // 0x110: BOOL
-    int           m_bHover;         // 0x114: BOOL
-    int           m_bPress;         // 0x118: BOOL
-    int           m_bClickStarted;  // 0x11c: BOOL
-    int           m_bCapture;       // 0x120: BOOL
-    int           m_bHighlighted;   // 0x124: BOOL
-    int           m_bChecked;       // 0x128: BOOL
-    int           m_bRadioStyle;    // 0x12c: BOOL
-    int           m_bCheckStyle;    // 0x130: BOOL
-    int           m_bAutoToggle;    // 0x134: BOOL
-    char          _pad138[0x13c - 0x138];
-    int           m_bDrawFocusA;    // 0x13c: BOOL pair
-    int           m_bDrawFocusB;    // 0x140: BOOL pair
-    int           m_nTimerID;       // 0x144: int (0xec0d used in SetTimer)
-    // Retail names this 8-byte region m_sizeImage (CSize), written by
-    // SetImageInternal / SetStdImage and read by SizeToContent.
-    int           m_sizeImageCX;    // 0x148
-    int           m_sizeImageCY;    // 0x14c
-    int           m_sizePushOffsetX;// 0x150 (m_sizePushOffset.cx)
-    int           m_sizePushOffsetY;// 0x154 (m_sizePushOffset.cy)
-    char          m_Images[6][0x198]; // 0x158: six 408-byte image objects
-    int           m_nImageIndex;    // 0xae8: int (default -1)
-    int           m_nCheckedImageIndex; // 0xaec: int (default -1)
-    int           m_nState;         // 0xaf0: int
-    char          _padaf4[0xaf8 - 0xaf4];
-    void*         pHelperWnd;       // 0xaf8: tooltip helper CWnd*
-    void*         pMenuFont;        // 0xb00: CString slot reused as HFONT ptr
-    HICON         m_hCursor;        // 0xb08: custom cursor (OnSetCursor)
-    int           m_nBorderColor;   // 0xb10: int (default -1)
-    int           m_nTextColor;     // 0xb14: int (default -1)
-    int           m_nFocusColor;    // 0xb18: int (default -1)
-    char          _padb1c[0xb20 - 0xb1c];
-};
+using S_Cmfcbutton = CMFCButton;
 } } }
 
 

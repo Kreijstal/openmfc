@@ -4,28 +4,25 @@
 #define OPENMFC_APPCORE_IMPL
 
 #include "detail/CollectionsStringsSupport.h"
+#include "detail/RetailControlVftables.h"
 
 // Symbol: ??0CTagManager@@QEAA@PEB_W@Z
-extern "C" void MS_ABI impl___0CTagManager__QEAA_PEB_W_Z(void* self, const wchar_t* buffer) {
-    std::lock_guard<std::mutex> lock(g_tagManagerMutex);
-    g_tagManagerStates[self].buffer = buffer ? buffer : L"";
+extern "C" void* MS_ABI impl___0CTagManager__QEAA_PEB_W_Z(void* self, const wchar_t* buffer) {
+    return new (self) CTagManager(buffer);
 }
 // Symbol: ??1CTagManager@@UEAA@XZ
 extern "C" void MS_ABI impl___1CTagManager__UEAA_XZ(void* self) {
-    std::lock_guard<std::mutex> lock(g_tagManagerMutex);
-    g_tagManagerStates.erase(self);
+    static_cast<CTagManager*>(self)->CTagManager::~CTagManager();
 }
 // Symbol: ?SetBuffer@CTagManager@@QEAAXPEB_W@Z
 extern "C" void MS_ABI impl__SetBuffer_CTagManager__QEAAXPEB_W_Z(void* self, const wchar_t* buffer) {
-    std::lock_guard<std::mutex> lock(g_tagManagerMutex);
-    g_tagManagerStates[self].buffer = buffer ? buffer : L"";
+    static_cast<CTagManager*>(self)->m_strBuffer = buffer ? buffer : L"";
 }
 // Symbol: ?LoadFromFile@CTagManager@@QEAAHPEB_W@Z
 extern "C" int MS_ABI impl__LoadFromFile_CTagManager__QEAAHPEB_W_Z(void* self, const wchar_t* path) {
     std::wstring buffer;
     if (!ReadFileToWideString(path, &buffer)) return FALSE;
-    std::lock_guard<std::mutex> lock(g_tagManagerMutex);
-    g_tagManagerStates[self].buffer = buffer;
+    static_cast<CTagManager*>(self)->m_strBuffer = buffer.c_str();
     return TRUE;
 }
 // Symbol: ?LoadFromResource@CTagManager@@QEAAHIPEB_W@Z
@@ -34,8 +31,7 @@ extern "C" int MS_ABI impl__LoadFromResource_CTagManager__QEAAHIPEB_W_Z(void* se
     HRSRC resource = FindResourceW(module, MAKEINTRESOURCEW(resourceId), type);
     std::wstring buffer;
     if (!ResourceToWideString(resource, &buffer)) return FALSE;
-    std::lock_guard<std::mutex> lock(g_tagManagerMutex);
-    g_tagManagerStates[self].buffer = buffer;
+    static_cast<CTagManager*>(self)->m_strBuffer = buffer.c_str();
     return TRUE;
 }
 // Symbol: ?LoadFromResource@CTagManager@@QEAAHPEB_W0@Z
@@ -44,8 +40,7 @@ extern "C" int MS_ABI impl__LoadFromResource_CTagManager__QEAAHPEB_W0_Z(void* se
     HRSRC resource = FindResourceW(module, resourceName, type);
     std::wstring buffer;
     if (!ResourceToWideString(resource, &buffer)) return FALSE;
-    std::lock_guard<std::mutex> lock(g_tagManagerMutex);
-    g_tagManagerStates[self].buffer = buffer;
+    static_cast<CTagManager*>(self)->m_strBuffer = buffer.c_str();
     return TRUE;
 }
 // Symbol: ?ParseColor@CTagManager@@SAHAEBV?$CStringT@_WV?$StrTraitMFC_DLL@_WV?$ChTraitsCRT@_W@ATL@@@@@ATL@@AEAK@Z
@@ -113,17 +108,48 @@ extern "C" int MS_ABI impl__ParseString_CTagManager__SAHAEBV__CStringT__WV__StrT
 // Symbol: ?ExcludeTag@CTagManager@@QEAAHPEB_WAEAV?$CStringT@_WV?$StrTraitMFC_DLL@_WV?$ChTraitsCRT@_W@ATL@@@@@ATL@@H@Z
 extern "C" int MS_ABI impl__ExcludeTag_CTagManager__QEAAHPEB_WAEAV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL__H_Z(
     void* self, const wchar_t* tag, CString* value, int trim) {
-    if (!value) return FALSE;
-    std::wstring extracted;
-    std::wstring buffer;
-    {
-        std::lock_guard<std::mutex> lock(g_tagManagerMutex);
-        auto it = g_tagManagerStates.find(self);
-        if (it == g_tagManagerStates.end()) return FALSE;
-        buffer = it->second.buffer;
+    if (!value || !tag) return FALSE;
+    // Retail RVA 0x13df50: match nested equal tags, trim the extracted text,
+    // and remove the entire matched element from the object's CString.
+    std::wstring buffer = static_cast<CTagManager*>(self)->m_strBuffer.GetString();
+    std::wstring open = L"<" + std::wstring(tag) + L">";
+    std::wstring close = L"</" + std::wstring(tag) + L">";
+    size_t start = buffer.find(open);
+    if (start == std::wstring::npos) return FALSE;
+    size_t content = start + open.size(), cursor = content, finish = std::wstring::npos;
+    int depth = 1;
+    while (depth) {
+        size_t next = buffer.find(L'<', cursor);
+        if (next == std::wstring::npos) return FALSE;
+        if (buffer.compare(next, open.size(), open) == 0) { ++depth; cursor = next + open.size(); }
+        else if (buffer.compare(next, close.size(), close) == 0) {
+            --depth;
+            if (!depth) { finish = next; break; }
+            cursor = next + close.size();
+        } else cursor = next + 1;
     }
-    if (!ExtractNamedValue(buffer, tag, &extracted, trim != FALSE)) return FALSE;
-    *value = CString(extracted.c_str());
+    std::wstring extracted = buffer.substr(content, finish - content);
+    size_t first = 0, last = extracted.size();
+    while (first < last && std::iswspace(extracted[first])) ++first;
+    while (last > first && std::iswspace(extracted[last - 1])) --last;
+    extracted = extracted.substr(first, last - first);
+    buffer.erase(start, finish + close.size() - start);
+    static_cast<CTagManager*>(self)->m_strBuffer = buffer.c_str();
+    if (trim) { // Retail's argument is bIsCharsList, not a trim switch.
+        if (extracted.size() > 1 && extracted.front() == L'"') extracted = extracted.substr(1, extracted.size() - 2);
+        const std::pair<const wchar_t*, const wchar_t*> escapes[] = {
+            {L"\\t", L"\t"}, {L"\\n", L"\n"}, {L"\\r", L"\r"}, {L"\\b", L"\b"},
+            {L"LT", L"<"}, {L"GT", L">"}, {L"AMP", L"&"}
+        };
+        for (auto escape : escapes) {
+            size_t pos = 0, from = wcslen(escape.first), to = wcslen(escape.second);
+            while ((pos = extracted.find(escape.first, pos)) != std::wstring::npos) {
+                extracted.replace(pos, from, escape.second);
+                pos += to;
+            }
+        }
+    }
+    *value = extracted.c_str();
     return TRUE;
 }
 // Symbol: ?ReadBool@CTagManager@@QEAAHAEBV?$CStringT@_WV?$StrTraitMFC_DLL@_WV?$ChTraitsCRT@_W@ATL@@@@@ATL@@AEAH@Z
@@ -276,3 +302,6 @@ extern "C" int MS_ABI impl__ReadToolTipInfo_CTagManager__QEAAHAEBV__CStringT__WV
     value = text.c_str();
     return impl__ParseToolTipInfo_CTagManager__SAHAEBV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL__AEAVCMFCToolTipInfo___Z(&value, info);
 }
+
+CTagManager::CTagManager(const wchar_t* buffer) : m_strBuffer(buffer ? buffer : L"") { InstallControlVft(this, g_retailVft_CTagManager); }
+CTagManager::~CTagManager() { InstallControlVft(this, g_retailVft_CTagManager); }

@@ -125,7 +125,7 @@ extern "C" unsigned char impl__afxGlobalData__3UAFX_GLOBAL_DATA__A[720];   // 0x
 // featurepack/controls/CMFCControlContainer.cpp, featurepack/controls/CTagManager.cpp
 extern "C" int   MS_ABI impl__UTF8ToString_CMFCControlContainer__SAHPEBDAEAV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL__H_Z(
     const char* pszUTF8, CString* pStrResult, int cbUTF8);
-extern "C" void  MS_ABI impl___0CTagManager__QEAA_PEB_W_Z(void* self, const wchar_t* buffer);
+extern "C" void* MS_ABI impl___0CTagManager__QEAA_PEB_W_Z(void* self, const wchar_t* buffer);
 extern "C" void  MS_ABI impl___1CTagManager__UEAA_XZ(void* self);
 extern "C" int   MS_ABI impl__ExcludeTag_CTagManager__QEAAHPEB_WAEAV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL__H_Z(
     void* self, const wchar_t* tag, CString* value, int trim);

@@ -5,7 +5,29 @@
 
 #include "detail/CtrlcoreSupport.h"
 #include "detail/MfccoreSupport.h"
+#include "detail/RetailControlDispatch.h"
 
+
+#include "detail/RetailControlVftables.h"
+// Retail CMFCPropertyGridProperty::Init, RVA 0xc0e80.
+static void InitializeGridPropertyMembers(CMFCPropertyGridProperty* p) {
+    InstallControlVft(p, g_retailVft_CMFCPropertyGridProperty);
+    p->m_bEnabled = TRUE;
+    p->m_bExpanded = !p->m_bIsValueList;
+    p->m_pWndList = nullptr;
+    p->m_pParent = nullptr;
+    p->m_pWndInPlace = nullptr;
+    p->m_pWndCombo = nullptr;
+    p->m_pWndSpin = nullptr;
+    p->m_bButtonIsFocused = p->m_bInPlaceEdit = p->m_bButtonIsDown = FALSE;
+    p->m_bAllowEdit = TRUE;
+    p->m_bNameIsTruncated = p->m_bValueIsTruncated = FALSE;
+    p->m_Rect.SetRectEmpty();
+    p->m_rectButton.SetRectEmpty();
+    p->m_nMinValue = p->m_nMaxValue = 0;
+    p->m_bIsModified = FALSE;
+    p->m_bIsVisible = TRUE;
+}
 
 // Implementations this unit calls that are defined with their own class.
 extern "C" int MS_ABI impl__OnRotateListValue_CMFCPropertyGridProperty__MEAAHH_Z(CMFCPropertyGridProperty* pThis, int p0);
@@ -140,36 +162,36 @@ extern "C" void MS_ABI impl__Show_CMFCPropertyGridProperty__QEAAXHH_Z(
     pThis->Show(bShow ? TRUE : FALSE, bAdjustLayout ? TRUE : FALSE);
 }
 // Symbol: ?FormatProperty@CMFCPropertyGridProperty@@UEAA?AV?$CStringT@_WV?$StrTraitMFC_DLL@_WV?$ChTraitsCRT@_W@ATL@@@@@ATL@@XZ
-extern "C" void MS_ABI impl__FormatProperty_CMFCPropertyGridProperty__UEAA_AV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL__XZ(
-    CString* pRet, CMFCPropertyGridProperty* pThis) {
-    new(pRet) CString(pThis ? pThis->CMFCPropertyGridProperty::FormatProperty() : CString());
+extern "C" CString* MS_ABI impl__FormatProperty_CMFCPropertyGridProperty__UEAA_AV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL__XZ(
+    CMFCPropertyGridProperty* pThis, CString* pRet) {
+    return new(pRet) CString(pThis ? pThis->CMFCPropertyGridProperty::FormatProperty() : CString());
 }
 // Symbol: ?GetNameTooltip@CMFCPropertyGridProperty@@UEAA?AV?$CStringT@_WV?$StrTraitMFC_DLL@_WV?$ChTraitsCRT@_W@ATL@@@@@ATL@@XZ
-extern "C" void MS_ABI impl__GetNameTooltip_CMFCPropertyGridProperty__UEAA_AV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL__XZ(
-    CString* pRet, CMFCPropertyGridProperty* pThis) {
-    new(pRet) CString(pThis ? pThis->CMFCPropertyGridProperty::GetNameTooltip() : CString());
+extern "C" CString* MS_ABI impl__GetNameTooltip_CMFCPropertyGridProperty__UEAA_AV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL__XZ(
+    CMFCPropertyGridProperty* pThis, CString* pRet) {
+    return new(pRet) CString(pThis ? pThis->CMFCPropertyGridProperty::GetNameTooltip() : CString());
 }
 // Symbol: ?GetValueTooltip@CMFCPropertyGridProperty@@UEAA?AV?$CStringT@_WV?$StrTraitMFC_DLL@_WV?$ChTraitsCRT@_W@ATL@@@@@ATL@@XZ
-extern "C" void MS_ABI impl__GetValueTooltip_CMFCPropertyGridProperty__UEAA_AV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL__XZ(
-    CString* pRet, CMFCPropertyGridProperty* pThis) {
-    new(pRet) CString(pThis ? pThis->CMFCPropertyGridProperty::GetValueTooltip() : CString());
+extern "C" CString* MS_ABI impl__GetValueTooltip_CMFCPropertyGridProperty__UEAA_AV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL__XZ(
+    CMFCPropertyGridProperty* pThis, CString* pRet) {
+    return new(pRet) CString(pThis ? pThis->CMFCPropertyGridProperty::GetValueTooltip() : CString());
 }
 // Symbol: ?HasButton@CMFCPropertyGridProperty@@MEBAHXZ
 extern "C" int MS_ABI impl__HasButton_CMFCPropertyGridProperty__MEBAHXZ(CMFCPropertyGridProperty* pThis) {
-    const PropertyGridPropertyState* state = FindPropertyGridPropertyState(pThis);
-    return (state && !state->options.empty()) ? TRUE : FALSE;
+    const CMFCPropertyGridProperty* state = FindPropertyGridPropertyState(pThis);
+    return (state && !state->m_lstOptions.empty()) ? TRUE : FALSE;
 }
 // Symbol: ?IsSelected@CMFCPropertyGridProperty@@UEBAHXZ
 extern "C" int MS_ABI impl__IsSelected_CMFCPropertyGridProperty__UEBAHXZ(CMFCPropertyGridProperty* pThis) {
-    const PropertyGridPropertyState* propState = FindPropertyGridPropertyState(pThis);
-    const PropertyGridCtrlState* ctrlState = propState && propState->owner ? FindPropertyGridCtrlState(propState->owner) : nullptr;
-    return (ctrlState && ctrlState->current == pThis) ? TRUE : FALSE;
+    const CMFCPropertyGridProperty* propState = FindPropertyGridPropertyState(pThis);
+    const CMFCPropertyGridCtrl* ctrlState = propState && propState->m_pWndList ? FindPropertyGridCtrlState(propState->m_pWndList) : nullptr;
+    return (ctrlState && ctrlState->m_pSel == pThis) ? TRUE : FALSE;
 }
 // Symbol: ?OnActivateByTab@CMFCPropertyGridProperty@@MEAAHXZ
 extern "C" int MS_ABI impl__OnActivateByTab_CMFCPropertyGridProperty__MEAAHXZ(CMFCPropertyGridProperty* pThis) {
-    PropertyGridPropertyState* propState = FindMutablePropertyGridPropertyState(pThis);
-    if (!pThis || !propState || !propState->owner || !pThis->IsEnabled() || !pThis->IsVisible()) return FALSE;
-    propState->owner->SetCurSel(pThis, TRUE);
+    CMFCPropertyGridProperty* propState = FindMutablePropertyGridPropertyState(pThis);
+    if (!pThis || !propState || !propState->m_pWndList || !pThis->IsEnabled() || !pThis->IsVisible()) return FALSE;
+    propState->m_pWndList->SetCurSel(pThis, TRUE);
     return TRUE;
 }
 // Symbol: ?OnClickButton@CMFCPropertyGridProperty@@UEAAXVCPoint@@@Z
@@ -181,8 +203,8 @@ extern "C" void MS_ABI impl__OnClickButton_CMFCPropertyGridProperty__UEAAXVCPoin
 extern "C" int MS_ABI impl__OnClickValue_CMFCPropertyGridProperty__UEAAHIVCPoint___Z(
     CMFCPropertyGridProperty* pThis, unsigned int, CPoint) {
     if (!pThis || !pThis->IsEnabled()) return FALSE;
-    PropertyGridPropertyState* propState = FindMutablePropertyGridPropertyState(pThis);
-    if (propState && propState->owner) propState->owner->SetCurSel(pThis, TRUE);
+    CMFCPropertyGridProperty* propState = FindMutablePropertyGridPropertyState(pThis);
+    if (propState && propState->m_pWndList) propState->m_pWndList->SetCurSel(pThis, TRUE);
     return TRUE;
 }
 // Symbol: ?OnDblClk@CMFCPropertyGridProperty@@UEAAHVCPoint@@@Z
@@ -193,14 +215,14 @@ extern "C" int MS_ABI impl__OnDblClk_CMFCPropertyGridProperty__UEAAHVCPoint___Z(
         pThis->Expand(!pThis->IsExpanded());
         return TRUE;
     }
-    return impl__OnRotateListValue_CMFCPropertyGridProperty__MEAAHH_Z(pThis, TRUE);
+    return RetailControlCall<int>(pThis, 45 , TRUE);
 }
 // Symbol: ?OnEdit@CMFCPropertyGridProperty@@UEAAHPEAUtagPOINT@@@Z
 extern "C" int MS_ABI impl__OnEdit_CMFCPropertyGridProperty__UEAAHPEAUtagPOINT___Z(
     CMFCPropertyGridProperty* pThis, POINT*) {
     if (!pThis || !pThis->IsEnabled()) return FALSE;
-    PropertyGridPropertyState* propState = FindMutablePropertyGridPropertyState(pThis);
-    if (propState && propState->owner) propState->owner->SetCurSel(pThis, TRUE);
+    CMFCPropertyGridProperty* propState = FindMutablePropertyGridPropertyState(pThis);
+    if (propState && propState->m_pWndList) propState->m_pWndList->SetCurSel(pThis, TRUE);
     return TRUE;
 }
 // Symbol: ?PushChar@CMFCPropertyGridProperty@@UEAAHI@Z
@@ -208,7 +230,7 @@ extern "C" int MS_ABI impl__PushChar_CMFCPropertyGridProperty__UEAAHI_Z(
     CMFCPropertyGridProperty* pThis, unsigned int nChar) {
     if (!pThis || !pThis->IsEnabled()) return FALSE;
     if (nChar == VK_SPACE || nChar == VK_RETURN) {
-        return impl__OnRotateListValue_CMFCPropertyGridProperty__MEAAHH_Z(pThis, TRUE);
+        return RetailControlCall<int>(pThis, 45 , TRUE);
     }
     return FALSE;
 }
@@ -216,11 +238,11 @@ extern "C" int MS_ABI impl__PushChar_CMFCPropertyGridProperty__UEAAHI_Z(
 extern "C" void MS_ABI impl__EnableSpinControl_CMFCPropertyGridProperty__QEAAXHHH_Z(
     CMFCPropertyGridProperty* pThis, int bEnable, int nMin, int nMax) {
     if (!pThis) return;
-    PropertyGridPropertyState& state = EnsurePropertyGridPropertyState(pThis);
-    state.spinEnabled = bEnable ? TRUE : FALSE;
-    state.spinMin = nMin;
-    state.spinMax = nMax;
-    TouchPropertyGridCtrl(state.owner, FALSE);
+    CMFCPropertyGridProperty& state = EnsurePropertyGridPropertyState(pThis);
+    state.m_dwFlags = bEnable ? (state.m_dwFlags | 4) : (state.m_dwFlags & ~4u);
+    state.m_nMinValue = nMin;
+    state.m_nMaxValue = nMax;
+    TouchPropertyGridCtrl(state.m_pWndList, FALSE);
 }
 // Symbol: ?AdjustInPlaceEditRect@CMFCPropertyGridProperty@@UEAAXAEAVCRect@@0@Z
 extern "C" void MS_ABI impl__AdjustInPlaceEditRect_CMFCPropertyGridProperty__UEAAXAEAVCRect__0_Z(
@@ -233,8 +255,8 @@ extern "C" void MS_ABI impl__AdjustInPlaceEditRect_CMFCPropertyGridProperty__UEA
 }
 // Symbol: ?AdjustButtonRect@CMFCPropertyGridProperty@@UEAAXXZ
 extern "C" void MS_ABI impl__AdjustButtonRect_CMFCPropertyGridProperty__UEAAXXZ(CMFCPropertyGridProperty* pThis) {
-    PropertyGridPropertyState* state = FindMutablePropertyGridPropertyState(pThis);
-    TouchPropertyGridCtrl(state ? state->owner : nullptr, FALSE);
+    CMFCPropertyGridProperty* state = FindMutablePropertyGridPropertyState(pThis);
+    TouchPropertyGridCtrl(state ? state->m_pWndList : nullptr, FALSE);
 }
 // Symbol: ?OnDrawName@CMFCPropertyGridProperty@@UEAAXPEAVCDC@@VCRect@@@Z
 extern "C" void MS_ABI impl__OnDrawName_CMFCPropertyGridProperty__UEAAXPEAVCDC__VCRect___Z(
@@ -247,7 +269,7 @@ extern "C" void MS_ABI impl__OnDrawName_CMFCPropertyGridProperty__UEAAXPEAVCDC__
 extern "C" void MS_ABI impl__OnDrawValue_CMFCPropertyGridProperty__UEAAXPEAVCDC__VCRect___Z(
     CMFCPropertyGridProperty* pThis, CDC* pDC, CRect rect) {
     if (!pThis || !pDC || !pDC->GetSafeHdc()) return;
-    CString value = pThis->FormatProperty();
+    CString value = RetailControlString(pThis, 11);
     RECT nativeRect = NativeRect(rect);
     ::DrawTextW(pDC->GetSafeHdc(), value, -1, &nativeRect, DT_LEFT | DT_VCENTER | DT_SINGLELINE | DT_END_ELLIPSIS | DT_NOPREFIX);
 }
@@ -255,7 +277,7 @@ extern "C" void MS_ABI impl__OnDrawValue_CMFCPropertyGridProperty__UEAAXPEAVCDC_
 extern "C" void MS_ABI impl__OnDrawDescription_CMFCPropertyGridProperty__UEAAXPEAVCDC__VCRect___Z(
     CMFCPropertyGridProperty* pThis, CDC* pDC, CRect rect) {
     if (!pThis || !pDC || !pDC->GetSafeHdc()) return;
-    CString text = pThis->GetNameTooltip();
+    CString text = RetailControlString(pThis, 24);
     RECT nativeRect = NativeRect(rect);
     ::DrawTextW(pDC->GetSafeHdc(), text, -1, &nativeRect, DT_LEFT | DT_TOP | DT_WORDBREAK | DT_NOPREFIX);
 }
@@ -305,13 +327,13 @@ extern "C" void MS_ABI impl__AddTerminalProp_CMFCPropertyGridProperty__IEAAXAEAV
     CMFCPropertyGridProperty* pThis, CList<CMFCPropertyGridProperty*, CMFCPropertyGridProperty*>* pList) {
     if (!pThis || !pList) return;
 
-    const PropertyGridPropertyState* state = FindPropertyGridPropertyState(pThis);
-    if (!state || state->subItems.empty()) {
+    const CMFCPropertyGridProperty* state = FindPropertyGridPropertyState(pThis);
+    if (!state || state->m_lstSubItems.empty()) {
         pList->AddTail(pThis);
         return;
     }
 
-    for (CMFCPropertyGridProperty* child : state->subItems) {
+    for (CMFCPropertyGridProperty* child : state->m_lstSubItems) {
         impl__AddTerminalProp_CMFCPropertyGridProperty__IEAAXAEAV__CList_PEAVCMFCPropertyGridProperty__PEAV1____Z(child, pList);
     }
 }
@@ -335,26 +357,35 @@ CMFCPropertyGridProperty::CMFCPropertyGridProperty(const CString& strName, const
                                                      const wchar_t* lpszEditMask,
                                                      const wchar_t* lpszEditTemplate,
                                                      const wchar_t* lpszValidChars)
-    : m_varValue(varValue), m_dwData(dwData),
+    : m_varValue(varValue), m_varValueOrig(varValue), m_dwData(dwData),
       m_bModified(FALSE), m_bEnabled(TRUE), m_bVisible(TRUE), m_bExpanded(FALSE) {
     m_strName = strName;
     if (lpszDescr) m_strDescr = lpszDescr;
-    (void)lpszEditMask; (void)lpszEditTemplate; (void)lpszValidChars;
-    memset(_propgridproperty_padding, 0, sizeof(_propgridproperty_padding));
+    m_strEditMask = lpszEditMask ? lpszEditMask : L"";
+    m_strEditTempl = lpszEditTemplate ? lpszEditTemplate : L"";
+    m_strValidChars = lpszValidChars ? lpszValidChars : L"";
+    m_bGroup = m_bIsValueList = FALSE;
+    InitializeGridPropertyMembers(this);
     auto& state = EnsurePropertyGridPropertyState(this);
-    state.originalValue.Assign(m_varValue);
-    state.hasOriginalValue = TRUE;
+    AssignPropertyGridVariant(state.m_varValueOrig, m_varValue);
+    m_dwFlags = m_varValue.vt == VT_BOOL ? 1 : 0;
+    if (!m_bGroup && m_varValue.vt == VT_BOOL) m_bAllowEdit = FALSE;
+
 }
 CMFCPropertyGridProperty::CMFCPropertyGridProperty(const CString& strName, DWORD_PTR dwData, int nRowHeight)
     : m_strName(strName), m_dwData(dwData),
       m_bModified(FALSE), m_bEnabled(TRUE), m_bVisible(TRUE), m_bExpanded(FALSE) {
-    (void)nRowHeight;
-    memset(_propgridproperty_padding, 0, sizeof(_propgridproperty_padding));
+    m_bGroup = TRUE;
+    m_bIsValueList = nRowHeight;
+    InitializeGridPropertyMembers(this);
     auto& state = EnsurePropertyGridPropertyState(this);
-    state.originalValue.Assign(m_varValue);
-    state.hasOriginalValue = TRUE;
+    AssignPropertyGridVariant(state.m_varValueOrig, m_varValue);
+    m_dwFlags = m_varValue.vt == VT_BOOL ? 1 : 0;
+    if (!m_bGroup && m_varValue.vt == VT_BOOL) m_bAllowEdit = FALSE;
+
 }
 CMFCPropertyGridProperty::~CMFCPropertyGridProperty() {
+    InstallControlVft(this, g_retailVft_CMFCPropertyGridProperty);
     DeletePropertyGridChildren(this);
     RemovePropertyGridPropertyReferences(this);
 }
@@ -362,35 +393,35 @@ const CString& CMFCPropertyGridProperty::GetName() const { return m_strName; }
 const COleVariant& CMFCPropertyGridProperty::GetValue() const { return m_varValue; }
 void CMFCPropertyGridProperty::SetValue(const COleVariant& varValue) {
     AssignPropertyGridVariant(m_varValue, varValue);
-    m_bModified = IsValueChanged();
-    PropertyGridPropertyState* state = FindMutablePropertyGridPropertyState(this);
-    if (state && state->owner) {
-        TouchPropertyGridCtrl(state->owner, FALSE);
+    m_bModified = RetailControlCall<int>(this, 43);
+    CMFCPropertyGridProperty* state = FindMutablePropertyGridPropertyState(this);
+    if (state && state->m_pWndList) {
+        TouchPropertyGridCtrl(state->m_pWndList, FALSE);
     }
 }
 BOOL CMFCPropertyGridProperty::IsModified() const { return m_bModified; }
 void CMFCPropertyGridProperty::SetModified(BOOL bModified) {
     m_bModified = bModified;
-    PropertyGridPropertyState* state = FindMutablePropertyGridPropertyState(this);
-    if (state && state->owner) {
-        TouchPropertyGridCtrl(state->owner, FALSE);
+    CMFCPropertyGridProperty* state = FindMutablePropertyGridPropertyState(this);
+    if (state && state->m_pWndList) {
+        TouchPropertyGridCtrl(state->m_pWndList, FALSE);
     }
 }
 BOOL CMFCPropertyGridProperty::IsEnabled() const { return m_bEnabled; }
 void CMFCPropertyGridProperty::SetEnabled(BOOL bEnable) {
     m_bEnabled = bEnable;
-    PropertyGridPropertyState* state = FindMutablePropertyGridPropertyState(this);
-    if (state && state->owner) {
-        TouchPropertyGridCtrl(state->owner, FALSE);
+    CMFCPropertyGridProperty* state = FindMutablePropertyGridPropertyState(this);
+    if (state && state->m_pWndList) {
+        TouchPropertyGridCtrl(state->m_pWndList, FALSE);
     }
 }
 BOOL CMFCPropertyGridProperty::IsVisible() const { return m_bVisible; }
 void CMFCPropertyGridProperty::Show(BOOL bShow) { m_bVisible = bShow; }
 void CMFCPropertyGridProperty::Show(BOOL bShow, BOOL bAdjustLayout) {
     Show(bShow);
-    PropertyGridPropertyState* state = FindMutablePropertyGridPropertyState(this);
-    if (state && state->owner) {
-        TouchPropertyGridCtrl(state->owner, bAdjustLayout);
+    CMFCPropertyGridProperty* state = FindMutablePropertyGridPropertyState(this);
+    if (state && state->m_pWndList) {
+        TouchPropertyGridCtrl(state->m_pWndList, bAdjustLayout);
     }
 }
 int CMFCPropertyGridProperty::AddSubItem(CMFCPropertyGridProperty* pProp) {
@@ -398,49 +429,49 @@ int CMFCPropertyGridProperty::AddSubItem(CMFCPropertyGridProperty* pProp) {
     if (IsPropertyGridAncestorOf(pProp, this)) return -1;
 
     auto& parentState = EnsurePropertyGridPropertyState(this);
-    auto& subItems = parentState.subItems;
+    auto& subItems = parentState.m_lstSubItems;
     auto it = std::find(subItems.begin(), subItems.end(), pProp);
     if (it != subItems.end()) return static_cast<int>(it - subItems.begin());
 
     DetachPropertyFromParent(pProp);
     DetachPropertyFromGrid(pProp);
-    EnsurePropertyGridPropertyState(pProp).parent = this;
-    SetPropertyGridOwnerRecursive(pProp, parentState.owner);
+    EnsurePropertyGridPropertyState(pProp).m_pParent = this;
+    SetPropertyGridOwnerRecursive(pProp, parentState.m_pWndList);
 
     subItems.push_back(pProp);
-    TouchPropertyGridCtrl(parentState.owner, TRUE);
+    TouchPropertyGridCtrl(parentState.m_pWndList, TRUE);
     return static_cast<int>(subItems.size() - 1);
 }
 int CMFCPropertyGridProperty::GetSubItemsCount() const {
-    const PropertyGridPropertyState* state = FindPropertyGridPropertyState(this);
-    return state ? static_cast<int>(state->subItems.size()) : 0;
+    const CMFCPropertyGridProperty* state = FindPropertyGridPropertyState(this);
+    return state ? static_cast<int>(state->m_lstSubItems.size()) : 0;
 }
 CMFCPropertyGridProperty* CMFCPropertyGridProperty::GetSubItem(int nIndex) const {
-    const PropertyGridPropertyState* state = FindPropertyGridPropertyState(this);
-    if (!state || nIndex < 0 || nIndex >= static_cast<int>(state->subItems.size())) return nullptr;
-    return state->subItems[static_cast<size_t>(nIndex)];
+    const CMFCPropertyGridProperty* state = FindPropertyGridPropertyState(this);
+    if (!state || nIndex < 0 || nIndex >= static_cast<int>(state->m_lstSubItems.size())) return nullptr;
+    return state->m_lstSubItems[static_cast<size_t>(nIndex)];
 }
 void CMFCPropertyGridProperty::RemoveAllSubItems() {
     auto& state = EnsurePropertyGridPropertyState(this);
-    CMFCPropertyGridCtrl* owner = state.owner;
+    CMFCPropertyGridCtrl* owner = state.m_pWndList;
     if (owner) {
-        PropertyGridCtrlState* ctrlState = FindMutablePropertyGridCtrlState(owner);
+        CMFCPropertyGridCtrl* ctrlState = FindMutablePropertyGridCtrlState(owner);
         if (ctrlState) {
-            for (CMFCPropertyGridProperty* child : state.subItems) {
-                if (ctrlState->current == child || IsPropertyGridAncestorOf(child, ctrlState->current)) {
-                    ctrlState->current = nullptr;
+            for (CMFCPropertyGridProperty* child : state.m_lstSubItems) {
+                if (ctrlState->m_pSel == child || IsPropertyGridAncestorOf(child, ctrlState->m_pSel)) {
+                    ctrlState->m_pSel = nullptr;
                     break;
                 }
             }
         }
     }
 
-    std::vector<CMFCPropertyGridProperty*> children = state.subItems;
-    state.subItems.clear();
+    std::vector<CMFCPropertyGridProperty*> children = state.m_lstSubItems;
+    state.m_lstSubItems.clear();
     for (CMFCPropertyGridProperty* child : children) {
-        PropertyGridPropertyState* childState = FindMutablePropertyGridPropertyState(child);
-        if (childState && childState->parent == this) {
-            childState->parent = nullptr;
+        CMFCPropertyGridProperty* childState = FindMutablePropertyGridPropertyState(child);
+        if (childState && childState->m_pParent == this) {
+            childState->m_pParent = nullptr;
             SetPropertyGridOwnerRecursive(child, nullptr);
         }
         delete child;
@@ -449,9 +480,9 @@ void CMFCPropertyGridProperty::RemoveAllSubItems() {
 }
 void CMFCPropertyGridProperty::Expand(BOOL bExpand) {
     m_bExpanded = bExpand;
-    PropertyGridPropertyState* state = FindMutablePropertyGridPropertyState(this);
-    if (state && state->owner) {
-        TouchPropertyGridCtrl(state->owner, TRUE);
+    CMFCPropertyGridProperty* state = FindMutablePropertyGridPropertyState(this);
+    if (state && state->m_pWndList) {
+        TouchPropertyGridCtrl(state->m_pWndList, TRUE);
     }
 }
 BOOL CMFCPropertyGridProperty::IsExpanded() const { return m_bExpanded; }
@@ -462,34 +493,30 @@ DWORD_PTR CMFCPropertyGridProperty::GetData() const { return m_dwData; }
 BOOL CMFCPropertyGridProperty::AddOption(const wchar_t* lpszOption, BOOL bInsertUnique) {
     if (!lpszOption) return FALSE;
     auto& state = EnsurePropertyGridPropertyState(this);
-    std::wstring option(lpszOption);
+    CString option(lpszOption);
     if (bInsertUnique) {
-        auto it = std::find(state.options.begin(), state.options.end(), option);
-        if (it != state.options.end()) {
+        auto it = std::find(state.m_lstOptions.begin(), state.m_lstOptions.end(), option);
+        if (it != state.m_lstOptions.end()) {
             return TRUE;
         }
     }
-    state.options.push_back(std::move(option));
-    if (state.selectedOption < 0) {
-        state.selectedOption = 0;
-    }
-    TouchPropertyGridCtrl(state.owner, FALSE);
+    state.m_lstOptions.push_back(option);
+    TouchPropertyGridCtrl(state.m_pWndList, FALSE);
     return TRUE;
 }
 const wchar_t* CMFCPropertyGridProperty::GetOption(int nIndex) const {
-    const PropertyGridPropertyState* state = FindPropertyGridPropertyState(this);
-    if (!state || nIndex < 0 || nIndex >= static_cast<int>(state->options.size())) return nullptr;
-    return state->options[static_cast<size_t>(nIndex)].c_str();
+    const CMFCPropertyGridProperty* state = FindPropertyGridPropertyState(this);
+    if (!state || nIndex < 0 || nIndex >= static_cast<int>(state->m_lstOptions.size())) return nullptr;
+    return state->m_lstOptions[static_cast<size_t>(nIndex)].GetString();
 }
 int CMFCPropertyGridProperty::GetOptionCount() const {
-    const PropertyGridPropertyState* state = FindPropertyGridPropertyState(this);
-    return state ? static_cast<int>(state->options.size()) : 0;
+    const CMFCPropertyGridProperty* state = FindPropertyGridPropertyState(this);
+    return state ? static_cast<int>(state->m_lstOptions.size()) : 0;
 }
 void CMFCPropertyGridProperty::RemoveAllOptions() {
     auto& state = EnsurePropertyGridPropertyState(this);
-    state.options.clear();
-    state.selectedOption = -1;
-    TouchPropertyGridCtrl(state.owner, FALSE);
+    state.m_lstOptions.clear();
+    TouchPropertyGridCtrl(state.m_pWndList, FALSE);
 }
 void CMFCPropertyGridProperty::Enable(BOOL bEnable) {
     SetEnabled(bEnable);
@@ -499,18 +526,18 @@ int CMFCPropertyGridProperty::GetExpandedSubItems(BOOL bIncludeHidden) const {
 }
 int CMFCPropertyGridProperty::GetHierarchyLevel() const {
     int level = 0;
-    const PropertyGridPropertyState* state = FindPropertyGridPropertyState(this);
-    while (state && state->parent) {
+    const CMFCPropertyGridProperty* state = FindPropertyGridPropertyState(this);
+    while (state && state->m_pParent) {
         ++level;
-        state = FindPropertyGridPropertyState(state->parent);
+        state = FindPropertyGridPropertyState(state->m_pParent);
     }
     return level;
 }
 BOOL CMFCPropertyGridProperty::IsParentExpanded() const {
-    const PropertyGridPropertyState* state = FindPropertyGridPropertyState(this);
-    while (state && state->parent) {
-        if (!state->parent->IsExpanded()) return FALSE;
-        state = FindPropertyGridPropertyState(state->parent);
+    const CMFCPropertyGridProperty* state = FindPropertyGridPropertyState(this);
+    while (state && state->m_pParent) {
+        if (!state->m_pParent->IsExpanded()) return FALSE;
+        state = FindPropertyGridPropertyState(state->m_pParent);
     }
     return TRUE;
 }
@@ -524,70 +551,65 @@ CMFCPropertyGridProperty* CMFCPropertyGridProperty::FindSubItemByData(DWORD_PTR 
     return FindPropertyGridSubItemByData(const_cast<CMFCPropertyGridProperty*>(this), dwData);
 }
 CString CMFCPropertyGridProperty::FormatProperty() {
-    const PropertyGridPropertyState* state = FindPropertyGridPropertyState(this);
-    const PropertyGridCtrlState* ctrlState = (state && state->owner) ? FindPropertyGridCtrlState(state->owner) : nullptr;
+    const CMFCPropertyGridProperty* state = FindPropertyGridPropertyState(this);
+    const CMFCPropertyGridCtrl* ctrlState = (state && state->m_pWndList) ? FindPropertyGridCtrlState(state->m_pWndList) : nullptr;
     return CString(PropertyGridVariantToString(m_varValue, ctrlState).c_str());
 }
 CString CMFCPropertyGridProperty::GetNameTooltip() {
     return m_strName;
 }
 CString CMFCPropertyGridProperty::GetValueTooltip() {
-    return FormatProperty();
+    return RetailControlString(this, 11);
 }
 BOOL CMFCPropertyGridProperty::IsValueChanged() const {
-    const PropertyGridPropertyState* state = FindPropertyGridPropertyState(this);
-    if (!state || !state->hasOriginalValue) return m_bModified;
-    return !PropertyGridValuesEqual(m_varValue, state->originalValue.value);
+    const CMFCPropertyGridProperty* state = FindPropertyGridPropertyState(this);
+    if (!state) return m_bModified;
+    return !PropertyGridValuesEqual(m_varValue, state->m_varValueOrig);
 }
+// Retail 0xc16e0: SetValue and every child reset dispatch through retail slots.
 void CMFCPropertyGridProperty::ResetOriginalValue() {
-    PropertyGridPropertyState* state = FindMutablePropertyGridPropertyState(this);
-    if (state && state->hasOriginalValue) {
-        AssignPropertyGridVariant(m_varValue, state->originalValue.value);
-        PropertyGridPropertyState* updatedState = FindMutablePropertyGridPropertyState(this);
-        if (updatedState && updatedState->owner) {
-            TouchPropertyGridCtrl(updatedState->owner, FALSE);
-        }
-    }
-    SetModified(FALSE);
+    m_bIsModified = FALSE;
+    RetailControlCall<void>(this, 47, &m_varValueOrig);
+    for (auto* child : m_lstSubItems) RetailControlCall<void>(child, 5);
 }
 void CMFCPropertyGridProperty::SetOriginalValue(const COleVariant& varValue) {
     auto& state = EnsurePropertyGridPropertyState(this);
-    state.originalValue.Assign(varValue);
-    state.hasOriginalValue = TRUE;
-    m_bModified = IsValueChanged();
-    TouchPropertyGridCtrl(state.owner, FALSE);
+    AssignPropertyGridVariant(state.m_varValueOrig, varValue);
+
+    m_bModified = RetailControlCall<int>(this, 43);
+    TouchPropertyGridCtrl(state.m_pWndList, FALSE);
 }
 void CMFCPropertyGridProperty::SetName(const wchar_t* lpszName, BOOL bRedraw) {
     m_strName = lpszName ? lpszName : L"";
-    PropertyGridPropertyState* state = FindMutablePropertyGridPropertyState(this);
-    if (state && state->owner && bRedraw) {
-        TouchPropertyGridCtrl(state->owner, TRUE);
+    CMFCPropertyGridProperty* state = FindMutablePropertyGridPropertyState(this);
+    if (state && state->m_pWndList && bRedraw) {
+        TouchPropertyGridCtrl(state->m_pWndList, TRUE);
     }
 }
 void CMFCPropertyGridProperty::Redraw() {
-    PropertyGridPropertyState* state = FindMutablePropertyGridPropertyState(this);
-    if (state && state->owner) {
-        TouchPropertyGridCtrl(state->owner, FALSE);
+    CMFCPropertyGridProperty* state = FindMutablePropertyGridPropertyState(this);
+    if (state && state->m_pWndList) {
+        TouchPropertyGridCtrl(state->m_pWndList, FALSE);
     }
 }
 BOOL CMFCPropertyGridProperty::RemoveSubItem(CMFCPropertyGridProperty*& pProp, BOOL bDelete) {
     if (!pProp) return FALSE;
     auto& state = EnsurePropertyGridPropertyState(this);
-    auto it = std::find(state.subItems.begin(), state.subItems.end(), pProp);
-    if (it == state.subItems.end()) return FALSE;
+    auto it = std::find(state.m_lstSubItems.begin(), state.m_lstSubItems.end(), pProp);
+    if (it == state.m_lstSubItems.end()) return FALSE;
 
     CMFCPropertyGridProperty* removed = *it;
-    state.subItems.erase(it);
-    PropertyGridPropertyState* childState = FindMutablePropertyGridPropertyState(removed);
-    if (childState && childState->parent == this) {
-        childState->parent = nullptr;
+    state.m_lstSubItems.erase(it);
+    CMFCPropertyGridProperty* childState = FindMutablePropertyGridPropertyState(removed);
+    if (childState && childState->m_pParent == this) {
+        childState->m_pParent = nullptr;
         SetPropertyGridOwnerRecursive(removed, nullptr);
     }
     if (bDelete) {
         delete removed;
     }
     pProp = nullptr;
-    TouchPropertyGridCtrl(state.owner, TRUE);
+    TouchPropertyGridCtrl(state.m_pWndList, TRUE);
     return TRUE;
 }
 BOOL CMFCPropertyGridProperty::RemoveSubItem(void*& pProp, BOOL bDelete) {
@@ -603,45 +625,43 @@ void CMFCPropertyGridProperty::SetOwnerList(CMFCPropertyGridCtrl* pWndList) {
     SetPropertyGridOwnerRecursive(this, pWndList);
 }
 void CMFCPropertyGridProperty::SetModifiedFlag() {
-    SetModified(IsValueChanged());
+    SetModified(RetailControlCall<int>(this, 43));
 }
 BOOL CMFCPropertyGridProperty::OnUpdateValue() {
     SetModified(TRUE);
     return TRUE;
 }
 BOOL CMFCPropertyGridProperty::OnEndEdit() {
-    SetModified(IsValueChanged());
+    SetModified(RetailControlCall<int>(this, 43));
     return TRUE;
 }
 void CMFCPropertyGridProperty::OnSelectCombo() {
-    PropertyGridPropertyState* state = FindMutablePropertyGridPropertyState(this);
-    if (!state || state->options.empty()) return;
-    if (state->selectedOption < 0 || state->selectedOption >= static_cast<int>(state->options.size())) {
-        state->selectedOption = 0;
-    }
-    COleVariant value(state->options[static_cast<size_t>(state->selectedOption)].c_str());
+    CMFCPropertyGridProperty* state = FindMutablePropertyGridPropertyState(this);
+    if (!state || state->m_lstOptions.empty()) return;
+    int selected = state->m_pWndCombo ? static_cast<int>(::SendMessageW(state->m_pWndCombo->m_hWnd, CB_GETCURSEL, 0, 0)) : 0;
+    if (selected < 0 || selected >= static_cast<int>(state->m_lstOptions.size())) return;
+    COleVariant value(state->m_lstOptions[static_cast<size_t>(selected)].GetString());
     SetValue(value);
 }
 void CMFCPropertyGridProperty::OnCloseCombo() {
-    SetModified(IsValueChanged());
+    SetModified(RetailControlCall<int>(this, 43));
 }
 BOOL CMFCPropertyGridProperty::OnRotateListValue(BOOL bForward) {
-    PropertyGridPropertyState* state = FindMutablePropertyGridPropertyState(this);
-    if (!state || state->options.empty()) return FALSE;
+    CMFCPropertyGridProperty* state = FindMutablePropertyGridPropertyState(this);
+    if (!state || state->m_lstOptions.empty()) return FALSE;
 
-    const PropertyGridCtrlState* ctrlState = state->owner ? FindPropertyGridCtrlState(state->owner) : nullptr;
+    const CMFCPropertyGridCtrl* ctrlState = state->m_pWndList ? FindPropertyGridCtrlState(state->m_pWndList) : nullptr;
     const std::wstring current = PropertyGridVariantToString(m_varValue, ctrlState);
-    auto it = std::find(state->options.begin(), state->options.end(), current);
-    int index = it == state->options.end()
-        ? (state->selectedOption < 0 ? 0 : state->selectedOption)
-        : static_cast<int>(it - state->options.begin());
+    auto it = std::find(state->m_lstOptions.begin(), state->m_lstOptions.end(), CString(current.c_str()));
+    int index = it == state->m_lstOptions.end()
+        ? 0
+        : static_cast<int>(it - state->m_lstOptions.begin());
     if (bForward) {
-        index = (index + 1) % static_cast<int>(state->options.size());
+        index = (index + 1) % static_cast<int>(state->m_lstOptions.size());
     } else {
-        index = (index + static_cast<int>(state->options.size()) - 1) % static_cast<int>(state->options.size());
+        index = (index + static_cast<int>(state->m_lstOptions.size()) - 1) % static_cast<int>(state->m_lstOptions.size());
     }
-    state->selectedOption = index;
-    COleVariant value(state->options[static_cast<size_t>(index)].c_str());
+    COleVariant value(state->m_lstOptions[static_cast<size_t>(index)].GetString());
     SetValue(value);
     return TRUE;
 }
@@ -651,7 +671,7 @@ BOOL CMFCPropertyGridProperty::OnRotateListValue(BOOL bForward) {
 // Retail layout this block refers to (read from the disassembly cited in each
 // function; the OpenMFC CMFCPropertyGridProperty in include/openmfc/afxmfc.h
 // does NOT have these members -- it keeps tree/owner data in the
-// PropertyGridPropertyState side table from detail/MfccoreSupport.h):
+// CMFCPropertyGridProperty side table from detail/MfccoreSupport.h):
 //   +0x08 m_varValue (COleVariant, vt at +0x08, payload at +0x10)
 //   +0x40 m_dwFlags        +0x44 m_Rect          +0x54 m_rectButton
 //   +0x70 m_bGroup         +0x100 m_pWndInPlace  +0x108 m_pWndCombo
@@ -677,13 +697,13 @@ BOOL CMFCPropertyGridProperty::OnRotateListValue(BOOL bForward) {
 // retail would fault.
 extern "C" int MS_ABI impl__AddSubItem_CMFCPropertyGridProperty__QEAAHPEAV1__Z(
     CMFCPropertyGridProperty* pThis, CMFCPropertyGridProperty* pProp) {
-    if (!pThis || !pProp) return FALSE;
+    if (!pThis || !pProp || !pThis->m_bGroup) return FALSE;
 
-    PropertyGridPropertyState& childState = EnsurePropertyGridPropertyState(pProp);
-    if (childState.owner) {
-        const PropertyGridCtrlState* ctrlState = FindPropertyGridCtrlState(childState.owner);
+    CMFCPropertyGridProperty& childState = EnsurePropertyGridPropertyState(pProp);
+    if (childState.m_pWndList) {
+        const CMFCPropertyGridCtrl* ctrlState = FindPropertyGridCtrlState(childState.m_pWndList);
         if (ctrlState) {
-            for (CMFCPropertyGridProperty* pListProp : ctrlState->properties) {
+            for (CMFCPropertyGridProperty* pListProp : ctrlState->m_lstProps) {
                 if (pListProp == pProp ||
                     impl__IsSubItem_CMFCPropertyGridProperty__IEBAHPEAV1__Z(pListProp, pProp)) {
                     return FALSE;
@@ -694,10 +714,10 @@ extern "C" int MS_ABI impl__AddSubItem_CMFCPropertyGridProperty__QEAAHPEAV1__Z(
 
     // std::unordered_map references stay valid across inserts, so childState
     // is still good after this Ensure.
-    PropertyGridPropertyState& parentState = EnsurePropertyGridPropertyState(pThis);
-    childState.parent = pThis;
-    parentState.subItems.push_back(pProp);
-    childState.owner = parentState.owner;
+    CMFCPropertyGridProperty& parentState = EnsurePropertyGridPropertyState(pThis);
+    childState.m_pParent = pThis;
+    parentState.m_lstSubItems.push_back(pProp);
+    childState.m_pWndList = parentState.m_pWndList;
     return TRUE;
 }
 
@@ -757,7 +777,7 @@ extern "C" void* MS_ABI impl__CreateCombo_CMFCPropertyGridProperty__MEAAPEAVCCom
 //     bDefaultFormat = TRUE;
 //     return pWndEdit;
 // Model substitutions: m_varValue is GetValue(); m_pWndList is the owner the
-// PropertyGridPropertyState side table records; m_bEnabled is IsEnabled().
+// CMFCPropertyGridProperty side table records; m_bEnabled is IsEnabled().
 // OpenMFC's constructors discard lpszEditMask/lpszEditTemplate/lpszValidChars,
 // so the three mask strings are always empty and the plain-CEdit branch is the
 // one retail takes for such a property.  m_bIsValueList has no OpenMFC
@@ -782,8 +802,8 @@ extern "C" void* MS_ABI impl__CreateInPlaceEdit_CMFCPropertyGridProperty__UEAAPE
     CEdit* pWndEdit = static_cast<CEdit*>(impl___0CWnd__QEAA_XZ(pStorage));
     DWORD dwStyle = WS_VISIBLE | WS_CHILD | ES_AUTOHSCROLL;
     if (!pThis->IsEnabled() /* || !m_bAllowEdit (TRUE) */) dwStyle |= ES_READONLY;
-    const PropertyGridPropertyState* state = FindPropertyGridPropertyState(pThis);
-    CWnd* pWndList = state ? reinterpret_cast<CWnd*>(state->owner) : nullptr;
+    const CMFCPropertyGridProperty* state = FindPropertyGridPropertyState(pThis);
+    CWnd* pWndList = state ? reinterpret_cast<CWnd*>(state->m_pWndList) : nullptr;
     (void)impl__Create_CEdit__QEAAHKAEBUtagRECT__PEAVCWnd__I_Z(pWndEdit, dwStyle, pRectEdit, pWndList, 3);
     *pbDefaultFormat = TRUE;
     return pWndEdit;
@@ -813,16 +833,16 @@ extern "C" void* MS_ABI impl__CreateSpinControl_CMFCPropertyGridProperty__UEAAPE
     if (pStorage == nullptr) return nullptr;
     std::memset(pStorage, 0, kPgSpinObjectSize);
     CSpinButtonCtrl* pWndSpin = static_cast<CSpinButtonCtrl*>(impl___0CMFCSpinButtonCtrl__QEAA_XZ(pStorage));
-    const PropertyGridPropertyState* state = FindPropertyGridPropertyState(pThis);
-    CWnd* pWndList = state ? reinterpret_cast<CWnd*>(state->owner) : nullptr;
+    const CMFCPropertyGridProperty* state = FindPropertyGridPropertyState(pThis);
+    CWnd* pWndList = state ? reinterpret_cast<CWnd*>(state->m_pWndList) : nullptr;
     if (!impl__Create_CSpinButtonCtrl__UEAAHKAEBUtagRECT__PEAVCWnd__I_Z(
             pWndSpin, 0x500000a2, pRectSpin, pWndList, 3)) {
         return nullptr;
     }
     const HWND hSpin = reinterpret_cast<CWnd*>(pWndSpin)->m_hWnd;
     ::SendMessageW(hSpin, UDM_SETBUDDY, 0 /* m_pWndInPlace == NULL */, 0);
-    const int nMin = state ? state->spinMin : 0;
-    const int nMax = state ? state->spinMax : 0;
+    const int nMin = state ? state->m_nMinValue : 0;
+    const int nMax = state ? state->m_nMaxValue : 0;
     if (nMin != 0 || nMax != 0) {
         ::SendMessageW(hSpin, UDM_SETRANGE32, static_cast<WPARAM>(static_cast<INT_PTR>(nMin)),
                        static_cast<LPARAM>(nMax));
@@ -838,7 +858,7 @@ extern "C" void* MS_ABI impl__CreateSpinControl_CMFCPropertyGridProperty__UEAAPE
 // the numeric/BSTR/BOOL value types, it returns NULL when the ints at +0x78
 // and +0x7c are both non-zero, else passes a colour from the lazily
 // initialised global data block to pDC and returns a global brush; other
-// types return NULL.  OpenMFC's PropertyGridCtrlState has none of those
+// types return NULL.  OpenMFC's CMFCPropertyGridCtrl has none of those
 // colours or the brush, and the property has no m_pWndList; left NULL.
 extern "C" HBRUSH MS_ABI impl__OnCtlColor_CMFCPropertyGridProperty__MEAAPEAUHBRUSH____PEAVCDC__I_Z(
     CMFCPropertyGridProperty* pThis, CDC* pDC, unsigned int nCtlColor) {
@@ -920,7 +940,7 @@ extern "C" void MS_ABI impl__SetFlags_CMFCPropertyGridProperty__IEAAXXZ(
 // The trims use the iswspace-based PgTrimBoth/PgTrimRight helpers above, which
 // match retail's TrimLeft (0x127f0) and TrimRight (0x12750); OpenMFC's inline
 // CString trims strip only space/tab/CR/LF.
-// Deviations: (1) m_strTrue comes from the owning grid's PropertyGridCtrlState
+// Deviations: (1) m_strTrue comes from the owning grid's CMFCPropertyGridCtrl
 // boolTrue (set by SetBoolLabels, default L"True"); with no owner the default
 // L"True" is used, where retail would fault dereferencing a NULL m_pWndList;
 // (2) swscanf is used in place of swscanf_s -- identical for %f / %lf, which
@@ -962,10 +982,10 @@ extern "C" int MS_ABI impl__TextToVar_CMFCPropertyGridProperty__MEAAHAEBV__CStri
         break;
     case VT_BOOL: {
         const std::wstring trimmed = PgTrimRight(psz);
-        const PropertyGridPropertyState* state = FindPropertyGridPropertyState(pThis);
-        const PropertyGridCtrlState* ctrlState =
-            (state && state->owner) ? FindPropertyGridCtrlState(state->owner) : nullptr;
-        const wchar_t* strTrue = ctrlState ? ctrlState->boolTrue.c_str() : L"True";
+        const CMFCPropertyGridProperty* state = FindPropertyGridPropertyState(pThis);
+        const CMFCPropertyGridCtrl* ctrlState =
+            (state && state->m_pWndList) ? FindPropertyGridCtrlState(state->m_pWndList) : nullptr;
+        const wchar_t* strTrue = ctrlState ? ctrlState->m_strTrue.GetString() : L"True";
         PgVarAssignShort(var, static_cast<short>(wcscmp(trimmed.c_str(), strTrue) == 0));
         break;
     }

@@ -1,4 +1,5 @@
 #include "MfccoreSupport.h"
+#include "RetailControlDispatch.h"
 #include "MenuTearOffSupport.h"
 
 IMPLEMENT_DYNAMIC(CMFCVisualManager, CObject)
@@ -58,15 +59,15 @@ IMPLEMENT_DYNCREATE(CMFCTabCtrl, CMFCBaseTabCtrl)
 void SetPropertyGridOwnerRecursive(CMFCPropertyGridProperty* pProp, CMFCPropertyGridCtrl* pOwner) {
     if (!pProp) return;
     auto& state = EnsurePropertyGridPropertyState(pProp);
-    state.owner = pOwner;
-    for (CMFCPropertyGridProperty* child : state.subItems) {
+    state.m_pWndList = pOwner;
+    for (CMFCPropertyGridProperty* child : state.m_lstSubItems) {
         SetPropertyGridOwnerRecursive(child, pOwner);
     }
 }
 IMPLEMENT_DYNAMIC(CMFCPropertyGridProperty, CObject)
 IMPLEMENT_DYNAMIC(CMFCPropertyGridCtrl, CWnd)
 IMPLEMENT_DYNAMIC(CMFCTasksPaneTask, CObject)
-IMPLEMENT_DYNAMIC(CMFCTasksPane, CBasePane)
+IMPLEMENT_DYNAMIC(CMFCTasksPane, CDockablePane)
 IMPLEMENT_SERIAL(CPaneFrameWnd, CWnd, 0x80000002)
 IMPLEMENT_DYNAMIC(CDockingManager, CObject)
 IMPLEMENT_DYNAMIC(CFrameWndEx, CFrameWnd)
@@ -78,7 +79,7 @@ IMPLEMENT_DYNAMIC(CKeyboardManager, CObject)
 IMPLEMENT_DYNAMIC(CTooltipManager, CObject)
 IMPLEMENT_DYNAMIC(CMenuHash, CObject)
 IMPLEMENT_DYNAMIC(CWinAppEx, CWinApp)
-IMPLEMENT_DYNAMIC(CMFCStatusBar, CStatusBar)
+IMPLEMENT_DYNAMIC(CMFCStatusBar, CPane)
 IMPLEMENT_DYNAMIC(CMFCRibbonButtonsGroup, CMFCRibbonBaseElement)
 IMPLEMENT_DYNAMIC(CMFCRibbonCaptionButton, CMFCRibbonBaseElement)
 IMPLEMENT_DYNAMIC(CMFCRibbonCategoryScroll, CMFCRibbonBaseElement)
@@ -174,7 +175,6 @@ thread_local std::unordered_map<const CMFCPopupMenuBar*, PopupMenuBarState> g_po
 thread_local std::unordered_map<const CMFCToolBarMenuButton*, MenuButtonState> g_menuButtonStates;
 thread_local std::unordered_map<const CContextMenuManager*, ContextMenuState> g_contextMenuStates;
 thread_local std::unordered_map<const CTooltipManager*, TooltipManagerState> g_tooltipManagerStates;
-thread_local std::unordered_map<const CMFCButton*, MFCButtonState> g_mfcButtonStates;
 thread_local std::unordered_map<const CMenuHash*, MenuHashState> g_menuHashStates;
 thread_local std::unordered_map<const CMFCBaseTabCtrl*, TabCtrlState> g_tabCtrlStates;
 std::unordered_map<const CWinAppEx*, WinAppExState> g_winAppExStates;
@@ -214,20 +214,6 @@ void ClearToolBarState(const CMFCToolBar* pToolBar) {
     if (it == g_toolBarStates.end()) return;
     ClearToolBarButtons(it->second);
     g_toolBarStates.erase(it);
-}
-MFCButtonState& EnsureMFCButtonState(const CMFCButton* pButton) {
-    return g_mfcButtonStates[pButton];
-}
-void RemoveMFCButtonState(const CMFCButton* pButton) {
-    auto it = g_mfcButtonStates.find(pButton);
-    if (it == g_mfcButtonStates.end()) return;
-    if (it->second.icon && it->second.ownsIcon) {
-        ::DestroyIcon(it->second.icon);
-    }
-    if (it->second.iconHot && it->second.ownsHotIcon) {
-        ::DestroyIcon(it->second.iconHot);
-    }
-    g_mfcButtonStates.erase(it);
 }
 TabCtrlState& EnsureTabCtrlState(const CMFCBaseTabCtrl* pCtrl) {
     return g_tabCtrlStates[pCtrl];
@@ -758,115 +744,90 @@ CSize CalcMenuBarFixedLayout(const CMFCMenuBar* pMenuBar) {
     return CSize(std::max(23, count * 80), 22);
 }
 CMFCPopupMenu* g_pActivePopupMenu = nullptr;
-thread_local std::unordered_map<const CMFCPropertyGridProperty*, PropertyGridPropertyState> g_propertyGridPropertyStates;
-thread_local std::unordered_map<const CMFCPropertyGridCtrl*, PropertyGridCtrlState> g_propertyGridCtrlStates;
-thread_local std::unordered_map<const CMFCTasksPaneTask*, TasksPaneTaskState> g_tasksPaneTaskStates;
-thread_local std::unordered_map<const CMFCTasksPane*, TasksPaneState> g_tasksPaneStates;
-PropertyGridPropertyState& EnsurePropertyGridPropertyState(const CMFCPropertyGridProperty* pProp) {
-    return g_propertyGridPropertyStates[pProp];
-}
-const PropertyGridPropertyState* FindPropertyGridPropertyState(const CMFCPropertyGridProperty* pProp) {
-    auto it = g_propertyGridPropertyStates.find(pProp);
-    return it == g_propertyGridPropertyStates.end() ? nullptr : &it->second;
-}
-PropertyGridPropertyState* FindMutablePropertyGridPropertyState(const CMFCPropertyGridProperty* pProp) {
-    auto it = g_propertyGridPropertyStates.find(pProp);
-    return it == g_propertyGridPropertyStates.end() ? nullptr : &it->second;
-}
+CMFCPropertyGridProperty& EnsurePropertyGridPropertyState(const CMFCPropertyGridProperty* p) { return *const_cast<CMFCPropertyGridProperty*>(p); }
+const CMFCPropertyGridProperty* FindPropertyGridPropertyState(const CMFCPropertyGridProperty* p) { return p; }
+CMFCPropertyGridProperty* FindMutablePropertyGridPropertyState(const CMFCPropertyGridProperty* p) { return const_cast<CMFCPropertyGridProperty*>(p); }
 void DeletePropertyGridChildren(CMFCPropertyGridProperty* pProp) {
-    PropertyGridPropertyState* state = FindMutablePropertyGridPropertyState(pProp);
+    CMFCPropertyGridProperty* state = FindMutablePropertyGridPropertyState(pProp);
     if (!state) return;
 
-    std::vector<CMFCPropertyGridProperty*> children = state->subItems;
-    state->subItems.clear();
+    std::vector<CMFCPropertyGridProperty*> children = state->m_lstSubItems;
+    state->m_lstSubItems.clear();
     for (CMFCPropertyGridProperty* child : children) {
         if (!child) continue;
-        PropertyGridPropertyState* childState = FindMutablePropertyGridPropertyState(child);
-        if (childState && childState->parent == pProp) {
-            childState->parent = nullptr;
+        CMFCPropertyGridProperty* childState = FindMutablePropertyGridPropertyState(child);
+        if (childState && childState->m_pParent == pProp) {
+            childState->m_pParent = nullptr;
             SetPropertyGridOwnerRecursive(child, nullptr);
         }
         delete child;
     }
 }
-void RemovePropertyGridPropertyReferences(const CMFCPropertyGridProperty* pProp) {
-    g_propertyGridPropertyStates.erase(pProp);
-    for (auto& [unusedPropertyKey, propertyState] : g_propertyGridPropertyStates) {
-        (void)unusedPropertyKey;
-        auto& subItems = propertyState.subItems;
-        subItems.erase(std::remove(subItems.begin(), subItems.end(), pProp), subItems.end());
-        if (propertyState.parent == pProp) {
-            propertyState.parent = nullptr;
-        }
+void RemovePropertyGridPropertyReferences(const CMFCPropertyGridProperty* p) {
+    auto* property = const_cast<CMFCPropertyGridProperty*>(p);
+    if (property->m_pParent) {
+        auto& children = property->m_pParent->m_lstSubItems;
+        children.erase(std::remove(children.begin(), children.end(), property), children.end());
+        property->m_pParent = nullptr;
     }
-    for (auto& [unusedCtrlKey, ctrlState] : g_propertyGridCtrlStates) {
-        (void)unusedCtrlKey;
-        auto& properties = ctrlState.properties;
-        properties.erase(std::remove(properties.begin(), properties.end(), pProp), properties.end());
-        if (ctrlState.current == pProp) {
-            ctrlState.current = nullptr;
-        }
+    if (property->m_pWndList) {
+        auto& properties = property->m_pWndList->m_lstProps;
+        properties.erase(std::remove(properties.begin(), properties.end(), property), properties.end());
+        if (property->m_pWndList->m_pSel == property) property->m_pWndList->m_pSel = nullptr;
+        property->m_pWndList = nullptr;
     }
 }
-PropertyGridCtrlState& EnsurePropertyGridCtrlState(const CMFCPropertyGridCtrl* pCtrl) {
-    return g_propertyGridCtrlStates[pCtrl];
-}
-const PropertyGridCtrlState* FindPropertyGridCtrlState(const CMFCPropertyGridCtrl* pCtrl) {
-    auto it = g_propertyGridCtrlStates.find(pCtrl);
-    return it == g_propertyGridCtrlStates.end() ? nullptr : &it->second;
-}
-PropertyGridCtrlState* FindMutablePropertyGridCtrlState(const CMFCPropertyGridCtrl* pCtrl) {
-    auto it = g_propertyGridCtrlStates.find(pCtrl);
-    return it == g_propertyGridCtrlStates.end() ? nullptr : &it->second;
-}
+CMFCPropertyGridCtrl& EnsurePropertyGridCtrlState(const CMFCPropertyGridCtrl* p) { return *const_cast<CMFCPropertyGridCtrl*>(p); }
+const CMFCPropertyGridCtrl* FindPropertyGridCtrlState(const CMFCPropertyGridCtrl* p) { return p; }
+CMFCPropertyGridCtrl* FindMutablePropertyGridCtrlState(const CMFCPropertyGridCtrl* p) { return const_cast<CMFCPropertyGridCtrl*>(p); }
 void TouchPropertyGridCtrl(CMFCPropertyGridCtrl* pCtrl, BOOL bAdjustLayout) {
     if (!pCtrl) return;
     if (bAdjustLayout) {
-        pCtrl->AdjustLayout();
+        RetailControlCall<void>(pCtrl, 94);
     } else {
         pCtrl->Invalidate(FALSE);
     }
 }
 void DetachPropertyFromParent(CMFCPropertyGridProperty* pProp) {
     if (!pProp) return;
-    PropertyGridPropertyState* state = FindMutablePropertyGridPropertyState(pProp);
+    CMFCPropertyGridProperty* state = FindMutablePropertyGridPropertyState(pProp);
     if (!state) return;
 
-    if (state->parent) {
-        PropertyGridPropertyState* parentState = FindMutablePropertyGridPropertyState(state->parent);
+    if (state->m_pParent) {
+        CMFCPropertyGridProperty* parentState = FindMutablePropertyGridPropertyState(state->m_pParent);
         if (parentState) {
-            auto& subItems = parentState->subItems;
+            auto& subItems = parentState->m_lstSubItems;
             subItems.erase(std::remove(subItems.begin(), subItems.end(), pProp), subItems.end());
         }
-        state->parent = nullptr;
+        state->m_pParent = nullptr;
     }
 }
 void DetachPropertyFromGrid(CMFCPropertyGridProperty* pProp) {
     if (!pProp) return;
-    PropertyGridPropertyState* state = FindMutablePropertyGridPropertyState(pProp);
-    if (!state || !state->owner) return;
+    CMFCPropertyGridProperty* state = FindMutablePropertyGridPropertyState(pProp);
+    if (!state || !state->m_pWndList) return;
 
-    PropertyGridCtrlState* ctrlState = FindMutablePropertyGridCtrlState(state->owner);
+    CMFCPropertyGridCtrl* ctrlState = FindMutablePropertyGridCtrlState(state->m_pWndList);
     if (ctrlState) {
-        auto& properties = ctrlState->properties;
+        auto& properties = ctrlState->m_lstProps;
         properties.erase(std::remove(properties.begin(), properties.end(), pProp), properties.end());
     }
     SetPropertyGridOwnerRecursive(pProp, nullptr);
 }
 BOOL IsPropertyGridAncestorOf(const CMFCPropertyGridProperty* pAncestor,
                               const CMFCPropertyGridProperty* pDescendant) {
-    const PropertyGridPropertyState* state = FindPropertyGridPropertyState(pDescendant);
-    while (state && state->parent) {
-        if (state->parent == pAncestor) {
+    const CMFCPropertyGridProperty* state = FindPropertyGridPropertyState(pDescendant);
+    while (state && state->m_pParent) {
+        if (state->m_pParent == pAncestor) {
             return TRUE;
         }
-        state = FindPropertyGridPropertyState(state->parent);
+        state = FindPropertyGridPropertyState(state->m_pParent);
     }
     return FALSE;
 }
-std::wstring JoinPropertyGridArrayParts(const std::vector<std::wstring>& parts, const PropertyGridCtrlState* ctrlState) {
+std::wstring JoinPropertyGridArrayParts(const std::vector<std::wstring>& parts, const CMFCPropertyGridCtrl* ctrlState) {
     std::wstring result;
-    const wchar_t delimiter = ctrlState ? ctrlState->listDelimiter : L',';
+    const wchar_t delimiter = ctrlState ? ctrlState->m_cListDelimeter : L',';
     for (size_t i = 0; i < parts.size(); ++i) {
         if (i != 0) {
             result.push_back(delimiter);
@@ -876,7 +837,7 @@ std::wstring JoinPropertyGridArrayParts(const std::vector<std::wstring>& parts, 
     }
     return result;
 }
-std::wstring PropertyGridArrayToString(const VARIANT& value, const PropertyGridCtrlState* ctrlState) {
+std::wstring PropertyGridArrayToString(const VARIANT& value, const CMFCPropertyGridCtrl* ctrlState) {
     if (!(value.vt & VT_ARRAY) || !value.parray || SafeArrayGetDim(value.parray) != 1) {
         return L"";
     }
@@ -963,7 +924,7 @@ std::wstring PropertyGridArrayToString(const VARIANT& value, const PropertyGridC
 
     return JoinPropertyGridArrayParts(parts, ctrlState);
 }
-std::wstring PropertyGridVariantToString(const VARIANT& value, const PropertyGridCtrlState* ctrlState) {
+std::wstring PropertyGridVariantToString(const VARIANT& value, const CMFCPropertyGridCtrl* ctrlState) {
     if (value.vt & VT_ARRAY) {
         return PropertyGridArrayToString(value, ctrlState);
     }
@@ -976,7 +937,7 @@ std::wstring PropertyGridVariantToString(const VARIANT& value, const PropertyGri
         return value.bstrVal ? std::wstring(value.bstrVal) : std::wstring();
     case VT_BOOL:
         if (ctrlState) {
-            return value.boolVal == VARIANT_FALSE ? ctrlState->boolFalse : ctrlState->boolTrue;
+            return static_cast<const wchar_t*>(value.boolVal == VARIANT_FALSE ? ctrlState->m_strFalse : ctrlState->m_strTrue);
         }
         return value.boolVal == VARIANT_FALSE ? L"False" : L"True";
     case VT_I1:
@@ -1066,11 +1027,11 @@ BOOL PropertyGridValuesEqual(const VARIANT& lhs, const VARIANT& rhs) {
     return PropertyGridVariantToString(lhs) == PropertyGridVariantToString(rhs);
 }
 int CountExpandedPropertyGridSubItems(const CMFCPropertyGridProperty* pProp, BOOL bIncludeHidden) {
-    const PropertyGridPropertyState* state = FindPropertyGridPropertyState(pProp);
+    const CMFCPropertyGridProperty* state = FindPropertyGridPropertyState(pProp);
     if (!state) return 0;
 
     int count = 0;
-    for (CMFCPropertyGridProperty* child : state->subItems) {
+    for (CMFCPropertyGridProperty* child : state->m_lstSubItems) {
         if (!child) continue;
         if (!bIncludeHidden && !child->IsVisible()) continue;
         ++count;
@@ -1084,9 +1045,9 @@ int CountPropertyGridItems(const CMFCPropertyGridProperty* pProp, BOOL bIncludeH
     if (!pProp) return 0;
     if (!bIncludeHidden && !pProp->IsVisible()) return 0;
     int count = 1;
-    const PropertyGridPropertyState* state = FindPropertyGridPropertyState(pProp);
+    const CMFCPropertyGridProperty* state = FindPropertyGridPropertyState(pProp);
     if (!state) return count;
-    for (CMFCPropertyGridProperty* child : state->subItems) {
+    for (CMFCPropertyGridProperty* child : state->m_lstSubItems) {
         count += CountPropertyGridItems(child, bIncludeHidden);
     }
     return count;
@@ -1096,17 +1057,17 @@ void AppendVisiblePropertyGridItems(CMFCPropertyGridProperty* pProp,
     if (!pProp || !pProp->IsVisible() || !pProp->IsParentExpanded()) return;
     items.push_back(pProp);
 
-    const PropertyGridPropertyState* state = FindPropertyGridPropertyState(pProp);
+    const CMFCPropertyGridProperty* state = FindPropertyGridPropertyState(pProp);
     if (!state || !pProp->IsExpanded()) return;
-    for (CMFCPropertyGridProperty* child : state->subItems) {
+    for (CMFCPropertyGridProperty* child : state->m_lstSubItems) {
         AppendVisiblePropertyGridItems(child, items);
     }
 }
 std::vector<CMFCPropertyGridProperty*> VisiblePropertyGridItems(const CMFCPropertyGridCtrl* pCtrl) {
     std::vector<CMFCPropertyGridProperty*> items;
-    const PropertyGridCtrlState* state = FindPropertyGridCtrlState(pCtrl);
+    const CMFCPropertyGridCtrl* state = FindPropertyGridCtrlState(pCtrl);
     if (!state) return items;
-    for (CMFCPropertyGridProperty* prop : state->properties) {
+    for (CMFCPropertyGridProperty* prop : state->m_lstProps) {
         AppendVisiblePropertyGridItems(prop, items);
     }
     return items;
@@ -1167,9 +1128,9 @@ CMFCPropertyGridProperty* PropertyGridHitTestByPoint(CMFCPropertyGridCtrl* pCtrl
     return PropertyGridPropertyFromChildID(pCtrl, childID);
 }
 CMFCPropertyGridProperty* FindPropertyGridSubItemByData(CMFCPropertyGridProperty* pProp, DWORD_PTR dwData) {
-    const PropertyGridPropertyState* state = FindPropertyGridPropertyState(pProp);
+    const CMFCPropertyGridProperty* state = FindPropertyGridPropertyState(pProp);
     if (!state) return nullptr;
-    for (CMFCPropertyGridProperty* child : state->subItems) {
+    for (CMFCPropertyGridProperty* child : state->m_lstSubItems) {
         if (!child) continue;
         if (child->GetData() == dwData) return child;
         if (CMFCPropertyGridProperty* found = FindPropertyGridSubItemByData(child, dwData)) {
@@ -1180,59 +1141,28 @@ CMFCPropertyGridProperty* FindPropertyGridSubItemByData(CMFCPropertyGridProperty
 }
 void ResetPropertyGridOriginalValueRecursive(CMFCPropertyGridProperty* pProp) {
     if (!pProp) return;
-    pProp->ResetOriginalValue();
-    const PropertyGridPropertyState* state = FindPropertyGridPropertyState(pProp);
+    RetailControlCall<void>(pProp, 5);
+    const CMFCPropertyGridProperty* state = FindPropertyGridPropertyState(pProp);
     if (!state) return;
-    for (CMFCPropertyGridProperty* child : state->subItems) {
+    for (CMFCPropertyGridProperty* child : state->m_lstSubItems) {
         ResetPropertyGridOriginalValueRecursive(child);
     }
 }
 void MarkPropertyGridModifiedRecursive(CMFCPropertyGridProperty* pProp, BOOL bModified) {
     if (!pProp) return;
     pProp->SetModified(bModified);
-    const PropertyGridPropertyState* state = FindPropertyGridPropertyState(pProp);
+    const CMFCPropertyGridProperty* state = FindPropertyGridPropertyState(pProp);
     if (!state) return;
-    for (CMFCPropertyGridProperty* child : state->subItems) {
+    for (CMFCPropertyGridProperty* child : state->m_lstSubItems) {
         MarkPropertyGridModifiedRecursive(child, bModified);
     }
-}
-TasksPaneTaskState& EnsureTasksPaneTaskState(const CMFCTasksPaneTask* pTask) {
-    return g_tasksPaneTaskStates[pTask];
-}
-TasksPaneState& EnsureTasksPaneState(const CMFCTasksPane* pPane) {
-    return g_tasksPaneStates[pPane];
-}
-void RemoveTaskFromAllGroups(const CMFCTasksPaneTask* pTask) {
-    g_tasksPaneTaskStates.erase(pTask);
-    for (auto& [unusedPaneKey, paneState] : g_tasksPaneStates) {
-        (void)unusedPaneKey;
-        for (auto& group : paneState.groups) {
-            auto& tasks = group.tasks;
-            tasks.erase(
-                std::remove_if(tasks.begin(), tasks.end(),
-                    [pTask](const TasksPaneGroupState::TaskEntry& task) { return task.task == pTask; }),
-                tasks.end());
-        }
-    }
-}
-TasksPaneGroupState& EnsureTasksPaneGroup(TasksPaneState& state, int nGroup) {
-    if (nGroup < 0) {
-        state.groups.push_back({});
-        return state.groups.back();
-    }
-
-    const size_t groupIndex = static_cast<size_t>(nGroup);
-    if (groupIndex >= state.groups.size()) {
-        state.groups.resize(groupIndex + 1);
-    }
-    return state.groups[groupIndex];
 }
 void ExpandPropertyRecursive(CMFCPropertyGridProperty* pProp, BOOL bExpand) {
     if (!pProp) return;
     pProp->Expand(bExpand);
-    const PropertyGridPropertyState* state = FindPropertyGridPropertyState(pProp);
+    const CMFCPropertyGridProperty* state = FindPropertyGridPropertyState(pProp);
     if (!state) return;
-    for (CMFCPropertyGridProperty* child : state->subItems) {
+    for (CMFCPropertyGridProperty* child : state->m_lstSubItems) {
         ExpandPropertyRecursive(child, bExpand);
     }
 }

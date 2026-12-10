@@ -3011,7 +3011,7 @@ public:
 class CCheckListBox : public CListBox {
     DECLARE_DYNAMIC(CCheckListBox)
 public:
-    CCheckListBox() = default;
+    CCheckListBox();
     virtual ~CCheckListBox();
 
     int Create(DWORD dwStyle, const struct tagRECT& rect, CWnd* pParentWnd, unsigned int nID);
@@ -3019,13 +3019,20 @@ public:
     int GetCheck(int nIndex);
     void Enable(int nIndex, int bEnabled = 1);
     int IsEnabled(int nIndex);
+public: // Retail data layout (layout.py, MSVC x64).
+    int m_cyText; // 0xe8
+    UINT m_nStyle; // 0xec
 };
+static_assert(sizeof(CCheckListBox) == 0xf0);
+static_assert(offsetof(CCheckListBox, m_cyText) == 0xe8);
+static_assert(offsetof(CCheckListBox, m_nStyle) == 0xec);
+
 
 // CDragListBox - drag-enabled list box wrapper
 class CDragListBox : public CListBox {
     DECLARE_DYNAMIC(CDragListBox)
 public:
-    CDragListBox() = default;
+    CDragListBox();
     virtual ~CDragListBox();
 
     virtual int BeginDrag(CPoint pt);
@@ -3034,19 +3041,33 @@ public:
     virtual void Dropped(int nSrcIndex, CPoint pt);
     virtual void DrawInsert(int nItem);
     void DrawSingle(int nItem);
+public: // Retail data layout (layout.py, MSVC x64).
+    int m_nLast; // 0xe8
 };
+static_assert(sizeof(CDragListBox) == 0xf0);
+static_assert(offsetof(CDragListBox, m_nLast) == 0xe8);
+
 
 // CSplitButton - split drop-down button wrapper
 class CSplitButton : public CButton {
     DECLARE_DYNAMIC(CSplitButton)
 public:
-    CSplitButton() = default;
+    CSplitButton();
     virtual ~CSplitButton();
 
     int Create(const wchar_t* lpszCaption, DWORD dwStyle, const struct tagRECT& rect, CWnd* pParentWnd, unsigned int nID);
     void SetDropDownMenu(unsigned int nMenuId, unsigned int nSubMenu = 0);
     void SetDropDownMenu(CMenu* pMenu);
+public: // Retail data layout (layout.py, MSVC x64).
+    CMenu * m_pMenu; // 0xe8
+    UINT m_nMenuId; // 0xf0
+    UINT m_nSubMenuId; // 0xf4
 };
+static_assert(sizeof(CSplitButton) == 0xf8);
+static_assert(offsetof(CSplitButton, m_pMenu) == 0xe8);
+static_assert(offsetof(CSplitButton, m_nMenuId) == 0xf0);
+static_assert(offsetof(CSplitButton, m_nSubMenuId) == 0xf4);
+
 
 // CScrollBar - Scroll bar control wrapper
 class CScrollBar : public CWnd {

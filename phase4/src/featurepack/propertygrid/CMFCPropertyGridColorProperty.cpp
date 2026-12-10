@@ -4,7 +4,7 @@
 // Layout.  OpenMFC declares no CMFCPropertyGridColorProperty class, and its
 // CMFCPropertyGridProperty (include/openmfc/afxmfc.h) is a GCC C++ class whose
 // layout is NOT retail's: its state lives in a smaller object plus the
-// PropertyGridPropertyState side table.  Clients, however, compile against the
+// CMFCPropertyGridProperty side table.  Clients, however, compile against the
 // retail header (afxpropertygridctrl.h:250) and allocate retail's sizeof, so the
 // colour property's own members sit at retail offsets past retail's 0x160-byte
 // base.  They are pinned here from the retail constructor

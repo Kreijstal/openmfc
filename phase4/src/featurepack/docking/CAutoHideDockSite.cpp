@@ -68,10 +68,10 @@ extern "C" int MS_ABI impl__IsKindOf_CObject__QEBAHPEBUCRuntimeClass___Z(const C
 // core/collections/CObList.cpp
 extern "C" void* MS_ABI impl___0CObList__QEAA__J_Z(CObList* pThis, long long nBlockSize);
 extern "C" void MS_ABI impl___1CObList__UEAA_XZ(CObList* pThis);
-extern "C" CObList::POSITION MS_ABI
+extern "C" decltype(CObList::POSITION(nullptr).pNode) MS_ABI
     impl__FindIndex_CObList__QEBAPEAU__POSITION____J_Z(const CObList* pThis, long long nIndex);
 extern "C" void MS_ABI impl__AddTail_CObList__QEAAXPEAV1__Z(CObList* pThis, CObList* pNewList);
-extern "C" void MS_ABI impl__RemoveAt_CObList__QEAAXPEAU__POSITION___Z(CObList* pThis, CObList::POSITION* pPos);
+extern "C" void MS_ABI impl__RemoveAt_CObList__QEAAXPEAU__POSITION___Z(CObList* pThis, decltype(CObList::POSITION(nullptr).pNode) pPos);
 // core/gdi/CPaintDC.cpp
 extern "C" CPaintDC* MS_ABI impl___0CPaintDC__QEAA_PEAVCWnd___Z(CPaintDC* pThis, CWnd* pWnd);
 extern "C" void MS_ABI impl___1CPaintDC__UEAA_XZ(CPaintDC* pThis);
@@ -335,7 +335,7 @@ extern "C" void MS_ABI impl__UnSetAutoHideMode_CAutoHideDockSite__QEAAXPEAVCMFCA
             n = n->pNext;
             if (!pBar->m_bFirstInGroup) {
                 CObList::POSITION posSave = PosFromNode(nSave);
-                impl__RemoveAt_CObList__QEAAXPEAU__POSITION___Z(lstBars.get(), &posSave);
+                impl__RemoveAt_CObList__QEAAXPEAU__POSITION___Z(lstBars.get(), posSave.pNode);
             }
         }
         for (ObNode* n = HeadNode(lstBars.get()); n != nullptr; ) {

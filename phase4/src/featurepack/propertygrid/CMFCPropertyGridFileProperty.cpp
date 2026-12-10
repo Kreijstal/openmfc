@@ -162,7 +162,7 @@ extern "C" void MS_ABI impl___1CMFCPropertyGridFileProperty__UEAA_XZ(void* pThis
 // done:
 //     m_bButtonIsDown = FALSE;  Redraw();
 //     (m_pWndInPlace != NULL ? m_pWndInPlace : m_pWndList)->SetFocus();   // 0x2a9b60
-// Model substitutions: m_pWndList is the owner the PropertyGridPropertyState
+// Model substitutions: m_pWndList is the owner the CMFCPropertyGridProperty
 // side table records; OpenMFC never creates an in-place edit window, so
 // m_pWndInPlace is NULL; m_varValue is the base's GetValue().
 // DEVIATIONS: (1) m_bButtonIsDown (+0x64) has no OpenMFC home and is not stored.
@@ -179,8 +179,8 @@ extern "C" void MS_ABI impl__OnClickButton_CMFCPropertyGridFileProperty__UEAAXVC
     FilePropertyTail* t = FileTail(pThis);
     impl__Redraw_CMFCPropertyGridProperty__QEAAXXZ(pProp);
 
-    const PropertyGridPropertyState* state = FindPropertyGridPropertyState(pProp);
-    CWnd* pWndList = state ? reinterpret_cast<CWnd*>(state->owner) : nullptr;
+    const CMFCPropertyGridProperty* state = FindPropertyGridPropertyState(pProp);
+    CWnd* pWndList = state ? reinterpret_cast<CWnd*>(state->m_pWndList) : nullptr;
     CString strPath(pProp->GetValue().bstrVal);
     BOOL bUpdate = FALSE;
     bool bSkip = false;

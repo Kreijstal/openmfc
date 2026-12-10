@@ -53,8 +53,6 @@ bool ReadDialogFont(const DLGTEMPLATE* tmpl, CString* fontName, unsigned short* 
 }
 IMPLEMENT_DYNAMIC(CMFCControlRenderer, CObject)
 namespace openmfc { namespace detail { namespace collectionsstrings {
-std::mutex g_tagManagerMutex;
-std::map<void*, TagManagerState> g_tagManagerStates;
 std::map<void*, DialogTemplateState> g_dialogTemplateStates;
 std::map<void*, D2DTextState> g_d2dTextFormatStates;
 std::map<void*, D2DTextState> g_d2dTextLayoutStates;
@@ -370,15 +368,12 @@ bool ExtractNamedValue(const std::wstring& buffer, const wchar_t* tagName, std::
 
     return false;
 }
-bool GetTagManagerValue(void* self, const CString* tag, std::wstring* value, bool trim) {
-    std::wstring buffer;
-    {
-        std::lock_guard<std::mutex> lock(g_tagManagerMutex);
-        auto it = g_tagManagerStates.find(self);
-        if (it == g_tagManagerStates.end()) return false;
-        buffer = it->second.buffer;
-    }
-    return ExtractNamedValue(buffer, CStringText(tag), value, trim);
+extern "C" int MS_ABI impl__ExcludeTag_CTagManager__QEAAHPEB_WAEAV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL__H_Z(void*, const wchar_t*, CString*, int);
+bool GetTagManagerValue(void* self, const CString* tag, std::wstring* value, bool) {
+    CString extracted;
+    if (!impl__ExcludeTag_CTagManager__QEAAHPEB_WAEAV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL__H_Z(self, CStringText(tag), &extracted, FALSE)) return false;
+    *value = extracted.GetString();
+    return true;
 }
 bool ReadFileToWideString(const wchar_t* path, std::wstring* output) {
     if (!path || !*path || !output) return false;

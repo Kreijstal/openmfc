@@ -115,7 +115,7 @@ extern "C" void MS_ABI impl__RestoreFocus_CMFCToolBar__UEAAXXZ(CMFCToolBar* pThi
 // exist in the DLL only as those thunks from this translation unit's point of
 // view, so they are called through the thunks -- see AGENTS.md §"impl__".
 extern "C" void MS_ABI impl__RemoveAll_CObList__QEAAXXZ(CObList* pThis);
-extern "C" CObList::POSITION MS_ABI
+extern "C" decltype(CObList::POSITION(nullptr).pNode) MS_ABI
     impl__AddTail_CObList__QEAAPEAU__POSITION__PEAVCObject___Z(CObList* pThis, CObject* value);
 
 // Cross-file thunks used by the InsertButton / drag-over / focus / row-height
@@ -397,9 +397,9 @@ extern "C" void* impl__m_hookMouseHelp_CMFCToolBar__1PEAUHHOOK____EA;
 // CObList::InsertBefore as this DLL defines it (core/collections/CObList.cpp):
 // note that definition takes the POSITION *by address* and dereferences it,
 // so it is called with &pos here.
-extern "C" CObList::POSITION MS_ABI
+extern "C" decltype(CObList::POSITION(nullptr).pNode) MS_ABI
     impl__InsertBefore_CObList__QEAAPEAU__POSITION__PEAU2_PEAVCObject___Z(
-        CObList* pThis, CObList::POSITION* pPos, CObject* value);
+        CObList* pThis, decltype(CObList::POSITION(nullptr).pNode) pPos, CObject* value);
 
 //   featurepack/toolbar/Thunks.cpp         : ??0CMFCToolBarButton@@QEAA@XZ
 extern "C" void* MS_ABI impl___0CMFCToolBarButton__QEAA_XZ(void* pThis);
@@ -5984,7 +5984,7 @@ extern "C" int MS_ABI impl__InsertResetStateButton_CMFCToolBar__IEAAHAEBVCMFCToo
         return -1;
     }
     impl__InsertBefore_CObList__QEAAPEAU__POSITION__PEAU2_PEAVCObject___Z(
-        &pThis->m_OrigResetButtons, &pos, pButton);
+        &pThis->m_OrigResetButtons, pos.pNode, pButton);
     return iInsertAt;
 }
 

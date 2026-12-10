@@ -58,18 +58,18 @@
 // Thunks defined elsewhere in this DLL (see briefing §1: C++ methods of these
 // classes exist only as impl__ exports, so they must be called by thunk name).
 // ---------------------------------------------------------------------------
-extern "C" CObList::POSITION MS_ABI
+extern "C" decltype(CObList::POSITION(nullptr).pNode) MS_ABI
     impl__FindIndex_CObList__QEBAPEAU__POSITION____J_Z(const CObList* pThis, long long nIndex);
-extern "C" CObList::POSITION MS_ABI
+extern "C" decltype(CObList::POSITION(nullptr).pNode) MS_ABI
     impl__AddTail_CObList__QEAAPEAU__POSITION__PEAVCObject___Z(CObList* pThis, CObject* value);
-extern "C" CObList::POSITION MS_ABI
+extern "C" decltype(CObList::POSITION(nullptr).pNode) MS_ABI
     impl__InsertBefore_CObList__QEAAPEAU__POSITION__PEAU2_PEAVCObject___Z(
-        CObList* pThis, CObList::POSITION* pPos, CObject* value);
-extern "C" CObList::POSITION MS_ABI
+        CObList* pThis, decltype(CObList::POSITION(nullptr).pNode) pPos, CObject* value);
+extern "C" decltype(CObList::POSITION(nullptr).pNode) MS_ABI
     impl__InsertAfter_CObList__QEAAPEAU__POSITION__PEAU2_PEAVCObject___Z(
-        CObList* pThis, CObList::POSITION* pPos, CObject* value);
+        CObList* pThis, decltype(CObList::POSITION(nullptr).pNode) pPos, CObject* value);
 extern "C" void MS_ABI
-    impl__RemoveAt_CObList__QEAAXPEAU__POSITION___Z(CObList* pThis, CObList::POSITION* pPos);
+    impl__RemoveAt_CObList__QEAAXPEAU__POSITION___Z(CObList* pThis, decltype(CObList::POSITION(nullptr).pNode) pPos);
 
 extern "C" void MS_ABI impl__ScreenToClient_CWnd__QEBAXPEAUtagRECT___Z(const CWnd* pThis, RECT* pRect);
 extern "C" void MS_ABI impl__ClientToScreen_CWnd__QEBAXPEAUtagRECT___Z(const CWnd* pThis, RECT* pRect);
@@ -1122,14 +1122,14 @@ extern "C" int MS_ABI impl__CheckPanes_CDockingPanesRow__IEAAHAEAVCRect__PEAVCPa
             // row and never put it back.
             if (pNodeBar != nullptr) {
                 CObList::POSITION posHit = PosFromNode(pNodeHit);
-                impl__RemoveAt_CObList__QEAAXPEAU__POSITION___Z(&s->m_lstControlBars, &posHit);
+                impl__RemoveAt_CObList__QEAAXPEAU__POSITION___Z(&s->m_lstControlBars, posHit.pNode);
                 CObList::POSITION posBar = PosFromNode(pNodeBar);
                 if (bForward)
                     impl__InsertBefore_CObList__QEAAPEAU__POSITION__PEAU2_PEAVCObject___Z(
-                        &s->m_lstControlBars, &posBar, reinterpret_cast<CObject*>(pHit));
+                        &s->m_lstControlBars, posBar.pNode, reinterpret_cast<CObject*>(pHit));
                 else
                     impl__InsertAfter_CObList__QEAAPEAU__POSITION__PEAU2_PEAVCObject___Z(
-                        &s->m_lstControlBars, &posBar, reinterpret_cast<CObject*>(pHit));
+                        &s->m_lstControlBars, posBar.pNode, reinterpret_cast<CObject*>(pHit));
             }
 
             impl__ResolveIntersection_CDockingPanesRow__AEAAXPEAVCPane___NAEAPEAX_Z(
@@ -1894,7 +1894,7 @@ extern "C" void MS_ABI impl__OnInsertPane_CDockingPanesRow__MEAAXPEAVCPane___Z(
         CObList::POSITION pos =
             impl__FindIndex_CObList__QEBAPEAU__POSITION____J_Z(&s->m_lstControlBars, nInsertBefore);
         impl__InsertBefore_CObList__QEAAPEAU__POSITION__PEAU2_PEAVCObject___Z(
-            &s->m_lstControlBars, &pos, reinterpret_cast<CObject*>(pControlBar));
+            &s->m_lstControlBars, pos.pNode, reinterpret_cast<CObject*>(pControlBar));
     }
 
     impl__UpdateVisibleState_CDockingPanesRow__UEAAXH_Z(pThis, TRUE);
@@ -1972,7 +1972,7 @@ extern "C" void MS_ABI impl__RemovePane_CDockingPanesRow__UEAAXPEAVCPane___Z(
     impl__StretchPaneDeferWndPos_CPane__UEAAHHAEAPEAX_Z(pControlBar, 0xFFFF, &hdwp);
 
     CObList::POSITION pos = impl__FindIndex_CObList__QEBAPEAU__POSITION____J_Z(&s->m_lstControlBars, nIndex);
-    impl__RemoveAt_CObList__QEAAXPEAU__POSITION___Z(&s->m_lstControlBars, &pos);
+    impl__RemoveAt_CObList__QEAAXPEAU__POSITION___Z(&s->m_lstControlBars, pos.pNode);
     pControlBar->m_pDockBarRow = nullptr;
 
     if (ListCount(s) == 0) {
@@ -2014,9 +2014,9 @@ extern "C" int MS_ABI impl__ReplacePane_CDockingPanesRow__UEAAHPEAVCPane__0_Z(
 
     CObList::POSITION pos = impl__FindIndex_CObList__QEBAPEAU__POSITION____J_Z(&s->m_lstControlBars, nIndex);
     impl__InsertAfter_CObList__QEAAPEAU__POSITION__PEAU2_PEAVCObject___Z(
-        &s->m_lstControlBars, &pos, reinterpret_cast<CObject*>(pBarNew));
+        &s->m_lstControlBars, pos.pNode, reinterpret_cast<CObject*>(pBarNew));
     pos = impl__FindIndex_CObList__QEBAPEAU__POSITION____J_Z(&s->m_lstControlBars, nIndex);
-    impl__RemoveAt_CObList__QEAAXPEAU__POSITION___Z(&s->m_lstControlBars, &pos);
+    impl__RemoveAt_CObList__QEAAXPEAU__POSITION___Z(&s->m_lstControlBars, pos.pNode);
     return TRUE;
 }
 

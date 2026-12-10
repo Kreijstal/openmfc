@@ -27,13 +27,10 @@ namespace openmfc { namespace detail { namespace cchecklistbox {
 using ItemStateMap = std::unordered_map<int, int>;
 } } }
 namespace openmfc { namespace detail { namespace cchecklistbox {
-extern std::unordered_map<const CCheckListBox*, ItemStateMap> g_checkStates;
 } } }
 namespace openmfc { namespace detail { namespace cchecklistbox {
-extern std::unordered_map<const CCheckListBox*, ItemStateMap> g_itemEnabledStates;
 } } }
 namespace openmfc { namespace detail { namespace cchecklistbox {
-extern std::unordered_map<const CCheckListBox*, unsigned int> g_checkStyles;
 } } }
 
 namespace openmfc { namespace detail { namespace cchecklistbox {

@@ -88,7 +88,7 @@ extern "C" void  MS_ABI impl__GetWindowTextW_CWnd__QEBAXAEAV__CStringT__WV__StrT
 extern "C" void  MS_ABI impl__AfxThrowOleException__YAXJ_Z(LONG sc);                          // detail/MfcExceptionsSupport.cpp
 extern "C" void  MS_ABI impl__AfxThrowInvalidArgException__YAXXZ();                           // detail/MfcExceptionsSupport.cpp
 extern "C" int   MS_ABI impl__UTF8ToString_CMFCControlContainer__SAHPEBDAEAV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL__H_Z(const char* pszUTF8, CString* pStrResult, int cbUTF8); // controls/CMFCControlContainer.cpp
-extern "C" void  MS_ABI impl___0CTagManager__QEAA_PEB_W_Z(void* pThis, const wchar_t* lpszBuffer);   // controls/CTagManager.cpp
+extern "C" void* MS_ABI impl___0CTagManager__QEAA_PEB_W_Z(void* pThis, const wchar_t* lpszBuffer);   // controls/CTagManager.cpp
 extern "C" void  MS_ABI impl___1CTagManager__UEAA_XZ(void* pThis);                                  // controls/CTagManager.cpp
 extern "C" int   MS_ABI impl__ExcludeTag_CTagManager__QEAAHPEB_WAEAV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL__H_Z(void* pThis, const wchar_t* lpszTag, CString* pStrValue, int bIsCharsList); // controls/CTagManager.cpp
 extern "C" int   MS_ABI impl__ReadBoolProp__YAHAEAVCTagManager__PEB_WAEAH_Z(void* pTagManager, const wchar_t* lpszTag, int* pValue);   // featurepack/CMFC_misc_stubs.cpp

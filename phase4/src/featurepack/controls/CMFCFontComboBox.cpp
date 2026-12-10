@@ -200,7 +200,7 @@ extern "C" void  MS_ABI impl__AfxThrowOleException__YAXJ_Z(LONG sc);            
 extern "C" void  MS_ABI impl__Initialize_AFX_GLOBAL_DATA__QEAAXXZ(void* pThis);              // core/runtime/AFX_GLOBAL_DATA.cpp
 extern "C" int   MS_ABI impl__UTF8ToString_CMFCControlContainer__SAHPEBDAEAV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL__H_Z(
     const char* pszUTF8, CString* pStrResult, int cbUTF8);                                     // featurepack/controls/CMFCControlContainer.cpp
-extern "C" void  MS_ABI impl___0CTagManager__QEAA_PEB_W_Z(void* pThis, const wchar_t* lpszBuffer); // featurepack/controls/CTagManager.cpp
+extern "C" void* MS_ABI impl___0CTagManager__QEAA_PEB_W_Z(void* pThis, const wchar_t* lpszBuffer); // featurepack/controls/CTagManager.cpp
 extern "C" void  MS_ABI impl___1CTagManager__UEAA_XZ(void* pThis);                           // featurepack/controls/CTagManager.cpp
 extern "C" int   MS_ABI impl__ReadBoolProp__YAHAEAVCTagManager__PEB_WAEAH_Z(void* pTagManager, const wchar_t* lpszTag, int* pValue); // featurepack/CMFC_misc_stubs.cpp
 

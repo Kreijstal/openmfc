@@ -153,16 +153,14 @@ struct S_BoolArray {
 static_assert(sizeof(S_BoolArray) == 0x28, "CArray<BOOL,BOOL> is 0x28 bytes (0xf0 + 0x28 == 0x118)");
 
 struct alignas(8) S_ToolbarsListCheckBox {
-    unsigned char base[0xe8];   // CWnd / CListBox part (OpenMFC sizeof(CWnd) == 0xe8, asserted below)
-    int           m_cyText;     // +0xe8 retail CCheckListBox::m_cyText
-    unsigned int  m_nStyle;     // +0xec retail CCheckListBox::m_nStyle
+    CCheckListBox base;         // Retail base, including m_cyText / m_nStyle.
     S_BoolArray   m_arCheckData;// +0xf0
 };
 static_assert(sizeof(CWnd) == 0xe8, "retail CCheckListBox's own members start at +0xe8 (ctor's store after ??0CWnd)");
-static_assert(sizeof(CCheckListBox) == 0xe8, "OpenMFC CCheckListBox declares no members, so +0xe8.. belongs to this block");
+static_assert(sizeof(CCheckListBox) == 0xf0, "retail checklist base size");
 static_assert(offsetof(CWnd, m_hWnd) == 0x40, "retail reads m_hWnd at +0x40");
-static_assert(offsetof(S_ToolbarsListCheckBox, m_cyText) == 0xe8, "m_cyText");
-static_assert(offsetof(S_ToolbarsListCheckBox, m_nStyle) == 0xec, "m_nStyle");
+static_assert(offsetof(CCheckListBox, m_cyText) == 0xe8, "m_cyText");
+static_assert(offsetof(CCheckListBox, m_nStyle) == 0xec, "m_nStyle");
 static_assert(offsetof(S_ToolbarsListCheckBox, m_arCheckData) == 0xf0, "m_arCheckData");
 static_assert(offsetof(S_ToolbarsListCheckBox, m_arCheckData) + offsetof(S_BoolArray, m_pData) == 0xf8, "m_arCheckData.m_pData");
 static_assert(offsetof(S_ToolbarsListCheckBox, m_arCheckData) + offsetof(S_BoolArray, m_nSize) == 0x100, "m_arCheckData.m_nSize");
@@ -298,8 +296,8 @@ extern "C" void* MS_ABI impl___0CMFCToolBarsListCheckBox__QEAA_XZ(void* pThis) {
     impl___0CWnd__QEAA_XZ(pThis);
     std::memcpy(&s_cwndVptr, pThis, sizeof s_cwndVptr);
     S_ToolbarsListCheckBox* d = D(pThis);
-    d->m_cyText = 0;
-    d->m_nStyle = 0;
+    d->base.m_cyText = 0;
+    d->base.m_nStyle = 0;
     d->m_arCheckData.vptr = nullptr;
     d->m_arCheckData.m_pData = nullptr;
     d->m_arCheckData.m_nGrowBy = 0;

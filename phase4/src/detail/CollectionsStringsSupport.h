@@ -24,9 +24,7 @@ using namespace openmfc::detail::collectionsstrings;
 #endif
 
 namespace openmfc { namespace detail { namespace collectionsstrings {
-struct TagManagerState {
-    std::wstring buffer;
-};
+
 } } }
 
 namespace openmfc { namespace detail { namespace collectionsstrings {
@@ -143,10 +141,10 @@ struct PictureHolderState {
 } } }
 
 namespace openmfc { namespace detail { namespace collectionsstrings {
-extern std::mutex g_tagManagerMutex;
+
 } } }
 namespace openmfc { namespace detail { namespace collectionsstrings {
-extern std::map<void*, TagManagerState> g_tagManagerStates;
+
 } } }
 namespace openmfc { namespace detail { namespace collectionsstrings {
 extern std::map<void*, DialogTemplateState> g_dialogTemplateStates;

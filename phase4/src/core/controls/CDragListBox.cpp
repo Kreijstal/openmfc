@@ -2,6 +2,7 @@
 // Sources: ctrlcore.cpp
 
 #define OPENMFC_APPCORE_IMPL
+#include "detail/RetailControlVftables.h"
 
 #include "detail/CtrlcoreSupport.h"
 
@@ -16,7 +17,7 @@ extern "C" int MS_ABI impl__OnChildNotify_CDragListBox__MEAAHI_K_JPEA_J_Z(
 }
 // Symbol: ?PreSubclassWindow@CDragListBox@@UEAAXXZ
 extern "C" void MS_ABI impl__PreSubclassWindow_CDragListBox__UEAAXXZ(CDragListBox* pThis) {
-    g_dragSourceItem.erase(pThis);
+    pThis->m_nLast = -1;
     impl__PreSubclassWindow_CWnd__UEAAXXZ(pThis);
 }
 // Symbol: ?BeginDrag@CDragListBox@@UEAAHVCPoint@@@Z
@@ -47,35 +48,65 @@ extern "C" void MS_ABI impl__DrawSingle_CDragListBox__QEAAXH_Z(CDragListBox* pTh
 extern "C" void MS_ABI impl___1CDragListBox__UEAA_XZ(CDragListBox* pThis) {
     if (pThis) pThis->CDragListBox::~CDragListBox();
 }
-int CDragListBox::BeginDrag(CPoint pt) {
-    int nIndex = ListBoxItemFromPoint_Ctrlcore(m_hWnd, pt);
-    if (nIndex == LB_ERR) nIndex = GetCurSel();
-    if (nIndex == LB_ERR) return FALSE;
-    g_dragSourceItem[this] = nIndex;
+namespace {
+void DragInsert(CDragListBox* p, int index) {
+    reinterpret_cast<void (MS_ABI*)(void*, int)>((*reinterpret_cast<void***>(p))[98])(p, index);
+}
+}
+extern "C" CBrush* MS_ABI impl__GetHalftoneBrush_CDC__SAPEAVCBrush__XZ();
+// Retail 0x2944f0 / 0x294540 / 0x294560.
+int CDragListBox::BeginDrag(CPoint point) {
+    m_nLast = -1;
+    DragInsert(this, ::LBItemFromPt(m_hWnd, POINT{point.x, point.y}, TRUE));
     return TRUE;
 }
-CDragListBox::~CDragListBox() {
-    g_dragSourceItem.erase(this);
+CDragListBox::~CDragListBox() { InstallControlVft(this, g_retailVft_CDragListBox); }
+void CDragListBox::CancelDrag(CPoint) { DragInsert(this, -1); }
+unsigned int CDragListBox::Dragging(CPoint point) {
+    POINT pt{point.x, point.y};
+    int index = ::LBItemFromPt(m_hWnd, pt, FALSE);
+    DragInsert(this, index);
+    ::LBItemFromPt(m_hWnd, pt, TRUE);
+    return index == -1 ? DL_STOPCURSOR : DL_MOVECURSOR;
 }
-void CDragListBox::CancelDrag(CPoint) {
-    g_dragSourceItem.erase(this);
+// Retail 0x2945c0: move the string and its user data, preserving the insertion index.
+void CDragListBox::Dropped(int source, CPoint point) {
+    DragInsert(this, -1);
+    int target = ::LBItemFromPt(m_hWnd, POINT{point.x, point.y}, TRUE);
+    if (source == -1 || target == -1 || target == source || target == source + 1) return;
+    int length = static_cast<int>(::SendMessageW(m_hWnd, LB_GETTEXTLEN, source, 0));
+    CString text;
+    wchar_t* buffer = text.GetBuffer(length > 0 ? length + 1 : 1);
+    int copied = static_cast<int>(::SendMessageW(m_hWnd, LB_GETTEXT, source, reinterpret_cast<LPARAM>(buffer)));
+    text.ReleaseBuffer(copied < 0 ? 0 : copied);
+    LRESULT data = ::SendMessageW(m_hWnd, LB_GETITEMDATA, source, 0);
+    ::SendMessageW(m_hWnd, LB_DELETESTRING, source, 0);
+    if (source < target) --target;
+    int inserted = static_cast<int>(::SendMessageW(m_hWnd, LB_INSERTSTRING, target, reinterpret_cast<LPARAM>(text.GetString())));
+    ::SendMessageW(m_hWnd, LB_SETITEMDATA, inserted, data);
+    ::SendMessageW(m_hWnd, LB_SETCURSEL, inserted, 0);
 }
-unsigned int CDragListBox::Dragging(CPoint pt) {
-    return (unsigned int)ListBoxItemFromPoint_Ctrlcore(m_hWnd, pt);
+// Retail 0x294700 / 0x294740: XOR the old marker off and the new marker on.
+void CDragListBox::DrawInsert(int index) {
+    if (m_nLast == index) return;
+    DrawSingle(m_nLast);
+    DrawSingle(index);
+    m_nLast = index;
 }
-void CDragListBox::Dropped(int nSrcIndex, CPoint pt) {
-    int nDst = ListBoxItemFromPoint_Ctrlcore(m_hWnd, pt);
-    if (nDst == LB_ERR) nDst = nSrcIndex;
-    if (nDst != LB_ERR) SetCurSel(nDst);
-    g_dragSourceItem.erase(this);
-}
-void CDragListBox::DrawInsert(int nItem) {
-    if (m_hWnd && nItem >= 0) ::SendMessageW(m_hWnd, LB_SETTOPINDEX, nItem, 0);
-}
-void CDragListBox::DrawSingle(int nItem) {
-    if (!m_hWnd || nItem < 0) return;
-    RECT rc = {};
-    if (::SendMessageW(m_hWnd, LB_GETITEMRECT, nItem, (LPARAM)&rc) != LB_ERR) {
-        ::InvalidateRect(m_hWnd, &rc, TRUE);
-    }
+void CDragListBox::DrawSingle(int index) {
+    if (index == -1) return;
+    CBrush* brush = impl__GetHalftoneBrush_CDC__SAPEAVCBrush__XZ();
+    RECT rect{};
+    ::GetClientRect(m_hWnd, &rect);
+    HRGN clip = ::CreateRectRgnIndirect(&rect);
+    HDC dc = ::GetDC(m_hWnd);
+    ::SelectClipRgn(dc, clip);
+    ::SendMessageW(m_hWnd, LB_GETITEMRECT, index, reinterpret_cast<LPARAM>(&rect));
+    rect.bottom = rect.top + 2;
+    rect.top -= 2;
+    HGDIOBJ old = ::SelectObject(dc, brush ? brush->m_hObject : nullptr);
+    ::PatBlt(dc, rect.left, rect.top, rect.right - rect.left, rect.bottom - rect.top, PATINVERT);
+    ::SelectObject(dc, old);
+    ::ReleaseDC(m_hWnd, dc);
+    ::DeleteObject(clip);
 }

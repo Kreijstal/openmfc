@@ -120,7 +120,7 @@ extern "C" void MS_ABI impl__AfxThrowArchiveException__YAXHPEB_W_Z(int cause, co
 // core/collections/CObList.cpp:10 / :14 / :31
 extern "C" void* MS_ABI impl___0CObList__QEAA__J_Z(CObList* pThis, long long nBlockSize);
 extern "C" void MS_ABI impl___1CObList__UEAA_XZ(CObList* pThis);
-extern "C" CObList::POSITION MS_ABI impl__FindIndex_CObList__QEBAPEAU__POSITION____J_Z(
+extern "C" decltype(CObList::POSITION(nullptr).pNode) MS_ABI impl__FindIndex_CObList__QEBAPEAU__POSITION____J_Z(
     const CObList* pThis, long long nIndex);
 // docking/RuntimeClasses.cpp:262 / :268, core/frame/CFrameWnd.cpp:47,
 // docking/CDockablePane.cpp:450
