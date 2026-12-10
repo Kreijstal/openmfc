@@ -1,3 +1,5 @@
+#include "detail/FramePosition.h"
+#include "detail/FrameVirtualCall.h"
 // CPane — OpenMFC implementation.
 // Sources: cbarcore.cpp, mfccore.cpp
 
@@ -424,13 +426,6 @@ struct RecentDockSiteRowsView {
     unsigned char base[0x1e0];
     CObList rows;
 };
-struct MDIFrameTabbedDocumentFlagView {
-    unsigned char base[0x208];
-    int canBeTabbedDocument;
-};
-struct MDIFramePaddingAccess : CMDIFrameWndEx {
-    using CMDIFrameWndEx::_mdiframewndex_padding;
-};
 struct RecentDockSiteIDView {
     unsigned char base[0x218];
     UINT dockBarID;
@@ -443,12 +438,8 @@ struct RecentDockSiteRowNode {
 static_assert(sizeof(CObList) == 0x38, "retail CDockSite CObList size");
 static_assert(offsetof(RecentDockSiteRowsView, rows) == 0x1e0,
               "retail CDockSite row list offset");
-static_assert(offsetof(MDIFrameTabbedDocumentFlagView, canBeTabbedDocument) == 0x208,
+static_assert(offsetof(CMDIFrameWndEx, m_bCanConvertControlBarToMDIChild) == 0x208,
               "retail CMDIFrameWndEx tabbed-document flag offset");
-static_assert(offsetof(MDIFramePaddingAccess, _mdiframewndex_padding) == 0x1e8,
-              "CMDIFrameWndEx padding starts at retail +0x1e8");
-static_assert(sizeof(MDIFramePaddingAccess::_mdiframewndex_padding) >= 0x24,
-              "CMDIFrameWndEx padding contains the retail +0x208 field");
 static_assert(offsetof(RecentDockSiteIDView, dockBarID) == 0x218,
               "retail CDockSite dock-bar ID offset");
 static_assert(sizeof(CObList::POSITION) == sizeof(void*), "CObList POSITION is one pointer");
@@ -460,7 +451,7 @@ inline int FindRecentDockSiteRowIndex(CDockBar* pDockSite, const void* pRow) {
     if (pDockSite == nullptr || pRow == nullptr) return 0;
     auto* pRows = &reinterpret_cast<RecentDockSiteRowsView*>(pDockSite)->rows;
     CObList::POSITION position =
-        impl__FindIndex_CObList__QEBAPEAU__POSITION____J_Z(pRows, 0);
+        openmfc::detail::FramePosition(impl__FindIndex_CObList__QEBAPEAU__POSITION____J_Z(pRows, 0));
     RecentDockSiteRowNode* node = nullptr;
     std::memcpy(&node, &position, sizeof(node));
     int index = 0;
@@ -773,8 +764,7 @@ extern "C" int MS_ABI impl__CanBeTabbedDocument_CPane__UEBAHXZ(const CPane* pThi
             impl__GetThisClass_CMDIFrameWndEx__SAPEAUCRuntimeClass__XZ())) {
         return FALSE;
     }
-    const int value = reinterpret_cast<const MDIFrameTabbedDocumentFlagView*>(pFrame)
-                          ->canBeTabbedDocument;
+    const int value = static_cast<const CMDIFrameWndEx*>(pFrame)->m_bCanConvertControlBarToMDIChild;
     return value != 0 ? TRUE : FALSE;
 }
 
@@ -965,7 +955,7 @@ std::optional<openmfc::docking_state::PaneFloatRestore> CaptureFloatRestore(
 
 BOOL CPane::FloatPaneWindow(const RECT& requested, int method, bool show, CDockingManager* manager) {
     const HWND pane = m_hWnd;
-    if (!pane || !CanFloat() || m_bIsMDITabbed) return FALSE;
+    if (!pane || !openmfc::detail::FrameCompatibleVirtualCall<0x3a8>(this, &CBasePane::CanFloat) || m_bIsMDITabbed) return FALSE;
     auto* dockable = IsKindOf(RUNTIME_CLASS(CDockablePane)) ? static_cast<CDockablePane*>(this) : nullptr;
     if (dockable && dockable->IsAutoHideMode()) return FALSE;
     auto* group = static_cast<CBaseTabbedPane*>(

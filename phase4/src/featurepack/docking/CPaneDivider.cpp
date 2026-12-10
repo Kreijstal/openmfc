@@ -1,3 +1,4 @@
+#include "detail/FramePosition.h"
 // CPaneDivider — OpenMFC implementation.
 // Sources: cbarcore.cpp
 //
@@ -322,7 +323,7 @@ struct ObNode {
 static_assert(sizeof(CObList::POSITION) == sizeof(void*), "POSITION is one pointer");
 inline ObNode* HeadNode(const CObList* pList) {
     ObNode* p = nullptr;
-    CObList::POSITION pos = impl__FindIndex_CObList__QEBAPEAU__POSITION____J_Z(pList, 0);
+    CObList::POSITION pos = openmfc::detail::FramePosition(impl__FindIndex_CObList__QEBAPEAU__POSITION____J_Z(pList, 0));
     std::memcpy(&p, &pos, sizeof p);
     return p;
 }

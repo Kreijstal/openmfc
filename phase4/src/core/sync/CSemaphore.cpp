@@ -29,7 +29,9 @@ CSemaphore::CSemaphore(LONG lInitialCount, LONG lMaxCount,
                        const wchar_t* pstrName,
                        LPSECURITY_ATTRIBUTES lpsaAttributes)
     : CSyncObject(pstrName) {
+    OpenMFC_InstallRetailVft_CSemaphore(this);
     m_hObject = ::CreateSemaphoreW(lpsaAttributes, lInitialCount, lMaxCount, pstrName);
+    if (!m_hObject) impl__AfxThrowResourceException__YAXXZ();
 }
 CSemaphore::~CSemaphore() {
     // Base class destructor closes handle

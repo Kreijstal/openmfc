@@ -263,7 +263,7 @@ extern "C" void* MS_ABI impl___0CFileDialog__QEAA_HPEB_W0K0PEAVCWnd__KH_Z(
     void* p, int bOpenFileDialog, const wchar_t* lpszDefExt, const wchar_t* lpszFileName, unsigned long dwFlags,
     const wchar_t* lpszFilter, CWnd* pParentWnd, unsigned long dwSize, int bVistaStyle);
 extern "C" intptr_t MS_ABI impl__DoModal_CFileDialog__UEAA_JXZ(CFileDialog* pThis);
-extern "C" void MS_ABI impl__GetPathName_CFileDialog__QEBA_AV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL__XZ(CString* __ret, const CFileDialog* pThis);
+extern "C" void MS_ABI impl__GetPathName_CFileDialog__QEBA_AV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL__XZ(const CFileDialog* pThis, CString* __ret);
 extern "C" void MS_ABI impl___1CFileDialog__UEAA_XZ(CFileDialog* pThis);
 // featurepack/controls/CTagManager.cpp, featurepack/controls/CMFCControlContainer.cpp
 extern "C" void* MS_ABI impl___0CTagManager__QEAA_PEB_W_Z(void* self, const wchar_t* buffer);
@@ -1046,12 +1046,12 @@ extern "C" void MS_ABI impl__OnBrowse_CMFCEditBrowseCtrl__UEAAXXZ(void* pThis) {
         bool bChanged = false;
         if (impl__DoModal_CFileDialog__UEAA_JXZ(pDlg) == IDOK) {
             CString strPath;
-            impl__GetPathName_CFileDialog__QEBA_AV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL__XZ(&strPath, pDlg);
+            impl__GetPathName_CFileDialog__QEBA_AV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL__XZ(pDlg, &strPath);
             bChanged = std::wcscmp(strFile.GetString(), strPath.GetString()) != 0;
         }
         if (bChanged) {
             CString strPath;
-            impl__GetPathName_CFileDialog__QEBA_AV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL__XZ(&strPath, pDlg);
+            impl__GetPathName_CFileDialog__QEBA_AV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL__XZ(pDlg, &strPath);
             impl__SetWindowTextW_CWnd__QEAAXPEB_W_Z(pWnd, strPath.GetString());
             ::SendMessage(hWnd, EM_SETMODIFY, TRUE, 0);
             DispatchOnAfterUpdate(pThis);

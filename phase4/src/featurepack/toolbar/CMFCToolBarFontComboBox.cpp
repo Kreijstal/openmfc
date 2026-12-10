@@ -1,3 +1,4 @@
+#include "detail/FramePosition.h"
 // CMFCToolBarFontComboBox — OpenMFC implementation.
 // Sources: manual_small_stub_implementations.cpp
 //
@@ -281,7 +282,7 @@ CObList::POSITION PosFromNode(FontNode* p) {
     return pos;
 }
 FontNode* ListHead(const CObList* pList) {
-    return NodeFromPos(impl__FindIndex_CObList__QEBAPEAU__POSITION____J_Z(pList, 0));
+    return NodeFromPos(openmfc::detail::FramePosition(impl__FindIndex_CObList__QEBAPEAU__POSITION____J_Z(pList, 0)));
 }
 
 // The static m_lstFonts.  Retail's object is a live CObList, constant-
@@ -459,7 +460,7 @@ extern "C" int MS_ABI impl__AddFont_CMFCToolBarFontComboBox__MEAAHPEAUtagENUMLOG
             return TRUE;
         }
     }
-    impl__AddTail_CObList__QEAAPEAU__POSITION__PEAVCObject___Z(pList, reinterpret_cast<CObject*>(pDesc));
+    openmfc::detail::FramePosition(impl__AddTail_CObList__QEAAPEAU__POSITION__PEAVCObject___Z(pList, reinterpret_cast<CObject*>(pDesc)));
     return TRUE;
 }
 

@@ -1,3 +1,4 @@
+#include "detail/RibbonRetailVtables.h"
 // CMFCRibbonSeparator — OpenMFC implementation.
 // Sources: global_mfc-feature-23_impl.cpp, mfccore.cpp
 
@@ -69,5 +70,7 @@ extern "C" void MS_ABI impl__OnDrawOnList_CMFCRibbonSeparator__MEAAXPEAVCDC__V__
 {
     if (!pThis) return;
 }
-CMFCRibbonSeparator::CMFCRibbonSeparator() { memset(_pad, 0, sizeof(_pad)); }
+CMFCRibbonSeparator::CMFCRibbonSeparator() { OpenMfcInstallRetailVft_CMFCRibbonSeparator(this); }
 CMFCRibbonSeparator::~CMFCRibbonSeparator() {}
+
+CMFCRibbonSeparator::CMFCRibbonSeparator(int horiz) : CMFCRibbonSeparator() { m_bIsHoriz = horiz; }

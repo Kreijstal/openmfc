@@ -195,13 +195,13 @@ extern "C" unsigned int impl__AFX_WM_WINDOW_HELP__3IA =
 // Array allocation/deletion exports live in NativeMemoryOperators.cpp.
 // Symbol: ??$HashKey@PEB_W@@YAIPEB_W@Z
 extern "C" unsigned int MS_ABI impl____HashKey_PEB_W__YAIPEB_W_Z(const wchar_t* key) {
-    unsigned int nHash = 0;
-    if (key) {
-        while (*key) {
-            nHash = (nHash << 5) + nHash + static_cast<unsigned int>(*key++);
-        }
-    }
-    return nHash;
+    // Retail 0x2731c0. Sample at length/10+1, multiply before XOR.
+    if (!key) { AfxThrowInvalidArgException(); return 0; }
+    const UINT length = static_cast<UINT>(std::wcslen(key));
+    const UINT stride = length / 10 + 1;
+    UINT hash = 0x811c9dc5;
+    for (UINT i = 0; i < length; i += stride) hash = hash * 0x1000193 ^ static_cast<UINT>(key[i]);
+    return hash;
 }
 // Symbol: ??$HashKey@PEBD@@YAIPEBD@Z
 extern "C" unsigned int MS_ABI impl____HashKey_PEBD__YAIPEBD_Z(const char* key) {
@@ -336,6 +336,8 @@ extern "C" int MS_ABI impl__AfxIsValidAtom__YAHPEB_W_Z(const wchar_t* lpszAtomNa
     ATOM atom = ::GlobalFindAtomW(lpszAtomName);
     return (atom != 0) ? TRUE : FALSE;
 }
+extern "C" void MS_ABI impl__AfxLockGlobals__YAXH_Z(int);
+extern "C" void MS_ABI impl__AfxUnlockGlobals__YAXH_Z(int);
 // AfxRegisterClass - Register a window class with MFC-style defaults
 // Symbol: ?AfxRegisterClass@@YAHPEAUtagWNDCLASSW@@@Z
 // Ordinal: 2311
@@ -356,6 +358,21 @@ extern "C" int MS_ABI impl__AfxRegisterClass__YAHPEAUtagWNDCLASSW___Z(WNDCLASSW*
             return TRUE;  // Already registered, that's ok
         }
         return FALSE;
+    }
+
+    // Retail 0x28c41f..0x28c477 tracks newly registered DLL classes in
+    // the current module's newline-separated unregister list.
+    auto* module = ResolveCurrentModuleState();
+    if (module->m_bDLL) {
+        impl__AfxLockGlobals__YAXH_Z(1);
+        try {
+            module->m_strUnregisterList += lpWndClass->lpszClassName;
+            module->m_strUnregisterList += L'\n';
+        } catch (...) {
+            impl__AfxUnlockGlobals__YAXH_Z(1);
+            throw;
+        }
+        impl__AfxUnlockGlobals__YAXH_Z(1);
     }
 
     // Track the registered class

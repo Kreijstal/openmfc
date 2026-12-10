@@ -1,3 +1,4 @@
+#include "detail/FramePosition.h"
 // CMFCTasksPaneFrameWnd — OpenMFC implementation.
 // Sources: manual_small_stub_implementations.cpp
 //

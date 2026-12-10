@@ -2911,8 +2911,12 @@ extern "C" int MS_ABI impl__AfxUnregisterSiteFactory__YAHPEAVIControlSiteFactory
     ::LeaveCriticalSection(pLock);
     return bResult;
 }
+namespace openmfc { namespace detail { namespace regcore {
+void UnregisterModuleWindowClasses();
+} } }
 // Symbol: ?AfxUnregisterWndClasses@@YAXXZ
 extern "C" void MS_ABI impl__AfxUnregisterWndClasses__YAXXZ() {
+    openmfc::detail::regcore::UnregisterModuleWindowClasses();
     // OpenMFC only tracks the single base OpenMFC window-class atom; unwind
     // it the same way RegisterOpenMFCClass registers it. Real MFC also
     // unregisters AfxControlBar/AfxMDIFrame/etc., which OpenMFC does not

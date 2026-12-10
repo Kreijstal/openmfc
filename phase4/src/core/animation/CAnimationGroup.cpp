@@ -1,3 +1,4 @@
+#include "detail/FramePosition.h"
 // CAnimationGroup — OpenMFC implementation.
 // Sources: manual_small_stub_implementations.cpp
 //
@@ -155,7 +156,7 @@ static_assert(offsetof(GrpNode, data) == 0x10, "CNode::data");
 
 // Replaces retail's direct read of CObList::m_pNodeHead (see the file header).
 inline GrpNode* HeadNode(const CObList* list) {
-    CObList::POSITION pos = impl__FindIndex_CObList__QEBAPEAU__POSITION____J_Z(list, 0);
+    CObList::POSITION pos = openmfc::detail::FramePosition(impl__FindIndex_CObList__QEBAPEAU__POSITION____J_Z(list, 0));
     GrpNode* node = nullptr;
     std::memcpy(&node, &pos, sizeof(node));
     return node;

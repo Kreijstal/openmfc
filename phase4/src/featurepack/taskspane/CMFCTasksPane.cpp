@@ -1,3 +1,4 @@
+#include "detail/FramePosition.h"
 // CMFCTasksPane — OpenMFC implementation.
 // Sources: ctrlcore.cpp, global_mfc-feature-20_impl.cpp, mfccore.cpp
 
@@ -76,7 +77,7 @@ extern "C" decltype(CObList::POSITION(nullptr).pNode) MS_ABI impl__AddTail_CObLi
     CObList* pThis, CObject* value);
 extern "C" void MS_ABI impl__RemoveAt_CObList__QEAAXPEAU__POSITION___Z(CObList* pThis, decltype(CObList::POSITION(nullptr).pNode) pPos);
 extern "C" CObject* MS_ABI impl__RemoveHead_CObList__QEAAPEAVCObject__XZ(CObList* pThis);
-extern "C" CStringList::POSITION MS_ABI
+extern "C" void* MS_ABI
     impl__AddTail_CStringList__QEAAPEAU__POSITION__AEBV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL___Z(
         CStringList* pThis, const CString& value);
 extern "C" CWnd* MS_ABI impl__FromHandle_CWnd__SAPEAV1_PEAUHWND_____Z(HWND hWnd);
@@ -206,6 +207,7 @@ extern "C" unsigned __int64 MS_ABI impl__GetLength_CMemFile__UEBA_KXZ(const CMem
 extern "C" void* MS_ABI impl___0CArchive__QEAA_PEAVCFile__IHPEAX_Z(void* pThis, CFile* pFile, unsigned int nMode, int nBufSize, void* lpBuf);
 extern "C" void  MS_ABI impl__Flush_CArchive__QEAAXXZ(CArchive* pThis);
 extern "C" void  MS_ABI impl___1CArchive__QEAA_XZ(void* pThis);
+extern "C" void* MS_ABI impl___0CMFCCaptionMenuButton__QEAA_IH_Z(void*, unsigned, int);
 extern "C" void MS_ABI impl__SetCaptionButtons_CDockablePane__MEAAXXZ(CDockablePane* pThis);
 extern "C" void MS_ABI impl__OnUpdateCmdUI_CDockablePane__UEAAXPEAVCFrameWnd__H_Z(CDockablePane* pThis, CFrameWnd* pTarget, int bDisableIfNoHndler);
 extern "C" int  MS_ABI impl__PreTranslateMessage_CDockablePane__UEAAHPEAUtagMSG___Z(CDockablePane* pThis, MSG* pMsg);
@@ -220,6 +222,8 @@ extern "C" void MS_ABI impl__UpdateMenuButtonText_CMFCTasksPaneToolBar__QEAAXAEB
 
 static RECT* TpRect(CRect& r) { return reinterpret_cast<RECT*>(&r); }
 static const RECT* TpRect(const CRect& r) { return reinterpret_cast<const RECT*>(&r); }
+extern "C" void MS_ABI impl__RemoveCaptionButtons_CDockablePane__IEAAXXZ(CDockablePane*);
+namespace { CDockablePane& TasksCaptionPane(CMFCTasksPane* tasks) { return *tasks; } }
 namespace {
 
 typedef S_MfcFeature20Impl TP;                       // retail CMFCTasksPane view
@@ -298,7 +302,7 @@ inline CObList::POSITION PosFromNode(TpNode* node) {
 // when the index is out of range.
 inline TpNode* NodeAt(const CObList* list, long long n) {
     if (n < 0) return nullptr;
-    return NodeFromPos(impl__FindIndex_CObList__QEBAPEAU__POSITION____J_Z(list, n));
+    return NodeFromPos(openmfc::detail::FramePosition(impl__FindIndex_CObList__QEBAPEAU__POSITION____J_Z(list, n)));
 }
 inline TpNode* HeadNode(const CObList* list) { return NodeAt(list, 0); }
 // CObList's native count is the same word read by inline retail clients.
@@ -645,7 +649,7 @@ extern "C" void MS_ABI impl__OnPressButtons_CMFCTasksPane__MEAAXI_Z(
         break;
     case 0x19: {
         void* pBtn = impl__FindButtonByHit_CDockablePane__IEBAPEAVCMFCCaptionButton__I_Z(
-            reinterpret_cast<const CDockablePane*>(pThis), 0x19u);
+            &TasksCaptionPane(pThis), 0x19u);
         if (pBtn == nullptr) break;
         TP* self = View(pThis);
         self->m_bMenuBtnPressed = TRUE;
@@ -1319,7 +1323,7 @@ extern "C" int MS_ABI impl__AddWindow_CMFCTasksPane__QEAAHHPEAUHWND____HH_K_Z(
     if (gnode == nullptr) return -1;
     TPGroup* pGroup = reinterpret_cast<TPGroup*>(gnode->data);
     TPTask* pTask = NewTask(pGroup, L"", -1, 0u, dwUserData, hwndTask, bAutoDestroyWindow, nWindowHeight);
-    impl__AddTail_CObList__QEAAPEAU__POSITION__PEAVCObject___Z(TaskList(pGroup), reinterpret_cast<CObject*>(pTask));
+    openmfc::detail::FramePosition(impl__AddTail_CObList__QEAAPEAU__POSITION__PEAVCObject___Z(TaskList(pGroup), reinterpret_cast<CObject*>(pTask)));
     impl__AdjustScroll_CMFCTasksPane__IEAAXXZ(pThis);
     reinterpret_cast<int (MS_ABI*)(void*, BOOL)>((*reinterpret_cast<void***>(pThis))[250])(pThis, FALSE);
     return static_cast<int>(ListCount(TaskList(pGroup))) - 1;
@@ -1789,13 +1793,14 @@ extern "C" void MS_ABI impl__DrawCaption_CMFCTasksPane__MEAAXPEAVCDC__VCRect___Z
     for (INT_PTR i = 0; i < pThis->m_arrButtons.GetSize(); ++i) {
         auto* b = pThis->m_arrButtons[i];
         if (b->m_nHit == 0x17 || b->m_nHit == 0x18 || b->m_nHit == 0x19)
-            b->m_bHidden = !(bMultiPage && self->m_bUseNavigationToolbar == 0);
+            b->m_bHidden = b->m_bHidden || !bMultiPage || self->m_bUseNavigationToolbar != 0;
         if (b->m_nHit == 0x17) b->m_bEnabled = self->m_iActivePage > 0;
         else if (b->m_nHit == 0x18) b->m_bEnabled = self->m_iActivePage < self->m_arrHistoryStack.GetSize() - 1;
     }
-    impl__UpdateTooltips_CDockablePane__IEAAXXZ(reinterpret_cast<CDockablePane*>(pThis));
+    auto& captionPane = TasksCaptionPane(pThis);
+    impl__UpdateTooltips_CDockablePane__IEAAXXZ(&captionPane);
     RECT rectCopy = *pRectCaption;
-    impl__DrawCaption_CDockablePane__MEAAXPEAVCDC__VCRect___Z(reinterpret_cast<CDockablePane*>(pThis), pDC, &rectCopy);
+    impl__DrawCaption_CDockablePane__MEAAXPEAVCDC__VCRect___Z(&captionPane, pDC, &rectCopy);
 }
 
 // CMFCTasksPane::EnableHistoryMenuButtons(BOOL bEnable) -- transcribed from
@@ -2335,7 +2340,7 @@ extern "C" void MS_ABI impl__OnCancelMode_CMFCTasksPane__IEAAXXZ(CMFCTasksPane* 
 {
     if (pThis == nullptr) return;
     TP* self = View(pThis);
-    impl__OnCancelMode_CDockablePane__IEAAXXZ(reinterpret_cast<CDockablePane*>(pThis));
+    impl__OnCancelMode_CDockablePane__IEAAXXZ(&TasksCaptionPane(pThis));
     if (self->m_pHotTask != nullptr || self->m_pClickedTask != nullptr) {
         RECT rc = {0, 0, 0, 0};
         if (self->m_pHotTask != nullptr) rc = *TpRect(static_cast<const TPTask*>(self->m_pHotTask)->m_rect);
@@ -2434,7 +2439,7 @@ extern "C" void MS_ABI impl__OnUpdateCmdUI_CMFCTasksPane__UEAAXPEAVCFrameWnd__H_
         }
     }
     impl__OnUpdateCmdUI_CDockablePane__UEAAXPEAVCFrameWnd__H_Z(
-        reinterpret_cast<CDockablePane*>(pThis), pTarget, bDisableIfNoHndler);
+        &TasksCaptionPane(pThis), pTarget, bDisableIfNoHndler);
 }
 
 // CMFCTasksPane::OnVScroll(UINT nSBCode, UINT nPos, CScrollBar*) --
@@ -2523,7 +2528,7 @@ extern "C" int MS_ABI impl__PreTranslateMessage_CMFCTasksPane__UEAAHPEAUtagMSG__
             if (::PtInRect(&rect, pt)) return TRUE;
         }
     }
-    return impl__PreTranslateMessage_CDockablePane__UEAAHPEAUtagMSG___Z(reinterpret_cast<CDockablePane*>(pThis), pMsg);
+    return impl__PreTranslateMessage_CDockablePane__UEAAHPEAUtagMSG___Z(&TasksCaptionPane(pThis), pMsg);
 }
 
 // CMFCTasksPane::RebuildMenu() -- transcribed from mfc140u RVA 0x148810 (ANSI
@@ -2550,7 +2555,7 @@ extern "C" void MS_ABI impl__RebuildMenu_CMFCTasksPane__IEAAXXZ(CMFCTasksPane* p
     struct CaptionButtonView { void* vfptr; void* p8; int m_bHidden; int m_bEnabled; int p18; int p1c; int m_nHit; };
     static_assert(offsetof(CaptionButtonView, m_bEnabled) == 0x14 && offsetof(CaptionButtonView, m_nHit) == 0x20,
                   "CMFCCaptionButton fields read by retail at +0x14 / +0x20");
-    const CDockablePane* pDock = reinterpret_cast<const CDockablePane*>(pThis);
+    const CDockablePane* pDock = &TasksCaptionPane(pThis);
     CaptionButtonView* pBtn = static_cast<CaptionButtonView*>(
         impl__FindButtonByHit_CDockablePane__IEBAPEAVCMFCCaptionButton__I_Z(pDock, 0x17u));
     if (pBtn != nullptr) pBtn->m_bEnabled = (self->m_iActivePage > 0) ? 1 : 0;
@@ -3138,11 +3143,24 @@ extern "C" void MS_ABI impl__SetActivePage_CMFCTasksPane__QEAAXH_Z(CMFCTasksPane
     impl__ChangeActivePage_CMFCTasksPane__IEAAXHH_Z(pThis, self->m_iActivePage, nOld);
 }
 
-// Retail mfc140u RVA 0x148b60.
+// CMFCTasksPane::SetCaptionButtons() -- transcribed from mfc140u RVA 0x148b60:
+//   CDockablePane::SetCaptionButtons();                              // 0x460e0
+//   m_arrButtons /*+0x488*/.SetAtGrow(m_nSize, new CMFCCaptionButton:
+//       m_nHit = 0x17, m_bLeftAlign = TRUE, m_bEnabled = TRUE);      // 0x1d4910
+//   same for m_nHit = 0x18;
+//   m_arrButtons.SetAtGrow(m_nSize, new CMFCCaptionMenuButton:
+//       m_nHit = 0x19, m_bLeftAlign = FALSE, m_bOSMenu = FALSE);     // tail jmp 0x1d4910
 // Symbol: ?SetCaptionButtons@CMFCTasksPane@@MEAAXXZ
 extern "C" void MS_ABI impl__SetCaptionButtons_CMFCTasksPane__MEAAXXZ(CMFCTasksPane* pThis) {
-    impl__SetCaptionButtons_CDockablePane__MEAAXXZ(pThis);
-    for (UINT id : {0x17u, 0x18u, 0x19u}) pThis->m_arrButtons.Add(new CMFCCaptionButton(id, TRUE));
+    // Retail 0x148b60: two left-aligned arrows and a derived history button.
+    auto& pane = TasksCaptionPane(pThis);
+    impl__SetCaptionButtons_CDockablePane__MEAAXXZ(&pane);
+    pane.m_arrButtons.Add(new CMFCCaptionButton(0x17, TRUE));
+    pane.m_arrButtons.Add(new CMFCCaptionButton(0x18, TRUE));
+    void* history = ::operator new(0x48);
+    impl___0CMFCCaptionMenuButton__QEAA_IH_Z(history, 0x19, FALSE);
+    *reinterpret_cast<BOOL*>(static_cast<unsigned char*>(history) + 0x3c) = FALSE;
+    pane.m_arrButtons.Add(static_cast<CMFCCaptionButton*>(history));
 }
 
 // CMFCTasksPane::SetFont(CDC* pDC) -- transcribed from the retail body at
@@ -3725,7 +3743,7 @@ extern "C" int MS_ABI impl__ShowTaskByCmdId_CMFCTasksPane__QEAAHIHH_Z(
 extern "C" void MS_ABI impl__StopCaptionButtonsTracking_CMFCTasksPane__MEAAXXZ(CMFCTasksPane* pThis) {
     if (pThis == nullptr) return;
     if (View(pThis)->m_bMenuBtnPressed == 0) {
-        impl__StopCaptionButtonsTracking_CDockablePane__MEAAXXZ(reinterpret_cast<CDockablePane*>(pThis));
+        impl__StopCaptionButtonsTracking_CDockablePane__MEAAXXZ(&TasksCaptionPane(pThis));
     }
 }
 

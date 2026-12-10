@@ -1,3 +1,4 @@
+#include "detail/RibbonElementSideState.h"
 // CMFCRibbonQuickAccessToolBar — OpenMFC implementation.
 // Sources: manual_small_stub_implementations.cpp
 
@@ -12,244 +13,18 @@
 extern "C" void MS_ABI impl__AfxThrowMemoryException__YAXXZ();
 extern "C" void MS_ABI impl__AfxThrowInvalidArgException__YAXXZ();
 
+extern "C" CRuntimeClass* MS_ABI impl__GetThisClass_CMFCRibbonSeparator__SAPEAUCRuntimeClass__XZ();
+extern "C" CMFCRibbonBaseElement* MS_ABI impl__FindByID_CMFCRibbonBar__QEBAPEAVCMFCRibbonBaseElement__IHH_Z(const CMFCRibbonBar*,UINT,int,int);
+extern void OpenMfcRibbonGroupRemoveAll(CMFCRibbonButtonsGroup*);
 namespace {
 
-// CMFCRibbonQuickAccessToolBar is not declared in include/openmfc. Retail's
-// constructor at RVA 0x1226f0 (mfc140u) calls the 0x670-byte
-// CMFCRibbonButtonsGroup base constructor, then places its two CArrays and
-// command rectangle at the offsets below. CreateObject at RVA 0x1226b0
-// (mfc140u) allocates 0x6d0 bytes.
-struct RibbonRectShadow {
-    std::int32_t left;
-    std::int32_t top;
-    std::int32_t right;
-    std::int32_t bottom;
-};
-
-struct RibbonCArrayShadow {
-    void* vfptr;
-    void* data;
-    std::int64_t size;
-    std::int64_t capacity;
-    std::int64_t growBy;
-};
-
-struct RibbonButtonsGroupArrayShadow {
-    unsigned char beforeElements[0x180];
-    RibbonCArrayShadow elements;
-};
-
-struct RibbonQuickAccessToolBarShadow {
-    unsigned char baseGroup[0x670];
-    RibbonCArrayShadow defaultCommands;
-    RibbonCArrayShadow defaultVisible;
-    RibbonRectShadow commandsRect;
-};
-
-struct RibbonElementRectShadow {
-    unsigned char beforeRect[0xc8];
-    RibbonRectShadow rect;
-};
-
-// MFC's x64 CList layout and node/block shape used by the retail helpers at
-// RVAs 0x8350 (RemoveAll), 0x121f8 (NewNode), and 0x12284 (AddTail), mfc140u.
-struct RibbonUIntListNode {
-    RibbonUIntListNode* next;
-    RibbonUIntListNode* prev;
-    std::uint32_t value;
-    std::uint32_t padding;
-};
-
-struct RibbonUIntListBlock {
-    RibbonUIntListBlock* next;
-};
-
-struct RibbonUIntListShadow {
-    void* vfptr;
-    RibbonUIntListNode* head;
-    RibbonUIntListNode* tail;
-    std::int64_t count;
-    RibbonUIntListNode* freeList;
-    RibbonUIntListBlock* blocks;
-    std::int64_t blockSize;
-};
-
-static_assert(sizeof(void*) == 8, "ribbon shadow is for the x64 MSVC ABI");
-static_assert(sizeof(RibbonRectShadow) == 0x10, "retail RECT size");
-static_assert(sizeof(RibbonCArrayShadow) == 0x28, "retail CArray size");
-static_assert(offsetof(RibbonCArrayShadow, data) == 0x08, "CArray data offset");
-static_assert(offsetof(RibbonCArrayShadow, size) == 0x10, "CArray size offset");
-static_assert(offsetof(RibbonButtonsGroupArrayShadow, elements) == 0x180,
-              "retail CMFCRibbonButtonsGroup element CArray offset");
-static_assert(offsetof(RibbonButtonsGroupArrayShadow, elements) +
-                  offsetof(RibbonCArrayShadow, data) == 0x188,
-              "retail CMFCRibbonButtonsGroup element data offset");
-static_assert(offsetof(RibbonButtonsGroupArrayShadow, elements) +
-                  offsetof(RibbonCArrayShadow, size) == 0x190,
-              "retail CMFCRibbonButtonsGroup element count offset");
-static_assert(offsetof(RibbonQuickAccessToolBarShadow, defaultCommands) == 0x670,
-              "retail QAT default command CArray offset");
-static_assert(offsetof(RibbonQuickAccessToolBarShadow, defaultVisible) == 0x698,
-              "retail QAT default visibility CArray offset");
-static_assert(offsetof(RibbonQuickAccessToolBarShadow, commandsRect) == 0x6c0,
-              "retail QAT command rectangle offset");
-static_assert(sizeof(RibbonQuickAccessToolBarShadow) == 0x6d0,
-              "retail CMFCRibbonQuickAccessToolBar size");
-static_assert(offsetof(RibbonElementRectShadow, rect) == 0xc8,
-              "retail CMFCRibbonBaseElement rectangle offset");
-static_assert(sizeof(RibbonUIntListNode) == 0x18, "retail CList node size");
-static_assert(offsetof(RibbonUIntListShadow, head) == 0x08, "CList head offset");
-static_assert(offsetof(RibbonUIntListShadow, tail) == 0x10, "CList tail offset");
-static_assert(offsetof(RibbonUIntListShadow, count) == 0x18, "CList count offset");
-static_assert(offsetof(RibbonUIntListShadow, freeList) == 0x20, "CList free-list offset");
-static_assert(offsetof(RibbonUIntListShadow, blocks) == 0x28, "CList blocks offset");
-static_assert(offsetof(RibbonUIntListShadow, blockSize) == 0x30, "CList block-size offset");
-static_assert(sizeof(RibbonUIntListShadow) == 0x38, "retail CList size");
-
-void InitializeRibbonCArray(RibbonCArrayShadow* array) {
-    // OpenMFC has no retail CArray vtable to install; the implemented thunks
-    // access only these storage fields and never dispatch through this pointer.
-    array->vfptr = nullptr;
-    array->data = nullptr;
-    array->size = 0;
-    array->capacity = 0;
-    array->growBy = 0;
-}
-
-void ClearRibbonUIntList(RibbonUIntListShadow* list) {
-    RibbonUIntListBlock* block = list->blocks;
-    list->head = nullptr;
-    list->tail = nullptr;
-    list->count = 0;
-    list->freeList = nullptr;
-    list->blocks = nullptr;
-    while (block != nullptr) {
-        RibbonUIntListBlock* next = block->next;
-        std::free(block);
-        block = next;
-    }
-}
-
-void AppendRibbonUIntList(RibbonUIntListShadow* list, std::uint32_t value) {
-    if (list->freeList == nullptr) {
-        if (list->blockSize == 0) {
-            impl__AfxThrowInvalidArgException__YAXXZ();
-            return;
-        }
-        if (list->blockSize < 0 ||
-            static_cast<std::uint64_t>(list->blockSize) >
-                (std::numeric_limits<std::size_t>::max() - sizeof(RibbonUIntListBlock)) /
-                    sizeof(RibbonUIntListNode)) {
-            impl__AfxThrowMemoryException__YAXXZ();
-            return;
-        }
-        const std::size_t nodes = static_cast<std::size_t>(list->blockSize);
-        auto* block = static_cast<RibbonUIntListBlock*>(
-            std::malloc(sizeof(RibbonUIntListBlock) + nodes * sizeof(RibbonUIntListNode)));
-        if (block == nullptr) {
-            impl__AfxThrowMemoryException__YAXXZ();
-            return;
-        }
-        block->next = list->blocks;
-        list->blocks = block;
-        auto* first = reinterpret_cast<RibbonUIntListNode*>(block + 1);
-        for (std::size_t i = 0; i < nodes; ++i) {
-            first[i].next = (i + 1 < nodes) ? &first[i + 1] : nullptr;
-        }
-        list->freeList = first;
-    }
-
-    RibbonUIntListNode* node = list->freeList;
-    list->freeList = node->next;
-    node->prev = list->tail;
-    node->next = nullptr;
-    ++list->count;
-    node->value = value;
-    if (list->tail != nullptr) {
-        list->tail->next = node;
-    } else {
-        list->head = node;
-    }
-    list->tail = node;
-}
-
-// CArray<CMFCRibbonBaseElement*>::SetSize on a retail-layout pointer array
-// (the helper at mfc140u RVA 0x11f48): a zero size frees the block, a first
-// allocation takes max(nNewSize, grow-by), growth within capacity zero-fills,
-// and growth beyond it follows MFC's grow-by policy.  The block is CRT-heap
-// memory, matching the std::free in this file's destructor.
-void SetRibbonPointerArraySize(RibbonCArrayShadow* array, std::int64_t newSize) {
-    if (newSize < 0) {
-        impl__AfxThrowInvalidArgException__YAXXZ();
-        return;
-    }
-    if (newSize == 0) {
-        std::free(array->data);
-        array->data = nullptr;
-        array->size = 0;
-        array->capacity = 0;
-        return;
-    }
-    if (array->data == nullptr) {
-        const std::int64_t capacity = newSize > array->growBy ? newSize : array->growBy;
-        void* data = std::calloc(static_cast<std::size_t>(capacity), sizeof(void*));
-        if (data == nullptr) {
-            impl__AfxThrowMemoryException__YAXXZ();
-            return;
-        }
-        array->data = data;
-        array->size = newSize;
-        array->capacity = capacity;
-        return;
-    }
-    if (newSize <= array->capacity) {
-        if (newSize > array->size) {
-            std::memset(static_cast<void**>(array->data) + array->size, 0,
-                        static_cast<std::size_t>(newSize - array->size) * sizeof(void*));
-        }
-        array->size = newSize;
-        return;
-    }
-    std::int64_t grow = array->growBy;
-    if (grow == 0) {
-        grow = array->size / 8;
-        if (grow < 4) grow = 4;
-        if (grow > 1024) grow = 1024;
-    }
-    const std::int64_t capacity =
-        newSize < array->capacity + grow ? array->capacity + grow : newSize;
-    void* data = std::realloc(array->data, static_cast<std::size_t>(capacity) * sizeof(void*));
-    if (data == nullptr) {
-        impl__AfxThrowMemoryException__YAXXZ();
-        return;
-    }
-    std::memset(static_cast<void**>(data) + array->size, 0,
-                static_cast<std::size_t>(newSize - array->size) * sizeof(void*));
-    array->data = data;
-    array->size = newSize;
-    array->capacity = capacity;
-}
-
-void AppendRibbonPointer(RibbonCArrayShadow* array, void* value) {
-    const std::int64_t index = array->size;
-    SetRibbonPointerArraySize(array, index + 1);
-    static_cast<void**>(array->data)[index] = value;
-}
-
-// CArray<CMFCRibbonBaseElement*>::RemoveAt(nIndex, 1) as inlined at mfc140u
-// RVA 0xe4aac: bounds-checked, memmove of the tail, size decremented.
-void RemoveRibbonPointerAt(RibbonCArrayShadow* array, std::int64_t index) {
-    if (index < 0 || index + 1 > array->size) {
-        impl__AfxThrowInvalidArgException__YAXXZ();
-        return;
-    }
-    const std::int64_t tail = array->size - (index + 1);
-    if (tail != 0) {
-        void** data = static_cast<void**>(array->data);
-        std::memmove(data + index, data + index + 1, static_cast<std::size_t>(tail) * sizeof(void*));
-    }
-    --array->size;
-}
+using RibbonPointerArray = CArray<CMFCRibbonBaseElement*, CMFCRibbonBaseElement*>;
+using RibbonUIntList = CList<UINT,UINT>;
+void ClearRibbonUIntList(RibbonUIntList* list) { list->RemoveAll(); }
+void AppendRibbonUIntList(RibbonUIntList* list, UINT value) { list->AddTail(value); }
+void SetRibbonPointerArraySize(RibbonPointerArray* array, INT_PTR size) { array->SetSize(size); }
+void AppendRibbonPointer(RibbonPointerArray* array, void* value) { array->Add(static_cast<CMFCRibbonBaseElement*>(value)); }
+void RemoveRibbonPointerAt(RibbonPointerArray* array, INT_PTR index) { array->RemoveAt(index); }
 
 } // namespace
 
@@ -360,13 +135,13 @@ inline void GetVisibleElements(void* pThis, ElementArray& ar) {
 
 // The customize button is the group's last element (retail RVA 0x122e20 /
 // 0x122be0): DYNAMIC_DOWNCAST to CMFCRibbonQuickAccessCustomizeButton.
-void* LastCustomizeButton(RibbonButtonsGroupArrayShadow* group) {
-    const std::int64_t last = group->elements.size - 1;
-    if (last < 0 || last >= group->elements.size) {
+void* LastCustomizeButton(CMFCRibbonButtonsGroup* group) {
+    const std::int64_t last = group->m_arButtons.GetSize() - 1;
+    if (last < 0 || last >= group->m_arButtons.GetSize()) {
         impl__AfxThrowInvalidArgException__YAXXZ();
         return nullptr;
     }
-    void* element = static_cast<void**>(group->elements.data)[last];
+    void* element = reinterpret_cast<void**>(group->m_arButtons.GetData())[last];
     if (element == nullptr ||
         !impl__IsKindOf_CObject__QEBAHPEBUCRuntimeClass___Z(
             static_cast<const CObject*>(element),
@@ -399,41 +174,16 @@ constexpr int kVisualManagerQatChevronOffset = 0;   // no retail override exists
 
 } // namespace
 
+// Retail mfc140u RVA 0x1226f0.
 // Symbol: ??0CMFCRibbonQuickAccessToolBar@@QEAA@XZ
-// OpenMFC has no retail QAT vtable/base implementation. Initialize the
-// retail-layout arrays and rectangles used by this file so its destructor and
-// simple accessors never consume uninitialized storage; this is not a complete
-// QAT construction.
 extern "C" void* MS_ABI impl___0CMFCRibbonQuickAccessToolBar__QEAA_XZ(void* pThis) {
-    if (pThis == nullptr) {
-        return nullptr;
-    }
-    auto* bytes = static_cast<unsigned char*>(pThis);
-    auto* group = static_cast<RibbonButtonsGroupArrayShadow*>(pThis);
-    auto* qat = static_cast<RibbonQuickAccessToolBarShadow*>(pThis);
-    InitializeRibbonCArray(&group->elements);
-    InitializeRibbonCArray(&qat->defaultCommands);
-    InitializeRibbonCArray(&qat->defaultVisible);
-    *reinterpret_cast<void**>(bytes) = nullptr;
-    *reinterpret_cast<void**>(bytes + 0xd8) = nullptr;
-    *reinterpret_cast<RibbonRectShadow*>(bytes + 0xc8) = {};
-    qat->commandsRect = {};
-    return pThis;
+    return new(pThis) CMFCRibbonQuickAccessToolBar();
 }
 
+// Retail mfc140u RVA 0x1227e0.
 // Symbol: ??1CMFCRibbonQuickAccessToolBar@@UEAA@XZ
-// Retail RVA 0x1227e0 (mfc140u) rewrites the vptr to the group vtable, destroys
-// the visibility and command CArrays, then runs the CMFCRibbonButtonsGroup base
-// destructor. The CArray destructor helpers at RVAs 0x14f60 and 0xf96d0
-// (mfc140u) release their data through the CRT free import (slot 0x2c74e8,
-// resolved with iatu.py). The matching array pointers are initialized by the
-// partial constructor above. OpenMFC has no retail-compatible QAT vtable to
-// install, so that transient rewrite is omitted.
 extern "C" void MS_ABI impl___1CMFCRibbonQuickAccessToolBar__UEAA_XZ(void* pThis) {
-    auto* qat = static_cast<RibbonQuickAccessToolBarShadow*>(pThis);
-    std::free(qat->defaultVisible.data);
-    std::free(qat->defaultCommands.data);
-    impl___1CMFCRibbonButtonsGroup__UEAA_XZ(pThis);
+    static_cast<CMFCRibbonQuickAccessToolBar*>(pThis)->CMFCRibbonQuickAccessToolBar::~CMFCRibbonQuickAccessToolBar();
 }
 
 // CMFCRibbonQuickAccessToolBar::accDoDefaultAction(VARIANT) -- retail mfc140u
@@ -641,26 +391,22 @@ extern "C" long MS_ABI impl__accNavigate_CMFCRibbonQuickAccessToolBar__MEAAJJUta
     }
 }
 
-// Retail RVA 0x122fe0 (mfc140u):
-//     pClone = pElem->GetRuntimeClass()->CreateObject();
-//     pClone->CopyFrom(*pElem);                              // vtable +0x2e0
-//     pClone->m_pRibbonBar = m_pRibbonBar;                   // +0xd8
-//     pClone->SetOriginal(pElem->m_pOriginal ? pElem->m_pOriginal : pElem); // +0x2f0, +0xe8
-//     pClone->m_bQuickAccessMode = TRUE;                     // +0x138
-//     m_arButtons.InsertAt(m_arButtons.GetSize() - 1, pClone);
-//     RebuildKeys();
-// STUB: OpenMFC's ribbon-element CreateObject factories build clean-room objects (e.g. CMFCRibbonButton is far smaller than the retail 0x270), so the retail-offset writes into the clone would overrun it.
+// Retail mfc140u RVA 0x122fe0.
 // Symbol: ?Add@CMFCRibbonQuickAccessToolBar@@IEAAXPEAVCMFCRibbonBaseElement@@@Z
 extern "C" void MS_ABI impl__Add_CMFCRibbonQuickAccessToolBar__IEAAXPEAVCMFCRibbonBaseElement___Z(
-    void* /*pThis*/, void* /*pElement*/) {}
+    void* pThis, void* pElement) {
+    auto* qat=static_cast<CMFCRibbonQuickAccessToolBar*>(pThis); auto* source=static_cast<CMFCRibbonBaseElement*>(pElement);
+    auto* clone=static_cast<CMFCRibbonBaseElement*>(source->GetRuntimeClass()->CreateObject());
+    openmfc::ribbon_side::CallCopyFrom(clone,*source); clone->m_pRibbonBar=qat->m_pRibbonBar;
+    openmfc::ribbon_side::CallSetOriginal(clone,source->m_pOriginal ? source->m_pOriginal : source);
+    clone->m_bQuickAccessMode=TRUE; qat->m_arButtons.InsertAt(qat->m_arButtons.GetSize()-1,clone);
+    impl__RebuildKeys_CMFCRibbonQuickAccessToolBar__IEAAXXZ(qat);
+}
 
-// Retail RVA 0x1226b0 (mfc140u) allocates 0x6d0 bytes and, on success, invokes
-// the QAT constructor (RVA 0x1226f0), which runs the CMFCRibbonButtonsGroup
-// base constructor and installs the QAT vftable (0x30b528).
-// STUB: OpenMFC's QAT ctor installs no vftable (it stores NULL) and no group base, so a created object would crash on its first virtual call.
+// Retail mfc140u RVA 0x1226b0.
 // Symbol: ?CreateObject@CMFCRibbonQuickAccessToolBar@@SAPEAVCObject@@XZ
 extern "C" void* MS_ABI impl__CreateObject_CMFCRibbonQuickAccessToolBar__SAPEAVCObject__XZ() {
-    return nullptr;
+    return new CMFCRibbonQuickAccessToolBar();
 }
 
 // CMFCRibbonQuickAccessToolBar::get_accChildCount(long*) -- retail mfc140u
@@ -700,72 +446,62 @@ extern "C" long MS_ABI impl__get_accParent_CMFCRibbonQuickAccessToolBar__MEAAJPE
     return S_OK;
 }
 
-// Retail RVA 0x122b90 (mfc140u) returns zero for an empty element array;
-// otherwise it returns the final element's right edge minus the QAT's left
-// edge. A negative/out-of-range final index takes AfxThrowInvalidArgException.
-// The CArray and CRect offsets below are pinned from the retail body and the
-// constructor at RVA 0x1226f0 (mfc140u).
+// Retail mfc140u RVA 0x122b90.
 // Symbol: ?GetActualWidth@CMFCRibbonQuickAccessToolBar@@IEBAHXZ
 extern "C" int MS_ABI impl__GetActualWidth_CMFCRibbonQuickAccessToolBar__IEBAHXZ(
     const void* pThis) {
-    const auto* group = static_cast<const RibbonButtonsGroupArrayShadow*>(pThis);
-    if (group->elements.size == 0) {
+    const auto* group = static_cast<const CMFCRibbonButtonsGroup*>(pThis);
+    if (group->m_arButtons.GetSize() == 0) {
         return 0;
     }
-    if (group->elements.size < 0) {
+    if (group->m_arButtons.GetSize() < 0) {
         impl__AfxThrowInvalidArgException__YAXXZ();
         return 0;
     }
-    const std::int64_t lastIndex = group->elements.size - 1;
-    if (lastIndex >= group->elements.size) {
+    const std::int64_t lastIndex = group->m_arButtons.GetSize() - 1;
+    if (lastIndex >= group->m_arButtons.GetSize()) {
         impl__AfxThrowInvalidArgException__YAXXZ();
         return 0;
     }
-    const auto* elements = static_cast<void* const*>(group->elements.data);
-    const auto* last = static_cast<const RibbonElementRectShadow*>(
+    const auto* elements = reinterpret_cast<void* const*>(group->m_arButtons.GetData());
+    const auto* last = static_cast<const CMFCRibbonBaseElement*>(
         elements[lastIndex]);
-    const auto* selfRect = static_cast<const RibbonElementRectShadow*>(pThis);
-    return last->rect.right - selfRect->rect.left;
+    const auto* selfRect = static_cast<const CMFCRibbonBaseElement*>(pThis);
+    return last->m_rect.right - selfRect->m_rect.left;
 }
 
-// Retail RVA 0x122b00 (mfc140u) clears the output CList, then appends each
-// nonzero element ID and the ID of a zero-ID quick-access customize button.
-// The associated CList helper entries (0x8350, 0x121f8, 0x12284) and
-// IsKindOf at RVA 0x234cf0 (mfc140u) were disassembled; mirror offsets are
-// pinned above.
+// Retail mfc140u RVA 0x122b00.
 // Symbol: ?GetCommands@CMFCRibbonQuickAccessToolBar@@IEAAXAEAV?$CList@II@@@Z
 extern "C" void MS_ABI impl__GetCommands_CMFCRibbonQuickAccessToolBar__IEAAXAEAV__CList_II___Z(
     void* pThis, void* pList) {
-    auto* group = static_cast<RibbonButtonsGroupArrayShadow*>(pThis);
-    auto* list = static_cast<RibbonUIntListShadow*>(pList);
+    auto* group = static_cast<CMFCRibbonButtonsGroup*>(pThis);
+    auto* list = static_cast<RibbonUIntList*>(pList);
     ClearRibbonUIntList(list);
-    auto* const customizeClass = impl__GetThisClass_CMFCRibbonQuickAccessCustomizeButton__SAPEAUCRuntimeClass__XZ();
-    auto* const elements = static_cast<void**>(group->elements.data);
-    for (std::int64_t i = 0; i < group->elements.size; ++i) {
+    auto* const separatorClass = impl__GetThisClass_CMFCRibbonSeparator__SAPEAUCRuntimeClass__XZ();
+    auto* const elements = reinterpret_cast<void**>(group->m_arButtons.GetData());
+    for (std::int64_t i = 0; i < group->m_arButtons.GetSize(); ++i) {
         void* element = elements[i];
         const auto id = *reinterpret_cast<const std::uint32_t*>(
             static_cast<const unsigned char*>(element) + 0x118);
         if (id != 0 || impl__IsKindOf_CObject__QEBAHPEBUCRuntimeClass___Z(
-                           static_cast<const CObject*>(element), customizeClass)) {
+                           static_cast<const CObject*>(element), separatorClass)) {
             AppendRibbonUIntList(list, id);
         }
     }
 }
 
-// Retail RVA 0x123130 (mfc140u) walks the visible-state CArray at +0x698 and
-// appends its corresponding command IDs from the CArray at +0x670. The output
-// CList operations use the verified retail helper layouts pinned above.
+// Retail mfc140u RVA 0x123130.
 // Symbol: ?GetDefaultCommands@CMFCRibbonQuickAccessToolBar@@IEAAXAEAV?$CList@II@@@Z
 extern "C" void MS_ABI impl__GetDefaultCommands_CMFCRibbonQuickAccessToolBar__IEAAXAEAV__CList_II___Z(
     void* pThis, void* pList) {
-    auto* qat = static_cast<RibbonQuickAccessToolBarShadow*>(pThis);
-    auto* list = static_cast<RibbonUIntListShadow*>(pList);
+    auto* qat = static_cast<CMFCRibbonQuickAccessToolBar*>(pThis);
+    auto* list = static_cast<RibbonUIntList*>(pList);
     ClearRibbonUIntList(list);
-    const auto* commands = static_cast<const std::uint32_t*>(qat->defaultCommands.data);
-    const auto* visible = static_cast<const std::uint32_t*>(qat->defaultVisible.data);
-    const std::int64_t count = qat->defaultCommands.size;
+    const auto* commands = reinterpret_cast<const std::uint32_t*>(qat->m_DefaultState.m_arCommands.GetData());
+    const auto* visible = reinterpret_cast<const std::uint32_t*>(qat->m_DefaultState.m_arVisible.GetData());
+    const std::int64_t count = qat->m_DefaultState.m_arCommands.GetSize();
     for (std::int64_t i = 0; i < count; ++i) {
-        if (i >= qat->defaultVisible.size) {
+        if (i >= qat->m_DefaultState.m_arVisible.GetSize()) {
             impl__AfxThrowInvalidArgException__YAXXZ();
             return;
         }
@@ -787,48 +523,25 @@ extern "C" void* MS_ABI impl__GetRegularSize_CMFCRibbonQuickAccessToolBar__MEAA_
     return pResult;
 }
 
-// CMFCRibbonQuickAccessToolBar::OnAfterChangeRect(CDC*) -- retail mfc140u
-// RVA 0x122be0:
-//     CMFCRibbonButtonsGroup::OnAfterChangeRect(pDC);       // RVA 0xea580
-//     RebuildHiddenItems();
-//     m_rectCommands = m_rect;                              // +0x6c0 <- +0xc8
-//     if (m_arButtons.GetSize() <= 0) return;
-//     pCustomize = DYNAMIC_DOWNCAST(CMFCRibbonQuickAccessCustomizeButton, last element);
-//     CRect rect = pCustomize->m_rect;                      // no NULL check
-//     m_rectCommands.right = rect.left;                     // 4-byte movss to +0x6c8
-//     if (m_arButtons.GetSize() > 1) {
-//         if (bar->m_bQuickAccessToolbarOnTop && bar->m_bReplaceFrameCaption) {   // +0x434/+0x468
-//             if (!bar->m_bWindows7Look)                    // +0x20c8
-//                 rect.OffsetRect(VM->GetRibbonQuickAccessToolBarChevronOffset(), 0);
-//             if (VM->GetRibbonQuickAccessToolBarRightMargin() > 0) { rect.top -= 2; rect.bottom--; }
-//         } else {
-//             rect.OffsetRect(6, 0); rect.bottom++;
-//         }
-//     }
-//     pCustomize->m_rect = rect;
-//     pCustomize->OnAfterChangeRect(pDC);                   // vtable +0x258
-// The base-group call goes to its thunk (CMFCRibbonButtonsGroup.cpp); the
-// customize button's +0x258 slot (vftable 0x30ba48) is
-// ?OnAfterChangeRect@CMFCRibbonButton@@ (RVA 0xe91b0), called directly.  The
-// visual-manager queries are folded as described at VisualManagerQatRightMargin.
+// Retail mfc140u RVA 0x122be0.
 // Symbol: ?OnAfterChangeRect@CMFCRibbonQuickAccessToolBar@@MEAAXPEAVCDC@@@Z
 extern "C" void MS_ABI impl__OnAfterChangeRect_CMFCRibbonQuickAccessToolBar__MEAAXPEAVCDC___Z(
     void* pThis, void* pDC) {
     impl__OnAfterChangeRect_CMFCRibbonButtonsGroup__MEAAXPEAVCDC___Z(pThis, pDC);
     impl__RebuildHiddenItems_CMFCRibbonQuickAccessToolBar__IEAAXXZ(pThis);
 
-    auto* group = static_cast<RibbonButtonsGroupArrayShadow*>(pThis);
-    auto* qat = static_cast<RibbonQuickAccessToolBarShadow*>(pThis);
-    std::memcpy(&qat->commandsRect, static_cast<unsigned char*>(pThis) + kOffRect,
-                sizeof(RibbonRectShadow));
-    if (group->elements.size <= 0) return;
+    auto* group = static_cast<CMFCRibbonButtonsGroup*>(pThis);
+    auto* qat = static_cast<CMFCRibbonQuickAccessToolBar*>(pThis);
+    std::memcpy(&qat->m_rectCommands, static_cast<unsigned char*>(pThis) + kOffRect,
+                sizeof(CRect));
+    if (group->m_arButtons.GetSize() <= 0) return;
 
     void* pCustomize = LastCustomizeButton(group);
     RECT rect;
     std::memcpy(&rect, static_cast<unsigned char*>(pCustomize) + kOffRect, sizeof(rect));
-    qat->commandsRect.right = rect.left;
+    qat->m_rectCommands.right = rect.left;
 
-    if (group->elements.size > 1) {
+    if (group->m_arButtons.GetSize() > 1) {
         CMFCRibbonBar* pBar = RibbonBarOf(pThis);
         if (pBar->m_bQuickAccessToolbarOnTop && pBar->m_bReplaceFrameCaption) {
             if (!pBar->m_bWindows7Look) {
@@ -844,7 +557,7 @@ extern "C" void MS_ABI impl__OnAfterChangeRect_CMFCRibbonQuickAccessToolBar__MEA
         }
     }
     std::memcpy(static_cast<unsigned char*>(pCustomize) + kOffRect, &rect, sizeof(rect));
-    impl__OnAfterChangeRect_CMFCRibbonButton__MEAAXPEAVCDC___Z(pCustomize, pDC);
+    openmfc::ribbon_side::VSlot<void (MS_ABI*)(void*,void*)>(pCustomize,0x258)(pCustomize,pDC);
 }
 
 // CMFCRibbonQuickAccessToolBar::OnSetAccData(long) -- retail mfc140u RVA
@@ -873,63 +586,41 @@ extern "C" int MS_ABI impl__OnSetAccData_CMFCRibbonQuickAccessToolBar__MEAAHJ_Z(
         ar.GetData()[index], pBar, data);
 }
 
-// CMFCRibbonQuickAccessToolBar::RebuildHiddenItems() -- retail mfc140u RVA
-// 0x122e20:
-//     if (m_arButtons.GetSize() == 0) return;
-//     pCustomize = DYNAMIC_DOWNCAST(CMFCRibbonQuickAccessCustomizeButton, last element);
-//     pCustomize->m_arHidden.RemoveAll();                   // +0x270, SetSize(0)
-//     for (int i = 0; i < m_arButtons.GetSize() - 1; i++)
-//         if (::IsRectEmpty(&m_arButtons[i]->m_rect))       // +0xc8
-//             pCustomize->m_arHidden.Add(m_arButtons[i]);
-//     if (pCustomize->m_arHidden.GetSize() > 0 && m_pParentMenu == NULL)   // +0xf8
-//         pCustomize->m_arHidden.Add(pCustomize);
-// Retail does not NULL-check the downcast; neither does this.
+// Retail mfc140u RVA 0x122e20.
 // Symbol: ?RebuildHiddenItems@CMFCRibbonQuickAccessToolBar@@IEAAXXZ
 extern "C" void MS_ABI impl__RebuildHiddenItems_CMFCRibbonQuickAccessToolBar__IEAAXXZ(
     void* pThis) {
-    auto* group = static_cast<RibbonButtonsGroupArrayShadow*>(pThis);
-    if (group->elements.size == 0) return;
+    auto* group = static_cast<CMFCRibbonButtonsGroup*>(pThis);
+    if (group->m_arButtons.GetSize() == 0) return;
     void* pCustomize = LastCustomizeButton(group);
-    auto* hidden = &FieldAt<RibbonCArrayShadow>(pCustomize, kOffHidden);
+    auto* hidden = &FieldAt<RibbonPointerArray>(pCustomize, kOffHidden);
     SetRibbonPointerArraySize(hidden, 0);
 
-    for (int i = 0; i < group->elements.size - 1; ++i) {
-        void* pElem = static_cast<void**>(group->elements.data)[i];
+    for (int i = 0; i < group->m_arButtons.GetSize() - 1; ++i) {
+        void* pElem = reinterpret_cast<void**>(group->m_arButtons.GetData())[i];
         RECT rect;
         std::memcpy(&rect, static_cast<unsigned char*>(pElem) + kOffRect, sizeof(rect));
         if (::IsRectEmpty(&rect)) {
             AppendRibbonPointer(hidden, pElem);
         }
     }
-    if (hidden->size > 0 && FieldAt<void*>(pThis, kOffParentMenu) == nullptr) {
+    if (hidden->GetSize() > 0 && FieldAt<void*>(pThis, kOffParentMenu) == nullptr) {
         AppendRibbonPointer(hidden, pCustomize);
     }
 }
 
-// CMFCRibbonQuickAccessToolBar::RebuildKeys() -- retail mfc140u RVA 0x1231c0:
-//     for (int i = 0; i < m_arButtons.GetSize() - 1; i++) {
-//         CString strKeys;
-//         if (i < 9)       strKeys.Format(L"%d", i + 1);              // "1".."9"
-//         else if (i < 18) strKeys.Format(L"0%d", 18 - i);            // "09".."01"
-//         else if (i - 18 < 26)
-//             strKeys.Format(L"%Tc%Tc", L'0' + (i - 18) / 26, L'a' + (i - 18) % 26);
-//         m_arButtons[i]->SetKeys(strKeys, NULL);                     // vtable +0x180
-//     }
-// The two-character key is assembled directly (the format only places two
-// characters; for the reachable range the first is always '0').  SetKeys goes
-// to the CMFCRibbonBaseElement slot target (vftable 0x2dc5c0 +0x180 =
-// ?SetKeys@CMFCRibbonBaseElement@@, RVA 0xff80).
+// Retail mfc140u RVA 0x1231c0.
 // Symbol: ?RebuildKeys@CMFCRibbonQuickAccessToolBar@@IEAAXXZ
 extern "C" void MS_ABI impl__RebuildKeys_CMFCRibbonQuickAccessToolBar__IEAAXXZ(
     void* pThis) {
-    auto* group = static_cast<RibbonButtonsGroupArrayShadow*>(pThis);
-    for (int i = 0; i < group->elements.size - 1; ++i) {
-        if (i >= group->elements.size) {
+    auto* group = static_cast<CMFCRibbonButtonsGroup*>(pThis);
+    for (int i = 0; i < group->m_arButtons.GetSize() - 1; ++i) {
+        if (i >= group->m_arButtons.GetSize()) {
             impl__AfxThrowInvalidArgException__YAXXZ();
             return;
         }
         auto* pElem = static_cast<CMFCRibbonBaseElement*>(
-            static_cast<void**>(group->elements.data)[i]);
+            reinterpret_cast<void**>(group->m_arButtons.GetData())[i]);
         CString strKeys;
         if (i < 9) {
             strKeys.Format(L"%d", i + 1);
@@ -940,36 +631,25 @@ extern "C" void MS_ABI impl__RebuildKeys_CMFCRibbonQuickAccessToolBar__IEAAXXZ(
                                      static_cast<wchar_t>(L'a' + (i - 18) % 26), 0};
             strKeys = keys;
         }
-        impl__SetKeys_CMFCRibbonBaseElement__UEAAXPEB_W0_Z(pElem, strKeys.GetString(), nullptr);
+        openmfc::ribbon_side::VSlot<void (MS_ABI*)(void*,const wchar_t*,const wchar_t*)>(pElem,0x180)(pElem,strKeys.GetString(),nullptr);
     }
 }
 
-// CMFCRibbonQuickAccessToolBar::Remove(CMFCRibbonBaseElement*) -- retail
-// mfc140u RVA 0x123090:
-//     for (int i = 0; i < m_arButtons.GetSize() - 1; i++) {
-//         CMFCRibbonBaseElement* p = m_arButtons[i];
-//         if (p->m_nID == pElem->m_nID) {                   // +0x118
-//             m_arButtons.RemoveAt(i);                      // inlined, RVA 0xe4aac
-//             delete p;                                     // vtable slot 1, flag 1
-//             RebuildHiddenItems();
-//             RebuildKeys();
-//             return;
-//         }
-//     }
+// Retail mfc140u RVA 0x123090.
 // Symbol: ?Remove@CMFCRibbonQuickAccessToolBar@@IEAAXPEAVCMFCRibbonBaseElement@@@Z
 extern "C" void MS_ABI impl__Remove_CMFCRibbonQuickAccessToolBar__IEAAXPEAVCMFCRibbonBaseElement___Z(
     void* pThis, void* pElement) {
-    auto* group = static_cast<RibbonButtonsGroupArrayShadow*>(pThis);
-    const std::int64_t count = group->elements.size - 1;
+    auto* group = static_cast<CMFCRibbonButtonsGroup*>(pThis);
+    const std::int64_t count = group->m_arButtons.GetSize() - 1;
     for (int i = 0; i < count; ++i) {
-        if (i >= group->elements.size) {
+        if (i >= group->m_arButtons.GetSize()) {
             impl__AfxThrowInvalidArgException__YAXXZ();
             return;
         }
-        void* p = static_cast<void**>(group->elements.data)[i];
+        void* p = reinterpret_cast<void**>(group->m_arButtons.GetData())[i];
         if (FieldAt<std::uint32_t>(p, 0x118) != FieldAt<std::uint32_t>(pElement, 0x118)) continue;
 
-        RemoveRibbonPointerAt(&group->elements, i);
+        RemoveRibbonPointerAt(&group->m_arButtons, i);
         using DeletingDtor = void* (MS_ABI *)(void*, unsigned int);
         void** vtable = *static_cast<void***>(p);
         reinterpret_cast<DeletingDtor>(vtable[1])(p, 1);
@@ -989,18 +669,11 @@ extern "C" void MS_ABI impl__ReplaceCommands_CMFCRibbonQuickAccessToolBar__IEAAX
         pThis, RibbonBarOf(pThis), commands, nullptr);
 }
 
-// CMFCRibbonQuickAccessToolBar::ResetCommands() -- retail mfc140u RVA 0x122f60:
-//     CList<UINT,UINT> lstCmds;                 // block size 10 (constant at 0x350150)
-//     GetDefaultCommands(lstCmds);              // RVA 0x123130
-//     SetCommands(m_pRibbonBar, lstCmds, (CMFCRibbonQuickAccessCustomizeButton*)NULL);
-//     // ~CList: RemoveAll (RVA 0x8350)
-// The temporary list uses this file's retail CList shadow; as for the other
-// retail-layout containers here no CList vftable is installed (none is dispatched).
+// Retail mfc140u RVA 0x122f60.
 // Symbol: ?ResetCommands@CMFCRibbonQuickAccessToolBar@@IEAAXXZ
 extern "C" void MS_ABI impl__ResetCommands_CMFCRibbonQuickAccessToolBar__IEAAXXZ(
     void* pThis) {
-    RibbonUIntListShadow list = {};
-    list.blockSize = 10;
+    RibbonUIntList list;
     impl__GetDefaultCommands_CMFCRibbonQuickAccessToolBar__IEAAXAEAV__CList_II___Z(pThis, &list);
     impl__SetCommands_CMFCRibbonQuickAccessToolBar__IEAAXPEAVCMFCRibbonBar__AEBV__CList_II__PEAVCMFCRibbonQuickAccessCustomizeButton___Z(
         pThis, RibbonBarOf(pThis), &list, nullptr);
@@ -1035,17 +708,41 @@ extern "C" int MS_ABI impl__SetACCData_CMFCRibbonQuickAccessToolBar__MEAAHPEAVCW
     return TRUE;
 }
 
-// Retail mfc140u RVA 0x1228a0: RemoveAll on the group, then per command either a
-// new CMFCRibbonSeparator(TRUE) or pRibbonBar->FindByID() cloned through
-// GetRuntimeClass()->CreateObject() + CopyFrom/SetOriginal with +0xd8/+0x138
-// writes; then appends the customize button and calls RebuildKeys (0x1231c0).
-// STUB: CMFCRibbonButtonsGroup::RemoveAll is a storage-less no-op (retail deletes the old elements) and the clean-room element clones are smaller than the retail offsets written into them.
+// Retail mfc140u RVA 0x1228a0.
 // Symbol: ?SetCommands@CMFCRibbonQuickAccessToolBar@@IEAAXPEAVCMFCRibbonBar@@AEBV?$CList@II@@PEAVCMFCRibbonQuickAccessCustomizeButton@@@Z
 extern "C" void MS_ABI impl__SetCommands_CMFCRibbonQuickAccessToolBar__IEAAXPEAVCMFCRibbonBar__AEBV__CList_II__PEAVCMFCRibbonQuickAccessCustomizeButton___Z(
-    void* /*pThis*/, void* /*pRibbonBar*/, const void* /*commands*/,
-    void* /*pCustomizeButton*/) {}
+    void* pThis, void* pRibbonBar, const void* commands,
+    void* pCustomizeButton) {
+    auto* qat=static_cast<CMFCRibbonQuickAccessToolBar*>(pThis);
+    bool supplied=pCustomizeButton!=nullptr;
+    auto* customize=static_cast<CMFCRibbonBaseElement*>(pCustomizeButton);
+    if(!customize) {
+        if(qat->m_arButtons.IsEmpty()) return;
+        customize=static_cast<CMFCRibbonBaseElement*>(LastCustomizeButton(qat));
+        qat->m_arButtons.RemoveAt(qat->m_arButtons.GetSize()-1);
+    }
+    OpenMfcRibbonGroupRemoveAll(qat); qat->m_pRibbonBar=static_cast<CMFCRibbonBar*>(pRibbonBar);
+    bool defaults=supplied && qat->m_DefaultState.m_arCommands.GetSize()==0;
+    auto& list=*static_cast<const CList<UINT,UINT>*>(commands);
+    for(auto position=list.GetHeadPosition();position.pNode;) {
+        UINT id=list.GetNext(position); CMFCRibbonBaseElement* clone;
+        if(id==0) clone=new CMFCRibbonSeparator(TRUE);
+        else {
+            auto* source=impl__FindByID_CMFCRibbonBar__QEBAPEAVCMFCRibbonBaseElement__IHH_Z(qat->m_pRibbonBar,id,FALSE,FALSE);
+            if(!source) continue;
+            clone=static_cast<CMFCRibbonBaseElement*>(source->GetRuntimeClass()->CreateObject());
+            openmfc::ribbon_side::CallCopyFrom(clone,*source);
+            clone->m_pRibbonBar=qat->m_pRibbonBar; // retail 0x122a29 precedes the callback
+            openmfc::ribbon_side::CallSetOriginal(clone,source);
+            if(defaults) { qat->m_DefaultState.m_arCommands.Add(id); qat->m_DefaultState.m_arVisible.Add(TRUE); }
+        }
+        clone->m_pRibbonBar=qat->m_pRibbonBar; clone->m_bQuickAccessMode=TRUE; qat->m_arButtons.Add(clone);
+    }
+    customize->m_pRibbonBar=qat->m_pRibbonBar; qat->m_arButtons.Add(customize);
+    impl__RebuildKeys_CMFCRibbonQuickAccessToolBar__IEAAXXZ(qat);
+}
 
-// STUB: this overload builds a CMFCRibbonQuickAccessCustomizeButton and runs the same element-cloning path as the overload above, whose dependencies are missing.
+// Retail mfc140u RVA 0x122830.
 // Symbol: ?SetCommands@CMFCRibbonQuickAccessToolBar@@IEAAXPEAVCMFCRibbonBar@@AEBV?$CList@II@@PEB_W@Z
 extern "C" void MS_ABI impl__SetCommands_CMFCRibbonQuickAccessToolBar__IEAAXPEAVCMFCRibbonBar__AEBV__CList_II__PEB_W_Z(
     void* /*pThis*/, void* /*pRibbonBar*/, const void* /*commands*/,

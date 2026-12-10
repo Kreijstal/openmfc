@@ -96,12 +96,7 @@ void RemoveCollectionState(const Wrapper* self) {
 }
 } } }
 
-namespace openmfc { namespace detail { namespace filecore {
-template<typename TYPE, typename ARG_TYPE>
-struct ArrayWrapperState {
-    CArray<TYPE, ARG_TYPE> data;
-};
-} } }
+
 
 namespace openmfc { namespace detail { namespace filecore {
 template<typename TYPE, typename ARG_TYPE>
@@ -111,22 +106,9 @@ struct ListWrapperState {
 };
 } } }
 
-namespace openmfc { namespace detail { namespace filecore {
-template<typename KEY, typename ARG_KEY, typename VALUE, typename ARG_VALUE>
-struct MapWrapperState {
-    explicit MapWrapperState(int nBlockSize = 10) : data(nBlockSize) {}
-    CMap<KEY, ARG_KEY, VALUE, ARG_VALUE> data;
-};
-} } }
 
-namespace openmfc { namespace detail { namespace filecore {
-template<typename VALUE, typename ARG_VALUE>
-struct CStringKeyMapState {
-    explicit CStringKeyMapState(int nBlockSize = 10) : data(nBlockSize) {}
-    CMap<CString, const CString&, VALUE, ARG_VALUE> data;
-    CString lookupKeyScratch;
-};
-} } }
+
+
 
 namespace openmfc { namespace detail { namespace filecore {
 int ClampCollectionSize(INT_PTR value);
@@ -182,74 +164,9 @@ namespace openmfc { namespace detail { namespace filecore {
 UINT HashCStringKey(const CString& key);
 } } }
 
-namespace openmfc { namespace detail { namespace filecore {
-struct CStringMapStringState {
-    explicit CStringMapStringState(int nBlockSize = 10) : data(nBlockSize) {}
 
-    void MarkDirty() { pairsDirty = true; }
 
-    void EnsurePairs() {
-        if (!pairsDirty) {
-            return;
-        }
-        pairs.clear();
-        CMapStringToString::CPair* previous = nullptr;
-        auto pos = data.GetStartPosition();
-        while (pos != CMapStringToString::POSITION(nullptr, 0)) {
-            CString key;
-            CString value;
-            data.GetNextAssoc(pos, key, value);
-            auto pair = std::make_unique<CMapStringToString::CPair>();
-            pair->pNextAssoc = nullptr;
-            pair->nHashValue = HashCStringKey(key);
-            pair->key = key;
-            pair->value = value;
-            CMapStringToString::CPair* raw = pair.get();
-            if (previous) {
-                previous->pNextAssoc = raw;
-            }
-            pairs.push_back(std::move(pair));
-            previous = raw;
-        }
-        pairsDirty = false;
-    }
 
-    CMapStringToString::CPair* PLookup(const wchar_t* key) {
-        EnsurePairs();
-        CString lookup = NormalizeStringKey(key);
-        for (const auto& pair : pairs) {
-            if (pair->key == lookup) {
-                return pair.get();
-            }
-        }
-        return nullptr;
-    }
-
-    const CMapStringToString::CPair* PLookup(const wchar_t* key) const {
-        return const_cast<CStringMapStringState*>(this)->PLookup(key);
-    }
-
-    CMap<CString, const CString&, CString, const CString&> data;
-    CString lookupKeyScratch;
-    std::vector<std::unique_ptr<CMapStringToString::CPair>> pairs;
-    bool pairsDirty = true;
-};
-} } }
-
-namespace openmfc { namespace detail { namespace filecore {
-template<typename Wrapper, typename TYPE, typename ARG_TYPE>
-static CArray<TYPE, ARG_TYPE>& EnsureArrayStorage(const Wrapper* self) {
-    return EnsureCollectionState<Wrapper, ArrayWrapperState<TYPE, ARG_TYPE>>(self).data;
-}
-} } }
-
-namespace openmfc { namespace detail { namespace filecore {
-template<typename Wrapper, typename TYPE, typename ARG_TYPE>
-static const CArray<TYPE, ARG_TYPE>* FindArrayStorage(const Wrapper* self) {
-    const auto* state = FindCollectionState<Wrapper, ArrayWrapperState<TYPE, ARG_TYPE>>(self);
-    return state ? &state->data : nullptr;
-}
-} } }
 
 namespace openmfc { namespace detail { namespace filecore {
 template<typename Wrapper, typename TYPE, typename ARG_TYPE>
@@ -266,52 +183,17 @@ static const CList<TYPE, ARG_TYPE>* FindListStorage(const Wrapper* self) {
 }
 } } }
 
-namespace openmfc { namespace detail { namespace filecore {
-template<typename Wrapper, typename KEY, typename ARG_KEY, typename VALUE, typename ARG_VALUE>
-static CMap<KEY, ARG_KEY, VALUE, ARG_VALUE>& EnsureMapStorage(const Wrapper* self, int nBlockSize = 10) {
-    return EnsureCollectionState<Wrapper, MapWrapperState<KEY, ARG_KEY, VALUE, ARG_VALUE>>(self, ClampCollectionBlockSize(nBlockSize)).data;
-}
-} } }
 
-namespace openmfc { namespace detail { namespace filecore {
-template<typename Wrapper, typename KEY, typename ARG_KEY, typename VALUE, typename ARG_VALUE>
-static const CMap<KEY, ARG_KEY, VALUE, ARG_VALUE>* FindMapStorage(const Wrapper* self) {
-    const auto* state = FindCollectionState<Wrapper, MapWrapperState<KEY, ARG_KEY, VALUE, ARG_VALUE>>(self);
-    return state ? &state->data : nullptr;
-}
-} } }
 
-namespace openmfc { namespace detail { namespace filecore {
-template<typename Wrapper, typename VALUE, typename ARG_VALUE>
-static CStringKeyMapState<VALUE, ARG_VALUE>& EnsureCStringKeyMapStorage(const Wrapper* self, int nBlockSize = 10) {
-    return EnsureCollectionState<Wrapper, CStringKeyMapState<VALUE, ARG_VALUE>>(self, ClampCollectionBlockSize(nBlockSize));
-}
-} } }
 
-namespace openmfc { namespace detail { namespace filecore {
-template<typename Wrapper, typename VALUE, typename ARG_VALUE>
-static const CStringKeyMapState<VALUE, ARG_VALUE>* FindCStringKeyMapStorage(const Wrapper* self) {
-    return FindCollectionState<Wrapper, CStringKeyMapState<VALUE, ARG_VALUE>>(self);
-}
-} } }
 
-namespace openmfc { namespace detail { namespace filecore {
-CStringMapStringState& EnsureCStringMapStringStorage(const CMapStringToString* self, int nBlockSize = 10);
-} } }
 
-namespace openmfc { namespace detail { namespace filecore {
-const CStringMapStringState* FindCStringMapStringStorage(const CMapStringToString* self);
-} } }
 
-namespace openmfc { namespace detail { namespace filecore {
-template<typename KEY, typename VALUE>
-struct AssocSnapshot {
-    AssocSnapshot* pNext = nullptr;
-    UINT nHashValue = 0;
-    KEY key{};
-    VALUE value{};
-};
-} } }
+
+
+
+
+
 
 namespace openmfc { namespace detail { namespace filecore {
 template<typename VALUE>
@@ -399,40 +281,6 @@ void class_name::Serialize(CArchive& ar) { std::lock_guard<std::mutex> lock(g_co
 
 
 
-
-#define OPENMFC_DEFINE_MAP_METHODS(class_name, key_type, arg_key_type, value_type, arg_value_type) \
-class_name::class_name(INT_PTR nBlockSize) { \
-    std::lock_guard<std::mutex> lock(g_collectionStateMutex); \
-    EnsureCollectionState<class_name, MapWrapperState<key_type, arg_key_type, value_type, arg_value_type>>(this, ClampCollectionBlockSize(nBlockSize)); \
-} \
- \
-class_name::~class_name() { \
-    std::lock_guard<std::mutex> lock(g_collectionStateMutex); \
-    RemoveCollectionState<class_name, MapWrapperState<key_type, arg_key_type, value_type, arg_value_type>>(this); \
-} \
- \
-INT_PTR class_name::GetCount() const { std::lock_guard<std::mutex> lock(g_collectionStateMutex); const auto* data = FindMapStorage<class_name, key_type, arg_key_type, value_type, arg_value_type>(this); return data ? data->GetCount() : 0; } \
-BOOL class_name::IsEmpty() const { return GetCount() == 0; } \
-BOOL class_name::Lookup(arg_key_type key, value_type& rValue) const { std::lock_guard<std::mutex> lock(g_collectionStateMutex); const auto* data = FindMapStorage<class_name, key_type, arg_key_type, value_type, arg_value_type>(this); return (data && data->Lookup(key, rValue)) ? TRUE : FALSE; } \
-value_type& class_name::operator[](arg_key_type key) { std::lock_guard<std::mutex> lock(g_collectionStateMutex); return EnsureMapStorage<class_name, key_type, arg_key_type, value_type, arg_value_type>(this)[key]; } \
-const value_type& class_name::operator[](arg_key_type key) const { \
-    return CollectionConstRef(const_cast<class_name*>(this)->operator[](key)); \
-} \
-void class_name::SetAt(arg_key_type key, arg_value_type newValue) { std::lock_guard<std::mutex> lock(g_collectionStateMutex); EnsureMapStorage<class_name, key_type, arg_key_type, value_type, arg_value_type>(this).SetAt(key, newValue); } \
-BOOL class_name::RemoveKey(arg_key_type key) { std::lock_guard<std::mutex> lock(g_collectionStateMutex); auto& data = EnsureMapStorage<class_name, key_type, arg_key_type, value_type, arg_value_type>(this); return data.RemoveKey(key) ? TRUE : FALSE; } \
-void class_name::RemoveAll() { std::lock_guard<std::mutex> lock(g_collectionStateMutex); EnsureMapStorage<class_name, key_type, arg_key_type, value_type, arg_value_type>(this).RemoveAll(); } \
-typename class_name::POSITION class_name::GetStartPosition() const { std::lock_guard<std::mutex> lock(g_collectionStateMutex); const auto* data = FindMapStorage<class_name, key_type, arg_key_type, value_type, arg_value_type>(this); return data ? data->GetStartPosition() : POSITION(nullptr, 0); } \
-void class_name::GetNextAssoc(POSITION& rNextPosition, key_type& rKey, value_type& rValue) const { std::lock_guard<std::mutex> lock(g_collectionStateMutex); EnsureMapStorage<class_name, key_type, arg_key_type, value_type, arg_value_type>(this).GetNextAssoc(rNextPosition, rKey, rValue); } \
-UINT class_name::GetHashTableSize() const { std::lock_guard<std::mutex> lock(g_collectionStateMutex); const auto* data = FindMapStorage<class_name, key_type, arg_key_type, value_type, arg_value_type>(this); return data ? data->GetHashTableSize() : 17; } \
-void class_name::InitHashTable(UINT hashSize, BOOL bAllocNow) { std::lock_guard<std::mutex> lock(g_collectionStateMutex); EnsureMapStorage<class_name, key_type, arg_key_type, value_type, arg_value_type>(this).InitHashTable(hashSize, bAllocNow != FALSE); } \
-void class_name::Serialize(CArchive& ar) { std::lock_guard<std::mutex> lock(g_collectionStateMutex); auto& data = EnsureMapStorage<class_name, key_type, arg_key_type, value_type, arg_value_type>(this); if (ar.IsStoring()) ar << data; else ar >> data; }
-
-
-
-
-
-// The collection-method macros stay defined: FilecoreSupport.cpp expands them
-// and undefines them once it is done.
 
 #define OPENMFC_WRAP_CTOR0(fn_name, class_name) \
 extern "C" void* MS_ABI fn_name(class_name* pThis) { \

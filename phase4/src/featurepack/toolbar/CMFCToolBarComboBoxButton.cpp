@@ -1,3 +1,4 @@
+#include "detail/FramePosition.h"
 // CMFCToolBarComboBoxButton — OpenMFC implementation.
 // Sources: cbarcore.cpp, mfccore.cpp
 //
@@ -398,7 +399,7 @@ public:
     }
     ~CommandButtonList() { impl___1CObList__UEAA_XZ(List()); }
     int Count() const { return m_count; }
-    ObNode* First() const { return ObNodeFromPos(impl__FindIndex_CObList__QEBAPEAU__POSITION____J_Z(List(), 0)); }
+    ObNode* First() const { return ObNodeFromPos(openmfc::detail::FramePosition(impl__FindIndex_CObList__QEBAPEAU__POSITION____J_Z(List(), 0))); }
     CommandButtonList(const CommandButtonList&) = delete;
     CommandButtonList& operator=(const CommandButtonList&) = delete;
 private:

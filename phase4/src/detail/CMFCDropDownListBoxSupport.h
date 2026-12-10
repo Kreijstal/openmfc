@@ -26,13 +26,6 @@ public:
     virtual void OnDrawItem(CDC* dc, CMFCToolBarMenuButton* item, BOOL hot);
     virtual CSize OnGetItemSize(CDC* dc, CMFCToolBarMenuButton* item, CSize sizeDefault);
 
-    unsigned char beforeAnimationFlags[0x16a0 - sizeof(CMFCPopupMenu)]{};
-    BOOL disableAnimation = TRUE;
-    BOOL scrollable = FALSE;
-    BOOL showScrollBar = TRUE;
-    unsigned char beforeMaxHeight[0x16d4 - 0x16ac]{};
-    int maxHeight = -1;
-    unsigned char afterMaxHeight[0x19c8 - 0x16d8]{};
     CMenu menu;
     int selection = -1;
     int minWidth = -1;

@@ -1,3 +1,4 @@
+#include "detail/FramePosition.h"
 // CMFCToolBarsMenuPropertyPage — OpenMFC implementation.
 // Sources: manual_small_stub_implementations.cpp
 
@@ -152,7 +153,7 @@ extern "C" const CObList* MS_ABI impl__GetAllToolbars_CMFCToolBar__SAAEBVCObList
 extern "C" decltype(CObList::POSITION(nullptr).pNode) MS_ABI impl__FindIndex_CObList__QEBAPEAU__POSITION____J_Z(const CObList* pThis, long long nIndex);   // core/collections/CObList.cpp
 extern "C" void* MS_ABI impl___0CStringList__QEAA__J_Z(CStringList* pThis, long long nBlockSize);                    // core/collections/CStringList.cpp
 extern "C" void  MS_ABI impl___1CStringList__UEAA_XZ(CStringList* pThis);                                           // core/collections/CStringList.cpp
-extern "C" CStringList::POSITION MS_ABI impl__FindIndex_CStringList__QEBAPEAU__POSITION____J_Z(const CStringList* pThis, long long nIndex);   // core/collections/CStringList.cpp
+extern "C" void* MS_ABI impl__FindIndex_CStringList__QEBAPEAU__POSITION____J_Z(const CStringList* pThis, long long nIndex);   // core/collections/CStringList.cpp
 extern "C" void  MS_ABI impl__GetMenuNames_CContextMenuManager__QEBAXAEAVCStringList___Z(const CContextMenuManager* pThis, CStringList* list);   // featurepack/menu/CContextMenuManager.cpp
 
 extern "C" int   MS_ABI impl__OnInitDialog_CDialog__UEAAHXZ(CDialog* pThis);                                        // detail/DlgcoreSupport.cpp
@@ -386,12 +387,12 @@ inline Node* NodeFromPos(Pos pos) {
 // would create one on demand and turn retail's "none exists" gate into
 // "always").
 struct WinAppExAccess : CWinAppEx {
-    using CWinAppEx::m_pContextMenuManager;
+
 };
 CContextMenuManager* CurrentContextMenuManager() {
     CWinApp* pApp = impl__AfxGetApp__YAPEAVCWinApp__XZ();
     if (!IsKindOfRT(pApp, impl__GetThisClass_CWinAppEx__SAPEAUCRuntimeClass__XZ())) return nullptr;
-    return static_cast<WinAppExAccess*>(static_cast<CWinAppEx*>(pApp))->m_pContextMenuManager;
+    return openmfc::detail::g_pContextMenuManager;
 }
 
 } // namespace
@@ -714,7 +715,7 @@ extern "C" int MS_ABI impl__OnInitDialog_CMFCToolBarsMenuPropertyPage__MEAAHXZ(v
 
     if (d->m_pMenuBar == nullptr) {
         const CObList* pList = impl__GetAllToolbars_CMFCToolBar__SAAEBVCObList__XZ();
-        ObNode* pos = pList != nullptr ? NodeFromPos<ObNode>(impl__FindIndex_CObList__QEBAPEAU__POSITION____J_Z(pList, 0)) : nullptr;
+        ObNode* pos = pList != nullptr ? NodeFromPos<ObNode>(openmfc::detail::FramePosition(impl__FindIndex_CObList__QEBAPEAU__POSITION____J_Z(pList, 0))) : nullptr;
         while (d->m_pMenuBar == nullptr && pos != nullptr) {
             CObject* pBar = pos->data;
             pos = pos->pNext;

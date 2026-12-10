@@ -1,3 +1,4 @@
+#include "detail/FramePosition.h"
 // CDockingPanesRow — OpenMFC implementation.
 // Sources: manual_small_stub_implementations.cpp
 //
@@ -219,7 +220,7 @@ inline long long MakePt(int x, int y) {
 }
 
 inline ObNode* HeadNode(const S_CDockingPanesRow* s) {
-    return NodeFromPos(impl__FindIndex_CObList__QEBAPEAU__POSITION____J_Z(&s->m_lstControlBars, 0));
+    return NodeFromPos(openmfc::detail::FramePosition(impl__FindIndex_CObList__QEBAPEAU__POSITION____J_Z(&s->m_lstControlBars, 0)));
 }
 
 inline ObNode* TailNode(const S_CDockingPanesRow* s) {
@@ -1402,7 +1403,7 @@ extern "C" void MS_ABI impl__GetGroupFromPane_CDockingPanesRow__QEAAXPEAVCPane__
 
     for (ObNode* p = pStart; p != nullptr; p = p->pNext) {
         CPane* pGroupBar = PaneOf(p);
-        impl__AddTail_CObList__QEAAPEAU__POSITION__PEAVCObject___Z(pList, reinterpret_cast<CObject*>(pGroupBar));
+        openmfc::detail::FramePosition(impl__AddTail_CObList__QEAAPEAU__POSITION__PEAVCObject___Z(pList, reinterpret_cast<CObject*>(pGroupBar)));
         if (pGroupBar != nullptr && pGroupBar->m_bLastInGroup != 0) break;
     }
 }
@@ -1888,8 +1889,8 @@ extern "C" void MS_ABI impl__OnInsertPane_CDockingPanesRow__MEAAXPEAVCPane___Z(
     }
 
     if (nInsertBefore < 0) {
-        impl__AddTail_CObList__QEAAPEAU__POSITION__PEAVCObject___Z(
-            &s->m_lstControlBars, reinterpret_cast<CObject*>(pControlBar));
+        openmfc::detail::FramePosition(impl__AddTail_CObList__QEAAPEAU__POSITION__PEAVCObject___Z(
+            &s->m_lstControlBars, reinterpret_cast<CObject*>(pControlBar)));
     } else {
         CObList::POSITION pos =
             impl__FindIndex_CObList__QEBAPEAU__POSITION____J_Z(&s->m_lstControlBars, nInsertBefore);

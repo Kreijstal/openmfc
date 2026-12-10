@@ -1,3 +1,4 @@
+#include "detail/RibbonRetailVtables.h"
 // CMFCRibbonFontComboBox — font catalog, selection, and drop-down rendering.
 
 #define OPENMFC_APPCORE_IMPL
@@ -17,10 +18,10 @@ extern "C" BOOL impl__m_bDrawUsingFont_CMFCRibbonFontComboBox__2HA;
 extern "C" void MS_ABI impl__AfxThrowOleException__YAXJ_Z(long);
 
 static_assert(sizeof(CMFCRibbonFontComboBox) == 0x348);
-static_assert(offsetof(CMFCRibbonFontComboBox, m_fontTypes) == 0x330);
-static_assert(offsetof(CMFCRibbonFontComboBox, m_charSet) == 0x334);
-static_assert(offsetof(CMFCRibbonFontComboBox, m_pitchAndFamily) == 0x335);
-static_assert(offsetof(CMFCRibbonFontComboBox, m_fontImages) == 0x338);
+static_assert(offsetof(CMFCRibbonFontComboBox, m_nFontType) == 0x330);
+static_assert(offsetof(CMFCRibbonFontComboBox, m_nCharSet) == 0x334);
+static_assert(offsetof(CMFCRibbonFontComboBox, m_nPitchAndFamily) == 0x335);
+static_assert(offsetof(CMFCRibbonFontComboBox, m_Images) == 0x338);
 
 namespace {
 constexpr int kFontGlyphSize = 16;
@@ -68,14 +69,17 @@ HFONT CreatePreviewFont(HDC dc, const CMFCFontInfo& font) {
 
 BOOL& CMFCRibbonFontComboBox::m_bDrawUsingFont = impl__m_bDrawUsingFont_CMFCRibbonFontComboBox__2HA;
 
-CMFCRibbonFontComboBox::CMFCRibbonFontComboBox() : CMFCRibbonComboBox(0, FALSE) {}
+CMFCRibbonFontComboBox::CMFCRibbonFontComboBox() : CMFCRibbonComboBox(0, FALSE) { m_nWidth = m_nWidthFloaty = 0; m_nFontType = 7; m_nCharSet = 1; OpenMfcInstallRetailVft_CMFCRibbonFontComboBox(this); }
 
 CMFCRibbonFontComboBox::CMFCRibbonFontComboBox(UINT id, int types, BYTE charSet, BYTE pitch, int width)
     : CMFCRibbonComboBox(id, TRUE, width) {
+    m_nFontType = 7; m_nCharSet = 1;
+    OpenMfcInstallRetailVft_CMFCRibbonFontComboBox(this);
     BuildFonts(types, charSet, pitch);
 }
 
 CMFCRibbonFontComboBox::~CMFCRibbonFontComboBox() {
+    OpenMfcInstallRetailVft_CMFCRibbonFontComboBox(this);
     ClearFontData();
 }
 
@@ -85,29 +89,29 @@ CRuntimeClass* PASCAL CMFCRibbonFontComboBox::GetThisClass() {
 CRuntimeClass* CMFCRibbonFontComboBox::GetRuntimeClass() const { return GetThisClass(); }
 
 void CMFCRibbonFontComboBox::BuildFonts(int types, BYTE charSet, BYTE pitch) {
-    if (GetCount() && GetFontDesc(0) && m_fontTypes == types && m_charSet == charSet && m_pitchAndFamily == pitch) return;
-    const int previousTypes = m_fontTypes;
-    const BYTE previousCharSet = m_charSet;
-    const BYTE previousPitch = m_pitchAndFamily;
-    m_fontTypes = types;
-    m_charSet = charSet;
-    m_pitchAndFamily = pitch;
+    if (GetCount() && GetFontDesc(0) && m_nFontType == types && m_nCharSet == charSet && m_nPitchAndFamily == pitch) return;
+    const int previousTypes = m_nFontType;
+    const BYTE previousCharSet = m_nCharSet;
+    const BYTE previousPitch = m_nPitchAndFamily;
+    m_nFontType = types;
+    m_nCharSet = charSet;
+    m_nPitchAndFamily = pitch;
     try {
         RebuildFonts();
     } catch (...) {
-        m_fontTypes = previousTypes;
-        m_charSet = previousCharSet;
-        m_pitchAndFamily = previousPitch;
+        m_nFontType = previousTypes;
+        m_nCharSet = previousCharSet;
+        m_nPitchAndFamily = previousPitch;
         throw;
     }
 }
 
 void CMFCRibbonFontComboBox::RebuildFonts() {
-    const auto fonts = openmfc::detail::CollectFontCatalog(m_fontTypes, m_charSet, m_pitchAndFamily);
+    const auto fonts = openmfc::detail::CollectFontCatalog(m_nFontType, m_nCharSet, m_nPitchAndFamily);
     RemoveAllItems();
     try {
         for (const auto& font : fonts) {
-            if (!(font.m_nType & m_fontTypes)) continue;
+            if (!(font.m_nType & m_nFontType)) continue;
             // The toolbar catalog is sorted by full name and normally collapses equal face names.
             const auto count = std::count_if(fonts.begin(), fonts.end(), [&](const CMFCFontInfo& other) {
                 return other.m_strName == font.m_strName;
@@ -139,15 +143,16 @@ BOOL CMFCRibbonFontComboBox::SetFont(const wchar_t* name, BYTE charSet, BOOL exa
 }
 
 void CMFCRibbonFontComboBox::ClearFontData() {
-    CloseDropDown();
-    ClearItemValues();
+    // Retail 0xf7110: clones share their original's font descriptors.
+    if(!m_pOriginal) for(auto position=m_lstItemData.GetHeadPosition();position.pNode;)
+        delete reinterpret_cast<CMFCFontInfo*>(m_lstItemData.GetNext(position));
 }
 
-void CMFCRibbonFontComboBox::ReleaseItemValue(DWORD_PTR value) {
+void CMFCRibbonFontComboBox::ReleaseFontItem(DWORD_PTR value) {
     delete reinterpret_cast<CMFCFontInfo*>(value);
 }
 
-DWORD_PTR CMFCRibbonFontComboBox::CopyItemValue(const CMFCRibbonComboBox& source, DWORD_PTR value) const {
+DWORD_PTR CMFCRibbonFontComboBox::CopyFontItem(const CMFCRibbonComboBox& source, DWORD_PTR value) const {
     if (!value || !source.IsKindOf(GetThisClass())) return 0;
     return reinterpret_cast<DWORD_PTR>(new CMFCFontInfo(*reinterpret_cast<const CMFCFontInfo*>(value)));
 }
@@ -156,13 +161,13 @@ void CMFCRibbonFontComboBox::CopyFrom(const CMFCRibbonComboBox& source) {
     if (this == &source || !source.IsKindOf(GetThisClass())) return;
     const auto& fontSource = static_cast<const CMFCRibbonFontComboBox&>(source);
     CMFCRibbonComboBox::CopyFrom(source);
-    m_fontTypes = fontSource.m_fontTypes;
-    m_charSet = fontSource.m_charSet;
-    m_pitchAndFamily = fontSource.m_pitchAndFamily;
+    m_nFontType = fontSource.m_nFontType;
+    m_nCharSet = fontSource.m_nCharSet;
+    m_nPitchAndFamily = fontSource.m_nPitchAndFamily;
 }
 
 void CMFCRibbonFontComboBox::DropDownList() {
-    BuildFonts(m_fontTypes, m_charSet, m_pitchAndFamily);
+    BuildFonts(m_nFontType, m_nCharSet, m_nPitchAndFamily);
     CMFCRibbonComboBox::DropDownList();
 }
 
@@ -171,8 +176,8 @@ BOOL CMFCRibbonFontComboBox::OnDrawDropListItem(CDC* dc, int index, CMFCToolBarM
     const auto* text = GetItem(index);
     const HDC hdc = dc ? dc->GetSafeHdc() : nullptr;
     if (!hdc || !item || !font || !text || item->m_rect.IsRectEmpty()) return FALSE;
-    if (!m_fontImages.GetSafeHandle()) {
-        m_fontImages.Create(kFontGlyphBitmap, kFontGlyphSize, 0, RGB(255, 255, 255));
+    if (!m_Images.GetSafeHandle()) {
+        m_Images.Create(kFontGlyphBitmap, kFontGlyphSize, 0, RGB(255, 255, 255));
     }
     const int saved = ::SaveDC(hdc);
     if (!saved) return FALSE;
@@ -183,7 +188,7 @@ BOOL CMFCRibbonFontComboBox::OnDrawDropListItem(CDC* dc, int index, CMFCToolBarM
     CRect bounds = item->m_rect;
     bounds.left += 3;
     ::IntersectClipRect(hdc, bounds.left, bounds.top, bounds.right, bounds.bottom);
-    DrawFontGlyph(hdc, bounds, m_fontImages.GetSafeHandle(), font->m_nType, color);
+    DrawFontGlyph(hdc, bounds, m_Images.GetSafeHandle(), font->m_nType, color);
     bounds.left += kFontTextInset;
     const HFONT preview = m_bDrawUsingFont && font->m_nCharSet != SYMBOL_CHARSET ? CreatePreviewFont(hdc, *font) : nullptr;
     if (preview) ::SelectObject(hdc, preview);

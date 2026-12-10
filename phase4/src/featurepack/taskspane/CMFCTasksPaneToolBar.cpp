@@ -77,7 +77,8 @@ extern "C" int MS_ABI impl__IsKindOf_CObject__QEBAHPEBUCRuntimeClass___Z(const v
 extern "C" void* MS_ABI impl__FromHandle_CWnd__SAPEAV1_PEAUHWND_____Z(HWND hWnd);
 extern "C" unsigned long MS_ABI impl__GetStyle_CWnd__QEBAKXZ(const void* pThis);
 extern "C" void* MS_ABI impl__FindIndex_CObList__QEBAPEAU__POSITION____J_Z(const void* pThis, long long nIndex);
-extern "C" void* MS_ABI impl__FindIndex_CStringList__QEBAPEAU__POSITION____J_Z(const void* pThis, long long nIndex);
+class CStringList;
+extern "C" void* MS_ABI impl__FindIndex_CStringList__QEBAPEAU__POSITION____J_Z(const CStringList* pThis, long long nIndex);
 extern "C" void* MS_ABI impl___4__CSimpleStringT__W_00_ATL__QEAAAEAV01_AEBV__CSimpleStringT__W_0A__1__Z(
     void* pThis, const void* src);
 extern "C" int MS_ABI impl__LoadStringW___CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL__QEAAHPEAUHINSTANCE____I_Z(
@@ -203,7 +204,7 @@ inline ObNode* ButtonsHead(void* pThis) {
     return static_cast<ObNode*>(impl__FindIndex_CObList__QEBAPEAU__POSITION____J_Z(Bytes(pThis) + kOffButtons, 0));
 }
 inline StrNode* StringListHead(void* pList) {
-    return static_cast<StrNode*>(impl__FindIndex_CStringList__QEBAPEAU__POSITION____J_Z(pList, 0));
+    return static_cast<StrNode*>(impl__FindIndex_CStringList__QEBAPEAU__POSITION____J_Z(static_cast<const CStringList*>(pList), 0));
 }
 
 inline int IsKindOf(const void* pObj, const void* pClass) {

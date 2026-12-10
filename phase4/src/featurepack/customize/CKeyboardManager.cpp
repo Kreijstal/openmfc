@@ -1,3 +1,4 @@
+#include "detail/FrameFamilyVtables.h"
 // CKeyboardManager — OpenMFC implementation.
 // Sources: mfccore.cpp
 
@@ -239,8 +240,17 @@ extern "C" void MS_ABI impl__ResetAll_CKeyboardManager__QEAAXXZ(CKeyboardManager
 extern "C" int MS_ABI impl__LoadState_CKeyboardManager__QEAAHPEB_WPEAVCFrameWnd___Z(CKeyboardManager* pThis, const wchar_t* profile, CFrameWnd* frame) { return pThis ? pThis->LoadState(profile, frame) : FALSE; }
 // Symbol: ?SaveState@CKeyboardManager@@QEAAHPEB_WPEAVCFrameWnd@@@Z
 extern "C" int MS_ABI impl__SaveState_CKeyboardManager__QEAAHPEB_WPEAVCFrameWnd___Z(CKeyboardManager* pThis, const wchar_t* profile, CFrameWnd* frame) { return pThis ? pThis->SaveState(profile, frame) : FALSE; }
-CKeyboardManager::CKeyboardManager() { memset(_keyboardmanager_padding, 0, sizeof(_keyboardmanager_padding)); }
-CKeyboardManager::~CKeyboardManager() {}
+extern "C" void* impl__afxKeyboardManager__3PEAVCKeyboardManager__EA;
+CKeyboardManager::CKeyboardManager() {
+    // Retail 0x73300.
+    if (impl__afxKeyboardManager__3PEAVCKeyboardManager__EA) AfxThrowInvalidArgException();
+    impl__afxKeyboardManager__3PEAVCKeyboardManager__EA = this;
+    openmfc::detail::InstallRetailVft(this, g_retailVft_CKeyboardManager);
+}
+CKeyboardManager::~CKeyboardManager() {
+    openmfc::detail::InstallRetailVft(this, g_retailVft_CKeyboardManager);
+    impl__afxKeyboardManager__3PEAVCKeyboardManager__EA = nullptr;
+}
 BOOL CKeyboardManager::IsKeyPrintable(UINT nChar) { return nChar >= 0x20 && nChar < 0x7f; }
 UINT CKeyboardManager::TranslateCharToUpper(UINT nChar) { return static_cast<UINT>(std::towupper(static_cast<wint_t>(nChar))); }
 // Retail ShowAllAccelerators (RVA 0x74580, mfc140u) is `mov %ecx,m_bAllAccelerators ; ret`:

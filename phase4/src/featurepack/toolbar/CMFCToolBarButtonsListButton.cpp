@@ -1,3 +1,4 @@
+#include "detail/FramePosition.h"
 // CMFCToolBarButtonsListButton — OpenMFC implementation.
 // Sources: manual_small_stub_implementations.cpp
 //
@@ -271,7 +272,7 @@ ObNode* NodeFromPos(CObList::POSITION pos)
 
 ObNode* ListHead(const CObList* pList)
 {
-    return NodeFromPos(impl__FindIndex_CObList__QEBAPEAU__POSITION____J_Z(pList, 0));
+    return NodeFromPos(openmfc::detail::FramePosition(impl__FindIndex_CObList__QEBAPEAU__POSITION____J_Z(pList, 0)));
 }
 
 ObNode* ListTail(const CObList* pList)
@@ -406,7 +407,7 @@ extern "C" void MS_ABI impl__AddButton_CMFCToolBarButtonsListButton__QEAAXPEAVCM
     if (!pThis || !pButton) return;
     ListBtn* p = Self(pThis);
     if (p->m_pImages == nullptr) return;
-    impl__AddTail_CObList__QEAAPEAU__POSITION__PEAVCObject___Z(&p->m_Buttons, pButton);
+    openmfc::detail::FramePosition(impl__AddTail_CObList__QEAAPEAU__POSITION__PEAVCObject___Z(&p->m_Buttons, pButton));
     impl__OnChangeParentWnd_CMFCToolBarButton__UEAAXPEAVCWnd___Z(pButton, AsWnd(pThis));
     impl__RebuildLocations_CMFCToolBarButtonsListButton__IEAAXXZ(pThis);
 }

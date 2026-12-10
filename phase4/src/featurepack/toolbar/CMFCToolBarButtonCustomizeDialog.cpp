@@ -1,3 +1,4 @@
+#include "detail/FramePosition.h"
 // CMFCToolBarButtonCustomizeDialog — OpenMFC implementation.
 // Sources: manual_small_stub_implementations.cpp
 //
@@ -1025,7 +1026,7 @@ extern "C" void MS_ABI impl__RebuildImageList_CMFCToolBarButtonCustomizeDialog__
         CMFCToolBarButton* pButton = static_cast<CMFCToolBarButton*>(impl___0CMFCToolBarButton__QEAA_XZ(pMem));
         impl__SetImage_CMFCToolBarButton__UEAAXH_Z(pButton, iImage);
         impl__AddButton_CMFCToolBarButtonsListButton__QEAAXPEAVCMFCToolBarButton___Z(d->m_wndButtonList, pButton);
-        impl__AddTail_CObList__QEAAPEAU__POSITION__PEAVCObject___Z(&d->m_Buttons, pButton);
+        openmfc::detail::FramePosition(impl__AddTail_CObList__QEAAPEAU__POSITION__PEAVCObject___Z(&d->m_Buttons, pButton));
     }
     ::InvalidateRect(HwndOf(d->m_wndButtonList), nullptr, TRUE);
 }

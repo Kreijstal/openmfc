@@ -1,3 +1,4 @@
+#include "detail/FramePosition.h"
 // CAutoHideDockSite — OpenMFC implementation.
 // Sources: manual_small_stub_implementations.cpp
 //
@@ -112,7 +113,7 @@ struct ObNode {
 static_assert(sizeof(CObList::POSITION) == sizeof(void*), "POSITION is one pointer");
 
 inline ObNode* HeadNode(const CObList* pList) {
-    CObList::POSITION pos = impl__FindIndex_CObList__QEBAPEAU__POSITION____J_Z(pList, 0);
+    CObList::POSITION pos = openmfc::detail::FramePosition(impl__FindIndex_CObList__QEBAPEAU__POSITION____J_Z(pList, 0));
     ObNode* p = nullptr;
     std::memcpy(&p, &pos, sizeof(p));
     return p;

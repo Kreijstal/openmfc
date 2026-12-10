@@ -79,7 +79,7 @@ extern "C" void* MS_ABI impl___0CFileDialog__QEAA_HPEB_W0K0PEAVCWnd__KH_Z(
 extern "C" void MS_ABI impl___1CFileDialog__UEAA_XZ(CFileDialog* pThis);
 extern "C" intptr_t MS_ABI impl__DoModal_CFileDialog__UEAA_JXZ(CFileDialog* pThis);
 extern "C" void MS_ABI impl__GetPathName_CFileDialog__QEBA_AV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL__XZ(
-    CString* __ret, const CFileDialog* pThis);
+    const CFileDialog* pThis, CString* __ret);
 extern "C" CWnd* MS_ABI impl__SetFocus_CWnd__QEAAPEAV1_XZ(CWnd* pThis);
 
 // Symbol: ??0CMFCPropertyGridFileProperty@@QEAA@AEBV?$CStringT@_WV?$StrTraitMFC_DLL@_WV?$ChTraitsCRT@_W@ATL@@@@@ATL@@0_KPEB_W@Z
@@ -210,7 +210,7 @@ extern "C" void MS_ABI impl__OnClickButton_CMFCPropertyGridFileProperty__UEAAXVC
             bUpdate = TRUE;
             alignas(CString) unsigned char pathStorage[sizeof(CString)];
             CString* pPath = reinterpret_cast<CString*>(pathStorage);
-            impl__GetPathName_CFileDialog__QEBA_AV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL__XZ(pPath, pDlg);
+            impl__GetPathName_CFileDialog__QEBA_AV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL__XZ(pDlg, pPath);
             strPath = *pPath;
             pPath->~CString();
         }

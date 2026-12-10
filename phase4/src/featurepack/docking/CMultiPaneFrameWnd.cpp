@@ -1,3 +1,4 @@
+#include "detail/FramePosition.h"
 // CMultiPaneFrameWnd — OpenMFC implementation.
 // Sources: cbarcore.cpp
 //
@@ -315,7 +316,7 @@ public:
     }
     ~VisiblePaneList() { impl___1CObList__UEAA_XZ(List()); }
     ObNode* First() const {
-        return NodeFromPos(impl__FindIndex_CObList__QEBAPEAU__POSITION____J_Z(List(), 0));
+        return NodeFromPos(openmfc::detail::FramePosition(impl__FindIndex_CObList__QEBAPEAU__POSITION____J_Z(List(), 0)));
     }
     VisiblePaneList(const VisiblePaneList&) = delete;
     VisiblePaneList& operator=(const VisiblePaneList&) = delete;

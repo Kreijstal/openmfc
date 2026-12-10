@@ -1,3 +1,5 @@
+#include "detail/FramePosition.h"
+#include "detail/FrameFamilyVtables.h"
 // CGlobalUtils — OpenMFC implementation.
 // Sources: global_cglobalutils_conv.cpp, global_other-22_impl.cpp, mfccore.cpp
 
@@ -136,7 +138,7 @@ struct ObNode {
 static_assert(sizeof(CObList::POSITION) == sizeof(void*), "POSITION is one pointer");
 ObNode* HeadNode(const CObList* pList) {
     ObNode* p = nullptr;
-    CObList::POSITION pos = impl__FindIndex_CObList__QEBAPEAU__POSITION____J_Z(pList, 0);
+    CObList::POSITION pos = openmfc::detail::FramePosition(impl__FindIndex_CObList__QEBAPEAU__POSITION____J_Z(pList, 0));
     std::memcpy(&p, &pos, sizeof p);
     return p;
 }
@@ -265,9 +267,11 @@ extern "C" void MS_ABI impl__FlipRect_CGlobalUtils__QEAAXAEAVCRect__H_Z(CGlobalU
 // Symbol: ?GetOppositeAlignment@CGlobalUtils@@QEAAKK@Z
 extern "C" unsigned long MS_ABI impl__GetOppositeAlignment_CGlobalUtils__QEAAKK_Z(CGlobalUtils* pThis, unsigned long align) { return pThis ? pThis->GetOppositeAlignment(align) : align; }
 // Symbol: ?GetSystemBorders@CGlobalUtils@@QEAA?AVCSize@@K@Z
-extern "C" void MS_ABI impl__GetSystemBorders_CGlobalUtils__QEAA_AVCSize__K_Z(CSize* ret, CGlobalUtils* pThis, unsigned long style) { new (ret) CSize(pThis ? pThis->GetSystemBorders(style) : CSize()); }
+extern "C" CSize* MS_ABI impl__GetSystemBorders_CGlobalUtils__QEAA_AVCSize__K_Z(CGlobalUtils* pThis, CSize* ret, unsigned long style) { new (ret) CSize(pThis ? pThis->GetSystemBorders(style) : CSize());     return ret;
+}
 // Symbol: ?GetSystemBorders@CGlobalUtils@@QEAA?AVCSize@@PEAVCWnd@@@Z
-extern "C" void MS_ABI impl__GetSystemBorders_CGlobalUtils__QEAA_AVCSize__PEAVCWnd___Z(CSize* ret, CGlobalUtils* pThis, CWnd* wnd) { new (ret) CSize(pThis ? pThis->GetSystemBorders(wnd) : CSize()); }
+extern "C" CSize* MS_ABI impl__GetSystemBorders_CGlobalUtils__QEAA_AVCSize__PEAVCWnd___Z(CGlobalUtils* pThis, CSize* ret, CWnd* wnd) { new (ret) CSize(pThis ? pThis->GetSystemBorders(wnd) : CSize());     return ret;
+}
 // Symbol: ?GetWndIcon@CGlobalUtils@@QEAAPEAUHICON__@@PEAVCWnd@@@Z
 extern "C" HICON MS_ABI impl__GetWndIcon_CGlobalUtils__QEAAPEAUHICON____PEAVCWnd___Z(CGlobalUtils* pThis, CWnd* wnd) { return pThis ? pThis->GetWndIcon(wnd) : nullptr; }
 // Symbol: ?CanBeAttached@CGlobalUtils@@QEBAHPEAVCWnd@@@Z
@@ -276,8 +280,13 @@ extern "C" int MS_ABI impl__CanBeAttached_CGlobalUtils__QEBAHPEAVCWnd___Z(const 
 extern "C" int MS_ABI impl__CanPaneBeInFloatingMultiPaneFrameWnd_CGlobalUtils__QEBAHPEAVCWnd___Z(const CGlobalUtils* pThis, CWnd* wnd) { return pThis ? pThis->CanPaneBeInFloatingMultiPaneFrameWnd(wnd) : FALSE; }
 // Symbol: ?GetDockingManager@CGlobalUtils@@QEAAPEAVCDockingManager@@PEAVCWnd@@@Z
 extern "C" CDockingManager* MS_ABI impl__GetDockingManager_CGlobalUtils__QEAAPEAVCDockingManager__PEAVCWnd___Z(CGlobalUtils* pThis, CWnd* wnd) { return pThis ? pThis->GetDockingManager(wnd) : nullptr; }
-CGlobalUtils::CGlobalUtils() { memset(_globalutils_padding, 0, sizeof(_globalutils_padding)); }
-CGlobalUtils::~CGlobalUtils() {}
+CGlobalUtils::CGlobalUtils() {
+    // Retail 0x6ca90.
+    m_bDialogApp = m_bIsDragging = FALSE;
+    openmfc::detail::InstallRetailVft(this, g_retailVft_CGlobalUtils);
+}
+CGlobalUtils::~CGlobalUtils() {
+    openmfc::detail::InstallRetailVft(this, g_retailVft_CGlobalUtils);}
 void CGlobalUtils::AdjustRectToWorkArea(CRect& rect, CRect* pRectDelta) {
     CRect old = rect;
     rect.NormalizeRect();

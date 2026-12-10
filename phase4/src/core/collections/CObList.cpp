@@ -61,7 +61,7 @@ CObject* CObList::GetPrev(POSITION& p) const { return ObData(this).GetPrev(p); }
 CObject* CObList::GetAt(POSITION p) const { return ObData(this).GetAt(p); }
 void CObList::SetAt(POSITION p, CObject* value) { ObData(this).SetAt(p, value); }
 void CObList::RemoveAt(POSITION p) { impl__RemoveAt_CObList__QEAAXPEAU__POSITION___Z(this, p.pNode); }
-CObList::POSITION CObList::FindIndex(INT_PTR index) const { return ObData(this).FindIndex(index); }
+CObList::POSITION CObList::FindIndex(INT_PTR index) const { return index < 0 ? POSITION(nullptr) : ObData(this).FindIndex(index); }
 CObList::POSITION CObList::Find(CObject* value, POSITION after) const { return ObData(this).Find(value, after); }
 CObList::POSITION CObList::AddHead(CObject* value) { ObData(this).AddHead(value); return GetHeadPosition(); }
 CObList::POSITION CObList::AddTail(CObject* value) { ObData(this).AddTail(value); return GetTailPosition(); }

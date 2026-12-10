@@ -67,7 +67,7 @@ extern "C" std::int32_t impl__m_nCount_CMFCToolBarFontComboBox__1HA = 0;
 // Symbol: ?m_nFontHeight@CMFCToolBarFontComboBox@@2HA
 extern "C" std::int32_t impl__m_nFontHeight_CMFCToolBarFontComboBox__2HA = 0;
 // Symbol: ?m_bDisableTrueColorAlpha@CMFCToolBarImages@@2HA
-extern "C" std::int32_t impl__m_bDisableTrueColorAlpha_CMFCToolBarImages__2HA = 0;
+extern "C" std::int32_t impl__m_bDisableTrueColorAlpha_CMFCToolBarImages__2HA = 1; // Retail .data at RVA 0x3b1b7c.
 // Symbol: ?m_bIsDrawOnGlass@CMFCToolBarImages@@2HA
 extern "C" std::int32_t impl__m_bIsDrawOnGlass_CMFCToolBarImages__2HA = 0;
 // Symbol: ?m_bIsRTL@CMFCToolBarImages@@1HA

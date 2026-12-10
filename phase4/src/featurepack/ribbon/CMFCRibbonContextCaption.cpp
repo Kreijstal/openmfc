@@ -1,3 +1,4 @@
+#include "detail/RibbonRetailVtables.h"
 // CMFCRibbonContextCaption — OpenMFC implementation.
 // Sources: mfccore.cpp, ole_olectors_exports.cpp
 
@@ -40,28 +41,22 @@
 
 
 
-CMFCRibbonContextCaption::CMFCRibbonContextCaption() { memset(_pad, 0, sizeof(_pad)); }
+CMFCRibbonContextCaption::CMFCRibbonContextCaption() { m_nRightTabX = -1; OpenMfcInstallRetailVft_CMFCRibbonContextCaption(this); }
 CMFCRibbonContextCaption::~CMFCRibbonContextCaption() {}
+
+// Retail mfc140u RVA 0xd7e30.
 // Symbol: ??0CMFCRibbonContextCaption@@IEAA@PEB_WIW4AFX_RibbonCategoryColor@@@Z
-// Retail constructor entry RVA 0xd7e30 (mfc140u) takes (this, name, context ID,
-// color) and initializes CMFCRibbonButton-derived state absent from this placeholder
-// layout. This thunk only placement-constructs the small OpenMFC shell; it ignores
-// those arguments and is not a retail-equivalent caption initializer.
 extern "C" void* MS_ABI impl___0CMFCRibbonContextCaption__IEAA_PEB_WIW4AFX_RibbonCategoryColor___Z(
     void* pThis, const wchar_t* pName, unsigned int nContextID, int color) {
-    (void)pName;
-    (void)nContextID;
-    (void)color;
-    // Construct only the modeled OpenMFC shell in the caller-provided storage.
-    return ::new (pThis) CMFCRibbonContextCaption();
+    auto* p = new(pThis) CMFCRibbonContextCaption();
+    p->m_strText = pName; p->m_uiID = nContextID; p->m_Color = color;
+    return p;
 }
-// TODO(clean-room): mfc140u RVA 0xd7df0 allocates 0x280 bytes and calls the
-// default constructor at RVA 0xd7ef0. OpenMFC declares this as CObject rather than
-// CMFCRibbonButton and has a different vtable/layout, so a small fake factory
-// object would not be a safe ABI substitute.
+
+// Retail mfc140u RVA 0xd7df0.
 // Symbol: ?CreateObject@CMFCRibbonContextCaption@@SAPEAVCObject@@XZ
 extern "C" void* MS_ABI impl__CreateObject_CMFCRibbonContextCaption__SAPEAVCObject__XZ() {
-    return nullptr;
+    return new CMFCRibbonContextCaption();
 }
 
 // TODO(clean-room): mfc140u RVA 0xd8390 reads the parent at +0xd8 and scans a

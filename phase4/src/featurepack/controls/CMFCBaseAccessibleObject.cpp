@@ -1238,3 +1238,23 @@ void* const g_XAccessible_vtbl[kXAccVtblSlots] = {
 };
 #undef VT
 }  // namespace
+
+// C++ lifetime used by the ribbon hierarchy. The exported placement path above
+// and these members share the same retail prefix (ctor 0xe2c0, dtor 0xe360).
+CMFCBaseAccessibleObject::CMFCBaseAccessibleObject() {
+    m_dwRef = 1; m_pOuterUnknown = nullptr; m_xInnerUnknown = m_xDispatch = m_xConnPtContainer = 0;
+    m_bResultExpected = TRUE; m_pModuleState = impl__AfxGetModuleState__YAPEAVAFX_MODULE_STATE__XZ();
+    *reinterpret_cast<void* const**>(this) = g_CMFCBaseAccessibleObject_vtbl;
+    m_xAccessible = const_cast<void**>(g_XAccessible_vtbl);
+    impl__EnableAutomation_CCmdTarget__QEAAXXZ(reinterpret_cast<CCmdTarget*>(this));
+}
+CMFCBaseAccessibleObject::~CMFCBaseAccessibleObject() {
+    *reinterpret_cast<void* const**>(this) = g_CMFCBaseAccessibleObject_vtbl;
+    impl__ExternalDisconnect_CCmdTarget__QEAAXXZ(reinterpret_cast<CCmdTarget*>(this));
+    if (m_xDispatch) {
+        void* dispatch = &m_xDispatch;
+        using Disconnect = void (MS_ABI*)(void*);
+        SlotFn<Disconnect>(dispatch,7)(dispatch);
+    }
+    m_pModuleState = nullptr;
+}

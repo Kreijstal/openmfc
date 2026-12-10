@@ -17,8 +17,6 @@ IMPLEMENT_SERIAL(CMapStringToOb, CObject, 0)
 IMPLEMENT_DYNAMIC(CMapStringToPtr, CObject)
 IMPLEMENT_SERIAL(CMapStringToString, CObject, 0)
 IMPLEMENT_DYNAMIC(CMapWordToPtr, CObject)
-OPENMFC_DEFINE_MAP_METHODS(CMapPtrToWord, void*, void*, WORD, WORD)
-OPENMFC_DEFINE_MAP_METHODS(CMapWordToPtr, WORD, WORD, void*, void*)
 #undef OPENMFC_DEFINE_LIST_METHODS
 #undef OPENMFC_DEFINE_MAP_METHODS
 namespace openmfc { namespace detail { namespace filecore {
@@ -29,12 +27,6 @@ UINT HashCStringKey(const CString& key) {
         hash = (hash << 5) + hash + static_cast<UINT>(*p++);
     }
     return hash;
-}
-CStringMapStringState& EnsureCStringMapStringStorage(const CMapStringToString* self, int nBlockSize) {
-    return EnsureCollectionState<CMapStringToString, CStringMapStringState>(self, ClampCollectionBlockSize(nBlockSize));
-}
-const CStringMapStringState* FindCStringMapStringStorage(const CMapStringToString* self) {
-    return FindCollectionState<CMapStringToString, CStringMapStringState>(self);
 }
 extern "C" void MS_ABI impl__FreeNode_CStringList__IEAAXPEAUCNode_1__Z(CStringList* pThis, void* pNode) { impl__FreeNode_CStringList__IEAAXPEAUCNode_1___Z(pThis, pNode); }
 extern "C" void* MS_ABI impl__NewNode_CStringList__IEAAPEAUCNode_1_PEAU21_0_Z(CStringList* pThis, void* pPrev, void* pNext) { return impl__NewNode_CStringList__IEAAPEAUCNode_1__PEAU21_0_Z(pThis, pPrev, pNext); }

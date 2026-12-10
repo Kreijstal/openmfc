@@ -1,3 +1,6 @@
+#include "detail/FrameToolbarMetrics.h"
+#include "detail/FrameVirtualCall.h"
+#include "detail/FrameFamilyVtables.h"
 // CDockablePane — OpenMFC implementation.
 // Sources: cbarcore.cpp, mfccore.cpp
 
@@ -145,6 +148,7 @@ extern "C" void MS_ABI impl__StoreRecentDockSiteInfo_CDockablePane__MEAAXXZ(CDoc
 // whose parameter list omits the implicit `this`; as noted above the retail
 // exports do take it in %rcx and those bodies read no argument, so declaring the
 // retail-correct list here is safe under the MS x64 ABI.
+extern "C" int MS_ABI impl__SetBkMode_CDC__QEAAHH_Z(CDC*, int);
 extern "C" __int64 MS_ABI impl__Default_CWnd__IEAA_JXZ(CWnd* pThis);
 extern "C" void* MS_ABI impl__FromHandlePermanent_CWnd__SAPEAV1_PEAUHWND_____Z(HWND hWnd);
 extern "C" void MS_ABI impl__ClientToScreen_CWnd__QEBAXPEAUtagRECT___Z(const CWnd* pThis, RECT* pRect);
@@ -344,6 +348,7 @@ extern "C" void MS_ABI impl__SetAutoHideParents_CDockablePane__QEAAXPEAVCMFCAuto
 extern "C" void MS_ABI impl__SetCaptionButtons_CDockablePane__MEAAXXZ(CDockablePane* pThis);
 extern "C" void MS_ABI impl__UpdateTooltips_CDockablePane__IEAAXXZ(CDockablePane* pThis);
 
+extern "C" void MS_ABI impl__RemoveCaptionButtons_CDockablePane__IEAAXXZ(CDockablePane*);
 namespace {
 // Retail CDockablePane prefix and complete 0x4e0-byte allocation.
 static_assert(sizeof(CPane) == 0x3f8, "CPane layout changed; recheck the offsets below");
@@ -507,6 +512,12 @@ extern "C" int MS_ABI impl__Create_CDockablePane__UEAAHPEB_WPEAVCWnd__AEBUtagREC
     int bHasGripper, unsigned int nID, unsigned long dwStyle, unsigned long dwTabbedStyle,
     unsigned long, CCreateContext* pContext) {
     if (pThis == nullptr) return FALSE;
+    // Retail 0x401e9: WS_CAPTION requests a native gripper instead.
+    if ((dwStyle & WS_CAPTION) || bHasGripper) {
+        bHasGripper = TRUE;
+        pThis->m_bHasGripper = TRUE;
+        dwStyle &= ~WS_CAPTION;
+    }
     CRect useRect = NormalizeRect(&rect, 240, 140);
     {
         std::lock_guard<std::mutex> lock(g_paneCoreStateMutex_Cbarcore);
@@ -516,12 +527,13 @@ extern "C" int MS_ABI impl__Create_CDockablePane__UEAAHPEB_WPEAVCWnd__AEBUtagREC
         state.visible = (dwStyle & WS_VISIBLE) ? TRUE : FALSE;
         state.canFloat = TRUE;
         state.canAutoHide = TRUE;
-        state.hasGripper = bHasGripper ? TRUE : FALSE;
         state.tabbed = (dwTabbedStyle != 0) ? TRUE : FALSE;
         if (state.minSize.cx <= 0) state.minSize.cx = 120;
         if (state.minSize.cy <= 0) state.minSize.cy = 80;
     }
-    return TryCreatePaneWindow(static_cast<CWnd*>(pThis), L"STATIC", dwStyle, useRect, pParentWnd, nID, pContext);
+    BOOL created = TryCreatePaneWindow(static_cast<CWnd*>(pThis), L"STATIC", dwStyle, useRect, pParentWnd, nID, pContext);
+    if (created) openmfc::detail::FrameSlotCall<0x3f0>(pThis, bHasGripper);
+    return created;
 }
 // Symbol: ?Create@CDockablePane@@UEAAHPEB_WPEAVCWnd@@VCSize@@HIKKK@Z
 extern "C" int MS_ABI impl__Create_CDockablePane__UEAAHPEB_WPEAVCWnd__VCSize__HIKKK_Z(
@@ -622,51 +634,37 @@ extern "C" int MS_ABI impl__DockToFrameWindow_CDockablePane__UEAAHKPEBUtagRECT__
     RegisterFrameEdgeDivider(*manager, *divider, (std::max)(1L, thickness), outer != 0, relative);
     ::ShowWindow(pane->m_hWnd, SW_SHOWNOACTIVATE);
     ::ShowWindow(divider->m_hWnd, SW_SHOWNOACTIVATE);
-    manager->RecalcLayout();
+    openmfc::detail::FrameDockingRecalc(manager);
     return TRUE;
 }
 // Symbol: ?ShowPane@CDockablePane@@UEAAXHHH@Z
 extern "C" void MS_ABI impl__ShowPane_CDockablePane__UEAAXHHH_Z(CDockablePane* pThis, int bShow, int bDelay, int bActivate) {
-    if (pThis && pThis->m_hWnd && !pThis->IsAutoHideMode() &&
+    if (pThis && pThis->m_hWnd && !openmfc::detail::FrameVirtualCall<0x3c8>(pThis, &CDockablePane::IsAutoHideMode) &&
         impl__GetDefaultPaneDivider_CDockablePane__QEBAPEAVCPaneDivider__XZ(pThis)) {
         if (auto* manager = FindPaneDockingManager(pThis)) {
             if (bShow) manager->ShowPane(pThis, bDelay);
             else manager->HidePane(pThis);
-            if (!bDelay) manager->RecalcLayout();
+            if (!bDelay) openmfc::detail::FrameDockingRecalc(manager);
             return;
         }
     }
     impl__ShowPane_CBasePane__UEAAXHHH_Z(reinterpret_cast<CBasePane*>(pThis), bShow, bDelay, bActivate);
 }
 CDockablePane::CDockablePane() {
-    InstallControlVft(this, g_retailVft_CDockablePane);
-    static_assert(offsetof(CDockablePane, _dockablepane_padding) == 0x3f8, "CDockablePane storage view offset");
-    static_assert(offsetof(CDockablePane, m_rectCloseButton) == 0x3f8, "m_rectCloseButton offset");
-    static_assert(offsetof(CDockablePane, m_bPrepareToFloat) == 0x408, "m_bPrepareToFloat offset");
-    static_assert(offsetof(CDockablePane, m_bReadyToFloat) == 0x409, "m_bReadyToFloat offset");
-    static_assert(offsetof(CDockablePane, _dockablepane_pad40a) == 0x40a, "CDockablePane first pad offset");
-    static_assert(offsetof(CDockablePane, m_cyGripper) == 0x40c, "m_cyGripper offset");
-    static_assert(offsetof(CDockablePane, m_nLastPercent) == 0x410, "m_nLastPercent offset");
-    static_assert(offsetof(CDockablePane, m_nBorderSize) == 0x414, "m_nBorderSize offset");
-    static_assert(offsetof(CDockablePane, m_bHasGripper) == 0x418, "m_bHasGripper offset");
-    static_assert(offsetof(CDockablePane, m_bActive) == 0x41c, "m_bActive offset");
-    static_assert(offsetof(CDockablePane, m_bEnableAutoHideAll) == 0x420, "m_bEnableAutoHideAll offset");
-    static_assert(offsetof(CDockablePane, m_dwSCBStyle) == 0x424, "m_dwSCBStyle offset");
-    static_assert(offsetof(CDockablePane, m_rectRedraw) == 0x428, "m_rectRedraw offset");
-    static_assert(offsetof(CDockablePane, m_bPinState) == 0x438, "CDockablePane m_bPinState offset");
-    static_assert(offsetof(CDockablePane, _dockablepane_pad43c) == 0x43c, "CDockablePane second pad offset");
-    static_assert(offsetof(CDockablePane, m_nAutoHideConditionTimerID) == 0x440, "m_nAutoHideConditionTimerID offset");
-    static_assert(offsetof(CDockablePane, m_nSlideTimer) == 0x448, "m_nSlideTimer offset");
-    static_assert(offsetof(CDockablePane, m_nSlideStep) == 0x450, "m_nSlideStep offset");
-    static_assert(offsetof(CDockablePane, m_nSlideDelta) == 0x454, "m_nSlideDelta offset");
-    static_assert(offsetof(CDockablePane, m_rectRestored) == 0x458, "m_rectRestored offset");
-    static_assert(offsetof(CDockablePane, m_bIsSliding) == 0x468, "m_bIsSliding offset");
-    static_assert(offsetof(CDockablePane, m_bIsResizing) == 0x46c, "m_bIsResizing offset");
-    static_assert(offsetof(CDockablePane, m_bIsHiding) == 0x470, "m_bIsHiding offset");
-    static_assert(offsetof(CDockablePane, m_ahSlideMode) == 0x474, "m_ahSlideMode offset");
-    std::memset(reinterpret_cast<char*>(this) + 0x3f8, 0, 0x80);
+    // Retail 0x3fe60. Do not initialize alignment padding as state.
+    m_rectCloseButton.SetRectEmpty();
+    m_bPrepareToFloat = m_bReadyToFloat = false;
+    m_cyGripper = m_nBorderSize = 0;
     m_nLastPercent = 100;
+    m_bHasGripper = m_bActive = FALSE;
     m_bEnableAutoHideAll = TRUE;
+    m_dwSCBStyle = 0;
+    m_rectRedraw.SetRectEmpty();
+    m_bPinState = FALSE;
+    m_nAutoHideConditionTimerID = m_nSlideTimer = 0;
+    m_nSlideStep = m_nSlideDelta = 0;
+    m_rectRestored.SetRectEmpty();
+    m_bIsSliding = m_bIsResizing = m_bIsHiding = FALSE;
     m_ahSlideMode = impl__m_ahSlideModeGlobal_CDockingManager__2IA;
     m_pAutoHideButton = nullptr;
     m_pAutoHideBar = nullptr;
@@ -679,7 +677,7 @@ CDockablePane::CDockablePane() {
     PaneCoreState& state = g_paneCoreState_Mfccore[this];
     state.canFloat = TRUE;
     state.canAutoHide = TRUE;
-    state.hasGripper = TRUE;
+    openmfc::detail::InstallRetailVft(this, g_retailVft_CDockablePane);
 }
 CDockablePane::~CDockablePane() {
     InstallControlVft(this, g_retailVft_CDockablePane);
@@ -701,14 +699,22 @@ CDockablePane::~CDockablePane() {
 }
 BOOL CDockablePane::CanBeAttached() const { return TRUE; }
 BOOL CDockablePane::CanAutoHide() const {
-    std::lock_guard<std::mutex> lock(g_paneCoreStateMutex_Mfccore);
-    auto it = g_paneCoreState_Mfccore.find(this);
-    return it != g_paneCoreState_Mfccore.end() ? it->second.canAutoHide : TRUE;
+    // Retail 0x46500: auto-hide style, a live parent and a default divider
+    // whose current alignment is enabled in the host manager.
+    if (!(m_dwControlBarStyle & 2)) return FALSE;
+    auto* parent = static_cast<CWnd*>(CWnd::FromHandlePermanent(::GetParent(m_hWnd)));
+    if (!parent) return FALSE;
+    if (parent->IsKindOf(CPaneFrameWnd::GetThisClass()))
+        parent = static_cast<CWnd*>(CWnd::FromHandlePermanent(::GetParent(parent->m_hWnd)));
+    if (!parent) return FALSE;
+    void* divider = impl__GetDefaultPaneDivider_CDockablePane__QEBAPEAVCPaneDivider__XZ(this);
+    CGlobalUtils utils;
+    auto* manager = impl__GetDockingManager_CGlobalUtils__QEAAPEAVCDockingManager__PEAVCWnd___Z(&utils, parent);
+    if (!manager || !divider) return FALSE;
+    const DWORD alignment = reinterpret_cast<DWORD(*)(void*)>((*static_cast<void***>(divider))[0x338/8])(divider);
+    return (alignment & manager->m_dwEnabledSlideBars) != 0;
 }
-void CDockablePane::EnableAutohideAll() {
-    std::lock_guard<std::mutex> lock(g_paneCoreStateMutex_Mfccore);
-    g_paneCoreState_Mfccore[this].canAutoHide = TRUE;
-}
+void CDockablePane::EnableAutohideAll() { m_bEnableAutoHideAll = TRUE; }
 const AFX_MSGMAP* AFXAPI CDockablePane::GetThisMessageMap() {
     return &openmfc::detail::pane15msgmap::classCDockablePane_msgmap;
 }
@@ -743,8 +749,8 @@ void CDockablePane::PostNcDestroy() {
 
 CMFCAutoHideBar* CDockablePane::BeginAutoHide(
     CDockingManager& manager, DWORD alignment, CMFCAutoHideBar* bar, BOOL useTimer) {
-    if (IsAutoHideMode()) return static_cast<CMFCAutoHideBar*>(AutoHideBarOf(this));
-    if (!m_hWnd || !CanAutoHide()) return nullptr;
+    if (openmfc::detail::FrameVirtualCall<0x3c8>(this, &CDockablePane::IsAutoHideMode)) return static_cast<CMFCAutoHideBar*>(AutoHideBarOf(this));
+    if (!m_hWnd || !openmfc::detail::FrameVirtualCall<0x3b8>(this, &CDockablePane::CanAutoHide)) return nullptr;
     auto& managerState = EnsureDockingState(&manager);
     auto* frame = managerState.parentFrame;
     if (!frame || !frame->m_hWnd) return nullptr;
@@ -759,7 +765,7 @@ CMFCAutoHideBar* CDockablePane::BeginAutoHide(
     restore.previousDivider = m_hDefaultSlider;
     restore.dividerVisible = ::IsWindowVisible(restore.previousDivider);
     restore.alignment = m_dwStyle & CBRS_ALIGN_ANY;
-    restore.hasGripper = HasGripper();
+    restore.hasGripper = m_bHasGripper;
     restore.visible = (::GetWindowLongPtrW(m_hWnd, GWL_STYLE) & WS_VISIBLE) != 0;
     restore.registered = ContainsPtr(managerState.panes, static_cast<CBasePane*>(this));
     restore.hidden = managerState.hiddenPanes.count(this) != 0;
@@ -794,17 +800,15 @@ CMFCAutoHideBar* CDockablePane::BeginAutoHide(
     {
         std::lock_guard<std::mutex> lock(g_paneCoreStateMutex_Mfccore);
         auto& state = g_paneCoreState_Mfccore[this];
-        state.autoHideMode = TRUE;
         state.autoHideAlignment = alignment;
         state.autoHideRestore = restore;
         state.parent = frame;
         state.tabbed = FALSE;
-        state.hasGripper = FALSE;
     }
     if (tab >= 0) tabs->ShowTab(tab, FALSE, FALSE, FALSE);
     m_pDockSite = reinterpret_cast<CDockSite*>(frame);
     m_dwStyle = (m_dwStyle & ~CBRS_ALIGN_ANY) | alignment;
-    SetPaneAlignment(alignment);
+    openmfc::detail::FrameVirtualCall<0x3d0>(this, &CBasePane::SetPaneAlignment, alignment);
     m_bPinState = TRUE;
     m_ahSlideMode = impl__m_ahSlideModeGlobal_CDockingManager__2IA;
     m_rectRestored = restore.bounds;
@@ -815,7 +819,7 @@ CMFCAutoHideBar* CDockablePane::BeginAutoHide(
     if (previous && !previous->GetFirstPane()) ::ShowWindow(previous->m_hWnd, SW_HIDE);
     manager.HidePane(this);
     managerState.floatingPanes.erase(this);
-    if (restore.reservedDivider) manager.RecalcLayout();
+    if (restore.reservedDivider) openmfc::detail::FrameDockingRecalc(&manager);
     impl__AlignAutoHidePane_CDockingManager__QEAAXPEAVCPaneDivider__H_Z(&manager, divider, TRUE);
     if (useTimer) {
         ::ShowWindow(slider, SW_SHOWNOACTIVATE);
@@ -839,9 +843,7 @@ void CDockablePane::EndAutoHide(BOOL restoreWindow) {
         auto& state = found->second;
         restore = std::exchange(state.autoHideRestore, std::nullopt);
         bar = static_cast<CMFCAutoHideBar*>(m_pAutoHideBar);
-        state.autoHideMode = FALSE;
         state.autoHideAlignment = 0;
-        state.hasGripper = restore->hasGripper;
     }
     m_bPinState = FALSE;
     if (m_nSlideTimer) ::KillTimer(m_hWnd, m_nSlideTimer);
@@ -864,9 +866,9 @@ void CDockablePane::EndAutoHide(BOOL restoreWindow) {
     const HWND parent = ::IsWindow(restore->parent) ? restore->parent : restore->frame;
     if (parent && parent != ::GetParent(m_hWnd)) ::SetParent(m_hWnd, parent);
     m_dwStyle = (m_dwStyle & ~CBRS_ALIGN_ANY) | restore->alignment;
-    SetPaneAlignment(restore->alignment);
+    openmfc::detail::FrameVirtualCall<0x3d0>(this, &CBasePane::SetPaneAlignment, restore->alignment);
     const RECT& bounds = restore->bounds;
-    SetWindowPos(nullptr, bounds.left, bounds.top, bounds.right - bounds.left, bounds.bottom - bounds.top,
+    openmfc::detail::FrameVirtualCall<0x480>(this, &CBasePane::SetWindowPos, nullptr, bounds.left, bounds.top, bounds.right - bounds.left, bounds.bottom - bounds.top,
         SWP_NOACTIVATE | SWP_NOZORDER, nullptr);
     auto* oldWindow = static_cast<CWnd*>(CWnd::FromHandlePermanent(restore->previousDivider));
     auto* restoredDivider = restore->reservedDivider ? openmfc::detail::ReservedPaneDivider(*this) :
@@ -902,12 +904,12 @@ void CDockablePane::EndAutoHide(BOOL restoreWindow) {
     if (restore->reservedDivider) {
         openmfc::detail::ForgetDividerPane(*this);
         if (restoredDivider) openmfc::detail::RefreshDividerPanes(restoredDivider);
-        if (restore->manager) restore->manager->RecalcLayout();
+        if (restore->manager) openmfc::detail::FrameDockingRecalc(restore->manager);
     }
 }
 
 CMFCAutoHideBar* CDockablePane::SetAutoHideMode(BOOL mode, DWORD alignment, CMFCAutoHideBar* requestedBar, BOOL useTimer) {
-    if (!!mode == !!IsAutoHideMode()) return requestedBar;
+    if (!!mode == !!openmfc::detail::FrameVirtualCall<0x3c8>(this, &CDockablePane::IsAutoHideMode)) return requestedBar;
     if (mode) {
         auto* manager = FindPaneDockingManager(this);
         return manager ? BeginAutoHide(*manager, alignment, requestedBar, useTimer) : nullptr;
@@ -922,11 +924,7 @@ CMFCAutoHideBar* CDockablePane::SetAutoHideMode(BOOL mode, DWORD alignment, CMFC
     if (manager) PruneAutoHideBars(*manager);
     return requestedBar;
 }
-BOOL CDockablePane::IsAutoHideMode() const {
-    std::lock_guard<std::mutex> lock(g_paneCoreStateMutex_Mfccore);
-    auto it = g_paneCoreState_Mfccore.find(this);
-    return it != g_paneCoreState_Mfccore.end() ? it->second.autoHideMode : FALSE;
-}
+BOOL CDockablePane::IsAutoHideMode() const { return m_bPinState; }
 BOOL CDockablePane::IsTabbed() const {
     std::lock_guard<std::mutex> lock(g_paneCoreStateMutex_Mfccore);
     auto it = g_paneCoreState_Mfccore.find(this);
@@ -1232,7 +1230,7 @@ CDockablePane* openmfc::detail::AttachContainerTabs(CDockablePane& target, CWnd&
         else if (!sourceFrame->GetFirstVisiblePane())
             ::ShowWindow(sourceHost.m_hWnd, SW_HIDE);
     } else if (oldManager) {
-        oldManager->RecalcLayout();
+        openmfc::detail::FrameDockingRecalc(oldManager);
     }
     if (auto* divider = static_cast<CPaneDivider*>(
             impl__GetDefaultPaneDivider_CDockablePane__QEBAPEAVCPaneDivider__XZ(group)))
@@ -1418,7 +1416,7 @@ extern "C" SIZE* MS_ABI impl__CalcFixedLayout_CDockablePane__UEAA_AVCSize__HH_Z(
 extern "C" void MS_ABI impl__CalcRectForSliding_CDockablePane__IEAAXAEAVCRect__0H_Z(
     CDockablePane* pThis, CRect& rect, CRect& rectResult, int bGrow) {
     if (pThis == nullptr) return;
-    if (!pThis->IsAutoHideMode()) return;
+    if (!openmfc::detail::FrameVirtualCall<0x3c8>(pThis, &CDockablePane::IsAutoHideMode)) return;
 
     const int nDelta = DockablePaneField<int>(pThis, kOffSlideDelta);
     const RECT& rectRestored = DockablePaneField<RECT>(pThis, kOffRectRestored);
@@ -1538,7 +1536,7 @@ extern "C" int MS_ABI impl__CheckAutoHideCondition_CDockablePane__MEAAHXZ(CDocka
     if (pThis == nullptr) return FALSE;   // deviation: retail has no NULL check
     if (DockablePaneField<int>(pThis, kOffActive)) return FALSE;
     if (DockablePaneField<int>(pThis, kOffIsResizing)) return FALSE;
-    if (!pThis->IsAutoHideMode()) return FALSE;
+    if (!openmfc::detail::FrameVirtualCall<0x3c8>(pThis, &CDockablePane::IsAutoHideMode)) return FALSE;
     if (impl__m_pActivePopupMenu_CMFCPopupMenu__1PEAV1_EA != nullptr) return FALSE;
     CToolTipCtrl* pToolTip = DockablePaneToolTipOf(pThis);
     if (pToolTip != nullptr && pToolTip->m_hWnd != nullptr &&
@@ -1597,7 +1595,7 @@ extern "C" int MS_ABI impl__CheckAutoHideCondition_CDockablePane__MEAAHXZ(CDocka
 extern "C" int MS_ABI impl__CheckStopSlideCondition_CDockablePane__MEAAHH_Z(CDockablePane* pThis, int bDirection) {
     // Retail's getter reads +0x438; this build's getter reads the corresponding
     // PaneCoreState value because SetAutoHideMode stores it there.
-    if (!pThis->IsAutoHideMode()) return TRUE;
+    if (!openmfc::detail::FrameVirtualCall<0x3c8>(pThis, &CDockablePane::IsAutoHideMode)) return TRUE;
 
     RECT rectPane = {0, 0, 0, 0};
     ::GetWindowRect(pThis->m_hWnd, &rectPane);
@@ -1910,26 +1908,49 @@ extern "C" int MS_ABI impl__DockToWindow_CDockablePane__UEAAHPEAV1_KPEBUtagRECT_
     ::SetWindowPos(pane->m_hWnd, nullptr, 0, 0, 0, 0,
         SWP_NOSIZE | SWP_NOMOVE | SWP_NOZORDER | SWP_NOACTIVATE | SWP_FRAMECHANGED | SWP_SHOWWINDOW);
     openmfc::detail::RefreshDividerPanes(divider);
-    if (manager) manager->RecalcLayout();
+    if (manager) openmfc::detail::FrameDockingRecalc(manager);
     impl__OnAfterDock_CDockablePane__MEAAXPEAVCBasePane__PEBUtagRECT__W4AFX_DOCK_METHOD___Z(
         pane, pane, nullptr, 0 /* DM_UNKNOWN */);
     return TRUE;
 }
 
-// STUB. Retail entry RVA 0x446a0 (mfc140u; 0x444f0 in mfc140). Its body
-// touches m_bActive (+0x41c) and the button array (+0x490/+0x498), then paints
-// through the visual manager. PaneCoreState now has semantic button records,
-// but there is no raw retail m_arrButtons/CMFCCaptionButton object layout in
-// this compact allocation; the public CMFCCaptionButton declaration is a
-// padded CObject. The visual-manager drawing path is also not modeled.
-// Signature corrected: the 16-byte CRect is passed by value in retail, i.e. by
-// address under the MS x64 ABI (`mov 0x8(%r8),%rbx` reads its right/bottom).
+// Retail 0x446a0: native members and retail virtual dispatch.
 // Symbol: ?DrawCaption@CDockablePane@@MEAAXPEAVCDC@@VCRect@@@Z
 extern "C" void MS_ABI impl__DrawCaption_CDockablePane__MEAAXPEAVCDC__VCRect___Z(
     CDockablePane* pThis, CDC* pDC, const RECT* pRectCaption) {
-    (void)pThis;
-    (void)pDC;
-    (void)pRectCaption;
+    // Retail 0x446a0: bound the text by the outer visible caption buttons.
+    CRect caption(*pRectCaption), buttons(caption.right, caption.bottom, caption.right, caption.bottom);
+    for (INT_PTR i = pThis->m_arrButtons.GetSize(); i-- > 0;) {
+        auto* button = static_cast<CMFCCaptionButton*>(pThis->m_arrButtons.GetAt(i));
+        if (!button->m_bLeftAlign && !button->m_bHidden) {
+            buttons = openmfc::detail::FrameCompatibleVirtualCall<0x28>(button, &CMFCCaptionButton::GetRect); break;
+        }
+    }
+    int left = caption.left;
+    for (INT_PTR i = pThis->m_arrButtons.GetSize(); i-- > 0;) {
+        auto* button = static_cast<CMFCCaptionButton*>(pThis->m_arrButtons.GetAt(i));
+        if (button->m_bLeftAlign && !button->m_bHidden) {
+            left = openmfc::detail::FrameCompatibleVirtualCall<0x28>(button, &CMFCCaptionButton::GetRect).right; break;
+        }
+    }
+    auto* vm = CMFCVisualManager::GetInstance();
+    COLORREF color = openmfc::detail::FrameCompatibleVirtualCall<0xb0>(vm, &CMFCVisualManager::OnDrawPaneCaption, pDC, pThis, pThis->m_bActive, caption, buttons);
+    for (INT_PTR i = 0; i < pThis->m_arrButtons.GetSize(); ++i)
+        static_cast<CMFCCaptionButton*>(pThis->m_arrButtons.GetAt(i))->m_clrForeground = color;
+    const int background = impl__SetBkMode_CDC__QEAAHH_Z(pDC, TRANSPARENT);
+    const COLORREF previousColor = openmfc::detail::FrameCompatibleVirtualCall<0x70>(pDC, &CDC::SetTextColor, color);
+    CFont* font = openmfc::detail::FrameMenuFont();
+    auto* previousFont = openmfc::detail::FrameCompatibleVirtualCall<0x60>(pDC, static_cast<CFont*(CDC::*)(CFont*)>(&CDC::SelectObject), font);
+    if (!previousFont) AfxThrowInvalidArgException();
+    CString text;
+    const int length = ::GetWindowTextLengthW(pThis->m_hWnd);
+    wchar_t* buffer = text.GetBuffer(length);
+    ::GetWindowTextW(pThis->m_hWnd, buffer, length + 1); text.ReleaseBuffer();
+    caption.left = left; caption.right = buttons.left; ++caption.top; caption.InflateRect(-4, 0);
+    openmfc::detail::FrameCompatibleVirtualCall<0xe0>(pDC, &CDC::DrawText, text.GetString(), text.GetLength(), static_cast<LPRECT>(caption), UINT(0x8024));
+    openmfc::detail::FrameCompatibleVirtualCall<0x60>(pDC, static_cast<CFont*(CDC::*)(CFont*)>(&CDC::SelectObject), previousFont);
+    impl__SetBkMode_CDC__QEAAHH_Z(pDC, background);
+    openmfc::detail::FrameCompatibleVirtualCall<0x70>(pDC, &CDC::SetTextColor, previousColor);
 }
 
 // Retail mfc140u RVA 0x45410.
@@ -1945,21 +1966,12 @@ extern "C" void MS_ABI impl__EnableButton_CDockablePane__IEAAXIH_Z(CDockablePane
 // (+0x40c); otherwise it stores zero. It then calls SetWindowPos with flags
 // 0x37 to recalculate the nonclient frame. The global-data initializer is a
 // real body at core/runtime/AFX_GLOBAL_DATA.cpp:675 and UpdateTextMetrics writes
-// +0x2a8; it is not an empty stub. CDockablePane::Create records hasGripper in
-// PaneCoreState, so that side-state value is used here instead of the local
-// member that Create does not populate. SetWindowPos dispatches statically.
-// Deviation: a NULL `this` is ignored; retail dereferences it.
+// +0x2a8. The native m_bHasGripper member remains authoritative.
 // Symbol: ?EnableGripper@CDockablePane@@UEAAXH@Z
 extern "C" void MS_ABI impl__EnableGripper_CDockablePane__UEAAXH_Z(CDockablePane* pThis, int bEnable) {
     if (pThis == nullptr) return;
 
-    BOOL hasGripper = DockablePaneField<BOOL>(pThis, kOffHasGripper);
-    {
-        std::lock_guard<std::mutex> lock(g_paneCoreStateMutex_Mfccore);
-        auto it = g_paneCoreState_Mfccore.find(pThis);
-        if (it != g_paneCoreState_Mfccore.end()) hasGripper = it->second.hasGripper;
-    }
-    if (bEnable && hasGripper) {
+    if (bEnable && pThis->m_bHasGripper) {
         EnsureDockingGlobalDataInitialized();
         DockablePaneField<int>(pThis, kOffCyGripper) = DockingGlobalDataInt(0x2a8) + 5;
     } else {
@@ -2250,31 +2262,15 @@ extern "C" int MS_ABI impl__IsInFloatingMultiPaneFrameWnd_CDockablePane__UEBAHXZ
         impl__GetThisClass_CMultiPaneFrameWnd__SAPEAUCRuntimeClass__XZ());
 }
 
-// CDockablePane::IsVisible -- transcribed from retail entry RVA 0x45330 (mfc140;
-// 0x454e0 in mfc140u):
-//     if (!IsAutoHideMode())        return CBasePane::IsVisible();   // tail jmp RVA 0xb390
-//     if (!IsHideInAutoHideMode())  return FALSE;
-//     return m_pAutoHideBar->IsVisible();                            // +0x480, slot 0x308
-// IsAutoHideMode is vtable slot 0x3c8 (its body at RVA 0x12e00 is
-// `mov 0x438(%rcx),%eax`); IsHideInAutoHideMode is slot 0x6e8, whose body at
-// RVA 0x12e80 is `mov 0x3b6f48(%rip),%eax` == the exported static
-// ?m_bHideInAutoHideMode@CDockablePane@@2HA; slot 0x308 of the CMFCAutoHideBar
-// vftable (mfc140 RVA 0x2d90d8) holds ?IsVisible@CBasePane@@UEBAHXZ (RVA 0xb390).
-// m_pAutoHideBar comes from the docking side table (see AutoHideBarOf) and the
-// auto-hide flag from this file's C++ IsAutoHideMode, which reads the same
-// table. Deviations: the bar's IsVisible dispatches statically to the
-// CBasePane export, and a NULL bar yields FALSE where retail would fault.
-// Signature corrected to carry `this`.
+// Retail 0x454e0: native members and retail virtual dispatch.
 // Symbol: ?IsVisible@CDockablePane@@UEBAHXZ
 extern "C" int MS_ABI impl__IsVisible_CDockablePane__UEBAHXZ(const CDockablePane* pThis) {
-    if (pThis == nullptr) return FALSE;   // deviation: retail has no NULL check
-    if (!pThis->IsAutoHideMode()) {
-        return impl__IsVisible_CBasePane__UEBAHXZ(static_cast<const CBasePane*>(pThis));
-    }
-    if (!impl__m_bHideInAutoHideMode_CDockablePane__2HA) return FALSE;
-    const CBasePane* pBar = static_cast<const CBasePane*>(AutoHideBarOf(pThis));
-    if (pBar == nullptr) return FALSE;
-    return impl__IsVisible_CBasePane__UEBAHXZ(pBar);
+    if (!openmfc::detail::FrameVirtualCall<0x3c8>(pThis, &CDockablePane::IsAutoHideMode))
+        return impl__IsVisible_CBasePane__UEBAHXZ(pThis);
+    if (!openmfc::detail::FrameSlotCall<0x6e8, BOOL>(const_cast<CDockablePane*>(pThis))) return FALSE;
+    if (openmfc::detail::FrameUsesRetailSlots(pThis->m_pAutoHideBar))
+        return openmfc::detail::FrameSlotCall<0x308, BOOL>(pThis->m_pAutoHideBar);
+    return impl__IsVisible_CBasePane__UEBAHXZ(pThis->m_pAutoHideBar);
 }
 
 // CDockablePane::LoadState -- transcribed from retail. The RVA map has no entry
@@ -2322,7 +2318,7 @@ extern "C" int MS_ABI impl__LoadState_CDockablePane__UEAAHPEB_WHI_Z(
 extern "C" void MS_ABI impl__OffsetRectForSliding_CDockablePane__IEAAXAEAVCRect__HH_Z(
     CDockablePane* pThis, CRect& rect, int bParam2, int bParam3) {
     if (pThis == nullptr) return;
-    if (!pThis->IsAutoHideMode()) return;
+    if (!openmfc::detail::FrameVirtualCall<0x3c8>(pThis, &CDockablePane::IsAutoHideMode)) return;
 
     const int nDelta = DockablePaneField<int>(pThis, kOffSlideDelta);
     int dx = 0;
@@ -2709,7 +2705,7 @@ extern "C" void MS_ABI impl__OnLButtonDown_CDockablePane__IEAAXIVCPoint___Z(
         impl__SetFocus_CWnd__QEAAPEAV1_XZ(pLast);
     }
 
-    if (!pThis->IsAutoHideMode() && !impl__IsTabbed_CPane__UEBAHXZ(static_cast<const CPane*>(pThis))) {
+    if (!openmfc::detail::FrameVirtualCall<0x3c8>(pThis, &CDockablePane::IsAutoHideMode) && !impl__IsTabbed_CPane__UEBAHXZ(static_cast<const CPane*>(pThis))) {
         if (impl__CanFloat_CBasePane__UEBAHXZ(static_cast<const CBasePane*>(pThis))) {
             DockablePaneField<bool>(pThis, kOffPrepareToFloat) = true;
         }
@@ -2977,8 +2973,8 @@ extern "C" void MS_ABI impl__OnPressCloseButton_CDockablePane__MEAAXXZ(CDockable
         return;
     }
 
-    if (pThis->IsAutoHideMode()) {
-        pThis->SetAutoHideMode(
+    if (openmfc::detail::FrameVirtualCall<0x3c8>(pThis, &CDockablePane::IsAutoHideMode)) {
+        openmfc::detail::FrameVirtualCall<0x6e0>(pThis, &CDockablePane::SetAutoHideMode,
             FALSE,
             impl__GetCurrentAlignment_CBasePane__UEBAKXZ(static_cast<const CBasePane*>(pThis)),
             nullptr, TRUE);
@@ -3132,7 +3128,7 @@ extern "C" int MS_ABI impl__OnSetText_CDockablePane__IEAAHPEB_W_Z(CDockablePane*
         static_cast<const CBasePane*>(pThis), FALSE);
     if (pMini != nullptr) {
         impl__SetWindowPos_CWnd__QEAAHPEBV1_HHHHI_Z(static_cast<CWnd*>(pMini), nullptr, 0, 0, 0, 0, kSwpFrame);
-    } else if (pThis->IsAutoHideMode()) {
+    } else if (openmfc::detail::FrameVirtualCall<0x3c8>(pThis, &CDockablePane::IsAutoHideMode)) {
         CWnd* pBar = static_cast<CWnd*>(static_cast<CBasePane*>(AutoHideBarOf(pThis)));
         if (pBar != nullptr) {   // deviation: retail dereferences it unchecked
             ::RedrawWindow(pBar->m_hWnd, nullptr, nullptr, RDW_INVALIDATE | RDW_ERASE | RDW_UPDATENOW);
@@ -3195,7 +3191,7 @@ extern "C" void MS_ABI impl__OnSettingChange_CDockablePane__IEAAXIPEB_W_Z(
 // Symbol: ?OnSlide@CDockablePane@@MEAAXH@Z
 extern "C" void MS_ABI impl__OnSlide_CDockablePane__MEAAXH_Z(CDockablePane* pThis, int bSlideOut) {
     const HWND hSlider = pThis->m_hDefaultSlider;
-    if (!pThis->IsAutoHideMode() && !::IsWindow(hSlider)) return;
+    if (!openmfc::detail::FrameVirtualCall<0x3c8>(pThis, &CDockablePane::IsAutoHideMode) && !::IsWindow(hSlider)) return;
 
     CWnd* pFrame = impl__GetDockSiteFrameWnd_CBasePane__UEBAPEAVCWnd__XZ(
         static_cast<const CBasePane*>(pThis));
@@ -3235,82 +3231,20 @@ extern "C" void MS_ABI impl__OnSlide_CDockablePane__MEAAXH_Z(CDockablePane* pThi
                    rectSlider.Width(), rectSlider.Height(), flags);
 }
 
-// CDockablePane::OnTimer -- transcribed from retail entry RVA 0x42400 (mfc140u;
-// 0x42250 in mfc140). The switch is `sub $0xec01,%rdx ; je ; sub $1 ; je ;
-// cmp $1 ; jne default`:
-//     switch (nIDEvent) {
-//     case AFX_TIMER_ID_AUTO_HIDE_SLIDE_IN_EVENT:   // 0xEC01: bSlideOut = FALSE, m_bIsHiding = TRUE
-//     case AFX_TIMER_ID_AUTO_HIDE_SLIDE_OUT_EVENT:  // 0xEC02: bSlideOut = TRUE,  m_bIsHiding = FALSE
-//         m_bIsHiding = !bSlideOut;                 // +0x470 (`lea 0x1(%rdi),%eax` / `xor %eax,%eax`)
-//         OnSlide(bSlideOut);                       // vtable slot 0x748
-//         if (CheckStopSlideCondition(bSlideOut)) { // vtable slot 0x740
-//             ::KillTimer(m_hWnd, m_nSlideTimer);   // +0x448, IAT 0x1802c5360
-//             m_bIsSliding = FALSE;                 // +0x468
-//             m_nSlideTimer = 0;
-//             m_nSlideStep = 0;                     // +0x450
-//             if (bSlideOut) {
-//                 ::RedrawWindow(m_hWnd, NULL, NULL, 0x585);           // IAT 0x1802c5388
-//                 ::RedrawWindow(m_hDefaultSlider, NULL, NULL, RDW_INVALIDATE);   // +0x4c0
-//                 if (m_nAutoHideConditionTimerID != 0)                // +0x440
-//                     ::KillTimer(m_hWnd, m_nAutoHideConditionTimerID);
-//                 m_nAutoHideConditionTimerID = ::SetTimer(m_hWnd,
-//                     AFX_TIMER_ID_CHECK_AUTO_HIDE_CONDITION /*0xEC03*/,
-//                     CDockablePane::m_nTimeOutBeforeAutoHide /*RVA 0x3aaac4*/, NULL);  // IAT 0x1802c5330
-//             } else {
-//                 ShowWindow(SW_HIDE);                                 // RVA 0x2a79e0
-//                 GetDefaultPaneDivider()->ShowWindow(SW_HIDE);        // RVA 0x45cd0, unchecked
-//             }
-//         }
-//         Default();                                // RVA 0x289090, on every slide path
-//         break;
-//     case AFX_TIMER_ID_CHECK_AUTO_HIDE_CONDITION:  // 0xEC03
-//         if (CheckAutoHideCondition()) {           // vtable slot 0x738
-//             ::KillTimer(m_hWnd, m_nAutoHideConditionTimerID);
-//             m_nAutoHideConditionTimerID = 0;
-//         }
-//         break;                                    // NO Default() on this case
-//     default:
-//         Default();
-//     }
-// 0x585 == RDW_INVALIDATE|RDW_ERASE|RDW_ALLCHILDREN|RDW_UPDATENOW|RDW_FRAME.
-// Slots 0x738/0x740/0x748 of the CDockablePane vftable (mfc140 RVA 0x2e3068)
-// hold CheckAutoHideCondition / CheckStopSlideCondition / OnSlide (entries
-// 0x423c0 / 0x42570 / 0x427a0 in mfc140). All three handlers are implemented
-// from their retail bodies; the slide path reads the default-slider HWND from
-// DockablePaneExtra and statically dispatches stock helper thunks as noted above.
-// The five timer/flag fields are inside the reachable padding window and are
-// used at their retail offsets; m_hDefaultSlider comes from the file-private
-// DockablePaneExtra table. Both the retail .data value (mfc140 RVA 0x3aaac4)
-// and OpenMFC's current docking/StaticData.cpp definition initialize
-// m_nTimeOutBeforeAutoHide to 700, so the timer period matches retail.
-// Deviations: NULL check on `this`; the divider is only hidden / redrawn when
-// GetDefaultPaneDivider() / the stored HWND is non-NULL (retail would call
-// CWnd::ShowWindow on a NULL object and ::RedrawWindow(NULL, ...), which
-// invalidates the whole desktop).
-// Signature corrected to carry `this`.
+// Retail 0x42400: native members and retail virtual dispatch.
 // Symbol: ?OnTimer@CDockablePane@@IEAAX_K@Z
 extern "C" void MS_ABI impl__OnTimer_CDockablePane__IEAAX_K_Z(CDockablePane* pThis, unsigned __int64 nIDEvent) {
     if (pThis == nullptr) return;   // deviation: retail has no NULL check
-    if (!pThis->IsAutoHideMode()) {
-        (void)impl__Default_CWnd__IEAA_JXZ(pThis);
-        return;
-    }
     if (nIDEvent == kTimerAutoHideSlideIn || nIDEvent == kTimerAutoHideSlideOut) {
-        if (DockablePaneField<UINT_PTR>(pThis, kOffSlideTimer) != nIDEvent) return;
         const int bSlideOut = (nIDEvent == kTimerAutoHideSlideOut) ? TRUE : FALSE;
         DockablePaneField<int>(pThis, kOffIsHiding) = bSlideOut ? FALSE : TRUE;
-        impl__OnSlide_CDockablePane__MEAAXH_Z(pThis, bSlideOut);
-        if (impl__CheckStopSlideCondition_CDockablePane__MEAAHH_Z(pThis, bSlideOut)) {
+        openmfc::detail::FrameSlotCall<0x748>(pThis, bSlideOut);
+        if (openmfc::detail::FrameSlotCall<0x740, BOOL>(pThis, bSlideOut)) {
             ::KillTimer(pThis->m_hWnd, DockablePaneField<UINT_PTR>(pThis, kOffSlideTimer));
             DockablePaneField<int>(pThis, kOffIsSliding) = FALSE;
             DockablePaneField<UINT_PTR>(pThis, kOffSlideTimer) = 0;
             DockablePaneField<int>(pThis, kOffSlideStep) = 0;
             if (bSlideOut) {
-                // A whole timer step can cross the target edge. Finish at the dock site.
-                auto* divider = static_cast<CPaneDivider*>(
-                    impl__GetDefaultPaneDivider_CDockablePane__QEBAPEAVCPaneDivider__XZ(pThis));
-                impl__AlignAutoHidePane_CDockingManager__QEAAXPEAVCPaneDivider__H_Z(
-                    AutoHideManagerOf(pThis), divider, TRUE);
                 ::RedrawWindow(pThis->m_hWnd, nullptr, nullptr,
                                RDW_INVALIDATE | RDW_ERASE | RDW_ALLCHILDREN | RDW_UPDATENOW | RDW_FRAME);
                 const HWND hSlider = pThis->m_hDefaultSlider;
@@ -3336,8 +3270,7 @@ extern "C" void MS_ABI impl__OnTimer_CDockablePane__IEAAX_K_Z(CDockablePane* pTh
         return;
     }
     if (nIDEvent == kTimerCheckAutoHide) {
-        if (DockablePaneField<UINT_PTR>(pThis, kOffAutoHideConditionTimerID) != nIDEvent) return;
-        if (impl__CheckAutoHideCondition_CDockablePane__MEAAHXZ(pThis)) {
+        if (openmfc::detail::FrameSlotCall<0x738, BOOL>(pThis)) {
             ::KillTimer(pThis->m_hWnd, DockablePaneField<UINT_PTR>(pThis, kOffAutoHideConditionTimerID));
             DockablePaneField<UINT_PTR>(pThis, kOffAutoHideConditionTimerID) = 0;
         }
@@ -3534,16 +3467,7 @@ extern "C" int MS_ABI impl__PreTranslateMessage_CDockablePane__UEAAHPEAUtagMSG__
     return impl__PreTranslateMessage_CBasePane__UEAAHPEAUtagMSG___Z(static_cast<CBasePane*>(pThis), pMsg);
 }
 
-// STUB. Retail entry RVA 0x44990 (mfc140u; 0x447e0 in mfc140), fully decoded:
-//     if (pButton == NULL || !pButton->{+0x14 m_bEnabled}) return;
-//     m_rectRedraw = *pButton->{slot 0x28}();              // +0x428 <- the button's rect
-//     ::SendMessage(m_hWnd, WM_NCPAINT /*0x85*/, 0, 0);    // IAT 0x1802c5378
-//     ::SetRectEmpty(&m_rectRedraw);                       // IAT 0x1802c5368
-//     ::UpdateWindow(m_hWnd);                              // IAT 0x1802c5328
-// Blocked: the model has semantic button records but no ABI-compatible
-// CMFCCaptionButton object whose enabled flag/GetRect can be read here, and the
-// OnNcPaint that would consume m_rectRedraw is itself a stub.
-// Signature corrected to carry `this`.
+// Retail 0x44990 sets the native redraw rect around synchronous NC painting.
 // Symbol: ?RedrawButton@CDockablePane@@IEAAXPEBVCMFCCaptionButton@@@Z
 extern "C" void MS_ABI impl__RedrawButton_CDockablePane__IEAAXPEBVCMFCCaptionButton___Z(
     CDockablePane* pThis, const void* pButton) {
@@ -3557,10 +3481,14 @@ extern "C" void MS_ABI impl__RedrawButton_CDockablePane__IEAAXPEBVCMFCCaptionBut
     ::UpdateWindow(pThis->m_hWnd);
 }
 
-// Retail mfc140u RVA 0x46210.
+// Retail 0x46210 deletes each native caption button and clears the array.
 // Symbol: ?RemoveCaptionButtons@CDockablePane@@IEAAXXZ
 extern "C" void MS_ABI impl__RemoveCaptionButtons_CDockablePane__IEAAXXZ(CDockablePane* pThis) {
-    for (INT_PTR i = 0; i < pThis->m_arrButtons.GetSize(); ++i) delete pThis->m_arrButtons[i];
+    // Retail mfc140u 0x46210 (mfc140 ANSI twin 0x46060).
+    for (INT_PTR i = 0; i < pThis->m_arrButtons.GetSize(); ++i) {
+        auto* button = pThis->m_arrButtons.GetAt(i);
+        if (button) reinterpret_cast<void*(*)(void*, unsigned int)>((*reinterpret_cast<void***>(button))[1])(button, 1);
+    }
     pThis->m_arrButtons.RemoveAll();
 }
 
@@ -3568,7 +3496,7 @@ extern "C" void MS_ABI impl__RemoveCaptionButtons_CDockablePane__IEAAXXZ(CDockab
 // RVA 0x40590 (mfc140u; 0x403e0 in mfc140), whose whole body is
 //     if (m_hDefaultSlider != NULL)           // `cmpq $0,0x4c0(%rcx) ; je`
 //         SetDefaultPaneDivider(NULL);        // `xor %edx,%edx ; call 0x455f0`
-// m_hDefaultSlider is read from the file-private DockablePaneExtra table.
+// m_hDefaultSlider is the native member at +0x4c0.
 // Deviation: NULL check on `this`.
 // Signature corrected to carry `this`.
 // Symbol: ?RemoveFromDefaultPaneDivider@CDockablePane@@QEAAXXZ
@@ -3743,12 +3671,14 @@ extern "C" void MS_ABI impl__SetAutoHideParents_CDockablePane__QEAAXPEAVCMFCAuto
     pThis->m_pAutoHideButton = static_cast<CMFCAutoHideButton*>(pAutoHideButton);
 }
 
-// Retail mfc140u RVA 0x460e0.
+// Retail 0x460e0 creates close, maximize and minimize caption buttons.
 // Symbol: ?SetCaptionButtons@CDockablePane@@MEAAXXZ
 extern "C" void MS_ABI impl__SetCaptionButtons_CDockablePane__MEAAXXZ(CDockablePane* pThis) {
-    for (INT_PTR i = 0; i < pThis->m_arrButtons.GetSize(); ++i) delete pThis->m_arrButtons[i];
-    pThis->m_arrButtons.RemoveAll();
-    for (UINT id : {0x13u, 9u, 8u}) pThis->m_arrButtons.Add(new CMFCCaptionButton(id));
+    // Retail mfc140u 0x460e0 (mfc140 ANSI twin 0x45f30).
+    impl__RemoveCaptionButtons_CDockablePane__IEAAXXZ(pThis);
+    pThis->m_arrButtons.Add(new CMFCCaptionButton(HTCLOSE));
+    pThis->m_arrButtons.Add(new CMFCCaptionButton(HTMAXBUTTON));
+    pThis->m_arrButtons.Add(new CMFCCaptionButton(HTMINBUTTON));
 }
 
 // CDockablePane::SetDefaultPaneDivider -- transcribed from retail entry RVA
@@ -3806,7 +3736,7 @@ extern "C" void MS_ABI impl__SetResizeMode_CDockablePane__QEAAXH_Z(CDockablePane
 // from PaneCoreState.
 // Symbol: ?Slide@CDockablePane@@UEAAXHH@Z
 extern "C" void MS_ABI impl__Slide_CDockablePane__UEAAXHH_Z(CDockablePane* pThis, int bSlideOut, int bUseTimer) {
-    if (pThis == nullptr || !pThis->IsAutoHideMode()) return;
+    if (pThis == nullptr || !openmfc::detail::FrameVirtualCall<0x3c8>(pThis, &CDockablePane::IsAutoHideMode)) return;
 
     UINT_PTR& slideTimer = DockablePaneField<UINT_PTR>(pThis, kOffSlideTimer);
     UINT_PTR& conditionTimer = DockablePaneField<UINT_PTR>(pThis, kOffAutoHideConditionTimerID);

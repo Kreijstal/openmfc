@@ -152,9 +152,8 @@ constexpr std::size_t kIpfxOffPanesMenuFlag = 0x770;
 static_assert(offsetof(IpfxFrame, m_frameStorage) <= kIpfxOffFrameImpl &&
               kIpfxOffFrameImpl < offsetof(IpfxFrame, m_dockManager),
               "CFrameImpl token @+0x298 lies in the unused frame storage");
-static_assert(offsetof(IpfxFrame, m_managerPadding) <= kIpfxOffPanesMenuFlag &&
-              kIpfxOffPanesMenuFlag + sizeof(DWORD) <= offsetof(IpfxFrame, type_),
-              "+0x770 lies in the dock manager padding");
+static_assert(offsetof(IpfxFrame, m_dockManager) + offsetof(CDockingManager, m_bControlBarsMenuIsShown) == kIpfxOffPanesMenuFlag,
+              "+0x770 is the embedded manager's panes-menu flag");
 
 void* IpfxFrameImpl(void* pThis) { return static_cast<unsigned char*>(pThis) + kIpfxOffFrameImpl; }
 CDockingManager* IpfxDockManager(const void* pThis) {
@@ -179,12 +178,8 @@ template <typename Fn> Fn IpfxVSlot(const void* pObject, std::size_t byteOffset)
     return reinterpret_cast<Fn>((*static_cast<void* const* const*>(pObject))[byteOffset / sizeof(void*)]);
 }
 CMFCMenuBar* IpfxMenuBar(void* pThis) {
-    // CFrameImpl::m_pMenuBar (+0x110 of the impl == frame +0x3a8) lives in
-    // FrameImplState::menuBar, written by CFrameImpl::SetMenuBar.
-    using namespace openmfc::detail::cbarcore;
-    std::lock_guard<std::mutex> lock(g_featurePackStateMutex);
-    auto it = g_frameImplStates.find(reinterpret_cast<CFrameImpl*>(IpfxFrameImpl(pThis)));
-    return it != g_frameImplStates.end() ? static_cast<CMFCMenuBar*>(it->second.menuBar) : nullptr;
+    auto* impl = reinterpret_cast<CFrameImpl*>(IpfxFrameImpl(pThis));
+    return impl ? impl->m_pMenuBar : nullptr;
 }
 }  // namespace
 

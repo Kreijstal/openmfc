@@ -1,3 +1,4 @@
+#include "detail/FramePosition.h"
 // CMFCToolBarFontSizeComboBox — OpenMFC implementation.
 // Sources: manual_small_stub_implementations.cpp
 //
@@ -135,7 +136,7 @@ public:
     ~CommandButtonList() { impl___1CObList__UEAA_XZ(List()); }
     int Count() const { return m_count; }
     ObNode* First() const {
-        CObList::POSITION pos = impl__FindIndex_CObList__QEBAPEAU__POSITION____J_Z(List(), 0);
+        CObList::POSITION pos = openmfc::detail::FramePosition(impl__FindIndex_CObList__QEBAPEAU__POSITION____J_Z(List(), 0));
         ObNode* p = nullptr;
         std::memcpy(&p, &pos, sizeof(p));
         return p;

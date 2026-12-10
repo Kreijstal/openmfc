@@ -1485,6 +1485,7 @@ class CPageSetupDialog;
 class CFindReplaceDialog;
 
 // CFileDialog - File Open/Save dialog
+struct tagOFNW;
 class CFileDialog : public CDialog {
     DECLARE_DYNAMIC(CFileDialog)
 public:
@@ -1516,26 +1517,26 @@ public:
 
     // Customization
     void SetDefExt(const wchar_t* lpszDefExt);
+    static const AFX_INTERFACEMAP* GetThisInterfaceMap();
+    const AFX_INTERFACEMAP* GetInterfaceMap() const override;
     
+public:
+    struct tagOFNW* m_pOFN;
 protected:
-    int m_bOpenFileDialog;
-    unsigned long m_dwFlags;
-    CString m_strDefExt;
-    CString m_strFileName;
+    BOOL m_bVistaStyle;
+    BOOL m_bPickFoldersMode;
+    BOOL m_bPickNonFileSysFoldersMode;
+    DWORD m_dwCookie;
+    void* m_pIFileDialog;
+    void* m_pIFileDialogCustomize;
+    BOOL m_bOpenFileDialog;
     CString m_strFilter;
-    CString m_strInitialDir;
-    
-    // File results
-    CString m_strPathName;
-    CString m_strFileNameOnly;
-    CString m_strFileExt;
-    CString m_strFileTitle;
-    CString m_strFolderPath;
-    
-    // Multiple files
-    void* m_pFileList;
-    
-    char _filedialog_padding[1032];
+    wchar_t m_szFileTitle[256];
+    wchar_t m_szFileName[260];
+    struct tagOFNW* m_pofnTemp;
+    BOOL m_bFileTypesSet;
+    void* m_xFileDialogEvents;
+    void* m_xFileDialogControlEvents;
 };
 
 // CColorDialog - Color selection dialog
@@ -4308,8 +4309,6 @@ public:
     operator HANDLE() const { return m_hObject; }
     HANDLE m_hObject;
 
-protected:
-    CString m_strName;
 };
 
 // CCriticalSection - lightweight mutex for single process
@@ -4320,7 +4319,7 @@ public:
     virtual ~CCriticalSection();
 
     // Operations
-    virtual BOOL Lock();
+    BOOL Lock();
     virtual BOOL Lock(DWORD dwTimeout);
     virtual BOOL Unlock();
 
@@ -4398,12 +4397,19 @@ public:
     BOOL Unlock(LONG lCount, LPLONG lpPrevCount = nullptr);
     BOOL IsLocked(DWORD dwItem) const;
 
-protected:
+public:
+    HANDLE m_hPreallocated[8];
+    BOOL m_bPreallocated[8];
+    CSyncObject* const* m_ppObjectArray;
     HANDLE* m_pHandleArray;
     BOOL* m_bLockedArray;
-    CSyncObject** m_ppObjectArray;
     DWORD m_dwCount;
 };
+
+static_assert(sizeof(CSyncObject)==0x10 && offsetof(CSyncObject,m_hObject)==8, "retail sync base");
+static_assert(sizeof(CSemaphore)==0x10 && sizeof(CMutex)==0x10 && sizeof(CEvent)==0x10, "retail kernel sync objects");
+static_assert(sizeof(CCriticalSection)==0x38 && offsetof(CCriticalSection,m_sect)==16, "retail critical section");
+static_assert(sizeof(CMultiLock)==0x80 && offsetof(CMultiLock,m_hPreallocated)==0 && offsetof(CMultiLock,m_bPreallocated)==64 && offsetof(CMultiLock,m_ppObjectArray)==96 && offsetof(CMultiLock,m_pHandleArray)==104 && offsetof(CMultiLock,m_bLockedArray)==112 && offsetof(CMultiLock,m_dwCount)==120, "retail multi lock");
 
 // Thread function pointer type
 typedef UINT (AFXAPI *AFX_THREADPROC)(void* pParam);

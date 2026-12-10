@@ -1,3 +1,4 @@
+#include "detail/FramePosition.h"
 // CMFCDropDownToolbarButton — OpenMFC implementation.
 // Sources: manual_small_stub_implementations.cpp
 //
@@ -562,7 +563,7 @@ extern "C" void MS_ABI impl__Serialize_CMFCDropDownToolbarButton__UEAAXAEAVCArch
         SelectedImage(pThis) = ArReadInt(ar);
         CRuntimeClass* pDropDownClass = impl__GetThisClass_CMFCDropDownToolBar__SAPEAUCRuntimeClass__XZ();
         if (const CObList* pList = impl__GetAllToolbars_CMFCToolBar__SAAEBVCObList__XZ()) {
-            for (const ObNode* p = ObNodeFromPos(impl__FindIndex_CObList__QEBAPEAU__POSITION____J_Z(pList, 0)); p != nullptr; p = p->pNext) {
+            for (const ObNode* p = ObNodeFromPos(openmfc::detail::FramePosition(impl__FindIndex_CObList__QEBAPEAU__POSITION____J_Z(pList, 0))); p != nullptr; p = p->pNext) {
                 CMFCToolBar* pToolBar = static_cast<CMFCToolBar*>(p->data);
                 if (pToolBar == nullptr) continue;
                 if (!IsKindOfClass(pToolBar, pDropDownClass)) continue;

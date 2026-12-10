@@ -77,7 +77,6 @@ struct PaneCoreState {
     BOOL canFloat = TRUE;
     BOOL canAutoHide = FALSE;
     BOOL hasGripper = FALSE;
-    BOOL autoHideMode = FALSE;
     BOOL tabbed = FALSE;
     std::optional<PaneAutoHideRestore> autoHideRestore;
 

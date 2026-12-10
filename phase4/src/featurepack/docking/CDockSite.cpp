@@ -1,3 +1,4 @@
+#include "detail/FramePosition.h"
 // CDockSite — OpenMFC implementation.
 // Sources: cbarcore.cpp, manual_small_stub_implementations.cpp
 //
@@ -257,7 +258,7 @@ inline CObList::POSITION PosFromNode(const void* n) {
     return pos;
 }
 inline ObNode* HeadNode(const CObList* pList) {
-    return NodeFromPos(impl__FindIndex_CObList__QEBAPEAU__POSITION____J_Z(pList, 0));
+    return NodeFromPos(openmfc::detail::FramePosition(impl__FindIndex_CObList__QEBAPEAU__POSITION____J_Z(pList, 0)));
 }
 inline ObNode* TailNode(const CObList* pList) {
     ObNode* n = HeadNode(pList);
@@ -684,8 +685,8 @@ extern "C" void* MS_ABI impl__AddRow_CDockSite__QEAAPEAVCDockingPanesRow__PEAU__
             &s->m_lstDockBarRows, posIns.pNode, static_cast<CObject*>(pNewRow));
         impl__OnInsertRow_CDockSite__UEAAXPEAU__POSITION___Z(pThis, NodeFromPos(posNew));
     } else {
-        impl__AddTail_CObList__QEAAPEAU__POSITION__PEAVCObject___Z(&s->m_lstDockBarRows,
-                                                                    static_cast<CObject*>(pNewRow));
+        openmfc::detail::FramePosition(impl__AddTail_CObList__QEAAPEAU__POSITION__PEAVCObject___Z(&s->m_lstDockBarRows,
+                                                                    static_cast<CObject*>(pNewRow)));
     }
     return pNewRow;
 }
