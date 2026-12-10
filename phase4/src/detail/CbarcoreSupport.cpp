@@ -126,8 +126,7 @@ std::vector<int> SplitterSizesFromInfo(int total, const std::vector<SplitterDim>
     return sizes;
 }
 std::mutex g_userToolMutex;
-std::unordered_map<void*, UserToolState> g_userTools;
-std::unordered_map<void*, UserToolsManagerState> g_userToolManagers;
+
 std::mutex g_taskDialogMutex;
 std::unordered_map<CTaskDialog*, TaskDialogState> g_taskDialogs;
 std::mutex g_tabbedPaneMutex;
@@ -260,7 +259,6 @@ BOOL TryCreatePaneWindow(CWnd* paneWnd, const wchar_t* className, DWORD style, c
     return paneWnd->Create(useClass, L"", useStyle, *static_cast<const RECT*>(rect), parentWnd, id, context);
 }
 std::mutex g_featurePackStateMutex;
-std::unordered_map<CFrameImpl*, FrameImplState> g_frameImplStates;
 std::unordered_map<CMDIChildWndEx*, std::wstring> g_taskbarTabText;
 static CRuntimeClass* AFXAPI _openmfc_gb_g_cmdiClientAreaRuntimeClass() { return &CWnd::classCWnd; }
 CRuntimeClass g_cmdiClientAreaRuntimeClass = {

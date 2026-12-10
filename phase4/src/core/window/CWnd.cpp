@@ -1,3 +1,4 @@
+#include "detail/FrameVirtualCall.h"
 // CWnd — OpenMFC implementation.
 // Sources: dlgcore.cpp, global_core-windows_impl.cpp, global_ctor_quickwins.cpp, menucore.cpp, wincore.cpp
 
@@ -832,7 +833,7 @@ extern "C" int MS_ABI impl__OnCommand_CWnd__MEAAH_K_J_Z(CWnd* pThis, WPARAM wPar
     unsigned int nID = static_cast<unsigned int>(LOWORD(static_cast<UINT>(wParam)));
     int nCode = static_cast<int>(HIWORD(static_cast<UINT>(wParam)));
     void* pExtra = reinterpret_cast<void*>(lParam);
-    if (pThis->OnCmdMsg(nID, nCode, pExtra, nullptr)) {
+    if (openmfc::detail::FrameCompatibleVirtualCall<0x028>(pThis, &CCmdTarget::OnCmdMsg, nID, nCode, pExtra, nullptr)) {
         return TRUE;
     }
 
@@ -853,12 +854,12 @@ extern "C" void MS_ABI impl__OnFinalRelease_CWnd__UEAAXXZ(CWnd* pThis) {
     if (pThis->m_hWnd && ::IsWindow(pThis->m_hWnd)) {
         // Release window resources as part of final COM/OLE lifetime transition.
         if (!::DestroyWindow(pThis->m_hWnd)) {
-            pThis->PostNcDestroy();
+            openmfc::detail::FrameCompatibleVirtualCall<0x250>(pThis, &CWnd::PostNcDestroy);
         }
         return;
     }
 
-    pThis->PostNcDestroy();
+    openmfc::detail::FrameCompatibleVirtualCall<0x250>(pThis, &CWnd::PostNcDestroy);
 }
 // Symbol: ?OnNotify@CWnd@@MEAAH_K_JPEA_J@Z
 extern "C" int MS_ABI impl__OnNotify_CWnd__MEAAH_K_JPEA_J_Z(
@@ -1199,7 +1200,7 @@ int CWnd::CreateControlSite(COleControlContainer* p0, COleControlSite** p1, UINT
 
     COleControlContainer* pContainer = p0;
     if (!pContainer) {
-        if (!CreateControlContainer(&pContainer) || !pContainer) {
+        if (!openmfc::detail::FrameCompatibleVirtualCall<0x2b8>(this, &CWnd::CreateControlContainer, &pContainer) || !pContainer) {
             return FALSE;
         }
     }
@@ -1631,7 +1632,7 @@ int CWnd::HandleFloatingSysCommand(UINT p0, INT_PTR p1)
 int CWnd::InitControlContainer(int p0)
 {
     COleControlContainer* pContainer = nullptr;
-    int result = CreateControlContainer(&pContainer);
+    int result = openmfc::detail::FrameCompatibleVirtualCall<0x2b8>(this, &CWnd::CreateControlContainer, &pContainer);
     (void)p0;
     return result;
 }
@@ -2315,7 +2316,7 @@ void CWnd::PrepareForHelp()
 }
 int CWnd::ReflectChildNotify(UINT p0, ULONGLONG p1, LONGLONG p2, LONGLONG* p3)
 {
-    if (OnChildNotify(p0, p1, p2, p3)) {
+    if (openmfc::detail::FrameCompatibleVirtualCall<0x258>(this, &CWnd::OnChildNotify, p0, p1, p2, p3)) {
         return TRUE;
     }
     return 0;

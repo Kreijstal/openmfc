@@ -1,3 +1,4 @@
+#include "detail/FramePosition.h"
 // CMFCTasksPaneFrameWnd — OpenMFC implementation.
 // Sources: manual_small_stub_implementations.cpp
 //
@@ -102,7 +103,7 @@ extern "C" void  MS_ABI impl__ArrangeCaptionButtons_CPaneFrameWnd__IEAAXXZ(void*
 extern "C" void  MS_ABI impl__OnPressOtherButton_CMFCTasksPane__UEAAXPEAVCMFCCaptionMenuButton__PEAVCWnd___Z(
     CMFCTasksPane* pThis, void* pBtn, CWnd* pWndOwner);
 // core/collections/CObList.cpp
-extern "C" CObList::POSITION MS_ABI impl__FindIndex_CObList__QEBAPEAU__POSITION____J_Z(
+extern "C" void* MS_ABI impl__FindIndex_CObList__QEBAPEAU__POSITION____J_Z(
     const CObList* pThis, long long nIndex);
 // menu/CMFCCaptionMenuButton.cpp
 extern "C" void* MS_ABI impl___0CMFCCaptionMenuButton__QEAA_XZ(void* pThis);
@@ -341,8 +342,8 @@ extern "C" void MS_ABI impl__OnNcPaint_CMFCTasksPaneFrameWnd__IEAAXXZ(void* pThi
         // OpenMFC's CObList keeps its contents in a side table keyed by the
         // list address (see taskspane/CMFCTasksPane.cpp), so "count > 1" is
         // asked as "does index 1 exist".
-        bMultiPage = impl__FindIndex_CObList__QEBAPEAU__POSITION____J_Z(
-                         reinterpret_cast<const CObList*>(pTP->m_lstTasksPanes), 1) != nullptr;
+        bMultiPage = openmfc::detail::FramePosition(impl__FindIndex_CObList__QEBAPEAU__POSITION____J_Z(
+                         reinterpret_cast<const CObList*>(pTP->m_lstTasksPanes), 1)) != nullptr;
         bNavBar = pTP->m_bUseNavigationToolbar != 0;
     }
     {

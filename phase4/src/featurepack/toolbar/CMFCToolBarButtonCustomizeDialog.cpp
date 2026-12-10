@@ -1,3 +1,4 @@
+#include "detail/FramePosition.h"
 // CMFCToolBarButtonCustomizeDialog — OpenMFC implementation.
 // Sources: manual_small_stub_implementations.cpp
 //
@@ -93,9 +94,9 @@ extern "C" void  MS_ABI impl___1CEdit__UEAA_XZ(CEdit* pThis);                   
 
 extern "C" void* MS_ABI impl___0CObList__QEAA__J_Z(CObList* pThis, long long nBlockSize);        // core/collections/CObList.cpp
 extern "C" void  MS_ABI impl___1CObList__UEAA_XZ(CObList* pThis);                                 // core/collections/CObList.cpp
-extern "C" CObList::POSITION MS_ABI impl__AddTail_CObList__QEAAPEAU__POSITION__PEAVCObject___Z(CObList* pThis, CObject* value);   // core/collections/CObList.cpp
+extern "C" void* MS_ABI impl__AddTail_CObList__QEAAPEAU__POSITION__PEAVCObject___Z(CObList* pThis, CObject* value);   // core/collections/CObList.cpp
 extern "C" CObject* MS_ABI impl__RemoveHead_CObList__QEAAPEAVCObject__XZ(CObList* pThis);        // core/collections/CObList.cpp
-extern "C" CObList::POSITION MS_ABI impl__FindIndex_CObList__QEBAPEAU__POSITION____J_Z(const CObList* pThis, long long nIndex);   // core/collections/CObList.cpp
+extern "C" void* MS_ABI impl__FindIndex_CObList__QEBAPEAU__POSITION____J_Z(const CObList* pThis, long long nIndex);   // core/collections/CObList.cpp
 
 extern "C" void* MS_ABI impl___0CMFCToolBarButtonsListButton__QEAA_XZ(void* pThis);                                     // toolbar/CMFCToolBarButtonsListButton.cpp
 extern "C" void  MS_ABI impl___1CMFCToolBarButtonsListButton__UEAA_XZ(void* pThis);                                     // toolbar/CMFCToolBarButtonsListButton.cpp
@@ -357,7 +358,7 @@ bool IsMenuItemWithoutImage(UINT uiCmd) {
 
 // Deviation (2): "!m_Buttons.IsEmpty()" through the exported FindIndex thunk.
 bool ListHasHead(const CObList* pList) {
-    return impl__FindIndex_CObList__QEBAPEAU__POSITION____J_Z(pList, 0) != CObList::POSITION(nullptr);
+    return openmfc::detail::FramePosition(impl__FindIndex_CObList__QEBAPEAU__POSITION____J_Z(pList, 0)) != CObList::POSITION(nullptr);
 }
 
 // Retail, inline in both the destructor and RebuildImageList:
@@ -1025,7 +1026,7 @@ extern "C" void MS_ABI impl__RebuildImageList_CMFCToolBarButtonCustomizeDialog__
         CMFCToolBarButton* pButton = static_cast<CMFCToolBarButton*>(impl___0CMFCToolBarButton__QEAA_XZ(pMem));
         impl__SetImage_CMFCToolBarButton__UEAAXH_Z(pButton, iImage);
         impl__AddButton_CMFCToolBarButtonsListButton__QEAAXPEAVCMFCToolBarButton___Z(d->m_wndButtonList, pButton);
-        impl__AddTail_CObList__QEAAPEAU__POSITION__PEAVCObject___Z(&d->m_Buttons, pButton);
+        openmfc::detail::FramePosition(impl__AddTail_CObList__QEAAPEAU__POSITION__PEAVCObject___Z(&d->m_Buttons, pButton));
     }
     ::InvalidateRect(HwndOf(d->m_wndButtonList), nullptr, TRUE);
 }

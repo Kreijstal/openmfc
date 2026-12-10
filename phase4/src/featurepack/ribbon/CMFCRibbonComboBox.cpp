@@ -431,7 +431,7 @@ void CMFCRibbonComboBox::DropDownList() {
     if (!bar || !bar->GetSafeHwnd() || m_comboRect.IsRectEmpty() || m_openList || !GetCount()) return;
     auto list = std::make_unique<RibbonComboList>(*this);
     list->edit = m_editWindow;
-    list->maxHeight = m_dropDownHeight;
+    list->m_nMaxHeight = m_dropDownHeight;
     list->minWidth = m_comboRect.Width();
     for (auto pos = m_itemStrings.GetHeadPosition(); pos != CStringList::POSITION(nullptr);) list->AddString(m_itemStrings.GetNext(pos));
     list->SetCurSel(m_selectedIndex);

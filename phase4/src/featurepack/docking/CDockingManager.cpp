@@ -1,3 +1,6 @@
+#include "detail/FrameVirtualCall.h"
+#include "detail/FrameNativeCollections.h"
+#include "detail/FrameFamilyVtables.h"
 // CDockingManager — OpenMFC implementation.
 // Sources: mfccore.cpp
 
@@ -16,8 +19,8 @@
 #include <cstring>
 #include <memory>
 
-static_assert(sizeof(CDockingManager) == 0x90,
-              "preserve the existing compact CDockingManager allocation");
+static_assert(sizeof(CDockingManager) == 0x368,
+              "CDockingManager retail allocation");
 
 extern "C" void* MS_ABI impl___0CSmartDockingInfo__QEAA_XZ(void* pThis);
 extern "C" std::int32_t impl__m_bSDParamsModified_CDockingManager__1HA;
@@ -233,14 +236,31 @@ extern "C" int MS_ABI impl__AddMiniFrame_CDockingManager__UEAAHPEAVCPaneFrameWnd
 }
 // Symbol: ?AddPane@CDockingManager@@QEAAHPEAVCBasePane@@HHH@Z
 extern "C" int MS_ABI impl__AddPane_CDockingManager__QEAAHPEAVCBasePane__HHH_Z(
-    CDockingManager* pThis, CBasePane* pPane, int, int, int) {
+    CDockingManager* pThis, CBasePane* pPane, int tail, int autoHide, int outer) {
+    // Retail 0x47860: select the real list, reject duplicates, and honor the
+    // requested end or the first pane allowing dynamic insertion before it.
     if (!pThis || !pPane) return FALSE;
-    AddDockingPane(pThis, pPane);
+    CObList& bars = autoHide ? pThis->m_lstAutoHideBars : pThis->m_lstControlBars;
+    if (bars.Find(pPane) != CObList::POSITION(nullptr)) return FALSE;
+    if (!tail && outer) {
+        auto position = bars.GetHeadPosition();
+        while (position != CObList::POSITION(nullptr)) {
+            auto current = position;
+            auto* before = static_cast<CBasePane*>(bars.GetNext(position));
+            if (before && reinterpret_cast<int(*)(void*)>((*reinterpret_cast<void***>(before))[0x310/8])(before)) {
+                bars.InsertBefore(current, pPane);
+                return TRUE;
+            }
+        }
+        bars.AddTail(pPane);
+    } else if (tail) bars.AddTail(pPane);
+    else bars.AddHead(pPane);
+    pPane->m_pDockSite = reinterpret_cast<CDockSite*>(pThis->m_pParentWnd);
     return TRUE;
 }
 // Symbol: ?AdjustDockingLayout@CDockingManager@@UEAAXPEAX@Z
 extern "C" void MS_ABI impl__AdjustDockingLayout_CDockingManager__UEAAXPEAX_Z(CDockingManager* pThis, void*) {
-    if (pThis) pThis->RecalcLayout();
+    if (pThis) openmfc::detail::FrameVirtualCall<0x078>(pThis, &CDockingManager::RecalcLayout);
 }
 // Symbol: ?AdjustPaneFrames@CDockingManager@@UEAAXXZ
 extern "C" void MS_ABI impl__AdjustPaneFrames_CDockingManager__UEAAXXZ(CDockingManager* pThis) {
@@ -371,7 +391,7 @@ extern "C" void MS_ABI impl__AlignAutoHidePane_CDockingManager__QEAAXPEAVCPaneDi
     if (!site) return;
 
     const HWND parent = state->parentFrame->m_hWnd;
-    RECT bounds = state->clientAreaBounds;
+    RECT bounds; std::memcpy(&bounds, &state->clientAreaBounds, sizeof(bounds));
     if (::IsRectEmpty(&bounds)) ::GetClientRect(parent, &bounds);
     RECT edge{}, paneRect{}, dividerRect{};
     ::GetWindowRect(site->m_hWnd, &edge);
@@ -645,7 +665,7 @@ extern "C" BOOL MS_ABI impl__EnableAutoHidePanes_CDockingManager__QEAAHK_Z(CDock
         if (!CreateDockSiteForManager(manager, info, state.dockSites.size())) return FALSE;
         state.enabledAutoHideAlignment |= side;
     }
-    manager->RecalcLayout();
+    openmfc::detail::FrameDockingRecalc(manager);
     return TRUE;
 }
 // Symbol: ?EnablePaneContextMenu@CDockingManager@@QEAAXHIAEBV?$CStringT@_WV?$StrTraitMFC_DLL@_WV?$ChTraitsCRT@_W@ATL@@@@@ATL@@H@Z
@@ -835,7 +855,7 @@ extern "C" void MS_ABI impl__LockUpdate_CDockingManager__QEAAXH_Z(CDockingManage
 // Symbol: ?OnActivateFrame@CDockingManager@@UEAAXH@Z
 extern "C" void MS_ABI impl__OnActivateFrame_CDockingManager__UEAAXH_Z(CDockingManager* pThis, int bActivate) {
     if (!pThis || !bActivate) return;
-    pThis->RecalcLayout();
+    openmfc::detail::FrameVirtualCall<0x078>(pThis, &CDockingManager::RecalcLayout);
     impl__RedrawAllMiniFrames_CDockingManager__QEAAXXZ(pThis);
 }
 // Symbol: ?OnClosePopupMenu@CDockingManager@@QEAAXXZ
@@ -1001,11 +1021,8 @@ extern "C" void MS_ABI impl__ReleaseEmptyPaneContainers_CDockingManager__QEAAXXZ
 extern "C" void MS_ABI impl__RemoveHiddenMDITabbedBar_CDockingManager__QEAAXPEAVCDockablePane___Z(CDockingManager* pThis, CDockablePane* pPane) {
     if (!pThis || !pPane) return;
     auto& state = EnsureDockingState(pThis);
-    if (state.hiddenMDITabbedBarCount) {
-        auto* end = state.hiddenMDITabbedBars + state.hiddenMDITabbedBarCount;
-        state.hiddenMDITabbedBarCount = std::remove(state.hiddenMDITabbedBars, end,
-            reinterpret_cast<CBasePane*>(pPane->m_hWnd)) - state.hiddenMDITabbedBars;
-    }
+    auto& hidden = state.hiddenMDITabbedBars;
+    hidden.erase(std::remove(hidden.begin(), hidden.end(), pPane->m_hWnd), hidden.end());
     RemoveDockingPane(pThis, pPane);
 }
 // Symbol: ?RemoveMiniFrame@CDockingManager@@UEAAHPEAVCPaneFrameWnd@@@Z
@@ -1110,17 +1127,38 @@ extern "C" int MS_ABI impl__SendMessageToMiniFrames_CDockingManager__QEAAHI_K_J_
     }
     return sent > 0 ? TRUE : FALSE;
 }
-CDockingManager::CDockingManager()
-    : m_pParentWnd(nullptr) {
-    memset(_dockingmanager_padding, 0, sizeof(_dockingmanager_padding));
+CDockingManager::CDockingManager() {
+    // Retail 0x46ef0; native lists have block size 10, maps have 17 buckets.
+    m_bEnableAdjustLayout = TRUE;
+    m_bLockUpdate = m_bSizeFrame = FALSE;
+    m_rectInPlace.SetRectEmpty();
+    m_pParentWnd = nullptr;
+    m_rectDockBarBounds.SetRectEmpty();
+    m_rectClientAreaBounds.SetRectEmpty();
+    m_rectOuterEdgeBounds.SetRectEmpty();
+    m_dwEnabledDockBars = m_dwEnabledSlideBars = 0;
+    m_pLastTargetBar = nullptr;
+    m_pLastMultiMiniFrame = nullptr;
+    m_clkLastTime = m_statusLast = 0;
+    m_bIsPrintPreviewMode = FALSE;
+    m_pActiveSlidingWnd = nullptr;
+    m_bAdjustingBarLayout = m_bRecalcLayout = FALSE;
+    m_bDisableSetDockState = m_bDisableRestoreDockState = FALSE;
+    openmfc::detail::InitFrameList(m_lstLoadedAutoHideBarIDs);
+    m_pSDManager = nullptr;
+    openmfc::detail::InitFrameMap<UINT, CPane*>(m_mapControlBarsInMenu);
+    m_bControlBarsMenuIsShown = m_bControlBarsContextMenu = FALSE;
+    m_bControlBarsContextMenuToolbarsOnly = m_bHiddenForOLE = FALSE;
+    m_uiCustomizeCmd = 0;
     EnsureDockingState(this).parentFrame = nullptr;
+    openmfc::detail::InstallRetailVft(this, g_retailVft_CDockingManager);
 }
-CDockingManager::CDockingManager(CFrameWnd* pParentFrameWnd)
-    : m_pParentWnd(pParentFrameWnd) {
-    memset(_dockingmanager_padding, 0, sizeof(_dockingmanager_padding));
-    EnsureDockingState(this).parentFrame = pParentFrameWnd;
+CDockingManager::CDockingManager(CFrameWnd* frame) : CDockingManager() {
+    m_pParentWnd = frame;
+    EnsureDockingState(this).parentFrame = frame;
 }
 CDockingManager::~CDockingManager() {
+    openmfc::detail::InstallRetailVft(this, g_retailVft_CDockingManager);
     if (const DockingManagerState* found = FindDockingState(this)) {
         DockingManagerState& state = const_cast<DockingManagerState&>(*found);
         state.pendingLayout.reset();
@@ -1139,10 +1177,21 @@ CDockingManager::~CDockingManager() {
             state.dockSites.pop_back();
             delete site;
         }
-        std::free(state.hiddenMDITabbedBars);
-        state.hiddenMDITabbedBars = nullptr;
-        state.hiddenMDITabbedBarCount = state.hiddenMDITabbedBarCapacity = 0;
+        state.hiddenMDITabbedBars.clear();
     }
+    // Retail 0x472a0 owns the smart manager and the collection allocations.
+    if (m_pSDManager) {
+        reinterpret_cast<void*(*)(void*, unsigned int)>((*reinterpret_cast<void***>(m_pSDManager))[1])(m_pSDManager, 1);
+        m_pSDManager = nullptr;
+    }
+    openmfc::detail::FrameMap<UINT, CPane*>(m_mapControlBarsInMenu).Clear();
+    // Loaded save-info nodes contain a CList<UINT, UINT&> at node +0x30
+    // (retail cleanup 0x4f044); destroy those before releasing outer blocks.
+    for (void* node = *reinterpret_cast<void**>(m_lstLoadedAutoHideBarIDs + 8); node; node = *static_cast<void**>(node)) {
+        void* siblings = static_cast<unsigned char*>(node) + 0x30;
+        reinterpret_cast<void*(*)(void*, unsigned int)>((*static_cast<void***>(siblings))[1])(siblings, 0);
+    }
+    reinterpret_cast<void*(*)(void*, unsigned int)>(openmfc::detail::g_frameListVft[1])(m_lstLoadedAutoHideBarIDs, 0);
     RemoveDockingState(this);
 }
 void CDockingManager::DockPane(CBasePane* pBar, UINT, LPCRECT) {
@@ -1176,7 +1225,7 @@ BOOL CDockingManager::EnableDocking(DWORD dwDockStyle) {
         if (!CreateDockSiteForManager(this, info, state.dockSites.size())) return FALSE;
         state.enabledAlignment |= side;
     }
-    RecalcLayout();
+    openmfc::detail::FrameDockingRecalc(this);
     return TRUE;
 }
 
@@ -1417,14 +1466,14 @@ bool openmfc::detail::mfccore::MoveFrameEdgeDivider(
         static_cast<long long>(resize.minDelta), static_cast<long long>(resize.maxDelta)));
     if (delta) {
         resize.edge->thickness = resize.current + delta;
-        resize.manager->RecalcLayout();
+        openmfc::detail::FrameDockingRecalc(resize.manager);
     }
     return true;
 }
 
 void openmfc::detail::mfccore::AdjustDockedFrameClient(const CDockingManager* manager) {
     const auto* state = FindDockingState(manager);
-    if (!state || state->lockUpdate || state->inPlaceBounds || !state->fitFrameClient ||
+    if (!state || state->lockUpdate || !::IsRectEmpty(&state->inPlaceBounds) || !state->fitFrameClient ||
         !state->parentFrame) return;
     auto* frame = state->parentFrame;
     const HWND host = frame->m_hWnd;
@@ -1434,7 +1483,7 @@ void openmfc::detail::mfccore::AdjustDockedFrameClient(const CDockingManager* ma
         if (::IsWindow(mdi)) content = mdi;
     }
     if (!content || ::GetParent(content) != host) return;
-    RECT bounds = state->clientAreaBounds;
+    RECT bounds; std::memcpy(&bounds, &state->clientAreaBounds, sizeof(bounds));
     if (auto* window = static_cast<CWnd*>(CWnd::FromHandlePermanent(content)))
         window->CalcWindowRect(&bounds, 0);
     const LONG style = ::GetWindowLongW(content, GWL_STYLE);
@@ -1447,8 +1496,8 @@ void openmfc::detail::mfccore::AdjustDockedFrameClient(const CDockingManager* ma
 void CDockingManager::RecalcLayout() {
     DockingManagerState& state = EnsureDockingState(this);
     if (state.lockUpdate) return;
-    if (state.inPlaceBounds) {
-        LayoutInPlacePanes(this, *state.inPlaceBounds, true);
+    if (!::IsRectEmpty(&state.inPlaceBounds)) {
+        LayoutInPlacePanes(this, state.inPlaceBounds, true);
         return;
     }
 
@@ -1553,7 +1602,7 @@ void CDockingManager::SetDockState() {
     DockingManagerState& state = EnsureDockingState(this);
     if (auto restored = std::exchange(state.pendingLayout, {})) {
         ApplyDockingLayout(*this, *restored);
-        RecalcLayout();
+        openmfc::detail::FrameDockingRecalc(this);
         return;
     }
     std::lock_guard<std::mutex> lock(g_paneCoreStateMutex_Mfccore);
@@ -1612,15 +1661,8 @@ extern "C" void MS_ABI impl__AddHiddenMDITabbedBar_CDockingManager__QEAAXPEAVCDo
                             static_cast<const CWnd*>(pPane)) : nullptr;
     DockingManagerState& state = EnsureDockingState(pThis);
     if (!hWnd) return;
-    const auto entry = reinterpret_cast<CBasePane*>(hWnd);
-    for (std::size_t index = 0; index < state.hiddenMDITabbedBarCount; ++index) {
-        if (state.hiddenMDITabbedBars[index] == entry) return;
-    }
-    InsertManagerStateEntry(state.hiddenMDITabbedBars,
-                            state.hiddenMDITabbedBarCount,
-                            state.hiddenMDITabbedBarCapacity,
-                            state.hiddenMDITabbedBarCount,
-                            entry);
+    auto& hidden = state.hiddenMDITabbedBars;
+    if (std::find(hidden.begin(), hidden.end(), hWnd) == hidden.end()) hidden.push_back(hWnd);
 }
 
 // Symbol: ?AlignByRect@CDockingManager@@IEAAXAEBVCRect@@AEAV2@KHH@Z
@@ -1816,8 +1858,8 @@ extern "C" void MS_ABI impl__HideForPrintPreview_CDockingManager__IEAAXAEBVCObLi
             object->IsKindOf(RUNTIME_CLASS(CMFCRibbonBar))) continue;
         auto* pane = static_cast<CBasePane*>(object);
         if (state.floatingPanes.count(pane) || !impl__IsVisible_CBasePane__UEBAHXZ(pane) ||
-            std::find(hidden.begin(), hidden.end(), window) != hidden.end()) continue;
-        hidden.push_back(window);
+            std::find(hidden.begin(), hidden.end(), object) != hidden.end()) continue;
+        hidden.push_back(object);
         SetPreviewPaneVisibility(pane, FALSE);
     }
     std::vector<HWND> frames;
@@ -1827,7 +1869,7 @@ extern "C" void MS_ABI impl__HideForPrintPreview_CDockingManager__IEAAXAEBVCObLi
     }
     for (HWND window : frames) {
         if (!::IsWindowVisible(window)) continue;
-        hidden.push_back(window);
+        hidden.push_back(static_cast<CWnd*>(CWnd::FromHandlePermanent(window)));
         ::ShowWindow(window, SW_HIDE);
     }
 }
@@ -1862,8 +1904,8 @@ extern "C" BOOL MS_ABI impl__IsPointNearDockSite_CDockingManager__QEBAHVCPoint__
     RECT client{};
     if (!::GetClientRect(frame->m_hWnd, &client)) return FALSE;
 
-    RECT outer = state->inPlaceBounds.value_or(client);
-    RECT inner = state->inPlaceBounds || !state->edgePanes.empty() ? state->clientAreaBounds : client;
+    RECT outer = (!::IsRectEmpty(&state->inPlaceBounds) ? state->inPlaceBounds : client);
+    RECT inner = !::IsRectEmpty(&state->inPlaceBounds) || !state->edgePanes.empty() ? state->clientAreaBounds : client;
     long long packedPoint;
     static_assert(sizeof(packedPoint) == sizeof(point));
     std::memcpy(&packedPoint, &point, sizeof(point));
@@ -1981,8 +2023,8 @@ void StoreDockingLayout(const DockingManagerState& state, CArchive& archive) {
         archive.Write(&record.bounds, sizeof(record.bounds));
         archive << record.first << record.last << record.active;
     }
-    archive << static_cast<int>(state.hiddenMDITabbedBarCount);
-    for (std::size_t i = 0; i < state.hiddenMDITabbedBarCount; ++i) {
+    archive << static_cast<int>(state.hiddenMDITabbedBars.size());
+    for (std::size_t i = 0; i < state.hiddenMDITabbedBars.size(); ++i) {
         const HWND window = reinterpret_cast<HWND>(state.hiddenMDITabbedBars[i]);
         archive << (::IsWindow(window) ? ::GetDlgCtrlID(window) : -1);
     }
@@ -2111,7 +2153,7 @@ void ApplyDockingLayout(CDockingManager& manager, DockingProfileArchive& restore
     auto& state = EnsureDockingState(&manager);
     auto* owner = state.parentFrame;
     if (!owner || !owner->m_hWnd) return;
-    ScopedValue lockLayout(state.lockUpdate, true);
+    ScopedValue lockLayout(state.lockUpdate, TRUE);
     ScopedValue restoring(impl__m_bRestoringDockState_CDockingManager__2HA, 0);
     for (const auto& record : AutoHideRecords(state)) {
         if (auto* pane = LayoutPane(manager, record.id); pane && pane->IsAutoHideMode())
@@ -2231,13 +2273,13 @@ void ApplyDockingLayout(CDockingManager& manager, DockingProfileArchive& restore
         if (!DockedPaneDivider(pane))
             ::ShowWindow(pane->m_hWnd, saved->second ? SW_SHOWNOACTIVATE : SW_HIDE);
     }
-    for (std::size_t i = 0; i < state.hiddenMDITabbedBarCount; ++i) {
+    for (std::size_t i = 0; i < state.hiddenMDITabbedBars.size(); ++i) {
         const HWND window = reinterpret_cast<HWND>(state.hiddenMDITabbedBars[i]);
         auto* pane = static_cast<CWnd*>(CWnd::FromHandlePermanent(window));
         if (pane && pane->IsKindOf(RUNTIME_CLASS(CDockablePane)))
             static_cast<CDockablePane*>(pane)->m_bIsMDITabbed = FALSE;
     }
-    state.hiddenMDITabbedBarCount = 0;
+    state.hiddenMDITabbedBars.clear();
     for (UINT id : restored.hiddenMdi) {
         if (auto* pane = LayoutPane(manager, id)) {
             if (pane->m_bIsMDITabbed) continue;
@@ -2330,8 +2372,8 @@ extern "C" void MS_ABI impl__SetPrintPreviewMode_CDockingManager__QEAAXHPEAUCPri
         impl__HideForPrintPreview_CDockingManager__IEAAXAEBVCObList___Z(manager, &panes);
         return;
     }
-    for (HWND window : previous) {
-        auto* object = static_cast<CWnd*>(CWnd::FromHandlePermanent(window));
+    for (CWnd* object : previous) {
+        const HWND window = object ? object->m_hWnd : nullptr;
         if (!object) continue;
         if (object->IsKindOf(RUNTIME_CLASS(CBasePane)))
             SetPreviewPaneVisibility(static_cast<CBasePane*>(object), TRUE);
@@ -2399,7 +2441,7 @@ extern "C" int MS_ABI impl__ShowPanes_CDockingManager__UEAAHH_Z(CDockingManager*
     } else {
         for (auto* pane : state.panes) {
             if (!IsPaneVisibleForDocking(state, pane) ||
-                (!state.inPlaceBounds && !(pane->m_dwControlBarStyle & CBRS_HIDE_INPLACE))) continue;
+                (::IsRectEmpty(&state.inPlaceBounds) && !(pane->m_dwControlBarStyle & CBRS_HIDE_INPLACE))) continue;
             const HWND window = pane->m_hWnd;
             if (window && (::GetWindowLongW(window, GWL_STYLE) & WS_VISIBLE) &&
                 !ContainsPtr(state.panesHiddenForInPlace, window)) state.panesHiddenForInPlace.push_back(window);
@@ -2407,6 +2449,6 @@ extern "C" int MS_ABI impl__ShowPanes_CDockingManager__UEAAHH_Z(CDockingManager*
         const auto hidden = state.panesHiddenForInPlace;
         for (HWND window : hidden) ::ShowWindow(window, SW_HIDE);
     }
-    manager->RecalcLayout();
+    openmfc::detail::FrameDockingRecalc(manager);
     return FALSE;
 }

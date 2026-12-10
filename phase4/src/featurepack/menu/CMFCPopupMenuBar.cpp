@@ -1,3 +1,6 @@
+#include "detail/FrameVirtualCall.h"
+#include "detail/FrameNativeCollections.h"
+#include "detail/FrameFamilyVtables.h"
 // CMFCPopupMenuBar — OpenMFC implementation.
 // Sources: mfccore.cpp
 
@@ -22,8 +25,9 @@ extern "C" int MS_ABI impl__GetGutterWidth_CMFCPopupMenuBar__QEAAHXZ(CMFCPopupMe
     return pThis ? pThis->GetGutterWidth() : 0;
 }
 // Symbol: ?CalcSize@CMFCPopupMenuBar@@MEAA?AVCSize@@H@Z
-extern "C" void MS_ABI impl__CalcSize_CMFCPopupMenuBar__MEAA_AVCSize__H_Z(CSize* pRet, CMFCPopupMenuBar* pThis, int bVertDock) {
+extern "C" CSize* MS_ABI impl__CalcSize_CMFCPopupMenuBar__MEAA_AVCSize__H_Z(CMFCPopupMenuBar* pThis, CSize* pRet, int bVertDock) {
     new (pRet) CSize(pThis ? pThis->CMFCPopupMenuBar::CalcSize(bVertDock) : CSize());
+    return pRet;
 }
 // Symbol: ?AdjustLayout@CMFCPopupMenuBar@@MEAAXXZ
 extern "C" void MS_ABI impl__AdjustLayout_CMFCPopupMenuBar__MEAAXXZ(CMFCPopupMenuBar* pThis) {
@@ -38,10 +42,31 @@ extern "C" void MS_ABI impl__CloseDelayedSubMenu_CMFCPopupMenuBar__UEAAXXZ(CMFCP
     if (pThis) pThis->CMFCPopupMenuBar::CloseDelayedSubMenu();
 }
 CMFCPopupMenuBar::CMFCPopupMenuBar() {
-    memset(_mfcpopupmenubar_padding, 0, sizeof(_mfcpopupmenubar_padding));
+    // Retail 0xbbf80.
+    m_bDisableSideBarInXPMode = FALSE;
+    m_pRelatedToolbar = nullptr;
+    m_uiDefaultMenuCmdId = 0;
+    m_iOffset = m_xSeparatorOffsetLeft = m_xSeparatorOffsetRight = 0;
+    m_iMaxWidth = m_iMinWidth = -1;
+    m_bFirstClick = m_bFirstMove = m_bAreAllCommandsShown = TRUE;
+    m_bInCommand = m_bTrackMode = FALSE;
+    m_bIsClickOutsideItem = TRUE;
+    m_bPaletteMode = FALSE;
+    m_bPaletteRows = TRUE;
+    m_bDropDownListMode = FALSE;
+    m_nDropDownPageSize = 0;
+    m_bInScrollMode = m_bResizeTracking = FALSE;
+    m_ptCursor = CPoint(-1, -1);
+    m_pDelayedPopupMenuButton = m_pDelayedClosePopupMenuButton = nullptr;
+    openmfc::detail::InitFrameMap(m_HiddenItemsAccel);
+    m_bMenuMode = TRUE;
+    m_bEnableIDChecking = FALSE;
+    openmfc::detail::InstallRetailVft(this, g_retailVft_CMFCPopupMenuBar);
 }
 CMFCPopupMenuBar::~CMFCPopupMenuBar() {
+    openmfc::detail::InstallRetailVft(this, g_retailVft_CMFCPopupMenuBar);
     ClearPopupMenuBarState(this);
+    openmfc::detail::FrameMap<UINT, UINT>(m_HiddenItemsAccel).Clear();
 }
 BOOL CMFCPopupMenuBar::ImportFromMenu(HMENU hMenu, BOOL) {
     PopupMenuBarState& state = g_popupMenuBarStates[this];
@@ -54,11 +79,9 @@ HMENU CMFCPopupMenuBar::ExportToMenu() const {
     return it == g_popupMenuBarStates.end() ? ::CreatePopupMenu() : ExportPopupMenuItems(it->second.items).release();
 }
 BOOL CMFCPopupMenuBar::BuildOrigItems(UINT) { return TRUE; }
-CMFCToolBarMenuButton* CMFCPopupMenuBar::GetMenuItem(int nIndex) const {
-    auto it = g_popupMenuBarStates.find(this);
-    if (it == g_popupMenuBarStates.end()) return nullptr;
-    if (nIndex < 0 || nIndex >= static_cast<int>(it->second.items.size())) return nullptr;
-    return it->second.items[nIndex];
+CMFCToolBarMenuButton* CMFCPopupMenuBar::GetMenuItem(int index) const {
+    auto position = m_Buttons.FindIndex(index);
+    return position == CObList::POSITION(nullptr) ? nullptr : static_cast<CMFCToolBarMenuButton*>(m_Buttons.GetAt(position));
 }
 int CMFCPopupMenuBar::GetGutterWidth() const { return 22; }
 CSize CMFCPopupMenuBar::CalcSize(BOOL) {
@@ -76,7 +99,7 @@ void CMFCPopupMenuBar::AdjustLayout() {
     g_paneCoreState_Mfccore[this].recentRect = CRect(0, 0, 160, std::max(22, static_cast<int>(state.items.size()) * 22));
 }
 void CMFCPopupMenuBar::AdjustLocations() {
-    AdjustLayout();
+    openmfc::detail::FrameVirtualCall<0x428>(this, &CMFCPopupMenuBar::AdjustLayout);
 }
 void CMFCPopupMenuBar::CloseDelayedSubMenu() {
     PopupMenuBarState& state = g_popupMenuBarStates[this];

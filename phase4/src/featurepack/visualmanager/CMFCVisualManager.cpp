@@ -1,3 +1,4 @@
+#include "detail/FramePosition.h"
 // CMFCVisualManager — OpenMFC implementation.
 // Sources: global_mfc-feature-56_impl.cpp, mfccore.cpp
 
@@ -75,7 +76,7 @@ extern "C" CRuntimeClass* MS_ABI impl__GetThisClass_CMFCShowAllButton__SAPEAUCRu
 extern "C" CRuntimeClass* MS_ABI impl__GetThisClass_CMFCOutlookBarPaneButton__SAPEAUCRuntimeClass__XZ(); // outlookbar/RuntimeClasses.cpp
 extern "C" void* MS_ABI impl__GetPane_CPaneFrameWnd__UEBAPEAVCWnd__XZ(void* pThis);              // docking/CPaneFrameWnd.cpp
 extern "C" const CObList* MS_ABI impl__GetAllToolbars_CMFCToolBar__SAAEBVCObList__XZ();       // toolbar/CMFCToolBar.cpp
-extern "C" CObList::POSITION MS_ABI impl__FindIndex_CObList__QEBAPEAU__POSITION____J_Z(
+extern "C" void* MS_ABI impl__FindIndex_CObList__QEBAPEAU__POSITION____J_Z(
     const CObList* pThis, long long nIndex);                                                    // core/collections/CObList.cpp
 // (impl__FromHandlePermanent_CWnd__SAPEAV1_PEAUHWND_____Z comes from detail/CMFCCaptionBarSupport.h)
 extern "C" void MS_ABI impl__OnChangeVisualManager_CMFCToolBar__UEAAXXZ(CMFCToolBar* pThis);    // toolbar/CMFCToolBar.cpp
@@ -132,7 +133,7 @@ void VmForEachLiveToolBar(CRuntimeClass* pClass, void (*fn)(CMFCToolBar*))
     const CObList* pList = impl__GetAllToolbars_CMFCToolBar__SAAEBVCObList__XZ();
     if (pList == nullptr) return;
     size_t n = 0;
-    for (VmObNode* p = VmNodeFromPos(impl__FindIndex_CObList__QEBAPEAU__POSITION____J_Z(pList, 0));
+    for (VmObNode* p = VmNodeFromPos(openmfc::detail::FramePosition(impl__FindIndex_CObList__QEBAPEAU__POSITION____J_Z(pList, 0)));
          p != nullptr; p = p->pNext) {
         ++n;
     }
@@ -140,7 +141,7 @@ void VmForEachLiveToolBar(CRuntimeClass* pClass, void (*fn)(CMFCToolBar*))
     CMFCToolBar** bars = static_cast<CMFCToolBar**>(std::malloc(n * sizeof(CMFCToolBar*)));
     if (bars == nullptr) return;
     size_t count = 0;
-    for (VmObNode* p = VmNodeFromPos(impl__FindIndex_CObList__QEBAPEAU__POSITION____J_Z(pList, 0));
+    for (VmObNode* p = VmNodeFromPos(openmfc::detail::FramePosition(impl__FindIndex_CObList__QEBAPEAU__POSITION____J_Z(pList, 0)));
          p != nullptr && count < n; p = p->pNext) {
         CObject* pObj = p->data;
         if (pObj == nullptr) continue;
@@ -752,6 +753,9 @@ extern "C" unsigned long MS_ABI impl__OnDrawPropertySheetListItem_CMFCVisualMana
 }
 CMFCVisualManager::CMFCVisualManager() {
     memset(_visualmanager_padding, 0, sizeof(_visualmanager_padding));
+    // Retail constructor 0x184030: popup Initialize consumes these metrics.
+    *reinterpret_cast<int*>(reinterpret_cast<unsigned char*>(this) + 0xcc) = 6;
+    *reinterpret_cast<int*>(reinterpret_cast<unsigned char*>(this) + 0xf4) = 2;
     if (g_pVisualManager == nullptr) {
         g_pVisualManager = this;
         SyncVisualManagerExports();

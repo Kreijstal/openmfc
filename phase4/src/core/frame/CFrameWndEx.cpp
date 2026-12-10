@@ -1,3 +1,5 @@
+#include "detail/FrameVirtualCall.h"
+#include "detail/FrameFamilyVtables.h"
 // CFrameWndEx — OpenMFC implementation.
 // Sources: cbarcore.cpp, global_core-frames-1_impl.cpp, mfccore.cpp
 
@@ -35,6 +37,7 @@
 #include <windows.h>
 #include <cstddef>
 #include <cstdint>
+#include <cstring>
 
 #ifdef __GNUC__
   #define MS_ABI __attribute__((ms_abi))
@@ -42,6 +45,9 @@
   #define MS_ABI
 #endif
 
+extern "C" void MS_ABI impl__OnLButtonDown_CFrameImpl__IEAAXVCPoint___Z(void*, long long);
+extern "C" void MS_ABI impl__OnLButtonUp_CFrameImpl__IEAAXVCPoint___Z(void*, long long);
+extern "C" void MS_ABI impl__OnMouseMove_CFrameImpl__IEAAXVCPoint___Z(void*, long long);
 // ---- sibling impl_ exports (defined in other phase4/src/*.cpp) ----
 // CDockingManager (mfccore.cpp / thunks.cpp)
 extern "C" void MS_ABI impl__DockPane_CDockingManager__QEAAXPEAVCBasePane__IPEBUtagRECT___Z(
@@ -122,9 +128,7 @@ extern "C" void MS_ABI impl__ShowPane_CBasePane__UEAAXHHH_Z(
 extern "C" int MS_ABI impl__ShowPanes_CDockingManager__UEAAHH_Z(
     CDockingManager* pThis, int bShow);
 
-// CFrameImpl exports (core/frame/CFrameImpl.cpp). The definitions were checked
-// before use; CFrameImpl's fields are side-table-backed, so this stable token
-// need not point at a native CFrameImpl byte layout.
+// CFrameImpl exports operate on the native embedded member.
 extern "C" void* MS_ABI impl___0CFrameImpl__QEAA_PEAVCFrameWnd___Z(
     void* pThis, CFrameWnd* pFrame);
 extern "C" void MS_ABI impl___1CFrameImpl__UEAA_XZ(void* pThis);
@@ -185,14 +189,9 @@ extern "C" int MS_ABI impl__OnSetMenu_CFrameWndEx__IEAAHPEAUHMENU_____Z(
 // `CPoint` (where the value is forwarded to a callee that wants a CPoint) and
 // the older ones spell it `unsigned long long`; both are the same ABI.
 
-// Retail constructs CFrameImpl at CFrameWndEx+0x1f0 (CFrameWndEx ctor entry
-// RVA 0x66f10, mfc140u) and destroys it from the dtor entry RVA 0x66fd0
-// (mfc140u). OpenMFC's CFrameImpl implementation keys its fields by an opaque
-// token instead of reading this storage. The declared CFrameWndEx padding
-// contains +0x1f0; keep the base and token bounds pinned without changing the
-// public class layout.
+// Retail 0x66f10 embeds CFrameImpl at +0x1f0.
 static_assert(sizeof(CFrameWnd) == 0x1d8, "CFrameWndEx base size");
-static_assert(sizeof(CFrameWndEx) == 0x268, "CFrameWndEx current declared layout");
+static_assert(sizeof(CFrameWndEx) == 0x6f0, "CFrameWndEx retail size");
 
 namespace {
 void* CFrameWndExImplToken(CFrameWndEx* pThis) {
@@ -653,15 +652,13 @@ extern "C" __int64 MS_ABI impl__OnIdleUpdateCmdUI_CFrameWndEx__QEAA_J_K_J_Z(
 // Transcribed:
 //     m_Impl.OnLButtonDown(point);   // 0x180066490, on this+0x1f0
 //     CWnd::Default();               // tail jmp 0x18028ac80
-// The Default() half is unconditional in retail and is reproduced; the
-// CFrameImpl half is dropped.
+// Both the embedded implementation and the unconditional Default() run.
 // Symbol: ?OnLButtonDown@CFrameWndEx@@QEAAXIVCPoint@@@Z
 extern "C" void MS_ABI impl__OnLButtonDown_CFrameWndEx__QEAAXIVCPoint___Z(
     CFrameWndEx* pThis, unsigned int nFlags, unsigned long long pt) {
     (void)nFlags;
-    (void)pt;
     if (!pThis) return;
-    // TODO(clean-room): retail first runs CFrameImpl::OnLButtonDown (0x66490).
+    impl__OnLButtonDown_CFrameImpl__IEAAXVCPoint___Z(&pThis->m_Impl, static_cast<long long>(pt));
     (void)impl__Default_CWnd__IEAA_JXZ(pThis);
 }
 // CFrameWndEx::GetInPlaceActiveItem() -- retail body at RVA 0x67a50 (mfc140u):
@@ -787,14 +784,14 @@ extern "C" void MS_ABI impl__OnUpdatePaneMenu_CFrameWndEx__QEAAXPEAVCCmdUI___Z(
         impl__GetStyle_CWnd__QEBAKXZ(reinterpret_cast<const CWnd*>(pPane));
     impl__SetCheck_CCmdUI__UEAAXH_Z(ui, (dwStyle & WS_VISIBLE) ? 1 : 0);
 }
-CFrameWndEx::CFrameWndEx()
-    : m_pVisualManager(nullptr), m_pDockingManager(nullptr) {
-    memset(_framewndex_padding, 0, sizeof(_framewndex_padding));
-    impl___0CFrameImpl__QEAA_PEAVCFrameWnd___Z(CFrameWndExImplToken(this), this);
+// Retail constructor RVA 0x66f10; m_bIsTlbCustMode and m_hmenuWindow are not written.
+CFrameWndEx::CFrameWndEx() : m_Impl(this) {
+    m_bContextHelp = m_bWasMaximized = m_bIsMinimized = FALSE;
+    m_pPrintPreviewFrame = nullptr;
+    openmfc::detail::InstallRetailVft(this, g_retailVft_CFrameWndEx);
 }
 CFrameWndEx::~CFrameWndEx() {
-    if (m_pDockingManager) delete m_pDockingManager;
-    impl___1CFrameImpl__UEAA_XZ(CFrameWndExImplToken(this));
+    openmfc::detail::InstallRetailVft(this, g_retailVft_CFrameWndEx);
 }
 BOOL CFrameWndEx::Create(const wchar_t* lpszClassName, const wchar_t* lpszWindowName, DWORD dwStyle,
                           const RECT& rect, CWnd* pParentWnd, const wchar_t* lpszMenuName,
@@ -805,13 +802,9 @@ BOOL CFrameWndEx::Create(const wchar_t* lpszClassName, const wchar_t* lpszWindow
 BOOL CFrameWndEx::LoadFrame(UINT nIDResource, DWORD dwDefaultStyle, CWnd* pParentWnd, CCreateContext* pContext) {
     return CFrameWnd::LoadFrame(nIDResource, dwDefaultStyle, pParentWnd, pContext);
 }
-CMFCVisualManager* CFrameWndEx::GetVisualManager() const { return m_pVisualManager; }
+CMFCVisualManager* CFrameWndEx::GetVisualManager() const { return CMFCVisualManager::GetInstance(); }
 CDockingManager* CFrameWndEx::GetDockingManager() {
-    if (!m_pDockingManager) m_pDockingManager = new CDockingManager(this);
-    if (m_pDockingManager) {
-        openmfc_CFrameImpl_SetDockManager(CFrameWndExImplToken(this), m_pDockingManager);
-    }
-    return m_pDockingManager;
+    return &m_dockManager;
 }
 BOOL CFrameWndEx::EnableDocking(DWORD dwDockStyle) {
     CDockingManager* pDockManager = GetDockingManager();
@@ -820,14 +813,15 @@ BOOL CFrameWndEx::EnableDocking(DWORD dwDockStyle) {
 // CFrameWndEx::OnLButtonUp(UINT, CPoint) -- retail (RVA 0x68af0):
 //     m_Impl.OnLButtonUp(point);   // 0x1800664e0, on this+0x1f0
 //     CWnd::Default();             // tail jmp 0x18028ac80
-// The unconditional Default() is reproduced; the CFrameImpl half is dropped.
+// Both the embedded implementation and the unconditional Default() run.
 // Symbol: ?OnLButtonUp@CFrameWndEx@@QEAAXIVCPoint@@@Z
 extern "C" void MS_ABI impl__OnLButtonUp_CFrameWndEx__QEAAXIVCPoint___Z(
     CFrameWndEx* pThis, unsigned int nFlags, CPoint point) {
     (void)nFlags;
-    (void)point;
     if (!pThis) return;
-    // TODO(clean-room): retail first runs CFrameImpl::OnLButtonUp (0x664e0).
+    long long packed;
+    std::memcpy(&packed, &point, sizeof(packed));
+    impl__OnLButtonUp_CFrameImpl__IEAAXVCPoint___Z(&pThis->m_Impl, packed);
     (void)impl__Default_CWnd__IEAA_JXZ(pThis);
 }
 
@@ -854,9 +848,10 @@ extern "C" __int64 MS_ABI impl__OnMenuChar_CFrameWndEx__QEAA_JIIPEAVCMenu___Z(
 extern "C" void MS_ABI impl__OnMouseMove_CFrameWndEx__QEAAXIVCPoint___Z(
     CFrameWndEx* pThis, unsigned int nFlags, CPoint point) {
     (void)nFlags;
-    (void)point;
     if (!pThis) return;
-    // TODO(clean-room): retail first runs CFrameImpl::OnMouseMove (0x665e0).
+    long long packed;
+    std::memcpy(&packed, &point, sizeof(packed));
+    impl__OnMouseMove_CFrameImpl__IEAAXVCPoint___Z(&pThis->m_Impl, packed);
     (void)impl__Default_CWnd__IEAA_JXZ(pThis);
 }
 
@@ -1384,7 +1379,7 @@ extern "C" int MS_ABI impl__PreTranslateMessage_CFrameWndEx__UEAAHPEAUtagMSG___Z
 extern "C" void MS_ABI impl__RecalcLayout_CFrameWndEx__UEAAXH_Z(CFrameWndEx* pThis, int bNotify) {
     if (!pThis) return;
     CDockingManager* pDock = pThis->GetDockingManager();
-    if (pDock) pDock->RecalcLayout();
+    if (pDock) openmfc::detail::FrameDockingRecalc(pDock);
     impl__RecalcLayout_CFrameWnd__UEAAXH_Z(pThis, bNotify);
     impl__AdjustClientArea_CFrameWndEx__MEAAXXZ(pThis);
 }

@@ -144,15 +144,9 @@ extern std::unordered_map<std::wstring, std::unique_ptr<TypeLibCacheHandle>> g_g
 } } }
 
 namespace openmfc { namespace detail { namespace cbarcore {
-struct UserToolState {
-    std::wstring command;
-    HICON icon = nullptr;
-};
 } } }
 namespace openmfc { namespace detail { namespace cbarcore {
-struct UserToolsManagerState {
-    std::vector<void*> tools;
-};
+
 } } }
 
 namespace openmfc { namespace detail { namespace cbarcore {
@@ -226,10 +220,9 @@ namespace openmfc { namespace detail { namespace cbarcore {
 extern std::mutex g_userToolMutex;
 } } }
 namespace openmfc { namespace detail { namespace cbarcore {
-extern std::unordered_map<void*, UserToolState> g_userTools;
 } } }
 namespace openmfc { namespace detail { namespace cbarcore {
-extern std::unordered_map<void*, UserToolsManagerState> g_userToolManagers;
+
 } } }
 namespace openmfc { namespace detail { namespace cbarcore {
 extern std::mutex g_taskDialogMutex;
@@ -761,21 +754,7 @@ namespace openmfc { namespace detail { namespace cbarcore {
 
 
 namespace openmfc { namespace detail { namespace cbarcore {
-class CFrameImpl;
-} } }
-namespace openmfc { namespace detail { namespace cbarcore {
-struct FrameImplState {
-    CFrameWnd* ownerFrame = nullptr;
-    void* menuBar = nullptr;
-    CRuntimeClass* visualManagerClass = nullptr;
-};
-} } }
-
-namespace openmfc { namespace detail { namespace cbarcore {
 extern std::mutex g_featurePackStateMutex;
-} } }
-namespace openmfc { namespace detail { namespace cbarcore {
-extern std::unordered_map<CFrameImpl*, FrameImplState> g_frameImplStates;
 } } }
 namespace openmfc { namespace detail { namespace cbarcore {
 extern std::unordered_map<CMDIChildWndEx*, std::wstring> g_taskbarTabText;

@@ -1,3 +1,4 @@
+#include "detail/FramePosition.h"
 // CMFCToolBarFontSizeComboBox — OpenMFC implementation.
 // Sources: manual_small_stub_implementations.cpp
 //
@@ -70,7 +71,7 @@ extern "C" int MS_ABI impl__IsKindOf_CObject__QEBAHPEBUCRuntimeClass___Z(const C
 //   core/collections/CObList.cpp : ctor / dtor / FindIndex
 extern "C" void* MS_ABI impl___0CObList__QEAA__J_Z(void* pThis, long long nBlockSize);
 extern "C" void MS_ABI impl___1CObList__UEAA_XZ(void* pThis);
-extern "C" CObList::POSITION MS_ABI impl__FindIndex_CObList__QEBAPEAU__POSITION____J_Z(const CObList* pThis, long long nIndex);
+extern "C" void* MS_ABI impl__FindIndex_CObList__QEBAPEAU__POSITION____J_Z(const CObList* pThis, long long nIndex);
 //   featurepack/controls/CMFCFontComboBox.cpp
 //   detail/CtrlcoreSupport.cpp : CComboBox::Create
 //   core/window/CWnd.cpp : CWnd::SetWindowTextW
@@ -135,7 +136,7 @@ public:
     ~CommandButtonList() { impl___1CObList__UEAA_XZ(List()); }
     int Count() const { return m_count; }
     ObNode* First() const {
-        CObList::POSITION pos = impl__FindIndex_CObList__QEBAPEAU__POSITION____J_Z(List(), 0);
+        CObList::POSITION pos = openmfc::detail::FramePosition(impl__FindIndex_CObList__QEBAPEAU__POSITION____J_Z(List(), 0));
         ObNode* p = nullptr;
         std::memcpy(&p, &pos, sizeof(p));
         return p;

@@ -77,23 +77,9 @@ struct PaneCoreState {
     BOOL canFloat = TRUE;
     BOOL canAutoHide = FALSE;
     BOOL hasGripper = FALSE;
-    BOOL autoHideMode = FALSE;
     BOOL tabbed = FALSE;
-    void* autoHideBar = nullptr;                  // retail CMFCAutoHideBar* m_pAutoHideBar +0x480
-    CMFCAutoHideButton* autoHideButton = nullptr; // m_pAutoHideButton +0x478
     std::optional<PaneAutoHideRestore> autoHideRestore;
 
-    CaptionButtonState* captionButtons = nullptr;  // semantic CObArray payload; retail m_arrButtons starts +0x488, m_pData +0x490
-    INT_PTR captionButtonCount = 0;                // CArray m_nSize +0x498
-    INT_PTR captionButtonCapacity = 0;              // CArray m_nMaxSize +0x4a0
-    INT_PTR captionButtonGrowBy = 0;                // CArray m_nGrowBy +0x4a8
-    CRuntimeClass* tabbedControlBarRTC = nullptr;   // CDockablePane m_pTabbedControlBarRTC +0x4b0
-    CToolTipCtrl* toolTip = nullptr;                // CDockablePane m_pToolTip +0x4b8
-    HWND defaultSliderHwnd = nullptr;               // CDockablePane m_hDefaultSlider +0x4c0
-    HWND restoredDefaultSliderHwnd = nullptr;       // CDockablePane m_hRestoredDefaultSlider +0x4c8
-    UINT hotCaptionButtonID = 0xffffffffu;          // CDockablePane m_nHot +0x4d0
-    UINT hitCaptionButtonID = 0xffffffffu;          // CDockablePane m_nHit +0x4d4
-    BOOL captionButtonsCaptured = FALSE;            // CDockablePane m_bCaptionButtonsCaptured +0x4d8
     DockingTooltipState* toolTips = nullptr;         // semantic tooltip registrations, side storage
     std::size_t toolTipCount = 0;
     std::size_t toolTipCapacity = 0;

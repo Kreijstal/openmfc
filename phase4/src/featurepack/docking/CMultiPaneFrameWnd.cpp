@@ -1,3 +1,4 @@
+#include "detail/FramePosition.h"
 // CMultiPaneFrameWnd — OpenMFC implementation.
 // Sources: cbarcore.cpp
 //
@@ -184,7 +185,7 @@ extern "C" std::int32_t impl__m_bHandleMinSize_CPane__2HA;
 // under LIST REPRESENTATION above.
 extern "C" void* MS_ABI impl___0CObList__QEAA__J_Z(CObList* pThis, long long nBlockSize);
 extern "C" void  MS_ABI impl___1CObList__UEAA_XZ(CObList* pThis);
-extern "C" CObList::POSITION MS_ABI impl__FindIndex_CObList__QEBAPEAU__POSITION____J_Z(const CObList* pThis, long long nIndex);
+extern "C" void* MS_ABI impl__FindIndex_CObList__QEBAPEAU__POSITION____J_Z(const CObList* pThis, long long nIndex);
 extern "C" void  MS_ABI impl__AddPanesToList_CPaneContainerManager__QEAAXPEAVCObList__0_Z(void* pThis, void* plstControlBars, void* plstSliders);
 extern "C" int   MS_ABI impl__IsEmpty_CPaneContainerManager__QEBAHXZ(const void* pThis);
 // ??2@YAPEAX_K@Z (detail/MemcoreSupport.cpp) -- the operator new retail's
@@ -315,7 +316,7 @@ public:
     }
     ~VisiblePaneList() { impl___1CObList__UEAA_XZ(List()); }
     ObNode* First() const {
-        return NodeFromPos(impl__FindIndex_CObList__QEBAPEAU__POSITION____J_Z(List(), 0));
+        return NodeFromPos(openmfc::detail::FramePosition(impl__FindIndex_CObList__QEBAPEAU__POSITION____J_Z(List(), 0)));
     }
     VisiblePaneList(const VisiblePaneList&) = delete;
     VisiblePaneList& operator=(const VisiblePaneList&) = delete;

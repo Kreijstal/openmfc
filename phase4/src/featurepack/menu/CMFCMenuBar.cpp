@@ -1,3 +1,5 @@
+#include "detail/FramePosition.h"
+#include "detail/FrameFamilyVtables.h"
 // CMFCMenuBar — OpenMFC implementation.
 // Sources: mfccore.cpp
 
@@ -215,7 +217,7 @@ extern "C" unsigned long MS_ABI impl__GetExStyle_CWnd__QEBAKXZ(const CWnd* pThis
 extern "C" CMenu* MS_ABI impl__FromHandle_CMenu__SAPEAV1_PEAUHMENU_____Z(HMENU hMenu);
 extern "C" int MS_ABI impl__GetMenuStringW_CMenu__QEBAHIAEAV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL__I_Z(
     const CMenu* pThis, unsigned int nIDItem, CString& rString, unsigned int nFlags);
-extern "C" CObList::POSITION MS_ABI impl__FindIndex_CObList__QEBAPEAU__POSITION____J_Z(const CObList* pThis, long long nIndex);
+extern "C" void* MS_ABI impl__FindIndex_CObList__QEBAPEAU__POSITION____J_Z(const CObList* pThis, long long nIndex);
 extern "C" const CObList* MS_ABI impl__GetAllToolbars_CMFCToolBar__SAAEBVCObList__XZ();
 extern "C" int MS_ABI impl__LoadStringW___CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL__QEAAHPEAUHINSTANCE____I_Z(
     CString* pThis, HINSTANCE hInst, unsigned int nID);
@@ -325,14 +327,16 @@ extern "C" CMFCToolBarButton* MS_ABI impl__GetMenuItem_CMFCMenuBar__QEBAPEAVCMFC
     return pThis ? pThis->GetMenuItem(nIndex) : nullptr;
 }
 // Symbol: ?CalcFixedLayout@CMFCMenuBar@@UEAA?AVCSize@@HH@Z
-extern "C" void MS_ABI impl__CalcFixedLayout_CMFCMenuBar__UEAA_AVCSize__HH_Z(CSize* pRet, CMFCMenuBar* pThis, int bStretch, int bHorz) {
+extern "C" CSize* MS_ABI impl__CalcFixedLayout_CMFCMenuBar__UEAA_AVCSize__HH_Z(CMFCMenuBar* pThis, CSize* pRet, int bStretch, int bHorz) {
     (void)bStretch;
     (void)bHorz;
     new (pRet) CSize(CalcMenuBarFixedLayout(pThis));
+    return pRet;
 }
 // Symbol: ?CalcLayout@CMFCMenuBar@@UEAA?AVCSize@@KH@Z
-extern "C" void MS_ABI impl__CalcLayout_CMFCMenuBar__UEAA_AVCSize__KH_Z(CSize* pRet, CMFCMenuBar* pThis, unsigned long dwMode, int nLength) {
+extern "C" CSize* MS_ABI impl__CalcLayout_CMFCMenuBar__UEAA_AVCSize__KH_Z(CMFCMenuBar* pThis, CSize* pRet, unsigned long dwMode, int nLength) {
     new (pRet) CSize(pThis ? pThis->CMFCMenuBar::CalcLayout(dwMode, nLength) : CSize());
+    return pRet;
 }
 // Symbol: ?AdjustLocations@CMFCMenuBar@@UEAAXXZ
 extern "C" void MS_ABI impl__AdjustLocations_CMFCMenuBar__UEAAXXZ(CMFCMenuBar* pThis) {
@@ -351,13 +355,22 @@ extern "C" CFont* MS_ABI impl__GetMenuFont_CMFCMenuBar__SAAEBVCFont__H_Z(int bHo
 // m_pMenuButtonRTC (+0x13b0 / +0x13b8) lie outside this object and are not
 // touched.
 CMFCMenuBar::CMFCMenuBar() {
-    memset(_mfcmenubar_padding, 0, sizeof(_mfcmenubar_padding));
-    At<int>(this, kOffAutoDocMenus) = TRUE;
+    // Retail 0x8ad80 leaves m_pParentWnd untouched until Create/CreateEx.
+    m_bAutoDocMenus = TRUE;
+    m_bClearHashOnClose = FALSE;
+    m_hMenu = m_hDefaultMenu = m_hSysMenu = nullptr;
+    m_hSysIcon = nullptr;
+    m_uiDefMenuResId = m_nHelpComboID = 0;
+    m_nSystemButtonsNum = m_nSystemButtonsNumSaved = m_nHelpComboWidth = 0;
+    m_bMaximizeMode = m_bHaveButtons = m_bForceDownArrows = FALSE;
+    m_szSystemButton = CSize(0, 0);
+    m_pMenuPage = nullptr;
+    m_pMenuButtonRTC = CMFCToolBarMenuButton::GetThisClass();
     m_bExclusiveRow = TRUE;
-    new (&At<CString>(this, kOffStrHelpComboPrompt)) CString();
+    openmfc::detail::InstallRetailVft(this, g_retailVft_CMFCMenuBar);
 }
 CMFCMenuBar::~CMFCMenuBar() {
-    At<CString>(this, kOffStrHelpComboPrompt).~CString();
+    openmfc::detail::InstallRetailVft(this, g_retailVft_CMFCMenuBar);
     ClearMenuBarState(this);
 }
 // Retail Create (RVA 0x8d1c0, mfc140u) is `m_pParentWnd = pParentWnd;` (+0x1358)
@@ -1568,12 +1581,12 @@ extern "C" int MS_ABI impl__SetMenuFont_CMFCMenuBar__SAHPEAUtagLOGFONTW__H_Z(LOG
     const CObList* pList = impl__GetAllToolbars_CMFCToolBar__SAAEBVCObList__XZ();
     if (pList == nullptr) return TRUE;
     std::size_t n = 0;
-    for (const MenuBarObNode* p = ObNodeFromPos(impl__FindIndex_CObList__QEBAPEAU__POSITION____J_Z(pList, 0)); p != nullptr; p = p->pNext) ++n;
+    for (const MenuBarObNode* p = ObNodeFromPos(openmfc::detail::FramePosition(impl__FindIndex_CObList__QEBAPEAU__POSITION____J_Z(pList, 0))); p != nullptr; p = p->pNext) ++n;
     if (n == 0) return TRUE;
     CMFCToolBar** bars = static_cast<CMFCToolBar**>(std::malloc(n * sizeof(CMFCToolBar*)));
     if (bars == nullptr) return TRUE;
     std::size_t count = 0;
-    for (const MenuBarObNode* p = ObNodeFromPos(impl__FindIndex_CObList__QEBAPEAU__POSITION____J_Z(pList, 0)); p != nullptr && count < n; p = p->pNext) {
+    for (const MenuBarObNode* p = ObNodeFromPos(openmfc::detail::FramePosition(impl__FindIndex_CObList__QEBAPEAU__POSITION____J_Z(pList, 0))); p != nullptr && count < n; p = p->pNext) {
         if (p->data == nullptr) {   // retail: AfxThrowInvalidArgException()
             impl__AfxThrowInvalidArgException__YAXXZ();
             std::free(bars);

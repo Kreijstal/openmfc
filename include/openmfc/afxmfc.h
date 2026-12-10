@@ -88,6 +88,11 @@ class CWinAppEx;
 class CMFCToolTipInfo;
 class CMouseManager;
 class CUserToolsManager;
+class CSmartDockingManager;
+class CMFCShadowWnd;
+class CMultiPaneFrameWnd;
+class CMFCRibbonStatusBar;
+class CMFCToolBarsMenuPropertyPage;
 class CMFCDesktopAlertWnd;
 class CMFCDesktopAlertWndButton;
 class CMFCStatusBar;
@@ -669,40 +674,39 @@ protected:
     void PostNcDestroy() override;
     DECLARE_MESSAGE_MAP()
 
-    // The retail prefix through m_ahSlideMode fits in the existing 0x80-byte
-    // tail. The explicit alignment keeps this storage on the native eight-byte
-    // boundary at +0x3f8. The byte array is retained
-    // only as a source-compatibility view for the old constructor's memset; the
-    // primary model is the named POD field struct. Later retail members live
-    // in the pThis-keyed docking_state::PaneCoreState, not in a grown object.
-    union alignas(8) {
-        struct {
-            RECT m_rectCloseButton;             // +0x3f8, ctor entry 0x3fe60 (mfc140u)
-            bool m_bPrepareToFloat;             // +0x408, ctor entry 0x3fe60 (mfc140u)
-            bool m_bReadyToFloat;               // +0x409, ctor entry 0x3fe60 (mfc140u)
-            BYTE _dockablepane_pad40a[2];        // +0x40a
-            int m_cyGripper;                     // +0x40c, ctor entry 0x3fe60 (mfc140u)
-            int m_nLastPercent;                  // +0x410, ctor entry 0x3fe60 (mfc140u)
-            int m_nBorderSize;                   // +0x414, ctor entry 0x3fe60 (mfc140u)
-            BOOL m_bHasGripper;                  // +0x418, ctor entry 0x3fe60 (mfc140u)
-            BOOL m_bActive;                     // +0x41c, ctor entry 0x3fe60 (mfc140u)
-            BOOL m_bEnableAutoHideAll;           // +0x420, ctor entry 0x3fe60 (mfc140u)
-            DWORD m_dwSCBStyle;                  // +0x424, ctor entry 0x3fe60 (mfc140u)
-            RECT m_rectRedraw;                   // +0x428, ctor entry 0x3fe60 (mfc140u)
-            BOOL m_bPinState;                   // +0x438, ctor entry 0x3fe60 (mfc140u)
-            BYTE _dockablepane_pad43c[4];        // +0x43c
-            UINT_PTR m_nAutoHideConditionTimerID;// +0x440, ctor entry 0x3fe60 (mfc140u)
-            UINT_PTR m_nSlideTimer;              // +0x448, ctor entry 0x3fe60 (mfc140u)
-            int m_nSlideStep;                    // +0x450, ctor entry 0x3fe60 (mfc140u)
-            int m_nSlideDelta;                   // +0x454, ctor entry 0x3fe60 (mfc140u)
-            RECT m_rectRestored;                 // +0x458, ctor entry 0x3fe60 (mfc140u)
-            BOOL m_bIsSliding;                  // +0x468, ctor entry 0x3fe60 (mfc140u)
-            BOOL m_bIsResizing;                 // +0x46c, ctor entry 0x3fe60 (mfc140u)
-            BOOL m_bIsHiding;                   // +0x470, ctor entry 0x3fe60 (mfc140u)
-            UINT m_ahSlideMode;                  // +0x474, ctor entry 0x3fe60 (mfc140u)
-        };
-        char _dockablepane_padding[0x80];
-    };
+public:
+    // Retail x64 member order and offsets (layout.py, MSVC 14.51 headers).
+    CRect m_rectCloseButton; // +0x3f8
+    bool m_bPrepareToFloat; // +0x408
+    bool m_bReadyToFloat; // +0x409
+    int m_cyGripper; // +0x40c
+    int m_nLastPercent; // +0x410
+    int m_nBorderSize; // +0x414
+    BOOL m_bHasGripper; // +0x418
+    BOOL m_bActive; // +0x41c
+    BOOL m_bEnableAutoHideAll; // +0x420
+    DWORD m_dwSCBStyle; // +0x424
+    CRect m_rectRedraw; // +0x428
+    BOOL m_bPinState; // +0x438
+    UINT_PTR m_nAutoHideConditionTimerID; // +0x440
+    UINT_PTR m_nSlideTimer; // +0x448
+    int m_nSlideStep; // +0x450
+    int m_nSlideDelta; // +0x454
+    CRect m_rectRestored; // +0x458
+    BOOL m_bIsSliding; // +0x468
+    BOOL m_bIsResizing; // +0x46c
+    BOOL m_bIsHiding; // +0x470
+    UINT m_ahSlideMode; // +0x474
+    CMFCAutoHideButton * m_pAutoHideButton; // +0x478
+    CMFCAutoHideBar * m_pAutoHideBar; // +0x480
+    CObArray m_arrButtons; // +0x488
+    CRuntimeClass * m_pTabbedControlBarRTC; // +0x4b0
+    CToolTipCtrl * m_pToolTip; // +0x4b8
+    HWND m_hDefaultSlider; // +0x4c0
+    HWND m_hRestoredDefaultSlider; // +0x4c8
+    UINT m_nHot; // +0x4d0
+    UINT m_nHit; // +0x4d4
+    BOOL m_bCaptionButtonsCaptured; // +0x4d8
 };
 
 //=============================================================================
@@ -1050,8 +1054,27 @@ public:
     virtual void AdjustLocations();
     static CFont& GetMenuFont(BOOL bHorz = TRUE);
 
-protected:
-    char _mfcmenubar_padding[96];
+public:
+    // Retail x64 member order and offsets (layout.py, MSVC 14.51 headers).
+    BOOL m_bAutoDocMenus; // +0x1350
+    BOOL m_bClearHashOnClose; // +0x1354
+    CWnd * m_pParentWnd; // +0x1358
+    HMENU m_hMenu; // +0x1360
+    HMENU m_hDefaultMenu; // +0x1368
+    HMENU m_hSysMenu; // +0x1370
+    HICON m_hSysIcon; // +0x1378
+    UINT m_uiDefMenuResId; // +0x1380
+    UINT m_nHelpComboID; // +0x1384
+    int m_nSystemButtonsNum; // +0x1388
+    int m_nSystemButtonsNumSaved; // +0x138c
+    int m_nHelpComboWidth; // +0x1390
+    BOOL m_bMaximizeMode; // +0x1394
+    BOOL m_bHaveButtons; // +0x1398
+    BOOL m_bForceDownArrows; // +0x139c
+    CSize m_szSystemButton; // +0x13a0
+    CString m_strHelpComboPrompt; // +0x13a8
+    CMFCToolBarsMenuPropertyPage * m_pMenuPage; // +0x13b0
+    CRuntimeClass * m_pMenuButtonRTC; // +0x13b8
 };
 
 //=============================================================================
@@ -1356,10 +1379,56 @@ protected:
 //=============================================================================
 // CMFCPopupMenu - Feature Pack popup menu
 //=============================================================================
+class CMFCPopupMenuBar : public CMFCToolBar {
+    DECLARE_DYNAMIC(CMFCPopupMenuBar)
+public:
+    CMFCPopupMenuBar();
+    virtual ~CMFCPopupMenuBar();
+
+    virtual BOOL ImportFromMenu(HMENU hMenu, BOOL bShowAllCommands = FALSE);
+    virtual HMENU ExportToMenu() const;
+    BOOL BuildOrigItems(UINT uiMenuResID);
+    CMFCToolBarMenuButton* GetMenuItem(int nIndex) const;
+    int GetGutterWidth() const;
+    virtual CSize CalcSize(BOOL bVertDock);
+    virtual void AdjustLayout();
+    virtual void AdjustLocations();
+    virtual void CloseDelayedSubMenu();
+
+public:
+    // Retail x64 member order and offsets (layout.py, MSVC 14.51 headers).
+    BOOL m_bDisableSideBarInXPMode; // +0x1350
+    CMFCToolBar * m_pRelatedToolbar; // +0x1358
+    UINT m_uiDefaultMenuCmdId; // +0x1360
+    int m_iOffset; // +0x1364
+    int m_xSeparatorOffsetLeft; // +0x1368
+    int m_xSeparatorOffsetRight; // +0x136c
+    int m_iMaxWidth; // +0x1370
+    int m_iMinWidth; // +0x1374
+    BOOL m_bFirstClick; // +0x1378
+    BOOL m_bFirstMove; // +0x137c
+    BOOL m_bAreAllCommandsShown; // +0x1380
+    BOOL m_bInCommand; // +0x1384
+    BOOL m_bTrackMode; // +0x1388
+    BOOL m_bIsClickOutsideItem; // +0x138c
+    BOOL m_bPaletteMode; // +0x1390
+    BOOL m_bPaletteRows; // +0x1394
+    BOOL m_bDropDownListMode; // +0x1398
+    BOOL m_nDropDownPageSize; // +0x139c
+    BOOL m_bInScrollMode; // +0x13a0
+    BOOL m_bResizeTracking; // +0x13a4
+    CPoint m_ptCursor; // +0x13a8
+    CUIntArray m_arColumns; // +0x13b0
+    CMFCToolBarMenuButton * m_pDelayedPopupMenuButton; // +0x13d8
+    CMFCToolBarMenuButton * m_pDelayedClosePopupMenuButton; // +0x13e0
+    alignas(8) unsigned char m_HiddenItemsAccel[0x38]; // +0x13e8: class CMap<unsigned int, unsigned int, unsigned int, unsigned int>
+};
+
 class CMFCPopupMenu : public CMiniFrameWnd {
     DECLARE_DYNAMIC(CMFCPopupMenu)
 public:
     CMFCPopupMenu();
+    CMFCPopupMenu(CMFCToolBarsMenuPropertyPage* page, const wchar_t* name);
     virtual ~CMFCPopupMenu();
 
     static CMFCPopupMenu* GetActiveMenu();
@@ -1381,32 +1450,76 @@ public:
     void SetMaxWidth(int iMaxWidth);
     BOOL HideRarelyUsedCommands() const;
 
-protected:
-    char _mfcpopupmenu_padding[64];
+public:
+    // Retail x64 member order and offsets (layout.py, MSVC 14.51 headers).
+    BOOL m_bAutoDestroyParent; // +0x1f0
+    CWnd * m_pMessageWnd; // +0x1f8
+    CPoint m_ptLocation; // +0x200
+    CPoint m_ptLocationInitial; // +0x208
+    CSize m_FinalSize; // +0x210
+    CString m_strCaption; // +0x218
+    CMFCToolBarsMenuPropertyPage *const m_pMenuCustomizationPage; // +0x220
+    CMFCToolBarMenuButton * m_pParentBtn; // +0x228
+    CMFCPopupMenuBar m_wndMenuBar; // +0x230
+    int m_DropDirection; // +0x1650
+    HMENU m_hMenu; // +0x1658
+    BOOL m_bAutoDestroy; // +0x1660
+    BOOL m_bTrackMode; // +0x1664
+    BOOL m_bHasBeenResized; // +0x1668
+    BOOL m_bRightAlign; // +0x166c
+    BOOL m_bShown; // +0x1670
+    BOOL m_bTobeDstroyed; // +0x1674
+    int m_nMenuBarHeight; // +0x1678
+    int m_iMaxWidth; // +0x167c
+    int m_iLogoWidth; // +0x1680
+    int m_nLastCommandID; // +0x1684
+    int m_nLogoLocation; // +0x1688
+    CSize m_AnimSize; // +0x168c
+    BOOL m_bIsAnimRight; // +0x1694
+    BOOL m_bIsAnimDown; // +0x1698
+    BOOL m_bAnimationIsDone; // +0x169c
+    BOOL m_bDisableAnimation; // +0x16a0
+    BOOL m_bScrollable; // +0x16a4
+    BOOL m_bShowScrollBar; // +0x16a8
+    CRect m_rectScrollUp; // +0x16ac
+    CRect m_rectScrollDn; // +0x16bc
+    int m_iScrollMode; // +0x16cc
+    int m_iScrollBtnHeight; // +0x16d0
+    int m_nMaxHeight; // +0x16d4
+    int m_iFadePercent; // +0x16d8
+    alignas(8) unsigned char m_wndScrollBarVert[0xe8]; // +0x16e0: class CScrollBar
+    CBitmap m_bmpScreenSrc; // +0x17c8
+    CBitmap m_bmpScreenDst; // +0x17d8
+    CBitmap m_bmpScreenTmp; // +0x17e8
+    COLORREF * m_cFadeSrcBits; // +0x17f8
+    COLORREF * m_cFadeDstBits; // +0x1800
+    COLORREF * m_cFadeTmpBits; // +0x1808
+    int m_iShadowSize; // +0x1810
+    CBitmap m_bmpShadowRight; // +0x1818
+    CBitmap m_bmpShadowBottom; // +0x1828
+    CMFCShadowWnd * m_pWndShadow; // +0x1838
+    BOOL m_bTearOffTracking; // +0x1840
+    BOOL m_bIsTearOffCaptionActive; // +0x1844
+    CRect m_rectTearOffCaption; // +0x1848
+    alignas(8) unsigned char m_wndToolTip[0x120]; // +0x1858: class CToolTipCtrl
+    BOOL m_bResizeTracking; // +0x1978
+    BOOL m_bWasResized; // +0x197c
+    BOOL m_bIsResizeBarOnTop; // +0x1980
+    BOOL m_bIsResizable; // +0x1984
+    CSize m_sizeMinResize; // +0x1988
+    CSize m_sizeCurrent; // +0x1990
+    CRect m_rectResize; // +0x1998
+    BOOL m_bQuickCusomize; // +0x19a8
+    BOOL m_bEscClose; // +0x19ac
+    int m_QuickType; // +0x19b0
+    CMFCRibbonBaseElement * m_pParentRibbonElement; // +0x19b8
+    HWND m_hwndConnectedFloaty; // +0x19c0
 };
 
 //=============================================================================
 // CMFCPopupMenuBar - Toolbar hosted inside popup menus
 //=============================================================================
-class CMFCPopupMenuBar : public CMFCToolBar {
-    DECLARE_DYNAMIC(CMFCPopupMenuBar)
-public:
-    CMFCPopupMenuBar();
-    virtual ~CMFCPopupMenuBar();
 
-    virtual BOOL ImportFromMenu(HMENU hMenu, BOOL bShowAllCommands = FALSE);
-    virtual HMENU ExportToMenu() const;
-    BOOL BuildOrigItems(UINT uiMenuResID);
-    CMFCToolBarMenuButton* GetMenuItem(int nIndex) const;
-    int GetGutterWidth() const;
-    virtual CSize CalcSize(BOOL bVertDock);
-    virtual void AdjustLayout();
-    virtual void AdjustLocations();
-    virtual void CloseDelayedSubMenu();
-
-protected:
-    char _mfcpopupmenubar_padding[96];
-};
 
 //=============================================================================
 // CMFCBaseTabCtrl - Base tab control
@@ -1538,7 +1651,6 @@ public:
     void OnSize(UINT type, int width, int height);
 
 protected:
-    char _tabbedPaneBaseTail[0x68]{};
     BOOL m_bAutoDestroy = FALSE;
     BOOL m_bSetCaptionTextToTabName = FALSE;
     CMFCTabCtrl* m_pTabWnd = nullptr;
@@ -1593,8 +1705,17 @@ public:
     CUserToolsManager(int, int, int, CRuntimeClass*, int, int);
     virtual ~CUserToolsManager();
 
-protected:
-    char _usertoolsmanager_padding[32];
+public:
+    // Retail x64 member order and offsets (layout.py, MSVC 14.51 headers).
+    CObList m_lstUserTools; // +0x008
+    const UINT m_uiCmdToolsDummy; // +0x040
+    const UINT m_uiCmdFirst; // +0x044
+    const UINT m_uiCmdLast; // +0x048
+    CRuntimeClass * m_pToolRTC; // +0x050
+    CString m_strFilter; // +0x058
+    CString m_strDefExt; // +0x060
+    const UINT m_uiArgumentsMenuID; // +0x068
+    const UINT m_uiInitialDirMenuID; // +0x06c
 };
 
 //=============================================================================
@@ -1932,6 +2053,42 @@ protected:
 //=============================================================================
 // CDockingManager - Docking layout manager
 //=============================================================================
+class CFrameImpl {
+public:
+    explicit CFrameImpl(CFrameWnd* frame = nullptr);
+    ~CFrameImpl();
+    // Retail x64 member order and offsets (layout.py, MSVC 14.51 headers).
+    void** m_vftable; // +0x000
+    UINT m_uiUserToolbarFirst; // +0x008
+    UINT m_uiUserToolbarLast; // +0x00c
+    UINT m_nIDDefaultResource; // +0x010
+    UINT m_nHotSysButton; // +0x014
+    UINT m_nHitSysButton; // +0x018
+    UINT m_uiControlbarsMenuEntryID; // +0x01c
+    BOOL m_bCaptured; // +0x020
+    BOOL m_bIsWindowRgn; // +0x024
+    BOOL m_bHasBorder; // +0x028
+    BOOL m_bIsMDIChildFrame; // +0x02c
+    BOOL m_bIsOleInPlaceActive; // +0x030
+    BOOL m_bHadCaption; // +0x034
+    BOOL m_bLoadDockState; // +0x038
+    BOOL m_bViewMenuShowsToolbarsOnly; // +0x03c
+    BOOL m_bWindowPosChanging; // +0x040
+    HMENU m_hDefaultMenu; // +0x048
+    CRect m_rectRedraw; // +0x050
+    CObList m_listUserDefinedToolbars; // +0x060
+    CObList m_listTearOffToolbars; // +0x098
+    CObList m_lstCaptionSysButtons; // +0x0d0
+    CString m_strControlBarRegEntry; // +0x108
+    CMFCMenuBar * m_pMenuBar; // +0x110
+    CFrameWnd * m_pFrame; // +0x118
+    CDockingManager * m_pDockManager; // +0x120
+    alignas(8) unsigned char m_FullScreenMgr[0x50]; // +0x128: class CFullScreenImpl
+    CRuntimeClass * m_pCustomUserToolBarRTC; // +0x178
+    CMFCRibbonBar * m_pRibbonBar; // +0x180
+    CMFCRibbonStatusBar * m_pRibbonStatusBar; // +0x188
+};
+
 class CDockingManager : public CObject {
     DECLARE_DYNAMIC(CDockingManager)
 public:
@@ -1949,12 +2106,47 @@ public:
     void RecalcLayout();
     void SetDockState();
 
-protected:
-    // OpenMFC's compact field remains at +0x08 for existing users. Retail
-    // m_pParentWnd is +0x1b0; manager lists/preview state beyond this allocation
-    // are kept in the pThis-keyed DockingManagerState side table.
-    CFrameWnd* m_pParentWnd;
-    char _dockingmanager_padding[128];
+public:
+    // Retail x64 member order and offsets (layout.py, MSVC 14.51 headers).
+    BOOL m_bEnableAdjustLayout; // +0x008
+    BOOL m_bLockUpdate; // +0x00c
+    BOOL m_bSizeFrame; // +0x010
+    CRect m_rectInPlace; // +0x014
+    CObList m_lstControlBars; // +0x028
+    CObList m_lstAutoHideBars; // +0x060
+    CObList m_lstLoadedBars; // +0x098
+    CObList m_lstNonFloatingBars; // +0x0d0
+    CObList m_lstLoadedMiniFrames; // +0x108
+    alignas(8) unsigned char m_lstLoadedAutoHideBarIDs[0x38]; // +0x140: class CList<struct AFX_AUTOHIDE_DOCKSITE_SAVE_INFO, struct AFX_AUTOHIDE_DOCKSITE_SAVE_INFO &>
+    CObList m_lstMiniFrames; // +0x178
+    CFrameWnd * m_pParentWnd; // +0x1b0
+    CRect m_rectDockBarBounds; // +0x1b8
+    CRect m_rectClientAreaBounds; // +0x1c8
+    CRect m_rectOuterEdgeBounds; // +0x1d8
+    DWORD m_dwEnabledDockBars; // +0x1e8
+    DWORD m_dwEnabledSlideBars; // +0x1ec
+    CBasePane * m_pLastTargetBar; // +0x1f0
+    CMultiPaneFrameWnd * m_pLastMultiMiniFrame; // +0x1f8
+    int m_clkLastTime; // +0x200
+    int m_statusLast; // +0x204
+    BOOL m_bIsPrintPreviewMode; // +0x208
+    CObList m_lstBarsHiddenInPreview; // +0x210
+    CPaneFrameWnd * m_pActiveSlidingWnd; // +0x248
+    BOOL m_bAdjustingBarLayout; // +0x250
+    BOOL m_bRecalcLayout; // +0x254
+    BOOL m_bDisableSetDockState; // +0x258
+    BOOL m_bDisableRestoreDockState; // +0x25c
+    CList<HWND, HWND&> m_lstBarsHiddenOnDeactivate; // +0x260: class CList<struct HWND__ *, struct HWND__ *&>
+    CList<HWND, HWND&> m_lstBarsHiddenForOLE; // +0x298: class CList<struct HWND__ *, struct HWND__ *&>
+    CList<HWND, HWND&> m_lstHiddenMDITabbedBars; // +0x2d0: class CList<struct HWND__ *, struct HWND__ *&>
+    CSmartDockingManager * m_pSDManager; // +0x308
+    alignas(8) unsigned char m_mapControlBarsInMenu[0x38]; // +0x310: class CMap<unsigned int, unsigned int, class CPane *, class CPane *>
+    BOOL m_bControlBarsMenuIsShown; // +0x348
+    BOOL m_bControlBarsContextMenu; // +0x34c
+    BOOL m_bControlBarsContextMenuToolbarsOnly; // +0x350
+    BOOL m_bHiddenForOLE; // +0x354
+    UINT m_uiCustomizeCmd; // +0x358
+    CString m_strCustomizeText; // +0x360
 };
 
 //=============================================================================
@@ -1979,10 +2171,16 @@ public:
     // Command UI update handlers
     void OnUpdatePaneMenu(CCmdUI* pCmdUI);
 
-protected:
-    CMFCVisualManager* m_pVisualManager;
-    CDockingManager* m_pDockingManager;
-    char _framewndex_padding[128];
+public:
+    // Retail x64 member order and offsets (layout.py, MSVC 14.51 headers).
+    BOOL m_bIsTlbCustMode; // +0x1d8
+    BOOL m_bContextHelp; // +0x1dc
+    BOOL m_bWasMaximized; // +0x1e0
+    BOOL m_bIsMinimized; // +0x1e4
+    HMENU m_hmenuWindow; // +0x1e8
+    CFrameImpl m_Impl; // +0x1f0
+    CDockingManager m_dockManager; // +0x380
+    CFrameWnd * m_pPrintPreviewFrame; // +0x6e8
 };
 
 class CMDITabInfo {
@@ -2034,9 +2232,25 @@ public:
     // Command UI update handlers
     void OnUpdatePaneMenu(CCmdUI* pCmdUI);
 
-protected:
-    CMFCVisualManager* m_pVisualManager;
-    char _mdiframewndex_padding[128];
+public:
+    // Retail x64 member order and offsets (layout.py, MSVC 14.51 headers).
+    CString m_strWindowsDlgMenuText; // +0x1e0
+    HMENU m_hmenuWindow; // +0x1e8
+    UINT m_uiWindowsDlgMenuId; // +0x1f0
+    BOOL m_bIsTlbCustMode; // +0x1f4
+    BOOL m_bContextHelp; // +0x1f8
+    BOOL m_bDoSubclass; // +0x1fc
+    BOOL m_bShowWindowsDlgAlways; // +0x200
+    BOOL m_bShowWindowsDlgHelpButton; // +0x204
+    BOOL m_bCanConvertControlBarToMDIChild; // +0x208
+    BOOL m_bWasMaximized; // +0x20c
+    BOOL m_bIsMinimized; // +0x210
+    BOOL m_bClosing; // +0x214
+    int m_nFrameID; // +0x218
+    CFrameWnd * m_pPrintPreviewFrame; // +0x220
+    CDockingManager m_dockManager; // +0x228
+    CFrameImpl m_Impl; // +0x590
+    alignas(8) unsigned char m_wndClientArea[0x3ff0]; // +0x720: class CMDIClientAreaWnd
 };
 
 class CMDIChildWndEx : public CMDIChildWnd {
@@ -2059,7 +2273,23 @@ public:
 protected:
     void PostNcDestroy() override;
     DECLARE_MESSAGE_MAP()
-    char _mdichildwndex_padding[64];
+
+public:
+    // Retail x64 member order and offsets (layout.py, MSVC 14.51 headers).
+    CMFCTabCtrl * m_pRelatedTabGroup; // +0x1e8
+    BOOL m_bToBeDestroyed; // +0x1f0
+    BOOL m_bWasMaximized; // +0x1f4
+    BOOL m_bIsMinimized; // +0x1f8
+    CRect m_rectOriginal; // +0x1fc
+    BOOL m_bActivating; // +0x20c
+    BOOL m_bInOnCreate; // +0x210
+    CFrameImpl m_Impl; // +0x218
+    CDockingManager m_dockManager; // +0x3a8
+    CDockablePane * m_pTabbedControlBar; // +0x710
+    CMDIFrameWndEx * m_pMDIFrame; // +0x718
+    alignas(8) unsigned char m_tabProxyWnd[0xf0]; // +0x720: class CMDITabProxyWnd
+    BOOL m_bTabRegistered; // +0x810
+    BOOL m_bEnableTaskbarThumbnailClip; // +0x814
 };
 
 //=============================================================================
@@ -2257,7 +2487,7 @@ public:
     char _pad[152];  // CMFCToolBarMenuButton real sizeof 296 (base 136 + 8 + 152)
 };
 
-class CMFCToolBarMenuButtonsButton : public CMFCToolBarMenuButton {
+class CMFCToolBarMenuButtonsButton : public CMFCToolBarButton {
     DECLARE_DYNAMIC(CMFCToolBarMenuButtonsButton)
 public:
     CMFCToolBarMenuButtonsButton();
@@ -2265,8 +2495,9 @@ public:
     virtual ~CMFCToolBarMenuButtonsButton();
     BOOL CanBeStored() const override { return FALSE; }
 
-    UINT m_uiSystemCommand;
-    char _padButtons[32];
+public:
+    // Retail x64 member order and offsets (layout.py, MSVC 14.51 headers).
+    UINT m_uiSystemCommand; // +0x088
 };
 
 //=============================================================================
@@ -2290,8 +2521,14 @@ public:
     virtual BOOL SaveState(const wchar_t* lpszProfileName = nullptr);
     virtual BOOL ResetState();
 
-protected:
-    char _contextmenumanager_padding[64];
+public:
+    // Retail x64 member order and offsets (layout.py, MSVC 14.51 headers).
+    alignas(8) unsigned char m_Menus[0x38]; // +0x008: class CMap<unsigned int, unsigned int, struct HMENU__ *, struct HMENU__ *>
+    alignas(8) unsigned char m_MenuNames[0x38]; // +0x040: class CMap<class ATL::CStringT<wchar_t, StrTraitMFC_DLL<wchar_t> >, const wchar_t *, struct HMENU__ *, struct HMENU__ *>
+    alignas(8) unsigned char m_MenuOriginalItems[0x38]; // +0x078: class CMap<unsigned int, unsigned int, class CObList *, class CObList *>
+    UINT m_nLastCommandID; // +0x0b0
+    BOOL m_bTrackMode; // +0x0b4
+    BOOL m_bDontCloseActiveMenu; // +0x0b8
 };
 
 class CKeyboardManager : public CObject {
@@ -2308,8 +2545,6 @@ public:
     BOOL LoadState(const wchar_t* lpszProfileName = nullptr, CFrameWnd* pDefaultFrame = nullptr);
     BOOL SaveState(const wchar_t* lpszProfileName = nullptr, CFrameWnd* pDefaultFrame = nullptr);
 
-protected:
-    char _keyboardmanager_padding[64];
 };
 
 class CMFCToolTipInfo {
@@ -2466,14 +2701,16 @@ public:
     BOOL CanPaneBeInFloatingMultiPaneFrameWnd(CWnd* pWnd) const;
     CDockingManager* GetDockingManager(CWnd* pWnd);
 
-protected:
-    char _globalutils_padding[32];
+public:
+    // Retail x64 member order and offsets (layout.py, MSVC 14.51 headers).
+    BOOL m_bDialogApp; // +0x008
+    BOOL m_bIsDragging; // +0x00c
 };
 
-class CShellManager {
+class CShellManager : public CObject {
 public:
-    CShellManager() = default;
-    virtual ~CShellManager() = default;
+    CShellManager();
+    ~CShellManager() override;
 
     static int CALLBACK BrowseCallbackProc(HWND hwnd, UINT uMsg, LPARAM lParam, LPARAM lpData);
     BOOL BrowseForFolder(CString& strOutFolder, CWnd* pWndParent, const wchar_t* lpszTitle,
@@ -2487,6 +2724,8 @@ public:
     LPITEMIDLIST GetNextItem(LPCITEMIDLIST pidl);
     BOOL GetParentItem(LPCITEMIDLIST pidl, LPITEMIDLIST& pidlParent);
     HRESULT ItemFromPath(const wchar_t* lpszPath, LPITEMIDLIST& pidl);
+    IMalloc* m_pMalloc;
+    const wchar_t* m_lpszInitialPath;
 };
 
 class CWinAppEx : public CWinApp {
@@ -2517,13 +2756,27 @@ public:
     BOOL IsStateExists(const wchar_t* lpszSectionName);
     virtual int ExitInstance() override;
 
-protected:
-    CContextMenuManager* m_pContextMenuManager;
-    CKeyboardManager* m_pKeyboardManager;
-    CTooltipManager* m_pTooltipManager;
-    CString m_strRegSection;
-    int m_nDataVersion;
-    char _winappex_padding[96];
+public:
+    // Retail x64 member order and offsets (layout.py, MSVC 14.51 headers).
+    BOOL m_bLoadUserToolbars; // +0x178
+    BOOL m_bExitingFullScreenMode; // +0x17c
+    CString m_strRegSection; // +0x180
+    BOOL m_bKeyboardManagerAutocreated; // +0x188
+    BOOL m_bContextMenuManagerAutocreated; // +0x18c
+    BOOL m_bMouseManagerAutocreated; // +0x190
+    BOOL m_bUserToolsManagerAutoCreated; // +0x194
+    BOOL m_bTearOffManagerAutoCreated; // +0x198
+    BOOL m_bShellManagerAutocreated; // +0x19c
+    BOOL m_bTooltipManagerAutocreated; // +0x1a0
+    BOOL m_bForceDockStateLoad; // +0x1a4
+    BOOL m_bLoadSaveFrameBarsOnly; // +0x1a8
+    BOOL m_bSaveState; // +0x1ac
+    BOOL m_bForceImageReset; // +0x1b0
+    BOOL m_bLoadWindowPlacement; // +0x1b4
+    BOOL m_bDeferShowOnFirstWindowPlacementLoad; // +0x1b8
+    const BOOL m_bResourceSmartUpdate; // +0x1bc
+    int m_iSavedVersionMajor; // +0x1c0
+    int m_iSavedVersionMinor; // +0x1c4
 };
 
 class CMFCDesktopAlertWnd : public CWnd {
@@ -2979,3 +3232,307 @@ public:
 protected:
     char _animationvariable_padding[32];
 };
+
+// Retail ABI checks for the frame, docking, menu and application family.
+static_assert(sizeof(CFrameWndEx) == 0x6f0, "CFrameWndEx retail sizeof");
+static_assert(offsetof(CFrameWndEx, m_bIsTlbCustMode) == 0x1d8, "CFrameWndEx::m_bIsTlbCustMode");
+static_assert(offsetof(CFrameWndEx, m_bContextHelp) == 0x1dc, "CFrameWndEx::m_bContextHelp");
+static_assert(offsetof(CFrameWndEx, m_bWasMaximized) == 0x1e0, "CFrameWndEx::m_bWasMaximized");
+static_assert(offsetof(CFrameWndEx, m_bIsMinimized) == 0x1e4, "CFrameWndEx::m_bIsMinimized");
+static_assert(offsetof(CFrameWndEx, m_hmenuWindow) == 0x1e8, "CFrameWndEx::m_hmenuWindow");
+static_assert(offsetof(CFrameWndEx, m_Impl) == 0x1f0, "CFrameWndEx::m_Impl");
+static_assert(offsetof(CFrameWndEx, m_dockManager) == 0x380, "CFrameWndEx::m_dockManager");
+static_assert(offsetof(CFrameWndEx, m_pPrintPreviewFrame) == 0x6e8, "CFrameWndEx::m_pPrintPreviewFrame");
+static_assert(sizeof(CMDIFrameWndEx) == 0x4710, "CMDIFrameWndEx retail sizeof");
+static_assert(offsetof(CMDIFrameWndEx, m_strWindowsDlgMenuText) == 0x1e0, "CMDIFrameWndEx::m_strWindowsDlgMenuText");
+static_assert(offsetof(CMDIFrameWndEx, m_hmenuWindow) == 0x1e8, "CMDIFrameWndEx::m_hmenuWindow");
+static_assert(offsetof(CMDIFrameWndEx, m_uiWindowsDlgMenuId) == 0x1f0, "CMDIFrameWndEx::m_uiWindowsDlgMenuId");
+static_assert(offsetof(CMDIFrameWndEx, m_bIsTlbCustMode) == 0x1f4, "CMDIFrameWndEx::m_bIsTlbCustMode");
+static_assert(offsetof(CMDIFrameWndEx, m_bContextHelp) == 0x1f8, "CMDIFrameWndEx::m_bContextHelp");
+static_assert(offsetof(CMDIFrameWndEx, m_bDoSubclass) == 0x1fc, "CMDIFrameWndEx::m_bDoSubclass");
+static_assert(offsetof(CMDIFrameWndEx, m_bShowWindowsDlgAlways) == 0x200, "CMDIFrameWndEx::m_bShowWindowsDlgAlways");
+static_assert(offsetof(CMDIFrameWndEx, m_bShowWindowsDlgHelpButton) == 0x204, "CMDIFrameWndEx::m_bShowWindowsDlgHelpButton");
+static_assert(offsetof(CMDIFrameWndEx, m_bCanConvertControlBarToMDIChild) == 0x208, "CMDIFrameWndEx::m_bCanConvertControlBarToMDIChild");
+static_assert(offsetof(CMDIFrameWndEx, m_bWasMaximized) == 0x20c, "CMDIFrameWndEx::m_bWasMaximized");
+static_assert(offsetof(CMDIFrameWndEx, m_bIsMinimized) == 0x210, "CMDIFrameWndEx::m_bIsMinimized");
+static_assert(offsetof(CMDIFrameWndEx, m_bClosing) == 0x214, "CMDIFrameWndEx::m_bClosing");
+static_assert(offsetof(CMDIFrameWndEx, m_nFrameID) == 0x218, "CMDIFrameWndEx::m_nFrameID");
+static_assert(offsetof(CMDIFrameWndEx, m_pPrintPreviewFrame) == 0x220, "CMDIFrameWndEx::m_pPrintPreviewFrame");
+static_assert(offsetof(CMDIFrameWndEx, m_dockManager) == 0x228, "CMDIFrameWndEx::m_dockManager");
+static_assert(offsetof(CMDIFrameWndEx, m_Impl) == 0x590, "CMDIFrameWndEx::m_Impl");
+static_assert(offsetof(CMDIFrameWndEx, m_wndClientArea) == 0x720, "CMDIFrameWndEx::m_wndClientArea");
+static_assert(sizeof(CMDIChildWndEx) == 0x818, "CMDIChildWndEx retail sizeof");
+static_assert(offsetof(CMDIChildWndEx, m_pRelatedTabGroup) == 0x1e8, "CMDIChildWndEx::m_pRelatedTabGroup");
+static_assert(offsetof(CMDIChildWndEx, m_bToBeDestroyed) == 0x1f0, "CMDIChildWndEx::m_bToBeDestroyed");
+static_assert(offsetof(CMDIChildWndEx, m_bWasMaximized) == 0x1f4, "CMDIChildWndEx::m_bWasMaximized");
+static_assert(offsetof(CMDIChildWndEx, m_bIsMinimized) == 0x1f8, "CMDIChildWndEx::m_bIsMinimized");
+static_assert(offsetof(CMDIChildWndEx, m_rectOriginal) == 0x1fc, "CMDIChildWndEx::m_rectOriginal");
+static_assert(offsetof(CMDIChildWndEx, m_bActivating) == 0x20c, "CMDIChildWndEx::m_bActivating");
+static_assert(offsetof(CMDIChildWndEx, m_bInOnCreate) == 0x210, "CMDIChildWndEx::m_bInOnCreate");
+static_assert(offsetof(CMDIChildWndEx, m_Impl) == 0x218, "CMDIChildWndEx::m_Impl");
+static_assert(offsetof(CMDIChildWndEx, m_dockManager) == 0x3a8, "CMDIChildWndEx::m_dockManager");
+static_assert(offsetof(CMDIChildWndEx, m_pTabbedControlBar) == 0x710, "CMDIChildWndEx::m_pTabbedControlBar");
+static_assert(offsetof(CMDIChildWndEx, m_pMDIFrame) == 0x718, "CMDIChildWndEx::m_pMDIFrame");
+static_assert(offsetof(CMDIChildWndEx, m_tabProxyWnd) == 0x720, "CMDIChildWndEx::m_tabProxyWnd");
+static_assert(offsetof(CMDIChildWndEx, m_bTabRegistered) == 0x810, "CMDIChildWndEx::m_bTabRegistered");
+static_assert(offsetof(CMDIChildWndEx, m_bEnableTaskbarThumbnailClip) == 0x814, "CMDIChildWndEx::m_bEnableTaskbarThumbnailClip");
+static_assert(sizeof(CDockingManager) == 0x368, "CDockingManager retail sizeof");
+static_assert(offsetof(CDockingManager, m_bEnableAdjustLayout) == 0x8, "CDockingManager::m_bEnableAdjustLayout");
+static_assert(offsetof(CDockingManager, m_bLockUpdate) == 0xc, "CDockingManager::m_bLockUpdate");
+static_assert(offsetof(CDockingManager, m_bSizeFrame) == 0x10, "CDockingManager::m_bSizeFrame");
+static_assert(offsetof(CDockingManager, m_rectInPlace) == 0x14, "CDockingManager::m_rectInPlace");
+static_assert(offsetof(CDockingManager, m_lstControlBars) == 0x28, "CDockingManager::m_lstControlBars");
+static_assert(offsetof(CDockingManager, m_lstAutoHideBars) == 0x60, "CDockingManager::m_lstAutoHideBars");
+static_assert(offsetof(CDockingManager, m_lstLoadedBars) == 0x98, "CDockingManager::m_lstLoadedBars");
+static_assert(offsetof(CDockingManager, m_lstNonFloatingBars) == 0xd0, "CDockingManager::m_lstNonFloatingBars");
+static_assert(offsetof(CDockingManager, m_lstLoadedMiniFrames) == 0x108, "CDockingManager::m_lstLoadedMiniFrames");
+static_assert(offsetof(CDockingManager, m_lstLoadedAutoHideBarIDs) == 0x140, "CDockingManager::m_lstLoadedAutoHideBarIDs");
+static_assert(offsetof(CDockingManager, m_lstMiniFrames) == 0x178, "CDockingManager::m_lstMiniFrames");
+static_assert(offsetof(CDockingManager, m_pParentWnd) == 0x1b0, "CDockingManager::m_pParentWnd");
+static_assert(offsetof(CDockingManager, m_rectDockBarBounds) == 0x1b8, "CDockingManager::m_rectDockBarBounds");
+static_assert(offsetof(CDockingManager, m_rectClientAreaBounds) == 0x1c8, "CDockingManager::m_rectClientAreaBounds");
+static_assert(offsetof(CDockingManager, m_rectOuterEdgeBounds) == 0x1d8, "CDockingManager::m_rectOuterEdgeBounds");
+static_assert(offsetof(CDockingManager, m_dwEnabledDockBars) == 0x1e8, "CDockingManager::m_dwEnabledDockBars");
+static_assert(offsetof(CDockingManager, m_dwEnabledSlideBars) == 0x1ec, "CDockingManager::m_dwEnabledSlideBars");
+static_assert(offsetof(CDockingManager, m_pLastTargetBar) == 0x1f0, "CDockingManager::m_pLastTargetBar");
+static_assert(offsetof(CDockingManager, m_pLastMultiMiniFrame) == 0x1f8, "CDockingManager::m_pLastMultiMiniFrame");
+static_assert(offsetof(CDockingManager, m_clkLastTime) == 0x200, "CDockingManager::m_clkLastTime");
+static_assert(offsetof(CDockingManager, m_statusLast) == 0x204, "CDockingManager::m_statusLast");
+static_assert(offsetof(CDockingManager, m_bIsPrintPreviewMode) == 0x208, "CDockingManager::m_bIsPrintPreviewMode");
+static_assert(offsetof(CDockingManager, m_lstBarsHiddenInPreview) == 0x210, "CDockingManager::m_lstBarsHiddenInPreview");
+static_assert(offsetof(CDockingManager, m_pActiveSlidingWnd) == 0x248, "CDockingManager::m_pActiveSlidingWnd");
+static_assert(offsetof(CDockingManager, m_bAdjustingBarLayout) == 0x250, "CDockingManager::m_bAdjustingBarLayout");
+static_assert(offsetof(CDockingManager, m_bRecalcLayout) == 0x254, "CDockingManager::m_bRecalcLayout");
+static_assert(offsetof(CDockingManager, m_bDisableSetDockState) == 0x258, "CDockingManager::m_bDisableSetDockState");
+static_assert(offsetof(CDockingManager, m_bDisableRestoreDockState) == 0x25c, "CDockingManager::m_bDisableRestoreDockState");
+static_assert(offsetof(CDockingManager, m_lstBarsHiddenOnDeactivate) == 0x260, "CDockingManager::m_lstBarsHiddenOnDeactivate");
+static_assert(offsetof(CDockingManager, m_lstBarsHiddenForOLE) == 0x298, "CDockingManager::m_lstBarsHiddenForOLE");
+static_assert(offsetof(CDockingManager, m_lstHiddenMDITabbedBars) == 0x2d0, "CDockingManager::m_lstHiddenMDITabbedBars");
+static_assert(offsetof(CDockingManager, m_pSDManager) == 0x308, "CDockingManager::m_pSDManager");
+static_assert(offsetof(CDockingManager, m_mapControlBarsInMenu) == 0x310, "CDockingManager::m_mapControlBarsInMenu");
+static_assert(offsetof(CDockingManager, m_bControlBarsMenuIsShown) == 0x348, "CDockingManager::m_bControlBarsMenuIsShown");
+static_assert(offsetof(CDockingManager, m_bControlBarsContextMenu) == 0x34c, "CDockingManager::m_bControlBarsContextMenu");
+static_assert(offsetof(CDockingManager, m_bControlBarsContextMenuToolbarsOnly) == 0x350, "CDockingManager::m_bControlBarsContextMenuToolbarsOnly");
+static_assert(offsetof(CDockingManager, m_bHiddenForOLE) == 0x354, "CDockingManager::m_bHiddenForOLE");
+static_assert(offsetof(CDockingManager, m_uiCustomizeCmd) == 0x358, "CDockingManager::m_uiCustomizeCmd");
+static_assert(offsetof(CDockingManager, m_strCustomizeText) == 0x360, "CDockingManager::m_strCustomizeText");
+static_assert(sizeof(CDockablePane) == 0x4e0, "CDockablePane retail sizeof");
+static_assert(offsetof(CDockablePane, m_rectCloseButton) == 0x3f8, "CDockablePane::m_rectCloseButton");
+static_assert(offsetof(CDockablePane, m_bPrepareToFloat) == 0x408, "CDockablePane::m_bPrepareToFloat");
+static_assert(offsetof(CDockablePane, m_bReadyToFloat) == 0x409, "CDockablePane::m_bReadyToFloat");
+static_assert(offsetof(CDockablePane, m_cyGripper) == 0x40c, "CDockablePane::m_cyGripper");
+static_assert(offsetof(CDockablePane, m_nLastPercent) == 0x410, "CDockablePane::m_nLastPercent");
+static_assert(offsetof(CDockablePane, m_nBorderSize) == 0x414, "CDockablePane::m_nBorderSize");
+static_assert(offsetof(CDockablePane, m_bHasGripper) == 0x418, "CDockablePane::m_bHasGripper");
+static_assert(offsetof(CDockablePane, m_bActive) == 0x41c, "CDockablePane::m_bActive");
+static_assert(offsetof(CDockablePane, m_bEnableAutoHideAll) == 0x420, "CDockablePane::m_bEnableAutoHideAll");
+static_assert(offsetof(CDockablePane, m_dwSCBStyle) == 0x424, "CDockablePane::m_dwSCBStyle");
+static_assert(offsetof(CDockablePane, m_rectRedraw) == 0x428, "CDockablePane::m_rectRedraw");
+static_assert(offsetof(CDockablePane, m_bPinState) == 0x438, "CDockablePane::m_bPinState");
+static_assert(offsetof(CDockablePane, m_nAutoHideConditionTimerID) == 0x440, "CDockablePane::m_nAutoHideConditionTimerID");
+static_assert(offsetof(CDockablePane, m_nSlideTimer) == 0x448, "CDockablePane::m_nSlideTimer");
+static_assert(offsetof(CDockablePane, m_nSlideStep) == 0x450, "CDockablePane::m_nSlideStep");
+static_assert(offsetof(CDockablePane, m_nSlideDelta) == 0x454, "CDockablePane::m_nSlideDelta");
+static_assert(offsetof(CDockablePane, m_rectRestored) == 0x458, "CDockablePane::m_rectRestored");
+static_assert(offsetof(CDockablePane, m_bIsSliding) == 0x468, "CDockablePane::m_bIsSliding");
+static_assert(offsetof(CDockablePane, m_bIsResizing) == 0x46c, "CDockablePane::m_bIsResizing");
+static_assert(offsetof(CDockablePane, m_bIsHiding) == 0x470, "CDockablePane::m_bIsHiding");
+static_assert(offsetof(CDockablePane, m_ahSlideMode) == 0x474, "CDockablePane::m_ahSlideMode");
+static_assert(offsetof(CDockablePane, m_pAutoHideButton) == 0x478, "CDockablePane::m_pAutoHideButton");
+static_assert(offsetof(CDockablePane, m_pAutoHideBar) == 0x480, "CDockablePane::m_pAutoHideBar");
+static_assert(offsetof(CDockablePane, m_arrButtons) == 0x488, "CDockablePane::m_arrButtons");
+static_assert(offsetof(CDockablePane, m_pTabbedControlBarRTC) == 0x4b0, "CDockablePane::m_pTabbedControlBarRTC");
+static_assert(offsetof(CDockablePane, m_pToolTip) == 0x4b8, "CDockablePane::m_pToolTip");
+static_assert(offsetof(CDockablePane, m_hDefaultSlider) == 0x4c0, "CDockablePane::m_hDefaultSlider");
+static_assert(offsetof(CDockablePane, m_hRestoredDefaultSlider) == 0x4c8, "CDockablePane::m_hRestoredDefaultSlider");
+static_assert(offsetof(CDockablePane, m_nHot) == 0x4d0, "CDockablePane::m_nHot");
+static_assert(offsetof(CDockablePane, m_nHit) == 0x4d4, "CDockablePane::m_nHit");
+static_assert(offsetof(CDockablePane, m_bCaptionButtonsCaptured) == 0x4d8, "CDockablePane::m_bCaptionButtonsCaptured");
+static_assert(sizeof(CWinAppEx) == 0x1c8, "CWinAppEx retail sizeof");
+static_assert(offsetof(CWinAppEx, m_bLoadUserToolbars) == 0x178, "CWinAppEx::m_bLoadUserToolbars");
+static_assert(offsetof(CWinAppEx, m_bExitingFullScreenMode) == 0x17c, "CWinAppEx::m_bExitingFullScreenMode");
+static_assert(offsetof(CWinAppEx, m_strRegSection) == 0x180, "CWinAppEx::m_strRegSection");
+static_assert(offsetof(CWinAppEx, m_bKeyboardManagerAutocreated) == 0x188, "CWinAppEx::m_bKeyboardManagerAutocreated");
+static_assert(offsetof(CWinAppEx, m_bContextMenuManagerAutocreated) == 0x18c, "CWinAppEx::m_bContextMenuManagerAutocreated");
+static_assert(offsetof(CWinAppEx, m_bMouseManagerAutocreated) == 0x190, "CWinAppEx::m_bMouseManagerAutocreated");
+static_assert(offsetof(CWinAppEx, m_bUserToolsManagerAutoCreated) == 0x194, "CWinAppEx::m_bUserToolsManagerAutoCreated");
+static_assert(offsetof(CWinAppEx, m_bTearOffManagerAutoCreated) == 0x198, "CWinAppEx::m_bTearOffManagerAutoCreated");
+static_assert(offsetof(CWinAppEx, m_bShellManagerAutocreated) == 0x19c, "CWinAppEx::m_bShellManagerAutocreated");
+static_assert(offsetof(CWinAppEx, m_bTooltipManagerAutocreated) == 0x1a0, "CWinAppEx::m_bTooltipManagerAutocreated");
+static_assert(offsetof(CWinAppEx, m_bForceDockStateLoad) == 0x1a4, "CWinAppEx::m_bForceDockStateLoad");
+static_assert(offsetof(CWinAppEx, m_bLoadSaveFrameBarsOnly) == 0x1a8, "CWinAppEx::m_bLoadSaveFrameBarsOnly");
+static_assert(offsetof(CWinAppEx, m_bSaveState) == 0x1ac, "CWinAppEx::m_bSaveState");
+static_assert(offsetof(CWinAppEx, m_bForceImageReset) == 0x1b0, "CWinAppEx::m_bForceImageReset");
+static_assert(offsetof(CWinAppEx, m_bLoadWindowPlacement) == 0x1b4, "CWinAppEx::m_bLoadWindowPlacement");
+static_assert(offsetof(CWinAppEx, m_bDeferShowOnFirstWindowPlacementLoad) == 0x1b8, "CWinAppEx::m_bDeferShowOnFirstWindowPlacementLoad");
+static_assert(offsetof(CWinAppEx, m_bResourceSmartUpdate) == 0x1bc, "CWinAppEx::m_bResourceSmartUpdate");
+static_assert(offsetof(CWinAppEx, m_iSavedVersionMajor) == 0x1c0, "CWinAppEx::m_iSavedVersionMajor");
+static_assert(offsetof(CWinAppEx, m_iSavedVersionMinor) == 0x1c4, "CWinAppEx::m_iSavedVersionMinor");
+static_assert(sizeof(CContextMenuManager) == 0xc0, "CContextMenuManager retail sizeof");
+static_assert(offsetof(CContextMenuManager, m_Menus) == 0x8, "CContextMenuManager::m_Menus");
+static_assert(offsetof(CContextMenuManager, m_MenuNames) == 0x40, "CContextMenuManager::m_MenuNames");
+static_assert(offsetof(CContextMenuManager, m_MenuOriginalItems) == 0x78, "CContextMenuManager::m_MenuOriginalItems");
+static_assert(offsetof(CContextMenuManager, m_nLastCommandID) == 0xb0, "CContextMenuManager::m_nLastCommandID");
+static_assert(offsetof(CContextMenuManager, m_bTrackMode) == 0xb4, "CContextMenuManager::m_bTrackMode");
+static_assert(offsetof(CContextMenuManager, m_bDontCloseActiveMenu) == 0xb8, "CContextMenuManager::m_bDontCloseActiveMenu");
+static_assert(sizeof(CKeyboardManager) == 0x8, "CKeyboardManager retail sizeof");
+static_assert(sizeof(CUserToolsManager) == 0x70, "CUserToolsManager retail sizeof");
+static_assert(offsetof(CUserToolsManager, m_lstUserTools) == 0x8, "CUserToolsManager::m_lstUserTools");
+static_assert(offsetof(CUserToolsManager, m_uiCmdToolsDummy) == 0x40, "CUserToolsManager::m_uiCmdToolsDummy");
+static_assert(offsetof(CUserToolsManager, m_uiCmdFirst) == 0x44, "CUserToolsManager::m_uiCmdFirst");
+static_assert(offsetof(CUserToolsManager, m_uiCmdLast) == 0x48, "CUserToolsManager::m_uiCmdLast");
+static_assert(offsetof(CUserToolsManager, m_pToolRTC) == 0x50, "CUserToolsManager::m_pToolRTC");
+static_assert(offsetof(CUserToolsManager, m_strFilter) == 0x58, "CUserToolsManager::m_strFilter");
+static_assert(offsetof(CUserToolsManager, m_strDefExt) == 0x60, "CUserToolsManager::m_strDefExt");
+static_assert(offsetof(CUserToolsManager, m_uiArgumentsMenuID) == 0x68, "CUserToolsManager::m_uiArgumentsMenuID");
+static_assert(offsetof(CUserToolsManager, m_uiInitialDirMenuID) == 0x6c, "CUserToolsManager::m_uiInitialDirMenuID");
+static_assert(sizeof(CFrameImpl) == 0x190, "CFrameImpl retail sizeof");
+static_assert(offsetof(CFrameImpl, m_uiUserToolbarFirst) == 0x8, "CFrameImpl::m_uiUserToolbarFirst");
+static_assert(offsetof(CFrameImpl, m_uiUserToolbarLast) == 0xc, "CFrameImpl::m_uiUserToolbarLast");
+static_assert(offsetof(CFrameImpl, m_nIDDefaultResource) == 0x10, "CFrameImpl::m_nIDDefaultResource");
+static_assert(offsetof(CFrameImpl, m_nHotSysButton) == 0x14, "CFrameImpl::m_nHotSysButton");
+static_assert(offsetof(CFrameImpl, m_nHitSysButton) == 0x18, "CFrameImpl::m_nHitSysButton");
+static_assert(offsetof(CFrameImpl, m_uiControlbarsMenuEntryID) == 0x1c, "CFrameImpl::m_uiControlbarsMenuEntryID");
+static_assert(offsetof(CFrameImpl, m_bCaptured) == 0x20, "CFrameImpl::m_bCaptured");
+static_assert(offsetof(CFrameImpl, m_bIsWindowRgn) == 0x24, "CFrameImpl::m_bIsWindowRgn");
+static_assert(offsetof(CFrameImpl, m_bHasBorder) == 0x28, "CFrameImpl::m_bHasBorder");
+static_assert(offsetof(CFrameImpl, m_bIsMDIChildFrame) == 0x2c, "CFrameImpl::m_bIsMDIChildFrame");
+static_assert(offsetof(CFrameImpl, m_bIsOleInPlaceActive) == 0x30, "CFrameImpl::m_bIsOleInPlaceActive");
+static_assert(offsetof(CFrameImpl, m_bHadCaption) == 0x34, "CFrameImpl::m_bHadCaption");
+static_assert(offsetof(CFrameImpl, m_bLoadDockState) == 0x38, "CFrameImpl::m_bLoadDockState");
+static_assert(offsetof(CFrameImpl, m_bViewMenuShowsToolbarsOnly) == 0x3c, "CFrameImpl::m_bViewMenuShowsToolbarsOnly");
+static_assert(offsetof(CFrameImpl, m_bWindowPosChanging) == 0x40, "CFrameImpl::m_bWindowPosChanging");
+static_assert(offsetof(CFrameImpl, m_hDefaultMenu) == 0x48, "CFrameImpl::m_hDefaultMenu");
+static_assert(offsetof(CFrameImpl, m_rectRedraw) == 0x50, "CFrameImpl::m_rectRedraw");
+static_assert(offsetof(CFrameImpl, m_listUserDefinedToolbars) == 0x60, "CFrameImpl::m_listUserDefinedToolbars");
+static_assert(offsetof(CFrameImpl, m_listTearOffToolbars) == 0x98, "CFrameImpl::m_listTearOffToolbars");
+static_assert(offsetof(CFrameImpl, m_lstCaptionSysButtons) == 0xd0, "CFrameImpl::m_lstCaptionSysButtons");
+static_assert(offsetof(CFrameImpl, m_strControlBarRegEntry) == 0x108, "CFrameImpl::m_strControlBarRegEntry");
+static_assert(offsetof(CFrameImpl, m_pMenuBar) == 0x110, "CFrameImpl::m_pMenuBar");
+static_assert(offsetof(CFrameImpl, m_pFrame) == 0x118, "CFrameImpl::m_pFrame");
+static_assert(offsetof(CFrameImpl, m_pDockManager) == 0x120, "CFrameImpl::m_pDockManager");
+static_assert(offsetof(CFrameImpl, m_FullScreenMgr) == 0x128, "CFrameImpl::m_FullScreenMgr");
+static_assert(offsetof(CFrameImpl, m_pCustomUserToolBarRTC) == 0x178, "CFrameImpl::m_pCustomUserToolBarRTC");
+static_assert(offsetof(CFrameImpl, m_pRibbonBar) == 0x180, "CFrameImpl::m_pRibbonBar");
+static_assert(offsetof(CFrameImpl, m_pRibbonStatusBar) == 0x188, "CFrameImpl::m_pRibbonStatusBar");
+static_assert(sizeof(CMFCMenuBar) == 0x13c0, "CMFCMenuBar retail sizeof");
+static_assert(offsetof(CMFCMenuBar, m_bAutoDocMenus) == 0x1350, "CMFCMenuBar::m_bAutoDocMenus");
+static_assert(offsetof(CMFCMenuBar, m_bClearHashOnClose) == 0x1354, "CMFCMenuBar::m_bClearHashOnClose");
+static_assert(offsetof(CMFCMenuBar, m_pParentWnd) == 0x1358, "CMFCMenuBar::m_pParentWnd");
+static_assert(offsetof(CMFCMenuBar, m_hMenu) == 0x1360, "CMFCMenuBar::m_hMenu");
+static_assert(offsetof(CMFCMenuBar, m_hDefaultMenu) == 0x1368, "CMFCMenuBar::m_hDefaultMenu");
+static_assert(offsetof(CMFCMenuBar, m_hSysMenu) == 0x1370, "CMFCMenuBar::m_hSysMenu");
+static_assert(offsetof(CMFCMenuBar, m_hSysIcon) == 0x1378, "CMFCMenuBar::m_hSysIcon");
+static_assert(offsetof(CMFCMenuBar, m_uiDefMenuResId) == 0x1380, "CMFCMenuBar::m_uiDefMenuResId");
+static_assert(offsetof(CMFCMenuBar, m_nHelpComboID) == 0x1384, "CMFCMenuBar::m_nHelpComboID");
+static_assert(offsetof(CMFCMenuBar, m_nSystemButtonsNum) == 0x1388, "CMFCMenuBar::m_nSystemButtonsNum");
+static_assert(offsetof(CMFCMenuBar, m_nSystemButtonsNumSaved) == 0x138c, "CMFCMenuBar::m_nSystemButtonsNumSaved");
+static_assert(offsetof(CMFCMenuBar, m_nHelpComboWidth) == 0x1390, "CMFCMenuBar::m_nHelpComboWidth");
+static_assert(offsetof(CMFCMenuBar, m_bMaximizeMode) == 0x1394, "CMFCMenuBar::m_bMaximizeMode");
+static_assert(offsetof(CMFCMenuBar, m_bHaveButtons) == 0x1398, "CMFCMenuBar::m_bHaveButtons");
+static_assert(offsetof(CMFCMenuBar, m_bForceDownArrows) == 0x139c, "CMFCMenuBar::m_bForceDownArrows");
+static_assert(offsetof(CMFCMenuBar, m_szSystemButton) == 0x13a0, "CMFCMenuBar::m_szSystemButton");
+static_assert(offsetof(CMFCMenuBar, m_strHelpComboPrompt) == 0x13a8, "CMFCMenuBar::m_strHelpComboPrompt");
+static_assert(offsetof(CMFCMenuBar, m_pMenuPage) == 0x13b0, "CMFCMenuBar::m_pMenuPage");
+static_assert(offsetof(CMFCMenuBar, m_pMenuButtonRTC) == 0x13b8, "CMFCMenuBar::m_pMenuButtonRTC");
+static_assert(sizeof(CMFCPopupMenuBar) == 0x1420, "CMFCPopupMenuBar retail sizeof");
+static_assert(offsetof(CMFCPopupMenuBar, m_bDisableSideBarInXPMode) == 0x1350, "CMFCPopupMenuBar::m_bDisableSideBarInXPMode");
+static_assert(offsetof(CMFCPopupMenuBar, m_pRelatedToolbar) == 0x1358, "CMFCPopupMenuBar::m_pRelatedToolbar");
+static_assert(offsetof(CMFCPopupMenuBar, m_uiDefaultMenuCmdId) == 0x1360, "CMFCPopupMenuBar::m_uiDefaultMenuCmdId");
+static_assert(offsetof(CMFCPopupMenuBar, m_iOffset) == 0x1364, "CMFCPopupMenuBar::m_iOffset");
+static_assert(offsetof(CMFCPopupMenuBar, m_xSeparatorOffsetLeft) == 0x1368, "CMFCPopupMenuBar::m_xSeparatorOffsetLeft");
+static_assert(offsetof(CMFCPopupMenuBar, m_xSeparatorOffsetRight) == 0x136c, "CMFCPopupMenuBar::m_xSeparatorOffsetRight");
+static_assert(offsetof(CMFCPopupMenuBar, m_iMaxWidth) == 0x1370, "CMFCPopupMenuBar::m_iMaxWidth");
+static_assert(offsetof(CMFCPopupMenuBar, m_iMinWidth) == 0x1374, "CMFCPopupMenuBar::m_iMinWidth");
+static_assert(offsetof(CMFCPopupMenuBar, m_bFirstClick) == 0x1378, "CMFCPopupMenuBar::m_bFirstClick");
+static_assert(offsetof(CMFCPopupMenuBar, m_bFirstMove) == 0x137c, "CMFCPopupMenuBar::m_bFirstMove");
+static_assert(offsetof(CMFCPopupMenuBar, m_bAreAllCommandsShown) == 0x1380, "CMFCPopupMenuBar::m_bAreAllCommandsShown");
+static_assert(offsetof(CMFCPopupMenuBar, m_bInCommand) == 0x1384, "CMFCPopupMenuBar::m_bInCommand");
+static_assert(offsetof(CMFCPopupMenuBar, m_bTrackMode) == 0x1388, "CMFCPopupMenuBar::m_bTrackMode");
+static_assert(offsetof(CMFCPopupMenuBar, m_bIsClickOutsideItem) == 0x138c, "CMFCPopupMenuBar::m_bIsClickOutsideItem");
+static_assert(offsetof(CMFCPopupMenuBar, m_bPaletteMode) == 0x1390, "CMFCPopupMenuBar::m_bPaletteMode");
+static_assert(offsetof(CMFCPopupMenuBar, m_bPaletteRows) == 0x1394, "CMFCPopupMenuBar::m_bPaletteRows");
+static_assert(offsetof(CMFCPopupMenuBar, m_bDropDownListMode) == 0x1398, "CMFCPopupMenuBar::m_bDropDownListMode");
+static_assert(offsetof(CMFCPopupMenuBar, m_nDropDownPageSize) == 0x139c, "CMFCPopupMenuBar::m_nDropDownPageSize");
+static_assert(offsetof(CMFCPopupMenuBar, m_bInScrollMode) == 0x13a0, "CMFCPopupMenuBar::m_bInScrollMode");
+static_assert(offsetof(CMFCPopupMenuBar, m_bResizeTracking) == 0x13a4, "CMFCPopupMenuBar::m_bResizeTracking");
+static_assert(offsetof(CMFCPopupMenuBar, m_ptCursor) == 0x13a8, "CMFCPopupMenuBar::m_ptCursor");
+static_assert(offsetof(CMFCPopupMenuBar, m_arColumns) == 0x13b0, "CMFCPopupMenuBar::m_arColumns");
+static_assert(offsetof(CMFCPopupMenuBar, m_pDelayedPopupMenuButton) == 0x13d8, "CMFCPopupMenuBar::m_pDelayedPopupMenuButton");
+static_assert(offsetof(CMFCPopupMenuBar, m_pDelayedClosePopupMenuButton) == 0x13e0, "CMFCPopupMenuBar::m_pDelayedClosePopupMenuButton");
+static_assert(offsetof(CMFCPopupMenuBar, m_HiddenItemsAccel) == 0x13e8, "CMFCPopupMenuBar::m_HiddenItemsAccel");
+static_assert(sizeof(CMFCPopupMenu) == 0x19c8, "CMFCPopupMenu retail sizeof");
+static_assert(offsetof(CMFCPopupMenu, m_bAutoDestroyParent) == 0x1f0, "CMFCPopupMenu::m_bAutoDestroyParent");
+static_assert(offsetof(CMFCPopupMenu, m_pMessageWnd) == 0x1f8, "CMFCPopupMenu::m_pMessageWnd");
+static_assert(offsetof(CMFCPopupMenu, m_ptLocation) == 0x200, "CMFCPopupMenu::m_ptLocation");
+static_assert(offsetof(CMFCPopupMenu, m_ptLocationInitial) == 0x208, "CMFCPopupMenu::m_ptLocationInitial");
+static_assert(offsetof(CMFCPopupMenu, m_FinalSize) == 0x210, "CMFCPopupMenu::m_FinalSize");
+static_assert(offsetof(CMFCPopupMenu, m_strCaption) == 0x218, "CMFCPopupMenu::m_strCaption");
+static_assert(offsetof(CMFCPopupMenu, m_pMenuCustomizationPage) == 0x220, "CMFCPopupMenu::m_pMenuCustomizationPage");
+static_assert(offsetof(CMFCPopupMenu, m_pParentBtn) == 0x228, "CMFCPopupMenu::m_pParentBtn");
+static_assert(offsetof(CMFCPopupMenu, m_wndMenuBar) == 0x230, "CMFCPopupMenu::m_wndMenuBar");
+static_assert(offsetof(CMFCPopupMenu, m_DropDirection) == 0x1650, "CMFCPopupMenu::m_DropDirection");
+static_assert(offsetof(CMFCPopupMenu, m_hMenu) == 0x1658, "CMFCPopupMenu::m_hMenu");
+static_assert(offsetof(CMFCPopupMenu, m_bAutoDestroy) == 0x1660, "CMFCPopupMenu::m_bAutoDestroy");
+static_assert(offsetof(CMFCPopupMenu, m_bTrackMode) == 0x1664, "CMFCPopupMenu::m_bTrackMode");
+static_assert(offsetof(CMFCPopupMenu, m_bHasBeenResized) == 0x1668, "CMFCPopupMenu::m_bHasBeenResized");
+static_assert(offsetof(CMFCPopupMenu, m_bRightAlign) == 0x166c, "CMFCPopupMenu::m_bRightAlign");
+static_assert(offsetof(CMFCPopupMenu, m_bShown) == 0x1670, "CMFCPopupMenu::m_bShown");
+static_assert(offsetof(CMFCPopupMenu, m_bTobeDstroyed) == 0x1674, "CMFCPopupMenu::m_bTobeDstroyed");
+static_assert(offsetof(CMFCPopupMenu, m_nMenuBarHeight) == 0x1678, "CMFCPopupMenu::m_nMenuBarHeight");
+static_assert(offsetof(CMFCPopupMenu, m_iMaxWidth) == 0x167c, "CMFCPopupMenu::m_iMaxWidth");
+static_assert(offsetof(CMFCPopupMenu, m_iLogoWidth) == 0x1680, "CMFCPopupMenu::m_iLogoWidth");
+static_assert(offsetof(CMFCPopupMenu, m_nLastCommandID) == 0x1684, "CMFCPopupMenu::m_nLastCommandID");
+static_assert(offsetof(CMFCPopupMenu, m_nLogoLocation) == 0x1688, "CMFCPopupMenu::m_nLogoLocation");
+static_assert(offsetof(CMFCPopupMenu, m_AnimSize) == 0x168c, "CMFCPopupMenu::m_AnimSize");
+static_assert(offsetof(CMFCPopupMenu, m_bIsAnimRight) == 0x1694, "CMFCPopupMenu::m_bIsAnimRight");
+static_assert(offsetof(CMFCPopupMenu, m_bIsAnimDown) == 0x1698, "CMFCPopupMenu::m_bIsAnimDown");
+static_assert(offsetof(CMFCPopupMenu, m_bAnimationIsDone) == 0x169c, "CMFCPopupMenu::m_bAnimationIsDone");
+static_assert(offsetof(CMFCPopupMenu, m_bDisableAnimation) == 0x16a0, "CMFCPopupMenu::m_bDisableAnimation");
+static_assert(offsetof(CMFCPopupMenu, m_bScrollable) == 0x16a4, "CMFCPopupMenu::m_bScrollable");
+static_assert(offsetof(CMFCPopupMenu, m_bShowScrollBar) == 0x16a8, "CMFCPopupMenu::m_bShowScrollBar");
+static_assert(offsetof(CMFCPopupMenu, m_rectScrollUp) == 0x16ac, "CMFCPopupMenu::m_rectScrollUp");
+static_assert(offsetof(CMFCPopupMenu, m_rectScrollDn) == 0x16bc, "CMFCPopupMenu::m_rectScrollDn");
+static_assert(offsetof(CMFCPopupMenu, m_iScrollMode) == 0x16cc, "CMFCPopupMenu::m_iScrollMode");
+static_assert(offsetof(CMFCPopupMenu, m_iScrollBtnHeight) == 0x16d0, "CMFCPopupMenu::m_iScrollBtnHeight");
+static_assert(offsetof(CMFCPopupMenu, m_nMaxHeight) == 0x16d4, "CMFCPopupMenu::m_nMaxHeight");
+static_assert(offsetof(CMFCPopupMenu, m_iFadePercent) == 0x16d8, "CMFCPopupMenu::m_iFadePercent");
+static_assert(offsetof(CMFCPopupMenu, m_wndScrollBarVert) == 0x16e0, "CMFCPopupMenu::m_wndScrollBarVert");
+static_assert(offsetof(CMFCPopupMenu, m_bmpScreenSrc) == 0x17c8, "CMFCPopupMenu::m_bmpScreenSrc");
+static_assert(offsetof(CMFCPopupMenu, m_bmpScreenDst) == 0x17d8, "CMFCPopupMenu::m_bmpScreenDst");
+static_assert(offsetof(CMFCPopupMenu, m_bmpScreenTmp) == 0x17e8, "CMFCPopupMenu::m_bmpScreenTmp");
+static_assert(offsetof(CMFCPopupMenu, m_cFadeSrcBits) == 0x17f8, "CMFCPopupMenu::m_cFadeSrcBits");
+static_assert(offsetof(CMFCPopupMenu, m_cFadeDstBits) == 0x1800, "CMFCPopupMenu::m_cFadeDstBits");
+static_assert(offsetof(CMFCPopupMenu, m_cFadeTmpBits) == 0x1808, "CMFCPopupMenu::m_cFadeTmpBits");
+static_assert(offsetof(CMFCPopupMenu, m_iShadowSize) == 0x1810, "CMFCPopupMenu::m_iShadowSize");
+static_assert(offsetof(CMFCPopupMenu, m_bmpShadowRight) == 0x1818, "CMFCPopupMenu::m_bmpShadowRight");
+static_assert(offsetof(CMFCPopupMenu, m_bmpShadowBottom) == 0x1828, "CMFCPopupMenu::m_bmpShadowBottom");
+static_assert(offsetof(CMFCPopupMenu, m_pWndShadow) == 0x1838, "CMFCPopupMenu::m_pWndShadow");
+static_assert(offsetof(CMFCPopupMenu, m_bTearOffTracking) == 0x1840, "CMFCPopupMenu::m_bTearOffTracking");
+static_assert(offsetof(CMFCPopupMenu, m_bIsTearOffCaptionActive) == 0x1844, "CMFCPopupMenu::m_bIsTearOffCaptionActive");
+static_assert(offsetof(CMFCPopupMenu, m_rectTearOffCaption) == 0x1848, "CMFCPopupMenu::m_rectTearOffCaption");
+static_assert(offsetof(CMFCPopupMenu, m_wndToolTip) == 0x1858, "CMFCPopupMenu::m_wndToolTip");
+static_assert(offsetof(CMFCPopupMenu, m_bResizeTracking) == 0x1978, "CMFCPopupMenu::m_bResizeTracking");
+static_assert(offsetof(CMFCPopupMenu, m_bWasResized) == 0x197c, "CMFCPopupMenu::m_bWasResized");
+static_assert(offsetof(CMFCPopupMenu, m_bIsResizeBarOnTop) == 0x1980, "CMFCPopupMenu::m_bIsResizeBarOnTop");
+static_assert(offsetof(CMFCPopupMenu, m_bIsResizable) == 0x1984, "CMFCPopupMenu::m_bIsResizable");
+static_assert(offsetof(CMFCPopupMenu, m_sizeMinResize) == 0x1988, "CMFCPopupMenu::m_sizeMinResize");
+static_assert(offsetof(CMFCPopupMenu, m_sizeCurrent) == 0x1990, "CMFCPopupMenu::m_sizeCurrent");
+static_assert(offsetof(CMFCPopupMenu, m_rectResize) == 0x1998, "CMFCPopupMenu::m_rectResize");
+static_assert(offsetof(CMFCPopupMenu, m_bQuickCusomize) == 0x19a8, "CMFCPopupMenu::m_bQuickCusomize");
+static_assert(offsetof(CMFCPopupMenu, m_bEscClose) == 0x19ac, "CMFCPopupMenu::m_bEscClose");
+static_assert(offsetof(CMFCPopupMenu, m_QuickType) == 0x19b0, "CMFCPopupMenu::m_QuickType");
+static_assert(offsetof(CMFCPopupMenu, m_pParentRibbonElement) == 0x19b8, "CMFCPopupMenu::m_pParentRibbonElement");
+static_assert(offsetof(CMFCPopupMenu, m_hwndConnectedFloaty) == 0x19c0, "CMFCPopupMenu::m_hwndConnectedFloaty");
+static_assert(sizeof(CMFCToolBarMenuButtonsButton) == 0x90, "CMFCToolBarMenuButtonsButton retail sizeof");
+static_assert(offsetof(CMFCToolBarMenuButtonsButton, m_uiSystemCommand) == 0x88, "CMFCToolBarMenuButtonsButton::m_uiSystemCommand");
+static_assert(sizeof(CGlobalUtils) == 0x10, "CGlobalUtils retail sizeof");
+static_assert(offsetof(CGlobalUtils, m_bDialogApp) == 0x8, "CGlobalUtils::m_bDialogApp");
+static_assert(offsetof(CGlobalUtils, m_bIsDragging) == 0xc, "CGlobalUtils::m_bIsDragging");
+
+namespace openmfc::detail {
+extern CContextMenuManager* g_pContextMenuManager;
+extern CTooltipManager* g_pTooltipManager;
+}
+
+static_assert(sizeof(CShellManager) == 0x18 && offsetof(CShellManager, m_pMalloc) == 8 && offsetof(CShellManager, m_lpszInitialPath) == 0x10, "CShellManager retail ABI");

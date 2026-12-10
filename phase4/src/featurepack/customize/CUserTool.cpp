@@ -1,3 +1,4 @@
+#include "detail/FrameFamilyVtables.h"
 // CUserTool — OpenMFC implementation.
 // Sources: cbarcore.cpp, mfccore.cpp
 
@@ -6,13 +7,18 @@
 #include "detail/CbarcoreSupport.h"
 #include "detail/MfccoreSupport.h"
 
+namespace {
+struct UserToolMembers : CUserTool {
+    static HICON& Icon(void* p) { return static_cast<CUserTool*>(p)->*(&UserToolMembers::m_hIcon); }
+    static CString& Command(void* p) { return static_cast<CUserTool*>(p)->*(&UserToolMembers::m_strCommand); }
+};
+}
 // Symbol: ?CopyIconToClipboard@CUserTool@@QEAAHXZ
 extern "C" int MS_ABI impl__CopyIconToClipboard_CUserTool__QEAAHXZ(void* pThis) {
-    std::lock_guard<std::mutex> lock(g_userToolMutex);
-    auto it = g_userTools.find(pThis);
-    if (it == g_userTools.end() || !it->second.icon || !::OpenClipboard(nullptr)) return FALSE;
+    HICON icon = UserToolMembers::Icon(pThis);
+    if (!icon || !::OpenClipboard(nullptr)) return FALSE;
     ::EmptyClipboard();
-    HICON copy = (HICON)::CopyImage(it->second.icon, IMAGE_ICON, 0, 0, LR_COPYFROMRESOURCE);
+    HICON copy = (HICON)::CopyImage(icon, IMAGE_ICON, 0, 0, LR_COPYFROMRESOURCE);
     if (!copy) {
         ::CloseClipboard();
         return FALSE;
@@ -23,15 +29,15 @@ extern "C" int MS_ABI impl__CopyIconToClipboard_CUserTool__QEAAHXZ(void* pThis) 
 }
 // Symbol: ?CreateObject@CUserTool@@SAPEAVCObject@@XZ
 extern "C" CObject* MS_ABI impl__CreateObject_CUserTool__SAPEAVCObject__XZ() {
-    return reinterpret_cast<CObject*>(new char[sizeof(void*)]);
+    return new CUserTool();
 }
 // Symbol: ?DeleteIcon@CUserTool@@MEAAXXZ
 extern "C" void MS_ABI impl__DeleteIcon_CUserTool__MEAAXXZ(void* pThis) {
-    std::lock_guard<std::mutex> lock(g_userToolMutex);
-    auto& state = g_userTools[pThis];
-    if (state.icon) {
-        ::DestroyIcon(state.icon);
-        state.icon = nullptr;
+    HICON& icon = UserToolMembers::Icon(pThis);
+    if (icon) {
+        HICON shared = ::LoadIconW(nullptr, MAKEINTRESOURCEW(IDI_APPLICATION));
+        if (icon != shared) ::DestroyIcon(icon);
+        icon = nullptr;
     }
 }
 // GetRuntimeClass/GetThisClass for CUserTool live in featurepack/customize/RuntimeClasses.cpp
@@ -43,44 +49,28 @@ extern "C" void MS_ABI impl__DeleteIcon_CUserTool__MEAAXXZ(void* pThis) {
 // 0xFFFF value would have mis-versioned CUserTool serialization.
 // Symbol: ?Invoke@CUserTool@@UEAAHXZ
 extern "C" int MS_ABI impl__Invoke_CUserTool__UEAAHXZ(void* pThis) {
-    std::wstring command;
-    {
-        std::lock_guard<std::mutex> lock(g_userToolMutex);
-        command = g_userTools[pThis].command;
-    }
-    if (command.empty()) return FALSE;
-    HINSTANCE result = ::ShellExecuteW(nullptr, L"open", command.c_str(), nullptr, nullptr, SW_SHOWNORMAL);
-    return (UINT_PTR)result > 32;
+    return static_cast<CUserTool*>(pThis)->CUserTool::Invoke();
 }
 // Symbol: ?LoadDefaultIcon@CUserTool@@MEAAPEAUHICON__@@XZ
 extern "C" HICON MS_ABI impl__LoadDefaultIcon_CUserTool__MEAAPEAUHICON____XZ(void* pThis) {
-    std::lock_guard<std::mutex> lock(g_userToolMutex);
-    auto& state = g_userTools[pThis];
-    if (!state.icon) {
-        state.icon = ::LoadIconW(nullptr, MAKEINTRESOURCEW(IDI_APPLICATION));
-    }
-    return state.icon;
+    return ::LoadIconW(nullptr, MAKEINTRESOURCEW(IDI_APPLICATION));
 }
 // Symbol: ?Serialize@CUserTool@@UEAAXAEAVCArchive@@@Z
 extern "C" void MS_ABI impl__Serialize_CUserTool__UEAAXAEAVCArchive___Z(void* pThis, CArchive* ar) {
-    if (!ar) return;
-    std::lock_guard<std::mutex> lock(g_userToolMutex);
-    CString command(g_userTools[pThis].command.c_str());
-    if (ar->IsStoring()) {
-        *ar << command;
-    } else {
-        *ar >> command;
-        g_userTools[pThis].command = (const wchar_t*)command;
-    }
+    if (ar) static_cast<CUserTool*>(pThis)->CUserTool::Serialize(*ar);
 }
 // Symbol: ?SetCommand@CUserTool@@QEAAXPEB_W@Z
 extern "C" void MS_ABI impl__SetCommand_CUserTool__QEAAXPEB_W_Z(void* pThis, const wchar_t* lpszCmd) {
-    std::lock_guard<std::mutex> lock(g_userToolMutex);
-    g_userTools[pThis].command = lpszCmd ? lpszCmd : L"";
+    // Retail 0x183390 refreshes the icon only when the command changes.
+    if (!lpszCmd || UserToolMembers::Command(pThis) == lpszCmd) return;
+    UserToolMembers::Command(pThis) = lpszCmd;
+    auto** table = *static_cast<void***>(pThis);
+    reinterpret_cast<void(*)(void*)>(table[8])(pThis);
+    UserToolMembers::Icon(pThis) = reinterpret_cast<HICON(*)(void*)>(table[6])(pThis);
 }
 // Symbol: ?SetToolIcon@CUserTool@@UEAAPEAUHICON__@@XZ
 extern "C" HICON MS_ABI impl__SetToolIcon_CUserTool__UEAAPEAUHICON____XZ(void* pThis) {
-    return impl__LoadDefaultIcon_CUserTool__MEAAPEAUHICON____XZ(pThis);
+    return reinterpret_cast<HICON(*)(void*)>((*static_cast<void***>(pThis))[7])(pThis);
 }
 // Symbol: ?DrawToolIcon@CUserTool@@QEAAXPEAVCDC@@AEBVCRect@@@Z
 extern "C" void MS_ABI impl__DrawToolIcon_CUserTool__QEAAXPEAVCDC__AEBVCRect___Z(
@@ -91,8 +81,12 @@ extern "C" void MS_ABI impl__DrawToolIcon_CUserTool__QEAAXPEAVCDC__AEBVCRect___Z
 extern "C" void* MS_ABI impl___0CUserTool__QEAA_XZ(void* pThis) { return new (pThis) CUserTool(); }
 // Symbol: ??1CUserTool@@UEAA@XZ
 extern "C" void MS_ABI impl___1CUserTool__UEAA_XZ(CUserTool* pThis) { if (pThis) pThis->CUserTool::~CUserTool(); }
-CUserTool::CUserTool() : m_uiCmdId(0), m_hIcon(nullptr) {}
-CUserTool::~CUserTool() {}
+CUserTool::CUserTool() : m_uiCmdId(0), m_hIcon(nullptr) {
+    // Retail 0x182b50 initializes the four strings, ID, icon and all nine slots.
+    openmfc::detail::InstallRetailVft(this, g_retailVft_CUserTool);
+}
+CUserTool::~CUserTool() {
+    openmfc::detail::InstallRetailVft(this, g_retailVft_CUserTool); impl__DeleteIcon_CUserTool__MEAAXXZ(this); }
 int CUserTool::Invoke() {
     if (m_strCommand.IsEmpty()) return 0;
 
@@ -107,24 +101,16 @@ int CUserTool::Invoke() {
     return (UINT_PTR)result > 32;
 }
 void CUserTool::Serialize(CArchive& ar) {
-    if (ar.IsStoring()) {
-        ar << m_strLabel << m_strArguments << m_strInitialDirectory;
-        ar << m_uiCmdId << m_strCommand;
-        ar << static_cast<BOOL>(m_hIcon != nullptr);
-    } else {
-        ar >> m_strLabel;
-        ar >> m_strArguments;
-        ar >> m_strInitialDirectory;
-        ar >> m_uiCmdId;
-        ar >> m_strCommand;
-        BOOL hasIcon = FALSE;
-        ar >> hasIcon;
-        if (!hasIcon && m_hIcon) {
-            DestroyIcon(m_hIcon);
-            m_hIcon = nullptr;
-        }
+    // Retail 0x182d10.
+    if (ar.IsStoring()) ar << m_strLabel << m_strCommand << m_strArguments << m_strInitialDirectory << m_uiCmdId;
+    else {
+        CString command;
+        ar >> m_strLabel >> command;
+        impl__SetCommand_CUserTool__QEAAXPEB_W_Z(this, command);
+        ar >> m_strArguments >> m_strInitialDirectory >> m_uiCmdId;
     }
 }
+
 void CUserTool::DrawToolIcon(CDC* pDC, const CRect& rectImage) {
     if (pDC == nullptr || m_hIcon == nullptr) return;
 

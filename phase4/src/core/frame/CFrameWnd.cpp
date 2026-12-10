@@ -1,3 +1,4 @@
+#include "detail/FrameVirtualCall.h"
 // CFrameWnd — OpenMFC implementation.
 // Sources: frame_font_exports.cpp, wincore.cpp
 
@@ -437,9 +438,9 @@ void CFrameWnd::InitialUpdateFrame(CDocument* pDoc, int bMakeVisible) {
         SetActiveView(pFirstView, TRUE);
     }
     if (m_hWnd) {
-        RecalcLayout(TRUE);
+        openmfc::detail::FrameCompatibleVirtualCall<0x300>(this, &CFrameWnd::RecalcLayout, TRUE);
         if (bMakeVisible) {
-            ActivateFrame(SW_SHOW);
+            openmfc::detail::FrameCompatibleVirtualCall<0x308>(this, &CFrameWnd::ActivateFrame, SW_SHOW);
         }
     }
 }
@@ -504,13 +505,13 @@ void CFrameWnd::OnClose() {
     if (!hwnd) return;
     if (auto* impl = openmfc::detail::FindTearOffFrameImpl(this))
         impl__OnCloseFrame_CFrameImpl__IEAAXXZ(impl);
-    if (::IsWindow(hwnd)) DestroyWindow();
+    if (::IsWindow(hwnd)) openmfc::detail::FrameCompatibleVirtualCall<0x0d0>(this, &CWnd::DestroyWindow);
 }
 int CFrameWnd::OnCommand(unsigned __int64 wParam, __int64 lParam) {
     (void)lParam;
     unsigned int nID = static_cast<unsigned int>(LOWORD(static_cast<WPARAM>(wParam)));
     int nCode = static_cast<int>(HIWORD(static_cast<WPARAM>(wParam)));
-    if (OnCmdMsg(nID, nCode, nullptr, nullptr)) {
+    if (openmfc::detail::FrameCompatibleVirtualCall<0x028>(this, &CFrameWnd::OnCmdMsg, nID, nCode, nullptr, nullptr)) {
         return TRUE;
     }
     return CWnd::OnCommand(static_cast<uintptr_t>(wParam), static_cast<intptr_t>(lParam));
@@ -524,7 +525,7 @@ __int64 CFrameWnd::OnCommandHelp(unsigned __int64 wParam, __int64 lParam) {
         HELPINFO* pHelp = reinterpret_cast<HELPINFO*>(static_cast<LPARAM>(lParam));
         if (pHelp && pHelp->dwContextId) {
             CString text;
-            GetMessageString(static_cast<unsigned int>(pHelp->dwContextId), text);
+            openmfc::detail::FrameCompatibleVirtualCall<0x2f8>(this, &CFrameWnd::GetMessageString, static_cast<unsigned int>(pHelp->dwContextId), text);
             SetMessageText(static_cast<const wchar_t*>(text));
             return 1;
         }
@@ -556,7 +557,7 @@ int CFrameWnd::OnCreateClient(CREATESTRUCTW* lpcs, CCreateContext* pContext) {
 }
 int CFrameWnd::OnCreateHelper(CREATESTRUCTW* lpcs, CCreateContext* pContext) {
     ::DragAcceptFiles(m_hWnd, TRUE);
-    return OnCreateClient(lpcs, pContext);
+    return openmfc::detail::FrameCompatibleVirtualCall<0x350>(this, &CFrameWnd::OnCreateClient, lpcs, pContext);
 }
 void CFrameWnd::OnDDEExecute(CWnd* pWnd, void* pData) {
     // Real MFC unpacks the WM_DDE_EXECUTE command block and routes it through
@@ -668,7 +669,7 @@ void CFrameWnd::OnEnterIdle(unsigned int nWhy, CWnd* pWho) {
         return;
     }
     if (nWhy == MSGF_MENU || nWhy == MSGF_DIALOGBOX || nWhy == MSGF_MESSAGEBOX) {
-        CMenu* pMenu = GetMenu();
+        CMenu* pMenu = openmfc::detail::FrameCompatibleVirtualCall<0x0e8>(this, &CFrameWnd::GetMenu);
         if (auto* pFrame = pWho ? dynamic_cast<CFrameWnd*>(pWho) : nullptr) {
             CMenu* pCandidate = pFrame->GetMenu();
             if (pCandidate) {
@@ -676,7 +677,7 @@ void CFrameWnd::OnEnterIdle(unsigned int nWhy, CWnd* pWho) {
             }
         }
         HMENU hMenu = pMenu ? pMenu->m_hMenu : nullptr;
-        OnUpdateFrameMenu(hMenu);
+        openmfc::detail::FrameCompatibleVirtualCall<0x360>(this, &CFrameWnd::OnUpdateFrameMenu, hMenu);
         SetMessageText(pWho ? L"Idle in command mode" : L"Idle");
     } else if (pWho && pWho->m_hWnd == m_hWnd) {
         SetMessageText(L"Idle");
@@ -718,7 +719,7 @@ __int64 CFrameWnd::OnHelpPromptAddr(unsigned __int64 wParam, __int64 lParam) {
     auto* pHelp = reinterpret_cast<HELPINFO*>(static_cast<LPARAM>(lParam));
     if (pHelp && pHelp->dwContextId) {
         CString message;
-        GetMessageString(static_cast<unsigned int>(pHelp->dwContextId), message);
+        openmfc::detail::FrameCompatibleVirtualCall<0x2f8>(this, &CFrameWnd::GetMessageString, static_cast<unsigned int>(pHelp->dwContextId), message);
         SetMessageText(message.GetString());
         return 1;
     }
@@ -740,11 +741,11 @@ void CFrameWnd::OnIdleUpdateCmdUI() {
     auto& flags = m_retailTail.m_dwBorderFlags;
     if (flags & idleMenu) {
         flags &= ~idleMenu;
-        OnUpdateFrameMenu(m_retailTail.m_hMenuAlt);
+        openmfc::detail::FrameCompatibleVirtualCall<0x360>(this, &CFrameWnd::OnUpdateFrameMenu, m_retailTail.m_hMenuAlt);
     }
-    if (flags & idleTitle) OnUpdateFrameTitle(TRUE);
+    if (flags & idleTitle) openmfc::detail::FrameCompatibleVirtualCall<0x358>(this, &CFrameWnd::OnUpdateFrameTitle, TRUE);
     if (flags & idleLayout) {
-        RecalcLayout((flags & idleNotify) != 0);
+        openmfc::detail::FrameCompatibleVirtualCall<0x300>(this, &CFrameWnd::RecalcLayout, (flags & idleNotify) != 0);
         ::UpdateWindow(m_hWnd);
     }
     if (m_nIDTracking != m_nIDLastMessage) ::SendMessageW(m_hWnd, 0x0362, m_nIDTracking, 0);
@@ -812,7 +813,7 @@ void CFrameWnd::OnMenuSelect(unsigned int nItemID, unsigned int nFlags, HMENU hS
         return;
     }
     CString text;
-    GetMessageString(nItemID, text);
+    openmfc::detail::FrameCompatibleVirtualCall<0x2f8>(this, &CFrameWnd::GetMessageString, nItemID, text);
     SetMessageText(text.GetString());
 }
 int CFrameWnd::OnNcActivate(int bActive) {
@@ -871,12 +872,12 @@ __int64 CFrameWnd::OnSetMessageString(unsigned __int64 wParam, __int64 lParam) {
     const UINT previous = m_nIDLastMessage;
     UINT id = static_cast<UINT>(wParam);
     m_nFlags &= ~0x40;
-    if (auto* messageBar = GetMessageBar()) {
+    if (auto* messageBar = openmfc::detail::FrameCompatibleVirtualCall<0x340>(this, &CFrameWnd::GetMessageBar)) {
         CString message;
         auto* text = reinterpret_cast<const wchar_t*>(lParam);
         if (!text && id) {
             if (id == 0xef06 && m_retailTail.m_lpfnCloseProc) id += 0xff;
-            GetMessageString(id, message);
+            openmfc::detail::FrameCompatibleVirtualCall<0x2f8>(this, &CFrameWnd::GetMessageString, id, message);
             text = message.GetString();
         }
         ::SetWindowTextW(messageBar->m_hWnd, text);
@@ -909,7 +910,7 @@ void CFrameWnd::OnSize(unsigned int nType, int cx, int cy) {
     (void)cx;
     (void)cy;
     Default();
-    if (nType != SIZE_MINIMIZED) RecalcLayout(TRUE);
+    if (nType != SIZE_MINIMIZED) openmfc::detail::FrameCompatibleVirtualCall<0x300>(this, &CFrameWnd::RecalcLayout, TRUE);
 }
 void CFrameWnd::OnSysCommand(unsigned int nID, __int64 lParam) {
     (void)lParam;
@@ -951,7 +952,7 @@ BOOL CFrameWnd::OnToolTipText(unsigned int nID, NMHDR* pNMHDR, __int64* lResult)
 
         CString text;
         if (toolId) {
-            GetMessageString(toolId, text);
+            openmfc::detail::FrameCompatibleVirtualCall<0x2f8>(this, &CFrameWnd::GetMessageString, toolId, text);
             if (!text.IsEmpty()) {
                 lstrcpynW(pTTT->lpszText, text.GetString(), 80);
                 handled = TRUE;
@@ -1001,7 +1002,7 @@ void CFrameWnd::OnUpdateFrameTitle(int bAddToTitle) {
     // Compose the caption bar text: "<document> - <app>" when the frame adds the
     // active document's title, otherwise just the app name. This updates the
     // window title (SetWindowText) — never the status/message line.
-    CDocument* pDoc = bAddToTitle ? GetActiveDocument() : nullptr;
+    CDocument* pDoc = bAddToTitle ? openmfc::detail::FrameCompatibleVirtualCall<0x2e8>(this, &CFrameWnd::GetActiveDocument) : nullptr;
     UpdateFrameTitleForDocument(pDoc ? pDoc->GetTitle() : nullptr);
 }
 void CFrameWnd::OnUpdateKeyIndicator(CCmdUI* pCmdUI) {
@@ -1069,7 +1070,7 @@ int CFrameWnd::SetMenu(CMenu* pMenu) {
 
 void CFrameWnd::SetMessageText(unsigned int nStringID) {
     CString message;
-    GetMessageString(nStringID, message);
+    openmfc::detail::FrameCompatibleVirtualCall<0x2f8>(this, &CFrameWnd::GetMessageString, nStringID, message);
     SetMessageText(message.GetString());
 }
 void CFrameWnd::SetMessageText(const wchar_t* lpszText) {
@@ -1078,7 +1079,7 @@ void CFrameWnd::SetMessageText(const wchar_t* lpszText) {
         return;
     }
 
-    CWnd* pMessageBar = GetMessageBar();
+    CWnd* pMessageBar = openmfc::detail::FrameCompatibleVirtualCall<0x340>(this, &CFrameWnd::GetMessageBar);
     if (pMessageBar && pMessageBar->m_hWnd) {
         ::SendMessageW(pMessageBar->m_hWnd, SB_SETTEXTW, 0, (LPARAM)text);
     } else {

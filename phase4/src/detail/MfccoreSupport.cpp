@@ -72,7 +72,7 @@ IMPLEMENT_DYNAMIC(CDockingManager, CObject)
 IMPLEMENT_DYNAMIC(CFrameWndEx, CFrameWnd)
 IMPLEMENT_DYNAMIC(CMDIFrameWndEx, CMDIFrameWnd)
 IMPLEMENT_DYNAMIC(CMDIChildWndEx, CMDIChildWnd)
-IMPLEMENT_DYNAMIC(CMFCToolBarMenuButtonsButton, CMFCToolBarMenuButton)
+IMPLEMENT_DYNAMIC(CMFCToolBarMenuButtonsButton, CMFCToolBarButton)
 IMPLEMENT_DYNAMIC(CContextMenuManager, CObject)
 IMPLEMENT_DYNAMIC(CKeyboardManager, CObject)
 IMPLEMENT_DYNAMIC(CTooltipManager, CObject)
@@ -102,7 +102,7 @@ decltype(openmfc::docking_state::PaneCoreStateMutex()) g_paneCoreStateMutex_Mfcc
 decltype(openmfc::docking_state::PaneCoreStates()) g_paneCoreState_Mfccore = openmfc::docking_state::PaneCoreStates();
 thread_local std::unordered_map<const CDockingManager*, DockingManagerState> g_dockingStates;
 DockingManagerState& EnsureDockingState(const CDockingManager* pManager) {
-    return g_dockingStates[pManager];
+    return g_dockingStates.try_emplace(pManager, pManager).first->second;
 }
 const DockingManagerState* FindDockingState(const CDockingManager* pManager) {
     auto it = g_dockingStates.find(pManager);
@@ -164,45 +164,59 @@ UINT PaneCommandID(const CBasePane* pPane) {
     if (!hwnd) return 0;
     return static_cast<UINT>(::GetDlgCtrlID(hwnd));
 }
-thread_local std::unordered_map<const CMFCPopupMenu*, PopupMenuState> g_popupMenuStates;
-thread_local std::unordered_map<const CMFCMenuBar*, MenuBarState> g_menuBarStates;
-thread_local std::unordered_map<const CMFCToolBar*, ToolBarState> g_toolBarStates;
+thread_local openmfc::detail::FrameAuxiliaryStore<const CMFCPopupMenu*, PopupMenuState> g_popupMenuStates;
+thread_local openmfc::detail::FrameAuxiliaryStore<const CMFCMenuBar*, MenuBarState> g_menuBarStates;
+thread_local openmfc::detail::FrameAuxiliaryStore<const CMFCToolBar*, ToolBarState> g_toolBarStates;
 decltype(openmfc::ribbon_state::RibbonPanelStates()) g_ribbonPanelStates = openmfc::ribbon_state::RibbonPanelStates();
 decltype(openmfc::ribbon_state::RibbonCategoryStates()) g_ribbonCategoryStates = openmfc::ribbon_state::RibbonCategoryStates();
 decltype(openmfc::ribbon_state::RibbonBarStates()) g_ribbonBarStates = openmfc::ribbon_state::RibbonBarStates();
-thread_local std::unordered_map<const CMFCPopupMenuBar*, PopupMenuBarState> g_popupMenuBarStates;
+thread_local openmfc::detail::FrameAuxiliaryStore<const CMFCPopupMenuBar*, PopupMenuBarState> g_popupMenuBarStates;
 thread_local std::unordered_map<const CMFCToolBarMenuButton*, MenuButtonState> g_menuButtonStates;
-thread_local std::unordered_map<const CContextMenuManager*, ContextMenuState> g_contextMenuStates;
+
 thread_local std::unordered_map<const CTooltipManager*, TooltipManagerState> g_tooltipManagerStates;
 thread_local std::unordered_map<const CMFCButton*, MFCButtonState> g_mfcButtonStates;
 thread_local std::unordered_map<const CMenuHash*, MenuHashState> g_menuHashStates;
 thread_local std::unordered_map<const CMFCBaseTabCtrl*, TabCtrlState> g_tabCtrlStates;
 std::unordered_map<const CWinAppEx*, WinAppExState> g_winAppExStates;
-int g_mouseManagerToken = 0;
-int g_shellManagerToken = 0;
-CUserToolsManager g_userToolsManager;
 BOOL g_forceMenuFocus = FALSE;
 BOOL g_showAllAccelerators = FALSE;
-CUserToolsManager* afxUserToolsManager = &g_userToolsManager;
 CFont* g_menuFontPtr = nullptr;
 COLORREF g_visualAccentColor = RGB(0, 120, 215);
 COLORREF g_visualBackgroundColor = RGB(240, 240, 240);
 COLORREF g_visualBorderColor = RGB(160, 160, 160);
-void ClearPopupMenuState(const CMFCPopupMenu* pMenu) {
-    auto it = g_popupMenuStates.find(pMenu);
-    if (it == g_popupMenuStates.end()) return;
-    for (CMFCToolBarMenuButton* item : it->second.ownedItems) {
-        delete item;
+namespace {
+void ClearNativeMenuButtons(CMFCToolBar& bar, std::unordered_set<CMFCToolBarButton*> owned) {
+    auto position = bar.m_Buttons.GetHeadPosition();
+    while (position != CObList::POSITION(nullptr))
+        owned.insert(static_cast<CMFCToolBarButton*>(bar.m_Buttons.GetNext(position)));
+    bar.m_Buttons.RemoveAll();
+    auto toolbar = g_toolBarStates.find(&bar);
+    if (toolbar != g_toolBarStates.end()) {
+        for (auto* button : owned) toolbar->second.ownedButtons.erase(button);
+        if (owned.count(toolbar->second.customizeButton.get())) toolbar->second.customizeButton.release();
     }
-    g_popupMenuStates.erase(it);
+    for (auto* button : owned) delete button;
 }
-void ClearMenuBarState(const CMFCMenuBar* pMenuBar) {
-    auto it = g_menuBarStates.find(pMenuBar);
-    if (it == g_menuBarStates.end()) return;
-    for (CMFCToolBarButton* item : it->second.ownedItems) {
-        delete item;
+}
+void ClearPopupMenuState(const CMFCPopupMenu* menu) {
+    auto popup = g_popupMenuStates.find(menu);
+    std::unordered_set<CMFCToolBarButton*> owned;
+    if (popup != g_popupMenuStates.end())
+        owned.insert(popup->second.ownedItems.begin(), popup->second.ownedItems.end());
+    auto bar = g_popupMenuBarStates.find(&menu->m_wndMenuBar);
+    if (bar != g_popupMenuBarStates.end()) {
+        owned.insert(bar->second.ownedItems.begin(), bar->second.ownedItems.end());
+        bar->second.ownedItems.clear();
     }
-    g_menuBarStates.erase(it);
+    ClearNativeMenuButtons(const_cast<CMFCPopupMenuBar&>(menu->m_wndMenuBar), std::move(owned));
+    if (popup != g_popupMenuStates.end()) g_popupMenuStates.erase(popup);
+}
+void ClearMenuBarState(const CMFCMenuBar* menu) {
+    auto state = g_menuBarStates.find(menu);
+    std::unordered_set<CMFCToolBarButton*> owned;
+    if (state != g_menuBarStates.end()) owned = std::move(state->second.ownedItems);
+    ClearNativeMenuButtons(*const_cast<CMFCMenuBar*>(menu), std::move(owned));
+    if (state != g_menuBarStates.end()) g_menuBarStates.erase(state);
 }
 void ClearToolBarButtons(ToolBarState& state) {
     for (auto* button : state.ownedButtons) delete button;
@@ -351,11 +365,6 @@ CMFCToolBarButton* CloneToolBarButton(const CMFCToolBarButton& button) {
         auto* cloned = new (std::nothrow) CMFCToolBarMenuButtonsButton();
         if (cloned) {
             CopyToolBarButtonBaseFields(cloned, button);
-            if (button.IsKindOf(RUNTIME_CLASS(CMFCToolBarMenuButton))) {
-                const auto& menuButton = static_cast<const CMFCToolBarMenuButton&>(button);
-                cloned->m_hMenu = menuButton.m_hMenu;
-                CopyMenuButtonState(cloned, &menuButton);
-            }
             cloned->m_uiSystemCommand = static_cast<const CMFCToolBarMenuButtonsButton&>(button).m_uiSystemCommand;
         }
         return cloned;
@@ -399,13 +408,12 @@ CMFCToolBarButton* CloneToolBarButton(const CMFCToolBarButton& button) {
     }
     return new (std::nothrow) CMFCToolBarButton(button);
 }
-void ClearPopupMenuBarState(const CMFCPopupMenuBar* pMenuBar) {
-    auto it = g_popupMenuBarStates.find(pMenuBar);
-    if (it == g_popupMenuBarStates.end()) return;
-    for (CMFCToolBarMenuButton* item : it->second.ownedItems) {
-        delete item;
-    }
-    g_popupMenuBarStates.erase(it);
+void ClearPopupMenuBarState(const CMFCPopupMenuBar* bar) {
+    auto state = g_popupMenuBarStates.find(bar);
+    std::unordered_set<CMFCToolBarButton*> owned;
+    if (state != g_popupMenuBarStates.end()) owned.insert(state->second.ownedItems.begin(), state->second.ownedItems.end());
+    ClearNativeMenuButtons(*const_cast<CMFCPopupMenuBar*>(bar), std::move(owned));
+    if (state != g_popupMenuBarStates.end()) g_popupMenuBarStates.erase(state);
 }
 std::wstring CurrentAppExSection(CWinAppEx* app) {
     if (!app) return L"";
@@ -525,7 +533,7 @@ CMFCToolBarMenuButton* CreateMenuButtonFromMenu(HMENU hMenu, int index) {
     }
     return button;
 }
-void ImportMenuIntoPopupItems(HMENU hMenu, std::vector<CMFCToolBarMenuButton*>& items,
+void ImportMenuIntoPopupItems(HMENU hMenu, openmfc::detail::FrameListView<CMFCToolBarMenuButton*>& items,
                               std::unordered_set<CMFCToolBarMenuButton*>& ownedItems) {
     for (CMFCToolBarMenuButton* item : ownedItems) {
         delete item;
@@ -675,14 +683,6 @@ void DrawRectText(CDC* pDC, CRect rect, const wchar_t* text, COLORREF color) {
     ::DrawTextW(hdc, text, -1, &nativeRect, DT_CENTER | DT_VCENTER | DT_SINGLELINE | DT_NOPREFIX);
     ::SetBkMode(hdc, oldMode);
     ::SetTextColor(hdc, oldText);
-}
-void DestroyContextMenus(ContextMenuState& state) {
-    for (auto& entry : state.ownedMenusById) {
-        if (entry.second) ::DestroyMenu(entry.second);
-    }
-    state.menusById.clear();
-    state.ownedMenusById.clear();
-    state.idsByName.clear();
 }
 void SyncVisualManagerExports() {
     impl__m_pRTIDefault_CMFCVisualManager__1PEAUCRuntimeClass__EA = g_pDefaultVisualManagerClass;
@@ -1280,3 +1280,39 @@ unsigned long MS_ABI DrawPropertySheetListItemFallback(
     return TRUE;
 }
 } } }  // namespace openmfc::detail::mfccore
+
+CContextMenuManager* openmfc::detail::g_pContextMenuManager = nullptr;
+CTooltipManager* openmfc::detail::g_pTooltipManager = nullptr;
+
+extern "C" CObject* MS_ABI impl__CreateObject_CFrameWndEx__SAPEAVCObject__XZ();
+extern "C" CObject* MS_ABI impl__CreateObject_CMDIFrameWndEx__SAPEAVCObject__XZ();
+extern "C" CObject* MS_ABI impl__CreateObject_CMDIChildWndEx__SAPEAVCObject__XZ();
+extern "C" CObject* MS_ABI impl__CreateObject_CMFCMenuBar__SAPEAVCObject__XZ();
+extern "C" CObject* MS_ABI impl__CreateObject_CMFCPopupMenu__SAPEAVCObject__XZ();
+extern "C" CObject* MS_ABI impl__CreateObject_CMFCPopupMenuBar__SAPEAVCObject__XZ();
+extern "C" CObject* MS_ABI impl__CreateObject_CMFCToolBarMenuButtonsButton__SAPEAVCObject__XZ();
+extern CRuntimeClass classCUserTool;
+extern "C" CObject* MS_ABI impl__CreateObject_CUserTool__SAPEAVCObject__XZ();
+extern CRuntimeClass classCMFCMenuBar;
+extern CRuntimeClass classCMFCPopupMenu;
+extern CRuntimeClass classCMFCPopupMenuBar;
+extern CRuntimeClass classCMFCToolBarMenuButtonsButton;
+namespace {
+struct FrameFamilyFactories {
+    FrameFamilyFactories() {
+        // Both the C++ descriptors and exported RTTI descriptors use the same
+        // complete constructors. The menu descriptors are also used by CArchive.
+        classCUserTool.m_pfnCreateObject = &impl__CreateObject_CUserTool__SAPEAVCObject__XZ;
+        CFrameWndEx::classCFrameWndEx.m_pfnCreateObject = &impl__CreateObject_CFrameWndEx__SAPEAVCObject__XZ;
+        CMDIFrameWndEx::classCMDIFrameWndEx.m_pfnCreateObject = &impl__CreateObject_CMDIFrameWndEx__SAPEAVCObject__XZ;
+        CMDIChildWndEx::classCMDIChildWndEx.m_pfnCreateObject = &impl__CreateObject_CMDIChildWndEx__SAPEAVCObject__XZ;
+        CMFCMenuBar::classCMFCMenuBar.m_pfnCreateObject = classCMFCMenuBar.m_pfnCreateObject = &impl__CreateObject_CMFCMenuBar__SAPEAVCObject__XZ;
+        CMFCPopupMenu::classCMFCPopupMenu.m_pfnCreateObject = classCMFCPopupMenu.m_pfnCreateObject = &impl__CreateObject_CMFCPopupMenu__SAPEAVCObject__XZ;
+        CMFCPopupMenuBar::classCMFCPopupMenuBar.m_pfnCreateObject = classCMFCPopupMenuBar.m_pfnCreateObject = &impl__CreateObject_CMFCPopupMenuBar__SAPEAVCObject__XZ;
+        CMFCToolBarMenuButtonsButton::classCMFCToolBarMenuButtonsButton.m_pfnCreateObject = classCMFCToolBarMenuButtonsButton.m_pfnCreateObject = &impl__CreateObject_CMFCToolBarMenuButtonsButton__SAPEAVCObject__XZ;
+        CMFCMenuBar::classCMFCMenuBar.m_wSchema = 0x80000001;
+        CMFCPopupMenu::classCMFCPopupMenu.m_wSchema = 0x80000001;
+        CMFCPopupMenuBar::classCMFCPopupMenuBar.m_wSchema = 1;
+    }
+} frameFamilyFactories;
+}

@@ -1,3 +1,5 @@
+#include "detail/FramePosition.h"
+#include "detail/FrameFamilyVtables.h"
 // CFrameImpl — OpenMFC implementation.
 // Sources: cbarcore.cpp
 //
@@ -10,8 +12,8 @@
 // (RVA 0x61d20) and cross-checked against the accessors named on each line.  OpenMFC's
 // CFrameImpl has no such layout: `pThis` here is an opaque token.  The fields OpenMFC
 // keeps for it are the three in FrameImplState (detail/CbarcoreSupport.h) plus the
-// file-local FrameImplExtra companion below, which mirrors the retail members one by
-// one (each FrameImplExtra field names the retail offset it stands in for).  Retail's
+// file-local CFrameImpl companion below, which mirrors the retail members one by
+// one (each CFrameImpl field names the retail offset it stands in for).  Retail's
 // sibling classes write several of these members directly (CFrameWndEx stores its
 // dock manager / ribbon bar / in-place state into m_Impl); OpenMFC's frame classes do
 // not embed a CFrameImpl, so the openmfc_CFrameImpl_Set* helpers after the namespace
@@ -93,9 +95,6 @@
 #include "detail/CWinAppSupport.h"
 #include "detail/MfccoreSupport.h"
 #include "detail/MenuTearOffSupport.h"
-// For the CObList side table: OpenMFC's list wrappers keep their contents in a
-// per-object state map (OPENMFC_DECLARE_LIST_WRAPPER, include/openmfc/afx.h), not in
-// the object's own bytes.  FindListStorage below is the header-only accessor for it.
 #include "detail/FilecoreSupport.h"
 
 // ---------------------------------------------------------------------------
@@ -108,9 +107,7 @@ extern "C" CWinApp* MS_ABI impl__AfxGetApp__YAPEAVCWinApp__XZ();
 extern "C" int MS_ABI impl__IsKindOf_CObject__QEBAHPEBUCRuntimeClass___Z(const CObject* pThis,
                                                                         const CRuntimeClass* pClass);
 extern "C" CRuntimeClass* MS_ABI impl__GetThisClass_CWinAppEx__SAPEAUCRuntimeClass__XZ();
-extern "C" void MS_ABI
-impl__GetRegSectionPath_CWinAppEx__QEAA_AV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL__PEB_W_Z(
-    CString* ret, CWinAppEx* pThis, const wchar_t* add);
+extern "C" CString* MS_ABI impl__GetRegSectionPath_CWinAppEx__QEAA_AV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL__PEB_W_Z(CWinAppEx* pThis, CString* ret, const wchar_t* add);
 extern "C" int MS_ABI impl__LoadLargeIconsState_CMFCToolBar__SAHPEB_W_Z(const wchar_t* lpszProfileName);
 extern "C" CRuntimeClass* MS_ABI impl__GetThisClass_CMFCToolBar__SAPEAUCRuntimeClass__XZ();
 extern "C" CRuntimeClass* MS_ABI impl__GetThisClass_CMFCPrintPreviewToolBar__SAPEAUCRuntimeClass__XZ();
@@ -122,7 +119,7 @@ extern "C" int MS_ABI impl__LoadStringW___CStringT__WV__StrTraitMFC_DLL__WV__ChT
 // CObList (core/collections/CObList.cpp)
 extern "C" void* MS_ABI impl___0CObList__QEAA__J_Z(CObList* pThis, long long nBlockSize);
 extern "C" void MS_ABI impl___1CObList__UEAA_XZ(CObList* pThis);
-extern "C" CObList::POSITION MS_ABI impl__AddTail_CObList__QEAAPEAU__POSITION__PEAVCObject___Z(CObList* pThis, CObject* value);
+extern "C" void* MS_ABI impl__AddTail_CObList__QEAAPEAU__POSITION__PEAVCObject___Z(CObList* pThis, CObject* value);
 // CDockingManager (featurepack/docking/CDockingManager.cpp, Thunks.cpp)
 extern "C" int MS_ABI impl__LoadState_CDockingManager__UEAAHPEB_WI_Z(CDockingManager* pThis, const wchar_t* lpszProfileName, unsigned int uiID);
 extern "C" int MS_ABI impl__SaveState_CDockingManager__UEAAHPEB_WI_Z(CDockingManager* pThis, const wchar_t* lpszProfileName, unsigned int uiID);
@@ -149,11 +146,11 @@ extern "C" unsigned long MS_ABI impl__GetStyle_CWnd__QEBAKXZ(const CWnd* pThis);
 extern "C" CFrameWnd* MS_ABI impl__GetTopLevelFrame_CWnd__QEBAPEAVCFrameWnd__XZ(const CWnd* pThis);
 extern "C" void MS_ABI impl__ScreenToClient_CWnd__QEBAXPEAUtagRECT___Z(const CWnd* pThis, RECT* lpRect);
 // AFX_GLOBAL_DATA / CGlobalUtils (core/runtime, featurepack/CMFC_misc_stubs.cpp)
-extern "C" void MS_ABI impl__Initialize_AFX_GLOBAL_DATA__QEAAXXZ();
+extern "C" void MS_ABI impl__Initialize_AFX_GLOBAL_DATA__QEAAXXZ(void*);
 extern "C" int MS_ABI impl__IsDwmCompositionEnabled_AFX_GLOBAL_DATA__QEAAHXZ();
 extern "C" unsigned char impl__afxGlobalData__3UAFX_GLOBAL_DATA__A[720];
 extern "C" unsigned char impl__afxGlobalUtils__3VCGlobalUtils__A[16];
-extern "C" void MS_ABI impl__GetSystemBorders_CGlobalUtils__QEAA_AVCSize__PEAVCWnd___Z(CSize* ret, CGlobalUtils* pThis, CWnd* wnd);
+extern "C" CSize* MS_ABI impl__GetSystemBorders_CGlobalUtils__QEAA_AVCSize__PEAVCWnd___Z(CGlobalUtils* pThis, CSize* ret, CWnd* wnd);
 // CMFCVisualManager base virtuals (featurepack/visualmanager/CMFCVisualManager.cpp)
 extern "C" void MS_ABI impl__OnActivateApp_CMFCVisualManager__UEAAXPEAVCWnd__H_Z(CMFCVisualManager* pThis, CWnd* pWnd, int bActive);
 extern "C" int MS_ABI impl__OnNcActivate_CMFCVisualManager__UEAAHPEAVCWnd__H_Z(CMFCVisualManager* pThis, CWnd* pWnd, int bActive);
@@ -290,112 +287,19 @@ namespace {
 // it only READS an existing wrapper's state; it cannot stand in for a member list of
 // our own.)  So the storage below is hand-rolled and uses nothing but operator
 // new/delete.
-struct PtrNode {
-    void* pData;
-    PtrNode* pNext;
+// A read-only view of the native CObList nodes: every mutation uses CObList,
+// which also publishes its head, tail and count for retail inline readers.
+struct PtrNode { PtrNode* pNext; PtrNode* pPrev; void* pData; };
+struct ListAccess : CObList {
+    static PtrNode* Head(const CObList& list) { return static_cast<PtrNode*>(list.*(&ListAccess::m_pNodeHead)); }
 };
-
-void PtrListAddTail(PtrNode*& pHead, void* pData) {
-    PtrNode* pNode = new PtrNode();
-    pNode->pData = pData;
-    pNode->pNext = nullptr;
-    if (pHead == nullptr) {
-        pHead = pNode;
-        return;
-    }
-    PtrNode* pTail = pHead;
-    while (pTail->pNext != nullptr) {
-        pTail = pTail->pNext;
-    }
-    pTail->pNext = pNode;
-}
-
-void PtrListRemoveAll(PtrNode*& pHead) {
-    while (pHead != nullptr) {
-        PtrNode* pNext = pHead->pNext;
-        delete pHead;
-        pHead = pNext;
-    }
-}
-
-// Per-CFrameImpl state that FrameImplState (detail/CbarcoreSupport.h, not owned by
-// this file) has no room for.  It is file-local on purpose: every ?...@CFrameImpl@@
-// export lives in this translation unit, so nothing outside can observe it except
-// through the openmfc_CFrameImpl_* helpers below the namespace.  Each field is the
-// stand-in for the retail member at the offset named on its line (see the map at the
-// top of the file); the initial values are the constructor's (0x61d20).
-struct FrameImplExtra {
-    UINT uiUserToolbarFirst = static_cast<UINT>(-1);   // retail +0x08
-    UINT uiUserToolbarLast = static_cast<UINT>(-1);    // retail +0x0c
-    UINT nIDDefaultResource = 0;                       // retail +0x10
-    UINT uiHotSysButton = 0;                           // retail +0x14
-    UINT uiHitSysButton = 0;                           // retail +0x18
-    UINT uiControlbarsMenuEntryID = 0;                 // retail +0x1c m_uiControlbarsMenuEntryID
-                                                       // (afxframeimpl.h member order; the ctor's
-                                                       // 8-byte zero store at +0x18 clears it).
-                                                       // In the headers it is set by the inline
-                                                       // CFrameImpl::SetControlbarsMenuId, which
-                                                       // the inline EnablePaneMenu of CFrameWndEx
-                                                       // / CMDIFrameWndEx calls on the frame's
-                                                       // embedded m_Impl; nothing in OpenMFC
-                                                       // forwards that here, so it stays 0.
-    int nGate20 = 0;                                   // retail +0x20 (never written by this class)
-    int nWindowRegionResult = 0;                       // retail +0x24
-    BOOL bOleInPlaceActive = FALSE;                    // retail +0x30
-    BOOL bHadCaption = TRUE;                           // retail +0x34
-    BOOL bLoadDockState = TRUE;                        // retail +0x38 (low dword)
-    BOOL bViewMenuShowsToolbarsOnly = FALSE;           // retail +0x3c (high dword of the ctor's
-                                                       // 8-byte store of 1 at +0x38); same
-                                                       // writer and same caveat as +0x1c
-    BOOL bWindowPosChanging = FALSE;                   // retail +0x40
-    RECT rectRedraw = {};                              // retail +0x50 (SetRectEmpty in the ctor)
-    PtrNode* pUserToolbars = nullptr;                  // retail +0x60 (CPtrList)
-    PtrNode* pTearOffToolbars = nullptr;               // retail +0x98 (CPtrList)
-    // retail +0xd0, the caption ("system") button list.  Kept as a real CObList
-    // because retail hands the object itself to CMFCVisualManager::OnNcPaint; it
-    // is built through the CObList ctor/dtor thunks (bSysButtonsConstructed says
-    // whether that has happened) and read through FindListStorage.
-    alignas(CObList) unsigned char sysButtonsStorage[sizeof(CObList)] = {};
-    bool bSysButtonsConstructed = false;
-    CString strUserToolbarsProfile;                    // retail +0x108
-    CDockingManager* pDockManager = nullptr;           // retail +0x120
-    CRuntimeClass* pNewUserToolBarRTC = nullptr;       // retail +0x178; NULL means "not set
-                                                       // yet", resolved to CMFCToolBar's
-                                                       // descriptor by UserToolBarRTC()
-    CMFCRibbonBar* pRibbonBar = nullptr;               // retail +0x180
-    CWnd* pRibbonStatusBar = nullptr;                  // retail +0x188
-};
-
-std::mutex g_frameImplExtraMutex;
-std::unordered_map<const void*, FrameImplExtra> g_frameImplExtras;
-
-// The mutex above only guards the map itself.  The bodies below copy what they need
-// out of the entry and drop the lock before calling into USER32 or another thunk,
-// exactly as InitUserToolbars / IsUserDefinedToolbar already do, because those
-// calls re-enter the frame's window procedure and therefore this file.
-FrameImplExtra* FindExtra(const void* pThis) {
-    auto it = g_frameImplExtras.find(pThis);
-    return it != g_frameImplExtras.end() ? &it->second : nullptr;
-}
-
-// The +0x118 member: the FrameImplState the constructor thunk fills.
-CFrameWnd* OwnerFrame(const void* pThis) {
-    std::lock_guard<std::mutex> lock(g_featurePackStateMutex);
-    auto it = g_frameImplStates.find(
-        reinterpret_cast<CFrameImpl*>(const_cast<void*>(pThis)));
-    return it != g_frameImplStates.end() ? it->second.ownerFrame : nullptr;
-}
-
-// The +0x110 member: SetMenuBar's FrameImplState field.
-CMFCMenuBar* MenuBar(const void* pThis) {
-    std::lock_guard<std::mutex> lock(g_featurePackStateMutex);
-    auto it = g_frameImplStates.find(
-        reinterpret_cast<CFrameImpl*>(const_cast<void*>(pThis)));
-    return it != g_frameImplStates.end()
-               ? reinterpret_cast<CMFCMenuBar*>(it->second.menuBar)
-               : nullptr;
-}
-
+static PtrNode* Head(const CObList& list) { return ListAccess::Head(list); }
+static void PtrListAddTail(CObList& list, void* value) { list.AddTail(static_cast<CObject*>(value)); }
+static void PtrListRemoveAll(CObList& list) { list.RemoveAll(); }
+std::mutex g_frameImplMemberMutex;
+CFrameImpl* FrameMembers(const void* p) { return static_cast<CFrameImpl*>(const_cast<void*>(p)); }
+CFrameWnd* OwnerFrame(const void* p) { return p ? FrameMembers(p)->m_pFrame : nullptr; }
+CMFCMenuBar* MenuBar(const void* p) { return p ? FrameMembers(p)->m_pMenuBar : nullptr; }
 // CWnd::m_hWnd (+0x40) of any CWnd-derived object, the way retail reads it.
 HWND WndHandle(const void* pWnd) {
     return pWnd != nullptr ? static_cast<const CWnd*>(pWnd)->m_hWnd : nullptr;
@@ -411,7 +315,7 @@ HWND WndHandle(const void* pWnd) {
 void EnsureGlobalDataInitialized() {
     int* pInitialized = reinterpret_cast<int*>(impl__afxGlobalData__3UAFX_GLOBAL_DATA__A);
     if (*pInitialized == 0) {
-        impl__Initialize_AFX_GLOBAL_DATA__QEAAXXZ();
+        impl__Initialize_AFX_GLOBAL_DATA__QEAAXXZ(impl__afxGlobalData__3UAFX_GLOBAL_DATA__A);
         *pInitialized = 1;
     }
 }
@@ -524,8 +428,8 @@ BOOL DockManagerIsPrintPreview(const CDockingManager* pDockManager) {
 // Caption-button list access (retail +0xd0).  The CObList is constructed on first
 // use through the ctor thunk; ForEachSysButton reads it through FindListStorage the
 // way GetFreeCtrlBarID reads its argument list.
-CObList* SysButtons(FrameImplExtra& extra) {
-    return reinterpret_cast<CObList*>(extra.sysButtonsStorage);
+CObList* SysButtons(CFrameImpl& extra) {
+    return &extra.m_lstCaptionSysButtons;
 }
 
 // Snapshot of the caption-button list, taken under the map lock so the walkers can
@@ -538,12 +442,9 @@ struct SysButtonSnapshot {
     int nCount = 0;
 };
 
-void SnapshotSysButtons(const FrameImplExtra& extra, SysButtonSnapshot& out) {
+void SnapshotSysButtons(const CFrameImpl& extra, SysButtonSnapshot& out) {
     out.nCount = 0;
-    if (!extra.bSysButtonsConstructed) {
-        return;
-    }
-    const CObList* pList = reinterpret_cast<const CObList*>(extra.sysButtonsStorage);
+    const CObList* pList = &extra.m_lstCaptionSysButtons;
     typedef CList<CObject*, CObject*> ObListData;
     const ObListData* pData =
         openmfc::detail::filecore::FindListStorage<CObList, CObject*, CObject*>(pList);
@@ -599,21 +500,21 @@ static_assert(offsetof(CMFCRibbonBar, m_bIsTransparentCaption) == 0x448, "CMFCRi
 static_assert(offsetof(CMenu, m_hMenu) == 0x8, "CMenu::m_hMenu");
 
 CMFCRibbonBar* RibbonBar(const void* pThis) {
-    std::lock_guard<std::mutex> lock(g_frameImplExtraMutex);
-    FrameImplExtra* pExtra = FindExtra(pThis);
-    return pExtra != nullptr ? pExtra->pRibbonBar : nullptr;
+    std::lock_guard<std::mutex> lock(g_frameImplMemberMutex);
+    CFrameImpl* pExtra = FrameMembers(pThis);
+    return pExtra != nullptr ? pExtra->m_pRibbonBar : nullptr;
 }
 
 CWnd* RibbonStatusBar(const void* pThis) {
-    std::lock_guard<std::mutex> lock(g_frameImplExtraMutex);
-    FrameImplExtra* pExtra = FindExtra(pThis);
-    return pExtra != nullptr ? pExtra->pRibbonStatusBar : nullptr;
+    std::lock_guard<std::mutex> lock(g_frameImplMemberMutex);
+    CFrameImpl* pExtra = FrameMembers(pThis);
+    return pExtra != nullptr ? pExtra->m_pRibbonStatusBar : nullptr;
 }
 
 BOOL OleInPlaceActive(const void* pThis) {
-    std::lock_guard<std::mutex> lock(g_frameImplExtraMutex);
-    FrameImplExtra* pExtra = FindExtra(pThis);
-    return pExtra != nullptr ? pExtra->bOleInPlaceActive : FALSE;
+    std::lock_guard<std::mutex> lock(g_frameImplMemberMutex);
+    CFrameImpl* pExtra = FrameMembers(pThis);
+    return pExtra != nullptr ? pExtra->m_bIsOleInPlaceActive : FALSE;
 }
 
 // The `m_pRibbonBar->GetSafeHwnd() != NULL && (m_pRibbonBar->IsWindowVisible() ||
@@ -637,8 +538,7 @@ BOOL RibbonReplacesCaption(CMFCRibbonBar* pRibbonBar, HWND hWndFrame) {
 SIZE FrameSystemBorders(CFrameWnd* pFrame) {
     alignas(CSize) unsigned char storage[sizeof(CSize)];
     CSize* pSize = reinterpret_cast<CSize*>(storage);
-    impl__GetSystemBorders_CGlobalUtils__QEAA_AVCSize__PEAVCWnd___Z(
-        pSize, reinterpret_cast<CGlobalUtils*>(impl__afxGlobalUtils__3VCGlobalUtils__A), pFrame);
+    impl__GetSystemBorders_CGlobalUtils__QEAA_AVCSize__PEAVCWnd___Z(reinterpret_cast<CGlobalUtils*>(impl__afxGlobalUtils__3VCGlobalUtils__A), pSize, pFrame);
     SIZE size;
     size.cx = pSize->cx;
     size.cy = pSize->cy;
@@ -647,9 +547,9 @@ SIZE FrameSystemBorders(CFrameWnd* pFrame) {
 
 // The retail +0x178 default: the CMFCToolBar runtime-class descriptor
 // (0x1803aa5f8 in the ANSI image reads "CMFCToolBar").
-CRuntimeClass* UserToolBarRTC(const FrameImplExtra& extra) {
-    return extra.pNewUserToolBarRTC != nullptr
-               ? extra.pNewUserToolBarRTC
+CRuntimeClass* UserToolBarRTC(const CFrameImpl& extra) {
+    return extra.m_pCustomUserToolBarRTC != nullptr
+               ? extra.m_pCustomUserToolBarRTC
                : impl__GetThisClass_CMFCToolBar__SAPEAUCRuntimeClass__XZ();
 }
 
@@ -719,6 +619,7 @@ void FrameListAddTail(CFrameWnd* pFrame) {
 // applies to objects it gets back from CRuntimeClass::CreateObject.
 // ---------------------------------------------------------------------------
 bool IsOwnObject(const void* pObject) {
+    if (openmfc::detail::HasRetailFrameFamilyVft(pObject)) return false;
     const void* vptr = *reinterpret_cast<const void* const*>(pObject);
     const unsigned char* base = reinterpret_cast<const unsigned char*>(&__ImageBase);
     const IMAGE_NT_HEADERS* nt = reinterpret_cast<const IMAGE_NT_HEADERS*>(
@@ -931,36 +832,36 @@ BOOL PopupIsRibbonMiniToolBar(void* pPopup) {
 }
 
 // Snapshot of the user-toolbar list (retail +0x60) and the members the toolbar bodies
-// read, copied out under the companion-state lock (see the note above FindExtra).
+// read, copied out under the companion-state lock (see the note above FrameMembers).
 struct UserToolbarState {
     bool bFound = false;
     UINT uiFirst = static_cast<UINT>(-1);
     UINT uiLast = static_cast<UINT>(-1);
     CRuntimeClass* pRTC = nullptr;
-    CDockingManager* pDockManager = nullptr;
+    CDockingManager* m_pDockManager = nullptr;
 };
 
 UserToolbarState ReadUserToolbarState(const void* pThis, CString* pProfile) {
     UserToolbarState state;
-    std::lock_guard<std::mutex> lock(g_frameImplExtraMutex);
-    FrameImplExtra* pExtra = FindExtra(pThis);
+    std::lock_guard<std::mutex> lock(g_frameImplMemberMutex);
+    CFrameImpl* pExtra = FrameMembers(pThis);
     if (pExtra == nullptr) {
         return state;
     }
     state.bFound = true;
-    state.uiFirst = pExtra->uiUserToolbarFirst;
-    state.uiLast = pExtra->uiUserToolbarLast;
+    state.uiFirst = pExtra->m_uiUserToolbarFirst;
+    state.uiLast = pExtra->m_uiUserToolbarLast;
     state.pRTC = UserToolBarRTC(*pExtra);
-    state.pDockManager = pExtra->pDockManager;
+    state.m_pDockManager = pExtra->m_pDockManager;
     if (pProfile != nullptr) {
-        *pProfile = pExtra->strUserToolbarsProfile;
+        *pProfile = pExtra->m_strControlBarRegEntry;
     }
     return state;
 }
 
 void AddUserToolbar(const void* pThis, void* pBar) {
-    std::lock_guard<std::mutex> lock(g_frameImplExtraMutex);
-    PtrListAddTail(g_frameImplExtras[pThis].pUserToolbars, pBar);
+    std::lock_guard<std::mutex> lock(g_frameImplMemberMutex);
+    PtrListAddTail((*FrameMembers(pThis)).m_listUserDefinedToolbars, pBar);
 }
 
 }  // namespace
@@ -977,45 +878,45 @@ extern "C" void MS_ABI openmfc_CFrameImpl_SetDockManager(void* pFrameImpl, CDock
     if (pFrameImpl == nullptr) {
         return;
     }
-    std::lock_guard<std::mutex> lock(g_frameImplExtraMutex);
-    g_frameImplExtras[pFrameImpl].pDockManager = pDockManager;   // retail +0x120
+    std::lock_guard<std::mutex> lock(g_frameImplMemberMutex);
+    (*FrameMembers(pFrameImpl)).m_pDockManager = pDockManager;   // retail +0x120
 }
 extern "C" void MS_ABI openmfc_CFrameImpl_SetRibbonBar(void* pFrameImpl, CMFCRibbonBar* pRibbonBar) {
     if (pFrameImpl == nullptr) {
         return;
     }
-    std::lock_guard<std::mutex> lock(g_frameImplExtraMutex);
-    g_frameImplExtras[pFrameImpl].pRibbonBar = pRibbonBar;       // retail +0x180
+    std::lock_guard<std::mutex> lock(g_frameImplMemberMutex);
+    (*FrameMembers(pFrameImpl)).m_pRibbonBar = pRibbonBar;       // retail +0x180
 }
 extern "C" void MS_ABI openmfc_CFrameImpl_SetRibbonStatusBar(void* pFrameImpl, CWnd* pRibbonStatusBar) {
     if (pFrameImpl == nullptr) {
         return;
     }
-    std::lock_guard<std::mutex> lock(g_frameImplExtraMutex);
-    g_frameImplExtras[pFrameImpl].pRibbonStatusBar = pRibbonStatusBar;   // retail +0x188
+    std::lock_guard<std::mutex> lock(g_frameImplMemberMutex);
+    (*FrameMembers(pFrameImpl)).m_pRibbonStatusBar = reinterpret_cast<CMFCRibbonStatusBar*>(pRibbonStatusBar);   // retail +0x188
 }
 extern "C" void MS_ABI openmfc_CFrameImpl_SetDefaultResourceID(void* pFrameImpl, UINT nIDDefaultResource) {
     if (pFrameImpl == nullptr) {
         return;
     }
-    std::lock_guard<std::mutex> lock(g_frameImplExtraMutex);
-    g_frameImplExtras[pFrameImpl].nIDDefaultResource = nIDDefaultResource;   // retail +0x10
+    std::lock_guard<std::mutex> lock(g_frameImplMemberMutex);
+    (*FrameMembers(pFrameImpl)).m_nIDDefaultResource = nIDDefaultResource;   // retail +0x10
 }
 extern "C" void MS_ABI openmfc_CFrameImpl_SetOleInPlaceActive(void* pFrameImpl, BOOL bActive, BOOL bHadCaption) {
     if (pFrameImpl == nullptr) {
         return;
     }
-    std::lock_guard<std::mutex> lock(g_frameImplExtraMutex);
-    FrameImplExtra& extra = g_frameImplExtras[pFrameImpl];
-    extra.bOleInPlaceActive = bActive;     // retail +0x30
-    extra.bHadCaption = bHadCaption;       // retail +0x34
+    std::lock_guard<std::mutex> lock(g_frameImplMemberMutex);
+    CFrameImpl& extra = (*FrameMembers(pFrameImpl));
+    extra.m_bIsOleInPlaceActive = bActive;     // retail +0x30
+    extra.m_bHadCaption = bHadCaption;       // retail +0x34
 }
 extern "C" void MS_ABI openmfc_CFrameImpl_SetLoadDockState(void* pFrameImpl, BOOL bLoadDockState) {
     if (pFrameImpl == nullptr) {
         return;
     }
-    std::lock_guard<std::mutex> lock(g_frameImplExtraMutex);
-    g_frameImplExtras[pFrameImpl].bLoadDockState = bLoadDockState;   // retail +0x38
+    std::lock_guard<std::mutex> lock(g_frameImplMemberMutex);
+    (*FrameMembers(pFrameImpl)).m_bLoadDockState = bLoadDockState;   // retail +0x38
 }
 // Snapshot of CFrameImpl::m_lstFrames for the visual manager (retail
 // CMFCVisualManager::AdjustFrames / RedrawAll walk the list's nodes directly).  Copies
@@ -1035,94 +936,53 @@ extern "C" size_t MS_ABI openmfc_CFrameImpl_CopyFrameList(CFrameWnd** pOut, size
     return nTotal;
 }
 
-// Transcribed from retail 0x61d20 (see the member map at the top of the file): every
-// scalar gets its constructor value, the three CPtrLists are constructed empty with
-// block size 10, the profile string is set to the empty string, the redraw rect is
-// SetRectEmpty'd, +0x178 gets CMFCToolBar's descriptor, and +0x2c gets
-// m_pFrame->IsKindOf(CMDIChildWnd) (the descriptor at 0x180339bf0).
-// DEVIATION: the members live in the FrameImplState / FrameImplExtra side tables
-// instead of the object; the +0x2c IsKindOf result is not stored because no body in
-// this file reads it, and the CFullScreenImpl sub-object at +0x128 is not modeled.
-// Symbol: ??0CFrameImpl@@QEAA@PEAVCFrameWnd@@@Z
-extern "C" void* MS_ABI impl___0CFrameImpl__QEAA_PEAVCFrameWnd___Z(void* pThis, CFrameWnd* pFrame) {
-    if (pThis == nullptr) {
-        return nullptr;
-    }
-    auto* frameImpl = reinterpret_cast<CFrameImpl*>(pThis);
-    {
-        std::lock_guard<std::mutex> lock(g_featurePackStateMutex);
-        CMFCVisualManager* manager = CMFCVisualManager::GetInstance();
-        g_frameImplStates.insert_or_assign(frameImpl, FrameImplState{pFrame, nullptr, manager != nullptr ? manager->GetRuntimeClass() : nullptr});
-    }
-    std::lock_guard<std::mutex> extraLock(g_frameImplExtraMutex);
-    // A re-run constructor on the same address (retail would simply overwrite the
-    // bytes) starts from the constructor values again.
-    auto existing = g_frameImplExtras.find(pThis);
-    if (existing != g_frameImplExtras.end()) {
-        PtrListRemoveAll(existing->second.pUserToolbars);
-        PtrListRemoveAll(existing->second.pTearOffToolbars);
-        if (existing->second.bSysButtonsConstructed) {
-            impl___1CObList__UEAA_XZ(SysButtons(existing->second));
-        }
-        g_frameImplExtras.erase(existing);
-    }
-    FrameImplExtra& extra = g_frameImplExtras[pThis];
-    impl___0CObList__QEAA__J_Z(SysButtons(extra), 10);   // retail +0xd0, block size 10
-    extra.bSysButtonsConstructed = true;
-    return pThis;
+// Native CFrameImpl constructor and embedded CFullScreenImpl lifetime.
+extern "C" void* MS_ABI impl___0CFullScreenImpl__QEAA_PEAVCFrameImpl___Z(void*, void*);
+extern "C" void MS_ABI impl___1CFullScreenImpl__UEAA_XZ(void*);
+extern "C" CRuntimeClass* MS_ABI impl__GetThisClass_CMDIChildWnd__SAPEAUCRuntimeClass__XZ();
+CFrameImpl::CFrameImpl(CFrameWnd* frame) {
+    // Retail constructor 0x61ef0: +0x44 is alignment padding, not state.
+    m_uiUserToolbarFirst = m_uiUserToolbarLast = UINT(-1);
+    m_nIDDefaultResource = m_nHotSysButton = m_nHitSysButton = m_uiControlbarsMenuEntryID = 0;
+    m_bCaptured = m_bIsWindowRgn = m_bHasBorder = m_bIsOleInPlaceActive = FALSE;
+    m_bHadCaption = m_bLoadDockState = TRUE;
+    m_bViewMenuShowsToolbarsOnly = m_bWindowPosChanging = FALSE;
+    m_hDefaultMenu = nullptr;
+    m_rectRedraw.SetRectEmpty();
+    m_pMenuBar = nullptr;
+    m_pFrame = frame;
+    m_pDockManager = nullptr;
+    impl___0CFullScreenImpl__QEAA_PEAVCFrameImpl___Z(m_FullScreenMgr, this);
+    m_pCustomUserToolBarRTC = impl__GetThisClass_CMFCToolBar__SAPEAUCRuntimeClass__XZ();
+    m_pRibbonBar = nullptr;
+    m_pRibbonStatusBar = nullptr;
+    m_bIsMDIChildFrame = frame && impl__IsKindOf_CObject__QEBAHPEBUCRuntimeClass___Z(frame,
+        impl__GetThisClass_CMDIChildWnd__SAPEAUCRuntimeClass__XZ());
+    openmfc::detail::InstallRetailVft(this, g_retailVft_CFrameImpl);
 }
-// Retail 0x61ee0 RemoveHead's each of the three CPtrLists (+0x60, +0x98, +0xd0) and
-// `delete`s every element through its vtable slot 1 (the deleting destructor, flag 1),
-// then destroys the CFullScreenImpl sub-object and the profile CString.
-// The user-toolbar list (+0x60, filled by CreateNewToolBar / LoadUserToolbars) is
-// emptied first, as in retail, each non-NULL element deleted through ToolBarDelete
-// (vftable slot 1 with flags 1 for a client object, C++ `delete` for an own one);
-// the list is detached under the lock and the deletes run after it is dropped,
-// because a window object's destructor can re-enter this file.
-// DEVIATION: the tear-off list's elements (+0x98) are NOT deleted -- they are added
-// by AddTearOffToolbar from outside this file and are left to whoever added them;
-// the CFullScreenImpl sub-object is not modeled.
+CFrameImpl::~CFrameImpl() {
+    openmfc::detail::InstallRetailVft(this, g_retailVft_CFrameImpl);
+    // Retail destructor 0x620b0 owns the elements of all three lists.
+    while (!m_listUserDefinedToolbars.IsEmpty()) {
+        if (auto* bar = m_listUserDefinedToolbars.RemoveHead()) ToolBarDelete(bar);
+    }
+    while (!m_listTearOffToolbars.IsEmpty()) {
+        if (auto* bar = m_listTearOffToolbars.RemoveHead()) ToolBarDelete(bar);
+    }
+    while (!m_lstCaptionSysButtons.IsEmpty()) {
+        if (auto* button = m_lstCaptionSysButtons.RemoveHead()) SysButtonDelete(button);
+    }
+    impl___1CFullScreenImpl__UEAA_XZ(m_FullScreenMgr);
+}
+// Symbol: ??0CFrameImpl@@QEAA@PEAVCFrameWnd@@@Z
+extern "C" void* MS_ABI impl___0CFrameImpl__QEAA_PEAVCFrameWnd___Z(void* pThis, CFrameWnd* frame) {
+    return new (pThis) CFrameImpl(frame);
+}
 // Symbol: ??1CFrameImpl@@UEAA@XZ
 extern "C" void MS_ABI impl___1CFrameImpl__UEAA_XZ(void* pThis) {
-    auto* frameImpl = reinterpret_cast<CFrameImpl*>(pThis);
-    {
-        std::lock_guard<std::mutex> lock(g_featurePackStateMutex);
-        (void)g_frameImplStates.erase(frameImpl);
-    }
-    PtrNode* pUserToolbars = nullptr;
-    {
-        std::lock_guard<std::mutex> lock(g_frameImplExtraMutex);
-        FrameImplExtra* pExtra = FindExtra(pThis);
-        if (pExtra != nullptr) {
-            pUserToolbars = pExtra->pUserToolbars;
-            pExtra->pUserToolbars = nullptr;
-        }
-    }
-    for (PtrNode* pNode = pUserToolbars; pNode != nullptr; pNode = pNode->pNext) {
-        if (pNode->pData != nullptr) {
-            ToolBarDelete(pNode->pData);
-        }
-    }
-    PtrListRemoveAll(pUserToolbars);
-    // Drop the file-local companion state as well, or it outlives the object.
-    std::lock_guard<std::mutex> extraLock(g_frameImplExtraMutex);
-    auto it = g_frameImplExtras.find(pThis);
-    if (it != g_frameImplExtras.end()) {
-        PtrListRemoveAll(it->second.pUserToolbars);
-        PtrListRemoveAll(it->second.pTearOffToolbars);
-        if (it->second.bSysButtonsConstructed) {
-            SysButtonSnapshot buttons;
-            SnapshotSysButtons(it->second, buttons);
-            for (int i = 0; i < buttons.nCount; ++i) {
-                if (buttons.pButtons[i] != nullptr) {
-                    SysButtonDelete(buttons.pButtons[i]);
-                }
-            }
-            impl___1CObList__UEAA_XZ(SysButtons(it->second));
-        }
-        g_frameImplExtras.erase(it);
-    }
+    static_cast<CFrameImpl*>(pThis)->CFrameImpl::~CFrameImpl();
 }
+
 namespace {
 
 // The CDockingManager pointer retail reads at +0x308 and then tests at +0x0c and
@@ -1212,7 +1072,7 @@ static_assert(offsetof(CMFCToolBarButton, m_pWndParent) == 0x80, "CMFCToolBarBut
 //     default) sets through SetControlbarsMenuId on the frame's embedded m_Impl.
 //     OpenMFC's frames hand this file a separately allocated token instead
 //     (FrameImplOf in core/frame/CMDIFrameWndEx.cpp), so a client's inline write
-//     lands in bytes nothing here reads and FrameImplExtra's copy stays 0: the
+//     lands in bytes nothing here reads and CFrameImpl's copy stays 0: the
 //     View-menu placeholder is never replaced by BuildPanesMenu's list.  The branch
 //     would also write CDockingManager +0x348, which OpenMFC's dock manager does
 //     not have.  Were the field ever non-zero, the body below would fall through
@@ -1228,10 +1088,10 @@ extern "C" int MS_ABI impl__OnShowPopupMenu_CFrameImpl__IEAAHPEAVCMFCPopupMenu__
     (void)pWnd;
     CDockingManager* pDockManager = nullptr;
     {
-        std::lock_guard<std::mutex> lock(g_frameImplExtraMutex);
-        FrameImplExtra* pExtra = FindExtra(pThis);
+        std::lock_guard<std::mutex> lock(g_frameImplMemberMutex);
+        CFrameImpl* pExtra = FrameMembers(pThis);
         if (pExtra != nullptr) {
-            pDockManager = pExtra->pDockManager;
+            pDockManager = pExtra->m_pDockManager;
         }
     }
     if (DockManagerSmartDockingStarted(pDockManager)) {
@@ -1338,7 +1198,7 @@ extern "C" int MS_ABI impl__OnShowCustomizePane_CFrameImpl__IEAAHPEAVCMFCPopupMe
 //         m_FullScreenMgr.RestoreState(m_pFrame);                                 // 0x69660 on this+0x128
 //     pApp->OnClosingMainFrame(this);                                             // CWinAppEx vftable (ANSI 0x31e370) +0x268 = 0x1c6b60
 //     StoreWindowPlacement();                                                     // 0x620b0
-// Nothing is torn down here -- the side-table state lives until ??1CFrameImpl.
+// Object-owned state is released by ??1CFrameImpl.
 // DEVIATION: the full-screen flag reads FALSE (IsFullScreen: no CFullScreenImpl
 // sub-object is modeled), so RestoreState is never reached; OnClosingMainFrame goes to
 // the CWinAppEx thunk, not the app's vtable (a client override is not reached).
@@ -1412,11 +1272,8 @@ extern "C" void MS_ABI impl__OnChangeVisualManager_CFrameImpl__QEAAXXZ(void* pTh
 
     {
         std::lock_guard<std::mutex> lock(g_featurePackStateMutex);
-        FrameImplState& state = g_frameImplStates[frameImpl];
-        ownerFrame = state.ownerFrame;
-        menuBarWnd = reinterpret_cast<CWnd*>(state.menuBar);
-        CMFCVisualManager* manager = CMFCVisualManager::GetInstance();
-        state.visualManagerClass = manager != nullptr ? manager->GetRuntimeClass() : nullptr;
+        ownerFrame = frameImpl->m_pFrame;
+        menuBarWnd = frameImpl->m_pMenuBar;
     }
 
     if (ownerFrame != nullptr && ownerFrame->GetSafeHwnd() != nullptr) {
@@ -1439,7 +1296,7 @@ extern "C" void MS_ABI impl__SetMenuBar_CFrameImpl__IEAAXPEAVCMFCMenuBar___Z(voi
     }
     auto* frameImpl = reinterpret_cast<CFrameImpl*>(pThis);
     std::lock_guard<std::mutex> lock(g_featurePackStateMutex);
-    g_frameImplStates[frameImpl].menuBar = pMenuBar;
+    frameImpl->m_pMenuBar = static_cast<CMFCMenuBar*>(pMenuBar);
 }
 
 // Retail's static frame list: a CList<CFrameWnd*,CFrameWnd*> at RVA 0x3b1cc0
@@ -1521,8 +1378,8 @@ extern "C" void MS_ABI impl__AddTearOffToolbar_CFrameImpl__IEAAXPEAVCBasePane___
     if (!pThis) {
         return;
     }
-    std::lock_guard<std::mutex> lock(g_frameImplExtraMutex);
-    PtrListAddTail(g_frameImplExtras[pThis].pTearOffToolbars, pPane);
+    std::lock_guard<std::mutex> lock(g_frameImplMemberMutex);
+    PtrListAddTail((*FrameMembers(pThis)).m_listTearOffToolbars, pPane);
 }
 
 // Transcribed from retail 0x62820 (mfc140; RVA 0x629f0 in mfc140u):
@@ -1580,16 +1437,16 @@ extern "C" void* MS_ABI impl__CreateNewToolBar_CFrameImpl__IEAAPEBVCMFCToolBar__
     void** pBars = nullptr;
     long long nCount = 0;
     {
-        std::lock_guard<std::mutex> lock(g_frameImplExtraMutex);
-        FrameImplExtra* pExtra = FindExtra(pThis);
+        std::lock_guard<std::mutex> lock(g_frameImplMemberMutex);
+        CFrameImpl* pExtra = FrameMembers(pThis);
         if (pExtra != nullptr) {
-            for (PtrNode* pNode = pExtra->pUserToolbars; pNode != nullptr; pNode = pNode->pNext) {
+            for (PtrNode* pNode = Head(pExtra->m_listUserDefinedToolbars); pNode != nullptr; pNode = pNode->pNext) {
                 ++nCount;
             }
             if (nCount != 0) {
                 pBars = static_cast<void**>(::malloc(static_cast<size_t>(nCount) * sizeof(void*)));
                 long long i = 0;
-                for (PtrNode* pNode = pExtra->pUserToolbars; pNode != nullptr && pBars != nullptr; pNode = pNode->pNext) {
+                for (PtrNode* pNode = Head(pExtra->m_listUserDefinedToolbars); pNode != nullptr && pBars != nullptr; pNode = pNode->pNext) {
                     pBars[i++] = pNode->pData;
                 }
             }
@@ -1700,19 +1557,15 @@ extern "C" int MS_ABI impl__DeleteToolBar_CFrameImpl__IEAAHPEAVCMFCToolBar___Z(v
     CString* pProfile = new (profileStorage) CString();
     bool bRemoved = false;
     {
-        std::lock_guard<std::mutex> lock(g_frameImplExtraMutex);
-        FrameImplExtra* pExtra = FindExtra(pThis);
+        std::lock_guard<std::mutex> lock(g_frameImplMemberMutex);
+        CFrameImpl* pExtra = FrameMembers(pThis);
         if (pExtra != nullptr) {
-            PtrNode** ppLink = &pExtra->pUserToolbars;
-            while (*ppLink != nullptr && (*ppLink)->pData != pToolBar) {
-                ppLink = &(*ppLink)->pNext;
-            }
-            if (*ppLink != nullptr) {
-                PtrNode* pNode = *ppLink;
-                *ppLink = pNode->pNext;
-                delete pNode;
+            CObList& list = pExtra->m_listUserDefinedToolbars;
+            auto position = list.Find(static_cast<CObject*>(pToolBar));
+            if (position != CObList::POSITION(nullptr)) {
+                list.RemoveAt(position);
                 bRemoved = true;
-                *pProfile = pExtra->strUserToolbarsProfile;
+                *pProfile = pExtra->m_strControlBarRegEntry;
             }
         }
     }
@@ -1864,8 +1717,8 @@ extern "C" unsigned int MS_ABI impl__GetFreeCtrlBarID_CFrameImpl__KAIIIAEBVCObLi
 // NULL today.
 // Symbol: ?GetSysButton@CFrameImpl@@IEAAPEAVCMFCCaptionButtonEx@@I@Z
 extern "C" void* MS_ABI impl__GetSysButton_CFrameImpl__IEAAPEAVCMFCCaptionButtonEx__I_Z(void* pThis, unsigned int nHit) {
-    std::lock_guard<std::mutex> lock(g_frameImplExtraMutex);
-    FrameImplExtra* pExtra = FindExtra(pThis);
+    std::lock_guard<std::mutex> lock(g_frameImplMemberMutex);
+    CFrameImpl* pExtra = FrameMembers(pThis);
     if (pExtra == nullptr) {
         return nullptr;
     }
@@ -1887,19 +1740,19 @@ extern "C" void* MS_ABI impl__GetSysButton_CFrameImpl__IEAAPEAVCMFCCaptionButton
 // The count test is done first, as a signed 64-bit compare of the sign-extended index.
 // Symbol: ?GetUserToolBarByIndex@CFrameImpl@@IEBAPEAVCMFCToolBar@@H@Z
 extern "C" void* MS_ABI impl__GetUserToolBarByIndex_CFrameImpl__IEBAPEAVCMFCToolBar__H_Z(const void* pThis, int nIndex) {
-    std::lock_guard<std::mutex> lock(g_frameImplExtraMutex);
-    FrameImplExtra* pExtra = FindExtra(pThis);
+    std::lock_guard<std::mutex> lock(g_frameImplMemberMutex);
+    CFrameImpl* pExtra = FrameMembers(pThis);
     if (pExtra == nullptr) {
         return nullptr;
     }
     long long nCount = 0;
-    for (PtrNode* pNode = pExtra->pUserToolbars; pNode != nullptr; pNode = pNode->pNext) {
+    for (PtrNode* pNode = Head(pExtra->m_listUserDefinedToolbars); pNode != nullptr; pNode = pNode->pNext) {
         ++nCount;
     }
     if (static_cast<long long>(nIndex) >= nCount || nIndex < 0) {
         return nullptr;
     }
-    PtrNode* pNode = pExtra->pUserToolbars;
+    PtrNode* pNode = Head(pExtra->m_listUserDefinedToolbars);
     for (int i = 0; i < nIndex && pNode != nullptr; ++i) {
         pNode = pNode->pNext;
     }
@@ -1938,21 +1791,20 @@ extern "C" void MS_ABI impl__InitUserToolbars_CFrameImpl__IEAAXPEB_WII_Z(
         pAppEx = static_cast<CWinAppEx*>(pApp);
     }
 
-    std::lock_guard<std::mutex> lock(g_frameImplExtraMutex);
-    FrameImplExtra& extra = g_frameImplExtras[pThis];
-    extra.uiUserToolbarFirst = uiUserToolbarFirst;
-    extra.uiUserToolbarLast = uiUserToolbarLast;
+    std::lock_guard<std::mutex> lock(g_frameImplMemberMutex);
+    CFrameImpl& extra = (*FrameMembers(pThis));
+    extra.m_uiUserToolbarFirst = uiUserToolbarFirst;
+    extra.m_uiUserToolbarLast = uiUserToolbarLast;
     if (lpszRegEntry != nullptr) {
-        extra.strUserToolbarsProfile = lpszRegEntry;
+        extra.m_strControlBarRegEntry = lpszRegEntry;
     } else if (pAppEx != nullptr) {
         alignas(CString) unsigned char storage[sizeof(CString)];
         CString* pPath = reinterpret_cast<CString*>(storage);
-        impl__GetRegSectionPath_CWinAppEx__QEAA_AV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL__PEB_W_Z(
-            pPath, pAppEx, L"");
-        extra.strUserToolbarsProfile = *pPath;
+        impl__GetRegSectionPath_CWinAppEx__QEAA_AV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL__PEB_W_Z(pAppEx, pPath, L"");
+        extra.m_strControlBarRegEntry = *pPath;
         pPath->~CString();
     } else {
-        extra.strUserToolbarsProfile = L"";
+        extra.m_strControlBarRegEntry = L"";
     }
 }
 
@@ -2081,9 +1933,9 @@ extern "C" int MS_ABI impl__IsHelpKey_CFrameImpl__KAHPEAUtagMSG___Z(MSG* lpMsg) 
 extern "C" int MS_ABI impl__IsPrintPreview_CFrameImpl__IEAAHXZ(void* pThis) {
     CDockingManager* pDockManager = nullptr;
     {
-        std::lock_guard<std::mutex> lock(g_frameImplExtraMutex);
-        FrameImplExtra* pExtra = FindExtra(pThis);
-        pDockManager = pExtra != nullptr ? pExtra->pDockManager : nullptr;
+        std::lock_guard<std::mutex> lock(g_frameImplMemberMutex);
+        CFrameImpl* pExtra = FrameMembers(pThis);
+        pDockManager = pExtra != nullptr ? pExtra->m_pDockManager : nullptr;
     }
     return pDockManager != nullptr && DockManagerIsPrintPreview(pDockManager) ? TRUE : FALSE;
 }
@@ -2108,12 +1960,9 @@ extern "C" int MS_ABI impl__IsUserDefinedToolbar_CFrameImpl__IEBAHPEBVCMFCToolBa
         static_cast<unsigned int>(impl__GetDlgCtrlID_CWnd__QEBAHXZ(
             static_cast<const CWnd*>(reinterpret_cast<const CMFCToolBar*>(pToolBar))));
 
-    std::lock_guard<std::mutex> lock(g_frameImplExtraMutex);
-    auto it = g_frameImplExtras.find(pThis);
-    const unsigned int uiFirst =
-        it != g_frameImplExtras.end() ? it->second.uiUserToolbarFirst : static_cast<unsigned int>(-1);
-    const unsigned int uiLast =
-        it != g_frameImplExtras.end() ? it->second.uiUserToolbarLast : static_cast<unsigned int>(-1);
+    std::lock_guard<std::mutex> lock(g_frameImplMemberMutex);
+    const unsigned int uiFirst = FrameMembers(pThis)->m_uiUserToolbarFirst;
+    const unsigned int uiLast = FrameMembers(pThis)->m_uiUserToolbarLast;
     return (uiID >= uiFirst && uiID <= uiLast) ? TRUE : FALSE;
 }
 
@@ -2132,13 +1981,13 @@ extern "C" void MS_ABI impl__LoadDockState_CFrameImpl__IEAAXPEB_W_Z(void* pThis,
     CDockingManager* pDockManager = nullptr;
     UINT nIDDefaultResource = 0;
     {
-        std::lock_guard<std::mutex> lock(g_frameImplExtraMutex);
-        FrameImplExtra* pExtra = FindExtra(pThis);
-        if (pExtra == nullptr || pExtra->pDockManager == nullptr || pExtra->bLoadDockState == 0) {
+        std::lock_guard<std::mutex> lock(g_frameImplMemberMutex);
+        CFrameImpl* pExtra = FrameMembers(pThis);
+        if (pExtra == nullptr || pExtra->m_pDockManager == nullptr || pExtra->m_bLoadDockState == 0) {
             return;
         }
-        pDockManager = pExtra->pDockManager;
-        nIDDefaultResource = pExtra->nIDDefaultResource;
+        pDockManager = pExtra->m_pDockManager;
+        nIDDefaultResource = pExtra->m_nIDDefaultResource;
     }
     (void)impl__LoadState_CDockingManager__UEAAHPEB_WI_Z(pDockManager, lpszProfileName, nIDDefaultResource);
 }
@@ -2165,8 +2014,7 @@ extern "C" int MS_ABI impl__LoadLargeIconsState_CFrameImpl__IEAAHXZ(void* pThis)
 
     alignas(CString) unsigned char storage[sizeof(CString)];
     CString* pPath = reinterpret_cast<CString*>(storage);
-    impl__GetRegSectionPath_CWinAppEx__QEAA_AV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL__PEB_W_Z(
-        pPath, static_cast<CWinAppEx*>(pApp), L"");
+    impl__GetRegSectionPath_CWinAppEx__QEAA_AV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL__PEB_W_Z(static_cast<CWinAppEx*>(pApp), pPath, L"");
     const int bResult = impl__LoadLargeIconsState_CMFCToolBar__SAHPEB_W_Z(pPath->GetString());
     pPath->~CString();
     return bResult;
@@ -2235,9 +2083,9 @@ extern "C" void MS_ABI impl__LoadUserToolbars_CFrameImpl__IEAAXXZ(void* pThis) {
             } else {
                 ToolBarOrPaneStyle(pToolBar, 0x34);
                 ToolBarEnableDocking(pToolBar, 0xf000);
-                if (state.pDockManager != nullptr) {
+                if (state.m_pDockManager != nullptr) {
                     impl__DockPane_CDockingManager__QEAAXPEAVCBasePane__IPEBUtagRECT___Z(
-                        state.pDockManager, static_cast<CBasePane*>(pToolBar), 0, nullptr);
+                        state.m_pDockManager, static_cast<CBasePane*>(pToolBar), 0, nullptr);
                 }
                 AddUserToolbar(pThis, pToolBar);
             }
@@ -2434,12 +2282,12 @@ extern "C" void MS_ABI impl__OnLButtonDown_CFrameImpl__IEAAXVCPoint___Z(void* pT
     (void)point;
     void* pButton = nullptr;
     {
-        std::lock_guard<std::mutex> lock(g_frameImplExtraMutex);
-        FrameImplExtra* pExtra = FindExtra(pThis);
-        if (pExtra == nullptr || pExtra->uiHotSysButton == 0) {
+        std::lock_guard<std::mutex> lock(g_frameImplMemberMutex);
+        CFrameImpl* pExtra = FrameMembers(pThis);
+        if (pExtra == nullptr || pExtra->m_nHotSysButton == 0) {
             return;
         }
-        const UINT nHot = pExtra->uiHotSysButton;
+        const UINT nHot = pExtra->m_nHotSysButton;
         SysButtonSnapshot buttons;
         SnapshotSysButtons(*pExtra, buttons);
         for (int i = 0; i < buttons.nCount; ++i) {
@@ -2452,7 +2300,7 @@ extern "C" void MS_ABI impl__OnLButtonDown_CFrameImpl__IEAAXVCPoint___Z(void* pT
         if (pButton == nullptr) {
             return;
         }
-        pExtra->uiHitSysButton = nHot;
+        pExtra->m_nHitSysButton = nHot;
         static_cast<SysButtonView*>(pButton)->m_bPushed = TRUE;
     }
     impl__RedrawCaptionButton_CFrameImpl__IEAAXPEAVCMFCCaptionButtonEx___Z(pThis, pButton);
@@ -2485,16 +2333,16 @@ extern "C" void MS_ABI impl__OnLButtonUp_CFrameImpl__IEAAXVCPoint___Z(void* pThi
     UINT nHit = 0;
     UINT nHot = 0;
     {
-        std::lock_guard<std::mutex> lock(g_frameImplExtraMutex);
-        FrameImplExtra* pExtra = FindExtra(pThis);
+        std::lock_guard<std::mutex> lock(g_frameImplMemberMutex);
+        CFrameImpl* pExtra = FrameMembers(pThis);
         if (pExtra == nullptr) {
             return;
         }
-        if (pExtra->bOleInPlaceActive != 0 || pExtra->nGate20 != 0) {
+        if (pExtra->m_bIsOleInPlaceActive != 0 || pExtra->m_bCaptured != 0) {
             return;
         }
-        nHit = pExtra->uiHitSysButton;
-        nHot = pExtra->uiHotSysButton;
+        nHit = pExtra->m_nHitSysButton;
+        nHot = pExtra->m_nHotSysButton;
     }
     if (nHit != 19 && nHit != 26 && nHit != 27) {
         return;
@@ -2542,11 +2390,11 @@ extern "C" int MS_ABI impl__OnMenuChar_CFrameImpl__IEAAHI_Z(void* pThis, unsigne
     CMFCRibbonBar* pRibbonBar = nullptr;
     CDockingManager* pDockManager = nullptr;
     {
-        std::lock_guard<std::mutex> lock(g_frameImplExtraMutex);
-        FrameImplExtra* pExtra = FindExtra(pThis);
+        std::lock_guard<std::mutex> lock(g_frameImplMemberMutex);
+        CFrameImpl* pExtra = FrameMembers(pThis);
         if (pExtra != nullptr) {
-            pRibbonBar = pExtra->pRibbonBar;
-            pDockManager = pExtra->pDockManager;
+            pRibbonBar = pExtra->m_pRibbonBar;
+            pDockManager = pExtra->m_pDockManager;
         }
     }
     if (pRibbonBar != nullptr && (impl__GetStyle_CWnd__QEBAKXZ(pRibbonBar) & WS_VISIBLE) != 0) {
@@ -2610,9 +2458,9 @@ extern "C" void MS_ABI impl__OnMouseMove_CFrameImpl__IEAAXVCPoint___Z(void* pThi
         return;
     }
     {
-        std::lock_guard<std::mutex> lock(g_frameImplExtraMutex);
-        FrameImplExtra* pExtra = FindExtra(pThis);
-        if (pExtra != nullptr && pExtra->bOleInPlaceActive != 0) {
+        std::lock_guard<std::mutex> lock(g_frameImplMemberMutex);
+        CFrameImpl* pExtra = FrameMembers(pThis);
+        if (pExtra != nullptr && pExtra->m_bIsOleInPlaceActive != 0) {
             return;
         }
     }
@@ -2821,8 +2669,8 @@ extern "C" unsigned int MS_ABI impl__OnNcHitTest_CFrameImpl__IEAAIVCPoint___Z(vo
 
     SysButtonSnapshot buttons;
     {
-        std::lock_guard<std::mutex> lock(g_frameImplExtraMutex);
-        FrameImplExtra* pExtra = FindExtra(pThis);
+        std::lock_guard<std::mutex> lock(g_frameImplMemberMutex);
+        CFrameImpl* pExtra = FrameMembers(pThis);
         if (pExtra != nullptr) {
             SnapshotSysButtons(*pExtra, buttons);
         }
@@ -2859,9 +2707,9 @@ extern "C" void MS_ABI impl__OnNcMouseMove_CFrameImpl__IEAAXIVCPoint___Z(void* p
         return;
     }
     {
-        std::lock_guard<std::mutex> lock(g_frameImplExtraMutex);
-        FrameImplExtra* pExtra = FindExtra(pThis);
-        if (pExtra != nullptr && (pExtra->bOleInPlaceActive != 0 || pExtra->nGate20 != 0)) {
+        std::lock_guard<std::mutex> lock(g_frameImplMemberMutex);
+        CFrameImpl* pExtra = FrameMembers(pThis);
+        if (pExtra != nullptr && (pExtra->m_bIsOleInPlaceActive != 0 || pExtra->m_bCaptured != 0)) {
             return;
         }
     }
@@ -2895,14 +2743,10 @@ extern "C" int MS_ABI impl__OnNcPaint_CFrameImpl__IEAAHXZ(void* pThis) {
     CObList* pSysButtons = nullptr;
     RECT rectRedraw = {};
     {
-        std::lock_guard<std::mutex> lock(g_frameImplExtraMutex);
-        FrameImplExtra& extra = g_frameImplExtras[pThis];
-        if (!extra.bSysButtonsConstructed) {
-            impl___0CObList__QEAA__J_Z(SysButtons(extra), 10);
-            extra.bSysButtonsConstructed = true;
-        }
+        std::lock_guard<std::mutex> lock(g_frameImplMemberMutex);
+        CFrameImpl& extra = (*FrameMembers(pThis));
         pSysButtons = SysButtons(extra);
-        rectRedraw = extra.rectRedraw;
+        std::memcpy(&rectRedraw, &extra.m_rectRedraw, sizeof(rectRedraw));
     }
     return impl__OnNcPaint_CMFCVisualManager__UEAAHPEAVCWnd__AEBVCObList__VCRect___Z(
         VisualManager(), pFrame, *pSysButtons, CRect(rectRedraw));
@@ -2949,12 +2793,12 @@ extern "C" void MS_ABI impl__OnTrackCaptionButtons_CFrameImpl__IEAAXVCPoint___Z(
     }
     UINT nHotOld = 0;
     {
-        std::lock_guard<std::mutex> lock(g_frameImplExtraMutex);
-        FrameImplExtra* pExtra = FindExtra(pThis);
+        std::lock_guard<std::mutex> lock(g_frameImplMemberMutex);
+        CFrameImpl* pExtra = FrameMembers(pThis);
         if (pExtra == nullptr) {
             return;
         }
-        nHotOld = pExtra->uiHotSysButton;
+        nHotOld = pExtra->m_nHotSysButton;
     }
     const UINT nHit = impl__OnNcHitTest_CFrameImpl__IEAAIVCPoint___Z(pThis, point);
 
@@ -2964,8 +2808,8 @@ extern "C" void MS_ABI impl__OnTrackCaptionButtons_CFrameImpl__IEAAXVCPoint___Z(
     UINT nHotNew = 0;
     UINT nHitSysButton = 0;
     {
-        std::lock_guard<std::mutex> lock(g_frameImplExtraMutex);
-        FrameImplExtra* pExtra = FindExtra(pThis);
+        std::lock_guard<std::mutex> lock(g_frameImplMemberMutex);
+        CFrameImpl* pExtra = FrameMembers(pThis);
         if (pExtra == nullptr) {
             return;
         }
@@ -2979,12 +2823,12 @@ extern "C" void MS_ABI impl__OnTrackCaptionButtons_CFrameImpl__IEAAXVCPoint___Z(
             }
         }
         if (pNew == nullptr || static_cast<SysButtonView*>(pNew)->m_bEnabled == 0) {
-            pExtra->uiHotSysButton = 0;   // pNew keeps the (disabled) button, as retail does
+            pExtra->m_nHotSysButton = 0;   // pNew keeps the (disabled) button, as retail does
         } else {
-            pExtra->uiHotSysButton = static_cast<SysButtonView*>(pNew)->m_nHit;
+            pExtra->m_nHotSysButton = static_cast<SysButtonView*>(pNew)->m_nHit;
             static_cast<SysButtonView*>(pNew)->m_bFocused = TRUE;
         }
-        nHotNew = pExtra->uiHotSysButton;
+        nHotNew = pExtra->m_nHotSysButton;
         bChanged = nHotNew != nHotOld;
         if (bChanged) {
             for (int i = 0; i < buttons.nCount; ++i) {
@@ -2995,7 +2839,7 @@ extern "C" void MS_ABI impl__OnTrackCaptionButtons_CFrameImpl__IEAAXVCPoint___Z(
                 }
             }
         }
-        nHitSysButton = pExtra->uiHitSysButton;
+        nHitSysButton = pExtra->m_nHitSysButton;
     }
     if (bChanged) {
         impl__RedrawCaptionButton_CFrameImpl__IEAAXPEAVCMFCCaptionButtonEx___Z(pThis, pNew);
@@ -3043,24 +2887,24 @@ extern "C" void MS_ABI impl__OnWindowPosChanging_CFrameImpl__IEAAXPEAUtagWINDOWP
     }
     CDockingManager* pDockManager = nullptr;
     {
-        std::lock_guard<std::mutex> lock(g_frameImplExtraMutex);
-        FrameImplExtra* pExtra = FindExtra(pThis);
-        if (pExtra == nullptr || pExtra->bWindowPosChanging != 0 || pExtra->bOleInPlaceActive != 0) {
+        std::lock_guard<std::mutex> lock(g_frameImplMemberMutex);
+        CFrameImpl* pExtra = FrameMembers(pThis);
+        if (pExtra == nullptr || pExtra->m_bWindowPosChanging != 0 || pExtra->m_bIsOleInPlaceActive != 0) {
             return;
         }
         if ((lpwp->flags & (SWP_NOSIZE | SWP_FRAMECHANGED)) == SWP_NOSIZE) {
             return;
         }
-        if (pExtra->pRibbonBar == nullptr) {
+        if (pExtra->m_pRibbonBar == nullptr) {
             if (!VisualManagerIsOwnerDrawCaption()) {
                 return;
             }
-            if (pExtra->bOleInPlaceActive != 0) {
+            if (pExtra->m_bIsOleInPlaceActive != 0) {
                 return;
             }
         }
-        pExtra->bWindowPosChanging = TRUE;
-        pDockManager = pExtra->pDockManager;
+        pExtra->m_bWindowPosChanging = TRUE;
+        pDockManager = pExtra->m_pDockManager;
     }
     int nSavedDisableRecalcLayout = 0;
     if (pDockManager != nullptr) {
@@ -3070,13 +2914,13 @@ extern "C" void MS_ABI impl__OnWindowPosChanging_CFrameImpl__IEAAXPEAUtagWINDOWP
     const int nResult = impl__OnSetWindowRegion_CMFCVisualManager__UEAAHPEAVCWnd__VCSize___Z(
         VisualManager(), OwnerFrame(pThis), PackSize(lpwp->cx, lpwp->cy));
     {
-        std::lock_guard<std::mutex> lock(g_frameImplExtraMutex);
-        FrameImplExtra& extra = g_frameImplExtras[pThis];
-        extra.nWindowRegionResult = nResult;   // retail +0x24
+        std::lock_guard<std::mutex> lock(g_frameImplMemberMutex);
+        CFrameImpl& extra = (*FrameMembers(pThis));
+        extra.m_bIsWindowRgn = nResult;   // retail +0x24
         if (pDockManager != nullptr) {
             impl__m_bDisableRecalcLayout_CDockingManager__2HA = nSavedDisableRecalcLayout;
         }
-        extra.bWindowPosChanging = FALSE;
+        extra.m_bWindowPosChanging = FALSE;
     }
 }
 
@@ -3309,15 +3153,15 @@ extern "C" void MS_ABI impl__RedrawCaptionButton_CFrameImpl__IEAAXPEAVCMFCCaptio
     const RECT rectButton = SysButtonGetRect(pButton);
     const HWND hWndFrame = WndHandle(OwnerFrame(pThis));
     {
-        std::lock_guard<std::mutex> lock(g_frameImplExtraMutex);
-        g_frameImplExtras[pThis].rectRedraw = rectButton;      // retail +0x50
+        std::lock_guard<std::mutex> lock(g_frameImplMemberMutex);
+        (*FrameMembers(pThis)).m_rectRedraw = rectButton;      // retail +0x50
     }
     if (hWndFrame != nullptr) {
         ::SendMessage(hWndFrame, WM_NCPAINT, 0, 0);
     }
     {
-        std::lock_guard<std::mutex> lock(g_frameImplExtraMutex);
-        ::SetRectEmpty(&g_frameImplExtras[pThis].rectRedraw);
+        std::lock_guard<std::mutex> lock(g_frameImplMemberMutex);
+        FrameMembers(pThis)->m_rectRedraw.SetRectEmpty();
     }
     if (hWndFrame != nullptr) {
         ::UpdateWindow(hWndFrame);
@@ -3369,25 +3213,10 @@ extern "C" void MS_ABI impl__RemoveTearOffToolbar_CFrameImpl__IEAAXPEAVCBasePane
     if (!pThis) {
         return;
     }
-    std::lock_guard<std::mutex> lock(g_frameImplExtraMutex);
-    auto it = g_frameImplExtras.find(pThis);
-    if (it == g_frameImplExtras.end()) {
-        return;
-    }
-    PtrNode* pPrev = nullptr;
-    for (PtrNode* pNode = it->second.pTearOffToolbars; pNode != nullptr;
-         pPrev = pNode, pNode = pNode->pNext) {
-        if (pNode->pData != pPane) {
-            continue;
-        }
-        if (pPrev == nullptr) {
-            it->second.pTearOffToolbars = pNode->pNext;
-        } else {
-            pPrev->pNext = pNode->pNext;
-        }
-        delete pNode;
-        return;
-    }
+    std::lock_guard<std::mutex> lock(g_frameImplMemberMutex);
+    CObList& list = FrameMembers(pThis)->m_listTearOffToolbars;
+    auto position = list.Find(static_cast<CObject*>(pPane));
+    if (position != CObList::POSITION(nullptr)) list.RemoveAt(position);
 }
 
 // Transcribed from retail 0x621d0 (ANSI twin ?RestorePosition@CFrameImpl@@IEAAXAEAUtagCREATESTRUCTA@@@Z;
@@ -3497,13 +3326,13 @@ extern "C" void MS_ABI impl__SaveDockState_CFrameImpl__IEAAXPEB_W_Z(void* pThis,
     CDockingManager* pDockManager = nullptr;
     UINT nIDDefaultResource = 0;
     {
-        std::lock_guard<std::mutex> lock(g_frameImplExtraMutex);
-        FrameImplExtra* pExtra = FindExtra(pThis);
-        if (pExtra == nullptr || pExtra->pDockManager == nullptr) {
+        std::lock_guard<std::mutex> lock(g_frameImplMemberMutex);
+        CFrameImpl* pExtra = FrameMembers(pThis);
+        if (pExtra == nullptr || pExtra->m_pDockManager == nullptr) {
             return;
         }
-        pDockManager = pExtra->pDockManager;
-        nIDDefaultResource = pExtra->nIDDefaultResource;
+        pDockManager = pExtra->m_pDockManager;
+        nIDDefaultResource = pExtra->m_nIDDefaultResource;
     }
     (void)impl__SaveState_CDockingManager__UEAAHPEB_WI_Z(pDockManager, lpszProfileName, nIDDefaultResource);
 }
@@ -3546,9 +3375,9 @@ std::wstring TearOffProfilePath(CWinAppEx& app, const wchar_t* section) {
 
 std::vector<CBasePane*> TearOffToolbars(const void* impl) {
     std::vector<CBasePane*> bars;
-    std::lock_guard<std::mutex> lock(g_frameImplExtraMutex);
-    if (auto* extra = FindExtra(impl)) {
-        for (auto* node = extra->pTearOffToolbars; node; node = node->pNext)
+    std::lock_guard<std::mutex> lock(g_frameImplMemberMutex);
+    if (auto* extra = FrameMembers(impl)) {
+        for (auto* node = Head(extra->m_listTearOffToolbars); node; node = node->pNext)
             if (node->pData) bars.push_back(static_cast<CBasePane*>(node->pData));
     }
     return bars;
@@ -3693,16 +3522,16 @@ extern "C" void MS_ABI impl__SaveUserToolbars_CFrameImpl__IEAAXH_Z(void* pThis, 
     alignas(CString) unsigned char profileStorage[sizeof(CString)];
     CString* pProfile = new (profileStorage) CString();
     {
-        std::lock_guard<std::mutex> lock(g_frameImplExtraMutex);
-        FrameImplExtra* pExtra = FindExtra(pThis);
+        std::lock_guard<std::mutex> lock(g_frameImplMemberMutex);
+        CFrameImpl* pExtra = FrameMembers(pThis);
         if (pExtra == nullptr) {
             pProfile->~CString();
             return;
         }
-        for (PtrNode* pNode = pExtra->pUserToolbars; pNode != nullptr && nCount < kMax; pNode = pNode->pNext) {
+        for (PtrNode* pNode = Head(pExtra->m_listUserDefinedToolbars); pNode != nullptr && nCount < kMax; pNode = pNode->pNext) {
             pToolbars[nCount++] = pNode->pData;
         }
-        *pProfile = pExtra->strUserToolbarsProfile;
+        *pProfile = pExtra->m_strControlBarRegEntry;
     }
     CFrameWnd* pFrame = OwnerFrame(pThis);
     for (int i = 0; i < nCount; ++i) {
@@ -3724,9 +3553,9 @@ extern "C" void MS_ABI impl__SetDockState_CFrameImpl__IEAAXAEBVCDockState___Z(vo
     (void)pDockState;
     CDockingManager* pDockManager = nullptr;
     {
-        std::lock_guard<std::mutex> lock(g_frameImplExtraMutex);
-        FrameImplExtra* pExtra = FindExtra(pThis);
-        pDockManager = pExtra != nullptr ? pExtra->pDockManager : nullptr;
+        std::lock_guard<std::mutex> lock(g_frameImplMemberMutex);
+        CFrameImpl* pExtra = FrameMembers(pThis);
+        pDockManager = pExtra != nullptr ? pExtra->m_pDockManager : nullptr;
     }
     if (pDockManager != nullptr) {
         impl__SetDockState_CDockingManager__UEAAXXZ(pDockManager);
@@ -3741,8 +3570,8 @@ extern "C" void MS_ABI impl__SetDockState_CFrameImpl__IEAAXAEBVCDockState___Z(vo
 // implemented.
 // Symbol: ?SetHighlightedSysButton@CFrameImpl@@IEAAXI@Z
 extern "C" void MS_ABI impl__SetHighlightedSysButton_CFrameImpl__IEAAXI_Z(void* pThis, unsigned int nHit) {
-    std::lock_guard<std::mutex> lock(g_frameImplExtraMutex);
-    FrameImplExtra* pExtra = FindExtra(pThis);
+    std::lock_guard<std::mutex> lock(g_frameImplMemberMutex);
+    CFrameImpl* pExtra = FrameMembers(pThis);
     if (pExtra == nullptr) {
         return;
     }
@@ -3772,8 +3601,8 @@ extern "C" void MS_ABI impl__SetNewUserToolBarRTC_CFrameImpl__QEAAXPEAUCRuntimeC
     if (pThis == nullptr) {
         return;   // DEVIATION: retail stores through the null `this`
     }
-    std::lock_guard<std::mutex> lock(g_frameImplExtraMutex);
-    g_frameImplExtras[pThis].pNewUserToolBarRTC = pRTC;
+    std::lock_guard<std::mutex> lock(g_frameImplMemberMutex);
+    (*FrameMembers(pThis)).m_pCustomUserToolBarRTC = pRTC;
 }
 
 // Transcribed from retail 0x64370:
@@ -3868,12 +3697,12 @@ extern "C" void MS_ABI impl__StopCaptionButtonsTracking_CFrameImpl__IEAAXXZ(void
     for (int nPass = 0; nPass < 2; ++nPass) {
         void* pButton = nullptr;
         {
-            std::lock_guard<std::mutex> lock(g_frameImplExtraMutex);
-            FrameImplExtra* pExtra = FindExtra(pThis);
+            std::lock_guard<std::mutex> lock(g_frameImplMemberMutex);
+            CFrameImpl* pExtra = FrameMembers(pThis);
             if (pExtra == nullptr) {
                 return;
             }
-            UINT& nTracked = nPass == 0 ? pExtra->uiHitSysButton : pExtra->uiHotSysButton;
+            UINT& nTracked = nPass == 0 ? pExtra->m_nHitSysButton : pExtra->m_nHotSysButton;
             if (nTracked == 0) {
                 continue;
             }
@@ -3975,12 +3804,8 @@ extern "C" void MS_ABI impl__UpdateCaption_CFrameImpl__IEAAXXZ(void* pThis) {
     bool bEmpty = true;
     CObList* pSysButtons = nullptr;
     {
-        std::lock_guard<std::mutex> lock(g_frameImplExtraMutex);
-        FrameImplExtra& extra = g_frameImplExtras[pThis];
-        if (!extra.bSysButtonsConstructed) {
-            impl___0CObList__QEAA__J_Z(SysButtons(extra), 10);
-            extra.bSysButtonsConstructed = true;
-        }
+        std::lock_guard<std::mutex> lock(g_frameImplMemberMutex);
+        CFrameImpl& extra = (*FrameMembers(pThis));
         pSysButtons = SysButtons(extra);
         SysButtonSnapshot buttons;
         SnapshotSysButtons(extra, buttons);
@@ -3998,7 +3823,7 @@ extern "C" void MS_ABI impl__UpdateCaption_CFrameImpl__IEAAXXZ(void* pThis) {
                 }
                 void* pButton = ::operator new(0x48);
                 impl___0CMFCCaptionButtonEx__QEAA_I_Z(pButton, nHits[i]);
-                impl__AddTail_CObList__QEAAPEAU__POSITION__PEAVCObject___Z(pSysButtons, static_cast<CObject*>(pButton));
+                openmfc::detail::FramePosition(impl__AddTail_CObList__QEAAPEAU__POSITION__PEAVCObject___Z(pSysButtons, static_cast<CObject*>(pButton)));
             }
         }
     }
@@ -4022,8 +3847,8 @@ extern "C" void MS_ABI impl__UpdateCaption_CFrameImpl__IEAAXXZ(void* pThis) {
 
     SysButtonSnapshot buttons;
     {
-        std::lock_guard<std::mutex> lock(g_frameImplExtraMutex);
-        SnapshotSysButtons(g_frameImplExtras[pThis], buttons);
+        std::lock_guard<std::mutex> lock(g_frameImplMemberMutex);
+        SnapshotSysButtons((*FrameMembers(pThis)), buttons);
     }
     for (int i = 0; i < buttons.nCount; ++i) {
         RECT* pRect = reinterpret_cast<RECT*>(static_cast<unsigned char*>(buttons.pButtons[i]) + 0x38);
@@ -4039,9 +3864,9 @@ extern "C" void MS_ABI impl__UpdateCaption_CFrameImpl__IEAAXXZ(void* pThis) {
 void* openmfc::detail::FindTearOffFrameImpl(const CFrameWnd* frame) {
     if (!frame) return nullptr;
     std::lock_guard<std::mutex> lock(g_featurePackStateMutex);
-    for (const auto& entry : g_frameImplStates) {
-        if (entry.second.ownerFrame == frame) return entry.first;
-    }
+    if (frame->IsKindOf(CFrameWndEx::GetThisClass())) return &const_cast<CFrameWndEx*>(static_cast<const CFrameWndEx*>(frame))->m_Impl;
+    if (frame->IsKindOf(CMDIFrameWndEx::GetThisClass())) return &const_cast<CMDIFrameWndEx*>(static_cast<const CMDIFrameWndEx*>(frame))->m_Impl;
+    if (frame->IsKindOf(CMDIChildWndEx::GetThisClass())) return &const_cast<CMDIChildWndEx*>(static_cast<const CMDIChildWndEx*>(frame))->m_Impl;
     return nullptr;
 }
 
@@ -4051,3 +3876,5 @@ void openmfc::detail::TrackTearOffToolbar(CFrameWnd& frame, CBasePane& pane, boo
     if (add) impl__AddTearOffToolbar_CFrameImpl__IEAAXPEAVCBasePane___Z(impl, &pane);
     else impl__RemoveTearOffToolbar_CFrameImpl__IEAAXPEAVCBasePane___Z(impl, &pane);
 }
+
+extern "C" void* openmfc_FrameFamily_VisualManager() { return CMFCVisualManager::GetInstance(); }

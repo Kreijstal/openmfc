@@ -1,3 +1,4 @@
+#include "detail/FramePosition.h"
 // CMFCToolBarEditBoxButton — OpenMFC implementation.
 // Sources: cbarcore.cpp, mfccore.cpp
 //
@@ -99,7 +100,7 @@ extern "C" int MS_ABI impl__IsKindOf_CObject__QEBAHPEBUCRuntimeClass___Z(const C
 //   featurepack/toolbar/CMFCToolBarComboBoxButton.cpp, CommandButtonList)
 extern "C" void* MS_ABI impl___0CObList__QEAA__J_Z(void* pThis, long long nBlockSize);
 extern "C" void MS_ABI impl___1CObList__UEAA_XZ(void* pThis);
-extern "C" CObList::POSITION MS_ABI impl__FindIndex_CObList__QEBAPEAU__POSITION____J_Z(const CObList* pThis, long long nIndex);
+extern "C" void* MS_ABI impl__FindIndex_CObList__QEBAPEAU__POSITION____J_Z(const CObList* pThis, long long nIndex);
 //   featurepack/toolbar/CMFCToolBarButton.cpp : the base-class overrides.
 //   CopyFrom and Serialize are real bodies (tbb_CopyFrom / tbb_Serialize);
 //   OnCalculateSize, OnChangeParentWnd, OnDraw, OnDrawOnCustomizeList and
@@ -390,7 +391,7 @@ public:
     }
     ~CommandButtonList() { impl___1CObList__UEAA_XZ(List()); }
     int Count() const { return m_count; }
-    ObNode* First() const { return ObNodeFromPos(impl__FindIndex_CObList__QEBAPEAU__POSITION____J_Z(List(), 0)); }
+    ObNode* First() const { return ObNodeFromPos(openmfc::detail::FramePosition(impl__FindIndex_CObList__QEBAPEAU__POSITION____J_Z(List(), 0))); }
     CommandButtonList(const CommandButtonList&) = delete;
     CommandButtonList& operator=(const CommandButtonList&) = delete;
 private:

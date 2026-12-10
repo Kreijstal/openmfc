@@ -1904,10 +1904,10 @@ HBITMAP DocumentMenuBitmap(HICON icon) {
 }
 
 CContextMenuManager* DocumentContextMenuManager() {
-    struct AppAccess : CWinAppEx { using CWinAppEx::m_pContextMenuManager; };
+    struct AppAccess : CWinAppEx {  };
     auto* app = AfxGetApp();
     return app && app->IsKindOf(impl__GetThisClass_CWinAppEx__SAPEAUCRuntimeClass__XZ())
-        ? static_cast<AppAccess*>(static_cast<CWinAppEx*>(app))->m_pContextMenuManager : nullptr;
+        ? openmfc::detail::g_pContextMenuManager : nullptr;
 }
 
 std::wstring DocumentMenuLabel(const std::wstring& label) {

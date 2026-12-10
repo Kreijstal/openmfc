@@ -1,3 +1,4 @@
+#include "detail/FrameVirtualCall.h"
 // CMDIFrameWnd — OpenMFC implementation.
 // Sources: frame_font_exports.cpp, wincore.cpp
 
@@ -107,7 +108,7 @@ extern "C" LRESULT MS_ABI impl__OnCommandHelp_CMDIFrameWnd__IEAA_J_K_J_Z(
 extern "C" int MS_ABI impl__OnCreateClient_CMDIFrameWnd__UEAAHPEAUtagCREATESTRUCTW__PEAUCCreateContext___Z(
     CMDIFrameWnd* pThis, CREATESTRUCTW* pCreateStruct, CCreateContext* pContext) {
     (void)pContext;
-    return pThis ? pThis->CreateClient(pCreateStruct, nullptr) : FALSE;
+    return pThis ? openmfc::detail::FrameCompatibleVirtualCall<0x390>(pThis, &CMDIFrameWnd::CreateClient, pCreateStruct, nullptr) : FALSE;
 }
 // Symbol: ?OnDestroy@CMDIFrameWnd@@IEAAXXZ
 extern "C" void MS_ABI impl__OnDestroy_CMDIFrameWnd__IEAAXXZ(CMDIFrameWnd* pThis) {
