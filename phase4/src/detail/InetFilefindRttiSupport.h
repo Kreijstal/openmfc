@@ -134,3 +134,5 @@ int FindGopher(CFtpFileFind* pThis, const wchar_t* locator,
 
 
 
+
+extern "C" void* MS_ABI impl___2_YAPEAX_K_Z(size_t);

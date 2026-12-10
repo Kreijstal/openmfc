@@ -68,17 +68,22 @@ extern "C" int MS_ABI impl__GetCurrentDirectoryAsURL_CFtpConnection__QEBAHAEAV__
 }
 CFtpConnection::CFtpConnection(CInternetSession* pSession, HINTERNET hConnected,
                                  const wchar_t* pstrServer, DWORD_PTR dwContext)
-    : CInternetConnection(pSession, pstrServer, INTERNET_DEFAULT_FTP_PORT, dwContext)
+    : CInternetConnection(pSession, pstrServer, 0, dwContext), m_strServerName(pstrServer)
 {
     m_hConnection = hConnected;
-    memset(_ftpconn_padding, 0, sizeof(_ftpconn_padding));
+    OpenMFC_InstallRetailVft_CFtpConnection(this);
+    DWORD type=0,bytes=sizeof(type);
+    ::InternetQueryOptionW(m_hConnection,INTERNET_OPTION_HANDLE_TYPE,&type,&bytes);
+    if (!m_hConnection || type!=INTERNET_HANDLE_TYPE_CONNECT_FTP)
+        impl__AfxThrowInternetException__YAX_KK_Z(m_dwContext,ERROR_INVALID_HANDLE);
+    g_sessionMap[m_hConnection]=m_pSession;
 }
 CFtpConnection::CFtpConnection(CInternetSession* pSession, const wchar_t* pstrServer,
                                  const wchar_t* pstrUserName, const wchar_t* pstrPassword,
                                  DWORD_PTR dwContext, INTERNET_PORT nPort, int bPassive)
-    : CInternetConnection(pSession, pstrServer, nPort, dwContext)
+    : CInternetConnection(pSession, pstrServer, nPort, dwContext), m_strServerName(pstrServer)
 {
-    memset(_ftpconn_padding, 0, sizeof(_ftpconn_padding));
+    OpenMFC_InstallRetailVft_CFtpConnection(this);
 
     if (m_pSession && m_pSession->GetHandle()) {
         m_hConnection = InternetConnectW(
@@ -89,9 +94,11 @@ CFtpConnection::CFtpConnection(CInternetSession* pSession, const wchar_t* pstrSe
             pstrPassword,
             INTERNET_SERVICE_FTP,
             bPassive ? INTERNET_FLAG_PASSIVE : 0,
-            dwContext
+            m_dwContext
         );
     }
+    if (!m_hConnection) impl__AfxThrowInternetException__YAX_KK_Z(m_dwContext,0);
+    g_sessionMap[m_hConnection]=m_pSession;
 }
 CFtpConnection::~CFtpConnection() {
 }
@@ -184,17 +191,16 @@ int CFtpConnection::Remove(const wchar_t* pstrFileName) {
 CInternetFile* CFtpConnection::OpenFile(const wchar_t* pstrFileName,
                                           DWORD dwAccess, DWORD dwFlags,
                                           DWORD_PTR dwContext) {
-    if (!m_hConnection) return nullptr;
-    HINTERNET hFile = FtpOpenFileW(m_hConnection, pstrFileName, dwAccess, dwFlags, dwContext);
-    if (!hFile) return nullptr;
-
-    CInternetFile* pFile = new CInternetFile();
-    pFile->m_hFile = hFile;
-    return pFile;
+    // Retail 0x22fba0 constructs the read/write mode and inherited connection state.
+    if (dwContext==1) dwContext=m_dwContext;
+    HINTERNET hFile=::FtpOpenFileW(m_hConnection,pstrFileName,dwAccess,dwFlags,dwContext);
+    if (!hFile) impl__AfxThrowInternetException__YAX_KK_Z(dwContext,0);
+    return new CInternetFile(hFile,pstrFileName,this,dwAccess==GENERIC_READ);
 }
 void CFtpConnection::Close() {
     if (m_hConnection) {
         InternetCloseHandle(m_hConnection);
+        g_sessionMap.erase(m_hConnection);
         m_hConnection = nullptr;
     }
 }
@@ -218,7 +224,7 @@ CInternetFile* CFtpConnection::Command(const wchar_t* pstrCommand, CmdResponseTy
         }
         return nullptr;
     }
-    return new CInternetFile(hResponse, nullptr, this, 0);
+    return new CInternetFile(hResponse, pstrCommand, this, static_cast<int>(eResponse)==1);
 }
 int CFtpConnection::Command(const wchar_t* pstrCommand, DWORD dwCmdResponse,
                              DWORD_PTR dwContext) {

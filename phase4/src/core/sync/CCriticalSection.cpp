@@ -17,7 +17,8 @@ impl__GetThisClass_CCriticalSection__SAPEAUCRuntimeClass__XZ() {
     return &CCriticalSection::classCCriticalSection;
 }
 CCriticalSection::CCriticalSection() : CSyncObject(nullptr) {
-    ::InitializeCriticalSection(&m_sect);
+    OpenMFC_InstallRetailVft_CCriticalSection(this);
+    if (!::InitializeCriticalSectionAndSpinCount(&m_sect,0)) impl__AfxThrowResourceException__YAXXZ();
 }
 CCriticalSection::~CCriticalSection() {
     ::DeleteCriticalSection(&m_sect);
@@ -27,19 +28,9 @@ BOOL CCriticalSection::Lock() {
     return TRUE;
 }
 BOOL CCriticalSection::Lock(DWORD dwTimeout) {
-    if (dwTimeout == INFINITE) {
-        ::EnterCriticalSection(&m_sect);
-        return TRUE;
-    }
-    // TryEnterCriticalSection with timeout simulation
-    DWORD dwStart = ::GetTickCount();
-    while (!::TryEnterCriticalSection(&m_sect)) {
-        if (::GetTickCount() - dwStart >= dwTimeout) {
-            return FALSE;
-        }
-        ::Sleep(1);
-    }
-    return TRUE;
+    // Retail afxmt.inl ignores the timeout after its debug assertion.
+    (void)dwTimeout;
+    return CCriticalSection::Lock();
 }
 BOOL CCriticalSection::Unlock() {
     ::LeaveCriticalSection(&m_sect);

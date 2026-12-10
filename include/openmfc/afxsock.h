@@ -42,8 +42,8 @@ public:
     virtual void Close();
 
     // I/O
-    int Send(const void* lpBuf, int nBufLen, int nFlags = 0);
-    int Receive(void* lpBuf, int nBufLen, int nFlags = 0);
+    virtual int Receive(void* lpBuf, int nBufLen, int nFlags = 0);
+    virtual int Send(const void* lpBuf, int nBufLen, int nFlags = 0);
     int SendTo(const void* lpBuf, int nBufLen, UINT nHostPort,
                const wchar_t* lpszHostAddress = nullptr, int nFlags = 0);
     int SendTo(const void* lpBuf, int nBufLen, const struct sockaddr* lpSockAddr,
@@ -77,12 +77,12 @@ public:
     static void KillSocket(SOCKET hSocket, CAsyncSocket* pSocket);
 
     // Event notification callbacks (overridable)
-    virtual void OnAccept(int nErrorCode);
-    virtual void OnClose(int nErrorCode);
-    virtual void OnConnect(int nErrorCode);
-    virtual void OnOutOfBandData(int nErrorCode);
     virtual void OnReceive(int nErrorCode);
     virtual void OnSend(int nErrorCode);
+    virtual void OnOutOfBandData(int nErrorCode);
+    virtual void OnAccept(int nErrorCode);
+    virtual void OnConnect(int nErrorCode);
+    virtual void OnClose(int nErrorCode);
 
     // Internal
     virtual int ConnectHelper(const struct sockaddr* lpSockAddr, int nSockAddrLen);
@@ -90,14 +90,8 @@ public:
     virtual int SendToHelper(const void* lpBuf, int nBufLen, const struct sockaddr* lpSockAddr, int nSockAddrLen, int nFlags);
     static void PASCAL DoCallBack(SOCKET hSocket, long lParam);
 
-protected:
+public:
     SOCKET m_hSocket;
-    long m_lEvent;
-    int m_nSocketType;
-    int m_bConnected;
-
-    // Padding for ABI compatibility
-    char _asyncsocket_padding[40];
 };
 
 //=============================================================================
@@ -116,8 +110,8 @@ public:
     virtual void Close() override;
 
     // Blocking operations
-    int Send(const void* lpBuf, int nBufLen, int nFlags = 0);  // non-virtual, hides base
-    int Receive(void* lpBuf, int nBufLen, int nFlags = 0);
+    virtual int Send(const void* lpBuf, int nBufLen, int nFlags = 0);  // non-virtual, hides base
+    virtual int Receive(void* lpBuf, int nBufLen, int nFlags = 0);
     int SendTo(const void* lpBuf, int nBufLen, UINT nHostPort,
                const wchar_t* lpszHostAddress = nullptr, int nFlags = 0);
     int ReceiveFrom(void* lpBuf, int nBufLen, CString& rSocketAddress,
@@ -130,14 +124,16 @@ public:
     static void AuxQueueAdd(UINT message, SOCKET hSocket, long lParam);
     static int ProcessAuxQueue();
     int SendChunk(const void* lpBuf, int nBufLen, int nFlags);
+    int _OpenMfcConnectHelper(const sockaddr* a,int n) { return CSocket::ConnectHelper(a,n); }
+    int _OpenMfcPumpMessages(UINT stop) { return CSocket::PumpMessages(stop); }
     int _OpenMfcReceiveFromHelper(void* lpBuf, int nBufLen, struct sockaddr* lpSockAddr, int* lpSockAddrLen, int nFlags) {
-        return ReceiveFromHelper(lpBuf, nBufLen, lpSockAddr, lpSockAddrLen, nFlags);
+        return CSocket::ReceiveFromHelper(lpBuf, nBufLen, lpSockAddr, lpSockAddrLen, nFlags);
     }
     int _OpenMfcSendToHelper(const void* lpBuf, int nBufLen, const struct sockaddr* lpSockAddr, int nSockAddrLen, int nFlags) {
-        return SendToHelper(lpBuf, nBufLen, lpSockAddr, nSockAddrLen, nFlags);
+        return CSocket::SendToHelper(lpBuf, nBufLen, lpSockAddr, nSockAddrLen, nFlags);
     }
     int _OpenMfcOnMessagePending() {
-        return OnMessagePending();
+        return CSocket::OnMessagePending();
     }
 
 protected:
@@ -145,12 +141,12 @@ protected:
     virtual int ReceiveFromHelper(void* lpBuf, int nBufLen, struct sockaddr* lpSockAddr, int* lpSockAddrLen, int nFlags) override;
     virtual int SendToHelper(const void* lpBuf, int nBufLen, const struct sockaddr* lpSockAddr, int nSockAddrLen, int nFlags) override;
     virtual int OnMessagePending();
-    int PumpMessages(UINT uStopFlag);
+    virtual int PumpMessages(UINT uStopFlag);
 
-    int m_bBlocking;
-
-protected:
-    char _socket_padding[32];
+public:
+    int m_nTimeOut;
+    BOOL* m_pbBlocking;
+    int m_nConnectError;
 };
 
 //=============================================================================
@@ -185,11 +181,14 @@ public:
     CSocket* m_pSocket;
     int m_bArchiveCompatible;
 
-protected:
-    char _socketfile_padding[32];
 };
 
 //=============================================================================
+// Retail x64 socket layouts (afxsock.h).
+static_assert(sizeof(CAsyncSocket)==0x10 && offsetof(CAsyncSocket,m_hSocket)==8, "retail async socket");
+static_assert(sizeof(CSocket)==0x28 && offsetof(CSocket,m_nTimeOut)==16 && offsetof(CSocket,m_pbBlocking)==24 && offsetof(CSocket,m_nConnectError)==32, "retail socket");
+static_assert(sizeof(CSocketFile)==0x38 && offsetof(CSocketFile,m_pSocket)==40 && offsetof(CSocketFile,m_bArchiveCompatible)==48, "retail socket file");
+
 // CSocketWnd - Internal helper window for async socket notifications
 //=============================================================================
 class CSocketWnd : public CWnd {

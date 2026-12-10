@@ -21,19 +21,22 @@ extern "C" unsigned long MS_ABI impl__ErrorDlg_CHttpFile__QEAAKPEAVCWnd__KKPEAPE
     return pThis->ErrorDlg(pParentWnd, dwError, dwFlags, ppvData);
 }
 // Symbol: ?GetObjectW@CHttpFile@@QEBA?AV?$CStringT@_WV?$StrTraitMFC_DLL@_WV?$ChTraitsCRT@_W@ATL@@@@@ATL@@XZ
-extern "C" void MS_ABI impl__GetObjectW_CHttpFile__QEBA_AV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL__XZ(
-    CString* pRet, const CHttpFile* pThis) {
+extern "C" CString* MS_ABI impl__GetObjectW_CHttpFile__QEBA_AV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL__XZ(
+    const CHttpFile* pThis, CString* pRet) {
     new (pRet) CString(pThis->GetObjectW());
+    return pRet;
 }
 // Symbol: ?GetVerb@CHttpFile@@QEBA?AV?$CStringT@_WV?$StrTraitMFC_DLL@_WV?$ChTraitsCRT@_W@ATL@@@@@ATL@@XZ
-extern "C" void MS_ABI impl__GetVerb_CHttpFile__QEBA_AV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL__XZ(
-    CString* pRet, const CHttpFile* pThis) {
+extern "C" CString* MS_ABI impl__GetVerb_CHttpFile__QEBA_AV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL__XZ(
+    const CHttpFile* pThis, CString* pRet) {
     new (pRet) CString(pThis->GetVerb());
+    return pRet;
 }
 // Symbol: ?GetFileURL@CHttpFile@@UEBA?AV?$CStringT@_WV?$StrTraitMFC_DLL@_WV?$ChTraitsCRT@_W@ATL@@@@@ATL@@XZ
-extern "C" void MS_ABI impl__GetFileURL_CHttpFile__UEBA_AV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL__XZ(
-    CString* pRet, const CHttpFile* pThis) {
+extern "C" CString* MS_ABI impl__GetFileURL_CHttpFile__UEBA_AV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL__XZ(
+    const CHttpFile* pThis, CString* pRet) {
     new (pRet) CString(pThis->CHttpFile::GetFileURL());
+    return pRet;
 }
 // Symbol: ?GetRuntimeClass@CHttpFile@@UEBAPEAUCRuntimeClass@@XZ
 extern "C" CRuntimeClass* MS_ABI impl__GetRuntimeClass_CHttpFile__UEBAPEAUCRuntimeClass__XZ(
@@ -45,24 +48,21 @@ extern "C" CRuntimeClass* MS_ABI impl__GetRuntimeClass_CHttpFile__UEBAPEAUCRunti
 extern "C" CRuntimeClass* MS_ABI impl__GetThisClass_CHttpFile__SAPEAUCRuntimeClass__XZ() {
     return &g_classCHttpFile;
 }
-CHttpFile::CHttpFile(HINTERNET hFile, const wchar_t* pstrVerb, const wchar_t* pstrObjectName,
-                     CHttpConnection* pConnection)
-    : CHttpFile(hFile, pConnection ? pConnection->GetHandle() : nullptr,
-                pstrVerb, pstrObjectName, pConnection) {
+// Retail 0x230810: base filename/object, read mode TRUE, then object/verb strings.
+CHttpFile::CHttpFile(HINTERNET file,const wchar_t* verb,const wchar_t* object,CHttpConnection* connection)
+    : CInternetFile(file,object,connection,TRUE),m_strObject(object),m_strVerb(verb) {
+    OpenMFC_InstallRetailVft_CHttpFile(this); m_hConnection=file;
 }
-CHttpFile::CHttpFile(HINTERNET hFile, HINTERNET hConnect,
-                     const wchar_t* pstrVerb, const wchar_t* pstrObjectName,
-                     CHttpConnection* pConnection)
-    : CInternetFile(), m_bHttps(FALSE), m_pConnection(pConnection),
-      m_strVerb(pstrVerb ? pstrVerb : L""),
-      m_strObject(pstrObjectName ? pstrObjectName : L""),
-      m_hConnect(hConnect)
-{
-    m_hFile = hFile;
-    memset(_httpfile_padding, 0, sizeof(_httpfile_padding));
+CHttpFile::CHttpFile(HINTERNET file,HINTERNET connection,const wchar_t* verb,const wchar_t* object,CHttpConnection* owner)
+    : CInternetFile(file,connection,object,owner ? static_cast<CInternetConnection*>(owner)->m_strServerName.GetString() : L"",owner ? owner->m_dwContext : 1,TRUE),m_strObject(object),m_strVerb(verb) {
+    OpenMFC_InstallRetailVft_CHttpFile(this);m_hConnection=file;
 }
-CHttpFile::~CHttpFile() {
+// Retail 0x230730 stores the request handle in m_hConnection after the base ctor.
+CHttpFile::CHttpFile(HINTERNET file,HINTERNET session,const wchar_t* object,const wchar_t* server,const wchar_t* verb,DWORD_PTR context)
+    : CInternetFile(file,session,object,server,context,TRUE),m_strObject(object),m_strVerb(verb) {
+    OpenMFC_InstallRetailVft_CHttpFile(this);m_hConnection=file;
 }
+CHttpFile::~CHttpFile() {}
 int CHttpFile::AddRequestHeaders(const wchar_t* pstrHeaders, DWORD dwFlags) {
     if (!m_hFile) return FALSE;
     return HttpAddRequestHeadersW(m_hFile, pstrHeaders, (DWORD)-1, dwFlags);
@@ -111,21 +111,18 @@ CString CHttpFile::GetObjectW() const {
     return m_strObject;
 }
 CString CHttpFile::GetFileURL() const {
-    CString url = L"http";
-    if (m_bHttps) url += L"s";
-    url += L"://";
-    if (m_pConnection) {
-        url += m_pConnection->GetServerName();
+    // Retail 0x2309b0 uses the copied server string and only appends a nonempty object.
+    CString url=L"http://";
+    if (m_hConnection) {
+        url+=m_strServerName;
+        if (!m_strObject.IsEmpty()) {
+            if (m_strObject[0]!=L'/' && m_strObject[0]!=L'\\') url+=L'/';
+            url+=m_strObject;
+        }
     }
-    url += m_strObject;
     return url;
 }
-void CHttpFile::Close() {
-    if (m_hFile) {
-        InternetCloseHandle(m_hFile);
-        m_hFile = nullptr;
-    }
-}
+void CHttpFile::Close() { CInternetFile::Close(); }
 DWORD CHttpFile::ErrorDlg(CWnd* pParentWnd, DWORD dwError, DWORD dwFlags, void** ppvData) {
     HWND hWnd = nullptr;
     if (pParentWnd) {
@@ -182,18 +179,7 @@ int CHttpFile::SendRequestEx(LPINTERNET_BUFFERS lpBuffIn, LPINTERNET_BUFFERS lpB
 
 // === Moved from ManualThunks.cpp ===
 //
-// LAYOUT NOTE for the thunks below. Retail (mfc140u) keeps CInternetFile::m_hFile at
-// this+0x30 -- every retail body below that uses m_hFile loads it from this+0x30 (the
-// QueryInfo(CString&) and AddRequestHeaders bodies through a callee-saved copy of this;
-// SendRequest(CString&) only indirectly, in its callee at 0x230ac0) -- and CHttpFile's
-// m_strObject/m_strVerb at +0x80/+0x88, sizeof(CHttpFile) == 0x90. OpenMFC's
-// include/openmfc/afxinet.h does NOT match: measured with this file's compile flags,
-// m_hFile is at +0x20, m_strVerb +0x60, m_strObject +0x68, sizeof(CHttpFile) == 0xA0.
-// Every CHttpFile this DLL hands out is built by OpenMFC's own C++ constructors
-// (CHttpConnection::OpenRequest, CInternetSession::OpenURL), so these thunks read
-// m_hFile through the header member -- i.e. at OpenMFC's offset, consistent with every
-// other method in this file -- and transcribe only the retail CONTROL FLOW. The layout
-// mismatch is reported upstream rather than papered over here.
+// The helpers below use the retail members declared in afxinet.h.
 namespace {
 inline HINTERNET HttpFileHandle(const void* pThis) {
     return static_cast<const CHttpFile*>(pThis)->m_hFile;
@@ -207,31 +193,11 @@ extern "C" int MS_ABI impl__SendRequest_CHttpFile__QEAAHPEB_WKPEAXK_Z(
     void* lpOptional, unsigned long dwOptionalLen);
 
 // Symbol: ??0CHttpFile@@IEAA@PEAX0PEB_W11_K@Z
-// CHttpFile(HINTERNET hFile, HINTERNET hSession, LPCTSTR pstrObject, LPCTSTR pstrServer,
-//           LPCTSTR pstrVerb, DWORD_PTR dwContext)  -- RVA 0x230730 (mfc140u).
-// STUB. Retail body: calls the CInternetFile(hFile, hSession, pstrObject, pstrServer,
-// dwContext, bReadMode=TRUE) ctor (RVA 0x22e480, mfc140u; it does not store hSession),
-// installs the CHttpFile vftable, constructs m_strObject (+0x80) from pstrObject and
-// m_strVerb (+0x88) from pstrVerb, then stores hFile into +0x48 (CInternetFile::
-// m_hConnection) and returns this. Not implementable against OpenMFC's header: this
-// protected ctor is only reachable from a client-derived class, whose storage is sized
-// for retail's 0x90-byte CHttpFile, while OpenMFC's C++ CHttpFile is 0xA0 bytes and its
-// constructor memsets _httpfile_padding up to +0xA0 -- placement-constructing it would
-// write 0x10 bytes past the client's base subobject. OpenMFC's CInternetFile also has no
-// m_strServerName / m_bReadMode / m_hConnection to receive pstrServer etc.
-// The parameter list below is the one the mangled name describes (the auto-generated
-// placeholder had six void*); it returns pThis as the MSVC ctor ABI does, but constructs
-// nothing.
+// Retail 0x230730.
 extern "C" void* MS_ABI impl___0CHttpFile__IEAA_PEAX0PEB_W11_K_Z(
     void* pThis, void* hFile, void* hSession, const wchar_t* pstrObject,
     const wchar_t* pstrServer, const wchar_t* pstrVerb, unsigned long long dwContext) {
-    (void)hFile;
-    (void)hSession;
-    (void)pstrObject;
-    (void)pstrServer;
-    (void)pstrVerb;
-    (void)dwContext;
-    return pThis;
+    return new(pThis) CHttpFile(hFile,hSession,pstrObject,pstrServer,pstrVerb,dwContext);
 }
 
 

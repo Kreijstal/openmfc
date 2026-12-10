@@ -4,37 +4,12 @@
 // single instance across the classes this unit was split into.
 namespace openmfc { namespace detail { namespace cfilefind {} } }
 using namespace openmfc::detail::cfilefind;
-// OpenMFC: CFileFind — CTime-returning file-time accessors (kernel32-backed).
-//
-// CFileFind : public CObject caches the last WIN32_FIND_DATAW from FindFirst/
-// FindNextFile. The repo layout (verified at runtime) is: CObject vptr @0,
-// HANDLE m_hFindFile @8, WIN32_FIND_DATAW m_findData @16. The FILETIME* overloads
-// of these getters are already implemented elsewhere; this TU adds the
-// ATL::CTime& overloads, which the real exports expose. ATL::CTime is a single
-// 8-byte __time64_t (seconds since the 1970 epoch).
-//
-// Each getter converts the cached FILETIME (100ns ticks since 1601) into the
-// CTime epoch and writes it through the reference, returning TRUE when a find is
-// active (m_hFindFile valid).
-
+#include "openmfc/afxinet.h"
 #include <windows.h>
-#include <cstddef>   // offsetof — llvm-mingw/clang doesn't pull it in via <windows.h>
-
-#ifdef __GNUC__
-  #define MS_ABI __attribute__((ms_abi))
-#else
-  #define MS_ABI
+#include <cstddef>
+#ifndef MS_ABI
+#define MS_ABI
 #endif
-
-
-// Layout-faithful prefix of CFileFind (only the fields these getters touch).
-namespace openmfc { namespace detail { namespace cfilefind {
-struct CFileFindView {
-    void*             vptr;          // CObject vptr @0
-    HANDLE            m_hFindFile;   // @8
-    WIN32_FIND_DATAW  m_findData;    // @16
-};
-} } }
 
 // ATL::CTime is a single __time64_t.
 namespace openmfc { namespace detail { namespace cfilefind {
@@ -55,8 +30,8 @@ inline CTimeValue FileTimeToCTime(const FILETIME& ft) {
 namespace openmfc { namespace detail { namespace cfilefind {
 inline int GetTime(const void* pThis, const FILETIME& ft, CTimeValue* pOut) {
     if (!pThis || !pOut) return 0;
-    const CFileFindView* p = reinterpret_cast<const CFileFindView*>(pThis);
-    if (p->m_hFindFile == nullptr || p->m_hFindFile == INVALID_HANDLE_VALUE) return 0;
+    const CFileFind* p = static_cast<const CFileFind*>(pThis);
+    if (!p->m_pFoundInfo) return 0;
     *pOut = FileTimeToCTime(ft);
     return 1;
 }

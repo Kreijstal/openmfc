@@ -16,30 +16,8 @@ IMPLEMENT_DYNAMIC(CGopherConnection, CInternetConnection)
 namespace openmfc { namespace detail { namespace inetcore {
 std::unordered_map<HINTERNET, CInternetSession*> g_sessionMap;
 thread_local CString g_lastFileName;
-CString LocatorToString(const CGopherLocator* pLocator) {
-    if (!pLocator || !pLocator->m_lpBuffer || pLocator->m_dwBufferLength == 0) {
-        return CString();
-    }
-    return CString(reinterpret_cast<const wchar_t*>(pLocator->m_lpBuffer));
-}
-void FillLocator_Inetcore(CGopherLocator* pRet, const CString& locator) {
-    if (!pRet) return;
-    if (pRet->m_lpBuffer) {
-        std::free(pRet->m_lpBuffer);
-        pRet->m_lpBuffer = nullptr;
-        pRet->m_dwBufferLength = 0;
-    }
-    new (pRet) CGopherLocator();
-    const wchar_t* psz = locator.GetString();
-    size_t chars = psz ? wcslen(psz) : 0;
-    pRet->m_dwBufferLength = static_cast<DWORD>((chars + 1) * sizeof(wchar_t));
-    pRet->m_lpBuffer = std::malloc(pRet->m_dwBufferLength);
-    if (pRet->m_lpBuffer) {
-        std::memcpy(pRet->m_lpBuffer, psz ? psz : L"", pRet->m_dwBufferLength);
-    } else {
-        pRet->m_dwBufferLength = 0;
-    }
-}
+CString LocatorToString(const CGopherLocator* locator) { return locator && locator->m_dwBufferLength ? CString(locator->m_Locator.GetString()) : CString(); }
+void FillLocator_Inetcore(CGopherLocator* out,const CString& locator) { CGopherLocator value(locator.GetString(),static_cast<DWORD>((locator.GetLength()+1)*sizeof(wchar_t))); out->m_Locator=value.m_Locator;out->m_dwBufferLength=value.m_dwBufferLength; }
 CInternetSession* SessionForHandle(HINTERNET hInternet) {
     auto it = g_sessionMap.find(hInternet);
     if (it != g_sessionMap.end()) return it->second;

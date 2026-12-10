@@ -4280,15 +4280,13 @@ public:
 
     // Operations
     virtual BOOL Lock(DWORD dwTimeout = INFINITE);
-    virtual BOOL Unlock();
     virtual BOOL Unlock(LONG lCount, LPLONG lpPrevCount = nullptr);
+    virtual BOOL Unlock();
 
     // Attributes
     operator HANDLE() const { return m_hObject; }
     HANDLE m_hObject;
 
-protected:
-    CString m_strName;
 };
 
 // CCriticalSection - lightweight mutex for single process
@@ -4299,7 +4297,7 @@ public:
     virtual ~CCriticalSection();
 
     // Operations
-    virtual BOOL Lock();
+    BOOL Lock();
     virtual BOOL Lock(DWORD dwTimeout);
     virtual BOOL Unlock();
 
@@ -4377,12 +4375,19 @@ public:
     BOOL Unlock(LONG lCount, LPLONG lpPrevCount = nullptr);
     BOOL IsLocked(DWORD dwItem) const;
 
-protected:
+public:
+    HANDLE m_hPreallocated[8];
+    BOOL m_bPreallocated[8];
+    CSyncObject* const* m_ppObjectArray;
     HANDLE* m_pHandleArray;
     BOOL* m_bLockedArray;
-    CSyncObject** m_ppObjectArray;
     DWORD m_dwCount;
 };
+
+static_assert(sizeof(CSyncObject)==0x10 && offsetof(CSyncObject,m_hObject)==8, "retail sync base");
+static_assert(sizeof(CSemaphore)==0x10 && sizeof(CMutex)==0x10 && sizeof(CEvent)==0x10, "retail kernel sync objects");
+static_assert(sizeof(CCriticalSection)==0x38 && offsetof(CCriticalSection,m_sect)==16, "retail critical section");
+static_assert(sizeof(CMultiLock)==0x80 && offsetof(CMultiLock,m_hPreallocated)==0 && offsetof(CMultiLock,m_bPreallocated)==64 && offsetof(CMultiLock,m_ppObjectArray)==96 && offsetof(CMultiLock,m_pHandleArray)==104 && offsetof(CMultiLock,m_bLockedArray)==112 && offsetof(CMultiLock,m_dwCount)==120, "retail multi lock");
 
 // Thread function pointer type
 typedef UINT (AFXAPI *AFX_THREADPROC)(void* pParam);

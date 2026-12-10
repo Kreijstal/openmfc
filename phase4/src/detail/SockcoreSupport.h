@@ -43,8 +43,8 @@ extern std::map<SOCKET, CAsyncSocket*> g_socketMap;
 namespace openmfc { namespace detail { namespace sockcore {
 extern std::mutex g_socketMapMutex;
 } } }
-static constexpr UINT kSocketNotifyMessage = WM_USER + 0;
-static constexpr UINT kSocketDeadMessage = WM_USER + 1;
+static constexpr UINT kSocketNotifyMessage = 0x373;
+static constexpr UINT kSocketDeadMessage = 0x374;
 
 struct AuxSocketMessage {
     UINT message;
@@ -206,3 +206,7 @@ int AfxSocketInit(WSADATA* lpwsaData);
 
 
 
+
+#include "detail/RetailCoreVtables.h"
+HWND OpenMFC_SocketWindow();
+extern "C" void MS_ABI impl__AfxThrowResourceException__YAXXZ();

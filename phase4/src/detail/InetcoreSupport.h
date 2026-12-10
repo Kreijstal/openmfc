@@ -434,3 +434,7 @@ int openmfcFileTimeToCTimeStorage(const FILETIME& fileTime, void* pTime);
 
 
 
+
+#include "detail/RetailCoreVtables.h"
+extern "C" void* MS_ABI impl___2_YAPEAX_K_Z(size_t);
+extern "C" void MS_ABI impl__AfxThrowInternetException__YAX_KK_Z(DWORD_PTR,DWORD);

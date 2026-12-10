@@ -32,3 +32,24 @@ std::mutex g_socketMapMutex;
 std::deque<AuxSocketMessage> g_auxQueue;
 std::mutex g_auxQueueMutex;
 } } }  // namespace openmfc::detail::sockcore
+
+namespace {
+LRESULT CALLBACK CoreSocketWindowProc(HWND window,UINT message,WPARAM socket,LPARAM event) {
+    if (message==kSocketNotifyMessage) {
+        if (socket || event) CAsyncSocket::DoCallBack(static_cast<SOCKET>(socket),static_cast<long>(event));
+        else CSocket::ProcessAuxQueue();
+        return 0;
+    }
+    if (message==kSocketDeadMessage) { CAsyncSocket::DetachHandle(static_cast<SOCKET>(socket),TRUE); return 0; }
+    return ::DefWindowProcW(window,message,socket,event);
+}
+}
+HWND OpenMFC_SocketWindow() {
+    static thread_local HWND window=nullptr;
+    if (!window) {
+        WNDCLASSW cls={};cls.lpfnWndProc=CoreSocketWindowProc;cls.hInstance=::GetModuleHandleW(nullptr);cls.lpszClassName=L"OpenMFC.Socket";
+        ::RegisterClassW(&cls);
+        window=::CreateWindowExW(0,cls.lpszClassName,L"",0,0,0,0,0,HWND_MESSAGE,nullptr,cls.hInstance,nullptr);
+    }
+    return window;
+}

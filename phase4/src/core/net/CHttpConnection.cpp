@@ -37,16 +37,21 @@ extern "C" CRuntimeClass* MS_ABI impl__GetThisClass_CHttpConnection__SAPEAUCRunt
 }
 CHttpConnection::CHttpConnection(CInternetSession* pSession, HINTERNET hConnected,
                                    const wchar_t* pstrServer, DWORD_PTR dwContext)
-    : CInternetConnection(pSession, pstrServer, INTERNET_DEFAULT_HTTP_PORT, dwContext)
+    : CInternetConnection(pSession, pstrServer, 0, dwContext), m_strServerName(pstrServer)
 {
     m_hConnection = hConnected;
-    memset(_httpconn_padding, 0, sizeof(_httpconn_padding));
+    OpenMFC_InstallRetailVft_CHttpConnection(this);
+    DWORD type=0,bytes=sizeof(type);
+    ::InternetQueryOptionW(m_hConnection,INTERNET_OPTION_HANDLE_TYPE,&type,&bytes);
+    if (!m_hConnection || type!=INTERNET_HANDLE_TYPE_CONNECT_HTTP)
+        impl__AfxThrowInternetException__YAX_KK_Z(m_dwContext,ERROR_INVALID_HANDLE);
+    g_sessionMap[m_hConnection]=m_pSession;
 }
 CHttpConnection::CHttpConnection(CInternetSession* pSession, const wchar_t* pstrServer,
                                    INTERNET_PORT nPort, DWORD_PTR dwContext)
-    : CInternetConnection(pSession, pstrServer, nPort, dwContext)
+    : CInternetConnection(pSession, pstrServer, nPort, dwContext), m_strServerName(pstrServer)
 {
-    memset(_httpconn_padding, 0, sizeof(_httpconn_padding));
+    OpenMFC_InstallRetailVft_CHttpConnection(this);
 
     if (m_pSession && m_pSession->GetHandle()) {
         m_hConnection = InternetConnectW(
@@ -57,16 +62,18 @@ CHttpConnection::CHttpConnection(CInternetSession* pSession, const wchar_t* pstr
             nullptr,  // Password
             INTERNET_SERVICE_HTTP,
             0,
-            dwContext
+            m_dwContext
         );
     }
+    if (!m_hConnection) impl__AfxThrowInternetException__YAX_KK_Z(m_dwContext,0);
+    g_sessionMap[m_hConnection]=m_pSession;
 }
 CHttpConnection::CHttpConnection(CInternetSession* pSession, const wchar_t* pstrServer,
                                    INTERNET_PORT nPort, const wchar_t* pstrUserName,
                                    const wchar_t* pstrPassword, DWORD_PTR dwContext)
-    : CInternetConnection(pSession, pstrServer, nPort, dwContext)
+    : CInternetConnection(pSession, pstrServer, nPort, dwContext), m_strServerName(pstrServer)
 {
-    memset(_httpconn_padding, 0, sizeof(_httpconn_padding));
+    OpenMFC_InstallRetailVft_CHttpConnection(this);
 
     if (m_pSession && m_pSession->GetHandle()) {
         m_hConnection = InternetConnectW(
@@ -77,15 +84,17 @@ CHttpConnection::CHttpConnection(CInternetSession* pSession, const wchar_t* pstr
             pstrPassword,
             INTERNET_SERVICE_HTTP,
             0,
-            dwContext
+            m_dwContext
         );
     }
+    if (!m_hConnection) impl__AfxThrowInternetException__YAX_KK_Z(m_dwContext,0);
+    g_sessionMap[m_hConnection]=m_pSession;
 }
 CHttpConnection::CHttpConnection(CInternetSession* pSession, const wchar_t* pstrServer,
                                    DWORD dwFlags, INTERNET_PORT nPort, DWORD_PTR dwContext)
-    : CInternetConnection(pSession, pstrServer, nPort, dwContext)
+    : CInternetConnection(pSession, pstrServer, nPort, dwContext), m_strServerName(pstrServer)
 {
-    memset(_httpconn_padding, 0, sizeof(_httpconn_padding));
+    OpenMFC_InstallRetailVft_CHttpConnection(this);
 
     if (m_pSession && m_pSession->GetHandle()) {
         m_hConnection = InternetConnectW(
@@ -96,17 +105,19 @@ CHttpConnection::CHttpConnection(CInternetSession* pSession, const wchar_t* pstr
             nullptr,
             INTERNET_SERVICE_HTTP,
             dwFlags,
-            dwContext
+            m_dwContext
         );
     }
+    if (!m_hConnection) impl__AfxThrowInternetException__YAX_KK_Z(m_dwContext,0);
+    g_sessionMap[m_hConnection]=m_pSession;
 }
 CHttpConnection::CHttpConnection(CInternetSession* pSession, const wchar_t* pstrServer,
                                    DWORD dwFlags, INTERNET_PORT nPort,
                                    const wchar_t* pstrUserName, const wchar_t* pstrPassword,
                                    DWORD_PTR dwContext)
-    : CInternetConnection(pSession, pstrServer, nPort, dwContext)
+    : CInternetConnection(pSession, pstrServer, nPort, dwContext), m_strServerName(pstrServer)
 {
-    memset(_httpconn_padding, 0, sizeof(_httpconn_padding));
+    OpenMFC_InstallRetailVft_CHttpConnection(this);
 
     if (m_pSession && m_pSession->GetHandle()) {
         m_hConnection = InternetConnectW(
@@ -117,9 +128,11 @@ CHttpConnection::CHttpConnection(CInternetSession* pSession, const wchar_t* pstr
             pstrPassword,
             INTERNET_SERVICE_HTTP,
             dwFlags,
-            dwContext
+            m_dwContext
         );
     }
+    if (!m_hConnection) impl__AfxThrowInternetException__YAX_KK_Z(m_dwContext,0);
+    g_sessionMap[m_hConnection]=m_pSession;
 }
 CHttpConnection::~CHttpConnection() {
 }
@@ -184,8 +197,7 @@ CHttpFile* CHttpConnection::OpenRequest(DWORD dwRequestFlags,
 // PUT, LINK, DELETE, UNLINK and delegates to the string overload at entry RVA
 // 0x230650. That body substitutes the connection context for dwContext == 1,
 // defaults the HTTP version to HTTP/1.0, calls HttpOpenRequestW, then constructs
-// CHttpFile. Retail reads its context at this+0x10; use OpenMFC's typed member here
-// because CInternetConnection has a different member order in this implementation.
+// CHttpFile, then stores the selected context in its retail member at +0x40.
 extern "C" CHttpFile* MS_ABI impl__OpenRequest_CHttpConnection__QEAAPEAVCHttpFile__HPEB_W0_KPEAPEB_W0K_Z(
     CHttpConnection* pThis, int nVerb, const wchar_t* pstrObjectName,
     const wchar_t* pstrReferer, unsigned __int64 dwContext,
@@ -202,6 +214,8 @@ extern "C" CHttpFile* MS_ABI impl__OpenRequest_CHttpConnection__QEAAPEAVCHttpFil
         pstrAcceptTypes, dwFlags, context);
     if (!hRequest) return nullptr;
 
-    return new CHttpFile(hRequest, pThis->m_hConnection, pstrVerb, pstrObjectName, pThis);
+    auto* file=new CHttpFile(hRequest, pThis->m_hConnection, pstrVerb, pstrObjectName, pThis);
+    file->m_dwContext=context;
+    return file;
 }
 
