@@ -1,10 +1,18 @@
 #include "DlgcommonSupport.h"
 
-IMPLEMENT_DYNAMIC(CColorDialog, CDialog)
+extern "C" CRuntimeClass* __cdecl impl__GetThisClass_CCommonDialog__SAPEAUCRuntimeClass__XZ();
+
+CRuntimeClass* AFXAPI CColorDialog::_GetBaseClass() { return impl__GetThisClass_CCommonDialog__SAPEAUCRuntimeClass__XZ(); }
+CRuntimeClass CColorDialog::classCColorDialog = { "CColorDialog", sizeof(CColorDialog), 0xFFFF, nullptr,
+    &CColorDialog::_GetBaseClass, nullptr, nullptr };
 IMPLEMENT_DYNAMIC(CFontDialog, CDialog)
 IMPLEMENT_DYNAMIC(CPrintDialog, CDialog)
-IMPLEMENT_DYNAMIC(CPageSetupDialog, CDialog)
-IMPLEMENT_DYNAMIC(CFindReplaceDialog, CDialog)
+CRuntimeClass* AFXAPI CPageSetupDialog::_GetBaseClass() { return impl__GetThisClass_CCommonDialog__SAPEAUCRuntimeClass__XZ(); }
+CRuntimeClass CPageSetupDialog::classCPageSetupDialog = { "CPageSetupDialog", sizeof(CPageSetupDialog), 0xFFFF, nullptr,
+    &CPageSetupDialog::_GetBaseClass, nullptr, nullptr };
+CRuntimeClass* AFXAPI CFindReplaceDialog::_GetBaseClass() { return impl__GetThisClass_CCommonDialog__SAPEAUCRuntimeClass__XZ(); }
+CRuntimeClass CFindReplaceDialog::classCFindReplaceDialog = { "CFindReplaceDialog", sizeof(CFindReplaceDialog), 0xFFFF, nullptr,
+    &CFindReplaceDialog::_GetBaseClass, nullptr, nullptr };
 IMPLEMENT_DYNAMIC(CFileDialog, CDialog)
 IMPLEMENT_DYNAMIC(CPrintDialogEx, CDialog)
 IMPLEMENT_DYNAMIC(CVSListBoxBase, CStatic)

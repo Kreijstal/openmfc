@@ -147,8 +147,8 @@ void CDocTemplate::AddDocument(CDocument* document) {
     if (auto* previous = document->m_pDocTemplate) previous->RemoveDocument(document);
 
     document->m_pDocTemplate = this;
-    document->m_pNextDoc = nullptr;
-    if (m_pLastDoc) m_pLastDoc->m_pNextDoc = document;
+    document->LegacyNextDocument() = nullptr;
+    if (m_pLastDoc) m_pLastDoc->LegacyNextDocument() = document;
     else m_pFirstDoc = document;
     m_pLastDoc = document;
 }
@@ -163,15 +163,15 @@ extern "C" void MS_ABI impl__RemoveDocument_CDocTemplate__UEAAXPEAVCDocument___Z
 void CDocTemplate::RemoveDocument(CDocument* document) {
     if (!document || document->m_pDocTemplate != this) return;
     CDocument* previous = nullptr;
-    for (auto* current = m_pFirstDoc; current; current = current->m_pNextDoc) {
+    for (auto* current = m_pFirstDoc; current; current = current->LegacyNextDocument()) {
         if (current != document) {
             previous = current;
             continue;
         }
-        if (previous) previous->m_pNextDoc = current->m_pNextDoc;
-        else m_pFirstDoc = current->m_pNextDoc;
+        if (previous) previous->LegacyNextDocument() = current->LegacyNextDocument();
+        else m_pFirstDoc = current->LegacyNextDocument();
         if (m_pLastDoc == current) m_pLastDoc = previous;
-        document->m_pNextDoc = nullptr;
+        document->LegacyNextDocument() = nullptr;
         document->m_pDocTemplate = nullptr;
         return;
     }

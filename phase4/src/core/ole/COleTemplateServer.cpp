@@ -4,9 +4,14 @@
 #define OPENMFC_APPCORE_IMPL
 
 #include "detail/OlecoreSupport.h"
+#include "detail/OleDialogAbi.h"
+
+extern "C" int MS_ABI impl__AfxOleGetUserCtrl__YAHXZ();
+extern "C" void MS_ABI impl__AfxOleSetUserCtrl__YAXH_Z(int);
 
 COleTemplateServer::COleTemplateServer()
     : m_pDocTemplate(nullptr) {
+    openmfc::ole_dialog_abi::Install(this, g_retailVft_COleTemplateServer);
 }
 COleTemplateServer::~COleTemplateServer() {
 }
@@ -31,12 +36,15 @@ void COleTemplateServer::UpdateRegistry(OLE_APPTYPE nAppType,
     COleObjectFactory::UpdateRegistry(bRegister);
 }
 CCmdTarget* COleTemplateServer::OnCreateObject() {
-    if (!m_pDocTemplate) {
-        return nullptr;
-    }
-    CDocument* pDoc = m_pDocTemplate->CreateNewDocument();
-    return pDoc ? static_cast<CCmdTarget*>(pDoc) : nullptr;
+    // Retail RVA 0x26bef0: open an invisible, new document through slot 34.
+    if(!m_pDocTemplate)return nullptr;
+    BOOL user=impl__AfxOleGetUserCtrl__YAHXZ();
+    auto* document=openmfc::ole_dialog_abi::Call<34,CDocument*>(m_pDocTemplate,static_cast<LPCWSTR>(nullptr),FALSE,FALSE);
+    impl__AfxOleSetUserCtrl__YAXH_Z(user);
+    if(document)openmfc::ole_dialog_abi::Call<27,void>(document,TRUE);
+    return document;
 }
+
 BOOL COleTemplateServer::OnCmdMsg(UINT nID, int nCode, void* pExtra,
                                   AFX_CMDHANDLERINFO* pHandlerInfo) {
     if (m_pDocTemplate && m_pDocTemplate->OnCmdMsg(nID, nCode, pExtra, pHandlerInfo)) {
@@ -55,3 +63,5 @@ extern "C" void MS_ABI impl__ConnectTemplate_COleTemplateServer__QEAAXAEBU_GUID_
     pThis->ConnectTemplate(clsid, pDocTemplate, bMultiInstance);
 }
 
+
+extern "C" void __cdecl openmfcDestroyCOleTemplateServer(void* p) { static_cast<COleTemplateServer*>(p)->COleTemplateServer::~COleTemplateServer(); }

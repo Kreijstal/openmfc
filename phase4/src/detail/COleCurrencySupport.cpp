@@ -1,6 +1,6 @@
 #include "COleCurrencySupport.h"
 
-static_assert(offsetof(COleCurrencyView, m_status) == 8, "m_status @8");
+static_assert(offsetof(COleCurrency, m_status) == 8, "m_status @8");
 namespace openmfc { namespace detail { namespace colecurrency {
 // Symbol: ?Format@COleCurrency@@QEBA?AV?$CStringT@_WV?$StrTraitMFC_DLL@_WV?$ChTraitsCRT@_W@ATL@@@@@ATL@@KK@Z
 extern "C" void MS_ABI impl__Format_COleCurrency__QEBA_AV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL__KK_Z(
@@ -15,7 +15,7 @@ extern "C" void MS_ABI impl__Format_COleCurrency__QEBA_AV__CStringT__WV__StrTrai
         return;
     }
 
-    const COleCurrencyView* p = reinterpret_cast<const COleCurrencyView*>(pThis);
+    const COleCurrency* p = reinterpret_cast<const COleCurrency*>(pThis);
     if (p->m_status != CY_VALID) {
         new (pRet) CString();
         return;

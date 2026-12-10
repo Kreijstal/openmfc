@@ -8,6 +8,7 @@
 // Windows types - OpenMFC is Windows-only
 #include <windows.h>
 #include <commctrl.h>
+#include <commdlg.h>
 #include <richedit.h>
 #include <exdisp.h>
 #include <shlobj.h>
@@ -1538,8 +1539,14 @@ protected:
     char _filedialog_padding[1032];
 };
 
+class CCommonDialog : public CDialog {
+public:
+    explicit CCommonDialog(CWnd* parent = nullptr) : CDialog() { m_pParentWnd = parent; }
+};
+static_assert(sizeof(CCommonDialog) == 0x130, "retail common dialog size");
+
 // CColorDialog - Color selection dialog
-class CColorDialog : public CDialog {
+class CColorDialog : public CCommonDialog {
     DECLARE_DYNAMIC(CColorDialog)
 public:
     CColorDialog(unsigned long clrInit = 0, unsigned long dwFlags = 0, CWnd* pParentWnd = nullptr);
@@ -1553,13 +1560,11 @@ public:
     // Color customization
     static unsigned long* GetSavedCustomColors();
     
-protected:
-    unsigned long m_clrInit;
-    unsigned long m_clrResult;
-    unsigned long m_dwFlags;
-    
-    char _colordialog_padding[64];
+public:
+    CHOOSECOLORW m_cc;
 };
+static_assert(sizeof(CColorDialog) == 0x178 && offsetof(CColorDialog,m_cc) == 0x130, "retail CColorDialog layout");
+
 
 // CFontDialog - Font selection dialog
 class CFontDialog : public CDialog {
@@ -1663,7 +1668,7 @@ protected:
 };
 
 // CPageSetupDialog - Page setup dialog
-class CPageSetupDialog : public CDialog {
+class CPageSetupDialog : public CCommonDialog {
     DECLARE_DYNAMIC(CPageSetupDialog)
 public:
     CPageSetupDialog(unsigned long dwFlags = 0, CWnd* pParentWnd = nullptr);
@@ -1683,18 +1688,14 @@ public:
     // DC and DevMode access
     void* GetDevMode() const;
 
-protected:
-    unsigned long m_dwFlags;
-    void* m_hDevMode;   // HGLOBAL
-    void* m_hDevNames;  // HGLOBAL
-    RECT m_rtMargin;
-    SIZE m_sizePaper;
-
-    char _pagesetupdialog_padding[88];
+public:
+    PAGESETUPDLGW m_psd;
 };
+static_assert(sizeof(CPageSetupDialog) == 0x1b0 && offsetof(CPageSetupDialog,m_psd) == 0x130, "retail CPageSetupDialog layout");
+
 
 // CFindReplaceDialog - Find/Replace dialog (modeless)
-class CFindReplaceDialog : public CDialog {
+class CFindReplaceDialog : public CCommonDialog {
     DECLARE_DYNAMIC(CFindReplaceDialog)
 public:
     CFindReplaceDialog();
@@ -1724,12 +1725,13 @@ public:
     // Get the registered message for find/replace notifications
     static unsigned int GetFindReplaceMessage();
 
-protected:
-    // FINDREPLACEW structure (must persist for modeless dialog lifetime)
-    unsigned char m_fr[64];  // sizeof(FINDREPLACEW) = 56 on x64, plus padding
-    wchar_t m_szFindWhat[256];
-    wchar_t m_szReplaceWith[256];
+public:
+    FINDREPLACEW m_fr;
+    wchar_t m_szFindWhat[128];
+    wchar_t m_szReplaceWith[128];
 };
+static_assert(sizeof(CFindReplaceDialog) == 0x380 && offsetof(CFindReplaceDialog,m_fr) == 0x130, "retail CFindReplaceDialog layout");
+
 
 //=============================================================================
 // CWinThread and CWinApp
@@ -3517,24 +3519,45 @@ public:
     virtual void Serialize(CArchive& ar) override;
     
 public:
-    CString m_strTitle;           // Document title
-    CString m_strPathName;        // Full path to document file
-    int m_bModified;              // Modified flag
-    int m_bAutoDelete;            // Auto-delete flag
-
-    // View list (simplified - real MFC uses CPtrList)
-    CView* m_pFirstView;          // First view in list
-    CView* m_pLastView;           // Last view in list
-
-    // For template's document list
-    CDocument* m_pNextDoc;        // Next document in template's list
-
-protected:
-    friend class CDocTemplate;
-    friend void __cdecl impl___0CDocument__QEAA_XZ(CDocument*);
+    CString m_strTitle;
+    CString m_strPathName;
     CDocTemplate* m_pDocTemplate = nullptr;
-    char _document_padding[264];
+    CPtrList m_viewList;
+    BOOL m_bModified;
+    BOOL m_bFinalRelease;
+    BOOL m_bOLELocked;
+    HWND m_hWndHost;
+    CRect m_rectHost;
+    IStream* m_pStream;
+    DWORD m_grfMode;
+    CFrameWnd* m_pPreviewFrame;
+    IUnknown* m_spUnkSite;
+    CPtrList m_lstChunks;
+    void* m_posReadChunk;
+    void* m_pDocumentAdapter;
+    BOOL m_bAutoDelete;
+    BOOL m_bEmbedded;
+    BOOL m_bGetThumbnailMode;
+    BOOL m_bPreviewHandlerMode;
+    BOOL m_bSearchMode;
+    COLORREF m_clrRichPreviewBackColor;
+    COLORREF m_clrRichPreviewTextColor;
+    CFont m_lfRichPreviewFont;
+    void* m_xInitializeWithStreamVftable;
+    void* m_xPreviewHandlerVftable;
+    void* m_xPreviewHandlerVisualsVftable;
+    void* m_xObjectWithSiteVftable;
+    void* m_xOleWindowVftable;
+    IUnknown* m_pPreviewHandlerSite;
+    CDocument*& LegacyNextDocument(); // Link used by the unmodelled CDocTemplate list.
+
 };
+static_assert(sizeof(CDocument)==0x180 && offsetof(CDocument,m_pDocTemplate)==0x50 &&
+              offsetof(CDocument,m_viewList)==0x58 && offsetof(CDocument,m_bModified)==0x90 &&
+              offsetof(CDocument,m_lstChunks)==0xd8 && offsetof(CDocument,m_bAutoDelete)==0x120 &&
+              offsetof(CDocument,m_bEmbedded)==0x124 && offsetof(CDocument,m_lfRichPreviewFont)==0x140 &&
+              offsetof(CDocument,m_pPreviewHandlerSite)==0x178,"retail document members");
+
 
 class CPreviewView;
 class CSplitterWnd;
@@ -4122,8 +4145,8 @@ public:
     void SetHostFlags(DWORD dwFlags);
 
     // Control access
-    IWebBrowser2* GetBrowser() const { return m_pBrowser; }
-    CWnd* GetControlWindow() const { return m_pCtrlWnd; }
+    IWebBrowser2* GetBrowser() const { return m_pBrowserApp; }
+    CWnd* GetControlWindow() const { return const_cast<CWnd*>(&m_wndBrowser); }
 
 protected:
     // CDialog DDX and destroy handlers exported through MSVC ABI wrappers.
@@ -4134,17 +4157,30 @@ protected:
     long Select_FindString(IHTMLSelectElement* pSelect, wchar_t* lpszFind, int bExact);
 
 public:
+    // CDHtmlEventSink has two empty handler bases following its vfptr.
+    struct DHtmlEventSinkStorage { void* const* table; BYTE handlerBases[8]; } m_dhtmlEventSink;
+    CString m_strCurrentUrl;
+    wchar_t* m_szHtmlResID;
     UINT m_nHtmlResID;
-    CString m_strHtmlResID;
-    IWebBrowser2* m_pBrowser;
-    CWnd* m_pCtrlWnd;
-    BOOL m_bCreated;
-    IDispatch* m_pExternalDispatch;
+    IWebBrowser2* m_pBrowserApp;
+    IHTMLDocument2* m_spHtmlDoc;
+    BOOL m_bUseHtmlTitle;
+    BOOL m_bAttachedControl;
+    CString m_strDlgCaption;
+    CWnd m_wndBrowser;
+    DWORD m_dwDHtmlEventSinkCookie;
+    struct DHtmlSinkArray { void** data; int size; int capacity; };
+    DHtmlSinkArray m_ControlSinks;
+    DHtmlSinkArray m_SinkedElements;
     DWORD m_dwHostFlags;
-
-protected:
-    char _dhtmldialog_padding[328];
+    IDispatch* m_spExternalDisp;
 };
+static_assert(sizeof(CDHtmlDialog)==0x298, "retail DHTML dialog size");
+static_assert(offsetof(CDHtmlDialog,m_dhtmlEventSink)==0x130 && offsetof(CDHtmlDialog,m_strCurrentUrl)==0x140 &&
+              offsetof(CDHtmlDialog,m_pBrowserApp)==0x158 && offsetof(CDHtmlDialog,m_spHtmlDoc)==0x160 &&
+              offsetof(CDHtmlDialog,m_wndBrowser)==0x178 && offsetof(CDHtmlDialog,m_ControlSinks)==0x268 &&
+              offsetof(CDHtmlDialog,m_spExternalDisp)==0x290, "retail DHTML members");
+
 
 // CDocTemplate - Document template base class
 class CDocTemplate : public CCmdTarget {

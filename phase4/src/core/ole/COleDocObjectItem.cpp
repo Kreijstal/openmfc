@@ -58,7 +58,7 @@ BOOL COleDocObjectItem::IsDocObject() const {
     if (document) document->Release();
     return SUCCEEDED(hr);
 }
-BOOL COleDocObjectItem::IsActive() const { return m_bInPlaceActive && IsOpen(); }
+BOOL COleDocObjectItem::IsActive() const { return InPlaceActiveRef() && IsOpen(); }
 IOleDocumentView* COleDocObjectItem::GetActiveView() const {
     return m_retailTail.m_pActiveView;
 }
@@ -88,13 +88,13 @@ void COleDocObjectItem::ActivateAndShow() {
     if (view == GetActiveView()) view->Show(TRUE);
     view->Release();
 }
-BOOL COleDocObjectItem::IsOpen() const { return m_nStatus == OLE_OPEN; }
+BOOL COleDocObjectItem::IsOpen() const { return StatusRef() == OLE_OPEN; }
 void COleDocObjectItem::OnActivateView() {
     if (!m_lpObject) return;
     if (GetActiveView()) ActivateAndShow();
     else if (FAILED(m_retailTail.m_xOleDocumentSite.ActivateMe(nullptr))) return;
-    if (m_lpInPlaceObject) m_bInPlaceActive = TRUE;
-    m_nStatus = OLE_OPEN;
+    if (InPlaceObjectRef()) InPlaceActiveRef() = TRUE;
+    StatusRef() = OLE_OPEN;
 }
 BOOL COleDocObjectItem::OnPreparePrinting(void* pInfo) { (void)pInfo; return TRUE; }
 void COleDocObjectItem::OnBeginPrinting(CDC* pDC, void* pInfo) { (void)pDC; (void)pInfo; }
@@ -143,7 +143,7 @@ HRESULT COleDocObjectItem::ExecCommand(DWORD nCmdID, DWORD nCmdExecOpt, const GU
 // references in the same 40-byte tail.
 //
 // Base-class members still differ: retail m_lpObject is +0x48, while OpenMFC
-// keeps it at +0x50 and uses +0x48 for m_pContainerDoc. Base fields already
+// keeps it at +0x50 and uses +0x48 for ContainerDocRef(). Base fields already
 // declared by OpenMFC are reached BY NAME; newly modeled retail-only tail
 // fields such as m_pView (+0x98) are accessed through RetailTailStorage. Some
 // bodies remain stubs because other dependencies (notably CPrintDialog's
@@ -576,7 +576,7 @@ void COleDocObjectItem::OnInsertMenus(CMenu* shared, OLEMENUGROUPWIDTHS* widths)
     }
 
     if (shared && shared->m_hMenu) COleClientItem::OnRemoveMenus(shared);
-    auto source = GetOleMenuResource(m_pContainerDoc, false);
+    auto source = GetOleMenuResource(ContainerDocRef(), false);
     if (!source || !shared || !shared->m_hMenu) {
         widths->width[0] = 0;
         return;

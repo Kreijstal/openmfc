@@ -70,9 +70,7 @@ struct DocChunkState {
 
 namespace openmfc { namespace detail { namespace docview {
 struct DocumentExtraState {
-    std::vector<DocChunkState> chunks;
-    size_t chunkReadIndex = 0;
-    bool searchHandler = false;
+    CDocument* nextDocument = nullptr;
     HMENU defaultMenu = nullptr;
     HACCEL defaultAccel = nullptr;
 };
@@ -654,7 +652,7 @@ extern "C" int MS_ABI impl__GetThumbnail_CDocument__UEAAHIPEAPEAUHBITMAP____PEAW
 
 
 namespace openmfc { namespace detail { namespace docview {
-CView*& NextView(CView*);
+CView* NextView(CView*);
 void ForgetView(CView*);
 void CleanupFormView(CFormView*) noexcept;
 } } }

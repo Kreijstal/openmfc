@@ -13,20 +13,20 @@ extern "C" int MS_ABI impl__ParseCurrency_COleCurrency__QEAAHPEB_WKK_Z(
     void* pThis, const wchar_t* lpszCurrency, unsigned long dwFlags, unsigned long lcid)
 {
     if (!pThis) return 0;
-    COleCurrencyView* p = reinterpret_cast<COleCurrencyView*>(pThis);
+    COleCurrency* p = reinterpret_cast<COleCurrency*>(pThis);
     if (!lpszCurrency) {
         p->m_cur.int64 = 0;
-        p->m_status = CY_INVALID;
+        p->m_status = COleCurrency::CY_INVALID;
         return 0;
     }
     LCID useLcid = lcid ? (LCID)lcid : GetThreadLocale();
     HRESULT hr = VarCyFromStr(const_cast<wchar_t*>(lpszCurrency), useLcid, dwFlags, &p->m_cur);
     if (SUCCEEDED(hr)) {
-        p->m_status = CY_VALID;
+        p->m_status = COleCurrency::CY_VALID;
         return 1;
     }
     p->m_cur.int64 = 0;
-    p->m_status = CY_INVALID;
+    p->m_status = COleCurrency::CY_INVALID;
     return 0;
 }
 // Symbol: ??4COleCurrency@@QEAAAEBV0@AEBUtagVARIANT@@@Z

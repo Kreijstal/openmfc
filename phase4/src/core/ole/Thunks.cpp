@@ -15,6 +15,7 @@
   #define MS_ABI
 #endif
 
+#include "detail/OleDialogAbi.h"
 #include "openmfc/afxwin.h"
 #include "openmfc/afxole.h"
 #include "openmfc/afxmfc.h"
@@ -1156,7 +1157,10 @@ extern "C" void* MS_ABI impl___0COlePropertyPage__QEAA_II_Z(void* pThis, unsigne
 // Symbol: ??0COleServerDoc@@QEAA@XZ
 // Constructor: COleServerDoc::COleServerDoc
 extern "C" void* MS_ABI impl___0COleServerDoc__QEAA_XZ(void* pThis) {
-    return new(pThis) COleServerDoc();
+    BYTE vptr[sizeof(void*)];std::memcpy(vptr,pThis,sizeof(vptr));
+    auto* result=new(pThis) COleServerDoc();
+    std::memcpy(pThis,vptr,sizeof(vptr));
+    return result;
 }
 // Symbol: ??0COleTemplateServer@@QEAA@XZ
 // Constructor: COleTemplateServer::COleTemplateServer
@@ -1216,7 +1220,9 @@ extern "C" void MS_ABI impl___1COleDocObjectItem__UEAA_XZ(void* pThis) {
 // Symbol: ??1COleDocument@@UEAA@XZ
 // Destructor: COleDocument::~COleDocument
 extern "C" void MS_ABI impl___1COleDocument__UEAA_XZ(void* pThis) {
-    ((COleDocument*)pThis)->COleDocument::~COleDocument();
+    openmfc::ole_dialog_abi::DestroyWithRetailVptr(pThis,[](void* object) {
+        static_cast<COleDocument*>(object)->COleDocument::~COleDocument();
+    });
 }
 // Symbol: ??1COleFrameHook@@UEAA@XZ
 // Destructor: COleFrameHook::~COleFrameHook
@@ -1236,7 +1242,9 @@ extern "C" void MS_ABI impl___1COleIPFrameWnd__UEAA_XZ(void* pThis) {
 // Symbol: ??1COleLinkingDoc@@UEAA@XZ
 // Destructor: COleLinkingDoc::~COleLinkingDoc
 extern "C" void MS_ABI impl___1COleLinkingDoc__UEAA_XZ(void* pThis) {
-    ((COleLinkingDoc*)pThis)->COleLinkingDoc::~COleLinkingDoc();
+    openmfc::ole_dialog_abi::DestroyWithRetailVptr(pThis,[](void* object) {
+        static_cast<COleLinkingDoc*>(object)->COleLinkingDoc::~COleLinkingDoc();
+    });
 }
 // Symbol: ??1COleLinksDialog@@UEAA@XZ
 // Destructor: COleLinksDialog::~COleLinksDialog
@@ -1266,7 +1274,9 @@ extern "C" void MS_ABI impl___1COlePropertyPage__UEAA_XZ(void* pThis) {
 // Symbol: ??1COleServerDoc@@UEAA@XZ
 // Destructor: COleServerDoc::~COleServerDoc
 extern "C" void MS_ABI impl___1COleServerDoc__UEAA_XZ(void* pThis) {
-    ((COleServerDoc*)pThis)->COleServerDoc::~COleServerDoc();
+    openmfc::ole_dialog_abi::DestroyWithRetailVptr(pThis,[](void* object) {
+        static_cast<COleServerDoc*>(object)->COleServerDoc::~COleServerDoc();
+    });
 }
 // Symbol: ??1COleServerItem@@UEAA@XZ
 // Destructor: COleServerItem::~COleServerItem
@@ -2172,7 +2182,7 @@ extern "C" int MS_ABI impl__UpdateRegistry_COleObjectFactory__MEAAHH_Z(COleObjec
 // Symbol: ?UpdateRegistry@COleTemplateServer@@QEAAXW4OLE_APPTYPE@@PEAPEB_W1H@Z
 // COleTemplateServer::UpdateRegistry
 extern "C" void MS_ABI impl__UpdateRegistry_COleTemplateServer__QEAAXW4OLE_APPTYPE__PEAPEB_W1H_Z(COleTemplateServer* pThis, OLE_APPTYPE p0, const wchar_t** p1, const wchar_t** p2, int p3) {
-    pThis->UpdateRegistry(p0, p1, p2, p3);
+    pThis->COleTemplateServer::UpdateRegistry(p0, p1, p2, p3);
 }
 // Symbol: ?UpdateRegistryAll@COleObjectFactory@@SAHH@Z
 // Static: COleObjectFactory::UpdateRegistryAll

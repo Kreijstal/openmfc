@@ -1425,9 +1425,10 @@ IUnknown* CWnd::GetControlUnknown()
     }
 
     COleControlContainer* pContainer = it->second;
-    CPtrList& sites = pContainer->m_listSites;
+    CPtrList& sites = pContainer->m_listSitesOrWnds;
     for (CPtrList::POSITION pos = sites.GetHeadPosition(); pos != nullptr;) {
-        COleControlSite* pSite = static_cast<COleControlSite*>(sites.GetNext(pos));
+        auto* record=static_cast<COleControlSiteOrWnd*>(sites.GetNext(pos));
+        COleControlSite* pSite=record?record->m_pSite:nullptr;
         if (!pSite) {
             continue;
         }

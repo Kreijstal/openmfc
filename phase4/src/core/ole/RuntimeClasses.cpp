@@ -81,7 +81,10 @@ FRAMES_DOCS_PREVIEW_DESC(COleCntrFrameWndEx, 1352, 0xFFFF, &CFrameWnd::classCFra
 FRAMES_DOCS_PREVIEW_DESC(COleDBRecordView, 360, 0xFFFF, &CFormView::classCFormView);
 FRAMES_DOCS_PREVIEW_DESC(COlePropertyPage, 512, 0xFFFF, &CDialog::classCDialog);
 FRAMES_DOCS_PREVIEW_DESC(CPreviewDC, 88, 0xFFFF, &CDC::classCDC);
-FRAMES_DOCS_PREVIEW_DESC(CRichEditCntrItem, 256, 0x00000000, &COleClientItem::classCOleClientItem);
+extern "C" CObject* MS_ABI impl__CreateObject_CRichEditCntrItem__SAPEAVCObject__XZ();
+static CRuntimeClass* AFXAPI _openmfc_gb_CRichEditCntrItem() { return &COleClientItem::classCOleClientItem; }
+static CRuntimeClass oleDialogRichEditItemClass = { "CRichEditCntrItem", sizeof(CRichEditCntrItem), 0,
+    &impl__CreateObject_CRichEditCntrItem__SAPEAVCObject__XZ, &_openmfc_gb_CRichEditCntrItem, nullptr, nullptr };
 FRAMES_DOCS_PREVIEW_DESC(CRichEditDoc, 672, 0xFFFF, &COleServerDoc::classCOleServerDoc);
 FRAMES_DOCS_PREVIEW_DESC(CSmartDockingGroupGuidesManager, 6680, 0xFFFF, &CObject::classCObject);
 FRAMES_DOCS_PREVIEW_DESC(CSmartDockingStandaloneGuide, 1128, 0xFFFF, &CObject::classCObject);
@@ -327,9 +330,8 @@ FRAMES_DOCS_PREVIEW_GETTERS(COlePropertyPage,
            impl__GetRuntimeClass_COlePropertyPage__UEBAPEAUCRuntimeClass__XZ)
 // Symbol: ?GetThisClass@CRichEditCntrItem@@SAPEAUCRuntimeClass@@XZ
 // Symbol: ?GetRuntimeClass@CRichEditCntrItem@@UEBAPEAUCRuntimeClass@@XZ
-FRAMES_DOCS_PREVIEW_GETTERS(CRichEditCntrItem,
-           impl__GetThisClass_CRichEditCntrItem__SAPEAUCRuntimeClass__XZ,
-           impl__GetRuntimeClass_CRichEditCntrItem__UEBAPEAUCRuntimeClass__XZ)
+extern "C" CRuntimeClass* MS_ABI impl__GetThisClass_CRichEditCntrItem__SAPEAUCRuntimeClass__XZ() { return &oleDialogRichEditItemClass; }
+extern "C" CRuntimeClass* MS_ABI impl__GetRuntimeClass_CRichEditCntrItem__UEBAPEAUCRuntimeClass__XZ(const void*) { return &oleDialogRichEditItemClass; }
 #undef FRAMES_DOCS_PREVIEW_GETTERS
 #define OLED_GETTERS(Cls, GetThisSym, GetRtSym) \
     extern "C" CRuntimeClass* MS_ABI GetThisSym() { return &class##Cls; } \

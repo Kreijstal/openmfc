@@ -37,65 +37,40 @@ extern "C" void MS_ABI impl__AddView_CDocument__UEAAXPEAVCView___Z(
 {
     if (!pThis || !pView) return;
 
-    // Set view's document
-    pView->m_pDocument = pThis;
-    NextView(pView) = nullptr;
-
-    // Add to end of list
-    if (!pThis->m_pFirstView) {
-        pThis->m_pFirstView = pView;
-        pThis->m_pLastView = pView;
-    } else {
-        NextView(pThis->m_pLastView) = pView;
-        pThis->m_pLastView = pView;
-    }
+    pView->m_pDocument=pThis;
+    if(pThis->m_viewList.Find(pView)==nullptr)pThis->m_viewList.AddTail(pView);
 }
 extern "C" void MS_ABI impl__RemoveView_CDocument__UEAAXPEAVCView___Z(
     CDocument* pThis, CView* pView)
 {
     if (!pThis || !pView) return;
 
-    // Find and remove from list
-    CView* pPrev = nullptr;
-    CView* pCur = pThis->m_pFirstView;
-    while (pCur) {
-        if (pCur == pView) {
-            if (pPrev) {
-                NextView(pPrev) = NextView(pCur);
-            } else {
-                pThis->m_pFirstView = NextView(pCur);
-            }
-            if (pThis->m_pLastView == pView) {
-                pThis->m_pLastView = pPrev;
-            }
-            pView->m_pDocument = nullptr;
-            ForgetView(pView);
-            break;
-        }
-        pPrev = pCur;
-        pCur = NextView(pCur);
-    }
+    auto pos=pThis->m_viewList.Find(pView);
+    if(pos!=nullptr)pThis->m_viewList.RemoveAt(pos);
+    if(pView->m_pDocument==pThis)pView->m_pDocument=nullptr;
 }
 extern "C" void* MS_ABI impl__GetFirstViewPosition_CDocument__UEBAPEAXXZ(
     const CDocument* pThis)
 {
-    return pThis ? pThis->m_pFirstView : nullptr;
+    return pThis ? pThis->m_viewList.GetHeadPosition().pNode : nullptr;
 }
 extern "C" CView* MS_ABI impl__GetNextView_CDocument__UEBAPEAVCView__AEAPEAX_Z(
     const CDocument* pThis, void*& pos)
 {
     if (!pThis || !pos) return nullptr;
 
-    CView* pView = static_cast<CView*>(pos);
-    pos = NextView(pView);
-    return pView;
+    auto position=pThis->m_viewList.GetHeadPosition();
+    position.pNode=static_cast<decltype(position.pNode)>(pos);
+    auto* view=static_cast<CView*>(pThis->m_viewList.GetNext(position));
+    pos=position.pNode;
+    return view;
 }
 extern "C" void MS_ABI impl__UpdateAllViews_CDocument__UEAAXPEAVCView__KPEAVCObject___Z(
     CDocument* pThis, CView* pSender, LPARAM lHint, CObject* pHint)
 {
     if (!pThis) return;
 
-    CView* pView = pThis->m_pFirstView;
+    CView* pView = (pThis->m_viewList.IsEmpty()?nullptr:static_cast<CView*>(pThis->m_viewList.GetHead()));
     while (pView) {
         if (pView != pSender) {
             pView->OnUpdate(pSender, lHint, pHint);
@@ -363,7 +338,7 @@ extern "C" CDocument* MS_ABI impl__GetNextDoc_CDocTemplate__UEBAPEAVCDocument__A
     if (!pThis || !pos) return nullptr;
 
     CDocument* pDoc = static_cast<CDocument*>(pos);
-    pos = pDoc->m_pNextDoc;
+    pos = pDoc->LegacyNextDocument();
     return pDoc;
 }
 extern "C" void MS_ABI impl__SetDefaultTitle_CDocTemplate__UEAAXPEAVCDocument___Z(
@@ -468,9 +443,16 @@ extern "C" void MS_ABI impl___0CMultiDocTemplate__QEAA_XZ(CMultiDocTemplate* pTh
     pThis->m_pLastDoc = nullptr;
 }
 namespace openmfc { namespace detail { namespace docview {
-static std::unordered_map<CView*,CView*> viewLinks;
-CView*& NextView(CView* view) { return viewLinks[view]; }
-void ForgetView(CView* view) { viewLinks.erase(view); }
+CView* NextView(CView* view) {
+    if(!view || !view->m_pDocument)return nullptr;
+    const auto& list=view->m_pDocument->m_viewList;
+    auto pos=list.Find(view);
+    if(pos==nullptr)return nullptr;
+    list.GetNext(pos);
+    return pos!=nullptr?static_cast<CView*>(list.GetAt(pos)):nullptr;
+}
+void ForgetView(CView*) {}
+
 
 bool LoadTemplateDocString(UINT resourceId, int index, CString& out) {
     out.Empty();
@@ -625,3 +607,7 @@ extern "C" int MS_ABI impl__GetThumbnail_CDocument__UEAAHIPEAPEAUHBITMAP____PEAW
     return hbmp != nullptr;
 }
 } } }  // namespace openmfc::detail::docview
+
+CDocument*& CDocument::LegacyNextDocument() {
+    return openmfc::detail::docview::g_documentExtraStates[this].nextDocument;
+}

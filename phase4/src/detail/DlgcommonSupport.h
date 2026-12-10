@@ -301,9 +301,7 @@ extern "C" void MS_ABI impl__GetPortName_CPrintDialog__QEBA_AV__CStringT__WV__St
 
 namespace openmfc { namespace detail { namespace dlgcommon {
 struct CPageSetupDialogAccess : CPageSetupDialog {
-    using CPageSetupDialog::m_hDevMode;
-    using CPageSetupDialog::m_hDevNames;
-    using CPageSetupDialog::m_rtMargin;
+    using CPageSetupDialog::m_psd;
 };
 } } }
 

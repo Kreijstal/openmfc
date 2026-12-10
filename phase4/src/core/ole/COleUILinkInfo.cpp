@@ -457,9 +457,7 @@ extern "C" long MS_ABI impl__GetLinkSource_COleUILinkInfo__UEAAJKPEAPEA_WPEAK00P
     if (lplpszShortLinkType) *lplpszShortLinkType = nullptr;
     if (lplenFileName) *lplenFileName = 0;
     if (lpfSourceAvailable) {
-        const openmfc::detail::olecore::ClientItemState* state =
-            openmfc::detail::olecore::FindClientItemState(pItem);
-        *lpfSourceAvailable = (state == nullptr || state->linkUnavailable == 0) ? TRUE : FALSE;
+        *lpfSourceAvailable = pItem->m_bLinkUnavail == 0 ? TRUE : FALSE;
     }
 
     IOleObject* lpObject = pItem->m_lpObject;

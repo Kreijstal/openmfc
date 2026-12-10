@@ -8,7 +8,7 @@ using namespace openmfc::detail::colecurrency;
 //
 // COleCurrency holds a CURRENCY (CY) value plus a status enum. Layout (verified
 // at runtime): CY m_cur @0, CurrencyStatus m_status @8 (CY_VALID=0, CY_INVALID=1,
-// CY_NULL=2), sizeof 32. ParseCurrency parses a localized currency string into
+// CY_NULL=2), sizeof 16. ParseCurrency parses a localized currency string into
 // m_cur via VarCyFromStr, mirroring MFC: on success m_status becomes CY_VALID,
 // on failure m_cur is zeroed and m_status becomes CY_INVALID.
 //
@@ -28,13 +28,6 @@ using namespace openmfc::detail::colecurrency;
   #define MS_ABI
 #endif
 
-// Layout-faithful view of COleCurrency (only the two leading members).
-namespace openmfc { namespace detail { namespace colecurrency {
-struct COleCurrencyView {
-    CY  m_cur;       // @0
-    int m_status;    // @8  (0=valid, 1=invalid, 2=null)
-};
-} } }
 namespace openmfc { namespace detail { namespace colecurrency {
 enum { CY_VALID = 0, CY_INVALID = 1 };
 } } }

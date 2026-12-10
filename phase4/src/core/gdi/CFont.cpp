@@ -6,6 +6,9 @@
 #include "detail/GdicoreSupport.h"
 #include "detail/ManualSmallStubImplementationsSupport.h"
 
+// Retail default CFont construction initializes the CGdiObject handle and vfptr.
+CFont::CFont() : CGdiObject() {}
+
 // CFont::CreatePointFont
 // Symbol: ?CreatePointFont@CFont@@QEAAHHPEB_WPEAVCDC@@@Z
 extern "C" int MS_ABI impl__CreatePointFont_CFont__QEAAHHPEB_WPEAVCDC___Z(

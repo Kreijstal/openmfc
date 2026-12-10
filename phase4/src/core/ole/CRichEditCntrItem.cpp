@@ -2,6 +2,9 @@
 // Sources: ole_olectors_exports.cpp, richedit_ole_ext.cpp
 
 #include "detail/CRichEditDocSupport.h"
+#include "detail/OleDialogAbi.h"
+#include "detail/OlecoreSupport.h"
+#include <new>
 
 #include "openmfc/afxole.h"
 #include "openmfc/afxmfc.h"
@@ -42,10 +45,9 @@
 
 // Symbol: ??0CRichEditCntrItem@@QEAA@PEAU_reobject@@PEAVCRichEditDoc@@@Z
 // CRichEditCntrItem::CRichEditCntrItem(REOBJECT* pObject, CRichEditDoc* pContainerDoc)
-// NOTE: the OpenMFC constructor currently takes only the container document.
-extern "C" void* MS_ABI impl___0CRichEditCntrItem__QEAA_PEAU_reobject__PEAVCRichEditDoc___Z(void* pObject, CRichEditDoc* pContainerDoc) {
-    (void)pObject;
-    return new CRichEditCntrItem(pContainerDoc);
+// Placement construction preserves the caller's retail-sized allocation.
+extern "C" void* MS_ABI impl___0CRichEditCntrItem__QEAA_PEAU_reobject__PEAVCRichEditDoc___Z(CRichEditCntrItem* pThis, REOBJECT* pObject, CRichEditDoc* pContainerDoc) {
+    return new(pThis) CRichEditCntrItem(pObject, pContainerDoc);
 }
 // Symbol: ?GetClientSite@CRichEditCntrItem@@UEAAPEAUIOleClientSite@@XZ
 extern "C" void* MS_ABI impl__GetClientSite_CRichEditCntrItem__UEAAPEAUIOleClientSite__XZ(CRichEditCntrItem* pThis) {
@@ -60,80 +62,52 @@ extern "C" long MS_ABI impl__GetWindowContext_CRichEditCntrItem__QEAAJPEAPEAUIOl
     return pThis ? pThis->GetWindowContext(ppFrame, ppDoc, lpFrameInfo) : -1;
 }
 CRichEditCntrItem::CRichEditCntrItem(COleDocument* pContainerDoc)
-    : COleClientItem(pContainerDoc) {
-    memset(_richeditcntritem_padding, 0, sizeof(_richeditcntritem_padding));
+    : COleClientItem(pContainerDoc), m_lpClientSite(nullptr), m_bMark(FALSE), m_bLock(FALSE) {
+    openmfc::ole_dialog_abi::Install(this, g_retailVft_CRichEditCntrItem);
+}
+CRichEditCntrItem::CRichEditCntrItem(REOBJECT* object, CRichEditDoc* doc)
+    : CRichEditCntrItem(static_cast<COleDocument*>(doc)) {
+    // Retail 0x2872e0 owns one reference to each supplied interface.
+    if (object) {
+        m_lpObject = object->poleobj;
+        auto* state = GetClientItemState(this, true);
+        state->storage() = object->pstg;
+        m_lpClientSite = object->polesite;
+        m_lpObject->AddRef();
+        state->storage()->AddRef();
+        m_lpClientSite->AddRef();
+    }
 }
 CRichEditCntrItem::~CRichEditCntrItem() {
+    openmfc::ole_dialog_abi::Install(this, g_retailVft_CRichEditCntrItem);
+    if (m_lpClientSite) m_lpClientSite->Release();
 }
 IOleClientSite* CRichEditCntrItem::GetClientSite() {
-    if (!m_lpObject) {
-        return nullptr;
+    if (!m_lpClientSite) {
+        if (!m_pDocument) AfxThrowInvalidArgException();
+        auto* view = openmfc::ole_dialog_abi::Call<107, CRichEditView*>(static_cast<CRichEditDoc*>(m_pDocument));
+        if (!view) AfxThrowInvalidArgException();
+        IRichEditOle* ole = view->m_richEdit.GetIRichEditOle();
+        if (!ole) AfxThrowInvalidArgException();
+        HRESULT hr = ole->GetClientSite(&m_lpClientSite);
+        ole->Release();
+        if (hr != S_OK) AfxThrowOleException(hr);
     }
-
-    IOleClientSite* pSite = nullptr;
-    if (FAILED(m_lpObject->GetClientSite(&pSite))) {
-        return nullptr;
-    }
-
-    return pSite;
+    return m_lpClientSite;
 }
+
 long CRichEditCntrItem::GetWindowContext(IOleInPlaceFrame** ppFrame,
                                         IOleInPlaceUIWindow** ppDoc,
                                         LPOLEINPLACEFRAMEINFO lpFrameInfo) {
-    if (lpFrameInfo) {
-        memset(lpFrameInfo, 0, sizeof(*lpFrameInfo));
-        lpFrameInfo->cb = sizeof(*lpFrameInfo);
-    }
-
-    if (ppFrame) {
-        *ppFrame = nullptr;
-        if (m_lpFrame) {
-            *ppFrame = m_lpFrame;
-            m_lpFrame->AddRef();
-        }
-    }
-
-    if (ppDoc) {
-        *ppDoc = nullptr;
-    }
-
-    if (lpFrameInfo && m_pContainerDoc) {
-        POSITION pos = m_pContainerDoc->GetFirstViewPosition();
-        if (pos) {
-            CWnd* pView = static_cast<CWnd*>(m_pContainerDoc->GetNextView(pos));
-            if (pView) {
-                lpFrameInfo->hwndFrame = pView->GetSafeHwnd();
-            }
-        }
-    }
-    return S_OK;
+    // Retail 0x287500 reaches CanActivate and IOleInPlaceSite through slots.
+    if(!openmfc::ole_dialog_abi::Call<37,BOOL>(this))return E_NOTIMPL;
+    RECT position{},clip{};
+    return openmfc::ole_dialog_abi::Call<8,HRESULT>(&m_retailTail.m_xOleIPSite,ppFrame,ppDoc,&position,&clip,lpFrameInfo);
 }
 // ---------------------------------------------------------------------------
-// Retail references for the thunks below.  All RVAs are mfc140u (resolved from
-// the export table by ordinal); the bodies were read with disas.py, whose
-// function bodies are byte-identical to mfc140.dll.
-//
-// Retail layout used by these bodies (afxrich.h / afxole.h, MSVC x64):
-//   +0x40  CDocItem::m_pDocument                 -> OpenMFC CDocItem::m_pDocument
-//   +0x98  COleClientItem::m_pView               -> not modeled in OpenMFC
-//   +0xf0  CRichEditCntrItem::m_lpClientSite     -> not modeled in OpenMFC
-//   CRichEditView +0x110 m_lpRichEditOle         -> OpenMFC does not cache it;
-//          fetched per call with EM_GETOLEINTERFACE (AddRef'd) and Released,
-//          the same model core/doc/CRichEditDoc.cpp and
-//          core/view/CRichEditView.cpp use.
-// The retail bodies reach the view as m_pDocument->GetView(), a virtual call
-// through CRichEditDoc vtable byte offset 0x358 (slot 107).  Evidence: retail
-// CRichEditCntrItem::GetClientSite (RVA 0x287720, mfc140u) checks
-// IsKindOf(CRichEditDoc) on m_pDocument, makes the same +0x358 call, and
-// checks the result IsKindOf(CRichEditView) (descriptors 0x3357e0 / 0x3359e8,
-// mfc140u).  The slot number is also consistent with a count: the mfc140u
-// COleLinkingDoc vftable (0x330560) has slots 0..84, the real afxole.h gives
-// COleServerDoc 21 further virtuals (85..105; COleServerDoc is AFX_NOVTABLE so
-// there is no retail vftable of its own to dump), and afxrich.h then declares
-// CreateClientItem (106) and GetView (107).  OpenMFC's CRichEditDoc does not
-// declare GetView at all, so that call is made statically through the
-// GetView thunk below; an application override of GetView is not honoured.
-// ---------------------------------------------------------------------------
+// Retail references below are mfc140u. The item owns its cached client site
+// at +0xf0. Its document's GetView is virtual slot 107; the base-client prefix
+// and the view/frame tail are declared and asserted in afxole.h.
 extern "C" CRichEditView* MS_ABI impl__GetView_CRichEditDoc__UEBAPEAVCRichEditView__XZ(
     const CRichEditDoc* pThis);                                                  // core/doc/CRichEditDoc.cpp
 extern "C" IRichEditOle* MS_ABI impl__GetIRichEditOle_CRichEditCtrl__QEBAPEAUIRichEditOle__XZ(
@@ -157,8 +131,7 @@ namespace {
 // window -- cases in which retail dereferences NULL.
 IRichEditOle* ItemRichEditOle(CRichEditCntrItem* pItem) {
     if (pItem == nullptr || pItem->m_pDocument == nullptr) return nullptr;
-    CRichEditView* pView = impl__GetView_CRichEditDoc__UEBAPEAVCRichEditView__XZ(
-        static_cast<CRichEditDoc*>(pItem->m_pDocument));
+    CRichEditView* pView = openmfc::ole_dialog_abi::Call<107, CRichEditView*>(static_cast<CRichEditDoc*>(pItem->m_pDocument));
     if (pView == nullptr) return nullptr;
     return impl__GetIRichEditOle_CRichEditCtrl__QEBAPEAUIRichEditOle__XZ(&pView->m_richEdit);
 }
@@ -169,12 +142,6 @@ IRichEditOle* ItemRichEditOle(CRichEditCntrItem* pItem) {
 //     vfptr = CRichEditCntrItem::`vftable';
 //     if (m_lpClientSite /*+0xf0*/ != NULL) m_lpClientSite->Release();  // slot 2
 //     COleClientItem::~COleClientItem();          // tail jump to 0x244340
-// OpenMFC does not cache m_lpClientSite (GetClientSite above hands out a
-// fresh reference from IOleObject::GetClientSite each call), so there is
-// nothing to Release; the base destructor chain runs through the C++
-// destructor defined in this file.  The call is qualified so it does not
-// dispatch virtually: ??1 is the non-deleting destructor that a derived
-// class's destructor chains to.
 // Symbol: ??1CRichEditCntrItem@@UEAA@XZ
 extern "C" void MS_ABI impl___1CRichEditCntrItem__UEAA_XZ(CRichEditCntrItem* pThis) {
     if (!pThis) return;
@@ -207,19 +174,12 @@ extern "C" int MS_ABI impl__ActivateAs_CRichEditCntrItem__UEAAHPEB_WAEBU_GUID__1
 //         && pDoc->m_pInPlaceFrame /*+0x250*/ != NULL)
 //         return FALSE;       // no in-place editing inside an in-place server
 //     return COleClientItem::CanActivate();                  // 0x2485e0, direct call
-// (The descriptor at 0x330e10 (mfc140u) names COleServerDoc; 0x234cf0 is
-// CObject::IsKindOf.)  Deviation: the +0x250 test is omitted and only the
-// base call remains.  It cannot fire in OpenMFC today -- OpenMFC's
-// COleServerDoc::ActivateInPlace always returns FALSE and nothing in OpenMFC
-// stores a frame at +0x250 -- and reading +0x250 here would be unsafe: the
-// usual container, OpenMFC's CRichEditDoc, IsKindOf(COleServerDoc) through
-// its CRuntimeClass (featurepack/docking/RuntimeClasses.cpp names
-// COleServerDoc as its base) but its C++ class derives from COleDocument and
-// is only 0x208 bytes under mingw, so +0x250 lies past the object rather than
-// in a zero-filled COleServerDoc word.
 // Symbol: ?CanActivate@CRichEditCntrItem@@UEAAHXZ
 extern "C" int MS_ABI impl__CanActivate_CRichEditCntrItem__UEAAHXZ(CRichEditCntrItem* pThis) {
     if (!pThis) return FALSE;
+    auto* doc=pThis->m_pDocument;
+    if(doc && doc->IsKindOf(COleServerDoc::GetThisClass()) &&
+       static_cast<COleServerDoc*>(doc)->m_retailTail.m_pInPlaceFrame)return FALSE;
     return impl__CanActivate_COleClientItem__MEAAHXZ(pThis);
 }
 
@@ -271,9 +231,6 @@ extern "C" int MS_ABI impl__ConvertTo_CRichEditCntrItem__UEAAHAEBU_GUID___Z(
 // (mfc140u), from IMPLEMENT_SERIAL:
 //     void* p = operator new(0x100);
 //     return p ? new(p) CRichEditCntrItem(NULL, NULL) : NULL;
-// OpenMFC's constructor takes only the container document (the REOBJECT*
-// argument is not modelled, see the ctor thunk above), so NULL is passed for
-// it.  Deviation: OpenMFC's operator new throws instead of returning NULL.
 // Symbol: ?CreateObject@CRichEditCntrItem@@SAPEAVCObject@@XZ
 extern "C" CObject* MS_ABI impl__CreateObject_CRichEditCntrItem__SAPEAVCObject__XZ() {
     return new CRichEditCntrItem(nullptr);
@@ -303,18 +260,15 @@ extern "C" int MS_ABI impl__OnChangeItemPosition_CRichEditCntrItem__MEAAHAEBVCRe
 //                       AFX_IDS_IDLEMESSAGE /*0xE001*/, 0);   // IAT 0x1802c7120 = SendMessageW
 //     }
 //     COleClientItem::OnDeactivateUI(bUndoable);              // tail jump to 0x248ab0
-// Deviation: OpenMFC's COleClientItem has no m_pView member.  One retail
-// writer of it is CRichEditView::ShowContainerUI (RVA 0x285dc0, mfc140u),
-// which stores the view at item+0x98 before calling ShowContainerUI below
-// when its argument is TRUE, and clears it afterwards when the argument is
-// FALSE or the call failed; OpenMFC's version of that function is a stub.  With nothing to read,
-// an OpenMFC item behaves as retail does when m_pView == NULL and only the
-// base call is made, so the frame's status bar is not reset to the idle
-// message.
 // Symbol: ?OnDeactivateUI@CRichEditCntrItem@@UEAAXH@Z
 extern "C" void MS_ABI impl__OnDeactivateUI_CRichEditCntrItem__UEAAXH_Z(
     CRichEditCntrItem* pThis, int bUndoable) {
     if (!pThis) return;
+    if(auto* view=pThis->m_retailTail.m_pView) {
+        CFrameWnd* frame=view->GetParentFrame();
+        if(!frame)AfxThrowInvalidArgException();
+        ::SendMessageW(frame->m_hWnd,0x362,0xe001,0);
+    }
     impl__OnDeactivateUI_COleClientItem__UEAAXH_Z(pThis, bUndoable);
 }
 
@@ -349,23 +303,18 @@ extern "C" void MS_ABI impl__SetDrawAspect_CRichEditCntrItem__UEAAXW4tagDVASPECT
 // (Slots named from the mfc140u CRichEditCntrItem vftable at 0x335818: 34 is
 // this class's OnDeactivateUI (0x2873d0), 37 its CanActivate (0x2874b0), and
 // 38/39/40 are COleClientItem's OnActivate/OnActivateUI/OnDeactivate.)
-// Deviation: OpenMFC's header declares only OnActivate and OnDeactivate as
-// virtual, so those two dispatch through OpenMFC's own vtable; CanActivate,
-// OnDeactivateUI and OnActivateUI are called statically through their
-// thunks, so an override of those three in a further-derived class is not
-// honoured.
 // Symbol: ?ShowContainerUI@CRichEditCntrItem@@QEAAJH@Z
 extern "C" long MS_ABI impl__ShowContainerUI_CRichEditCntrItem__QEAAJH_Z(
     CRichEditCntrItem* pThis, int b) {
     if (!pThis) return E_NOTIMPL;
-    if (!impl__CanActivate_CRichEditCntrItem__UEAAHXZ(pThis))
+    if (!openmfc::ole_dialog_abi::Call<37, BOOL>(pThis))
         return E_NOTIMPL;
     if (b) {
-        impl__OnDeactivateUI_CRichEditCntrItem__UEAAXH_Z(pThis, FALSE);
-        pThis->OnDeactivate();
+        openmfc::ole_dialog_abi::Call<34, void>(pThis, FALSE);
+        openmfc::ole_dialog_abi::Call<40, void>(pThis);
     } else {
-        pThis->OnActivate();
-        impl__OnActivateUI_COleClientItem__UEAAXXZ(pThis);
+        openmfc::ole_dialog_abi::Call<38, void>(pThis);
+        openmfc::ole_dialog_abi::Call<39, void>(pThis);
     }
     return S_OK;
 }

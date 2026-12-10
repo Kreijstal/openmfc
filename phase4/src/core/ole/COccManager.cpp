@@ -74,6 +74,7 @@
 // reproduce.
 // =============================================================================
 
+#include "detail/OleDialogAbi.h"
 #include "openmfc/afxole.h"
 #include "detail/ManualSmallStubImplementationsSupport.h"
 
@@ -371,9 +372,10 @@ COleControlSite* SiteOfWnd(const CWnd* pWnd) {
     if (!pCont) {
         return nullptr;
     }
-    CPtrList::POSITION pos = pCont->m_listSites.GetHeadPosition();
+    CPtrList::POSITION pos = pCont->m_listSitesOrWnds.GetHeadPosition();
     while (pos != CPtrList::POSITION(nullptr)) {
-        COleControlSite* pSite = static_cast<COleControlSite*>(pCont->m_listSites.GetNext(pos));
+        auto* record=static_cast<COleControlSiteOrWnd*>(pCont->m_listSitesOrWnds.GetNext(pos));
+        COleControlSite* pSite=record?record->m_pSite:nullptr;
         if (pSite && pSite->m_hWnd == pWnd->m_hWnd) {
             return pSite;
         }
@@ -840,7 +842,7 @@ extern "C" unsigned long MS_ABI impl__GetDefBtnCode_COccManager__SAKPEAVCWnd___Z
 // m_pCtrlSite(+0xd0) and offers keyboard messages to that site's
 // IOleInPlaceActiveObject at site+0x90 (TranslateAccelerator, slot 5), then
 // implements Tab / arrow / mnemonic / default-button navigation over the
-// dialog's m_pCtrlCont(+0xc8)->m_listSitesOrWnds -- the retail list of
+// dialog's m_pCtrlCont(+0xc8)->m_listSitesOrWndsOrWnds -- the retail list of
 // 24-byte COleControlSiteOrWnd records {HWND, site, bAutoRadioButton} that
 // FillListSitesOrWnds builds so that OLE sites and plain child windows share
 // one tab order -- through two unexported walkers (0x241914, 0x241990) and
@@ -882,7 +884,7 @@ extern "C" int MS_ABI impl__IsLabelControl_COccManager__SAHPEAUCOleControlSiteOr
         return FALSE;
     }
     COleControlSite* pSite = pSiteOrWnd->m_pSite;
-    HWND hWnd = pSite ? pSite->m_hWnd : (pSiteOrWnd->m_pWnd ? pSiteOrWnd->m_pWnd->m_hWnd : nullptr);
+    HWND hWnd = pSite ? pSite->m_hWnd : pSiteOrWnd->m_hWnd;
     if (hWnd) {
         if (!::IsWindowEnabled(hWnd)) {
             return FALSE;
@@ -1247,7 +1249,7 @@ extern "C" void MS_ABI impl__UIActivateControl_COccManager__KAXPEAVCWnd___Z(CWnd
 //   pCtrlCont->OnUIActivate(NULL);                     // container vftable slot 26 (0xd0) = 0x236070
 // m_pCtrlCont is CWnd::GetControlContainer (OpenMFC's stand-in, see the file
 // header); the container's +0xc8 is read through GetOccContainerUIActiveSite
-// (core/ole/COleControlContainer.cpp's ContainerExtra::pSiteUIActive); the
+// (the actual m_pSiteUIActive member); the
 // site's +0xb4 flag is its m_retailTail.m_bIsWindowless, at the retail
 // offset.  OpenMFC's container has no retail-layout vtable, so OnUIActivate is
 // called through its thunk.
@@ -1281,5 +1283,5 @@ extern "C" void MS_ABI impl__UIDeactivateIfNecessary_COccManager__KAXPEAVCWnd__0
         (pWndNewFocus == pWndUIActive || ::IsChild(pWndUIActive->m_hWnd, pWndNewFocus->m_hWnd))) {
         return;
     }
-    impl__OnUIActivate_COleControlContainer__UEAAXPEAVCOleControlSite___Z(pCtrlCont, nullptr);
+    openmfc::ole_dialog_abi::Call<26,void>(pCtrlCont,static_cast<COleControlSite*>(nullptr));
 }

@@ -1078,9 +1078,9 @@ extern "C" long MS_ABI impl__AfxDllGetClassObject__YAJAEBU_GUID__0PEAPEAX_Z(cons
     const CLSID& clsid = *reinterpret_cast<const CLSID*>(p0);
     const IID& riid = *reinterpret_cast<const IID*>(p1);
     // Walk the real registered-factory list: COleObjectFactory instances
-    // add themselves to g_oleObjectFactories on construction (see
+    // link themselves through m_pNextFactory on construction (see
     // detail/OlecoreSupport.{h,cpp} and core/ole/COleObjectFactory.cpp).
-    for (COleObjectFactory* pFactory : openmfc::detail::olecore::g_oleObjectFactories) {
+    for (COleObjectFactory* pFactory = openmfc::detail::olecore::g_firstOleObjectFactory; pFactory; pFactory = pFactory->m_pNextFactory) {
         if (pFactory && IsEqualCLSID(pFactory->GetClassID(), clsid)) {
             return pFactory->m_xClassFactory.QueryInterface(riid, p2);
         }
@@ -3120,19 +3120,9 @@ extern "C" int MS_ABI impl__IsHelpKey__YAHPEAUtagMSG___Z(void* /*struct*/* p0) {
     return TRUE;
 }
 // Symbol: ?TaskDialogCallback@@YAJPEAUHWND__@@I_K_J2@Z
-extern "C" long MS_ABI impl__TaskDialogCallback__YAJPEAUHWND____I_K_J2_Z(void* /*struct*/* p0, unsigned int p1, unsigned __int64 p2, __int64 p3, unsigned __int64 p4) {
-    // STUB: retail (RVA 0x140a60) drives the CTaskDialog at lpCallbackData through
-    // its retail layout (m_hWnd +0x8, options +0x1c, button arrays +0x48/+0x70,
-    // progress fields +0xd0..+0xe8); include/openmfc/afxole.h's CTaskDialog has no
-    // m_hWnd and a different member layout, so the body cannot be transcribed.
-    // PFTASKDIALOGCALLBACK. CTaskDialog.cpp (phase4/src/core/dialog) doesn't
-    // wire a callback into its TASKDIALOGCONFIG at all, so there's no
-    // per-instance state (CTaskDialog* via lpCallbackData) reachable from
-    // here to act on notifications like TDN_BUTTON_CLICKED. S_OK is the
-    // documented honest default for a callback that lets the dialog proceed
-    // without overriding its behavior.
-    (void)p0; (void)p1; (void)p2; (void)p3; (void)p4;
-    return S_OK;
+extern "C" long MS_ABI impl__TaskDialogCallback__YAJPEAUHWND____I_K_J2_Z(HWND p0, unsigned int p1, unsigned __int64 p2, __int64 p3, __int64 p4) {
+    extern long __cdecl OpenMfcTaskDialogCallback(HWND,UINT,WPARAM,LPARAM,LONG_PTR);
+    return OpenMfcTaskDialogCallback(static_cast<HWND>(p0),p1,p2,p3,p4);
 }
 // Symbol: ?_AfxDeleteRegKey@@YAHPEB_W@Z
 extern "C" int MS_ABI impl___AfxDeleteRegKey__YAHPEB_W_Z(const wchar_t* p0) {

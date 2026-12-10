@@ -179,8 +179,7 @@ extern "C" int MS_ABI impl__CreateHatchBrush_CBrush__QEAAHHK_Z(CBrush* pThis, in
 }
 extern "C" CFont* MS_ABI impl___0CFont__QEAA_XZ(CFont* pThis) {
     if (!pThis) return nullptr;
-    pThis->m_hObject = nullptr;
-    return pThis;
+    return new(pThis) CFont();
 }
 extern "C" int MS_ABI impl__CreateFontIndirectW_CFont__QEAAHPEBUtagLOGFONTW___Z(CFont* pThis, const LOGFONTW* lpLogFont) {
     if (!pThis || !lpLogFont) return FALSE;

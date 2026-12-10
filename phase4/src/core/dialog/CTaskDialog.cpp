@@ -5,14 +5,15 @@
 
 #include "detail/CbarcoreSupport.h"
 #include "detail/DlgcommonSupport.h"
+#include "detail/OleDialogAbi.h"
 
 // Symbol: ?ClickCommandControl@CTaskDialog@@IEBAXH@Z
 extern "C" void MS_ABI impl__ClickCommandControl_CTaskDialog__IEBAXH_Z(CTaskDialog* pThis, int id) {
-    if (pThis) pThis->m_nSelectedCommandID = id;
+    if (pThis && pThis->m_hWnd) ::SendMessageW(pThis->m_hWnd,TDM_CLICK_BUTTON,id,0);
 }
 // Symbol: ?ClickRadioButton@CTaskDialog@@IEBAXH@Z
 extern "C" void MS_ABI impl__ClickRadioButton_CTaskDialog__IEBAXH_Z(CTaskDialog* pThis, int id) {
-    if (pThis) pThis->m_nSelectedRadioButtonID = id;
+    if (pThis && pThis->m_hWnd) ::SendMessageW(pThis->m_hWnd,TDM_CLICK_RADIO_BUTTON,id,0);
 }
 // Symbol: ?FillStruct@CTaskDialog@@AEAAXAEAU_TASKDIALOGCONFIG@@@Z
 extern "C" void MS_ABI impl__FillStruct_CTaskDialog__AEAAXAEAU_TASKDIALOGCONFIG___Z(CTaskDialog* pThis, TASKDIALOGCONFIG* config) {
@@ -23,23 +24,19 @@ extern "C" void MS_ABI impl__FreeStruct_CTaskDialog__AEAAXAEAU_TASKDIALOGCONFIG_
     CTaskDialog* pThis, TASKDIALOGCONFIG* config) {
     (void)pThis;
     if (!config) return;
-    std::memset(config, 0, sizeof(*config));
+    delete[] config->pButtons;
+    delete[] config->pRadioButtons;
+    config->pButtons = config->pRadioButtons = nullptr;
 }
 // Symbol: ?GetButtonData@CTaskDialog@@AEBAPEAU_TASKDIALOG_BUTTON@@AEBV?$CArray@U_CTaskDialogButton@CTaskDialog@@AEBU12@@@@Z
 extern "C" TASKDIALOG_BUTTON* MS_ABI impl__GetButtonData_CTaskDialog__AEBAPEAU_TASKDIALOG_BUTTON__AEBV__CArray_U_CTaskDialogButton_CTaskDialog__AEBU12____Z(
-    CTaskDialog* pThis, const void*) {
-    if (!pThis) return nullptr;
-    std::lock_guard<std::mutex> lock(g_taskDialogMutex);
-    return FirstTaskDialogButton(g_taskDialogs[pThis].commandControls);
+    CTaskDialog* pThis, const CTaskDialog::CTaskDialogButtonArray* array) {
+    return FirstTaskDialogButton(*array);
 }
 // Symbol: ?GetButtonIndex@CTaskDialog@@AEBA_JHAEBV?$CArray@U_CTaskDialogButton@CTaskDialog@@AEBU12@@@@Z
 extern "C" intptr_t MS_ABI impl__GetButtonIndex_CTaskDialog__AEBA_JHAEBV__CArray_U_CTaskDialogButton_CTaskDialog__AEBU12____Z(
-    CTaskDialog* pThis, int id, const void*) {
-    if (!pThis) return -1;
-    std::lock_guard<std::mutex> lock(g_taskDialogMutex);
-    ptrdiff_t index = FindTaskDialogButtonIndex(g_taskDialogs[pThis].commandControls, id);
-    if (index >= 0) return index;
-    return FindTaskDialogButtonIndex(g_taskDialogs[pThis].radioButtons, id);
+    CTaskDialog* pThis, int id, const CTaskDialog::CTaskDialogButtonArray* array) {
+    return FindTaskDialogButtonIndex(*array, id);
 }
 // Symbol: ?GetCommonButtonCount@CTaskDialog@@MEBAHXZ
 extern "C" int MS_ABI impl__GetCommonButtonCount_CTaskDialog__MEBAHXZ(const CTaskDialog* pThis) {
@@ -47,17 +44,25 @@ extern "C" int MS_ABI impl__GetCommonButtonCount_CTaskDialog__MEBAHXZ(const CTas
     int count = 0;
     for (int flag : { TDCBF_OK_BUTTON, TDCBF_YES_BUTTON, TDCBF_NO_BUTTON,
                       TDCBF_CANCEL_BUTTON, TDCBF_RETRY_BUTTON, TDCBF_CLOSE_BUTTON }) {
-        if (pThis->m_nCommonButtons & flag) ++count;
+        if (pThis->m_nCommonButton & flag) ++count;
     }
     return count;
 }
 // Symbol: ?GetCommonButtonFlag@CTaskDialog@@MEBAHH@Z
 extern "C" int MS_ABI impl__GetCommonButtonFlag_CTaskDialog__MEBAHH_Z(const CTaskDialog* pThis, int index) {
-    return pThis ? CommonButtonFlagByIndex(pThis->m_nCommonButtons, index) : 0;
+    switch (index) {
+    case IDOK: return TDCBF_OK_BUTTON;
+    case IDCANCEL: return TDCBF_CANCEL_BUTTON;
+    case IDRETRY: return TDCBF_RETRY_BUTTON;
+    case IDYES: return TDCBF_YES_BUTTON;
+    case IDNO: return TDCBF_NO_BUTTON;
+    case IDCLOSE: return TDCBF_CLOSE_BUTTON;
+    default: return 0;
+    }
 }
 // Symbol: ?GetCommonButtonId@CTaskDialog@@MEBAHH@Z
 extern "C" int MS_ABI impl__GetCommonButtonId_CTaskDialog__MEBAHH_Z(const CTaskDialog* pThis, int index) {
-    return CommonButtonId(impl__GetCommonButtonFlag_CTaskDialog__MEBAHH_Z(pThis, index));
+    return CommonButtonId(index);
 }
 // GetRuntimeClass/GetThisClass for CTaskDialog live in core/dialog/RuntimeClasses.cpp
 // (classCTaskDialog: size 240, schema 0xFFFF, base CObject), matching the retail
@@ -67,46 +72,44 @@ extern "C" int MS_ABI impl__GetCommonButtonId_CTaskDialog__MEBAHH_Z(const CTaskD
 // Symbol: ?IsCommandControlEnabled@CTaskDialog@@QEBAHH@Z
 extern "C" int MS_ABI impl__IsCommandControlEnabled_CTaskDialog__QEBAHH_Z(const CTaskDialog* pThis, int id) {
     if (!pThis) return FALSE;
-    std::lock_guard<std::mutex> lock(g_taskDialogMutex);
-    return g_taskDialogs[const_cast<CTaskDialog*>(pThis)].commandControls.disabled.count(id) == 0;
+    return TaskButtonEnabled(pThis->m_aButtons, id);
 }
 // Symbol: ?IsRadioButtonEnabled@CTaskDialog@@QEBAHH@Z
 extern "C" int MS_ABI impl__IsRadioButtonEnabled_CTaskDialog__QEBAHH_Z(const CTaskDialog* pThis, int id) {
     if (!pThis) return FALSE;
-    std::lock_guard<std::mutex> lock(g_taskDialogMutex);
-    return g_taskDialogs[const_cast<CTaskDialog*>(pThis)].radioButtons.disabled.count(id) == 0;
+    return TaskButtonEnabled(pThis->m_aRadioButtons, id);
+}
+// Retail 0x141470 / 0x141560: replace the array with resources in the
+// inclusive range, skipping resource ids with no string.
+static void LoadTaskButtons(CTaskDialog* dialog,CTaskDialog::CTaskDialogButtonArray& buttons,int first,int last) {
+    if(first<0 || last<0 || first>last || dialog->m_hWnd)AfxThrowInvalidArgException();
+    buttons.RemoveAll();
+    for(int id=first;id<=last;++id) {
+        CString text;
+        if(text.LoadString(id)) AddTaskDialogButton(buttons,id,text,TRUE);
+    }
 }
 // Symbol: ?LoadCommandControls@CTaskDialog@@QEAAXHH@Z
-extern "C" void MS_ABI impl__LoadCommandControls_CTaskDialog__QEAAXHH_Z(CTaskDialog* pThis, int firstId, int count) {
-    if (!pThis) return;
-    for (int i = 0; i < count; ++i) {
-        wchar_t label[32] = {};
-        swprintf(label, 32, L"%d", firstId + i);
-        pThis->AddCommandControl(firstId + i, label);
-    }
+extern "C" void MS_ABI impl__LoadCommandControls_CTaskDialog__QEAAXHH_Z(CTaskDialog* pThis,int first,int last) {
+    LoadTaskButtons(pThis,pThis->m_aButtons,first,last);
 }
 // Symbol: ?LoadRadioButtons@CTaskDialog@@QEAAXHH@Z
-extern "C" void MS_ABI impl__LoadRadioButtons_CTaskDialog__QEAAXHH_Z(CTaskDialog* pThis, int firstId, int count) {
-    if (!pThis) return;
-    for (int i = 0; i < count; ++i) {
-        wchar_t label[32] = {};
-        swprintf(label, 32, L"%d", firstId + i);
-        pThis->AddRadioButton(firstId + i, label);
-    }
+extern "C" void MS_ABI impl__LoadRadioButtons_CTaskDialog__QEAAXHH_Z(CTaskDialog* pThis,int first,int last) {
+    LoadTaskButtons(pThis,pThis->m_aRadioButtons,first,last);
 }
 // Symbol: ?NavigateTo@CTaskDialog@@IEBAXAEAV1@@Z
 extern "C" void MS_ABI impl__NavigateTo_CTaskDialog__IEBAXAEAV1__Z(CTaskDialog* pThis, CTaskDialog* other) {
     if (!pThis || !other) return;
     pThis->m_strContent = other->m_strContent;
     pThis->m_strMainInstruction = other->m_strMainInstruction;
-    pThis->m_strWindowTitle = other->m_strWindowTitle;
-    pThis->m_strFooterText = other->m_strFooterText;
-    pThis->m_strVerificationText = other->m_strVerificationText;
-    pThis->m_strExpandedInfo = other->m_strExpandedInfo;
-    pThis->m_strExpandedControlText = other->m_strExpandedControlText;
-    pThis->m_strCollapsedControlText = other->m_strCollapsedControlText;
-    pThis->m_nCommonButtons = other->m_nCommonButtons;
-    pThis->m_nTaskDialogOptions = other->m_nTaskDialogOptions;
+    pThis->m_strTitle = other->m_strTitle;
+    pThis->m_strFooter = other->m_strFooter;
+    pThis->m_strVerification = other->m_strVerification;
+    pThis->m_strInformation = other->m_strInformation;
+    pThis->m_strExpand = other->m_strExpand;
+    pThis->m_strCollapse = other->m_strCollapse;
+    pThis->m_nCommonButton = other->m_nCommonButton;
+    pThis->m_nFlags = other->m_nFlags;
 }
 // Retail CTaskDialog vftable: 0x180313108 in mfc140u.dll (RVA 0x313108 (mfc140u); slot 0 is
 // CTaskDialog::GetRuntimeClass, slots 16-18 are GetCommonButtonId/Flag/Count). Slots 0-4 are the
@@ -118,42 +121,30 @@ extern "C" void MS_ABI impl__NavigateTo_CTaskDialog__IEBAXAEAV1__Z(CTaskDialog* 
 // to the same RVA its vftable slot holds; mfc140u_rva_symbols.json (one name per RVA) just lists
 // the folded ones under another symbol, and omits the unfolded OnHyperlinkClick entirely.
 //
-// Retail layout note: the real class keeps `HWND m_hWnd` at +0x8 (right after the vptr).
-// TaskDialogCallback (RVA 0x140a60 (mfc140u)) stores the dialog HWND there (the store at
-// 0x140bbc) and zeroes it on TDN_DESTROYED (the store at 0x140b5e). The repo CTaskDialog (include/openmfc/
-// afxole.h) has no m_hWnd at all -- +0x8 is m_strContent there -- and DoModal passes no callback,
-// so this implementation never learns the dialog's HWND.
-//
+// Notify uses the HWND learned by TaskDialogCallback (retail 0x1427e0).
 // Symbol: ?Notify@CTaskDialog@@AEBAXI_K_J@Z
 // Retail, RVA 0x1427e0 (mfc140u): `if (m_hWnd /* +0x8 */) ::SendMessageW(m_hWnd, uMsg, wParam,
-// lParam);` (IAT slot 0x1802c7120 in mfc140u resolves to USER32!SendMessageW). STUB: the repo
-// CTaskDialog has no m_hWnd member (see above), so there is no window to send to; retail with
-// a NULL m_hWnd also does nothing, which is the only state this implementation can be in.
-extern "C" void MS_ABI impl__Notify_CTaskDialog__AEBAXI_K_J_Z(const CTaskDialog*, UINT, uintptr_t, intptr_t) {
+// lParam);` (USER32!SendMessageW).
+extern "C" void MS_ABI impl__Notify_CTaskDialog__AEBAXI_K_J_Z(const CTaskDialog* p, UINT msg, uintptr_t w, intptr_t l) {
+    if (p->m_hWnd) ::SendMessageW(p->m_hWnd, msg, w, l);
 }
 // Symbol: ?OnCommandControlClick@CTaskDialog@@MEAAJH@Z
 extern "C" intptr_t MS_ABI impl__OnCommandControlClick_CTaskDialog__MEAAJH_Z(CTaskDialog* pThis, int id) {
-    impl__ClickCommandControl_CTaskDialog__IEBAXH_Z(pThis, id);
+    (void)pThis; (void)id;
     return S_OK;
 }
 // Symbol: ?OnCreate@CTaskDialog@@MEAAJXZ
 extern "C" intptr_t MS_ABI impl__OnCreate_CTaskDialog__MEAAJXZ(CTaskDialog* pThis) {
     if (!pThis) return E_POINTER;
-    std::lock_guard<std::mutex> lock(g_taskDialogMutex);
-    g_taskDialogs[pThis];
     return S_OK;
 }
 // Symbol: ?OnDestroy@CTaskDialog@@MEAAJXZ
 extern "C" intptr_t MS_ABI impl__OnDestroy_CTaskDialog__MEAAJXZ(CTaskDialog* pThis) {
-    if (pThis) {
-        std::lock_guard<std::mutex> lock(g_taskDialogMutex);
-        g_taskDialogs.erase(pThis);
-    }
     return S_OK;
 }
 // Symbol: ?OnExpandButtonClick@CTaskDialog@@MEAAJH@Z
 extern "C" intptr_t MS_ABI impl__OnExpandButtonClick_CTaskDialog__MEAAJH_Z(CTaskDialog* pThis, int expanded) {
-    if (pThis) pThis->m_bExpanded = expanded;
+    (void)pThis; (void)expanded;
     return S_OK;
 }
 // Symbol: ?OnHelp@CTaskDialog@@MEAAJXZ
@@ -168,14 +159,11 @@ extern "C" intptr_t MS_ABI impl__OnHelp_CTaskDialog__MEAAJXZ(CTaskDialog*) {
 //     return S_OK;
 // (the call goes through delay-load slot 0x1803e91b8 in mfc140u = SHELL32!ShellExecuteW; the
 // ShellExecuteW result is discarded and S_OK returned unconditionally.)
-// DEVIATION: the owner window is NULL instead of m_hWnd, because the repo CTaskDialog has no
-// m_hWnd member (see the layout note above Notify). Per the ShellExecuteW documentation that
-// HWND is only the parent for any UI or error message the call displays, and NULL is allowed.
 extern "C" intptr_t MS_ABI impl__OnHyperlinkClick_CTaskDialog__MEAAJAEBV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL___Z(
     CTaskDialog* pThis, const CString* strHref) {
     (void)pThis;
     // Retail dereferences strHref unconditionally (`mov (%rdx),%r8`); a const CString& is never NULL.
-    ::ShellExecuteW(nullptr, nullptr, (LPCWSTR)*strHref, nullptr, nullptr, SW_SHOW);
+    ::ShellExecuteW(pThis->m_hWnd, nullptr, (LPCWSTR)*strHref, nullptr, nullptr, SW_SHOW);
     return S_OK;
 }
 // Symbol: ?OnInit@CTaskDialog@@MEAAJXZ
@@ -191,7 +179,7 @@ extern "C" intptr_t MS_ABI impl__OnNavigatePage_CTaskDialog__MEAAJXZ(CTaskDialog
 }
 // Symbol: ?OnRadioButtonClick@CTaskDialog@@MEAAJH@Z
 extern "C" intptr_t MS_ABI impl__OnRadioButtonClick_CTaskDialog__MEAAJH_Z(CTaskDialog* pThis, int id) {
-    impl__ClickRadioButton_CTaskDialog__IEBAXH_Z(pThis, id);
+    (void)pThis; (void)id;
     return S_OK;
 }
 // Symbol: ?OnTimer@CTaskDialog@@MEAAJJ@Z
@@ -202,149 +190,151 @@ extern "C" intptr_t MS_ABI impl__OnTimer_CTaskDialog__MEAAJJ_Z(CTaskDialog*, lon
 }
 // Symbol: ?OnVerificationCheckboxClick@CTaskDialog@@MEAAJH@Z
 extern "C" intptr_t MS_ABI impl__OnVerificationCheckboxClick_CTaskDialog__MEAAJH_Z(CTaskDialog* pThis, int checked) {
-    if (pThis) pThis->m_bVerificationChecked = checked;
+    (void)pThis; (void)checked;
     return S_OK;
 }
 // Symbol: ?RemoveAllCommandControls@CTaskDialog@@QEAAXXZ
 extern "C" void MS_ABI impl__RemoveAllCommandControls_CTaskDialog__QEAAXXZ(CTaskDialog* pThis) {
     if (!pThis) return;
-    std::lock_guard<std::mutex> lock(g_taskDialogMutex);
-    g_taskDialogs[pThis].commandControls = {};
+    pThis->m_aButtons.RemoveAll();
 }
 // Symbol: ?RemoveAllRadioButtons@CTaskDialog@@QEAAXXZ
 extern "C" void MS_ABI impl__RemoveAllRadioButtons_CTaskDialog__QEAAXXZ(CTaskDialog* pThis) {
     if (!pThis) return;
-    std::lock_guard<std::mutex> lock(g_taskDialogMutex);
-    g_taskDialogs[pThis].radioButtons = {};
+    pThis->m_aRadioButtons.RemoveAll();
 }
 // Symbol: ?SetCommandControlOptions@CTaskDialog@@QEAAXHHH@Z
-extern "C" void MS_ABI impl__SetCommandControlOptions_CTaskDialog__QEAAXHHH_Z(CTaskDialog* pThis, int id, int enabled, int) {
+extern "C" void MS_ABI impl__SetCommandControlOptions_CTaskDialog__QEAAXHHH_Z(CTaskDialog* pThis, int id, int enabled, int elevation) {
     if (!pThis) return;
-    std::lock_guard<std::mutex> lock(g_taskDialogMutex);
-    auto& disabled = g_taskDialogs[pThis].commandControls.disabled;
-    if (enabled) disabled.erase(id); else disabled.insert(id);
+    SetTaskButtonState(pThis->m_aButtons, id, enabled, elevation);
 }
 // Symbol: ?SetCommonButtonOptions@CTaskDialog@@QEAAXHH@Z
 extern "C" void MS_ABI impl__SetCommonButtonOptions_CTaskDialog__QEAAXHH_Z(
     CTaskDialog* pThis, int commonButton, int bEnable) {
     if (!pThis) return;
-    if (bEnable) {
-        pThis->m_nCommonButtons |= commonButton;
-    } else {
-        pThis->m_nCommonButtons &= ~commonButton;
-    }
+    pThis->m_nButtonDisabled = commonButton;
+    pThis->m_nButtonElevation = bEnable;
 }
 // Symbol: ?SetCommonButtons@CTaskDialog@@QEAAXHHH@Z
-extern "C" void MS_ABI impl__SetCommonButtons_CTaskDialog__QEAAXHHH_Z(CTaskDialog* pThis, int buttons, int, int) {
-    if (pThis) pThis->m_nCommonButtons = buttons;
+extern "C" void MS_ABI impl__SetCommonButtons_CTaskDialog__QEAAXHHH_Z(CTaskDialog* pThis, int buttons, int disabled, int elevation) {
+    if (pThis) { pThis->m_nCommonButton = buttons; pThis->m_nButtonDisabled = disabled; pThis->m_nButtonElevation = elevation; }
 }
 // Symbol: ?SetDefaultCommandControl@CTaskDialog@@QEAAXH@Z
 extern "C" void MS_ABI impl__SetDefaultCommandControl_CTaskDialog__QEAAXH_Z(CTaskDialog* pThis, int id) {
     if (!pThis) return;
-    std::lock_guard<std::mutex> lock(g_taskDialogMutex);
-    g_taskDialogs[pThis].commandControls.defaultButton = id;
+    pThis->m_nDefaultCommandControl = id;
 }
 // Symbol: ?SetDefaultRadioButton@CTaskDialog@@QEAAXH@Z
 extern "C" void MS_ABI impl__SetDefaultRadioButton_CTaskDialog__QEAAXH_Z(CTaskDialog* pThis, int id) {
     if (!pThis) return;
-    std::lock_guard<std::mutex> lock(g_taskDialogMutex);
-    g_taskDialogs[pThis].radioButtons.defaultButton = id;
+    pThis->m_nDefaultRadioButton = id;
 }
 // Symbol: ?SetExpansionArea@CTaskDialog@@QEAAXAEBV?$CStringT@_WV?$StrTraitMFC_DLL@_WV?$ChTraitsCRT@_W@ATL@@@@@ATL@@00@Z
 extern "C" void MS_ABI impl__SetExpansionArea_CTaskDialog__QEAAXAEBV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL__00_Z(
     CTaskDialog* pThis, const CString* expanded, const CString* expandedControl, const CString* collapsedControl) {
     if (!pThis) return;
-    if (expanded) pThis->m_strExpandedInfo = *expanded;
-    if (expandedControl) pThis->m_strExpandedControlText = *expandedControl;
-    if (collapsedControl) pThis->m_strCollapsedControlText = *collapsedControl;
+    if (expanded) pThis->m_strInformation = *expanded;
+    if (expandedControl) pThis->m_strExpand = *expandedControl;
+    if (collapsedControl) pThis->m_strCollapse = *collapsedControl;
 }
 // Symbol: ?SetProgressBarState@CTaskDialog@@QEAAXH@Z
 extern "C" void MS_ABI impl__SetProgressBarState_CTaskDialog__QEAAXH_Z(CTaskDialog* pThis, int state) {
     if (!pThis) return;
-    std::lock_guard<std::mutex> lock(g_taskDialogMutex);
-    g_taskDialogs[pThis].progressState = state;
+    // Retail 0x141e00.
+    if(pThis->m_hWnd && (pThis->m_nFlags&0x600)!=0x200)AfxThrowInvalidArgException();
+    pThis->m_nFlags=(pThis->m_nFlags&~0x400)|0x200;
+    pThis->m_nProgressState = state;
+    if(pThis->m_hWnd)::SendMessageW(pThis->m_hWnd,TDM_SET_PROGRESS_BAR_STATE,state,0);
 }
 // Symbol: ?SetRadioButtonOptions@CTaskDialog@@QEAAXHH@Z
 extern "C" void MS_ABI impl__SetRadioButtonOptions_CTaskDialog__QEAAXHH_Z(CTaskDialog* pThis, int id, int enabled) {
     if (!pThis) return;
-    std::lock_guard<std::mutex> lock(g_taskDialogMutex);
-    auto& disabled = g_taskDialogs[pThis].radioButtons.disabled;
-    if (enabled) disabled.erase(id); else disabled.insert(id);
+    SetTaskButtonState(pThis->m_aRadioButtons, id, enabled, 0);
 }
 // Symbol: ?SetVerificationCheckbox@CTaskDialog@@QEAAXH@Z
 extern "C" void MS_ABI impl__SetVerificationCheckbox_CTaskDialog__QEAAXH_Z(CTaskDialog* pThis, int checked) {
-    if (pThis) pThis->m_bVerificationChecked = checked;
+    if (pThis) pThis->m_bVerified = checked;
 }
 CTaskDialog::CTaskDialog(const wchar_t* pszContent, const wchar_t* pszMainInstruction,
                           const wchar_t* pszWindowTitle, int nCommonButtons, int nTaskDialogOptions)
-    : m_nCommonButtons(nCommonButtons), m_nTaskDialogOptions(nTaskDialogOptions),
-      m_nDialogWidth(0), m_hMainIcon(nullptr), m_hFooterIcon(nullptr),
-      m_nProgressMin(0), m_nProgressMax(100), m_nProgressPos(0),
-      m_bProgressMarquee(FALSE), m_bVerificationChecked(FALSE),
-      m_nSelectedCommandID(0), m_nSelectedRadioButtonID(0), m_bExpanded(FALSE) {
+    : m_hWnd(nullptr), m_nCommonButton(nCommonButtons), m_nButtonDisabled(0), m_nButtonElevation(0),
+      m_nFlags(nTaskDialogOptions), m_nWidth(0), m_nDefaultCommandControl(0), m_nDefaultRadioButton(0),
+      m_mainIcon{}, m_footerIcon{}, m_nProgressRangeMin(0), m_nProgressRangeMax(100),
+      m_nProgressState(PBST_NORMAL), m_nProgressPos(0), m_bVerified((nTaskDialogOptions & TDF_VERIFICATION_FLAG_CHECKED)!=0),
+      m_nRadioId(0), m_nButtonId(0) {
+    // Retail constructor 0x140e20.
     if (pszContent) m_strContent = pszContent;
     if (pszMainInstruction) m_strMainInstruction = pszMainInstruction;
-    if (pszWindowTitle) m_strWindowTitle = pszWindowTitle;
-    memset(_taskdialog_padding, 0, sizeof(_taskdialog_padding));
+    if (pszWindowTitle) m_strTitle = pszWindowTitle;
+    openmfc::ole_dialog_abi::Install(this, g_retailVft_CTaskDialog);
 }
 CTaskDialog::~CTaskDialog() {
-    std::lock_guard<std::mutex> lock(g_taskDialogMutex);
-    g_taskDialogs.erase(this);
+    openmfc::ole_dialog_abi::Install(this, g_retailVft_CTaskDialog);
 }
 void CTaskDialog::SetDialogWidth(int nWidth) {
-    m_nDialogWidth = nWidth;
+    m_nWidth = nWidth;
 }
 void CTaskDialog::SetMainIcon(HICON hMainIcon) {
-    m_hMainIcon = hMainIcon;
+    m_mainIcon.hIcon = hMainIcon;
+    m_nFlags |= TDF_USE_HICON_MAIN;
 }
 void CTaskDialog::SetMainIcon(UINT nMainIconID) {
-    m_hMainIcon = ::LoadIconW(nullptr, MAKEINTRESOURCEW(nMainIconID));
+    SetMainIcon(MAKEINTRESOURCEW(nMainIconID));
 }
 void CTaskDialog::SetFooterIcon(HICON hFooterIcon) {
-    m_hFooterIcon = hFooterIcon;
+    m_footerIcon.hIcon = hFooterIcon;
+    m_nFlags |= TDF_USE_HICON_FOOTER;
 }
 void CTaskDialog::SetFooterText(const wchar_t* pszFooterText) {
-    if (pszFooterText) m_strFooterText = pszFooterText;
+    if (pszFooterText) m_strFooter = pszFooterText;
 }
 void CTaskDialog::SetVerificationCheckboxText(const wchar_t* pszText) {
-    if (pszText) m_strVerificationText = pszText;
+    if (pszText) m_strVerification = pszText;
 }
 void CTaskDialog::SetExpandedInformation(const wchar_t* pszText) {
-    if (pszText) m_strExpandedInfo = pszText;
+    if (pszText) m_strInformation = pszText;
 }
 void CTaskDialog::SetExpandedControlText(const wchar_t* pszText) {
-    if (pszText) m_strExpandedControlText = pszText;
+    if (pszText) m_strExpand = pszText;
 }
 void CTaskDialog::SetCollapsedControlText(const wchar_t* pszText) {
-    if (pszText) m_strCollapsedControlText = pszText;
+    if (pszText) m_strCollapse = pszText;
 }
 void CTaskDialog::SetProgressBarRange(int nMin, int nMax) {
-    m_nProgressMin = nMin;
-    m_nProgressMax = nMax;
+    // Retail 0x141d20.
+    if(nMin>=nMax || (m_hWnd && (m_nFlags&0x600)!=0x200))AfxThrowInvalidArgException();
+    m_nFlags=(m_nFlags&~0x400)|0x200;
+    m_nProgressRangeMin = nMin;
+    m_nProgressRangeMax = nMax;
+    if(m_hWnd)::SendMessageW(m_hWnd,TDM_SET_PROGRESS_BAR_RANGE,0,MAKELPARAM(nMin,nMax));
 }
 void CTaskDialog::SetProgressBarPosition(int nPos) {
+    // Retail 0x141d90.
+    if(nPos<m_nProgressRangeMin || nPos>m_nProgressRangeMax || (m_hWnd && (m_nFlags&0x600)!=0x200))AfxThrowInvalidArgException();
+    m_nFlags=(m_nFlags&~0x400)|0x200;
     m_nProgressPos = nPos;
+    if(m_hWnd)::SendMessageW(m_hWnd,TDM_SET_PROGRESS_BAR_POS,nPos,0);
 }
 void CTaskDialog::SetProgressBarMarquee(BOOL bMarquee, int nSpeed) {
-    m_bProgressMarquee = bMarquee;
-    (void)nSpeed;
+    if (nSpeed < 0) AfxThrowInvalidArgException();
+    m_nFlags |= TDF_SHOW_PROGRESS_BAR | TDF_SHOW_MARQUEE_PROGRESS_BAR;
+    m_nProgressState = bMarquee;
+    m_nProgressPos = nSpeed;
+    if (m_hWnd) ::SendMessageW(m_hWnd, TDM_SET_PROGRESS_BAR_MARQUEE, bMarquee, nSpeed);
 }
 HRESULT CTaskDialog::AddCommandControl(int nCommandID, const wchar_t* pszLabel) {
     if (nCommandID <= 0 || !pszLabel) return E_INVALIDARG;
-    std::lock_guard<std::mutex> lock(g_taskDialogMutex);
-    AddTaskDialogButton(g_taskDialogs[this].commandControls, nCommandID, pszLabel, TRUE);
+    AddTaskDialogButton(m_aButtons, nCommandID, pszLabel, TRUE);
     return S_OK;
 }
 HRESULT CTaskDialog::AddRadioButton(int nRadioButtonID, const wchar_t* pszLabel) {
     if (nRadioButtonID <= 0 || !pszLabel) return E_INVALIDARG;
-    std::lock_guard<std::mutex> lock(g_taskDialogMutex);
-    AddTaskDialogButton(g_taskDialogs[this].radioButtons, nRadioButtonID, pszLabel, TRUE);
+    AddTaskDialogButton(m_aRadioButtons, nRadioButtonID, pszLabel, TRUE);
     return S_OK;
 }
 HRESULT CTaskDialog::AddPushButton(int nButtonID, const wchar_t* pszLabel) {
     if (nButtonID <= 0 || !pszLabel) return E_INVALIDARG;
-    std::lock_guard<std::mutex> lock(g_taskDialogMutex);
-    AddTaskDialogButton(g_taskDialogs[this].commandControls, nButtonID, pszLabel, TRUE);
+    AddTaskDialogButton(m_aButtons, nButtonID, pszLabel, TRUE);
     return S_OK;
 }
 int CTaskDialog::DoModal(HWND hWndParent) {
@@ -356,31 +346,12 @@ int CTaskDialog::DoModal(HWND hWndParent) {
     int nButton = 0;
     int nRadio = 0;
     BOOL bVerification = FALSE;
-    TaskDialogState state;
-    {
-        std::lock_guard<std::mutex> lock(g_taskDialogMutex);
-        auto it = g_taskDialogs.find(this);
-        if (it != g_taskDialogs.end()) state = it->second;
-    }
-
-    std::vector<TASKDIALOG_BUTTON> taskDialogButtons = state.commandControls.buttons;
-    std::vector<TASKDIALOG_BUTTON> radioButtons = state.radioButtons.buttons;
-
-    if (!taskDialogButtons.empty()) {
-        tc.cButtons = static_cast<UINT>(taskDialogButtons.size());
-        tc.pButtons = taskDialogButtons.data();
-        tc.nDefaultButton = taskDialogButtons.front().nButtonID;
-    }
-    if (!radioButtons.empty()) {
-        tc.cRadioButtons = static_cast<UINT>(radioButtons.size());
-        tc.pRadioButtons = radioButtons.data();
-        tc.nDefaultRadioButton = radioButtons.front().nButtonID;
-        tc.dwFlags |= TDF_ALLOW_DIALOG_CANCELLATION;
-    }
-    if (!state.commandControls.buttons.empty()) {
-        tc.dwFlags |= TDF_USE_COMMAND_LINKS;
-    }
-
+    std::vector<TASKDIALOG_BUTTON> taskDialogButtons(tc.pButtons, tc.pButtons+tc.cButtons);
+    std::vector<TASKDIALOG_BUTTON> radioButtons(tc.pRadioButtons, tc.pRadioButtons+tc.cRadioButtons);
+    delete[] tc.pButtons;
+    delete[] tc.pRadioButtons;
+    tc.pButtons = taskDialogButtons.data();
+    tc.pRadioButtons = radioButtons.data();
     using TaskDialogIndirectFn = HRESULT (WINAPI *)(const TASKDIALOGCONFIG*, int*, int*, BOOL*);
     HMODULE hComctl = ::GetModuleHandleW(L"comctl32.dll");
     if (!hComctl) {
@@ -393,27 +364,27 @@ int CTaskDialog::DoModal(HWND hWndParent) {
     if (pTaskDialogIndirect) {
         HRESULT hr = pTaskDialogIndirect(&tc, &nButton, &nRadio, &bVerification);
         if (SUCCEEDED(hr)) {
-            m_bVerificationChecked = bVerification;
-            m_nSelectedRadioButtonID = nRadio;
-            m_nSelectedCommandID = nButton;
+            m_bVerified = bVerification;
+            m_nRadioId = nRadio;
+            m_nButtonId = nButton;
             return nButton;
         }
     }
 
     // Fallback to simple MessageBox
     UINT uType = MB_OK;
-    if ((m_nCommonButtons & CTaskDialog::TDCBF_YES_BUTTON) && (m_nCommonButtons & CTaskDialog::TDCBF_NO_BUTTON) &&
-        (m_nCommonButtons & CTaskDialog::TDCBF_CANCEL_BUTTON)) {
+    if ((m_nCommonButton & CTaskDialog::TDCBF_YES_BUTTON) && (m_nCommonButton & CTaskDialog::TDCBF_NO_BUTTON) &&
+        (m_nCommonButton & CTaskDialog::TDCBF_CANCEL_BUTTON)) {
         uType = MB_YESNOCANCEL;
-    } else if ((m_nCommonButtons & CTaskDialog::TDCBF_YES_BUTTON) && (m_nCommonButtons & CTaskDialog::TDCBF_NO_BUTTON)) {
+    } else if ((m_nCommonButton & CTaskDialog::TDCBF_YES_BUTTON) && (m_nCommonButton & CTaskDialog::TDCBF_NO_BUTTON)) {
         uType = MB_YESNO;
-    } else if ((m_nCommonButtons & CTaskDialog::TDCBF_OK_BUTTON) && (m_nCommonButtons & CTaskDialog::TDCBF_CANCEL_BUTTON)) {
+    } else if ((m_nCommonButton & CTaskDialog::TDCBF_OK_BUTTON) && (m_nCommonButton & CTaskDialog::TDCBF_CANCEL_BUTTON)) {
         uType = MB_OKCANCEL;
-    } else if (m_nCommonButtons & CTaskDialog::TDCBF_RETRY_BUTTON) {
+    } else if (m_nCommonButton & CTaskDialog::TDCBF_RETRY_BUTTON) {
         uType = MB_RETRYCANCEL;
-    } else if (m_nCommonButtons & CTaskDialog::TDCBF_YES_BUTTON) {
+    } else if (m_nCommonButton & CTaskDialog::TDCBF_YES_BUTTON) {
         uType = MB_YESNO;
-    } else if (m_nCommonButtons & CTaskDialog::TDCBF_CANCEL_BUTTON) {
+    } else if (m_nCommonButton & CTaskDialog::TDCBF_CANCEL_BUTTON) {
         uType = MB_OKCANCEL;
     } else {
         uType = MB_OK;
@@ -423,12 +394,12 @@ int CTaskDialog::DoModal(HWND hWndParent) {
         uType = MB_OK;
     }
 
-    int result = ::MessageBoxW(hWndParent, m_strContent, m_strWindowTitle, uType);
+    int result = ::MessageBoxW(hWndParent, m_strContent, m_strTitle, uType);
     switch (result) {
         case IDOK:
             if (!taskDialogButtons.empty()) {
-                m_nSelectedCommandID = taskDialogButtons.front().nButtonID;
-                return m_nSelectedCommandID;
+                m_nButtonId = taskDialogButtons.front().nButtonID;
+                return m_nButtonId;
             }
             return IDOK;
         case IDYES: return IDYES;
@@ -437,12 +408,12 @@ int CTaskDialog::DoModal(HWND hWndParent) {
         case IDRETRY: return IDRETRY;
         default:
             if (!taskDialogButtons.empty()) {
-                m_nSelectedCommandID = taskDialogButtons.front().nButtonID;
-                return m_nSelectedCommandID;
+                m_nButtonId = taskDialogButtons.front().nButtonID;
+                return m_nButtonId;
             }
-            if (!state.radioButtons.buttons.empty()) {
-                m_nSelectedRadioButtonID = state.radioButtons.buttons.front().nButtonID;
-                return m_nSelectedRadioButtonID;
+            if (!radioButtons.empty()) {
+                m_nRadioId = radioButtons.front().nButtonID;
+                return m_nRadioId;
             }
             return IDOK;
     }
@@ -471,7 +442,7 @@ extern "C" void MS_ABI impl__SetMainInstruction_CTaskDialog__QEAAXAEBV__CStringT
 // Symbol: ?SetWindowTitle@CTaskDialog@@QEAAXAEBV?$CStringT@_WV?$StrTraitMFC_DLL@_WV?$ChTraitsCRT@_W@ATL@@@@@ATL@@@Z
 extern "C" void MS_ABI impl__SetWindowTitle_CTaskDialog__QEAAXAEBV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL___Z(
     CTaskDialog* pThis, const CString* p0) {
-    if (pThis && p0) pThis->m_strWindowTitle = *p0;
+    if (pThis && p0) pThis->m_strTitle = *p0;
 }
 // Symbol: ?SetOptions@CTaskDialog@@QEAAXH@Z
 extern "C" void MS_ABI impl__SetOptions_CTaskDialog__QEAAXH_Z(CTaskDialog* pThis, int p0) {
@@ -537,36 +508,42 @@ CTaskDialog::CTaskDialog(const CString& strContent, const CString& strMainInstru
     : CTaskDialog((const wchar_t*)strContent, (const wchar_t*)strMainInstruction,
                   (const wchar_t*)strWindowTitle, nCommonButtons, nTaskDialogOptions) {
     if (!strFooter.IsEmpty()) {
-        m_strFooterText = strFooter;
+        m_strFooter = strFooter;
     }
 }
 CTaskDialog::CTaskDialog(const CString& strContent, const CString& strMainInstruction,
                          const CString& strWindowTitle, int nCommonButtons,
-                         int nTaskDialogOptions, int, int, const CString& strFooter)
-    : CTaskDialog(strContent, strMainInstruction, strWindowTitle, nCommonButtons, nTaskDialogOptions, strFooter) {}
+                         int last, int common, int options, const CString& strFooter)
+    : CTaskDialog(strContent, strMainInstruction, strWindowTitle, common, options, strFooter) {
+    impl__LoadCommandControls_CTaskDialog__QEAAXHH_Z(this, nCommonButtons, last);
+}
 void CTaskDialog::SetMainIcon(const wchar_t* pszMainIcon) {
-    m_hMainIcon = pszMainIcon ? ::LoadIconW(nullptr, pszMainIcon) : nullptr;
+    m_mainIcon.pszIcon = pszMainIcon;
+    m_nFlags &= ~TDF_USE_HICON_MAIN;
 }
 void CTaskDialog::SetFooterIcon(const wchar_t* pszFooterIcon) {
-    m_hFooterIcon = pszFooterIcon ? ::LoadIconW(nullptr, pszFooterIcon) : nullptr;
+    m_footerIcon.pszIcon = pszFooterIcon;
+    m_nFlags &= ~TDF_USE_HICON_FOOTER;
 }
 void CTaskDialog::SetFooterText(const CString& strFooterText) {
-    m_strFooterText = strFooterText;
+    m_strFooter = strFooterText;
 }
 void CTaskDialog::SetVerificationCheckboxText(const CString& strText) {
-    m_strVerificationText = strText;
+    m_strVerification = strText;
 }
-void CTaskDialog::AddCommandControl(int nCommandID, const CString& strLabel, int, int) {
-    (void)AddCommandControl(nCommandID, (const wchar_t*)strLabel);
+void CTaskDialog::AddCommandControl(int nCommandID, const CString& strLabel, int enabled, int elevation) {
+    AddTaskDialogButton(m_aButtons, nCommandID, strLabel, enabled, elevation);
 }
-void CTaskDialog::AddRadioButton(int nRadioButtonID, const CString& strLabel, int) {
-    (void)AddRadioButton(nRadioButtonID, (const wchar_t*)strLabel);
+void CTaskDialog::AddRadioButton(int nRadioButtonID, const CString& strLabel, int enabled) {
+    AddTaskDialogButton(m_aRadioButtons, nRadioButtonID, strLabel, enabled);
 }
 void CTaskDialog::SetOptions(int nTaskDialogOptions) {
-    m_nTaskDialogOptions = nTaskDialogOptions;
+    if (m_hWnd) AfxThrowInvalidArgException();
+    m_nFlags = nTaskDialogOptions;
+    if (m_nFlags & TDF_VERIFICATION_FLAG_CHECKED) m_bVerified=TRUE;
 }
 int CTaskDialog::GetOptions() const {
-    return m_nTaskDialogOptions;
+    return m_nFlags;
 }
 BOOL CTaskDialog::IsSupported() {
     HMODULE hComctl = ::GetModuleHandleW(L"comctl32.dll");
@@ -574,4 +551,61 @@ BOOL CTaskDialog::IsSupported() {
         hComctl = ::LoadLibraryW(L"comctl32.dll");
     }
     return hComctl && (::GetProcAddress(hComctl, "TaskDialogIndirect") != nullptr);
+}
+
+IMPLEMENT_DYNAMIC(CTaskDialog, CObject)
+
+// Retail callback 0x140a60: update the retail members before invoking each
+// override, and apply options when Windows supplies the dialog's HWND.
+extern "C" long __cdecl OpenMfcTaskDialogCallback(HWND hwnd,UINT message,WPARAM w,LPARAM l,LONG_PTR data) {
+    auto* p = reinterpret_cast<CTaskDialog*>(data);
+    if (!p) AfxThrowInvalidArgException();
+    using namespace openmfc::ole_dialog_abi;
+    switch (message) {
+    case TDN_CREATED: return Call<5,HRESULT>(p);
+    case TDN_NAVIGATED: return Call<15,HRESULT>(p);
+    case TDN_BUTTON_CLICKED: p->m_nButtonId=int(w); return Call<8,HRESULT>(p,int(w));
+    case TDN_HYPERLINK_CLICKED: { CString href(reinterpret_cast<LPCWSTR>(l)); return Call<12,HRESULT>(p,&href); }
+    case TDN_TIMER: return Call<14,HRESULT>(p,LONG(w));
+    case TDN_DESTROYED: { HRESULT hr=Call<7,HRESULT>(p);p->m_hWnd=nullptr;return hr; }
+    case TDN_RADIO_BUTTON_CLICKED: p->m_nRadioId=int(w);return Call<9,HRESULT>(p,int(w));
+    case TDN_VERIFICATION_CLICKED: p->m_bVerified=int(w);return Call<10,HRESULT>(p,int(w));
+    case TDN_HELP: return Call<13,HRESULT>(p);
+    case TDN_EXPANDO_BUTTON_CLICKED: return Call<11,HRESULT>(p,BOOL(w!=0));
+    case TDN_DIALOG_CONSTRUCTED:
+        p->m_hWnd=hwnd;
+        if (p->m_nFlags&TDF_SHOW_PROGRESS_BAR) {
+            if (p->m_nFlags&TDF_SHOW_MARQUEE_PROGRESS_BAR)
+                ::SendMessageW(hwnd,TDM_SET_PROGRESS_BAR_MARQUEE,p->m_nProgressState,p->m_nProgressPos);
+            else {
+                ::SendMessageW(hwnd,TDM_SET_PROGRESS_BAR_RANGE,0,MAKELPARAM(p->m_nProgressRangeMin,p->m_nProgressRangeMax));
+                ::SendMessageW(hwnd,TDM_SET_PROGRESS_BAR_POS,p->m_nProgressPos,0);
+                ::SendMessageW(hwnd,TDM_SET_PROGRESS_BAR_STATE,p->m_nProgressState,0);
+            }
+        }
+        for (INT_PTR i=0;i<p->m_aRadioButtons.GetSize();++i) {
+            const auto& b=p->m_aRadioButtons[i];
+            if (!(b.cState&1)) ::SendMessageW(hwnd,TDM_ENABLE_RADIO_BUTTON,b.nId,FALSE);
+        }
+        for (INT_PTR i=0;i<p->m_aButtons.GetSize();++i) {
+            const auto& b=p->m_aButtons[i];
+            if (!(b.cState&1)) ::SendMessageW(hwnd,TDM_ENABLE_BUTTON,b.nId,FALSE);
+            if (b.cState&2) ::SendMessageW(hwnd,TDM_SET_BUTTON_ELEVATION_REQUIRED_STATE,b.nId,TRUE);
+        }
+        if (p->m_nButtonDisabled || p->m_nButtonElevation) {
+            int flag=1;
+            for (int i=0;i<Call<18,int>(p);++i,flag*=2) {
+                if (p->m_nButtonDisabled&flag) {
+                    int id=Call<16,int>(p,flag);if(!id)AfxThrowInvalidArgException();
+                    ::SendMessageW(hwnd,TDM_ENABLE_BUTTON,Call<16,int>(p,flag),FALSE);
+                }
+                if (p->m_nButtonElevation&flag) {
+                    int id=Call<16,int>(p,flag);if(!id)AfxThrowInvalidArgException();
+                    ::SendMessageW(hwnd,TDM_SET_BUTTON_ELEVATION_REQUIRED_STATE,Call<16,int>(p,flag),TRUE);
+                }
+            }
+        }
+        return Call<6,HRESULT>(p);
+    default: return S_OK;
+    }
 }

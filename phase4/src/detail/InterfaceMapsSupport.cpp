@@ -2,6 +2,7 @@
 #include "InterfaceMapsSupport.h"
 #include "openmfc/afxdocob.h"
 
+extern "C" const AFX_INTERFACEMAP* MS_ABI impl__GetThisInterfaceMap_CDocument__KAPEBUAFX_INTERFACEMAP__XZ();
 namespace openmfc { namespace detail { namespace interfacemaps {
 const AFX_INTERFACEMAP* AFXAPI gib_CDocObjectServer() { return impl__GetThisInterfaceMap_CCmdTarget__KAPEBUAFX_INTERFACEMAP__XZ(); }
 namespace {
@@ -44,7 +45,12 @@ const AFX_INTERFACEMAP g_imap_COleClientItem = { gib_COleClientItem, clientItemI
 const AFX_INTERFACEMAP* AFXAPI gib_COleControl() { return impl__GetThisInterfaceMap_CCmdTarget__KAPEBUAFX_INTERFACEMAP__XZ(); }
 const AFX_INTERFACEMAP g_imap_COleControl = { gib_COleControl, g_ifaceEnd };
 const AFX_INTERFACEMAP* AFXAPI gib_COleControlContainer() { return impl__GetThisInterfaceMap_CCmdTarget__KAPEBUAFX_INTERFACEMAP__XZ(); }
-const AFX_INTERFACEMAP g_imap_COleControlContainer = { gib_COleControlContainer, g_ifaceEnd };
+static const AFX_INTERFACEMAP_ENTRY entriesCOleControlContainer[] = {
+    { &IID_IOleInPlaceFrame, 0xe8 },
+    { &IID_IOleContainer, 0xf0 },
+    { nullptr, static_cast<size_t>(-1) }
+};
+const AFX_INTERFACEMAP g_imap_COleControlContainer = { gib_COleControlContainer, entriesCOleControlContainer };
 const AFX_INTERFACEMAP* AFXAPI gib_COleControlSite() { return impl__GetThisInterfaceMap_CCmdTarget__KAPEBUAFX_INTERFACEMAP__XZ(); }
 const AFX_INTERFACEMAP g_imap_COleControlSite = { gib_COleControlSite, g_ifaceEnd };
 const AFX_INTERFACEMAP* AFXAPI gib_COleDocObjectItem() { return impl__GetThisInterfaceMap_COleClientItem__KAPEBUAFX_INTERFACEMAP__XZ(); }
@@ -73,7 +79,7 @@ const AFX_INTERFACEMAP_ENTRY frameHookInterfaces[] = {
 };
 }
 const AFX_INTERFACEMAP g_imap_COleFrameHook = { gib_COleFrameHook, frameHookInterfaces };
-const AFX_INTERFACEMAP* AFXAPI gib_COleLinkingDoc() { return impl__GetThisInterfaceMap_CCmdTarget__KAPEBUAFX_INTERFACEMAP__XZ(); }
+const AFX_INTERFACEMAP* AFXAPI gib_COleLinkingDoc() { return impl__GetThisInterfaceMap_CDocument__KAPEBUAFX_INTERFACEMAP__XZ(); }
 namespace {
 constexpr size_t persistFile = offsetof(COleLinkingDoc, m_xPersistFile);
 constexpr size_t itemContainer = offsetof(COleLinkingDoc, m_xOleItemContainer);
@@ -89,9 +95,18 @@ const AFX_INTERFACEMAP_ENTRY linkingDocInterfaces[] = {
 }
 const AFX_INTERFACEMAP g_imap_COleLinkingDoc = { gib_COleLinkingDoc, linkingDocInterfaces };
 const AFX_INTERFACEMAP* AFXAPI gib_COleMessageFilter() { return impl__GetThisInterfaceMap_CCmdTarget__KAPEBUAFX_INTERFACEMAP__XZ(); }
-const AFX_INTERFACEMAP g_imap_COleMessageFilter = { gib_COleMessageFilter, g_ifaceEnd };
+static const AFX_INTERFACEMAP_ENTRY entriesCOleMessageFilter[] = {
+    { &IID_IMessageFilter, 0x60 },
+    { nullptr, static_cast<size_t>(-1) }
+};
+const AFX_INTERFACEMAP g_imap_COleMessageFilter = { gib_COleMessageFilter, entriesCOleMessageFilter };
 const AFX_INTERFACEMAP* AFXAPI gib_COleObjectFactory() { return impl__GetThisInterfaceMap_CCmdTarget__KAPEBUAFX_INTERFACEMAP__XZ(); }
-const AFX_INTERFACEMAP g_imap_COleObjectFactory = { gib_COleObjectFactory, g_ifaceEnd };
+static const AFX_INTERFACEMAP_ENTRY entriesCOleObjectFactory[] = {
+    { &IID_IClassFactory, 0x80 },
+    { &IID_IClassFactory2, 0x80 },
+    { nullptr, static_cast<size_t>(-1) }
+};
+const AFX_INTERFACEMAP g_imap_COleObjectFactory = { gib_COleObjectFactory, entriesCOleObjectFactory };
 const AFX_INTERFACEMAP* AFXAPI gib_COlePropertyPage() { return impl__GetThisInterfaceMap_CCmdTarget__KAPEBUAFX_INTERFACEMAP__XZ(); }
 const AFX_INTERFACEMAP g_imap_COlePropertyPage = { gib_COlePropertyPage, g_ifaceEnd };
 const AFX_INTERFACEMAP* AFXAPI gib_COleServerDoc() { return impl__GetThisInterfaceMap_COleLinkingDoc__KAPEBUAFX_INTERFACEMAP__XZ(); }

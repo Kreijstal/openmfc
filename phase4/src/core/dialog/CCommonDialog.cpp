@@ -47,3 +47,41 @@ extern "C" int MS_ABI impl__OnHelpInfo_CCommonDialog__IEAAHPEAUtagHELPINFO___Z(
     // returns a nonzero result.
     return impl__Default_CWnd__IEAA_JXZ(reinterpret_cast<CWnd*>(pThis)) != 0 ? TRUE : FALSE;
 }
+
+#include "detail/OleDialogAbi.h"
+#include "openmfc/afxstat_.h"
+extern "C" CWnd* MS_ABI impl__FromHandlePermanent_CWnd__SAPEAV1_PEAUHWND_____Z(HWND);
+extern "C" BOOL MS_ABI impl__SubclassWindow_CWnd__QEAAHPEAUHWND_____Z(CWnd*,HWND);
+extern "C" INT_PTR CALLBACK impl__AfxDlgProc__YA_JPEAUHWND____I_K_J_Z(HWND,UINT,WPARAM,LPARAM);
+
+// Internal common-dialog hook, retail 0x207940. The creation hook owns the
+// pending CWnd; bind it before WM_INITDIALOG reaches the virtual override.
+extern "C" UINT_PTR CALLBACK impl__AfxCommDlgProc__YA_KPEAUHWND____I_K_J_Z(
+    HWND hwnd,UINT message,WPARAM w,LPARAM l) {
+    if (!hwnd) return 0;
+    auto* thread=AfxGetThreadState();
+    if (!thread) AfxThrowInvalidArgException();
+    CWnd* window=impl__FromHandlePermanent_CWnd__SAPEAV1_PEAUHWND_____Z(hwnd);
+    if (thread->m_pWndInit && !window) {
+        window=thread->m_pWndInit;
+        impl__SubclassWindow_CWnd__QEAAHPEAUHWND_____Z(window,hwnd);
+        thread->m_pWndInit=nullptr;
+    }
+    static UINT help=0,colorOK=0;
+    if (message==WM_INITDIALOG) {
+        RegisterWindowMessageW(LBSELCHSTRINGW);
+        RegisterWindowMessageW(SHAREVISTRINGW);
+        RegisterWindowMessageW(FILEOKSTRINGW);
+        colorOK=RegisterWindowMessageW(COLOROKSTRINGW);
+        help=RegisterWindowMessageW(HELPMSGSTRINGW);
+        RegisterWindowMessageW(SETRGBSTRINGW);
+        return window ? openmfc::ole_dialog_abi::Call<96,BOOL>(window) : TRUE;
+    }
+    if (message==help || (message==WM_COMMAND && LOWORD(w)==0x40e)) {
+        ::SendMessageW(hwnd,WM_COMMAND,0xe146,0);
+        return TRUE;
+    }
+    if (message==colorOK && window)
+        return openmfc::ole_dialog_abi::Call<101,BOOL>(window);
+    return 0;
+}

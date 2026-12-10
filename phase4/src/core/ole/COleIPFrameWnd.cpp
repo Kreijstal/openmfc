@@ -229,7 +229,7 @@ static_assert(offsetof(CWnd, m_hWnd) == 0x40, "CWnd::m_hWnd @0x40, where every r
 
 // ---- retail COleServerDoc member read by RecalcLayout ----------------------
 constexpr size_t kOff_COleServerDoc_m_pDocObjectServer = 0x268;   // RecalcLayout `cmp %rdi,0x268(%rax)`
-static_assert(offsetof(COleServerDoc, m_bEmbedded) + sizeof(BOOL) <= kOff_COleServerDoc_m_pDocObjectServer &&
+static_assert(offsetof(COleServerDoc, m_retailTail) + sizeof(BOOL) <= kOff_COleServerDoc_m_pDocObjectServer &&
               kOff_COleServerDoc_m_pDocObjectServer + sizeof(void*) <= sizeof(COleServerDoc) &&
               sizeof(COleServerDoc) == 0x298,
               "retail COleServerDoc::m_pDocObjectServer (+0x268) must lie inside OpenMFC's "

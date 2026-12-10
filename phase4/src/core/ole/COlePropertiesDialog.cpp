@@ -352,8 +352,8 @@ extern "C" long MS_ABI impl__GetObjectInfo_XOleUIObjInfo_COlePropertiesDialog__U
     if (lpdwObjSize) {
         const openmfc::detail::olecore::ClientItemState* state =
             openmfc::detail::olecore::FindClientItemState(pItem);
-        ILockBytes* lockBytes = state ? state->lockBytes : nullptr;
-        IStorage* storage = state ? state->storage : nullptr;
+        ILockBytes* lockBytes = state ? state->lockBytes() : nullptr;
+        IStorage* storage = state ? state->storage() : nullptr;
         STATSTG st = {};
         bool ok = lockBytes != nullptr && lockBytes->Stat(&st, STATFLAG_NONAME) == S_OK;
         if (!ok)
@@ -402,7 +402,7 @@ extern "C" long MS_ABI impl__GetObjectInfo_XOleUIObjInfo_COlePropertiesDialog__U
             }
             *lplpszLocation = p;
         } else {
-            CDocument* pDoc = reinterpret_cast<CDocument*>(pItem->m_pContainerDoc);
+            CDocument* pDoc = reinterpret_cast<CDocument*>(pItem->ContainerDocRef());
             CString str;
             if (pDoc) {
                 str = pDoc->m_strPathName;

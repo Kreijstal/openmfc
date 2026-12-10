@@ -1,34 +1,8 @@
 // CRichEditDoc — OpenMFC implementation.
 // Sources: ole_olectors_exports.cpp, richedit_ole_ext.cpp
-//
-// Retail layout (mfc140u ctor ??0CRichEditDoc@@IEAA@XZ, RVA 0x286c00, and the
-// real afxrich.h on this host): CRichEditDoc derives from COleServerDoc and
-// appends BOOL m_bRTF at +0x298 and BOOL m_bUpdateObjectCache at +0x29c (the
-// ctor's single `movq $1,0x298(this)` sets m_bRTF = TRUE and
-// m_bUpdateObjectCache = FALSE); sizeof == 0x2a0 (m_nObjectSize 672 in the
-// retail descriptor returned by GetThisClass, mfc140u 0x287830).  Retail's item walks read
-// COleDocument::m_docItemList.m_pNodeHead at +0x188.  Retail
-// CRichEditCntrItem (sizeof 0x100) keeps BOOL m_bMark at +0xf8 and BOOL m_bLock
-// at +0xfc.
-//
-// OpenMFC's CRichEditDoc (include/openmfc/afxole.h) derives from COleDocument,
-// not COleServerDoc, declares neither m_bRTF nor m_bUpdateObjectCache (nor
-// InvalidateObjectCache, the retail inline that sets the latter), and its
-// CRichEditCntrItem declares neither m_bMark nor m_bLock.  None of the retail
-// offsets above are dereferenced here.  The item list is walked through
-// OpenMFC's COleDocument model (core/ole/COleDocument.cpp), m_bMark lives in the
-// file-local side table below, and the view's HWND / IRichEditOle come from
-// OpenMFC's CRichEditView model (the child control m_richEdit; retail's view
-// *is* the control and caches IRichEditOle* at +0x110), exactly as
-// core/view/CRichEditView.cpp does.
-//
-// Retail reaches its own virtuals through the vtable (GetView = slot 107
-// /+0x358, GetStartPosition = slot 71 /+0x238, CreateClientItem = slot 106
-// /+0x350).  OpenMFC's header declares none of those three on CRichEditDoc, so
-// the bodies below call this file's thunks directly: a client override of them
-// is not dispatched to (deviation).
-
 #include "detail/CRichEditDocSupport.h"
+#include "detail/OleDialogAbi.h"
+#include <new>
 
 #include "openmfc/afxole.h"
 #include "openmfc/afxmfc.h"
@@ -59,6 +33,8 @@ extern "C" void MS_ABI impl__Serialize_CRichEditView__UEAAXAEAVCArchive___Z(CRic
 extern "C" void MS_ABI impl__DeleteContents_COleDocument__UEAAXXZ(COleDocument* pThis);                 // core/ole/COleDocument.cpp
 
 // Same-file thunks the bodies below call before their definitions.
+extern "C" CRichEditCntrItem* MS_ABI impl__GetSelectedItem_CRichEditView__QEBAPEAVCRichEditCntrItem__XZ(const CRichEditView*);
+extern "C" CRichEditCntrItem* MS_ABI impl__GetInPlaceActiveItem_CRichEditView__QEBAPEAVCRichEditCntrItem__XZ(const CRichEditView*);
 extern "C" CRichEditView* MS_ABI impl__GetView_CRichEditDoc__UEBAPEAVCRichEditView__XZ(const CRichEditDoc* pThis);
 extern "C" void* MS_ABI impl__GetStartPosition_CRichEditDoc__UEBAPEAU__POSITION__XZ(const CRichEditDoc* pThis);
 extern "C" CRichEditCntrItem* MS_ABI impl__CreateClientItem_CRichEditDoc__UEBAPEAVCRichEditCntrItem__PEAU_reobject___Z(const CRichEditDoc* pThis, REOBJECT* preo);
@@ -68,60 +44,11 @@ extern "C" void MS_ABI impl__DeleteUnmarkedItems_CRichEditDoc__IEBAXXZ(const CRi
 // Retail's CReObject ctor (mfc140u 0x283250) stores cbStruct = 0x48.
 static_assert(sizeof(REOBJECT) == 0x48, "REOBJECT must match the retail CReObject cbStruct");
 
+extern "C" void MS_ABI impl__UpdateObjectCache_CRichEditDoc__IEAAXXZ(CRichEditDoc*);
+
 namespace {
 
-// Side table standing in for retail CRichEditCntrItem::m_bMark (+0xf8), which
-// OpenMFC's CRichEditCntrItem does not declare.  Only MarkItemsClear,
-// UpdateObjectCache and DeleteUnmarkedItems (all in this file) read or write
-// it.  An item with no entry reads as FALSE.  MarkItemsClear drops every entry
-// of its document before re-marking, and ~CRichEditDoc drops them all, so the
-// table only holds items of live documents.  (malloc/free rather than a
-// container so this unit adds no new C++ runtime symbols.)
-struct ItemMark {
-    const CRichEditDoc* doc;
-    const CDocItem* item;
-    BOOL bMark;
-    ItemMark* next;
-};
-ItemMark* g_itemMarks = nullptr;
-
-void DropMarks(const CRichEditDoc* doc, const CDocItem* item /* nullptr = all of doc */) {
-    ItemMark** link = &g_itemMarks;
-    while (*link != nullptr) {
-        ItemMark* e = *link;
-        if (e->doc == doc && (item == nullptr || e->item == item)) {
-            *link = e->next;
-            std::free(e);
-        } else {
-            link = &e->next;
-        }
-    }
-}
-void SetMark(const CRichEditDoc* doc, const CDocItem* item, BOOL bMark) {
-    for (ItemMark* e = g_itemMarks; e != nullptr; e = e->next) {
-        if (e->doc == doc && e->item == item) { e->bMark = bMark; return; }
-    }
-    ItemMark* e = static_cast<ItemMark*>(std::malloc(sizeof(ItemMark)));
-    if (e == nullptr) return;
-    e->doc = doc; e->item = item; e->bMark = bMark; e->next = g_itemMarks;
-    g_itemMarks = e;
-}
-BOOL GetMark(const CRichEditDoc* doc, const CDocItem* item) {
-    for (ItemMark* e = g_itemMarks; e != nullptr; e = e->next) {
-        if (e->doc == doc && e->item == item) return e->bMark;
-    }
-    return FALSE;
-}
-
-// IsKindOf(RUNTIME_CLASS(CRichEditCntrItem)) against the exported descriptor
-// (retail compares against the static at RVA 0x3b1a48 (mfc140u), the one its
-// GetThisClass returns).  Caveat, measured with nm on build-phase4/obj: the
-// GetThisClass thunk returns the global `classCRichEditCntrItem` defined in
-// core/ole/RuntimeClasses.cpp, while an item built by OpenMFC's own C++
-// constructor reports CRichEditCntrItem::classCRichEditCntrItem (defined by
-// IMPLEMENT_DYNAMIC in detail/CRichEditDocSupport.cpp) -- two distinct objects.
-// Until those are unified, this test is FALSE for items created through
-// OpenMFC's ctor thunk, so the mark/delete pass below leaves them alone.
+// The installed retail vtable reports the exported runtime descriptor.
 bool IsRichEditItem(const CDocItem* pItem) {
     return impl__IsKindOf_CObject__QEBAHPEBUCRuntimeClass___Z(
                pItem, impl__GetThisClass_CRichEditCntrItem__SAPEAUCRuntimeClass__XZ()) != 0;
@@ -162,8 +89,14 @@ char* ToAnsi(const wchar_t* lpsz) {
 
 // Symbol: ??0CRichEditDoc@@IEAA@XZ
 // CRichEditDoc::CRichEditDoc()
-extern "C" void* MS_ABI impl___0CRichEditDoc__IEAA_XZ() {
-    return new CRichEditDoc();
+extern "C" void* MS_ABI impl___0CRichEditDoc__IEAA_XZ(CRichEditDoc* pThis) {
+    // Retail 0x286c00 is an AFX_NOVTABLE abstract-base constructor: retain
+    // the most-derived table installed by the caller.
+    BYTE table[sizeof(void*)];
+    memcpy(table,pThis,sizeof(table));
+    new(pThis) CRichEditDoc();
+    memcpy(pThis,table,sizeof(table));
+    return pThis;
 }
 // Symbol: ?GetInPlaceActiveItem@CRichEditDoc@@UEAAPEAVCOleClientItem@@PEAVCWnd@@@Z
 extern "C" void* MS_ABI impl__GetInPlaceActiveItem_CRichEditDoc__UEAAPEAVCOleClientItem__PEAVCWnd___Z(CRichEditDoc* pThis, CWnd* pWnd) {
@@ -179,37 +112,26 @@ extern "C" void* MS_ABI impl__LookupItem_CRichEditDoc__QEBAPEAVCRichEditCntrItem
 }
 // Symbol: ?OnGetEmbeddedItem@CRichEditDoc@@MEAAPEAVCOleServerItem@@XZ
 extern "C" COleServerItem* MS_ABI impl__OnGetEmbeddedItem_CRichEditDoc__MEAAPEAVCOleServerItem__XZ(CRichEditDoc* pThis) {
-    COleClientItem* item = pThis ? pThis->GetPrimarySelectedItem(nullptr) : nullptr;
-    return dynamic_cast<COleServerItem*>(item);
-}
-CRichEditDoc::CRichEditDoc() : COleDocument() {
-    memset(_richeditdoc_padding, 0, sizeof(_richeditdoc_padding));
-}
-CRichEditDoc::~CRichEditDoc() {
-    DropMarks(this, nullptr);   // OpenMFC-only m_bMark side table (see top of file)
-}
-COleClientItem* CRichEditDoc::GetInPlaceActiveItem(CWnd* pWnd) {
-    (void)pWnd;
-    POSITION pos = reinterpret_cast<POSITION>(GetStartPosition());
-    while (COleClientItem* item = GetNextClientItem(pos)) {
-        if (item && item->IsInPlaceActive()) {
-            return item;
-        }
-    }
+    // NOT-A-STUB: retail folds this default to xor eax,eax; ret (RVA 0x71e0).
+    (void)pThis;
     return nullptr;
 }
-COleClientItem* CRichEditDoc::GetPrimarySelectedItem(CView* pView) {
-    (void)pView;
-    COleClientItem* active = GetInPlaceActiveItem(nullptr);
-    if (active) {
-        return active;
-    }
-
-    POSITION pos = reinterpret_cast<POSITION>(GetStartPosition());
-    return GetNextClientItem(pos);
+CRichEditDoc::CRichEditDoc() : COleServerDoc(), m_bRTF(TRUE), m_bUpdateObjectCache(FALSE) {
+}
+CRichEditDoc::~CRichEditDoc() {
+}
+COleClientItem* CRichEditDoc::GetInPlaceActiveItem(CWnd* window) {
+    // Retail RVA 0x286d20 forwards only for a CRichEditView.
+    if(!impl__IsKindOf_CObject__QEBAHPEBUCRuntimeClass___Z(window,impl__GetThisClass_CRichEditView__SAPEAUCRuntimeClass__XZ()))return nullptr;
+    return impl__GetInPlaceActiveItem_CRichEditView__QEBAPEAVCRichEditCntrItem__XZ(static_cast<CRichEditView*>(window));
+}
+COleClientItem* CRichEditDoc::GetPrimarySelectedItem(CView* view) {
+    // Retail RVA 0x287110.
+    if(!impl__IsKindOf_CObject__QEBAHPEBUCRuntimeClass___Z(view,impl__GetThisClass_CRichEditView__SAPEAUCRuntimeClass__XZ()))return nullptr;
+    return impl__GetSelectedItem_CRichEditView__QEBAPEAVCRichEditCntrItem__XZ(static_cast<CRichEditView*>(view));
 }
 CRichEditCntrItem* CRichEditDoc::LookupItem(IOleObject* pOleObject) const {
-    POSITION pos = reinterpret_cast<POSITION>(GetStartPosition());
+    POSITION pos = reinterpret_cast<POSITION>(openmfc::ole_dialog_abi::Call<71,void*>(this));
     while (COleClientItem* item = GetNextClientItem(pos)) {
         if (item && item->GetObject() == pOleObject) {
             return static_cast<CRichEditCntrItem*>(item);
@@ -221,19 +143,9 @@ CRichEditCntrItem* CRichEditDoc::LookupItem(IOleObject* pOleObject) const {
 //     return new CRichEditCntrItem(preo, const_cast<CRichEditDoc*>(this));
 //         // operator new(0x100), then ??0CRichEditCntrItem@@QEAA@PEAU_reobject@@PEAVCRichEditDoc@@@Z
 //         // (mfc140u 0x2872e0); the ctor is skipped when the allocation returns NULL.
-// STUB: not reproducible from this unit.  Calling the C++ constructor
-// CRichEditCntrItem(COleDocument*) adds a new C++ undefined symbol, which the
-// link audit rejects, and the exported ctor thunk in core/ole/CRichEditCntrItem.cpp
-// has a placeholder parameter list (void* pObject, CRichEditDoc*) that ignores
-// the caller's storage and heap-allocates, so it cannot be called with the
-// (this, preo, pDoc) arguments its mangled name describes.  Neither path takes
-// the REOBJECT: OpenMFC's CRichEditCntrItem(COleDocument*) is the only ctor,
-// so an item made here would not wrap preo->poleobj, LookupItem would never
-// find it, and every UpdateObjectCache call would add another one.  Returns NULL.
 // Symbol: ?CreateClientItem@CRichEditDoc@@UEBAPEAVCRichEditCntrItem@@PEAU_reobject@@@Z
 extern "C" CRichEditCntrItem* MS_ABI impl__CreateClientItem_CRichEditDoc__UEBAPEAVCRichEditCntrItem__PEAU_reobject___Z(const CRichEditDoc* pThis, REOBJECT* preo) {
-    (void)pThis; (void)preo;
-    return nullptr;
+    return new CRichEditCntrItem(preo, const_cast<CRichEditDoc*>(pThis));
 }
 
 // CRichEditDoc::DeleteContents() -- mfc140u 0x287150:
@@ -260,10 +172,9 @@ extern "C" CRichEditCntrItem* MS_ABI impl__CreateClientItem_CRichEditDoc__UEBAPE
 extern "C" void MS_ABI impl__DeleteContents_CRichEditDoc__UEAAXXZ(CRichEditDoc* pThis) {
     if (!pThis) return;
     impl__DeleteContents_COleDocument__UEAAXXZ(pThis);
-    DropMarks(pThis, nullptr);   // OpenMFC-only: the items just deleted may leave side-table entries
     CWinApp* pApp = impl__AfxGetApp__YAPEAVCWinApp__XZ();
     if (pApp) impl__BeginWaitCursor_CCmdTarget__QEAAXXZ(pApp);
-    CRichEditView* pView = impl__GetView_CRichEditDoc__UEBAPEAVCRichEditView__XZ(pThis);
+    CRichEditView* pView = openmfc::ole_dialog_abi::Call<107, CRichEditView*>(pThis);
     if (pView != nullptr) {
         impl__DeleteContents_CRichEditView__UEAAXXZ(pView);
         ::SendMessageW(ViewCtrlHwnd(pView), EM_SETMODIFY, 0, 0);
@@ -287,24 +198,23 @@ extern "C" void MS_ABI impl__DeleteContents_CRichEditDoc__UEAAXXZ(CRichEditDoc* 
 extern "C" void MS_ABI impl__DeleteUnmarkedItems_CRichEditDoc__IEBAXXZ(const CRichEditDoc* pThis) {
     if (!pThis) return;
     size_t count = 0;
-    void* pos = reinterpret_cast<void*>(pThis->GetStartPosition());
+    void* pos = reinterpret_cast<void*>(pThis->COleDocument::GetStartPosition());
     while (pos != nullptr) {
         CDocItem* pItem = static_cast<CDocItem*>(
             impl__GetNextItem_COleDocument__UEBAPEAVCDocItem__AEAPEAU__POSITION___Z(pThis, &pos));
-        if (pItem && IsRichEditItem(pItem) && !GetMark(pThis, pItem)) ++count;
+        if (pItem && IsRichEditItem(pItem) && !static_cast<const CRichEditCntrItem*>(pItem)->m_bMark) ++count;
     }
     if (count == 0) return;
     CDocItem** victims = static_cast<CDocItem**>(std::malloc(count * sizeof(CDocItem*)));
     if (victims == nullptr) return;
     size_t n = 0;
-    pos = reinterpret_cast<void*>(pThis->GetStartPosition());
+    pos = reinterpret_cast<void*>(pThis->COleDocument::GetStartPosition());
     while (pos != nullptr && n < count) {
         CDocItem* pItem = static_cast<CDocItem*>(
             impl__GetNextItem_COleDocument__UEBAPEAVCDocItem__AEAPEAU__POSITION___Z(pThis, &pos));
-        if (pItem && IsRichEditItem(pItem) && !GetMark(pThis, pItem)) victims[n++] = pItem;
+        if (pItem && IsRichEditItem(pItem) && !static_cast<const CRichEditCntrItem*>(pItem)->m_bMark) victims[n++] = pItem;
     }
     for (size_t i = 0; i < n; ++i) {
-        DropMarks(pThis, victims[i]);
         delete victims[i];
     }
     std::free(victims);
@@ -314,14 +224,11 @@ extern "C" void MS_ABI impl__DeleteUnmarkedItems_CRichEditDoc__IEBAXXZ(const CRi
 //     if (m_bUpdateObjectCache)                     // +0x29c
 //         ((CRichEditDoc*)this)->UpdateObjectCache();
 //     return m_docItemList.GetHeadPosition();       // +0x188
-// OpenMFC has no m_bUpdateObjectCache and no InvalidateObjectCache to set it
-// (retail's ctor starts the flag FALSE), so the refresh branch is omitted:
-// this body never calls UpdateObjectCache (deviation).  What remains is the
-// item list's head position in OpenMFC's COleDocument model.
 // Symbol: ?GetStartPosition@CRichEditDoc@@UEBAPEAU__POSITION@@XZ
 extern "C" void* MS_ABI impl__GetStartPosition_CRichEditDoc__UEBAPEAU__POSITION__XZ(const CRichEditDoc* pThis) {
     if (!pThis) return nullptr;
-    return reinterpret_cast<void*>(pThis->CRichEditDoc::GetStartPosition());   // COleDocument::GetStartPosition
+    if (pThis->m_bUpdateObjectCache) impl__UpdateObjectCache_CRichEditDoc__IEAAXXZ(const_cast<CRichEditDoc*>(pThis));
+    return reinterpret_cast<void*>(pThis->COleDocument::GetStartPosition());   // COleDocument::GetStartPosition
 }
 
 // CRichEditDoc::GetView() const -- mfc140u 0x286c30:
@@ -335,9 +242,9 @@ extern "C" void* MS_ABI impl__GetStartPosition_CRichEditDoc__UEBAPEAU__POSITION_
 // Symbol: ?GetView@CRichEditDoc@@UEBAPEAVCRichEditView@@XZ
 extern "C" CRichEditView* MS_ABI impl__GetView_CRichEditDoc__UEBAPEAVCRichEditView__XZ(const CRichEditDoc* pThis) {
     if (!pThis) return nullptr;
-    void* pos = pThis->GetFirstViewPosition();
+    void* pos = openmfc::ole_dialog_abi::Call<28,void*>(pThis);
     while (pos != nullptr) {
-        CView* pView = pThis->GetNextView(pos);
+        CView* pView = openmfc::ole_dialog_abi::Call<29,CView*>(pThis,&pos);
         if (impl__IsKindOf_CObject__QEBAHPEBUCRuntimeClass___Z(
                 pView, impl__GetThisClass_CRichEditView__SAPEAUCRuntimeClass__XZ())) {
             return static_cast<CRichEditView*>(pView);
@@ -353,7 +260,7 @@ extern "C" CRichEditView* MS_ABI impl__GetView_CRichEditDoc__UEBAPEAVCRichEditVi
 // Symbol: ?IsModified@CRichEditDoc@@UEAAHXZ
 extern "C" int MS_ABI impl__IsModified_CRichEditDoc__UEAAHXZ(CRichEditDoc* pThis) {
     if (!pThis) return FALSE;
-    CRichEditView* pView = impl__GetView_CRichEditDoc__UEBAPEAVCRichEditView__XZ(pThis);
+    CRichEditView* pView = openmfc::ole_dialog_abi::Call<107, CRichEditView*>(pThis);
     if (pView == nullptr) return FALSE;
     return static_cast<int>(::SendMessageW(ViewCtrlHwnd(pView), EM_GETMODIFY, 0, 0));
 }
@@ -364,19 +271,17 @@ extern "C" int MS_ABI impl__IsModified_CRichEditDoc__UEAAHXZ(CRichEditDoc* pThis
 //         if (pItem->IsKindOf(RUNTIME_CLASS(CRichEditCntrItem)))
 //             pItem->m_bMark /*+0xf8*/ = (pItem->m_lpObject /*+0x48*/ == NULL);
 //     }
-// m_bMark lives in the side table; this document's stale entries are dropped
-// first.  m_lpObject is OpenMFC's public COleClientItem::m_lpObject.
+// Both m_bMark and m_lpObject are read from their retail members.
 // Symbol: ?MarkItemsClear@CRichEditDoc@@IEBAXXZ
 extern "C" void MS_ABI impl__MarkItemsClear_CRichEditDoc__IEBAXXZ(const CRichEditDoc* pThis) {
     if (!pThis) return;
-    DropMarks(pThis, nullptr);
-    void* pos = reinterpret_cast<void*>(pThis->GetStartPosition());
+    void* pos = reinterpret_cast<void*>(pThis->COleDocument::GetStartPosition());
     while (pos != nullptr) {
         CDocItem* pItem = static_cast<CDocItem*>(
             impl__GetNextItem_COleDocument__UEBAPEAVCDocItem__AEAPEAU__POSITION___Z(pThis, &pos));
         if (pItem && IsRichEditItem(pItem)) {
             const COleClientItem* pClient = static_cast<const COleClientItem*>(pItem);
-            SetMark(pThis, pItem, pClient->m_lpObject == nullptr ? TRUE : FALSE);
+            static_cast<CRichEditCntrItem*>(pItem)->m_bMark = pClient->m_lpObject == nullptr ? TRUE : FALSE;
         }
     }
 }
@@ -409,7 +314,7 @@ extern "C" void MS_ABI impl__PreCloseFrame_CRichEditDoc__UEAAXPEAVCFrameWnd___Z(
         ::SendMessageW(pFrame->m_hWnd, WM_SETREDRAW, FALSE, 0);
         bSetRedraw = TRUE;
     }
-    CRichEditView* pView = impl__GetView_CRichEditDoc__UEBAPEAVCRichEditView__XZ(pThis);
+    CRichEditView* pView = openmfc::ole_dialog_abi::Call<107, CRichEditView*>(pThis);
     if (pView != nullptr) {
         IRichEditOle* pOle = ViewRichEditOle(pView);
         if (pOle != nullptr) {
@@ -417,7 +322,7 @@ extern "C" void MS_ABI impl__PreCloseFrame_CRichEditDoc__UEAAXPEAVCFrameWnd___Z(
             pOle->Release();
         }
     }
-    void* pos = impl__GetStartPosition_CRichEditDoc__UEBAPEAU__POSITION__XZ(pThis);
+    void* pos = openmfc::ole_dialog_abi::Call<71, void*>(pThis);
     while (pos != nullptr) {
         COleClientItem* pItem = pThis->GetNextClientItem(pos);   // GetNextItemOfKind(pos, COleClientItem)
         if (pItem == nullptr) break;
@@ -436,7 +341,7 @@ extern "C" void MS_ABI impl__PreCloseFrame_CRichEditDoc__UEAAXPEAVCFrameWnd___Z(
 // Symbol: ?Serialize@CRichEditDoc@@UEAAXAEAVCArchive@@@Z
 extern "C" void MS_ABI impl__Serialize_CRichEditDoc__UEAAXAEAVCArchive___Z(CRichEditDoc* pThis, CArchive& ar) {
     if (!pThis) return;
-    CRichEditView* pView = impl__GetView_CRichEditDoc__UEBAPEAVCRichEditView__XZ(pThis);
+    CRichEditView* pView = openmfc::ole_dialog_abi::Call<107, CRichEditView*>(pThis);
     if (pView != nullptr) impl__Serialize_CRichEditView__UEAAXAEAVCArchive___Z(pView, ar);
 }
 
@@ -448,7 +353,7 @@ extern "C" void MS_ABI impl__Serialize_CRichEditDoc__UEAAXAEAVCArchive___Z(CRich
 // Symbol: ?SetModifiedFlag@CRichEditDoc@@UEAAXH@Z
 extern "C" void MS_ABI impl__SetModifiedFlag_CRichEditDoc__UEAAXH_Z(CRichEditDoc* pThis, int bModified) {
     if (!pThis) return;
-    CRichEditView* pView = impl__GetView_CRichEditDoc__UEBAPEAVCRichEditView__XZ(pThis);
+    CRichEditView* pView = openmfc::ole_dialog_abi::Call<107, CRichEditView*>(pThis);
     if (pView != nullptr) {
         ::SendMessageW(ViewCtrlHwnd(pView), EM_SETMODIFY, static_cast<WPARAM>(static_cast<INT_PTR>(bModified)), 0);
     }
@@ -479,7 +384,7 @@ extern "C" void MS_ABI impl__SetPathName_CRichEditDoc__UEAAXPEB_WH_Z(CRichEditDo
 extern "C" void MS_ABI impl__SetTitle_CRichEditDoc__UEAAXPEB_W_Z(CRichEditDoc* pThis, const wchar_t* lpszTitle) {
     if (!pThis) return;
     pThis->CDocument::SetTitle(lpszTitle);
-    CRichEditView* pView = impl__GetView_CRichEditDoc__UEBAPEAVCRichEditView__XZ(pThis);
+    CRichEditView* pView = openmfc::ole_dialog_abi::Call<107, CRichEditView*>(pThis);
     if (pView == nullptr) return;
     IRichEditOle* pOle = ViewRichEditOle(pView);
     if (pOle == nullptr) return;
@@ -528,14 +433,14 @@ extern "C" void MS_ABI impl__UpdateModifiedFlag_CRichEditDoc__UEAAXXZ(CRichEditD
 // the object enumeration would delete every rich-edit item that holds an
 // object (retail would fault on the NULL interface instead); CreateClientItem is this file's thunk (a NULL-returning stub, see above), so
 // a NULL item is skipped instead of dereferenced; m_bMark is the side table;
-// m_bUpdateObjectCache is not modeled (see GetStartPosition).
+// The invalidation flag is cleared before the refresh.
 // Symbol: ?UpdateObjectCache@CRichEditDoc@@IEAAXXZ
 extern "C" void MS_ABI impl__UpdateObjectCache_CRichEditDoc__IEAAXXZ(CRichEditDoc* pThis) {
     if (!pThis) return;
-    CRichEditView* pView = impl__GetView_CRichEditDoc__UEBAPEAVCRichEditView__XZ(pThis);
-    if (pView == nullptr) return;
+    CRichEditView* pView = openmfc::ole_dialog_abi::Call<107, CRichEditView*>(pThis);
+    if (pView == nullptr) { pThis->m_bUpdateObjectCache=FALSE; return; }
     IRichEditOle* pOle = ViewRichEditOle(pView);
-    if (pOle == nullptr) return;
+    if (pOle == nullptr) { pThis->m_bUpdateObjectCache=FALSE; return; }
     impl__MarkItemsClear_CRichEditDoc__IEBAXXZ(pThis);
     const LONG nCount = pOle->GetObjectCount();
     for (LONG i = 0; i < nCount; i++) {
@@ -545,10 +450,10 @@ extern "C" void MS_ABI impl__UpdateObjectCache_CRichEditDoc__IEAAXXZ(CRichEditDo
         if (pOle->GetObject(i, &reo, REO_GETOBJ_ALL_INTERFACES) == S_OK) {
             CRichEditCntrItem* pItem = pThis->LookupItem(reo.poleobj);
             if (pItem == nullptr) {
-                pItem = impl__CreateClientItem_CRichEditDoc__UEBAPEAVCRichEditCntrItem__PEAU_reobject___Z(pThis, &reo);
+                pItem = openmfc::ole_dialog_abi::Call<106, CRichEditCntrItem*>(pThis, &reo);
                 if (pItem != nullptr) impl__UpdateItemType_COleClientItem__QEAAXXZ(pItem);
             }
-            if (pItem != nullptr) SetMark(pThis, pItem, TRUE);
+            if (pItem != nullptr) pItem->m_bMark = TRUE;
         }
         // ~CReObject
         if (reo.poleobj) reo.poleobj->Release();
@@ -557,4 +462,5 @@ extern "C" void MS_ABI impl__UpdateObjectCache_CRichEditDoc__IEAAXXZ(CRichEditDo
     }
     pOle->Release();
     impl__DeleteUnmarkedItems_CRichEditDoc__IEBAXXZ(pThis);
+    pThis->m_bUpdateObjectCache=FALSE;
 }

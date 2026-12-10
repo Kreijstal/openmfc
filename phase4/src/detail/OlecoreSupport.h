@@ -914,16 +914,7 @@ static_assert(sizeof(RetailCOleControlSiteLayout) == 0x180,
 } } }
 
 namespace openmfc { namespace detail { namespace olecore {
-struct DocumentState {
-    COleDocument* document = nullptr;
-    std::vector<COleClientItem*> items;
-    UINT nextItemNumber = 1;                 // retail seed is document +0x1b8
-    BOOL lastVisible = FALSE;                // retail document +0x1bc
-    IStorage* rootStorage = nullptr;          // borrowed retail document +0x1c8
-    BOOL sameAsLoad = TRUE;
-    CString storageName;
-    DVTARGETDEVICE* targetDevice = nullptr;
-};
+using DocumentState = COleDocument;
 } } }
 
 namespace openmfc { namespace detail { namespace olecore {
@@ -933,127 +924,86 @@ struct ContainerMenuMerge {
 };
 struct ClientItemState {
     COleClientItem* item = nullptr;
+    DWORD& itemNumber() const { return item->m_dwItemNumber; }
+    SCODE& lastStatus() const { return item->m_scLast; }
+    DWORD& adviseConnection() const { return item->m_dwConnection; }
+    BYTE& linkUnavailable() const { return item->m_bLinkUnavail; }
+    BYTE& monikerAssigned() const { return item->m_bMoniker; }
+    BYTE& externallyLocked() const { return item->m_bLocked; }
+    BYTE& needCommit() const { return item->m_bNeedCommit; }
+    BYTE& closing() const { return item->m_bClosing; }
+    IViewObject2*& viewObject() const { return item->m_lpViewObject; }
+    IStorage*& storage() const { return item->m_lpStorage; }
+    ILockBytes*& lockBytes() const { return item->m_lpLockBytes; }
+    IStorage*& newStorage() const { return item->m_lpNewStorage; }
+    CView*& activeView() const { return item->m_retailTail.m_pView; }
+    DWORD& savedViewStyle() const { return item->m_retailTail.m_dwContainerStyle; }
+    COleFrameHook*& inPlaceFrame() const { return item->m_retailTail.m_pInPlaceFrame; }
+    COleFrameHook*& inPlaceDoc() const { return item->m_retailTail.m_pInPlaceDoc; }
+    HWND& serverWindow() const { return item->m_retailTail.m_hWndServer; }
+    DWORD& frameMenuBarVisibility() const { return item->m_retailTail.m_dwFrameMenuBarVisibility; }
     LONG activeVerb = OLEIVERB_PRIMARY;
     BOOL modified = FALSE;
-    DWORD itemNumber = 0;
-    SCODE lastStatus = S_OK;
-    DWORD adviseConnection = 0;
-    BYTE linkUnavailable = 0;
-    BYTE monikerAssigned = 0;
-    BYTE externallyLocked = 0;
-    BYTE needCommit = 0;
-    BYTE closing = 0;
-    IViewObject2* viewObject = nullptr;
-    IStorage* storage = nullptr;                     // retail +0x68
-    ILockBytes* lockBytes = nullptr;                 // retail +0x70
-    IStorage* newStorage = nullptr;                  // retail +0x88 (not overlaid in the compact public object)
-    CView* activeView = nullptr;
-    DWORD savedViewStyle = 0;
-    COleFrameHook* inPlaceFrame = nullptr;
-    COleFrameHook* inPlaceDoc = nullptr;
-    HWND serverWindow = nullptr;
-    DWORD frameMenuBarVisibility = 0;
-    std::map<HMENU, ContainerMenuMerge> mergedMenus;
-    CString hostName;
-    CString hostObjectName;
     IUnknown* attachedDataObject = nullptr;
     HGLOBAL iconicMetafile = nullptr;
     HGLOBAL contentMetafile = nullptr;
+    IOleLink* cachedLink = nullptr;
+    IOleInPlaceObject* cachedInPlaceObject = nullptr;
+    OLE_STATUS cachedStatus = OLE_EMPTY;
+    COleControlSite* cachedControlSite = nullptr;
+    IOleInPlaceFrame* cachedFrame = nullptr;
+    IOleInPlaceUIWindow* cachedDocFrame = nullptr;
+    BOOL cachedInPlaceActive = FALSE;
+    std::map<HMENU, ContainerMenuMerge> mergedMenus;
+    CString hostName, hostObjectName;
     ClientItemState() = default;
     ClientItemState(const ClientItemState&) = delete;
     ClientItemState& operator=(const ClientItemState&) = delete;
-    ClientItemState(ClientItemState&& other) noexcept
-        : item(other.item), activeVerb(other.activeVerb), modified(other.modified),
-          itemNumber(other.itemNumber), lastStatus(other.lastStatus),
-          adviseConnection(other.adviseConnection), linkUnavailable(other.linkUnavailable),
-          monikerAssigned(other.monikerAssigned), externallyLocked(other.externallyLocked),
-          needCommit(other.needCommit), closing(other.closing),
-          viewObject(other.viewObject), storage(other.storage), lockBytes(other.lockBytes),
-          newStorage(other.newStorage),
-          activeView(other.activeView), savedViewStyle(other.savedViewStyle),
-          inPlaceFrame(other.inPlaceFrame), inPlaceDoc(other.inPlaceDoc),
-          serverWindow(other.serverWindow), frameMenuBarVisibility(other.frameMenuBarVisibility),
-          mergedMenus(std::move(other.mergedMenus)),
-          hostName(std::move(other.hostName)),
-          hostObjectName(std::move(other.hostObjectName)),
-          attachedDataObject(other.attachedDataObject),
-          iconicMetafile(other.iconicMetafile), contentMetafile(other.contentMetafile) {
-        other.item = nullptr;
-        other.attachedDataObject = nullptr;
-        other.viewObject = nullptr;
-        other.storage = nullptr;
-        other.lockBytes = nullptr;
-        other.newStorage = nullptr;
-        other.iconicMetafile = nullptr;
-        other.contentMetafile = nullptr;
-        other.hostName.Empty();
-        other.hostObjectName.Empty();
-    }
-    ClientItemState& operator=(ClientItemState&& other) noexcept {
-        if (this != &other) {
-            if (attachedDataObject) attachedDataObject->Release();
-            if (viewObject) viewObject->Release();
-            if (storage) storage->Release();
-            if (lockBytes) lockBytes->Release();
-            if (iconicMetafile) GlobalFree(iconicMetafile);
-            if (contentMetafile) GlobalFree(contentMetafile);
-            item = other.item;
-            activeVerb = other.activeVerb;
-            modified = other.modified;
-            itemNumber = other.itemNumber;
-            lastStatus = other.lastStatus;
-            adviseConnection = other.adviseConnection;
-            linkUnavailable = other.linkUnavailable;
-            monikerAssigned = other.monikerAssigned;
-            externallyLocked = other.externallyLocked;
-            needCommit = other.needCommit;
-            closing = other.closing;
-            viewObject = other.viewObject;
-            storage = other.storage;
-            lockBytes = other.lockBytes;
-            newStorage = other.newStorage;
-            activeView = other.activeView;
-            savedViewStyle = other.savedViewStyle;
-            inPlaceFrame = other.inPlaceFrame;
-            inPlaceDoc = other.inPlaceDoc;
-            serverWindow = other.serverWindow;
-            frameMenuBarVisibility = other.frameMenuBarVisibility;
-            mergedMenus = std::move(other.mergedMenus);
-            hostName = std::move(other.hostName);
-            hostObjectName = std::move(other.hostObjectName);
-            attachedDataObject = other.attachedDataObject;
-            iconicMetafile = other.iconicMetafile;
-            contentMetafile = other.contentMetafile;
-            other.item = nullptr;
-            other.attachedDataObject = nullptr;
-            other.viewObject = nullptr;
-            other.storage = nullptr;
-            other.lockBytes = nullptr;
-            other.newStorage = nullptr;
-            other.hostName.Empty();
-            other.hostObjectName.Empty();
-            other.iconicMetafile = nullptr;
-            other.contentMetafile = nullptr;
+    void ReleaseState() {
+        if(attachedDataObject)attachedDataObject->Release();
+        if(item) {
+            if(viewObject())viewObject()->Release();
+            if(storage())storage()->Release();
+            if(lockBytes())lockBytes()->Release();
         }
+        if(iconicMetafile)GlobalFree(iconicMetafile);
+        if(contentMetafile)GlobalFree(contentMetafile);
+    }
+    ClientItemState(ClientItemState&& other) noexcept { *this=std::move(other); }
+    ClientItemState& operator=(ClientItemState&& other) noexcept {
+        if(this==&other)return *this;
+        ReleaseState();
+        item=other.item;other.item=nullptr;
+        activeVerb=other.activeVerb;other.activeVerb=OLEIVERB_PRIMARY;
+        modified=other.modified;other.modified=FALSE;
+        attachedDataObject=other.attachedDataObject;other.attachedDataObject=nullptr;
+        iconicMetafile=other.iconicMetafile;other.iconicMetafile=nullptr;
+        contentMetafile=other.contentMetafile;other.contentMetafile=nullptr;
+        cachedLink=other.cachedLink;other.cachedLink=nullptr;
+        cachedInPlaceObject=other.cachedInPlaceObject;other.cachedInPlaceObject=nullptr;
+        cachedStatus=other.cachedStatus;other.cachedStatus=OLE_EMPTY;
+        cachedControlSite=other.cachedControlSite;other.cachedControlSite=nullptr;
+        cachedFrame=other.cachedFrame;other.cachedFrame=nullptr;
+        cachedDocFrame=other.cachedDocFrame;other.cachedDocFrame=nullptr;
+        cachedInPlaceActive=other.cachedInPlaceActive;other.cachedInPlaceActive=FALSE;
+        mergedMenus=std::move(other.mergedMenus);
+        hostName=std::move(other.hostName);hostObjectName=std::move(other.hostObjectName);
         return *this;
     }
-    ~ClientItemState() {
-        if (attachedDataObject) attachedDataObject->Release();
-        if (viewObject) viewObject->Release();
-        if (storage) storage->Release();
-        if (lockBytes) lockBytes->Release();
-        if (iconicMetafile) GlobalFree(iconicMetafile);
-        if (contentMetafile) GlobalFree(contentMetafile);
-    }
+    ~ClientItemState() { ReleaseState(); }
 };
 } } }
 
 namespace openmfc { namespace detail { namespace olecore {
 struct ServerDocState {
     COleServerDoc* document = nullptr;
-    std::vector<COleServerItem*> items;
     CString hostName;
-    CString hostObjectName;
+    BOOL transition = FALSE;
+    CDocObjectServer* ownedServer = nullptr;
+    ServerInPlaceState* inPlaceState = nullptr;
+    std::vector<COleServerItem*> items() const;
+    CString& hostObjectName() { return document->m_retailTail.m_strHostObj; }
+
 };
 } } }
 
@@ -1113,7 +1063,7 @@ struct OleControlState {
 namespace openmfc { namespace detail { namespace olecore {
 } } }
 namespace openmfc { namespace detail { namespace olecore {
-extern std::vector<DocumentState> g_documentStates;
+
 } } }
 namespace openmfc { namespace detail { namespace olecore {
 extern std::vector<ClientItemState> g_clientItemStates;
@@ -1128,7 +1078,7 @@ namespace openmfc { namespace detail { namespace olecore {
 extern std::vector<OleControlState> g_oleControlStates;
 } } }
 namespace openmfc { namespace detail { namespace olecore {
-extern std::vector<COleObjectFactory*> g_oleObjectFactories;
+extern COleObjectFactory* g_firstOleObjectFactory;
 } } }
 
 namespace openmfc { namespace detail { namespace olecore {
@@ -1330,59 +1280,7 @@ size_t ParseLinkedItemIndex(const wchar_t* itemName);
 
 
 
-namespace openmfc { namespace detail { namespace olecore {
-class OleMessageFilterAdapter : public IMessageFilter {
-public:
-    explicit OleMessageFilterAdapter(COleMessageFilter* filter) : m_refCount(1), m_filter(filter) {}
 
-    HRESULT STDMETHODCALLTYPE QueryInterface(REFIID riid, void** ppvObject) override {
-        if (!ppvObject) return E_POINTER;
-        if (riid == IID_IUnknown || riid == IID_IMessageFilter) {
-            *ppvObject = static_cast<IMessageFilter*>(this);
-            AddRef();
-            return S_OK;
-        }
-        *ppvObject = nullptr;
-        return E_NOINTERFACE;
-    }
-    ULONG STDMETHODCALLTYPE AddRef() override { return InterlockedIncrement(&m_refCount); }
-    ULONG STDMETHODCALLTYPE Release() override {
-        ULONG ref = InterlockedDecrement(&m_refCount);
-        if (ref == 0) delete this;
-        return ref;
-    }
-    DWORD STDMETHODCALLTYPE HandleInComingCall(DWORD, HTASK, DWORD, LPINTERFACEINFO) override {
-        return SERVERCALL_ISHANDLED;
-    }
-    DWORD STDMETHODCALLTYPE RetryRejectedCall(HTASK, DWORD, DWORD rejectType) override {
-        if (!m_filter) return static_cast<DWORD>(-1);
-        if (rejectType == SERVERCALL_RETRYLATER) {
-            if (m_filter->m_nRetryReply != 0) return m_filter->m_nRetryReply;
-            return m_filter->m_bEnableBusy ? 250 : static_cast<DWORD>(-1);
-        }
-        return static_cast<DWORD>(-1);
-    }
-    DWORD STDMETHODCALLTYPE MessagePending(HTASK, DWORD, DWORD) override {
-        if (!m_filter) return PENDINGMSG_WAITDEFPROCESS;
-        MSG msg = {};
-        BOOL hasMsg = ::PeekMessageW(&msg, nullptr, 0, 0, PM_NOREMOVE);
-        return m_filter->OnMessagePending(hasMsg ? &msg : nullptr)
-            ? PENDINGMSG_WAITDEFPROCESS
-            : PENDINGMSG_CANCELCALL;
-    }
-
-private:
-    LONG m_refCount;
-    COleMessageFilter* m_filter;
-};
-} } }
-
-namespace openmfc { namespace detail { namespace olecore {
-extern thread_local OleMessageFilterAdapter* g_messageFilterAdapter;
-} } }
-namespace openmfc { namespace detail { namespace olecore {
-extern thread_local IMessageFilter* g_previousMessageFilter;
-} } }
 
 
 

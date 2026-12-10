@@ -4,6 +4,8 @@
 #define OPENMFC_APPCORE_IMPL
 
 #include "detail/OlecoreSupport.h"
+#include "detail/OleDialogAbi.h"
+extern void* g_retailVft_COleControlSite[];
 
 #include "openmfc/afxole.h"
 #include "openmfc/afxmfc.h"
@@ -444,71 +446,19 @@ HWND SiteContainerHwnd(COleControlSite* pSite) {
     return pSite->m_pCtrlCont->m_pWnd->m_hWnd;
 }
 
-// Container members retail COleControlContainer keeps at +0xd0 (the site that
-// holds the mouse capture; written by XOleIPSite::SetCapture 0x23cb30, read by
-// XOleIPSite::GetCapture) and +0xe0 (the count of windowless-active sites;
-// incremented by XOleIPSite::OnInPlaceActivateEx 0x23c640, decremented by
-// OnInPlaceDeactivate 0x23c4e0).  OpenMFC's container declares neither, so
-// they live in this container-keyed list; the external helpers after this
-// namespace expose them to core/ole/COleControlContainer.cpp.
-struct OccContainerSiteState {
-    const COleControlContainer* owner;
-    OccContainerSiteState* next;
-    COleControlSite* captureSite;
-    int windowlessCount;
-};
-OccContainerSiteState* g_occContainerSiteStateHead = nullptr;
-
-OccContainerSiteState* FindOccContainerSiteState(const COleControlContainer* pCont, bool create) {
-    for (OccContainerSiteState* p = g_occContainerSiteStateHead; p; p = p->next) {
-        if (p->owner == pCont) return p;
-    }
-    if (!create) return nullptr;
-    OccContainerSiteState* p = new OccContainerSiteState();
-    p->owner = pCont;
-    p->next = g_occContainerSiteStateHead;
-    p->captureSite = nullptr;
-    p->windowlessCount = 0;
-    g_occContainerSiteStateHead = p;
-    return p;
-}
-
-// A destroyed site must not stay recorded as a container's capture site.
-void ForgetCaptureSite(const COleControlSite* pSite) {
-    for (OccContainerSiteState* p = g_occContainerSiteStateHead; p; p = p->next) {
-        if (p->captureSite == pSite) p->captureSite = nullptr;
-    }
+// Retail capture and windowless state is stored in the container itself.
+void ForgetCaptureSite(const COleControlSite* site) {
+    auto* container = site->m_pCtrlCont;
+    if (container && container->m_pSiteCapture == site) container->m_pSiteCapture = nullptr;
 }
 
 }  // namespace
 
 namespace openmfc { namespace detail { namespace olecore {
-COleControlSite* GetOccContainerCaptureSite(const COleControlContainer* pCont) {
-    OccContainerSiteState* p = FindOccContainerSiteState(pCont, false);
-    return p ? p->captureSite : nullptr;
-}
-void SetOccContainerCaptureSite(COleControlContainer* pCont, COleControlSite* pSite) {
-    if (pCont) FindOccContainerSiteState(pCont, true)->captureSite = pSite;
-}
-int GetOccContainerWindowlessCount(const COleControlContainer* pCont) {
-    OccContainerSiteState* p = FindOccContainerSiteState(pCont, false);
-    return p ? p->windowlessCount : 0;
-}
-void AdjustOccContainerWindowlessCount(COleControlContainer* pCont, int delta) {
-    if (pCont) FindOccContainerSiteState(pCont, true)->windowlessCount += delta;
-}
-void ReleaseOccContainerSiteState(const COleControlContainer* pCont) {
-    OccContainerSiteState** pp = &g_occContainerSiteStateHead;
-    while (*pp) {
-        if ((*pp)->owner == pCont) {
-            OccContainerSiteState* dead = *pp;
-            *pp = dead->next;
-            delete dead;
-            return;
-        }
-        pp = &(*pp)->next;
-    }
-}
+COleControlSite* GetOccContainerCaptureSite(const COleControlContainer* p) { return p ? p->m_pSiteCapture : nullptr; }
+void SetOccContainerCaptureSite(COleControlContainer* p, COleControlSite* site) { if (p) p->m_pSiteCapture = site; }
+int GetOccContainerWindowlessCount(const COleControlContainer* p) { return p ? p->m_nWindowlessControls : 0; }
+void AdjustOccContainerWindowlessCount(COleControlContainer* p, int delta) { if (p) p->m_nWindowlessControls += delta; }
 // Defined in core/ole/COleControlContainer.cpp (retail container +0xd8).
 void SetOccContainerFocusSite(COleControlContainer* pCont, COleControlSite* pSite);
 } } }
@@ -548,9 +498,11 @@ COleControlSite::COleControlSite(COleControlContainer* pCtrlCont)
       m_lpObject(nullptr), m_lpInPlaceObject(nullptr), m_lpDispatch(nullptr),
       m_hWnd(nullptr), m_bInPlaceActive(FALSE), m_dwStyle(0) {
     memset(_olecontrolsite_padding, 0, sizeof(_olecontrolsite_padding));
+    openmfc::ole_dialog_abi::Install(this,g_retailVft_COleControlSite);
 }
 COleControlSite::~COleControlSite() {
-    DestroyControl();
+    openmfc::ole_dialog_abi::Install(this,g_retailVft_COleControlSite);
+    COleControlSite::DestroyControl();
     RemoveControlSiteState(this);
     RemoveSiteExtra(this);
     ForgetCaptureSite(this);
@@ -597,12 +549,12 @@ BOOL COleControlSite::CreateControl(CWnd* pWndCtrl, REFCLSID clsid, const wchar_
 
     ControlSiteAdapter* pAdapter = GetControlSiteAdapter(this, true);
     if (!pAdapter) {
-        DestroyControl();
+        openmfc::ole_dialog_abi::Call<24,BOOL>(this);
         return FALSE;
     }
     hr = m_lpObject->SetClientSite(static_cast<IOleClientSite*>(pAdapter));
     if (FAILED(hr)) {
-        DestroyControl();
+        openmfc::ole_dialog_abi::Call<24,BOOL>(this);
         return FALSE;
     }
     OleSetContainedObject(m_lpObject, TRUE);
@@ -639,6 +591,16 @@ BOOL COleControlSite::CreateControl(CWnd* pWndCtrl, const wchar_t* lpszProgID,
     return CreateControl(pWndCtrl, clsid, L"", dwStyle, rect, nID);
 }
 BOOL COleControlSite::DestroyControl() {
+    // Attached CWnd wrappers and the active-object reference now have live
+    // users through the container's retail interfaces. Clear both on teardown.
+    if(auto* state=GetOleControlSiteState(this,false)) {
+        auto* window=state->windowControl;
+        state->windowControl=nullptr;
+        if(window && window->m_pCtrlSite==this)window->m_pCtrlSite=nullptr;
+        auto* active=state->activeObject;
+        state->activeObject=nullptr;
+        if(active)active->Release();
+    }
     if (m_lpObject) { m_lpObject->SetClientSite(nullptr); }
     if (m_lpObject) { m_lpObject->Release(); m_lpObject = nullptr; }
     if (m_lpInPlaceObject) { m_lpInPlaceObject->Release(); m_lpInPlaceObject = nullptr; }

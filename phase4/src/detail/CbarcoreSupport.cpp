@@ -1,3 +1,4 @@
+extern "C" long __cdecl OpenMfcTaskDialogCallback(struct HWND__*,unsigned int,unsigned long long,long long,long long);
 #include "CbarcoreSupport.h"
 
 IMPLEMENT_DYNAMIC(CToolBar, CControlBar)
@@ -128,39 +129,30 @@ std::vector<int> SplitterSizesFromInfo(int total, const std::vector<SplitterDim>
 std::mutex g_userToolMutex;
 std::unordered_map<void*, UserToolState> g_userTools;
 std::unordered_map<void*, UserToolsManagerState> g_userToolManagers;
-std::mutex g_taskDialogMutex;
-std::unordered_map<CTaskDialog*, TaskDialogState> g_taskDialogs;
 std::mutex g_tabbedPaneMutex;
 std::unordered_map<void*, TabbedPaneState> g_tabbedPanes;
 std::unordered_map<void*, HDC> g_windowlessDCs;
-void AddTaskDialogButton(TaskDialogButtonState& state, int id, const wchar_t* label, int enabled) {
-    auto it = std::find_if(state.buttons.begin(), state.buttons.end(),
-        [id](const TASKDIALOG_BUTTON& button) { return button.nButtonID == id; });
-    std::wstring text = label ? label : L"";
-    if (it == state.buttons.end()) {
-        state.labels.push_back(text);
-        state.buttons.push_back({ id, nullptr });
-    } else {
-        const size_t index = static_cast<size_t>(std::distance(state.buttons.begin(), it));
-        state.labels[index] = text;
-    }
-    for (size_t i = 0; i < state.buttons.size(); ++i) {
-        state.buttons[i].pszButtonText = state.labels[i].c_str();
-    }
-    if (enabled) {
-        state.disabled.erase(id);
-    } else {
-        state.disabled.insert(id);
-    }
+void AddTaskDialogButton(CTaskDialog::CTaskDialogButtonArray& array, int id, const wchar_t* label, int enabled, int elevation) {
+    auto index = FindTaskDialogButtonIndex(array, id);
+    CTaskDialog::_CTaskDialogButton value(id, CString(label), BYTE((enabled ? 1 : 0) | (elevation ? 2 : 0)));
+    if (index < 0) array.Add(value); else array[index] = value;
 }
-TASKDIALOG_BUTTON* FirstTaskDialogButton(TaskDialogButtonState& state) {
-    return state.buttons.empty() ? nullptr : state.buttons.data();
+TASKDIALOG_BUTTON* FirstTaskDialogButton(const CTaskDialog::CTaskDialogButtonArray& array) {
+    auto* out = new TASKDIALOG_BUTTON[array.GetSize()];
+    for (INT_PTR i=0; i<array.GetSize(); ++i) { out[i].nButtonID=array[i].nId; out[i].pszButtonText=array[i].strCaption; }
+    return out;
 }
-ptrdiff_t FindTaskDialogButtonIndex(const TaskDialogButtonState& state, int id) {
-    for (size_t i = 0; i < state.buttons.size(); ++i) {
-        if (state.buttons[i].nButtonID == id) return static_cast<ptrdiff_t>(i);
-    }
+ptrdiff_t FindTaskDialogButtonIndex(const CTaskDialog::CTaskDialogButtonArray& array, int id) {
+    for (INT_PTR i=0; i<array.GetSize(); ++i) if (array[i].nId==id) return i;
     return -1;
+}
+BOOL TaskButtonEnabled(const CTaskDialog::CTaskDialogButtonArray& array, int id) {
+    auto i=FindTaskDialogButtonIndex(array,id);
+    return i>=0 && (array[i].cState & 1)!=0;
+}
+void SetTaskButtonState(CTaskDialog::CTaskDialogButtonArray& array, int id, int enabled, int elevation) {
+    auto i=FindTaskDialogButtonIndex(array,id);
+    if (i>=0) array[i].cState=BYTE((enabled?1:0)|(elevation?2:0));
 }
 int CommonButtonId(int commonButtonFlag) {
     switch (commonButtonFlag) {
@@ -191,32 +183,34 @@ void FillTaskDialogConfig(CTaskDialog* dialog, TASKDIALOGCONFIG& config) {
     config.cbSize = sizeof(TASKDIALOGCONFIG);
     if (!dialog) return;
 
-    config.dwFlags = dialog->m_nTaskDialogOptions;
-    config.dwCommonButtons = dialog->m_nCommonButtons;
-    config.pszWindowTitle = dialog->m_strWindowTitle;
+    config.dwFlags = dialog->m_nFlags;
+
+    config.pfCallback = ::OpenMfcTaskDialogCallback;
+    config.lpCallbackData = reinterpret_cast<LONG_PTR>(dialog);
+    config.dwCommonButtons = dialog->m_nCommonButton;
+    config.pszWindowTitle = dialog->m_strTitle;
     config.pszMainInstruction = dialog->m_strMainInstruction;
     config.pszContent = dialog->m_strContent;
-    config.hMainIcon = dialog->m_hMainIcon;
-    config.hFooterIcon = dialog->m_hFooterIcon;
-    config.pszFooter = dialog->m_strFooterText.IsEmpty() ? nullptr : (const wchar_t*)dialog->m_strFooterText;
+    config.hMainIcon = dialog->m_mainIcon.hIcon;
+    config.hFooterIcon = dialog->m_footerIcon.hIcon;
+    config.pszFooter = dialog->m_strFooter.IsEmpty() ? nullptr : (const wchar_t*)dialog->m_strFooter;
     config.pszVerificationText =
-        dialog->m_strVerificationText.IsEmpty() ? nullptr : (const wchar_t*)dialog->m_strVerificationText;
+        dialog->m_strVerification.IsEmpty() ? nullptr : (const wchar_t*)dialog->m_strVerification;
     config.pszExpandedInformation =
-        dialog->m_strExpandedInfo.IsEmpty() ? nullptr : (const wchar_t*)dialog->m_strExpandedInfo;
+        dialog->m_strInformation.IsEmpty() ? nullptr : (const wchar_t*)dialog->m_strInformation;
     config.pszExpandedControlText =
-        dialog->m_strExpandedControlText.IsEmpty() ? nullptr : (const wchar_t*)dialog->m_strExpandedControlText;
+        dialog->m_strExpand.IsEmpty() ? nullptr : (const wchar_t*)dialog->m_strExpand;
     config.pszCollapsedControlText =
-        dialog->m_strCollapsedControlText.IsEmpty() ? nullptr : (const wchar_t*)dialog->m_strCollapsedControlText;
-    if (dialog->m_nDialogWidth > 0) config.cxWidth = dialog->m_nDialogWidth;
+        dialog->m_strCollapse.IsEmpty() ? nullptr : (const wchar_t*)dialog->m_strCollapse;
+    if (dialog->m_nWidth > 0) config.cxWidth = dialog->m_nWidth;
 
-    std::lock_guard<std::mutex> lock(g_taskDialogMutex);
-    TaskDialogState& state = g_taskDialogs[dialog];
-    config.pButtons = FirstTaskDialogButton(state.commandControls);
-    config.cButtons = static_cast<UINT>(state.commandControls.buttons.size());
-    config.nDefaultButton = state.commandControls.defaultButton;
-    config.pRadioButtons = FirstTaskDialogButton(state.radioButtons);
-    config.cRadioButtons = static_cast<UINT>(state.radioButtons.buttons.size());
-    config.nDefaultRadioButton = state.radioButtons.defaultButton;
+    config.pButtons = FirstTaskDialogButton(dialog->m_aButtons);
+    config.cButtons = static_cast<UINT>(dialog->m_aButtons.GetSize());
+    config.nDefaultButton = dialog->m_nDefaultCommandControl;
+    config.pRadioButtons = FirstTaskDialogButton(dialog->m_aRadioButtons);
+    config.cRadioButtons = static_cast<UINT>(dialog->m_aRadioButtons.GetSize());
+    config.nDefaultRadioButton = dialog->m_nDefaultRadioButton;
+
 }
 void* GetGuidTypeLibCache(const GUID& guid) {
     wchar_t guidText[64] = {};

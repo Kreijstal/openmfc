@@ -12,6 +12,7 @@
 // export short of full coverage.
 #include "openmfc/afx.h"
 #include "openmfc/afxwin.h"
+#include "openmfc/afxole.h"
 #include "openmfc/afxmfc.h"
 #include "openmfc/afxole.h"
 #include "openmfc/afxdisp.h"
@@ -38,7 +39,7 @@ namespace {
 
 // Retail (client-header) layouts of the value types the free operators at the
 // bottom of this file serialize.  They are local on purpose: OpenMFC's own
-// COleCurrency/COleDateTime in include/openmfc/afxole.h carry extra padding
+// COleDateTime in include/openmfc/afxole.h carries extra padding
 // fields, and CTime/CTimeSpan/COleDateTimeSpan are not declared in this tree
 // at all.  The offsets are the ones the retail operator bodies address
 // (+0x0/+0x4/+0x8 for COleCurrency, +0x0/+0x8 for COleDateTime and
@@ -47,16 +48,6 @@ namespace {
 // { ULONG Lo; LONG Hi; } on little-endian), COleDateTime = { DATE m_dt;
 // DateTimeStatus m_status; }, COleDateTimeSpan = { double m_span;
 // DateTimeSpanStatus m_status; }.
-struct S_ArchOleCurrency {
-    unsigned long Lo;       // +0x0  m_cur.Lo
-    long          Hi;       // +0x4  m_cur.Hi
-    long          m_status; // +0x8
-    long          _pad;     // +0xc  (alignment of the 8-byte CURRENCY)
-};
-static_assert(offsetof(S_ArchOleCurrency, Lo) == 0x0, "COleCurrency m_cur.Lo");
-static_assert(offsetof(S_ArchOleCurrency, Hi) == 0x4, "COleCurrency m_cur.Hi");
-static_assert(offsetof(S_ArchOleCurrency, m_status) == 0x8, "COleCurrency m_status");
-static_assert(sizeof(S_ArchOleCurrency) == 0x10, "COleCurrency size");
 
 struct S_ArchOleDate {      // COleDateTime and COleDateTimeSpan
     double m_value;         // +0x0  m_dt / m_span
@@ -450,11 +441,11 @@ extern "C" CArchive* MS_ABI impl___5_YAAEAVCArchive__AEAV0_AEAVCComBSTR_ATL___Z(
 // in this order to curSrc+0x8 (m_status), curSrc+0x4 (m_cur.Hi) and
 // curSrc+0x0 (m_cur.Lo).  Returns ar.
 extern "C" CArchive* MS_ABI impl___5_YAAEAVCArchive__AEAV0_AEAVCOleCurrency___Z(
-        CArchive* ar, S_ArchOleCurrency* cur) {
+        CArchive* ar, COleCurrency* cur) {
     if (ar == nullptr || cur == nullptr) return ar;
-    cur->m_status = ArGet<long>(ar);
-    cur->Hi       = ArGet<long>(ar);
-    cur->Lo       = ArGet<unsigned long>(ar);
+    cur->m_status = static_cast<COleCurrency::CurrencyStatus>(ArGet<long>(ar));
+    cur->m_cur.Hi       = ArGet<long>(ar);
+    cur->m_cur.Lo       = ArGet<unsigned long>(ar);
     return ar;
 }
 
@@ -548,11 +539,11 @@ extern "C" CArchive* MS_ABI impl___6_YAAEAVCArchive__AEAV0_VCComBSTR_ATL___Z(
 // curSrc+0x8 (m_status), curSrc+0x4 (m_cur.Hi), curSrc+0x0 (m_cur.Lo).
 // No destructor call follows (COleCurrency's is trivial).
 extern "C" CArchive* MS_ABI impl___6_YAAEAVCArchive__AEAV0_VCOleCurrency___Z(
-        CArchive* ar, const S_ArchOleCurrency* cur) {
+        CArchive* ar, const COleCurrency* cur) {
     if (ar == nullptr || cur == nullptr) return ar;
     ArPut<long>(ar, cur->m_status);
-    ArPut<long>(ar, cur->Hi);
-    ArPut<unsigned long>(ar, cur->Lo);
+    ArPut<long>(ar, cur->m_cur.Hi);
+    ArPut<unsigned long>(ar, cur->m_cur.Lo);
     return ar;
 }
 

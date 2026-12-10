@@ -1,3 +1,4 @@
+#include "detail/OleDialogAbi.h"
 // COleServerDoc — OpenMFC implementation.
 // Sources: global_ole-2_impl.cpp, olecore.cpp
 
@@ -132,10 +133,7 @@ struct ServerInPlaceState {
 
     struct ReparentedView {
         HWND window = nullptr;
-        HWND parent = nullptr;
         RECT bounds{};
-        LONG_PTR style = 0;
-        LONG_PTR extendedStyle = 0;
         LONG_PTR id = 0;
         bool wasActive = false;
     };
@@ -165,13 +163,13 @@ struct ServerDocAccess {
         doc->COleServerDoc::OnDocWindowActivate(active);
     }
     static void NotifyDocWindowActivate(COleServerDoc* doc, BOOL active) {
-        doc->OnDocWindowActivate(active);
+        openmfc::ole_dialog_abi::Call<94,void>(doc,active);
     }
     static void ResizeBorder(COleServerDoc* doc, LPCRECT border, IOleInPlaceUIWindow* window, BOOL main) {
         doc->COleServerDoc::OnResizeBorder(border, window, main);
     }
     static void NotifyResizeBorder(COleServerDoc* doc, LPCRECT border, IOleInPlaceUIWindow* window, BOOL main) {
-        doc->OnResizeBorder(border, window, main);
+        openmfc::ole_dialog_abi::Call<101,void>(doc,border,window,main);
     }
     static void ShowControlBars(COleServerDoc* doc, CFrameWnd* frame, BOOL show) {
         doc->COleServerDoc::OnShowControlBars(frame, show);
@@ -179,6 +177,12 @@ struct ServerDocAccess {
 };
 }
 
+extern "C" void MS_ABI impl__AfxThrowMemoryException__YAXXZ();
+extern "C" void MS_ABI impl__SendInitialUpdate_CDocument__QEAAXXZ(CDocument*);
+extern "C" void MS_ABI impl__CommitItems_COleDocument__QEAAXHPEAUIStorage___Z(COleDocument*,int,IStorage*);
+
+extern void* const g_retailVft_CServerDoc_XPersistStorage[];
+extern void* const g_retailVft_CServerDoc_XDataObject[];
 namespace {
 using openmfc::detail::olecore::ServerDocAccess;
 using openmfc::detail::olecore::ServerInPlaceState;
@@ -287,23 +291,9 @@ HRESULT GetInPlaceWindowContext(IOleInPlaceSite& site, ServerInPlaceState& state
     return frame ? S_OK : E_FAIL;
 }
 
-// Retail COleServerDoc::m_bCntrVisible (+0x240; OnShowDocument RVA 0x266790
-// (mfc140u) reads/writes `0x240(%rbx)`).  OpenMFC's tail uses +0x240 for
-// m_ownedDocObjectServer, so the flag is kept in this file-local,
-// document-keyed side table; ~COleServerDoc drops the entry.
-std::vector<const COleServerDoc*> g_containerVisibleDocs;
-bool ContainerVisible(const COleServerDoc* doc) {
-    for (const auto* d : g_containerVisibleDocs) if (d == doc) return true;
-    return false;
-}
-void SetContainerVisible(const COleServerDoc* doc, BOOL visible) {
-    for (auto it = g_containerVisibleDocs.begin(); it != g_containerVisibleDocs.end(); ++it) {
-        if (*it == doc) {
-            if (!visible) g_containerVisibleDocs.erase(it);
-            return;
-        }
-    }
-    if (visible) g_containerVisibleDocs.push_back(doc);
+bool ContainerVisible(const COleServerDoc* doc) { return doc->m_retailTail.m_bCntrVisible!=FALSE; }
+void SetContainerVisible(const COleServerDoc* doc,BOOL visible) {
+    const_cast<COleServerDoc*>(doc)->m_retailTail.m_bCntrVisible=visible;
 }
 
 void ReleaseClientSite(COleServerDoc* document) {
@@ -380,7 +370,7 @@ BOOL COleServerDoc::ActivateInPlace() {
     if (!client) return FALSE;
     client->AddRef();
     SiteRef<IOleClientSite> clientRef(client);
-    if (!tail.m_inPlaceState || !tail.m_inPlaceState->uiActive ||
+    if (!tail.m_inPlaceState() || !tail.m_inPlaceState()->uiActive ||
         !tail.m_pInPlaceFrame || !::IsWindow(tail.m_pInPlaceFrame->m_hWnd)) {
         if (auto* server = tail.m_pDocObjectServer; server && server->m_pViewSite) {
             if (ActivateInPlace(server->m_pViewSite, true) != S_OK) return FALSE;
@@ -396,12 +386,12 @@ BOOL COleServerDoc::ActivateInPlace() {
 HRESULT COleServerDoc::ActivateInPlace(IOleInPlaceSite* site, bool docObject) {
     if (!site) return E_FAIL;
     auto& tail = m_retailTail;
-    if (tail.m_inPlaceTransition) return E_UNEXPECTED;
+    if (tail.m_inPlaceTransition()) return E_UNEXPECTED;
     site->AddRef();
     SiteRef<IOleInPlaceSite> siteRef(site);
-    if (tail.m_inPlaceState && (tail.m_inPlaceState->site.get() != site ||
-        (tail.m_pInPlaceFrame && !::IsWindow(tail.m_pInPlaceFrame->m_hWnd)))) OnDeactivate();
-    InPlaceTransition transition(tail.m_inPlaceTransition);
+    if (tail.m_inPlaceState() && (tail.m_inPlaceState()->site.get() != site ||
+        (tail.m_pInPlaceFrame && !::IsWindow(tail.m_pInPlaceFrame->m_hWnd)))) openmfc::ole_dialog_abi::Call<92,void>(this);
+    InPlaceTransition transition(tail.m_inPlaceTransition());
 
     const bool creating = tail.m_pInPlaceFrame == nullptr;
     auto activate = [&]() -> HRESULT {
@@ -417,17 +407,17 @@ HRESULT COleServerDoc::ActivateInPlace(IOleInPlaceSite* site, bool docObject) {
             }
             const HRESULT activated = site->OnInPlaceActivate();
             if (activated != S_OK) return InPlaceResult(activated);
-            tail.m_inPlaceState = state.release();
+            tail.m_inPlaceState() = state.release();
 
-            HWND parent = nullptr;
+            HWND parent=nullptr;
             const HRESULT gotWindow = site->GetWindow(&parent);
             if (FAILED(gotWindow)) return gotWindow;
             if (!::IsWindow(parent)) return E_FAIL;
-            tail.m_pInPlaceFrame = CreateInPlaceFrame(CWnd::FromHandle(parent));
+            tail.m_pInPlaceFrame = openmfc::ole_dialog_abi::Call<99,COleIPFrameWnd*>(this,CWnd::FromHandle(parent));
             if (!tail.m_pInPlaceFrame) return E_FAIL;
         }
 
-        auto& state = *tail.m_inPlaceState;
+        auto& state = *tail.m_inPlaceState();
         if (state.uiActive) return S_OK;
         auto* frame = tail.m_pInPlaceFrame;
         if (creating && docObject) {
@@ -461,7 +451,7 @@ HRESULT COleServerDoc::ActivateInPlace(IOleInPlaceSite* site, bool docObject) {
                 openmfc::detail::colecntrframewnd::InPlaceBarCreation creatingBars(mainBars, documentBars);
                 if (!frame->OnCreateControlBars(mainBars, documentBars)) return E_FAIL;
             }
-            OnSetItemRects(&position, &clip);
+            openmfc::ole_dialog_abi::Call<96,void>(this,&position, &clip);
         }
         if (!::IsWindow(frame->m_hWnd)) return E_FAIL;
         state.activeObjectSet = TRUE;
@@ -556,23 +546,23 @@ COleIPFrameWnd* COleServerDoc::CreateInPlaceFrame(CWnd* parent) {
 
     ServerInPlaceState::ReparentedView saved;
     const HWND window = saved.window = view->m_hWnd;
-    saved.parent = ::GetParent(window);
-    saved.style = ::GetWindowLongPtrW(window, GWL_STYLE);
-    saved.extendedStyle = ::GetWindowLongPtrW(window, GWL_EXSTYLE);
+    m_retailTail.m_pOrigParent=CWnd::FromHandle(::GetParent(window));
+    m_retailTail.m_dwOrigStyle=static_cast<DWORD>(::GetWindowLongPtrW(window,GWL_STYLE));
+    m_retailTail.m_dwOrigStyleEx=static_cast<DWORD>(::GetWindowLongPtrW(window,GWL_EXSTYLE));
     saved.id = ::GetWindowLongPtrW(window, GWLP_ID);
     ::GetWindowRect(window, &saved.bounds);
-    ::MapWindowPoints(nullptr, saved.parent, reinterpret_cast<POINT*>(&saved.bounds), 2);
+    ::MapWindowPoints(nullptr, (m_retailTail.m_pOrigParent?m_retailTail.m_pOrigParent->m_hWnd:nullptr), reinterpret_cast<POINT*>(&saved.bounds), 2);
     auto* previous = view->GetParentFrame();
     saved.wasActive = previous && previous->GetActiveView() == view;
 
     auto& tail = m_retailTail;
-    if (!tail.m_inPlaceState) tail.m_inPlaceState = new ServerInPlaceState;
+    if (!tail.m_inPlaceState()) tail.m_inPlaceState() = new ServerInPlaceState;
     ::SetLastError(0);
     if (!::SetParent(window, frame->m_hWnd) && ::GetLastError()) return nullptr;
-    tail.m_inPlaceState->reusedView = saved;
+    tail.m_inPlaceState()->reusedView = saved;
     if (saved.wasActive) previous->SetActivePreviewView(nullptr);
-    ::SetWindowLongPtrW(window, GWL_STYLE, (saved.style & ~(WS_POPUP | WS_BORDER)) | WS_CHILD);
-    ::SetWindowLongPtrW(window, GWL_EXSTYLE, saved.extendedStyle & ~WS_EX_CLIENTEDGE);
+    ::SetWindowLongPtrW(window, GWL_STYLE, (m_retailTail.m_dwOrigStyle & ~(WS_POPUP | WS_BORDER)) | WS_CHILD);
+    ::SetWindowLongPtrW(window, GWL_EXSTYLE, m_retailTail.m_dwOrigStyleEx & ~WS_EX_CLIENTEDGE);
     ::SetWindowLongPtrW(window, GWLP_ID, AFX_IDW_PANE_FIRST);
     frame->SetActiveView(view, FALSE);
     return static_cast<COleIPFrameWnd*>(owner.Release());
@@ -619,18 +609,18 @@ extern "C" void MS_ABI impl__DestroyInPlaceFrame_COleServerDoc__MEAAXPEAVCOleIPF
 void COleServerDoc::DestroyInPlaceFrame(COleIPFrameWnd* frame) {
     if (!frame) return;
     openmfc::detail::WindowCreationOwner owner(frame);
-    if (auto* state = m_retailTail.m_inPlaceState) {
+    if (auto* state = m_retailTail.m_inPlaceState()) {
         const auto saved = std::exchange(state->reusedView, {});
         const HWND view = saved.window;
-        if (::IsWindow(view) && ::GetParent(view) == frame->m_hWnd && ::IsWindow(saved.parent)) {
-            ::SetParent(view, saved.parent);
-            ::SetWindowLongPtrW(view, GWL_STYLE, saved.style);
-            ::SetWindowLongPtrW(view, GWL_EXSTYLE, saved.extendedStyle);
+        if (::IsWindow(view) && ::GetParent(view) == frame->m_hWnd && ::IsWindow((m_retailTail.m_pOrigParent?m_retailTail.m_pOrigParent->m_hWnd:nullptr))) {
+            ::SetParent(view, (m_retailTail.m_pOrigParent?m_retailTail.m_pOrigParent->m_hWnd:nullptr));
+            ::SetWindowLongPtrW(view, GWL_STYLE, m_retailTail.m_dwOrigStyle);
+            ::SetWindowLongPtrW(view, GWL_EXSTYLE, m_retailTail.m_dwOrigStyleEx);
             ::SetWindowLongPtrW(view, GWLP_ID, saved.id);
             const auto& bounds = saved.bounds;
             ::SetWindowPos(view, nullptr, bounds.left, bounds.top, bounds.right - bounds.left,
                            bounds.bottom - bounds.top, SWP_NOZORDER | SWP_NOACTIVATE | SWP_FRAMECHANGED);
-            ::ShowWindow(view, saved.style & WS_VISIBLE ? SW_SHOWNA : SW_HIDE);
+            ::ShowWindow(view, m_retailTail.m_dwOrigStyle & WS_VISIBLE ? SW_SHOWNA : SW_HIDE);
             if (saved.wasActive) {
                 auto* wrapper = static_cast<CWnd*>(CWnd::FromHandlePermanent(view));
                 if (wrapper && wrapper->IsKindOf(RUNTIME_CLASS(CView))) {
@@ -812,78 +802,103 @@ extern "C" void MS_ABI impl__UpdateUsingHostObj_COleServerDoc__IEAAXIPEAVCCmdUI_
     if (ui) impl__Enable_CCmdUI__UEAAXH_Z(ui, TRUE);
     (void)nID;
 }
+BOOL& COleServerDoc::RetailTailStorage::m_inPlaceTransition() {
+    auto* owner=reinterpret_cast<COleServerDoc*>(reinterpret_cast<BYTE*>(this)-0x230);
+    return GetServerDocState(owner,true)->transition;
+}
+CDocObjectServer*& COleServerDoc::RetailTailStorage::m_ownedDocObjectServer() {
+    auto* owner=reinterpret_cast<COleServerDoc*>(reinterpret_cast<BYTE*>(this)-0x230);
+    return GetServerDocState(owner,true)->ownedServer;
+}
+ServerInPlaceState*& COleServerDoc::RetailTailStorage::m_inPlaceState() {
+    auto* owner=reinterpret_cast<COleServerDoc*>(reinterpret_cast<BYTE*>(this)-0x230);
+    return GetServerDocState(owner,true)->inPlaceState;
+}
 COleServerDoc::COleServerDoc()
-    : COleLinkingDoc(), m_bEmbedded(FALSE) {
+    : COleLinkingDoc() {
     GetServerDocState(this, true);
+    m_retailTail.m_xPersistStorageVftable=const_cast<void**>(g_retailVft_CServerDoc_XPersistStorage);
+    m_retailTail.m_xDataObjectVftable=const_cast<void**>(g_retailVft_CServerDoc_XDataObject);
 }
 COleServerDoc::~COleServerDoc() {
+    openmfc::ole_dialog_abi::RestoreDestructorVptr(this);
     COleServerDoc::OnDeactivate();
+    if(auto* item=std::exchange(m_retailTail.m_pEmbeddedItem,nullptr))
+        impl__ExternalRelease_CCmdTarget__QEAAKXZ(item);
+    auto* active=m_retailTail.m_pDocObjectServer;
+    if(active && active!=m_retailTail.m_ownedDocObjectServer())delete active;
     m_retailTail.m_pDocObjectServer = nullptr;
-    delete std::exchange(m_retailTail.m_ownedDocObjectServer, nullptr);
+    delete std::exchange(m_retailTail.m_ownedDocObjectServer(), nullptr);
     ReleaseClientSite(this);
     ServerDocState* state = GetServerDocState(this, false);
     if (state) {
-        for (COleServerItem* item : state->items) {
+        for (COleServerItem* item : state->items()) {
             if (item && item->m_pServerDoc == this) item->m_pServerDoc = nullptr;
-            if (item && item->m_pDocument == this) item->m_pDocument = nullptr;
+            if (item && item->m_pDocument == this) {
+                auto pos=m_docItemList.Find(item);
+                if(pos!=nullptr)m_docItemList.RemoveAt(pos);
+                item->m_pDocument=nullptr;
+            }
         }
     }
     RemoveServerDocState(this);
     SetContainerVisible(this, FALSE);
 }
 void COleServerDoc::NotifyChanged() {
-    SetModifiedFlag(TRUE);
-    UpdateAllViews(nullptr, 0, nullptr);
+    openmfc::ole_dialog_abi::Call<27,void>(this,TRUE);
+    CDocument::UpdateAllViews(nullptr, 0, nullptr);
 }
 void COleServerDoc::NotifyClosed() {
-    if (m_bRegistered || m_lpMoniker) Revoke();
+    if (m_dwRegister || m_lpMoniker) Revoke();
 }
 void COleServerDoc::NotifyRename(const wchar_t* lpszNewName) {
     const wchar_t* newName = lpszNewName ? lpszNewName : L"";
-    SetTitle(newName);
+    openmfc::ole_dialog_abi::Call<23,void>(this,newName);
     if (*newName) {
-        SetPathName(newName, FALSE);
-        RegisterIfServerAttached(newName, FALSE);
+        openmfc::ole_dialog_abi::Call<24,void>(this,newName, FALSE);
+        openmfc::ole_dialog_abi::Call<84,BOOL>(this,newName, FALSE);
     }
 }
 void COleServerDoc::NotifySaved() {
-    SetModifiedFlag(FALSE);
+    openmfc::ole_dialog_abi::Call<27,void>(this,FALSE);
 }
 void COleServerDoc::SaveEmbedding() {
-    const wchar_t* path = GetPathName();
+    const wchar_t* path = CDocument::GetPathName();
     if (path && *path) {
-        OnSaveDocument(path);
+        openmfc::ole_dialog_abi::Call<34,BOOL>(this,path);
     } else {
-        SetModifiedFlag(FALSE);
+        openmfc::ole_dialog_abi::Call<27,void>(this,FALSE);
     }
 }
-COleClientItem* COleServerDoc::GetEmbeddedItem() {
-    return OnGetEmbeddedItem();
+COleServerItem* COleServerDoc::GetEmbeddedItem() {
+    // Retail RVA 0x265a40: lazy virtual creation, cached with an external ref.
+    if(!m_retailTail.m_pEmbeddedItem) {
+        auto* item=openmfc::ole_dialog_abi::Call<86,COleServerItem*>(this);
+        m_retailTail.m_pEmbeddedItem=item;
+        if(item)impl__ExternalAddRef_CCmdTarget__QEAAKXZ(item);
+    }
+    return m_retailTail.m_pEmbeddedItem;
 }
-COleServerItem* COleServerDoc::GetEmbeddedServerItem() {
-    ServerDocState* state = GetServerDocState(this, false);
-    if (!state || state->items.empty()) return nullptr;
-    return state->items.front();
-}
+COleServerItem* COleServerDoc::GetEmbeddedServerItem() { return COleServerDoc::GetEmbeddedItem(); }
 COleServerItem* COleServerDoc::GetLinkedServerItem(const wchar_t* lpszItemName) {
     ServerDocState* state = GetServerDocState(this, false);
-    if (!state || state->items.empty()) return nullptr;
-    if (!lpszItemName || !*lpszItemName) return state->items.front();
+    if (!state || state->items().empty()) return nullptr;
+    if (!lpszItemName || !*lpszItemName) return state->items().front();
     size_t index = ParseLinkedItemIndex(lpszItemName);
-    if (index != 0 && index <= state->items.size()) return state->items[index - 1];
-    for (COleServerItem* item : state->items) {
+    if (index != 0 && index <= state->items().size()) return state->items()[index - 1];
+    for (COleServerItem* item : state->items()) {
         if (!item) continue;
         COleServerDoc* itemDoc = item->GetDocument();
         const wchar_t* title = itemDoc ? itemDoc->GetTitle() : nullptr;
         if (title && wcscmp(title, lpszItemName) == 0) return item;
     }
-    return state->items.size() == 1 ? state->items.front() : nullptr;
+    return state->items().size() == 1 ? state->items().front() : nullptr;
 }
 BOOL COleServerDoc::OnSetHostNames(const wchar_t* lpszHost, const wchar_t* lpszHostObj) {
     ServerDocState* state = GetServerDocState(this, true);
     if (state) {
         state->hostName = lpszHost ? lpszHost : L"";
-        state->hostObjectName = lpszHostObj ? lpszHostObj : L"";
+        state->hostObjectName() = lpszHostObj ? lpszHostObj : L"";
     }
     return TRUE;
 }
@@ -992,7 +1007,7 @@ extern "C" int MS_ABI impl__OnUpdateDocument_COleServerDoc__UEAAHXZ(COleServerDo
 //                  !SaveModifiedPrompt())                        // 0x264d40
 //             AfxThrowOleException(OLE_E_PROMPTSAVECANCELLED);   // 0x25e200, 0x8004000c
 //     }
-//     if (m_pInPlaceFrame@0x250 != NULL) OnDeactivate();         // slot 92
+//     if (m_pInPlaceFrame@0x250 != NULL) openmfc::ole_dialog_abi::Call<92,void>(this);         // slot 92
 //     BOOL bAutoDelete = m_bAutoDelete@0x120; m_bAutoDelete = FALSE;
 //     OnCloseDocument();                                         // slot 35
 //     m_bAutoDelete = bAutoDelete;
@@ -1029,7 +1044,7 @@ extern "C" void MS_ABI impl__OnClose_COleServerDoc__MEAAXW4tagOLECLOSE___Z(
                 impl__AfxThrowOleException__YAXJ_Z(OLE_E_PROMPTSAVECANCELLED);
         }
     }
-    if (document->m_retailTail.m_pInPlaceFrame) document->OnDeactivate();
+    if (document->m_retailTail.m_pInPlaceFrame) openmfc::ole_dialog_abi::Call<92,void>(document);
     const BOOL autoDelete = std::exchange(document->m_bAutoDelete, FALSE);
     try {
         document->OnCloseDocument();
@@ -1099,10 +1114,10 @@ extern "C" void MS_ABI impl__OnCloseDocument_COleServerDoc__UEAAXXZ(COleServerDo
     if (!pThis) return;
     if (impl__IsSearchAndOrganizeHandler_CDocument__QEBAHXZ(pThis)) return;
 
-    if (pThis->m_retailTail.m_inPlaceTransition) return;
+    if (pThis->m_retailTail.m_inPlaceTransition()) return;
     ::InterlockedIncrement(RefWord(pThis));
-    if (pThis->m_retailTail.m_inPlaceState || pThis->m_retailTail.m_pInPlaceFrame)
-        pThis->OnDeactivate();
+    if (pThis->m_retailTail.m_inPlaceState() || pThis->m_retailTail.m_pInPlaceFrame)
+        openmfc::ole_dialog_abi::Call<92,void>(pThis);
 
     impl__UpdateVisibleLock_COleLinkingDoc__IEAAXHH_Z(pThis, FALSE, FALSE);
     impl__NotifyAllItems_COleServerDoc__IEAAXW4OLE_NOTIFICATION___K_Z(pThis, 2 /*OLE_CLOSED*/, 0);
@@ -1130,23 +1145,23 @@ extern "C" void MS_ABI impl__OnDeactivate_COleServerDoc__UEAAXXZ(COleServerDoc* 
 
 void COleServerDoc::OnDeactivate() {
     auto& tail = m_retailTail;
-    if (tail.m_inPlaceTransition || (!tail.m_pInPlaceFrame && !tail.m_inPlaceState)) return;
-    InPlaceTransition transition(tail.m_inPlaceTransition);
-    if (tail.m_inPlaceState && tail.m_inPlaceState->uiActive) OnDeactivateUI(FALSE);
+    if (tail.m_inPlaceTransition() || (!tail.m_pInPlaceFrame && !tail.m_inPlaceState())) return;
+    InPlaceTransition transition(tail.m_inPlaceTransition());
+    if (tail.m_inPlaceState() && tail.m_inPlaceState()->uiActive) openmfc::ole_dialog_abi::Call<93,void>(this,FALSE);
     DeactivateInPlace();
 }
 
 void COleServerDoc::DeactivateInPlace() {
     auto& tail = m_retailTail;
     DeactivateInPlaceUI(FALSE);
-    if (auto* state = tail.m_inPlaceState) {
+    if (auto* state = tail.m_inPlaceState()) {
         if (auto* frame = tail.m_pInPlaceFrame)
             frame->SetInPlaceControlBarFrames(nullptr, nullptr, nullptr, {});
         state->mainBars.wrapper.reset();
         state->documentBars.wrapper.reset();
     }
-    if (auto* frame = std::exchange(tail.m_pInPlaceFrame, nullptr)) DestroyInPlaceFrame(frame);
-    std::unique_ptr<ServerInPlaceState> state(std::exchange(tail.m_inPlaceState, nullptr));
+    if (auto* frame = std::exchange(tail.m_pInPlaceFrame, nullptr)) openmfc::ole_dialog_abi::Call<100,void>(this,frame);
+    std::unique_ptr<ServerInPlaceState> state(std::exchange(tail.m_inPlaceState(), nullptr));
     if (state && state->site) state->site->OnInPlaceDeactivate();
 }
 
@@ -1158,13 +1173,13 @@ extern "C" void MS_ABI impl__OnDeactivateUI_COleServerDoc__UEAAXH_Z(
 
 void COleServerDoc::OnDeactivateUI(BOOL undoable) {
     auto& tail = m_retailTail;
-    if (tail.m_inPlaceTransition) return;
-    InPlaceTransition transition(tail.m_inPlaceTransition);
+    if (tail.m_inPlaceTransition()) return;
+    InPlaceTransition transition(tail.m_inPlaceTransition());
     DeactivateInPlaceUI(undoable);
 }
 
 void COleServerDoc::DeactivateInPlaceUI(BOOL undoable) {
-    auto* state = m_retailTail.m_inPlaceState;
+    auto* state = m_retailTail.m_inPlaceState();
     if (!state || !std::exchange(state->uiActive, FALSE)) return;
     state->windowActive = false;
     ReleaseInPlaceBorders();
@@ -1184,11 +1199,11 @@ extern "C" void MS_ABI impl__OnDocWindowActivate_COleServerDoc__UEAAXH_Z(
 
 void COleServerDoc::OnDocWindowActivate(BOOL active) {
     auto& tail = m_retailTail;
-    auto* state = tail.m_inPlaceState;
+    auto* state = tail.m_inPlaceState();
     auto* frame = tail.m_pInPlaceFrame;
     if (!state || !state->uiActive || !frame || !::IsWindow(frame->m_hWnd) ||
-        state->windowActive == (active != FALSE) || tail.m_inPlaceTransition) return;
-    InPlaceTransition transition(tail.m_inPlaceTransition);
+        state->windowActive == (active != FALSE) || tail.m_inPlaceTransition()) return;
+    InPlaceTransition transition(tail.m_inPlaceTransition());
 
     const HRESULT menu = frame->SetSharedMenuActive(active);
     if (active && menu != S_OK) {
@@ -1207,22 +1222,22 @@ void COleServerDoc::OnDocWindowActivate(BOOL active) {
 }
 
 void COleServerDoc::RecalcContainerControlBars(CFrameWnd* frame) {
-    auto* state = m_retailTail.m_inPlaceState;
+    auto* state = m_retailTail.m_inPlaceState();
     if (!state || !frame) return;
     if (frame == state->mainBars.wrapper.get())
-        OnResizeBorder(nullptr, state->frame.get(), TRUE);
+        openmfc::ole_dialog_abi::Call<101,void>(this,nullptr, state->frame.get(), TRUE);
     else if (frame == state->documentBars.wrapper.get())
-        OnResizeBorder(nullptr, state->document.get(), FALSE);
+        openmfc::ole_dialog_abi::Call<101,void>(this,nullptr, state->document.get(), FALSE);
 }
 
 void COleServerDoc::ReleaseInPlaceBorders() {
-    auto* state = m_retailTail.m_inPlaceState;
+    auto* state = m_retailTail.m_inPlaceState();
     if (!state) return;
     auto hide = [this](ServerInPlaceState::ControlBarFrame& bars, IOleInPlaceUIWindow* window) {
         auto* wrapper = bars.wrapper.get();
         if (!wrapper) return;
         if (HasInPlaceBars(wrapper)) {
-            OnShowControlBars(wrapper, FALSE);
+            openmfc::ole_dialog_abi::Call<95,void>(this,wrapper, FALSE);
             LayoutInPlaceBars(wrapper, nullptr, nullptr);
         }
         if (bars.reserved && window && window->SetBorderSpace(nullptr) == S_OK) bars.reserved = false;
@@ -1263,12 +1278,10 @@ extern "C" long MS_ABI impl__OnExecOleCmd_COleServerDoc__MEAAJPEBU_GUID__KKPEAUt
 // CDocument virtual, so the rest is transcribed as written.
 // Symbol: ?OnFileSaveCopyAs@COleServerDoc@@IEAAXXZ
 extern "C" void MS_ABI impl__OnFileSaveCopyAs_COleServerDoc__IEAAXXZ(COleServerDoc* pThis) {
-    if (!pThis) return;
-    // TODO(clean-room): retail also detaches and restores m_lpRootStg
-    // (COleDocument, retail offset 0x1c8) around the save; not modeled.
-    pThis->m_bRemember = FALSE;
-    pThis->DoSave(nullptr, FALSE);
-    pThis->m_bRemember = TRUE;
+    auto* storage=pThis->m_lpRootStg;pThis->m_lpRootStg=nullptr;pThis->m_bRemember=FALSE;
+    try { openmfc::ole_dialog_abi::Call<58,BOOL>(pThis,static_cast<LPCWSTR>(nullptr),FALSE); }
+    catch(...) { pThis->m_lpRootStg=storage;pThis->m_bRemember=TRUE;throw; }
+    pThis->m_lpRootStg=storage;pThis->m_bRemember=TRUE;
 }
 
 // COleServerDoc::OnFileUpdate() — retail 0x265200 is exactly two virtual
@@ -1319,20 +1332,8 @@ namespace {
 // ContextSensitiveHelp passes to GetInterface (mfc140u .rdata 0x2d9be8).
 const GUID kIID_IOleInPlaceActiveObject = { 0x00000117, 0x0000, 0x0000, { 0xC0,0,0,0,0,0,0,0x46 } };
 
-// Retail COleLinkingDoc::m_bDeferErrors (+0x1f0), which XPersistStorage::Load
-// (0x268280) and ::Save (0x268310) bump with `incl 0x1f0(%rbx)` before calling
-// EndDeferErrors (0x25e650), which decrements it.  OpenMFC's EndDeferErrors
-// decrements S_COleLinkingDocExtra::nDeferErrors, which core/ole/
-// COleLinkingDoc.cpp lays over the protected m_linkingState bytes at
-// doc+0x1f8 (+0x10 within the overlay: pFactory 8, dwRegister 4,
-// bVisibleLock 4).  m_linkingState directly follows m_lpMoniker (public,
-// asserted at +0x1f0 below and in COleLinkingDoc.cpp) and is pointer-aligned.
-constexpr size_t kOff_LinkingDoc_nDeferErrors = 0x208;
-static_assert(offsetof(COleLinkingDoc, m_lpMoniker) == 0x1f0 && sizeof(LPMONIKER) == 8,
-              "COleLinkingDoc m_linkingState overlay must start at +0x1f8");
-int& DeferErrorDepth(COleServerDoc* doc) {
-    return *reinterpret_cast<int*>(reinterpret_cast<char*>(doc) + kOff_LinkingDoc_nDeferErrors);
-}
+// Retail defer-error depth at +0x1f0 (Load 0x268280, EndDeferErrors 0x25e650).
+int& DeferErrorDepth(COleServerDoc* doc) { return doc->m_bDeferErrors; }
 
 // The shared shape of the XDataObject / XOleObject forwarders (retail RVAs at
 // each use): AFX_MANAGE_STATE(m_pModuleState); TRY { pItem =
@@ -1454,18 +1455,22 @@ extern "C" COleServerItem* MS_ABI impl__OnGetLinkedItem_COleServerDoc__UEAAPEAVC
 //     if (!OnNewDocument())                   // vtable 0x100 (slot 32)
 //         AfxThrowMemoryException();          // 0x2276c0
 //     AfxGetModuleState()->m_bUserCtrl = bUserCtrl;
-//     SetModifiedFlag(TRUE);                  // vtable 0xd8 (slot 27)
+//     openmfc::ole_dialog_abi::Call<27,void>(this,TRUE);                  // vtable 0xd8 (slot 27)
 //     SendInitialUpdate();                    // tail jmp 0x21c7e0
-// STUB: needs write access to COleDocument::m_lpRootStg, which OpenMFC keeps in
-// core/ole/COleDocument.cpp's file-private OleDocExtra side table (the
-// afxole.h m_retailTail.m_lpRootStg view is not what COleDocument's
-// load/save paths read).  Running the rest without the storage handoff would
-// make OnNewDocument create a temporary docfile and later saves would never
-// reach the container's storage, so the body stays empty.
 // Symbol: ?OnNewEmbedding@COleServerDoc@@MEAAXPEAUIStorage@@@Z
 extern "C" void MS_ABI impl__OnNewEmbedding_COleServerDoc__MEAAXPEAUIStorage___Z(
     COleServerDoc* pThis, IStorage* lpStorage) {
-    (void)pThis; (void)lpStorage;
+    using openmfc::ole_dialog_abi::Call;
+    const BOOL user=impl__AfxOleGetUserCtrl__YAHXZ();
+    Call<31,void>(pThis);
+    lpStorage->AddRef();
+    if(pThis->m_lpRootStg)pThis->m_lpRootStg->Release();
+    pThis->m_lpRootStg=lpStorage;
+    pThis->m_strPathName.Empty();pThis->m_bEmbedded=TRUE;
+    if(!Call<32,BOOL>(pThis))impl__AfxThrowMemoryException__YAXXZ();
+    impl__AfxOleSetUserCtrl__YAXH_Z(user);
+    Call<27,void>(pThis,TRUE);
+    impl__SendInitialUpdate_CDocument__QEAAXXZ(pThis);
 }
 
 // COleServerDoc::OnOpenEmbedding(LPSTORAGE) — retail RVA 0x266c60 (mfc140u):
@@ -1477,15 +1482,22 @@ extern "C" void MS_ABI impl__OnNewEmbedding_COleServerDoc__MEAAXPEAUIStorage___Z
 //         AfxThrowMemoryException();
 //     m_strPathName@0x48.Empty();  m_bEmbedded@0x124 = TRUE;
 //     AfxGetModuleState()->m_bUserCtrl = bUserCtrl;
-//     SetModifiedFlag(FALSE);                 // vtable 0xd8
+//     openmfc::ole_dialog_abi::Call<27,void>(this,FALSE);                 // vtable 0xd8
 //     SendInitialUpdate();                    // tail jmp 0x21c7e0
-// STUB: same blocker as OnNewEmbedding -- OnOpenDocument(NULL) loads from
-// m_lpRootStg, which lives in COleDocument.cpp's private OleDocExtra table and
-// cannot be set from this translation unit.
 // Symbol: ?OnOpenEmbedding@COleServerDoc@@MEAAXPEAUIStorage@@@Z
 extern "C" void MS_ABI impl__OnOpenEmbedding_COleServerDoc__MEAAXPEAUIStorage___Z(
     COleServerDoc* pThis, IStorage* lpStorage) {
-    (void)pThis; (void)lpStorage;
+    using openmfc::ole_dialog_abi::Call;
+    const BOOL user=impl__AfxOleGetUserCtrl__YAHXZ();
+    Call<31,void>(pThis);
+    lpStorage->AddRef();
+    if(pThis->m_lpRootStg)pThis->m_lpRootStg->Release();
+    pThis->m_lpRootStg=lpStorage;
+    if(!Call<33,BOOL>(pThis,static_cast<LPCWSTR>(nullptr)))impl__AfxThrowMemoryException__YAXXZ();
+    pThis->m_strPathName.Empty();pThis->m_bEmbedded=TRUE;
+    impl__AfxOleSetUserCtrl__YAXH_Z(user);
+    Call<27,void>(pThis,FALSE);
+    impl__SendInitialUpdate_CDocument__QEAAXXZ(pThis);
 }
 
 // COleServerDoc::OnReactivateAndUndo() — DECODED (wave-4 review).  The
@@ -1514,14 +1526,14 @@ extern "C" void MS_ABI impl__OnResizeBorder_COleServerDoc__UEAAXPEBUtagRECT__PEA
 
 void COleServerDoc::OnResizeBorder(LPCRECT border, IOleInPlaceUIWindow* window, BOOL main) {
     auto& tail = m_retailTail;
-    auto* state = tail.m_inPlaceState;
+    auto* state = tail.m_inPlaceState();
     if (!state || !state->uiActive || !state->windowActive || !window) return;
     auto& bars = main ? state->mainBars : state->documentBars;
     auto* wrapper = bars.wrapper.get();
     if (!wrapper || !::IsWindow(wrapper->m_hWnd) || bars.resizing) return;
     if (!HasInPlaceBars(wrapper) && !bars.reserved) return;
 
-    InPlaceTransition transition(tail.m_inPlaceTransition);
+    InPlaceTransition transition(tail.m_inPlaceTransition());
     bars.resizing = true;
     struct ResetResize {
         bool& flag;
@@ -1531,7 +1543,7 @@ void COleServerDoc::OnResizeBorder(LPCRECT border, IOleInPlaceUIWindow* window, 
     RECT available{};
     if (border) available = *border;
     const auto hide = [&] {
-        OnShowControlBars(wrapper, FALSE);
+        openmfc::ole_dialog_abi::Call<95,void>(this,wrapper, FALSE);
         LayoutInPlaceBars(wrapper, nullptr, nullptr);
         if (window->SetBorderSpace(nullptr) == S_OK) bars.reserved = false;
     };
@@ -1542,7 +1554,7 @@ void COleServerDoc::OnResizeBorder(LPCRECT border, IOleInPlaceUIWindow* window, 
         return;
     }
 
-    OnShowControlBars(wrapper, TRUE);
+    openmfc::ole_dialog_abi::Call<95,void>(this,wrapper, TRUE);
     RECT remaining{};
     LayoutInPlaceBars(wrapper, &remaining, &available);
     const RECT widths{remaining.left - available.left, remaining.top - available.top,
@@ -1585,14 +1597,14 @@ extern "C" int MS_ABI impl__OnSaveDocument_COleServerDoc__UEAAHPEB_W_Z(
     COleServerDoc* pThis, const wchar_t* lpszPathName)
 {
     if (!pThis) return FALSE;
-    int bModified = pThis->IsModified();
+    int bModified = openmfc::ole_dialog_abi::Call<26,BOOL>(pThis);
     int bRemember = pThis->m_bRemember;
     if (!impl__OnSaveDocument_CDocument__UEAAHPEB_W_Z(pThis, lpszPathName))
         return FALSE;
     if (!bRemember)
-        pThis->SetModifiedFlag(bModified);
+        openmfc::ole_dialog_abi::Call<27,void>(pThis,bModified);
     if (lpszPathName != nullptr && bRemember &&
-        impl__AfxComparePath__YAHPEB_W0_Z(pThis->GetPathName(), lpszPathName)) {
+        impl__AfxComparePath__YAHPEB_W0_Z(pThis->CDocument::GetPathName(), lpszPathName)) {
         // OLE_SAVED == 1 in the OLE_NOTIFICATION enum; NotifyAllItems is
         // defined earlier in this file (still a no-op: the per-item notify
         // path is not modeled).
@@ -1612,13 +1624,19 @@ extern "C" int MS_ABI impl__OnSaveDocument_COleServerDoc__UEAAHPEB_W_Z(
 //     m_lpRootStg = lpOrigStg;
 // (The 0x1d0 word is COleDocument::m_bSameAsLoad per the retail afxole.h
 // member order, not m_bCompoundFile as older notes in this file said.)
-// STUB: m_lpRootStg and m_bSameAsLoad both live in COleDocument.cpp's private
-// OleDocExtra side table; without redirecting the root storage the save would
-// go to the document's own storage instead of the embedding's.
 // Symbol: ?OnSaveEmbedding@COleServerDoc@@MEAAXPEAUIStorage@@@Z
 extern "C" void MS_ABI impl__OnSaveEmbedding_COleServerDoc__MEAAXPEAUIStorage___Z(
     COleServerDoc* pThis, IStorage* lpStorage) {
-    (void)pThis; (void)lpStorage;
+    const BOOL user=impl__AfxOleGetUserCtrl__YAHXZ();
+    auto* original=pThis->m_lpRootStg;
+    if(!pThis->m_bSameAsLoad)pThis->m_lpRootStg=lpStorage;
+    try {
+        if(!openmfc::ole_dialog_abi::Call<34,BOOL>(pThis,static_cast<LPCWSTR>(nullptr)))
+            impl__AfxThrowMemoryException__YAXXZ();
+    } catch(...) {
+        pThis->m_lpRootStg=original;impl__AfxOleSetUserCtrl__YAXH_Z(user);throw;
+    }
+    impl__AfxOleSetUserCtrl__YAXH_Z(user);pThis->m_lpRootStg=original;
 }
 
 // Symbol: ?OnSetItemRects@COleServerDoc@@MEAAXPEBUtagRECT@@0@Z
@@ -1662,7 +1680,7 @@ void COleServerDoc::OnShowControlBars(CFrameWnd* frame, BOOL show) {
 // COleServerDoc::OnShowDocument(BOOL) — retail RVA 0x266790 (mfc140u),
 // transcribed (pApp = AfxGetModuleState()->m_pCurrentWinApp):
 //   bShow:
-//     if (m_pInPlaceFrame@0x250) OnDeactivate();             // vtable 0x2e0
+//     if (m_pInPlaceFrame@0x250) openmfc::ole_dialog_abi::Call<92,void>(this);             // vtable 0x2e0
 //     if ((pFrame = GetFirstFrame()) != NULL) {               // 0x254980
 //         if (!::IsWindowVisible(pFrame->m_hWnd) && m_lpClientSite@0x230)
 //             m_lpClientSite->ShowObject();                  // slot 6 (0x30)
@@ -1683,7 +1701,7 @@ void COleServerDoc::OnShowControlBars(CFrameWnd* frame, BOOL show) {
 //     if (!m_bEmbedded@0x124) AfxGetModuleState()->m_bUserCtrl@0x64 = TRUE;
 //   !bShow:
 //     if (m_pInPlaceFrame) {
-//         if (m_pInPlaceFrame->m_bUIActive@0x1d8) OnDeactivateUI(FALSE);  // 0x2e8
+//         if (m_pInPlaceFrame->m_bUIActive@0x1d8) openmfc::ole_dialog_abi::Call<93,void>(this,FALSE);  // 0x2e8
 //         if (m_pInPlaceFrame) m_pInPlaceFrame->ActivateFrame(SW_HIDE);
 //         return;
 //     }
@@ -1729,7 +1747,7 @@ extern "C" void MS_ABI impl__OnShowDocument_COleServerDoc__MEAAXH_Z(
     auto& tail = pThis->m_retailTail;
     CWinApp* pApp = AfxGetApp();
     if (bShow) {
-        if (tail.m_pInPlaceFrame) pThis->OnDeactivate();
+        if (tail.m_pInPlaceFrame) openmfc::ole_dialog_abi::Call<92,void>(pThis);
         auto* pFrame = static_cast<CFrameWnd*>(impl__GetFirstFrame_COleDocument__QEAAPEAVCFrameWnd__XZ(pThis));
         if (pFrame) {
             if (!::IsWindowVisible(pFrame->m_hWnd) && tail.m_clientSite)
@@ -1751,17 +1769,17 @@ extern "C" void MS_ABI impl__OnShowDocument_COleServerDoc__MEAAXH_Z(
                     ::SetForegroundWindow(previous);
             }
         }
-        if (!pThis->m_bEmbedded) impl__AfxOleSetUserCtrl__YAXH_Z(TRUE);
+        if (!pThis->IsEmbedded()) impl__AfxOleSetUserCtrl__YAXH_Z(TRUE);
     } else {
         if (tail.m_pInPlaceFrame) {
-            if (tail.m_inPlaceState && tail.m_inPlaceState->uiActive) pThis->OnDeactivateUI(FALSE);
+            if (tail.m_inPlaceState() && tail.m_inPlaceState()->uiActive) openmfc::ole_dialog_abi::Call<93,void>(pThis,FALSE);
             if (auto* frame = tail.m_pInPlaceFrame) frame->ActivateFrame(SW_HIDE);
             return;
         }
-        void* pos = pThis->GetFirstViewPosition();
+        void* pos = openmfc::ole_dialog_abi::Call<28,void*>(pThis);
         if (pos) {
             auto* pMainFrame = static_cast<CFrameWnd*>(impl__GetFirstFrame_COleDocument__QEAAPEAVCFrameWnd__XZ(pThis));
-            CView* pView = pThis->GetNextView(pos);
+            CView* pView = openmfc::ole_dialog_abi::Call<29,CView*>(pThis,&pos);
             CFrameWnd* pActive = nullptr;
             const auto close = [&](CFrameWnd* frame) {
                 impl__PreCloseFrame_CDocument__UEAAXPEAVCFrameWnd___Z(pThis, frame);
@@ -1772,7 +1790,7 @@ extern "C" void MS_ABI impl__OnShowDocument_COleServerDoc__MEAAXH_Z(
                 CFrameWnd* pFrame = impl__GetParentFrame_CWnd__QEBAPEAVCFrameWnd__XZ(pView);
                 if (!pFrame) impl__AfxThrowInvalidArgException__YAXXZ();
                 do {
-                    pView = pThis->GetNextView(pos);
+                    pView = openmfc::ole_dialog_abi::Call<29,CView*>(pThis,&pos);
                 } while (pView && impl__GetParentFrame_CWnd__QEBAPEAVCFrameWnd__XZ(pView) == pFrame);
                 CFrameWnd* pParent = impl__GetParentFrame_CWnd__QEBAPEAVCFrameWnd__XZ(pFrame);
                 if (pParent && pParent->GetActiveFrame() == pFrame) pActive = pFrame;
@@ -1801,7 +1819,7 @@ extern "C" void MS_ABI impl__OnShowDocument_COleServerDoc__MEAAXH_Z(
 // Symbol: ?OnUpdateDocument@COleServerDoc@@UEAAHXZ
 extern "C" int MS_ABI impl__OnUpdateDocument_COleServerDoc__UEAAHXZ(COleServerDoc* pThis) {
     if (!pThis) return TRUE;
-    if (pThis->IsModified())
+    if (openmfc::ole_dialog_abi::Call<26,BOOL>(pThis))
         pThis->SaveEmbedding();
     return TRUE;
 }
@@ -1875,7 +1893,7 @@ extern "C" int MS_ABI impl__SaveModified_COleServerDoc__MEAAHXZ(COleServerDoc* p
 // Symbol: ?SaveModifiedPrompt@COleServerDoc@@IEAAHXZ
 extern "C" int MS_ABI impl__SaveModifiedPrompt_COleServerDoc__IEAAHXZ(COleServerDoc* pThis) {
     if (!pThis) return TRUE;
-    return pThis->SaveModified();
+    return openmfc::ole_dialog_abi::Call<56,BOOL>(pThis);
 }
 
 // COleServerDoc::ScrollContainerBy(CSize) — retail RVA 0x268070 (mfc140u):
@@ -1917,7 +1935,7 @@ extern "C" void MS_ABI impl__UpdateAllItems_COleServerDoc__QEAAXPEAVCOleServerIt
     if (!pThis) return;
     ServerDocState* state = GetServerDocState(pThis, false);
     if (!state) return;
-    const std::vector<COleServerItem*> items = state->items;   // OnUpdate may add/remove items
+    const std::vector<COleServerItem*> items = state->items();   // OnUpdate may add/remove items
     for (COleServerItem* item : items) {
         if (item && item != pSender)
             impl__OnUpdate_COleServerItem__UEAAXPEAV1__JPEAVCObject__W4tagDVASPECT___Z(
@@ -2061,7 +2079,7 @@ extern "C" long MS_ABI impl__DoVerb_XOleObject_COleServerDoc__UEAAJJPEAUtagMSG__
         if (FAILED(attached)) return attached;
     }
     if (verb == OLEIVERB_HIDE) {
-        document->OnDeactivate();
+        openmfc::ole_dialog_abi::Call<92,void>(document);
         return S_OK;
     }
     if (verb == OLEIVERB_PRIMARY || verb == OLEIVERB_SHOW ||
@@ -2348,7 +2366,7 @@ extern "C" long MS_ABI impl__GetMiscStatus_XOleObject_COleServerDoc__UEAAJKPEAK_
 //     if (ppmk == NULL)                       // %r9, the 4th argument
 //         return E_POINTER;                   // 0x80004003
 //     COleServerDoc* pThis = this - 0x278;
-//     LPMONIKER pmk = pThis->GetMoniker(dwAssign);   // vtable slot 78 (0x270),
+//     LPMONIKER pmk = openmfc::ole_dialog_abi::Call<78,IMoniker*>(pThis,dwAssign);   // vtable slot 78 (0x270),
 //                                                    // retail 0x2650e0
 //     *ppmk = pmk;
 //     return pmk != NULL ? S_OK : E_FAIL;     // neg/sbb/not/and 0x80004005
@@ -2430,7 +2448,7 @@ extern "C" long MS_ABI impl__GetWindow_XOleInPlaceObject_COleServerDoc__UEAAJPEA
 // (mfc140u), transcribed:
 //     COleServerDoc* pThis = this - 0x270;
 //     if (pThis->m_lpRootStg@0x1c8 != NULL) {
-//         POSITION pos = pThis->GetStartPosition();          // vtable 0x238
+//         POSITION pos = openmfc::ole_dialog_abi::Call<71,COleClientItem*>(pThis);          // vtable 0x238
 //         while ((pItem = GetNextItemOfKind(pos,              // 0x254120
 //                     RUNTIME_CLASS(COleClientItem))) != NULL) {  // .rdata 0x32e788
 //             IPersistStorage* p = QI(pItem->m_lpObject, IID_IPersistStorage);
@@ -2440,14 +2458,23 @@ extern "C" long MS_ABI impl__GetWindow_XOleInPlaceObject_COleServerDoc__UEAAJPEA
 //         RELEASE(pThis->m_lpRootStg);                         // helper 0x26ccc4
 //     }
 //     return S_OK;
-// STUB: m_lpRootStg lives in core/ole/COleDocument.cpp's private OleDocExtra
-// side table, so neither the guard nor the release can be done here.  S_OK
-// matches retail's unconditional return value.
 // Symbol: ?HandsOffStorage@XPersistStorage@COleServerDoc@@UEAAJXZ
 extern "C" long MS_ABI impl__HandsOffStorage_XPersistStorage_COleServerDoc__UEAAJXZ(
     void* pThisItf)
 {
-    (void)pThisItf;
+    auto* doc=DocFromPart(pThisItf,kOff_m_xPersistStorage);
+    openmfc::detail::CmdTargetModuleScope module(doc->m_pModuleState);
+    if(doc->m_lpRootStg) {
+        POSITION pos=reinterpret_cast<POSITION>(openmfc::ole_dialog_abi::Call<71,void*>(doc));
+        while(auto* item=doc->GetNextClientItem(pos)) {
+            IPersistStorage* persist=nullptr;
+            if(item->m_lpObject && SUCCEEDED(item->m_lpObject->QueryInterface(IID_IPersistStorage,reinterpret_cast<void**>(&persist)))) {
+                persist->HandsOffStorage();persist->Release();
+                item->m_bNeedCommit=TRUE;
+            }
+        }
+        doc->m_lpRootStg->Release();doc->m_lpRootStg=nullptr;
+    }
     return S_OK;
 }
 
@@ -2459,7 +2486,7 @@ extern "C" long MS_ABI impl__HandsOffStorage_XPersistStorage_COleServerDoc__UEAA
 //                                                 // ??0AFX_MAINTAIN_STATE2@@
 //     pThis->InternalAddRef();                    // `lock incl 0x8(%rbx)`
 //     if (pThis->m_pInPlaceFrame@0x250 != NULL)   // `cmpq $0x0,0x250(%rbx)`
-//         pThis->OnDeactivate();                  // vtable byte 0x2e0 (slot 92)
+//         openmfc::ole_dialog_abi::Call<92,void>(pThis);                  // vtable byte 0x2e0 (slot 92)
 //     pThis->InternalRelease();                   // call 0x26cdb0
 //     return S_OK;                                // `xor %edi,%edi`, stored at
 //                                                 // 0x2698e0 on the normal path
@@ -2492,7 +2519,7 @@ extern "C" long MS_ABI impl__InPlaceDeactivate_XOleInPlaceObject_COleServerDoc__
 {
     COleServerDoc* pThis = DocFromPart(pThisItf, kOff_m_xOleInPlaceObject);
     ::InterlockedIncrement(RefWord(pThis));
-    pThis->OnDeactivate();
+    openmfc::ole_dialog_abi::Call<92,void>(pThis);
     impl__InternalRelease_CCmdTarget__QEAAKXZ(pThis);
     return S_OK;
 }
@@ -2548,7 +2575,7 @@ extern "C" long MS_ABI impl__InitNew_XPersistStorage_COleServerDoc__UEAAJPEAUISt
     COleServerDoc* pThis = DocFromPart(pThisItf, kOff_m_xPersistStorage);
     openmfc::detail::CmdTargetModuleScope state(pThis->m_pModuleState);
     try {
-        impl__OnNewEmbedding_COleServerDoc__MEAAXPEAUIStorage___Z(pThis, static_cast<IStorage*>(pStg));
+        openmfc::ole_dialog_abi::Call<103,void>(pThis,static_cast<IStorage*>(pStg));
         return S_OK;
     } catch (CException* error) {
         return ProcessAndDelete(error);
@@ -2665,7 +2692,7 @@ extern "C" long MS_ABI impl__Load_XPersistStorage_COleServerDoc__UEAAJPEAUIStora
     long sc = S_OK;
     try {
         ++DeferErrorDepth(pThis);
-        impl__OnOpenEmbedding_COleServerDoc__MEAAXPEAUIStorage___Z(pThis, static_cast<IStorage*>(pStg));
+        openmfc::ole_dialog_abi::Call<104,void>(pThis,static_cast<IStorage*>(pStg));
     } catch (CException* error) {
         sc = ProcessAndDelete(error);
     } catch (...) {
@@ -2775,7 +2802,7 @@ extern "C" long MS_ABI impl__ResizeBorder_XOleInPlaceActiveObject_COleServerDoc_
 // COleServerDoc::XPersistStorage::Save(IStorage*, BOOL) -- retail RVA 0x268310
 // (mfc140u), transcribed:
 //     AFX_MANAGE_STATE(pThis->m_pModuleState);
-//     if (fSameAsLoad && !pThis->IsModified())    // vtable 0xd0
+//     if (fSameAsLoad && !openmfc::ole_dialog_abi::Call<26,BOOL>(pThis))    // vtable 0xd0
 //         return S_OK;
 //     SCODE sc = S_OK;
 //     TRY {
@@ -2784,23 +2811,33 @@ extern "C" long MS_ABI impl__ResizeBorder_XOleInPlaceActiveObject_COleServerDoc_
 //         pThis->m_bSameAsLoad@0x1d0 = fSameAsLoad;
 //         pThis->OnSaveEmbedding(pStgSave);       // vtable 0x348 (slot 105)
 //         if (fSameAsLoad) {
-//             pThis->SetModifiedFlag(FALSE);      // vtable 0xd8
+//             openmfc::ole_dialog_abi::Call<27,void>(pThis,FALSE);      // vtable 0xd8
 //             pThis->NotifyAllItems(OLE_SAVED, 0);   // 0x265ba0
 //         }
 //     } CATCH_ALL(e) { sc = COleException::Process(e); }
 //     sc = pThis->EndDeferErrors(sc);             // 0x25e650
 //     pThis->m_bRemember = TRUE;
 //     return sc;
-// STUB: m_bSameAsLoad lives in core/ole/COleDocument.cpp's private OleDocExtra
-// table, and the OnSaveEmbedding it drives is stubbed on the same root-storage
-// blocker.  Running the rest would clear the modified flag for a save that
-// never happened, so only the S_OK return value is reproduced.
 // Symbol: ?Save@XPersistStorage@COleServerDoc@@UEAAJPEAUIStorage@@H@Z
 extern "C" long MS_ABI impl__Save_XPersistStorage_COleServerDoc__UEAAJPEAUIStorage__H_Z(
     void* pThisItf, void* pStgSave, int fSameAsLoad)
 {
-    (void)pThisItf; (void)pStgSave; (void)fSameAsLoad;
-    return S_OK;
+    using openmfc::ole_dialog_abi::Call;
+    auto* doc=DocFromPart(pThisItf,kOff_m_xPersistStorage);
+    openmfc::detail::CmdTargetModuleScope module(doc->m_pModuleState);
+    if(fSameAsLoad && !Call<26,BOOL>(doc))return S_OK;
+    long sc=S_OK;
+    try {
+        ++doc->m_bDeferErrors;doc->m_bRemember=FALSE;doc->m_bSameAsLoad=fSameAsLoad;
+        Call<105,void>(doc,static_cast<IStorage*>(pStgSave));
+        if(fSameAsLoad) {
+            Call<27,void>(doc,FALSE);
+            impl__NotifyAllItems_COleServerDoc__IEAAXW4OLE_NOTIFICATION___K_Z(doc,1,0);
+        }
+    } catch(CException* error) { sc=ProcessAndDelete(error); }
+    sc=impl__EndDeferErrors_COleLinkingDoc__QEAAJJ_Z(doc,sc);
+    doc->m_bRemember=TRUE;
+    return sc;
 }
 
 // COleServerDoc::XPersistStorage::SaveCompleted(IStorage*) -- retail RVA
@@ -2815,15 +2852,19 @@ extern "C" long MS_ABI impl__Save_XPersistStorage_COleServerDoc__UEAAJPEAUIStora
 //         pThis->NotifyAllItems(OLE_SAVED, 0);            // 0x265ba0
 //     }
 //     return S_OK;
-// STUB: the root-storage swap needs m_lpRootStg, which lives in
-// core/ole/COleDocument.cpp's private OleDocExtra table; committing the items
-// without adopting the new storage would leave the document bound to the old
-// one.  S_OK matches retail's unconditional return value.
 // Symbol: ?SaveCompleted@XPersistStorage@COleServerDoc@@UEAAJPEAUIStorage@@@Z
 extern "C" long MS_ABI impl__SaveCompleted_XPersistStorage_COleServerDoc__UEAAJPEAUIStorage___Z(
     void* pThisItf, void* pStgNew)
 {
-    (void)pThisItf; (void)pStgNew;
+    auto* doc=DocFromPart(pThisItf,kOff_m_xPersistStorage);
+    openmfc::detail::CmdTargetModuleScope module(doc->m_pModuleState);
+    auto* storage=static_cast<IStorage*>(pStgNew);
+    impl__CommitItems_COleDocument__QEAAXHPEAUIStorage___Z(doc,storage!=nullptr,storage);
+    if(storage) {
+        storage->AddRef();if(doc->m_lpRootStg)doc->m_lpRootStg->Release();
+        doc->m_lpRootStg=storage;doc->m_strPathName.Empty();doc->m_bEmbedded=TRUE;
+        impl__NotifyAllItems_COleServerDoc__IEAAXW4OLE_NOTIFICATION___K_Z(doc,1,0);
+    }
     return S_OK;
 }
 
@@ -2839,7 +2880,7 @@ HRESULT STDMETHODCALLTYPE COleServerDoc::XOleObject::SetClientSite(IOleClientSit
     auto* document = DocFromPart(this, kOff_m_xOleObject);
     openmfc::detail::CmdTargetModuleScope module(document->m_pModuleState);
     auto& tail = document->m_retailTail;
-    if (tail.m_inPlaceTransition) return site == tail.m_clientSite ? S_OK : E_UNEXPECTED;
+    if (tail.m_inPlaceTransition()) return site == tail.m_clientSite ? S_OK : E_UNEXPECTED;
     const auto release = [](IUnknown* value) { value->Release(); };
     if (site) site->AddRef();
     std::unique_ptr<IOleClientSite, decltype(release)> newClient(site, release);
@@ -2848,10 +2889,10 @@ HRESULT STDMETHODCALLTYPE COleServerDoc::XOleObject::SetClientSite(IOleClientSit
     if (site) site->QueryInterface(IID_IOleDocumentSite, reinterpret_cast<void**>(&queried));
     std::unique_ptr<IOleDocumentSite, decltype(release)> newSite(queried, release);
 
-    auto* server = tail.m_pDocObjectServer ? tail.m_pDocObjectServer : tail.m_ownedDocObjectServer;
+    auto* server = tail.m_pDocObjectServer ? tail.m_pDocObjectServer : tail.m_ownedDocObjectServer();
     if (!server && newSite) {
         try {
-            server = document->GetDocObjectServer(newSite.get());
+            server = openmfc::ole_dialog_abi::Call<90,CDocObjectServer*>(document,newSite.get());
         } catch (CException* error) {
             if (error) error->Delete();
             return E_UNEXPECTED;
@@ -2862,7 +2903,7 @@ HRESULT STDMETHODCALLTYPE COleServerDoc::XOleObject::SetClientSite(IOleClientSit
         }
         if (server) {
             newSite.release();
-            tail.m_ownedDocObjectServer = server;
+            tail.m_ownedDocObjectServer() = server;
         }
     } else if (server) {
         // Keep the server allocated while COM parts can still retain the document.
@@ -2871,8 +2912,8 @@ HRESULT STDMETHODCALLTYPE COleServerDoc::XOleObject::SetClientSite(IOleClientSit
         server->SetDocSite(newSite.release());
     }
 
-    if (site != tail.m_clientSite && (tail.m_inPlaceState || tail.m_pInPlaceFrame))
-        document->OnDeactivate();
+    if (site != tail.m_clientSite && (tail.m_inPlaceState() || tail.m_pInPlaceFrame))
+        openmfc::ole_dialog_abi::Call<92,void>(document);
     tail.m_pDocObjectServer = server && server->m_pDocSite ? server : nullptr;
     auto* previous = std::exchange(tail.m_clientSite, newClient.release());
     if (previous) previous->Release();
@@ -2946,7 +2987,7 @@ extern "C" long MS_ABI impl__SetExtent_XOleObject_COleServerDoc__UEAAJKPEAUtagSI
 // 0x2686a0 (mfc140u), transcribed:
 //     AFX_MANAGE_STATE(pThis->m_pModuleState);
 //     CString strHost(szContainerApp), strHostObj(szContainerObj);  // 0xdcb0
-//     pThis->OnSetHostNames(szContainerApp ? (LPCTSTR)strHost : NULL,
+//     openmfc::ole_dialog_abi::Call<88,void>(pThis,szContainerApp ? (LPCTSTR)strHost : NULL,
 //                           szContainerObj ? (LPCTSTR)strHostObj : NULL);
 //                                                  // vtable 0x2c0; neg/sbb/and
 //     return S_OK;
@@ -2959,7 +3000,7 @@ extern "C" long MS_ABI impl__SetHostNames_XOleObject_COleServerDoc__UEAAJPEB_W0_
     openmfc::detail::CmdTargetModuleScope state(pThis->m_pModuleState);
     const CString strHost(szContainerApp);
     const CString strHostObj(szContainerObj);
-    pThis->OnSetHostNames(szContainerApp ? static_cast<const wchar_t*>(strHost) : nullptr,
+    openmfc::ole_dialog_abi::Call<88,void>(pThis,szContainerApp ? static_cast<const wchar_t*>(strHost) : nullptr,
                           szContainerObj ? static_cast<const wchar_t*>(strHostObj) : nullptr);
     return S_OK;
 }
@@ -2975,7 +3016,7 @@ extern "C" long MS_ABI impl__SetHostNames_XOleObject_COleServerDoc__UEAAJPEB_W0_
 //                           OLEWHICHMK_OBJFULL /*3*/, &pmk) != S_OK)
 //         pmk = NULL;                        // IOleClientSite slot 4 (0x20);
 //                                            // r8d = edx + 2 with edx = 1
-//     POSITION pos = pThis->GetStartPosition();      // vtable slot 71 (0x238)
+//     POSITION pos = openmfc::ole_dialog_abi::Call<71,COleClientItem*>(pThis);      // vtable slot 71 (0x238)
 //     COleClientItem* pItem;
 //     while ((pItem = (COleClientItem*)COleDocument::GetNextItemOfKind(
 //                 pThis, pos, RUNTIME_CLASS(COleClientItem))) != NULL) {
@@ -3012,7 +3053,7 @@ extern "C" long MS_ABI impl__SetMoniker_XOleObject_COleServerDoc__UEAAJKPEAUIMon
 // 0x268780, transcribed in full:
 //     COleServerDoc* pThis = this - 0x288;
 //     AFX_MANAGE_STATE(pThis->m_pModuleState@0x38);
-//     pThis->OnSetItemRects(lprcPosRect, lprcClipRect);
+//     openmfc::ole_dialog_abi::Call<96,void>(pThis,lprcPosRect, lprcClipRect);
 //                                       // vtable slot 96 (0x300), retail
 //                                       // 0x266da0
 //     return S_OK;                      // the 0x8000ffff stored first is the
@@ -3042,7 +3083,7 @@ extern "C" long MS_ABI impl__TranslateAcceleratorW_XOleInPlaceActiveObject_COleS
 //     pThis->InternalAddRef();                     // `lock incl 0x8(%rbx)`
 //     COleIPFrameWnd* pFrame = pThis->m_pInPlaceFrame@0x250;
 //     if (pFrame != NULL && pFrame->[0x1d8] != 0)  // retail m_bUIActive
-//         pThis->OnDeactivateUI(FALSE);            // vtable byte 0x2e8 (slot 93),
+//         openmfc::ole_dialog_abi::Call<93,void>(pThis,FALSE);            // vtable byte 0x2e8 (slot 93),
 //                                                  // `xor %edx,%edx` = FALSE
 //     pThis->InternalRelease();                    // call 0x26cdb0
 //     return S_OK;                                 // `xor %edi,%edi` at 0x26997b
@@ -3076,7 +3117,7 @@ extern "C" long MS_ABI impl__UIDeactivate_XOleInPlaceObject_COleServerDoc__UEAAJ
 {
     COleServerDoc* pThis = DocFromPart(pThisItf, kOff_m_xOleInPlaceObject);
     ::InterlockedIncrement(RefWord(pThis));
-    pThis->OnDeactivateUI(FALSE);
+    openmfc::ole_dialog_abi::Call<93,void>(pThis,FALSE);
     impl__InternalRelease_CCmdTarget__QEAAKXZ(pThis);
     return S_OK;
 }
@@ -3150,7 +3191,7 @@ HRESULT STDMETHODCALLTYPE COleServerDoc::XOleInPlaceObject::SetObjectRects(LPCRE
     if (!position || !clip) return E_POINTER;
     auto* document = DocFromPart(this, kOff_m_xOleInPlaceObject);
     openmfc::detail::CmdTargetModuleScope module(document->m_pModuleState);
-    document->OnSetItemRects(position, clip);
+    openmfc::ole_dialog_abi::Call<96,void>(document,position, clip);
     return S_OK;
 }
 HRESULT STDMETHODCALLTYPE COleServerDoc::XOleInPlaceObject::ReactivateAndUndo() {
@@ -3201,11 +3242,11 @@ HRESULT STDMETHODCALLTYPE COleServerDoc::XOleObject::SetHostNames(LPCOLESTR app,
 HRESULT STDMETHODCALLTYPE COleServerDoc::XOleObject::Close(DWORD save) {
     auto* document = DocFromPart(this, kOff_m_xOleObject);
     openmfc::detail::CmdTargetModuleScope module(document->m_pModuleState);
-    if (document->m_retailTail.m_inPlaceTransition) return E_UNEXPECTED;
+    if (document->m_retailTail.m_inPlaceTransition()) return E_UNEXPECTED;
     ::InterlockedIncrement(RefWord(document));
     HRESULT status = S_OK;
     try {
-        document->OnClose(static_cast<OLECLOSE>(save));
+        openmfc::ole_dialog_abi::Call<87,void>(document,static_cast<OLECLOSE>(save));
     } catch (CException* error) {
         status = error ? impl__Process_COleException__SAJPEBVCException___Z(error) : E_UNEXPECTED;
         if (error) error->Delete();
