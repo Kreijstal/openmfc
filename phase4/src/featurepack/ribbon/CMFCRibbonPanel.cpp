@@ -1,6 +1,10 @@
 extern "C" unsigned int impl__m_nNextPanelID_CMFCRibbonPanel__1IA;
 extern "C" void* impl___0CMFCBaseAccessibleObject__QEAA_XZ(void*);
 #include "detail/RibbonContainerSupport.h"
+#include "detail/CMFCToolBarImagesSupport.h"
+extern "C" void impl__Initialize_AFX_GLOBAL_DATA__QEAAXXZ(void*);
+extern "C" void impl__OnDraw_CMFCRibbonButton__UEAAXPEAVCDC___Z(CMFCRibbonButton*,CDC*);
+
 extern "C" CWnd* impl__GetParentWnd_CMFCRibbonBaseElement__UEBAPEAVCWnd__XZ(const CMFCRibbonBaseElement*);
 extern "C" unsigned char impl__afxGlobalData__3UAFX_GLOBAL_DATA__A[720];
 extern "C" int impl__GetScrollLimit_CWnd__QEAAHH_Z(CWnd*,int);
@@ -1176,7 +1180,7 @@ extern "C" CSize* MS_ABI impl__GetPaltteMinSize_CMFCRibbonPanel__IEBA_AVCSize__X
     using namespace openmfc::ribbon;
     auto* gallery=pThis->m_pPaletteButton;if(!gallery) {*pRet=CSize(-1,-1);return pRet;}
     BOOL undo=PanelRuntimeClassIs(gallery,"CMFCRibbonUndoButton");
-    CWnd* parent=IsCompactElement(gallery)?impl__GetParentWnd_CMFCRibbonBaseElement__UEBAPEAVCWnd__XZ(reinterpret_cast<CMFCRibbonBaseElement*>(gallery)):Call<CWnd*>(gallery,0x158);
+    CWnd* parent=reinterpret_cast<CMFCRibbonBaseElement*>(gallery)->GetTopLevelRibbonBar();
     alignas(CClientDC) unsigned char storage[sizeof(CClientDC)];auto* dc=impl___0CClientDC__QEAA_PEAVCWnd___Z(reinterpret_cast<CClientDC*>(storage),parent);
     auto* font=static_cast<CFont*>(impl__FromHandle_CGdiObject__SAPEAV1_PEAX_Z(reinterpret_cast<HGDIOBJ>(::SendMessageW(parent->m_hWnd,WM_GETFONT,0,0))));
     auto* old=impl__SelectObject_CDC__UEAAPEAVCFont__PEAV2__Z(dc,font);
@@ -1295,12 +1299,6 @@ extern "C" int MS_ABI impl__HasElement_CMFCRibbonPanel__QEBAHPEBVCMFCRibbonBaseE
 //         ::RedrawWindow(GetParentWnd()->m_hWnd, &m_rect, NULL, RDW_INVALIDATE|RDW_ERASE|RDW_FRAME);
 //     if (m_bFloatyMode && bWasHighlighted != bHighlight) m_pParentMenuBar->SetActive(m_bIsHighlighted);
 //     if (bChanged && m_pParentMenuBar) m_pParentMenuBar->OnChangeHighlighted(m_pHighlighted);
-// Modeled as described at the top of this file: m_bMenuMode, m_bFloatyMode
-// and m_pParentMenuBar are 0, so their branches are not taken; the element
-// flags read as clear and retail's writes to them are skipped; OnMouseMove,
-// OnHighlight and OnSetFocus are base inline no-ops.  m_pParent is the
-// side-table category link, and HitTest / RedrawElement / GetParentWnd are
-// this file's thunks.  CPoint arrives packed in R8.
 // Symbol: ?Highlight@CMFCRibbonPanel@@MEAAXHVCPoint@@@Z
 extern "C" void MS_ABI impl__Highlight_CMFCRibbonPanel__MEAAXHVCPoint___Z(CMFCRibbonPanel* pThis,int bHighlight,long long point) {
     // Retail 0x11a570.
@@ -1311,7 +1309,7 @@ extern "C" void MS_ABI impl__Highlight_CMFCRibbonPanel__MEAAXHVCPoint___Z(CMFCRi
     CMFCRibbonBaseElement* hit=nullptr;
     if(bHighlight) {
         hit=Call<CMFCRibbonBaseElement*>(pThis,0x180,point,FALSE);
-        if(hit&&(!mouseDown||ElementBool(hit,0x13c))) {
+        if(hit&&(!mouseDown||ElementTest(hit,0x1c0))) {
             if(!IsCompactElement(hit)) Call<void>(hit,0x440,point);
         }
     }
@@ -1329,7 +1327,7 @@ extern "C" void MS_ABI impl__Highlight_CMFCRibbonPanel__MEAAXHVCPoint___Z(CMFCRi
         }
         changed=TRUE;
     }
-    if(hit&&(pThis->m_bMenuMode||!mouseDown||ElementBool(hit,0x13c))) {
+    if(hit&&(pThis->m_bMenuMode||!mouseDown||ElementTest(hit,0x1c0))) {
         pThis->m_pHighlighted=hit;
         if(!ElementBool(hit,0x13c)) {
             ElementEvent(hit,0x450,TRUE);ElementBool(hit,0x13c)=TRUE;
@@ -1636,20 +1634,59 @@ extern "C" void MS_ABI impl__OnAfterChangeRect_CMFCRibbonPanel__MEAAXPEAVCDC___Z
     after(reinterpret_cast<CMFCRibbonBaseElement*>(pThis->m_btnLaunch));
 }
 
-// CMFCRibbonPanel::OnDrawPaletteMenu(CDC*) -- retail (RVA 0x117df0) starts by
-// testing the +0x168 parent pointer with CObject::IsKindOf against the
-// runtime-class descriptor at 0x18030b670 in mfc140 (ANSI); the ~0x400 bytes
-// that follow draw the palette decorations against that parent and the
-// panel's layout rects.  In mfc140u the descriptor is at 0x18030d720.
-// Neither the +0x168 link nor any panel drawing state is modeled.
-// (mfc140u RVA 0x117060; the RVA above is the ANSI twin's.)
-// TODO(clean-room): transcribed partially -- panel palette drawing is not
-// modeled.
-// STUB: palette-menu painting needs m_pPaletteButton, element rects and visual-manager state, none modeled.
 // Symbol: ?OnDrawPaletteMenu@CMFCRibbonPanel@@IEAAXPEAVCDC@@@Z
-extern "C" void MS_ABI impl__OnDrawPaletteMenu_CMFCRibbonPanel__IEAAXPEAVCDC___Z(
-    CMFCRibbonPanel* /*pThis*/, CDC* /*pDC*/)
-{
+extern "C" void MS_ABI impl__OnDrawPaletteMenu_CMFCRibbonPanel__IEAAXPEAVCDC___Z(CMFCRibbonPanel* pThis,CDC* pDC) {
+    // Retail 0x117060.
+    using namespace openmfc::ribbon;
+    auto* gallery=pThis->m_pPaletteButton;auto* menu=pThis->m_pParentMenuBar;
+    auto draw=[&](CMFCRibbonBaseElement* item) {
+      if(!IsCompactElement(item)) Call<void>(item,0x308,pDC);
+      else if(PanelRuntimeClassIs(item,"CMFCRibbonButton")) impl__OnDraw_CMFCRibbonButton__UEAAXPEAVCDC___Z(static_cast<CMFCRibbonButton*>(item),pDC);
+    };
+    if(IsCompactElement(gallery)) {
+      // Compact galleries have no native image strip or menu-look member.
+      // Keep their existing element draw adapters without reading native offsets.
+      for(auto* item:Array(pThis->m_arElements)) draw(item);return;
+    }
+    BOOL undo=PanelRuntimeClassIs(gallery,"CMFCRibbonUndoButton");
+    BOOL whole=!undo&&Field<BOOL>(gallery,0x4e8);
+    CRect clip=pThis->m_rect,topLine(0,0,0,0),bottomLine(0,0,0,0);
+    auto* manager=CMFCVisualManager::GetInstance();
+    auto background=[&](CRect bounds) {
+      int old=Field<int>(menu,0x1350);Field<int>(menu,0x1350)=0;
+      if(IsCompactElement(manager)) manager->OnFillBarBackground(pDC,menu,bounds,bounds,FALSE);
+      else Call<void>(manager,0x78,pDC,menu,bounds,bounds,FALSE);
+      Field<int>(menu,0x1350)=old;
+    };
+    if(!pThis->m_rectMenuAreaBottom.IsRectEmpty()) {
+      if(menu&&!whole&&!undo) background(pThis->m_rectMenuAreaBottom);
+      bottomLine=pThis->m_rectMenuAreaBottom;bottomLine.bottom=bottomLine.top;--bottomLine.top;
+      clip.bottom=pThis->m_rectMenuAreaBottom.top-1;
+    }
+    if(!pThis->m_rectMenuAreaTop.IsRectEmpty()) {
+      if(menu&&!whole) background(pThis->m_rectMenuAreaTop);
+      topLine=pThis->m_rectMenuAreaTop;topLine.top=topLine.bottom;++topLine.bottom;
+      clip.top=pThis->m_rectMenuAreaTop.bottom+1;
+    }
+    if(menu&&whole) background(pThis->m_rect);
+    HRGN region=::CreateRectRgnIndirect(reinterpret_cast<const RECT*>(&clip));::SelectClipRgn(pDC->m_hDC,region);
+    auto& images=Field<CMFCToolBarImages>(gallery,0x2e8);tagAFXDrawState state{};
+    if(images.GetCount()>0) {
+      auto* data=impl__afxGlobalData__3UAFX_GLOBAL_DATA__A;if(!Field<int>(data,0)) {impl__Initialize_AFX_GLOBAL_DATA__QEAAXXZ(data);Field<int>(data,0)=TRUE;}
+      Field<COLORREF>(&images,0xd8)=Field<COLORREF>(data,0x28);
+      CSize icon;Call<void*>(gallery,0x528,&icon);images.PrepareDrawImage(state,icon,FALSE);
+    }
+    for(auto* item:Array(pThis->m_arElements)) if(PanelRuntimeClassIs(item,"CMFCRibbonLabel")||PanelRuntimeClassIs(item,"CMFCRibbonGalleryIcon")) draw(item);
+    ::SelectClipRgn(pDC->m_hDC,nullptr);
+    for(auto* item:Array(pThis->m_arElements)) if(!PanelRuntimeClassIs(item,"CMFCRibbonLabel")&&!PanelRuntimeClassIs(item,"CMFCRibbonGalleryIcon")) {ElementBool(item,0x160)=TRUE;draw(item);}
+    auto separator=[&](CRect line) {
+      if(line.IsRectEmpty()) return;
+      if(IsCompactElement(manager)) manager->OnDrawSeparator(pDC,menu,line,FALSE);
+      else Call<void>(manager,0xa0,pDC,menu,line,FALSE);
+    };
+    separator(topLine);separator(bottomLine);
+    if(images.GetCount()>0) images.EndDrawImage(state);
+    ::DeleteObject(region);
 }
 
 // Symbol: ?OnKey@CMFCRibbonPanel@@UEAAHI@Z

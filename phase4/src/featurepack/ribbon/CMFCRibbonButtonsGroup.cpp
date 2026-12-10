@@ -4,6 +4,7 @@
 #define OPENMFC_APPCORE_IMPL
 
 #include "detail/MfccoreSupport.h"
+extern "C" void MS_ABI impl__AddToKeyList_CMFCRibbonBaseElement__UEAAXAEAV__CArray_PEAVCMFCRibbonKeyTip__PEAV1____Z(CMFCRibbonBaseElement*,CArray<CMFCRibbonKeyTip*,CMFCRibbonKeyTip*>&);
 
 #include "openmfc/afxole.h"
 #include "openmfc/afxmfc.h"
@@ -119,15 +120,14 @@ extern "C" void MS_ABI impl__AddButtons_CMFCRibbonButtonsGroup__QEAAXAEBV__CList
 
 // Retail RVA 0xeb6e0 (mfc140u) calls AddToKeyList (vtable +0x3d0) on every
 // button.
-// STUB: key tips are not modeled -- the base element AddToKeyList that every
-// DLL-built button reaches is itself a stub (CMFCRibbonKeyTip has no OpenMFC
-// layout), so only client-built buttons could take part.
 // Symbol: ?AddToKeyList@CMFCRibbonButtonsGroup@@MEAAXAEAV?$CArray@PEAVCMFCRibbonKeyTip@@PEAV1@@@@Z
 extern "C" void MS_ABI impl__AddToKeyList_CMFCRibbonButtonsGroup__MEAAXAEAV__CArray_PEAVCMFCRibbonKeyTip__PEAV1____Z(
     CMFCRibbonButtonsGroup* pThis, RibbonKeyTipArray& arElems) {
     for (CMFCRibbonBaseElement* pButton : Buttons(pThis)) {
         if (!rs::IsOwnObject(pButton)) {
             rs::VSlot<void (*)(void*, RibbonKeyTipArray&)>(pButton, 0x3d0)(pButton, arElems);
+        } else {
+            impl__AddToKeyList_CMFCRibbonBaseElement__UEAAXAEAV__CArray_PEAVCMFCRibbonKeyTip__PEAV1____Z(pButton, arElems);
         }
     }
 }

@@ -8,7 +8,7 @@
 #include "detail/RibbonElementSideState.h"
 extern "C" void impl__CopyFrom_CMFCRibbonPanel__MEAAXAEAV1__Z(CMFCRibbonPanel*,CMFCRibbonPanel&);
 extern "C" int impl__IsKindOf_CObject__QEBAHPEBUCRuntimeClass___Z(const CObject*,const CRuntimeClass*);
-extern "C" CRuntimeClass* impl__GetThisClass_CMFCRibbonButtonsGroup__SAPEAUCRuntimeClass__XZ();
+extern "C" CRuntimeClass* impl__GetThisClass_CMFCRibbonRecentFilesList__SAPEAUCRuntimeClass__XZ();
 extern "C" void impl__RemoveAll_CMFCRibbonButtonsGroup__QEAAXXZ(CMFCRibbonButtonsGroup*);
 
 
@@ -80,7 +80,7 @@ extern "C" void MS_ABI impl__CopyFrom_CMFCRibbonMainPanel__MEAAXAEAVCMFCRibbonPa
     self->m_pMainButton=src->m_pMainButton;self->m_nRightPaneWidth=src->m_nRightPaneWidth;self->m_pElemOnRight=nullptr;
     if(src->m_pElemOnRight) {
         for(INT_PTR i=0;i<src->m_arElements.GetSize();++i) if(src->m_arElements[i]==src->m_pElemOnRight) { self->m_pElemOnRight=self->m_arElements[i];break; }
-        if(self->m_pElemOnRight&&impl__IsKindOf_CObject__QEBAHPEBUCRuntimeClass___Z(self->m_pElemOnRight,impl__GetThisClass_CMFCRibbonButtonsGroup__SAPEAUCRuntimeClass__XZ()))
+        if(self->m_pElemOnRight&&impl__IsKindOf_CObject__QEBAHPEBUCRuntimeClass___Z(self->m_pElemOnRight,impl__GetThisClass_CMFCRibbonRecentFilesList__SAPEAUCRuntimeClass__XZ()))
             impl__RemoveAll_CMFCRibbonButtonsGroup__QEAAXXZ(reinterpret_cast<CMFCRibbonButtonsGroup*>(self->m_pElemOnRight));
     }
 }

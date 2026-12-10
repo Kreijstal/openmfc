@@ -1490,7 +1490,7 @@ extern "C" void MS_ABI impl___1CMFCRibbonStatusBarPane__UEAA_XZ(void* pThis) {
 // Symbol: ?Create@CMFCRibbonBar@@QEAAHPEAVCWnd@@KI@Z
 // CMFCRibbonBar::Create
 extern "C" int MS_ABI impl__Create_CMFCRibbonBar__QEAAHPEAVCWnd__KI_Z(CMFCRibbonBar* pThis, CWnd* p0, unsigned long p1, unsigned int p2) {
-    return (int)pThis->Create(p0, p1, p2);
+    return (int)pThis->CMFCRibbonBar::Create(p0, p1, p2);
 }
 // Symbol: ?SetID@CMFCRibbonBaseElement@@UEAAXI@Z
 // CMFCRibbonBaseElement::SetID

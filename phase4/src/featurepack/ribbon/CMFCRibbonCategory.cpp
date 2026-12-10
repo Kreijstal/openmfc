@@ -393,7 +393,7 @@ BOOL CMFCRibbonCategory::OnDrawImage(CDC* dc,CRect rect,CMFCRibbonBaseElement* e
     Field<COLORREF>(&images,0xd8)=Field<COLORREF>(data,0x28);
     tagAFXDrawState state{};images.PrepareDrawImage(state,size,FALSE);
     BOOL disabled=IsCompactElement(element)?ElementBool(element,0x148):Call<BOOL>(element,0x1c8);
-    images.Draw(dc,x,y,index,FALSE,FALSE,disabled,FALSE,FALSE,255);
+    images.Draw(dc,x,y,index,FALSE,disabled,FALSE,FALSE,FALSE,255);
     images.EndDrawImage(state);return TRUE;
 }
 CMFCRibbonBar* CMFCRibbonCategory::GetParentRibbonBar() const { return m_pParentRibbonBar; }

@@ -1,4 +1,12 @@
 #include "detail/RibbonContainerSupport.h"
+extern "C" void impl__OnDrawRibbonKeyTip_CMFCVisualManager__UEAAXPEAVCDC__PEAVCMFCRibbonBaseElement__VCRect__V__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL___Z(CMFCVisualManager*,CDC*,CMFCRibbonBaseElement*,CRect,const CString&);
+
+extern "C" CFrameWnd* impl__AFXGetParentFrame__YAPEAVCFrameWnd__PEBVCWnd___Z(const CWnd*);
+extern "C" CFrameWnd* impl__g_pTopLevelFrame__3PEAVCFrameWnd__EA;
+extern "C" int impl__FindDefaultAccelerator_CKeyboardManager__SAHIAEAV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL__PEAVCFrameWnd__H_Z(unsigned,CString*,CFrameWnd*,int);
+extern "C" CMFCRibbonBar* impl__GetTopLevelRibbonBar_CMFCRibbonPanelMenuBar__QEBAPEAVCMFCRibbonBar__XZ(const void*);
+extern "C" void* impl___0CMFCRibbonKeyTip__QEAA_PEAVCMFCRibbonBaseElement__H_Z(void*,void*,int);
+
 extern "C" void* impl__m_pActivePopupMenu_CMFCPopupMenu__1PEAV1_EA;
 extern "C" CWnd* impl__FromHandle_CWnd__SAPEAV1_PEAUHWND_____Z(HWND);
 #include "detail/RibbonElementSideState.h"
@@ -23,60 +31,69 @@ extern "C" void MS_ABI impl__Add_CMFCRibbonQuickAccessToolBar__IEAAXPEAVCMFCRibb
 // Symbol: ?SetToolTipText@CMFCRibbonBaseElement@@UEAAXPEB_W@Z
 extern "C" void MS_ABI impl__SetToolTipText_CMFCRibbonBaseElement__UEAAXPEB_W_Z(CMFCRibbonBaseElement* pThis, const wchar_t* lpszText) {
     if (!pThis) return;
+    if(!openmfc::ribbon::IsCompactElement(pThis)) {openmfc::ribbon::Field<CString>(pThis,0xb8)=lpszText?lpszText:L"";return;}
     std::lock_guard<std::mutex> lock(g_ribbonMutex);
     g_ribbonToolTips[RibbonElementID(pThis)] = (lpszText != nullptr) ? lpszText : L"";
 }
 // Symbol: ?GetToolTipText@CMFCRibbonBaseElement@@UEBA?AV?$CStringT@_WV?$StrTraitMFC_DLL@_WV?$ChTraitsCRT@_W@ATL@@@@@ATL@@XZ
-extern "C" void MS_ABI impl__GetToolTipText_CMFCRibbonBaseElement__UEBA_AV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL__XZ(
-    void* pRet, const CMFCRibbonBaseElement* pThis) {
-    if (!pThis) {
-        BuildCStringResult(pRet, L"");
-        return;
+extern "C" CString* MS_ABI impl__GetToolTipText_CMFCRibbonBaseElement__UEBA_AV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL__XZ(const CMFCRibbonBaseElement* pThis,CString* pRet) {
+    // Retail 0x105d0: member CString return uses this, then result.
+    if(!pThis) {new(pRet) CString;return pRet;}
+    using namespace openmfc::ribbon;
+    if(IsCompactElement(pThis)) {
+      std::lock_guard<std::mutex> lock(g_ribbonMutex);auto it=g_ribbonToolTips.find(RibbonElementID(pThis));
+      new(pRet) CString(it==g_ribbonToolTips.end()?pThis->GetText():CString(it->second.c_str()));return pRet;
     }
-    std::lock_guard<std::mutex> lock(g_ribbonMutex);
-    auto it = g_ribbonToolTips.find(RibbonElementID(pThis));
-    if (it != g_ribbonToolTips.end()) {
-        BuildCStringResult(pRet, it->second);
-        return;
+    if(Call<BOOL>(const_cast<CMFCRibbonBaseElement*>(pThis),0x1d8)) {new(pRet) CString;return pRet;}
+    CString text=Field<CString>(pThis,0xb8);
+    if(Field<BOOL>(pThis,0x138)&&text.IsEmpty()) {
+      text=Field<CString>(pThis,0xa0);text.Replace(L"&&",L"\x0001\x0001");text.Remove(L'&');text.Replace(L"\x0001\x0001",L"&");
     }
-    CString text = pThis->GetText();
-    BuildCStringResult(pRet, (const wchar_t*)text);
+    CWnd* parent=Field<CWnd*>(pThis,0xd8);
+    if(!parent) parent=Field<CWnd*>(pThis,0xf8);
+    if(!parent) {auto* category=Field<void*>(pThis,0xe0);if(category) parent=Field<CWnd*>(category,0x760);}
+    if(Field<BOOL>(pThis,0x178)) {
+      auto* frame=impl__AFXGetParentFrame__YAPEAVCFrameWnd__PEBVCWnd___Z(parent);
+      if(frame) {
+        frame=impl__g_pTopLevelFrame__3PEAVCFrameWnd__EA?impl__g_pTopLevelFrame__3PEAVCFrameWnd__EA:frame->GetTopLevelFrame();
+        if(frame) {
+          CString accelerator;BOOL found=impl__FindDefaultAccelerator_CKeyboardManager__SAHIAEAV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL__PEAVCFrameWnd__H_Z(Field<UINT>(pThis,0x118),&accelerator,frame,TRUE);
+          if(!found) {auto* active=Call<CFrameWnd*>(frame,0x2f0);found=impl__FindDefaultAccelerator_CKeyboardManager__SAHIAEAV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL__PEAVCFrameWnd__H_Z(Field<UINT>(pThis,0x118),&accelerator,active,FALSE);}
+          if(found) {text+=L" (";text+=accelerator;text+=L")";}
+        }
+      }
+    }
+    new(pRet) CString(text);return pRet;
 }
 // Symbol: ?SetDescription@CMFCRibbonBaseElement@@UEAAXPEB_W@Z
 extern "C" void MS_ABI impl__SetDescription_CMFCRibbonBaseElement__UEAAXPEB_W_Z(CMFCRibbonBaseElement* pThis, const wchar_t* lpszText) {
     if (!pThis) return;
+    if(!openmfc::ribbon::IsCompactElement(pThis)) {openmfc::ribbon::Field<CString>(pThis,0xc0)=lpszText?lpszText:L"";return;}
     std::lock_guard<std::mutex> lock(g_ribbonMutex);
     g_ribbonDescriptions[RibbonElementID(pThis)] = (lpszText != nullptr) ? lpszText : L"";
 }
 // Symbol: ?GetDescription@CMFCRibbonBaseElement@@UEBA?AV?$CStringT@_WV?$StrTraitMFC_DLL@_WV?$ChTraitsCRT@_W@ATL@@@@@ATL@@XZ
-extern "C" void MS_ABI impl__GetDescription_CMFCRibbonBaseElement__UEBA_AV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL__XZ(
-    void* pRet, const CMFCRibbonBaseElement* pThis) {
-    if (!pThis) {
-        BuildCStringResult(pRet, L"");
-        return;
-    }
-    std::lock_guard<std::mutex> lock(g_ribbonMutex);
-    auto it = g_ribbonDescriptions.find(RibbonElementID(pThis));
-    if (it != g_ribbonDescriptions.end()) {
-        BuildCStringResult(pRet, it->second);
-        return;
-    }
-    CString text = pThis->GetText();
-    BuildCStringResult(pRet, (const wchar_t*)text);
+extern "C" CString* MS_ABI impl__GetDescription_CMFCRibbonBaseElement__UEBA_AV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL__XZ(const CMFCRibbonBaseElement* pThis,CString* pRet) {
+    // Retail 0x10820.
+    if(!pThis) {new(pRet) CString;return pRet;}
+    if(!openmfc::ribbon::IsCompactElement(pThis)) {new(pRet) CString(openmfc::ribbon::Field<CString>(pThis,0xc0));return pRet;}
+    std::lock_guard<std::mutex> lock(g_ribbonMutex);auto it=g_ribbonDescriptions.find(RibbonElementID(pThis));
+    new(pRet) CString(it==g_ribbonDescriptions.end()?pThis->GetText():CString(it->second.c_str()));return pRet;
 }
 // CMFCRibbonBaseElement::AddToKeyList(CArray<CMFCRibbonKeyTip*,
 // CMFCRibbonKeyTip*>&) -- retail RVA 0x119b0 (mfc140u) attempts to allocate
 // 0x108 bytes, constructs a CMFCRibbonKeyTip (constructor RVA 0x10e010,
 // mfc140u) on success, and appends the resulting pointer. If the key-tip string
 // at +0xb0 is nonempty and the virtual at vtable+0x280 returns true, it also
-// attempts to allocate, construct, and append a second key tip. The type/state
-// are not modeled.
-// TODO(clean-room): transcribed partially -- key-tip objects are not modeled.
+// attempts to allocate, construct, and append a second key tip.
 // Symbol: ?AddToKeyList@CMFCRibbonBaseElement@@UEAAXAEAV?$CArray@PEAVCMFCRibbonKeyTip@@PEAV1@@@@Z
-extern "C" void MS_ABI impl__AddToKeyList_CMFCRibbonBaseElement__UEAAXAEAV__CArray_PEAVCMFCRibbonKeyTip__PEAV1____Z(
-    CMFCRibbonBaseElement* pThis, CArray<CMFCRibbonKeyTip*, CMFCRibbonKeyTip*>& /*lstKeyTips*/)
-{
-    if (!pThis) return;
+extern "C" void MS_ABI impl__AddToKeyList_CMFCRibbonBaseElement__UEAAXAEAV__CArray_PEAVCMFCRibbonKeyTip__PEAV1____Z(CMFCRibbonBaseElement* pThis,CArray<CMFCRibbonKeyTip*,CMFCRibbonKeyTip*>& lstKeyTips) {
+    // Retail 0x119b0.
+    // Compact elements do not carry the separate menu-key string; native
+    // elements support both the ordinary and conditional menu key tip.
+    auto append=[&](BOOL menu) {void* memory=::operator new(0x108);impl___0CMFCRibbonKeyTip__QEAA_PEAVCMFCRibbonBaseElement__H_Z(memory,pThis,menu);lstKeyTips.Add(static_cast<CMFCRibbonKeyTip*>(memory));};
+    append(FALSE);
+    if(!openmfc::ribbon::IsCompactElement(pThis)&&!openmfc::ribbon::Field<CString>(pThis,0xb0).IsEmpty()&&openmfc::ribbon::Call<BOOL>(pThis,0x280)) append(TRUE);
 }
 // CMFCRibbonBaseElement::AddToListBox(CMFCRibbonCommandsListBox_MfcFeature22Impl*, int) --
 // retail checks the ID range (+0x118), iterates the list-box entries and
@@ -511,9 +528,12 @@ CMFCRibbonCategory* CMFCRibbonBaseElement::GetParentCategory() const {
 }
 
 CMFCRibbonBar* CMFCRibbonBaseElement::GetTopLevelRibbonBar() const {
-    if (m_ribbonBar) return m_ribbonBar;
-    const auto* category = GetParentCategory();
-    return category ? category->GetParentRibbonBar() : nullptr;
+    // Retail 0x10140.
+    using namespace openmfc::ribbon;
+    bool compact=IsCompactElement(this);auto* bar=compact?m_ribbonBar:Field<CMFCRibbonBar*>(this,0xd8);if(bar) return bar;
+    auto* category=GetParentCategory();if(category&&category->m_pParentRibbonBar) return category->m_pParentRibbonBar;
+    auto* menu=compact?openmfc::ribbon_side::State(this).pParentMenu:Field<CMFCRibbonPanelMenuBar*>(this,0xf8);
+    return menu?impl__GetTopLevelRibbonBar_CMFCRibbonPanelMenuBar__QEBAPEAVCMFCRibbonBar__XZ(menu):nullptr;
 }
 
 CSize CMFCRibbonBaseElement::GetImageSize(RibbonImageType) const { return CSize(0, 0); }
@@ -522,7 +542,13 @@ void CMFCRibbonBaseElement::DrawImage(CDC*, RibbonImageType, CRect) {}
 UINT CMFCRibbonBaseElement::GetID() const { return openmfc::ribbon_side::IsOwnObject(this)?m_nID:openmfc::ribbon::Field<UINT>(this,0x118); }
 void CMFCRibbonBaseElement::SetID(UINT nID) { if(openmfc::ribbon_side::IsOwnObject(this)) m_nID=nID;else openmfc::ribbon::Field<UINT>(this,0x118)=nID; }
 CString CMFCRibbonBaseElement::GetText() const { return openmfc::ribbon::IsCompactElement(this)?m_strText:openmfc::ribbon::Field<CString>(this,0xa0); }
-void CMFCRibbonBaseElement::SetText(const wchar_t* lpszText) { if(openmfc::ribbon::IsCompactElement(this)) {if(lpszText) m_strText=lpszText;} else openmfc::ribbon::Field<CString>(this,0xa0)=lpszText?lpszText:L""; }
+void CMFCRibbonBaseElement::SetText(const wchar_t* lpszText) {
+    // Retail 0xfe50.
+    if(openmfc::ribbon::IsCompactElement(this)) {if(lpszText) m_strText=lpszText;return;}
+    auto& text=openmfc::ribbon::Field<CString>(this,0xa0);text=lpszText?lpszText:L"";
+    int newline=text.Find(L'\n');if(newline>=0) {openmfc::ribbon::Field<CString>(this,0xa8)=text.Mid(newline+1);text=text.Left(newline);}
+    text.TrimLeft();text.TrimRight();
+}
 // Retail RVA 0x11690 (mfc140u) reads the key-tip strings at +0xa0/+0xa8,
 // checks state at +0x138/+0xf8, then measures text through the supplied CDC.
 // The class declaration does not model those fields. For this aggregate return,
@@ -660,12 +686,20 @@ extern "C" void MS_ABI impl__OnAfterChangeRect_CMFCRibbonBaseElement__UEAAXPEAVC
 }
 
 // Retail RVA 0x115f0 (mfc140u) reads the key-tip CString at +0xa8 and builds
-// drawing state from it; the key-tip state and its virtual drawing path are absent.
+// drawing state from it before invoking the visual manager.
 // Symbol: ?OnDrawKeyTip@CMFCRibbonBaseElement@@UEAAXPEAVCDC@@AEBVCRect@@H@Z
-extern "C" void MS_ABI impl__OnDrawKeyTip_CMFCRibbonBaseElement__UEAAXPEAVCDC__AEBVCRect__H_Z(
-    CMFCRibbonBaseElement* /*pThis*/, CDC* /*pDC*/, const CRect& /*rect*/,
-    int /*bIsMenu*/)
-{
+extern "C" void MS_ABI impl__OnDrawKeyTip_CMFCRibbonBaseElement__UEAAXPEAVCDC__AEBVCRect__H_Z(CMFCRibbonBaseElement* pThis,CDC* pDC,const CRect& rect,int bIsMenu) {
+    // Retail 0x115f0.
+    using namespace openmfc::ribbon;
+    if(IsCompactElement(pThis)||Field<CString>(pThis,0xa8).IsEmpty()) return;
+    const auto& text=Field<CString>(pThis,bIsMenu?0xb0:0xa8);auto* manager=CMFCVisualManager::GetInstance();
+    if(IsCompactElement(manager)) impl__OnDrawRibbonKeyTip_CMFCVisualManager__UEAAXPEAVCDC__PEAVCMFCRibbonBaseElement__VCRect__V__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL___Z(manager,pDC,pThis,rect,text);
+    else {
+      // Retail passes an owned CString temporary by hidden pointer; the
+      // visual-manager callee destroys that by-value argument.
+      alignas(CString) unsigned char argument[sizeof(CString)];new(argument) CString(text);
+      Call<void>(manager,0x578,pDC,pThis,rect,reinterpret_cast<CString*>(argument));
+    }
 }
 
 // Retail RVA 0x10f60 (mfc140u) uses element flags at +0x148/+0x168, the

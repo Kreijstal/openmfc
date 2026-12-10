@@ -55,7 +55,7 @@ static void f_8840(void* p,int v) { F<int>(p,0x108)=v; }
 // Retail RVA 0x8850
 static void f_8850(void* p,int v) { F<int>(p,0x100)=v; }
 // Retail RVA 0x8860
-static int f_8860(void* p) { return (V<unsigned>(p,0x338)&0xa000)!=0; }
+static int f_8860(void* p) { return V<unsigned>(p,0x338)&0xa000; }
 // Retail RVA 0x8880
 static int f_8880(void* p) { return F<int>(p,0x214); }
 // Retail RVA 0x8890

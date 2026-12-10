@@ -4,6 +4,7 @@
 #define OPENMFC_APPCORE_IMPL
 
 #include "detail/MfccoreSupport.h"
+#include "detail/RibbonContainerSupport.h"
 
 extern "C" void MS_ABI impl__AfxThrowMemoryException__YAXXZ();
 extern "C" void MS_ABI impl__CopyFrom_CMFCRibbonBaseElement__UEAAXAEBV1__Z(
@@ -120,16 +121,12 @@ extern "C" CSize* MS_ABI impl__GetRegularSize_CMFCRibbonTab__UEAA_AVCSize__PEAVC
     return pRet;
 }
 
-// Retail RVA 0xec250 (mfc140u): if (!m_bIsTruncated) return _T("");
-// otherwise returns m_pParent->m_strName with every '&' removed.
-// STUB: OpenMFC categories are clean-room objects without the retail
-// m_pParentRibbonBar (+0x760) / m_strName (+0xd0) / m_bIsActive (+0xa4) block and never
-// own a CMFCRibbonTab, so the tab's m_pParent (+0xe0) chain cannot be followed.
 // Symbol: ?GetToolTipText@CMFCRibbonTab@@UEBA?AV?$CStringT@_WV?$StrTraitMFC_DLL@_WV?$ChTraitsCRT@_W@ATL@@@@@ATL@@XZ
-extern "C" CString* MS_ABI impl__GetToolTipText_CMFCRibbonTab__UEBA_AV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL__XZ(
-    const CMFCRibbonTab* /*pThis*/, CString* /*pRet*/)
-{
-    return nullptr;
+extern "C" CString* MS_ABI impl__GetToolTipText_CMFCRibbonTab__UEBA_AV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL__XZ(const CMFCRibbonTab* pThis,CString* pRet) {
+    // Retail 0xec250.
+    using namespace openmfc::ribbon;
+    CString text;if(Field<BOOL>(pThis,0x184)) {auto* parent=Field<void*>(pThis,0xe0);text=Field<CString>(parent,0xd0);text.Remove(L'&');}
+    new(pRet) CString(text);return pRet;
 }
 
 // Retail RVA 0xdef0 (mfc140u): `mov 0x140(%rcx),%eax; ret` -- returns the

@@ -216,6 +216,7 @@ extern "C" CObject* MS_ABI impl__CreateObject_CMFCRibbonTabsGroup__SAPEAVCObject
 
 // Symbol: ??1CMFCRibbonTabsGroup@@UEAA@XZ
 extern "C" void MS_ABI impl___1CMFCRibbonTabsGroup__UEAA_XZ(void* pThis) {
+    *static_cast<void* const**>(pThis)=g_retailVft_CMFCRibbonTabsGroup;
     // Retail 0xebb20.
     openmfc::ribbon::DestroyGroup(pThis);
 }

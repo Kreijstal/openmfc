@@ -3,6 +3,27 @@
 
 #include "detail/ManualSmallStubImplementationsSupport.h"
 #include "detail/RibbonContainerSupport.h"
+extern "C" CPaintDC* impl___0CPaintDC__QEAA_PEAVCWnd___Z(CPaintDC*,CWnd*);
+extern "C" void impl___1CPaintDC__UEAA_XZ(CPaintDC*);
+extern "C" CClientDC* impl___0CClientDC__QEAA_PEAVCWnd___Z(CClientDC*,CWnd*);
+extern "C" void impl___1CClientDC__UEAA_XZ(CClientDC*);
+extern "C" void* impl___0CMemDC__QEAA_AEAVCDC__PEAVCWnd___Z(void*,void*,void*);
+extern "C" void impl___1CMemDC__UEAA_XZ(void*);
+extern "C" CFont* impl__SelectObject_CDC__UEAAPEAVCFont__PEAV2__Z(CDC*,CFont*);
+extern "C" CFont* impl__FromHandle_CFont__SAPEAV1_PEAUHFONT_____Z(HFONT);
+extern "C" void impl__Initialize_AFX_GLOBAL_DATA__QEAAXXZ(void*);
+extern "C" unsigned char impl__afxGlobalData__3UAFX_GLOBAL_DATA__A[720];
+extern "C" CWnd* impl__GetParentWnd_CMFCRibbonBaseElement__UEBAPEAVCWnd__XZ(const CMFCRibbonBaseElement*);
+extern "C" const wchar_t* impl__AfxRegisterWndClass__YAPEB_WIPEAUHICON____PEAUHBRUSH____0_Z(UINT,HCURSOR,HBRUSH,HICON);
+extern "C" CString impl__m_strClassName_CMFCRibbonKeyTip__1V__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL__A;
+namespace {
+CFont* KeyTipFont() {
+ auto* data=impl__afxGlobalData__3UAFX_GLOBAL_DATA__A;
+ if(!openmfc::ribbon::Field<int>(data,0)) {impl__Initialize_AFX_GLOBAL_DATA__QEAAXXZ(data);openmfc::ribbon::Field<int>(data,0)=TRUE;}
+ return reinterpret_cast<CFont*>(data+0x1a8); // retail afxGlobalData.fontTooltip
+}
+}
+
 
 extern "C" void* MS_ABI impl___0CWnd__QEAA_XZ(void* pThis);
 extern "C" void MS_ABI impl___1CWnd__UEAA_XZ(CWnd* pThis);
@@ -88,23 +109,65 @@ extern "C" int MS_ABI impl__OnMouseActivate_CMFCRibbonKeyTip__IEAAHPEAVCWnd__II_
     return 3;
 }
 
-// STUB: retail mfc140u RVA 0x10e0f0 builds a CPaintDC and draws through the
-// element's CMFCRibbonBaseElement vtable (slot +0x3b0, OnDrawKeyTip), which
-// OpenMFC's CMFCRibbonBaseElement (CObject virtuals only) does not have.
+// Retail 0x10e0e0: buffered painting through the element OnDrawKeyTip slot.
 // Symbol: ?OnPaint@CMFCRibbonKeyTip@@IEAAXXZ
 extern "C" void MS_ABI impl__OnPaint_CMFCRibbonKeyTip__IEAAXXZ(void* pThis) {
-    (void)pThis;
+    // Retail 0x10e0e0.
+    using namespace openmfc::ribbon;
+    auto* tip=static_cast<CMFCRibbonKeyTip*>(pThis);
+    alignas(CPaintDC) unsigned char paintStorage[sizeof(CPaintDC)];
+    auto* paint=impl___0CPaintDC__QEAA_PEAVCWnd___Z(reinterpret_cast<CPaintDC*>(paintStorage),tip);
+    alignas(8) unsigned char buffer[0x68];impl___0CMemDC__QEAA_AEAVCDC__PEAVCWnd___Z(buffer,paint,tip);
+    auto* dc=Field<BOOL>(buffer,0x10)?reinterpret_cast<CDC*>(buffer+0x20):static_cast<CDC*>(paint);
+    // The local CMemDC backend supplies GDI handles but leaves its CDC vfptr
+    // empty. Reuse the paint CDC method table for native element callbacks.
+    if(!Field<void*>(dc,0)) Field<void*>(dc,0)=Field<void*>(paint,0);
+    CFont* old=impl__SelectObject_CDC__UEAAPEAVCFont__PEAV2__Z(dc,KeyTipFont());
+    if(!old) {impl___1CMemDC__UEAA_XZ(buffer);impl___1CPaintDC__UEAA_XZ(paint);AfxThrowInvalidArgException();}
+    ::SetBkMode(dc->m_hDC,TRANSPARENT);RECT rect{};::GetClientRect(tip->m_hWnd,&rect);
+    if(!IsCompactElement(tip->m_pElement)) Call<void>(tip->m_pElement,0x3b0,dc,&rect,tip->m_bIsMenu);
+    impl__SelectObject_CDC__UEAAPEAVCFont__PEAV2__Z(dc,old);
+    impl___1CMemDC__UEAA_XZ(buffer);impl___1CPaintDC__UEAA_XZ(paint);
 }
 
-// STUB: retail mfc140u RVA 0x10e230 gets the parent window and key-tip rect
-// from the element through CMFCRibbonBaseElement vtable slots +0x158
-// (GetParentWnd), +0x3c0 (GetKeyTipRect) and +0x1c8 before CreateEx; OpenMFC's
-// CMFCRibbonBaseElement has no such slots, so the geometry cannot be obtained.
+// Retail 0x10e230: measure, clamp to the monitor work area and create/show.
 // Symbol: ?Show@CMFCRibbonKeyTip@@QEAAHH@Z
 extern "C" int MS_ABI impl__Show_CMFCRibbonKeyTip__QEAAHH_Z(void* pThis, int bRepos) {
-    (void)pThis;
-    (void)bRepos;
-    return 0;
+    // Retail 0x10e230.
+    using namespace openmfc::ribbon;
+    auto* tip=static_cast<CMFCRibbonKeyTip*>(pThis);
+    if(tip->m_hWnd&&!bRepos) {impl__ShowWindow_CWnd__QEAAHH_Z(tip,SW_SHOWNOACTIVATE);return TRUE;}
+    auto* element=tip->m_pElement;
+    CWnd* parent=IsCompactElement(element)?impl__GetParentWnd_CMFCRibbonBaseElement__UEBAPEAVCWnd__XZ(element):Call<CWnd*>(element,0x158);
+    if(!parent||!parent->m_hWnd) return FALSE;
+    alignas(CClientDC) unsigned char storage[sizeof(CClientDC)];auto* dc=impl___0CClientDC__QEAA_PEAVCWnd___Z(reinterpret_cast<CClientDC*>(storage),nullptr);
+    auto* old=impl__SelectObject_CDC__UEAAPEAVCFont__PEAV2__Z(dc,KeyTipFont());
+    if(!old) {impl___1CClientDC__UEAA_XZ(dc);AfxThrowInvalidArgException();}
+    RECT rect{};
+    if(!IsCompactElement(element)) Call<void*>(element,0x3c0,&rect,dc,tip->m_bIsMenu);
+    // Compact elements have no independent key-tip rectangle virtual.
+    impl__SelectObject_CDC__UEAAPEAVCFont__PEAV2__Z(dc,old);
+    if(::IsRectEmpty(&rect)) {impl___1CClientDC__UEAA_XZ(dc);return FALSE;}
+    ::MapWindowPoints(parent->m_hWnd,nullptr,reinterpret_cast<POINT*>(&rect),2);
+    RECT work{};MONITORINFO info{};info.cbSize=sizeof(info);
+    if(::GetMonitorInfoW(::MonitorFromPoint(POINT{rect.left,rect.top},MONITOR_DEFAULTTONEAREST),&info)) work=info.rcWork;
+    else ::SystemParametersInfoW(SPI_GETWORKAREA,0,&work,0);
+    if(rect.right>work.right) ::OffsetRect(&rect,work.right-rect.right,0);else if(rect.left<work.left) ::OffsetRect(&rect,work.left-rect.left,0);
+    if(rect.bottom>work.bottom) ::OffsetRect(&rect,0,work.bottom-rect.bottom);else if(rect.top<work.top) ::OffsetRect(&rect,0,work.top-rect.top);
+    impl__m_strClassName_CMFCRibbonKeyTip__1V__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL__A=impl__AfxRegisterWndClass__YAPEB_WIPEAUHICON____PEAUHBRUSH____0_Z(CS_SAVEBITS,::LoadCursorW(nullptr,IDC_ARROW),reinterpret_cast<HBRUSH>(COLOR_BTNFACE+1),nullptr);
+    DWORD extended=0x88;
+    if(ElementTest(element,0x1c8)) {
+      auto* manager=CMFCVisualManager::GetInstance();
+      if(!IsCompactElement(manager)&&Call<BOOL>(manager,0x570)) extended|=WS_EX_LAYERED;
+      // The local visual manager uses retail's default FALSE inline policy.
+    }
+    BOOL created=Call<BOOL>(tip,0xc0,extended,impl__m_strClassName_CMFCRibbonKeyTip__1V__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL__A.GetString(),L"",DWORD(WS_POPUP),&rect,static_cast<CWnd*>(nullptr),UINT(0),static_cast<void*>(nullptr));
+    if(created) {
+      tip->m_rectScreen=CRect(rect);
+      if(extended&WS_EX_LAYERED) ::SetLayeredWindowAttributes(tip->m_hWnd,0,128,LWA_ALPHA);
+      impl__ShowWindow_CWnd__QEAAHH_Z(tip,SW_SHOWNOACTIVATE);
+    }
+    impl___1CClientDC__UEAA_XZ(dc);return created?TRUE:FALSE;
 }
 
 // Retail mfc140u RVA 0x10e570:

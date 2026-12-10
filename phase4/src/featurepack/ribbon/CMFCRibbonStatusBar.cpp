@@ -5,6 +5,7 @@
 
 #include "detail/MfccoreSupport.h"
 #include "detail/RibbonContainerSupport.h"
+extern "C" void impl__OnCancelMode_CMFCRibbonBar__IEAAXXZ(CMFCRibbonBar*);
 extern "C" void impl__OnSize_CMFCRibbonBar__IEAAXIHH_Z(CMFCRibbonBar*,UINT,int,int);
 extern "C" CClientDC* impl___0CClientDC__QEAA_PEAVCWnd___Z(CClientDC*,CWnd*);
 extern "C" void impl___1CClientDC__UEAA_XZ(CClientDC*);
@@ -600,8 +601,7 @@ extern "C" void MS_ABI impl__OnDrawInformation_CMFCRibbonStatusBar__MEAAXPEAVCDC
 //     }
 //     return CWnd::Default();                                        // 0x28ac80
 // OnCancelMode is CMFCRibbonBar::OnCancelMode (0xdc300), which resets
-// CMFCRibbonBar tracking members this object does not have (see the file
-// header); it is not called.
+// CMFCRibbonBar tracking members before returning a resize hit.
 // CPoint is the 8-byte by-value argument in the MS ABI.
 // Symbol: ?OnNcHitTest@CMFCRibbonStatusBar@@IEAA_JVCPoint@@@Z
 extern "C" __int64 MS_ABI impl__OnNcHitTest_CMFCRibbonStatusBar__IEAA_JVCPoint___Z(
@@ -615,11 +615,13 @@ extern "C" __int64 MS_ABI impl__OnNcHitTest_CMFCRibbonStatusBar__IEAA_JVCPoint__
         RECT rect = *reinterpret_cast<RECT*>(&st.m_rectSizeBox);
         impl__ClientToScreen_CWnd__QEBAXPEAUtagRECT___Z(pThis, &rect);
         if (::PtInRect(&rect, pt)) {
+            impl__OnCancelMode_CMFCRibbonBar__IEAAXXZ(pThis);
             return (dwExStyle & WS_EX_LAYOUTRTL) ? HTBOTTOMLEFT : HTBOTTOMRIGHT;
         }
         rect = *reinterpret_cast<RECT*>(&st.m_rectResizeBottom);
         impl__ClientToScreen_CWnd__QEBAXPEAUtagRECT___Z(pThis, &rect);
         if (::PtInRect(&rect, pt)) {
+            impl__OnCancelMode_CMFCRibbonBar__IEAAXXZ(pThis);
             return HTBOTTOM;
         }
     }
@@ -646,9 +648,8 @@ extern "C" void MS_ABI impl__OnPaint_CMFCRibbonStatusBar__IEAAXXZ(
     RECT rectClient = {0, 0, 0, 0};
     ::GetClientRect(pThis->m_hWnd, &rectClient);
     CMFCVisualManager* pVM = VisualManager();
-    if (pVM != nullptr) {
-        pVM->OnFillBarBackground(pDC, pThis, CRect(rectClient), CRect(rectClient), FALSE);
-    }
+    // Retail 0x12636f: let the ribbon's background override run.
+    openmfc::ribbon::Call<void>(pThis,0x6c0,pDC,CRect(rectClient));
 
     auto& st = (*const_cast<CMFCRibbonStatusBar*>(pThis));
     if (!::IsRectEmpty(reinterpret_cast<RECT*>(&st.m_rectSizeBox))) {
@@ -672,9 +673,9 @@ extern "C" void MS_ABI impl__OnPaint_CMFCRibbonStatusBar__IEAAXXZ(
         openmfc::ribbon::Slot<decltype(&impl__OnDrawInformation_CMFCRibbonStatusBar__MEAAXPEAVCDC__AEAV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL__VCRect___Z)>(pThis,0x6e8)(pThis, pDC, st.m_strInfo, &rectInfo);
     }
 
-    if(st.m_strInfo.IsEmpty()) for(auto* array:{&st.m_arElements,&st.m_arExElements})
-        for(auto* element:openmfc::ribbon::Array(*array))
-            if(!openmfc::ribbon::IsCompactElement(element)) openmfc::ribbon::Call<void>(element,0x308,pDC);
+    auto draw=[&](auto& array) {for(auto* element:openmfc::ribbon::Array(array)) if(!openmfc::ribbon::IsCompactElement(element)) openmfc::ribbon::Call<void>(element,0x308,pDC);};
+    if(st.m_strInfo.IsEmpty()) draw(st.m_arElements);
+    draw(st.m_arExElements);
     impl__SelectObject_CDC__UEAAPEAVCFont__PEAV2__Z(pDC, pOldFont);
     ::SelectClipRgn(pDC->m_hDC, nullptr);
     if (hRgnClip) ::DeleteObject(hRgnClip);

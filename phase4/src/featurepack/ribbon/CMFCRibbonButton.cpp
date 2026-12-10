@@ -38,8 +38,8 @@ int ContainerButtonTextPixels(const CMFCRibbonButton* button) {
     return RibbonTextPixels(button);
 }
 }
-extern "C" void MS_ABI impl__GetToolTipText_CMFCRibbonBaseElement__UEBA_AV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL__XZ(
-    void* pResult, const CMFCRibbonBaseElement* pThis);
+extern "C" CString* MS_ABI impl__GetToolTipText_CMFCRibbonBaseElement__UEBA_AV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL__XZ(
+    const CMFCRibbonBaseElement* pThis, CString* pResult);
 extern "C" CMFCRibbonBaseElement* MS_ABI impl__FindByID_CMFCRibbonBaseElement__UEAAPEAV1_I_Z(
     CMFCRibbonBaseElement* pThis, unsigned int nID);
 extern "C" void MS_ABI impl__GetElementsByID_CMFCRibbonBaseElement__UEAAXIAEAV__CArray_PEAVCMFCRibbonBaseElement__PEAV1____Z(
@@ -556,7 +556,7 @@ extern "C" CString* MS_ABI impl__GetToolTipText_CMFCRibbonButton__UEBA_AV__CStri
     const CMFCRibbonButton* pThis, CString* pResult) {
     if (!pResult) return nullptr;
     impl__GetToolTipText_CMFCRibbonBaseElement__UEBA_AV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL__XZ(
-        pResult, pThis);
+        pThis, pResult);
     return pResult;
 }
 

@@ -2049,7 +2049,8 @@ extern "C" void MS_ABI impl__OnLButtonDblClk_CMFCRibbonPanelMenuBar__IEAAXIVCPoi
         }
     }
     CMFCRibbonBaseElement* pHit = impl__HitTest_CMFCRibbonPanelMenuBar__QEBAPEAVCMFCRibbonBaseElement__VCPoint___Z(pThis, point);
-    (void)pHit;   // pHit->OnLButtonDblClk(point) is the unexported inline empty body
+    // Retail 0x11f528 preserves client overrides of the empty base callback.
+    if(pHit&&!openmfc::ribbon::IsCompactElement(pHit)) openmfc::ribbon::Call<void>(pHit,0x448,point);
 }
 
 // OnContextMenu(CWnd* pWnd, CPoint point): retail RVA 0x1209b0 (mfc140u;
