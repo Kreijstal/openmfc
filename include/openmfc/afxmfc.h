@@ -5260,7 +5260,6 @@ class CMFCRibbonPanelMenuBar;
 class CMFCRibbonKeyTip;
 class CMFCRibbonPanelMenuBar : public CMFCPopupMenuBar {
 public:
-    alignas(8) unsigned char m_unmodelledPopupMenuBarTail[0x1420 - sizeof(CMFCPopupMenuBar)];
     BOOL m_bTracked; // 0x1420
     BOOL m_bSimpleMode; // 0x1424
     BOOL m_bIsMenuMode; // 0x1428
@@ -5309,7 +5308,6 @@ static_assert(offsetof(CMFCRibbonPanelMenuBar, m_pCategory) == 0x1580, "CMFCRibb
 static_assert(offsetof(CMFCRibbonPanelMenuBar, m_pPressed) == 0x1588, "CMFCRibbonPanelMenuBar::m_pPressed");
 class CMFCRibbonPanelMenu : public CMFCPopupMenu {
 public:
-    alignas(8) unsigned char m_unmodelledPopupMenuTail[0x19c8 - sizeof(CMFCPopupMenu)];
     CMFCRibbonPanelMenuBar m_wndRibbonBar; // 0x19c8
     BOOL m_bForceClose; // 0x2f58
 };

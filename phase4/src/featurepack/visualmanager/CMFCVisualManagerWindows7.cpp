@@ -672,7 +672,7 @@ extern "C" int MS_ABI impl__IsHighlightWholeMenuItem_CMFCVisualManagerWindows7__
     CMFCVisualManagerWindows7* pThis)
 {
     W7EnsureGlobalDataInitialized();
-    auto* data=impl__afxGlobalData__3UAFX_GLOBAL_DATA__A;
+    auto* data=::impl__afxGlobalData__3UAFX_GLOBAL_DATA__A;
     const BOOL loaded=pThis->m_bLoaded && *reinterpret_cast<int*>(data+0x288)>8 &&
         !*reinterpret_cast<int*>(data+0x264) && !*reinterpret_cast<int*>(data+0x260);
     return loaded || pThis->m_bOfficeStyleMenus || pThis->m_hThemeMenu;
