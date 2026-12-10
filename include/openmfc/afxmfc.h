@@ -23,6 +23,27 @@ class CMFCMenuBar;
 class CMFCRibbonBar;
 class CMFCRibbonPanel;
 class CMFCRibbonCategory;
+class CMFCRibbonSeparator;
+class CMFCRibbonCaptionButton;
+class CMFCRibbonButtonsGroup;
+class CMFCRibbonLabel;
+class CMFCRibbonGallery;
+class CMFCRibbonEdit;
+class CMFCRibbonCheckBox;
+class CMFCRibbonProgressBar;
+class CMFCRibbonSlider;
+class CMFCRibbonStatusBarPane;
+class CMFCRibbonTab;
+class CMFCRibbonContextCaption;
+class CMFCRibbonComboBox;
+class CMFCRibbonFontComboBox;
+class CMFCRibbonColorButton;
+class CMFCRibbonGalleryIcon;
+class CMFCRibbonUndoButton;
+class CMFCRibbonLinkCtrl;
+class CMFCRibbonApplicationButton;
+class CMFCRibbonQuickAccessToolBar;
+class CMFCRibbonPanelMenuBar;
 class CMFCRibbonBaseElement;
 class CMFCRibbonButton;
 class CMFCBaseTabCtrl;
@@ -1105,7 +1126,25 @@ protected:
 //=============================================================================
 // CMFCRibbonBaseElement - Ribbon element base
 //=============================================================================
-class CMFCRibbonBaseElement : public CObject {
+class CMFCBaseAccessibleObject : public CObject {
+public:
+    CMFCBaseAccessibleObject();
+    ~CMFCBaseAccessibleObject() override;
+    long m_dwRef;
+    IUnknown* m_pOuterUnknown;
+    DWORD_PTR m_xInnerUnknown;
+    DWORD_PTR m_xDispatch;
+    BOOL m_bResultExpected;
+    DWORD_PTR m_xConnPtContainer;
+    void* m_pModuleState;
+    CAccessibilityData m_AccData;
+    void* m_xAccessible;
+};
+static_assert(sizeof(CMFCBaseAccessibleObject) == 0xa0, "retail accessible base");
+static_assert(offsetof(CMFCBaseAccessibleObject, m_AccData) == 0x40, "retail accessibility data");
+static_assert(offsetof(CMFCBaseAccessibleObject, m_xAccessible) == 0x98, "retail IAccessible part");
+
+class CMFCRibbonBaseElement : public CMFCBaseAccessibleObject {
     DECLARE_DYNAMIC(CMFCRibbonBaseElement)
 public:
     enum RibbonImageType { RibbonImageLarge = 0, RibbonImageSmall = 1 };
@@ -1127,12 +1166,47 @@ public:
     CString GetText() const;
     void SetText(const wchar_t* lpszText);
 
-protected:
-    UINT m_nID;
-    CString m_strText;
-    CMFCRibbonCategory* m_ribbonCategory = nullptr;
-    CMFCRibbonBar* m_ribbonBar = nullptr;
-    char _ribbonbaseelement_padding[16]{};
+public:
+    CString m_strText{}; // 0xa0
+    CString m_strKeys{}; // 0xa8
+    CString m_strMenuKeys{}; // 0xb0
+    CString m_strToolTip{}; // 0xb8
+    CString m_strDescription{}; // 0xc0
+    CRect m_rect{}; // 0xc8
+    CMFCRibbonBar * m_pRibbonBar{}; // 0xd8
+    CMFCRibbonCategory * m_pParent{}; // 0xe0
+    CMFCRibbonBaseElement * m_pOriginal{}; // 0xe8
+    CMFCRibbonButtonsGroup * m_pParentGroup{}; // 0xf0
+    CMFCRibbonPanelMenuBar * m_pParentMenu{}; // 0xf8
+    int m_Location{}; // 0x100
+    CMFCPopupMenu * m_pPopupMenu{}; // 0x108
+    DWORD_PTR m_dwData{}; // 0x110
+    UINT m_nID{}; // 0x118
+    int m_nRow{}; // 0x11c
+    int m_nImageOffset{}; // 0x120
+    BOOL m_bTextAlwaysOnRight{}; // 0x124
+    BOOL m_bDontNotify{}; // 0x128
+    BOOL m_bCompactMode{}; // 0x12c
+    BOOL m_bIntermediateMode{}; // 0x130
+    BOOL m_bFloatyMode{}; // 0x134
+    BOOL m_bQuickAccessMode{}; // 0x138
+    BOOL m_bIsHighlighted{}; // 0x13c
+    BOOL m_bIsFocused{}; // 0x140
+    BOOL m_bIsPressed{}; // 0x144
+    BOOL m_bIsDisabled{}; // 0x148
+    BOOL m_bIsChecked{}; // 0x14c
+    BOOL m_bIsRadio{}; // 0x150
+    BOOL m_bIsDroppedDown{}; // 0x154
+    BOOL m_bShowGroupBorder{}; // 0x158
+    BOOL m_bIsVisible{}; // 0x15c
+    BOOL m_bIsDefaultMenuLook{}; // 0x160
+    BOOL m_bIsAlwaysLarge{}; // 0x164
+    BOOL m_bDrawDefaultIcon{}; // 0x168
+    BOOL m_bIsOnPaletteTop{}; // 0x16c
+    BOOL m_bOnBeforeShowItemMenuIsSent{}; // 0x170
+    BOOL m_bEnableUpdateTooltipInfo{}; // 0x174
+    BOOL m_bEnableTooltipInfoShortcut{}; // 0x178
+    BOOL m_bIsTabElement{}; // 0x17c
 };
 
 //=============================================================================
@@ -1146,23 +1220,46 @@ public:
     CMFCRibbonButton(UINT nID, const wchar_t* lpszText, HICON hIcon, BOOL bAlwaysShowDescription = FALSE, HICON hIconSmall = nullptr, BOOL bAutoDestroyIcon = FALSE, BOOL bAlphaBlendIcon = FALSE);
     virtual ~CMFCRibbonButton();
 
-    int GetImageIndex(BOOL large) const { return large ? m_largeImageIndex : m_smallImageIndex; }
+    void SetText(const wchar_t* text);
+    int GetImageIndex(BOOL large) const { return large ? m_nLargeImageIndex : m_nSmallImageIndex; }
     void SetImageIndex(int index, BOOL large);
-    HICON GetIcon(BOOL large = TRUE) const { return large ? m_largeIcon : m_smallIcon; }
+    HICON GetIcon(BOOL large = TRUE) const { return large ? m_hIcon : m_hIconSmall; }
     BOOL IsLargeImage() const;
-    void SetAlwaysLargeImage(BOOL large = TRUE) { m_alwaysLargeImage = large; }
+    void SetAlwaysLargeImage(BOOL large = TRUE) { m_bIsAlwaysLarge = large; }
     virtual BOOL IsDrawTooltipImage() const { return TRUE; }
     CSize GetImageSize(RibbonImageType type) const override;
     void DrawImage(CDC* dc, RibbonImageType type, CRect bounds) override;
 
-protected:
-    int m_smallImageIndex = -1;
-    int m_largeImageIndex = -1;
-    HICON m_largeIcon = nullptr;
-    HICON m_smallIcon = nullptr;
-    BOOL m_ownsRibbonIcons = FALSE;
-    BOOL m_alwaysLargeImage = FALSE;
-    char _ribbonbutton_padding[32]{};
+public:
+    CSize m_sizeTextRight{}; // 0x180
+    CSize m_sizeTextBottom{}; // 0x188
+    CSize m_szMargin{}; // 0x190
+    CRect m_rectMenu{}; // 0x198
+    CRect m_rectCommand{}; // 0x1a8
+    int m_nSmallImageIndex{}; // 0x1b8
+    int m_nLargeImageIndex{}; // 0x1bc
+    int m_nMenuArrowMargin{}; // 0x1c0
+    int m_nWindowsMenuItems{}; // 0x1c4
+    int m_nWrapIndex{}; // 0x1c8
+    HMENU m_hMenu{}; // 0x1d0
+    HICON m_hIcon{}; // 0x1d8
+    HICON m_hIconSmall{}; // 0x1e0
+    BOOL m_bRightAlignMenu{}; // 0x1e8
+    BOOL m_bIsDefaultCommand{}; // 0x1ec
+    BOOL m_bAutodestroyMenu{}; // 0x1f0
+    BOOL m_bMenuOnBottom{}; // 0x1f4
+    BOOL m_bIsMenuHighlighted{}; // 0x1f8
+    BOOL m_bIsCommandHighlighted{}; // 0x1fc
+    BOOL m_bAutoDestroyIcon{}; // 0x200
+    BOOL m_bAlphaBlendIcon{}; // 0x204
+    BOOL m_bForceDrawBorder{}; // 0x208
+    BOOL m_bToBeClosed{}; // 0x20c
+    BOOL m_bAlwaysShowDescription{}; // 0x210
+    BOOL m_bIsLargeImage{}; // 0x214
+    BOOL m_bCreatedFromMenu{}; // 0x218
+    BOOL m_bIsWindowsMenu{}; // 0x21c
+    CArray<int, int> m_arWordIndexes{}; // 0x220
+    CArray<CMFCRibbonBaseElement *, CMFCRibbonBaseElement *> m_arSubItems{}; // 0x248
 };
 
 //=============================================================================
@@ -2586,11 +2683,26 @@ protected:
     DECLARE_MESSAGE_MAP()
 };
 
-class CMFCRibbonButtonsGroup : public CMFCRibbonBaseElement { DECLARE_DYNAMIC(CMFCRibbonButtonsGroup) public: CMFCRibbonButtonsGroup(); virtual ~CMFCRibbonButtonsGroup(); char _pad[32]; };
-class CMFCRibbonCaptionButton : public CMFCRibbonBaseElement { DECLARE_DYNAMIC(CMFCRibbonCaptionButton) public: CMFCRibbonCaptionButton(); virtual ~CMFCRibbonCaptionButton(); char _pad[32]; };
+class CMFCRibbonButtonsGroup : public CMFCRibbonBaseElement { DECLARE_DYNAMIC(CMFCRibbonButtonsGroup) public: CMFCRibbonButtonsGroup(); virtual ~CMFCRibbonButtonsGroup(); 
+    CArray<CMFCRibbonBaseElement *, CMFCRibbonBaseElement *> m_arButtons{}; // 0x180
+    CMFCToolBarImages m_Images{}; // 0x1a8
+    CMFCToolBarImages m_HotImages{}; // 0x340
+    CMFCToolBarImages m_DisabledImages{}; // 0x4d8
+ };
+class CMFCRibbonCaptionButton : public CMFCRibbonButton { DECLARE_DYNAMIC(CMFCRibbonCaptionButton) public: CMFCRibbonCaptionButton(); virtual ~CMFCRibbonCaptionButton(); 
+    HWND m_hwndMDIChild{}; // 0x270
+ };
 class CMFCRibbonCategoryScroll : public CMFCRibbonBaseElement { DECLARE_DYNAMIC(CMFCRibbonCategoryScroll) public: CMFCRibbonCategoryScroll(); virtual ~CMFCRibbonCategoryScroll(); char _pad[32]; };
-class CMFCRibbonTab : public CMFCRibbonBaseElement { DECLARE_DYNAMIC(CMFCRibbonTab) public: CMFCRibbonTab(); virtual ~CMFCRibbonTab(); char _pad[32]; };
-class CMFCRibbonContextCaption : public CObject { DECLARE_DYNAMIC(CMFCRibbonContextCaption) public: CMFCRibbonContextCaption(); virtual ~CMFCRibbonContextCaption(); char _pad[32]; };
+class CMFCRibbonTab : public CMFCRibbonBaseElement { DECLARE_DYNAMIC(CMFCRibbonTab) public: CMFCRibbonTab(); virtual ~CMFCRibbonTab(); 
+    int m_Color{}; // 0x180
+    BOOL m_bIsTruncated{}; // 0x184
+    int m_nFullWidth{}; // 0x188
+ };
+class CMFCRibbonContextCaption : public CMFCRibbonButton { DECLARE_DYNAMIC(CMFCRibbonContextCaption) public: CMFCRibbonContextCaption(); virtual ~CMFCRibbonContextCaption(); 
+    int m_Color{}; // 0x270
+    UINT m_uiID{}; // 0x274
+    int m_nRightTabX{}; // 0x278
+ };
 class CMFCAutoHideBar : public CPane {
     DECLARE_DYNCREATE(CMFCAutoHideBar)
 public:
@@ -2630,8 +2742,24 @@ public:
 
     DECLARE_MESSAGE_MAP()
 };
-class CMFCRibbonCheckBox : public CMFCRibbonBaseElement { DECLARE_DYNAMIC(CMFCRibbonCheckBox) public: CMFCRibbonCheckBox(); CMFCRibbonCheckBox(UINT, const wchar_t*) : CMFCRibbonCheckBox() {} virtual ~CMFCRibbonCheckBox(); char _pad[32]; };
-class CMFCRibbonEdit : public CMFCRibbonBaseElement { DECLARE_DYNAMIC(CMFCRibbonEdit) public: CMFCRibbonEdit(); CMFCRibbonEdit(UINT nID, int, const wchar_t* lpszText, int) : CMFCRibbonEdit() { SetID(nID); SetText(lpszText); } virtual ~CMFCRibbonEdit(); char _pad[32]; };
+class CMFCRibbonCheckBox : public CMFCRibbonButton { DECLARE_DYNAMIC(CMFCRibbonCheckBox) public: CMFCRibbonCheckBox(); CMFCRibbonCheckBox(UINT id, const wchar_t* text); virtual ~CMFCRibbonCheckBox(); 
+
+ };
+class CMFCRibbonEdit : public CMFCRibbonButton { DECLARE_DYNAMIC(CMFCRibbonEdit) public: CMFCRibbonEdit(); CMFCRibbonEdit(UINT nID, int width, const wchar_t* text, int image); virtual ~CMFCRibbonEdit(); 
+    int m_nWidth{}; // 0x270
+    int m_nWidthFloaty{}; // 0x274
+    int m_nMin{}; // 0x278
+    int m_nMax{}; // 0x27c
+    int m_nAlign{}; // 0x280
+    int m_nLabelImageWidth{}; // 0x284
+    BOOL m_bHasDropDownList{}; // 0x288
+    BOOL m_bHasSpinButtons{}; // 0x28c
+    BOOL m_bIsEditFocused{}; // 0x290
+    BOOL m_bNotifyCommand{}; // 0x294
+    CString m_strEdit{}; // 0x298
+    CWnd* m_pWndEdit{}; // 0x2a0
+    CWnd* m_pWndSpin{}; // 0x2a8
+ };
 class CMFCRibbonComboBox : public CMFCRibbonEdit {
 public:
     CMFCRibbonComboBox(UINT id = 0, BOOL hasEditBox = TRUE, int width = -1,
@@ -2644,21 +2772,21 @@ public:
     INT_PTR GetCount() const;
     const wchar_t* GetItem(int index = -1) const;
     DWORD_PTR GetItemData(int index = -1) const;
-    int GetCurSel() const { return m_selectedIndex; }
+    int GetCurSel() const { return m_iSelIndex; }
     int FindItem(const wchar_t* text) const;
     BOOL SelectItem(int index);
     BOOL SelectItem(DWORD_PTR data);
     BOOL SelectItem(const wchar_t* text);
     BOOL DeleteItem(int index);
     void RemoveAllItems();
-    CString GetEditText() const { return m_editText; }
+    CString GetEditText() const { return m_strEdit; }
     void SetEditText(const wchar_t* text);
     void SyncEditText();
     void SetID(UINT id);
-    void SetDropDownHeight(int height) { m_dropDownHeight = height; }
+    void SetDropDownHeight(int height) { m_nDropDownHeight = height; }
 
     void SetRect(CRect rect);
-    CRect GetRect() const { return m_comboRect; }
+    CRect GetRect() const { return m_rect; }
     CSize GetIntermediateSize(CDC* dc) const;
     void OnDraw(CDC* dc) const;
     void OnLButtonDown(CPoint point);
@@ -2671,36 +2799,16 @@ public:
     virtual BOOL OnDrawDropListItem(CDC* dc, int index, CMFCToolBarMenuButton* item, BOOL hot);
     virtual CSize OnGetDropListItemSize(CDC* dc, int index, CMFCToolBarMenuButton* item, CSize sizeDefault);
 
-    // Keep the slots used by SDK inline accessors in the ribbon combo layout.
-    unsigned char m_beforeRect[0xc8 - sizeof(CMFCRibbonEdit)]{};
-    CRect m_comboRect{0, 0, 0, 0};
-    unsigned char m_beforePopup[0x108 - 0xd8]{};
-    CMFCPopupMenu* m_openList = nullptr;
-    unsigned char m_beforeCommandId[0x118 - 0x110]{};
-    UINT m_sdkCommandId = 0;
-    unsigned char m_beforeDropDownFlag[0x154 - 0x11c]{};
-    BOOL m_droppedDown = FALSE;
-    unsigned char m_beforeArrow[0x198 - 0x158]{};
-    CRect m_comboArrow{0, 0, 0, 0};
-    unsigned char m_beforeWidth[0x270 - 0x1a8]{};
-    int m_editWidth = 108;
-    unsigned char m_beforeEditText[0x298 - 0x274]{};
-    CString m_editText;
-    CWnd* m_editWindow = nullptr;
-    unsigned char m_spinSlot[8]{};
-    CStringList m_itemStrings;
-    unsigned char m_beforeStringCount[0x18 - sizeof(CStringList)]{};
-    INT_PTR m_nativeStringCount = 0;
-    unsigned char m_afterStringCount[0x18]{};
-    alignas(8) unsigned char m_itemData[0x38]{};
-    int m_selectedIndex = -1;
-    int m_dropDownHeight = 150;
-    BOOL m_hasEditBox = TRUE;
-    BOOL m_resizeDropDownList = TRUE;
+    CList<CString, const CString&> m_lstItems; // native CStringList node representation
+    CList<unsigned long long, unsigned long long> m_lstItemData{}; // 0x2e8
+    int m_iSelIndex{}; // 0x320
+    int m_nDropDownHeight{}; // 0x324
+    BOOL m_bHasEditBox{}; // 0x328
+    BOOL m_bResizeDropDownList{}; // 0x32c
 
 protected:
-    virtual void ReleaseItemValue(DWORD_PTR value);
-    virtual DWORD_PTR CopyItemValue(const CMFCRibbonComboBox& source, DWORD_PTR value) const;
+    void ReleaseItemValue(DWORD_PTR value);
+    DWORD_PTR CopyItemValue(const CMFCRibbonComboBox& source, DWORD_PTR value) const;
     void ClearItemValues();
 
 private:
@@ -2733,24 +2841,373 @@ public:
     CSize OnGetDropListItemSize(CDC* dc, int index, CMFCToolBarMenuButton* item, CSize sizeDefault) override;
 
     static BOOL& m_bDrawUsingFont;
-    int m_fontTypes = DEVICE_FONTTYPE | RASTER_FONTTYPE | TRUETYPE_FONTTYPE;
-    BYTE m_charSet = DEFAULT_CHARSET;
-    BYTE m_pitchAndFamily = DEFAULT_PITCH;
-    CImageList m_fontImages;
+    int m_nFontType{}; // 0x330
+    BYTE m_nCharSet{}; // 0x334
+    BYTE m_nPitchAndFamily{}; // 0x335
+    CImageList m_Images{}; // 0x338
 
-protected:
-    void ReleaseItemValue(DWORD_PTR value) override;
-    DWORD_PTR CopyItemValue(const CMFCRibbonComboBox& source, DWORD_PTR value) const override;
+public:
+    void ReleaseFontItem(DWORD_PTR value);
+    DWORD_PTR CopyFontItem(const CMFCRibbonComboBox& source, DWORD_PTR value) const;
 };
 
-class CMFCRibbonGallery : public CMFCRibbonBaseElement { DECLARE_DYNAMIC(CMFCRibbonGallery) public: CMFCRibbonGallery(); CMFCRibbonGallery(UINT nID, const wchar_t* lpszText, int, int, UINT, int) : CMFCRibbonGallery() { SetID(nID); SetText(lpszText); } virtual ~CMFCRibbonGallery(); char _pad[32]; };
-class CMFCRibbonLabel : public CMFCRibbonBaseElement { DECLARE_DYNAMIC(CMFCRibbonLabel) public: CMFCRibbonLabel(); CMFCRibbonLabel(const wchar_t*, int) : CMFCRibbonLabel() {} virtual ~CMFCRibbonLabel(); char _pad[32]; };
+class CMFCRibbonGallery : public CMFCRibbonButton { DECLARE_DYNAMIC(CMFCRibbonGallery) public: CMFCRibbonGallery(); CMFCRibbonGallery(UINT id, const wchar_t* text, int smallImage, int largeImage, UINT palette, int width); virtual ~CMFCRibbonGallery(); 
+    CArray<CMFCRibbonBaseElement *, CMFCRibbonBaseElement *> m_arIcons{}; // 0x270
+    CArray<CString, const CString&> m_arGroupNames{}; // 0x298
+    CArray<int, int> m_arGroupLen{}; // 0x2c0
+    CMFCToolBarImages m_imagesPalette{}; // 0x2e8
+    CArray<CString, const CString&> m_arToolTips{}; // 0x480
+    UINT m_nPaletteID{}; // 0x4a8
+    int m_nImagesInRow{}; // 0x4ac
+    int m_nPanelColumns{}; // 0x4b0
+    int m_nImagesInColumn{}; // 0x4b4
+    int m_nScrollOffset{}; // 0x4b8
+    int m_nScrollTotal{}; // 0x4bc
+    int m_nSelected{}; // 0x4c0
+    int m_nIconsInRow{}; // 0x4c4
+    int m_nIcons{}; // 0x4c8
+    BOOL m_bIsButtonMode{}; // 0x4cc
+    BOOL m_bNotifyPaletteID{}; // 0x4d0
+    BOOL m_bSmallIcons{}; // 0x4d4
+    BOOL m_bEnableMenuResize{}; // 0x4d8
+    BOOL m_bMenuResizeVertical{}; // 0x4dc
+    BOOL m_bIsOwnerDraw{}; // 0x4e0
+    BOOL m_bDefaultButtonStyle{}; // 0x4e4
+    BOOL m_bMenuSideBar{}; // 0x4e8
+    BOOL m_bIsCollapsed{}; // 0x4ec
+    BOOL m_bResetColumns{}; // 0x4f0
+ };
+class CMFCRibbonLabel : public CMFCRibbonButton { DECLARE_DYNAMIC(CMFCRibbonLabel) public: CMFCRibbonLabel(); CMFCRibbonLabel(const wchar_t* text, int multiline); virtual ~CMFCRibbonLabel(); 
+
+ };
 class CMFCRibbonMainPanel : public CMFCRibbonBaseElement { DECLARE_DYNAMIC(CMFCRibbonMainPanel) public: CMFCRibbonMainPanel(); virtual ~CMFCRibbonMainPanel(); char _pad[32]; };
-class CMFCRibbonProgressBar : public CMFCRibbonBaseElement { DECLARE_DYNAMIC(CMFCRibbonProgressBar) public: CMFCRibbonProgressBar(); CMFCRibbonProgressBar(UINT nID, int, int) : CMFCRibbonProgressBar() { SetID(nID); } virtual ~CMFCRibbonProgressBar(); void SetRange(int nMin, int nMax); void SetPos(int nPos, int bRedraw); void SetInfiniteMode(int bSet); virtual void OnDraw(CDC* pDC); virtual CSize GetRegularSize(CDC* pDC) const; virtual void CopyFrom(const CMFCRibbonBaseElement& src); virtual void OnDrawOnList(CDC* pDC, const CString& strText, int nTextOffset, CRect rect, int bIsHighlighted, int bIsDisabled); virtual int SetACCData(CWnd* pParentWnd, CAccessibilityData& data); protected: void CommonInit(); char _pad[32]; };
-class CMFCRibbonSeparator : public CMFCRibbonBaseElement { DECLARE_DYNAMIC(CMFCRibbonSeparator) public: CMFCRibbonSeparator(); CMFCRibbonSeparator(int) : CMFCRibbonSeparator() {} virtual ~CMFCRibbonSeparator(); char _pad[32]; };
-class CMFCRibbonSlider : public CMFCRibbonBaseElement { DECLARE_DYNAMIC(CMFCRibbonSlider) public: CMFCRibbonSlider(); CMFCRibbonSlider(UINT nID, int) : CMFCRibbonSlider() { SetID(nID); } virtual ~CMFCRibbonSlider(); char _pad[32]; };
+class CMFCRibbonProgressBar : public CMFCRibbonBaseElement { DECLARE_DYNAMIC(CMFCRibbonProgressBar) public: CMFCRibbonProgressBar(); CMFCRibbonProgressBar(UINT id, int width, int height); virtual ~CMFCRibbonProgressBar(); void SetRange(int nMin, int nMax); void SetPos(int nPos, int bRedraw); void SetInfiniteMode(int bSet); virtual void OnDraw(CDC* pDC); virtual CSize GetRegularSize(CDC* pDC) const; virtual void CopyFrom(const CMFCRibbonBaseElement& src); virtual void OnDrawOnList(CDC* pDC, const CString& strText, int nTextOffset, CRect rect, int bIsHighlighted, int bIsDisabled); virtual int SetACCData(CWnd* pParentWnd, CAccessibilityData& data); public: void CommonInit(); 
+    int m_nMin{}; // 0x180
+    int m_nMax{}; // 0x184
+    int m_nPos{}; // 0x188
+    int m_nWidth{}; // 0x18c
+    int m_nHeight{}; // 0x190
+    BOOL m_bInfiniteMode{}; // 0x194
+ };
+class CMFCRibbonSeparator : public CMFCRibbonBaseElement { DECLARE_DYNAMIC(CMFCRibbonSeparator) public: CMFCRibbonSeparator(); CMFCRibbonSeparator(int horiz); virtual ~CMFCRibbonSeparator(); 
+    BOOL m_bIsHoriz{}; // 0x180
+ };
+class CMFCRibbonSlider : public CMFCRibbonBaseElement { DECLARE_DYNAMIC(CMFCRibbonSlider) public: CMFCRibbonSlider(); CMFCRibbonSlider(UINT id, int width); virtual ~CMFCRibbonSlider(); 
+    int m_nMin{}; // 0x180
+    int m_nMax{}; // 0x184
+    int m_nPos{}; // 0x188
+    int m_nZoomIncrement{}; // 0x18c
+    int m_nWidth{}; // 0x190
+    int m_nHighlighted{}; // 0x194
+    int m_nPressed{}; // 0x198
+    BOOL m_bZoomButtons{}; // 0x19c
+    CRect m_rectZoomOut{}; // 0x1a0
+    CRect m_rectZoomIn{}; // 0x1b0
+    CRect m_rectSlider{}; // 0x1c0
+    CRect m_rectThumb{}; // 0x1d0
+ };
 class CMFCRibbonStatusBar : public CBasePane { DECLARE_DYNAMIC(CMFCRibbonStatusBar) public: CMFCRibbonStatusBar(); virtual ~CMFCRibbonStatusBar(); char _pad[64]; };
-class CMFCRibbonStatusBarPane : public CMFCRibbonBaseElement { DECLARE_DYNAMIC(CMFCRibbonStatusBarPane) public: CMFCRibbonStatusBarPane(); virtual ~CMFCRibbonStatusBarPane(); char _pad[32]; };
+class CMFCRibbonStatusBarPane : public CMFCRibbonButton { DECLARE_DYNAMIC(CMFCRibbonStatusBarPane) public: CMFCRibbonStatusBarPane(); virtual ~CMFCRibbonStatusBarPane(); 
+    BOOL m_bIsStatic{}; // 0x270
+    BOOL m_bIsExtended{}; // 0x274
+    BOOL m_bIsTextTruncated{}; // 0x278
+    int m_nTextAlign{}; // 0x27c
+    int m_nAnimationIndex{}; // 0x280
+    UINT m_nAnimTimerID{}; // 0x284
+    UINT m_nAnimationDuration{}; // 0x288
+    DWORD m_dwAnimationStartTime{}; // 0x28c
+    CString m_strAlmostLargeText{}; // 0x290
+    CMFCToolBarImages m_AnimImages{}; // 0x298
+ };
+class CMFCRibbonColorButton : public CMFCRibbonGallery {
+public:
+    CMFCRibbonColorButton();
+    ~CMFCRibbonColorButton() override;
+    COLORREF m_Color{}; // 0x4f8
+    COLORREF m_ColorHighlighted{}; // 0x4fc
+    COLORREF m_ColorAutomatic{}; // 0x500
+    CArray<unsigned long, unsigned long> m_Colors{}; // 0x508
+    CArray<unsigned long, unsigned long> m_DocumentColors{}; // 0x530
+    CArray<long long, long long> m_arContColumnsRanges{}; // 0x558
+    BOOL m_bIsAutomaticButton{}; // 0x580
+    BOOL m_bIsAutomaticButtonOnTop{}; // 0x584
+    BOOL m_bIsAutomaticButtonBorder{}; // 0x588
+    BOOL m_bIsOtherButton{}; // 0x58c
+    BOOL m_bHasGroups{}; // 0x590
+    BOOL m_bSimpleButtonLook{}; // 0x594
+    CString m_strAutomaticButtonLabel{}; // 0x598
+    CString m_strAutomaticButtonToolTip{}; // 0x5a0
+    CString m_strOtherButtonLabel{}; // 0x5a8
+    CString m_strOtherButtonToolTip{}; // 0x5b0
+    CString m_strDocumentColorsLabel{}; // 0x5b8
+    CMFCRibbonButton * m_pOtherButton{}; // 0x5c0
+    CMFCRibbonButton * m_pAutoButton{}; // 0x5c8
+    CSize m_sizeBox{}; // 0x5d0
+};
+
+class CMFCRibbonGalleryIcon : public CMFCRibbonButton {
+public:
+    CMFCRibbonGalleryIcon();
+    ~CMFCRibbonGalleryIcon() override;
+    CMFCRibbonGallery * m_pOwner{}; // 0x270
+    int m_nIndex{}; // 0x278
+    BOOL m_bIsFirstInRow{}; // 0x27c
+    BOOL m_bIsLastInRow{}; // 0x280
+    BOOL m_bIsFirstInColumn{}; // 0x284
+    BOOL m_bIsLastInColumn{}; // 0x288
+};
+
+class CMFCRibbonUndoButton : public CMFCRibbonGallery {
+public:
+    CMFCRibbonUndoButton();
+    ~CMFCRibbonUndoButton() override;
+    int m_nActionNumber{}; // 0x4f8
+    CSize m_sizeMaxText{}; // 0x4fc
+    CString m_strCancel{}; // 0x508
+    CString m_strUndoOne{}; // 0x510
+    CString m_strUndoFmt{}; // 0x518
+    CArray<CString, const CString&> m_arLabels{}; // 0x520
+};
+
+class CMFCRibbonLinkCtrl : public CMFCRibbonButton {
+public:
+    CMFCRibbonLinkCtrl();
+    ~CMFCRibbonLinkCtrl() override;
+    CString m_strLink{}; // 0x270
+};
+
+class CMFCRibbonApplicationButton : public CMFCRibbonButton {
+public:
+    CMFCRibbonApplicationButton();
+    ~CMFCRibbonApplicationButton() override;
+    CMFCToolBarImages m_Image{}; // 0x270
+    CMFCToolBarImages m_ImageWindows7{}; // 0x408
+};
+
+class CMFCRibbonQuickAccessToolBar : public CMFCRibbonButtonsGroup {
+public:
+    CMFCRibbonQuickAccessToolBar();
+    ~CMFCRibbonQuickAccessToolBar() override;
+    struct { CArray<UINT, UINT> m_arCommands; CArray<BOOL, BOOL> m_arVisible; } m_DefaultState;
+    CRect m_rectCommands{}; // 0x6c0
+};
+
+static_assert(offsetof(CMFCRibbonBaseElement, m_strText) == 0xa0, "CMFCRibbonBaseElement::m_strText");
+static_assert(offsetof(CMFCRibbonBaseElement, m_strKeys) == 0xa8, "CMFCRibbonBaseElement::m_strKeys");
+static_assert(offsetof(CMFCRibbonBaseElement, m_strMenuKeys) == 0xb0, "CMFCRibbonBaseElement::m_strMenuKeys");
+static_assert(offsetof(CMFCRibbonBaseElement, m_strToolTip) == 0xb8, "CMFCRibbonBaseElement::m_strToolTip");
+static_assert(offsetof(CMFCRibbonBaseElement, m_strDescription) == 0xc0, "CMFCRibbonBaseElement::m_strDescription");
+static_assert(offsetof(CMFCRibbonBaseElement, m_rect) == 0xc8, "CMFCRibbonBaseElement::m_rect");
+static_assert(offsetof(CMFCRibbonBaseElement, m_pRibbonBar) == 0xd8, "CMFCRibbonBaseElement::m_pRibbonBar");
+static_assert(offsetof(CMFCRibbonBaseElement, m_pParent) == 0xe0, "CMFCRibbonBaseElement::m_pParent");
+static_assert(offsetof(CMFCRibbonBaseElement, m_pOriginal) == 0xe8, "CMFCRibbonBaseElement::m_pOriginal");
+static_assert(offsetof(CMFCRibbonBaseElement, m_pParentGroup) == 0xf0, "CMFCRibbonBaseElement::m_pParentGroup");
+static_assert(offsetof(CMFCRibbonBaseElement, m_pParentMenu) == 0xf8, "CMFCRibbonBaseElement::m_pParentMenu");
+static_assert(offsetof(CMFCRibbonBaseElement, m_Location) == 0x100, "CMFCRibbonBaseElement::m_Location");
+static_assert(offsetof(CMFCRibbonBaseElement, m_pPopupMenu) == 0x108, "CMFCRibbonBaseElement::m_pPopupMenu");
+static_assert(offsetof(CMFCRibbonBaseElement, m_dwData) == 0x110, "CMFCRibbonBaseElement::m_dwData");
+static_assert(offsetof(CMFCRibbonBaseElement, m_nID) == 0x118, "CMFCRibbonBaseElement::m_nID");
+static_assert(offsetof(CMFCRibbonBaseElement, m_nRow) == 0x11c, "CMFCRibbonBaseElement::m_nRow");
+static_assert(offsetof(CMFCRibbonBaseElement, m_nImageOffset) == 0x120, "CMFCRibbonBaseElement::m_nImageOffset");
+static_assert(offsetof(CMFCRibbonBaseElement, m_bTextAlwaysOnRight) == 0x124, "CMFCRibbonBaseElement::m_bTextAlwaysOnRight");
+static_assert(offsetof(CMFCRibbonBaseElement, m_bDontNotify) == 0x128, "CMFCRibbonBaseElement::m_bDontNotify");
+static_assert(offsetof(CMFCRibbonBaseElement, m_bCompactMode) == 0x12c, "CMFCRibbonBaseElement::m_bCompactMode");
+static_assert(offsetof(CMFCRibbonBaseElement, m_bIntermediateMode) == 0x130, "CMFCRibbonBaseElement::m_bIntermediateMode");
+static_assert(offsetof(CMFCRibbonBaseElement, m_bFloatyMode) == 0x134, "CMFCRibbonBaseElement::m_bFloatyMode");
+static_assert(offsetof(CMFCRibbonBaseElement, m_bQuickAccessMode) == 0x138, "CMFCRibbonBaseElement::m_bQuickAccessMode");
+static_assert(offsetof(CMFCRibbonBaseElement, m_bIsHighlighted) == 0x13c, "CMFCRibbonBaseElement::m_bIsHighlighted");
+static_assert(offsetof(CMFCRibbonBaseElement, m_bIsFocused) == 0x140, "CMFCRibbonBaseElement::m_bIsFocused");
+static_assert(offsetof(CMFCRibbonBaseElement, m_bIsPressed) == 0x144, "CMFCRibbonBaseElement::m_bIsPressed");
+static_assert(offsetof(CMFCRibbonBaseElement, m_bIsDisabled) == 0x148, "CMFCRibbonBaseElement::m_bIsDisabled");
+static_assert(offsetof(CMFCRibbonBaseElement, m_bIsChecked) == 0x14c, "CMFCRibbonBaseElement::m_bIsChecked");
+static_assert(offsetof(CMFCRibbonBaseElement, m_bIsRadio) == 0x150, "CMFCRibbonBaseElement::m_bIsRadio");
+static_assert(offsetof(CMFCRibbonBaseElement, m_bIsDroppedDown) == 0x154, "CMFCRibbonBaseElement::m_bIsDroppedDown");
+static_assert(offsetof(CMFCRibbonBaseElement, m_bShowGroupBorder) == 0x158, "CMFCRibbonBaseElement::m_bShowGroupBorder");
+static_assert(offsetof(CMFCRibbonBaseElement, m_bIsVisible) == 0x15c, "CMFCRibbonBaseElement::m_bIsVisible");
+static_assert(offsetof(CMFCRibbonBaseElement, m_bIsDefaultMenuLook) == 0x160, "CMFCRibbonBaseElement::m_bIsDefaultMenuLook");
+static_assert(offsetof(CMFCRibbonBaseElement, m_bIsAlwaysLarge) == 0x164, "CMFCRibbonBaseElement::m_bIsAlwaysLarge");
+static_assert(offsetof(CMFCRibbonBaseElement, m_bDrawDefaultIcon) == 0x168, "CMFCRibbonBaseElement::m_bDrawDefaultIcon");
+static_assert(offsetof(CMFCRibbonBaseElement, m_bIsOnPaletteTop) == 0x16c, "CMFCRibbonBaseElement::m_bIsOnPaletteTop");
+static_assert(offsetof(CMFCRibbonBaseElement, m_bOnBeforeShowItemMenuIsSent) == 0x170, "CMFCRibbonBaseElement::m_bOnBeforeShowItemMenuIsSent");
+static_assert(offsetof(CMFCRibbonBaseElement, m_bEnableUpdateTooltipInfo) == 0x174, "CMFCRibbonBaseElement::m_bEnableUpdateTooltipInfo");
+static_assert(offsetof(CMFCRibbonBaseElement, m_bEnableTooltipInfoShortcut) == 0x178, "CMFCRibbonBaseElement::m_bEnableTooltipInfoShortcut");
+static_assert(offsetof(CMFCRibbonBaseElement, m_bIsTabElement) == 0x17c, "CMFCRibbonBaseElement::m_bIsTabElement");
+static_assert(offsetof(CMFCRibbonButton, m_sizeTextRight) == 0x180, "CMFCRibbonButton::m_sizeTextRight");
+static_assert(offsetof(CMFCRibbonButton, m_sizeTextBottom) == 0x188, "CMFCRibbonButton::m_sizeTextBottom");
+static_assert(offsetof(CMFCRibbonButton, m_szMargin) == 0x190, "CMFCRibbonButton::m_szMargin");
+static_assert(offsetof(CMFCRibbonButton, m_rectMenu) == 0x198, "CMFCRibbonButton::m_rectMenu");
+static_assert(offsetof(CMFCRibbonButton, m_rectCommand) == 0x1a8, "CMFCRibbonButton::m_rectCommand");
+static_assert(offsetof(CMFCRibbonButton, m_nSmallImageIndex) == 0x1b8, "CMFCRibbonButton::m_nSmallImageIndex");
+static_assert(offsetof(CMFCRibbonButton, m_nLargeImageIndex) == 0x1bc, "CMFCRibbonButton::m_nLargeImageIndex");
+static_assert(offsetof(CMFCRibbonButton, m_nMenuArrowMargin) == 0x1c0, "CMFCRibbonButton::m_nMenuArrowMargin");
+static_assert(offsetof(CMFCRibbonButton, m_nWindowsMenuItems) == 0x1c4, "CMFCRibbonButton::m_nWindowsMenuItems");
+static_assert(offsetof(CMFCRibbonButton, m_nWrapIndex) == 0x1c8, "CMFCRibbonButton::m_nWrapIndex");
+static_assert(offsetof(CMFCRibbonButton, m_hMenu) == 0x1d0, "CMFCRibbonButton::m_hMenu");
+static_assert(offsetof(CMFCRibbonButton, m_hIcon) == 0x1d8, "CMFCRibbonButton::m_hIcon");
+static_assert(offsetof(CMFCRibbonButton, m_hIconSmall) == 0x1e0, "CMFCRibbonButton::m_hIconSmall");
+static_assert(offsetof(CMFCRibbonButton, m_bRightAlignMenu) == 0x1e8, "CMFCRibbonButton::m_bRightAlignMenu");
+static_assert(offsetof(CMFCRibbonButton, m_bIsDefaultCommand) == 0x1ec, "CMFCRibbonButton::m_bIsDefaultCommand");
+static_assert(offsetof(CMFCRibbonButton, m_bAutodestroyMenu) == 0x1f0, "CMFCRibbonButton::m_bAutodestroyMenu");
+static_assert(offsetof(CMFCRibbonButton, m_bMenuOnBottom) == 0x1f4, "CMFCRibbonButton::m_bMenuOnBottom");
+static_assert(offsetof(CMFCRibbonButton, m_bIsMenuHighlighted) == 0x1f8, "CMFCRibbonButton::m_bIsMenuHighlighted");
+static_assert(offsetof(CMFCRibbonButton, m_bIsCommandHighlighted) == 0x1fc, "CMFCRibbonButton::m_bIsCommandHighlighted");
+static_assert(offsetof(CMFCRibbonButton, m_bAutoDestroyIcon) == 0x200, "CMFCRibbonButton::m_bAutoDestroyIcon");
+static_assert(offsetof(CMFCRibbonButton, m_bAlphaBlendIcon) == 0x204, "CMFCRibbonButton::m_bAlphaBlendIcon");
+static_assert(offsetof(CMFCRibbonButton, m_bForceDrawBorder) == 0x208, "CMFCRibbonButton::m_bForceDrawBorder");
+static_assert(offsetof(CMFCRibbonButton, m_bToBeClosed) == 0x20c, "CMFCRibbonButton::m_bToBeClosed");
+static_assert(offsetof(CMFCRibbonButton, m_bAlwaysShowDescription) == 0x210, "CMFCRibbonButton::m_bAlwaysShowDescription");
+static_assert(offsetof(CMFCRibbonButton, m_bIsLargeImage) == 0x214, "CMFCRibbonButton::m_bIsLargeImage");
+static_assert(offsetof(CMFCRibbonButton, m_bCreatedFromMenu) == 0x218, "CMFCRibbonButton::m_bCreatedFromMenu");
+static_assert(offsetof(CMFCRibbonButton, m_bIsWindowsMenu) == 0x21c, "CMFCRibbonButton::m_bIsWindowsMenu");
+static_assert(offsetof(CMFCRibbonButton, m_arWordIndexes) == 0x220, "CMFCRibbonButton::m_arWordIndexes");
+static_assert(offsetof(CMFCRibbonButton, m_arSubItems) == 0x248, "CMFCRibbonButton::m_arSubItems");
+static_assert(offsetof(CMFCRibbonSeparator, m_bIsHoriz) == 0x180, "CMFCRibbonSeparator::m_bIsHoriz");
+static_assert(offsetof(CMFCRibbonCaptionButton, m_hwndMDIChild) == 0x270, "CMFCRibbonCaptionButton::m_hwndMDIChild");
+static_assert(offsetof(CMFCRibbonButtonsGroup, m_arButtons) == 0x180, "CMFCRibbonButtonsGroup::m_arButtons");
+static_assert(offsetof(CMFCRibbonButtonsGroup, m_Images) == 0x1a8, "CMFCRibbonButtonsGroup::m_Images");
+static_assert(offsetof(CMFCRibbonButtonsGroup, m_HotImages) == 0x340, "CMFCRibbonButtonsGroup::m_HotImages");
+static_assert(offsetof(CMFCRibbonButtonsGroup, m_DisabledImages) == 0x4d8, "CMFCRibbonButtonsGroup::m_DisabledImages");
+static_assert(offsetof(CMFCRibbonGallery, m_arIcons) == 0x270, "CMFCRibbonGallery::m_arIcons");
+static_assert(offsetof(CMFCRibbonGallery, m_arGroupNames) == 0x298, "CMFCRibbonGallery::m_arGroupNames");
+static_assert(offsetof(CMFCRibbonGallery, m_arGroupLen) == 0x2c0, "CMFCRibbonGallery::m_arGroupLen");
+static_assert(offsetof(CMFCRibbonGallery, m_imagesPalette) == 0x2e8, "CMFCRibbonGallery::m_imagesPalette");
+static_assert(offsetof(CMFCRibbonGallery, m_arToolTips) == 0x480, "CMFCRibbonGallery::m_arToolTips");
+static_assert(offsetof(CMFCRibbonGallery, m_nPaletteID) == 0x4a8, "CMFCRibbonGallery::m_nPaletteID");
+static_assert(offsetof(CMFCRibbonGallery, m_nImagesInRow) == 0x4ac, "CMFCRibbonGallery::m_nImagesInRow");
+static_assert(offsetof(CMFCRibbonGallery, m_nPanelColumns) == 0x4b0, "CMFCRibbonGallery::m_nPanelColumns");
+static_assert(offsetof(CMFCRibbonGallery, m_nImagesInColumn) == 0x4b4, "CMFCRibbonGallery::m_nImagesInColumn");
+static_assert(offsetof(CMFCRibbonGallery, m_nScrollOffset) == 0x4b8, "CMFCRibbonGallery::m_nScrollOffset");
+static_assert(offsetof(CMFCRibbonGallery, m_nScrollTotal) == 0x4bc, "CMFCRibbonGallery::m_nScrollTotal");
+static_assert(offsetof(CMFCRibbonGallery, m_nSelected) == 0x4c0, "CMFCRibbonGallery::m_nSelected");
+static_assert(offsetof(CMFCRibbonGallery, m_nIconsInRow) == 0x4c4, "CMFCRibbonGallery::m_nIconsInRow");
+static_assert(offsetof(CMFCRibbonGallery, m_nIcons) == 0x4c8, "CMFCRibbonGallery::m_nIcons");
+static_assert(offsetof(CMFCRibbonGallery, m_bIsButtonMode) == 0x4cc, "CMFCRibbonGallery::m_bIsButtonMode");
+static_assert(offsetof(CMFCRibbonGallery, m_bNotifyPaletteID) == 0x4d0, "CMFCRibbonGallery::m_bNotifyPaletteID");
+static_assert(offsetof(CMFCRibbonGallery, m_bSmallIcons) == 0x4d4, "CMFCRibbonGallery::m_bSmallIcons");
+static_assert(offsetof(CMFCRibbonGallery, m_bEnableMenuResize) == 0x4d8, "CMFCRibbonGallery::m_bEnableMenuResize");
+static_assert(offsetof(CMFCRibbonGallery, m_bMenuResizeVertical) == 0x4dc, "CMFCRibbonGallery::m_bMenuResizeVertical");
+static_assert(offsetof(CMFCRibbonGallery, m_bIsOwnerDraw) == 0x4e0, "CMFCRibbonGallery::m_bIsOwnerDraw");
+static_assert(offsetof(CMFCRibbonGallery, m_bDefaultButtonStyle) == 0x4e4, "CMFCRibbonGallery::m_bDefaultButtonStyle");
+static_assert(offsetof(CMFCRibbonGallery, m_bMenuSideBar) == 0x4e8, "CMFCRibbonGallery::m_bMenuSideBar");
+static_assert(offsetof(CMFCRibbonGallery, m_bIsCollapsed) == 0x4ec, "CMFCRibbonGallery::m_bIsCollapsed");
+static_assert(offsetof(CMFCRibbonGallery, m_bResetColumns) == 0x4f0, "CMFCRibbonGallery::m_bResetColumns");
+static_assert(offsetof(CMFCRibbonEdit, m_nWidth) == 0x270, "CMFCRibbonEdit::m_nWidth");
+static_assert(offsetof(CMFCRibbonEdit, m_nWidthFloaty) == 0x274, "CMFCRibbonEdit::m_nWidthFloaty");
+static_assert(offsetof(CMFCRibbonEdit, m_nMin) == 0x278, "CMFCRibbonEdit::m_nMin");
+static_assert(offsetof(CMFCRibbonEdit, m_nMax) == 0x27c, "CMFCRibbonEdit::m_nMax");
+static_assert(offsetof(CMFCRibbonEdit, m_nAlign) == 0x280, "CMFCRibbonEdit::m_nAlign");
+static_assert(offsetof(CMFCRibbonEdit, m_nLabelImageWidth) == 0x284, "CMFCRibbonEdit::m_nLabelImageWidth");
+static_assert(offsetof(CMFCRibbonEdit, m_bHasDropDownList) == 0x288, "CMFCRibbonEdit::m_bHasDropDownList");
+static_assert(offsetof(CMFCRibbonEdit, m_bHasSpinButtons) == 0x28c, "CMFCRibbonEdit::m_bHasSpinButtons");
+static_assert(offsetof(CMFCRibbonEdit, m_bIsEditFocused) == 0x290, "CMFCRibbonEdit::m_bIsEditFocused");
+static_assert(offsetof(CMFCRibbonEdit, m_bNotifyCommand) == 0x294, "CMFCRibbonEdit::m_bNotifyCommand");
+static_assert(offsetof(CMFCRibbonEdit, m_strEdit) == 0x298, "CMFCRibbonEdit::m_strEdit");
+static_assert(offsetof(CMFCRibbonEdit, m_pWndEdit) == 0x2a0, "CMFCRibbonEdit::m_pWndEdit");
+static_assert(offsetof(CMFCRibbonEdit, m_pWndSpin) == 0x2a8, "CMFCRibbonEdit::m_pWndSpin");
+static_assert(offsetof(CMFCRibbonProgressBar, m_nMin) == 0x180, "CMFCRibbonProgressBar::m_nMin");
+static_assert(offsetof(CMFCRibbonProgressBar, m_nMax) == 0x184, "CMFCRibbonProgressBar::m_nMax");
+static_assert(offsetof(CMFCRibbonProgressBar, m_nPos) == 0x188, "CMFCRibbonProgressBar::m_nPos");
+static_assert(offsetof(CMFCRibbonProgressBar, m_nWidth) == 0x18c, "CMFCRibbonProgressBar::m_nWidth");
+static_assert(offsetof(CMFCRibbonProgressBar, m_nHeight) == 0x190, "CMFCRibbonProgressBar::m_nHeight");
+static_assert(offsetof(CMFCRibbonProgressBar, m_bInfiniteMode) == 0x194, "CMFCRibbonProgressBar::m_bInfiniteMode");
+static_assert(offsetof(CMFCRibbonSlider, m_nMin) == 0x180, "CMFCRibbonSlider::m_nMin");
+static_assert(offsetof(CMFCRibbonSlider, m_nMax) == 0x184, "CMFCRibbonSlider::m_nMax");
+static_assert(offsetof(CMFCRibbonSlider, m_nPos) == 0x188, "CMFCRibbonSlider::m_nPos");
+static_assert(offsetof(CMFCRibbonSlider, m_nZoomIncrement) == 0x18c, "CMFCRibbonSlider::m_nZoomIncrement");
+static_assert(offsetof(CMFCRibbonSlider, m_nWidth) == 0x190, "CMFCRibbonSlider::m_nWidth");
+static_assert(offsetof(CMFCRibbonSlider, m_nHighlighted) == 0x194, "CMFCRibbonSlider::m_nHighlighted");
+static_assert(offsetof(CMFCRibbonSlider, m_nPressed) == 0x198, "CMFCRibbonSlider::m_nPressed");
+static_assert(offsetof(CMFCRibbonSlider, m_bZoomButtons) == 0x19c, "CMFCRibbonSlider::m_bZoomButtons");
+static_assert(offsetof(CMFCRibbonSlider, m_rectZoomOut) == 0x1a0, "CMFCRibbonSlider::m_rectZoomOut");
+static_assert(offsetof(CMFCRibbonSlider, m_rectZoomIn) == 0x1b0, "CMFCRibbonSlider::m_rectZoomIn");
+static_assert(offsetof(CMFCRibbonSlider, m_rectSlider) == 0x1c0, "CMFCRibbonSlider::m_rectSlider");
+static_assert(offsetof(CMFCRibbonSlider, m_rectThumb) == 0x1d0, "CMFCRibbonSlider::m_rectThumb");
+static_assert(offsetof(CMFCRibbonStatusBarPane, m_bIsStatic) == 0x270, "CMFCRibbonStatusBarPane::m_bIsStatic");
+static_assert(offsetof(CMFCRibbonStatusBarPane, m_bIsExtended) == 0x274, "CMFCRibbonStatusBarPane::m_bIsExtended");
+static_assert(offsetof(CMFCRibbonStatusBarPane, m_bIsTextTruncated) == 0x278, "CMFCRibbonStatusBarPane::m_bIsTextTruncated");
+static_assert(offsetof(CMFCRibbonStatusBarPane, m_nTextAlign) == 0x27c, "CMFCRibbonStatusBarPane::m_nTextAlign");
+static_assert(offsetof(CMFCRibbonStatusBarPane, m_nAnimationIndex) == 0x280, "CMFCRibbonStatusBarPane::m_nAnimationIndex");
+static_assert(offsetof(CMFCRibbonStatusBarPane, m_nAnimTimerID) == 0x284, "CMFCRibbonStatusBarPane::m_nAnimTimerID");
+static_assert(offsetof(CMFCRibbonStatusBarPane, m_nAnimationDuration) == 0x288, "CMFCRibbonStatusBarPane::m_nAnimationDuration");
+static_assert(offsetof(CMFCRibbonStatusBarPane, m_dwAnimationStartTime) == 0x28c, "CMFCRibbonStatusBarPane::m_dwAnimationStartTime");
+static_assert(offsetof(CMFCRibbonStatusBarPane, m_strAlmostLargeText) == 0x290, "CMFCRibbonStatusBarPane::m_strAlmostLargeText");
+static_assert(offsetof(CMFCRibbonStatusBarPane, m_AnimImages) == 0x298, "CMFCRibbonStatusBarPane::m_AnimImages");
+static_assert(offsetof(CMFCRibbonTab, m_Color) == 0x180, "CMFCRibbonTab::m_Color");
+static_assert(offsetof(CMFCRibbonTab, m_bIsTruncated) == 0x184, "CMFCRibbonTab::m_bIsTruncated");
+static_assert(offsetof(CMFCRibbonTab, m_nFullWidth) == 0x188, "CMFCRibbonTab::m_nFullWidth");
+static_assert(offsetof(CMFCRibbonContextCaption, m_Color) == 0x270, "CMFCRibbonContextCaption::m_Color");
+static_assert(offsetof(CMFCRibbonContextCaption, m_uiID) == 0x274, "CMFCRibbonContextCaption::m_uiID");
+static_assert(offsetof(CMFCRibbonContextCaption, m_nRightTabX) == 0x278, "CMFCRibbonContextCaption::m_nRightTabX");
+static_assert(offsetof(CMFCRibbonComboBox, m_lstItems) == 0x2b0, "CMFCRibbonComboBox::m_lstItems");
+static_assert(offsetof(CMFCRibbonComboBox, m_lstItemData) == 0x2e8, "CMFCRibbonComboBox::m_lstItemData");
+static_assert(offsetof(CMFCRibbonComboBox, m_iSelIndex) == 0x320, "CMFCRibbonComboBox::m_iSelIndex");
+static_assert(offsetof(CMFCRibbonComboBox, m_nDropDownHeight) == 0x324, "CMFCRibbonComboBox::m_nDropDownHeight");
+static_assert(offsetof(CMFCRibbonComboBox, m_bHasEditBox) == 0x328, "CMFCRibbonComboBox::m_bHasEditBox");
+static_assert(offsetof(CMFCRibbonComboBox, m_bResizeDropDownList) == 0x32c, "CMFCRibbonComboBox::m_bResizeDropDownList");
+static_assert(offsetof(CMFCRibbonFontComboBox, m_nFontType) == 0x330, "CMFCRibbonFontComboBox::m_nFontType");
+static_assert(offsetof(CMFCRibbonFontComboBox, m_nCharSet) == 0x334, "CMFCRibbonFontComboBox::m_nCharSet");
+static_assert(offsetof(CMFCRibbonFontComboBox, m_nPitchAndFamily) == 0x335, "CMFCRibbonFontComboBox::m_nPitchAndFamily");
+static_assert(offsetof(CMFCRibbonFontComboBox, m_Images) == 0x338, "CMFCRibbonFontComboBox::m_Images");
+static_assert(offsetof(CMFCRibbonColorButton, m_Color) == 0x4f8, "CMFCRibbonColorButton::m_Color");
+static_assert(offsetof(CMFCRibbonColorButton, m_ColorHighlighted) == 0x4fc, "CMFCRibbonColorButton::m_ColorHighlighted");
+static_assert(offsetof(CMFCRibbonColorButton, m_ColorAutomatic) == 0x500, "CMFCRibbonColorButton::m_ColorAutomatic");
+static_assert(offsetof(CMFCRibbonColorButton, m_Colors) == 0x508, "CMFCRibbonColorButton::m_Colors");
+static_assert(offsetof(CMFCRibbonColorButton, m_DocumentColors) == 0x530, "CMFCRibbonColorButton::m_DocumentColors");
+static_assert(offsetof(CMFCRibbonColorButton, m_arContColumnsRanges) == 0x558, "CMFCRibbonColorButton::m_arContColumnsRanges");
+static_assert(offsetof(CMFCRibbonColorButton, m_bIsAutomaticButton) == 0x580, "CMFCRibbonColorButton::m_bIsAutomaticButton");
+static_assert(offsetof(CMFCRibbonColorButton, m_bIsAutomaticButtonOnTop) == 0x584, "CMFCRibbonColorButton::m_bIsAutomaticButtonOnTop");
+static_assert(offsetof(CMFCRibbonColorButton, m_bIsAutomaticButtonBorder) == 0x588, "CMFCRibbonColorButton::m_bIsAutomaticButtonBorder");
+static_assert(offsetof(CMFCRibbonColorButton, m_bIsOtherButton) == 0x58c, "CMFCRibbonColorButton::m_bIsOtherButton");
+static_assert(offsetof(CMFCRibbonColorButton, m_bHasGroups) == 0x590, "CMFCRibbonColorButton::m_bHasGroups");
+static_assert(offsetof(CMFCRibbonColorButton, m_bSimpleButtonLook) == 0x594, "CMFCRibbonColorButton::m_bSimpleButtonLook");
+static_assert(offsetof(CMFCRibbonColorButton, m_strAutomaticButtonLabel) == 0x598, "CMFCRibbonColorButton::m_strAutomaticButtonLabel");
+static_assert(offsetof(CMFCRibbonColorButton, m_strAutomaticButtonToolTip) == 0x5a0, "CMFCRibbonColorButton::m_strAutomaticButtonToolTip");
+static_assert(offsetof(CMFCRibbonColorButton, m_strOtherButtonLabel) == 0x5a8, "CMFCRibbonColorButton::m_strOtherButtonLabel");
+static_assert(offsetof(CMFCRibbonColorButton, m_strOtherButtonToolTip) == 0x5b0, "CMFCRibbonColorButton::m_strOtherButtonToolTip");
+static_assert(offsetof(CMFCRibbonColorButton, m_strDocumentColorsLabel) == 0x5b8, "CMFCRibbonColorButton::m_strDocumentColorsLabel");
+static_assert(offsetof(CMFCRibbonColorButton, m_pOtherButton) == 0x5c0, "CMFCRibbonColorButton::m_pOtherButton");
+static_assert(offsetof(CMFCRibbonColorButton, m_pAutoButton) == 0x5c8, "CMFCRibbonColorButton::m_pAutoButton");
+static_assert(offsetof(CMFCRibbonColorButton, m_sizeBox) == 0x5d0, "CMFCRibbonColorButton::m_sizeBox");
+static_assert(offsetof(CMFCRibbonGalleryIcon, m_pOwner) == 0x270, "CMFCRibbonGalleryIcon::m_pOwner");
+static_assert(offsetof(CMFCRibbonGalleryIcon, m_nIndex) == 0x278, "CMFCRibbonGalleryIcon::m_nIndex");
+static_assert(offsetof(CMFCRibbonGalleryIcon, m_bIsFirstInRow) == 0x27c, "CMFCRibbonGalleryIcon::m_bIsFirstInRow");
+static_assert(offsetof(CMFCRibbonGalleryIcon, m_bIsLastInRow) == 0x280, "CMFCRibbonGalleryIcon::m_bIsLastInRow");
+static_assert(offsetof(CMFCRibbonGalleryIcon, m_bIsFirstInColumn) == 0x284, "CMFCRibbonGalleryIcon::m_bIsFirstInColumn");
+static_assert(offsetof(CMFCRibbonGalleryIcon, m_bIsLastInColumn) == 0x288, "CMFCRibbonGalleryIcon::m_bIsLastInColumn");
+static_assert(offsetof(CMFCRibbonUndoButton, m_nActionNumber) == 0x4f8, "CMFCRibbonUndoButton::m_nActionNumber");
+static_assert(offsetof(CMFCRibbonUndoButton, m_sizeMaxText) == 0x4fc, "CMFCRibbonUndoButton::m_sizeMaxText");
+static_assert(offsetof(CMFCRibbonUndoButton, m_strCancel) == 0x508, "CMFCRibbonUndoButton::m_strCancel");
+static_assert(offsetof(CMFCRibbonUndoButton, m_strUndoOne) == 0x510, "CMFCRibbonUndoButton::m_strUndoOne");
+static_assert(offsetof(CMFCRibbonUndoButton, m_strUndoFmt) == 0x518, "CMFCRibbonUndoButton::m_strUndoFmt");
+static_assert(offsetof(CMFCRibbonUndoButton, m_arLabels) == 0x520, "CMFCRibbonUndoButton::m_arLabels");
+static_assert(offsetof(CMFCRibbonLinkCtrl, m_strLink) == 0x270, "CMFCRibbonLinkCtrl::m_strLink");
+static_assert(offsetof(CMFCRibbonApplicationButton, m_Image) == 0x270, "CMFCRibbonApplicationButton::m_Image");
+static_assert(offsetof(CMFCRibbonApplicationButton, m_ImageWindows7) == 0x408, "CMFCRibbonApplicationButton::m_ImageWindows7");
+static_assert(offsetof(CMFCRibbonQuickAccessToolBar, m_DefaultState) == 0x670, "CMFCRibbonQuickAccessToolBar::m_DefaultState");
+static_assert(offsetof(CMFCRibbonQuickAccessToolBar, m_rectCommands) == 0x6c0, "CMFCRibbonQuickAccessToolBar::m_rectCommands");
+static_assert(sizeof(CMFCRibbonBaseElement) == 0x180, "retail CMFCRibbonBaseElement size");
+static_assert(sizeof(CMFCRibbonSeparator) == 0x188, "retail CMFCRibbonSeparator size");
+static_assert(sizeof(CMFCRibbonButton) == 0x270, "retail CMFCRibbonButton size");
+static_assert(sizeof(CMFCRibbonCaptionButton) == 0x278, "retail CMFCRibbonCaptionButton size");
+static_assert(sizeof(CMFCRibbonButtonsGroup) == 0x670, "retail CMFCRibbonButtonsGroup size");
+static_assert(sizeof(CMFCRibbonLabel) == 0x270, "retail CMFCRibbonLabel size");
+static_assert(sizeof(CMFCRibbonGallery) == 0x4f8, "retail CMFCRibbonGallery size");
+static_assert(sizeof(CMFCRibbonEdit) == 0x2b0, "retail CMFCRibbonEdit size");
+static_assert(sizeof(CMFCRibbonCheckBox) == 0x270, "retail CMFCRibbonCheckBox size");
+static_assert(sizeof(CMFCRibbonProgressBar) == 0x198, "retail CMFCRibbonProgressBar size");
+static_assert(sizeof(CMFCRibbonSlider) == 0x1e0, "retail CMFCRibbonSlider size");
+static_assert(sizeof(CMFCRibbonStatusBarPane) == 0x430, "retail CMFCRibbonStatusBarPane size");
+static_assert(sizeof(CMFCRibbonTab) == 0x190, "retail CMFCRibbonTab size");
+static_assert(sizeof(CMFCRibbonContextCaption) == 0x280, "retail CMFCRibbonContextCaption size");
+static_assert(sizeof(CMFCRibbonComboBox) == 0x330, "retail CMFCRibbonComboBox size");
+static_assert(sizeof(CMFCRibbonFontComboBox) == 0x348, "retail CMFCRibbonFontComboBox size");
+static_assert(sizeof(CMFCRibbonColorButton) == 0x5d8, "retail CMFCRibbonColorButton size");
+static_assert(sizeof(CMFCRibbonGalleryIcon) == 0x290, "retail CMFCRibbonGalleryIcon size");
+static_assert(sizeof(CMFCRibbonUndoButton) == 0x548, "retail CMFCRibbonUndoButton size");
+static_assert(sizeof(CMFCRibbonLinkCtrl) == 0x278, "retail CMFCRibbonLinkCtrl size");
+static_assert(sizeof(CMFCRibbonApplicationButton) == 0x5a0, "retail CMFCRibbonApplicationButton size");
+static_assert(sizeof(CMFCRibbonQuickAccessToolBar) == 0x6d0, "retail CMFCRibbonQuickAccessToolBar size");
+
 class CMFCTasksPaneTaskGroup : public CObject { DECLARE_DYNAMIC(CMFCTasksPaneTaskGroup) public: CMFCTasksPaneTaskGroup(); virtual ~CMFCTasksPaneTaskGroup(); char _pad[32]; };
 
 //=============================================================================

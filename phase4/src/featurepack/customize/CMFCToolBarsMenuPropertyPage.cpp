@@ -152,7 +152,7 @@ extern "C" const CObList* MS_ABI impl__GetAllToolbars_CMFCToolBar__SAAEBVCObList
 extern "C" CObList::POSITION MS_ABI impl__FindIndex_CObList__QEBAPEAU__POSITION____J_Z(const CObList* pThis, long long nIndex);   // core/collections/CObList.cpp
 extern "C" void* MS_ABI impl___0CStringList__QEAA__J_Z(CStringList* pThis, long long nBlockSize);                    // core/collections/CStringList.cpp
 extern "C" void  MS_ABI impl___1CStringList__UEAA_XZ(CStringList* pThis);                                           // core/collections/CStringList.cpp
-extern "C" CStringList::POSITION MS_ABI impl__FindIndex_CStringList__QEBAPEAU__POSITION____J_Z(const CStringList* pThis, long long nIndex);   // core/collections/CStringList.cpp
+extern "C" void* MS_ABI impl__FindIndex_CStringList__QEBAPEAU__POSITION____J_Z(const CStringList* pThis, long long nIndex);   // core/collections/CStringList.cpp
 extern "C" void  MS_ABI impl__GetMenuNames_CContextMenuManager__QEBAXAEAVCStringList___Z(const CContextMenuManager* pThis, CStringList* list);   // featurepack/menu/CContextMenuManager.cpp
 
 extern "C" int   MS_ABI impl__OnInitDialog_CDialog__UEAAHXZ(CDialog* pThis);                                        // detail/DlgcoreSupport.cpp

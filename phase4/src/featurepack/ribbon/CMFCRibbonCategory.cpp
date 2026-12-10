@@ -1,3 +1,4 @@
+#include "detail/RibbonElementSideState.h"
 // CMFCRibbonCategory — OpenMFC implementation.
 // Sources: cbarcore.cpp, global_mfc-feature-17_impl.cpp, mfccore.cpp, ole_olectors_exports.cpp
 
@@ -624,7 +625,9 @@ void CMFCRibbonCategory::AddPanel(CMFCRibbonPanel* pPanel) {
         state.panels.push_back(pPanel);
     }
     state.ownedPanels.insert(pPanel);
-    g_ribbonPanelStates[pPanel];
+    for (auto* element : g_ribbonPanelStates[pPanel].elements) {
+        if (element) openmfc::ribbon_side::CallSetParentCategory(element,this);
+    }
 }
 int CMFCRibbonCategory::GetPanelCount() const {
     auto it = g_ribbonCategoryStates.find(this);

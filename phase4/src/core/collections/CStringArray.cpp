@@ -4,6 +4,25 @@
 #define OPENMFC_APPCORE_IMPL
 
 #include "detail/FilecoreSupport.h"
+// Ribbon members materialize the native CStringArray representation. Keep calls
+// through the SDK's non-template exports on that same storage; the legacy
+// standalone wrapper path retains its existing ownership. A constructed legacy
+// wrapper has a collection-state entry; native members never acquire one.
+namespace {
+using NativeRibbonArray=CArray<CString, const CString&>;
+NativeRibbonArray* NativeArray(const CStringArray* p) {
+    if (FindCollectionState<CStringArray, ArrayWrapperState<CString, const CString&>>(p)) return nullptr;
+    return reinterpret_cast<NativeRibbonArray*>(const_cast<CStringArray*>(p));
+}
+NativeRibbonArray& RibbonCompatibleArray(const CStringArray* p) {
+    if (auto* native=NativeArray(p)) return *native;
+    return EnsureArrayStorage<CStringArray, CString, const CString&>(p);
+}
+const NativeRibbonArray* FindRibbonCompatibleArray(const CStringArray* p) {
+    if (auto* native=NativeArray(p)) return native;
+    return FindArrayStorage<CStringArray, CString, const CString&>(p);
+}
+}
 IMPLEMENT_SERIAL(CStringArray,CObject,0)
 
 #define OPENMFC_WRAP_CTOR0(fn_name, class_name) \
@@ -73,29 +92,29 @@ CStringArray::~CStringArray() {
     std::lock_guard<std::mutex> lock(g_collectionStateMutex);
     RemoveCollectionState<CStringArray, ArrayWrapperState<CString, const CString&>>(this);
 }
-INT_PTR CStringArray::GetSize() const { std::lock_guard<std::mutex> lock(g_collectionStateMutex); const auto* data = FindArrayStorage<CStringArray, CString, const CString&>(this); return data ? data->GetSize() : 0; }
+INT_PTR CStringArray::GetSize() const { std::lock_guard<std::mutex> lock(g_collectionStateMutex); const auto* data = FindRibbonCompatibleArray(this); return data ? data->GetSize() : 0; }
 INT_PTR CStringArray::GetCount() const { return GetSize(); }
 BOOL CStringArray::IsEmpty() const { return GetSize() == 0; }
 INT_PTR CStringArray::GetUpperBound() const { return GetSize() - 1; }
-void CStringArray::SetSize(INT_PTR nNewSize, INT_PTR nGrowBy) { std::lock_guard<std::mutex> lock(g_collectionStateMutex); EnsureArrayStorage<CStringArray, CString, const CString&>(this).SetSize(ClampCollectionSize(nNewSize), ClampCollectionGrow(nGrowBy)); }
-void CStringArray::FreeExtra() { std::lock_guard<std::mutex> lock(g_collectionStateMutex); EnsureArrayStorage<CStringArray, CString, const CString&>(this).FreeExtra(); }
-void CStringArray::RemoveAll() { std::lock_guard<std::mutex> lock(g_collectionStateMutex); EnsureArrayStorage<CStringArray, CString, const CString&>(this).RemoveAll(); }
-CString CStringArray::GetAt(INT_PTR nIndex) const { std::lock_guard<std::mutex> lock(g_collectionStateMutex); return EnsureArrayStorage<CStringArray, CString, const CString&>(this).GetAt(ClampCollectionSize(nIndex)); }
-void CStringArray::SetAt(INT_PTR nIndex, const CString& newElement) { std::lock_guard<std::mutex> lock(g_collectionStateMutex); EnsureArrayStorage<CStringArray, CString, const CString&>(this).SetAt(ClampCollectionSize(nIndex), newElement); }
-CString& CStringArray::ElementAt(INT_PTR nIndex) { std::lock_guard<std::mutex> lock(g_collectionStateMutex); return EnsureArrayStorage<CStringArray, CString, const CString&>(this).ElementAt(ClampCollectionSize(nIndex)); }
-const CString& CStringArray::ElementAt(INT_PTR nIndex) const { std::lock_guard<std::mutex> lock(g_collectionStateMutex); return EnsureArrayStorage<CStringArray, CString, const CString&>(this).ElementAt(ClampCollectionSize(nIndex)); }
+void CStringArray::SetSize(INT_PTR nNewSize, INT_PTR nGrowBy) { std::lock_guard<std::mutex> lock(g_collectionStateMutex); RibbonCompatibleArray(this).SetSize(ClampCollectionSize(nNewSize), ClampCollectionGrow(nGrowBy)); }
+void CStringArray::FreeExtra() { std::lock_guard<std::mutex> lock(g_collectionStateMutex); RibbonCompatibleArray(this).FreeExtra(); }
+void CStringArray::RemoveAll() { std::lock_guard<std::mutex> lock(g_collectionStateMutex); RibbonCompatibleArray(this).RemoveAll(); }
+CString CStringArray::GetAt(INT_PTR nIndex) const { std::lock_guard<std::mutex> lock(g_collectionStateMutex); return RibbonCompatibleArray(this).GetAt(ClampCollectionSize(nIndex)); }
+void CStringArray::SetAt(INT_PTR nIndex, const CString& newElement) { std::lock_guard<std::mutex> lock(g_collectionStateMutex); RibbonCompatibleArray(this).SetAt(ClampCollectionSize(nIndex), newElement); }
+CString& CStringArray::ElementAt(INT_PTR nIndex) { std::lock_guard<std::mutex> lock(g_collectionStateMutex); return RibbonCompatibleArray(this).ElementAt(ClampCollectionSize(nIndex)); }
+const CString& CStringArray::ElementAt(INT_PTR nIndex) const { std::lock_guard<std::mutex> lock(g_collectionStateMutex); return RibbonCompatibleArray(this).ElementAt(ClampCollectionSize(nIndex)); }
 CString CStringArray::operator[](INT_PTR nIndex) const { return GetAt(nIndex); }
 CString& CStringArray::operator[](INT_PTR nIndex) { return ElementAt(nIndex); }
-CString* CStringArray::GetData() { std::lock_guard<std::mutex> lock(g_collectionStateMutex); return EnsureArrayStorage<CStringArray, CString, const CString&>(this).GetData(); }
-const CString* CStringArray::GetData() const { std::lock_guard<std::mutex> lock(g_collectionStateMutex); return EnsureArrayStorage<CStringArray, CString, const CString&>(this).GetData(); }
-void CStringArray::SetAtGrow(INT_PTR nIndex, const CString& newElement) { std::lock_guard<std::mutex> lock(g_collectionStateMutex); EnsureArrayStorage<CStringArray, CString, const CString&>(this).SetAtGrow(ClampCollectionSize(nIndex), newElement); }
+CString* CStringArray::GetData() { std::lock_guard<std::mutex> lock(g_collectionStateMutex); return RibbonCompatibleArray(this).GetData(); }
+const CString* CStringArray::GetData() const { std::lock_guard<std::mutex> lock(g_collectionStateMutex); return RibbonCompatibleArray(this).GetData(); }
+void CStringArray::SetAtGrow(INT_PTR nIndex, const CString& newElement) { std::lock_guard<std::mutex> lock(g_collectionStateMutex); RibbonCompatibleArray(this).SetAtGrow(ClampCollectionSize(nIndex), newElement); }
 void CStringArray::SetAtGrow(INT_PTR nIndex, const wchar_t* newElement) { SetAtGrow(nIndex, NormalizeStringKey(newElement)); }
-INT_PTR CStringArray::Add(const CString& newElement) { std::lock_guard<std::mutex> lock(g_collectionStateMutex); return EnsureArrayStorage<CStringArray, CString, const CString&>(this).Add(newElement); }
-INT_PTR CStringArray::Append(const CStringArray& src) { std::lock_guard<std::mutex> lock(g_collectionStateMutex); auto& data = EnsureArrayStorage<CStringArray, CString, const CString&>(this); const auto& srcData = EnsureArrayStorage<CStringArray, CString, const CString&>(&src); return data.Append(srcData); }
-void CStringArray::Copy(const CStringArray& src) { std::lock_guard<std::mutex> lock(g_collectionStateMutex); auto& data = EnsureArrayStorage<CStringArray, CString, const CString&>(this); const auto& srcData = EnsureArrayStorage<CStringArray, CString, const CString&>(&src); data.Copy(srcData); }
-void CStringArray::InsertAt(INT_PTR nIndex, const CString& newElement, INT_PTR nCount) { std::lock_guard<std::mutex> lock(g_collectionStateMutex); EnsureArrayStorage<CStringArray, CString, const CString&>(this).InsertAt(ClampCollectionSize(nIndex), newElement, ClampCollectionSize(nCount)); }
+INT_PTR CStringArray::Add(const CString& newElement) { std::lock_guard<std::mutex> lock(g_collectionStateMutex); return RibbonCompatibleArray(this).Add(newElement); }
+INT_PTR CStringArray::Append(const CStringArray& src) { std::lock_guard<std::mutex> lock(g_collectionStateMutex); auto& data = RibbonCompatibleArray(this); const auto& srcData = RibbonCompatibleArray(&src); return data.Append(srcData); }
+void CStringArray::Copy(const CStringArray& src) { std::lock_guard<std::mutex> lock(g_collectionStateMutex); auto& data = RibbonCompatibleArray(this); const auto& srcData = RibbonCompatibleArray(&src); data.Copy(srcData); }
+void CStringArray::InsertAt(INT_PTR nIndex, const CString& newElement, INT_PTR nCount) { std::lock_guard<std::mutex> lock(g_collectionStateMutex); RibbonCompatibleArray(this).InsertAt(ClampCollectionSize(nIndex), newElement, ClampCollectionSize(nCount)); }
 void CStringArray::InsertAt(INT_PTR nIndex, const wchar_t* newElement, INT_PTR nCount) { InsertAt(nIndex, NormalizeStringKey(newElement), nCount); }
-void CStringArray::RemoveAt(INT_PTR nIndex, INT_PTR nCount) { std::lock_guard<std::mutex> lock(g_collectionStateMutex); EnsureArrayStorage<CStringArray, CString, const CString&>(this).RemoveAt(ClampCollectionSize(nIndex), ClampCollectionSize(nCount)); }
-void CStringArray::InsertAt(INT_PTR nStartIndex, CStringArray* pNewArray) { if (!pNewArray) return; std::lock_guard<std::mutex> lock(g_collectionStateMutex); auto& data = EnsureArrayStorage<CStringArray, CString, const CString&>(this); auto& srcData = EnsureArrayStorage<CStringArray, CString, const CString&>(pNewArray); data.InsertAt(ClampCollectionSize(nStartIndex), &srcData); }
-void CStringArray::Serialize(CArchive& ar) { std::lock_guard<std::mutex> lock(g_collectionStateMutex); auto& data = EnsureArrayStorage<CStringArray, CString, const CString&>(this); if (ar.IsStoring()) ar << data; else ar >> data; }
-void CStringArray::InsertEmpty(INT_PTR nIndex, INT_PTR nCount) { std::lock_guard<std::mutex> lock(g_collectionStateMutex); EnsureArrayStorage<CStringArray, CString, const CString&>(this).InsertAt(ClampCollectionSize(nIndex), CString(), ClampCollectionSize(nCount)); }
+void CStringArray::RemoveAt(INT_PTR nIndex, INT_PTR nCount) { std::lock_guard<std::mutex> lock(g_collectionStateMutex); RibbonCompatibleArray(this).RemoveAt(ClampCollectionSize(nIndex), ClampCollectionSize(nCount)); }
+void CStringArray::InsertAt(INT_PTR nStartIndex, CStringArray* pNewArray) { if (!pNewArray) return; std::lock_guard<std::mutex> lock(g_collectionStateMutex); auto& data = RibbonCompatibleArray(this); auto& srcData = RibbonCompatibleArray(pNewArray); data.InsertAt(ClampCollectionSize(nStartIndex), &srcData); }
+void CStringArray::Serialize(CArchive& ar) { std::lock_guard<std::mutex> lock(g_collectionStateMutex); auto& data = RibbonCompatibleArray(this); if (ar.IsStoring()) ar << data; else ar >> data; }
+void CStringArray::InsertEmpty(INT_PTR nIndex, INT_PTR nCount) { std::lock_guard<std::mutex> lock(g_collectionStateMutex); RibbonCompatibleArray(this).InsertAt(ClampCollectionSize(nIndex), CString(), ClampCollectionSize(nCount)); }

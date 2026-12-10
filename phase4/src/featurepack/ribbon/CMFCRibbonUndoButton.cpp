@@ -1,3 +1,4 @@
+#include "detail/RibbonRetailVtables.h"
 // CMFCRibbonUndoButton — OpenMFC implementation.
 // Sources: manual_small_stub_implementations.cpp
 
@@ -7,46 +8,7 @@
 #include <cstdint>
 #include <cstring>
 
-namespace {
-// This class is not declared in include/openmfc. The retail member offsets
-// below are read from the mfc140u bodies cited at their thunks; pointer-sized
-// string/array storage follows the retail headers and is pinned here as bytes.
-struct CMFCRibbonUndoButtonShadow {
-    std::uint8_t _toIconCount[0x4c8];
-    std::int32_t m_nIcons;                  // inherited gallery icon count +0x4c8
-    std::uint8_t _toActionNumber[0x4f8 - 0x4cc];
-    std::int32_t m_nActionNumber;           // +0x4f8
-    std::uint32_t m_sizeMaxText[2];         // CSize at +0x4fc
-    std::uint32_t _padding504;
-    void* m_strCancel;                      // CString at +0x508
-    void* m_strUndoOne;                     // CString at +0x510
-    void* m_strUndoFmt;                     // CString at +0x518
-    std::uintptr_t m_arLabels[5];           // CStringArray at +0x520
-};
-static_assert(offsetof(CMFCRibbonUndoButtonShadow, m_nIcons) == 0x4c8);
-static_assert(offsetof(CMFCRibbonUndoButtonShadow, m_nActionNumber) == 0x4f8);
-static_assert(offsetof(CMFCRibbonUndoButtonShadow, m_sizeMaxText) == 0x4fc);
-static_assert(offsetof(CMFCRibbonUndoButtonShadow, m_strCancel) == 0x508);
-static_assert(offsetof(CMFCRibbonUndoButtonShadow, m_strUndoOne) == 0x510);
-static_assert(offsetof(CMFCRibbonUndoButtonShadow, m_strUndoFmt) == 0x518);
-static_assert(offsetof(CMFCRibbonUndoButtonShadow, m_arLabels) == 0x520);
-static_assert(sizeof(CMFCRibbonUndoButtonShadow) == 0x548);
-static_assert(sizeof(CSize) == 8);
-static_assert(sizeof(CString) == sizeof(void*));
-// The clean-room CStringArray is an 8-byte side-table wrapper; the five
-// pointer-sized words above pin the 0x28-byte retail member at +0x520.
-void InitKnownUndoState(void* pThis) {
-    if (pThis == nullptr) {
-        return;
-    }
-    auto* shadow = static_cast<CMFCRibbonUndoButtonShadow*>(pThis);
-    shadow->m_nActionNumber = -1;
-    shadow->m_sizeMaxText[0] = 0;
-    shadow->m_sizeMaxText[1] = 0;
-    shadow->m_arLabels[2] = 0;
-}
-} // namespace
-
+extern "C" void MS_ABI impl__AddSubItem_CMFCRibbonButton__QEAAXPEAVCMFCRibbonBaseElement__H_Z(CMFCRibbonButton*,CMFCRibbonBaseElement*,int);
 extern "C" void MS_ABI impl__OnClick_CMFCRibbonButton__UEAAXVCPoint___Z(
     void* pThis, long long point);
 extern "C" int MS_ABI impl__IsKindOf_CObject__QEBAHPEBUCRuntimeClass___Z(
@@ -61,150 +23,84 @@ extern "C" void MS_ABI impl__SetAtGrow_CStringArray__QEAAX_JPEB_W_Z(
 extern "C" void MS_ABI impl__SetSize_CStringArray__QEAAX_J0_Z(
     CStringArray* pThis, long long nNewSize, long long nGrowBy);
 
-// Partial constructor: retail RVA 0x128810 (mfc140u) constructs the gallery
-// base, installs the UndoButton vtable, initializes strings/labels, and calls
-// CommonInit. This file can initialize only the known action/cache/count fields;
-// it has no local UndoButton type or derived vtable to construct.
+// Retail mfc140u RVA 0x128810.
 // Symbol: ??0CMFCRibbonUndoButton@@QEAA@IPEB_WHH@Z
 extern "C" void* MS_ABI impl___0CMFCRibbonUndoButton__QEAA_IPEB_WHH_Z(
     void* pThis, int id, const wchar_t* text, int width, int height) {
-    (void)id;
-    (void)text;
-    (void)width;
-    (void)height;
-    InitKnownUndoState(pThis);
-    return pThis;
+    auto* p = new(pThis) CMFCRibbonUndoButton();
+    p->m_nID = id; p->SetText(text); p->m_nSmallImageIndex = width; p->m_nLargeImageIndex = height;
+    return p;
 }
-// Partial constructor: retail RVA 0x128920 (mfc140u) constructs the gallery
-// base, installs the UndoButton vtable, initializes strings/labels, calls
-// CommonInit, and stores the icon at +0x1d8. No local derived type/vtable is
-// available here.
+
+// Retail mfc140u RVA 0x128920.
 // Symbol: ??0CMFCRibbonUndoButton@@QEAA@IPEB_WPEAUHICON__@@@Z
 extern "C" void* MS_ABI impl___0CMFCRibbonUndoButton__QEAA_IPEB_WPEAUHICON_____Z(
     void* pThis, int id, const wchar_t* text, void* icon) {
-    (void)id;
-    (void)text;
-    (void)icon;
-    InitKnownUndoState(pThis);
-    return pThis;
-}
-// Partial constructor: retail RVA 0x1286e0 (mfc140u) constructs the gallery
-// base, installs the UndoButton vtable, initializes strings/labels, and calls
-// CommonInit. No local derived type/vtable is available to establish that state.
-// Symbol: ??0CMFCRibbonUndoButton@@QEAA@XZ
-extern "C" void* MS_ABI impl___0CMFCRibbonUndoButton__QEAA_XZ(void* pThis) {
-    InitKnownUndoState(pThis);
-    return pThis;
-}
-// Stub: retail entry RVA 0x128b90 (mfc140u) destroys the label array at +0x520,
-// releases the three CString members at +0x508/+0x510/+0x518, then tail-calls
-// CMFCRibbonGallery::~CMFCRibbonGallery at RVA 0x112770 (mfc140u). The local
-// constructors initialize only scalar bookkeeping, not the CString/array
-// objects, so releasing those members here would be unsafe.
-// STUB: ctors construct neither the CStrings (+0x508..+0x518), the 0x28-byte retail label CArray (+0x520) nor the CMFCRibbonGallery base (dtor RVA 0x112770), so nothing can be released faithfully.
-// Symbol: ??1CMFCRibbonUndoButton@@UEAA@XZ
-extern "C" void MS_ABI impl___1CMFCRibbonUndoButton__UEAA_XZ(void* pThis) {
-    (void)pThis;
+    auto* p = new(pThis) CMFCRibbonUndoButton();
+    p->m_nID = id; p->SetText(text); p->m_hIcon = static_cast<HICON>(icon); return p;
 }
 
-// Partial: retail entry RVA 0x128c40 (mfc140u) calls vtable slot 0x510 (slot 162),
-// appends to m_arLabels (+0x520), copies its count from +0x530 to the inherited
-// icon-count field at +0x4c8, and clears the cached CSize at +0x4fc. The local
-// side-table wrapper handles the append/count/cache effects; the virtual call
-// is omitted because these thunks cannot establish the UndoButton vtable.
+// Retail mfc140u RVA 0x1286e0.
+// Symbol: ??0CMFCRibbonUndoButton@@QEAA@XZ
+extern "C" void* MS_ABI impl___0CMFCRibbonUndoButton__QEAA_XZ(void* pThis) {
+    return new(pThis) CMFCRibbonUndoButton();
+}
+
+// Retail mfc140u RVA 0x128b90.
+// Symbol: ??1CMFCRibbonUndoButton@@UEAA@XZ
+extern "C" void MS_ABI impl___1CMFCRibbonUndoButton__UEAA_XZ(void* pThis) {
+    static_cast<CMFCRibbonUndoButton*>(pThis)->CMFCRibbonUndoButton::~CMFCRibbonUndoButton();
+}
+
+// Retail mfc140u RVA 0x128c40.
 // Symbol: ?AddUndoAction@CMFCRibbonUndoButton@@QEAAXPEB_W@Z
 extern "C" void MS_ABI impl__AddUndoAction_CMFCRibbonUndoButton__QEAAXPEB_W_Z(
     void* pThis, const wchar_t* lpszLabel) {
-    if (pThis == nullptr) {
-        return;
-    }
-    auto* shadow = static_cast<CMFCRibbonUndoButtonShadow*>(pThis);
-    auto* labels = reinterpret_cast<CStringArray*>(
-        static_cast<std::uint8_t*>(pThis) + 0x520);
-    const long long index = static_cast<long long>(shadow->m_arLabels[2]);
-    impl__SetAtGrow_CStringArray__QEAAX_JPEB_W_Z(labels, index, lpszLabel);
-    shadow->m_arLabels[2] = static_cast<std::uintptr_t>(index + 1);
-    shadow->m_nIcons = static_cast<std::int32_t>(index + 1);
-    shadow->m_sizeMaxText[0] = 0;
-    shadow->m_sizeMaxText[1] = 0;
+    auto* p = static_cast<CMFCRibbonUndoButton*>(pThis);
+    reinterpret_cast<void (MS_ABI*)(void*)>((*static_cast<void***>(pThis))[0x510/8])(pThis);
+    p->m_arLabels.Add(CString(lpszLabel)); p->m_nIcons = static_cast<int>(p->m_arLabels.GetSize());
+    p->m_sizeMaxText = CSize(0,0);
 }
 
-// Partial: retail entry RVA 0x128ca0 (mfc140u) calls vtable slot 0x510 (slot 162),
-// clears m_arLabels via SetSize(0, -1), and zeroes the CSize at +0x4fc. This
-// clears the OpenMFC side-table labels/count and cache, but omits the unavailable
-// virtual call.
+// Retail mfc140u RVA 0x128ca0.
 // Symbol: ?CleanUpUndoList@CMFCRibbonUndoButton@@QEAAXXZ
 extern "C" void MS_ABI impl__CleanUpUndoList_CMFCRibbonUndoButton__QEAAXXZ(
     void* pThis) {
-    if (pThis == nullptr) {
-        return;
-    }
-    auto* shadow = static_cast<CMFCRibbonUndoButtonShadow*>(pThis);
-    auto* labels = reinterpret_cast<CStringArray*>(
-        static_cast<std::uint8_t*>(pThis) + 0x520);
-    impl__SetSize_CStringArray__QEAAX_J0_Z(labels, 0, -1);
-    shadow->m_arLabels[2] = 0;
-    shadow->m_sizeMaxText[0] = 0;
-    shadow->m_sizeMaxText[1] = 0;
+    auto* p = static_cast<CMFCRibbonUndoButton*>(pThis);
+    reinterpret_cast<void (MS_ABI*)(void*)>((*static_cast<void***>(pThis))[0x510/8])(pThis);
+    p->m_arLabels.RemoveAll(); p->m_sizeMaxText = CSize(0,0);
 }
 
-// Partial: retail entry RVA 0x128a40 (mfc140u) sets +0x4f8 to -1, writes 1
-// at +0x4c4/+0x4cc/+0x1ec, and clears the cached CSize at +0x4fc. It then loads
-// string resources 0x42cd/0x42cf/0x42ce and creates/configures an internal
-// ribbon button; that resource/object setup and its dispatch remain unavailable.
+// Retail mfc140u RVA 0x128a40.
 // Symbol: ?CommonInit@CMFCRibbonUndoButton@@IEAAXXZ
 extern "C" void MS_ABI impl__CommonInit_CMFCRibbonUndoButton__IEAAXXZ(
     void* pThis) {
-    if (pThis == nullptr) {
-        return;
-    }
-    auto* bytes = static_cast<std::uint8_t*>(pThis);
-    *reinterpret_cast<std::int32_t*>(bytes + 0x4f8) = -1;
-    *reinterpret_cast<std::int32_t*>(bytes + 0x4c4) = 1;
-    *reinterpret_cast<std::int32_t*>(bytes + 0x4cc) = 1;
-    *reinterpret_cast<std::int32_t*>(bytes + 0x1ec) = 1;
-    std::memset(bytes + 0x4fc, 0, sizeof(std::uint64_t));
+    auto* p = static_cast<CMFCRibbonUndoButton*>(pThis);
+    p->m_nActionNumber = -1; p->m_nIconsInRow = p->m_bIsButtonMode = p->m_bIsDefaultCommand = TRUE;
+    p->m_sizeMaxText = CSize(0,0);
+    if (!p->m_strCancel.LoadString(0x42cd)) p->m_strCancel = L"Cancel";
+    if (!p->m_strUndoOne.LoadString(0x42cf)) p->m_strUndoOne = L"Undo 1 Action";
+    if (!p->m_strUndoFmt.LoadString(0x42ce)) p->m_strUndoFmt = L"Undo %d Actions";
+    auto* label = new CMFCRibbonButton(0, p->m_strCancel);
+    OpenMfcInstallRetailVft_CRibbonUndoLabel(label);
+    label->m_szMargin = CSize(0,0); label->m_bIsOnPaletteTop = FALSE;
+    impl__AddSubItem_CMFCRibbonButton__QEAAXPEAVCMFCRibbonBaseElement__H_Z(p,label,-1);
 }
 
-// Partial: retail entry RVA 0x128e00 (mfc140u) calls CMFCRibbonGallery::CopyFrom
-// at RVA 0x113f60 (mfc140u), then clears/copies the label array and copies the
-// action index, icon count, and cached CSize. The gallery thunk is a no-op, so
-// base-element state remains unavailable; the label copy uses OpenMFC's
-// CStringArray side-table wrapper at the retail member address +0x520.
+// Retail mfc140u RVA 0x128e00.
 // Symbol: ?CopyFrom@CMFCRibbonUndoButton@@MEAAXAEBVCMFCRibbonBaseElement@@@Z
 extern "C" void MS_ABI impl__CopyFrom_CMFCRibbonUndoButton__MEAAXAEBVCMFCRibbonBaseElement___Z(
     void* pThis, const void* pSource) {
-    if (pThis == nullptr || pSource == nullptr) {
-        return;
-    }
-
-    impl__CopyFrom_CMFCRibbonGallery__MEAAXAEBVCMFCRibbonBaseElement___Z(
-        pThis, static_cast<const CMFCRibbonBaseElement*>(pSource));
-
-    auto* destinationLabels = reinterpret_cast<CStringArray*>(
-        static_cast<std::uint8_t*>(pThis) + 0x520);
-    const auto* sourceLabels = reinterpret_cast<const CStringArray*>(
-        static_cast<const std::uint8_t*>(pSource) + 0x520);
-    impl__SetSize_CStringArray__QEAAX_J0_Z(destinationLabels, 0, -1);
-    impl__Copy_CStringArray__QEAAXAEBV1__Z(destinationLabels, sourceLabels);
-
-    auto* destination = static_cast<CMFCRibbonUndoButtonShadow*>(pThis);
-    const auto* source = static_cast<const CMFCRibbonUndoButtonShadow*>(pSource);
-    destination->m_nActionNumber = source->m_nActionNumber;
-    destination->m_arLabels[2] = source->m_arLabels[2];
-    destination->m_nIcons = source->m_nIcons;
-    std::memcpy(destination->m_sizeMaxText, source->m_sizeMaxText,
-                sizeof(destination->m_sizeMaxText));
+    impl__CopyFrom_CMFCRibbonGallery__MEAAXAEBVCMFCRibbonBaseElement___Z(pThis, static_cast<const CMFCRibbonBaseElement*>(pSource));
+    auto* p = static_cast<CMFCRibbonUndoButton*>(pThis); const auto* src = static_cast<const CMFCRibbonUndoButton*>(pSource);
+    p->m_arLabels.Copy(src->m_arLabels); p->m_nActionNumber = src->m_nActionNumber;
+    p->m_nIcons = src->m_nIcons; p->m_sizeMaxText = src->m_sizeMaxText;
 }
 
-// Stub: retail at RVA 0x1286a0 (mfc140u) allocates 0x548 bytes and calls the
-// default constructor at RVA 0x1286e0 (mfc140u). The local default constructor
-// sets scalar bookkeeping but does not establish a ribbon vtable or initialize
-// its CString/array objects, so returning a partially constructed object is unsafe.
-// STUB: the default ctor installs no vftable (retail 0x30d758) and no gallery base, so a created object would crash on first virtual call.
+// Retail mfc140u RVA 0x1286a0.
 // Symbol: ?CreateObject@CMFCRibbonUndoButton@@SAPEAVCObject@@XZ
 extern "C" void* MS_ABI impl__CreateObject_CMFCRibbonUndoButton__SAPEAVCObject__XZ() {
-    return nullptr;
+    return new CMFCRibbonUndoButton();
 }
 
 // Symbol: ?GetIconSize@CMFCRibbonUndoButton@@MEBA?AVCSize@@XZ
@@ -227,14 +123,11 @@ extern "C" void MS_ABI impl__NotifyHighlightListItem_CMFCRibbonUndoButton__MEAAX
     (void)nIndex;
 }
 
-// Retail at RVA 0x128e80 (mfc140u) stores -1 at +0x4f8 and tail-jumps to
-// CMFCRibbonButton::OnClick with the same by-value CPoint (an 8-byte MS ABI
-// aggregate). That sibling thunk is currently a stub, so the delegation is
-// retained but the base click behavior remains a documented limitation.
+// Retail mfc140u RVA 0x128e80.
 // Symbol: ?OnClick@CMFCRibbonUndoButton@@MEAAXVCPoint@@@Z
 extern "C" void MS_ABI impl__OnClick_CMFCRibbonUndoButton__MEAAXVCPoint___Z(
     void* pThis, long long point) {
-    static_cast<CMFCRibbonUndoButtonShadow*>(pThis)->m_nActionNumber = -1;
+    static_cast<CMFCRibbonUndoButton*>(pThis)->m_nActionNumber = -1;
     impl__OnClick_CMFCRibbonButton__UEAAXVCPoint___Z(pThis, point);
 }
 

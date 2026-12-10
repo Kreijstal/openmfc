@@ -1,3 +1,4 @@
+#include "detail/RibbonRetailVtables.h"
 // CMFCRibbonTab — OpenMFC implementation.
 // Sources: mfccore.cpp
 
@@ -11,7 +12,7 @@ extern "C" void MS_ABI impl__CopyFrom_CMFCRibbonBaseElement__UEAAXAEBV1__Z(
 
 #include <cstring>
 
-CMFCRibbonTab::CMFCRibbonTab() { memset(_pad, 0, sizeof(_pad)); }
+CMFCRibbonTab::CMFCRibbonTab() { OpenMfcInstallRetailVft_CMFCRibbonTab(this); }
 CMFCRibbonTab::~CMFCRibbonTab() {}
 
 // Retail mfc140u RVA 0xeca40 checks the output pointer, then writes VT_I4 / 0.

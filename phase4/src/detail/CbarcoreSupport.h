@@ -74,58 +74,30 @@ constexpr int kApproxRibbonCharPx = 6;
 } } }
 
 namespace openmfc { namespace detail { namespace cbarcore {
-extern std::unordered_map<UINT, std::wstring> g_ribbonToolTips;
 } } }
 namespace openmfc { namespace detail { namespace cbarcore {
-extern std::unordered_map<UINT, std::wstring> g_ribbonDescriptions;
 } } }
 namespace openmfc { namespace detail { namespace cbarcore {
 extern std::unordered_map<UINT, int> g_galleryLastSelectedByID;
 } } }
 namespace openmfc { namespace detail { namespace cbarcore {
-extern std::unordered_map<const CMFCRibbonBaseElement*, bool> g_ribbonElementsEnabled;
 } } }
 namespace openmfc { namespace detail { namespace cbarcore {
-extern std::unordered_map<const CMFCRibbonBaseElement*, CSize> g_ribbonTextSizeById;
 } } }
 
 namespace openmfc { namespace detail { namespace cbarcore {
-struct RibbonSliderState {
-    int nMin = 0;
-    int nMax = 100;
-    int nPos = 0;
-    bool bShowZoomButtons = false;
-    int nZoomIncrement = 1;
-};
 } } }
 namespace openmfc { namespace detail { namespace cbarcore {
-extern std::unordered_map<UINT, RibbonSliderState> g_sliderStates;
 } } }
 
 namespace openmfc { namespace detail { namespace cbarcore {
-struct RibbonProgressState {
-    int nMin = 0;
-    int nMax = 100;
-    int nPos = 0;
-    bool bInfinite = false;
-};
 } } }
 namespace openmfc { namespace detail { namespace cbarcore {
-extern std::unordered_map<UINT, RibbonProgressState> g_progressStates;
 } } }
 
 namespace openmfc { namespace detail { namespace cbarcore {
-struct RibbonStatusPaneState {
-    bool bAnimating = false;
-    UINT nAnimationFrame = 0;
-    UINT nAnimationCount = 0;
-    DWORD dwAnimationDelay = 0;
-    HBITMAP hAnimationBitmap = nullptr;
-    int cxAnimation = 0;
-};
 } } }
 namespace openmfc { namespace detail { namespace cbarcore {
-extern std::unordered_map<UINT, RibbonStatusPaneState> g_statusPaneStates;
 } } }
 
 namespace openmfc { namespace detail { namespace cbarcore {

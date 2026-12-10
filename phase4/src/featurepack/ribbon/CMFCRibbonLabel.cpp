@@ -1,38 +1,39 @@
+#include "detail/RibbonRetailVtables.h"
 // CMFCRibbonLabel — OpenMFC implementation.
 // Sources: mfccore.cpp
 
 #define OPENMFC_APPCORE_IMPL
 
 #include "detail/MfccoreSupport.h"
+#include "detail/RibbonElementSideState.h"
+extern "C" int MS_ABI impl__IsMenuMode_CMFCRibbonBaseElement__QEBAHXZ(const CMFCRibbonBaseElement*);
 
 extern "C" int MS_ABI impl__SetACCData_CMFCRibbonBaseElement__UEAAHPEAVCWnd__AEAVCAccessibilityData___Z(
     CMFCRibbonBaseElement* pThis, CWnd* pParentWnd, CAccessibilityData& data);
 
-CMFCRibbonLabel::CMFCRibbonLabel() { memset(_pad, 0, sizeof(_pad)); }
+CMFCRibbonLabel::CMFCRibbonLabel() { OpenMfcInstallRetailVft_CMFCRibbonLabel(this); }
 CMFCRibbonLabel::~CMFCRibbonLabel() {}
-// Retail mfc140u RVA 0x10eb30 reads/writes label/button members at +0x180,
-// +0x184, +0x190, and +0x194, then dispatches a virtual at vtable+0x310.
-// CMFCRibbonLabel is currently modeled as a direct CMFCRibbonBaseElement with
-// only 32 bytes of derived padding, not the retail CMFCRibbonButton layout, so
-// those offsets are not safe to access here.
+// Retail mfc140u RVA 0x10eb30.
 // Symbol: ?GetIntermediateSize@CMFCRibbonLabel@@MEAA?AVCSize@@PEAVCDC@@@Z
-extern "C" void MS_ABI impl__GetIntermediateSize_CMFCRibbonLabel__MEAA_AVCSize__PEAVCDC___Z(
-    CSize* pRet, CMFCRibbonLabel* pThis, CDC* pDC) {
-    (void)pRet;
-    (void)pThis;
-    (void)pDC;
+extern "C" CSize* MS_ABI impl__GetIntermediateSize_CMFCRibbonLabel__MEAA_AVCSize__PEAVCDC___Z(
+    CMFCRibbonLabel* pThis, CSize* pRet, CDC* pDC) {
+
+    const BOOL menu=impl__IsMenuMode_CMFCRibbonBaseElement__QEBAHXZ(pThis);
+    pThis->m_szMargin=CSize(menu ? 3 : 2,menu ? 3 : 4);
+    openmfc::ribbon_side::VSlot<void (MS_ABI*)(void*,CDC*)>(pThis,0x310)(pThis,pDC);
+    *pRet=CSize(pThis->m_sizeTextRight.cx+2*pThis->m_szMargin.cx,pThis->m_sizeTextRight.cy+2*pThis->m_szMargin.cy);
+    return pRet;
+
 }
 
-// This export is present in the mfc140u ordinal map, but --u has no resolved
-// RVA for it. Its ANSI-twin body at RVA 0x10ac0 (mfc140) reads +0xb8, tests the
-// pointee field at -0x10, and conditionally dispatches through vtable+0x368.
-// Function bodies are byte-identical across the two images; +0xb8 is outside
-// the current label layout, so that behavior cannot safely be accessed here.
+// Retail mfc140u RVA 0x10a80 (folded with the base implementation).
 // Symbol: ?OnAfterChangeRect@CMFCRibbonLabel@@MEAAXPEAVCDC@@@Z
 extern "C" void MS_ABI impl__OnAfterChangeRect_CMFCRibbonLabel__MEAAXPEAVCDC___Z(
     CMFCRibbonLabel* pThis, CDC* pDC) {
-    (void)pThis;
+
     (void)pDC;
+    if (pThis->m_strToolTip.IsEmpty()) openmfc::ribbon_side::VSlot<void (MS_ABI*)(void*)>(pThis,0x368)(pThis);
+
 }
 
 // Retail mfc140u RVA 0x10e990 reads unmodeled base/button state (including
@@ -72,3 +73,5 @@ extern "C" int MS_ABI impl__SetACCData_CMFCRibbonLabel__UEAAHPEAVCWnd__AEAVCAcce
     return TRUE;
 }
 
+
+CMFCRibbonLabel::CMFCRibbonLabel(const wchar_t* text, int multiline) : CMFCRibbonLabel() { m_strText = text; m_bIsAlwaysLarge = multiline; }

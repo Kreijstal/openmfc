@@ -190,12 +190,6 @@ extern "C" void MS_ABI impl__GetElementImages_CMFCRibbonCollector__MEAAXAEBVCMFC
 // do not apply retail +0x118 to this declaration. The destination is XID, whose
 // value field follows its 8-byte CString. These views are local because the
 // richer ribbon-info model remains private to CMFCRibbonInfo.cpp.
-struct RibbonCollectorElementIDView {
-    void* vfptr;
-    std::uint32_t m_nID;
-};
-static_assert(offsetof(RibbonCollectorElementIDView, m_nID) == sizeof(CObject),
-              "OpenMFC CMFCRibbonBaseElement::m_nID follows CObject");
 struct RibbonCollectorXIDValueView {
     std::uint8_t _name[8];
     std::uint32_t m_Value;
@@ -203,6 +197,7 @@ struct RibbonCollectorXIDValueView {
 static_assert(offsetof(RibbonCollectorXIDValueView, m_Value) == 0x08,
               "XID::m_Value follows CString");
 
+// Retail mfc140u RVA 0xf2b00.
 // Symbol: ?GetID@CMFCRibbonCollector@@MEAAXAEBVCMFCRibbonBaseElement@@AEAVXID@CMFCRibbonInfo@@@Z
 extern "C" void MS_ABI impl__GetID_CMFCRibbonCollector__MEAAXAEBVCMFCRibbonBaseElement__AEAVXID_CMFCRibbonInfo___Z(
     void* pThis, const void* pBase, void* pID) {
@@ -215,7 +210,7 @@ extern "C" void MS_ABI impl__GetID_CMFCRibbonCollector__MEAAXAEBVCMFCRibbonBaseE
     (void)pThis;
     if (pBase == nullptr || pID == nullptr) return;
 
-    const auto* base = static_cast<const RibbonCollectorElementIDView*>(pBase);
+    const auto* base = static_cast<const CMFCRibbonBaseElement*>(pBase);
     auto* xid = static_cast<RibbonCollectorXIDValueView*>(pID);
     xid->m_Value = (base->m_nID == 0xffffffffu) ? 0u : base->m_nID;
 }

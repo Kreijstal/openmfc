@@ -133,8 +133,8 @@ extern "C" CObject* MS_ABI impl__RemoveHead_CObList__QEAAPEAVCObject__XZ(CObList
 extern "C" void  MS_ABI impl__RemoveAll_CObList__QEAAXXZ(CObList* pThis);
 extern "C" void* MS_ABI impl___0CStringList__QEAA__J_Z(CStringList* pThis, long long nBlockSize);
 extern "C" void  MS_ABI impl___1CStringList__UEAA_XZ(CStringList* pThis);
-extern "C" CStringList::POSITION MS_ABI impl__AddTail_CStringList__QEAAPEAU__POSITION__PEB_W_Z(CStringList* pThis, const wchar_t* value);
-extern "C" CStringList::POSITION MS_ABI impl__Find_CStringList__QEBAPEAU__POSITION__PEB_WPEAU2__Z(const CStringList* pThis, const wchar_t* value, CStringList::POSITION* pStartAfter);
+extern "C" void* MS_ABI impl__AddTail_CStringList__QEAAPEAU__POSITION__PEB_W_Z(CStringList* pThis, const wchar_t* value);
+extern "C" void* MS_ABI impl__Find_CStringList__QEBAPEAU__POSITION__PEB_WPEAU2__Z(const CStringList* pThis, const wchar_t* value, void* pStartAfter);
 extern "C" void  MS_ABI impl__RemoveAll_CStringList__QEAAXXZ(CStringList* pThis);
 
 extern "C" void* MS_ABI impl___2_YAPEAX_K_Z(std::size_t size);
@@ -1347,8 +1347,9 @@ extern "C" int MS_ABI impl__RenameCategory_CMFCToolBarsCustomizeDialog__QEAAHPEB
     if (pThis == nullptr) return FALSE;
     S_CustDlg* d = D(pThis);
     CStringList* cats = CategoryList(d);
-    if (impl__Find_CStringList__QEBAPEAU__POSITION__PEB_WPEAU2__Z(cats, lpszCategoryNew, nullptr) != CStringList::POSITION(nullptr)) return FALSE;
-    CStringList::POSITION pos = impl__Find_CStringList__QEBAPEAU__POSITION__PEB_WPEAU2__Z(cats, lpszCategoryOld, nullptr);
+    if (impl__Find_CStringList__QEBAPEAU__POSITION__PEB_WPEAU2__Z(cats, lpszCategoryNew, nullptr) != nullptr) return FALSE;
+    void* rawPosition = impl__Find_CStringList__QEBAPEAU__POSITION__PEB_WPEAU2__Z(cats, lpszCategoryOld, nullptr);
+    CStringList::POSITION pos(nullptr); std::memcpy(&pos,&rawPosition,sizeof(rawPosition));
     if (pos == CStringList::POSITION(nullptr)) return FALSE;
     CObList* pList = nullptr;
     if (CatLookup(d->m_ButtonsByCategory, lpszCategoryNew, pList)) return FALSE;
