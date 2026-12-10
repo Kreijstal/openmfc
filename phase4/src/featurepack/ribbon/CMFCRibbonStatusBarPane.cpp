@@ -93,12 +93,15 @@ extern "C" unsigned long MS_ABI impl__OnFillBackground_CMFCRibbonStatusBarPane__
     return color;
 }
 
+extern "C" CString* MS_ABI impl__GetToolTipText_CMFCRibbonButton__UEBA_AV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL__XZ(const CMFCRibbonButton*,CString*);
 // Retail mfc140u RVA 0x127cd0.
 // Symbol: ?GetToolTipText@CMFCRibbonStatusBarPane@@MEBA?AV?$CStringT@_WV?$StrTraitMFC_DLL@_WV?$ChTraitsCRT@_W@ATL@@@@@ATL@@XZ
 extern "C" void* MS_ABI impl__GetToolTipText_CMFCRibbonStatusBarPane__MEBA_AV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL__XZ(
     const CMFCRibbonStatusBarPane* pThis, void* pRet) {
-    new(pRet) CString(pThis->m_strToolTip.IsEmpty() && pThis->m_bIsTextTruncated ? pThis->m_strText : pThis->m_strToolTip);
-
+    auto* text=static_cast<CString*>(pRet);
+    impl__GetToolTipText_CMFCRibbonButton__UEBA_AV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL__XZ(pThis,text);
+    if(text->IsEmpty() && (pThis->m_bIsTextTruncated || pThis->m_AnimImages.GetCount()>0)) *text=pThis->m_strText;
+    if(text->IsEmpty() && !pThis->m_strDescription.IsEmpty()) *text=pThis->m_strText;
     return pRet;
 }
 

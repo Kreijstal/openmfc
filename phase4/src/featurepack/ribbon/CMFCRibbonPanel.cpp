@@ -1175,7 +1175,7 @@ extern "C" CMFCRibbonBaseElement* MS_ABI impl__GetLastTabStop_CMFCRibbonPanel__I
             bool label=openmfc::ribbon_side::IsKindOf(child,"CMFCRibbonLabel"), icon=openmfc::ribbon_side::IsKindOf(child,"CMFCRibbonGalleryIcon");
             if(filter==1 && (label || icon || child->m_bIsOnPaletteTop)) continue;
             if(filter==2 && !icon) continue;
-            if(auto* result=openmfc::ribbon_side::VSlot<CMFCRibbonBaseElement* (MS_ABI*)(void*)>(child,0x428)(child)) return result;
+            if(auto* result=openmfc::ribbon_side::VSlot<CMFCRibbonBaseElement* (MS_ABI*)(void*)>(child,filter ? 0x420 : 0x428)(child)) return result;
         }
         return nullptr;
     };

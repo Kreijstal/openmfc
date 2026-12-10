@@ -13,6 +13,7 @@
 extern "C" void MS_ABI impl__AfxThrowMemoryException__YAXXZ();
 extern "C" void MS_ABI impl__AfxThrowInvalidArgException__YAXXZ();
 
+extern "C" CRuntimeClass* MS_ABI impl__GetThisClass_CMFCRibbonSeparator__SAPEAUCRuntimeClass__XZ();
 extern "C" CMFCRibbonBaseElement* MS_ABI impl__FindByID_CMFCRibbonBar__QEBAPEAVCMFCRibbonBaseElement__IHH_Z(const CMFCRibbonBar*,UINT,int,int);
 extern void OpenMfcRibbonGroupRemoveAll(CMFCRibbonButtonsGroup*);
 namespace {
@@ -476,14 +477,14 @@ extern "C" void MS_ABI impl__GetCommands_CMFCRibbonQuickAccessToolBar__IEAAXAEAV
     auto* group = static_cast<CMFCRibbonButtonsGroup*>(pThis);
     auto* list = static_cast<RibbonUIntList*>(pList);
     ClearRibbonUIntList(list);
-    auto* const customizeClass = impl__GetThisClass_CMFCRibbonQuickAccessCustomizeButton__SAPEAUCRuntimeClass__XZ();
+    auto* const separatorClass = impl__GetThisClass_CMFCRibbonSeparator__SAPEAUCRuntimeClass__XZ();
     auto* const elements = reinterpret_cast<void**>(group->m_arButtons.GetData());
     for (std::int64_t i = 0; i < group->m_arButtons.GetSize(); ++i) {
         void* element = elements[i];
         const auto id = *reinterpret_cast<const std::uint32_t*>(
             static_cast<const unsigned char*>(element) + 0x118);
         if (id != 0 || impl__IsKindOf_CObject__QEBAHPEBUCRuntimeClass___Z(
-                           static_cast<const CObject*>(element), customizeClass)) {
+                           static_cast<const CObject*>(element), separatorClass)) {
             AppendRibbonUIntList(list, id);
         }
     }
@@ -730,7 +731,9 @@ extern "C" void MS_ABI impl__SetCommands_CMFCRibbonQuickAccessToolBar__IEAAXPEAV
             auto* source=impl__FindByID_CMFCRibbonBar__QEBAPEAVCMFCRibbonBaseElement__IHH_Z(qat->m_pRibbonBar,id,FALSE,FALSE);
             if(!source) continue;
             clone=static_cast<CMFCRibbonBaseElement*>(source->GetRuntimeClass()->CreateObject());
-            openmfc::ribbon_side::CallCopyFrom(clone,*source); openmfc::ribbon_side::CallSetOriginal(clone,source);
+            openmfc::ribbon_side::CallCopyFrom(clone,*source);
+            clone->m_pRibbonBar=qat->m_pRibbonBar; // retail 0x122a29 precedes the callback
+            openmfc::ribbon_side::CallSetOriginal(clone,source);
             if(defaults) { qat->m_DefaultState.m_arCommands.Add(id); qat->m_DefaultState.m_arVisible.Add(TRUE); }
         }
         clone->m_pRibbonBar=qat->m_pRibbonBar; clone->m_bQuickAccessMode=TRUE; qat->m_arButtons.Add(clone);

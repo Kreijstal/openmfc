@@ -471,12 +471,17 @@ extern "C" void MS_ABI impl__RebuildIconLocations_CMFCRibbonGallery__IEAAXXZ(
     (void)pThis;
 }
 
-// Stub: the Unicode name lookup did not resolve this export. Its ANSI twin entry RVA 0x113b10
-// uses the popup object when available, otherwise dispatches over the icon array; that state is absent.
+// Retail mfc140u RVA 0x112d80.
 // Symbol: ?RedrawIcons@CMFCRibbonGallery@@QEAAXXZ
 extern "C" void MS_ABI impl__RedrawIcons_CMFCRibbonGallery__QEAAXXZ(
     CMFCRibbonGallery* pThis) {
-    (void)pThis;
+    if(pThis->m_pPopupMenu) {
+        auto menuBar=openmfc::ribbon_side::VSlot<CWnd* (MS_ABI*)(void*)>(pThis->m_pPopupMenu,0x3a0);
+        if(menuBar(pThis->m_pPopupMenu)) {
+            ::RedrawWindow(menuBar(pThis->m_pPopupMenu)->m_hWnd,nullptr,nullptr,0x105); return;
+        }
+    }
+    for(INT_PTR i=0;i<pThis->m_arIcons.GetSize();++i) openmfc::ribbon_side::CallRedraw(pThis->m_arIcons[i]);
 }
 
 // Retail mfc140u RVA 0x112e40.

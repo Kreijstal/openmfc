@@ -26,6 +26,11 @@ extern "C" void MS_ABI impl__SetSize_CStringArray__QEAAX_J0_Z(
 
 extern "C" void MS_ABI impl__OnShowPopupMenu_CMFCRibbonBaseElement__UEAAXXZ(CMFCRibbonBaseElement*);
 extern "C" void MS_ABI impl__OnShowPopupMenu_CMFCRibbonGallery__MEAAXXZ(CMFCRibbonGallery*);
+extern "C" void* MS_ABI impl__AfxFindStringResourceHandle__YAPEAUHINSTANCE____I_Z(UINT);
+extern "C" void MS_ABI impl__NotifyHighlightListItem_CMFCRibbonBaseElement__UEAAXH_Z(CMFCRibbonBaseElement*,int);
+extern "C" void MS_ABI impl__RedrawIcons_CMFCRibbonGallery__QEAAXXZ(CMFCRibbonGallery*);
+extern "C" CRuntimeClass* MS_ABI impl__GetThisClass_CMFCRibbonPanelMenu__SAPEAUCRuntimeClass__XZ();
+extern "C" CMFCRibbonBaseElement* MS_ABI impl__GetElement_CMFCRibbonPanel__QEBAPEAVCMFCRibbonBaseElement__H_Z(const CMFCRibbonPanel*,int);
 // Retail mfc140u RVA 0x128810.
 // Symbol: ??0CMFCRibbonUndoButton@@QEAA@IPEB_WHH@Z
 extern "C" void* MS_ABI impl___0CMFCRibbonUndoButton__QEAA_IPEB_WHH_Z(
@@ -78,9 +83,12 @@ extern "C" void MS_ABI impl__CommonInit_CMFCRibbonUndoButton__IEAAXXZ(
     auto* p = static_cast<CMFCRibbonUndoButton*>(pThis);
     p->m_nActionNumber = -1; p->m_nIconsInRow = p->m_bIsButtonMode = p->m_bIsDefaultCommand = TRUE;
     p->m_sizeMaxText = CSize(0,0);
-    if (!p->m_strCancel.LoadString(0x42cd)) p->m_strCancel = L"Cancel";
-    if (!p->m_strUndoOne.LoadString(0x42cf)) p->m_strUndoOne = L"Undo 1 Action";
-    if (!p->m_strUndoFmt.LoadString(0x42ce)) p->m_strUndoFmt = L"Undo %d Actions";
+    CString* strings[]={&p->m_strCancel,&p->m_strUndoOne,&p->m_strUndoFmt};
+    const UINT ids[]={0x42cd,0x42cf,0x42ce};
+    for(int i=0;i<3;++i) {
+        auto module=static_cast<HINSTANCE>(impl__AfxFindStringResourceHandle__YAPEAUHINSTANCE____I_Z(ids[i]));
+        if(!module || !strings[i]->LoadString(module,ids[i])) AfxThrowInvalidArgException();
+    }
     auto* label = new CMFCRibbonButton(0, p->m_strCancel);
     OpenMfcInstallRetailVft_CRibbonUndoLabel(label);
     label->m_szMargin = CSize(0,0); label->m_bIsOnPaletteTop = FALSE;
@@ -112,15 +120,26 @@ extern "C" void* MS_ABI impl__GetIconSize_CMFCRibbonUndoButton__MEBA_AVCSize__XZ
     return pResult;
 }
 
-// Stub: retail at RVA 0x128ce0 (mfc140u) updates the action index, adjusts the
-// selected gallery item, uses popup/panel state and then delegates to the base
-// highlight handler. Those gallery and popup objects are not modeled here.
-// STUB: needs constructed CString members (+0x508/+0x510/+0x518), the popup at +0x108 (CMFCRibbonPanelMenu +0x2f28 bar) and then tail-calls CMFCRibbonBaseElement::NotifyHighlightListItem (RVA 0x11ab0); the members it reads are not modeled.
+// Retail mfc140u RVA 0x128ce0.
 // Symbol: ?NotifyHighlightListItem@CMFCRibbonUndoButton@@MEAAXH@Z
 extern "C" void MS_ABI impl__NotifyHighlightListItem_CMFCRibbonUndoButton__MEAAXH_Z(
     void* pThis, int nIndex) {
-    (void)pThis;
-    (void)nIndex;
+    auto* undo=static_cast<CMFCRibbonUndoButton*>(pThis);
+    if(undo->m_pPopupMenu) {
+        undo->m_nActionNumber=nIndex+1; CString text=undo->m_strCancel;
+        if(undo->m_nActionNumber==1) text=undo->m_strUndoOne;
+        else if(undo->m_nActionNumber>1) text.Format(undo->m_strUndoFmt,undo->m_nActionNumber);
+        auto* popup=reinterpret_cast<CObject*>(undo->m_pPopupMenu);
+        if(popup->IsKindOf(impl__GetThisClass_CMFCRibbonPanelMenu__SAPEAUCRuntimeClass__XZ())) {
+            auto* panel=*reinterpret_cast<CMFCRibbonPanel**>(reinterpret_cast<char*>(popup)+0x2f28);
+            if(panel) if(auto* label=impl__GetElement_CMFCRibbonPanel__QEBAPEAVCMFCRibbonBaseElement__H_Z(panel,0)) {
+                openmfc::ribbon_side::VSlot<void (MS_ABI*)(void*,const wchar_t*)>(label,0x178)(label,text);
+                openmfc::ribbon_side::CallRedraw(label);
+            }
+        }
+        impl__RedrawIcons_CMFCRibbonGallery__QEAAXXZ(undo);
+    }
+    impl__NotifyHighlightListItem_CMFCRibbonBaseElement__UEAAXH_Z(undo,nIndex);
 }
 
 // Retail mfc140u RVA 0x128e80.

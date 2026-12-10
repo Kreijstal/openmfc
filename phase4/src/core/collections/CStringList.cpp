@@ -255,7 +255,7 @@ CString CStringList::RemoveTail() {
 
 CStringList::POSITION CStringList::InsertBefore(POSITION position, const CString& newElement) {
     if (position.pNode == nullptr) {
-        return AddTail(newElement);
+        return AddHead(newElement); // retail 0x23287a
     }
 
     CNode* pOldNode = position.pNode;
@@ -272,7 +272,7 @@ CStringList::POSITION CStringList::InsertBefore(POSITION position, const CString
 
 CStringList::POSITION CStringList::InsertAfter(POSITION position, const CString& newElement) {
     if (position.pNode == nullptr) {
-        return AddHead(newElement);
+        return AddTail(newElement); // retail 0x23294a
     }
 
     CNode* pOldNode = position.pNode;

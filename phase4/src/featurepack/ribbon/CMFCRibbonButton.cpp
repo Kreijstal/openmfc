@@ -1,3 +1,4 @@
+#include "detail/CMFCToolBarImagesSupport.h"
 #include "detail/RibbonElementSideState.h"
 extern double OpenMfcRibbonImageScale();
 #include "detail/RibbonRetailVtables.h"
@@ -384,26 +385,40 @@ CSize CMFCRibbonButton::GetImageSize(RibbonImageType type) const {
 }
 
 void CMFCRibbonButton::DrawImage(CDC* dc, RibbonImageType type, CRect bounds) {
-    if (auto* original = GetOriginal(); original && original->IsKindOf(impl__GetThisClass_CMFCRibbonButton__SAPEAUCRuntimeClass__XZ())) {
+    namespace rs=openmfc::ribbon_side;
+    if(auto* original=GetOriginal(); original && original->IsKindOf(impl__GetThisClass_CMFCRibbonButton__SAPEAUCRuntimeClass__XZ())) {
         BOOL disabled=original->m_bIsDisabled; CRect rect=original->m_rect;
         original->m_bIsDisabled=m_bIsDisabled; original->m_rect=m_rect;
-        openmfc::ribbon_side::CallDrawImage(original,dc,type,bounds);
-        original->m_bIsDisabled=disabled; original->m_rect=rect;
+        rs::CallDrawImage(original,dc,type,bounds);
+        original->m_bIsDisabled=disabled; original->m_rect=rect; return;
+    }
+    // Retail 0xe7e97: a small icon alone does not enter the icon branch.
+    if(m_hIcon) {
+        HICON icon=type!=RibbonImageLarge && m_hIconSmall ? m_hIconSmall : m_hIcon;
+        int side=type==RibbonImageLarge ? 32 : 16;
+        double scale=OpenMfcRibbonImageScale(); int scaled=static_cast<int>(side*scale+.5);
+        CSize size(scaled,scaled);
+        if(m_bIsDisabled) {
+            CMFCToolBarImages images;
+            *reinterpret_cast<CSize*>(reinterpret_cast<char*>(&images)+0x68)=CSize(side,side);
+            images.AddIcon(icon,m_bAlphaBlendIcon);
+            tagAFXDrawState state{}; images.PrepareDrawImage(state,size,FALSE);
+            images.Draw(dc,bounds.left,bounds.top,0,FALSE,TRUE,FALSE,FALSE,FALSE,255);
+            images.EndDrawImage(state);
+        } else {
+            UINT flags=DI_NORMAL;
+            if(auto* parent=rs::VSlot<CWnd* (MS_ABI*)(const void*)>(this,0x158)(this))
+                flags|=(::GetWindowLongPtrW(parent->m_hWnd,GWL_EXSTYLE)&WS_EX_LAYOUTRTL) ? DI_NOMIRROR : 0;
+            ::DrawIconEx(dc ? dc->m_hDC : nullptr,bounds.left,bounds.top,icon,size.cx,size.cy,0,nullptr,flags);
+        }
         return;
     }
-    const HDC hdc=dc ? dc->GetSafeHdc() : nullptr;
-    if(!hdc || bounds.IsRectEmpty()) return;
-    const BOOL large = type == RibbonImageLarge;
-    const HICON icon = !large && m_hIconSmall ? m_hIconSmall : m_hIcon;
-    if (icon) {
-        const CSize size = openmfc::ribbon_side::CallImageSize(this,type);
-        ::DrawIconEx(hdc, bounds.left, bounds.top, icon,
-            (std::min)(size.cx, bounds.Width()), (std::min)(size.cy, bounds.Height()),
-            0, nullptr, DI_NORMAL);
+    if(m_pParentGroup && m_pParentGroup->m_Images.GetCount()>0) {
+        rs::VSlot<void (MS_ABI*)(void*,CDC*,const CRect*,CMFCRibbonBaseElement*,int)>(m_pParentGroup,0x4a8)(m_pParentGroup,dc,&bounds,this,m_nSmallImageIndex);
         return;
     }
-    if (auto* category = GetParentCategory())
-        category->OnDrawImage(dc, bounds, this, large, GetImageIndex(large), FALSE);
+    if(m_pParent && bounds.Width()!=0 && bounds.Height()!=0)
+        rs::VSlot<BOOL (MS_ABI*)(void*,CDC*,const CRect*,CMFCRibbonBaseElement*,BOOL,BOOL,BOOL)>(m_pParent,0x1b0)(m_pParent,dc,&bounds,this,type==RibbonImageLarge,GetImageIndex(type==RibbonImageLarge),FALSE);
 }
 
 // Retail mfc140u RVA 0xe84a0.

@@ -78,7 +78,8 @@ void CStringArray::SetSize(INT_PTR size,INT_PTR grow) {
         m_nSize=m_nMaxSize=0;return;
     }
     if(!m_pData) {
-        INT_PTR capacity=size>m_nGrowBy?size:m_nGrowBy;
+        // Retail 0x1d4e77: the first allocation ignores the growth increment.
+        INT_PTR capacity=size;
         m_pData=Allocate(capacity);memset(m_pData,0,Bytes(capacity));
         for(INT_PTR at=0;at<size;++at)::new(static_cast<void*>(m_pData+at)) CString;
         m_nSize=size;m_nMaxSize=capacity;return;
@@ -102,7 +103,13 @@ void CStringArray::FreeExtra() {
 }
 void CStringArray::SetAtGrow(INT_PTR index,const CString& value) {
     if(index<0)AfxThrowInvalidArgException();
-    if(index>=m_nSize)SetSize(Sum(index,1));
+    if(index>=m_nSize) {
+        // Retail 0x1d5173: growth must not invalidate an aliased source.
+        const auto address=reinterpret_cast<uintptr_t>(&value);
+        const auto begin=reinterpret_cast<uintptr_t>(m_pData);
+        if(index>=m_nMaxSize && address>=begin && address<begin+Bytes(m_nMaxSize)) AfxThrowInvalidArgException();
+        SetSize(Sum(index,1));
+    }
     m_pData[index]=value;
 }
 INT_PTR CStringArray::Append(const CStringArray& source) {
