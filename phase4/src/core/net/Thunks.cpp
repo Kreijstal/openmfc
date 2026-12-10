@@ -1240,8 +1240,8 @@ extern "C" void MS_ABI impl__Close_CSocketFile__UEAAXXZ(CSocketFile* pThis) {
 }
 // Symbol: ?Command@CFtpConnection@@QEAAPEAVCInternetFile@@PEB_WW4CmdResponseType@1@K_K@Z
 // CFtpConnection::Command
-extern "C" CInternetFile* MS_ABI impl__Command_CFtpConnection__QEAAPEAVCInternetFile__PEB_WW4CmdResponseType_1_K_K_Z(CFtpConnection* pThis, const wchar_t* p0, CmdResponseType p1, CmdResponseType p2, unsigned long p3, unsigned __int64 p4) {
-    return (CInternetFile*)pThis->Command(p0, p1, p2, p3, p4);
+extern "C" CInternetFile* MS_ABI impl__Command_CFtpConnection__QEAAPEAVCInternetFile__PEB_WW4CmdResponseType_1_K_K_Z(CFtpConnection* pThis, const wchar_t* p0, CmdResponseType p1, unsigned long p2, unsigned __int64 p3) {
+    return pThis->Command(p0, p1, p2, p3);
 }
 // Symbol: ?Connect@CAsyncSocket@@QEAAHPEB_WI@Z
 // CAsyncSocket::Connect
@@ -1258,20 +1258,30 @@ extern "C" int MS_ABI impl__ConnectHelper_CAsyncSocket__MEAAHPEBUsockaddr__H_Z(C
 extern "C" int MS_ABI impl__Create_CAsyncSocket__QEAAHIHJPEB_W_Z(CAsyncSocket* pThis, unsigned int p0, int p1, long p2, const wchar_t* p3) {
     return (int)pThis->Create(p0, p1, p2, p3);
 }
+// Retail 0x22ff50 / 0x22fff0: retain the API's returned length, including
+// its failure path, and construct directly into the caller's return storage.
+extern "C" void MS_ABI impl__AfxThrowInternetException__YAX_KK_Z(DWORD_PTR,DWORD);
+static CGopherLocator* RetailCreateGopherLocator(CGopherLocator* out,const wchar_t* server,
+    const wchar_t* display,const wchar_t* selector,DWORD type,INTERNET_PORT port,DWORD_PTR context) {
+    wchar_t buffer[0x28d];DWORD length=0x28d;
+    if (!::GopherCreateLocatorW(server,port,display,selector,type,buffer,&length))
+        impl__AfxThrowInternetException__YAX_KK_Z(context,0);
+    new(out) CGopherLocator(buffer,length);
+    return out;
+}
 // Symbol: ?CreateLocator@CGopherConnection@@QEAA?AVCGopherLocator@@PEB_W0K@Z
-// CGopherConnection::CreateLocator  [retval]
-extern "C" void MS_ABI impl__CreateLocator_CGopherConnection__QEAA_AVCGopherLocator__PEB_W0K_Z(CGopherConnection* pThis, CGopherLocator* __ret, const wchar_t* p0, CGopherLocator* p1, unsigned long p2) {
-    *__ret = pThis->CreateLocator(p0, p1, p2);
+extern "C" CGopherLocator* MS_ABI impl__CreateLocator_CGopherConnection__QEAA_AVCGopherLocator__PEB_W0K_Z(CGopherConnection* pThis,CGopherLocator* out,const wchar_t* display,const wchar_t* selector,DWORD type) {
+    return RetailCreateGopherLocator(out,pThis->m_strServerName,display,selector,type,pThis->m_nPort,pThis->m_dwContext);
 }
 // Symbol: ?CreateLocator@CGopherConnection@@SA?AVCGopherLocator@@PEB_W@Z
-// Static: CGopherConnection::CreateLocator  [retval]
-extern "C" void MS_ABI impl__CreateLocator_CGopherConnection__SA_AVCGopherLocator__PEB_W_Z(CGopherLocator* __ret, const wchar_t* p0) {
-    *__ret = CGopherConnection::CreateLocator(p0);
+// Retail 0x22ff10 passes wcslen unchanged to the native locator constructor.
+extern "C" CGopherLocator* MS_ABI impl__CreateLocator_CGopherConnection__SA_AVCGopherLocator__PEB_W_Z(CGopherLocator* out,const wchar_t* text) {
+    new(out) CGopherLocator(text,text ? static_cast<DWORD>(wcslen(text)) : 0);
+    return out;
 }
 // Symbol: ?CreateLocator@CGopherConnection@@SA?AVCGopherLocator@@PEB_W00KG@Z
-// Static: CGopherConnection::CreateLocator  [retval]
-extern "C" void MS_ABI impl__CreateLocator_CGopherConnection__SA_AVCGopherLocator__PEB_W00KG_Z(CGopherLocator* __ret, const wchar_t* p0, CGopherLocator* p1, CGopherLocator* p2, unsigned long p3, unsigned short p4) {
-    *__ret = CGopherConnection::CreateLocator(p0, p1, p2, p3, p4);
+extern "C" CGopherLocator* MS_ABI impl__CreateLocator_CGopherConnection__SA_AVCGopherLocator__PEB_W00KG_Z(CGopherLocator* out,const wchar_t* server,const wchar_t* display,const wchar_t* selector,DWORD type,INTERNET_PORT port) {
+    return RetailCreateGopherLocator(out,server,display,selector,type,port,0);
 }
 // Symbol: ?Detach@CAsyncSocket@@QEAA_KXZ
 // CAsyncSocket::Detach

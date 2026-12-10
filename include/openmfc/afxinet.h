@@ -80,7 +80,7 @@ public:
                          DWORD dwFlags = INTERNET_FLAG_TRANSFER_ASCII,
                          const wchar_t* pstrHeaders = nullptr,
                          DWORD dwHeadersLength = 0);
-    void Close();
+    virtual void Close();
     int EnableStatusCallback(int bEnable = TRUE);
 
     // Query
@@ -110,14 +110,10 @@ public:
     static int GetServiceTypeFromHandle(HINTERNET hConnect);
 
 public:
-    HINTERNET m_hSession;
     DWORD_PTR m_dwContext;
-    DWORD m_dwAccessType;
-    CString m_strAgent;
-    int m_bCallbackEnabled;
-
-protected:
-    char _inetsession_padding[32];
+    HINTERNET m_hSession;
+    INTERNET_STATUS_CALLBACK m_pOldCallback;
+    BOOL m_bCallbackEnabled;
 };
 
 //=============================================================================
@@ -142,13 +138,10 @@ public:
 
 public:
     HINTERNET m_hConnection;
+    DWORD_PTR m_dwContext;
     CInternetSession* m_pSession;
     CString m_strServerName;
     INTERNET_PORT m_nPort;
-    DWORD_PTR m_dwContext;
-
-protected:
-    char _inetconn_padding[24];
 };
 
 //=============================================================================
@@ -191,10 +184,7 @@ public:
                             DWORD dwFlags = INTERNET_FLAG_EXISTING_CONNECT);
 
 public:
-    CString m_strServerName;  // duplicate? inherited has one too
-
-protected:
-    char _httpconn_padding[40];
+    CString m_strServerName;
 };
 
 //=============================================================================
@@ -205,6 +195,7 @@ class CInternetFile : public CStdioFile {
     // RTTI symbols provided manually in inetcore.cpp
 public:
     CInternetFile();
+    CInternetFile(HINTERNET, HINTERNET, const wchar_t*, const wchar_t*, DWORD_PTR, BOOL);
     CInternetFile(HINTERNET hFile, const wchar_t* pstrFileName,
                   CInternetConnection* pConnection, int nErrorCode = 0);
     virtual ~CInternetFile();
@@ -226,9 +217,9 @@ public:
     int QueryOption(DWORD dwOption, void* lpBuffer, DWORD* pdwBufLen) const;
     int QueryOption(DWORD dwOption, DWORD& dwValue) const;
     int SetOption(DWORD dwOption, void* lpBuffer, DWORD dwBufLen, DWORD dwReserved = 0);
-    wchar_t* ReadString(wchar_t* pstr, UINT nMax);
-    int ReadString(CString& rString);
-    void WriteString(const wchar_t* pstr);
+    virtual wchar_t* ReadString(wchar_t* pstr, UINT nMax);
+    virtual int ReadString(CString& rString);
+    virtual void WriteString(const wchar_t* pstr);
 
     // Internet-specific
     int SetReadBufferSize(UINT nReadSize);
@@ -236,10 +227,17 @@ public:
 
 public:
     HINTERNET m_hFile;
-    DWORD m_dwContext;
-
-protected:
-    char _inetfile_padding[40];
+    BOOL m_bReadMode;
+    DWORD_PTR m_dwContext;
+    HINTERNET m_hConnection;
+    CString m_strServerName;
+    UINT m_nWriteBufferSize;
+    UINT m_nWriteBufferPos;
+    BYTE* m_pbWriteBuffer;
+    UINT m_nReadBufferSize;
+    UINT m_nReadBufferPos;
+    BYTE* m_pbReadBuffer;
+    UINT m_nReadBufferBytes;
 };
 
 //=============================================================================
@@ -248,6 +246,7 @@ protected:
 class CHttpFile : public CInternetFile {
     // RTTI handled via extern "C" exports
 public:
+    CHttpFile(HINTERNET, HINTERNET, const wchar_t*, const wchar_t*, const wchar_t*, DWORD_PTR);
     CHttpFile(HINTERNET hFile, const wchar_t* pstrVerb,
               const wchar_t* pstrObjectName, CHttpConnection* pConnection);
     CHttpFile(HINTERNET hFile, HINTERNET hConnect,
@@ -281,19 +280,13 @@ public:
     CString GetVerb() const;
     CString GetObject() const;
     CString GetObjectW() const;
-    CString GetFileURL() const;
+    virtual CString GetFileURL() const;
     DWORD ErrorDlg(CWnd* pParentWnd, DWORD dwError, DWORD dwFlags, void** ppvData);
     void Close();
 
 public:
-    int m_bHttps;
-    CHttpConnection* m_pConnection;
-    CString m_strVerb;
     CString m_strObject;
-    HINTERNET m_hConnect;  // duplicate?
-
-protected:
-    char _httpfile_padding[40];
+    CString m_strVerb;
 };
 
 //=============================================================================
@@ -352,17 +345,16 @@ public:
     // Command
     CInternetFile* Command(const wchar_t* pstrCommand,
                             CmdResponseType eResponse = CmdRespNone,
-                            CmdResponseType eResponse2 = CmdRespNone,
-                            unsigned long dwContext = 0,
-                            unsigned __int64 dwFlags = 0);
+                            DWORD dwFlags = FTP_TRANSFER_TYPE_BINARY,
+                            DWORD_PTR dwContext = 1);
     int Command(const wchar_t* pstrCommand,
                  DWORD dwCmdResponse = FTP_TRANSFER_TYPE_ASCII,
                  DWORD_PTR dwContext = 1);
 
     void Close();
 
-protected:
-    char _ftpconn_padding[32];
+public:
+    CString m_strServerName;
 };
 
 typedef CFtpConnection::CmdResponseType CmdResponseType;
@@ -400,22 +392,24 @@ public:
                                   const wchar_t* pstrSelectorString,
                                   DWORD dwGopherType);
     static CString GetLocatorType(const CGopherLocator& refLocator);
-    CFtpFileFind* CreateFileFind(CGopherLocator* pLocator = nullptr);
+    CGopherFileFind* CreateFileFind(CGopherLocator* pLocator = nullptr);
 
-protected:
-    char _gopherconn_padding[32];
+public:
+
 };
 
 //=============================================================================
 // CGopherLocator - minimal definition (needed for retval thunks)
 //=============================================================================
-class CGopherLocator {
+class CGopherLocator : public CObject {
 public:
-    CGopherLocator() : m_dwBufferLength(0), m_lpBuffer(nullptr) {}
-    ~CGopherLocator() { if (m_lpBuffer) free(m_lpBuffer); }
+    CGopherLocator();
+    CGopherLocator(const wchar_t*, DWORD);
+    CGopherLocator(const CGopherLocator&);
+    ~CGopherLocator() override;
+    operator const wchar_t*() const { return m_Locator; }
+    CString m_Locator;
     DWORD m_dwBufferLength;
-    void* m_lpBuffer;
-    char _gopherlocator_padding[16];
 };
 
 //=============================================================================
@@ -427,40 +421,43 @@ public:
     CFileFind();
     virtual ~CFileFind();
 
-    virtual int FindFile(const wchar_t* pstrName, DWORD dwUnused = 0);
-    virtual int FindNextFile();
-    virtual void Close();
-    virtual int IsDirectory() const;
-    virtual int IsDots() const;
-    virtual int IsArchived() const;
-    virtual int IsCompressed() const;
-    virtual int IsHidden() const;
-    virtual int IsNormal() const;
-    virtual int IsReadOnly() const;
-    virtual int IsSystem() const;
-    virtual int IsTemporary() const;
-    virtual int MatchesMask(DWORD dwMask) const;
-    virtual ULONGLONG GetLength() const;
+    void Close();
+    int IsDirectory() const;
+    int IsArchived() const;
+    int IsCompressed() const;
+    int IsHidden() const;
+    int IsNormal() const;
+    int IsReadOnly() const;
+    int IsSystem() const;
+    int IsTemporary() const;
+    ULONGLONG GetLength() const;
     virtual CString GetFileName() const;
     virtual CString GetFilePath() const;
     virtual CString GetFileTitle() const;
     virtual CString GetFileURL() const;
     virtual CString GetRoot() const;
-    int GetLastWriteTime(FILETIME* pFileTime) const;
-    int GetLastAccessTime(FILETIME* pFileTime) const;
-    int GetCreationTime(FILETIME* pFileTime) const;
+    virtual int GetLastWriteTime(FILETIME*) const;
+    virtual int GetLastWriteTime(long long&) const;
+    virtual int GetLastAccessTime(FILETIME*) const;
+    virtual int GetLastAccessTime(long long&) const;
+    virtual int GetCreationTime(FILETIME*) const;
+    virtual int GetCreationTime(long long&) const;
+    virtual int MatchesMask(DWORD) const;
+    virtual int IsDots() const;
+    virtual int FindFile(const wchar_t*, DWORD = 0);
+    virtual int FindNextFile();
 
     static int GetFileName(CString& strFileName);
 
 public:
-    HANDLE m_hFindFile;
-    WIN32_FIND_DATAW m_findData;
-    CString m_strFileName;
+    void* m_pFoundInfo;
+    void* m_pNextInfo;
+    HANDLE m_hContext;
     CString m_strRoot;
-    int m_bGotFirst;
-
-protected:
-    char _filefind_padding[32];
+    wchar_t m_chDirSeparator;
+    ATL::CAtlTransactionManager* m_pTM;
+    WIN32_FIND_DATAW& FoundData() const { return *static_cast<WIN32_FIND_DATAW*>(m_pFoundInfo); }
+    virtual void CloseContext();
 };
 
 //=============================================================================
@@ -474,34 +471,48 @@ public:
 
     virtual int FindFile(const wchar_t* pstrName, DWORD dwFlags = INTERNET_FLAG_RELOAD) override;
     virtual int FindNextFile() override;
-    virtual void Close() override;
+    void Close();
     virtual CString GetFileURL() const override;
 
 public:
-    CFtpConnection* m_pFtpConnection;
+    CFtpConnection* m_pConnection;
     DWORD_PTR m_dwContext;
-    HINTERNET m_hFindHandle;
-    WIN32_FIND_DATAW m_findFileData;
-    CString m_strFileName;
-
-protected:
-    char _ftpfifind_padding[32];
+    void CloseContext() override;
 };
 
 //=============================================================================
 // CGopherFileFind - Gopher file finder
 //=============================================================================
-class GopherFileFind : public CFtpFileFind {
-    DECLARE_DYNAMIC(GopherFileFind)
+class CGopherFileFind : public CFileFind {
+    DECLARE_DYNAMIC(CGopherFileFind)
 public:
-    GopherFileFind(CFtpConnection* pFtp, DWORD_PTR dwContext = 1);
-    virtual ~GopherFileFind();
-
-    virtual CString GetFileName() const override;
-    virtual CString GetScreenName() const;
-    virtual CGopherLocator GetLocator() const;
-    virtual int GetFileLength(DWORD_PTR& dwLength) const;
+    CGopherFileFind(CGopherConnection* connection, DWORD_PTR context = 1);
+    virtual ~CGopherFileFind();
+    virtual int FindFile(CGopherLocator& locator, const wchar_t* search, DWORD flags = INTERNET_FLAG_RELOAD);
+    int FindFile(const wchar_t* search, DWORD flags = INTERNET_FLAG_RELOAD) override;
+    int FindNextFile() override;
+    int IsDots() const override;
+    int GetLastWriteTime(FILETIME*) const override;
+    int GetLastAccessTime(FILETIME*) const override;
+    int GetCreationTime(FILETIME*) const override;
+    int GetLastWriteTime(long long&) const override;
+    int GetLastAccessTime(long long&) const override;
+    int GetCreationTime(long long&) const override;
+    CGopherLocator GetLocator() const;
+    CString GetScreenName() const;
+    virtual ULONGLONG GetLength() const;
+    void CloseContext() override;
+    CGopherConnection* m_pConnection;
+    DWORD_PTR m_dwContext;
+    CString GetFileName() const override;
+    CString GetFilePath() const override;
+    CString GetFileTitle() const override;
+    CString GetFileURL() const override;
+    CString GetRoot() const override;
+    int GetFileLength(DWORD_PTR& length) const;
 };
+using GopherFileFind=CGopherFileFind;
+static_assert(sizeof(CGopherFileFind)==0x48 && offsetof(CGopherFileFind,m_pConnection)==0x38 && offsetof(CGopherFileFind,m_dwContext)==0x40,"retail gopher finder");
 
 //=============================================================================
 // CGopherFile - Gopher file
@@ -512,6 +523,9 @@ public:
     CGopherFile(HINTERNET hFile, CGopherLocator& refLocator,
                 CGopherConnection* pConnection);
     virtual ~CGopherFile();
+public:
+    CGopherLocator m_Locator;
+    CGopherFile(HINTERNET, HINTERNET, const wchar_t*, DWORD, DWORD_PTR);
 };
 
 //=============================================================================
@@ -532,5 +546,29 @@ public:
     DWORD m_dwError;
     DWORD_PTR m_dwContext;
 };
+
+
+// Retail x64 layouts from afxinet.h / afx.h.
+static_assert(sizeof(CFileFind) == 56, "retail CFileFind size");
+static_assert(offsetof(CFileFind, m_pFoundInfo) == 8 && offsetof(CFileFind, m_pNextInfo) == 16 && offsetof(CFileFind, m_hContext) == 24 && offsetof(CFileFind, m_strRoot) == 32 && offsetof(CFileFind, m_chDirSeparator) == 40 && offsetof(CFileFind, m_pTM) == 48, "retail CFileFind offsets");
+static_assert(sizeof(CFtpFileFind) == 72, "retail CFtpFileFind size");
+static_assert(offsetof(CFtpFileFind, m_pConnection) == 56 && offsetof(CFtpFileFind, m_dwContext) == 64, "retail CFtpFileFind offsets");
+static_assert(sizeof(CInternetSession) == 40, "retail CInternetSession size");
+static_assert(offsetof(CInternetSession, m_dwContext) == 8 && offsetof(CInternetSession, m_hSession) == 16 && offsetof(CInternetSession, m_pOldCallback) == 24 && offsetof(CInternetSession, m_bCallbackEnabled) == 32, "retail CInternetSession offsets");
+static_assert(sizeof(CInternetConnection) == 48, "retail CInternetConnection size");
+static_assert(offsetof(CInternetConnection, m_hConnection) == 8 && offsetof(CInternetConnection, m_dwContext) == 16 && offsetof(CInternetConnection, m_pSession) == 24 && offsetof(CInternetConnection, m_strServerName) == 32 && offsetof(CInternetConnection, m_nPort) == 40, "retail CInternetConnection offsets");
+static_assert(sizeof(CFtpConnection) == 56, "retail CFtpConnection size");
+static_assert(offsetof(CFtpConnection, m_strServerName) == 48, "retail CFtpConnection offsets");
+static_assert(sizeof(CHttpConnection) == 56, "retail CHttpConnection size");
+static_assert(offsetof(CHttpConnection, m_strServerName) == 48, "retail CHttpConnection offsets");
+static_assert(sizeof(CGopherConnection) == 48, "retail CGopherConnection size");
+static_assert(sizeof(CGopherLocator) == 24, "retail CGopherLocator size");
+static_assert(offsetof(CGopherLocator, m_Locator) == 8 && offsetof(CGopherLocator, m_dwBufferLength) == 16, "retail CGopherLocator offsets");
+static_assert(sizeof(CInternetFile) == 128, "retail CInternetFile size");
+static_assert(offsetof(CInternetFile, m_hFile) == 48 && offsetof(CInternetFile, m_bReadMode) == 56 && offsetof(CInternetFile, m_dwContext) == 64 && offsetof(CInternetFile, m_hConnection) == 72 && offsetof(CInternetFile, m_strServerName) == 80 && offsetof(CInternetFile, m_nWriteBufferSize) == 88 && offsetof(CInternetFile, m_nWriteBufferPos) == 92 && offsetof(CInternetFile, m_pbWriteBuffer) == 96 && offsetof(CInternetFile, m_nReadBufferSize) == 104 && offsetof(CInternetFile, m_nReadBufferPos) == 108 && offsetof(CInternetFile, m_pbReadBuffer) == 112 && offsetof(CInternetFile, m_nReadBufferBytes) == 120, "retail CInternetFile offsets");
+static_assert(sizeof(CHttpFile) == 144, "retail CHttpFile size");
+static_assert(offsetof(CHttpFile, m_strObject) == 128 && offsetof(CHttpFile, m_strVerb) == 136, "retail CHttpFile offsets");
+static_assert(sizeof(CGopherFile) == 152, "retail CGopherFile size");
+static_assert(offsetof(CGopherFile, m_Locator) == 128, "retail CGopherFile offsets");
 
 #endif // OPENMFC_AFXINET_H

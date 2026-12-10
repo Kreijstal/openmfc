@@ -3457,9 +3457,6 @@ public:
     CWnd* m_editWindow = nullptr;
     unsigned char m_spinSlot[8]{};
     CStringList m_itemStrings;
-    unsigned char m_beforeStringCount[0x18 - sizeof(CStringList)]{};
-    INT_PTR m_nativeStringCount = 0;
-    unsigned char m_afterStringCount[0x18]{};
     alignas(8) unsigned char m_itemData[0x38]{};
     int m_selectedIndex = -1;
     int m_dropDownHeight = 150;

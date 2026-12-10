@@ -2368,10 +2368,14 @@ class COleControl : public CWnd {
     DECLARE_DYNAMIC(COleControl)
 public:
     // Nested control data source
-    class CControlDataSource {
+    class CControlDataSource : public COleDataSource {
     public:
         CControlDataSource(COleControl*);
-        char _pad[16];
+        BOOL OnRenderGlobalData(FORMATETC*, HGLOBAL*) override;
+        BOOL OnRenderFileData(FORMATETC*, CFile*) override;
+        BOOL OnRenderData(FORMATETC*, STGMEDIUM*) override;
+        BOOL OnSetData(FORMATETC*, STGMEDIUM*, BOOL) override;
+        COleControl* m_pCtrl;
     };
 
     COleControl();
