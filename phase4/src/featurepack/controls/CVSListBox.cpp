@@ -4,6 +4,8 @@
 #define OPENMFC_APPCORE_IMPL
 
 #include "detail/DlgcommonSupport.h"
+#include "detail/RetailControlDispatch.h"
+extern "C" int MS_ABI impl__PreTranslateMessage_CWnd__UEAAHPEAUtagMSG___Z(CWnd*, MSG*);
 
 // GetMessageMap/GetThisMessageMap for CVSListBox live in featurepack/controls/MessageMaps.cpp
 // (classCVSListBox_msgmap, base map CVSListBoxBase). Retail agrees: ?GetThisMessageMap@
@@ -63,22 +65,28 @@ extern "C" void MS_ABI impl__OnSizeList_CVSListBox__MEAAXXZ(CVSListBox* pThis) {
         ::InvalidateRect(pThis->GetSafeHwnd(), nullptr, TRUE);
     }
 }
-// STUB. Retail mfc140.dll (ANSI twin) disassembly at entry RVA 0x1c5560 handles
-// WM_LBUTTONDOWN/WM_LBUTTONUP using the embedded list-control pointer at +0x1d8,
-// click-point state at +0x1e0/+0x1e4, list hit-testing, capture, drag metrics,
-// and a virtual EditItem call at vtable byte offset +0x330; unhandled paths call
-// CWnd::PreTranslateMessage. The --u lookup for this decorated name did not
-// resolve. More importantly, include/openmfc/afxmfc.h declares CVSListBox as
-// deriving from CListBox and has no corresponding list-control/click-point
-// members, whereas the retail SDK's afxvslistbox.h declares it over
-// CVSListBoxBase with those members. There is no CVSListBox shadow layout with
-// offset assertions in phase4/src/detail, so leave this unimplemented rather
-// than accessing fields at unverified local offsets.
+// Retail mfc140u RVA 0x1c6f80.
 // Symbol: ?PreTranslateMessage@CVSListBox@@UEAAHPEAUtagMSG@@@Z
 extern "C" int MS_ABI impl__PreTranslateMessage_CVSListBox__UEAAHPEAUtagMSG___Z(CVSListBox* pThis, MSG* pMsg) {
-    (void)pThis;
-    (void)pMsg;
-    return FALSE;
+    CWnd* list = pThis->m_pWndList;
+    if (pMsg->message == WM_LBUTTONDOWN && list && !::SendMessageW(list->m_hWnd, LVM_GETEDITCONTROL, 0, 0) && ::GetFocus() == list->m_hWnd) {
+        pThis->m_ptClick = CPoint(-1, -1);
+        LVHITTESTINFO hit = {}; hit.pt = pMsg->pt; ::ScreenToClient(list->m_hWnd, &hit.pt);
+        int item = int(::SendMessageW(list->m_hWnd, LVM_HITTEST, 0, LPARAM(&hit)));
+        if (item >= 0 && (hit.flags & LVHT_ONITEMLABEL) && (::SendMessageW(list->m_hWnd, LVM_GETITEMSTATE, item, 3) & 3) == 3) {
+            pThis->m_ptClick = CPoint(hit.pt.x, hit.pt.y);
+            ::SetCapture(pThis->m_hWnd); return TRUE;
+        }
+    } else if (pMsg->message == WM_LBUTTONUP && (pThis->m_ptClick.x != -1 || pThis->m_ptClick.y != -1)) {
+        ::ReleaseCapture();
+        LVHITTESTINFO hit = {}; hit.pt = pMsg->pt; ::ScreenToClient(list->m_hWnd, &hit.pt);
+        int item = int(::SendMessageW(list->m_hWnd, LVM_HITTEST, 0, LPARAM(&hit)));
+        BOOL edit = item >= 0 && std::abs(hit.pt.x - pThis->m_ptClick.x) < ::GetSystemMetrics(SM_CXDRAG) && std::abs(hit.pt.y - pThis->m_ptClick.y) < ::GetSystemMetrics(SM_CYDRAG);
+        pThis->m_ptClick = CPoint(-1, -1);
+        if (edit) RetailControlCall<BOOL>(pThis, 102, item);
+        return TRUE;
+    }
+    return impl__PreTranslateMessage_CWnd__UEAAHPEAUtagMSG___Z(pThis, pMsg);
 }
 // Symbol: ?AddItem@CVSListBox@@UEAAHAEBV?$CStringT@_WV?$StrTraitMFC_DLL@_WV?$ChTraitsCRT@_W@ATL@@@@@ATL@@_KH@Z
 extern "C" int MS_ABI impl__AddItem_CVSListBox__UEAAHAEBV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL___KH_Z(
@@ -115,7 +123,7 @@ extern "C" void MS_ABI impl__SetItemData_CVSListBox__UEAAXH_K_Z(CVSListBox* pThi
 }
 // Symbol: ?GetItemText@CVSListBox@@UEBA?AV?$CStringT@_WV?$StrTraitMFC_DLL@_WV?$ChTraitsCRT@_W@ATL@@@@@ATL@@H@Z
 extern "C" void MS_ABI impl__GetItemText_CVSListBox__UEBA_AV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL__H_Z(
-    CString* __ret, const CVSListBox* pThis, int p0) {
+    const CVSListBox* pThis, CString* __ret, int p0) {
     new(__ret) CString(pThis ? pThis->CVSListBox::GetItemText(p0) : CString());
 }
 // Symbol: ?SetItemText@CVSListBox@@MEAAXHAEBV?$CStringT@_WV?$StrTraitMFC_DLL@_WV?$ChTraitsCRT@_W@ATL@@@@@ATL@@@Z
@@ -123,52 +131,122 @@ extern "C" void MS_ABI impl__SetItemText_CVSListBox__MEAAXHAEBV__CStringT__WV__S
     CVSListBox* pThis, int p0, const CString* p1) {
     if (pThis && p1) pThis->CVSListBox::SetItemText(p0, *p1);
 }
-int CVSListBox::AddItem(const CString& strText, uintptr_t dwData, int bSelect) {
-    int nIndex = CListBox::AddString((const wchar_t*)strText);
-    if (nIndex >= 0) {
-        CListBox::SetItemData(nIndex, dwData);
-        if (bSelect) CListBox::SetCurSel(nIndex);
-    }
-    return nIndex;
+namespace {
+HWND VsListWindow(const CVSListBox* p) { return p && p->m_hWnd && p->m_pWndList ? p->m_pWndList->m_hWnd : nullptr; }
+template<class R, class... A> R VsVirtual(CVSListBox* p, size_t slot, A... args) {
+    return reinterpret_cast<R (MS_ABI*)(CVSListBox*, A...)>((*reinterpret_cast<void***>(p))[slot])(p, args...);
 }
-int CVSListBox::RemoveItem(int nIndex) {
-    return CListBox::DeleteString((unsigned int)nIndex);
+}
+// Retail RVAs 0x1c66e0..0x1c6bca: all item state belongs to m_pWndList.
+int CVSListBox::AddItem(const CString& text, uintptr_t data, int index) {
+    HWND list = VsListWindow(this);
+    if (!list) return -1;
+    if (index < 0) index = static_cast<int>(::SendMessageW(list, LVM_GETITEMCOUNT, 0, 0));
+    LVITEMW item{};
+    item.mask = LVIF_TEXT | LVIF_IMAGE;
+    item.iItem = index;
+    item.pszText = const_cast<wchar_t*>(text.GetString());
+    item.iImage = -1;
+    int inserted = static_cast<int>(::SendMessageW(list, LVM_INSERTITEMW, 0, reinterpret_cast<LPARAM>(&item)));
+    item = {};
+    item.mask = LVIF_PARAM;
+    item.iItem = inserted;
+    item.lParam = data;
+    ::SendMessageW(list, LVM_SETITEMW, 0, reinterpret_cast<LPARAM>(&item));
+    if (inserted == 0) VsVirtual<BOOL>(this, 97, 0);
+    return inserted;
+}
+int CVSListBox::RemoveItem(int index) {
+    HWND list = VsListWindow(this);
+    if (!list) return FALSE;
+    int selected = VsVirtual<int>(this, 96);
+    if (!::SendMessageW(list, LVM_DELETEITEM, index, 0) || selected != index) return FALSE;
+    int count = VsVirtual<int>(this, 95);
+    if (!count) return FALSE;
+    VsVirtual<BOOL>(this, 97, index < VsVirtual<int>(this, 95) ? index : index - 1);
+    return TRUE;
 }
 int CVSListBox::GetCount() const {
-    return CListBox::GetCount();
+    HWND list = VsListWindow(this);
+    return list ? static_cast<int>(::SendMessageW(list, LVM_GETITEMCOUNT, 0, 0)) : -1;
 }
 int CVSListBox::GetSelItem() const {
-    return CListBox::GetCurSel();
+    HWND list = VsListWindow(this);
+    return list ? static_cast<int>(::SendMessageW(list, LVM_GETNEXTITEM, -1, LVNI_SELECTED)) : -1;
 }
-int CVSListBox::SelectItem(int nIndex) {
-    return CListBox::SetCurSel(nIndex);
+int CVSListBox::SelectItem(int index) {
+    HWND list = VsListWindow(this);
+    if (!list) return FALSE;
+    LVITEMW item{};
+    item.state = item.stateMask = LVIS_SELECTED | LVIS_FOCUSED;
+    if (!::SendMessageW(list, LVM_SETITEMSTATE, index, reinterpret_cast<LPARAM>(&item))) return FALSE;
+    return static_cast<int>(::SendMessageW(list, LVM_ENSUREVISIBLE, index, FALSE));
 }
-int CVSListBox::EditItem(int nIndex) {
-    return CListBox::SetCurSel(nIndex);
-}
-uintptr_t CVSListBox::GetItemData(int nIndex) const {
-    return CListBox::GetItemData(nIndex);
-}
-void CVSListBox::SetItemData(int nIndex, uintptr_t dwData) {
-    (void)CListBox::SetItemData(nIndex, dwData);
-}
-CString CVSListBox::GetItemText(int nIndex) const {
-    int nLen = CListBox::GetTextLen(nIndex);
-    if (nLen < 0) return CString();
-    CString str;
-    wchar_t* pBuf = str.GetBuffer(nLen + 1);
-    int nCopied = CListBox::GetText(nIndex, pBuf);
-    str.ReleaseBuffer(nCopied >= 0 ? nCopied : 0);
-    return str;
-}
-void CVSListBox::SetItemText(int nIndex, const CString& strText) {
-    uintptr_t dwData = CListBox::GetItemData(nIndex);
-    int nSel = CListBox::GetCurSel();
-    if (CListBox::DeleteString((unsigned int)nIndex) >= 0) {
-        int nNew = CListBox::InsertString(nIndex, (const wchar_t*)strText);
-        if (nNew >= 0) {
-            CListBox::SetItemData(nNew, dwData);
-            if (nSel == nIndex) CListBox::SetCurSel(nNew);
-        }
+extern "C" int MS_ABI impl__SubclassWindow_CWnd__QEAAHPEAUHWND_____Z(CWnd*, HWND);
+extern "C" void MS_ABI impl__EnableBrowseButton_CMFCEditBrowseCtrl__QEAAXH_Z(void*, int);
+int CVSListBox::EditItem(int index) {
+    m_wndEdit.m_pParentList = nullptr;
+    m_wndEdit.m_bLocked = FALSE;
+    HWND list = VsListWindow(this);
+    if (!list) return FALSE;
+    ::SetFocus(list);
+    HWND edit = reinterpret_cast<HWND>(::SendMessageW(list, LVM_EDITLABELW, index, 0));
+    if (!edit) return FALSE;
+    impl__SubclassWindow_CWnd__QEAAHPEAUHWND_____Z(&m_wndEdit, edit);
+    impl__EnableBrowseButton_CMFCEditBrowseCtrl__QEAAXH_Z(&m_wndEdit, m_bBrowseButton);
+    RECT item{};
+    item.left = LVIR_LABEL;
+    ::SendMessageW(list, LVM_GETITEMRECT, index, reinterpret_cast<LPARAM>(&item));
+    RECT client{};
+    ::GetClientRect(edit, &client);
+    ::SetWindowPos(edit, nullptr, -1, -1, item.right - item.left, client.bottom - client.top, SWP_NOMOVE | SWP_NOZORDER | SWP_NOACTIVATE);
+    m_wndEdit.m_pParentList = this;
+    m_wndEdit.m_bLocked = TRUE;
+    auto position = m_lstButtons.GetTailPosition();
+    while (position != decltype(position)()) {
+        CMFCButton* button = m_lstButtons.GetPrev(position);
+        if (button) ::EnableWindow(button->m_hWnd, FALSE);
     }
+    return TRUE;
+}
+uintptr_t CVSListBox::GetItemData(int index) const {
+    HWND list = VsListWindow(this);
+    if (!list) return 0;
+    LVITEMW item{};
+    item.mask = LVIF_PARAM;
+    item.iItem = index;
+    ::SendMessageW(list, LVM_GETITEMW, 0, reinterpret_cast<LPARAM>(&item));
+    return item.lParam;
+}
+void CVSListBox::SetItemData(int index, uintptr_t data) {
+    HWND list = VsListWindow(this);
+    if (!list) return;
+    LVITEMW item{};
+    item.mask = LVIF_PARAM;
+    item.iItem = index;
+    item.lParam = data;
+    ::SendMessageW(list, LVM_SETITEMW, 0, reinterpret_cast<LPARAM>(&item));
+}
+CString CVSListBox::GetItemText(int index) const {
+    CString text;
+    HWND list = VsListWindow(this);
+    if (!list) return text;
+    int capacity = 128;
+    for (;;) {
+        LVITEMW item{};
+        item.iSubItem = 0;
+        item.pszText = text.GetBuffer(capacity);
+        item.cchTextMax = capacity;
+        int copied = static_cast<int>(::SendMessageW(list, LVM_GETITEMTEXTW, index, reinterpret_cast<LPARAM>(&item)));
+        text.ReleaseBuffer(copied);
+        if (copied < capacity - 1) return text;
+        capacity *= 2;
+    }
+}
+void CVSListBox::SetItemText(int index, const CString& text) {
+    HWND list = VsListWindow(this);
+    if (!list) return;
+    LVITEMW item{};
+    item.pszText = const_cast<wchar_t*>(text.GetString());
+    ::SendMessageW(list, LVM_SETITEMTEXTW, index, reinterpret_cast<LPARAM>(&item));
 }

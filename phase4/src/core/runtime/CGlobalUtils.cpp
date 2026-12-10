@@ -53,7 +53,7 @@ extern "C" int   MS_ABI impl__IsKindOf_CObject__QEBAHPEBUCRuntimeClass___Z(const
 // detail/MfcExceptionsSupport.cpp
 extern "C" void  MS_ABI impl__AfxThrowInvalidArgException__YAXXZ();
 // core/collections/CObList.cpp -- FindIndex(0) yields the head node (see ObNode).
-extern "C" void* MS_ABI impl__FindIndex_CObList__QEBAPEAU__POSITION____J_Z(const CObList* pThis, long long nIndex);
+extern "C" decltype(CObList::POSITION(nullptr).pNode) MS_ABI impl__FindIndex_CObList__QEBAPEAU__POSITION____J_Z(const CObList* pThis, long long nIndex);
 // featurepack/docking/RuntimeClasses.cpp (real descriptor getters)
 extern "C" CRuntimeClass* MS_ABI impl__GetThisClass_CPaneDivider__SAPEAUCRuntimeClass__XZ();
 extern "C" CRuntimeClass* MS_ABI impl__GetThisClass_CPaneFrameWnd__SAPEAUCRuntimeClass__XZ();

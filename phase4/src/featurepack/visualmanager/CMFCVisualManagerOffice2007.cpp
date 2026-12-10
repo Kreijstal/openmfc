@@ -139,7 +139,7 @@ extern "C" unsigned long MS_ABI impl__OnDrawRibbonCategoryCaption_CMFCVisualMana
 }
 // Symbol: ?OnDrawRibbonCategoryScroll@CMFCVisualManagerOffice2007@@UEAAXPEAVCDC@@PEAVCRibbonCategoryScroll@@@Z
 extern "C" void MS_ABI impl__OnDrawRibbonCategoryScroll_CMFCVisualManagerOffice2007__UEAAXPEAVCDC__PEAVCRibbonCategoryScroll___Z(
-    CMFCVisualManagerOffice2007* pThis, CDC* pDC, CMFCRibbonCategoryScroll* pScroll)
+    CMFCVisualManagerOffice2007* pThis, CDC* pDC, CRibbonCategoryScroll* pScroll)
 {
     if (!pThis) return;
     // TODO(clean-room): transcribed partially -- retail draws the themed
@@ -1469,10 +1469,10 @@ extern "C" void MS_ABI impl__OnDrawBarGripper_CMFCVisualManagerOffice2007__UEAAX
 // this->[+0x1f0]. Routed to CMFCVisualManager's implementation.
 extern "C" void MS_ABI impl__OnDrawButtonSeparator_CMFCVisualManagerOffice2007__UEAAXPEAVCDC__PEAVCMFCToolBarButton__VCRect__W4AFX_BUTTON_STATE_CMFCVisualManager__H_Z(
     CMFCVisualManagerOffice2007* pThis, CDC* pDC, CMFCToolBarButton* pButton, CRect rect,
-    CMFCVisualManager::AFX_BUTTON_STATE /*state*/, int bHorz)
+    CMFCVisualManager::AFX_BUTTON_STATE state, int bHorz)
 {
     if (!pThis) return;
-    pThis->CMFCVisualManager::OnDrawButtonSeparator(pDC, pButton, rect, bHorz);
+    pThis->CMFCVisualManager::OnDrawButtonSeparator(pDC, pButton, rect, state, bHorz);
 }
 
 // Symbol: ?OnDrawCaptionBarInfoArea@CMFCVisualManagerOffice2007@@UEAAXPEAVCDC@@PEAVCMFCCaptionBar@@VCRect@@@Z

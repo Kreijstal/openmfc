@@ -122,10 +122,10 @@ extern "C" void  MS_ABI impl__SetTearOff_CMFCToolBarMenuButton__UEAAXI_Z(void* p
 
 extern "C" void* MS_ABI impl___0CObList__QEAA__J_Z(CObList* pThis, long long nBlockSize);
 extern "C" void  MS_ABI impl___1CObList__UEAA_XZ(CObList* pThis);
-extern "C" void* MS_ABI impl__AddTail_CObList__QEAAPEAU__POSITION__PEAVCObject___Z(CObList* pThis, CObject* value);
-extern "C" void* MS_ABI impl__InsertBefore_CObList__QEAAPEAU__POSITION__PEAU2_PEAVCObject___Z(CObList* pThis, CObList::POSITION pPos, CObject* value);
-extern "C" void* MS_ABI impl__FindIndex_CObList__QEBAPEAU__POSITION___J_Z(const CObList* pThis, long long nIndex);
-extern "C" void  MS_ABI impl__RemoveAt_CObList__QEAAXPEAU__POSITION___Z(CObList* pThis, CObList::POSITION pPos);
+extern "C" decltype(CObList::POSITION(nullptr).pNode) MS_ABI impl__AddTail_CObList__QEAAPEAU__POSITION__PEAVCObject___Z(CObList* pThis, CObject* value);
+extern "C" decltype(CObList::POSITION(nullptr).pNode) MS_ABI impl__InsertBefore_CObList__QEAAPEAU__POSITION__PEAU2_PEAVCObject___Z(CObList* pThis, decltype(CObList::POSITION(nullptr).pNode) pPos, CObject* value);
+extern "C" decltype(CObList::POSITION(nullptr).pNode) MS_ABI impl__FindIndex_CObList__QEBAPEAU__POSITION___J_Z(const CObList* pThis, long long nIndex);
+extern "C" void  MS_ABI impl__RemoveAt_CObList__QEAAXPEAU__POSITION___Z(CObList* pThis, decltype(CObList::POSITION(nullptr).pNode) pPos);
 extern "C" CObject* MS_ABI impl__RemoveHead_CObList__QEAAPEAVCObject__XZ(CObList* pThis);
 extern "C" void  MS_ABI impl__RemoveAll_CObList__QEAAXXZ(CObList* pThis);
 extern "C" void* MS_ABI impl___0CStringList__QEAA__J_Z(CStringList* pThis, long long nBlockSize);
@@ -1190,7 +1190,7 @@ extern "C" void MS_ABI impl__AddButton_CMFCToolBarsCustomizeDialog__QEAAXPEB_WAE
     if (iInsertBefore != -1 && iInsertBefore >= 0 && iInsertBefore < ListCount(pList)) {
         CObList::POSITION pos = openmfc::detail::FramePosition(impl__FindIndex_CObList__QEBAPEAU__POSITION___J_Z(pList, iInsertBefore));
         if (pos != CObList::POSITION(nullptr)) {
-            openmfc::detail::FramePosition(impl__InsertBefore_CObList__QEAAPEAU__POSITION__PEAU2_PEAVCObject___Z(pList, pos, pNew));
+            impl__InsertBefore_CObList__QEAAPEAU__POSITION__PEAU2_PEAVCObject___Z(pList, pos.pNode, pNew);
             bInserted = true;
         }
     }
@@ -1262,7 +1262,7 @@ extern "C" int MS_ABI impl__RemoveButton_CMFCToolBarsCustomizeDialog__QEAAHPEB_W
         CMFCToolBarButton* p = Btn(items->GetNext(pos));
         if (p == nullptr) { ThrowInvalidArg(); return -1; }
         if (p->m_nID == uiCmdId) {
-            impl__RemoveAt_CObList__QEAAXPEAU__POSITION___Z(pList, posSave);
+            impl__RemoveAt_CObList__QEAAXPEAU__POSITION___Z(pList, posSave.pNode);
             DeleteRuntimeObject(p);
             return i;
         }

@@ -200,7 +200,7 @@ extern "C" int MS_ABI impl__FloatPane_CPane__UEAAHVCRect__W4AFX_DOCK_METHOD___N_
 extern "C" int MS_ABI impl__GetDlgCtrlID_CWnd__QEBAHXZ(const CWnd* pThis);
 extern "C" void* MS_ABI impl__GetDockSiteFrameWnd_CBasePane__UEBAPEAVCWnd__XZ(
     const CBasePane* pThis);
-extern "C" void* MS_ABI impl__FindIndex_CObList__QEBAPEAU__POSITION____J_Z(
+extern "C" decltype(CObList::POSITION(nullptr).pNode) MS_ABI impl__FindIndex_CObList__QEBAPEAU__POSITION____J_Z(
     const CObList* pThis, long long nIndex);
 extern "C" void MS_ABI impl__FixupVirtualRects_CDockingPanesRow__QEAAX_NPEAVCPane___Z(
     void* pThis, bool bMoveBackToVirtualRect, CPane* pBarToExclude);
@@ -594,6 +594,9 @@ void CPane::ReleaseFloatingFrame() {
 }
 
 CPane::~CPane() {
+    // Retail 0x9f4a3: the base owns the element buffer used by CMFCStatusBar.
+    std::free(m_pData);
+    m_pData = nullptr;
     impl__ResetState_CMFCDragFrameImpl__QEAAXXZ(&m_dragFrameImpl);
     ReleaseFloatingFrame();
 }

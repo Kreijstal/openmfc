@@ -342,8 +342,6 @@ extern "C" int MS_ABI impl__GetDroppedState_CComboBox__QEBAHXZ(const CComboBox* 
     if (!pThis || !pThis->m_hWnd) return FALSE;
     return (int)::SendMessageW(pThis->m_hWnd, CB_GETDROPPEDSTATE, 0, 0);
 }
-std::unordered_map<const CSplitButton*, HMENU> g_splitMenus;
-std::unordered_map<const CDragListBox*, int> g_dragSourceItem;
 int ListBoxItemFromPoint_Ctrlcore(HWND hWnd, CPoint pt) {
     if (!hWnd) return LB_ERR;
     DWORD hit = (DWORD)::SendMessageW(hWnd, LB_ITEMFROMPOINT, 0, MAKELPARAM(pt.x, pt.y));

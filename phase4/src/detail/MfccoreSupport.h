@@ -390,18 +390,7 @@ struct TooltipManagerState {
 } } }
 
 namespace openmfc { namespace detail { namespace mfccore {
-struct MFCButtonState {
-    HICON icon = nullptr;
-    HICON iconHot = nullptr;
-    COLORREF faceColor = RGB(240, 240, 240);
-    COLORREF textColor = RGB(0, 0, 0);
-    COLORREF textHotColor = RGB(0, 0, 0);
-    bool ownerDraw = false;
-    bool fullTextTooltip = false;
-    CString tooltip;
-    bool ownsIcon = false;
-    bool ownsHotIcon = false;
-};
+
 } } }
 
 namespace openmfc { namespace detail { namespace mfccore {
@@ -519,7 +508,6 @@ namespace openmfc { namespace detail { namespace mfccore {
 extern thread_local std::unordered_map<const CTooltipManager*, TooltipManagerState> g_tooltipManagerStates;
 } } }
 namespace openmfc { namespace detail { namespace mfccore {
-extern thread_local std::unordered_map<const CMFCButton*, MFCButtonState> g_mfcButtonStates;
 } } }
 namespace openmfc { namespace detail { namespace mfccore {
 extern thread_local std::unordered_map<const CMenuHash*, MenuHashState> g_menuHashStates;
@@ -576,11 +564,9 @@ void ClearToolBarState(const CMFCToolBar* pToolBar);
 } } }
 
 namespace openmfc { namespace detail { namespace mfccore {
-MFCButtonState& EnsureMFCButtonState(const CMFCButton* pButton);
 } } }
 
 namespace openmfc { namespace detail { namespace mfccore {
-void RemoveMFCButtonState(const CMFCButton* pButton);
 } } }
 
 namespace openmfc { namespace detail { namespace mfccore {
@@ -1033,89 +1019,14 @@ extern CMFCPopupMenu* g_pActivePopupMenu;
 
 
 namespace openmfc { namespace detail { namespace mfccore {
-struct PropertyGridVariantValue {
-    VARIANT value;
-
-    PropertyGridVariantValue() {
-        VariantInit(&value);
-    }
-
-    PropertyGridVariantValue(const PropertyGridVariantValue& other) {
-        VariantInit(&value);
-        VariantCopy(&value, const_cast<VARIANT*>(&other.value));
-    }
-
-    PropertyGridVariantValue(PropertyGridVariantValue&& other) noexcept {
-        value = other.value;
-        VariantInit(&other.value);
-    }
-
-    ~PropertyGridVariantValue() {
-        VariantClear(&value);
-    }
-
-    PropertyGridVariantValue& operator=(const PropertyGridVariantValue& other) {
-        if (this != &other) {
-            VariantClear(&value);
-            VariantInit(&value);
-            VariantCopy(&value, const_cast<VARIANT*>(&other.value));
-        }
-        return *this;
-    }
-
-    PropertyGridVariantValue& operator=(PropertyGridVariantValue&& other) noexcept {
-        if (this != &other) {
-            VariantClear(&value);
-            value = other.value;
-            VariantInit(&other.value);
-        }
-        return *this;
-    }
-
-    void Assign(const VARIANT& source) {
-        VariantClear(&value);
-        VariantInit(&value);
-        VariantCopy(&value, const_cast<VARIANT*>(&source));
-    }
-};
 } } }
 
 namespace openmfc { namespace detail { namespace mfccore {
-struct PropertyGridPropertyState {
-    std::vector<CMFCPropertyGridProperty*> subItems;
-    std::vector<std::wstring> options;
-    CMFCPropertyGridProperty* parent = nullptr;
-    CMFCPropertyGridCtrl* owner = nullptr;
-    PropertyGridVariantValue originalValue;
-    BOOL hasOriginalValue = FALSE;
-    int selectedOption = -1;
-    BOOL spinEnabled = FALSE;
-    int spinMin = 0;
-    int spinMax = 0;
-};
+using PropertyGridPropertyState = CMFCPropertyGridProperty;
 } } }
 
 namespace openmfc { namespace detail { namespace mfccore {
-struct PropertyGridCtrlState {
-    std::vector<CMFCPropertyGridProperty*> properties;
-    CMFCPropertyGridProperty* current = nullptr;
-    int descriptionRows = 0;
-    int layoutRevision = 0;
-    std::wstring boolTrue = L"True";
-    std::wstring boolFalse = L"False";
-    wchar_t listDelimiter = L',';
-    BOOL alphabeticMode = FALSE;
-    BOOL groupNameFullWidth = FALSE;
-    COLORREF customColors[7] = {
-        RGB(0, 0, 0),
-        RGB(128, 128, 128),
-        RGB(128, 0, 0),
-        RGB(0, 128, 0),
-        RGB(0, 0, 128),
-        RGB(255, 255, 255),
-        RGB(255, 255, 0)
-    };
-};
+using PropertyGridCtrlState = CMFCPropertyGridCtrl;
 } } }
 
 #ifndef CHILDID_SELF
@@ -1159,57 +1070,24 @@ struct PropertyGridCtrlState {
 #endif
 
 namespace openmfc { namespace detail { namespace mfccore {
-struct TasksPaneTaskState {
-    UINT id = 0;
-    std::wstring label;
-    int icon = -1;
-    BOOL isSeparator = FALSE;
-    UINT commandID = 0;
-    unsigned __int64 userData = 0;
-};
+
 } } }
 
 namespace openmfc { namespace detail { namespace mfccore {
-struct TasksPaneGroupState {
-    struct TaskEntry {
-        CMFCTasksPaneTask* task = nullptr;
-        std::wstring label;
-        int icon = -1;
-        UINT commandID = 0;
-        unsigned __int64 userData = 0;
-    };
 
-    std::wstring name;
-    BOOL hasGripper = FALSE;
-    BOOL isSpecial = FALSE;
-    int icon = -1;
-    HICON hIcon = nullptr;
-    std::vector<TaskEntry> tasks;
-};
 } } }
 
 namespace openmfc { namespace detail { namespace mfccore {
-struct TasksPaneState {
-    // CMFCTasksPane still declares CBasePane as its local base. Keep its
-    // existing caption behavior in a real CDockablePane until that family's
-    // declaration is converted; its compact allocation cannot hold the array.
-    std::unique_ptr<CDockablePane> captionPane;
-    std::wstring caption;
-    std::vector<TasksPaneGroupState> groups;
-};
+
 } } }
 
 namespace openmfc { namespace detail { namespace mfccore {
-extern thread_local std::unordered_map<const CMFCPropertyGridProperty*, PropertyGridPropertyState> g_propertyGridPropertyStates;
 } } }
 namespace openmfc { namespace detail { namespace mfccore {
-extern thread_local std::unordered_map<const CMFCPropertyGridCtrl*, PropertyGridCtrlState> g_propertyGridCtrlStates;
 } } }
 namespace openmfc { namespace detail { namespace mfccore {
-extern thread_local std::unordered_map<const CMFCTasksPaneTask*, TasksPaneTaskState> g_tasksPaneTaskStates;
 } } }
 namespace openmfc { namespace detail { namespace mfccore {
-extern thread_local std::unordered_map<const CMFCTasksPane*, TasksPaneState> g_tasksPaneStates;
 } } }
 
 namespace openmfc { namespace detail { namespace mfccore {
@@ -1351,27 +1229,23 @@ template <typename Compare>
 void SortPropertyGridSubItemsRecursive(CMFCPropertyGridProperty* pProp, Compare compare) {
     PropertyGridPropertyState* state = FindMutablePropertyGridPropertyState(pProp);
     if (!state) return;
-    std::stable_sort(state->subItems.begin(), state->subItems.end(), compare);
-    for (CMFCPropertyGridProperty* child : state->subItems) {
+    std::stable_sort(state->m_lstSubItems.begin(), state->m_lstSubItems.end(), compare);
+    for (CMFCPropertyGridProperty* child : state->m_lstSubItems) {
         SortPropertyGridSubItemsRecursive(child, compare);
     }
 }
 } } }
 
 namespace openmfc { namespace detail { namespace mfccore {
-TasksPaneTaskState& EnsureTasksPaneTaskState(const CMFCTasksPaneTask* pTask);
 } } }
 
 namespace openmfc { namespace detail { namespace mfccore {
-TasksPaneState& EnsureTasksPaneState(const CMFCTasksPane* pPane);
 } } }
 
 namespace openmfc { namespace detail { namespace mfccore {
-void RemoveTaskFromAllGroups(const CMFCTasksPaneTask* pTask);
 } } }
 
 namespace openmfc { namespace detail { namespace mfccore {
-TasksPaneGroupState& EnsureTasksPaneGroup(TasksPaneState& state, int nGroup);
 } } }
 
 namespace openmfc { namespace detail { namespace mfccore {

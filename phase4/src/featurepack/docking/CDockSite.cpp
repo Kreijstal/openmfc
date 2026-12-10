@@ -72,13 +72,17 @@
 // core/collections/CObList.cpp
 extern "C" void* MS_ABI impl___0CObList__QEAA__J_Z(CObList* pThis, long long nBlockSize);
 extern "C" void MS_ABI impl___1CObList__UEAA_XZ(CObList* pThis);
-extern "C" void* MS_ABI impl__FindIndex_CObList__QEBAPEAU__POSITION____J_Z(const CObList* pThis, long long nIndex);
-extern "C" void* MS_ABI impl__AddTail_CObList__QEAAPEAU__POSITION__PEAVCObject___Z(CObList* pThis, CObject* value);
-extern "C" void* MS_ABI impl__InsertBefore_CObList__QEAAPEAU__POSITION__PEAU2_PEAVCObject___Z(
-        CObList* pThis, CObList::POSITION pPos, CObject* value);
-extern "C" void* MS_ABI impl__InsertAfter_CObList__QEAAPEAU__POSITION__PEAU2_PEAVCObject___Z(
-        CObList* pThis, CObList::POSITION pPos, CObject* value);
-extern "C" void MS_ABI impl__RemoveAt_CObList__QEAAXPEAU__POSITION___Z(CObList* pThis, CObList::POSITION pPos);
+extern "C" decltype(CObList::POSITION(nullptr).pNode) MS_ABI
+    impl__FindIndex_CObList__QEBAPEAU__POSITION____J_Z(const CObList* pThis, long long nIndex);
+extern "C" decltype(CObList::POSITION(nullptr).pNode) MS_ABI
+    impl__AddTail_CObList__QEAAPEAU__POSITION__PEAVCObject___Z(CObList* pThis, CObject* value);
+extern "C" decltype(CObList::POSITION(nullptr).pNode) MS_ABI
+    impl__InsertBefore_CObList__QEAAPEAU__POSITION__PEAU2_PEAVCObject___Z(
+        CObList* pThis, decltype(CObList::POSITION(nullptr).pNode) pPos, CObject* value);
+extern "C" decltype(CObList::POSITION(nullptr).pNode) MS_ABI
+    impl__InsertAfter_CObList__QEAAPEAU__POSITION__PEAU2_PEAVCObject___Z(
+        CObList* pThis, decltype(CObList::POSITION(nullptr).pNode) pPos, CObject* value);
+extern "C" void MS_ABI impl__RemoveAt_CObList__QEAAXPEAU__POSITION___Z(CObList* pThis, decltype(CObList::POSITION(nullptr).pNode) pPos);
 extern "C" CObject* MS_ABI impl__RemoveHead_CObList__QEAAPEAVCObject__XZ(CObList* pThis);
 extern "C" void MS_ABI impl__RemoveAll_CObList__QEAAXXZ(CObList* pThis);
 // detail/MemcoreSupport.cpp -- the DLL's exported ??2@YAPEAX_K@Z / ??3@YAXPEAX@Z,
@@ -677,8 +681,8 @@ extern "C" void* MS_ABI impl__AddRow_CDockSite__QEAAPEAVCDockingPanesRow__PEAU__
     if (pNewRow == nullptr) return nullptr;
     if (pos != nullptr) {
         CObList::POSITION posIns = PosFromNode(pos);
-        CObList::POSITION posNew = openmfc::detail::FramePosition(impl__InsertBefore_CObList__QEAAPEAU__POSITION__PEAU2_PEAVCObject___Z(
-            &s->m_lstDockBarRows, posIns, static_cast<CObject*>(pNewRow)));
+        CObList::POSITION posNew = impl__InsertBefore_CObList__QEAAPEAU__POSITION__PEAU2_PEAVCObject___Z(
+            &s->m_lstDockBarRows, posIns.pNode, static_cast<CObject*>(pNewRow));
         impl__OnInsertRow_CDockSite__UEAAXPEAU__POSITION___Z(pThis, NodeFromPos(posNew));
     } else {
         openmfc::detail::FramePosition(impl__AddTail_CObList__QEAAPEAU__POSITION__PEAVCObject___Z(&s->m_lstDockBarRows,
@@ -1415,7 +1419,7 @@ extern "C" void MS_ABI impl__RemovePane_CDockSite__UEAAXPEAVCPane__W4AFX_DOCK_ME
     ObNode* n = FindNode(&s->m_lstControlBars, pWnd);
     if (n == nullptr) return;
     CObList::POSITION pos = PosFromNode(n);
-    impl__RemoveAt_CObList__QEAAXPEAU__POSITION___Z(&s->m_lstControlBars, pos);
+    impl__RemoveAt_CObList__QEAAXPEAU__POSITION___Z(&s->m_lstControlBars, pos.pNode);
     void* pRow = pWnd->m_pDockBarRow;
     if (pRow != nullptr) impl__RemovePane_CDockingPanesRow__UEAAXPEAVCPane___Z(pRow, pWnd);
 }
@@ -1442,7 +1446,7 @@ extern "C" void MS_ABI impl__RemoveRow_CDockSite__QEAAXPEAVCDockingPanesRow___Z(
     if (n == nullptr) return;
     impl__OnRemoveRow_CDockSite__UEAAXPEAU__POSITION__H_Z(pThis, n, FALSE);
     CObList::POSITION pos = PosFromNode(n);
-    impl__RemoveAt_CObList__QEAAXPEAU__POSITION___Z(&s->m_lstDockBarRows, pos);
+    impl__RemoveAt_CObList__QEAAXPEAU__POSITION___Z(&s->m_lstDockBarRows, pos.pNode);
     DeleteRow(pRow);
 }
 
@@ -1460,9 +1464,9 @@ extern "C" int MS_ABI impl__ReplacePane_CDockSite__QEAAHPEAVCPane__0_Z(void* pTh
     ObNode* n = FindNode(&s->m_lstControlBars, pOldBar);
     if (n == nullptr) return FALSE;
     CObList::POSITION pos = PosFromNode(n);
-    openmfc::detail::FramePosition(impl__InsertAfter_CObList__QEAAPEAU__POSITION__PEAU2_PEAVCObject___Z(&s->m_lstControlBars, pos, pNewBar));
+    impl__InsertAfter_CObList__QEAAPEAU__POSITION__PEAU2_PEAVCObject___Z(&s->m_lstControlBars, pos.pNode, pNewBar);
     pos = PosFromNode(n);
-    impl__RemoveAt_CObList__QEAAXPEAU__POSITION___Z(&s->m_lstControlBars, pos);
+    impl__RemoveAt_CObList__QEAAXPEAU__POSITION___Z(&s->m_lstControlBars, pos.pNode);
     return TRUE;
 }
 
@@ -1607,14 +1611,14 @@ extern "C" void MS_ABI impl__SwapRows_CDockSite__QEAAXPEAVCDockingPanesRow__0_Z(
 
     CObList::POSITION posFirst = PosFromNode(nFirst);
     CObList::POSITION posSecond = PosFromNode(nSecond);
-    openmfc::detail::FramePosition(impl__InsertAfter_CObList__QEAAPEAU__POSITION__PEAU2_PEAVCObject___Z(&s->m_lstDockBarRows, posFirst,
-                                                                          static_cast<CObject*>(pSecondRow)));
-    openmfc::detail::FramePosition(impl__InsertAfter_CObList__QEAAPEAU__POSITION__PEAU2_PEAVCObject___Z(&s->m_lstDockBarRows, posSecond,
-                                                                          static_cast<CObject*>(pFirstRow)));
+    impl__InsertAfter_CObList__QEAAPEAU__POSITION__PEAU2_PEAVCObject___Z(&s->m_lstDockBarRows, posFirst.pNode,
+                                                                          static_cast<CObject*>(pSecondRow));
+    impl__InsertAfter_CObList__QEAAPEAU__POSITION__PEAU2_PEAVCObject___Z(&s->m_lstDockBarRows, posSecond.pNode,
+                                                                          static_cast<CObject*>(pFirstRow));
     posFirst = PosFromNode(nFirst);
     posSecond = PosFromNode(nSecond);
-    impl__RemoveAt_CObList__QEAAXPEAU__POSITION___Z(&s->m_lstDockBarRows, posFirst);
-    impl__RemoveAt_CObList__QEAAXPEAU__POSITION___Z(&s->m_lstDockBarRows, posSecond);
+    impl__RemoveAt_CObList__QEAAXPEAU__POSITION___Z(&s->m_lstDockBarRows, posFirst.pNode);
+    impl__RemoveAt_CObList__QEAAXPEAU__POSITION___Z(&s->m_lstDockBarRows, posSecond.pNode);
 
     const int nFirstHeight  = RowOf(pFirstRow)->m_nRowHeight;
     const int nSecondHeight = RowOf(pSecondRow)->m_nRowHeight;

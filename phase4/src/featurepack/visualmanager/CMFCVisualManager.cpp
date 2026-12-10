@@ -5,6 +5,7 @@
 #define OPENMFC_APPCORE_IMPL
 
 #include "detail/MfccoreSupport.h"
+#include "detail/RetailControlVftables.h"
 #include "detail/RetailVisualVtables.h"
 #include <uxtheme.h>
 // CMFCCaptionBar is only forward-declared in afxmfc.h; its retail layout is
@@ -78,7 +79,7 @@ extern "C" CRuntimeClass* MS_ABI impl__GetThisClass_CMFCShowAllButton__SAPEAUCRu
 extern "C" CRuntimeClass* MS_ABI impl__GetThisClass_CMFCOutlookBarPaneButton__SAPEAUCRuntimeClass__XZ(); // outlookbar/RuntimeClasses.cpp
 extern "C" void* MS_ABI impl__GetPane_CPaneFrameWnd__UEBAPEAVCWnd__XZ(void* pThis);              // docking/CPaneFrameWnd.cpp
 extern "C" const CObList* MS_ABI impl__GetAllToolbars_CMFCToolBar__SAAEBVCObList__XZ();       // toolbar/CMFCToolBar.cpp
-extern "C" void* MS_ABI impl__FindIndex_CObList__QEBAPEAU__POSITION____J_Z(
+extern "C" decltype(CObList::POSITION(nullptr).pNode) MS_ABI impl__FindIndex_CObList__QEBAPEAU__POSITION____J_Z(
     const CObList* pThis, long long nIndex);                                                    // core/collections/CObList.cpp
 // (impl__FromHandlePermanent_CWnd__SAPEAV1_PEAUHWND_____Z comes from detail/CMFCCaptionBarSupport.h)
 extern "C" void MS_ABI impl__OnChangeVisualManager_CMFCToolBar__UEAAXXZ(CMFCToolBar* pThis);    // toolbar/CMFCToolBar.cpp
@@ -724,34 +725,34 @@ extern "C" void MS_ABI impl__OnDrawButtonBorder_CMFCVisualManager__UEAAXPEAVCDC_
 }
 // Symbol: ?OnDrawButtonSeparator@CMFCVisualManager@@UEAAXPEAVCDC@@PEAVCMFCToolBarButton@@VCRect@@W4AFX_BUTTON_STATE@1@H@Z
 extern "C" void MS_ABI impl__OnDrawButtonSeparator_CMFCVisualManager__UEAAXPEAVCDC__PEAVCMFCToolBarButton__VCRect__W4AFX_BUTTON_STATE_1_H_Z(
-    CMFCVisualManager* pThis, CDC* pDC, CMFCToolBarButton* pButton, CRect rect, CMFCVisualManager::AFX_BUTTON_STATE /*state*/, int bHorz) {
+    CMFCVisualManager* pThis, CDC* pDC, CMFCToolBarButton* pButton, CRect rect, CMFCVisualManager::AFX_BUTTON_STATE state, int bHorz) {
     if (!pThis || !pDC) return;
-    pThis->CMFCVisualManager::OnDrawButtonSeparator(pDC, pButton, rect, bHorz);
+    pThis->CMFCVisualManager::OnDrawButtonSeparator(pDC, pButton, rect, state, bHorz);
 }
 // Symbol: ?OnDrawCaptionButton@CMFCVisualManager@@UEAAXPEAVCDC@@PEAVCMFCCaptionButton@@HHHHH@Z
 extern "C" void MS_ABI impl__OnDrawCaptionButton_CMFCVisualManager__UEAAXPEAVCDC__PEAVCMFCCaptionButton__HHHHH_Z(
-    CMFCVisualManager* pThis, CDC* pDC, CMFCCaptionButton* pButton, int a, int b, BOOL bDisabled, int, int) {
+    CMFCVisualManager* pThis, CDC* pDC, CMFCCaptionButton* pButton, int a, int b, BOOL bDisabled, int bHorizontal, int nImageID) {
     if (!pThis || !pDC) return;
-    pThis->CMFCVisualManager::OnDrawCaptionButton(pDC, pButton, a, b, bDisabled);
+    pThis->CMFCVisualManager::OnDrawCaptionButton(pDC, pButton, a, b, bDisabled, bHorizontal, nImageID);
 }
 // Symbol: ?OnDrawFloatingToolbarBorder@CMFCVisualManager@@UEAAXPEAVCDC@@PEAVCMFCBaseToolBar@@VCRect@@2@Z
 extern "C" void MS_ABI impl__OnDrawFloatingToolbarBorder_CMFCVisualManager__UEAAXPEAVCDC__PEAVCMFCBaseToolBar__VCRect__2_Z(
     CMFCVisualManager* pThis, CDC* pDC, CMFCBaseToolBar* pBar, CRect rectBorder, CRect rect) {
     if (!pThis || !pDC) return;
-    pThis->CMFCVisualManager::OnDrawFloatingToolbarBorder(pDC, reinterpret_cast<CMFCToolBar*>(pBar), rectBorder, rect);
+    pThis->CMFCVisualManager::OnDrawFloatingToolbarBorder(pDC, reinterpret_cast<CMFCBaseToolBar*>(pBar), rectBorder, rect);
 }
 // Symbol: ?OnDrawMenuShadow@CMFCVisualManager@@UEAAXPEAVCDC@@AEBVCRect@@1HHHPEAVCBitmap@@2H@Z
 extern "C" void MS_ABI impl__OnDrawMenuShadow_CMFCVisualManager__UEAAXPEAVCDC__AEBVCRect__1HHHPEAVCBitmap__2H_Z(
-    CMFCVisualManager* pThis, CDC* pDC, const CRect& rectClient, const CRect& rectExclude, int nDepth, int, int,
-    CBitmap* pBmp, CBitmap* pBmp2, COLORREF color) {
+    CMFCVisualManager* pThis, CDC* pDC, const CRect& rectClient, const CRect& rectExclude, int nDepth, int nMinBrightness, int nMaxBrightness,
+    CBitmap* pBmp, CBitmap* pBmp2, BOOL bRTL) {
     if (!pThis || !pDC) return;
-    pThis->CMFCVisualManager::OnDrawMenuShadow(pDC, rectClient, rectExclude, nDepth, 0, 0, pBmp, pBmp2, color);
+    pThis->CMFCVisualManager::OnDrawMenuShadow(pDC, rectClient, rectExclude, nDepth, nMinBrightness, nMaxBrightness, pBmp, pBmp2, bRTL);
 }
 // Symbol: ?OnDrawRibbonCategoryScroll@CMFCVisualManager@@UEAAXPEAVCDC@@PEAVCRibbonCategoryScroll@@@Z
 extern "C" void MS_ABI impl__OnDrawRibbonCategoryScroll_CMFCVisualManager__UEAAXPEAVCDC__PEAVCRibbonCategoryScroll___Z(
-    CMFCVisualManager* pThis, CDC* pDC, CMFCRibbonCategoryScroll* pScroll) {
+    CMFCVisualManager* pThis, CDC* pDC, CRibbonCategoryScroll* pScroll) {
     if (!pThis || !pDC) return;
-    pThis->CMFCVisualManager::OnDrawRibbonCategoryScroll(pDC, pScroll);
+    pThis->CMFCVisualManager::OnDrawRibbonCategoryScroll(pDC, reinterpret_cast<CRibbonCategoryScroll*>(pScroll));
 }
 // Symbol: ?OnDrawShowAllMenuItems@CMFCVisualManager@@UEAAXPEAVCDC@@VCRect@@W4AFX_BUTTON_STATE@1@@Z
 extern "C" void MS_ABI impl__OnDrawShowAllMenuItems_CMFCVisualManager__UEAAXPEAVCDC__VCRect__W4AFX_BUTTON_STATE_1__Z(
@@ -763,7 +764,7 @@ extern "C" void MS_ABI impl__OnDrawShowAllMenuItems_CMFCVisualManager__UEAAXPEAV
 extern "C" void MS_ABI impl__OnDrawSpinButtons_CMFCVisualManager__UEAAXPEAVCDC__VCRect__HHPEAVCMFCSpinButtonCtrl___Z(
     CMFCVisualManager* pThis, CDC* pDC, CRect rect, int nState, BOOL bIsHovered, CMFCSpinButtonCtrl* pSpinBtn) {
     if (!pThis || !pDC) return;
-    pThis->CMFCVisualManager::OnDrawSpinButtons(pDC, rect, nState, TRUE, bIsHovered);
+    pThis->CMFCVisualManager::OnDrawSpinButtons(pDC, rect, nState, bIsHovered, pSpinBtn);
 }
 // Symbol: ?OnDrawPropertySheetListItem@CMFCVisualManager@@UEAAKPEAVCDC@@PEAVCMFCPropertySheet@@VCRect@@HH@Z
 extern "C" unsigned long MS_ABI impl__OnDrawPropertySheetListItem_CMFCVisualManager__UEAAKPEAVCDC__PEAVCMFCPropertySheet__VCRect__HH_Z(
@@ -860,7 +861,7 @@ void CMFCVisualManager::OnDrawBarGripper(CDC* pDC, CRect rectGripper, BOOL bHorz
 void CMFCVisualManager::OnDrawButtonBorder(CDC* pDC, CMFCToolBarButton*, CRect rect, CMFCVisualManager::AFX_BUTTON_STATE state) {
     FillAndFrame(pDC, rect, ButtonFillForState(state), state == ButtonsIsPressed ? ::GetSysColor(COLOR_3DDKSHADOW) : g_visualBorderColor);
 }
-void CMFCVisualManager::OnDrawButtonSeparator(CDC* pDC, CMFCToolBarButton*, CRect rect, BOOL bHorz) {
+void CMFCVisualManager::OnDrawButtonSeparator(CDC* pDC, CMFCToolBarButton*, CRect rect, AFX_BUTTON_STATE, BOOL bHorz) {
     if (bHorz) {
         int x = (rect.left + rect.right) / 2;
         DrawLine(pDC, x, rect.top + 2, x, rect.bottom - 2, ::GetSysColor(COLOR_3DSHADOW));
@@ -869,7 +870,7 @@ void CMFCVisualManager::OnDrawButtonSeparator(CDC* pDC, CMFCToolBarButton*, CRec
         DrawLine(pDC, rect.left + 2, y, rect.right - 2, y, ::GetSysColor(COLOR_3DSHADOW));
     }
 }
-void CMFCVisualManager::OnDrawCaptionButton(CDC* pDC, CMFCCaptionButton*, BOOL, BOOL, BOOL bDisabled) {
+void CMFCVisualManager::OnDrawCaptionButton(CDC* pDC, CMFCCaptionButton*, BOOL, BOOL, BOOL bDisabled, BOOL, int) {
     CRect rect(0, 0, 16, 16);
     FillAndFrame(pDC, rect, ::GetSysColor(COLOR_BTNFACE), bDisabled ? ::GetSysColor(COLOR_GRAYTEXT) : g_visualBorderColor);
 }
@@ -916,7 +917,7 @@ void CMFCVisualManager::OnDrawEditBorder(CDC* pDC, CRect rect, BOOL bDisabled, B
     FrameSolid(pDC, rect, bDisabled ? ::GetSysColor(COLOR_GRAYTEXT) : (bIsHighlighted ? g_visualAccentColor : g_visualBorderColor));
 }
 void CMFCVisualManager::OnDrawExpandingBox(CDC* pDC, CRect rect, BOOL bIsOpened, COLORREF colorBox) { DrawPlusMinus(pDC, rect, bIsOpened, colorBox); }
-void CMFCVisualManager::OnDrawFloatingToolbarBorder(CDC* pDC, CMFCToolBar*, CRect rectBorder, CRect) { Draw3dFrame(pDC, rectBorder, ::GetSysColor(COLOR_3DHILIGHT), ::GetSysColor(COLOR_3DSHADOW)); }
+void CMFCVisualManager::OnDrawFloatingToolbarBorder(CDC* pDC, CMFCBaseToolBar*, CRect rectBorder, CRect) { Draw3dFrame(pDC, rectBorder, ::GetSysColor(COLOR_3DHILIGHT), ::GetSysColor(COLOR_3DSHADOW)); }
 void CMFCVisualManager::OnDrawHeaderCtrlBorder(CMFCHeaderCtrl*, CDC* pDC, CRect& rect, BOOL bIsPressed, BOOL bIsHighlighted) {
     FillAndFrame(pDC, rect, bIsPressed ? ::GetSysColor(COLOR_3DLIGHT) : (bIsHighlighted ? ButtonFillForState(ButtonsIsHighlighted) : ::GetSysColor(COLOR_BTNFACE)), g_visualBorderColor);
 }
@@ -968,11 +969,11 @@ void CMFCVisualManager::OnDrawMenuScrollButton(CDC* pDC, CRect rect, BOOL bIsScr
     FillAndFrame(pDC, rect, bIsPressed ? ButtonFillForState(ButtonsIsPressed) : (bIsHighlited ? ButtonFillForState(ButtonsIsHighlighted) : ::GetSysColor(COLOR_MENU)), g_visualBorderColor);
     DrawArrowGlyph(pDC, rect, bIsScrollDown, bIsDisabled ? ::GetSysColor(COLOR_GRAYTEXT) : ::GetSysColor(COLOR_MENUTEXT));
 }
-void CMFCVisualManager::OnDrawMenuShadow(CDC* pDC, const CRect& rectClient, const CRect& rectExclude, int nDepth, int, int, CBitmap*, CBitmap*, COLORREF color) {
+void CMFCVisualManager::OnDrawMenuShadow(CDC* pDC, const CRect& rectClient, const CRect& rectExclude, int nDepth, int, int, CBitmap*, CBitmap*, BOOL) {
     CRect right(rectClient.right, rectClient.top + nDepth, rectClient.right + nDepth, rectClient.bottom + nDepth);
     CRect bottom(rectClient.left + nDepth, rectClient.bottom, rectClient.right + nDepth, rectClient.bottom + nDepth);
-    FillSolid(pDC, right, color);
-    FillSolid(pDC, bottom, color);
+    FillSolid(pDC, right, RGB(0,0,0));
+    FillSolid(pDC, bottom, RGB(0,0,0));
     if (IsDrawableRect(rectExclude)) FillSolid(pDC, rectExclude, ::GetSysColor(COLOR_MENU));
 }
 void CMFCVisualManager::OnDrawMenuSystemButton(CDC* pDC, CRect rect, UINT, UINT, BOOL bHighlight) {
@@ -984,7 +985,7 @@ void CMFCVisualManager::OnDrawOutlookPageButtonBorder(CDC* pDC, CRect& rect, BOO
     FillAndFrame(pDC, rect, bIsPressed ? ButtonFillForState(ButtonsIsPressed) : (bIsHighlighted ? ButtonFillForState(ButtonsIsHighlighted) : g_visualBackgroundColor), g_visualBorderColor);
 }
 void CMFCVisualManager::OnDrawPaneBorder(CDC* pDC, CBasePane*, CRect& rect) { FrameSolid(pDC, rect, g_visualBorderColor); }
-unsigned long CMFCVisualManager::OnDrawPaneCaption(CDC* pDC, CDockablePane*, int active, CRect rect, CRect) {
+unsigned long CMFCVisualManager::OnDrawPaneCaption(CDC* pDC, CDockablePane*, BOOL active, CRect rect, CRect) {
     COLORREF fill = active ? g_visualAccentColor : ::GetSysColor(COLOR_INACTIVECAPTION);
     FillAndFrame(pDC, rect, fill, g_visualBorderColor);
     return active ? ::GetSysColor(COLOR_CAPTIONTEXT) : ::GetSysColor(COLOR_INACTIVECAPTIONTEXT);
@@ -1003,7 +1004,7 @@ void CMFCVisualManager::OnDrawRibbonCaption(CDC* pDC, CMFCRibbonBar*, CRect rect
 void CMFCVisualManager::OnDrawRibbonCaptionButton(CDC* pDC, CMFCRibbonCaptionButton*) { OnDrawCaptionButton(pDC, nullptr, TRUE, FALSE, FALSE); }
 void CMFCVisualManager::OnDrawRibbonCategory(CDC* pDC, CMFCRibbonCategory*, CRect rect) { FillSolid(pDC, rect, g_visualBackgroundColor); }
 unsigned long CMFCVisualManager::OnDrawRibbonCategoryCaption(CDC* pDC, CMFCRibbonContextCaption*) { FillSolid(pDC, CRect(0, 0, 120, 18), g_visualAccentColor); return ::GetSysColor(COLOR_CAPTIONTEXT); }
-void CMFCVisualManager::OnDrawRibbonCategoryScroll(CDC* pDC, CMFCRibbonCategoryScroll*) { FillAndFrame(pDC, CRect(0, 0, 18, 18), ::GetSysColor(COLOR_BTNFACE), g_visualBorderColor); }
+void CMFCVisualManager::OnDrawRibbonCategoryScroll(CDC* pDC, CRibbonCategoryScroll*) { FillAndFrame(pDC, CRect(0, 0, 18, 18), ::GetSysColor(COLOR_BTNFACE), g_visualBorderColor); }
 COLORREF CMFCVisualManager::OnDrawRibbonCategoryTab(CDC* pDC, CMFCRibbonTab*, BOOL bIsActive) { FillAndFrame(pDC, CRect(0, 0, 80, 24), bIsActive ? ::GetSysColor(COLOR_WINDOW) : g_visualBackgroundColor, g_visualBorderColor); return ::GetSysColor(COLOR_BTNTEXT); }
 void CMFCVisualManager::OnDrawRibbonCheckBoxOnList(CDC* pDC, CMFCRibbonCheckBox*, CRect rect, BOOL bIsSelected, BOOL bHighlighted) { OnDrawCheckBoxEx(pDC, rect, bIsSelected, bHighlighted, FALSE, TRUE); }
 void CMFCVisualManager::OnDrawRibbonDefaultPaneButton(CDC* pDC, CMFCRibbonButton*) { FillAndFrame(pDC, CRect(0, 0, 80, 22), ::GetSysColor(COLOR_BTNFACE), g_visualBorderColor); }
@@ -1038,9 +1039,9 @@ void CMFCVisualManager::OnDrawRibbonSliderZoomButton(CDC* pDC, CMFCRibbonSlider*
 COLORREF CMFCVisualManager::OnDrawRibbonStatusBarPane(CDC* pDC, CMFCRibbonStatusBar*, CMFCRibbonStatusBarPane*) { FillAndFrame(pDC, CRect(0, 0, 80, 22), ::GetSysColor(COLOR_3DFACE), g_visualBorderColor); return ::GetSysColor(COLOR_BTNTEXT); }
 COLORREF CMFCVisualManager::OnDrawRibbonTabsFrame(CDC* pDC, CMFCRibbonBar*, CRect rectTab) { FillAndFrame(pDC, rectTab, g_visualBackgroundColor, g_visualBorderColor); return ::GetSysColor(COLOR_BTNTEXT); }
 void CMFCVisualManager::OnDrawScrollButtons(CDC* pDC, const CRect& rect, const int, int iImage, BOOL bHilited) { FillAndFrame(pDC, rect, bHilited ? ButtonFillForState(ButtonsIsHighlighted) : ::GetSysColor(COLOR_BTNFACE), g_visualBorderColor); DrawArrowGlyph(pDC, rect, iImage != 0, ::GetSysColor(COLOR_BTNTEXT)); }
-void CMFCVisualManager::OnDrawSeparator(CDC* pDC, CBasePane*, CRect rect, BOOL bHorz) { OnDrawButtonSeparator(pDC, nullptr, rect, bHorz); }
+void CMFCVisualManager::OnDrawSeparator(CDC* pDC, CBasePane*, CRect rect, BOOL bHorz) { OnDrawButtonSeparator(pDC, nullptr, rect, ButtonsIsRegular, bHorz); }
 void CMFCVisualManager::OnDrawShowAllMenuItems(CDC* pDC, CRect rect, CMFCVisualManager::AFX_BUTTON_STATE state) { FillAndFrame(pDC, rect, ButtonFillForState(state), g_visualBorderColor); DrawArrowGlyph(pDC, rect, true, ::GetSysColor(COLOR_BTNTEXT)); }
-void CMFCVisualManager::OnDrawSpinButtons(CDC* pDC, CRect rect, int nState, BOOL, BOOL bIsHovered) { FillAndFrame(pDC, rect, bIsHovered ? ButtonFillForState(ButtonsIsHighlighted) : ::GetSysColor(COLOR_BTNFACE), g_visualBorderColor); DrawArrowGlyph(pDC, rect, nState != 0, ::GetSysColor(COLOR_BTNTEXT)); }
+void CMFCVisualManager::OnDrawSpinButtons(CDC* pDC, CRect rect, int nState, BOOL, CMFCSpinButtonCtrl*) { FillAndFrame(pDC, rect, nState ? ButtonFillForState(ButtonsIsHighlighted) : ::GetSysColor(COLOR_BTNFACE), g_visualBorderColor); DrawArrowGlyph(pDC, rect, nState != 0, ::GetSysColor(COLOR_BTNTEXT)); }
 void CMFCVisualManager::OnDrawStatusBarPaneBorder(CDC* pDC, CMFCStatusBar*, CRect rectPane, UINT, UINT) { Draw3dFrame(pDC, rectPane, ::GetSysColor(COLOR_3DSHADOW), ::GetSysColor(COLOR_3DHILIGHT)); }
 void CMFCVisualManager::OnDrawStatusBarProgress(CDC* pDC, CMFCStatusBar*, CRect rectProgress, int nProgressTotal, int nProgressCurr, COLORREF clrBar, COLORREF, COLORREF, BOOL) {
     FillAndFrame(pDC, rectProgress, ::GetSysColor(COLOR_WINDOW), g_visualBorderColor);
@@ -2132,3 +2133,13 @@ BOOL CMFCVisualManager::OnSetWindowRegion(CWnd* window, CSize size) {
     long long packed; std::memcpy(&packed, &size, sizeof(packed));
     return impl__OnSetWindowRegion_CMFCVisualManager__UEAAHPEAVCWnd__VCSize___Z(this, window, packed);
 }
+
+// Typed base slots retain the shared retail theme-table implementations.
+BOOL CMFCBaseVisualManager::DrawPushButton(CDC * p0, CRect p1, CMFCButton * p2, UINT p3) { return reinterpret_cast<BOOL (*)(const void*, CDC *, CRect, CMFCButton *, UINT)>(g_retailVft_CMFCBaseVisualManager[5])(this, p0, p1, p2, p3); }
+BOOL CMFCBaseVisualManager::DrawStatusBarProgress(CDC * p0, CMFCStatusBar * p1, CRect p2, int p3, int p4, COLORREF p5, COLORREF p6, COLORREF p7, BOOL p8) { return reinterpret_cast<BOOL (*)(const void*, CDC *, CMFCStatusBar *, CRect, int, int, COLORREF, COLORREF, COLORREF, BOOL)>(g_retailVft_CMFCBaseVisualManager[6])(this, p0, p1, p2, p3, p4, p5, p6, p7, p8); }
+BOOL CMFCBaseVisualManager::DrawComboDropButton(CDC * p0, CRect p1, BOOL p2, BOOL p3, BOOL p4) { return reinterpret_cast<BOOL (*)(const void*, CDC *, CRect, BOOL, BOOL, BOOL)>(g_retailVft_CMFCBaseVisualManager[7])(this, p0, p1, p2, p3, p4); }
+BOOL CMFCBaseVisualManager::DrawComboBorder(CDC * p0, CRect p1, BOOL p2, BOOL p3, BOOL p4) { return reinterpret_cast<BOOL (*)(const void*, CDC *, CRect, BOOL, BOOL, BOOL)>(g_retailVft_CMFCBaseVisualManager[8])(this, p0, p1, p2, p3, p4); }
+void CMFCBaseVisualManager::FillReBarPane(CDC * p0, CBasePane * p1, CRect p2) { return reinterpret_cast<void (*)(const void*, CDC *, CBasePane *, CRect)>(g_retailVft_CMFCBaseVisualManager[9])(this, p0, p1, p2); }
+BOOL CMFCBaseVisualManager::DrawCheckBox(CDC * p0, CRect p1, BOOL p2, int p3, BOOL p4, BOOL p5) { return reinterpret_cast<BOOL (*)(const void*, CDC *, CRect, BOOL, int, BOOL, BOOL)>(g_retailVft_CMFCBaseVisualManager[10])(this, p0, p1, p2, p3, p4, p5); }
+BOOL CMFCBaseVisualManager::DrawRadioButton(CDC * p0, CRect p1, BOOL p2, BOOL p3, BOOL p4, BOOL p5) { return reinterpret_cast<BOOL (*)(const void*, CDC *, CRect, BOOL, BOOL, BOOL, BOOL)>(g_retailVft_CMFCBaseVisualManager[11])(this, p0, p1, p2, p3, p4, p5); }
+CMFCBaseVisualManager::WinXpTheme CMFCBaseVisualManager::GetStandardWindowsTheme() { return reinterpret_cast<WinXpTheme (*)(const void*)>(g_retailVft_CMFCBaseVisualManager[12])(this); }

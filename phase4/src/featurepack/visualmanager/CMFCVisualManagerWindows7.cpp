@@ -934,7 +934,7 @@ extern "C" unsigned long MS_ABI impl__OnDrawRibbonCategoryCaption_CMFCVisualMana
 // implementation because OpenMFC has no CMFCVisualManagerOfficeXP ancestor and
 // this tree's OfficeXP override is an empty stub -- a deliberate substitution.
 extern "C" void MS_ABI impl__OnDrawRibbonCategoryScroll_CMFCVisualManagerWindows7__UEAAXPEAVCDC__PEAVCRibbonCategoryScroll___Z(
-    CMFCVisualManagerWindows7* pThis, CDC* pDC, CMFCRibbonCategoryScroll* pScroll)
+    CMFCVisualManagerWindows7* pThis, CDC* pDC, CRibbonCategoryScroll* pScroll)
 {
     if (!pThis) return;
     pThis->CMFCVisualManager::OnDrawRibbonCategoryScroll(pDC, pScroll);

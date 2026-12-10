@@ -1,3 +1,5 @@
+#include "detail/RetailControlDispatch.h"
+extern "C" void* OpenMFCControlVisualManager();
 // CMFCDesktopAlertWnd — OpenMFC implementation.
 //
 // The desktop-alert ("toast") popup: a WS_POPUP CWnd that hosts a
@@ -32,6 +34,7 @@
 // addressed by raw byte offset off the object base anyway, so the thunk
 // declarations below spell class pointers `void*`: extern "C" linkage means
 // the symbol name is unaffected and a pointer parameter is ABI-identical.
+#include "openmfc/afxmfc.h"
 #include <windows.h>
 #include <cstddef>
 #include <cstdlib>
@@ -98,46 +101,7 @@ namespace {
 // This is a FILE-LOCAL view keyed off the CWnd base, exactly as
 // featurepack/controls/CMFCListCtrl.cpp and featurepack/menu/CMFCPopupMenu.cpp
 // do for their classes; no public header is touched.  See `headerRequests`.
-struct AlertWndLayout {
-    unsigned char _cwnd[0xe8];          // 0x0000  CWnd base
-    void*         m_pWndOwner;          // 0x00e8  CWnd*
-    POINT         m_ptLastPos;          // 0x00f0
-    POINT         m_ptStartMove;        // 0x00f8
-    int           m_bMoving;            // 0x0100
-    int           m_bIsActive;          // 0x0104
-    int           m_bHasCloseButton;    // 0x0108
-    int           m_bSmallCaption;      // 0x010c
-    unsigned int  m_uiDlgResID;         // 0x0110
-    int           m_nAutoCloseTime;     // 0x0114  milliseconds
-    int           m_nBtnMarginVert;     // 0x0118
-    int           m_nBtnMarginHorz;     // 0x011c
-    unsigned char m_nTransparency;      // 0x0120  BYTE (0..255)
-    unsigned char _pad0121[7];          // 0x0121
-    HMENU         m_hMenu;              // 0x0128
-    void*         m_pWndDlg;            // 0x0130  CMFCDesktopAlertDialog*
-    unsigned char m_btnClose[0xb28];    // 0x0138  CMFCDesktopAlertWndButton
-    unsigned char m_btnMenu[0xb28];     // 0x0c60  CMFCDesktopAlertWndButton
-    int           m_AnimationType;      // 0x1788  CMFCPopupMenu::ANIMATION_TYPE
-    unsigned int  m_AnimationSpeed;     // 0x178c
-    unsigned int  m_nAnimationAlpha;    // 0x1790
-    int           m_bAnimationIsDone;   // 0x1794
-    int           m_bIsAnimRight;       // 0x1798
-    int           m_bIsAnimDown;        // 0x179c
-    int           m_bFadeOutAnimation;  // 0x17a0
-    int           m_iFadePercent;       // 0x17a4
-    int           m_iFadeStep;          // 0x17a8
-    int           m_nAnimStepX;         // 0x17ac
-    int           m_nAnimStepY;         // 0x17b0
-    SIZE          m_AnimSize;           // 0x17b4
-    SIZE          m_FinalSize;          // 0x17bc
-    unsigned char _pad17c4[4];          // 0x17c4  (alignment before the CBitmaps)
-    void*         m_bmpScreenSrc[2];    // 0x17c8  CBitmap { vfptr, m_hObject }
-    void*         m_bmpScreenDst[2];    // 0x17d8
-    void*         m_bmpScreenTmp[2];    // 0x17e8
-    void*         m_cFadeSrcBits;       // 0x17f8  COLORREF*
-    void*         m_cFadeDstBits;       // 0x1800
-    void*         m_cFadeTmpBits;       // 0x1808
-};                                      // 0x1810
+using AlertWndLayout = CMFCDesktopAlertWnd;                                      // 0x1810
 
 // (sizeof(CWnd) == 0xe8 and offsetof(CWnd, m_hWnd) == 0x40 are pinned by
 //  static_asserts in phase4/src/featurepack/controls/CMFCListCtrl.cpp:129-130
@@ -245,7 +209,7 @@ extern "C" void    MS_ABI impl__OnNcDestroy_CWnd__IEAAXXZ(void* pThis);         
 extern "C" void    MS_ABI impl__ScreenToClient_CWnd__QEBAXPEAUtagRECT___Z(const void* pThis, RECT* pRect); // core/window/Thunks.cpp:1658
 extern "C" int     MS_ABI impl__OnCommand_CWnd__MEAAH_K_J_Z(void* pThis, WPARAM wParam, LPARAM lParam);    // core/window/CWnd.cpp:1374
 extern "C" int     MS_ABI impl__ShowWindow_CWnd__QEAAHH_Z(void* pThis, int nCmdShow);     // core/window/CWnd.cpp:770
-extern "C" int     MS_ABI impl__DestroyWindow_CWnd__UEAAHXZ(void* pThis);                 // core/window/CWnd.cpp:793
+extern "C" int     MS_ABI impl__DestroyWindow_CWnd__UEAAHXZ(CWnd* pThis);                 // core/window/CWnd.cpp:793
 extern "C" int     MS_ABI impl__SetWindowPos_CWnd__QEAAHPEBV1_HHHHI_Z(
     void* pThis, const void* pWndInsertAfter, int x, int y, int cx, int cy, unsigned int nFlags);          // core/window/CWnd.cpp
 extern "C" SIZE*   MS_ABI impl__Size_CMenuImages__SA_AVCSize__XZ(SIZE* pRet);   // CSize is tagSIZE + inline members            // featurepack/controls/CMFCReBar.cpp:1244
@@ -563,11 +527,11 @@ extern "C" void MS_ABI impl__StartAnimation_CMFCDesktopAlertWnd__IEAAXH_Z(void* 
         return;
     }
 
-    if (HWndOf(p->m_btnClose) != nullptr) {
-        impl__ShowWindow_CWnd__QEAAHH_Z(p->m_btnClose, SW_SHOWNOACTIVATE);   // edx = 4
+    if (HWndOf(&p->m_btnClose) != nullptr) {
+        impl__ShowWindow_CWnd__QEAAHH_Z(&p->m_btnClose, SW_SHOWNOACTIVATE);   // edx = 4
     }
-    if (HWndOf(p->m_btnMenu) != nullptr) {
-        impl__ShowWindow_CWnd__QEAAHH_Z(p->m_btnMenu, SW_SHOWNOACTIVATE);   // edx = 4
+    if (HWndOf(&p->m_btnMenu) != nullptr) {
+        impl__ShowWindow_CWnd__QEAAHH_Z(&p->m_btnMenu, SW_SHOWNOACTIVATE);   // edx = 4
     }
     p->m_bAnimationIsDone = TRUE;
     if (p->m_nAutoCloseTime > 0) {
@@ -636,7 +600,7 @@ extern "C" void* MS_ABI impl__GetCaptionRect_CMFCDesktopAlertWnd__IEAA_AVCRect__
         pRet->left = pRet->top = pRet->right = pRet->bottom = 0;
         return pRet;
     }
-    const int nHeight = impl__GetCaptionHeight_CMFCDesktopAlertWnd__UEAAHXZ(pThis);
+    const int nHeight = RetailControlCall<int>(pThis, 96);
     RECT rect = { 0, 0, 0, 0 };
     ::GetClientRect(HWndOf(pThis), &rect);
     *pRet = rect;
@@ -726,29 +690,28 @@ extern "C" void* MS_ABI impl__GetDialogSize_CMFCDesktopAlertWnd__UEAA_AVCSize__X
 extern "C" void MS_ABI impl__OnDraw_CMFCDesktopAlertWnd__UEAAXPEAVCDC___Z(void* pThis, void* pDC) {
     if (pThis == nullptr || pDC == nullptr) return;
     AlertWndLayout* p = L(pThis);
-    void* pVM = impl__m_pVisManager_CMFCVisualManager__1PEAV1_EA;
+    void* pVM = OpenMFCControlVisualManager();
 
     RECT rectClient = { 0, 0, 0, 0 };
     ::GetClientRect(HWndOf(pThis), &rectClient);
     if (pVM != nullptr) {
         RECT rcArg = rectClient;
-        impl__OnDrawPopupWindowBorder_CMFCVisualManager__UEAAXPEAVCDC__VCRect___Z(pVM, pDC, &rcArg);
+        RetailControlCall<void>(pVM, 122, pDC, rcArg);
     }
     RECT rectCaption;
     impl__GetCaptionRect_CMFCDesktopAlertWnd__IEAA_AVCRect__XZ(pThis, &rectCaption);
     COLORREF clrText = 0;
     if (pVM != nullptr) {
         RECT rcArg = rectCaption;
-        clrText = impl__OnDrawPopupWindowCaption_CMFCVisualManager__UEAAKPEAVCDC__VCRect__PEAVCMFCDesktopAlertWnd___Z(
-            pVM, pDC, &rcArg, pThis);
+        clrText = RetailControlCall<COLORREF>(pVM, 123, pDC, rcArg, pThis);
     }
     if (p->m_bSmallCaption) return;
 
     RECT rectText = rectCaption;
     rectText.left += 4;
     const void* pBtn = nullptr;
-    if (HWndOf(p->m_btnMenu) != nullptr) pBtn = p->m_btnMenu;
-    else if (HWndOf(p->m_btnClose) != nullptr) pBtn = p->m_btnClose;
+    if (HWndOf(&p->m_btnMenu) != nullptr) pBtn = &p->m_btnMenu;
+    else if (HWndOf(&p->m_btnClose) != nullptr) pBtn = &p->m_btnClose;
     if (pBtn != nullptr) {
         RECT rectBtn = { 0, 0, 0, 0 };
         ::GetWindowRect(HWndOf(pBtn), &rectBtn);
@@ -824,7 +787,7 @@ extern "C" void MS_ABI impl__OnPaint_CMFCDesktopAlertWnd__IEAAXXZ(void* pThis) {
     if (L(pThis)->m_bAnimationIsDone == 0) {
         impl__DrawAnimation_CMFCDesktopAlertWnd__IEAAXPEAVCDC___Z(pThis, pDC);
     } else {
-        impl__OnDraw_CMFCDesktopAlertWnd__UEAAXPEAVCDC___Z(pThis, pDC);
+        RetailControlCall<void>(pThis, 95, pDC);
     }
     impl___1CPaintDC__UEAA_XZ(pDC);
 }
@@ -837,7 +800,7 @@ extern "C" void MS_ABI impl__OnPaint_CMFCDesktopAlertWnd__IEAAXXZ(void* pThis) {
 extern "C" __int64 MS_ABI impl__OnPrintClient_CMFCDesktopAlertWnd__IEAA_JPEAVCDC__I_Z(
     void* pThis, void* pDC, unsigned int nFlags) {
     if (pThis != nullptr && (nFlags & PRF_CLIENT) != 0) {
-        impl__OnDraw_CMFCDesktopAlertWnd__UEAAXPEAVCDC___Z(pThis, pDC);
+        RetailControlCall<void>(pThis, 95, pDC);
     }
     return 0;
 }
@@ -877,21 +840,14 @@ extern "C" void MS_ABI impl__OnClose_CMFCDesktopAlertWnd__IEAAXXZ(void* pThis) {
 // retail CMFCDesktopAlertDialog vftable (0x1802e1d18 in mfc140, the vfptr its
 // constructor 0x3b420 stores) is ?DestroyWindow@CWnd@@UEAAHXZ itself, so only
 // a client-derived dialog overriding DestroyWindow would behave differently.
-// DEVIATION: `delete m_pWndDlg` is not performed here.  Retail reaches the
-// dialog's deleting destructor through its own MSVC vftable slot 1; OpenMFC
-// authors no such vftable for CMFCDesktopAlertDialog, and its destructor thunk
-// (featurepack/controls/CMFCDesktopAlertDialog.cpp:11) is a generated stub
-// that takes no `this` and returns nullptr, freeing nothing, so calling it
-// would only mis-report progress.
-// Since OpenMFC's Create never allocates the dialog (both Create overloads are
-// stubs), m_pWndDlg is always NULL today and nothing leaks; this becomes a
-// real leak the moment CommonCreate is implemented -- flagged in the report.
+// Retail 0x3da80: DestroyWindow may clear the owned dialog pointer.
 // Symbol: ?OnDestroy@CMFCDesktopAlertWnd@@IEAAXXZ
 extern "C" void MS_ABI impl__OnDestroy_CMFCDesktopAlertWnd__IEAAXXZ(void* pThis) {
     if (pThis == nullptr) return;
     AlertWndLayout* p = L(pThis);
     if (p->m_pWndDlg != nullptr) {
-        impl__DestroyWindow_CWnd__UEAAHXZ(p->m_pWndDlg);
+        RetailControlCall<BOOL>(p->m_pWndDlg, 26);
+        if (p->m_pWndDlg) RetailControlCall<void*>(p->m_pWndDlg, 1, 1u);
         p->m_pWndDlg = nullptr;
     }
     impl__OnDestroy_CWnd__IEAAXXZ(pThis);
@@ -966,23 +922,37 @@ extern "C" void MS_ABI impl__OnNcDestroy_CMFCDesktopAlertWnd__IEAAXXZ(void* pThi
 //    auto-close.  OpenMFC's HasFocus is a null stub returning 0, so skipping
 //    the write loses nothing today; it must be restored together with
 //    HasFocus.
+extern "C" CWinApp* MS_ABI impl__AfxGetApp__YAPEAVCWinApp__XZ();
+extern "C" int impl__m_bMenuShadows_CMFCMenuBar__1HA;
+struct AlertWinAppExAccess : CWinAppEx { using CWinAppEx::m_pContextMenuManager; };
+static CContextMenuManager* AlertContextMenuManager() {
+    auto* app = impl__AfxGetApp__YAPEAVCWinApp__XZ();
+    return app && app->IsKindOf(RUNTIME_CLASS(CWinAppEx)) ? static_cast<AlertWinAppExAccess*>(app)->m_pContextMenuManager : nullptr;
+}
 // Symbol: ?ProcessCommand@CMFCDesktopAlertWnd@@QEAAHPEAUHWND__@@@Z
 extern "C" int MS_ABI impl__ProcessCommand_CMFCDesktopAlertWnd__QEAAHPEAUHWND_____Z(void* pThis, HWND hwnd) {
     if (pThis == nullptr) return FALSE;
     AlertWndLayout* p = L(pThis);
 
-    if (hwnd == HWndOf(p->m_btnClose)) {
+    if (hwnd == HWndOf(&p->m_btnClose)) {
         ::SendMessage(HWndOf(pThis), WM_CLOSE, 0, 0);
         return TRUE;
     }
-    if (hwnd != HWndOf(p->m_btnMenu) || p->m_hMenu == nullptr) return FALSE;
+    if (hwnd != HWndOf(&p->m_btnMenu) || p->m_hMenu == nullptr) return FALSE;
 
     RECT rectBtn = { 0, 0, 0, 0 };
-    ::GetWindowRect(HWndOf(p->m_btnMenu), &rectBtn);
+    ::GetWindowRect(HWndOf(&p->m_btnMenu), &rectBtn);
 
-    const UINT nCmd = static_cast<UINT>(::TrackPopupMenu(
-        p->m_hMenu, TPM_NONOTIFY | TPM_RETURNCMD,
-        rectBtn.left, rectBtn.bottom, 0, HWndOf(pThis), nullptr));
+    // Retail 0x3d949: tracking keeps the dialog active and suppresses menu shadows.
+    *reinterpret_cast<BOOL*>(reinterpret_cast<BYTE*>(p->m_pWndDlg) + 0xeb8) = TRUE;
+    UINT nCmd;
+    if (auto* manager = AlertContextMenuManager()) {
+        BOOL shadows = impl__m_bMenuShadows_CMFCMenuBar__1HA;
+        impl__m_bMenuShadows_CMFCMenuBar__1HA = FALSE;
+        nCmd = RetailControlCall<UINT>(manager, 7, p->m_hMenu, int(rectBtn.left), int(rectBtn.bottom), static_cast<CWnd*>(static_cast<CMFCDesktopAlertWnd*>(pThis)), FALSE);
+        impl__m_bMenuShadows_CMFCMenuBar__1HA = shadows;
+    } else nCmd = UINT(::TrackPopupMenu(p->m_hMenu, TPM_NONOTIFY | TPM_RETURNCMD, rectBtn.left, rectBtn.bottom, 0, HWndOf(pThis), nullptr));
+    *reinterpret_cast<BOOL*>(reinterpret_cast<BYTE*>(p->m_pWndDlg) + 0xeb8) = FALSE;
 
     if (nCmd != 0) {
         HWND hTarget = (p->m_pWndOwner != nullptr) ? HWndOf(p->m_pWndOwner)
@@ -1025,7 +995,7 @@ extern "C" void MS_ABI impl__StartWindowMove_CMFCDesktopAlertWnd__IEAAXXZ(void* 
     if (pThis == nullptr) return;
     AlertWndLayout* p = L(pThis);
     p->m_bMoving = TRUE;
-    ::GetCursorPos(&p->m_ptStartMove);
+    ::GetCursorPos(reinterpret_cast<POINT*>(&p->m_ptStartMove));
     ::SetCapture(HWndOf(pThis));
     ::KillTimer(HWndOf(pThis), kTimerAutoClose);
 }
@@ -1308,11 +1278,11 @@ extern "C" void MS_ABI impl__OnTimer_CMFCDesktopAlertWnd__IEAAX_K_Z(void* pThis,
     if (bFinished) {                                            // 0x3d3e5
         p->m_AnimSize = p->m_FinalSize;
         ::KillTimer(hWnd, kTimerAnimate);
-        if (HWndOf(p->m_btnClose) != nullptr) {
-            impl__ShowWindow_CWnd__QEAAHH_Z(p->m_btnClose, SW_SHOWNOACTIVATE);   // edx = 4
+        if (HWndOf(&p->m_btnClose) != nullptr) {
+            impl__ShowWindow_CWnd__QEAAHH_Z(&p->m_btnClose, SW_SHOWNOACTIVATE);   // edx = 4
         }
-        if (HWndOf(p->m_btnMenu) != nullptr) {
-            impl__ShowWindow_CWnd__QEAAHH_Z(p->m_btnMenu, SW_SHOWNOACTIVATE);   // edx = 4
+        if (HWndOf(&p->m_btnMenu) != nullptr) {
+            impl__ShowWindow_CWnd__QEAAHH_Z(&p->m_btnMenu, SW_SHOWNOACTIVATE);   // edx = 4
         }
         if (p->m_pWndDlg != nullptr) {
             impl__SetWindowPos_CWnd__QEAAHPEBV1_HHHHI_Z(

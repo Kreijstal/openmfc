@@ -3030,7 +3030,7 @@ extern "C" void MS_ABI impl__OnDrawTask_CMFCVisualManagerOfficeXP__MEAAXPEAVCDC_
         return;
     }
     const XPTask* t = reinterpret_cast<const XPTask*>(pTask);
-    RECT rectText = t->m_rect;
+    RECT rectText = *static_cast<const RECT*>(t->m_rect);
 
     HDC hdc = XP_Hdc(pDC);
     if (hdc == nullptr) return;
@@ -3222,7 +3222,7 @@ extern "C" void MS_ABI impl__OnDrawTasksGroupCaption_CMFCVisualManagerOfficeXP__
         impl__AfxThrowInvalidArgException__YAXXZ();
         return;
     }
-    const RECT rectGroup = g->m_rect;
+    const RECT rectGroup = *static_cast<const RECT*>(g->m_rect);
 
     HDC hdc = XP_Hdc(pDC);
     if (hdc == nullptr) return;

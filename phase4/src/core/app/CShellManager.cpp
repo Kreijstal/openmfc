@@ -6,11 +6,19 @@
 #include "detail/CbarcoreSupport.h"
 #include "detail/MfccoreSupport.h"
 
+extern "C" void MS_ABI impl__AfxThrowInvalidArgException__YAXXZ();
+static void* ShellAllocate(CShellManager* self, UINT bytes) {
+    if (!self->m_pMalloc) { impl__AfxThrowInvalidArgException__YAXXZ(); return nullptr; }
+    void* memory = self->m_pMalloc->Alloc(bytes);
+    if (memory) memset(memory, 0, bytes);
+    return memory;
+}
 // Symbol: ?BrowseCallbackProc@CShellManager@@KAHPEAUHWND__@@I_J1@Z
 extern "C" int MS_ABI impl__BrowseCallbackProc_CShellManager__KAHPEAUHWND____I_J1_Z(
     HWND hwnd, UINT msg, intptr_t, intptr_t data) {
     if (msg == BFFM_INITIALIZED && hwnd && data) {
-        ::SendMessageW(hwnd, BFFM_SETSELECTIONW, TRUE, static_cast<LPARAM>(data));
+        const wchar_t* path = reinterpret_cast<CShellManager*>(data)->m_lpszInitialPath;
+        if (path) ::SendMessageW(hwnd, BFFM_SETSELECTIONW, TRUE, reinterpret_cast<LPARAM>(path));
     }
     return 0;
 }
@@ -36,19 +44,14 @@ extern "C" UINT MS_ABI impl__GetItemCount_CShellManager__QEAAIPEFBU_ITEMIDLIST__
     return count;
 }
 // Symbol: ?CreateItem@CShellManager@@QEAAPEFAU_ITEMIDLIST@@I@Z
-extern "C" ITEMIDLIST* MS_ABI impl__CreateItem_CShellManager__QEAAPEFAU_ITEMIDLIST__I_Z(void*, UINT cb) {
-    const UINT itemBytes = std::max<UINT>(cb, sizeof(USHORT));
-    auto* pidl = static_cast<ITEMIDLIST*>(::CoTaskMemAlloc(itemBytes + sizeof(USHORT)));
-    if (!pidl) return nullptr;
-    memset(pidl, 0, itemBytes + sizeof(USHORT));
-    pidl->mkid.cb = static_cast<USHORT>(std::min<UINT>(itemBytes, USHRT_MAX));
-    return pidl;
+extern "C" ITEMIDLIST* MS_ABI impl__CreateItem_CShellManager__QEAAPEFAU_ITEMIDLIST__I_Z(void* self, UINT bytes) {
+    return static_cast<ITEMIDLIST*>(ShellAllocate(static_cast<CShellManager*>(self), bytes));
 }
 // Symbol: ?CopyItem@CShellManager@@QEAAPEFAU_ITEMIDLIST@@PEFBU2@@Z
 extern "C" ITEMIDLIST* MS_ABI impl__CopyItem_CShellManager__QEAAPEFAU_ITEMIDLIST__PEFBU2__Z(void* pThis, const ITEMIDLIST* pidl) {
     UINT size = impl__GetItemSize_CShellManager__QEAAIPEFBU_ITEMIDLIST___Z(pThis, pidl);
     if (size == 0) return nullptr;
-    auto* copy = static_cast<ITEMIDLIST*>(::CoTaskMemAlloc(size));
+    auto* copy = static_cast<ITEMIDLIST*>(ShellAllocate(static_cast<CShellManager*>(pThis), size));
     if (copy) memcpy(copy, pidl, size);
     return copy;
 }
@@ -59,40 +62,41 @@ extern "C" ITEMIDLIST* MS_ABI impl__ConcatenateItem_CShellManager__QEAAPEFAU_ITE
     const UINT rightSize = impl__GetItemSize_CShellManager__QEAAIPEFBU_ITEMIDLIST___Z(pThis, right);
     if (leftSize == 0) return impl__CopyItem_CShellManager__QEAAPEFAU_ITEMIDLIST__PEFBU2__Z(pThis, right);
     if (rightSize == 0) return impl__CopyItem_CShellManager__QEAAPEFAU_ITEMIDLIST__PEFBU2__Z(pThis, left);
-    auto* combined = static_cast<ITEMIDLIST*>(::CoTaskMemAlloc(leftSize + rightSize - sizeof(USHORT)));
+    auto* combined = static_cast<ITEMIDLIST*>(ShellAllocate(static_cast<CShellManager*>(pThis), leftSize + rightSize - sizeof(USHORT)));
     if (!combined) return nullptr;
     memcpy(combined, left, leftSize - sizeof(USHORT));
     memcpy(reinterpret_cast<BYTE*>(combined) + leftSize - sizeof(USHORT), right, rightSize);
     return combined;
 }
 // Symbol: ?FreeItem@CShellManager@@QEAAXPEFAU_ITEMIDLIST@@@Z
-extern "C" void MS_ABI impl__FreeItem_CShellManager__QEAAXPEFAU_ITEMIDLIST___Z(void*, ITEMIDLIST* pidl) {
-    ::CoTaskMemFree(pidl);
+extern "C" void MS_ABI impl__FreeItem_CShellManager__QEAAXPEFAU_ITEMIDLIST___Z(void* self, ITEMIDLIST* pidl) {
+    static_cast<CShellManager*>(self)->FreeItem(pidl);
 }
 // Symbol: ?GetNextItem@CShellManager@@QEAAPEFAU_ITEMIDLIST@@PEFBU2@@Z
 extern "C" ITEMIDLIST* MS_ABI impl__GetNextItem_CShellManager__QEAAPEFAU_ITEMIDLIST__PEFBU2__Z(void*, const ITEMIDLIST* pidl) {
     if (!pidl || pidl->mkid.cb == 0) return nullptr;
     auto* next = reinterpret_cast<ITEMIDLIST*>(const_cast<BYTE*>(reinterpret_cast<const BYTE*>(pidl)) + pidl->mkid.cb);
-    return next->mkid.cb == 0 ? nullptr : next;
+    return next;
 }
 // Symbol: ?GetParentItem@CShellManager@@QEAAHPEFBU_ITEMIDLIST@@AEAPEFAU2@@Z
 extern "C" int MS_ABI impl__GetParentItem_CShellManager__QEAAHPEFBU_ITEMIDLIST__AEAPEFAU2__Z(
-    void*, const ITEMIDLIST* pidl, ITEMIDLIST** parent) {
-    if (parent) *parent = nullptr;
-    if (!pidl || !parent || pidl->mkid.cb == 0) return FALSE;
+    void* pThis, const ITEMIDLIST* pidl, ITEMIDLIST** parent) {
+    // Retail 0x12cf30 returns the parent's depth, or -1 for no item.
+    if (!pidl || !pidl->mkid.cb) return -1;
+    UINT count = impl__GetItemCount_CShellManager__QEAAIPEFBU_ITEMIDLIST___Z(pThis, pidl);
+    if (count == 1) {
+        if (FAILED(::SHGetSpecialFolderLocation(nullptr, CSIDL_DESKTOP, parent))) impl__AfxThrowInvalidArgException__YAXXZ();
+        return 0;
+    }
+    USHORT bytes = 0;
     const ITEMIDLIST* current = pidl;
-    const ITEMIDLIST* last = nullptr;
-    while (current->mkid.cb != 0) {
-        last = current;
+    for (UINT i = 0; i != count - 1; ++i) {
+        bytes = USHORT(bytes + current->mkid.cb);
         current = reinterpret_cast<const ITEMIDLIST*>(reinterpret_cast<const BYTE*>(current) + current->mkid.cb);
     }
-    const UINT bytesBeforeLast = static_cast<UINT>(reinterpret_cast<const BYTE*>(last) - reinterpret_cast<const BYTE*>(pidl));
-    auto* result = static_cast<ITEMIDLIST*>(::CoTaskMemAlloc(bytesBeforeLast + sizeof(USHORT)));
-    if (!result) return FALSE;
-    memcpy(result, pidl, bytesBeforeLast);
-    memset(reinterpret_cast<BYTE*>(result) + bytesBeforeLast, 0, sizeof(USHORT));
-    *parent = result;
-    return TRUE;
+    *parent = static_cast<ITEMIDLIST*>(ShellAllocate(static_cast<CShellManager*>(pThis), UINT(bytes) + 2));
+    memcpy(*parent, pidl, bytes);
+    return static_cast<int>(count) - 1;
 }
 // Symbol: ?ItemFromPath@CShellManager@@QEAAJPEB_WAEAPEFAU_ITEMIDLIST@@@Z
 extern "C" HRESULT MS_ABI impl__ItemFromPath_CShellManager__QEAAJPEB_WAEAPEFAU_ITEMIDLIST___Z(
@@ -104,7 +108,7 @@ extern "C" HRESULT MS_ABI impl__ItemFromPath_CShellManager__QEAAJPEB_WAEAPEFAU_I
 }
 // Symbol: ?BrowseForFolder@CShellManager@@QEAAHAEAV?$CStringT@_WV?$StrTraitMFC_DLL@_WV?$ChTraitsCRT@_W@ATL@@@@@ATL@@PEAVCWnd@@PEB_W2IPEAH@Z
 extern "C" int MS_ABI impl__BrowseForFolder_CShellManager__QEAAHAEAV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL__PEAVCWnd__PEB_W2IPEAH_Z(
-    void*, CString* outFolder, CWnd* parent, const wchar_t* title, const wchar_t* initialFolder, UINT flags, int* image) {
+    void* pThis, CString* outFolder, CWnd* parent, const wchar_t* initialFolder, const wchar_t* title, UINT flags, int* image) {
     wchar_t displayName[MAX_PATH] = {};
     BROWSEINFOW bi = {};
     bi.hwndOwner = parent ? parent->GetSafeHwnd() : nullptr;
@@ -112,15 +116,17 @@ extern "C" int MS_ABI impl__BrowseForFolder_CShellManager__QEAAHAEAV__CStringT__
     bi.lpszTitle = title;
     bi.ulFlags = flags;
     bi.lpfn = reinterpret_cast<BFFCALLBACK>(impl__BrowseCallbackProc_CShellManager__KAHPEAUHWND____I_J1_Z);
-    bi.lParam = reinterpret_cast<LPARAM>(initialFolder);
-    bi.iImage = image ? *image : 0;
+    static_cast<CShellManager*>(pThis)->m_lpszInitialPath = initialFolder;
+    bi.lParam = reinterpret_cast<LPARAM>(pThis);
+    bi.iImage = -1;
     PIDLIST_ABSOLUTE pidl = ::SHBrowseForFolderW(&bi);
-    if (!pidl) return FALSE;
+    if (!pidl) { static_cast<CShellManager*>(pThis)->m_lpszInitialPath = nullptr; return FALSE; }
     wchar_t path[MAX_PATH] = {};
     BOOL ok = ::SHGetPathFromIDListW(pidl, path);
     if (ok && outFolder) *outFolder = path;
-    if (image) *image = bi.iImage;
-    ::CoTaskMemFree(pidl);
+    if (ok && image) *image = bi.iImage;
+    static_cast<CShellManager*>(pThis)->FreeItem(pidl);
+    static_cast<CShellManager*>(pThis)->m_lpszInitialPath = nullptr;
     return ok;
 }
 // Symbol: ??0CShellManager@@QEAA@XZ
@@ -155,18 +161,19 @@ extern "C" void MS_ABI impl___1CShellManager__UEAA_XZ(CShellManager* pThis) {
 // Symbol: ?ItemFromPath@CShellManager@@QEAAJPEB_WAEAPEFAU_ITEMIDLIST@@@Z
 int CALLBACK CShellManager::BrowseCallbackProc(HWND hwnd, UINT uMsg, LPARAM, LPARAM lpData) {
     if (uMsg == BFFM_INITIALIZED && lpData != 0) {
-        ::SendMessageW(hwnd, BFFM_SETSELECTIONW, TRUE, lpData);
+        const wchar_t* path = reinterpret_cast<CShellManager*>(lpData)->m_lpszInitialPath;
+        if (path) ::SendMessageW(hwnd, BFFM_SETSELECTIONW, TRUE, reinterpret_cast<LPARAM>(path));
     }
     return 0;
 }
-BOOL CShellManager::BrowseForFolder(CString& strOutFolder, CWnd* pWndParent, const wchar_t* lpszTitle,
-                                    const wchar_t* lpszInitialFolder, UINT ulFlags, int* piFolderImage) {
+BOOL CShellManager::BrowseForFolder(CString& strOutFolder, CWnd* pWndParent, const wchar_t* lpszInitialFolder,
+                                    const wchar_t* lpszTitle, UINT ulFlags, int* piFolderImage) {
     using SHBrowseForFolderWFn = LPITEMIDLIST (WINAPI*)(LPBROWSEINFOW);
     using SHGetPathFromIDListWFn = BOOL (WINAPI*)(LPCITEMIDLIST, LPWSTR);
 
     auto browseForFolder = LoadShell32Function<SHBrowseForFolderWFn>("SHBrowseForFolderW");
     auto getPathFromIDList = LoadShell32Function<SHGetPathFromIDListWFn>("SHGetPathFromIDListW");
-    if (!browseForFolder || !getPathFromIDList) return FALSE;
+    if (!browseForFolder || !getPathFromIDList) { m_lpszInitialPath = nullptr; return FALSE; }
 
     wchar_t displayName[MAX_PATH] = {};
     BROWSEINFOW browseInfo = {};
@@ -175,27 +182,25 @@ BOOL CShellManager::BrowseForFolder(CString& strOutFolder, CWnd* pWndParent, con
     browseInfo.lpszTitle = lpszTitle;
     browseInfo.ulFlags = ulFlags;
     browseInfo.lpfn = &CShellManager::BrowseCallbackProc;
-    browseInfo.lParam = reinterpret_cast<LPARAM>(lpszInitialFolder);
-    browseInfo.iImage = 0;
+    m_lpszInitialPath = lpszInitialFolder;
+    browseInfo.lParam = reinterpret_cast<LPARAM>(this);
+    browseInfo.iImage = -1;
 
     LPITEMIDLIST selected = browseForFolder(&browseInfo);
-    if (!selected) return FALSE;
+    if (!selected) { m_lpszInitialPath = nullptr; return FALSE; }
 
     wchar_t path[MAX_PATH] = {};
     BOOL ok = getPathFromIDList(selected, path);
     if (ok) strOutFolder = path;
-    if (piFolderImage) *piFolderImage = browseInfo.iImage;
+    if (ok && piFolderImage) *piFolderImage = browseInfo.iImage;
     FreeItem(selected);
+    m_lpszInitialPath = nullptr;
     return ok;
 }
-LPITEMIDLIST CShellManager::CreateItem(UINT cbSize) {
-    if (cbSize < sizeof(USHORT)) cbSize = sizeof(USHORT);
-    LPITEMIDLIST pidl = AllocatePidlBytes(cbSize + sizeof(USHORT));
-    if (pidl) pidl->mkid.cb = static_cast<USHORT>(cbSize);
-    return pidl;
-}
+LPITEMIDLIST CShellManager::CreateItem(UINT bytes) { return static_cast<LPITEMIDLIST>(ShellAllocate(this, bytes)); }
 void CShellManager::FreeItem(LPITEMIDLIST pidl) {
-    ::CoTaskMemFree(pidl);
+    if (!m_pMalloc) { impl__AfxThrowInvalidArgException__YAXXZ(); return; }
+    if (pidl) m_pMalloc->Free(pidl);
 }
 UINT CShellManager::GetItemSize(LPCITEMIDLIST pidl) {
     if (!pidl) return 0;
@@ -229,7 +234,7 @@ LPITEMIDLIST CShellManager::GetNextItem(LPCITEMIDLIST pidl) {
 LPITEMIDLIST CShellManager::CopyItem(LPCITEMIDLIST pidl) {
     UINT bytes = GetItemSize(pidl);
     if (bytes == 0) return nullptr;
-    LPITEMIDLIST copy = AllocatePidlBytes(bytes);
+    LPITEMIDLIST copy = CreateItem(bytes);
     if (copy) std::memcpy(copy, pidl, bytes);
     return copy;
 }
@@ -242,7 +247,7 @@ LPITEMIDLIST CShellManager::ConcatenateItem(LPCITEMIDLIST pidl1, LPCITEMIDLIST p
     if (size1 == 0 || size2 == 0) return nullptr;
 
     UINT payload1 = size1 - sizeof(USHORT);
-    LPITEMIDLIST combined = AllocatePidlBytes(payload1 + size2);
+    LPITEMIDLIST combined = CreateItem(payload1 + size2);
     if (!combined) return nullptr;
 
     std::memcpy(combined, pidl1, payload1);
@@ -250,24 +255,7 @@ LPITEMIDLIST CShellManager::ConcatenateItem(LPCITEMIDLIST pidl1, LPCITEMIDLIST p
     return combined;
 }
 BOOL CShellManager::GetParentItem(LPCITEMIDLIST pidl, LPITEMIDLIST& pidlParent) {
-    pidlParent = nullptr;
-    if (!pidl || pidl->mkid.cb == 0) return FALSE;
-
-    const BYTE* base = reinterpret_cast<const BYTE*>(pidl);
-    const BYTE* cursor = base;
-    const BYTE* last = base;
-    while (reinterpret_cast<LPCITEMIDLIST>(cursor)->mkid.cb != 0) {
-        last = cursor;
-        cursor += reinterpret_cast<LPCITEMIDLIST>(cursor)->mkid.cb;
-    }
-
-    UINT parentBytes = static_cast<UINT>(last - base) + sizeof(USHORT);
-    pidlParent = AllocatePidlBytes(parentBytes);
-    if (!pidlParent) return FALSE;
-    if (parentBytes > sizeof(USHORT)) {
-        std::memcpy(pidlParent, pidl, parentBytes - sizeof(USHORT));
-    }
-    return TRUE;
+    return impl__GetParentItem_CShellManager__QEAAHPEFBU_ITEMIDLIST__AEAPEFAU2__Z(this, pidl, &pidlParent);
 }
 HRESULT CShellManager::ItemFromPath(const wchar_t* lpszPath, LPITEMIDLIST& pidl) {
     pidl = nullptr;

@@ -82,7 +82,7 @@ extern "C" int MS_ABI impl__IsKindOf_CObject__QEBAHPEBUCRuntimeClass___Z(const C
 //   featurepack/docking/CMultiPaneFrameWnd.cpp, VisiblePaneList)
 extern "C" void* MS_ABI impl___0CObList__QEAA__J_Z(void* pThis, long long nBlockSize);
 extern "C" void MS_ABI impl___1CObList__UEAA_XZ(void* pThis);
-extern "C" void* MS_ABI impl__FindIndex_CObList__QEBAPEAU__POSITION____J_Z(const CObList* pThis, long long nIndex);
+extern "C" decltype(CObList::POSITION(nullptr).pNode) MS_ABI impl__FindIndex_CObList__QEBAPEAU__POSITION____J_Z(const CObList* pThis, long long nIndex);
 // Base-button thunks use the retail calling convention. The signatures
 //   below are the retail ones: SIZE is returned through a hidden pointer in
 //   RDX (the retail body writes the result to [rdx] and returns rdx in rax).

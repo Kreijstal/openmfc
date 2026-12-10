@@ -30,10 +30,9 @@ using namespace openmfc::detail::cmfcdesktopalertwndbutton;
 //                        bitmap sheet is unavailable here, so the glyph is reproduced with
 //                        equivalent GDI primitives -- same observable shape/placement.
 //
-// Only these three virtuals are exported (no ctor/dtor), so -- exactly as with
-// CMFCTabButton -- no vptr installation or vtable authoring is required here; the layout
-// struct exists only to anchor the static_asserts and to read the two glyph flags.
+// The native constructor installs the complete CMFCDesktopAlertWndButton vftable.
 
+#include "openmfc/afxmfc.h"
 #include <windows.h>
 #include <cstddef>
 
@@ -49,13 +48,7 @@ using namespace openmfc::detail::cmfcdesktopalertwndbutton;
 // class appends the two glyph flags in declaration order:
 //     m_bIsCaptionButton @ 2848, m_bIsCloseButton @ 2852.
 namespace openmfc { namespace detail { namespace cmfcdesktopalertwndbutton {
-struct S_Cmfcdesktopalertwndbutton {
-    void*         vfptr;             // 0:    CObject vtable pointer
-    unsigned long m_dwRef;           // 8:    CCmdTarget reference count
-    char          _base[2848 - 12];  //       remainder of the CMFCButton base
-    int           m_bIsCaptionButton;// 2848: BOOL
-    int           m_bIsCloseButton;  // 2852: BOOL
-};
+using S_Cmfcdesktopalertwndbutton = CMFCDesktopAlertWndButton;
 } } }
 
 

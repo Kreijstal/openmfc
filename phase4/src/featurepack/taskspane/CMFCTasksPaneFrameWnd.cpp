@@ -103,7 +103,7 @@ extern "C" void  MS_ABI impl__ArrangeCaptionButtons_CPaneFrameWnd__IEAAXXZ(void*
 extern "C" void  MS_ABI impl__OnPressOtherButton_CMFCTasksPane__UEAAXPEAVCMFCCaptionMenuButton__PEAVCWnd___Z(
     CMFCTasksPane* pThis, void* pBtn, CWnd* pWndOwner);
 // core/collections/CObList.cpp
-extern "C" void* MS_ABI impl__FindIndex_CObList__QEBAPEAU__POSITION____J_Z(
+extern "C" decltype(CObList::POSITION(nullptr).pNode) MS_ABI impl__FindIndex_CObList__QEBAPEAU__POSITION____J_Z(
     const CObList* pThis, long long nIndex);
 // menu/CMFCCaptionMenuButton.cpp
 extern "C" void* MS_ABI impl___0CMFCCaptionMenuButton__QEAA_XZ(void* pThis);
@@ -339,11 +339,9 @@ extern "C" void MS_ABI impl__OnNcPaint_CMFCTasksPaneFrameWnd__IEAAXXZ(void* pThi
         pTP = reinterpret_cast<const S_MfcFeature20Impl*>(pPane);
     BOOL bMultiPage = FALSE, bNavBar = FALSE;
     if (pTP != nullptr) {
-        // OpenMFC's CObList keeps its contents in a side table keyed by the
-        // list address (see taskspane/CMFCTasksPane.cpp), so "count > 1" is
-        // asked as "does index 1 exist".
-        bMultiPage = openmfc::detail::FramePosition(impl__FindIndex_CObList__QEBAPEAU__POSITION____J_Z(
-                         reinterpret_cast<const CObList*>(pTP->m_lstTasksPanes), 1)) != nullptr;
+        // The native page list is shared with inline retail clients.
+        bMultiPage = impl__FindIndex_CObList__QEBAPEAU__POSITION____J_Z(
+                         &pTP->m_lstTasksPanes, 1) != nullptr;
         bNavBar = pTP->m_bUseNavigationToolbar != 0;
     }
     {
@@ -356,7 +354,7 @@ extern "C" void MS_ABI impl__OnNcPaint_CMFCTasksPaneFrameWnd__IEAAXXZ(void* pThi
                 if (hit == kHitBack)
                     b->m_bEnabled = pTP != nullptr && pTP->m_iActivePage > 0;
                 else if (hit == kHitForward)
-                    b->m_bEnabled = pTP != nullptr && pTP->m_iActivePage < pTP->m_nHistorySize - 1;
+                    b->m_bEnabled = pTP != nullptr && pTP->m_iActivePage < pTP->m_arrHistoryStack.GetSize() - 1;
             }
         }
     }

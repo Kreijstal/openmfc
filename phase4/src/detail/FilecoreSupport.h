@@ -617,7 +617,7 @@ struct CStdioFileAccessor : CStdioFile {
 
 
 namespace openmfc { namespace detail { namespace filecore {
-void OpenStdioFile(CStdioFile* pThis, const wchar_t* lpszFileName, unsigned int nOpenFlags);
+BOOL OpenStdioFile(CStdioFile* pThis, const wchar_t* lpszFileName, unsigned int nOpenFlags, CFileException* error = nullptr);
 } } }
 
 

@@ -8,8 +8,8 @@ IMPLEMENT_DYNAMIC(CFindReplaceDialog, CDialog)
 IMPLEMENT_DYNAMIC(CFileDialog, CDialog)
 IMPLEMENT_DYNAMIC(CPrintDialogEx, CDialog)
 IMPLEMENT_DYNAMIC(CVSListBoxBase, CStatic)
-IMPLEMENT_DYNAMIC(CVSListBoxEditCtrl, CEdit)
-IMPLEMENT_DYNAMIC(CVSListBox, CListBox)
+IMPLEMENT_DYNAMIC(CVSListBoxEditCtrl, CMFCEditBrowseCtrl)
+IMPLEMENT_DYNAMIC(CVSListBox, CVSListBoxBase)
 namespace openmfc { namespace detail { namespace dlgcommon {
 std::unordered_map<const CFileDialog*, CFileDialogControlState> g_fileDialogStates;
 CFileDialogControlState* GetFileDialogState(const CFileDialog* pThis, bool createIfMissing) {

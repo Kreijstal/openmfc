@@ -19,6 +19,23 @@ class CMFCToolBarButton;
 class CMFCToolBarImages;
 struct tagAFXDrawState;
 class CMFCVisualManager;
+class CMFCBaseToolBar;
+class CMFCEditBrowseCtrl;
+class CMFCToolTipCtrl;
+class CMFCBaseVisualManager;
+class CMFCPropertySheet;
+class CMFCRibbonColorButton;
+class CMFCRibbonGalleryIcon;
+class CMFCRibbonLaunchButton;
+class CMFCRibbonLinkCtrl;
+class CMFCRibbonPanelMenu;
+class CMFCRibbonPanelMenuBar;
+class CMFCRibbonRichEditCtrl;
+class CMFCStatusBarPaneInfo;
+class CRibbonCategoryScroll;
+class CSplitterWndEx;
+enum AFX_SMARTDOCK_THEME : int;
+enum AFX_RibbonCategoryColor : int;
 class CMFCMenuBar;
 class CMFCRibbonBar;
 class CMFCRibbonApplicationButton;
@@ -51,6 +68,8 @@ class CMFCRibbonBaseElement;
 class CMFCRibbonButton;
 class CMFCBaseTabCtrl;
 class CMFCTabCtrl;
+class CMFCDesktopAlertDialog;
+class CMFCTasksPanePropertyPage;
 class CMFCButton;
 class CMFCSpinButtonCtrl;
 class CMFCPopupMenu;
@@ -369,23 +388,15 @@ public:
     HTHEME m_hThemeTrack; // +0x90
     HTHEME m_hThemeMenu; // +0x98
 public:
-    // Retail slot 5: BOOL CMFCBaseVisualManager::DrawPushButton(CDC *, CRect, CMFCButton *, UINT). Installed by the constructor.
-    virtual void _visualSlot5() {}
-    // Retail slot 6: BOOL CMFCBaseVisualManager::DrawStatusBarProgress(CDC *, CMFCStatusBar *, CRect, int, int, COLORREF, COLORREF, COLORREF, BOOL). Installed by the constructor.
-    virtual void _visualSlot6() {}
-    // Retail slot 7: BOOL CMFCBaseVisualManager::DrawComboDropButton(CDC *, CRect, BOOL, BOOL, BOOL). Installed by the constructor.
-    virtual void _visualSlot7() {}
-    // Retail slot 8: BOOL CMFCBaseVisualManager::DrawComboBorder(CDC *, CRect, BOOL, BOOL, BOOL). Installed by the constructor.
-    virtual void _visualSlot8() {}
-    // Retail slot 9: void CMFCBaseVisualManager::FillReBarPane(CDC *, CBasePane *, CRect). Installed by the constructor.
-    virtual void _visualSlot9() {}
-    // Retail slot 10: BOOL CMFCBaseVisualManager::DrawCheckBox(CDC *, CRect, BOOL, int, BOOL, BOOL). Installed by the constructor.
-    virtual void _visualSlot10() {}
-    // Retail slot 11: BOOL CMFCBaseVisualManager::DrawRadioButton(CDC *, CRect, BOOL, BOOL, BOOL, BOOL). Installed by the constructor.
-    virtual void _visualSlot11() {}
-    // Retail slot 12: WinXpTheme CMFCBaseVisualManager::GetStandardWindowsTheme(). Installed by the constructor.
-    virtual void _visualSlot12() {}
-
+    enum WinXpTheme { WinXpTheme_None = -1 };
+    virtual BOOL DrawPushButton(CDC * p0, CRect p1, CMFCButton * p2, UINT p3); // retail slot 5
+    virtual BOOL DrawStatusBarProgress(CDC * p0, CMFCStatusBar * p1, CRect p2, int p3, int p4, COLORREF p5, COLORREF p6, COLORREF p7, BOOL p8); // retail slot 6
+    virtual BOOL DrawComboDropButton(CDC * p0, CRect p1, BOOL p2, BOOL p3, BOOL p4); // retail slot 7
+    virtual BOOL DrawComboBorder(CDC * p0, CRect p1, BOOL p2, BOOL p3, BOOL p4); // retail slot 8
+    virtual void FillReBarPane(CDC * p0, CBasePane * p1, CRect p2); // retail slot 9
+    virtual BOOL DrawCheckBox(CDC * p0, CRect p1, BOOL p2, int p3, BOOL p4, BOOL p5); // retail slot 10
+    virtual BOOL DrawRadioButton(CDC * p0, CRect p1, BOOL p2, BOOL p3, BOOL p4, BOOL p5); // retail slot 11
+    virtual WinXpTheme GetStandardWindowsTheme(); // retail slot 12
 };
 static_assert(sizeof(CMFCBaseVisualManager) == 0xa0, "retail CMFCBaseVisualManager");
 
@@ -410,296 +421,199 @@ public:
 
 
 
-    COLORREF GetHighlightedColor(UINT nColorIndex) const;
-    static COLORREF GetThemeColor(COLORREF clrBase, int nIntensity);
 
-public:
-    // Retail slot 13, inline in afxvisualmanager.h (RVA 0x71e0).
-    virtual BOOL IsWindowsThemingSupported() const { return FALSE; }
-    // Retail slot 14: void CMFCVisualManager::OnUpdateSystemColors(). Installed by the constructor.
-    virtual void _visualSlot14() {}
-    virtual void OnFillBarBackground(CDC* pDC, CBasePane* pBar, CRect rectClient, CRect rectClip, BOOL bNCArea = FALSE);
-    virtual void OnDrawPaneBorder(CDC* pDC, CBasePane* pBar, CRect& rect);
-    virtual void OnDrawMenuBorder(CDC* pDC, CMFCPopupMenu* pMenu, CRect rect);
-    virtual void OnDrawMenuShadow(CDC* pDC, const CRect& rectClient, const CRect& rectExclude, int nDepth, int iMinBrightness, int iMaxBrightness, CBitmap* pBmpSaveBottom, CBitmap* pBmpSaveRight, COLORREF color = RGB(0,0,0));
-    virtual void OnDrawBarGripper(CDC* pDC, CRect rectGripper, BOOL bHorz, CBasePane* pBar);
-    virtual void OnDrawSeparator(CDC* pDC, CBasePane* pBar, CRect rect, BOOL bHorz);
-    // Retail slot 21: COLORREF CMFCVisualManager::OnDrawMenuLabel(CDC *, CRect). Installed by the constructor.
-    virtual void _visualSlot21() {}
-    virtual unsigned long OnDrawPaneCaption(CDC* pDC, CDockablePane* pBar, int n1, CRect rectCaption, CRect rectButtons);
-    virtual void OnDrawCaptionButton(CDC* pDC, CMFCCaptionButton* pButton, BOOL bHorz, BOOL bMaximized, BOOL bDisabled);
-    virtual void OnDrawMenuSystemButton(CDC* pDC, CRect rect, UINT uiSystemCommand, UINT nStyle, BOOL bHighlight);
-    virtual void OnDrawStatusBarPaneBorder(CDC* pDC, CMFCStatusBar* pBar, CRect rectPane, UINT uiID, UINT nStyle);
-    // Retail slot 26: COLORREF CMFCVisualManager::GetStatusBarPaneTextColor(CMFCStatusBar *, CMFCStatusBarPaneInfo *). Installed by the constructor.
-    virtual void _visualSlot26() {}
-    virtual void OnDrawStatusBarProgress(CDC* pDC, CMFCStatusBar* pBar, CRect rectProgress, int nProgressTotal, int nProgressCurr, COLORREF clrBar, COLORREF clrProgressBarDest, COLORREF clrProgressText, BOOL bProgressText);
-    virtual void OnDrawStatusBarSizeBox(CDC* pDC, CMFCStatusBar* pBar, CRect rectSizeBox);
-    virtual void OnDrawComboDropButton(CDC* pDC, CRect rect, BOOL bDisabled, BOOL bIsDropped, BOOL bIsHighlighted, CMFCToolBarComboBoxButton* pButton);
-    virtual void OnDrawComboBorder(CDC* pDC, CRect rect, BOOL bDisabled, BOOL bIsDropped, BOOL bIsHighlighted, CMFCToolBarComboBoxButton* pButton);
-    virtual void OnDrawEditBorder(CDC* pDC, CRect rect, BOOL bDisabled, BOOL bIsHighlighted, CMFCToolBarEditBoxButton* pButton);
-    virtual void OnDrawTearOffCaption(CDC* pDC, CRect rectCaption, BOOL bIsActive);
-    virtual void OnDrawMenuResizeBar(CDC* pDC, CRect rect, int nResizeFlags);
-    virtual void OnDrawMenuScrollButton(CDC* pDC, CRect rect, BOOL bIsScrollDown, BOOL bIsHighlited, BOOL bIsPressed, BOOL bIsDisabled);
-    // Retail slot 35: void CMFCVisualManager::OnFillButtonInterior(CDC *, CMFCToolBarButton *, CRect, CMFCVisualManager::AFX_BUTTON_STATE). Installed by the constructor.
-    virtual void _visualSlot35() {}
-    virtual void OnDrawButtonBorder(CDC* pDC, CMFCToolBarButton* pButton, CRect rect, CMFCVisualManager::AFX_BUTTON_STATE state);
-    virtual void OnDrawButtonSeparator(CDC* pDC, CMFCToolBarButton* pButton, CRect rect, BOOL bHorz);
-    // Retail slot 38: void CMFCVisualManager::OnHighlightMenuItem(CDC *, CMFCToolBarMenuButton *, CRect, COLORREF &). Installed by the constructor.
-    virtual void _visualSlot38() {}
-    // Retail slot 39: COLORREF CMFCVisualManager::GetHighlightedMenuItemTextColor(CMFCToolBarMenuButton *). Installed by the constructor.
-    virtual void _visualSlot39() {}
-    // Retail slot 40: BOOL CMFCVisualManager::IsHighlightWholeMenuItem(). Installed by the constructor.
-    virtual void _visualSlot40() {}
-    // Retail slot 41: COLORREF CMFCVisualManager::GetMenuItemTextColor(CMFCToolBarMenuButton *, BOOL, BOOL). Installed by the constructor.
-    virtual void _visualSlot41() {}
-    // Retail slot 42: void CMFCVisualManager::OnHighlightRarelyUsedMenuItems(CDC *, CRect). Installed by the constructor.
-    virtual void _visualSlot42() {}
-    virtual void OnDrawMenuCheck(CDC* pDC, CMFCToolBarMenuButton* pButton, CRect rect, BOOL bHighlight, BOOL bIsRadio);
-    virtual void OnDrawMenuItemButton(CDC* pDC, CMFCToolBarMenuButton* pButton, CRect rectButton, BOOL bHighlight, BOOL bDisabled);
-    // Retail slot 45: void CMFCVisualManager::OnFillMenuImageRect(CDC *, CMFCToolBarButton *, CRect, CMFCVisualManager::AFX_BUTTON_STATE). Installed by the constructor.
-    virtual void _visualSlot45() {}
-    // Retail slot 46: BOOL CMFCVisualManager::IsOwnerDrawMenuCheck(). Installed by the constructor.
-    virtual void _visualSlot46() {}
-    // Retail slot 47: COLORREF CMFCVisualManager::GetToolbarButtonTextColor(CMFCToolBarButton *, CMFCVisualManager::AFX_BUTTON_STATE). Installed by the constructor.
-    virtual void _visualSlot47() {}
-    // Retail slot 48: COLORREF CMFCVisualManager::GetToolbarDisabledColor() const. Installed by the constructor.
-    virtual void _visualSlot48() {}
-    // Retail slot 49: BOOL CMFCVisualManager::IsToolbarRoundShape(CMFCToolBar *). Installed by the constructor.
-    virtual void _visualSlot49() {}
-    virtual COLORREF GetToolbarHighlightColor();
-    virtual COLORREF GetToolbarDisabledTextColor();
-    // Retail slot 52: int CMFCVisualManager::GetDockingPaneCaptionExtraHeight() const. Installed by the constructor.
-    virtual void _visualSlot52() {}
-    // Retail slot 53: COLORREF CMFCVisualManager::GetCaptionBarTextColor(CMFCCaptionBar *). Installed by the constructor.
-    virtual void _visualSlot53() {}
-    // Retail slot 54: void CMFCVisualManager::OnDrawCaptionBarInfoArea(CDC *, CMFCCaptionBar *, CRect). Installed by the constructor.
-    virtual void _visualSlot54() {}
-    // Retail slot 55: void CMFCVisualManager::OnDrawCaptionBarBorder(CDC *, CMFCCaptionBar *, CRect, COLORREF, BOOL). Installed by the constructor.
-    virtual void _visualSlot55() {}
-    // Retail slot 56: COLORREF CMFCVisualManager::OnFillCaptionBarButton(CDC *, CMFCCaptionBar *, CRect, BOOL, BOOL, BOOL, BOOL, BOOL). Installed by the constructor.
-    virtual void _visualSlot56() {}
-    // Retail slot 57: void CMFCVisualManager::OnDrawCaptionBarButtonBorder(CDC *, CMFCCaptionBar *, CRect, BOOL, BOOL, BOOL, BOOL, BOOL). Installed by the constructor.
-    virtual void _visualSlot57() {}
-    // Retail slot 58: void CMFCVisualManager::OnFillOutlookPageButton(CDC *, const CRect &, BOOL, BOOL, COLORREF &). Installed by the constructor.
-    virtual void _visualSlot58() {}
-    virtual void OnDrawOutlookPageButtonBorder(CDC* pDC, CRect& rect, BOOL bIsHighlighted, BOOL bIsPressed);
-    virtual void OnDrawOutlookBarSplitter(CDC* pDC, CRect rectSplitter);
-    // Retail slot 61: void CMFCVisualManager::OnFillOutlookBarCaption(CDC *, CRect, COLORREF &). Installed by the constructor.
-    virtual void _visualSlot61() {}
-    // Retail slot 62: void CMFCVisualManager::OnEraseTabsArea(CDC *, CRect, const CMFCBaseTabCtrl *). Installed by the constructor.
-    virtual void _visualSlot62() {}
-    virtual void OnDrawTab(CDC* pDC, CRect rectTab, int iTab, BOOL bIsActive, const CMFCBaseTabCtrl* pTabWnd);
-    // Retail slot 64: void CMFCVisualManager::OnFillTab(CDC *, CRect, CBrush *, int, BOOL, const CMFCBaseTabCtrl *). Installed by the constructor.
-    virtual void _visualSlot64() {}
-    virtual void OnDrawTabContent(CDC* pDC, CRect rectTab, int iTab, BOOL bIsActive, const CMFCBaseTabCtrl* pTabWnd, COLORREF clrText);
-    virtual void OnDrawTabCloseButton(CDC* pDC, CRect rect, const CMFCBaseTabCtrl* pTabWnd, BOOL bIsHilited, BOOL bIsPressed, BOOL bIsDisabled);
-    // Retail slot 67: void CMFCVisualManager::OnEraseTabsButton(CDC *, CRect, CMFCButton *, CMFCBaseTabCtrl *). Installed by the constructor.
-    virtual void _visualSlot67() {}
-    virtual void OnDrawTabsButtonBorder(CDC* pDC, CRect& rect, CMFCButton* pButton, UINT uiState, CMFCBaseTabCtrl* pWndTab);
-    // Retail slot 69: void CMFCVisualManager::GetTabFrameColors(const CMFCBaseTabCtrl *, COLORREF &, COLORREF &, COLORREF &, COLORREF &, COLORREF &, COLORREF &, CBrush *&, CBrush *&). Installed by the constructor.
-    virtual void _visualSlot69() {}
-    // Retail slot 70: BOOL CMFCVisualManager::OnEraseTabsFrame(CDC *, CRect, const CMFCBaseTabCtrl *). Installed by the constructor.
-    virtual void _visualSlot70() {}
-    // Retail slot 71: BOOL CMFCVisualManager::IsHighlightOneNoteTabs() const. Installed by the constructor.
-    virtual void _visualSlot71() {}
-    // Retail slot 72: BOOL CMFCVisualManager::AlwaysHighlight3DTabs() const. Installed by the constructor.
-    virtual void _visualSlot72() {}
-    // Retail slot 73: COLORREF CMFCVisualManager::GetTabTextColor(const CMFCBaseTabCtrl *, int, BOOL). Installed by the constructor.
-    virtual void _visualSlot73() {}
-    // Retail slot 74: int CMFCVisualManager::GetTabHorzMargin(const CMFCBaseTabCtrl *). Installed by the constructor.
-    virtual void _visualSlot74() {}
-    // Retail slot 75: void CMFCVisualManager::OnDrawTabResizeBar(CDC *, CMFCBaseTabCtrl *, BOOL, CRect, CBrush *, CPen *). Installed by the constructor.
-    virtual void _visualSlot75() {}
-    // Retail slot 76: void CMFCVisualManager::AdjustTabTextRect(CRect &). Installed by the constructor.
-    virtual void _visualSlot76() {}
-    // Retail slot 77: int CMFCVisualManager::GetMDITabsBordersSize(). Installed by the constructor.
-    virtual void _visualSlot77() {}
-    // Retail slot 78: int CMFCVisualManager::GetDockingTabsBordersSize(). Installed by the constructor.
-    virtual void _visualSlot78() {}
-    // Retail slot 79: BOOL CMFCVisualManager::IsDockingTabHasBorder(). Installed by the constructor.
-    virtual void _visualSlot79() {}
-    // Retail slot 80: COLORREF CMFCVisualManager::OnFillCommandsListBackground(CDC *, CRect, BOOL). Installed by the constructor.
-    virtual void _visualSlot80() {}
-    virtual void OnDrawMenuArrowOnCustomizeList(CDC* pDC, CRect rect, BOOL bSelected);
-    // Retail slot 82: CSize CMFCVisualManager::GetButtonExtraBorder() const. Installed by the constructor.
-    virtual CSize GetButtonExtraBorder() const { return CSize(0, 0); }
-    virtual CSize GetCaptionButtonExtraBorder() const { return CSize(0, 0); }
-    // Retail slot 84: COLORREF CMFCVisualManager::OnFillMiniFrameCaption(CDC *, CRect, CPaneFrameWnd *, BOOL). Installed by the constructor.
-    virtual void _visualSlot84() {}
-    virtual void OnDrawMiniFrameBorder(CDC* pDC, CPaneFrameWnd* pFrameWnd, CRect rectBorder, CRect rectBorderSize);
-    virtual void OnDrawFloatingToolbarBorder(CDC* pDC, CMFCToolBar* pToolBar, CRect rectBorder, CRect rectBorderSize);
-    // Retail slot 87: void CMFCVisualManager::OnFillHeaderCtrlBackground(CMFCHeaderCtrl *, CDC *, CRect). Installed by the constructor.
-    virtual void _visualSlot87() {}
-    virtual void OnDrawHeaderCtrlBorder(CMFCHeaderCtrl* pCtrl, CDC* pDC, CRect& rect, BOOL bIsPressed, BOOL bIsHighlighted);
-    virtual void OnDrawHeaderCtrlSortArrow(CMFCHeaderCtrl* pCtrl, CDC* pDC, CRect& rect, BOOL bIsAscending);
-    // Retail slot 90: COLORREF CMFCVisualManager::OnDrawPropertySheetListItem(CDC *, CMFCPropertySheet *, CRect, BOOL, BOOL). Installed by the constructor.
-    virtual void _visualSlot90() {}
-    // Retail slot 91: void CMFCVisualManager::OnFillTasksPaneBackground(CDC *, CRect). Installed by the constructor.
-    virtual void _visualSlot91() {}
-    virtual void OnDrawTasksGroupCaption(CDC* pDC, CMFCTasksPaneTaskGroup* pGroup, BOOL bIsHighlighted, BOOL bIsSelected, BOOL bCanCollapse);
-    // Retail slot 93: void CMFCVisualManager::OnDrawTasksGroupIcon(CDC *, CMFCTasksPaneTaskGroup *, int, BOOL, BOOL, BOOL). Installed by the constructor.
-    virtual void _visualSlot93() {}
-    // Retail slot 94: void CMFCVisualManager::OnFillTasksGroupInterior(CDC *, CRect, BOOL). Installed by the constructor.
-    virtual void _visualSlot94() {}
-    virtual void OnDrawTasksGroupAreaBorder(CDC* pDC, CRect rect, BOOL bSpecial, BOOL bNoTitle);
-    virtual void OnDrawTask(CDC* pDC, CMFCTasksPaneTask* pTask, CImageList* pIcons, BOOL bIsHighlighted, BOOL bIsSelected);
-    virtual void OnDrawScrollButtons(CDC* pDC, const CRect& rect, const int nBorderSize, int iImage, BOOL bHilited);
-    virtual void OnDrawToolBoxFrame(CDC* pDC, const CRect& rect);
-    virtual void OnDrawPaneDivider(CDC* pDC, CPaneDivider* pSlider, CRect rect, BOOL bAutoHideMode);
-    virtual void OnDrawExpandingBox(CDC* pDC, CRect rect, BOOL bIsOpened, COLORREF colorBox);
-    // Retail slot 101: COLORREF CMFCVisualManager::GetPropertyGridGroupColor(CMFCPropertyGridCtrl *). Installed by the constructor.
-    virtual void _visualSlot101() {}
-    // Retail slot 102: COLORREF CMFCVisualManager::GetPropertyGridGroupTextColor(CMFCPropertyGridCtrl *). Installed by the constructor.
-    virtual void _visualSlot102() {}
-    // Retail slot 103: void CMFCVisualManager::OnDrawSplitterBorder(CDC *, CSplitterWndEx *, CRect). Installed by the constructor.
-    virtual void _visualSlot103() {}
-    // Retail slot 104: void CMFCVisualManager::OnDrawSplitterBox(CDC *, CSplitterWndEx *, CRect &). Installed by the constructor.
-    virtual void _visualSlot104() {}
-    // Retail slot 105: void CMFCVisualManager::OnFillSplitterBackground(CDC *, CSplitterWndEx *, CRect). Installed by the constructor.
-    virtual void _visualSlot105() {}
-    // Retail slot 106: void CMFCVisualManager::OnDrawCheckBox(CDC *, CRect, BOOL, BOOL, BOOL). Installed by the constructor.
-    virtual void _visualSlot106() {}
-    virtual void OnDrawCheckBoxEx(CDC* pDC, CRect rect, int nState, BOOL bHighlighted, BOOL bPressed, BOOL bEnabled);
-    virtual void OnDrawControlBorder(CWnd* pWndCtrl);
-    // Retail slot 109: BOOL CMFCVisualManager::HasOverlappedAutoHideButtons() const. Installed by the constructor.
-    virtual void _visualSlot109() {}
-    // Retail slot 110: void CMFCVisualManager::OnFillAutoHideButtonBackground(CDC *, CRect, CMFCAutoHideButton *). Installed by the constructor.
-    virtual void _visualSlot110() {}
-    // Retail slot 111: void CMFCVisualManager::OnDrawAutoHideButtonBorder(CDC *, CRect, CRect, CMFCAutoHideButton *). Installed by the constructor.
-    virtual void _visualSlot111() {}
-    // Retail slot 112: COLORREF CMFCVisualManager::GetAutoHideButtonTextColor(CMFCAutoHideButton *). Installed by the constructor.
-    virtual void _visualSlot112() {}
-    // Retail slot 113: BOOL CMFCVisualManager::OnDrawBrowseButton(CDC *, CRect, CMFCEditBrowseCtrl *, CMFCVisualManager::AFX_BUTTON_STATE, COLORREF &). Installed by the constructor.
-    virtual void _visualSlot113() {}
-    virtual void OnDrawSpinButtons(CDC* pDC, CRect rectSpin, int nState, BOOL bOrientation, BOOL bIsHovered);
-    // Retail slot 115: BOOL CMFCVisualManager::DrawPushButtonWinXP(CDC *, CRect, CMFCButton *, UINT). Installed by the constructor.
-    virtual void _visualSlot115() {}
-    // Retail slot 116: BOOL CMFCVisualManager::DrawComboDropButtonWinXP(CDC *, CRect, BOOL, BOOL, BOOL). Installed by the constructor.
-    virtual void _visualSlot116() {}
-    // Retail slot 117: BOOL CMFCVisualManager::DrawComboBorderWinXP(CDC *, CRect, BOOL, BOOL, BOOL). Installed by the constructor.
-    virtual void _visualSlot117() {}
-    // Retail slot 118: void CMFCVisualManager::GetSmartDockingBaseGuideColors(COLORREF &, COLORREF &). Installed by the constructor.
-    virtual void _visualSlot118() {}
-    // Retail slot 119: COLORREF CMFCVisualManager::GetSmartDockingHighlightToneColor(). Installed by the constructor.
-    virtual void _visualSlot119() {}
-    // Retail slot 120: AFX_SMARTDOCK_THEME CMFCVisualManager::GetSmartDockingTheme(). Installed by the constructor.
-    virtual void _visualSlot120() {}
-    // Retail slot 121: void CMFCVisualManager::OnFillPopupWindowBackground(CDC *, CRect). Installed by the constructor.
-    virtual void _visualSlot121() {}
-    virtual void OnDrawPopupWindowBorder(CDC* pDC, CRect rect);
-    virtual COLORREF OnDrawPopupWindowCaption(CDC* pDC, CRect rectCaption, CMFCDesktopAlertWnd* pPopupWnd);
-    // Retail slot 124: void CMFCVisualManager::OnErasePopupWindowButton(CDC *, CRect, CMFCDesktopAlertWndButton *). Installed by the constructor.
-    virtual void _visualSlot124() {}
-    virtual void OnDrawPopupWindowButtonBorder(CDC* pDC, CRect rectClient, CMFCDesktopAlertWndButton* pButton);
-    // Retail slot 126: BOOL CMFCVisualManager::IsDefaultWinXPPopupButton(CMFCDesktopAlertWndButton *) const. Installed by the constructor.
-    virtual void _visualSlot126() {}
-    // Retail slot 127: BOOL CMFCVisualManager::IsOwnerDrawCaption(). Installed by the constructor.
-    virtual BOOL IsOwnerDrawCaption() { return FALSE; }
-    // Retail slot 128: BOOL CMFCVisualManager::OnSetWindowRegion(CWnd *, CSize). Installed by the constructor.
-    virtual BOOL OnSetWindowRegion(CWnd*, CSize);
-    // Retail slot 129: void CMFCVisualManager::OnActivateApp(CWnd *, BOOL). Installed by the constructor.
-    virtual void _visualSlot129() {}
-    // Retail slot 130: BOOL CMFCVisualManager::OnNcPaint(CWnd *, const CObList &, CRect). Installed by the constructor.
-    virtual void _visualSlot130() {}
-    // Retail slot 131: BOOL CMFCVisualManager::OnNcActivate(CWnd *, BOOL). Installed by the constructor.
-    virtual void _visualSlot131() {}
-    // Retail slot 132: CSize CMFCVisualManager::GetNcBtnSize(BOOL) const. Installed by the constructor.
-    virtual void _visualSlot132() {}
-    virtual COLORREF OnDrawRibbonTabsFrame(CDC* pDC, CMFCRibbonBar* pBar, CRect rectTab);
-    virtual void OnDrawRibbonApplicationButton(CDC* pDC, CMFCRibbonButton* pButton);
-    virtual void OnDrawRibbonCategory(CDC* pDC, CMFCRibbonCategory* pCategory, CRect rectCategory);
-    virtual COLORREF OnDrawRibbonCategoryTab(CDC* pDC, CMFCRibbonTab* pTab, BOOL bIsActive);
-    virtual void OnDrawRibbonCategoryScroll(CDC* pDC, CMFCRibbonCategoryScroll* pScroll);
-    virtual COLORREF OnDrawRibbonPanel(CDC* pDC, CMFCRibbonPanel* pPanel, CRect rectPanel, CRect rectCaption);
-    virtual void OnDrawRibbonPanelCaption(CDC* pDC, CMFCRibbonPanel* pPanel, CRect rectCaption);
-    // Retail slot 140: void CMFCVisualManager::OnDrawRibbonLaunchButton(CDC *, CMFCRibbonLaunchButton *, CMFCRibbonPanel *). Installed by the constructor.
-    virtual void _visualSlot140() {}
-    virtual void OnDrawRibbonDefaultPaneButton(CDC* pDC, CMFCRibbonButton* pButton);
-    virtual void OnDrawRibbonDefaultPaneButtonContext(CDC* pDC, CMFCRibbonButton* pButton);
-    // Retail slot 143: void CMFCVisualManager::OnDrawRibbonDefaultPaneButtonIndicator(CDC *, CMFCRibbonButton *, CRect, BOOL, BOOL). Installed by the constructor.
-    virtual void _visualSlot143() {}
-    // Retail slot 144: COLORREF CMFCVisualManager::OnFillRibbonButton(CDC *, CMFCRibbonButton *). Installed by the constructor.
-    virtual void _visualSlot144() {}
-    // Retail slot 145: void CMFCVisualManager::OnFillRibbonEdit(CDC *, CMFCRibbonRichEditCtrl *, CRect, BOOL, BOOL, BOOL, COLORREF &, COLORREF &, COLORREF &). Installed by the constructor.
-    virtual void _visualSlot145() {}
-    virtual void OnDrawRibbonButtonBorder(CDC* pDC, CMFCRibbonButton* pButton);
-    // Retail slot 147: void CMFCVisualManager::OnDrawRibbonMenuCheckFrame(CDC *, CMFCRibbonButton *, CRect). Installed by the constructor.
-    virtual void _visualSlot147() {}
-    // Retail slot 148: COLORREF CMFCVisualManager::OnFillRibbonMainPanelButton(CDC *, CMFCRibbonButton *). Installed by the constructor.
-    virtual void _visualSlot148() {}
-    virtual void OnDrawRibbonMainPanelButtonBorder(CDC* pDC, CMFCRibbonButton* pButton);
-    virtual void OnDrawRibbonCaption(CDC* pDC, CMFCRibbonBar* pBar, CRect rectCaption, CRect rectText);
-    // Retail slot 151: int CMFCVisualManager::GetRibbonQuickAccessToolBarChevronOffset(). Installed by the constructor.
-    virtual void _visualSlot151() {}
-    // Retail slot 152: int CMFCVisualManager::GetRibbonQuickAccessToolBarRightMargin(). Installed by the constructor.
-    virtual void _visualSlot152() {}
-    // Retail slot 153: COLORREF CMFCVisualManager::GetRibbonQuickAccessToolBarTextColor(BOOL). Installed by the constructor.
-    virtual void _visualSlot153() {}
-    virtual void OnDrawRibbonCaptionButton(CDC* pDC, CMFCRibbonCaptionButton* pButton);
-    virtual unsigned long OnDrawRibbonButtonsGroup(CDC* pDC, CMFCRibbonButtonsGroup* pGroup, CRect rectGroup);
-    // Retail slot 156: void CMFCVisualManager::OnDrawDefaultRibbonImage(CDC *, CRect, BOOL, BOOL, BOOL). Installed by the constructor.
-    virtual void _visualSlot156() {}
-    virtual void OnDrawRibbonMainPanelFrame(CDC* pDC, CMFCRibbonMainPanel* pPanel, CRect rect);
-    // Retail slot 158: void CMFCVisualManager::OnFillRibbonMenuFrame(CDC *, CMFCRibbonMainPanel *, CRect). Installed by the constructor.
-    virtual void _visualSlot158() {}
-    // Retail slot 159: void CMFCVisualManager::OnDrawRibbonRecentFilesFrame(CDC *, CMFCRibbonMainPanel *, CRect). Installed by the constructor.
-    virtual void _visualSlot159() {}
-    virtual void OnDrawRibbonLabel(CDC* pDC, CMFCRibbonLabel* pLabel, CRect rect);
-    // Retail slot 161: void CMFCVisualManager::OnDrawRibbonGalleryButton(CDC *, CMFCRibbonGalleryIcon *). Installed by the constructor.
-    virtual void _visualSlot161() {}
-    virtual void OnDrawRibbonGalleryBorder(CDC* pDC, CMFCRibbonGallery* pGallery, CRect rect);
-    // Retail slot 163: COLORREF CMFCVisualManager::RibbonCategoryColorToRGB(AFX_RibbonCategoryColor). Installed by the constructor.
-    virtual void _visualSlot163() {}
-    virtual unsigned long OnDrawRibbonCategoryCaption(CDC* pDC, CMFCRibbonContextCaption* pCaption);
-    virtual COLORREF OnDrawRibbonStatusBarPane(CDC* pDC, CMFCRibbonStatusBar* pBar, CMFCRibbonStatusBarPane* pPane);
-    // Retail slot 166: void CMFCVisualManager::GetRibbonSliderColors(CMFCRibbonSlider *, BOOL, BOOL, BOOL, COLORREF &, COLORREF &). Installed by the constructor.
-    virtual void _visualSlot166() {}
-    virtual void OnDrawRibbonSliderZoomButton(CDC* pDC, CMFCRibbonSlider* pSlider, CRect rect, BOOL bIsZoomOut, BOOL bIsHighlighted, BOOL bIsPressed, BOOL bIsDisabled);
-    virtual void OnDrawRibbonSliderChannel(CDC* pDC, CMFCRibbonSlider* pSlider, CRect rect);
-    virtual void OnDrawRibbonSliderThumb(CDC* pDC, CMFCRibbonSlider* pSlider, CRect rect, BOOL bIsHighlighted, BOOL bIsPressed, BOOL bIsDisabled);
-    virtual void OnDrawRibbonProgressBar(CDC* pDC, CMFCRibbonProgressBar* pProgress, CRect rectProgress, CRect rectChunk, BOOL bInfiniteMode);
-    // Retail slot 171: void CMFCVisualManager::OnFillRibbonQuickAccessToolBarPopup(CDC *, CMFCRibbonPanelMenuBar *, CRect). Installed by the constructor.
-    virtual void _visualSlot171() {}
-    // Retail slot 172: int CMFCVisualManager::GetRibbonPopupBorderSize(const CMFCRibbonPanelMenu *) const. Installed by the constructor.
-    virtual void _visualSlot172() {}
-    virtual void OnDrawRibbonQuickAccessToolBarSeparator(CDC* pDC, CMFCRibbonSeparator* pSeparator, CRect rect);
-    // Retail slot 174: BOOL CMFCVisualManager::IsLayeredRibbonKeyTip() const. Installed by the constructor.
-    virtual void _visualSlot174() {}
-    // Retail slot 175: void CMFCVisualManager::OnDrawRibbonKeyTip(CDC *, CMFCRibbonBaseElement *, CRect, CString). Installed by the constructor.
-    virtual void _visualSlot175() {}
-    virtual void OnDrawRibbonCheckBoxOnList(CDC* pDC, CMFCRibbonCheckBox* pCheckBox, CRect rect, BOOL bIsSelected, BOOL bHighlighted);
-    // Retail slot 177: COLORREF CMFCVisualManager::GetRibbonHyperlinkTextColor(CMFCRibbonLinkCtrl *). Installed by the constructor.
-    virtual void _visualSlot177() {}
-    // Retail slot 178: COLORREF CMFCVisualManager::GetRibbonStatusBarTextColor(CMFCRibbonStatusBar *). Installed by the constructor.
-    virtual void _visualSlot178() {}
-    // Retail slot 179: COLORREF CMFCVisualManager::GetRibbonEditBackgroundColor(CMFCRibbonRichEditCtrl *, BOOL, BOOL, BOOL). Installed by the constructor.
-    virtual void _visualSlot179() {}
-    // Retail slot 180: void CMFCVisualManager::OnDrawRibbonColorPaletteBox(CDC *, CMFCRibbonColorButton *, CMFCRibbonGalleryIcon *, COLORREF, CRect, BOOL, BOOL, BOOL, BOOL, BOOL). Installed by the constructor.
-    virtual void _visualSlot180() {}
-    // Retail slot 181: BOOL CMFCVisualManager::DrawTextOnGlass(CDC *, CString, CRect, DWORD, int, COLORREF). Installed by the constructor.
-    virtual void _visualSlot181() {}
-    // Retail slot 182: BOOL CMFCVisualManager::OnEraseMDIClientArea(CDC *, CRect). Installed by the constructor.
-    virtual void _visualSlot182() {}
-    // Retail slot 183: BOOL CMFCVisualManager::GetToolTipInfo(CMFCToolTipInfo &, UINT). Installed by the constructor.
-    virtual void _visualSlot183() {}
-    // Retail slot 184: void CMFCVisualManager::OnFillToolTip(CDC *, CMFCToolTipCtrl *, CRect, COLORREF &, COLORREF &). Installed by the constructor.
-    virtual void _visualSlot184() {}
-    // Retail slot 185: int CMFCVisualManager::GetMenuImageMargin() const. Installed by the constructor.
-    virtual void _visualSlot185() {}
-    // Retail slot 186: int CMFCVisualManager::GetPopupMenuGap() const. Installed by the constructor.
-    virtual void _visualSlot186() {}
-    // Retail slot 187: CRect CMFCVisualManager::GetMenuImageFrameOffset() const. Installed by the constructor.
-    virtual void _visualSlot187() {}
-    // Retail slot 188: int CMFCVisualManager::GetToolBarCustomizeButtonMargin() const. Installed by the constructor.
-    virtual void _visualSlot188() {}
-    // Retail slot 189: BOOL CMFCVisualManager::IsOffsetPressedButton() const. Installed by the constructor.
-    virtual void _visualSlot189() {}
-    // Retail slot 190: BOOL CMFCVisualManager::IsOfficeXPStyleMenus() const. Installed by the constructor.
-    virtual void _visualSlot190() {}
-    // Retail slot 191: int CMFCVisualManager::GetPopupMenuBorderSize() const. Installed by the constructor.
-    virtual int GetPopupMenuBorderSize() const { return m_nMenuBorderSize; }
-    virtual int GetShowAllMenuItemsHeight(CDC* pDC, const CSize& sizeDefault);
-    virtual void OnDrawShowAllMenuItems(CDC* pDC, CRect rect, CMFCVisualManager::AFX_BUTTON_STATE state);
+    // Complete retail primary interface, including CMFCBaseVisualManager slots 5..12.
+    virtual BOOL DrawPushButton(CDC * p0, CRect p1, CMFCButton * p2, UINT p3); // retail slot 5
+    virtual BOOL DrawStatusBarProgress(CDC * p0, CMFCStatusBar * p1, CRect p2, int p3, int p4, COLORREF p5, COLORREF p6, COLORREF p7, BOOL p8); // retail slot 6
+    virtual BOOL DrawComboDropButton(CDC * p0, CRect p1, BOOL p2, BOOL p3, BOOL p4); // retail slot 7
+    virtual BOOL DrawComboBorder(CDC * p0, CRect p1, BOOL p2, BOOL p3, BOOL p4); // retail slot 8
+    virtual void FillReBarPane(CDC * p0, CBasePane * p1, CRect p2); // retail slot 9
+    virtual BOOL DrawCheckBox(CDC * p0, CRect p1, BOOL p2, int p3, BOOL p4, BOOL p5); // retail slot 10
+    virtual BOOL DrawRadioButton(CDC * p0, CRect p1, BOOL p2, BOOL p3, BOOL p4, BOOL p5); // retail slot 11
+    virtual WinXpTheme GetStandardWindowsTheme(); // retail slot 12
+    virtual BOOL IsWindowsThemingSupported() const; // retail slot 13
+    virtual void OnUpdateSystemColors(); // retail slot 14
+    virtual void OnFillBarBackground(CDC * p0, CBasePane * p1, CRect p2, CRect p3, BOOL p4 = FALSE); // retail slot 15
+    virtual void OnDrawPaneBorder(CDC * p0, CBasePane * p1, CRect & p2); // retail slot 16
+    virtual void OnDrawMenuBorder(CDC * p0, CMFCPopupMenu * p1, CRect p2); // retail slot 17
+    virtual void OnDrawMenuShadow(CDC * p0, const CRect & p1, const CRect & p2, int p3, int p4, int p5, CBitmap * p6, CBitmap * p7, BOOL p8); // retail slot 18
+    virtual void OnDrawBarGripper(CDC * p0, CRect p1, BOOL p2, CBasePane * p3); // retail slot 19
+    virtual void OnDrawSeparator(CDC * p0, CBasePane * p1, CRect p2, BOOL p3); // retail slot 20
+    virtual COLORREF OnDrawMenuLabel(CDC * p0, CRect p1); // retail slot 21
+    virtual COLORREF OnDrawPaneCaption(CDC * p0, CDockablePane * p1, BOOL p2, CRect p3, CRect p4); // retail slot 22
+    virtual void OnDrawCaptionButton(CDC * p0, CMFCCaptionButton * p1, BOOL p2, BOOL p3, BOOL p4, BOOL p5 = FALSE, int p6 = -1); // retail slot 23
+    virtual void OnDrawMenuSystemButton(CDC * p0, CRect p1, UINT p2, UINT p3, BOOL p4); // retail slot 24
+    virtual void OnDrawStatusBarPaneBorder(CDC * p0, CMFCStatusBar * p1, CRect p2, UINT p3, UINT p4); // retail slot 25
+    virtual COLORREF GetStatusBarPaneTextColor(CMFCStatusBar * p0, CMFCStatusBarPaneInfo * p1); // retail slot 26
+    virtual void OnDrawStatusBarProgress(CDC * p0, CMFCStatusBar * p1, CRect p2, int p3, int p4, COLORREF p5, COLORREF p6, COLORREF p7, BOOL p8); // retail slot 27
+    virtual void OnDrawStatusBarSizeBox(CDC * p0, CMFCStatusBar * p1, CRect p2); // retail slot 28
+    virtual void OnDrawComboDropButton(CDC * p0, CRect p1, BOOL p2, BOOL p3, BOOL p4, CMFCToolBarComboBoxButton * p5); // retail slot 29
+    virtual void OnDrawComboBorder(CDC * p0, CRect p1, BOOL p2, BOOL p3, BOOL p4, CMFCToolBarComboBoxButton * p5); // retail slot 30
+    virtual void OnDrawEditBorder(CDC * p0, CRect p1, BOOL p2, BOOL p3, CMFCToolBarEditBoxButton * p4); // retail slot 31
+    virtual void OnDrawTearOffCaption(CDC * p0, CRect p1, BOOL p2); // retail slot 32
+    virtual void OnDrawMenuResizeBar(CDC * p0, CRect p1, int p2); // retail slot 33
+    virtual void OnDrawMenuScrollButton(CDC * p0, CRect p1, BOOL p2, BOOL p3, BOOL p4, BOOL p5); // retail slot 34
+    virtual void OnFillButtonInterior(CDC * p0, CMFCToolBarButton * p1, CRect p2, CMFCVisualManager::AFX_BUTTON_STATE p3); // retail slot 35
+    virtual void OnDrawButtonBorder(CDC * p0, CMFCToolBarButton * p1, CRect p2, CMFCVisualManager::AFX_BUTTON_STATE p3); // retail slot 36
+    virtual void OnDrawButtonSeparator(CDC * p0, CMFCToolBarButton * p1, CRect p2, CMFCVisualManager::AFX_BUTTON_STATE p3, BOOL p4); // retail slot 37
+    virtual void OnHighlightMenuItem(CDC * p0, CMFCToolBarMenuButton * p1, CRect p2, COLORREF & p3); // retail slot 38
+    virtual COLORREF GetHighlightedMenuItemTextColor(CMFCToolBarMenuButton * p0); // retail slot 39
+    virtual BOOL IsHighlightWholeMenuItem(); // retail slot 40
+    virtual COLORREF GetMenuItemTextColor(CMFCToolBarMenuButton * p0, BOOL p1, BOOL p2); // retail slot 41
+    virtual void OnHighlightRarelyUsedMenuItems(CDC * p0, CRect p1); // retail slot 42
+    virtual void OnDrawMenuCheck(CDC * p0, CMFCToolBarMenuButton * p1, CRect p2, BOOL p3, BOOL p4); // retail slot 43
+    virtual void OnDrawMenuItemButton(CDC * p0, CMFCToolBarMenuButton * p1, CRect p2, BOOL p3, BOOL p4); // retail slot 44
+    virtual void OnFillMenuImageRect(CDC * p0, CMFCToolBarButton * p1, CRect p2, CMFCVisualManager::AFX_BUTTON_STATE p3); // retail slot 45
+    virtual BOOL IsOwnerDrawMenuCheck(); // retail slot 46
+    virtual COLORREF GetToolbarButtonTextColor(CMFCToolBarButton * p0, CMFCVisualManager::AFX_BUTTON_STATE p1); // retail slot 47
+    virtual COLORREF GetToolbarDisabledColor() const; // retail slot 48
+    virtual BOOL IsToolbarRoundShape(CMFCToolBar * p0); // retail slot 49
+    virtual COLORREF GetToolbarHighlightColor(); // retail slot 50
+    virtual COLORREF GetToolbarDisabledTextColor(); // retail slot 51
+    virtual int GetDockingPaneCaptionExtraHeight() const; // retail slot 52
+    virtual COLORREF GetCaptionBarTextColor(CMFCCaptionBar * p0); // retail slot 53
+    virtual void OnDrawCaptionBarInfoArea(CDC * p0, CMFCCaptionBar * p1, CRect p2); // retail slot 54
+    virtual void OnDrawCaptionBarBorder(CDC * p0, CMFCCaptionBar * p1, CRect p2, COLORREF p3, BOOL p4); // retail slot 55
+    virtual COLORREF OnFillCaptionBarButton(CDC * p0, CMFCCaptionBar * p1, CRect p2, BOOL p3, BOOL p4, BOOL p5, BOOL p6, BOOL p7); // retail slot 56
+    virtual void OnDrawCaptionBarButtonBorder(CDC * p0, CMFCCaptionBar * p1, CRect p2, BOOL p3, BOOL p4, BOOL p5, BOOL p6, BOOL p7); // retail slot 57
+    virtual void OnFillOutlookPageButton(CDC * p0, const CRect & p1, BOOL p2, BOOL p3, COLORREF & p4); // retail slot 58
+    virtual void OnDrawOutlookPageButtonBorder(CDC * p0, CRect & p1, BOOL p2, BOOL p3); // retail slot 59
+    virtual void OnDrawOutlookBarSplitter(CDC * p0, CRect p1); // retail slot 60
+    virtual void OnFillOutlookBarCaption(CDC * p0, CRect p1, COLORREF & p2); // retail slot 61
+    virtual void OnEraseTabsArea(CDC * p0, CRect p1, const CMFCBaseTabCtrl * p2); // retail slot 62
+    virtual void OnDrawTab(CDC * p0, CRect p1, int p2, BOOL p3, const CMFCBaseTabCtrl * p4); // retail slot 63
+    virtual void OnFillTab(CDC * p0, CRect p1, CBrush * p2, int p3, BOOL p4, const CMFCBaseTabCtrl * p5); // retail slot 64
+    virtual void OnDrawTabContent(CDC * p0, CRect p1, int p2, BOOL p3, const CMFCBaseTabCtrl * p4, COLORREF p5); // retail slot 65
+    virtual void OnDrawTabCloseButton(CDC * p0, CRect p1, const CMFCBaseTabCtrl * p2, BOOL p3, BOOL p4, BOOL p5); // retail slot 66
+    virtual void OnEraseTabsButton(CDC * p0, CRect p1, CMFCButton * p2, CMFCBaseTabCtrl * p3); // retail slot 67
+    virtual void OnDrawTabsButtonBorder(CDC * p0, CRect & p1, CMFCButton * p2, UINT p3, CMFCBaseTabCtrl * p4); // retail slot 68
+    virtual void GetTabFrameColors(const CMFCBaseTabCtrl * p0, COLORREF & p1, COLORREF & p2, COLORREF & p3, COLORREF & p4, COLORREF & p5, COLORREF & p6, CBrush *& p7, CBrush *& p8); // retail slot 69
+    virtual BOOL OnEraseTabsFrame(CDC * p0, CRect p1, const CMFCBaseTabCtrl * p2); // retail slot 70
+    virtual BOOL IsHighlightOneNoteTabs() const; // retail slot 71
+    virtual BOOL AlwaysHighlight3DTabs() const; // retail slot 72
+    virtual COLORREF GetTabTextColor(const CMFCBaseTabCtrl * p0, int p1, BOOL p2); // retail slot 73
+    virtual int GetTabHorzMargin(const CMFCBaseTabCtrl * p0); // retail slot 74
+    virtual void OnDrawTabResizeBar(CDC * p0, CMFCBaseTabCtrl * p1, BOOL p2, CRect p3, CBrush * p4, CPen * p5); // retail slot 75
+    virtual void AdjustTabTextRect(CRect & p0); // retail slot 76
+    virtual int GetMDITabsBordersSize(); // retail slot 77
+    virtual int GetDockingTabsBordersSize(); // retail slot 78
+    virtual BOOL IsDockingTabHasBorder(); // retail slot 79
+    virtual COLORREF OnFillCommandsListBackground(CDC * p0, CRect p1, BOOL p2); // retail slot 80
+    virtual void OnDrawMenuArrowOnCustomizeList(CDC * p0, CRect p1, BOOL p2); // retail slot 81
+    virtual CSize GetButtonExtraBorder() const; // retail slot 82
+    virtual CSize GetCaptionButtonExtraBorder() const { return CSize(0, 0); } // retail slot 83
+    virtual COLORREF OnFillMiniFrameCaption(CDC * p0, CRect p1, CPaneFrameWnd * p2, BOOL p3); // retail slot 84
+    virtual void OnDrawMiniFrameBorder(CDC * p0, CPaneFrameWnd * p1, CRect p2, CRect p3); // retail slot 85
+    virtual void OnDrawFloatingToolbarBorder(CDC * p0, CMFCBaseToolBar * p1, CRect p2, CRect p3); // retail slot 86
+    virtual void OnFillHeaderCtrlBackground(CMFCHeaderCtrl * p0, CDC * p1, CRect p2); // retail slot 87
+    virtual void OnDrawHeaderCtrlBorder(CMFCHeaderCtrl * p0, CDC * p1, CRect & p2, BOOL p3, BOOL p4); // retail slot 88
+    virtual void OnDrawHeaderCtrlSortArrow(CMFCHeaderCtrl * p0, CDC * p1, CRect & p2, BOOL p3); // retail slot 89
+    virtual COLORREF OnDrawPropertySheetListItem(CDC * p0, CMFCPropertySheet * p1, CRect p2, BOOL p3, BOOL p4); // retail slot 90
+    virtual void OnFillTasksPaneBackground(CDC * p0, CRect p1); // retail slot 91
+    virtual void OnDrawTasksGroupCaption(CDC * p0, CMFCTasksPaneTaskGroup * p1, BOOL p2, BOOL p3, BOOL p4); // retail slot 92
+    virtual void OnDrawTasksGroupIcon(CDC * p0, CMFCTasksPaneTaskGroup * p1, int p2, BOOL p3, BOOL p4, BOOL p5); // retail slot 93
+    virtual void OnFillTasksGroupInterior(CDC * p0, CRect p1, BOOL p2); // retail slot 94
+    virtual void OnDrawTasksGroupAreaBorder(CDC * p0, CRect p1, BOOL p2, BOOL p3); // retail slot 95
+    virtual void OnDrawTask(CDC * p0, CMFCTasksPaneTask * p1, CImageList * p2, BOOL p3, BOOL p4); // retail slot 96
+    virtual void OnDrawScrollButtons(CDC * p0, const CRect & p1, const int p2, int p3, BOOL p4); // retail slot 97
+    virtual void OnDrawToolBoxFrame(CDC * p0, const CRect & p1); // retail slot 98
+    virtual void OnDrawPaneDivider(CDC * p0, CPaneDivider * p1, CRect p2, BOOL p3); // retail slot 99
+    virtual void OnDrawExpandingBox(CDC * p0, CRect p1, BOOL p2, COLORREF p3); // retail slot 100
+    virtual COLORREF GetPropertyGridGroupColor(CMFCPropertyGridCtrl * p0); // retail slot 101
+    virtual COLORREF GetPropertyGridGroupTextColor(CMFCPropertyGridCtrl * p0); // retail slot 102
+    virtual void OnDrawSplitterBorder(CDC * p0, CSplitterWndEx * p1, CRect p2); // retail slot 103
+    virtual void OnDrawSplitterBox(CDC * p0, CSplitterWndEx * p1, CRect & p2); // retail slot 104
+    virtual void OnFillSplitterBackground(CDC * p0, CSplitterWndEx * p1, CRect p2); // retail slot 105
+    virtual void OnDrawCheckBox(CDC * p0, CRect p1, BOOL p2, BOOL p3, BOOL p4); // retail slot 106
+    virtual void OnDrawCheckBoxEx(CDC * p0, CRect p1, int p2, BOOL p3, BOOL p4, BOOL p5); // retail slot 107
+    virtual void OnDrawControlBorder(CWnd * p0); // retail slot 108
+    virtual BOOL HasOverlappedAutoHideButtons() const; // retail slot 109
+    virtual void OnFillAutoHideButtonBackground(CDC * p0, CRect p1, CMFCAutoHideButton * p2); // retail slot 110
+    virtual void OnDrawAutoHideButtonBorder(CDC * p0, CRect p1, CRect p2, CMFCAutoHideButton * p3); // retail slot 111
+    virtual COLORREF GetAutoHideButtonTextColor(CMFCAutoHideButton * p0); // retail slot 112
+    virtual BOOL OnDrawBrowseButton(CDC * p0, CRect p1, CMFCEditBrowseCtrl * p2, CMFCVisualManager::AFX_BUTTON_STATE p3, COLORREF & p4); // retail slot 113
+    virtual void OnDrawSpinButtons(CDC * p0, CRect p1, int p2, BOOL p3, CMFCSpinButtonCtrl * p4); // retail slot 114
+    virtual BOOL DrawPushButtonWinXP(CDC * p0, CRect p1, CMFCButton * p2, UINT p3); // retail slot 115
+    virtual BOOL DrawComboDropButtonWinXP(CDC * p0, CRect p1, BOOL p2, BOOL p3, BOOL p4); // retail slot 116
+    virtual BOOL DrawComboBorderWinXP(CDC * p0, CRect p1, BOOL p2, BOOL p3, BOOL p4); // retail slot 117
+    virtual void GetSmartDockingBaseGuideColors(COLORREF & p0, COLORREF & p1); // retail slot 118
+    virtual COLORREF GetSmartDockingHighlightToneColor(); // retail slot 119
+    virtual AFX_SMARTDOCK_THEME GetSmartDockingTheme(); // retail slot 120
+    virtual void OnFillPopupWindowBackground(CDC * p0, CRect p1); // retail slot 121
+    virtual void OnDrawPopupWindowBorder(CDC * p0, CRect p1); // retail slot 122
+    virtual COLORREF OnDrawPopupWindowCaption(CDC * p0, CRect p1, CMFCDesktopAlertWnd * p2); // retail slot 123
+    virtual void OnErasePopupWindowButton(CDC * p0, CRect p1, CMFCDesktopAlertWndButton * p2); // retail slot 124
+    virtual void OnDrawPopupWindowButtonBorder(CDC * p0, CRect p1, CMFCDesktopAlertWndButton * p2); // retail slot 125
+    virtual BOOL IsDefaultWinXPPopupButton(CMFCDesktopAlertWndButton * p0) const; // retail slot 126
+    virtual BOOL IsOwnerDrawCaption(); // retail slot 127
+    virtual BOOL OnSetWindowRegion(CWnd * p0, CSize p1); // retail slot 128
+    virtual void OnActivateApp(CWnd * p0, BOOL p1); // retail slot 129
+    virtual BOOL OnNcPaint(CWnd * p0, const CObList & p1, CRect p2); // retail slot 130
+    virtual BOOL OnNcActivate(CWnd * p0, BOOL p1); // retail slot 131
+    virtual CSize GetNcBtnSize(BOOL p0) const; // retail slot 132
+    virtual COLORREF OnDrawRibbonTabsFrame(CDC * p0, CMFCRibbonBar * p1, CRect p2); // retail slot 133
+    virtual void OnDrawRibbonApplicationButton(CDC * p0, CMFCRibbonButton * p1); // retail slot 134
+    virtual void OnDrawRibbonCategory(CDC * p0, CMFCRibbonCategory * p1, CRect p2); // retail slot 135
+    virtual COLORREF OnDrawRibbonCategoryTab(CDC * p0, CMFCRibbonTab * p1, BOOL p2); // retail slot 136
+    virtual void OnDrawRibbonCategoryScroll(CDC * p0, CRibbonCategoryScroll * p1); // retail slot 137
+    virtual COLORREF OnDrawRibbonPanel(CDC * p0, CMFCRibbonPanel * p1, CRect p2, CRect p3); // retail slot 138
+    virtual void OnDrawRibbonPanelCaption(CDC * p0, CMFCRibbonPanel * p1, CRect p2); // retail slot 139
+    virtual void OnDrawRibbonLaunchButton(CDC * p0, CMFCRibbonLaunchButton * p1, CMFCRibbonPanel * p2); // retail slot 140
+    virtual void OnDrawRibbonDefaultPaneButton(CDC * p0, CMFCRibbonButton * p1); // retail slot 141
+    virtual void OnDrawRibbonDefaultPaneButtonContext(CDC * p0, CMFCRibbonButton * p1); // retail slot 142
+    virtual void OnDrawRibbonDefaultPaneButtonIndicator(CDC * p0, CMFCRibbonButton * p1, CRect p2, BOOL p3, BOOL p4); // retail slot 143
+    virtual COLORREF OnFillRibbonButton(CDC * p0, CMFCRibbonButton * p1); // retail slot 144
+    virtual void OnFillRibbonEdit(CDC * p0, CMFCRibbonRichEditCtrl * p1, CRect p2, BOOL p3, BOOL p4, BOOL p5, COLORREF & p6, COLORREF & p7, COLORREF & p8); // retail slot 145
+    virtual void OnDrawRibbonButtonBorder(CDC * p0, CMFCRibbonButton * p1); // retail slot 146
+    virtual void OnDrawRibbonMenuCheckFrame(CDC * p0, CMFCRibbonButton * p1, CRect p2); // retail slot 147
+    virtual COLORREF OnFillRibbonMainPanelButton(CDC * p0, CMFCRibbonButton * p1); // retail slot 148
+    virtual void OnDrawRibbonMainPanelButtonBorder(CDC * p0, CMFCRibbonButton * p1); // retail slot 149
+    virtual void OnDrawRibbonCaption(CDC * p0, CMFCRibbonBar * p1, CRect p2, CRect p3); // retail slot 150
+    virtual int GetRibbonQuickAccessToolBarChevronOffset(); // retail slot 151
+    virtual int GetRibbonQuickAccessToolBarRightMargin(); // retail slot 152
+    virtual COLORREF GetRibbonQuickAccessToolBarTextColor(BOOL p0); // retail slot 153
+    virtual void OnDrawRibbonCaptionButton(CDC * p0, CMFCRibbonCaptionButton * p1); // retail slot 154
+    virtual COLORREF OnDrawRibbonButtonsGroup(CDC * p0, CMFCRibbonButtonsGroup * p1, CRect p2); // retail slot 155
+    virtual void OnDrawDefaultRibbonImage(CDC * p0, CRect p1, BOOL p2, BOOL p3, BOOL p4); // retail slot 156
+    virtual void OnDrawRibbonMainPanelFrame(CDC * p0, CMFCRibbonMainPanel * p1, CRect p2); // retail slot 157
+    virtual void OnFillRibbonMenuFrame(CDC * p0, CMFCRibbonMainPanel * p1, CRect p2); // retail slot 158
+    virtual void OnDrawRibbonRecentFilesFrame(CDC * p0, CMFCRibbonMainPanel * p1, CRect p2); // retail slot 159
+    virtual void OnDrawRibbonLabel(CDC * p0, CMFCRibbonLabel * p1, CRect p2); // retail slot 160
+    virtual void OnDrawRibbonGalleryButton(CDC * p0, CMFCRibbonGalleryIcon * p1); // retail slot 161
+    virtual void OnDrawRibbonGalleryBorder(CDC * p0, CMFCRibbonGallery * p1, CRect p2); // retail slot 162
+    virtual COLORREF RibbonCategoryColorToRGB(AFX_RibbonCategoryColor p0); // retail slot 163
+    virtual COLORREF OnDrawRibbonCategoryCaption(CDC * p0, CMFCRibbonContextCaption * p1); // retail slot 164
+    virtual COLORREF OnDrawRibbonStatusBarPane(CDC * p0, CMFCRibbonStatusBar * p1, CMFCRibbonStatusBarPane * p2); // retail slot 165
+    virtual void GetRibbonSliderColors(CMFCRibbonSlider * p0, BOOL p1, BOOL p2, BOOL p3, COLORREF & p4, COLORREF & p5); // retail slot 166
+    virtual void OnDrawRibbonSliderZoomButton(CDC * p0, CMFCRibbonSlider * p1, CRect p2, BOOL p3, BOOL p4, BOOL p5, BOOL p6); // retail slot 167
+    virtual void OnDrawRibbonSliderChannel(CDC * p0, CMFCRibbonSlider * p1, CRect p2); // retail slot 168
+    virtual void OnDrawRibbonSliderThumb(CDC * p0, CMFCRibbonSlider * p1, CRect p2, BOOL p3, BOOL p4, BOOL p5); // retail slot 169
+    virtual void OnDrawRibbonProgressBar(CDC * p0, CMFCRibbonProgressBar * p1, CRect p2, CRect p3, BOOL p4); // retail slot 170
+    virtual void OnFillRibbonQuickAccessToolBarPopup(CDC * p0, CMFCRibbonPanelMenuBar * p1, CRect p2); // retail slot 171
+    virtual int GetRibbonPopupBorderSize(const CMFCRibbonPanelMenu * p0) const; // retail slot 172
+    virtual void OnDrawRibbonQuickAccessToolBarSeparator(CDC * p0, CMFCRibbonSeparator * p1, CRect p2); // retail slot 173
+    virtual BOOL IsLayeredRibbonKeyTip() const; // retail slot 174
+    virtual void OnDrawRibbonKeyTip(CDC * p0, CMFCRibbonBaseElement * p1, CRect p2, CString p3); // retail slot 175
+    virtual void OnDrawRibbonCheckBoxOnList(CDC * p0, CMFCRibbonCheckBox * p1, CRect p2, BOOL p3, BOOL p4); // retail slot 176
+    virtual COLORREF GetRibbonHyperlinkTextColor(CMFCRibbonLinkCtrl * p0); // retail slot 177
+    virtual COLORREF GetRibbonStatusBarTextColor(CMFCRibbonStatusBar * p0); // retail slot 178
+    virtual COLORREF GetRibbonEditBackgroundColor(CMFCRibbonRichEditCtrl * p0, BOOL p1, BOOL p2, BOOL p3); // retail slot 179
+    virtual void OnDrawRibbonColorPaletteBox(CDC * p0, CMFCRibbonColorButton * p1, CMFCRibbonGalleryIcon * p2, COLORREF p3, CRect p4, BOOL p5, BOOL p6, BOOL p7, BOOL p8, BOOL p9); // retail slot 180
+    virtual BOOL DrawTextOnGlass(CDC * p0, CString p1, CRect p2, DWORD p3, int p4, COLORREF p5); // retail slot 181
+    virtual BOOL OnEraseMDIClientArea(CDC * p0, CRect p1); // retail slot 182
+    virtual BOOL GetToolTipInfo(CMFCToolTipInfo & p0, UINT p1); // retail slot 183
+    virtual void OnFillToolTip(CDC * p0, CMFCToolTipCtrl * p1, CRect p2, COLORREF & p3, COLORREF & p4); // retail slot 184
+    virtual int GetMenuImageMargin() const; // retail slot 185
+    virtual int GetPopupMenuGap() const; // retail slot 186
+    virtual CRect GetMenuImageFrameOffset() const; // retail slot 187
+    virtual int GetToolBarCustomizeButtonMargin() const; // retail slot 188
+    virtual BOOL IsOffsetPressedButton() const; // retail slot 189
+    virtual BOOL IsOfficeXPStyleMenus() const; // retail slot 190
+    virtual int GetPopupMenuBorderSize() const; // retail slot 191
+    virtual int GetShowAllMenuItemsHeight(CDC * p0, const CSize & p1); // retail slot 192
+    virtual void OnDrawShowAllMenuItems(CDC * p0, CRect p1, CMFCVisualManager::AFX_BUTTON_STATE p2); // retail slot 193
+
+    // Existing convenience methods have no slot in the retail interface.
     void OnDrawMenuImage(CDC* pDC, const CRect& rect, const CRect& rectImage);
     void OnDrawCaptionButtonIcon(CDC* pDC, CMFCCaptionButton* pButton, CMenuImages::IMAGES_IDS id, BOOL bHorz, BOOL bMaximized);
     void OnDrawDockingBarScrollButton(CDC* pDC, CMFCToolBarButton* pButton, BOOL bUp, BOOL bHorz);
@@ -707,6 +621,10 @@ public:
     void OnDrawRibbonEdit(CDC* pDC, CMFCRibbonEdit* pEdit, CRect rect, BOOL bIsHighlighted, BOOL bIsPaneHighlighted, BOOL bIsDisabled);
     void OnDrawRibbonQATSeparator(CDC* pDC, CMFCRibbonSeparator* pSeparator, CRect rect);
     void OnDrawTabButton(CDC* pDC, CRect rect, const CMFCBaseTabCtrl* pTabWnd, int nID, BOOL bIsHilited, BOOL bIsPressed);
+
+    COLORREF GetHighlightedColor(UINT nColorIndex) const;
+    static COLORREF GetThemeColor(COLORREF clrBase, int nIntensity);
+
 protected:
 public:
     // Retail members, in header order (layout.py, MSVC x64).
@@ -775,17 +693,13 @@ public:
     virtual ~CMFCVisualManagerOfficeXP();
     static CObject* AFXAPI CreateObject();
 public:
-    // Retail slots 194/195 are exported drawing operations installed by the constructor.
-    virtual void _visualSlot194() {}
-    virtual void _visualSlot195() {}
-    // Retail slot 196: void CMFCVisualManagerOfficeXP::CreateGripperBrush(). Installed by the constructor.
-    virtual void _visualSlot196() {}
-    // Retail slot 197: void CMFCVisualManagerOfficeXP::ExtendMenuButton(CMFCToolBarMenuButton *, CRect &). Installed by the constructor.
-    virtual void _visualSlot197() {}
-    // Retail slot 198: COLORREF CMFCVisualManagerOfficeXP::GetWindowColor() const. Installed by the constructor.
-    virtual void _visualSlot198() {}
-    // Retail slot 199: void CMFCVisualManagerOfficeXP::OnFillHighlightedArea(CDC *, CRect, CBrush *, CMFCToolBarButton *). Installed by the constructor.
-    virtual void _visualSlot199() {}
+    virtual void OnHighlightQuickCustomizeMenuButton(CDC * p0, CMFCToolBarMenuButton * p1, CRect p2); // retail slot 194
+    virtual void OnDrawCaptionButtonIcon(CDC * p0, CMFCCaptionButton * p1, CMenuImages::IMAGES_IDS p2, BOOL p3, BOOL p4, CPoint p5); // retail slot 195
+    virtual void CreateGripperBrush(); // retail slot 196
+    virtual void ExtendMenuButton(CMFCToolBarMenuButton * p0, CRect & p1); // retail slot 197
+    virtual COLORREF GetWindowColor() const; // retail slot 198
+    virtual void OnFillHighlightedArea(CDC * p0, CRect p1, CBrush * p2, CMFCToolBarButton * p3); // retail slot 199
+
 protected:
 public:
     // Retail members, in header order (layout.py, MSVC x64).
@@ -827,14 +741,17 @@ public:
     virtual ~CMFCVisualManagerOffice2003();
     static CObject* AFXAPI CreateObject();
 public:
-    // Retail slot 200: COLORREF CMFCVisualManagerOffice2003::GetBaseThemeColor(). Installed by the constructor.
-    virtual void _visualSlot200() {}
-    // Retail slot 201: void CMFCVisualManagerOffice2003::DrawCustomizeButton(CDC *, CRect, BOOL, CMFCVisualManager::AFX_BUTTON_STATE, BOOL, BOOL). Installed by the constructor.
-    virtual void _visualSlot201() {}
-    // Retail slot 202: COLORREF CMFCVisualManagerOffice2003::GetHighlightMenuItemColor() const. Installed by the constructor.
-    virtual void _visualSlot202() {}
-    // Retail slot 203: void CMFCVisualManagerOffice2003::ModifyGlobalColors(). Installed by the constructor.
-    virtual void _visualSlot203() {}
+    virtual void OnHighlightQuickCustomizeMenuButton(CDC * p0, CMFCToolBarMenuButton * p1, CRect p2); // retail slot 194
+    virtual void OnDrawCaptionButtonIcon(CDC * p0, CMFCCaptionButton * p1, CMenuImages::IMAGES_IDS p2, BOOL p3, BOOL p4, CPoint p5); // retail slot 195
+    virtual void CreateGripperBrush(); // retail slot 196
+    virtual void ExtendMenuButton(CMFCToolBarMenuButton * p0, CRect & p1); // retail slot 197
+    virtual COLORREF GetWindowColor() const; // retail slot 198
+    virtual void OnFillHighlightedArea(CDC * p0, CRect p1, CBrush * p2, CMFCToolBarButton * p3); // retail slot 199
+    virtual COLORREF GetBaseThemeColor(); // retail slot 200
+    virtual void DrawCustomizeButton(CDC * p0, CRect p1, BOOL p2, CMFCVisualManager::AFX_BUTTON_STATE p3, BOOL p4, BOOL p5); // retail slot 201
+    virtual COLORREF GetHighlightMenuItemColor() const; // retail slot 202
+    virtual void ModifyGlobalColors(); // retail slot 203
+
 protected:
 public:
     // Retail members, in header order (layout.py, MSVC x64).
@@ -894,6 +811,18 @@ public:
     static CObject* AFXAPI CreateObject();
     static int SetStyle(Style style, const wchar_t* lpszPath = nullptr);
     static Style GetStyle();
+    virtual void OnHighlightQuickCustomizeMenuButton(CDC * p0, CMFCToolBarMenuButton * p1, CRect p2); // retail slot 194
+    virtual void OnDrawCaptionButtonIcon(CDC * p0, CMFCCaptionButton * p1, CMenuImages::IMAGES_IDS p2, BOOL p3, BOOL p4, CPoint p5); // retail slot 195
+    virtual void CreateGripperBrush(); // retail slot 196
+    virtual void ExtendMenuButton(CMFCToolBarMenuButton * p0, CRect & p1); // retail slot 197
+    virtual COLORREF GetWindowColor() const; // retail slot 198
+    virtual void OnFillHighlightedArea(CDC * p0, CRect p1, CBrush * p2, CMFCToolBarButton * p3); // retail slot 199
+    virtual COLORREF GetBaseThemeColor(); // retail slot 200
+    virtual void DrawCustomizeButton(CDC * p0, CRect p1, BOOL p2, CMFCVisualManager::AFX_BUTTON_STATE p3, BOOL p4, BOOL p5); // retail slot 201
+    virtual COLORREF GetHighlightMenuItemColor() const; // retail slot 202
+    virtual void ModifyGlobalColors(); // retail slot 203
+    virtual void CleanUp(); // retail slot 204
+
 protected:
 public:
     // Retail members, in header order (layout.py, MSVC x64).
@@ -1152,6 +1081,17 @@ public:
     virtual ~CMFCVisualManagerVS2005();
     static CObject* AFXAPI CreateObject();
 public:
+    virtual void OnHighlightQuickCustomizeMenuButton(CDC * p0, CMFCToolBarMenuButton * p1, CRect p2); // retail slot 194
+    virtual void OnDrawCaptionButtonIcon(CDC * p0, CMFCCaptionButton * p1, CMenuImages::IMAGES_IDS p2, BOOL p3, BOOL p4, CPoint p5); // retail slot 195
+    virtual void CreateGripperBrush(); // retail slot 196
+    virtual void ExtendMenuButton(CMFCToolBarMenuButton * p0, CRect & p1); // retail slot 197
+    virtual COLORREF GetWindowColor() const; // retail slot 198
+    virtual void OnFillHighlightedArea(CDC * p0, CRect p1, CBrush * p2, CMFCToolBarButton * p3); // retail slot 199
+    virtual COLORREF GetBaseThemeColor(); // retail slot 200
+    virtual void DrawCustomizeButton(CDC * p0, CRect p1, BOOL p2, CMFCVisualManager::AFX_BUTTON_STATE p3, BOOL p4, BOOL p5); // retail slot 201
+    virtual COLORREF GetHighlightMenuItemColor() const; // retail slot 202
+    virtual void ModifyGlobalColors(); // retail slot 203
+
 protected:
 public:
     // Retail members, in header order (layout.py, MSVC x64).
@@ -1180,6 +1120,13 @@ public:
     virtual ~CMFCVisualManagerWindows();
     CSize GetCaptionButtonExtraBorder() const override;
     static CObject* AFXAPI CreateObject();
+    virtual void OnHighlightQuickCustomizeMenuButton(CDC * p0, CMFCToolBarMenuButton * p1, CRect p2); // retail slot 194
+    virtual void OnDrawCaptionButtonIcon(CDC * p0, CMFCCaptionButton * p1, CMenuImages::IMAGES_IDS p2, BOOL p3, BOOL p4, CPoint p5); // retail slot 195
+    virtual void CreateGripperBrush(); // retail slot 196
+    virtual void ExtendMenuButton(CMFCToolBarMenuButton * p0, CRect & p1); // retail slot 197
+    virtual COLORREF GetWindowColor() const; // retail slot 198
+    virtual void OnFillHighlightedArea(CDC * p0, CRect p1, CBrush * p2, CMFCToolBarButton * p3); // retail slot 199
+
 protected:
 public:
     // Retail members, in header order (layout.py, MSVC x64).
@@ -1193,6 +1140,18 @@ public:
     virtual ~CMFCVisualManagerWindows7();
     static CObject* AFXAPI CreateObject();
     static int SetStyle(const wchar_t* lpszPath);
+    virtual void OnHighlightQuickCustomizeMenuButton(CDC * p0, CMFCToolBarMenuButton * p1, CRect p2); // retail slot 194
+    virtual void OnDrawCaptionButtonIcon(CDC * p0, CMFCCaptionButton * p1, CMenuImages::IMAGES_IDS p2, BOOL p3, BOOL p4, CPoint p5); // retail slot 195
+    virtual void CreateGripperBrush(); // retail slot 196
+    virtual void ExtendMenuButton(CMFCToolBarMenuButton * p0, CRect & p1); // retail slot 197
+    virtual COLORREF GetWindowColor() const; // retail slot 198
+    virtual void OnFillHighlightedArea(CDC * p0, CRect p1, CBrush * p2, CMFCToolBarButton * p3); // retail slot 199
+    virtual void DrawSeparator(CDC * p0, const CRect & p1, CPen & p2, CPen & p3, BOOL p4); // retail slot 200
+    virtual void DrawNcBtn(CDC * p0, const CRect & p1, UINT p2, AFX_BUTTON_STATE p3, BOOL p4, BOOL p5, BOOL p6); // retail slot 201
+    virtual void DrawNcText(CDC * p0, CRect & p1, const CString & p2, BOOL p3, BOOL p4, BOOL p5, BOOL p6, int p7, COLORREF p8); // retail slot 202
+    virtual void CleanUp(); // retail slot 203
+    virtual void OnDrawRadioButton(CDC * p0, CRect p1, BOOL p2, BOOL p3, BOOL p4, BOOL p5); // retail slot 204
+
 protected:
 public:
     // Retail members, in header order (layout.py, MSVC x64).
@@ -1638,7 +1597,7 @@ public:
     UINT m_ahSlideMode; // +0x474
     CMFCAutoHideButton * m_pAutoHideButton; // +0x478
     CMFCAutoHideBar * m_pAutoHideBar; // +0x480
-    CObArray m_arrButtons; // +0x488
+    CTypedPtrArray<CObArray, CMFCCaptionButton*> m_arrButtons; // +0x488
     CRuntimeClass * m_pTabbedControlBarRTC; // +0x4b0
     CToolTipCtrl * m_pToolTip; // +0x4b8
     HWND m_hDefaultSlider; // +0x4c0
@@ -1647,6 +1606,14 @@ public:
     UINT m_nHit; // +0x4d4
     BOOL m_bCaptionButtonsCaptured; // +0x4d8
 };
+static_assert(sizeof(CDockablePane) == 0x4e0);
+static_assert(offsetof(CDockablePane, m_pAutoHideButton) == 0x478);
+static_assert(offsetof(CDockablePane, m_arrButtons) == 0x488);
+static_assert(offsetof(CDockablePane, m_pTabbedControlBarRTC) == 0x4b0);
+static_assert(offsetof(CDockablePane, m_hDefaultSlider) == 0x4c0);
+static_assert(offsetof(CDockablePane, m_nHot) == 0x4d0);
+static_assert(offsetof(CDockablePane, m_bCaptionButtonsCaptured) == 0x4d8);
+
 
 //=============================================================================
 // CMFCToolBarButton
@@ -2346,17 +2313,101 @@ public:
     CMFCButton();
     virtual ~CMFCButton();
 
-    void SetImage(HICON hIcon, BOOL bAutoDestroy = TRUE, HICON hIconHot = nullptr, BOOL bAlphaBlend = FALSE);
+    void SetImage(HICON hIcon, BOOL bAutoDestroy = TRUE, HICON hIconHot = nullptr, HICON hIconDisabled = nullptr, BOOL bAlphaBlend = FALSE);
+    void SetIconImages(HICON icon, BOOL destroy, HICON hot, BOOL checked, HICON disabled, BOOL alpha);
+    void SetBitmapImages(HBITMAP bitmap, BOOL destroy, HBITMAP hot, BOOL mapColors, BOOL checked, HBITMAP disabled);
     void SetFaceColor(COLORREF crFace, BOOL bRedraw = TRUE);
     void SetTextColor(COLORREF crText);
     void SetTextHotColor(COLORREF crTextHot);
     BOOL IsOwnerDraw() const;
     void EnableFullTextTooltip(BOOL bEnable = TRUE);
     void SetTooltip(const wchar_t* lpszToolTipText);
-
-protected:
-    char _mfcbutton_padding[64];
+public: // Retail data layout (layout.py, MSVC x64).
+    int m_nFlatStyle; // 0xe8
+    int m_nAlignStyle; // 0xec
+    BOOL m_bRightImage; // 0xf0
+    BOOL m_bTopImage; // 0xf4
+    BOOL m_bTransparent; // 0xf8
+    BOOL m_bDrawFocus; // 0xfc
+    BOOL m_bHighlightChecked; // 0x100
+    BOOL m_bGrayDisabled; // 0x104
+    BOOL m_bResponseOnButtonDown; // 0x108
+    BOOL m_bDontUseWinXPTheme; // 0x10c
+    BOOL m_bWasDblClk; // 0x110
+    BOOL m_bPushed; // 0x114
+    BOOL m_bClickiedInside; // 0x118
+    BOOL m_bHighlighted; // 0x11c
+    BOOL m_bCaptured; // 0x120
+    BOOL m_bHover; // 0x124
+    BOOL m_bChecked; // 0x128
+    BOOL m_bCheckButton; // 0x12c
+    BOOL m_bRadioButton; // 0x130
+    BOOL m_bAutoCheck; // 0x134
+    BOOL m_bAutoDestroyImage; // 0x138
+    BOOL m_bFullTextTooltip; // 0x13c
+    BOOL m_bDelayFullTextTooltipSet; // 0x140
+    int m_nAutoRepeatTimeDelay; // 0x144
+    CSize m_sizeImage; // 0x148
+    CSize m_sizePushOffset; // 0x150
+    CMFCToolBarImages m_Image; // 0x158
+    CMFCToolBarImages m_ImageHot; // 0x2f0
+    CMFCToolBarImages m_ImageDisabled; // 0x488
+    CMFCToolBarImages m_ImageChecked; // 0x620
+    CMFCToolBarImages m_ImageCheckedHot; // 0x7b8
+    CMFCToolBarImages m_ImageCheckedDisabled; // 0x950
+    int m_nStdImageId; // 0xae8
+    int m_nStdImageDisabledId; // 0xaec
+    int m_StdImageState; // 0xaf0
+    CToolTipCtrl * m_pToolTip; // 0xaf8
+    HFONT m_hFont; // 0xb00
+    HCURSOR m_hCursor; // 0xb08
+    COLORREF m_clrRegular; // 0xb10
+    COLORREF m_clrHover; // 0xb14
+    COLORREF m_clrFace; // 0xb18
 };
+static_assert(sizeof(CMFCButton) == 0xb20);
+static_assert(offsetof(CMFCButton, m_nFlatStyle) == 0xe8);
+static_assert(offsetof(CMFCButton, m_nAlignStyle) == 0xec);
+static_assert(offsetof(CMFCButton, m_bRightImage) == 0xf0);
+static_assert(offsetof(CMFCButton, m_bTopImage) == 0xf4);
+static_assert(offsetof(CMFCButton, m_bTransparent) == 0xf8);
+static_assert(offsetof(CMFCButton, m_bDrawFocus) == 0xfc);
+static_assert(offsetof(CMFCButton, m_bHighlightChecked) == 0x100);
+static_assert(offsetof(CMFCButton, m_bGrayDisabled) == 0x104);
+static_assert(offsetof(CMFCButton, m_bResponseOnButtonDown) == 0x108);
+static_assert(offsetof(CMFCButton, m_bDontUseWinXPTheme) == 0x10c);
+static_assert(offsetof(CMFCButton, m_bWasDblClk) == 0x110);
+static_assert(offsetof(CMFCButton, m_bPushed) == 0x114);
+static_assert(offsetof(CMFCButton, m_bClickiedInside) == 0x118);
+static_assert(offsetof(CMFCButton, m_bHighlighted) == 0x11c);
+static_assert(offsetof(CMFCButton, m_bCaptured) == 0x120);
+static_assert(offsetof(CMFCButton, m_bHover) == 0x124);
+static_assert(offsetof(CMFCButton, m_bChecked) == 0x128);
+static_assert(offsetof(CMFCButton, m_bCheckButton) == 0x12c);
+static_assert(offsetof(CMFCButton, m_bRadioButton) == 0x130);
+static_assert(offsetof(CMFCButton, m_bAutoCheck) == 0x134);
+static_assert(offsetof(CMFCButton, m_bAutoDestroyImage) == 0x138);
+static_assert(offsetof(CMFCButton, m_bFullTextTooltip) == 0x13c);
+static_assert(offsetof(CMFCButton, m_bDelayFullTextTooltipSet) == 0x140);
+static_assert(offsetof(CMFCButton, m_nAutoRepeatTimeDelay) == 0x144);
+static_assert(offsetof(CMFCButton, m_sizeImage) == 0x148);
+static_assert(offsetof(CMFCButton, m_sizePushOffset) == 0x150);
+static_assert(offsetof(CMFCButton, m_Image) == 0x158);
+static_assert(offsetof(CMFCButton, m_ImageHot) == 0x2f0);
+static_assert(offsetof(CMFCButton, m_ImageDisabled) == 0x488);
+static_assert(offsetof(CMFCButton, m_ImageChecked) == 0x620);
+static_assert(offsetof(CMFCButton, m_ImageCheckedHot) == 0x7b8);
+static_assert(offsetof(CMFCButton, m_ImageCheckedDisabled) == 0x950);
+static_assert(offsetof(CMFCButton, m_nStdImageId) == 0xae8);
+static_assert(offsetof(CMFCButton, m_nStdImageDisabledId) == 0xaec);
+static_assert(offsetof(CMFCButton, m_StdImageState) == 0xaf0);
+static_assert(offsetof(CMFCButton, m_pToolTip) == 0xaf8);
+static_assert(offsetof(CMFCButton, m_hFont) == 0xb00);
+static_assert(offsetof(CMFCButton, m_hCursor) == 0xb08);
+static_assert(offsetof(CMFCButton, m_clrRegular) == 0xb10);
+static_assert(offsetof(CMFCButton, m_clrHover) == 0xb14);
+static_assert(offsetof(CMFCButton, m_clrFace) == 0xb18);
+
 
 //=============================================================================
 // CMFCPopupMenu - Feature Pack popup menu
@@ -2793,6 +2844,33 @@ protected:
 //=============================================================================
 // CMFCPropertyGridProperty - Property grid property
 //=============================================================================
+#include "control_list.h"
+class CHeaderCtrl : public CWnd {};
+class CMFCHeaderCtrl : public CHeaderCtrl {
+public:
+    CMFCHeaderCtrl();
+    virtual ~CMFCHeaderCtrl();
+public: // Retail data layout (layout.py, MSVC x64).
+    alignas(8) unsigned char m_mapColumnsStatus[0x38]; // class CMap<int, int, int, int>, unmodelled storage // 0xe8
+    BOOL m_bIsMousePressed; // 0x120
+    BOOL m_bMultipleSort; // 0x124
+    BOOL m_bAscending; // 0x128
+    BOOL m_bTracked; // 0x12c
+    BOOL m_bIsDlgControl; // 0x130
+    int m_nHighlightedItem; // 0x134
+    HFONT m_hFont; // 0x138
+};
+static_assert(sizeof(CMFCHeaderCtrl) == 0x140);
+static_assert(offsetof(CMFCHeaderCtrl, m_mapColumnsStatus) == 0xe8);
+static_assert(offsetof(CMFCHeaderCtrl, m_bIsMousePressed) == 0x120);
+static_assert(offsetof(CMFCHeaderCtrl, m_bMultipleSort) == 0x124);
+static_assert(offsetof(CMFCHeaderCtrl, m_bAscending) == 0x128);
+static_assert(offsetof(CMFCHeaderCtrl, m_bTracked) == 0x12c);
+static_assert(offsetof(CMFCHeaderCtrl, m_bIsDlgControl) == 0x130);
+static_assert(offsetof(CMFCHeaderCtrl, m_nHighlightedItem) == 0x134);
+static_assert(offsetof(CMFCHeaderCtrl, m_hFont) == 0x138);
+
+
 class CMFCPropertyGridProperty : public CObject {
     DECLARE_DYNAMIC(CMFCPropertyGridProperty)
 public:
@@ -2865,20 +2943,95 @@ protected:
     void SetModifiedFlag();
     virtual BOOL OnRotateListValue(BOOL bForward = TRUE);
 
-    CString m_strName;
-    COleVariant m_varValue;
-    CString m_strDescr;
-    DWORD_PTR m_dwData;
-    BOOL m_bModified;
-    BOOL m_bEnabled;
-    BOOL m_bVisible;
-    BOOL m_bExpanded;
-    char _propgridproperty_padding[64];
+public: // Retail data layout (layout.py, MSVC x64).
+    COleVariant m_varValue; // 0x8
+    COleVariant m_varValueOrig; // 0x20
+    DWORD_PTR m_dwData; // 0x38
+    DWORD m_dwFlags; // 0x40
+    CRect m_Rect; // 0x44
+    CRect m_rectButton; // 0x54
+    BOOL m_bButtonIsDown; // 0x64
+    BOOL m_bButtonIsFocused; // 0x68
+    BOOL m_bInPlaceEdit; // 0x6c
+    BOOL m_bGroup; // 0x70
+    BOOL m_bExpanded; // 0x74
+    BOOL m_bEnabled; // 0x78
+    BOOL m_bAllowEdit; // 0x7c
+    BOOL m_bIsValueList; // 0x80
+    BOOL m_bNameIsTruncated; // 0x84
+    BOOL m_bValueIsTruncated; // 0x88
+    union { BOOL m_bIsModified; BOOL m_bModified; }; // 0x8c
+    union { BOOL m_bIsVisible; BOOL m_bVisible; }; // 0x90
+    int m_nMinValue; // 0x94
+    int m_nMaxValue; // 0x98
+    CString m_strName; // 0xa0
+    CString m_strDescr; // 0xa8
+    CString m_strEditMask; // 0xb0
+    CString m_strEditTempl; // 0xb8
+    CString m_strValidChars; // 0xc0
+    OpenMFCControlList<CString> m_lstOptions; // 0xc8
+    CWnd * m_pWndInPlace; // 0x100
+    CComboBox * m_pWndCombo; // 0x108
+    CSpinButtonCtrl * m_pWndSpin; // 0x110
+    CMFCPropertyGridCtrl * m_pWndList; // 0x118
+    CMFCPropertyGridProperty * m_pParent; // 0x120
+    OpenMFCControlList<CMFCPropertyGridProperty*> m_lstSubItems; // 0x128
 };
+static_assert(sizeof(CMFCPropertyGridProperty) == 0x160);
+static_assert(offsetof(CMFCPropertyGridProperty, m_varValue) == 0x8);
+static_assert(offsetof(CMFCPropertyGridProperty, m_varValueOrig) == 0x20);
+static_assert(offsetof(CMFCPropertyGridProperty, m_dwData) == 0x38);
+static_assert(offsetof(CMFCPropertyGridProperty, m_dwFlags) == 0x40);
+static_assert(offsetof(CMFCPropertyGridProperty, m_Rect) == 0x44);
+static_assert(offsetof(CMFCPropertyGridProperty, m_rectButton) == 0x54);
+static_assert(offsetof(CMFCPropertyGridProperty, m_bButtonIsDown) == 0x64);
+static_assert(offsetof(CMFCPropertyGridProperty, m_bButtonIsFocused) == 0x68);
+static_assert(offsetof(CMFCPropertyGridProperty, m_bInPlaceEdit) == 0x6c);
+static_assert(offsetof(CMFCPropertyGridProperty, m_bGroup) == 0x70);
+static_assert(offsetof(CMFCPropertyGridProperty, m_bExpanded) == 0x74);
+static_assert(offsetof(CMFCPropertyGridProperty, m_bEnabled) == 0x78);
+static_assert(offsetof(CMFCPropertyGridProperty, m_bAllowEdit) == 0x7c);
+static_assert(offsetof(CMFCPropertyGridProperty, m_bIsValueList) == 0x80);
+static_assert(offsetof(CMFCPropertyGridProperty, m_bNameIsTruncated) == 0x84);
+static_assert(offsetof(CMFCPropertyGridProperty, m_bValueIsTruncated) == 0x88);
+static_assert(offsetof(CMFCPropertyGridProperty, m_bIsModified) == 0x8c);
+static_assert(offsetof(CMFCPropertyGridProperty, m_bIsVisible) == 0x90);
+static_assert(offsetof(CMFCPropertyGridProperty, m_nMinValue) == 0x94);
+static_assert(offsetof(CMFCPropertyGridProperty, m_nMaxValue) == 0x98);
+static_assert(offsetof(CMFCPropertyGridProperty, m_strName) == 0xa0);
+static_assert(offsetof(CMFCPropertyGridProperty, m_strDescr) == 0xa8);
+static_assert(offsetof(CMFCPropertyGridProperty, m_strEditMask) == 0xb0);
+static_assert(offsetof(CMFCPropertyGridProperty, m_strEditTempl) == 0xb8);
+static_assert(offsetof(CMFCPropertyGridProperty, m_strValidChars) == 0xc0);
+static_assert(offsetof(CMFCPropertyGridProperty, m_lstOptions) == 0xc8);
+static_assert(offsetof(CMFCPropertyGridProperty, m_pWndInPlace) == 0x100);
+static_assert(offsetof(CMFCPropertyGridProperty, m_pWndCombo) == 0x108);
+static_assert(offsetof(CMFCPropertyGridProperty, m_pWndSpin) == 0x110);
+static_assert(offsetof(CMFCPropertyGridProperty, m_pWndList) == 0x118);
+static_assert(offsetof(CMFCPropertyGridProperty, m_pParent) == 0x120);
+static_assert(offsetof(CMFCPropertyGridProperty, m_lstSubItems) == 0x128);
+
 
 //=============================================================================
 // CMFCPropertyGridCtrl - Property grid control
 //=============================================================================
+class CMFCPropertyGridToolTipCtrl : public CWnd {
+public:
+    CMFCPropertyGridToolTipCtrl();
+    ~CMFCPropertyGridToolTipCtrl() override;
+    CString m_strText; // 0xe8
+    CRect m_rectLast; // 0xf0
+    int m_nTextMargin; // 0x100
+    HFONT m_hFont; // 0x108
+    CWnd * m_pWndParent; // 0x110
+};
+static_assert(sizeof(CMFCPropertyGridToolTipCtrl) == 0x118);
+static_assert(offsetof(CMFCPropertyGridToolTipCtrl, m_strText) == 0xe8);
+static_assert(offsetof(CMFCPropertyGridToolTipCtrl, m_rectLast) == 0xf0);
+static_assert(offsetof(CMFCPropertyGridToolTipCtrl, m_nTextMargin) == 0x100);
+static_assert(offsetof(CMFCPropertyGridToolTipCtrl, m_hFont) == 0x108);
+static_assert(offsetof(CMFCPropertyGridToolTipCtrl, m_pWndParent) == 0x110);
+
 class CMFCPropertyGridCtrl : public CWnd {
     DECLARE_DYNAMIC(CMFCPropertyGridCtrl)
 public:
@@ -2886,7 +3039,7 @@ public:
     virtual ~CMFCPropertyGridCtrl();
 
     virtual BOOL Create(DWORD dwStyle, const RECT& rect, CWnd* pParentWnd, UINT nID);
-    int AddProperty(CMFCPropertyGridProperty* pProp, int nPos = -1, int bRedraw = TRUE);
+    int AddProperty(CMFCPropertyGridProperty* pProp, BOOL bRedraw = TRUE, BOOL bAdjustLayout = TRUE);
     int GetPropertyCount() const;
     CMFCPropertyGridProperty* GetProperty(int nIndex) const;
     BOOL DeleteProperty(CMFCPropertyGridProperty*& pProp, BOOL bRedraw = TRUE, BOOL bAdjustLayout = TRUE);
@@ -2912,27 +3065,179 @@ protected:
 
     int GetTotalItems(BOOL bIncludeHidden = TRUE) const;
     virtual int CompareProps(const CMFCPropertyGridProperty* pProp1, const CMFCPropertyGridProperty* pProp2) const;
-
-    char _propgridctrl_padding[128];
+public: // Retail data layout (layout.py, MSVC x64).
+    CToolTipCtrl m_ToolTip; // 0xe8
+    CMFCHeaderCtrl m_wndHeader; // 0x208
+    CMFCPropertyGridToolTipCtrl m_IPToolTip; // 0x348
+    CScrollBar m_wndScrollVert; // 0x460
+    BOOL m_bHeaderCtrl; // 0x548
+    BOOL m_bDescriptionArea; // 0x54c
+    BOOL m_bAlwaysShowUserTT; // 0x550
+    BOOL m_bAlphabeticMode; // 0x554
+    BOOL m_bVSDotNetLook; // 0x558
+    BOOL m_bMarkModifiedProperties; // 0x55c
+    CString m_strTrue; // 0x560
+    CString m_strFalse; // 0x568
+    TCHAR m_cListDelimeter; // 0x570
+    HFONT m_hFont; // 0x578
+    CFont m_fontBold; // 0x580
+    CRect m_rectList; // 0x590
+    int m_nDescrHeight; // 0x5a0
+    int m_nDescrRows; // 0x5a4
+    int m_nTooltipsCount; // 0x5a8
+    int m_nEditLeftMargin; // 0x5ac
+    int m_nBoldEditLeftMargin; // 0x5b0
+    int m_nBorderSize; // 0x5b4
+    int m_nHeaderHeight; // 0x5b8
+    int m_nRowHeight; // 0x5bc
+    int m_nLeftColumnWidth; // 0x5c0
+    int m_nVertScrollOffset; // 0x5c4
+    int m_nVertScrollTotal; // 0x5c8
+    int m_nVertScrollPage; // 0x5cc
+    CRect m_rectTrackHeader; // 0x5d0
+    CRect m_rectTrackDescr; // 0x5e0
+    BOOL m_bTracking; // 0x5f0
+    BOOL m_bTrackingDescr; // 0x5f4
+    BOOL m_bFocused; // 0x5f8
+    BOOL m_bControlBarColors; // 0x5fc
+    BOOL m_bGroupNameFullWidth; // 0x600
+    BOOL m_bShowDragContext; // 0x604
+    OpenMFCControlList<CMFCPropertyGridProperty*> m_lstProps; // 0x608
+    OpenMFCControlList<CMFCPropertyGridProperty*> m_lstTerminalProps; // 0x640
+    CMFCPropertyGridProperty * m_pSel; // 0x678
+    COLORREF m_clrGray; // 0x680
+    COLORREF m_clrBackground; // 0x684
+    COLORREF m_clrText; // 0x688
+    COLORREF m_clrGroupBackground; // 0x68c
+    COLORREF m_clrGroupText; // 0x690
+    COLORREF m_clrDescriptionBackground; // 0x694
+    COLORREF m_clrDescriptionText; // 0x698
+    COLORREF m_clrLine; // 0x69c
+    CBrush m_brBackground; // 0x6a0
+    CMFCPropertyGridProperty * m_pAccProp; // 0x6b0
 };
+static_assert(sizeof(CMFCPropertyGridCtrl) == 0x6b8);
+static_assert(offsetof(CMFCPropertyGridCtrl, m_ToolTip) == 0xe8);
+static_assert(offsetof(CMFCPropertyGridCtrl, m_wndHeader) == 0x208);
+static_assert(offsetof(CMFCPropertyGridCtrl, m_IPToolTip) == 0x348);
+static_assert(offsetof(CMFCPropertyGridCtrl, m_wndScrollVert) == 0x460);
+static_assert(offsetof(CMFCPropertyGridCtrl, m_bHeaderCtrl) == 0x548);
+static_assert(offsetof(CMFCPropertyGridCtrl, m_bDescriptionArea) == 0x54c);
+static_assert(offsetof(CMFCPropertyGridCtrl, m_bAlwaysShowUserTT) == 0x550);
+static_assert(offsetof(CMFCPropertyGridCtrl, m_bAlphabeticMode) == 0x554);
+static_assert(offsetof(CMFCPropertyGridCtrl, m_bVSDotNetLook) == 0x558);
+static_assert(offsetof(CMFCPropertyGridCtrl, m_bMarkModifiedProperties) == 0x55c);
+static_assert(offsetof(CMFCPropertyGridCtrl, m_strTrue) == 0x560);
+static_assert(offsetof(CMFCPropertyGridCtrl, m_strFalse) == 0x568);
+static_assert(offsetof(CMFCPropertyGridCtrl, m_cListDelimeter) == 0x570);
+static_assert(offsetof(CMFCPropertyGridCtrl, m_hFont) == 0x578);
+static_assert(offsetof(CMFCPropertyGridCtrl, m_fontBold) == 0x580);
+static_assert(offsetof(CMFCPropertyGridCtrl, m_rectList) == 0x590);
+static_assert(offsetof(CMFCPropertyGridCtrl, m_nDescrHeight) == 0x5a0);
+static_assert(offsetof(CMFCPropertyGridCtrl, m_nDescrRows) == 0x5a4);
+static_assert(offsetof(CMFCPropertyGridCtrl, m_nTooltipsCount) == 0x5a8);
+static_assert(offsetof(CMFCPropertyGridCtrl, m_nEditLeftMargin) == 0x5ac);
+static_assert(offsetof(CMFCPropertyGridCtrl, m_nBoldEditLeftMargin) == 0x5b0);
+static_assert(offsetof(CMFCPropertyGridCtrl, m_nBorderSize) == 0x5b4);
+static_assert(offsetof(CMFCPropertyGridCtrl, m_nHeaderHeight) == 0x5b8);
+static_assert(offsetof(CMFCPropertyGridCtrl, m_nRowHeight) == 0x5bc);
+static_assert(offsetof(CMFCPropertyGridCtrl, m_nLeftColumnWidth) == 0x5c0);
+static_assert(offsetof(CMFCPropertyGridCtrl, m_nVertScrollOffset) == 0x5c4);
+static_assert(offsetof(CMFCPropertyGridCtrl, m_nVertScrollTotal) == 0x5c8);
+static_assert(offsetof(CMFCPropertyGridCtrl, m_nVertScrollPage) == 0x5cc);
+static_assert(offsetof(CMFCPropertyGridCtrl, m_rectTrackHeader) == 0x5d0);
+static_assert(offsetof(CMFCPropertyGridCtrl, m_rectTrackDescr) == 0x5e0);
+static_assert(offsetof(CMFCPropertyGridCtrl, m_bTracking) == 0x5f0);
+static_assert(offsetof(CMFCPropertyGridCtrl, m_bTrackingDescr) == 0x5f4);
+static_assert(offsetof(CMFCPropertyGridCtrl, m_bFocused) == 0x5f8);
+static_assert(offsetof(CMFCPropertyGridCtrl, m_bControlBarColors) == 0x5fc);
+static_assert(offsetof(CMFCPropertyGridCtrl, m_bGroupNameFullWidth) == 0x600);
+static_assert(offsetof(CMFCPropertyGridCtrl, m_bShowDragContext) == 0x604);
+static_assert(offsetof(CMFCPropertyGridCtrl, m_lstProps) == 0x608);
+static_assert(offsetof(CMFCPropertyGridCtrl, m_lstTerminalProps) == 0x640);
+static_assert(offsetof(CMFCPropertyGridCtrl, m_pSel) == 0x678);
+static_assert(offsetof(CMFCPropertyGridCtrl, m_clrGray) == 0x680);
+static_assert(offsetof(CMFCPropertyGridCtrl, m_clrBackground) == 0x684);
+static_assert(offsetof(CMFCPropertyGridCtrl, m_clrText) == 0x688);
+static_assert(offsetof(CMFCPropertyGridCtrl, m_clrGroupBackground) == 0x68c);
+static_assert(offsetof(CMFCPropertyGridCtrl, m_clrGroupText) == 0x690);
+static_assert(offsetof(CMFCPropertyGridCtrl, m_clrDescriptionBackground) == 0x694);
+static_assert(offsetof(CMFCPropertyGridCtrl, m_clrDescriptionText) == 0x698);
+static_assert(offsetof(CMFCPropertyGridCtrl, m_clrLine) == 0x69c);
+static_assert(offsetof(CMFCPropertyGridCtrl, m_brBackground) == 0x6a0);
+static_assert(offsetof(CMFCPropertyGridCtrl, m_pAccProp) == 0x6b0);
+
 
 //=============================================================================
 // CMFCTasksPaneTask - Tasks pane task item
 //=============================================================================
+class CMFCTasksPanePropertyPage : public CObject {
+public:
+    CMFCTasksPanePropertyPage(const wchar_t* name, CMFCTasksPane* pane);
+    ~CMFCTasksPanePropertyPage() override;
+    virtual BOOL SetACCData(CWnd* parent, CAccessibilityData& data);
+    CString m_strName;
+    CMFCTasksPane* m_pTaskPane;
+};
+static_assert(sizeof(CMFCTasksPanePropertyPage) == 0x18);
+static_assert(offsetof(CMFCTasksPanePropertyPage, m_strName) == 8);
+static_assert(offsetof(CMFCTasksPanePropertyPage, m_pTaskPane) == 0x10);
+
 class CMFCTasksPaneTask : public CObject {
     DECLARE_DYNAMIC(CMFCTasksPaneTask)
 public:
     CMFCTasksPaneTask(UINT nID, const wchar_t* lpszLabel, int nIcon = -1, BOOL bIsSeparator = FALSE);
     virtual ~CMFCTasksPaneTask();
-
-protected:
-    char _taskspanetask_padding[32];
+public: // Retail data layout (layout.py, MSVC x64).
+    CMFCTasksPaneTaskGroup * m_pGroup; // 0x8
+    CString m_strName; // 0x10
+    CRect m_rect; // 0x18
+    int m_nIcon; // 0x28
+    int m_nWindowHeight; // 0x2c
+    UINT m_uiCommandID; // 0x30
+    DWORD_PTR m_dwUserData; // 0x38
+    HWND m_hwndTask; // 0x40
+    BOOL m_bAutoDestroyWindow; // 0x48
+    BOOL m_bVisible; // 0x4c
+    BOOL m_bEnabled; // 0x50
+    BOOL m_bIsSeparator; // 0x54
+    BOOL m_bIsBold; // 0x58
+    COLORREF m_clrText; // 0x5c
+    COLORREF m_clrTextHot; // 0x60
 };
+static_assert(sizeof(CMFCTasksPaneTask) == 0x68);
+static_assert(offsetof(CMFCTasksPaneTask, m_pGroup) == 0x8);
+static_assert(offsetof(CMFCTasksPaneTask, m_strName) == 0x10);
+static_assert(offsetof(CMFCTasksPaneTask, m_rect) == 0x18);
+static_assert(offsetof(CMFCTasksPaneTask, m_nIcon) == 0x28);
+static_assert(offsetof(CMFCTasksPaneTask, m_nWindowHeight) == 0x2c);
+static_assert(offsetof(CMFCTasksPaneTask, m_uiCommandID) == 0x30);
+static_assert(offsetof(CMFCTasksPaneTask, m_dwUserData) == 0x38);
+static_assert(offsetof(CMFCTasksPaneTask, m_hwndTask) == 0x40);
+static_assert(offsetof(CMFCTasksPaneTask, m_bAutoDestroyWindow) == 0x48);
+static_assert(offsetof(CMFCTasksPaneTask, m_bVisible) == 0x4c);
+static_assert(offsetof(CMFCTasksPaneTask, m_bEnabled) == 0x50);
+static_assert(offsetof(CMFCTasksPaneTask, m_bIsSeparator) == 0x54);
+static_assert(offsetof(CMFCTasksPaneTask, m_bIsBold) == 0x58);
+static_assert(offsetof(CMFCTasksPaneTask, m_clrText) == 0x5c);
+static_assert(offsetof(CMFCTasksPaneTask, m_clrTextHot) == 0x60);
+
 
 //=============================================================================
 // CMFCTasksPane - Tasks pane control
 //=============================================================================
-class CMFCTasksPane : public CBasePane {
+class CMFCTasksPaneToolBar : public CMFCToolBar {
+public:
+    CMFCTasksPaneToolBar();
+    ~CMFCTasksPaneToolBar() override;
+    CMFCToolBarMenuButton * m_pBtnBack; // 0x1350
+    CMFCToolBarMenuButton * m_pBtnForward; // 0x1358
+};
+static_assert(sizeof(CMFCTasksPaneToolBar) == 0x1360);
+static_assert(offsetof(CMFCTasksPaneToolBar, m_pBtnBack) == 0x1350);
+static_assert(offsetof(CMFCTasksPaneToolBar, m_pBtnForward) == 0x1358);
+
+class CMFCTasksPane : public CDockablePane {
     DECLARE_DYNAMIC(CMFCTasksPane)
 public:
     CMFCTasksPane();
@@ -2953,10 +3258,116 @@ public:
     void OnUpdateBack(CCmdUI* pCmdUI);
     void OnUpdateClose(CCmdUI* pCmdUI);
     void OnUpdateForward(CCmdUI* pCmdUI);
-
-protected:
-    char _taskspane_padding[128];
+public: // Retail data layout (layout.py, MSVC x64).
+    BOOL m_bCanCollapse; // 0x4e0
+    BOOL m_bUseNavigationToolbar; // 0x4e4
+    BOOL m_bHistoryMenuButtons; // 0x4e8
+    BOOL m_bUseScrollButtons; // 0x4ec
+    BOOL m_bAnimationEnabled; // 0x4f0
+    BOOL m_bOffsetCustomControls; // 0x4f4
+    BOOL m_bMenuBtnPressed; // 0x4f8
+    BOOL m_bWrapTasks; // 0x4fc
+    BOOL m_bWrapLabels; // 0x500
+    int m_iActivePage; // 0x504
+    int m_iScrollMode; // 0x508
+    int m_iScrollBtnHeight; // 0x50c
+    int m_nVertScrollOffset; // 0x510
+    int m_nVertScrollTotal; // 0x514
+    int m_nVertScrollPage; // 0x518
+    int m_nRowHeight; // 0x51c
+    int m_nAnimGroupExtraHeight; // 0x520
+    int m_nVertMargin; // 0x524
+    int m_nHorzMargin; // 0x528
+    int m_nGroupVertOffset; // 0x52c
+    int m_nGroupCaptionHeight; // 0x530
+    int m_nGroupCaptionHorzOffset; // 0x534
+    int m_nGroupCaptionVertOffset; // 0x538
+    int m_nTasksHorzOffset; // 0x53c
+    int m_nTasksIconHorzOffset; // 0x540
+    int m_nTasksIconVertOffset; // 0x544
+    int m_nMaxHistory; // 0x548
+    UINT m_uiToolbarBmpRes; // 0x54c
+    HFONT m_hFont; // 0x550
+    CFont m_fontBold; // 0x558
+    CFont m_fontBoldUnderline; // 0x568
+    CFont m_fontUnderline; // 0x578
+    CSize m_sizeIcon; // 0x588
+    CSize m_sizeToolbarImage; // 0x590
+    CSize m_sizeToolbarButton; // 0x598
+    CSize m_sizeAnim; // 0x5a0
+    CRect m_rectToolbar; // 0x5a8
+    CRect m_rectScrollUp; // 0x5b8
+    CRect m_rectScrollDn; // 0x5c8
+    CRect m_rectTasks; // 0x5d8
+    CMenu m_menuOther; // 0x5e8
+    CMFCTasksPaneTask * m_pHotTask; // 0x5f8
+    CMFCTasksPaneTask * m_pClickedTask; // 0x600
+    CObList m_lstTasksPanes; // 0x608
+    CObList m_lstTaskGroups; // 0x640
+    CString m_strCaption; // 0x678
+    CScrollBar m_wndScrollVert; // 0x680
+    CImageList m_lstIcons; // 0x768
+    CArray<int, int> m_arrHistoryStack; // 0x778
+    CMFCTasksPaneTaskGroup * m_pHotGroupCaption; // 0x7a0
+    CMFCTasksPaneTaskGroup * m_pClickedGroupCaption; // 0x7a8
+    CMFCTasksPaneTaskGroup * m_pAnimatedGroup; // 0x7b0
+    CMFCTasksPaneToolBar m_wndToolBar; // 0x7b8
 };
+static_assert(sizeof(CMFCTasksPane) == 0x1b18);
+static_assert(offsetof(CMFCTasksPane, m_bCanCollapse) == 0x4e0);
+static_assert(offsetof(CMFCTasksPane, m_bUseNavigationToolbar) == 0x4e4);
+static_assert(offsetof(CMFCTasksPane, m_bHistoryMenuButtons) == 0x4e8);
+static_assert(offsetof(CMFCTasksPane, m_bUseScrollButtons) == 0x4ec);
+static_assert(offsetof(CMFCTasksPane, m_bAnimationEnabled) == 0x4f0);
+static_assert(offsetof(CMFCTasksPane, m_bOffsetCustomControls) == 0x4f4);
+static_assert(offsetof(CMFCTasksPane, m_bMenuBtnPressed) == 0x4f8);
+static_assert(offsetof(CMFCTasksPane, m_bWrapTasks) == 0x4fc);
+static_assert(offsetof(CMFCTasksPane, m_bWrapLabels) == 0x500);
+static_assert(offsetof(CMFCTasksPane, m_iActivePage) == 0x504);
+static_assert(offsetof(CMFCTasksPane, m_iScrollMode) == 0x508);
+static_assert(offsetof(CMFCTasksPane, m_iScrollBtnHeight) == 0x50c);
+static_assert(offsetof(CMFCTasksPane, m_nVertScrollOffset) == 0x510);
+static_assert(offsetof(CMFCTasksPane, m_nVertScrollTotal) == 0x514);
+static_assert(offsetof(CMFCTasksPane, m_nVertScrollPage) == 0x518);
+static_assert(offsetof(CMFCTasksPane, m_nRowHeight) == 0x51c);
+static_assert(offsetof(CMFCTasksPane, m_nAnimGroupExtraHeight) == 0x520);
+static_assert(offsetof(CMFCTasksPane, m_nVertMargin) == 0x524);
+static_assert(offsetof(CMFCTasksPane, m_nHorzMargin) == 0x528);
+static_assert(offsetof(CMFCTasksPane, m_nGroupVertOffset) == 0x52c);
+static_assert(offsetof(CMFCTasksPane, m_nGroupCaptionHeight) == 0x530);
+static_assert(offsetof(CMFCTasksPane, m_nGroupCaptionHorzOffset) == 0x534);
+static_assert(offsetof(CMFCTasksPane, m_nGroupCaptionVertOffset) == 0x538);
+static_assert(offsetof(CMFCTasksPane, m_nTasksHorzOffset) == 0x53c);
+static_assert(offsetof(CMFCTasksPane, m_nTasksIconHorzOffset) == 0x540);
+static_assert(offsetof(CMFCTasksPane, m_nTasksIconVertOffset) == 0x544);
+static_assert(offsetof(CMFCTasksPane, m_nMaxHistory) == 0x548);
+static_assert(offsetof(CMFCTasksPane, m_uiToolbarBmpRes) == 0x54c);
+static_assert(offsetof(CMFCTasksPane, m_hFont) == 0x550);
+static_assert(offsetof(CMFCTasksPane, m_fontBold) == 0x558);
+static_assert(offsetof(CMFCTasksPane, m_fontBoldUnderline) == 0x568);
+static_assert(offsetof(CMFCTasksPane, m_fontUnderline) == 0x578);
+static_assert(offsetof(CMFCTasksPane, m_sizeIcon) == 0x588);
+static_assert(offsetof(CMFCTasksPane, m_sizeToolbarImage) == 0x590);
+static_assert(offsetof(CMFCTasksPane, m_sizeToolbarButton) == 0x598);
+static_assert(offsetof(CMFCTasksPane, m_sizeAnim) == 0x5a0);
+static_assert(offsetof(CMFCTasksPane, m_rectToolbar) == 0x5a8);
+static_assert(offsetof(CMFCTasksPane, m_rectScrollUp) == 0x5b8);
+static_assert(offsetof(CMFCTasksPane, m_rectScrollDn) == 0x5c8);
+static_assert(offsetof(CMFCTasksPane, m_rectTasks) == 0x5d8);
+static_assert(offsetof(CMFCTasksPane, m_menuOther) == 0x5e8);
+static_assert(offsetof(CMFCTasksPane, m_pHotTask) == 0x5f8);
+static_assert(offsetof(CMFCTasksPane, m_pClickedTask) == 0x600);
+static_assert(offsetof(CMFCTasksPane, m_lstTasksPanes) == 0x608);
+static_assert(offsetof(CMFCTasksPane, m_lstTaskGroups) == 0x640);
+static_assert(offsetof(CMFCTasksPane, m_strCaption) == 0x678);
+static_assert(offsetof(CMFCTasksPane, m_wndScrollVert) == 0x680);
+static_assert(offsetof(CMFCTasksPane, m_lstIcons) == 0x768);
+static_assert(offsetof(CMFCTasksPane, m_arrHistoryStack) == 0x778);
+static_assert(offsetof(CMFCTasksPane, m_pHotGroupCaption) == 0x7a0);
+static_assert(offsetof(CMFCTasksPane, m_pClickedGroupCaption) == 0x7a8);
+static_assert(offsetof(CMFCTasksPane, m_pAnimatedGroup) == 0x7b0);
+static_assert(offsetof(CMFCTasksPane, m_wndToolBar) == 0x7b8);
+
 
 //=============================================================================
 // CPaneFrameWnd - Floating pane frame window
@@ -3305,11 +3716,6 @@ protected:
 static_assert(sizeof(CMFCCaptionButton) == 0x38);
 static_assert(offsetof(CMFCCaptionButton, m_nHit) == 0x20);
 
-class CMFCHeaderCtrl : public CWnd {
-public:
-    CMFCHeaderCtrl() {}
-    char _pad[16];
-};
 
 class CMFCToolBarComboBoxButton : public CMFCToolBarButton {
     DECLARE_SERIAL(CMFCToolBarComboBoxButton)
@@ -3601,7 +4007,7 @@ private:
 };
 
 class CTagManager : public CObject {
-    DECLARE_DYNAMIC(CTagManager)
+
 public:
     explicit CTagManager(const wchar_t* lpszBuffer = nullptr);
     virtual ~CTagManager();
@@ -3610,7 +4016,7 @@ public:
     BOOL LoadFromFile(const wchar_t* lpszFileName);
     BOOL LoadFromResource(UINT uiResId, const wchar_t* lpszResType);
     BOOL LoadFromResource(const wchar_t* lpszResName, const wchar_t* lpszResType);
-    BOOL ExcludeTag(const wchar_t* lpszTag, CString& strValue, BOOL bTrim = TRUE);
+    BOOL ExcludeTag(const wchar_t* lpszTag, CString& strValue, BOOL bIsCharsList = FALSE);
 
     BOOL ReadBool(const CString& strTag, int& value);
     BOOL ReadColor(const CString& strTag, COLORREF& value);
@@ -3627,10 +4033,12 @@ public:
     static BOOL ParseRect(const CString& strValue, CRect& value);
     static BOOL ParseSize(const CString& strValue, CSize& value);
     static BOOL ParseString(const CString& strValue, const CString& strSeparators, CStringArray& values, BOOL bTrim = TRUE, BOOL bRemoveEmpty = TRUE);
-
-protected:
-    char _tagmanager_padding[32];
+public: // Retail data layout (layout.py, MSVC x64).
+    CString m_strBuffer; // 0x8
 };
+static_assert(sizeof(CTagManager) == 0x10);
+static_assert(offsetof(CTagManager, m_strBuffer) == 0x8);
+
 
 class CTooltipManager : public CObject {
     DECLARE_DYNAMIC(CTooltipManager)
@@ -3706,9 +4114,14 @@ public:
     LPITEMIDLIST GetNextItem(LPCITEMIDLIST pidl);
     BOOL GetParentItem(LPCITEMIDLIST pidl, LPITEMIDLIST& pidlParent);
     HRESULT ItemFromPath(const wchar_t* lpszPath, LPITEMIDLIST& pidl);
-    IMalloc* m_pMalloc;
-    const wchar_t* m_lpszInitialPath;
+public: // Retail data layout (layout.py, MSVC x64).
+    LPMALLOC m_pMalloc; // 0x8
+    LPCTSTR m_lpszInitialPath; // 0x10
 };
+static_assert(sizeof(CShellManager) == 0x18);
+static_assert(offsetof(CShellManager, m_pMalloc) == 0x8);
+static_assert(offsetof(CShellManager, m_lpszInitialPath) == 0x10);
+
 
 class CWinAppEx : public CWinApp {
     DECLARE_DYNAMIC(CWinAppEx)
@@ -3761,13 +4174,111 @@ public:
     int m_iSavedVersionMinor; // +0x1c4
 };
 
+class CMFCDesktopAlertWndButton : public CMFCButton {
+public: CMFCDesktopAlertWndButton();
+    virtual ~CMFCDesktopAlertWndButton();
+public: // Retail data layout (layout.py, MSVC x64).
+    BOOL m_bIsCaptionButton; // 0xb20
+    BOOL m_bIsCloseButton; // 0xb24
+};
+static_assert(sizeof(CMFCDesktopAlertWndButton) == 0xb28);
+static_assert(offsetof(CMFCDesktopAlertWndButton, m_bIsCaptionButton) == 0xb20);
+static_assert(offsetof(CMFCDesktopAlertWndButton, m_bIsCloseButton) == 0xb24);
+
 class CMFCDesktopAlertWnd : public CWnd {
-public: CMFCDesktopAlertWnd() {} char _pad[16]; };
-class CMFCDesktopAlertWndButton : public CObject {
-public: CMFCDesktopAlertWndButton() {} char _pad[16]; };
-class CMFCStatusBar : public CStatusBar {
+public: CMFCDesktopAlertWnd();
+    virtual ~CMFCDesktopAlertWnd();
+public: // Retail data layout (layout.py, MSVC x64).
+    CWnd * m_pWndOwner; // 0xe8
+    CPoint m_ptLastPos; // 0xf0
+    CPoint m_ptStartMove; // 0xf8
+    BOOL m_bMoving; // 0x100
+    BOOL m_bIsActive; // 0x104
+    BOOL m_bHasCloseButton; // 0x108
+    BOOL m_bSmallCaption; // 0x10c
+    UINT m_uiDlgResID; // 0x110
+    int m_nAutoCloseTime; // 0x114
+    int m_nBtnMarginVert; // 0x118
+    int m_nBtnMarginHorz; // 0x11c
+    BYTE m_nTransparency; // 0x120
+    HMENU m_hMenu; // 0x128
+    CMFCDesktopAlertDialog * m_pWndDlg; // 0x130
+    CMFCDesktopAlertWndButton m_btnClose; // 0x138
+    CMFCDesktopAlertWndButton m_btnMenu; // 0xc60
+    int m_AnimationType; // 0x1788
+    UINT m_AnimationSpeed; // 0x178c
+    UINT m_nAnimationAlpha; // 0x1790
+    BOOL m_bAnimationIsDone; // 0x1794
+    BOOL m_bIsAnimRight; // 0x1798
+    BOOL m_bIsAnimDown; // 0x179c
+    BOOL m_bFadeOutAnimation; // 0x17a0
+    int m_iFadePercent; // 0x17a4
+    int m_iFadeStep; // 0x17a8
+    int m_nAnimStepX; // 0x17ac
+    int m_nAnimStepY; // 0x17b0
+    CSize m_AnimSize; // 0x17b4
+    CSize m_FinalSize; // 0x17bc
+    CBitmap m_bmpScreenSrc; // 0x17c8
+    CBitmap m_bmpScreenDst; // 0x17d8
+    CBitmap m_bmpScreenTmp; // 0x17e8
+    COLORREF * m_cFadeSrcBits; // 0x17f8
+    COLORREF * m_cFadeDstBits; // 0x1800
+    COLORREF * m_cFadeTmpBits; // 0x1808
+};
+static_assert(sizeof(CMFCDesktopAlertWnd) == 0x1810);
+static_assert(offsetof(CMFCDesktopAlertWnd, m_pWndOwner) == 0xe8);
+static_assert(offsetof(CMFCDesktopAlertWnd, m_ptLastPos) == 0xf0);
+static_assert(offsetof(CMFCDesktopAlertWnd, m_ptStartMove) == 0xf8);
+static_assert(offsetof(CMFCDesktopAlertWnd, m_bMoving) == 0x100);
+static_assert(offsetof(CMFCDesktopAlertWnd, m_bIsActive) == 0x104);
+static_assert(offsetof(CMFCDesktopAlertWnd, m_bHasCloseButton) == 0x108);
+static_assert(offsetof(CMFCDesktopAlertWnd, m_bSmallCaption) == 0x10c);
+static_assert(offsetof(CMFCDesktopAlertWnd, m_uiDlgResID) == 0x110);
+static_assert(offsetof(CMFCDesktopAlertWnd, m_nAutoCloseTime) == 0x114);
+static_assert(offsetof(CMFCDesktopAlertWnd, m_nBtnMarginVert) == 0x118);
+static_assert(offsetof(CMFCDesktopAlertWnd, m_nBtnMarginHorz) == 0x11c);
+static_assert(offsetof(CMFCDesktopAlertWnd, m_nTransparency) == 0x120);
+static_assert(offsetof(CMFCDesktopAlertWnd, m_hMenu) == 0x128);
+static_assert(offsetof(CMFCDesktopAlertWnd, m_pWndDlg) == 0x130);
+static_assert(offsetof(CMFCDesktopAlertWnd, m_btnClose) == 0x138);
+static_assert(offsetof(CMFCDesktopAlertWnd, m_btnMenu) == 0xc60);
+static_assert(offsetof(CMFCDesktopAlertWnd, m_AnimationType) == 0x1788);
+static_assert(offsetof(CMFCDesktopAlertWnd, m_AnimationSpeed) == 0x178c);
+static_assert(offsetof(CMFCDesktopAlertWnd, m_nAnimationAlpha) == 0x1790);
+static_assert(offsetof(CMFCDesktopAlertWnd, m_bAnimationIsDone) == 0x1794);
+static_assert(offsetof(CMFCDesktopAlertWnd, m_bIsAnimRight) == 0x1798);
+static_assert(offsetof(CMFCDesktopAlertWnd, m_bIsAnimDown) == 0x179c);
+static_assert(offsetof(CMFCDesktopAlertWnd, m_bFadeOutAnimation) == 0x17a0);
+static_assert(offsetof(CMFCDesktopAlertWnd, m_iFadePercent) == 0x17a4);
+static_assert(offsetof(CMFCDesktopAlertWnd, m_iFadeStep) == 0x17a8);
+static_assert(offsetof(CMFCDesktopAlertWnd, m_nAnimStepX) == 0x17ac);
+static_assert(offsetof(CMFCDesktopAlertWnd, m_nAnimStepY) == 0x17b0);
+static_assert(offsetof(CMFCDesktopAlertWnd, m_AnimSize) == 0x17b4);
+static_assert(offsetof(CMFCDesktopAlertWnd, m_FinalSize) == 0x17bc);
+static_assert(offsetof(CMFCDesktopAlertWnd, m_bmpScreenSrc) == 0x17c8);
+static_assert(offsetof(CMFCDesktopAlertWnd, m_bmpScreenDst) == 0x17d8);
+static_assert(offsetof(CMFCDesktopAlertWnd, m_bmpScreenTmp) == 0x17e8);
+static_assert(offsetof(CMFCDesktopAlertWnd, m_cFadeSrcBits) == 0x17f8);
+static_assert(offsetof(CMFCDesktopAlertWnd, m_cFadeDstBits) == 0x1800);
+static_assert(offsetof(CMFCDesktopAlertWnd, m_cFadeTmpBits) == 0x1808);
+
+class CMFCStatusBar : public CPane {
     DECLARE_DYNAMIC(CMFCStatusBar)
-public: CMFCStatusBar(); virtual ~CMFCStatusBar(); void EnablePaneProgressBar(int nIndex, long nTotal, int nMax, unsigned long clrBar, unsigned long clrProgressBarDest, unsigned long clrProgressText); long GetPaneProgress(int nIndex) const; void SetPaneProgress(int nIndex, long nProgress, int bRedraw); char _pad[64]; };
+public: CMFCStatusBar(); virtual ~CMFCStatusBar(); void EnablePaneProgressBar(int nIndex, long nTotal, int nMax, unsigned long clrBar, unsigned long clrProgressBarDest, unsigned long clrProgressText); long GetPaneProgress(int nIndex) const; void SetPaneProgress(int nIndex, long nProgress, int bRedraw);
+public: // Retail data layout (layout.py, MSVC x64).
+    HFONT m_hFont; // 0x3f8
+    int m_cxSizeBox; // 0x400
+    CRect m_rectSizeBox; // 0x404
+    BOOL m_bPaneDoubleClick; // 0x414
+    BOOL m_bDrawExtendedArea; // 0x418
+};
+static_assert(sizeof(CMFCStatusBar) == 0x420);
+static_assert(offsetof(CMFCStatusBar, m_hFont) == 0x3f8);
+static_assert(offsetof(CMFCStatusBar, m_cxSizeBox) == 0x400);
+static_assert(offsetof(CMFCStatusBar, m_rectSizeBox) == 0x404);
+static_assert(offsetof(CMFCStatusBar, m_bPaneDoubleClick) == 0x414);
+static_assert(offsetof(CMFCStatusBar, m_bDrawExtendedArea) == 0x418);
+
 class CPaneDivider : public CBasePane {
     DECLARE_DYNCREATE(CPaneDivider)
 public:
@@ -4400,7 +4911,35 @@ static_assert(sizeof(CMFCRibbonLinkCtrl) == 0x278, "retail CMFCRibbonLinkCtrl si
 static_assert(sizeof(CMFCRibbonApplicationButton) == 0x5a0, "retail CMFCRibbonApplicationButton size");
 static_assert(sizeof(CMFCRibbonQuickAccessToolBar) == 0x6d0, "retail CMFCRibbonQuickAccessToolBar size");
 
-class CMFCTasksPaneTaskGroup : public CObject { DECLARE_DYNAMIC(CMFCTasksPaneTaskGroup) public: CMFCTasksPaneTaskGroup(); virtual ~CMFCTasksPaneTaskGroup(); char _pad[32]; };
+class CMFCTasksPaneTaskGroup : public CObject { DECLARE_DYNAMIC(CMFCTasksPaneTaskGroup) public: CMFCTasksPaneTaskGroup(); virtual ~CMFCTasksPaneTaskGroup();
+public: // Retail data layout (layout.py, MSVC x64).
+    CMFCTasksPanePropertyPage * m_pPage; // 0x8
+    CString m_strName; // 0x10
+    CObList m_lstTasks; // 0x18
+    BOOL m_bIsBottom; // 0x50
+    BOOL m_bIsSpecial; // 0x54
+    BOOL m_bIsCollapsed; // 0x58
+    CRect m_rect; // 0x5c
+    CRect m_rectGroup; // 0x6c
+    CSize m_sizeIcon; // 0x7c
+    HICON m_hIcon; // 0x88
+    COLORREF m_clrText; // 0x90
+    COLORREF m_clrTextHot; // 0x94
+};
+static_assert(sizeof(CMFCTasksPaneTaskGroup) == 0x98);
+static_assert(offsetof(CMFCTasksPaneTaskGroup, m_pPage) == 0x8);
+static_assert(offsetof(CMFCTasksPaneTaskGroup, m_strName) == 0x10);
+static_assert(offsetof(CMFCTasksPaneTaskGroup, m_lstTasks) == 0x18);
+static_assert(offsetof(CMFCTasksPaneTaskGroup, m_bIsBottom) == 0x50);
+static_assert(offsetof(CMFCTasksPaneTaskGroup, m_bIsSpecial) == 0x54);
+static_assert(offsetof(CMFCTasksPaneTaskGroup, m_bIsCollapsed) == 0x58);
+static_assert(offsetof(CMFCTasksPaneTaskGroup, m_rect) == 0x5c);
+static_assert(offsetof(CMFCTasksPaneTaskGroup, m_rectGroup) == 0x6c);
+static_assert(offsetof(CMFCTasksPaneTaskGroup, m_sizeIcon) == 0x7c);
+static_assert(offsetof(CMFCTasksPaneTaskGroup, m_hIcon) == 0x88);
+static_assert(offsetof(CMFCTasksPaneTaskGroup, m_clrText) == 0x90);
+static_assert(offsetof(CMFCTasksPaneTaskGroup, m_clrTextHot) == 0x94);
+
 
 //=============================================================================
 // Visual Studio list box wrappers
@@ -4408,24 +4947,96 @@ class CMFCTasksPaneTaskGroup : public CObject { DECLARE_DYNAMIC(CMFCTasksPaneTas
 class CVSListBoxBase : public CStatic {
     DECLARE_DYNAMIC(CVSListBoxBase)
 public:
-    CVSListBoxBase() = default;
-    virtual ~CVSListBoxBase() = default;
+    CVSListBoxBase();
+    virtual ~CVSListBoxBase();
+public: // Retail data layout (layout.py, MSVC x64).
+    CList<class CMFCButton *, class CMFCButton *> m_lstButtons; // 0xe8
+    CList<unsigned long, unsigned long> m_lstKeyAccell; // 0x120
+    alignas(8) unsigned char m_mapButtonIDs[0x38]; // class CMap<int, int, unsigned int, unsigned int>, unmodelled storage // 0x158
+    UINT m_uiStandardBtns; // 0x190
+    BOOL m_bNewItem; // 0x194
+    BOOL m_bIsActualDelete; // 0x198
+    BOOL m_bBrowseButton; // 0x19c
+    BOOL m_bGrayDisabledButtons; // 0x1a0
+    BOOL m_bDefaultCaption; // 0x1a4
+    CSize m_sizeButton; // 0x1a8
+    CRect m_rectCaption; // 0x1b0
+    CFont m_font; // 0x1c0
+    CString m_strCaption; // 0x1d0
 };
+static_assert(sizeof(CVSListBoxBase) == 0x1d8);
+static_assert(offsetof(CVSListBoxBase, m_lstButtons) == 0xe8);
+static_assert(offsetof(CVSListBoxBase, m_lstKeyAccell) == 0x120);
+static_assert(offsetof(CVSListBoxBase, m_mapButtonIDs) == 0x158);
+static_assert(offsetof(CVSListBoxBase, m_uiStandardBtns) == 0x190);
+static_assert(offsetof(CVSListBoxBase, m_bNewItem) == 0x194);
+static_assert(offsetof(CVSListBoxBase, m_bIsActualDelete) == 0x198);
+static_assert(offsetof(CVSListBoxBase, m_bBrowseButton) == 0x19c);
+static_assert(offsetof(CVSListBoxBase, m_bGrayDisabledButtons) == 0x1a0);
+static_assert(offsetof(CVSListBoxBase, m_bDefaultCaption) == 0x1a4);
+static_assert(offsetof(CVSListBoxBase, m_sizeButton) == 0x1a8);
+static_assert(offsetof(CVSListBoxBase, m_rectCaption) == 0x1b0);
+static_assert(offsetof(CVSListBoxBase, m_font) == 0x1c0);
+static_assert(offsetof(CVSListBoxBase, m_strCaption) == 0x1d0);
 
-class CVSListBoxEditCtrl : public CEdit {
+
+class CMFCEditBrowseCtrl : public CEdit {
+    DECLARE_DYNAMIC(CMFCEditBrowseCtrl)
+public:
+    CMFCEditBrowseCtrl();
+    ~CMFCEditBrowseCtrl() override;
+    int m_nBrowseButtonWidth; // 0xe8
+    BOOL m_bIsButtonPressed; // 0xec
+    BOOL m_bIsButtonHighlighted; // 0xf0
+    BOOL m_bIsButtonCaptured; // 0xf4
+    BOOL m_bDefaultImage; // 0xf8
+    CRect m_rectBtn; // 0xfc
+    CSize m_sizeImage; // 0x10c
+    CString m_strDefFileExt; // 0x118
+    CString m_strFileFilter; // 0x120
+    DWORD m_dwFileDialogFlags; // 0x128
+    CString m_strBrowseFolderTitle; // 0x130
+    UINT m_ulBrowseFolderFlags; // 0x138
+    int m_Mode; // 0x13c
+    CImageList m_ImageBrowse; // 0x140
+};
+static_assert(sizeof(CMFCEditBrowseCtrl) == 0x150);
+static_assert(offsetof(CMFCEditBrowseCtrl, m_nBrowseButtonWidth) == 0xe8);
+static_assert(offsetof(CMFCEditBrowseCtrl, m_bIsButtonPressed) == 0xec);
+static_assert(offsetof(CMFCEditBrowseCtrl, m_bIsButtonHighlighted) == 0xf0);
+static_assert(offsetof(CMFCEditBrowseCtrl, m_bIsButtonCaptured) == 0xf4);
+static_assert(offsetof(CMFCEditBrowseCtrl, m_bDefaultImage) == 0xf8);
+static_assert(offsetof(CMFCEditBrowseCtrl, m_rectBtn) == 0xfc);
+static_assert(offsetof(CMFCEditBrowseCtrl, m_sizeImage) == 0x10c);
+static_assert(offsetof(CMFCEditBrowseCtrl, m_strDefFileExt) == 0x118);
+static_assert(offsetof(CMFCEditBrowseCtrl, m_strFileFilter) == 0x120);
+static_assert(offsetof(CMFCEditBrowseCtrl, m_dwFileDialogFlags) == 0x128);
+static_assert(offsetof(CMFCEditBrowseCtrl, m_strBrowseFolderTitle) == 0x130);
+static_assert(offsetof(CMFCEditBrowseCtrl, m_ulBrowseFolderFlags) == 0x138);
+static_assert(offsetof(CMFCEditBrowseCtrl, m_Mode) == 0x13c);
+static_assert(offsetof(CMFCEditBrowseCtrl, m_ImageBrowse) == 0x140);
+
+class CVSListBoxEditCtrl : public CMFCEditBrowseCtrl {
     DECLARE_DYNAMIC(CVSListBoxEditCtrl)
 public:
-    CVSListBoxEditCtrl() = default;
-    virtual ~CVSListBoxEditCtrl() = default;
+    CVSListBoxEditCtrl();
+    virtual ~CVSListBoxEditCtrl();
+public: // Retail data layout (layout.py, MSVC x64).
+    BOOL m_bLocked; // 0x150
+    CVSListBoxBase * m_pParentList; // 0x158
 };
+static_assert(sizeof(CVSListBoxEditCtrl) == 0x160);
+static_assert(offsetof(CVSListBoxEditCtrl, m_bLocked) == 0x150);
+static_assert(offsetof(CVSListBoxEditCtrl, m_pParentList) == 0x158);
 
-class CVSListBox : public CListBox {
+
+class CVSListBox : public CVSListBoxBase {
     DECLARE_DYNAMIC(CVSListBox)
 public:
-    CVSListBox() = default;
-    virtual ~CVSListBox() = default;
+    CVSListBox();
+    virtual ~CVSListBox();
 
-    virtual int AddItem(const CString& strText, uintptr_t dwData = 0, int bSelect = 1);
+    virtual int AddItem(const CString& strText, uintptr_t dwData = 0, int nIndex = -1);
     virtual int RemoveItem(int nIndex);
     virtual int GetCount() const;
     virtual int GetSelItem() const;
@@ -4435,7 +5046,16 @@ public:
     virtual void SetItemData(int nIndex, uintptr_t dwData);
     virtual CString GetItemText(int nIndex) const;
     virtual void SetItemText(int nIndex, const CString& strText);
+public: // Retail data layout (layout.py, MSVC x64).
+    CListCtrl * m_pWndList; // 0x1d8
+    CPoint m_ptClick; // 0x1e0
+    CVSListBoxEditCtrl m_wndEdit; // 0x1e8
 };
+static_assert(sizeof(CVSListBox) == 0x348);
+static_assert(offsetof(CVSListBox, m_pWndList) == 0x1d8);
+static_assert(offsetof(CVSListBox, m_ptClick) == 0x1e0);
+static_assert(offsetof(CVSListBox, m_wndEdit) == 0x1e8);
+
 
 //=============================================================================
 // Wave 2 D2D/Animation minimal declarations

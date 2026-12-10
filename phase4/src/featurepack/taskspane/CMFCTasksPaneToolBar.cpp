@@ -1,3 +1,4 @@
+#include "openmfc/afxmfc.h"
 // CMFCTasksPaneToolBar — OpenMFC implementation.
 //
 // The navigation toolbar embedded in CMFCTasksPane (retail afxtaskspane.h:173,
@@ -314,23 +315,10 @@ extern "C" void MS_ABI impl__AdjustLocations_CMFCTasksPaneToolBar__MEAAXXZ(void*
 //            p->vfptr = CMFCTasksPaneToolBar::`vftable';             // 0x1803143c8 (mfc140u)
 //            p->m_pBtnBack = NULL; p->m_pBtnForward = NULL; }        // +0x1350 / +0x1358
 //   return p;
-// DEVIATION: OpenMFC has no CMFCTasksPaneToolBar vftable to install (the class
-// is not declared in include/openmfc and no ??_7 vftable is exported), so the
-// object keeps the vptr the exported CMFCToolBar constructor installs: it is
-// correctly sized and initialised, but GetRuntimeClass reports CMFCToolBar and
-// the overrides in this file are reached only through their exports.  This is
-// the same approximation detail/DyncreateFactoriesSupport.h documents for the
-// other RTTI-shell classes.
 // Symbol: ?CreateObject@CMFCTasksPaneToolBar@@SAPEAVCObject@@XZ
 extern "C" void* MS_ABI impl__CreateObject_CMFCTasksPaneToolBar__SAPEAVCObject__XZ()
 {
-    void* p = impl___2_YAPEAX_K_Z(kSizeofTasksPaneToolBar);
-    if (p == nullptr) return nullptr;
-    impl___0CMFCToolBar__QEAA_XZ(p);
-    void* const kNull = nullptr;
-    std::memcpy(Bytes(p) + kOffBtnBack, &kNull, sizeof kNull);
-    std::memcpy(Bytes(p) + kOffBtnForward, &kNull, sizeof kNull);
-    return p;
+    return new (std::nothrow) CMFCTasksPaneToolBar();
 }
 
 // CMFCTasksPaneToolBar::OnIdleUpdateCmdUI(WPARAM wParam, LPARAM) -- transcribed

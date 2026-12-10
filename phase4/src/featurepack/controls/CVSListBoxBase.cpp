@@ -6,6 +6,10 @@
 
 #include "detail/DlgcommonSupport.h"
 #include "detail/ManualSmallStubImplementationsSupport.h"
+#include "detail/RetailControlMap.h"
+#include "detail/RetailControlDispatch.h"
+#include <new>
+extern "C" int MS_ABI impl__OnCommand_CWnd__MEAAH_K_J_Z(CWnd*, unsigned __int64, __int64);
 
 #include <cstddef>
 #include <cstdint>
@@ -13,34 +17,8 @@
 // ---------------------------------------------------------------------------
 // Retail layout used by the bodies below.
 //
-// OpenMFC's CVSListBoxBase (include/openmfc/afxmfc.h) declares NO data members,
-// so there is no shadow struct for it.  The offsets used here are the ones the
-// retail bodies address, cross-checked against the member order in
-// atlmfc/include/afxvslistbox.h:43 (CStatic ends at 0xe8 == sizeof(CWnd)):
-//   0x0e8 m_lstButtons   CList<CMFCButton*>   (0x38 bytes)
-//   0x120 m_lstKeyAccell CList<DWORD>         (0x38 bytes)
-//   0x158 m_mapButtonIDs CMap<int,int,UINT,UINT> (0x38 bytes)
-//   0x190 m_uiStandardBtns   -- read by OnClickButton (mfc140u 0x1c5cc0)
-//   0x194 m_bNewItem         -- written by CreateNewItem / OnEndEditLabel
-//   0x198 m_bIsActualDelete  -- written by OnClickButton
-//   0x19c m_bBrowseButton
-//   0x1a0 m_bGrayDisabledButtons -- written by SetGrayDisabledButtons
-//   0x1a4 m_bDefaultCaption, 0x1a8 m_sizeButton, 0x1b0 m_rectCaption, 0x1c0 m_font, 0x1d0 m_strCaption
-//                            -- read by OnPaint (mfc140u 0x1c56f0)
-// Only the scalar BOOLs are touched by the bodies implemented in this file.
-// NOTE: OpenMFC's exported ctor (??0CVSListBoxBase, featurepack/controls/
-// CtorDtorPlacement.cpp) constructs only the 0xe8-byte CStatic part, so none of
-// these members is initialised in an object built through it; see the
-// headerRequests of the workflow that wrote this.  Retail's ctor
-// (??0CVSListBoxBase@@IEAA@XZ, entry RVA 0x1c4d10 (mfc140u)) does initialise
-// them after ??0CWnd@@QEAA@XZ: both CLists (head/tail/count/free/blocks = 0,
-// block size 10), the CMap (hash table NULL, hash size 17, block size 10),
-// m_sizeButton (+0x1a8) and m_rectCaption (+0x1b0) zeroed, m_font.m_hObject
-// NULL, m_strCaption empty, then a qword 0 at +0x190 (m_uiStandardBtns and
-// m_bNewItem), a qword 1 at +0x198 (m_bIsActualDelete = TRUE and
-// m_bBrowseButton, +0x19c, = FALSE), m_bGrayDisabledButtons = FALSE (+0x1a0)
-// and m_bDefaultCaption = TRUE (+0x1a4).  OnClickButton, OnCommand and OnPaint
-// below stay stubs until the exported ctor does the same.
+// Retail members are declared and asserted in afxmfc.h; the constructor
+// initializes both lists, the button-id map, font and caption.
 //
 // Virtual calls use the retail vtable byte offsets read at the call sites:
 //   0x2e8 AddItem, 0x2f0 RemoveItem, 0x300 GetSelItem, 0x318 SetItemText,
@@ -54,16 +32,7 @@
 // 0x338, OnKey 0x340, OnEndEditLabel 0x348, OnGetImage 0x350,
 // OnSelectionChanged 0x358, OnBeforeRemoveItem 0x360, OnAfterAddItem 0x368,
 // OnAfterRenameItem 0x370, ...), which agrees with every named slot around them.
-// These helpers assume `this` carries a retail-layout (MSVC) vtable, i.e. the
-// thunk was reached through a client class compiled against the real
-// afxvslistbox.h.  Init is also reached that way through PreSubclassWindow;
-// retail's OnCreate (0x1c5030, mfc140u) calls Init too, but this file's OnCreate
-// thunk is still a placeholder that does not.  An object whose vptr is OpenMFC's
-// own C++ vtable (built by `new (p) CVSListBox()` in CtorDtorPlacement.cpp)
-// does not have these slots; OpenMFC's C++ vtable does not route to these
-// thunks, but a client calling one of the public virtuals (OnKey,
-// OnEndEditLabel) directly on such an object would dispatch through the wrong
-// table.
+// Constructors install complete retail vftables, including these slots.
 // ---------------------------------------------------------------------------
 namespace {
 
@@ -131,12 +100,47 @@ struct _AFX_THREAD_STATE;
 extern "C" _AFX_THREAD_STATE* MS_ABI impl__AfxGetThreadState__YAPEAV_AFX_THREAD_STATE__XZ(); // detail/CWinAppSupport.cpp
 extern "C" int MS_ABI impl__ModifyStyle_CWnd__QEAAHKKI_Z(CWnd* pThis, unsigned long dwRemove, unsigned long dwAdd, unsigned int nFlags); // core/window/CWnd.cpp
 
+extern "C" void MS_ABI impl__SetImageInternal_CMFCButton__IEAAXIIHI_Z(void*, UINT, UINT, int, UINT);
+extern "C" void* MS_ABI impl___0CMFCAcceleratorKey__QEAA_PEAUtagACCEL___Z(void*, LPACCEL);
+extern "C" void MS_ABI impl___1CMFCAcceleratorKey__UEAA_XZ(void*);
+extern "C" void MS_ABI impl__Format_CMFCAcceleratorKey__QEBAXAEAV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL___Z(const void*, CString*);
+extern "C" void MS_ABI impl__AdjustLayout_CVSListBoxBase__IEAAXXZ(CVSListBoxBase*);
+extern "C" int MS_ABI impl__GetButtonNum_CVSListBoxBase__QEBAHI_Z(const CVSListBoxBase*, UINT);
+// Retail 0x1c5400: own each newly created button and its accelerator/id records.
 // Symbol: ?AddButton@CVSListBoxBase@@QEAAHIPEB_WGEI@Z
 extern "C" int MS_ABI impl__AddButton_CVSListBoxBase__QEAAHIPEB_WGEI_Z(
-    CVSListBoxBase* pThis, unsigned int nID, const wchar_t* lpszName, unsigned short, unsigned char, unsigned int) {
-    (void)pThis;
-    (void)lpszName;
-    return (int)nID;
+    CVSListBoxBase* self, UINT image, const wchar_t* name, WORD key, BYTE flags, UINT id) {
+    if (!self || !self->m_hWnd) return FALSE;
+    CRect rect(0, 0, 0, 0);
+    auto* button = new CMFCButton;
+    if (!RetailControlCall<int>(button, 91, L"", DWORD(WS_CHILD | WS_VISIBLE | BS_OWNERDRAW), &rect,
+                              static_cast<CWnd*>(self), UINT(self->m_lstButtons.GetCount() + 2))) return FALSE;
+    button->m_nFlatStyle = 1;
+    button->m_bGrayDisabled = self->m_bGrayDisabledButtons;
+    button->m_bDrawFocus = FALSE;
+    impl__SetImageInternal_CMFCButton__IEAAXIIHI_Z(button, image, 0, FALSE, 0);
+    if (name) {
+        CString tip(name);
+        if (key) {
+            ACCEL accel{}; accel.fVirt = flags | FVIRTKEY; accel.key = key;
+            struct { void* vft; LPACCEL accel; } helper;
+            impl___0CMFCAcceleratorKey__QEAA_PEAUtagACCEL___Z(&helper, &accel);
+            CString shortcut;
+            impl__Format_CMFCAcceleratorKey__QEBAXAEAV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL___Z(&helper, &shortcut);
+            impl___1CMFCAcceleratorKey__UEAA_XZ(&helper);
+            tip += L"("; tip += shortcut; tip += L")";
+        }
+        button->SetTooltip(tip.GetString());
+    }
+    CSize size;
+    RetailControlCall<CSize*>(button, 94, &size, FALSE);
+    RECT bounds{}; ::GetWindowRect(button->m_hWnd, &bounds);
+    if (self->m_lstButtons.IsEmpty()) self->m_sizeButton = CSize(bounds.right - bounds.left, bounds.bottom - bounds.top);
+    self->m_lstButtons.AddTail(button);
+    self->m_lstKeyAccell.AddTail(DWORD(key) | (key ? DWORD(flags) << 16 : 0));
+    if (id) ColSetAt(VsButtonMap(self), static_cast<int>(self->m_lstButtons.GetCount()) - 1, static_cast<int>(id));
+    impl__AdjustLayout_CVSListBoxBase__IEAAXXZ(self);
+    return TRUE;
 }
 // Symbol: ?AdjustLayout@CVSListBoxBase@@IEAAXXZ
 extern "C" void MS_ABI impl__AdjustLayout_CVSListBoxBase__IEAAXXZ(CVSListBoxBase* pThis) {
@@ -157,26 +161,35 @@ extern "C" void MS_ABI impl__CreateNewItem_CVSListBoxBase__MEAAXXZ(CVSListBoxBas
         CString strEmpty(L"");
         iItem = VAddItem(pThis, strEmpty, 0, -1);
     }
-    IntAt(pThis, kOffNewItem) = TRUE;
+    pThis->m_bNewItem = TRUE;
     (void)VEditItem(pThis, iItem);
 }
 // Symbol: ?EnableBrowseButton@CVSListBoxBase@@QEAAXH@Z
 extern "C" void MS_ABI impl__EnableBrowseButton_CVSListBoxBase__QEAAXH_Z(CVSListBoxBase* pThis, int bEnable) {
-    if (pThis && pThis->GetSafeHwnd()) ::EnableWindow(pThis->GetSafeHwnd(), bEnable);
+    if (pThis) pThis->m_bBrowseButton = bEnable;
 }
 // Symbol: ?EnableButton@CVSListBoxBase@@QEAAHHH@Z
-extern "C" void MS_ABI impl__EnableButton_CVSListBoxBase__QEAAHHH_Z(CVSListBoxBase* pThis, int, int bEnable) {
-    if (pThis && pThis->GetSafeHwnd()) ::EnableWindow(pThis->GetSafeHwnd(), bEnable);
+// Retail 0x1c6240: success does not depend on EnableWindow's old state.
+extern "C" int MS_ABI impl__EnableButton_CVSListBoxBase__QEAAHHH_Z(CVSListBoxBase* self, int index, int enable) {
+    if (!self || index < 0 || index >= self->m_lstButtons.GetCount()) return FALSE;
+    auto pos = self->m_lstButtons.FindIndex(index);
+    if (pos == decltype(pos)(nullptr)) return FALSE;
+    ::EnableWindow(self->m_lstButtons.GetAt(pos)->m_hWnd, enable);
+    return TRUE;
 }
 // Symbol: ?GetButtonID@CVSListBoxBase@@QEBAIH@Z
 extern "C" unsigned int MS_ABI impl__GetButtonID_CVSListBoxBase__QEBAIH_Z(const CVSListBoxBase* pThis, int nIndex) {
-    (void)pThis;
-    return (unsigned int)nIndex;
+    int id = 0;
+    ColLookup(VsButtonMap(pThis), nIndex, id);
+    return static_cast<UINT>(id);
 }
 // Symbol: ?GetButtonNum@CVSListBoxBase@@QEBAHI@Z
 extern "C" int MS_ABI impl__GetButtonNum_CVSListBoxBase__QEBAHI_Z(const CVSListBoxBase* pThis, unsigned int nID) {
-    (void)pThis;
-    return (int)nID;
+    const auto& map = VsButtonMap(pThis);
+    if (map.m_pHashTable) for (UINT bucket = 0; bucket < map.m_nHashTableSize; ++bucket)
+        for (auto* entry = map.m_pHashTable[bucket]; entry; entry = entry->pNext)
+            if (static_cast<UINT>(entry->value) == nID) return entry->key;
+    return -1;
 }
 // GetMessageMap/GetThisMessageMap for CVSListBoxBase live in featurepack/controls/MessageMaps.cpp
 // (classCVSListBoxBase_msgmap, base map CWnd). Retail agrees: ?GetThisMessageMap@
@@ -195,8 +208,12 @@ extern "C" CRuntimeClass* MS_ABI impl__GetRuntimeClass_CVSListBoxBase__UEBAPEAUC
 }
 // Symbol: ?GetStdButtonNum@CVSListBoxBase@@IEBAHI@Z
 extern "C" int MS_ABI impl__GetStdButtonNum_CVSListBoxBase__IEBAHI_Z(const CVSListBoxBase* pThis, unsigned int nID) {
-    (void)pThis;
-    return (int)nID;
+    // Retail 0x1c5f00: flags map to the reserved button ids -11 through -14.
+    if (!pThis || !(pThis->m_uiStandardBtns & nID)) return -1;
+    UINT id;
+    switch (nID) { case 1: id=UINT(-11); break; case 2: id=UINT(-12); break;
+                  case 4: id=UINT(-13); break; case 8: id=UINT(-14); break; default: return -1; }
+    return impl__GetButtonNum_CVSListBoxBase__QEBAHI_Z(pThis, id);
 }
 // Symbol: ?GetThisClass@CVSListBoxBase@@SAPEAUCRuntimeClass@@XZ
 extern "C" CRuntimeClass* MS_ABI impl__GetThisClass_CVSListBoxBase__SAPEAUCRuntimeClass__XZ() {
@@ -217,36 +234,51 @@ extern "C" void MS_ABI impl__Init_CVSListBoxBase__IEAAXXZ(CVSListBoxBase* pThis)
         impl__AdjustLayout_CVSListBoxBase__IEAAXXZ(pThis);
     }
 }
-// STUB.  Retail entry RVA 0x1c5cc0 (mfc140u) returns at once when
-// m_uiStandardBtns (+0x190) is 0, otherwise reads GetSelItem (vslot 0x300) and
-// maps the button index through GetButtonID (0x1c6290), then dispatches on the
-// standard IDs: -11 NEW -> CreateNewItem (vslot 0x390); -12 DELETE -> if the
-// selection is >= 0 and OnBeforeRemoveItem(sel) (0x360) returns nonzero,
-// RemoveItem(sel) (0x2f0); -13 UP / -14 DOWN -> return unless sel >= 0 and
-// (UP) sel != 0 or (DOWN) sel != GetCount()-1 (0x2f8), then a WM_SETREDRAW-
-// bracketed (sent to this window) GetItemText/GetItemData/RemoveItem/AddItem(
-// sel-1 or sel+1)/SelectItem move (m_bIsActualDelete, +0x198, is set FALSE before
-// the RemoveItem and TRUE after it), ::InvalidateRect on the GetListHwnd window,
-// then OnAfterMoveItemUp/Down (0x378/0x380).  Other IDs do nothing.  Not transcribed: this file's
-// GetButtonID is still a placeholder that returns its argument (retail looks the
-// index up in m_lstButtons/m_mapButtonIDs), and those members are never
-// constructed by OpenMFC's ctor, so any transcription would dispatch on wrong IDs.
+// Retail mfc140u RVA 0x1c5cc0.
 // Symbol: ?OnClickButton@CVSListBoxBase@@UEAAXH@Z
-extern "C" void MS_ABI impl__OnClickButton_CVSListBoxBase__UEAAXH_Z(CVSListBoxBase* pThis, int) {
-    (void)pThis;
+extern "C" void MS_ABI impl__OnClickButton_CVSListBoxBase__UEAAXH_Z(CVSListBoxBase* pThis, int index) {
+    if (!pThis->m_uiStandardBtns) return;
+    int selected = RetailControlCall<int>(pThis, 96);
+    UINT command = impl__GetButtonID_CVSListBoxBase__QEBAIH_Z(pThis, index);
+    if (command == UINT(-11)) { RetailControlCall<void>(pThis, 114); return; }
+    if (command == UINT(-12)) {
+        if (selected >= 0 && RetailControlCall<BOOL>(pThis, 108, selected)) RetailControlCall<BOOL>(pThis, 94, selected);
+        return;
+    }
+    if (command != UINT(-13) && command != UINT(-14)) return;
+    if (selected < 0 || (command == UINT(-13) ? selected == 0 : selected == RetailControlCall<int>(pThis, 95) - 1)) return;
+    ::SendMessageW(pThis->m_hWnd, WM_SETREDRAW, FALSE, 0);
+    CString text;
+    RetailControlCall<CString*>(pThis, 98, &text, selected);
+    DWORD_PTR data = RetailControlCall<DWORD_PTR>(pThis, 100, selected);
+    pThis->m_bIsActualDelete = FALSE;
+    RetailControlCall<BOOL>(pThis, 94, selected);
+    pThis->m_bIsActualDelete = TRUE;
+    selected += command == UINT(-13) ? -1 : 1;
+    RetailControlCall<int>(pThis, 93, &text, data, selected);
+    RetailControlCall<BOOL>(pThis, 97, selected);
+    ::SendMessageW(pThis->m_hWnd, WM_SETREDRAW, TRUE, 0);
+    HWND list = RetailControlCall<HWND>(pThis, 115);
+    if (list) ::InvalidateRect(list, nullptr, TRUE);
+    RetailControlCall<void>(pThis, command == UINT(-13) ? 111 : 112, selected);
 }
-// STUB.  Retail entry RVA 0x1c5c00 (mfc140u) walks m_lstButtons (CList head at
-// +0xf0; ENSURE on a NULL button) comparing each button's m_hWnd (+0x40) with
-// lParam; on a match it
-// focuses the list (GetListHwnd vslot 0x398 -> CWnd::FromHandle -> SetFocus),
-// calls OnClickButton(index) (vslot 0x338) and returns TRUE; with no match it
-// returns CWnd::OnCommand(wParam, lParam) (0x28e040).  Not transcribed: OpenMFC's
-// ctor never constructs m_lstButtons (+0xe8), so walking it would read
-// uninitialised memory.
+// Retail mfc140u RVA 0x1c5c00.
 // Symbol: ?OnCommand@CVSListBoxBase@@MEAAH_K_J@Z
-extern "C" int MS_ABI impl__OnCommand_CVSListBoxBase__MEAAH_K_J_Z(CVSListBoxBase* pThis, unsigned __int64, __int64) {
-    (void)pThis;
-    return FALSE;
+extern "C" int MS_ABI impl__OnCommand_CVSListBoxBase__MEAAH_K_J_Z(CVSListBoxBase* pThis, unsigned __int64 wParam, __int64 lParam) {
+    int index = 0;
+    auto position = pThis->m_lstButtons.GetHeadPosition();
+    while (position != nullptr) {
+        auto* button = pThis->m_lstButtons.GetNext(position);
+        if (!button) { AfxThrowResourceException(); return FALSE; }
+        if (button->m_hWnd == HWND(lParam)) {
+            HWND list = RetailControlCall<HWND>(pThis, 115);
+            if (list) ::SetFocus(list);
+            RetailControlCall<void>(pThis, 103, index);
+            return TRUE;
+        }
+        ++index;
+    }
+    return impl__OnCommand_CWnd__MEAAH_K_J_Z(pThis, wParam, lParam);
 }
 // Symbol: ?OnCreate@CVSListBoxBase@@IEAAHPEAUtagCREATESTRUCTW@@@Z
 extern "C" int MS_ABI impl__OnCreate_CVSListBoxBase__IEAAHPEAUtagCREATESTRUCTW___Z(CVSListBoxBase* pThis, CREATESTRUCTW*) {
@@ -278,15 +310,15 @@ extern "C" void MS_ABI impl__OnEndEditLabel_CVSListBoxBase__UEAAXPEB_W_Z(CVSList
     CString strLabel(lpszLabel == nullptr ? L"" : lpszLabel);
     if (!strLabel.IsEmpty()) {
         VSetItemText(pThis, iSelItem, strLabel);
-        if (IntAt(pThis, kOffNewItem) != 0) {
+        if (pThis->m_bNewItem != 0) {
             VOnAfterAddItem(pThis, iSelItem);
         } else {
             VOnAfterRenameItem(pThis, iSelItem);
         }
-    } else if (IntAt(pThis, kOffNewItem) != 0) {
+    } else if (pThis->m_bNewItem != 0) {
         (void)VRemoveItem(pThis, iSelItem);
     }
-    IntAt(pThis, kOffNewItem) = FALSE;
+    pThis->m_bNewItem = FALSE;
 }
 // Retail: the export's ordinal (9794, per atlmfc/lib/x64/mfc140u.lib; the
 // export is by ordinal only, so disas.py's name map lacks it) resolves in the
@@ -356,7 +388,7 @@ extern "C" void MS_ABI impl__PreSubclassWindow_CVSListBoxBase__MEAAXXZ(CVSListBo
 // Symbol: ?SetGrayDisabledButtons@CVSListBoxBase@@QEAAXH@Z
 extern "C" void MS_ABI impl__SetGrayDisabledButtons_CVSListBoxBase__QEAAXH_Z(CVSListBoxBase* pThis, int bOn) {
     if (pThis == nullptr) return;
-    IntAt(pThis, kOffGrayDisabledButtons) = bOn;
+    pThis->m_bGrayDisabledButtons = bOn;
 }
 // Symbol: ?SetStandardButtons@CVSListBoxBase@@QEAAHI@Z
 extern "C" int MS_ABI impl__SetStandardButtons_CVSListBoxBase__QEAAHI_Z(CVSListBoxBase* pThis, unsigned int nButtons) {
@@ -376,21 +408,29 @@ extern "C" void* MS_ABI impl__OnGetFont_CVSListBoxBase__IEAAPEAUHFONT____XZ(void
         static_cast<uintptr_t>(pWnd->SendMessageW(WM_GETFONT, 0, 0)));
     return pFontHandle;
 }
-// STUB.  Retail entry RVA 0x1c56f0 (mfc140u) paints the caption strip with a
-// CPaintDC: ::FillRect(m_rectCaption (+0x1b0), the afxGlobalData brush at +0xb0),
-// CDC::Draw3dRect, ::InflateRect(-5, 0), SetBkMode(TRANSPARENT), text colour
-// chosen by IsWindowEnabled, selects
-// m_font (+0x1c0) if its handle is non-NULL, else the parent's WM_GETFONT font
-// (skipped when that is NULL; ENSURE -- AfxThrowInvalidArgException -- when the
-// SelectObject of the parent font returns NULL), then draws
-// either the window text (m_bDefaultCaption, +0x1a4) or m_strCaption (+0x1d0)
-// with DT_SINGLELINE|DT_VCENTER.  Not transcribed: m_font and m_strCaption are
-// never constructed by OpenMFC's ctor.  CVSListBoxBase's OpenMFC message map
-// (featurepack/controls/MessageMaps.cpp) has no WM_PAINT entry, so this thunk is
-// not reached by OpenMFC's own dispatch.
+// Retail mfc140u RVA 0x1c56f0.
 // Symbol: ?OnPaint@CVSListBoxBase@@IEAAXXZ
-extern "C" void MS_ABI impl__OnPaint_CVSListBoxBase__IEAAXXZ(void* pThis) {
-    (void)pThis;
+extern "C" void MS_ABI impl__OnPaint_CVSListBoxBase__IEAAXXZ(void* rawThis) {
+    auto* pThis = static_cast<CVSListBoxBase*>(rawThis);
+    CPaintDC dc(pThis);
+    HDC hdc = dc.GetSafeHdc();
+    ::FillRect(hdc, static_cast<const RECT*>(pThis->m_rectCaption), ::GetSysColorBrush(COLOR_BTNFACE));
+    RECT border = *static_cast<const RECT*>(pThis->m_rectCaption);
+    ::DrawEdge(hdc, &border, BDR_SUNKENOUTER, BF_RECT);
+    CRect textRect = pThis->m_rectCaption; textRect.DeflateRect(5, 0);
+    ::SetBkMode(hdc, TRANSPARENT);
+    ::SetTextColor(hdc, ::GetSysColor(::IsWindowEnabled(pThis->m_hWnd) ? COLOR_BTNTEXT : COLOR_GRAYTEXT));
+    HFONT font = HFONT(pThis->m_font.m_hObject);
+    if (!font) font = HFONT(::SendMessageW(::GetParent(pThis->m_hWnd), WM_GETFONT, 0, 0));
+    HGDIOBJ oldFont = font ? ::SelectObject(hdc, font) : nullptr;
+    CString text = pThis->m_strCaption;
+    if (pThis->m_bDefaultCaption) {
+        int count = ::GetWindowTextLengthW(pThis->m_hWnd);
+        std::wstring caption(count + 1, L'\0'); ::GetWindowTextW(pThis->m_hWnd, &caption[0], count + 1);
+        text = caption.c_str();
+    }
+    RetailControlCall<int>(&dc, 28, text.GetString(), text.GetLength(), &textRect, UINT(0x24));
+    if (oldFont) ::SelectObject(hdc, oldFont);
 }
 // Symbol: ?OnSetFont@CVSListBoxBase@@IEAAXPEAVCFont@@H@Z
 extern "C" void MS_ABI impl__OnSetFont_CVSListBoxBase__IEAAXPEAVCFont__H_Z(
@@ -408,4 +448,34 @@ extern "C" void MS_ABI impl__OnSetFont_CVSListBoxBase__IEAAXPEAVCFont__H_Z(
             static_cast<CFont*>(pFont)->GetSafeHandle());
     }
     pWnd->SendMessageW(WM_SETFONT, reinterpret_cast<uintptr_t>(hFont), redraw);
+}
+
+#include "detail/RetailControlVftables.h"
+#include "detail/RetailControlMap.h"
+// Retail constructor RVA 0x1c4d10: the two native lists, font and CString
+// are constructed by their member constructors; initialize the remaining map/scalars.
+CVSListBoxBase::CVSListBoxBase() {
+    InstallControlVft(this, g_retailVft_CVSListBoxBase);
+    auto& map = VsButtonMap(this);
+    map.vfptr = const_cast<void**>(ControlIntMapVft);
+    map.m_pHashTable = nullptr;
+    map.m_nHashTableSize = 17;
+    map.m_nCount = 0;
+    map.m_pFreeList = nullptr;
+    map.m_pBlocks = nullptr;
+    map.m_nBlockSize = 10;
+    m_uiStandardBtns = 0;
+    m_bNewItem = m_bBrowseButton = m_bGrayDisabledButtons = FALSE;
+    m_bIsActualDelete = m_bDefaultCaption = TRUE;
+    m_sizeButton = CSize(0, 0);
+    m_rectCaption.SetRectEmpty();
+}
+// Retail destructor RVA 0x1c4eb0: destroy the owned buttons, then map/list/font/string members.
+CVSListBoxBase::~CVSListBoxBase() {
+    InstallControlVft(this, g_retailVft_CVSListBoxBase);
+    while (!m_lstButtons.IsEmpty()) {
+        CMFCButton* button = m_lstButtons.RemoveHead();
+        if (button) reinterpret_cast<void* (MS_ABI*)(void*, unsigned)>((*reinterpret_cast<void***>(button))[1])(button, 1);
+    }
+    ColRemoveAll(VsButtonMap(this));
 }

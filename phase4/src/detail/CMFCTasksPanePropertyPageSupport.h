@@ -39,11 +39,7 @@ using namespace openmfc::detail::cmfctaskspanepropertypage;
 
 // Layout-faithful view of CMFCTasksPanePropertyPage (size 24).
 namespace openmfc { namespace detail { namespace cmfctaskspanepropertypage {
-struct S_Cmfctaskspanepropertypage {
-    void* vfptr;        // 0   CObject vtable pointer
-    void* m_strName;    // 8   CString: single pointer to the shared string buffer
-    void* m_pTaskPane;  // 16  CMFCTasksPane*
-};
+using S_Cmfctaskspanepropertypage = CMFCTasksPanePropertyPage;
 } } }
 
 
