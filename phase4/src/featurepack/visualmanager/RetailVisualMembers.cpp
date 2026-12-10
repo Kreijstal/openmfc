@@ -72,10 +72,36 @@ static void SetVisualActivationFlag(CMFCVisualActivationMap& map,HWND window,BOO
     node->key=window; node->value=value; node->hash=hash;
     node->next=static_cast<ActivationAssoc*>(map.m_pHashTable[bucket]); map.m_pHashTable[bucket]=node;
 }
+void CMFCVisualActivationMap::Serialize(CArchive& ar) {
+    // Retail 0x1ad390: count encoding followed by eight-byte HWND and
+    // four-byte BOOL values. Loading merges entries into the existing map.
+    if (ar.IsStoring()) {
+        ar.WriteCount(m_nCount);
+        if (m_nCount && m_pHashTable)
+            for (UINT bucket=0;bucket<m_nHashTableSize;++bucket)
+                for (auto* p=static_cast<ActivationAssoc*>(m_pHashTable[bucket]);p;p=p->next) {
+                    SerializeElements(ar,&p->key,1); SerializeElements(ar,&p->value,1);
+                }
+    } else {
+        ULONGLONG count=ar.ReadCount();
+        while (count--) {
+            HWND key; BOOL value;
+            SerializeElements(ar,&key,1); SerializeElements(ar,&value,1);
+            SetVisualActivationFlag(*this,key,value);
+        }
+    }
+}
 extern "C" unsigned char impl__afxGlobalData__3UAFX_GLOBAL_DATA__A[720];
 extern "C" void impl__Initialize_AFX_GLOBAL_DATA__QEAAXXZ(void*);
 extern "C" int impl__IsDwmCompositionEnabled_AFX_GLOBAL_DATA__QEAAHXZ(void*);
 extern "C" int impl__IsKindOf_CObject__QEBAHPEBUCRuntimeClass___Z(const CObject*,const CRuntimeClass*);
+BOOL Visual2007Valid(CMFCVisualManagerOffice2007* manager) {
+    // Retail internal predicate 0x198ce8 uses cached depth and contrast.
+    auto* data=impl__afxGlobalData__3UAFX_GLOBAL_DATA__A;
+    if (!*reinterpret_cast<BOOL*>(data)) { impl__Initialize_AFX_GLOBAL_DATA__QEAAXXZ(data); *reinterpret_cast<BOOL*>(data)=TRUE; }
+    return *reinterpret_cast<int*>(data+0x288)>8 && !*reinterpret_cast<BOOL*>(data+0x264) &&
+        !*reinterpret_cast<BOOL*>(data+0x260) && manager->m_bLoaded;
+}
 BOOL VisualDwmCompositionEnabled() {
     auto* data=impl__afxGlobalData__3UAFX_GLOBAL_DATA__A;
     if (!*reinterpret_cast<BOOL*>(data)) { impl__Initialize_AFX_GLOBAL_DATA__QEAAXXZ(data); *reinterpret_cast<BOOL*>(data)=TRUE; }

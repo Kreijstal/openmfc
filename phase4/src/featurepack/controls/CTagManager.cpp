@@ -5,6 +5,7 @@
 
 #include "detail/CollectionsStringsSupport.h"
 
+extern "C" HINSTANCE MS_ABI impl__AfxFindResourceHandle__YAPEAUHINSTANCE____PEB_W0_Z(const wchar_t*,const wchar_t*);
 // Symbol: ??0CTagManager@@QEAA@PEB_W@Z
 extern "C" void MS_ABI impl___0CTagManager__QEAA_PEB_W_Z(void* self, const wchar_t* buffer) {
     std::lock_guard<std::mutex> lock(g_tagManagerMutex);
@@ -30,20 +31,20 @@ extern "C" int MS_ABI impl__LoadFromFile_CTagManager__QEAAHPEB_W_Z(void* self, c
 }
 // Symbol: ?LoadFromResource@CTagManager@@QEAAHIPEB_W@Z
 extern "C" int MS_ABI impl__LoadFromResource_CTagManager__QEAAHIPEB_W_Z(void* self, unsigned int resourceId, const wchar_t* type) {
-    HMODULE module = GetModuleHandleW(nullptr);
+    HMODULE module = impl__AfxFindResourceHandle__YAPEAUHINSTANCE____PEB_W0_Z(MAKEINTRESOURCEW(resourceId),type);
     HRSRC resource = FindResourceW(module, MAKEINTRESOURCEW(resourceId), type);
     std::wstring buffer;
-    if (!ResourceToWideString(resource, &buffer)) return FALSE;
+    if (!ResourceToWideString(resource, &buffer, module)) return FALSE;
     std::lock_guard<std::mutex> lock(g_tagManagerMutex);
     g_tagManagerStates[self].buffer = buffer;
     return TRUE;
 }
 // Symbol: ?LoadFromResource@CTagManager@@QEAAHPEB_W0@Z
 extern "C" int MS_ABI impl__LoadFromResource_CTagManager__QEAAHPEB_W0_Z(void* self, const wchar_t* resourceName, const wchar_t* type) {
-    HMODULE module = GetModuleHandleW(nullptr);
+    HMODULE module = impl__AfxFindResourceHandle__YAPEAUHINSTANCE____PEB_W0_Z(resourceName,type);
     HRSRC resource = FindResourceW(module, resourceName, type);
     std::wstring buffer;
-    if (!ResourceToWideString(resource, &buffer)) return FALSE;
+    if (!ResourceToWideString(resource, &buffer, module)) return FALSE;
     std::lock_guard<std::mutex> lock(g_tagManagerMutex);
     g_tagManagerStates[self].buffer = buffer;
     return TRUE;
@@ -51,7 +52,19 @@ extern "C" int MS_ABI impl__LoadFromResource_CTagManager__QEAAHPEB_W0_Z(void* se
 // Symbol: ?ParseColor@CTagManager@@SAHAEBV?$CStringT@_WV?$StrTraitMFC_DLL@_WV?$ChTraitsCRT@_W@ATL@@@@@ATL@@AEAK@Z
 extern "C" int MS_ABI impl__ParseColor_CTagManager__SAHAEBV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL__AEAK_Z(
     const CString* value, unsigned long* color) {
-    return ParseUnsignedDecimalOrHex(CStringText(value), color) ? TRUE : FALSE;
+    // Retail 0x13e5d0: RGB tags or three comma-separated decimal channels;
+    // one decimal component is a packed COLORREF. Four components are invalid.
+    if (!value || !color) return FALSE;
+    const std::wstring text=CStringText(value);
+    std::wstring red,green,blue,alpha;
+    std::vector<std::wstring> values;
+    if (ExtractNamedValue(text,L"R",&red,true) && ExtractNamedValue(text,L"G",&green,true) && ExtractNamedValue(text,L"B",&blue,true)) {
+        values={red,green,blue};
+        if (ExtractNamedValue(text,L"A",&alpha,true) && !alpha.empty()) values.push_back(alpha);
+    } else values=SplitList(text.c_str());
+    if (values.size()==3) { *color=RGB(_wtol(values[0].c_str()),_wtol(values[1].c_str()),_wtol(values[2].c_str())); return TRUE; }
+    if (values.size()==1 && !values[0].empty()) { *color=static_cast<COLORREF>(_wtol(values[0].c_str())); return TRUE; }
+    return FALSE;
 }
 // Symbol: ?ParseColorHEX@CTagManager@@SAHAEBV?$CStringT@_WV?$StrTraitMFC_DLL@_WV?$ChTraitsCRT@_W@ATL@@@@@ATL@@AEAK@Z
 extern "C" int MS_ABI impl__ParseColorHEX_CTagManager__SAHAEBV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL__AEAK_Z(
@@ -136,7 +149,9 @@ extern "C" int MS_ABI impl__ReadBool_CTagManager__QEAAHAEBV__CStringT__WV__StrTr
 extern "C" int MS_ABI impl__ReadColor_CTagManager__QEAAHAEBV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL__AEAK_Z(
     void* self, const CString* tag, unsigned long* value) {
     std::wstring text;
-    return value && GetTagManagerValue(self, tag, &text) && ParseUnsignedDecimalOrHex(text.c_str(), value) ? TRUE : FALSE;
+    if (!value || !GetTagManagerValue(self,tag,&text)) return FALSE;
+    const CString colorText(text.c_str());
+    return impl__ParseColor_CTagManager__SAHAEBV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL__AEAK_Z(&colorText,value);
 }
 // Symbol: ?ReadFont@CTagManager@@QEAAHAEBV?$CStringT@_WV?$StrTraitMFC_DLL@_WV?$ChTraitsCRT@_W@ATL@@@@@ATL@@AEAUtagLOGFONTW@@@Z
 extern "C" int MS_ABI impl__ReadFont_CTagManager__QEAAHAEBV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL__AEAUtagLOGFONTW___Z(
@@ -180,45 +195,89 @@ extern "C" int MS_ABI impl__ReadSize_CTagManager__QEAAHAEBV__CStringT__WV__StrTr
 // Symbol: ?ParseControlRendererInfo@CTagManager@@SAHAEBV?$CStringT@_WV?$StrTraitMFC_DLL@_WV?$ChTraitsCRT@_W@ATL@@@@@ATL@@AEAVCMFCControlRendererInfo@@@Z
 extern "C" int MS_ABI impl__ParseControlRendererInfo_CTagManager__SAHAEBV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL__AEAVCMFCControlRendererInfo___Z(
     const CString* value, CMFCControlRendererInfo* info) {
-    if (!info) return FALSE;
-    ControlRendererInfoState parsed;
-    if (!ParseControlRendererInfoText(CStringText(value), &parsed)) return FALSE;
-    info->m_uiBmpResID = parsed.resourceNumericId;
-    info->m_strBmpResID = parsed.resourceId.c_str();
-    info->m_rectImage = parsed.image;
-    info->m_rectCorners = parsed.corners;
-    info->m_rectSides = parsed.sides;
-    info->m_rectInter = parsed.interior;
-    info->m_clrTransparent = parsed.transparentColor;
-    info->m_bPreMultiplyCheck = parsed.preMultiplyCheck;
+    // Retail 0x13fad0..0x13fd75: preserve the caller's resource and commit
+    // only a valid rectangle. CommonInit supplies transparent/default flags.
+    if (!value || !info) return FALSE;
+    struct Tags {
+        alignas(8) unsigned char storage[sizeof(CTagManager)];
+        explicit Tags(const wchar_t* text) { impl___0CTagManager__QEAA_PEB_W_Z(storage,text); }
+        ~Tags() { impl___1CTagManager__UEAA_XZ(storage); }
+    } tags(CStringText(value));
+    CMFCControlRendererInfo parsed;
+    parsed.SetResourceID(info->GetResourceID());
+    const CString rectTag(L"RECT"),sizeTag(L"SIZE"),corners(L"CORNERS"),sides(L"SIDES"),interior(L"INTERIOR"),transparent(L"TRANSPARENT"),premultiply(L"PREMLTCHECK");
+    if (!impl__ReadRect_CTagManager__QEAAHAEBV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL__AEAVCRect___Z(tags.storage,&rectTag,&parsed.m_rectImage)) {
+        CSize size(0,0);
+        if (impl__ReadSize_CTagManager__QEAAHAEBV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL__AEAVCSize___Z(tags.storage,&sizeTag,&size)) parsed.m_rectImage=CRect(0,0,size.cx,size.cy);
+    }
+    if (parsed.m_rectImage.IsRectEmpty()) return FALSE;
+    impl__ReadRect_CTagManager__QEAAHAEBV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL__AEAVCRect___Z(tags.storage,&corners,&parsed.m_rectCorners);
+    impl__ReadRect_CTagManager__QEAAHAEBV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL__AEAVCRect___Z(tags.storage,&sides,&parsed.m_rectSides);
+    impl__ReadRect_CTagManager__QEAAHAEBV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL__AEAVCRect___Z(tags.storage,&interior,&parsed.m_rectInter);
+    impl__ReadColor_CTagManager__QEAAHAEBV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL__AEAK_Z(tags.storage,&transparent,&parsed.m_clrTransparent);
+    impl__ReadBool_CTagManager__QEAAHAEBV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL__AEAH_Z(tags.storage,&premultiply,&parsed.m_bPreMultiplyCheck);
+    *info=parsed;
     return TRUE;
 }
 // Symbol: ?ParseControlRenderer@CTagManager@@SAHAEBV?$CStringT@_WV?$StrTraitMFC_DLL@_WV?$ChTraitsCRT@_W@ATL@@@@@ATL@@AEAVCMFCControlRenderer@@I@Z
 extern "C" int MS_ABI impl__ParseControlRenderer_CTagManager__SAHAEBV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL__AEAVCMFCControlRenderer__I_Z(
-    const CString* value, CMFCControlRenderer* renderer, unsigned int) {
+    const CString* value, CMFCControlRenderer* renderer, unsigned int id) {
     if (!renderer) return FALSE;
     CMFCControlRendererInfo info;
+    info.SetResourceID(MAKEINTRESOURCEW(static_cast<WORD>(id)));
     if (!impl__ParseControlRendererInfo_CTagManager__SAHAEBV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL__AEAVCMFCControlRendererInfo___Z(value, &info)) return FALSE;
     return renderer->Create(info, FALSE);
 }
 // Symbol: ?ParseControlRenderer@CTagManager@@SAHAEBV?$CStringT@_WV?$StrTraitMFC_DLL@_WV?$ChTraitsCRT@_W@ATL@@@@@ATL@@AEAVCMFCControlRenderer@@PEB_W@Z
 extern "C" int MS_ABI impl__ParseControlRenderer_CTagManager__SAHAEBV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL__AEAVCMFCControlRenderer__PEB_W_Z(
-    const CString* value, CMFCControlRenderer* renderer, const wchar_t*) {
-    return impl__ParseControlRenderer_CTagManager__SAHAEBV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL__AEAVCMFCControlRenderer__I_Z(value, renderer, 0);
+    const CString* value, CMFCControlRenderer* renderer, const wchar_t* resource) {
+    if (!renderer) return FALSE;
+    CMFCControlRendererInfo info; info.SetResourceID(resource);
+    if (!impl__ParseControlRendererInfo_CTagManager__SAHAEBV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL__AEAVCMFCControlRendererInfo___Z(value,&info)) return FALSE;
+    return renderer->Create(info,FALSE);
+}
+// Retail 0x13f8f0: clear first, require SIZE, preserve default transparency
+// when TRANSPARENT is absent, and load the supplied resource name.
+extern "C" int MS_ABI impl__LoadStr_CMFCToolBarImages__QEAAHPEB_WPEAUHINSTANCE____H_Z(CMFCToolBarImages*,const wchar_t*,HINSTANCE,int);
+extern "C" int MS_ABI impl__Mirror_CMFCToolBarImages__QEAAHXZ(CMFCToolBarImages*);
+struct ImageTagMembers : CMFCToolBarImages {
+    static COLORREF& Transparent(CMFCToolBarImages* p) { return p->*&ImageTagMembers::m_clrTransparent; }
+    static BOOL& Premultiply(CMFCToolBarImages* p) { return p->*&ImageTagMembers::m_bAutoCheckPremlt; }
+    static CSize& Size(CMFCToolBarImages* p) { return p->*&ImageTagMembers::m_sizeImage; }
+    static HBITMAP Well(CMFCToolBarImages* p) { return p->*&ImageTagMembers::m_hbmImageWell; }
+};
+static BOOL ParseImageTags(const CString* value,CMFCToolBarImages* images,const wchar_t* resource) {
+    struct Tags {
+        alignas(8) unsigned char storage[sizeof(CTagManager)];
+        explicit Tags(const wchar_t* text) { impl___0CTagManager__QEAA_PEB_W_Z(storage,text); }
+        ~Tags() { impl___1CTagManager__UEAA_XZ(storage); }
+    } tags(CStringText(value));
+    images->Clear(); ImageTagMembers::Transparent(images)=(COLORREF)-1;
+    CString sizeTag(L"SIZE"),premultiplyTag(L"PREMLTCHECK"),transparentTag(L"TRANSPARENT"); CSize size(0,0);
+    if (!impl__ReadSize_CTagManager__QEAAHAEBV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL__AEAVCSize___Z(tags.storage,&sizeTag,&size) || (size.cx==0 && size.cy==0)) return FALSE;
+    BOOL premultiply=TRUE;
+    impl__ReadBool_CTagManager__QEAAHAEBV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL__AEAH_Z(tags.storage,&premultiplyTag,&premultiply);
+    ImageTagMembers::Premultiply(images)=premultiply; ImageTagMembers::Size(images)=size;
+    impl__LoadStr_CMFCToolBarImages__QEAAHPEB_WPEAUHINSTANCE____H_Z(images,resource,nullptr,FALSE);
+    COLORREF transparent=0xff000000;
+    if (impl__ReadColor_CTagManager__QEAAHAEBV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL__AEAK_Z(tags.storage,&transparentTag,&transparent)) ImageTagMembers::Transparent(images)=transparent;
+    BITMAP bitmap={};
+    if (CMFCToolBarImages::m_bIsRTL && ImageTagMembers::Well(images) && transparent==0xff000000 &&
+        ::GetObjectW(ImageTagMembers::Well(images),sizeof(bitmap),&bitmap) && bitmap.bmBitsPixel==32)
+        impl__Mirror_CMFCToolBarImages__QEAAHXZ(images);
+    return TRUE;
 }
 // Symbol: ?ParseToolBarImages@CTagManager@@SAHAEBV?$CStringT@_WV?$StrTraitMFC_DLL@_WV?$ChTraitsCRT@_W@ATL@@@@@ATL@@AEAVCMFCToolBarImages@@I@Z
 extern "C" int MS_ABI impl__ParseToolBarImages_CTagManager__SAHAEBV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL__AEAVCMFCToolBarImages__I_Z(
     const CString* value, CMFCToolBarImages* images, unsigned int id) {
     if (!images) return FALSE;
-    if (CStringText(value)[0] != L'\0') return LoadToolBarImagesFromText(CStringText(value), images, nullptr) ? TRUE : FALSE;
-    return images->Load(id, nullptr, FALSE);
+    return ParseImageTags(value,images,MAKEINTRESOURCEW(static_cast<WORD>(id)));
 }
 // Symbol: ?ParseToolBarImages@CTagManager@@SAHAEBV?$CStringT@_WV?$StrTraitMFC_DLL@_WV?$ChTraitsCRT@_W@ATL@@@@@ATL@@AEAVCMFCToolBarImages@@PEB_W@Z
 extern "C" int MS_ABI impl__ParseToolBarImages_CTagManager__SAHAEBV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL__AEAVCMFCToolBarImages__PEB_W_Z(
     const CString* value, CMFCToolBarImages* images, const wchar_t* resourceId) {
     if (!images) return FALSE;
-    const wchar_t* source = CStringText(value)[0] != L'\0' ? CStringText(value) : resourceId;
-    return LoadToolBarImagesFromText(source, images, nullptr) ? TRUE : FALSE;
+    return ParseImageTags(value,images,resourceId);
 }
 // Symbol: ?ParseToolTipInfo@CTagManager@@SAHAEBV?$CStringT@_WV?$StrTraitMFC_DLL@_WV?$ChTraitsCRT@_W@ATL@@@@@ATL@@AEAVCMFCToolTipInfo@@@Z
 extern "C" int MS_ABI impl__ParseToolTipInfo_CTagManager__SAHAEBV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL__AEAVCMFCToolTipInfo___Z(

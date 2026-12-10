@@ -29,18 +29,11 @@ extern "C" unsigned long MS_ABI impl__PixelAlpha_CDrawingManager__SAKKH_Z(unsign
 extern "C" COLORREF MS_ABI impl__HLStoRGB_ONE_CDrawingManager__SAKNNN_Z(double,double,double);
 extern "C" void MS_ABI impl__RGBtoHSL_CDrawingManager__SAXKPEAN00_Z(unsigned long rgb, double* pH, double* pS, double* pL);
 // CMenuImages::Draw(CDC*, IMAGES_IDS, const CRect&, IMAGE_STATE, const CSize&).
-// Defined in phase4/src/featurepack/controls/CMFCReBar.cpp, where both Draw
-// overloads are now transcribed from retail (that definition spells the two
-// references as pointers, which is the same ABI).  They do not paint anything
-// yet: the CPoint overload bottoms out in CMFCToolBarImages::PrepareDrawImage /
-// ::Draw, and ?Draw@CMFCToolBarImages@@QEAAHPEAVCDC@@HHHHHHHHE@Z is still a
-// `return 0` placeholder (phase4/src/featurepack/toolbar/CMFCToolBarImages.cpp).
-// That is why the arrow glyphs below go through XP_DrawMenuImage.
+// Both overloads preserve the menu image collections, scaling and palette.
 extern "C" void MS_ABI impl__Draw_CMenuImages__SAXPEAVCDC__W4IMAGES_IDS_1_AEBVCRect__W4IMAGE_STATE_1_AEBVCSize___Z(
     CDC* pDC, int nImageID, const CRect& rect, int nImageState, const CSize& sizeImage);
 // CMenuImages::Draw(CDC*, IMAGES_IDS, const CPoint&, IMAGE_STATE, const CSize&)
-// -- the other overload, same situation (CMFCReBar.cpp; CMFCVisualManagerOffice2003.cpp
-// declares it this way too).
+// -- the other overload, also implemented in CMFCReBar.cpp.
 extern "C" void MS_ABI impl__Draw_CMenuImages__SAXPEAVCDC__W4IMAGES_IDS_1_AEBVCPoint__W4IMAGE_STATE_1_AEBVCSize___Z(
     CDC* pDC, int nImageID, const CPoint& pt, int nImageState, const CSize& sizeImage);
 extern "C" unsigned long MS_ABI impl__GetPropertyGridGroupColor_CMFCVisualManager__UEAAKPEAVCMFCPropertyGridCtrl___Z(
@@ -142,51 +135,36 @@ extern "C" void MS_ABI impl__OnDrawTasksGroupIcon_CMFCVisualManager__UEAAXPEAVCD
     CMFCVisualManager* pThis, CDC* pDC, CMFCTasksPaneTaskGroup* pGroup,
     int nIconHOffset, int bIsHighlighted, int bIsSelected, int bCanCollapse);
 
+extern "C" CSize* MS_ABI impl__Size_CMenuImages__SA_AVCSize__XZ(CSize*);
+extern "C" CSize* MS_ABI impl__GetMenuImageSize_CMFCToolBar__SA_AVCSize__XZ(CSize*);
+extern "C" void MS_ABI impl__Initialize_AFX_GLOBAL_DATA__QEAAXXZ(void*);
+extern "C" CPen* MS_ABI impl__SelectObject_CDC__QEAAPEAVCPen__PEAV2__Z(CDC*,CPen*);
+extern "C" CPoint MS_ABI impl__MoveTo_CDC__QEAA_AVCPoint__HH_Z(CDC*,int,int);
+extern "C" int MS_ABI impl__LineTo_CDC__QEAAHHH_Z(CDC*,int,int);
 namespace {
 
-// AFX_GLOBAL_DATA COLORREF fields, named by their retail offsets and mapped to
-// the ::GetSysColor index that AFX_GLOBAL_DATA::UpdateSysColors (0x6afd0)
-// stores into each of them.
-inline COLORREF GD_clrBtnFace()     { return ::GetSysColor(COLOR_BTNFACE); }      // +0x28, and clrBarFace +0x60
-inline COLORREF GD_clrBtnShadow()   { return ::GetSysColor(COLOR_BTNSHADOW); }    // +0x2c, and clrBarShadow +0x64
-inline COLORREF GD_clrBtnText()     { return ::GetSysColor(COLOR_BTNTEXT); }      // +0x34, and clrBarText +0x74
-inline COLORREF GD_clrBtnDkShadow() { return ::GetSysColor(COLOR_3DDKSHADOW); }   // +0x3c, and clrBarDkShadow +0x6c
-inline COLORREF GD_clrGrayedText()  { return ::GetSysColor(COLOR_GRAYTEXT); }     // +0x44
-inline COLORREF GD_clrWindow()      { return ::GetSysColor(COLOR_WINDOW); }       // +0x78, and clrBarWindow +0x5c
-inline COLORREF GD_clrCaptionText() { return ::GetSysColor(COLOR_CAPTIONTEXT); }  // +0x80
-inline COLORREF GD_clrBarHilite()   { return ::GetSysColor(COLOR_BTNHIGHLIGHT); } // +0x68, and clrBtnHilite +0x30
-inline COLORREF GD_clrBarLight()    { return ::GetSysColor(COLOR_3DLIGHT); }      // +0x70, and clrBtnLight +0x40
-
-// afxGlobalData.m_nBitsPerPixel (+0x288).  AFX_GLOBAL_DATA::UpdateSysColors
-// (0x6afd0) fills it from a ::GetDeviceCaps(<screen DC>, BITSPIXEL) call at
-// 0x6b052, stored at 0x6b058.
-inline int GD_BitsPerPixel()
-{
-    HDC hdcScreen = ::GetDC(nullptr);
-    if (hdcScreen == nullptr) return 32;
-    int bpp = ::GetDeviceCaps(hdcScreen, BITSPIXEL);
-    ::ReleaseDC(nullptr, hdcScreen);
-    return bpp;
+// Retail accesses the initialized AFX_GLOBAL_DATA cache, including client writes.
+static unsigned char* XP_Global() {
+    auto* data=impl__afxGlobalData__3UAFX_GLOBAL_DATA__A;
+    if (!*reinterpret_cast<BOOL*>(data)) { impl__Initialize_AFX_GLOBAL_DATA__QEAAXXZ(data); *reinterpret_cast<BOOL*>(data)=TRUE; }
+    return data;
 }
-
-inline COLORREF GD_clrWindowText()  { return ::GetSysColor(COLOR_WINDOWTEXT); }  // +0x7c
-inline COLORREF GD_clrTextHilite()  { return ::GetSysColor(COLOR_HIGHLIGHTTEXT); }// +0x4c
-inline COLORREF GD_clrHilite()      { return ::GetSysColor(COLOR_HIGHLIGHT); }   // +0x48
-
-// afxGlobalData's two high-contrast flags, +0x260 and +0x264.
-// AFX_GLOBAL_DATA::UpdateSysColors (0x6afd0) computes both from ::GetSysColor
-// alone -- the sequences at 0x6afdd..0x6b00d and 0x6b013..0x6b035 -- so unlike
-// the OfficeXP colour members they can be reproduced exactly here.
-inline bool GD_IsWhiteHighContrast()
-{
-    return ::GetSysColor(COLOR_3DLIGHT) == 0x00ffffffu &&
-           ::GetSysColor(COLOR_BTNFACE) == 0x00000000u;
-}
-inline bool GD_IsBlackHighContrast()
-{
-    return ::GetSysColor(COLOR_3DDKSHADOW) == 0x00000000u &&
-           ::GetSysColor(COLOR_BTNFACE)    == 0x00ffffffu;
-}
+static COLORREF XP_GlobalColor(size_t offset) { return *reinterpret_cast<COLORREF*>(XP_Global()+offset); }
+inline COLORREF GD_clrBtnFace() { return XP_GlobalColor(0x28); }
+inline COLORREF GD_clrBtnShadow() { return XP_GlobalColor(0x2c); }
+inline COLORREF GD_clrBtnText() { return XP_GlobalColor(0x34); }
+inline COLORREF GD_clrBtnDkShadow() { return XP_GlobalColor(0x3c); }
+inline COLORREF GD_clrGrayedText() { return XP_GlobalColor(0x44); }
+inline COLORREF GD_clrWindow() { return XP_GlobalColor(0x78); }
+inline COLORREF GD_clrCaptionText() { return XP_GlobalColor(0x80); }
+inline COLORREF GD_clrBarHilite() { return XP_GlobalColor(0x68); }
+inline COLORREF GD_clrBarLight() { return XP_GlobalColor(0x70); }
+inline COLORREF GD_clrWindowText() { return XP_GlobalColor(0x7c); }
+inline COLORREF GD_clrTextHilite() { return XP_GlobalColor(0x4c); }
+inline COLORREF GD_clrHilite() { return XP_GlobalColor(0x48); }
+inline int GD_BitsPerPixel() { return *reinterpret_cast<int*>(XP_Global()+0x288); }
+inline bool GD_IsWhiteHighContrast() { return *reinterpret_cast<BOOL*>(XP_Global()+0x260)!=FALSE; }
+inline bool GD_IsBlackHighContrast() { return *reinterpret_cast<BOOL*>(XP_Global()+0x264)!=FALSE; }
 
 // Snapshot of the real palette members; only OnUpdateSystemColors computes them.
 struct XPColors
@@ -247,15 +225,13 @@ XPColors XP_ComputeColors(void* pThis)
 {
     XPColors x;
 
-    const COLORREF clrBarFace   = GD_clrBtnFace();     // +0x28 == +0x60
-    const COLORREF clrWindow    = reinterpret_cast<COLORREF (MS_ABI*)(void*)>((*static_cast<void***>(pThis))[198])(pThis);      // GetWindowColor(), vtable +0x630
-    const COLORREF clrHilite    = GD_clrHilite();      // +0x48
-    const COLORREF clrBarShadow = GD_clrBtnShadow();   // +0x2c == +0x64
     const bool bWhiteHC = GD_IsWhiteHighContrast();    // afxGlobalData +0x260
     const bool bBlackHC = GD_IsBlackHighContrast();    // afxGlobalData +0x264
 
     if (GD_BitsPerPixel() > 8 && !bWhiteHC && !bBlackHC)
     {
+        const COLORREF clrWindow=reinterpret_cast<COLORREF (MS_ABI*)(void*)>((*static_cast<void***>(pThis))[198])(pThis);
+        const COLORREF clrBarFace=XP_GlobalColor(0x60),clrHilite=GD_clrHilite(),clrBarShadow=XP_GlobalColor(0x64);
         // Gradient path, 0x1ac1c4..0x1ac682.  Taken when m_nBitsPerPixel > 8 and
         // neither high-contrast flag is set (the three tests at 0x1ac18a /
         // 0x1ac1ac / 0x1ac1b8).
@@ -305,7 +281,8 @@ XPColors XP_ComputeColors(void* pThis)
     }
     else
     {
-        // Low-colour / high-contrast path, 0x1ac687..0x1ac8e7.
+        // Retail 0x1ae087: this branch never calls GetWindowColor.
+        const COLORREF clrWindow=GD_clrWindow(),clrBarFace=XP_GlobalColor(0x60),clrHilite=GD_clrHilite(),clrBarShadow=XP_GlobalColor(0x64);
         x.tab = clrBarFace;
         x.c110 = clrWindow;      // 0x1ac6a0
         x.c108 = clrBarFace;     // 0x1ac6c3
@@ -628,7 +605,7 @@ HBRUSH XP_Gripper(CMFCVisualManagerOfficeXP* owner, BOOL horizontal=TRUE) {
 // the +0x180 brush is ::CreateSolidBrush(this->[+0x110]) (the call at 0x1ac929).
 void XP_FillPopupWindowBackground(void* pThis, CDC* pDC, const CRect& rect)
 {
-    XP_FillSolid(pDC, rect, XP_Colors(pThis).c110);
+    ::FillRect(pDC?pDC->m_hDC:nullptr,reinterpret_cast<const RECT*>(&rect),static_cast<HBRUSH>(static_cast<CMFCVisualManagerOfficeXP*>(pThis)->m_brMenuLight.GetSafeHandle()));
 }
 
 // The gripper brush that CMFCVisualManagerOfficeXP::CreateGripperBrush (retail
@@ -659,102 +636,30 @@ HBRUSH XP_CreateGripperBrush()
 // Helpers added with the second batch of bodies.
 // ---------------------------------------------------------------------------
 
-// CMFCVisualManagerOfficeXP::GetMenuImageMargin() -- the virtual retail calls
-// through vtable byte offset 0x5c8 (slot 185).  Slot 185 of the retail OfficeXP
-// vtable (image address 0x18031b3d8) is the two-instruction body at 0xdbf0,
-// `mov $3,%eax; ret`, and slot 185 of the base CMFCVisualManager vtable
-// (0x180319f78) is 0xf4360, `mov $2,%eax; ret` -- matching the inline
-// `GetMenuImageMargin() const { return 3; }` / `{ return 2; }` in the MSVC
-// afxvisualmanagerofficexp.h / afxvisualmanager.h headers.  OpenMFC's
-// CMFCVisualManager declares no such virtual, so the OfficeXP value is used
-// directly; a class derived from CMFCVisualManagerOfficeXP that overrode it in
-// retail would get its own value there and 3 here.
-inline int XP_MenuImageMargin() { return 3; }
-
-// CMFCToolBar::GetMenuImageSize() (retail 0x155a60): m_sizeMenuImage, or
-// m_sizeImage when m_sizeMenuImage.cx == -1 (the cmove at 0x155a77), then both
-// components scaled by afxGlobalData's ribbon image ratio (+0x2b8) when the
-// flag at +0x2c0 is set, else by 1.0 (0x155aa3..0x155b74; the ucomisd against
-// 1.0 at 0x155ac2 skips the scaling entirely for a 1.0 ratio).  OpenMFC's
-// afxGlobalData is a zero-filled blob, so that flag reads 0 and the ratio is
-// 1.0 -- the scaling step is therefore omitted here, not approximated.  Called
-// locally because the exported thunk (phase4/src/featurepack/toolbar/
-// CMFCToolBar.cpp) is a `return nullptr` stub that never writes the CSize.
-inline SIZE XP_MenuImageSize()
-{
-    const XP_StaticCSize& src =
-        (impl__m_sizeMenuImage_CMFCToolBar__1VCSize__A.cx == -1)
-            ? impl__m_sizeImage_CMFCToolBar__1VCSize__A
-            : impl__m_sizeMenuImage_CMFCToolBar__1VCSize__A;
-    return SIZE{ src.cx, src.cy };
+// Retail slot 185 allows derived managers to set the menu image margin.
+inline int XP_MenuImageMargin(void* manager) {
+    return reinterpret_cast<int (MS_ABI*)(void*)>((*static_cast<void***>(manager))[185])(manager);
 }
-
-// CMenuImages::Size() (retail 0x8fbb0): once CMenuImages is initialised the
-// edge is 9 (0x8fbcd) scaled by the same afxGlobalData ratio as above (a 1.0
-// ratio skips the multiply at 0x8fc0e); before initialisation it runs
-// CMenuImages::Initialize (0x8f970), which stores 9 into the static size at
-// 0x1803ba6c8 (0x8f9fc/0x8fa02) and returns that.  Either way 9 at 100%.  The
-// exported ?Size@CMenuImages@@SA?AVCSize@@XZ is a `return nullptr` stub in
-// phase4/src/featurepack/controls/CMFCReBar.cpp, so the constant is used.
-inline int XP_MenuImageEdge() { return 9; }
-
-// The solid colour each CMenuImages::IMAGE_STATE glyph set is re-tinted to by
-// CMenuImages::Initialize (0x8f970): the CreateCopy calls at 0x8faa9 (Gray,
-// 0x808080), 0x8faba (DkGray, 0x484848), 0x8facb (LtGray, 0xc0c0c0), 0x8fadc
-// (White, 0xffffff) and 0x8faea (Black2, 0).  ImageBlack is the untinted
-// source set, painted as black here exactly as OnDrawMenuScrollButton in this
-// file already does.  Enum values from afxmenuimages.h: ImageBlack 0,
-// ImageGray 1, ImageLtGray 2, ImageWhite 3, ImageDkGray 4, ImageBlack2 5.
-inline COLORREF XP_MenuImageColor(int nState)
-{
-    switch (nState) {
-    case 1:  return 0x00808080u;
-    case 2:  return 0x00c0c0c0u;
-    case 3:  return 0x00ffffffu;
-    case 4:  return 0x00484848u;
-    default: return 0x00000000u;
-    }
+inline SIZE XP_MenuImageSize() {
+    CSize size; impl__GetMenuImageSize_CMFCToolBar__SA_AVCSize__XZ(&size);
+    return SIZE{size.cx,size.cy};
 }
-
-// Stand-in for CMenuImages::Draw(pDC, id, rect, state, CSize(0,0)) (retail
-// 0x8fd40) for the four arrow glyphs used by the bodies below --
-// afxmenuimages.h IdArrowDown 0, IdArrowRight 1, IdArrowUp 7, IdArrowLeft 9 and
-// IdArrowRightLarge 14 -- because the exported CMenuImages::Draw paints
-// nothing in this tree (its CMFCToolBarImages::Draw callee is a placeholder; see
-// the declaration at the top of the file).  Any other id is handed to that
-// export so the call structure stays visible.
-void XP_DrawMenuImage(CDC* pDC, int nImageID, const CRect& rect, int nState)
-{
-    HDC hdc = XP_Hdc(pDC);
-    if (hdc == nullptr || rect.right <= rect.left || rect.bottom <= rect.top) return;
-
-    const int cx = (rect.left + rect.right) / 2;
-    const int cy = (rect.top + rect.bottom) / 2;
-    POINT pts[3];
-    switch (nImageID) {
-    case 0:   pts[0] = POINT{ cx - 4, cy - 2 }; pts[1] = POINT{ cx + 4, cy - 2 }; pts[2] = POINT{ cx, cy + 3 }; break; // IdArrowDown
-    case 7:   pts[0] = POINT{ cx - 4, cy + 2 }; pts[1] = POINT{ cx + 4, cy + 2 }; pts[2] = POINT{ cx, cy - 3 }; break; // IdArrowUp
-    case 1:
-    case 14:  pts[0] = POINT{ cx - 2, cy - 4 }; pts[1] = POINT{ cx - 2, cy + 4 }; pts[2] = POINT{ cx + 3, cy }; break; // IdArrowRight / IdArrowRightLarge
-    case 9:   pts[0] = POINT{ cx + 2, cy - 4 }; pts[1] = POINT{ cx + 2, cy + 4 }; pts[2] = POINT{ cx - 3, cy }; break; // IdArrowLeft
-    default: {
-        const CSize sizeImage(0, 0);
-        impl__Draw_CMenuImages__SAXPEAVCDC__W4IMAGES_IDS_1_AEBVCRect__W4IMAGE_STATE_1_AEBVCSize___Z(
-            pDC, nImageID, rect, nState, sizeImage);
-        return;
-    }
-    }
-
-    const COLORREF clr = XP_MenuImageColor(nState);
-    HBRUSH brush = ::CreateSolidBrush(clr);
-    HPEN pen = ::CreatePen(PS_SOLID, 1, clr);
-    HGDIOBJ oldBrush = (brush != nullptr) ? ::SelectObject(hdc, brush) : nullptr;
-    HGDIOBJ oldPen = (pen != nullptr) ? ::SelectObject(hdc, pen) : nullptr;
-    ::Polygon(hdc, pts, 3);
-    if (oldPen != nullptr) ::SelectObject(hdc, oldPen);
-    if (oldBrush != nullptr) ::SelectObject(hdc, oldBrush);
-    if (pen != nullptr) ::DeleteObject(pen);
-    if (brush != nullptr) ::DeleteObject(brush);
+inline int XP_MenuImageEdge() {
+    CSize size; impl__Size_CMenuImages__SA_AVCSize__XZ(&size); return size.cx;
+}
+void XP_DrawMenuImage(CDC* dc,int id,const CRect& rect,int state) {
+    const CSize size(0,0);
+    impl__Draw_CMenuImages__SAXPEAVCDC__W4IMAGES_IDS_1_AEBVCRect__W4IMAGE_STATE_1_AEBVCSize___Z(dc,id,rect,state,size);
+}
+static void XP_FillBrush(CDC* dc,const CRect& rect,const CBrush& brush) {
+    ::FillRect(dc?dc->m_hDC:nullptr,reinterpret_cast<const RECT*>(&rect),static_cast<HBRUSH>(brush.GetSafeHandle()));
+}
+static void XP_MemberPenLine(CDC* dc,CPen& pen,int x1,int y1,int x2,int y2) {
+    CPen* old=impl__SelectObject_CDC__QEAAPEAVCPen__PEAV2__Z(dc,&pen);
+    if (!old) { impl__AfxThrowInvalidArgException__YAXXZ(); return; }
+    impl__MoveTo_CDC__QEAA_AVCPoint__HH_Z(dc,x1,y1);
+    impl__LineTo_CDC__QEAAHHH_Z(dc,x2,y2);
+    impl__SelectObject_CDC__QEAAPEAVCPen__PEAV2__Z(dc,old);
 }
 
 // afxGlobalData.brLight (+0xc8).  AFX_GLOBAL_DATA::UpdateSysColors (0x6afd0)
@@ -1432,13 +1337,13 @@ extern "C" int MS_ABI impl__OnDrawBrowseButton_CMFCVisualManagerOfficeXP__MEAAHP
 
     if (state == kXPStatePressed) {
         const XPColors x = XP_Colors(pThis);
-        XP_FillSolid(pDC, rect, x.c11c);
+        XP_FillBrush(pDC,rect,pThis->m_brHighlightDn);
         DC_Draw3dRect(pDC, rectFrame, x.c138, x.c138);
         HDC hdc = XP_Hdc(pDC);
         if (hdc != nullptr) ::SetTextColor(hdc, GD_clrWindow());
     } else if (state == kXPStateHighlighted) {
         const XPColors x = XP_Colors(pThis);
-        XP_FillSolid(pDC, rect, x.c118);
+        XP_FillBrush(pDC,rect,pThis->m_brHighlight);
         DC_Draw3dRect(pDC, rectFrame, x.c138, x.c138);
     } else {
         XP_FillSolid(pDC, rect, GD_clrBtnFace());
@@ -1503,7 +1408,7 @@ extern "C" void MS_ABI impl__OnDrawButtonBorder_CMFCVisualManagerOfficeXP__MEAAX
     if (pButton == nullptr) return;
 
     const XPColors x = XP_Colors(pThis);
-    const COLORREF clrPressedButtonBorder = (COLORREF)-1;   // m_clrPressedButtonBorder, see above
+    const COLORREF clrPressedButtonBorder = pThis->m_clrPressedButtonBorder;
     COLORREF clr = x.c138;
 
     bool bIsPopupMenuItem = false;
@@ -1552,12 +1457,8 @@ extern "C" void MS_ABI impl__OnDrawButtonSeparator_CMFCVisualManagerOfficeXP__ME
     CMFCVisualManagerOfficeXP* pThis, CDC* pDC, CMFCToolBarButton* /*pButton*/,
     CRect rect, int /*state*/, int bHorz)
 {
-    const COLORREF clrSeparator = XPBorderColor(pThis);
-    if (bHorz) {
-        XP_DrawLine(pDC, rect.left, rect.top, rect.left, rect.bottom, clrSeparator);
-    } else {
-        XP_DrawLine(pDC, rect.left, rect.top, rect.right, rect.top, clrSeparator);
-    }
+    // Retail 0x1b3218: select the actual menu-item pen, retaining its style.
+    XP_MemberPenLine(pDC,pThis->m_penMenuItemBorder,rect.left,rect.top,bHorz?rect.left:rect.right,bHorz?rect.bottom:rect.top);
 }
 
 // CMFCVisualManagerOfficeXP::OnDrawCaptionBarButtonBorder(CDC*, CMFCCaptionBar*,
@@ -1597,7 +1498,7 @@ extern "C" void MS_ABI impl__OnDrawCaptionBarButtonBorder_CMFCVisualManagerOffic
         return;
     }
 
-    const COLORREF clrPressedButtonBorder = (COLORREF)-1;   // m_clrPressedButtonBorder, see above
+    const COLORREF clrPressedButtonBorder = pThis->m_clrPressedButtonBorder;
     COLORREF clr;
     if (bIsHighlighted) {
         clr = (bIsSysButton && bIsPressed && clrPressedButtonBorder != (COLORREF)-1)
@@ -1631,29 +1532,34 @@ extern "C" void MS_ABI impl__OnDrawCaptionBarInfoArea_CMFCVisualManagerOfficeXP_
     DC_Draw3dRect(pDC, rect, GD_clrBtnShadow(), GD_clrBtnShadow());
 }
 
-// CMFCVisualManagerOfficeXP::OnDrawCaptionButton(CDC*, CMFCCaptionButton*, BOOL bActive,
-//         BOOL bHorz, BOOL bMaximized, BOOL bDisabled, int nImageID) -- retail entry RVA
-// 0x1b0490 (mfc140u; inner instruction addresses below are mfc140.dll).  It starts with pButton->GetRect() (vtable +0x28, call at
-// 0x1aead6), reads the button's m_bPushed (+0x8) / m_bFocused (+0xc) /
-// m_bDroppedDown (+0x18), fills the rect through the visual-manager virtual at
-// +0x638 with m_brHighlightDn or m_brHighlight, asks
-// pButton->GetIconID(bHorz, bMaximized) (vtable +0x38, 0x1aeb8c) when
-// nImageID == -1, centres a CMenuImages::Size() glyph and hands it to
-// this->OnDrawCaptionButtonIcon (vtable +0x618, 0x1aebf3), then frames with
-// afxGlobalData.clrBarDkShadow.  The three flag offsets ARE pinned in this
-// repo (S_Cmfccaptionmenubutton in phase4/src/detail/CMFCCaptionMenuButtonSupport.h:
-// m_bPushed 8, m_bFocused 12, m_bDroppedDown 24) even though
-// include/openmfc/afxmfc.h declares CMFCCaptionButton as a 24-byte placeholder.
-// Left a stub because the geometry is not generally obtainable: GetRect and
-// GetIconID are CMFCCaptionButton virtuals, and the base class has no m_rect
-// member (the shadow header records that its rectangle is computed from
-// m_ptOrg). Some specialized caption-button models install custom slot tables,
-// but this thunk cannot assume every CMFCCaptionButton* uses one of those
-// tables; the generic placeholder has no retail-compatible MSVC vtable.
 // Symbol: ?OnDrawCaptionButton@CMFCVisualManagerOfficeXP@@MEAAXPEAVCDC@@PEAVCMFCCaptionButton@@HHHHH@Z
 extern "C" void MS_ABI impl__OnDrawCaptionButton_CMFCVisualManagerOfficeXP__MEAAXPEAVCDC__PEAVCMFCCaptionButton__HHHHH_Z(
-    CMFCVisualManagerOfficeXP* pThis, CDC* /*pDC*/, CMFCCaptionButton* /*pButton*/,
-    int /*bActive*/, int /*bHorz*/, int /*bMaximized*/, int /*bDisabled*/, int /*nImageID*/) {}
+    CMFCVisualManagerOfficeXP* pThis,CDC* dc,CMFCCaptionButton* button,int active,int horizontal,int maximized,int disabled,int image)
+{
+    // Retail 0x1b0490..0x1b0661; all three callbacks use their retail slots.
+    if (!button) { impl__AfxThrowInvalidArgException__YAXXZ(); return; }
+    auto buttonSlot=[&](unsigned n) { return (*reinterpret_cast<void***>(button))[n]; };
+    CRect rect; reinterpret_cast<CRect* (MS_ABI*)(void*,CRect*)>(buttonSlot(5))(button,&rect);
+    const bool hot=button->m_bFocused || button->m_bDroppedDown;
+    if (button->m_bPushed && hot) {
+        if (!disabled) { XP_FillHighlightedBrush(pThis,dc,rect,&pThis->m_brHighlightDn); active=TRUE; }
+        else active=FALSE;
+    } else if (button->m_bPushed || hot) {
+        if (!disabled) XP_FillHighlightedBrush(pThis,dc,rect,&pThis->m_brHighlight);
+        active=FALSE;
+    }
+    if (image==-1) image=reinterpret_cast<int (MS_ABI*)(void*,BOOL,BOOL)>(buttonSlot(7))(button,horizontal,maximized);
+    if (image!=-1) {
+        CSize size; impl__Size_CMenuImages__SA_AVCSize__XZ(&size);
+        const CPoint origin(rect.left+(rect.Width()-size.cx)/2,rect.top+(rect.Height()-size.cy)/2);
+        reinterpret_cast<void (MS_ABI*)(void*,CDC*,CMFCCaptionButton*,int,BOOL,BOOL,CPoint)>(
+            (*reinterpret_cast<void***>(pThis))[195])(pThis,dc,button,image,active,disabled,origin);
+    }
+    if ((button->m_bPushed || hot) && !disabled) {
+        const COLORREF border=XP_GlobalColor(0x6c);
+        DC_Draw3dRect(dc,rect,border,border);
+    }
+}
 
 // CMFCVisualManagerOfficeXP::OnDrawCaptionButtonIcon(CDC*, CMFCCaptionButton*,
 //         CMenuImages::IMAGES_IDS id, BOOL bActive, BOOL bDisabled, CPoint ptImage)
@@ -1678,10 +1584,7 @@ extern "C" void MS_ABI impl__OnDrawCaptionButton_CMFCVisualManagerOfficeXP__MEAA
 // S_Cmfccaptionmenubutton (phase4/src/detail/CMFCCaptionMenuButtonSupport.h:
 // m_bPushed 8, m_bFocused 12, m_clrForeground 36); m_clrHighlightDn /
 // m_clrHighlight are XP_Colors().c11c / c118.  The glyph itself goes to the
-// exported CMenuImages::Draw, which paints nothing in this tree (see the
-// declaration at the top of the file) -- the same situation as
-// OnDrawMenuSystemButton and OnDrawTabCloseButton, which also hand their
-// non-arrow ids to that stub.  Retail dereferences pButton unconditionally;
+// exported CMenuImages::Draw with its current state palette.  Retail dereferences pButton unconditionally;
 // the null guard is OpenMFC's.
 // Symbol: ?OnDrawCaptionButtonIcon@CMFCVisualManagerOfficeXP@@MEAAXPEAVCDC@@PEAVCMFCCaptionButton@@W4IMAGES_IDS@CMenuImages@@HHVCPoint@@@Z
 extern "C" void MS_ABI impl__OnDrawCaptionButtonIcon_CMFCVisualManagerOfficeXP__MEAAXPEAVCDC__PEAVCMFCCaptionButton__W4IMAGES_IDS_CMenuImages__HHVCPoint___Z(
@@ -1766,7 +1669,7 @@ extern "C" void MS_ABI impl__OnDrawComboBorder_CMFCVisualManagerOfficeXP__MEAAXP
 // XP_DmDrawLine; DrawLine's arguments are left/top/left/bottom and +0x138,
 // 0x1afba2..0x1afbc2).  Deviations: the off-glass 1px rule is drawn with a
 // local pen of m_clrMenuItemBorder rather than the +0x1f0 CPen; the arrow is
-// painted by XP_DrawMenuImage (exported CMenuImages::Draw paints nothing yet).
+// painted through the CMenuImages::Draw export.
 // Brushes/border from XP_Colors().
 // Symbol: ?OnDrawComboDropButton@CMFCVisualManagerOfficeXP@@MEAAXPEAVCDC@@VCRect@@HHHPEAVCMFCToolBarComboBoxButton@@@Z
 extern "C" void MS_ABI impl__OnDrawComboDropButton_CMFCVisualManagerOfficeXP__MEAAXPEAVCDC__VCRect__HHHPEAVCMFCToolBarComboBoxButton___Z(
@@ -1887,10 +1790,8 @@ extern "C" void MS_ABI impl__OnDrawFloatingToolbarBorder_CMFCVisualManagerOffice
 //     pDC->SelectObject(pOld);
 // bSelected (r9) is overwritten at 0x1aef12 before it is read.  Note the test
 // here is `jb` (0x1aef00/0x1aef08/0x1aef10): black for >= 0x80, unlike the
-// strict > 0x80 of XP_TextOverHighlight.  Deviations: CMenuImages::Size() is
-// the local 9 (XP_MenuImageEdge) and the glyph is painted by XP_DrawMenuImage
-// because the exported CMenuImages::Draw paints nothing yet; m_clrHighlight is
-// XP_Colors().c118.
+// strict > 0x80 of XP_TextOverHighlight. Size and glyph drawing use the
+// CMenuImages exports, preserving their scale and current state palette.
 // Symbol: ?OnDrawMenuArrowOnCustomizeList@CMFCVisualManagerOfficeXP@@MEAAXPEAVCDC@@VCRect@@H@Z
 extern "C" void MS_ABI impl__OnDrawMenuArrowOnCustomizeList_CMFCVisualManagerOfficeXP__MEAAXPEAVCDC__VCRect__H_Z(
     CMFCVisualManagerOfficeXP* pThis, CDC* pDC, CRect rectCommand, int /*bSelected*/)
@@ -2054,7 +1955,7 @@ extern "C" void MS_ABI impl__OnDrawMenuResizeBar_CMFCVisualManagerOfficeXP__MEAA
 //     ::RoundRect(pDC->m_hDC, rect.left, rect.top, rect.right, rect.bottom, 2, 2);
 //     pDC->SelectObject(pOldBrush); pDC->SelectObject(pOldPen);
 // bIsPressed and bIsDisabled are not read.  Deviation: OpenMFC's exported
-// CMenuImages::Draw paints nothing yet, so the arrow is painted with the local
+// The arrow is painted through the CMenuImages::Draw export via the local
 // XP_DrawArrow() helper instead (same up/down choice, drawn in black, which is
 // what CMenuImages::ImageBlack means).
 // Symbol: ?OnDrawMenuScrollButton@CMFCVisualManagerOfficeXP@@MEAAXPEAVCDC@@VCRect@@HHHH@Z
@@ -2567,7 +2468,7 @@ extern "C" void MS_ABI impl__OnDrawRibbonColorPaletteBox_CMFCVisualManagerOffice
 
     const XPColors x = XP_Colors(pThis);
     const COLORREF clrBorder = RGB(197, 197, 197);
-    const COLORREF clrPressedButtonBorder = static_cast<COLORREF>(-1);   // m_clrPressedButtonBorder, see above
+    const COLORREF clrPressedButtonBorder = pThis->m_clrPressedButtonBorder;
 
     RECT rectFill = XP_ToRECT(rect);
     ::InflateRect(&rectFill, -1, 0);
@@ -2639,33 +2540,17 @@ extern "C" void MS_ABI impl__OnDrawRibbonMenuCheckFrame_CMFCVisualManagerOfficeX
 }
 
 
-// CMFCVisualManagerOfficeXP::OnDrawRibbonQuickAccessToolBarSeparator(CDC*,
-//         CMFCRibbonSeparator* pSeparator, CRect rect) -- retail RVA 0x1b2a40:
-//     int x  = (rect.left + rect.right) / 2;
-//     int y1 = rect.top;
-//     int y2 = rect.bottom - 1;
-//     if (CMFCToolBarImages::m_bIsDrawOnGlass) {                  // test at 0x1b2a6f
-//         CDrawingManager dm(*pDC);
-//         dm.DrawLine(x, y1, x, y2, this->[+0x12c]);              // 0x59350
-//     } else {
-//         CGdiObject* pOld = pDC->SelectObject(&this->[+0x1e0]);  // the +0x12c pen
-//         if (pOld == NULL) AfxThrowInvalidArgException();
-//         pDC->MoveTo(x, y1); pDC->LineTo(x, y2);
-//         pDC->SelectObject(pOld);
-//     }
-// The separator element pointer is never read -- the geometry all comes from
-// the CRect argument (0x1b2a56..0x1b2a6c).  The pen at +0x1e0 is
-// ::CreatePen(PS_SOLID, 1, this->[+0x12c]), made by the call at 0x1ac9b2.
-// Both arms put the same 1px line at the same place in the same colour, so this
-// build draws it once with a locally created pen; the difference is only that
-// CDrawingManager::DrawLine would blend it for a glass background.
 // Symbol: ?OnDrawRibbonQuickAccessToolBarSeparator@CMFCVisualManagerOfficeXP@@MEAAXPEAVCDC@@PEAVCMFCRibbonSeparator@@VCRect@@@Z
 extern "C" void MS_ABI impl__OnDrawRibbonQuickAccessToolBarSeparator_CMFCVisualManagerOfficeXP__MEAAXPEAVCDC__PEAVCMFCRibbonSeparator__VCRect___Z(
     CMFCVisualManagerOfficeXP* pThis, CDC* pDC,
     void* /*pSeparator*/ /* CMFCRibbonSeparator* */, CRect rect)
 {
-    const int x = (rect.left + rect.right) / 2;
-    XP_DrawLine(pDC, x, rect.top, x, rect.bottom - 1, XP_Colors(pThis).c12c);
+    // Retail 0x1b4440: the glass path blends; the GDI path uses the owned pen.
+    const int x=(rect.left+rect.right)/2;
+    if (impl__m_bIsDrawOnGlass_CMFCToolBarImages__2HA) {
+        struct { void* table; CDC* dc; } drawing={nullptr,pDC};
+        impl__DrawLine_CDrawingManager__QEAAXHHHHK_Z(&drawing,x,rect.top,x,rect.bottom-1,pThis->m_clrSeparator);
+    } else XP_MemberPenLine(pDC,pThis->m_penSeparator,x,rect.top,x,rect.bottom-1);
 }
 
 // CMFCVisualManagerOfficeXP::OnDrawRibbonRecentFilesFrame(CDC*,
@@ -2816,7 +2701,7 @@ extern "C" void MS_ABI impl__OnDrawSeparator_CMFCVisualManagerOfficeXP__MEAAXPEA
             !bRibbonMenu &&
             impl__IsKindOf_CObject__QEBAHPEBUCRuntimeClass___Z(
                 pObj, impl__GetThisClass_CMFCColorBar__SAPEAUCRuntimeClass__XZ()) == 0) {
-            const int nMargin = XP_MenuImageMargin();
+            const int nMargin = XP_MenuImageMargin(pThis);
             const SIZE sz = XP_MenuImageSize();
             const int xImages = rect.left + 1 + nMargin + sz.cx;
 
@@ -3319,9 +3204,8 @@ extern "C" void MS_ABI impl__OnDrawTasksGroupAreaBorder_CMFCVisualManagerOfficeX
 // XP_Colors().c118.
 // Deviations: fontBold comes from XP_GlobalFont (see there); the pen and brush
 // are created locally around their one use; CMenuImages::Size() is the
-// constant 9 (XP_MenuImageEdge) and the arrow is painted by the local
-// XP_DrawMenuImage stand-in in a 9x9 cell at rectImage.TopLeft(), because the
-// exported CMenuImages::Draw paints nothing here yet; the caption offsets fall
+// scaled CMenuImages size (XP_MenuImageEdge) and the arrow is painted by the
+// XP_DrawMenuImage wrapper; the caption offsets fall
 // back to `this` +0xe0 / +0xe4, which read 0 rather than retail's 13 / 7 on a
 // manager OpenMFC constructed (see kXPVmGroupCaptionHorzOffset); the NULL
 // checks on pDC's HDC and on the pane pointer are OpenMFC's; the unused
@@ -3823,7 +3707,7 @@ extern "C" unsigned long MS_ABI impl__OnFillCommandsListBackground_CMFCVisualMan
     CMFCVisualManagerOfficeXP* pThis, CDC* pDC, CRect rect, int bIsSelected)
 {
     const XPColors x = XP_Colors(pThis);
-    const int nMargin = XP_MenuImageMargin();
+    const int nMargin = XP_MenuImageMargin(pThis);
     const SIZE sz = XP_MenuImageSize();
 
     if (bIsSelected) {
@@ -3932,7 +3816,7 @@ extern "C" unsigned long MS_ABI impl__OnFillMiniFrameCaption_CMFCVisualManagerOf
 extern "C" void MS_ABI impl__OnFillPopupWindowBackground_CMFCVisualManagerOfficeXP__MEAAXPEAVCDC__VCRect___Z(
     CMFCVisualManagerOfficeXP* pThis, CDC* pDC, CRect rect)
 {
-    XP_FillPopupWindowBackground(pThis, pDC, rect);
+    XP_FillBrush(pDC,rect,pThis->m_brMenuLight);
 }
 
 // Retail (RVA 0x1b1bf0, mfc140.dll) is a 0x5b0-byte body that starts with the
@@ -3964,7 +3848,7 @@ extern "C" void MS_ABI impl__OnFillRibbonMenuFrame_CMFCVisualManagerOfficeXP__ME
     CMFCVisualManagerOfficeXP* pThis, CDC* pDC, void* /*pPanel*/ /* CMFCRibbonMainPanel* */,
     CRect rect)
 {
-    XP_FillSolid(pDC, rect, XP_Colors(pThis).c110);
+    ::FillRect(pDC?pDC->m_hDC:nullptr,reinterpret_cast<const RECT*>(&rect),static_cast<HBRUSH>(static_cast<CMFCVisualManagerOfficeXP*>(pThis)->m_brMenuLight.GetSafeHandle()));
 }
 
 // CMFCVisualManagerOfficeXP::OnFillTab(CDC*, CRect rectFill, CBrush* pbrFill, int iTab,
@@ -4074,7 +3958,7 @@ extern "C" void MS_ABI impl__OnHighlightRarelyUsedMenuItems_CMFCVisualManagerOff
 {
     rectRarelyUsed.left--;
     const SIZE sz = XP_MenuImageSize();
-    rectRarelyUsed.right = rectRarelyUsed.left + 2 + 2 * XP_MenuImageMargin() + sz.cx;
+    rectRarelyUsed.right = rectRarelyUsed.left + 2 + 2 * XP_MenuImageMargin(pThis) + sz.cx;
     XP_FillSolid(pDC, rectRarelyUsed, XP_Colors(pThis).c10c);
 }
 
@@ -4083,6 +3967,12 @@ extern "C" void MS_ABI impl__OnUpdateSystemColors_CMFCVisualManagerOfficeXP__MEA
 {
     if (pThis == nullptr) return;
 
+    // Retail 0x1adaf4..0x1adb5b, before even inspecting the global predicates.
+    pThis->m_brBarBkgnd.DeleteObject(); pThis->m_brMenuRarelyUsed.DeleteObject();
+    pThis->m_brMenuLight.DeleteObject(); pThis->m_brHighlight.DeleteObject();
+    pThis->m_brHighlightDn.DeleteObject(); pThis->m_brHighlightChecked.DeleteObject();
+    pThis->m_brFloatToolBarBorder.DeleteObject(); pThis->m_penSeparator.DeleteObject();
+    pThis->m_brTabBack.DeleteObject();
     const XPColors x = XP_ComputeColors(pThis);
     pThis->m_clrBarBkgnd = x.c108;   // m_clrBarBkgnd
     pThis->m_clrMenuRarelyUsed = x.c10c;   // m_clrMenuRarelyUsed
@@ -4096,12 +3986,13 @@ extern "C" void MS_ABI impl__OnUpdateSystemColors_CMFCVisualManagerOfficeXP__MEA
     pThis->m_clrPaneBorder = x.c130;   // m_clrPaneBorder
     pThis->m_clrMenuBorder = x.c134;   // m_clrMenuBorder
     pThis->m_clrMenuItemBorder = x.c138;   // m_clrMenuItemBorder
-    pThis->m_clrPressedButtonBorder = static_cast<COLORREF>(-1);   // m_clrPressedButtonBorder, 0x1ac9e5
-    auto brush=[](CBrush& b,COLORREF color) { b.DeleteObject(); b.Attach(::CreateSolidBrush(color)); };
+    auto brush=[](CBrush& b,COLORREF color) { b.Attach(::CreateSolidBrush(color)); };
     brush(pThis->m_brBarBkgnd,x.c108); brush(pThis->m_brMenuRarelyUsed,x.c10c);
     brush(pThis->m_brMenuLight,x.c110); brush(pThis->m_brHighlight,x.c118);
     brush(pThis->m_brHighlightDn,x.c11c); brush(pThis->m_brHighlightChecked,x.c120);
-    brush(pThis->m_brTabBack,x.tab); brush(pThis->m_brFloatToolBarBorder,x.c1d0);
-    pThis->m_penSeparator.DeleteObject(); pThis->m_penSeparator.Attach(::CreatePen(PS_SOLID,1,x.c12c));
+    brush(pThis->m_brTabBack,x.tab);
+    pThis->m_penSeparator.Attach(::CreatePen(PS_SOLID,1,x.c12c));
+    brush(pThis->m_brFloatToolBarBorder,x.c1d0);
+    pThis->m_clrPressedButtonBorder=(COLORREF)-1;
     pThis->m_penMenuItemBorder.DeleteObject(); pThis->m_penMenuItemBorder.Attach(::CreatePen(PS_SOLID,1,x.c138));
 }

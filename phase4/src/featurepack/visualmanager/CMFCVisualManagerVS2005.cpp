@@ -93,6 +93,8 @@ extern "C" int MS_ABI impl__CreateAutoHideButtonRegion_CMFCVisualManagerVS2005__
 static_assert(sizeof(CMFCVisualManager) == 0x108, "CMFCVisualManager ends where the OfficeXP colour words begin");
 static_assert(sizeof(CMFCVisualManagerVS2005) == 0x330, "retail VS2005 object");
 
+extern "C" CSize* MS_ABI impl__Size_CMenuImages__SA_AVCSize__XZ(CSize*);
+extern "C" void MS_ABI impl__OnDrawCaptionButton_CMFCVisualManagerOfficeXP__MEAAXPEAVCDC__PEAVCMFCCaptionButton__HHHHH_Z(CMFCVisualManagerOfficeXP*,CDC*,CMFCCaptionButton*,int,int,int,int,int);
 namespace {
 
 //--------------------------------------------------------------------------
@@ -660,16 +662,32 @@ extern "C" void MS_ABI impl__OnDrawAutoHideButtonBorder_CMFCVisualManagerVS2005_
 // +0x38 when nImageID == -1, centres CMenuImages::Size() in the rect, draws it
 // through this->vftable[+0x618] and finally frames it with
 // afxGlobalData.clrBarDkShadow (+0x6c).
-// STUB: OpenMFC's CMFCCaptionButton is a CObject plus 16 bytes
-// (include/openmfc/afxmfc.h) -- +0x18 and +0x30 lie past its end -- and its
-// virtuals at +0x28 / +0x38 cannot be dispatched on OpenMFC's objects (the
-// GetIconID export in featurepack/controls/CMFCCaptionButton.cpp still has an
-// auto-generated parameter list), and the OfficeXP fallback is itself an empty
-// body.  Parameter list corrected from the mangled name (it had no `this`).
 // Symbol: ?OnDrawCaptionButton@CMFCVisualManagerVS2005@@UEAAXPEAVCDC@@PEAVCMFCCaptionButton@@HHHHH@Z
 extern "C" void MS_ABI impl__OnDrawCaptionButton_CMFCVisualManagerVS2005__UEAAXPEAVCDC__PEAVCMFCCaptionButton__HHHHH_Z(
-    void* /*pThis*/, CDC* /*pDC*/, CMFCCaptionButton* /*pButton*/, int /*bActive*/, int /*bHorz*/,
-    int /*bMaximized*/, int /*bDisabled*/, int /*nImageID*/) {}
+    void* self,CDC* dc,CMFCCaptionButton* button,int active,int horizontal,int maximized,int disabled,int image)
+{
+    // Retail 0x1b5600: mini-frame and active captions share the XP path.
+    auto* manager=static_cast<CMFCVisualManagerVS2005*>(self);
+    if (active || *reinterpret_cast<BOOL*>(reinterpret_cast<char*>(button)+0x30)) {
+        impl__OnDrawCaptionButton_CMFCVisualManagerOfficeXP__MEAAXPEAVCDC__PEAVCMFCCaptionButton__HHHHH_Z(manager,dc,button,active,horizontal,maximized,disabled,image);
+        return;
+    }
+    auto* table=*reinterpret_cast<void***>(button);
+    CRect rect; reinterpret_cast<CRect* (MS_ABI*)(void*,CRect*)>(table[5])(button,&rect);
+    const bool frame=(button->m_bPushed || button->m_bFocused || button->m_bDroppedDown) && !disabled;
+    if (frame) ::FillRect(dc->m_hDC,reinterpret_cast<const RECT*>(&rect),static_cast<HBRUSH>(GD_Ptr(0x120)));
+    if (image==-1) image=reinterpret_cast<int (MS_ABI*)(void*,BOOL,BOOL)>(table[7])(button,horizontal,maximized);
+    if (image!=-1) {
+        CSize size; impl__Size_CMenuImages__SA_AVCSize__XZ(&size);
+        const CPoint origin(rect.left+(rect.Width()-size.cx)/2,rect.top+(rect.Height()-size.cy)/2);
+        reinterpret_cast<void (MS_ABI*)(void*,CDC*,CMFCCaptionButton*,int,BOOL,BOOL,CPoint)>(
+            (*reinterpret_cast<void***>(manager))[195])(manager,dc,button,image,FALSE,disabled,origin);
+    }
+    if (frame) {
+        const COLORREF color=GD_U32(0x6c);
+        impl__Draw3dRect_CDC__QEAAXPEBUtagRECT__KK_Z(dc,reinterpret_cast<const RECT*>(&rect),color,color);
+    }
+}
 
 // CMFCVisualManagerVS2005::OnDrawPaneCaption(CDC*, CDockablePane*, BOOL bActive,
 // CRect rectCaption, CRect rectButtons) -- entry 0x1b3930 (mfc140), 0x1b5330

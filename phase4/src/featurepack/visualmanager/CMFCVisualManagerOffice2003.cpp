@@ -57,49 +57,26 @@ extern "C" void MS_ABI impl__OnDrawHeaderCtrlBorder_CMFCVisualManagerWindows__UE
 extern "C" void MS_ABI impl__OnDrawPopupWindowButtonBorder_CMFCVisualManagerOfficeXP__MEAAXPEAVCDC__VCRect__PEAVCMFCDesktopAlertWndButton___Z(
     void* pThis, CDC* pDC, CRect rect, void* pButton /* CMFCDesktopAlertWndButton* */);
 
+extern "C" unsigned char impl__afxGlobalData__3UAFX_GLOBAL_DATA__A[720];
+extern "C" void MS_ABI impl__Initialize_AFX_GLOBAL_DATA__QEAAXXZ(void*);
+extern "C" COLORREF MS_ABI impl__PixelAlpha_CDrawingManager__SAKKNNN_Z(COLORREF,double,double,double);
 namespace {
 
-// AFX_GLOBAL_DATA COLORREF fields, named by their retail offset and mapped to
-// the ::GetSysColor index AFX_GLOBAL_DATA::UpdateSysColors (0x6afd0) stores
-// into each -- see the file header.
-inline COLORREF GD_clrBarFace()   { return ::GetSysColor(COLOR_BTNFACE); }      // +0x60
-inline COLORREF GD_clrBarShadow() { return ::GetSysColor(COLOR_BTNSHADOW); }    // +0x64
-inline COLORREF GD_clrBarHilite() { return ::GetSysColor(COLOR_BTNHIGHLIGHT); } // +0x68
-inline COLORREF GD_clrBarText()   { return ::GetSysColor(COLOR_BTNTEXT); }      // +0x74
-inline COLORREF GD_clrWindow()    { return ::GetSysColor(COLOR_WINDOW); }       // +0x78
-
-// afxGlobalData +0x260 / +0x264 / +0x288, reproduced exactly from
-// UpdateSysColors (see the file header).
-inline bool GD_IsWhiteHighContrast()
-{
-    return ::GetSysColor(COLOR_3DLIGHT) == 0x00ffffffu &&
-           ::GetSysColor(COLOR_BTNFACE) == 0x00000000u;
+static unsigned char* O2003_Global() {
+    auto* data=impl__afxGlobalData__3UAFX_GLOBAL_DATA__A;
+    if (!*reinterpret_cast<BOOL*>(data)) { impl__Initialize_AFX_GLOBAL_DATA__QEAAXXZ(data); *reinterpret_cast<BOOL*>(data)=TRUE; }
+    return data;
 }
-inline bool GD_IsBlackHighContrast()
-{
-    return ::GetSysColor(COLOR_3DDKSHADOW) == 0x00000000u &&
-           ::GetSysColor(COLOR_BTNFACE)    == 0x00ffffffu;
-}
-inline int GD_BitsPerPixel()
-{
-    HDC hdcScreen = ::GetDC(nullptr);
-    if (hdcScreen == nullptr) return 32;
-    int bpp = ::GetDeviceCaps(hdcScreen, BITSPIXEL);
-    ::ReleaseDC(nullptr, hdcScreen);
-    return bpp;
-}
-
-// The guard almost every Office2003 body opens with:
-//     afxGlobalData.Initialize();
-//     if (afxGlobalData.m_nBitsPerPixel (+0x288) > 8 &&
-//         afxGlobalData[+0x264] == 0 && afxGlobalData[+0x260] == 0)  ... themed
-//     else ... plain fallback
-// (e.g. GetToolTipInfo 0x1970c8..0x1970fb, GetSmartDockingBaseGuideColors
-// 0x195791..0x1957c5).
-inline bool Office2003_RichColorDesktop()
-{
-    return GD_BitsPerPixel() > 8 && !GD_IsBlackHighContrast() && !GD_IsWhiteHighContrast();
-}
+static COLORREF& O2003_GlobalColor(size_t offset) { return *reinterpret_cast<COLORREF*>(O2003_Global()+offset); }
+inline COLORREF GD_clrBarFace() { return O2003_GlobalColor(0x60); }
+inline COLORREF GD_clrBarShadow() { return O2003_GlobalColor(0x64); }
+inline COLORREF GD_clrBarHilite() { return O2003_GlobalColor(0x68); }
+inline COLORREF GD_clrBarText() { return O2003_GlobalColor(0x74); }
+inline COLORREF GD_clrWindow() { return O2003_GlobalColor(0x78); }
+inline bool GD_IsWhiteHighContrast() { return *reinterpret_cast<BOOL*>(O2003_Global()+0x260)!=FALSE; }
+inline bool GD_IsBlackHighContrast() { return *reinterpret_cast<BOOL*>(O2003_Global()+0x264)!=FALSE; }
+inline int GD_BitsPerPixel() { return *reinterpret_cast<int*>(O2003_Global()+0x288); }
+inline bool Office2003_RichColorDesktop() { return GD_BitsPerPixel()>8 && !GD_IsBlackHighContrast() && !GD_IsWhiteHighContrast(); }
 
 // CMFCToolTipInfo field offsets.  OpenMFC declares CMFCToolTipInfo as an
 // opaque 96-byte blob with no base class and no virtuals
@@ -224,13 +201,13 @@ namespace {
 
 // More AFX_GLOBAL_DATA fields, mapped by the same UpdateSysColors (0x6afd0)
 // stores as the GD_* helpers above (0x6b06c..0x6b0c6 and 0x6b0cf..).
-inline COLORREF GD_clrBtnFace()     { return ::GetSysColor(COLOR_BTNFACE); }      // +0x28
-inline COLORREF GD_clrBtnShadow()   { return ::GetSysColor(COLOR_BTNSHADOW); }    // +0x2c
-inline COLORREF GD_clrBtnHilite()   { return ::GetSysColor(COLOR_BTNHIGHLIGHT); } // +0x30
-inline COLORREF GD_clrBtnDkShadow() { return ::GetSysColor(COLOR_3DDKSHADOW); }   // +0x3c
-inline COLORREF GD_clrHilite()      { return ::GetSysColor(COLOR_HIGHLIGHT); }    // +0x48
-inline COLORREF GD_clrBarDkShadow() { return ::GetSysColor(COLOR_3DDKSHADOW); }   // +0x6c
-inline COLORREF GD_clrBarLight()    { return ::GetSysColor(COLOR_3DLIGHT); }      // +0x70
+inline COLORREF GD_clrBtnFace() { return O2003_GlobalColor(0x28); }
+inline COLORREF GD_clrBtnShadow() { return O2003_GlobalColor(0x2c); }
+inline COLORREF GD_clrBtnHilite() { return O2003_GlobalColor(0x30); }
+inline COLORREF GD_clrBtnDkShadow() { return O2003_GlobalColor(0x3c); }
+inline COLORREF GD_clrHilite() { return O2003_GlobalColor(0x48); }
+inline COLORREF GD_clrBarDkShadow() { return O2003_GlobalColor(0x6c); }
+inline COLORREF GD_clrBarLight() { return O2003_GlobalColor(0x70); }
 // afxGlobalData's CBrush members at +0xa8 (brBtnFace) and +0x118 (brBarFace):
 // UpdateSysColors creates them with ::CreateSolidBrush(+0x28) at 0x6b23b and
 // ::CreateSolidBrush(+0x60) at 0x6b25e.  OpenMFC's afxGlobalData is a zero
@@ -473,100 +450,6 @@ void O2003_UpdateThemeState(CMFCVisualManagerOffice2003* p) {
     if (!impl__m_bDefaultWinXPColors_CMFCVisualManagerOffice2003__1HA && theme!=-1) theme=0;
     p->m_WinXPTheme=theme;
     p->m_bIsStandardWinXPTheme=(unsigned)(theme-1)<=2;
-}
-
-O2003Theme O2003_ComputeTheme(CMFCVisualManagerOffice2003* pThis)
-{
-    O2003Theme t;
-    std::memset(&t, 0, sizeof(t));
-
-    const int nStyle=pThis->m_WinXPTheme;
-    t.nStyle=nStyle;
-    t.bIsStandardWinXPTheme=pThis->m_bIsStandardWinXPTheme != FALSE;
-
-    t.xp = O2003_XP(pThis);
-    t.bRich = Office2003_RichColorDesktop();
-
-    if (t.bRich) {
-        // 0x190c60: base = vftable[200]() = GetBaseThemeColor()
-        const COLORREF base = reinterpret_cast<COLORREF (MS_ABI*)(void*)>((*reinterpret_cast<void***>(pThis))[200])(pThis);
-        const COLORREF clrFace   = O2003_ThemeSysColor(COLOR_BTNFACE);       // 0xf
-        const COLORREF clrWindow = O2003_ThemeSysColor(COLOR_WINDOW);        // 5
-        switch (nStyle) {
-        case 2:   // "homestead" (Olive), 0x190c99..0x190d29 then 0x190dcd
-            t.c21c = DM_PixelAlpha(base, 0x78);
-            t.c214 = DM_SmartMixColors(base, clrFace, 0.87, 1, 3);
-            t.c220 = DM_SmartMixColors(base, clrWindow, 1.0, 2, 1);
-            t.c218 = DM_SmartMixColors(base, clrWindow, 1.03, 1, 1);
-            break;
-        case 3:   // "metallic" (Silver), 0x190d2e..0x190dc7 then 0x190dcd
-            t.c21c = DM_SmartMixColors(base, clrFace, 0.75, 2, 1);
-            t.c214 = DM_PixelAlpha(base, 0x78);
-            t.c220 = DM_SmartMixColors(base, O2003_ThemeSysColor(COLOR_BTNHIGHLIGHT), 0.98, 1, 1);
-            t.c218 = DM_SmartMixColors(base, clrWindow, 1.03, 1, 1);
-            break;
-        case 1:   // "normalcolor" (Luna Blue), 0x190e0a..0x190ebf then 0x190f73
-            t.c21c = DM_SmartMixColors(base, clrFace, 0.93, 2, 1);
-            t.c214 = DM_SmartMixColors(base, O2003_ThemeSysColor(COLOR_3DLIGHT), 0.99, 2, 1);
-            t.c220 = t.c218 = DM_SmartMixColors(base, clrWindow, 1.03, 1, 1);
-            break;
-        default:  // no standard scheme (0 / -1), 0x190ec4..0x190f80
-            t.c21c = DM_SmartMixColors(base, clrFace, 0.93, 2, 1);
-            t.c214 = DM_SmartMixColors(base, O2003_ThemeSysColor(COLOR_3DLIGHT), 0.99, 2, 1);
-            t.c220 = t.c218 = DM_SmartMixColors(base, clrWindow, 1.0, 1, 4);
-            break;
-        }
-        t.c228 = t.c220;                                   // 0x190f9d
-        t.c22c = DM_PixelAlpha(t.c21c, 0x62);              // 0x190fa3
-        // +0x2e8 == 0: 0x191364..0x1914c5
-        t.c248 = t.xp.c118;
-        t.c24c = t.xp.c11c;
-        t.c244 = (COLORREF)-1;
-        // 0x191364 loads +0x118 into %ecx and 0x19136f loads +0x11c into %eax;
-        // the PixelAlpha call at 0x19138b takes %ecx, so +0x250 derives from
-        // +0x118 (the +0x248 colour), not from +0x11c.
-        t.c250 = DM_PixelAlpha(t.xp.c118, 0x78);
-        t.c230 = GD_clrBarShadow();
-        t.c234 = DM_SmartMixColors(t.c230, GD_clrBarFace(), 1.0, 1, 1);
-        t.c238 = DM_PixelAlpha(t.c21c, 0x4b);
-        t.c23c = GD_clrBarLight();
-        t.c240 = t.c21c;
-        t.c260 = GD_clrBarShadow();
-        t.c264 = GD_clrBarShadow();
-        t.c268 = GD_clrBarDkShadow();
-        // 0x1914cb..0x191667
-        t.c254 = t.c24c;
-        t.c258 = t.c24c;
-        t.c25c = DM_PixelAlpha(t.c250, 0x78);
-        t.brush190 = t.c220;
-        t.pen2a8   = GD_clrBarHilite();
-        t.brush2c8 = GD_clrBarFace();
-        t.brush2d8 = t.c220;
-        t.pen1e0   = GD_clrBarShadow();                    // edi from 0x191486 on this path
-        t.c224 = DM_SmartMixColors(t.c21c, t.c220, 0.92, 1, 1);
-        t.pen298   = t.c238;
-        // ribbon colours, +0x2e8 == 0 (or no +0x50 HTHEME): 0x19178f..0x19182e
-        t.c26c = t.c214;
-        t.c270 = t.c220;
-        t.c274 = t.c214;
-        t.c278 = t.c220;
-        t.c27c = DM_SmartMixColors(t.c230, DM_PixelAlpha(GD_clrBarShadow(), 0x7d), 1.0, 1, 1);
-        t.c280 = t.c234;
-        t.c284 = t.c288 = t.c28c = t.c290 = t.c294 = t.c220;
-        t.pen2b8 = t.c294;
-    } else {
-        // Low-colour / high-contrast path, 0x19185d..0x191a58.  Only these
-        // members are written by retail; the rest are left as they were
-        // (undefined after the constructor) and are zero here.
-        t.c26c = t.c270 = GD_clrWindow();
-        t.c274 = t.c278 = t.c27c = t.c280 = GD_clrBarFace();
-        t.c284 = t.c288 = t.c28c = t.c290 = GD_clrWindow();
-        t.c294 = GD_clrBtnShadow();
-        t.c220 = t.c218 = GD_clrBarLight();
-        t.pen2b8 = t.c294;
-        t.c224 = GD_clrBtnHilite();
-    }
-    return t;
 }
 
 O2003Theme O2003_Theme(CMFCVisualManagerOffice2003* p) {
@@ -2361,59 +2244,127 @@ extern "C" void MS_ABI impl__OnHighlightRarelyUsedMenuItems_CMFCVisualManagerOff
 
 // Retail RVA 0x192530; uses the in-object retail state and virtual slots.
 // Symbol: ?OnUpdateSystemColors@CMFCVisualManagerOffice2003@@UEAAXXZ
-extern "C" void MS_ABI impl__OnUpdateSystemColors_CMFCVisualManagerOffice2003__UEAAXXZ(
-    CMFCVisualManagerOffice2003* pThis)
+extern "C" void MS_ABI impl__OnUpdateSystemColors_CMFCVisualManagerOffice2003__UEAAXXZ(CMFCVisualManagerOffice2003* p)
 {
-    if (pThis == nullptr) return;
-    impl__UpdateSystemColors_CMFCBaseVisualManager__IEAAXXZ(pThis);
-    O2003_UpdateThemeState(pThis);
-    reinterpret_cast<void (MS_ABI*)(void*)>((*reinterpret_cast<void***>(pThis))[203])(pThis);
-    impl__OnUpdateSystemColors_CMFCVisualManagerOfficeXP__MEAAXXZ(pThis);
-    const O2003Theme t=O2003_ComputeTheme(pThis);
-    pThis->m_WinXPTheme=t.nStyle;
-    pThis->m_bIsStandardWinXPTheme=t.bIsStandardWinXPTheme;
-    if (t.bRich) pThis->m_clrBarGradientDark=t.c214;
-    pThis->m_clrBarGradientLight=t.c218;
-    if (t.bRich) pThis->m_clrToolBarGradientDark=t.c21c;
-    pThis->m_clrToolBarGradientLight=t.c220;
-    pThis->m_clrToolbarDisabled=t.c224;
-    if (t.bRich) pThis->m_clrToolBarGradientVertLight=t.c228;
-    if (t.bRich) pThis->m_clrToolBarGradientVertDark=t.c22c;
-    if (t.bRich) pThis->m_clrCustomizeButtonGradientDark=t.c230;
-    if (t.bRich) pThis->m_clrCustomizeButtonGradientLight=t.c234;
-    if (t.bRich) pThis->m_clrToolBarBottomLine=t.c238;
-    if (t.bRich) pThis->m_colorToolBarCornerTop=t.c23c;
-    if (t.bRich) pThis->m_colorToolBarCornerBottom=t.c240;
-    if (t.bRich) pThis->m_clrHighlightMenuItem=t.c244;
-    if (t.bRich) pThis->m_clrHighlightGradientLight=t.c248;
-    if (t.bRich) pThis->m_clrHighlightGradientDark=t.c24c;
-    if (t.bRich) pThis->m_clrHighlightDnGradientLight=t.c250;
-    if (t.bRich) pThis->m_clrHighlightDnGradientDark=t.c254;
-    if (t.bRich) pThis->m_clrHighlightCheckedGradientLight=t.c258;
-    if (t.bRich) pThis->m_clrHighlightCheckedGradientDark=t.c25c;
-    if (t.bRich) pThis->m_clrGripper=t.c260;
-    if (t.bRich) pThis->m_clrCaptionBarGradientLight=t.c264;
-    if (t.bRich) pThis->m_clrCaptionBarGradientDark=t.c268;
-    pThis->m_clrTaskPaneGradientDark=t.c26c;
-    pThis->m_clrTaskPaneGradientLight=t.c270;
-    pThis->m_clrTaskPaneGroupCaptionDark=t.c274;
-    pThis->m_clrTaskPaneGroupCaptionLight=t.c278;
-    pThis->m_clrTaskPaneGroupCaptionSpecDark=t.c27c;
-    pThis->m_clrTaskPaneGroupCaptionSpecLight=t.c280;
-    pThis->m_clrTaskPaneGroupAreaLight=t.c284;
-    pThis->m_clrTaskPaneGroupAreaDark=t.c288;
-    pThis->m_clrTaskPaneGroupAreaSpecLight=t.c28c;
-    pThis->m_clrTaskPaneGroupAreaSpecDark=t.c290;
-    pThis->m_clrTaskPaneGroupBorder=t.c294;
-    auto brush=[](CBrush& b,COLORREF color) { b.DeleteObject(); b.Attach(::CreateSolidBrush(color)); };
-    auto pen=[](CPen& p,COLORREF color) { p.DeleteObject(); p.Attach(::CreatePen(PS_SOLID,1,color)); };
-    pen(pThis->m_penTaskPaneGroupBorder,t.pen2b8);
-    if (t.bRich) {
-        brush(pThis->m_brTabBack,t.brush190); brush(pThis->m_brTearOffCaption,t.brush2c8);
-        brush(pThis->m_brFace,t.brush2d8);
-        pen(pThis->m_penSeparator,t.pen1e0); pen(pThis->m_penBottomLine,t.pen298);
-        pen(pThis->m_penSeparatorLight,t.pen2a8);
+    // Retail 0x192530..0x19345e. Standard-theme and ExplorerBar colors are
+    // queried independently; fallback colors are used only on their own edges.
+    impl__UpdateSystemColors_CMFCBaseVisualManager__IEAAXXZ(p);
+    O2003_UpdateThemeState(p);
+    reinterpret_cast<void (MS_ABI*)(void*)>((*reinterpret_cast<void***>(p))[203])(p);
+    impl__OnUpdateSystemColors_CMFCVisualManagerOfficeXP__MEAAXXZ(p);
+    auto brush=[](CBrush& object,COLORREF color) { object.DeleteObject(); object.Attach(::CreateSolidBrush(color)); };
+    auto pen=[](CPen& object,COLORREF color) { object.DeleteObject(); object.Attach(::CreatePen(PS_SOLID,1,color)); };
+    if (!Office2003_RichColorDesktop()) {
+        p->m_clrTaskPaneGradientDark=GD_clrWindow(); p->m_clrTaskPaneGradientLight=GD_clrWindow();
+        p->m_clrTaskPaneGroupCaptionDark=GD_clrBarFace(); p->m_clrTaskPaneGroupCaptionLight=GD_clrBarFace();
+        p->m_clrTaskPaneGroupCaptionSpecDark=GD_clrBarFace(); p->m_clrTaskPaneGroupCaptionSpecLight=GD_clrBarFace();
+        p->m_clrTaskPaneGroupAreaLight=GD_clrWindow(); p->m_clrTaskPaneGroupAreaDark=GD_clrWindow();
+        p->m_clrTaskPaneGroupAreaSpecLight=GD_clrWindow(); p->m_clrTaskPaneGroupAreaSpecDark=GD_clrWindow();
+        p->m_clrTaskPaneGroupBorder=GD_clrBtnShadow();
+        p->m_clrToolBarGradientLight=p->m_clrBarGradientLight=GD_clrBarLight();
+        pen(p->m_penTaskPaneGroupBorder,p->m_clrTaskPaneGroupBorder);
+        p->m_clrToolbarDisabled=GD_clrBtnHilite();
+        return;
     }
+    const COLORREF base=reinterpret_cast<COLORREF (MS_ABI*)(void*)>((*reinterpret_cast<void***>(p))[200])(p);
+    auto sys=[&](int index) { return p->m_hThemeWindow?::GetThemeSysColor(p->m_hThemeWindow,index) : ::GetSysColor(index); };
+    const int style=p->m_WinXPTheme;
+    if (style==2) {
+        p->m_clrToolBarGradientDark=DM_PixelAlpha(base,120);
+        p->m_clrBarGradientDark=DM_SmartMixColors(base,sys(COLOR_BTNFACE),0.87,1,3);
+        p->m_clrToolBarGradientLight=DM_SmartMixColors(base,sys(COLOR_WINDOW),1.0,2,1);
+        p->m_clrBarGradientLight=DM_SmartMixColors(base,sys(COLOR_WINDOW),1.03,1,1);
+    } else if (style==3) {
+        p->m_clrToolBarGradientDark=DM_SmartMixColors(base,sys(COLOR_BTNFACE),0.75,2,1);
+        p->m_clrBarGradientDark=DM_PixelAlpha(base,120);
+        p->m_clrToolBarGradientLight=DM_SmartMixColors(base,sys(COLOR_BTNHIGHLIGHT),0.98,1,1);
+        p->m_clrBarGradientLight=DM_SmartMixColors(base,sys(COLOR_WINDOW),1.03,1,1);
+    } else {
+        p->m_clrToolBarGradientDark=DM_SmartMixColors(base,sys(COLOR_BTNFACE),0.93,2,1);
+        p->m_clrBarGradientDark=DM_SmartMixColors(base,sys(COLOR_3DLIGHT),0.99,2,1);
+        p->m_clrBarGradientLight=DM_SmartMixColors(base,sys(COLOR_WINDOW),style==1?1.03:1.0,1,style==1?1:4);
+        p->m_clrToolBarGradientLight=p->m_clrBarGradientLight;
+    }
+    p->m_clrToolBarGradientVertLight=p->m_clrToolBarGradientLight;
+    p->m_clrToolBarGradientVertDark=DM_PixelAlpha(p->m_clrToolBarGradientDark,98);
+    COLORREF separator;
+    if (p->m_bIsStandardWinXPTheme) {
+        COLORREF normal=0,checked=0,edge=0;
+        if (style==1) { normal=checked=0x58c4fa; edge=0x3d5de4; }
+        else {
+            ::GetThemeColor(p->m_hThemeButton,1,0,3823,&normal);
+            ::GetThemeColor(p->m_hThemeButton,2,0,3823,&checked);
+            ::GetThemeColor(p->m_hThemeWindow,18,0,3821,&edge);
+        }
+        p->m_clrHighlightMenuItem=DM_SmartMixColors(normal,checked,1.3,1,1);
+        p->m_clrHighlightGradientLight=DM_SmartMixColors(normal,edge,1.55,2,1);
+        p->m_clrHighlightGradientDark=DM_SmartMixColors(normal,checked,1.03,2,1);
+        p->m_clrHighlightDnGradientLight=DM_SmartMixColors(normal,edge,1.03,1,2);
+        p->m_brFloatToolBarBorder.DeleteObject();
+        COLORREF caption=0;
+        ::GetThemeColor(p->m_hThemeButton,2,0,3822,&caption);
+        p->m_brFloatToolBarBorder.Attach(::CreateSolidBrush(DM_SmartMixColors(caption,base,0.84,1,4)));
+        if (style==1 || style==3) {
+            p->m_clrCustomizeButtonGradientDark=0x8e3907;
+            p->m_clrCustomizeButtonGradientLight=DM_SmartMixColors(0x8e3907,base,style==1?1.61:1.0,3,1);
+            ::GetThemeColor(p->m_hThemeButton,1,5,3823,&caption);
+        } else {
+            p->m_clrCustomizeButtonGradientDark=DM_SmartMixColors(caption,base,0.63,1,3);
+            ::GetThemeColor(p->m_hThemeButton,1,5,3823,&caption);
+            p->m_clrCustomizeButtonGradientLight=DM_SmartMixColors(caption,base,1.2,1,3);
+        }
+        O2003_GlobalColor(0x6c)=p->m_clrCustomizeButtonGradientDark;
+        if (style!=3) O2003_GlobalColor(0x64)=DM_SmartMixColors(caption,base,1.4,1,3);
+        p->m_clrToolBarBottomLine=DM_PixelAlpha(p->m_clrToolBarGradientDark,style==3?80:50);
+        p->m_colorToolBarCornerTop=DM_PixelAlpha(p->m_clrToolBarGradientLight,92);
+        p->m_colorToolBarCornerBottom=DM_PixelAlpha(p->m_clrToolBarGradientDark,97);
+        p->m_clrGripper=DM_PixelAlpha(p->m_clrToolBarGradientVertDark,40);
+        p->m_clrMenuItemBorder=p->m_clrGripper;
+        separator=DM_PixelAlpha(p->m_clrToolBarGradientVertDark,81);
+        p->m_clrMenuBorder=DM_PixelAlpha(base,80);
+        p->m_clrCaptionBarGradientDark=p->m_clrCustomizeButtonGradientDark;
+        p->m_clrCaptionBarGradientLight=p->m_clrCustomizeButtonGradientLight;
+        p->m_clrMenuLight=impl__PixelAlpha_CDrawingManager__SAKKNNN_Z(GD_clrWindow(),0.96,0.96,0.96);
+        brush(p->m_brMenuLight,p->m_clrMenuLight);
+    } else {
+        p->m_clrHighlightGradientLight=p->m_clrHighlight;
+        p->m_clrHighlightGradientDark=p->m_clrHighlightDn;
+        p->m_clrHighlightMenuItem=(COLORREF)-1;
+        p->m_clrHighlightDnGradientLight=DM_PixelAlpha(p->m_clrHighlight,120);
+        p->m_clrCustomizeButtonGradientDark=GD_clrBarShadow();
+        p->m_clrCustomizeButtonGradientLight=DM_SmartMixColors(p->m_clrCustomizeButtonGradientDark,GD_clrBarFace(),1.0,1,1);
+        p->m_clrToolBarBottomLine=DM_PixelAlpha(p->m_clrToolBarGradientDark,75);
+        p->m_colorToolBarCornerTop=GD_clrBarLight(); p->m_colorToolBarCornerBottom=p->m_clrToolBarGradientDark;
+        p->m_clrGripper=GD_clrBarShadow(); p->m_clrCaptionBarGradientLight=GD_clrBarShadow();
+        p->m_clrCaptionBarGradientDark=GD_clrBarDkShadow(); separator=GD_clrBarShadow();
+    }
+    p->m_clrHighlightDnGradientDark=p->m_clrHighlightCheckedGradientLight=p->m_clrHighlightGradientDark;
+    p->m_clrHighlightCheckedGradientDark=DM_PixelAlpha(p->m_clrHighlightDnGradientLight,120);
+    brush(p->m_brTabBack,p->m_clrToolBarGradientLight);
+    pen(p->m_penSeparatorLight,GD_clrBarHilite());
+    brush(p->m_brTearOffCaption,GD_clrBarFace()); brush(p->m_brFace,p->m_clrToolBarGradientLight);
+    pen(p->m_penSeparator,separator); p->m_clrMenuShadowBase=GD_clrBarFace();
+    p->m_clrToolbarDisabled=DM_SmartMixColors(p->m_clrToolBarGradientDark,p->m_clrToolBarGradientLight,0.92,1,1);
+    pen(p->m_penBottomLine,p->m_clrToolBarBottomLine);
+    if (p->m_bIsStandardWinXPTheme && p->m_hThemeExplorerBar) {
+        auto get=[&](int part,int property,COLORREF& value) { ::GetThemeColor(p->m_hThemeExplorerBar,part,0,property,&value); };
+        get(0,3810,p->m_clrTaskPaneGradientLight); get(0,3811,p->m_clrTaskPaneGradientDark);
+        get(5,3802,p->m_clrTaskPaneGroupCaptionDark); get(12,3802,p->m_clrTaskPaneGroupCaptionSpecDark);
+        p->m_clrTaskPaneGroupCaptionSpecLight=p->m_clrTaskPaneGroupCaptionDark;
+        get(5,3802,p->m_clrTaskPaneGroupAreaLight); p->m_clrTaskPaneGroupAreaDark=p->m_clrTaskPaneGroupAreaLight;
+        get(9,3821,p->m_clrTaskPaneGroupAreaSpecLight); p->m_clrTaskPaneGroupAreaSpecDark=p->m_clrTaskPaneGroupAreaSpecLight;
+        get(5,3801,p->m_clrTaskPaneGroupBorder); p->m_clrTaskPaneGroupCaptionLight=p->m_clrTaskPaneGroupBorder;
+    } else {
+        p->m_clrTaskPaneGradientDark=p->m_clrBarGradientDark;
+        p->m_clrTaskPaneGradientLight=p->m_clrToolBarGradientLight;
+        p->m_clrTaskPaneGroupCaptionDark=p->m_clrBarGradientDark;
+        p->m_clrTaskPaneGroupCaptionLight=p->m_clrToolBarGradientLight;
+        p->m_clrTaskPaneGroupCaptionSpecDark=DM_SmartMixColors(p->m_clrCustomizeButtonGradientDark,DM_PixelAlpha(GD_clrBarShadow(),125),1.0,1,1);
+        p->m_clrTaskPaneGroupCaptionSpecLight=p->m_clrCustomizeButtonGradientLight;
+        p->m_clrTaskPaneGroupAreaLight=p->m_clrTaskPaneGroupAreaDark=p->m_clrToolBarGradientLight;
+        p->m_clrTaskPaneGroupAreaSpecLight=p->m_clrTaskPaneGroupAreaSpecDark=p->m_clrTaskPaneGroupBorder=p->m_clrToolBarGradientLight;
+    }
+    pen(p->m_penTaskPaneGroupBorder,p->m_clrTaskPaneGroupBorder);
 }
 
 // CMFCVisualManagerOffice2003::SetDefaultWinXPColors(BOOL b) -- retail mfc140

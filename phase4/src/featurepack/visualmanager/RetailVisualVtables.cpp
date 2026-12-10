@@ -1,6 +1,6 @@
 // Complete retail primary vftables. Generated with vtgen.py; inline bodies
 // below are decoded from the noted retail RVAs and afxvisualmanager*.h.
-#include "openmfc/afxmfc.h"
+#include "detail/RetailVisualVtables.h"
 #include <new>
 #include <windows.h>
 #include <uxtheme.h>
@@ -45,18 +45,14 @@ static int MS_ABI vm190690(void* p, CDC* dc, CRect r, BOOL disabled, BOOL droppe
 static COLORREF MS_ABI vm1906d0(CMFCVisualManagerOffice2003* p) { return p->m_clrHighlightMenuItem; }
 static COLORREF MS_ABI vme190(CMFCVisualManagerOfficeXP* p) { return p->m_clrHighlight; }
 static BOOL vm2007Valid(CMFCVisualManagerOffice2007* p) {
-    // Retail internal predicate RVA 0x198ce8.
-    auto* data=impl__afxGlobalData__3UAFX_GLOBAL_DATA__A;
-    if (!*reinterpret_cast<int*>(data)) { impl__Initialize_AFX_GLOBAL_DATA__QEAAXXZ(data); *reinterpret_cast<int*>(data)=1; }
-    return *reinterpret_cast<int*>(data+0x288)>8 && !*reinterpret_cast<int*>(data+0x264) &&
-           !*reinterpret_cast<int*>(data+0x260) && p->m_bLoaded;
+    return Visual2007Valid(p);
 }
 static int MS_ABI vm198c40(CMFCVisualManagerOffice2007* p) { return vm2007Valid(p); }
 static int MS_ABI vm198ce0(CMFCVisualManagerOffice2007* p) { return vm2007Valid(p); }
-static int MS_ABI vm198bf0(CMFCVisualManagerOffice2007* p) { if (!vm2007Valid(p)) return FALSE; BOOL enabled=FALSE; ::DwmIsCompositionEnabled(&enabled); return !enabled; }
+static int MS_ABI vm198bf0(CMFCVisualManagerOffice2007* p) { return vm2007Valid(p) && !VisualDwmCompositionEnabled(); }
 static void MS_ABI vm198c60(void*, CRect* r) { ::OffsetRect(reinterpret_cast<RECT*>(r),-3,0); }
 static COLORREF MS_ABI vm198c80(CMFCVisualManagerOffice2007* p) {
-    return vm2007Valid(p) ? p->m_clrToolBarBtnTextDisabled : ::GetSysColor(COLOR_GRAYTEXT);
+    return vm2007Valid(p) ? p->m_clrToolBarBtnTextDisabled : *reinterpret_cast<COLORREF*>(impl__afxGlobalData__3UAFX_GLOBAL_DATA__A+0x44);
 }
 static int MS_ABI vm198cb0(CMFCVisualManagerOffice2007* p) { return p->m_nType == 10 ? 0 : 13; }
 static COLORREF MS_ABI vm198cd0(CMFCVisualManagerOffice2007* p, BOOL disabled) {

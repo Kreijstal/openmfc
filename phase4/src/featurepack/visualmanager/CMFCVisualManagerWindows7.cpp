@@ -5,6 +5,19 @@
 
 #include "detail/MfccoreSupport.h"
 #include "detail/RetailVisualVtables.h"
+extern "C" int MS_ABI impl__ReadInt_CTagManager__QEAAHAEBV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL__AEAH_Z(
+    void* self, const CString* tag, int* value);
+extern "C" int MS_ABI impl__ReadColor_CTagManager__QEAAHAEBV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL__AEAK_Z(
+    void* self, const CString* tag, unsigned long* value);
+extern "C" int MS_ABI impl__ReadControlRenderer_CTagManager__QEAAHAEBV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL__AEAVCMFCControlRenderer__PEB_W_Z(
+    void* self, const CString* tag, CMFCControlRenderer* renderer, const wchar_t* resourceId);
+extern "C" int MS_ABI impl__ReadToolBarImages_CTagManager__QEAAHAEBV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL__AEAVCMFCToolBarImages__PEB_W_Z(
+    void* self, const CString* tag, CMFCToolBarImages* images, const wchar_t* resourceId);
+extern "C" int MS_ABI impl__ReadControlRendererInfo_CTagManager__QEAAHAEBV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL__AEAVCMFCControlRendererInfo___Z(
+    void* self, const CString* tag, CMFCControlRendererInfo* info);
+extern "C" int MS_ABI impl__ExcludeTag_CTagManager__QEAAHPEB_WAEAV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL__H_Z(
+    void* self, const wchar_t* tag, CString* value, int trim);
+extern "C" int MS_ABI impl__LoadFromResource_CTagManager__QEAAHPEB_W0_Z(void* self, const wchar_t* resourceName, const wchar_t* type);
 extern BOOL VisualActivationFlag(const CMFCVisualActivationMap&,HWND);
 extern BOOL VisualDwmCompositionEnabled();
 extern BOOL ActivateVisualFrame(CMFCVisualManager*,CMFCVisualActivationMap&,CWnd*,BOOL);
@@ -53,62 +66,10 @@ CMFCVisualManagerWindows7::~CMFCVisualManagerWindows7() {
     InstallVisualVtable(this, g_retailVft_CMFCVisualManagerWindows7);
 }
 CObject* CMFCVisualManagerWindows7::CreateObject() { return new CMFCVisualManagerWindows7(); }
-int CMFCVisualManagerWindows7::SetStyle(const wchar_t*) {
-    ApplyVisualPaletteForClass(GetThisClass());
-    return TRUE;
-}
+static BOOL W7SetStyle();
+int CMFCVisualManagerWindows7::SetStyle(const wchar_t*) { return W7SetStyle(); }
 
-//=============================================================================
-// CMFCVisualManagerWindows7 - Windows 7 (Aero) theme overrides
-//=============================================================================
-//
-// Everything below this banner was decoded from the retail disassembly. Read
-// this paragraph before adding to it, because almost every override in the
-// class has the same shape and the shape is what determines what OpenMFC can
-// reproduce.
-//
-// THE PREDICATE. Nearly every CMFCVisualManagerWindows7 override begins with
-// `call 0x1ba7e0` (mfc140; an internal helper with no exported name) and
-// branches on its result. That helper is, instruction for instruction:
-//
-//     if (afxGlobalData[+0x00] == 0) { afxGlobalData.Initialize(); }   // 0x6a5c0
-//     if (afxGlobalData[+0x288] <= 8) return 0;
-//     if (afxGlobalData[+0x00] == 0) { afxGlobalData.Initialize(); }
-//     if (afxGlobalData[+0x264] != 0) return 0;
-//     if (afxGlobalData[+0x260] != 0) return 0;
-//     return this->[+0x248] != 0;
-//
-// (afxGlobalData is ?afxGlobalData@@3UAFX_GLOBAL_DATA@@A at mfc140 0x3ba380;
-// the bracketed numbers above are byte offsets into it. Their MFC member names
-// are NOT asserted here -- they were not identified.)
-//
-// The last term is what matters: this->[+0x248] is an int that
-// ??0CMFCVisualManagerWindows7@@QEAA@XZ (mfc140 0x1ba8b0) zero-initialises at
-// 0x1ba914 (`mov %ecx,0x248(%rbx)` with ecx == 0). Only loading the Windows 7
-// style resource module sets it. OpenMFC's CMFCVisualManagerWindows7 adds a
-// 64-byte opaque block to CMFCVisualManager's 256-byte one, so there is no
-// member at +0x248 at all and nothing in this build ever sets one: the
-// predicate has no representation here and only its FALSE branch is
-// meaningful. Every "themed" branch below is therefore documented, not
-// implemented -- and where the FALSE branch is itself just `return 0`, the
-// symbol is left an honest stub rather than dressed up as an implementation.
-//
-// THE SUBSTITUTED BASE CALL. Retail's inheritance chain is
-// CMFCVisualManagerWindows7 -> CMFCVisualManagerWindows -> CMFCVisualManagerOfficeXP
-// -> CMFCVisualManager (the constructor at 0x1ba8b0 calls
-// ??0CMFCVisualManagerWindows@@QEAA@H@Z at 0x1b6fe0; the two links above that
-// are the documented MFC hierarchy and were not re-derived here). Several
-// FALSE branches therefore call a CMFCVisualManagerOfficeXP:: or
-// CMFCVisualManagerWindows:: body. OpenMFC's CMFCVisualManagerWindows7 derives
-// directly from CMFCVisualManager, so none of those is reachable as a base
-// call; where this tree happens to have a working impl__ thunk for the retail
-// callee, invoking it would mean handing a CMFCVisualManagerWindows7* to an
-// unrelated class as its `this`. Those calls are routed to
-// CMFCVisualManager's implementation instead. Each such case says so at its
-// call site; that is a deliberate deviation from retail, not a transcription.
-//
-// RVAs are mfc140.dll (the ANSI twin) unless a line says (mfc140u). Bodies are
-// byte-identical between the two images; the addresses are not.
+// Windows 7 theme helpers. Retail RVAs below refer to mfc140u unless noted.
 
 // File-local drawing helpers, kept per file the way the sibling visual
 // manager units do (XP_Hdc in CMFCVisualManagerOfficeXP.cpp,
@@ -152,6 +113,46 @@ inline COLORREF W7SetTextColor(CDC* pDC, COLORREF clr) {
 // (mfc140u) -- so, as far as the object code shows, retail never makes it
 // TRUE either. It is kept so CleanStyle can be transcribed as written.
 HINSTANCE s_hinstW7Res = nullptr;
+std::wstring s_w7StylePrefix;
+
+extern "C" void MS_ABI impl___0CTagManager__QEAA_PEB_W_Z(void*,const wchar_t*);
+extern "C" void MS_ABI impl___1CTagManager__UEAA_XZ(void*);
+extern "C" void MS_ABI impl__SetBuffer_CTagManager__QEAAXPEB_W_Z(void*,const wchar_t*);
+extern "C" HINSTANCE MS_ABI impl__AfxGetResourceHandle__YAPEAUHINSTANCE____XZ();
+extern "C" void MS_ABI impl__AfxSetResourceHandle__YAXPEAUHINSTANCE____Z(HINSTANCE);
+extern "C" unsigned char impl__afxGlobalData__3UAFX_GLOBAL_DATA__A[];
+extern "C" void MS_ABI impl__Initialize_AFX_GLOBAL_DATA__QEAAXXZ(void*);
+namespace {
+struct W7Tags {
+    alignas(8) unsigned char storage[sizeof(CTagManager)];
+    bool present;
+    explicit W7Tags(const wchar_t* text=nullptr):present(true) { impl___0CTagManager__QEAA_PEB_W_Z(storage,text); }
+    W7Tags(W7Tags& parent,const wchar_t* tag):present(false) {
+        CString text;
+        present=parent.present && impl__ExcludeTag_CTagManager__QEAAHPEB_WAEAV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL__H_Z(parent.storage,tag,&text,FALSE);
+        if (present) impl___0CTagManager__QEAA_PEB_W_Z(storage,text.GetString());
+    }
+    ~W7Tags() { if (present) impl___1CTagManager__UEAA_XZ(storage); }
+    W7Tags(const W7Tags&)=delete;
+    void Integer(const wchar_t* tag,int& value) { CString name(tag); if (present) impl__ReadInt_CTagManager__QEAAHAEBV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL__AEAH_Z(storage,&name,&value); }
+    void Color(const wchar_t* tag,COLORREF& value) { CString name(tag); if (present) impl__ReadColor_CTagManager__QEAAHAEBV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL__AEAK_Z(storage,&name,&value); }
+    void Renderer(const wchar_t* tag,CMFCControlRenderer& value,const wchar_t* resource) {
+        CString name(tag); std::wstring id=s_w7StylePrefix+resource;
+        if (present) impl__ReadControlRenderer_CTagManager__QEAAHAEBV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL__AEAVCMFCControlRenderer__PEB_W_Z(storage,&name,&value,id.c_str());
+    }
+    void Images(const wchar_t* tag,CMFCToolBarImages& value,const wchar_t* resource) {
+        CString name(tag); std::wstring id=s_w7StylePrefix+resource;
+        if (present) impl__ReadToolBarImages_CTagManager__QEAAHAEBV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL__AEAVCMFCToolBarImages__PEB_W_Z(storage,&name,&value,id.c_str());
+    }
+    void Info(const wchar_t* tag,CMFCControlRendererInfo& value) { CString name(tag); if (present) impl__ReadControlRendererInfo_CTagManager__QEAAHAEBV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL__AEAVCMFCControlRendererInfo___Z(storage,&name,&value); }
+};
+static unsigned char* W7Global() {
+    if (!*reinterpret_cast<BOOL*>(impl__afxGlobalData__3UAFX_GLOBAL_DATA__A)) { impl__Initialize_AFX_GLOBAL_DATA__QEAAXXZ(impl__afxGlobalData__3UAFX_GLOBAL_DATA__A); *reinterpret_cast<BOOL*>(impl__afxGlobalData__3UAFX_GLOBAL_DATA__A)=TRUE; }
+    return impl__afxGlobalData__3UAFX_GLOBAL_DATA__A;
+}
+static COLORREF W7Color(unsigned offset) { return *reinterpret_cast<COLORREF*>(W7Global()+offset); }
+}
+
 BOOL      s_bW7AutoFreeRes = FALSE;
 
 } // namespace
@@ -226,26 +227,26 @@ extern "C" int MS_ABI impl__DrawRadioButton_CMFCBaseVisualManager__UEAAHPEAVCDC_
     void* pThis, CDC* pDC, CRect rect, int bHighlighted, int bChecked, int bEnabled, int bPressed);
 
 // Symbol: ?CleanStyle@CMFCVisualManagerWindows7@@SAXXZ
-// Retail 0x1bb500, complete and short:
-//     if (g_bAutoFreeRes /*0x3b713c*/ && (UINT_PTR)g_hinstRes /*0x3b7140*/ > 0x20)
-//         ::FreeLibrary(g_hinstRes);          // import slot 0x2c4698
-//     g_hinstRes = NULL;
-//     g_strStylePrefix /*0x3bbff0*/ .Empty(); // tail-jmp 0x3430 =
-//                                             // ?Empty@?$CSimpleStringT@D$00@ATL@@QEAAXXZ
-// None of the three statics is an exported name. The module handle and the
-// auto-free flag are modelled by this file's s_hinstW7Res / s_bW7AutoFreeRes
-// (SetResourceHandle is what fills the handle), so those two steps are
-// transcribed. g_strStylePrefix is not modelled: nothing in OpenMFC ever
-// fills it (see MakeResourceID), so emptying it has nothing to do.
-// s_bW7AutoFreeRes is never TRUE (see its declaration: retail itself has no
-// store of a non-zero value to it), so the FreeLibrary is transcribed but
-// unreachable -- a handle given to SetResourceHandle stays the caller's.
+// Retail 0x1bcf00: release an owned style module and reset its prefix.
 extern "C" void MS_ABI impl__CleanStyle_CMFCVisualManagerWindows7__SAXXZ()
 {
     if (s_bW7AutoFreeRes && reinterpret_cast<UINT_PTR>(s_hinstW7Res) > 0x20) {
         ::FreeLibrary(s_hinstW7Res);
     }
     s_hinstW7Res = nullptr;
+    s_w7StylePrefix.clear();
+}
+
+extern "C" HINSTANCE MS_ABI impl__AfxFindResourceHandle__YAPEAUHINSTANCE____PEB_W0_Z(const wchar_t*,const wchar_t*);
+extern "C" void MS_ABI impl__SetResourceHandle_CMFCVisualManagerWindows7__SAXPEAUHINSTANCE_____Z(HINSTANCE);
+static BOOL W7SetStyle() {
+    // Retail 0x1bce60: existing valid module wins; otherwise locate the XML.
+    if (reinterpret_cast<UINT_PTR>(s_hinstW7Res)>0x20) return TRUE;
+    HINSTANCE module=impl__AfxFindResourceHandle__YAPEAUHINSTANCE____PEB_W0_Z(L"WINDOWS7_IDX_STYLE",L"STYLE_XML");
+    if (!::FindResourceW(module,L"WINDOWS7_IDX_STYLE",L"STYLE_XML")) return FALSE;
+    impl__CleanStyle_CMFCVisualManagerWindows7__SAXXZ();
+    impl__SetResourceHandle_CMFCVisualManagerWindows7__SAXPEAUHINSTANCE_____Z(module);
+    return TRUE;
 }
 
 // Symbol: ?CleanUp@CMFCVisualManagerWindows7@@UEAAXXZ
@@ -716,24 +717,13 @@ extern "C" int MS_ABI impl__IsWindowActive_CMFCVisualManagerWindows7__IEBAHPEAVC
 }
 
 // Symbol: ?MakeResourceID@CMFCVisualManagerWindows7@@KA?AV?$CStringT@_WV?$StrTraitMFC_DLL@_WV?$ChTraitsCRT@_W@ATL@@@@@ATL@@PEB_W@Z
-// Retail entry 0x1bcd60 (mfc140u); the ANSI twin at mfc140 0x1bb360 is the
-// same body with the `D` CStringT and is where the callees below were named:
-//     CString str(lpszBase);                       // ctor at 0xdd70
-//     if (g_strStylePrefix /*0x3bbff0*/ .GetLength() != 0)
-//         str = g_strStylePrefix + str;            // operator+ at 0x793e0,
-//                                                  // operator= at 0xdee0
-//     return str;                                  // buffer echoed in RAX
-// g_strStylePrefix is the same .bss CString that CleanStyle empties, and
-// nothing in OpenMFC ever fills it (SetStyle loads no resource module), so
-// only the empty-prefix path is reachable and the result is lpszBase itself.
-// This also repairs the ABI: the generated stub returned nullptr rather than
-// the caller's return buffer.
+// Retail 0x1bcd60: prepend the prefix loaded from VERSION/ID_PREFIX.
 extern "C" CString* MS_ABI impl__MakeResourceID_CMFCVisualManagerWindows7__KA_AV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL__PEB_W_Z(
     CString* pRet, const wchar_t* lpszBase)
 {
     if (!pRet) return pRet;
     new (pRet) CString();
-    if (lpszBase != nullptr) *pRet = lpszBase;
+    *pRet = (s_w7StylePrefix + (lpszBase ? lpszBase : L"" )).c_str();
     return pRet;
 }
 
@@ -1369,52 +1359,177 @@ extern "C" int MS_ABI impl__OnNcPaint_CMFCVisualManagerWindows7__UEAAHPEAVCWnd__
 }
 
 // Symbol: ?OnUpdateSystemColors@CMFCVisualManagerWindows7@@UEAAXXZ
-// Retail entry 0x1bbea0 (mfc140; 0x1bd8a0 in mfc140u), vtable +0x70 of the
-// Windows7 vftable (mfc140 0x31cdd0). Its head, which decides everything:
-//     if (g_hinstRes /*0x3b7140*/ == NULL) {
-//         SetStyle(NULL);                     // `xor %ecx,%ecx; call 0x1bb460`
-//         return;                             // jmp 0x1bf200 = the epilogue
-//     }
-//     hOld = AfxGetModuleState()->[+0x18];    // 0x1345b0; swapped to g_hinstRes
-//     this->vtable[+0x658]();                 // = CleanUp (this class's, 0x1bb9a0)
-//     CMFCVisualManagerWindows::OnUpdateSystemColors(this);   // 0x1b7190
-//     this->[+0xf4] = 1;
-//     ...then load "WINDOWS7_IDX_STYLE" as a STYLE_XML resource through a
-//     CTagManager and, if that fails, put the saved resource handle back
-//     (only when it was non-NULL) and return; otherwise parse the style XML
-//     into the renderer, image and colour members -- the rest of a body
-//     that runs to 0x1bf222, some 13 KB of code, not transcribed here.
-// OpenMFC reproduces the head:
-//   * NULL handle: calls this file's CMFCVisualManagerWindows7::SetStyle
-//     (NULL), which is what retail calls. OpenMFC's SetStyle re-applies the
-//     Windows 7 palette where retail's would look for the style resource.
-//   * non-NULL handle (only after SetResourceHandle): the CleanUp call, made
-//     directly to this file's thunk rather than through vtable +0x658, then
-//     the base update routed to CMFCVisualManager's thunk -- a deliberate
-//     substitution for CMFCVisualManagerWindows's, which OpenMFC's hierarchy
-//     does not reach (see the banner) -- then the +0xf4 store, transcribed:
-//     +0xf4 is a CMFCVisualManager member (m_nMenuBorderSize, as
-//     featurepack/menu/CMFCPopupMenu.cpp's GetBorderSize reads it) that lies
-//     inside OpenMFC's zero-filled `_visualmanager_padding`, so it is written
-//     at the retail offset exactly as that reader expects.
-//     The module-state resource-handle swap and the style-XML load are NOT
-//     reproduced: nothing the XML would fill has storage in this 0x148-byte
-//     object, and with no load between the swap and its undo, swapping the
-//     handle would have no reader.
-extern "C" void MS_ABI impl__OnUpdateSystemColors_CMFCVisualManagerWindows7__UEAAXXZ(
-    CMFCVisualManagerWindows7* pThis)
+// Retail 0x1bd8a0..0x1c0c22. The resource handle covers every XML/image
+// load, and is restored on the same successful and failed-load exits.
+extern "C" void MS_ABI impl__OnUpdateSystemColors_CMFCVisualManagerWindows7__UEAAXXZ(CMFCVisualManagerWindows7* pThis)
 {
-    if (s_hinstW7Res == nullptr) {
-        CMFCVisualManagerWindows7::SetStyle(nullptr);
-        return;
-    }
-    if (!pThis) return;
+    if (!s_hinstW7Res) { CMFCVisualManagerWindows7::SetStyle(nullptr); return; }
+    const HINSTANCE saved=impl__AfxGetResourceHandle__YAPEAUHINSTANCE____XZ();
+    impl__AfxSetResourceHandle__YAXPEAUHINSTANCE____Z(s_hinstW7Res);
+    auto restore=[&]() { if (saved) impl__AfxSetResourceHandle__YAXPEAUHINSTANCE____Z(saved); };
     reinterpret_cast<void (MS_ABI*)(void*)>((*reinterpret_cast<void***>(pThis))[203])(pThis);
     impl__OnUpdateSystemColors_CMFCVisualManagerWindows__UEAAXXZ(pThis);
-    static_assert(sizeof(CMFCVisualManager) >= 0xf4 + sizeof(int),
-                  "CMFCVisualManager +0xf4 lies inside OpenMFC's object");
-    const int nOne = 1;
-    std::memcpy(reinterpret_cast<char*>(pThis) + 0xf4, &nOne, sizeof(nOne));
+    pThis->m_nMenuBorderSize=1;
+    W7Tags loaded;
+    if (!impl__LoadFromResource_CTagManager__QEAAHPEB_W0_Z(loaded.storage,L"WINDOWS7_IDX_STYLE",L"STYLE_XML")) { restore(); return; }
+    W7Tags root(loaded,L"STYLE");
+    if (!root.present) { restore(); return; }
+    {
+        W7Tags version(root,L"VERSION"); int number=0,type=0;
+        version.Integer(L"NUMBER",number);
+        if (number==2007) {
+            version.Integer(L"TYPE",type); pThis->m_bLoaded=TRUE;
+            CString prefix;
+            if (impl__ExcludeTag_CTagManager__QEAAHPEB_WAEAV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL__H_Z(version.storage,L"ID_PREFIX",&prefix,FALSE)) {
+                std::wstring text(prefix.GetString());
+                const size_t first=text.find_first_not_of(L" \t\r\n"),last=text.find_last_not_of(L" \t\r\n");
+                s_w7StylePrefix=first==std::wstring::npos?L"":text.substr(first,last-first+1);
+            }
+        }
+    }
+    if (!pThis->m_bLoaded) { restore(); return; }
+    { W7Tags menu(root,L"MENU");
+        menu.Integer(L"BorderSize",pThis->m_nMenuBorderSize);
+        menu.Renderer(L"ItemBack",pThis->m_ctrlMenuItemBack,L"IDB_MENU_ITEM_BACK");
+        menu.Images(L"ItemCheck",pThis->m_MenuItemMarkerC,L"IDB_MENU_ITEM_MARKER_C");
+        menu.Images(L"ItemRadio",pThis->m_MenuItemMarkerR,L"IDB_MENU_ITEM_MARKER_R");
+        menu.Renderer(L"Highlighted",pThis->m_ctrlMenuHighlighted[0],L"IDB_MENU_BTN");
+        menu.Renderer(L"HighlightedDisabled",pThis->m_ctrlMenuHighlighted[1],L"IDB_MENU_BTN_DISABLED");
+    }
+    pThis->m_brMenuRarelyUsed.DeleteObject(); pThis->m_brMenuRarelyUsed.Attach(::CreateSolidBrush(pThis->m_clrMenuRarelyUsed));
+    pThis->m_clrRibbonEdit=pThis->m_clrRibbonEditHighlighted=pThis->m_clrRibbonEditPressed=W7Color(0x78);
+    pThis->m_clrRibbonEditDisabled=W7Color(0x28); pThis->m_clrRibbonEditBorder=W7Color(0x78);
+    pThis->m_clrRibbonEditBorderDisabled=W7Color(0x2c);
+    pThis->m_clrRibbonEditBorderHighlighted=pThis->m_clrRibbonEditBorderPressed=pThis->m_clrMenuItemBorder;
+    pThis->m_clrRibbonEditSelection=W7Color(0x48); pThis->m_clrRibbonBarBkgnd=W7Color(0x60);
+    pThis->m_clrRibbonBarGradientLight=pThis->m_clrRibbonBarGradientDark=W7Color(0x70);
+    { W7Tags bars(root,L"BARS");
+        { W7Tags ribbonBar(bars,L"RIBBONBAR");
+            ribbonBar.Color(L"Bkgnd",pThis->m_clrRibbonBarBkgnd);
+            ribbonBar.Color(L"GradientLight",pThis->m_clrRibbonBarGradientLight);
+            pThis->m_clrRibbonBarGradientDark=pThis->m_clrRibbonBarGradientLight;
+            ribbonBar.Color(L"GradientDark",pThis->m_clrRibbonBarGradientDark);
+        }
+    }
+    pThis->m_brRibbonBarBkgnd.DeleteObject(); pThis->m_brRibbonBarBkgnd.Attach(::CreateSolidBrush(pThis->m_clrRibbonBarBkgnd));
+    pThis->m_clrRibbonCategoryText=pThis->m_clrRibbonCategoryTextHighlighted=W7Color(0x74); pThis->m_clrRibbonCategoryTextDisabled=W7Color(0x44);
+    { W7Tags ribbon(root,L"RIBBON");
+        { W7Tags category(ribbon,L"CATEGORY");
+            category.Renderer(L"BACK",pThis->m_ctrlRibbonCategoryBack,L"IDB_RIBBON_CATEGORY_BACK");
+            { W7Tags tab(category,L"TAB");
+                tab.Renderer(L"BUTTON",pThis->m_ctrlRibbonCategoryTab,L"IDB_RIBBON_CATEGORY_TAB");
+                tab.Color(L"TextNormal",pThis->m_clrRibbonCategoryText);
+                tab.Color(L"TextHighlighted",pThis->m_clrRibbonCategoryTextHighlighted);
+                tab.Color(L"TextDisabled",pThis->m_clrRibbonCategoryTextDisabled);
+            }
+            category.Renderer(L"TAB_SEPARATOR",pThis->m_ctrlRibbonCategoryTabSep,L"IDB_RIBBON_CATEGORY_TAB_SEP");
+            category.Renderer(L"BUTTON_PAGE_L",pThis->m_ctrlRibbonCategoryBtnPage[0],L"IDB_RIBBON_BTN_PAGE_L");
+            category.Renderer(L"BUTTON_PAGE_R",pThis->m_ctrlRibbonCategoryBtnPage[1],L"IDB_RIBBON_BTN_PAGE_R");
+        }
+        { W7Tags panel(ribbon,L"PANEL");
+            { W7Tags panelBack(panel,L"BACK");
+                panelBack.Renderer(L"FULL",pThis->m_ctrlRibbonPanelBack,L"IDB_RIBBON_PANEL_BACK");
+                panelBack.Renderer(L"SEPARATOR",pThis->m_ctrlRibbonPanelBackSep,L"IDB_RIBBON_PANEL_BACK_SEP");
+            }
+            { W7Tags panelCaption(panel,L"CAPTION");
+                panelCaption.Renderer(L"LAUNCH_BTN",pThis->m_ctrlRibbonBtnLaunch,L"IDB_RIBBON_BTN_LAUNCH");
+                panelCaption.Images(L"LAUNCH_ICON",pThis->m_RibbonBtnLaunchIcon,L"IDB_RIBBON_BTN_LAUNCH_ICON");
+                panelCaption.Color(L"TextNormal",pThis->m_clrRibbonPanelCaptionText);
+                panelCaption.Color(L"TextHighlighted",pThis->m_clrRibbonPanelCaptionTextHighlighted);
+            }
+            { W7Tags buttons(panel,L"BUTTONS");
+                buttons.Renderer(L"BUTTON_GROUP_F",pThis->m_ctrlRibbonBtnGroup_F,L"IDB_RIBBON_BTN_GROUP_F");
+                buttons.Renderer(L"BUTTON_GROUP_M",pThis->m_ctrlRibbonBtnGroup_M,L"IDB_RIBBON_BTN_GROUP_M");
+                buttons.Renderer(L"BUTTON_GROUP_L",pThis->m_ctrlRibbonBtnGroup_L,L"IDB_RIBBON_BTN_GROUP_L");
+                buttons.Renderer(L"BUTTON_GROUP_S",pThis->m_ctrlRibbonBtnGroup_S,L"IDB_RIBBON_BTN_GROUP_S");
+                buttons.Renderer(L"BUTTON_GROUPMENU_F_C",pThis->m_ctrlRibbonBtnGroupMenu_F[0],L"IDB_RIBBON_BTN_GROUPMENU_F_C");
+                buttons.Renderer(L"BUTTON_GROUPMENU_F_M",pThis->m_ctrlRibbonBtnGroupMenu_F[1],L"IDB_RIBBON_BTN_GROUPMENU_F_M");
+                buttons.Renderer(L"BUTTON_GROUPMENU_M_C",pThis->m_ctrlRibbonBtnGroupMenu_M[0],L"IDB_RIBBON_BTN_GROUPMENU_M_C");
+                buttons.Renderer(L"BUTTON_GROUPMENU_M_M",pThis->m_ctrlRibbonBtnGroupMenu_M[1],L"IDB_RIBBON_BTN_GROUPMENU_M_M");
+                buttons.Renderer(L"BUTTON_GROUPMENU_L_C",pThis->m_ctrlRibbonBtnGroupMenu_L[0],L"IDB_RIBBON_BTN_GROUPMENU_L_C");
+                buttons.Renderer(L"BUTTON_GROUPMENU_L_M",pThis->m_ctrlRibbonBtnGroupMenu_L[1],L"IDB_RIBBON_BTN_GROUPMENU_L_M");
+                buttons.Renderer(L"BUTTON_NORMAL_S",pThis->m_ctrlRibbonBtn[0],L"IDB_RIBBON_BTN_NORMAL_S");
+                buttons.Renderer(L"BUTTON_NORMAL_B",pThis->m_ctrlRibbonBtn[1],L"IDB_RIBBON_BTN_NORMAL_B");
+                buttons.Renderer(L"BUTTON_DEFAULT",pThis->m_ctrlRibbonBtnDefault,L"IDB_RIBBON_BTN_DEFAULT");
+                buttons.Renderer(L"BUTTON_DEFAULT_ICON",pThis->m_ctrlRibbonBtnDefaultIcon,L"IDB_RIBBON_BTN_DEFAULT_ICON");
+                buttons.Images(L"BUTTON_DEFAULT_IMAGE",pThis->m_RibbonBtnDefaultImage,L"IDB_RIBBON_BTN_DEFAULT_IMAGE");
+                buttons.Renderer(L"BUTTON_DEFAULT_QAT",pThis->m_ctrlRibbonBtnDefaultQAT,L"IDB_RIBBON_BTN_DEFAULT_QAT");
+                buttons.Renderer(L"BUTTON_MENU_H_C",pThis->m_ctrlRibbonBtnMenuH[0],L"IDB_RIBBON_BTN_MENU_H_C");
+                buttons.Renderer(L"BUTTON_MENU_H_M",pThis->m_ctrlRibbonBtnMenuH[1],L"IDB_RIBBON_BTN_MENU_H_M");
+                buttons.Renderer(L"BUTTON_MENU_V_C",pThis->m_ctrlRibbonBtnMenuV[0],L"IDB_RIBBON_BTN_MENU_V_C");
+                buttons.Renderer(L"BUTTON_MENU_V_M",pThis->m_ctrlRibbonBtnMenuV[1],L"IDB_RIBBON_BTN_MENU_V_M");
+                buttons.Renderer(L"BUTTON_PNL_T",pThis->m_ctrlRibbonBtnPalette[0],L"IDB_RIBBON_BTN_PALETTE_T");
+                buttons.Renderer(L"BUTTON_PNL_M",pThis->m_ctrlRibbonBtnPalette[1],L"IDB_RIBBON_BTN_PALETTE_M");
+                buttons.Renderer(L"BUTTON_PNL_B",pThis->m_ctrlRibbonBtnPalette[2],L"IDB_RIBBON_BTN_PALETTE_B");
+            }
+            { W7Tags edit(panel,L"EDIT");
+                edit.Color(L"Normal",pThis->m_clrRibbonEdit);
+                edit.Color(L"Highlighted",pThis->m_clrRibbonEditHighlighted);
+                edit.Color(L"Disabled",pThis->m_clrRibbonEditDisabled);
+                edit.Color(L"Pressed",pThis->m_clrRibbonEditPressed);
+                edit.Color(L"BorderNormal",pThis->m_clrRibbonEditBorder);
+                edit.Color(L"BorderHighlighted",pThis->m_clrRibbonEditBorderHighlighted);
+                edit.Color(L"BorderDisabled",pThis->m_clrRibbonEditBorderDisabled);
+                edit.Color(L"BorderPressed",pThis->m_clrRibbonEditBorderPressed);
+                edit.Color(L"Selection",pThis->m_clrRibbonEditSelection);
+                { W7Tags editButton(edit,L"BUTTON");
+                    editButton.Renderer(L"IMAGE",pThis->m_ctrlRibbonComboBoxBtn,L"IDB_COMBOBOX_BTN");
+                }
+            }
+        }
+        { W7Tags context(ribbon,L"CONTEXT");
+            { W7Tags contextCategory(context,L"CATEGORY");
+                if (contextCategory.present) {
+                    CMFCControlRendererInfo back,caption,tab;
+                    COLORREF normal=pThis->m_clrRibbonCategoryText,hot=pThis->m_clrRibbonCategoryTextHighlighted,captionText=normal;
+                    contextCategory.Info(L"BACK",back);
+                    { W7Tags tags(contextCategory,L"TAB"); tags.Info(L"BUTTON",tab); tags.Color(L"TextNormal",normal); tags.Color(L"TextHighlighted",hot); }
+                    { W7Tags tags(contextCategory,L"CAPTION"); tags.Info(L"BACK",caption); tags.Color(L"TextNormal",captionText); }
+                    const wchar_t* resources[]={L"IDB_RIBBON_CONTEXT_R_",L"IDB_RIBBON_CONTEXT_O_",L"IDB_RIBBON_CONTEXT_Y_",L"IDB_RIBBON_CONTEXT_G_",L"IDB_RIBBON_CONTEXT_B_",L"IDB_RIBBON_CONTEXT_I_",L"IDB_RIBBON_CONTEXT_V_"};
+                    for (int i=0;i<7;++i) {
+                        std::wstring id=s_w7StylePrefix+resources[i];
+                        // Retail assigns the string fields, leaving the numeric id zero.
+                        tab.m_strBmpResID=(id+L"CATEGORY_TAB").c_str();
+                        caption.m_strBmpResID=(id+L"CATEGORY_CAPTION").c_str();
+                        back.m_strBmpResID=(id+L"CATEGORY_BACK").c_str();
+                        auto create=[](CMFCControlRenderer& renderer,CMFCControlRendererInfo& info) {
+                            return reinterpret_cast<BOOL (MS_ABI*)(void*,const CMFCControlRendererInfo*,BOOL)>((*reinterpret_cast<void***>(&renderer))[5])(&renderer,&info,FALSE);
+                        };
+                        auto& category=pThis->m_ctrlRibbonContextCategory[i];
+                        create(category.m_ctrlCaption,caption); create(category.m_ctrlTab,tab); create(category.m_ctrlBack,back);
+                        category.m_clrText=normal; category.m_clrTextHighlighted=hot; category.m_clrCaptionText=captionText;
+                    }
+                }
+            }
+            context.Renderer(L"SEPARATOR",pThis->m_ctrlRibbonContextSeparator,L"IDB_RIBBON_CONTEXT_SEPARATOR");
+        }
+        ribbon.Renderer(L"MAIN_BUTTON",pThis->m_ctrlRibbonBtnMain,L"IDB_RIBBON_BTN_MAIN");
+        { W7Tags mainPanel(ribbon,L"MAIN");
+            mainPanel.Renderer(L"BACK",pThis->m_ctrlRibbonMainPanel,L"IDB_RIBBON_PANEL_MAIN");
+            mainPanel.Renderer(L"BUTTON",pThis->m_ctrlRibbonBtnMainPanel,L"IDB_RIBBON_BTN_PANEL_MAIN");
+        }
+        { W7Tags caption(ribbon,L"CAPTION");
+            caption.Renderer(L"QA",pThis->m_ctrlRibbonCaptionQA,L"IDB_RIBBON_CAPTION_QA");
+        }
+        { W7Tags status(ribbon,L"STATUS");
+            status.Renderer(L"PANE_BUTTON",pThis->m_ctrlRibbonBtnStatusPane,L"IDB_RIBBON_BTN_STATUS_PANE");
+            { W7Tags slider(status,L"SLIDER");
+                slider.Renderer(L"PLUS",pThis->m_ctrlRibbonSliderBtnPlus,L"IDB_RIBBON_SLIDER_BTN_PLUS");
+                slider.Renderer(L"MINUS",pThis->m_ctrlRibbonSliderBtnMinus,L"IDB_RIBBON_SLIDER_BTN_MINUS");
+            }
+        }
+        { W7Tags borders(ribbon,L"BORDERS");
+            borders.Renderer(L"QAT",pThis->m_ctrlRibbonBorder_QAT,L"IDB_RIBBON_BORDER_QAT");
+            borders.Renderer(L"PANEL",pThis->m_ctrlRibbonBorder_Panel,L"IDB_RIBBON_BORDER_PANEL");
+        }
+    }
+    restore();
+    NONCLIENTMETRICSW metrics={};
+    metrics.cbSize=*reinterpret_cast<BOOL*>(W7Global()+0x258)?504:500;
+    ::SystemParametersInfoW(SPI_GETNONCLIENTMETRICS,metrics.cbSize,&metrics,0);
+    pThis->m_AppCaptionFont.Attach(::CreateFontIndirectW(&metrics.lfCaptionFont));
+    pThis->m_penSeparatorDark.Attach(::CreatePen(PS_SOLID,0,0xe3d4c6));
+    pThis->m_penSeparatorLight.Attach(::CreatePen(PS_SOLID,0,0xf8f3ed));
 }
 
 // Symbol: ?SetResourceHandle@CMFCVisualManagerWindows7@@SAXPEAUHINSTANCE__@@@Z

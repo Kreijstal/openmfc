@@ -1361,11 +1361,7 @@ extern "C" int MS_ABI impl__GetToolTipInfo_CMFCVisualManagerOffice2007__UEAAHAEA
     CMFCVisualManagerOffice2007* pThis, CMFCToolTipInfo& params, unsigned int /*nType*/)
 {
     // Retail RVA 0x1acd10.
-    HDC dc=::GetDC(nullptr); const int bpp=::GetDeviceCaps(dc,BITSPIXEL); ::ReleaseDC(nullptr,dc);
-    const COLORREF face=::GetSysColor(COLOR_BTNFACE);
-    const bool whiteHC=::GetSysColor(COLOR_3DLIGHT)==0xffffff && face==0;
-    const bool blackHC=::GetSysColor(COLOR_3DDKSHADOW)==0 && face==0xffffff;
-    if (bpp>8 && !whiteHC && !blackHC && pThis->m_bLoaded && pThis->m_bToolTipParams) {
+    if (Visual2007Valid(pThis) && pThis->m_bToolTipParams) {
         memcpy(&params,pThis->m_ToolTipParams,sizeof pThis->m_ToolTipParams);
         return TRUE;
     }

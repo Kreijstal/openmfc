@@ -732,6 +732,7 @@ public:
     INT_PTR m_nBlockSize;
     CMFCVisualActivationMap();
     void RemoveAll();
+    void Serialize(CArchive& ar) override;
     ~CMFCVisualActivationMap() override;
 };
 static_assert(sizeof(CMFCVisualActivationMap)==0x38,"retail visual activation map");

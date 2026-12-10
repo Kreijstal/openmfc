@@ -1059,7 +1059,10 @@ void CMFCVisualManager::OnDrawTasksGroupAreaBorder(CDC* pDC, CRect rect, BOOL, B
 void CMFCVisualManager::OnDrawTearOffCaption(CDC* pDC, CRect rect, BOOL bIsActive) { FillSolid(pDC, rect, bIsActive ? g_visualAccentColor : ::GetSysColor(COLOR_INACTIVEBORDER)); }
 void CMFCVisualManager::OnDrawToolBoxFrame(CDC* pDC, const CRect& rect) { FrameSolid(pDC, rect, g_visualBorderColor); }
 COLORREF CMFCVisualManager::GetToolbarDisabledTextColor() {
-    return GetHighlightedColor(COLOR_GRAYTEXT);
+    // Retail 0x184d30..0x184d53: initialized, cached clrGrayedText.
+    auto* data=impl__afxGlobalData__3UAFX_GLOBAL_DATA__A;
+    if (!*reinterpret_cast<BOOL*>(data)) { impl__Initialize_AFX_GLOBAL_DATA__QEAAXXZ(data); *reinterpret_cast<BOOL*>(data)=TRUE; }
+    return *reinterpret_cast<COLORREF*>(data+0x44);
 }
 COLORREF CMFCVisualManager::GetToolbarHighlightColor() {
     return GetHighlightedColor(COLOR_HIGHLIGHT);

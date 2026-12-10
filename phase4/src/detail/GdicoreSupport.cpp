@@ -220,7 +220,6 @@ extern "C" int MS_ABI impl__LoadBitmapW_CBitmap__QEAAHI_Z(CBitmap* pThis, UINT n
     pThis->m_hObject = ::LoadBitmapW(hInst, MAKEINTRESOURCEW(nIDResource));
     return pThis->m_hObject != nullptr;
 }
-thread_local std::unordered_map<const CMFCToolBarImages*, ToolBarResourceOffsets> g_toolbarResourceOffsets;
 CD2DPointF* InitCD2DPointF(CD2DPointF* pThis, float xValue, float yValue) {
     if (!pThis) return nullptr;
     pThis->x = xValue;

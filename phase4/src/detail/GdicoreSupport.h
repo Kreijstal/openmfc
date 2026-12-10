@@ -489,8 +489,6 @@ asm(".globl \"?classCMetaFileDC@CMetaFileDC@@2UCRuntimeClass@@A\"\n"
 //=============================================================================
 
 namespace openmfc::detail::gdicore {
-using ToolBarResourceOffsets = std::unordered_map<UINT, int>;
-extern thread_local std::unordered_map<const CMFCToolBarImages*, ToolBarResourceOffsets> g_toolbarResourceOffsets;
 }
 
 // Static member definitions - provided without // Symbol: comments so typed_stubs
