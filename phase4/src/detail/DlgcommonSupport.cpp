@@ -41,41 +41,16 @@ void SetTextOrEmpty(CString* dst, const CString* src) {
     }
 }
 OPENFILENAMEW& OpenMfcGetOFNSnapshot(const CFileDialog* pThis) {
-    thread_local OPENFILENAMEW ofn;
-    thread_local wchar_t fileBuffer[65536];
-
-    memset(&ofn, 0, sizeof(ofn));
-    memset(fileBuffer, 0, sizeof(fileBuffer));
-
-    ofn.lStructSize = sizeof(ofn);
-    ofn.lpstrFile = fileBuffer;
-    ofn.nMaxFile = static_cast<DWORD>(sizeof(fileBuffer) / sizeof(fileBuffer[0]));
-    ofn.nFilterIndex = 1;
-
-    if (pThis == nullptr) {
-        ofn.lpstrFilter = L"All Files\0*.*\0";
-        return ofn;
-    }
-
-    const auto* access = static_cast<const CFileDialogAccess*>(pThis);
-    const CString& selectedPath = access->m_strPathName.IsEmpty() ? access->m_strFileName : access->m_strPathName;
-    if (!selectedPath.IsEmpty()) {
-        wcsncpy(fileBuffer, static_cast<const wchar_t*>(selectedPath), ofn.nMaxFile - 1);
-    }
-
-    ofn.lpstrFilter = access->m_strFilter.IsEmpty() ? L"All Files\0*.*\0" : static_cast<const wchar_t*>(access->m_strFilter);
-    ofn.lpstrDefExt = access->m_strDefExt.IsEmpty() ? nullptr : static_cast<const wchar_t*>(access->m_strDefExt);
-    ofn.lpstrInitialDir =
-        access->m_strInitialDir.IsEmpty() ? nullptr : static_cast<const wchar_t*>(access->m_strInitialDir);
-    ofn.Flags = access->m_dwFlags | OFN_EXPLORER;
-
-    return ofn;
+    if (pThis) return *pThis->m_pOFN;
+    static thread_local OPENFILENAMEW empty{};
+    return empty;
 }
+
 extern "C" intptr_t MS_ABI impl__DoModal_CFileDialog__UEAA_JXZ(CFileDialog* pThis) {
-    return pThis ? pThis->DoModal() : IDCANCEL;
+    return pThis ? pThis->CFileDialog::DoModal() : IDCANCEL;
 }
 extern "C" void MS_ABI impl__GetPathName_CFileDialog__QEBA_AV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL__XZ(
-    CString* __ret, const CFileDialog* pThis) {
+    const CFileDialog* pThis, CString* __ret) {
     new(__ret) CString(pThis->GetPathName());
 }
 extern "C" void MS_ABI impl__GetFileName_CFileDialog__QEBA_AV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL__XZ(

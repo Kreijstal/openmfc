@@ -50,20 +50,47 @@ asm(".globl \"?classCFileDialog@CFileDialog@@2UCRuntimeClass@@A\"\n"
 
 namespace openmfc { namespace detail { namespace dlgcommon {
 struct CFileDialogAccess : CFileDialog {
+    using CFileDialog::m_bVistaStyle;
+    using CFileDialog::m_bPickFoldersMode;
+    using CFileDialog::m_bPickNonFileSysFoldersMode;
+    using CFileDialog::m_pIFileDialog;
+    using CFileDialog::m_pIFileDialogCustomize;
+    using CFileDialog::m_bFileTypesSet;
+    using CFileDialog::m_dwCookie;
+    using CFileDialog::m_xFileDialogEvents;
+    using CFileDialog::m_xFileDialogControlEvents;
+    using CFileDialog::m_szFileTitle;
+    using CFileDialog::m_szFileName;
+    using CFileDialog::m_pofnTemp;
     using CFileDialog::m_bOpenFileDialog;
-    using CFileDialog::m_dwFlags;
-    using CFileDialog::m_strDefExt;
-    using CFileDialog::m_strFileName;
-    using CFileDialog::m_strFileNameOnly;
     using CFileDialog::m_strFilter;
-    using CFileDialog::m_strFolderPath;
-    using CFileDialog::m_strInitialDir;
-    using CFileDialog::m_strPathName;
 };
+// Retail constructor RVA 0x20a1c0 and afxdlgs.h; these fields are read by
+// client inline methods as well as by the shell-dialog exports.
+static_assert(sizeof(CFileDialog) == 0x590);
+static_assert(offsetof(CFileDialogAccess, m_pOFN) == 0x130);
+static_assert(offsetof(CFileDialogAccess, m_bVistaStyle) == 0x138);
+static_assert(offsetof(CFileDialogAccess, m_bPickFoldersMode) == 0x13c);
+static_assert(offsetof(CFileDialogAccess, m_bPickNonFileSysFoldersMode) == 0x140);
+static_assert(offsetof(CFileDialogAccess, m_dwCookie) == 0x144);
+static_assert(offsetof(CFileDialogAccess, m_pIFileDialog) == 0x148);
+static_assert(offsetof(CFileDialogAccess, m_pIFileDialogCustomize) == 0x150);
+static_assert(offsetof(CFileDialogAccess, m_bOpenFileDialog) == 0x158);
+static_assert(offsetof(CFileDialogAccess, m_strFilter) == 0x160);
+static_assert(offsetof(CFileDialogAccess, m_szFileTitle) == 0x168);
+static_assert(offsetof(CFileDialogAccess, m_szFileName) == 0x368);
+static_assert(offsetof(CFileDialogAccess, m_pofnTemp) == 0x570);
+static_assert(offsetof(CFileDialogAccess, m_bFileTypesSet) == 0x578);
+static_assert(offsetof(CFileDialogAccess, m_xFileDialogEvents) == 0x580);
+static_assert(offsetof(CFileDialogAccess, m_xFileDialogControlEvents) == 0x588);
 } } }
 
 namespace openmfc { namespace detail { namespace dlgcommon {
 struct CFileDialogControlState {
+    // Non-ABI bookkeeping formerly stored in CFileDialog's retail fields.
+    DWORD flags = 0;
+    CString defExt, fileName, initialDir;
+    CString pathName, fileNameOnly, fileExt, fileTitle, folderPath;
     HWND owner = nullptr;
     std::map<unsigned long, CString> controlLabels;
     std::map<unsigned long, int> checkState;
@@ -117,7 +144,7 @@ extern "C" intptr_t MS_ABI impl__DoModal_CFileDialog__UEAA_JXZ(CFileDialog* pThi
 
 namespace openmfc { namespace detail { namespace dlgcommon {
 extern "C" void MS_ABI impl__GetPathName_CFileDialog__QEBA_AV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL__XZ(
-    CString* __ret, const CFileDialog* pThis);
+    const CFileDialog* pThis, CString* __ret);
 } } }
 
 
