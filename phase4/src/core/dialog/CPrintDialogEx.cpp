@@ -4,6 +4,8 @@
 #define OPENMFC_APPCORE_IMPL
 
 #include "detail/DlgcommonSupport.h"
+#include "detail/RegcoreSupport.h"
+#include "detail/WindowMessageSupport.h"
 
 #include <cstddef>
 
@@ -338,32 +340,40 @@ extern "C" long MS_ABI impl__GetSite_CPrintDialogEx__UEAAJAEBU_GUID__PEAPEAX_Z(
 }
 
 // Symbol: ?HandleInitDialog@CPrintDialogEx@@QEAA_J_K_J@Z
-// STUB.  Retail RVA 0x219cd0 (mfc140u) was disassembled: it calls the
-// virtual at vftable +0x320 on `this` (slot 100, PreInitDialog), then, when
-// AfxGetModuleState()->+0xa0 (the COccManager) and m_pOccDialogInfo (+0x128)
-// are both non-NULL, COccManager vslot 8 (with m_lpDialogInit +0x108, when
-// that is non-NULL) or vslot 9 (with m_lpszTemplateName +0xf0) -- by argument
-// shape the two CreateDlgControls overloads of afxocc.h:522/524 -- followed on
-// a FALSE return by CDialog::EndDialog(-1) (call 0x208b10) and a 0 return; then the virtual at +0x300 (slot 96,
-// OnInitDialog), and if that returned nonzero and m_nFlags (+0xa8) has
-// WF_OLECTLCONTAINER (0x100): p = CWnd::FromHandle(::GetNextDlgTabItem(m_hWnd,
-// NULL, FALSE)) (call 0x28ad70), and only if p != NULL, p->SetFocus() (call
-// 0x2a9b60) and a 0 return; otherwise the OnInitDialog result, sign-extended.
-// In the retail CPrintDialogEx vftable (mfc140u 0x1803287c0, stored by the
-// constructor) slot 96 is CDialog::OnInitDialog (0x208d10) and slot 100 is
-// CDialog::PreInitDialog, folded to a bare `ret` at 0x27d0.  Not implemented:
-// slots 96/100 are there to reach a client's OnInitDialog/PreInitDialog
-// overrides through its MSVC vftable, and this repo does not dispatch through
-// an object's vptr because an object built by OpenMFC's own C++ constructor
-// carries a GCC vtable instead (devirtualising to CDialog::OnInitDialog would
-// silently skip the override that is the point of this handler); and
-// OpenMFC's AFX_MODULE_STATE has no COccManager slot at +0xa0.
+// Retail RVA 0x219cd0: preserve client overrides in slots 100 and 96,
+// initialize OLE controls, and explicitly focus the first tab item when needed.
+extern "C" CWnd* MS_ABI impl__FromHandle_CWnd__SAPEAV1_PEAUHWND_____Z(HWND);
+extern "C" CWnd* MS_ABI impl__SetFocus_CWnd__QEAAPEAV1_XZ(CWnd*);
+extern "C" void MS_ABI impl__EndDialog_CDialog__QEAAXH_Z(CDialog*, int);
 extern "C" __int64 MS_ABI impl__HandleInitDialog_CPrintDialogEx__QEAA_J_K_J_Z(
     CPrintDialogEx* pThis, unsigned __int64 wParam, __int64 lParam) {
-    (void)pThis;
     (void)wParam;
     (void)lParam;
-    return 0;
+    using namespace openmfc::detail;
+    using PreInit = void (MS_ABI*)(CPrintDialogEx*);
+    WindowSlot<PreInit>(pThis, 100)(pThis);
+    auto* manager = impl__AfxGetModuleState__YAPEAVAFX_MODULE_STATE__XZ()->m_pOccManager;
+    if (manager && pThis->m_pOccDialogInfo) {
+        using CreateControls = BOOL (MS_ABI*)(COccManager*, CWnd*, const void*, _AFX_OCC_DIALOG_INFO*);
+        const void* init = pThis->m_lpDialogInit
+            ? pThis->m_lpDialogInit : static_cast<const void*>(pThis->m_lpszTemplateName);
+        if (!WindowSlot<CreateControls>(manager, pThis->m_lpDialogInit ? 8 : 9)(
+                manager, pThis, init, pThis->m_pOccDialogInfo)) {
+            impl__EndDialog_CDialog__QEAAXH_Z(pThis, -1);
+            return 0;
+        }
+    }
+    using Init = int (MS_ABI*)(CPrintDialogEx*);
+    int result = WindowSlot<Init>(pThis, 96)(pThis);
+    if (result && (pThis->m_nFlags & 0x100)) {
+        auto* first = impl__FromHandle_CWnd__SAPEAV1_PEAUHWND_____Z(
+            ::GetNextDlgTabItem(pThis->m_hWnd, nullptr, FALSE));
+        if (first) {
+            impl__SetFocus_CWnd__QEAAPEAV1_XZ(first);
+            result = 0;
+        }
+    }
+    return result;
 }
 
 // The native print callback lives in DialogMessageCallbacks.cpp.

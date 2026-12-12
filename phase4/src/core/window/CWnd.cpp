@@ -2256,12 +2256,36 @@ void CWnd::PrepareForHelp()
         ::SendMessage(hWndCapture, WM_CANCELMODE, 0, 0);
     }
 }
-int CWnd::ReflectChildNotify(UINT p0, ULONGLONG p1, LONGLONG p2, LONGLONG* p3)
+extern "C" int MS_ABI impl__OnWndMsg_CWnd__MEAAHI_K_JPEA_J_Z(CWnd*, UINT, WPARAM, LPARAM, LRESULT*);
+extern "C" int MS_ABI impl__OnCmdMsg_CCmdTarget__UEAAHIHPEAXPEAUAFX_CMDHANDLERINFO___Z(CCmdTarget*, UINT, int, void*, void*);
+int CWnd::ReflectChildNotify(UINT message, ULONGLONG wParam, LONGLONG lParam, LONGLONG* result)
 {
-    if (openmfc::detail::FrameCompatibleVirtualCall<0x258>(this, &CWnd::OnChildNotify, p0, p1, p2, p3)) {
+    // Retail 0x28f130 dispatches reflected message-map entries directly.
+    switch (message) {
+    case WM_DRAWITEM: case WM_MEASUREITEM: case WM_DELETEITEM:
+    case WM_VKEYTOITEM: case WM_CHARTOITEM: case WM_COMPAREITEM:
+    case WM_HSCROLL: case WM_VSCROLL: case WM_PARENTNOTIFY:
+        return impl__OnWndMsg_CWnd__MEAAHI_K_JPEA_J_Z(this, message + 0xbc00, wParam, lParam, result);
+    case WM_COMMAND:
+        if (!impl__OnCmdMsg_CCmdTarget__UEAAHIHPEAXPEAUAFX_CMDHANDLERINFO___Z(this, 0, static_cast<int>(0xbd110000 | HIWORD(wParam)), nullptr, nullptr)) return FALSE;
+        if (result) *result = 1;
         return TRUE;
+    case WM_NOTIFY: {
+        // AFX_NOTIFY (afxpriv.h): result pointer followed by the NMHDR pointer.
+        struct Notify { LRESULT* result; NMHDR* header; } notify{result, reinterpret_cast<NMHDR*>(lParam)};
+        static_assert(offsetof(Notify, header) == 8 && sizeof(Notify) == 16, "retail AFX_NOTIFY");
+        return impl__OnCmdMsg_CCmdTarget__UEAAHIHPEAXPEAUAFX_CMDHANDLERINFO___Z(this, 0, static_cast<int>(0xbc4e0000 | LOWORD(notify.header->code)), &notify, nullptr);
     }
-    return 0;
+    default:
+        if (message >= WM_CTLCOLORMSGBOX && message <= WM_CTLCOLORSTATIC) {
+            struct Color { HWND window; HDC dc; UINT type; } color;
+            static_assert(offsetof(Color, dc) == 8 && offsetof(Color, type) == 16, "retail AFX_CTLCOLOR");
+            color.dc = reinterpret_cast<HDC>(wParam);
+            color.type = message - WM_CTLCOLORMSGBOX;
+            return impl__OnWndMsg_CWnd__MEAAHI_K_JPEA_J_Z(this, 0xbc19, 0, reinterpret_cast<LPARAM>(&color), result) && *result != 0;
+        }
+        return FALSE;
+    }
 }
 void CWnd::RemoveRadioCheckFromGroup(const CObject* p0)
 {

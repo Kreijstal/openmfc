@@ -645,14 +645,16 @@ extern "C" unsigned long MS_ABI impl__DoDragDrop_COleClientItem__QEAAKPEBUtagREC
     return (unsigned long)dropEffect;
 }
 // Symbol: ?GetClassID@COleClientItem@@QEBAXPEAU_GUID@@@Z
-// Retail delegates to IOleObject::GetUserClassID and falls back to
-// CLSID_NULL on failure (or when no object is present).
+// Retail RVA 0x246690 delegates to IOleObject::GetUserClassID and falls back
+// to CLSID_NULL for every result other than S_OK.
 extern "C" void MS_ABI impl__GetClassID_COleClientItem__QEBAXPEAU_GUID___Z(
         const COleClientItem* pThis, GUID* pClassID) {
     if (!pClassID) return;
-    memset(pClassID, 0, sizeof(GUID));
-    if (!pThis || !pThis->m_lpObject) return;
-    if (FAILED(pThis->m_lpObject->GetUserClassID(pClassID))) {
+    if (!pThis || !pThis->m_lpObject) {
+        memset(pClassID, 0, sizeof(GUID));
+        return;
+    }
+    if (pThis->m_lpObject->GetUserClassID(pClassID) != S_OK) {
         memset(pClassID, 0, sizeof(GUID));
     }
 }
