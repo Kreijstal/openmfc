@@ -1,4 +1,11 @@
 #include "detail/RibbonElementSideState.h"
+extern double OpenMfcRibbonImageScale();
+extern "C" unsigned char impl__afxGlobalData__3UAFX_GLOBAL_DATA__A[720];
+extern "C" void* MS_ABI impl__GetHandCursor_AFX_GLOBAL_DATA__QEAAPEAUHICON____XZ(void*);
+extern "C" HINSTANCE MS_ABI impl__AfxFindResourceHandle__YAPEAUHINSTANCE____PEB_W0_Z(const wchar_t*,const wchar_t*);
+extern "C" void MS_ABI impl__OnMouseMove_CMFCRibbonButton__MEAAXVCPoint___Z(CMFCRibbonButton*,long long);
+extern "C" void MS_ABI impl__OnDraw_CMFCRibbonButton__UEAAXPEAVCDC___Z(CMFCRibbonButton*,CDC*);
+
 // CMFCRibbonLinkCtrl — OpenMFC implementation.
 // Sources: retail mfc140/mfc140u disassembly; manual_small_stub_implementations.cpp.
 
@@ -124,34 +131,52 @@ extern "C" void MS_ABI impl__OnAccDefaultAction_CMFCRibbonLinkCtrl__MEAAXXZ(void
     (void)impl__OpenLink_CMFCRibbonLinkCtrl__QEAAHXZ(pThis);
 }
 
-// Retail mfc140u RVA 0x10ee60 first checks the rect at +0xc8 with
-// USER32!IsRectEmpty (IAT slot 0x1802c72a0, mfc140u, resolved with iatu.py),
-// then gates drawing on flags at +0x134/+0x138 and uses additional button,
-// visual-manager, and CDC state. Those retail members and drawing paths are not modeled.
+// Retail mfc140u RVA 0x10ee60.
 // Symbol: ?OnDraw@CMFCRibbonLinkCtrl@@UEAAXPEAVCDC@@@Z
 extern "C" void MS_ABI impl__OnDraw_CMFCRibbonLinkCtrl__UEAAXPEAVCDC___Z(
     void* pThis, CDC* pDC) {
-    (void)pThis;
-    (void)pDC;
+    using openmfc::ribbon_side::VSlot;
+    auto* link=static_cast<CMFCRibbonLinkCtrl*>(pThis);
+    if(link->m_rect.IsRectEmpty()) return;
+    if(link->m_bQuickAccessMode || link->m_bFloatyMode) {
+        VSlot<void (MS_ABI*)(void*)>(link,0x510)(link);
+        impl__OnDraw_CMFCRibbonButton__UEAAXPEAVCDC___Z(link,pDC); return;
+    }
+    OpenMfcRibbonImageScale();
+    void* oldFont=VSlot<void* (MS_ABI*)(void*,void*)>(pDC,0x60)(pDC,impl__afxGlobalData__3UAFX_GLOBAL_DATA__A+0x1e8);
+    if(!oldFont) AfxThrowInvalidArgException();
+    auto* manager=CMFCVisualManager::GetInstance();
+    COLORREF color=VSlot<COLORREF (MS_ABI*)(void*,void*)>(manager,0x588)(manager,link);
+    COLORREF oldColor=VSlot<COLORREF (MS_ABI*)(void*,COLORREF)>(pDC,0x70)(pDC,color);
+    CRect text=link->m_rect; text.DeflateRect(link->m_szMargin.cx,link->m_szMargin.cy);
+    CRect copy=text;
+    VSlot<int (MS_ABI*)(void*,CDC*,const CString*,CRect*,UINT,COLORREF)>(link,0x4d0)(link,pDC,&link->m_strText,&copy,0x824,CLR_INVALID);
+    VSlot<void* (MS_ABI*)(void*,void*)>(pDC,0x60)(pDC,oldFont);
+    VSlot<COLORREF (MS_ABI*)(void*,COLORREF)>(pDC,0x70)(pDC,oldColor);
+    if(VSlot<int (MS_ABI*)(void*)>(link,0x1b8)(link)) { text.InflateRect(1,1); ::DrawFocusRect(pDC->m_hDC,text); }
 }
 
-// No mfc140u export RVA resolves. The ANSI twin entry RVA 0x10fec0
-// (mfc140.dll) first calls CMFCRibbonButton::OnMouseMove (entry RVA
-// 0xe7fc0, mfc140.dll), then follows module-global state and an indirect
-// dispatch path not modeled here.
+// Retail mfc140u RVA 0x10f110.
 // Symbol: ?OnMouseMove@CMFCRibbonLinkCtrl@@UEAAXVCPoint@@@Z
 extern "C" void MS_ABI impl__OnMouseMove_CMFCRibbonLinkCtrl__UEAAXVCPoint___Z(
     void* pThis, long long point) {
-    (void)pThis;
-    (void)point;
+    impl__OnMouseMove_CMFCRibbonButton__MEAAXVCPoint___Z(static_cast<CMFCRibbonButton*>(pThis),point);
+    OpenMfcRibbonImageScale();
+    ::SetCursor(static_cast<HCURSOR>(impl__GetHandCursor_AFX_GLOBAL_DATA__QEAAPEAUHICON____XZ(impl__afxGlobalData__3UAFX_GLOBAL_DATA__A)));
 }
 
-// No mfc140u export RVA resolves. The ANSI twin entry RVA 0x10ff10
-// (mfc140.dll) tests icon state at +0x1d8 and initializes a shared icon through
-// module-global state; that cache and its initialization path are not modeled.
+// Retail mfc140u RVA 0x10f160.
 // Symbol: ?OnSetIcon@CMFCRibbonLinkCtrl@@UEAAXXZ
 extern "C" void MS_ABI impl__OnSetIcon_CMFCRibbonLinkCtrl__UEAAXXZ(void* pThis) {
-    (void)pThis;
+    auto* link=static_cast<CMFCRibbonLinkCtrl*>(pThis);
+    if(link->m_hIcon) return;
+    OpenMfcRibbonImageScale();
+    auto& cached=*reinterpret_cast<HICON*>(impl__afxGlobalData__3UAFX_GLOBAL_DATA__A+0x190);
+    if(!cached) {
+        const wchar_t* resource=MAKEINTRESOURCEW(0x42cc);
+        cached=static_cast<HICON>(::LoadImageW(impl__AfxFindResourceHandle__YAPEAUHINSTANCE____PEB_W0_Z(resource,RT_GROUP_ICON),resource,IMAGE_ICON,16,16,LR_SHARED));
+    }
+    link->m_hIcon=cached;
 }
 
 // The mfc140u export has no resolved entry; helper entry RVA 0x10f090
