@@ -436,6 +436,48 @@ public:
 }  // namespace
 
 // ==== BEGIN w1 helpers ====
+extern "C" int MS_ABI impl__AfxEndDeferRegisterClass__YAHJ_Z(long);
+extern "C" void MS_ABI impl__SendAdvise_COleControl__IEAAXI_Z(COleControl*, unsigned int);
+extern "C" void MS_ABI impl__AfxUnmergeMenus__YAXPEAUHMENU____00_Z(HMENU, HMENU, HMENU);
+
+extern "C" void* MS_ABI impl___0CControlFrameWnd__QEAA_PEAVCOleControl___Z(void*, void*);
+extern "C" int MS_ABI impl__Create_CReflectorWnd__QEAAHAEBVCRect__PEAUHWND_____Z(void*, const CRect&, HWND);
+extern "C" int MS_ABI impl__ShowWindow_CWnd__QEAAHH_Z(CWnd*, int);
+extern "C" long MS_ABI impl__Process_COleException__SAJPEBVCException___Z(const CException*);
+extern "C" void MS_ABI impl__AfxCancelModes__YAXPEAUHWND_____Z(HWND);
+extern "C" CFrameWnd* MS_ABI impl__GetParentFrame_CWnd__QEBAPEAVCFrameWnd__XZ(const CWnd*);
+extern "C" CMenu* MS_ABI impl__FromHandle_CMenu__SAPEAV1_PEAUHMENU_____Z(HMENU);
+extern "C" int MS_ABI impl__DoUpdate_CCmdUI__QEAAHPEAVCCmdTarget__H_Z(CCmdUI*, CCmdTarget*, int);
+extern "C" int MS_ABI impl__Track_CRectTracker__QEAAHPEAVCWnd__VCPoint__H0_Z(void*, void*, unsigned long long, int, void*);
+void CtlConstructReflector(void*);
+namespace {
+void CtlDeactivate(COleControl* pThis) {
+    void* inPlace = &pThis->m_xOleInPlaceObject;
+    ComSlot<HRESULT (STDMETHODCALLTYPE*)(void*)>(inPlace, 5)(inPlace);
+}
+}
+
+
+extern "C" int MS_ABI impl__PX_Long__YAHPEAVCPropExchange__PEB_WAEAJ_Z(void*, const wchar_t*, long*);
+extern "C" CFont* MS_ABI impl__Select_CFontHolder__QEAAPEAVCFont__PEAVCDC__JJ_Z(void*, CDC*, long, long);
+extern "C" int MS_ABI impl__BoundPropertyRequestEdit_COleControl__QEAAHJ_Z(COleControl*, long);
+extern "C" int MS_ABI impl__SetWindowPos_CWnd__QEAAHPEBV1_HHHHI_Z(CWnd*, const CWnd*, int, int, int, int, UINT);
+extern "C" int MS_ABI impl__SetCursor_CRectTracker__QEBAHPEAVCWnd__I_Z(const void*, void*, unsigned int);
+extern "C" HMENU MS_ABI impl__AfxMergeMenus__YAPEAUHMENU____PEAU1_0PEAJHH_Z(HMENU, HMENU, LONG*, int, BOOL);
+namespace {
+// UI record allocated by BuildSharedMenu (0x1e5341); tracker constructor 0x275700.
+struct CtlUIActiveInfo { LONG widths[6]; HMENU menu; HOLEMENU descriptor; };
+static_assert(offsetof(CtlUIActiveInfo, menu) == 0x18 && sizeof(CtlUIActiveInfo) == 0x28);
+struct CtlTrackerView { void* vptr; UINT style; RECT rect; SIZE minimum; int handles; };
+static_assert(offsetof(CtlTrackerView, rect) == 0xc && offsetof(CtlTrackerView, handles) == 0x24);
+template<class T> void CtlRelease(T*& slot) {
+    if (slot) {
+        reinterpret_cast<IUnknown*>(slot)->Release();
+        slot = nullptr;
+    }
+}
+}
+
 // ==== END w1 helpers ====
 // ==== BEGIN w2 helpers ====
 // ==== END w2 helpers ====
@@ -597,6 +639,13 @@ SIZE CtlHimetricToPixel(LONG cx, LONG cy)
     const int dpiX = data.cxPixelsPerInch;
     const int dpiY = data.cyPixelsPerInch;
     return { ::MulDiv(dpiX, cx, 2540), ::MulDiv(dpiY, cy, 2540) };
+}
+// _AfxPixelToHimetric, mfc140u RVA 0x2607b4, uses AUX_DATA screen DPI.
+SIZE CtlPixelToHimetric(LONG cx, LONG cy)
+{
+    const auto& data = openmfc::detail::GetAuxData();
+    return { ::MulDiv(2540, cx, data.cxPixelsPerInch),
+             ::MulDiv(2540, cy, data.cyPixelsPerInch) };
 }
 // CParkingWnd::WindowProc, mfc140u 0x1f3b80, reflects control
 // notifications and keeps the WORD-ID lookup needed by WM_MEASUREITEM.
@@ -895,23 +944,20 @@ extern "C" void MS_ABI impl__GetClientRect_COleControl__UEBAXPEAUtagRECT___Z(
         ::SetRectEmpty(lpRect);
     }
 }
-// COleControl::ClipCaretRect(LPRECT) — retail (0x1e6b20):
-//     if (!(m_bInPlaceActive && m_bInPlaceSiteWndless)) return FALSE;
-//     GetClippingRect(&m_rcPos, &clip);            // virtual slot 0x4b8
-//     rect = *lpRect; OffsetRect(rect, -rect.left, -rect.top);
-//     hr = m_pInPlaceSite->OnDefWindowMessage(WM_CARET_CLIPRECT, 0, (LPARAM)&rect, 0);
-//     if (SUCCEEDED(hr)) { OffsetRect(rect, -rect.left, -rect.top); *lpRect = rect; }
-//     return SUCCEEDED(hr);
 // Symbol: ?ClipCaretRect@COleControl@@QEAAHPEAUtagRECT@@@Z
-extern "C" int MS_ABI impl__ClipCaretRect_COleControl__QEAAHPEAUtagRECT___Z(
-    COleControl* pThis, RECT* lpRect)
+extern "C" int MS_ABI impl__ClipCaretRect_COleControl__QEAAHPEAUtagRECT___Z(COleControl* pThis, RECT* lpRect)
 {
-    if (!pThis || !lpRect) return FALSE;
+    // Retail mfc140u RVA 0x1e6b20.
     if (!(pThis->m_bInPlaceActive && pThis->m_bInPlaceSiteWndless)) return FALSE;
-    // TODO(clean-room): transcribed partially. The container's windowless site
-    // must clip the caret via the private WM_CARET_CLIPRECT path; that site
-    // vtable is not modeled in OpenMFC.
-    return FALSE;
+    POINT offset{};
+    CtlVirt<void (MS_ABI*)(COleControl*, const RECT*, POINT*)>(pThis, 0x4b8)(
+        pThis, reinterpret_cast<const RECT*>(&pThis->m_rcPos), &offset);
+    RECT rect = *lpRect;
+    ::OffsetRect(&rect, offset.x, offset.y);
+    void* site = pThis->m_pInPlaceSite;
+    HRESULT result = ComSlot<HRESULT (STDMETHODCALLTYPE*)(void*, RECT*)>(site, 28)(site, &rect);
+    ::OffsetRect(&rect, -offset.x, -offset.y);
+    return result == S_OK;
 }
 // COleControl::GetCapture() — retail (0x1e6630):
 //     if (m_bInPlaceActive && m_bInPlaceSiteWndless)
@@ -1023,33 +1069,60 @@ extern "C" void MS_ABI impl__DoSuperclassPaint_COleControl__QEAAXPEAVCDC__AEBVCR
     // superclass WNDPROC.
     (void)pDC;
 }
-// COleControl::CreateFrameWindow() — retail (0x1e0f80):
-//     wnd = new CControlFrameWnd(this);            // 0xf0 bytes, ctor 0x1802b29d0
-//     if (wnd && wnd->Create(...)) return wnd;     // virtual slot 0x2d8
-//     return NULL;
-// The OpenMFC CControlFrameWnd ctor stub installs no vtable, so running the
-// virtual Create would read uninitialized memory; report failure instead.
 // Symbol: ?CreateFrameWindow@COleControl@@MEAAPEAVCControlFrameWnd@@XZ
-extern "C" void* MS_ABI impl__CreateFrameWindow_COleControl__MEAAPEAVCControlFrameWnd__XZ(
-    COleControl* pThis)
+extern "C" void* MS_ABI impl__CreateFrameWindow_COleControl__MEAAPEAVCControlFrameWnd__XZ(COleControl* pThis)
 {
-    if (!pThis) return nullptr;
-    // TODO(clean-room): transcribed partially.
-    return nullptr;
+    // Retail mfc140u RVA 0x1e0f80.
+    wchar_t title[256];
+    impl__GetUserType_COleControl__IEAAXPEA_W_Z(pThis, title);
+    void* frame = impl___2_YAPEAX_K_Z(0xf0);
+    if (frame) frame = impl___0CControlFrameWnd__QEAA_PEAVCOleControl___Z(frame, pThis);
+    return CtlVirt<BOOL (MS_ABI*)(void*, const wchar_t*)>(frame, 0x2d8)(frame, title) ? frame : nullptr;
 }
-// COleControl::CreateControlWindow(HWND, const CRect&, LPCRECT) — retail
-// (0x1dff10) computes the window style from m_sBorderStyle/m_sAppearance/
-// m_bEnabled, creates a CControlFrameWnd (or reuses m_pReflect), creates the
-// HWND and reports m_hWnd != 0.
 // Symbol: ?CreateControlWindow@COleControl@@MEAAHPEAUHWND__@@AEBVCRect@@PEBUtagRECT@@@Z
-extern "C" int MS_ABI impl__CreateControlWindow_COleControl__MEAAHPEAUHWND____AEBVCRect__PEBUtagRECT___Z(
-    COleControl* pThis, HWND /*hwndParent*/, const CRect& /*rcPos*/, const RECT* /*lpRect*/)
+extern "C" int MS_ABI impl__CreateControlWindow_COleControl__MEAAHPEAUHWND____AEBVCRect__PEBUtagRECT___Z(COleControl* pThis, HWND parent, const CRect& pos, const RECT* clip)
 {
-    if (!pThis) return FALSE;
-    // TODO(clean-room): transcribed partially. The frame-window creation path
-    // is not implemented (see CreateFrameWindow); a window already attached is
-    // the only success case.
-    return pThis->m_hWnd ? TRUE : FALSE;
+    // Retail mfc140u RVA 0x1dff10.
+    using CreateFn = BOOL (MS_ABI*)(COleControl*, DWORD, const wchar_t*, const wchar_t*, DWORD, int, int, int, int, HWND, HMENU, void*);
+    if (!pThis->m_hWnd) {
+        DWORD style = 0x56000000 | (pThis->m_sBorderStyle ? WS_BORDER : 0) | (pThis->m_bEnabled ? 0 : WS_DISABLED);
+        DWORD exStyle = 4 | (pThis->m_sAppearance ? WS_EX_CLIENTEDGE : 0);
+        if ((!CtlVirt<BOOL (MS_ABI*)(COleControl*)>(pThis, 0x468)(pThis) || pThis->m_bMsgReflect) && pThis->m_bAutoClip) {
+            impl__AfxEndDeferRegisterClass__YAHJ_Z(0x20);
+            openmfc::detail::colecontrol::RegisterParkingWindowClass();
+            CtlVirt<CreateFn>(pThis, 0xc8)(pThis, exStyle, L"AfxOleControl140u", pThis->m_strText.GetString(), style,
+                pos.left, pos.top, pos.right-pos.left, pos.bottom-pos.top, parent, nullptr, nullptr);
+        } else {
+            if (!pThis->m_pReflect) {
+                void* reflect = impl___2_YAPEAX_K_Z(0xf0);
+                if (reflect) CtlConstructReflector(reflect);
+                pThis->m_pReflect = reinterpret_cast<CWnd*>(reflect);
+                CRect bounds = clip ? CRect(*clip) : pos;
+                if (!impl__Create_CReflectorWnd__QEAAHAEBVCRect__PEAUHWND_____Z(reflect, bounds, parent)) pThis->m_pReflect = nullptr;
+            } else if (pThis->m_pReflect->m_hWnd) {
+                ::SetParent(pThis->m_pReflect->m_hWnd, parent);
+                ::SetWindowPos(pThis->m_pReflect->m_hWnd, nullptr, 0, 0, 0, 0, 0x57);
+            }
+            CWnd* reflect = pThis->m_pReflect;
+            if (reflect && reflect->m_hWnd) {
+                CtlVirt<CreateFn>(pThis, 0xc8)(pThis, exStyle, nullptr, pThis->m_strText.GetString(), style,
+                    pThis->m_ptOffset.x, pThis->m_ptOffset.y, pos.right-pos.left, pos.bottom-pos.top,
+                    reflect->m_hWnd, nullptr, nullptr);
+                if (!pThis->m_hWnd) {
+                    CtlVirt<BOOL (MS_ABI*)(CWnd*)>(reflect, 0xd0)(reflect);
+                    pThis->m_pReflect = nullptr;
+                }
+            }
+        }
+        CtlVirt<void (MS_ABI*)(COleControl*)>(pThis, 0x388)(pThis);
+    } else {
+        CWnd* window = pThis->m_pReflect ? pThis->m_pReflect : pThis;
+        if (::GetParent(window->m_hWnd) != parent)
+            CtlVirt<void (MS_ABI*)(COleControl*, HWND, HWND)>(pThis, 0x470)(pThis, window->m_hWnd, parent);
+        ::SetWindowPos(window->m_hWnd, nullptr, 0, 0, 0, 0, 0x57);
+        CtlVirt<void (MS_ABI*)(COleControl*, const RECT*, const RECT*)>(pThis, 0x330)(pThis, reinterpret_cast<const RECT*>(&pos), clip);
+    }
+    return pThis->m_hWnd != nullptr;
 }
 // COleControl::DrawContent(CDC*, CRect&) — retail (0x1e0420):
 //     if (!m_bOptimizedDraw) nSaveDC = pDC->SaveDC();
@@ -1084,16 +1157,18 @@ extern "C" void MS_ABI impl__DrawMetafile_COleControl__IEAAXPEAVCDC__AEAVCRect__
     if (!pThis->m_bOptimizedDraw && saved)
         CtlVirt<BOOL (MS_ABI*)(CDC*, int)>(pDC, 0x50)(pDC, saved);
 }
-// COleControl::ExchangeExtent(CPropExchange*) — retail (0x1ef880) exchanges
-// m_cxExtent/m_cyExtent with the "Extent" properties through the PX_* helpers
-// and reports changes to IOleObject::SetExtent(DVASPECT_CONTENT, size).
 // Symbol: ?ExchangeExtent@COleControl@@QEAAHPEAVCPropExchange@@@Z
-extern "C" int MS_ABI impl__ExchangeExtent_COleControl__QEAAHPEAVCPropExchange___Z(
-    COleControl* pThis, CPropExchange* pPX)
+extern "C" int MS_ABI impl__ExchangeExtent_COleControl__QEAAHPEAVCPropExchange___Z(COleControl* pThis, CPropExchange* pPX)
 {
-    if (!pThis || !pPX) return FALSE;
-    // TODO(clean-room): transcribed partially. The PX_* exchange helpers are
-    // not exported by OpenMFC; report a successful (no-op) exchange.
+    // Retail mfc140u RVA 0x1ef880.
+    SIZE extent = {pThis->m_cxExtent, pThis->m_cyExtent};
+    if (!impl__PX_Long__YAHPEAVCPropExchange__PEB_WAEAJ_Z(pPX, L"_ExtentX", &extent.cx) ||
+        !impl__PX_Long__YAHPEAVCPropExchange__PEB_WAEAJ_Z(pPX, L"_ExtentY", &extent.cy)) return FALSE;
+    if (reinterpret_cast<CtlPXView*>(pPX)->loading &&
+        (extent.cx != pThis->m_cxExtent || extent.cy != pThis->m_cyExtent)) {
+        void* object = &pThis->m_xOleObject;
+        ComSlot<HRESULT (STDMETHODCALLTYPE*)(void*, DWORD, SIZE*)>(object, 17)(object, DVASPECT_CONTENT, &extent);
+    }
     return TRUE;
 }
 
@@ -1178,26 +1253,58 @@ extern "C" void MS_ABI impl__ExchangeStockProps_COleControl__QEAAXPEAVCPropExcha
         if (old != pThis->m_sAppearance) CtlToggleFrameStyle(pThis->m_hWnd, GWL_EXSTYLE, WS_EX_CLIENTEDGE);
     }
 }
-// COleControl::BuildSharedMenu() — retail (0x1e52f0) allocates a 0x28-byte
-// OLE menu-holder at m_pUIActiveInfo and shares the in-place frame's menu into
-// it. The holder type is not modeled in afxole.h, so only the already-built
-// case can be reproduced.
 // Symbol: ?BuildSharedMenu@COleControl@@MEAAHXZ
 extern "C" int MS_ABI impl__BuildSharedMenu_COleControl__MEAAHXZ(COleControl* pThis)
 {
-    if (!pThis) return FALSE;
-    // TODO(clean-room): transcribed partially.
-    return pThis->m_pUIActiveInfo != nullptr ? TRUE : FALSE;
+    // Retail mfc140u RVA 0x1e52f0.
+    if (pThis->m_pUIActiveInfo) return TRUE;
+    HMENU source = pThis->m_bUIDead ? nullptr : CtlVirt<HMENU (MS_ABI*)(COleControl*)>(pThis, 0x3b8)(pThis);
+    try {
+        auto* info = static_cast<CtlUIActiveInfo*>(impl___2_YAPEAX_K_Z(sizeof(CtlUIActiveInfo)));
+        if (info) {
+            std::memset(info, 0, sizeof(*info));
+            if (source) {
+                info->menu = ::CreateMenu();
+                if (!info->menu) { pThis->m_pUIActiveInfo = info; return FALSE; }
+                void* frame = pThis->m_pInPlaceFrame;
+                if (ComSlot<HRESULT (STDMETHODCALLTYPE*)(void*, HMENU, LONG*)>(frame, 9)(frame, info->menu, info->widths) != S_OK) {
+                    ::DestroyMenu(info->menu);
+                    info->menu = nullptr;
+                } else {
+                    impl__AfxMergeMenus__YAPEAUHMENU____PEAU1_0PEAJHH_Z(info->menu, source, info->widths, 1, FALSE);
+                }
+            }
+            info->descriptor = ::OleCreateMenuDescriptor(info->menu, reinterpret_cast<OLEMENUGROUPWIDTHS*>(info->widths));
+        }
+        pThis->m_pUIActiveInfo = info;
+    } catch (CException* error) { error->Delete(); }
+    auto* info = static_cast<CtlUIActiveInfo*>(pThis->m_pUIActiveInfo);
+    return info && info->descriptor;
 }
 // COleControl::DestroySharedMenu() — retail (0x1e5430) releases the shared
 // menu held by the m_pUIActiveInfo holder and frees the 0x28-byte object.
 // Symbol: ?DestroySharedMenu@COleControl@@MEAAXXZ
 extern "C" void MS_ABI impl__DestroySharedMenu_COleControl__MEAAXXZ(COleControl* pThis)
 {
-    if (!pThis) return;
-    // TODO(clean-room): transcribed partially. The holder object was never
-    // allocated by the OpenMFC BuildSharedMenu, so dropping the pointer is the
-    // symmetric no-op.
+    // Retail mfc140u RVA 0x1e5430; holder destructor 0x1e4b98.
+    auto* info = static_cast<CtlUIActiveInfo*>(pThis->m_pUIActiveInfo);
+    if (!info) return;
+    if (info->menu) {
+        HMENU source = CtlVirt<HMENU (MS_ABI*)(COleControl*)>(pThis, 0x3b8)(pThis);
+        if (source) {
+            info = static_cast<CtlUIActiveInfo*>(pThis->m_pUIActiveInfo);
+            impl__AfxUnmergeMenus__YAXPEAUHMENU____00_Z(info->menu, source, nullptr);
+            void* frame = pThis->m_pInPlaceFrame;
+            info = static_cast<CtlUIActiveInfo*>(pThis->m_pUIActiveInfo);
+            ComSlot<HRESULT (STDMETHODCALLTYPE*)(void*, HMENU)>(frame, 11)(frame, info->menu);
+        }
+    }
+    info = static_cast<CtlUIActiveInfo*>(pThis->m_pUIActiveInfo);
+    if (info) {
+        if (info->menu) ::DestroyMenu(info->menu);
+        if (info->descriptor) ::OleDestroyMenuDescriptor(info->descriptor);
+        impl___3_YAXPEAX_Z(info);
+    }
     pThis->m_pUIActiveInfo = nullptr;
 }
 // COleControl::ControlInfoChanged() — retail (0x1e1700):
@@ -1660,30 +1767,20 @@ extern "C" void MS_ABI impl__OnDrawMetafile_COleControl__UEAAXPEAVCDC__AEBVCRect
     if (!pThis || !pDC) return;
     pThis->OnDraw(pDC, rcBounds, rcBounds);
 }
-// COleControl::OnEraseBkgnd(CDC*) — retail (0x1e1610):
-//     if (PreCreateWindow()) return <message-map machinery>;
-//     return 1;
-// The base control's contract is "do not erase the background", reported as
-// TRUE; the superclass message routing is not modeled.
 // Symbol: ?OnEraseBkgnd@COleControl@@IEAAHPEAVCDC@@@Z
-extern "C" int MS_ABI impl__OnEraseBkgnd_COleControl__IEAAHPEAVCDC___Z(
-    COleControl* pThis, CDC* /*pDC*/)
+extern "C" int MS_ABI impl__OnEraseBkgnd_COleControl__IEAAHPEAVCDC___Z(COleControl* pThis, CDC*)
 {
-    if (!pThis) return FALSE;
-    // TODO(clean-room): transcribed partially.
+    // Retail mfc140u RVA 0x1e1610.
+    if (CtlVirt<BOOL (MS_ABI*)(COleControl*)>(pThis, 0x468)(pThis))
+        return static_cast<int>(impl__Default_CWnd__IEAA_JXZ(pThis));
     return TRUE;
 }
-// COleControl::OnCreate(CREATESTRUCTW*) — retail (0x1e2140):
-//     if (PreCreateWindow()) return <message-map machinery>;
-//     return 0;
-// The base control's success result is 0; the virtual PreCreateWindow gate
-// and the message-map dispatch are not modeled.
 // Symbol: ?OnCreate@COleControl@@IEAAHPEAUtagCREATESTRUCTW@@@Z
-extern "C" int MS_ABI impl__OnCreate_COleControl__IEAAHPEAUtagCREATESTRUCTW___Z(
-    COleControl* pThis, CREATESTRUCTW* /*lpCreateStruct*/)
+extern "C" int MS_ABI impl__OnCreate_COleControl__IEAAHPEAUtagCREATESTRUCTW___Z(COleControl* pThis, CREATESTRUCTW*)
 {
-    if (!pThis) return -1;
-    // TODO(clean-room): transcribed partially.
+    // Retail mfc140u RVA 0x1e2140.
+    if (CtlVirt<BOOL (MS_ABI*)(COleControl*)>(pThis, 0x468)(pThis))
+        return static_cast<int>(impl__Default_CWnd__IEAA_JXZ(pThis));
     return 0;
 }
 // COleControl::OnDestroy() — retail (0x1e2800):
@@ -1834,17 +1931,24 @@ extern "C" void MS_ABI impl__Load_COleControl__QEAAXPEB_WAEAVCDataPathProperty__
     auto* fn = reinterpret_cast<void (STDMETHODCALLTYPE*)(void*, const wchar_t*, unsigned int)>(vft[0xe0 / 8]);
     fn(pProp, lpszPath, 0);
 }
-// COleControl::LoadState(IStream*) — retail (0x1e0b40) wraps the stream in a
-// CArchive, invokes the virtual Serialize (vtable slot 0x10) and then clears
-// m_bModified while raising m_bInitialized|m_bAutoMenuEnable. The CArchive
-// construction is not modeled; report success without side effects.
 // Symbol: ?LoadState@COleControl@@IEAAJPEAUIStream@@@Z
-extern "C" long MS_ABI impl__LoadState_COleControl__IEAAJPEAUIStream___Z(
-    COleControl* pThis, void* /*pStream*/)
+extern "C" long MS_ABI impl__LoadState_COleControl__IEAAJPEAUIStream___Z(COleControl* pThis, IStream* stream)
 {
-    if (!pThis) return 0;   // S_OK
-    // TODO(clean-room): transcribed partially.
-    return 0;   // S_OK
+    // Retail mfc140u RVA 0x1e0b40.
+    HRESULT status = S_OK;
+    try {
+        COleStreamFile file(stream);
+        CArchive archive(&file, CArchive::load, 4096, nullptr);
+        CtlVirt<void (MS_ABI*)(COleControl*, CArchive&)>(pThis, 0x10)(pThis, archive);
+    } catch (CException* error) {
+        status = impl__Process_COleException__SAJPEBVCException___Z(error);
+        error->Delete();
+    }
+    pThis->m_bModified = FALSE;
+    pThis->m_bInitialized = TRUE;
+    pThis->m_bCountOnAmbients = TRUE;
+    W3_CacheQuickActivateAmbients(nullptr);
+    return status;
 }
 // COleControl::LockInPlaceActive(int) — retail (0x1e1730):
 //     if (!m_pControlSite) return FALSE;
@@ -2895,24 +2999,15 @@ extern "C" int MS_ABI impl__OnSetExtent_COleControl__UEAAHPEAUtagSIZE___Z(COleCo
 }
 
 
-// COleControl::AddFrameLevelUI() — retail mfc140u 0x1e54e0 (disassembled at the
-// byte-identical mfc140 0x1e3450):
-//     if (m_pUIActiveInfo == NULL) return;              // member 0x1a8
-//     m_pInPlaceFrame->SetMenu(m_pUIActiveInfo->+0x18,  // IOleInPlaceFrame
-//                              m_pUIActiveInfo->+0x20,  // vtable slot 10
-//                              m_hWnd);
-//     this-><virtual slot 0x3c0>();
 // Symbol: ?AddFrameLevelUI@COleControl@@MEAAXXZ
 extern "C" void MS_ABI impl__AddFrameLevelUI_COleControl__MEAAXXZ(COleControl* pThis)
 {
-    if (!pThis) return;
-    if (!pThis->m_pUIActiveInfo) return;   // retail's only guard
-    // TODO(clean-room): transcribed partially. The 0x28-byte OLE menu holder
-    // that m_pUIActiveInfo points at is not modeled, and BuildSharedMenu in
-    // this file never allocates one, so m_pUIActiveInfo is always null under
-    // OpenMFC and the guard above is the whole of the reachable behaviour.
-    // The SetMenu handshake and the trailing virtual-slot-0x3c0 call are not
-    // reproduced.
+    // Retail mfc140u RVA 0x1e54e0.
+    auto* info = static_cast<CtlUIActiveInfo*>(pThis->m_pUIActiveInfo);
+    if (!info) return;
+    void* frame = pThis->m_pInPlaceFrame;
+    ComSlot<HRESULT (STDMETHODCALLTYPE*)(void*, HMENU, HOLEMENU, HWND)>(frame, 10)(frame, info->menu, info->descriptor, pThis->m_hWnd);
+    CtlVirt<void (MS_ABI*)(COleControl*)>(pThis, 0x3c0)(pThis);
 }
 
 
@@ -4129,15 +4224,44 @@ extern "C" int MS_ABI impl__OnInactiveSetCursor_COleControl__UEAAHPEBUtagRECT__J
     return bResult;
 }
 
-// COleControl::OnInitMenuPopup(CMenu*, UINT, BOOL) — retail mfc140u RVA
-// 0x1e21b0 calls a helper with m_hWnd, returns early for a system menu or null
-// menu, then searches the menu hierarchy using thread-state and CWnd data. That
-// thread state and hierarchy are not modeled here, so this remains a stub.
 // Symbol: ?OnInitMenuPopup@COleControl@@IEAAXPEAVCMenu@@IH@Z
-extern "C" void MS_ABI impl__OnInitMenuPopup_COleControl__IEAAXPEAVCMenu__IH_Z(
-    COleControl* /*pThis*/, CMenu* /*pMenu*/, unsigned int /*nIndex*/,
-    int /*bSysMenu*/)
+extern "C" void MS_ABI impl__OnInitMenuPopup_COleControl__IEAAXPEAVCMenu__IH_Z(COleControl* pThis, CMenu* menu, UINT, BOOL system)
 {
+    // Retail mfc140u RVA 0x1e21b0.
+    impl__AfxCancelModes__YAXPEAUHWND_____Z(pThis->m_hWnd);
+    if (system) return;
+    if (!menu) impl__AfxThrowInvalidArgException__YAXXZ();
+    CCmdUI state;
+    state.m_pMenu = menu;
+    if (impl__AfxGetThreadState__YAPEAV_AFX_THREAD_STATE__XZ()->m_hTrackingMenu == menu->m_hMenu) {
+        state.m_pParentMenu = menu;
+    } else {
+        CFrameWnd* frame = impl__GetParentFrame_CWnd__QEBAPEAVCFrameWnd__XZ(pThis);
+        CMenu* parentMenu = frame ? CtlVirt<CMenu* (MS_ABI*)(CFrameWnd*)>(frame, 0xe8)(frame) : nullptr;
+        if (parentMenu && parentMenu->m_hMenu) {
+            int count = ::GetMenuItemCount(parentMenu->m_hMenu);
+            for (int i=0; i<count; ++i) if (::GetSubMenu(parentMenu->m_hMenu, i) == menu->m_hMenu) {
+                state.m_pParentMenu = impl__FromHandle_CMenu__SAPEAV1_PEAUHMENU_____Z(parentMenu->m_hMenu);
+                break;
+            }
+        }
+    }
+    state.m_nIndexMax = ::GetMenuItemCount(menu->m_hMenu);
+    for (state.m_nIndex=0; state.m_nIndex<state.m_nIndexMax; ++state.m_nIndex) {
+        state.m_nID = ::GetMenuItemID(menu->m_hMenu, state.m_nIndex);
+        if (!state.m_nID) continue;
+        if (state.m_nID == UINT(-1)) {
+            state.m_pSubMenu = impl__FromHandle_CMenu__SAPEAV1_PEAUHMENU_____Z(::GetSubMenu(menu->m_hMenu, state.m_nIndex));
+            if (!state.m_pSubMenu) continue;
+            state.m_nID = ::GetMenuItemID(state.m_pSubMenu->m_hMenu, 0);
+            if (state.m_nID == 0 || state.m_nID == UINT(-1) || LOWORD(state.m_nID) == 0xffff) continue;
+            state.m_bEnableChanged = FALSE;
+            CtlVirt<BOOL (MS_ABI*)(COleControl*, UINT, int, void*, void*)>(pThis, 0x28)(pThis, state.m_nID, -1, &state, nullptr);
+        } else {
+            state.m_pSubMenu = nullptr;
+            impl__DoUpdate_CCmdUI__QEAAHPEAVCCmdTarget__H_Z(&state, pThis, pThis->m_bAutoMenuEnable && state.m_nID<0xf000);
+        }
+    }
 }
 
 // COleControl::OnKeyDown(UINT, UINT, UINT) — retail mfc140 0x1e17b0:
@@ -4558,51 +4682,46 @@ extern "C" __int64 MS_ABI impl__OnNcHitTest_COleControl__IEAA_JVCPoint___Z(
                ? HTBORDER : HTNOWHERE;
 }
 
-// COleControl::OnNcLButtonDown(UINT, CPoint) - retail mfc140u 0x1f5a20.  Decoded
-// shape (not implemented, see below):
-//     if (m_bOpen) return Default();                        // bit 13 of 0x160
-//     if (m_pRectTracker == NULL) return Default();
-//     if (!(m_pRectTracker->m_nStyle & 0x18)) return Default();
-//     if ((UINT)(nHitTest - 6) <= 1) return Default();       // HTHSCROLL/HTVSCROLL
-//     CPoint pt = point; ScreenToClient(m_hWnd, &pt);
-//     CRect rcSave = m_pRectTracker->m_rect;                 // +0x0c, 16-byte copy
-//     CWnd* pClip = CWnd::FromHandle(GetParent((m_pReflect ? m_pReflect : this)->m_hWnd));
-//     if (!m_pRectTracker->Track(this, pt, FALSE, pClip))    // 0x180276650
-//         return;
-//         // NOTE the argument order: rdx is `this` (the tracked CWnd) and the
-//         // parent CWnd* goes in the FOURTH slot, [rsp+0x20], i.e. pWndClipTo.
-//         // An earlier revision of this comment had it as Track(pParent, pt,
-//         // FALSE, NULL); the disassembly says otherwise.
-//     if (EqualRect(&m_pRectTracker->m_rect, &rcSave)) return;
-//     OffsetRect(&m_pRectTracker->m_rect, -left, -top);      // back to the origin
-//     CWnd* pParent = CWnd::FromHandle(GetParent((m_pReflect ? m_pReflect : this)->m_hWnd));
-//     RECT rcWnd = {0}, rcParent = {0};
-//     ::GetWindowRect((m_pReflect ? m_pReflect : this)->m_hWnd, &rcWnd);
-//     ::GetClientRect(pParent->m_hWnd, &rcParent);
-//     pParent->ClientToScreen(&rcParent);                    // 0x1802a3310
-//     OffsetRect(&rect, (m_nHandleSize-1) - rcParent.left + m_sBorderStyle*GetSystemMetrics(SM_CXBORDER) + rcWnd.left,
-//                       (m_nHandleSize-1) - rcParent.top  + m_sBorderStyle*GetSystemMetrics(SM_CYBORDER) + rcWnd.top);
-//     SIZE sz = { rect.right-rect.left, rect.bottom-rect.top };
-//     <pixels->HIMETRIC, unexported 0x2607b4: MulDiv(px, 2540, LOGPIXELSX)>;
-//     if (sz != (m_cxExtent, m_cyExtent)) { m_bModified = TRUE; m_cxExtent = ...; }
-//     m_pInPlaceSite->OnPosRectChange(&rect);                // (this+0x1e0) vtable +0x70
-// TODO(clean-room): left a stub, but NOT for the reason an earlier revision of
-// this comment gave.  CRectTracker::Track *is* available -- OpenMFC implements
-// it for real at phase4/src/core/gdi/CRectTracker.cpp:371 (a genuine modal
-// capture loop) -- and CreateFrameWindow/CreateControlWindow are not on this
-// path at all.  What actually blocks it is the tail: it renegotiates the
-// control's extent with the container through IOleInPlaceSite::OnPosRectChange
-// (vtable slot 14 of the raw void* m_pInPlaceSite, an interface OpenMFC's
-// COleControl does not model as a typed pointer) after a pixel->HIMETRIC
-// transform that has no exported helper.  Running the drag loop and then
-// silently dropping the negotiated rect would leave the tracker and the
-// container disagreeing about the control's extent, which is worse than not
-// tracking at all -- so nothing is done.
 // Symbol: ?OnNcLButtonDown@COleControl@@IEAAXIVCPoint@@@Z
-extern "C" void MS_ABI impl__OnNcLButtonDown_COleControl__IEAAXIVCPoint___Z(
-    COleControl* pThis, unsigned int /*nHitTest*/, unsigned long long /*point*/)
+extern "C" void MS_ABI impl__OnNcLButtonDown_COleControl__IEAAXIVCPoint___Z(COleControl* pThis, UINT hit, unsigned long long packed)
 {
-    if (!pThis) return;
+    // Retail mfc140u RVA 0x1f5a20.
+    auto* tracker = reinterpret_cast<CtlTrackerView*>(pThis->m_pRectTracker);
+    if (pThis->m_bOpen || !tracker || !(tracker->style & 0x18) || (hit-6u)<=1) {
+        impl__Default_CWnd__IEAA_JXZ(pThis);
+        return;
+    }
+    POINT point = {PtX(packed), PtY(packed)};
+    ::ScreenToClient(pThis->m_hWnd, &point);
+    RECT original = tracker->rect;
+    CWnd* window = pThis->m_pReflect ? pThis->m_pReflect : pThis;
+    CWnd* parent = impl__FromHandle_CWnd__SAPEAV1_PEAUHWND_____Z(::GetParent(window->m_hWnd));
+    unsigned long long local;
+    std::memcpy(&local, &point, sizeof(local));
+    if (!impl__Track_CRectTracker__QEAAHPEAVCWnd__VCPoint__H0_Z(tracker, pThis, local, FALSE, parent)) return;
+    tracker = reinterpret_cast<CtlTrackerView*>(pThis->m_pRectTracker);
+    if (::EqualRect(&original, &tracker->rect)) return;
+    RECT changed = tracker->rect;
+    ::OffsetRect(&tracker->rect, -tracker->rect.left, -tracker->rect.top);
+    window = pThis->m_pReflect ? pThis->m_pReflect : pThis;
+    parent = impl__FromHandle_CWnd__SAPEAV1_PEAUHWND_____Z(::GetParent(window->m_hWnd));
+    RECT windowRect{}, parentRect{};
+    ::GetWindowRect(window->m_hWnd, &windowRect);
+    ::GetClientRect(parent->m_hWnd, &parentRect);
+    ::MapWindowPoints(parent->m_hWnd, nullptr, reinterpret_cast<POINT*>(&parentRect), 2);
+    int borderX = ::GetSystemMetrics(SM_CXBORDER) * pThis->m_sBorderStyle;
+    int borderY = ::GetSystemMetrics(SM_CYBORDER) * pThis->m_sBorderStyle;
+    tracker = reinterpret_cast<CtlTrackerView*>(pThis->m_pRectTracker);
+    ::OffsetRect(&changed, tracker->handles-1-parentRect.left+borderX+windowRect.left,
+        tracker->handles-1-parentRect.top+borderY+windowRect.top);
+    SIZE pixels = {changed.right-changed.left, changed.bottom-changed.top};
+    SIZE extent = CtlPixelToHimetric(pixels.cx, pixels.cy);
+    if (pThis->m_cxExtent != extent.cx || pThis->m_cyExtent != extent.cy) {
+        pThis->m_bModified = TRUE;
+        pThis->m_cxExtent = extent.cx; pThis->m_cyExtent = extent.cy;
+    }
+    void* site = pThis->m_pInPlaceSite;
+    ComSlot<HRESULT (STDMETHODCALLTYPE*)(void*, const RECT*)>(site, 14)(site, &changed);
 }
 
 // COleControl::OnNcPaint() - retail mfc140u 0x1f56a0, transcribed:
@@ -4775,15 +4894,29 @@ extern "C" __int64 MS_ABI impl__OnOcmCtlColorStatic_COleControl__IEAA_J_K_J_Z(
                                      (WPARAM)wParam, (LPARAM)lParam);
 }
 
-// COleControl::OnOpen() — retail mfc140u RVA 0x1e0e10 negotiates in-place
-// activation and can create/show a CControlFrameWnd. Those frame/site paths
-// are not implemented here; this is an explicit stub. The current placeholder
-// return value is S_OK and does not claim that a window was opened.
 // Symbol: ?OnOpen@COleControl@@MEAAJHPEAUtagMSG@@@Z
-extern "C" long MS_ABI impl__OnOpen_COleControl__MEAAJHPEAUtagMSG___Z(
-    COleControl* /*pThis*/, int /*bTryInPlace*/, MSG* /*pMsg*/)
+extern "C" long MS_ABI impl__OnOpen_COleControl__MEAAJHPEAUtagMSG___Z(COleControl* pThis, int tryInPlace, MSG* message)
 {
-    return 0;
+    // Retail mfc140u RVA 0x1e0e10.
+    if (!pThis->m_bOpen) {
+        if (tryInPlace && CtlVirt<HRESULT (MS_ABI*)(COleControl*, BOOL, MSG*)>(pThis, 0x508)(pThis, tryInPlace, message) >= 0) return S_OK;
+        if (pThis->m_bInPlaceActive) CtlDeactivate(pThis);
+        pThis->m_bOpen = TRUE;
+        if (!pThis->m_pWndOpenFrame) {
+            pThis->m_pWndOpenFrame = reinterpret_cast<CWnd*>(CtlVirt<void* (MS_ABI*)(COleControl*)>(pThis, 0x4e8)(pThis));
+            if (!pThis->m_pWndOpenFrame) return E_FAIL;
+            SIZE pixels = CtlHimetricToPixel(pThis->m_cxExtent, pThis->m_cyExtent);
+            CtlVirt<void (MS_ABI*)(COleControl*, int, int)>(pThis, 0x4f0)(pThis, pixels.cx, pixels.cy);
+            CRect bounds(0,0,0,0);
+            ::GetClientRect(pThis->m_pWndOpenFrame->m_hWnd, reinterpret_cast<RECT*>(&bounds));
+            if (!CtlVirt<BOOL (MS_ABI*)(COleControl*, HWND, const CRect&, const RECT*)>(pThis, 0x4c0)(
+                pThis, pThis->m_pWndOpenFrame->m_hWnd, bounds, reinterpret_cast<const RECT*>(&bounds))) return E_FAIL;
+        }
+    }
+    impl__ShowWindow_CWnd__QEAAHH_Z(pThis->m_pWndOpenFrame, SW_SHOW);
+    impl__FromHandle_CWnd__SAPEAV1_PEAUHWND_____Z(::SetActiveWindow(pThis->m_pWndOpenFrame->m_hWnd));
+    impl__SendAdvise_COleControl__IEAAXI_Z(pThis, 5);
+    return S_OK;
 }
 
 // COleControl::OnPaint(CDC*) - retail mfc140u 0x1e1470, transcribed:
@@ -4990,14 +5123,20 @@ extern "C" int MS_ABI impl__OnRenderGlobalData_COleControl__UEAAHPEAUtagFORMATET
     return FALSE;
 }
 
-// COleControl::OnSetCursor() — retail mfc140u RVA 0x1f5c70 selects a cursor
-// from the active/open state, hit-test and tracker flags. The associated
-// tracker cursor and cursor-resource paths are not reproduced here.
 // Symbol: ?OnSetCursor@COleControl@@IEAAHPEAVCWnd@@II@Z
-extern "C" int MS_ABI impl__OnSetCursor_COleControl__IEAAHPEAVCWnd__II_Z(
-    COleControl* /*pThis*/, CWnd* /*pWnd*/, UINT /*nHitTest*/, UINT /*message*/)
+extern "C" int MS_ABI impl__OnSetCursor_COleControl__IEAAHPEAVCWnd__II_Z(COleControl* pThis, CWnd* pWnd, UINT hit, UINT)
 {
-    return FALSE;
+    // Retail mfc140u RVA 0x1f5c70.
+    auto* tracker = reinterpret_cast<CtlTrackerView*>(pThis->m_pRectTracker);
+    if (!pThis->m_bOpen && tracker && (tracker->style & 0x18)) {
+        if (hit <= 7 && (0xd2 & (1u << hit))) {
+            if (!impl__Default_CWnd__IEAA_JXZ(pThis)) ::SetCursor(::LoadCursorW(nullptr, MAKEINTRESOURCEW(0x7f00)));
+        } else {
+            impl__SetCursor_CRectTracker__QEBAHPEAVCWnd__I_Z(tracker, pWnd, 1);
+        }
+        return TRUE;
+    }
+    return static_cast<int>(impl__Default_CWnd__IEAA_JXZ(pThis));
 }
 
 extern "C" int MS_ABI impl__SetPropsetData_COleControl__IEAAHPEAUtagFORMATETC__PEAUtagSTGMEDIUM__AEBU_GUID___Z(COleControl*, FORMATETC*, STGMEDIUM*, const GUID*);
@@ -5031,24 +5170,48 @@ extern "C" void MS_ABI impl__OnSetFocus_COleControl__IEAAXPEAVCWnd___Z(
     fn(pSite, TRUE);
 }
 
-// COleControl::OnSetMessageString() — retail mfc140u RVA 0x1e2520 coordinates
-// the frame's message-string interface and updates the remembered message IDs.
-// The frame/status handling is not modeled here.
 // Symbol: ?OnSetMessageString@COleControl@@IEAA_J_K_J@Z
-extern "C" LRESULT MS_ABI impl__OnSetMessageString_COleControl__IEAA_J_K_J_Z(
-    COleControl* /*pThis*/, WPARAM /*wParam*/, LPARAM /*lParam*/)
+extern "C" LRESULT MS_ABI impl__OnSetMessageString_COleControl__IEAA_J_K_J_Z(COleControl* pThis, WPARAM id, LPARAM text)
 {
-    return 0;
+    // Retail mfc140u RVA 0x1e2520.
+    if (pThis->m_pInPlaceFrame) {
+        CString prompt;
+        const wchar_t* message = reinterpret_cast<const wchar_t*>(text);
+        if (!message) {
+            if (id) CtlVirt<void (MS_ABI*)(COleControl*, UINT, CString&)>(pThis, 0x308)(pThis, static_cast<UINT>(id), prompt);
+            message = prompt.GetString();
+            if (!message) message = L"";
+        }
+        CString copy(message);
+        void* frame = pThis->m_pInPlaceFrame;
+        ComSlot<HRESULT (STDMETHODCALLTYPE*)(void*, const wchar_t*)>(frame, 12)(frame, copy.GetString());
+    }
+    UINT previous = pThis->m_nIDLastMessage;
+    pThis->m_nIDLastMessage = pThis->m_nIDTracking = static_cast<UINT>(id);
+    return previous;
 }
 
-// COleControl::OnSetText() — retail mfc140u RVA 0x1ee000 compares against the
-// current text and performs stock-property/event and window-procedure work.
-// That complete path is not reconstructed here.
 // Symbol: ?OnSetText@COleControl@@IEAAHPEB_W@Z
-extern "C" int MS_ABI impl__OnSetText_COleControl__IEAAHPEB_W_Z(
-    COleControl* /*pThis*/, const wchar_t* /*lpszText*/)
+extern "C" int MS_ABI impl__OnSetText_COleControl__IEAAHPEB_W_Z(COleControl* pThis, const wchar_t* text)
 {
-    return FALSE;
+    // Retail mfc140u RVA 0x1ee000.
+    CString old = *impl__InternalGetText_COleControl__QEAAAEBV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL__XZ(pThis);
+    if (text ? std::wcscmp(old.GetString(), text) == 0 : old.IsEmpty()) return 0;
+    const CtlDispMap* map = CtlVirt<const CtlDispMap* (MS_ABI*)(COleControl*)>(pThis, 0x70)(pThis);
+    DWORD mask = *map->stockMask;
+    BOOL caption = (mask & 2) != 0;
+    if (caption && !impl__BoundPropertyRequestEdit_COleControl__QEAAHJ_Z(pThis, -518)) return -1;
+    BOOL stockText = (mask & 0x10) != 0;
+    if (stockText && !impl__BoundPropertyRequestEdit_COleControl__QEAAHJ_Z(pThis, -517)) return -1;
+    pThis->m_strText = text ? text : L"";
+    pThis->m_bModified = TRUE;
+    int result = 0;
+    if (pThis->m_hWnd)
+        result = static_cast<int>(CtlVirt<LRESULT (MS_ABI*)(COleControl*, UINT, WPARAM, LPARAM)>(pThis, 0x248)(pThis, WM_SETTEXT, 0, reinterpret_cast<LPARAM>(text)));
+    CtlVirt<void (MS_ABI*)(COleControl*)>(pThis, 0x380)(pThis);
+    if (caption) impl__BoundPropertyChanged_COleControl__QEAAXJ_Z(pThis, -518);
+    if (stockText) impl__BoundPropertyChanged_COleControl__QEAAXJ_Z(pThis, -517);
+    return result;
 }
 
 // COleControl::OnShowToolBars() — retail mfc140u RVA 0x1e5580 calls through
@@ -5176,19 +5339,30 @@ extern "C" unsigned int MS_ABI impl__ParentToClient_COleControl__UEBAIPEBUtagREC
     return ParentToClientLocal(pThis, pRectBounds, pPoint, bHitTest);
 }
 
-// Pre/PostModalDialog use the in-place frame/site and window hierarchy (retail
-// entries mfc140u RVA 0x1e1dc0 and 0x1e1e20). That modal-window coordination is
-// not modeled; both remain explicit stubs.
 // Symbol: ?PostModalDialog@COleControl@@QEAAXPEAUHWND__@@@Z
-extern "C" void MS_ABI impl__PostModalDialog_COleControl__QEAAXPEAUHWND_____Z(
-    COleControl* /*pThis*/, HWND /*hWndParent*/)
+extern "C" void MS_ABI impl__PostModalDialog_COleControl__QEAAXPEAUHWND_____Z(COleControl* pThis, HWND hWndParent)
 {
+    // Retail mfc140u RVA 0x1e1e20.
+    if (void* frame = pThis->m_pInPlaceFrame) {
+        ComSlot<HRESULT (STDMETHODCALLTYPE*)(void*, BOOL)>(frame, 13)(frame, TRUE);
+        return;
+    }
+    HWND top = hWndParent;
+    for (HWND parent; (parent = ::GetParent(top)) != nullptr;) top = parent;
+    if (top) ::EnableWindow(top, TRUE);
 }
 
 // Symbol: ?PreModalDialog@COleControl@@QEAAXPEAUHWND__@@@Z
-extern "C" void MS_ABI impl__PreModalDialog_COleControl__QEAAXPEAUHWND_____Z(
-    COleControl* /*pThis*/, HWND /*hWndParent*/)
+extern "C" void MS_ABI impl__PreModalDialog_COleControl__QEAAXPEAUHWND_____Z(COleControl* pThis, HWND hWndParent)
 {
+    // Retail mfc140u RVA 0x1e1dc0.
+    if (void* frame = pThis->m_pInPlaceFrame) {
+        ComSlot<HRESULT (STDMETHODCALLTYPE*)(void*, BOOL)>(frame, 13)(frame, FALSE);
+        return;
+    }
+    HWND top = hWndParent;
+    for (HWND parent; (parent = ::GetParent(top)) != nullptr;) top = parent;
+    if (top) ::EnableWindow(top, FALSE);
 }
 
 // COleControl::QueryDefHandler(REFIID) — retail mfc140u 0x1e08a0:
@@ -5218,20 +5392,38 @@ extern "C" void* MS_ABI impl__QueryDefHandler_COleControl__IEAAPEAXAEBU_GUID___Z
     return pv;
 }
 
-// COleControl::RecreateControlWindow() — retail mfc140u RVA 0x1e1b90 coordinates
-// in-place deactivation and recreates the control window/frame. Those lifecycle
-// operations are not modeled here.
 // Symbol: ?RecreateControlWindow@COleControl@@QEAAXXZ
-extern "C" void MS_ABI impl__RecreateControlWindow_COleControl__QEAAXXZ(
-    COleControl* /*pThis*/)
+extern "C" void MS_ABI impl__RecreateControlWindow_COleControl__QEAAXXZ(COleControl* pThis)
 {
+    // Retail mfc140u RVA 0x1e1b90.
+    BOOL active = pThis->m_bInPlaceActive, ui = pThis->m_bUIActive;
+    if (active) {
+        CtlDeactivate(pThis);
+        CtlVirt<BOOL (MS_ABI*)(COleControl*)>(pThis, 0xd0)(pThis);
+        CtlVirt<HRESULT (MS_ABI*)(COleControl*, BOOL, MSG*)>(pThis, 0x508)(pThis, ui, nullptr);
+        return;
+    }
+    CRect bounds(0,0,0,0);
+    HWND parent;
+    const RECT* clip = nullptr;
+    if (pThis->m_bOpen) {
+        CtlVirt<BOOL (MS_ABI*)(COleControl*)>(pThis, 0xd0)(pThis);
+        parent = pThis->m_pWndOpenFrame->m_hWnd;
+        ::GetClientRect(parent, reinterpret_cast<RECT*>(&bounds));
+        clip = reinterpret_cast<const RECT*>(&bounds);
+    } else {
+        parent = CtlParkingWindow();
+        if (!parent) return;
+        CtlVirt<BOOL (MS_ABI*)(COleControl*)>(pThis, 0xd0)(pThis);
+        SIZE pixels = CtlHimetricToPixel(pThis->m_cxExtent, pThis->m_cyExtent);
+        bounds.right = pixels.cx; bounds.bottom = pixels.cy;
+    }
+    CtlVirt<BOOL (MS_ABI*)(COleControl*, HWND, const CRect&, const RECT*)>(pThis, 0x4c0)(pThis, parent, bounds, clip);
 }
 
 // Retail mfc140.dll (ANSI twin) calls InvalidateControl(NULL, TRUE), then
 // calls USER32 UpdateWindow only when m_hWnd is non-null; function bodies are
-// byte-identical between mfc140.dll and mfc140u.dll. The existing local
-// InvalidateControl path does not send retail's advise notifications because
-// SendAdvise remains unavailable, which is an explicit deviation here.
+// byte-identical between mfc140.dll and mfc140u.dll.
 // Symbol: ?Refresh@COleControl@@QEAAXXZ
 extern "C" void MS_ABI impl__Refresh_COleControl__QEAAXXZ(COleControl* pThis)
 {
@@ -5240,10 +5432,34 @@ extern "C" void MS_ABI impl__Refresh_COleControl__QEAAXXZ(COleControl* pThis)
     if (pThis->m_hWnd) ::UpdateWindow(pThis->m_hWnd);
 }
 
-// Retail releases several cached interfaces and an opaque advise-holder object;
-// the latter's ownership/lifetime path is not represented here.
 // Symbol: ?ReleaseCaches@COleControl@@IEAAXXZ
-extern "C" void MS_ABI impl__ReleaseCaches_COleControl__IEAAXXZ() {}
+extern "C" void MS_ABI impl__ReleaseCaches_COleControl__IEAAXXZ(COleControl* pThis)
+{
+    // Retail mfc140u RVA 0x1dfa80.
+    CtlRelease(pThis->m_pClientSite);
+    CtlRelease(pThis->m_pOleAdviseHolder);
+    CtlRelease(pThis->m_pDataAdviseHolder);
+    CtlRelease(pThis->m_pInPlaceSite);
+    CtlRelease(pThis->m_pInPlaceFrame);
+    CtlRelease(pThis->m_pInPlaceDoc);
+    CtlRelease(pThis->m_pControlSite);
+    CtlRelease(pThis->m_pSimpleFrameSite);
+    IUnknown* outer = pThis->m_pOuterUnknown;
+    if (!outer) outer = impl__GetInterface_CCmdTarget__QEAAPEAUIUnknown__PEBX_Z(pThis, &IID_IUnknown);
+    ::InterlockedIncrement(&pThis->m_dwRef);
+    void** caches[] = {&pThis->m_pDefIPersistStorage, &pThis->m_pDefIViewObject, &pThis->m_pDefIOleCache};
+    for (void** cache : caches) if (*cache) {
+        outer->AddRef();
+        CtlRelease(*cache);
+    }
+    if (auto* advise = static_cast<W4_AdviseInfo*>(pThis->m_pAdviseInfo)) {
+        CtlRelease(advise->m_pAdvSink);
+        impl___3_YAXPEAX_Z(pThis->m_pAdviseInfo);
+        pThis->m_pAdviseInfo = nullptr;
+    }
+    CtlRelease(pThis->m_pDefIUnknown);
+    ::InterlockedDecrement(&pThis->m_dwRef);
+}
 
 // Retail's windowed path calls USER32 ReleaseDC(m_hWnd, pDC->m_hDC). Its
 // windowless path detaches/deletes CWindowlessDC and calls site ReleaseDC.
@@ -5259,10 +5475,18 @@ extern "C" int MS_ABI impl__ReleaseDC_COleControl__QEAAHPEAVCDC___Z(
     return ::ReleaseDC(pThis->m_hWnd, pDC->m_hDC);
 }
 
-// Retail needs the opaque shared-menu holder and the in-place-frame SetMenu
-// handshake; neither is modeled.
 // Symbol: ?RemoveFrameLevelUI@COleControl@@MEAAXXZ
-extern "C" void MS_ABI impl__RemoveFrameLevelUI_COleControl__MEAAXXZ() {}
+extern "C" void MS_ABI impl__RemoveFrameLevelUI_COleControl__MEAAXXZ(COleControl* pThis)
+{
+    // Retail mfc140u RVA 0x1e5530.
+    if (!pThis->m_pUIActiveInfo) return;
+    CtlVirt<void (MS_ABI*)(COleControl*)>(pThis, 0x3c8)(pThis);
+    auto* info = static_cast<CtlUIActiveInfo*>(pThis->m_pUIActiveInfo);
+    if (info->menu) {
+        void* frame = pThis->m_pInPlaceFrame;
+        ComSlot<HRESULT (STDMETHODCALLTYPE*)(void*, HMENU)>(frame, 11)(frame, info->menu);
+    }
+}
 
 // COleControl::ReparentControlWindow forwards its two HWND arguments to
 // USER32 SetParent; the this pointer is unused. The ANSI mfc140.dll retail
@@ -5276,10 +5500,28 @@ extern "C" void MS_ABI impl__ReparentControlWindow_COleControl__UEAAXPEAUHWND___
     ::SetParent(hWnd, hWndNewParent);
 }
 
-// Retail selects reset operations from stock-property masks and the dispatch
-// map; those derived-control tables are unavailable here.
 // Symbol: ?ResetStockProps@COleControl@@QEAAXXZ
-extern "C" void MS_ABI impl__ResetStockProps_COleControl__QEAAXXZ() {}
+extern "C" void MS_ABI impl__ResetStockProps_COleControl__QEAAXXZ(COleControl* pThis)
+{
+    // Retail mfc140u RVA 0x1edba0.
+    const CtlDispMap* map = CtlVirt<const CtlDispMap* (MS_ABI*)(COleControl*)>(pThis, 0x70)(pThis);
+    DWORD mask = *map->stockMask;
+    if (mask & 0x12) {
+        try { impl__SetText_COleControl__QEAAXPEB_W_Z(pThis, L""); }
+        catch (CException* error) { error->Delete(); }
+    }
+    if (mask & 8) pThis->m_clrForeColor = impl__AmbientForeColor_COleControl__QEAAKXZ(pThis);
+    if (mask & 1) pThis->m_clrBackColor = impl__AmbientBackColor_COleControl__QEAAKXZ(pThis);
+    if (mask & 4) {
+        IFontDisp* font = impl__AmbientFont_COleControl__QEAAPEAUIFontDisp__XZ(pThis);
+        impl__InitializeFont_CFontHolder__QEAAXPEBUtagFONTDESC__PEAUIDispatch___Z(&pThis->m_font, nullptr, font);
+        if (font) font->Release();
+        CtlVirt<void (MS_ABI*)(COleControl*)>(pThis, 0x388)(pThis);
+    }
+    if (mask & 0x20) pThis->m_sBorderStyle = 0;
+    if (mask & 0x40) pThis->m_bEnabled = TRUE;
+    if (mask & 0x80) pThis->m_sAppearance = impl__AmbientAppearance_COleControl__QEAAFXZ(pThis);
+}
 
 // Symbol: ?ResetVersion@COleControl@@QEAAXK@Z
 extern "C" void MS_ABI impl__ResetVersion_COleControl__QEAAXK_Z(
@@ -5291,10 +5533,20 @@ extern "C" void MS_ABI impl__ResetVersion_COleControl__QEAAXK_Z(
     if (pThis) pThis->m_dwVersionLoaded = dwVersion;
 }
 
-// Retail resizes the in-place frame and reports the new geometry through host
-// interfaces; that lifecycle path is not modeled.
 // Symbol: ?ResizeFrameWindow@COleControl@@MEAAXHH@Z
-extern "C" void MS_ABI impl__ResizeFrameWindow_COleControl__MEAAXHH_Z(int p0, int p1) {}
+extern "C" void MS_ABI impl__ResizeFrameWindow_COleControl__MEAAXHH_Z(COleControl* pThis, int cx, int cy)
+{
+    // Retail mfc140u RVA 0x1e1150.
+    CWnd* frame = reinterpret_cast<CWnd*>(pThis->m_pWndOpenFrame);
+    if (!frame) impl__AfxThrowInvalidArgException__YAXXZ();
+    impl__SetWindowPos_CWnd__QEAAHPEBV1_HHHHI_Z(frame, nullptr, 0, 0, 100, 100, 0x16);
+    RECT client{}, window{};
+    ::GetClientRect(frame->m_hWnd, &client);
+    ::GetWindowRect(frame->m_hWnd, &window);
+    impl__SetWindowPos_CWnd__QEAAHPEBV1_HHHHI_Z(frame, nullptr, 0, 0,
+        cx + window.right - window.left - client.right + client.left,
+        cy + window.bottom - window.top - client.bottom + client.top, 0x16);
+}
 
 // Retail resizes the open control window and dispatches ResizeFrameWindow.
 // Symbol: ?ResizeOpenControl@COleControl@@IEAAXHH@Z
@@ -5307,11 +5559,20 @@ extern "C" void MS_ABI impl__ResizeOpenControl_COleControl__IEAAXHH_Z(COleContro
     CtlVirt<void (MS_ABI*)(COleControl*, int, int)>(pThis, 0x4f0)(pThis, cx, cy);
 }
 
-// Retail wraps the stream in CArchive and serializes control state; archive
-// backing is not modeled.
 // Symbol: ?SaveState@COleControl@@IEAAJPEAUIStream@@@Z
-extern "C" long MS_ABI impl__SaveState_COleControl__IEAAJPEAUIStream___Z(void* /*struct*/* p0) {
-    return 0;
+extern "C" long MS_ABI impl__SaveState_COleControl__IEAAJPEAUIStream___Z(COleControl* pThis, IStream* stream)
+{
+    // Retail mfc140u RVA 0x1e0ab0.
+    HRESULT status = S_OK;
+    try {
+        COleStreamFile file(stream);
+        CArchive archive(&file, CArchive::store, 4096, nullptr);
+        CtlVirt<void (MS_ABI*)(COleControl*, CArchive&)>(pThis, 0x10)(pThis, archive);
+    } catch (CException* error) {
+        status = impl__Process_COleException__SAJPEBVCException___Z(error);
+        error->Delete();
+    }
+    return status;
 }
 
 // Retail's windowless path translates rectangles and calls the site; that path
@@ -5328,21 +5589,46 @@ extern "C" void MS_ABI impl__ScrollWindow_COleControl__QEAAXHHPEBUtagRECT__0_Z(
 }
 
 // Symbol: ?SelectFontObject@COleControl@@QEAAPEAVCFont@@PEAVCDC@@AEAVCFontHolder@@@Z
-extern "C" void* MS_ABI impl__SelectFontObject_COleControl__QEAAPEAVCFont__PEAVCDC__AEAVCFontHolder___Z(void* /*class*/* p0, void* /*class*/* p1) {
-    return nullptr;
+extern "C" CFont* MS_ABI impl__SelectFontObject_COleControl__QEAAPEAVCFont__PEAVCDC__AEAVCFontHolder___Z(COleControl* pThis, CDC* pDC, CFontHolder& font)
+{
+    // Retail mfc140u RVA 0x1ee550.
+    return impl__Select_CFontHolder__QEAAPEAVCFont__PEAVCDC__JJ_Z(&font, pDC,
+        pThis->m_rcBounds.bottom - pThis->m_rcBounds.top, pThis->m_cyExtent);
 }
 
 // Symbol: ?SelectStockFont@COleControl@@QEAAPEAVCFont@@PEAVCDC@@@Z
-extern "C" void* MS_ABI impl__SelectStockFont_COleControl__QEAAPEAVCFont__PEAVCDC___Z(void* /*class*/* p0) {
-    return nullptr;
+extern "C" CFont* MS_ABI impl__SelectStockFont_COleControl__QEAAPEAVCFont__PEAVCDC___Z(COleControl* pThis, CDC* pDC)
+{
+    // Retail mfc140u RVA 0x1ee520.
+    return impl__Select_CFontHolder__QEAAPEAVCFont__PEAVCDC__JJ_Z(&pThis->m_font, pDC,
+        pThis->m_rcBounds.bottom - pThis->m_rcBounds.top, pThis->m_cyExtent);
 }
 
 // Symbol: ?SendAdvise@COleControl@@IEAAXI@Z
-// Signature corrected from the mangled export; body intentionally remains a stub.
-extern "C" void MS_ABI impl__SendAdvise_COleControl__IEAAXI_Z(
-    COleControl* pThis, unsigned int nCode) {
-    (void)pThis;
-    (void)nCode;
+extern "C" void MS_ABI impl__SendAdvise_COleControl__IEAAXI_Z(COleControl* pThis, unsigned int code)
+{
+    // Retail mfc140u RVA 0x1e0c10.
+    switch (code) {
+    case 0: if (pThis->m_pOleAdviseHolder) pThis->m_pOleAdviseHolder->SendOnSave(); break;
+    case 1: if (pThis->m_pOleAdviseHolder) pThis->m_pOleAdviseHolder->SendOnClose(); break;
+    case 3: if (pThis->m_bModified && pThis->m_pClientSite) pThis->m_pClientSite->SaveObject(); break;
+    case 4:
+        if (pThis->m_pDataAdviseHolder) pThis->m_pDataAdviseHolder->SendOnDataChange(
+            reinterpret_cast<IDataObject*>(&pThis->m_xDataObject), 0, 0);
+        break;
+    case 5: case 6: if (pThis->m_pClientSite) pThis->m_pClientSite->OnShowWindow(code == 5); break;
+    case 7: if (pThis->m_pClientSite) pThis->m_pClientSite->ShowObject(); break;
+    case 8: {
+        DWORD aspects, flags;
+        IAdviseSink* sink;
+        void* view = &pThis->m_xViewObject;
+        if (ComSlot<HRESULT (STDMETHODCALLTYPE*)(void*, DWORD*, DWORD*, IAdviseSink**)>(view, 8)(view, &aspects, &flags, &sink) >= 0 && sink) {
+            sink->OnViewChange(DVASPECT_CONTENT, -1);
+            sink->Release();
+        }
+        break;
+    }
+    }
 }
 
 // Symbol: ?SerializeExtent@COleControl@@QEAAXAEAVCArchive@@@Z
@@ -5357,8 +5643,15 @@ extern "C" unsigned long MS_ABI impl__SerializeVersion_COleControl__QEAAKAEAVCAr
 }
 
 // Symbol: ?SetFocus@COleControl@@QEAAPEAVCWnd@@XZ
-extern "C" void* MS_ABI impl__SetFocus_COleControl__QEAAPEAVCWnd__XZ() {
-    return nullptr;
+extern "C" CWnd* MS_ABI impl__SetFocus_COleControl__QEAAPEAVCWnd__XZ(COleControl* pThis) {
+    // Retail mfc140u RVA 0x1e6690.
+    if (pThis->m_bInPlaceActive && pThis->m_bInPlaceSiteWndless) {
+        CWnd* previous = impl__GetFocus_COleControl__QEAAPEAVCWnd__XZ(pThis);
+        void* site = pThis->m_pInPlaceSite;
+        ComSlot<HRESULT (STDMETHODCALLTYPE*)(void*, BOOL)>(site, 22)(site, TRUE);
+        return previous;
+    }
+    return impl__FromHandle_CWnd__SAPEAV1_PEAUHWND_____Z(::SetFocus(pThis->m_hWnd));
 }
 
 // Symbol: ?SetInitialDataFormats@COleControl@@MEAAXXZ
