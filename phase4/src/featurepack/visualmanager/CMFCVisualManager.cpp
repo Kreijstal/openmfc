@@ -8,6 +8,7 @@
 #include "detail/RetailControlVftables.h"
 #include "detail/RetailVisualVtables.h"
 #include <uxtheme.h>
+#include "detail/WindowMessageSupport.h"
 // CMFCCaptionBar is only forward-declared in afxmfc.h; its retail layout is
 // mirrored by openmfc::detail::cmfccaptionbar::CB (m_bDrawBackground at 0x404
 // is the flag retail's caption-bar bodies and the two caption-bar visual-manager
@@ -1242,31 +1243,27 @@ extern "C" void MS_ABI impl__DoDrawHeaderSortArrow_CMFCVisualManager__QEAAXPEAVC
     }
 }
 
-// CMFCVisualManager::DrawTextOnGlass(CDC*, CString, CRect, DWORD, int, COLORREF)
-// -- retail (RVA 0x18f1d0, mfc140u) saves ::GetTextColor(pDC->m_hAttribDC),
-// calls the virtual CDC::SetTextColor(0), forwards to
-// ?DrawTextOnGlass@AFX_GLOBAL_DATA@@QEAAH... (RVA 0x6c500) passing the theme
-// handle cached at CMFCVisualManager+0x20 with iPartId/iStateId = 0, then
-// restores the saved text color and returns that call's result.
-// CMFCVisualManager+0x20 is not modeled here (OpenMFC's CMFCVisualManager
-// carries only _visualmanager_padding), so the NULL-theme terminal of
-// AFX_GLOBAL_DATA::DrawTextOnGlass (its entry test at 0x6c536 / the
-// IsDwmCompositionEnabled test at 0x6c53f, both landing on 0x6c711) is what is
-// transcribed: CDC::DrawText(str, str.GetLength(), rect, dwFlags) followed by
-// `return FALSE`.  On that path nGlowSize and clrText are unused by retail too.
+// Retail 0x18f1d0: preserve the attribute DC color, dispatch SetTextColor
+// through slot +0x70, and return the shared glass renderer's result.
+extern "C" int MS_ABI impl__DrawTextOnGlass_AFX_GLOBAL_DATA__QEAAHPEAXPEAVCDC__HHV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL__VCRect__KHK_Z(
+    void*, void*, CDC*, int, int, CString, CRect, unsigned long, int, unsigned long);
 // Symbol: ?DrawTextOnGlass@CMFCVisualManager@@UEAAHPEAVCDC@@V?$CStringT@_WV?$StrTraitMFC_DLL@_WV?$ChTraitsCRT@_W@ATL@@@@@ATL@@VCRect@@KHK@Z
 extern "C" int MS_ABI impl__DrawTextOnGlass_CMFCVisualManager__UEAAHPEAVCDC__V__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL__VCRect__KHK_Z(
     CMFCVisualManager* pThis, CDC* pDC, CString strText, CRect rect,
-    unsigned long dwFlags, int /*nGlowSize*/, unsigned long /*clrText*/)
+    unsigned long dwFlags, int nGlowSize, unsigned long clrText)
 {
-    if (!pThis) return FALSE;
-    HDC hdc = VmHdc(pDC);
-    if (hdc == nullptr) return FALSE;
-    const COLORREF clrOld = ::SetTextColor(hdc, RGB(0, 0, 0));
-    RECT r = VmRect(rect);
-    ::DrawTextW(hdc, strText.GetString(), strText.GetLength(), &r, static_cast<UINT>(dwFlags));
-    ::SetTextColor(hdc, clrOld);
-    return FALSE; // retail's NULL-theme terminal returns FALSE (0x6c760)
+    const COLORREF clrOld = ::GetTextColor(pDC->m_hAttribDC);
+    using SetColor = COLORREF (MS_ABI*)(CDC*, COLORREF);
+    openmfc::detail::WindowSlot<SetColor>(pDC, 0x70 / 8)(pDC, RGB(0, 0, 0));
+    auto* data = impl__afxGlobalData__3UAFX_GLOBAL_DATA__A;
+    if (!*reinterpret_cast<BOOL*>(data)) {
+        impl__Initialize_AFX_GLOBAL_DATA__QEAAXXZ(data);
+        *reinterpret_cast<BOOL*>(data) = TRUE;
+    }
+    const BOOL result = impl__DrawTextOnGlass_AFX_GLOBAL_DATA__QEAAHPEAXPEAVCDC__HHV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL__VCRect__KHK_Z(
+        data, pThis->m_hThemeButton, pDC, 0, 0, strText, rect, dwFlags, nGlowSize, clrText);
+    openmfc::detail::WindowSlot<SetColor>(pDC, 0x70 / 8)(pDC, clrOld);
+    return result;
 }
 
 // CMFCVisualManager::GetAutoHideButtonTextColor(CMFCAutoHideButton*) -- retail
