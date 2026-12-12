@@ -163,12 +163,8 @@ extern "C" int MS_ABI impl__CreateControlSite_CWnd__MEAAHPEAVCOleControlContaine
     (void)pContainer;
     (void)nID;
     (void)pClsid;
-    // Retail (default CWnd::CreateControlSite):
-    //   ENSURE_ARG(ppSite != NULL); *ppSite = NULL; return TRUE;
-    // The ENSURE_ARG throw path is mapped to a conservative FALSE here.
-    if (!ppSite) {
-        return FALSE;
-    }
+    // Retail 0x291f10: ENSURE_ARG(ppSite); *ppSite = NULL; return TRUE.
+    if (!ppSite) impl__AfxThrowInvalidArgException__YAXXZ();
     *ppSite = nullptr;
     return TRUE;
 }
@@ -1153,29 +1149,9 @@ int CWnd::CreateControlContainer(COleControlContainer** p0)
 }
 int CWnd::CreateControlSite(COleControlContainer* p0, COleControlSite** p1, UINT p2, const GUID*& p3)
 {
-    (void)p3;
-    if (!p1) {
-        return FALSE;
-    }
-    *p1 = nullptr;
-
-    COleControlContainer* pContainer = p0;
-    if (!pContainer) {
-        if (!InitControlContainer(FALSE)) return FALSE;
-        pContainer = m_pCtrlCont;
-    }
-
-    COleControlSite* pSite = pContainer->CreateSite(pContainer);
-    if (!pSite) {
-        return FALSE;
-    }
-
-    AttachControlSite(pSite, p2);
-    *p1 = pSite;
-    if (CWnd* pParent = pContainer->GetWnd()) {
-        pSite->m_hWnd = pParent->m_hWnd;
-    }
-    return TRUE;
+    // Compatibility signature delegates to the retail default hook (0x291f10).
+    return impl__CreateControlSite_CWnd__MEAAHPEAVCOleControlContainer__PEAPEAVCOleControlSite__IAEBU_GUID___Z(
+        this, p0, p1, p2, p3);
 }
 LONGLONG CWnd::DefWindowProcW(UINT p0, ULONGLONG p1, LONGLONG p2)
 {

@@ -931,23 +931,23 @@ extern "C" int MS_ABI impl__AfxConnectionUnadvise__YAHPEAUIUnknown__AEBU_GUID__0
     pCP->Release();
     return SUCCEEDED(hr);
 }
+extern "C" IMAGE_DOS_HEADER __ImageBase;
+extern "C" int MS_ABI impl__AfxInitExtensionModule__YAHAEAUAFX_EXTENSION_MODULE__PEAUHINSTANCE_____Z(void*, void*);
 // Symbol: ?AfxCoreInitModule@@YAXXZ
 extern "C" void MS_ABI impl__AfxCoreInitModule__YAXXZ() {
-    // STUB: needs the core DLL's own AFX_EXTENSION_MODULE (retail static 0x3c3a28,
-    // filled by mfc140u's DllMain); this tree has neither DllMain nor that static.
-    // Retail AfxCoreInitModule (RVA 0x2af4b0, mfc140u):
-    //     p = operator new(0x80);                       // sizeof(CDynLinkLibrary)
-    //     if (p) CDynLinkLibrary::CDynLinkLibrary(p, coreDLL /* 0x3c3a28 */, TRUE);  // 0x2ae800
-    //     p->+0x60 = NULL;
-    //     pModuleState = AfxGetModuleState();           // 0x133930
-    //     pAppState    = AfxGetAppModuleState();        // 0x133900
-    //     if (pModuleState->m_appLangDLL == NULL)       // +0x98
-    //         pModuleState->m_appLangDLL = pAppState->m_appLangDLL;
-    // The CDynLinkLibrary constructor (core/runtime/CDynLinkLibrary.cpp) and the
-    // m_appLangDLL member (detail/RegcoreSupport.h) now exist; chaining a library
-    // built from an all-zero AFX_EXTENSION_MODULE (NULL hModule/hResource, no class
-    // list) onto m_libraryList would make AfxFindResourceHandle search a NULL module,
-    // which is worse than not registering one.
+    // Retail 0x2af4b0 uses its DllMain-initialized core extension module.
+    // Initialize ours once on first use, with the containing DLL's handle.
+    static AFX_EXTENSION_MODULE coreModule = [] {
+        AFX_EXTENSION_MODULE module{};
+        impl__AfxInitExtensionModule__YAHAEAUAFX_EXTENSION_MODULE__PEAUHINSTANCE_____Z(
+            &module, &__ImageBase);
+        return module;
+    }();
+    auto* library = new CDynLinkLibrary(coreModule, TRUE);
+    library->m_factoryList.m_pHead = nullptr; // Retail 0x2af4e0, +0x60.
+    auto* state = impl__AfxGetModuleState__YAPEAVAFX_MODULE_STATE__XZ();
+    auto* appState = impl__AfxGetAppModuleState__YAPEAVAFX_MODULE_STATE__XZ();
+    if (!state->m_appLangDLL) state->m_appLangDLL = appState->m_appLangDLL;
 }
 // Symbol: ?AfxCreateDC@@YAPEAUHDC__@@PEAX0@Z
 extern "C" void* MS_ABI impl__AfxCreateDC__YAPEAUHDC____PEAX0_Z(void* p0, void* p1) {
@@ -1595,7 +1595,7 @@ extern "C" int MS_ABI impl__AfxInitCurrentStateApp__YAHXZ() {
     return AfxGetApp() != nullptr;
 }
 // Symbol: ?AfxInitExtensionModule@@YAHAEAUAFX_EXTENSION_MODULE@@PEAUHINSTANCE__@@@Z
-extern "C" int MS_ABI impl__AfxInitExtensionModule__YAHAEAUAFX_EXTENSION_MODULE__PEAUHINSTANCE_____Z(void* /*struct*/* p0, void* /*struct*/* p1) {
+extern "C" int MS_ABI impl__AfxInitExtensionModule__YAHAEAUAFX_EXTENSION_MODULE__PEAUHINSTANCE_____Z(void* p0, void* p1) {
     // Mirrors the real afxext.h AFX_EXTENSION_MODULE layout (also mirrored
     // in detail/COleControlModuleSupport.h, not included here): BOOL
     // bInitialized; HMODULE hModule; HMODULE hResourceModule;
