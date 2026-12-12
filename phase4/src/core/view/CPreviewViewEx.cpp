@@ -18,6 +18,28 @@ extern "C" CFrameWnd* MS_ABI impl__AFXGetParentFrame__YAPEAVCFrameWnd__PEBVCWnd_
 extern "C" void MS_ABI impl__ScreenToClient_CWnd__QEBAXPEAUtagRECT___Z(const CWnd*, RECT*);
 extern "C" int MS_ABI impl__SetWindowPos_CWnd__QEAAHPEBV1_HHHHI_Z(CWnd*, const CWnd*, int, int, int, int, UINT);
 
+class CMFCToolBar;
+class CMFCToolBarButton;
+class CDockingManager;
+class CGlobalUtils;
+class CBasePane;
+extern "C" CFrameWnd* MS_ABI impl__GetTopLevelFrame_CWnd__QEBAPEAVCFrameWnd__XZ(const CWnd*);
+extern "C" CWnd* MS_ABI impl__GetDlgItem_CWnd__QEBAPEAV1_H_Z(const CWnd*, int);
+extern "C" int MS_ABI impl__IsKindOf_CObject__QEBAHPEBUCRuntimeClass___Z(const CObject*, const CRuntimeClass*);
+extern "C" CRuntimeClass* MS_ABI impl__GetThisClass_CMDIChildWndEx__SAPEAUCRuntimeClass__XZ();
+extern "C" CRuntimeClass* MS_ABI impl__GetThisClass_CMFCRibbonBar__SAPEAUCRuntimeClass__XZ();
+extern "C" CRuntimeClass* MS_ABI impl__GetThisClass_CMFCStatusBar__SAPEAUCRuntimeClass__XZ();
+extern "C" int MS_ABI impl__CommandToIndex_CMFCToolBar__QEBAHIH_Z(const CMFCToolBar*, unsigned int, int);
+extern "C" CMFCToolBarButton* MS_ABI impl__GetButton_CMFCToolBar__QEBAPEAVCMFCToolBarButton__H_Z(const CMFCToolBar*, int);
+extern "C" void MS_ABI impl__SetToolBarBtnText_CMFCToolBar__QEAAXIPEB_WHH_Z(CMFCToolBar*, unsigned int, const wchar_t*, int, int);
+extern "C" CDockingManager* MS_ABI impl__GetDockingManager_CGlobalUtils__QEAAPEAVCDockingManager__PEAVCWnd___Z(CGlobalUtils*, CWnd*);
+extern "C" int MS_ABI impl__AddPane_CDockingManager__QEAAHPEAVCBasePane__HHH_Z(CDockingManager*, CBasePane*, int, int, int);
+extern "C" void MS_ABI impl__Initialize_AFX_GLOBAL_DATA__QEAAXXZ(void*);
+extern "C" unsigned char impl__afxGlobalData__3UAFX_GLOBAL_DATA__A[720];
+extern "C" unsigned char impl__afxGlobalUtils__3VCGlobalUtils__A[];
+extern "C" int impl__m_bLargeIcons_CMFCToolBar__1HA;
+extern "C" void MS_ABI impl__SetToolbarSize_CPreviewViewEx__IEAAXXZ(void*);
+
 namespace {
 using openmfc::detail::WindowSlot;
 using openmfc::detail::previewlifetime::PreviewExState;
@@ -94,8 +116,72 @@ extern "C" int MS_ABI impl__OnCreate_CPreviewViewEx__IEAAHPEAUtagCREATESTRUCTW__
     void* pThis, CREATESTRUCTW* lpCreateStruct)
 {
     const int result = impl__OnCreate_CPreviewView__IEAAHPEAUtagCREATESTRUCTW___Z(pThis, lpCreateStruct);
-    if (result != -1) ++previewCount; // Retail RVA 0xc013a.
-    return result;
+    if (result == -1) return -1;
+    ++previewCount;
+    // Retail 0xc0141-0xc0415: MDI children use their top-level frame's UI.
+    auto& state = ExState(pThis);
+    CFrameWnd* parent = impl__AFXGetParentFrame__YAPEAVCFrameWnd__PEBVCWnd___Z(static_cast<CWnd*>(pThis));
+    CFrameWnd* frame = parent;
+    if (impl__IsKindOf_CObject__QEBAHPEBUCRuntimeClass___Z(parent,
+            impl__GetThisClass_CMDIChildWndEx__SAPEAUCRuntimeClass__XZ()))
+        frame = impl__GetTopLevelFrame_CWnd__QEBAPEAVCFrameWnd__XZ(parent);
+    CWnd* ribbon = impl__GetDlgItem_CWnd__QEBAPEAV1_H_Z(frame, 0xe806);
+    if (ribbon && !impl__IsKindOf_CObject__QEBAHPEBUCRuntimeClass___Z(ribbon,
+            impl__GetThisClass_CMFCRibbonBar__SAPEAUCRuntimeClass__XZ())) ribbon = nullptr;
+    state.ribbonBar = reinterpret_cast<CMFCRibbonBar*>(ribbon);
+    if (ribbon) {
+        if (previewCount == 1)
+            impl__SetPrintPreviewMode_CMFCRibbonBar__IEAAXH_Z(state.ribbonBar, TRUE);
+    } else {
+        using namespace openmfc::detail::previewlifetime;
+        auto& global = *reinterpret_cast<GlobalSetupImage*>(impl__afxGlobalData__3UAFX_GLOBAL_DATA__A);
+        if (!global.initialized) {
+            impl__Initialize_AFX_GLOBAL_DATA__QEAAXXZ(&global);
+            global.initialized = TRUE;
+        }
+        const bool colorImages = global.builtIn32BitIcons && global.bitsPerPixel >= 16 &&
+            !global.blackHighContrast && !global.whiteHighContrast;
+        auto* toolbar = reinterpret_cast<CMFCToolBar*>(state.toolbar);
+        using Create = int (MS_ABI*)(void*, CWnd*, DWORD, UINT);
+        if (!WindowSlot<Create>(toolbar, 0x650 / 8)(toolbar, state.base.toolbar, 0x50402808, 0xe800)) return 0;
+        using Load = int (MS_ABI*)(void*, UINT, UINT, UINT, BOOL, UINT, UINT, UINT);
+        if (!WindowSlot<Load>(toolbar, 0x670 / 8)(toolbar, 0x4240, 0, 0, TRUE, 0, 0,
+                colorImages ? 0x423d : 0)) return 0;
+        auto& setup = *reinterpret_cast<ToolbarSetupImage*>(toolbar);
+        setup.owner = static_cast<CWnd*>(pThis)->m_hWnd;
+        state.pagesButton = impl__CommandToIndex_CMFCToolBar__QEBAHIH_Z(toolbar, 0xe301, 0);
+        auto* button = reinterpret_cast<ButtonSetupImage*>(
+            impl__GetButton_CMFCToolBar__QEBAPEAVCMFCToolBarButton__H_Z(toolbar, state.pagesButton));
+        state.onePageImage = button->userButton ? button->userImage : button->image;
+        int index = impl__CommandToIndex_CMFCToolBar__QEBAHIH_Z(toolbar, 0x423f, 0);
+        button = reinterpret_cast<ButtonSetupImage*>(
+            impl__GetButton_CMFCToolBar__QEBAPEAVCMFCToolBarButton__H_Z(toolbar, index));
+        state.twoPageImage = button->userButton ? button->userImage : button->image;
+        using Remove = int (MS_ABI*)(void*, int);
+        WindowSlot<Remove>(toolbar, 0x6a8 / 8)(toolbar, index);
+        index = impl__CommandToIndex_CMFCToolBar__QEBAHIH_Z(toolbar, 0xe304, 0);
+        impl__SetToolBarBtnText_CMFCToolBar__QEAAXIPEB_WHH_Z(toolbar, index, nullptr, TRUE, TRUE);
+        index = impl__CommandToIndex_CMFCToolBar__QEBAHIH_Z(toolbar, 0xe300, 0);
+        impl__SetToolBarBtnText_CMFCToolBar__QEAAXIPEB_WHH_Z(toolbar, index, nullptr, TRUE, FALSE);
+        auto* manager = impl__GetDockingManager_CGlobalUtils__QEAAPEAVCDockingManager__PEAVCWnd___Z(
+            reinterpret_cast<CGlobalUtils*>(impl__afxGlobalUtils__3VCGlobalUtils__A), parent);
+        impl__AddPane_CDockingManager__QEAAHPEAVCBasePane__HHH_Z(manager,
+            reinterpret_cast<CBasePane*>(toolbar), FALSE, FALSE, FALSE);
+        if (!impl__m_bScaleLargeImages_CPreviewViewEx__1HA && impl__m_bLargeIcons_CMFCToolBar__1HA) {
+            setup.currentButtonSize = setup.buttonSize;
+            setup.currentImageSize = setup.imageSize;
+        }
+        impl__SetToolbarSize_CPreviewViewEx__IEAAXXZ(pThis);
+    }
+    CWnd* status = impl__GetDlgItem_CWnd__QEBAPEAV1_H_Z(frame, 0xe801);
+    if (status && !impl__IsKindOf_CObject__QEBAHPEBUCRuntimeClass___Z(status,
+            impl__GetThisClass_CMFCStatusBar__SAPEAUCRuntimeClass__XZ())) status = nullptr;
+    state.statusBar = status;
+    if (status && previewCount == 1) {
+        using Simple = void (MS_ABI*)(void*, int, int, int);
+        WindowSlot<Simple>(status, 0x650 / 8)(status, 0xff, 0, TRUE);
+    }
+    return 0;
 }
 // Symbol: ?OnDisplayPageNumber@CPreviewViewEx@@MEAAXII@Z
 extern "C" void MS_ABI impl__OnDisplayPageNumber_CPreviewViewEx__MEAAXII_Z(

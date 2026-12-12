@@ -119,7 +119,9 @@ extern "C" void impl__get_accValue_CWnd__UEAAJUtagVARIANT__PEAPEA_W_Z();
 extern "C" void impl__put_accName_CWnd__UEAAJUtagVARIANT__PEA_W_Z();
 extern "C" void impl__put_accValue_CWnd__UEAAJUtagVARIANT__PEA_W_Z();
 extern "C" void MS_ABI impl___1CPreviewView__UEAA_XZ(void*);
-static void* MS_ABI CPreviewView_DeletingDtor(void* p, unsigned int flags) { impl___1CPreviewView__UEAA_XZ(p); if (flags & 1) ::operator delete(p); return p; }
+// Retail RVAs 0x2803c0, 0xc0030, 0x697e0: bit 4 selects the no-op
+// sized-delete target at 0x27d0; the other bit-1 path calls CRT free.
+static void* MS_ABI CPreviewView_DeletingDtor(void* p, unsigned int flags) { impl___1CPreviewView__UEAA_XZ(p); if ((flags & 1) && !(flags & 4)) std::free(p); return p; }
 extern void* const g_retailVft_CPreviewView[115] = {
     (void*)&impl__GetRuntimeClass_CPreviewView__UEBAPEAUCRuntimeClass__XZ,   // 0 +0x0 0xbfee0
     (void*)&CPreviewView_DeletingDtor,   // 1 +0x8 CPreviewView::~CPreviewView() [vector deleting]
@@ -243,7 +245,7 @@ extern "C" void impl__GetMessageMap_CPreviewViewEx__MEBAPEBUAFX_MSGMAP__XZ();
 extern "C" void impl__GetRuntimeClass_CPreviewViewEx__UEBAPEAUCRuntimeClass__XZ();
 extern "C" void impl__OnDisplayPageNumber_CPreviewViewEx__MEAAXII_Z();
 extern "C" void MS_ABI impl___1CPreviewViewEx__MEAA_XZ(void*);
-static void* MS_ABI CPreviewViewEx_DeletingDtor(void* p, unsigned int flags) { impl___1CPreviewViewEx__MEAA_XZ(p); if (flags & 1) ::operator delete(p); return p; }
+static void* MS_ABI CPreviewViewEx_DeletingDtor(void* p, unsigned int flags) { impl___1CPreviewViewEx__MEAA_XZ(p); if ((flags & 1) && !(flags & 4)) std::free(p); return p; }
 extern void* const g_retailVft_CPreviewViewEx[115] = {
     (void*)&impl__GetRuntimeClass_CPreviewViewEx__UEBAPEAUCRuntimeClass__XZ,   // 0 +0x0 0xbfef0
     (void*)&CPreviewViewEx_DeletingDtor,   // 1 +0x8 CPreviewViewEx::~CPreviewViewEx() [vector deleting]
@@ -513,7 +515,7 @@ extern "C" void impl__get_accSelection_CBasePane__UEAAJPEAUtagVARIANT___Z();
 extern "C" void impl__get_accState_CBasePane__UEAAJUtagVARIANT__PEAU2__Z();
 extern "C" void impl__get_accValue_CBasePane__UEAAJUtagVARIANT__PEAPEA_W_Z();
 extern "C" void MS_ABI impl___1CMFCToolBar__UEAA_XZ(void*);
-static void* MS_ABI CMFCPrintPreviewToolBar_DeletingDtor(void* p, unsigned int flags) { impl___1CMFCToolBar__UEAA_XZ(p); if (flags & 1) ::operator delete(p); return p; }
+static void* MS_ABI CMFCPrintPreviewToolBar_DeletingDtor(void* p, unsigned int flags) { impl___1CMFCToolBar__UEAA_XZ(p); if ((flags & 1) && !(flags & 4)) std::free(p); return p; }
 extern void* const g_retailVft_CMFCPrintPreviewToolBar[271] = {
     (void*)&impl__GetRuntimeClass_CMFCPrintPreviewToolBar__UEBAPEAUCRuntimeClass__XZ,   // 0 +0x0 0xbff00
     (void*)&CMFCPrintPreviewToolBar_DeletingDtor,   // 1 +0x8 CMFCPrintPreviewToolBar::~CMFCPrintPreviewToolBar() [vector deleting]
