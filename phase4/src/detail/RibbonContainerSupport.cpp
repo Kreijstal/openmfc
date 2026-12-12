@@ -291,9 +291,9 @@ void ConstructPopupMembers(void* memory) {
         return type!=999?type:!Field<int>(global,0x26c)?0u:Field<int>(global,0x270)?3u:2u;
     };
     Field<BOOL>(memory,0x169c)=animation()==0;
-    // STUB: scroll-button height (+0x16d0) requires CMFCVisualManager's
-    // retail GetPopupMenuBorderSize slot +0x5f8; that separate family still
-    // installs its compact C++ table. The height is not synthesized here.
+    // Preserve +0x16d0 from the preceding CMFCPopupMenu constructor's Initialize:
+    // retail 0xb50ab..0xb50d3 adds twice the visual manager's border (slot +0x5f8)
+    // to CMenuImages::Size().cy. The visual manager installs its retail table.
     if(impl__m_bMenuShadows_CMFCMenuBar__1HA&&!impl__m_bCustomizeMode_CMFCToolBar__1HA&&Field<int>(global,0x288)>8)
         Field<int>(memory,0x1810)=Field<int>(CMFCVisualManager::GetInstance(),0xcc);
     if(animation()==3&&Field<int>(global,0x288)<=8) {

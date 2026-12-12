@@ -14,6 +14,7 @@ extern "C" void impl__CopyFrom_CMFCRibbonPanel__MEAAXAEAV1__Z(CMFCRibbonPanel*,C
 extern "C" int impl__IsKindOf_CObject__QEBAHPEBUCRuntimeClass___Z(const CObject*,const CRuntimeClass*);
 extern "C" CRuntimeClass* impl__GetThisClass_CMFCRibbonRecentFilesList__SAPEAUCRuntimeClass__XZ();
 extern "C" void impl__RemoveAll_CMFCRibbonButtonsGroup__QEAAXXZ(CMFCRibbonButtonsGroup*);
+extern "C" void* MS_ABI impl___2_YAPEAX_K_Z(std::size_t);
 
 
 extern "C" CMFCRibbonBaseElement* impl__MouseButtonDown_CMFCRibbonPanel__MEAAPEAVCMFCRibbonBaseElement__VCPoint___Z(CMFCRibbonPanel*,long long);
@@ -58,8 +59,10 @@ void* NewRecentFilesList(const wchar_t* title) {
     }();
     // Retail unwind map 0x380e99 frees the allocation if construction fails.
     auto freeMemory=[](void* memory) { ::operator delete(memory); };
-    std::unique_ptr<void,decltype(freeMemory)> allocation(::operator new(0x670),freeMemory);
+    std::unique_ptr<void,decltype(freeMemory)> allocation(impl___2_YAPEAX_K_Z(0x670),freeMemory);
     void* memory=allocation.get();
+    // Retail 0x1102f9: allocation failure skips construction.
+    if(!memory) return nullptr;
     openmfc::ribbon::ConstructGroup(memory,g_retailVft_CMFCRibbonButtonsGroup);
     *static_cast<void* const**>(memory)=table.data();
     try { impl__SetText_CMFCRibbonBaseElement__UEAAXPEB_W_Z(static_cast<CMFCRibbonBaseElement*>(memory),title); }
