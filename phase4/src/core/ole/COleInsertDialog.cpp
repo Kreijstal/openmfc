@@ -15,6 +15,11 @@
 #include "openmfc/afxdb.h"
 #include "openmfc/afxinet.h"
 #include <new>
+#include "detail/OleDialogAbi.h"
+extern "C" int MS_ABI impl__CreateFromFile_COleClientItem__QEAAHPEB_WAEBU_GUID__W4tagOLERENDER__GPEAUtagFORMATETC___Z(COleClientItem*, const wchar_t*, const GUID&, OLERENDER, unsigned short, FORMATETC*);
+extern "C" int MS_ABI impl__CreateLinkFromFile_COleClientItem__QEAAHPEB_WW4tagOLERENDER__GPEAUtagFORMATETC___Z(COleClientItem*, const wchar_t*, OLERENDER, unsigned short, FORMATETC*);
+extern "C" int MS_ABI impl__CreateNewItem_COleClientItem__QEAAHAEBU_GUID__W4tagOLERENDER__GPEAUtagFORMATETC___Z(COleClientItem*, const GUID*, OLERENDER, unsigned short, FORMATETC*);
+extern "C" int MS_ABI impl__SetIconicMetafile_COleClientItem__QEAAHPEAX_Z(COleClientItem*, void*);
 #ifdef __GNUC__
   #define MS_ABI __attribute__((ms_abi))
 #else
@@ -53,6 +58,12 @@ COleInsertDialog::COleInsertDialog(DWORD dwFlags, CWnd* pParentWnd)
     m_io.hWndOwner = pParentWnd ? pParentWnd->GetSafeHwnd() : nullptr;
     m_io.dwFlags = dwFlags;
     memset(_oleinsertdialog_padding, 0, sizeof(_oleinsertdialog_padding));
+    // Retail constructor 0x24ce90: filename buffer +0x1e8, MAX_PATH WCHARs.
+    static_assert(offsetof(COleInsertDialog, m_dwFlags) == 0x1e8);
+    static_assert(offsetof(COleInsertDialog, m_dwFlags) + MAX_PATH * sizeof(wchar_t) <= sizeof(COleInsertDialog));
+    m_io.lpszFile = reinterpret_cast<wchar_t*>(&m_dwFlags);
+    m_io.cchFile = MAX_PATH;
+    m_io.lpszFile[0] = 0;
 }
 COleInsertDialog::~COleInsertDialog() {
 }
@@ -76,8 +87,21 @@ BOOL COleInsertDialog::IsDisplayAsIcon() const {
     return m_io.dwFlags & IOF_CHECKDISPLAYASICON;
 }
 int COleInsertDialog::CreateItem(COleClientItem* pItem) {
-    (void)pItem;
-    return 0;
+    // Retail mfc140u RVA 0x24d600.
+    BOOL result;
+    if (m_io.dwFlags & IOF_SELECTCREATEFROMFILE) {
+        if (m_io.dwFlags & IOF_CHECKLINK)
+            result = impl__CreateLinkFromFile_COleClientItem__QEAAHPEB_WW4tagOLERENDER__GPEAUtagFORMATETC___Z(pItem, m_io.lpszFile, OLERENDER_DRAW, 0, nullptr);
+        else
+            result = impl__CreateFromFile_COleClientItem__QEAAHPEB_WAEBU_GUID__W4tagOLERENDER__GPEAUtagFORMATETC___Z(pItem, m_io.lpszFile, GUID_NULL, OLERENDER_DRAW, 0, nullptr);
+    } else {
+        result = impl__CreateNewItem_COleClientItem__QEAAHAEBU_GUID__W4tagOLERENDER__GPEAUtagFORMATETC___Z(pItem, &m_io.clsid, OLERENDER_DRAW, 0, nullptr);
+    }
+    if (result && (m_io.dwFlags & IOF_CHECKDISPLAYASICON)) {
+        if (!impl__SetIconicMetafile_COleClientItem__QEAAHPEAX_Z(pItem, m_io.hMetaPict)) return TRUE;
+        openmfc::ole_dialog_abi::Call<23, void>(pItem, DVASPECT_ICON);
+    }
+    return result;
 }
 COleClientItem* COleInsertDialog::CreateItem(COleDocument* pDoc) {
     (void)pDoc;
