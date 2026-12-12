@@ -218,7 +218,7 @@ extern "C" void MS_ABI impl__OnDrawRibbonRecentFilesFrame_CMFCVisualManager__UEA
 // CMFCVisualManagerWindows7 vftable at 0x31cdd0 -- Windows7 does not override
 // it). Defined in CMFCVisualManager.cpp.
 extern "C" int MS_ABI impl__DrawTextOnGlass_CMFCVisualManager__UEAAHPEAVCDC__V__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL__VCRect__KHK_Z(
-    CMFCVisualManager* pThis, CDC* pDC, const CString& strText, CRect rect,
+    CMFCVisualManager* pThis, CDC* pDC, CString strText, CRect rect,
     unsigned long dwFlags, int nGlowSize, unsigned long clrText);
 // CMFCBaseVisualManager vtable +0x58 in retail (mfc140 0x18e6f0, same vftable
 // read; not overridden by Windows7). Defined in CMFCBaseVisualManager.cpp,

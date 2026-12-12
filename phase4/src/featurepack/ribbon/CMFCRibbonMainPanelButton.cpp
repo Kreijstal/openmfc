@@ -14,6 +14,7 @@ extern "C" unsigned long MS_ABI impl__OnFillBackground_CMFCRibbonMainPanelButton
 namespace {
 void* MS_ABI MainPanelDeletingDtor(void* p,unsigned flags) {
     impl___1CMFCRibbonMainPanelButton__UEAA_XZ(p);
+    // Retail RVA 0x110c7e: flag 0x4 selects the no-op at 0x27d0 instead of free.
     if ((flags&5)==1) ::operator delete(p);
     return p;
 }
@@ -38,6 +39,9 @@ void InstallMainPanelButtonTable(void* p) {
 #include "detail/ManualSmallStubImplementationsSupport.h"
 
 #include <cstddef>
+#include <array>
+#include <algorithm>
+#include <new>
 
 extern "C" int MS_ABI impl__IsKindOf_CObject__QEBAHPEBUCRuntimeClass___Z(
     const CObject* pThis, const CRuntimeClass* pClass);
@@ -53,7 +57,6 @@ extern "C" unsigned long MS_ABI impl__OnFillRibbonMainPanelButton_CMFCVisualMana
     CMFCVisualManager* pThis, CDC* pDC, CMFCRibbonButton* pButton);
 
 namespace {
-
 // The runtime-class descriptor in RuntimeClasses.cpp and retail CreateObject
 // both give this object a size of 0x270. The only instance field these methods
 // read directly is the vptr at +0; the rest of the object is opaque here.
