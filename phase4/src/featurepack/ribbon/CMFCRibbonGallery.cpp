@@ -630,7 +630,13 @@ extern "C" void MS_ABI impl__OnShowPopupMenu_CMFCRibbonGallery__MEAAXXZ(
     auto* button=GalleryButtonLook(pThis)?static_cast<CMFCRibbonBaseElement*>(pThis):pThis->m_arIcons[pThis->m_arIcons.GetUpperBound()];
     auto* owner=impl__FromHandle_CWnd__SAPEAV1_PEAUHWND_____Z(impl__GetSafeOwner__CWnd__SAPEAUHWND____PEAU2_PEAPEAU2__Z(nullptr,nullptr));
     auto* menu=static_cast<CMFCRibbonPanelMenu*>(::operator new(sizeof(CMFCRibbonPanelMenu)));
-    impl___0CMFCRibbonPanelMenu__QEAA_PEAVCMFCRibbonGallery___Z(menu,pThis);
+    try {
+        impl___0CMFCRibbonPanelMenu__QEAA_PEAVCMFCRibbonGallery___Z(menu,pThis);
+    } catch(...) {
+        // Retail unwind map RVA 0x378501 deletes the allocation if construction throws.
+        ::operator delete(menu);
+        throw;
+    }
     menu->m_pParentRibbonElement=button; button->m_pPopupMenu=menu;
     menu->m_wndRibbonBar.m_bIsMenuMode=TRUE;
     CRect rect=pThis->m_rect;
