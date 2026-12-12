@@ -4,24 +4,63 @@
 #define OPENMFC_APPCORE_IMPL
 
 #include "detail/DlgcommonSupport.h"
+#include "detail/OleDialogAbi.h"
+#include <algorithm>
+#include <array>
+#include <cstddef>
+
+extern "C" CPrintDialog* MS_ABI impl__AttachOnSetup_CPrintDialog__MEAAPEAV1_XZ(CPrintDialog*);
+extern "C" CRuntimeClass* MS_ABI impl__GetRuntimeClass_CPrintDialog__UEBAPEAUCRuntimeClass__XZ(const CPrintDialog*);
+extern "C" const AFX_MSGMAP* MS_ABI impl__GetMessageMap_CPrintDialog__MEBAPEBUAFX_MSGMAP__XZ(const CPrintDialog*);
+extern "C" __int64 MS_ABI impl__DoModal_CPrintDialog__UEAA_JXZ(CPrintDialog*);
+extern "C" void MS_ABI impl___1CDialog__UEAA_XZ(CDialog*);
+extern "C" void* MS_ABI impl___2_YAPEAX_K_Z(std::size_t);
+extern "C" void MS_ABI impl___3_YAXPEAX_Z(void*);
+
+namespace {
+// Retail afxdlgs.h, constructor 0x218f80: m_pd is a reference, not a copy.
+struct PrintDialogRetail {
+    BYTE dialog[0x130];
+    PRINTDLGW* pd;
+    PRINTDLGW actual;
+};
+static_assert(offsetof(PrintDialogRetail, pd) == 0x130);
+static_assert(offsetof(PrintDialogRetail, actual) == 0x138);
+static_assert(sizeof(PrintDialogRetail) == 0x1b0);
+static_assert(sizeof(CPrintDialog) == sizeof(PrintDialogRetail));
+
+// Retail deleting destructor 0x218f30 only destroys the CDialog base; the
+// PRINTDLG handles belong to the caller, including for a shared setup dialog.
+void* MS_ABI DeleteSetupDialog(CPrintDialog* dialog, unsigned flags) {
+    impl___1CDialog__UEAA_XZ(dialog);
+    if ((flags & 1) && !(flags & 4)) impl___3_YAXPEAX_Z(dialog);
+    return dialog;
+}
+
+void InstallPrintDialogTable(CPrintDialog* dialog) {
+    // vtgen.py: CPrintDialog (0x328028) and CColorDialog (0x325268)
+    // have identical inherited slots except 0, 1, 12, 95 and 101.
+    static auto table = [] {
+        std::array<void*, 103> result{};
+        std::copy_n(g_retailVft_CColorDialog + 1, 102, result.begin() + 1);
+        result[1] = reinterpret_cast<void*>(&impl__GetRuntimeClass_CPrintDialog__UEBAPEAUCRuntimeClass__XZ);
+        result[2] = reinterpret_cast<void*>(&DeleteSetupDialog);
+        result[13] = reinterpret_cast<void*>(&impl__GetMessageMap_CPrintDialog__MEBAPEBUAFX_MSGMAP__XZ);
+        result[96] = reinterpret_cast<void*>(&impl__DoModal_CPrintDialog__UEAA_JXZ);
+        result[102] = reinterpret_cast<void*>(&impl__AttachOnSetup_CPrintDialog__MEAAPEAV1_XZ);
+        return result;
+    }();
+    openmfc::ole_dialog_abi::Install(dialog, table.data());
+}
+}
 
 // Symbol: ??0CPrintDialog@@IEAA@AEAUtagPDW@@@Z
 extern "C" CPrintDialog* MS_ABI impl___0CPrintDialog__IEAA_AEAUtagPDW___Z(CPrintDialog* pThis, tagPDW& pd) {
-    if (!pThis) return nullptr;
-
-    CPrintDialog* p = new(pThis) CPrintDialog(
-        (pd.Flags & PD_PRINTSETUP) ? 1 : 0,
-        pd.Flags,
-        nullptr
-    );
-    CPrintDialogAccess* acc = reinterpret_cast<CPrintDialogAccess*>(p);
-    acc->m_hDevMode = pd.hDevMode;
-    acc->m_hDevNames = pd.hDevNames;
-    acc->m_hDC = pd.hDC;
-    acc->m_nCopies = pd.nCopies == 0 ? 1 : pd.nCopies;
-    acc->m_nFromPage = pd.nFromPage == 0 ? 1 : pd.nFromPage;
-    acc->m_nToPage = pd.nToPage;
-    return p;
+    // Retail RVA 0x218f80 constructs CDialog(NULL, NULL) and binds m_pd.
+    new(pThis) CDialog(static_cast<const wchar_t*>(nullptr), nullptr);
+    reinterpret_cast<PrintDialogRetail*>(pThis)->pd = &pd;
+    InstallPrintDialogTable(pThis);
+    return pThis;
 }
 // Symbol: ??0CPrintDialog@@QEAA@HKPEAVCWnd@@@Z
 extern "C" CPrintDialog* MS_ABI impl___0CPrintDialog__QEAA_HKPEAVCWnd___Z(CPrintDialog* pThis, int bPrintSetupOnly, unsigned long dwFlags, CWnd* pParentWnd) {
@@ -30,7 +69,22 @@ extern "C" CPrintDialog* MS_ABI impl___0CPrintDialog__QEAA_HKPEAVCWnd___Z(CPrint
 }
 // Symbol: ?AttachOnSetup@CPrintDialog@@MEAAPEAV1@XZ
 extern "C" CPrintDialog* MS_ABI impl__AttachOnSetup_CPrintDialog__MEAAPEAV1_XZ(CPrintDialog* pThis) {
-    return pThis;
+    // Retail RVA 0x218fc0: a new dialog shares the PRINTDLG and parent.
+    auto* storage = static_cast<CPrintDialog*>(impl___2_YAPEAX_K_Z(sizeof(PrintDialogRetail)));
+    CPrintDialog* setup = nullptr;
+    if (storage) {
+        try {
+            setup = impl___0CPrintDialog__IEAA_AEAUtagPDW___Z(
+                storage, *reinterpret_cast<PrintDialogRetail*>(pThis)->pd);
+        } catch (...) {
+            impl___3_YAXPEAX_Z(storage);
+            throw;
+        }
+    }
+    setup->m_hWnd = nullptr;
+    setup->m_pParentWnd = pThis->m_pParentWnd;
+    setup->m_nIDHelp = 0x7009;
+    return setup;
 }
 // Symbol: ?CreatePrinterDC@CPrintDialog@@QEAAPEAUHDC__@@XZ
 extern "C" HDC MS_ABI impl__CreatePrinterDC_CPrintDialog__QEAAPEAUHDC____XZ(CPrintDialog* pThis) {
