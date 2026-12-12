@@ -30,7 +30,8 @@ namespace {
 // Retail table RVA 0x307490 differs from Button only at these four slots.
 void* MS_ABI DeleteMainPanelButton(void* p,unsigned flags) {
     static_cast<CMFCRibbonButton*>(p)->CMFCRibbonButton::~CMFCRibbonButton();
-    if(flags&1) ::operator delete(p);
+    // Retail RVA 0x110c7e: bit 4 selects the no-op at 0x27d0 instead of free.
+    if ((flags & 5) == 1) ::operator delete(p);
     return p;
 }
 void InstallMainPanelButton(void* p) {
