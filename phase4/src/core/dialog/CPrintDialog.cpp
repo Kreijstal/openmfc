@@ -5,6 +5,7 @@
 
 #include "detail/DlgcommonSupport.h"
 #include "detail/OleDialogAbi.h"
+#include "detail/WindowActivationSupport.h"
 #include <algorithm>
 #include <array>
 #include <cstddef>
@@ -26,6 +27,58 @@ extern "C" int MS_ABI impl__AfxUnhookWindowCreate__YAHXZ();
 extern "C" LONGLONG MS_ABI impl__Default_CWnd__IEAA_JXZ(CWnd*);
 
 namespace {
+// Retail RVA 0x14bd50: resolve comdlg32 exports under the shared module
+// context, independently of the caller's bypass flag.
+FARPROC ResolvePrintDialog() {
+    using namespace openmfc::detail;
+    static HMODULE module = nullptr;
+    ULONG_PTR cookie = 0;
+    BOOL activated = FALSE;
+    FARPROC result = nullptr;
+    if (!windowActivation.unavailable) {
+        activated = ActivateWindowContext(&cookie);
+        if (!activated) return nullptr;
+    }
+    __try {
+        if (!module) module = ::LoadLibraryW(L"Comdlg32.dll");
+        if (module) result = ::GetProcAddress(module, "PrintDlgW");
+    } __finally {
+        if (!windowActivation.unavailable && activated) {
+            const DWORD error = result ? 0 : ::GetLastError();
+            ::DeactivateActCtx(0, cookie);
+            if (!result) ::SetLastError(error);
+        }
+    }
+    return result;
+}
+
+// Retail RVA 0x219418: activation failure skips both resolution and the API;
+// failed calls retain LastError across context cleanup, including SEH unwind.
+BOOL ContextPrintDialog(PRINTDLGW* parameters) {
+    using namespace openmfc::detail;
+    using Procedure = BOOL (WINAPI*)(PRINTDLGW*);
+    static Procedure cached = nullptr;
+    Procedure procedure = cached;
+    ULONG_PTR cookie = 0;
+    BOOL result = FALSE;
+    if (!windowActivation.bypass && !windowActivation.unavailable &&
+        !ActivateWindowContext(&cookie)) return FALSE;
+    __try {
+        if (!procedure) {
+            procedure = reinterpret_cast<Procedure>(ResolvePrintDialog());
+            if (procedure) cached = procedure;
+        }
+        if (procedure) result = procedure(parameters);
+    } __finally {
+        if (!windowActivation.bypass || !windowActivation.unavailable) {
+            const DWORD error = result ? 0 : ::GetLastError();
+            ::DeactivateActCtx(0, cookie);
+            if (!result) ::SetLastError(error);
+        }
+    }
+    return result;
+}
+
 // Retail afxdlgs.h, constructor 0x218f80: m_pd is a reference, not a copy.
 struct PrintDialogRetail {
     BYTE dialog[0x130];
@@ -123,7 +176,7 @@ extern "C" int MS_ABI impl__GetDefaults_CPrintDialog__QEAAHXZ(CPrintDialog* pThi
     // Retail RVA 0x219350 preserves the flags and passes m_pd itself.
     auto& pd = PrintParameters(pThis);
     pd.Flags |= PD_RETURNDEFAULT;
-    return PrintDlgW(&pd);
+    return ContextPrintDialog(&pd);
 }
 // Symbol: ?GetDeviceName@CPrintDialog@@QEBA?AV?$CStringT@_WV?$StrTraitMFC_DLL@_WV?$ChTraitsCRT@_W@ATL@@@@@ATL@@XZ
 CString CPrintDialog::GetDeviceName() const {
@@ -227,7 +280,7 @@ intptr_t CPrintDialog::DoModal() {
     // Retail RVA 0x219080 uses the shared block, without changing its flags.
     const HWND owner = impl__PreModal_CDialog__IEAAPEAUHWND____XZ(this);
     PrintParameters(this).hwndOwner = owner;
-    const BOOL result = PrintDlgW(&PrintParameters(this));
+    const BOOL result = ContextPrintDialog(&PrintParameters(this));
     impl__PostModal_CDialog__IEAAXXZ(this);
     return result ? result : IDCANCEL;
 }
