@@ -73,6 +73,8 @@
 
 #define OPENMFC_APPCORE_IMPL
 
+#include "openmfc/afxdocob.h"
+#include "detail/OleDialogAbi.h"
 #include "detail/OlecoreSupport.h"
 #include "detail/ClassicDockingSupport.h"
 
@@ -869,16 +871,18 @@ extern "C" long MS_ABI impl__EnableModeless_XOleInPlaceFrame_COleFrameHook__UEAA
 }
 
 // Symbol: ?Exec@XOleCommandTarget@COleFrameHook@@UEAAJPEBU_GUID@@KKPEAUtagVARIANT@@1@Z
-extern "C" long MS_ABI impl__Exec_XOleCommandTarget_COleFrameHook__UEAAJPEBU_GUID__KKPEAUtagVARIANT__1_Z(
-    void* pThis, const GUID* pguidCmdGroup, unsigned long nCmdID,
-    unsigned long nCmdExecOpt, VARIANT* pvaIn, VARIANT* pvaOut) {
-    (void)pThis;
-    (void)pguidCmdGroup;
-    (void)nCmdID;
-    (void)nCmdExecOpt;
-    (void)pvaIn;
-    (void)pvaOut;
-    return OLECMDERR_E_UNKNOWNGROUP;
+// Retail mfc140u RVA 0x249370.
+extern "C" long MS_ABI impl__Exec_XOleCommandTarget_COleFrameHook__UEAAJPEBU_GUID__KKPEAUtagVARIANT__1_Z(void* part, const GUID* group, unsigned long id, unsigned long options, VARIANT*, VARIANT*) {
+    auto* hook=reinterpret_cast<COleFrameHook*>(static_cast<BYTE*>(part)-commandPartOffset);
+    auto* target=hook->m_pActiveItem;
+    if(!target || !target->IsKindOf(COleDocObjectItem::GetThisClass()))return OLECMDERR_E_UNKNOWNGROUP;
+    // Retail helper 0x2590a8 updates the command before routing CN_COMMAND.
+    OLECMD command={id,0};COleCmdUI ui(&command,1,group);
+    ui.m_nID=id;ui.m_nIndex=0;
+    if(options==OLECMDEXECOPT_SHOWHELP)return OLECMDERR_E_DISABLED;
+    if(!ui.COleCmdUI::DoUpdate(target,TRUE))return OLECMDERR_E_NOTSUPPORTED;
+    if(!(command.cmdf&OLECMDF_ENABLED))return OLECMDERR_E_DISABLED;
+    return openmfc::ole_dialog_abi::Call<5,BOOL>(target,ui.m_nID,0,static_cast<void*>(nullptr),static_cast<AFX_CMDHANDLERINFO*>(nullptr))?S_OK:E_FAIL;
 }
 
 // Symbol: ?GetBorder@XOleInPlaceFrame@COleFrameHook@@UEAAJPEAUtagRECT@@@Z
@@ -951,15 +955,25 @@ extern "C" long MS_ABI impl__InsertMenus_XOleInPlaceFrame_COleFrameHook__UEAAJPE
 }
 
 // Symbol: ?QueryStatus@XOleCommandTarget@COleFrameHook@@UEAAJPEBU_GUID@@KQEAU_tagOLECMD@@PEAU_tagOLECMDTEXT@@@Z
-extern "C" long MS_ABI impl__QueryStatus_XOleCommandTarget_COleFrameHook__UEAAJPEBU_GUID__KQEAU_tagOLECMD__PEAU_tagOLECMDTEXT___Z(
-    void* pThis, const GUID* pguidCmdGroup, unsigned long cCmds, OLECMD* prgCmds,
-    OLECMDTEXT* pCmdText) {
-    (void)pThis;
-    (void)pguidCmdGroup;
-    (void)cCmds;
-    (void)prgCmds;
-    (void)pCmdText;
-    return OLECMDERR_E_UNKNOWNGROUP;
+// Retail mfc140u RVA 0x2493d0.
+extern "C" long MS_ABI impl__QueryStatus_XOleCommandTarget_COleFrameHook__UEAAJPEBU_GUID__KQEAU_tagOLECMD__PEAU_tagOLECMDTEXT___Z(void* part, const GUID* group, unsigned long count, OLECMD* commands, OLECMDTEXT* text) {
+    auto* hook=reinterpret_cast<COleFrameHook*>(static_cast<BYTE*>(part)-commandPartOffset);
+    auto* target=hook->m_pActiveItem;
+    if(!target || !target->IsKindOf(COleDocObjectItem::GetThisClass()))return OLECMDERR_E_UNKNOWNGROUP;
+    // Retail helper 0x258dd8: update each command and truncate requested text.
+    if(!commands)return E_POINTER;
+    COleCmdUI ui(commands,count,group);ui.m_nCmdTextFlag=text?text->cmdtextf:0;
+    for(ui.m_nIndex=0;ui.m_nIndex<count;++ui.m_nIndex) {
+        ui.m_nID=commands[ui.m_nIndex].cmdID;ui.COleCmdUI::DoUpdate(target,TRUE);
+    }
+    if(text && text->cmdtextf) {
+        CString value=ui.m_strText.Right(static_cast<int>(text->cwBuf-1));
+        text->cwActual=static_cast<ULONG>(value.GetLength());
+        int error=wcsncpy_s(text->rgwz,text->cwBuf,static_cast<const wchar_t*>(value),static_cast<size_t>(-1));
+        if(error==12)AfxThrowMemoryException();
+        if(error && error!=80)AfxThrowInvalidArgException();
+    }
+    return S_OK;
 }
 
 // Symbol: ?RemoveMenus@XOleInPlaceFrame@COleFrameHook@@UEAAJPEAUHMENU__@@@Z
