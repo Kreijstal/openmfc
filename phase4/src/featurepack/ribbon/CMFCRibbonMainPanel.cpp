@@ -9,6 +9,7 @@
 #include <array>
 #include <cmath>
 #include <climits>
+#include <memory>
 extern "C" void impl__CopyFrom_CMFCRibbonPanel__MEAAXAEAV1__Z(CMFCRibbonPanel*,CMFCRibbonPanel&);
 extern "C" int impl__IsKindOf_CObject__QEBAHPEBUCRuntimeClass___Z(const CObject*,const CRuntimeClass*);
 extern "C" CRuntimeClass* impl__GetThisClass_CMFCRibbonRecentFilesList__SAPEAUCRuntimeClass__XZ();
@@ -55,12 +56,15 @@ void* NewRecentFilesList(const wchar_t* title) {
         result[123]=reinterpret_cast<void*>(&impl__OnMenuKey_CMFCRibbonRecentFilesList__MEAAHI_Z);
         return result;
     }();
-    void* memory=::operator new(0x670);
+    // Retail unwind map 0x380e99 frees the allocation if construction fails.
+    auto freeMemory=[](void* memory) { ::operator delete(memory); };
+    std::unique_ptr<void,decltype(freeMemory)> allocation(::operator new(0x670),freeMemory);
+    void* memory=allocation.get();
     openmfc::ribbon::ConstructGroup(memory,g_retailVft_CMFCRibbonButtonsGroup);
     *static_cast<void* const**>(memory)=table.data();
     try { impl__SetText_CMFCRibbonBaseElement__UEAAXPEB_W_Z(static_cast<CMFCRibbonBaseElement*>(memory),title); }
-    catch(...) { openmfc::ribbon::DestroyGroup(memory);::operator delete(memory);throw; }
-    return memory;
+    catch(...) { openmfc::ribbon::DestroyGroup(memory);throw; }
+    return allocation.release();
 }
 }
 

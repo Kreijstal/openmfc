@@ -73,12 +73,32 @@ void DestroyEmbeddedElement(void* memory,bool button) {
 }
 void ConstructGroup(void* memory,void* const* table) {
     ConstructEmbeddedElement(memory,table,0x670,false);
-    new(&Field<ElementArray>(memory,0x180)) ElementArray;
-    for(size_t offset:{size_t(0x1a8),size_t(0x340),size_t(0x4d8)}) new(&Field<CMFCToolBarImages>(memory,offset)) CMFCToolBarImages;
-    if(table==g_retailVft_CMFCRibbonQuickAccessToolBar) {
-        new(&Field<CArray<UINT,UINT>>(memory,0x670)) CArray<UINT,UINT>;
-        new(&Field<CArray<int,int>>(memory,0x698)) CArray<int,int>;
-        Field<CRect>(memory,0x6c0).SetRectEmpty();
+    const size_t imageOffsets[]={0x1a8,0x340,0x4d8};
+    size_t imagesConstructed=0;
+    bool itemsConstructed=false,commandsConstructed=false,indicesConstructed=false;
+    try {
+        new(&Field<ElementArray>(memory,0x180)) ElementArray;
+        itemsConstructed=true;
+        for(size_t offset:imageOffsets) {
+            new(&Field<CMFCToolBarImages>(memory,offset)) CMFCToolBarImages;
+            ++imagesConstructed;
+        }
+        if(table==g_retailVft_CMFCRibbonQuickAccessToolBar) {
+            new(&Field<CArray<UINT,UINT>>(memory,0x670)) CArray<UINT,UINT>;
+            commandsConstructed=true;
+            new(&Field<CArray<int,int>>(memory,0x698)) CArray<int,int>;
+            indicesConstructed=true;
+            Field<CRect>(memory,0x6c0).SetRectEmpty();
+        }
+    } catch(...) {
+        // Retail 0xe9f30: unwind map 0x37de41 destroys only completed
+        // members (array/images via 0x2bcb00/13/26), then the element base.
+        if(indicesConstructed) Field<CArray<int,int>>(memory,0x698).~CArray();
+        if(commandsConstructed) Field<CArray<UINT,UINT>>(memory,0x670).~CArray();
+        while(imagesConstructed) Field<CMFCToolBarImages>(memory,imageOffsets[--imagesConstructed]).CMFCToolBarImages::~CMFCToolBarImages();
+        if(itemsConstructed) Field<ElementArray>(memory,0x180).~CArray();
+        DestroyEmbeddedElement(memory,false);
+        throw;
     }
 }
 void DestroyGroup(void* memory) {

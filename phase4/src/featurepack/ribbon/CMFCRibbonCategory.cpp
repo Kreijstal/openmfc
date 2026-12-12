@@ -808,13 +808,18 @@ extern "C" void MS_ABI impl__OnDraw_CMFCRibbonCategory__UEAAXPEAVCDC___Z(CMFCRib
     if(pThis->m_rect.IsRectEmpty()) return;
     Call<void>(CMFCVisualManager::GetInstance(),0x438,dc,pThis,pThis->m_rect);
     const bool clip=!Field<CRect>(pThis->m_ScrollLeft,0xc8).IsRectEmpty()||!Field<CRect>(pThis->m_ScrollRight,0xc8).IsRectEmpty();
-    HRGN region=nullptr;
+    // Retail unwind map 0x37e131 uses 0x2e5f0 to destroy the region even
+    // when a panel or scroll-button drawing callback throws.
+    struct RegionGuard {
+        HRGN handle=nullptr;
+        ~RegionGuard() { if(handle) ::DeleteObject(handle); }
+    } region;
     if(clip) {
         CRect bounds=pThis->m_rect;bounds.left+=2;bounds.top+=3;bounds.right-=2;bounds.bottom-=4;
-        region=::CreateRectRgnIndirect(reinterpret_cast<RECT*>(&bounds));
+        region.handle=::CreateRectRgnIndirect(reinterpret_cast<RECT*>(&bounds));
         // CDC::SelectClipRgn (0x2a2e20) updates both output and attribute DCs.
-        if(dc->m_hDC!=dc->m_hAttribDC) ::SelectClipRgn(dc->m_hDC,region);
-        if(dc->m_hAttribDC) ::SelectClipRgn(dc->m_hAttribDC,region);
+        if(dc->m_hDC!=dc->m_hAttribDC) ::SelectClipRgn(dc->m_hDC,region.handle);
+        if(dc->m_hAttribDC) ::SelectClipRgn(dc->m_hAttribDC,region.handle);
     }
     for(INT_PTR i=0;i<pThis->m_arPanels.GetSize();++i) Call<void>(pThis->m_arPanels[i],0x1e0,dc);
     if(clip) {
@@ -822,7 +827,6 @@ extern "C" void MS_ABI impl__OnDraw_CMFCRibbonCategory__UEAAXPEAVCDC___Z(CMFCRib
         if(dc->m_hAttribDC) ::SelectClipRgn(dc->m_hAttribDC,nullptr);
     }
     Call<void>(pThis->m_ScrollLeft,0x308,dc);Call<void>(pThis->m_ScrollRight,0x308,dc);
-    if(region) ::DeleteObject(region);
 }
 
 
