@@ -43,6 +43,7 @@
 #include <docobj.h>
 
 // Thunks defined elsewhere in the tree (definitions verified by grep).
+extern "C" void MS_ABI impl___1CHtmlView__UEAA_XZ(CHtmlView* pThis);
 extern "C" void* MS_ABI impl___0CHtmlView__IEAA_XZ(CHtmlView* pThis);                               // core/view/CHtmlView.cpp
 extern "C" int MS_ABI impl__Create_CHtmlView__UEAAHPEB_W0KAEBUtagRECT__PEAVCWnd__IPEAUCCreateContext___Z(
     CHtmlView* pThis, const wchar_t* lpszClassName, const wchar_t* lpszWindowName,
@@ -201,22 +202,10 @@ extern "C" void* MS_ABI impl___0CHtmlEditView__QEAA_XZ(void* pThis) {
 }
 // Retail ??1CHtmlEditView (RVA 0x27dc10, mfc140u):
 //     this->vfptr = CHtmlEditView::`vftable';  jmp CHtmlView::~CHtmlView (0x27ab20)
-// Left a stub.  The exported chain target, impl___1CHtmlView__UEAA_XZ
-// (core/view/CHtmlView.cpp), is `pThis->~CHtmlView()` -- an UNQUALIFIED
-// destructor call, which g++ compiles as a virtual call through the object's
-// vptr.  The objects that reach this export are client-derived (the client's
-// MSVC destructor calls it), so their vptr is an MSVC-shaped vftable and that
-// Itanium-indexed call would land on whatever retail-layout slot shares that
-// index (not verified which).  A real C++ CHtmlView::~CHtmlView() IS defined
-// (core/view/CHtmlView.cpp, next to the CHtmlView constructor), so a qualified
-// `static_cast<CHtmlView*>(pThis)->CHtmlView::~CHtmlView()` would link, but it
-// would add a C++ symbol reference to this file, which the per-file link audit
-// rejects; the fix belongs in that thunk (make its call qualified), after
-// which this body can chain to it.  Until then chaining here would risk
-// turning a leak into a crash.
+// The qualified base-destructor thunk installs its own vfptr before cleanup.
 // Symbol: ??1CHtmlEditView@@UEAA@XZ
 extern "C" void MS_ABI impl___1CHtmlEditView__UEAA_XZ(void* pThis) {
-    (void)pThis;
+    impl___1CHtmlView__UEAA_XZ(static_cast<CHtmlView*>(pThis));
 }
 // Retail Create (RVA 0x27dc20, mfc140u):
 //     if (!CHtmlView::Create(lpszClassName, lpszWindowName, dwStyle, rect,

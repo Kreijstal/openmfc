@@ -12,6 +12,7 @@
 #include "detail/WincoreSupport.h"
 #include "detail/WindowHandleMapSupport.h"
 #include "detail/WindowMessageSupport.h"
+#include "detail/RegcoreSupport.h"
 
 // Hand-written real implementations for header-defined classes that were one
 // export short of complete. Constructors placement-new into the caller-provided
@@ -59,6 +60,7 @@ extern "C" void MS_ABI impl__BeginWaitCursor_CCmdTarget__QEAAXXZ(CCmdTarget* pTh
 extern "C" void MS_ABI impl__EndWaitCursor_CCmdTarget__QEAAXXZ(CCmdTarget* pThis);            // core/runtime/CCmdTarget.cpp
 extern "C" int MS_ABI impl__AfxMessageBox__YAHIII_Z(UINT nIDPrompt, UINT nType, UINT nIDHelp); // core/collections/Globals.cpp
 extern "C" void MS_ABI impl__AfxThrowInvalidArgException__YAXXZ();                             // detail/MfcExceptionsSupport.cpp
+extern "C" void MS_ABI impl__Delete_CException__QEAAXXZ(CException*);
 extern "C" int MS_ABI impl__IsKindOf_CObject__QEBAHPEBUCRuntimeClass___Z(const CObject* pThis, const CRuntimeClass* pClass); // core/runtime/CObject.cpp
 extern "C" CRuntimeClass* MS_ABI impl__GetThisClass_CFrameWnd__SAPEAUCRuntimeClass__XZ();      // core/frame/CFrameWnd.cpp
 extern "C" void MS_ABI impl__ExitHelpMode_CFrameWnd__UEAAXXZ(CFrameWnd* pThis);                // core/frame/Thunks.cpp
@@ -161,12 +163,8 @@ extern "C" int MS_ABI impl__CreateControlSite_CWnd__MEAAHPEAVCOleControlContaine
     (void)pContainer;
     (void)nID;
     (void)pClsid;
-    // Retail (default CWnd::CreateControlSite):
-    //   ENSURE_ARG(ppSite != NULL); *ppSite = NULL; return TRUE;
-    // The ENSURE_ARG throw path is mapped to a conservative FALSE here.
-    if (!ppSite) {
-        return FALSE;
-    }
+    // Retail 0x291f10: ENSURE_ARG(ppSite); *ppSite = NULL; return TRUE.
+    if (!ppSite) impl__AfxThrowInvalidArgException__YAXXZ();
     *ppSite = nullptr;
     return TRUE;
 }
@@ -506,6 +504,11 @@ extern "C" CWnd* MS_ABI impl__GetDescendantWindow_CWnd__SAPEAV1_PEAUHWND____HH_Z
     }
     return CWnd::FromHandle(hChild);
 }
+extern "C" int MS_ABI impl__InitControlContainer_CWnd__IEAAHH_Z(CWnd*, int);
+extern "C" int MS_ABI impl__CreateControl_COleControlContainer__QEAAHPEAVCWnd__AEBU_GUID__PEB_WKPEBUtagPOINT__PEBUtagSIZE__IPEAVCFile__HPEA_WPEAPEAVCOleControlSite___Z(
+    COleControlContainer*, CWnd*, const GUID*, const wchar_t*, unsigned long, const POINT*, const SIZE*, unsigned int, CFile*, int, wchar_t*, COleControlSite**);
+extern "C" int MS_ABI impl__CreateControl_CWnd__QEAAHAEBU_GUID__PEB_WKPEBUtagPOINT__PEBUtagSIZE__PEAV1_IPEAVCFile__HPEA_W_Z(
+    CWnd*, const GUID&, const wchar_t*, DWORD, const POINT*, const SIZE*, CWnd*, UINT, CFile*, int, wchar_t*);
 // Symbol: ?CreateControl@CWnd@@QEAAHAEBU_GUID@@PEB_WKAEBUtagRECT@@PEAV1@IPEAVCFile@@HPEA_W@Z
 extern "C" int MS_ABI impl__CreateControl_CWnd__QEAAHAEBU_GUID__PEB_WKAEBUtagRECT__PEAV1_IPEAVCFile__HPEA_W_Z(
     CWnd* pThis,
@@ -518,13 +521,11 @@ extern "C" int MS_ABI impl__CreateControl_CWnd__QEAAHAEBU_GUID__PEB_WKAEBUtagREC
     CFile* pPersist,
     int bStorage,
     WCHAR* pLicKey) {
-    if (!pThis) {
-        return FALSE;
-    }
-    const GUID* clsidPtr = &clsid;
-    RECT const* rectPtr = &rect;
-    void* parent = pParentWnd;
-    return pThis->CreateControl(clsidPtr, pWindowName, dwStyle, rectPtr, parent, nID, pPersist, bStorage, pLicKey);
+    // Retail 0x234f20 copies/splits the rectangle and calls the POINT/SIZE overload.
+    POINT point{rect.left, rect.top};
+    SIZE size{rect.right - rect.left, rect.bottom - rect.top};
+    return impl__CreateControl_CWnd__QEAAHAEBU_GUID__PEB_WKPEBUtagPOINT__PEBUtagSIZE__PEAV1_IPEAVCFile__HPEA_W_Z(
+        pThis, clsid, pWindowName, dwStyle, &point, &size, pParentWnd, nID, pPersist, bStorage, pLicKey);
 }
 // Symbol: ?CreateControl@CWnd@@QEAAHAEBU_GUID@@PEB_WKPEBUtagPOINT@@PEBUtagSIZE@@PEAV1@IPEAVCFile@@HPEA_W@Z
 extern "C" int MS_ABI impl__CreateControl_CWnd__QEAAHAEBU_GUID__PEB_WKPEBUtagPOINT__PEBUtagSIZE__PEAV1_IPEAVCFile__HPEA_W_Z(
@@ -539,21 +540,11 @@ extern "C" int MS_ABI impl__CreateControl_CWnd__QEAAHAEBU_GUID__PEB_WKPEBUtagPOI
     CFile* pPersist,
     int bStorage,
     WCHAR* pLicKey) {
-    if (!pThis) {
-        return FALSE;
-    }
-    const GUID* clsidPtr = &clsid;
-    const RECT* rectPtr = nullptr;
-    if (pPoint || pSize) {
-        static RECT fallbackRect{};
-        fallbackRect.left = pPoint ? pPoint->x : 0;
-        fallbackRect.top = pPoint ? pPoint->y : 0;
-        fallbackRect.right = fallbackRect.left + (pSize ? pSize->cx : 0);
-        fallbackRect.bottom = fallbackRect.top + (pSize ? pSize->cy : 0);
-        rectPtr = &fallbackRect;
-    }
-    void* parent = pParentWnd;
-    return pThis->CreateControl(clsidPtr, pWindowName, dwStyle, rectPtr, parent, nID, pPersist, bStorage, pLicKey);
+    // Retail 0x235000 initializes the parent's container, then hosts this
+    // window in that container. The window itself need not be a COleControl.
+    if (!pParentWnd || !impl__InitControlContainer_CWnd__IEAAHH_Z(pParentWnd, FALSE)) return FALSE;
+    return impl__CreateControl_COleControlContainer__QEAAHPEAVCWnd__AEBU_GUID__PEB_WKPEBUtagPOINT__PEBUtagSIZE__IPEAVCFile__HPEA_WPEAPEAVCOleControlSite___Z(
+        pParentWnd->m_pCtrlCont, pThis, &clsid, pWindowName, dwStyle, pPoint, pSize, nID, pPersist, bStorage, pLicKey, nullptr);
 }
 // Symbol: ?CreateControl@CWnd@@QEAAHPEB_W0KAEBUtagRECT@@PEAV1@IPEAVCFile@@HPEA_W@Z
 extern "C" int MS_ABI impl__CreateControl_CWnd__QEAAHPEB_W0KAEBUtagRECT__PEAV1_IPEAVCFile__HPEA_W_Z(
@@ -1151,52 +1142,16 @@ int CWnd::CreateControl(const WCHAR* p0, const WCHAR* p1, DWORD p2, const RECT*&
 }
 int CWnd::CreateControlContainer(COleControlContainer** p0)
 {
-    if (!p0) {
-        return FALSE;
-    }
-
-    auto it = g_controlContainerMap.find(this);
-    if (it != g_controlContainerMap.end()) {
-        *p0 = it->second;
-        return TRUE;
-    }
-
-    COleControlContainer* pContainer = new(std::nothrow) COleControlContainer(this);
-    if (!pContainer) {
-        *p0 = nullptr;
-        return FALSE;
-    }
-
-    g_controlContainerMap[this] = pContainer;
-    *p0 = pContainer;
+    // Retail 0x291ef0 requests default creation by returning TRUE and NULL.
+    if (!p0) impl__AfxThrowInvalidArgException__YAXXZ();
+    *p0 = nullptr;
     return TRUE;
 }
 int CWnd::CreateControlSite(COleControlContainer* p0, COleControlSite** p1, UINT p2, const GUID*& p3)
 {
-    (void)p3;
-    if (!p1) {
-        return FALSE;
-    }
-    *p1 = nullptr;
-
-    COleControlContainer* pContainer = p0;
-    if (!pContainer) {
-        if (!openmfc::detail::FrameCompatibleVirtualCall<0x2b8>(this, &CWnd::CreateControlContainer, &pContainer) || !pContainer) {
-            return FALSE;
-        }
-    }
-
-    COleControlSite* pSite = pContainer->CreateSite(pContainer);
-    if (!pSite) {
-        return FALSE;
-    }
-
-    AttachControlSite(pSite, p2);
-    *p1 = pSite;
-    if (CWnd* pParent = pContainer->GetWnd()) {
-        pSite->m_hWnd = pParent->m_hWnd;
-    }
-    return TRUE;
+    // Compatibility signature delegates to the retail default hook (0x291f10).
+    return impl__CreateControlSite_CWnd__MEAAHPEAVCOleControlContainer__PEAPEAVCOleControlSite__IAEBU_GUID___Z(
+        this, p0, p1, p2, p3);
 }
 LONGLONG CWnd::DefWindowProcW(UINT p0, ULONGLONG p1, LONGLONG p2)
 {
@@ -1385,11 +1340,7 @@ int CWnd::GetCheckedRadioButton(int p0, int p1) const
 }
 COleControlContainer* CWnd::GetControlContainer()
 {
-    auto it = g_controlContainerMap.find(this);
-    if (it != g_controlContainerMap.end()) {
-        return it->second;
-    }
-    return nullptr;
+    return m_pCtrlCont; // Retail 0x8a980.
 }
 IUnknown* CWnd::GetControlUnknown()
 {
@@ -1571,12 +1522,45 @@ int CWnd::HandleFloatingSysCommand(UINT p0, INT_PTR p1)
     }
     return static_cast<int>(::SendMessageW(m_hWnd, WM_SYSCOMMAND, p0, p1));
 }
-int CWnd::InitControlContainer(int p0)
+int CWnd::InitControlContainer(int bCreateFromResource)
 {
-    COleControlContainer* pContainer = nullptr;
-    int result = openmfc::detail::FrameCompatibleVirtualCall<0x2b8>(this, &CWnd::CreateControlContainer, &pContainer);
-    (void)p0;
-    return result;
+    // Retail 0x235130: the hook writes the member itself; TRUE with a null
+    // member requests the module's default container. Existing containers
+    // bypass both creation and list initialization (0x23515f).
+    if (!m_pCtrlCont) {
+        if (openmfc::detail::FrameCompatibleVirtualCall<0x2b8>(
+                this, &CWnd::CreateControlContainer, &m_pCtrlCont) && !m_pCtrlCont) {
+            try {
+                COccManager* manager = impl__AfxGetModuleState__YAPEAVAFX_MODULE_STATE__XZ()->m_pOccManager;
+                m_pCtrlCont = openmfc::detail::FrameSlotCall<0x10, COleControlContainer*>(manager, this);
+            } catch (CException* error) {
+                // Catch funclet 0x2bbc9c calls CException::Delete. The EH IP
+                // map covers only 0x235184..0x2351a3, not the creation hook.
+                impl__Delete_CException__QEAAXXZ(error);
+            }
+        }
+        if (!bCreateFromResource) {
+            COleControlContainer* container = m_pCtrlCont;
+            // Save the list hook before GetOccDialogInfo, as at 0x2351bf.
+            using FillList = int (MS_ABI*)(COleControlContainer*, _AFX_OCC_DIALOG_INFO*);
+            auto fill = openmfc::detail::WindowSlot<FillList>(container, 0x148 / 8);
+            auto* info = openmfc::detail::FrameCompatibleVirtualCall<0x2d0>(
+                this, &CWnd::GetOccDialogInfo);
+            fill(container, info);
+        }
+    }
+    if (m_pCtrlCont) {
+        // 0x2351f3: mark this window, then only parents with WS_CHILD. Stop
+        // at the first already-marked ancestor; never mark a top-level parent.
+        CWnd* window = this;
+        while (!(window->m_nFlags & 0x100)) {
+            window->m_nFlags |= 0x100;
+            window = CWnd::FromHandle(::GetParent(window->m_hWnd));
+            if (!(::GetWindowLongW(window ? window->m_hWnd : nullptr, GWL_STYLE) & WS_CHILD) || !window)
+                break;
+        }
+    }
+    return m_pCtrlCont != nullptr;
 }
 void CWnd::InvokeHelper(long p0, WORD p1, void* p2, VARIANT* p3)
 {

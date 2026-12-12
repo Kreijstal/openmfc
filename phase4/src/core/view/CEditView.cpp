@@ -29,10 +29,73 @@ extern "C" CObject* MS_ABI impl__CreateObject_CEditView__SAPEAVCObject__XZ() {
 extern "C" CRuntimeClass* MS_ABI impl__GetRuntimeClass_CEditView__UEBAPEAUCRuntimeClass__XZ(const CEditView*) { return &CEditView::classCEditView; }
 // Symbol: ?GetThisClass@CEditView@@SAPEAUCRuntimeClass@@XZ
 extern "C" CRuntimeClass* MS_ABI impl__GetThisClass_CEditView__SAPEAUCRuntimeClass__XZ() { return &CEditView::classCEditView; }
+extern "C" void MS_ABI impl__OnUpdateNeedSel_CEditView__IEAAXPEAVCCmdUI___Z(CEditView* pThis, CCmdUI* ui);
+extern "C" void MS_ABI impl__OnUpdateNeedClip_CEditView__IEAAXPEAVCCmdUI___Z(CEditView*, CCmdUI* ui);
+extern "C" void MS_ABI impl__OnUpdateNeedText_CEditView__IEAAXPEAVCCmdUI___Z(CEditView* pThis, CCmdUI* ui);
+extern "C" void MS_ABI impl__OnUpdateEditUndo_CEditView__IEAAXPEAVCCmdUI___Z(CEditView* pThis, CCmdUI* ui);
+extern "C" void MS_ABI impl__OnUpdateNeedFind_CEditView__IEAAXPEAVCCmdUI___Z(CEditView* pThis, CCmdUI* ui);
+extern "C" int MS_ABI impl__OnEditChange_CEditView__IEAAHXZ(CEditView* pThis);
+extern "C" int MS_ABI impl__OnCreate_CEditView__IEAAHPEAUtagCREATESTRUCTW___Z(CEditView* pThis, CREATESTRUCTW*);
+extern "C" void MS_ABI impl__OnSetFont_CEditView__IEAAXPEAVCFont__H_Z(CEditView* pThis, CFont* font, int redraw);
+extern "C" void MS_ABI impl__OnEditCut_CEditView__IEAAXXZ(CEditView* pThis);
+extern "C" void MS_ABI impl__OnEditCopy_CEditView__IEAAXXZ(CEditView* pThis);
+extern "C" void MS_ABI impl__OnEditPaste_CEditView__IEAAXXZ(CEditView* pThis);
+extern "C" void MS_ABI impl__OnEditClear_CEditView__IEAAXXZ(CEditView* pThis);
+extern "C" void MS_ABI impl__OnEditUndo_CEditView__IEAAXXZ(CEditView* pThis);
+extern "C" void MS_ABI impl__OnEditSelectAll_CEditView__IEAAXXZ(CEditView* pThis);
+extern "C" void MS_ABI impl__OnEditFind_CEditView__IEAAXXZ(CEditView* pThis);
+extern "C" void MS_ABI impl__OnEditReplace_CEditView__IEAAXXZ(CEditView* pThis);
+extern "C" void MS_ABI impl__OnEditRepeat_CEditView__IEAAXXZ(CEditView* pThis);
+extern "C" void MS_ABI impl__OnDestroy_CEditView__IEAAXXZ(CEditView* pThis);
+extern "C" intptr_t MS_ABI impl__OnFindReplaceCmd_CEditView__IEAA_J_K_J_Z(CEditView* pThis, uintptr_t, intptr_t);
+extern "C" void MS_ABI impl__OnFilePrint_CView__IEAAXXZ(CView*);
+extern "C" const AFX_MSGMAP* MS_ABI impl__GetThisMessageMap_CCtrlView__KAPEBUAFX_MSGMAP__XZ();
+namespace {
+template<class Fn> AFX_PMSG EditMessageHandler(Fn function) {
+    AFX_PMSG result{};
+    static_assert(sizeof(result) == sizeof(function), "single-inheritance message handler ABI");
+    std::memcpy(&result, &function, sizeof(result));
+    return result;
+}
+const AFX_MSGMAP* EditViewMessageMap() {
+    // Retail RVA 0x278020 returns the map at 0x332c78; entries start at 0x332c90.
+    static const UINT findReplaceMessage = ::RegisterWindowMessageW(L"commdlg_FindReplace");
+    static const AFX_MSGMAP_ENTRY entries[] = {
+        {0x111, 0xffffffff, 0xe123, 0xe123, 66, EditMessageHandler(&impl__OnUpdateNeedSel_CEditView__IEAAXPEAVCCmdUI___Z)},
+        {0x111, 0xffffffff, 0xe125, 0xe125, 66, EditMessageHandler(&impl__OnUpdateNeedClip_CEditView__IEAAXPEAVCCmdUI___Z)},
+        {0x111, 0xffffffff, 0xe12a, 0xe12a, 66, EditMessageHandler(&impl__OnUpdateNeedText_CEditView__IEAAXPEAVCCmdUI___Z)},
+        {0x111, 0xffffffff, 0xe12b, 0xe12b, 66, EditMessageHandler(&impl__OnUpdateEditUndo_CEditView__IEAAXPEAVCCmdUI___Z)},
+        {0x111, 0xffffffff, 0xe124, 0xe124, 66, EditMessageHandler(&impl__OnUpdateNeedText_CEditView__IEAAXPEAVCCmdUI___Z)},
+        {0x111, 0xffffffff, 0xe129, 0xe129, 66, EditMessageHandler(&impl__OnUpdateNeedText_CEditView__IEAAXPEAVCCmdUI___Z)},
+        {0x111, 0xffffffff, 0xe128, 0xe128, 66, EditMessageHandler(&impl__OnUpdateNeedFind_CEditView__IEAAXPEAVCCmdUI___Z)},
+        {0x111, 0xffffffff, 0xe122, 0xe122, 66, EditMessageHandler(&impl__OnUpdateNeedSel_CEditView__IEAAXPEAVCCmdUI___Z)},
+        {0x111, 0xffffffff, 0xe120, 0xe120, 66, EditMessageHandler(&impl__OnUpdateNeedSel_CEditView__IEAAXPEAVCCmdUI___Z)},
+        {0xbd11, 0x300, 0x0, 0x0, 59, EditMessageHandler(&impl__OnEditChange_CEditView__IEAAHXZ)},
+        {0x1, 0x0, 0x0, 0x0, 13, EditMessageHandler(&impl__OnCreate_CEditView__IEAAHPEAUtagCREATESTRUCTW___Z)},
+        {0x30, 0x0, 0x0, 0x0, 88, EditMessageHandler(&impl__OnSetFont_CEditView__IEAAXPEAVCFont__H_Z)},
+        {0x111, 0x0, 0xe123, 0xe123, 58, EditMessageHandler(&impl__OnEditCut_CEditView__IEAAXXZ)},
+        {0x111, 0x0, 0xe122, 0xe122, 58, EditMessageHandler(&impl__OnEditCopy_CEditView__IEAAXXZ)},
+        {0x111, 0x0, 0xe125, 0xe125, 58, EditMessageHandler(&impl__OnEditPaste_CEditView__IEAAXXZ)},
+        {0x111, 0x0, 0xe120, 0xe120, 58, EditMessageHandler(&impl__OnEditClear_CEditView__IEAAXXZ)},
+        {0x111, 0x0, 0xe12b, 0xe12b, 58, EditMessageHandler(&impl__OnEditUndo_CEditView__IEAAXXZ)},
+        {0x111, 0x0, 0xe12a, 0xe12a, 58, EditMessageHandler(&impl__OnEditSelectAll_CEditView__IEAAXXZ)},
+        {0x111, 0x0, 0xe124, 0xe124, 58, EditMessageHandler(&impl__OnEditFind_CEditView__IEAAXXZ)},
+        {0x111, 0x0, 0xe129, 0xe129, 58, EditMessageHandler(&impl__OnEditReplace_CEditView__IEAAXXZ)},
+        {0x111, 0x0, 0xe128, 0xe128, 58, EditMessageHandler(&impl__OnEditRepeat_CEditView__IEAAXXZ)},
+        {0x2, 0x0, 0x0, 0x0, 19, EditMessageHandler(&impl__OnDestroy_CEditView__IEAAXXZ)},
+        {0xc000, 0x0, 0x0, 0x0, reinterpret_cast<UINT_PTR>(&findReplaceMessage), EditMessageHandler(&impl__OnFindReplaceCmd_CEditView__IEAA_J_K_J_Z)},
+        {0x111, 0x0, 0xe107, 0xe107, 58, EditMessageHandler(&impl__OnFilePrint_CView__IEAAXXZ)},
+        {0x111, 0x0, 0xe108, 0xe108, 58, EditMessageHandler(&impl__OnFilePrint_CView__IEAAXXZ)},
+        {0, 0, 0, 0, AfxSig_end, nullptr}
+    };
+    static const AFX_MSGMAP map = { &impl__GetThisMessageMap_CCtrlView__KAPEBUAFX_MSGMAP__XZ, entries };
+    return &map;
+}
+} // namespace
 // Symbol: ?GetMessageMap@CEditView@@MEBAPEBUAFX_MSGMAP@@XZ
-extern "C" const AFX_MSGMAP* MS_ABI impl__GetMessageMap_CEditView__MEBAPEBUAFX_MSGMAP__XZ(const CEditView*) { return &g_docviewEmptyMap; }
+extern "C" const AFX_MSGMAP* MS_ABI impl__GetMessageMap_CEditView__MEBAPEBUAFX_MSGMAP__XZ(const CEditView*) { return EditViewMessageMap(); }
 // Symbol: ?GetThisMessageMap@CEditView@@KAPEBUAFX_MSGMAP@@XZ
-extern "C" const AFX_MSGMAP* MS_ABI impl__GetThisMessageMap_CEditView__KAPEBUAFX_MSGMAP__XZ() { return &g_docviewEmptyMap; }
+extern "C" const AFX_MSGMAP* MS_ABI impl__GetThisMessageMap_CEditView__KAPEBUAFX_MSGMAP__XZ() { return EditViewMessageMap(); }
 // CEditView residuals and static data.
 // Symbol: ?dwStyleDefault@CEditView@@2KB
 extern "C" unsigned long impl__dwStyleDefault_CEditView__2KB = WS_CHILD | WS_VISIBLE | WS_VSCROLL | ES_MULTILINE | ES_AUTOVSCROLL | ES_AUTOHSCROLL;
