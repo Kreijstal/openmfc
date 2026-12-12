@@ -723,7 +723,8 @@ void StatusCustomizeClick(CMFCRibbonButton* button,CPoint) { // 0x124be0
     auto* bar=original->m_pRibbonBar;
     openmfc::ribbon::Call<void>(bar,0x430);
     ::RedrawWindow(bar->m_hWnd,nullptr,nullptr,0x105);
-    ::RedrawWindow(::GetParent(bar->m_hWnd),nullptr,nullptr,0x501);
+    auto* frame=impl__GetParentFrame_CWnd__QEBAPEAVCFrameWnd__XZ(bar); // RVA 0x124c4f
+    ::RedrawWindow(frame->m_hWnd,nullptr,nullptr,0x501);
     RECT rect{}; ::GetWindowRect(bar->m_hWnd,&rect);
     impl__UpdateAllShadows_CMFCPopupMenu__SAXPEAUtagRECT___Z(&rect);
 }
@@ -750,18 +751,20 @@ extern "C" void MS_ABI impl__OnPaneContextMenu_CMFCRibbonStatusBar__MEAAXPEAVCWn
         if(!resource || !title.LoadString(resource,0x42bf)) impl__AfxThrowInvalidArgException__YAXXZ();
         items.Add(new CMFCRibbonLabel(title.GetString(),FALSE));
         auto separator=[&]() { auto* element=new CMFCRibbonSeparator(TRUE); element->m_bIsDefaultMenuLook=TRUE; items.Add(element); };
-        auto add=[&](CMFCRibbonBaseElement* original,const CString& label) {
+        auto add=[&](CMFCRibbonBaseElement* original,const CString& label,BOOL defaultMenuLook) {
             if(original->IsKindOf(CMFCRibbonSeparator::GetThisClass())) { separator(); return; }
             auto* element=new CMFCRibbonButton(0,label.GetString(),-1,-1,FALSE); InstallStatusCustomize(element);
-            element->m_dwData=reinterpret_cast<DWORD_PTR>(original); element->m_bIsDefaultMenuLook=TRUE; items.Add(element);
+            element->m_dwData=reinterpret_cast<DWORD_PTR>(original);
+            if(defaultMenuLook) element->m_bIsDefaultMenuLook=TRUE; // RVA 0x126a4e; extended buttons skip this at 0x126c33.
+            items.Add(element);
         };
         for(INT_PTR i=0;i<bar->m_arElements.GetSize();++i) {
             auto* element=bar->m_arElements[i]; bool dynamic=false;
             for(auto position=bar->m_lstDynElements.GetHeadPosition();position.pNode;) if(bar->m_lstDynElements.GetNext(position)==element) { dynamic=true; break; }
-            if(!dynamic) add(element,bar->m_arElementLabels[i]);
+            if(!dynamic) add(element,bar->m_arElementLabels[i],TRUE);
         }
         if(items.GetSize()>1 && !bar->m_arExElements.IsEmpty()) separator();
-        for(INT_PTR i=0;i<bar->m_arExElements.GetSize();++i) add(bar->m_arExElements[i],bar->m_arExElementLabels[i]);
+        for(INT_PTR i=0;i<bar->m_arExElements.GetSize();++i) add(bar->m_arExElements[i],bar->m_arExElementLabels[i],FALSE);
     }
     auto* menu=static_cast<CMFCRibbonPanelMenu*>(impl___0CMFCRibbonPanelMenu__QEAA_PEAVCMFCRibbonBar__AEBV__CArray_PEAVCMFCRibbonBaseElement__PEAV1___H_Z(::operator new(sizeof(CMFCRibbonPanelMenu)),bar,&items,FALSE));
     menu->m_wndRibbonBar.m_bIsMenuMode=TRUE; menu->m_wndRibbonBar.m_bIsDefaultMenuLook=TRUE;

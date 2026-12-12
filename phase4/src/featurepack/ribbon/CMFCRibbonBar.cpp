@@ -1272,10 +1272,25 @@ extern "C" void MS_ABI impl__RemoveAllKeys_CMFCRibbonBar__IEAAXXZ(
 // Retail mfc140u RVA 0xddfa0.
 // Symbol: ?SetElementKeys@CMFCRibbonBar@@QEAAHIPEB_W0@Z
 extern "C" int MS_ABI impl__SetElementKeys_CMFCRibbonBar__QEAAHIPEB_W0_Z(CMFCRibbonBar* bar,UINT id,const wchar_t* keys,const wchar_t* menuKeys) {
+    BOOL found=FALSE;
+    auto update=[&](openmfc::ribbon::ElementArray& elements) {
+        for(auto* element:openmfc::ribbon::Array(elements)) {
+            openmfc::ribbon::Call<void>(element,0x180,keys,menuKeys);
+            found=TRUE;
+        }
+    };
+    auto category=[&](CMFCRibbonCategory* target) {
+        openmfc::ribbon::ElementArray elements;
+        impl__GetElementsByID_CMFCRibbonCategory__QEAAXIAEAV__CArray_PEAVCMFCRibbonBaseElement__PEAV1____Z(target,id,elements);
+        update(elements);
+    };
+    // RVA 0xddfc5..0xde177: update each collection before collecting the next.
+    if(bar->m_pMainCategory) category(bar->m_pMainCategory);
+    for(auto* target:openmfc::ribbon::Array(bar->m_arCategories)) category(target);
     openmfc::ribbon::ElementArray elements;
-    impl__GetElementsByID_CMFCRibbonBar__QEAAXIAEAV__CArray_PEAVCMFCRibbonBaseElement__PEAV1____Z(bar,id,elements);
-    for(auto* element:openmfc::ribbon::Array(elements)) openmfc::ribbon::Call<void>(element,0x180,keys,menuKeys);
-    return !elements.IsEmpty();
+    openmfc::ribbon_side::CallGetElementsByID(reinterpret_cast<CMFCRibbonBaseElement*>(bar->m_TabElements),id,elements);
+    update(elements);
+    return found;
 }
 // CMFCRibbonBar::SaveState(const wchar_t*, int, UINT) -- retail (RVA 0xdf970)
 // writes the bar's minimized state, active category index and QAT commands to
@@ -1935,7 +1950,7 @@ extern "C" CMFCRibbonCategory* MS_ABI impl__AddPrintPreviewCategory_CMFCRibbonBa
     const CString& pages=one.GetLength()>two.GetLength()?one:two;
     openmfc::ribbon::Call<void>(zoom,0x1a8,new CMFCRibbonButton(0xe301,pages.GetString(),1,4,FALSE));
     auto* preview=panel(0x42c6,5); add(preview,0xe302,2,-1); add(preview,0xe303,3,-1);
-    openmfc::ribbon::Call<void>(preview,0x1a8,new CMFCRibbonSeparator(TRUE));
+    openmfc::ribbon::Call<void>(preview,0x1a8,new CMFCRibbonSeparator(FALSE)); // RVA 0xe0d0e
     add(preview,0xe300,5,3);
     bar->m_arCategories.Add(category);
     return category;
@@ -2437,7 +2452,7 @@ extern "C" void MS_ABI impl__OnEditContextMenu_CMFCRibbonBar__UEAAXPEAVCMFCRibbo
     CHARRANGE selection{};
     ::SendMessageW(edit->m_hWnd,WM_USER+52,0,reinterpret_cast<LPARAM>(&selection));
     if(selection.cpMax<=selection.cpMin) { ::EnableMenuItem(menu.m_hMenu,commands[0],3); ::EnableMenuItem(menu.m_hMenu,commands[1],3); }
-    if(!::IsWindowEnabled(edit->m_hWnd)) ::EnableMenuItem(menu.m_hMenu,commands[3],3);
+    if(::GetWindowTextLengthW(edit->m_hWnd)==0) ::EnableMenuItem(menu.m_hMenu,commands[3],3); // RVA 0xe18a8
     UINT command=openmfc::ribbon::Call<UINT>(openmfc::detail::g_pContextMenuManager,0x38,menu.m_hMenu,point.x,point.y,edit,FALSE);
     switch(command) {
     case 0xffffd8ee: ::SendMessageW(edit->m_hWnd,WM_CUT,0,0); break;

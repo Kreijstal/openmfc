@@ -121,7 +121,7 @@ extern "C" void MS_ABI impl__SetCommands_CMFCRibbonMiniToolBar__QEAAXPEAVCMFCRib
 extern "C" int MS_ABI impl__Show_CMFCRibbonMiniToolBar__QEAAHHH_Z(void* pThis,int x,int y) {
     auto* bar=static_cast<CMFCRibbonMiniToolBar*>(pThis);
     CSize size; openmfc::ribbon::Call<CSize*>(&bar->m_wndRibbonBar,0x558,&size,FALSE);
-    if(!openmfc::ribbon::Call<int>(bar,0x430,bar->m_wndRibbonBar.m_pRibbonBar,x,y-size.cy-::GetSystemMetrics(SM_CYMENU)/2,static_cast<HMENU>(nullptr),FALSE,FALSE)) return FALSE;
+    if(!openmfc::ribbon::Call<int>(bar,0x430,bar->m_wndRibbonBar.m_pRibbonBar,x,y-size.cy-::GetSystemMetrics(SM_CYCURSOR)/2,static_cast<HMENU>(nullptr),FALSE,FALSE)) return FALSE; // RVA 0x1110c4
     impl__m_pCurrent_CMFCRibbonMiniToolBar__1PEAV1_EA=bar;
     impl__ModifyStyleEx_CWnd__QEAAHKKI_Z(bar,0,WS_EX_LAYERED,0);
     impl__UpdateTransparency_CMFCRibbonMiniToolBar__IEAAHXZ(bar);
