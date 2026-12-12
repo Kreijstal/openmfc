@@ -523,12 +523,9 @@ extern "C" BOOL  MS_ABI impl__RegisterSiteFactory_CControlSiteFactoryMgr__QEAAHP
 extern "C" BOOL  MS_ABI impl__UnregisterSiteFactory_CControlSiteFactoryMgr__QEAAHPEAVIControlSiteFactory___Z(void* pThis, void* pFactory);
 extern "C" void* MS_ABI impl___0CCommandManager__IEAA_XZ(void* pThis);
 
-// The OCC manager handed to AfxEnableControlContainer.  Deliberately given
-// external C linkage (not file-static) so a future consumer can pick it up
-// with a one-line declaration; retail keeps it in AFX_MODULE_STATE+0xA0,
-// which OpenMFC's 3-pointer AFX_MODULE_STATE (detail/RegcoreSupport.h) has
-// no room for.  Nothing in OpenMFC reads it yet.
+// Compatibility mirror for older consumers; new code uses module state.
 extern "C" void* g4_g_pOccManager = nullptr;
+extern "C" void* OpenMfcDefaultOccManager();
 
 namespace {
 
@@ -1226,18 +1223,10 @@ extern "C" void MS_ABI impl__AfxEditviewTerm__YAXXZ() {
 // Symbol: ?AfxEnableControlContainer@@YAXPEAVCOccManager@@@Z
 // AfxEnableControlContainer(COccManager* pOccManager)
 extern "C" void MS_ABI impl__AfxEnableControlContainer__YAXPEAVCOccManager___Z(void* pOccManager) {
-    // Retail (RVA 0x237260) stores pOccManager into AFX_MODULE_STATE+0xA0
-    // (m_pOccManager), first creating a process-local default COccManager
-    // when the argument is NULL (its factory at RVA 0x2384d0 allocates 8
-    // bytes -- a lone vfptr -- and stores the COccManager vtable).
-    // Neither half is reproducible here: OpenMFC's AFX_MODULE_STATE
-    // (detail/RegcoreSupport.h) is a 3-pointer struct with no m_pOccManager
-    // slot, and core/ole/COccManager.cpp is thunks only -- there is no
-    // COccManager constructor export and no vtable to point an 8-byte
-    // default object at, so fabricating one would hand the caller an object
-    // that faults on its first virtual call.  The caller's own manager is
-    // kept so it is not silently dropped; nothing in OpenMFC consumes it yet
-    // (verified: no reference to m_pOccManager anywhere in the tree).
+    // Retail 0x237260 selects the process-local default for NULL and stores
+    // the selected manager in AFX_MODULE_STATE+0xa0.
+    if (!pOccManager) pOccManager = OpenMfcDefaultOccManager();
+    impl__AfxGetModuleState__YAPEAVAFX_MODULE_STATE__XZ()->m_pOccManager = static_cast<COccManager*>(pOccManager);
     g4_g_pOccManager = pOccManager;
 }
 // Symbol: ?AfxEndDeferRegisterClass@@YAHJ@Z
