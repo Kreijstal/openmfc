@@ -8,6 +8,7 @@
 extern void* const g_retailVft_CMFCRibbonCommandsListBox[];
 extern "C" void* MS_ABI impl___0CMFCRibbonSeparator__QEAA_H_Z(void*, int);
 extern "C" void MS_ABI impl___1CWnd__UEAA_XZ(CWnd*);
+extern "C" void* MS_ABI impl___2_YAPEAX_K_Z(std::size_t);
 
 extern "C" void* MS_ABI impl___0CWnd__QEAA_XZ(void* pThis);
 extern "C" void MS_ABI impl___1CListBox__UEAA_XZ(CListBox* pThis);
@@ -76,7 +77,8 @@ extern "C" void* MS_ABI impl___0CMFCRibbonCommandsListBox__QEAA_PEAVCMFCRibbonBa
     if (bCreateSeparator) {
         void* separator = nullptr;
         try {
-            separator = ::operator new(0x188);
+            // Retail RVA 0xf76ab: MFC allocation may return null.
+            separator = impl___2_YAPEAX_K_Z(0x188);
             if (separator) impl___0CMFCRibbonSeparator__QEAA_H_Z(separator, TRUE);
         } catch (...) {
             ::operator delete(separator);

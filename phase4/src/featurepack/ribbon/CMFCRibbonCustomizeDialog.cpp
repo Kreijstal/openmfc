@@ -10,6 +10,7 @@ extern "C" void* MS_ABI impl___0CMFCPropertySheet__QEAA_PEB_WPEAVCWnd__I_Z(void*
 extern "C" void MS_ABI impl___1CMFCPropertySheet__UEAA_XZ(void*);
 extern "C" void MS_ABI impl__AddPage_CMFCPropertySheet__QEAAXPEAVCPropertyPage___Z(void*, CPropertyPage*);
 extern "C" void* MS_ABI impl___0CMFCRibbonCustomizePropertyPage__QEAA_PEAVCMFCRibbonBar___Z(void*, void*);
+extern "C" void* MS_ABI impl___2_YAPEAX_K_Z(std::size_t);
 
 namespace {
 struct S_CMFCRibbonCustomizeDialog {
@@ -33,7 +34,8 @@ extern "C" void* MS_ABI impl___0CMFCRibbonCustomizeDialog__QEAA_PEAVCWnd__PEAVCM
     *static_cast<void* const**>(pThis) = g_retailVft_CMFCRibbonCustomizeDialog;
     static_cast<S_CMFCRibbonCustomizeDialog*>(pThis)->m_pshFlags |= 0x80;
     try {
-        void* page = ::operator new(0x1cd0);
+        // Retail RVA 0xf97af: null still reaches the store and AddPage below.
+        void* page = impl___2_YAPEAX_K_Z(0x1cd0);
         try {
             if (page) impl___0CMFCRibbonCustomizePropertyPage__QEAA_PEAVCMFCRibbonBar___Z(page, ribbon);
         } catch (...) {

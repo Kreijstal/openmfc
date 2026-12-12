@@ -1192,8 +1192,11 @@ public:
                 IXMLDOMNode* pNode = nullptr;
                 pList->get_item(i, &pNode);
                 struct NodeRef { IXMLDOMNode* p; ~NodeRef() { if (p) p->Release(); } } nodeRef{pNode};
-                RI_XmlParser* p = new RI_XmlParser(pNode);
-                if (p != nullptr) m_arItems.Add(p);
+                // Retail RVA 0x10a20e: a null MFC allocation skips this node.
+                if (void* storage = impl___2_YAPEAX_K_Z(sizeof(RI_XmlParser))) {
+                    RI_XmlParser* p = new (storage) RI_XmlParser(pNode);
+                    m_arItems.Add(p);
+                }
             }
         }
     }

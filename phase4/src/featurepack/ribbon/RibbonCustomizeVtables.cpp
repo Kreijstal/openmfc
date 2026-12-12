@@ -525,7 +525,21 @@ extern "C" void impl__get_accValue_CWnd__UEAAJUtagVARIANT__PEAPEA_W_Z();
 extern "C" void impl__put_accName_CWnd__UEAAJUtagVARIANT__PEA_W_Z();
 extern "C" void impl__put_accValue_CWnd__UEAAJUtagVARIANT__PEA_W_Z();
 extern "C" void MS_ABI impl___1CButton__UEAA_XZ(void*);
-static void* MS_ABI CButton_DeletingDtor(void* p, unsigned int flags) { impl___1CButton__UEAA_XZ(p); if ((flags & 1) && !(flags & 4)) ::operator delete(p); return p; }
+static void* MS_ABI CButton_DeletingDtor(void* p, unsigned int flags) {
+    // Retail RVA 0x2af6c0: vector elements are 0xe8 bytes, with a count at p-8.
+    if (flags & 2) {
+        auto* elements = static_cast<unsigned char*>(p);
+        auto* cookie = elements - sizeof(std::size_t);
+        std::size_t count = *reinterpret_cast<std::size_t*>(cookie);
+        while (count != 0)
+            impl___1CButton__UEAA_XZ(elements + --count * 0xe8);
+        if (flags & 1) ::operator delete(cookie);
+        return cookie;
+    }
+    impl___1CButton__UEAA_XZ(p);
+    if ((flags & 1) && !(flags & 4)) ::operator delete(p);
+    return p;
+}
 extern void* const g_retailVft_CButton[93] = {
     (void*)&impl__GetRuntimeClass_CButton__UEBAPEAUCRuntimeClass__XZ,   // 0 +0x0 0x289f40
     (void*)&CButton_DeletingDtor,   // 1 +0x8 CButton::~CButton() [vector deleting]
