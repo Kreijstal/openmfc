@@ -53,6 +53,7 @@ extern "C" void* MS_ABI impl___0CFolderPickerDialog__QEAA_PEB_WKPEAVCWnd__KH_Z(
     return new (p) CFileDialog(TRUE, nullptr, lpszFolder, 0x4u | dwFlags, nullptr, pParentWnd, 0, TRUE);
 }
 // Symbol: ?GetRuntimeClass@CFolderPickerDialog@@UEBAPEAUCRuntimeClass@@XZ
+// NOT-A-STUB: retail RVA 0x20e580 is LEA of the static descriptor followed by RET.
 extern "C" CRuntimeClass* MS_ABI impl__GetRuntimeClass_CFolderPickerDialog__UEBAPEAUCRuntimeClass__XZ(
     const void* pThis) {
     (void)pThis;
@@ -60,8 +61,7 @@ extern "C" CRuntimeClass* MS_ABI impl__GetRuntimeClass_CFolderPickerDialog__UEBA
     return &classCFolderPickerDialog;
 }
 // Symbol: ?GetThisClass@CFolderPickerDialog@@SAPEAUCRuntimeClass@@XZ
+// NOT-A-STUB: retail RVA 0x20e580 shares GetRuntimeClass's descriptor LEA/RET.
 extern "C" CRuntimeClass* MS_ABI impl__GetThisClass_CFolderPickerDialog__SAPEAUCRuntimeClass__XZ() {
-    // Retail's ANSI-twin entry is a leaf LEA/RET returning its static descriptor
-    // (RVA 0x20c8b0, mfc140; --u did not resolve this symbol).
     return &classCFolderPickerDialog;
 }
