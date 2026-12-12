@@ -11,6 +11,7 @@ extern "C" void MS_ABI impl__OnLButtonDown_CMFCRibbonBaseElement__MEAAXVCPoint__
 extern "C" void MS_ABI impl__OnLButtonDown_CMFCRibbonButton__MEAAXVCPoint___Z(CMFCRibbonButton*,long long);
 extern "C" void MS_ABI impl__OnShowPopupMenu_CMFCRibbonBaseElement__UEAAXXZ(CMFCRibbonBaseElement*);
 extern "C" void MS_ABI impl__ClientToScreen_CWnd__QEBAXPEAUtagRECT___Z(const CWnd*,RECT*);
+extern "C" DWORD MS_ABI impl__GetExStyle_CWnd__QEBAKXZ(const CWnd*);
 extern "C" CGdiObject* MS_ABI impl__FromHandle_CGdiObject__SAPEAV1_PEAX_Z(HGDIOBJ);
 extern "C" CFont* MS_ABI impl__SelectObject_CDC__UEAAPEAVCFont__PEAV2__Z(CDC*,CFont*);
 extern "C" void* MS_ABI impl___0CMFCRibbonPanelMenu__QEAA_PEAVCMFCRibbonPanel___Z(void*,void*);
@@ -290,7 +291,8 @@ extern "C" int MS_ABI impl__ShowMainMenu_CMFCRibbonApplicationButton__IEAAHXZ(vo
     auto* pThis=static_cast<CMFCRibbonApplicationButton*>(object);
     if (static_cast<int>(pThis->m_pRibbonBar->m_pMainCategory->m_arPanels.GetSize())==0) return FALSE;
     impl__OnShowPopupMenu_CMFCRibbonBaseElement__UEAAXXZ(pThis);
-    const DWORD exStyle=static_cast<DWORD>(::GetWindowLongPtrW(pThis->m_pRibbonBar->m_hWnd,GWL_EXSTYLE));
+    // Retail 0xd9047 uses CWnd's control-site-aware extended style provider.
+    const DWORD exStyle=impl__GetExStyle_CWnd__QEBAKXZ(pThis->m_pRibbonBar);
     CRect bounds=pThis->m_rect;
     impl__ClientToScreen_CWnd__QEBAXPEAUtagRECT___Z(pThis->m_pRibbonBar,reinterpret_cast<RECT*>(&bounds));
     auto& panels=pThis->m_pRibbonBar->m_pMainCategory->m_arPanels;

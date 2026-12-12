@@ -6,6 +6,7 @@ extern "C" void MS_ABI impl__OnLButtonDown_CMFCRibbonBaseElement__MEAAXVCPoint__
 extern "C" int MS_ABI impl__IsCollapsed_CMFCRibbonPanel__QEBAHXZ(const CMFCRibbonPanel*);
 extern "C" int MS_ABI impl__SetACCData_CMFCRibbonButton__UEAAHPEAVCWnd__AEAVCAccessibilityData___Z(CMFCRibbonButton*,CWnd*,CAccessibilityData&);
 extern "C" void MS_ABI impl__ClientToScreen_CWnd__QEBAXPEAUtagRECT___Z(const CWnd*,RECT*);
+extern "C" DWORD MS_ABI impl__GetExStyle_CWnd__QEBAKXZ(const CWnd*);
 // CMFCRibbonDefaultPanelButton — OpenMFC implementation.
 // Sources: manual_small_stub_implementations.cpp
 
@@ -76,7 +77,8 @@ extern "C" void MS_ABI impl__DrawImage_CMFCRibbonDefaultPanelButton__UEAAXPEAVCD
     int width=16,height=16;
     if (scale!=1.) width=height=static_cast<int>(16*scale+.5);
     auto* parent=impl__GetTopLevelRibbonBar_CMFCRibbonBaseElement__QEBAPEAVCMFCRibbonBar__XZ(button);
-    BOOL rtl=parent && (::GetWindowLongPtrW(reinterpret_cast<CWnd*>(parent)->m_hWnd,GWL_EXSTYLE)&WS_EX_LAYOUTRTL);
+    // Retail 0x115b65 queries CWnd's extended style after checking the parent.
+    BOOL rtl=parent && (impl__GetExStyle_CWnd__QEBAKXZ(parent)&WS_EX_LAYOUTRTL);
     int x=(rectImage->left+rectImage->right)/2-width/2;
     int y=(rectImage->top+rectImage->bottom)/2-height/2;
     if (scale==1. && !rtl) ::DrawStateW(pDC->m_hDC,nullptr,nullptr,reinterpret_cast<LPARAM>(icon),0,x,y,width,height,DST_ICON);
