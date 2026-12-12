@@ -227,14 +227,20 @@ extern "C" unsigned long MS_ABI impl__OnFillBackground_CMFCRibbonButton__UEAAKPE
     const COLORREF color = FeaturePackBackgroundColor();
     return color;
 }
-// Retail mfc140u RVA 0xe7250.
+// Retail mfc140u RVA 0xe7250: base mouse handling, menu-mode and hit checks, then virtual popup dispatch.
 // Symbol: ?OnLButtonDown@CMFCRibbonButton@@MEAAXVCPoint@@@Z
-extern "C" void MS_ABI impl__OnLButtonDown_CMFCRibbonButton__MEAAXVCPoint___Z(CMFCRibbonButton* pThis,long long point) {
+extern "C" void MS_ABI impl__OnLButtonDown_CMFCRibbonButton__MEAAXVCPoint___Z(
+    CMFCRibbonButton* pThis, long long point) {
     impl__OnLButtonDown_CMFCRibbonBaseElement__MEAAXVCPoint___Z(pThis,point);
-    if (!ButtonQuery(pThis,0x280) || impl__IsMenuMode_CMFCRibbonBaseElement__QEBAHXZ(pThis)) return;
-    if (!pThis->m_rectMenu.IsRectEmpty() && !::PtInRect(pThis->m_rectMenu,RibbonPoint(point))) return;
-    if (pThis->m_bIsDefaultCommand ? pThis->m_bIsDisabled : (pThis->m_bIsDisabled && pThis->m_rectCommand.IsRectEmpty())) return;
-    VSlot<void (MS_ABI*)(void*)>(pThis,0x288)(pThis);
+    if (!openmfc::ribbon_side::VSlot<int (MS_ABI*)(void*)>(pThis,0x280)(pThis) ||
+        impl__IsMenuMode_CMFCRibbonBaseElement__QEBAHXZ(pThis)) return;
+    const auto* menu=reinterpret_cast<const RECT*>(&pThis->m_rectMenu);
+    POINT position; std::memcpy(&position,&point,sizeof(position));
+    if (!::IsRectEmpty(menu) && !::PtInRect(menu,position)) return;
+    if (pThis->m_bIsDefaultCommand) {
+        if (pThis->m_bIsDisabled) return;
+    } else if (pThis->m_bIsDisabled && ::IsRectEmpty(reinterpret_cast<const RECT*>(&pThis->m_rectCommand))) return;
+    openmfc::ribbon_side::VSlot<void (MS_ABI*)(void*)>(pThis,0x288)(pThis);
 }
 // Retail mfc140u RVA 0xe7300.
 // Symbol: ?OnLButtonUp@CMFCRibbonButton@@MEAAXVCPoint@@@Z

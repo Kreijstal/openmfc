@@ -1,3 +1,8 @@
+#include "detail/FrameVirtualCall.h"
+#include "detail/RibbonElementSideState.h"
+extern double OpenMfcRibbonImageScale();
+extern "C" unsigned char impl__afxGlobalData__3UAFX_GLOBAL_DATA__A[720];
+extern "C" void MS_ABI impl__OnCalcTextSize_CMFCRibbonButton__UEAAXPEAVCDC___Z(CMFCRibbonButton*,CDC*);
 #include "detail/RibbonRetailVtables.h"
 // CMFCRibbonLabel — OpenMFC implementation.
 // Sources: mfccore.cpp
@@ -36,25 +41,60 @@ extern "C" void MS_ABI impl__OnAfterChangeRect_CMFCRibbonLabel__MEAAXPEAVCDC___Z
 
 }
 
-// Retail mfc140u RVA 0x10e990 reads unmodeled base/button state (including
-// +0x164, +0xe0, and +0x180/+0x184) and performs CDC text measurement using a
-// temporary string buffer. The clean-room label/button layout is unavailable.
+// Retail mfc140u RVA 0x10e990: multiline width search, or base measurement with the menu font.
 // Symbol: ?OnCalcTextSize@CMFCRibbonLabel@@MEAAXPEAVCDC@@@Z
 extern "C" void MS_ABI impl__OnCalcTextSize_CMFCRibbonLabel__MEAAXPEAVCDC___Z(
     CMFCRibbonLabel* pThis, CDC* pDC) {
-    (void)pThis;
-    (void)pDC;
+    using openmfc::ribbon_side::VSlot;
+    if (!impl__IsMenuMode_CMFCRibbonBaseElement__QEBAHXZ(pThis) && pThis->m_bIsAlwaysLarge) {
+        CSize image=pThis->m_pParent->m_LargeImages.GetImageSize();
+        if (image.cx==0 && image.cy==0) return;
+        CString text=pThis->m_strText;
+        CSize measured;
+        for (int width=10; ; width+=10) {
+            CRect bounds(0,0,width,10000);
+            int height=VSlot<int (MS_ABI*)(void*,const wchar_t*,int,CRect*,UINT)>(pDC,0xe0)(pDC,text,text.GetLength(),&bounds,0x410);
+            measured=CSize(bounds.Width(),height);
+            if ((height<=2*image.cy && bounds.Width()>=height) || width>=190) break;
+        }
+        pThis->m_sizeTextRight=measured;
+        return;
+    }
+    void* old=nullptr;
+    if (impl__IsMenuMode_CMFCRibbonBaseElement__QEBAHXZ(pThis)) {
+        OpenMfcRibbonImageScale();
+        old=VSlot<void* (MS_ABI*)(void*,void*)>(pDC,0x60)(pDC,impl__afxGlobalData__3UAFX_GLOBAL_DATA__A+0x1c8);
+    }
+    impl__OnCalcTextSize_CMFCRibbonButton__UEAAXPEAVCDC___Z(pThis,pDC);
+    if (old) VSlot<void* (MS_ABI*)(void*,void*)>(pDC,0x60)(pDC,old);
 }
 
-// Retail mfc140u RVA 0x10e770 reads the label rectangle at +0xc8 and other
-// unmodeled button fields, then performs a multi-path CDC drawing operation.
-// The class declaration does not provide the retail layout needed to do this
-// without out-of-bounds accesses.
+// Retail mfc140u RVA 0x10e770: background, menu font/color, aligned ribbon text, then restore DC state.
 // Symbol: ?OnDraw@CMFCRibbonLabel@@MEAAXPEAVCDC@@@Z
 extern "C" void MS_ABI impl__OnDraw_CMFCRibbonLabel__MEAAXPEAVCDC___Z(
     CMFCRibbonLabel* pThis, CDC* pDC) {
-    (void)pThis;
-    (void)pDC;
+    using openmfc::ribbon_side::VSlot;
+    using openmfc::detail::FrameCompatibleVirtualCall;
+    if (::IsRectEmpty(reinterpret_cast<const RECT*>(&pThis->m_rect))) return;
+    CRect text=pThis->m_rect;
+    text.DeflateRect(pThis->m_szMargin.cx,0);
+    COLORREF oldColor=CLR_INVALID;
+    if (impl__IsMenuMode_CMFCRibbonBaseElement__QEBAHXZ(pThis)) {
+        text.bottom-=2;
+        COLORREF color=FrameCompatibleVirtualCall<0xa8>(CMFCVisualManager::GetInstance(),&CMFCVisualManager::OnDrawMenuLabel,pDC,pThis->m_rect);
+        if (color!=CLR_INVALID) oldColor=VSlot<COLORREF (MS_ABI*)(void*,COLORREF)>(pDC,0x70)(pDC,color);
+    } else FrameCompatibleVirtualCall<0x500>(CMFCVisualManager::GetInstance(),&CMFCVisualManager::OnDrawRibbonLabel,pDC,pThis,pThis->m_rect);
+    void* oldFont=nullptr;
+    if (impl__IsMenuMode_CMFCRibbonBaseElement__QEBAHXZ(pThis)) {
+        OpenMfcRibbonImageScale();
+        oldFont=VSlot<void* (MS_ABI*)(void*,void*)>(pDC,0x60)(pDC,impl__afxGlobalData__3UAFX_GLOBAL_DATA__A+0x1c8);
+    }
+    UINT flags=(!impl__IsMenuMode_CMFCRibbonBaseElement__QEBAHXZ(pThis) && pThis->m_bIsAlwaysLarge) ? 0x810 : 0x824;
+    if (!impl__IsMenuMode_CMFCRibbonBaseElement__QEBAHXZ(pThis) && pThis->m_bIsAlwaysLarge)
+        text.DeflateRect(0,(std::max)(0,int(text.Height()-pThis->m_sizeTextRight.cy)/2));
+    VSlot<int (MS_ABI*)(void*,CDC*,const CString&,const CRect*,UINT,COLORREF)>(pThis,0x4d0)(pThis,pDC,pThis->m_strText,&text,flags,CLR_INVALID);
+    if (oldFont) VSlot<void* (MS_ABI*)(void*,void*)>(pDC,0x60)(pDC,oldFont);
+    if (oldColor!=CLR_INVALID) VSlot<COLORREF (MS_ABI*)(void*,COLORREF)>(pDC,0x70)(pDC,oldColor);
 }
 
 // The mfc140u ordinal map contains this export, although --u does not resolve

@@ -122,6 +122,7 @@ extern "C" int MS_ABI impl__Create_CFindReplaceDialog__UEAAHHPEB_W0KPEAVCWnd___Z
     const wchar_t* lpszReplaceWith,
     unsigned long dwFlags,
     CWnd* pParentWnd) {
-    return pThis->Create(bFindDialogOnly, lpszFindWhat, lpszReplaceWith, dwFlags, pParentWnd);
+    // Retail 0x20f430 is the body of slot 101; redispatch would reenter this thunk.
+    return pThis->CFindReplaceDialog::Create(bFindDialogOnly, lpszFindWhat, lpszReplaceWith, dwFlags, pParentWnd);
 }
 } } }  // namespace openmfc::detail::dlgcommon
