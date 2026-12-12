@@ -5,6 +5,9 @@
 
 #include "detail/MfccoreSupport.h"
 #include "detail/RetailVisualVtables.h"
+#include "detail/VisualManagerDrawingSupport.h"
+extern "C" void MS_ABI impl__OnEraseTabsArea_CMFCVisualManager__UEAAXPEAVCDC__VCRect__PEBVCMFCBaseTabCtrl___Z(CMFCVisualManager*,CDC*,CRect,const CMFCBaseTabCtrl*);
+extern "C" void MS_ABI impl__OnFillTab_CMFCVisualManager__UEAAXPEAVCDC__VCRect__PEAVCBrush__HHPEBVCMFCBaseTabCtrl___Z(CMFCVisualManager*,CDC*,CRect,CBrush*,int,int,const CMFCBaseTabCtrl*);
 // Read-only: the retail tasks-pane record layouts OnDrawTask /
 // OnDrawTasksGroupCaption below read (same set CMFCTasksPane.cpp includes).
 #include "detail/CMFCTasksPaneSupport.h"              // S_MfcFeature20Impl (retail CMFCTasksPane)
@@ -3411,35 +3414,35 @@ extern "C" void MS_ABI impl__OnErasePopupWindowButton_CMFCVisualManagerOfficeXP_
     XP_FillSolid(pDC, rect, (bHover != 0 && bClickStarted != 0) ? x.c11c : x.c118);
 }
 
-// Retail (RVA 0x1ae830, mfc140.dll) is
-//     if (pTabWnd->IsFlatTab())                          // vtable +0x510, call at 0x1ae852
-//         { CMFCVisualManager::OnFillPopupWindowBackground(pDC, rect); return; }  // 0x183c90 (ICF-shared
-//                                                        //   with the base OnEraseTabsArea body)
-//     ::FillRect(pDC->m_hDC, rect,
-//                pTabWnd->[+0x1fc] ? afxGlobalData.brBtnFace (+0xa8).m_hObject
-//                                  : m_brTabBack (+0x190).m_hObject);
-// Left a stub: IsFlatTab is not dispatchable on OpenMFC's CMFCBaseTabCtrl (see
-// OnDrawTab), +0x1fc is in that class's padding, and m_brTabBack is
-// ::CreateSolidBrush of a value OnUpdateSystemColors computes differently on
-// each of its two paths (clrBtnFace at 0x1ac7bc on the low-colour path, an
-// HLS-converted blend through HLStoRGB_ONE at 0x1ac32b on the gradient path)
-// that this file does not model (see the file header).
 // Symbol: ?OnEraseTabsArea@CMFCVisualManagerOfficeXP@@MEAAXPEAVCDC@@VCRect@@PEBVCMFCBaseTabCtrl@@@Z
 extern "C" void MS_ABI impl__OnEraseTabsArea_CMFCVisualManagerOfficeXP__MEAAXPEAVCDC__VCRect__PEBVCMFCBaseTabCtrl___Z(
-    CMFCVisualManagerOfficeXP* pThis, CDC* /*pDC*/, CRect /*rect*/, const CMFCBaseTabCtrl* /*pTabWnd*/) {}
+    CMFCVisualManagerOfficeXP* pThis, CDC* pDC, CRect rect, const CMFCBaseTabCtrl* pTabWnd)
+{
+    // Retail 0x1b0230.
+    if (RetailControlCall<BOOL>(pTabWnd,162)) { impl__OnEraseTabsArea_CMFCVisualManager__UEAAXPEAVCDC__VCRect__PEBVCMFCBaseTabCtrl___Z(pThis,pDC,rect,pTabWnd); return; }
+    HBRUSH brush=reinterpret_cast<const VisualTabState*>(pTabWnd)->dialog?
+        *reinterpret_cast<HBRUSH*>(XP_Global()+0xb0):static_cast<HBRUSH>(pThis->m_brTabBack.m_hObject);
+    ::FillRect(pDC->m_hDC,reinterpret_cast<RECT*>(&rect),brush);
+}
 
-// Retail (RVA 0x1afd90, mfc140.dll) branches on pWndTab->IsFlatTab() (vtable
-// +0x510, call at 0x1afdbc) exactly as OnEraseTabsArea; on the flat side it
-// fills with m_brHighlightDn (+0x1b0) when m_bHover && m_bClickStarted, with
-// m_brHighlight (+0x1a0) when only one of them is set, else with
-// afxGlobalData.brBarFace, and then calls the +0x638 virtual with the same
-// brush; on the other side it fills with afxGlobalData.brBtnFace or
-// m_brTabBack (+0x190) on pWndTab->[+0x1fc].  Left a stub for the reasons given
-// at OnEraseTabsArea (IsFlatTab, +0x1fc and m_brTabBack).
 // Symbol: ?OnEraseTabsButton@CMFCVisualManagerOfficeXP@@MEAAXPEAVCDC@@VCRect@@PEAVCMFCButton@@PEAVCMFCBaseTabCtrl@@@Z
 extern "C" void MS_ABI impl__OnEraseTabsButton_CMFCVisualManagerOfficeXP__MEAAXPEAVCDC__VCRect__PEAVCMFCButton__PEAVCMFCBaseTabCtrl___Z(
-    CMFCVisualManagerOfficeXP* pThis, CDC* /*pDC*/, CRect /*rect*/, CMFCButton* /*pButton*/,
-    CMFCBaseTabCtrl* /*pWndTab*/) {}
+    CMFCVisualManagerOfficeXP* pThis, CDC* pDC, CRect rect, CMFCButton* pButton, CMFCBaseTabCtrl* pWndTab)
+{
+    // Retail 0x1b1790.
+    if (RetailControlCall<BOOL>(pWndTab,162)) {
+        CBrush* brush;
+        if (pButton->m_bPushed && pButton->m_bHighlighted) brush=&pThis->m_brHighlightDn;
+        else if (!pButton->m_bPushed && pButton->m_bHighlighted) brush=&pThis->m_brHighlight;
+        else brush=reinterpret_cast<CBrush*>(XP_Global()+0x118);
+        ::FillRect(pDC->m_hDC,reinterpret_cast<RECT*>(&rect),static_cast<HBRUSH>(brush->m_hObject));
+        RetailControlCall<void>(pThis,199,pDC,rect,brush,static_cast<CMFCToolBarButton*>(nullptr));
+    } else {
+        HBRUSH brush=reinterpret_cast<const VisualTabState*>(pWndTab)->dialog?
+            *reinterpret_cast<HBRUSH*>(XP_Global()+0xb0):static_cast<HBRUSH>(pThis->m_brTabBack.m_hObject);
+        ::FillRect(pDC->m_hDC,reinterpret_cast<RECT*>(&rect),brush);
+    }
+}
 
 // CMFCVisualManagerOfficeXP::OnFillBarBackground(CDC*, CBasePane* pBar, CRect rectClient,
 //         CRect rectClip, BOOL bNCArea) -- retail RVA 0x1ad730 (mfc140.dll):
@@ -3851,22 +3854,19 @@ extern "C" void MS_ABI impl__OnFillRibbonMenuFrame_CMFCVisualManagerOfficeXP__ME
     ::FillRect(pDC?pDC->m_hDC:nullptr,reinterpret_cast<const RECT*>(&rect),static_cast<HBRUSH>(static_cast<CMFCVisualManagerOfficeXP*>(pThis)->m_brMenuLight.GetSafeHandle()));
 }
 
-// CMFCVisualManagerOfficeXP::OnFillTab(CDC*, CRect rectFill, CBrush* pbrFill, int iTab,
-//         BOOL bIsActive, const CMFCBaseTabCtrl* pTabWnd) -- retail RVA 0x1ae6f0 (mfc140.dll):
-//     if (pTabWnd->GetTabBkColor(iTab) != -1 && !bIsActive) {           // vtable +0x3c8, 0x1ae72b
-//         CBrush br(pTabWnd->GetTabBkColor(iTab));                        // 0x2a1fa0
-//         ::FillRect(pDC->m_hDC, rectFill, br); return; }                 // 0x1ae76f
-//     if (pTabWnd->IsOneNoteStyle() || pTabWnd->IsVS2005Style() || pTabWnd->IsLeftRightRounded())  // +0x520/+0x528/+0x530
-//         { CMFCVisualManager::OnFillTab(pDC, rectFill, pbrFill, iTab, bIsActive, pTabWnd); return; }  // 0x185110
-//     if (bIsActive) ::FillRect(pDC->m_hDC, rectFill, pbrFill ? pbrFill->m_hObject : NULL);  // 0x1ae7ee
-// Left a stub: GetTabBkColor and the three style virtuals are CMFCBaseTabCtrl
-// vtable slots (+0x3c8 resolves to the exported ?GetTabBkColor@CMFCBaseTabCtrl@@
-// on the retail vtable at 0x1802dbd88) that OpenMFC's CMFCBaseTabCtrl does not
-// carry, so neither the early-out nor the delegation can be decided.
 // Symbol: ?OnFillTab@CMFCVisualManagerOfficeXP@@MEAAXPEAVCDC@@VCRect@@PEAVCBrush@@HHPEBVCMFCBaseTabCtrl@@@Z
 extern "C" void MS_ABI impl__OnFillTab_CMFCVisualManagerOfficeXP__MEAAXPEAVCDC__VCRect__PEAVCBrush__HHPEBVCMFCBaseTabCtrl___Z(
-    CMFCVisualManagerOfficeXP* pThis, CDC* /*pDC*/, CRect /*rectFill*/, CBrush* /*pbrFill*/,
-    int /*iTab*/, int /*bIsActive*/, const CMFCBaseTabCtrl* /*pTabWnd*/) {}
+    CMFCVisualManagerOfficeXP* pThis, CDC* pDC, CRect rectFill, CBrush* pbrFill, int iTab, int bIsActive, const CMFCBaseTabCtrl* pTabWnd)
+{
+    // Retail 0x1b00f0.
+    if (RetailControlCall<COLORREF>(pTabWnd,121,iTab)!=static_cast<COLORREF>(-1) && !bIsActive) {
+        XP_FillSolid(pDC,rectFill,RetailControlCall<COLORREF>(pTabWnd,121,iTab)); return;
+    }
+    if (RetailControlCall<BOOL>(pTabWnd,164) || RetailControlCall<BOOL>(pTabWnd,165) || RetailControlCall<BOOL>(pTabWnd,166)) {
+        impl__OnFillTab_CMFCVisualManager__UEAAXPEAVCDC__VCRect__PEAVCBrush__HHPEBVCMFCBaseTabCtrl___Z(pThis,pDC,rectFill,pbrFill,iTab,bIsActive,pTabWnd); return;
+    }
+    if (bIsActive) ::FillRect(pDC->m_hDC,reinterpret_cast<RECT*>(&rectFill),pbrFill?static_cast<HBRUSH>(pbrFill->m_hObject):nullptr);
+}
 
 // CMFCVisualManagerOfficeXP::OnFillTasksGroupInterior(CDC*, CRect rect, BOOL bSpecial)
 // -- retail RVA 0x1b0af0 (mfc140.dll):

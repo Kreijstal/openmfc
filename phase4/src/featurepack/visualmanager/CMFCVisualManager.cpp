@@ -7,6 +7,7 @@
 #include "detail/MfccoreSupport.h"
 #include "detail/RetailControlVftables.h"
 #include "detail/RetailVisualVtables.h"
+#include "detail/VisualManagerDrawingSupport.h"
 #include <uxtheme.h>
 // CMFCCaptionBar is only forward-declared in afxmfc.h; its retail layout is
 // mirrored by openmfc::detail::cmfccaptionbar::CB (m_bDrawBackground at 0x404
@@ -540,48 +541,69 @@ extern "C" void MS_ABI impl__OnDrawRibbonColorPaletteBox_CMFCVisualManager__UEAA
 {
     if (!pThis || !pDC) return;
 }
-// CMFCVisualManager::OnDrawRibbonDefaultPaneButtonIndicator(...) -- retail
-// paints a small triangle indicator on the ribbon default-pane button.
-// TODO(clean-room): transcribed partially -- indicator rasterization not
-// modeled.
+extern "C" void MS_ABI impl__Draw_CMenuImages__SAXPEAVCDC__W4IMAGES_IDS_1_AEBVCRect__W4IMAGE_STATE_1_AEBVCSize___Z(CDC*,int,const CRect&,int,const CSize&);
+extern "C" void MS_ABI impl__Draw3dRect_CDC__QEAAXPEBUtagRECT__KK_Z(CDC*,const RECT*,unsigned long,unsigned long);
+static unsigned char* VisualBaseGlobal() {
+    auto* data=impl__afxGlobalData__3UAFX_GLOBAL_DATA__A;
+    if (!*reinterpret_cast<BOOL*>(data)) { impl__Initialize_AFX_GLOBAL_DATA__QEAAXXZ(data); *reinterpret_cast<BOOL*>(data)=TRUE; }
+    return data;
+}
+
 // Symbol: ?OnDrawRibbonDefaultPaneButtonIndicator@CMFCVisualManager@@UEAAXPEAVCDC@@PEAVCMFCRibbonButton@@VCRect@@HH@Z
 extern "C" void MS_ABI impl__OnDrawRibbonDefaultPaneButtonIndicator_CMFCVisualManager__UEAAXPEAVCDC__PEAVCMFCRibbonButton__VCRect__HH_Z(
-    CMFCVisualManager* pThis, CDC* pDC, CMFCRibbonButton* /*pButton*/, CRect /*rect*/, int /*bIsSelected*/, int /*bHighlighted*/)
+    CMFCVisualManager* pThis, CDC* pDC, CMFCRibbonButton* pButton, CRect rect, int bIsSelected, int bHighlighted)
 {
-    if (!pThis || !pDC) return;
+    // Retail 0x18cf30; the three state arguments are unused.
+    rect.left=rect.right-rect.Height(); rect.DeflateRect(1,1);
+    auto* global=VisualBaseGlobal();
+    ::FillRect(pDC->m_hDC,reinterpret_cast<RECT*>(&rect),*reinterpret_cast<HBRUSH*>(global+0x120));
+    COLORREF border=*reinterpret_cast<COLORREF*>(global+0x64);
+    impl__Draw3dRect_CDC__QEAAXPEBUtagRECT__KK_Z(pDC,reinterpret_cast<RECT*>(&rect),border,border);
+    CRect shadow=rect; shadow.OffsetRect(0,1);
+    impl__Draw_CMenuImages__SAXPEAVCDC__W4IMAGES_IDS_1_AEBVCRect__W4IMAGE_STATE_1_AEBVCSize___Z(pDC,0,shadow,3,CSize(0,0));
+    impl__Draw_CMenuImages__SAXPEAVCDC__W4IMAGES_IDS_1_AEBVCRect__W4IMAGE_STATE_1_AEBVCSize___Z(pDC,0,rect,0,CSize(0,0));
 }
-// CMFCVisualManager::OnDrawRibbonGalleryButton(...) -- retail delegates to two
-// gallery virtuals (vptr+0x480, vptr+0x490). CMFCRibbonGalleryIcon is not
-// declared in OpenMFC.
-// TODO(clean-room): transcribed partially -- gallery-button rasterization not
-// modeled.
 // Symbol: ?OnDrawRibbonGalleryButton@CMFCVisualManager@@UEAAXPEAVCDC@@PEAVCMFCRibbonGalleryIcon@@@Z
 extern "C" void MS_ABI impl__OnDrawRibbonGalleryButton_CMFCVisualManager__UEAAXPEAVCDC__PEAVCMFCRibbonGalleryIcon___Z(
-    CMFCVisualManager* pThis, CDC* pDC, void* /*pButton*/)
+    CMFCVisualManager* pThis, CDC* pDC, void* pButton)
 {
-    if (!pThis || !pDC) return;
+    // Retail 0x18db80.
+    RetailControlCall<COLORREF>(pThis,144,pDC,pButton);
+    RetailControlCall<void>(pThis,146,pDC,pButton);
 }
-// CMFCVisualManager::OnDrawRibbonKeyTip(...) -- retail draws a small key-tip
-// box (with the shortcut text) at the given rect. The by-value CString is
-// received as a pointer in the 5th argument slot (MSVC x64 passes non-trivial
-// classes by hidden pointer).
-// TODO(clean-room): transcribed partially -- key-tip rasterization not modeled.
 // Symbol: ?OnDrawRibbonKeyTip@CMFCVisualManager@@UEAAXPEAVCDC@@PEAVCMFCRibbonBaseElement@@VCRect@@V?$CStringT@_WV?$StrTraitMFC_DLL@_WV?$ChTraitsCRT@_W@ATL@@@@@ATL@@@Z
 extern "C" void MS_ABI impl__OnDrawRibbonKeyTip_CMFCVisualManager__UEAAXPEAVCDC__PEAVCMFCRibbonBaseElement__VCRect__V__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL___Z(
-    CMFCVisualManager* pThis, CDC* pDC, CMFCRibbonBaseElement* /*pElement*/, CRect /*rect*/, const CString& /*str*/)
+    CMFCVisualManager* pThis, CDC* pDC, CMFCRibbonBaseElement* pElement, CRect rect, CString str)
 {
-    if (!pThis || !pDC) return;
+    // Retail 0x18e790, including destruction of the by-value CString.
+    COLORREF text=::GetSysColor(COLOR_INFOTEXT),border=text;
+    if (pThis->m_hThemeToolTip) {
+        CRect theme=rect; theme.InflateRect(2,2);
+        ::DrawThemeBackground(pThis->m_hThemeToolTip,pDC?pDC->m_hDC:nullptr,1,0,reinterpret_cast<RECT*>(&theme),nullptr);
+        ::GetThemeColor(pThis->m_hThemeToolTip,1,0,3803,&text);
+        ::GetThemeColor(pThis->m_hThemeToolTip,1,0,3804,&border);
+    } else ::FillRect(pDC?pDC->m_hDC:nullptr,reinterpret_cast<RECT*>(&rect),::GetSysColorBrush(COLOR_INFOBK));
+    str.MakeUpper();
+    if (RetailControlCall<BOOL>(pElement,57)) text=*reinterpret_cast<COLORREF*>(VisualBaseGlobal()+0x44);
+    COLORREF old=RetailControlCall<COLORREF>(pDC,14,text);
+    RetailControlCall<int>(pDC,28,str.GetString(),str.GetLength(),&rect,static_cast<UINT>(0x25));
+    RetailControlCall<COLORREF>(pDC,14,old);
+    impl__Draw3dRect_CDC__QEAAXPEBUtagRECT__KK_Z(pDC,reinterpret_cast<RECT*>(&rect),border,border);
 }
-// CMFCVisualManager::OnDrawRibbonLaunchButton(...) -- retail reads the launch
-// button's pressed/hovered state and paints the small launch glyph (image at
-// index 0x23). CMFCRibbonLaunchButton is not declared in OpenMFC.
-// TODO(clean-room): transcribed partially -- launch-button rasterization not
-// modeled.
 // Symbol: ?OnDrawRibbonLaunchButton@CMFCVisualManager@@UEAAXPEAVCDC@@PEAVCMFCRibbonLaunchButton@@PEAVCMFCRibbonPanel@@@Z
 extern "C" void MS_ABI impl__OnDrawRibbonLaunchButton_CMFCVisualManager__UEAAXPEAVCDC__PEAVCMFCRibbonLaunchButton__PEAVCMFCRibbonPanel___Z(
-    CMFCVisualManager* pThis, CDC* pDC, void* /*pButton*/, CMFCRibbonPanel* /*pPanel*/)
+    CMFCVisualManager* pThis, CDC* pDC, void* pButton, CMFCRibbonPanel* pPanel)
 {
-    if (!pThis || !pDC) return;
+    // Retail 0x18cce0.
+    RetailControlCall<COLORREF>(pThis,144,pDC,pButton);
+    auto* global=impl__afxGlobalData__3UAFX_GLOBAL_DATA__A;
+    COLORREF color=*reinterpret_cast<COLORREF*>(global+(pPanel->m_bIsHighlighted?0x80:0x90));
+    int state=0;
+    if (RetailControlCall<BOOL>(pButton,57)) state=1;
+    else if (!RetailControlCall<BOOL>(pButton,54) && GetRValue(color)>192 && GetGValue(color)>192 && GetBValue(color)>192) state=3;
+    impl__Draw_CMenuImages__SAXPEAVCDC__W4IMAGES_IDS_1_AEBVCRect__W4IMAGE_STATE_1_AEBVCSize___Z(
+        pDC,0x23,static_cast<CMFCRibbonBaseElement*>(pButton)->m_rect,state,CSize(0,0));
+    RetailControlCall<void>(pThis,146,pDC,pButton);
 }
 // CMFCVisualManager::OnDrawRibbonMenuCheckFrame(...) -- retail fills the check
 // rect with a pattern brush and paints a clrBtnShadow/clrBtnDkShadow gradient
@@ -1472,40 +1494,14 @@ extern "C" void MS_ABI impl__OnEraseTabsButton_CMFCVisualManager__UEAAXPEAVCDC__
     VmFillSysColor(pDC, rect, COLOR_BTNFACE);
 }
 
-// CMFCVisualManager::OnEraseTabsFrame(CDC*, CRect, const CMFCBaseTabCtrl*) --
-// retail body (RVA 0x186c10, mfc140u):
-//     int n = pTabWnd->vftable[+0x428]();          // active-tab getter
-//     COLORREF clr = pTabWnd->vftable[+0x3c8](n);  // per-tab background color
-//     if (clr == (COLORREF)-1) return FALSE;
-//     pDC->FillSolidRect(&rect, clr);
-//     return TRUE;
-// (FillSolidRect is ?FillSolidRect@CDC@@QEAAXPEBUtagRECT@@K@Z, RVA 0x2a5aa0
-// (mfc140u).)  Both tab-control calls are virtual in retail.  Transcribed
-// non-virtually through the exported thunks, since OpenMFC's CMFCBaseTabCtrl
-// has no MSVC-layout vtable to index:
-//   * the active tab comes from impl__GetTabNumberToDetach(pTabWnd, -1) --
-//     retail's GetTabNumberToDetach (RVA 0x17040, mfc140u) substitutes
-//     the +0x154 active-tab index for -1, the same field retail's slot +0x428
-//     reads (in the CMFCBaseTabCtrl vftable at 0x1802dde38 (mfc140u) that
-//     slot points at RVA 0xdf30, an unexported `mov 0x154(%rcx),%eax; ret`),
-//     and OpenMFC's thunk returns GetActiveTab() there;
-//   * the colour comes from impl__GetTabBkColor -- slot +0x3c8 of that same
-//     vftable is ?GetTabBkColor@CMFCBaseTabCtrl@@UEBAKH@Z, RVA 0x199e0 (mfc140u).
-// DEVIATIONS: a derived control's override of either virtual is not reached,
-// and a NULL pTabWnd returns FALSE where retail would fault.  NOTE: OpenMFC's
-// GetTabBkColor thunk currently returns -1 for every tab (the per-tab record
-// +0x44 is unmodeled in tabs/CMFCBaseTabCtrl.cpp), so today this always takes
-// retail's FALSE branch; it paints once that colour is modeled.
 // Symbol: ?OnEraseTabsFrame@CMFCVisualManager@@UEAAHPEAVCDC@@VCRect@@PEBVCMFCBaseTabCtrl@@@Z
 extern "C" int MS_ABI impl__OnEraseTabsFrame_CMFCVisualManager__UEAAHPEAVCDC__VCRect__PEBVCMFCBaseTabCtrl___Z(
-    CMFCVisualManager* /*pThis*/, CDC* pDC, CRect rect, const CMFCBaseTabCtrl* pTabWnd)
+    CMFCVisualManager* pThis, CDC* pDC, CRect rect, const CMFCBaseTabCtrl* pTabWnd)
 {
-    if (pTabWnd == nullptr) return FALSE;
-    const int iActive = impl__GetTabNumberToDetach_CMFCBaseTabCtrl__MEBAHH_Z(pTabWnd, -1);
-    const unsigned long clr = impl__GetTabBkColor_CMFCBaseTabCtrl__UEBAKH_Z(pTabWnd, iActive);
-    if (clr == static_cast<unsigned long>(-1)) return FALSE;
-    const RECT r = VmRect(rect);
-    impl__FillSolidRect_CDC__QEAAXPEBUtagRECT__K_Z(pDC, &r, clr);
+    // Retail 0x186c10.
+    COLORREF color=RetailControlCall<COLORREF>(pTabWnd,121,RetailControlCall<int>(pTabWnd,133));
+    if (color==static_cast<COLORREF>(-1)) return FALSE;
+    RECT r=VmRect(rect); impl__FillSolidRect_CDC__QEAAXPEBUtagRECT__K_Z(pDC,&r,color);
     return TRUE;
 }
 
@@ -1868,31 +1864,19 @@ extern "C" void MS_ABI impl__OnFillSplitterBackground_CMFCVisualManager__UEAAXPE
     VmFillSysColor(pDC, rect, COLOR_BTNFACE);
 }
 
-// CMFCVisualManager::OnFillTab(CDC*, CRect, CBrush*, int iTab, BOOL bIsActive,
-// const CMFCBaseTabCtrl*) -- retail body (RVA 0x186b00, mfc140u):
-//     HBRUSH hbr = pbrFill ? pbrFill->m_hObject : NULL;
-//     if (bIsActive && !afxGlobalData[+0x264] && !afxGlobalData[+0x260]
-//         && (pTabWnd->vftable[+0x520]() || pTabWnd->vftable[+0x528]()
-//             || pTabWnd->vftable[+0x530]())
-//         && pTabWnd->vftable[+0x3c8](iTab) == (COLORREF)-1)
-//         hbr = <brush at afxGlobalData+0x110>;          // COLOR_WINDOW
-//     ::FillRect(pDC->m_hDC, &rectFill, hbr);
-// The three style predicates and the per-tab background-color getter are
-// CMFCBaseTabCtrl virtuals whose slots OpenMFC does not model, so only the
-// general arm -- fill with the caller's brush -- is transcribed.
-// TODO(clean-room): transcribed partially -- the active-tab special case that
-// substitutes the COLOR_WINDOW brush needs CMFCBaseTabCtrl vftable slots
-// +0x520/+0x528/+0x530/+0x3c8.
 // Symbol: ?OnFillTab@CMFCVisualManager@@UEAAXPEAVCDC@@VCRect@@PEAVCBrush@@HHPEBVCMFCBaseTabCtrl@@@Z
 extern "C" void MS_ABI impl__OnFillTab_CMFCVisualManager__UEAAXPEAVCDC__VCRect__PEAVCBrush__HHPEBVCMFCBaseTabCtrl___Z(
-    CMFCVisualManager* pThis, CDC* pDC, CRect rectFill, CBrush* pbrFill,
-    int /*iTab*/, int /*bIsActive*/, const CMFCBaseTabCtrl* /*pTabWnd*/)
+    CMFCVisualManager* pThis, CDC* pDC, CRect rectFill, CBrush* pbrFill, int iTab, int bIsActive, const CMFCBaseTabCtrl* pTabWnd)
 {
-    if (!pThis) return;
-    HDC hdc = VmHdc(pDC);
-    if (hdc == nullptr) return;
-    RECT r = VmRect(rectFill);
-    ::FillRect(hdc, &r, pbrFill != nullptr ? static_cast<HBRUSH>(pbrFill->GetSafeHandle()) : nullptr);
+    // Retail 0x186b00.
+    HBRUSH brush=pbrFill?static_cast<HBRUSH>(pbrFill->m_hObject):nullptr;
+    if (bIsActive) {
+        auto* global=VisualBaseGlobal();
+        if (!*reinterpret_cast<BOOL*>(global+0x264) && !*reinterpret_cast<BOOL*>(global+0x260) &&
+            (RetailControlCall<BOOL>(pTabWnd,164) || RetailControlCall<BOOL>(pTabWnd,165) || RetailControlCall<BOOL>(pTabWnd,166)) &&
+            RetailControlCall<COLORREF>(pTabWnd,121,iTab)==static_cast<COLORREF>(-1)) brush=*reinterpret_cast<HBRUSH*>(global+0x110);
+    }
+    ::FillRect(pDC->m_hDC,reinterpret_cast<RECT*>(&rectFill),brush);
 }
 
 // CMFCVisualManager::OnFillTasksGroupInterior(CDC*, CRect, BOOL) -- faithful
