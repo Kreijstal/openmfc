@@ -191,7 +191,7 @@ extern CRuntimeClass classCMFCRibbonMainPanelButton; // Defined by the ribbon fa
 extern CRuntimeClass classCMFCRibbonProgressBar; // Defined by the ribbon family.
 RIBBON_ELEMENTS_DESC(CMFCRibbonQuickAccessCustomizeButton, 672, 0xFFFF, &classCMFCRibbonButton);
 extern CRuntimeClass classCMFCRibbonQuickAccessToolBar; // Defined by the ribbon family.
-RIBBON_ELEMENTS_DESC(CMFCRibbonRecentFilesList, 1648, 0xFFFF, &classCMFCRibbonButtonsGroup);
+extern CRuntimeClass classCMFCRibbonRecentFilesList; // Defined by the ribbon family.
 extern CRuntimeClass classCMFCRibbonSeparator; // Defined by the ribbon family.
 extern CRuntimeClass classCMFCRibbonSlider; // Defined by the ribbon family.
 RIBBON_ELEMENTS_DESC(CMFCRibbonStatusBarCustomizeButton, 624, 0xFFFF, &classCMFCRibbonButton);

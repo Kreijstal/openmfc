@@ -176,7 +176,13 @@ CRuntimeClass classCMFCRibbonMainPanelButton={"CMFCRibbonMainPanelButton",624,0x
 RIBBON_CONCRETE_DESC(CMFCRibbonProgressBar, 408, 0xFFFF, &classCMFCRibbonBaseElement);
 RIBBON_ELEMENTS_DESC(CMFCRibbonQuickAccessCustomizeButton, 672, 0xFFFF, &classCMFCRibbonButton);
 RIBBON_CONCRETE_DESC(CMFCRibbonQuickAccessToolBar, 1744, 0xFFFF, &classCMFCRibbonButtonsGroup);
-RIBBON_ELEMENTS_DESC(CMFCRibbonRecentFilesList, 1648, 0xFFFF, &classCMFCRibbonButtonsGroup);
+// Retail dynamic factory 0x10f2e0 constructs the recent-files group.
+extern "C" void* MS_ABI impl__CreateObject_CMFCRibbonRecentFilesList__SAPEAVCObject__XZ();
+static CObject* AFXAPI CreateRibbonRecentFilesList() {
+    return static_cast<CObject*>(impl__CreateObject_CMFCRibbonRecentFilesList__SAPEAVCObject__XZ());
+}
+static CRuntimeClass* AFXAPI _openmfc_gb_CMFCRibbonRecentFilesList() { return &classCMFCRibbonButtonsGroup; }
+CRuntimeClass classCMFCRibbonRecentFilesList={"CMFCRibbonRecentFilesList",1648,0xffff,&CreateRibbonRecentFilesList,&_openmfc_gb_CMFCRibbonRecentFilesList,nullptr,nullptr};
 RIBBON_CONCRETE_DESC(CMFCRibbonSeparator, 392, 0xFFFF, &classCMFCRibbonBaseElement);
 RIBBON_CONCRETE_DESC(CMFCRibbonSlider, 480, 0xFFFF, &classCMFCRibbonBaseElement);
 RIBBON_ELEMENTS_DESC(CMFCRibbonStatusBarCustomizeButton, 624, 0xFFFF, &classCMFCRibbonButton);
