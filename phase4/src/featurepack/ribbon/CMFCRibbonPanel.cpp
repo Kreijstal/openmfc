@@ -582,7 +582,7 @@ extern "C" void MS_ABI impl__DoPaint_CMFCRibbonPanel__MEAAXPEAVCDC___Z(
     RECT clip{},intersection{};
     Call<int>(pDC,0xb0,&clip);
     if(!::IntersectRect(&intersection,reinterpret_cast<const RECT*>(&pThis->m_rect),&clip)) return;
-    COLORREF oldColor=::GetTextColor(pDC->m_hDC),textColor;
+    COLORREF oldColor=::GetTextColor(pDC->m_hAttribDC),textColor;
     if(pThis->m_pParent&&!pThis->m_pPaletteButton) {
         textColor=FrameCompatibleVirtualCall<0x450>(CMFCVisualManager::GetInstance(),&CMFCVisualManager::OnDrawRibbonPanel,
             pDC,pThis,pThis->m_rect,pThis->m_rectCaption);
