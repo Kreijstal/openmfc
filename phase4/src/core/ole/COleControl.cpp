@@ -56,6 +56,21 @@
 #include "detail/COleControlMetafileSupport.h"
 #include "detail/COleControlConnectionSupport.h"
 
+
+extern "C" BOOL MS_ABI impl__IsKindOf_CObject__QEBAHPEBUCRuntimeClass___Z(const CObject*, const CRuntimeClass*);
+extern "C" void* MS_ABI impl___0CArchiveStream__QEAA_PEAVCArchive___Z(void*, CArchive*);
+extern "C" void MS_ABI impl__AfxThrowArchiveException__YAXHPEB_W_Z(int, const wchar_t*);
+extern "C" long MS_ABI impl__Process_COleException__SAJPEBVCException___Z(const CException*);
+extern "C" CWnd* MS_ABI impl__SetFocus_CWnd__QEAAPEAV1_XZ(CWnd*);
+extern "C" int MS_ABI impl__ReflectChildNotify_CWnd__IEAAHI_K_JPEA_J_Z(CWnd*, unsigned int, unsigned __int64, __int64, __int64*);
+extern "C" int MS_ABI impl__ReadFromStream_CPropertySet__QEAAHPEAUIStream___Z(void*, IStream*);
+extern "C" void* MS_ABI impl__GetSection_CPropertySet__QEAAPEAVCPropertySection__U_GUID___Z(void*, const GUID*);
+extern "C" void* MS_ABI impl___0CPropbagPropExchange__QEAA_PEAUIPropertyBag__PEAUIErrorLog__HH_Z(void*, IPropertyBag*, IErrorLog*, int, int);
+extern "C" void MS_ABI impl___1CPropbagPropExchange__UEAA_XZ(void*);
+// Shared transcriptions of retail's private font helpers (CArchivePropExchange.cpp).
+IFont* OpenMfcCtlCreateFontFromStream(IStream*);
+int OpenMfcCtlIsSameFont(const void*, IFontDisp*);
+
 extern "C" CPoint* MS_ABI impl__SetWindowOrg_CDC__QEAA_AVCPoint__HH_Z(CDC*, CPoint*, int, int);
 
 // Dependencies used by the retail persistence and control-window paths.
@@ -1834,17 +1849,90 @@ extern "C" void MS_ABI impl__Load_COleControl__QEAAXPEB_WAEAVCDataPathProperty__
     auto* fn = reinterpret_cast<void (STDMETHODCALLTYPE*)(void*, const wchar_t*, unsigned int)>(vft[0xe0 / 8]);
     fn(pProp, lpszPath, 0);
 }
-// COleControl::LoadState(IStream*) — retail (0x1e0b40) wraps the stream in a
-// CArchive, invokes the virtual Serialize (vtable slot 0x10) and then clears
-// m_bModified while raising m_bInitialized|m_bAutoMenuEnable. The CArchive
-// construction is not modeled; report success without side effects.
-// Symbol: ?LoadState@COleControl@@IEAAJPEAUIStream@@@Z
-extern "C" long MS_ABI impl__LoadState_COleControl__IEAAJPEAUIStream___Z(
-    COleControl* pThis, void* /*pStream*/)
+
+namespace {
+IPersistStorage* CtlDefPersistStorage(COleControl* control)
 {
-    if (!pThis) return 0;   // S_OK
-    // TODO(clean-room): transcribed partially.
-    return 0;   // S_OK
+    // Retail 0x1f2de0 ff.: lazy default-handler interface, retained by control.
+    if (!control->m_pDefIPersistStorage)
+        control->m_pDefIPersistStorage = impl__QueryDefHandler_COleControl__IEAAPEAXAEBU_GUID___Z(control, IID_IPersistStorage);
+    return static_cast<IPersistStorage*>(control->m_pDefIPersistStorage);
+}
+void CtlResetPersistence(COleControl* control)
+{
+    CtlVirt<void (MS_ABI*)(COleControl*)>(control, 0x2e8)(control);
+    control->m_bInitialized = TRUE;
+    control->m_bCountOnAmbients = TRUE;
+    W3_CacheQuickActivateAmbients(nullptr);
+}
+void CtlFinishLoad(COleControl* control)
+{
+    control->m_bModified = FALSE;
+    control->m_bInitialized = TRUE;
+    control->m_bCountOnAmbients = TRUE;
+    W3_CacheQuickActivateAmbients(nullptr);
+}
+HRESULT CtlExceptionResult(CException* error)
+{
+    // EH funclets 0x2c0b5b, 0x2c0c9b, 0x2c0cd2, 0x2c0f92:
+    // persistence catches discard the exception's SCODE.
+    if (error) error->Delete();
+    return E_FAIL;
+}
+// CArchive's native destructor flushes. Keep that flush inside the persistence
+// exception boundary even though our C++ CArchive destructor is noexcept.
+class CtlPersistenceArchive : public CArchive {
+public:
+    CtlPersistenceArchive(CFile* file, UINT mode) : CArchive(file, mode) {}
+    ~CtlPersistenceArchive() noexcept(false)
+    {
+        try { if (GetFile()) Close(); }
+        catch (...) { Abort(); throw; }
+    }
+};
+struct CtlArchiveStream {
+    void* vptr;
+    CArchive* archive;
+    explicit CtlArchiveStream(CArchive* ar) { impl___0CArchiveStream__QEAA_PEAVCArchive___Z(this, ar); }
+    IStream* Get(CArchive* ar)
+    {
+        // Retail private helper 0x1ef698: Flush also rewinds loading buffers.
+        ar->Flush();
+        CFile* file = ar->GetFile();
+        if (impl__IsKindOf_CObject__QEBAHPEBUCRuntimeClass___Z(file, &COleStreamFile::classCOleStreamFile))
+            return static_cast<COleStreamFile*>(file)->m_lpStream;
+        archive = ar;
+        return reinterpret_cast<IStream*>(this);
+    }
+};
+static_assert(sizeof(CtlArchiveStream) == 0x10, "retail CArchiveStream");
+struct CtlBagExchange {
+    // CPropbagPropExchange ctor 0x1e7b40: base +0x18, bag/error +0x18/+0x20, saveAll +0x28.
+    alignas(void*) BYTE storage[0x30];
+    CtlBagExchange(IPropertyBag* bag, IErrorLog* log, BOOL loading, BOOL saveAll)
+    { impl___0CPropbagPropExchange__QEAA_PEAUIPropertyBag__PEAUIErrorLog__HH_Z(storage, bag, log, loading, saveAll); }
+    ~CtlBagExchange() { impl___1CPropbagPropExchange__UEAA_XZ(storage); }
+    CPropExchange* Get() { return reinterpret_cast<CPropExchange*>(storage); }
+};
+}
+
+// Retail mfc140u 0x1e0b40: load through a borrowed COleStreamFile.
+// Symbol: ?LoadState@COleControl@@IEAAJPEAUIStream@@@Z
+extern "C" long MS_ABI impl__LoadState_COleControl__IEAAJPEAUIStream___Z(COleControl* control, IStream* stream)
+{
+    HRESULT result = S_OK;
+    try {
+        COleStreamFile file(stream);
+        CtlPersistenceArchive archive(&file, CArchive::load);
+        CtlVirt<void (MS_ABI*)(COleControl*, CArchive*)>(control, 0x10)(control, &archive);
+    } catch (CException* error) {
+        // LoadState's catch funclet 0x2c0b2b resets before deleting the error.
+        CtlVirt<void (MS_ABI*)(COleControl*)>(control, 0x2e8)(control);
+        control->m_bInitialized = TRUE;
+        result = CtlExceptionResult(error);
+    }
+    CtlFinishLoad(control);
+    return result;
 }
 // COleControl::LockInPlaceActive(int) — retail (0x1e1730):
 //     if (!m_pControlSite) return FALSE;
@@ -2548,15 +2636,13 @@ wchar_t* COleControl::GetText() {
     return const_cast<wchar_t*>(m_strText.GetString());
 }
 const CString& COleControl::InternalGetText() { return m_strText; }
+extern "C" int MS_ABI impl__OnSetText_COleControl__IEAAHPEB_W_Z(COleControl*, const wchar_t*);
+extern "C" void MS_ABI impl__SetNotPermitted_COleControl__QEAAXXZ(COleControl*);
 void COleControl::SetText(const wchar_t* lpszText) {
-    CString newText = lpszText ? lpszText : L"";
-    if (m_strText == newText) return;
-    m_strText = newText;
-    if (OleControlState* state = GetOleControlState(this, true)) {
-        state->text = newText;
-    }
-    SetModifiedFlag(TRUE);
-    InvalidateControl();
+    // Retail 0x1edfb0: WM_SETTEXT routes windowed controls through OnSetText.
+    LRESULT result = m_hWnd ? ::SendMessageW(m_hWnd, WM_SETTEXT, 0, reinterpret_cast<LPARAM>(lpszText))
+                          : impl__OnSetText_COleControl__IEAAHPEB_W_Z(this, lpszText);
+    if (result == -1) impl__SetNotPermitted_COleControl__QEAAXXZ(this);
 }
 void COleControl::GetText(CString& strText) const { strText = m_strText; }
 long COleControl::GetReadyState() const {
@@ -2635,21 +2721,22 @@ void COleControl::OnAmbientPropertyChange(DISPID dispid) {
         InvalidateControl();
     }
 }
+extern "C" void* MS_ABI impl__GetStartPosition_CConnectionPoint__QEBAPEAU__POSITION__XZ(const void*);
+extern "C" void* MS_ABI impl__GetNextConnection_CConnectionPoint__QEBAPEAUIUnknown__AEAPEAU__POSITION___Z(const void*, void**);
 void COleControl::BoundPropertyChanged(DISPID dispid) {
-    OleControlState* state = GetOleControlState(this, false);
-    if (state) {
-        for (auto* sink : state->propSinks) {
-            if (sink) sink->OnChanged(dispid);
-        }
+    // Retail 0x1eeb40 only notifies; it does not mark the control dirty.
+    void* pos = impl__GetStartPosition_CConnectionPoint__QEBAPEAU__POSITION__XZ(&m_xPropConnPt);
+    while (pos) {
+        auto* sink = static_cast<IPropertyNotifySink*>(impl__GetNextConnection_CConnectionPoint__QEBAPEAUIUnknown__AEAPEAU__POSITION___Z(&m_xPropConnPt, &pos));
+        if (sink) sink->OnChanged(dispid);
     }
-    SetModifiedFlag(TRUE);
-    InvalidateControl();
 }
 BOOL COleControl::BoundPropertyRequestEdit(DISPID dispid) {
-    OleControlState* state = GetOleControlState(this, false);
-    if (!state) return TRUE;
-    for (auto* sink : state->propSinks) {
-        if (sink && FAILED(sink->OnRequestEdit(dispid))) return FALSE;
+    // Retail 0x1eebd0 vetoes any result other than S_OK (including S_FALSE).
+    void* pos = impl__GetStartPosition_CConnectionPoint__QEBAPEAU__POSITION__XZ(&m_xPropConnPt);
+    while (pos) {
+        auto* sink = static_cast<IPropertyNotifySink*>(impl__GetNextConnection_CConnectionPoint__QEBAPEAUIUnknown__AEAPEAU__POSITION___Z(&m_xPropConnPt, &pos));
+        if (sink && sink->OnRequestEdit(dispid) != S_OK) return FALSE;
     }
     return TRUE;
 }
@@ -5041,14 +5128,26 @@ extern "C" LRESULT MS_ABI impl__OnSetMessageString_COleControl__IEAA_J_K_J_Z(
     return 0;
 }
 
-// COleControl::OnSetText() — retail mfc140u RVA 0x1ee000 compares against the
-// current text and performs stock-property/event and window-procedure work.
-// That complete path is not reconstructed here.
+// Retail mfc140u RVA 0x1ee000: stock-property vetoes precede text mutation.
 // Symbol: ?OnSetText@COleControl@@IEAAHPEB_W@Z
 extern "C" int MS_ABI impl__OnSetText_COleControl__IEAAHPEB_W_Z(
-    COleControl* /*pThis*/, const wchar_t* /*lpszText*/)
+    COleControl* pThis, const wchar_t* lpszText)
 {
-    return FALSE;
+    const CString oldText = pThis->InternalGetText();
+    if (lpszText ? wcscmp(oldText.GetString(), lpszText) == 0 : oldText.IsEmpty()) return 0;
+    const auto* map = CtlVirt<const CtlDispMap* (MS_ABI*)(COleControl*)>(pThis, 0x70)(pThis);
+    const DWORD supported = *map->stockMask;
+    if ((supported & 2) && !pThis->BoundPropertyRequestEdit(DISPID_CAPTION)) return -1;
+    if ((supported & 0x10) && !pThis->BoundPropertyRequestEdit(DISPID_TEXT)) return -1;
+    pThis->m_strText.SetString(lpszText, lpszText ? static_cast<int>(wcslen(lpszText)) : 0);
+    pThis->m_bModified = TRUE;
+    LRESULT result = 0;
+    if (pThis->m_hWnd)
+        result = CtlVirt<LRESULT (MS_ABI*)(COleControl*, UINT, WPARAM, LPARAM)>(pThis, 0x248)(pThis, WM_SETTEXT, 0, reinterpret_cast<LPARAM>(lpszText));
+    CtlVirt<void (MS_ABI*)(COleControl*)>(pThis, 0x380)(pThis);
+    if (supported & 2) pThis->BoundPropertyChanged(DISPID_CAPTION);
+    if (supported & 0x10) pThis->BoundPropertyChanged(DISPID_TEXT);
+    return static_cast<int>(result);
 }
 
 // COleControl::OnShowToolBars() — retail mfc140u RVA 0x1e5580 calls through
@@ -5307,11 +5406,18 @@ extern "C" void MS_ABI impl__ResizeOpenControl_COleControl__IEAAXHH_Z(COleContro
     CtlVirt<void (MS_ABI*)(COleControl*, int, int)>(pThis, 0x4f0)(pThis, cx, cy);
 }
 
-// Retail wraps the stream in CArchive and serializes control state; archive
-// backing is not modeled.
+// Retail mfc140u 0x1e0ab0: save through a borrowed COleStreamFile.
 // Symbol: ?SaveState@COleControl@@IEAAJPEAUIStream@@@Z
-extern "C" long MS_ABI impl__SaveState_COleControl__IEAAJPEAUIStream___Z(void* /*struct*/* p0) {
-    return 0;
+extern "C" long MS_ABI impl__SaveState_COleControl__IEAAJPEAUIStream___Z(COleControl* control, IStream* stream)
+{
+    try {
+        COleStreamFile file(stream);
+        CtlPersistenceArchive archive(&file, CArchive::store);
+        CtlVirt<void (MS_ABI*)(COleControl*, CArchive*)>(control, 0x10)(control, &archive);
+        return S_OK;
+    } catch (CException* error) {
+        return CtlExceptionResult(error);
+    }
 }
 
 // Retail's windowless path translates rectangles and calls the site; that path
@@ -5346,19 +5452,140 @@ extern "C" void MS_ABI impl__SendAdvise_COleControl__IEAAXI_Z(
 }
 
 // Symbol: ?SerializeExtent@COleControl@@QEAAXAEAVCArchive@@@Z
-extern "C" void MS_ABI impl__SerializeExtent_COleControl__QEAAXAEAVCArchive___Z(void* /*class*/* p0) {}
+extern "C" void MS_ABI impl__SerializeExtent_COleControl__QEAAXAEAVCArchive___Z(COleControl* control, CArchive* archive)
+{
+    // Retail mfc140u 0x1ef9e0: load requests SetExtent through IOleObject.
+    if (archive->IsLoading()) {
+        SIZE extent;
+        *archive >> extent.cx >> extent.cy;
+        if (extent.cx != control->m_cxExtent || extent.cy != control->m_cyExtent) {
+            void* object = &control->m_xOleObject;
+            ComSlot<HRESULT (MS_ABI*)(void*, DWORD, SIZE*)>(object, 17)(object, DVASPECT_CONTENT, &extent);
+        }
+    } else {
+        *archive << control->m_cxExtent << control->m_cyExtent;
+    }
+}
 
 // Symbol: ?SerializeStockProps@COleControl@@QEAAXAEAVCArchive@@@Z
-extern "C" void MS_ABI impl__SerializeStockProps_COleControl__QEAAXAEAVCArchive___Z(void* /*class*/* p0) {}
+extern "C" void MS_ABI impl__SerializeStockProps_COleControl__QEAAXAEAVCArchive___Z(COleControl* control, CArchive* archive)
+{
+    // Retail mfc140u 0x1ed300: positional format selected by the stock mask.
+    const auto* map = CtlVirt<const CtlDispMap* (MS_ABI*)(COleControl*)>(control, 0x70)(control);
+    const DWORD supported = *map->stockMask;
+    if (archive->IsLoading()) {
+        DWORD stored;
+        *archive >> stored;
+        if (supported & 0x12) {
+            CString text;
+            if (stored & 0x12) *archive >> text;
+            try {
+                impl__SetText_COleControl__QEAAXPEB_W_Z(control, text.GetString());
+            } catch (CException* error) {
+                error->Delete();
+            }
+        }
+        if (supported & 8) {
+            if (stored & 8) *archive >> control->m_clrForeColor;
+            else control->m_clrForeColor = impl__AmbientForeColor_COleControl__QEAAKXZ(control);
+        }
+        if (supported & 1) {
+            if (stored & 1) *archive >> control->m_clrBackColor;
+            else control->m_clrBackColor = impl__AmbientBackColor_COleControl__QEAAKXZ(control);
+        }
+        if (supported & 4) {
+            IFont* font = nullptr;
+            if (stored & 4) {
+                BYTE marker;
+                *archive >> marker;
+                if (marker != 0xff) {
+                    CtlArchiveStream stream(archive);
+                    font = OpenMfcCtlCreateFontFromStream(stream.Get(archive));
+                }
+            }
+            if (font) {
+                impl__SetFont_CFontHolder__QEAAXPEAUIFont___Z(&control->m_font, font);
+            } else {
+                IFontDisp* ambient = impl__AmbientFont_COleControl__QEAAPEAUIFontDisp__XZ(control);
+                impl__InitializeFont_CFontHolder__QEAAXPEBUtagFONTDESC__PEAUIDispatch___Z(&control->m_font, nullptr, ambient);
+                if (ambient) ambient->Release();
+            }
+            CtlVirt<void (MS_ABI*)(COleControl*)>(control, 0x388)(control);
+        }
+        if (supported & 0x20) {
+            if (stored & 0x20) {
+                short old = control->m_sBorderStyle;
+                *archive >> control->m_sBorderStyle;
+                if (old != control->m_sBorderStyle) CtlToggleFrameStyle(control->m_hWnd, GWL_STYLE, WS_BORDER);
+            } else control->m_sBorderStyle = 0;
+        }
+        if (supported & 0x40) {
+            if (stored & 0x40) {
+                BOOL old = control->m_bEnabled;
+                *archive >> control->m_bEnabled;
+                if (old != control->m_bEnabled && control->m_hWnd) ::EnableWindow(control->m_hWnd, control->m_bEnabled);
+            } else control->m_bEnabled = TRUE;
+        }
+        if (supported & 0x80) {
+            if (stored & 0x80) {
+                short old = control->m_sAppearance;
+                *archive >> control->m_sAppearance;
+                if (old != control->m_sAppearance) CtlToggleFrameStyle(control->m_hWnd, GWL_EXSTYLE, WS_EX_CLIENTEDGE);
+            } else control->m_sAppearance = impl__AmbientAppearance_COleControl__QEAAFXZ(control);
+        }
+    } else {
+        *archive << supported;
+        if (supported & 0x12) *archive << control->m_strText;
+        if (supported & 8) *archive << control->m_clrForeColor;
+        if (supported & 1) *archive << control->m_clrBackColor;
+        if (supported & 4) {
+            BOOL saved = FALSE;
+            if (control->m_font.m_pFont) {
+                IFontDisp* ambient = impl__AmbientFont_COleControl__QEAAPEAUIFontDisp__XZ(control);
+                if (!OpenMfcCtlIsSameFont(&control->m_font, ambient)) {
+                    IPersistStream* persist = nullptr;
+                    if (SUCCEEDED(control->m_font.m_pFont->QueryInterface(IID_IPersistStream, reinterpret_cast<void**>(&persist)))) {
+                        *archive << BYTE(0);
+                        CtlArchiveStream stream(archive);
+                        saved = SUCCEEDED(::OleSaveToStream(persist, stream.Get(archive)));
+                        persist->Release();
+                        if (!saved) impl__AfxThrowArchiveException__YAXHPEB_W_Z(1, nullptr);
+                    }
+                }
+                if (ambient) ambient->Release();
+            }
+            if (!saved) *archive << BYTE(0xff);
+        }
+        if (supported & 0x20) *archive << control->m_sBorderStyle;
+        if (supported & 0x40) *archive << control->m_bEnabled;
+        if (supported & 0x80) *archive << control->m_sAppearance;
+    }
+}
 
 // Symbol: ?SerializeVersion@COleControl@@QEAAKAEAVCArchive@@KH@Z
-extern "C" unsigned long MS_ABI impl__SerializeVersion_COleControl__QEAAKAEAVCArchive__KH_Z(void* /*class*/* p0, unsigned long p1, int p2) {
-    return 0;
+extern "C" unsigned long MS_ABI impl__SerializeVersion_COleControl__QEAAKAEAVCArchive__KH_Z(COleControl* control, CArchive* archive, unsigned long version, int convertDefault)
+{
+    // Retail mfc140u 0x1ef930.
+    if (archive->IsLoading()) {
+        *archive >> control->m_dwVersionLoaded;
+        return control->m_dwVersionLoaded;
+    }
+    if (!convertDefault) version = control->m_dwVersionLoaded;
+    *archive << version;
+    return version;
 }
 
 // Symbol: ?SetFocus@COleControl@@QEAAPEAVCWnd@@XZ
-extern "C" void* MS_ABI impl__SetFocus_COleControl__QEAAPEAVCWnd__XZ() {
-    return nullptr;
+extern "C" CWnd* MS_ABI impl__SetFocus_COleControl__QEAAPEAVCWnd__XZ(COleControl* control)
+{
+    // Retail mfc140u 0x1e6690: windowless focus belongs to the site.
+    if (control->m_bInPlaceActive && control->m_bInPlaceSiteWndless) {
+        CWnd* previous = impl__GetFocus_COleControl__QEAAPEAVCWnd__XZ(control);
+        void* site = control->m_pInPlaceSite;
+        ComSlot<HRESULT (MS_ABI*)(void*, BOOL)>(site, 22)(site, TRUE);
+        return previous;
+    }
+    return impl__SetFocus_CWnd__QEAAPEAV1_XZ(control);
 }
 
 // Symbol: ?SetInitialDataFormats@COleControl@@MEAAXXZ
@@ -5379,20 +5606,75 @@ extern "C" void MS_ABI impl__SetInitialDataFormats_COleControl__MEAAXXZ(COleCont
 }
 
 // Symbol: ?SetNotPermitted@COleControl@@QEAAXXZ
-extern "C" void MS_ABI impl__SetNotPermitted_COleControl__QEAAXXZ() {}
+extern "C" void MS_ABI impl__SetNotPermitted_COleControl__QEAAXXZ(COleControl* control)
+{
+    // Retail mfc140u 0x1eec60.
+    impl__ThrowError_COleControl__QEAAXJII_Z(control, static_cast<LONG>(0x800a0183), 0xfebe, UINT_MAX);
+}
 
 // Symbol: ?SetNotSupported@COleControl@@QEAAXXZ
-extern "C" void MS_ABI impl__SetNotSupported_COleControl__QEAAXXZ() {}
+extern "C" void MS_ABI impl__SetNotSupported_COleControl__QEAAXXZ(COleControl* control)
+{
+    // Retail mfc140u 0x1eec80.
+    impl__ThrowError_COleControl__QEAAXJII_Z(control, static_cast<LONG>(0x800a017f), 0xfebc, UINT_MAX);
+}
 
 // Symbol: ?SetPropsetData@COleControl@@IEAAHPEAUtagFORMATETC@@PEAUtagSTGMEDIUM@@AEBU_GUID@@@Z
 extern "C" int MS_ABI impl__SetPropsetData_COleControl__IEAAHPEAUtagFORMATETC__PEAUtagSTGMEDIUM__AEBU_GUID___Z(
-    COleControl* /*control*/, FORMATETC* /*format*/, STGMEDIUM* /*medium*/, const GUID* /*id*/) {
-    return 0;
+    COleControl* control, FORMATETC* format, STGMEDIUM* medium, const GUID* id)
+{
+    // Retail mfc140u 0x1f17d0. Only storage-backed streams are released here.
+    if (!format || !medium) impl__AfxThrowInvalidArgException__YAXXZ();
+    IStream* stream = nullptr;
+    IStorage* storage = nullptr;
+    if (medium->tymed == TYMED_ISTREAM) stream = medium->pstm;
+    else if (medium->tymed == TYMED_ISTORAGE) {
+        storage = medium->pstg;
+        if (!storage) impl__AfxThrowInvalidArgException__YAXXZ();
+        if (FAILED(storage->OpenStream(L"Contents", nullptr, 0x10, 0, &stream))) return FALSE;
+    } else return FALSE;
+    if (!stream) impl__AfxThrowInvalidArgException__YAXXZ();
+    struct PropertySet {
+        alignas(void*) BYTE data[0x58];
+        PropertySet() { impl___0CPropertySet__QEAA_U_GUID___Z(data, &GUID_NULL); }
+        ~PropertySet() { impl___1CPropertySet__QEAA_XZ(data); }
+    } props;
+    if (!impl__ReadFromStream_CPropertySet__QEAAHPEAUIStream___Z(props.data, stream)) return FALSE;
+    void* section = impl__GetSection_CPropertySet__QEAAPEAVCPropertySection__U_GUID___Z(props.data, id);
+    if (!section) return FALSE;
+    control->m_bConvertVBX = std::memcmp(id, &kCtlPropertySets[1], sizeof(GUID)) == 0;
+    alignas(void*) BYTE exchange[0x30];
+    impl___0CPropsetPropExchange__QEAA_AEAVCPropertySection__PEAUIStorage__H_Z(exchange, section, storage, TRUE);
+    BOOL exchanged = FALSE;
+    try {
+        CtlVirt<void (MS_ABI*)(COleControl*, CPropExchange*)>(control, 0x2e0)(control, reinterpret_cast<CPropExchange*>(exchange));
+        exchanged = TRUE;
+    } catch (CException* error) {
+        error->Delete();
+    }
+    impl__BoundPropertyChanged_COleControl__QEAAXJ_Z(control, -1);
+    impl__InvalidateControl_COleControl__QEAAXPEBUtagRECT__H_Z(control, nullptr, TRUE);
+    control->m_bModified = FALSE;
+    control->m_bInitialized = TRUE;
+    control->m_bCountOnAmbients = TRUE;
+    control->m_bConvertVBX = FALSE;
+    if (storage) stream->Release();
+    impl__BoundPropertyChanged_COleControl__QEAAXJ_Z(control, -1);
+    return exchanged;
 }
 
 // Symbol: ?SetRectInContainer@COleControl@@QEAAHPEBUtagRECT@@@Z
-extern "C" int MS_ABI impl__SetRectInContainer_COleControl__QEAAHPEBUtagRECT___Z(const void* /*struct*/* p0) {
-    return 0;
+extern "C" int MS_ABI impl__SetRectInContainer_COleControl__QEAAHPEBUtagRECT___Z(COleControl* control, const RECT* rect)
+{
+    // Retail mfc140u 0x1e02f0 ignores the site's HRESULT.
+    void* site = control->m_pInPlaceSite;
+    if (site && control->m_bInPlaceActive) {
+        ComSlot<HRESULT (MS_ABI*)(void*, const RECT*)>(site, 14)(site, rect);
+        return TRUE;
+    }
+    if (!control->m_bOpen) return FALSE;
+    impl__ResizeOpenControl_COleControl__IEAAXHH_Z(control, rect->right - rect->left, rect->bottom - rect->top);
+    return TRUE;
 }
 
 // Symbol: ?ThrowError@COleControl@@QEAAXJII@Z
@@ -5424,21 +5706,65 @@ extern "C" void MS_ABI impl__ThrowError_COleControl__QEAAXJPEB_WI_Z(
 }
 
 // Symbol: ?TransformCoords@COleControl@@QEAAXPEAU_POINTL@@PEAUtagPOINTF@@K@Z
-extern "C" void MS_ABI impl__TransformCoords_COleControl__QEAAXPEAU_POINTL__PEAUtagPOINTF__K_Z(void* /*struct*/* p0, void* /*struct*/* p1, unsigned long p2) {}
+extern "C" void MS_ABI impl__TransformCoords_COleControl__QEAAXPEAU_POINTL__PEAUtagPOINTF__K_Z(COleControl* control, POINTL* himetric, POINTF* container, unsigned long flags)
+{
+    // Retail mfc140u 0x1e17a0: site first, then an unscaled numeric conversion.
+    void* site = control->m_pControlSite;
+    if (site && SUCCEEDED(ComSlot<HRESULT (MS_ABI*)(void*, POINTL*, POINTF*, DWORD)>(site, 6)(site, himetric, container, flags))) return;
+    if (flags & 8) {
+        himetric->x = static_cast<LONG>(container->x);
+        himetric->y = static_cast<LONG>(container->y);
+    } else {
+        container->x = static_cast<float>(himetric->x);
+        container->y = static_cast<float>(himetric->y);
+    }
+}
 
 // Symbol: ?TranslateColor@COleControl@@QEAAKKPEAUHPALETTE__@@@Z
-extern "C" unsigned long MS_ABI impl__TranslateColor_COleControl__QEAAKKPEAUHPALETTE_____Z(unsigned long p0, void* /*struct*/* p1) {
-    return 0;
+extern "C" unsigned long MS_ABI impl__TranslateColor_COleControl__QEAAKKPEAUHPALETTE_____Z(COleControl* /*control*/, unsigned long color, HPALETTE palette)
+{
+    // Retail mfc140u 0x1e1af0 ignores OleTranslateColor's HRESULT.
+    COLORREF translated = 0;
+    ::OleTranslateColor(color, palette, &translated);
+    return translated;
 }
 
 // Symbol: ?WillAmbientsBeValidDuringLoad@COleControl@@QEAAHXZ
-extern "C" int MS_ABI impl__WillAmbientsBeValidDuringLoad_COleControl__QEAAHXZ() {
-    return 0;
+extern "C" int MS_ABI impl__WillAmbientsBeValidDuringLoad_COleControl__QEAAHXZ(COleControl* control)
+{
+    // Retail mfc140u 0x1e1eb0, bit 3 at +0x160.
+    return control->m_bCountOnAmbients;
 }
 
 // Symbol: ?WindowProc@COleControl@@UEAA_JI_K_J@Z
-extern "C" __int64 MS_ABI impl__WindowProc_COleControl__UEAA_JI_K_J_Z(unsigned int p0, unsigned __int64 p1, __int64 p2) {
-    return 0;
+extern "C" __int64 MS_ABI impl__WindowProc_COleControl__UEAA_JI_K_J_Z(COleControl* control, unsigned int message, unsigned __int64 wParam, __int64 lParam)
+{
+    // Retail mfc140u 0x1e1f50: pin lifetime across reflection and site filters.
+    impl__ExternalAddRef_CCmdTarget__QEAAKXZ(control);
+    __int64 result = 0;
+    BOOL reflected = FALSE;
+    switch (message) {
+    case 0x202b: case 0x202c: case 0x202d: case 0x202e: case 0x202f:
+    case 0x2039: case 0x204e: case 0x2111: case 0x2114: case 0x2115:
+    case 0x2132: case 0x2133: case 0x2134: case 0x2135: case 0x2136:
+    case 0x2137: case 0x2138: case 0x2210:
+        reflected = impl__ReflectChildNotify_CWnd__IEAAHI_K_JPEA_J_Z(control, message - 0x2000, wParam, lParam, &result);
+    }
+    if (!reflected) {
+        void* site = control->m_pSimpleFrameSite;
+        DWORD cookie;
+        HRESULT filtered = site ? ComSlot<HRESULT (MS_ABI*)(void*, HWND, UINT, WPARAM, LPARAM, __int64*, DWORD*)>(site, 3)(site, control->m_hWnd, message, wParam, lParam, &result, &cookie) : E_FAIL;
+        if (FAILED(filtered) || filtered == S_OK) {
+            if (!impl__IgnoreWindowMessage_COleControl__IEAAHI_K_JPEA_J_Z(control, message, wParam, lParam, &result))
+                result = impl__WindowProc_CWnd__MEAA_JI_K_J_Z(control, message, wParam, lParam);
+            if (filtered == S_OK) {
+                site = control->m_pSimpleFrameSite;
+                if (site) ComSlot<HRESULT (MS_ABI*)(void*, HWND, UINT, WPARAM, LPARAM, __int64*, DWORD)>(site, 4)(site, control->m_hWnd, message, wParam, lParam, &result, cookie);
+            }
+        }
+    }
+    impl__ExternalRelease_CCmdTarget__QEAAKXZ(control);
+    return result;
 }
 
 // XOleObject::Advise — retail mfc140u 0x1e76e0 (this = +0x268, no state switch):
@@ -5803,23 +6129,35 @@ extern "C" long MS_ABI impl__GetCanonicalFormatEtc_XDataObject_COleControl__UEAA
 }
 
 // Symbol: ?GetClassID@XPersistMemory@COleControl@@UEAAJPEAU_GUID@@@Z
-extern "C" long MS_ABI impl__GetClassID_XPersistMemory_COleControl__UEAAJPEAU_GUID___Z(void* /*struct*/* p0) {
-    return 0;
+extern "C" long MS_ABI impl__GetClassID_XPersistMemory_COleControl__UEAAJPEAU_GUID___Z(void* iface, GUID* clsid)
+{
+    // Retail mfc140u 0x1f34d0.
+    COleControl* control = CtlFromIface(iface, offsetof(COleControl, m_xPersistMemory));
+    return CtlVirt<HRESULT (MS_ABI*)(COleControl*, GUID*)>(control, 0x300)(control, clsid);
 }
 
 // Symbol: ?GetClassID@XPersistPropertyBag@COleControl@@UEAAJPEAU_GUID@@@Z
-extern "C" long MS_ABI impl__GetClassID_XPersistPropertyBag_COleControl__UEAAJPEAU_GUID___Z(void* /*struct*/* p0) {
-    return 0;
+extern "C" long MS_ABI impl__GetClassID_XPersistPropertyBag_COleControl__UEAAJPEAU_GUID___Z(void* iface, GUID* clsid)
+{
+    // Retail mfc140u 0x1e84a0.
+    COleControl* control = CtlFromIface(iface, offsetof(COleControl, m_xPersistPropertyBag));
+    return CtlVirt<HRESULT (MS_ABI*)(COleControl*, GUID*)>(control, 0x300)(control, clsid);
 }
 
 // Symbol: ?GetClassID@XPersistStorage@COleControl@@UEAAJPEAU_GUID@@@Z
-extern "C" long MS_ABI impl__GetClassID_XPersistStorage_COleControl__UEAAJPEAU_GUID___Z(void* /*struct*/* p0) {
-    return 0;
+extern "C" long MS_ABI impl__GetClassID_XPersistStorage_COleControl__UEAAJPEAU_GUID___Z(void* iface, GUID* clsid)
+{
+    // Retail mfc140u 0x1f2de0.
+    COleControl* control = CtlFromIface(iface, offsetof(COleControl, m_xPersistStorage));
+    return CtlVirt<HRESULT (MS_ABI*)(COleControl*, GUID*)>(control, 0x300)(control, clsid);
 }
 
 // Symbol: ?GetClassID@XPersistStreamInit@COleControl@@UEAAJPEAU_GUID@@@Z
-extern "C" long MS_ABI impl__GetClassID_XPersistStreamInit_COleControl__UEAAJPEAU_GUID___Z(void* /*struct*/* p0) {
-    return 0;
+extern "C" long MS_ABI impl__GetClassID_XPersistStreamInit_COleControl__UEAAJPEAU_GUID___Z(void* iface, GUID* clsid)
+{
+    // Retail mfc140u 0x1f32e0.
+    COleControl* control = CtlFromIface(iface, offsetof(COleControl, m_xPersistStreamInit));
+    return CtlVirt<HRESULT (MS_ABI*)(COleControl*, GUID*)>(control, 0x300)(control, clsid);
 }
 
 // XProvideClassInfo::GetClassInfo — retail mfc140u 0x1df0f0 (this = +0x2a0):
@@ -6269,8 +6607,10 @@ extern "C" long MS_ABI impl__GetWindow_XOleInPlaceObject_COleControl__UEAAJPEAPE
 }
 
 // Symbol: ?HandsOffStorage@XPersistStorage@COleControl@@UEAAJXZ
-extern "C" long MS_ABI impl__HandsOffStorage_XPersistStorage_COleControl__UEAAJXZ() {
-    return 0;
+extern "C" long MS_ABI impl__HandsOffStorage_XPersistStorage_COleControl__UEAAJXZ(void* iface)
+{
+    // Retail mfc140u 0x1f3220.
+    return CtlDefPersistStorage(CtlFromIface(iface, offsetof(COleControl, m_xPersistStorage)))->HandsOffStorage();
 }
 
 // XOleInPlaceObject::InPlaceDeactivate — retail mfc140u 0x1e5650:
@@ -6329,38 +6669,67 @@ extern "C" long MS_ABI impl__InitFromData_XOleObject_COleControl__UEAAJPEAUIData
 }
 
 // Symbol: ?InitNew@XPersistMemory@COleControl@@UEAAJXZ
-extern "C" long MS_ABI impl__InitNew_XPersistMemory_COleControl__UEAAJXZ() {
-    return 0;
+extern "C" long MS_ABI impl__InitNew_XPersistMemory_COleControl__UEAAJXZ(void* iface)
+{
+    // Retail mfc140u 0x1f3620.
+    COleControl* control = CtlFromIface(iface, offsetof(COleControl, m_xPersistMemory));
+    CtlModuleScope state(control);
+    CtlResetPersistence(control);
+    return S_OK;
 }
 
 // Symbol: ?InitNew@XPersistPropertyBag@COleControl@@UEAAJXZ
-extern "C" long MS_ABI impl__InitNew_XPersistPropertyBag_COleControl__UEAAJXZ() {
-    return 0;
+extern "C" long MS_ABI impl__InitNew_XPersistPropertyBag_COleControl__UEAAJXZ(void* iface)
+{
+    // Retail mfc140u 0x1e84c0.
+    COleControl* control = CtlFromIface(iface, offsetof(COleControl, m_xPersistPropertyBag));
+    CtlModuleScope state(control);
+    CtlResetPersistence(control);
+    return S_OK;
 }
 
 // Symbol: ?InitNew@XPersistStorage@COleControl@@UEAAJPEAUIStorage@@@Z
-extern "C" long MS_ABI impl__InitNew_XPersistStorage_COleControl__UEAAJPEAUIStorage___Z(void* /*struct*/* p0) {
-    return 0;
+extern "C" long MS_ABI impl__InitNew_XPersistStorage_COleControl__UEAAJPEAUIStorage___Z(void* iface, IStorage* storage)
+{
+    // Retail mfc140u 0x1f2e60 ignores the default handler's result.
+    COleControl* control = CtlFromIface(iface, offsetof(COleControl, m_xPersistStorage));
+    CtlModuleScope state(control);
+    CtlDefPersistStorage(control)->InitNew(storage);
+    CtlResetPersistence(control);
+    return S_OK;
 }
 
 // Symbol: ?InitNew@XPersistStreamInit@COleControl@@UEAAJXZ
-extern "C" long MS_ABI impl__InitNew_XPersistStreamInit_COleControl__UEAAJXZ() {
-    return 0;
+extern "C" long MS_ABI impl__InitNew_XPersistStreamInit_COleControl__UEAAJXZ(void* iface)
+{
+    // Retail mfc140u 0x1f33e0.
+    COleControl* control = CtlFromIface(iface, offsetof(COleControl, m_xPersistStreamInit));
+    CtlModuleScope state(control);
+    CtlResetPersistence(control);
+    return S_OK;
 }
 
 // Symbol: ?IsDirty@XPersistMemory@COleControl@@UEAAJXZ
-extern "C" long MS_ABI impl__IsDirty_XPersistMemory_COleControl__UEAAJXZ() {
-    return 0;
+extern "C" long MS_ABI impl__IsDirty_XPersistMemory_COleControl__UEAAJXZ(void* iface)
+{
+    // Retail mfc140u 0x1f34f0.
+    return CtlFromIface(iface, offsetof(COleControl, m_xPersistMemory))->m_bModified ? S_OK : S_FALSE;
 }
 
 // Symbol: ?IsDirty@XPersistStorage@COleControl@@UEAAJXZ
-extern "C" long MS_ABI impl__IsDirty_XPersistStorage_COleControl__UEAAJXZ() {
-    return 0;
+extern "C" long MS_ABI impl__IsDirty_XPersistStorage_COleControl__UEAAJXZ(void* iface)
+{
+    // Retail mfc140u 0x1f2e00: only S_OK makes the handler dirty.
+    COleControl* control = CtlFromIface(iface, offsetof(COleControl, m_xPersistStorage));
+    HRESULT result = CtlDefPersistStorage(control)->IsDirty();
+    return result == S_OK || control->m_bModified ? S_OK : S_FALSE;
 }
 
 // Symbol: ?IsDirty@XPersistStreamInit@COleControl@@UEAAJXZ
-extern "C" long MS_ABI impl__IsDirty_XPersistStreamInit_COleControl__UEAAJXZ() {
-    return 0;
+extern "C" long MS_ABI impl__IsDirty_XPersistStreamInit_COleControl__UEAAJXZ(void* iface)
+{
+    // Retail mfc140u 0x1f3300.
+    return CtlFromIface(iface, offsetof(COleControl, m_xPersistStreamInit))->m_bModified ? S_OK : S_FALSE;
 }
 
 // Symbol: ?IsUpToDate@XOleObject@COleControl@@UEAAJXZ
@@ -6369,23 +6738,83 @@ extern "C" long MS_ABI impl__IsUpToDate_XOleObject_COleControl__UEAAJXZ() {
 }
 
 // Symbol: ?Load@XPersistMemory@COleControl@@UEAAJPEAXK@Z
-extern "C" long MS_ABI impl__Load_XPersistMemory_COleControl__UEAAJPEAXK_Z(void* p0, unsigned long p1) {
-    return 0;
+extern "C" long MS_ABI impl__Load_XPersistMemory_COleControl__UEAAJPEAXK_Z(void* iface, void* buffer, unsigned long size)
+{
+    // Retail mfc140u 0x1f3500.
+    COleControl* control = CtlFromIface(iface, offsetof(COleControl, m_xPersistMemory));
+    CtlModuleScope state(control);
+    HRESULT result = S_OK;
+    try {
+        CMemFile file(static_cast<BYTE*>(buffer), size, 0);
+        CtlPersistenceArchive archive(&file, CArchive::load);
+        CtlVirt<void (MS_ABI*)(COleControl*, CArchive*)>(control, 0x10)(control, &archive);
+    } catch (CException* error) {
+        // XPersistMemory::Load catch funclet at retail 0x2c0f92.
+        CtlVirt<void (MS_ABI*)(COleControl*)>(control, 0x2e8)(control);
+        control->m_bInitialized = TRUE;
+        result = CtlExceptionResult(error);
+    }
+    CtlFinishLoad(control);
+    return result;
 }
 
 // Symbol: ?Load@XPersistPropertyBag@COleControl@@UEAAJPEAUIPropertyBag@@PEAUIErrorLog@@@Z
-extern "C" long MS_ABI impl__Load_XPersistPropertyBag_COleControl__UEAAJPEAUIPropertyBag__PEAUIErrorLog___Z(void* /*struct*/* p0, void* /*struct*/* p1) {
-    return 0;
+extern "C" long MS_ABI impl__Load_XPersistPropertyBag_COleControl__UEAAJPEAUIPropertyBag__PEAUIErrorLog___Z(void* iface, IPropertyBag* bag, IErrorLog* log)
+{
+    // Retail mfc140u 0x1e8560: unlike stream loading, leaves CountOnAmbients alone.
+    COleControl* control = CtlFromIface(iface, offsetof(COleControl, m_xPersistPropertyBag));
+    CtlModuleScope state(control);
+    if (!bag) return E_INVALIDARG;
+    HRESULT result = S_OK;
+    try {
+        CtlBagExchange exchange(bag, log, TRUE, FALSE);
+        CtlVirt<void (MS_ABI*)(COleControl*, CPropExchange*)>(control, 0x2e0)(control, exchange.Get());
+    } catch (CException* error) {
+        result = CtlExceptionResult(error);
+    }
+    impl__BoundPropertyChanged_COleControl__QEAAXJ_Z(control, -1);
+    impl__InvalidateControl_COleControl__QEAAXPEBUtagRECT__H_Z(control, nullptr, TRUE);
+    control->m_bModified = FALSE;
+    control->m_bInitialized = TRUE;
+    W3_CacheQuickActivateAmbients(nullptr);
+    return result;
 }
 
 // Symbol: ?Load@XPersistStorage@COleControl@@UEAAJPEAUIStorage@@@Z
-extern "C" long MS_ABI impl__Load_XPersistStorage_COleControl__UEAAJPEAUIStorage___Z(void* /*struct*/* p0) {
-    return 0;
+extern "C" long MS_ABI impl__Load_XPersistStorage_COleControl__UEAAJPEAUIStorage___Z(void* iface, IStorage* storage)
+{
+    // Retail mfc140u 0x1f2f20: property sets and ordinary Contents streams.
+    COleControl* control = CtlFromIface(iface, offsetof(COleControl, m_xPersistStorage));
+    CtlModuleScope state(control);
+    if (!storage) return E_INVALIDARG;
+    CLIPFORMAT format;
+    GUID id;
+    HRESULT result;
+    if (SUCCEEDED(::ReadFmtUserTypeStg(storage, &format, nullptr)) && CtlPropertySetId(format, &id)) {
+        STGMEDIUM medium = {};
+        medium.tymed = TYMED_ISTORAGE;
+        medium.pstg = storage;
+        FORMATETC formatEtc = {};
+        result = impl__SetPropsetData_COleControl__IEAAHPEAUtagFORMATETC__PEAUtagSTGMEDIUM__AEBU_GUID___Z(control, &formatEtc, &medium, &id) ? S_OK : E_FAIL;
+    } else {
+        IStream* stream = nullptr;
+        result = storage->OpenStream(L"Contents", nullptr, 0x10, 0, &stream);
+        if (stream) {
+            result = impl__LoadState_COleControl__IEAAJPEAUIStream___Z(control, stream);
+            stream->Release();
+        }
+    }
+    CtlDefPersistStorage(control)->Load(storage);
+    return result;
 }
 
 // Symbol: ?Load@XPersistStreamInit@COleControl@@UEAAJPEAUIStream@@@Z
-extern "C" long MS_ABI impl__Load_XPersistStreamInit_COleControl__UEAAJPEAUIStream___Z(void* /*struct*/* p0) {
-    return 0;
+extern "C" long MS_ABI impl__Load_XPersistStreamInit_COleControl__UEAAJPEAUIStream___Z(void* iface, IStream* stream)
+{
+    // Retail mfc140u 0x1f3310.
+    COleControl* control = CtlFromIface(iface, offsetof(COleControl, m_xPersistStreamInit));
+    CtlModuleScope state(control);
+    return stream ? impl__LoadState_COleControl__IEAAJPEAUIStream___Z(control, stream) : E_INVALIDARG;
 }
 
 // XPerPropertyBrowsing::MapPropertyToPage — retail mfc140u 0x1eee90 (this = +0x2b0):
@@ -6657,23 +7086,62 @@ extern "C" long MS_ABI impl__Save_XPersistMemory_COleControl__UEAAJPEAXHK_Z(void
 }
 
 // Symbol: ?Save@XPersistPropertyBag@COleControl@@UEAAJPEAUIPropertyBag@@HH@Z
-extern "C" long MS_ABI impl__Save_XPersistPropertyBag_COleControl__UEAAJPEAUIPropertyBag__HH_Z(void* /*struct*/* p0, int p1, int p2) {
-    return 0;
+extern "C" long MS_ABI impl__Save_XPersistPropertyBag_COleControl__UEAAJPEAUIPropertyBag__HH_Z(void* iface, IPropertyBag* bag, int clearDirty, int saveAll)
+{
+    // Retail mfc140u 0x1e8690 clears dirty state even after a caught exception.
+    COleControl* control = CtlFromIface(iface, offsetof(COleControl, m_xPersistPropertyBag));
+    CtlModuleScope state(control);
+    if (!bag) return E_INVALIDARG;
+    HRESULT result = S_OK;
+    try {
+        CtlBagExchange exchange(bag, nullptr, FALSE, saveAll);
+        CtlVirt<void (MS_ABI*)(COleControl*, CPropExchange*)>(control, 0x2e0)(control, exchange.Get());
+    } catch (CException* error) {
+        result = CtlExceptionResult(error);
+    }
+    if (clearDirty) control->m_bModified = FALSE;
+    return result;
 }
 
 // Symbol: ?Save@XPersistStorage@COleControl@@UEAAJPEAUIStorage@@H@Z
-extern "C" long MS_ABI impl__Save_XPersistStorage_COleControl__UEAAJPEAUIStorage__H_Z(void* /*struct*/* p0, int p1) {
-    return 0;
+extern "C" long MS_ABI impl__Save_XPersistStorage_COleControl__UEAAJPEAUIStorage__H_Z(void* iface, IStorage* storage, int sameAsLoad)
+{
+    // Retail mfc140u 0x1f3090: same-storage saves ask this interface's IsDirty.
+    COleControl* control = CtlFromIface(iface, offsetof(COleControl, m_xPersistStorage));
+    CtlModuleScope state(control);
+    if (!storage) return E_INVALIDARG;
+    if (sameAsLoad && ComSlot<HRESULT (MS_ABI*)(void*)>(iface, 4)(iface) != S_OK) return S_OK;
+    IStream* stream = nullptr;
+    HRESULT result = storage->CreateStream(L"Contents", 0x1012, 0, 0, &stream);
+    if (stream) {
+        result = impl__SaveState_COleControl__IEAAJPEAUIStream___Z(control, stream);
+        if (sameAsLoad) control->m_bModified = FALSE;
+        stream->Release();
+    }
+    CtlDefPersistStorage(control)->Save(storage, sameAsLoad);
+    return result;
 }
 
 // Symbol: ?Save@XPersistStreamInit@COleControl@@UEAAJPEAUIStream@@H@Z
-extern "C" long MS_ABI impl__Save_XPersistStreamInit_COleControl__UEAAJPEAUIStream__H_Z(void* /*struct*/* p0, int p1) {
-    return 0;
+extern "C" long MS_ABI impl__Save_XPersistStreamInit_COleControl__UEAAJPEAUIStream__H_Z(void* iface, IStream* stream, int clearDirty)
+{
+    // Retail mfc140u 0x1f3370.
+    COleControl* control = CtlFromIface(iface, offsetof(COleControl, m_xPersistStreamInit));
+    CtlModuleScope state(control);
+    if (!stream) return E_INVALIDARG;
+    HRESULT result = impl__SaveState_COleControl__IEAAJPEAUIStream___Z(control, stream);
+    if (clearDirty) control->m_bModified = FALSE;
+    return result;
 }
 
 // Symbol: ?SaveCompleted@XPersistStorage@COleControl@@UEAAJPEAUIStorage@@@Z
-extern "C" long MS_ABI impl__SaveCompleted_XPersistStorage_COleControl__UEAAJPEAUIStorage___Z(void* /*struct*/* p0) {
-    return 0;
+extern "C" long MS_ABI impl__SaveCompleted_XPersistStorage_COleControl__UEAAJPEAUIStorage___Z(void* iface, IStorage* storage)
+{
+    // Retail mfc140u 0x1f31c0: obtain handler before clearing modified.
+    COleControl* control = CtlFromIface(iface, offsetof(COleControl, m_xPersistStorage));
+    IPersistStorage* handler = CtlDefPersistStorage(control);
+    if (storage) control->m_bModified = FALSE;
+    return handler->SaveCompleted(storage);
 }
 
 // XViewObject::SetAdvise — retail mfc140u 0x1f61f0:
