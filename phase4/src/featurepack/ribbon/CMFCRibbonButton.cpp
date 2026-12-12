@@ -1,5 +1,7 @@
 #include "detail/CMFCToolBarImagesSupport.h"
 #include "detail/RibbonElementSideState.h"
+extern "C" void MS_ABI impl__OnLButtonDown_CMFCRibbonBaseElement__MEAAXVCPoint___Z(CMFCRibbonBaseElement*,long long);
+extern "C" int MS_ABI impl__IsMenuMode_CMFCRibbonBaseElement__QEBAHXZ(const CMFCRibbonBaseElement*);
 extern double OpenMfcRibbonImageScale();
 #include "detail/RibbonRetailVtables.h"
 // CMFCRibbonButton — OpenMFC implementation.
@@ -176,17 +178,20 @@ extern "C" unsigned long MS_ABI impl__OnFillBackground_CMFCRibbonButton__UEAAKPE
     const COLORREF color = FeaturePackBackgroundColor();
     return color;
 }
-// CMFCRibbonButton::OnLButtonDown(CPoint) -- retail hit-tests the menu-area
-// rects (+0x198/+0x1a8), reads flags at +0x148/+0x1ec, and dispatches to the
-// base OnLButtonDown / virtual IsDisabled (vtable+0x280) and OnShowPopupMenu
-// (vtable+0x288). None of these members or slots exist in the declaration.
-// TODO(clean-room): transcribed partially -- button geometry/menu state is
-// not modeled.
+// Retail mfc140u RVA 0xe7250: base mouse handling, menu-mode and hit checks, then virtual popup dispatch.
 // Symbol: ?OnLButtonDown@CMFCRibbonButton@@MEAAXVCPoint@@@Z
 extern "C" void MS_ABI impl__OnLButtonDown_CMFCRibbonButton__MEAAXVCPoint___Z(
-    CMFCRibbonButton* pThis, long long /*point*/)
-{
-    if (!pThis) return;
+    CMFCRibbonButton* pThis, long long point) {
+    impl__OnLButtonDown_CMFCRibbonBaseElement__MEAAXVCPoint___Z(pThis,point);
+    if (!openmfc::ribbon_side::VSlot<int (MS_ABI*)(void*)>(pThis,0x280)(pThis) ||
+        impl__IsMenuMode_CMFCRibbonBaseElement__QEBAHXZ(pThis)) return;
+    const auto* menu=reinterpret_cast<const RECT*>(&pThis->m_rectMenu);
+    POINT position; std::memcpy(&position,&point,sizeof(position));
+    if (!::IsRectEmpty(menu) && !::PtInRect(menu,position)) return;
+    if (pThis->m_bIsDefaultCommand) {
+        if (pThis->m_bIsDisabled) return;
+    } else if (pThis->m_bIsDisabled && ::IsRectEmpty(reinterpret_cast<const RECT*>(&pThis->m_rectCommand))) return;
+    openmfc::ribbon_side::VSlot<void (MS_ABI*)(void*)>(pThis,0x288)(pThis);
 }
 // CMFCRibbonButton::OnLButtonUp(CPoint) -- retail reads the flag words
 // (+0x144/+0x148/+0x13c/+0x154), the rect at +0x1a8, and dispatches through
