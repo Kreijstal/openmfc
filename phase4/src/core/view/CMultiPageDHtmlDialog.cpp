@@ -1,84 +1,90 @@
-// CMultiPageDHtmlDialog — OpenMFC implementation.
-// Sources: manual_small_stub_implementations.cpp
-//
-// Retail layout (afxdhtml.h; read from the mfc140u.dll exports cited below):
-//   class CMultiPageDHtmlDialog : public CDHtmlDialog {
-//       ...                                      // CDHtmlDialog occupies [0, 0x298)
-//       const DHtmlEventMapEntry* m_pCurrentMap; // +0x298
-//   };                                           // sizeof == 0x2a0
-// CDHtmlDialog is itself `: public CDialog, public CDHtmlEventSink`, and its
-// CDHtmlEventSink subobject (the second vptr) sits at +0x130.  Evidence: every
-// CMultiPageDHtmlDialog ctor (mfc140u 0x2152b0 / 0x215350 / 0x215390) stores
-// NULL to +0x298 after the CDHtmlDialog base ctor returns, then installs the
-// primary vftable (mfc140u 0x180326a58) at +0 and the CDHtmlEventSink vftable
-// (mfc140u 0x180326a00) at +0x130; the scalar-deleting dtor (primary vftable
-// slot 1, mfc140u 0x2152f0) passes the size 0x2a0 in %edx on its flag-4
-// delete path (`mov $0x2a0,%edx`; the flag-1-only path calls the CRT `free`
-// import instead); and the class's CRuntimeClass descriptor
-// (detail/COleControlModuleSupport.h) records m_nObjectSize 672.  Retail
-// CDHtmlDialog's own scalar-deleting dtor (mfc140u 0x211190) uses 0x298, and
-// its descriptor records 664 (0x298).
-//
-// include/openmfc does NOT declare CMultiPageDHtmlDialog, so every thunk here
-// takes void* and the offsets are pinned below.  OpenMFC's own CDHtmlDialog
-// (include/openmfc/afxwin.h) is a mingw C++ class whose layout is unrelated to
-// retail's (it measures 0x2a8 bytes, not 0x298, and has no CDHtmlEventSink
-// subobject at +0x130), so no retail CDHtmlDialog offset is dereferenced here.
-
+// CMultiPageDHtmlDialog — retail mfc140u implementation.
 #include "detail/ManualSmallStubImplementationsSupport.h"
+#include "detail/OleDialogAbi.h"
+#include <array>
+#include <cwchar>
+
+extern void* const g_retailVft_DHtmlEventSink[10];
+extern "C" void* MS_ABI impl___0CDHtmlDialog__QEAA_XZ(CDHtmlDialog*);
+extern "C" void* MS_ABI impl___0CDHtmlDialog__QEAA_IIPEAVCWnd___Z(CDHtmlDialog*, unsigned int, unsigned int, CWnd*);
+extern "C" void* MS_ABI impl___0CDHtmlDialog__QEAA_PEB_W0PEAVCWnd___Z(CDHtmlDialog*, const wchar_t*, const wchar_t*, CWnd*);
+extern "C" void MS_ABI impl___1CDHtmlDialog__UEAA_XZ(CDHtmlDialog*);
+extern "C" void MS_ABI impl__OnNavigateComplete_CDHtmlDialog__UEAAXPEAUIDispatch__PEB_W_Z(CDHtmlDialog*, IDispatch*, const wchar_t*);
+extern "C" CRuntimeClass* MS_ABI impl__GetRuntimeClass_CMultiPageDHtmlDialog__UEBAPEAUCRuntimeClass__XZ(const void*);
+extern "C" void MS_ABI impl___3_YAXPEAX_Z(void*);
+extern "C" void MS_ABI impl___1CMultiPageDHtmlDialog__UEAA_XZ(void*);
+extern "C" const void* MS_ABI impl__GetDHtmlEventMap_CMultiPageDHtmlDialog__MEAAPEBUDHtmlEventMapEntry__XZ(void*);
+extern "C" const void* MS_ABI impl__GetEventMapForUrl_CMultiPageDHtmlDialog__MEAAPEBUDHtmlEventMapEntry__PEB_W_Z(void*, const wchar_t*);
+extern "C" void MS_ABI impl__OnNavigateComplete_CMultiPageDHtmlDialog__MEAAXPEAUIDispatch__PEB_W_Z(void*, IDispatch*, const wchar_t*);
 
 namespace {
-
-// Retail offsets, from the disassembly cited in the header comment.
-constexpr std::size_t kSinkSubobjectOffset = 0x130;  // CDHtmlEventSink vptr
-constexpr std::size_t kCurrentMapOffset    = 0x298;  // m_pCurrentMap
-constexpr std::size_t kRetailObjectSize    = 0x2a0;  // sizeof(CMultiPageDHtmlDialog)
-
-// GetDHtmlEventMap is entered with `this` pointing at the CDHtmlEventSink
-// subobject (see below) and reads +0x168 from it; that must be m_pCurrentMap.
-static_assert(kCurrentMapOffset - kSinkSubobjectOffset == 0x168,
-              "m_pCurrentMap is +0x168 from the CDHtmlEventSink subobject");
-static_assert(kCurrentMapOffset + sizeof(void*) == kRetailObjectSize,
-              "m_pCurrentMap is the last (only) member CMultiPageDHtmlDialog adds");
-
-inline const void** CurrentMapSlot(void* pFullObject) {
-    return reinterpret_cast<const void**>(
-        static_cast<unsigned char*>(pFullObject) + kCurrentMapOffset);
+// Retail constructors 0x2152b0/0x215350/0x215390: CDHtmlDialog is 0x298,
+// followed by the sole additional member. The sink base is at +0x130.
+struct MultiPageLayout {
+    unsigned char base[0x298];
+    const void* currentMap;
+};
+static_assert(sizeof(CDHtmlDialog) == offsetof(MultiPageLayout, currentMap), "retail base size");
+static_assert(sizeof(MultiPageLayout) == 0x2a0, "retail multipage size");
+static_assert(offsetof(CDHtmlDialog, m_dhtmlEventSink) == 0x130, "retail sink base");
+const void** CurrentMapSlot(void* object) {
+    return &static_cast<MultiPageLayout*>(object)->currentMap;
 }
 
+// Retail deleting destructor 0x2152f0: destroy, then free for flag 1
+// unless flag 4 selects the folded no-op sized-deallocation helper 0x27d0.
+void* MS_ABI DeleteMultiPage(void* object, unsigned int flags) {
+    impl___1CMultiPageDHtmlDialog__UEAA_XZ(object);
+    if ((flags & 1) && !(flags & 4)) impl___3_YAXPEAX_Z(object);
+    return object;
+}
+
+void InstallMultiPageTables(void* object) {
+    // Retail tables 0x326a58 (122 primary slots) and 0x326a00 (10 sink
+    // slots). All inherited entries equal CDHtmlDialog's; these four differ.
+    static auto primary = [] {
+        std::array<void*, 123> table{}; // complete-object locator, then slots
+        std::copy_n(g_retailVft_CDHtmlDialog, 122, table.begin());
+        table[1] = reinterpret_cast<void*>(&impl__GetRuntimeClass_CMultiPageDHtmlDialog__UEBAPEAUCRuntimeClass__XZ);
+        table[2] = reinterpret_cast<void*>(&DeleteMultiPage);
+        table[104] = reinterpret_cast<void*>(&impl__OnNavigateComplete_CMultiPageDHtmlDialog__MEAAXPEAUIDispatch__PEB_W_Z);
+        table[122] = reinterpret_cast<void*>(&impl__GetEventMapForUrl_CMultiPageDHtmlDialog__MEAAPEBUDHtmlEventMapEntry__PEB_W_Z);
+        return table;
+    }();
+    static auto sink = [] {
+        std::array<void*, 10> table{};
+        std::copy_n(g_retailVft_DHtmlEventSink, 10, table.begin());
+        table[7] = reinterpret_cast<void*>(&impl__GetDHtmlEventMap_CMultiPageDHtmlDialog__MEAAPEBUDHtmlEventMapEntry__XZ);
+        return table;
+    }();
+    openmfc::ole_dialog_abi::Install(object, primary.data());
+    static_cast<CDHtmlDialog*>(object)->m_dhtmlEventSink.table = sink.data();
+}
 } // namespace
 
-// The three constructors are still NOT complete: retail first runs the
-// matching CDHtmlDialog base ctor (0x2110b0 / 0x2111e0 / 0x2112e0, mfc140u),
-// then stores `m_pCurrentMap = NULL` (`movq $0x0,0x298(%rbx)`) and then
-// installs the primary vftable at +0 and the CDHtmlEventSink vftable at
-// +0x130 (instruction order in each of 0x2152b0 / 0x215350 / 0x215390,
-// mfc140u).  Only the m_pCurrentMap store is reproduced.  The base-ctor call is not: OpenMFC's
-// CDHtmlDialog is 8 bytes larger than retail's (0x2a8 vs 0x298), so
-// placement-constructing it here would overrun a 0x2a0-byte client
-// allocation, and there is no MSVC-layout vftable to install.  The store is
-// kept because GetDHtmlEventMap below returns this member.
+// Retail constructors 0x2152b0/0x215350/0x215390 construct the base before
+// clearing m_pCurrentMap and installing the two derived vtables.
 // Symbol: ??0CMultiPageDHtmlDialog@@QEAA@IIPEAVCWnd@@@Z
 extern "C" void* MS_ABI impl___0CMultiPageDHtmlDialog__QEAA_IIPEAVCWnd___Z(
     void* pThis, unsigned int nIDTemplate, unsigned int nHtmlResID, void* pParentWnd) {
-    (void)nIDTemplate;
-    (void)nHtmlResID;
-    (void)pParentWnd;
+    impl___0CDHtmlDialog__QEAA_IIPEAVCWnd___Z(static_cast<CDHtmlDialog*>(pThis), nIDTemplate, nHtmlResID, static_cast<CWnd*>(pParentWnd));
     *CurrentMapSlot(pThis) = nullptr;
+    InstallMultiPageTables(pThis);
     return pThis;
 }
 // Symbol: ??0CMultiPageDHtmlDialog@@QEAA@PEB_W0PEAVCWnd@@@Z
 extern "C" void* MS_ABI impl___0CMultiPageDHtmlDialog__QEAA_PEB_W0PEAVCWnd___Z(
     void* pThis, const wchar_t* lpszTemplateName, const wchar_t* szHtmlResID, void* pParentWnd) {
-    (void)lpszTemplateName;
-    (void)szHtmlResID;
-    (void)pParentWnd;
+    impl___0CDHtmlDialog__QEAA_PEB_W0PEAVCWnd___Z(static_cast<CDHtmlDialog*>(pThis), lpszTemplateName, szHtmlResID, static_cast<CWnd*>(pParentWnd));
     *CurrentMapSlot(pThis) = nullptr;
+    InstallMultiPageTables(pThis);
     return pThis;
 }
 // Symbol: ??0CMultiPageDHtmlDialog@@QEAA@XZ
 extern "C" void* MS_ABI impl___0CMultiPageDHtmlDialog__QEAA_XZ(void* pThis) {
+    impl___0CDHtmlDialog__QEAA_XZ(static_cast<CDHtmlDialog*>(pThis));
     *CurrentMapSlot(pThis) = nullptr;
+    InstallMultiPageTables(pThis);
     return pThis;
 }
 
@@ -86,14 +92,10 @@ extern "C" void* MS_ABI impl___0CMultiPageDHtmlDialog__QEAA_XZ(void* pThis) {
 //     vptr (+0)       = CMultiPageDHtmlDialog::`vftable'           ; 0x180326a58
 //     vptr (+0x130)   = CMultiPageDHtmlDialog::`vftable'{for CDHtmlEventSink} ; 0x180326a00
 //     jmp CDHtmlDialog::~CDHtmlDialog                             ; 0x2113e0 (tail call)
-// STUB: the constructors above never construct the CDHtmlDialog base, so
-// running the base destructor here would tear down an object that was never
-// built (and the existing CDHtmlDialog dtor thunk calls `pThis->~CDHtmlDialog()`
-// through the mingw vtable, which a client-derived MSVC object does not have).
-// This must be implemented together with the constructors.
 // Symbol: ??1CMultiPageDHtmlDialog@@UEAA@XZ
 extern "C" void MS_ABI impl___1CMultiPageDHtmlDialog__UEAA_XZ(void* pThis) {
-    (void)pThis;
+    InstallMultiPageTables(pThis);
+    impl___1CDHtmlDialog__UEAA_XZ(static_cast<CDHtmlDialog*>(pThis));
 }
 
 // CMultiPageDHtmlDialog::GetDHtmlEventMap() -- mfc140u 0x2153f0, complete body:
@@ -108,7 +110,7 @@ extern "C" void MS_ABI impl___1CMultiPageDHtmlDialog__UEAA_XZ(void* pThis) {
 // Symbol: ?GetDHtmlEventMap@CMultiPageDHtmlDialog@@MEAAPEBUDHtmlEventMapEntry@@XZ
 extern "C" const void* MS_ABI impl__GetDHtmlEventMap_CMultiPageDHtmlDialog__MEAAPEBUDHtmlEventMapEntry__XZ(
     void* pThis) {
-    return *CurrentMapSlot(static_cast<unsigned char*>(pThis) - kSinkSubobjectOffset);
+    return *CurrentMapSlot(static_cast<unsigned char*>(pThis) - 0x130);
 }
 
 // CMultiPageDHtmlDialog::GetEventMapForUrl(LPCTSTR) -- the export (ordinal
@@ -149,22 +151,19 @@ extern "C" const void* MS_ABI impl__GetEventMapForUrl_CMultiPageDHtmlDialog__MEA
 //     }
 //     m_pCurrentMap /* +0x298 */ = this->GetEventMapForUrl(strUrl);  ; virtual, vtable +0x3c8 (slot 121)
 //     CDHtmlDialog::OnNavigateComplete(pDisp, szUrl);         ; 0x211700, direct call, ORIGINAL szUrl
-// STUB: m_pBrowserApp (+0x158) does not exist in OpenMFC's CDHtmlDialog
-// layout, and the objects are never base-constructed (see the ctors), so
-// +0x158 of a client object is never initialised and the pDisp test would
-// compare against garbage; the GetEventMapForUrl call must dispatch through
-// vftable +0x3c8 to reach the client's DECLARE_DHTML_URL_EVENT_MAP override,
-// but the ctors above install no vftable, so only a client-DERIVED object
-// (whose own ctor stores its MSVC vftable) would have a usable +0 -- a
-// directly instantiated CMultiPageDHtmlDialog would not; and the only base thunk,
-// impl__OnNavigateComplete_CDHtmlDialog__UEAAXPEAUIDispatch__PEB_W_Z,
-// re-dispatches virtually through the mingw vtable rather than running the
-// base body.  Calling GetEventMapForUrl non-virtually would always store NULL
-// and silently drop the client's map, so this is left a no-op.
 // Symbol: ?OnNavigateComplete@CMultiPageDHtmlDialog@@MEAAXPEAUIDispatch@@PEB_W@Z
 extern "C" void MS_ABI impl__OnNavigateComplete_CMultiPageDHtmlDialog__MEAAXPEAUIDispatch__PEB_W_Z(
     void* pThis, IDispatch* pDisp, const wchar_t* szUrl) {
-    (void)pThis;
-    (void)pDisp;
-    (void)szUrl;
+    auto* dialog = static_cast<CDHtmlDialog*>(pThis);
+    if (pDisp != dialog->m_pBrowserApp) return;
+    CString url(szUrl);
+    if (_wcsicmp(url.Left(4).GetString(), L"res:") == 0) {
+        const wchar_t* slash = wcsrchr(url.GetString(), L'/');
+        if (slash) {
+            int index = static_cast<int>(slash - url.GetString());
+            if (index >= 0) url = url.Mid(index + 1, url.GetLength() - index - 1);
+        }
+    }
+    *CurrentMapSlot(pThis) = openmfc::ole_dialog_abi::Call<121, const void*>(pThis, url.GetString());
+    impl__OnNavigateComplete_CDHtmlDialog__UEAAXPEAUIDispatch__PEB_W_Z(dialog, pDisp, szUrl);
 }

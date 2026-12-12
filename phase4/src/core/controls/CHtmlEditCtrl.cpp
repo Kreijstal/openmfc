@@ -19,14 +19,10 @@
 //     slot 26 (+0x0d0) -> 0x28baf0  CWnd::DestroyWindow
 //     slot 92 (+0x2e0) -> 0x27db70  CHtmlEditCtrl::GetStartDocument
 //
-// Own vptr.  ??0CWnd@@QEAA@XZ (core/window/CtorDtorPlacement.cpp) placement-
-// news OpenMFC's CWnd, so an object built by the constructor here carries
-// OpenMFC's mingw CWnd vtable; there is no MSVC-layout CHtmlEditCtrl vftable
-// in this image.  Same convention as featurepack/controls/CMFCPreviewCtrlImpl.cpp:
-// the constructor records that vptr (g_ownVptr) and the destructor stores it
-// back first -- retail's own "vfptr = &vftable" store -- so that ??1CWnd@@'s
-// C++ virtual-destructor call dispatches on OpenMFC's table and not on a
-// client-derived class's MSVC vftable.
+// Own vptr. The constructor retains CWnd's native table and records it;
+// Create uses the default GetStartDocument body for that table, while client
+// tables dispatch through retail slots. The destructor restores the native
+// table before chaining to the qualified CWnd destructor thunk.
 // ---------------------------------------------------------------------------
 
 #include "detail/ManualSmallStubImplementationsSupport.h"
@@ -36,10 +32,16 @@
 // Sibling thunks, each declared with the signature its mangled name describes;
 // the file that defines each one (with a // Symbol: marker) is named.
 extern "C" void*     MS_ABI impl___0CWnd__QEAA_XZ(void* pThis);                               // core/window/CtorDtorPlacement.cpp
-extern "C" void      MS_ABI impl___1CWnd__UEAA_XZ(void* pThis);                               // core/window/CtorDtorPlacement.cpp
+extern "C" void      MS_ABI impl___1CWnd__UEAA_XZ(CWnd* pThis);                               // core/window/CtorDtorPlacement.cpp
 extern "C" IUnknown* MS_ABI impl__GetControlUnknown_CWnd__QEAAPEAUIUnknown__XZ(CWnd* pThis);  // core/window/Thunks.cpp
 extern "C" const void* MS_ABI impl__GetThisEventSinkMap_CCmdTarget__KAPEBUAFX_EVENTSINKMAP__XZ(); // core/runtime/CCmdTarget.cpp
 extern "C" void      MS_ABI impl__AfxThrowMemoryException__YAXXZ();                            // detail/MfcExceptionsSupport.cpp
+
+extern "C" void MS_ABI impl__AfxEnableControlContainer__YAXPEAVCOccManager___Z(void*);
+extern "C" int MS_ABI impl__CreateControl_CWnd__QEAAHAEBU_GUID__PEB_WKAEBUtagRECT__PEAV1_IPEAVCFile__HPEA_W_Z(
+    CWnd*, const GUID&, const wchar_t*, DWORD, const RECT&, CWnd*, UINT, CFile*, int, wchar_t*);
+extern "C" int MS_ABI impl__DestroyWindow_CWnd__UEAAHXZ(CWnd*);
+extern "C" const wchar_t* MS_ABI impl__GetStartDocument_CHtmlEditCtrl__UEAAPEB_WXZ(void*);
 
 // Sibling defined below and called before its definition.
 extern "C" int MS_ABI impl__GetDHtmlDocument_CHtmlEditCtrl__QEBAHPEAPEAUIHTMLDocument2___Z(
@@ -168,10 +170,10 @@ extern "C" void* MS_ABI impl___0CHtmlEditCtrl__QEAA_XZ(void* pThis) {
 // Symbol: ??1CHtmlEditCtrl@@UEAA@XZ
 extern "C" void MS_ABI impl___1CHtmlEditCtrl__UEAA_XZ(void* pThis) {
     if (g_ownVptr != nullptr) *static_cast<void**>(pThis) = g_ownVptr;
-    impl___1CWnd__UEAA_XZ(pThis);
+    impl___1CWnd__UEAA_XZ(static_cast<CWnd*>(pThis));
 }
 
-// STUB.  Retail Create (entry RVA 0x27d9c0, mfc140u) is:
+// Retail Create (entry RVA 0x27d9c0, mfc140u) is:
 //     AfxEnableControlContainer(NULL);                               // call 0x237260
 //     BOOL bRet = FALSE;
 //     if (CreateControl(CLSID_WebBrowser /*0x1802d9ed8 = {8856F961-340A-11D0-A96B-00C04FD705A2}*/,
@@ -190,27 +192,52 @@ extern "C" void MS_ABI impl___1CHtmlEditCtrl__UEAA_XZ(void* pThis) {
 //     }
 //     if (!bRet) DestroyWindow();                                    // vslot 0xd0/8 = 26 -- on EVERY failure path
 //     return bRet;                                                   // pContext is never read
-// Not implemented: the whole body hinges on CWnd::CreateControl(REFCLSID, ...,
-// const RECT&, ...), and OpenMFC's thunk for it
-// (core/window/CWnd.cpp, impl__CreateControl_CWnd__QEAAHAEBU_GUID__PEB_WKAEBUtagRECT__PEAV1_IPEAVCFile__HPEA_W_Z)
-// forwards to a C++ CWnd::CreateControl that dynamic_casts `this` to
-// COleControl -- it cannot host a WebBrowser control in an arbitrary CWnd, and
-// on a client object carrying an MSVC vftable that dynamic_cast reads MSVC RTTI
-// as Itanium RTTI.  Returning FALSE here is the honest outcome until that
-// sibling hosts controls.  The previous placeholder parameter list (which
-// omitted `this`) is corrected to the mangled signature.
 // Symbol: ?Create@CHtmlEditCtrl@@UEAAHPEB_WKAEBUtagRECT@@PEAVCWnd@@HPEAUCCreateContext@@@Z
 extern "C" int MS_ABI impl__Create_CHtmlEditCtrl__UEAAHPEB_WKAEBUtagRECT__PEAVCWnd__HPEAUCCreateContext___Z(
     void* pThis, const wchar_t* lpszWindowName, unsigned long dwStyle, const RECT& rect,
     CWnd* pParentWnd, int nID, CCreateContext* pContext) {
-    (void)pThis;
-    (void)lpszWindowName;
     (void)dwStyle;
-    (void)rect;
-    (void)pParentWnd;
-    (void)nID;
     (void)pContext;
-    return FALSE;
+    impl__AfxEnableControlContainer__YAXPEAVCOccManager___Z(nullptr);
+    BOOL result = FALSE;
+    if (impl__CreateControl_CWnd__QEAAHAEBU_GUID__PEB_WKAEBUtagRECT__PEAV1_IPEAVCFile__HPEA_W_Z(
+            static_cast<CWnd*>(pThis), CLSID_WebBrowser, lpszWindowName, WS_CHILD | WS_VISIBLE,
+            rect, pParentWnd, static_cast<UINT>(nID), nullptr, FALSE, nullptr)) {
+        IUnknown* unknown = impl__GetControlUnknown_CWnd__QEAAPEAUIUnknown__XZ(static_cast<CWnd*>(pThis));
+        IWebBrowser2* browser = nullptr;
+        if (unknown && FAILED(unknown->QueryInterface(kIID_IWebBrowser2, reinterpret_cast<void**>(&browser))))
+            browser = nullptr;
+        // RAII preserves the CComPtr/CComVariant/CComBSTR unwind order.
+        struct ReleaseBrowser { IWebBrowser2* p; ~ReleaseBrowser() { if (p) p->Release(); } } release{browser};
+        if (browser) {
+            struct EmptyVariant {
+                VARIANT value{};
+                EmptyVariant() { ::VariantInit(&value); }
+                ~EmptyVariant() { ::VariantClear(&value); }
+            } empty;
+            using Start = const wchar_t* (MS_ABI*)(void*);
+            void** table = *static_cast<void***>(pThis);
+            // Locally constructed objects retain CWnd's table; client-derived
+            // objects dispatch through retail GetStartDocument slot 92.
+            const wchar_t* document = table == g_ownVptr
+                ? impl__GetStartDocument_CHtmlEditCtrl__UEAAPEB_WXZ(pThis)
+                : reinterpret_cast<Start>(table[92])(pThis);
+            if (document) {
+                struct StartBstr { BSTR value; ~StartBstr() { ::SysFreeString(value); } } start{::SysAllocString(document)};
+                if (!start.value) impl__AfxThrowMemoryException__YAXXZ();
+                result = browser->Navigate(start.value, &empty.value, &empty.value, &empty.value, &empty.value) == S_OK;
+            } else {
+                result = TRUE;
+            }
+        }
+    }
+    if (!result) {
+        using Destroy = int (MS_ABI*)(void*);
+        void** table = *static_cast<void***>(pThis);
+        if (table == g_ownVptr) impl__DestroyWindow_CWnd__UEAAHXZ(static_cast<CWnd*>(pThis));
+        else reinterpret_cast<Destroy>(table[26])(pThis);
+    }
+    return result;
 }
 
 // Retail GetDHtmlDocument (entry RVA 0x27d8b0, mfc140u):
@@ -225,22 +252,8 @@ extern "C" int MS_ABI impl__Create_CHtmlEditCtrl__UEAAHPEB_WKAEBUtagRECT__PEAVCW
 //             bRet = spDisp->QueryInterface(IID_IHTMLDocument2, (void**)ppDocument) == S_OK;  // `sete`
 //     }                                        // spDisp / spBrowser released on every path that set them
 //     return bRet;
-// DEVIATION: retail inlines CWnd::GetControlUnknown -- the instruction
-// sequence `mov 0xd0(%rcx); test; mov 0x80(%r9)` (m_pCtrlSite->m_pObject) is the
-// whole body of the export at RVA 0x2a92c0 (mfc140u).  OpenMFC's CWnd does not
-// keep m_pCtrlSite at +0xd0 (that offset lies in the zero-filled
-// _cwnd_padding2; core/ole/COccManager.cpp recovers the site link by other
-// means), so the lookup is made through that export's thunk instead.
-// CAVEAT (reviewer-verified): that thunk forwards to the C++
-// CWnd::GetControlUnknown in core/window/CWnd.cpp, which is NOT equivalent to
-// retail.  It searches the container this window OWNS
-// (g_controlContainerMap[this], the one CreateControlContainer makes for this
-// window's children), whereas retail reads m_pCtrlSite, the site in the
-// PARENT's container that hosts this window.  A WebBrowser hosted the retail
-// way therefore resolves to NULL through it today, and this function returns
-// FALSE.  The fix belongs in CWnd::GetControlUnknown (a parent-container
-// lookup like SiteOfWnd in core/ole/COccManager.cpp), not here; nothing can
-// host the control yet anyway, because Create below is still a stub.
+// Retail inlines CWnd::GetControlUnknown (0x2a92c0); the thunk supplies the
+// same borrowed m_pCtrlSite->m_pObject pointer.
 // Symbol: ?GetDHtmlDocument@CHtmlEditCtrl@@QEBAHPEAPEAUIHTMLDocument2@@@Z
 extern "C" int MS_ABI impl__GetDHtmlDocument_CHtmlEditCtrl__QEBAHPEAPEAUIHTMLDocument2___Z(
     const void* pThis, IHTMLDocument2** ppDocument) {

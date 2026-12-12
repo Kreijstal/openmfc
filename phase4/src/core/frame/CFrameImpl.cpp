@@ -283,6 +283,39 @@ extern "C" void MS_ABI impl__RemoveAllItems_CMFCPopupMenu__QEAAXXZ(void*);
 extern "C" int MS_ABI impl__ModifyStyle_CWnd__QEAAHKKI_Z(CWnd*, DWORD, DWORD, UINT);
 extern "C" void MS_ABI impl__OnGetMinMaxInfo_CFrameImpl__IEAAXPEAUtagMINMAXINFO___Z(void*, MINMAXINFO*);
 extern "C" void MS_ABI impl__UpdateCaption_CFrameImpl__IEAAXXZ(void*);
+#include "detail/WindowHandleMapSupport.h"
+extern "C" CMFCToolBarButton* MS_ABI impl__GetButton_CMFCToolBar__QEBAPEAVCMFCToolBarButton__H_Z(const CMFCToolBar*, int);
+extern "C" int MS_ABI impl__HitTest_CMFCToolBar__UEAAHVCPoint___Z(CMFCToolBar*, CPoint);
+extern "C" int MS_ABI impl__IsKeyHandled_CKeyboardManager__SAHGEPEAVCFrameWnd__H_Z(unsigned short, unsigned char, CFrameWnd*, int);
+extern "C" void MS_ABI impl__ToggleMimimizeState_CMFCRibbonBar__QEAAXXZ(CMFCRibbonBar*);
+extern "C" int MS_ABI impl__OnMenuChar_CFrameImpl__IEAAHI_Z(void*, unsigned int);
+extern "C" int MS_ABI impl__CheckArea_CMFCPopupMenu__QEBA_AW4MENUAREA_TYPE_1_AEBVCPoint___Z(const void*, const CPoint&);
+extern "C" CRuntimeClass* MS_ABI impl__GetThisClass_CMFCPopupMenu__SAPEAUCRuntimeClass__XZ();
+extern "C" CRuntimeClass* MS_ABI impl__GetThisClass_CMFCDropDownListBox__SAPEAUCRuntimeClass__XZ();
+extern "C" CRuntimeClass* MS_ABI impl__GetThisClass_CView__SAPEAUCRuntimeClass__XZ();
+extern "C" CRuntimeClass* MS_ABI impl__GetThisClass_CMFCToolBarComboBoxButton__SAPEAUCRuntimeClass__XZ();
+extern "C" int MS_ABI impl__HasFocus_CMFCToolBarComboBoxButton__UEBAHXZ(const CMFCToolBarComboBoxButton*);
+extern "C" void* MS_ABI impl__SetFocus_CWnd__QEAAPEAV1_XZ(CWnd*);
+extern "C" void* MS_ABI impl__GetValueAt_CMapPtrToPtr__QEBAPEAXPEAX_Z(const CMapPtrToPtr*, void*);
+
+#include "detail/FrameCustomizeSupport.h"
+#include "detail/FrameInputSupport.h"
+extern "C" void* impl__m_pWndToolBar_CMFCCustomizeMenuButton__1PEAVCMFCToolBar__EA;
+extern "C" void* MS_ABI impl___0CMFCToolBarsCustomizeDialog__QEAA_PEAVCFrameWnd__HIPEAV__CList_PEAUCRuntimeClass__PEAU1____Z(void*, CFrameWnd*, int, UINT, void*);
+extern "C" void MS_ABI impl___1CMFCToolBarsCustomizeDialog__UEAA_XZ(void*);
+extern "C" const wchar_t* MS_ABI impl__GetCommandName_CMFCToolBarsCustomizeDialog__QEBAPEB_WI_Z(const void*, UINT);
+extern "C" void* MS_ABI impl___0CMFCCustomizeMenuButton__QEAA_IPEAUHMENU____HPEB_WH_Z(void*, UINT, HMENU, int, const wchar_t*, int);
+extern "C" void MS_ABI impl___1CMFCCustomizeMenuButton__UEAA_XZ(void*);
+extern "C" void MS_ABI impl__SetItemIndex_CMFCCustomizeMenuButton__QEAAXIHH_Z(void*, UINT, int, int);
+extern "C" int MS_ABI impl__IsCommandExist_CMFCCustomizeMenuButton__SAHI_Z(UINT);
+extern "C" int MS_ABI impl__IsUserDefined_CMFCToolBar__QEBAHXZ(const CMFCToolBar*);
+extern "C" int MS_ABI impl__InsertItem_CMFCPopupMenu__QEAAHAEBVCMFCToolBarMenuButton__H_Z(CMFCPopupMenu*, const CMFCToolBarMenuButton*, int);
+extern "C" int MS_ABI impl__InsertSeparator_CMFCPopupMenu__QEAAHH_Z(CMFCPopupMenu*, int);
+extern "C" CRuntimeClass* MS_ABI impl__GetThisClass_CMFCCustomizeButton__SAPEAUCRuntimeClass__XZ();
+extern "C" CRuntimeClass* MS_ABI impl__GetThisClass_CMFCDropDownToolbarButton__SAPEAUCRuntimeClass__XZ();
+extern "C" CRuntimeClass* MS_ABI impl__GetThisClass_CMFCToolBarMenuButton__SAPEAUCRuntimeClass__XZ();
+extern "C" CRuntimeClass* MS_ABI impl__GetThisClass_CPaneFrameWnd__SAPEAUCRuntimeClass__XZ();
+
 namespace {
 
 // A minimal singly linked pointer list.  Retail keeps these as CPtrList members of
@@ -832,8 +865,58 @@ BOOL PopupIsRibbonMiniToolBar(void* pPopup) {
     return VSlot<Fn>(pPopup, 132)(pPopup);
 }
 
+// HasFocus is inline in retail afxtoolbarbutton.h (RVA 0x239e0).
+// Legacy local button declarations omit that slot; their GetHwnd override
+// still supplies the native predicate. Combo boxes override HasFocus itself.
+BOOL InputButtonHasFocus(CMFCToolBarButton* button) {
+    if (!IsOwnObject(button)) return openmfc::detail::FrameSlotCall<0x158, int>(button);
+    if (impl__IsKindOf_CObject__QEBAHPEBUCRuntimeClass___Z(button,
+        impl__GetThisClass_CMFCToolBarComboBoxButton__SAPEAUCRuntimeClass__XZ()))
+        return impl__HasFocus_CMFCToolBarComboBoxButton__UEBAHXZ(static_cast<CMFCToolBarComboBoxButton*>(button));
+    HWND window = button->GetHwnd();
+    return window && (window == ::GetFocus() || ::IsChild(window, ::GetFocus()));
+}
+HWND InputButtonHwnd(CMFCToolBarButton* button) {
+    return openmfc::detail::FrameCompatibleVirtualCall<0x80>(button, &CMFCToolBarButton::GetHwnd);
+}
+int InputToolbarHitTest(CMFCToolBar* toolbar, CPoint point) {
+    if (IsOwnObject(toolbar)) return impl__HitTest_CMFCToolBar__UEAAHVCPoint___Z(toolbar, point);
+    return openmfc::detail::FrameSlotCall<0x730, int>(toolbar, point);
+}
+bool InputIsKindOf(void* object, CRuntimeClass* type) {
+    return object && impl__IsKindOf_CObject__QEBAHPEBUCRuntimeClass___Z(static_cast<CObject*>(object), type);
+}
+bool InputPopupIsMapped(CMFCPopupMenu* popup) {
+    auto* state = impl__AfxGetModuleThreadState__YAPEAVAFX_MODULE_THREAD_STATE__XZ();
+    auto* map = state->m_pmapHWND;
+    return impl__GetValueAt_CMapPtrToPtr__QEBAPEAXPEAX_Z(&map->m_permanentMap, popup->m_hWnd) ||
+           impl__GetValueAt_CMapPtrToPtr__QEBAPEAXPEAX_Z(&map->m_temporaryMap, popup->m_hWnd);
+}
+
 // Snapshot of the user-toolbar list (retail +0x60) and the members the toolbar bodies
 // read, copied out under the companion-state lock (see the note above FrameMembers).
+// Retail allocates this temporary dialog solely to resolve command names.
+struct CustomizeDialogScope {
+    void* dialog;
+    explicit CustomizeDialogScope(CFrameWnd* frame) : dialog(::operator new(0xdb8)) {
+        impl___0CMFCToolBarsCustomizeDialog__QEAA_PEAVCFrameWnd__HIPEAV__CList_PEAUCRuntimeClass__PEAU1____Z(dialog, frame, TRUE, 0x40, nullptr);
+    }
+    ~CustomizeDialogScope() {
+        // Legacy local constructors still install the property-sheet table.
+        if (IsOwnObject(dialog)) {
+            impl___1CMFCToolBarsCustomizeDialog__UEAA_XZ(dialog); ::operator delete(dialog);
+        } else openmfc::detail::FrameSlotCall<0x8, void*>(dialog, UINT(1));
+    }
+    const wchar_t* Name(UINT id) const { return impl__GetCommandName_CMFCToolBarsCustomizeDialog__QEBAPEB_WI_Z(dialog, id); }
+};
+struct CustomizeButtonScope {
+    alignas(8) openmfc::detail::FrameCustomizeButtonView button;
+    CustomizeButtonScope(UINT id, int image, const wchar_t* text, int user) {
+        impl___0CMFCCustomizeMenuButton__QEAA_IPEAUHMENU____HPEB_WH_Z(&button, id, nullptr, image, text, user);
+    }
+    ~CustomizeButtonScope() { impl___1CMFCCustomizeMenuButton__UEAA_XZ(&button); }
+    const CMFCToolBarMenuButton* Base() const { return reinterpret_cast<const CMFCToolBarMenuButton*>(&button); }
+};
 struct UserToolbarState {
     bool bFound = false;
     UINT uiFirst = static_cast<UINT>(-1);
@@ -1306,35 +1389,43 @@ extern "C" void MS_ABI impl__SetMenuBar_CFrameImpl__IEAAXPEAVCMFCMenuBar___Z(voi
 extern "C" alignas(8) OpenMfcRetailFrameList impl__m_lstFrames_CFrameImpl__1V__CList_PEAVCFrameWnd__PEAV1___A = {
     nullptr, nullptr, nullptr, 0, nullptr, nullptr, 10};
 
-// Retail RVA 0x64f10 (mfc140u; ANSI twin entry RVA 0x64d40 in mfc140), addresses mfc140:
-//     CMFCToolBar* pBar = CMFCCustomizeMenuButton::m_pWndToolBar;              // 0x3b6f28
-//     if (pBar == NULL) return;
-//     CMFCToolBarsCustomizeDialog* pDlg =
-//         new CMFCToolBarsCustomizeDialog(m_pFrame (+0x118), TRUE, 0x40, NULL); // 0xdb8 bytes, ctor 0x1751d0
-//     for each node of the button list at pBar+0x1200 (i counts EVERY node, skipped
-//     ones included), skipping NULL entries, separators (+0x28 bit 0), CMFCCustomizeButton
-//     instances, buttons whose nID is already present in m_mapPresentIDs (lookup at
-//     0x2f6d0 / map 0x3aac80), dropdown buttons whose +0x88 toolbar already contains
-//     the nID (CommandToIndex 0x14d540), and menu buttons whose +0xe8-gated +0x90 list
-//     already contains that ID:
-//         CMFCCustomizeMenuButton btn(nID, NULL, image, pDlg->GetCommandName(nID), bUser);   // 0x36410, 0x177d30
-//         btn.SetItemIndex(i, FALSE, FALSE);                                    // 0x36470
-//         if (pMenuPane->InsertItem(btn, i) == -1) pMenuPane->InsertItem(btn, -1);   // 0xb7d00
-//     delete pDlg;
-// The uiToolbarID argument (r8) is never read.
-// NOT implemented: retail stores m_pWndToolBar in ShowQuickCustomizePane (a stub
-// below) and in ?CreatePopupMenu@CMFCCustomizeButton@@ (RVA 0x35380, mfc140u; the
-// store at 0x35d50), but no file under phase4/src assigns OpenMFC's
-// impl__m_pWndToolBar_CMFCCustomizeMenuButton__1PEAVCMFCToolBar__EA, so the body
-// past the gate is unreachable here; it would also need CMFCToolBarsCustomizeDialog
-// and CMFCCustomizeMenuButton objects and toolbar members (+0x1200, the 0x3aac80
-// map) that are not modeled.  STUB.
+// Retail mfc140u RVA 0x64f10.
 // Symbol: ?AddDefaultButtonsToCustomizePane@CFrameImpl@@IEAAXPEAVCMFCPopupMenu@@I@Z
 extern "C" void MS_ABI impl__AddDefaultButtonsToCustomizePane_CFrameImpl__IEAAXPEAVCMFCPopupMenu__I_Z(
     void* pThis, void* pMenuPopup, unsigned int uiToolbarID) {
-    (void)pThis;
-    (void)pMenuPopup;
     (void)uiToolbarID;
+    auto* toolbar = static_cast<CMFCToolBar*>(impl__m_pWndToolBar_CMFCCustomizeMenuButton__1PEAVCMFCToolBar__EA);
+    if (!toolbar) return;
+    CustomizeDialogScope dialog(OwnerFrame(pThis));
+    int index = 0;
+    for (auto* node = Head(toolbar->m_OrigResetButtons); node; node = node->pNext, ++index) {
+        auto* button = static_cast<CMFCToolBarButton*>(node->pData);
+        if (!button || (button->m_nStyle & 1u)) continue;
+        UINT id = button->m_nID;
+        if (InputIsKindOf(button, impl__GetThisClass_CMFCCustomizeButton__SAPEAUCRuntimeClass__XZ()) ||
+            impl__IsCommandExist_CMFCCustomizeMenuButton__SAHI_Z(id)) continue;
+        if (InputIsKindOf(button, impl__GetThisClass_CMFCDropDownToolbarButton__SAPEAUCRuntimeClass__XZ())) {
+            auto* dropToolbar = reinterpret_cast<openmfc::detail::FrameDropDownButtonView*>(button)->toolbar;
+            if (dropToolbar && impl__CommandToIndex_CMFCToolBar__QEBAHIH_Z(dropToolbar, id, FALSE) != -1) continue;
+        }
+        if (InputIsKindOf(button, impl__GetThisClass_CMFCToolBarMenuButton__SAPEAUCRuntimeClass__XZ())) {
+            auto* menuButton = reinterpret_cast<openmfc::detail::FrameMenuButtonView*>(button);
+            bool exists = false;
+            if (menuButton->palette) {
+                for (auto* command = Head(menuButton->commands); command; command = command->pNext) {
+                    if (static_cast<CMFCToolBarButton*>(command->pData)->m_nID == id) { exists = true; break; }
+                }
+            }
+            if (exists) continue;
+        }
+        const UINT mapped = ((id + 1) & 0xfffffffeu) ? id : UINT(-20);
+        CustomizeButtonScope item(mapped, button->GetImage(), dialog.Name(id), button->m_bUserButton);
+        impl__SetItemIndex_CMFCCustomizeMenuButton__QEAAXIHH_Z(&item.button, index, FALSE, FALSE);
+        if (impl__InsertItem_CMFCPopupMenu__QEAAHAEBVCMFCToolBarMenuButton__H_Z(
+                static_cast<CMFCPopupMenu*>(pMenuPopup), item.Base(), index) == -1)
+            impl__InsertItem_CMFCPopupMenu__QEAAHAEBVCMFCToolBarMenuButton__H_Z(
+                static_cast<CMFCPopupMenu*>(pMenuPopup), item.Base(), -1);
+    }
 }
 
 // Transcribed from retail 0x65f40: walk m_lstFrames comparing GetSafeHwnd() of each
@@ -1704,7 +1795,7 @@ extern "C" void* MS_ABI impl__GetSysButton_CFrameImpl__IEAAPEAVCMFCCaptionButton
 // Transcribed from retail 0x62640:
 //     if (nIndex >= m_lstUserToolbars.GetCount() (+0x78) || nIndex < 0) return NULL;
 //     node = head (+0x68); advance nIndex times (node = node->pNext at +0x00);
-//     return node ? node->data (+0x10) : NULL;
+//     return node ? node->pData (+0x10) : NULL;
 // The count test is done first, as a signed 64-bit compare of the sign-extended index.
 // Symbol: ?GetUserToolBarByIndex@CFrameImpl@@IEBAPEAVCMFCToolBar@@H@Z
 extern "C" void* MS_ABI impl__GetUserToolBarByIndex_CFrameImpl__IEBAPEAVCMFCToolBar__H_Z(const void* pThis, int nIndex) {
@@ -2873,102 +2964,169 @@ extern "C" void MS_ABI impl__OnWindowPosChanging_CFrameImpl__IEAAXPEAUtagWINDOWP
     }
 }
 
-// Retail RVA 0x63540 (mfc140.dll, ANSI twin; --u name lookup did not resolve this symbol), decoded (addresses mfc140):
-//     if (pbProcessAccel) *pbProcessAccel = TRUE;
-//     if (CMFCPopupMenu* pPopup = CMFCPopupMenu::GetSafeActivePopupMenu()) {   // 0xbc470
-//         CWnd* pFocus = CWnd::FromHandle(::GetFocus());
-//         if (pPopup-><vftable +0x420>()) {                                     // IsRibbonMiniToolBar
-//             if (pFocus == NULL || pFocus->m_hWnd == NULL
-//                 || (!::IsChild(pPopup->m_hWnd, pFocus->m_hWnd) && pFocus->m_hWnd != pPopup->m_hWnd))
-//                 ::SendMessage(pPopup->m_hWnd, WM_CLOSE, 0, 0);
-//             return FALSE;
-//         }
-//         if (pFocus && pFocus->m_hWnd && ::IsChild(pPopup->m_hWnd, pFocus->m_hWnd)) return FALSE;
-//         BOOL b = pPopup-><vftable +0x3a0>()-><+0x1398>;                        // a GetMenuBar() field
-//         ::SendMessage(pPopup->m_hWnd, WM_KEYDOWN, nKey, 0);
-//         if (b && (p = GetSafeActivePopupMenu()) && p->IsKindOf(<RTC 0x2e55a0 "CMFCDropDownListBox">)
-//             && (p-><+0x19e0> ? p-><+0x19e0>->m_hWnd : NULL) == ::GetFocus()) return FALSE;
-//         return TRUE;
-//     }
-//     if (::IsIconic(m_pFrame (+0x118)->m_hWnd)) return TRUE;
-//     if (CMFCToolBar::m_bCustomizeMode) return FALSE;                         // 0x3b70bc
-//     BOOL bButtonClaims = FALSE;
-//     for each toolbar in CMFCToolBar::m_lstAllToolbars (head 0x3ab098) that
-//         CWnd::FromHandlePermanent (0x2891d0) recognises (a NULL element throws via
-//         0x225b80), for each of its buttons (+0x11a0 count, ?GetButton@CMFCToolBar@@
-//         0x14e470): if (button-><vftable +0x158>()) { bButtonClaims = TRUE; stop the whole walk; }
-//     BYTE fMods = (Ctrl ? FCONTROL : 0) | (Alt ? FALT : 0) | (Shift ? FSHIFT : 0);   // ::GetAsyncKeyState 0x11/0x12/0x10
-//     if (!bButtonClaims) {
-//         if (CKeyboardManager::IsKeyHandled(nKey, fMods | FVIRTKEY, m_pFrame, TRUE)) return FALSE;   // 0x74c40
-//         if (CKeyboardManager::IsKeyHandled(nKey, fMods | FVIRTKEY, m_pFrame-><vftable +0x2f0>(), FALSE)) return FALSE;
-//     }
-//     if (m_pRibbonBar (+0x180) && ::IsWindowVisible(its m_hWnd) && fMods == FCONTROL) {
-//         if (nKey == VK_F1 && m_pRibbonBar-><+0xb08> != 0) { m_pRibbonBar->ToggleMimimizeState(); return TRUE; }   // 0xe26e0
-//     } else if (fMods == FALT && OnMenuChar(nKey)) return TRUE;                // 0x64490
-//     if (bButtonClaims && pbProcessAccel) *pbProcessAccel = FALSE;
-//     return FALSE;
-// The slots, named from the header order (afxpopupmenu.h / afxtoolbarbutton.h /
-// afxwin.h) and the retail tables: popup +0x420 is IsRibbonMiniToolBar (base body
-// `xor eax,eax; ret`), popup +0x3a0 is GetMenuBar, button +0x158 is HasFocus (base
-// body 0x239e0: GetHwnd() compared with ::GetFocus / ::IsChild), frame +0x2f0 is
-// GetActiveFrame.
-// NOT implemented.  The toolbar walk and GetMenuBar are NOT the blockers: OpenMFC has
-// ?GetAllToolbars@CMFCToolBar@@ (featurepack/toolbar/CMFCToolBar.cpp, rebuilt from
-// the g_toolBarStates side table, so its order is not retail's) and PopupMenuBar()
-// above.  What is missing is dispatch on buttons this image builds, whose Itanium
-// vftables do not have the retail slots: CMFCToolBarButton::HasFocus is an inline
-// virtual (no export) built on the GetHwnd virtual (+0x80, also inline in the
-// base), overridden by CMFCToolBarComboBoxButton (exported) and by other button
-// classes' GetHwnd, so an own button's answer cannot be reproduced through thunks.
-// (IsRibbonMiniToolBar would be derivable -- afxribbonminitoolbar.h's
-// CMFCRibbonMiniToolBar is the only popup class overriding it, with TRUE.)  The
-// +0x1398 read also goes into the embedded popup menu bar, which OpenMFC's
-// ??0CMFCPopupMenu thunk does not construct (see ProcessMouseMove below).  STUB.
+// Retail mfc140u RVA 0x63710.
 // Symbol: ?ProcessKeyboard@CFrameImpl@@IEAAHHPEAH@Z
 extern "C" int MS_ABI impl__ProcessKeyboard_CFrameImpl__IEAAHHPEAH_Z(void* pThis, int nKey, int* pnAccelIndex) {
-    (void)pThis;
-    (void)nKey;
-    (void)pnAccelIndex;
+    if (pnAccelIndex) *pnAccelIndex = TRUE;
+    auto* popup = impl__GetSafeActivePopupMenu_CMFCPopupMenu__SAPEAV1_XZ();
+    if (popup) {
+        auto* focus = impl__FromHandle_CWnd__SAPEAV1_PEAUHWND_____Z(::GetFocus());
+        if (PopupIsRibbonMiniToolBar(popup)) {
+            if (!focus || !focus->m_hWnd ||
+                (!::IsChild(popup->m_hWnd, focus->m_hWnd) && focus->m_hWnd != popup->m_hWnd))
+                ::SendMessageW(popup->m_hWnd, WM_CLOSE, 0, 0);
+            return FALSE;
+        }
+        if (focus && focus->m_hWnd && ::IsChild(popup->m_hWnd, focus->m_hWnd)) return FALSE;
+        const BOOL dropDownList = PopupMenuBar(popup)->m_bDropDownListMode;
+        ::SendMessageW(popup->m_hWnd, WM_KEYDOWN, static_cast<WPARAM>(nKey), 0);
+        if (dropDownList) {
+            popup = impl__GetSafeActivePopupMenu_CMFCPopupMenu__SAPEAV1_XZ();
+            if (InputIsKindOf(popup, impl__GetThisClass_CMFCDropDownListBox__SAPEAUCRuntimeClass__XZ())) {
+                auto* window = reinterpret_cast<openmfc::detail::InputDropDownListFocusView*>(popup)->editCtrl;
+                if (::GetFocus() == (window ? window->m_hWnd : nullptr)) return FALSE;
+            }
+        }
+        return TRUE;
+    }
+    auto* frame = OwnerFrame(pThis);
+    if (::IsIconic(frame->m_hWnd)) return TRUE;
+    if (impl__m_bCustomizeMode_CMFCToolBar__1HA) return FALSE;
+    bool buttonHasFocus = false;
+    const auto* bars = impl__GetAllToolbars_CMFCToolBar__SAAEBVCObList__XZ();
+    for (auto* node = Head(*bars); node && !buttonHasFocus; node = node->pNext) {
+        auto* bar = static_cast<CMFCToolBar*>(node->pData);
+        if (!bar) impl__AfxThrowInvalidArgException__YAXXZ();
+        if (!impl__FromHandlePermanent_CWnd__SAPEAV1_PEAUHWND_____Z(bar->m_hWnd)) continue;
+        for (int i = 0; i < bar->m_Buttons.GetCount(); ++i)
+            if (InputButtonHasFocus(impl__GetButton_CMFCToolBar__QEBAPEAVCMFCToolBarButton__H_Z(bar, i))) {
+                buttonHasFocus = true; break;
+            }
+    }
+    unsigned char modifiers = 0;
+    if (::GetAsyncKeyState(VK_CONTROL) < 0) modifiers |= FCONTROL;
+    if (::GetAsyncKeyState(VK_MENU) < 0) modifiers |= FALT;
+    if (::GetAsyncKeyState(VK_SHIFT) < 0) modifiers |= FSHIFT;
+    if (!buttonHasFocus) {
+        auto flags = static_cast<unsigned char>(modifiers | FVIRTKEY);
+        if (impl__IsKeyHandled_CKeyboardManager__SAHGEPEAVCFrameWnd__H_Z(static_cast<unsigned short>(nKey), flags, frame, TRUE)) return FALSE;
+        auto* active = openmfc::detail::FrameCompatibleVirtualCall<0x2f0>(frame, &CFrameWnd::GetActiveFrame);
+        if (impl__IsKeyHandled_CKeyboardManager__SAHGEPEAVCFrameWnd__H_Z(static_cast<unsigned short>(nKey), flags, active, FALSE)) return FALSE;
+    }
+    auto* ribbon = FrameMembers(pThis)->m_pRibbonBar;
+    if (ribbon && ::IsWindowVisible(ribbon->m_hWnd) && modifiers == FCONTROL) {
+        if (nKey == VK_F1 && ribbon->m_pActiveCategory) {
+            impl__ToggleMimimizeState_CMFCRibbonBar__QEAAXXZ(ribbon); return TRUE;
+        }
+    } else if (modifiers == FALT && impl__OnMenuChar_CFrameImpl__IEAAHI_Z(pThis, nKey)) return TRUE;
+    if (buttonHasFocus && pnAccelIndex) *pnAccelIndex = FALSE;
     return FALSE;
 }
 
-// Retail RVA 0x63840 (mfc140.dll, ANSI twin; --u name lookup did not resolve this symbol). Verified part (addresses mfc140):
-//     if (m_pRibbonBar (+0x180) && ::IsWindowVisible(its m_hWnd)) {
-//         CRect r; ::GetWindowRect(m_pRibbonBar->m_hWnd, &r);
-//         m_pRibbonBar->DeactivateKeyboardFocus(::PtInRect(&r, pt));             // 0xe28e0, called either way
-//     }
-//     if (uiMsg == WM_LBUTTONDOWN && (CMFCToolBar::m_bCustomizeMode || Alt held)) // 0x3b70bc, GetAsyncKeyState(VK_MENU)
-//         walk CMFCToolBar::m_lstAllToolbars (head 0x3ab098) to the first bar whose
-//         vftable +0x730 hit-test of the client point is >= 0; if that button's
-//         vftable +0x80 result is the hwnd argument and its rect (+0x68) contains
-//         the point, ::SendMessage(bar, WM_LBUTTONDOWN, 0, client pt) and return TRUE;
-// then (not customize mode) the active popup chain: GetSafeActivePopupMenu (0xbc470),
-// CheckArea (0xba140), FindMenuWithConnectedFloaty (0xbbf50), the module thread
-// state's handle maps (CMapPtrToPtr::GetValueAt 0x2313b0), the popup's vftable
-// slots +0x3a8 / +0x3b8 / +0x3c8 (InCommand / GetParentArea / DefaultMouseClickOnClose
-// by afxpopupmenu.h order), slots +0x890 / +0x8a8 on the CMFCPopupMenuBar that
-// GetParentArea returns (IsKindOf against the descriptor at 0x3aa478), WM_CLOSE via
-// ::SendMessage and CWnd::SetFocus (0x2a7a70) on m_pFrame; and finally, for uiMsg ==
-// WM_NCRBUTTONUP (0xa5) with the hwnd argument equal to m_pFrame's m_hWnd, the visual
-// manager's +0x3f8 predicate true and +0x30 clear, and OnNcHitTest (0x66040) answering
-// HTCAPTION / HTSYSMENU / HTMINBUTTON / HTMAXBUTTON / HTCLOSE (mask 0x10030c): a
-// system-menu ::TrackPopupMenu(TPM_RETURNCMD) (::GetSystemMenu, ::IsMenu,
-// ::EnableMenuItem of SC_MAXIMIZE / SC_RESTORE per ::IsZoomed / ::IsIconic) whose
-// choice is sent to m_pFrame as WM_SYSCOMMAND, returning TRUE.
-// The popup-chain section was not decoded instruction by instruction for this note.
-// NOT implemented.  The toolbar list itself is available (?GetAllToolbars@CMFCToolBar@@,
-// rebuilt from the g_toolBarStates side table), but the body dispatches through
-// retail toolbar (+0x730 hit test, button +0x80 GetHwnd) and popup-menu / menu-bar
-// vftable slots that objects built in this image do not have and that are mostly
-// inline virtuals with no export to call instead.  STUB.
+// Retail mfc140u RVA 0x63a10.
 // Symbol: ?ProcessMouseClick@CFrameImpl@@IEAAHIUtagPOINT@@PEAUHWND__@@@Z
 extern "C" int MS_ABI impl__ProcessMouseClick_CFrameImpl__IEAAHIUtagPOINT__PEAUHWND_____Z(
     void* pThis, unsigned int uiMsg, long long pt, HWND hwnd) {
-    (void)pThis;
-    (void)uiMsg;
-    (void)pt;
-    (void)hwnd;
-    return FALSE;
+    CPoint screen; std::memcpy(&screen, &pt, sizeof(screen));
+    auto* frame = OwnerFrame(pThis);
+    auto* ribbon = FrameMembers(pThis)->m_pRibbonBar;
+    if (ribbon && ::IsWindowVisible(ribbon->m_hWnd)) {
+        RECT rect = {}; ::GetWindowRect(ribbon->m_hWnd, &rect);
+        impl__DeactivateKeyboardFocus_CMFCRibbonBar__QEAAXH_Z(ribbon, ::PtInRect(&rect, screen));
+    }
+    if (uiMsg == WM_LBUTTONDOWN && (impl__m_bCustomizeMode_CMFCToolBar__1HA || ::GetAsyncKeyState(VK_MENU) < 0)) {
+        const auto* bars = impl__GetAllToolbars_CMFCToolBar__SAAEBVCObList__XZ();
+        for (auto* node = Head(*bars); node; node = node->pNext) {
+            auto* bar = static_cast<CMFCToolBar*>(node->pData);
+            if (!bar) impl__AfxThrowInvalidArgException__YAXXZ();
+            if (!impl__FromHandlePermanent_CWnd__SAPEAV1_PEAUHWND_____Z(bar->m_hWnd)) continue;
+            CPoint client = screen; ::ScreenToClient(bar->m_hWnd, reinterpret_cast<POINT*>(&client));
+            int index = InputToolbarHitTest(bar, client);
+            if (index < 0) continue;
+            auto* button = impl__GetButton_CMFCToolBar__QEBAPEAVCMFCToolBarButton__H_Z(bar, index);
+            if (InputButtonHwnd(button) && InputButtonHwnd(button) == hwnd && ::PtInRect(reinterpret_cast<const RECT*>(&button->m_rect), POINT{client.x, client.y})) {
+                ::SendMessageW(bar->m_hWnd, WM_LBUTTONDOWN, 0, MAKELPARAM(client.x, client.y)); return TRUE;
+            }
+            break;
+        }
+    }
+    BOOL handled = FALSE;
+    auto* popup = impl__GetSafeActivePopupMenu_CMFCPopupMenu__SAPEAV1_XZ();
+    if (!impl__m_bCustomizeMode_CMFCToolBar__1HA && popup) {
+        const int area = impl__CheckArea_CMFCPopupMenu__QEBA_AW4MENUAREA_TYPE_1_AEBVCPoint___Z(popup, screen);
+        if (area == 1 || area == 2) {
+            ::SendMessageW(popup->m_hWnd, WM_CLOSE, 0, 0);
+            impl__SetFocus_CWnd__QEAAPEAV1_XZ(frame); return TRUE;
+        }
+        if (area == 4) {
+            auto* floaty = static_cast<CMFCPopupMenu*>(impl__FindMenuWithConnectedFloaty_CMFCPopupMenu__KAPEAV1_XZ());
+            if (floaty && ::IsWindow(floaty->m_hwndConnectedFloaty)) {
+                RECT rect = {}; ::GetWindowRect(floaty->m_hwndConnectedFloaty, &rect);
+                if (::PtInRect(&rect, screen)) {
+                    auto* connected = impl__FromHandlePermanent_CWnd__SAPEAV1_PEAUHWND_____Z(floaty->m_hwndConnectedFloaty);
+                    if (!InputIsKindOf(connected, impl__GetThisClass_CMFCPopupMenu__SAPEAUCRuntimeClass__XZ())) connected = nullptr;
+                    floaty->m_hwndConnectedFloaty = nullptr;
+                    ::SendMessageW(floaty->m_hWnd, WM_CLOSE, 0, 0);
+                    impl__m_pActivePopupMenu_CMFCPopupMenu__1PEAV1_EA = connected;
+                    return FALSE;
+                }
+            }
+            if (impl__m_pActivePopupMenu_CMFCPopupMenu__1PEAV1_EA && InputPopupIsMapped(popup)) {
+                CRect parentRect;
+                auto* parent = openmfc::detail::FrameSlotCall<0x3b8, CWnd*>(popup, &parentRect);
+                if (parent) {
+                    auto* bar = InputIsKindOf(parent, impl__GetThisClass_CMFCPopupMenuBar__SAPEAUCRuntimeClass__XZ()) ? static_cast<CMFCPopupMenuBar*>(parent) : nullptr;
+                    CPoint client = screen; ::ScreenToClient(parent->m_hWnd, reinterpret_cast<POINT*>(&client));
+                    if (::PtInRect(reinterpret_cast<const RECT*>(&parentRect), POINT{client.x, client.y})) {
+                        if ((!bar || openmfc::detail::FrameSlotCall<0x8a8, int>(bar)) && !openmfc::detail::FrameSlotCall<0x3a8, int>(popup))
+                            ::SendMessageW(popup->m_hWnd, WM_CLOSE, 0, 0);
+                        else if ((uiMsg == WM_RBUTTONDOWN || uiMsg == WM_RBUTTONUP) && popup->m_pParentRibbonElement) return FALSE;
+                        return TRUE;
+                    }
+                    if (bar && !openmfc::detail::FrameSlotCall<0x8a8, int>(bar)) {
+                        openmfc::detail::FrameSlotCall<0x890>(bar);
+                        auto* parentPopup = impl__FromHandle_CWnd__SAPEAV1_PEAUHWND_____Z(::GetParent(bar->m_hWnd));
+                        if (InputIsKindOf(parentPopup, impl__GetThisClass_CMFCPopupMenu__SAPEAUCRuntimeClass__XZ())) {
+                            int parentArea = impl__CheckArea_CMFCPopupMenu__QEBA_AW4MENUAREA_TYPE_1_AEBVCPoint___Z(parentPopup, screen);
+                            if (parentArea == 0 || parentArea == 3 || parentArea == 5) return FALSE;
+                            if (parentArea == 1 || parentArea == 2) {
+                                ::SendMessageW(parentPopup->m_hWnd, WM_CLOSE, 0, 0);
+                                impl__SetFocus_CWnd__QEAAPEAV1_XZ(frame); return TRUE;
+                            }
+                        }
+                    }
+                }
+            }
+            popup = impl__GetSafeActivePopupMenu_CMFCPopupMenu__SAPEAV1_XZ();
+            if (popup && !openmfc::detail::FrameSlotCall<0x3a8, int>(popup)) {
+                const BOOL defaultClick = openmfc::detail::FrameSlotCall<0x3c8, int>(popup);
+                handled = !defaultClick;
+                ::SendMessageW(popup->m_hWnd, WM_CLOSE, 0, 0);
+                auto* focus = impl__FromHandle_CWnd__SAPEAV1_PEAUHWND_____Z(::GetFocus());
+                if (InputIsKindOf(focus, impl__GetThisClass_CMFCToolBar__SAPEAUCRuntimeClass__XZ())) impl__SetFocus_CWnd__QEAAPEAV1_XZ(frame);
+                if (!defaultClick) {
+                    auto* target = impl__FromHandle_CWnd__SAPEAV1_PEAUHWND_____Z(::WindowFromPoint(screen));
+                    if (!InputIsKindOf(target, impl__GetThisClass_CView__SAPEAUCRuntimeClass__XZ()) || !target->m_hWnd) handled = FALSE;
+                }
+            }
+        }
+    }
+    if (uiMsg == WM_NCRBUTTONUP && hwnd == (frame ? frame->m_hWnd : nullptr) &&
+        VisualManagerIsOwnerDrawCaption() && !FrameMembers(pThis)->m_bIsOleInPlaceActive) {
+        const unsigned hit = impl__OnNcHitTest_CFrameImpl__IEAAIVCPoint___Z(pThis, pt);
+        if (hit <= 20 && ((0x10030cu >> hit) & 1)) {
+            auto* menu = impl__FromHandle_CMenu__SAPEAV1_PEAUHMENU_____Z(::GetSystemMenu(frame->m_hWnd, FALSE));
+            if (menu && menu->m_hMenu && ::IsMenu(menu->m_hMenu)) {
+                ::EnableMenuItem(menu->m_hMenu, SC_MAXIMIZE, MF_ENABLED);
+                ::EnableMenuItem(menu->m_hMenu, SC_RESTORE, MF_ENABLED);
+                if (::IsZoomed(frame->m_hWnd)) ::EnableMenuItem(menu->m_hMenu, SC_MAXIMIZE, MF_GRAYED | MF_DISABLED);
+                else if (!::IsIconic(frame->m_hWnd)) ::EnableMenuItem(menu->m_hMenu, SC_RESTORE, MF_GRAYED | MF_DISABLED);
+                UINT command = ::TrackPopupMenu(menu->m_hMenu, TPM_RETURNCMD, screen.x, screen.y, 0, frame->m_hWnd, nullptr);
+                if (command) { ::SendMessageW(frame->m_hWnd, WM_SYSCOMMAND, command, 0); handled = TRUE; }
+            }
+        }
+    }
+    return handled;
 }
 
 // Transcribed from retail 0x63f40 (mfc140; RVA 0x64110 in mfc140u).  `this` is never
@@ -3593,40 +3751,69 @@ extern "C" void MS_ABI impl__SetupToolbarMenu_CFrameImpl__IEAAXAEAVCMenu__II_Z(
     }
 }
 
-// Retail RVA 0x647d0 (mfc140.dll, ANSI twin; --u name lookup did not resolve this symbol), in outline
-// (addresses mfc140):
-//     pParent = pMenuPopup->GetParentPopupMenu(); pGrand = pParent ? pParent->GetParentPopupMenu() : NULL;   // 0xb7b10
-//     if (pGrand == NULL) return;
-//     find the toolbar being customised: with a parent button on pGrand (+0x228),
-//       return if it IsKindOf CMFCCustomizeButton (descriptor 0x3aa148); otherwise use
-//       the toolbar in CMFCToolBar::m_lstAllToolbars (head 0x3ab098; a NULL element
-//       throws via 0x225b80) whose GetDlgCtrlID (0x2a78b0) equals atoi() of the text
-//       (+0x38) of button 0 of pMenuPopup's menu bar and whose +0x1108 is set, falling
-//       back to that parent button's +0x140 if none matches; with no parent button,
-//       CWnd::FromHandle of
-//       pGrand's +0xa0 HWND (or ::GetParent of its m_hWnd), which must IsKindOf
-//       CPaneFrameWnd (0x3aa418) or the function returns, then that window's
-//       vftable +0x360 call;
-//     pMenuPopup->RemoveAllItems();                                             // 0xb7eb0
-//     pDlg = new CMFCToolBarsCustomizeDialog(m_pFrame (+0x118), TRUE, 0x40, NULL);   // 0x1751d0, for GetCommandName
-//     CMFCCustomizeMenuButton::m_pWndToolBar = <that toolbar>;                 // 0x3b6f28
-//     CMFCCustomizeMenuButton::m_mapPresentIDs.RemoveAll();                     // 0x3aac80; call 0x1bad0
-//     insert one CMFCCustomizeMenuButton per eligible toolbar button (InsertItem 0xb7d00);
-//     delete pDlg; pMenuPopup-><+0x19b0> = 0;
-//     OnShowCustomizePane(pMenuPopup, <toolbar>-><+0x1308>);                    // 0x64c60
-//     if anything was inserted, InsertSeparator (0xb7d50); then, on every path that
-//       got this far, a final item whose text is string resource 0x3fac (LoadString;
-//       ENSURE throws via 0x225b80).
-// NOT implemented: it depends on the CMFCToolBarsCustomizeDialog /
-// CMFCCustomizeMenuButton objects, on retail-only vftable slots (the CPaneFrameWnd's
-// +0x360), and on string resource 0x3fac, which OpenMFC's image does not carry
-// (the ENSURE throws unless the client's own resources happen to supply it).  The
-// toolbar list alone is not a blocker: ?GetAllToolbars@CMFCToolBar@@ supplies a
-// substitute rebuilt from the g_toolBarStates side table.  STUB.
+// Retail mfc140u RVA 0x649a0.
 // Symbol: ?ShowQuickCustomizePane@CFrameImpl@@IEAAXPEAVCMFCPopupMenu@@@Z
 extern "C" void MS_ABI impl__ShowQuickCustomizePane_CFrameImpl__IEAAXPEAVCMFCPopupMenu___Z(void* pThis, void* pMenuPopup) {
-    (void)pThis;
-    (void)pMenuPopup;
+    auto* popup = static_cast<CMFCPopupMenu*>(pMenuPopup);
+    auto* parent = impl__GetParentPopupMenu_CMFCPopupMenu__QEBAPEAV1_XZ(popup);
+    if (!parent) return;
+    auto* grandparent = static_cast<CMFCPopupMenu*>(impl__GetParentPopupMenu_CMFCPopupMenu__QEBAPEAV1_XZ(parent));
+    if (!grandparent) return;
+    CMFCToolBar* toolbar;
+    if (!grandparent->m_pParentBtn) {
+        auto* owner = impl__FromHandle_CWnd__SAPEAV1_PEAUHWND_____Z(
+            grandparent->m_hWndOwner ? grandparent->m_hWndOwner : ::GetParent(grandparent->m_hWnd));
+        if (!InputIsKindOf(owner, impl__GetThisClass_CPaneFrameWnd__SAPEAUCRuntimeClass__XZ())) return;
+        toolbar = openmfc::detail::FrameSlotCall<0x360, CMFCToolBar*>(owner);
+    } else {
+        auto* button = grandparent->m_pParentBtn;
+        if (!InputIsKindOf(button, impl__GetThisClass_CMFCCustomizeButton__SAPEAUCRuntimeClass__XZ())) return;
+        toolbar = reinterpret_cast<openmfc::detail::FrameCustomizeParentView*>(button)->toolbar;
+        auto* first = impl__GetButton_CMFCToolBar__QEBAPEAVCMFCToolBarButton__H_Z(PopupMenuBar(popup), 0);
+        const int id = ::_wtoi(first->m_strText.GetString());
+        const auto* bars = impl__GetAllToolbars_CMFCToolBar__SAAEBVCObList__XZ();
+        for (auto* node = Head(*bars); node; node = node->pNext) {
+            auto* bar = static_cast<CMFCToolBar*>(node->pData);
+            if (!bar) impl__AfxThrowInvalidArgException__YAXXZ();
+            if (impl__GetDlgCtrlID_CWnd__QEBAHXZ(bar) == id && bar->m_bQuickCustomize) { toolbar = bar; break; }
+        }
+    }
+    impl__RemoveAllItems_CMFCPopupMenu__QEAAXXZ(popup);
+    int added = 0;
+    {
+        CustomizeDialogScope dialog(OwnerFrame(pThis));
+        impl__m_pWndToolBar_CMFCCustomizeMenuButton__1PEAVCMFCToolBar__EA = toolbar;
+        openmfc_ClearCustomizePresentCommands();
+        const int count = static_cast<int>(toolbar->m_Buttons.GetCount());
+        for (int i = 0; i < count; ++i) {
+            auto* button = impl__GetButton_CMFCToolBar__QEBAPEAVCMFCToolBarButton__H_Z(toolbar, i);
+            if (InputIsKindOf(button, impl__GetThisClass_CMFCCustomizeButton__SAPEAUCRuntimeClass__XZ()) ||
+                (button->m_nStyle & 1u)) continue;
+            openmfc_AddCustomizePresentCommand(button->m_nID);
+            CString text = button->m_strText;
+            if (text.IsEmpty()) text = dialog.Name(button->m_nID);
+            const UINT mapped = (button->m_nID - 1 <= 0xfffffffdu) ? button->m_nID : UINT(-20);
+            CustomizeButtonScope item(mapped, button->GetImage(), text.GetString(), button->m_bUserButton);
+            impl__SetItemIndex_CMFCCustomizeMenuButton__QEAAXIHH_Z(&item.button, i, TRUE, FALSE);
+            impl__InsertItem_CMFCPopupMenu__QEAAHAEBVCMFCToolBarMenuButton__H_Z(popup, item.Base(), -1);
+            ++added;
+        }
+    }
+    popup->m_QuickType = 0;
+    impl__OnShowCustomizePane_CFrameImpl__IEAAHPEAVCMFCPopupMenu__I_Z(pThis, popup, toolbar->m_uiOriginalResID);
+    if (added) impl__InsertSeparator_CMFCPopupMenu__QEAAHH_Z(popup, -1);
+    CString reset;
+    auto resource = reinterpret_cast<HINSTANCE>(impl__AfxFindStringResourceHandle__YAPEAUHINSTANCE____I_Z(0x3fac));
+    if (!resource || !impl__LoadStringW___CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL__QEAAHPEAUHINSTANCE____I_Z(&reset, resource, 0x3fac))
+        impl__AfxThrowInvalidArgException__YAXXZ();
+    CustomizeButtonScope item(UINT(-20), -1, reset.GetString(), FALSE);
+    item.button.index = 0x4278;
+    item.button.show = FALSE;
+    item.button.exist = TRUE;
+    item.button.addSeparator = FALSE;
+    if (impl__IsUserDefined_CMFCToolBar__QEBAHXZ(static_cast<CMFCToolBar*>(impl__m_pWndToolBar_CMFCCustomizeMenuButton__1PEAVCMFCToolBar__EA)))
+        item.button.enabled = FALSE;
+    impl__InsertItem_CMFCPopupMenu__QEAAHAEBVCMFCToolBarMenuButton__H_Z(popup, item.Base(), -1);
 }
 
 // Transcribed from retail 0x665b0, two identical passes:
