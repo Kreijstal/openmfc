@@ -1449,9 +1449,6 @@ CMFCRibbonBar::~CMFCRibbonBar() {
     if(m_pMainCategory) delete m_pMainCategory;
     if(m_bAutoDestroyMainButton&&m_pMainButton) openmfc::ribbon::Call<void>(m_pMainButton,8,1u);
     openmfc::ribbon::DestroyGroup(m_Tabs);
-    auto* qat=reinterpret_cast<CMFCRibbonQuickAccessToolBar*>(m_QAToolbar);
-    using QATDefaultState=decltype(qat->m_DefaultState);
-    qat->m_DefaultState.~QATDefaultState();
     openmfc::ribbon::DestroyGroup(m_QAToolbar);
     openmfc::ribbon::DestroyGroup(m_TabElements);
     for(int i=2;i>=0;--i) openmfc::ribbon::DestroyEmbeddedElement(m_CaptionButtons+i*0x278,true);
