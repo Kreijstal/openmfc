@@ -6,12 +6,48 @@
 
 #include "detail/MfccoreSupport.h"
 #include "detail/RibbonContainerSupport.h"
+#include <oleacc.h>
 
 extern "C" void MS_ABI impl__AfxThrowMemoryException__YAXXZ();
 extern "C" void MS_ABI impl__CopyFrom_CMFCRibbonBaseElement__UEAAXAEBV1__Z(
     CMFCRibbonBaseElement* pThis, const CMFCRibbonBaseElement& src);
 
 #include <cstring>
+#include <ctime>
+
+extern "C" int MS_ABI impl__SetACCData_CMFCRibbonBaseElement__UEAAHPEAVCWnd__AEAVCAccessibilityData___Z(CMFCRibbonBaseElement*, CWnd*, CAccessibilityData&);
+extern "C" int MS_ABI impl__GetButtonIndex_CMFCRibbonButtonsGroup__QEBAHPEBVCMFCRibbonBaseElement___Z(const CMFCRibbonButtonsGroup*, const CMFCRibbonBaseElement*);
+extern "C" unsigned long MS_ABI impl__ExternalAddRef_CCmdTarget__QEAAKXZ(CCmdTarget*);
+extern "C" IUnknown* MS_ABI impl__GetInterface_CCmdTarget__QEAAPEAUIUnknown__PEBX_Z(CCmdTarget*, const void*);
+extern "C" void MS_ABI impl__OnLButtonDown_CMFCRibbonBar__IEAAXIVCPoint___Z(CMFCRibbonBar*, unsigned int, CPoint);
+extern "C" void MS_ABI impl__OnLButtonUp_CMFCRibbonBar__IEAAXIVCPoint___Z(CMFCRibbonBar*, unsigned int, CPoint);
+extern "C" void MS_ABI impl__SetKeyboardNavigationLevel_CMFCRibbonBar__QEAAXPEAVCObject__H_Z(CMFCRibbonBar*, CObject*, int);
+extern "C" void MS_ABI impl__ShowElements_CMFCRibbonCategory__IEAAXH_Z(CMFCRibbonCategory*, int);
+extern "C" CFrameWnd* MS_ABI impl__GetParentFrame_CWnd__QEBAPEAVCFrameWnd__XZ(const CWnd*);
+
+namespace {
+using namespace openmfc::ribbon;
+static IDispatch* TabDispatch(CCmdTarget* target) {
+    static const GUID dispatch = {0x20400, 0, 0, {0xc0, 0, 0, 0, 0, 0, 0, 0x46}};
+    impl__ExternalAddRef_CCmdTarget__QEAAKXZ(target);
+    return reinterpret_cast<IDispatch*>(impl__GetInterface_CCmdTarget__QEAAPEAUIUnknown__PEBX_Z(target, &dispatch));
+}
+static void ActivateTab(CMFCRibbonBar* bar, CMFCRibbonCategory* category) {
+    using Activate = BOOL (MS_ABI*)(void*, CMFCRibbonCategory*, BOOL);
+    Slot<Activate>(bar, 0x668)(bar, category, FALSE);
+}
+// Retail 0xec3db and 0xec521 measure and horizontally inset the tab label.
+static CRect TabLabelRect(CMFCRibbonTab* tab, CDC* dc, CRect& measured) {
+    CRect rect = tab->m_rect;
+    measured = rect;
+    const CString& name = tab->m_pParent->m_strName;
+    using DrawText = int (MS_ABI*)(void*, const wchar_t*, int, CRect*, UINT);
+    Slot<DrawText>(dc, 0xe0)(dc, name.GetString(), name.GetLength(), &measured, 0x424);
+    rect.DeflateRect(std::max(4, (rect.Width() - measured.Width()) / 2), 0);
+    return rect;
+}
+}
+
 
 CMFCRibbonTab::CMFCRibbonTab() { OpenMfcInstallRetailVft_CMFCRibbonTab(this); }
 CMFCRibbonTab::~CMFCRibbonTab() {}
@@ -45,17 +81,26 @@ extern "C" long MS_ABI impl__accLocation_CMFCRibbonTab__UEAAJPEAJ000UtagVARIANT_
     return S_OK;
 }
 
-// Retail RVA 0xecc40 (mfc140u) validates VT_I4, then walks the bar's tabs
-// group (m_pParent->m_pParentRibbonBar, CMFCRibbonTabsGroup) and returns the
-// neighbouring tab's IDispatch.
-// STUB: OpenMFC categories are clean-room objects without the retail
-// m_pParentRibbonBar (+0x760) / m_strName (+0xd0) / m_bIsActive (+0xa4) block and never
-// own a CMFCRibbonTab, so the tab's m_pParent (+0xe0) chain cannot be followed.
+// Retail mfc140u RVA 0xecc40.
 // Symbol: ?accNavigate@CMFCRibbonTab@@UEAAJJUtagVARIANT@@PEAU2@@Z
 extern "C" long MS_ABI impl__accNavigate_CMFCRibbonTab__UEAAJJUtagVARIANT__PEAU2__Z(
-    CMFCRibbonTab* /*pThis*/, long /*navDir*/, VARIANT /*varStart*/, VARIANT* /*pvarEndUpAt*/)
+    CMFCRibbonTab* pThis, long navDir, VARIANT varStart, VARIANT* pvarEndUpAt)
 {
-    return 0;
+    pvarEndUpAt->vt = VT_EMPTY;
+    if (varStart.vt != VT_I4) return E_INVALIDARG;
+    auto* bar = pThis->m_pParent ? pThis->m_pParent->m_pParentRibbonBar : nullptr;
+    if (!bar || !bar->m_hWnd) return S_FALSE;
+    bool next = navDir == NAVDIR_RIGHT || navDir == NAVDIR_NEXT;
+    if ((!next && navDir != NAVDIR_LEFT && navDir != NAVDIR_PREVIOUS) || varStart.lVal != CHILDID_SELF) return S_FALSE;
+    auto* group = reinterpret_cast<CMFCRibbonButtonsGroup*>(bar->m_Tabs);
+    int index = impl__GetButtonIndex_CMFCRibbonButtonsGroup__QEBAHPEBVCMFCRibbonBaseElement___Z(group, pThis) + (next ? 1 : -1);
+    auto& buttons = group->m_arButtons;
+    if (next ? index >= static_cast<int>(buttons.GetSize()) : index < 0) return S_FALSE;
+    auto* target = buttons[index];
+    if (!target) return S_FALSE;
+    pvarEndUpAt->vt = VT_DISPATCH;
+    pvarEndUpAt->pdispVal = TabDispatch(target);
+    return S_OK;
 }
 
 // Retail RVA 0xec2f0 (mfc140u):
@@ -88,29 +133,34 @@ extern "C" long MS_ABI impl__get_accDefaultAction_CMFCRibbonTab__UEAAJUtagVARIAN
     return S_OK;
 }
 
-// Retail RVA 0xeca60 (mfc140u): E_INVALIDARG unless m_pParent,
-// m_pParent->m_pParentRibbonBar and its m_hWnd exist; then hands back the
-// bar's embedded m_Tabs (+0x1a58) IDispatch (ExternalAddRef + GetInterface).
-// STUB: OpenMFC categories are clean-room objects without the retail
-// m_pParentRibbonBar (+0x760) / m_strName (+0xd0) / m_bIsActive (+0xa4) block and never
-// own a CMFCRibbonTab, so the tab's m_pParent (+0xe0) chain cannot be followed.
+// Retail mfc140u RVA 0xeca60.
 // Symbol: ?get_accParent@CMFCRibbonTab@@UEAAJPEAPEAUIDispatch@@@Z
-extern "C" long MS_ABI impl__get_accParent_CMFCRibbonTab__UEAAJPEAPEAUIDispatch___Z(
-    CMFCRibbonTab* /*pThis*/, IDispatch** /*ppdispParent*/)
+extern "C" long MS_ABI impl__get_accParent_CMFCRibbonTab__UEAAJPEAPEAUIDispatch___Z(CMFCRibbonTab* pThis, IDispatch** ppdispParent)
 {
-    return 0;
+    auto* bar = pThis->m_pParent ? pThis->m_pParent->m_pParentRibbonBar : nullptr;
+    if (!bar || !bar->m_hWnd || !ppdispParent) return E_INVALIDARG;
+    *ppdispParent = TabDispatch(reinterpret_cast<CCmdTarget*>(bar->m_Tabs));
+    return *ppdispParent ? S_OK : S_FALSE;
 }
 
-// Retail RVA 0xec4c0 (mfc140u) sizes the key tip (vtable GetKeyTipSize) and
-// places it under m_rect using the parent category's state (m_pParent +0xe0).
-// STUB: OpenMFC categories are clean-room objects without the retail
-// m_pParentRibbonBar (+0x760) / m_strName (+0xd0) / m_bIsActive (+0xa4) block and never
-// own a CMFCRibbonTab, so the tab's m_pParent (+0xe0) chain cannot be followed.
+// Retail mfc140u RVA 0xec4c0.
 // Symbol: ?GetKeyTipRect@CMFCRibbonTab@@UEAA?AVCRect@@PEAVCDC@@H@Z
 extern "C" CRect* MS_ABI impl__GetKeyTipRect_CMFCRibbonTab__UEAA_AVCRect__PEAVCDC__H_Z(
-    CMFCRibbonTab* /*pThis*/, CRect* /*pRet*/, CDC* /*pDC*/, int /*bIsMenu*/)
+    CMFCRibbonTab* pThis, CRect* pRet, CDC* pDC, int bIsMenu)
 {
-    return nullptr;
+    CSize size;
+    using KeySize = CSize* (MS_ABI*)(void*, CSize*, CDC*, BOOL);
+    Slot<KeySize>(pThis, 0x3b8)(pThis, &size, pDC, bIsMenu);
+    if ((size.cx == 0 && size.cy == 0) || pThis->m_rect.IsRectEmpty()) {
+        pRet->SetRectEmpty();
+        return pRet;
+    }
+    CRect measured;
+    CRect rect = TabLabelRect(pThis, pDC, measured);
+    int left = (rect.left + rect.right) / 2 - size.cx / 2;
+    int top = measured.bottom - 2;
+    pRet->SetRect(left, top, left + size.cx, top + size.cy);
+    return pRet;
 }
 
 // Retail RVA 0x88e0 (mfc140u, identical-code-folded with
@@ -144,67 +194,83 @@ extern "C" int MS_ABI impl__IsSelected_CMFCRibbonTab__QEBAHXZ(
     return v;
 }
 
-// Retail RVA 0xec8c0 (mfc140u): with m_pParent->m_pParentRibbonBar->m_hWnd,
-// either replays the bar's OnLButtonDown/OnLButtonUp at m_rect.TopLeft()
-// (minimized bar, no keyboard navigation) or calls
-// pBar->SetActiveCategory(m_pParent, FALSE) (bar vtable +0x668).
-// STUB: OpenMFC categories are clean-room objects without the retail
-// m_pParentRibbonBar (+0x760) / m_strName (+0xd0) / m_bIsActive (+0xa4) block and never
-// own a CMFCRibbonTab, so the tab's m_pParent (+0xe0) chain cannot be followed.
+// Retail mfc140u RVA 0xec8c0.
 // Symbol: ?OnAccDefaultAction@CMFCRibbonTab@@UEAAXXZ
-extern "C" void MS_ABI impl__OnAccDefaultAction_CMFCRibbonTab__UEAAXXZ(
-    CMFCRibbonTab* /*pThis*/)
+extern "C" void MS_ABI impl__OnAccDefaultAction_CMFCRibbonTab__UEAAXXZ(CMFCRibbonTab* pThis)
 {
+    auto* category = pThis->m_pParent;
+    auto* bar = category ? category->m_pParentRibbonBar : nullptr;
+    if (!bar || !bar->m_hWnd) return;
+    if (!bar->m_bSingleLevelAccessibilityMode && (bar->m_dwHideFlags & 1)) {
+        impl__OnLButtonDown_CMFCRibbonBar__IEAAXIVCPoint___Z(bar, 0, CPoint(pThis->m_rect.left, pThis->m_rect.top));
+        impl__OnLButtonUp_CMFCRibbonBar__IEAAXIVCPoint___Z(bar, 0, CPoint(pThis->m_rect.left, pThis->m_rect.top));
+    } else ActivateTab(bar, category);
 }
 
-// Retail RVA 0xec330 (mfc140u): unless m_rect is empty, draws the tab via
-// VM->OnDrawRibbonCategoryTab(pDC, this, m_pParent->m_bIsActive || GetDroppedDown())
-// (VM +0x440) and draws m_pParent->m_strName (+0xd0) in m_rect.
-// STUB: OpenMFC categories are clean-room objects without the retail
-// m_pParentRibbonBar (+0x760) / m_strName (+0xd0) / m_bIsActive (+0xa4) block and never
-// own a CMFCRibbonTab, so the tab's m_pParent (+0xe0) chain cannot be followed.
+// Retail mfc140u RVA 0xec330.
 // Symbol: ?OnDraw@CMFCRibbonTab@@UEAAXPEAVCDC@@@Z
-extern "C" void MS_ABI impl__OnDraw_CMFCRibbonTab__UEAAXPEAVCDC___Z(
-    CMFCRibbonTab* /*pThis*/, CDC* /*pDC*/)
+extern "C" void MS_ABI impl__OnDraw_CMFCRibbonTab__UEAAXPEAVCDC___Z(CMFCRibbonTab* pThis, CDC* pDC)
 {
+    if (pThis->m_rect.IsRectEmpty()) return;
+    auto* manager = CMFCVisualManager::GetInstance();
+    using DrawTab = COLORREF (MS_ABI*)(void*, CDC*, CMFCRibbonTab*, BOOL);
+    auto draw = Slot<DrawTab>(manager, 0x440);
+    BOOL active = pThis->m_pParent->m_bIsActive || Slot<void* (MS_ABI*)(void*)>(pThis, 0x398)(pThis) != nullptr;
+    COLORREF color = draw(manager, pDC, pThis, active);
+    using SetColor = COLORREF (MS_ABI*)(void*, COLORREF);
+    COLORREF oldColor = Slot<SetColor>(pDC, 0x70)(pDC, color);
+    CRect measured;
+    CRect rect = TabLabelRect(pThis, pDC, measured);
+    rect.top += 3;
+    const CString& name = pThis->m_pParent->m_strName;
+    using DrawText = int (MS_ABI*)(void*, const wchar_t*, int, CRect*, UINT);
+    Slot<DrawText>(pDC, 0xe0)(pDC, name.GetString(), name.GetLength(), &rect, 0x24);
+    Slot<SetColor>(pDC, 0x70)(pDC, oldColor);
 }
 
-// Retail RVA 0xec600 (mfc140u): unless IsDisabled(), returns TRUE when
-// m_pParent->m_pParentMenuBar (+0x768) is set, else SetActiveCategory(m_pParent)
-// on m_pParent->m_pParentRibbonBar and, if not minimized, sets the keyboard
-// navigation level; returns FALSE.
-// STUB: OpenMFC categories are clean-room objects without the retail
-// m_pParentRibbonBar (+0x760) / m_strName (+0xd0) / m_bIsActive (+0xa4) block and never
-// own a CMFCRibbonTab, so the tab's m_pParent (+0xe0) chain cannot be followed.
+// Retail mfc140u RVA 0xec600.
 // Symbol: ?OnKey@CMFCRibbonTab@@UEAAHH@Z
-extern "C" int MS_ABI impl__OnKey_CMFCRibbonTab__UEAAHH_Z(
-    CMFCRibbonTab* /*pThis*/, int /*bIsMenuKey*/)
+extern "C" int MS_ABI impl__OnKey_CMFCRibbonTab__UEAAHH_Z(CMFCRibbonTab* pThis, int /*bIsMenuKey*/)
 {
-    return 0;
+    auto* bar = pThis->m_pParent->m_pParentRibbonBar;
+    if (Slot<BOOL (MS_ABI*)(void*)>(pThis, 0x1c8)(pThis)) return FALSE;
+    if (pThis->m_pParent->m_pParentMenuBar) return TRUE;
+    ActivateTab(bar, pThis->m_pParent);
+    if (!(bar->m_dwHideFlags & 1))
+        impl__SetKeyboardNavigationLevel_CMFCRibbonBar__QEAAXPEAVCObject__H_Z(bar, pThis->m_pParent, TRUE);
+    return FALSE;
 }
 
-// Retail RVA 0xec950 (mfc140u): if m_pParent->m_bIsActive (+0xa4) and the
-// click falls within GetDoubleClickTime() of the activation clock() (+0x7c8),
-// toggles the bar's minimized state (ShowElements, frame RecalcLayout) and
-// redraws m_pParent->m_pParentRibbonBar.
-// STUB: OpenMFC categories are clean-room objects without the retail
-// m_pParentRibbonBar (+0x760) / m_strName (+0xd0) / m_bIsActive (+0xa4) block and never
-// own a CMFCRibbonTab, so the tab's m_pParent (+0xe0) chain cannot be followed.
+// Retail mfc140u RVA 0xec950.
 // Symbol: ?OnLButtonDblClk@CMFCRibbonTab@@UEAAXVCPoint@@@Z
-extern "C" void MS_ABI impl__OnLButtonDblClk_CMFCRibbonTab__UEAAXVCPoint___Z(
-    CMFCRibbonTab* /*pThis*/, long long /*point*/)
+extern "C" void MS_ABI impl__OnLButtonDblClk_CMFCRibbonTab__UEAAXVCPoint___Z(CMFCRibbonTab* pThis, long long /*point*/)
 {
+    auto* category = pThis->m_pParent;
+    if (!category->m_bIsActive) return;
+    // Retail compares clock()'s milliseconds with GetDoubleClickTime (0xec97f).
+    if (category->m_ActiveTime != -1) {
+        int activeTime = category->m_ActiveTime;
+        int elapsed = static_cast<int>(static_cast<unsigned int>(std::clock()) - static_cast<unsigned int>(activeTime));
+        if (elapsed < static_cast<int>(::GetDoubleClickTime())) return;
+    }
+    auto* bar = pThis->m_pParent->m_pParentRibbonBar;
+    BOOL show = FALSE;
+    if (bar->m_dwHideFlags & 1) {
+        if (Slot<BOOL (MS_ABI*)(void*)>(pThis, 0x1d8)(pThis))
+            Slot<void (MS_ABI*)(void*)>(pThis, 0x340)(pThis);
+        show = TRUE;
+    }
+    impl__ShowElements_CMFCRibbonCategory__IEAAXH_Z(pThis->m_pParent, show);
+    auto* frame = impl__GetParentFrame_CWnd__QEBAPEAVCFrameWnd__XZ(bar);
+    Slot<void (MS_ABI*)(void*, BOOL)>(frame, 0x300)(frame, TRUE);
+    ::RedrawWindow(bar->m_hWnd, nullptr, nullptr, 0x105);
 }
 
-// Retail RVA 0xec890 (mfc140u): tail-calls
-// m_pParent->m_pParentRibbonBar->SetActiveCategory(m_pParent, FALSE) (bar vtable +0x668).
-// STUB: OpenMFC categories are clean-room objects without the retail
-// m_pParentRibbonBar (+0x760) / m_strName (+0xd0) / m_bIsActive (+0xa4) block and never
-// own a CMFCRibbonTab, so the tab's m_pParent (+0xe0) chain cannot be followed.
+// Retail mfc140u RVA 0xec890.
 // Symbol: ?OnLButtonDown@CMFCRibbonTab@@UEAAXVCPoint@@@Z
-extern "C" void MS_ABI impl__OnLButtonDown_CMFCRibbonTab__UEAAXVCPoint___Z(
-    CMFCRibbonTab* /*pThis*/, long long /*point*/)
+extern "C" void MS_ABI impl__OnLButtonDown_CMFCRibbonTab__UEAAXVCPoint___Z(CMFCRibbonTab* pThis, long long /*point*/)
 {
+    ActivateTab(pThis->m_pParent->m_pParentRibbonBar, pThis->m_pParent);
 }
 
 // Retail mfc140u RVA 0xec800.
@@ -218,16 +284,29 @@ extern "C" void MS_ABI impl__Redraw_CMFCRibbonTab__UEAAXXZ(
     ::RedrawWindow(bar->m_hWnd,reinterpret_cast<const RECT*>(&rect),nullptr,0x105);
 }
 
-// Retail RVA 0xec690 (mfc140u): FALSE unless m_pParent->m_pParentRibbonBar->
-// m_hWnd exists and the base SetACCData succeeds; then fills state/default
-// action from the bar's m_dwHideFlags and m_pParent->m_bIsActive, the name
-// from m_pParent->m_strName, role ROLE_SYSTEM_PAGETAB (0x25) and the keys.
-// STUB: OpenMFC categories are clean-room objects without the retail
-// m_pParentRibbonBar (+0x760) / m_strName (+0xd0) / m_bIsActive (+0xa4) block and never
-// own a CMFCRibbonTab, so the tab's m_pParent (+0xe0) chain cannot be followed.
+// Retail mfc140u RVA 0xec690.
 // Symbol: ?SetACCData@CMFCRibbonTab@@UEAAHPEAVCWnd@@AEAVCAccessibilityData@@@Z
 extern "C" int MS_ABI impl__SetACCData_CMFCRibbonTab__UEAAHPEAVCWnd__AEAVCAccessibilityData___Z(
-    CMFCRibbonTab* /*pThis*/, CWnd* /*pParentWnd*/, CAccessibilityData& /*data*/)
+    CMFCRibbonTab* pThis, CWnd* pParentWnd, CAccessibilityData& data)
 {
-    return 0;
+    auto* bar = pThis->m_pParent ? pThis->m_pParent->m_pParentRibbonBar : nullptr;
+    if (!bar || !bar->m_hWnd) return FALSE;
+    DWORD hideFlags = bar->m_dwHideFlags;
+    if (!impl__SetACCData_CMFCRibbonBaseElement__UEAAHPEAVCWnd__AEAVCAccessibilityData___Z(pThis, pParentWnd, data)) return FALSE;
+    data.m_bAccState = 0x300000;
+    if (hideFlags & 1) {
+        data.m_bAccState = 0x40300000;
+        if (Slot<BOOL (MS_ABI*)(void*)>(pThis, 0x1d8)(pThis)) {
+            data.m_bAccState |= 0xa;
+            data.m_strAccDefAction = L"Close";
+        } else data.m_strAccDefAction = L"Open";
+    } else {
+        if (pThis->m_pParent->m_bIsActive) data.m_bAccState = 0x300002;
+        data.m_strAccDefAction = L"Switch";
+    }
+    data.m_strAccName = pThis->m_pParent->m_strName.GetString();
+    data.m_nAccRole = 0x25;
+    data.m_strAccKeys = L"Alt, ";
+    data.m_strAccKeys += pThis->m_strKeys;
+    return TRUE;
 }

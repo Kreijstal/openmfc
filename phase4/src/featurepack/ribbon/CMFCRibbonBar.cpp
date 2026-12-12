@@ -404,18 +404,15 @@ extern "C" void MS_ABI impl__GetVisibleElements_CMFCRibbonBar__QEAAXAEAV__CArray
     openmfc::ribbon_side::CallGetVisibleElements(reinterpret_cast<CMFCRibbonBaseElement*>(pThis->m_TabElements),arElements);
     if(pThis->m_pActiveCategory&&!(pThis->m_dwHideFlags&1)) impl__GetVisibleElements_CMFCRibbonCategory__QEAAXAEAV__CArray_PEAVCMFCRibbonBaseElement__PEAV1____Z(pThis->m_pActiveCategory,arElements);
 }
-// CMFCRibbonBar::FindContextCaption(unsigned int) -- retail scans
-// m_arContextCaptions (CArray at +0xb28, m_pData +0xb30 / m_nSize +0xb38)
-// and returns the caption whose context ID (+0x274) matches nID.
-// OpenMFC has no context-caption state at all: the member array is an opaque
-// blob nothing populates and CMFCRibbonContextCaption carries only padding.
-// TODO(clean-room): partially transcribed -- context captions are not
-// modeled.
+// Retail mfc140u RVA 0xe0ff0.
 // Symbol: ?FindContextCaption@CMFCRibbonBar@@IEBAPEAVCMFCRibbonContextCaption@@I@Z
 extern "C" CMFCRibbonContextCaption* MS_ABI impl__FindContextCaption_CMFCRibbonBar__IEBAPEAVCMFCRibbonContextCaption__I_Z(
-    const CMFCRibbonBar* pThis, unsigned int /*nID*/)
+    const CMFCRibbonBar* pThis, unsigned int nID)
 {
-    if (!pThis) return nullptr;
+    for (int i = 0; i < static_cast<int>(pThis->m_arContextCaptions.GetSize()); ++i) {
+        auto* caption = pThis->m_arContextCaptions[i];
+        if (caption->m_uiID == nID) return caption;
+    }
     return nullptr;
 }
 // CMFCRibbonBar::GetContextName(unsigned int, CString&) -- retail calls
@@ -450,18 +447,19 @@ extern "C" int MS_ABI impl__GetVisibleContextCaptionCount_CMFCRibbonBar__QEAAHXZ
     if (!pThis) return 0;
     return 0;
 }
-// CMFCRibbonBar::GetVisibleContextCaptions(CArray<CMFCRibbonContextCaption*,
-// CMFCRibbonContextCaption*>&) -- retail appends the context caption of each
-// visible category (no array clear; SetSize grows from the current count).
-// No context captions exist here, so nothing is appended.
-// TODO(clean-room): partially transcribed -- context captions are not
-// modeled.
+// Retail mfc140u RVA 0xe47f0: append captions for visible context runs.
 // Symbol: ?GetVisibleContextCaptions@CMFCRibbonBar@@QEAAXAEAV?$CArray@PEAVCMFCRibbonContextCaption@@PEAV1@@@@Z
 extern "C" void MS_ABI impl__GetVisibleContextCaptions_CMFCRibbonBar__QEAAXAEAV__CArray_PEAVCMFCRibbonContextCaption__PEAV1____Z(
-    CMFCRibbonBar* pThis,
-    CArray<CMFCRibbonContextCaption*, CMFCRibbonContextCaption*>& /*arCaptions*/)
+    CMFCRibbonBar* pThis, CArray<CMFCRibbonContextCaption*, CMFCRibbonContextCaption*>& arCaptions)
 {
-    if (!pThis) return;
+    UINT lastContext = 0;
+    for (int i = 0; i < static_cast<int>(pThis->m_arCategories.GetSize()); ++i) {
+        auto* category = impl__GetCategory_CMFCRibbonBar__QEBAPEAVCMFCRibbonCategory__H_Z(pThis, i);
+        UINT context = category->m_uiContextID;
+        if (!context || context == lastContext || !category->m_bIsVisible) continue;
+        lastContext = context;
+        if (auto* caption = impl__FindContextCaption_CMFCRibbonBar__IEBAPEAVCMFCRibbonContextCaption__I_Z(pThis, context)) arCaptions.Add(caption);
+    }
 }
 // CMFCRibbonBar::GetVisibleContextCaptions(CArray<int, int>*) -- retail
 // appends each visible context ID (+0xac) via SetAtGrow (append-only, no
@@ -769,18 +767,13 @@ extern "C" int MS_ABI impl__GetAccObjectCount_CMFCRibbonBar__QEAAHXZ(
     if (!pThis) return 0;
     return 0;
 }
-// CMFCRibbonBar::GetAccessibleDispatch() -- retail loads the pointer at +0x50
-// (the accessibility dispatch in the real CWnd layout) and returns it. OpenMFC's
-// CWnd does not declare a pointer at +0x50 (m_nFlags, a DWORD, lives there),
-// so no dispatch object can be returned.
-// TODO(clean-room): partially transcribed -- the CWnd accessibility dispatch
-// member is not modeled.
+// Retail mfc140u RVA 0xe2230.
 // Symbol: ?GetAccessibleDispatch@CMFCRibbonBar@@QEAAPEAUIDispatch@@XZ
-extern "C" void* MS_ABI impl__GetAccessibleDispatch_CMFCRibbonBar__QEAAPEAUIDispatch__XZ(
-    CMFCRibbonBar* pThis)
+extern "C" void* MS_ABI impl__GetAccessibleDispatch_CMFCRibbonBar__QEAAPEAUIDispatch__XZ(CMFCRibbonBar* pThis)
 {
-    if (!pThis) return nullptr;
-    return nullptr;
+    if (!pThis->m_pStdObject) return nullptr;
+    reinterpret_cast<IUnknown*>(pThis->m_pStdObject)->AddRef();
+    return pThis->m_pStdObject;
 }
 // CMFCRibbonBar::OnSettingChange(UINT, const wchar_t*) -- retail (RVA 0xdfe50)
 // calls the CWnd base handler first, then for nFlags in {0x22 SPI_SETDESKWALLPAPER,

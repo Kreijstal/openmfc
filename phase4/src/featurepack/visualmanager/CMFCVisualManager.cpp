@@ -1256,7 +1256,7 @@ extern "C" void MS_ABI impl__DoDrawHeaderSortArrow_CMFCVisualManager__QEAAXPEAVC
 // `return FALSE`.  On that path nGlowSize and clrText are unused by retail too.
 // Symbol: ?DrawTextOnGlass@CMFCVisualManager@@UEAAHPEAVCDC@@V?$CStringT@_WV?$StrTraitMFC_DLL@_WV?$ChTraitsCRT@_W@ATL@@@@@ATL@@VCRect@@KHK@Z
 extern "C" int MS_ABI impl__DrawTextOnGlass_CMFCVisualManager__UEAAHPEAVCDC__V__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL__VCRect__KHK_Z(
-    CMFCVisualManager* pThis, CDC* pDC, const CString& strText, CRect rect,
+    CMFCVisualManager* pThis, CDC* pDC, CString strText, CRect rect,
     unsigned long dwFlags, int /*nGlowSize*/, unsigned long /*clrText*/)
 {
     if (!pThis) return FALSE;
