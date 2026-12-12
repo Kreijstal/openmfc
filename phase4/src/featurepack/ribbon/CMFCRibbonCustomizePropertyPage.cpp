@@ -1,6 +1,8 @@
 
 #include "detail/RibbonCustomizeSupport.h"
 
+extern "C" void MS_ABI impl___1CMFCPropertyPage__UEAA_XZ(void*);
+
 extern "C" CRuntimeClass* MS_ABI impl__GetThisClass_CMFCRibbonCustomizeCategory__SAPEAUCRuntimeClass__XZ();
 
 using namespace openmfc::ribbon_customize;
@@ -19,7 +21,7 @@ static_assert(offsetof(CustomCategory,name)==8);
 static_assert(offsetof(CustomCategory,commands)==0x10);
 
 struct S_CMFCRibbonCustomizePropertyPage {
-    unsigned char baseAndInherited[0x180];
+    alignas(8) unsigned char baseAndInherited[0x180];
     unsigned char m_wndAdd[0xe8];
     unsigned char m_wndRemove[0xe8];
     unsigned char m_wndCategoryCombo[0xe8];
@@ -41,10 +43,21 @@ static_assert(offsetof(S_CMFCRibbonCustomizePropertyPage, m_wndCommandsList) == 
 static_assert(offsetof(S_CMFCRibbonCustomizePropertyPage, m_wndQATList) == 0x1b80);
 static_assert(offsetof(S_CMFCRibbonCustomizePropertyPage, m_nCategory) == 0x1c88);
 static_assert(offsetof(S_CMFCRibbonCustomizePropertyPage, m_bQAToolbarOnBottom) == 0x1c8c);
+static_assert(offsetof(S_CMFCRibbonCustomizePropertyPage, m_pRibbonBar) == 0x1c90);
+static_assert(offsetof(S_CMFCRibbonCustomizePropertyPage, m_lstCustomCategories) == 0x1c98);
+static_assert(sizeof(S_CMFCRibbonCustomizePropertyPage) == 0x1cd0);
 
-static_assert(offsetof(S_CMFCRibbonCustomizePropertyPage,m_pRibbonBar)==0x1c90);
-static_assert(offsetof(S_CMFCRibbonCustomizePropertyPage,m_lstCustomCategories)==0x1c98);
-static_assert(sizeof(S_CMFCRibbonCustomizePropertyPage)==0x1cd0);
+void DestroyPageMembers(S_CMFCRibbonCustomizePropertyPage* page, unsigned constructed) {
+    if (constructed >= 8) page->m_lstCustomCategories.~CList();
+    if (constructed >= 7) impl___1CMFCRibbonCommandsListBox__UEAA_XZ(page->m_wndQATList);
+    if (constructed >= 6) impl___1CMFCRibbonCommandsListBox__UEAA_XZ(page->m_wndCommandsList);
+    if (constructed >= 5) impl___1CMFCButton__UEAA_XZ(page->m_wndDown);
+    if (constructed >= 4) impl___1CMFCButton__UEAA_XZ(page->m_wndUp);
+    if (constructed >= 3) impl___1CComboBox__UEAA_XZ(reinterpret_cast<CComboBox*>(page->m_wndCategoryCombo));
+    if (constructed >= 2) impl___1CButton__UEAA_XZ(reinterpret_cast<CButton*>(page->m_wndRemove));
+    if (constructed >= 1) impl___1CButton__UEAA_XZ(reinterpret_cast<CButton*>(page->m_wndAdd));
+}
+
 } // namespace
 
 extern "C" void MS_ABI impl__DDX_Control__YAXPEAVCDataExchange__HAEAVCWnd___Z(
@@ -116,14 +129,7 @@ extern "C" void* MS_ABI impl___0CMFCRibbonCustomizePropertyPage__QEAA_PEAVCMFCRi
     } catch(...) {
         // Retail unwind funclets 0x2bd0e1..0x2bd15a destroy completed subobjects.
         // In particular, 0x2bd14c releases the first list if the second throws.
-        if(constructed>=8) self->m_lstCustomCategories.~CList();
-        if(constructed>=7) impl___1CMFCRibbonCommandsListBox__UEAA_XZ(self->m_wndQATList);
-        if(constructed>=6) impl___1CMFCRibbonCommandsListBox__UEAA_XZ(self->m_wndCommandsList);
-        if(constructed>=5) impl___1CMFCButton__UEAA_XZ(self->m_wndDown);
-        if(constructed>=4) impl___1CMFCButton__UEAA_XZ(self->m_wndUp);
-        if(constructed>=3) impl___1CComboBox__UEAA_XZ(reinterpret_cast<CComboBox*>(self->m_wndCategoryCombo));
-        if(constructed>=2) impl___1CButton__UEAA_XZ(reinterpret_cast<CButton*>(self->m_wndRemove));
-        if(constructed>=1) impl___1CButton__UEAA_XZ(reinterpret_cast<CButton*>(self->m_wndAdd));
+        DestroyPageMembers(self, constructed);
         impl___1CMFCPropertyPage__UEAA_XZ(pThis);
         throw;
     }
@@ -138,14 +144,7 @@ extern "C" void MS_ABI impl___1CMFCRibbonCustomizePropertyPage__UEAA_XZ(void* pT
         void* item=self->m_lstCustomCategories.RemoveHead();
         if(item) VSlot<void* (MS_ABI*)(void*,UINT)>(item,8)(item,1);
     }
-    self->m_lstCustomCategories.~CList();
-    impl___1CMFCRibbonCommandsListBox__UEAA_XZ(self->m_wndQATList);
-    impl___1CMFCRibbonCommandsListBox__UEAA_XZ(self->m_wndCommandsList);
-    impl___1CMFCButton__UEAA_XZ(self->m_wndDown);
-    impl___1CMFCButton__UEAA_XZ(self->m_wndUp);
-    impl___1CComboBox__UEAA_XZ(reinterpret_cast<CComboBox*>(self->m_wndCategoryCombo));
-    impl___1CButton__UEAA_XZ(reinterpret_cast<CButton*>(self->m_wndRemove));
-    impl___1CButton__UEAA_XZ(reinterpret_cast<CButton*>(self->m_wndAdd));
+    DestroyPageMembers(self, 8);
     impl___1CMFCPropertyPage__UEAA_XZ(pThis);
 }
 

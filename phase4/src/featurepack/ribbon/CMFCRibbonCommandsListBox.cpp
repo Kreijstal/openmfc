@@ -2,6 +2,9 @@
 #include "detail/RibbonCustomizeSupport.h"
 #include "detail/FrameToolbarMetrics.h"
 
+extern "C" void* MS_ABI impl___0CMFCRibbonSeparator__QEAA_H_Z(void*, int);
+extern "C" void MS_ABI impl___1CWnd__UEAA_XZ(CWnd*);
+
 extern "C" void* MS_ABI impl___0CWnd__QEAA_XZ(void* pThis);
 extern "C" void MS_ABI impl___1CListBox__UEAA_XZ(CListBox* pThis);
 
@@ -65,26 +68,41 @@ void* RibbonCommandsListBoxItemData(void* pThis, int index) {
 }
 } // namespace
 
+// Retail mfc140u RVA 0xf7650.
 // Symbol: ??0CMFCRibbonCommandsListBox@@QEAA@PEAVCMFCRibbonBar@@HHH@Z
 extern "C" void* MS_ABI impl___0CMFCRibbonCommandsListBox__QEAA_PEAVCMFCRibbonBar__HHH_Z(
     void* pThis, void* pRibbonBar, int bCreateSeparator, int bDrawDefaultIcon, int bCommandsOnly) {
-    // Retail 0xf7650.
-    Control(pThis,g_retailVft_CMFCRibbonCommandsListBox);
-    auto* layout=static_cast<CMFCRibbonCommandsListBoxRetailPrefix*>(pThis);
-    layout->m_nTextOffset=0;
-    layout->m_bDrawDefaultIcon=bDrawDefaultIcon;
-    layout->m_bCommandsOnly=bCommandsOnly;
-    layout->m_pRibbonBar=pRibbonBar;
-    layout->m_pSeparator=bCreateSeparator ? new CMFCRibbonSeparator(TRUE) : nullptr;
+    impl___0CWnd__QEAA_XZ(pThis);
+    *static_cast<void* const**>(pThis) = g_retailVft_CMFCRibbonCommandsListBox;
+    auto* layout = reinterpret_cast<CMFCRibbonCommandsListBoxRetailPrefix*>(pThis);
+    layout->m_nTextOffset = 0;
+    layout->m_bDrawDefaultIcon = bDrawDefaultIcon;
+    layout->m_bCommandsOnly = bCommandsOnly;
+    layout->m_pRibbonBar = pRibbonBar;
+    layout->m_pSeparator = nullptr;
+    if (bCreateSeparator) {
+        void* separator = nullptr;
+        try {
+            // Retail RVA 0xf76ab: MFC allocation may return null.
+            separator = impl___2_YAPEAX_K_Z(0x188);
+            if (separator) impl___0CMFCRibbonSeparator__QEAA_H_Z(separator, TRUE);
+        } catch (...) {
+            ::operator delete(separator);
+            impl___1CWnd__UEAA_XZ(static_cast<CWnd*>(pThis));
+            throw;
+        }
+        layout->m_pSeparator = separator;
+    }
     return pThis;
 }
 
+// Retail mfc140u RVA 0xf7740.
 // Symbol: ??1CMFCRibbonCommandsListBox@@UEAA@XZ
 extern "C" void MS_ABI impl___1CMFCRibbonCommandsListBox__UEAA_XZ(void* pThis) {
-    // Retail 0xf7740.
-    Install(pThis,g_retailVft_CMFCRibbonCommandsListBox);
-    auto* separator=static_cast<CMFCRibbonCommandsListBoxRetailPrefix*>(pThis)->m_pSeparator;
-    if(separator) VSlot<void* (MS_ABI*)(void*,unsigned)>(separator,8)(separator,1);
+    *static_cast<void* const**>(pThis) = g_retailVft_CMFCRibbonCommandsListBox;
+    auto* layout = static_cast<CMFCRibbonCommandsListBoxRetailPrefix*>(pThis);
+    if (layout->m_pSeparator)
+        openmfc::ribbon::Call<void*>(layout->m_pSeparator, 8, 1u);
     impl___1CListBox__UEAA_XZ(static_cast<CListBox*>(pThis));
 }
 

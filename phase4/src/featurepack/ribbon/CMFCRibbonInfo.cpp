@@ -63,6 +63,7 @@ extern "C" void  MS_ABI impl___1XQATItem_XQAT_CMFCRibbonInfo__QEAA_XZ(void* pThi
 // thunks that live in featurepack/ribbon/Thunks.cpp.
 extern "C" void* MS_ABI impl___2_YAPEAX_K_Z(std::size_t size);
 extern "C" void  MS_ABI impl___3_YAXPEAX_Z(void* ptr);
+extern "C" void MS_ABI impl__AfxThrowMemoryException__YAXXZ();
 extern "C" CString* MS_ABI impl__TrimLeft___CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL__QEAAAEAV12_XZ(CString* pThis);
 extern "C" CString* MS_ABI impl__TrimRight___CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL__QEAAAEAV12_XZ(CString* pThis);
 extern "C" int MS_ABI impl__ParseColor_CTagManager__SAHAEBV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL__AEAK_Z(const CString* value, unsigned long* color);
@@ -1138,13 +1139,40 @@ BSTR ri_bstr(const CString& s) { return ::SysAllocStringLen(s.GetString(), stati
 
 template <class T> void ri_release(T*& p) { if (p != nullptr) { p->Release(); p = nullptr; } }
 
+// Own a COM out-parameter through normal returns and MFC exception unwinding.
+template <class T> struct RI_ComRef {
+    T*& p;
+    ~RI_ComRef() { ri_release(p); }
+};
+
+// Retail Add/Read/ReadCollection call MFC operator new (RVA 0x27f0),
+// retaining its null result and releasing storage if construction throws.
+template <class T, class U> T* ri_new_parser(U* node) {
+    void* storage = impl___2_YAPEAX_K_Z(sizeof(T));
+    if (storage == nullptr) return nullptr;
+    try {
+        return new (storage) T(node);
+    } catch (...) {
+        impl___3_YAXPEAX_Z(storage);
+        throw;
+    }
+}
+
 class RI_XmlParserCollection;
+
+// Retail node wrapper vftable 0x305ef0; deleting destructor RVA 0x10c650.
+struct RI_XmlNode {
+    explicit RI_XmlNode(IXMLDOMNode* node) : m_pNode(node) { if (node) node->AddRef(); }
+    virtual ~RI_XmlNode() { ri_release(m_pNode); }
+    IXMLDOMNode* m_pNode;
+};
+static_assert(sizeof(RI_XmlNode) == 0x10);
 
 class RI_XmlParser {
 public:
-    explicit RI_XmlParser(IXMLDOMNode* pNode) : m_pNode(pNode) { if (m_pNode) m_pNode->AddRef(); }
+    explicit RI_XmlParser(IXMLDOMNode* pNode) : m_node(pNode) {}
     // slot 0 -- retail ??_G at RVA 0x10a0d0: release the node, free 0x18 bytes.
-    virtual ~RI_XmlParser() { ri_release(m_pNode); }
+    virtual ~RI_XmlParser() {}
     virtual BOOL Add(const CString& strName, RI_XmlParser** val);                       // 1  RVA 0x109580
     virtual BOOL Read(const CString& strName, RI_XmlParser** val);                      // 2  RVA 0x109830
     virtual BOOL ReadCollection(const CString& strName, RI_XmlParserCollection** val);  // 3  RVA 0x109910
@@ -1164,8 +1192,10 @@ public:
     virtual BOOL WriteInt(const CString& n, int v, int d) { return impl__WriteInt_XRibbonInfoParser_CMFCRibbonInfo__UEAAHAEBV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL__HH_Z(this, &n, v, d); }
     virtual BOOL WriteUInt(const CString& n, UINT v, UINT d) { return impl__WriteUInt_XRibbonInfoParser_CMFCRibbonInfo__UEAAHAEBV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL__II_Z(this, &n, v, d); }
 
-    IXMLDOMNode* m_pNode;
+    RI_XmlNode m_node;
 };
+static_assert(sizeof(RI_XmlParser) == 0x18);
+static_assert(offsetof(RI_XmlParser, m_node) == 8);
 
 class RI_XmlParserCollection {
 public:
@@ -1175,30 +1205,43 @@ public:
     explicit RI_XmlParserCollection(IXMLDOMNodeList* pList) {
         if (pList == nullptr) return;
         pList->AddRef();
+        struct ListRef { IXMLDOMNodeList* p; ~ListRef() { p->Release(); } } listRef{pList};
         long length = 0;
         if (pList->get_length(&length) == S_OK) {
             for (long i = 0; i < length; ++i) {
                 IXMLDOMNode* pNode = nullptr;
                 pList->get_item(i, &pNode);
-                RI_XmlParser* p = new (std::nothrow) RI_XmlParser(pNode);
-                if (p != nullptr) m_arItems.push_back(p);
-                ri_release(pNode);
+                struct NodeRef { IXMLDOMNode* p; ~NodeRef() { if (p) p->Release(); } } nodeRef{pNode};
+                // Retail RVA 0x10a20e: a null MFC allocation skips this node.
+                if (void* storage = impl___2_YAPEAX_K_Z(sizeof(RI_XmlParser))) {
+                    RI_XmlParser* p = new (storage) RI_XmlParser(pNode);
+                    m_arItems.Add(p);
+                }
             }
         }
-        pList->Release();
     }
     // slot 0 -- retail ??_G RVA 0x109540 / destructor RVA 0x109414: delete every
     // item through its vftable, free the array.
     virtual ~RI_XmlParserCollection() {
-        for (RI_XmlParser* p : m_arItems) delete p;
+        for (INT_PTR i = 0; i < m_arItems.GetSize(); ++i) delete m_arItems[i];
     }
-    virtual UINT GetCount() const { return static_cast<UINT>(m_arItems.size()); }  // 1 RVA 0x1094e0
+    virtual UINT GetCount() const { return static_cast<UINT>(m_arItems.GetSize()); }  // 1 RVA 0x1094e0
     virtual RI_XmlParser* GetItem(UINT nIndex) {                                   // 2 RVA 0x1094f0
         if (nIndex >= GetCount()) return nullptr;
         return m_arItems[nIndex];
     }
-    std::vector<RI_XmlParser*> m_arItems;
+    CArray<RI_XmlParser*, RI_XmlParser*> m_arItems;
 };
+static_assert(sizeof(RI_XmlParserCollection) == 0x30);
+static_assert(offsetof(RI_XmlParserCollection, m_arItems) == 8);
+
+} // namespace
+// Shared by the exported constructor and the internal ReadCollection path.
+void* OpenMfcConstructXmlParserCollection(void* storage, IXMLDOMNodeList* list) {
+    return new (storage) RI_XmlParserCollection(list);
+}
+namespace {
+
 
 // Node helpers of the retail node wrapper (vftable 0x305ef0).
 // RVA 0x10c18c: selectSingleNode(CString(name)); E_POINTER without a node.
@@ -1207,7 +1250,7 @@ HRESULT ri_select_single(IXMLDOMNode* pNode, const wchar_t* name, IXMLDOMNode** 
     if (name == nullptr) return E_INVALIDARG;
     CString strName(name);
     BSTR b = ri_bstr(strName);
-    if (b == nullptr) return E_OUTOFMEMORY;  // retail: AtlThrow(E_OUTOFMEMORY)
+    if (b == nullptr) impl__AfxThrowMemoryException__YAXXZ(); // RVA 0x10c23b -> 0x3160
     HRESULT hr = pNode->selectSingleNode(b, ppOut);
     ::SysFreeString(b);
     return hr;
@@ -1228,7 +1271,7 @@ HRESULT ri_create_element(IXMLDOMDocument* pDoc, const wchar_t* name, IXMLDOMEle
     if (pDoc == nullptr) return E_POINTER;
     CString strName(name);
     BSTR b = ri_bstr(strName);
-    if (b == nullptr) return E_OUTOFMEMORY;
+    if (b == nullptr) impl__AfxThrowMemoryException__YAXXZ(); // RVA 0x108997 -> 0x3160
     HRESULT hr = pDoc->createElement(b, ppOut);
     ::SysFreeString(b);
     return hr;
@@ -1247,83 +1290,87 @@ bool ri_ok(HRESULT hr) { return SUCCEEDED(hr) && hr != S_FALSE; }
 BOOL RI_XmlParser::Add(const CString& strName, RI_XmlParser** val) {
     // Retail RVA 0x109580: ownerDocument->createElement(name), appendChild to
     // this node, *val = new CXMLParser(element); TRUE when appendChild is S_OK.
-    if (m_pNode == nullptr || val == nullptr) return FALSE;
+    if (m_node.m_pNode == nullptr || val == nullptr) return FALSE;
     IXMLDOMDocument* pDoc = nullptr;
+    RI_ComRef<IXMLDOMDocument> pDocRef{pDoc};
     BOOL bRes = FALSE;
-    HRESULT hr = m_pNode->get_ownerDocument(&pDoc);
+    HRESULT hr = m_node.m_pNode->get_ownerDocument(&pDoc);
     if (ri_ok(hr)) {
         IXMLDOMElement* pElem = nullptr;
+        RI_ComRef<IXMLDOMElement> pElemRef{pElem};
         if (pDoc != nullptr) {
             hr = ri_create_element(pDoc, strName.GetString(), &pElem);
-            if (ri_ok(hr) && m_pNode != nullptr && pElem != nullptr) {
-                hr = ri_append(m_pNode, pElem);
+            if (ri_ok(hr) && m_node.m_pNode != nullptr && pElem != nullptr) {
+                hr = ri_append(m_node.m_pNode, pElem);
                 if (ri_ok(hr)) {
-                    *val = new (std::nothrow) RI_XmlParser(pElem);
+                    *val = ri_new_parser<RI_XmlParser>(pElem);
                     bRes = hr == S_OK;
                 }
             }
         }
-        ri_release(pElem);
     }
-    ri_release(pDoc);
+
     return bRes;
 }
 
 BOOL RI_XmlParser::Read(const CString& strName, RI_XmlParser** val) {
     // Retail RVA 0x109830: *val = NULL; selectSingleNode(name); on S_OK
     // *val = new CXMLParser(node).
-    if (m_pNode == nullptr || val == nullptr) return FALSE;
+    if (m_node.m_pNode == nullptr || val == nullptr) return FALSE;
     *val = nullptr;
     IXMLDOMNode* pNode = nullptr;
+    RI_ComRef<IXMLDOMNode> pNodeRef{pNode};
     BOOL bRes = FALSE;
-    HRESULT hr = ri_select_single(m_pNode, strName.GetString(), &pNode);
+    HRESULT hr = ri_select_single(m_node.m_pNode, strName.GetString(), &pNode);
     if (ri_ok(hr)) {
-        *val = new (std::nothrow) RI_XmlParser(pNode);
+        *val = ri_new_parser<RI_XmlParser>(pNode);
         bRes = hr == S_OK;
     }
-    ri_release(pNode);
+
     return bRes;
 }
 
 BOOL RI_XmlParser::ReadCollection(const CString& strName, RI_XmlParserCollection** val) {
     // Retail RVA 0x109910: *val = NULL; selectNodes(name); on S_OK
     // *val = new CXMLParserCollection(list).
-    if (m_pNode == nullptr || val == nullptr) return FALSE;
+    if (m_node.m_pNode == nullptr || val == nullptr) return FALSE;
     *val = nullptr;
     IXMLDOMNodeList* pList = nullptr;
+    RI_ComRef<IXMLDOMNodeList> pListRef{pList};
     BOOL bRes = FALSE;
-    if (m_pNode != nullptr && strName.GetString() != nullptr) {
+    if (m_node.m_pNode != nullptr && strName.GetString() != nullptr) {
         BSTR b = ri_bstr(strName);
-        if (b == nullptr) return FALSE;
-        HRESULT hr = m_pNode->selectNodes(b, &pList);
+        if (b == nullptr) impl__AfxThrowMemoryException__YAXXZ(); // RVA 0x109a3b
+        HRESULT hr = m_node.m_pNode->selectNodes(b, &pList);
         ::SysFreeString(b);
         if (ri_ok(hr)) {
-            *val = new (std::nothrow) RI_XmlParserCollection(pList);
+            *val = ri_new_parser<RI_XmlParserCollection>(pList);
             bRes = hr == S_OK;
         }
     }
-    ri_release(pList);
+
     return bRes;
 }
 
 BOOL RI_XmlParser::ReadString(const CString& strName, CString& val) {
     // Retail RVA 0x109a50: the text of selectSingleNode(name); TRUE when both
     // the lookup and get_text return S_OK.
-    if (m_pNode == nullptr) return FALSE;
+    if (m_node.m_pNode == nullptr) return FALSE;
     IXMLDOMNode* pNode = nullptr;
+    RI_ComRef<IXMLDOMNode> pNodeRef{pNode};
     BOOL bRes = FALSE;
-    HRESULT hr = ri_select_single(m_pNode, strName.GetString(), &pNode);
+    HRESULT hr = ri_select_single(m_node.m_pNode, strName.GetString(), &pNode);
     if (ri_ok(hr) && pNode != nullptr) {
         bRes = ri_get_text(pNode, val) == S_OK;
     }
-    ri_release(pNode);
+
     return bRes;
 }
 
 BOOL RI_XmlParser::ReadValue(CString& val) {
     // Retail RVA 0x109cd0: this node's own text.
-    if (m_pNode == nullptr) return FALSE;
-    return ri_get_text(m_pNode, val) == S_OK;
+    if (m_node.m_pNode == nullptr) return FALSE;
+    return ri_get_text(m_node.m_pNode, val) == S_OK;
 }
 
 BOOL RI_XmlParser::WriteString(const CString& strName, const CString& val, const CString& valDefault) {
@@ -1332,39 +1379,37 @@ BOOL RI_XmlParser::WriteString(const CString& strName, const CString& val, const
     // ownerDocument->createElement(name), createTextNode(val), element
     // appendChild(text), this->appendChild(element).  TRUE only when every
     // step returned S_OK.
-    if (m_pNode == nullptr) return FALSE;
+    if (m_node.m_pNode == nullptr) return FALSE;
     if (std::wcscmp(val.GetString(), valDefault.GetString()) == 0) return TRUE;
     BOOL bRes = FALSE;
     IXMLDOMDocument* pDoc = nullptr;
-    HRESULT hr = m_pNode->get_ownerDocument(&pDoc);
+    RI_ComRef<IXMLDOMDocument> pDocRef{pDoc};
+    HRESULT hr = m_node.m_pNode->get_ownerDocument(&pDoc);
     if (ri_ok(hr)) {
         IXMLDOMElement* pElem = nullptr;
+        RI_ComRef<IXMLDOMElement> pElemRef{pElem};
         if (pDoc != nullptr) {
             hr = ri_create_element(pDoc, strName.GetString(), &pElem);
             if (hr == S_OK) {
                 IXMLDOMText* pText = nullptr;
+                RI_ComRef<IXMLDOMText> pTextRef{pText};
                 BSTR b = ri_bstr(val);
-                if (b == nullptr) {
-                    hr = E_OUTOFMEMORY;
-                } else {
-                    hr = pDoc->createTextNode(b, &pText);
-                    ::SysFreeString(b);
-                }
+                if (b == nullptr) impl__AfxThrowMemoryException__YAXXZ(); // RVA 0x10a0b6
+                hr = pDoc->createTextNode(b, &pText);
+                ::SysFreeString(b);
                 if (hr == S_OK) {
                     if (pElem == nullptr) hr = E_POINTER;
                     else if (pText == nullptr) hr = E_INVALIDARG;
                     else hr = ri_append(pElem, pText);
                 }
-                ri_release(pText);
             }
-            if (ri_ok(hr) && m_pNode != nullptr && pElem != nullptr) {
-                hr = ri_append(m_pNode, pElem);
+            if (ri_ok(hr) && m_node.m_pNode != nullptr && pElem != nullptr) {
+                hr = ri_append(m_node.m_pNode, pElem);
                 bRes = hr == S_OK;
             }
         }
-        ri_release(pElem);
     }
-    ri_release(pDoc);
+
     return bRes;
 }
 

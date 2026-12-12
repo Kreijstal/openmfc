@@ -8,6 +8,10 @@
 #include "detail/RegcoreSupport.h"
 
 #include <uxtheme.h>
+#include <oleauto.h>
+#include <memory>
+#include <cstdlib>
+#include "detail/WindowMessageSupport.h"
 
 // Symbol: ?ExcludeTag@AFX_GLOBAL_DATA@@QEAAHAEAV?$CStringT@_WV?$StrTraitMFC_DLL@_WV?$ChTraitsCRT@_W@ATL@@@@@ATL@@PEB_W0H@Z
 extern "C" int MS_ABI impl__ExcludeTag_AFX_GLOBAL_DATA__QEAAHAEAV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL__PEB_W0H_Z(
@@ -36,17 +40,61 @@ extern "C" void MS_ABI impl__RegisterWindowClass_AFX_GLOBAL_DATA__QEAA_AV__CStri
 
     new (ret) CString(className.c_str());
 }
+extern "C" int MS_ABI impl__IsDwmCompositionEnabled_AFX_GLOBAL_DATA__QEAAHXZ(void*);
+extern "C" void MS_ABI impl__AfxThrowMemoryException__YAXXZ();
+extern "C" void* MS_ABI impl___2_YAPEAX_K_Z(std::size_t size);
+// Retail 0x6c500: themed drawing returns TRUE regardless of the theme API's
+// HRESULT. The non-composited path uses CDC::DrawText (+0xe0), returning FALSE.
 // Symbol: ?DrawTextOnGlass@AFX_GLOBAL_DATA@@QEAAHPEAXPEAVCDC@@HHV?$CStringT@_WV?$StrTraitMFC_DLL@_WV?$ChTraitsCRT@_W@ATL@@@@@ATL@@VCRect@@KHK@Z
 extern "C" int MS_ABI impl__DrawTextOnGlass_AFX_GLOBAL_DATA__QEAAHPEAXPEAVCDC__HHV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL__VCRect__KHK_Z(
-    void*, void*, CDC* dc, int, int, const CString* text, CRect rect, unsigned long color, int format, unsigned long) {
-    if (!dc || !dc->GetSafeHdc()) return FALSE;
-    COLORREF oldColor = SetTextColor(dc->GetSafeHdc(), color);
-    int oldBkMode = SetBkMode(dc->GetSafeHdc(), TRANSPARENT);
-    RECT winRect = { rect.left, rect.top, rect.right, rect.bottom };
-    int result = DrawTextW(dc->GetSafeHdc(), CStringText(text), -1, &winRect, static_cast<UINT>(format));
-    SetBkMode(dc->GetSafeHdc(), oldBkMode);
-    SetTextColor(dc->GetSafeHdc(), oldColor);
-    return result;
+    void* self, void* theme, CDC* dc, int part, int state, CString text,
+    CRect rect, unsigned long flags, int glowSize, unsigned long textColor) {
+    RECT winRect = {rect.left, rect.top, rect.right, rect.bottom};
+    if (!theme || !impl__IsDwmCompositionEnabled_AFX_GLOBAL_DATA__QEAAHXZ(self)) {
+        using Draw = int (MS_ABI*)(CDC*, const wchar_t*, int, RECT*, UINT);
+        openmfc::detail::WindowSlot<Draw>(dc, 0xe0 / 8)(
+            dc, text.GetString(), text.GetLength(), &winRect, flags);
+        return FALSE;
+    }
+
+    // Retail 0x6c54c..0x6c5a0 converts through BSTR, then makes a mutable copy.
+    std::unique_ptr<wchar_t, decltype(&::SysFreeString)> bstr(
+        text.GetString() ? ::SysAllocString(text.GetString()) : nullptr, ::SysFreeString);
+    if (text.GetString() && !bstr) impl__AfxThrowMemoryException__YAXXZ();
+    const size_t count = static_cast<size_t>(::SysStringLen(bstr.get())) + 1;
+    // Retail 0x6c580 uses MFC operator new (0x27f0), including handler retries.
+    std::unique_ptr<wchar_t, decltype(&std::free)> buffer(
+        static_cast<wchar_t*>(impl___2_YAPEAX_K_Z(count * sizeof(wchar_t))), &std::free);
+    if (!buffer) impl__AfxThrowMemoryException__YAXXZ();
+    ::wcscpy_s(buffer.get(), count, bstr.get());
+
+    DTTOPTS options = {};
+    options.dwSize = sizeof(options);
+    options.dwFlags = DTT_COMPOSITED;
+    if (glowSize > 0) {
+        options.dwFlags |= DTT_GLOWSIZE;
+        options.iGlowSize = glowSize;
+    }
+    if (textColor != static_cast<COLORREF>(-1)) {
+        options.dwFlags |= DTT_TEXTCOLOR;
+        options.crText = textColor;
+    }
+    using DrawEx = HRESULT (WINAPI*)(HTHEME, HDC, int, int, LPCWSTR, int, DWORD, LPRECT, const DTTOPTS*);
+    static void* encodedDrawEx = nullptr;
+    DrawEx drawEx = nullptr;
+    if (encodedDrawEx) {
+        drawEx = reinterpret_cast<DrawEx>(::DecodePointer(encodedDrawEx));
+    } else if (HMODULE module = ::GetModuleHandleW(L"uxtheme.dll")) {
+        drawEx = reinterpret_cast<DrawEx>(::GetProcAddress(module, "DrawThemeTextEx"));
+        encodedDrawEx = ::EncodePointer(reinterpret_cast<void*>(drawEx));
+    }
+    HDC hdc = dc ? dc->m_hDC : nullptr;
+    if (drawEx) {
+        drawEx(static_cast<HTHEME>(theme), hdc, part, state, buffer.get(), -1, flags, &winRect, &options);
+    } else {
+        ::DrawThemeText(static_cast<HTHEME>(theme), hdc, part, state, buffer.get(), -1, flags, 0, &winRect);
+    }
+    return TRUE;
 }
 // Symbol: ??0AFX_GLOBAL_DATA@@QEAA@XZ
 extern "C" void* MS_ABI impl___0AFX_GLOBAL_DATA__QEAA_XZ(void* pThis) {
