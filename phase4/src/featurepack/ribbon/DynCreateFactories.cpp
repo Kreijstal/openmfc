@@ -106,12 +106,14 @@ extern "C" CObject* MS_ABI impl__CreateObject_CMFCRibbonStatusBarPane__SAPEAVCOb
 // Symbol: ?CreateObject@CMFCRibbonColorMenuButton@@SAPEAVCObject@@XZ
 extern "C" CObject* MS_ABI impl__CreateObject_CMFCRibbonColorMenuButton__SAPEAVCObject__XZ()
 { return CreateSized<CMFCRibbonButton, 640>(); }
+extern CObject* OpenMfcCreateQatCustomizeButton();
+extern CObject* OpenMfcCreateStatusCustomizeButton();
 // Symbol: ?CreateObject@CMFCRibbonQuickAccessCustomizeButton@@SAPEAVCObject@@XZ
 extern "C" CObject* MS_ABI impl__CreateObject_CMFCRibbonQuickAccessCustomizeButton__SAPEAVCObject__XZ()
-{ return CreateSized<CMFCRibbonButton, 672>(); }
+{ return OpenMfcCreateQatCustomizeButton(); }
 // Symbol: ?CreateObject@CMFCRibbonStatusBarCustomizeButton@@SAPEAVCObject@@XZ
 extern "C" CObject* MS_ABI impl__CreateObject_CMFCRibbonStatusBarCustomizeButton__SAPEAVCObject__XZ()
-{ return CreateSized<CMFCRibbonButton, 624>(); }
+{ return OpenMfcCreateStatusCustomizeButton(); }
 // Symbol: ?CreateObject@CRibbonUndoLabel@@SAPEAVCObject@@XZ
 extern "C" CObject* MS_ABI impl__CreateObject_CRibbonUndoLabel__SAPEAVCObject__XZ()
 {
