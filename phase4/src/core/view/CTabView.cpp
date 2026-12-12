@@ -5,6 +5,11 @@
 
 #include "detail/CollectionsStringsSupport.h"
 #include <cstddef>
+#include "detail/OleDialogAbi.h"
+
+extern void* const* OpenMFC_RetailVft_CTabView();
+extern "C" void* MS_ABI impl___2_YAPEAX_K_Z(std::size_t);
+extern "C" void MS_ABI impl___3_YAXPEAX_Z(void*);
 
 namespace {
 // Byte shadow: CView occupies 0xf8 bytes; retail CTabView places m_wndTabs
@@ -24,6 +29,7 @@ static_assert(sizeof(CTabViewRetailLayout) == 0x3e68, "CTabView retail allocatio
 
 // Cross-file thunks (definitions located with grep; signatures from the mangled names).
 extern "C" void* MS_ABI impl___0CView__IEAA_XZ(void* self);                                   // core/view/CView.cpp
+extern "C" void MS_ABI impl___1CWnd__UEAA_XZ(CWnd* pThis);
 extern "C" void MS_ABI impl___1CView__UEAA_XZ(CView* pThis);                                  // core/view/CView.cpp
 extern "C" int MS_ABI impl__OnCreate_CView__IEAAHPEAUtagCREATESTRUCTW___Z(CView* pThis, CREATESTRUCTW* cs); // core/view/CView.cpp
 extern "C" void MS_ABI impl__OnInitialUpdate_CView__UEAAXXZ(CView* pThis);                    // core/view/CView.cpp
@@ -90,6 +96,7 @@ inline CMFCTabCtrl* Tabs(void* pThis) { return &At<CMFCTabCtrl>(pThis, kOffTabs)
 // OpenMFC's own vtable, so it gets the retail base behaviour instead.
 bool IsOwnObject(const void* pObject) {
     const void* vptr = *static_cast<const void* const*>(pObject);
+    if (vptr == OpenMFC_RetailVft_CTabView()) return false;
     const unsigned char* base = reinterpret_cast<const unsigned char*>(&__ImageBase);
     const IMAGE_NT_HEADERS* nt = reinterpret_cast<const IMAGE_NT_HEADERS*>(
         base + reinterpret_cast<const IMAGE_DOS_HEADER*>(base)->e_lfanew);
@@ -145,12 +152,17 @@ CView* AsView(CWnd* pWnd) {
 
 // CTabView::CTabView() -- retail RVA 0x13d100: CView::CView(this); vptr = CTabView
 // vftable; m_wndTabs (+0xf8) constructed; m_bIsReady = FALSE; m_nFirstActiveTab = -1.
-// DEVIATION: OpenMFC has no CTabView vftable, so the vptr keeps what CView's ctor
-// set; a client-derived class installs its own vptr after this returns.
 // Symbol: ??0CTabView@@IEAA@XZ
 extern "C" void* MS_ABI impl___0CTabView__IEAA_XZ(void* self) {
     impl___0CView__IEAA_XZ(self);
-    impl___0CMFCTabCtrl__QEAA_XZ(Tabs(self));
+    *static_cast<void* const**>(self) = OpenMFC_RetailVft_CTabView();
+    try {
+        impl___0CMFCTabCtrl__QEAA_XZ(Tabs(self));
+    } catch (...) {
+        impl___1CView__UEAA_XZ(static_cast<CView*>(self));
+        impl___1CWnd__UEAA_XZ(static_cast<CWnd*>(self));
+        throw;
+    }
     At<BOOL>(self, kOffIsReady) = FALSE;
     At<int>(self, kOffFirstActiveTab) = -1;
     return self;
@@ -158,8 +170,11 @@ extern "C" void* MS_ABI impl___0CTabView__IEAA_XZ(void* self) {
 // CTabView::~CTabView() -- retail RVA 0x13d1a0: ~CMFCTabCtrl(m_wndTabs), then ~CView.
 // Symbol: ??1CTabView@@MEAA@XZ
 extern "C" void MS_ABI impl___1CTabView__MEAA_XZ(void* self) {
+    *static_cast<void* const**>(self) = OpenMFC_RetailVft_CTabView(); // retail RVA 0x13d1a0
     impl___1CMFCTabCtrl__UEAA_XZ(Tabs(self));
     impl___1CView__UEAA_XZ(static_cast<CView*>(self));
+    // The internal CView destructor thunk detaches views; finish its CWnd base lifetime.
+    impl___1CWnd__UEAA_XZ(static_cast<CWnd*>(self));
 }
 // int CTabView::AddView(CRuntimeClass*, const CString&, int iIndex, CCreateContext*)
 // Retail RVA 0x13d350: ENSURE(pViewClass && IsDerivedFrom(CView)); pView =
@@ -222,12 +237,17 @@ extern "C" int MS_ABI impl__SetActiveView_CTabView__QEAAHH_Z(void* self, int ind
 extern "C" int MS_ABI impl__RemoveView_CTabView__QEAAHH_Z(void* self, int index) {
     return impl__RemoveTab_CMFCBaseTabCtrl__UEAAHHH_Z(Tabs(self), index, TRUE);
 }
-// STUB: no OpenMFC CTabView vftable exists. Retail RVA 0x13d0b0 is `new(0x3e68) CTabView`;
-// an object built here would keep CView's OpenMFC vptr (see the ctor), so the framework's
-// later virtual calls on it (OnInitialUpdate, OnDraw, ...) would not reach CTabView.
+// Retail RVA 0x13d0b0: allocate 0x3e68 bytes and construct the dynamic view.
 // Symbol: ?CreateObject@CTabView@@SAPEAVCObject@@XZ
 extern "C" void* MS_ABI impl__CreateObject_CTabView__SAPEAVCObject__XZ() {
-    return nullptr;
+    void* object = impl___2_YAPEAX_K_Z(sizeof(CTabViewRetailLayout));
+    if (!object) return nullptr;
+    try {
+        return impl___0CTabView__IEAA_XZ(object);
+    } catch (...) {
+        impl___3_YAXPEAX_Z(object);
+        throw;
+    }
 }
 
 // LRESULT CTabView::OnChangeActiveTab(WPARAM, LPARAM) -- retail RVA 0x13d4d0:

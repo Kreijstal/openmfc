@@ -916,24 +916,20 @@ extern "C" void MS_ABI impl__AdjustLocations_CMFCRibbonPanelMenuBar__UEAAXXZ(voi
     impl__SelectObject_CDC__UEAAPEAVCFont__PEAV2__Z(dc.dc(), pOldFont);
 }
 
-// SetPreferedSize(CSize size): retail RVA 0x11e7a0 (mfc140u; absent from
-// mfc140u_rva_symbols.json, resolved through the mfc140u export directory as
-// ordinal 13478).  CSize arrives by value in RDX (cx low dword, cy high dword).
-// Transcribed:
-//     int nMinWidth = 0;
-//     if (m_pPanel != NULL && m_pPanel->m_pPaletteButton != NULL)             // +0x168
-//         nMinWidth = m_pPanel->GetPaltteMinSize().cx - ::GetSystemMetrics(SM_CXVSCROLL) - 2;   // 0x11c930
-//     m_sizePrefered.cy = size.cy;
-//     m_sizePrefered.cx = max(size.cx, nMinWidth);
-// DEVIATION: panel +0x168 (m_pPaletteButton) is unmodeled and read as NULL,
-// so the guard fails, GetPaltteMinSize is not called and nMinWidth stays 0.
+extern "C" CSize* MS_ABI impl__GetPaltteMinSize_CMFCRibbonPanel__IEBA_AVCSize__XZ(const CMFCRibbonPanel*,CSize*);
+// Retail mfc140u RVA 0x11e7a0. CSize is packed into RDX.
 // Symbol: ?SetPreferedSize@CMFCRibbonPanelMenuBar@@IEAAXVCSize@@@Z
 extern "C" void MS_ABI impl__SetPreferedSize_CMFCRibbonPanelMenuBar__IEAAXVCSize___Z(void* pThis, long long size) {
-    if (pThis == nullptr) return;
-    const POINT sz = UnpackPoint(size);
-    const int nMinWidth = 0;   // m_pPanel->m_pPaletteButton (+0x168) is unmodeled: NULL
-    SizePreferedOf(pThis).cy = sz.y;
-    SizePreferedOf(pThis).cx = std::max(static_cast<int>(sz.x), nMinWidth);
+    const POINT sz=UnpackPoint(size);
+    int minWidth=0;
+    auto* panel=PanelOf(pThis);
+    if(panel && panel->m_pPaletteButton) {
+        CSize minimum;
+        impl__GetPaltteMinSize_CMFCRibbonPanel__IEBA_AVCSize__XZ(panel,&minimum);
+        minWidth=minimum.cx-::GetSystemMetrics(SM_CXVSCROLL)-2;
+    }
+    SizePreferedOf(pThis).cy=sz.y;
+    SizePreferedOf(pThis).cx=std::max(static_cast<int>(sz.x),minWidth);
 }
 
 // CalcSize(BOOL bVertDock) -> CSize: retail RVA 0x11e820 (mfc140u).  MS x64 ABI:

@@ -1258,15 +1258,22 @@ extern "C" void MS_ABI impl__SetActiveMDIChild_CMFCRibbonBar__QEAAXPEAVCWnd___Z(
 {
     if (!pThis) return;
 }
-// CMFCRibbonBar::RemoveAllKeys() -- retail (RVA 0xe3160) removes and destroys
-// every key tip in m_arKeyElements (CArray at +0xb80). OpenMFC has no key-tip
-// state; the array is an opaque blob nothing populates.
-// TODO(clean-room): partially transcribed -- key tips are not modeled.
+// Retail mfc140u RVA 0xe3160: detach the key-tip array before destroying each window and object.
 // Symbol: ?RemoveAllKeys@CMFCRibbonBar@@IEAAXXZ
-extern "C" void MS_ABI impl__RemoveAllKeys_CMFCRibbonBar__IEAAXXZ(
-    CMFCRibbonBar* pThis)
-{
-    if (!pThis) return;
+extern "C" void MS_ABI impl__RemoveAllKeys_CMFCRibbonBar__IEAAXXZ(CMFCRibbonBar* pThis) {
+    const int count=static_cast<int>(pThis->m_arKeyElements.GetSize());
+    if (!count) return;
+    CArray<CMFCRibbonKeyTip*,CMFCRibbonKeyTip*> tips;
+    for (int i=0;i<count;++i) tips.Add(pThis->m_arKeyElements[i]);
+    pThis->m_arKeyElements.RemoveAll();
+    for (int i=0;i<count;++i) {
+        auto* tip=tips[i];
+        if (!tip) continue;
+        auto* window=reinterpret_cast<CWnd*>(tip);
+        if (window->m_hWnd)
+            openmfc::ribbon_side::VSlot<BOOL (MS_ABI*)(void*)>(tip,0xd0)(tip);
+        openmfc::ribbon_side::VSlot<void* (MS_ABI*)(void*,unsigned)>(tip,0x8)(tip,1);
+    }
 }
 // CMFCRibbonBar::SetElementKeys(UINT, const wchar_t*, const wchar_t*) --
 // retail (RVA 0xddfa0) collects all elements with the given command ID and
