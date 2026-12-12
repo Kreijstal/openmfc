@@ -390,7 +390,7 @@ extern "C" CMFCRibbonBaseElement* MS_ABI impl__GetDroppedDown_CMFCRibbonGallery_
 // Symbol: ?GetGroupName@CMFCRibbonGallery@@QEBAPEB_WH@Z
 extern "C" const wchar_t* MS_ABI impl__GetGroupName_CMFCRibbonGallery__QEBAPEB_WH_Z(
     const CMFCRibbonGallery* pThis, int nGroupIndex) {
-return pThis->m_arGroupNames[nGroupIndex];
+    return pThis->m_arGroupNames.ElementAt(nGroupIndex).GetString();
 }
 
 // Retail mfc140u RVA 0x113d20.
@@ -443,7 +443,7 @@ extern "C" CString* MS_ABI impl__GetIconToolTip_CMFCRibbonGallery__MEBA_AV__CStr
 extern "C" const wchar_t* MS_ABI impl__GetItemToolTip_CMFCRibbonGallery__QEBAPEB_WH_Z(
     const CMFCRibbonGallery* pThis, int nItemIndex) {
     if(nItemIndex<0 || nItemIndex>=pThis->m_arToolTips.GetSize()) return nullptr;
-    return pThis->m_arToolTips[nItemIndex];
+    return pThis->m_arToolTips.ElementAt(nItemIndex).GetString();
 }
 
 // Retail mfc140u RVA 0x114ad0.
