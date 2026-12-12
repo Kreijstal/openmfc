@@ -48,7 +48,8 @@ void DeleteRibbonControl(void* control) {
 void* MS_ABI DeleteRibbonSpin(void* control,UINT flags) {
     *static_cast<void* const**>(control)=g_retailVft_CMFCSpinButtonCtrl;
     impl___1CSpinButtonCtrl__UEAA_XZ(static_cast<CSpinButtonCtrl*>(control));
-    if(flags&1) ::operator delete(control);
+    // RVA 0xfac17: flag 4 selects the no-op deallocator at 0x27d0.
+    if((flags&1) && !(flags&4)) ::operator delete(control);
     return control;
 }
 // Retail spin OnDraw, RVA 0xfab60.
@@ -252,7 +253,9 @@ extern "C" void MS_ABI impl__OnDrawLabelAndImage_CMFCRibbonEdit__UEAAXPEAVCDC___
         rect.left+=p->m_szMargin.cx;
         rect.right=rect.left+image.cx;
         rect.OffsetRect(0,(std::max)(0,int((rect.Height()-image.cy)/2)));
-        VSlot<void (MS_ABI*)(void*,CDC*,int,CRect*)>(p,0x250)(p,pDC,1,&rect);
+        // RVA 0xfb7df: DrawImage receives a by-value copy.
+        CRect drawRect=rect;
+        VSlot<void (MS_ABI*)(void*,CDC*,int,CRect*)>(p,0x250)(p,pDC,1,&drawRect);
         textLeft=rect.right;
     }
     if(p->m_sizeTextRight.cx<=0 || p->m_bCompactMode) return;
