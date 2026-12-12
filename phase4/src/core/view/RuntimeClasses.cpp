@@ -60,7 +60,7 @@
 // the real MSVC sizeof harvested with cl.exe /d1reportSingleClassLayout:
 //   CMonthCalCtrl 232, CReBarCtrl 232, CStatusBarCtrl 232, CToolBarCtrl 232,
 //   CRichEditCtrl 232 (all CWnd), CSplitButton 248 (CButton),
-//   CTabView 15880 (CView).
+//   CTabView 15976 (CView).
 // GetRuntimeClass returns the static descriptor directly (never
 // pThis->GetRuntimeClass(), which would recurse through this very export in a
 // drop-in client).
@@ -87,7 +87,11 @@ CC2_DESC(CStatusBarCtrl, CWnd,    232);
 CC2_DESC(CToolBarCtrl,   CWnd,    232);
 CC2_DESC(CRichEditCtrl,  CWnd,    232);
 CC2_DESC(CSplitButton,   CButton, 248);
-CC2_DESC(CTabView,       CView,   15880);
+// Retail dynamic factory (RVA 0x13d0b0), used by CRuntimeClass::CreateObject.
+extern "C" void* MS_ABI impl__CreateObject_CTabView__SAPEAVCObject__XZ();
+static CObject* AFXAPI CreateTabViewObject() { return static_cast<CObject*>(impl__CreateObject_CTabView__SAPEAVCObject__XZ()); }
+static CRuntimeClass* AFXAPI TabViewBaseClass() { return &CView::classCView; }
+CRuntimeClass classCTabView = { "CTabView", 0x3e68, 0xFFFF, &CreateTabViewObject, &TabViewBaseClass, nullptr, nullptr };
 #undef CC2_DESC
 
 

@@ -123,6 +123,7 @@ extern "C" int MS_ABI impl__OnPreparePrinting_CView__UEAAHPEAX_Z(
     (void)pInfo;
     return TRUE;
 }
+// NOT-A-STUB: retail OnBeginPrinting (RVA 0x27d0) is a bare ret; this internal adapter adds no work.
 extern "C" void MS_ABI impl__OnBeginPrinting_CView__UEAAXPEAX0_Z(
     CView* pThis, void* pDC, void* pInfo)
 {
@@ -131,6 +132,7 @@ extern "C" void MS_ABI impl__OnBeginPrinting_CView__UEAAXPEAX0_Z(
     (void)pDC;
     (void)pInfo;
 }
+// NOT-A-STUB: retail OnEndPrinting (RVA 0x27d0) is a bare ret; this internal adapter adds no work.
 extern "C" void MS_ABI impl__OnEndPrinting_CView__UEAAXPEAX0_Z(
     CView* pThis, void* pDC, void* pInfo)
 {
@@ -188,6 +190,7 @@ extern "C" void MS_ABI impl__OnInitialUpdate_CScrollView__UEAAXXZ(CScrollView* p
         impl__OnInitialUpdate_CView__UEAAXXZ(pThis);
     }
 }
+// NOT-A-STUB: internal adapter for a pure virtual; retail CScrollView vftable RVA 0x3362b8 slot 105 points to _purecall (RVA 0x2b8170), with no drawable base implementation.
 extern "C" void MS_ABI impl__OnDraw_CScrollView__UEAAXPEAX_Z(
     CScrollView* pThis, void* pDC)
 {
@@ -215,6 +218,7 @@ extern "C" void MS_ABI impl__OnDraw_CFormView__UEAAXPEAX_Z(
         (*reinterpret_cast<OnPaintFn* const*>(pCtrlCont))[0x140 / 8](pCtrlCont, pDC);
     }
 }
+// NOT-A-STUB: retail CFormView vftable RVA 0x332fd8 slot 66 inherits CWnd::DoDataExchange, a bare ret at RVA 0x27d0.
 extern "C" void MS_ABI impl__DoDataExchange_CFormView__UEAAXPEAX_Z(
     CFormView* pThis, void* pDX)
 {
@@ -227,6 +231,7 @@ extern "C" CEdit* MS_ABI impl__GetEditCtrl_CEditView__QEBAPEAVCEdit__XZ(
 {
     return pThis ? pThis->m_pEditCtrl : nullptr;
 }
+// NOT-A-STUB: inherits CCtrlView::OnDraw, a bare ret at retail RVA 0x27d0.
 extern "C" void MS_ABI impl__OnDraw_CEditView__UEAAXPEAX_Z(
     CEditView* pThis, void* pDC)
 {
@@ -247,6 +252,7 @@ extern "C" CListCtrl* MS_ABI impl__GetListCtrl_CListView__QEBAPEAVCListCtrl__XZ(
 {
     return pThis ? pThis->m_pListCtrl : nullptr;
 }
+// NOT-A-STUB: inherits CCtrlView::OnDraw, a bare ret at retail RVA 0x27d0.
 extern "C" void MS_ABI impl__OnDraw_CListView__UEAAXPEAX_Z(
     CListView* pThis, void* pDC)
 {
@@ -270,6 +276,7 @@ extern "C" CTreeCtrl* MS_ABI impl__GetTreeCtrl_CTreeView__QEBAPEAVCTreeCtrl__XZ(
 {
     return pThis ? pThis->m_pTreeCtrl : nullptr;
 }
+// NOT-A-STUB: inherits CCtrlView::OnDraw, a bare ret at retail RVA 0x27d0.
 extern "C" void MS_ABI impl__OnDraw_CTreeView__UEAAXPEAX_Z(
     CTreeView* pThis, void* pDC)
 {

@@ -31,6 +31,39 @@
 //
 #include "detail/ManualSmallStubImplementationsSupport.h"
 
+#include <array>
+#include <algorithm>
+extern "C" void MS_ABI impl___1CWnd__UEAA_XZ(CWnd*);
+extern "C" CRuntimeClass* MS_ABI impl__GetRuntimeClass_CWnd__UEBAPEAUCRuntimeClass__XZ(const CWnd*);
+extern "C" const AFX_MSGMAP* MS_ABI impl__GetMessageMap_CControlFrameWnd__MEBAPEBUAFX_MSGMAP__XZ(const void*);
+extern "C" int MS_ABI impl__PreCreateWindow_CControlFrameWnd__UEAAHAEAUtagCREATESTRUCTW___Z(void*, CREATESTRUCTW&);
+extern "C" void MS_ABI impl__PostNcDestroy_CControlFrameWnd__MEAAXXZ(void*);
+extern "C" int MS_ABI impl__Create_CControlFrameWnd__UEAAHPEB_W_Z(void*, const wchar_t*);
+namespace {
+void* MS_ABI ControlFrameDeletingDestructor(void* object, unsigned flags) {
+    impl___1CWnd__UEAA_XZ(static_cast<CWnd*>(object));
+    if (flags & 1) {
+        if (flags & 4) ::operator delete(object, std::size_t(0xf0));
+        else std::free(object);
+    }
+    return object;
+}
+void** ControlFrameVtable(void* const* baseTable) {
+    static auto slots = [baseTable] {
+        std::array<void*, 92> table{};
+        std::copy_n(baseTable, 91, table.begin());
+        table[0] = reinterpret_cast<void*>(&impl__GetRuntimeClass_CWnd__UEBAPEAUCRuntimeClass__XZ);
+        table[1] = reinterpret_cast<void*>(&ControlFrameDeletingDestructor);
+        table[12] = reinterpret_cast<void*>(&impl__GetMessageMap_CControlFrameWnd__MEBAPEBUAFX_MSGMAP__XZ);
+        table[27] = reinterpret_cast<void*>(&impl__PreCreateWindow_CControlFrameWnd__UEAAHAEAUtagCREATESTRUCTW___Z);
+        table[74] = reinterpret_cast<void*>(&impl__PostNcDestroy_CControlFrameWnd__MEAAXXZ);
+        table[91] = reinterpret_cast<void*>(&impl__Create_CControlFrameWnd__UEAAHPEB_W_Z);
+        return table;
+    }();
+    return slots.data();
+}
+}
+
 namespace {
 
 constexpr std::size_t kCControlFrameWnd_m_pCtrl = 0xe8;   // ctor 0x2b29d0 (mfc140u)
@@ -73,11 +106,14 @@ extern "C" CWnd* MS_ABI impl__SetFocus_COleControl__QEAAPEAVCWnd__XZ(COleControl
 
 void CtlConstructFrame(void*, void*);
 
+// Retail mfc140u RVA 0x2b29d0.
 // Symbol: ??0CControlFrameWnd@@QEAA@PEAVCOleControl@@@Z
 extern "C" void* MS_ABI impl___0CControlFrameWnd__QEAA_PEAVCOleControl___Z(
     void* pThis, void* pControl) {
     // Retail mfc140u RVA 0x2b29d0: construct CWnd, retain control, install vftable.
     CtlConstructFrame(pThis, pControl);
+    // Keep the shared CWnd slots and apply this frame's virtual overrides.
+    *static_cast<void***>(pThis) = ControlFrameVtable(Vtbl(pThis));
     return pThis;
 }
 // Symbol: ?Create@CControlFrameWnd@@UEAAHPEB_W@Z
