@@ -14,7 +14,7 @@ extern "C" void* impl__m_pVisManager_CMFCVisualManager__1PEAV1_EA;
 // referenced featurepack translation units.
 extern "C" int MS_ABI impl__UTF8ToString_CMFCControlContainer__SAHPEBDAEAV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL__H_Z(
     const char* pszUTF8, CString* pStrResult, int cbUTF8);
-extern "C" void MS_ABI impl___0CTagManager__QEAA_PEB_W_Z(void* self, const wchar_t* buffer);
+extern "C" void* MS_ABI impl___0CTagManager__QEAA_PEB_W_Z(void* self, const wchar_t* buffer);
 extern "C" void MS_ABI impl___1CTagManager__UEAA_XZ(void* self);
 extern "C" int MS_ABI impl__ReadBoolProp__YAHAEAVCTagManager__PEB_WAEAH_Z(
     void* tagManager, const wchar_t* property, int* value);

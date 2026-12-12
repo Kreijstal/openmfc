@@ -61,7 +61,12 @@ POPUPMENU_BUTTON_DESC(CMFCPopupMenu, 6600, 0x80000001, &CMiniFrameWnd::classCMin
 POPUPMENU_BUTTON_DESC(CMFCColorPopupMenu, 11992, 0xFFFF, &classCMFCPopupMenu);
 POPUPMENU_BUTTON_DESC(CMFCDropDownListBox, 6640, 0xFFFF, &classCMFCPopupMenu);
 POPUPMENU_BUTTON_DESC(CMFCRibbonPanelMenu, 12128, 0xFFFF, &classCMFCPopupMenu);
-POPUPMENU_BUTTON_DESC(CMFCRibbonMiniToolBar, 12144, 0xFFFF, &classCMFCRibbonPanelMenu);
+extern "C" void* impl__CreateObject_CMFCRibbonMiniToolBar__SAPEAVCObject__XZ();
+static CObject* AFXAPI RibbonMiniToolBarRuntimeFactory() {
+    return static_cast<CObject*>(impl__CreateObject_CMFCRibbonMiniToolBar__SAPEAVCObject__XZ());
+}
+static CRuntimeClass* AFXAPI _openmfc_gb_CMFCRibbonMiniToolBar() { return &classCMFCRibbonPanelMenu; }
+CRuntimeClass classCMFCRibbonMiniToolBar={"CMFCRibbonMiniToolBar",12144,0xffff,&RibbonMiniToolBarRuntimeFactory,&_openmfc_gb_CMFCRibbonMiniToolBar,nullptr,nullptr};
 POPUPMENU_BUTTON_DESC(CMFCButton, 2848, 0xFFFF, &CButton::classCButton);
 POPUPMENU_BUTTON_DESC(CMFCColorButton, 3016, 0xFFFF, &classCMFCButton);
 POPUPMENU_BUTTON_DESC(CMFCLinkCtrl, 2880, 0xFFFF, &classCMFCButton);
@@ -127,48 +132,61 @@ PROPGRID_DESC(CMFCPropertyGridCtrl, 1720, 0xFFFF, &CWnd::classCWnd);
 #define RIBBON_ELEMENTS_DESC(Cls, Size, Schema, BaseDesc) \
     static CRuntimeClass* AFXAPI _openmfc_gb_##Cls() { return (BaseDesc); } \
     CRuntimeClass class##Cls = { #Cls, (Size), (Schema), nullptr, &_openmfc_gb_##Cls, nullptr, nullptr }
+#define RIBBON_CONCRETE_DESC(Cls, Size, Schema, BaseDesc) \
+    static CRuntimeClass* AFXAPI _openmfc_gb_##Cls() { return (BaseDesc); } \
+    static CObject* PASCAL _openmfc_create_##Cls() { return new Cls(); } \
+    CRuntimeClass class##Cls = { #Cls, (Size), (Schema), &_openmfc_create_##Cls, &_openmfc_gb_##Cls, nullptr, nullptr }
 RIBBON_ELEMENTS_DESC(CMFCBaseAccessibleObject, 160, 0xFFFF, &CCmdTarget::classCCmdTarget);
 RIBBON_ELEMENTS_DESC(CMFCRibbonBaseElement, 384, 0xFFFF, &classCMFCBaseAccessibleObject);
-RIBBON_ELEMENTS_DESC(CMFCRibbonButton, 624, 0xFFFF, &classCMFCRibbonBaseElement);
-RIBBON_ELEMENTS_DESC(CMFCRibbonApplicationButton, 1440, 0xFFFF, &classCMFCRibbonButton);
-RIBBON_ELEMENTS_DESC(CMFCRibbonButtonsGroup, 1648, 0xFFFF, &classCMFCRibbonBaseElement);
-RIBBON_ELEMENTS_DESC(CMFCRibbonCaptionButton, 632, 0xFFFF, &classCMFCRibbonButton);
-RIBBON_ELEMENTS_DESC(CMFCRibbonCheckBox, 624, 0xFFFF, &classCMFCRibbonButton);
-RIBBON_ELEMENTS_DESC(CMFCRibbonGallery, 1272, 0xFFFF, &classCMFCRibbonButton);
-RIBBON_ELEMENTS_DESC(CMFCRibbonColorButton, 1496, 0xFFFF, &classCMFCRibbonGallery);
+RIBBON_CONCRETE_DESC(CMFCRibbonButton, 624, 0xFFFF, &classCMFCRibbonBaseElement);
+RIBBON_CONCRETE_DESC(CMFCRibbonApplicationButton, 1440, 0xFFFF, &classCMFCRibbonButton);
+RIBBON_CONCRETE_DESC(CMFCRibbonButtonsGroup, 1648, 0xFFFF, &classCMFCRibbonBaseElement);
+RIBBON_CONCRETE_DESC(CMFCRibbonCaptionButton, 632, 0xFFFF, &classCMFCRibbonButton);
+RIBBON_CONCRETE_DESC(CMFCRibbonCheckBox, 624, 0xFFFF, &classCMFCRibbonButton);
+RIBBON_CONCRETE_DESC(CMFCRibbonGallery, 1272, 0xFFFF, &classCMFCRibbonButton);
+RIBBON_CONCRETE_DESC(CMFCRibbonColorButton, 1496, 0xFFFF, &classCMFCRibbonGallery);
 RIBBON_ELEMENTS_DESC(CMFCRibbonColorMenuButton, 640, 0xFFFF, &classCMFCRibbonButton);
-RIBBON_ELEMENTS_DESC(CMFCRibbonEdit, 688, 0xFFFF, &classCMFCRibbonButton);
+RIBBON_CONCRETE_DESC(CMFCRibbonEdit, 688, 0xFFFF, &classCMFCRibbonButton);
 static CRuntimeClass* AFXAPI _openmfc_gb_CMFCRibbonComboBox() { return &classCMFCRibbonEdit; }
-static CObject* AFXAPI CreateRibbonCombo() { return new CMFCRibbonComboBox(0, FALSE); }
+static CObject* AFXAPI CreateRibbonCombo() { auto* p=new CMFCRibbonComboBox(0,FALSE); p->m_nWidth=p->m_nWidthFloaty=0; return p; }
 CRuntimeClass classCMFCRibbonComboBox = {
     "CMFCRibbonComboBox", sizeof(CMFCRibbonComboBox), 0xFFFF, CreateRibbonCombo,
     &_openmfc_gb_CMFCRibbonComboBox, nullptr, nullptr
 };
-RIBBON_ELEMENTS_DESC(CMFCRibbonContextCaption, 640, 0xFFFF, &classCMFCRibbonButton);
-RIBBON_ELEMENTS_DESC(CMFCRibbonDefaultPanelButton, 640, 0xFFFF, &classCMFCRibbonButton);
+RIBBON_CONCRETE_DESC(CMFCRibbonContextCaption, 640, 0xFFFF, &classCMFCRibbonButton);
+extern "C" CObject* impl__CreateObject_CMFCRibbonDefaultPanelButton__SAPEAVCObject__XZ();
+static CRuntimeClass* AFXAPI _openmfc_gb_CMFCRibbonDefaultPanelButton() {return &classCMFCRibbonButton;}
+CRuntimeClass classCMFCRibbonDefaultPanelButton={"CMFCRibbonDefaultPanelButton",640,0xffff,&impl__CreateObject_CMFCRibbonDefaultPanelButton__SAPEAVCObject__XZ,&_openmfc_gb_CMFCRibbonDefaultPanelButton,nullptr,nullptr};
 static CRuntimeClass* AFXAPI _openmfc_gb_CMFCRibbonFontComboBox() { return &classCMFCRibbonComboBox; }
 static CObject* AFXAPI CreateRibbonFontCombo() { return new CMFCRibbonFontComboBox(); }
 CRuntimeClass classCMFCRibbonFontComboBox = {
     "CMFCRibbonFontComboBox", sizeof(CMFCRibbonFontComboBox), 0xFFFF, CreateRibbonFontCombo,
     &_openmfc_gb_CMFCRibbonFontComboBox, nullptr, nullptr
 };
-RIBBON_ELEMENTS_DESC(CMFCRibbonGalleryIcon, 656, 0xFFFF, &classCMFCRibbonButton);
-RIBBON_ELEMENTS_DESC(CMFCRibbonLabel, 624, 0xFFFF, &classCMFCRibbonButton);
-RIBBON_ELEMENTS_DESC(CMFCRibbonLaunchButton, 632, 0xFFFF, &classCMFCRibbonButton);
-RIBBON_ELEMENTS_DESC(CMFCRibbonLinkCtrl, 632, 0xFFFF, &classCMFCRibbonButton);
+RIBBON_CONCRETE_DESC(CMFCRibbonGalleryIcon, 656, 0xFFFF, &classCMFCRibbonButton);
+RIBBON_CONCRETE_DESC(CMFCRibbonLabel, 624, 0xFFFF, &classCMFCRibbonButton);
+extern "C" CObject* impl__CreateObject_CMFCRibbonLaunchButton__SAPEAVCObject__XZ();
+static CRuntimeClass* AFXAPI _openmfc_gb_CMFCRibbonLaunchButton() {return &classCMFCRibbonButton;}
+CRuntimeClass classCMFCRibbonLaunchButton={"CMFCRibbonLaunchButton",632,0xffff,&impl__CreateObject_CMFCRibbonLaunchButton__SAPEAVCObject__XZ,&_openmfc_gb_CMFCRibbonLaunchButton,nullptr,nullptr};
+RIBBON_CONCRETE_DESC(CMFCRibbonLinkCtrl, 632, 0xFFFF, &classCMFCRibbonButton);
 RIBBON_ELEMENTS_DESC(CMFCRibbonMainPanelButton, 624, 0xFFFF, &classCMFCRibbonButton);
-RIBBON_ELEMENTS_DESC(CMFCRibbonProgressBar, 408, 0xFFFF, &classCMFCRibbonBaseElement);
+RIBBON_CONCRETE_DESC(CMFCRibbonProgressBar, 408, 0xFFFF, &classCMFCRibbonBaseElement);
 RIBBON_ELEMENTS_DESC(CMFCRibbonQuickAccessCustomizeButton, 672, 0xFFFF, &classCMFCRibbonButton);
-RIBBON_ELEMENTS_DESC(CMFCRibbonQuickAccessToolBar, 1744, 0xFFFF, &classCMFCRibbonButtonsGroup);
+RIBBON_CONCRETE_DESC(CMFCRibbonQuickAccessToolBar, 1744, 0xFFFF, &classCMFCRibbonButtonsGroup);
 RIBBON_ELEMENTS_DESC(CMFCRibbonRecentFilesList, 1648, 0xFFFF, &classCMFCRibbonButtonsGroup);
-RIBBON_ELEMENTS_DESC(CMFCRibbonSeparator, 392, 0xFFFF, &classCMFCRibbonBaseElement);
-RIBBON_ELEMENTS_DESC(CMFCRibbonSlider, 480, 0xFFFF, &classCMFCRibbonBaseElement);
+RIBBON_CONCRETE_DESC(CMFCRibbonSeparator, 392, 0xFFFF, &classCMFCRibbonBaseElement);
+RIBBON_CONCRETE_DESC(CMFCRibbonSlider, 480, 0xFFFF, &classCMFCRibbonBaseElement);
 RIBBON_ELEMENTS_DESC(CMFCRibbonStatusBarCustomizeButton, 624, 0xFFFF, &classCMFCRibbonButton);
-RIBBON_ELEMENTS_DESC(CMFCRibbonStatusBarPane, 1072, 0xFFFF, &classCMFCRibbonButton);
+RIBBON_CONCRETE_DESC(CMFCRibbonStatusBarPane, 1072, 0xFFFF, &classCMFCRibbonButton);
 RIBBON_ELEMENTS_DESC(CMFCRibbonTab, 400, 0xFFFF, &classCMFCRibbonBaseElement);
-RIBBON_ELEMENTS_DESC(CMFCRibbonTabsGroup, 1648, 0xFFFF, &classCMFCRibbonButtonsGroup);
-RIBBON_ELEMENTS_DESC(CMFCRibbonUndoButton, 1352, 0xFFFF, &classCMFCRibbonGallery);
-RIBBON_ELEMENTS_DESC(CRibbonUndoLabel, 624, 0xFFFF, &classCMFCRibbonButton);
+extern "C" CObject* impl__CreateObject_CMFCRibbonTabsGroup__SAPEAVCObject__XZ();
+static CRuntimeClass* AFXAPI _openmfc_gb_CMFCRibbonTabsGroup() {return &classCMFCRibbonButtonsGroup;}
+CRuntimeClass classCMFCRibbonTabsGroup={"CMFCRibbonTabsGroup",1648,0xffff,&impl__CreateObject_CMFCRibbonTabsGroup__SAPEAVCObject__XZ,&_openmfc_gb_CMFCRibbonTabsGroup,nullptr,nullptr};
+RIBBON_CONCRETE_DESC(CMFCRibbonUndoButton, 1352, 0xFFFF, &classCMFCRibbonGallery);
+extern "C" CObject* MS_ABI impl__CreateObject_CRibbonUndoLabel__SAPEAVCObject__XZ();
+static CRuntimeClass* AFXAPI _openmfc_gb_CRibbonUndoLabel() { return &classCMFCRibbonButton; }
+CRuntimeClass classCRibbonUndoLabel = { "CRibbonUndoLabel", 624, 0xFFFF,
+    &impl__CreateObject_CRibbonUndoLabel__SAPEAVCObject__XZ, &_openmfc_gb_CRibbonUndoLabel, nullptr, nullptr };
 #undef RIBBON_ELEMENTS_DESC
 
 #define RIBBON_ELEMENTS_GETTERS(Cls, GetThisSym, GetRtSym) \
@@ -197,7 +215,9 @@ RIBBON_ELEMENTS_DESC(CRibbonUndoLabel, 624, 0xFFFF, &classCMFCRibbonButton);
     static CRuntimeClass* AFXAPI _openmfc_gb_##Cls() { return (BaseDesc); } \
     CRuntimeClass class##Cls = { #Cls, (Size), (Schema), nullptr, &_openmfc_gb_##Cls, nullptr, nullptr }
 RIBBON_PANELS_DESC(CMFCRibbonCustomizeCategory, 72, 0xFFFF, &CObject::classCObject);
-RIBBON_PANELS_DESC(CMFCRibbonMainPanel, 1832, 0xFFFF, &CMFCRibbonPanel::classCMFCRibbonPanel);
+extern "C" CObject* impl__CreateObject_CMFCRibbonMainPanel__SAPEAVCObject__XZ();
+static CRuntimeClass* AFXAPI _openmfc_gb_CMFCRibbonMainPanel() { return &CMFCRibbonPanel::classCMFCRibbonPanel; }
+CRuntimeClass classCMFCRibbonMainPanel={"CMFCRibbonMainPanel",1832,0xffff,&impl__CreateObject_CMFCRibbonMainPanel__SAPEAVCObject__XZ,&_openmfc_gb_CMFCRibbonMainPanel,nullptr,nullptr};
 RIBBON_PANELS_DESC(CMFCRibbonRichEditCtrl, 264, 0xFFFF, &CRichEditCtrl::classCRichEditCtrl);
 RIBBON_PANELS_DESC(CMFCRibbonStatusBar, 8728, 0xFFFF, &CMFCRibbonBar::classCMFCRibbonBar);
 #undef RIBBON_PANELS_DESC
@@ -302,9 +322,8 @@ RIBBON_ELEMENTS_GETTERS(CMFCRibbonBaseElement,
            impl__GetRuntimeClass_CMFCRibbonBaseElement__UEBAPEAUCRuntimeClass__XZ)
 // Symbol: ?GetThisClass@CMFCRibbonButton@@SAPEAUCRuntimeClass@@XZ
 // Symbol: ?GetRuntimeClass@CMFCRibbonButton@@UEBAPEAUCRuntimeClass@@XZ
-RIBBON_ELEMENTS_GETTERS(CMFCRibbonButton,
-           impl__GetThisClass_CMFCRibbonButton__SAPEAUCRuntimeClass__XZ,
-           impl__GetRuntimeClass_CMFCRibbonButton__UEBAPEAUCRuntimeClass__XZ)
+extern "C" CRuntimeClass* MS_ABI impl__GetThisClass_CMFCRibbonButton__SAPEAUCRuntimeClass__XZ() {return &classCMFCRibbonButton;}
+extern "C" CRuntimeClass* MS_ABI impl__GetRuntimeClass_CMFCRibbonButton__UEBAPEAUCRuntimeClass__XZ(const void*) {return &classCMFCRibbonButton;}
 // Symbol: ?GetThisClass@CMFCRibbonApplicationButton@@SAPEAUCRuntimeClass@@XZ
 // Symbol: ?GetRuntimeClass@CMFCRibbonApplicationButton@@UEBAPEAUCRuntimeClass@@XZ
 RIBBON_ELEMENTS_GETTERS(CMFCRibbonApplicationButton,
@@ -312,14 +331,12 @@ RIBBON_ELEMENTS_GETTERS(CMFCRibbonApplicationButton,
            impl__GetRuntimeClass_CMFCRibbonApplicationButton__UEBAPEAUCRuntimeClass__XZ)
 // Symbol: ?GetThisClass@CMFCRibbonButtonsGroup@@SAPEAUCRuntimeClass@@XZ
 // Symbol: ?GetRuntimeClass@CMFCRibbonButtonsGroup@@UEBAPEAUCRuntimeClass@@XZ
-RIBBON_ELEMENTS_GETTERS(CMFCRibbonButtonsGroup,
-           impl__GetThisClass_CMFCRibbonButtonsGroup__SAPEAUCRuntimeClass__XZ,
-           impl__GetRuntimeClass_CMFCRibbonButtonsGroup__UEBAPEAUCRuntimeClass__XZ)
+extern "C" CRuntimeClass* MS_ABI impl__GetThisClass_CMFCRibbonButtonsGroup__SAPEAUCRuntimeClass__XZ() {return &classCMFCRibbonButtonsGroup;}
+extern "C" CRuntimeClass* MS_ABI impl__GetRuntimeClass_CMFCRibbonButtonsGroup__UEBAPEAUCRuntimeClass__XZ(const void*) {return &classCMFCRibbonButtonsGroup;}
 // Symbol: ?GetThisClass@CMFCRibbonCaptionButton@@SAPEAUCRuntimeClass@@XZ
 // Symbol: ?GetRuntimeClass@CMFCRibbonCaptionButton@@UEBAPEAUCRuntimeClass@@XZ
-RIBBON_ELEMENTS_GETTERS(CMFCRibbonCaptionButton,
-           impl__GetThisClass_CMFCRibbonCaptionButton__SAPEAUCRuntimeClass__XZ,
-           impl__GetRuntimeClass_CMFCRibbonCaptionButton__UEBAPEAUCRuntimeClass__XZ)
+extern "C" CRuntimeClass* MS_ABI impl__GetThisClass_CMFCRibbonCaptionButton__SAPEAUCRuntimeClass__XZ() {return &classCMFCRibbonCaptionButton;}
+extern "C" CRuntimeClass* MS_ABI impl__GetRuntimeClass_CMFCRibbonCaptionButton__UEBAPEAUCRuntimeClass__XZ(const void*) {return &classCMFCRibbonCaptionButton;}
 // Symbol: ?GetThisClass@CMFCRibbonCheckBox@@SAPEAUCRuntimeClass@@XZ
 // Symbol: ?GetRuntimeClass@CMFCRibbonCheckBox@@UEBAPEAUCRuntimeClass@@XZ
 RIBBON_ELEMENTS_GETTERS(CMFCRibbonCheckBox,
@@ -357,9 +374,8 @@ RIBBON_ELEMENTS_GETTERS(CMFCRibbonContextCaption,
            impl__GetRuntimeClass_CMFCRibbonContextCaption__UEBAPEAUCRuntimeClass__XZ)
 // Symbol: ?GetThisClass@CMFCRibbonDefaultPanelButton@@SAPEAUCRuntimeClass@@XZ
 // Symbol: ?GetRuntimeClass@CMFCRibbonDefaultPanelButton@@UEBAPEAUCRuntimeClass@@XZ
-RIBBON_ELEMENTS_GETTERS(CMFCRibbonDefaultPanelButton,
-           impl__GetThisClass_CMFCRibbonDefaultPanelButton__SAPEAUCRuntimeClass__XZ,
-           impl__GetRuntimeClass_CMFCRibbonDefaultPanelButton__UEBAPEAUCRuntimeClass__XZ)
+extern "C" CRuntimeClass* MS_ABI impl__GetThisClass_CMFCRibbonDefaultPanelButton__SAPEAUCRuntimeClass__XZ() {return &classCMFCRibbonDefaultPanelButton;}
+extern "C" CRuntimeClass* MS_ABI impl__GetRuntimeClass_CMFCRibbonDefaultPanelButton__UEBAPEAUCRuntimeClass__XZ(const void*) {return &classCMFCRibbonDefaultPanelButton;}
 // Symbol: ?GetThisClass@CMFCRibbonFontComboBox@@SAPEAUCRuntimeClass@@XZ
 // Symbol: ?GetRuntimeClass@CMFCRibbonFontComboBox@@UEBAPEAUCRuntimeClass@@XZ
 RIBBON_ELEMENTS_GETTERS(CMFCRibbonFontComboBox,
@@ -377,9 +393,8 @@ RIBBON_ELEMENTS_GETTERS(CMFCRibbonLabel,
            impl__GetRuntimeClass_CMFCRibbonLabel__UEBAPEAUCRuntimeClass__XZ)
 // Symbol: ?GetThisClass@CMFCRibbonLaunchButton@@SAPEAUCRuntimeClass@@XZ
 // Symbol: ?GetRuntimeClass@CMFCRibbonLaunchButton@@UEBAPEAUCRuntimeClass@@XZ
-RIBBON_ELEMENTS_GETTERS(CMFCRibbonLaunchButton,
-           impl__GetThisClass_CMFCRibbonLaunchButton__SAPEAUCRuntimeClass__XZ,
-           impl__GetRuntimeClass_CMFCRibbonLaunchButton__UEBAPEAUCRuntimeClass__XZ)
+extern "C" CRuntimeClass* MS_ABI impl__GetThisClass_CMFCRibbonLaunchButton__SAPEAUCRuntimeClass__XZ() {return &classCMFCRibbonLaunchButton;}
+extern "C" CRuntimeClass* MS_ABI impl__GetRuntimeClass_CMFCRibbonLaunchButton__UEBAPEAUCRuntimeClass__XZ(const void*) {return &classCMFCRibbonLaunchButton;}
 // Symbol: ?GetThisClass@CMFCRibbonLinkCtrl@@SAPEAUCRuntimeClass@@XZ
 // Symbol: ?GetRuntimeClass@CMFCRibbonLinkCtrl@@UEBAPEAUCRuntimeClass@@XZ
 RIBBON_ELEMENTS_GETTERS(CMFCRibbonLinkCtrl,
@@ -402,9 +417,8 @@ RIBBON_ELEMENTS_GETTERS(CMFCRibbonQuickAccessCustomizeButton,
            impl__GetRuntimeClass_CMFCRibbonQuickAccessCustomizeButton__UEBAPEAUCRuntimeClass__XZ)
 // Symbol: ?GetThisClass@CMFCRibbonQuickAccessToolBar@@SAPEAUCRuntimeClass@@XZ
 // Symbol: ?GetRuntimeClass@CMFCRibbonQuickAccessToolBar@@UEBAPEAUCRuntimeClass@@XZ
-RIBBON_ELEMENTS_GETTERS(CMFCRibbonQuickAccessToolBar,
-           impl__GetThisClass_CMFCRibbonQuickAccessToolBar__SAPEAUCRuntimeClass__XZ,
-           impl__GetRuntimeClass_CMFCRibbonQuickAccessToolBar__UEBAPEAUCRuntimeClass__XZ)
+extern "C" CRuntimeClass* MS_ABI impl__GetThisClass_CMFCRibbonQuickAccessToolBar__SAPEAUCRuntimeClass__XZ() {return &classCMFCRibbonQuickAccessToolBar;}
+extern "C" CRuntimeClass* MS_ABI impl__GetRuntimeClass_CMFCRibbonQuickAccessToolBar__UEBAPEAUCRuntimeClass__XZ(const void*) {return &classCMFCRibbonQuickAccessToolBar;}
 // Symbol: ?GetThisClass@CMFCRibbonRecentFilesList@@SAPEAUCRuntimeClass@@XZ
 // Symbol: ?GetRuntimeClass@CMFCRibbonRecentFilesList@@UEBAPEAUCRuntimeClass@@XZ
 RIBBON_ELEMENTS_GETTERS(CMFCRibbonRecentFilesList,
@@ -412,9 +426,8 @@ RIBBON_ELEMENTS_GETTERS(CMFCRibbonRecentFilesList,
            impl__GetRuntimeClass_CMFCRibbonRecentFilesList__UEBAPEAUCRuntimeClass__XZ)
 // Symbol: ?GetThisClass@CMFCRibbonSeparator@@SAPEAUCRuntimeClass@@XZ
 // Symbol: ?GetRuntimeClass@CMFCRibbonSeparator@@UEBAPEAUCRuntimeClass@@XZ
-RIBBON_ELEMENTS_GETTERS(CMFCRibbonSeparator,
-           impl__GetThisClass_CMFCRibbonSeparator__SAPEAUCRuntimeClass__XZ,
-           impl__GetRuntimeClass_CMFCRibbonSeparator__UEBAPEAUCRuntimeClass__XZ)
+extern "C" CRuntimeClass* MS_ABI impl__GetThisClass_CMFCRibbonSeparator__SAPEAUCRuntimeClass__XZ() {return &classCMFCRibbonSeparator;}
+extern "C" CRuntimeClass* MS_ABI impl__GetRuntimeClass_CMFCRibbonSeparator__UEBAPEAUCRuntimeClass__XZ(const void*) {return &classCMFCRibbonSeparator;}
 // Symbol: ?GetThisClass@CMFCRibbonSlider@@SAPEAUCRuntimeClass@@XZ
 // Symbol: ?GetRuntimeClass@CMFCRibbonSlider@@UEBAPEAUCRuntimeClass@@XZ
 RIBBON_ELEMENTS_GETTERS(CMFCRibbonSlider,
@@ -437,9 +450,8 @@ RIBBON_ELEMENTS_GETTERS(CMFCRibbonTab,
            impl__GetRuntimeClass_CMFCRibbonTab__UEBAPEAUCRuntimeClass__XZ)
 // Symbol: ?GetThisClass@CMFCRibbonTabsGroup@@SAPEAUCRuntimeClass@@XZ
 // Symbol: ?GetRuntimeClass@CMFCRibbonTabsGroup@@UEBAPEAUCRuntimeClass@@XZ
-RIBBON_ELEMENTS_GETTERS(CMFCRibbonTabsGroup,
-           impl__GetThisClass_CMFCRibbonTabsGroup__SAPEAUCRuntimeClass__XZ,
-           impl__GetRuntimeClass_CMFCRibbonTabsGroup__UEBAPEAUCRuntimeClass__XZ)
+extern "C" CRuntimeClass* MS_ABI impl__GetThisClass_CMFCRibbonTabsGroup__SAPEAUCRuntimeClass__XZ() {return &classCMFCRibbonTabsGroup;}
+extern "C" CRuntimeClass* MS_ABI impl__GetRuntimeClass_CMFCRibbonTabsGroup__UEBAPEAUCRuntimeClass__XZ(const void*) {return &classCMFCRibbonTabsGroup;}
 // Symbol: ?GetThisClass@CMFCRibbonUndoButton@@SAPEAUCRuntimeClass@@XZ
 // Symbol: ?GetRuntimeClass@CMFCRibbonUndoButton@@UEBAPEAUCRuntimeClass@@XZ
 RIBBON_ELEMENTS_GETTERS(CMFCRibbonUndoButton,

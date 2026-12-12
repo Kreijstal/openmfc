@@ -45,13 +45,10 @@ using namespace openmfc::detail::cbarcore;
 #endif
 
 namespace openmfc { namespace detail { namespace cbarcore {
-using openmfc::ribbon_state::RibbonBarState;
 } } }
 namespace openmfc { namespace detail { namespace cbarcore {
-using openmfc::ribbon_state::RibbonCategoryState;
 } } }
 namespace openmfc { namespace detail { namespace cbarcore {
-using openmfc::ribbon_state::RibbonPanelState;
 } } }
 namespace openmfc { namespace detail { namespace cbarcore {
 using openmfc::docking_state::PaneCoreState;
@@ -61,71 +58,40 @@ namespace openmfc { namespace detail { namespace cbarcore {
 extern decltype(openmfc::ribbon_state::RibbonMutex()) g_ribbonMutex;
 } } }
 namespace openmfc { namespace detail { namespace cbarcore {
-extern decltype(openmfc::ribbon_state::RibbonPanelStates()) g_ribbonPanels;
 } } }
 namespace openmfc { namespace detail { namespace cbarcore {
-extern decltype(openmfc::ribbon_state::RibbonCategoryStates()) g_ribbonCategories;
 } } }
 namespace openmfc { namespace detail { namespace cbarcore {
-extern decltype(openmfc::ribbon_state::RibbonBarStates()) g_ribbonBars;
 } } }
 namespace openmfc { namespace detail { namespace cbarcore {
 constexpr int kApproxRibbonCharPx = 6;
 } } }
 
 namespace openmfc { namespace detail { namespace cbarcore {
-extern std::unordered_map<UINT, std::wstring> g_ribbonToolTips;
 } } }
 namespace openmfc { namespace detail { namespace cbarcore {
-extern std::unordered_map<UINT, std::wstring> g_ribbonDescriptions;
 } } }
 namespace openmfc { namespace detail { namespace cbarcore {
 extern std::unordered_map<UINT, int> g_galleryLastSelectedByID;
 } } }
 namespace openmfc { namespace detail { namespace cbarcore {
-extern std::unordered_map<const CMFCRibbonBaseElement*, bool> g_ribbonElementsEnabled;
 } } }
 namespace openmfc { namespace detail { namespace cbarcore {
-extern std::unordered_map<const CMFCRibbonBaseElement*, CSize> g_ribbonTextSizeById;
 } } }
 
 namespace openmfc { namespace detail { namespace cbarcore {
-struct RibbonSliderState {
-    int nMin = 0;
-    int nMax = 100;
-    int nPos = 0;
-    bool bShowZoomButtons = false;
-    int nZoomIncrement = 1;
-};
 } } }
 namespace openmfc { namespace detail { namespace cbarcore {
-extern std::unordered_map<UINT, RibbonSliderState> g_sliderStates;
 } } }
 
 namespace openmfc { namespace detail { namespace cbarcore {
-struct RibbonProgressState {
-    int nMin = 0;
-    int nMax = 100;
-    int nPos = 0;
-    bool bInfinite = false;
-};
 } } }
 namespace openmfc { namespace detail { namespace cbarcore {
-extern std::unordered_map<UINT, RibbonProgressState> g_progressStates;
 } } }
 
 namespace openmfc { namespace detail { namespace cbarcore {
-struct RibbonStatusPaneState {
-    bool bAnimating = false;
-    UINT nAnimationFrame = 0;
-    UINT nAnimationCount = 0;
-    DWORD dwAnimationDelay = 0;
-    HBITMAP hAnimationBitmap = nullptr;
-    int cxAnimation = 0;
-};
 } } }
 namespace openmfc { namespace detail { namespace cbarcore {
-extern std::unordered_map<UINT, RibbonStatusPaneState> g_statusPaneStates;
 } } }
 
 namespace openmfc { namespace detail { namespace cbarcore {
@@ -144,15 +110,9 @@ extern std::unordered_map<std::wstring, std::unique_ptr<TypeLibCacheHandle>> g_g
 } } }
 
 namespace openmfc { namespace detail { namespace cbarcore {
-struct UserToolState {
-    std::wstring command;
-    HICON icon = nullptr;
-};
 } } }
 namespace openmfc { namespace detail { namespace cbarcore {
-struct UserToolsManagerState {
-    std::vector<void*> tools;
-};
+
 } } }
 
 namespace openmfc { namespace detail { namespace cbarcore {
@@ -217,10 +177,9 @@ namespace openmfc { namespace detail { namespace cbarcore {
 extern std::mutex g_userToolMutex;
 } } }
 namespace openmfc { namespace detail { namespace cbarcore {
-extern std::unordered_map<void*, UserToolState> g_userTools;
 } } }
 namespace openmfc { namespace detail { namespace cbarcore {
-extern std::unordered_map<void*, UserToolsManagerState> g_userToolManagers;
+
 } } }
 namespace openmfc { namespace detail { namespace cbarcore {
 
@@ -752,21 +711,7 @@ namespace openmfc { namespace detail { namespace cbarcore {
 
 
 namespace openmfc { namespace detail { namespace cbarcore {
-class CFrameImpl;
-} } }
-namespace openmfc { namespace detail { namespace cbarcore {
-struct FrameImplState {
-    CFrameWnd* ownerFrame = nullptr;
-    void* menuBar = nullptr;
-    CRuntimeClass* visualManagerClass = nullptr;
-};
-} } }
-
-namespace openmfc { namespace detail { namespace cbarcore {
 extern std::mutex g_featurePackStateMutex;
-} } }
-namespace openmfc { namespace detail { namespace cbarcore {
-extern std::unordered_map<CFrameImpl*, FrameImplState> g_frameImplStates;
 } } }
 namespace openmfc { namespace detail { namespace cbarcore {
 extern std::unordered_map<CMDIChildWndEx*, std::wstring> g_taskbarTabText;

@@ -9,12 +9,7 @@ class CMFCVisualManager;
 class CMFCDesktopAlertWndButton;
 class CDC;
 
-// ABI mirror for CRect's four 32-bit coordinates. A 16-byte CRect argument is
-// passed indirectly under MS_ABI, matching the retail visual-manager virtual calls.
-class CRect {
-public:
-    int left, top, right, bottom;
-};
+// The public CRect declaration supplies the retail by-value ABI.
 static_assert(sizeof(CRect) == 16, "CRect by-value ABI size");
 static_assert(offsetof(CRect, left) == 0 && offsetof(CRect, top) == 4 &&
               offsetof(CRect, right) == 8 && offsetof(CRect, bottom) == 12,

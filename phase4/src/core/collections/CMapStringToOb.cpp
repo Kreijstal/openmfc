@@ -4,6 +4,8 @@
 #define OPENMFC_APPCORE_IMPL
 
 #include "detail/FilecoreSupport.h"
+#include "detail/NativeCoreCollections.h"
+#include "detail/RetailCoreVtables.h"
 
 #define OPENMFC_WRAP_CTOR1(fn_name, class_name, arg_type) extern "C" void* MS_ABI fn_name(class_name* pThis, arg_type arg0) { return pThis ? new (pThis) class_name(arg0) : nullptr; }
 // Symbol: ??0CMapStringToOb@@QEAA@_J@Z
@@ -20,9 +22,9 @@ extern "C" CObject** MS_ABI impl___ACMapStringToOb__QEAAAEAPEAVCObject__PEB_W_Z(
 OPENMFC_WRAP_CREATEOBJECT(impl__CreateObject_CMapStringToOb__SAPEAVCObject__XZ, CMapStringToOb)
 #undef OPENMFC_WRAP_CREATEOBJECT
 // Symbol: ?FreeAssoc@CMapStringToOb@@IEAAXPEAUCAssoc@1@@Z
-extern "C" void MS_ABI impl__FreeAssoc_CMapStringToOb__IEAAXPEAUCAssoc_1___Z(CMapStringToOb* /*pThis*/, void* pAssoc) { delete static_cast<AssocSnapshot<CString, CObject*>*>(pAssoc); }
+extern "C" void MS_ABI impl__FreeAssoc_CMapStringToOb__IEAAXPEAUCAssoc_1___Z(CMapStringToOb* pThis, void* pAssoc) { pThis->FreeAssoc(static_cast<CMapStringToOb::CAssoc*>(pAssoc)); }
 // Symbol: ?GetAssocAt@CMapStringToOb@@IEBAPEAUCAssoc@1@PEB_WAEAI1@Z
-extern "C" void* MS_ABI impl__GetAssocAt_CMapStringToOb__IEBAPEAUCAssoc_1_PEB_WAEAI1_Z(const CMapStringToOb* pThis, const wchar_t* key, unsigned int& nHash, unsigned int& nHashBucket) { CString k = NormalizeStringKey(key); nHash = HashCStringKey(k); nHashBucket = pThis ? (nHash % pThis->GetHashTableSize()) : 0; CObject* value = nullptr; if (!pThis || !pThis->Lookup(k, value)) return nullptr; auto* assoc = new AssocSnapshot<CString, CObject*>(); assoc->nHashValue = nHash; assoc->key = k; assoc->value = value; return assoc; }
+extern "C" void* MS_ABI impl__GetAssocAt_CMapStringToOb__IEBAPEAUCAssoc_1_PEB_WAEAI1_Z(const CMapStringToOb* pThis, const wchar_t* key, unsigned int& nHash, unsigned int& nHashBucket) { return pThis->GetAssocAt(key, nHash, nHashBucket); }
 // Symbol: ?GetNextAssoc@CMapStringToOb@@QEBAXAEAPEAU__POSITION@@AEAV?$CStringT@_WV?$StrTraitMFC_DLL@_WV?$ChTraitsCRT@_W@ATL@@@@@ATL@@AEAPEAVCObject@@@Z
 extern "C" void MS_ABI impl__GetNextAssoc_CMapStringToOb__QEBAXAEAPEAU__POSITION__AEAV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL__AEAPEAVCObject___Z(const CMapStringToOb* pThis, CMapStringToOb::POSITION& pos, CString& key, CObject*& value) { if (pThis) pThis->GetNextAssoc(pos, key, value); else { key = L""; value = nullptr; } }
 #define OPENMFC_WRAP_GETRUNTIMECLASS(fn_name, class_name) extern "C" CRuntimeClass* MS_ABI fn_name(const class_name* pThis) { return class_name::GetThisClass(); }
@@ -40,31 +42,47 @@ extern "C" int MS_ABI impl__Lookup_CMapStringToOb__QEBAHPEB_WAEAPEAVCObject___Z(
 // Symbol: ?LookupKey@CMapStringToOb@@QEBAHPEB_WAEAPEB_W@Z
 extern "C" int MS_ABI impl__LookupKey_CMapStringToOb__QEBAHPEB_WAEAPEB_W_Z(const CMapStringToOb* pThis, const wchar_t* key, const wchar_t*& actualKey) { return (pThis && pThis->LookupKey(key, actualKey)) ? 1 : 0; }
 // Symbol: ?NewAssoc@CMapStringToOb@@IEAAPEAUCAssoc@1@XZ
-extern "C" void* MS_ABI impl__NewAssoc_CMapStringToOb__IEAAPEAUCAssoc_1_XZ(CMapStringToOb* /*pThis*/) { return new AssocSnapshot<CString, CObject*>(); }
+extern "C" void* MS_ABI impl__NewAssoc_CMapStringToOb__IEAAPEAUCAssoc_1_XZ(CMapStringToOb* pThis) { return pThis->NewAssoc(); }
 // Symbol: ?RemoveAll@CMapStringToOb@@QEAAXXZ
 extern "C" void MS_ABI impl__RemoveAll_CMapStringToOb__QEAAXXZ(CMapStringToOb* pThis) { if (pThis) pThis->RemoveAll(); }
 // Symbol: ?RemoveKey@CMapStringToOb@@QEAAHPEB_W@Z
 extern "C" int MS_ABI impl__RemoveKey_CMapStringToOb__QEAAHPEB_W_Z(CMapStringToOb* pThis, const wchar_t* key) { return (pThis && pThis->RemoveKey(key)) ? 1 : 0; }
 // Symbol: ?Serialize@CMapStringToOb@@UEAAXAEAVCArchive@@@Z
 extern "C" void MS_ABI impl__Serialize_CMapStringToOb__UEAAXAEAVCArchive___Z(CMapStringToOb* pThis, CArchive& ar) { if (pThis) pThis->CMapStringToOb::Serialize(ar); }
-CMapStringToOb::CMapStringToOb(INT_PTR nBlockSize) { std::lock_guard<std::mutex> lock(g_collectionStateMutex); EnsureCStringKeyMapStorage<CMapStringToOb, CObject*, CObject*>(this, ClampCollectionBlockSize(nBlockSize)); }
-CMapStringToOb::~CMapStringToOb() { std::lock_guard<std::mutex> lock(g_collectionStateMutex); RemoveCollectionState<CMapStringToOb, CStringKeyMapState<CObject*, CObject*>>(this); }
-INT_PTR CMapStringToOb::GetCount() const { std::lock_guard<std::mutex> lock(g_collectionStateMutex); const auto* state = FindCStringKeyMapStorage<CMapStringToOb, CObject*, CObject*>(this); return state ? state->data.GetCount() : 0; }
-BOOL CMapStringToOb::IsEmpty() const { return GetCount() == 0; }
-BOOL CMapStringToOb::Lookup(const CString& key, CObject*& rValue) const { std::lock_guard<std::mutex> lock(g_collectionStateMutex); const auto* state = FindCStringKeyMapStorage<CMapStringToOb, CObject*, CObject*>(this); return (state && state->data.Lookup(key, rValue)) ? TRUE : FALSE; }
-BOOL CMapStringToOb::Lookup(const wchar_t* key, CObject*& rValue) const { return Lookup(NormalizeStringKey(key), rValue); }
-BOOL CMapStringToOb::LookupKey(const CString& key, const wchar_t*& rKey) const { std::lock_guard<std::mutex> lock(g_collectionStateMutex); auto& state = EnsureCStringKeyMapStorage<CMapStringToOb, CObject*, CObject*>(this); CString actualKey; if (!state.data.LookupKey(key, actualKey)) return FALSE; state.lookupKeyScratch = actualKey; rKey = static_cast<const wchar_t*>(state.lookupKeyScratch); return TRUE; }
-BOOL CMapStringToOb::LookupKey(const wchar_t* key, const wchar_t*& rKey) const { return LookupKey(NormalizeStringKey(key), rKey); }
-CObject*& CMapStringToOb::operator[](const CString& key) { std::lock_guard<std::mutex> lock(g_collectionStateMutex); return EnsureCStringKeyMapStorage<CMapStringToOb, CObject*, CObject*>(this).data[key]; }
-CObject*& CMapStringToOb::operator[](const wchar_t* key) { return (*this)[NormalizeStringKey(key)]; }
-const CObject* CMapStringToOb::operator[](const wchar_t* key) const { CObject* value = nullptr; Lookup(key, value); return value; }
-void CMapStringToOb::SetAt(const CString& key, CObject* newValue) { std::lock_guard<std::mutex> lock(g_collectionStateMutex); EnsureCStringKeyMapStorage<CMapStringToOb, CObject*, CObject*>(this).data.SetAt(key, newValue); }
-void CMapStringToOb::SetAt(const wchar_t* key, CObject* newValue) { SetAt(NormalizeStringKey(key), newValue); }
-BOOL CMapStringToOb::RemoveKey(const CString& key) { std::lock_guard<std::mutex> lock(g_collectionStateMutex); auto& state = EnsureCStringKeyMapStorage<CMapStringToOb, CObject*, CObject*>(this); return state.data.RemoveKey(key) ? TRUE : FALSE; }
-BOOL CMapStringToOb::RemoveKey(const wchar_t* key) { return RemoveKey(NormalizeStringKey(key)); }
-void CMapStringToOb::RemoveAll() { std::lock_guard<std::mutex> lock(g_collectionStateMutex); EnsureCStringKeyMapStorage<CMapStringToOb, CObject*, CObject*>(this).data.RemoveAll(); }
-CMapStringToOb::POSITION CMapStringToOb::GetStartPosition() const { std::lock_guard<std::mutex> lock(g_collectionStateMutex); const auto* state = FindCStringKeyMapStorage<CMapStringToOb, CObject*, CObject*>(this); return state ? state->data.GetStartPosition() : POSITION(nullptr, 0); }
-void CMapStringToOb::GetNextAssoc(POSITION& rNextPosition, CString& rKey, CObject*& rValue) const { std::lock_guard<std::mutex> lock(g_collectionStateMutex); EnsureCStringKeyMapStorage<CMapStringToOb, CObject*, CObject*>(this).data.GetNextAssoc(rNextPosition, rKey, rValue); }
-UINT CMapStringToOb::GetHashTableSize() const { std::lock_guard<std::mutex> lock(g_collectionStateMutex); const auto* state = FindCStringKeyMapStorage<CMapStringToOb, CObject*, CObject*>(this); return state ? state->data.GetHashTableSize() : 17; }
-void CMapStringToOb::InitHashTable(UINT hashSize, BOOL bAllocNow) { std::lock_guard<std::mutex> lock(g_collectionStateMutex); EnsureCStringKeyMapStorage<CMapStringToOb, CObject*, CObject*>(this).data.InitHashTable(hashSize, bAllocNow != FALSE); }
-void CMapStringToOb::Serialize(CArchive& ar) { std::lock_guard<std::mutex> lock(g_collectionStateMutex); auto& state = EnsureCStringKeyMapStorage<CMapStringToOb, CObject*, CObject*>(this); if (ar.IsStoring()) ar << state.data; else ar >> state.data; }
+// Retail constructor state at 0x2332a0: 17 buckets and empty allocation chains.
+CMapStringToOb::CMapStringToOb(INT_PTR nBlockSize)
+    : m_pHashTable(nullptr), m_nHashTableSize(17), m_nCount(0),
+      m_pFreeList(nullptr), m_pBlocks(nullptr), m_nBlockSize(nBlockSize > 0 ? nBlockSize : 10) {
+    OpenMFC_InstallRetailVft_CMapStringToOb(this);
+}
+CMapStringToOb::~CMapStringToOb() { RemoveAll(); }
+INT_PTR CMapStringToOb::GetCount() const { return m_nCount; }
+BOOL CMapStringToOb::IsEmpty() const { return !m_nCount; }
+UINT CMapStringToOb::HashKey(const wchar_t* key) const { return openmfc::detail::NativeCoreStringHash(key); }
+CMapStringToOb::CAssoc* CMapStringToOb::GetAssocAt(const wchar_t* key, UINT& bucket, UINT& hash) const { return openmfc::detail::NativeCoreMap<CMapStringToOb>::Find(*this,key,bucket,hash); }
+CMapStringToOb::CAssoc* CMapStringToOb::NewAssoc() { auto* a=openmfc::detail::NativeCoreMap<CMapStringToOb>::New(*this); return a; }
+void CMapStringToOb::FreeAssoc(CAssoc* a) { openmfc::detail::NativeCoreMap<CMapStringToOb>::Free(*this,a); }
+BOOL CMapStringToOb::Lookup(const wchar_t* key, CObject*& value) const { UINT bucket,hash; auto* a=GetAssocAt(key,bucket,hash); if (!a) return FALSE; value=a->value; return TRUE; }
+CObject*& CMapStringToOb::operator[](const wchar_t* key) { return openmfc::detail::NativeCoreMap<CMapStringToOb>::At(*this,key); }
+void CMapStringToOb::SetAt(const wchar_t* key, CObject* value) { (*this)[key]=value; }
+BOOL CMapStringToOb::RemoveKey(const wchar_t* key) { return openmfc::detail::NativeCoreMap<CMapStringToOb>::Remove(*this,key); }
+void CMapStringToOb::RemoveAll() { openmfc::detail::NativeCoreMap<CMapStringToOb>::RemoveAll(*this); }
+UINT CMapStringToOb::GetHashTableSize() const { return m_nHashTableSize; }
+void CMapStringToOb::InitHashTable(UINT size, BOOL allocate) { openmfc::detail::NativeCoreMap<CMapStringToOb>::Init(*this,size,allocate); }
+CMapStringToOb::POSITION CMapStringToOb::GetStartPosition() const { return m_nCount ? reinterpret_cast<POSITION>(INT_PTR(-1)) : nullptr; }
+void CMapStringToOb::GetNextAssoc(POSITION& pos, CString& key, CObject*& value) const {
+    auto* a=pos==reinterpret_cast<POSITION>(INT_PTR(-1)) ? openmfc::detail::NativeCoreMap<CMapStringToOb>::First(*this) : reinterpret_cast<CAssoc*>(pos);
+    if (!a) AfxThrowInvalidArgException();
+    pos=reinterpret_cast<POSITION>(openmfc::detail::NativeCoreMap<CMapStringToOb>::Next(*this,a)); key=a->key; value=a->value;
+}
+BOOL CMapStringToOb::Lookup(const CString& key, CObject*& value) const { return Lookup(static_cast<const wchar_t*>(key),value); }
+BOOL CMapStringToOb::LookupKey(const wchar_t* key, const wchar_t*& actual) const { UINT bucket,hash; auto* a=GetAssocAt(key,bucket,hash); if (!a) return FALSE; actual=a->key; return TRUE; }
+BOOL CMapStringToOb::LookupKey(const CString& key, const wchar_t*& actual) const { return LookupKey(static_cast<const wchar_t*>(key),actual); }
+CObject*& CMapStringToOb::operator[](const CString& key) { return (*this)[static_cast<const wchar_t*>(key)]; }
+void CMapStringToOb::SetAt(const CString& key, CObject* value) { (*this)[key]=value; }
+BOOL CMapStringToOb::RemoveKey(const CString& key) { return RemoveKey(static_cast<const wchar_t*>(key)); }
+const CObject* CMapStringToOb::operator[](const wchar_t* key) const { CObject* value=nullptr; Lookup(key,value); return value; }
+void CMapStringToOb::Serialize(CArchive& ar) {
+    if (ar.IsStoring()) { ar.WriteCount(m_nCount); POSITION p=GetStartPosition(); while (p) { CString key; CObject* value; GetNextAssoc(p,key,value); ar << key << value; } }
+    else { auto n=ar.ReadCount(); while (n--) { CString key; CObject* value; ar >> key >> value; SetAt(key,value); } }
+}

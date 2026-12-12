@@ -2,6 +2,8 @@
 // Sources: manual_small_stub_implementations.cpp
 
 #include "detail/ManualSmallStubImplementationsSupport.h"
+#include "detail/RetailControlVftables.h"
+#include "detail/RetailControlDispatch.h"
 
 #include <cstddef>
 #include <cstdlib>
@@ -45,15 +47,8 @@
 //
 // Deviations from retail, applied uniformly and marked at each site:
 //
-//  (1) vtable / IsMaskedChar.  Retail's constructor stores the CMFCMaskedEdit
-//      vftable and CheckChar (0x79e10), SetValue (0x79180), OnCharBackspace
-//      (0x7a5a0) and OnCharDelete (0x7abf0) call IsMaskedChar VIRTUALLY through
-//      slot 0x2d8/8 = 91 of it.  This DLL's constructor runs CWnd's placement
-//      constructor (core/window/CtorDtorPlacement.cpp), which leaves OpenMFC's
-//      own (mingw-layout) CWnd vtable in the object; slot 91 of that is not
-//      IsMaskedChar, so those four bodies call the ?IsMaskedChar thunk in this
-//      file DIRECTLY.  A client subclass overriding IsMaskedChar is therefore
-//      NOT honoured -- that is the one behavioural gap in this file.
+//  (1) The constructor installs the complete retail vftable; IsMaskedChar
+//      self-calls dispatch through retail slot 91.
 //
 //  (2) ATL bounds checks.  Retail's inlined CSimpleStringT::operator[] /
 //      SetAt / GetAt throw E_INVALIDARG (AtlThrow -> the shim at 0x333c ->
@@ -88,7 +83,7 @@ extern "C" void  MS_ABI impl__GetWindowTextW_CWnd__QEBAXAEAV__CStringT__WV__StrT
 extern "C" void  MS_ABI impl__AfxThrowOleException__YAXJ_Z(LONG sc);                          // detail/MfcExceptionsSupport.cpp
 extern "C" void  MS_ABI impl__AfxThrowInvalidArgException__YAXXZ();                           // detail/MfcExceptionsSupport.cpp
 extern "C" int   MS_ABI impl__UTF8ToString_CMFCControlContainer__SAHPEBDAEAV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL__H_Z(const char* pszUTF8, CString* pStrResult, int cbUTF8); // controls/CMFCControlContainer.cpp
-extern "C" void  MS_ABI impl___0CTagManager__QEAA_PEB_W_Z(void* pThis, const wchar_t* lpszBuffer);   // controls/CTagManager.cpp
+extern "C" void* MS_ABI impl___0CTagManager__QEAA_PEB_W_Z(void* pThis, const wchar_t* lpszBuffer);   // controls/CTagManager.cpp
 extern "C" void  MS_ABI impl___1CTagManager__UEAA_XZ(void* pThis);                                  // controls/CTagManager.cpp
 extern "C" int   MS_ABI impl__ExcludeTag_CTagManager__QEAAHPEB_WAEAV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL__H_Z(void* pThis, const wchar_t* lpszTag, CString* pStrValue, int bIsCharsList); // controls/CTagManager.cpp
 extern "C" int   MS_ABI impl__ReadBoolProp__YAHAEAVCTagManager__PEB_WAEAH_Z(void* pTagManager, const wchar_t* lpszTag, int* pValue);   // featurepack/CMFC_misc_stubs.cpp
@@ -233,9 +228,9 @@ inline void me_Beep() { ::MessageBeep(static_cast<UINT>(-1)); }
 inline bool me_KeyDown(int vk) { return (::GetKeyState(vk) & 0x80) != 0; }
 // CEdit's inherited handlers all reduce to CWnd::Default() (0x28ac80) in retail.
 inline __int64 me_Default(void* p) { return impl__Default_CWnd__IEAA_JXZ(WND(p)); }
-// Deviation (1): retail dispatches vtable slot 91; this DLL calls the thunk.
+// Retail CheckChar 0x79e10 and the editing handlers dispatch slot 91.
 inline int me_IsMaskedChar(const void* p, wchar_t ch, wchar_t chMask) {
-    return impl__IsMaskedChar_CMFCMaskedEdit__MEBAH_W0_Z(p, ch, chMask);
+    return RetailControlCall<int>(p, 91, ch, chMask);
 }
 inline void me_GetGroupBounds(void* p, int& nBegin, int& nEnd, int nStartPos, int bForward) {
     impl__GetGroupBounds_CMFCMaskedEdit__AEAAXAEAH0HH_Z(p, &nBegin, &nEnd, nStartPos, bForward);
@@ -245,19 +240,12 @@ inline int me_max(int a, int b) { return a > b ? a : b; }
 
 } // namespace
 
-// Retail (RVA 0x78d70, mfc140u), fully transcribed:
-//     CWnd::CWnd();                                   // 0x28a700 (CEdit has no ctor body)
-//     vfptr = &CMFCMaskedEdit::`vftable'              // NOT reproduced -- deviation (1)
-//     m_str = m_strMask = m_strInputTemplate = m_strValid = nil string
-//     m_bGetMaskedCharsOnly = TRUE;  m_bSetMaskedCharsOnly = FALSE;
-//     m_bSelectByGroup = TRUE;       m_bMaskKeyInProgress = FALSE;
-//     m_bPasteProcessing = FALSE;    m_bSetTextProcessing = FALSE;
-// m_chMaskInputTemplate (+0x100) is NOT written by the retail constructor; it
-// is left alone here as well.
+// Retail mfc140u RVA 0x78d70.
 // Symbol: ??0CMFCMaskedEdit@@QEAA@XZ
 extern "C" void* MS_ABI impl___0CMFCMaskedEdit__QEAA_XZ(void* pThis) {
     if (!pThis) return pThis;
     impl___0CWnd__QEAA_XZ(pThis);
+    InstallControlVft(pThis, g_retailVft_CMFCMaskedEdit);
     ME_Layout* self = ME(pThis);
     new (&self->m_str) CString();
     new (&self->m_strMask) CString();
@@ -272,19 +260,11 @@ extern "C" void* MS_ABI impl___0CMFCMaskedEdit__QEAA_XZ(void* pThis) {
     return pThis;
 }
 
-// Retail (RVA 0x78e90, mfc140u), fully transcribed:
-//     vfptr = &CMFCMaskedEdit::`vftable'              // NOT reproduced -- deviation (1)
-//     release m_strValid, m_strInputTemplate, m_strMask, m_str   (CStringData refcount)
-//     CEdit::~CEdit();                                // tail-jump 0x294370
-// The ??1CEdit thunk (core/controls/RuntimeClasses.cpp) runs `pThis->~CEdit()`,
-// which is a virtual-destructor dispatch through whatever vptr the object
-// carries -- OpenMFC's CWnd vtable for an object this file's constructor built.
-// Retail makes that call non-virtually after re-pointing the vptr; the same
-// pattern (impl___1CWnd on the base) is what core/frame/CMDIClientAreaWnd.cpp
-// and docking/CPaneDivider.cpp already do.
+// Retail mfc140u RVA 0x78e90.
 // Symbol: ??1CMFCMaskedEdit@@UEAA@XZ
 extern "C" void MS_ABI impl___1CMFCMaskedEdit__UEAA_XZ(void* pThis) {
     if (!pThis) return;
+    InstallControlVft(pThis, g_retailVft_CMFCMaskedEdit);
     ME_Layout* self = ME(pThis);
     self->m_strValid.~CString();
     self->m_strInputTemplate.~CString();

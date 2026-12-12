@@ -1,69 +1,31 @@
 #include "InetFilefindRttiSupport.h"
+#include "detail/CFileFindSupport.h"
+extern "C" void MS_ABI impl__AfxThrowNotSupportedException__YAXXZ();
 
 namespace openmfc { namespace detail { namespace inetfilefindrtti {
-std::unordered_map<const void*, GopherFindState>& GopherStates() {
-    thread_local std::unordered_map<const void*, GopherFindState> states;
-    return states;
-}
 bool HasFileTime(const FILETIME& ft) {
     return ft.dwLowDateTime != 0 || ft.dwHighDateTime != 0;
 }
 long long FileTimeToCTimeValue(const FILETIME& ft) {
-    ULARGE_INTEGER u;
-    u.LowPart = ft.dwLowDateTime;
-    u.HighPart = ft.dwHighDateTime;
-    return static_cast<long long>(u.QuadPart / 10000000ULL) - 11644473600LL;
+    return openmfc::detail::cfilefind::FileTimeToCTime(ft);
 }
-const wchar_t* LocatorString(const CGopherLocator* pLocator) {
-    if (!pLocator || !pLocator->m_lpBuffer || pLocator->m_dwBufferLength == 0) {
-        return L"";
-    }
-    return reinterpret_cast<const wchar_t*>(pLocator->m_lpBuffer);
+const wchar_t* LocatorString(const CGopherLocator* locator) { return locator ? locator->m_Locator.GetString() : L""; }
+// Retail 0x2317a0 / 0x231770 / 0x231820 read the real GOPHER_FIND_DATA record.
+CString FinderName(const CGopherFileFind* finder) {
+    return finder && finder->m_pFoundInfo ? CString(static_cast<const GOPHER_FIND_DATAW*>(finder->m_pFoundInfo)->DisplayString) : CString();
 }
-CString FinderName(const CFtpFileFind* pThis) {
-    if (!pThis) return CString();
-    auto it = GopherStates().find(pThis);
-    if (it != GopherStates().end() && it->second.data.DisplayString[0]) {
-        return CString(it->second.data.DisplayString);
-    }
-    if (!pThis->m_strFileName.IsEmpty()) return pThis->m_strFileName;
-    return CString(pThis->m_findFileData.cFileName);
+CString FinderLocator(const CGopherFileFind* finder) {
+    return CString(static_cast<const GOPHER_FIND_DATAW*>(finder->m_pFoundInfo)->Locator);
 }
-CString FinderLocator(const CFtpFileFind* pThis) {
-    if (!pThis) return CString();
-    auto it = GopherStates().find(pThis);
-    if (it != GopherStates().end()) {
-        if (it->second.data.Locator[0]) return CString(it->second.data.Locator);
-        return it->second.locator;
-    }
-    return pThis->m_strRoot;
+FILETIME FinderWriteTime(const CGopherFileFind* finder) {
+    return finder && finder->m_pFoundInfo ? static_cast<const GOPHER_FIND_DATAW*>(finder->m_pFoundInfo)->LastModificationTime : FILETIME{};
 }
-FILETIME FinderWriteTime(const CFtpFileFind* pThis) {
-    FILETIME ft = {};
-    if (!pThis) return ft;
-    auto it = GopherStates().find(pThis);
-    if (it != GopherStates().end()) return it->second.data.LastModificationTime;
-    return pThis->m_findFileData.ftLastWriteTime;
+ULONGLONG FinderLength(const CGopherFileFind* finder) {
+    if (!finder || !finder->m_pFoundInfo) return 0;
+    const auto* data=static_cast<const GOPHER_FIND_DATAW*>(finder->m_pFoundInfo);
+    return (ULONGLONG(data->SizeHigh)<<32)|data->SizeLow;
 }
-ULONGLONG FinderLength(const CFtpFileFind* pThis) {
-    if (!pThis) return 0;
-    auto it = GopherStates().find(pThis);
-    if (it != GopherStates().end()) {
-        return (static_cast<ULONGLONG>(it->second.data.SizeHigh) << 32) | it->second.data.SizeLow;
-    }
-    return (static_cast<ULONGLONG>(pThis->m_findFileData.nFileSizeHigh) << 32) |
-           pThis->m_findFileData.nFileSizeLow;
-}
-CString FinderUrl(const CFtpFileFind* pThis) {
-    if (!pThis) return CString();
-    CString locator = FinderLocator(pThis);
-    CInternetConnection* pConnection =
-        reinterpret_cast<CInternetConnection*>(pThis->m_pFtpConnection);
-    if (pConnection && !pConnection->GetServerName().IsEmpty()) {
-        return CString(L"gopher://") + pConnection->GetServerName() + L"/" + locator;
-    }
-    return locator;
-}
+CString FinderUrl(const CGopherFileFind*) { impl__AfxThrowNotSupportedException__YAXXZ(); return CString(); }
 CString FormatGopherAttribute(const GOPHER_ATTRIBUTE_TYPE& attr) {
     CString value;
     switch (attr.AttributeId) {
@@ -152,55 +114,19 @@ CString FormatGopherAttribute(const GOPHER_ATTRIBUTE_TYPE& attr) {
     }
     return value;
 }
-void FillLocator_InetFilefindRtti(CGopherLocator* pRet, const CString& locator) {
-    new (pRet) CGopherLocator();
-    const wchar_t* psz = locator.GetString();
-    size_t chars = psz ? wcslen(psz) : 0;
-    pRet->m_dwBufferLength = static_cast<DWORD>((chars + 1) * sizeof(wchar_t));
-    pRet->m_lpBuffer = std::malloc(pRet->m_dwBufferLength);
-    if (pRet->m_lpBuffer) {
-        std::memcpy(pRet->m_lpBuffer, psz ? psz : L"", pRet->m_dwBufferLength);
-    } else {
-        pRet->m_dwBufferLength = 0;
-    }
+void FillLocator_InetFilefindRtti(CGopherLocator* out,const CString& locator) { new(out) CGopherLocator(locator.GetString(),static_cast<DWORD>(locator.GetLength())); }
+void CloseGopherFinder(CGopherFileFind* finder) { if (finder) finder->CFileFind::Close(); }
+int FindGopher(CGopherFileFind* finder,const wchar_t* locator,const wchar_t* search,DWORD flags,bool allocateCurrent) {
+    // Retail 0x231560 / 0x2315e0 keep the first result in the lookahead buffer.
+    finder->CFileFind::Close();
+    finder->m_pNextInfo=impl___2_YAPEAX_K_Z(sizeof(GOPHER_FIND_DATAW));
+    if (allocateCurrent) finder->m_pFoundInfo=impl___2_YAPEAX_K_Z(sizeof(GOPHER_FIND_DATAW));
+    finder->m_hContext=::GopherFindFirstFileW(finder->m_pConnection->m_hConnection,locator,search,
+        static_cast<GOPHER_FIND_DATAW*>(finder->m_pNextInfo),flags,finder->m_dwContext);
+    if (!finder->m_hContext) finder->CFileFind::Close();
+    return finder->m_hContext!=nullptr;
 }
-void CloseGopherFinder(CFtpFileFind* pThis) {
-    if (!pThis) return;
-    if (pThis->m_hFindHandle) {
-        ::InternetCloseHandle(pThis->m_hFindHandle);
-        pThis->m_hFindHandle = nullptr;
-    }
-    GopherStates().erase(pThis);
-}
-int FindGopher(CFtpFileFind* pThis, const wchar_t* locator,
-               const wchar_t* search, DWORD flags) {
-    if (!pThis) return 0;
-    CloseGopherFinder(pThis);
-    CInternetConnection* pConnection =
-        reinterpret_cast<CInternetConnection*>(pThis->m_pFtpConnection);
-    if (!pConnection || !pConnection->m_hConnection) return 0;
-
-    GopherFindState state;
-    std::memset(&state.data, 0, sizeof(state.data));
-    state.locator = locator ? locator : L"";
-    HINTERNET hFind = ::GopherFindFirstFileW(pConnection->m_hConnection,
-                                             locator,
-                                             search,
-                                             &state.data,
-                                             flags,
-                                             pThis->m_dwContext);
-    if (!hFind) return 0;
-
-    pThis->m_hFindHandle = hFind;
-    std::memset(&pThis->m_findFileData, 0, sizeof(pThis->m_findFileData));
-    wcsncpy(pThis->m_findFileData.cFileName, state.data.DisplayString,
-            MAX_PATH - 1);
-    pThis->m_findFileData.cFileName[MAX_PATH - 1] = L'\0';
-    pThis->m_findFileData.nFileSizeLow = state.data.SizeLow;
-    pThis->m_findFileData.nFileSizeHigh = state.data.SizeHigh;
-    pThis->m_findFileData.ftLastWriteTime = state.data.LastModificationTime;
-    pThis->m_strFileName = state.data.DisplayString;
-    GopherStates()[pThis] = state;
-    return 1;
-}
+static_assert(sizeof(GOPHER_FIND_DATAW)==0x634 && offsetof(GOPHER_FIND_DATAW,SizeLow)==0x108 &&
+    offsetof(GOPHER_FIND_DATAW,SizeHigh)==0x10c && offsetof(GOPHER_FIND_DATAW,LastModificationTime)==0x110 &&
+    offsetof(GOPHER_FIND_DATAW,Locator)==0x118,"retail gopher record");
 } } }  // namespace openmfc::detail::inetfilefindrtti

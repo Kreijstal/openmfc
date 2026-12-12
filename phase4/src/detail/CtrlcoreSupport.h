@@ -508,10 +508,8 @@ namespace openmfc { namespace detail { namespace ctrlcore {
 using ItemStateMap = std::unordered_map<int, int>;
 } } }
 namespace openmfc { namespace detail { namespace ctrlcore {
-extern std::unordered_map<const CSplitButton*, HMENU> g_splitMenus;
 } } }
 namespace openmfc { namespace detail { namespace ctrlcore {
-extern std::unordered_map<const CDragListBox*, int> g_dragSourceItem;
 } } }
 
 namespace openmfc { namespace detail { namespace ctrlcore {

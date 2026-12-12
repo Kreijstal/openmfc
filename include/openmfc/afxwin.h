@@ -1486,6 +1486,7 @@ class CPageSetupDialog;
 class CFindReplaceDialog;
 
 // CFileDialog - File Open/Save dialog
+struct tagOFNW;
 class CFileDialog : public CDialog {
     DECLARE_DYNAMIC(CFileDialog)
 public:
@@ -1517,26 +1518,26 @@ public:
 
     // Customization
     void SetDefExt(const wchar_t* lpszDefExt);
+    static const AFX_INTERFACEMAP* GetThisInterfaceMap();
+    const AFX_INTERFACEMAP* GetInterfaceMap() const override;
     
+public:
+    struct tagOFNW* m_pOFN;
 protected:
-    int m_bOpenFileDialog;
-    unsigned long m_dwFlags;
-    CString m_strDefExt;
-    CString m_strFileName;
+    BOOL m_bVistaStyle;
+    BOOL m_bPickFoldersMode;
+    BOOL m_bPickNonFileSysFoldersMode;
+    DWORD m_dwCookie;
+    void* m_pIFileDialog;
+    void* m_pIFileDialogCustomize;
+    BOOL m_bOpenFileDialog;
     CString m_strFilter;
-    CString m_strInitialDir;
-    
-    // File results
-    CString m_strPathName;
-    CString m_strFileNameOnly;
-    CString m_strFileExt;
-    CString m_strFileTitle;
-    CString m_strFolderPath;
-    
-    // Multiple files
-    void* m_pFileList;
-    
-    char _filedialog_padding[1032];
+    wchar_t m_szFileTitle[256];
+    wchar_t m_szFileName[260];
+    struct tagOFNW* m_pofnTemp;
+    BOOL m_bFileTypesSet;
+    void* m_xFileDialogEvents;
+    void* m_xFileDialogControlEvents;
 };
 
 class CCommonDialog : public CDialog {
@@ -3013,7 +3014,7 @@ public:
 class CCheckListBox : public CListBox {
     DECLARE_DYNAMIC(CCheckListBox)
 public:
-    CCheckListBox() = default;
+    CCheckListBox();
     virtual ~CCheckListBox();
 
     int Create(DWORD dwStyle, const struct tagRECT& rect, CWnd* pParentWnd, unsigned int nID);
@@ -3021,13 +3022,20 @@ public:
     int GetCheck(int nIndex);
     void Enable(int nIndex, int bEnabled = 1);
     int IsEnabled(int nIndex);
+public: // Retail data layout (layout.py, MSVC x64).
+    int m_cyText; // 0xe8
+    UINT m_nStyle; // 0xec
 };
+static_assert(sizeof(CCheckListBox) == 0xf0);
+static_assert(offsetof(CCheckListBox, m_cyText) == 0xe8);
+static_assert(offsetof(CCheckListBox, m_nStyle) == 0xec);
+
 
 // CDragListBox - drag-enabled list box wrapper
 class CDragListBox : public CListBox {
     DECLARE_DYNAMIC(CDragListBox)
 public:
-    CDragListBox() = default;
+    CDragListBox();
     virtual ~CDragListBox();
 
     virtual int BeginDrag(CPoint pt);
@@ -3036,19 +3044,33 @@ public:
     virtual void Dropped(int nSrcIndex, CPoint pt);
     virtual void DrawInsert(int nItem);
     void DrawSingle(int nItem);
+public: // Retail data layout (layout.py, MSVC x64).
+    int m_nLast; // 0xe8
 };
+static_assert(sizeof(CDragListBox) == 0xf0);
+static_assert(offsetof(CDragListBox, m_nLast) == 0xe8);
+
 
 // CSplitButton - split drop-down button wrapper
 class CSplitButton : public CButton {
     DECLARE_DYNAMIC(CSplitButton)
 public:
-    CSplitButton() = default;
+    CSplitButton();
     virtual ~CSplitButton();
 
     int Create(const wchar_t* lpszCaption, DWORD dwStyle, const struct tagRECT& rect, CWnd* pParentWnd, unsigned int nID);
     void SetDropDownMenu(unsigned int nMenuId, unsigned int nSubMenu = 0);
     void SetDropDownMenu(CMenu* pMenu);
+public: // Retail data layout (layout.py, MSVC x64).
+    CMenu * m_pMenu; // 0xe8
+    UINT m_nMenuId; // 0xf0
+    UINT m_nSubMenuId; // 0xf4
 };
+static_assert(sizeof(CSplitButton) == 0xf8);
+static_assert(offsetof(CSplitButton, m_pMenu) == 0xe8);
+static_assert(offsetof(CSplitButton, m_nMenuId) == 0xf0);
+static_assert(offsetof(CSplitButton, m_nSubMenuId) == 0xf4);
+
 
 // CScrollBar - Scroll bar control wrapper
 class CScrollBar : public CWnd {
@@ -4323,8 +4345,6 @@ public:
     operator HANDLE() const { return m_hObject; }
     HANDLE m_hObject;
 
-protected:
-    CString m_strName;
 };
 
 // CCriticalSection - lightweight mutex for single process
@@ -4335,7 +4355,7 @@ public:
     virtual ~CCriticalSection();
 
     // Operations
-    virtual BOOL Lock();
+    BOOL Lock();
     virtual BOOL Lock(DWORD dwTimeout);
     virtual BOOL Unlock();
 
@@ -4413,12 +4433,19 @@ public:
     BOOL Unlock(LONG lCount, LPLONG lpPrevCount = nullptr);
     BOOL IsLocked(DWORD dwItem) const;
 
-protected:
+public:
+    HANDLE m_hPreallocated[8];
+    BOOL m_bPreallocated[8];
+    CSyncObject* const* m_ppObjectArray;
     HANDLE* m_pHandleArray;
     BOOL* m_bLockedArray;
-    CSyncObject** m_ppObjectArray;
     DWORD m_dwCount;
 };
+
+static_assert(sizeof(CSyncObject)==0x10 && offsetof(CSyncObject,m_hObject)==8, "retail sync base");
+static_assert(sizeof(CSemaphore)==0x10 && sizeof(CMutex)==0x10 && sizeof(CEvent)==0x10, "retail kernel sync objects");
+static_assert(sizeof(CCriticalSection)==0x38 && offsetof(CCriticalSection,m_sect)==16, "retail critical section");
+static_assert(sizeof(CMultiLock)==0x80 && offsetof(CMultiLock,m_hPreallocated)==0 && offsetof(CMultiLock,m_bPreallocated)==64 && offsetof(CMultiLock,m_ppObjectArray)==96 && offsetof(CMultiLock,m_pHandleArray)==104 && offsetof(CMultiLock,m_bLockedArray)==112 && offsetof(CMultiLock,m_dwCount)==120, "retail multi lock");
 
 // Thread function pointer type
 typedef UINT (AFXAPI *AFX_THREADPROC)(void* pParam);

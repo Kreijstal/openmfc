@@ -19,20 +19,19 @@ impl__GetThisClass_CSyncObject__SAPEAUCRuntimeClass__XZ() {
 // Symbol: ??0CSyncObject@@QEAA@PEB_W@Z
 CSyncObject::CSyncObject(const wchar_t* pstrName)
     : m_hObject(nullptr) {
-    if (pstrName != nullptr) {
-        m_strName = pstrName;
-    }
+    // Retail 0x2346d0 ignores the debug-only name in release builds.
+    (void)pstrName;
+    OpenMFC_InstallRetailVft_CSyncObject(this);
 }
 CSyncObject::~CSyncObject() {
+    OpenMFC_InstallRetailVft_CSyncObject(this);
     if (m_hObject != nullptr) {
         ::CloseHandle(m_hObject);
         m_hObject = nullptr;
     }
 }
 BOOL CSyncObject::Lock(DWORD dwTimeout) {
-    if (m_hObject == nullptr) {
-        return FALSE;
-    }
+    // Retail 0x234770 lets WaitForSingleObject set the invalid-handle error.
     DWORD dwRet = ::WaitForSingleObject(m_hObject, dwTimeout);
     return (dwRet == WAIT_OBJECT_0 || dwRet == WAIT_ABANDONED);
 }

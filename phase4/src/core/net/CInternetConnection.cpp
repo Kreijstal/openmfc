@@ -45,16 +45,18 @@ CInternetConnection::CInternetConnection(CInternetSession* pSession,
                                            INTERNET_PORT nPort,
                                            DWORD_PTR dwContext)
     : m_hConnection(nullptr), m_pSession(pSession), m_strServerName(pstrServer),
-      m_nPort(nPort), m_dwContext(dwContext)
+      m_nPort(nPort), m_dwContext(dwContext==1 ? pSession->m_dwContext : dwContext)
 {
-    memset(_inetconn_padding, 0, sizeof(_inetconn_padding));
+    OpenMFC_InstallRetailVft_CInternetConnection(this);
 }
 CInternetConnection::~CInternetConnection() {
-    Close();
+    OpenMFC_InstallRetailVft_CInternetConnection(this);
+    CInternetConnection::Close();
 }
 void CInternetConnection::Close() {
     if (m_hConnection) {
         InternetCloseHandle(m_hConnection);
+        UnregisterInternetHandle(m_hConnection);
         m_hConnection = nullptr;
     }
 }

@@ -35,11 +35,11 @@ inline FontPropertyTail* FontTail(void* pThis) {
     return reinterpret_cast<FontPropertyTail*>(static_cast<unsigned char*>(pThis) + 0x160);
 }
 
-// m_pWndList (+0x118): the owner the PropertyGridPropertyState side table records.
+// m_pWndList (+0x118): the owner the CMFCPropertyGridProperty side table records.
 inline CWnd* OwnerListOf(void* pThis) {
-    const PropertyGridPropertyState* state =
+    const CMFCPropertyGridProperty* state =
         FindPropertyGridPropertyState(static_cast<CMFCPropertyGridProperty*>(pThis));
-    return state ? reinterpret_cast<CWnd*>(state->owner) : nullptr;
+    return state ? reinterpret_cast<CWnd*>(state->m_pWndList) : nullptr;
 }
 
 // CFontDialog::m_cf.rgbColors: OpenMFC's CFontDialog keeps the colour that
@@ -118,7 +118,7 @@ extern "C" void MS_ABI impl___1CMFCPropertyGridFontProperty__UEAA_XZ(void* pThis
 //     else
 //         str = m_lf.lfFaceName;                                       // SetString(psz, wcslen(psz))
 //     return str;                                                      // ~CWindowDC 0x2a3ce0
-// m_pWndList is the owner recorded in the PropertyGridPropertyState side table
+// m_pWndList is the owner recorded in the CMFCPropertyGridProperty side table
 // (NULL -> CWindowDC(NULL), the screen DC, exactly as retail with no list).
 // `%Ts` is the TCHAR string conversion; in this Unicode build it is `%ls`.
 extern "C" CString* MS_ABI impl__FormatProperty_CMFCPropertyGridFontProperty__UEAA_AV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL__XZ(

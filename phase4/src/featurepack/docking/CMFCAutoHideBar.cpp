@@ -73,7 +73,7 @@ CMFCAutoHideButton* CMFCAutoHideBar::AddAutoHideWindow(CDockablePane* pane, DWOR
         std::lock_guard<std::mutex> lock(openmfc::docking_state::PaneCoreStateMutex());
         const auto& states = openmfc::docking_state::PaneCoreStates();
         const auto found = states.find(pane);
-        if (found != states.end() && found->second.autoHideButton) return nullptr;
+        if (pane->m_pAutoHideButton) return nullptr;
     }
 
     auto* type = static_cast<CRuntimeClass*>(impl__m_pAutoHideButtonRTS_CMFCAutoHideBar__2PEAUCRuntimeClass__EA);

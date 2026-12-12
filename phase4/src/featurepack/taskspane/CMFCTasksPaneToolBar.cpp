@@ -1,3 +1,4 @@
+#include "openmfc/afxmfc.h"
 // CMFCTasksPaneToolBar — OpenMFC implementation.
 //
 // The navigation toolbar embedded in CMFCTasksPane (retail afxtaskspane.h:173,
@@ -76,7 +77,8 @@ extern "C" int MS_ABI impl__IsKindOf_CObject__QEBAHPEBUCRuntimeClass___Z(const v
 extern "C" void* MS_ABI impl__FromHandle_CWnd__SAPEAV1_PEAUHWND_____Z(HWND hWnd);
 extern "C" unsigned long MS_ABI impl__GetStyle_CWnd__QEBAKXZ(const void* pThis);
 extern "C" void* MS_ABI impl__FindIndex_CObList__QEBAPEAU__POSITION____J_Z(const void* pThis, long long nIndex);
-extern "C" void* MS_ABI impl__FindIndex_CStringList__QEBAPEAU__POSITION____J_Z(const void* pThis, long long nIndex);
+class CStringList;
+extern "C" void* MS_ABI impl__FindIndex_CStringList__QEBAPEAU__POSITION____J_Z(const CStringList* pThis, long long nIndex);
 extern "C" void* MS_ABI impl___4__CSimpleStringT__W_00_ATL__QEAAAEAV01_AEBV__CSimpleStringT__W_0A__1__Z(
     void* pThis, const void* src);
 extern "C" int MS_ABI impl__LoadStringW___CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL__QEAAHPEAUHINSTANCE____I_Z(
@@ -202,7 +204,7 @@ inline ObNode* ButtonsHead(void* pThis) {
     return static_cast<ObNode*>(impl__FindIndex_CObList__QEBAPEAU__POSITION____J_Z(Bytes(pThis) + kOffButtons, 0));
 }
 inline StrNode* StringListHead(void* pList) {
-    return static_cast<StrNode*>(impl__FindIndex_CStringList__QEBAPEAU__POSITION____J_Z(pList, 0));
+    return static_cast<StrNode*>(impl__FindIndex_CStringList__QEBAPEAU__POSITION____J_Z(static_cast<const CStringList*>(pList), 0));
 }
 
 inline int IsKindOf(const void* pObj, const void* pClass) {
@@ -313,23 +315,10 @@ extern "C" void MS_ABI impl__AdjustLocations_CMFCTasksPaneToolBar__MEAAXXZ(void*
 //            p->vfptr = CMFCTasksPaneToolBar::`vftable';             // 0x1803143c8 (mfc140u)
 //            p->m_pBtnBack = NULL; p->m_pBtnForward = NULL; }        // +0x1350 / +0x1358
 //   return p;
-// DEVIATION: OpenMFC has no CMFCTasksPaneToolBar vftable to install (the class
-// is not declared in include/openmfc and no ??_7 vftable is exported), so the
-// object keeps the vptr the exported CMFCToolBar constructor installs: it is
-// correctly sized and initialised, but GetRuntimeClass reports CMFCToolBar and
-// the overrides in this file are reached only through their exports.  This is
-// the same approximation detail/DyncreateFactoriesSupport.h documents for the
-// other RTTI-shell classes.
 // Symbol: ?CreateObject@CMFCTasksPaneToolBar@@SAPEAVCObject@@XZ
 extern "C" void* MS_ABI impl__CreateObject_CMFCTasksPaneToolBar__SAPEAVCObject__XZ()
 {
-    void* p = impl___2_YAPEAX_K_Z(kSizeofTasksPaneToolBar);
-    if (p == nullptr) return nullptr;
-    impl___0CMFCToolBar__QEAA_XZ(p);
-    void* const kNull = nullptr;
-    std::memcpy(Bytes(p) + kOffBtnBack, &kNull, sizeof kNull);
-    std::memcpy(Bytes(p) + kOffBtnForward, &kNull, sizeof kNull);
-    return p;
+    return new (std::nothrow) CMFCTasksPaneToolBar();
 }
 
 // CMFCTasksPaneToolBar::OnIdleUpdateCmdUI(WPARAM wParam, LPARAM) -- transcribed

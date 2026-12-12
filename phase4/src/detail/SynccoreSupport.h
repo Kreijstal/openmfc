@@ -123,3 +123,6 @@ extern "C" void* MS_ABI impl___0CSyncObject__QEAA_PEB_W_Z(void* pThis, const wch
 void AfxEndThread(UINT nExitCode, BOOL bDelete);
 
 // Note: AfxGetThread() is implemented in appcore.cpp
+
+#include "detail/RetailCoreVtables.h"
+extern "C" void MS_ABI impl__AfxThrowResourceException__YAXXZ();

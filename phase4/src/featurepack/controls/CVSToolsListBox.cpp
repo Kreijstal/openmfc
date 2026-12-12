@@ -92,7 +92,7 @@ extern "C" void      MS_ABI impl__SetItemData_CVSListBox__UEAAXH_K_Z(CVSListBox*
 // unlike the MSVC member-function convention (this in RCX, return slot in RDX)
 // the retail call sites use; it is declared here exactly as it is defined.
 extern "C" void      MS_ABI impl__GetItemText_CVSListBox__UEBA_AV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL__H_Z(
-    CString* __ret, const CVSListBox* pThis, int p0);                                                                  // featurepack/controls/CVSListBox.cpp
+    const CVSListBox* pThis, CString* __ret, int p0);                                                                  // featurepack/controls/CVSListBox.cpp
 
 extern "C" void* MS_ABI impl__CreateNewTool_CMFCToolBarsToolsPropertyPage__IEAAPEAVCUserTool__XZ(void* pThis);        // featurepack/customize/CMFCToolBarsToolsPropertyPage.cpp
 extern "C" void  MS_ABI impl__EnableControls_CMFCToolBarsToolsPropertyPage__IEAAXXZ(void* pThis);                     // featurepack/customize/CMFCToolBarsToolsPropertyPage.cpp
@@ -198,7 +198,7 @@ int VGetSelItem(CVSListBox* p) {
 // Constructs the item text into *pRet (raw storage); the caller destroys it.
 void VGetItemText(CVSListBox* p, CString* pRet, int i) {
     if (void* const* vt = ClientVtbl(p)) { reinterpret_cast<GetItemTextFn>(vt[kSlotGetItemText])(p, pRet, i); return; }
-    impl__GetItemText_CVSListBox__UEBA_AV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL__H_Z(pRet, p, i);
+    impl__GetItemText_CVSListBox__UEBA_AV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL__H_Z(p, pRet, i);
 }
 uintptr_t VGetItemData(CVSListBox* p, int i) {
     if (void* const* vt = ClientVtbl(p)) return reinterpret_cast<GetItemDataFn>(vt[kSlotGetItemData])(p, i);

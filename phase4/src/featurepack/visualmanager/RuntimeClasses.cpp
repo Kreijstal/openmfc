@@ -27,7 +27,7 @@ MFC_MISC_CTRLS_DESC(CMFCReBar, 1040, 0xFFFF, &CPane::classCPane);
 MFC_MISC_CTRLS_DESC(CMFCShellTreeCtrl, 256, 0xFFFF, &CTreeCtrl::classCTreeCtrl);
 MFC_MISC_CTRLS_DESC(CMFCStandardColorsPropertyPage, 1048, 0xFFFF, &CPropertyPage::classCPropertyPage);
 MFC_MISC_CTRLS_DESC(CMFCStatusBar, 1056, 0xFFFF, &CPane::classCPane);
-MFC_MISC_CTRLS_DESC(CMFCVisualManagerVS2008, 824, 0xFFFF, &CMFCVisualManagerVS2005::classCMFCVisualManagerVS2005);
+
 #undef MFC_MISC_CTRLS_DESC
 
 #define MFC_MISC_CTRLS_GETTERS(Cls, GetThisSym, GetRtSym) \
@@ -58,8 +58,8 @@ MFC_MISC_CTRLS_DESC(CMFCVisualManagerVS2008, 824, 0xFFFF, &CMFCVisualManagerVS20
 TABCTRL_RENDERER_LIST_DESC(CMFCBaseTabCtrl, 960, 0xFFFF, &CWnd::classCWnd);
 TABCTRL_RENDERER_LIST_DESC(CMFCOutlookBarTabCtrl, 11768, 0xFFFF, &classCMFCBaseTabCtrl);
 TABCTRL_RENDERER_LIST_DESC(CMFCTabCtrl, 15720, 0xFFFF, &classCMFCBaseTabCtrl);
-TABCTRL_RENDERER_LIST_DESC(CMFCControlRenderer, 512, 0xFFFF, &CObject::classCObject);
-TABCTRL_RENDERER_LIST_DESC(CMFCShadowRenderer, 512, 0xFFFF, &classCMFCControlRenderer);
+
+TABCTRL_RENDERER_LIST_DESC(CMFCShadowRenderer, 512, 0xFFFF, &CMFCControlRenderer::classCMFCControlRenderer);
 TABCTRL_RENDERER_LIST_DESC(CMFCListCtrl, 576, 0xFFFF, &CListCtrl::classCListCtrl);
 TABCTRL_RENDERER_LIST_DESC(CMFCShellListCtrl, 632, 0xFFFF, &classCMFCListCtrl);
 TABCTRL_RENDERER_LIST_DESC(CMFCAutoHideBar, 1112, 0xFFFF, &CPane::classCPane);
@@ -75,9 +75,8 @@ TABCTRL_RENDERER_LIST_DESC(CMFCAutoHideButton, 64, 0xFFFF, &CObject::classCObjec
     extern "C" CRuntimeClass* MS_ABI GetRtSym(const void*) { return &class##Cls; }
 // Symbol: ?GetThisClass@CMFCVisualManagerVS2008@@SAPEAUCRuntimeClass@@XZ
 // Symbol: ?GetRuntimeClass@CMFCVisualManagerVS2008@@UEBAPEAUCRuntimeClass@@XZ
-MFC_MISC_CTRLS_GETTERS(CMFCVisualManagerVS2008,
-           impl__GetThisClass_CMFCVisualManagerVS2008__SAPEAUCRuntimeClass__XZ,
-           impl__GetRuntimeClass_CMFCVisualManagerVS2008__UEBAPEAUCRuntimeClass__XZ)
+extern "C" CRuntimeClass* MS_ABI impl__GetThisClass_CMFCVisualManagerVS2008__SAPEAUCRuntimeClass__XZ() { return CMFCVisualManagerVS2008::GetThisClass(); }
+extern "C" CRuntimeClass* MS_ABI impl__GetRuntimeClass_CMFCVisualManagerVS2008__UEBAPEAUCRuntimeClass__XZ(const void*) { return CMFCVisualManagerVS2008::GetThisClass(); }
 #undef MFC_MISC_CTRLS_GETTERS
 #undef MFC_MISC_CTRLS_GETTERS
 #define TABCTRL_RENDERER_LIST_GETTERS(Cls, GetThisSym, GetRtSym) \
@@ -85,9 +84,8 @@ MFC_MISC_CTRLS_GETTERS(CMFCVisualManagerVS2008,
     extern "C" CRuntimeClass* MS_ABI GetRtSym(const void*) { return &class##Cls; }
 // Symbol: ?GetThisClass@CMFCControlRenderer@@SAPEAUCRuntimeClass@@XZ
 // Symbol: ?GetRuntimeClass@CMFCControlRenderer@@UEBAPEAUCRuntimeClass@@XZ
-TABCTRL_RENDERER_LIST_GETTERS(CMFCControlRenderer,
-           impl__GetThisClass_CMFCControlRenderer__SAPEAUCRuntimeClass__XZ,
-           impl__GetRuntimeClass_CMFCControlRenderer__UEBAPEAUCRuntimeClass__XZ)
+extern "C" CRuntimeClass* MS_ABI impl__GetThisClass_CMFCControlRenderer__SAPEAUCRuntimeClass__XZ() { return CMFCControlRenderer::GetThisClass(); }
+extern "C" CRuntimeClass* MS_ABI impl__GetRuntimeClass_CMFCControlRenderer__UEBAPEAUCRuntimeClass__XZ(const void*) { return CMFCControlRenderer::GetThisClass(); }
 // Symbol: ?GetThisClass@CMFCShadowRenderer@@SAPEAUCRuntimeClass@@XZ
 // Symbol: ?GetRuntimeClass@CMFCShadowRenderer@@UEBAPEAUCRuntimeClass@@XZ
 TABCTRL_RENDERER_LIST_GETTERS(CMFCShadowRenderer,

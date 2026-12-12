@@ -4,8 +4,6 @@
 #include "detail/CMFCTasksPanePropertyPageSupport.h"
 #include "detail/ManualSmallStubImplementationsSupport.h"
 
-// Implemented in manual_small_stub_implementations.cpp; this unit had a second, unlinked copy.
-// Symbol: ?SetACCData@CMFCTasksPanePropertyPage@@UEAAHPEAVCWnd@@AEAVCAccessibilityData@@@Z
 // Symbol: ?SetACCData@CMFCTasksPanePropertyPage@@UEAAHPEAVCWnd@@AEAVCAccessibilityData@@@Z
 extern "C" int MS_ABI impl__SetACCData_CMFCTasksPanePropertyPage__UEAAHPEAVCWnd__AEAVCAccessibilityData___Z(
     void* pThis, void* pWindow, void* pData) {
@@ -13,39 +11,34 @@ extern "C" int MS_ABI impl__SetACCData_CMFCTasksPanePropertyPage__UEAAHPEAVCWnd_
         return 0;
     }
 
-    struct CTaskPanePageLayout {
-        void* vfptr;
-        void* m_strName;
-        void* m_pTaskPane;
-    };
-
-    auto* self = static_cast<CTaskPanePageLayout*>(pThis);
-    auto* data = static_cast<CAccessibilityData*>(pData);
-    data->m_strAccName = self->m_strName ? *static_cast<CString*>(self->m_strName) : CString();
-    data->m_strAccValue.Empty();
-    data->m_strDescription.Empty();
-    data->m_strAccKeys.Empty();
-    data->m_strAccHelp.Empty();
-    data->m_strAccDefAction.Empty();
-    data->m_nAccRole = 0;
-    data->m_bAccState = 0;
-    data->m_nAccHit = 0;
-
-    if (pWindow != nullptr) {
-        HWND hParent = *reinterpret_cast<HWND*>(static_cast<char*>(pWindow) + 64);
-        if (::IsWindow(hParent)) {
-            RECT rc {};
-            if (::GetClientRect(hParent, &rc)) {
-                POINT ptTL { rc.left, rc.top };
-                POINT ptBR { rc.right, rc.bottom };
-                ::ClientToScreen(hParent, &ptTL);
-                ::ClientToScreen(hParent, &ptBR);
-                data->m_rectAccLocation = CRect(ptTL.x, ptTL.y, ptBR.x, ptBR.y);
-                data->m_ptAccHit.x = (ptTL.x + ptBR.x) / 2;
-                data->m_ptAccHit.y = (ptTL.y + ptBR.y) / 2;
-            }
-        }
-    }
+    auto* self = static_cast<CMFCTasksPanePropertyPage*>(pThis);
+    auto& data = *static_cast<CAccessibilityData*>(pData);
+    // Retail 0x143310 clears all accessibility data; the parent is unused.
+    (void)pWindow;
+    data = CAccessibilityData();
+    data.m_strAccName = self->m_strName;
+    data.m_nAccRole = 0x25;
+    data.m_bAccState = 0x100;
+    data.m_nAccHit = 1;
 
     return 1;
+}
+
+namespace {
+void PageEmpty() {}
+void* PageDelete(void* p, unsigned flags) {
+    static_cast<CMFCTasksPanePropertyPage*>(p)->CMFCTasksPanePropertyPage::~CMFCTasksPanePropertyPage();
+    if (flags & 1) ::operator delete(p);
+    return p;
+}
+extern "C" CRuntimeClass* MS_ABI impl__GetRuntimeClass_CObject__UEBAPEAUCRuntimeClass__XZ(const void*);
+void* const pageVft[] = {reinterpret_cast<void*>(&impl__GetRuntimeClass_CObject__UEBAPEAUCRuntimeClass__XZ),
+    reinterpret_cast<void*>(&PageDelete), reinterpret_cast<void*>(&PageEmpty), reinterpret_cast<void*>(&PageEmpty),
+    reinterpret_cast<void*>(&PageEmpty), reinterpret_cast<void*>(&impl__SetACCData_CMFCTasksPanePropertyPage__UEAAHPEAVCWnd__AEAVCAccessibilityData___Z)};
+}
+CMFCTasksPanePropertyPage::CMFCTasksPanePropertyPage(const wchar_t* name, CMFCTasksPane* pane)
+    : m_strName(name), m_pTaskPane(pane) { *reinterpret_cast<void* const**>(this) = pageVft; }
+CMFCTasksPanePropertyPage::~CMFCTasksPanePropertyPage() { *reinterpret_cast<void* const**>(this) = pageVft; m_pTaskPane = nullptr; }
+BOOL CMFCTasksPanePropertyPage::SetACCData(CWnd* parent, CAccessibilityData& data) {
+    return impl__SetACCData_CMFCTasksPanePropertyPage__UEAAHPEAVCWnd__AEAVCAccessibilityData___Z(this, parent, &data);
 }

@@ -88,7 +88,6 @@ CMFCBaseToolBar::CMFCBaseToolBar() {
     state.canFloat = TRUE;
     state.canAutoHide = FALSE;
     state.hasGripper = FALSE;
-    state.autoHideMode = FALSE;
     state.tabbed = FALSE;
 }
 CMFCBaseToolBar::~CMFCBaseToolBar() {

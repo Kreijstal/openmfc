@@ -548,7 +548,7 @@ extern "C" int MS_ABI impl__PX_Short__YAHPEAVCPropExchange__PEB_WAEAFF_Z(
 // Symbol: ?PX_String@@YAHPEAVCPropExchange@@PEB_WAEAV?$CStringT@_WV?$StrTraitMFC_DLL@_WV?$ChTraitsCRT@_W@ATL@@@@@ATL@@1@Z
 // Retail RVA 0x1f0d50 (mfc140u) -- the LPCTSTR-default overload:
 //   if (pPX->m_bAsync) return TRUE;
-//   return pPX->ExchangeProp(pszPropName, VT_LPWSTR /*0x1e*/, &strValue, lpszDefault);
+//   return pPX->ExchangeProp(pszPropName, VT_LPSTR /*0x1e: MFC uses this tag for a Unicode CString*/, &strValue, lpszDefault);
 //                                                       ; r9 (lpszDefault) -> 0x20(%rsp),
 //                                                       ; r8 (&strValue) -> r9
 extern "C" int MS_ABI impl__PX_String__YAHPEAVCPropExchange__PEB_WAEAV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL__1_Z(
@@ -556,7 +556,7 @@ extern "C" int MS_ABI impl__PX_String__YAHPEAVCPropExchange__PEB_WAEAV__CStringT
     if (px(pPX)->m_bAsync != 0) {
         return TRUE;
     }
-    return px_ExchangeProp(pPX, pszPropName, VT_LPWSTR, pstrValue, lpszDefault);
+    return px_ExchangeProp(pPX, pszPropName, VT_LPSTR, pstrValue, lpszDefault);
 }
 
 // Symbol: ?PX_String@@YAHPEAVCPropExchange@@PEB_WAEAV?$CStringT@_WV?$StrTraitMFC_DLL@_WV?$ChTraitsCRT@_W@ATL@@@@@ATL@@@Z

@@ -37,15 +37,15 @@
 // Symbol: ??0CMFCRibbonContextCaption@@IEAA_XZ
 // CMFCRibbonContextCaption::CMFCRibbonContextCaption()
 // Symbol: ??0CMFCRibbonContextCaption@@IEAA@XZ
-extern "C" void* MS_ABI impl___0CMFCRibbonContextCaption__IEAA_XZ() {
-    return new CMFCRibbonContextCaption();
+extern "C" void* MS_ABI impl___0CMFCRibbonContextCaption__IEAA_XZ(void* pThis) {
+    return new(pThis) CMFCRibbonContextCaption();
 }
 // Symbol: ??0CMFCRibbonCaptionButton@@IEAA@IPEAUHWND__@@_Z
 // CMFCRibbonCaptionButton::CMFCRibbonCaptionButton()
 // Symbol: ??0CMFCRibbonCaptionButton@@IEAA@IPEAUHWND__@@@Z
 extern "C" void* MS_ABI impl___0CMFCRibbonCaptionButton__IEAA_IPEAUHWND_____Z(
-    unsigned int p0, void* /*struct*/* p1) {
-    (void)p0;
-    (void)p1;
-    return new CMFCRibbonCaptionButton();
+    void* pThis, unsigned int id, HWND child) {
+    auto* p = new(pThis) CMFCRibbonCaptionButton();
+    p->m_nID = id; p->m_hwndMDIChild = child;
+    return p;
 }

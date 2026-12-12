@@ -59,8 +59,6 @@ using namespace openmfc::detail::mfcfeature7impl;
 #endif
 
 using openmfc::ribbon_state::RibbonMutex;
-using openmfc::ribbon_state::RibbonBarStates;
-using openmfc::ribbon_state::RibbonBarState;
 
 //---------------------------------------------------------------------------
 // Cross-translation-unit helpers.

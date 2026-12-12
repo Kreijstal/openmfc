@@ -1,3 +1,5 @@
+#include "openmfc/afxmfc.h"
+#include <new>
 // CMFCRibbonApplicationButton exports. The public OpenMFC headers do not
 // declare this derived class, so this translation unit keeps its receiver
 // opaque and records only retail-verified offsets needed by the bodies below.
@@ -43,30 +45,6 @@ namespace {
 // +0x270 and +0x408 in DrawImage at RVA 0xd8c60 (mfc140u) and SetImage at
 // RVA 0xd9570 (mfc140, ANSI twin). The +0xd8 bar pointer and +0x108 opaque pointer are read or
 // written by the inspected application-button methods.
-struct RibbonApplicationButtonOffsetProbe {
-    std::byte _toText[0xa0];
-    std::byte m_strText[0x8];
-    std::byte _toRibbonBar[0x30];
-    void* m_pRibbonBar;
-    std::byte _toOpaqueMenuPointer[0x28];
-    void* m_opaqueMenuPointer;
-    std::byte _toImage[0x160];
-    std::byte m_Image[0x198];
-    std::byte m_ImageWindows7[0x198];
-};
-static_assert(offsetof(RibbonApplicationButtonOffsetProbe, m_strText) == 0xa0,
-              "Application-button text offset read by SetACCData");
-static_assert(offsetof(RibbonApplicationButtonOffsetProbe, m_pRibbonBar) == 0xd8,
-              "Application-button parent bar offset read by retail methods");
-static_assert(offsetof(RibbonApplicationButtonOffsetProbe, m_opaqueMenuPointer) == 0x108,
-              "Application-button opaque menu pointer written by ShowMainMenu");
-static_assert(offsetof(RibbonApplicationButtonOffsetProbe, m_Image) == 0x270,
-              "CMFCRibbonApplicationButton::m_Image");
-static_assert(offsetof(RibbonApplicationButtonOffsetProbe, m_ImageWindows7) == 0x408,
-              "CMFCRibbonApplicationButton::m_ImageWindows7");
-static_assert(sizeof(RibbonApplicationButtonOffsetProbe) == 0x5a0,
-              "Retail CMFCRibbonApplicationButton allocation size");
-
 struct ToolBarImagesOffsetProbe {
     std::byte _toImageWell[0xa0];
     void* m_hbmImageWell;
@@ -92,7 +70,8 @@ static_assert(offsetof(AccessibilityDataOffsetProbe, m_bAccState) == 0x34,
               "CAccessibilityData::m_bAccState offset from include/openmfc/afxmfc.h");
 
 CMFCToolBarImages* ImagesAt(void* pThis, std::size_t offset) {
-    return reinterpret_cast<CMFCToolBarImages*>(static_cast<std::byte*>(pThis) + offset);
+    auto* p=static_cast<CMFCRibbonApplicationButton*>(pThis);
+    return offset==0x270 ? &p->m_Image : &p->m_ImageWindows7;
 }
 
 bool HasImageWell(CMFCToolBarImages* images) {
@@ -131,14 +110,10 @@ void SetApplicationButtonBitmap(void* pThis, std::size_t offset, HBITMAP bitmap)
 }
 } // namespace
 
-// The retail factory allocates 0x5a0 bytes, runs the CMFCRibbonButton
-// constructor, installs the derived vftable, and constructs both embedded
-// CMFCToolBarImages objects (RVA 0xd88e0 (mfc140u)). This file has no verified
-// application-button vftable/placement-construction path, so returning a base
-// button or a partially initialized allocation would be incorrect.
+// Retail mfc140u RVA 0xd88e0.
 // Symbol: ?CreateObject@CMFCRibbonApplicationButton@@SAPEAVCObject@@XZ
 extern "C" void* MS_ABI impl__CreateObject_CMFCRibbonApplicationButton__SAPEAVCObject__XZ() {
-    return nullptr;
+    return new CMFCRibbonApplicationButton();
 }
 
 // DrawImage at RVA 0xd8c60 (mfc140u) selects between embedded images using
@@ -166,8 +141,8 @@ extern "C" int MS_ABI impl__OnKey_CMFCRibbonApplicationButton__MEAAHH_Z(
 // Symbol: ?OnLButtonDblClk@CMFCRibbonApplicationButton@@MEAAXVCPoint@@@Z
 extern "C" void MS_ABI impl__OnLButtonDblClk_CMFCRibbonApplicationButton__MEAAXVCPoint___Z(
     void* pThis, long long /*point*/) {
-    auto* ribbonBar = *reinterpret_cast<void**>(static_cast<std::byte*>(pThis) + 0xd8);
-    HWND ribbonHwnd = *reinterpret_cast<HWND*>(static_cast<std::byte*>(ribbonBar) + 0x40);
+    auto* ribbonBar = static_cast<CMFCRibbonApplicationButton*>(pThis)->m_pRibbonBar;
+    HWND ribbonHwnd = *reinterpret_cast<HWND*>(reinterpret_cast<std::byte*>(ribbonBar) + 0x40);
     CWnd* parent = impl__FromHandle_CWnd__SAPEAV1_PEAUHWND_____Z(::GetParent(ribbonHwnd));
     HWND parentHwnd = *reinterpret_cast<HWND*>(reinterpret_cast<std::byte*>(parent) + 0x40);
     ::PostMessage(parentHwnd, WM_SYSCOMMAND, SC_CLOSE, 0);
@@ -271,9 +246,9 @@ extern "C" long MS_ABI impl__get_accParent_CMFCRibbonApplicationButton__MEAAJPEA
     if (ppdispParent == nullptr) return E_INVALIDARG;
     *ppdispParent = nullptr;
 
-    auto* ribbonBar = *reinterpret_cast<void**>(static_cast<std::byte*>(pThis) + 0xd8);
+    auto* ribbonBar = static_cast<CMFCRibbonApplicationButton*>(pThis)->m_pRibbonBar;
     if (ribbonBar == nullptr) return S_FALSE;
-    HWND ribbonHwnd = *reinterpret_cast<HWND*>(static_cast<std::byte*>(ribbonBar) + 0x40);
+    HWND ribbonHwnd = *reinterpret_cast<HWND*>(reinterpret_cast<std::byte*>(ribbonBar) + 0x40);
     if (ribbonHwnd == nullptr) return S_FALSE;
 
     *ppdispParent = impl__GetAccessibleDispatch_CMFCRibbonBar__QEAAPEAUIDispatch__XZ(

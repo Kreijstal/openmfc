@@ -23,11 +23,11 @@
 
 
 // Symbol: ?m_bDefaultWinXPColors@CMFCVisualManagerOffice2003@@1HA
-extern "C" std::int32_t impl__m_bDefaultWinXPColors_CMFCVisualManagerOffice2003__1HA = 0;
+extern "C" std::int32_t impl__m_bDefaultWinXPColors_CMFCVisualManagerOffice2003__1HA = 1;
 // Symbol: ?m_bStatusBarOfficeXPLook@CMFCVisualManagerOffice2003@@1HA
-extern "C" std::int32_t impl__m_bStatusBarOfficeXPLook_CMFCVisualManagerOffice2003__1HA = 0;
+extern "C" std::int32_t impl__m_bStatusBarOfficeXPLook_CMFCVisualManagerOffice2003__1HA = 1;
 // Symbol: ?m_bUseGlobalTheme@CMFCVisualManagerOffice2003@@1HA
-extern "C" std::int32_t impl__m_bUseGlobalTheme_CMFCVisualManagerOffice2003__1HA = 0;
+extern "C" std::int32_t impl__m_bUseGlobalTheme_CMFCVisualManagerOffice2003__1HA = 1;
 // Symbol: ?m_bAutoFreeRes@CMFCVisualManagerOffice2007@@1HA
 extern "C" std::int32_t impl__m_bAutoFreeRes_CMFCVisualManagerOffice2007__1HA = 0;
 // Symbol: ?m_Style@CMFCVisualManagerOffice2007@@1W4Style@1@A

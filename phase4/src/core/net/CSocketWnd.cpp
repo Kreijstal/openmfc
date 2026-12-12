@@ -31,21 +31,15 @@ extern "C" LRESULT MS_ABI impl__OnSocketDead_CSocketWnd__IEAA_J_K_J_Z(
 }
 CSocketWnd::CSocketWnd() : CWnd() {
 }
-LRESULT CSocketWnd::OnSocketNotify(WPARAM wParam, LPARAM lParam) {
-    SOCKET hSocket = (SOCKET)wParam;
-    long lEvent = (long)lParam;
-    CAsyncSocket* pSocket = CAsyncSocket::LookupHandle(hSocket, FALSE);
-    if (pSocket) {
-        CAsyncSocket::DoCallBack(hSocket, lEvent);
-    }
+LRESULT CSocketWnd::OnSocketNotify(WPARAM socket,LPARAM event) {
+    // Retail 0x272f50: keep the same FIFO path as the native window proc.
+    CSocket::AuxQueueAdd(kSocketNotifyMessage,static_cast<SOCKET>(socket),event);
+    CSocket::ProcessAuxQueue();
     return 0;
 }
-LRESULT CSocketWnd::OnSocketDead(WPARAM wParam, LPARAM lParam) {
-    SOCKET hSocket = (SOCKET)wParam;
-    (void)lParam;
-    CAsyncSocket* pSocket = CAsyncSocket::LookupHandle(hSocket, TRUE);
-    if (pSocket) {
-        pSocket->Close();
-    }
+LRESULT CSocketWnd::OnSocketDead(WPARAM socket,LPARAM event) {
+    // Retail 0x272f70 removes a dead-map reference rather than closing a live handle.
+    CSocket::AuxQueueAdd(kSocketDeadMessage,static_cast<SOCKET>(socket),event);
+    CSocket::ProcessAuxQueue();
     return 0;
 }

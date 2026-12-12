@@ -41,6 +41,7 @@
 // ===========================================================================
 
 #include "detail/ManualSmallStubImplementationsSupport.h"
+#include "detail/RetailControlVftables.h"
 #include "detail/CMemDCSupport.h"   // S_Cmemdc view + the CMemDC thunk declarations
 
 #include <atomic>
@@ -153,17 +154,12 @@ inline void EnsureGlobalDataInitialized() {
 
 } // namespace
 
+// Retail mfc140u RVA 0x132520.
 // Symbol: ??0CMFCSpinButtonCtrl@@QEAA@XZ
-// Transcribed from retail entry RVA 0x132520 (mfc140u):
-//     CWnd::CWnd();                                   // call 0x28a700 = ??0CWnd@@QEAA@XZ (CSpinButtonCtrl's own ctor is inline and adds nothing)
-//     vfptr = &CMFCSpinButtonCtrl::`vftable';         // 0x18030ffe8
-//     8 bytes at +0xf4 = 0; 8 bytes at +0xe8 = 0; 4 bytes at +0xf0 = 0;
-//     return this;
-// i.e. all five BOOLs start FALSE.  DEVIATION: the vftable store is not
-// reproduced (none exists in OpenMFC); the CWnd vptr is recorded instead.
 extern "C" void* MS_ABI impl___0CMFCSpinButtonCtrl__QEAA_XZ(void* pThis) {
     if (pThis == nullptr) return pThis;   // deviation: retail has no NULL check
     impl___0CWnd__QEAA_XZ(pThis);
+    InstallControlVft(pThis, g_retailVft_CMFCSpinButtonCtrl);
     g_ownVptr.store(*static_cast<void**>(pThis), std::memory_order_relaxed);
     SpinLayout* d = L(pThis);
     d->m_bIsButtonPressedUp = FALSE;
@@ -174,14 +170,8 @@ extern "C" void* MS_ABI impl___0CMFCSpinButtonCtrl__QEAA_XZ(void* pThis) {
     return pThis;
 }
 
+// Retail mfc140u RVA 0x1325b0.
 // Symbol: ??1CMFCSpinButtonCtrl@@UEAA@XZ
-// Transcribed from retail entry RVA 0x1325b0 (mfc140u):
-//     vfptr = &CMFCSpinButtonCtrl::`vftable';         // 0x18030ffe8
-//     CSpinButtonCtrl::~CSpinButtonCtrl();            // tail jump to 0x296040
-// DEVIATION: the vptr reinstalled is the one the constructor recorded (file
-// header).  That matters because OpenMFC's ??1CSpinButtonCtrl@@ runs a
-// virtual `pThis->~CSpinButtonCtrl()`, which must not dispatch through a
-// derived class's table left behind by the derived destructor.
 extern "C" void MS_ABI impl___1CMFCSpinButtonCtrl__UEAA_XZ(void* pThis) {
     if (pThis == nullptr) return;   // deviation: retail has no NULL check
     void* vptr = g_ownVptr.load(std::memory_order_relaxed);

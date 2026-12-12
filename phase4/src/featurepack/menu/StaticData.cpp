@@ -27,7 +27,7 @@ extern "C" std::int32_t impl__m_bRecentlyUsedOld_CMFCCustomizeMenuButton__2HA = 
 // Symbol: ?m_bHighlightDisabledItems@CMFCMenuBar@@1HA
 extern "C" std::int32_t impl__m_bHighlightDisabledItems_CMFCMenuBar__1HA = 0;
 // Symbol: ?m_bMenuShadows@CMFCMenuBar@@1HA
-extern "C" std::int32_t impl__m_bMenuShadows_CMFCMenuBar__1HA = 0;
+extern "C" std::int32_t impl__m_bMenuShadows_CMFCMenuBar__1HA = 1;
 // Symbol: ?m_bRecentlyUsedMenus@CMFCMenuBar@@1HA
 extern "C" std::int32_t impl__m_bRecentlyUsedMenus_CMFCMenuBar__1HA = 1;   // retail mfc140u .data 0x3b1b08 = 1
 // Symbol: ?m_bShowAllCommands@CMFCMenuBar@@1HA

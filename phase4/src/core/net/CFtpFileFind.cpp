@@ -48,16 +48,17 @@ extern "C" void* MS_ABI impl___0CFtpFileFind__QEAA_PEAVCFtpConnection___K_Z(
 }
 // Symbol: ?CloseContext@CFtpFileFind@@MEAAXXZ
 extern "C" void MS_ABI impl__CloseContext_CFtpFileFind__MEAAXXZ(CFtpFileFind* pThis) {
-    if (pThis) pThis->Close();
+    if (pThis) pThis->CFtpFileFind::CloseContext();
 }
 // Symbol: ?FindNextFileW@CFtpFileFind@@UEAAHXZ
 extern "C" int MS_ABI impl__FindNextFileW_CFtpFileFind__UEAAHXZ(CFtpFileFind* pThis) {
-    return pThis ? pThis->FindNextFile() : FALSE;
+    return pThis ? pThis->CFtpFileFind::FindNextFile() : FALSE;
 }
 // Symbol: ?GetFileURL@CFtpFileFind@@UEBA?AV?$CStringT@_WV?$StrTraitMFC_DLL@_WV?$ChTraitsCRT@_W@ATL@@@@@ATL@@XZ
-extern "C" void MS_ABI impl__GetFileURL_CFtpFileFind__UEBA_AV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL__XZ(
-    CString* pRet, const CFtpFileFind* pThis) {
+extern "C" CString* MS_ABI impl__GetFileURL_CFtpFileFind__UEBA_AV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL__XZ(
+    const CFtpFileFind* pThis, CString* pRet) {
     openmfcConstructString(pRet, pThis ? pThis->CFtpFileFind::GetFileURL() : CString());
+    return pRet;
 }
 // Symbol: ?GetRuntimeClass@CFtpFileFind@@UEBAPEAUCRuntimeClass@@XZ
 extern "C" CRuntimeClass* MS_ABI impl__GetRuntimeClass_CFtpFileFind__UEBAPEAUCRuntimeClass__XZ(const CFtpFileFind* pThis) {
@@ -67,48 +68,45 @@ extern "C" CRuntimeClass* MS_ABI impl__GetRuntimeClass_CFtpFileFind__UEBAPEAUCRu
 extern "C" CRuntimeClass* MS_ABI impl__GetThisClass_CFtpFileFind__SAPEAUCRuntimeClass__XZ() {
     return CFtpFileFind::GetThisClass();
 }
-CFtpFileFind::CFtpFileFind(CFtpConnection* pFtpConnection, DWORD_PTR dwContext)
-    : CFileFind(), m_pFtpConnection(pFtpConnection), m_dwContext(dwContext),
-      m_hFindHandle(nullptr) {
-    memset(&m_findFileData, 0, sizeof(m_findFileData));
-    memset(_ftpfifind_padding, 0, sizeof(_ftpfifind_padding));
+// Retail 0x230f90 inherits the connection context for the default context value.
+CFtpFileFind::CFtpFileFind(CFtpConnection* connection,DWORD_PTR context)
+    : CFileFind(),m_pConnection(connection),m_dwContext(context) {
+    OpenMFC_InstallRetailVft_CFtpFileFind(this);
+    if (!connection) AfxThrowInvalidArgException();
+    if (context==1) m_dwContext=connection->m_dwContext;
+    m_chDirSeparator=L'/';
 }
-CFtpFileFind::~CFtpFileFind() { Close(); }
-int CFtpFileFind::FindFile(const wchar_t* pstrName, DWORD dwFlags) {
-    (void)dwFlags;
-    Close();
-    if (!m_pFtpConnection || !m_pFtpConnection->m_hConnection) return 0;
-    m_hFindHandle = ::FtpFindFirstFileW(m_pFtpConnection->m_hConnection,
-                                         pstrName, &m_findFileData, 
-                                         INTERNET_FLAG_RELOAD, (DWORD_PTR)m_dwContext);
-    if (!m_hFindHandle) return 0;
-    m_strFileName = m_findFileData.cFileName;
-    m_findData = m_findFileData;
-    m_bGotFirst = 1;
-    return 1;
+CFtpFileFind::~CFtpFileFind() { OpenMFC_InstallRetailVft_CFtpFileFind(this); CFileFind::Close(); }
+int CFtpFileFind::FindFile(const wchar_t* name,DWORD flags) {
+    if (!m_pConnection || (name && wcslen(name)>=MAX_PATH)) return FALSE;
+    CFileFind::Close();
+    m_pNextInfo=impl___2_YAPEAX_K_Z(sizeof(WIN32_FIND_DATAW));
+    if (!name) name=L"*";
+    m_hContext=::FtpFindFirstFileW(m_pConnection->m_hConnection,name,static_cast<WIN32_FIND_DATAW*>(m_pNextInfo),flags,m_dwContext);
+    if (!m_hContext) { CFileFind::Close(); return FALSE; }
+    CString current; m_pConnection->GetCurrentDirectory(current);
+    const wchar_t* slash=wcsrchr(name,L'/'); const wchar_t* back=wcsrchr(name,L'\\');
+    if (!slash || (back && back>slash)) slash=back;
+    if (!slash) {
+        if (::FtpSetCurrentDirectoryW(m_pConnection->m_hConnection,name)) {
+            m_pConnection->GetCurrentDirectory(m_strRoot);
+            ::FtpSetCurrentDirectoryW(m_pConnection->m_hConnection,current);
+        } else m_strRoot=current;
+    } else m_strRoot=CString(name).Left(slash==name ? 1 : int(slash-name));
+    return TRUE;
 }
 int CFtpFileFind::FindNextFile() {
-    if (!m_hFindHandle) return 0;
-    if (m_bGotFirst) {
-        m_bGotFirst = 0;
-        m_strFileName = m_findFileData.cFileName;
-        m_findData = m_findFileData;
-        return 1;
+    if (!m_hContext) return FALSE;
+    if (!m_pFoundInfo) m_pFoundInfo=impl___2_YAPEAX_K_Z(sizeof(WIN32_FIND_DATAW));
+    void* temp=m_pFoundInfo;m_pFoundInfo=m_pNextInfo;m_pNextInfo=temp;
+    return ::InternetFindNextFileW(m_hContext,m_pNextInfo);
+}
+void CFtpFileFind::CloseContext() {
+    // Retail 0x231330 leaves the two invalid sentinels alone.
+    if (m_hContext && m_hContext!=INVALID_HANDLE_VALUE) {
+        ::InternetCloseHandle(m_hContext);
+        m_hContext=nullptr;
     }
-    if (!::InternetFindNextFileW(m_hFindHandle, &m_findFileData)) return 0;
-    m_strFileName = m_findFileData.cFileName;
-    m_findData = m_findFileData;
-    return 1;
 }
-void CFtpFileFind::Close() {
-    if (m_hFindHandle) {
-        ::InternetCloseHandle(m_hFindHandle);
-        m_hFindHandle = nullptr;
-    }
-    CFileFind::Close();
-}
-CString CFtpFileFind::GetFileURL() const {
-    if (m_pFtpConnection)
-        return L"ftp://" + m_pFtpConnection->GetServerName() + L"/" + m_strFileName;
-    return m_strFileName;
-}
+void CFtpFileFind::Close() { CFileFind::Close(); }
+CString CFtpFileFind::GetFileURL() const { if (!m_hContext) return CString(); return L"ftp://"+static_cast<CInternetConnection*>(m_pConnection)->m_strServerName+GetFilePath(); }

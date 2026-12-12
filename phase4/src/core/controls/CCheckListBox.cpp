@@ -2,6 +2,7 @@
 // Sources: ctrl_checklist.cpp
 
 #define OPENMFC_APPCORE_IMPL
+#include "detail/RetailControlVftables.h"
 
 #include "detail/CCheckListBoxSupport.h"
 #include <uxtheme.h>
@@ -14,14 +15,15 @@ extern "C" CRect* MS_ABI impl__OnGetCheckPosition_CCheckListBox__UEAA_AVCRect__V
 extern "C" int MS_ABI impl__CompareItem_CListBox__UEAAHPEAUtagCOMPAREITEMSTRUCT___Z(
     CListBox* pThis, COMPAREITEMSTRUCT* pCompare);   // core/controls/CListBox.cpp
 namespace {
-// Client-built objects carry an MSVC vftable with retail slot numbers; objects
-// built by this DLL use OpenMFC's own vtable (same scheme as core/frame/CMDIChildWnd.cpp).
-bool CheckListIsOwnObject(const void* pObject) {
-    const unsigned char* vptr = *static_cast<const unsigned char* const*>(pObject);
-    const unsigned char* base = reinterpret_cast<const unsigned char*>(&__ImageBase);
-    const IMAGE_NT_HEADERS* nt = reinterpret_cast<const IMAGE_NT_HEADERS*>(
-        base + reinterpret_cast<const IMAGE_DOS_HEADER*>(base)->e_lfanew);
-    return vptr >= base && vptr < base + nt->OptionalHeader.SizeOfImage;
+// Retail _AFX_CHECK_DATA: SetCheck 0x297818, Enable 0x29791b.
+struct CheckItemData { int check; BOOL enabled; DWORD_PTR userData; };
+static_assert(sizeof(CheckItemData) == 0x10);
+CheckItemData* CheckData(CCheckListBox* p, int index, bool create) {
+    LRESULT result = CheckListBoxSend(p, LB_GETITEMDATA, index, 0);
+    if (result == LB_ERR) return nullptr;
+    auto* data = reinterpret_cast<CheckItemData*>(result);
+    if (!data && create) data = new CheckItemData{0, TRUE, 0};
+    return data;
 }
 } // namespace
 
@@ -251,7 +253,9 @@ extern "C" LRESULT MS_ABI impl__OnLBFindStringExact_CCheckListBox__IEAA_J_K_J_Z(
 // Symbol: ?OnLBGetItemData@CCheckListBox@@IEAA_J_K_J@Z
 extern "C" LRESULT MS_ABI impl__OnLBGetItemData_CCheckListBox__IEAA_J_K_J_Z(
     CCheckListBox* pThis, WPARAM wParam, LPARAM lParam) {
-    return CheckListBoxSend(pThis, LB_GETITEMDATA, wParam, lParam);
+    LRESULT raw = CheckListBoxSend(pThis, LB_GETITEMDATA, wParam, lParam);
+    if (raw == LB_ERR || raw == 0) return raw;
+    return static_cast<LRESULT>(reinterpret_cast<CheckItemData*>(raw)->userData);
 }
 // Symbol: ?OnLBGetText@CCheckListBox@@IEAA_J_K_J@Z
 extern "C" LRESULT MS_ABI impl__OnLBGetText_CCheckListBox__IEAA_J_K_J_Z(
@@ -271,7 +275,14 @@ extern "C" LRESULT MS_ABI impl__OnLBSelectString_CCheckListBox__IEAA_J_K_J_Z(
 // Symbol: ?OnLBSetItemData@CCheckListBox@@IEAA_J_K_J@Z
 extern "C" LRESULT MS_ABI impl__OnLBSetItemData_CCheckListBox__IEAA_J_K_J_Z(
     CCheckListBox* pThis, WPARAM wParam, LPARAM lParam) {
-    return CheckListBoxSend(pThis, LB_SETITEMDATA, wParam, lParam);
+    LRESULT raw = CheckListBoxSend(pThis, LB_GETITEMDATA, wParam, 0);
+    if (raw == LB_ERR) return LB_ERR;
+    auto* data = raw ? reinterpret_cast<CheckItemData*>(raw) : new CheckItemData{0, TRUE, 0};
+    data->userData = lParam;
+    LRESULT result = CheckListBoxSend(pThis, LB_SETITEMDATA, wParam, reinterpret_cast<LPARAM>(data));
+    // Retail 0x299204 frees the wrapper on installation failure.
+    if (result == LB_ERR) delete data;
+    return result;
 }
 // Symbol: ?OnLBSetItemHeight@CCheckListBox@@IEAA_J_K_J@Z
 extern "C" LRESULT MS_ABI impl__OnLBSetItemHeight_CCheckListBox__IEAA_J_K_J_Z(
@@ -307,17 +318,13 @@ extern "C" void MS_ABI impl__OnSetFont_CCheckListBox__IEAAXPEAVCFont__H_Z(
 // (+0x18) and itemData2 (+0x28) that are neither 0 nor LB_ERR (-1), substitute
 // the AFX_CHECK_DATA wrapper's m_dwUserData (+8); then return
 // this->CompareItem(&copy) through vtable slot +0x2f0.
-// DEVIATION: OpenMFC's checklist keeps check/enable state in side maps and
-// stores the caller's item data unwrapped (OnLBSetItemData/OnLBGetItemData pass
-// straight through), so the item data already are the user data and no unwrap
-// is done. CompareItem is reached through the slot for client-built objects and
-// to the CListBox base body (retail 0x71e0, returns 0) for objects built in this DLL.
+// Both client-built and DLL-built objects dispatch through the retail slot.
 // Symbol: ?PreCompareItem@CCheckListBox@@IEAAHPEAUtagCOMPAREITEMSTRUCT@@@Z
 extern "C" int MS_ABI impl__PreCompareItem_CCheckListBox__IEAAHPEAUtagCOMPAREITEMSTRUCT___Z(
     CCheckListBox* pThis, COMPAREITEMSTRUCT* pCompare) {
     COMPAREITEMSTRUCT cis = *pCompare;
-    if (CheckListIsOwnObject(pThis))   // OpenMFC's CListBox declares no CompareItem virtual
-        return impl__CompareItem_CListBox__UEAAHPEAUtagCOMPAREITEMSTRUCT___Z(pThis, &cis);
+    if (cis.itemData1 && cis.itemData1 != DWORD_PTR(LB_ERR)) cis.itemData1 = reinterpret_cast<CheckItemData*>(cis.itemData1)->userData;
+    if (cis.itemData2 && cis.itemData2 != DWORD_PTR(LB_ERR)) cis.itemData2 = reinterpret_cast<CheckItemData*>(cis.itemData2)->userData;
     using CompareItemFn = int (MS_ABI*)(void*, COMPAREITEMSTRUCT*);
     return reinterpret_cast<CompareItemFn>((*reinterpret_cast<void* const* const*>(pThis))[0x2f0 / 8])(pThis, &cis);
 }
@@ -325,8 +332,18 @@ extern "C" int MS_ABI impl__PreCompareItem_CCheckListBox__IEAAHPEAUtagCOMPAREITE
 extern "C" void MS_ABI impl__PreDeleteItem_CCheckListBox__IEAAXPEAUtagDELETEITEMSTRUCT___Z(
     CCheckListBox* pThis, DELETEITEMSTRUCT* pDelete) {
     if (!pThis || !pDelete) return;
-    g_checkStates[pThis].erase((int)pDelete->itemID);
-    g_itemEnabledStates[pThis].erase((int)pDelete->itemID);
+    DELETEITEMSTRUCT copy = *pDelete;
+    if (!copy.itemData) {
+        LRESULT raw = CheckListBoxSend(pThis, LB_GETITEMDATA, copy.itemID, 0);
+        if (raw != LB_ERR) copy.itemData = DWORD_PTR(raw);
+    }
+    if (copy.itemData && copy.itemData != DWORD_PTR(LB_ERR)) {
+        auto* data = reinterpret_cast<CheckItemData*>(copy.itemData);
+        copy.itemData = data->userData;
+        delete data;
+    }
+    using DeleteItemFn = void (MS_ABI*)(void*, DELETEITEMSTRUCT*);
+    reinterpret_cast<DeleteItemFn>((*reinterpret_cast<void***>(pThis))[95])(pThis, &copy);
 }
 // Symbol: ?PreDrawItem@CCheckListBox@@IEAAXPEAUtagDRAWITEMSTRUCT@@@Z
 extern "C" void MS_ABI impl__PreDrawItem_CCheckListBox__IEAAXPEAUtagDRAWITEMSTRUCT___Z(
@@ -383,13 +400,9 @@ extern "C" bool MS_ABI impl__PreDrawItemThemed_CCheckListBox__IEAA_NPEAVCDC__AEA
         ::CopyRect(&rectItem, &pDraw->rcItem);
         rectItem.right = rectItem.left + size.cx + 2;
         CRect rectCheckBox;
-        if (CheckListIsOwnObject(pThis)) {
-            impl__OnGetCheckPosition_CCheckListBox__UEAA_AVCRect__V2_0_Z(pThis, &rectCheckBox, CRect(rectItem), CRect(rectCheck));
-        } else {
-            using OnGetCheckPositionFn = CRect* (MS_ABI*)(void*, CRect*, CRect, CRect);
-            reinterpret_cast<OnGetCheckPositionFn>((*reinterpret_cast<void* const* const*>(pThis))[0x310 / 8])(
-                pThis, &rectCheckBox, CRect(rectItem), CRect(rectCheck));
-        }
+        using OnGetCheckPositionFn = CRect* (MS_ABI*)(void*, CRect*, CRect, CRect);
+        reinterpret_cast<OnGetCheckPositionFn>((*reinterpret_cast<void* const* const*>(pThis))[0x310 / 8])(
+            pThis, &rectCheckBox, CRect(rectItem), CRect(rectCheck));
         RECT rc = {rectCheckBox.left, rectCheckBox.top, rectCheckBox.right, rectCheckBox.bottom};
         if (SUCCEEDED(::DrawThemeBackground(hTheme, pDC->m_hDC, 3 /*BP_CHECKBOX*/, nState, &rc, nullptr))) {
             bRet = true;
@@ -407,39 +420,44 @@ extern "C" void MS_ABI impl__PreMeasureItem_CCheckListBox__IEAAXPEAUtagMEASUREIT
 // Symbol: ?SetCheckStyle@CCheckListBox@@QEAAXI@Z
 extern "C" void MS_ABI impl__SetCheckStyle_CCheckListBox__QEAAXI_Z(CCheckListBox* pThis, unsigned int nStyle) {
     if (!pThis) return;
-    g_checkStyles[pThis] = nStyle;
+    pThis->m_nStyle = nStyle;
     if (pThis->m_hWnd) ::InvalidateRect(pThis->m_hWnd, nullptr, TRUE);
 }
-int CCheckListBox::Create(DWORD dwStyle, const RECT& rect, CWnd* pParentWnd, unsigned int nID) {
-    g_checkStates.erase(this);
-    g_itemEnabledStates.erase(this);
-    g_checkStyles.erase(this);
-    return CWnd::Create(L"LISTBOX", L"", dwStyle, rect, pParentWnd, nID);
+extern "C" int MS_ABI impl__Create_CListBox__UEAAHKAEBUtagRECT__PEAVCWnd__I_Z(CListBox*, DWORD, const RECT*, CWnd*, UINT);
+int MS_ABI ChecklistCreateList(CListBox* self, DWORD style, const RECT* rect, CWnd* parent, UINT id) {
+    return impl__Create_CListBox__UEAAHKAEBUtagRECT__PEAVCWnd__I_Z(self, style, rect, parent, id);
 }
-CCheckListBox::~CCheckListBox() {
-    g_checkStates.erase(this);
-    g_itemEnabledStates.erase(this);
-    g_checkStyles.erase(this);
+int CCheckListBox::Create(DWORD style, const RECT& rect, CWnd* parent, UINT id) {
+    if (!(style & LBS_OWNERDRAWVARIABLE)) style |= LBS_OWNERDRAWFIXED;
+    extern int MS_ABI ChecklistCreateList(CListBox*, DWORD, const RECT*, CWnd*, UINT);
+    return ChecklistCreateList(this, style, &rect, parent, id);
 }
-void CCheckListBox::SetCheck(int nIndex, int nCheck) {
-    if (nIndex < 0) return;
-    g_checkStates[this][nIndex] = (nCheck != 0) ? 1 : 0;
+CCheckListBox::~CCheckListBox() { InstallControlVft(this, g_retailVft_CCheckListBox); }
+// Retail 0x2977c0 / 0x2978e0: check state is the native list item's owned data.
+void CCheckListBox::SetCheck(int index, int check) {
+    if (check == 2 && (m_nStyle == BS_CHECKBOX || m_nStyle == BS_AUTOCHECKBOX)) {
+        ::NotifyWinEvent(EVENT_OBJECT_STATECHANGE, m_hWnd, OBJID_CLIENT, index + 1);
+        return;
+    }
+    auto* data = CheckData(this, index, true);
+    if (!data) return;
+    data->check = check;
+    CheckListBoxSend(this, LB_SETITEMDATA, index, reinterpret_cast<LPARAM>(data));
+    impl__InvalidateCheck_CCheckListBox__IEAAXH_Z(this, index);
+    ::NotifyWinEvent(EVENT_OBJECT_STATECHANGE, m_hWnd, OBJID_CLIENT, index + 1);
 }
-int CCheckListBox::GetCheck(int nIndex) {
-    if (nIndex < 0) return 0;
-    auto itBox = g_checkStates.find(this);
-    if (itBox == g_checkStates.end()) return 0;
-    auto itItem = itBox->second.find(nIndex);
-    return (itItem == itBox->second.end()) ? 0 : itItem->second;
+int CCheckListBox::GetCheck(int index) {
+    auto* data = CheckData(this, index, false);
+    return data ? data->check : 0;
 }
-void CCheckListBox::Enable(int nIndex, int bEnabled) {
-    if (nIndex < 0) return;
-    g_itemEnabledStates[this][nIndex] = (bEnabled != 0) ? 1 : 0;
+void CCheckListBox::Enable(int index, int enabled) {
+    auto* data = CheckData(this, index, true);
+    if (!data) return;
+    data->enabled = enabled;
+    CheckListBoxSend(this, LB_SETITEMDATA, index, reinterpret_cast<LPARAM>(data));
+    impl__InvalidateItem_CCheckListBox__IEAAXH_Z(this, index);
 }
-int CCheckListBox::IsEnabled(int nIndex) {
-    if (nIndex < 0) return FALSE;
-    auto itBox = g_itemEnabledStates.find(this);
-    if (itBox == g_itemEnabledStates.end()) return TRUE;
-    auto itItem = itBox->second.find(nIndex);
-    return (itItem == itBox->second.end()) ? TRUE : itItem->second;
+int CCheckListBox::IsEnabled(int index) {
+    auto* data = CheckData(this, index, false);
+    return data ? data->enabled : TRUE;
 }

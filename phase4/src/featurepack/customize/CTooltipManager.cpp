@@ -72,10 +72,12 @@ CTooltipManager::CTooltipManager() {
     static_assert(offsetof(CTooltipManager, m_tooltipClasses) == 0x248);
     if (tooltipManager) AfxThrowInvalidArgException();
     tooltipManager = this;
+    openmfc::detail::g_pTooltipManager = this;
 }
 
 CTooltipManager::~CTooltipManager() {
     if (tooltipManager == this) tooltipManager = nullptr;
+    if (openmfc::detail::g_pTooltipManager == this) openmfc::detail::g_pTooltipManager = nullptr;
     g_tooltipManagerStates.erase(this);
 }
 

@@ -1,7 +1,10 @@
+extern "C" void* impl___0CMFCRibbonPanelMenu__IEAA_XZ(void*);
+extern "C" void impl___1CMFCRibbonPanelMenu__UEAA_XZ(void*);
 // CMFCRibbonMiniToolBar — OpenMFC implementation.
 // Sources: manual_small_stub_implementations.cpp
 
 #include "detail/ManualSmallStubImplementationsSupport.h"
+#include "detail/RibbonContainerSupport.h"
 
 #include <cstddef>
 #include <cstdint>
@@ -11,31 +14,6 @@ namespace {
 // or phase4/src/detail. Retail CreateObject allocates 0x2f70 bytes (RVA 0x110e60,
 // mfc140u); its constructor/OnCreate bodies (RVAs 0x110eb0/0x111410, mfc140u)
 // expose the HWND and the class-tail fields below. The prefix remains opaque.
-struct CMFCRibbonMiniToolBarObservedLayout {
-    unsigned char opaquePrefix[0x40];
-    HWND m_hWnd;
-    unsigned char opaqueMiddle[0x2f60 - 0x48];
-    int32_t m_bContextMenuMode;
-    uint8_t m_nTransparency;
-    uint8_t opaqueTailPadding[3];
-    int32_t m_bWasHovered;
-    int32_t m_bWasDroppedDown;
-};
-static_assert(sizeof(HWND) == 8, "CMFCRibbonMiniToolBar layout assumes x64 HWND");
-static_assert(offsetof(CMFCRibbonMiniToolBarObservedLayout, m_hWnd) == 0x40,
-              "retail OnCreate reads HWND at +0x40");
-static_assert(offsetof(CMFCRibbonMiniToolBarObservedLayout, m_bContextMenuMode) == 0x2f60,
-              "retail MiniToolBar context-mode offset");
-static_assert(offsetof(CMFCRibbonMiniToolBarObservedLayout, m_nTransparency) == 0x2f64,
-              "retail MiniToolBar transparency offset");
-static_assert(offsetof(CMFCRibbonMiniToolBarObservedLayout, m_bWasHovered) == 0x2f68,
-              "retail MiniToolBar hover-state offset");
-static_assert(offsetof(CMFCRibbonMiniToolBarObservedLayout, m_bWasDroppedDown) == 0x2f6c,
-              "retail MiniToolBar dropped-down offset");
-static_assert(sizeof(CMFCRibbonMiniToolBarObservedLayout) == 0x2f70,
-              "retail CreateObject allocation size");
-static_assert(0x1810 + sizeof(int32_t) <= sizeof(CMFCRibbonMiniToolBarObservedLayout),
-              "retail OnCreate write lies within the allocated object");
 } // namespace
 
 extern "C" unsigned long MS_ABI impl__GetExStyle_CWnd__QEBAKXZ(const CWnd* pThis);
@@ -43,32 +21,38 @@ extern "C" int MS_ABI impl__OnCreate_CMFCPopupMenu__IEAAHPEAUtagCREATESTRUCTW___
     void* pThis, CREATESTRUCTW* pCreateStruct);
 extern "C" void* impl__m_pCurrent_CMFCRibbonMiniToolBar__1PEAV1_EA;
 
-// Retail RVA 0x110eb0 (mfc140u) calls the non-exported panel-menu default constructor
-// and initializes the toolbar fields; this pre-existing pass-through does neither. The
-// panel-menu base-constructor thunk is also only a pass-through, so base initialization
-// is not modeled here and this remains a documented stub.
+extern "C" void OpenMfcRibbonResetContextMenuCloseGuard();
+
 // Symbol: ??0CMFCRibbonMiniToolBar@@QEAA@XZ
 extern "C" void* MS_ABI impl___0CMFCRibbonMiniToolBar__QEAA_XZ(void* pThis) {
+    // Retail mfc140u RVA 0x110eb0.
+    impl___0CMFCRibbonPanelMenu__IEAA_XZ(pThis);
+    *static_cast<void* const**>(pThis)=g_retailVft_CMFCRibbonMiniToolBar;
+    if(auto* previous=static_cast<CWnd*>(impl__m_pCurrent_CMFCRibbonMiniToolBar__1PEAV1_EA)) {
+        ::SendMessageW(previous->m_hWnd,WM_CLOSE,0,0);
+        impl__m_pCurrent_CMFCRibbonMiniToolBar__1PEAV1_EA=nullptr;
+    }
+    auto* bar=static_cast<CMFCRibbonMiniToolBar*>(pThis);
+    bar->m_bContextMenuMode=FALSE;bar->m_nTransparency=0;bar->m_bWasHovered=bar->m_bWasDroppedDown=FALSE;
+    bar->m_wndRibbonBar.m_bIsFloaty=TRUE;
+    openmfc::ribbon::Field<BOOL>(bar,0x16a0)=TRUE;
     return pThis;
 }
-// Retail RVA 0x110f80 (mfc140u) replaces the vptr, unconditionally clears
-// m_pCurrent, conditionally clears another global field when context-menu mode is off,
-// then tail-jumps to the CMFCRibbonPanelMenu destructor (RVA 0x1211e0, mfc140u).
-// The m_pCurrent global is modeled and cleared here. The remaining vptr/global writes
-// and base destruction are omitted: this file's constructor is only a pass-through and
-// does not initialize the base subobjects that the base destructor would access.
 // Symbol: ??1CMFCRibbonMiniToolBar@@UEAA@XZ
 extern "C" void MS_ABI impl___1CMFCRibbonMiniToolBar__UEAA_XZ(void* pThis) {
-    (void)pThis;
-    impl__m_pCurrent_CMFCRibbonMiniToolBar__1PEAV1_EA = nullptr;
+    // Retail mfc140u RVA 0x110f80.
+    *static_cast<void* const**>(pThis)=g_retailVft_CMFCRibbonMiniToolBar;
+    impl__m_pCurrent_CMFCRibbonMiniToolBar__1PEAV1_EA=nullptr;
+    if(static_cast<CMFCRibbonMiniToolBar*>(pThis)->m_bContextMenuMode)
+        OpenMfcRibbonResetContextMenuCloseGuard();
+    impl___1CMFCRibbonPanelMenu__UEAA_XZ(pThis);
 }
 
-// Retail RVA 0x110e60 (mfc140u) allocates 0x2f70 bytes and invokes the constructor at
-// RVA 0x110eb0 (mfc140u). The constructor thunk in this file does not model retail
-// base construction, so returning such an allocation would not produce a valid object.
 // Symbol: ?CreateObject@CMFCRibbonMiniToolBar@@SAPEAVCObject@@XZ
 extern "C" void* MS_ABI impl__CreateObject_CMFCRibbonMiniToolBar__SAPEAVCObject__XZ() {
-    return nullptr;
+    // Retail 0x110e60.
+    void* memory=::operator new(sizeof(CMFCRibbonMiniToolBar));
+    try { return impl___0CMFCRibbonMiniToolBar__QEAA_XZ(memory); } catch(...) { ::operator delete(memory);throw; }
 }
 
 // Retail RVA 0x111410 (mfc140u): when context-menu mode is off, tests extended-style
@@ -82,7 +66,7 @@ extern "C" void* MS_ABI impl__CreateObject_CMFCRibbonMiniToolBar__SAPEAVCObject_
 // Symbol: ?OnCreate@CMFCRibbonMiniToolBar@@IEAAHPEAUtagCREATESTRUCTW@@@Z
 extern "C" int MS_ABI impl__OnCreate_CMFCRibbonMiniToolBar__IEAAHPEAUtagCREATESTRUCTW___Z(
     void* pThis, CREATESTRUCTW* pCreateStruct) {
-    auto* layout = static_cast<CMFCRibbonMiniToolBarObservedLayout*>(pThis);
+    auto* layout = static_cast<CMFCRibbonMiniToolBar*>(pThis);
     if (layout->m_bContextMenuMode == 0 &&
         (impl__GetExStyle_CWnd__QEBAKXZ(static_cast<const CWnd*>(pThis)) & (1UL << 22)) != 0) {
         *reinterpret_cast<int32_t*>(static_cast<unsigned char*>(pThis) + 0x1810) = 0;

@@ -29,7 +29,9 @@ CEvent::CEvent(BOOL bInitiallyOwn, BOOL bManualReset,
                const wchar_t* lpszName,
                LPSECURITY_ATTRIBUTES lpsaAttribute)
     : CSyncObject(lpszName) {
+    OpenMFC_InstallRetailVft_CEvent(this);
     m_hObject = ::CreateEventW(lpsaAttribute, bManualReset, bInitiallyOwn, lpszName);
+    if (!m_hObject) impl__AfxThrowResourceException__YAXXZ();
 }
 CEvent::~CEvent() {
     // Base class destructor closes handle

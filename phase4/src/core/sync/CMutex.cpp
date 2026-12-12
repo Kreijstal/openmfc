@@ -28,7 +28,9 @@ impl___0CMutex__QEAA_HPEB_WPEAU_SECURITY_ATTRIBUTES___Z(
 CMutex::CMutex(BOOL bInitiallyOwn, const wchar_t* lpszName,
                LPSECURITY_ATTRIBUTES lpsaAttribute)
     : CSyncObject(lpszName) {
+    OpenMFC_InstallRetailVft_CMutex(this);
     m_hObject = ::CreateMutexW(lpsaAttribute, bInitiallyOwn, lpszName);
+    if (!m_hObject) impl__AfxThrowResourceException__YAXXZ();
 }
 CMutex::~CMutex() {
     // Base class destructor closes handle

@@ -341,7 +341,7 @@ int CallKeyHook(void* pDlg, int nSlot, ACCEL* pAccel) {
 // deviation (4).
 typedef CList<CObject*, CObject*> ObListData;
 inline const ObListData* CategoryButtons(const CObList* p) {
-    return p ? openmfc::detail::filecore::FindListStorage<CObList, CObject*, CObject*>(p) : nullptr;
+    return p ? reinterpret_cast<const CList<CObject*, CObject*>*>(p) : nullptr;
 }
 
 // CClientDC(pWnd) as the retail ctor 0x2a3b20 / dtor 0x2a3be0 behave:

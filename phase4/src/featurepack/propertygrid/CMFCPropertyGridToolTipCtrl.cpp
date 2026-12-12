@@ -1,3 +1,4 @@
+#include "openmfc/afxmfc.h"
 // CMFCPropertyGridToolTipCtrl — OpenMFC implementation.
 // Sources: manual_small_stub_implementations.cpp
 //
@@ -6,8 +7,7 @@
 //     class CMFCPropertyGridToolTipCtrl : public CWnd
 //     { static CString m_strClassName;
 //       CString m_strText; CRect m_rectLast; int m_nTextMargin; HFONT m_hFont; CWnd* m_pWndParent; ... };
-// OpenMFC's headers do not declare the class, so `this` is a void* and the
-// layout is pinned below (S_PGToolTip).
+// The public declaration and its member offsets are asserted below.
 //
 // Every body is transcribed from the retail mfc140u.dll disassembly.  The ctor,
 // dtor, Create, Hide and Deactivate are named by mfc140u_rva_symbols.json.  The
@@ -54,21 +54,7 @@
 //   also gives this class's descriptor)
 //
 // ---------------------------------------------------------------------------
-// Virtual dispatch.  Only Create makes a virtual call on `this` (CreateEx,
-// slot 25).  Same convention as featurepack/controls/CMFCPreviewCtrlImpl.cpp:
-// ??0CWnd@@QEAA@XZ (core/window/CtorDtorPlacement.cpp) placement-news OpenMFC's
-// CWnd, so an object built by the constructor here carries OpenMFC's mingw CWnd
-// vtable (recorded as g_ownVptr); while `this` still carries it the call goes
-// straight to the CWnd::CreateEx thunk the retail slot holds, otherwise (a
-// client subclass compiled against the real headers installed its own MSVC
-// vftable) the call is made through that table's slot +0xc8 exactly as retail
-// does.
-// LIMITATION, not fixed here: an object built by this constructor keeps
-// OpenMFC's CWnd vtable, whose GetMessageMap/PreTranslateMessage are CWnd's,
-// and detail/Propgrid18MsgmapSupport.cpp gives this class an EMPTY message map.
-// So OnEraseBkgnd / OnPaint / OnSetFont / PreTranslateMessage below are
-// reachable as exported entry points but are not yet wired to the window's
-// message routing.
+// Virtual calls use the retail vftable installed by the constructor.
 
 #include "detail/ManualSmallStubImplementationsSupport.h"
 
@@ -120,16 +106,7 @@ extern "C" CString impl__m_strClassName_CMFCPropertyGridToolTipCtrl__1V__CString
 
 namespace {
 
-struct S_PGToolTip {
-    unsigned char m_cwndHead[0x40];
-    HWND          m_hWnd;                     // +0x040  CWnd::m_hWnd
-    unsigned char m_cwndTail[0xe8 - 0x48];
-    CString       m_strText;                  // +0x0e8
-    RECT          m_rectLast;                 // +0x0f0
-    int           m_nTextMargin;              // +0x100
-    HFONT         m_hFont;                    // +0x108
-    void*         m_pWndParent;               // +0x110  CWnd*
-};
+using S_PGToolTip = CMFCPropertyGridToolTipCtrl;
 static_assert(offsetof(S_PGToolTip, m_hWnd) == 0x40, "CWnd::m_hWnd");
 static_assert(offsetof(S_PGToolTip, m_strText) == 0xe8, "ctor: mov %rax,0xe8(%rbx)");
 static_assert(offsetof(S_PGToolTip, m_rectLast) == 0xf0, "ctor: lea 0xf0(%rbx),%rcx; SetRectEmpty");
@@ -154,10 +131,6 @@ inline HWND SafeHwnd(const void* pWnd) {
 // ---------------------------------------------------------------------------
 // Virtual dispatch on `this` (file header).
 // ---------------------------------------------------------------------------
-void* g_ownVptr = nullptr;   // the vptr ??0CWnd@@QEAA@XZ installs, recorded by the first ctor to run
-inline bool HasOwnVptr(const void* p) {
-    return g_ownVptr != nullptr && *static_cast<void* const*>(p) == g_ownVptr;
-}
 inline void* SlotAt(const void* p, std::size_t off) {
     return *reinterpret_cast<void* const*>(*static_cast<const unsigned char* const*>(p) + off);
 }
@@ -244,18 +217,7 @@ constexpr int          kDefaultMultiLineWidth = 200;   // Track: movl $0xc8,-0x2
 // is OpenMFC's (afxstr.h), whose CStringData is ATL-layout.
 // Symbol: ??0CMFCPropertyGridToolTipCtrl@@QEAA@XZ
 extern "C" void* MS_ABI impl___0CMFCPropertyGridToolTipCtrl__QEAA_XZ(void* pThis) {
-    if (pThis == nullptr) return pThis;   // deviation: retail has no NULL check
-    impl___0CWnd__QEAA_XZ(pThis);
-    if (g_ownVptr == nullptr) g_ownVptr = *static_cast<void**>(pThis);
-    S_PGToolTip* self = L(pThis);
-    new (&self->m_strText) CString();
-    self->m_rectLast.left = self->m_rectLast.top = 0;
-    self->m_rectLast.right = self->m_rectLast.bottom = 0;
-    ::SetRectEmpty(&self->m_rectLast);
-    self->m_nTextMargin = 10;
-    self->m_hFont = nullptr;
-    self->m_pWndParent = nullptr;
-    return pThis;
+    return new (pThis) CMFCPropertyGridToolTipCtrl;
 }
 
 // Retail ??1CMFCPropertyGridToolTipCtrl@@UEAA@XZ (entry RVA 0xcc5d0, mfc140u), fully transcribed:
@@ -269,10 +231,7 @@ extern "C" void* MS_ABI impl___0CMFCPropertyGridToolTipCtrl__QEAA_XZ(void* pThis
 // refcount decrement is not interlocked and which leaves the locked nil string alone.
 // Symbol: ??1CMFCPropertyGridToolTipCtrl@@UEAA@XZ
 extern "C" void MS_ABI impl___1CMFCPropertyGridToolTipCtrl__UEAA_XZ(void* pThis) {
-    if (pThis == nullptr) return;   // deviation: retail has no NULL check
-    if (g_ownVptr != nullptr) *static_cast<void**>(pThis) = g_ownVptr;
-    L(pThis)->m_strText.~CString();
-    impl___1CWnd__UEAA_XZ(pThis);
+    static_cast<CMFCPropertyGridToolTipCtrl*>(pThis)->CMFCPropertyGridToolTipCtrl::~CMFCPropertyGridToolTipCtrl();
 }
 
 // Retail entry RVA 0xcc630 (mfc140u), fully transcribed:
@@ -295,10 +254,6 @@ extern "C" int MS_ABI impl__Create_CMFCPropertyGridToolTipCtrl__UEAAHPEAVCWnd___
         reinterpret_cast<HBRUSH>(static_cast<INT_PTR>(COLOR_BTNFACE + 1)), nullptr);
 
     HWND hWndParent = SafeHwnd(pWndParent);
-    if (HasOwnVptr(pThis)) {
-        return impl__CreateEx_CWnd__UEAAHKPEB_W0KHHHHPEAUHWND____PEAUHMENU____PEAX_Z(
-            W(pThis), 0, strClassName.GetString(), L"", kWS_POPUP, 0, 0, 0, 0, hWndParent, nullptr, nullptr);
-    }
     return reinterpret_cast<PFN_CreateEx>(SlotAt(pThis, 0xc8))(
         pThis, 0, strClassName.GetString(), L"", kWS_POPUP, 0, 0, 0, 0, hWndParent, nullptr, nullptr);
 }
@@ -311,7 +266,7 @@ extern "C" int MS_ABI impl__Create_CMFCPropertyGridToolTipCtrl__UEAAHPEAVCWnd___
 extern "C" void MS_ABI impl__Deactivate_CMFCPropertyGridToolTipCtrl__QEAAXXZ(void* pThis) {
     S_PGToolTip* self = L(pThis);
     self->m_strText.Empty();
-    ::SetRectEmpty(&self->m_rectLast);
+    ::SetRectEmpty(static_cast<RECT*>(self->m_rectLast));
     impl__Hide_CMFCPropertyGridToolTipCtrl__QEAAXXZ(pThis);
 }
 
@@ -563,7 +518,7 @@ extern "C" void MS_ABI impl__Track_CMFCPropertyGridToolTipCtrl__QEAAXVCRect__AEB
     S_PGToolTip* self = L(pThis);
     RECT& rect = *pRect;
 
-    if (::EqualRect(&self->m_rectLast, &rect) &&
+    if (::EqualRect(static_cast<RECT*>(self->m_rectLast), &rect) &&
         std::wcscmp(self->m_strText.GetString(), pStrText->GetString()) == 0) {
         return;
     }

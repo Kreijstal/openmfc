@@ -1,3 +1,4 @@
+#include "detail/FrameFamilyVtables.h"
 // CMDITabProxyWnd — OpenMFC implementation.
 // Sources: manual_small_stub_implementations.cpp
 //
@@ -371,6 +372,7 @@ extern "C" void* MS_ABI impl___0CMDITabProxyWnd__QEAA_XZ(void* pThis) {
     impl___0CWnd__QEAA_XZ(pThis);
     if (g_ownVptr == nullptr) g_ownVptr = *static_cast<void**>(pThis);
     L(pThis)->m_pRelatedMDIChildFrame = nullptr;
+    openmfc::detail::InstallRetailVft(pThis, g_retailVft_CMDITabProxyWnd);
     return pThis;
 }
 // Retail ??1CMDITabProxyWnd@@UEAA@XZ (entry RVA 0x86c30, mfc140u), fully transcribed:

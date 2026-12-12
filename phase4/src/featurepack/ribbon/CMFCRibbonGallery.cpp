@@ -1,3 +1,4 @@
+#include "detail/RibbonRetailVtables.h"
 // CMFCRibbonGallery — OpenMFC implementation.
 // Sources: cbarcore.cpp, global_mfc-feature-17_impl.cpp, mfccore.cpp
 
@@ -7,41 +8,66 @@
 #include "detail/CMFCRibbonCategorySupport.h"
 #include "detail/MfccoreSupport.h"
 
+#include "detail/RibbonElementSideState.h"
+extern "C" void MS_ABI impl__UpdateCount_CMFCToolBarImages__IEAAXXZ(CMFCToolBarImages*);
+extern "C" int MS_ABI impl__SmoothResize_CMFCToolBarImages__QEAAHN_Z(CMFCToolBarImages*,double);
+extern "C" void MS_ABI impl__CreateIcons_CMFCRibbonGallery__IEAAXXZ(CMFCRibbonGallery*);
+extern "C" void MS_ABI impl__CopyFrom_CMFCRibbonButton__MEAAXAEBVCMFCRibbonBaseElement___Z(CMFCRibbonButton*,const CMFCRibbonBaseElement*);
+extern "C" int MS_ABI impl__IsKindOf_CObject__QEBAHPEBUCRuntimeClass___Z(const CObject*,const CRuntimeClass*);
+extern "C" CRuntimeClass* MS_ABI impl__GetThisClass_CMFCRibbonGallery__SAPEAUCRuntimeClass__XZ();
+extern "C" void MS_ABI impl__AddSubItem_CMFCRibbonButton__QEAAXPEAVCMFCRibbonBaseElement__H_Z(CMFCRibbonButton*,CMFCRibbonBaseElement*,int);
+extern "C" void MS_ABI impl__RemoveAll_CMFCRibbonGallery__IEAAXXZ(CMFCRibbonGallery*);
+extern double OpenMfcRibbonImageScale();
 class CMFCRibbonGalleryIcon;
 
 extern "C" int MS_ABI impl__OnKey_CMFCRibbonButton__MEAAHH_Z(
     CMFCRibbonButton* pThis, int bIsMenuKey);
 
+// Retail mfc140u RVA 0x112260.
 // Symbol: ??0CMFCRibbonGallery@@QEAA@IPEB_WHHAEAVCMFCToolBarImages@@@Z
 extern "C" void* MS_ABI impl___0CMFCRibbonGallery__QEAA_IPEB_WHHAEAVCMFCToolBarImages___Z(
-    void* pThis, UINT nID, const wchar_t* lpszText, int nSmallImageIndex, int nLargeImageIndex, CMFCToolBarImages* /*pImages*/) {
-    if (!pThis) return nullptr;
-    auto* pGallery = new(pThis) CMFCRibbonGallery();
-    pGallery->SetID(nID);
-    pGallery->SetText(lpszText);
-    (void)nSmallImageIndex;
-    (void)nLargeImageIndex;
-    return pGallery;
+    void* pThis, UINT nID, const wchar_t* lpszText, int nSmallImageIndex, int nLargeImageIndex, CMFCToolBarImages* pImages) {
+    auto* p=new(pThis) CMFCRibbonGallery();
+    p->m_nID=nID; p->SetText(lpszText); p->m_nSmallImageIndex=nSmallImageIndex; p->m_nLargeImageIndex=nLargeImageIndex;
+    pImages->CopyTo(p->m_imagesPalette); p->m_nIcons=p->m_imagesPalette.GetCount();
+    impl__CreateIcons_CMFCRibbonGallery__IEAAXXZ(p); return p;
 }
+
+// Retail mfc140u RVA 0x112600.
 // Symbol: ??0CMFCRibbonGallery@@QEAA@IPEB_WHHVCSize@@HH@Z
 extern "C" void* MS_ABI impl___0CMFCRibbonGallery__QEAA_IPEB_WHHVCSize__HH_Z(
     void* pThis, UINT nID, const wchar_t* lpszText, int nSmallImageIndex, int nLargeImageIndex,
-    CSize /*sizeIcon*/, int /*nIconsInRow*/, int /*nRows*/) {
-    if (!pThis) return nullptr;
-    auto* pGallery = new(pThis) CMFCRibbonGallery();
-    pGallery->SetID(nID);
-    pGallery->SetText(lpszText);
-    (void)nSmallImageIndex;
-    (void)nLargeImageIndex;
-    return pGallery;
+    CSize sizeIcon, int nIcons, int defaultButtonStyle) {
+    return new(pThis) CMFCRibbonGallery(nID,lpszText,nSmallImageIndex,nLargeImageIndex,sizeIcon,nIcons,defaultButtonStyle);
 }
+
+
+extern "C" void* MS_ABI impl__GetRegularSize_CMFCRibbonButton__UEAA_AVCSize__PEAVCDC___Z(const CMFCRibbonButton*,void*,CDC*);
+extern "C" void* MS_ABI impl__GetCompactSize_CMFCRibbonButton__UEAA_AVCSize__PEAVCDC___Z(const CMFCRibbonButton*,void*,CDC*);
+// Retail mfc140u RVA 0x112f90.
 // Symbol: ?GetRegularSize@CMFCRibbonGallery@@UEAA?AVCSize@@PEAVCDC@@@Z
-extern "C" void MS_ABI impl__GetRegularSize_CMFCRibbonGallery__UEAA_AVCSize__PEAVCDC___Z(void* pRet, const CMFCRibbonGallery* pThis, CDC* /*pDC*/) {
-    BuildCSizeResult(pRet, 96 + RibbonTextPixels(pThis), 42);
+extern "C" void* MS_ABI impl__GetRegularSize_CMFCRibbonGallery__UEAA_AVCSize__PEAVCDC___Z(const CMFCRibbonGallery* pThis, void* pRet, CDC* pDC) {
+    auto* g=const_cast<CMFCRibbonGallery*>(pThis); CSize icon;
+    openmfc::ribbon_side::VSlot<CSize* (MS_ABI*)(void*,CSize*)>(g,0x528)(g,&icon);
+    int smallHeight=g->m_pParent?g->m_pParent->GetImageSize(FALSE).cy:16; g->m_bSmallIcons=icon.cy<=smallHeight*3/2;
+    if(g->m_bResetColumns && !g->m_bSmallIcons) { g->m_nPanelColumns=6; if(g->m_pParentMenu && !*reinterpret_cast<void**>(reinterpret_cast<char*>(g->m_pParentMenu)+0x1580)) g->m_nPanelColumns=3; }
+    g->m_bResetColumns=FALSE;
+    if(!pThis->m_bQuickAccessMode && !pThis->m_bFloatyMode && !pThis->m_bIsButtonMode && !pThis->m_bIsCollapsed && !pThis->m_pParentGroup && pThis->m_nIcons!=0) {
+        if(g->m_arIcons.IsEmpty()) impl__CreateIcons_CMFCRibbonGallery__IEAAXXZ(g);
+        CSize large=g->m_pParent?g->m_pParent->GetImageSize(TRUE):CSize(0,0); int width,height;
+        if(g->m_bSmallIcons) { int rows=3; if((large.cx || large.cy) && icon.cy) rows=(std::max)(3,2*large.cy/icon.cy); width=g->m_nPanelColumns*icon.cx; height=rows*icon.cy+6; }
+        else { width=g->m_nPanelColumns*(icon.cx+8); height=icon.cy+18; }
+        width+=openmfc::ribbon_side::VSlot<int (MS_ABI*)(void*)>(g,0x490)(g)+12;
+        BuildCSizeResult(pRet,width,height); return pRet;
+    }
+    return impl__GetRegularSize_CMFCRibbonButton__UEAA_AVCSize__PEAVCDC___Z(g,pRet,pDC);
 }
+
+// Retail mfc140u RVA 0x112f30.
 // Symbol: ?GetCompactSize@CMFCRibbonGallery@@UEAA?AVCSize@@PEAVCDC@@@Z
-extern "C" void MS_ABI impl__GetCompactSize_CMFCRibbonGallery__UEAA_AVCSize__PEAVCDC___Z(void* pRet, const CMFCRibbonGallery* pThis, CDC* /*pDC*/) {
-    BuildCSizeResult(pRet, 64 + RibbonTextPixels(pThis), 32);
+extern "C" void* MS_ABI impl__GetCompactSize_CMFCRibbonGallery__UEAA_AVCSize__PEAVCDC___Z(const CMFCRibbonGallery* pThis, void* pRet, CDC* pDC) {
+    if(!pThis->m_bQuickAccessMode && !pThis->m_bFloatyMode && !pThis->m_bIsButtonMode && !pThis->m_bIsCollapsed && !pThis->m_pParentGroup && pThis->m_nIcons!=0) return impl__GetRegularSize_CMFCRibbonButton__UEAA_AVCSize__PEAVCDC___Z(pThis,pRet,pDC);
+    return impl__GetCompactSize_CMFCRibbonButton__UEAA_AVCSize__PEAVCDC___Z(pThis,pRet,pDC);
 }
 // Symbol: ?OnDraw@CMFCRibbonGallery@@UEAAXPEAVCDC@@@Z
 extern "C" void MS_ABI impl__OnDraw_CMFCRibbonGallery__UEAAXPEAVCDC___Z(CMFCRibbonGallery* pThis, CDC* pDC) {
@@ -50,11 +76,11 @@ extern "C" void MS_ABI impl__OnDraw_CMFCRibbonGallery__UEAAXPEAVCDC___Z(CMFCRibb
     }
     (void)CMFCVisualManager::GetInstance();
 }
+
+// Retail mfc140u RVA 0x114a10.
 // Symbol: ?OnEnable@CMFCRibbonGallery@@UEAAXH@Z
 extern "C" void MS_ABI impl__OnEnable_CMFCRibbonGallery__UEAAXH_Z(CMFCRibbonGallery* pThis, int bEnable) {
-    if (!pThis) return;
-    std::lock_guard<std::mutex> lock(g_ribbonMutex);
-    g_ribbonElementsEnabled[pThis] = (bEnable != FALSE);
+    for(INT_PTR i=0;i<pThis->m_arIcons.GetSize();++i) pThis->m_arIcons[i]->m_bIsDisabled=!bEnable;
 }
 // Symbol: ?SelectItem@CMFCRibbonGallery@@QEAAXH@Z
 extern "C" void MS_ABI impl__SelectItem_CMFCRibbonGallery__QEAAXH_Z(CMFCRibbonGallery* pThis, int nItem) {
@@ -102,40 +128,42 @@ extern "C" void MS_ABI impl__SetItemToolTip_CMFCRibbonGallery__QEAAXHPEB_W_Z(
 {
     if (!pThis) return;
 }
-// CMFCRibbonGallery::SetNotifyParentID(int) -- retail stores nID into
-// m_nNotifyParentID (+0x4d0) and, when +0xe8 points to the expected menu-button
-// type, propagates the value there too. Neither member is modeled.
-// TODO(clean-room): transcribed partially -- gallery parent/notify state is
-// not modeled.
+
+// Retail mfc140u RVA 0x114a70.
 // Symbol: ?SetNotifyParentID@CMFCRibbonGallery@@IEAAXH@Z
 extern "C" void MS_ABI impl__SetNotifyParentID_CMFCRibbonGallery__IEAAXH_Z(
-    CMFCRibbonGallery* pThis, int /*nID*/)
+    CMFCRibbonGallery* pThis, int nID)
 {
-    if (!pThis) return;
+    pThis->m_bNotifyPaletteID=nID;
+    auto* original=pThis->m_pOriginal;
+    if (original && openmfc::ribbon_side::IsKindOf(original,"CMFCRibbonGallery")) static_cast<CMFCRibbonGallery*>(original)->m_bNotifyPaletteID=nID;
 }
-// CMFCRibbonGallery::SetPalette(CMFCToolBarImages&) -- retail (when not yet
-// built, m_bBuilt +0x4e0 == 0) copies the images into m_Images (+0x2e8),
-// records the palette icon count at +0x4c8 and rebuilds the gallery.
-// The image list and rebuild path are not modeled.
-// TODO(clean-room): transcribed partially -- gallery image state is not
-// modeled.
+
+// Retail mfc140u RVA 0x112c00.
 // Symbol: ?SetPalette@CMFCRibbonGallery@@QEAAXAEAVCMFCToolBarImages@@@Z
 extern "C" void MS_ABI impl__SetPalette_CMFCRibbonGallery__QEAAXAEAVCMFCToolBarImages___Z(
-    CMFCRibbonGallery* pThis, CMFCToolBarImages& /*images*/)
+    CMFCRibbonGallery* pThis, CMFCToolBarImages& images)
 {
-    if (!pThis) return;
+    if (pThis->m_bIsOwnerDraw) return;
+    openmfc::ribbon_side::VSlot<void (MS_ABI*)(void*)>(pThis,0x510)(pThis);
+    images.CopyTo(pThis->m_imagesPalette); pThis->m_nIcons=pThis->m_imagesPalette.GetCount();
+    impl__CreateIcons_CMFCRibbonGallery__IEAAXXZ(pThis);
 }
-// CMFCRibbonGallery::SetPalette(unsigned int, int) -- retail loads the bitmap
-// resource uiImageResID into m_Images (+0x2e8), stores the palette icon count at
-// +0x4c8 and the requested image width at +0x2e8+0x68, then rebuilds; the built
-// gallery path returns without these changes. Not modeled.
-// TODO(clean-room): transcribed partially -- gallery image state is not
-// modeled.
+
+// Retail mfc140u RVA 0x112c60.
 // Symbol: ?SetPalette@CMFCRibbonGallery@@QEAAXIH@Z
 extern "C" void MS_ABI impl__SetPalette_CMFCRibbonGallery__QEAAXIH_Z(
-    CMFCRibbonGallery* pThis, unsigned int /*uiImageResID*/, int /*cxPaletteImage*/)
+    CMFCRibbonGallery* pThis, unsigned int uiImageResID, int cxPaletteImage)
 {
-    if (!pThis) return;
+    if (pThis->m_bIsOwnerDraw) return;
+    openmfc::ribbon_side::VSlot<void (MS_ABI*)(void*)>(pThis,0x510)(pThis);
+    pThis->m_imagesPalette.Load(uiImageResID,nullptr,TRUE);
+    auto* bytes=reinterpret_cast<char*>(&pThis->m_imagesPalette);
+    BITMAP bitmap{}; GetObjectW(*reinterpret_cast<HBITMAP*>(bytes+0xa0),sizeof(bitmap),&bitmap);
+    *reinterpret_cast<CSize*>(bytes+0x68)=CSize(cxPaletteImage,bitmap.bmHeight);
+    impl__UpdateCount_CMFCToolBarImages__IEAAXXZ(&pThis->m_imagesPalette);
+    pThis->m_nIcons=pThis->m_imagesPalette.GetCount();
+    impl__CreateIcons_CMFCRibbonGallery__IEAAXXZ(pThis);
 }
 // CMFCRibbonGallery::SetParentCategory(CMFCRibbonCategory*) -- retail first
 // delegates to CMFCRibbonBaseElement::SetParentCategory (not declared in the
@@ -149,8 +177,15 @@ extern "C" void MS_ABI impl__SetParentCategory_CMFCRibbonGallery__MEAAXPEAVCMFCR
 {
     if (!pThis) return;
 }
-CMFCRibbonGallery::CMFCRibbonGallery() { memset(_pad, 0, sizeof(_pad)); }
-CMFCRibbonGallery::~CMFCRibbonGallery() {}
+CMFCRibbonGallery::CMFCRibbonGallery() { m_bIsDefaultCommand = FALSE; m_nIconsInRow = -1; m_nPanelColumns = 6; m_bDefaultButtonStyle = TRUE; OpenMfcInstallRetailVft_CMFCRibbonGallery(this); }
+CMFCRibbonGallery::~CMFCRibbonGallery() {
+    OpenMfcInstallRetailVft_CMFCRibbonGallery(this);
+    for (INT_PTR i=0; i<m_arIcons.GetSize(); ++i) {
+        auto* p=m_arIcons[i];
+        if (p) reinterpret_cast<void* (MS_ABI*)(void*,UINT)>((*reinterpret_cast<void***>(p))[1])(p,1);
+    }
+    m_arIcons.RemoveAll();
+}
 // Stub: at mfc140u RVA 0x112960 retail does this only while m_bBuilt (+0x4e0) is false:
 // it appends the image group, updates palette/group state, then removes existing icon objects.
 // Those members are not modeled here; the already-built path returns without doing this work.
@@ -160,13 +195,16 @@ extern "C" void MS_ABI impl__AddGroup_CMFCRibbonGallery__QEAAXPEB_WAEAVCMFCToolB
     (void)pThis; (void)lpszGroupName; (void)pImages;
 }
 
-// Stub: at mfc140u RVA 0x112a10 retail appends a named user-icon group and updates the palette
-// icon count, then removes existing icon objects, only when m_bBuilt (+0x4e0) is true; the false
-// path returns without doing so. The group arrays and icon collection are absent from the declaration.
+// Retail mfc140u RVA 0x112a10.
 // Symbol: ?AddGroup@CMFCRibbonGallery@@QEAAXPEB_WH@Z
 extern "C" void MS_ABI impl__AddGroup_CMFCRibbonGallery__QEAAXPEB_WH_Z(
     CMFCRibbonGallery* pThis, const wchar_t* lpszGroupName, int nIconsNum) {
-    (void)pThis; (void)lpszGroupName; (void)nIconsNum;
+
+    if (!pThis->m_bIsOwnerDraw) return;
+    pThis->m_arGroupNames.Add(CString(lpszGroupName)); pThis->m_arGroupLen.Add(pThis->m_nIcons);
+    pThis->m_nIcons+=nIconsNum;
+    impl__RemoveAll_CMFCRibbonGallery__IEAAXXZ(pThis);
+
 }
 
 // Stub: at mfc140u RVA 0x1127e0, a non-null name and an unbuilt gallery are required; retail
@@ -179,43 +217,77 @@ extern "C" void MS_ABI impl__AddGroup_CMFCRibbonGallery__QEAAXPEB_WIH_Z(
     (void)pThis; (void)lpszGroupName; (void)uiImagesPaletteResID; (void)cxPaletteImage;
 }
 
-// Stub: mfc140u entry RVA 0x112ec0 stores bOnTop at subitem +0x16c, then tail-jumps to the
-// button subitem insertion routine. Neither the gallery layout nor that button state is modeled.
+// Retail mfc140u RVA 0x112ec0.
 // Symbol: ?AddSubItem@CMFCRibbonGallery@@QEAAXPEAVCMFCRibbonBaseElement@@HH@Z
 extern "C" void MS_ABI impl__AddSubItem_CMFCRibbonGallery__QEAAXPEAVCMFCRibbonBaseElement__HH_Z(
     CMFCRibbonGallery* pThis, CMFCRibbonBaseElement* pSubItem, int nIndex, int bOnTop) {
-    (void)pThis; (void)pSubItem; (void)nIndex; (void)bOnTop;
+
+    pSubItem->m_bIsOnPaletteTop=bOnTop;
+    impl__AddSubItem_CMFCRibbonButton__QEAAXPEAVCMFCRibbonBaseElement__H_Z(pThis,pSubItem,nIndex);
+
 }
 
-// Stub: mfc140u RVA 0x112cf0 passes this gallery's ID (falling back to inherited +0x118 when
-// +0x4a8 is zero) to the selected-item-map helper, then removes icons, groups, and tooltips,
-// cleans the image list, and resets palette fields. Those collections are not represented here.
+// Retail mfc140u RVA 0x112cf0.
 // Symbol: ?Clear@CMFCRibbonGallery@@UEAAXXZ
 extern "C" void MS_ABI impl__Clear_CMFCRibbonGallery__UEAAXXZ(CMFCRibbonGallery* pThis) {
-    (void)pThis;
+    { std::lock_guard<std::mutex> lock(g_ribbonMutex); g_galleryLastSelectedByID.erase(pThis->m_nPaletteID ? pThis->m_nPaletteID : pThis->m_nID); }
+    impl__RemoveAll_CMFCRibbonGallery__IEAAXXZ(pThis);
+    pThis->m_arGroupNames.RemoveAll(); pThis->m_arGroupLen.RemoveAll(); pThis->m_arToolTips.RemoveAll();
+    pThis->m_imagesPalette.Clear(); pThis->m_nScrollOffset=pThis->m_nScrollTotal=pThis->m_nIcons=0;
 }
 
-// Stub: mfc140u entry RVA 0x112ed0 initializes the gallery defaults at +0x1ec and +0x4a8..+0x4ec;
-// none of these retail fields are present in the OpenMFC declaration.
+// Retail mfc140u RVA 0x112ed0.
 // Symbol: ?CommonInit@CMFCRibbonGallery@@IEAAXXZ
 extern "C" void MS_ABI impl__CommonInit_CMFCRibbonGallery__IEAAXXZ(CMFCRibbonGallery* pThis) {
-    (void)pThis;
+    pThis->m_bIsDefaultCommand=FALSE; pThis->m_nIconsInRow=-1;
+    pThis->m_bIsButtonMode=pThis->m_bNotifyPaletteID=FALSE; pThis->m_nPaletteID=0; pThis->m_nImagesInRow=0;
+    pThis->m_nImagesInColumn=pThis->m_nScrollOffset=pThis->m_nScrollTotal=pThis->m_nSelected=0;
+    pThis->m_bSmallIcons=pThis->m_bEnableMenuResize=pThis->m_bMenuResizeVertical=pThis->m_bIsOwnerDraw=FALSE;
+    pThis->m_bIsCollapsed=pThis->m_bResetColumns=FALSE; pThis->m_nIcons=0;
+    pThis->m_nPanelColumns=6; pThis->m_bDefaultButtonStyle=TRUE; pThis->m_bMenuSideBar=FALSE;
 }
 
-// Stub: mfc140u RVA 0x113f60 first copies base-element state; only if the source passes the
-// gallery runtime-class check does retail copy image-list/scalar state and group/tooltip arrays,
-// then rebuild icons from that state. The required retail layout and array ownership are not modeled.
+// Retail mfc140u RVA 0x113f60.
 // Symbol: ?CopyFrom@CMFCRibbonGallery@@MEAAXAEBVCMFCRibbonBaseElement@@@Z
 extern "C" void MS_ABI impl__CopyFrom_CMFCRibbonGallery__MEAAXAEBVCMFCRibbonBaseElement___Z(
     CMFCRibbonGallery* pThis, const CMFCRibbonBaseElement* pSource) {
-    (void)pThis; (void)pSource;
+    impl__CopyFrom_CMFCRibbonButton__MEAAXAEBVCMFCRibbonBaseElement___Z(pThis,pSource);
+    if (!impl__IsKindOf_CObject__QEBAHPEBUCRuntimeClass___Z(pSource,
+            impl__GetThisClass_CMFCRibbonGallery__SAPEAUCRuntimeClass__XZ())) return;
+    const auto* src=static_cast<const CMFCRibbonGallery*>(pSource);
+    impl__RemoveAll_CMFCRibbonGallery__IEAAXXZ(pThis);
+    src->m_imagesPalette.CopyTo(pThis->m_imagesPalette);
+    pThis->m_bSmallIcons=src->m_bSmallIcons; pThis->m_nSelected=src->m_nSelected;
+    pThis->m_bEnableMenuResize=src->m_bEnableMenuResize; pThis->m_bMenuResizeVertical=src->m_bMenuResizeVertical;
+    pThis->m_nPaletteID=src->m_nPaletteID; pThis->m_bIsButtonMode=src->m_bIsButtonMode;
+    pThis->m_nIconsInRow=src->m_nIconsInRow; pThis->m_nPanelColumns=src->m_nPanelColumns;
+    pThis->m_bIsOwnerDraw=src->m_bIsOwnerDraw; pThis->m_bDefaultButtonStyle=src->m_bDefaultButtonStyle;
+    pThis->m_nIcons=src->m_nIcons; pThis->m_bMenuSideBar=src->m_bMenuSideBar;
+    pThis->m_arGroupNames.Copy(src->m_arGroupNames); pThis->m_arGroupLen.Copy(src->m_arGroupLen);
+    pThis->m_arToolTips.Copy(src->m_arToolTips);
+    impl__CreateIcons_CMFCRibbonGallery__IEAAXXZ(pThis);
 }
 
-// Stub: mfc140u entry RVA 0x113650 builds icon objects and their locations from the image,
-// group, and layout arrays; these objects and arrays are not modeled.
+// Retail mfc140u RVA 0x113650.
 // Symbol: ?CreateIcons@CMFCRibbonGallery@@IEAAXXZ
 extern "C" void MS_ABI impl__CreateIcons_CMFCRibbonGallery__IEAAXXZ(CMFCRibbonGallery* pThis) {
-    (void)pThis;
+
+    INT_PTR group=0;
+    auto addIcon=[&](int index) {
+        auto* icon=new CMFCRibbonGalleryIcon(); icon->m_pOwner=pThis; icon->m_nIndex=index; icon->m_pParent=pThis->m_pParent;
+        return icon;
+    };
+    for (int i=0; i<pThis->m_nIcons; ++i) {
+        if (group<pThis->m_arGroupLen.GetSize() && pThis->m_arGroupLen[group]==i) {
+            CString text=pThis->m_arGroupNames[group];
+            if (!text.IsEmpty()) text=CString(L"   ")+text;
+            auto* label=new CMFCRibbonLabel(text,FALSE); label->m_dwData=reinterpret_cast<DWORD_PTR>(label);
+            pThis->m_arIcons.Add(label); ++group;
+        }
+        auto* icon=addIcon(i); if (pThis->m_nSelected==i) icon->m_bIsChecked=TRUE;
+        pThis->m_arIcons.Add(icon);
+    }
+    pThis->m_arIcons.Add(addIcon(-1)); pThis->m_arIcons.Add(addIcon(-2)); pThis->m_arIcons.Add(addIcon(-3));
 }
 
 // Stub: mfc140u entry RVA 0x1149a0 checks the final gallery icon through its virtual state
@@ -256,12 +328,11 @@ extern "C" CString* MS_ABI impl__GetIconDescription_CMFCRibbonGallery__MEBA_AV__
     return pResult;
 }
 
-// Stub: mfc140u entry RVA 0x114c70 returns the CSize stored at +0x350; the retail image-list
-// member and that size are not present in the declared gallery layout.
+// Retail mfc140u RVA 0x114c70.
 // Symbol: ?GetIconSize@CMFCRibbonGallery@@MEBA?AVCSize@@XZ
 extern "C" CSize* MS_ABI impl__GetIconSize_CMFCRibbonGallery__MEBA_AVCSize__XZ(
     const CMFCRibbonGallery* pThis, CSize* pResult) {
-    (void)pThis;
+    *pResult=pThis->m_imagesPalette.GetImageSize();
     return pResult;
 }
 
@@ -400,18 +471,43 @@ extern "C" void MS_ABI impl__RebuildIconLocations_CMFCRibbonGallery__IEAAXXZ(
     (void)pThis;
 }
 
-// Stub: the Unicode name lookup did not resolve this export. Its ANSI twin entry RVA 0x113b10
-// uses the popup object when available, otherwise dispatches over the icon array; that state is absent.
+// Retail mfc140u RVA 0x112d80.
 // Symbol: ?RedrawIcons@CMFCRibbonGallery@@QEAAXXZ
 extern "C" void MS_ABI impl__RedrawIcons_CMFCRibbonGallery__QEAAXXZ(
     CMFCRibbonGallery* pThis) {
-    (void)pThis;
+    if(pThis->m_pPopupMenu) {
+        auto menuBar=openmfc::ribbon_side::VSlot<CWnd* (MS_ABI*)(void*)>(pThis->m_pPopupMenu,0x3a0);
+        if(menuBar(pThis->m_pPopupMenu)) {
+            ::RedrawWindow(menuBar(pThis->m_pPopupMenu)->m_hWnd,nullptr,nullptr,0x105); return;
+        }
+    }
+    for(INT_PTR i=0;i<pThis->m_arIcons.GetSize();++i) openmfc::ribbon_side::CallRedraw(pThis->m_arIcons[i]);
 }
 
-// Stub: the Unicode name lookup did not resolve this export. Its ANSI twin entry RVA 0x113bd0
-// deletes each icon through its virtual destructor and clears the icon array; neither is modeled.
+// Retail mfc140u RVA 0x112e40.
 // Symbol: ?RemoveAll@CMFCRibbonGallery@@IEAAXXZ
 extern "C" void MS_ABI impl__RemoveAll_CMFCRibbonGallery__IEAAXXZ(
     CMFCRibbonGallery* pThis) {
-    (void)pThis;
+    for (INT_PTR i=0; i<pThis->m_arIcons.GetSize(); ++i) {
+        auto* p=pThis->m_arIcons[i];
+        if (p) openmfc::ribbon_side::VSlot<void* (MS_ABI*)(void*,UINT)>(p,8)(p,1);
+    }
+    pThis->m_arIcons.RemoveAll();
+}
+
+CMFCRibbonGallery::CMFCRibbonGallery(UINT id, const wchar_t* text, int smallImage, int large, UINT palette, int width)
+    : CMFCRibbonGallery() {
+    m_nID = id; SetText(text); m_nSmallImageIndex = smallImage; m_nLargeImageIndex = large;
+    if (palette) {
+        impl__SetPalette_CMFCRibbonGallery__QEAAXIH_Z(this, palette, width);
+        double scale=OpenMfcRibbonImageScale();
+        if (scale!=1.) impl__SmoothResize_CMFCToolBarImages__QEAAHN_Z(&m_imagesPalette,scale);
+    }
+}
+
+// Retail owner-draw base constructor, 0x112600.
+CMFCRibbonGallery::CMFCRibbonGallery(UINT id,const wchar_t* text,int smallImage,int large,CSize icon,int count,BOOL defaultStyle) : CMFCRibbonGallery() {
+    m_nID=id; SetText(text); m_nSmallImageIndex=smallImage; m_nLargeImageIndex=large;
+    m_bIsOwnerDraw=TRUE; m_bDefaultButtonStyle=defaultStyle; m_nIcons=count;
+    *reinterpret_cast<CSize*>(reinterpret_cast<char*>(&m_imagesPalette)+0x68)=icon;
 }

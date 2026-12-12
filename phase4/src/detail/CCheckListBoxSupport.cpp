@@ -1,9 +1,6 @@
 #include "CCheckListBoxSupport.h"
 
 namespace openmfc { namespace detail { namespace cchecklistbox {
-std::unordered_map<const CCheckListBox*, ItemStateMap> g_checkStates;
-std::unordered_map<const CCheckListBox*, ItemStateMap> g_itemEnabledStates;
-std::unordered_map<const CCheckListBox*, unsigned int> g_checkStyles;
 int ListBoxItemFromPoint_CtrlChecklist(HWND hWnd, CPoint pt) {
     if (!hWnd) return LB_ERR;
     DWORD hit = (DWORD)::SendMessageW(hWnd, LB_ITEMFROMPOINT, 0, MAKELPARAM(pt.x, pt.y));
@@ -38,6 +35,8 @@ int CheckListBoxVariantIndex(const VARIANT& varChild) {
     return -1;
 }
 LRESULT CheckListBoxSend(CCheckListBox* pThis, UINT message, WPARAM wParam, LPARAM lParam) {
-    return (pThis && pThis->m_hWnd) ? ::SendMessageW(pThis->m_hWnd, message, wParam, lParam) : LB_ERR;
+    if (!pThis) return LB_ERR;
+    using DefaultProc = LRESULT (MS_ABI*)(void*, UINT, WPARAM, LPARAM);
+    return reinterpret_cast<DefaultProc>((*reinterpret_cast<void***>(pThis))[73])(pThis, message, wParam, lParam);
 }
 } } }  // namespace openmfc::detail::cchecklistbox

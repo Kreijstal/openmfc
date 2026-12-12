@@ -156,7 +156,7 @@ extern "C" int   MS_ABI impl__Write_CSettingsStore__UEAAHPEB_WAEBVCRect___Z(void
 // slot FIRST and `this` second (the member-function ABI is this=RCX, result=RDX);
 // it is declared -- and called -- exactly as that definition and
 // core/frame/CFrameImpl.cpp have it.  See headerRequests.
-extern "C" void  MS_ABI impl__GetRegSectionPath_CWinAppEx__QEAA_AV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL__PEB_W_Z(CString* ret, CWinAppEx* pThis, const wchar_t* add);
+extern "C" void  MS_ABI impl__GetRegSectionPath_CWinAppEx__QEAA_AV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL__PEB_W_Z(CWinAppEx* pThis, CString* ret, const wchar_t* add);
 
 extern "C" CWinApp* MS_ABI impl__AfxGetApp__YAPEAVCWinApp__XZ();                  // detail/RegcoreSupport.cpp (retail: AfxGetModuleState()->m_pCurrentWinApp)
 extern "C" void  MS_ABI impl__BeginWaitCursor_CCmdTarget__QEAAXXZ(CCmdTarget* pThis);   // core/runtime/CCmdTarget.cpp
@@ -348,7 +348,7 @@ void ListSetItemText(const S_KeyMapDlg* d, int nItem, int nSubItem, const wchar_
 // deviation (3).
 typedef CList<CObject*, CObject*> ObListData;
 inline const ObListData* CategoryButtons(const CObList* p) {
-    return p ? openmfc::detail::filecore::FindListStorage<CObList, CObject*, CObject*>(p) : nullptr;
+    return p ? reinterpret_cast<const CList<CObject*, CObject*>*>(p) : nullptr;
 }
 
 // A retail-layout CDC (vfptr, m_hDC +0x08, m_hAttribDC +0x10, m_bPrinting
@@ -408,8 +408,7 @@ CWinAppEx* AppEx() {
 CString RegPlacementPath(CWinAppEx* pApp) {
     alignas(CString) unsigned char storage[sizeof(CString)];
     CString* pPath = reinterpret_cast<CString*>(storage);
-    impl__GetRegSectionPath_CWinAppEx__QEAA_AV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL__PEB_W_Z(
-        pPath, pApp, kRegPlacement);
+    impl__GetRegSectionPath_CWinAppEx__QEAA_AV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL__PEB_W_Z(pApp, pPath, kRegPlacement);
     CString strPath(*pPath);
     pPath->~CString();
     return strPath;

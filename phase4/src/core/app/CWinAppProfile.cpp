@@ -34,16 +34,16 @@ extern "C" unsigned int MS_ABI impl__GetProfileIntW_CWinApp__UEAAIPEB_W0H_Z(
     return it == map.end() ? static_cast<unsigned int>(defaultValue) : it->second;
 }
 // Symbol: ?GetProfileStringW@CWinApp@@UEAA?AV?$CStringT@_WV?$StrTraitMFC_DLL@_WV?$ChTraitsCRT@_W@ATL@@@@@ATL@@PEB_W00@Z
-extern "C" void MS_ABI impl__GetProfileStringW_CWinApp__UEAA_AV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL__PEB_W00_Z(
-    CString* ret, CWinApp* pThis, const wchar_t* section, const wchar_t* entry, const wchar_t* defaultValue) {
-    if (!ret) return;
+extern "C" CString* MS_ABI impl__GetProfileStringW_CWinApp__UEAA_AV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL__PEB_W00_Z(CWinApp* pThis, CString* ret, const wchar_t* section, const wchar_t* entry, const wchar_t* defaultValue) {
+    if (!ret) return ret;
     if (!pThis) {
         new (ret) CString(defaultValue ? defaultValue : L"");
-        return;
+        return ret;
     }
     const auto& map = g_appRuntimeStates[pThis].profileStrings;
     const auto it = map.find(MakeProfileKey(section, entry));
     new (ret) CString(it == map.end() ? (defaultValue ? defaultValue : L"") : it->second.c_str());
+    return ret;
 }
 // Symbol: ?GetProfileBinary@CWinApp@@UEAAHPEB_W0PEAPEAEPEAI@Z
 extern "C" int MS_ABI impl__GetProfileBinary_CWinApp__UEAAHPEB_W0PEAPEAEPEAI_Z(

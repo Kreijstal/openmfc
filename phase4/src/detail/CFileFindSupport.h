@@ -4,64 +4,50 @@
 // single instance across the classes this unit was split into.
 namespace openmfc { namespace detail { namespace cfilefind {} } }
 using namespace openmfc::detail::cfilefind;
-// OpenMFC: CFileFind — CTime-returning file-time accessors (kernel32-backed).
-//
-// CFileFind : public CObject caches the last WIN32_FIND_DATAW from FindFirst/
-// FindNextFile. The repo layout (verified at runtime) is: CObject vptr @0,
-// HANDLE m_hFindFile @8, WIN32_FIND_DATAW m_findData @16. The FILETIME* overloads
-// of these getters are already implemented elsewhere; this TU adds the
-// ATL::CTime& overloads, which the real exports expose. ATL::CTime is a single
-// 8-byte __time64_t (seconds since the 1970 epoch).
-//
-// Each getter converts the cached FILETIME (100ns ticks since 1601) into the
-// CTime epoch and writes it through the reference, returning TRUE when a find is
-// active (m_hFindFile valid).
-
+#include "openmfc/afxinet.h"
 #include <windows.h>
-#include <cstddef>   // offsetof — llvm-mingw/clang doesn't pull it in via <windows.h>
-
-#ifdef __GNUC__
-  #define MS_ABI __attribute__((ms_abi))
-#else
-  #define MS_ABI
+#include <cstddef>
+#ifndef MS_ABI
+#define MS_ABI
 #endif
-
-
-// Layout-faithful prefix of CFileFind (only the fields these getters touch).
-namespace openmfc { namespace detail { namespace cfilefind {
-struct CFileFindView {
-    void*             vptr;          // CObject vptr @0
-    HANDLE            m_hFindFile;   // @8
-    WIN32_FIND_DATAW  m_findData;    // @16
-};
-} } }
 
 // ATL::CTime is a single __time64_t.
 namespace openmfc { namespace detail { namespace cfilefind {
 typedef long long CTimeValue;
 } } }
 
-// FILETIME (100ns ticks since 1601-01-01) -> __time64_t (seconds since 1970).
-// 11644473600 = seconds between 1601 and 1970.
+// Retail 0x229ca8 and its calendar constructor at 0x2042f0.
+#include <ctime>
+extern "C" void MS_ABI impl__AfxThrowOleException__YAXJ_Z(LONG);
 namespace openmfc { namespace detail { namespace cfilefind {
 inline CTimeValue FileTimeToCTime(const FILETIME& ft) {
-    ULARGE_INTEGER u;
-    u.LowPart = ft.dwLowDateTime;
-    u.HighPart = ft.dwHighDateTime;
-    return (CTimeValue)(u.QuadPart / 10000000ULL) - 11644473600LL;
+    SYSTEMTIME utc, local;
+    if (!::FileTimeToSystemTime(&ft,&utc) || !::SystemTimeToTzSpecificLocalTime(nullptr,&utc,&local)) {
+        impl__AfxThrowOleException__YAXJ_Z(E_INVALIDARG);
+    }
+    if (local.wYear<1900) return 0;
+    if ((local.wYear<1970 && !(local.wYear==1969 && local.wMonth==12 && local.wDay==31)) ||
+        local.wMonth<1 || local.wMonth>12 || local.wDay<1 || local.wDay>31 ||
+        local.wHour>23 || local.wMinute>59 || local.wSecond>59)
+        impl__AfxThrowOleException__YAXJ_Z(E_FAIL);
+    tm calendar={};
+    calendar.tm_year=local.wYear-1900;
+    calendar.tm_mon=local.wMonth-1;
+    calendar.tm_mday=local.wDay;
+    calendar.tm_hour=local.wHour;
+    calendar.tm_min=local.wMinute;
+    calendar.tm_sec=local.wSecond;
+    calendar.tm_isdst=-1;
+    const CTimeValue result=::_mktime64(&calendar);
+    if (result==-1) impl__AfxThrowOleException__YAXJ_Z(E_INVALIDARG);
+    return result;
 }
-} } }
-
-namespace openmfc { namespace detail { namespace cfilefind {
 inline int GetTime(const void* pThis, const FILETIME& ft, CTimeValue* pOut) {
-    if (!pThis || !pOut) return 0;
-    const CFileFindView* p = reinterpret_cast<const CFileFindView*>(pThis);
-    if (p->m_hFindFile == nullptr || p->m_hFindFile == INVALID_HANDLE_VALUE) return 0;
-    *pOut = FileTimeToCTime(ft);
-    return 1;
+    if (!pThis || !pOut || !static_cast<const CFileFind*>(pThis)->m_pFoundInfo) return FALSE;
+    // Retail 0x229771 first validates the local FILETIME, zeroing failed conversions.
+    FILETIME local; SYSTEMTIME system;
+    if (!::FileTimeToLocalFileTime(&ft,&local) || !::FileTimeToSystemTime(&local,&system)) *pOut=0;
+    else *pOut=FileTimeToCTime(ft);
+    return TRUE;
 }
 } } }
-
-
-
-

@@ -46,26 +46,28 @@ CInternetSession::CInternetSession(const wchar_t* pstrAgent,
                                     const wchar_t* pstrProxyName,
                                     const wchar_t* pstrProxyBypass,
                                     DWORD dwFlags)
-    : m_hSession(nullptr), m_dwContext(dwContext), m_dwAccessType(dwAccessType),
-      m_strAgent(pstrAgent ? pstrAgent : L"OpenMFC"), m_bCallbackEnabled(FALSE)
+    : m_dwContext(dwContext), m_hSession(nullptr), m_pOldCallback(nullptr), m_bCallbackEnabled(FALSE)
 {
-    memset(_inetsession_padding, 0, sizeof(_inetsession_padding));
+    OpenMFC_InstallRetailVft_CInternetSession(this);
+    // Retail 0x22dba5 takes the default agent from module state (+0x20).
+    if (!pstrAgent) pstrAgent=*reinterpret_cast<const wchar_t**>(reinterpret_cast<BYTE*>(impl__AfxGetModuleState__YAPEAVAFX_MODULE_STATE__XZ())+0x20);
 
-    m_hSession = InternetOpenW(pstrAgent ? pstrAgent : L"OpenMFC",
+    m_hSession = InternetOpenW(pstrAgent,
                                 dwAccessType,
                                 pstrProxyName,
                                 pstrProxyBypass,
                                 dwFlags);
     if (m_hSession) {
-        g_sessionMap[m_hSession] = this;
-    }
+        RegisterInternetHandle(m_hSession,this);
+    } else impl__AfxThrowInternetException__YAX_KK_Z(m_dwContext,0);
 }
 CInternetSession::~CInternetSession() {
     Close();
 }
 void CInternetSession::Close() {
+    if (m_bCallbackEnabled) EnableStatusCallback(FALSE);
     if (m_hSession) {
-        g_sessionMap.erase(m_hSession);
+        UnregisterInternetHandle(m_hSession);
         InternetCloseHandle(m_hSession);
         m_hSession = nullptr;
     }
@@ -99,21 +101,16 @@ int CInternetSession::SetOption(DWORD dwOption, void* lpBuffer, DWORD dwBufLen) 
     if (!m_hSession) return FALSE;
     return InternetSetOptionW(m_hSession, dwOption, lpBuffer, dwBufLen);
 }
-int CInternetSession::EnableStatusCallback(int bEnable) {
+int CInternetSession::EnableStatusCallback(int enable) {
+    // Retail 0x22e2d0 saves the previous callback once, disables with NULL.
     if (!m_hSession) return FALSE;
-
-    SetLastError(0);
-    INTERNET_STATUS_CALLBACK prev;
-    if (bEnable) {
-        prev = InternetSetStatusCallbackW(m_hSession, &WinInetStatusCallback);
-    } else {
-        prev = InternetSetStatusCallbackW(m_hSession, INTERNET_INVALID_STATUS_CALLBACK);
+    if (enable && !m_bCallbackEnabled) {
+        auto previous=::InternetSetStatusCallbackW(m_hSession,&WinInetStatusCallback);
+        if (previous==INTERNET_INVALID_STATUS_CALLBACK) impl__AfxThrowInternetException__YAX_KK_Z(m_dwContext,0);
+        m_pOldCallback=previous; m_bCallbackEnabled=TRUE;
+    } else if (!enable && m_bCallbackEnabled) {
+        ::InternetSetStatusCallbackW(m_hSession,nullptr); m_bCallbackEnabled=FALSE;
     }
-
-    if (prev == INTERNET_INVALID_STATUS_CALLBACK && GetLastError() != 0) {
-        return FALSE;
-    }
-    m_bCallbackEnabled = bEnable;
     return TRUE;
 }
 CStdioFile* CInternetSession::OpenURL(const wchar_t* pstrURL, DWORD_PTR dwContext,
@@ -126,7 +123,12 @@ CStdioFile* CInternetSession::OpenURL(const wchar_t* pstrURL, DWORD_PTR dwContex
     return pFile;
 }
 DWORD CInternetSession::GetServiceType() const {
-    return m_dwAccessType;
+    DWORD bytes=0;
+    ::InternetQueryOptionW(m_hSession,INTERNET_OPTION_PROXY,nullptr,&bytes);
+    if (bytes<sizeof(INTERNET_PROXY_INFO)) return 0;
+    std::vector<BYTE> storage(bytes);
+    return ::InternetQueryOptionW(m_hSession,INTERNET_OPTION_PROXY,storage.data(),&bytes)
+        ? reinterpret_cast<INTERNET_PROXY_INFO*>(storage.data())->dwAccessType : 0;
 }
 int CInternetSession::GetServiceTypeFromHandle(HINTERNET hConnect) {
     if (!hConnect) return 0;
@@ -229,10 +231,7 @@ int CInternetSession::SetCookie(const wchar_t* pstrUrl, const wchar_t* pstrCooki
 }
 void CInternetSession::OnStatusCallback(DWORD_PTR dwContext, DWORD dwInternetStatus,
                                         void* lpvStatusInformation, DWORD dwStatusInformationLength) {
-    (void)dwContext;
-    (void)dwInternetStatus;
-    (void)lpvStatusInformation;
-    (void)dwStatusInformationLength;
+    if (m_pOldCallback) m_pOldCallback(m_hSession,dwContext,dwInternetStatus,lpvStatusInformation,dwStatusInformationLength);
 }
 CGopherConnection* CInternetSession::GetGopherConnection(const wchar_t* pstrServer,
                                                           const wchar_t* pstrUserName,

@@ -44,21 +44,15 @@ extern "C" void* MS_ABI impl___0CGopherConnection__QEAA_PEAVCInternetSession__PE
 }
 CGopherConnection::CGopherConnection(CInternetSession* pSession, HINTERNET hConnected,
                                       const wchar_t* pstrServer, DWORD_PTR dwContext)
-    : CInternetConnection(pSession, pstrServer, INTERNET_DEFAULT_GOPHER_PORT, dwContext) {
+    : CInternetConnection(pSession, pstrServer, 0, dwContext) {
     m_hConnection = hConnected;
-    if (!m_hConnection && m_pSession && m_pSession->GetHandle()) {
-        m_hConnection = InternetConnectW(
-            m_pSession->GetHandle(),
-            pstrServer,
-            INTERNET_DEFAULT_GOPHER_PORT,
-            nullptr,
-            nullptr,
-            INTERNET_SERVICE_GOPHER,
-            0,
-            dwContext
-        );
-    }
-    memset(_gopherconn_padding, 0, sizeof(_gopherconn_padding));
+
+    OpenMFC_InstallRetailVft_CGopherConnection(this);
+    DWORD type=0,bytes=sizeof(type);
+    ::InternetQueryOptionW(m_hConnection,INTERNET_OPTION_HANDLE_TYPE,&type,&bytes);
+    if (!m_hConnection || type!=INTERNET_HANDLE_TYPE_CONNECT_GOPHER)
+        impl__AfxThrowInternetException__YAX_KK_Z(m_dwContext,0);
+    RegisterInternetHandle(m_hConnection,m_pSession);
 }
 CGopherConnection::CGopherConnection(CInternetSession* pSession, const wchar_t* pstrServer,
                                       const wchar_t* pstrUserName, const wchar_t* pstrPassword,
@@ -73,10 +67,12 @@ CGopherConnection::CGopherConnection(CInternetSession* pSession, const wchar_t* 
             pstrPassword,
             INTERNET_SERVICE_GOPHER,
             0,
-            dwContext
+            m_dwContext
         );
     }
-    memset(_gopherconn_padding, 0, sizeof(_gopherconn_padding));
+    OpenMFC_InstallRetailVft_CGopherConnection(this);
+    if (!m_hConnection) impl__AfxThrowInternetException__YAX_KK_Z(m_dwContext,0);
+    RegisterInternetHandle(m_hConnection,m_pSession);
 }
 CGopherConnection::~CGopherConnection() {}
 CGopherFile* CGopherConnection::OpenFile(GOPHER_FIND_DATAW* pFindData,
@@ -105,9 +101,9 @@ CGopherLocator CGopherConnection::CreateLocator(const wchar_t* pstrDisplayString
         GopherGetLocatorTypeW(selector, &gopherType);
     }
 
-    CString built;
-    if (BuildGopherLocator(built, m_strServerName, m_nPort, display, selector, gopherType)) {
-        FillLocator_Inetcore(&loc, built);
+    CString built; DWORD bufferLength=0;
+    if (BuildGopherLocator(built, m_strServerName, m_nPort, display, selector, gopherType,&bufferLength)) {
+        FillLocator_Inetcore(&loc, built,bufferLength);
         return loc;
     }
 
@@ -144,9 +140,9 @@ CGopherLocator CGopherConnection::CreateLocator(const wchar_t* pstrDisplayString
         selector += right;
     }
 
-    CString built;
-    if (BuildGopherLocator(built, CString(), INTERNET_INVALID_PORT_NUMBER, display, selector, nGopherType)) {
-        FillLocator_Inetcore(&loc, built);
+    CString built; DWORD bufferLength=0;
+    if (BuildGopherLocator(built, CString(), INTERNET_INVALID_PORT_NUMBER, display, selector, nGopherType,&bufferLength)) {
+        FillLocator_Inetcore(&loc, built,bufferLength);
         return loc;
     }
 
@@ -164,9 +160,9 @@ CGopherLocator CGopherConnection::CreateLocator(const wchar_t* pstrDisplayString
     CString display = pstrDisplayString ? pstrDisplayString : L"";
     CString selector = pstrSelectorString ? pstrSelectorString : L"";
 
-    CString built;
-    if (BuildGopherLocator(built, m_strServerName, m_nPort, display, selector, dwGopherType)) {
-        FillLocator_Inetcore(&loc, built);
+    CString built; DWORD bufferLength=0;
+    if (BuildGopherLocator(built, m_strServerName, m_nPort, display, selector, dwGopherType,&bufferLength)) {
+        FillLocator_Inetcore(&loc, built,bufferLength);
         return loc;
     }
 
@@ -184,8 +180,8 @@ CString CGopherConnection::GetLocatorType(const CGopherLocator& refLocator) {
     if (!locator.IsEmpty()) return locator.Left(1);
     return CString();
 }
-CFtpFileFind* CGopherConnection::CreateFileFind(CGopherLocator* pLocator) {
-    auto* pFind = new GopherFileFind(reinterpret_cast<CFtpConnection*>(this), m_dwContext);
+CGopherFileFind* CGopherConnection::CreateFileFind(CGopherLocator* pLocator) {
+    auto* pFind = new CGopherFileFind(this, m_dwContext);
     if (pFind && pLocator) pFind->m_strRoot = LocatorToString(pLocator);
     return pFind;
 }
@@ -197,9 +193,7 @@ CFtpFileFind* CGopherConnection::CreateFileFind(CGopherLocator* pLocator) {
 // flags, context), constructs a CGopherFile on success, and calls
 // AfxThrowInternetException(context, 0) on failure. The call slot is not an IAT
 // import, so its target is not named here. OpenMFC uses GopherOpenFileW, as the
-// existing overload in this file does, and its declared CGopherFile constructor
-// rather than assuming retail's 0x98-byte object with a locator subobject at +0x80.
-// The current m_dwContext member is used instead of retail's different +0x10 offset.
+// existing overload in this file does, and constructs the embedded retail locator.
 // Symbol: ?OpenFile@CGopherConnection@@QEAAPEAVCGopherFile@@AEAVCGopherLocator@@KPEB_W_K@Z
 extern "C" CGopherFile* MS_ABI impl__OpenFile_CGopherConnection__QEAAPEAVCGopherFile__AEAVCGopherLocator__KPEB_W_K_Z(
     CGopherConnection* pThis, CGopherLocator* pLocator, DWORD dwFlags,
@@ -208,7 +202,7 @@ extern "C" CGopherFile* MS_ABI impl__OpenFile_CGopherConnection__QEAAPEAVCGopher
 
     HINTERNET hFile = GopherOpenFileW(
         pThis->m_hConnection,
-        static_cast<const wchar_t*>(pLocator->m_lpBuffer),
+        pLocator->m_Locator.GetString(),
         pstrView,
         dwFlags,
         dwContext);

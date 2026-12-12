@@ -16,6 +16,7 @@ using namespace openmfc::detail::cmfctaskspanetask;
 // constructor / destructor is exported, so the vptr is never installed here and the class
 // layout below exists purely to anchor the static_asserts and to read the flag fields.
 
+#include "openmfc/afxmfc.h"
 #include <windows.h>
 #include <cstddef>
 
@@ -46,26 +47,7 @@ using namespace openmfc::detail::cmfctaskspanetask;
 //  96  m_clrTextHot                (COLORREF)
 // 100  <tail pad to 104>
 namespace openmfc { namespace detail { namespace cmfctaskspanetask {
-struct S_Cmfctaskspanetask {
-    void*      vfptr;                // 0
-    void*      m_pGroup;             // 8
-    void*      m_strName;            // 16  (CString: single pointer to shared buffer)
-    RECT       m_rect;              // 24
-    int        m_nIcon;             // 40
-    int        m_nWindowHeight;     // 44
-    unsigned   m_uiCommandID;       // 48
-    unsigned   _pad0;               // 52
-    DWORD_PTR  m_dwUserData;        // 56
-    HWND       m_hwndTask;          // 64
-    BOOL       m_bAutoDestroyWindow;// 72
-    BOOL       m_bVisible;          // 76
-    BOOL       m_bEnabled;          // 80
-    BOOL       m_bIsSeparator;      // 84
-    BOOL       m_bIsBold;           // 88
-    COLORREF   m_clrText;           // 92
-    COLORREF   m_clrTextHot;        // 96
-    unsigned   _pad1;               // 100
-};
+using S_Cmfctaskspanetask = CMFCTasksPaneTask;
 } } }
 
 

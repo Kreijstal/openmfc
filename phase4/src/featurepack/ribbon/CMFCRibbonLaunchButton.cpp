@@ -2,6 +2,7 @@
 // Sources: manual_small_stub_implementations.cpp
 
 #include "detail/ManualSmallStubImplementationsSupport.h"
+#include "detail/RibbonContainerSupport.h"
 
 #include <cstddef>
 #include <cstdint>
@@ -43,8 +44,8 @@ extern "C" void MS_ABI impl__GetKeyTipRect_CMFCRibbonButton__MEAA_AVCRect__PEAVC
     CMFCRibbonButton* pThis, void* pResult, CDC* pDC, int bIsMenu);
 extern "C" void MS_ABI impl__OnClick_CMFCRibbonButton__UEAAXVCPoint___Z(
     CMFCRibbonButton* pThis, long long point);
-extern "C" void MS_ABI impl__GetRegularSize_CMFCRibbonButton__UEAA_AVCSize__PEAVCDC___Z(
-    void* pResult, const CMFCRibbonButton* pThis, CDC* pDC);
+extern "C" void* MS_ABI impl__GetRegularSize_CMFCRibbonButton__UEAA_AVCSize__PEAVCDC___Z(
+    const CMFCRibbonButton* pThis, void* pResult, CDC* pDC);
 extern "C" void MS_ABI impl__OnDraw_CMFCRibbonButton__UEAAXPEAVCDC___Z(
     CMFCRibbonButton* pThis, CDC* pDC);
 extern "C" int MS_ABI impl__SetACCData_CMFCRibbonButton__UEAAHPEAVCWnd__AEAVCAccessibilityData___Z(
@@ -52,7 +53,8 @@ extern "C" int MS_ABI impl__SetACCData_CMFCRibbonButton__UEAAHPEAVCWnd__AEAVCAcc
 
 // Symbol: ??0CMFCRibbonLaunchButton@@QEAA@XZ
 extern "C" void* MS_ABI impl___0CMFCRibbonLaunchButton__QEAA_XZ(void* pThis) {
-    return pThis;
+    // Retail 0x115420.
+    openmfc::ribbon::ConstructEmbeddedElement(pThis,g_retailVft_CMFCRibbonLaunchButton,0x278,true);return pThis;
 }
 // Retail mfc140u RVA 0x1153e0 allocates 0x278 bytes and invokes the constructor
 // at RVA 0x115420. The existing constructor thunk in this file only returns
@@ -60,7 +62,8 @@ extern "C" void* MS_ABI impl___0CMFCRibbonLaunchButton__QEAA_XZ(void* pThis) {
 // Returning that allocation would therefore produce an invalid MFC object.
 // Symbol: ?CreateObject@CMFCRibbonLaunchButton@@SAPEAVCObject@@XZ
 extern "C" void* MS_ABI impl__CreateObject_CMFCRibbonLaunchButton__SAPEAVCObject__XZ() {
-    return nullptr;
+    // Retail 0x1153e0.
+    return impl___0CMFCRibbonLaunchButton__QEAA_XZ(::operator new(0x278));
 }
 
 // Retail mfc140u RVA 0x115520 uses m_pParentPanel at +0x270. With a panel it
@@ -106,11 +109,7 @@ extern "C" void* MS_ABI impl__GetKeyTipRect_CMFCRibbonLaunchButton__UEAA_AVCRect
     return pResult;
 }
 
-// Retail mfc140u RVA 0x1154c0 writes a zero CSize when m_pParentPanel is set;
-// otherwise it calls CMFCRibbonButton::GetRegularSize. OpenMFC's base thunk
-// declares the result buffer before this, unlike the retail member ABI, so the
-// arguments are deliberately reordered at this call site. The base sizing
-// routine is an existing approximation, not a retail-exact implementation.
+// Retail mfc140u RVA 0x1154c0.
 // Symbol: ?GetRegularSize@CMFCRibbonLaunchButton@@UEAA?AVCSize@@PEAVCDC@@@Z
 extern "C" void* MS_ABI impl__GetRegularSize_CMFCRibbonLaunchButton__UEAA_AVCSize__PEAVCDC___Z(
     void* pThis, void* pResult, CDC* pDC) {
@@ -125,7 +124,7 @@ extern "C" void* MS_ABI impl__GetRegularSize_CMFCRibbonLaunchButton__UEAA_AVCSiz
         std::memset(pResult, 0, sizeof(std::int32_t) * 2);
     } else {
         impl__GetRegularSize_CMFCRibbonButton__UEAA_AVCSize__PEAVCDC___Z(
-            pResult, reinterpret_cast<const CMFCRibbonButton*>(pThis), pDC);
+            reinterpret_cast<const CMFCRibbonButton*>(pThis), pResult, pDC);
     }
     return pResult;
 }

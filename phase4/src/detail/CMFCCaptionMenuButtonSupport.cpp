@@ -1,4 +1,5 @@
 #include "CMFCCaptionMenuButtonSupport.h"
+#include "openmfc/afxmfc.h"
 
 // Implementations this unit calls that are defined with their own class.
 extern "C" void MS_ABI
@@ -22,7 +23,7 @@ CRuntimeClassLite g_rtc = {
     "CMFCCaptionButton", 60, 0xFFFF, 0, 0, 0, 0
 };
 void* MS_ABI slot_GetRuntimeClass_Cmfccaptionmenubutton(const void* /*pThis*/) {
-    return &g_rtc;
+    return CObject::GetThisClass();
 }
 void MS_ABI slot_Serialize_Cmfccaptionmenubutton(void* pThis, void* pAr) {
     if (!pThis || !pAr) return;
@@ -36,17 +37,13 @@ void MS_ABI slot_Dump_Cmfccaptionmenubutton(const void* pThis, void* /*dc*/) {
     if (!pThis) return;
     static_cast<const CObject*>(pThis)->CObject::Dump();
 }
-void* MS_ABI slot_GetRect(void* retptr, const void* pThis) {
-    // No stored rect in the base; return an empty rect anchored at m_ptOrg.
-    const S_Cmfccaptionmenubutton* s = (const S_Cmfccaptionmenubutton*)pThis;
-    RECT r = { s->m_ptOrg.x, s->m_ptOrg.y, s->m_ptOrg.x, s->m_ptOrg.y };
-    *(RECT*)retptr = r;
+void* MS_ABI slot_GetRect(const void* pThis, void* retptr) {
+    // Retail 0x22ba0: this precedes the hidden result pointer.
+    *static_cast<CRect*>(retptr) = static_cast<const CMFCCaptionButton*>(pThis)->CMFCCaptionButton::GetRect();
     return retptr;
 }
-unsigned MS_ABI slot_GetIconID(const void* /*pThis*/, int /*bActive*/,
-                                      int /*bHorz*/, int /*bMaximized*/,
-                                      int /*bDisabled*/) {
-    return 0;
+unsigned MS_ABI slot_GetIconID(const void* pThis, int horizontal, int maximized) {
+    return static_cast<unsigned>(static_cast<const CMFCCaptionButton*>(pThis)->CMFCCaptionButton::GetIconID(horizontal, maximized));
 }
 void InitDefaults(S_Cmfccaptionmenubutton* self) {
     // Default values verified byte-exact against real mfc140u (differential dump):
@@ -70,7 +67,7 @@ void InitDefaults(S_Cmfccaptionmenubutton* self) {
 }
 void* MS_ABI slot_vecDelDtor_Cmfccaptionmenubutton(void* pThis, unsigned flags) {
     impl___1CMFCCaptionMenuButton__UEAA_XZ(pThis);
-    if (flags & 1)
+    if ((flags & 5) == 1)
         ::operator delete(pThis);
     return pThis;
 }

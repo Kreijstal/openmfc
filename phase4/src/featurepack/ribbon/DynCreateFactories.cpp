@@ -2,10 +2,14 @@
 // Sources: app_feature_factories.cpp, global_dyncreate_factories.cpp
 
 #include "detail/DyncreateFactoriesSupport.h"
+#include "detail/RibbonContainerSupport.h"
+extern void* const g_retailVft_CMFCRibbonButton[];
+
 
 // Small factory exports backed by concrete runtime-class callbacks or complete classes.
 
 #include "openmfc/afxmfc.h"
+#include "detail/RibbonRetailVtables.h"
 
 #include <new>
 
@@ -41,14 +45,16 @@
 
 
 // Symbol: ?CreateObject@CMFCRibbonButton@@SAPEAVCObject@@XZ
-extern "C" CObject* MS_ABI impl__CreateObject_CMFCRibbonButton__SAPEAVCObject__XZ()
-{
-    return new (std::nothrow) CMFCRibbonButton();
+extern "C" CObject* MS_ABI impl__CreateObject_CMFCRibbonButton__SAPEAVCObject__XZ() {
+    // Retail native factory size 0x270.
+    void* memory=::operator new(0x270);
+    openmfc::ribbon::ConstructEmbeddedElement(memory,g_retailVft_CMFCRibbonButton,0x270,true);
+    return static_cast<CObject*>(memory);
 }
 // Symbol: ?CreateObject@CMFCRibbonButtonsGroup@@SAPEAVCObject@@XZ
-extern "C" CObject* MS_ABI impl__CreateObject_CMFCRibbonButtonsGroup__SAPEAVCObject__XZ()
-{
-    return new (std::nothrow) CMFCRibbonButtonsGroup();
+extern "C" CObject* MS_ABI impl__CreateObject_CMFCRibbonButtonsGroup__SAPEAVCObject__XZ() {
+    // Retail 0xe9ef0.
+    void* memory=::operator new(0x670);openmfc::ribbon::ConstructGroup(memory,g_retailVft_CMFCRibbonButtonsGroup);return static_cast<CObject*>(memory);
 }
 // Symbol: ?CreateObject@CMFCRibbonCheckBox@@SAPEAVCObject@@XZ
 extern "C" CObject* MS_ABI impl__CreateObject_CMFCRibbonCheckBox__SAPEAVCObject__XZ()
@@ -81,9 +87,11 @@ extern "C" CObject* MS_ABI impl__CreateObject_CMFCRibbonProgressBar__SAPEAVCObje
     return new (std::nothrow) CMFCRibbonProgressBar();
 }
 // Symbol: ?CreateObject@CMFCRibbonSeparator@@SAPEAVCObject@@XZ
-extern "C" CObject* MS_ABI impl__CreateObject_CMFCRibbonSeparator__SAPEAVCObject__XZ()
-{
-    return new (std::nothrow) CMFCRibbonSeparator();
+extern "C" CObject* MS_ABI impl__CreateObject_CMFCRibbonSeparator__SAPEAVCObject__XZ() {
+    // Retail native factory size 0x188.
+    void* memory=::operator new(0x188);
+    openmfc::ribbon::ConstructEmbeddedElement(memory,g_retailVft_CMFCRibbonSeparator,0x188,false);
+    return static_cast<CObject*>(memory);
 }
 // Symbol: ?CreateObject@CMFCRibbonSlider@@SAPEAVCObject@@XZ
 extern "C" CObject* MS_ABI impl__CreateObject_CMFCRibbonSlider__SAPEAVCObject__XZ()
@@ -106,4 +114,9 @@ extern "C" CObject* MS_ABI impl__CreateObject_CMFCRibbonStatusBarCustomizeButton
 { return CreateSized<CMFCRibbonButton, 624>(); }
 // Symbol: ?CreateObject@CRibbonUndoLabel@@SAPEAVCObject@@XZ
 extern "C" CObject* MS_ABI impl__CreateObject_CRibbonUndoLabel__SAPEAVCObject__XZ()
-{ return CreateSized<CMFCRibbonButton, 624>(); }
+{
+    auto* label=new CMFCRibbonButton();
+    OpenMfcInstallRetailVft_CRibbonUndoLabel(label);
+    label->m_szMargin=CSize(0,0); label->m_bIsOnPaletteTop=FALSE;
+    return label;
+}

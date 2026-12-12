@@ -1,3 +1,4 @@
+#include "detail/FramePosition.h"
 // CMFCMousePropertyPage — OpenMFC implementation.
 // Sources: manual_small_stub_implementations.cpp
 
@@ -133,7 +134,7 @@ extern "C" void  MS_ABI impl__AfxThrowInvalidArgException__YAXXZ();             
 
 extern "C" void* MS_ABI impl___0CStringList__QEAA__J_Z(CStringList* pThis, long long nBlockSize);                 // core/collections/CStringList.cpp
 extern "C" void  MS_ABI impl___1CStringList__UEAA_XZ(CStringList* pThis);                                         // core/collections/CStringList.cpp
-extern "C" CStringList::POSITION MS_ABI impl__FindIndex_CStringList__QEBAPEAU__POSITION____J_Z(const CStringList* pThis, long long nIndex);   // core/collections/CStringList.cpp
+extern "C" void* MS_ABI impl__FindIndex_CStringList__QEBAPEAU__POSITION____J_Z(const CStringList* pThis, long long nIndex);   // core/collections/CStringList.cpp
 
 // featurepack/customize/CMouseManager.cpp (deviation (3)).
 extern "C" void* OpenMfcGetAfxMouseManager();
@@ -276,7 +277,7 @@ struct StrNode {
 };
 static_assert(sizeof(CStringList::POSITION) == sizeof(void*), "POSITION is one pointer");
 inline StrNode* FirstNode(const CStringList* pList) {
-    CStringList::POSITION pos = impl__FindIndex_CStringList__QEBAPEAU__POSITION____J_Z(pList, 0);
+    void* pos = impl__FindIndex_CStringList__QEBAPEAU__POSITION____J_Z(pList, 0);
     StrNode* p = nullptr;
     std::memcpy(&p, &pos, sizeof p);
     return p;

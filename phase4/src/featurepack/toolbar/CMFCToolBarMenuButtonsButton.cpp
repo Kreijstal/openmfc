@@ -1,3 +1,4 @@
+#include "detail/FrameFamilyVtables.h"
 // CMFCToolBarMenuButtonsButton — OpenMFC implementation.
 // Sources: manual_small_stub_implementations.cpp, mfccore.cpp
 
@@ -100,11 +101,11 @@ extern "C" void MS_ABI impl___1CMFCToolBarMenuButtonsButton__UEAA_XZ(CMFCToolBar
 }
 CMFCToolBarMenuButtonsButton::CMFCToolBarMenuButtonsButton()
     : m_uiSystemCommand(0) {
-    memset(_padButtons, 0, sizeof(_padButtons));
+    openmfc::detail::InstallRetailVft(this, g_retailVft_CMFCToolBarMenuButtonsButton);
 }
 CMFCToolBarMenuButtonsButton::CMFCToolBarMenuButtonsButton(UINT uiSystemCommand)
     : CMFCToolBarMenuButtonsButton() {
     m_uiSystemCommand = uiSystemCommand;
-    m_nID = uiSystemCommand;
 }
-CMFCToolBarMenuButtonsButton::~CMFCToolBarMenuButtonsButton() {}
+CMFCToolBarMenuButtonsButton::~CMFCToolBarMenuButtonsButton() {
+    openmfc::detail::InstallRetailVft(this, g_retailVft_CMFCToolBarMenuButtonsButton);}
