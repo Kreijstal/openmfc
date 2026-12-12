@@ -1,15 +1,10 @@
-// CMFCRibbonKeyboardCustomizeDialog — OpenMFC implementation.
-// Sources: manual_small_stub_implementations.cpp
 
-#include "detail/ManualSmallStubImplementationsSupport.h"
+#include "detail/RibbonCustomizeSupport.h"
 
 #include <cstddef>
 
+using namespace openmfc::ribbon_customize;
 namespace {
-// This class is not declared in include/openmfc. The retail constructor
-// (RVA 0x10cc20, mfc140u) and DoDataExchange (RVA 0x10cf70, mfc140u) establish
-// these member starts; opaque spans keep this translation unit independent of
-// a guessed C++ class declaration.
 struct S_RibbonKeyboardCustomizeDialog {
     std::byte m_base[0x170];
     std::byte m_strDescription[8];
@@ -23,8 +18,8 @@ struct S_RibbonKeyboardCustomizeDialog {
     std::byte m_wndViewTypeList[0xe8];
     std::byte m_wndNewKey[0x110];
     std::byte m_wndCommandsList[0x108];
-    std::byte m_hAccelTable[8];
-    std::byte m_lpAccel[8];
+    HACCEL m_hAccelTable;
+    LPACCEL m_lpAccel;
     void* m_pSelEntry;
     int m_nAccelSize;
     int m_flagA0C;
@@ -74,6 +69,7 @@ static_assert(offsetof(S_RibbonKeyboardCustomizeDialog, m_pSelTemplate) == 0xa20
               "OnAssign: selected template at +0xa20");
 static_assert(offsetof(S_RibbonKeyboardCustomizeDialog, m_pSelButton) == 0xa28,
               "OnAssign: selected button at +0xa28");
+static_assert(sizeof(S_RibbonKeyboardCustomizeDialog)==0xa30);
 static_assert(offsetof(CWnd, m_hWnd) == 0x40,
               "AddKeyEntry: CWnd HWND at +0x40 inside the current-keys list");
 
@@ -101,34 +97,101 @@ extern "C" void* MS_ABI impl___0CMFCAcceleratorKey__QEAA_PEAUtagACCEL___Z(
 extern "C" void MS_ABI impl__Format_CMFCAcceleratorKey__QEBAXAEAV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL___Z(
     const void* pThis, CString* str);
 
-// Retail mfc140u constructor (RVA 0x10cc20) calls an internal base-construction
-// target with dialog ID 0x42b4, sets the vtable, initializes both CString members
-// and all embedded controls, stores the ribbon/parent pointers, and clears the
-// accelerator-selection fields. This remains a stub: returning pThis does not
-// reproduce that initialization, and the required base/member construction
-// paths are not represented by this body.
+
+extern "C" {
+void OpenMfcReleaseDialogExBackground(CDialogEx*);
+void* MS_ABI impl___0CDialogEx__QEAA_IPEAVCWnd___Z(CDialogEx*,UINT,CWnd*);
+void MS_ABI impl___1CDialogImpl__MEAA_XZ(void*);
+void MS_ABI impl___1CDialog__UEAA_XZ(CDialog*);
+int MS_ABI impl__OnInitDialog_CDialog__UEAAHXZ(CDialog*);
+void* MS_ABI impl___0CMFCAcceleratorKeyAssignCtrl__QEAA_XZ(void*);
+void MS_ABI impl___1CMFCAcceleratorKeyAssignCtrl__UEAA_XZ(void*);
+void MS_ABI impl__ResetKey_CMFCAcceleratorKeyAssignCtrl__QEAAXXZ(void*);
+int MS_ABI impl__UpdateAccelTable_CKeyboardManager__QEAAHPEAVCMultiDocTemplate__PEAUtagACCEL__HPEAVCFrameWnd___Z(void*,void*,LPACCEL,int,CFrameWnd*);
+void MS_ABI impl__ResetAll_CKeyboardManager__QEAAXXZ(CKeyboardManager*);
+extern void* impl__afxKeyboardManager__3PEAVCKeyboardManager__EA;
+extern unsigned int impl__AFX_WM_RESETKEYBOARD__3IA;
+CMFCRibbonCategory* MS_ABI impl__GetCategory_CMFCRibbonBar__QEBAPEAVCMFCRibbonCategory__H_Z(const CMFCRibbonBar*,int);
+int MS_ABI impl__AfxExtractSubString__YAHAEAV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL__PEB_WH_W_Z(CString*,const wchar_t*,int,wchar_t);
+void MS_ABI impl__AddKeyEntry_CMFCRibbonKeyboardCustomizeDialog__IEAAXPEAUtagACCEL___Z(void*,LPACCEL);
+void MS_ABI impl__OnSelchangeCurrentKeysList_CMFCRibbonKeyboardCustomizeDialog__IEAAXXZ(void*);
+void MS_ABI impl__OnSelchangeCommandsList_CMFCRibbonKeyboardCustomizeDialog__IEAAXXZ(void*);
+void MS_ABI impl__OnSelchangeCategory_CMFCRibbonKeyboardCustomizeDialog__IEAAXXZ(void*);
+void MS_ABI impl__OnSelchangeViewType_CMFCRibbonKeyboardCustomizeDialog__IEAAXXZ(void*);
+void MS_ABI impl__OnUpdateNewShortcutKey_CMFCRibbonKeyboardCustomizeDialog__IEAAXXZ(void*);
+}
+namespace {
+CString& Description(S_RibbonKeyboardCustomizeDialog* s) { return *reinterpret_cast<CString*>(s->m_strDescription); }
+CString& Assigned(S_RibbonKeyboardCustomizeDialog* s) { return *reinterpret_cast<CString*>(s->m_strAssignedTo); }
+ACCEL& NewKey(S_RibbonKeyboardCustomizeDialog* s) { return Field<ACCEL>(s->m_wndNewKey,0xec); }
+BOOL Defined(S_RibbonKeyboardCustomizeDialog* s) { return Field<BOOL>(s->m_wndNewKey,0xe8); }
+void RetargetEntry(S_RibbonKeyboardCustomizeDialog* s,ACCEL* oldEntry,ACCEL* newEntry,int rows) {
+    for(int row=0;row<rows;++row) if(Msg(s->m_wndCurrentKeysList,LB_GETITEMDATA,row)==reinterpret_cast<LPARAM>(oldEntry)) {
+        Msg(s->m_wndCurrentKeysList,LB_SETITEMDATA,row,reinterpret_cast<LPARAM>(newEntry));
+        break;
+    }
+}
+void UpdateTable(S_RibbonKeyboardCustomizeDialog* s) {
+    impl__UpdateAccelTable_CKeyboardManager__QEAAHPEAVCMultiDocTemplate__PEAUtagACCEL__HPEAVCFrameWnd___Z(impl__afxKeyboardManager__3PEAVCKeyboardManager__EA,s->m_pSelTemplate,s->m_lpAccel,s->m_nAccelSize,nullptr);
+}
+}
+
 // Symbol: ??0CMFCRibbonKeyboardCustomizeDialog@@QEAA@PEAVCMFCRibbonBar@@PEAVCWnd@@@Z
 extern "C" void* MS_ABI impl___0CMFCRibbonKeyboardCustomizeDialog__QEAA_PEAVCMFCRibbonBar__PEAVCWnd___Z(
     void* pThis, void* ribbonBar, void* parent) {
-    (void)ribbonBar;
-    (void)parent;
+    // Retail 0x10cc20; the auto-populate flag at +0xa0c is intentionally untouched.
+    impl___0CDialogEx__QEAA_IPEAVCWnd___Z(static_cast<CDialogEx*>(pThis),0x42b4,static_cast<CWnd*>(parent));
+    Install(pThis,g_retailVft_CMFCRibbonKeyboardCustomizeDialog);
+    auto* self=static_cast<S_RibbonKeyboardCustomizeDialog*>(pThis);
+    new(self->m_strDescription) CString;
+    new(self->m_strAssignedTo) CString;
+    Control(self->m_wndAssignedToTitle,g_retailVft_CStatic);
+    Control(self->m_wndViewIcon,g_retailVft_CStatic);
+    Control(self->m_wndRemoveButton,g_retailVft_CButton);
+    Control(self->m_wndAssignButton,g_retailVft_CButton);
+    Control(self->m_wndCurrentKeysList,g_retailVft_CListBox);
+    Control(self->m_wndCategoryList,g_retailVft_CListBox);
+    Control(self->m_wndViewTypeList,g_retailVft_CComboBox);
+    impl___0CMFCAcceleratorKeyAssignCtrl__QEAA_XZ(self->m_wndNewKey);
+    Install(self->m_wndNewKey,g_retailVft_CMFCAcceleratorKeyAssignCtrl);
+    impl___0CMFCRibbonCommandsListBox__QEAA_PEAVCMFCRibbonBar__HHH_Z(self->m_wndCommandsList,ribbonBar,FALSE,FALSE,TRUE);
+    Description(self)=L"";
+    Assigned(self)=L"";
+    self->m_pRibbonBar=ribbonBar;
+    self->m_pParentFrame=impl__GetParentFrame_CWnd__QEBAPEAVCFrameWnd__XZ(static_cast<CWnd*>(ribbonBar));
+    self->m_hAccelTable=nullptr;
+    self->m_lpAccel=nullptr;
+    self->m_nAccelSize=0;
+    self->m_pSelTemplate=nullptr;
+    self->m_pSelButton=nullptr;
+    self->m_pSelEntry=nullptr;
     return pThis;
 }
 
-// The retail destructor releases the accelerator array and tears down nine
-// embedded controls and two CString members. This remains a stub: the existing
-// constructor above does not initialize those members, so applying retail
-// cleanup to objects built by it could free uninitialized state.
 // Symbol: ??1CMFCRibbonKeyboardCustomizeDialog@@UEAA@XZ
 extern "C" void MS_ABI impl___1CMFCRibbonKeyboardCustomizeDialog__UEAA_XZ(void* pThis) {
-    (void)pThis;
+    // Retail 0x10ce40: the accelerator handle is borrowed, the copied array is owned.
+    Install(pThis,g_retailVft_CMFCRibbonKeyboardCustomizeDialog);
+    auto* self=static_cast<S_RibbonKeyboardCustomizeDialog*>(pThis);
+    std::free(self->m_lpAccel);
+    impl___1CMFCRibbonCommandsListBox__UEAA_XZ(self->m_wndCommandsList);
+    impl___1CMFCAcceleratorKeyAssignCtrl__UEAA_XZ(self->m_wndNewKey);
+    impl___1CComboBox__UEAA_XZ(reinterpret_cast<CComboBox*>(self->m_wndViewTypeList));
+    impl___1CListBox__UEAA_XZ(reinterpret_cast<CListBox*>(self->m_wndCategoryList));
+    impl___1CListBox__UEAA_XZ(reinterpret_cast<CListBox*>(self->m_wndCurrentKeysList));
+    impl___1CButton__UEAA_XZ(reinterpret_cast<CButton*>(self->m_wndAssignButton));
+    impl___1CButton__UEAA_XZ(reinterpret_cast<CButton*>(self->m_wndRemoveButton));
+    impl___1CStatic__UEAA_XZ(reinterpret_cast<CStatic*>(self->m_wndViewIcon));
+    impl___1CStatic__UEAA_XZ(reinterpret_cast<CStatic*>(self->m_wndAssignedToTitle));
+    Assigned(self).~CString();
+    Description(self).~CString();
+    // CDialogEx's inline teardown destroys its brush and CDialogImpl before CDialog.
+    if(auto brush=Field<HBRUSH>(pThis,0x148)) ::DeleteObject(brush);
+    OpenMfcReleaseDialogExBackground(static_cast<CDialogEx*>(pThis));
+    impl___1CDialogImpl__MEAA_XZ(static_cast<char*>(pThis)+0x158);
+    impl___1CDialog__UEAA_XZ(static_cast<CDialog*>(pThis));
 }
 
-// Retail (RVA 0x10dcf0, mfc140u): reject a null ACCEL pointer, format through
-// CMFCAcceleratorKey::Format, then send LB_ADDSTRING (0x180) and LB_SETITEMDATA
-// (0x19a) to the current-keys list. The HWND load is from this+0x560 (list
-// member +0x40). The existing OpenMFC Format thunk has documented key-character
-// differences from retail, so this call inherits that approximation.
 // Symbol: ?AddKeyEntry@CMFCRibbonKeyboardCustomizeDialog@@IEAAXPEAUtagACCEL@@@Z
 extern "C" void MS_ABI impl__AddKeyEntry_CMFCRibbonKeyboardCustomizeDialog__IEAAXPEAUtagACCEL___Z(
     void* pThis, LPACCEL pEntry) {
@@ -156,8 +219,6 @@ extern "C" void MS_ABI impl__AddKeyEntry_CMFCRibbonKeyboardCustomizeDialog__IEAA
                   reinterpret_cast<LPARAM>(pEntry));
 }
 
-// Retail (RVA 0x10cf70, mfc140u): nine DDX_Control calls followed by two
-// DDX_Text calls. There is no base DoDataExchange call in the retail body.
 // Symbol: ?DoDataExchange@CMFCRibbonKeyboardCustomizeDialog@@MEAAXPEAVCDataExchange@@@Z
 extern "C" void MS_ABI impl__DoDataExchange_CMFCRibbonKeyboardCustomizeDialog__MEAAXPEAVCDataExchange___Z(
     void* pThis, void* pDX) {
@@ -177,76 +238,153 @@ extern "C" void MS_ABI impl__DoDataExchange_CMFCRibbonKeyboardCustomizeDialog__M
         pDX, kIdcAssignedTo, self->m_strAssignedTo);
 }
 
-// Retail mfc140u disassembly (OnAssign entry RVA 0x10d430) replaces the
-// accelerator array, retargets list-item data for retained entries, updates the
-// keyboard manager's accelerator table, adds the new key entry, resets the new-key
-// control, calls the body at RVA 0x10ddc0 (mfc140u), then returns focus to the commands list.
-// That update body is disassembled separately but is not exported under a name in
-// the Unicode map. Keep this handler stubbed rather than partially reproducing its
-// coupled allocation, ribbon, keyboard-manager, and UI paths.
 // Symbol: ?OnAssign@CMFCRibbonKeyboardCustomizeDialog@@IEAAXXZ
 extern "C" void MS_ABI impl__OnAssign_CMFCRibbonKeyboardCustomizeDialog__IEAAXXZ(void* pThis) {
-    (void)pThis;
+    // Retail 0x10d430.
+    auto* self=static_cast<S_RibbonKeyboardCustomizeDialog*>(pThis);
+    Ensure(self->m_lpAccel && self->m_pSelButton && Defined(self));
+    auto& key=NewKey(self);
+    key.cmd=static_cast<WORD>(static_cast<CMFCRibbonBaseElement*>(self->m_pSelButton)->m_nID);
+    ACCEL* old=self->m_lpAccel;
+    self->m_lpAccel=static_cast<LPACCEL>(impl___2_YAPEAX_K_Z(std::size_t(self->m_nAccelSize+1)*sizeof(ACCEL)));
+    Ensure(self->m_lpAccel!=nullptr);
+    std::memcpy(self->m_lpAccel,old,std::size_t(self->m_nAccelSize)*sizeof(ACCEL));
+    int rows=static_cast<int>(Msg(self->m_wndCurrentKeysList,LB_GETCOUNT));
+    for(int i=0;i<self->m_nAccelSize;++i) RetargetEntry(self,old+i,self->m_lpAccel+i,rows);
+    self->m_lpAccel[self->m_nAccelSize++]=key;
+    std::free(old);
+    UpdateTable(self);
+    impl__AddKeyEntry_CMFCRibbonKeyboardCustomizeDialog__IEAAXPEAUtagACCEL___Z(pThis,self->m_lpAccel+self->m_nAccelSize-1);
+    impl__ResetKey_CMFCAcceleratorKeyAssignCtrl__QEAAXXZ(self->m_wndNewKey);
+    impl__OnUpdateNewShortcutKey_CMFCRibbonKeyboardCustomizeDialog__IEAAXXZ(pThis);
+    ::SetFocus(W(self->m_wndCommandsList)->m_hWnd);
 }
 
-// The ANSI-twin symbol-resolved body was disassembled; the Unicode map has no
-// named RVA for this handler. It calls base initialization, populates category
-// and command UI from ribbon/template state, and performs resource-dependent
-// shortcut setup. Kept stubbed rather than partially implementing those coupled
-// initialization and UI paths.
 // Symbol: ?OnInitDialog@CMFCRibbonKeyboardCustomizeDialog@@MEAAHXZ
 extern "C" int MS_ABI impl__OnInitDialog_CMFCRibbonKeyboardCustomizeDialog__MEAAHXZ(void* pThis) {
-    (void)pThis;
-    return 0;
+    // Retail 0x10d080.
+    impl__OnInitDialog_CDialog__UEAAHXZ(static_cast<CDialog*>(pThis));
+    Ensure(impl__afxKeyboardManager__3PEAVCKeyboardManager__EA!=nullptr);
+    auto* self=static_cast<S_RibbonKeyboardCustomizeDialog*>(pThis);
+    auto* bar=static_cast<CMFCRibbonBar*>(self->m_pRibbonBar);
+    if(bar->m_pMainCategory) Msg(self->m_wndCategoryList,LB_ADDSTRING,0,reinterpret_cast<LPARAM>(bar->m_pMainCategory->m_strName.GetString()));
+    for(auto* category:openmfc::ribbon::Array(bar->m_arCategories)) Msg(self->m_wndCategoryList,LB_ADDSTRING,0,reinterpret_cast<LPARAM>(category->m_strName.GetString()));
+    if(Msg(self->m_wndCategoryList,LB_GETCOUNT)>0) {
+        Msg(self->m_wndCategoryList,LB_SETCURSEL,0);
+        impl__OnSelchangeCategory_CMFCRibbonKeyboardCustomizeDialog__IEAAXXZ(pThis);
+    }
+    auto* module=impl__AfxGetModuleState__YAPEAVAFX_MODULE_STATE__XZ();
+    if(self->m_flagA0C) {
+        auto* app=Field<CWinApp*>(module,8);
+        void* manager=app->m_pDocManager;
+        if(manager) {
+            void* pos=VSlot<void* (MS_ABI*)(void*)>(manager,0x30)(manager);
+            while(pos) {
+                void* doc=VSlot<void* (MS_ABI*)(void*,void**)>(manager,0x38)(manager,&pos);
+                if(!openmfc::ribbon_side::IsKindOf(doc,"CMultiDocTemplate") || !Field<HACCEL>(doc,0xf8)) continue;
+                bool duplicate=false;
+                for(int i=0;i<Msg(self->m_wndViewTypeList,CB_GETCOUNT);++i) {
+                    void* prior=reinterpret_cast<void*>(Msg(self->m_wndViewTypeList,CB_GETITEMDATA,i));
+                    if(prior && Field<UINT>(prior,0x98)==Field<UINT>(doc,0x98)) { duplicate=true; break; }
+                }
+                if(duplicate) continue;
+                CString name;
+                VSlot<BOOL (MS_ABI*)(void*,CString*,int)>(doc,0xd8)(doc,&name,2);
+                int index=static_cast<int>(Msg(self->m_wndViewTypeList,CB_ADDSTRING,0,reinterpret_cast<LPARAM>(name.GetString())));
+                Msg(self->m_wndViewTypeList,CB_SETITEMDATA,index,reinterpret_cast<LPARAM>(doc));
+            }
+        }
+    }
+    void* frame=self->m_pParentFrame;
+    if(frame && openmfc::ribbon_side::IsKindOf(frame,"CFrameWnd") && Field<HACCEL>(frame,0xf8)) {
+        CString name;
+        Ensure(Load(name,0x3ef2));
+        int index=static_cast<int>(Msg(self->m_wndViewTypeList,CB_ADDSTRING,0,reinterpret_cast<LPARAM>(name.GetString())));
+        Msg(self->m_wndViewTypeList,CB_SETITEMDATA,index,0);
+        Msg(self->m_wndViewTypeList,CB_SETCURSEL,index);
+        impl__OnSelchangeViewType_CMFCRibbonKeyboardCustomizeDialog__IEAAXXZ(pThis);
+    }
+    if(Msg(self->m_wndViewTypeList,CB_GETCURSEL)==CB_ERR) {
+        Msg(self->m_wndViewTypeList,CB_SETCURSEL,0);
+        impl__OnSelchangeViewType_CMFCRibbonKeyboardCustomizeDialog__IEAAXXZ(pThis);
+    }
+    return TRUE;
 }
 
-// The ANSI-twin body at entry RVA 0x10e660 (mfc140) was disassembled; the Unicode
-// map has no named RVA for this handler. It allocates a replacement accelerator
-// array without the selected entry, retargets list-item data for retained entries,
-// frees the old array, decrements the count, updates the keyboard manager, refreshes
-// command selection, and returns focus to the commands list. This body sends no
-// LB_DELETESTRING message, so do not claim that it removes the selected list row.
-// Kept stubbed because the allocation-failure/assertion and UI paths are not
-// reproduced.
 // Symbol: ?OnRemove@CMFCRibbonKeyboardCustomizeDialog@@IEAAXXZ
 extern "C" void MS_ABI impl__OnRemove_CMFCRibbonKeyboardCustomizeDialog__IEAAXXZ(void* pThis) {
-    (void)pThis;
+    // Retail 0x10d8b0: refresh rebuilds the key list after replacing the array.
+    auto* self=static_cast<S_RibbonKeyboardCustomizeDialog*>(pThis);
+    Ensure(self->m_pSelEntry && self->m_lpAccel);
+    ACCEL* old=self->m_lpAccel;
+    self->m_lpAccel=static_cast<LPACCEL>(impl___2_YAPEAX_K_Z(std::size_t(self->m_nAccelSize-1)*sizeof(ACCEL)));
+    Ensure(self->m_lpAccel!=nullptr);
+    int rows=static_cast<int>(Msg(self->m_wndCurrentKeysList,LB_GETCOUNT));
+    int destination=0;
+    for(int i=0;i<self->m_nAccelSize;++i) if(old+i!=self->m_pSelEntry) {
+        self->m_lpAccel[destination]=old[i];
+        RetargetEntry(self,old+i,self->m_lpAccel+destination,rows);
+        ++destination;
+    }
+    std::free(old);
+    --self->m_nAccelSize;
+    UpdateTable(self);
+    impl__OnSelchangeCommandsList_CMFCRibbonKeyboardCustomizeDialog__IEAAXXZ(pThis);
+    ::SetFocus(W(self->m_wndCommandsList)->m_hWnd);
 }
 
-// The ANSI-twin symbol-resolved body was disassembled; the Unicode map has no
-// named RVA for this handler. It performs resource-backed reset confirmation and,
-// only on the affirmative branch, resets selection/accelerator state through
-// framework and view helpers. Kept stubbed rather than partially applying a reset
-// without those coupled resource/module-state and view-update paths.
 // Symbol: ?OnResetAll@CMFCRibbonKeyboardCustomizeDialog@@IEAAXXZ
 extern "C" void MS_ABI impl__OnResetAll_CMFCRibbonKeyboardCustomizeDialog__IEAAXXZ(void* pThis) {
-    (void)pThis;
+    // Retail 0x10da50.
+    CString prompt;
+    Ensure(Load(prompt,0x3ef3));
+    if(impl__AfxMessageBox__YAHPEB_WII_Z(prompt,0x24,0)!=IDYES) return;
+    auto* self=static_cast<S_RibbonKeyboardCustomizeDialog*>(pThis);
+    impl__ResetAll_CKeyboardManager__QEAAXXZ(static_cast<CKeyboardManager*>(impl__afxKeyboardManager__3PEAVCKeyboardManager__EA));
+    if(self->m_pParentFrame) Msg(self->m_pParentFrame,impl__AFX_WM_RESETKEYBOARD__3IA);
+    impl__OnSelchangeViewType_CMFCRibbonKeyboardCustomizeDialog__IEAAXXZ(pThis);
+    impl__OnSelchangeCommandsList_CMFCRibbonKeyboardCustomizeDialog__IEAAXXZ(pThis);
 }
 
-// The ANSI-twin symbol-resolved body was disassembled; the Unicode map has no
-// named RVA for this handler. It calls UpdateData(TRUE), refreshes the command
-// list from the selected category, resets the shortcut control, and updates the
-// command selection when rows exist. Kept stubbed because those internal ribbon
-// item/list helper paths are not faithfully represented here.
 // Symbol: ?OnSelchangeCategory@CMFCRibbonKeyboardCustomizeDialog@@IEAAXXZ
 extern "C" void MS_ABI impl__OnSelchangeCategory_CMFCRibbonKeyboardCustomizeDialog__IEAAXXZ(void* pThis) {
-    (void)pThis;
+    // Retail 0x10d640.
+    impl__UpdateData_CWnd__QEAAHH_Z(W(pThis),TRUE);
+    auto* self=static_cast<S_RibbonKeyboardCustomizeDialog*>(pThis);
+    int index=static_cast<int>(Msg(self->m_wndCategoryList,LB_GETCURSEL));
+    auto* bar=static_cast<CMFCRibbonBar*>(self->m_pRibbonBar);
+    CMFCRibbonCategory* category=bar->m_pMainCategory;
+    if(!category || --index>=0) category=impl__GetCategory_CMFCRibbonBar__QEBAPEAVCMFCRibbonCategory__H_Z(bar,index);
+    impl__FillFromCategory_CMFCRibbonCommandsListBox__QEAAXPEAVCMFCRibbonCategory___Z(self->m_wndCommandsList,category);
+    Enable(self->m_wndNewKey,FALSE);
+    if(Msg(self->m_wndCommandsList,LB_GETCOUNT)>0) {
+        Msg(self->m_wndCommandsList,LB_SETCURSEL,0);
+        impl__OnSelchangeCommandsList_CMFCRibbonKeyboardCustomizeDialog__IEAAXXZ(pThis);
+    }
 }
 
-// The ANSI-twin symbol-resolved body was disassembled; the Unicode map has no
-// named RVA for this handler. It reads the selected command, updates description
-// and selected-button state, scans accelerator entries, and changes assign-button
-// state before UpdateData(FALSE). Kept stubbed because command-item and ribbon
-// element lookup/update paths cannot be faithfully represented by this stub.
 // Symbol: ?OnSelchangeCommandsList@CMFCRibbonKeyboardCustomizeDialog@@IEAAXXZ
 extern "C" void MS_ABI impl__OnSelchangeCommandsList_CMFCRibbonKeyboardCustomizeDialog__IEAAXXZ(void* pThis) {
-    (void)pThis;
+    // Retail 0x10d6f0.
+    auto* self=static_cast<S_RibbonKeyboardCustomizeDialog*>(pThis);
+    Description(self).Empty();
+    Msg(self->m_wndCurrentKeysList,LB_RESETCONTENT);
+    impl__OnSelchangeCurrentKeysList_CMFCRibbonKeyboardCustomizeDialog__IEAAXXZ(pThis);
+    int index=static_cast<int>(Msg(self->m_wndCommandsList,LB_GETCURSEL));
+    BOOL enabled=index!=LB_ERR;
+    if(!enabled) self->m_pSelButton=nullptr;
+    else {
+        auto* element=reinterpret_cast<CMFCRibbonBaseElement*>(Msg(self->m_wndCommandsList,LB_GETITEMDATA,index));
+        self->m_pSelButton=element;
+        auto* frame=impl__GetTopLevelFrame_CWnd__QEBAPEAVCFrameWnd__XZ(W(pThis));
+        if(frame && frame->m_hWnd) VSlot<void (MS_ABI*)(void*,UINT,CString*)>(frame,0x2f8)(frame,element->m_nID,&Description(self));
+        if(self->m_lpAccel) for(int i=0;i<self->m_nAccelSize;++i) if(self->m_lpAccel[i].cmd==element->m_nID)
+            impl__AddKeyEntry_CMFCRibbonKeyboardCustomizeDialog__IEAAXPEAUtagACCEL___Z(pThis,self->m_lpAccel+i);
+    }
+    Enable(self->m_wndNewKey,enabled);
+    impl__UpdateData_CWnd__QEAAHH_Z(W(pThis),FALSE);
 }
 
-// The ANSI twin's body (RVA 0x10e5e0, mfc140) disables remove and clears +0xa00
-// when there is no selection; otherwise it stores LB_GETITEMDATA there, throws
-// if that value is null, and enables remove. The corresponding body bytes are
-// shared with mfc140u.
 // Symbol: ?OnSelchangeCurrentKeysList@CMFCRibbonKeyboardCustomizeDialog@@IEAAXXZ
 extern "C" void MS_ABI impl__OnSelchangeCurrentKeysList_CMFCRibbonKeyboardCustomizeDialog__IEAAXXZ(
     void* pThis) {
@@ -270,22 +408,72 @@ extern "C" void MS_ABI impl__OnSelchangeCurrentKeysList_CMFCRibbonKeyboardCustom
         reinterpret_cast<CWnd*>(self->m_wndRemoveButton), TRUE);
 }
 
-// The ANSI-twin symbol-resolved body was disassembled; the Unicode map has no
-// named RVA for this handler. It clears the current accelerator/template state,
-// frees the accelerator array, reads the view selection, resolves a template or
-// frame accelerator table, and rebuilds state before refreshing command selection.
-// Kept stubbed because the resource/template lookup and helper paths are coupled.
 // Symbol: ?OnSelchangeViewType@CMFCRibbonKeyboardCustomizeDialog@@IEAAXXZ
 extern "C" void MS_ABI impl__OnSelchangeViewType_CMFCRibbonKeyboardCustomizeDialog__IEAAXXZ(void* pThis) {
-    (void)pThis;
+    // Retail 0x10db40.
+    auto* self=static_cast<S_RibbonKeyboardCustomizeDialog*>(pThis);
+    self->m_hAccelTable=nullptr;
+    self->m_pSelTemplate=nullptr;
+    if(self->m_lpAccel) { std::free(self->m_lpAccel); self->m_lpAccel=nullptr; }
+    int index=static_cast<int>(Msg(self->m_wndViewTypeList,CB_GETCURSEL));
+    if(index==CB_ERR) { Msg(self->m_wndViewIcon,STM_SETICON,0); return; }
+    void* doc=reinterpret_cast<void*>(Msg(self->m_wndViewTypeList,CB_GETITEMDATA,index));
+    HICON icon=nullptr;
+    if(doc) {
+        auto id=MAKEINTRESOURCEW(Field<WORD>(doc,0x98));
+        icon=::LoadIconW(impl__AfxFindResourceHandle__YAPEAUHINSTANCE____PEB_W0_Z(id,RT_GROUP_ICON),id);
+        self->m_hAccelTable=Field<HACCEL>(doc,0xf8);
+    } else if(self->m_pParentFrame && openmfc::ribbon_side::IsKindOf(self->m_pParentFrame,"CFrameWnd")) {
+        icon=reinterpret_cast<HICON>(::GetClassLongPtrW(W(self->m_pParentFrame)->m_hWnd,GCLP_HICON));
+        self->m_hAccelTable=Field<HACCEL>(self->m_pParentFrame,0xf8);
+    }
+    if(!icon) icon=::LoadIconW(nullptr,IDI_APPLICATION);
+    Msg(self->m_wndViewIcon,STM_SETICON,reinterpret_cast<WPARAM>(icon));
+    Ensure(self->m_hAccelTable!=nullptr);
+    self->m_nAccelSize=::CopyAcceleratorTableW(self->m_hAccelTable,nullptr,0);
+    self->m_lpAccel=static_cast<LPACCEL>(impl___2_YAPEAX_K_Z(std::size_t(self->m_nAccelSize)*sizeof(ACCEL)));
+    Ensure(self->m_lpAccel!=nullptr);
+    ::CopyAcceleratorTableW(self->m_hAccelTable,self->m_lpAccel,self->m_nAccelSize);
+    self->m_pSelTemplate=doc;
+    impl__OnSelchangeCommandsList_CMFCRibbonKeyboardCustomizeDialog__IEAAXXZ(pThis);
 }
 
-// The named export has no mfc140u map entry, but OnAssign calls the body at
-// RVA 0x10ddc0 (mfc140u). That body checks the new-key ACCEL against existing
-// entries, resolves the matching ribbon command, and updates command description
-// and control state. It remains stubbed rather than approximating those coupled
-// command/ribbon lookup and UI operations.
 // Symbol: ?OnUpdateNewShortcutKey@CMFCRibbonKeyboardCustomizeDialog@@IEAAXXZ
 extern "C" void MS_ABI impl__OnUpdateNewShortcutKey_CMFCRibbonKeyboardCustomizeDialog__IEAAXXZ(void* pThis) {
-    (void)pThis;
+    // Retail 0x10ddc0: only FVIRTKEY/FSHIFT/FCONTROL/FALT participate in matching.
+    auto* self=static_cast<S_RibbonKeyboardCustomizeDialog*>(pThis);
+    Assigned(self).Empty();
+    impl__ShowWindow_CWnd__QEAAHH_Z(W(self->m_wndAssignedToTitle),SW_HIDE);
+    Enable(self->m_wndAssignButton,FALSE);
+    if(Defined(self)) {
+        Ensure(self->m_lpAccel!=nullptr);
+        auto& key=NewKey(self);
+        ACCEL* match=nullptr;
+        for(int i=0;i<self->m_nAccelSize;++i) if(self->m_lpAccel[i].key==key.key && ((self->m_lpAccel[i].fVirt^key.fVirt)&0x1d)==0) { match=self->m_lpAccel+i; break; }
+        if(match) {
+            auto* element=impl__FindByID_CMFCRibbonBar__QEBAPEAVCMFCRibbonBaseElement__IHH_Z(static_cast<CMFCRibbonBar*>(self->m_pRibbonBar),match->cmd,FALSE,FALSE);
+            if(element) {
+                Assigned(self)=element->m_strText;
+                if(Assigned(self).IsEmpty()) {
+                    VSlot<void (MS_ABI*)(void*)>(element,0x368)(element);
+                    // CString is returned by value in a hidden result slot.
+                    alignas(CString) unsigned char storage[sizeof(CString)];
+                    auto* tooltip=reinterpret_cast<CString*>(storage);
+                    VSlot<CString* (MS_ABI*)(void*,CString*)>(element,0x190)(element,tooltip);
+                    Assigned(self)=*tooltip;
+                    tooltip->~CString();
+                }
+            } else {
+                Assigned(self)=L"????";
+                CString resource;
+                Load(resource,match->cmd);
+                if(!resource.IsEmpty()) impl__AfxExtractSubString__YAHAEAV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL__PEB_WH_W_Z(&Assigned(self),resource,1,L'\n');
+            }
+        } else {
+            Ensure(Load(Assigned(self),0x3e89));
+            Enable(self->m_wndAssignButton,TRUE);
+        }
+        impl__ShowWindow_CWnd__QEAAHH_Z(W(self->m_wndAssignedToTitle),SW_SHOW);
+    }
+    impl__UpdateData_CWnd__QEAAHH_Z(W(pThis),FALSE);
 }

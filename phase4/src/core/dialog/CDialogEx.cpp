@@ -368,3 +368,8 @@ extern "C" void MS_ABI impl__SetBackgroundImage_CDialogEx__QEAAXPEAUHBITMAP____W
         InvalidateRect(pThis->m_hWnd, nullptr, TRUE);
     }
 }
+
+// Called by derived inline destructors whose retail base teardown is materialized in a thunk.
+extern "C" void OpenMfcReleaseDialogExBackground(CDialogEx* dialog) {
+    g_dialogExBackgroundState.erase(dialog);
+}

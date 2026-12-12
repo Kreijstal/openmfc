@@ -5,6 +5,7 @@
 
 #include "detail/FilecoreSupport.h"
 #include "detail/StrcoreSupport.h"
+#include "detail/FrameVirtualCall.h"
 
 // OpenMFC: core exported CStringT<wchar_t, StrTraitMFC_DLL> / CSimpleStringT methods.
 //
@@ -257,12 +258,16 @@ extern "C" int MS_ABI impl__AfxComparePath__YAHPEB_W0_Z(const wchar_t* pszPath1,
     return (nLen1 < nLen2) ? -1 : 1;
 }
 // AfxMessageBox (text)
+extern "C" int MS_ABI impl__ShowAppMessageBox_CWinApp__SAHPEAV1_PEB_WII_Z(
+    CWinApp*, const wchar_t*, unsigned int, unsigned int);
 // Symbol: ?AfxMessageBox@@YAHPEB_WII@Z
 extern "C" int MS_ABI impl__AfxMessageBox__YAHPEB_WII_Z(const wchar_t* lpszText, UINT nType, UINT nIDHelp)
 {
-    CWnd* pMainWnd = AfxGetMainWnd();
-    HWND hWnd = (pMainWnd != nullptr) ? pMainWnd->GetSafeHwnd() : nullptr;
-    return ::MessageBoxW(hWnd, lpszText, AfxGetApp() ? AfxGetApp()->m_pszAppName : L"OpenMFC", nType);
+    // Retail 0x1cec10: let the current application's virtual hook choose the UI.
+    CWinApp* app = AfxGetApp();
+    if (app)
+        return openmfc::detail::FrameSlotCall<0x178, int>(app, lpszText, nType, nIDHelp);
+    return impl__ShowAppMessageBox_CWinApp__SAHPEAV1_PEB_WII_Z(nullptr, lpszText, nType, nIDHelp);
 }
 // AfxMessageBox (ID)
 // Symbol: ?AfxMessageBox@@YAHIII@Z
