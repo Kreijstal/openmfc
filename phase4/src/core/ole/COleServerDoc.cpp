@@ -2624,12 +2624,12 @@ extern "C" long MS_ABI impl__QueryGetData_XDataObject_COleServerDoc__UEAAJPEAUta
 
 // Symbol: ?ReactivateAndUndo@XOleInPlaceObject@COleServerDoc@@UEAAJXZ
 // Retail mfc140u RVA 0x269a40.
+// EH map 0x3962e9 catches only CException* and preserves E_UNEXPECTED.
 extern "C" long MS_ABI impl__ReactivateAndUndo_XOleInPlaceObject_COleServerDoc__UEAAJXZ(void* part) {
     auto* document = DocFromPart(part,kOff_m_xOleInPlaceObject);
     openmfc::detail::CmdTargetModuleScope state(document->m_pModuleState);
     try { return openmfc::ole_dialog_abi::Call<97,BOOL>(document) ? S_OK : INPLACE_E_NOTUNDOABLE; }
     catch (CException* error) { if(error)error->Delete(); return E_UNEXPECTED; }
-    catch (...) { return E_UNEXPECTED; }
 }
 
 // Symbol: ?ResizeBorder@XOleInPlaceActiveObject@COleServerDoc@@UEAAJPEBUtagRECT@@PEAUIOleInPlaceUIWindow@@H@Z
@@ -2778,12 +2778,12 @@ HRESULT STDMETHODCALLTYPE COleServerDoc::XOleObject::SetClientSite(IOleClientSit
 
 // Symbol: ?SetColorScheme@XOleObject@COleServerDoc@@UEAAJPEAUtagLOGPALETTE@@@Z
 // Retail mfc140u RVA 0x269190.
+// EH map 0x3978d5 catches only CException* and preserves E_NOTIMPL.
 extern "C" long MS_ABI impl__SetColorScheme_XOleObject_COleServerDoc__UEAAJPEAUtagLOGPALETTE___Z(void* part, void* palette) {
     auto* document = DocFromPart(part,kOff_m_xOleObject);
     openmfc::detail::CmdTargetModuleScope state(document->m_pModuleState);
     try { return openmfc::ole_dialog_abi::Call<29,BOOL>(document->COleServerDoc::GetEmbeddedItem(),static_cast<LOGPALETTE*>(palette)) ? S_OK : E_NOTIMPL; }
     catch (CException* error) { if(error)error->Delete(); return E_NOTIMPL; }
-    catch (...) { return E_NOTIMPL; }
 }
 
 // COleServerDoc::XDataObject::SetData -- retail RVA 0x269430 (mfc140u):
@@ -2799,6 +2799,7 @@ extern "C" long MS_ABI impl__SetData_XDataObject_COleServerDoc__UEAAJPEAUtagFORM
 
 // Symbol: ?SetExtent@XOleObject@COleServerDoc@@UEAAJKPEAUtagSIZE@@@Z
 // Retail mfc140u RVA 0x268da0.
+// EH map 0x3977c9 catches only CException*; funclet 0x2c2648 processes then deletes it.
 extern "C" long MS_ABI impl__SetExtent_XOleObject_COleServerDoc__UEAAJKPEAUtagSIZE___Z(void* part, unsigned long aspect, SIZE* extent) {
     auto* document = DocFromPart(part,kOff_m_xOleObject);
     openmfc::detail::CmdTargetModuleScope state(document->m_pModuleState);
@@ -2806,8 +2807,7 @@ extern "C" long MS_ABI impl__SetExtent_XOleObject_COleServerDoc__UEAAJKPEAUtagSI
     try {
         SIZE copy = *extent;
         return openmfc::ole_dialog_abi::Call<26,BOOL>(document->COleServerDoc::GetEmbeddedItem(),aspect,&copy) ? S_OK : E_FAIL;
-    } catch (CException* error) { if(error)error->Delete(); return E_UNEXPECTED; }
-    catch (...) { return E_UNEXPECTED; }
+    } catch (CException* error) { return ProcessAndDelete(error); }
 }
 
 // COleServerDoc::XOleObject::SetHostNames(LPCOLESTR, LPCOLESTR) -- retail RVA
