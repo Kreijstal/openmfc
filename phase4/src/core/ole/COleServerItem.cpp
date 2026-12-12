@@ -6,6 +6,7 @@
 #include "detail/OlecoreSupport.h"
 #include "detail/OleDialogAbi.h"
 #include "detail/OleDataSourceSupport.h"
+#include "detail/OleDocumentItemsSupport.h"
 #include "detail/OleObjectDescriptorSupport.h"
 #include "detail/CCmdTargetVirtualsSupport.h"
 
@@ -163,6 +164,10 @@ extern "C" void MS_ABI impl__AddOtherClipboardData_COleServerItem__QEAAXPEAVCOle
 extern "C" void MS_ABI impl__CacheData_COleDataSource__QEAAXGPEAUtagSTGMEDIUM__PEAUtagFORMATETC___Z(COleDataSource*, unsigned short, STGMEDIUM*, FORMATETC*);
 extern "C" void MS_ABI impl__CommitItems_COleDocument__QEAAXHPEAUIStorage___Z(COleDocument*, int, IStorage*);
 extern "C" long MS_ABI impl__Process_COleException__SAJPEBVCException___Z(const CException*);
+extern "C" int MS_ABI impl__OnRenderData_CItemDataSource_COleServerItem__MEAAHPEAUtagFORMATETC__PEAUtagSTGMEDIUM___Z(void*, FORMATETC*, STGMEDIUM*);
+extern "C" int MS_ABI impl__OnRenderFileData_CItemDataSource_COleServerItem__MEAAHPEAUtagFORMATETC__PEAVCFile___Z(void*, FORMATETC*, void*);
+extern "C" int MS_ABI impl__OnRenderGlobalData_CItemDataSource_COleServerItem__MEAAHPEAUtagFORMATETC__PEAPEAX_Z(void*, FORMATETC*, void**);
+extern "C" int MS_ABI impl__OnSetData_CItemDataSource_COleServerItem__MEAAHPEAUtagFORMATETC__PEAUtagSTGMEDIUM__H_Z(void*, FORMATETC*, STGMEDIUM*, int);
 
 // Retail's OLE_NOTIFICATION values. Read out of the NotifyClient switch at RVA
 // 0x268ef0 (cases 0,1,2,3 select SendOnDataChange / SendOnSave / SendOnClose /
@@ -273,11 +278,33 @@ ServerItemAdviseView* AdviseView(COleServerItem* pItem)
 // COleServerItem::CItemDataSource is embedded in the retail item at +0x70:
 // each CItemDataSource override starts with `add $-0x70,%rcx` (RVAs
 // 0x26b7f0 / 0x26b810 / 0x26b830 / 0x26b890, mfc140u).
-constexpr unsigned int kItemDataSourceOffset = 0x70;
+constexpr size_t kItemDataSourceOffset = offsetof(openmfc::detail::oledocitems::ServerDataSourceImage, source);
 COleServerItem* ItemFromDataSource(void* pDataSource)
 {
     return reinterpret_cast<COleServerItem*>(
         static_cast<unsigned char*>(pDataSource) - kItemDataSourceOffset);
+}
+
+// Retail constructor 0x269ed0-0x269edc embeds an owner-reflecting source.
+// No extra members: the owner is recovered by the retail -0x70 adjustment.
+class ItemDataSource final : public COleDataSource {
+public:
+    BOOL OnRenderGlobalData(FORMATETC* f, HGLOBAL* h) override {
+        return impl__OnRenderGlobalData_CItemDataSource_COleServerItem__MEAAHPEAUtagFORMATETC__PEAPEAX_Z(this, f, h);
+    }
+    BOOL OnRenderFileData(FORMATETC* f, CFile* file) override {
+        return impl__OnRenderFileData_CItemDataSource_COleServerItem__MEAAHPEAUtagFORMATETC__PEAVCFile___Z(this, f, file);
+    }
+    BOOL OnRenderData(FORMATETC* f, STGMEDIUM* medium) override {
+        return impl__OnRenderData_CItemDataSource_COleServerItem__MEAAHPEAUtagFORMATETC__PEAUtagSTGMEDIUM___Z(this, f, medium);
+    }
+    BOOL OnSetData(FORMATETC* f, STGMEDIUM* medium, BOOL release) override {
+        return impl__OnSetData_CItemDataSource_COleServerItem__MEAAHPEAUtagFORMATETC__PEAUtagSTGMEDIUM__H_Z(this, f, medium, release);
+    }
+};
+static_assert(sizeof(ItemDataSource) == sizeof(COleDataSource));
+ItemDataSource* ItemSource(COleServerItem* item) {
+    return reinterpret_cast<ItemDataSource*>(reinterpret_cast<BYTE*>(item) + kItemDataSourceOffset);
 }
 
 // _AfxOleCreateDC (internal, RVA 0x260690, mfc140u): a NULL target device
@@ -343,11 +370,23 @@ COleServerItem::COleServerItem(COleServerDoc* pServerDoc, BOOL bAutoDelete)
     m_dwRef=0; // retail 0x269efb
     memset(_oleserveritem_padding, 0, sizeof(_oleserveritem_padding));
     OpenMFC_InstallServerItemInterfaces(this);
-    // Retail 0x269f74: AddItem (document slot 73) attaches the item.
-    m_pDocument = nullptr;
-    GetServerItemState(this, true);
-    if (pServerDoc) openmfc::ole_dialog_abi::Call<73, void>(pServerDoc, static_cast<CDocItem*>(this));
-    impl__AfxOleLockApp__YAXXZ();
+    auto* source = new(ItemSource(this)) ItemDataSource;
+    try {
+        // Retail 0x269f29 changes m_dataSource.m_nGrowBy (+0xc0) to one.
+        openmfc::detail::OleDataSourceAccess::Grow(source) = 1;
+        FORMATETC format{CF_METAFILEPICT, nullptr, DVASPECT_CONTENT, -1, TYMED_MFPICT};
+        auto* entry = impl__GetCacheEntry_COleDataSource__IEAAPEAUAFX_DATACACHE_ENTRY__PEAUtagFORMATETC__W4tagDATADIR___Z(source, &format, DATADIR_GET);
+        // Retail 0x269f64-0x269f6e: advertise delayed rendering, no medium yet.
+        memset(&entry->m_stgMedium, 0, sizeof(entry->m_stgMedium));
+        // Retail 0x269f74: AddItem (document slot 73) attaches the item.
+        m_pDocument = nullptr;
+        GetServerItemState(this, true);
+        if (pServerDoc) openmfc::ole_dialog_abi::Call<73, void>(pServerDoc, static_cast<CDocItem*>(this));
+        impl__AfxOleLockApp__YAXXZ();
+    } catch (...) {
+        source->~ItemDataSource();
+        throw;
+    }
 }
 extern "C" void MS_ABI impl__OnFinalRelease_COleServerItem__UEAAXXZ(COleServerItem*);
 void COleServerItem::OnFinalRelease() { impl__OnFinalRelease_COleServerItem__UEAAXXZ(this); }
@@ -373,6 +412,7 @@ COleServerItem::~COleServerItem() {
         openmfc::ole_dialog_abi::Call<74, void>(doc, static_cast<CDocItem*>(this));
     }
     impl__AfxOleUnlockApp__YAXXZ();
+    ItemSource(this)->~ItemDataSource();
     RemoveServerItemState(this);
 }
 // The four drawing/extent methods below are OpenMFC's own reduced model, NOT
@@ -427,10 +467,7 @@ void COleServerItem::Serialize(CArchive& ar) {
     CDocItem::Serialize(ar);
 }
 COleDataSource* COleServerItem::GetDataSource() {
-    ServerItemState* state = GetServerItemState(this, true);
-    if (!state) return nullptr;
-    if (!state->dataSource) state->dataSource = new COleDataSource();
-    return state->dataSource;
+    return ItemSource(this);
 }
 void COleServerItem::CopyToClipboard(BOOL bIncludeLink) {
     (void)bIncludeLink;
@@ -1842,13 +1879,8 @@ extern "C" long MS_ABI impl__IsUpToDate_XOleObject_COleServerItem__UEAAJXZ(void*
 // (`lea -0x58(%rcx),%rsi` at 0x252af0 in COleDataSource::XDataObject::GetData)
 // -- 0xc8 - 0x58 == 0x70.
 //
-// The four are transcribed with the retail -0x70 adjustment (mfc140u RVAs
-// 0x26b830 / 0x26b810 / 0x26b7f0 / 0x26b890) and reach the item's overrides
-// through this file's export thunks rather than retail vtable slots 37-40.
-// Reachability note: OpenMFC's COleServerItem::GetDataSource() still hands out
-// a separately allocated COleDataSource, so nothing yet installs a
-// CItemDataSource vtable at item+0x70 -- these run only for a data source
-// embedded the retail way.
+// The constructor installs these callbacks at +0x70; each dispatches through
+// the owner's retail virtual slot (mfc140u 0x26b7f0-0x26b8ac).
 //---------------------------------------------------------------------------
 
 // COleServerItem::CItemDataSource::OnRenderData(LPFORMATETC, LPSTGMEDIUM) --
@@ -1863,7 +1895,7 @@ extern "C" long MS_ABI impl__IsUpToDate_XOleObject_COleServerItem__UEAAJXZ(void*
 extern "C" int MS_ABI impl__OnRenderData_CItemDataSource_COleServerItem__MEAAHPEAUtagFORMATETC__PEAUtagSTGMEDIUM___Z(
     void* pThis, FORMATETC* lpFormatEtc, STGMEDIUM* lpStgMedium)
 {
-    if (impl__OnRenderData_COleServerItem__UEAAHPEAUtagFORMATETC__PEAUtagSTGMEDIUM___Z(
+    if (openmfc::ole_dialog_abi::Call<39, BOOL>(
             ItemFromDataSource(pThis), lpFormatEtc, lpStgMedium))
         return TRUE;
     return impl__OnRenderData_COleDataSource__UEAAHPEAUtagFORMATETC__PEAUtagSTGMEDIUM___Z(
@@ -1880,7 +1912,7 @@ extern "C" int MS_ABI impl__OnRenderData_CItemDataSource_COleServerItem__MEAAHPE
 extern "C" int MS_ABI impl__OnRenderFileData_CItemDataSource_COleServerItem__MEAAHPEAUtagFORMATETC__PEAVCFile___Z(
     void* pThis, FORMATETC* lpFormatEtc, void* pFile)
 {
-    return impl__OnRenderFileData_COleServerItem__UEAAHPEAUtagFORMATETC__PEAVCFile___Z(
+    return openmfc::ole_dialog_abi::Call<38, BOOL>(
         ItemFromDataSource(pThis), lpFormatEtc, static_cast<CFile*>(pFile));
 }
 
@@ -1894,7 +1926,7 @@ extern "C" int MS_ABI impl__OnRenderFileData_CItemDataSource_COleServerItem__MEA
 extern "C" int MS_ABI impl__OnRenderGlobalData_CItemDataSource_COleServerItem__MEAAHPEAUtagFORMATETC__PEAPEAX_Z(
     void* pThis, FORMATETC* lpFormatEtc, void** phGlobal)
 {
-    return impl__OnRenderGlobalData_COleServerItem__UEAAHPEAUtagFORMATETC__PEAPEAX_Z(
+    return openmfc::ole_dialog_abi::Call<37, BOOL>(
         ItemFromDataSource(pThis), lpFormatEtc, reinterpret_cast<HGLOBAL*>(phGlobal));
 }
 
@@ -1909,7 +1941,7 @@ extern "C" int MS_ABI impl__OnRenderGlobalData_CItemDataSource_COleServerItem__M
 extern "C" int MS_ABI impl__OnSetData_CItemDataSource_COleServerItem__MEAAHPEAUtagFORMATETC__PEAUtagSTGMEDIUM__H_Z(
     void* pThis, FORMATETC* lpFormatEtc, STGMEDIUM* lpStgMedium, int bRelease)
 {
-    return impl__OnSetData_COleServerItem__UEAAHPEAUtagFORMATETC__PEAUtagSTGMEDIUM__H_Z(
+    return openmfc::ole_dialog_abi::Call<40, BOOL>(
         ItemFromDataSource(pThis), lpFormatEtc, lpStgMedium, bRelease);
 }
 

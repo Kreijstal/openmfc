@@ -121,10 +121,12 @@ int COleInsertDialog::CreateItem(COleClientItem* pItem) {
     // Retail mfc140u RVA 0x24d600.
     BOOL result;
     if (m_io.dwFlags & IOF_SELECTCREATEFROMFILE) {
+        // Retail 0x24d61b takes the inline buffer, independently of m_io.lpszFile.
+        const auto* fileName = reinterpret_cast<const wchar_t*>(&m_dwFlags);
         if (m_io.dwFlags & IOF_CHECKLINK)
-            result = impl__CreateLinkFromFile_COleClientItem__QEAAHPEB_WW4tagOLERENDER__GPEAUtagFORMATETC___Z(pItem, m_io.lpszFile, OLERENDER_DRAW, 0, nullptr);
+            result = impl__CreateLinkFromFile_COleClientItem__QEAAHPEB_WW4tagOLERENDER__GPEAUtagFORMATETC___Z(pItem, fileName, OLERENDER_DRAW, 0, nullptr);
         else
-            result = impl__CreateFromFile_COleClientItem__QEAAHPEB_WAEBU_GUID__W4tagOLERENDER__GPEAUtagFORMATETC___Z(pItem, m_io.lpszFile, GUID_NULL, OLERENDER_DRAW, 0, nullptr);
+            result = impl__CreateFromFile_COleClientItem__QEAAHPEB_WAEBU_GUID__W4tagOLERENDER__GPEAUtagFORMATETC___Z(pItem, fileName, GUID_NULL, OLERENDER_DRAW, 0, nullptr);
     } else {
         result = impl__CreateNewItem_COleClientItem__QEAAHAEBU_GUID__W4tagOLERENDER__GPEAUtagFORMATETC___Z(pItem, &m_io.clsid, OLERENDER_DRAW, 0, nullptr);
     }

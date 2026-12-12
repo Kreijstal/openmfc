@@ -519,11 +519,42 @@ extern "C" int MS_ABI impl__OnCreate_CRichEditView__IEAAHPEAUtagCREATESTRUCTW___
     return 0;
 }
 // void CRichEditView::OnDestroy()
-// Retail releases the cached IRichEditOle at 0x284a42 before CView::OnDestroy.
+// Retail 0x2848c0 closes the shared find dialog when no other live rich view remains.
 // Symbol: ?OnDestroy@CRichEditView@@IEAAXXZ
 extern "C" void MS_ABI impl__OnDestroy_CRichEditView__IEAAXXZ(CRichEditView* pThis) {
     if (!pThis) {
         return;
+    }
+    auto& find = FindState();
+    if (find.pFindReplaceDlg) {
+        bool otherLiveView = false;
+        auto* manager = impl__AfxGetApp__YAPEAVCWinApp__XZ()->m_pDocManager;
+        // Retail 0x284906-0x284a0a: preserve each virtual enumeration hook.
+        if (manager) {
+            auto* richClass = CRichEditView::GetThisClass();
+            void* templates = openmfc::ole_dialog_abi::Call<6, void*>(manager);
+            while (templates && !otherLiveView) {
+                auto* tpl = openmfc::ole_dialog_abi::Call<7, CDocTemplate*>(manager, &templates);
+                void* documents = openmfc::ole_dialog_abi::Call<23, void*>(tpl);
+                while (documents && !otherLiveView) {
+                    auto* doc = openmfc::ole_dialog_abi::Call<24, CDocument*>(tpl, &documents);
+                    void* views = openmfc::ole_dialog_abi::Call<28, void*>(doc);
+                    while (views) {
+                        auto* view = openmfc::ole_dialog_abi::Call<29, CView*>(doc, &views);
+                        if (view->IsKindOf(richClass) && view != pThis && ::IsWindow(view->m_hWnd)) {
+                            otherLiveView = true;
+                            break;
+                        }
+                    }
+                }
+            }
+        }
+        if (!otherLiveView) {
+            // Retail 0x284a10-0x284a3a clears the pointer even for a stale HWND.
+            if (::IsWindow(find.pFindReplaceDlg->m_hWnd))
+                ::SendMessageW(find.pFindReplaceDlg->m_hWnd, WM_CLOSE, 0, 0);
+            find.pFindReplaceDlg = nullptr;
+        }
     }
     auto& cached = reinterpret_cast<RichOleImage*>(pThis)->ole;
     if (cached) {
