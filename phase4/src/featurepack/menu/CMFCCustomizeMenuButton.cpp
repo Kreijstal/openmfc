@@ -319,6 +319,8 @@ struct CPlex;
 extern "C" CPlex* MS_ABI impl__Create_CPlex__SAPEAU1_AEAPEAU1__K1_Z(CPlex**, unsigned long long, unsigned long long);
 extern "C" void MS_ABI impl__FreeDataChain_CPlex__QEAAXXZ(CPlex*);
 extern "C" void MS_ABI impl__AfxThrowMemoryException__YAXXZ();
+extern "C" void MS_ABI impl__AfxThrowInvalidArgException__YAXXZ();
+extern "C" void* MS_ABI impl___2_YAPEAX_K_Z(std::size_t);
 // CMap::RemoveAll RVA 0x1ba40 and SetAt RVA 0x2346c, used by quick customization.
 void openmfc_ClearCustomizePresentCommands() {
     auto& map = impl__m_mapPresentIDs_CMFCCustomizeMenuButton__2V__CMap_IIHH__A;
@@ -337,8 +339,16 @@ void openmfc_AddCustomizePresentCommand(UINT key) {
         for (auto* item = map.pHashTable[bucket]; item; item = item->pNext)
             if (item->nHashValue == hash && item->key == key) { item->value = 0; return; }
     } else {
-        map.pHashTable = static_cast<CustomizePresentAssoc**>(std::calloc(map.hashTableSize, sizeof(CustomizePresentAssoc*)));
-        if (!map.pHashTable) impl__AfxThrowMemoryException__YAXXZ();
+        // Retail RVA 0x234a7: saturate an overflowing byte count, then use
+        // MFC's allocator so its per-thread recovery handler can retry.
+        const UINT tableSize = map.hashTableSize;
+        const std::size_t maxBytes = static_cast<std::size_t>(-1);
+        const std::size_t bytes = tableSize > maxBytes / sizeof(CustomizePresentAssoc*)
+            ? maxBytes : std::size_t(tableSize) * sizeof(CustomizePresentAssoc*);
+        map.pHashTable = static_cast<CustomizePresentAssoc**>(impl___2_YAPEAX_K_Z(bytes));
+        if (!map.pHashTable) impl__AfxThrowInvalidArgException__YAXXZ(); // RVA 0x23597
+        std::memset(map.pHashTable, 0, std::size_t(tableSize) * sizeof(CustomizePresentAssoc*));
+        map.hashTableSize = tableSize;
     }
     if (!map.pFreeList) {
         auto* blocks = static_cast<CPlex*>(map.pBlocks);

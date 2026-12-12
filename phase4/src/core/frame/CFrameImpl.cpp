@@ -291,6 +291,7 @@ extern "C" void MS_ABI impl__ToggleMimimizeState_CMFCRibbonBar__QEAAXXZ(CMFCRibb
 extern "C" int MS_ABI impl__OnMenuChar_CFrameImpl__IEAAHI_Z(void*, unsigned int);
 extern "C" int MS_ABI impl__CheckArea_CMFCPopupMenu__QEBA_AW4MENUAREA_TYPE_1_AEBVCPoint___Z(const void*, const CPoint&);
 extern "C" CRuntimeClass* MS_ABI impl__GetThisClass_CMFCPopupMenu__SAPEAUCRuntimeClass__XZ();
+extern "C" CRuntimeClass* MS_ABI impl__GetThisClass_CMFCDropDownListBox__SAPEAUCRuntimeClass__XZ();
 extern "C" CRuntimeClass* MS_ABI impl__GetThisClass_CView__SAPEAUCRuntimeClass__XZ();
 extern "C" CRuntimeClass* MS_ABI impl__GetThisClass_CMFCToolBarComboBoxButton__SAPEAUCRuntimeClass__XZ();
 extern "C" int MS_ABI impl__HasFocus_CMFCToolBarComboBoxButton__UEBAHXZ(const CMFCToolBarComboBoxButton*);
@@ -2981,8 +2982,8 @@ extern "C" int MS_ABI impl__ProcessKeyboard_CFrameImpl__IEAAHHPEAH_Z(void* pThis
         ::SendMessageW(popup->m_hWnd, WM_KEYDOWN, static_cast<WPARAM>(nKey), 0);
         if (dropDownList) {
             popup = impl__GetSafeActivePopupMenu_CMFCPopupMenu__SAPEAV1_XZ();
-            if (InputIsKindOf(popup, impl__GetThisClass_CMFCRibbonPanelMenu__SAPEAUCRuntimeClass__XZ())) {
-                auto* window = reinterpret_cast<openmfc::detail::InputRibbonFocusView*>(popup)->focusWindow;
+            if (InputIsKindOf(popup, impl__GetThisClass_CMFCDropDownListBox__SAPEAUCRuntimeClass__XZ())) {
+                auto* window = reinterpret_cast<openmfc::detail::InputDropDownListFocusView*>(popup)->editCtrl;
                 if (::GetFocus() == (window ? window->m_hWnd : nullptr)) return FALSE;
             }
         }
