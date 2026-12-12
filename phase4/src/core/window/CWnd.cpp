@@ -506,6 +506,11 @@ extern "C" CWnd* MS_ABI impl__GetDescendantWindow_CWnd__SAPEAV1_PEAUHWND____HH_Z
     }
     return CWnd::FromHandle(hChild);
 }
+extern "C" int MS_ABI impl__InitControlContainer_CWnd__IEAAHH_Z(CWnd*, int);
+extern "C" int MS_ABI impl__CreateControl_COleControlContainer__QEAAHPEAVCWnd__AEBU_GUID__PEB_WKPEBUtagPOINT__PEBUtagSIZE__IPEAVCFile__HPEA_WPEAPEAVCOleControlSite___Z(
+    COleControlContainer*, CWnd*, const GUID*, const wchar_t*, unsigned long, const POINT*, const SIZE*, unsigned int, CFile*, int, wchar_t*, COleControlSite**);
+extern "C" int MS_ABI impl__CreateControl_CWnd__QEAAHAEBU_GUID__PEB_WKPEBUtagPOINT__PEBUtagSIZE__PEAV1_IPEAVCFile__HPEA_W_Z(
+    CWnd*, const GUID&, const wchar_t*, DWORD, const POINT*, const SIZE*, CWnd*, UINT, CFile*, int, wchar_t*);
 // Symbol: ?CreateControl@CWnd@@QEAAHAEBU_GUID@@PEB_WKAEBUtagRECT@@PEAV1@IPEAVCFile@@HPEA_W@Z
 extern "C" int MS_ABI impl__CreateControl_CWnd__QEAAHAEBU_GUID__PEB_WKAEBUtagRECT__PEAV1_IPEAVCFile__HPEA_W_Z(
     CWnd* pThis,
@@ -518,13 +523,11 @@ extern "C" int MS_ABI impl__CreateControl_CWnd__QEAAHAEBU_GUID__PEB_WKAEBUtagREC
     CFile* pPersist,
     int bStorage,
     WCHAR* pLicKey) {
-    if (!pThis) {
-        return FALSE;
-    }
-    const GUID* clsidPtr = &clsid;
-    RECT const* rectPtr = &rect;
-    void* parent = pParentWnd;
-    return pThis->CreateControl(clsidPtr, pWindowName, dwStyle, rectPtr, parent, nID, pPersist, bStorage, pLicKey);
+    // Retail 0x234f20 copies/splits the rectangle and calls the POINT/SIZE overload.
+    POINT point{rect.left, rect.top};
+    SIZE size{rect.right - rect.left, rect.bottom - rect.top};
+    return impl__CreateControl_CWnd__QEAAHAEBU_GUID__PEB_WKPEBUtagPOINT__PEBUtagSIZE__PEAV1_IPEAVCFile__HPEA_W_Z(
+        pThis, clsid, pWindowName, dwStyle, &point, &size, pParentWnd, nID, pPersist, bStorage, pLicKey);
 }
 // Symbol: ?CreateControl@CWnd@@QEAAHAEBU_GUID@@PEB_WKPEBUtagPOINT@@PEBUtagSIZE@@PEAV1@IPEAVCFile@@HPEA_W@Z
 extern "C" int MS_ABI impl__CreateControl_CWnd__QEAAHAEBU_GUID__PEB_WKPEBUtagPOINT__PEBUtagSIZE__PEAV1_IPEAVCFile__HPEA_W_Z(
@@ -539,21 +542,11 @@ extern "C" int MS_ABI impl__CreateControl_CWnd__QEAAHAEBU_GUID__PEB_WKPEBUtagPOI
     CFile* pPersist,
     int bStorage,
     WCHAR* pLicKey) {
-    if (!pThis) {
-        return FALSE;
-    }
-    const GUID* clsidPtr = &clsid;
-    const RECT* rectPtr = nullptr;
-    if (pPoint || pSize) {
-        static RECT fallbackRect{};
-        fallbackRect.left = pPoint ? pPoint->x : 0;
-        fallbackRect.top = pPoint ? pPoint->y : 0;
-        fallbackRect.right = fallbackRect.left + (pSize ? pSize->cx : 0);
-        fallbackRect.bottom = fallbackRect.top + (pSize ? pSize->cy : 0);
-        rectPtr = &fallbackRect;
-    }
-    void* parent = pParentWnd;
-    return pThis->CreateControl(clsidPtr, pWindowName, dwStyle, rectPtr, parent, nID, pPersist, bStorage, pLicKey);
+    // Retail 0x235000 initializes the parent's container, then hosts this
+    // window in that container. The window itself need not be a COleControl.
+    if (!pParentWnd || !impl__InitControlContainer_CWnd__IEAAHH_Z(pParentWnd, FALSE)) return FALSE;
+    return impl__CreateControl_COleControlContainer__QEAAHPEAVCWnd__AEBU_GUID__PEB_WKPEBUtagPOINT__PEBUtagSIZE__IPEAVCFile__HPEA_WPEAPEAVCOleControlSite___Z(
+        pParentWnd->m_pCtrlCont, pThis, &clsid, pWindowName, dwStyle, pPoint, pSize, nID, pPersist, bStorage, pLicKey, nullptr);
 }
 // Symbol: ?CreateControl@CWnd@@QEAAHPEB_W0KAEBUtagRECT@@PEAV1@IPEAVCFile@@HPEA_W@Z
 extern "C" int MS_ABI impl__CreateControl_CWnd__QEAAHPEB_W0KAEBUtagRECT__PEAV1_IPEAVCFile__HPEA_W_Z(
@@ -1576,6 +1569,7 @@ int CWnd::InitControlContainer(int p0)
     COleControlContainer* pContainer = nullptr;
     int result = openmfc::detail::FrameCompatibleVirtualCall<0x2b8>(this, &CWnd::CreateControlContainer, &pContainer);
     (void)p0;
+    if (result) m_pCtrlCont = pContainer;
     return result;
 }
 void CWnd::InvokeHelper(long p0, WORD p1, void* p2, VARIANT* p3)
