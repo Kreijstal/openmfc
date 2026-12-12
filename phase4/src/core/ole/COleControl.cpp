@@ -5133,7 +5133,7 @@ extern "C" LRESULT MS_ABI impl__OnSetMessageString_COleControl__IEAA_J_K_J_Z(
 extern "C" int MS_ABI impl__OnSetText_COleControl__IEAAHPEB_W_Z(
     COleControl* pThis, const wchar_t* lpszText)
 {
-    const CString oldText = pThis->InternalGetText();
+    const CString oldText = *impl__InternalGetText_COleControl__QEAAAEBV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL__XZ(pThis);
     if (lpszText ? wcscmp(oldText.GetString(), lpszText) == 0 : oldText.IsEmpty()) return 0;
     const auto* map = CtlVirt<const CtlDispMap* (MS_ABI*)(COleControl*)>(pThis, 0x70)(pThis);
     const DWORD supported = *map->stockMask;
