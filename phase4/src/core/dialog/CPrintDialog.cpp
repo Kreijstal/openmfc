@@ -5,6 +5,8 @@
 
 #include "detail/DlgcommonSupport.h"
 #include "detail/OleDocObjectPrintingSupport.h"
+#include "detail/WindowActivationSupport.h"
+#include "detail/WindowMessageSupport.h"
 
 using namespace openmfc::detail::oledocobjectprinting;
 // Use the retail image over the existing 0x80-byte dialog tail. The legacy
@@ -17,6 +19,75 @@ extern "C" BOOL MS_ABI impl__AfxHelpEnabled__YAHXZ();
 extern "C" UINT_PTR CALLBACK impl__AfxCommDlgProc__YA_KPEAUHWND____I_K_J_Z(HWND, UINT, WPARAM, LPARAM);
 extern "C" HWND MS_ABI impl__PreModal_CDialog__IEAAPEAUHWND____XZ(CDialog*);
 extern "C" void MS_ABI impl__PostModal_CDialog__IEAAXXZ(CDialog*);
+extern "C" void* MS_ABI impl__AfxCreateDC__YAPEAUHDC____PEAX0_Z(void*, void*);
+extern "C" void MS_ABI impl__AfxThrowInvalidArgException__YAXXZ();
+extern "C" void MS_ABI impl__AfxHookWindowCreate__YAXPEAVCWnd___Z(CWnd*);
+extern "C" BOOL MS_ABI impl__AfxUnhookWindowCreate__YAHXZ();
+extern "C" __int64 MS_ABI impl__Default_CWnd__IEAA_JXZ(CWnd*);
+extern "C" CPrintDialog* MS_ABI impl__AttachOnSetup_CPrintDialog__MEAAPEAV1_XZ(CPrintDialog*);
+
+namespace {
+void InstallPrintDialogCallbacks(CPrintDialog* dialog) {
+    // Retail vftable 0x328028 appends AttachOnSetup at slot 101.
+    struct CallbackTable {
+        void* entries[103]; // RTTI locator and 102 virtual functions.
+        explicit CallbackTable(void** native) {
+            memcpy(entries, native - 1, 102 * sizeof(void*));
+            entries[102] = reinterpret_cast<void*>(&impl__AttachOnSetup_CPrintDialog__MEAAPEAV1_XZ);
+        }
+    };
+    auto** object = reinterpret_cast<void***>(dialog);
+    static const CallbackTable table(*object);
+    *object = const_cast<void**>(table.entries + 1);
+}
+
+void FinishPrintContext(ULONG_PTR cookie, BOOL failed) {
+    const DWORD error = failed ? ::GetLastError() : 0;
+    ::DeactivateActCtx(0, cookie);
+    if (failed) ::SetLastError(error);
+}
+
+FARPROC ResolvePrintDialog() {
+    // Retail 0x14bd50 resolves comdlg procedures under a nested activation.
+    using namespace openmfc::detail;
+    ULONG_PTR cookie = 0;
+    BOOL activated = FALSE;
+    FARPROC result = nullptr;
+    if (!windowActivation.unavailable) {
+        activated = ActivateWindowContext(&cookie);
+        if (!activated) return nullptr;
+    }
+    __try {
+        static HMODULE module = nullptr;
+        if (!module) module = ::LoadLibraryW(L"Comdlg32.dll");
+        if (module) result = ::GetProcAddress(module, "PrintDlgW");
+    } __finally {
+        if (!windowActivation.unavailable && activated)
+            FinishPrintContext(cookie, result == nullptr);
+    }
+    return result;
+}
+
+BOOL ContextPrintDialog(PRINTDLGW* pd) {
+    // Retail 0x219418: activation failure skips the API; failed calls retain
+    // their last-error value across deactivation (also during unwinding).
+    using namespace openmfc::detail;
+    ULONG_PTR cookie = 0;
+    BOOL result = FALSE;
+    if (!windowActivation.bypass && !windowActivation.unavailable &&
+        !ActivateWindowContext(&cookie)) return FALSE;
+    __try {
+        using Procedure = BOOL (WINAPI*)(PRINTDLGW*);
+        static Procedure procedure = nullptr;
+        if (!procedure) procedure = reinterpret_cast<Procedure>(ResolvePrintDialog());
+        if (procedure) result = procedure(pd);
+    } __finally {
+        if (!windowActivation.bypass || !windowActivation.unavailable)
+            FinishPrintContext(cookie, !result);
+    }
+    return result;
+}
+}
 
 // Symbol: ??0CPrintDialog@@IEAA@AEAUtagPDW@@@Z
 extern "C" CPrintDialog* MS_ABI impl___0CPrintDialog__IEAA_AEAUtagPDW___Z(CPrintDialog* pThis, tagPDW& pd) {
@@ -35,7 +106,13 @@ extern "C" CPrintDialog* MS_ABI impl___0CPrintDialog__QEAA_HKPEAVCWnd___Z(CPrint
 }
 // Symbol: ?AttachOnSetup@CPrintDialog@@MEAAPEAV1@XZ
 extern "C" CPrintDialog* MS_ABI impl__AttachOnSetup_CPrintDialog__MEAAPEAV1_XZ(CPrintDialog* pThis) {
-    return pThis;
+    // Retail 0x218fc0 allocates a separate dialog aliasing the same PRINTDLG.
+    auto* setup = new CPrintDialog;
+    PrintDialogStorage(setup).pd = PrintDialogStorage(pThis).pd;
+    setup->m_hWnd = nullptr;
+    setup->m_pParentWnd = pThis->m_pParentWnd;
+    setup->m_nIDHelp = 0x7009;
+    return setup;
 }
 // Symbol: ?CreatePrinterDC@CPrintDialog@@QEAAPEAUHDC__@@XZ
 extern "C" HDC MS_ABI impl__CreatePrinterDC_CPrintDialog__QEAAPEAUHDC____XZ(CPrintDialog* pThis) {
@@ -44,35 +121,9 @@ extern "C" HDC MS_ABI impl__CreatePrinterDC_CPrintDialog__QEAAPEAUHDC____XZ(CPri
     }
 
     auto& pd = PrintData(pThis);
-    if (pd.hDC != nullptr) {
-        return static_cast<HDC>(pd.hDC);
-    }
-    if (pd.hDevMode == nullptr || pd.hDevNames == nullptr) {
-        return nullptr;
-    }
-
-    DEVMODEW* pDevMode = static_cast<DEVMODEW*>(GlobalLock(pd.hDevMode));
-    DEVNAMES* pDevNames = static_cast<DEVNAMES*>(GlobalLock(pd.hDevNames));
-    if (pDevMode == nullptr || pDevNames == nullptr) {
-        if (pDevMode != nullptr) {
-            GlobalUnlock(pd.hDevMode);
-        }
-        if (pDevNames != nullptr) {
-            GlobalUnlock(pd.hDevNames);
-        }
-        return nullptr;
-    }
-
-    const wchar_t* pDriver = reinterpret_cast<const wchar_t*>(pDevNames) + pDevNames->wDriverOffset;
-    const wchar_t* pDevice = reinterpret_cast<const wchar_t*>(pDevNames) + pDevNames->wDeviceOffset;
-    const wchar_t* pOutput = reinterpret_cast<const wchar_t*>(pDevNames) + pDevNames->wOutputOffset;
-    HDC hDC = CreateDCW(pDriver, pDevice, pOutput, pDevMode);
-
-    GlobalUnlock(pd.hDevNames);
-    GlobalUnlock(pd.hDevMode);
-
-    pd.hDC = hDC;
-    return hDC;
+    // Retail 0x2190e8 always creates a DC, including when hDC is already set.
+    pd.hDC = static_cast<HDC>(impl__AfxCreateDC__YAPEAUHDC____PEAX0_Z(pd.hDevNames, pd.hDevMode));
+    return pd.hDC;
 }
 // Symbol: ?GetDefaults@CPrintDialog@@QEAAHXZ
 extern "C" int MS_ABI impl__GetDefaults_CPrintDialog__QEAAHXZ(CPrintDialog* pThis) {
@@ -83,7 +134,7 @@ extern "C" int MS_ABI impl__GetDefaults_CPrintDialog__QEAAHXZ(CPrintDialog* pThi
     auto& pd = PrintData(pThis);
     // Retail 0x219350 sets PD_RETURNDEFAULT in the referenced block.
     pd.Flags |= PD_RETURNDEFAULT;
-    return PrintDlgW(&pd);
+    return ContextPrintDialog(&pd);
 }
 // Symbol: ?GetDeviceName@CPrintDialog@@QEBA?AV?$CStringT@_WV?$StrTraitMFC_DLL@_WV?$ChTraitsCRT@_W@ATL@@@@@ATL@@XZ
 CString CPrintDialog::GetDeviceName() const {
@@ -97,7 +148,6 @@ CString CPrintDialog::GetDeviceName() const {
     }
 
     CString result(reinterpret_cast<const wchar_t*>(pdn) + pdn->wDeviceOffset);
-    GlobalUnlock(PrintData(this).hDevNames);
     return result;
 }
 // Symbol: ?GetDriverName@CPrintDialog@@QEBA?AV?$CStringT@_WV?$StrTraitMFC_DLL@_WV?$ChTraitsCRT@_W@ATL@@@@@ATL@@XZ
@@ -112,7 +162,6 @@ CString CPrintDialog::GetDriverName() const {
     }
 
     CString result(reinterpret_cast<const wchar_t*>(pdn) + pdn->wDriverOffset);
-    GlobalUnlock(PrintData(this).hDevNames);
     return result;
 }
 // Symbol: ?GetPortName@CPrintDialog@@QEBA?AV?$CStringT@_WV?$StrTraitMFC_DLL@_WV?$ChTraitsCRT@_W@ATL@@@@@ATL@@XZ
@@ -127,7 +176,6 @@ CString CPrintDialog::GetPortName() const {
     }
 
     CString result(reinterpret_cast<const wchar_t*>(pdn) + pdn->wOutputOffset);
-    GlobalUnlock(PrintData(this).hDevNames);
     return result;
 }
 // Symbol: ?GetMessageMap@CPrintDialog@@MEBAPEBUAFX_MSGMAP@@XZ
@@ -155,11 +203,13 @@ extern "C" void MS_ABI impl__OnPrintSetup_CPrintDialog__IEAAXXZ(CPrintDialog* pT
         return;
     }
 
-    auto& pd = PrintData(pThis);
-    const DWORD oldFlags = pd.Flags;
-    pd.Flags |= PD_PRINTSETUP;
-    pThis->DoModal();
-    pd.Flags = (pd.Flags & ~PD_PRINTSETUP) | (oldFlags & PD_PRINTSETUP);
+    // Retail 0x219020: the setup window is attached during default processing.
+    using openmfc::detail::WindowSlot;
+    auto* setup = WindowSlot<CPrintDialog* (MS_ABI*)(CPrintDialog*)>(pThis, 101)(pThis);
+    impl__AfxHookWindowCreate__YAXPEAVCWnd___Z(setup);
+    impl__Default_CWnd__IEAA_JXZ(pThis);
+    impl__AfxUnhookWindowCreate__YAHXZ();
+    if (setup) WindowSlot<void* (MS_ABI*)(CPrintDialog*, unsigned int)>(setup, 1)(setup, 1);
 }
 CPrintDialog::CPrintDialog(int bPrintSetupOnly, unsigned long dwFlags, CWnd* pParentWnd)
     : CDialog() {
@@ -176,6 +226,7 @@ CPrintDialog::CPrintDialog(int bPrintSetupOnly, unsigned long dwFlags, CWnd* pPa
     m_pParentWnd = pParentWnd;
     m_nIDHelp = bPrintSetupOnly ? 0x7009 : 0x7008;
     pd.Flags |= bPrintSetupOnly ? PD_PRINTSETUP : PD_RETURNDC;
+    InstallPrintDialogCallbacks(this);
 }
 // Retail deleting destructor 0x218f30 only destroys the CDialog base;
 // printer handles belong to the caller (CPrintInfo separately deletes its DC).
@@ -183,12 +234,17 @@ CPrintDialog::~CPrintDialog() {}
 intptr_t CPrintDialog::DoModal() {
     auto& pd = PrintData(this);
     pd.hwndOwner = impl__PreModal_CDialog__IEAAPEAUHWND____XZ(this);
-    const BOOL result = PrintDlgW(&pd);
+    const BOOL result = ContextPrintDialog(&pd);
     impl__PostModal_CDialog__IEAAXXZ(this);
     return result ? result : IDCANCEL;
 }
 int CPrintDialog::GetCopies() const {
-    return PrintData(this).nCopies;
+    // Retail 0x219110 leaves driver-managed DEVMODE copies locked.
+    const auto& pd = PrintData(this);
+    if (!(pd.Flags & PD_USEDEVMODECOPIESANDCOLLATE)) return pd.nCopies;
+    auto* mode = pd.hDevMode ? static_cast<DEVMODEW*>(::GlobalLock(pd.hDevMode)) : nullptr;
+    if (!mode) impl__AfxThrowInvalidArgException__YAXXZ();
+    return mode->dmCopies;
 }
 int CPrintDialog::GetFromPage() const {
     return PrintData(this).nFromPage;
@@ -214,5 +270,7 @@ void* CPrintDialog::GetPrinterDC() const {
     return PrintData(this).hDC;
 }
 void* CPrintDialog::GetDevMode() const {
-    return PrintData(this).hDevMode;
+    // Retail 0x219163 returns the locked address to the caller.
+    const auto handle = PrintData(this).hDevMode;
+    return handle ? ::GlobalLock(handle) : nullptr;
 }
