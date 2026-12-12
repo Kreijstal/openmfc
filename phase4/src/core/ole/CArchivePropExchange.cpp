@@ -392,6 +392,16 @@ void* const kArchivePropExchangeVtbl[6] = {
 
 }  // namespace
 
+// Reuse the retail private helpers in COleControl::SerializeStockProps.
+IFont* OpenMfcCtlCreateFontFromStream(IStream* stream)
+{
+    return AfxCreateFontFromStream(stream);
+}
+int OpenMfcCtlIsSameFont(const void* holder, IFontDisp* ambient)
+{
+    return AfxIsSameFont(*static_cast<const AR_CFontHolder*>(holder), nullptr, ambient);
+}
+
 // Symbol: ??0CArchivePropExchange@@QEAA@AEAVCArchive@@@Z
 // Transcribed from RVA 0x1efb90 (mfc140u), the whole body:
 //   m_bAsync = 0; m_dwVersion = 0;               ; movq $0,0xc(%rcx) (inlined base ctor)

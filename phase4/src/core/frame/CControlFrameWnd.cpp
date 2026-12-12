@@ -68,6 +68,7 @@ using DeletingDtorFn = void* (MS_ABI*)(void* pThis, unsigned int flags);
 extern "C" int MS_ABI impl__AfxEndDeferRegisterClass__YAHJ_Z(long fToRegister);
 // ?Default@CWnd@@IEAA_JXZ -- defined in core/window/Thunks.cpp.
 extern "C" __int64 MS_ABI impl__Default_CWnd__IEAA_JXZ(CWnd* pThis);
+// ?SetFocus@COleControl@@QEAAPEAVCWnd@@XZ -- core/ole/COleControl.cpp.
 extern "C" CWnd* MS_ABI impl__SetFocus_COleControl__QEAAPEAVCWnd__XZ(COleControl* pThis);
 
 void CtlConstructFrame(void*, void*);
