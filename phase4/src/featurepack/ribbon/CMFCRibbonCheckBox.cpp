@@ -1,3 +1,6 @@
+#include "detail/RibbonElementSideState.h"
+extern double OpenMfcRibbonImageScale();
+
 #include "detail/RibbonRetailVtables.h"
 // CMFCRibbonCheckBox — OpenMFC implementation.
 // Sources: manual_small_stub_implementations.cpp, mfccore.cpp
@@ -21,17 +24,32 @@ extern "C" void* MS_ABI impl__GetIntermediateSize_CMFCRibbonCheckBox__UEAA_AVCSi
     *static_cast<CSize*>(pResult) = CSize(16, 16);
     return pResult;
 }
+// Retail mfc140u RVA 0xf0cc0.
 // Symbol: ?OnDraw@CMFCRibbonCheckBox@@UEAAXPEAVCDC@@@Z
-// Stub: retail entry RVA 0xf0cc0 (mfc140u) uses a RECT at +0xc8; reads fields
-// at +0xcc, +0xd4, +0x138, +0x148, +0x14c and +0x190; passes the address +0xa0
-// to a virtual call; and makes multiple virtual calls through this object's
-// vtable. The clean-room checkbox does not model the retail CMFCRibbonButton
-// base/layout or the required virtual behavior, so drawing cannot be safely
-// transcribed here.
 extern "C" void MS_ABI impl__OnDraw_CMFCRibbonCheckBox__UEAAXPEAVCDC___Z(
     void* pThis, void* pDC) {
-    (void)pThis;
-    (void)pDC;
+    using openmfc::ribbon_side::VSlot;
+    auto* box=static_cast<CMFCRibbonCheckBox*>(pThis); auto* dc=static_cast<CDC*>(pDC);
+    if(box->m_rect.IsRectEmpty()) return;
+    int side=OpenMfcRibbonImageScale()==1.?16:20;
+    CRect check=box->m_rect; check.DeflateRect(box->m_szMargin.cx,box->m_szMargin.cy);
+    check.left++; check.right=check.left+side;
+    check.top=(check.top+check.bottom)/2-side/2; check.bottom=check.top+side;
+    auto query=[&](unsigned slot){ return VSlot<int (MS_ABI*)(void*)>(box,slot)(box); };
+    BOOL hot=(query(0x1b0)||query(0x1b8)) && !query(0x1c8);
+    int state=box->m_bIsChecked==2?2:(query(0x1d0)||(query(0x1c0)&&hot)?1:0);
+    auto* manager=CMFCVisualManager::GetInstance(); CRect copy=check;
+    BOOL enabled=!query(0x1c8),pressed=query(0x1c0)&&hot;
+    VSlot<void (MS_ABI*)(void*,CDC*,CRect*,int,BOOL,BOOL,BOOL)>(manager,0x358)(manager,dc,&copy,state,hot,pressed,enabled);
+    COLORREF old=CLR_INVALID;
+    if(box->m_bIsDisabled) {
+        COLORREF color=box->m_bQuickAccessMode ? VSlot<COLORREF (MS_ABI*)(void*,int)>(manager,0x4c8)(manager,TRUE) : VSlot<COLORREF (MS_ABI*)(void*)>(manager,0x198)(manager);
+        old=VSlot<COLORREF (MS_ABI*)(void*,COLORREF)>(dc,0x70)(dc,color);
+    }
+    CRect text(check.right+4,box->m_rect.top,box->m_rect.right,box->m_rect.bottom); copy=text;
+    VSlot<int (MS_ABI*)(void*,CDC*,const CString*,CRect*,UINT,COLORREF)>(box,0x4d0)(box,dc,&box->m_strText,&copy,0x24,CLR_INVALID);
+    if(old!=CLR_INVALID) VSlot<COLORREF (MS_ABI*)(void*,COLORREF)>(dc,0x70)(dc,old);
+    if(query(0x1b8)) { text.OffsetRect(-2,0); text.InflateRect(0,-2); ::DrawFocusRect(dc->m_hDC,text); }
 }
 // Symbol: ?OnDrawOnList@CMFCRibbonCheckBox@@UEAAXPEAVCDC@@V?$CStringT@_WV?$StrTraitMFC_DLL@_WV?$ChTraitsCRT@_W@ATL@@@@@ATL@@HVCRect@@HH@Z
 // Approximation: retail delegates checkbox-list rendering to the visual manager.

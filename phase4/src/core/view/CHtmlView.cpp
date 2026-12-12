@@ -7,6 +7,10 @@
 #include <mshtmcid.h>
 #include <docobj.h>
 
+namespace openmfc { namespace detail { namespace docview {
+void CleanupFormView(CFormView*) noexcept;
+} } }
+
 // ---------------------------------------------------------------------------
 // Retail layout note (mfc140u, read from the disassembly of the bodies below):
 //   CHtmlView derives from CFormView (afxhtml.h:87), sizeof(CFormView) == 0x160,
@@ -451,12 +455,25 @@ CHtmlView::CHtmlView()
     memset(_htmlview_padding, 0, sizeof(_htmlview_padding));
 }
 CHtmlView::~CHtmlView() {
+    // Retail 0x27ab20 releases the browser without Stop/put_Visible, then
+    // destroys the browser CWnd (0x28b740) and the form view (0x27a360).
     if (m_pBrowser) {
-        m_pBrowser->Stop();
-        m_pBrowser->put_Visible(VARIANT_FALSE);
         m_pBrowser->Release();
-        m_pBrowser = nullptr;
     }
+    // m_pControlWnd models the embedded browser window, so destruction must
+    // be qualified and must not deallocate its storage.
+    if (m_pControlWnd)
+        m_pControlWnd->CWnd::~CWnd();
+
+    // The local CView base omits CFormView's metadata, but its two OLE-info
+    // fields fit in our zero-initialized padding at their retail offsets.
+    // CleanupFormView accesses only these fields. CView/CWnd teardown follows
+    // automatically when this C++ destructor returns.
+    static_assert(offsetof(CFormView, m_pOccDialogInfo) == 0x150, "retail form OLE info");
+    static_assert(offsetof(CFormView, m_pCreatedOccDialogInfo) == 0x158, "retail owned form OLE info");
+    static_assert(offsetof(CHtmlView, m_bCreated) + sizeof(BOOL) <= 0x150, "form tail is in HTML padding");
+    static_assert(sizeof(CHtmlView) >= 0x160, "form tail fits HTML view");
+    openmfc::detail::docview::CleanupFormView(reinterpret_cast<CFormView*>(this));
 }
 BOOL CHtmlView::Create(LPCTSTR lpszClassName, LPCTSTR lpszWindowName,
                        DWORD dwStyle, const RECT& rect, CWnd* pParentWnd,
