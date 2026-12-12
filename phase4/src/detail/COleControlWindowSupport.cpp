@@ -92,7 +92,12 @@ extern "C" void impl__get_accValue_CWnd__UEAAJUtagVARIANT__PEAPEA_W_Z();
 extern "C" void impl__put_accName_CWnd__UEAAJUtagVARIANT__PEA_W_Z();
 extern "C" void impl__put_accValue_CWnd__UEAAJUtagVARIANT__PEA_W_Z();
 extern "C" void MS_ABI impl___1CWnd__UEAA_XZ(void*);
-static void* MS_ABI CWnd_DeletingDtor(void* p, unsigned int flags) { impl___1CWnd__UEAA_XZ(p); if (flags & 1) ::operator delete(p); return p; }
+static void* MS_ABI CWnd_DeletingDtor(void* p, unsigned int flags) {
+    impl___1CWnd__UEAA_XZ(p);
+    // Retail RVA 0x1e2add routes flag 0x4 to the no-op at 0x27d0.
+    if ((flags & 1) && !(flags & 4)) ::operator delete(p);
+    return p;
+}
 static void* const baseWnd[91] = {
     (void*)&impl__GetRuntimeClass_CWnd__UEBAPEAUCRuntimeClass__XZ,   // 0 +0x0 0xac90
     (void*)&CWnd_DeletingDtor,   // 1 +0x8 CWnd::~CWnd() [vector deleting]

@@ -443,7 +443,6 @@ extern "C" void MS_ABI impl__AfxUnmergeMenus__YAXPEAUHMENU____00_Z(HMENU, HMENU,
 extern "C" void* MS_ABI impl___0CControlFrameWnd__QEAA_PEAVCOleControl___Z(void*, void*);
 extern "C" int MS_ABI impl__Create_CReflectorWnd__QEAAHAEBVCRect__PEAUHWND_____Z(void*, const CRect&, HWND);
 extern "C" int MS_ABI impl__ShowWindow_CWnd__QEAAHH_Z(CWnd*, int);
-extern "C" long MS_ABI impl__Process_COleException__SAJPEBVCException___Z(const CException*);
 extern "C" void MS_ABI impl__AfxCancelModes__YAXPEAUHWND_____Z(HWND);
 extern "C" CFrameWnd* MS_ABI impl__GetParentFrame_CWnd__QEBAPEAVCFrameWnd__XZ(const CWnd*);
 extern "C" CMenu* MS_ABI impl__FromHandle_CMenu__SAPEAV1_PEAUHMENU_____Z(HMENU);
@@ -1941,8 +1940,11 @@ extern "C" long MS_ABI impl__LoadState_COleControl__IEAAJPEAUIStream___Z(COleCon
         CArchive archive(&file, CArchive::load, 4096, nullptr);
         CtlVirt<void (MS_ABI*)(COleControl*, CArchive&)>(pThis, 0x10)(pThis, archive);
     } catch (CException* error) {
-        status = impl__Process_COleException__SAJPEBVCException___Z(error);
-        error->Delete();
+        // Retail catch RVA 0x2c0b2b resets state before marking initialization.
+        CtlVirt<void (MS_ABI*)(COleControl*)>(pThis, 0x2e8)(pThis);
+        pThis->m_bInitialized = TRUE;
+        status = E_FAIL;
+        if (error) error->Delete();
     }
     pThis->m_bModified = FALSE;
     pThis->m_bInitialized = TRUE;
@@ -5569,8 +5571,9 @@ extern "C" long MS_ABI impl__SaveState_COleControl__IEAAJPEAUIStream___Z(COleCon
         CArchive archive(&file, CArchive::store, 4096, nullptr);
         CtlVirt<void (MS_ABI*)(COleControl*, CArchive&)>(pThis, 0x10)(pThis, archive);
     } catch (CException* error) {
-        status = impl__Process_COleException__SAJPEBVCException___Z(error);
-        error->Delete();
+        // Retail catch RVA 0x2c0af4 always reports E_FAIL.
+        status = E_FAIL;
+        if (error) error->Delete();
     }
     return status;
 }
