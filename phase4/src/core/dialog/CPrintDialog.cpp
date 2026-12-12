@@ -5,11 +5,13 @@
 
 #include "detail/DlgcommonSupport.h"
 #include "detail/OleDialogAbi.h"
+#include "detail/OleDocObjectPrintingSupport.h"
 #include "detail/WindowActivationSupport.h"
 #include <algorithm>
 #include <array>
 #include <cstddef>
 
+extern "C" void MS_ABI impl__AfxThrowInvalidArgException__YAXXZ();
 extern "C" CPrintDialog* MS_ABI impl__AttachOnSetup_CPrintDialog__MEAAPEAV1_XZ(CPrintDialog*);
 extern "C" CRuntimeClass* MS_ABI impl__GetRuntimeClass_CPrintDialog__UEBAPEAUCRuntimeClass__XZ(const CPrintDialog*);
 extern "C" const AFX_MSGMAP* MS_ABI impl__GetMessageMap_CPrintDialog__MEBAPEBUAFX_MSGMAP__XZ(const CPrintDialog*);
@@ -27,6 +29,20 @@ extern "C" int MS_ABI impl__AfxUnhookWindowCreate__YAHXZ();
 extern "C" LONGLONG MS_ABI impl__Default_CWnd__IEAA_JXZ(CWnd*);
 
 namespace {
+void InstallPrintDialogCallbacks(CPrintDialog* dialog) {
+    // Retail vftable 0x328028 appends AttachOnSetup at slot 101.
+    struct CallbackTable {
+        void* entries[103]; // RTTI locator and 102 virtual functions.
+        explicit CallbackTable(void** native) {
+            memcpy(entries, native - 1, 102 * sizeof(void*));
+            entries[102] = reinterpret_cast<void*>(&impl__AttachOnSetup_CPrintDialog__MEAAPEAV1_XZ);
+        }
+    };
+    auto** object = reinterpret_cast<void***>(dialog);
+    static const CallbackTable table(*object);
+    *object = const_cast<void**>(table.entries + 1);
+}
+
 // Retail RVA 0x14bd50: resolve comdlg32 exports under the shared module
 // context, independently of the caller's bypass flag.
 FARPROC ResolvePrintDialog() {
@@ -80,11 +96,7 @@ BOOL ContextPrintDialog(PRINTDLGW* parameters) {
 }
 
 // Retail afxdlgs.h, constructor 0x218f80: m_pd is a reference, not a copy.
-struct PrintDialogRetail {
-    BYTE dialog[0x130];
-    PRINTDLGW* pd;
-    PRINTDLGW actual;
-};
+using PrintDialogRetail = openmfc::detail::oledocobjectprinting::PrintDialogView;
 static_assert(offsetof(PrintDialogRetail, pd) == 0x130);
 static_assert(offsetof(PrintDialogRetail, actual) == 0x138);
 static_assert(sizeof(PrintDialogRetail) == 0x1b0);
@@ -273,6 +285,7 @@ CPrintDialog::CPrintDialog(int bPrintSetupOnly, unsigned long dwFlags, CWnd* pPa
         pd.Flags |= PD_RETURNDC;
     }
     pd.Flags &= ~PD_RETURNIC;
+    InstallPrintDialogCallbacks(this);
 }
 // Retail deleting destructor 0x218f30 leaves the caller's handles alone.
 CPrintDialog::~CPrintDialog() {}
@@ -285,11 +298,11 @@ intptr_t CPrintDialog::DoModal() {
     return result ? result : IDCANCEL;
 }
 int CPrintDialog::GetCopies() const {
-    // Retail RVA 0x219110 uses DEVMODE copies when requested by Flags.
+    // Retail 0x219110 leaves driver-managed DEVMODE copies locked.
     const auto& pd = PrintParameters(this);
-    if (!(pd.Flags & PD_USEDEVMODECOPIES)) return pd.nCopies;
-    auto* mode = static_cast<const DEVMODEW*>(GetDevMode());
-    if (!mode) AfxThrowInvalidArgException();
+    if (!(pd.Flags & PD_USEDEVMODECOPIESANDCOLLATE)) return pd.nCopies;
+    auto* mode = pd.hDevMode ? static_cast<DEVMODEW*>(::GlobalLock(pd.hDevMode)) : nullptr;
+    if (!mode) impl__AfxThrowInvalidArgException__YAXXZ();
     return mode->dmCopies;
 }
 int CPrintDialog::GetFromPage() const {
