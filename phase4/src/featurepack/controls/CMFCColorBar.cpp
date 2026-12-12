@@ -989,11 +989,16 @@ extern "C" void* MS_ABI impl___0CMFCColorBar__IEAA_AEAV0_I_Z(void* pThis, void* 
 }
 // Symbol: ??0CMFCColorBar@@IEAA@AEBV?$CArray@KK@@KPEB_W11AEAV?$CList@KK@@HHHKIPEAVCMFCColorButton@@@Z
 extern "C" void* MS_ABI impl___0CMFCColorBar__IEAA_AEBV__CArray_KK__KPEB_W11AEAV__CList_KK__HHHKIPEAVCMFCColorButton___Z(
-    void* pThis, const void* array, unsigned int count, const wchar_t* name,
-    void* list, int row, int col, int unknown, void* colorButton) {
+    void* pThis, const void* array, COLORREF count, const wchar_t* name,
+    const wchar_t* otherName, const wchar_t* docName, void* list, int row, int col,
+    int unknown, COLORREF automaticColor, UINT commandId, void* colorButton) {
     (void)array;
     (void)count;
     (void)name;
+    (void)otherName;
+    (void)docName;
+    (void)automaticColor;
+    (void)commandId;
     (void)list;
     (void)row;
     (void)col;

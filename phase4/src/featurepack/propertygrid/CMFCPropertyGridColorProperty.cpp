@@ -10,6 +10,10 @@
 #include "detail/MfccoreSupport.h"
 #include "detail/RetailControlDispatch.h"
 #include "detail/RetailControlVftables.h"
+#include "detail/FrameFamilyVtables.h"
+
+#include <array>
+#include <algorithm>
 
 #include <cstddef>
 #include <cstdlib>
@@ -210,22 +214,112 @@ extern "C" CString* MS_ABI impl__FormatProperty_CMFCPropertyGridColorProperty__U
     return pRet;
 }
 
+extern "C" void* MS_ABI impl___0CMFCPopupMenu__QEAA_XZ(void*);
+extern "C" void MS_ABI impl___1CMFCPopupMenu__UEAA_XZ(void*);
+extern "C" void MS_ABI impl___3_YAXPEAX_Z(void*);
+extern "C" void* MS_ABI impl___0CMFCColorBar__IEAA_AEBV__CArray_KK__KPEB_W11AEAV__CList_KK__HHHKIPEAVCMFCColorButton___Z(
+    void*, const void*, COLORREF, const wchar_t*, const wchar_t*, const wchar_t*,
+    void*, int, int, int, COLORREF, UINT, void*);
+extern "C" void MS_ABI impl__EnableOtherButton_CMFCColorBar__QEAAXPEB_WHH_Z(void*, const wchar_t*, int, int);
+extern "C" void MS_ABI impl__EnableAutomaticButton_CMFCColorBar__QEAAXPEB_WKH_Z(void*, const wchar_t*, unsigned long, int);
+extern "C" void MS_ABI impl__Redraw_CMFCPropertyGridProperty__QEAAXXZ(CMFCPropertyGridProperty*);
+extern "C" CWnd* MS_ABI impl__SetFocus_CWnd__QEAAPEAV1_XZ(CWnd*);
+extern "C" CRuntimeClass* MS_ABI impl__GetRuntimeClass_CMFCColorPopupMenu__UEBAPEAUCRuntimeClass__XZ(const void*);
+extern "C" const AFX_MSGMAP* MS_ABI impl__GetMessageMap_CMFCColorPopupMenu__MEBAPEBUAFX_MSGMAP__XZ(const void*);
+extern "C" void MS_ABI impl___1CMFCColorPopupMenu__UEAA_XZ(void*);
+extern "C" void* MS_ABI impl__CreateTearOffBar_CMFCColorPopupMenu__UEAAPEAVCPane__PEAVCFrameWnd__IPEB_W_Z(
+    void*, void*, unsigned int, const wchar_t*);
+
+namespace {
+// Retail inline popup constructor at 0xc4ce3..0xc4d49 and SetPropList at
+// 0xc4d55. The embedded bar's owner pointer is bar+0x14f8.
+struct ColorPopupStorage {
+    unsigned char base[0x19c8];
+    unsigned char bar[0x14f8];
+    CMFCPropertyGridCtrl* owner;
+    unsigned char barEnd[8];
+    BOOL enabledInCustomizeMode;
+};
+static_assert(sizeof(CMFCPopupMenu) == 0x19c8, "popup base");
+static_assert(offsetof(ColorPopupStorage, bar) == 0x19c8, "color bar");
+static_assert(offsetof(ColorPopupStorage, owner) == 0x2ec0, "property list");
+static_assert(offsetof(ColorPopupStorage, enabledInCustomizeMode) == 0x2ed0, "customize flag");
+static_assert(sizeof(ColorPopupStorage) == 0x2ed8, "color popup size");
+
+static void* MS_ABI ColorPopupMenuBar(void* popup) {
+    // Retail inline RVA 0x27f80.
+    return static_cast<ColorPopupStorage*>(popup)->bar;
+}
+static void* MS_ABI DeleteColorPopup(void* popup, unsigned int flags) {
+    impl___1CMFCColorPopupMenu__UEAA_XZ(popup);
+    if (flags & 1) impl___3_YAXPEAX_Z(popup);
+    return popup;
+}
+static void* const* ColorPopupVft() {
+    // Retail tables 0x2e13d0 / 0x2f85b0 differ only in these five slots.
+    static const std::array<void*, 135> table = [] {
+        std::array<void*, 135> result;
+        std::copy_n(g_retailVft_CMFCPopupMenu, result.size(), result.begin());
+        result[0] = reinterpret_cast<void*>(&impl__GetRuntimeClass_CMFCColorPopupMenu__UEBAPEAUCRuntimeClass__XZ);
+        result[1] = reinterpret_cast<void*>(&DeleteColorPopup);
+        result[12] = reinterpret_cast<void*>(&impl__GetMessageMap_CMFCColorPopupMenu__MEBAPEBUAFX_MSGMAP__XZ);
+        result[116] = reinterpret_cast<void*>(&ColorPopupMenuBar);
+        result[129] = reinterpret_cast<void*>(&impl__CreateTearOffBar_CMFCColorPopupMenu__UEAAPEAVCPane__PEAVCFrameWnd__IPEB_W_Z);
+        return result;
+    }();
+    return table.data();
+}
+}
+
 // Symbol: ?OnClickButton@CMFCPropertyGridColorProperty@@UEAAXVCPoint@@@Z
-// STUB: retail (RVA 0xc4c60 (mfc140u)) sets m_bButtonIsDown (+0x64), redraws,
-// allocates a 0x2ed8-byte CMFCColorPopupMenu constructed from m_Colors, m_Color,
-// m_ColorAutomatic and m_nColumnsNumber, stores it in m_pPopup (+0x180), hands
-// it m_pWndList (+0x118) at popup +0x2ec0, enables its Other/Automatic buttons
-// on the embedded colour bar (popup +0x19c8), positions it from m_pWndList
-// grid fields (+0x590/+0x5c0) and m_rectButton.bottom (+0x60; m_rectButton is
-// at +0x54), converts that point with ::ClientToScreen, then calls the popup's
-// Create virtual (vtable +0x430). If Create fails it resets m_pPopup to NULL.
-// Otherwise it calls SetFocus on the result of vtable +0x3a0.
-// OpenMFC has neither the retail CMFCColorPopupMenu layout nor the base's
-// m_Rect / m_pWndList / m_bButtonIsDown, so the popup cannot be built.
-// Parameter list corrected to the mangled signature (this, CPoint by value).
+// Retail mfc140u RVA 0xc4c60; the input point is unused.
 extern "C" void MS_ABI impl__OnClickButton_CMFCPropertyGridColorProperty__UEAAXVCPoint___Z(
-    void* pThis, long long point) {
-    (void)pThis; (void)point;
+    void* pThis, CPoint /*point*/) {
+    auto* property = static_cast<CMFCPropertyGridProperty*>(pThis);
+    auto* tail = ColorTail(pThis);
+    property->m_bButtonIsDown = TRUE;
+    impl__Redraw_CMFCPropertyGridProperty__QEAAXXZ(property);
+    CList<COLORREF, COLORREF> documentColors;
+    auto* popup = static_cast<ColorPopupStorage*>(impl___2_YAPEAX_K_Z(sizeof(ColorPopupStorage)));
+    if (popup) {
+        try {
+            impl___0CMFCPopupMenu__QEAA_XZ(popup);
+        } catch (...) {
+            impl___3_YAXPEAX_Z(popup);
+            throw;
+        }
+        InstallControlVft(popup, ColorPopupVft());
+        try {
+            impl___0CMFCColorBar__IEAA_AEBV__CArray_KK__KPEB_W11AEAV__CList_KK__HHHKIPEAVCMFCColorButton___Z(
+                popup->bar, &tail->m_Colors, tail->m_Color, nullptr, nullptr, nullptr,
+                &documentColors, tail->m_nColumnsNumber, -1, -1, tail->m_ColorAutomatic, UINT(-1), nullptr);
+        } catch (...) {
+            impl___1CMFCPopupMenu__UEAA_XZ(popup);
+            impl___3_YAXPEAX_Z(popup);
+            throw;
+        }
+        popup->enabledInCustomizeMode = FALSE;
+    }
+    tail->m_pPopup = popup;
+    popup->owner = property->m_pWndList;
+    if (!tail->m_strOtherColor.IsEmpty()) {
+        impl__EnableOtherButton_CMFCColorBar__QEAAXPEB_WHH_Z(
+            popup->bar, tail->m_strOtherColor, !tail->m_bStdColorDlg, TRUE);
+    }
+    if (!tail->m_strAutoColor.IsEmpty()) {
+        impl__EnableAutomaticButton_CMFCColorBar__QEAAXPEB_WKH_Z(
+            popup->bar, tail->m_strAutoColor, tail->m_ColorAutomatic, TRUE);
+    }
+    auto* owner = property->m_pWndList;
+    POINT position = {owner->m_nLeftColumnWidth + owner->m_rectList.left + 1,
+                      property->m_rectButton.bottom + 1};
+    ::ClientToScreen(owner->m_hWnd, &position);
+    if (!RetailControlCall<BOOL>(tail->m_pPopup, 134, owner, position.x, position.y,
+                                 static_cast<HMENU>(nullptr), FALSE, FALSE)) {
+        tail->m_pPopup = nullptr;
+    } else {
+        impl__SetFocus_CWnd__QEAAPEAV1_XZ(RetailControlCall<CWnd*>(tail->m_pPopup, 116));
+    }
 }
 
 // Symbol: ?OnDrawValue@CMFCPropertyGridColorProperty@@UEAAXPEAVCDC@@VCRect@@@Z
