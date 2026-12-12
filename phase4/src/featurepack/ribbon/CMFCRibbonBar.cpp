@@ -404,18 +404,16 @@ extern "C" void MS_ABI impl__GetVisibleElements_CMFCRibbonBar__QEAAXAEAV__CArray
     openmfc::ribbon_side::CallGetVisibleElements(reinterpret_cast<CMFCRibbonBaseElement*>(pThis->m_TabElements),arElements);
     if(pThis->m_pActiveCategory&&!(pThis->m_dwHideFlags&1)) impl__GetVisibleElements_CMFCRibbonCategory__QEAAXAEAV__CArray_PEAVCMFCRibbonBaseElement__PEAV1____Z(pThis->m_pActiveCategory,arElements);
 }
-// CMFCRibbonBar::FindContextCaption(unsigned int) -- retail scans
-// m_arContextCaptions (CArray at +0xb28, m_pData +0xb30 / m_nSize +0xb38)
-// and returns the caption whose context ID (+0x274) matches nID.
-// OpenMFC has no context-caption state at all: the member array is an opaque
-// blob nothing populates and CMFCRibbonContextCaption carries only padding.
-// TODO(clean-room): partially transcribed -- context captions are not
-// modeled.
+// Retail RVA 0xe0ff0: find the first caption with the requested context ID.
 // Symbol: ?FindContextCaption@CMFCRibbonBar@@IEBAPEAVCMFCRibbonContextCaption@@I@Z
 extern "C" CMFCRibbonContextCaption* MS_ABI impl__FindContextCaption_CMFCRibbonBar__IEBAPEAVCMFCRibbonContextCaption__I_Z(
-    const CMFCRibbonBar* pThis, unsigned int /*nID*/)
+    const CMFCRibbonBar* pThis, unsigned int nID)
 {
-    if (!pThis) return nullptr;
+    const int count=static_cast<int>(pThis->m_arContextCaptions.GetSize());
+    for(int i=0;i<count;++i) {
+        auto* caption=pThis->m_arContextCaptions[i];
+        if(caption->m_uiID==nID) return caption;
+    }
     return nullptr;
 }
 // CMFCRibbonBar::GetContextName(unsigned int, CString&) -- retail calls
