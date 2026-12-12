@@ -42,6 +42,7 @@ extern "C" void MS_ABI impl__RegisterWindowClass_AFX_GLOBAL_DATA__QEAA_AV__CStri
 }
 extern "C" int MS_ABI impl__IsDwmCompositionEnabled_AFX_GLOBAL_DATA__QEAAHXZ(void*);
 extern "C" void MS_ABI impl__AfxThrowMemoryException__YAXXZ();
+extern "C" void* MS_ABI impl___2_YAPEAX_K_Z(std::size_t size);
 // Retail 0x6c500: themed drawing returns TRUE regardless of the theme API's
 // HRESULT. The non-composited path uses CDC::DrawText (+0xe0), returning FALSE.
 // Symbol: ?DrawTextOnGlass@AFX_GLOBAL_DATA@@QEAAHPEAXPEAVCDC@@HHV?$CStringT@_WV?$StrTraitMFC_DLL@_WV?$ChTraitsCRT@_W@ATL@@@@@ATL@@VCRect@@KHK@Z
@@ -61,8 +62,9 @@ extern "C" int MS_ABI impl__DrawTextOnGlass_AFX_GLOBAL_DATA__QEAAHPEAXPEAVCDC__H
         text.GetString() ? ::SysAllocString(text.GetString()) : nullptr, ::SysFreeString);
     if (text.GetString() && !bstr) impl__AfxThrowMemoryException__YAXXZ();
     const size_t count = static_cast<size_t>(::SysStringLen(bstr.get())) + 1;
+    // Retail 0x6c580 uses MFC operator new (0x27f0), including handler retries.
     std::unique_ptr<wchar_t, decltype(&std::free)> buffer(
-        static_cast<wchar_t*>(std::malloc(count * sizeof(wchar_t))), &std::free);
+        static_cast<wchar_t*>(impl___2_YAPEAX_K_Z(count * sizeof(wchar_t))), &std::free);
     if (!buffer) impl__AfxThrowMemoryException__YAXXZ();
     ::wcscpy_s(buffer.get(), count, bstr.get());
 
