@@ -1,8 +1,37 @@
+#include "detail/RibbonElementSideState.h"
+#include <algorithm>
+extern double OpenMfcRibbonImageScale();
+extern "C" unsigned char impl__afxGlobalData__3UAFX_GLOBAL_DATA__A[720];
+extern "C" CSize* MS_ABI impl__Size_CMenuImages__SA_AVCSize__XZ(CSize*);
+extern "C" void MS_ABI impl__Draw_CMenuImages__SAXPEAVCDC__W4IMAGES_IDS_1_AEBVCRect__W4IMAGE_STATE_1_AEBVCSize___Z(CDC*,int,const CRect*,int,const CSize*);
+extern "C" int MS_ABI impl__DrawEx_CMFCToolBarImages__QEAAHPEAVCDC__VCRect__HW4ImageAlignHorz_1_W4ImageAlignVert_1_1E_Z(CMFCToolBarImages*,CDC*,CRect,int,int,int,CRect,BYTE);
+extern "C" void MS_ABI impl__RemoveAllKeys_CMFCRibbonBar__IEAAXXZ(CMFCRibbonBar*);
+extern "C" int MS_ABI impl__OnKey_CMFCRibbonButton__MEAAHH_Z(CMFCRibbonButton*,int);
+extern "C" void MS_ABI impl__OnLButtonDown_CMFCRibbonBaseElement__MEAAXVCPoint___Z(CMFCRibbonBaseElement*,long long);
+extern "C" void MS_ABI impl__OnLButtonDown_CMFCRibbonButton__MEAAXVCPoint___Z(CMFCRibbonButton*,long long);
+extern "C" void MS_ABI impl__OnShowPopupMenu_CMFCRibbonBaseElement__UEAAXXZ(CMFCRibbonBaseElement*);
+extern "C" void MS_ABI impl__ClientToScreen_CWnd__QEBAXPEAUtagRECT___Z(const CWnd*,RECT*);
+extern "C" DWORD MS_ABI impl__GetExStyle_CWnd__QEBAKXZ(const CWnd*);
+extern "C" CGdiObject* MS_ABI impl__FromHandle_CGdiObject__SAPEAV1_PEAX_Z(HGDIOBJ);
+extern "C" CFont* MS_ABI impl__SelectObject_CDC__UEAAPEAVCFont__PEAV2__Z(CDC*,CFont*);
+extern "C" void* MS_ABI impl___0CMFCRibbonPanelMenu__QEAA_PEAVCMFCRibbonPanel___Z(void*,void*);
+extern "C" void MS_ABI impl__SetDroppedDown_CMFCRibbonBaseElement__IEAAXPEAVCMFCPopupMenu___Z(CMFCRibbonBaseElement*,CMFCPopupMenu*);
+extern "C" unsigned long MS_ABI impl__ExternalAddRef_CCmdTarget__QEAAKXZ(CCmdTarget*);
+extern "C" IUnknown* MS_ABI impl__GetInterface_CCmdTarget__QEAAPEAUIUnknown__PEBX_Z(CCmdTarget*,const void*);
+extern "C" int MS_ABI impl__ShowMainMenu_CMFCRibbonApplicationButton__IEAAHXZ(void*);
+static_assert(offsetof(CMFCRibbonBar,m_nKeyboardNavLevel)==0x414);
+static_assert(offsetof(CMFCRibbonBar,m_nCurrKeyChar)==0x418);
+static_assert(offsetof(CMFCRibbonBar,m_pMainCategory)==0xb18);
+static_assert(offsetof(CMFCRibbonBar,m_QAToolbar)==0x1380);
+static_assert(offsetof(CMFCRibbonBar,m_bWindows7Look)==0x20c8);
+static_assert(offsetof(CMFCRibbonBaseElement,m_bIsVisible)==0x15c);
+struct ApplicationImageLayout : CMFCToolBarImages { using CMFCToolBarImages::m_clrTransparent; };
+static_assert(offsetof(ApplicationImageLayout,m_clrTransparent)==0xd8);
+static_assert(sizeof(CMFCRibbonPanelMenu)==0x2f60);
+
 #include "openmfc/afxmfc.h"
 #include <new>
-// CMFCRibbonApplicationButton exports. The public OpenMFC headers do not
-// declare this derived class, so this translation unit keeps its receiver
-// opaque and records only retail-verified offsets needed by the bodies below.
+// Application-button exports use the retail member layouts declared in afxmfc.h.
 
 #include <windows.h>
 
@@ -116,22 +145,62 @@ extern "C" void* MS_ABI impl__CreateObject_CMFCRibbonApplicationButton__SAPEAVCO
     return new CMFCRibbonApplicationButton();
 }
 
-// DrawImage at RVA 0xd8c60 (mfc140u) selects between embedded images using
-// the +0x4a8 flag, adjusts the rectangle for image scaling, consults ribbon/
-// global state, and uses toolbar-image drawing helpers. Drawing state and members
-// are not modeled here, so this stays a documented stub.
+// Retail mfc140u RVA 0xd8c60: scale/align the embedded image and draw the Windows 7 arrow.
 // Symbol: ?DrawImage@CMFCRibbonApplicationButton@@MEAAXPEAVCDC@@W4RibbonImageType@CMFCRibbonBaseElement@@VCRect@@@Z
 extern "C" void MS_ABI impl__DrawImage_CMFCRibbonApplicationButton__MEAAXPEAVCDC__W4RibbonImageType_CMFCRibbonBaseElement__VCRect___Z(
-    void* /*pThis*/, CDC* /*pDC*/, int /*imageType*/, const CRect* /*rectImage*/) {
+    CMFCRibbonApplicationButton* pThis, CDC* pDC, int /*imageType*/, CRect rectImage) {
+    CMFCToolBarImages* images=&pThis->m_Image;
+    int horizontal=0,vertical=0;
+    const double scale=OpenMfcRibbonImageScale();
+    if (pThis->m_pRibbonBar->m_bWindows7Look) {
+        if (HasImageWell(&pThis->m_ImageWindows7)) images=&pThis->m_ImageWindows7;
+        horizontal=vertical=1;
+        CSize size=images->GetImageSize();
+        const int cap=scale>1. ? static_cast<int>(16.*scale+.5) : 16;
+        if (size.cx>cap) {size.cx=cap; horizontal=3;}
+        if (size.cy>cap) {size.cy=cap; vertical=3;}
+        rectImage.left+=(rectImage.Width()-size.cx)/2;
+        rectImage.right=rectImage.left+size.cx;
+        rectImage.top+=(rectImage.Height()-size.cy)/2;
+        rectImage.bottom=rectImage.top+size.cy;
+        CSize glyph; impl__Size_CMenuImages__SA_AVCSize__XZ(&glyph);
+        if (scale>1.) {
+            glyph.cx=static_cast<int>(glyph.cx*scale+.5);
+            glyph.cy=static_cast<int>(glyph.cy*scale+.5);
+        }
+        CRect arrow;
+        arrow.left=rectImage.right-glyph.cx/2+2;
+        arrow.top=rectImage.top+(size.cy-glyph.cy)/2;
+        arrow.right=arrow.left+glyph.cx; arrow.bottom=arrow.top+glyph.cy;
+        CRect shadow=arrow; shadow.OffsetRect(0,1);
+        CSize zero(0,0); const int id=scale>1.?13:0;
+        impl__Draw_CMenuImages__SAXPEAVCDC__W4IMAGES_IDS_1_AEBVCRect__W4IMAGE_STATE_1_AEBVCSize___Z(pDC,id,&shadow,3,&zero);
+        impl__Draw_CMenuImages__SAXPEAVCDC__W4IMAGES_IDS_1_AEBVCRect__W4IMAGE_STATE_1_AEBVCSize___Z(pDC,id,&arrow,pThis->m_bIsDisabled?1:0,&zero);
+        rectImage.OffsetRect(-glyph.cx/2,0);
+    } else if (scale!=1.) {
+        CSize size=images->GetImageSize();
+        horizontal=vertical=(size.cx>=32 && size.cy>=32)?1:3;
+    }
+    const COLORREF transparent=*reinterpret_cast<const COLORREF*>(impl__afxGlobalData__3UAFX_GLOBAL_DATA__A+0x28);
+    auto& imageColor=reinterpret_cast<ApplicationImageLayout*>(images)->m_clrTransparent;
+    if (imageColor!=transparent) imageColor=transparent;
+    impl__DrawEx_CMFCToolBarImages__QEAAHPEAVCDC__VCRect__HW4ImageAlignHorz_1_W4ImageAlignVert_1_1E_Z(
+        images,pDC,rectImage,0,horizontal,vertical,CRect(0,0,0,0),255);
 }
 
-// The ANSI twin's body at RVA 0xd9e40 (mfc140; no Unicode symbol-map entry)
-// clears ribbon key state conditionally, then selects the base-key or popup
-// path and may dispatch a menu message. The popup/key state is not modeled.
+// Retail mfc140u RVA 0xd9220: clear level-zero key tips, open the main menu, and select its first item.
 // Symbol: ?OnKey@CMFCRibbonApplicationButton@@MEAAHH@Z
 extern "C" int MS_ABI impl__OnKey_CMFCRibbonApplicationButton__MEAAHH_Z(
-    void* /*pThis*/, int /*bIsMenuKey*/) {
-    return 0;
+    CMFCRibbonApplicationButton* pThis, int bIsMenuKey) {
+    if (pThis->m_pRibbonBar->m_nKeyboardNavLevel==0) {
+        impl__RemoveAllKeys_CMFCRibbonBar__IEAAXXZ(pThis->m_pRibbonBar);
+        pThis->m_pRibbonBar->m_nCurrKeyChar=0;
+    }
+    if (!pThis->m_pRibbonBar->m_pMainCategory)
+        return impl__OnKey_CMFCRibbonButton__MEAAHH_Z(pThis,bIsMenuKey);
+    impl__ShowMainMenu_CMFCRibbonApplicationButton__IEAAHXZ(pThis);
+    if (pThis->m_pPopupMenu) ::SendMessageW(pThis->m_pPopupMenu->m_hWnd,WM_KEYDOWN,VK_HOME,0);
+    return FALSE;
 }
 
 // The ANSI twin at RVA 0xd97f0 (mfc140; no Unicode symbol-map entry) gets the
@@ -148,12 +217,15 @@ extern "C" void MS_ABI impl__OnLButtonDblClk_CMFCRibbonApplicationButton__MEAAXV
     ::PostMessage(parentHwnd, WM_SYSCOMMAND, SC_CLOSE, 0);
 }
 
-// The ANSI twin at RVA 0xd9830 (mfc140; no Unicode symbol-map entry) tries the
-// main-menu path when the parent bar has a main panel and otherwise delegates
-// to the base button handler. The main-panel/popup state is not modeled.
+// Retail mfc140u RVA 0xd8c10: try the main panel before the ordinary button mouse handler.
 // Symbol: ?OnLButtonDown@CMFCRibbonApplicationButton@@MEAAXVCPoint@@@Z
 extern "C" void MS_ABI impl__OnLButtonDown_CMFCRibbonApplicationButton__MEAAXVCPoint___Z(
-    void* /*pThis*/, long long /*point*/) {
+    CMFCRibbonApplicationButton* pThis, long long point) {
+    if (pThis->m_pRibbonBar->m_pMainCategory) {
+        impl__OnLButtonDown_CMFCRibbonBaseElement__MEAAXVCPoint___Z(pThis,point);
+        if (impl__ShowMainMenu_CMFCRibbonApplicationButton__IEAAHXZ(pThis)) return;
+    }
+    impl__OnLButtonDown_CMFCRibbonButton__MEAAXVCPoint___Z(pThis,point);
 }
 
 // The ANSI twin at RVA 0xd9ed0 (mfc140; no Unicode symbol-map entry) calls the
@@ -213,26 +285,59 @@ extern "C" void MS_ABI impl__SetWindows7Image_CMFCRibbonApplicationButton__QEAAX
     SetApplicationButtonBitmap(pThis, 0x408, bitmap);
 }
 
-// ShowMainMenu (ANSI twin, RVA 0xd9bf0 (mfc140); no Unicode symbol-map entry)
-// creates and positions the popup menu, clones menu items, and stores popup
-// state. Those menu/panel structures and their lifecycle are not modeled.
+// Retail mfc140u RVA 0xd8fd0: measure the main panel, construct its popup, and position it relative to the application button.
 // Symbol: ?ShowMainMenu@CMFCRibbonApplicationButton@@IEAAHXZ
-extern "C" int MS_ABI impl__ShowMainMenu_CMFCRibbonApplicationButton__IEAAHXZ(
-    void* /*pThis*/) {
-    return 0;
+extern "C" int MS_ABI impl__ShowMainMenu_CMFCRibbonApplicationButton__IEAAHXZ(void* object) {
+    auto* pThis=static_cast<CMFCRibbonApplicationButton*>(object);
+    if (static_cast<int>(pThis->m_pRibbonBar->m_pMainCategory->m_arPanels.GetSize())==0) return FALSE;
+    impl__OnShowPopupMenu_CMFCRibbonBaseElement__UEAAXXZ(pThis);
+    // Retail 0xd9047 uses CWnd's control-site-aware extended style provider.
+    const DWORD exStyle=impl__GetExStyle_CWnd__QEBAKXZ(pThis->m_pRibbonBar);
+    CRect bounds=pThis->m_rect;
+    impl__ClientToScreen_CWnd__QEBAXPEAUtagRECT___Z(pThis->m_pRibbonBar,reinterpret_cast<RECT*>(&bounds));
+    auto& panels=pThis->m_pRibbonBar->m_pMainCategory->m_arPanels;
+    if (panels.GetSize()<=0) AfxThrowInvalidArgException();
+    auto* panel=openmfc::ribbon_side::IsKindOf(panels[0],"CMFCRibbonMainPanel") ? static_cast<CMFCRibbonMainPanel*>(panels[0]) : nullptr;
+    panel->m_nTopMargin=pThis->m_pRibbonBar->m_bWindows7Look?2:bounds.Height()/2-2;
+    panel->m_pMainButton=pThis;
+    CClientDC dc(pThis->m_pRibbonBar);
+    auto* font=static_cast<CFont*>(impl__FromHandle_CGdiObject__SAPEAV1_PEAX_Z(
+        reinterpret_cast<HGDIOBJ>(::SendMessageW(pThis->m_pRibbonBar->m_hWnd,WM_GETFONT,0,0))));
+    auto* old=impl__SelectObject_CDC__UEAAPEAVCFont__PEAV2__Z(&dc,font);
+    if (!old) AfxThrowInvalidArgException();
+    openmfc::ribbon_side::VSlot<void (MS_ABI*)(void*,CDC*,int)>(panel,0x1a0)(panel,&dc,0x7fff);
+    impl__SelectObject_CDC__UEAAPEAVCFont__PEAV2__Z(&dc,old);
+    void* memory=::operator new(0x2f60);
+    CMFCRibbonPanelMenu* popup=nullptr;
+    if (memory) {
+        try {popup=static_cast<CMFCRibbonPanelMenu*>(impl___0CMFCRibbonPanelMenu__QEAA_PEAVCMFCRibbonPanel___Z(memory,panel));}
+        catch (...) {::operator delete(memory);throw;}
+    }
+    popup->m_pParentRibbonElement=pThis;
+    pThis->m_pPopupMenu=popup;
+    const int y=pThis->m_pRibbonBar->m_bWindows7Look?bounds.bottom:(bounds.top+bounds.bottom)/2;
+    const int x=(exStyle&WS_EX_LAYOUTRTL)?bounds.right:bounds.left;
+    openmfc::ribbon_side::VSlot<BOOL (MS_ABI*)(void*,CWnd*,int,int,HMENU,BOOL,BOOL)>(popup,0x430)(popup,pThis->m_pRibbonBar,x,y,nullptr,FALSE,FALSE);
+    impl__SetDroppedDown_CMFCRibbonBaseElement__IEAAXPEAVCMFCPopupMenu___Z(pThis,popup);
+    return TRUE;
 }
 
-// accNavigate at RVA 0xd9320 (mfc140u) sets the result VARIANT's vt to
-// VT_EMPTY, requires VT_I4 input, a live parent-bar HWND, NAVDIR_NEXT/PREVIOUS,
-// child ID 0, and a nonzero bar field at +0x14dc. Its success path sets
-// VT_DISPATCH and queries
-// the existing QAToolbar subobject at bar +0x1380 via CCmdTarget
-// ExternalAddRef/GetInterface; it does not create a ribbon-menu object. This
-// file does not model that embedded object's interface path, so keep it stubbed.
+// Retail mfc140u RVA 0xd9320: navigate from child zero to the visible quick-access toolbar interface.
 // Symbol: ?accNavigate@CMFCRibbonApplicationButton@@MEAAJJUtagVARIANT@@PEAU2@@Z
 extern "C" long MS_ABI impl__accNavigate_CMFCRibbonApplicationButton__MEAAJJUtagVARIANT__PEAU2__Z(
-    void* /*pThis*/, long /*navDir*/, VARIANT /*varStart*/, VARIANT* /*pvarEnd*/) {
-    return S_FALSE;
+    CMFCRibbonApplicationButton* pThis, long navDir, VARIANT varStart, VARIANT* pvarEnd) {
+    pvarEnd->vt=VT_EMPTY;
+    if (varStart.vt!=VT_I4) return E_INVALIDARG;
+    auto* bar=pThis->m_pRibbonBar;
+    if (!bar || !bar->m_hWnd) return S_FALSE;
+    auto* toolbar=reinterpret_cast<CMFCRibbonBaseElement*>(bar->m_QAToolbar);
+    if ((navDir!=4 && navDir!=5) || varStart.lVal!=0 || !toolbar->m_bIsVisible) return S_FALSE;
+    pvarEnd->vt=VT_DISPATCH;
+    static const GUID dispatchIID={0x00020400,0,0,{0xc0,0,0,0,0,0,0,0x46}};
+    auto* target=static_cast<CCmdTarget*>(toolbar);
+    impl__ExternalAddRef_CCmdTarget__QEAAKXZ(target);
+    pvarEnd->pdispVal=static_cast<IDispatch*>(impl__GetInterface_CCmdTarget__QEAAPEAUIUnknown__PEBX_Z(target,&dispatchIID));
+    return S_OK;
 }
 
 // get_accParent at RVA 0xd8470 (mfc140u) rejects a null output, clears it, and
