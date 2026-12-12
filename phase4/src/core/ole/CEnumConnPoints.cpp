@@ -62,8 +62,10 @@ extern "C" void MS_ABI impl__AddConnPoint_CEnumConnPoints__QEAAXPEAUIConnectionP
         owner->m_pvEnum=values;owner->capacity=capacity;
     }
     auto** values=static_cast<IConnectionPoint**>(const_cast<void*>(owner->m_pvEnum));
-    values[owner->m_nSize++]=static_cast<IConnectionPoint*>(point);
+    values[owner->m_nSize]=static_cast<IConnectionPoint*>(point);
     static_cast<IConnectionPoint*>(point)->AddRef();
+    // Retail RVA 0x24bf4e publishes the point only after AddRef returns.
+    ++owner->m_nSize;
 }
 // Symbol: ?OnNext@CEnumConnPoints@@MEAAHPEAX@Z
 // Retail mfc140u RVA 0x236bf0.

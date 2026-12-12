@@ -4,6 +4,7 @@
 #define OPENMFC_APPCORE_IMPL
 
 #include "detail/CollectionsStringsSupport.h"
+extern "C" HINSTANCE MS_ABI impl__AfxFindResourceHandle__YAPEAUHINSTANCE____PEB_W0_Z(const wchar_t*,const wchar_t*);
 extern "C" int MS_ABI impl__CreateFromBitmap_CPictureHolder__QEAAHPEAUHBITMAP____PEAUHPALETTE____H_Z(void*,HBITMAP,HPALETTE,int);
 extern "C" int MS_ABI impl__CreateFromIcon_CPictureHolder__QEAAHPEAUHICON____H_Z(void*,HICON,int);
 
@@ -29,8 +30,11 @@ extern "C" int MS_ABI impl__CreateEmpty_CPictureHolder__QEAAHXZ(void* self) {
     return SUCCEEDED(::OleCreatePictureIndirect(&desc,IID_IPicture,FALSE,static_cast<void**>(self)));
 }
 // Symbol: ?CreateFromBitmap@CPictureHolder@@QEAAHI@Z
+// Retail mfc140u RVA 0x1e87d0: resolve RT_BITMAP before loading.
 extern "C" int MS_ABI impl__CreateFromBitmap_CPictureHolder__QEAAHI_Z(void* self, unsigned int bitmapId) {
-    HBITMAP bitmap = ::LoadBitmapW(nullptr, MAKEINTRESOURCEW(bitmapId));
+    const wchar_t* name = MAKEINTRESOURCEW(LOWORD(bitmapId));
+    HINSTANCE module = impl__AfxFindResourceHandle__YAPEAUHINSTANCE____PEB_W0_Z(name,RT_BITMAP);
+    HBITMAP bitmap = ::LoadBitmapW(module, name);
     return impl__CreateFromBitmap_CPictureHolder__QEAAHPEAUHBITMAP____PEAUHPALETTE____H_Z(self,bitmap,nullptr,TRUE);
 }
 // Symbol: ?CreateFromBitmap@CPictureHolder@@QEAAHPEAUHBITMAP__@@PEAUHPALETTE__@@H@Z
@@ -49,9 +53,12 @@ extern "C" int MS_ABI impl__CreateFromBitmap_CPictureHolder__QEAAHPEAVCBitmap__P
         self, bitmap ? static_cast<HBITMAP>(bitmap->GetSafeHandle()) : nullptr, nullptr, transferOwnership);
 }
 // Symbol: ?CreateFromIcon@CPictureHolder@@QEAAHI@Z
+// Retail mfc140u RVA 0x1e89d0: resolve RT_GROUP_ICON, then load with ownership TRUE.
 extern "C" int MS_ABI impl__CreateFromIcon_CPictureHolder__QEAAHI_Z(void* self, unsigned int iconId) {
-    HICON icon = static_cast<HICON>(::LoadImageW(nullptr, MAKEINTRESOURCEW(iconId), IMAGE_ICON, 0, 0, LR_DEFAULTSIZE | LR_SHARED));
-    return impl__CreateFromIcon_CPictureHolder__QEAAHPEAUHICON____H_Z(self,icon,FALSE);
+    const wchar_t* name = MAKEINTRESOURCEW(LOWORD(iconId));
+    HINSTANCE module = impl__AfxFindResourceHandle__YAPEAUHINSTANCE____PEB_W0_Z(name,RT_GROUP_ICON);
+    HICON icon = ::LoadIconW(module, name);
+    return impl__CreateFromIcon_CPictureHolder__QEAAHPEAUHICON____H_Z(self,icon,TRUE);
 }
 // Symbol: ?CreateFromIcon@CPictureHolder@@QEAAHPEAUHICON__@@H@Z
 // Retail mfc140u RVA 0x1e8a20.
