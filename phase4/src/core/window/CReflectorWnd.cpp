@@ -11,70 +11,51 @@ static_assert(sizeof(CRect) == 16 && offsetof(CRect, left) == 0 && offsetof(CRec
 static_assert(sizeof(void*) == 8 && 0xc8 / sizeof(void*) == 25,
               "CReflectorWnd::Create dispatches vtable slot 25 (mfc140u RVA 0x1f39e0)");
 
+namespace {
+// Retail constructor in COleControl::CreateControlWindow (0x1e0050).
+struct ReflectorLayout { BYTE base[0xe8]; COleControl* control; };
+static_assert(sizeof(CWnd) == 0xe8 && offsetof(ReflectorLayout, control) == 0xe8);
+COleControl*& ReflectorControl(void* self) { return static_cast<ReflectorLayout*>(self)->control; }
+}
+extern "C" LRESULT MS_ABI impl__WindowProc_CWnd__MEAA_JI_K_J_Z(CWnd*, UINT, WPARAM, LPARAM);
+extern "C" CWnd* MS_ABI impl__SetFocus_COleControl__QEAAPEAVCWnd__XZ(COleControl*);
+
 // Symbol: ?SetControl@CReflectorWnd@@QEAAXPEAVCOleControl@@@Z
 extern "C" void MS_ABI impl__SetControl_CReflectorWnd__QEAAXPEAVCOleControl___Z(void* pThis, void* pControl) {
-    if (pThis == nullptr) {
-        return;
-    }
-
-    auto* newControl = static_cast<COleControl*>(pControl);
-    auto* reflector = static_cast<CWnd*>(pThis);
-    {
-        std::lock_guard<std::mutex> lock(g_reflectorControlMutex);
-        auto it = g_reflectorControls_ManualSmallStubImplementations.find(pThis);
-        if (it != g_reflectorControls_ManualSmallStubImplementations.end()) {
-            COleControl* priorControl = it->second;
-            if (priorControl != nullptr) {
-                priorControl->m_pReflect = nullptr;
-            }
-            if (newControl == nullptr) {
-                g_reflectorControls_ManualSmallStubImplementations.erase(it);
-            } else {
-                it->second = newControl;
-            }
-        } else if (newControl != nullptr) {
-            g_reflectorControls_ManualSmallStubImplementations.emplace(pThis, newControl);
-        }
-
-        for (auto& entry : g_reflectorControls_ManualSmallStubImplementations) {
-            if (entry.first != pThis && entry.second == newControl) {
-                entry.second = nullptr;
-            }
-        }
-    }
-
-    if (newControl != nullptr) {
-        newControl->m_pReflect = reflector;
-    }
+    // Retail mfc140u RVA 0x86c40: only the back pointer is assigned.
+    ReflectorControl(pThis) = static_cast<COleControl*>(pControl);
 }
 
 // Symbol: ?PostNcDestroy@CReflectorWnd@@MEAAXXZ
 extern "C" void MS_ABI impl__PostNcDestroy_CReflectorWnd__MEAAXXZ(void* pThis) {
-    if (!pThis) {
-        return;
+    // Retail mfc140u RVA 0x1f3a80: notify control, then delete this virtually.
+    if (COleControl* control = ReflectorControl(pThis)) {
+        void** table = *reinterpret_cast<void***>(control);
+        reinterpret_cast<void (MS_ABI*)(COleControl*)>(table[0x4d8 / 8])(control);
     }
-
-    {
-        std::lock_guard<std::mutex> lock(g_reflectorControlMutex);
-        auto it = g_reflectorControls_ManualSmallStubImplementations.find(pThis);
-        if (it != g_reflectorControls_ManualSmallStubImplementations.end()) {
-            if (it->second) {
-                it->second->m_pReflect = nullptr;
-            }
-            g_reflectorControls_ManualSmallStubImplementations.erase(it);
-        }
-    }
-
-    static_cast<CWnd*>(pThis)->PostNcDestroy();
+    void** table = *static_cast<void***>(pThis);
+    reinterpret_cast<void* (MS_ABI*)(void*, UINT)>(table[1])(pThis, 1);
 }
 
 // Symbol: ?WindowProc@CReflectorWnd@@MEAA_JI_K_J@Z
 extern "C" std::intptr_t MS_ABI impl__WindowProc_CReflectorWnd__MEAA_JI_K_J_Z(
     void* pThis, unsigned int message, std::uintptr_t wParam, std::intptr_t lParam) {
-    if (!pThis) {
+    // Retail mfc140u RVA 0x1f3ac0: focus forwarding and OCM reflection.
+    COleControl* control = ReflectorControl(pThis);
+    if (message == WM_SETFOCUS && control) {
+        impl__SetFocus_COleControl__QEAAPEAVCWnd__XZ(control);
         return 0;
     }
-    return static_cast<CWnd*>(pThis)->WindowProc(message, wParam, lParam);
+    switch (message) {
+    case WM_DRAWITEM: case WM_MEASUREITEM: case WM_DELETEITEM:
+    case WM_VKEYTOITEM: case WM_CHARTOITEM: case WM_COMPAREITEM:
+    case WM_NOTIFY: case WM_COMMAND: case WM_HSCROLL: case WM_VSCROLL:
+    case WM_CTLCOLORMSGBOX: case WM_CTLCOLOREDIT: case WM_CTLCOLORLISTBOX:
+    case WM_CTLCOLORBTN: case WM_CTLCOLORDLG: case WM_CTLCOLORSCROLLBAR:
+    case WM_CTLCOLORSTATIC: case WM_PARENTNOTIFY:
+        if (control) return ::SendMessageW(control->m_hWnd, message + 0x2000, wParam, lParam);
+    }
+    return impl__WindowProc_CWnd__MEAA_JI_K_J_Z(static_cast<CWnd*>(pThis), message, wParam, lParam);
 }
 // Symbol: ?Create@CReflectorWnd@@QEAAHAEBVCRect@@PEAUHWND__@@@Z
 // Retail entry RVA 0x1f39e0 (mfc140u) first calls AfxEndDeferRegisterClass(0x20)

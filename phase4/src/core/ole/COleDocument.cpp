@@ -389,6 +389,11 @@ const unsigned int kID_OLE_VERB_POPUP       = 0xE220;
 
 } // namespace
 
+// Shared retail 0x2605d8 target-device builder, also used by COleClientItem.
+DVTARGETDEVICE* OpenMfcOleCreateTargetDevice(const PRINTDLGW* dialog) {
+    return OleCreateTargetDevice(dialog);
+}
+
 // Symbol: ?OnUpdateEditChangeIcon@COleDocument@@IEAAXPEAVCCmdUI@@@Z
 extern "C" void MS_ABI impl__OnUpdateEditChangeIcon_COleDocument__IEAAXPEAVCCmdUI___Z(COleDocument*, CCmdUI* ui) {
     if (ui) impl__Enable_CCmdUI__UEAAXH_Z(ui, TRUE);
