@@ -74,12 +74,8 @@ using DeletingDtorFn = void* (MS_ABI*)(void* pThis, unsigned int flags);
 extern "C" int MS_ABI impl__AfxEndDeferRegisterClass__YAHJ_Z(long fToRegister);
 // ?Default@CWnd@@IEAA_JXZ -- defined in core/window/Thunks.cpp.
 extern "C" __int64 MS_ABI impl__Default_CWnd__IEAA_JXZ(CWnd* pThis);
-// ?SetFocus@COleControl@@QEAAPEAVCWnd@@XZ -- a non-static member taking only
-// `this`.  Its definition in core/ole/COleControl.cpp is still a generated
-// placeholder written with an empty parameter list that returns nullptr; this
-// declaration is the correct one (extern "C", so the two link to the same
-// symbol, and under MS_ABI the placeholder simply ignores rcx).
-extern "C" CWnd* MS_ABI impl__SetFocus_COleControl__QEAAPEAVCWnd__XZ(void* pThis);
+// ?SetFocus@COleControl@@QEAAPEAVCWnd@@XZ -- core/ole/COleControl.cpp.
+extern "C" CWnd* MS_ABI impl__SetFocus_COleControl__QEAAPEAVCWnd__XZ(COleControl* pThis);
 
 // Symbol: ??0CControlFrameWnd@@QEAA@PEAVCOleControl@@@Z
 extern "C" void* MS_ABI impl___0CControlFrameWnd__QEAA_PEAVCOleControl___Z(
@@ -115,7 +111,7 @@ extern "C" void MS_ABI impl__OnActivate_CControlFrameWnd__IEAAXIPEAVCWnd__H_Z(
     void* pThis, unsigned int nState, void* pWndOther, int bMinimized) {
     (void)nState; (void)pWndOther; (void)bMinimized;
     (void)impl__Default_CWnd__IEAA_JXZ(static_cast<CWnd*>(pThis));
-    (void)impl__SetFocus_COleControl__QEAAPEAVCWnd__XZ(CtrlOf(pThis));
+    (void)impl__SetFocus_COleControl__QEAAPEAVCWnd__XZ(static_cast<COleControl*>(CtrlOf(pThis)));
 }
 
 // Symbol: ?OnClose@CControlFrameWnd@@IEAAXXZ
