@@ -4,6 +4,9 @@
 #define OPENMFC_APPCORE_IMPL
 
 #include "detail/ViewrichSupport.h"
+#include "detail/FrameVirtualCall.h"
+
+extern "C" int MS_ABI impl__AfxInitRichEdit5__YAHXZ();
 
 // Symbol: ?GetSelText@CRichEditCtrl@@QEBA?AV?$CStringT@_WV?$StrTraitMFC_DLL@_WV?$ChTraitsCRT@_W@ATL@@@@@ATL@@XZ
 extern "C" void MS_ABI impl__GetSelText_CRichEditCtrl__QEBA_AV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL__XZ(
@@ -25,7 +28,11 @@ CRichEditCtrl::~CRichEditCtrl() {
     if (m_hWnd) ::DestroyWindow(m_hWnd);
 }
 BOOL CRichEditCtrl::Create(DWORD dwStyle, const RECT& rect, CWnd* pParentWnd, UINT nID) {
-    return CreateEx(0, dwStyle, rect, pParentWnd, nID);
+    // Retail mfc140u RVA 0x299850: initialize RichEdit 5, then virtual CWnd::Create.
+    if (!impl__AfxInitRichEdit5__YAHXZ()) return FALSE;
+    return openmfc::detail::FrameSlotCall<0xb8, BOOL>(this,
+        static_cast<const wchar_t*>(L"RICHEDIT50W"), static_cast<const wchar_t*>(nullptr),
+        dwStyle, &rect, pParentWnd, nID, static_cast<CCreateContext*>(nullptr));
 }
 BOOL CRichEditCtrl::CreateEx(DWORD dwExStyle, DWORD dwStyle, const RECT& rect, CWnd* pParentWnd, UINT nID) {
     if (!pParentWnd) return FALSE;

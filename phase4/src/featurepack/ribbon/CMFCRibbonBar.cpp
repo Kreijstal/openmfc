@@ -487,11 +487,16 @@ extern "C" void MS_ABI impl__GetVisibleElements_CMFCRibbonBar__QEAAXAEAV__CArray
     openmfc::ribbon_side::CallGetVisibleElements(reinterpret_cast<CMFCRibbonBaseElement*>(pThis->m_TabElements),arElements);
     if(pThis->m_pActiveCategory&&!(pThis->m_dwHideFlags&1)) impl__GetVisibleElements_CMFCRibbonCategory__QEAAXAEAV__CArray_PEAVCMFCRibbonBaseElement__PEAV1____Z(pThis->m_pActiveCategory,arElements);
 }
+// Retail RVA 0xe0ff0: find the first caption with the requested context ID.
 // Symbol: ?FindContextCaption@CMFCRibbonBar@@IEBAPEAVCMFCRibbonContextCaption@@I@Z
-extern "C" CMFCRibbonContextCaption* MS_ABI impl__FindContextCaption_CMFCRibbonBar__IEBAPEAVCMFCRibbonContextCaption__I_Z(const CMFCRibbonBar* pThis, unsigned int id) {
-    // Retail RVA 0xe0ff0.
-    for (auto* caption : openmfc::ribbon::Array(pThis->m_arContextCaptions))
-        if (openmfc::ribbon::Field<UINT>(caption,0x274)==id) return caption;
+extern "C" CMFCRibbonContextCaption* MS_ABI impl__FindContextCaption_CMFCRibbonBar__IEBAPEAVCMFCRibbonContextCaption__I_Z(
+    const CMFCRibbonBar* pThis, unsigned int nID)
+{
+    const int count=static_cast<int>(pThis->m_arContextCaptions.GetSize());
+    for(int i=0;i<count;++i) {
+        auto* caption=pThis->m_arContextCaptions[i];
+        if(caption->m_uiID==nID) return caption;
+    }
     return nullptr;
 }
 // CMFCRibbonBar::GetContextName(unsigned int, CString&) -- retail calls
@@ -1546,10 +1551,14 @@ extern "C" void MS_ABI impl__RemoveAllKeys_CMFCRibbonBar__IEAAXXZ(
 {
     // Retail RVA 0xe3160: detach first, since window destruction may reenter.
     using namespace openmfc::ribbon;
-    if(pThis->m_arKeyElements.IsEmpty()) return;
-    std::vector<CMFCRibbonKeyTip*> tips=Array(pThis->m_arKeyElements);
+    const int count=static_cast<int>(pThis->m_arKeyElements.GetSize());
+    if(!count) return;
+    CArray<CMFCRibbonKeyTip*,CMFCRibbonKeyTip*> tips;
+    for(int i=0;i<count;++i) tips.Add(pThis->m_arKeyElements[i]);
     pThis->m_arKeyElements.RemoveAll();
-    for(auto* tip : tips) if(tip) {
+    for(int i=0;i<count;++i) {
+        auto* tip=tips[i];
+        if(!tip) continue;
         if(tip->m_hWnd) Call<BOOL>(tip,0xd0);
         Call<void*>(tip,8,1u);
     }

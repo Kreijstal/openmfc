@@ -29,6 +29,10 @@ int CString::LoadStringW(UINT id) {
     // 0x53c368, 0x53c608, 0x53caf8, 0x53d678, 0x53deb8 and 0x541a18.
     const wchar_t* builtin=nullptr;
     switch(id) {
+    // Gallery tooltips: retail RT_STRING entries at 0x541616, 0x541620, 0x54163a.
+    case 0x42d3:builtin=L"More";break;
+    case 0x42d4:builtin=L"Row %d of %d";break;
+    case 0x42d5:builtin=L"Row %d-%d of %d";break;
     case 0xe003:builtin=L"%1 in %2";break;
     case 0xf001:builtin=L"Save As";break;
     case 0xf003:builtin=L"Untitled";break;
