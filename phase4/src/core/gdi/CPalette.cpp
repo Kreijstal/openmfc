@@ -9,10 +9,8 @@
 CPalette::CPalette() : CGdiObject() {
 }
 CPalette::~CPalette() {
-    if (m_hObject) {
-        ::DeleteObject(m_hObject);
-        m_hObject = nullptr;
-    }
+    // Retail 0x24e7c -> 0x1c6f0 -> 0x2a3f60 detaches before GDI deletion.
+    CGdiObject::DeleteObject();
 }
 int CPalette::CreatePalette(const LOGPALETTE* lpLogPalette) {
     if (!lpLogPalette) return FALSE;

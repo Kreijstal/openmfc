@@ -13,6 +13,7 @@ extern void* const g_retailVft_CFrameImpl[];
 extern void* const g_retailVft_CMFCMenuBar[];
 extern void* const g_retailVft_CMFCPopupMenuBar[];
 void* const* RetailColorBarVft();
+void* const* RetailColorPopupVft();
 extern void* const g_retailVft_CMFCPopupMenu[];
 extern void* const g_retailVft_CMFCToolBarMenuButtonsButton[];
 extern void* const g_retailVft_CGlobalUtils[];

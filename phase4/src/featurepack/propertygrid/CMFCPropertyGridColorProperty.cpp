@@ -256,7 +256,9 @@ static void* MS_ABI DeleteColorPopup(void* popup, unsigned int flags) {
     if ((flags & 5u) == 1u) impl___3_YAXPEAX_Z(popup);
     return popup;
 }
-static void* const* ColorPopupVft() {
+}
+
+void* const* RetailColorPopupVft() {
     // Retail tables 0x2e13d0 / 0x2f85b0 differ only in these five slots.
     static const std::array<void*, 135> table = [] {
         std::array<void*, 135> result;
@@ -269,7 +271,6 @@ static void* const* ColorPopupVft() {
         return result;
     }();
     return table.data();
-}
 }
 
 // Symbol: ?OnClickButton@CMFCPropertyGridColorProperty@@UEAAXVCPoint@@@Z
@@ -289,7 +290,7 @@ extern "C" void MS_ABI impl__OnClickButton_CMFCPropertyGridColorProperty__UEAAXV
             impl___3_YAXPEAX_Z(popup);
             throw;
         }
-        InstallControlVft(popup, ColorPopupVft());
+        InstallControlVft(popup, RetailColorPopupVft());
         try {
             impl___0CMFCColorBar__IEAA_AEBV__CArray_KK__KPEB_W11AEAV__CList_KK__HHHKIPEAVCMFCColorButton___Z(
                 popup->bar, &tail->m_Colors, tail->m_Color, nullptr, nullptr, nullptr,
