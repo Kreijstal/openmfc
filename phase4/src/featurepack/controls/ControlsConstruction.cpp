@@ -133,8 +133,6 @@ CMFCTasksPaneToolBar::~CMFCTasksPaneToolBar() { InstallControlVft(this, g_retail
 extern "C" void openmfcDestroy_CMFCTasksPaneToolBar(void* p) { static_cast<CMFCTasksPaneToolBar*>(p)->CMFCTasksPaneToolBar::~CMFCTasksPaneToolBar(); }
 extern "C" void* OpenMFCControlVisualManager() { return CMFCVisualManager::GetInstance(); }
 
-// afxwin1.inl: CFont adds no state to the null-handle CGdiObject base.
-CFont::CFont() {}
 static_assert(sizeof(CFont) == 0x10 && offsetof(CFont, m_hObject) == 8);
 extern "C" BOOL OpenMFCControlButtonIsEditable(const void* button) {
     return static_cast<const CMFCToolBarButton*>(button)->CMFCToolBarButton::IsEditable();
