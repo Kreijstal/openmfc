@@ -45,20 +45,12 @@
 // (Slots 5/6 are not in the mfc140u symbol map; in the ANSI twin the same
 // slots are 0x23d450 ?UpdateControls@ and 0x23d670 ?UpdateCursor@.)
 //
-// The COleControlSite the object points at is NOT laid out like retail in
-// OpenMFC (see the mapping table at the top of core/ole/COleControlSite.cpp).
-// That table maps retail site+0x80 (IOleObject*) onto
-// COleControlSite::m_lpObject and records +0x50 (m_pWndCtrl) as having no
-// OpenMFC equivalent.  The data-binding members the bodies below also read --
-// retail +0xd0, +0xe8, +0xf0, +0xf4, +0xf8, +0x100, +0x108 -- are not in that
-// table; OpenMFC's COleControlSite has no members for them (the
-// BindDefaultProperty comment in that file names +0xe8/+0xf0/+0xf4/+0xf8),
-// which is why the bodies that need them are still stubs below.
-
 #include "detail/ManualSmallStubImplementationsSupport.h"
 
 #include <cstring>
 #include <cwchar>
+#include "detail/DataSourceAccessorSupport.h"
+#include "detail/CPtrListSupport.h"
 
 namespace {
 
@@ -164,11 +156,17 @@ struct S_DBColumnID {
 static_assert(offsetof(S_DBColumnID, dwKind) == 0x10, "DBCOLUMNID dwKind at +0x10");
 static_assert(sizeof(S_DBColumnID) == 0x20, "DBCOLUMNID is 0x20 bytes");
 
+struct ColumnBinding {
+    S_DBColumnID id;
+    ULONG data,maxLength,varLength,info,binding,type;
+};
+static_assert(sizeof(ColumnBinding)==0x38 && offsetof(ColumnBinding,type)==0x34,"OCDB binding");
+
 // One m_pMetaRowData entry (MFC's METAROWTYPE), stride 0x40 (BindColumns and
 // BindProp index it with `shl $0x6`).  Only what this file touches is named:
 // BindColumns hands &entry (+0x00) to CopyColumnID as the source column id,
 // and +0x38 is the CPtrList* of client sites bound to the column.  +0x28 is
-// the column name the (unimplemented) bind path of BindProp(COleControlSite*)
+// the column name the bind path of BindProp(COleControlSite*)
 // compares against; the rest is not decoded.
 struct S_MetaRow {
     S_DBColumnID idColumn;           // +0x00
@@ -248,6 +246,8 @@ extern "C" void  MS_ABI impl__RemoveAt_CPtrList__QEAAXPEAU__POSITION___Z(void* p
 extern "C" void* MS_ABI impl___1CDataSourceControl__UEAA_XZ(void* pThis);                         // core/db/Thunks.cpp
 extern "C" void  MS_ABI impl___3_YAXPEAX_Z(void* ptr);                                            // detail/MemcoreSupport.cpp (??3@YAXPEAX@Z)
 
+extern "C" int MS_ABI impl__CopyColumnID_CDataSourceControl__QEAAHPEAUtagDBCOLUMNID__PEBU2__Z(void*,void*,const void*);
+
 // --- this class's own entry points, needed for the vtable below --------------
 extern "C" void* MS_ABI impl__GetCursor_CDataSourceControl__UEAAPEAUIUnknown__XZ(void* pThis);
 extern "C" void  MS_ABI impl__BindProp_CDataSourceControl__UEAAXPEAVCDataBoundProperty__H_Z(void* pThis, void* pProperty, int bBind);
@@ -316,30 +316,47 @@ extern "C" void* MS_ABI impl___0CDataSourceControl__QEAA_PEAVCOleControlSite___Z
 }
 
 // Symbol: ?BindColumns@CDataSourceControl@@UEAAXXZ
-// Partly implemented.  Retail RVA 0x23e2c0 (mfc140u):
-//   if (m_pDataSource == NULL) {
-//       free the old m_pValues (VariantClear each) / m_pColumnBindings, size a
-//       new DBCOLUMNBINDING array from the bound-site lists hanging off
-//       m_pMetaRowData, fill each entry (CopyColumnID; obData = k*0x18,
-//       cbMaxLen 0, obVarDataLen/obInfo -1, dwBinding 1, dwDataType from the
-//       bound COleControlSite's member at retail site+0xf4), call
-//       m_pCursorMove->SetBindings (ICursor slot 4) and allocate a zeroed
-//       VARIANT per binding into m_pValues;
-//   }
-//   GetBoundClientRow();          // direct call, result ignored
-//   this->UpdateControls();       // vtable slot 5 (+0x28), tail call
-// Only the unconditional tail is implemented.  The m_pDataSource == NULL
-// block is omitted: the bound VARTYPE at retail site+0xf4 is one of the four
-// binding members the BindDefaultProperty comment in
-// core/ole/COleControlSite.cpp records OpenMFC's COleControlSite as not
-// having, so the bindings cannot be built.  (Retail also calls
-// m_pCursorMove->SetBindings on that path without a null check; in OpenMFC
-// m_pCursorMove is only ever set by Initialize, which is a stub.)
+// Retail mfc140u RVA 0x23e2c0: rebuild the OCDB bindings before refreshing clients.
 extern "C" void MS_ABI impl__BindColumns_CDataSourceControl__UEAAXXZ(void* pThis) {
-    S_DataSourceControl* p = DSC(pThis);
-    // (m_pDataSource == NULL block omitted -- see above)
+    auto* p=DSC(pThis);
+    if(!p->m_pDataSource) {
+        if(p->m_pValues) {
+            for(INT_PTR i=0;i<p->m_nBindings;++i) ::VariantClear(p->m_pValues+i);
+            if(p->m_nBindings>0) {
+                std::free(p->m_pValues); p->m_pValues=nullptr;
+                std::free(p->m_pColumnBindings); p->m_pColumnBindings=nullptr;
+            }
+            p->m_pValues=nullptr;
+        }
+        p->m_nBindings=0;
+        auto* meta=reinterpret_cast<S_MetaRow*>(p->m_pMetaRowData);
+        for(INT_PTR i=0;i<p->m_nColumns;++i) p->m_nBindings+=meta[i].m_pClientList->m_nCount;
+        if(p->m_nBindings>0) {
+            size_t count=static_cast<size_t>(p->m_nBindings);
+            p->m_pColumnBindings=impl___2_YAPEAX_K_Z(count>SIZE_MAX/sizeof(ColumnBinding)?SIZE_MAX:count*sizeof(ColumnBinding));
+        }
+        int index=0;
+        for(INT_PTR i=0;i<p->m_nColumns;++i) {
+            for(auto* node=meta[i].m_pClientList->m_pNodeHead;node;) {
+                auto* site=static_cast<COleControlSite*>(node->data); node=node->pNext;
+                auto* binding=static_cast<ColumnBinding*>(p->m_pColumnBindings)+index;
+                impl__CopyColumnID_CDataSourceControl__QEAAHPEAUtagDBCOLUMNID__PEBU2__Z(pThis,&binding->id,&meta[i].idColumn);
+                binding->data=static_cast<ULONG>(index++)*0x18;
+                binding->maxLength=0; binding->varLength=ULONG(-1); binding->info=ULONG(-1);
+                binding->binding=1; binding->type=site->m_dwType;
+            }
+        }
+        using Set=HRESULT(MS_ABI*)(void*,ULONG_PTR,ColumnBinding*,ULONG_PTR,DWORD);
+        reinterpret_cast<Set>(Vtbl(p->m_pCursorMove)[4])(p->m_pCursorMove,p->m_nBindings,
+            static_cast<ColumnBinding*>(p->m_pColumnBindings),p->m_nBindings*0x18,0);
+        if(p->m_nBindings) {
+            size_t count=static_cast<size_t>(p->m_nBindings);
+            p->m_pValues=static_cast<VARIANT*>(impl___2_YAPEAX_K_Z(count>SIZE_MAX/sizeof(VARIANT)?SIZE_MAX:count*sizeof(VARIANT)));
+        }
+        for(int i=0;i<p->m_nBindings;++i) std::memset(p->m_pValues+i,0,sizeof(VARIANT));
+    }
     impl__GetBoundClientRow_CDataSourceControl__QEAAJXZ(pThis);
-    reinterpret_cast<PFN_UpdateCursor>(p->vfptr[5])(pThis);   // UpdateControls, same shape
+    reinterpret_cast<PFN_UpdateCursor>(p->vfptr[5])(pThis);
 }
 
 // Symbol: ?BindProp@CDataSourceControl@@UEAAXPEAVCDataBoundProperty@@H@Z
@@ -373,35 +390,38 @@ extern "C" void MS_ABI impl__BindProp_CDataSourceControl__UEAAXPEAVCDataBoundPro
 }
 
 // Symbol: ?BindProp@CDataSourceControl@@UEAAXPEAVCOleControlSite@@H@Z
-// Retail RVA 0x23e010 (mfc140u).  The unbind path is transcribed in full; the
-// bind path only up to its leading self-unbind.
-//   Unbind (bBind == FALSE), 0x23e1e0..0x23e22d (mfc140u), no site member used:
-//       this->UpdateCursor();                     // vtable slot 6 (+0x30),
-//                                                 // result ignored
-//       for (int i = 0; i < m_nColumns; ++i)      // m_nColumns read once
-//           walk m_pMetaRowData[i].(+0x38 list) from its head (no null check
-//           on the list pointer); at the first node whose data == pSite,
-//           list->RemoveAt(node) (0x2320d0 (mfc140u), the CPtrList::RemoveAt
-//           body) and return.
-//   Bind (bBind != FALSE):
-//       this->BindProp(pSite, FALSE);             // vtable slot 3 (+0x18)
-//       then find the column whose name equals (wcscmp) the site's bound
-//       field-name CString at retail site+0xf8 (names come from the
-//       CDynamicAccessor when m_pDataSource is set, else from the metadata
-//       entry's +0x28), AddTail the site to that column's +0x38 list, and on
-//       no match store NULL into retail site+0xe8.
-// The bind path stops after the self-unbind here: the field name (+0xf8) and
-// the DSC back-pointer (+0xe8) are two of the four binding members that
-// core/ole/COleControlSite.cpp (BindDefaultProperty) records OpenMFC's
-// COleControlSite as not having.  (With GetMetaData still a stub, m_nColumns
-// is always 0 in OpenMFC, where retail's bind path would reduce to the
-// self-unbind plus the +0xe8 clear.)
+// Retail mfc140u RVA 0x23e010: detach, then match the bound field by name.
 extern "C" void MS_ABI impl__BindProp_CDataSourceControl__UEAAXPEAVCOleControlSite__H_Z(
     void* pThis, void* pClientSite, int bBind) {
     S_DataSourceControl* p = DSC(pThis);
     if (bBind) {
         reinterpret_cast<PFN_BindPropSite>(p->vfptr[3])(pThis, pClientSite, FALSE);
-        // (column search / AddTail / site+0xe8 clear omitted -- see above)
+        auto* site=static_cast<COleControlSite*>(pClientSite);
+        auto* meta=reinterpret_cast<S_MetaRow*>(p->m_pMetaRowData);
+        for(int i=0;i<p->m_nColumns;++i) {
+            const wchar_t* name=nullptr;
+            if(p->m_pDataSource) {
+                auto* column=openmfc::datasource::Column(
+                    static_cast<openmfc::datasource::Accessor*>(p->m_pDynamicAccessor),i+1);
+                name=column?column->pwszName:nullptr;
+                if(!name) name=L"";
+                if(std::wcscmp(name,site->m_strDataField.GetString())!=0) continue;
+            } else {
+                const char* ansi=*reinterpret_cast<char**>(reinterpret_cast<BYTE*>(meta+i)+0x28);
+                if(!ansi) continue;
+                int count=::MultiByteToWideChar(CP_ACP,0,ansi,-1,nullptr,0);
+                CStringW wide;
+                if(count) {
+                    wchar_t* text=wide.GetBuffer(count);
+                    ::MultiByteToWideChar(CP_ACP,0,ansi,-1,text,count);
+                    wide.ReleaseBuffer();
+                }
+                if(std::wcscmp(wide.GetString(),site->m_strDataField.GetString())!=0) continue;
+            }
+            impl__AddTail_CPtrList__QEAAPEAU__POSITION__PEAX_Z(meta[i].m_pClientList,site);
+            return;
+        }
+        site->m_pDSCSiteOrRowSource=nullptr;
         return;
     }
     reinterpret_cast<PFN_UpdateCursor>(p->vfptr[6])(pThis);
@@ -530,76 +550,438 @@ extern "C" void* MS_ABI impl__GetCursor_CDataSourceControl__UEAAPEAUIUnknown__XZ
     return pCursor;
 }
 
+extern "C" void* MS_ABI impl___2_YAPEAX_K_Z(size_t);
+extern "C" void MS_ABI impl__AfxThrowMemoryException__YAXXZ();
+extern "C" void MS_ABI impl__AfxThrowInvalidArgException__YAXXZ();
+extern "C" void MS_ABI impl__AfxCheckError__YAXJ_Z(long);
+extern "C" CWnd* MS_ABI impl__GetTopLevelParent_CWnd__QEBAPEAV1_XZ(const CWnd*);
+extern "C" void MS_ABI impl__MoveWindow_CWnd__QEAAXHHHHH_Z(CWnd*,int,int,int,int,BOOL);
+extern "C" int MS_ABI impl__ShowWindow_CWnd__QEAAHH_Z(CWnd*,int);
+extern "C" void MS_ABI impl__RemoveAll_CPtrList__QEAAXXZ(OpenMFC_CPtrList*);
+
+namespace {
+using openmfc::datasource::Accessor;
+using openmfc::datasource::AccessorInfo;
+using openmfc::datasource::Column;
+using openmfc::datasource::Value;
+const GUID kIID_DataSource={0x7c0ffab3,0xcd84,0x11d0,{0x94,0x9a,0,0xa0,0xc9,0x11,0x10,0xed}};
+const GUID kIID_CursorMove={0xacff0690,0xd188,0x11cd,{0xad,0x48,0,0xaa,0,0x3c,0x9c,0xb6}};
+const GUID kIID_CursorUpdate={0xd14216a0,0xd188,0x11cd,{0xad,0x48,0,0xaa,0,0x3c,0x9c,0xb6}};
+HRESULT Query(void* object,const GUID& iid,void** out) {
+    return reinterpret_cast<PFN_QueryInterface>(Vtbl(object)[0])(object,&iid,out);
+}
+void Release(void* object) { reinterpret_cast<PFN_Release>(Vtbl(object)[2])(object); }
+void ReleaseRow(S_Rowset* row) {
+    if(row->m_hRow) {
+        reinterpret_cast<IRowset*>(row->m_spRowset)->ReleaseRows(1,&row->m_hRow,nullptr,nullptr,nullptr);
+        row->m_hRow=0;
+    }
+}
+HRESULT NextRow(S_Rowset* row) { // retail 0x240f50
+    ReleaseRow(row);
+    DBCOUNTITEM obtained=0; HROW* rows=&row->m_hRow;
+    HRESULT hr=reinterpret_cast<IRowset*>(row->m_spRowset)->GetNextRows(0,0,1,&obtained,&rows);
+    if(hr==S_OK) { hr=RowsetGetData(row); if(FAILED(hr)) ReleaseRow(row); }
+    return hr;
+}
+}
+
 // Symbol: ?GetMetaData@CDataSourceControl@@QEAAJXZ
-// STUB: needs the ATL OLE DB consumer layer (CRowset/CDynamicAccessor) OpenMFC lacks.
-// Not implemented.  Retail RVA 0x23d9e0 (mfc140u) is a ~400-instruction body
-// that builds m_pMetaRowData (0x40-byte METAROWTYPE entries, filled through
-// CopyColumnID), calling two non-exported helpers (ANSI 0x236f2c and
-// 0x23f550) and AfxThrowMemoryException on allocation failure.  It relies on
-// the ATL OLE DB consumer objects (m_pRowset / m_pDynamicAccessor) that
-// OpenMFC does not have; it was not decoded further.
+// Retail mfc140u RVA 0x23d9e0; both OLE DB and OCDB metadata cursors.
 extern "C" long MS_ABI impl__GetMetaData_CDataSourceControl__QEAAJXZ(void* pThis) {
-    (void)pThis;
-    return 0;
+    auto* p=DSC(pThis);
+    auto* old=reinterpret_cast<S_MetaRow*>(p->m_pMetaRowData);
+    INT_PTR oldCount=p->m_nColumns;
+    HRESULT hr=S_OK;
+    if(p->m_pDataSource) {
+        IRowset* rowset=nullptr;
+        using GetRowset=HRESULT(MS_ABI*)(void*,const GUID*,void**);
+        hr=reinterpret_cast<GetRowset>(Vtbl(p->m_pRowPosition)[5])(p->m_pRowPosition,&__uuidof(IRowset),reinterpret_cast<void**>(&rowset));
+        if(FAILED(hr)) return hr;
+        IConnectionPointContainer* container=nullptr;
+        if(SUCCEEDED(rowset->QueryInterface(IID_IConnectionPointContainer,reinterpret_cast<void**>(&container)))) {
+            IConnectionPoint* point=nullptr;
+            if(SUCCEEDED(container->FindConnectionPoint(__uuidof(IRowsetNotify),&point))) {
+                point->Advise(reinterpret_cast<IUnknown*>(&p->m_pClientSite->m_xRowsetNotifyVftable),&p->m_dwRowsetNotify);
+                point->Release();
+            }
+            container->Release();
+        }
+        auto* row=static_cast<S_Rowset*>(impl___2_YAPEAX_K_Z(sizeof(S_Rowset)));
+        if(row) { std::memset(row,0,sizeof(*row)); rowset->AddRef(); row->m_spRowset=rowset; }
+        p->m_pRowset=row; rowset->Release();
+        if(row->m_spRowset) Query(row->m_spRowset,__uuidof(IRowsetChange),reinterpret_cast<void**>(&row->m_spRowsetChange));
+        auto* acc=static_cast<Accessor*>(impl___2_YAPEAX_K_Z(sizeof(Accessor)));
+        if(acc) { std::memset(acc,0,sizeof(*acc)); acc->blobSize=8000; }
+        p->m_pDynamicAccessor=acc;
+        openmfc::datasource::Bind(acc,row->m_spRowset);
+        row->m_pAccessor=reinterpret_cast<S_AccessorBase*>(acc);
+        p->m_nColumns=acc->columns;
+        if(acc->columns>0x1ffffff) return E_OUTOFMEMORY;
+        p->m_pMetaRowData=static_cast<BYTE*>(::CoTaskMemAlloc(p->m_nColumns*0x40));
+        if(!p->m_pMetaRowData) { impl__AfxThrowMemoryException__YAXXZ(); return E_OUTOFMEMORY; }
+        std::memset(p->m_pMetaRowData,0,p->m_nColumns*0x40);
+        ReleaseRow(row);
+        if(SUCCEEDED(reinterpret_cast<IRowset*>(row->m_spRowset)->RestartPosition(0))) NextRow(row);
+        ReleaseRow(row);
+    } else {
+        if(!p->m_pCursorMove) return S_OK;
+        void* cursor=nullptr; ULONG_PTR rows=0;
+        using GetColumns=HRESULT(MS_ABI*)(void*,const GUID*,void**,ULONG_PTR*);
+        hr=reinterpret_cast<GetColumns>(Vtbl(p->m_pCursorMove)[3])(p->m_pCursorMove,&kIID_ICursor,&cursor,&rows);
+        if(FAILED(hr)) return hr;
+        ColumnBinding bindings[2]={};
+        const GUID metadata={0xfe284700,0xd188,0x11cd,{0xad,0x48,0,0xaa,0,0x3c,0x9c,0xb6}};
+        bindings[0].id.guid=bindings[1].id.guid=metadata;
+        bindings[0].id.dwKind=bindings[1].id.dwKind=1;
+        bindings[0].id.lNumber=7; bindings[1].id.lNumber=16;
+        bindings[0].data=0; bindings[0].maxLength=0; bindings[0].varLength=ULONG(-1);
+        bindings[0].info=32; bindings[0].binding=0; bindings[0].type=507;
+        bindings[1].data=40; bindings[1].maxLength=0; bindings[1].varLength=ULONG(-1);
+        bindings[1].info=48; bindings[1].binding=0; bindings[1].type=30;
+        using SetBindings=HRESULT(MS_ABI*)(void*,ULONG,ColumnBinding*,ULONG,DWORD);
+        hr=reinterpret_cast<SetBindings>(Vtbl(cursor)[4])(cursor,2,bindings,0x40,0);
+        if(FAILED(hr)) { Release(cursor); return hr; }
+        S_DBFetchRows fetch={}; fetch.cRowsRequested=rows; fetch.dwFlags=1;
+        using Fetch=HRESULT(MS_ABI*)(void*,DWORD,S_DBFetchRows*);
+        hr=reinterpret_cast<Fetch>(Vtbl(cursor)[6])(cursor,0,&fetch);
+        if(FAILED(hr)) { Release(cursor); return hr; }
+        p->m_pMetaRowData=static_cast<BYTE*>(fetch.pData); p->m_pVarData=fetch.pVarData;
+        p->m_nColumns=fetch.cRowsReturned; Release(cursor);
+    }
+    auto* meta=reinterpret_cast<S_MetaRow*>(p->m_pMetaRowData);
+    for(int i=0;i<p->m_nColumns;++i) {
+        void* list=impl___2_YAPEAX_K_Z(sizeof(S_PtrList));
+        meta[i].m_pClientList=list ? static_cast<S_PtrList*>(impl___0CPtrList__QEAA__J_Z(list,10)) : nullptr;
+    }
+    if(old) {
+        for(int i=0;i<oldCount;++i) {
+            auto* list=old[i].m_pClientList;
+            for(auto* node=list->m_pNodeHead;node;) {
+                void* site=node->data; node=node->pNext;
+                reinterpret_cast<PFN_BindPropSite>(p->vfptr[3])(pThis,site,TRUE);
+            }
+            impl__RemoveAll_CPtrList__QEAAXXZ(reinterpret_cast<OpenMFC_CPtrList*>(list));
+            if(list) {
+                using Delete=void*(MS_ABI*)(void*,unsigned);
+                reinterpret_cast<Delete>(Vtbl(list)[1])(list,1);
+            }
+            old[i].m_pClientList=nullptr;
+        }
+        ::CoTaskMemFree(old);
+    }
+    return hr;
 }
 
 // Symbol: ?Initialize@CDataSourceControl@@QEAAJXZ
-// STUB: needs the site's m_pWndCtrl (retail +0x50, side state private to core/ole/COleControlSite.cpp) and GetMetaData.
-// Not implemented.  Retail RVA 0x23d690 (mfc140u) starts from the control
-// window at retail site+0x50 (m_pWndCtrl -- no OpenMFC equivalent) and its
-// CWnd::GetTopLevelParent(); a null site, window or top-level parent ends in
-// AfxThrowInvalidArgException.  If the top-level window is not
-// IsWindowVisible it is moved to the centre of the desktop
-// (GetDesktopWindow/GetWindowRect, CWnd::MoveWindow) and shown, then moved
-// back and hidden again before returning -- except on the cursor-path failure
-// exits, which return without restoring it.  In between: query the site's
-// IOleObject (retail +0x80) for the OLE DB DataSource interface
-// {7c0ffab3-cd84-11d0-949a-00a0c91110ed} into m_pDataSource; if that QI
-// succeeds, call its slot 3 (getDataMember) for
-// {0c733a94-2a1c-11ce-ade5-00aa0044773d} (IRowPosition) into m_pRowPosition,
-// and fail with E_POINTER if m_pRowPosition stayed NULL, or with that
-// HRESULT if it failed.  Only when the DataSource QI itself fails does it fall back to
-// the VB DSC interface's CreateCursor (E_FAIL on a NULL cursor),
-// QueryInterface the cursor for ICursorMove into m_pCursorMove and
-// m_pCursorMove for {d14216a0-d188-11cd-ad48-00aa003c9cb6}
-// (ICursorUpdateARow) into m_pCursorUpdateARow.  Either successful path then
-// returns GetMetaData().  The site's control window member is missing in
-// OpenMFC, and GetMetaData is itself a stub.
+// Retail mfc140u RVA 0x23d690; cursor failure exits intentionally skip restoration.
 extern "C" long MS_ABI impl__Initialize_CDataSourceControl__QEAAJXZ(void* pThis) {
-    (void)pThis;
-    return 0;
+    auto* p=DSC(pThis);
+    if(!p->m_pClientSite || !p->m_pClientSite->m_pWndCtrl) { impl__AfxThrowInvalidArgException__YAXXZ(); return E_INVALIDARG; }
+    CWnd* top=impl__GetTopLevelParent_CWnd__QEBAPEAV1_XZ(p->m_pClientSite->m_pWndCtrl);
+    if(!top) { impl__AfxThrowInvalidArgException__YAXXZ(); return E_INVALIDARG; }
+    BOOL visible=::IsWindowVisible(top->m_hWnd);
+    RECT saved={};
+    if(!visible) {
+        RECT desktop={}; ::GetWindowRect(::GetDesktopWindow(),&desktop); ::GetWindowRect(top->m_hWnd,&saved);
+        impl__MoveWindow_CWnd__QEAAXHHHHH_Z(top,(desktop.right-desktop.left)/2,(desktop.bottom-desktop.top)/2,0,0,FALSE);
+        impl__ShowWindow_CWnd__QEAAHH_Z(top,1);
+    }
+    HRESULT hr=Query(p->m_pClientSite->m_pObject,kIID_DataSource,reinterpret_cast<void**>(&p->m_pDataSource));
+    if(SUCCEEDED(hr)) {
+        using Member=HRESULT(MS_ABI*)(void*,BSTR,const GUID*,void**);
+        hr=reinterpret_cast<Member>(Vtbl(p->m_pDataSource)[3])(p->m_pDataSource,nullptr,&__uuidof(IRowPosition),reinterpret_cast<void**>(&p->m_pRowPosition));
+        if(!p->m_pRowPosition) hr=E_POINTER;
+        if(SUCCEEDED(hr)) hr=impl__GetMetaData_CDataSourceControl__QEAAJXZ(pThis);
+    } else {
+        void* vb=nullptr;
+        hr=Query(p->m_pClientSite->m_pObject,kIID_IVBDSC,&vb);
+        if(FAILED(hr)) return hr;
+        void* cursor=nullptr; reinterpret_cast<PFN_CreateCursor>(Vtbl(vb)[5])(vb,&cursor); Release(vb);
+        if(!cursor) return E_FAIL;
+        hr=Query(cursor,kIID_CursorMove,reinterpret_cast<void**>(&p->m_pCursorMove)); Release(cursor);
+        if(FAILED(hr)) return hr;
+        Query(p->m_pCursorMove,kIID_CursorUpdate,reinterpret_cast<void**>(&p->m_pCursorUpdateARow));
+        hr=impl__GetMetaData_CDataSourceControl__QEAAJXZ(pThis);
+    }
+    if(!visible) {
+        impl__MoveWindow_CWnd__QEAAXHHHHH_Z(top,saved.left,saved.top,saved.right-saved.left,saved.bottom-saved.top,FALSE);
+        impl__ShowWindow_CWnd__QEAAHH_Z(top,0);
+    }
+    return hr;
+}
+
+namespace {
+struct VariantScope {
+    VARIANT value;
+    VariantScope() { std::memset(&value,0,sizeof(value)); }
+    ~VariantScope() { ::VariantClear(&value); }
+};
+// Retail ToVariant, mfc140u 0x23e590. Unsupported DBTYPEs leave VT_EMPTY.
+void ToVariant(S_DataSourceControl* p,VARIANT* result,int ordinal) {
+    if(!p->m_pDataSource || !p->m_pDynamicAccessor) { impl__AfxThrowInvalidArgException__YAXXZ(); return; }
+    std::memset(result,0,sizeof(*result));
+    auto* a=static_cast<Accessor*>(p->m_pDynamicAccessor);
+    auto* c=Column(a,ordinal);
+    if(!c || *openmfc::datasource::Status(a,c)==DBSTATUS_S_ISNULL) return;
+    BYTE* value=Value(a,ordinal);
+    switch(c->wType) {
+    case DBTYPE_I2: case DBTYPE_UI2: result->vt=VT_I2; std::memcpy(&result->iVal,value,2); break;
+    case DBTYPE_I4: case DBTYPE_UI4: result->vt=VT_I4; std::memcpy(&result->lVal,value,4); break;
+    case DBTYPE_R4: result->vt=VT_R4; std::memcpy(&result->fltVal,value,4); break;
+    case DBTYPE_R8: case DBTYPE_DATE: result->vt=c->wType==DBTYPE_DATE?VT_DATE:VT_R8; std::memcpy(&result->dblVal,value,8); break;
+    case DBTYPE_CY: result->vt=VT_CY; std::memcpy(&result->cyVal,value,8); break;
+    case DBTYPE_I1: case DBTYPE_UI1: result->vt=VT_UI1; result->bVal=*value; break;
+    case DBTYPE_BOOL: result->vt=VT_BOOL; result->boolVal=*reinterpret_cast<SHORT*>(value)?VARIANT_TRUE:VARIANT_FALSE; break;
+    case DBTYPE_VARIANT: impl__AfxCheckError__YAXJ_Z(::VariantCopy(result,reinterpret_cast<VARIANT*>(value))); break;
+    case DBTYPE_BSTR: case DBTYPE_WSTR:
+        result->vt=VT_BSTR; result->bstrVal=::SysAllocString(reinterpret_cast<wchar_t*>(value));
+        if(!result->bstrVal) impl__AfxThrowMemoryException__YAXXZ();
+        break;
+    case DBTYPE_STR: {
+        int count=::MultiByteToWideChar(CP_ACP,0,reinterpret_cast<char*>(value),-1,nullptr,0);
+        result->vt=VT_BSTR; result->bstrVal=::SysAllocStringLen(nullptr,count?count-1:0);
+        if(!result->bstrVal) impl__AfxThrowMemoryException__YAXXZ();
+        if(count) ::MultiByteToWideChar(CP_ACP,0,reinterpret_cast<char*>(value),-1,result->bstrVal,count);
+        break;
+    }
+    case DBTYPE_NUMERIC: {
+        long long integer; std::memcpy(&integer,value+3,8);
+        double number=static_cast<double>(integer);
+        for(BYTE scale=value[1];scale;--scale) number/=10.;
+        if(!value[2]) number=-number;
+        result->vt=VT_R8; result->dblVal=number; break;
+    }
+    case DBTYPE_DBDATE: case DBTYPE_DBTIME: case DBTYPE_DBTIMESTAMP: {
+        SYSTEMTIME time={};
+        if(c->wType==DBTYPE_DBTIME) {
+            auto* t=reinterpret_cast<DBTIME*>(value);
+            time.wYear=1899; time.wMonth=12; time.wDay=30;
+            time.wHour=t->hour; time.wMinute=t->minute; time.wSecond=t->second;
+        } else if(c->wType==DBTYPE_DBDATE) {
+            auto* d=reinterpret_cast<DBDATE*>(value); time.wYear=d->year; time.wMonth=d->month; time.wDay=d->day;
+        } else {
+            auto* d=reinterpret_cast<DBTIMESTAMP*>(value); time.wYear=d->year; time.wMonth=d->month; time.wDay=d->day;
+            time.wHour=d->hour; time.wMinute=d->minute; time.wSecond=d->second;
+        }
+        double date=0.; ::SystemTimeToVariantTime(&time,&date);
+        result->vt=VT_DATE; result->date=date; break;
+    }
+    default: break;
+    }
+}
+}
+
+// Called by the exported aggregate-return thunk (this precedes the hidden result on x64).
+extern "C" void* MS_ABI OpenMFCDataSourceToVariant(void* pThis,VARIANT* result,int ordinal) {
+    ToVariant(DSC(pThis),result,ordinal); return result;
 }
 
 // Symbol: ?UpdateControls@CDataSourceControl@@UEAAJXZ
-// STUB: the OLE DB branch needs the non-exported ToVariant helper (mfc140u 0x23e590) over the
-// ATL CDynamicAccessor OpenMFC lacks; COleControlSite's retail tail is being reworked in the OLE shard.
-// Not implemented.  Retail (vtable slot 5, mfc140u 0x23ee50; ANSI twin
-// 0x23d450) sets m_bUpdateInProgress, and for every site in every column's
-// client list sets retail site+0xd0 to 1; if the site's IOleObject (+0x80) is
-// non-null and yields IDispatch it does Invoke(DISPATCH_PROPERTYPUT) of the
-// row value on the bound dispid at retail site+0xf0, clears +0xd0 and
-// advances the value index (neither happens when the QI fails); the OLE DB
-// path converts the value via ToVariant first.  It clears
-// m_bUpdateInProgress and returns S_OK.  Site members +0xd0/+0xf0 have no
-// OpenMFC equivalent.
+// Retail mfc140u RVA 0x23ee50. The value index advances only after a successful QI.
 extern "C" long MS_ABI impl__UpdateControls_CDataSourceControl__UEAAJXZ(void* pThis) {
-    (void)pThis;
-    return 0;
+    auto* p=DSC(pThis); p->m_bUpdateInProgress=TRUE;
+    int binding=0;
+    for(int i=0;i<p->m_nColumns;++i) {
+        auto* list=reinterpret_cast<S_MetaRow*>(p->m_pMetaRowData)[i].m_pClientList;
+        if(!list) continue;
+        for(auto* node=list->m_pNodeHead;node;) {
+            auto* site=static_cast<COleControlSite*>(node->data); node=node->pNext;
+            VariantScope converted;
+            VARIANT* value=p->m_pDataSource ? nullptr : p->m_pValues+binding;
+            if(p->m_pDataSource) {
+                VariantScope temporary; ToVariant(p,&temporary.value,i+1);
+                impl__AfxCheckError__YAXJ_Z(::VariantCopy(&converted.value,&temporary.value)); value=&converted.value;
+            }
+            DISPID named=DISPID_PROPERTYPUT;
+            DISPPARAMS params={value,&named,1,1}; EXCEPINFO exception={}; UINT argument;
+            site->m_bIgnoreNotify=TRUE;
+            IDispatch* dispatch=nullptr;
+            if(!site->m_pObject || FAILED(site->m_pObject->QueryInterface(IID_IDispatch,reinterpret_cast<void**>(&dispatch)))) continue;
+            dispatch->Invoke(site->m_defdispid,IID_NULL,0,DISPATCH_PROPERTYPUT,&params,nullptr,&exception,&argument);
+            dispatch->Release(); site->m_bIgnoreNotify=FALSE;
+            ::SysFreeString(exception.bstrSource); ::SysFreeString(exception.bstrDescription); ::SysFreeString(exception.bstrHelpFile);
+            ++binding;
+        }
+    }
+    p->m_bUpdateInProgress=FALSE; return S_OK;
+}
+
+namespace {
+// Single-column CManualAccessor used by retail UpdateCursor, 0x23f1a7..0x23f3c4.
+struct ManualAccessor {
+    S_AccessorBase base;
+    DBBINDING* bindings;
+    DBORDINAL capacity;
+    DBORDINAL used;
+    DBLENGTH bufferSize;
+    void* parameterBindings;
+    size_t reserved;
+    ~ManualAccessor() { std::free(bindings); std::free(base.m_pAccessorInfo); }
+};
+static_assert(sizeof(ManualAccessor)==0x48 && offsetof(ManualAccessor,bindings)==0x18 && offsetof(ManualAccessor,bufferSize)==0x30,"manual accessor layout");
+void WriteColumn(Accessor* a,DBORDINAL ordinal,DBTYPE type,VARIANT* value) {
+    BYTE* dest=Value(a,ordinal);
+    VARTYPE target=type;
+    if(type==DBTYPE_STR || type==DBTYPE_WSTR) target=VT_BSTR;
+    switch(type) {
+    case DBTYPE_I2: case DBTYPE_I4: case DBTYPE_R4: case DBTYPE_R8: case DBTYPE_CY: case DBTYPE_DATE:
+    case DBTYPE_BSTR: case DBTYPE_BOOL: case DBTYPE_DECIMAL: case DBTYPE_I1: case DBTYPE_UI1: case DBTYPE_UI2: case DBTYPE_UI4:
+    case DBTYPE_STR: case DBTYPE_WSTR: break;
+    default: return;
+    }
+    if(value->vt!=target) impl__AfxCheckError__YAXJ_Z(::VariantChangeType(value,value,0,target));
+    switch(type) {
+    case DBTYPE_I1: case DBTYPE_UI1: if(dest) *dest=value->bVal; break;
+    case DBTYPE_I2: case DBTYPE_UI2: case DBTYPE_BOOL: if(dest) std::memcpy(dest,&value->iVal,2); break;
+    case DBTYPE_I4: case DBTYPE_UI4: case DBTYPE_R4: if(dest) std::memcpy(dest,&value->lVal,4); break;
+    case DBTYPE_CY: std::memcpy(dest,&value->cyVal,8); break;
+    case DBTYPE_R8: case DBTYPE_DATE: if(dest) std::memcpy(dest,&value->dblVal,8); break;
+    case DBTYPE_DECIMAL: if(dest) std::memcpy(dest,value,16); break;
+    case DBTYPE_BSTR:
+        ::SysFreeString(dest?*reinterpret_cast<BSTR*>(dest):nullptr);
+        { BSTR copy=::SysAllocString(value->bstrVal); if(dest) *reinterpret_cast<BSTR*>(dest)=copy; }
+        break;
+    case DBTYPE_STR:
+        ::WideCharToMultiByte(CP_ACP,0,value->bstrVal,-1,reinterpret_cast<char*>(dest),static_cast<int>(a->columnInfo[ordinal].ulColumnSize),nullptr,nullptr); break;
+    case DBTYPE_WSTR: {
+        size_t count=a->columnInfo[ordinal].ulColumnSize/2;
+        int error=wcsncpy_s(reinterpret_cast<wchar_t*>(dest),count,value->bstrVal,count-1);
+        if(error) impl__AfxCheckError__YAXJ_Z(error==12?E_OUTOFMEMORY:((error==22 || error==34)?E_INVALIDARG:E_FAIL));
+        break;
+    }
+    default: break;
+    }
+}
+HRESULT BeginCursorUpdate(S_DataSourceControl* p) {
+    DWORD mode=0;
+    using Mode=HRESULT(MS_ABI*)(void*,DWORD*);
+    HRESULT hr=reinterpret_cast<Mode>(Vtbl(p->m_pCursorUpdateARow)[6])(p->m_pCursorUpdateARow,&mode);
+    if(FAILED(hr)) return hr;
+    if(mode==1) {
+        using Begin=HRESULT(MS_ABI*)(void*,DWORD);
+        hr=reinterpret_cast<Begin>(Vtbl(p->m_pCursorUpdateARow)[3])(p->m_pCursorUpdateARow,1);
+        if(FAILED(hr)) return hr;
+    }
+    p->m_bUpdateInProgress=TRUE; return S_OK;
+}
 }
 
 // Symbol: ?UpdateCursor@CDataSourceControl@@UEAAJXZ
-// STUB: needs the ATL OLE DB consumer layer and site binding state (+0x100/+0x108).
-// Not implemented.  Retail (vtable slot 6, mfc140u 0x23f070; ANSI twin
-// 0x23d670) is a ~400-instruction body.  On the OLE DB path it walks every
-// column's client list, reads per-site binding state at retail offsets
-// +0x100/+0x108 of each listed site, looks the column up in the
-// CDynamicAccessor (m_pDynamicAccessor), and writes the values back, checking
-// HRESULTs with AfxCheckError and building COleVariant values.  Those site
-// members have no OpenMFC equivalent, and OpenMFC has no ATL OLE DB consumer
-// layer.  The cursor path (from 0x23fe2c (mfc140u)) was only skimmed: it too
-// reads and clears site+0x100 and reads the VARIANT at site+0x108, so it is
-// blocked on the same members.
+// Retail mfc140u RVA 0x23f070 (OLE DB), 0x23fe2c (OCDB).
 extern "C" long MS_ABI impl__UpdateCursor_CDataSourceControl__UEAAJXZ(void* pThis) {
-    (void)pThis;
-    return 0;
+    auto* p=DSC(pThis); int changed=0;
+    auto* meta=reinterpret_cast<S_MetaRow*>(p->m_pMetaRowData);
+    if(p->m_pDataSource) {
+        auto* a=static_cast<Accessor*>(p->m_pDynamicAccessor);
+        if(!a) return S_OK;
+        for(int ordinal=1;ordinal<=p->m_nColumns;++ordinal) {
+            auto* list=meta[ordinal-1].m_pClientList;
+            if(!list) continue;
+            for(auto* node=list->m_pNodeHead;node;) {
+                auto* site=static_cast<COleControlSite*>(node->data); node=node->pNext;
+                if(!site->m_bIsDirty) continue;
+                site->m_bIsDirty=FALSE;
+                if(++changed==1) p->m_bUpdateInProgress=TRUE;
+                auto* c=Column(a,ordinal); if(!c) continue;
+                const DBTYPE type=c->wType;
+                VariantScope value; impl__AfxCheckError__YAXJ_Z(::VariantCopy(&value.value,&site->m_varResult));
+                // Retail indexes the binding descriptor by the ordinal itself here.
+                auto& description=a->columnInfo[ordinal];
+                BYTE* data=Value(a,ordinal);
+                ManualAccessor manual={}; manual.base.m_pBuffer=data; manual.bufferSize=description.ulColumnSize;
+                std::memset(data,0,manual.bufferSize);
+                manual.bindings=static_cast<DBBINDING*>(impl___2_YAPEAX_K_Z(sizeof(DBBINDING)));
+                if(!manual.bindings) impl__AfxCheckError__YAXJ_Z(E_FAIL);
+                manual.capacity=1; manual.used=1;
+                auto& binding=*manual.bindings; std::memset(&binding,0,sizeof(binding));
+                binding.iOrdinal=description.iOrdinal; binding.wType=description.wType; binding.cbMaxLen=description.ulColumnSize;
+                binding.dwMemOwner=static_cast<DBMEMOWNER>((binding.wType>>14)&1); binding.dwPart=DBPART_VALUE;
+                IAccessor* accessor=nullptr;
+                if(p->m_pRowset->m_spRowset && SUCCEEDED(Query(p->m_pRowset->m_spRowset,__uuidof(IAccessor),reinterpret_cast<void**>(&accessor)))) {
+                    manual.base.m_pAccessorInfo=static_cast<S_AccessorInfo*>(impl___2_YAPEAX_K_Z(sizeof(S_AccessorInfo)));
+                    if(manual.base.m_pAccessorInfo) {
+                        manual.base.m_nAccessors=1; manual.base.m_pAccessorInfo->bAutoAccessor=true;
+                        accessor->CreateAccessor(DBACCESSOR_ROWDATA,1,manual.bindings,manual.bufferSize,&manual.base.m_pAccessorInfo->hAccessor,nullptr);
+                    }
+                    accessor->Release();
+                }
+                WriteColumn(a,ordinal,type,&value.value);
+                auto* row=p->m_pRowset; row->m_pAccessor=&manual.base;
+                for(ULONG i=0;i<manual.base.m_nAccessors;++i) {
+                    HRESULT hr=row->m_spRowsetChange ? reinterpret_cast<IRowsetChange*>(row->m_spRowsetChange)->SetData(row->m_hRow,manual.base.m_pAccessorInfo[i].hAccessor,data) : E_NOINTERFACE;
+                    if(FAILED(hr)) break;
+                }
+                row->m_pAccessor=reinterpret_cast<S_AccessorBase*>(a);
+                ::VariantClear(&site->m_varResult);
+
+            }
+        }
+        if(changed>0) p->m_bUpdateInProgress=FALSE;
+        return S_OK;
+    }
+    if(!p->m_pCursorUpdateARow && FAILED(Query(p->m_pCursorMove,kIID_CursorUpdate,reinterpret_cast<void**>(&p->m_pCursorUpdateARow)))) return S_OK;
+    int binding=0;
+    for(int column=0;column<p->m_nColumns;++column) {
+        for(auto* node=meta[column].m_pClientList->m_pNodeHead;node;++binding) {
+            auto* site=static_cast<COleControlSite*>(node->data); node=node->pNext;
+            if(!site->m_bIsDirty) continue;
+            site->m_bIsDirty=FALSE;
+            if(++changed==1) { HRESULT hr=BeginCursorUpdate(p); if(FAILED(hr)) return hr; }
+            VariantScope value;
+            VARIANT* source=&site->m_varResult;
+            DWORD info=24;
+            if(source->vt==VT_EMPTY || source->vt==VT_NULL || source->vt==VT_ERROR) info=DWORD(-1);
+            else if(source->vt==VT_BSTR && !source->bstrVal[0]) info=DWORD(-1);
+            else impl__AfxCheckError__YAXJ_Z(::VariantCopy(&value.value,source));
+            // VT_ERROR/EMPTY/NULL still go through VariantCopy in retail, except empty BSTR.
+            if(source->vt==VT_EMPTY || source->vt==VT_NULL || source->vt==VT_ERROR)
+                impl__AfxCheckError__YAXJ_Z(::VariantCopy(&value.value,source));
+            struct BindParams { ULONG maxLength,binding,type,varLength,info; void* data; } params={0,1,static_cast<ColumnBinding*>(p->m_pColumnBindings)[binding].type,0,info,&value.value};
+            static_assert(sizeof(BindParams)==0x20 && offsetof(BindParams,data)==0x18,"OCDB set-column parameters");
+            using Set=HRESULT(MS_ABI*)(void*,S_DBColumnID*,BindParams*);
+            reinterpret_cast<Set>(Vtbl(p->m_pCursorUpdateARow)[4])(p->m_pCursorUpdateARow,&static_cast<ColumnBinding*>(p->m_pColumnBindings)[binding].id,&params);
+            ::VariantClear(source);
+        }
+    }
+    const GUID bound={0x9bfbbc00,0xeff1,0x101a,{0x84,0xed,0,0xaa,0,0x34,0x1d,7}};
+    for(auto* node=p->m_CursorBoundProps.m_pNodeHead;node;) {
+        BYTE* prop=static_cast<BYTE*>(node->data); node=node->pNext;
+        auto* site=*reinterpret_cast<COleControlSite**>(prop);
+        if(!site->m_pObject) continue;
+        void* object=nullptr; if(FAILED(Query(site->m_pObject,bound,&object))) continue;
+        using Changed=HRESULT(MS_ABI*)(void*,DISPID);
+        HRESULT hr=reinterpret_cast<Changed>(Vtbl(object)[4])(object,*reinterpret_cast<DISPID*>(prop+12));
+        if(hr==S_OK && ++changed==1) {
+            hr=BeginCursorUpdate(p);
+            if(FAILED(hr)) return hr;
+        }
+        Release(object);
+    }
+    if(changed>0) {
+        using Update=HRESULT(MS_ABI*)(void*,void*,void*,void*);
+        HRESULT hr=reinterpret_cast<Update>(Vtbl(p->m_pCursorUpdateARow)[7])(p->m_pCursorUpdateARow,nullptr,nullptr,nullptr);
+        p->m_bUpdateInProgress=FALSE;
+        if(FAILED(hr)) { reinterpret_cast<PFN_UpdateCursor>(p->vfptr[5])(pThis); return hr; }
+    }
+    return S_OK;
+}
+
+// Shared with XRowsetNotify; retail mfc140u 0x240c9a..0x240d80.
+extern "C" void MS_ABI OpenMFCDataSourceRowsetChange(void* pThis) {
+    auto* p=DSC(pThis);
+    if(!p->m_pRowset || !p->m_pDynamicAccessor) {
+        impl__AfxThrowInvalidArgException__YAXXZ(); return;
+    }
+    auto* a=static_cast<Accessor*>(p->m_pDynamicAccessor);
+    openmfc::datasource::ReleaseAccessors(a,reinterpret_cast<IRowset*>(p->m_pRowset->m_spRowset));
+    openmfc::datasource::Close(a);
+    openmfc::datasource::Bind(a,p->m_pRowset->m_spRowset);
+    if(p->m_nColumns!=static_cast<int>(a->columns)) {
+        p->m_nColumns=a->columns;
+        ::CoTaskMemFree(p->m_pMetaRowData);
+        size_t bytes=static_cast<size_t>(static_cast<ULONG>(p->m_nColumns))*0x40;
+        p->m_pMetaRowData=bytes>0xffffffffULL?nullptr:static_cast<BYTE*>(::CoTaskMemAlloc(bytes));
+        std::memset(p->m_pMetaRowData,0,p->m_nColumns*0x40);
+    }
 }
