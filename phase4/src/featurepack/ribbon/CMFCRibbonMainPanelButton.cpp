@@ -4,6 +4,9 @@
 #include "detail/ManualSmallStubImplementationsSupport.h"
 
 #include <cstddef>
+#include <array>
+#include <algorithm>
+#include <new>
 
 extern "C" int MS_ABI impl__IsKindOf_CObject__QEBAHPEBUCRuntimeClass___Z(
     const CObject* pThis, const CRuntimeClass* pClass);
@@ -18,7 +21,30 @@ extern "C" void MS_ABI impl__OnDrawRibbonMainPanelButtonBorder_CMFCVisualManager
 extern "C" unsigned long MS_ABI impl__OnFillRibbonMainPanelButton_CMFCVisualManager__UEAAKPEAVCDC__PEAVCMFCRibbonButton___Z(
     CMFCVisualManager* pThis, CDC* pDC, CMFCRibbonButton* pButton);
 
+extern "C" CRuntimeClass* MS_ABI impl__GetRuntimeClass_CMFCRibbonMainPanelButton__UEBAPEAUCRuntimeClass__XZ(const void*);
+extern "C" void MS_ABI impl__OnDrawBorder_CMFCRibbonMainPanelButton__MEAAXPEAVCDC___Z(void*,void*);
+extern "C" unsigned long MS_ABI impl__OnFillBackground_CMFCRibbonMainPanelButton__MEAAKPEAVCDC___Z(void*,void*);
+extern void* const g_retailVft_CMFCRibbonButton[162];
+
 namespace {
+// Retail table RVA 0x307490 differs from Button only at these four slots.
+void* MS_ABI DeleteMainPanelButton(void* p,unsigned flags) {
+    static_cast<CMFCRibbonButton*>(p)->CMFCRibbonButton::~CMFCRibbonButton();
+    if(flags&1) ::operator delete(p);
+    return p;
+}
+void InstallMainPanelButton(void* p) {
+    static const std::array<void*,162> table=[] {
+        std::array<void*,162> v;
+        std::copy_n(g_retailVft_CMFCRibbonButton,162,v.begin());
+        v[0]=reinterpret_cast<void*>(&impl__GetRuntimeClass_CMFCRibbonMainPanelButton__UEBAPEAUCRuntimeClass__XZ);
+        v[1]=reinterpret_cast<void*>(&DeleteMainPanelButton);
+        v[158]=reinterpret_cast<void*>(&impl__OnFillBackground_CMFCRibbonMainPanelButton__MEAAKPEAVCDC___Z);
+        v[159]=reinterpret_cast<void*>(&impl__OnDrawBorder_CMFCRibbonMainPanelButton__MEAAXPEAVCDC___Z);
+        return v;
+    }();
+    *static_cast<void* const**>(p)=table.data();
+}
 
 // The runtime-class descriptor in RuntimeClasses.cpp and retail CreateObject
 // both give this object a size of 0x270. The only instance field these methods
@@ -67,9 +93,10 @@ bool IsMainPanel(void* pThis) {
 } // namespace
 
 // Symbol: ??0CMFCRibbonMainPanelButton@@QEAA@IPEB_WH@Z
-extern "C" void* MS_ABI impl___0CMFCRibbonMainPanelButton__QEAA_IPEB_WH_Z(void* pThis, int id, const wchar_t* text) {
-    (void)id;
-    (void)text;
+extern "C" void* MS_ABI impl___0CMFCRibbonMainPanelButton__QEAA_IPEB_WH_Z(void* pThis, int id, const wchar_t* text, int smallIndex) {
+    // Retail mfc140u RVA 0x110cb0.
+    new(pThis) CMFCRibbonButton(id,text,smallIndex,-1,FALSE);
+    InstallMainPanelButton(pThis);
     return pThis;
 }
 // Symbol: ??0CMFCRibbonMainPanelButton@@QEAA@IPEB_WPEAUHICON__@@@Z
