@@ -256,7 +256,7 @@ extern "C" void MS_ABI impl__OnVScroll_CMFCRibbonPanelMenuBar__IEAAXIIPEAVCScrol
 extern "C" void MS_ABI impl__AdjustLocations_CMFCRibbonPanelMenuBar__UEAAXXZ(void* pThis);
 extern "C" int MS_ABI impl__AdjustScroll_CMFCPopupMenu__IEAAHH_Z(void* pThis, int bForceMenuBarResize);
 extern "C" void* MS_ABI impl__MouseButtonDown_CMFCRibbonMainPanel__MEAAPEAVCMFCRibbonBaseElement__VCPoint___Z(
-    void* pThis, long long point);
+    void* pThis, CPoint point);
 
 namespace {
 constexpr std::size_t kOffMenuHWnd = 0x40;            // CWnd::m_hWnd of the popup
