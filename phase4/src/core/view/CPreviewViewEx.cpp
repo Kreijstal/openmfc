@@ -6,43 +6,25 @@
 #include "detail/ManualSmallStubImplementationsSupport.h"
 #include "detail/ViewrichSupport.h"
 #include <cstddef>
+#include "detail/PreviewRenderingSupport.h"
+#include "detail/PreviewLifetimeSupport.h"
+
+extern "C" void* MS_ABI impl___0CPreviewView__QEAA_XZ(void*);
+extern "C" void MS_ABI impl___1CPreviewView__UEAA_XZ(void*);
+extern "C" void* MS_ABI impl___0CMFCToolBar__QEAA_XZ(void*);
+extern "C" void MS_ABI impl___1CMFCToolBar__UEAA_XZ(void*);
+extern "C" void MS_ABI impl__SetPrintPreviewMode_CMFCRibbonBar__IEAAXH_Z(CMFCRibbonBar*, int);
+extern "C" CFrameWnd* MS_ABI impl__AFXGetParentFrame__YAPEAVCFrameWnd__PEBVCWnd___Z(const CWnd*);
+extern "C" void MS_ABI impl__ScreenToClient_CWnd__QEBAXPEAUtagRECT___Z(const CWnd*, RECT*);
+extern "C" int MS_ABI impl__SetWindowPos_CWnd__QEAAHPEBV1_HHHHI_Z(CWnd*, const CWnd*, int, int, int, int, UINT);
 
 namespace {
-// Observed CPreviewViewEx layout. OpenMFC's runtime-class descriptor records
-// 5536 bytes (0x15a0); retail accesses place the toolbar at +0x218, its CWnd::m_hWnd
-// at +0x258, cleanup pointers at +0x1568/+0x1570, and cached dimensions at
-// +0x1594/+0x1598 (mfc140u destructor RVA 0xc0080; mfc140 ANSI-twin
-// SetToolbarSize RVA 0xc0d50).
-struct S_CPreviewViewExObservedLayout {
-    unsigned char baseThroughField178[0x178];
-    void* field_178;
-    unsigned char baseGapToToolbar[0x218 - 0x180];
-    unsigned char toolbarPrefixToHwnd[0x40];
-    HWND toolbarHwnd;
-    unsigned char opaqueThroughCleanup[0x1568 - 0x260];
-    void* cleanupTarget_1568;
-    void* cleanupTarget_1570;
-    unsigned char opaqueToCachedDimensions[0x1594 - 0x1578];
-    unsigned int cachedDimension_1594;
-    unsigned int cachedDimension_1598;
-    unsigned char opaqueTail[0x15a0 - 0x159c];
-};
-static_assert(offsetof(S_CPreviewViewExObservedLayout, field_178) == 0x178,
-              "CPreviewViewEx observed pointer field at +0x178");
-static_assert(offsetof(S_CPreviewViewExObservedLayout, toolbarPrefixToHwnd) == 0x218,
-              "CPreviewViewEx toolbar subobject at +0x218");
-static_assert(offsetof(S_CPreviewViewExObservedLayout, toolbarHwnd) == 0x258,
-              "toolbar CWnd::m_hWnd at +0x258");
-static_assert(offsetof(S_CPreviewViewExObservedLayout, cleanupTarget_1568) == 0x1568,
-              "CPreviewViewEx cleanup pointer at +0x1568");
-static_assert(offsetof(S_CPreviewViewExObservedLayout, cleanupTarget_1570) == 0x1570,
-              "CPreviewViewEx cleanup pointer at +0x1570");
-static_assert(offsetof(S_CPreviewViewExObservedLayout, cachedDimension_1594) == 0x1594,
-              "CPreviewViewEx cached dimension at +0x1594");
-static_assert(offsetof(S_CPreviewViewExObservedLayout, cachedDimension_1598) == 0x1598,
-              "CPreviewViewEx cached dimension at +0x1598");
-static_assert(sizeof(S_CPreviewViewExObservedLayout) == 0x15a0,
-              "CPreviewViewEx runtime-class size is 5536 bytes");
+using openmfc::detail::WindowSlot;
+using openmfc::detail::previewlifetime::PreviewExState;
+using openmfc::detail::previewlifetime::DialogBarSizeImage;
+// Retail module-global at RVA 0x3c3458, incremented by OnCreate (0xc013a).
+int previewCount = 0;
+PreviewExState& ExState(void* p) { return *static_cast<PreviewExState*>(p); }
 }
 
 // Symbol: ?m_bScaleLargeImages@CPreviewViewEx@@1HA
@@ -59,28 +41,43 @@ extern "C" int MS_ABI impl__OnEraseBkgnd_CPreviewView__IEAAHPEAVCDC___Z(
 extern "C" void MS_ABI impl__OnSize_CPreviewView__IEAAXIHH_Z(
     void* pThis, unsigned int nType, int cx, int cy);
 
+// Retail RVA 0xbff90: construct the base view and embedded print toolbar.
 // Symbol: ??0CPreviewViewEx@@IEAA@XZ
 extern "C" void* MS_ABI impl___0CPreviewViewEx__IEAA_XZ(void* pThis) {
+    impl___0CPreviewView__QEAA_XZ(pThis);
+    *static_cast<void* const**>(pThis) = g_retailVft_CPreviewViewEx;
+    auto& state = ExState(pThis);
+    impl___0CMFCToolBar__QEAA_XZ(state.toolbar);
+    *reinterpret_cast<void* const**>(state.toolbar) = g_retailVft_CMFCPrintPreviewToolBar;
+    state.pagesButton = state.onePageImage = state.twoPageImage = -1;
+    state.statusBar = state.numPageButton = nullptr;
+    state.ribbonBar = nullptr;
+    state.simpleType = 0;
+    state.statusBarSimple = FALSE;
+    state.base.currentPage = 1;
+    state.recentSize = {-1, -1};
     return pThis;
 }
 // Symbol: ?OnUpdatePreviewNumPage@CPreviewViewEx@@IEAAXPEAVCCmdUI@@@Z
 extern "C" void MS_ABI impl__OnUpdatePreviewNumPage_CPreviewViewEx__IEAAXPEAVCCmdUI___Z(void*, CCmdUI* ui) {
     if (ui) impl__Enable_CCmdUI__UEAAXH_Z(ui, TRUE);
 }
+// Retail RVA 0xc0080: restore shared preview UI on the final view, then
+// destroy the toolbar and the base in that order.
 // Symbol: ??1CPreviewViewEx@@MEAA@XZ
 extern "C" void MS_ABI impl___1CPreviewViewEx__MEAA_XZ(void* pThis) {
-    // Retail mfc140u entry RVA 0xc0080 resets the vptr and decrements a
-    // module-global counter. Only when the count reaches zero does it, if
-    // non-null, dispatch through the pointer at +0x1568 using vtable byte
-    // offset +0x650 (slot 0xca), then conditionally call a helper for +0x1570.
-    // It then calls CMFCToolBar::~CMFCToolBar on the subobject at +0x218 and
-    // tail-jumps CPreviewView::~CPreviewView (entry RVA 0x280430, mfc140u).
-    // STUB: this file's ctor (retail 0xbff90: CPreviewView ctor, CMFCToolBar at
-    // +0x218, fields +0x1568..+0x1598) and the CPreviewView base ctor/dtor
-    // (core/view/CPreviewView.cpp) construct nothing, and OnCreate does not
-    // maintain the module counter (0x1803c3458) this decrements, so tearing
-    // down the +0x218 toolbar here would destroy an unconstructed object.
-    (void)pThis;
+    *static_cast<void* const**>(pThis) = g_retailVft_CPreviewViewEx;
+    auto& state = ExState(pThis);
+    if (--previewCount == 0) {
+        if (state.statusBar) {
+            using Simple = void (MS_ABI*)(void*, int, int, int);
+            WindowSlot<Simple>(state.statusBar, 0x650 / 8)(state.statusBar, 0xff, 0, 1);
+        }
+        if (state.ribbonBar)
+            impl__SetPrintPreviewMode_CMFCRibbonBar__IEAAXH_Z(state.ribbonBar, FALSE);
+    }
+    impl___1CMFCToolBar__UEAA_XZ(state.toolbar);
+    impl___1CPreviewView__UEAA_XZ(pThis);
 }
 // Symbol: ?CreateObject@CPreviewViewEx@@SAPEAVCObject@@XZ
 extern "C" CObject* MS_ABI impl__CreateObject_CPreviewViewEx__SAPEAVCObject__XZ()
@@ -96,7 +93,9 @@ extern "C" CObject* MS_ABI impl__CreateObject_CPreviewViewEx__SAPEAVCObject__XZ(
 extern "C" int MS_ABI impl__OnCreate_CPreviewViewEx__IEAAHPEAUtagCREATESTRUCTW___Z(
     void* pThis, CREATESTRUCTW* lpCreateStruct)
 {
-    return impl__OnCreate_CPreviewView__IEAAHPEAUtagCREATESTRUCTW___Z(pThis, lpCreateStruct);
+    const int result = impl__OnCreate_CPreviewView__IEAAHPEAUtagCREATESTRUCTW___Z(pThis, lpCreateStruct);
+    if (result != -1) ++previewCount; // Retail RVA 0xc013a.
+    return result;
 }
 // Symbol: ?OnDisplayPageNumber@CPreviewViewEx@@MEAAXII@Z
 extern "C" void MS_ABI impl__OnDisplayPageNumber_CPreviewViewEx__MEAAXII_Z(
@@ -116,19 +115,32 @@ extern "C" void MS_ABI impl__OnSize_CPreviewViewEx__IEAAXIHH_Z(
 {
     impl__OnSize_CPreviewView__IEAAXIHH_Z(pThis, nType, cx, cy);
 }
+// Retail RVA 0xc07c0: size both toolbar windows to the parent client width,
+// cache the extent, and recalculate the frame only when that extent changes.
 // Symbol: ?SetToolbarSize@CPreviewViewEx@@IEAAXXZ
 extern "C" void MS_ABI impl__SetToolbarSize_CPreviewViewEx__IEAAXXZ(void* pThis) {
-    // mfc140u has no resolved symbol; the ANSI twin mfc140 entry is RVA 0xc0d50.
-    // Retail returns when the toolbar HWND at +0x258 is null; otherwise it
-    // dispatches toolbar slots +0x4d0 (slot 0x9a) and +0x480 (slot 0x90),
-    // gets the parent frame via AFXGetParentFrame, calls GetClientRect and
-    // GetWindowRect, converts coordinates with CWnd::ScreenToClient, and calls
-    // CWnd::SetWindowPos. It updates the value reached through +0x178 at +0x14c;
-    // when the computed dimensions differ from +0x1594/+0x1598, it stores them,
-    // dispatches frame slot +0x300 (slot 0x60), and calls UpdateWindow.
-    // (mfc140u RVA 0xc07c0 has the same body.)
-    // STUB: the +0x218 toolbar is never constructed by this file's ctor (see the
-    // destructor), so its vtable slots +0x4d0 / +0x480
-    // cannot be dispatched.
-    (void)pThis;
+    auto& state = ExState(pThis);
+    auto* toolbar = reinterpret_cast<CWnd*>(state.toolbar);
+    if (!toolbar->m_hWnd) return;
+    CSize size;
+    using FixedLayout = CSize* (MS_ABI*)(void*, CSize*, BOOL, BOOL);
+    WindowSlot<FixedLayout>(toolbar, 0x4d0 / 8)(toolbar, &size, TRUE, TRUE);
+    CFrameWnd* frame = impl__AFXGetParentFrame__YAPEAVCFrameWnd__PEBVCWnd___Z(static_cast<CWnd*>(pThis));
+    RECT client{}, rect{};
+    ::GetClientRect(frame->m_hWnd, &client);
+    size.cx = client.right - client.left;
+    ::GetWindowRect(toolbar->m_hWnd, &rect);
+    impl__ScreenToClient_CWnd__QEBAXPEAUtagRECT___Z(frame, &rect);
+    impl__SetWindowPos_CWnd__QEAAHPEBV1_HHHHI_Z(
+        state.base.toolbar, nullptr, rect.left, rect.top, size.cx, size.cy, 0x54);
+    using PanePosition = void* (MS_ABI*)(void*, const CWnd*, int, int, int, int, UINT, void*);
+    WindowSlot<PanePosition>(toolbar, 0x480 / 8)(
+        toolbar, nullptr, 0, 0, size.cx, size.cy, 0x54, nullptr);
+    reinterpret_cast<DialogBarSizeImage*>(state.base.toolbar)->defaultSize.cy = size.cy;
+    if (state.recentSize.cx != size.cx || state.recentSize.cy != size.cy) {
+        state.recentSize = size;
+        using Recalc = void (MS_ABI*)(void*, BOOL);
+        WindowSlot<Recalc>(frame, 0x300 / 8)(frame, TRUE);
+        ::UpdateWindow(frame->m_hWnd);
+    }
 }
