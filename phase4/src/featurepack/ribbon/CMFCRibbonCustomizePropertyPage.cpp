@@ -91,18 +91,42 @@ extern "C" void* MS_ABI impl___0CMFCRibbonCustomizePropertyPage__QEAA_PEAVCMFCRi
     impl___0CMFCPropertyPage__QEAA_II_Z(pThis,0x42b2,0);
     Install(pThis,g_retailVft_CMFCRibbonCustomizePropertyPage);
     auto* self=static_cast<S_CMFCRibbonCustomizePropertyPage*>(pThis);
-    Control(self->m_wndAdd,g_retailVft_CButton);
-    Control(self->m_wndRemove,g_retailVft_CButton);
-    Control(self->m_wndCategoryCombo,g_retailVft_CComboBox);
-    impl___0CMFCButton__QEAA_XZ(self->m_wndUp);
-    impl___0CMFCButton__QEAA_XZ(self->m_wndDown);
-    impl___0CMFCRibbonCommandsListBox__QEAA_PEAVCMFCRibbonBar__HHH_Z(self->m_wndCommandsList,pRibbonBar,TRUE,FALSE,FALSE);
-    impl___0CMFCRibbonCommandsListBox__QEAA_PEAVCMFCRibbonBar__HHH_Z(self->m_wndQATList,pRibbonBar,TRUE,TRUE,FALSE);
-    new(&self->m_lstCustomCategories) CList<CustomCategory*,CustomCategory*>;
-    self->m_nCategory=-1;
-    self->m_bQAToolbarOnBottom=FALSE;
-    self->m_pRibbonBar=static_cast<CMFCRibbonBar*>(pRibbonBar);
-    self->m_bQAToolbarOnBottom=!(self->m_pRibbonBar->m_bQuickAccessToolbarOnTop && self->m_pRibbonBar->m_bReplaceFrameCaption);
+    unsigned constructed=0;
+    try {
+        Control(self->m_wndAdd,g_retailVft_CButton);
+        constructed=1;
+        Control(self->m_wndRemove,g_retailVft_CButton);
+        constructed=2;
+        Control(self->m_wndCategoryCombo,g_retailVft_CComboBox);
+        constructed=3;
+        impl___0CMFCButton__QEAA_XZ(self->m_wndUp);
+        constructed=4;
+        impl___0CMFCButton__QEAA_XZ(self->m_wndDown);
+        constructed=5;
+        impl___0CMFCRibbonCommandsListBox__QEAA_PEAVCMFCRibbonBar__HHH_Z(self->m_wndCommandsList,pRibbonBar,TRUE,FALSE,FALSE);
+        constructed=6;
+        impl___0CMFCRibbonCommandsListBox__QEAA_PEAVCMFCRibbonBar__HHH_Z(self->m_wndQATList,pRibbonBar,TRUE,TRUE,FALSE);
+        constructed=7;
+        new(&self->m_lstCustomCategories) CList<CustomCategory*,CustomCategory*>;
+        constructed=8;
+        self->m_nCategory=-1;
+        self->m_bQAToolbarOnBottom=FALSE;
+        self->m_pRibbonBar=static_cast<CMFCRibbonBar*>(pRibbonBar);
+        self->m_bQAToolbarOnBottom=!(self->m_pRibbonBar->m_bQuickAccessToolbarOnTop && self->m_pRibbonBar->m_bReplaceFrameCaption);
+    } catch(...) {
+        // Retail unwind funclets 0x2bd0e1..0x2bd15a destroy completed subobjects.
+        // In particular, 0x2bd14c releases the first list if the second throws.
+        if(constructed>=8) self->m_lstCustomCategories.~CList();
+        if(constructed>=7) impl___1CMFCRibbonCommandsListBox__UEAA_XZ(self->m_wndQATList);
+        if(constructed>=6) impl___1CMFCRibbonCommandsListBox__UEAA_XZ(self->m_wndCommandsList);
+        if(constructed>=5) impl___1CMFCButton__UEAA_XZ(self->m_wndDown);
+        if(constructed>=4) impl___1CMFCButton__UEAA_XZ(self->m_wndUp);
+        if(constructed>=3) impl___1CComboBox__UEAA_XZ(reinterpret_cast<CComboBox*>(self->m_wndCategoryCombo));
+        if(constructed>=2) impl___1CButton__UEAA_XZ(reinterpret_cast<CButton*>(self->m_wndRemove));
+        if(constructed>=1) impl___1CButton__UEAA_XZ(reinterpret_cast<CButton*>(self->m_wndAdd));
+        impl___1CMFCPropertyPage__UEAA_XZ(pThis);
+        throw;
+    }
     return pThis;
 }
 // Symbol: ??1CMFCRibbonCustomizePropertyPage@@UEAA@XZ
