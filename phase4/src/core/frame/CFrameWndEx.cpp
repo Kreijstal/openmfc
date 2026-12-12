@@ -49,6 +49,7 @@
 extern "C" void MS_ABI impl__OnLButtonDown_CFrameImpl__IEAAXVCPoint___Z(void*, long long);
 extern "C" void MS_ABI impl__OnLButtonUp_CFrameImpl__IEAAXVCPoint___Z(void*, long long);
 extern "C" void MS_ABI impl__OnMouseMove_CFrameImpl__IEAAXVCPoint___Z(void*, long long);
+extern "C" int MS_ABI impl__DrawMenuImage_CMFCRibbonBar__QEAAHPEAVCDC__PEBVCMFCToolBarMenuButton__AEBVCRect___Z(CMFCRibbonBar*, CDC*, const CMFCToolBarMenuButton*, const CRect&);
 // ---- sibling impl_ exports (defined in other phase4/src/*.cpp) ----
 // CDockingManager (mfccore.cpp / thunks.cpp)
 extern "C" void MS_ABI impl__DockPane_CDockingManager__QEAAXPEAVCBasePane__IPEBUtagRECT___Z(
@@ -577,20 +578,12 @@ extern "C" void MS_ABI impl__OnDestroy_CFrameWndEx__QEAAXXZ(CFrameWndEx* pThis) 
     impl__OnDestroy_CFrameWnd__IEAAXXZ(pThis);
     // TODO(clean-room): transcribed partially.
 }
-// CFrameWndEx::OnDrawMenuImage(CDC*, const CMFCToolBarMenuButton*, const CRect&)
-// -- retail entry RVA 0x67670 (mfc140u). It reads this+0x370 and, if non-null,
-// branches to CMFCRibbonBar::DrawMenuImage (entry RVA 0xde8e0, mfc140u);
-// otherwise it returns 0. The declared CFrameWndEx has no ribbon member at +0x370.
+// Retail mfc140u RVA 0x67670.
 // Symbol: ?OnDrawMenuImage@CFrameWndEx@@UEAAHPEAVCDC@@PEBVCMFCToolBarMenuButton@@AEBVCRect@@@Z
 extern "C" int MS_ABI impl__OnDrawMenuImage_CFrameWndEx__UEAAHPEAVCDC__PEBVCMFCToolBarMenuButton__AEBVCRect___Z(
     CFrameWndEx* pThis, CDC* pDC, const CMFCToolBarMenuButton* pButton, const CRect& rectImage) {
-    (void)pThis;
-    (void)pDC;
-    (void)pButton;
-    (void)rectImage;
-    // TODO(clean-room): not implemented -- the ribbon bar at this+0x370 is not
-    // modelled, so CMFCRibbonBar::DrawMenuImage can never be reached.
-    return 0;
+    auto* ribbon = pThis->m_Impl.m_pRibbonBar;
+    return ribbon ? impl__DrawMenuImage_CMFCRibbonBar__QEAAHPEAVCDC__PEBVCMFCToolBarMenuButton__AEBVCRect___Z(ribbon, pDC, pButton, rectImage) : FALSE;
 }
 // CFrameWndEx::OnGetMinMaxInfo(MINMAXINFO*) -- retail entry is RVA 0x68770.
 // Transcribed:
@@ -1012,27 +1005,14 @@ extern "C" unsigned int MS_ABI impl__OnPowerBroadcast_CFrameWndEx__QEAAII_J_Z(
     return static_cast<unsigned int>(result);
 }
 
-// CFrameWndEx::OnSetMenu(HMENU) [protected] -- ordinal 11103 resolves to
-// RVA 0x670b0 (mfc140u); disassembled by address because the symbol-name map
-// has no entry for this export:
-//     CMFCMenuBar* pMenuBar = this->[+0x300];
-//     if (!pMenuBar) return FALSE;
-//     if (hMenu == NULL) hMenu = this->[+0x238];
-//     pMenuBar->vtable[+0x878](hMenu, 0, 0);        // a CMFCMenuBar virtual;
-//                                                   // I did not identify which
-//     return TRUE;
-// The menu bar at this+0x300 and the default HMENU at this+0x238 are not
-// modelled members of OpenMFC's CFrameWndEx. This fallback returns FALSE, but
-// that does not establish that a runtime frame has no menu bar; the retail
-// non-null-menu-bar path remains unsupported without a safe frame layout.
+// Retail mfc140u RVA 0x670b0.
 // Symbol: ?OnSetMenu@CFrameWndEx@@IEAAHPEAUHMENU__@@@Z
 extern "C" int MS_ABI impl__OnSetMenu_CFrameWndEx__IEAAHPEAUHMENU_____Z(
     CFrameWndEx* pThis, HMENU hMenu) {
-    (void)pThis;
-    (void)hMenu;
-    // TODO(clean-room): not implemented -- the CMFCMenuBar at this+0x300 is not
-    // modelled, so retail's menu-bar rebuild cannot be reproduced.
-    return FALSE;
+    auto* menuBar = pThis->m_Impl.m_pMenuBar;
+    if (!menuBar) return FALSE;
+    openmfc::detail::FrameSlotCall<0x878, int>(menuBar, hMenu ? hMenu : pThis->m_Impl.m_hDefaultMenu, FALSE, FALSE);
+    return TRUE;
 }
 
 // CFrameWndEx::OnSetMenu(WPARAM, LPARAM) [message handler] -- retail

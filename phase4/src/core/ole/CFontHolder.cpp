@@ -6,26 +6,50 @@
 #include "detail/CollectionsStringsSupport.h"
 #include <olectl.h>
 
-extern "C" int MS_ABI impl__AfxConnectionAdvise__YAHPEAUIUnknown__AEBU_GUID__0HPEAK_Z(IUnknown*, const GUID*, IUnknown*, int, unsigned long*);
-extern "C" int MS_ABI impl__AfxConnectionUnadvise__YAHPEAUIUnknown__AEBU_GUID__0HK_Z(IUnknown*, const GUID*, IUnknown*, int, unsigned long);
 extern "C" void MS_ABI impl__ReleaseFont_CFontHolder__QEAAXXZ(void*);
 extern "C" void MS_ABI impl__SetFont_CFontHolder__QEAAXPEAUIFont___Z(void*, void*);
 
 // Retail 0x1e4600/0x1e4640 accesses an IFont at +0, cookie +8, notify +0x10.
 // The public compatibility declaration calls the first member IFontDisp*;
 // the COM interface actually retained here is IFont (queried by GetFontDispatch).
-static IFont* HolderFont(void* self) { return reinterpret_cast<IFont*>(static_cast<CFontHolder*>(self)->m_pFont); }
+namespace {
+IFont* HolderFont(void* self) {
+    return reinterpret_cast<IFont*>(static_cast<CFontHolder*>(self)->m_pFont);
+}
+void SetHolderFont(CFontHolder* holder, IFont* font) {
+    holder->m_pFont = reinterpret_cast<IFontDisp*>(font);
+}
+// Retail AfxConnectionAdvise/Unadvise (0x1df290/0x1df360), bRefCount=FALSE:
+// cancel the connection's sink reference; restore it before Unadvise.
+void FontConnection(CFontHolder* holder, bool advise) {
+    auto* sink = holder->m_pNotify;
+    if (!advise) sink->AddRef();
+    bool success = false;
+    IConnectionPointContainer* container = nullptr;
+    auto* font = HolderFont(holder);
+    if (SUCCEEDED(font->QueryInterface(IID_IConnectionPointContainer,
+                                      reinterpret_cast<void**>(&container)))) {
+        IConnectionPoint* point = nullptr;
+        if (SUCCEEDED(container->FindConnectionPoint(IID_IPropertyNotifySink, &point))) {
+            success = SUCCEEDED(advise ? point->Advise(sink, &holder->m_dwConnectCookie)
+                                       : point->Unadvise(holder->m_dwConnectCookie));
+            point->Release();
+            if (advise && success) sink->Release();
+        }
+        container->Release();
+    }
+    if (!advise && !success) sink->Release();
+}
+}
 static_assert(sizeof(CFontHolder) == 0x18, "retail CFontHolder");
 static_assert(offsetof(CFontHolder, m_dwConnectCookie) == 8, "retail font cookie");
 static_assert(offsetof(CFontHolder, m_pNotify) == 0x10, "retail font notify");
 
 // Symbol: ??0CFontHolder@@QEAA@PEAUIPropertyNotifySink@@@Z
 extern "C" void* MS_ABI impl___0CFontHolder__QEAA_PEAUIPropertyNotifySink___Z(void* self, void* notifySink) {
-    auto* holder = static_cast<CFontHolder*>(self);
-    holder->m_pFont = nullptr;
-    holder->m_dwConnectCookie = 0;
-    holder->m_pNotify = static_cast<IPropertyNotifySink*>(notifySink);
+    new(self) CFontHolder(static_cast<IPropertyNotifySink*>(notifySink));
     FontHolderState& state = g_fontHolderStates[self];
+    state.font = nullptr;
     state.notifySink = notifySink;
     state.hFont = nullptr;
     state.faceName.Empty();
@@ -57,9 +81,8 @@ extern "C" void MS_ABI impl__SetFont_CFontHolder__QEAAXPEAUIFont___Z(void* self,
     // Retail 0x1e4b10 transfers ownership and advises without retaining the sink.
     auto* holder = static_cast<CFontHolder*>(self);
     if (holder->m_pFont) impl__ReleaseFont_CFontHolder__QEAAXXZ(self);
-    holder->m_pFont = reinterpret_cast<IFontDisp*>(font);
-    if (holder->m_pNotify)
-        impl__AfxConnectionAdvise__YAHPEAUIUnknown__AEBU_GUID__0HPEAK_Z(static_cast<IFont*>(font), &IID_IPropertyNotifySink, holder->m_pNotify, FALSE, &holder->m_dwConnectCookie);
+    SetHolderFont(holder, static_cast<IFont*>(font));
+    if (holder->m_pNotify) FontConnection(holder, true);
     FontHolderState& state = g_fontHolderStates[self];
     state.font = font;
     state.hFont = nullptr;
@@ -108,8 +131,7 @@ extern "C" void MS_ABI impl__ReleaseFont_CFontHolder__QEAAXXZ(void* self) {
     // Retail 0x1e4640: unadvise, release, and clear the native member.
     auto* holder = static_cast<CFontHolder*>(self);
     if (IFont* font = HolderFont(self)) {
-        if (holder->m_pNotify)
-            impl__AfxConnectionUnadvise__YAHPEAUIUnknown__AEBU_GUID__0HK_Z(font, &IID_IPropertyNotifySink, holder->m_pNotify, FALSE, holder->m_dwConnectCookie);
+        if (holder->m_pNotify) FontConnection(holder, false);
         font->Release();
         holder->m_pFont = nullptr;
     }

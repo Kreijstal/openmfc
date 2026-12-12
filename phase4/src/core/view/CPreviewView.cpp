@@ -8,6 +8,8 @@
 #include "detail/ViewrichSupport.h"
 #include "detail/PreviewRenderingSupport.h"
 #include <cwchar>
+#include "detail/AuxDataSupport.h"
+#include "detail/PreviewLifetimeSupport.h"
 
 extern "C" CWnd* MS_ABI impl__FromHandle_CWnd__SAPEAV1_PEAUHWND_____Z(HWND);
 extern "C" CWnd* MS_ABI impl__GetDlgItem_CWnd__QEBAPEAV1_H_Z(const CWnd*, int);
@@ -30,6 +32,16 @@ extern "C" void MS_ABI impl__PrinterDPtoScreenDP_CPreviewDC__QEBAXPEAUtagPOINT__
 extern "C" void MS_ABI impl__MirrorViewportOrg_CPreviewDC__IEAAXXZ(void*);
 extern "C" void MS_ABI impl__ClipToPage_CPreviewDC__QEAAXXZ(void*);
 extern "C" int MS_ABI impl__AfxExtractSubString__YAHAEAV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL__PEB_WH_W_Z(CString*, const wchar_t*, int, wchar_t);
+
+extern "C" void* MS_ABI impl___0CScrollView__IEAA_XZ(void*);
+extern "C" void MS_ABI impl___1CScrollView__UEAA_XZ(CScrollView*);
+extern "C" CDC* MS_ABI impl___0CDC__QEAA_XZ(CDC*);
+extern "C" void MS_ABI impl___1CDC__UEAA_XZ(CDC*);
+extern "C" HDC MS_ABI impl__Detach_CDC__QEAAPEAUHDC____XZ(CDC*);
+extern "C" void MS_ABI impl___1CPrintInfo__QEAA_XZ(void*);
+extern "C" BOOL MS_ABI impl__GetTrueClientSize_CScrollView__IEAAHAEAVCSize__0_Z(CScrollView*, SIZE*, SIZE*);
+extern "C" void MS_ABI impl__SetScrollSizes_CScrollView__QEAAXHUtagSIZE__AEBU2_1_Z(CScrollView*, int, SIZE, const SIZE*, const SIZE*);
+extern "C" void MS_ABI impl__SetScaledSize_CPreviewView__IEAAXI_Z(void*, unsigned int);
 
 namespace {
 using namespace openmfc::detail::previewrendering;
@@ -59,49 +71,37 @@ void PreviewLineTo(CDC* dc, int x, int y) {
 }
 }
 
-// Retail (0x180280b60), fully transcribed.  CSize is returned through the
-// hidden return pointer (cbarcore.cpp BuildCSizeResult convention):
-//     x = MulDiv(totalSize.cx, pageSize.cy, totalSize.cy)
-//     if pageSize.cx > x  -> (pageSize.cx, totalSize.cx)
-//     else                -> (x, totalSize.cy)
+// Retail RVA 0x280b60: choose the limiting dimension; member aggregate
+// returns put this in RCX and the result pointer in RDX.
 // Symbol: ?CalcScaleRatio@CPreviewView@@MEAA?AVCSize@@V2@0@Z
-extern "C" void MS_ABI impl__CalcScaleRatio_CPreviewView__MEAA_AVCSize__V2_0_Z(
-    CSize* pRet, void* /*pThis*/, CSize pageSize, CSize totalSize)
+extern "C" CSize* MS_ABI impl__CalcScaleRatio_CPreviewView__MEAA_AVCSize__V2_0_Z(
+    void* /*pThis*/, CSize* result, CSize windowSize, CSize actualSize)
 {
-    if (!pRet) return;
-
-    const int x = ::MulDiv(totalSize.cx, pageSize.cy, totalSize.cy);
-    if (pageSize.cx > x) {
-        new(pRet) CSize(pageSize.cx, totalSize.cx);
-    } else {
-        new(pRet) CSize(x, totalSize.cy);
-    }
+    const int width = ::MulDiv(actualSize.cx, windowSize.cy, actualSize.cy);
+    *result = width > windowSize.cx ? CSize(windowSize.cx, actualSize.cx)
+                                     : CSize(windowSize.cy, actualSize.cy);
+    return result;
 }
-// Retail (0x180280c90): CSize returned through the hidden pointer.  Starts
-// from the client size (helper 0x180289000); in fit mode (zoom state 0x1E0 ==
-// 0) with a valid PDC page range the width is reduced by the client width.
-// Then m_1F0 = (cx - 8) / 2 and the returned size is shrunk by fixed page
-// margins (cy -= 16; cx -= 24 then halved for two-up, cx -= 16 otherwise).
-// The client-size helper and PDC range are unmodeled, so the fit-mode
-// subtraction is skipped.
+// Retail RVA 0x280c90: recover the true client extent, reserve the page
+// navigation scrollbar in fit mode, then remove the display margins.
 // Symbol: ?CalcPageDisplaySize@CPreviewView@@IEAA?AVCSize@@XZ
-extern "C" void MS_ABI impl__CalcPageDisplaySize_CPreviewView__IEAA_AVCSize__XZ(
-    CSize* pRet, void* pThis)
+extern "C" CSize* MS_ABI impl__CalcPageDisplaySize_CPreviewView__IEAA_AVCSize__XZ(
+    void* pThis, CSize* result)
 {
-    if (!pRet) return;
-    new(pRet) CSize(0, 0);
-    if (!pThis) return;
-
-    // TODO(clean-room): retail starts from the client size (0x180289000) and,
-    // in fit mode with a valid PDC page range, subtracts the client width from
-    // the result; the helper and PDC range (0x210 vslot 0x130) are unmodeled.
-    PV_INT(pThis, 0x1F0) = (pRet->cx - 8) / 2;   // m_nPageDisplayWidth
-    if (PV_INT(pThis, 0x1EC) == 2) {
-        pRet->cx = (pRet->cx - 24) / 2;          // two-up margins
-    } else {
-        pRet->cx -= 16;
+    SIZE scrollbars{};
+    *result = CSize(0, 0);
+    impl__GetTrueClientSize_CScrollView__IEAAHAEAVCSize__0_Z(
+        static_cast<CScrollView*>(pThis), reinterpret_cast<SIZE*>(result), &scrollbars);
+    auto& state = State(pThis);
+    if (state.zoomState == 0) {
+        const PRINTDLGW* pd = static_cast<PrintDialogImage*>(state.info->dialog)->pd;
+        if (pd->nMaxPage != 0xffff && pd->nMaxPage != pd->nMinPage)
+            result->cx -= scrollbars.cx;
     }
-    pRet->cy -= 16;
+    state.secondPageOffset = (result->cx - 8) / 2;
+    result->cx = state.pageCount == 2 ? (result->cx - 24) / 2 : result->cx - 16;
+    result->cy -= 16;
+    return result;
 }
 // Retail (0x180281cc0): store nPage into m_nCurrentPage (0x1E8), clamp it to
 // the PDC page range (words at +0x30/+0x32 of the vslot 0x130 object), and in
@@ -584,17 +584,17 @@ extern "C" int MS_ABI impl__FindPageRect_CPreviewView__IEAAHAEAVCPoint__AEAI_Z(
     }
     return 0;
 }
-// Retail (0x1802819d0): resolves the clicked page with FindPageRect, toggles
-// the zoom state (0x1E0, 2 -> 0 else +1) and runs DoZoom(page, point).  The
-// page resolution depends on the unmodeled page array.
+// Retail RVA 0x2819d0: only a hit on a page advances the zoom state.
 // Symbol: ?OnLButtonDown@CPreviewView@@IEAAXIVCPoint@@@Z
 extern "C" void MS_ABI impl__OnLButtonDown_CPreviewView__IEAAXIVCPoint___Z(
-    void* pThis, unsigned int /*nFlags*/, CPoint /*point*/)
+    void* pThis, unsigned int /*nFlags*/, CPoint point)
 {
-    if (!pThis) return;
-    // TODO(clean-room): transcribed partially -- retail (0x1802819d0) resolves
-    // the clicked page via FindPageRect before toggling the zoom state; the
-    // page array is unmodeled.
+    unsigned int page;
+    if (impl__FindPageRect_CPreviewView__IEAAHAEAVCPoint__AEAI_Z(pThis, &point, &page)) {
+        const unsigned int zoom = State(pThis).zoomState;
+        impl__SetZoomState_CPreviewView__IEAAXIIVCPoint___Z(
+            pThis, zoom == 2 ? 0 : zoom + 1, page, point);
+    }
 }
 // Retail (0x180281600): zoom mode delegates to the scroll helper (0x180289510);
 // fit mode runs a scroll-code switch that moves the current page and calls
@@ -608,40 +608,113 @@ extern "C" void MS_ABI impl__OnVScroll_CPreviewView__IEAAXIIPEAVCScrollBar___Z(
     // the scroll-bar codes through the page-state array and scroll helpers
     // (0x180289510); not modeled.
 }
-// Retail (0x180280bb0): computes the page display size (CalcPageDisplaySize),
-// scales the page dimensions with MulDiv against the client metrics
-// (0x200/0x204), writes the per-page state array (0x180) and tail-jumps to
-// SetScaledSize.  The page array and the print-view setup virtuals are
-// unmodeled.
+// Retail RVA 0x280bb0: get the physical page extent, convert printer pixels
+// to screen pixels, and obtain the fit ratio through the overridable slot.
 // Symbol: ?PositionPage@CPreviewView@@MEAAXI@Z
 extern "C" void MS_ABI impl__PositionPage_CPreviewView__MEAAXI_Z(
-    void* pThis, unsigned int /*nPage*/)
+    void* pThis, unsigned int nPage)
 {
-    if (!pThis) return;
-    // TODO(clean-room): transcribed partially -- retail (0x180280bb0) drives
-    // the page layout through the per-page array (0x180) and print-view
-    // virtuals; not modeled.
+    CSize display;
+    impl__CalcPageDisplaySize_CPreviewView__IEAA_AVCSize__XZ(pThis, &display);
+    auto& state = State(pThis);
+    using Escape = int (MS_ABI*)(void*, int, int, const char*, void*);
+    WindowSlot<Escape>(&state.printDC, 0xf8 / 8)(
+        &state.printDC, GETPHYSPAGESIZE, 0, nullptr, &state.pages[nPage].unscaled);
+    PageInfo& page = state.pages[nPage];
+    const auto& metrics = openmfc::detail::GetAuxData();
+    page.unscaled.cx = ::MulDiv(page.unscaled.cx, metrics.cxPixelsPerInch, state.printerPPI.cx);
+    page.unscaled.cy = ::MulDiv(page.unscaled.cy, metrics.cyPixelsPerInch, state.printerPPI.cy);
+    using ScaleRatio = CSize* (MS_ABI*)(void*, CSize*, CSize, CSize);
+    const CSize ratio = *WindowSlot<ScaleRatio>(pThis, 0x380 / 8)(
+        pThis, &display, display, CSize(page.unscaled.cx, page.unscaled.cy));
+    state.pages[nPage].zoomOutRatio = ratio;
+    impl__SetScaledSize_CPreviewView__IEAAXI_Z(pThis, nPage);
 }
-// Retail (0x180280d30): recomputes the page display size and rescales the
-// per-page state array entries (0x180) according to the zoom state; the array
-// is unmodeled.
+// Retail RVA 0x280d30: interpolate the zoom ratio and position the page,
+// updating scroll extents when zoomed in.
 // Symbol: ?SetScaledSize@CPreviewView@@IEAAXI@Z
 extern "C" void MS_ABI impl__SetScaledSize_CPreviewView__IEAAXI_Z(
-    void* pThis, unsigned int /*nPage*/)
+    void* pThis, unsigned int nPage)
 {
-    if (!pThis) return;
-    // TODO(clean-room): transcribed partially -- retail (0x180280d30) rescales
-    // the per-page array (0x180) via CalcPageDisplaySize and MulDiv; the array
-    // is unmodeled.
-}
-// Symbol: ??1CPreviewView@@UEAA@XZ
-extern "C" void MS_ABI impl___1CPreviewView__UEAA_XZ(void* pThis) {
-    if (pThis != nullptr) {
-        // No owned resources are modelled for this helper view class.
+    auto& state = State(pThis);
+    PageInfo& page = state.pages[nPage];
+    CSize display;
+    impl__CalcPageDisplaySize_CPreviewView__IEAA_AVCSize__XZ(pThis, &display);
+    const int numerator = page.zoomOutRatio.cx, denominator = page.zoomOutRatio.cy;
+    switch (state.zoomState) {
+    case 0: page.ratio = page.zoomOutRatio; break;
+    case 1:
+        page.ratio.cy = denominator;
+        page.ratio.cx = (numerator < denominator ? numerator + denominator
+                                                : 3 * numerator - denominator) / 2;
+        break;
+    case 2:
+        page.ratio = numerator < denominator ? SIZE{1, 1}
+                                             : SIZE{2 * numerator - denominator, denominator};
+        break;
+    }
+    const int width = ::MulDiv(page.unscaled.cx, page.ratio.cx, page.ratio.cy);
+    const int height = ::MulDiv(page.unscaled.cy, page.ratio.cx, page.ratio.cy);
+    // Retail reloads m_pPageInfo after the arithmetic.
+    RECT& rect = state.pages[nPage].screen;
+    ::SetRect(&rect, 8, 8, width + 11, height + 11);
+    if (state.zoomState == 0) {
+        ::OffsetRect(&rect, (display.cx - (rect.right - rect.left)) / 2 - 1,
+                           (display.cy - (rect.bottom - rect.top)) / 2 - 1);
+        if (nPage == 1) ::OffsetRect(&rect, state.secondPageOffset, 0);
+    } else {
+        const SIZE total{rect.right - rect.left + 16, rect.bottom - rect.top + 16};
+        const SIZE line{};
+        impl__SetScrollSizes_CScrollView__QEAAXHUtagSIZE__AEBU2_1_Z(
+            static_cast<CScrollView*>(pThis), MM_TEXT, total, reinterpret_cast<const SIZE*>(&display), &line);
     }
 }
+// Retail RVA 0x280430: release print resources before destroying the bases.
+// Symbol: ??1CPreviewView@@UEAA@XZ
+extern "C" void MS_ABI impl___1CPreviewView__UEAA_XZ(void* pThis) {
+    *static_cast<void* const**>(pThis) = g_retailVft_CPreviewView;
+    auto& state = State(pThis);
+    auto* printDC = reinterpret_cast<CDC*>(&state.printDC);
+    impl__Detach_CDC__QEAAPEAUHDC____XZ(printDC);
+    if (state.info) {
+        impl___1CPrintInfo__QEAA_XZ(state.info);
+        ::operator delete(state.info);
+    }
+    ::operator delete(state.previewState);
+    if (state.previewDC) {
+        using Delete = void* (MS_ABI*)(void*, unsigned int);
+        WindowSlot<Delete>(state.previewDC, 1)(state.previewDC, 1);
+    }
+    if (state.magnifyCursor) {
+        ::SetCursor(::LoadCursorW(nullptr, IDC_ARROW));
+        ::DestroyCursor(state.magnifyCursor);
+    }
+    impl___1CDC__UEAA_XZ(printDC);
+    impl___1CScrollView__UEAA_XZ(static_cast<CScrollView*>(pThis));
+}
+// Retail RVA 0x2802d0: the page array is embedded; untouched scalar fields
+// retain their incoming storage just as in the retail constructor.
 // Symbol: ??0CPreviewView@@QEAA@XZ
 extern "C" void* MS_ABI impl___0CPreviewView__QEAA_XZ(void* pThis) {
+    impl___0CScrollView__IEAA_XZ(pThis);
+    *static_cast<void* const**>(pThis) = g_retailVft_CPreviewView;
+    auto& state = State(pThis);
+    impl___0CDC__QEAA_XZ(reinterpret_cast<CDC*>(&state.printDC));
+    for (auto& page : state.embeddedPages) page = {};
+    state.printerPPI = {};
+    state.center = {};
+    state.toolbar = nullptr;
+    state.printView = state.originalView = nullptr;
+    state.info = nullptr;
+    state.previewDC = nullptr;
+    state.previewState = nullptr;
+    state.magnifyCursor = nullptr;
+    state.pageNumberDisplayed = FALSE;
+    state.zoomState = 0;
+    state.pages = state.embeddedPages;
+    state.maxPages = 2;
+    static_cast<CScrollView*>(pThis)->m_bCenter = TRUE;
+    static_cast<CScrollView*>(pThis)->m_nMapMode = MM_TEXT;
     return pThis;
 }
 // Symbol: ??0PAGE_INFO@CPreviewView@@QEAA@XZ

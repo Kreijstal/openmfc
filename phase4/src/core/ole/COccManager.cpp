@@ -42,11 +42,8 @@
 // layout, because retail's vftable IS MSVC's own compilation of this header,
 // so the three retail bodies that dispatch through `this` (CreateSite ->
 // slot 4, PreCreateDialog -> slot 7, CreateDlgControls(LPCTSTR) -> slot 8)
-// do the same here through the slot helpers below.  OpenMFC never constructs a COccManager
-// of its own -- AfxEnableControlContainer (featurepack/CMFC_misc_stubs.cpp:1193)
-// only records the pointer it is handed -- so every live `this` reaching these
-// exports was built by client code against the real header, and its vtable has
-// exactly that layout.
+// do the same here through the slot helpers below. The process-local default
+// manager installed by AfxEnableControlContainer uses this same slot layout.
 //
 // Sites, containers and CWnd links use their declared retail members. The
 // keyboard walkers use retail slots for client overrides and the actual
@@ -129,6 +126,7 @@ extern "C" void MS_ABI impl___1CMemFile__UEAA_XZ(void* pThis);
 extern "C" HINSTANCE MS_ABI impl__AfxFindResourceHandle__YAPEAUHINSTANCE____PEB_W0_Z(
     const wchar_t* lpszResource, const wchar_t* lpszType);
 extern "C" void* MS_ABI impl___2_YAPEAX_K_Z(std::size_t size);
+extern "C" void* MS_ABI impl___2CNoTrackObject__SAPEAX_K_Z(std::size_t size);
 extern "C" void MS_ABI impl__AfxThrowInvalidArgException__YAXXZ();
 extern "C" void MS_ABI impl__AfxThrowMemoryException__YAXXZ();
 
@@ -436,9 +434,6 @@ extern "C" COleControlContainer* MS_ABI impl__CreateContainer_COccManager__UEAAP
 //   8. ::SysFreeString(bstrLicKey) (OLEAUT32 #6) if any; *phWnd = pSite ?
 //      pSite->m_hWnd : NULL; ~CMemFile; return pSite != NULL.
 // Deviations, all forced by what OpenMFC has:
-//   * The container is reached through CWnd::GetControlContainer (OpenMFC's
-//     side map) instead of CWnd+0xc8, after the same InitControlContainer
-//     call.  OpenMFC's InitControlContainer ignores its argument.
 //   * Step 4 is parsed exactly as retail parses it, because the CMemFile in
 //     step 6 must start where retail's does, but nothing is stored: OpenMFC's
 //     COleControlSite has none of +0xe0/+0xe8/+0xf0/+0xf4/+0xf8 (its
@@ -1198,4 +1193,47 @@ extern "C" void MS_ABI impl__UIDeactivateIfNecessary_COccManager__KAXPEAVCWnd__0
         return;
     }
     openmfc::ole_dialog_abi::Call<26,void>(pCtrlCont,static_cast<COleControlSite*>(nullptr));
+}
+
+namespace {
+struct DefaultOccManager {
+    const void* const* table;
+};
+static_assert(sizeof(DefaultOccManager) == 8, "retail default COccManager is one vfptr");
+
+void* MS_ABI DeleteDefaultOccManager(void* self, unsigned int flags) {
+    // Retail scalar deleting destructor 0x238500. The flags&4 branch calls
+    // the folded no-op sized placement delete at 0x27d0.
+    if ((flags & 1) && !(flags & 4) && self) ::LocalFree(self);
+    return self;
+}
+
+// Retail COccManager vftable 0x32af30, including reversed overload slots.
+const void* const defaultOccManagerTable[] = {
+    reinterpret_cast<const void*>(&DeleteDefaultOccManager),
+    reinterpret_cast<const void*>(&impl__OnEvent_COccManager__UEAAHPEAVCCmdTarget__IPEAUAFX_EVENT__PEAUAFX_CMDHANDLERINFO___Z),
+    reinterpret_cast<const void*>(&impl__CreateContainer_COccManager__UEAAPEAVCOleControlContainer__PEAVCWnd___Z),
+    reinterpret_cast<const void*>(&impl__CreateSite_COccManager__UEAAPEAVCOleControlSite__PEAVCOleControlContainer__AEBVCControlCreationInfo___Z),
+    reinterpret_cast<const void*>(&impl__CreateSite_COccManager__UEAAPEAVCOleControlSite__PEAVCOleControlContainer___Z),
+    reinterpret_cast<const void*>(&impl__PreCreateDialog_COccManager__UEAAPEBUDLGTEMPLATE__PEAU_AFX_OCC_DIALOG_INFO__PEBU2__Z),
+    reinterpret_cast<const void*>(&impl__PostCreateDialog_COccManager__UEAAXPEAU_AFX_OCC_DIALOG_INFO___Z),
+    reinterpret_cast<const void*>(&impl__SplitDialogTemplate_COccManager__UEAAPEAUDLGTEMPLATE__PEBU2_PEAPEAUDLGITEMTEMPLATE___Z),
+    reinterpret_cast<const void*>(&impl__CreateDlgControls_COccManager__UEAAHPEAVCWnd__PEAXPEAU_AFX_OCC_DIALOG_INFO___Z),
+    reinterpret_cast<const void*>(&impl__CreateDlgControls_COccManager__UEAAHPEAVCWnd__PEB_WPEAU_AFX_OCC_DIALOG_INFO___Z),
+    reinterpret_cast<const void*>(&impl__IsDialogMessageW_COccManager__UEAAHPEAVCWnd__PEAUtagMSG___Z),
+};
+}
+
+extern "C" void* OpenMfcDefaultOccManager() {
+    // Retail factory 0x2384d0 uses CNoTrackObject allocation (LocalAlloc,
+    // 0x14c860); the process-local owner frees the manager on DLL teardown.
+    struct Owner {
+        DefaultOccManager* manager;
+        Owner() : manager(static_cast<DefaultOccManager*>(impl___2CNoTrackObject__SAPEAX_K_Z(sizeof(DefaultOccManager)))) {
+            manager->table = defaultOccManagerTable;
+        }
+        ~Owner() { DeleteDefaultOccManager(manager, 1); }
+    };
+    static Owner owner;
+    return owner.manager;
 }
