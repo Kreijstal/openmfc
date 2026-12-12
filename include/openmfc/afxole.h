@@ -563,13 +563,14 @@ static_assert(offsetof(CTaskDialog,m_hWnd)==8 && offsetof(CTaskDialog,m_mainIcon
               offsetof(CTaskDialog,m_bVerified)==0xe0, "retail task dialog members");
 
 
+class COleServerDoc;
 // CDocItem - base for OLE client/server items
 class CDocItem : public CCmdTarget {
     DECLARE_DYNAMIC(CDocItem)
 public:
     CDocItem();
     virtual ~CDocItem();
-    CDocument* m_pDocument;
+    union { CDocument* m_pDocument; COleServerDoc* m_pServerDoc; }; // retail owner +0x40
 };
 
 // COleDocument forward (needed by CDocItem subclasses)
@@ -1746,6 +1747,7 @@ class COleServerItem : public CDocItem {
 public:
     COleServerItem(COleServerDoc* pServerDoc, BOOL bAutoDelete = FALSE);
     virtual ~COleServerItem();
+    void OnFinalRelease() override;
 
     // Drawing / rendering
     virtual BOOL OnDraw(CDC* pDC, CSize& rSize);
@@ -1766,8 +1768,9 @@ public:
     COleServerDoc* GetDocument() const;
 
 public:
-    COleServerDoc* m_pServerDoc;
-    BOOL m_bAutoDelete;
+    CSize m_sizeExtent;                   // retail +0x48
+    BOOL m_bNeedUnlock;                  // retail +0x50
+    BOOL m_bAutoDelete;                  // retail +0x54
 
 protected:
     char _oleserveritem_padding[136];

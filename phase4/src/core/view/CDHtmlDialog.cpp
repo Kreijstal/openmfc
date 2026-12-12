@@ -404,15 +404,13 @@ BOOL CDHtmlDialog::LoadFromResource(UINT nHtmlResID) {
     if (m_pBrowserApp) {
         CString strUrl = L"res://";
         wchar_t buf[MAX_PATH];
-        if (::GetModuleFileNameW(AfxGetInstanceHandle(), buf, MAX_PATH)) {
+        if (::GetModuleFileNameW(AfxGetResourceHandle(), buf, MAX_PATH)) {
             strUrl += buf;
             strUrl += L"/";
             wchar_t numBuf[32];
             swprintf(numBuf, 32, L"%u", nHtmlResID);
             strUrl += numBuf;
-            BSTR bstrUrl = SysAllocString(strUrl);
-            m_pBrowserApp->Navigate(bstrUrl, nullptr, nullptr, nullptr, nullptr);
-            SysFreeString(bstrUrl);
+            Navigate(strUrl);
             return TRUE;
         }
     }
@@ -422,13 +420,11 @@ BOOL CDHtmlDialog::LoadFromResource(const wchar_t* lpszHtmlResID) {
     if (m_pBrowserApp && lpszHtmlResID) {
         CString strUrl = L"res://";
         wchar_t buf[MAX_PATH];
-        if (::GetModuleFileNameW(AfxGetInstanceHandle(), buf, MAX_PATH)) {
+        if (::GetModuleFileNameW(AfxGetResourceHandle(), buf, MAX_PATH)) {
             strUrl += buf;
             strUrl += L"/";
             strUrl += lpszHtmlResID;
-            BSTR bstrUrl = SysAllocString(strUrl);
-            m_pBrowserApp->Navigate(bstrUrl, nullptr, nullptr, nullptr, nullptr);
-            SysFreeString(bstrUrl);
+            Navigate(strUrl);
             return TRUE;
         }
     }
@@ -466,13 +462,14 @@ long CDHtmlDialog::GetElement(const wchar_t* lpszElementId, IHTMLElement** ppEle
 }
 HRESULT CDHtmlDialog::SetElementProperty(const wchar_t* lpszElementId,
                                          DISPID dispId, VARIANT* pVar) {
-    if (!m_pBrowserApp || !lpszElementId || !pVar) return E_POINTER;
+    if (!lpszElementId || !pVar) return E_POINTER;
 
     LPDISPATCH pDisp = nullptr;
     HRESULT hr = GetElement(lpszElementId, &pDisp, nullptr);
     if (FAILED(hr) || !pDisp) return hr;
 
-    DISPPARAMS dp = { pVar, nullptr, 1, 0 };
+    DISPID namedDispid=DISPID_PROPERTYPUT;
+    DISPPARAMS dp = { pVar, &namedDispid, 1, 1 };
     hr = pDisp->Invoke(dispId, IID_NULL, LOCALE_USER_DEFAULT,
                        DISPATCH_PROPERTYPUT, &dp, nullptr, nullptr, nullptr);
     pDisp->Release();
@@ -1719,7 +1716,7 @@ extern "C" long MS_ABI impl__OnDocumentReadyStateChange_CDHtmlDialog__QEAAJPEAUI
             const HRESULT cmp = ::VarBstrCmp(bstrState, bstrComplete, LOCALE_USER_DEFAULT, 0);
             ::SysFreeString(bstrComplete);
             if (cmp == VARCMP_EQ) {
-                impl__ConnectDHtmlElementEvents_CDHtmlDialog__IEAAJ_K_Z(pThis, 0);
+                impl__ConnectDHtmlElementEvents_CDHtmlDialog__IEAAJ_K_Z(pThis,offsetof(CDHtmlDialog,m_dhtmlEventSink));
             } else {
                 BSTR bstrLoading = ::SysAllocString(L"loading");
                 if (!bstrLoading) {

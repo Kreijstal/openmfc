@@ -33,6 +33,7 @@ int CString::LoadStringW(UINT id) {
     case 0xf001:builtin=L"Save As";break;
     case 0xf003:builtin=L"Untitled";break;
     case 0xf004:builtin=L"Save Copy As";break;
+    case 0xf094:builtin=L"Linked %Ts";break; // retail RT_STRING at 0x53d678
     case 0xf098:builtin=L"Invalid Currency.";break;
     case 0xf100:builtin=L"Incorrect filename.";break;
     case 0xf101:builtin=L"Failed to open document.";break;

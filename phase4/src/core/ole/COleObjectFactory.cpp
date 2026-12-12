@@ -6,6 +6,20 @@
 #include "detail/OlecoreSupport.h"
 #include "detail/OleDialogAbi.h"
 #include "detail/CCmdTargetVirtualsSupport.h"
+#include "detail/RegcoreSupport.h"
+#include "openmfc/afxdll_.h"
+extern "C" void MS_ABI impl__AfxLockGlobals__YAXH_Z(int);
+extern "C" void MS_ABI impl__AfxUnlockGlobals__YAXH_Z(int);
+extern "C" void MS_ABI impl__AfxOleOnReleaseAllObjects__YAXXZ();
+namespace {
+struct FactoryListLock {FactoryListLock(){impl__AfxLockGlobals__YAXH_Z(0);}~FactoryListLock(){impl__AfxUnlockGlobals__YAXH_Z(0);}};
+template<class Operation> void ForModuleFactories(Operation operation) {
+ auto* module=impl__AfxGetModuleState__YAPEAVAFX_MODULE_STATE__XZ();
+ {FactoryListLock lock;for(auto* factory=module->m_factoryList.GetHead();factory;factory=factory->m_pNextFactory)operation(factory);}
+ {FactoryListLock lock;for(auto* library=module->m_libraryList.GetHead();library;library=library->m_pNextDLL)
+  for(auto* factory=library->m_factoryList.GetHead();factory;factory=factory->m_pNextFactory)operation(factory);}
+}
+}
 
 // Export wrappers (placement-new the C++ ctors above; matches .def aliases).
 // Symbol: ??0COleObjectFactory@@QEAA@AEBU_GUID@@PEAUCRuntimeClass@@HPEB_W@Z
@@ -88,18 +102,16 @@ void COleObjectFactory::CommonConstruct(REFCLSID clsid, CRuntimeClass* runtime,
     AddOleObjectFactory(this);
 }
 BOOL COleObjectFactory::Register() {
-    AfxOleInit();
-    HRESULT hr = CoRegisterClassObject(m_clsid, &m_xClassFactory,
-                                        CLSCTX_LOCAL_SERVER,
-                                        REGCLS_MULTIPLEUSE | REGCLS_SUSPENDED,
-                                        &m_dwRegister);
-    return SUCCEEDED(hr);
+    // Retail 0x25bd90: DLL factories are registered locally, executable factories with COM.
+    if(!impl__AfxGetModuleState__YAPEAVAFX_MODULE_STATE__XZ()->m_bDLL &&
+       ::CoRegisterClassObject(m_clsid,&m_xClassFactory,CLSCTX_LOCAL_SERVER,m_bMultiInstance?REGCLS_SINGLEUSE:REGCLS_MULTIPLEUSE,&m_dwRegister)!=S_OK)return FALSE;
+    ++m_bRegistered;return TRUE;
 }
 void COleObjectFactory::Revoke() {
-    if (m_dwRegister) {
-        CoRevokeClassObject(m_dwRegister);
-        m_dwRegister = 0;
-    }
+    if(m_bRegistered) {
+        if(m_dwRegister){::CoRevokeClassObject(m_dwRegister);m_dwRegister=0;}
+        m_bRegistered=0;
+    } // retail 0x25bf60
 }
 BOOL COleObjectFactory::IsRegistered() const {
     return m_dwRegister != 0;
@@ -113,23 +125,19 @@ BOOL COleObjectFactory::IsLicenseValid() {
 }
 int COleObjectFactory::RegisterAll() {
     BOOL result=TRUE;
-    for(auto* factory=g_firstOleObjectFactory;factory;factory=factory->m_pNextFactory)
+    ForModuleFactories([&](COleObjectFactory* factory){
         if(!openmfc::ole_dialog_abi::Call<22,BOOL>(factory) && !IsEqualGUID(factory->m_clsid,GUID_NULL))
-            result &= !!openmfc::ole_dialog_abi::Call<23,BOOL>(factory);
+            result&=!!openmfc::ole_dialog_abi::Call<23,BOOL>(factory);
+    });
     return result; // retail 0x25be40
 }
 BOOL COleObjectFactory::UpdateRegistryAll(BOOL bRegister) {
-    BOOL ok = TRUE;
-    for (COleObjectFactory* factory = g_firstOleObjectFactory; factory; factory = factory->m_pNextFactory) {
-        if (!factory) continue;
-        ok &= !!openmfc::ole_dialog_abi::Call<24, BOOL>(factory, bRegister);
-    }
-    return ok;
+    BOOL result=TRUE;
+    ForModuleFactories([&](COleObjectFactory* factory){result&=!!openmfc::ole_dialog_abi::Call<24,BOOL>(factory,bRegister);});
+    return result; // retail 0x25c070
 }
 void COleObjectFactory::RevokeAll() {
-    for (COleObjectFactory* factory = g_firstOleObjectFactory; factory; factory = factory->m_pNextFactory) {
-        if (factory) factory->Revoke();
-    }
+    ForModuleFactories([](COleObjectFactory* factory){factory->COleObjectFactory::Revoke();}); // retail 0x25bf90
 }
 BOOL COleObjectFactory::Unregister() {
     Revoke();
@@ -208,13 +216,14 @@ STDMETHODIMP COleObjectFactory::XClassFactory::CreateInstance(
     return openmfc::ole_dialog_abi::Call<7,HRESULT>(this,pUnkOuter,static_cast<IUnknown*>(nullptr),&riid,static_cast<BSTR>(nullptr),ppv); // 0x25c630
 }
 STDMETHODIMP COleObjectFactory::XClassFactory::LockServer(BOOL fLock) {
-    if (fLock)
-        impl__AfxOleLockApp();
-    else
-        impl__AfxOleUnlockApp();
-    return S_OK;
+    openmfc::detail::CmdTargetModuleScope scope(Outer()->m_pModuleState);
+    auto* module=impl__AfxGetModuleState__YAPEAVAFX_MODULE_STATE__XZ();
+    if(fLock)::InterlockedIncrement(&module->m_nObjectCount);
+    else if(::InterlockedDecrement(&module->m_nObjectCount)==0)impl__AfxOleOnReleaseAllObjects__YAXXZ();
+    return S_OK; // retail 0x25c660
 }
 STDMETHODIMP COleObjectFactory::XClassFactory::GetLicInfo(LICINFO* pLicInfo) {
+    openmfc::detail::CmdTargetModuleScope scope(Outer()->m_pModuleState);
     if (!pLicInfo) return E_POINTER;
     // Retail 0x25c6d0 preserves cbLicInfo, caches user-license validation,
     // and frees the trial runtime key returned by the virtual method.

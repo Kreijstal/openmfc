@@ -19,7 +19,7 @@ static void* OleDialogVectorDelete(void* object,unsigned flags,size_t stride,voi
         return cookie;
     }
     destroy(object);
-    if(flags&1)::operator delete(object);
+    if((flags&1) && !(flags&4))::operator delete(object);
     return object;
 }
 
@@ -49,7 +49,7 @@ extern "C" void impl__UpdateRegistry_COleObjectFactory__MEAAHH_Z();
 extern "C" void impl__VerifyLicenseKey_COleObjectFactory__MEAAHPEA_W_Z();
 extern "C" void impl__VerifyUserLicense_COleObjectFactory__MEAAHXZ();
 extern "C" void MS_ABI impl___1COleObjectFactory__UEAA_XZ(void*);
-static void* MS_ABI COleObjectFactory_DeletingDtor(void* p, unsigned int flags) { impl___1COleObjectFactory__UEAA_XZ(p); if (flags & 1) ::operator delete(p); return p; }
+static void* MS_ABI COleObjectFactory_DeletingDtor(void* p, unsigned int flags) { impl___1COleObjectFactory__UEAA_XZ(p); if ((flags & 1) && !(flags & 4)) ::operator delete(p); return p; }
 extern void* g_retailVft_COleObjectFactory[30] = {
     nullptr, // MSVC complete-object locator; captured from the native C++ table.
     (void*)&impl__GetRuntimeClass_COleObjectFactory__UEBAPEAUCRuntimeClass__XZ,   // 0 +0x0 0x25c9f0
@@ -183,7 +183,7 @@ extern "C" void impl__SendDlgItemMessageW_COleControlContainer__UEAA_JHI_K_J_Z()
 extern "C" void impl__SetDlgItemInt_COleControlContainer__UEAAXHIH_Z();
 extern "C" void impl__SetDlgItemTextW_COleControlContainer__UEAAXHPEB_W_Z();
 extern "C" void MS_ABI impl___1COleControlContainer__UEAA_XZ(void*);
-static void* MS_ABI COleControlContainer_DeletingDtor(void* p, unsigned int flags) { impl___1COleControlContainer__UEAA_XZ(p); if (flags & 1) ::operator delete(p); return p; }
+static void* MS_ABI COleControlContainer_DeletingDtor(void* p, unsigned int flags) { impl___1COleControlContainer__UEAA_XZ(p); if ((flags & 1) && !(flags & 4)) ::operator delete(p); return p; }
 extern void* g_retailVft_COleControlContainer[43] = {
     nullptr, // MSVC complete-object locator; captured from the native C++ table.
     (void*)&impl__GetRuntimeClass_CCmdTarget__UEBAPEAUCRuntimeClass__XZ,   // 0 +0x0 0xe290
@@ -256,7 +256,7 @@ extern "C" void impl__OnFinalRelease_CCmdTarget__UEAAXXZ();
 extern "C" void impl__OnMessagePending_COleMessageFilter__UEAAHPEBUtagMSG___Z();
 extern "C" void impl__OnNotRespondingDialog_COleMessageFilter__UEAAHPEAUHTASK_____Z();
 extern "C" void MS_ABI impl___1COleMessageFilter__UEAA_XZ(void*);
-static void* MS_ABI COleMessageFilter_DeletingDtor(void* p, unsigned int flags) { impl___1COleMessageFilter__UEAA_XZ(p); if (flags & 1) ::operator delete(p); return p; }
+static void* MS_ABI COleMessageFilter_DeletingDtor(void* p, unsigned int flags) { impl___1COleMessageFilter__UEAA_XZ(p); if ((flags & 1) && !(flags & 4)) ::operator delete(p); return p; }
 extern void* g_retailVft_COleMessageFilter[29] = {
     nullptr, // MSVC complete-object locator; captured from the native C++ table.
     (void*)&impl__GetRuntimeClass_CCmdTarget__UEBAPEAUCRuntimeClass__XZ,   // 0 +0x0 0xe290
@@ -504,7 +504,7 @@ extern "C" void impl__get_accValue_CWnd__UEAAJUtagVARIANT__PEAPEA_W_Z();
 extern "C" void impl__put_accName_CWnd__UEAAJUtagVARIANT__PEA_W_Z();
 extern "C" void impl__put_accValue_CWnd__UEAAJUtagVARIANT__PEA_W_Z();
 extern "C" void MS_ABI impl___1CDHtmlDialog__UEAA_XZ(void*);
-static void* MS_ABI CDHtmlDialog_DeletingDtor(void* p, unsigned int flags) { impl___1CDHtmlDialog__UEAA_XZ(p); if (flags & 1) ::operator delete(p); return p; }
+static void* MS_ABI CDHtmlDialog_DeletingDtor(void* p, unsigned int flags) { impl___1CDHtmlDialog__UEAA_XZ(p); if ((flags & 1) && !(flags & 4)) ::operator delete(p); return p; }
 extern "C" void impl__CanAccessExternal_CDHtmlDialog__UEAAHXZ();
 extern "C" void impl__OnBeforeNavigate_CDHtmlDialog__UEAAXPEAUIDispatch__PEB_W_Z();
 extern "C" void impl__OnNavigateComplete_CDHtmlDialog__UEAAXPEAUIDispatch__PEB_W_Z();
@@ -747,7 +747,7 @@ extern "C" void impl__get_accValue_CWnd__UEAAJUtagVARIANT__PEAPEA_W_Z();
 extern "C" void impl__put_accName_CWnd__UEAAJUtagVARIANT__PEA_W_Z();
 extern "C" void impl__put_accValue_CWnd__UEAAJUtagVARIANT__PEA_W_Z();
 extern "C" void MS_ABI openmfcDestroyCColorDialog(void*);
-static void* MS_ABI CColorDialog_DeletingDtor(void* p, unsigned int flags) { openmfcDestroyCColorDialog(p); if (flags & 1) ::operator delete(p); return p; }
+static void* MS_ABI CColorDialog_DeletingDtor(void* p, unsigned int flags) { openmfcDestroyCColorDialog(p); if ((flags & 1) && !(flags & 4)) ::operator delete(p); return p; }
 extern void* g_retailVft_CColorDialog[103] = {
     nullptr, // MSVC complete-object locator; captured from the native C++ table.
     (void*)&impl__GetRuntimeClass_CColorDialog__UEBAPEAUCRuntimeClass__XZ,   // 0 +0x0 0x207810
@@ -1155,7 +1155,7 @@ extern "C" void impl__get_accValue_CWnd__UEAAJUtagVARIANT__PEAPEA_W_Z();
 extern "C" void impl__put_accName_CWnd__UEAAJUtagVARIANT__PEA_W_Z();
 extern "C" void impl__put_accValue_CWnd__UEAAJUtagVARIANT__PEA_W_Z();
 extern "C" void MS_ABI openmfcDestroyCFindReplaceDialog(void*);
-static void* MS_ABI CFindReplaceDialog_DeletingDtor(void* p, unsigned int flags) { openmfcDestroyCFindReplaceDialog(p); if (flags & 1) ::operator delete(p); return p; }
+static void* MS_ABI CFindReplaceDialog_DeletingDtor(void* p, unsigned int flags) { openmfcDestroyCFindReplaceDialog(p); if ((flags & 1) && !(flags & 4)) ::operator delete(p); return p; }
 extern void* g_retailVft_CFindReplaceDialog[103] = {
     nullptr, // MSVC complete-object locator; captured from the native C++ table.
     (void*)&impl__GetRuntimeClass_CFindReplaceDialog__UEBAPEAUCRuntimeClass__XZ,   // 0 +0x0 0x20f5a0
@@ -1279,7 +1279,7 @@ extern "C" void impl__OnRadioButtonClick_CTaskDialog__MEAAJH_Z();
 extern "C" void impl__OnTimer_CTaskDialog__MEAAJJ_Z();
 extern "C" void impl__OnVerificationCheckboxClick_CTaskDialog__MEAAJH_Z();
 extern "C" void MS_ABI impl___1CTaskDialog__UEAA_XZ(void*);
-static void* MS_ABI CTaskDialog_DeletingDtor(void* p, unsigned int flags) { impl___1CTaskDialog__UEAA_XZ(p); if (flags & 1) ::operator delete(p); return p; }
+static void* MS_ABI CTaskDialog_DeletingDtor(void* p, unsigned int flags) { impl___1CTaskDialog__UEAA_XZ(p); if ((flags & 1) && !(flags & 4)) ::operator delete(p); return p; }
 extern void* g_retailVft_CTaskDialog[20] = {
     nullptr, // MSVC complete-object locator; captured from the native C++ table.
     (void*)&impl__GetRuntimeClass_CTaskDialog__UEBAPEAUCRuntimeClass__XZ,   // 0 +0x0 0x140e10
@@ -1431,7 +1431,7 @@ extern "C" void impl__Serialize_COleClientItem__UEAAXAEAVCArchive___Z();
 extern "C" void impl__SetDrawAspect_COleClientItem__UEAAXW4tagDVASPECT___Z();
 extern "C" void impl__WriteItem_COleClientItem__UEAAXAEAVCArchive___Z();
 extern "C" void MS_ABI impl___1COleClientItem__UEAA_XZ(void*);
-static void* MS_ABI COleClientItem_DeletingDtor(void* p, unsigned int flags) { impl___1COleClientItem__UEAA_XZ(p); if (flags & 1) ::operator delete(p); return p; }
+static void* MS_ABI COleClientItem_DeletingDtor(void* p, unsigned int flags) { impl___1COleClientItem__UEAA_XZ(p); if ((flags & 1) && !(flags & 4)) ::operator delete(p); return p; }
 extern void* g_retailVft_COleClientItem[59] = {
     nullptr, // MSVC complete-object locator; captured from the native C++ table.
     (void*)&impl__GetRuntimeClass_COleClientItem__UEBAPEAUCRuntimeClass__XZ,   // 0 +0x0 0x255690
@@ -1579,7 +1579,7 @@ extern "C" void impl__SetWindowPos_COleControlSite__UEAAHPEBVCWnd__HHHHI_Z();
 extern "C" void impl__SetWindowTextW_COleControlSite__UEAAXPEB_W_Z();
 extern "C" void impl__ShowWindow_COleControlSite__UEAAHH_Z();
 extern "C" void MS_ABI impl___1COleControlSite__UEAA_XZ(void*);
-static void* MS_ABI COleControlSite_DeletingDtor(void* p, unsigned int flags) { impl___1COleControlSite__UEAA_XZ(p); if (flags & 1) ::operator delete(p); return p; }
+static void* MS_ABI COleControlSite_DeletingDtor(void* p, unsigned int flags) { impl___1COleControlSite__UEAA_XZ(p); if ((flags & 1) && !(flags & 4)) ::operator delete(p); return p; }
 extern void* g_retailVft_COleControlSite[55] = {
     nullptr, // Complete-object locator, installed before the 54 retail slots.
     (void*)&impl__GetRuntimeClass_CCmdTarget__UEBAPEAUCRuntimeClass__XZ,   // 0 +0x0 0xe290
@@ -1713,7 +1713,7 @@ extern "C" void impl__SetTitle_CDocument__UEAAXPEB_W_Z();
 extern "C" void impl__UpdateFrameCounts_CDocument__UEAAXXZ();
 extern "C" void impl__UpdateModifiedFlag_COleDocument__UEAAXXZ();
 extern "C" void MS_ABI impl___1COleDocument__UEAA_XZ(void*);
-static void* MS_ABI COleDocument_DeletingDtor(void* p, unsigned int flags) { impl___1COleDocument__UEAA_XZ(p); if (flags & 1) ::operator delete(p); return p; }
+static void* MS_ABI COleDocument_DeletingDtor(void* p, unsigned int flags) { impl___1COleDocument__UEAA_XZ(p); if ((flags & 1) && !(flags & 4)) ::operator delete(p); return p; }
 extern void* g_retailVft_COleDocument[83] = {
     nullptr, // native complete-object locator
     (void*)&impl__GetRuntimeClass_COleDocument__UEBAPEAUCRuntimeClass__XZ,   // 0 +0x0 0x247c80
@@ -1878,7 +1878,7 @@ extern "C" void impl__SetTitle_CDocument__UEAAXPEB_W_Z();
 extern "C" void impl__UpdateFrameCounts_CDocument__UEAAXXZ();
 extern "C" void impl__UpdateModifiedFlag_COleDocument__UEAAXXZ();
 extern "C" void MS_ABI impl___1COleLinkingDoc__UEAA_XZ(void*);
-static void* MS_ABI COleLinkingDoc_DeletingDtor(void* p, unsigned int flags) { impl___1COleLinkingDoc__UEAA_XZ(p); if (flags & 1) ::operator delete(p); return p; }
+static void* MS_ABI COleLinkingDoc_DeletingDtor(void* p, unsigned int flags) { impl___1COleLinkingDoc__UEAA_XZ(p); if ((flags & 1) && !(flags & 4)) ::operator delete(p); return p; }
 extern void* g_retailVft_COleLinkingDoc[86] = {
     nullptr, // native complete-object locator
     (void*)&impl__GetRuntimeClass_COleLinkingDoc__UEBAPEAUCRuntimeClass__XZ,   // 0 +0x0 0x247c90
@@ -2030,7 +2030,7 @@ extern void* const g_retailVft_CServerDoc_XDataObject[12] = {(void*)&DocPartQI<6
 // need its complete 70-slot release interface (layout.py CDocument --vt).
 extern "C" void impl___1CDocument__UEAA_XZ(void*);
 static void* CDocument_DeletingDtor(void* p,unsigned flags) {
-    impl___1CDocument__UEAA_XZ(p);if(flags&1)::operator delete(p);return p;
+    impl___1CDocument__UEAA_XZ(p);if((flags&1) && !(flags&4))::operator delete(p);return p;
 }
 extern "C" void impl__GetRuntimeClass_CDocument__UEBAPEAUCRuntimeClass__XZ();
 extern "C" void impl__OnCmdMsg_CDocument__UEAAHIHPEAXPEAUAFX_CMDHANDLERINFO___Z();

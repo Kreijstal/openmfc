@@ -585,20 +585,23 @@ extern "C" int MS_ABI impl__DeactivateAndUndo_COleServerDoc__QEAAHXZ(
     // DeactivateAndUndo; the client-site member is not modeled.
     return FALSE;
 }
-// COleServerDoc::DeleteContents() — retail (0x265960) calls the base
-// COleDocument::DeleteContents and then iterates the document's client items,
-// deleting each. The base override and the item-list iteration are not modeled
-// in OpenMFC (COleDocument does not declare DeleteContents); the closest base
-// (CDocument::DeleteContents) is forwarded to.
+extern "C" void MS_ABI impl__DeleteContents_COleDocument__UEAAXXZ(COleDocument*);
+extern "C" void MS_ABI impl__RemoveItem_COleDocument__UEAAXPEAVCDocItem___Z(COleDocument*,CDocItem*);
+extern "C" void* MS_ABI impl__GetNextItemOfKind_COleDocument__IEBAPEAVCDocItem__AEAPEAU__POSITION__PEAUCRuntimeClass___Z(const COleDocument*,void**,CRuntimeClass*);
 // Symbol: ?DeleteContents@COleServerDoc@@UEAAXXZ
 extern "C" void MS_ABI impl__DeleteContents_COleServerDoc__UEAAXXZ(
     COleServerDoc* pThis)
 {
-    if (!pThis) return;
-    pThis->CDocument::DeleteContents();
-    // TODO(clean-room): transcribed partially. Retail additionally iterates the
-    // document's COleClientItem list and calls Delete(TRUE) on each; the item
-    // list iteration is not modeled in OpenMFC.
+    // Retail 0x265960: client cleanup, protect servers, delete autos, release survivors.
+    impl__DeleteContents_COleDocument__UEAAXXZ(pThis);
+    auto* kind=COleServerItem::GetThisClass();
+    void* pos=openmfc::ole_dialog_abi::Call<71,void*>(pThis);
+    while(auto* item=static_cast<CCmdTarget*>(impl__GetNextItemOfKind_COleDocument__IEBAPEAVCDocItem__AEAPEAU__POSITION__PEAUCRuntimeClass___Z(pThis,&pos,kind)))::InterlockedIncrement(&item->m_dwRef);
+    pos=openmfc::ole_dialog_abi::Call<71,void*>(pThis);
+    while(auto* item=static_cast<COleServerItem*>(impl__GetNextItemOfKind_COleDocument__IEBAPEAVCDocItem__AEAPEAU__POSITION__PEAUCRuntimeClass___Z(pThis,&pos,kind)))
+        if(item->m_bAutoDelete)openmfc::ole_dialog_abi::Call<1,void*>(item,1u);
+    pos=openmfc::ole_dialog_abi::Call<71,void*>(pThis);
+    while(auto* item=static_cast<CCmdTarget*>(impl__GetNextItemOfKind_COleDocument__IEBAPEAVCDocItem__AEAPEAU__POSITION__PEAUCRuntimeClass___Z(pThis,&pos,kind)))impl__InternalRelease_CCmdTarget__QEAAKXZ(item);
 }
 // Symbol: ?DestroyInPlaceFrame@COleServerDoc@@MEAAXPEAVCOleIPFrameWnd@@@Z
 extern "C" void MS_ABI impl__DestroyInPlaceFrame_COleServerDoc__MEAAXPEAVCOleIPFrameWnd___Z(
@@ -822,27 +825,17 @@ COleServerDoc::COleServerDoc()
 }
 COleServerDoc::~COleServerDoc() {
     openmfc::ole_dialog_abi::RestoreDestructorVptr(this);
-    COleServerDoc::OnDeactivate();
-    if(auto* item=std::exchange(m_retailTail.m_pEmbeddedItem,nullptr))
-        impl__ExternalRelease_CCmdTarget__QEAAKXZ(item);
-    auto* active=m_retailTail.m_pDocObjectServer;
-    if(active && active!=m_retailTail.m_ownedDocObjectServer())delete active;
-    m_retailTail.m_pDocObjectServer = nullptr;
-    delete std::exchange(m_retailTail.m_ownedDocObjectServer(), nullptr);
+    impl__DeleteContents_COleServerDoc__UEAAXXZ(this); // first operation, retail 0x265879
+    if(auto* item=std::exchange(m_retailTail.m_pEmbeddedItem,nullptr))impl__ExternalRelease_CCmdTarget__QEAAKXZ(item);
+    void* pos=m_docItemList.GetHeadPosition().pNode;
+    while(auto* item=static_cast<CDocItem*>(impl__GetNextItemOfKind_COleDocument__IEBAPEAVCDocItem__AEAPEAU__POSITION__PEAUCRuntimeClass___Z(this,&pos,COleServerItem::GetThisClass())))impl__RemoveItem_COleDocument__UEAAXPEAVCDocItem___Z(this,item);
+    auto* visible=std::exchange(m_retailTail.m_pDocObjectServer,nullptr);
+    auto* owned=std::exchange(m_retailTail.m_ownedDocObjectServer(),nullptr);
+    if(visible)openmfc::ole_dialog_abi::Call<1,void*>(visible,1u);
+    if(owned && owned!=visible)openmfc::ole_dialog_abi::Call<1,void*>(owned,1u);
+    if(m_lpRootStg){m_lpRootStg->Release();m_lpRootStg=nullptr;}
     ReleaseClientSite(this);
-    ServerDocState* state = GetServerDocState(this, false);
-    if (state) {
-        for (COleServerItem* item : state->items()) {
-            if (item && item->m_pServerDoc == this) item->m_pServerDoc = nullptr;
-            if (item && item->m_pDocument == this) {
-                auto pos=m_docItemList.Find(item);
-                if(pos!=nullptr)m_docItemList.RemoveAt(pos);
-                item->m_pDocument=nullptr;
-            }
-        }
-    }
     RemoveServerDocState(this);
-    SetContainerVisible(this, FALSE);
 }
 void COleServerDoc::NotifyChanged() {
     openmfc::ole_dialog_abi::Call<27,void>(this,TRUE);
@@ -1525,7 +1518,7 @@ extern "C" int MS_ABI impl__OnSaveDocument_COleServerDoc__UEAAHPEB_W_Z(
     if (!bRemember)
         openmfc::ole_dialog_abi::Call<27,void>(pThis,bModified);
     if (lpszPathName != nullptr && bRemember &&
-        impl__AfxComparePath__YAHPEB_W0_Z(pThis->CDocument::GetPathName(), lpszPathName)) {
+        impl__AfxComparePath__YAHPEB_W0_Z(pThis->CDocument::GetPathName(), lpszPathName)==0) {
         // OLE_SAVED == 1 in the OLE_NOTIFICATION enum; NotifyAllItems is
         // defined earlier in this file (still a no-op: the per-item notify
         // path is not modeled).
@@ -2794,6 +2787,10 @@ HRESULT STDMETHODCALLTYPE COleServerDoc::XOleObject::SetClientSite(IOleClientSit
     std::unique_ptr<IOleDocumentSite, decltype(release)> newSite(queried, release);
 
     auto* server = tail.m_pDocObjectServer ? tail.m_pDocObjectServer : tail.m_ownedDocObjectServer();
+    if(!site && server) {
+        tail.m_pDocObjectServer=nullptr;tail.m_ownedDocObjectServer()=nullptr;
+        openmfc::ole_dialog_abi::Call<1,void*>(server,1u);server=nullptr;
+    }
     if (!server && newSite) {
         try {
             server = openmfc::ole_dialog_abi::Call<90,CDocObjectServer*>(document,newSite.get());

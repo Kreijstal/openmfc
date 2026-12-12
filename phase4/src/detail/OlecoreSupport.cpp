@@ -4,6 +4,9 @@
 #include "CCmdTargetVirtualsSupport.h"
 #include "RegcoreSupport.h"
 #include "openmfc/afxstat_.h"
+#include "openmfc/afxdll_.h"
+extern "C" void MS_ABI impl__AfxLockGlobals__YAXH_Z(int);
+extern "C" void MS_ABI impl__AfxUnlockGlobals__YAXH_Z(int);
 
 #include <memory>
 extern "C" void MS_ABI impl__AfxThrowMemoryException__YAXXZ();
@@ -1081,7 +1084,6 @@ std::vector<ClientItemState> g_clientItemStates;
 std::vector<ServerDocState> g_serverDocStates;
 std::vector<ServerItemState> g_serverItemStates;
 std::vector<OleControlState> g_oleControlStates;
-COleObjectFactory* g_firstOleObjectFactory = nullptr;
 CString ClsidKey(REFCLSID clsid) {
     wchar_t clsidText[64] = {};
     if (StringFromGUID2(clsid, clsidText, 64) == 0) return CString();
@@ -1129,15 +1131,33 @@ void RemoveClientItemState(COleClientItem* item) {
         g_clientItemStates.end());
 }
 void AddOleObjectFactory(COleObjectFactory* factory) {
-    if (!factory) return;
-    for(auto* p=g_firstOleObjectFactory;p;p=p->m_pNextFactory) if(p==factory)return;
-    factory->m_pNextFactory=g_firstOleObjectFactory;
-    g_firstOleObjectFactory=factory;
+    // Retail CommonConstruct 0x25bc65: CRIT_DYNLINKLIST protects the owner's list.
+    auto* module=factory->m_pModuleState;
+    impl__AfxLockGlobals__YAXH_Z(0);
+    *module->m_factoryList.GetNextPtr(factory)=module->m_factoryList.m_pHead;
+    module->m_factoryList.m_pHead=factory;
+    impl__AfxUnlockGlobals__YAXH_Z(0);
 }
 void RemoveOleObjectFactory(COleObjectFactory* factory) {
-    for(auto** link=&g_firstOleObjectFactory;*link;link=&(*link)->m_pNextFactory) {
-        if(*link==factory) { *link=factory->m_pNextFactory;factory->m_pNextFactory=nullptr;return; }
-    }
+    // Retail 0x25bce4 also searches extension lists after a module-list miss.
+    auto* module=factory->m_pModuleState;if(!module)return;
+    auto remove=[&](CSimpleList& list) {
+        void** link=&list.m_pHead;
+        while(*link) {
+            void** next=list.GetNextPtr(*link);
+            if(*link==factory){*link=*next;return true;}
+            link=next;
+        }
+        return false;
+    };
+    impl__AfxLockGlobals__YAXH_Z(0);
+    bool found=remove(module->m_factoryList);
+    impl__AfxUnlockGlobals__YAXH_Z(0);
+    if(found)return;
+    impl__AfxLockGlobals__YAXH_Z(0);
+    for(auto* library=module->m_libraryList.GetHead();library;library=library->m_pNextDLL)
+        if(remove(library->m_factoryList))break;
+    impl__AfxUnlockGlobals__YAXH_Z(0);
 }
 ServerDocState* GetServerDocState(COleServerDoc* document, bool create) {
     if (!document) return nullptr;

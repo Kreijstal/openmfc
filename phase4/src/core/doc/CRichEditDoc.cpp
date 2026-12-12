@@ -301,7 +301,7 @@ extern "C" void MS_ABI impl__PreCloseFrame_CRichEditDoc__UEAAXPEAVCFrameWnd___Z(
 extern "C" void MS_ABI impl__Serialize_CRichEditDoc__UEAAXAEAVCArchive___Z(CRichEditDoc* pThis, CArchive& ar) {
     if (!pThis) return;
     CRichEditView* pView = openmfc::ole_dialog_abi::Call<107, CRichEditView*>(pThis);
-    if (pView != nullptr) impl__Serialize_CRichEditView__UEAAXAEAVCArchive___Z(pView, ar);
+    if (pView != nullptr) openmfc::ole_dialog_abi::Call<2,void>(pView,&ar);
 }
 
 // CRichEditDoc::SetModifiedFlag(BOOL) -- mfc140u 0x286ce0:

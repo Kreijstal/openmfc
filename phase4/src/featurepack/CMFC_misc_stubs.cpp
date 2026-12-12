@@ -14,6 +14,12 @@
 #include "detail/CWinAppSupport.h"
 #include "detail/DlgcoreSupport.h"
 #include "detail/OlecoreSupport.h"
+#include "detail/OleDialogNavigationSupport.h"
+#include "detail/RegcoreSupport.h"
+#include "detail/CCmdTargetVirtualsSupport.h"
+#include "openmfc/afxdll_.h"
+extern "C" void MS_ABI impl__AfxLockGlobals__YAXH_Z(int);
+extern "C" void MS_ABI impl__AfxUnlockGlobals__YAXH_Z(int);
 #include "detail/SynccoreSupport.h"
 #include "detail/WincoreSupport.h"
 #include "detail/InetcoreSupport.h"
@@ -1072,20 +1078,27 @@ extern "C" long MS_ABI impl__AfxDllCanUnloadNow__YAJXZ() {
 }
 // Symbol: ?AfxDllGetClassObject@@YAJAEBU_GUID@@0PEAPEAX@Z
 extern "C" long MS_ABI impl__AfxDllGetClassObject__YAJAEBU_GUID__0PEAPEAX_Z(const void* /*struct*/* p0, const void* /*struct*/* p1, void** p2) {
-    if (!p2) return E_POINTER;
-    *p2 = nullptr;
-    if (!p0 || !p1) return E_INVALIDARG;
-    const CLSID& clsid = *reinterpret_cast<const CLSID*>(p0);
-    const IID& riid = *reinterpret_cast<const IID*>(p1);
-    // Walk the real registered-factory list: COleObjectFactory instances
-    // link themselves through m_pNextFactory on construction (see
-    // detail/OlecoreSupport.{h,cpp} and core/ole/COleObjectFactory.cpp).
-    for (COleObjectFactory* pFactory = openmfc::detail::olecore::g_firstOleObjectFactory; pFactory; pFactory = pFactory->m_pNextFactory) {
-        if (pFactory && IsEqualCLSID(pFactory->GetClassID(), clsid)) {
-            return pFactory->m_xClassFactory.QueryInterface(riid, p2);
-        }
+    // Retail 0x252730: registered factories only, local list before extensions.
+    *p2=nullptr;
+    const auto& clsid=*reinterpret_cast<const CLSID*>(p0);
+    auto* module=impl__AfxGetModuleState__YAPEAVAFX_MODULE_STATE__XZ();
+    auto find=[&](COleObjectFactory* factory)->COleObjectFactory* {
+        for(;factory;factory=factory->m_pNextFactory)
+            if(factory->m_bRegistered && IsEqualGUID(factory->m_clsid,clsid))return factory;
+        return nullptr;
+    };
+    impl__AfxLockGlobals__YAXH_Z(0);
+    COleObjectFactory* found=find(module->m_factoryList.GetHead());
+    if(found) {
+        auto result=impl__InternalQueryInterface_CCmdTarget__QEAAKPEBXPEAPEAX_Z(found,p1,p2);
+        impl__AfxUnlockGlobals__YAXH_Z(0);return result;
     }
-    return CLASS_E_CLASSNOTAVAILABLE;
+    impl__AfxUnlockGlobals__YAXH_Z(0);
+    impl__AfxLockGlobals__YAXH_Z(0);
+    for(auto* library=module->m_libraryList.GetHead();library;library=library->m_pNextDLL)
+        if((found=find(library->m_factoryList.GetHead())))break;
+    HRESULT result=found?static_cast<HRESULT>(impl__InternalQueryInterface_CCmdTarget__QEAAKPEBXPEAPEAX_Z(found,p1,p2)):CLASS_E_CLASSNOTAVAILABLE;
+    impl__AfxUnlockGlobals__YAXH_Z(0);return result;
 }
 // Symbol: ?AfxDoRegisterMFCControlClass@@YAXPEB_W0@Z
 extern "C" void MS_ABI impl__AfxDoRegisterMFCControlClass__YAXPEB_W0_Z(const wchar_t* p0, const wchar_t* p1) {
@@ -3133,17 +3146,9 @@ extern "C" int MS_ABI impl___AfxDeleteRegKey__YAHPEB_W_Z(const wchar_t* p0) {
     return (res == ERROR_SUCCESS || res == ERROR_FILE_NOT_FOUND) ? TRUE : FALSE;
 }
 // Symbol: ?_AfxFindSiteOrWnd@@YAPEAUCOleControlSiteOrWnd@@PEAVCWnd@@0@Z
-extern "C" void* MS_ABI impl___AfxFindSiteOrWnd__YAPEAUCOleControlSiteOrWnd__PEAVCWnd__0_Z(void* /*class*/* p0, void* /*class*/* p1) {
-    CWnd* pWndDlg = reinterpret_cast<CWnd*>(p0);
-    CWnd* pWndCtrl = reinterpret_cast<CWnd*>(p1);
-    if (!pWndCtrl) return nullptr;
-    if (pWndDlg) {
-        // CWnd::FindSiteOrWnd (core/window/CWnd.cpp) already implements
-        // the site-lookup-or-identity-fallback semantics this free
-        // function wraps.
-        return pWndDlg->FindSiteOrWnd(reinterpret_cast<const COleControlSiteOrWnd*>(pWndCtrl));
-    }
-    return pWndCtrl;
+extern "C" void* MS_ABI impl___AfxFindSiteOrWnd__YAPEAUCOleControlSiteOrWnd__PEAVCWnd__0_Z(CWnd* p0, CWnd* p1) {
+    // Retail 0x241b10 searches the real site/window record list.
+    return openmfc::detail::occ::FindRecord(static_cast<CWnd*>(p0),static_cast<CWnd*>(p1));
 }
 // Symbol: ?afxGlobalData@@3UAFX_GLOBAL_DATA@@A
 // Exported data object. sizeof(AFX_GLOBAL_DATA) == 720, align 8 -- agreed by three

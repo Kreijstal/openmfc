@@ -5,6 +5,7 @@
 
 #include "detail/DlgcoreSupport.h"
 #include "detail/CWndSupport.h"
+#include "detail/OleDialogNavigationSupport.h"
 #include "detail/CWndAccessibilitySupport.h"
 #include "detail/CMenuSupport.h"
 #include "detail/WincoreSupport.h"
@@ -345,22 +346,7 @@ extern "C" int MS_ABI impl__OnTouchInput_CWnd__MEAAHVCPoint__HHPEAUtagTOUCHINPUT
 extern "C" void MS_ABI impl__RemoveRadioCheckFromGroup_CWnd__QEBAXPEBUCOleControlSiteOrWnd___Z(
     CWnd* pThis, const COleControlSiteOrWnd* pSiteOrWnd)
 {
-    (void)pSiteOrWnd;
-    if (!pThis || !pThis->m_hWnd) {
-        return;
-    }
-    // Retail walks the group of radio buttons (starting from the OLE control
-    // site or window) and clears their checked state. Without OLE control
-    // containers, mirror the sibling CWnd::RemoveRadioCheckFromGroup(const
-    // CObject*) behavior: clear every auto-radio child button.
-    for (HWND hChild = ::GetWindow(pThis->m_hWnd, GW_CHILD);
-         hChild;
-         hChild = ::GetWindow(hChild, GW_HWNDNEXT)) {
-        DWORD style = static_cast<DWORD>(::GetWindowLongPtrW(hChild, GWL_STYLE));
-        if (style & BS_AUTORADIOBUTTON) {
-            ::SendMessageW(hChild, BM_SETCHECK, BST_UNCHECKED, 0);
-        }
-    }
+    openmfc::detail::occ::RemoveRadioCheck(pThis,pSiteOrWnd);
 }
 // Symbol: ?ScrollWindowEx@CWnd@@QEAAHHHPEBUtagRECT@@0PEAVCRgn@@PEAU2@I@Z
 extern "C" int MS_ABI impl__ScrollWindowEx_CWnd__QEAAHHHPEBUtagRECT__0PEAVCRgn__PEAU2_I_Z(
@@ -1271,11 +1257,7 @@ void* CWnd::FindSiteOrWnd(const COleControlSiteOrWnd* p0) const
 }
 void* CWnd::FindSiteOrWndWithFocus() const
 {
-    HWND hFocus = ::GetFocus();
-    if (!hFocus) {
-        return nullptr;
-    }
-    return FindSiteOrWnd(reinterpret_cast<const COleControlSiteOrWnd*>(CWnd::FromHandle(hFocus)));
+    return openmfc::detail::occ::FocusPosition(this).pNode;
 }
 long CWnd::GetAccessibilityHitTest(long p0, long p1, VARIANT* p2)
 {
@@ -1415,29 +1397,8 @@ COleControlContainer* CWnd::GetControlContainer()
 }
 IUnknown* CWnd::GetControlUnknown()
 {
-    if (!m_hWnd) {
-        return nullptr;
-    }
+    return m_pCtrlSite?m_pCtrlSite->m_pObject:nullptr; // retail 0x2a92c0, borrowed pointer
 
-    auto it = g_controlContainerMap.find(this);
-    if (it == g_controlContainerMap.end() || !it->second) {
-        return nullptr;
-    }
-
-    COleControlContainer* pContainer = it->second;
-    CPtrList& sites = pContainer->m_listSitesOrWnds;
-    for (CPtrList::POSITION pos = sites.GetHeadPosition(); pos != nullptr;) {
-        auto* record=static_cast<COleControlSiteOrWnd*>(sites.GetNext(pos));
-        COleControlSite* pSite=record?record->m_pSite:nullptr;
-        if (!pSite) {
-            continue;
-        }
-        if ((pSite->m_hWnd == m_hWnd || pSite->m_pWndCtrl == this) && pSite->m_lpObject) {
-            return pSite->m_lpObject;
-        }
-    }
-
-    return nullptr;
 }
 int CWnd::GetDlgCtrlID() const
 {
@@ -1529,21 +1490,11 @@ int CWnd::GetGestureConfig(CGestureConfig* p0)
 
 COleControlSiteOrWnd* CWnd::GetNextDlgGroupItem(void* p0) const
 {
-    if (!m_hWnd) {
-        return nullptr;
-    }
-    HWND hWndStart = p0 ? static_cast<CWnd*>(p0)->m_hWnd : nullptr;
-    HWND hWndNext = ::GetNextDlgGroupItem(m_hWnd, hWndStart, TRUE);
-    return hWndNext ? reinterpret_cast<COleControlSiteOrWnd*>(CWnd::FromHandle(hWndNext)) : nullptr;
+    return openmfc::detail::occ::NextGroup(this,static_cast<COleControlSiteOrWnd*>(p0),FALSE);
 }
 COleControlSiteOrWnd* CWnd::GetNextDlgTabItem(void* p0, int p1) const
 {
-    if (!m_hWnd) {
-        return nullptr;
-    }
-    HWND hWndStart = p0 ? static_cast<CWnd*>(p0)->m_hWnd : nullptr;
-    HWND hWndNext = ::GetNextDlgTabItem(m_hWnd, hWndStart, p1 != FALSE);
-    return hWndNext ? reinterpret_cast<COleControlSiteOrWnd*>(CWnd::FromHandle(hWndNext)) : nullptr;
+    return openmfc::detail::occ::NextTab(this,static_cast<COleControlSiteOrWnd*>(p0),p1);
 }
 _AFX_OCC_DIALOG_INFO* CWnd::GetOccDialogInfo()
 {
@@ -1565,12 +1516,7 @@ COleControlSite* CWnd::GetOleControlSite(UINT p0) const
 
 COleControlSiteOrWnd* CWnd::GetPrevDlgGroupItem(void* p0) const
 {
-    if (!m_hWnd) {
-        return nullptr;
-    }
-    HWND hWndStart = p0 ? static_cast<CWnd*>(p0)->m_hWnd : nullptr;
-    HWND hWndPrev = ::GetNextDlgGroupItem(m_hWnd, hWndStart, FALSE);
-    return hWndPrev ? reinterpret_cast<COleControlSiteOrWnd*>(CWnd::FromHandle(hWndPrev)) : nullptr;
+    return openmfc::detail::occ::NextGroup(this,static_cast<COleControlSiteOrWnd*>(p0),TRUE);
 }
 void CWnd::GetProperty(long p0, WORD p1, void* p2) const
 {

@@ -48,33 +48,13 @@
 // exports was built by client code against the real header, and its vtable has
 // exactly that layout.
 //
-// The two classes these bodies create.  OpenMFC declares COleControlContainer
-// and COleControlSite in include/openmfc/afxole.h with its OWN member layout
-// (mapped onto the retail offsets in the headers of core/ole/
-// COleControlContainer.cpp and core/ole/COleControlSite.cpp), so every retail
-// member access below is written against the OpenMFC member or the sibling
-// thunk that models it, never against a raw retail offset.  Retail members
-// that OpenMFC does not model at all are named at the function that needs
-// them, and the function is left a stub when the body cannot be reproduced
-// without them.
-//
-// The helper structs retail reads through raw offsets (_AFX_OCC_DIALOG_INFO,
-// CControlCreationInfo, DLGTEMPLATEEX, DLGITEMTEMPLATEEX) are forward
-// declarations only in OpenMFC's public headers, so their layouts are pinned
-// below from the real afxocc.h / atlwin.h on this host and static_asserted;
-// the offsets are the ones the disassembly dereferences.
-//
-// The one retail CWnd member this file keeps needing is m_pCtrlSite (CWnd
-// +0xd0, the COleControlSite that owns a control's window) and its sibling
-// m_pCtrlCont (CWnd +0xc8, the container a dialog window owns).  OpenMFC's
-// CWnd (include/openmfc/afxwin.h) declares neither; the container is kept in
-// a side map read through CWnd::GetControlContainer (core/window/CWnd.cpp:2228,
-// exported as the thunk used below), and the site link is recovered by
-// SiteOfWnd() below, whose comment says exactly what it does and does not
-// reproduce.
+// Sites, containers and CWnd links use their declared retail members. The
+// keyboard walkers use retail slots for client overrides and the actual
+// m_listSitesOrWnds records for mixed window/control navigation.
 // =============================================================================
 
 #include "detail/OleDialogAbi.h"
+#include "detail/OleDialogNavigationSupport.h"
 #include "openmfc/afxole.h"
 #include "detail/ManualSmallStubImplementationsSupport.h"
 
@@ -109,10 +89,8 @@ extern "C" void* MS_ABI impl__SetFocus_CWnd__QEAAPEAV1_XZ(CWnd* pThis);
 // (`return new COleControlContainer(pWnd)`), i.e. it behaves as a factory.
 // It is declared here exactly as it is defined, and CreateContainer below
 // relies on that factory behaviour; see the headerRequest in the report.
-extern "C" void* MS_ABI impl___0COleControlContainer__QEAA_PEAVCWnd___Z(void* pWnd);
 // core/ole/COleControlSite.cpp:292 -- same shape: the definition takes the
 // container as its only parameter and returns `new COleControlSite(pCtrlCont)`.
-extern "C" void* MS_ABI impl___0COleControlSite__QEAA_PEAVCOleControlContainer___Z(void* pCtrlCont);
 
 // core/ole/COleControlContainer.cpp:476 / :744 / :733.
 extern "C" int MS_ABI impl__CreateControl_COleControlContainer__QEAAHPEAVCWnd__AEBU_GUID__PEB_WKAEBUtagRECT__IPEAVCFile__HPEA_WPEAPEAVCOleControlSite___Z(
@@ -355,46 +333,14 @@ inline const WORD* DlgItemClassName(const DLGITEMTEMPLATE* pItem, int bDialogEx)
 // parent is not a permanent OpenMFC window resolves to NULL, exactly as a
 // retail CWnd that was never attached to a site does.  Sites that have not
 // captured a window yet (m_hWnd NULL) never match.
-// ---------------------------------------------------------------------------
+// Retail CWnd::m_pCtrlSite (+0xd0) is a borrowed site link.
 COleControlSite* SiteOfWnd(const CWnd* pWnd) {
-    if (!pWnd || !pWnd->m_hWnd) {
-        return nullptr;
-    }
-    HWND hParent = ::GetParent(pWnd->m_hWnd);
-    if (!hParent) {
-        return nullptr;
-    }
-    CWnd* pParent = impl__FromHandlePermanent_CWnd__SAPEAV1_PEAUHWND_____Z(hParent);
-    if (!pParent) {
-        return nullptr;
-    }
-    COleControlContainer* pCont = impl__GetControlContainer_CWnd__QEAAPEAVCOleControlContainer__XZ(pParent);
-    if (!pCont) {
-        return nullptr;
-    }
-    CPtrList::POSITION pos = pCont->m_listSitesOrWnds.GetHeadPosition();
-    while (pos != CPtrList::POSITION(nullptr)) {
-        auto* record=static_cast<COleControlSiteOrWnd*>(pCont->m_listSitesOrWnds.GetNext(pos));
-        COleControlSite* pSite=record?record->m_pSite:nullptr;
-        if (pSite && pSite->m_hWnd == pWnd->m_hWnd) {
-            return pSite;
-        }
-    }
-    return nullptr;
+    return pWnd?pWnd->m_pCtrlSite:nullptr;
 }
 
-// The retail site keeps the control's OLEMISC_* word cached at +0xb0 (filled
-// from IOleObject::GetMiscStatus when the control is created).  OpenMFC's site
-// has no such member (core/ole/COleControlSite.cpp header), so, as that file
-// and core/ole/COleControlContainer.cpp do, it is queried from the object.
+// The control's cached OLEMISC_* word is the real site member at +0xb0.
 DWORD SiteMiscStatusOf(COleControlSite* pSite) {
-    DWORD dwMisc = 0;
-    if (pSite && pSite->m_lpObject) {
-        if (FAILED(pSite->m_lpObject->GetMiscStatus(DVASPECT_CONTENT, &dwMisc))) {
-            dwMisc = 0;
-        }
-    }
-    return dwMisc;
+    return pSite?pSite->m_dwMiscStatus:0;
 }
 
 // Stack CMemFile built and torn down through the exported thunks (the C++
@@ -411,46 +357,48 @@ struct StackMemFile {
 
 }  // namespace
 
+extern "C" CWnd* MS_ABI impl__GetDlgItem_CWnd__QEBAPEAV1_H_Z(const CWnd*,int);
+extern "C" void MS_ABI impl__Notify_CDataBoundProperty__QEAAXXZ(void*);
 // Symbol: ?BindControls@COccManager@@IEAAXPEAVCWnd@@@Z
-// Not implemented.  Retail 0x237ba0 walks pWndParent->m_pCtrlCont(+0xc8)->
-// m_listSitesOrWnds (head at +0x88) and, for every entry with a site (+0x08):
-//   * walks the site's bound-property list at site+0xe0 (CDataBoundProperty
-//     nodes: control id at +0x08, DSC site at +0x10, next at +0x20), points
-//     each node at pWndParent->GetDlgItem(id)->m_pCtrlSite(+0xd0) and calls
-//     CDataBoundProperty::Notify (0x2401a0) when that changed;
-//   * if the WORD at site+0xe8 (the default-binding DSC control id written by
-//     CreateDlgControl) is non-zero, resolves that control's site the same
-//     way, calls EnableDSC on it (site vtable slot 0x178), overwrites +0xe8
-//     with the DSC site pointer and calls slot 3 of the DSC site's data-source
-//     object at +0xd8 with (site, TRUE);
-// then makes a second pass calling slot 4 of every site's +0xd8 object.
-// None of +0xd8 / +0xe0 / +0xe8 exists on OpenMFC's COleControlSite, and its
-// BindProperty / BindDefaultProperty / EnableDSC exports are themselves stubs
-// for that reason (core/ole/COleControlSite.cpp:675-701 and :831), so there is
-// nothing here to walk or bind; the export is a no-op.
-// STUB: needs retail COleControlSiteOrWnd records in the container list and a
-// CWnd::m_pCtrlSite link (blocked on a retail-shaped COleControlSite vtable).
 extern "C" void MS_ABI impl__BindControls_COccManager__IEAAXPEAVCWnd___Z(void* pThis, CWnd* pWndParent) {
-    (void)pThis;
-    (void)pWndParent;
+    (void)pThis;auto* container=pWndParent->m_pCtrlCont;
+    if(!container)return;
+    // Retail 0x237ba0: resolve property/control IDs before binding columns.
+    auto pos=container->m_listSitesOrWnds.GetHeadPosition();
+    while(pos!=nullptr) {
+        auto* record=static_cast<COleControlSiteOrWnd*>(container->m_listSitesOrWnds.GetNext(pos));
+        auto* site=record->m_pSite;if(!site)continue;
+        auto* node=static_cast<BYTE*>(site->m_pBindings);
+        for(;node;node=*reinterpret_cast<BYTE**>(node+0x20)) {
+            *reinterpret_cast<COleControlSite**>(node)=site;
+            WORD id=*reinterpret_cast<WORD*>(node+8);
+            if(id) {
+                auto* source=impl__GetDlgItem_CWnd__QEBAPEAV1_H_Z(pWndParent,id)->m_pCtrlSite;
+                auto*& previous=*reinterpret_cast<COleControlSite**>(node+0x10);
+                if(source!=previous){previous=source;impl__Notify_CDataBoundProperty__QEAAXXZ(node);}
+            }
+        }
+        WORD sourceID=static_cast<WORD>(reinterpret_cast<UINT_PTR>(site->m_pDSCSiteOrRowSource));
+        if(sourceID) {
+            auto* source=impl__GetDlgItem_CWnd__QEBAPEAV1_H_Z(pWndParent,sourceID)->m_pCtrlSite;
+            openmfc::ole_dialog_abi::Call<47,void>(source);
+            site->m_pDSCSiteOrRowSource=source;
+            openmfc::ole_dialog_abi::Call<3,void>(source->m_pDataSourceControl,site,TRUE);
+        }
+    }
+    pos=container->m_listSitesOrWnds.GetHeadPosition();
+    while(pos!=nullptr) {
+        auto* site=static_cast<COleControlSiteOrWnd*>(container->m_listSitesOrWnds.GetNext(pos))->m_pSite;
+        if(site && site->m_pDataSourceControl)openmfc::ole_dialog_abi::Call<4,void>(site->m_pDataSourceControl);
+    }
 }
 
 // Symbol: ?CreateContainer@COccManager@@UEAAPEAVCOleControlContainer@@PEAVCWnd@@@Z
-// COccManager::CreateContainer(CWnd*) -- retail 0x2373f0 (mfc140u):
-//     void* p = operator new(0xf8);                 // 0x27f0
-//     return p ? COleControlContainer::COleControlContainer(p, pWnd)  // 0x235300
-//              : NULL;
-// i.e. `return new COleControlContainer(pWnd)`, 0xf8 being retail's
-// sizeof(COleControlContainer).  In this DLL the object is OpenMFC's own
-// COleControlContainer (include/openmfc/afxole.h), and the exported
-// constructor thunk is the factory that allocates and constructs it (see its
-// declaration above), so the whole body is that one call.  Retail does not
-// register the container anywhere -- CWnd::InitControlContainer is what
-// stores it -- and neither does this.
+// Retail 0x2373f0 allocates and constructs a container.
 extern "C" COleControlContainer* MS_ABI impl__CreateContainer_COccManager__UEAAPEAVCOleControlContainer__PEAVCWnd___Z(
     void* pThis, CWnd* pWnd) {
     (void)pThis;
-    return static_cast<COleControlContainer*>(impl___0COleControlContainer__QEAA_PEAVCWnd___Z(pWnd));
+    return new COleControlContainer(pWnd);
 }
 
 // Symbol: ?CreateDlgControl@COccManager@@IEAAHPEAVCWnd@@PEAUHWND__@@HPEAUDLGITEMTEMPLATE@@GPEAEKPEAPEAU3@@Z
@@ -806,7 +754,7 @@ extern "C" COleControlSite* MS_ABI impl__CreateSite_COccManager__UEAAPEAVCOleCon
         const CreationInfoLayout* info = static_cast<const CreationInfoLayout*>(pCreationInfo);
         return (info->m_hk == kCreationInfoNullHandle) ? pSite : nullptr;
     }
-    pSite = static_cast<COleControlSite*>(impl___0COleControlSite__QEAA_PEAVCOleControlContainer___Z(pCtrlCont));
+    pSite = new COleControlSite(pCtrlCont);
     if (!pSite) {
         impl__AfxThrowInvalidArgException__YAXXZ();
     }
@@ -837,28 +785,11 @@ extern "C" unsigned long MS_ABI impl__GetDefBtnCode_COccManager__SAKPEAVCWnd___Z
 }
 
 // Symbol: ?IsDialogMessageW@COccManager@@UEAAHPEAVCWnd@@PEAUtagMSG@@@Z
-// Not implemented.  Retail 0x241fa0 (mfc140u) is the container-aware dialog
-// keyboard manager (~650 instructions).  It reads the focus CWnd's
-// m_pCtrlSite(+0xd0) and offers keyboard messages to that site's
-// IOleInPlaceActiveObject at site+0x90 (TranslateAccelerator, slot 5), then
-// implements Tab / arrow / mnemonic / default-button navigation over the
-// dialog's m_pCtrlCont(+0xc8)->m_listSitesOrWndsOrWnds -- the retail list of
-// 24-byte COleControlSiteOrWnd records {HWND, site, bAutoRadioButton} that
-// FillListSitesOrWnds builds so that OLE sites and plain child windows share
-// one tab order -- through two unexported walkers (0x241914, 0x241990) and
-// CWnd::GetNextDlgGroupItem(COleControlSiteOrWnd*) (0x2aa1b0), the
-// container's focus site (+0xd8), and the two UI-activation helpers below.  OpenMFC's container keeps only a list
-// of COleControlSite* (no window records, no +0xd8), its site has no +0x90
-// and no CWnd has m_pCtrlSite, so the tab-order walk this body is built on
-// cannot be reproduced; substituting ::IsDialogMessage would invent
-// behaviour.  Returns FALSE (message not handled).
-// STUB: needs retail COleControlSiteOrWnd records + CWnd::m_pCtrlSite (see above).
 extern "C" int MS_ABI impl__IsDialogMessageW_COccManager__UEAAHPEAVCWnd__PEAUtagMSG___Z(
     void* pThis, CWnd* pWndDlg, MSG* lpMsg) {
     (void)pThis;
-    (void)pWndDlg;
-    (void)lpMsg;
-    return FALSE;
+    // Retail 0x241fa0, including OLE acceleration, navigation and default buttons.
+    return openmfc::detail::occ::DialogMessage(pWndDlg,lpMsg);
 }
 
 // Symbol: ?IsLabelControl@COccManager@@SAHPEAUCOleControlSiteOrWnd@@@Z
@@ -870,14 +801,6 @@ extern "C" int MS_ABI impl__IsDialogMessageW_COccManager__UEAAHPEAVCWnd__PEAUtag
 //   else if (pSite && (pSite->GetStyle() /* site vftable slot 32 (0x100) */ & WS_DISABLED)) return FALSE;
 //   if (!pSite) return FALSE;
 //   return (pSite->m_dwMiscStatus(+0xb0) & OLEMISC_ACTSLIKELABEL) != 0;
-// OpenMFC's COleControlSiteOrWnd (include/openmfc/afxole.h:1571) is
-// {COleControlSite* m_pSite; CWnd* m_pWnd; 16 bytes}, NOT retail's
-// {HWND m_hWnd; COleControlSite* m_pSite; BOOL m_bAutoRadioButton}
-// (afxocc.h:484); the body is written against the OpenMFC members, which is
-// what every other COleControlSiteOrWnd body in this DLL uses, and the window
-// handle of a window entry is m_pWnd->m_hWnd.  GetStyle is called through its
-// thunk (OpenMFC's site has no retail-layout vtable), and the misc-status word
-// through SiteMiscStatusOf.
 extern "C" int MS_ABI impl__IsLabelControl_COccManager__SAHPEAUCOleControlSiteOrWnd___Z(
     COleControlSiteOrWnd* pSiteOrWnd) {
     if (!pSiteOrWnd) {
@@ -889,7 +812,7 @@ extern "C" int MS_ABI impl__IsLabelControl_COccManager__SAHPEAUCOleControlSiteOr
         if (!::IsWindowEnabled(hWnd)) {
             return FALSE;
         }
-    } else if (pSite && (impl__GetStyle_COleControlSite__UEBAKXZ(pSite) & WS_DISABLED)) {
+    } else if (pSite && (openmfc::ole_dialog_abi::Call<32,DWORD>(pSite) & WS_DISABLED)) {
         return FALSE;
     }
     if (!pSite) {
@@ -1207,9 +1130,6 @@ extern "C" DLGTEMPLATE* MS_ABI impl__SplitDialogTemplate_COccManager__UEAAPEAUDL
 //   pSite->SetFocus();                                 // site vftable slot 46 (0x170) = SetFocus()
 //   if (CWnd::FromHandle(::GetFocus()) != pWndNewFocus && ::IsWindow(pWndNewFocus->m_hWnd))
 //       pWndNewFocus->SetFocus();                      // 0x2a9b60
-// The container test is CWnd::GetControlContainer (OpenMFC's stand-in for
-// +0xc8), the site link is SiteOfWnd, and the site's SetFocus is called
-// through its thunk (OpenMFC's site has no retail-layout vtable).
 extern "C" void MS_ABI impl__UIActivateControl_COccManager__KAXPEAVCWnd___Z(CWnd* pWndNewFocus) {
     if (!pWndNewFocus) {
         return;
@@ -1217,7 +1137,7 @@ extern "C" void MS_ABI impl__UIActivateControl_COccManager__KAXPEAVCWnd___Z(CWnd
     CWnd* pWnd = pWndNewFocus;
     COleControlSite* pSite;
     for (;;) {
-        if (impl__GetControlContainer_CWnd__QEAAPEAVCOleControlContainer__XZ(pWnd)) {
+        if (pWnd->m_pCtrlCont) {
             return;
         }
         pSite = SiteOfWnd(pWnd);
@@ -1229,7 +1149,7 @@ extern "C" void MS_ABI impl__UIActivateControl_COccManager__KAXPEAVCWnd___Z(CWnd
             return;
         }
     }
-    impl__SetFocus_COleControlSite__UEAAPEAVCWnd__XZ(pSite);
+    openmfc::ole_dialog_abi::Call<46,CWnd*>(pSite);
     if (impl__FromHandle_CWnd__SAPEAV1_PEAUHWND_____Z(::GetFocus()) != pWndNewFocus &&
         ::IsWindow(pWndNewFocus->m_hWnd)) {
         impl__SetFocus_CWnd__QEAAPEAV1_XZ(pWndNewFocus);
@@ -1247,12 +1167,6 @@ extern "C" void MS_ABI impl__UIActivateControl_COccManager__KAXPEAVCWnd___Z(CWnd
 //   if (pWndNewFocus && pWndUIActive &&
 //       (pWndNewFocus == pWndUIActive || ::IsChild(pWndUIActive->m_hWnd, pWndNewFocus->m_hWnd))) return;
 //   pCtrlCont->OnUIActivate(NULL);                     // container vftable slot 26 (0xd0) = 0x236070
-// m_pCtrlCont is CWnd::GetControlContainer (OpenMFC's stand-in, see the file
-// header); the container's +0xc8 is read through GetOccContainerUIActiveSite
-// (the actual m_pSiteUIActive member); the
-// site's +0xb4 flag is its m_bIsWindowless, at the retail
-// offset.  OpenMFC's container has no retail-layout vtable, so OnUIActivate is
-// called through its thunk.
 namespace openmfc { namespace detail { namespace olecore {
 COleControlSite* GetOccContainerUIActiveSite(const COleControlContainer* pCont);
 } } }
@@ -1265,7 +1179,7 @@ extern "C" void MS_ABI impl__UIDeactivateIfNecessary_COccManager__KAXPEAVCWnd__0
     }
     CWnd* pWnd = pWndOldFocus;
     COleControlContainer* pCtrlCont;
-    while ((pCtrlCont = impl__GetControlContainer_CWnd__QEAAPEAVCOleControlContainer__XZ(pWnd)) == nullptr) {
+    while ((pCtrlCont = pWnd->m_pCtrlCont) == nullptr) {
         pWnd = impl__FromHandle_CWnd__SAPEAV1_PEAUHWND_____Z(::GetParent(pWnd->m_hWnd));
         if (!pWnd) {
             return;

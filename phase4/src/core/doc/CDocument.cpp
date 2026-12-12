@@ -470,29 +470,18 @@ extern "C" long MS_ABI impl__LoadDocumentFromStream_CDocument__UEAAJPEAUIStream_
     return openmfc::ole_dialog_abi::Call<64,long>(pThis,stream,mode); // retail 0x21c8b0
 }
 
+extern "C" long MS_ABI impl__Process_COleException__SAJPEBVCException___Z(const CException*);
 // Symbol: ?OnLoadDocumentFromStream@CDocument@@UEAAJPEAUIStream@@K@Z
 // Retail mfc140u RVA 0x21c8d0.
 extern "C" long MS_ABI impl__OnLoadDocumentFromStream_CDocument__UEAAJPEAUIStream__K_Z(CDocument* pThis, void* stream, unsigned long mode) {
-
-    if (!pThis || !stream) return E_POINTER;
-    IStream* pStream = static_cast<IStream*>(stream);
-    CMemFile memFile;
-    BYTE buffer[4096];
-    for (;;) {
-        ULONG read = 0;
-        HRESULT hr = pStream->Read(buffer, sizeof(buffer), &read);
-        if (FAILED(hr)) return hr;
-        if (read == 0) break;
-        memFile.Write(buffer, read);
-    }
-    memFile.Seek(0, CFile::begin);
-    CArchive archive(&memFile, CArchive::load);
-    openmfc::ole_dialog_abi::Call<31,void>(pThis);
-    openmfc::ole_dialog_abi::Call<2,void>(pThis,&archive);
-    archive.Close();
-    openmfc::ole_dialog_abi::Call<27,void>(pThis,FALSE);
-    return S_OK;
-
+    (void)mode;
+    if(!stream)return E_INVALIDARG;
+    COleStreamFile file;file.Attach(static_cast<IStream*>(stream));
+    CArchive archive(&file,3);archive.m_pDocument=pThis;archive.m_bForceFlat=FALSE;
+    HRESULT result=S_OK;
+    try {openmfc::ole_dialog_abi::Call<2,void>(pThis,&archive);archive.Close();}
+    catch(CException* exception){result=impl__Process_COleException__SAJPEBVCException___Z(exception);exception->Delete();}
+    return result; // retail 0x21c8d0
 }
 // Symbol: ?GetThumbnail@CDocument@@UEAAHIPEAPEAUHBITMAP__@@PEAW4WTS_ALPHATYPE@@@Z
 extern "C" void MS_ABI impl__OnDrawThumbnail_CDocument__UEAAXAEAVCDC__PEAUtagRECT___Z(CDocument*, CDC* dc, RECT* rect);

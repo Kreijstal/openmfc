@@ -1075,9 +1075,6 @@ extern std::vector<ServerItemState> g_serverItemStates;
 namespace openmfc { namespace detail { namespace olecore {
 extern std::vector<OleControlState> g_oleControlStates;
 } } }
-namespace openmfc { namespace detail { namespace olecore {
-extern COleObjectFactory* g_firstOleObjectFactory;
-} } }
 
 namespace openmfc { namespace detail { namespace olecore {
 CString ClsidKey(REFCLSID clsid);

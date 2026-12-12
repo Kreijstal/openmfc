@@ -4,6 +4,7 @@
 #define OPENMFC_APPCORE_IMPL
 
 #include "detail/OlecoreSupport.h"
+#include "detail/OleDialogAbi.h"
 #include "detail/OleDataSourceSupport.h"
 
 #include "openmfc/afxole.h"
@@ -248,7 +249,7 @@ static_assert(offsetof(ServerItemAdviseView, m_lpOleAdviseHolder) == 0x60,
               "retail COleServerItem::m_lpOleAdviseHolder");
 static_assert(offsetof(ServerItemAdviseView, m_lpDataAdviseHolder) == 0x68,
               "retail COleServerItem::m_lpDataAdviseHolder");
-static_assert(offsetof(COleServerItem, m_bAutoDelete) == 0x50 &&
+static_assert(offsetof(COleServerItem, m_bAutoDelete) == 0x54 &&
               offsetof(COleServerItem, m_bAutoDelete) + sizeof(BOOL) <= 0x60,
               "the advise-holder view must start past OpenMFC's declared members");
 static_assert(sizeof(ServerItemAdviseView) <= sizeof(COleServerItem),
@@ -322,16 +323,19 @@ HMETAFILE CloseMetaFileDC(CMetaFileDC* pDC)
 
 // Symbol: ??0COleServerItem@@IEAA@PEAVCOleServerDoc@@H@Z
 // COleServerItem::COleServerItem(COleServerDoc* pServerDoc, BOOL bAutoDelete)
-extern "C" void* MS_ABI impl___0COleServerItem__IEAA_PEAVCOleServerDoc__H_Z(COleServerDoc* pServerDoc, unsigned int bAutoDelete) {
-    return new COleServerItem(pServerDoc, bAutoDelete);
+extern "C" void* MS_ABI impl___0COleServerItem__IEAA_PEAVCOleServerDoc__H_Z(void* storage, COleServerDoc* pServerDoc, int bAutoDelete) {
+    return new(storage) COleServerItem(pServerDoc, bAutoDelete);
 }
 COleServerItem::COleServerItem(COleServerDoc* pServerDoc, BOOL bAutoDelete)
-    : m_pServerDoc(pServerDoc), m_bAutoDelete(bAutoDelete) {
+    : m_sizeExtent(0,0), m_bNeedUnlock(FALSE), m_bAutoDelete(bAutoDelete) {
+    m_dwRef=0; // retail 0x269efb
     memset(_oleserveritem_padding, 0, sizeof(_oleserveritem_padding));
     m_pDocument = pServerDoc;
     GetServerItemState(this, true);
     if (pServerDoc) AddServerDocItem(pServerDoc, this);
 }
+extern "C" void MS_ABI impl__OnFinalRelease_COleServerItem__UEAAXXZ(COleServerItem*);
+void COleServerItem::OnFinalRelease() { impl__OnFinalRelease_COleServerItem__UEAAXXZ(this); }
 COleServerItem::~COleServerItem() {
     if (m_pServerDoc) RemoveServerDocItem(m_pServerDoc, this);
     RemoveServerItemState(this);
@@ -1016,26 +1020,19 @@ extern "C" void MS_ABI impl__OnDoVerb_COleServerItem__UEAAXJ_Z(
     impl__AfxThrowOleException__YAXJ_Z(OLEOBJ_S_INVALIDVERB);
 }
 
-// COleServerItem::OnFinalRelease() -- retail (0x269c70), transcribed:
-//     COleServerDoc* pDoc = m_pDocument@0x40;
-//     if (pDoc == NULL) AfxThrowInvalidArgException();  // 0x225b80, then int3
-//     InterlockedIncrement(&pDoc->m_dwRef@0x8);   // CCmdTarget::InternalAddRef
-//     if (m_bNeedUnlock@0x50) {
-//         CoLockObjectExternal(pDoc->GetInterface(&IID_IUnknown), FALSE, TRUE);
-//         m_bNeedUnlock = FALSE;
-//     }
-//     if (m_bAutoDelete@0x54) delete this;               // vtable slot 1, arg 1
-//     pDoc->InternalRelease();                    // tail call to 0x26bb70
-// Only the m_bAutoDelete half is reproduced. OpenMFC models neither
-// m_bNeedUnlock nor CCmdTarget's m_dwRef/InternalAddRef/InternalRelease pair,
-// so the external lock drop and the document ref-count bracket around the
-// delete are omitted; nothing here fakes them.
 // Symbol: ?OnFinalRelease@COleServerItem@@UEAAXXZ
 extern "C" void MS_ABI impl__OnFinalRelease_COleServerItem__UEAAXXZ(COleServerItem* pThis)
 {
-    if (!pThis) return;
-    if (pThis->m_bAutoDelete)
-        delete pThis;
+    // Retail mfc140u 0x26aeb0 protects the document while unlocking/deleting.
+    auto* document=pThis->m_pDocument;
+    if(!document)AfxThrowInvalidArgException();
+    ::InterlockedIncrement(&document->m_dwRef);
+    if(pThis->m_bNeedUnlock) {
+        ::CoLockObjectExternal(impl__GetInterface_CCmdTarget__QEAAPEAUIUnknown__PEBX_Z(document,&IID_IUnknown),FALSE,TRUE);
+        pThis->m_bNeedUnlock=FALSE;
+    }
+    if(pThis->m_bAutoDelete)openmfc::ole_dialog_abi::Call<1,void*>(pThis,1u);
+    impl__InternalRelease_CCmdTarget__QEAAKXZ(document);
 }
 
 // COleServerItem::OnGetClipboardData(BOOL, LPPOINT, LPSIZE) -- retail

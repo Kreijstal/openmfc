@@ -673,7 +673,7 @@ extern "C" void MS_ABI impl__BindDefaultProperty_COleControlSite__UEAAXJGPEB_WPE
     if (!pDSCWnd) return;
     COleControlSite* pDscSite = static_cast<CWnd*>(pDSCWnd)->m_pCtrlSite;
     if (!pDscSite) return;
-    impl__EnableDSC_COleControlSite__UEAAXXZ(pDscSite);
+    openmfc::ole_dialog_abi::Call<47,void>(pDscSite);
     tail.m_pDSCSiteOrRowSource = pDscSite;
     tail.m_defdispid = dispid;
     tail.m_dwType = vtProp;
@@ -717,7 +717,7 @@ extern "C" void MS_ABI impl__BindProperty_COleControlSite__UEAAXJPEAVCWnd___Z(
         head = node;
         node->m_pDSCSite = pWnd->m_pCtrlSite;
         node->m_pClientSite = pSite;
-        impl__EnableDSC_COleControlSite__UEAAXXZ(node->m_pDSCSite);
+        openmfc::ole_dialog_abi::Call<47,void>(node->m_pDSCSite);
         DscBindPropProperty(SiteDataSourceControl(node->m_pDSCSite), node, TRUE);
         return;
     }
@@ -1329,7 +1329,7 @@ extern "C" int MS_ABI impl__SafeSetProperty_COleControlSite__UEAAHJGZZ(
 }
 
 // Symbol: ?SendMnemonic@COleControlSite@@QEAAXPEAUtagMSG@@@Z
-// COleControlSite::SendMnemonic() — retail 0x239920:
+// COleControlSite::SendMnemonic() — retail 0x23b320:
 //   if (!(m_dwMiscStatus(+0xb0) & OLEMISC_NOUIACTIVATE)) SetFocus();  // slot 0x170
 //   QueryInterface(IID_IOleControl) on m_pObject(+0x80), then
 //   IOleControl::OnMnemonic(pMsg) (vtable slot 4 = 0x20) and Release.
@@ -1337,7 +1337,7 @@ extern "C" void MS_ABI impl__SendMnemonic_COleControlSite__QEAAXPEAUtagMSG___Z(
     COleControlSite* pThis, MSG* pMsg) {
     if (!pThis) return;
     if (!(SiteMiscStatus(pThis) & OLEMISC_NOUIACTIVATE)) {
-        impl__SetFocus_COleControlSite__UEAAPEAVCWnd__XZ(pThis);
+        openmfc::ole_dialog_abi::Call<46,CWnd*>(pThis);
     }
     IOleControl* pControl = SiteQueryObject<IOleControl>(pThis, IID_IOleControl);
     if (!pControl) return;
@@ -1435,7 +1435,7 @@ extern "C" CWnd* MS_ABI impl__SetFocus_COleControlSite__UEAAPEAVCWnd__PEAUtagMSG
     }
     CWnd* pOldFocus = CWnd::FromHandle(::GetFocus());
     if (!(dwMisc & OLEMISC_INVISIBLEATRUNTIME)) {
-        if (SUCCEEDED(impl__DoVerb_COleControlSite__UEAAJJPEAUtagMSG___Z(pThis, OLEIVERB_UIACTIVATE, pMsg)) &&
+        if (SUCCEEDED((openmfc::ole_dialog_abi::Call<25,HRESULT>(pThis,static_cast<LONG>(OLEIVERB_UIACTIVATE),pMsg))) &&
             pThis->m_pCtrlCont) {
             SetOccContainerFocusSite(pThis->m_pCtrlCont, pThis);
         }

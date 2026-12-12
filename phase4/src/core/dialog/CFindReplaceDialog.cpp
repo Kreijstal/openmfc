@@ -51,13 +51,11 @@ int CFindReplaceDialog::Create(int bFindDialogOnly,
     m_nIDHelp=bFindDialogOnly?0x700a:0x700b;
     if(!pParentWnd) { auto* app=AfxGetApp(); if(app)pParentWnd=openmfc::ole_dialog_abi::Call<31,CWnd*>(app); }
     pfr->hwndOwner=pParentWnd?pParentWnd->m_hWnd:nullptr;
-    pfr->hInstance = nullptr;
     pfr->Flags |= dwFlags;
     pfr->lpstrFindWhat = m_szFindWhat;
     pfr->lpstrReplaceWith = m_szReplaceWith;
     pfr->wFindWhatLen = sizeof(m_szFindWhat) / sizeof(wchar_t);
     pfr->wReplaceWithLen = sizeof(m_szReplaceWith) / sizeof(wchar_t);
-    pfr->lCustData = reinterpret_cast<LPARAM>(this);  // Store 'this' for GetNotifier
 
     impl__AfxHookWindowCreate__YAXPEAVCWnd___Z(this);
     HWND hDlg;

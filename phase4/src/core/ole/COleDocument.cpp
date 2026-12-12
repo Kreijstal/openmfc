@@ -314,17 +314,6 @@ struct ScopedArchive {
     ScopedArchive& operator=(const ScopedArchive&) = delete;
 };
 
-// CDocItem::IsBlank is virtual in retail (CDocItem vtable slot 22).  OpenMFC's
-// header does not declare it, so the two retail bodies are chosen by kind:
-// COleServerItem::IsBlank (TRUE) for server items, CDocItem::IsBlank for the
-// rest (COleClientItem does not override it in retail).
-int ItemIsBlank(const CDocItem* pItem) {
-    if (ItemIsKindOf(pItem, impl__GetThisClass_COleServerItem__SAPEAUCRuntimeClass__XZ())) {
-        return impl__IsBlank_COleServerItem__MEBAHXZ(static_cast<const COleServerItem*>(pItem));
-    }
-    return impl__IsBlank_CDocItem__UEBAHXZ(pItem);
-}
-
 // _AfxOleCopyTargetDevice (mfc140u 0x260648): CoTaskMemAlloc(tdSize) + memcpy.
 DVTARGETDEVICE* OleCopyTargetDevice(const DVTARGETDEVICE* ptd) {
     if (!ptd) return nullptr;
@@ -883,15 +872,7 @@ IMoniker* COleDocument::GetMoniker(OLEGETMONIKER assign) {
 //         if (file.GetLength() != 0) Serialize(loadArchive);             // vtable slot 2
 //         loadArchive.Close(); file.Close();
 //     } CATCH_ALL(e) { file.Abort(); loadArchive.Abort(); THROW_LAST(); }
-// The stream is opened with the same IStorage calls COleStreamFile makes (the
-// CFile mode bits are the STGM_* bits); CArchive::m_pDocument/m_bForceFlat do
-// not exist in OpenMFC's CArchive; the CATCH_ALL cleanup (file.Abort,
-// loadArchive.Abort, rethrow) is not reproduced -- see the exceptions note in
-// the section banner: a gcc catch cannot take the exception and the
-// ScopedArchive destructor does not run either, so a Serialize failure leaks
-// the archive buffer and the stream reference.  A document with no root
-// storage throws CFileException(genericException) where retail (release
-// build) dereferences the NULL IStorage in COleStreamFile::OpenStream.
+// Archives retain the owning document and compound-serialization context.
 // Symbol: ?LoadFromStorage@COleDocument@@MEAAXXZ
 extern "C" void MS_ABI impl__LoadFromStorage_COleDocument__MEAAXXZ(COleDocument* pThis) {
     if (!pThis) return;
@@ -910,6 +891,7 @@ extern "C" void MS_ABI impl__LoadFromStorage_COleDocument__MEAAXXZ(COleDocument*
     }
     {
         ScopedArchive loadArchive(AsCFile(file), CArchive::load | CArchive::bNoFlushOnDelete);
+        loadArchive.ar->m_pDocument=pThis;loadArchive.ar->m_bForceFlat=FALSE;
         if (sf_GetLength(&file) != 0) openmfc::ole_dialog_abi::Call<2,void>(pThis,loadArchive.ar);
         impl__Close_CArchive__QEAAXXZ(loadArchive.ar);
     }
@@ -1314,6 +1296,7 @@ extern "C" void MS_ABI impl__SaveToStorage_COleDocument__MEAAXPEAVCObject___Z(CO
     }
     {
         ScopedArchive saveArchive(AsCFile(file), CArchive::store | CArchive::bNoFlushOnDelete);
+        saveArchive.ar->m_pDocument=pThis;saveArchive.ar->m_bForceFlat=FALSE;
         if (pObject != nullptr) pObject->Serialize(*saveArchive.ar);
         else openmfc::ole_dialog_abi::Call<2,void>(pThis,saveArchive.ar);
         impl__Close_CArchive__QEAAXXZ(saveArchive.ar);
@@ -1338,10 +1321,6 @@ extern "C" void MS_ABI impl__SaveToStorage_COleDocument__MEAAXPEAVCObject___Z(CO
 //             ar >> pItem;                                       // 0x255660: ReadObject(RUNTIME_CLASS(CDocItem))
 //         }                                                      // the item registers itself with
 //     }                                                          //  ar.m_pDocument in its ctor
-// OpenMFC's CArchive has no m_pDocument for a loaded item to attach to, so an
-// item that comes back without a document is added here.  IsBlank is
-// dispatched by kind (see ItemIsBlank).  The DWORD goes through CArchive's
-// Read/Write thunks and the objects through ReadObject/WriteObject.
 // Symbol: ?Serialize@COleDocument@@UEAAXAEAVCArchive@@@Z
 extern "C" void MS_ABI impl__Serialize_COleDocument__UEAAXAEAVCArchive___Z(COleDocument* pThis, CArchive* ar) {
     if (!pThis || !ar) return;
@@ -1349,14 +1328,14 @@ extern "C" void MS_ABI impl__Serialize_COleDocument__UEAAXAEAVCArchive___Z(COleD
         unsigned long dwCount = 0;
         POSITION pos = reinterpret_cast<POSITION>(openmfc::ole_dialog_abi::Call<71,COleClientItem*>(pThis));
         while (pos) {
-            CDocItem* pItem = static_cast<CDocItem*>(impl__GetNextItem_COleDocument__UEBAPEAVCDocItem__AEAPEAU__POSITION___Z(pThis, &pos));
-            if (pItem && !ItemIsBlank(pItem)) ++dwCount;
+            CDocItem* pItem = openmfc::ole_dialog_abi::Call<72,CDocItem*>(pThis,&pos);
+            if (pItem && !openmfc::ole_dialog_abi::Call<22,BOOL>(pItem)) ++dwCount;
         }
         impl__Write_CArchive__QEAAXPEBXI_Z(ar, &dwCount, sizeof(dwCount));
         pos = reinterpret_cast<POSITION>(openmfc::ole_dialog_abi::Call<71,COleClientItem*>(pThis));
         while (pos) {
-            CDocItem* pItem = static_cast<CDocItem*>(impl__GetNextItem_COleDocument__UEBAPEAVCDocItem__AEAPEAU__POSITION___Z(pThis, &pos));
-            if (pItem && !ItemIsBlank(pItem)) impl__WriteObject_CArchive__QEAAXPEBVCObject___Z(ar, pItem);
+            CDocItem* pItem = openmfc::ole_dialog_abi::Call<72,CDocItem*>(pThis,&pos);
+            if (pItem && !openmfc::ole_dialog_abi::Call<22,BOOL>(pItem)) impl__WriteObject_CArchive__QEAAXPEBVCObject___Z(ar, pItem);
         }
     } else {
         unsigned long dwCount = 0;
