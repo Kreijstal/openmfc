@@ -66,7 +66,13 @@ TOOLBAR_BUTTONS_DESC(CMFCCustomizeButton, 408, 0x80000001, CMFCToolBarMenuButton
 TOOLBAR_BUTTONS_DESC(CMFCCustomizeMenuButton, 328, 0xFFFF, CMFCToolBarMenuButton::GetThisClass());
 TOOLBAR_BUTTONS_DESC(CMFCDropDownToolbarButton, 176, 0x80000001, CMFCToolBarButton::GetThisClass());
 TOOLBAR_BUTTONS_DESC(CMFCOutlookBarPaneButton, 160, 0x00000001, CMFCToolBarButton::GetThisClass());
-TOOLBAR_BUTTONS_DESC(CMFCRibbonGalleryMenuButton, 1568, 0xFFFF, CMFCToolBarMenuButton::GetThisClass());
+// Retail descriptor 0x308818 uses the gallery-menu factory (0x114d10).
+extern "C" void* MS_ABI impl__CreateObject_CMFCRibbonGalleryMenuButton__SAPEAVCObject__XZ();
+static CObject* AFXAPI RibbonGalleryMenuRuntimeFactory() {
+    return static_cast<CObject*>(impl__CreateObject_CMFCRibbonGalleryMenuButton__SAPEAVCObject__XZ());
+}
+static CRuntimeClass* AFXAPI _openmfc_gb_CMFCRibbonGalleryMenuButton() { return CMFCToolBarMenuButton::GetThisClass(); }
+CRuntimeClass classCMFCRibbonGalleryMenuButton={"CMFCRibbonGalleryMenuButton",1568,0xffff,&RibbonGalleryMenuRuntimeFactory,&_openmfc_gb_CMFCRibbonGalleryMenuButton,nullptr,nullptr};
 TOOLBAR_BUTTONS_DESC(CMFCShowAllButton, 296, 0xFFFF, CMFCToolBarMenuButton::GetThisClass());
 TOOLBAR_BUTTONS_DESC(CMFCToolBarColorButton, 176, 0x00000001, CMFCToolBarButton::GetThisClass());
 TOOLBAR_BUTTONS_DESC(CMFCToolBarEditBoxButton, 176, 0x00000001, CMFCToolBarButton::GetThisClass());

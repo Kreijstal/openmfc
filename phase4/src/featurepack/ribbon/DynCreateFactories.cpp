@@ -103,9 +103,6 @@ extern "C" CObject* MS_ABI impl__CreateObject_CMFCRibbonStatusBarPane__SAPEAVCOb
 {
     return new (std::nothrow) CMFCRibbonStatusBarPane();
 }
-// Symbol: ?CreateObject@CMFCRibbonColorMenuButton@@SAPEAVCObject@@XZ
-extern "C" CObject* MS_ABI impl__CreateObject_CMFCRibbonColorMenuButton__SAPEAVCObject__XZ()
-{ return CreateSized<CMFCRibbonButton, 640>(); }
 // Symbol: ?CreateObject@CMFCRibbonQuickAccessCustomizeButton@@SAPEAVCObject@@XZ
 extern "C" CObject* MS_ABI impl__CreateObject_CMFCRibbonQuickAccessCustomizeButton__SAPEAVCObject__XZ()
 { return CreateSized<CMFCRibbonButton, 672>(); }

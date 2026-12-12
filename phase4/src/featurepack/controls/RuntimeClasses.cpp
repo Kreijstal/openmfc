@@ -177,7 +177,10 @@ extern CRuntimeClass classCMFCRibbonCaptionButton; // Defined by the ribbon fami
 extern CRuntimeClass classCMFCRibbonCheckBox; // Defined by the ribbon family.
 extern CRuntimeClass classCMFCRibbonGallery; // Defined by the ribbon family.
 extern CRuntimeClass classCMFCRibbonColorButton; // Defined by the ribbon family.
-RIBBON_ELEMENTS_DESC(CMFCRibbonColorMenuButton, 640, 0xFFFF, &classCMFCRibbonButton);
+// Retail descriptor 0x302c78 uses the internal color-menu factory (0xf3b50).
+extern "C" CObject* MS_ABI impl__CreateObject_CMFCRibbonColorMenuButton__SAPEAVCObject__XZ();
+static CRuntimeClass* AFXAPI _openmfc_gb_CMFCRibbonColorMenuButton() { return &classCMFCRibbonButton; }
+CRuntimeClass classCMFCRibbonColorMenuButton={"CMFCRibbonColorMenuButton",640,0xffff,&impl__CreateObject_CMFCRibbonColorMenuButton__SAPEAVCObject__XZ,&_openmfc_gb_CMFCRibbonColorMenuButton,nullptr,nullptr};
 extern CRuntimeClass classCMFCRibbonEdit; // Defined by the ribbon family.
 extern CRuntimeClass classCMFCRibbonComboBox; // Defined by the ribbon family.
 extern CRuntimeClass classCMFCRibbonContextCaption; // Defined by the ribbon family.
@@ -271,7 +274,13 @@ TOOLBAR_BUTTONS_DESC(CMFCCustomizeButton, 408, 0x80000001, &classCMFCToolBarMenu
 TOOLBAR_BUTTONS_DESC(CMFCCustomizeMenuButton, 328, 0xFFFF, &classCMFCToolBarMenuButton);
 TOOLBAR_BUTTONS_DESC(CMFCDropDownToolbarButton, 176, 0x80000001, &classCMFCToolBarButton);
 TOOLBAR_BUTTONS_DESC(CMFCOutlookBarPaneButton, 160, 0x00000001, &classCMFCToolBarButton);
-TOOLBAR_BUTTONS_DESC(CMFCRibbonGalleryMenuButton, 1568, 0xFFFF, &classCMFCToolBarMenuButton);
+// Retail descriptor 0x308818 uses the gallery-menu factory (0x114d10).
+extern "C" void* MS_ABI impl__CreateObject_CMFCRibbonGalleryMenuButton__SAPEAVCObject__XZ();
+static CObject* AFXAPI RibbonGalleryMenuRuntimeFactory() {
+    return static_cast<CObject*>(impl__CreateObject_CMFCRibbonGalleryMenuButton__SAPEAVCObject__XZ());
+}
+static CRuntimeClass* AFXAPI _openmfc_gb_CMFCRibbonGalleryMenuButton() { return &classCMFCToolBarMenuButton; }
+CRuntimeClass classCMFCRibbonGalleryMenuButton={"CMFCRibbonGalleryMenuButton",1568,0xffff,&RibbonGalleryMenuRuntimeFactory,&_openmfc_gb_CMFCRibbonGalleryMenuButton,nullptr,nullptr};
 TOOLBAR_BUTTONS_DESC(CMFCShowAllButton, 296, 0xFFFF, &classCMFCToolBarMenuButton);
 TOOLBAR_BUTTONS_DESC(CMFCToolBarColorButton, 176, 0x00000001, &classCMFCToolBarButton);
 TOOLBAR_BUTTONS_DESC(CMFCToolBarDateTimeCtrl, 168, 0x00000001, &classCMFCToolBarButton);
