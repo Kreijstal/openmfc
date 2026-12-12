@@ -414,20 +414,49 @@ extern "C" CRuntimeClass* MS_ABI impl__GetRuntimeClass_CMFCRibbonPanel__UEBAPEAU
 extern "C" CRuntimeClass* MS_ABI impl__GetThisClass_CMFCRibbonPanel__SAPEAUCRuntimeClass__XZ() {
     return CMFCRibbonPanel::GetThisClass();
 }
-// CMFCRibbonPanel::AddToolBar(UINT, UINT, UINT, UINT) -- retail (RVA
-// 0x116810, ~0x290 bytes) loads the toolbar resource, builds a
-// CMFCRibbonButtonsGroup (small/large image lists + element array) and
-// appends it to the buttons-groups array.  CMFCRibbonButtonsGroup is only
-// forward-declared and the panel's group storage is not modeled.
-// TODO(clean-room): transcribed partially -- toolbar-group construction is
-// not modeled.
+extern "C" int MS_ABI impl__LoadToolBar_CMFCToolBar__UEAAHIIIHIII_Z(CMFCToolBar*,UINT,UINT,UINT,int,UINT,UINT,UINT);
+extern "C" CMFCToolBarButton* MS_ABI impl__GetButton_CMFCToolBar__QEBAPEAVCMFCToolBarButton__H_Z(const CMFCToolBar*,int);
+extern "C" void MS_ABI impl__AddButton_CMFCRibbonButtonsGroup__QEAAXPEAVCMFCRibbonBaseElement___Z(CMFCRibbonButtonsGroup*,CMFCRibbonBaseElement*);
+extern "C" void MS_ABI impl__SetImages_CMFCRibbonButtonsGroup__QEAAXPEAVCMFCToolBarImages__00_Z(CMFCRibbonButtonsGroup*,CMFCToolBarImages*,CMFCToolBarImages*,CMFCToolBarImages*);
 // Symbol: ?AddToolBar@CMFCRibbonPanel@@QEAAPEAVCMFCRibbonButtonsGroup@@IIII@Z
 extern "C" CMFCRibbonButtonsGroup* MS_ABI impl__AddToolBar_CMFCRibbonPanel__QEAAPEAVCMFCRibbonButtonsGroup__IIII_Z(
-    CMFCRibbonPanel* pThis, unsigned int /*uiToolbarResID*/, unsigned int /*uiSmallImageResID*/,
-    unsigned int /*uiLargeImageResID*/, unsigned int /*nImageCount*/)
+    CMFCRibbonPanel* pThis, unsigned int uiToolbarResID, unsigned int uiColdResID,
+    unsigned int uiHotResID, unsigned int uiDisabledResID)
 {
-    if (!pThis) return nullptr;
-    return nullptr;
+    // Retail 0x116810: separators end groups; only the final group is returned.
+    using namespace openmfc::ribbon;
+    CMFCToolBar toolbar;
+    if(!impl__LoadToolBar_CMFCToolBar__UEAAHIIIHIII_Z(&toolbar,uiToolbarResID,uiColdResID,0,TRUE,uiDisabledResID,0,uiHotResID)) return nullptr;
+    CMFCToolBarImages *images=nullptr,*hot=nullptr,*disabled=nullptr;
+    if(toolbar.m_bLocked) {
+        images=&toolbar.m_ColdImagesLocked;
+        hot=&toolbar.m_ImagesLocked;
+        disabled=&toolbar.m_DisabledImagesLocked;
+        if(images->GetCount()>0) { if(!uiHotResID) hot=nullptr; }
+        else { images=hot; hot=nullptr; }
+    }
+    std::vector<CMFCRibbonBaseElement*> pending;
+    auto appendGroup=[&]() {
+        auto* group=static_cast<CMFCRibbonButtonsGroup*>(::operator new(0x670));
+        ConstructGroup(group,g_retailVft_CMFCRibbonButtonsGroup);
+        for(auto* button:pending) impl__AddButton_CMFCRibbonButtonsGroup__QEAAXPEAVCMFCRibbonBaseElement___Z(group,button);
+        impl__SetImages_CMFCRibbonButtonsGroup__QEAAXPEAVCMFCToolBarImages__00_Z(group,images,hot,disabled);
+        Call<void>(pThis,0x1a8,static_cast<CMFCRibbonBaseElement*>(group));
+        pending.clear();
+        return group;
+    };
+    for(int i=0;i<toolbar.m_Buttons.GetCount();++i) {
+        auto* source=impl__GetButton_CMFCToolBar__QEBAPEAVCMFCToolBarButton__H_Z(&toolbar,i);
+        if(source->m_nStyle&1) { if(!pending.empty()) appendGroup(); }
+        else {
+            auto* button=new CMFCRibbonButton;
+            Call<void>(button,0x170,source->m_nID);
+            Call<void>(button,0x178,source->m_strText.GetString());
+            button->m_nSmallImageIndex=source->m_bUserButton?source->m_iUserImage:source->m_iImage;
+            pending.push_back(button);
+        }
+    }
+    return pending.empty()?nullptr:appendGroup();
 }
 // Symbol: ?CalcTotalWidth@CMFCRibbonPanel@@IEAAHXZ
 extern "C" int MS_ABI impl__CalcTotalWidth_CMFCRibbonPanel__IEAAHXZ(
@@ -540,40 +569,81 @@ extern "C" void MS_ABI impl__CopyFrom_CMFCRibbonPanel__MEAAXAEAV1__Z(CMFCRibbonP
     openmfc::ribbon_side::CallCopyFrom(launch,*original);
     openmfc::ribbon_side::CallSetOriginal(launch,original);
 }
-// CMFCRibbonPanel::DoPaint(CDC*) -- retail (RVA 0x116ca0) paints the panel
-// background, caption, launch button and every element through the visual
-// manager.  None of the panel drawing state is modeled.
-// TODO(clean-room): transcribed partially -- panel drawing is not modeled.
+#include "detail/FrameVirtualCall.h"
+extern "C" void MS_ABI impl__OnDrawPaletteMenu_CMFCRibbonPanel__IEAAXPEAVCDC___Z(CMFCRibbonPanel*,CDC*);
 // Symbol: ?DoPaint@CMFCRibbonPanel@@MEAAXPEAVCDC@@@Z
 extern "C" void MS_ABI impl__DoPaint_CMFCRibbonPanel__MEAAXPEAVCDC___Z(
-    CMFCRibbonPanel* pThis, CDC* /*pDC*/)
+    CMFCRibbonPanel* pThis, CDC* pDC)
 {
-    if (!pThis) return;
+    // Retail 0x116ca0: clip background, caption, embedded buttons and elements.
+    using namespace openmfc::ribbon;
+    using openmfc::detail::FrameCompatibleVirtualCall;
+    if(pThis->m_rect.IsRectEmpty()) return;
+    RECT clip{},intersection{};
+    Call<int>(pDC,0xb0,&clip);
+    if(!::IntersectRect(&intersection,reinterpret_cast<const RECT*>(&pThis->m_rect),&clip)) return;
+    COLORREF oldColor=::GetTextColor(pDC->m_hAttribDC),textColor;
+    if(pThis->m_pParent&&!pThis->m_pPaletteButton) {
+        textColor=FrameCompatibleVirtualCall<0x450>(CMFCVisualManager::GetInstance(),&CMFCVisualManager::OnDrawRibbonPanel,
+            pDC,pThis,pThis->m_rect,pThis->m_rectCaption);
+    } else {
+        if(!Field<int>(impl__afxGlobalData__3UAFX_GLOBAL_DATA__A,0)) {
+            impl__Initialize_AFX_GLOBAL_DATA__QEAAXXZ(impl__afxGlobalData__3UAFX_GLOBAL_DATA__A);
+            Field<int>(impl__afxGlobalData__3UAFX_GLOBAL_DATA__A,0)=1;
+        }
+        textColor=Field<COLORREF>(impl__afxGlobalData__3UAFX_GLOBAL_DATA__A,0x74);
+    }
+    if(!pThis->m_rectCaption.IsRectEmpty()&&::IntersectRect(&intersection,reinterpret_cast<const RECT*>(&pThis->m_rectCaption),&clip))
+        FrameCompatibleVirtualCall<0x458>(CMFCVisualManager::GetInstance(),&CMFCVisualManager::OnDrawRibbonPanelCaption,
+            pDC,pThis,pThis->m_rectCaption);
+    if(::IntersectRect(&intersection,&ElementBounds(pThis->m_btnLaunch),&clip)) Call<void>(pThis->m_btnLaunch,0x308,pDC);
+    Call<COLORREF>(pDC,0x70,textColor);
+    if(!::IsRectEmpty(&ElementBounds(pThis->m_btnDefault))) {
+        if(::IntersectRect(&intersection,&ElementBounds(pThis->m_btnDefault),&clip)) Call<void>(pThis->m_btnDefault,0x308,pDC);
+    } else if(pThis->m_pPaletteButton) {
+        impl__OnDrawPaletteMenu_CMFCRibbonPanel__IEAAXPEAVCDC___Z(pThis,pDC);
+    } else {
+        if(pThis->m_bIsDefaultMenuLook&&pThis->m_pParentMenuBar) {
+            auto* menu=pThis->m_pParentMenuBar;
+            BOOL old=menu->m_bDisableSideBarInXPMode; menu->m_bDisableSideBarInXPMode=FALSE;
+            FrameCompatibleVirtualCall<0x78>(CMFCVisualManager::GetInstance(),&CMFCVisualManager::OnFillBarBackground,
+                pDC,menu,pThis->m_rect,pThis->m_rect,FALSE);
+            pThis->m_pParentMenuBar->m_bDisableSideBarInXPMode=old;
+        }
+        for(int i=0;i<pThis->m_arElements.GetSize();++i) {
+            auto* element=pThis->m_arElements[i];
+            if(!::IntersectRect(&intersection,&ElementBounds(element),&clip)) continue;
+            Call<COLORREF>(pDC,0x70,textColor);
+            BOOL old=element->m_bIsHighlighted;
+            if(pThis->m_bMenuMode&&Call<BOOL>(element,0x1d8)&&!pThis->m_pHighlighted) element->m_bIsHighlighted=TRUE;
+            Call<void>(element,0x308,pDC);
+            element->m_bIsHighlighted=old;
+        }
+    }
+    Call<COLORREF>(pDC,0x70,oldColor);
 }
-// CMFCRibbonPanel::EnableLaunchButton(UINT, int, const wchar_t*) -- retail
-// stores the command ID at +0x328 and forwards text/visibility to the embedded
-// launch button at +0x170 (vtable+0x170/+0x180).  Its state is not modeled.
-// TODO(clean-room): transcribed partially -- launch-button state is not
-// modeled.
 // Symbol: ?EnableLaunchButton@CMFCRibbonPanel@@QEAAXIHPEB_W@Z
 extern "C" void MS_ABI impl__EnableLaunchButton_CMFCRibbonPanel__QEAAXIHPEB_W_Z(
-    CMFCRibbonPanel* pThis, unsigned int /*uiCmdID*/, int /*bEnable*/, const wchar_t* /*lpszText*/)
+    CMFCRibbonPanel* pThis, unsigned int uiCmdID, int nIconIndex, const wchar_t* lpszKeys)
 {
-    if (!pThis) return;
+    // Retail 0x1165a0: ID, small image index, then SetKeys.
+    using namespace openmfc::ribbon;
+    Call<void>(pThis->m_btnLaunch,0x170,uiCmdID);
+    Field<int>(pThis->m_btnLaunch,0x1b8)=nIconIndex;
+    Call<void>(pThis->m_btnLaunch,0x180,lpszKeys,static_cast<const wchar_t*>(nullptr));
 }
-// CMFCRibbonPanel::FindByData(unsigned __int64) const -- retail scans the
-// elements calling their virtual FindByData, then tests the launch button
-// (+0x3f0).  OpenMFC's CMFCRibbonBaseElement has no data member/accessor, so
-// no element can ever match (same caveat as the CMFCRibbonBaseElement::FindByData
-// implementation in global_mfc-feature-22_impl.cpp).
-// TODO(clean-room): transcribed partially -- element data members are not
-// modeled.
+// NOT-A-STUB: retail RVA 0x11b1a0 searches child slot +0x358, launch, then default-button data.
 // Symbol: ?FindByData@CMFCRibbonPanel@@QEBAPEAVCMFCRibbonBaseElement@@_K@Z
 extern "C" CMFCRibbonBaseElement* MS_ABI impl__FindByData_CMFCRibbonPanel__QEBAPEAVCMFCRibbonBaseElement___K_Z(
-    const CMFCRibbonPanel* pThis, unsigned long long /*dwData*/)
-{
-    if (!pThis) return nullptr;
-    return nullptr;
+    const CMFCRibbonPanel* pThis, unsigned long long dwData) {
+    for(auto* element:openmfc::ribbon::Array(pThis->m_arElements)) {
+        auto* found=openmfc::ribbon_side::VSlot<CMFCRibbonBaseElement* (MS_ABI*)(const void*,ULONGLONG)>(element,0x358)(element,dwData);
+        if(found) return found;
+    }
+    auto* launch=reinterpret_cast<CMFCRibbonBaseElement*>(const_cast<unsigned char*>(pThis->m_btnLaunch));
+    if(auto* found=openmfc::ribbon_side::VSlot<CMFCRibbonBaseElement* (MS_ABI*)(const void*,ULONGLONG)>(launch,0x358)(launch,dwData)) return found;
+    auto* button=reinterpret_cast<CMFCRibbonBaseElement*>(const_cast<unsigned char*>(pThis->m_btnDefault));
+    return button->m_dwData==dwData?button:nullptr;
 }
 
 // Symbol: ?FindByID@CMFCRibbonPanel@@QEBAPEAVCMFCRibbonBaseElement@@I@Z

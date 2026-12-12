@@ -1,3 +1,7 @@
+#include "detail/FrameVirtualCall.h"
+#include "detail/RibbonElementSideState.h"
+#include "detail/RibbonContainerSupport.h"
+extern "C" CMFCRibbonBar* MS_ABI impl__GetTopLevelRibbonBar_CMFCRibbonBaseElement__QEBAPEAVCMFCRibbonBar__XZ(const CMFCRibbonBaseElement*);
 #include "detail/RibbonRetailVtables.h"
 // CMFCRibbonSeparator — OpenMFC implementation.
 // Sources: global_mfc-feature-23_impl.cpp, mfccore.cpp
@@ -7,18 +11,19 @@
 #include "detail/MfcFeature23ImplSupport.h"
 #include "detail/MfccoreSupport.h"
 
-// CMFCRibbonSeparator::AddToListBox(CMFCRibbonCommandsListBox_MfcFeature23Impl*, int) --
-// retail loads a "separator" description string, inserts it into the list box
-// (through the box's +0x40 toolbar reference) and returns TRUE; the box class
-// is not declared and its state is not modeled.
-// TODO(clean-room): transcribed partially -- commands list-box state is not
-// modeled.
+// Retail mfc140u RVA 0xf950: add the localized separator label and attach this element as item data.
 // Symbol: ?AddToListBox@CMFCRibbonSeparator@@UEAAHPEAVCMFCRibbonCommandsListBox@@H@Z
 extern "C" int MS_ABI impl__AddToListBox_CMFCRibbonSeparator__UEAAHPEAVCMFCRibbonCommandsListBox__H_Z(
-    CMFCRibbonSeparator* pThis, CMFCRibbonCommandsListBox_MfcFeature23Impl* /*pListBox*/, int /*nIndex*/)
-{
-    if (!pThis) return FALSE;
-    return FALSE;
+    CMFCRibbonSeparator* pThis, CMFCRibbonCommandsListBox_MfcFeature23Impl* pListBox, int) {
+    if (!pListBox) AfxThrowInvalidArgException();
+    HWND window=reinterpret_cast<CWnd*>(pListBox)->m_hWnd;
+    if (!window) AfxThrowInvalidArgException();
+    CString text;
+    if (!text.LoadString(0x42c7)) AfxThrowInvalidArgException();
+    text=L" "+text;
+    int index=static_cast<int>(::SendMessageW(window,LB_ADDSTRING,0,reinterpret_cast<LPARAM>(static_cast<LPCWSTR>(text))));
+    ::SendMessageW(window,LB_SETITEMDATA,index,reinterpret_cast<LPARAM>(pThis));
+    return index;
 }
 // CMFCRibbonSeparator::CopyFrom(const CMFCRibbonBaseElement&) -- retail
 // delegates to CMFCRibbonBaseElement::CopyFrom (0x180010350) and then copies
@@ -42,29 +47,41 @@ extern "C" CSize* MS_ABI impl__GetRegularSize_CMFCRibbonSeparator__MEAA_AVCSize_
     // Retail 0xf750.
     pRet->cx=pRet->cy=4;return pRet;
 }
-// CMFCRibbonSeparator::OnDraw(CDC*) -- retail (RVA 0xf780) computes the
-// separator line rect from the element rect (+0xc8) and the +0x180 flag and
-// renders it through the visual-manager virtuals.  The element geometry and
-// the visual-manager slots are not modeled, so nothing is drawn.
-// TODO(clean-room): transcribed partially -- separator drawing is not modeled.
+// Retail mfc140u RVA 0xf780: quick-access or pane separator geometry and visual-manager dispatch.
 // Symbol: ?OnDraw@CMFCRibbonSeparator@@MEAAXPEAVCDC@@@Z
 extern "C" void MS_ABI impl__OnDraw_CMFCRibbonSeparator__MEAAXPEAVCDC___Z(
-    CMFCRibbonSeparator* pThis, CDC* /*pDC*/)
-{
-    if (!pThis) return;
+    CMFCRibbonSeparator* pThis, CDC* pDC) {
+    using openmfc::detail::FrameCompatibleVirtualCall;
+    if (::IsRectEmpty(reinterpret_cast<const RECT*>(&pThis->m_rect))) return;
+    CRect bounds=pThis->m_rect;
+    if (pThis->m_bQuickAccessMode) {
+        bounds.left=(bounds.left+bounds.right)/2-1; bounds.right=bounds.left+2;
+        bounds.DeflateRect(0,3);
+        FrameCompatibleVirtualCall<0x568>(CMFCVisualManager::GetInstance(),&CMFCVisualManager::OnDrawRibbonQuickAccessToolBarSeparator,pDC,pThis,bounds);
+        return;
+    }
+    if (pThis->m_bIsHoriz) { bounds.top=(bounds.top+bounds.bottom)/2; bounds.bottom=bounds.top+1; }
+    else { bounds.left=(bounds.left+bounds.right)/2; bounds.right=bounds.left+1; bounds.DeflateRect(0,5); }
+    auto* menu=pThis->m_pParentMenu;
+    auto* parent=menu ? reinterpret_cast<CWnd*>(menu) : reinterpret_cast<CWnd*>(impl__GetTopLevelRibbonBar_CMFCRibbonBaseElement__QEBAPEAVCMFCRibbonBar__XZ(pThis));
+    if (!parent) return;
+    int saved=0;
+    if (pThis->m_bIsDefaultMenuLook && menu) {
+        saved=menu->m_bDisableSideBarInXPMode;
+        bounds.left+=2+2*FrameCompatibleVirtualCall<0x5c8>(CMFCVisualManager::GetInstance(),&CMFCVisualManager::GetMenuImageMargin);
+        menu->m_bDisableSideBarInXPMode=0;
+    }
+    FrameCompatibleVirtualCall<0xa0>(CMFCVisualManager::GetInstance(),&CMFCVisualManager::OnDrawSeparator,pDC,reinterpret_cast<CBasePane*>(parent),bounds,BOOL(!pThis->m_bIsHoriz));
+    if (pThis->m_pParentMenu) pThis->m_pParentMenu->m_bDisableSideBarInXPMode=saved;
 }
-// CMFCRibbonSeparator::OnDrawOnList(CDC*, CString, int, CRect, int, int) --
-// retail (RVA 0xfa80) stores the list index into the +0x148 member, adjusts
-// the DC text color and renders the separator through the parent bar's
-// text-drawing virtual.  None of that state is modeled.
-// TODO(clean-room): transcribed partially -- separator list drawing is not
-// modeled.
+// Retail mfc140u RVA 0xfa80: draw the list text with the disabled flag temporarily cleared.
 // Symbol: ?OnDrawOnList@CMFCRibbonSeparator@@MEAAXPEAVCDC@@V?$CStringT@_WV?$StrTraitMFC_DLL@_WV?$ChTraitsCRT@_W@ATL@@@@@ATL@@HVCRect@@HH@Z
 extern "C" void MS_ABI impl__OnDrawOnList_CMFCRibbonSeparator__MEAAXPEAVCDC__V__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL__HVCRect__HH_Z(
-    CMFCRibbonSeparator* pThis, CDC* /*pDC*/, CString /*strText*/, int /*nTextOffset*/,
-    CRect /*rect*/, int /*bIsHighlighted*/, int /*bIsDisabled*/)
-{
-    if (!pThis) return;
+    CMFCRibbonSeparator* pThis, CDC* pDC, CString text, int offset, CRect bounds, int, int) {
+    BOOL saved=pThis->m_bIsDisabled; pThis->m_bIsDisabled=FALSE;
+    bounds.DeflateRect(3,0); bounds.left+=offset;
+    openmfc::ribbon_side::VSlot<int (MS_ABI*)(void*,const wchar_t*,int,CRect*,UINT)>(pDC,0xe0)(pDC,text,text.GetLength(),&bounds,0x824);
+    pThis->m_bIsDisabled=saved;
 }
 CMFCRibbonSeparator::CMFCRibbonSeparator() { OpenMfcInstallRetailVft_CMFCRibbonSeparator(this); }
 CMFCRibbonSeparator::~CMFCRibbonSeparator() {}
