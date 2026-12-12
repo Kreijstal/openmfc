@@ -1038,14 +1038,17 @@ extern "C" void MS_ABI impl__OnEraseTabsButton_CMFCVisualManagerOffice2003__UEAA
         return;
     }
     HRGN region=::CreateRectRgnIndirect(reinterpret_cast<RECT*>(&rect));
-    ::SelectClipRgn(pDC->m_hDC,region);
+    // Retail CDC::SelectClipRgn (0x2a2e20) updates both distinct DC handles.
+    if (pDC->m_hDC!=pDC->m_hAttribDC) ::SelectClipRgn(pDC->m_hDC,region);
+    if (pDC->m_hAttribDC) ::SelectClipRgn(pDC->m_hAttribDC,region);
     CRect client,tabs;
     ::GetClientRect(pWndTab->m_hWnd,reinterpret_cast<RECT*>(&client));
     RetailControlCall<void>(pWndTab,98,&tabs);
     if (VisualTab(pWndTab).location==0) client.top=tabs.top; else client.bottom=tabs.bottom;
     ::MapWindowPoints(pWndTab->m_hWnd,pButton?pButton->m_hWnd:nullptr,reinterpret_cast<POINT*>(&client),2);
     RetailControlCall<void>(pThis,62,pDC,client,pWndTab);
-    ::SelectClipRgn(pDC->m_hDC,nullptr);
+    if (pDC->m_hDC!=pDC->m_hAttribDC) ::SelectClipRgn(pDC->m_hDC,nullptr);
+    if (pDC->m_hAttribDC) ::SelectClipRgn(pDC->m_hAttribDC,nullptr);
     ::DeleteObject(region);
 }
 // Symbol: ?OnEraseTabsFrame@CMFCVisualManagerOffice2003@@UEAAHPEAVCDC@@VCRect@@PEBVCMFCBaseTabCtrl@@@Z
