@@ -173,7 +173,8 @@ inline HRESULT Bind(Accessor* a, IUnknown* rowset) {
         offset=status+4;
         b.iOrdinal=c.iOrdinal; b.wType=c.wType; b.cbMaxLen=c.ulColumnSize;
         b.bPrecision=c.bPrecision; b.bScale=c.bScale;
-        b.dwMemOwner=skip?DBMEMOWNER_CLIENTOWNED:static_cast<DBMEMOWNER>((c.wType>>14)&1);
+        // mfc140u 0x238c7d..0x238c80: BLOB BYREF bindings are client-owned.
+        b.dwMemOwner=(skip || a->clientOwned[i])?DBMEMOWNER_CLIENTOWNED:static_cast<DBMEMOWNER>((c.wType>>14)&1);
         b.obValue=data; b.obLength=length; b.obStatus=status;
         b.dwPart=skip?0:DBPART_VALUE;
         if(length) b.dwPart|=DBPART_LENGTH;
