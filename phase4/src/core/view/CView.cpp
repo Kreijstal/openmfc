@@ -4,6 +4,7 @@
 #define OPENMFC_APPCORE_IMPL
 
 #include "detail/DocviewSupport.h"
+#include "detail/OleDialogAbi.h"
 
 #include "openmfc/afxole.h"
 #include "openmfc/afxmfc.h"
@@ -185,8 +186,26 @@ extern "C" void MS_ABI impl__OnEndPrintPreview_CView__MEAAXPEAVCDC__PEAUCPrintIn
 extern "C" void MS_ABI impl__OnFilePrint_CView__IEAAXXZ(CView* pThis) { if (pThis && pThis->m_hWnd) ::InvalidateRect(pThis->m_hWnd, nullptr, TRUE); }
 // Symbol: ?OnFilePrintPreview@CView@@IEAAXXZ
 extern "C" void MS_ABI impl__OnFilePrintPreview_CView__IEAAXXZ(CView* pThis) { if (pThis && pThis->m_hWnd) ::ShowWindow(pThis->m_hWnd, SW_SHOW); }
+extern "C" LONGLONG MS_ABI impl__Default_CWnd__IEAA_JXZ(CWnd*);
+extern "C" CFrameWnd* MS_ABI impl__GetParentFrame_CWnd__QEBAPEAVCFrameWnd__XZ(const CWnd*);
+extern "C" void MS_ABI impl__SetActiveView_CFrameWnd__QEAAXPEAVCView__H_Z(CFrameWnd*, CView*, BOOL);
 // Symbol: ?OnMouseActivate@CView@@IEAAHPEAVCWnd@@II@Z
-extern "C" int MS_ABI impl__OnMouseActivate_CView__IEAAHPEAVCWnd__II_Z(CView*, CWnd*, unsigned int, unsigned int) { return MA_ACTIVATE; }
+// Retail RVA 0x277a00: honor Default(), then activate the view or restore its focus.
+extern "C" int MS_ABI impl__OnMouseActivate_CView__IEAAHPEAVCWnd__II_Z(
+    CView* pThis, CWnd*, unsigned int, unsigned int) {
+    const LONGLONG result = impl__Default_CWnd__IEAA_JXZ(pThis);
+    if (static_cast<UINT>(result) - 3u <= 1u) return static_cast<int>(result);
+    auto* frame = impl__GetParentFrame_CWnd__QEBAPEAVCFrameWnd__XZ(pThis);
+    if (frame) {
+        auto* active = frame->m_pViewActive;
+        HWND focus = ::GetFocus();
+        if (active == pThis && focus != pThis->m_hWnd && !::IsChild(pThis->m_hWnd, focus))
+            openmfc::ole_dialog_abi::Call<102,void>(pThis, TRUE, pThis, pThis);
+        else
+            impl__SetActiveView_CFrameWnd__QEAAXPEAVCView__H_Z(frame, pThis, TRUE);
+    }
+    return static_cast<int>(result);
+}
 // Symbol: ?PostNcDestroy@CView@@MEAAXXZ
 extern "C" void MS_ABI impl__PostNcDestroy_CView__MEAAXXZ(CView* pThis) {
     if (pThis && pThis->m_pDocument) pThis->m_pDocument->RemoveView(pThis);

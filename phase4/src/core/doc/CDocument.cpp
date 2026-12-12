@@ -24,6 +24,8 @@ extern "C" int MS_ABI impl__ShowWindow_CWnd__QEAAHH_Z(CWnd* pThis, int nCmdShow)
 extern "C" void* MS_ABI impl__SetFocus_CWnd__QEAAPEAV1_XZ(CWnd* pThis);
 // featurepack/CMFC_misc_stubs.cpp
 extern "C" void MS_ABI impl__AfxOleLockApp__YAXXZ();
+extern "C" void MS_ABI impl__AfxOleUnlockApp__YAXXZ();
+extern "C" AFX_MODULE_STATE* MS_ABI impl__AfxSetModuleState__YAPEAVAFX_MODULE_STATE__PEAV1__Z(AFX_MODULE_STATE*);
 
 extern void* g_retailVft_CDocument[];
 extern void* const g_retailVft_CDocument_XInitializeWithStream[];
@@ -555,7 +557,18 @@ extern "C" void MS_ABI impl__OnDocumentEvent_CDocument__UEAAXW4DocumentEvent_1__
     else if(eventId==3 && !openmfc::ole_dialog_abi::Call<14,BOOL>(handler))openmfc::ole_dialog_abi::Call<22,void>(handler,pThis); // 0x21c580
 }
 // Symbol: ?OnFinalRelease@CDocument@@UEAAXXZ
-extern "C" void MS_ABI impl__OnFinalRelease_CDocument__UEAAXXZ(CDocument* pThis) { if (pThis && pThis->m_bAutoDelete) delete pThis; }
+// Retail RVA 0x21acb0: preview documents relinquish the OLE lock, then close virtually.
+extern "C" void MS_ABI impl__OnFinalRelease_CDocument__UEAAXXZ(CDocument* pThis) {
+    if (pThis->m_bPreviewHandlerMode) {
+        if (pThis->m_bOLELocked) {
+            impl__AfxOleUnlockApp__YAXXZ();
+            pThis->m_bOLELocked = FALSE;
+        }
+        pThis->m_bAutoDelete = TRUE;
+    }
+    pThis->m_bFinalRelease = TRUE;
+    openmfc::ole_dialog_abi::Call<35,void>(pThis);
+}
 
 // Symbol: ?OnIdle@CDocument@@UEAAXXZ
 // Retail mfc140u RVA 0x21c620.
@@ -735,9 +748,8 @@ void CDocument::Serialize(CArchive& ar) { impl__Serialize_CDocument__UEAAXAEAVCA
 //
 // Every retail body opens with METHOD_PROLOGUE_EX_(CDocument, <Part>): the
 // part-to-document this-adjustment plus an AFX_MAINTAIN_STATE2 built from
-// CCmdTarget::m_pModuleState (doc+0x38) and popped on exit.  The module-state
-// push is NOT reproduced: OpenMFC's CCmdTarget is 32 bytes and has no stored
-// per-object module state to push.
+// CCmdTarget::m_pModuleState (doc+0x38) and popped on exit. ContextSensitiveHelp
+// reproduces this switch below; the other parts retain their existing handling.
 //
 // Retail virtual calls go through CDocument's vftable; the byte offsets named
 // below were identified from a CDocument-derived vftable in the ANSI twin
@@ -777,7 +789,11 @@ void CDocument::Serialize(CArchive& ar) { impl__Serialize_CDocument__UEAAXAEAVCA
 // module-state push/pop, then `mov $0x80004001,%eax`: always E_NOTIMPL, the
 // argument is never read.
 extern "C" long MS_ABI impl__ContextSensitiveHelp_XOleWindow_CDocument__UEAAJH_Z(void* pThisItf, int fEnterMode) {
-    (void)pThisItf; (void)fEnterMode;
+    (void)fEnterMode;
+    auto* document = DocFromPart(pThisItf, kXOleWindowOffset);
+    // METHOD_PROLOGUE's state switch uses document+0x38 (retail RVA 0x21dcb0).
+    auto* previous = impl__AfxSetModuleState__YAPEAVAFX_MODULE_STATE__PEAV1__Z(document->m_pModuleState);
+    impl__AfxSetModuleState__YAPEAVAFX_MODULE_STATE__PEAV1__Z(previous);
     return E_NOTIMPL;
 }
 
