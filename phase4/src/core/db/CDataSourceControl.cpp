@@ -409,11 +409,12 @@ extern "C" void MS_ABI impl__BindProp_CDataSourceControl__UEAAXPEAVCOleControlSi
             } else {
                 const char* ansi=*reinterpret_cast<char**>(reinterpret_cast<BYTE*>(meta+i)+0x28);
                 if(!ansi) continue;
-                int count=::MultiByteToWideChar(CP_ACP,0,ansi,-1,nullptr,0);
+                // Retail CString conversion at 0x1cd480 uses CP_THREAD_ACP.
+                int count=::MultiByteToWideChar(CP_THREAD_ACP,0,ansi,-1,nullptr,0);
                 CStringW wide;
                 if(count) {
                     wchar_t* text=wide.GetBuffer(count);
-                    ::MultiByteToWideChar(CP_ACP,0,ansi,-1,text,count);
+                    ::MultiByteToWideChar(CP_THREAD_ACP,0,ansi,-1,text,count);
                     wide.ReleaseBuffer();
                 }
                 if(std::wcscmp(wide.GetString(),site->m_strDataField.GetString())!=0) continue;
@@ -739,10 +740,11 @@ void ToVariant(S_DataSourceControl* p,VARIANT* result,int ordinal) {
         if(!result->bstrVal) impl__AfxThrowMemoryException__YAXXZ();
         break;
     case DBTYPE_STR: {
-        int count=::MultiByteToWideChar(CP_ACP,0,reinterpret_cast<char*>(value),-1,nullptr,0);
+        // Retail 0x23e9fa uses the CP_THREAD_ACP conversion at 0x1cd480.
+        int count=::MultiByteToWideChar(CP_THREAD_ACP,0,reinterpret_cast<char*>(value),-1,nullptr,0);
         result->vt=VT_BSTR; result->bstrVal=::SysAllocStringLen(nullptr,count?count-1:0);
         if(!result->bstrVal) impl__AfxThrowMemoryException__YAXXZ();
-        if(count) ::MultiByteToWideChar(CP_ACP,0,reinterpret_cast<char*>(value),-1,result->bstrVal,count);
+        if(count) ::MultiByteToWideChar(CP_THREAD_ACP,0,reinterpret_cast<char*>(value),-1,result->bstrVal,count);
         break;
     }
     case DBTYPE_NUMERIC: {
