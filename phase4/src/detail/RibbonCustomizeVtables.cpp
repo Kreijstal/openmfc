@@ -1,8 +1,28 @@
 #include <windows.h>
+#include <cstddef>
 #include <new>
 #ifndef MS_ABI
 #define MS_ABI
 #endif
+// Retail controls (0x2af6c0, 0x2b0a80, 0x2afdb0) use iterator 0x2b7840
+// to destroy 0xe8-byte elements backwards, then return/free the array cookie.
+static void* CustomizeControlDeletingDtor(void* p, unsigned int flags, void (MS_ABI *destroy)(void*)) {
+    if (flags & 2) {
+        auto* cookie = static_cast<std::size_t*>(p) - 1;
+        std::size_t remaining = *cookie;
+        auto destroyRest = [&]() {
+            while (remaining) destroy(static_cast<char*>(p) + --remaining * 0xe8);
+        };
+        try { destroyRest(); }
+        catch (...) { [&]() noexcept { destroyRest(); }(); throw; }
+        if (flags & 1) ::operator delete[](cookie);
+        return cookie;
+    }
+    destroy(p);
+    // Scalar flag 4 selects the no-op deallocator at retail 0x27d0.
+    if ((flags & 5) == 1) ::operator delete(p);
+    return p;
+}
 static void MS_ABI CustomizeNoop(void*) {} // retail 0x27d0
 static void MS_ABI CustomizeBeginModal(void* p) { ::EnableWindow(*reinterpret_cast<HWND*>(static_cast<char*>(p)+0x40),FALSE); } // 0x3780
 static void MS_ABI CustomizeEndModal(void* p) { ::EnableWindow(*reinterpret_cast<HWND*>(static_cast<char*>(p)+0x40),TRUE); } // 0x3790
@@ -102,7 +122,8 @@ extern "C" void impl__get_accValue_CWnd__UEAAJUtagVARIANT__PEAPEA_W_Z();
 extern "C" void impl__put_accName_CWnd__UEAAJUtagVARIANT__PEA_W_Z();
 extern "C" void impl__put_accValue_CWnd__UEAAJUtagVARIANT__PEA_W_Z();
 extern "C" void MS_ABI impl___1CMFCRibbonCommandsListBox__UEAA_XZ(void*);
-static void* MS_ABI CMFCRibbonCommandsListBox_DeletingDtor(void* p, unsigned int flags) { impl___1CMFCRibbonCommandsListBox__UEAA_XZ(p); if (flags & 1) ::operator delete(p); return p; }
+// Retail 0xf76f0: scalar flag 4 selects the no-op deallocator at 0x27d0.
+static void* MS_ABI CMFCRibbonCommandsListBox_DeletingDtor(void* p, unsigned int flags) { impl___1CMFCRibbonCommandsListBox__UEAA_XZ(p); if ((flags & 5) == 1) ::operator delete(p); return p; }
 extern void* const g_retailVft_CMFCRibbonCommandsListBox[98] = {
     (void*)&impl__GetRuntimeClass_CListBox__UEBAPEAUCRuntimeClass__XZ,   // 0 +0x0 0x294430
     (void*)&CMFCRibbonCommandsListBox_DeletingDtor,   // 1 +0x8 CMFCRibbonCommandsListBox::~CMFCRibbonCommandsListBox() [vector deleting]
@@ -309,7 +330,8 @@ extern "C" void impl__get_accValue_CWnd__UEAAJUtagVARIANT__PEAPEA_W_Z();
 extern "C" void impl__put_accName_CWnd__UEAAJUtagVARIANT__PEA_W_Z();
 extern "C" void impl__put_accValue_CWnd__UEAAJUtagVARIANT__PEA_W_Z();
 extern "C" void MS_ABI impl___1CMFCRibbonCustomizePropertyPage__UEAA_XZ(void*);
-static void* MS_ABI CMFCRibbonCustomizePropertyPage_DeletingDtor(void* p, unsigned int flags) { impl___1CMFCRibbonCustomizePropertyPage__UEAA_XZ(p); if (flags & 1) ::operator delete(p); return p; }
+// Retail 0xf9a00: scalar flag 4 selects the no-op deallocator at 0x27d0.
+static void* MS_ABI CMFCRibbonCustomizePropertyPage_DeletingDtor(void* p, unsigned int flags) { impl___1CMFCRibbonCustomizePropertyPage__UEAA_XZ(p); if ((flags & 5) == 1) ::operator delete(p); return p; }
 extern void* const g_retailVft_CMFCRibbonCustomizePropertyPage[111] = {
     (void*)&impl__GetRuntimeClass_CMFCRibbonCustomizePropertyPage__UEBAPEAUCRuntimeClass__XZ,   // 0 +0x0 0xf98b0
     (void*)&CMFCRibbonCustomizePropertyPage_DeletingDtor,   // 1 +0x8 CMFCRibbonCustomizePropertyPage::~CMFCRibbonCustomizePropertyPage() [vector deleting]
@@ -519,7 +541,8 @@ extern "C" void impl__get_accValue_CWnd__UEAAJUtagVARIANT__PEAPEA_W_Z();
 extern "C" void impl__put_accName_CWnd__UEAAJUtagVARIANT__PEA_W_Z();
 extern "C" void impl__put_accValue_CWnd__UEAAJUtagVARIANT__PEA_W_Z();
 extern "C" void MS_ABI impl___1CMFCRibbonKeyboardCustomizeDialog__UEAA_XZ(void*);
-static void* MS_ABI CMFCRibbonKeyboardCustomizeDialog_DeletingDtor(void* p, unsigned int flags) { impl___1CMFCRibbonKeyboardCustomizeDialog__UEAA_XZ(p); if (flags & 1) ::operator delete(p); return p; }
+// Retail 0x10cdf0: scalar flag 4 selects the no-op deallocator at 0x27d0.
+static void* MS_ABI CMFCRibbonKeyboardCustomizeDialog_DeletingDtor(void* p, unsigned int flags) { impl___1CMFCRibbonKeyboardCustomizeDialog__UEAA_XZ(p); if ((flags & 5) == 1) ::operator delete(p); return p; }
 extern void* const g_retailVft_CMFCRibbonKeyboardCustomizeDialog[101] = {
     (void*)&impl__GetRuntimeClass_CDialogEx__UEBAPEAUCRuntimeClass__XZ,   // 0 +0x0 0x3b5b0
     (void*)&CMFCRibbonKeyboardCustomizeDialog_DeletingDtor,   // 1 +0x8 CMFCRibbonKeyboardCustomizeDialog::~CMFCRibbonKeyboardCustomizeDialog() [vector deleting]
@@ -712,7 +735,7 @@ extern "C" void impl__get_accValue_CWnd__UEAAJUtagVARIANT__PEAPEA_W_Z();
 extern "C" void impl__put_accName_CWnd__UEAAJUtagVARIANT__PEA_W_Z();
 extern "C" void impl__put_accValue_CWnd__UEAAJUtagVARIANT__PEA_W_Z();
 extern "C" void MS_ABI impl___1CButton__UEAA_XZ(void*);
-static void* MS_ABI CButton_DeletingDtor(void* p, unsigned int flags) { impl___1CButton__UEAA_XZ(p); if (flags & 1) ::operator delete(p); return p; }
+static void* MS_ABI CButton_DeletingDtor(void* p, unsigned int flags) { return CustomizeControlDeletingDtor(p, flags, impl___1CButton__UEAA_XZ); }
 extern void* const g_retailVft_CButton[93] = {
     (void*)&impl__GetRuntimeClass_CButton__UEBAPEAUCRuntimeClass__XZ,   // 0 +0x0 0x289f40
     (void*)&CButton_DeletingDtor,   // 1 +0x8 CButton::~CButton() [vector deleting]
@@ -897,7 +920,7 @@ extern "C" void impl__get_accValue_CWnd__UEAAJUtagVARIANT__PEAPEA_W_Z();
 extern "C" void impl__put_accName_CWnd__UEAAJUtagVARIANT__PEA_W_Z();
 extern "C" void impl__put_accValue_CWnd__UEAAJUtagVARIANT__PEA_W_Z();
 extern "C" void MS_ABI impl___1CStatic__UEAA_XZ(void*);
-static void* MS_ABI CStatic_DeletingDtor(void* p, unsigned int flags) { impl___1CStatic__UEAA_XZ(p); if (flags & 1) ::operator delete(p); return p; }
+static void* MS_ABI CStatic_DeletingDtor(void* p, unsigned int flags) { return CustomizeControlDeletingDtor(p, flags, impl___1CStatic__UEAA_XZ); }
 extern void* const g_retailVft_CStatic[93] = {
     (void*)&impl__GetRuntimeClass_CStatic__UEBAPEAUCRuntimeClass__XZ,   // 0 +0x0 0x1c4b50
     (void*)&CStatic_DeletingDtor,   // 1 +0x8 CStatic::~CStatic() [vector deleting]
@@ -1087,7 +1110,7 @@ extern "C" void impl__get_accValue_CWnd__UEAAJUtagVARIANT__PEAPEA_W_Z();
 extern "C" void impl__put_accName_CWnd__UEAAJUtagVARIANT__PEA_W_Z();
 extern "C" void impl__put_accValue_CWnd__UEAAJUtagVARIANT__PEA_W_Z();
 extern "C" void MS_ABI impl___1CListBox__UEAA_XZ(void*);
-static void* MS_ABI CListBox_DeletingDtor(void* p, unsigned int flags) { impl___1CListBox__UEAA_XZ(p); if (flags & 1) ::operator delete(p); return p; }
+static void* MS_ABI CListBox_DeletingDtor(void* p, unsigned int flags) { return CustomizeControlDeletingDtor(p, flags, impl___1CListBox__UEAA_XZ); }
 extern void* const g_retailVft_CListBox[98] = {
     (void*)&impl__GetRuntimeClass_CListBox__UEBAPEAUCRuntimeClass__XZ,   // 0 +0x0 0x294430
     (void*)&CListBox_DeletingDtor,   // 1 +0x8 CListBox::~CListBox() [vector deleting]
@@ -1275,7 +1298,8 @@ extern "C" void impl__get_accValue_CWnd__UEAAJUtagVARIANT__PEAPEA_W_Z();
 extern "C" void impl__put_accName_CWnd__UEAAJUtagVARIANT__PEA_W_Z();
 extern "C" void impl__put_accValue_CWnd__UEAAJUtagVARIANT__PEA_W_Z();
 extern "C" void MS_ABI impl___1CMFCAcceleratorKeyAssignCtrl__UEAA_XZ(void*);
-static void* MS_ABI CMFCAcceleratorKeyAssignCtrl_DeletingDtor(void* p, unsigned int flags) { impl___1CMFCAcceleratorKeyAssignCtrl__UEAA_XZ(p); if (flags & 1) ::operator delete(p); return p; }
+// Retail 0x34a0: scalar flag 4 selects the no-op deallocator at 0x27d0.
+static void* MS_ABI CMFCAcceleratorKeyAssignCtrl_DeletingDtor(void* p, unsigned int flags) { impl___1CMFCAcceleratorKeyAssignCtrl__UEAA_XZ(p); if ((flags & 5) == 1) ::operator delete(p); return p; }
 extern void* const g_retailVft_CMFCAcceleratorKeyAssignCtrl[91] = {
     (void*)&impl__GetRuntimeClass_CEdit__UEBAPEAUCRuntimeClass__XZ,   // 0 +0x0 0x5f250
     (void*)&CMFCAcceleratorKeyAssignCtrl_DeletingDtor,   // 1 +0x8 CMFCAcceleratorKeyAssignCtrl::~CMFCAcceleratorKeyAssignCtrl() [vector deleting]

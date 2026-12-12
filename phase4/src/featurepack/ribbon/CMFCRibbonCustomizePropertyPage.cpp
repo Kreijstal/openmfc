@@ -1,6 +1,8 @@
 
 #include "detail/RibbonCustomizeSupport.h"
 
+extern "C" CRuntimeClass* MS_ABI impl__GetThisClass_CMFCRibbonCustomizeCategory__SAPEAUCRuntimeClass__XZ();
+
 using namespace openmfc::ribbon_customize;
 namespace {
 // Retail custom-category construction at 0xfa9a2: CObject, CString and UINT list.
@@ -8,8 +10,8 @@ struct CustomCategory : CObject {
     CString name;
     CList<UINT,UINT> commands;
     CRuntimeClass* GetRuntimeClass() const override {
-        static CRuntimeClass type={"CMFCRibbonCustomizeCategory",0x48,0xffff,nullptr,&CObject::GetThisClass,nullptr,nullptr};
-        return &type;
+        // Retail 0xf9750: GetRuntimeClass and GetThisClass return the same descriptor.
+        return impl__GetThisClass_CMFCRibbonCustomizeCategory__SAPEAUCRuntimeClass__XZ();
     }
 };
 static_assert(sizeof(CustomCategory)==0x48);
