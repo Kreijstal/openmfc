@@ -252,7 +252,8 @@ static void* MS_ABI ColorPopupMenuBar(void* popup) {
 }
 static void* MS_ABI DeleteColorPopup(void* popup, unsigned int flags) {
     impl___1CMFCColorPopupMenu__UEAA_XZ(popup);
-    if (flags & 1) impl___3_YAXPEAX_Z(popup);
+    // Retail 0x27fad: bit 2 selects the no-op sized delete at 0x27d0.
+    if ((flags & 5u) == 1u) impl___3_YAXPEAX_Z(popup);
     return popup;
 }
 static void* const* ColorPopupVft() {

@@ -12,6 +12,7 @@ extern void* const g_retailVft_CUserToolsManager[];
 extern void* const g_retailVft_CFrameImpl[];
 extern void* const g_retailVft_CMFCMenuBar[];
 extern void* const g_retailVft_CMFCPopupMenuBar[];
+void* const* RetailColorBarVft();
 extern void* const g_retailVft_CMFCPopupMenu[];
 extern void* const g_retailVft_CMFCToolBarMenuButtonsButton[];
 extern void* const g_retailVft_CGlobalUtils[];
@@ -43,6 +44,7 @@ inline bool HasRetailFrameFamilyVft(const void* object) {
            table == g_retailVft_CFrameImpl ||
            table == g_retailVft_CMFCMenuBar ||
            table == g_retailVft_CMFCPopupMenuBar ||
+           table == RetailColorBarVft() ||
            table == g_retailVft_CMFCPopupMenu ||
            table == g_retailVft_CMFCToolBarMenuButtonsButton ||
            table == g_retailVft_CGlobalUtils ||

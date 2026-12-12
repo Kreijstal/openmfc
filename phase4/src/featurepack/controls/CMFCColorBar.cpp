@@ -6,6 +6,11 @@
 
 #include <cstdlib>
 #include <cstring>
+#include <new>
+
+void* const* RetailColorBarVft();
+extern "C" void* MS_ABI impl___0CMFCPopupMenuBar__QEAA_XZ(void*);
+extern "C" void MS_ABI impl___1CMFCPopupMenuBar__UEAA_XZ(void*);
 
 // ---------------------------------------------------------------------------
 // Thunks this file calls.  C++ methods of this DLL exist only as impl__
@@ -48,6 +53,81 @@ static_assert(offsetof(RetailColorArray, m_nSize)    == 0x10, "CArray::m_nSize")
 static_assert(offsetof(RetailColorArray, m_nMaxSize) == 0x18, "CArray::m_nMaxSize");
 static_assert(offsetof(RetailColorArray, m_nGrowBy)  == 0x20, "CArray::m_nGrowBy");
 static_assert(sizeof(RetailColorArray) == 0x28, "CArray<DWORD,DWORD> is 0x28 bytes");
+
+using ColorArray = CArray<COLORREF, COLORREF>;
+using ColorList = CList<COLORREF, COLORREF>;
+
+// Retail constructor 0x24730; offsets verified against afxcolorbar.h.
+struct ColorBarTail {
+    int columns, rowsHorz, columnsVert;
+    int horzOffset, vertOffset, rowHeight;
+    int vertMargin, horzMargin;
+    BOOL stdColorDlg, enabled, tearOff, showDocColors, internal;
+    UINT commandID;
+    ColorArray colors;
+    ColorList documentColors;
+    CSize boxSize;
+    CPalette palette;
+    COLORREF selected, automatic;
+    CString autoLabel, otherLabel, docLabel;
+    void* parentButton;
+    void* propertyList;
+    void* ribbonButton;
+
+    ColorBarTail(int cols, int rows, int vertCols, UINT id, COLORREF color,
+                 COLORREF autoColor, const wchar_t* autoText,
+                 const wchar_t* otherText, const wchar_t* docText, void* button)
+        : columns(cols), rowsHorz(rows), columnsVert(vertCols),
+          horzOffset(0), vertOffset(0), vertMargin(4), horzMargin(4),
+          stdColorDlg(FALSE), enabled(TRUE), tearOff(FALSE),
+          showDocColors(TRUE), internal(FALSE), commandID(id),
+          documentColors(10), boxSize(0, 0), selected(color), automatic(autoColor),
+          autoLabel(autoText ? autoText : L""),
+          otherLabel(otherText ? otherText : L""),
+          docLabel(docText ? docText : L""), parentButton(button),
+          propertyList(nullptr), ribbonButton(nullptr) {}
+};
+constexpr std::size_t kColorBarTail = 0x1420;
+#define COLOR_BAR_OFFSET(member, offset) \
+    static_assert(kColorBarTail + offsetof(ColorBarTail, member) == offset, #member)
+COLOR_BAR_OFFSET(columns, 0x1420);
+COLOR_BAR_OFFSET(rowsHorz, 0x1424);
+COLOR_BAR_OFFSET(columnsVert, 0x1428);
+COLOR_BAR_OFFSET(horzOffset, 0x142c);
+COLOR_BAR_OFFSET(vertOffset, 0x1430);
+COLOR_BAR_OFFSET(rowHeight, 0x1434);
+COLOR_BAR_OFFSET(vertMargin, 0x1438);
+COLOR_BAR_OFFSET(horzMargin, 0x143c);
+COLOR_BAR_OFFSET(stdColorDlg, 0x1440);
+COLOR_BAR_OFFSET(enabled, 0x1444);
+COLOR_BAR_OFFSET(tearOff, 0x1448);
+COLOR_BAR_OFFSET(showDocColors, 0x144c);
+COLOR_BAR_OFFSET(internal, 0x1450);
+COLOR_BAR_OFFSET(commandID, 0x1454);
+COLOR_BAR_OFFSET(colors, 0x1458);
+COLOR_BAR_OFFSET(documentColors, 0x1480);
+COLOR_BAR_OFFSET(boxSize, 0x14b8);
+COLOR_BAR_OFFSET(palette, 0x14c0);
+COLOR_BAR_OFFSET(selected, 0x14d0);
+COLOR_BAR_OFFSET(automatic, 0x14d4);
+COLOR_BAR_OFFSET(autoLabel, 0x14d8);
+COLOR_BAR_OFFSET(otherLabel, 0x14e0);
+COLOR_BAR_OFFSET(docLabel, 0x14e8);
+COLOR_BAR_OFFSET(parentButton, 0x14f0);
+COLOR_BAR_OFFSET(propertyList, 0x14f8);
+COLOR_BAR_OFFSET(ribbonButton, 0x1500);
+#undef COLOR_BAR_OFFSET
+static_assert(sizeof(ColorBarTail) + kColorBarTail == 0x1508, "retail color bar size");
+static_assert(sizeof(CMFCPopupMenuBar) == kColorBarTail, "retail popup bar base");
+static_assert(offsetof(CMFCToolBar, m_bLocked) == 0x10b8, "retail locked flag");
+struct ColorButtonDialogView {
+    unsigned char base[0xbb8];
+    BOOL alternateDialog;
+};
+static_assert(offsetof(ColorButtonDialogView, alternateDialog) == 0xbb8, "parent dialog flag");
+ColorBarTail* ColorTail(void* p) {
+    return reinterpret_cast<ColorBarTail*>(static_cast<unsigned char*>(p) + kColorBarTail);
+}
 
 inline HGDIOBJ GdiHandle(const void* pGdiObject) {
     return static_cast<const CGdiObject*>(pGdiObject)->m_hObject;
@@ -988,22 +1068,43 @@ extern "C" void* MS_ABI impl___0CMFCColorBar__IEAA_AEAV0_I_Z(void* pThis, void* 
     return pThis;
 }
 // Symbol: ??0CMFCColorBar@@IEAA@AEBV?$CArray@KK@@KPEB_W11AEAV?$CList@KK@@HHHKIPEAVCMFCColorButton@@@Z
+// Retail RVA 0x24730. The tail's member initializers unwind in reverse order;
+// a failure while copying also destroys the complete tail and then the base.
 extern "C" void* MS_ABI impl___0CMFCColorBar__IEAA_AEBV__CArray_KK__KPEB_W11AEAV__CList_KK__HHHKIPEAVCMFCColorButton___Z(
-    void* pThis, const void* array, COLORREF count, const wchar_t* name,
-    const wchar_t* otherName, const wchar_t* docName, void* list, int row, int col,
-    int unknown, COLORREF automaticColor, UINT commandId, void* colorButton) {
-    (void)array;
-    (void)count;
-    (void)name;
-    (void)otherName;
-    (void)docName;
-    (void)automaticColor;
-    (void)commandId;
-    (void)list;
-    (void)row;
-    (void)col;
-    (void)unknown;
-    (void)colorButton;
+    void* pThis, const void* array, COLORREF selected, const wchar_t* autoLabel,
+    const wchar_t* otherLabel, const wchar_t* docLabel, void* list, int columns,
+    int rowsHorz, int columnsVert, COLORREF automaticColor, UINT commandId,
+    void* colorButton) {
+    impl___0CMFCPopupMenuBar__QEAA_XZ(pThis);
+    *static_cast<void* const**>(pThis) = RetailColorBarVft();
+    ColorBarTail* tail = nullptr;
+    try {
+        tail = new (ColorTail(pThis)) ColorBarTail(columns, rowsHorz, columnsVert,
+            commandId, selected, automaticColor, autoLabel, otherLabel, docLabel,
+            colorButton);
+        const auto* source = static_cast<const RetailColorArray*>(array);
+        auto* colors = reinterpret_cast<RetailColorArray*>(&tail->colors);
+        RetailColorArraySetSize(colors, source->m_nSize);
+        for (int i = 0; i < source->m_nSize;
+             i = static_cast<int>(static_cast<unsigned int>(i) + 1u)) {
+            if (i < 0 || i >= colors->m_nSize)
+                impl__AfxThrowInvalidArgException__YAXXZ();
+            colors->m_pData[i] = source->m_pData[i];
+        }
+        // Retail 0x248f7 rejects a null reference, including an empty array.
+        if (!list) impl__AfxThrowInvalidArgException__YAXXZ();
+        auto* documents = static_cast<const ColorList*>(list);
+        auto position = documents->GetHeadPosition();
+        while (position != nullptr)
+            tail->documentColors.AddTail(documents->GetNext(position));
+        static_cast<CMFCToolBar*>(pThis)->m_bLocked = TRUE;
+        if (colorButton)
+            tail->stdColorDlg = !static_cast<ColorButtonDialogView*>(colorButton)->alternateDialog;
+    } catch (...) {
+        if (tail) tail->ColorBarTail::~ColorBarTail();
+        impl___1CMFCPopupMenuBar__UEAA_XZ(pThis);
+        throw;
+    }
     return pThis;
 }
 // Symbol: ??0CMFCColorBar@@IEAA@AEBV?$CArray@KK@@KPEB_W11AEAV?$CList@KK@@HKIPEAVCMFCRibbonColorButton@@@Z
@@ -1023,30 +1124,10 @@ extern "C" void* MS_ABI impl___0CMFCColorBar__IEAA_AEBV__CArray_KK__KPEB_W11AEAV
 extern "C" void* MS_ABI impl___0CMFCColorBar__QEAA_XZ(void* pThis) {
     return pThis;
 }
-// ~CMFCColorBar().  Retail (RVA 0x24de0, mfc140u):
-//     vfptr = CMFCColorBar vftable (0x1802e0498, mfc140u);
-//     release the CStrings at +0x14e8, +0x14e0, +0x14d8 (lock-decrement of
-//       nRefs at CStringData+0x10, CStringData = pszData-0x18; at <= 0 the
-//       string manager's vslot 1 frees it);
-//     +0x14c0 (m_Palette): vfptr = 0x1802e0468, then the non-exported base
-//       destructor 0x18001c6f0 (stores vftable 0x1802dddd8, calls
-//       CGdiObject::DeleteObject 0x1802a3f60);
-//     +0x1480 (m_lstDocColors): vfptr = 0x1802dff48, then the non-exported
-//       0x180008350;
-//     +0x1458 (m_colors): the non-exported 0x18001b85c (stores vftable
-//       0x1802ddbe0, then frees m_pData);
-//     tail-jump ~CMFCPopupMenuBar (0x1800bc0f0).
-//   (all addresses mfc140u; member names from afxcolorbar.h member order)
-// STUB: every constructor thunk in this file is still a stub that returns
-// pThis without constructing anything (no base CMFCPopupMenuBar, no
-// CString/CPalette/CList/CArray members), so the member slots this
-// destructor would release hold whatever the caller's allocator left there.
-// Transcribing it before the constructors exist would free garbage pointers.
-// It must be implemented together with ??0CMFCColorBar@@QEAA@XZ (and the
-// other constructors), and needs non-exported template destructors
-// (CList<COLORREF> / CArray<COLORREF>) plus the CMFCColorBar and member
-// vftables, none of which OpenMFC has.
+// Retail RVA 0x24de0: labels, palette, document list, color array, then base.
 // Symbol: ??1CMFCColorBar@@UEAA@XZ
 extern "C" void MS_ABI impl___1CMFCColorBar__UEAA_XZ(void* pThis) {
-    (void)pThis;
+    *static_cast<void* const**>(pThis) = RetailColorBarVft();
+    ColorTail(pThis)->ColorBarTail::~ColorBarTail();
+    impl___1CMFCPopupMenuBar__UEAA_XZ(pThis);
 }
