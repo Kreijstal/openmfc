@@ -7,6 +7,7 @@
 
 #include <cstring>
 #include <array>
+#include <memory>
 
 extern "C" void* MS_ABI impl___0CMFCToolBarMenuButton__QEAA_XZ(void*);
 extern "C" void* MS_ABI impl___0CMFCToolBarMenuButton__QEAA_IPEAUHMENU____HPEB_WH_Z(void*,UINT,HMENU,int,const wchar_t*,int);
@@ -26,6 +27,7 @@ extern "C" CRuntimeClass* MS_ABI impl__GetThisClass_CFrameWnd__SAPEAUCRuntimeCla
 extern "C" CWinThread* MS_ABI impl__AfxGetThread__YAPEAVCWinThread__XZ();
 extern "C" CFrameWnd* MS_ABI impl__GetTopLevelFrame_CWnd__QEBAPEAVCFrameWnd__XZ(const CWnd*);
 extern "C" void* impl__g_pTopLevelFrame__3PEAVCFrameWnd__EA;
+extern "C" void* impl__afxUserToolsManager__3PEAVCUserToolsManager__EA;
 extern "C" void MS_ABI impl__CommonInit_CMFCRibbonGalleryMenuButton__IEAAXXZ(void*);
 extern void* const g_retailVft_CMFCRibbonGalleryMenuButton[65];
 namespace {
@@ -45,28 +47,42 @@ template<class R,class... A> R MenuCall(void* p,size_t slot,A... args) {
 }
 CMFCRibbonGallery* Gallery(void* p) { return &static_cast<GalleryMenuLayout*>(p)->gallery; }
 void Install(void* p) { *static_cast<void* const**>(p)=g_retailVft_CMFCRibbonGalleryMenuButton; }
+struct MenuStorageDeleter { void operator()(void* p) const { ::operator delete(p); } };
+struct GalleryDeleter { void operator()(CMFCRibbonGallery* p) const { p->CMFCRibbonGallery::~CMFCRibbonGallery(); } };
+using MenuBaseGuard=std::unique_ptr<void,decltype(&impl___1CMFCToolBarMenuButton__UEAA_XZ)>;
+using GalleryGuard=std::unique_ptr<CMFCRibbonGallery,GalleryDeleter>;
 }
 
 // Retail RVA 0x114d50.
 // Symbol: ??0CMFCRibbonGalleryMenuButton@@IEAA@XZ
 extern "C" void* MS_ABI impl___0CMFCRibbonGalleryMenuButton__IEAA_XZ(void* pThis) {
- impl___0CMFCToolBarMenuButton__QEAA_XZ(pThis); Install(pThis);
+ impl___0CMFCToolBarMenuButton__QEAA_XZ(pThis);
+ // Retail unwind maps 0x3811e9/0x381215/0x381241 unwind gallery, then base.
+ MenuBaseGuard base(pThis,&impl___1CMFCToolBarMenuButton__UEAA_XZ); Install(pThis);
  new(Gallery(pThis)) CMFCRibbonGallery();
- impl__CommonInit_CMFCRibbonGalleryMenuButton__IEAAXXZ(pThis); return pThis;
+ GalleryGuard gallery(Gallery(pThis));
+ impl__CommonInit_CMFCRibbonGalleryMenuButton__IEAAXXZ(pThis);
+ gallery.release(); base.release(); return pThis;
 }
 // Retail RVA 0x114de0.
 // Symbol: ??0CMFCRibbonGalleryMenuButton@@QEAA@IHPEB_WAEAVCMFCToolBarImages@@@Z
 extern "C" void* MS_ABI impl___0CMFCRibbonGalleryMenuButton__QEAA_IHPEB_WAEAVCMFCToolBarImages___Z(void* pThis,UINT id,int image,const wchar_t* text,CMFCToolBarImages& images) {
- impl___0CMFCToolBarMenuButton__QEAA_IPEAUHMENU____HPEB_WH_Z(pThis,id,nullptr,image,text,0); Install(pThis);
+ impl___0CMFCToolBarMenuButton__QEAA_IPEAUHMENU____HPEB_WH_Z(pThis,id,nullptr,image,text,0);
+ MenuBaseGuard base(pThis,&impl___1CMFCToolBarMenuButton__UEAA_XZ); Install(pThis);
  impl___0CMFCRibbonGallery__QEAA_IPEB_WHHAEAVCMFCToolBarImages___Z(Gallery(pThis),0,L"",-1,-1,&images);
- impl__CommonInit_CMFCRibbonGalleryMenuButton__IEAAXXZ(pThis); return pThis;
+ GalleryGuard gallery(Gallery(pThis));
+ impl__CommonInit_CMFCRibbonGalleryMenuButton__IEAAXXZ(pThis);
+ gallery.release(); base.release(); return pThis;
 }
 // Retail RVA 0x114e50.
 // Symbol: ??0CMFCRibbonGalleryMenuButton@@QEAA@IHPEB_WIH@Z
 extern "C" void* MS_ABI impl___0CMFCRibbonGalleryMenuButton__QEAA_IHPEB_WIH_Z(void* pThis,UINT id,int image,const wchar_t* text,UINT palette,int width) {
- impl___0CMFCToolBarMenuButton__QEAA_IPEAUHMENU____HPEB_WH_Z(pThis,id,nullptr,image,text,0); Install(pThis);
+ impl___0CMFCToolBarMenuButton__QEAA_IPEAUHMENU____HPEB_WH_Z(pThis,id,nullptr,image,text,0);
+ MenuBaseGuard base(pThis,&impl___1CMFCToolBarMenuButton__UEAA_XZ); Install(pThis);
  impl___0CMFCRibbonGallery__QEAA_IPEB_WHHIH_Z(Gallery(pThis),0,L"",-1,-1,palette,width);
- impl__CommonInit_CMFCRibbonGalleryMenuButton__IEAAXXZ(pThis); return pThis;
+ GalleryGuard gallery(Gallery(pThis));
+ impl__CommonInit_CMFCRibbonGalleryMenuButton__IEAAXXZ(pThis);
+ gallery.release(); base.release(); return pThis;
 }
 // Retail RVA 0x114ed0.
 // Symbol: ??1CMFCRibbonGalleryMenuButton@@UEAA@XZ
@@ -106,7 +122,10 @@ extern "C" void MS_ABI impl__CopyFrom_CMFCRibbonGalleryMenuButton__UEAAXAEBVCMFC
 // Retail RVA 0x114d10.
 // Symbol: ?CreateObject@CMFCRibbonGalleryMenuButton@@SAPEAVCObject@@XZ
 extern "C" void* MS_ABI impl__CreateObject_CMFCRibbonGalleryMenuButton__SAPEAVCObject__XZ() {
- return impl___0CMFCRibbonGalleryMenuButton__IEAA_XZ(::operator new(sizeof(GalleryMenuLayout)));
+ // Retail unwind map 0x3713d5 calls operator delete if construction throws.
+ std::unique_ptr<void,MenuStorageDeleter> allocation(::operator new(sizeof(GalleryMenuLayout)));
+ auto* result=impl___0CMFCRibbonGalleryMenuButton__IEAA_XZ(allocation.get());
+ allocation.release(); return result;
 }
 // Retail RVA 0x114fd0.
 // Symbol: ?CreatePopupMenu@CMFCRibbonGalleryMenuButton@@UEAAPEAVCMFCPopupMenu@@XZ
@@ -118,7 +137,10 @@ extern "C" void* MS_ABI impl__CreatePopupMenu_CMFCRibbonGalleryMenuButton__UEAAP
  if (!g->m_arIcons.GetSize()) impl__CreateIcons_CMFCRibbonGallery__IEAAXXZ(g);
  impl__SelectItem_CMFCRibbonGallery__QEAAXH_Z(g,impl__GetLastSelectedItem_CMFCRibbonGallery__SAHI_Z(g->m_nPaletteID?g->m_nPaletteID:g->m_nID));
  for (INT_PTR i=0;i<g->m_arSubItems.GetSize();++i) MenuCall<void>(g->m_arSubItems[i],0x278,g->m_pRibbonBar);
- auto* menu=static_cast<CMFCRibbonPanelMenu*>(impl___0CMFCRibbonPanelMenu__QEAA_PEAVCMFCRibbonGallery___Z(::operator new(sizeof(CMFCRibbonPanelMenu)),g));
+ // Retail unwind map 0x378501 owns the allocation until construction returns.
+ std::unique_ptr<void,MenuStorageDeleter> allocation(::operator new(sizeof(CMFCRibbonPanelMenu)));
+ auto* menu=static_cast<CMFCRibbonPanelMenu*>(impl___0CMFCRibbonPanelMenu__QEAA_PEAVCMFCRibbonGallery___Z(allocation.get(),g));
+ allocation.release();
  menu->m_wndRibbonBar.m_bIsMenuMode=TRUE;
  CSize icon; MenuCall<void>(g,0x528,&icon);
  int columns=g->m_nIconsInRow;
@@ -132,7 +154,12 @@ namespace {
 static void MS_ABI GMNoop(void*) {} // retail 0x27d0
 static uintptr_t MS_ABI GMZero(void*) { return 0; } // retail 0x71e0
 static int MS_ABI GMTrue(void*) { return 1; } // retail 0x3a60
-static int MS_ABI GMEditable(void* p) { return static_cast<CMFCToolBarButton*>(p)->CMFCToolBarButton::IsEditable(); }
+static int MS_ABI GMEditable(void* p) {
+ auto* button=static_cast<CMFCToolBarButton*>(p);
+ auto* tools=static_cast<CUserToolsManager*>(impl__afxUserToolsManager__3PEAVCUserToolsManager__EA);
+ if (tools && tools->m_uiCmdToolsDummy==button->m_nID) return FALSE; // Retail 0x23792.
+ return button->CMFCToolBarButton::IsEditable();
+}
 static int MS_ABI GMContext(void* p,CWnd* wnd) { return MenuCall<int>(p,0x50,wnd,0); }
 static int MS_ABI GMDropped(void* p) { return static_cast<MenuButtonFields*>(p)->popup!=nullptr; }
 static CRect* MS_ABI GMRect(void* p,CRect* out) { *out=static_cast<CMFCToolBarButton*>(p)->m_rect; return out; }
@@ -171,7 +198,8 @@ extern "C" void impl__SetImage_CMFCToolBarButton__UEAAXH_Z();
 extern "C" void impl__SetRadio_CMFCToolBarMenuButton__UEAAXXZ();
 extern "C" void impl__SetTearOff_CMFCToolBarMenuButton__UEAAXI_Z();
 extern "C" void MS_ABI impl___1CMFCRibbonGalleryMenuButton__UEAA_XZ(void*);
-static void* MS_ABI CMFCRibbonGalleryMenuButton_DeletingDtor(void* p, unsigned int flags) { impl___1CMFCRibbonGalleryMenuButton__UEAA_XZ(p); if (flags & 1) ::operator delete(p); return p; }
+// Retail 0x114da4: flag 0x4 selects the no-op at 0x27d0 instead of free.
+static void* MS_ABI CMFCRibbonGalleryMenuButton_DeletingDtor(void* p, unsigned int flags) { impl___1CMFCRibbonGalleryMenuButton__UEAA_XZ(p); if ((flags & 5) == 1) ::operator delete(p); return p; }
 extern void* const g_retailVft_CMFCRibbonGalleryMenuButton[65] = {
     (void*)&impl__GetRuntimeClass_CMFCRibbonGalleryMenuButton__UEBAPEAUCRuntimeClass__XZ,   // 0 +0x0 0x114d40
     (void*)&CMFCRibbonGalleryMenuButton_DeletingDtor,   // 1 +0x8 CMFCRibbonGalleryMenuButton::~CMFCRibbonGalleryMenuButton() [vector deleting]

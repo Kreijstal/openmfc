@@ -11,6 +11,8 @@
 #include <cwchar>
 #include <array>
 #include <algorithm>
+#include <memory>
+#include <type_traits>
 
 // These are existing method thunks, not C++ member calls: CString storage in the
 // retail object is manipulated through its CSimpleStringT/CStringT exports.
@@ -128,17 +130,25 @@ void MS_ABI DrawColorMenu(void* self,CDC* dc) {
 }
 void* MS_ABI DeleteColorMenu(void* self,unsigned flags) {
  static_cast<CMFCRibbonButton*>(self)->CMFCRibbonButton::~CMFCRibbonButton();
- if (flags&1) ::operator delete(self); return self;
+ // Retail 0xd7eb4: flag 0x4 selects the no-op at 0x27d0 instead of free.
+ if ((flags&5)==1) ::operator delete(self); return self;
 }
 ColorMenuLayout* MakeColorMenu(CMFCRibbonColorButton* owner,const wchar_t* label,int type,int checked) {
  auto* p=static_cast<ColorMenuLayout*>(::operator new(sizeof(ColorMenuLayout)));
- new(&p->base) CMFCRibbonButton(); p->base.SetText(label); p->base.m_nID=0;
+ // Retail factory unwind map 0x378501 frees storage on construction failure.
+ auto freeStorage=[](void* storage) { ::operator delete(storage); };
+ std::unique_ptr<void,decltype(freeStorage)> allocation(p,freeStorage);
+ new(&p->base) CMFCRibbonButton();
+ auto destroyBase=[](CMFCRibbonButton* base) { base->CMFCRibbonButton::~CMFCRibbonButton(); };
+ std::unique_ptr<CMFCRibbonButton,decltype(destroyBase)> base(&p->base,destroyBase);
+ p->base.SetText(label); p->base.m_nID=0;
  p->base.m_nSmallImageIndex=p->base.m_nLargeImageIndex=-1;
  p->base.m_bIsChecked=checked; p->owner=owner; p->type=type;
  static const auto table=[] { std::array<void*,162> t; std::copy_n(g_retailVft_CMFCRibbonButton,162,t.begin());
  t[0]=reinterpret_cast<void*>(&impl__GetThisClass_CMFCRibbonColorMenuButton__SAPEAUCRuntimeClass__XZ);
  t[1]=reinterpret_cast<void*>(&DeleteColorMenu); t[0x2e0/8]=reinterpret_cast<void*>(&CopyColorMenu); t[0x308/8]=reinterpret_cast<void*>(&DrawColorMenu); return t; }();
- *reinterpret_cast<void* const**>(p)=table.data(); return p;
+ *reinterpret_cast<void* const**>(p)=table.data();
+ base.release(); allocation.release(); return p;
 }
 }
 
@@ -266,10 +276,13 @@ extern "C" void MS_ABI impl__DrawImage_CMFCRibbonColorButton__MEAAXPEAVCDC__W4Ri
         DrawingManagerLayout manager{nullptr,dc};
         impl__DrawRect_CDrawingManager__QEAAXAEBVCRect__KK_Z(&manager,&bar,color,border);
     } else {
-        HBRUSH brush=::CreateSolidBrush(color|0x02000000UL);
+        // Retail 0xf44aa assembles PALETTERGB from the three color bytes.
+        HBRUSH brush=::CreateSolidBrush((color&0x00ffffffUL)|0x02000000UL);
+        if (!brush) AfxThrowResourceException(); // CBrush constructor, 0x2a409f.
+        auto deleteBrush=[](HBRUSH handle) { ::DeleteObject(handle); };
+        std::unique_ptr<std::remove_pointer_t<HBRUSH>,decltype(deleteBrush)> brushGuard(brush,deleteBrush);
         ::FillRect(static_cast<HDC>(dc->m_hDC),ColorRect(&bar),brush);
         if (border!=0xffffffffUL) impl__Draw3dRect_CDC__QEAAXPEBUtagRECT__KK_Z(dc,ColorRect(&bar),border,border);
-        ::DeleteObject(brush);
     }
 }
 
@@ -371,12 +384,14 @@ extern "C" int MS_ABI impl__OnClickPaletteSubItem_CMFCRibbonColorButton__MEAAHPE
         auto* bar=impl__GetTopLevelRibbonBar_CMFCRibbonBaseElement__QEBAPEAVCMFCRibbonBar__XZ(p);
         alignas(8) ColorDialogLayout dialog;
         impl___0CMFCColorDialog__QEAA_KKPEAVCWnd__PEAUHPALETTE_____Z(&dialog,p->m_Color,0,bar,nullptr);
+        // Retail unwind map 0x37e7b5 destroys the completed dialog on every exit.
+        std::unique_ptr<void,decltype(&impl___1CMFCColorDialog__UEAA_XZ)> cleanup(&dialog,&impl___1CMFCColorDialog__UEAA_XZ);
         if (impl__DoModal_CDialog__UEAA_JXZ(reinterpret_cast<CDialog*>(&dialog))==IDOK) {
             auto color=dialog.newColor;
             impl__UpdateColor_CMFCRibbonColorButton__QEAAXK_Z(target,color);
             impl__NotifyCommand_CMFCRibbonBaseElement__QEAAHH_Z(target,0);
         }
-        impl___1CMFCColorDialog__UEAA_XZ(&dialog); return TRUE;
+        return TRUE;
     }
     if (original && original==p->m_pAutoButton) {
         impl__UpdateColor_CMFCRibbonColorButton__QEAAXK_Z(p,0xffffffffUL);

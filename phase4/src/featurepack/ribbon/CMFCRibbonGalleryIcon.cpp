@@ -6,6 +6,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <cstring>
+#include <memory>
 
 namespace {
 template <typename Fn>
@@ -245,7 +246,15 @@ extern "C" int MS_ABI impl__SetACCData_CMFCRibbonGalleryIcon__UEAAHPEAVCWnd__AEA
     // Retail RVA 0x1117e0.
     auto* p=static_cast<CMFCRibbonGalleryIcon*>(pThis); auto& data=*static_cast<CAccessibilityData*>(pData);
     impl__SetACCData_CMFCRibbonButton__UEAAHPEAVCWnd__AEAVCAccessibilityData___Z(p,static_cast<CWnd*>(pParent),data);
-    auto tooltip=[&]() { CString value; IconCall<void*>(pThis,0x190,&value); return value; };
+    auto tooltip=[&]() {
+        // Retail 0x111855 supplies uninitialized hidden-return storage; the
+        // getter constructs it (0x107da), and 0x111883 releases it once.
+        alignas(CString) unsigned char storage[sizeof(CString)];
+        auto* value=IconCall<CString*>(pThis,0x190,static_cast<void*>(storage));
+        auto destroy=[](CString* result) { result->~CString(); };
+        std::unique_ptr<CString,decltype(destroy)> temporary(reinterpret_cast<CString*>(storage),destroy);
+        return CString(*value);
+    };
     if (p->m_nIndex!=-3 && static_cast<unsigned>(p->m_nIndex)+2U>1U) {
         data.m_bAccState=0x300000;
         if (IconCall<int>(pThis,0x1b0)) data.m_bAccState|=6;
