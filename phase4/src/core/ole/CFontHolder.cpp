@@ -38,7 +38,14 @@ extern "C" void MS_ABI impl__SetFontNotifySink_CFontHolder__QEAAXPEAUIPropertyNo
 }
 // Symbol: ?GetFontDispatch@CFontHolder@@QEAAPEAUIFontDisp@@XZ
 extern "C" void* MS_ABI impl__GetFontDispatch_CFontHolder__QEAAPEAUIFontDisp__XZ(void* self) {
-    return g_fontHolderStates[self].font;
+    // mfc140u RVA 0x1e4ad0: QueryInterface supplies an owned dispatch reference.
+    static_assert(offsetof(CFontHolder, m_pFont) == 0, "retail font pointer");
+    auto* font = static_cast<CFontHolder*>(self)->m_pFont;
+    void* dispatch = nullptr;
+    const GUID iidFontDisp = {0xbef6e003, 0xa874, 0x101a,
+                             {0x8b, 0xba, 0x00, 0xaa, 0x00, 0x30, 0x0c, 0xab}};
+    if (font) font->QueryInterface(iidFontDisp, &dispatch);
+    return dispatch;
 }
 // Symbol: ?GetFontHandle@CFontHolder@@QEAAPEAUHFONT__@@XZ
 extern "C" HFONT MS_ABI impl__GetFontHandle_CFontHolder__QEAAPEAUHFONT____XZ(void* self) {

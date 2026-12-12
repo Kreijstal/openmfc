@@ -5,6 +5,8 @@
 
 #include "detail/OlecoreSupport.h"
 #include "detail/CCmdTargetVirtualsSupport.h"
+#include "detail/OleDialogAbi.h"
+#include "detail/OleDocObjectPrintingSupport.h"
 #include <new>
 #include <utility>
 
@@ -330,32 +332,97 @@ extern "C" int MS_ABI impl__OnPreparePrinting_COleDocObjectItem__SAHPEAVCView__P
 }
 
 
+namespace {
+using openmfc::detail::oledocobjectprinting::PrintInfoView;
+
+// Internal target-device builder, mfc140u RVA 0x26031c. The strings start at
+// +0x10, and the DEVMODE copy includes its driver-private trailing bytes.
+DVTARGETDEVICE* PrintTargetDevice(const DEVNAMES* names, const DEVMODEW* mode) {
+    if (!names->wDriverOffset || !names->wDeviceOffset || !names->wOutputOffset || !mode)
+        impl__AfxThrowInvalidArgException__YAXXZ();
+    const auto* base = reinterpret_cast<const wchar_t*>(names);
+    const wchar_t* driver = base + names->wDriverOffset;
+    const wchar_t* device = base + names->wDeviceOffset;
+    const wchar_t* output = base + names->wOutputOffset;
+    const DWORD driverBytes = static_cast<DWORD>((wcslen(driver) + 1) * sizeof(wchar_t));
+    const DWORD deviceBytes = static_cast<DWORD>((wcslen(device) + 1) * sizeof(wchar_t));
+    const DWORD outputBytes = static_cast<DWORD>((wcslen(output) + 1) * sizeof(wchar_t));
+    const DWORD size = 0x10 + driverBytes + deviceBytes + outputBytes + mode->dmSize + mode->dmDriverExtra;
+    auto* target = static_cast<DVTARGETDEVICE*>(::CoTaskMemAlloc(size));
+    if (!target) return nullptr;
+    target->tdSize = size;
+    target->tdDriverNameOffset = 0x10;
+    auto* bytes = reinterpret_cast<unsigned char*>(target);
+    memcpy(bytes + target->tdDriverNameOffset, driver, driverBytes);
+    target->tdDeviceNameOffset = static_cast<WORD>(target->tdDriverNameOffset + driverBytes);
+    memcpy(bytes + target->tdDeviceNameOffset, device, deviceBytes);
+    target->tdPortNameOffset = static_cast<WORD>(target->tdDeviceNameOffset + deviceBytes);
+    memcpy(bytes + target->tdPortNameOffset, output, outputBytes);
+    target->tdExtDevmodeOffset = static_cast<WORD>(target->tdPortNameOffset + outputBytes);
+    const size_t modeBytes = sizeof(DEVMODEW) + mode->dmDriverExtra;
+    if (size - target->tdExtDevmodeOffset < modeBytes)
+        impl__AfxThrowInvalidArgException__YAXXZ();
+    memcpy(bytes + target->tdExtDevmodeOffset, mode, modeBytes);
+    return target;
+}
+}
+
+extern "C" long MS_ABI impl__ExecCommand_COleDocObjectItem__QEAAJKKPEBU_GUID___Z(
+    COleDocObjectItem*, unsigned long, unsigned long, const GUID*);
+
 // Symbol: ?OnPrint@COleDocObjectItem@@SAXPEAVCView@@PEAUCPrintInfo@@H@Z
-// static void COleDocObjectItem::OnPrint(CView*, CPrintInfo*, BOOL bPrintAll)
-// -- STUB. Retail function entry RVA 0x2563d0 (mfc140u; ordinal-resolved,
-// no direct symbol-map entry) walks
-// the caller's document items with the same COleDocument / COleDocObjectItem
-// checks and the same m_pView filter (when !bPrintAll) as OnPreparePrinting,
-// but, unlike it, does not stop after the first matching item.  For an item
-// that SupportsIPrint() it GlobalLocks m_pd.hDevNames and m_pd.hDevMode, builds
-// a target device from them (helper entry RVA 0x26031c (mfc140u) / 0x25f0f8
-// (mfc140), no export), CoTaskMemAllocs a 0x18-byte PAGESET whose range is
-// m_pd.nFromPage..m_pd.nToPage, and calls m_pIPrint->Print (IPrint vtable byte
-// 0x28) if both locks and allocations succeed. On those failures retail frees
-// any acquired resources and skips printing that item. For any other item it
-// calls ExecCommand(OLECMDID_PRINT = 6, OLECMDEXECOPT_DONTPROMPTUSER = 2, NULL).
-// m_pView is now modeled but is not assigned by any in-tree path. OpenMFC's
-// CPrintDialog stores hDevNames, hDevMode, nFromPage, and nToPage separately,
-// but has no retail PRINTDLG view;
-// in particular DoModal does not preserve the returned PRINTDLG.Flags, which
-// this body reads at +0x28 to derive IPrint flags. Reconstructing m_pd from the
-// available fields would therefore not faithfully reproduce this path.
-// STUB: needs a retail PRINTDLG view (Flags at +0x28) in CPrintDialog (core dialog file, not in this shard).
+// mfc140u RVA 0x2563d0: visit every matching item and print without a prompt.
 extern "C" void MS_ABI impl__OnPrint_COleDocObjectItem__SAXPEAVCView__PEAUCPrintInfo__H_Z(
         CView* pCaller, void* pInfo, int bPrintAll) {
-    (void)pCaller;
-    (void)pInfo;
-    (void)bPrintAll;
+    auto* document = pCaller->m_pDocument;
+    if (!document || !impl__IsKindOf_CObject__QEBAHPEBUCRuntimeClass___Z(
+            document, impl__GetThisClass_COleDocument__SAPEAUCRuntimeClass__XZ())) return;
+    auto* oleDocument = static_cast<COleDocument*>(document);
+    void* position = openmfc::ole_dialog_abi::Call<71, void*>(oleDocument);
+    auto* info = static_cast<PrintInfoView*>(pInfo);
+    while (position) {
+        auto* candidate = static_cast<CDocItem*>(
+            impl__GetNextItemOfKind_COleDocument__IEBAPEAVCDocItem__AEAPEAU__POSITION__PEAUCRuntimeClass___Z(
+                oleDocument, &position, impl__GetThisClass_COleClientItem__SAPEAUCRuntimeClass__XZ()));
+        if (!candidate || !impl__IsKindOf_CObject__QEBAHPEBUCRuntimeClass___Z(
+                candidate, impl__GetThisClass_COleDocObjectItem__SAPEAUCRuntimeClass__XZ())) continue;
+        auto* item = static_cast<COleDocObjectItem*>(candidate);
+        if (!bPrintAll) {
+            auto* view = item->COleClientItem::m_retailTail.m_pView;
+            if (!view || view->m_hWnd != pCaller->m_hWnd) continue;
+        }
+        if (!impl__SupportsIPrint_COleDocObjectItem__IEAAHXZ(item)) {
+            impl__ExecCommand_COleDocObjectItem__QEAAJKKPEBU_GUID___Z(item, OLECMDID_PRINT,
+                OLECMDEXECOPT_DONTPROMPTUSER, nullptr);
+            continue;
+        }
+        auto* pd = info->dialog->pd;
+        auto* names = static_cast<DEVNAMES*>(::GlobalLock(pd->hDevNames));
+        if (!names) continue;
+        auto* mode = static_cast<DEVMODEW*>(::GlobalLock(pd->hDevMode));
+        if (mode) {
+            DVTARGETDEVICE* target = PrintTargetDevice(names, mode);
+            if (target) {
+                auto* pages = static_cast<PAGESET*>(::CoTaskMemAlloc(0x18));
+                if (pages) {
+                    pages->cbStruct = 0x18;
+                    pages->fOddPages = TRUE;
+                    pages->fEvenPages = TRUE;
+                    pages->cPageRange = 1;
+                    pages->rgPages[0].nFromPage = pd->nFromPage;
+                    pages->rgPages[0].nToPage = pd->nToPage;
+                    LONG lastPage = pages->rgPages[0].nFromPage;
+                    LONG pagesPrinted;
+                    ItemIPrint(item)->Print(2 * ((pd->Flags & 0x20) | 4), &target, &pages,
+                        nullptr, nullptr, info->currentPage, &pagesPrinted, &lastPage);
+                    ::CoTaskMemFree(pages);
+                }
+                ::CoTaskMemFree(target);
+            }
+            ::GlobalUnlock(info->dialog->pd->hDevMode);
+        }
+        ::GlobalUnlock(info->dialog->pd->hDevNames);
+    }
 }
 
 // Symbol: ?DoDefaultPrinting@COleDocObjectItem@@SAJPEAVCView@@PEAUCPrintInfo@@@Z

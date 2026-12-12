@@ -85,6 +85,10 @@
 
 #include "detail/ManualSmallStubImplementationsSupport.h"
 #include "detail/OlecoreSupport.h"
+#include <cerrno>
+
+extern "C" void MS_ABI impl__AfxThrowMemoryException__YAXXZ();
+extern "C" void MS_ABI impl__AfxThrowInvalidArgException__YAXXZ();
 
 // Sibling export thunks (definitions: COleDocument.cpp, Thunks.cpp,
 // RuntimeClasses.cpp, COleClientItem.cpp),
@@ -649,24 +653,107 @@ extern "C" unsigned long MS_ABI impl__Release_COleUILinkInfo__UEAAKXZ(void* pThi
     return 0;
 }
 
-// COleUILinkInfo::SetLinkSource -- RVA 0x24c520 (mfc140u).  STUB.  Retail
-// rejects lenFileName >= MAX_PATH (0x104) with E_INVALIDARG, then parses the
-// display name into a moniker (bind context, MkParseDisplayName-style loop
-// through CString temporaries), binds it when fValidateSource, sets the item's
-// IOleLink source, and records the outcome in COleClientItem::m_bLinkUnavail
-// (retail +0x7c: `movb $0x1,0x7c(%rcx)` on failure, cleared on success), a
-// member OpenMFC's COleClientItem does not model.  Returns E_NOTIMPL (an
-// OpenMFC stub value, not retail's).  Only the first check is reproduced:
-// `cmp $0x104,%r9d; jb` -> `mov $0x80070057,%eax` before any other work.
+// COleUILinkInfo::SetLinkSource -- mfc140u RVA 0x24c520.
+// Nonvalidating parsing splits item names on ! / : [ and backslash; validating
+// parsing delegates each suffix to the current moniker's ParseDisplayName.
 // Symbol: ?SetLinkSource@COleUILinkInfo@@UEAAJKPEA_WKPEAKH@Z
 extern "C" long MS_ABI impl__SetLinkSource_COleUILinkInfo__UEAAJKPEA_WKPEAKH_Z(
     void* pThis, unsigned long dwLink, wchar_t* lpszDisplayName, unsigned long lenFileName,
     unsigned long* pchEaten, int fValidateSource) {
-    (void)pThis; (void)dwLink; (void)lpszDisplayName;
-    (void)pchEaten; (void)fValidateSource;
-    if (lenFileName >= 0x104)   // MAX_PATH
-        return E_INVALIDARG;
-    return E_NOTIMPL;
+    if (lenFileName >= MAX_PATH) return E_INVALIDARG;
+    auto* item = impl__GetLinkItem_COleUILinkInfo__AEAAPEAVCOleClientItem__K_Z(pThis, dwLink);
+    wchar_t fileName[MAX_PATH];
+    const int copyResult = wcsncpy_s(fileName, MAX_PATH, lpszDisplayName, _TRUNCATE);
+    if (copyResult != 0 && copyResult != STRUNCATE) {
+        if (copyResult == ENOMEM) impl__AfxThrowMemoryException__YAXXZ();
+        else impl__AfxThrowInvalidArgException__YAXXZ();
+    }
+    IMoniker* moniker = nullptr;
+    HRESULT status = ::CreateFileMoniker(fileName, &moniker);
+    if (!moniker) return status;
+
+    IBindCtx* context = nullptr;
+    if (fValidateSource) {
+        status = ::CreateBindCtx(0, &context);
+        if (status != S_OK) {
+            moniker->Release();
+            return status;
+        }
+    }
+    *pchEaten = lenFileName;
+    const wchar_t* suffix = lpszDisplayName + lenFileName;
+    size_t remaining = static_cast<ULONG>(wcslen(lpszDisplayName) - lenFileName);
+    while (remaining != 0) {
+        ULONG eaten = 0;
+        IMoniker* next = nullptr;
+        if (context) {
+            status = moniker->ParseDisplayName(context, nullptr,
+                const_cast<LPOLESTR>(suffix), &eaten, &next);
+        } else {
+            auto separator = [](wchar_t c) {
+                return c == L'!' || c == L'/' || c == L':' || c == L'[' || c == L'\\';
+            };
+            const wchar_t* cursor = suffix;
+            while (*cursor && separator(*cursor)) { ++cursor; ++eaten; }
+            wchar_t name[MAX_PATH];
+            wchar_t* output = name;
+            while (*cursor && !separator(*cursor) && eaten < MAX_PATH - 1) {
+                *output++ = *cursor++;
+                ++eaten;
+            }
+            *output = 0;
+            status = ::CreateItemMoniker(L"\\", name, &next);
+        }
+        if (status != S_OK) {
+            moniker->Release();
+            if (context) context->Release();
+            return status;
+        }
+        *pchEaten += eaten;
+        if (next) {
+            IMoniker* composite = nullptr;
+            status = ::CreateGenericComposite(moniker, next, &composite);
+            if (FAILED(status)) {
+                moniker->Release();
+                next->Release();
+                if (context) context->Release();
+                return status;
+            }
+            next->Release();
+            moniker->Release();
+            moniker = composite;
+        }
+        suffix += eaten;
+        remaining -= eaten;
+    }
+
+    IOleObject* source = nullptr;
+    CLSID classID; // Retail only fills this when validation succeeds.
+    if (fValidateSource) {
+        status = moniker->BindToObject(context, nullptr, IID_IOleObject,
+                                      reinterpret_cast<void**>(&source));
+        if (FAILED(status)) {
+            item->m_bLinkUnavail = TRUE;
+            context->Release();
+            moniker->Release();
+            if (source) source->Release();
+            return status;
+        }
+        source->GetUserClassID(&classID);
+        item->m_bLinkUnavail = FALSE;
+    }
+    IOleLink* link = nullptr;
+    if (item->m_lpObject->QueryInterface(IID_IOleLink, reinterpret_cast<void**>(&link)) != S_OK)
+        link = nullptr;
+    status = link->SetSourceMoniker(moniker, classID);
+    if (source) {
+        source->Update();
+        source->Release();
+    }
+    link->Release();
+    if (moniker) moniker->Release();
+    if (context) context->Release();
+    return status;
 }
 
 // COleUILinkInfo::SetLinkUpdateOptions(DWORD, DWORD) -- RVA 0x24c4a0 (mfc140u):
