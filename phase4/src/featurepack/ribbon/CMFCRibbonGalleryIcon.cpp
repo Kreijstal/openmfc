@@ -267,7 +267,8 @@ extern "C" int MS_ABI impl__SetACCData_CMFCRibbonGalleryIcon__UEAAHPEAVCWnd__AEA
         if (IconCall<int>(pThis,0x1d8)) { data.m_bAccState|=8; data.m_strAccDefAction=L"Close"; }
         if (p->m_pOwner) data.m_strAccName=p->m_pOwner->m_strText;
     } else {
-        if (!impl__LoadStringW___CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL__QEAAHI_Z(&data.m_strAccName,p->m_nIndex==-1?0x42db:0x42dc)) AfxThrowResourceException();
+        // Retail 0x111a01 throws invalid argument if the resource cannot be loaded.
+        if (!impl__LoadStringW___CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL__QEAAHI_Z(&data.m_strAccName,p->m_nIndex==-1?0x42db:0x42dc)) AfxThrowInvalidArgException();
     }
     data.m_strAccValue=tooltip();
     return TRUE;
