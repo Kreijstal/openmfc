@@ -561,19 +561,18 @@ extern "C" void MS_ABI impl__EnableLaunchButton_CMFCRibbonPanel__QEAAXIHPEB_W_Z(
 {
     if (!pThis) return;
 }
-// CMFCRibbonPanel::FindByData(unsigned __int64) const -- retail scans the
-// elements calling their virtual FindByData, then tests the launch button
-// (+0x3f0).  OpenMFC's CMFCRibbonBaseElement has no data member/accessor, so
-// no element can ever match (same caveat as the CMFCRibbonBaseElement::FindByData
-// implementation in global_mfc-feature-22_impl.cpp).
-// TODO(clean-room): transcribed partially -- element data members are not
-// modeled.
+// Retail mfc140u RVA 0x11b1a0.
 // Symbol: ?FindByData@CMFCRibbonPanel@@QEBAPEAVCMFCRibbonBaseElement@@_K@Z
 extern "C" CMFCRibbonBaseElement* MS_ABI impl__FindByData_CMFCRibbonPanel__QEBAPEAVCMFCRibbonBaseElement___K_Z(
-    const CMFCRibbonPanel* pThis, unsigned long long /*dwData*/)
-{
-    if (!pThis) return nullptr;
-    return nullptr;
+    const CMFCRibbonPanel* pThis, unsigned long long dwData) {
+    for(auto* element:openmfc::ribbon::Array(pThis->m_arElements)) {
+        auto* found=openmfc::ribbon_side::VSlot<CMFCRibbonBaseElement* (MS_ABI*)(const void*,ULONGLONG)>(element,0x358)(element,dwData);
+        if(found) return found;
+    }
+    auto* launch=reinterpret_cast<CMFCRibbonBaseElement*>(const_cast<unsigned char*>(pThis->m_btnLaunch));
+    if(auto* found=openmfc::ribbon_side::VSlot<CMFCRibbonBaseElement* (MS_ABI*)(const void*,ULONGLONG)>(launch,0x358)(launch,dwData)) return found;
+    auto* button=reinterpret_cast<CMFCRibbonBaseElement*>(const_cast<unsigned char*>(pThis->m_btnDefault));
+    return button->m_dwData==dwData?button:nullptr;
 }
 
 // Symbol: ?FindByID@CMFCRibbonPanel@@QEBAPEAVCMFCRibbonBaseElement@@I@Z
