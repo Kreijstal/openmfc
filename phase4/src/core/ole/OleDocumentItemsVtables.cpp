@@ -125,7 +125,21 @@ extern "C" void impl__get_accValue_CWnd__UEAAJUtagVARIANT__PEAPEA_W_Z();
 extern "C" void impl__put_accName_CWnd__UEAAJUtagVARIANT__PEA_W_Z();
 extern "C" void impl__put_accValue_CWnd__UEAAJUtagVARIANT__PEA_W_Z();
 
-static void* MS_ABI CRichEditView_DeletingDtor(void* p, unsigned int flags) { static_cast<CRichEditView*>(p)->CRichEditView::~CRichEditView(); if (flags & 1) ::operator delete(p); return p; }
+// Retail 0x2b2550: arrays have an eight-byte cookie and a 0x2c8 stride.
+static void* MS_ABI CRichEditView_DeletingDtor(void* p, unsigned int flags) {
+    if (flags & 2) {
+        auto* allocation = static_cast<BYTE*>(p) - sizeof(size_t);
+        size_t count = *reinterpret_cast<size_t*>(allocation);
+        while (count)
+            reinterpret_cast<CRichEditView*>(static_cast<BYTE*>(p) + --count * 0x2c8)->CRichEditView::~CRichEditView();
+        if (flags & 1) ::operator delete(allocation);
+        return allocation;
+    }
+    static_cast<CRichEditView*>(p)->CRichEditView::~CRichEditView();
+    // Retail bit 4 calls the no-op sized placement delete at 0x27d0.
+    if ((flags & 1) && !(flags & 4)) ::operator delete(p);
+    return p;
+}
 extern void* const g_retailVft_CRichEditView[122] = {
     (void*)&impl__GetRuntimeClass_CRichEditView__UEBAPEAUCRuntimeClass__XZ,   // 0 +0x0 0x287870
     (void*)&CRichEditView_DeletingDtor,   // 1 +0x8 CRichEditView::~CRichEditView() [vector deleting]
@@ -270,9 +284,21 @@ extern "C" void impl__ContextSensitiveHelp_XRichEditOleCallback_CRichEditView__U
 extern "C" void impl__GetClipboardData_XRichEditOleCallback_CRichEditView__UEAAJPEAU_charrange__KPEAPEAUIDataObject___Z();
 extern "C" void impl__GetDragDropEffect_XRichEditOleCallback_CRichEditView__UEAAJHKPEAK_Z();
 extern "C" void impl__GetContextMenu_XRichEditOleCallback_CRichEditView__UEAAJGPEAUIOleObject__PEAU_charrange__PEAPEAUHMENU_____Z();
-// Retail callback vtable 0x335a30; IUnknown forwards to the owning CCmdTarget.
+extern "C" unsigned long impl__InternalQueryInterface_CCmdTarget__QEAAKPEBXPEAPEAX_Z(CCmdTarget*, const void*, void**);
+extern "C" unsigned long impl__InternalRelease_CCmdTarget__QEAAKXZ(CCmdTarget*);
+// Retail 0x283e30/40/50: internal QI/Release and a direct owner refcount increment.
+static HRESULT CallbackQuery(void* part, const IID& iid, void** out) {
+    return impl__InternalQueryInterface_CCmdTarget__QEAAKPEBXPEAPEAX_Z(Parent<0x2c0>(part), &iid, out);
+}
+static ULONG CallbackAddRef(void* part) {
+    return ::InterlockedIncrement(reinterpret_cast<LONG*>(&Parent<0x2c0>(part)->m_dwRef));
+}
+static ULONG CallbackRelease(void* part) {
+    return impl__InternalRelease_CCmdTarget__QEAAKXZ(Parent<0x2c0>(part));
+}
+// Retail callback vtable 0x335a30.
 static void* const callbackTable[] = {
-    (void*)&Query<0x2c0>, (void*)&AddRef<0x2c0>, (void*)&Release<0x2c0>,
+    (void*)&CallbackQuery, (void*)&CallbackAddRef, (void*)&CallbackRelease,
     (void*)&impl__GetNewStorage_XRichEditOleCallback_CRichEditView__UEAAJPEAPEAUIStorage___Z,
     (void*)&impl__GetInPlaceContext_XRichEditOleCallback_CRichEditView__UEAAJPEAPEAUIOleInPlaceFrame__PEAPEAUIOleInPlaceUIWindow__PEAUtagOIFI___Z,
     (void*)&impl__ShowContainerUI_XRichEditOleCallback_CRichEditView__UEAAJH_Z,

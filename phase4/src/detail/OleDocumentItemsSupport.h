@@ -7,6 +7,13 @@ namespace openmfc { namespace detail { namespace oledocitems {
 // The native view header embeds a control over the retail cached-interface
 // slot; retail clients use this exact layout.
 struct RichOleImage { BYTE prefix[0x110]; IRichEditOle* ole; };
+struct ViewDefaults {
+    BYTE prefix[0x108]; int wordWrap; BYTE gap[0x3c]; RECT margins; SIZE paper;
+};
+static_assert(offsetof(ViewDefaults, wordWrap) == 0x108);
+static_assert(offsetof(ViewDefaults, margins) == 0x148);
+static_assert(offsetof(ViewDefaults, paper) == 0x158);
+static_assert(sizeof(ViewDefaults) <= sizeof(CRichEditView));
 struct FirstSearchImage { BYTE prefix[0x140]; BOOL first; };
 static_assert(offsetof(FirstSearchImage, first) == 0x140);
 static_assert(sizeof(FirstSearchImage) <= sizeof(CRichEditView));

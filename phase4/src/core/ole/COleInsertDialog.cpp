@@ -46,6 +46,33 @@ extern "C" int MS_ABI impl__SetIconicMetafile_COleClientItem__QEAAHPEAX_Z(COleCl
 
 
 
+extern "C" INT_PTR CALLBACK impl__AfxDlgProc__YA_JPEAUHWND____I_K_J_Z(HWND, UINT, WPARAM, LPARAM);
+namespace {
+// Retail OLE dialog hook 0x24e890.
+UINT CALLBACK InsertDialogHook(HWND window, UINT message, WPARAM wParam, LPARAM lParam) {
+    if (message == WM_INITDIALOG)
+        return static_cast<UINT>(impl__AfxDlgProc__YA_JPEAUHWND____I_K_J_Z(window, message, wParam, lParam));
+    if (message == WM_COMMAND && LOWORD(wParam) == 0x63) {
+        ::SendMessageW(window, WM_COMMAND, 0xe146, 0);
+        return TRUE;
+    }
+    return FALSE;
+}
+// Retail internal help check 0x24c278 queries the resource-help command.
+bool HasResourceHelp(CCmdTarget* target) {
+    AFX_CMDHANDLERINFO handler{};
+    return openmfc::ole_dialog_abi::Call<5, BOOL>(target, UINT(0xe204), int(0), static_cast<void*>(nullptr), &handler) != FALSE;
+}
+bool InsertDialogHelpEnabled() {
+    if (auto* thread = AfxGetThread()) {
+        auto* window = openmfc::ole_dialog_abi::Call<31, CWnd*>(thread);
+        if (window && HasResourceHelp(window)) return true;
+    }
+    auto* app = AfxGetApp();
+    return app && HasResourceHelp(app);
+}
+}
+
 // Symbol: ??0COleInsertDialog@@QEAA@KPEAVCWnd@@@Z
 extern "C" void* MS_ABI impl___0COleInsertDialog__QEAA_KPEAVCWnd___Z(
         void* p, unsigned long dwFlags, CWnd* pParentWnd) {
@@ -57,6 +84,10 @@ COleInsertDialog::COleInsertDialog(DWORD dwFlags, CWnd* pParentWnd)
     m_io.cbStruct = sizeof(OLEUIINSERTOBJECTW);
     m_io.hWndOwner = pParentWnd ? pParentWnd->GetSafeHwnd() : nullptr;
     m_io.dwFlags = dwFlags;
+    if (InsertDialogHelpEnabled()) m_io.dwFlags |= 0x800;
+    m_io.lpfnHook = &InsertDialogHook;
+    static_assert(offsetof(COleInsertDialog, m_nIDHelp) == 0xe8);
+    m_nIDHelp = 0x7804;
     memset(_oleinsertdialog_padding, 0, sizeof(_oleinsertdialog_padding));
     // Retail constructor 0x24ce90: filename buffer +0x1e8, MAX_PATH WCHARs.
     static_assert(offsetof(COleInsertDialog, m_dwFlags) == 0x1e8);

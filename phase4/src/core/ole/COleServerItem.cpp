@@ -333,6 +333,8 @@ HMETAFILE CloseMetaFileDC(CMetaFileDC* pDC)
 
 // Symbol: ??0COleServerItem@@IEAA@PEAVCOleServerDoc@@H@Z
 extern void OpenMFC_InstallServerItemInterfaces(COleServerItem*);
+extern "C" void MS_ABI impl__AfxOleLockApp__YAXXZ();
+extern "C" void MS_ABI impl__AfxOleUnlockApp__YAXXZ();
 extern "C" void* MS_ABI impl___0COleServerItem__IEAA_PEAVCOleServerDoc__H_Z(void* storage, COleServerDoc* pServerDoc, int bAutoDelete) {
     return new(storage) COleServerItem(pServerDoc, bAutoDelete);
 }
@@ -341,16 +343,36 @@ COleServerItem::COleServerItem(COleServerDoc* pServerDoc, BOOL bAutoDelete)
     m_dwRef=0; // retail 0x269efb
     memset(_oleserveritem_padding, 0, sizeof(_oleserveritem_padding));
     OpenMFC_InstallServerItemInterfaces(this);
-    m_pDocument = pServerDoc;
+    // Retail 0x269f74: AddItem (document slot 73) attaches the item.
+    m_pDocument = nullptr;
     GetServerItemState(this, true);
-    if (pServerDoc) AddServerDocItem(pServerDoc, this);
+    if (pServerDoc) openmfc::ole_dialog_abi::Call<73, void>(pServerDoc, static_cast<CDocItem*>(this));
+    impl__AfxOleLockApp__YAXXZ();
 }
 extern "C" void MS_ABI impl__OnFinalRelease_COleServerItem__UEAAXXZ(COleServerItem*);
 void COleServerItem::OnFinalRelease() { impl__OnFinalRelease_COleServerItem__UEAAXXZ(this); }
 COleServerItem::~COleServerItem() {
-    if (AdviseView(this)->m_lpOleAdviseHolder) AdviseView(this)->m_lpOleAdviseHolder->Release();
-    if (AdviseView(this)->m_lpDataAdviseHolder) AdviseView(this)->m_lpDataAdviseHolder->Release();
-    if (m_pServerDoc) RemoveServerDocItem(m_pServerDoc, this);
+    // Retail 0x26a010: prevent holder releases/disconnect from deleting us again.
+    m_bAutoDelete = FALSE;
+    auto* holders = AdviseView(this);
+    if (holders->m_lpOleAdviseHolder) {
+        holders->m_lpOleAdviseHolder->Release();
+        holders->m_lpOleAdviseHolder = nullptr;
+    }
+    if (holders->m_lpDataAdviseHolder) {
+        holders->m_lpDataAdviseHolder->Release();
+        holders->m_lpDataAdviseHolder = nullptr;
+    }
+    impl__ExternalDisconnect_CCmdTarget__QEAAXXZ(this);
+    if (auto* doc = m_pServerDoc) {
+        if (m_bNeedUnlock) {
+            ::CoLockObjectExternal(impl__GetInterface_CCmdTarget__QEAAPEAUIUnknown__PEBX_Z(doc, &IID_IUnknown), FALSE, TRUE);
+            m_bNeedUnlock = FALSE;
+        }
+        if (doc->m_retailTail.m_pEmbeddedItem == this) doc->m_retailTail.m_pEmbeddedItem = nullptr;
+        openmfc::ole_dialog_abi::Call<74, void>(doc, static_cast<CDocItem*>(this));
+    }
+    impl__AfxOleUnlockApp__YAXXZ();
     RemoveServerItemState(this);
 }
 // The four drawing/extent methods below are OpenMFC's own reduced model, NOT
