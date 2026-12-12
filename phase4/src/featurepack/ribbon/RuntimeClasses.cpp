@@ -157,7 +157,7 @@ CRuntimeClass classCMFCRibbonComboBox = {
     &_openmfc_gb_CMFCRibbonComboBox, nullptr, nullptr
 };
 RIBBON_CONCRETE_DESC(CMFCRibbonContextCaption, 640, 0xFFFF, &classCMFCRibbonButton);
-extern "C" CObject* impl__CreateObject_CMFCRibbonDefaultPanelButton__SAPEAVCObject__XZ();
+extern "C" CObject* MS_ABI impl__CreateObject_CMFCRibbonDefaultPanelButton__SAPEAVCObject__XZ();
 static CRuntimeClass* AFXAPI _openmfc_gb_CMFCRibbonDefaultPanelButton() {return &classCMFCRibbonButton;}
 CRuntimeClass classCMFCRibbonDefaultPanelButton={"CMFCRibbonDefaultPanelButton",640,0xffff,&impl__CreateObject_CMFCRibbonDefaultPanelButton__SAPEAVCObject__XZ,&_openmfc_gb_CMFCRibbonDefaultPanelButton,nullptr,nullptr};
 static CRuntimeClass* AFXAPI _openmfc_gb_CMFCRibbonFontComboBox() { return &classCMFCRibbonComboBox; }
@@ -172,7 +172,10 @@ extern "C" CObject* impl__CreateObject_CMFCRibbonLaunchButton__SAPEAVCObject__XZ
 static CRuntimeClass* AFXAPI _openmfc_gb_CMFCRibbonLaunchButton() {return &classCMFCRibbonButton;}
 CRuntimeClass classCMFCRibbonLaunchButton={"CMFCRibbonLaunchButton",632,0xffff,&impl__CreateObject_CMFCRibbonLaunchButton__SAPEAVCObject__XZ,&_openmfc_gb_CMFCRibbonLaunchButton,nullptr,nullptr};
 RIBBON_CONCRETE_DESC(CMFCRibbonLinkCtrl, 632, 0xFFFF, &classCMFCRibbonButton);
-RIBBON_ELEMENTS_DESC(CMFCRibbonMainPanelButton, 624, 0xFFFF, &classCMFCRibbonButton);
+// Retail descriptor 0x307428 points at the main-panel button factory.
+extern "C" CObject* MS_ABI impl__CreateObject_CMFCRibbonMainPanelButton__SAPEAVCObject__XZ();
+static CRuntimeClass* AFXAPI _openmfc_gb_CMFCRibbonMainPanelButton() {return &classCMFCRibbonButton;}
+CRuntimeClass classCMFCRibbonMainPanelButton={"CMFCRibbonMainPanelButton",624,0xffff,&impl__CreateObject_CMFCRibbonMainPanelButton__SAPEAVCObject__XZ,&_openmfc_gb_CMFCRibbonMainPanelButton,nullptr,nullptr};
 RIBBON_CONCRETE_DESC(CMFCRibbonProgressBar, 408, 0xFFFF, &classCMFCRibbonBaseElement);
 RIBBON_ELEMENTS_DESC(CMFCRibbonQuickAccessCustomizeButton, 672, 0xFFFF, &classCMFCRibbonButton);
 RIBBON_CONCRETE_DESC(CMFCRibbonQuickAccessToolBar, 1744, 0xFFFF, &classCMFCRibbonButtonsGroup);

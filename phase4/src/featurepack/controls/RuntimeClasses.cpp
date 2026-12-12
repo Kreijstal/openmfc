@@ -184,13 +184,13 @@ CRuntimeClass classCMFCRibbonColorMenuButton={"CMFCRibbonColorMenuButton",640,0x
 extern CRuntimeClass classCMFCRibbonEdit; // Defined by the ribbon family.
 extern CRuntimeClass classCMFCRibbonComboBox; // Defined by the ribbon family.
 extern CRuntimeClass classCMFCRibbonContextCaption; // Defined by the ribbon family.
-RIBBON_ELEMENTS_DESC(CMFCRibbonDefaultPanelButton, 640, 0xFFFF, &classCMFCRibbonButton);
+extern CRuntimeClass classCMFCRibbonDefaultPanelButton; // Defined by the ribbon family.
 extern CRuntimeClass classCMFCRibbonFontComboBox; // Defined by the ribbon family.
 extern CRuntimeClass classCMFCRibbonGalleryIcon; // Defined by the ribbon family.
 extern CRuntimeClass classCMFCRibbonLabel; // Defined by the ribbon family.
 RIBBON_ELEMENTS_DESC(CMFCRibbonLaunchButton, 632, 0xFFFF, &classCMFCRibbonButton);
 extern CRuntimeClass classCMFCRibbonLinkCtrl; // Defined by the ribbon family.
-RIBBON_ELEMENTS_DESC(CMFCRibbonMainPanelButton, 624, 0xFFFF, &classCMFCRibbonButton);
+extern CRuntimeClass classCMFCRibbonMainPanelButton; // Defined by the ribbon family.
 extern CRuntimeClass classCMFCRibbonProgressBar; // Defined by the ribbon family.
 RIBBON_ELEMENTS_DESC(CMFCRibbonQuickAccessCustomizeButton, 672, 0xFFFF, &classCMFCRibbonButton);
 extern CRuntimeClass classCMFCRibbonQuickAccessToolBar; // Defined by the ribbon family.

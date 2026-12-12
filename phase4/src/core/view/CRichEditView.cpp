@@ -30,6 +30,12 @@
 #include <shellapi.h>
 #include <cwchar>
 #include <new>
+#include <vector>
+#include <unordered_map>
+#include "detail/OleDialogAbi.h"
+#include "detail/OleDocumentItemsSupport.h"
+#include "detail/CCmdTargetVirtualsSupport.h"
+#include "detail/PreviewRenderingSupport.h"
 
 // MinGW's <tom.h> only declares IID_ITextDocument (EXTERN_C const IID); provide
 // the definition here (standard TOM IID, selectany so multiple TUs may share it).
@@ -53,8 +59,7 @@ extern "C" int MS_ABI impl__OnCreate_CView__IEAAHPEAUtagCREATESTRUCTW___Z(
     CView* pThis, CREATESTRUCTW* pCreateStruct);
 extern "C" void MS_ABI impl__OnDestroy_CView__IEAAXXZ(CView* pThis);
 
-// Static data member CRichEditView::lMaxSize (64 KB, defined in
-// phase4/src/gdi_rgn_richeditview_rtti.cpp).
+// Static data member CRichEditView::lMaxSize (defined in RuntimeClasses.cpp).
 extern "C" unsigned long impl__lMaxSize_CRichEditView__2KA;
 
 // Same-file impl_ helpers.
@@ -123,6 +128,27 @@ extern "C" void MS_ABI impl__Release_COleDataObject__QEAAXXZ(COleDataObject* pTh
 extern "C" void MS_ABI impl__GetSelText_CRichEditCtrl__QEBA_AV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL__XZ(
     CString* pRet, const CRichEditCtrl* pThis);                                           // core/controls/CRichEditCtrl.cpp
 
+
+extern void OpenMFC_InstallRichEditViewInterfaces(CRichEditView*);
+extern "C" void MS_ABI impl__Delete_COleClientItem__QEAAXH_Z(COleClientItem*, int);
+extern "C" int MS_ABI impl__AfxMessageBox__YAHIII_Z(UINT, UINT, UINT);
+extern "C" long MS_ABI impl__InsertItem_CRichEditView__QEAAJPEAVCRichEditCntrItem___Z(CRichEditView*, CRichEditCntrItem*);
+extern "C" int MS_ABI impl__PaginateTo_CRichEditView__IEAAHPEAVCDC__PEAUCPrintInfo___Z(CRichEditView*, CDC*, void*);
+extern "C" long MS_ABI impl__PrintPage_CRichEditView__QEAAJPEAVCDC__JJ_Z(CRichEditView*, CDC*, long, long);
+extern "C" int MS_ABI impl__IsTopParentActive_CWnd__QEBAHXZ(const CWnd*);
+extern "C" CWnd* MS_ABI impl__SetFocus_CWnd__QEAAPEAV1_XZ(CWnd*);
+extern "C" int MS_ABI impl__CreatePrinterDC_CWinApp__QEAAHAEAVCDC___Z(CWinApp*, CDC*);
+extern "C" int MS_ABI impl__IntersectClipRect_CDC__QEAAHHHHH_Z(CDC*, int, int, int, int);
+extern "C" void MS_ABI impl__GetClassID_COleClientItem__QEBAXPEAU_GUID___Z(const COleClientItem*, CLSID*);
+extern "C" int MS_ABI impl__CreateFromFile_COleClientItem__QEAAHPEB_WAEBU_GUID__W4tagOLERENDER__GPEAUtagFORMATETC___Z(COleClientItem*, const wchar_t*, const GUID&, OLERENDER, unsigned short, FORMATETC*);
+extern "C" int MS_ABI impl__UpdateLink_COleClientItem__QEAAHXZ(COleClientItem*);
+extern "C" void MS_ABI impl__UpdateItemType_COleClientItem__QEAAXXZ(COleClientItem*);
+extern "C" void MS_ABI impl__SetDrawAspect_COleClientItem__UEAAXW4tagDVASPECT___Z(COleClientItem*, int);
+extern "C" long MS_ABI impl__ShowContainerUI_CRichEditCntrItem__QEAAJH_Z(CRichEditCntrItem*, int);
+extern "C" __int64 MS_ABI impl__DoModal_COleInsertDialog__UEAA_JXZ(COleInsertDialog*);
+extern "C" int MS_ABI impl__CreateItem_COleInsertDialog__QEAAHPEAVCOleClientItem___Z(COleInsertDialog*, COleClientItem*);
+extern "C" __int64 MS_ABI impl__DoModal_COlePropertiesDialog__UEAA_JXZ(COlePropertiesDialog*);
+
 namespace {
 
 // ---------------------------------------------------------------------------
@@ -139,10 +165,10 @@ namespace {
 //   +0x2b8 BOOL m_bSyncCharFormat (=1)         +0x2bc BOOL m_bSyncParaFormat (=1)
 //   +0x2c0 XRichEditOleCallback m_xRichEditOleCallback   sizeof == 0x2c8
 // The OpenMFC header instead derives from CView and embeds a child
-// CRichEditCtrl m_richEdit at +0xf8, so the retail offsets above overlap live
-// header members and are NEVER dereferenced here.  Bodies below use the header
-// model (pThis->m_richEdit.m_hWnd for the control HWND) and say so where that
-// differs from retail.
+// CRichEditCtrl m_richEdit at +0xf8, so some retail fields overlap header
+// members. Cached OLE/callback/first-search fields use asserted ABI views;
+// page starts and search positions use side tables. CtrlHwnd prefers the
+// retail view window and supports the native model's child control as well.
 // ---------------------------------------------------------------------------
 
 // Registered clipboard formats.  Retail reads them from the process-wide
@@ -234,6 +260,11 @@ SearchState& SearchStateFor(const CRichEditView* pThis) {
     static SearchState overflow;
     return overflow;
 }
+// Retail OnEditFindReplace/OnEditRepeat publish m_bFirstSearch at +0x140.
+void SetFirstSearch(CRichEditView* view, BOOL first) {
+    SearchStateFor(view).bFirstSearch = first;
+    reinterpret_cast<openmfc::detail::oledocitems::FirstSearchImage*>(view)->first = first;
+}
 void ReleaseSearchState(const CRichEditView* pThis) {
     SearchStateSlot* slots = SearchStateTable();
     for (int i = 0; i < kMaxSearchStates; ++i) {
@@ -246,10 +277,60 @@ void ReleaseSearchState(const CRichEditView* pThis) {
 
 // EM_EXGETSEL / WM_GETTEXTLENGTH on the control HWND (retail: this->m_hWnd).
 inline HWND CtrlHwnd(const CRichEditView* pThis) {
-    return pThis->m_richEdit.m_hWnd;
+    return pThis->m_hWnd ? pThis->m_hWnd : pThis->m_richEdit.m_hWnd;
 }
 inline LONG CtrlTextLength(const CRichEditView* pThis) {
     return (LONG)::SendMessageW(CtrlHwnd(pThis), WM_GETTEXTLENGTH, 0, 0);
+}
+
+
+// Page starts cannot overlap the embedded control in this header model.
+// Retail constructor 0x283380 and OnBegin/EndPrinting 0x283870/0x283de0.
+std::unordered_map<const CRichEditView*, std::vector<DWORD>>& PageTables() {
+    static std::unordered_map<const CRichEditView*, std::vector<DWORD>> tables;
+    return tables;
+}
+auto& PageStarts(const CRichEditView* view) { return PageTables()[view]; }
+// Retail cached IRichEditOle, RVA 0x285785.  The native header embeds a
+// control here; the retail client instead stores its interface at +0x110.
+using openmfc::detail::oledocitems::RichOleImage;
+using openmfc::detail::oledocitems::ViewParts;
+struct RichOleScope {
+    IRichEditOle* ole = nullptr;
+    bool acquired = false;
+    explicit RichOleScope(const CRichEditView* view) {
+        ole = reinterpret_cast<const RichOleImage*>(view)->ole;
+        if (!ole) {
+            ::SendMessageW(CtrlHwnd(view), EM_GETOLEINTERFACE, 0, reinterpret_cast<LPARAM>(&ole));
+            acquired = true;
+        }
+    }
+    ~RichOleScope() { if (acquired && ole) ole->Release(); }
+};
+// CReObject constructor/destructor, retail 0x283250 / 0x283280 / 0x283310.
+struct ReObjectScope {
+    REOBJECT value{};
+    ReObjectScope() { value.cbStruct = sizeof(value); }
+    explicit ReObjectScope(CRichEditCntrItem* item) : ReObjectScope() {
+        impl__GetClassID_COleClientItem__QEBAXPEAU_GUID___Z(item, &value.clsid);
+        value.poleobj = item->m_lpObject;
+        value.pstg = item->m_lpStorage;
+        value.polesite = item->m_lpClientSite;
+        if (value.poleobj) value.poleobj->AddRef();
+        if (value.pstg) value.pstg->AddRef();
+        if (value.polesite) value.polesite->AddRef();
+        value.dvaspect = item->m_nDrawAspect;
+        value.dwFlags = REO_RESIZABLE;
+    }
+    ~ReObjectScope() {
+        if (value.poleobj) value.poleobj->Release();
+        if (value.pstg) value.pstg->Release();
+        if (value.polesite) value.polesite->Release();
+    }
+};
+// XRichEditOleCallback's parent adjustment is 0x2c0 (retail 0x284020).
+CRichEditView* CallbackView(void* part) {
+    return reinterpret_cast<CRichEditView*>(static_cast<BYTE*>(part) - offsetof(ViewParts, callback));
 }
 
 }  // namespace
@@ -316,101 +397,57 @@ extern "C" PARAFORMAT2* MS_ABI impl__GetParaFormatSelection_CRichEditView__QEAAA
     }
     return &pThis->GetParaFormatSelection();
 }
-// CRichEditCntrItem* CRichEditView::GetSelectedItem() const
-// Retail (RVA 0x2855b0) walks the ITextDocument/selection/range chain exposed by
-// the rich-edit control, extracts the embedded object and looks it up in the
-// document.  This is a faithful transcription of that documented algorithm
-// (the retail caches the interfaces in unmodelled members, we query them on
-// demand through the public CRichEditCtrl::GetIRichEditOle()).
+// Retail RVA 0x2855b0: retrieve the selected REOBJECT and find or create
+// its document item.  CReObject owns the interfaces returned by GetObject.
+extern "C" void* MS_ABI impl__LookupItem_CRichEditDoc__QEBAPEAVCRichEditCntrItem__PEAUIOleObject___Z(CRichEditDoc*, IOleObject*);
 // Symbol: ?GetSelectedItem@CRichEditView@@QEBAPEAVCRichEditCntrItem@@XZ
 extern "C" CRichEditCntrItem* MS_ABI impl__GetSelectedItem_CRichEditView__QEBAPEAVCRichEditCntrItem__XZ(
     const CRichEditView* pThis) {
-    if (!pThis) {
+    auto* doc = static_cast<CRichEditDoc*>(pThis->m_pDocument);
+    ReObjectScope object;
+    RichOleScope rich(pThis);
+    if (!rich.ole || rich.ole->GetObject(REO_IOB_SELECTION, &object.value, REO_GETOBJ_ALL_INTERFACES) != S_OK)
         return nullptr;
-    }
-
-    IRichEditOle* pRichEditOle = pThis->m_richEdit.GetIRichEditOle();
-    if (!pRichEditOle) {
-        return nullptr;
-    }
-
-    // IRichEditOle is only forward-declared in afxwin.h; it is a COM interface
-    // so its IUnknown prefix is at offset 0 and reinterpreting to IUnknown is
-    // layout-safe.
-    IUnknown* pOleUnk = reinterpret_cast<IUnknown*>(pRichEditOle);
-    ITextDocument* pTextDoc = nullptr;
-    if (FAILED(pOleUnk->QueryInterface(IID_ITextDocument, (void**)&pTextDoc))) {
-        return nullptr;
-    }
-
-    ITextSelection* pTextSelection = nullptr;
-    if (FAILED(pTextDoc->GetSelection(&pTextSelection)) || !pTextSelection) {
-        pTextDoc->Release();
-        return nullptr;
-    }
-
-    ITextRange* pTextRange = nullptr;
-    pTextSelection->GetDuplicate(&pTextRange);
-    if (!pTextRange) {
-        pTextSelection->Release();
-        pTextDoc->Release();
-        return nullptr;
-    }
-
-    IUnknown* pEmbedded = nullptr;
-    if (FAILED(pTextRange->GetEmbeddedObject(&pEmbedded))) {
-        pTextRange->Release();
-        pTextSelection->Release();
-        pTextDoc->Release();
-        return nullptr;
-    }
-    pTextRange->Release();
-    pTextSelection->Release();
-    pTextDoc->Release();
-    if (!pEmbedded) {
-        return nullptr;
-    }
-
-    CRichEditDoc* pDoc = static_cast<CRichEditDoc*>(pThis->m_pDocument);
-    CRichEditCntrItem* pItem =
-        pDoc ? pDoc->LookupItem(static_cast<IOleObject*>(pEmbedded)) : nullptr;
-    pEmbedded->Release();
-    return pItem;
+    auto* item = static_cast<CRichEditCntrItem*>(impl__LookupItem_CRichEditDoc__QEBAPEAVCRichEditCntrItem__PEAUIOleObject___Z(doc, object.value.poleobj));
+    if (!item) item = openmfc::ole_dialog_abi::Call<106, CRichEditCntrItem*>(doc, &object.value);
+    return item;
 }
-// void CRichEditView::InsertFileAsObject(const wchar_t* lpszFileName)
-// Retail (RVA 0x285810) opens the file with CFile, creates a CRichEditCntrItem
-// through the document's embedded-item factory, calls COleClientItem::CreateFromFile
-// and finally InsertItem.  The clean-room CRichEditDoc/COleClientItem headers do
-// not model the factory / CreateFromFile entry points, so nothing can be embedded
-// without inventing API surface — kept as a type-correct no-op.
 // Symbol: ?InsertFileAsObject@CRichEditView@@QEAAXPEB_W@Z
 extern "C" void MS_ABI impl__InsertFileAsObject_CRichEditView__QEAAXPEB_W_Z(
     CRichEditView* pThis, const wchar_t* lpszFileName) {
-    if (!pThis || !lpszFileName) {
-        return;
+    // Retail mfc140u RVA 0x285810.
+    CString filename(lpszFileName);
+    WaitCursorScope wait;
+    CRichEditCntrItem* item = nullptr;
+    try {
+        item = openmfc::ole_dialog_abi::Call<106, CRichEditCntrItem*>(pThis->m_pDocument, static_cast<REOBJECT*>(nullptr));
+        item->m_bLock = TRUE;
+        if (!impl__CreateFromFile_COleClientItem__QEAAHPEB_WAEBU_GUID__W4tagOLERENDER__GPEAUtagFORMATETC___Z(item, filename, GUID_NULL, OLERENDER_DRAW, 0, nullptr))
+            AfxThrowMemoryException();
+        impl__UpdateLink_COleClientItem__QEAAHXZ(item);
+        impl__InsertItem_CRichEditView__QEAAJPEAVCRichEditCntrItem___Z(pThis, item);
+        item->m_bLock = FALSE;
+    } catch (CException* error) {
+        if (item) {
+            item->m_bLock = FALSE;
+            impl__Delete_COleClientItem__QEAAXH_Z(item, TRUE);
+        }
+        if (error) error->Delete();
     }
-    // TODO(clean-room): partially transcribed.
 }
-// LONG CRichEditView::InsertItem(CRichEditCntrItem* pItem)
-// Retail RVA 0x285750 (mfc140u): CReObject reo(pItem) (0x283280: cbStruct 0x48,
-// clsid, poleobj +0x48 / pstg +0x68 / polesite +0xf0 of the item, each AddRef'd);
-// reo.cp = REO_CP_SELECTION; hr = m_lpRichEditOle (+0x110)->InsertObject(&reo)
-// (IRichEditOle vslot 7); then SendMessage(m_hWnd, EM_EXGETSEL, 0, &cr);
-// cr.cpMin = cr.cpMax - 1; SendMessage(m_hWnd, EM_EXSETSEL, 0, &cr) -- i.e. the
-// object is inserted FIRST and the character just before the caret (the new
-// object) is then selected; ~CReObject (0x283310); return hr.  The hr is returned
-// whether or not the insert succeeded.
-// Not transcribed: the retail view caches m_lpRichEditOle at +0x110 (not modelled,
-// see the layout notes above) and CReObject reads CRichEditCntrItem members at
-// +0x48/+0x68/+0xf0 that OpenMFC's item does not have in those places.  No object
-// is inserted, so E_NOTIMPL is reported rather than a success code a caller would
-// act on (retail's OnInsertObject turns any non-S_OK into AfxThrowOleException).
 // Symbol: ?InsertItem@CRichEditView@@QEAAJPEAVCRichEditCntrItem@@@Z
 extern "C" long MS_ABI impl__InsertItem_CRichEditView__QEAAJPEAVCRichEditCntrItem___Z(
     CRichEditView* pThis, CRichEditCntrItem* pItem) {
-    (void)pThis;
-    (void)pItem;
-    return E_NOTIMPL;
+    // Retail mfc140u RVA 0x285750.
+    ReObjectScope reo(pItem);
+    reo.value.cp = REO_CP_SELECTION;
+    RichOleScope ole(pThis);
+    HRESULT result = ole.ole->InsertObject(&reo.value);
+    CHARRANGE range;
+    ::SendMessageW(CtrlHwnd(pThis), EM_EXGETSEL, 0, reinterpret_cast<LPARAM>(&range));
+    range.cpMin = range.cpMax - 1;
+    ::SendMessageW(CtrlHwnd(pThis), EM_EXSETSEL, 0, reinterpret_cast<LPARAM>(&range));
+    return result;
 }
 // BOOL CRichEditView::IsRichEditFormat(CLIPFORMAT cf)  [static]
 // Retail RVA 0x285350 (mfc140u): return cf == _oleData.cfRichTextFormat (.data
@@ -431,41 +468,35 @@ extern "C" int MS_ABI impl__IsSelected_CRichEditView__MEBAHPEBVCObject___Z(
     }
     return (impl__GetSelectedItem_CRichEditView__QEBAPEAVCRichEditCntrItem__XZ(pThis) == pObj) ? 1 : 0;
 }
-// void CRichEditView::OnActivateView(BOOL, CView*, CView*)
-// Retail (RVA 0x286b60) records the view HWND into the CRichEditDoc and re-runs
-// a wrap/scroll fixup when the view is activated.  The document's view-HWND slot
-// and the scroll fixup helpers are not modelled, so this is a no-op.
 // Symbol: ?OnActivateView@CRichEditView@@MEAAXHPEAVCView@@0@Z
 extern "C" void MS_ABI impl__OnActivateView_CRichEditView__MEAAXHPEAVCView__0_Z(
     CRichEditView* pThis, int bActivate, CView* pActivateView, CView* pDeactiveView) {
-    (void)bActivate;
-    (void)pActivateView;
+    // Retail mfc140u RVA 0x286b60.
     (void)pDeactiveView;
-    if (!pThis) {
-        return;
-    }
-    // TODO(clean-room): partially transcribed.
+    auto* dialog = FindState().pFindReplaceDlg;
+    if (dialog && pActivateView == pThis) dialog->m_fr.hwndOwner = pThis->m_hWnd;
+    if (bActivate && impl__IsTopParentActive_CWnd__QEBAHXZ(pThis))
+        impl__SetFocus_CWnd__QEAAPEAV1_XZ(pThis);
 }
 // void CRichEditView::OnBeginPrinting(CDC*, CPrintInfo*)
-// Retail (RVA 0x283870) also copies the parent size into an unmodelled member;
-// the essential clearing of the EM_FORMATRANGE cache is reproduced faithfully.
+// Retail RVA 0x283870: append the first page start and clear the format cache.
 // Symbol: ?OnBeginPrinting@CRichEditView@@MEAAXPEAVCDC@@PEAUCPrintInfo@@@Z
 extern "C" void MS_ABI impl__OnBeginPrinting_CRichEditView__MEAAXPEAVCDC__PEAUCPrintInfo___Z(
     CRichEditView* pThis, void* pDC, void* pInfo) {
+    PageStarts(pThis).push_back(0);
     (void)pDC;
     (void)pInfo;
     if (!pThis) {
         return;
     }
-    if (pThis->m_richEdit.m_hWnd) {
-        ::SendMessageW(pThis->m_richEdit.m_hWnd, EM_FORMATRANGE, 0, 0);
+    if (CtrlHwnd(pThis)) {
+        ::SendMessageW(CtrlHwnd(pThis), EM_FORMATRANGE, 0, 0);
     }
 }
 // int CRichEditView::OnCreate(CREATESTRUCTW*)
 // Retail (RVA 0x283520): base CView::OnCreate first, then sets the text limit to
 // CRichEditView::lMaxSize, the event mask, the OLE callback and ECO_AUTOWORDSELECTION.
-// The header-based class creates m_richEdit as a child of the view, so the setup
-// only applies once that child exists.
+// All setup uses the same control HWND, including retail views without a child.
 // Symbol: ?OnCreate@CRichEditView@@IEAAHPEAUtagCREATESTRUCTW@@@Z
 extern "C" int MS_ABI impl__OnCreate_CRichEditView__IEAAHPEAUtagCREATESTRUCTW___Z(
     CRichEditView* pThis, CREATESTRUCTW* pCreateStruct) {
@@ -475,46 +506,76 @@ extern "C" int MS_ABI impl__OnCreate_CRichEditView__IEAAHPEAUtagCREATESTRUCTW___
     if (impl__OnCreate_CView__IEAAHPEAUtagCREATESTRUCTW___Z(pThis, pCreateStruct) == -1) {
         return -1;
     }
-    CRichEditCtrl& ctrl = pThis->m_richEdit;
-    if (ctrl.m_hWnd) {
-        // EM_EXLIMITTEXT with CRichEditView::lMaxSize (64 KB).
-        ::SendMessageW(ctrl.m_hWnd, EM_EXLIMITTEXT, 0, (LPARAM)impl__lMaxSize_CRichEditView__2KA);
-        // Retail event mask: ENM_CHANGE | ENM_SCROLL | ENM_SELCHANGE.
-        ::SendMessageW(ctrl.m_hWnd, EM_SETEVENTMASK, 0, (LPARAM)(ENM_CHANGE | ENM_SCROLL | ENM_SELCHANGE));
-        // ECOOP_OR with ECO_AUTOWORDSELECTION, matching the retail call.
-        ::SendMessageW(ctrl.m_hWnd, EM_SETOPTIONS, ECOOP_OR, ECO_AUTOWORDSELECTION);
-    }
+    const HWND control = CtrlHwnd(pThis);
+    ::SendMessageW(control, EM_EXLIMITTEXT, 0, static_cast<LPARAM>(impl__lMaxSize_CRichEditView__2KA));
+    ::SendMessageW(control, EM_SETEVENTMASK, 0, ENM_CHANGE | ENM_SCROLL | ENM_SELCHANGE);
+    ::SendMessageW(control, EM_SETOLECALLBACK, 0,
+        reinterpret_cast<LPARAM>(reinterpret_cast<BYTE*>(pThis) + offsetof(ViewParts, callback)));
+    auto& cached = reinterpret_cast<RichOleImage*>(pThis)->ole;
+    ::SendMessageW(control, EM_GETOLEINTERFACE, 0, reinterpret_cast<LPARAM>(&cached));
+    ::DragAcceptFiles(control, TRUE);
+    ::SendMessageW(control, EM_SETOPTIONS, ECOOP_OR, ECO_AUTOWORDSELECTION);
+    openmfc::ole_dialog_abi::Call<116, void>(pThis);
     return 0;
 }
 // void CRichEditView::OnDestroy()
-// Retail (RVA 0x2848c0) releases the cached ITextDocument/IRichEditOle interfaces
-// and deactivates in-place items before tail-calling CView::OnDestroy.  The cached
-// interface pointers are not modelled; only the base-class cleanup is performed.
+// Retail 0x2848c0 closes the shared find dialog when no other live rich view remains.
 // Symbol: ?OnDestroy@CRichEditView@@IEAAXXZ
 extern "C" void MS_ABI impl__OnDestroy_CRichEditView__IEAAXXZ(CRichEditView* pThis) {
     if (!pThis) {
         return;
     }
-    // TODO(clean-room): partially transcribed.
+    auto& find = FindState();
+    if (find.pFindReplaceDlg) {
+        bool otherLiveView = false;
+        auto* manager = impl__AfxGetApp__YAPEAVCWinApp__XZ()->m_pDocManager;
+        // Retail 0x284906-0x284a0a: preserve each virtual enumeration hook.
+        if (manager) {
+            auto* richClass = CRichEditView::GetThisClass();
+            void* templates = openmfc::ole_dialog_abi::Call<6, void*>(manager);
+            while (templates && !otherLiveView) {
+                auto* tpl = openmfc::ole_dialog_abi::Call<7, CDocTemplate*>(manager, &templates);
+                void* documents = openmfc::ole_dialog_abi::Call<23, void*>(tpl);
+                while (documents && !otherLiveView) {
+                    auto* doc = openmfc::ole_dialog_abi::Call<24, CDocument*>(tpl, &documents);
+                    void* views = openmfc::ole_dialog_abi::Call<28, void*>(doc);
+                    while (views) {
+                        auto* view = openmfc::ole_dialog_abi::Call<29, CView*>(doc, &views);
+                        if (view->IsKindOf(richClass) && view != pThis && ::IsWindow(view->m_hWnd)) {
+                            otherLiveView = true;
+                            break;
+                        }
+                    }
+                }
+            }
+        }
+        if (!otherLiveView) {
+            // Retail 0x284a10-0x284a3a clears the pointer even for a stale HWND.
+            if (::IsWindow(find.pFindReplaceDlg->m_hWnd))
+                ::SendMessageW(find.pFindReplaceDlg->m_hWnd, WM_CLOSE, 0, 0);
+            find.pFindReplaceDlg = nullptr;
+        }
+    }
+    auto& cached = reinterpret_cast<RichOleImage*>(pThis)->ole;
+    if (cached) {
+        cached->Release();
+        cached = nullptr;
+    }
     impl__OnDestroy_CView__IEAAXXZ(pThis);
 }
-// void CRichEditView::OnDevModeChange(LPTSTR)
-// Retail (RVA 0x2852c0) re-evaluates the print target device through an internal
-// virtual taking a CString; that virtual and the device state are not modelled.
 // Symbol: ?OnDevModeChange@CRichEditView@@IEAAXPEA_W@Z
 extern "C" void MS_ABI impl__OnDevModeChange_CRichEditView__IEAAXPEA_W_Z(
     CRichEditView* pThis, wchar_t* lpDeviceName) {
+    // Retail mfc140u RVA 0x2852c0.
     (void)lpDeviceName;
-    if (!pThis) {
-        return;
-    }
-    // TODO(clean-room): partially transcribed.
+    CDC printer;
+    impl__CreatePrinterDC_CWinApp__QEAAHAEAVCDC___Z(impl__AfxGetApp__YAPEAVCWinApp__XZ(), &printer);
+    openmfc::ole_dialog_abi::Call<115, void>(pThis, static_cast<const CDC*>(&printer));
 }
 // void CRichEditView::OnDropFiles(HDROP)
 // Retail (RVA 0x2851a0): save the selection, DragQueryFileW each dropped file,
 // insert it as an OLE object, collapse the selection, restore the original
-// selection and DragFinish.  Transcribed faithfully except that
-// InsertFileAsObject is a conservative no-op (see above).
+// selection and DragFinish.
 // Symbol: ?OnDropFiles@CRichEditView@@IEAAXPEAUHDROP__@@@Z
 extern "C" void MS_ABI impl__OnDropFiles_CRichEditView__IEAAXPEAUHDROP_____Z(
     CRichEditView* pThis, HDROP hDropInfo) {
@@ -672,18 +733,36 @@ extern "C" void MS_ABI impl__OnEditCut_CRichEditView__IEAAXXZ(CRichEditView* pTh
 extern "C" void MS_ABI impl__OnEditFind_CRichEditView__IEAAXXZ(CRichEditView* pThis) {
     impl__OnEditFindReplace_CRichEditView__IEAAXH_Z(pThis, TRUE);
 }
-// void CRichEditView::OnEditFindReplace(BOOL bFindOnly)
-// Retail (RVA 0x285f40) owns a CFindReplaceDialog created from the stored
-// m_strFind/m_strReplace and wrap flags.  CFindReplaceDialog and that dialog
-// state are not modelled by the clean-room headers, so this is a no-op.
 // Symbol: ?OnEditFindReplace@CRichEditView@@IEAAXH@Z
 extern "C" void MS_ABI impl__OnEditFindReplace_CRichEditView__IEAAXH_Z(
     CRichEditView* pThis, int bFindOnly) {
-    (void)bFindOnly;
-    if (!pThis) {
+    // Retail mfc140u RVA 0x285f40.
+    SetFirstSearch(pThis, TRUE);
+    auto& state = FindState();
+    if (state.pFindReplaceDlg) {
+        if (state.bFindOnly == bFindOnly) {
+            ::SetActiveWindow(state.pFindReplaceDlg->m_hWnd);
+            ::ShowWindow(state.pFindReplaceDlg->m_hWnd, SW_SHOW);
+            return;
+        }
+        ::SendMessageW(state.pFindReplaceDlg->m_hWnd, WM_CLOSE, 0, 0);
+    }
+    alignas(CString) BYTE selectedStorage[sizeof(CString)];
+    auto* selected = reinterpret_cast<CString*>(selectedStorage);
+    impl__GetSelText_CRichEditCtrl__QEBA_AV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL__XZ(selected, pThis->m_hWnd ? reinterpret_cast<const CRichEditCtrl*>(pThis) : &pThis->m_richEdit);
+    CString find(*selected);
+    selected->~CString();
+    if (find.IsEmpty() || std::wcspbrk(find, L"\r\n")) find = state.strFind;
+    CString replace(state.strReplace);
+    state.pFindReplaceDlg = new CFindReplaceDialog;
+    DWORD flags = (state.bNext ? FR_DOWN : 0) | (state.bCase ? FR_MATCHCASE : 0) | (state.bWord ? FR_WHOLEWORD : 0);
+    if (!openmfc::ole_dialog_abi::Call<101, BOOL>(state.pFindReplaceDlg, bFindOnly, static_cast<const wchar_t*>(find), static_cast<const wchar_t*>(replace), flags, static_cast<CWnd*>(pThis))) {
+        state.pFindReplaceDlg = nullptr;
         return;
     }
-    // TODO(clean-room): partially transcribed.
+    state.bFindOnly = bFindOnly;
+    ::SetActiveWindow(state.pFindReplaceDlg->m_hWnd);
+    ::ShowWindow(state.pFindReplaceDlg->m_hWnd, SW_SHOW);
 }
 // Retail (RVA 0x2845f0): clears the paste format and sends WM_PASTE.
 // Symbol: ?OnEditPaste@CRichEditView@@IEAAXXZ
@@ -705,15 +784,16 @@ extern "C" void MS_ABI impl__OnEditPasteSpecial_CRichEditView__IEAAXXZ(CRichEdit
     // TODO(clean-room): partially transcribed.
     pThis->m_richEdit.Paste();
 }
-// void CRichEditView::OnEditProperties()
-// Retail (RVA 0x284a80) builds a character/object property sheet from the
-// selected item; the sheet classes are not modelled, so this is a no-op.
 // Symbol: ?OnEditProperties@CRichEditView@@IEAAXXZ
 extern "C" void MS_ABI impl__OnEditProperties_CRichEditView__IEAAXXZ(CRichEditView* pThis) {
-    if (!pThis) {
-        return;
-    }
-    // TODO(clean-room): partially transcribed.
+    // Retail mfc140u RVA 0x284a80.
+    auto* item = impl__GetSelectedItem_CRichEditView__QEBAPEAVCRichEditCntrItem__XZ(pThis);
+    ReObjectScope reo;
+    RichOleScope ole(pThis);
+    ole.ole->GetObject(REO_IOB_SELECTION, &reo.value, 0);
+    impl__SetDrawAspect_COleClientItem__UEAAXW4tagDVASPECT___Z(item, reo.value.dvaspect);
+    COlePropertiesDialog dialog(item, 10, 500, nullptr);
+    impl__DoModal_COlePropertiesDialog__UEAA_JXZ(&dialog);
 }
 // Retail (RVA 0x284650): EM_REDO.
 // Symbol: ?OnEditRedo@CRichEditView@@IEAAXXZ
@@ -722,15 +802,19 @@ extern "C" void MS_ABI impl__OnEditRedo_CRichEditView__IEAAXXZ(CRichEditView* pT
         pThis->m_richEdit.Redo();
     }
 }
-// void CRichEditView::OnEditRepeat()
-// Retail (RVA 0x2846c0) repeats the last find/replace from the cached
-// CFindReplaceDialog state; that state is not modelled, so this is a no-op.
 // Symbol: ?OnEditRepeat@CRichEditView@@IEAAXXZ
 extern "C" void MS_ABI impl__OnEditRepeat_CRichEditView__IEAAXXZ(CRichEditView* pThis) {
-    if (!pThis) {
-        return;
+    // Retail mfc140u RVA 0x2846c0.
+    auto& state = FindState();
+    BOOL found;
+    {
+        WaitCursorScope wait;
+        found = impl__FindTextSimple_CRichEditView__QEAAHPEB_WHHH_Z(pThis, state.strFind, state.bCase, state.bWord, state.bNext);
     }
-    // TODO(clean-room): partially transcribed.
+    if (!found) {
+        SetFirstSearch(pThis, TRUE);
+        openmfc::ole_dialog_abi::Call<114, void>(pThis, static_cast<const wchar_t*>(state.strFind));
+    }
 }
 // Symbol: ?DoPaste@CRichEditView@@QEAAXAEAVCOleDataObject@@GPEAX@Z
 extern "C" void MS_ABI impl__DoPaste_CRichEditView__QEAAXAEAVCOleDataObject__GPEAX_Z(
@@ -872,14 +956,23 @@ extern "C" void MS_ABI impl__OnUpdateParaRight_CRichEditView__IEAAXPEAVCCmdUI___
     impl__OnUpdateParaAlign_CRichEditView__QEAAXPEAVCCmdUI__G_Z(pThis, ui, PFA_RIGHT);
 }
 CRichEditView::CRichEditView()
-    : m_nWordWrapMode(0) {
+    : m_nWordWrapMode(1) {
     m_sizePaper.cx = 12240;  // 8.5 inches in twips
     m_sizePaper.cy = 15840;  // 11 inches in twips
-    m_rectMargins.SetRect(1440, 1440, 1440, 1440);  // 1 inch margins in twips
+    m_rectMargins.SetRect(0, 0, 0, 0);  // retail 0x283457
     memset(_richeditview_padding, 0, sizeof(_richeditview_padding));
+    // Retail clients read these defaults at their ABI offsets, inside the
+    // native header's embedded-control storage (0x283422/0x283443/0x283457).
+    auto* defaults = reinterpret_cast<openmfc::detail::oledocitems::ViewDefaults*>(this);
+    defaults->wordWrap = 1;
+    defaults->margins = {0, 0, 0, 0};
+    defaults->paper = {12240, 15840};
+    reinterpret_cast<RichOleImage*>(this)->ole = nullptr; // retail 0x28342b
+    OpenMFC_InstallRichEditViewInterfaces(this);
 }
 CRichEditView::~CRichEditView() {
     ReleaseSearchState(this);
+    PageTables().erase(this);
 }
 BOOL CRichEditView::Create(LPCTSTR lpszClassName, LPCTSTR lpszWindowName,
                            DWORD dwStyle, const RECT& rect, CWnd* pParentWnd,
@@ -932,23 +1025,26 @@ LONG CRichEditView::PrintInsideRect(CDC* pDC, RECT& rectLayout,
     return nextIndex;
 }
 LONG CRichEditView::PrintPage(CDC* pDC, LONG nIndexStart, LONG nIndexEnd) {
-    if (!pDC) return nIndexStart;
-
-    CRect rcPage = GetPageRect();
-    CRect rcPrint = GetPrintRect();
-    (void)nIndexEnd;
-
-    FORMATRANGE fr = {};
-    fr.hdc = pDC->m_hDC;
-    fr.hdcTarget = pDC->m_hDC;
-    fr.rc = *(RECT*)&rcPrint;
-    fr.rcPage = *(RECT*)&rcPage;
-    fr.chrg.cpMin = nIndexStart;
-    fr.chrg.cpMax = -1;  // Print all remaining text
-
-    LONG nNewStart = (LONG)::SendMessageW(m_richEdit.m_hWnd, EM_FORMATRANGE, TRUE, (LPARAM)&fr);
-    ::SendMessageW(m_richEdit.m_hWnd, EM_FORMATRANGE, 0, 0);
-    return nNewStart;
+    // Retail RVA 0x283a40.  Use the header model's paper/margin members.
+    CPoint previous;
+    openmfc::ole_dialog_abi::Call<16, CPoint*>(pDC, &previous,
+        -::GetDeviceCaps(pDC->m_hAttribDC, PHYSICALOFFSETX),
+        -::GetDeviceCaps(pDC->m_hAttribDC, PHYSICALOFFSETY));
+    if (::GetDeviceCaps(pDC->m_hDC, TECHNOLOGY) != DT_METAFILE && pDC->m_hAttribDC) {
+        int targetY = ::GetDeviceCaps(pDC->m_hAttribDC, LOGPIXELSY);
+        int outputY = ::GetDeviceCaps(pDC->m_hDC, LOGPIXELSY);
+        int targetX = ::GetDeviceCaps(pDC->m_hAttribDC, LOGPIXELSX);
+        int outputX = ::GetDeviceCaps(pDC->m_hDC, LOGPIXELSX);
+        ::ScaleWindowExtEx(pDC->m_hDC, outputX, targetX, outputY, targetY, nullptr);
+    }
+    FORMATRANGE range{};
+    range.hdc = pDC->m_hDC;
+    range.hdcTarget = pDC->m_hAttribDC;
+    range.rcPage = {0, 0, m_sizePaper.cx, m_sizePaper.cy};
+    range.rc = {m_rectMargins.left, m_rectMargins.top,
+        m_sizePaper.cx - m_rectMargins.right, m_sizePaper.cy - m_rectMargins.bottom};
+    range.chrg = {nIndexStart, nIndexEnd};
+    return static_cast<LONG>(::SendMessageW(CtrlHwnd(this), EM_FORMATRANGE, TRUE, reinterpret_cast<LPARAM>(&range)));
 }
 void CRichEditView::PrintReplaceSel(const wchar_t* lpszNewText, BOOL bCanUndo) {
     m_richEdit.ReplaceSel(lpszNewText, bCanUndo);
@@ -1231,7 +1327,7 @@ extern "C" int MS_ABI impl__FindTextSimple_CRichEditView__QEAAHPEB_WHHH_Z(
     ::SendMessageW(CtrlHwnd(pThis), EM_EXGETSEL, 0, (LPARAM)&ft.chrg);
     if (st.bFirstSearch) {
         st.lInitialSearchPos = bNext ? ft.chrg.cpMin : ft.chrg.cpMax;
-        st.bFirstSearch = FALSE;
+        SetFirstSearch(pThis, FALSE);
         st.bWrapped = FALSE;
     }
     ft.lpstrText = lpszFind;
@@ -1504,11 +1600,11 @@ extern "C" void MS_ABI impl__OnEditUndo_CRichEditView__IEAAXXZ(CRichEditView* pT
 // void CRichEditView::OnEndPrinting(CDC*, CPrintInfo*)
 // Retail RVA 0x283de0 (mfc140u): SendMessage(m_hWnd, EM_FORMATRANGE, FALSE, NULL)
 // then tail-jump CDWordArray::SetSize(&m_aPageStart, 0, -1) (0x1d3f20), i.e.
-// m_aPageStart.RemoveAll().  The page-start array (+0x160) does not exist in
-// this model, so only the format-range cache is cleared.
+// m_aPageStart.RemoveAll(); this header model stores page starts separately.
 // Symbol: ?OnEndPrinting@CRichEditView@@MEAAXPEAVCDC@@PEAUCPrintInfo@@@Z
 extern "C" void MS_ABI impl__OnEndPrinting_CRichEditView__MEAAXPEAVCDC__PEAUCPrintInfo___Z(
     CRichEditView* pThis, CDC* pDC, void* pInfo) {
+    PageStarts(pThis).clear();
     (void)pDC;
     (void)pInfo;
     if (pThis && CtrlHwnd(pThis)) {
@@ -1524,9 +1620,7 @@ extern "C" void MS_ABI impl__OnEndPrinting_CRichEditView__MEAAXPEAVCDC__PEAUCPri
 // FindTextW (0x286780) is a CWaitCursor (AfxGetModuleState()->m_pCurrentWinApp->
 // BeginWaitCursor 0x1de7b0 / EndWaitCursor 0x1de7e0) around FindTextSimple
 // (0x2867e0), so the wait cursor is applied here and FindTextSimple called
-// directly.  OnTextNotFound is retail vslot 114; the header's C++ vtable is not
-// MSVC-compatible, so the export thunk is called (deviation: a client override
-// of OnTextNotFound is not reached).
+// directly. OnTextNotFound dispatches through retail slot 114 (0x2861c9).
 // Symbol: ?OnFindNext@CRichEditView@@MEAAXPEB_WHHH@Z
 extern "C" void MS_ABI impl__OnFindNext_CRichEditView__MEAAXPEB_WHHH_Z(
     CRichEditView* pThis, const wchar_t* lpszFind, int bNext, int bCase, int bWord) {
@@ -1545,8 +1639,8 @@ extern "C" void MS_ABI impl__OnFindNext_CRichEditView__MEAAXPEB_WHHH_Z(
             pThis, (const wchar_t*)st.strFind, bCase, bWord, bNext);
     }
     if (!bFound) {
-        SearchStateFor(pThis).bFirstSearch = TRUE;
-        impl__OnTextNotFound_CRichEditView__MEAAXPEB_W_Z(pThis, (const wchar_t*)st.strFind);
+        SetFirstSearch(pThis, TRUE);
+        openmfc::ole_dialog_abi::Call<114, void>(pThis, (const wchar_t*)st.strFind);
     } else {
         impl__AdjustDialogPosition_CRichEditView__QEAAXPEAVCDialog___Z(pThis, st.pFindReplaceDlg);
     }
@@ -1631,28 +1725,31 @@ extern "C" void MS_ABI impl__OnFormatFont_CRichEditView__IEAAXXZ(CRichEditView* 
     impl___1CDialog__UEAA_XZ(pDlg);
 }
 
-// void CRichEditView::OnInsertObject()
-// Retail RVA 0x284760 (mfc140u): COleInsertDialog dlg(IOF_SELECTCREATENEW, NULL)
-// (0x24ce90); if (dlg.DoModal() (0x24d580) != IDOK) return; CWaitCursor; TRY {
-// pItem = GetDocument()->CreateClientItem(NULL) (vslot 106); pItem->+0xfc = TRUE;
-// if (!dlg.CreateItem(pItem) (0x24d600)) { pItem->+0xfc = FALSE; AfxThrowMemoryException()
-// (0x2276c0); } hr = InsertItem(pItem) (0x285750); pItem->UpdateItemType() (0x244b20);
-// pItem->+0xfc = FALSE; if (hr != S_OK) AfxThrowOleException(hr) (0x25f2c0);
-// if (!(dlg+0x13c /* OLEUIINSERTOBJECT.dwFlags */ & IOF_SELECTCREATEFROMFILE))
-// pItem->DoVerb(OLEIVERB_SHOW, this, NULL) (vslot 25); } exception handler (its
-// funclet was not read); ~COleInsertDialog (0x24cf90).  The wait cursor is
-// AfxGetModuleState() (0x133930)->m_pCurrentWinApp->BeginWaitCursor() (0x1de7b0),
-// ended by the call at 0x284854 into 0x7687c (EndWaitCursor, 0x1de7e0).
-// +0xfc is a CRichEditCntrItem member, not a COleClientItem one: retail's
-// CRichEditCntrItem ctor (0x2872e0) zeroes the qword at +0xf8, i.e. the two BOOLs
-// after the 0xf0-byte COleClientItem base (+0xf0 holds a third interface pointer).
-// Not transcribed: CRichEditDoc::CreateClientItem is a null stub and retail
-// dereferences its result unchecked, InsertItem above is a no-op that reports
-// E_NOTIMPL, OpenMFC's CRichEditCntrItem (COleClientItem + 32 bytes of padding)
-// has no member at +0xfc, and DoVerb must go through the MSVC vtable.  Left a no-op.
 // Symbol: ?OnInsertObject@CRichEditView@@IEAAXXZ
 extern "C" void MS_ABI impl__OnInsertObject_CRichEditView__IEAAXXZ(CRichEditView* pThis) {
-    (void)pThis;
+    // Retail mfc140u RVA 0x284760.
+    COleInsertDialog dialog(IOF_SELECTCREATENEW, nullptr);
+    if (impl__DoModal_COleInsertDialog__UEAA_JXZ(&dialog) != IDOK) return;
+    WaitCursorScope wait;
+    CRichEditCntrItem* item = nullptr;
+    try {
+        item = openmfc::ole_dialog_abi::Call<106, CRichEditCntrItem*>(pThis->m_pDocument, static_cast<REOBJECT*>(nullptr));
+        item->m_bLock = TRUE;
+        if (!impl__CreateItem_COleInsertDialog__QEAAHPEAVCOleClientItem___Z(&dialog, item)) {
+            item->m_bLock = FALSE;
+            AfxThrowMemoryException();
+        }
+        HRESULT result = impl__InsertItem_CRichEditView__QEAAJPEAVCRichEditCntrItem___Z(pThis, item);
+        impl__UpdateItemType_COleClientItem__QEAAXXZ(item);
+        item->m_bLock = FALSE;
+        if (result != S_OK) AfxThrowOleException(result);
+        if (!(dialog.m_io.dwFlags & IOF_SELECTCREATEFROMFILE))
+            openmfc::ole_dialog_abi::Call<25, BOOL>(item, OLEIVERB_SHOW, static_cast<CView*>(pThis), static_cast<MSG*>(nullptr));
+    } catch (CException* error) {
+        if (item) impl__Delete_COleClientItem__QEAAXH_Z(item, TRUE);
+        impl__AfxMessageBox__YAHIII_Z(0xf18f, 0, static_cast<UINT>(-1));
+        if (error) error->Delete();
+    }
 }
 
 // void CRichEditView::OnKeyDown(UINT nChar, UINT nRepCnt, UINT nFlags)
@@ -1729,32 +1826,31 @@ extern "C" int MS_ABI impl__OnPasteNativeObject_CRichEditView__MEAAHPEAUIStorage
     return FALSE;
 }
 
-// void CRichEditView::OnPrepareDC(CDC* pDC, CPrintInfo* pInfo)
-// Retail RVA 0x2839e0 (mfc140u): pDC->vslot 15 (SetMapMode)(MM_TEXT); if
-// (pInfo->m_nCurPage (+0x18) > m_aPageStart.GetSize() (+0x170) && !PaginateTo(pDC,
-// pInfo) (0x2838b0)) pInfo->m_bContinuePrinting (+0x14) = FALSE.  Depends on the
-// page-start array at +0x160 and on CPrintInfo, neither of which this model has;
-// left a no-op (see headerRequests).
 // Symbol: ?OnPrepareDC@CRichEditView@@UEAAXPEAVCDC@@PEAUCPrintInfo@@@Z
 extern "C" void MS_ABI impl__OnPrepareDC_CRichEditView__UEAAXPEAVCDC__PEAUCPrintInfo___Z(
     CRichEditView* pThis, CDC* pDC, void* pInfo) {
-    (void)pThis; (void)pDC; (void)pInfo;
+    // Retail mfc140u RVA 0x2839e0.
+    openmfc::ole_dialog_abi::Call<15, int>(pDC, MM_TEXT);
+    auto* info = static_cast<openmfc::detail::previewrendering::PrintInfo*>(pInfo);
+    if (info->currentPage > PageStarts(pThis).size() && !impl__PaginateTo_CRichEditView__IEAAHPEAVCDC__PEAUCPrintInfo___Z(pThis, pDC, pInfo))
+        info->continuePrinting = FALSE;
 }
 
-// void CRichEditView::OnPrint(CDC* pDC, CPrintInfo* pInfo)
-// Retail RVA 0x283d10 (mfc140u): nPage = pInfo->m_nCurPage (+0x18); if
-// ((long)(nPage - 1) >= m_aPageStart.GetSize() (+0x170)) AfxThrowInvalidArgException()
-// (0x227720); nIndex = PrintPage(pDC, m_aPageStart[nPage - 1], -1) (0x283a40);
-// GETTEXTLENGTHEX gtl = {GTL_PRECISE | GTL_NUMCHARS (0xa), 1200}; if (nIndex >=
-// SendMessage(m_hWnd, EM_GETTEXTLENGTHEX, &gtl, 0)) pInfo->SetMaxPage(nPage)
-// (m_pPD->m_pd.nMaxPage, i.e. CPrintDialog+0x130+0x32 = nPage); if (nPage ==
-// m_aPageStart.GetSize() && nIndex < the same length) m_aPageStart.Add(nIndex)
-// (CDWordArray::SetAtGrow 0x1d4260).  Needs the +0x160 page-start array and
-// CPrintInfo; left a no-op.
 // Symbol: ?OnPrint@CRichEditView@@MEAAXPEAVCDC@@PEAUCPrintInfo@@@Z
 extern "C" void MS_ABI impl__OnPrint_CRichEditView__MEAAXPEAVCDC__PEAUCPrintInfo___Z(
     CRichEditView* pThis, CDC* pDC, void* pInfo) {
-    (void)pThis; (void)pDC; (void)pInfo;
+    // Retail mfc140u RVA 0x283d10.
+    auto* info = static_cast<openmfc::detail::previewrendering::PrintInfo*>(pInfo);
+    auto& pages = PageStarts(pThis);
+    UINT page = info->currentPage;
+    UINT index = page - 1;
+    if (index >= pages.size()) AfxThrowInvalidArgException();
+    long next = impl__PrintPage_CRichEditView__QEAAJPEAVCDC__JJ_Z(pThis, pDC, pages[index], -1);
+    GETTEXTLENGTHEX length{GTL_PRECISE | GTL_NUMCHARS, 1200};
+    if (next >= static_cast<LONG>(::SendMessageW(CtrlHwnd(pThis), EM_GETTEXTLENGTHEX, reinterpret_cast<WPARAM>(&length), 0)))
+        static_cast<openmfc::detail::previewrendering::PrintDialogImage*>(info->dialog)->pd->nMaxPage = static_cast<WORD>(page);
+    if (page == pages.size() && next < static_cast<LONG>(::SendMessageW(CtrlHwnd(pThis), EM_GETTEXTLENGTHEX, reinterpret_cast<WPARAM>(&length), 0)))
+        pages.push_back(next);
 }
 
 // void CRichEditView::OnPrinterChanged(const CDC& dcPrinter)
@@ -1823,7 +1919,8 @@ extern "C" void MS_ABI impl__OnReplaceAll_CRichEditView__MEAAXPEB_W0HH_Z(
     ::SendMessageW(hWnd, EM_EXGETSEL, 0, (LPARAM)&cr);
     long lInitial = cr.cpMin;
     ::SendMessageW(hWnd, EM_HIDESELECTION, TRUE, 0);
-    pThis->m_richEdit.SetSel(0, 0);
+    CHARRANGE selection{0, 0};
+    ::SendMessageW(hWnd, EM_EXSETSEL, 0, reinterpret_cast<LPARAM>(&selection));
     while (impl__FindTextSimple_CRichEditView__QEAAHPEB_WHHH_Z(
                pThis, (const wchar_t*)st.strFind, st.bCase, st.bWord, st.bNext)) {
         ::SendMessageW(hWnd, EM_EXGETSEL, 0, (LPARAM)&cr);
@@ -1832,9 +1929,10 @@ extern "C" void MS_ABI impl__OnReplaceAll_CRichEditView__MEAAXPEB_W0HH_Z(
             lInitial += st.strReplace.GetLength() - st.strFind.GetLength();
         }
     }
-    SearchStateFor(pThis).bFirstSearch = TRUE;
-    impl__OnTextNotFound_CRichEditView__MEAAXPEB_W_Z(pThis, (const wchar_t*)st.strFind);
-    pThis->m_richEdit.SetSel((int)lInitial, (int)lInitial);
+    SetFirstSearch(pThis, TRUE);
+    openmfc::ole_dialog_abi::Call<114, void>(pThis, (const wchar_t*)st.strFind);
+    selection = {lInitial, lInitial};
+    ::SendMessageW(hWnd, EM_EXSETSEL, 0, reinterpret_cast<LPARAM>(&selection));
     ::SendMessageW(hWnd, EM_HIDESELECTION, FALSE, 0);
 }
 
@@ -1868,8 +1966,8 @@ extern "C" void MS_ABI impl__OnReplaceSel_CRichEditView__MEAAXPEB_WHHH0_Z(
             pThis, (const wchar_t*)st.strFind, st.bCase, st.bWord, st.bNext);
     }
     if (!bFound) {
-        SearchStateFor(pThis).bFirstSearch = TRUE;
-        impl__OnTextNotFound_CRichEditView__MEAAXPEB_W_Z(pThis, (const wchar_t*)st.strFind);
+        SetFirstSearch(pThis, TRUE);
+        openmfc::ole_dialog_abi::Call<114, void>(pThis, (const wchar_t*)st.strFind);
     } else {
         impl__AdjustDialogPosition_CRichEditView__QEAAXPEAVCDialog___Z(pThis, st.pFindReplaceDlg);
     }
@@ -1888,27 +1986,29 @@ extern "C" void MS_ABI impl__OnSelChange_CRichEditView__IEAAXPEAUtagNMHDR__PEA_J
     }
 }
 
-// BOOL CRichEditView::PaginateTo(CDC* pDC, CPrintInfo* pInfo)
-// Retail RVA 0x2838b0 (mfc140u):
-//   RECT rectSave = pInfo->m_rectDraw (+0x30); UINT nPageSave = pInfo->m_nCurPage (+0x18);
-//   pDC->SaveDC() (vslot 9);  CDC::IntersectClipRect(pDC, 0, 0, 0, 0) (0x2a2f50);
-//   UINT nPage = m_aPageStart.GetSize() (+0x170);
-//   while ((pInfo->m_nCurPage = nPage) < nPageSave) {          // unsigned compare
-//       OnPrepareDC(pDC, pInfo) (vslot 100);
-//       ::SetRect(&pInfo->m_rectDraw, 0, 0, GetDeviceCaps(pDC->m_hAttribDC, HORZRES),
-//                 GetDeviceCaps(pDC->m_hAttribDC, VERTRES));      (IAT 0x2c7140 SetRect)
-//       ::DPtoLP(pDC->m_hAttribDC, (POINT*)&pInfo->m_rectDraw, 2); (IAT 0x2c63c8 DPtoLP)
-//       OnPrint(pDC, pInfo) (vslot 108);
-//       nPage = pInfo->m_nCurPage; if (nPage == m_aPageStart.GetSize()) break; ++nPage;
-//   }
-//   pDC->RestoreDC(-1) (vslot 10);  pInfo->m_nCurPage = nPageSave;
-//   pInfo->m_rectDraw = rectSave;  return nPage == nPageSave;
-// Needs the +0x160 page-start array and CPrintInfo; left a stub returning FALSE.
 // Symbol: ?PaginateTo@CRichEditView@@IEAAHPEAVCDC@@PEAUCPrintInfo@@@Z
 extern "C" int MS_ABI impl__PaginateTo_CRichEditView__IEAAHPEAVCDC__PEAUCPrintInfo___Z(
     CRichEditView* pThis, CDC* pDC, void* pInfo) {
-    (void)pThis; (void)pDC; (void)pInfo;
-    return FALSE;
+    // Retail mfc140u RVA 0x2838b0.
+    auto* info = static_cast<openmfc::detail::previewrendering::PrintInfo*>(pInfo);
+    RECT savedRect = info->draw;
+    UINT savedPage = info->currentPage;
+    openmfc::ole_dialog_abi::Call<9, int>(pDC);
+    impl__IntersectClipRect_CDC__QEAAHHHHH_Z(pDC, 0, 0, 0, 0);
+    UINT page = static_cast<UINT>(PageStarts(pThis).size());
+    while ((info->currentPage = page) < savedPage) {
+        openmfc::ole_dialog_abi::Call<100, void>(pThis, pDC, pInfo);
+        ::SetRect(&info->draw, 0, 0, ::GetDeviceCaps(pDC->m_hAttribDC, HORZRES), ::GetDeviceCaps(pDC->m_hAttribDC, VERTRES));
+        ::DPtoLP(pDC->m_hAttribDC, reinterpret_cast<POINT*>(&info->draw), 2);
+        openmfc::ole_dialog_abi::Call<108, void>(pThis, pDC, pInfo);
+        page = info->currentPage;
+        if (page == PageStarts(pThis).size()) break;
+        ++page;
+    }
+    openmfc::ole_dialog_abi::Call<10, BOOL>(pDC, -1);
+    info->currentPage = savedPage;
+    info->draw = savedRect;
+    return page == savedPage;
 }
 
 // BOOL CRichEditView::PreCreateWindow(CREATESTRUCT& cs)
@@ -2013,22 +2113,15 @@ extern "C" int MS_ABI impl__SameAsSelected_CRichEditView__IEAAHPEB_WHH_Z(
     return nCmp == 0 ? TRUE : FALSE;
 }
 
-// HRESULT CRichEditView::ShowContainerUI(BOOL bShow)
-// Retail RVA 0x285dc0 (mfc140u): pItem = GetSelectedItem() (0x2855b0); if (!pItem)
-// return E_FAIL; if (bShow) pItem->m_pView (+0x98) = this; hr = pItem->
-// ShowContainerUI(bShow) (0x287430 = the export ?ShowContainerUI@CRichEditCntrItem@@
-// QEAAJH@Z, ordinal 13804: COleClientItem vslot 37 gates it (E_NOTIMPL when it
-// returns 0), then vslots 34 (arg 0) + 40 when bShow, else vslots 38 + 39; S_OK);
-// if (FAILED(hr) || !bShow) pItem->m_pView = NULL; return hr.
-// OpenMFC's COleClientItem has neither m_pView at +0x98 nor an MSVC-layout
-// vtable for the in-place slots, and the CRichEditCntrItem::ShowContainerUI thunk
-// in core/ole/CRichEditCntrItem.cpp is still a `return 0` placeholder with an
-// `(int p0)` parameter list, so this stays a stub.
 // Symbol: ?ShowContainerUI@CRichEditView@@QEAAJH@Z
 extern "C" long MS_ABI impl__ShowContainerUI_CRichEditView__QEAAJH_Z(CRichEditView* pThis, int bShow) {
-    (void)pThis;
-    (void)bShow;
-    return E_FAIL;
+    // Retail mfc140u RVA 0x285dc0.
+    auto* item = impl__GetSelectedItem_CRichEditView__QEBAPEAVCRichEditCntrItem__XZ(pThis);
+    if (!item) return E_FAIL;
+    if (bShow) item->m_retailTail.m_pView = pThis;
+    HRESULT result = impl__ShowContainerUI_CRichEditCntrItem__QEAAJH_Z(item, bShow);
+    if (FAILED(result) || !bShow) item->m_retailTail.m_pView = nullptr;
+    return result;
 }
 
 // ---------------------------------------------------------------------------
@@ -2049,15 +2142,12 @@ extern "C" long MS_ABI impl__ContextSensitiveHelp_XRichEditOleCallback_CRichEdit
     return E_NOTIMPL;
 }
 
-// Retail RVA 0x284000 (mfc140u): pThis->GetDocument()->m_bUpdateObjectCache
-// (CRichEditDoc+0x29c) = TRUE; return S_OK.  The flag needs the interface part
-// offset and a CRichEditDoc member beyond OpenMFC's 0x208-byte object, so only
-// the unconditional S_OK is reproduced (the object-list cache hint is dropped).
 // Symbol: ?DeleteObject@XRichEditOleCallback@CRichEditView@@UEAAJPEAUIOleObject@@@Z
 extern "C" long MS_ABI impl__DeleteObject_XRichEditOleCallback_CRichEditView__UEAAJPEAUIOleObject___Z(
     void* pIface, IOleObject* lpoleobj) {
-    (void)pIface;
+    // Retail mfc140u RVA 0x284000.
     (void)lpoleobj;
+    static_cast<CRichEditDoc*>(CallbackView(pIface)->m_pDocument)->m_bUpdateObjectCache = TRUE;
     return S_OK;
 }
 
@@ -2179,34 +2269,32 @@ extern "C" long MS_ABI impl__GetNewStorage_XRichEditOleCallback_CRichEditView__U
     return S_OK;
 }
 
-// Retail RVA 0x284020 (mfc140u): METHOD_PROLOGUE_EX; return pThis->QueryAcceptData
-// (lpdataobj, lpcfFormat, reco, fReally, hMetaPict) (vslot 120).  Needs pThis -- stub.
 // Symbol: ?QueryAcceptData@XRichEditOleCallback@CRichEditView@@UEAAJPEAUIDataObject@@PEAGKHPEAX@Z
 extern "C" long MS_ABI impl__QueryAcceptData_XRichEditOleCallback_CRichEditView__UEAAJPEAUIDataObject__PEAGKHPEAX_Z(
     void* pIface, IDataObject* lpdataobj, unsigned short* lpcfFormat, unsigned long reco, int fReally,
     void* hMetaPict) {
-    (void)pIface; (void)lpdataobj; (void)lpcfFormat; (void)reco; (void)fReally; (void)hMetaPict;
-    return E_NOTIMPL;
+    // Retail mfc140u RVA 0x284020.
+    auto* owner = CallbackView(pIface);
+    openmfc::detail::CmdTargetModuleScope module(owner->m_pModuleState);
+    return openmfc::ole_dialog_abi::Call<120, HRESULT>(owner, lpdataobj, lpcfFormat, reco, fReally, hMetaPict);
 }
 
-// Retail RVA 0x283fb0 (mfc140u): METHOD_PROLOGUE_EX; pThis->GetDocument()->
-// m_bUpdateObjectCache (+0x29c) = TRUE; return S_OK.  The flag needs pThis and
-// the doc member, so only the unconditional S_OK is reproduced (a failure code
-// here would make the control refuse every object insertion, which retail never
-// does).
 // Symbol: ?QueryInsertObject@XRichEditOleCallback@CRichEditView@@UEAAJPEAU_GUID@@PEAUIStorage@@J@Z
 extern "C" long MS_ABI impl__QueryInsertObject_XRichEditOleCallback_CRichEditView__UEAAJPEAU_GUID__PEAUIStorage__J_Z(
     void* pIface, GUID* lpclsid, IStorage* lpstg, long cp) {
-    (void)pIface; (void)lpclsid; (void)lpstg; (void)cp;
+    // Retail mfc140u RVA 0x283fb0.
+    (void)lpclsid; (void)lpstg; (void)cp;
+    auto* owner = CallbackView(pIface);
+    openmfc::detail::CmdTargetModuleScope module(owner->m_pModuleState);
+    static_cast<CRichEditDoc*>(owner->m_pDocument)->m_bUpdateObjectCache = TRUE;
     return S_OK;
 }
 
-// Retail RVA 0x283f60 (mfc140u): METHOD_PROLOGUE_EX; return pThis->ShowContainerUI
-// (fShow) (0x285dc0).  Needs pThis -- stub.
 // Symbol: ?ShowContainerUI@XRichEditOleCallback@CRichEditView@@UEAAJH@Z
 extern "C" long MS_ABI impl__ShowContainerUI_XRichEditOleCallback_CRichEditView__UEAAJH_Z(
     void* pIface, int fShow) {
-    (void)pIface;
-    (void)fShow;
-    return E_NOTIMPL;
+    // Retail mfc140u RVA 0x283f60.
+    auto* owner = CallbackView(pIface);
+    openmfc::detail::CmdTargetModuleScope module(owner->m_pModuleState);
+    return impl__ShowContainerUI_CRichEditView__QEAAJH_Z(owner, fShow);
 }

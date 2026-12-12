@@ -6,6 +6,9 @@
 #include "detail/OlecoreSupport.h"
 #include "detail/OleDialogAbi.h"
 #include "detail/OleDataSourceSupport.h"
+#include "detail/OleDocumentItemsSupport.h"
+#include "detail/OleObjectDescriptorSupport.h"
+#include "detail/CCmdTargetVirtualsSupport.h"
 
 #include "openmfc/afxole.h"
 #include "openmfc/afxdisp.h"
@@ -153,6 +156,19 @@ extern "C" int MS_ABI impl__OnSetData_COleServerItem__UEAAHPEAUtagFORMATETC__PEA
 extern "C" int MS_ABI impl__OnSetColorScheme_COleServerItem__UEAAHPEBUtagLOGPALETTE___Z(
     COleServerItem* pThis, const LOGPALETTE* lpLogPalette);
 
+
+extern "C" void MS_ABI impl__GetEmbedSourceData_COleServerItem__QEAAXPEAUtagSTGMEDIUM___Z(COleServerItem*, STGMEDIUM*);
+extern "C" int MS_ABI impl__GetLinkSourceData_COleServerItem__QEAAHPEAUtagSTGMEDIUM___Z(COleServerItem*, STGMEDIUM*);
+extern "C" void MS_ABI impl__GetObjectDescriptorData_COleServerItem__QEAAXPEAUtagPOINT__PEAUtagSIZE__PEAUtagSTGMEDIUM___Z(COleServerItem*, POINT*, SIZE*, STGMEDIUM*);
+extern "C" void MS_ABI impl__AddOtherClipboardData_COleServerItem__QEAAXPEAVCOleDataSource___Z(COleServerItem*, COleDataSource*);
+extern "C" void MS_ABI impl__CacheData_COleDataSource__QEAAXGPEAUtagSTGMEDIUM__PEAUtagFORMATETC___Z(COleDataSource*, unsigned short, STGMEDIUM*, FORMATETC*);
+extern "C" void MS_ABI impl__CommitItems_COleDocument__QEAAXHPEAUIStorage___Z(COleDocument*, int, IStorage*);
+extern "C" long MS_ABI impl__Process_COleException__SAJPEBVCException___Z(const CException*);
+extern "C" int MS_ABI impl__OnRenderData_CItemDataSource_COleServerItem__MEAAHPEAUtagFORMATETC__PEAUtagSTGMEDIUM___Z(void*, FORMATETC*, STGMEDIUM*);
+extern "C" int MS_ABI impl__OnRenderFileData_CItemDataSource_COleServerItem__MEAAHPEAUtagFORMATETC__PEAVCFile___Z(void*, FORMATETC*, void*);
+extern "C" int MS_ABI impl__OnRenderGlobalData_CItemDataSource_COleServerItem__MEAAHPEAUtagFORMATETC__PEAPEAX_Z(void*, FORMATETC*, void**);
+extern "C" int MS_ABI impl__OnSetData_CItemDataSource_COleServerItem__MEAAHPEAUtagFORMATETC__PEAUtagSTGMEDIUM__H_Z(void*, FORMATETC*, STGMEDIUM*, int);
+
 // Retail's OLE_NOTIFICATION values. Read out of the NotifyClient switch at RVA
 // 0x268ef0 (cases 0,1,2,3 select SendOnDataChange / SendOnSave / SendOnClose /
 // SendOnRename respectively) and cross-checked against the shipping MFC header
@@ -224,9 +240,8 @@ const IID kIID_IOleObject =
 
 // CCmdTarget::GetInterface on the item (retail call target 0x26ce40, mfc140u).
 // OpenMFC's COleServerItem is a CCmdTarget (CDocItem : CCmdTarget), so the
-// item is handed to the thunk directly.  Note g_imap_COleServerItem
-// (detail/InterfaceMapsSupport.cpp) currently has no entries of its own, so
-// today this yields NULL for IID_IOleObject / IID_IDataObject.
+// item is handed to the thunk directly. Its interface map exposes the
+// nested IOleObject (+0xd0) and IDataObject (+0xd8) installed by the constructor.
 IUnknown* ItemInterface(COleServerItem* pItem, const IID& iid)
 {
     return impl__GetInterface_CCmdTarget__QEAAPEAUIUnknown__PEBX_Z(
@@ -263,11 +278,33 @@ ServerItemAdviseView* AdviseView(COleServerItem* pItem)
 // COleServerItem::CItemDataSource is embedded in the retail item at +0x70:
 // each CItemDataSource override starts with `add $-0x70,%rcx` (RVAs
 // 0x26b7f0 / 0x26b810 / 0x26b830 / 0x26b890, mfc140u).
-constexpr unsigned int kItemDataSourceOffset = 0x70;
+constexpr size_t kItemDataSourceOffset = offsetof(openmfc::detail::oledocitems::ServerDataSourceImage, source);
 COleServerItem* ItemFromDataSource(void* pDataSource)
 {
     return reinterpret_cast<COleServerItem*>(
         static_cast<unsigned char*>(pDataSource) - kItemDataSourceOffset);
+}
+
+// Retail constructor 0x269ed0-0x269edc embeds an owner-reflecting source.
+// No extra members: the owner is recovered by the retail -0x70 adjustment.
+class ItemDataSource final : public COleDataSource {
+public:
+    BOOL OnRenderGlobalData(FORMATETC* f, HGLOBAL* h) override {
+        return impl__OnRenderGlobalData_CItemDataSource_COleServerItem__MEAAHPEAUtagFORMATETC__PEAPEAX_Z(this, f, h);
+    }
+    BOOL OnRenderFileData(FORMATETC* f, CFile* file) override {
+        return impl__OnRenderFileData_CItemDataSource_COleServerItem__MEAAHPEAUtagFORMATETC__PEAVCFile___Z(this, f, file);
+    }
+    BOOL OnRenderData(FORMATETC* f, STGMEDIUM* medium) override {
+        return impl__OnRenderData_CItemDataSource_COleServerItem__MEAAHPEAUtagFORMATETC__PEAUtagSTGMEDIUM___Z(this, f, medium);
+    }
+    BOOL OnSetData(FORMATETC* f, STGMEDIUM* medium, BOOL release) override {
+        return impl__OnSetData_CItemDataSource_COleServerItem__MEAAHPEAUtagFORMATETC__PEAUtagSTGMEDIUM__H_Z(this, f, medium, release);
+    }
+};
+static_assert(sizeof(ItemDataSource) == sizeof(COleDataSource));
+ItemDataSource* ItemSource(COleServerItem* item) {
+    return reinterpret_cast<ItemDataSource*>(reinterpret_cast<BYTE*>(item) + kItemDataSourceOffset);
 }
 
 // _AfxOleCreateDC (internal, RVA 0x260690, mfc140u): a NULL target device
@@ -322,7 +359,9 @@ HMETAFILE CloseMetaFileDC(CMetaFileDC* pDC)
 
 
 // Symbol: ??0COleServerItem@@IEAA@PEAVCOleServerDoc@@H@Z
-// COleServerItem::COleServerItem(COleServerDoc* pServerDoc, BOOL bAutoDelete)
+extern void OpenMFC_InstallServerItemInterfaces(COleServerItem*);
+extern "C" void MS_ABI impl__AfxOleLockApp__YAXXZ();
+extern "C" void MS_ABI impl__AfxOleUnlockApp__YAXXZ();
 extern "C" void* MS_ABI impl___0COleServerItem__IEAA_PEAVCOleServerDoc__H_Z(void* storage, COleServerDoc* pServerDoc, int bAutoDelete) {
     return new(storage) COleServerItem(pServerDoc, bAutoDelete);
 }
@@ -330,14 +369,50 @@ COleServerItem::COleServerItem(COleServerDoc* pServerDoc, BOOL bAutoDelete)
     : m_sizeExtent(0,0), m_bNeedUnlock(FALSE), m_bAutoDelete(bAutoDelete) {
     m_dwRef=0; // retail 0x269efb
     memset(_oleserveritem_padding, 0, sizeof(_oleserveritem_padding));
-    m_pDocument = pServerDoc;
-    GetServerItemState(this, true);
-    if (pServerDoc) AddServerDocItem(pServerDoc, this);
+    OpenMFC_InstallServerItemInterfaces(this);
+    auto* source = new(ItemSource(this)) ItemDataSource;
+    try {
+        // Retail 0x269f29 changes m_dataSource.m_nGrowBy (+0xc0) to one.
+        openmfc::detail::OleDataSourceAccess::Grow(source) = 1;
+        FORMATETC format{CF_METAFILEPICT, nullptr, DVASPECT_CONTENT, -1, TYMED_MFPICT};
+        auto* entry = impl__GetCacheEntry_COleDataSource__IEAAPEAUAFX_DATACACHE_ENTRY__PEAUtagFORMATETC__W4tagDATADIR___Z(source, &format, DATADIR_GET);
+        // Retail 0x269f64-0x269f6e: advertise delayed rendering, no medium yet.
+        memset(&entry->m_stgMedium, 0, sizeof(entry->m_stgMedium));
+        // Retail 0x269f74: AddItem (document slot 73) attaches the item.
+        m_pDocument = nullptr;
+        GetServerItemState(this, true);
+        if (pServerDoc) openmfc::ole_dialog_abi::Call<73, void>(pServerDoc, static_cast<CDocItem*>(this));
+        impl__AfxOleLockApp__YAXXZ();
+    } catch (...) {
+        source->~ItemDataSource();
+        throw;
+    }
 }
 extern "C" void MS_ABI impl__OnFinalRelease_COleServerItem__UEAAXXZ(COleServerItem*);
 void COleServerItem::OnFinalRelease() { impl__OnFinalRelease_COleServerItem__UEAAXXZ(this); }
 COleServerItem::~COleServerItem() {
-    if (m_pServerDoc) RemoveServerDocItem(m_pServerDoc, this);
+    // Retail 0x26a010: prevent holder releases/disconnect from deleting us again.
+    m_bAutoDelete = FALSE;
+    auto* holders = AdviseView(this);
+    if (holders->m_lpOleAdviseHolder) {
+        holders->m_lpOleAdviseHolder->Release();
+        holders->m_lpOleAdviseHolder = nullptr;
+    }
+    if (holders->m_lpDataAdviseHolder) {
+        holders->m_lpDataAdviseHolder->Release();
+        holders->m_lpDataAdviseHolder = nullptr;
+    }
+    impl__ExternalDisconnect_CCmdTarget__QEAAXXZ(this);
+    if (auto* doc = m_pServerDoc) {
+        if (m_bNeedUnlock) {
+            ::CoLockObjectExternal(impl__GetInterface_CCmdTarget__QEAAPEAUIUnknown__PEBX_Z(doc, &IID_IUnknown), FALSE, TRUE);
+            m_bNeedUnlock = FALSE;
+        }
+        if (doc->m_retailTail.m_pEmbeddedItem == this) doc->m_retailTail.m_pEmbeddedItem = nullptr;
+        openmfc::ole_dialog_abi::Call<74, void>(doc, static_cast<CDocItem*>(this));
+    }
+    impl__AfxOleUnlockApp__YAXXZ();
+    ItemSource(this)->~ItemDataSource();
     RemoveServerItemState(this);
 }
 // The four drawing/extent methods below are OpenMFC's own reduced model, NOT
@@ -392,10 +467,7 @@ void COleServerItem::Serialize(CArchive& ar) {
     CDocItem::Serialize(ar);
 }
 COleDataSource* COleServerItem::GetDataSource() {
-    ServerItemState* state = GetServerItemState(this, true);
-    if (!state) return nullptr;
-    if (!state->dataSource) state->dataSource = new COleDataSource();
-    return state->dataSource;
+    return ItemSource(this);
 }
 void COleServerItem::CopyToClipboard(BOOL bIncludeLink) {
     (void)bIncludeLink;
@@ -578,79 +650,32 @@ extern "C" unsigned long MS_ABI impl__DoDragDrop_COleServerItem__QEAAKPEBUtagREC
     return dropEffect;
 }
 
-// COleServerItem::GetClipboardData(COleDataSource*, BOOL, LPPOINT, LPSIZE) --
-// retail (0x269650), transcribed:
-//     STGMEDIUM stgMedium;
-//     GetEmbedSourceData(&stgMedium);                          // 0x269730
-//     pDataSource->CacheData(cfEmbedSource, &stgMedium);       // 0x252400
-//     GetObjectDescriptorData(lpOffset, lpSize, &stgMedium);   // 0x269aa0
-//     pDataSource->CacheData(cfObjectDescriptor, &stgMedium);
-//     AddOtherClipboardData(pDataSource);                      // 0x269840
-//     if (bIncludeLink && GetLinkSourceData(&stgMedium)) {     // 0x269990
-//         pDataSource->CacheData(cfLinkSource, &stgMedium);
-//         GetObjectDescriptorData(lpOffset, lpSize, &stgMedium);
-//         pDataSource->CacheData(cfLinkSrcDescriptor, &stgMedium);
-//     }
-// Left a stub because three of the data producers it calls (GetEmbedSourceData,
-// GetObjectDescriptorData, GetLinkSourceData) are themselves stubs here:
-// caching the STGMEDIUMs they leave untouched would put uninitialised handles
-// into the data source and, from there, onto the clipboard.
-// STUB: GetEmbedSourceData / GetObjectDescriptorData / GetLinkSourceData it caches from are still stubs (see each).
+// Retail mfc140u RVA 0x26a890.
 // Symbol: ?GetClipboardData@COleServerItem@@QEAAXPEAVCOleDataSource@@HPEAUtagPOINT@@PEAUtagSIZE@@@Z
 extern "C" void MS_ABI impl__GetClipboardData_COleServerItem__QEAAXPEAVCOleDataSource__HPEAUtagPOINT__PEAUtagSIZE___Z(
     COleServerItem* pThis, COleDataSource* pDataSource, int bIncludeLink,
     POINT* lpOffset, SIZE* lpSize)
 {
-    (void)pThis; (void)pDataSource; (void)bIncludeLink; (void)lpOffset; (void)lpSize;
+    STGMEDIUM medium;
+    auto cache = [&](const wchar_t* format) {
+        impl__CacheData_COleDataSource__QEAAXGPEAUtagSTGMEDIUM__PEAUtagFORMATETC___Z(
+            pDataSource, static_cast<CLIPFORMAT>(::RegisterClipboardFormatW(format)), &medium, nullptr);
+    };
+    impl__GetEmbedSourceData_COleServerItem__QEAAXPEAUtagSTGMEDIUM___Z(pThis, &medium);
+    cache(L"Embed Source");
+    impl__GetObjectDescriptorData_COleServerItem__QEAAXPEAUtagPOINT__PEAUtagSIZE__PEAUtagSTGMEDIUM___Z(pThis, lpOffset, lpSize, &medium);
+    cache(L"Object Descriptor");
+    impl__AddOtherClipboardData_COleServerItem__QEAAXPEAVCOleDataSource___Z(pThis, pDataSource);
+    if (bIncludeLink && impl__GetLinkSourceData_COleServerItem__QEAAHPEAUtagSTGMEDIUM___Z(pThis, &medium)) {
+        cache(L"Link Source");
+        impl__GetObjectDescriptorData_COleServerItem__QEAAXPEAUtagPOINT__PEAUtagSIZE__PEAUtagSTGMEDIUM___Z(pThis, lpOffset, lpSize, &medium);
+        cache(L"Link Source Descriptor");
+    }
 }
 
-// COleServerItem::GetDataObject() -- retail RVA 0x268f90 (mfc140.dll) ==
-// 0x26a1d0 (mfc140u) is a two-instruction tail call (addresses in this
-// comment are mfc140.dll's):
-//     lea  rdx, IID_IDataObject ; jmp CCmdTarget::GetInterface   (0x26bc00)
-// i.e. it hands out the item's own nested IDataObject (retail's m_xDataObject
-// at +0xd8). Its five data-transfer methods are pure forwarders onto the item's
-// embedded data source: XDataObject::GetData / GetDataHere / QueryGetData /
-// SetData / EnumFormatEtc (0x26a3f0, 0x26a410, 0x26a430, 0x26a450, 0x26a470)
-// each do `rcx -= 0x10` -- landing on m_dataSource's own IDataObject at +0xc8
-// -- and reach the same vtable slot on it. The other four are NOT forwarders:
-// GetCanonicalFormatEtc is a constant, and DAdvise / DUnadvise / EnumDAdvise
-// drive the item's own m_lpDataAdviseHolder. (An earlier revision of this
-// comment said "every method" was a forwarder.)
-// The obvious "faithful" transcription -- calling the CCmdTarget::GetInterface
-// thunk (impl__GetInterface_CCmdTarget__QEAAPEAUIUnknown__PEBX_Z, defined in
-// core/runtime/CCmdTarget.cpp) with the IID, exactly as retail does -- is
-// NOT taken, and the reason is structural, not cosmetic: OpenMFC declares
-// `class CDocItem : public CObject` (include/openmfc/afxole.h:478), so an
-// OpenMFC COleServerItem is not a CCmdTarget at all. Passing one to that thunk
-// would reinterpret _oleserveritem_padding as CCmdTarget state. Retail's
-// COleServerItem IS a CCmdTarget (m_pModuleState at +0x38, and its own
-// AFX_INTERFACEMAP at .rdata 0x32ec80 whose entry array at 0x347a70 reads
-// { &IID_IOleObject, 0xd0 }, { &IID_IDataObject, 0xd8 }, { NULL, -1 } -- read
-// out of the image, and the source of the two sub-object offsets quoted at the
-// top of this file).
-// UPDATE: CDocItem now derives from CCmdTarget (include/openmfc/afxole.h), so
-// the paragraph above no longer applies and the body below is the retail tail
-// call (mfc140u RVA 0x26a1d0: `lea IID_IDataObject,%rdx; jmp 0x26ce40`).
-// g_imap_COleServerItem has no entries yet, so GetInterface returns NULL until
-// the item's nested interfaces are installed; the rest of this comment is the
-// earlier rationale, kept for history. The natural substitute -- handing out the
-// forwarding target, GetDataSource()->GetInterface() -- is not taken here, for
-// two reasons, and note that neither of them is "the C++ method does not
-// exist": COleDataSource::GetInterface IS a real, linkable definition
-// (core/ole/COleDataSource.cpp), exactly like COleDataSource::SetClipboard
-// and the COleDataSource constructor, both of which this file already calls
-// across translation units (CopyToClipboard/GetDataSource above, and
-// OnGetClipboardData further down). (An earlier revision of this comment claimed
-// "this DLL's linkage rule forbids calling the C++ method directly"; that is
-// false for this class.) The real reasons are: (a) there is no extern "C"
-// impl__ export thunk for it, and this workflow's link audit rejects a NEW
-// cross-TU C++ symbol reference introduced from this file; and (b) it would not
-// be the same object -- retail hands out the item's own nested m_xDataObject
-// (+0xd8), whose DAdvise/DUnadvise/EnumDAdvise/GetCanonicalFormatEtc are the
-// item's, not the data source's, and OpenMFC's GetDataSource() returns a
-// separately allocated side-table COleDataSource rather than an embedded
-// m_dataSource. See headerRequests.
+// Retail mfc140u RVA 0x26a1d0: return the item's own nested IDataObject
+// through CCmdTarget::GetInterface. Its data-transfer methods forward to the
+// embedded data source; advise operations use the item's holder at +0x68.
 // Symbol: ?GetDataObject@COleServerItem@@QEAAPEAUIDataObject@@XZ
 extern "C" void* MS_ABI impl__GetDataObject_COleServerItem__QEAAPEAUIDataObject__XZ(
     COleServerItem* pThis)
@@ -658,84 +683,58 @@ extern "C" void* MS_ABI impl__GetDataObject_COleServerItem__QEAAPEAUIDataObject_
     return ItemInterface(pThis, kIID_IDataObject);
 }
 
-// COleServerItem::GetEmbedSourceData(LPSTGMEDIUM) -- retail RVA 0x269730
-// (mfc140.dll) == 0x26a970 (mfc140u), same bytes; addresses below are
-// mfc140.dll's, IAT slots resolved with iat.py. Transcribed:
-//     hr = CreateILockBytesOnHGlobal(NULL, TRUE, &pLockBytes); // slot 0x1802c5a58
-//     if (hr != S_OK) AfxThrowOleException(hr);                // 0x25e200, int3
-//     hr = StgCreateDocfileOnILockBytes(pLockBytes,            // slot 0x1802c5a50
-//              0x1012 /*STGM_SHARE_EXCLUSIVE|STGM_CREATE|STGM_READWRITE*/,
-//              0, &pStorage);
-//     if (hr != S_OK) { pLockBytes->Release(); AfxThrowOleException(hr); }
-//     pDoc = m_pDocument@0x40;
-//     if (pDoc == NULL) AfxThrowInvalidArgException();         // 0x225b80
-//     *(QWORD*)(pDoc+0x1d0) = 0;          // m_bSameAsLoad = m_bRemember = FALSE
-//     try {                               // (FH4 try state 0)
-//         this->OnSaveEmbedding(pStorage);    // vtable slot 42 (0x150)
-//         pDoc->CommitItems(FALSE, NULL); // 0x2535e0 ?CommitItems@COleDocument@@
-//     } catch (CException*) {             // funclet 0x2c14c6 (mfc140.dll)
-//         pStorage->Release(); pLockBytes->Release();
-//         pDoc[+0x1d0] = 1; pDoc[+0x1d4] = 1;
-//         throw;                          // _CxxThrowException(NULL, NULL)
-//     }
-//     pDoc[+0x1d0] = 1; pDoc[+0x1d4] = 1;
-//     pLockBytes->Release();
-//     lpStgMedium->tymed = TYMED_ISTORAGE (8); ->pstg = pStorage;
-//     lpStgMedium->pUnkForRelease = NULL;
-// The two DWORDs are COleDocument's m_bSameAsLoad (+0x1d0) and m_bRemember
-// (+0x1d4), per the retail layout recorded at the top of
-// core/ole/COleDocument.cpp. OpenMFC keeps both, though not at those offsets:
-// m_bRemember is a declared public member of COleDocument
-// (include/openmfc/afxole.h), and m_bSameAsLoad lives in the OleDocExtra side
-// table that is private to core/ole/COleDocument.cpp.
-// Left a stub. CommitItems does have an OpenMFC thunk (core/ole/
-// COleDocument.cpp), but the step that actually fills the storage,
-// OnSaveEmbedding (below), is itself a stub, and m_bSameAsLoad cannot be
-// reached from this translation unit. A partial version would hand callers a
-// docfile that holds nothing. Its one caller here (GetClipboardData) is
-// stubbed for the same reason, so nothing in this file reads the medium this
-// leaves unwritten.
-// STUB: needs COleDocument's root storage / m_bSameAsLoad (OleDocExtra, private to core/ole/COleDocument.cpp) and a working OnSaveEmbedding.
+// Retail mfc140u RVA 0x26a970.
 // Symbol: ?GetEmbedSourceData@COleServerItem@@QEAAXPEAUtagSTGMEDIUM@@@Z
 extern "C" void MS_ABI impl__GetEmbedSourceData_COleServerItem__QEAAXPEAUtagSTGMEDIUM___Z(
     COleServerItem* pThis, STGMEDIUM* lpStgMedium)
 {
-    (void)pThis; (void)lpStgMedium;
+    ILockBytes* bytes = nullptr;
+    HRESULT hr = ::CreateILockBytesOnHGlobal(nullptr, TRUE, &bytes);
+    if (hr != S_OK) AfxThrowOleException(hr);
+    IStorage* storage = nullptr;
+    hr = ::StgCreateDocfileOnILockBytes(bytes, STGM_SHARE_EXCLUSIVE | STGM_CREATE | STGM_READWRITE, 0, &storage);
+    if (hr != S_OK) { bytes->Release(); AfxThrowOleException(hr); }
+    auto* doc = static_cast<COleDocument*>(pThis->m_pDocument);
+    if (!doc) AfxThrowInvalidArgException();
+    doc->m_bSameAsLoad = doc->m_bRemember = FALSE;
+    try {
+        openmfc::ole_dialog_abi::Call<42, void>(pThis, storage);
+        impl__CommitItems_COleDocument__QEAAXHPEAUIStorage___Z(doc, FALSE, nullptr);
+    } catch (...) {
+        storage->Release(); bytes->Release();
+        doc->m_bSameAsLoad = doc->m_bRemember = TRUE;
+        throw;
+    }
+    doc->m_bSameAsLoad = doc->m_bRemember = TRUE;
+    bytes->Release();
+    lpStgMedium->tymed = TYMED_ISTORAGE;
+    lpStgMedium->pstg = storage;
+    lpStgMedium->pUnkForRelease = nullptr;
 }
 
-// COleServerItem::GetLinkSourceData(LPSTGMEDIUM) -- retail RVA 0x269990
-// (mfc140.dll) == 0x26abd0 (mfc140u), same bytes; addresses below are
-// mfc140.dll's, IAT slots resolved with iat.py. Transcribed:
-//     pOleObject = this->GetInterface(&IID_IOleObject);        // 0x26bc00
-//     if (pOleObject->GetMoniker(4 /*OLEGETMONIKER_TEMPFORUSER*/,  // slot 8
-//                                3 /*OLEWHICHMK_OBJFULL*/, &pmk) != S_OK)
-//         return FALSE;
-//     if (CreateStreamOnHGlobal(NULL, TRUE, &pStream) != S_OK) { // slot 0x1802c5ab8
-//         pmk->Release(); AfxThrowMemoryException(); }         // 0x225b20
-//     hr = OleSaveToStream(pmk, pStream);                      // slot 0x1802c5a68
-//     pmk->Release();
-//     if (hr != S_OK) { pStream->Release(); AfxThrowOleException(hr); }
-//     hr = WriteClassStm(pStream,                              // slot 0x1802c5958
-//              &m_pDocument@0x40->[+0x1e8]->[+0x4c]);  // the doc's factory's CLSID
-//     if (hr != S_OK) { pStream->Release(); AfxThrowOleException(hr); }
-//     lpStgMedium->tymed = TYMED_ISTREAM (4); ->pstm = pStream;   // 0x269a3a
-//     lpStgMedium->pUnkForRelease = NULL;
-//     return TRUE;
-// Note the moniker is written BEFORE the class id. m_pDocument is not
-// null-checked on this path.
-// Left a stub returning FALSE, which is what retail returns when no moniker
-// can be obtained -- and none can here: the item's IOleObject (retail's
-// nested m_xOleObject at +0xd0) does not exist in OpenMFC (GetOleObject below
-// returns NULL), and OpenMFC's COleServerDoc has no factory member to take the
-// CLSID from (retail's pDoc+0x1e8). The medium is not written, as retail
-// does not write it on the FALSE path either.
-// STUB: needs COleServerDoc::m_pFactory (retail doc+0x1e8 -> factory CLSID at +0x4c), not modelled by OpenMFC's COleServerDoc.
+// Retail mfc140u RVA 0x26abd0.
 // Symbol: ?GetLinkSourceData@COleServerItem@@QEAAHPEAUtagSTGMEDIUM@@@Z
 extern "C" int MS_ABI impl__GetLinkSourceData_COleServerItem__QEAAHPEAUtagSTGMEDIUM___Z(
     COleServerItem* pThis, STGMEDIUM* lpStgMedium)
 {
-    (void)pThis; (void)lpStgMedium;
-    return FALSE;
+    auto* object = reinterpret_cast<IOleObject*>(ItemInterface(pThis, kIID_IOleObject));
+    IMoniker* moniker = nullptr;
+    if (object->GetMoniker(OLEGETMONIKER_TEMPFORUSER, OLEWHICHMK_OBJFULL, &moniker) != S_OK)
+        return FALSE;
+    IStream* stream = nullptr;
+    if (::CreateStreamOnHGlobal(nullptr, TRUE, &stream) != S_OK) {
+        moniker->Release(); AfxThrowMemoryException();
+    }
+    HRESULT hr = ::OleSaveToStream(moniker, stream);
+    moniker->Release();
+    if (hr != S_OK) { stream->Release(); AfxThrowOleException(hr); }
+    auto* doc = static_cast<COleServerDoc*>(pThis->m_pDocument);
+    hr = ::WriteClassStm(stream, doc->m_pFactory->m_clsid);
+    if (hr != S_OK) { stream->Release(); AfxThrowOleException(hr); }
+    lpStgMedium->tymed = TYMED_ISTREAM;
+    lpStgMedium->pstm = stream;
+    lpStgMedium->pUnkForRelease = nullptr;
+    return TRUE;
 }
 
 // COleServerItem::GetMetafileData(LPFORMATETC, LPSTGMEDIUM) -- retail 0x269210.
@@ -865,26 +864,29 @@ extern "C" void* MS_ABI impl__GetMoniker_COleServerItem__QEAAPEAUIMoniker__W4tag
     return lpMoniker;
 }
 
-// COleServerItem::GetObjectDescriptorData(LPPOINT, LPSIZE, LPSTGMEDIUM) --
-// retail RVA 0x269aa0 (mfc140.dll) == 0x26ace0 (mfc140u), same bytes;
-// addresses in this comment are mfc140.dll's. As actually disassembled: it fetches the item's own
-// IOleObject (GetInterface(&IID_IOleObject) at 0x269ac5), copies the caller's
-// lpOffset and then lpSize through one scratch slot at 0x50(%rsp), converting
-// each with ?DPtoHIMETRIC@CDC@@QEBAXPEAUtagSIZE@@@Z (0x2a3390, called with a
-// NULL CDC), brackets an InternalAddRef/Release pair (`lock add $1,0x8(%rbp)` /
-// `lock decl 0x8(%rbp)`) around a shared descriptor-building helper at 0x25eb44
-// (not itself an exported symbol), throws ?AfxThrowMemoryException@@YAXXZ
-// (0x225b20, then int3) if that helper returns NULL, and otherwise returns its
-// HGLOBAL as tymed 1 == TYMED_HGLOBAL with pUnkForRelease NULL. What that helper puts in the OBJECTDESCRIPTOR was not
-// disassembled and is not asserted here. Left a stub: the entry point it hangs
-// off -- the nested IOleObject reached through CCmdTarget::GetInterface -- is
-// what OpenMFC's COleServerItem does not have (see GetMoniker above).
-// STUB: needs the unexported _AfxOleGetObjectDescriptorData helper (0x25fd68, mfc140u) and the item IOleObject GetInterface does not yet provide.
+// Retail mfc140u RVA 0x26ace0.
 // Symbol: ?GetObjectDescriptorData@COleServerItem@@QEAAXPEAUtagPOINT@@PEAUtagSIZE@@PEAUtagSTGMEDIUM@@@Z
 extern "C" void MS_ABI impl__GetObjectDescriptorData_COleServerItem__QEAAXPEAUtagPOINT__PEAUtagSIZE__PEAUtagSTGMEDIUM___Z(
     COleServerItem* pThis, POINT* lpOffset, SIZE* lpSize, STGMEDIUM* lpStgMedium)
 {
-    (void)pThis; (void)lpOffset; (void)lpSize; (void)lpStgMedium;
+    auto* object = reinterpret_cast<IOleObject*>(ItemInterface(pThis, kIID_IOleObject));
+    POINT offset = {};
+    SIZE size = {};
+    HDC screen = ::GetDC(nullptr);
+    auto convert = [&](LONG& x, LONG& y) {
+        x = ::MulDiv(x, 2540, ::GetDeviceCaps(screen, LOGPIXELSX));
+        y = ::MulDiv(y, 2540, ::GetDeviceCaps(screen, LOGPIXELSY));
+    };
+    if (lpOffset) { offset = *lpOffset; convert(offset.x, offset.y); }
+    if (lpSize) { size = *lpSize; convert(size.cx, size.cy); }
+    ::ReleaseDC(nullptr, screen);
+    ::InterlockedIncrement(&pThis->m_dwRef);
+    HGLOBAL descriptor = openmfc::detail::CreateOleObjectDescriptor(object, nullptr, DVASPECT_CONTENT, offset, &size);
+    ::InterlockedDecrement(&pThis->m_dwRef);
+    if (!descriptor) AfxThrowMemoryException();
+    lpStgMedium->tymed = TYMED_HGLOBAL;
+    lpStgMedium->hGlobal = descriptor;
+    lpStgMedium->pUnkForRelease = nullptr;
 }
 
 // COleServerItem::GetOleObject() -- retail RVA 0x268fa0 (mfc140.dll) ==
@@ -892,8 +894,8 @@ extern "C" void MS_ABI impl__GetObjectDescriptorData_COleServerItem__QEAAXPEAUta
 // GetDataObject:
 //     lea rdx, IID_IOleObject ; jmp CCmdTarget::GetInterface   (0x26bc00)
 // Transcribed: GetInterface(&IID_IOleObject) on the item (CDocItem is now a
-// CCmdTarget).  Nothing installs the nested IOleObject (+0xd0) or an
-// interface-map entry for it yet, so this returns NULL today.
+// CCmdTarget). The constructor installs the nested IOleObject at +0xd0,
+// and its interface-map entry makes it available here.
 // Symbol: ?GetOleObject@COleServerItem@@QEAAPEAUIOleObject@@XZ
 extern "C" void* MS_ABI impl__GetOleObject_COleServerItem__QEAAPEAUIOleObject__XZ(
     COleServerItem* pThis)
@@ -1198,36 +1200,18 @@ extern "C" int MS_ABI impl__OnRenderGlobalData_COleServerItem__UEAAHPEAUtagFORMA
     return FALSE;
 }
 
-// COleServerItem::OnSaveEmbedding(LPSTORAGE) -- retail RVA 0x269b70
-// (mfc140.dll) == 0x26adb0 (mfc140u, by export ordinal 10962), same bytes;
-// addresses in this comment are mfc140.dll's. Transcribed:
-//     COleServerDoc* pDoc = m_pDocument@0x40;
-//     if (pDoc == NULL) AfxThrowInvalidArgException();   // 0x225b80, then int3
-//     LPSTORAGE lpSaved = pDoc->[0x1c8];      // the doc's root storage
-//     pDoc->[0x1c8] = lpStg;
-//     pDoc->SaveToStorage(this);              // doc vtable slot 81 (0x288);
-//         // slot 81 resolves to ?SaveToStorage@COleLinkingDoc@@MEAAXPEAVCObject@@@Z
-//         // (RVA 0x25d300): the document vtable's base is RVA 0x2efe28 (see
-//         // OnHide above for how that base was established) and 0x2efe28 +
-//         // 0x288 == 0x2f00b0 holds 0x25d300.  An earlier revision of this
-//         // comment cited the table as "RVA 0x2f0100", which is slot 91's
-//         // address, not the base.
-//     pDoc->[0x1c8] = lpSaved;                // restored even on the way out
-// Left a stub. The save half exists -- SaveToStorage has OpenMFC thunks for
-// both COleLinkingDoc and COleDocument (core/ole/COleLinkingDoc.cpp,
-// core/ole/COleDocument.cpp) -- but the swap around it cannot be written from
-// here: OpenMFC's COleDocument declares no root-storage member (its declared
-// members are m_bCompoundFile, m_bRemember and opaque padding), and
-// COleDocument.cpp keeps m_lpRootStg in an OleDocExtra side table private to
-// that translation unit. Calling SaveToStorage without redirecting the root
-// storage to lpStorage would write the item into the DOCUMENT's own storage
-// instead of the embedding's -- worse than doing nothing. See headerRequests.
-// STUB: swapping COleDocument::m_lpRootStg needs the OleDocExtra root storage private to core/ole/COleDocument.cpp (retail 0x26adb0 swaps doc+0x1c8 around SaveToStorage).
+// Retail mfc140u RVA 0x26adb0.
 // Symbol: ?OnSaveEmbedding@COleServerItem@@MEAAXPEAUIStorage@@@Z
 extern "C" void MS_ABI impl__OnSaveEmbedding_COleServerItem__MEAAXPEAUIStorage___Z(
     COleServerItem* pThis, IStorage* lpStorage)
 {
-    (void)pThis; (void)lpStorage;
+    auto* doc = static_cast<COleDocument*>(pThis->m_pDocument);
+    if (!doc) AfxThrowInvalidArgException();
+    IStorage* saved = doc->m_lpRootStg;
+    doc->m_lpRootStg = lpStorage;
+    try { openmfc::ole_dialog_abi::Call<81, void>(doc, static_cast<CObject*>(pThis)); }
+    catch (...) { doc->m_lpRootStg = saved; throw; }
+    doc->m_lpRootStg = saved;
 }
 
 // COleServerItem::OnSetColorScheme(const LOGPALETTE*) -- retail-exact
@@ -1472,53 +1456,33 @@ extern "C" long MS_ABI impl__DAdvise_XDataObject_COleServerItem__UEAAJPEAUtagFOR
     return E_OUTOFMEMORY;
 }
 
-// COleServerItem::XDataObject::DUnadvise(DWORD) -- the mangled name is not in
-// mfc140_rva_symbols.json because the retail linker folded this body with
-// ?Unadvise@XOleObject@COleServerItem@@UEAAJK@Z, which does carry an RVA:
-// slot 10 (DUnadvise) of the XDataObject vtable at RVA 0x32ec98 and slot 20
-// (Unadvise) of the XOleObject vtable at RVA 0x32edd8 both hold 0x26a2a0. The
-// fold is exact because each sub-object sits 0x70 above its own holder
-// (item+0xd8 - 0x70 == item+0x68 == m_lpDataAdviseHolder; item+0xd0 - 0x70 ==
-// item+0x60 == m_lpOleAdviseHolder). The body reads:
-//     HOLDER* p = *(this - 0x70);
-//     if (p == NULL) return E_FAIL;            // 0x80004005
-//     return p->Unadvise(dwConnection);        // holder slot 4
-// Only the no-holder arm is reproduced, and it is the only arm OpenMFC can
-// reach: nothing in this build ever creates an advise holder (DAdvise, which
-// would, is stubbed), so the holder is permanently NULL and E_FAIL is exactly
-// what retail returns in that state. If holders are ever added, this needs the
-// second arm.
+// Retail mfc140u RVA 0x26b4e0 (folded with XOleObject::Unadvise).
 // Symbol: ?DUnadvise@XDataObject@COleServerItem@@UEAAJK@Z
 extern "C" long MS_ABI impl__DUnadvise_XDataObject_COleServerItem__UEAAJK_Z(
     void* pThis, unsigned long dwConnection)
 {
-    (void)pThis; (void)dwConnection;
-    return E_FAIL;
+    auto* holder = *reinterpret_cast<IDataAdviseHolder**>(static_cast<BYTE*>(pThis) - 0x70);
+    return holder ? holder->Unadvise(dwConnection) : E_FAIL;
 }
 
-// COleServerItem::XOleObject::DoVerb(...) -- retail (0x269f40), transcribed:
-//     COleServerItem* pThis = this - 0xd0;
-//     AFX_MANAGE_STATE(pThis->m_pModuleState@0x38);   // 0x133df0
-//     pThis->InternalAddRef();                        // `lock incl 0x8(%rbx)`
-//     TRY   { pThis->OnDoVerb(iVerb); hr = S_OK; }    // vtable slot 28 (0xe0)
-//     CATCH { hr = the COleException's status code; } // spilled at 0x50(%rsp)
-//     pThis->InternalRelease();                       // call 0x26bb70
-//     return hr;
-// (lpMsg, pActiveSite, lindex, hwndParent and lprcPosRect are all ignored by
-// the base implementation -- none of them is read.)
-// OpenMFC has no nested sub-object, so the item cannot be recovered and
-// OnDoVerb is never reached. Stated deviation: this returns E_FAIL where retail
-// returns S_OK, because nothing was activated and reporting success to a
-// container would be a lie; the generated stub did return 0 == S_OK.
-// Unreachable in practice (GetOleObject hands out NULL).
+// Retail mfc140u RVA 0x26b180.
 // Symbol: ?DoVerb@XOleObject@COleServerItem@@UEAAJJPEAUtagMSG@@PEAUIOleClientSite@@JPEAUHWND__@@PEBUtagRECT@@@Z
 extern "C" long MS_ABI impl__DoVerb_XOleObject_COleServerItem__UEAAJJPEAUtagMSG__PEAUIOleClientSite__JPEAUHWND____PEBUtagRECT___Z(
     void* pThis, long iVerb, void* lpMsg, void* pActiveSite, long lindex,
     void* hwndParent, const void* lprcPosRect)
 {
-    (void)pThis; (void)iVerb; (void)lpMsg; (void)pActiveSite; (void)lindex;
-    (void)hwndParent; (void)lprcPosRect;
-    return E_FAIL;
+    (void)lpMsg; (void)pActiveSite; (void)lindex; (void)hwndParent; (void)lprcPosRect;
+    COleServerItem* item = ItemFromXOleObject(pThis);
+    openmfc::detail::CmdTargetModuleScope module(item->m_pModuleState);
+    ::InterlockedIncrement(&item->m_dwRef);
+    HRESULT hr = S_OK;
+    try { openmfc::ole_dialog_abi::Call<28, void>(item, iVerb); }
+    catch (CException* error) {
+        hr = impl__Process_COleException__SAJPEBVCException___Z(error);
+        error->Delete();
+    }
+    impl__InternalRelease_CCmdTarget__QEAAKXZ(item);
+    return hr;
 }
 
 // COleServerItem::XOleObject::EnumAdvise(IEnumSTATDATA**) -- the mangled name
@@ -1702,31 +1666,26 @@ extern "C" long MS_ABI impl__GetDataHere_XDataObject_COleServerItem__UEAAJPEAUta
     return DV_E_FORMATETC;
 }
 
-// COleServerItem::XOleObject::GetExtent(DWORD, SIZEL*) -- retail (0x26a1b0),
-// transcribed:
-//     COleServerItem* pThis = this - 0xd0;
-//     AFX_MANAGE_STATE(pThis->m_pModuleState@0x38);             // 0x133df0
-//     HRESULT hr = E_INVALIDARG;                                // 0x80070057
-//     CSize size(0, 0);
-//     if (pThis->OnGetExtent((DVASPECT)dwDrawAspect, size)) {   // slot 27 (0xd8)
-//         if (size.cy < 0) size.cy = -size.cy;
-//         *lpsizel = size;
-//         hr = S_OK;
-//     }
-//     return hr;                       // *lpsizel untouched on the failure arm
-// There is no nested sub-object to recover the item from, so OnGetExtent is
-// never called and the seeded E_INVALIDARG stands with *lpsizel left alone --
-// which is exactly retail's failure arm, byte for byte. Stated deviation: an
-// item whose OnGetExtent would have succeeded gets E_INVALIDARG here.
-// (OpenMFC's COleServerItem::OnGetExtent, defined at the top of this file, is
-// the call this would land on.) The generated stub returned 0 == S_OK with
-// *lpsizel unwritten.
+// Retail mfc140u RVA 0x26b3f0.
 // Symbol: ?GetExtent@XOleObject@COleServerItem@@UEAAJKPEAUtagSIZE@@@Z
 extern "C" long MS_ABI impl__GetExtent_XOleObject_COleServerItem__UEAAJKPEAUtagSIZE___Z(
     void* pThis, unsigned long dwDrawAspect, void* lpsizel)
 {
-    (void)pThis; (void)dwDrawAspect; (void)lpsizel;
-    return E_INVALIDARG;
+    COleServerItem* item = ItemFromXOleObject(pThis);
+    openmfc::detail::CmdTargetModuleScope module(item->m_pModuleState);
+    CSize size(0, 0);
+    HRESULT hr = E_INVALIDARG;
+    try {
+        if (openmfc::ole_dialog_abi::Call<27, BOOL>(item, static_cast<DVASPECT>(dwDrawAspect), &size)) {
+            if (size.cy < 0) size.cy = -size.cy;
+            *static_cast<SIZE*>(lpsizel) = size;
+            hr = S_OK;
+        }
+    } catch (CException* error) {
+        hr = impl__Process_COleException__SAJPEBVCException___Z(error);
+        error->Delete();
+    }
+    return hr;
 }
 
 // COleServerItem::XOleObject::GetMiscStatus(DWORD, DWORD*) -- retail
@@ -1804,30 +1763,15 @@ extern "C" long MS_ABI impl__GetMoniker_XOleObject_COleServerItem__UEAAJKKPEAPEA
     return E_FAIL;
 }
 
-// COleServerItem::XOleObject::GetUserClassID(CLSID*) -- retail (0x26a0e0),
-// transcribed in full:
-//     if (lpClassID == NULL) return E_POINTER;             // 0x80004003
-//     COleServerDoc* pDoc = item->m_pDocument;             // (this-0xd0)+0x40,
-//                                                          // i.e. -0x90(%rcx)
-//     if (pDoc == NULL) AfxThrowInvalidArgException();     // 0x225b80, + int3
-//     return ((IPersist*)((char*)pDoc + 0x220))->GetClassID(lpClassID);
-//         // tail jump through slot 3 (0x18) of an interface sub-object the
-//         // retail COleServerDoc embeds at +0x220. Which sub-object that is
-//         // was NOT established here -- only its offset and the slot were
-//         // read out of the disassembly -- so nothing more is asserted about
-//         // it than that slot 3 of an IPersist-shaped vtable is GetClassID.
-// The E_POINTER arm is retail-exact and touches nothing. Past it OpenMFC has no
-// nested sub-object to recover the item from and no such sub-object on
-// COleServerDoc, so the class id is out of reach. Stated deviation: E_FAIL is
-// returned there; the generated stub returned 0 == S_OK, leaving the caller's
-// CLSID uninitialised.
+// Retail mfc140u RVA 0x26b320.
 // Symbol: ?GetUserClassID@XOleObject@COleServerItem@@UEAAJPEAU_GUID@@@Z
 extern "C" long MS_ABI impl__GetUserClassID_XOleObject_COleServerItem__UEAAJPEAU_GUID___Z(
     void* pThis, void* lpClassID)
 {
-    (void)pThis;
     if (!lpClassID) return E_POINTER;
-    return E_FAIL;
+    auto* doc = static_cast<COleServerDoc*>(ItemFromXOleObject(pThis)->m_pDocument);
+    if (!doc) AfxThrowInvalidArgException();
+    return openmfc::ole_dialog_abi::Call<3, HRESULT>(&doc->m_xPersistFile, static_cast<CLSID*>(lpClassID));
 }
 
 // COleServerItem::XOleObject::GetUserType(DWORD, LPOLESTR*) -- retail
@@ -1935,13 +1879,8 @@ extern "C" long MS_ABI impl__IsUpToDate_XOleObject_COleServerItem__UEAAJXZ(void*
 // (`lea -0x58(%rcx),%rsi` at 0x252af0 in COleDataSource::XDataObject::GetData)
 // -- 0xc8 - 0x58 == 0x70.
 //
-// The four are transcribed with the retail -0x70 adjustment (mfc140u RVAs
-// 0x26b830 / 0x26b810 / 0x26b7f0 / 0x26b890) and reach the item's overrides
-// through this file's export thunks rather than retail vtable slots 37-40.
-// Reachability note: OpenMFC's COleServerItem::GetDataSource() still hands out
-// a separately allocated COleDataSource, so nothing yet installs a
-// CItemDataSource vtable at item+0x70 -- these run only for a data source
-// embedded the retail way.
+// The constructor installs these callbacks at +0x70; each dispatches through
+// the owner's retail virtual slot (mfc140u 0x26b7f0-0x26b8ac).
 //---------------------------------------------------------------------------
 
 // COleServerItem::CItemDataSource::OnRenderData(LPFORMATETC, LPSTGMEDIUM) --
@@ -1956,7 +1895,7 @@ extern "C" long MS_ABI impl__IsUpToDate_XOleObject_COleServerItem__UEAAJXZ(void*
 extern "C" int MS_ABI impl__OnRenderData_CItemDataSource_COleServerItem__MEAAHPEAUtagFORMATETC__PEAUtagSTGMEDIUM___Z(
     void* pThis, FORMATETC* lpFormatEtc, STGMEDIUM* lpStgMedium)
 {
-    if (impl__OnRenderData_COleServerItem__UEAAHPEAUtagFORMATETC__PEAUtagSTGMEDIUM___Z(
+    if (openmfc::ole_dialog_abi::Call<39, BOOL>(
             ItemFromDataSource(pThis), lpFormatEtc, lpStgMedium))
         return TRUE;
     return impl__OnRenderData_COleDataSource__UEAAHPEAUtagFORMATETC__PEAUtagSTGMEDIUM___Z(
@@ -1973,7 +1912,7 @@ extern "C" int MS_ABI impl__OnRenderData_CItemDataSource_COleServerItem__MEAAHPE
 extern "C" int MS_ABI impl__OnRenderFileData_CItemDataSource_COleServerItem__MEAAHPEAUtagFORMATETC__PEAVCFile___Z(
     void* pThis, FORMATETC* lpFormatEtc, void* pFile)
 {
-    return impl__OnRenderFileData_COleServerItem__UEAAHPEAUtagFORMATETC__PEAVCFile___Z(
+    return openmfc::ole_dialog_abi::Call<38, BOOL>(
         ItemFromDataSource(pThis), lpFormatEtc, static_cast<CFile*>(pFile));
 }
 
@@ -1987,7 +1926,7 @@ extern "C" int MS_ABI impl__OnRenderFileData_CItemDataSource_COleServerItem__MEA
 extern "C" int MS_ABI impl__OnRenderGlobalData_CItemDataSource_COleServerItem__MEAAHPEAUtagFORMATETC__PEAPEAX_Z(
     void* pThis, FORMATETC* lpFormatEtc, void** phGlobal)
 {
-    return impl__OnRenderGlobalData_COleServerItem__UEAAHPEAUtagFORMATETC__PEAPEAX_Z(
+    return openmfc::ole_dialog_abi::Call<37, BOOL>(
         ItemFromDataSource(pThis), lpFormatEtc, reinterpret_cast<HGLOBAL*>(phGlobal));
 }
 
@@ -2002,7 +1941,7 @@ extern "C" int MS_ABI impl__OnRenderGlobalData_CItemDataSource_COleServerItem__M
 extern "C" int MS_ABI impl__OnSetData_CItemDataSource_COleServerItem__MEAAHPEAUtagFORMATETC__PEAUtagSTGMEDIUM__H_Z(
     void* pThis, FORMATETC* lpFormatEtc, STGMEDIUM* lpStgMedium, int bRelease)
 {
-    return impl__OnSetData_COleServerItem__UEAAHPEAUtagFORMATETC__PEAUtagSTGMEDIUM__H_Z(
+    return openmfc::ole_dialog_abi::Call<40, BOOL>(
         ItemFromDataSource(pThis), lpFormatEtc, lpStgMedium, bRelease);
 }
 
@@ -2129,24 +2068,13 @@ extern "C" long MS_ABI impl__SetMoniker_XOleObject_COleServerItem__UEAAJKPEAUIMo
     return E_NOTIMPL;
 }
 
-// COleServerItem::XOleObject::Unadvise(DWORD) -- retail (0x26a2a0). This is the
-// body XDataObject::DUnadvise above is folded onto: slot 20 (Unadvise) of the
-// XOleObject vtable at RVA 0x32edd8 and slot 10 (DUnadvise) of the XDataObject
-// vtable at RVA 0x32ec98 both hold 0x26a2a0. Transcribed in full:
-//     IOleAdviseHolder* p = *(this - 0x70);   // item+0x60, m_lpOleAdviseHolder
-//     if (p == NULL) return E_FAIL;           // 0x80004005
-//     return p->Unadvise(dwConnection);       // holder slot 4 (0x20)
-// Only the no-holder arm is reproduced, and it is the only arm OpenMFC can
-// reach: nothing in this build ever creates an advise holder (Advise, which
-// would, has nowhere to keep one), so the holder is permanently NULL and E_FAIL
-// is exactly what retail returns in that state. If holders are ever added, this
-// needs the second arm. The generated stub returned 0 == S_OK.
+// Retail mfc140u RVA 0x26b4e0.
 // Symbol: ?Unadvise@XOleObject@COleServerItem@@UEAAJK@Z
 extern "C" long MS_ABI impl__Unadvise_XOleObject_COleServerItem__UEAAJK_Z(
     void* pThis, unsigned long dwConnection)
 {
-    (void)pThis; (void)dwConnection;
-    return E_FAIL;
+    IOleAdviseHolder* holder = AdviseView(ItemFromXOleObject(pThis))->m_lpOleAdviseHolder;
+    return holder ? holder->Unadvise(dwConnection) : E_FAIL;
 }
 
 // COleServerItem::XOleObject::Update() -- retail RVA 0x26a030 (mfc140.dll)

@@ -1,3 +1,37 @@
+#include "detail/RibbonElementSideState.h"
+extern "C" void* MS_ABI impl___0CMFCRibbonMainPanelButton__QEAA_XZ(void*);
+#include <array>
+#include <algorithm>
+extern void* const g_retailVft_CMFCRibbonButton[162];
+extern "C" CRuntimeClass* MS_ABI impl__GetRuntimeClass_CMFCRibbonMainPanelButton__UEBAPEAUCRuntimeClass__XZ(const void*);
+extern "C" void* MS_ABI impl___0CMFCRibbonButton__QEAA_XZ(void*);
+extern "C" void* MS_ABI impl___0CMFCRibbonButton__QEAA_IPEB_WHHH_Z(void*,UINT,const wchar_t*,int,int,int);
+extern "C" void* MS_ABI impl___0CMFCRibbonButton__QEAA_IPEB_WPEAUHICON____H1HH_Z(void*,UINT,const wchar_t*,HICON,int,HICON,int,int);
+extern "C" void MS_ABI impl___1CMFCRibbonButton__UEAA_XZ(void*);
+extern "C" void* MS_ABI impl___1CMFCRibbonMainPanelButton__UEAA_XZ(void*);
+extern "C" void MS_ABI impl__OnDrawBorder_CMFCRibbonMainPanelButton__MEAAXPEAVCDC___Z(void*,void*);
+extern "C" unsigned long MS_ABI impl__OnFillBackground_CMFCRibbonMainPanelButton__MEAAKPEAVCDC___Z(void*,void*);
+namespace {
+void* MS_ABI MainPanelDeletingDtor(void* p,unsigned flags) {
+    impl___1CMFCRibbonMainPanelButton__UEAA_XZ(p);
+    if ((flags&5)==1) ::operator delete(p);
+    return p;
+}
+void InstallMainPanelButtonTable(void* p) {
+    // Retail vftable 0x307490 differs from the base's 162 slots only here.
+    static const std::array<void*,162> table=[] {
+        std::array<void*,162> value;
+        std::copy_n(g_retailVft_CMFCRibbonButton,162,value.begin());
+        value[0]=reinterpret_cast<void*>(&impl__GetRuntimeClass_CMFCRibbonMainPanelButton__UEBAPEAUCRuntimeClass__XZ);
+        value[1]=reinterpret_cast<void*>(&MainPanelDeletingDtor);
+        value[158]=reinterpret_cast<void*>(&impl__OnFillBackground_CMFCRibbonMainPanelButton__MEAAKPEAVCDC___Z);
+        value[159]=reinterpret_cast<void*>(&impl__OnDrawBorder_CMFCRibbonMainPanelButton__MEAAXPEAVCDC___Z);
+        return value;
+    }();
+    *static_cast<void* const**>(p)=table.data();
+}
+}
+
 // CMFCRibbonMainPanelButton — OpenMFC implementation.
 // Sources: manual_small_stub_implementations.cpp
 
@@ -66,35 +100,37 @@ bool IsMainPanel(void* pThis) {
 
 } // namespace
 
+// Retail mfc140u RVA 0x110cb0: image-index button constructor followed by the derived vftable.
 // Symbol: ??0CMFCRibbonMainPanelButton@@QEAA@IPEB_WH@Z
-extern "C" void* MS_ABI impl___0CMFCRibbonMainPanelButton__QEAA_IPEB_WH_Z(void* pThis, int id, const wchar_t* text) {
-    (void)id;
-    (void)text;
+extern "C" void* MS_ABI impl___0CMFCRibbonMainPanelButton__QEAA_IPEB_WH_Z(void* pThis, UINT id, const wchar_t* text, int image) {
+    impl___0CMFCRibbonButton__QEAA_IPEB_WHHH_Z(pThis,id,text,image,-1,FALSE);
+    InstallMainPanelButtonTable(pThis);
     return pThis;
 }
+// Retail mfc140u RVA 0x110cf0: icon-button base constructor followed by the derived vftable.
 // Symbol: ??0CMFCRibbonMainPanelButton@@QEAA@IPEB_WPEAUHICON__@@@Z
 extern "C" void* MS_ABI impl___0CMFCRibbonMainPanelButton__QEAA_IPEB_WPEAUHICON_____Z(
-    void* pThis, int id, const wchar_t* text, void* icon) {
-    (void)id;
-    (void)text;
-    (void)icon;
+    void* pThis, UINT id, const wchar_t* text, HICON icon) {
+    impl___0CMFCRibbonButton__QEAA_IPEB_WPEAUHICON____H1HH_Z(pThis,id,text,icon,FALSE,nullptr,FALSE,FALSE);
+    InstallMainPanelButtonTable(pThis);
     return pThis;
 }
 
+// Retail mfc140u RVA 0x110d30: reset the derived vftable, then destroy the base.
 // Symbol: ??1CMFCRibbonMainPanelButton@@UEAA@XZ
 extern "C" void* MS_ABI impl___1CMFCRibbonMainPanelButton__UEAA_XZ(void* pThis) {
+    InstallMainPanelButtonTable(pThis);
+    impl___1CMFCRibbonButton__UEAA_XZ(pThis);
     return pThis;
 }
 
-// Retail mfc140u RVA 0x110bf0 allocates 0x270 bytes and calls the default
-// constructor at RVA 0x110c30 when allocation succeeds. The existing OpenMFC
-// default-constructor thunk in this file only returns pThis, and this class has
-// no ABI-complete declaration/vtable in include/openmfc; returning that raw
-// allocation would not produce a constructed object. Leave the factory stubbed
-// until that object layout/constructor support exists.
+// Retail mfc140u RVA 0x110bf0: allocate the 0x270-byte object and run its default constructor.
 // Symbol: ?CreateObject@CMFCRibbonMainPanelButton@@SAPEAVCObject@@XZ
 extern "C" CObject* MS_ABI impl__CreateObject_CMFCRibbonMainPanelButton__SAPEAVCObject__XZ() {
-    return nullptr;
+    void* memory=::operator new(0x270);
+    if (!memory) return nullptr;
+    try { return static_cast<CObject*>(impl___0CMFCRibbonMainPanelButton__QEAA_XZ(memory)); }
+    catch (...) { ::operator delete(memory); throw; }
 }
 
 // Retail mfc140u RVA 0x110dc0 obtains GetParentPanel through vtable +0x270,
@@ -156,7 +192,10 @@ extern "C" unsigned long MS_ABI impl__OnFillBackground_CMFCRibbonMainPanelButton
         static_cast<CMFCRibbonButton*>(pThis), static_cast<CDC*>(pDC));
 }
 
+// Retail mfc140u RVA 0x110c30: default button constructor followed by the derived vftable.
 // Symbol: ??0CMFCRibbonMainPanelButton@@QEAA@XZ
 extern "C" void* MS_ABI impl___0CMFCRibbonMainPanelButton__QEAA_XZ(void* pThis) {
+    impl___0CMFCRibbonButton__QEAA_XZ(pThis);
+    InstallMainPanelButtonTable(pThis);
     return pThis;
 }
