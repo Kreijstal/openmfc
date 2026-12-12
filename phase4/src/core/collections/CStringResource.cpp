@@ -29,6 +29,12 @@ int CString::LoadStringW(UINT id) {
     // 0x53c368, 0x53c608, 0x53caf8, 0x53d678, 0x53deb8 and 0x541a18.
     const wchar_t* builtin=nullptr;
     switch(id) {
+    // Ribbon customization strings: verified retail RT_STRING entries.
+    case 0x3e89:builtin=L"[Unassigned]";break; // 0x5403c8
+    case 0x3eef:builtin=L"All your changes will be lost! Do you really want to reset the toolbar '%Ts'?";break; // 0x54092c
+    case 0x3ef2:builtin=L"Default";break; // 0x540b04
+    case 0x3ef3:builtin=L"All your changes will be lost! Do you really want to reset the keyboard assignments?";break; // 0x540b14
+    case 0x42c7:builtin=L"<Separator>";break; // 0x5414f2
     // Gallery tooltips: retail RT_STRING entries at 0x541616, 0x541620, 0x54163a.
     case 0x42d3:builtin=L"More";break;
     case 0x42d4:builtin=L"Row %d of %d";break;

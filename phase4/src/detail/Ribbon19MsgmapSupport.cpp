@@ -25,9 +25,11 @@ const AFX_MSGMAP* AFXAPI gbm_CMFCRibbonPanelMenu() { return impl__GetThisMessage
 const AFX_MSGMAP* AFXAPI gbm_CMFCRibbonPanelMenuBar() { return impl__GetThisMessageMap_CMFCPopupMenuBar__KAPEBUAFX_MSGMAP__XZ(); }
 const AFX_MSGMAP classCMFCRibbonBar_msgmap = { gbm_CMFCRibbonBar, g_emptyMsgEntries_Ribbon19Msgmap };
 const AFX_MSGMAP classCMFCRibbonCommandsListBox_msgmap = { gbm_CMFCRibbonCommandsListBox, g_emptyMsgEntries_Ribbon19Msgmap };
-const AFX_MSGMAP classCMFCRibbonCustomizePropertyPage_msgmap = { gbm_CMFCRibbonCustomizePropertyPage, g_emptyMsgEntries_Ribbon19Msgmap };
+extern const AFX_MSGMAP_ENTRY CMFCRibbonCustomizePropertyPageEntries[];
+const AFX_MSGMAP classCMFCRibbonCustomizePropertyPage_msgmap = { gbm_CMFCRibbonCustomizePropertyPage, CMFCRibbonCustomizePropertyPageEntries };
 const AFX_MSGMAP classCMFCRibbonKeyTip_msgmap = { gbm_CMFCRibbonKeyTip, keyTipEntries };
-const AFX_MSGMAP classCMFCRibbonKeyboardCustomizeDialog_msgmap = { gbm_CMFCRibbonKeyboardCustomizeDialog, g_emptyMsgEntries_Ribbon19Msgmap };
+extern const AFX_MSGMAP_ENTRY CMFCRibbonKeyboardCustomizeDialogEntries[];
+const AFX_MSGMAP classCMFCRibbonKeyboardCustomizeDialog_msgmap = { gbm_CMFCRibbonKeyboardCustomizeDialog, CMFCRibbonKeyboardCustomizeDialogEntries };
 const AFX_MSGMAP classCMFCRibbonMiniToolBar_msgmap = { gbm_CMFCRibbonMiniToolBar, g_emptyMsgEntries_Ribbon19Msgmap };
 const AFX_MSGMAP classCMFCRibbonPanelMenu_msgmap = { gbm_CMFCRibbonPanelMenu, g_emptyMsgEntries_Ribbon19Msgmap };
 const AFX_MSGMAP classCMFCRibbonPanelMenuBar_msgmap = { gbm_CMFCRibbonPanelMenuBar, g_emptyMsgEntries_Ribbon19Msgmap };

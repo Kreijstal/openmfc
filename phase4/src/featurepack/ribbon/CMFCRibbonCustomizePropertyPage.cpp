@@ -1,13 +1,27 @@
-// CMFCRibbonCustomizePropertyPage — OpenMFC implementation.
-// Sources: manual_small_stub_implementations.cpp
 
-#include "detail/ManualSmallStubImplementationsSupport.h"
+#include "detail/RibbonCustomizeSupport.h"
 
+extern "C" void MS_ABI impl___1CMFCPropertyPage__UEAA_XZ(void*);
+
+extern "C" CRuntimeClass* MS_ABI impl__GetThisClass_CMFCRibbonCustomizeCategory__SAPEAUCRuntimeClass__XZ();
+
+using namespace openmfc::ribbon_customize;
 namespace {
-// This class is not declared in include/openmfc. The offsets are from retail DoDataExchange
-// (entry RVA 0xf9b90, mfc140u); field names here are descriptive labels for controls and values.
+// Retail custom-category construction at 0xfa9a2: CObject, CString and UINT list.
+struct CustomCategory : CObject {
+    CString name;
+    CList<UINT,UINT> commands;
+    CRuntimeClass* GetRuntimeClass() const override {
+        // Retail 0xf9750: GetRuntimeClass and GetThisClass return the same descriptor.
+        return impl__GetThisClass_CMFCRibbonCustomizeCategory__SAPEAUCRuntimeClass__XZ();
+    }
+};
+static_assert(sizeof(CustomCategory)==0x48);
+static_assert(offsetof(CustomCategory,name)==8);
+static_assert(offsetof(CustomCategory,commands)==0x10);
+
 struct S_CMFCRibbonCustomizePropertyPage {
-    unsigned char baseAndInherited[0x180];
+    alignas(8) unsigned char baseAndInherited[0x180];
     unsigned char m_wndAdd[0xe8];
     unsigned char m_wndRemove[0xe8];
     unsigned char m_wndCategoryCombo[0xe8];
@@ -17,6 +31,8 @@ struct S_CMFCRibbonCustomizePropertyPage {
     unsigned char m_wndQATList[0x108];
     int m_nCategory;
     int m_bQAToolbarOnBottom;
+    CMFCRibbonBar* m_pRibbonBar;
+    CList<CustomCategory*,CustomCategory*> m_lstCustomCategories;
 };
 static_assert(offsetof(S_CMFCRibbonCustomizePropertyPage, m_wndAdd) == 0x180);
 static_assert(offsetof(S_CMFCRibbonCustomizePropertyPage, m_wndRemove) == 0x268);
@@ -27,9 +43,21 @@ static_assert(offsetof(S_CMFCRibbonCustomizePropertyPage, m_wndCommandsList) == 
 static_assert(offsetof(S_CMFCRibbonCustomizePropertyPage, m_wndQATList) == 0x1b80);
 static_assert(offsetof(S_CMFCRibbonCustomizePropertyPage, m_nCategory) == 0x1c88);
 static_assert(offsetof(S_CMFCRibbonCustomizePropertyPage, m_bQAToolbarOnBottom) == 0x1c8c);
+static_assert(offsetof(S_CMFCRibbonCustomizePropertyPage, m_pRibbonBar) == 0x1c90);
+static_assert(offsetof(S_CMFCRibbonCustomizePropertyPage, m_lstCustomCategories) == 0x1c98);
+static_assert(sizeof(S_CMFCRibbonCustomizePropertyPage) == 0x1cd0);
 
-// CMFCRibbonBaseElement's abbreviated OpenMFC layout stores m_nID immediately after CObject's
-// vptr; retail GetCommandIndex (entry RVA 0xf7f00, mfc140u) reads +0x118, not valid for these objects.
+void DestroyPageMembers(S_CMFCRibbonCustomizePropertyPage* page, unsigned constructed) {
+    if (constructed >= 8) page->m_lstCustomCategories.~CList();
+    if (constructed >= 7) impl___1CMFCRibbonCommandsListBox__UEAA_XZ(page->m_wndQATList);
+    if (constructed >= 6) impl___1CMFCRibbonCommandsListBox__UEAA_XZ(page->m_wndCommandsList);
+    if (constructed >= 5) impl___1CMFCButton__UEAA_XZ(page->m_wndDown);
+    if (constructed >= 4) impl___1CMFCButton__UEAA_XZ(page->m_wndUp);
+    if (constructed >= 3) impl___1CComboBox__UEAA_XZ(reinterpret_cast<CComboBox*>(page->m_wndCategoryCombo));
+    if (constructed >= 2) impl___1CButton__UEAA_XZ(reinterpret_cast<CButton*>(page->m_wndRemove));
+    if (constructed >= 1) impl___1CButton__UEAA_XZ(reinterpret_cast<CButton*>(page->m_wndAdd));
+}
+
 } // namespace
 
 extern "C" void MS_ABI impl__DDX_Control__YAXPEAVCDataExchange__HAEAVCWnd___Z(
@@ -53,44 +81,97 @@ extern "C" void MS_ABI impl__OnSelchangeQATCommands_CMFCRibbonCustomizePropertyP
 extern "C" void MS_ABI impl__OnSelchangeCommandsList_CMFCRibbonCustomizePropertyPage__IEAAXXZ(
     void* pThis);
 
+
+extern "C" {
+void* MS_ABI impl___0CMFCPropertyPage__QEAA_II_Z(void*,UINT,UINT);
+void MS_ABI impl___1CMFCPropertyPage__UEAA_XZ(void*);
+int MS_ABI impl__OnInitDialog_CMFCPropertyPage__MEAAHXZ(void*);
+void MS_ABI impl__SetStdImage_CMFCButton__QEAAXW4IMAGES_IDS_CMenuImages__W4IMAGE_STATE_3_0_Z(void*,int,int,int);
+void MS_ABI impl__GetCommands_CMFCRibbonQuickAccessToolBar__IEAAXAEAV__CList_II___Z(void*,void*);
+void MS_ABI impl__GetDefaultCommands_CMFCRibbonQuickAccessToolBar__IEAAXAEAV__CList_II___Z(void*,void*);
+void MS_ABI impl__SetCommands_CMFCRibbonQuickAccessToolBar__IEAAXPEAVCMFCRibbonBar__AEBV__CList_II__PEAVCMFCRibbonQuickAccessCustomizeButton___Z(void*,void*,const void*,void*);
+int MS_ABI impl__GetContextName_CMFCRibbonBar__QEBAHIAEAV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL___Z(const CMFCRibbonBar*,UINT,CString&);
+void* MS_ABI impl___0CMFCRibbonKeyboardCustomizeDialog__QEAA_PEAVCMFCRibbonBar__PEAVCWnd___Z(void*,void*,void*);
+void MS_ABI impl___1CMFCRibbonKeyboardCustomizeDialog__UEAA_XZ(void*);
+INT_PTR MS_ABI impl__DoModal_CDialog__UEAA_JXZ(CDialog*);
+void MS_ABI impl__OnSelendokCategoryCombo_CMFCRibbonCustomizePropertyPage__IEAAXXZ(void*);
+}
+
 // Symbol: ??0CMFCRibbonCustomizePropertyPage@@QEAA@PEAVCMFCRibbonBar@@@Z
-// Legacy pass-through retained from HEAD: retail mfc140u entry RVA 0xf98c0 initializes the base,
-// embedded controls/lists, and page fields. This body does not initialize them; CreateObject therefore
-// cannot safely return storage from it. Kept unchanged because this is pre-existing code.
 extern "C" void* MS_ABI impl___0CMFCRibbonCustomizePropertyPage__QEAA_PEAVCMFCRibbonBar___Z(
     void* pThis, void* pRibbonBar) {
-    (void)pRibbonBar;
+    // Retail 0xf98c0.
+    impl___0CMFCPropertyPage__QEAA_II_Z(pThis,0x42b2,0);
+    Install(pThis,g_retailVft_CMFCRibbonCustomizePropertyPage);
+    auto* self=static_cast<S_CMFCRibbonCustomizePropertyPage*>(pThis);
+    unsigned constructed=0;
+    try {
+        Control(self->m_wndAdd,g_retailVft_CButton);
+        constructed=1;
+        Control(self->m_wndRemove,g_retailVft_CButton);
+        constructed=2;
+        Control(self->m_wndCategoryCombo,g_retailVft_CComboBox);
+        constructed=3;
+        impl___0CMFCButton__QEAA_XZ(self->m_wndUp);
+        constructed=4;
+        impl___0CMFCButton__QEAA_XZ(self->m_wndDown);
+        constructed=5;
+        impl___0CMFCRibbonCommandsListBox__QEAA_PEAVCMFCRibbonBar__HHH_Z(self->m_wndCommandsList,pRibbonBar,TRUE,FALSE,FALSE);
+        constructed=6;
+        impl___0CMFCRibbonCommandsListBox__QEAA_PEAVCMFCRibbonBar__HHH_Z(self->m_wndQATList,pRibbonBar,TRUE,TRUE,FALSE);
+        constructed=7;
+        new(&self->m_lstCustomCategories) CList<CustomCategory*,CustomCategory*>;
+        constructed=8;
+        self->m_nCategory=-1;
+        self->m_bQAToolbarOnBottom=FALSE;
+        self->m_pRibbonBar=static_cast<CMFCRibbonBar*>(pRibbonBar);
+        self->m_bQAToolbarOnBottom=!(self->m_pRibbonBar->m_bQuickAccessToolbarOnTop && self->m_pRibbonBar->m_bReplaceFrameCaption);
+    } catch(...) {
+        // Retail unwind funclets 0x2bd0e1..0x2bd15a destroy completed subobjects.
+        // In particular, 0x2bd14c releases the first list if the second throws.
+        DestroyPageMembers(self, constructed);
+        impl___1CMFCPropertyPage__UEAA_XZ(pThis);
+        throw;
+    }
     return pThis;
 }
 // Symbol: ??1CMFCRibbonCustomizePropertyPage@@UEAA@XZ
-// Retail mfc140u RVA 0xf9a50 unlinks/releases the custom-category list at +0x1c98, destroys the
-// embedded list/control members, and chains to the CMFCPropertyPage destructor. This file does not
-// model the custom-category list node/refcount state needed to reproduce that teardown.
 extern "C" void MS_ABI impl___1CMFCRibbonCustomizePropertyPage__UEAA_XZ(void* pThis) {
-    (void)pThis;
+    // Retail 0xf9a50.
+    Install(pThis,g_retailVft_CMFCRibbonCustomizePropertyPage);
+    auto* self=static_cast<S_CMFCRibbonCustomizePropertyPage*>(pThis);
+    while(!self->m_lstCustomCategories.IsEmpty()) {
+        void* item=self->m_lstCustomCategories.RemoveHead();
+        if(item) VSlot<void* (MS_ABI*)(void*,UINT)>(item,8)(item,1);
+    }
+    DestroyPageMembers(self, 8);
+    impl___1CMFCPropertyPage__UEAA_XZ(pThis);
 }
 
 // Symbol: ?AddCustomCategory@CMFCRibbonCustomizePropertyPage@@QEAAXPEB_WAEBV?$CList@II@@@Z
-// Retail mfc140u RVA 0xfa960 allocates and links a 0x48-byte custom-category node, copies the name
-// and command IDs, then appends it to the list at +0x1c98. The category/list-node and CString/refcount
-// layouts and operations needed to reproduce those writes are not modeled here.
 extern "C" void MS_ABI impl__AddCustomCategory_CMFCRibbonCustomizePropertyPage__QEAAXPEB_WAEBV__CList_II___Z(
     void* pThis, const wchar_t* name, const void* commandIds) {
-    (void)pThis;
-    (void)name;
-    (void)commandIds;
+    // Retail 0xfa960: the zero ID prepended to every custom category is a separator.
+    Ensure(name!=nullptr && W(pThis)->m_hWnd==nullptr);
+    auto* category=new CustomCategory;
+    category->name=name;
+    category->commands.AddHead(UINT(0));
+    auto& ids=*static_cast<const CList<UINT,UINT>*>(commandIds);
+    auto pos=ids.GetHeadPosition();
+    while(pos!=nullptr) category->commands.AddTail(ids.GetNext(pos));
+    static_cast<S_CMFCRibbonCustomizePropertyPage*>(pThis)->m_lstCustomCategories.AddTail(category);
 }
 
 // Symbol: ?CreateObject@CMFCRibbonCustomizePropertyPage@@SAPEAVCObject@@XZ
-// Retail mfc140u RVA 0xf9880 allocates 0x1cd0 bytes and calls the constructor at entry RVA 0xf98c0
-// (mfc140u). That constructor initializes the base page, embedded controls/list, fields, and ribbon
-// pointer; this file's constructor thunk is only a pass-through, so returning such storage is unsafe.
 extern "C" void* MS_ABI impl__CreateObject_CMFCRibbonCustomizePropertyPage__SAPEAVCObject__XZ() {
-    return nullptr;
+    // Retail 0xf9880. The factory passes a null ribbon to the public constructor.
+    void* storage=impl___2_YAPEAX_K_Z(0x1cd0);
+    if(!storage) return nullptr;
+    try { return impl___0CMFCRibbonCustomizePropertyPage__QEAA_PEAVCMFCRibbonBar___Z(storage,nullptr); }
+    catch(...) { impl___3_YAXPEAX_Z(storage); throw; }
 }
 
 // Symbol: ?DoDataExchange@CMFCRibbonCustomizePropertyPage@@MEAAXPEAVCDataExchange@@@Z
-// Retail mfc140u RVA 0xf9b90: seven DDX_Control calls, then DDX_CBIndex and DDX_Check.
 extern "C" void MS_ABI impl__DoDataExchange_CMFCRibbonCustomizePropertyPage__MEAAXPEAVCDataExchange___Z(
     void* pThis, void* pDX) {
     auto* self = static_cast<S_CMFCRibbonCustomizePropertyPage*>(pThis);
@@ -106,82 +187,141 @@ extern "C" void MS_ABI impl__DoDataExchange_CMFCRibbonCustomizePropertyPage__MEA
 }
 
 // Symbol: ?MoveItem@CMFCRibbonCustomizePropertyPage@@IEAAXH@Z
-// Retail mfc140u RVA 0xfa620 moves a selected item in the QAT list, updates list selection, and
-// refreshes page state. Reproducing its item-reference lifetime and associated command/list updates
-// requires state and operations not modeled in this translation unit.
 extern "C" void MS_ABI impl__MoveItem_CMFCRibbonCustomizePropertyPage__IEAAXH_Z(
     void* pThis, int bMoveUp) {
-    (void)pThis;
-    (void)bMoveUp;
+    // Retail 0xfa620.
+    auto* self=static_cast<S_CMFCRibbonCustomizePropertyPage*>(pThis);
+    void* list=self->m_wndQATList;
+    int index=static_cast<int>(Msg(list,LB_GETCURSEL));
+    CString text;
+    impl__GetText_CListBox__QEBAXHAEAV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL___Z(static_cast<CListBox*>(list),index,&text);
+    LPARAM item=Msg(list,LB_GETITEMDATA,index);
+    Msg(list,LB_DELETESTRING,index);
+    index=static_cast<int>(Msg(list,LB_INSERTSTRING,index+(bMoveUp?-1:1),reinterpret_cast<LPARAM>(text.GetString())));
+    Msg(list,LB_SETITEMDATA,index,item);
+    Msg(list,LB_SETCURSEL,index);
+    impl__OnSelchangeQATCommands_CMFCRibbonCustomizePropertyPage__IEAAXXZ(pThis);
 }
 
 // Symbol: ?OnAdd@CMFCRibbonCustomizePropertyPage@@IEAAXXZ
-// Retail mfc140u RVA 0xf9d50 gets the selected command, attempts to add it to the QAT list, and then
-// refreshes page state. The sibling AddCommand thunk at RVA 0xf7f80 (mfc140u) is currently a no-op;
-// the required command insertion and synchronization therefore cannot be completed here.
 extern "C" void MS_ABI impl__OnAdd_CMFCRibbonCustomizePropertyPage__IEAAXXZ(void* pThis) {
-    (void)pThis;
+    // Retail 0xf9d50.
+    auto* self=static_cast<S_CMFCRibbonCustomizePropertyPage*>(pThis);
+    void* selected=impl__GetSelected_CMFCRibbonCommandsListBox__QEBAPEAVCMFCRibbonBaseElement__XZ(self->m_wndCommandsList);
+    if(!selected || !impl__AddCommand_CMFCRibbonCommandsListBox__QEAAHPEAVCMFCRibbonBaseElement__HH_Z(self->m_wndQATList,selected,TRUE,FALSE)) return;
+    int index=static_cast<int>(Msg(self->m_wndCommandsList,LB_GETCURSEL));
+    if(index<Msg(self->m_wndCommandsList,LB_GETCOUNT)-1) Msg(self->m_wndCommandsList,LB_SETCURSEL,index+1);
+    impl__OnSelchangeQATCommands_CMFCRibbonCustomizePropertyPage__IEAAXXZ(pThis);
+    impl__OnSelchangeCommandsList_CMFCRibbonCustomizePropertyPage__IEAAXXZ(pThis);
 }
 
 // Symbol: ?OnCustomizeKeyboard@CMFCRibbonCustomizePropertyPage@@IEAAXXZ
-// Retail mfc140u RVA 0xfa8d0 builds and displays a keyboard-customization dialog using a 0xa38-byte
-// local object. The companion dialog constructor thunk is only a pass-through, so this object cannot
-// be safely initialized for the modal call by the implementation available here.
 extern "C" void MS_ABI impl__OnCustomizeKeyboard_CMFCRibbonCustomizePropertyPage__IEAAXXZ(
     void* pThis) {
-    (void)pThis;
+    // Retail 0xfa8d0.
+    alignas(8) unsigned char dialog[0xa30];
+    impl___0CMFCRibbonKeyboardCustomizeDialog__QEAA_PEAVCMFCRibbonBar__PEAVCWnd___Z(dialog,static_cast<S_CMFCRibbonCustomizePropertyPage*>(pThis)->m_pRibbonBar,pThis);
+    try { impl__DoModal_CDialog__UEAA_JXZ(reinterpret_cast<CDialog*>(dialog)); }
+    catch(...) { impl___1CMFCRibbonKeyboardCustomizeDialog__UEAA_XZ(dialog); throw; }
+    impl___1CMFCRibbonKeyboardCustomizeDialog__UEAA_XZ(dialog);
 }
 
 // Symbol: ?OnDown@CMFCRibbonCustomizePropertyPage@@IEAAXXZ
-// Retail mfc140u RVA 0xf9ed0 clears the direction argument and tail-jumps to MoveItem.
 extern "C" void MS_ABI impl__OnDown_CMFCRibbonCustomizePropertyPage__IEAAXXZ(void* pThis) {
     impl__MoveItem_CMFCRibbonCustomizePropertyPage__IEAAXH_Z(pThis, 0);
 }
 
 // Symbol: ?OnInitDialog@CMFCRibbonCustomizePropertyPage@@MEAAHXZ
-// The mfc140u lookup did not resolve this export; its ANSI twin is at RVA 0xfacb0 (mfc140) and
-// requires extensive ribbon-bar/list internals not modeled here, so the procedure remains stubbed.
 extern "C" int MS_ABI impl__OnInitDialog_CMFCRibbonCustomizePropertyPage__MEAAHXZ(void* pThis) {
-    (void)pThis;
-    return 0;
+    // Retail 0xfa100.
+    impl__OnInitDialog_CMFCPropertyPage__MEAAHXZ(pThis);
+    auto* self=static_cast<S_CMFCRibbonCustomizePropertyPage*>(pThis);
+    auto* parent=impl__FromHandle_CWnd__SAPEAV1_PEAUHWND_____Z(::GetParent(W(pThis)->m_hWnd));
+    if(parent && openmfc::ribbon_side::IsKindOf(parent,"CMFCRibbonCustomizeDialog")) {
+        int length=::GetWindowTextLengthW(W(pThis)->m_hWnd);
+        std::vector<wchar_t> text(length+1);
+        ::GetWindowTextW(W(pThis)->m_hWnd,text.data(),length+1);
+        ::SetWindowTextW(parent->m_hWnd,text.data());
+    }
+    impl__SetStdImage_CMFCButton__QEAAXW4IMAGES_IDS_CMenuImages__W4IMAGE_STATE_3_0_Z(self->m_wndUp,0x18,0,0);
+    impl__SetStdImage_CMFCButton__QEAAXW4IMAGES_IDS_CMenuImages__W4IMAGE_STATE_3_0_Z(self->m_wndDown,0xd,0,0);
+    void* combo=self->m_wndCategoryCombo;
+    auto add=[&](const wchar_t* name,void* data) {
+        int index=static_cast<int>(Msg(combo,CB_ADDSTRING,0,reinterpret_cast<LPARAM>(name)));
+        Msg(combo,CB_SETITEMDATA,index,reinterpret_cast<LPARAM>(data));
+    };
+    auto pos=self->m_lstCustomCategories.GetHeadPosition();
+    while(pos!=nullptr) { auto* category=self->m_lstCustomCategories.GetNext(pos); add(category->name,category); }
+    if(Msg(combo,CB_GETCOUNT)>0) add(L"----------",nullptr);
+    auto* bar=self->m_pRibbonBar;
+    if(bar->m_pMainCategory) { add(bar->m_pMainCategory->m_strName,bar->m_pMainCategory); add(L"----------",nullptr); }
+    bool context=false;
+    for(auto* category:openmfc::ribbon::Array(bar->m_arCategories)) {
+        if(category->m_uiContextID) context=true;
+        else add(category->m_strName,category);
+    }
+    if(context) {
+        add(L"----------",nullptr);
+        for(auto* category:openmfc::ribbon::Array(bar->m_arCategories)) if(category->m_uiContextID) {
+            CString name,contextName;
+            if(impl__GetContextName_CMFCRibbonBar__QEBAHIAEAV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL___Z(bar,category->m_uiContextID,contextName)) name=contextName+L" | "+category->m_strName;
+            else name=category->m_strName;
+            add(name,category);
+        }
+    }
+    if(Msg(combo,CB_GETCOUNT)>0) {
+        self->m_nCategory=0;
+        impl__UpdateData_CWnd__QEAAHH_Z(W(pThis),FALSE);
+        impl__OnSelendokCategoryCombo_CMFCRibbonCustomizePropertyPage__IEAAXXZ(pThis);
+    }
+    CList<UINT,UINT> commands;
+    impl__GetCommands_CMFCRibbonQuickAccessToolBar__IEAAXAEAV__CList_II___Z(bar->m_QAToolbar,&commands);
+    impl__FillFromIDs_CMFCRibbonCommandsListBox__QEAAXAEBV__CList_II__H_Z(self->m_wndQATList,&commands,FALSE);
+    impl__OnSelchangeQATCommands_CMFCRibbonCustomizePropertyPage__IEAAXXZ(pThis);
+    return TRUE;
 }
 
 // Symbol: ?OnOK@CMFCRibbonCustomizePropertyPage@@UEAAXXZ
-// The mfc140u lookup did not resolve this export; the ANSI twin at RVA 0xfb310 (mfc140) merges
-// category state and updates the ribbon, which requires list/ribbon support absent from this file.
 extern "C" void MS_ABI impl__OnOK_CMFCRibbonCustomizePropertyPage__UEAAXXZ(void* pThis) {
-    (void)pThis;
+    // Retail 0xfa760.
+    impl__UpdateData_CWnd__QEAAHH_Z(W(pThis),TRUE);
+    auto* self=static_cast<S_CMFCRibbonCustomizePropertyPage*>(pThis);
+    CList<UINT,UINT> commands;
+    for(int i=0;i<Msg(self->m_wndQATList,LB_GETCOUNT);++i) {
+        auto* element=reinterpret_cast<CMFCRibbonBaseElement*>(Msg(self->m_wndQATList,LB_GETITEMDATA,i));
+        commands.AddTail(element->m_nID);
+    }
+    auto* bar=self->m_pRibbonBar;
+    impl__SetCommands_CMFCRibbonQuickAccessToolBar__IEAAXPEAVCMFCRibbonBar__AEBV__CList_II__PEAVCMFCRibbonQuickAccessCustomizeButton___Z(bar->m_QAToolbar,Field<void*>(bar->m_QAToolbar,0xd8),&commands,nullptr);
+    bar->m_bQuickAccessToolbarOnTop=!self->m_bQAToolbarOnBottom;
+    openmfc::detail::FrameSlotCall<0x430>(bar);
+    auto* frame=impl__GetTopLevelFrame_CWnd__QEBAPEAVCFrameWnd__XZ(bar);
+    if(frame && frame->m_hWnd) {
+        openmfc::detail::FrameSlotCall<0x300>(frame,TRUE);
+        ::RedrawWindow(frame->m_hWnd,nullptr,nullptr,0x105);
+    }
 }
 
-// The mfc140 ANSI twin at RVA 0xfa9b0 adjusts the QAT-list selection to the last remaining row
-// when the old selection was at the end, then calls the two selection handlers. It does not delete
-// a list item itself.
-// The corresponding mfc140u export did not resolve; these list operations use the existing CListBox
-// thunks, and the handler control flow is byte-identical between the twins per BRIEFING2.md.
 // Symbol: ?OnRemove@CMFCRibbonCustomizePropertyPage@@IEAAXXZ
 extern "C" void MS_ABI impl__OnRemove_CMFCRibbonCustomizePropertyPage__IEAAXXZ(void* pThis) {
     auto* self = static_cast<S_CMFCRibbonCustomizePropertyPage*>(pThis);
     auto* qatList = reinterpret_cast<CListBox*>(self->m_wndQATList);
     const int selection = impl__GetCurSel_CListBox__QEBAHXZ(qatList);
+    // Retail 0xf9e00.
     if (selection >= 0) {
-        impl__SetCurSel_CListBox__QEAAHH_Z(qatList, selection);
+        Msg(qatList,LB_DELETESTRING,selection);
         int count = impl__GetCount_CListBox__QEBAHXZ(qatList);
+        int next = selection;
         if (selection >= count - 1) {
             count = impl__GetCount_CListBox__QEBAHXZ(qatList);
-            const int last = count - 1;
-            if (last >= 0) {
-                impl__SetCurSel_CListBox__QEAAHH_Z(qatList, last);
-            }
+            next = count - 1;
         }
+        if (next >= 0) impl__SetCurSel_CListBox__QEAAHH_Z(qatList, next);
     }
     impl__OnSelchangeQATCommands_CMFCRibbonCustomizePropertyPage__IEAAXXZ(pThis);
     impl__OnSelchangeCommandsList_CMFCRibbonCustomizePropertyPage__IEAAXXZ(pThis);
 }
 
-// The mfc140 ANSI twin at RVA 0xfb4c0 gets the selected command, enables Add for a zero-ID item or
-// a nonzero command ID absent from the QAT list, and disables it for no selection or an ID already
-// present. The mfc140u name lookup did not resolve; read the ID through OpenMFC's abbreviated
-// +sizeof(CObject) field (rather than retail's +0x118), and use the existing list/control thunks.
 // Symbol: ?OnSelchangeCommandsList@CMFCRibbonCustomizePropertyPage@@IEAAXXZ
 extern "C" void MS_ABI impl__OnSelchangeCommandsList_CMFCRibbonCustomizePropertyPage__IEAAXXZ(
     void* pThis) {
@@ -200,9 +340,6 @@ extern "C" void MS_ABI impl__OnSelchangeCommandsList_CMFCRibbonCustomizeProperty
         reinterpret_cast<CWnd*>(self->m_wndAdd), enableAdd);
 }
 
-// The mfc140 ANSI twin at RVA 0xfabf0 enables Up when selection > 0, Down when selection is
-// before the final row, and Remove when a row is selected. The mfc140u name lookup did not resolve;
-// list queries and control updates use the existing CListBox/CWnd thunks.
 // Symbol: ?OnSelchangeQATCommands@CMFCRibbonCustomizePropertyPage@@IEAAXXZ
 extern "C" void MS_ABI impl__OnSelchangeQATCommands_CMFCRibbonCustomizePropertyPage__IEAAXXZ(
     void* pThis) {
@@ -219,25 +356,43 @@ extern "C" void MS_ABI impl__OnSelchangeQATCommands_CMFCRibbonCustomizePropertyP
 }
 
 // Symbol: ?OnSelendokCategoryCombo@CMFCRibbonCustomizePropertyPage@@IEAAXXZ
-// The mfc140 ANSI twin at RVA 0xfa820 reads m_nCategory to query combo item data. If it is null and
-// the selection is not final, m_nCategory is incremented; matching item-data strings take list-helper
-// branches and then call OnSelchangeCommandsList, while unmatched strings return. The mfc140u name
-// lookup did not resolve, and the ribbon/category/list helper paths are not modeled here.
 extern "C" void MS_ABI impl__OnSelendokCategoryCombo_CMFCRibbonCustomizePropertyPage__IEAAXXZ(
     void* pThis) {
-    (void)pThis;
+    // Retail 0xf9c70.
+    impl__UpdateData_CWnd__QEAAHH_Z(W(pThis),TRUE);
+    auto* self=static_cast<S_CMFCRibbonCustomizePropertyPage*>(pThis);
+    void* data=reinterpret_cast<void*>(Msg(self->m_wndCategoryCombo,CB_GETITEMDATA,self->m_nCategory));
+    if(!data) {
+        if(self->m_nCategory!=Msg(self->m_wndCategoryCombo,CB_GETCOUNT)-1) {
+            ++self->m_nCategory;
+            impl__UpdateData_CWnd__QEAAHH_Z(W(pThis),FALSE);
+        }
+        return;
+    }
+    if(openmfc::ribbon_side::IsKindOf(data,"CMFCRibbonCustomizeCategory"))
+        impl__FillFromIDs_CMFCRibbonCommandsListBox__QEAAXAEBV__CList_II__H_Z(self->m_wndCommandsList,&static_cast<CustomCategory*>(data)->commands,FALSE);
+    else if(openmfc::ribbon_side::IsKindOf(data,"CMFCRibbonCategory"))
+        impl__FillFromCategory_CMFCRibbonCommandsListBox__QEAAXPEAVCMFCRibbonCategory___Z(self->m_wndCommandsList,data);
+    else return;
+    impl__OnSelchangeCommandsList_CMFCRibbonCustomizePropertyPage__IEAAXXZ(pThis);
 }
 
 // Symbol: ?OnToolbarReset@CMFCRibbonCustomizePropertyPage@@IEAAXXZ
-// The ANSI twin at RVA 0xfaa90 (mfc140) manipulates temporary command/list state and performs
-// associated updates; the mfc140u lookup did not resolve, and required helper/layout support is absent.
 extern "C" void MS_ABI impl__OnToolbarReset_CMFCRibbonCustomizePropertyPage__IEAAXXZ(void* pThis) {
-    (void)pThis;
+    // Retail 0xf9ee0: Remove (0x12370) is called twice with the apostrophe character.
+    CString prompt,format;
+    Ensure(Load(format,0x3eef));
+    prompt.Format(format.GetString(),L""); // CString::Format(UINT, ...) at 0x66db0.
+    prompt.Remove(L'\'');
+    prompt.Remove(L'\'');
+    if(impl__AfxMessageBox__YAHPEB_WII_Z(prompt,0x31,0)!=IDOK) return;
+    auto* self=static_cast<S_CMFCRibbonCustomizePropertyPage*>(pThis);
+    CList<UINT,UINT> commands;
+    impl__GetDefaultCommands_CMFCRibbonQuickAccessToolBar__IEAAXAEAV__CList_II___Z(self->m_pRibbonBar->m_QAToolbar,&commands);
+    impl__FillFromIDs_CMFCRibbonCommandsListBox__QEAAXAEBV__CList_II__H_Z(self->m_wndQATList,&commands,FALSE);
 }
 
 // Symbol: ?OnUp@CMFCRibbonCustomizePropertyPage@@IEAAXXZ
-// ANSI twin mfc140 RVA 0xfaa70 sets the MoveItem direction to one; the mfc140u name lookup did
-// not resolve. Function bodies are byte-identical between twins, as noted in BRIEFING2.md.
 extern "C" void MS_ABI impl__OnUp_CMFCRibbonCustomizePropertyPage__IEAAXXZ(void* pThis) {
     impl__MoveItem_CMFCRibbonCustomizePropertyPage__IEAAXH_Z(pThis, 1);
 }
