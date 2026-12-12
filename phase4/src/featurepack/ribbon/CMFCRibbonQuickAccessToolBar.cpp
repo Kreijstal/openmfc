@@ -748,8 +748,134 @@ extern "C" void MS_ABI impl__SetCommands_CMFCRibbonQuickAccessToolBar__IEAAXPEAV
     impl__RebuildKeys_CMFCRibbonQuickAccessToolBar__IEAAXXZ(qat);
 }
 
+#include <array>
+extern void* const g_retailVft_CMFCRibbonButton[162];
+extern "C" void* impl__AfxFindStringResourceHandle__YAPEAUHINSTANCE____I_Z(UINT);
+extern "C" unsigned char impl__afxGlobalData__3UAFX_GLOBAL_DATA__A[720];
+extern "C" void impl__Initialize_AFX_GLOBAL_DATA__QEAAXXZ(void*);
+extern "C" CSize* impl__Size_CMenuImages__SA_AVCSize__XZ(CSize*);
+extern "C" void impl__Draw_CMenuImages__SAXPEAVCDC__W4IMAGES_IDS_1_AEBVCRect__W4IMAGE_STATE_1_AEBVCSize___Z(CDC*,int,const CRect*,int,const CSize*);
+extern "C" void* impl__GetCompactSize_CMFCRibbonButton__UEAA_AVCSize__PEAVCDC___Z(const CMFCRibbonButton*,void*,CDC*);
+extern "C" CString* impl__GetToolTipText_CMFCRibbonButton__UEBA_AV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL__XZ(const CMFCRibbonButton*,CString*);
+extern "C" void impl__CopyFrom_CMFCRibbonButton__MEAAXAEBVCMFCRibbonBaseElement___Z(CMFCRibbonButton*,const CMFCRibbonBaseElement*);
+extern "C" void* impl___0CMFCRibbonPanelMenu__QEAA_PEAVCMFCRibbonBar__AEBV__CArray_PEAVCMFCRibbonBaseElement__PEAV1___H_Z(void*,void*,const void*,int);
+extern "C" void impl__SetDroppedDown_CMFCRibbonBaseElement__IEAAXPEAVCMFCPopupMenu___Z(CMFCRibbonBaseElement*,CMFCPopupMenu*);
+namespace {
+// Private retail class: ctor 0x121e64, vftable 0x30ba48.
+struct QatCustomizeButton : CMFCRibbonButton {
+    openmfc::ribbon::ElementArray hidden;
+    CString more;
+    QatCustomizeButton();
+};
+static_assert(offsetof(QatCustomizeButton,hidden)==0x270);
+static_assert(offsetof(QatCustomizeButton,more)==0x298);
+static_assert(sizeof(QatCustomizeButton)==0x2a0);
+void* QatDeletingDtor(QatCustomizeButton* button,unsigned flags) {
+    button->QatCustomizeButton::~QatCustomizeButton();
+    if((flags&5)==1) ::operator delete(button);
+    return button;
+}
+CRuntimeClass* QatRuntime(const void*) { return impl__GetThisClass_CMFCRibbonQuickAccessCustomizeButton__SAPEAUCRuntimeClass__XZ(); }
+BOOL QatHasMenu(const void*) { return TRUE; }
+void QatInitializeGlobal() {
+    if(!openmfc::ribbon::Field<BOOL>(impl__afxGlobalData__3UAFX_GLOBAL_DATA__A,0)) {
+        impl__Initialize_AFX_GLOBAL_DATA__QEAAXXZ(impl__afxGlobalData__3UAFX_GLOBAL_DATA__A);
+        openmfc::ribbon::Field<BOOL>(impl__afxGlobalData__3UAFX_GLOBAL_DATA__A,0)=TRUE;
+    }
+}
+CSize* QatImageSize(QatCustomizeButton*,CSize* result,int) { // 0x121f20
+    impl__Size_CMenuImages__SA_AVCSize__XZ(result); QatInitializeGlobal();
+    auto* global=impl__afxGlobalData__3UAFX_GLOBAL_DATA__A;
+    double scale=openmfc::ribbon::Field<BOOL>(global,0x2c0)?openmfc::ribbon::Field<double>(global,0x2b8):1.;
+    if(scale!=1.) { result->cx=static_cast<int>(result->cx*scale+.5); result->cy=static_cast<int>(result->cy*scale+.5); }
+    return result;
+}
+CSize* QatCompactSize(QatCustomizeButton* button,CSize* result,CDC* dc) { // 0x122030
+    impl__GetCompactSize_CMFCRibbonButton__UEAA_AVCSize__PEAVCDC___Z(button,result,dc);
+    CSize image; openmfc::ribbon::Call<CSize*>(button,0x238,&image,-1);
+    *result=CSize(image.cx+4,image.cy*2); return result;
+}
+CString* QatTooltip(const QatCustomizeButton* button,CString* result) { // 0x122480
+    if(openmfc::ribbon::Call<BOOL>(const_cast<QatCustomizeButton*>(button),0x1d8)) return new(result) CString();
+    if(button->hidden.IsEmpty()) return impl__GetToolTipText_CMFCRibbonButton__UEBA_AV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL__XZ(button,result);
+    return new(result) CString(button->more);
+}
+void QatCopy(QatCustomizeButton* button,const CMFCRibbonBaseElement* source) { // 0x122440
+    impl__CopyFrom_CMFCRibbonButton__MEAAXAEBVCMFCRibbonBaseElement___Z(button,source);
+    button->m_pRibbonBar=source->m_pRibbonBar; button->more=static_cast<const QatCustomizeButton*>(source)->more;
+}
+void QatShowPopup(QatCustomizeButton* button) { // 0x122090
+    openmfc::ribbon::Call<void>(button,0x430,CPoint(button->m_rect.left,button->m_rect.top));
+}
+void QatDraw(QatCustomizeButton* button,CDC* dc) { // 0x1220b0
+    if(button->m_rect.IsRectEmpty()) return;
+    openmfc::ribbon::Call<void>(CMFCVisualManager::GetInstance(),0x480,dc,button);
+    int image=29;
+    if(!button->hidden.IsEmpty()) { QatInitializeGlobal(); image=openmfc::ribbon::Field<BOOL>(impl__afxGlobalData__3UAFX_GLOBAL_DATA__A,0x274)?25:31; }
+    openmfc::ribbon::Call<void>(button,0x180,button->hidden.IsEmpty()?static_cast<const wchar_t*>(nullptr):L"00",static_cast<const wchar_t*>(nullptr));
+    CRect shadow=button->m_rect; shadow.OffsetRect(0,1);
+    CSize size; impl__Size_CMenuImages__SA_AVCSize__XZ(&size);
+    impl__Draw_CMenuImages__SAXPEAVCDC__W4IMAGES_IDS_1_AEBVCRect__W4IMAGE_STATE_1_AEBVCSize___Z(dc,image,&shadow,2,&size);
+    impl__Draw_CMenuImages__SAXPEAVCDC__W4IMAGES_IDS_1_AEBVCRect__W4IMAGE_STATE_1_AEBVCSize___Z(dc,image,&button->m_rect,5,&size);
+    openmfc::ribbon::Call<void>(CMFCVisualManager::GetInstance(),0x490,dc,button);
+}
+CRect* QatKeyRect(QatCustomizeButton* button,CRect* result,CDC* dc,int) { // 0x122500
+    CSize size; openmfc::ribbon::Call<CSize*>(button,0x3b8,&size,dc);
+    new(result) CRect();
+    if((size.cx || size.cy) && !button->m_rect.IsRectEmpty() && !button->m_pParentMenu) {
+        LONG top=(button->m_rect.top+button->m_rect.bottom)/2;
+        *result=CRect(button->m_rect.left,top,button->m_rect.left+size.cx,top+size.cy);
+    }
+    return result;
+}
+BOOL QatKey(QatCustomizeButton* button,BOOL) { // 0x1225c0
+    openmfc::ribbon::Call<void>(button,0x430,CPoint(-1,-1)); return FALSE;
+}
+void QatMouseDown(QatCustomizeButton* button,CPoint) { // 0x122220
+    if(button->m_bIsDroppedDown) { button->m_bIsHighlighted=TRUE; openmfc::ribbon::Call<void>(button,0x380); return; }
+    auto* bar=button->m_pRibbonBar;
+    BOOL rtl=(::GetWindowLongPtrW(bar->m_hWnd,GWL_EXSTYLE)&WS_EX_LAYOUTRTL)!=0;
+    CWnd* owner=button->m_pParentMenu?reinterpret_cast<CWnd*>(button->m_pParentMenu):static_cast<CWnd*>(bar);
+    HWND ownerWindow=owner?owner->m_hWnd:nullptr;
+    RECT rect=*reinterpret_cast<const RECT*>(&button->m_rect);
+    ::MapWindowPoints(ownerWindow,nullptr,reinterpret_cast<POINT*>(&rect),2);
+    int x=rtl?rect.right:rect.left;
+    if(button->hidden.IsEmpty()) {
+        button->m_bIsDroppedDown=button->m_bIsHighlighted=TRUE; openmfc::ribbon::Call<void>(button,0x380);
+        if(!openmfc::ribbon::Call<BOOL>(bar,0x6b0,owner,x,rect.bottom,button) && ::IsWindow(ownerWindow)) button->m_bIsDroppedDown=FALSE;
+        return;
+    }
+    auto* menu=static_cast<CMFCRibbonPanelMenu*>(impl___0CMFCRibbonPanelMenu__QEAA_PEAVCMFCRibbonBar__AEBV__CArray_PEAVCMFCRibbonBaseElement__PEAV1___H_Z(::operator new(sizeof(CMFCRibbonPanelMenu)),bar,&button->hidden,TRUE));
+    auto* menuBar=openmfc::ribbon::Call<CMFCRibbonPanelMenuBar*>(menu,0x3a0);
+    menuBar->m_bIsQATPopup=TRUE; menu->m_pParentRibbonElement=button; button->m_pPopupMenu=menu;
+    openmfc::ribbon::Call<BOOL>(menu,0x430,bar,x,rect.bottom,static_cast<HMENU>(nullptr),FALSE,FALSE);
+    impl__SetDroppedDown_CMFCRibbonBaseElement__IEAAXPEAVCMFCPopupMenu___Z(button,menu);
+    if(bar->m_nKeyboardNavLevel>=0) ::RedrawWindow(bar->m_hWnd,nullptr,nullptr,0x105);
+}
+const std::array<void*,162>& QatCustomizeVtable() {
+    static const auto table=[] {
+        std::array<void*,162> value; std::copy_n(g_retailVft_CMFCRibbonButton,162,value.begin());
+        value[0]=reinterpret_cast<void*>(&QatRuntime); value[1]=reinterpret_cast<void*>(&QatDeletingDtor);
+        value[0x190/8]=reinterpret_cast<void*>(&QatTooltip); value[0x208/8]=reinterpret_cast<void*>(&QatCompactSize);
+        value[0x238/8]=reinterpret_cast<void*>(&QatImageSize); value[0x280/8]=reinterpret_cast<void*>(&QatHasMenu);
+        value[0x288/8]=reinterpret_cast<void*>(&QatShowPopup); value[0x2e0/8]=reinterpret_cast<void*>(&QatCopy);
+        value[0x308/8]=reinterpret_cast<void*>(&QatDraw); value[0x3c0/8]=reinterpret_cast<void*>(&QatKeyRect);
+        value[0x3c8/8]=reinterpret_cast<void*>(&QatKey); value[0x430/8]=reinterpret_cast<void*>(&QatMouseDown);
+        return value;
+    }(); return table;
+}
+QatCustomizeButton::QatCustomizeButton() { // 0x121e64
+    *reinterpret_cast<const void**>(this)=QatCustomizeVtable().data();
+    HINSTANCE resource=static_cast<HINSTANCE>(impl__AfxFindStringResourceHandle__YAPEAUHINSTANCE____I_Z(0x3e9a));
+    if(!resource || !more.LoadString(resource,0x3e9a)) impl__AfxThrowInvalidArgException__YAXXZ();
+}
+}
+CObject* OpenMfcCreateQatCustomizeButton() { return new QatCustomizeButton; }
+
 // Retail mfc140u RVA 0x122830.
 // Symbol: ?SetCommands@CMFCRibbonQuickAccessToolBar@@IEAAXPEAVCMFCRibbonBar@@AEBV?$CList@II@@PEB_W@Z
-extern "C" void MS_ABI impl__SetCommands_CMFCRibbonQuickAccessToolBar__IEAAXPEAVCMFCRibbonBar__AEBV__CList_II__PEB_W_Z(
-    void* /*pThis*/, void* /*pRibbonBar*/, const void* /*commands*/,
-    const wchar_t* /*toolTip*/) {}
+extern "C" void MS_ABI impl__SetCommands_CMFCRibbonQuickAccessToolBar__IEAAXPEAVCMFCRibbonBar__AEBV__CList_II__PEB_W_Z(void* self,void* ribbon,const void* commands,const wchar_t* tooltip) {
+    auto* customize=new QatCustomizeButton;
+    openmfc::ribbon::Call<void>(customize,0x1a0,tooltip);
+    impl__SetCommands_CMFCRibbonQuickAccessToolBar__IEAAXPEAVCMFCRibbonBar__AEBV__CList_II__PEAVCMFCRibbonQuickAccessCustomizeButton___Z(self,ribbon,commands,customize);
+}

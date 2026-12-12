@@ -672,19 +672,105 @@ extern "C" void MS_ABI impl__OnPaint_CMFCRibbonStatusBar__IEAAXXZ(
     impl___1CPaintDC__UEAA_XZ(pPaintDC);
 }
 
-// CMFCRibbonStatusBar::OnPaneContextMenu(CWnd*, CPoint) -- retail RVA
-// 0x1268b0 (mfc140u) builds the "customize status bar" popup: it fills
-// m_arCustomizeItems with a CMFCRibbonLabel (string 0x42bf, ctor 0x10e6c0),
-// one CMFCRibbonStatusBarCustomizeButton per labelled element (allocated and
-// built on CMFCRibbonButton's ctor 0xe4e60) and CMFCRibbonSeparators, then
-// constructs a CMFCRibbonPanelMenu over them (0x121000) and tracks it.
-// STUB: needs the CMFCRibbonLabel / customize-button element layouts (the
-// clean-room CMFCRibbonButton is a 64-byte placeholder) and a working
-// CMFCRibbonPanelMenu over ribbon elements, none of which this file can model.
-// CPoint is the 8-byte by-value argument in the MS ABI.
+#include <array>
+extern void* const g_retailVft_CMFCRibbonButton[162];
+extern "C" CRuntimeClass* impl__GetThisClass_CMFCRibbonStatusBarCustomizeButton__SAPEAUCRuntimeClass__XZ();
+extern "C" void* impl__GetIntermediateSize_CMFCRibbonButton__UEAA_AVCSize__PEAVCDC___Z(const CMFCRibbonButton*,void*,CDC*);
+extern "C" void* impl___0CMFCToolBarMenuButton__QEAA_XZ(void*);
+extern "C" void impl___1CMFCToolBarMenuButton__UEAA_XZ(void*);
+extern "C" void impl__OnDraw_CMFCToolBarMenuButton__UEAAXPEAVCDC__AEBVCRect__PEAVCMFCToolBarImages__HHHHH_Z(CMFCToolBarMenuButton*,CDC*,const CRect*,CMFCToolBarImages*,BOOL,BOOL,BOOL,BOOL,BOOL);
+extern "C" void* impl___0CMFCRibbonPanelMenu__QEAA_PEAVCMFCRibbonBar__AEBV__CArray_PEAVCMFCRibbonBaseElement__PEAV1___H_Z(void*,void*,const void*,int);
+extern "C" void* impl__AfxFindStringResourceHandle__YAPEAUHINSTANCE____I_Z(UINT);
+extern "C" void impl__UpdateAllShadows_CMFCPopupMenu__SAXPEAUtagRECT___Z(RECT*);
+namespace {
+// Retail private vftable 0x30cc60 has the same 0x270-byte Button layout.
+CRuntimeClass* StatusCustomizeRuntime(const void*) { return impl__GetThisClass_CMFCRibbonStatusBarCustomizeButton__SAPEAUCRuntimeClass__XZ(); }
+CMFCRibbonBaseElement* StatusCustomizeOriginal(CMFCRibbonButton* button) { return reinterpret_cast<CMFCRibbonBaseElement*>(button->m_dwData); }
+CString StatusCustomizeValue(CMFCRibbonBaseElement* original) {
+    CString value=original->m_strText;
+    if(value.GetLength()>50) value=value.Left(49);
+    return value;
+}
+CSize* StatusCustomizeSize(CMFCRibbonButton* button,CSize* result,CDC* dc) { // 0x124930
+    auto* original=StatusCustomizeOriginal(button);
+    impl__GetIntermediateSize_CMFCRibbonButton__UEAA_AVCSize__PEAVCDC___Z(button,result,dc);
+    result->cx+=2*result->cy;
+    CString value=StatusCustomizeValue(original);
+    if(!value.IsEmpty()) {
+        SIZE extent{}; ::GetTextExtentPoint32W(dc->m_hAttribDC,value.GetString(),value.GetLength(),&extent);
+        result->cx+=extent.cx+4*button->m_szMargin.cx;
+    }
+    return result;
+}
+void StatusCustomizeDraw(CMFCRibbonButton* button,CDC* dc) { // 0x124a30
+    struct MenuButton {
+        alignas(CMFCToolBarMenuButton) unsigned char memory[sizeof(CMFCToolBarMenuButton)];
+        MenuButton() { impl___0CMFCToolBarMenuButton__QEAA_XZ(memory); }
+        ~MenuButton() { impl___1CMFCToolBarMenuButton__UEAA_XZ(memory); }
+    } storage;
+    auto* menu=reinterpret_cast<CMFCToolBarMenuButton*>(storage.memory);
+    auto* original=StatusCustomizeOriginal(button);
+    menu->m_strText=button->m_strText;
+    CString value=StatusCustomizeValue(original);
+    if(!value.IsEmpty()) { menu->m_strText+=L'\t'; menu->m_strText+=value; }
+    menu->m_bText=TRUE; menu->m_pWndParent=openmfc::ribbon::Call<CWnd*>(button,0x158);
+    if(original->m_bIsVisible) menu->m_nStyle|=0x10000;
+    impl__OnDraw_CMFCToolBarMenuButton__UEAAXPEAVCDC__AEBVCRect__PEAVCMFCToolBarImages__HHHHH_Z(menu,dc,&button->m_rect,nullptr,TRUE,FALSE,button->m_bIsHighlighted,TRUE,TRUE);
+}
+void StatusCustomizeClick(CMFCRibbonButton* button,CPoint) { // 0x124be0
+    auto* original=StatusCustomizeOriginal(button); original->m_bIsVisible=!original->m_bIsVisible;
+    openmfc::ribbon::Call<void>(button,0x380);
+    auto* bar=original->m_pRibbonBar;
+    openmfc::ribbon::Call<void>(bar,0x430);
+    ::RedrawWindow(bar->m_hWnd,nullptr,nullptr,0x105);
+    auto* frame=impl__GetParentFrame_CWnd__QEBAPEAVCFrameWnd__XZ(bar); // RVA 0x124c4f
+    ::RedrawWindow(frame->m_hWnd,nullptr,nullptr,0x501);
+    RECT rect{}; ::GetWindowRect(bar->m_hWnd,&rect);
+    impl__UpdateAllShadows_CMFCPopupMenu__SAXPEAUtagRECT___Z(&rect);
+}
+void InstallStatusCustomize(CMFCRibbonButton* button) {
+    static const auto table=[] {
+        std::array<void*,162> value; std::copy_n(g_retailVft_CMFCRibbonButton,162,value.begin());
+        value[0]=reinterpret_cast<void*>(&StatusCustomizeRuntime); value[0x210/8]=reinterpret_cast<void*>(&StatusCustomizeSize);
+        value[0x308/8]=reinterpret_cast<void*>(&StatusCustomizeDraw); value[0x4d8/8]=reinterpret_cast<void*>(&StatusCustomizeClick);
+        return value;
+    }();
+    *reinterpret_cast<const void**>(button)=table.data();
+}
+}
+CObject* OpenMfcCreateStatusCustomizeButton() { auto* button=new CMFCRibbonButton; InstallStatusCustomize(button); return button; }
+
+// Retail mfc140u RVA 0x1268b0.
 // Symbol: ?OnPaneContextMenu@CMFCRibbonStatusBar@@MEAAXPEAVCWnd@@VCPoint@@@Z
-extern "C" void MS_ABI impl__OnPaneContextMenu_CMFCRibbonStatusBar__MEAAXPEAVCWnd__VCPoint___Z(
-    CMFCRibbonStatusBar* pThis, CWnd* pParentFrame, long long point) {}
+extern "C" void MS_ABI impl__OnPaneContextMenu_CMFCRibbonStatusBar__MEAAXPEAVCWnd__VCPoint___Z(CMFCRibbonStatusBar* bar,CWnd*,CPoint point) {
+    if(::GetAsyncKeyState(::GetSystemMetrics(SM_SWAPBUTTON)?VK_RBUTTON:VK_LBUTTON)<0) return;
+    auto& items=bar->m_arCustomizeItems;
+    if(items.IsEmpty()) {
+        CString title;
+        HINSTANCE resource=static_cast<HINSTANCE>(impl__AfxFindStringResourceHandle__YAPEAUHINSTANCE____I_Z(0x42bf));
+        if(!resource || !title.LoadString(resource,0x42bf)) impl__AfxThrowInvalidArgException__YAXXZ();
+        items.Add(new CMFCRibbonLabel(title.GetString(),FALSE));
+        auto separator=[&]() { auto* element=new CMFCRibbonSeparator(TRUE); element->m_bIsDefaultMenuLook=TRUE; items.Add(element); };
+        auto add=[&](CMFCRibbonBaseElement* original,const CString& label,BOOL defaultMenuLook) {
+            if(original->IsKindOf(CMFCRibbonSeparator::GetThisClass())) { separator(); return; }
+            auto* element=new CMFCRibbonButton(0,label.GetString(),-1,-1,FALSE); InstallStatusCustomize(element);
+            element->m_dwData=reinterpret_cast<DWORD_PTR>(original);
+            if(defaultMenuLook) element->m_bIsDefaultMenuLook=TRUE; // RVA 0x126a4e; extended buttons skip this at 0x126c33.
+            items.Add(element);
+        };
+        for(INT_PTR i=0;i<bar->m_arElements.GetSize();++i) {
+            auto* element=bar->m_arElements[i]; bool dynamic=false;
+            for(auto position=bar->m_lstDynElements.GetHeadPosition();position.pNode;) if(bar->m_lstDynElements.GetNext(position)==element) { dynamic=true; break; }
+            if(!dynamic) add(element,bar->m_arElementLabels[i],TRUE);
+        }
+        if(items.GetSize()>1 && !bar->m_arExElements.IsEmpty()) separator();
+        for(INT_PTR i=0;i<bar->m_arExElements.GetSize();++i) add(bar->m_arExElements[i],bar->m_arExElementLabels[i],FALSE);
+    }
+    auto* menu=static_cast<CMFCRibbonPanelMenu*>(impl___0CMFCRibbonPanelMenu__QEAA_PEAVCMFCRibbonBar__AEBV__CArray_PEAVCMFCRibbonBaseElement__PEAV1___H_Z(::operator new(sizeof(CMFCRibbonPanelMenu)),bar,&items,FALSE));
+    menu->m_wndRibbonBar.m_bIsMenuMode=TRUE; menu->m_wndRibbonBar.m_bIsDefaultMenuLook=TRUE;
+    menu->m_wndRibbonBar.m_bCustomizeMenu=FALSE;
+    openmfc::ribbon::Call<BOOL>(menu,0x430,bar,point.x,point.y,static_cast<HMENU>(nullptr),FALSE,FALSE);
+}
 
 // CMFCRibbonStatusBar::OnRTLChanged(BOOL) -- retail RVA 0x1272e0 (mfc140u):
 //     CPane::OnRTLChanged(bIsRTL);                                   // 0xa2670

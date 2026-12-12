@@ -73,12 +73,32 @@ void DestroyEmbeddedElement(void* memory,bool button) {
 }
 void ConstructGroup(void* memory,void* const* table) {
     ConstructEmbeddedElement(memory,table,0x670,false);
-    new(&Field<ElementArray>(memory,0x180)) ElementArray;
-    for(size_t offset:{size_t(0x1a8),size_t(0x340),size_t(0x4d8)}) new(&Field<CMFCToolBarImages>(memory,offset)) CMFCToolBarImages;
-    if(table==g_retailVft_CMFCRibbonQuickAccessToolBar) {
-        new(&Field<CArray<UINT,UINT>>(memory,0x670)) CArray<UINT,UINT>;
-        new(&Field<CArray<int,int>>(memory,0x698)) CArray<int,int>;
-        Field<CRect>(memory,0x6c0).SetRectEmpty();
+    const size_t imageOffsets[]={0x1a8,0x340,0x4d8};
+    size_t imagesConstructed=0;
+    bool itemsConstructed=false,commandsConstructed=false,indicesConstructed=false;
+    try {
+        new(&Field<ElementArray>(memory,0x180)) ElementArray;
+        itemsConstructed=true;
+        for(size_t offset:imageOffsets) {
+            new(&Field<CMFCToolBarImages>(memory,offset)) CMFCToolBarImages;
+            ++imagesConstructed;
+        }
+        if(table==g_retailVft_CMFCRibbonQuickAccessToolBar) {
+            new(&Field<CArray<UINT,UINT>>(memory,0x670)) CArray<UINT,UINT>;
+            commandsConstructed=true;
+            new(&Field<CArray<int,int>>(memory,0x698)) CArray<int,int>;
+            indicesConstructed=true;
+            Field<CRect>(memory,0x6c0).SetRectEmpty();
+        }
+    } catch(...) {
+        // Retail 0xe9f30: unwind map 0x37de41 destroys only completed
+        // members (array/images via 0x2bcb00/13/26), then the element base.
+        if(indicesConstructed) Field<CArray<int,int>>(memory,0x698).~CArray();
+        if(commandsConstructed) Field<CArray<UINT,UINT>>(memory,0x670).~CArray();
+        while(imagesConstructed) Field<CMFCToolBarImages>(memory,imageOffsets[--imagesConstructed]).CMFCToolBarImages::~CMFCToolBarImages();
+        if(itemsConstructed) Field<ElementArray>(memory,0x180).~CArray();
+        DestroyEmbeddedElement(memory,false);
+        throw;
     }
 }
 void DestroyGroup(void* memory) {
@@ -271,9 +291,9 @@ void ConstructPopupMembers(void* memory) {
         return type!=999?type:!Field<int>(global,0x26c)?0u:Field<int>(global,0x270)?3u:2u;
     };
     Field<BOOL>(memory,0x169c)=animation()==0;
-    // STUB: scroll-button height (+0x16d0) requires CMFCVisualManager's
-    // retail GetPopupMenuBorderSize slot +0x5f8; that separate family still
-    // installs its compact C++ table. The height is not synthesized here.
+    // Preserve +0x16d0 from the preceding CMFCPopupMenu constructor's Initialize:
+    // retail 0xb50ab..0xb50d3 adds twice the visual manager's border (slot +0x5f8)
+    // to CMenuImages::Size().cy. The visual manager installs its retail table.
     if(impl__m_bMenuShadows_CMFCMenuBar__1HA&&!impl__m_bCustomizeMode_CMFCToolBar__1HA&&Field<int>(global,0x288)>8)
         Field<int>(memory,0x1810)=Field<int>(CMFCVisualManager::GetInstance(),0xcc);
     if(animation()==3&&Field<int>(global,0x288)<=8) {

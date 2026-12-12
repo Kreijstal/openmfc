@@ -2,12 +2,27 @@
 // Sources: manual_small_stub_implementations.cpp
 
 #include "detail/ManualSmallStubImplementationsSupport.h"
+#include "detail/RibbonContainerSupport.h"
+#include "detail/RetailControlVftables.h"
+#include <new>
+
+extern void* const g_retailVft_CMFCRibbonCustomizePropertyPage[];
+extern void* const g_retailVft_CButton[];
+extern "C" void* MS_ABI impl___0CMFCPropertyPage__QEAA_II_Z(void*, unsigned int, unsigned int);
+extern "C" void MS_ABI impl___1CMFCPropertyPage__UEAA_XZ(void*);
+extern "C" void* MS_ABI impl___0CWnd__QEAA_XZ(void*);
+extern "C" void MS_ABI impl___1CButton__UEAA_XZ(void*);
+extern "C" void MS_ABI impl___1CComboBox__UEAA_XZ(void*);
+extern "C" void* MS_ABI impl___0CMFCButton__QEAA_XZ(void*);
+extern "C" void MS_ABI impl___1CMFCButton__UEAA_XZ(void*);
+extern "C" void* MS_ABI impl___0CMFCRibbonCommandsListBox__QEAA_PEAVCMFCRibbonBar__HHH_Z(void*, void*, int, int, int);
+extern "C" void MS_ABI impl___1CMFCRibbonCommandsListBox__UEAA_XZ(void*);
 
 namespace {
 // This class is not declared in include/openmfc. The offsets are from retail DoDataExchange
 // (entry RVA 0xf9b90, mfc140u); field names here are descriptive labels for controls and values.
 struct S_CMFCRibbonCustomizePropertyPage {
-    unsigned char baseAndInherited[0x180];
+    alignas(8) unsigned char baseAndInherited[0x180];
     unsigned char m_wndAdd[0xe8];
     unsigned char m_wndRemove[0xe8];
     unsigned char m_wndCategoryCombo[0xe8];
@@ -17,6 +32,8 @@ struct S_CMFCRibbonCustomizePropertyPage {
     unsigned char m_wndQATList[0x108];
     int m_nCategory;
     int m_bQAToolbarOnBottom;
+    CMFCRibbonBar* m_pRibbonBar;
+    CList<void*, void*> m_lstCustomCategories;
 };
 static_assert(offsetof(S_CMFCRibbonCustomizePropertyPage, m_wndAdd) == 0x180);
 static_assert(offsetof(S_CMFCRibbonCustomizePropertyPage, m_wndRemove) == 0x268);
@@ -27,6 +44,20 @@ static_assert(offsetof(S_CMFCRibbonCustomizePropertyPage, m_wndCommandsList) == 
 static_assert(offsetof(S_CMFCRibbonCustomizePropertyPage, m_wndQATList) == 0x1b80);
 static_assert(offsetof(S_CMFCRibbonCustomizePropertyPage, m_nCategory) == 0x1c88);
 static_assert(offsetof(S_CMFCRibbonCustomizePropertyPage, m_bQAToolbarOnBottom) == 0x1c8c);
+static_assert(offsetof(S_CMFCRibbonCustomizePropertyPage, m_pRibbonBar) == 0x1c90);
+static_assert(offsetof(S_CMFCRibbonCustomizePropertyPage, m_lstCustomCategories) == 0x1c98);
+static_assert(sizeof(S_CMFCRibbonCustomizePropertyPage) == 0x1cd0);
+
+void DestroyPageMembers(S_CMFCRibbonCustomizePropertyPage* page, unsigned constructed) {
+    if (constructed >= 8) page->m_lstCustomCategories.~CList();
+    if (constructed >= 7) impl___1CMFCRibbonCommandsListBox__UEAA_XZ(page->m_wndQATList);
+    if (constructed >= 6) impl___1CMFCRibbonCommandsListBox__UEAA_XZ(page->m_wndCommandsList);
+    if (constructed >= 5) impl___1CMFCButton__UEAA_XZ(page->m_wndDown);
+    if (constructed >= 4) impl___1CMFCButton__UEAA_XZ(page->m_wndUp);
+    if (constructed >= 3) impl___1CComboBox__UEAA_XZ(page->m_wndCategoryCombo);
+    if (constructed >= 2) impl___1CButton__UEAA_XZ(page->m_wndRemove);
+    if (constructed >= 1) impl___1CButton__UEAA_XZ(page->m_wndAdd);
+}
 
 // CMFCRibbonBaseElement's abbreviated OpenMFC layout stores m_nID immediately after CObject's
 // vptr; retail GetCommandIndex (entry RVA 0xf7f00, mfc140u) reads +0x118, not valid for these objects.
@@ -54,20 +85,56 @@ extern "C" void MS_ABI impl__OnSelchangeCommandsList_CMFCRibbonCustomizeProperty
     void* pThis);
 
 // Symbol: ??0CMFCRibbonCustomizePropertyPage@@QEAA@PEAVCMFCRibbonBar@@@Z
-// Legacy pass-through retained from HEAD: retail mfc140u entry RVA 0xf98c0 initializes the base,
-// embedded controls/lists, and page fields. This body does not initialize them; CreateObject therefore
-// cannot safely return storage from it. Kept unchanged because this is pre-existing code.
+// Retail mfc140u RVA 0xf98c0; needed by the owning customize dialog.
 extern "C" void* MS_ABI impl___0CMFCRibbonCustomizePropertyPage__QEAA_PEAVCMFCRibbonBar___Z(
     void* pThis, void* pRibbonBar) {
-    (void)pRibbonBar;
+    auto* page = static_cast<S_CMFCRibbonCustomizePropertyPage*>(pThis);
+    impl___0CMFCPropertyPage__QEAA_II_Z(pThis, 0x42b2, 0);
+    *static_cast<void* const**>(pThis) = g_retailVft_CMFCRibbonCustomizePropertyPage;
+    unsigned constructed = 0;
+    try {
+        impl___0CWnd__QEAA_XZ(page->m_wndAdd);
+        constructed = 1;
+        *reinterpret_cast<void* const**>(page->m_wndAdd) = g_retailVft_CButton;
+        impl___0CWnd__QEAA_XZ(page->m_wndRemove);
+        constructed = 2;
+        *reinterpret_cast<void* const**>(page->m_wndRemove) = g_retailVft_CButton;
+        impl___0CWnd__QEAA_XZ(page->m_wndCategoryCombo);
+        constructed = 3;
+        *reinterpret_cast<void* const**>(page->m_wndCategoryCombo) = g_retailVft_CComboBox;
+        impl___0CMFCButton__QEAA_XZ(page->m_wndUp);
+        constructed = 4;
+        impl___0CMFCButton__QEAA_XZ(page->m_wndDown);
+        constructed = 5;
+        impl___0CMFCRibbonCommandsListBox__QEAA_PEAVCMFCRibbonBar__HHH_Z(page->m_wndCommandsList, pRibbonBar, TRUE, FALSE, FALSE);
+        constructed = 6;
+        impl___0CMFCRibbonCommandsListBox__QEAA_PEAVCMFCRibbonBar__HHH_Z(page->m_wndQATList, pRibbonBar, TRUE, TRUE, FALSE);
+        constructed = 7;
+        new (&page->m_lstCustomCategories) CList<void*, void*>(10);
+        constructed = 8;
+        page->m_nCategory = -1;
+        auto* bar = static_cast<CMFCRibbonBar*>(pRibbonBar);
+        page->m_bQAToolbarOnBottom = !(bar->m_bQuickAccessToolbarOnTop && bar->m_bReplaceFrameCaption);
+        page->m_pRibbonBar = bar;
+    } catch (...) {
+        DestroyPageMembers(page, constructed);
+        impl___1CMFCPropertyPage__UEAA_XZ(pThis);
+        throw;
+    }
     return pThis;
 }
 // Symbol: ??1CMFCRibbonCustomizePropertyPage@@UEAA@XZ
-// Retail mfc140u RVA 0xf9a50 unlinks/releases the custom-category list at +0x1c98, destroys the
-// embedded list/control members, and chains to the CMFCPropertyPage destructor. This file does not
-// model the custom-category list node/refcount state needed to reproduce that teardown.
+// Retail mfc140u RVA 0xf9a50.
 extern "C" void MS_ABI impl___1CMFCRibbonCustomizePropertyPage__UEAA_XZ(void* pThis) {
-    (void)pThis;
+    auto* page = static_cast<S_CMFCRibbonCustomizePropertyPage*>(pThis);
+    *static_cast<void* const**>(pThis) = g_retailVft_CMFCRibbonCustomizePropertyPage;
+    auto& categories = page->m_lstCustomCategories;
+    while (!categories.IsEmpty()) {
+        if (void* category = categories.RemoveHead())
+            openmfc::ribbon::Call<void*>(category, 8, 1u);
+    }
+    DestroyPageMembers(page, 8);
+    impl___1CMFCPropertyPage__UEAA_XZ(pThis);
 }
 
 // Symbol: ?AddCustomCategory@CMFCRibbonCustomizePropertyPage@@QEAAXPEB_WAEBV?$CList@II@@@Z
@@ -83,8 +150,7 @@ extern "C" void MS_ABI impl__AddCustomCategory_CMFCRibbonCustomizePropertyPage__
 
 // Symbol: ?CreateObject@CMFCRibbonCustomizePropertyPage@@SAPEAVCObject@@XZ
 // Retail mfc140u RVA 0xf9880 allocates 0x1cd0 bytes and calls the constructor at entry RVA 0xf98c0
-// (mfc140u). That constructor initializes the base page, embedded controls/list, fields, and ribbon
-// pointer; this file's constructor thunk is only a pass-through, so returning such storage is unsafe.
+// (mfc140u).
 extern "C" void* MS_ABI impl__CreateObject_CMFCRibbonCustomizePropertyPage__SAPEAVCObject__XZ() {
     return nullptr;
 }

@@ -177,7 +177,9 @@ extern "C" CObject* MS_ABI impl__CreateObject_CMFCRibbonMainPanelButton__SAPEAVC
 static CRuntimeClass* AFXAPI _openmfc_gb_CMFCRibbonMainPanelButton() {return &classCMFCRibbonButton;}
 CRuntimeClass classCMFCRibbonMainPanelButton={"CMFCRibbonMainPanelButton",624,0xffff,&impl__CreateObject_CMFCRibbonMainPanelButton__SAPEAVCObject__XZ,&_openmfc_gb_CMFCRibbonMainPanelButton,nullptr,nullptr};
 RIBBON_CONCRETE_DESC(CMFCRibbonProgressBar, 408, 0xFFFF, &classCMFCRibbonBaseElement);
-RIBBON_ELEMENTS_DESC(CMFCRibbonQuickAccessCustomizeButton, 672, 0xFFFF, &classCMFCRibbonButton);
+extern "C" CObject* impl__CreateObject_CMFCRibbonQuickAccessCustomizeButton__SAPEAVCObject__XZ();
+static CRuntimeClass* AFXAPI _openmfc_gb_CMFCRibbonQuickAccessCustomizeButton() {return &classCMFCRibbonButton;}
+CRuntimeClass classCMFCRibbonQuickAccessCustomizeButton={"CMFCRibbonQuickAccessCustomizeButton",672,0xffff,&impl__CreateObject_CMFCRibbonQuickAccessCustomizeButton__SAPEAVCObject__XZ,&_openmfc_gb_CMFCRibbonQuickAccessCustomizeButton,nullptr,nullptr};
 RIBBON_CONCRETE_DESC(CMFCRibbonQuickAccessToolBar, 1744, 0xFFFF, &classCMFCRibbonButtonsGroup);
 // Retail dynamic factory 0x10f2e0 constructs the recent-files group.
 extern "C" void* MS_ABI impl__CreateObject_CMFCRibbonRecentFilesList__SAPEAVCObject__XZ();
@@ -188,7 +190,9 @@ static CRuntimeClass* AFXAPI _openmfc_gb_CMFCRibbonRecentFilesList() { return &c
 CRuntimeClass classCMFCRibbonRecentFilesList={"CMFCRibbonRecentFilesList",1648,0xffff,&CreateRibbonRecentFilesList,&_openmfc_gb_CMFCRibbonRecentFilesList,nullptr,nullptr};
 RIBBON_CONCRETE_DESC(CMFCRibbonSeparator, 392, 0xFFFF, &classCMFCRibbonBaseElement);
 RIBBON_CONCRETE_DESC(CMFCRibbonSlider, 480, 0xFFFF, &classCMFCRibbonBaseElement);
-RIBBON_ELEMENTS_DESC(CMFCRibbonStatusBarCustomizeButton, 624, 0xFFFF, &classCMFCRibbonButton);
+extern "C" CObject* impl__CreateObject_CMFCRibbonStatusBarCustomizeButton__SAPEAVCObject__XZ();
+static CRuntimeClass* AFXAPI _openmfc_gb_CMFCRibbonStatusBarCustomizeButton() {return &classCMFCRibbonButton;}
+CRuntimeClass classCMFCRibbonStatusBarCustomizeButton={"CMFCRibbonStatusBarCustomizeButton",624,0xffff,&impl__CreateObject_CMFCRibbonStatusBarCustomizeButton__SAPEAVCObject__XZ,&_openmfc_gb_CMFCRibbonStatusBarCustomizeButton,nullptr,nullptr};
 RIBBON_CONCRETE_DESC(CMFCRibbonStatusBarPane, 1072, 0xFFFF, &classCMFCRibbonButton);
 RIBBON_ELEMENTS_DESC(CMFCRibbonTab, 400, 0xFFFF, &classCMFCRibbonBaseElement);
 extern "C" CObject* impl__CreateObject_CMFCRibbonTabsGroup__SAPEAVCObject__XZ();

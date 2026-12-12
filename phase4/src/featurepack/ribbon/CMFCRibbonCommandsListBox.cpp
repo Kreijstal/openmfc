@@ -2,6 +2,13 @@
 // Sources: manual_small_stub_implementations.cpp
 
 #include "detail/ManualSmallStubImplementationsSupport.h"
+#include "detail/RibbonContainerSupport.h"
+#include <new>
+
+extern void* const g_retailVft_CMFCRibbonCommandsListBox[];
+extern "C" void* MS_ABI impl___0CMFCRibbonSeparator__QEAA_H_Z(void*, int);
+extern "C" void MS_ABI impl___1CWnd__UEAA_XZ(CWnd*);
+extern "C" void* MS_ABI impl___2_YAPEAX_K_Z(std::size_t);
 
 extern "C" void* MS_ABI impl___0CWnd__QEAA_XZ(void* pThis);
 extern "C" void MS_ABI impl___1CListBox__UEAA_XZ(CListBox* pThis);
@@ -55,38 +62,42 @@ void* RibbonCommandsListBoxItemData(void* pThis, int index) {
 }
 } // namespace
 
-// Retail mfc140u RVA 0xf7650 constructs the CWnd base, writes the class vptr,
-// stores pRibbonBar at +0xf8, initializes +0xe8/+0xec/+0xf0, and optionally
-// allocates a separator at +0x100. OpenMFC has no MSVC vtable/layout for this
-// class; use the CWnd constructor and initialize the verified fields, but keep
-// the separator null because its retail virtual layout is not modeled.
+// Retail mfc140u RVA 0xf7650.
 // Symbol: ??0CMFCRibbonCommandsListBox@@QEAA@PEAVCMFCRibbonBar@@HHH@Z
 extern "C" void* MS_ABI impl___0CMFCRibbonCommandsListBox__QEAA_PEAVCMFCRibbonBar__HHH_Z(
     void* pThis, void* pRibbonBar, int bCreateSeparator, int bDrawDefaultIcon, int bCommandsOnly) {
-    (void)bCreateSeparator;
-    if (pThis == nullptr) {
-        return nullptr;
-    }
-
     impl___0CWnd__QEAA_XZ(pThis);
+    *static_cast<void* const**>(pThis) = g_retailVft_CMFCRibbonCommandsListBox;
     auto* layout = reinterpret_cast<CMFCRibbonCommandsListBoxRetailPrefix*>(pThis);
     layout->m_nTextOffset = 0;
     layout->m_bDrawDefaultIcon = bDrawDefaultIcon;
     layout->m_bCommandsOnly = bCommandsOnly;
     layout->m_pRibbonBar = pRibbonBar;
     layout->m_pSeparator = nullptr;
+    if (bCreateSeparator) {
+        void* separator = nullptr;
+        try {
+            // Retail RVA 0xf76ab: MFC allocation may return null.
+            separator = impl___2_YAPEAX_K_Z(0x188);
+            if (separator) impl___0CMFCRibbonSeparator__QEAA_H_Z(separator, TRUE);
+        } catch (...) {
+            ::operator delete(separator);
+            impl___1CWnd__UEAA_XZ(static_cast<CWnd*>(pThis));
+            throw;
+        }
+        layout->m_pSeparator = separator;
+    }
     return pThis;
 }
 
-// Retail mfc140u RVA 0xf7740 resets the class vptr, destroys the optional
-// object at +0x100, then calls CListBox::~CListBox (entry RVA 0x293f30,
-// mfc140u). Our constructor leaves +0x100 null and cannot install the retail
-// class vtable, so perform the modeled base teardown only.
+// Retail mfc140u RVA 0xf7740.
 // Symbol: ??1CMFCRibbonCommandsListBox@@UEAA@XZ
 extern "C" void MS_ABI impl___1CMFCRibbonCommandsListBox__UEAA_XZ(void* pThis) {
-    if (pThis != nullptr) {
-        impl___1CListBox__UEAA_XZ(static_cast<CListBox*>(pThis));
-    }
+    *static_cast<void* const**>(pThis) = g_retailVft_CMFCRibbonCommandsListBox;
+    auto* layout = static_cast<CMFCRibbonCommandsListBoxRetailPrefix*>(pThis);
+    if (layout->m_pSeparator)
+        openmfc::ribbon::Call<void*>(layout->m_pSeparator, 8, 1u);
+    impl___1CListBox__UEAA_XZ(static_cast<CListBox*>(pThis));
 }
 
 // Retail mfc140u RVA 0xf7f80 checks for an existing nonzero command ID, computes
