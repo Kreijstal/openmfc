@@ -314,3 +314,44 @@ extern "C" void MS_ABI impl__UpdateCustomizeButton_CMFCCustomizeMenuButton__IEAA
 extern "C" CustomizePresentMap impl__m_mapPresentIDs_CMFCCustomizeMenuButton__2V__CMap_IIHH__A = {
     nullptr, nullptr, 17, 0, 0, nullptr, nullptr, 10
 };
+
+struct CPlex;
+extern "C" CPlex* MS_ABI impl__Create_CPlex__SAPEAU1_AEAPEAU1__K1_Z(CPlex**, unsigned long long, unsigned long long);
+extern "C" void MS_ABI impl__FreeDataChain_CPlex__QEAAXXZ(CPlex*);
+extern "C" void MS_ABI impl__AfxThrowMemoryException__YAXXZ();
+// CMap::RemoveAll RVA 0x1ba40 and SetAt RVA 0x2346c, used by quick customization.
+void openmfc_ClearCustomizePresentCommands() {
+    auto& map = impl__m_mapPresentIDs_CMFCCustomizeMenuButton__2V__CMap_IIHH__A;
+    std::free(map.pHashTable); map.pHashTable = nullptr;
+    map.count = 0; map.pFreeList = nullptr;
+    if (map.pBlocks) impl__FreeDataChain_CPlex__QEAAXXZ(static_cast<CPlex*>(map.pBlocks));
+    map.pBlocks = nullptr;
+}
+void openmfc_AddCustomizePresentCommand(UINT key) {
+    auto& map = impl__m_mapPresentIDs_CMFCCustomizeMenuButton__2V__CMap_IIHH__A;
+    const auto signedKey = static_cast<std::int32_t>(key);
+    UINT hash = 16807u * UINT(signedKey % 127773) - 2836u * UINT(signedKey / 127773);
+    if (hash & 0x80000000u) hash += 0x7fffffffu;
+    const UINT bucket = hash % map.hashTableSize;
+    if (map.pHashTable) {
+        for (auto* item = map.pHashTable[bucket]; item; item = item->pNext)
+            if (item->nHashValue == hash && item->key == key) { item->value = 0; return; }
+    } else {
+        map.pHashTable = static_cast<CustomizePresentAssoc**>(std::calloc(map.hashTableSize, sizeof(CustomizePresentAssoc*)));
+        if (!map.pHashTable) impl__AfxThrowMemoryException__YAXXZ();
+    }
+    if (!map.pFreeList) {
+        auto* blocks = static_cast<CPlex*>(map.pBlocks);
+        CPlex* block = impl__Create_CPlex__SAPEAU1_AEAPEAU1__K1_Z(&blocks, map.blockSize, sizeof(CustomizePresentAssoc));
+        map.pBlocks = blocks;
+        if (!block) impl__AfxThrowMemoryException__YAXXZ();
+        auto* items = reinterpret_cast<CustomizePresentAssoc*>(reinterpret_cast<unsigned char*>(block) + 8);
+        for (INT_PTR i = map.blockSize; i > 0; --i) {
+            items[i - 1].pNext = map.pFreeList; map.pFreeList = &items[i - 1];
+        }
+    }
+    auto* item = map.pFreeList; map.pFreeList = item->pNext;
+    std::memset(item, 0, sizeof(*item));
+    ++map.count; item->key = key; item->nHashValue = hash;
+    item->pNext = map.pHashTable[bucket]; map.pHashTable[bucket] = item;
+}

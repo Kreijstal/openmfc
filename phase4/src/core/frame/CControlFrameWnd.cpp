@@ -29,13 +29,42 @@
 // stores the result as the open frame (CreateFrameWindow) and calls +0x4f0
 // with (cx, cy) (ResizeFrameWindow) -- so +0x4f8 is OnFrameClose.
 //
-// Note on the constructor (left as it was): OpenMFC's ctor thunk below still
-// runs no CWnd constructor and installs no vftable, and COleControl::
-// CreateFrameWindow in OpenMFC returns NULL rather than constructing one, so
-// today no OpenMFC code path reaches these methods with a live object.  They
-// are transcribed so that a retail-layout object dispatches correctly.
-
 #include "detail/ManualSmallStubImplementationsSupport.h"
+
+#include "detail/FrameFamilyVtables.h"
+#include <array>
+#include <algorithm>
+extern "C" void* MS_ABI impl___0CWnd__QEAA_XZ(CWnd*);
+extern "C" void MS_ABI impl___1CWnd__UEAA_XZ(CWnd*);
+extern "C" CRuntimeClass* MS_ABI impl__GetRuntimeClass_CWnd__UEBAPEAUCRuntimeClass__XZ(const CWnd*);
+extern "C" const AFX_MSGMAP* MS_ABI impl__GetMessageMap_CControlFrameWnd__MEBAPEBUAFX_MSGMAP__XZ(const void*);
+extern "C" int MS_ABI impl__PreCreateWindow_CControlFrameWnd__UEAAHAEAUtagCREATESTRUCTW___Z(void*, CREATESTRUCTW&);
+extern "C" void MS_ABI impl__PostNcDestroy_CControlFrameWnd__MEAAXXZ(void*);
+extern "C" int MS_ABI impl__Create_CControlFrameWnd__UEAAHPEB_W_Z(void*, const wchar_t*);
+namespace {
+void* MS_ABI ControlFrameDeletingDestructor(void* object, unsigned flags) {
+    impl___1CWnd__UEAA_XZ(static_cast<CWnd*>(object));
+    if (flags & 1) {
+        if (flags & 4) ::operator delete(object, std::size_t(0xf0));
+        else std::free(object);
+    }
+    return object;
+}
+void** ControlFrameVtable() {
+    static auto slots = [] {
+        std::array<void*, 92> table{};
+        std::copy_n(g_retailVft_CMDITabProxyWnd, 91, table.begin());
+        table[0] = reinterpret_cast<void*>(&impl__GetRuntimeClass_CWnd__UEBAPEAUCRuntimeClass__XZ);
+        table[1] = reinterpret_cast<void*>(&ControlFrameDeletingDestructor);
+        table[12] = reinterpret_cast<void*>(&impl__GetMessageMap_CControlFrameWnd__MEBAPEBUAFX_MSGMAP__XZ);
+        table[27] = reinterpret_cast<void*>(&impl__PreCreateWindow_CControlFrameWnd__UEAAHAEAUtagCREATESTRUCTW___Z);
+        table[74] = reinterpret_cast<void*>(&impl__PostNcDestroy_CControlFrameWnd__MEAAXXZ);
+        table[91] = reinterpret_cast<void*>(&impl__Create_CControlFrameWnd__UEAAHPEB_W_Z);
+        return table;
+    }();
+    return slots.data();
+}
+}
 
 namespace {
 
@@ -81,10 +110,13 @@ extern "C" __int64 MS_ABI impl__Default_CWnd__IEAA_JXZ(CWnd* pThis);
 // symbol, and under MS_ABI the placeholder simply ignores rcx).
 extern "C" CWnd* MS_ABI impl__SetFocus_COleControl__QEAAPEAVCWnd__XZ(void* pThis);
 
+// Retail mfc140u RVA 0x2b29d0.
 // Symbol: ??0CControlFrameWnd@@QEAA@PEAVCOleControl@@@Z
 extern "C" void* MS_ABI impl___0CControlFrameWnd__QEAA_PEAVCOleControl___Z(
     void* pThis, void* pControl) {
-    (void)pControl;
+    impl___0CWnd__QEAA_XZ(static_cast<CWnd*>(pThis));
+    *reinterpret_cast<void**>(static_cast<unsigned char*>(pThis) + kCControlFrameWnd_m_pCtrl) = pControl;
+    *static_cast<void***>(pThis) = ControlFrameVtable();
     return pThis;
 }
 // Symbol: ?Create@CControlFrameWnd@@UEAAHPEB_W@Z
