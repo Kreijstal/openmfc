@@ -1802,17 +1802,13 @@ extern "C" long MS_ABI impl__GetContainer_XOleClientSite_COleControlSite__UEAAJP
 }
 
 // Symbol: ?GetCursor@XBoundObjectSite@COleControlSite@@UEAAJJPEAPEAUICursor@@PEAPEAX@Z
-// COleControlSite::XBoundObjectSite::GetCursor() — retail 0x23e930 is the
-// module-state prologue followed by a straight forward of all three arguments
-// to COleControlSite::GetCursor (0x23e8f0) on the recovered site, returning
-// its HRESULT.  OpenMFC exports that protected helper as a stub of its own and
-// cannot recover the site here, so this is left as generated apart from the
-// return value: it has two out-parameters, so it reports E_FAIL rather than a
-// success it did not produce.
+// Retail mfc140u RVA 0x240330: module state and forwarding to the site helper.
 extern "C" long MS_ABI impl__GetCursor_XBoundObjectSite_COleControlSite__UEAAJJPEAPEAUICursor__PEAPEAX_Z(
     void* pThisItf, long lIndex, void** ppCursor, void** ppUnk) {
-    (void)pThisItf; (void)lIndex; (void)ppCursor; (void)ppUnk;
-    return E_FAIL;
+    auto* site=SiteFromPart(pThisItf,0x168);
+    SiteModuleStateGuard stateGuard(site->m_pModuleState);
+    return impl__GetCursor_COleControlSite__IEAAJJPEAPEAUIUnknown__PEAPEAX_Z(
+        site,lIndex,reinterpret_cast<IUnknown**>(ppCursor),ppUnk);
 }
 
 // Symbol: ?GetDC@XOleIPSite@COleControlSite@@UEAAJPEBUtagRECT@@KPEAPEAUHDC__@@@Z
@@ -2399,23 +2395,18 @@ extern "C" long MS_ABI impl__OnRowChange_XRowsetNotify_COleControlSite__UEAAJPEA
     return event.m_hResult < 0 ? event.m_hResult : S_OK;
 }
 
-// COleControlSite::XRowsetNotify::OnRowsetChange() — mfc140u 0x240c60.  Under
-// the module-state scope it does nothing unless eReason == 0xe
-// (DBREASON_ROWSET_CHANGED) and the site has a CDataSourceControl (+0xd8);
-// then it throws AfxThrowInvalidArgException unless both dsc->m_pRowset (+0xa0)
-// and dsc->m_pDynamicAccessor (+0xa8) exist, and rebinds the ATL
-// CDynamicAccessor in place: the unexported ATL helpers at 0x2386ec and
-// 0x23892c (column-info fetch and bind), CoTaskMemFree/free of the accessor's
-// +0x28/+0x30/+0x10/+0x20 buffers, and a CoTaskMemAlloc'd, zeroed 0x40-byte-
-// per-column buffer at dsc+0x28 when the column count (dsc+0x20) changed.
-// Always returns S_OK.
-// STUB: needs an ATL OLE DB CDynamicAccessor implementation (0x2386ec/0x23892c);
-// OpenMFC's CDataSourceControl never builds m_pRowset/m_pDynamicAccessor.
+extern "C" void MS_ABI OpenMFCDataSourceRowsetChange(void*);
+// Symbol: ?OnRowsetChange@XRowsetNotify@COleControlSite@@UEAAJPEAUIRowset@@KKH@Z
+// Retail mfc140u RVA 0x240c60: rebind the accessor on DBREASON_ROWSET_CHANGED.
 extern "C" long MS_ABI impl__OnRowsetChange_XRowsetNotify_COleControlSite__UEAAJPEAUIRowset__KKH_Z(
     void* pThisItf, void* pRowset, unsigned long eReason, unsigned long eNotifyPhase,
     int fIsRecoverable) {
-    (void)pThisItf; (void)pRowset; (void)eReason; (void)eNotifyPhase; (void)fIsRecoverable;
-    return 0;
+    (void)pRowset; (void)eNotifyPhase; (void)fIsRecoverable;
+    auto* site=SiteFromPart(pThisItf,0x178);
+    SiteModuleStateGuard stateGuard(site->m_pModuleState);
+    if(eReason==14 && site->m_pDataSourceControl)
+        OpenMFCDataSourceRowsetChange(site->m_pDataSourceControl);
+    return S_OK;
 }
 
 // Symbol: ?OnShowWindow@XOleClientSite@COleControlSite@@UEAAJH@Z
