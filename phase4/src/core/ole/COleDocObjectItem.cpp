@@ -147,8 +147,8 @@ HRESULT COleDocObjectItem::ExecCommand(DWORD nCmdID, DWORD nCmdExecOpt, const GU
 // keeps it at +0x50 and uses +0x48 for ContainerDocRef(). Base fields already
 // declared by OpenMFC are reached BY NAME; newly modeled retail-only tail
 // fields such as m_pView (+0x98) are accessed through RetailTailStorage. Some
-// bodies remain stubs because other dependencies (notably CPrintDialog's
-// PRINTDLG state and the uninstalled nested interface parts) are still absent.
+// printing bodies use the asserted PRINTDLG and CPrintInfo images in
+// OleDocObjectPrintingSupport.h.
 //=============================================================================
 
 // Sibling / base thunks this section calls.  Signatures match the definitions:

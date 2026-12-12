@@ -4,23 +4,28 @@
 #define OPENMFC_APPCORE_IMPL
 
 #include "detail/DlgcommonSupport.h"
+#include "detail/OleDocObjectPrintingSupport.h"
+
+using namespace openmfc::detail::oledocobjectprinting;
+// Use the retail image over the existing 0x80-byte dialog tail. The legacy
+// named members in afxwin.h are not the ABI layout and must not be accessed.
+static_assert(sizeof(CDialog) == 0x130 && sizeof(CPrintDialog) == sizeof(PrintDialogView),
+              "PRINTDLG image must fit the dialog tail");
+static PRINTDLGW& PrintData(CPrintDialog* dialog) { return *PrintDialogStorage(dialog).pd; }
+static const PRINTDLGW& PrintData(const CPrintDialog* dialog) { return *PrintDialogStorage(dialog).pd; }
+extern "C" BOOL MS_ABI impl__AfxHelpEnabled__YAHXZ();
+extern "C" UINT_PTR CALLBACK impl__AfxCommDlgProc__YA_KPEAUHWND____I_K_J_Z(HWND, UINT, WPARAM, LPARAM);
+extern "C" HWND MS_ABI impl__PreModal_CDialog__IEAAPEAUHWND____XZ(CDialog*);
+extern "C" void MS_ABI impl__PostModal_CDialog__IEAAXXZ(CDialog*);
 
 // Symbol: ??0CPrintDialog@@IEAA@AEAUtagPDW@@@Z
 extern "C" CPrintDialog* MS_ABI impl___0CPrintDialog__IEAA_AEAUtagPDW___Z(CPrintDialog* pThis, tagPDW& pd) {
     if (!pThis) return nullptr;
 
-    CPrintDialog* p = new(pThis) CPrintDialog(
-        (pd.Flags & PD_PRINTSETUP) ? 1 : 0,
-        pd.Flags,
-        nullptr
-    );
-    CPrintDialogAccess* acc = reinterpret_cast<CPrintDialogAccess*>(p);
-    acc->m_hDevMode = pd.hDevMode;
-    acc->m_hDevNames = pd.hDevNames;
-    acc->m_hDC = pd.hDC;
-    acc->m_nCopies = pd.nCopies == 0 ? 1 : pd.nCopies;
-    acc->m_nFromPage = pd.nFromPage == 0 ? 1 : pd.nFromPage;
-    acc->m_nToPage = pd.nToPage;
+    // Retail 0x218fa1 aliases the caller's block, without copying or changing it.
+    auto* p = new(pThis) CPrintDialog;
+    PrintDialogStorage(p).pd = &pd;
+    p->m_nIDHelp = 0;
     return p;
 }
 // Symbol: ??0CPrintDialog@@QEAA@HKPEAVCWnd@@@Z
@@ -38,22 +43,22 @@ extern "C" HDC MS_ABI impl__CreatePrinterDC_CPrintDialog__QEAAPEAUHDC____XZ(CPri
         return nullptr;
     }
 
-    auto* access = static_cast<CPrintDialogAccess*>(pThis);
-    if (access->m_hDC != nullptr) {
-        return static_cast<HDC>(access->m_hDC);
+    auto& pd = PrintData(pThis);
+    if (pd.hDC != nullptr) {
+        return static_cast<HDC>(pd.hDC);
     }
-    if (access->m_hDevMode == nullptr || access->m_hDevNames == nullptr) {
+    if (pd.hDevMode == nullptr || pd.hDevNames == nullptr) {
         return nullptr;
     }
 
-    DEVMODEW* pDevMode = static_cast<DEVMODEW*>(GlobalLock(access->m_hDevMode));
-    DEVNAMES* pDevNames = static_cast<DEVNAMES*>(GlobalLock(access->m_hDevNames));
+    DEVMODEW* pDevMode = static_cast<DEVMODEW*>(GlobalLock(pd.hDevMode));
+    DEVNAMES* pDevNames = static_cast<DEVNAMES*>(GlobalLock(pd.hDevNames));
     if (pDevMode == nullptr || pDevNames == nullptr) {
         if (pDevMode != nullptr) {
-            GlobalUnlock(access->m_hDevMode);
+            GlobalUnlock(pd.hDevMode);
         }
         if (pDevNames != nullptr) {
-            GlobalUnlock(access->m_hDevNames);
+            GlobalUnlock(pd.hDevNames);
         }
         return nullptr;
     }
@@ -63,10 +68,10 @@ extern "C" HDC MS_ABI impl__CreatePrinterDC_CPrintDialog__QEAAPEAUHDC____XZ(CPri
     const wchar_t* pOutput = reinterpret_cast<const wchar_t*>(pDevNames) + pDevNames->wOutputOffset;
     HDC hDC = CreateDCW(pDriver, pDevice, pOutput, pDevMode);
 
-    GlobalUnlock(access->m_hDevNames);
-    GlobalUnlock(access->m_hDevMode);
+    GlobalUnlock(pd.hDevNames);
+    GlobalUnlock(pd.hDevMode);
 
-    access->m_hDC = hDC;
+    pd.hDC = hDC;
     return hDC;
 }
 // Symbol: ?GetDefaults@CPrintDialog@@QEAAHXZ
@@ -75,78 +80,54 @@ extern "C" int MS_ABI impl__GetDefaults_CPrintDialog__QEAAHXZ(CPrintDialog* pThi
         return FALSE;
     }
 
-    auto* access = static_cast<CPrintDialogAccess*>(pThis);
-    PRINTDLGW pd{};
-    pd.lStructSize = sizeof(pd);
-    pd.Flags = (access->m_dwFlags & ~(PD_RETURNDC | PD_RETURNIC | PD_PRINTSETUP)) | PD_RETURNDEFAULT;
-    pd.hDevMode = static_cast<HGLOBAL>(access->m_hDevMode);
-    pd.hDevNames = static_cast<HGLOBAL>(access->m_hDevNames);
-    pd.nCopies = static_cast<WORD>(access->m_nCopies);
-    pd.nFromPage = static_cast<WORD>(access->m_nFromPage);
-    pd.nToPage = static_cast<WORD>(access->m_nToPage);
-    pd.nMinPage = 1;
-    pd.nMaxPage = 0xFFFF;
-
-    if (!PrintDlgW(&pd)) {
-        return FALSE;
-    }
-
-    access->m_hDevMode = pd.hDevMode;
-    access->m_hDevNames = pd.hDevNames;
-    if (pd.hDC != nullptr) {
-        if (access->m_hDC != nullptr && access->m_hDC != pd.hDC) {
-            DeleteDC(static_cast<HDC>(access->m_hDC));
-        }
-        access->m_hDC = pd.hDC;
-    }
-    access->m_nCopies = pd.nCopies;
-    access->m_nFromPage = pd.nFromPage;
-    access->m_nToPage = pd.nToPage;
-    return TRUE;
+    auto& pd = PrintData(pThis);
+    // Retail 0x219350 sets PD_RETURNDEFAULT in the referenced block.
+    pd.Flags |= PD_RETURNDEFAULT;
+    return PrintDlgW(&pd);
 }
 // Symbol: ?GetDeviceName@CPrintDialog@@QEBA?AV?$CStringT@_WV?$StrTraitMFC_DLL@_WV?$ChTraitsCRT@_W@ATL@@@@@ATL@@XZ
 CString CPrintDialog::GetDeviceName() const {
-    if (m_hDevNames == nullptr) {
+    if (PrintData(this).hDevNames == nullptr) {
         return CString();
     }
 
-    DEVNAMES* pdn = static_cast<DEVNAMES*>(GlobalLock(m_hDevNames));
+    DEVNAMES* pdn = static_cast<DEVNAMES*>(GlobalLock(PrintData(this).hDevNames));
     if (pdn == nullptr) {
         return CString();
     }
 
     CString result(reinterpret_cast<const wchar_t*>(pdn) + pdn->wDeviceOffset);
-    GlobalUnlock(m_hDevNames);
+    GlobalUnlock(PrintData(this).hDevNames);
     return result;
 }
 // Symbol: ?GetDriverName@CPrintDialog@@QEBA?AV?$CStringT@_WV?$StrTraitMFC_DLL@_WV?$ChTraitsCRT@_W@ATL@@@@@ATL@@XZ
 CString CPrintDialog::GetDriverName() const {
-    if (m_hDevNames == nullptr) {
+    if (PrintData(this).hDevNames == nullptr) {
         return CString();
     }
 
-    DEVNAMES* pdn = static_cast<DEVNAMES*>(GlobalLock(m_hDevNames));
+    DEVNAMES* pdn = static_cast<DEVNAMES*>(GlobalLock(PrintData(this).hDevNames));
     if (pdn == nullptr) {
         return CString();
     }
 
     CString result(reinterpret_cast<const wchar_t*>(pdn) + pdn->wDriverOffset);
-    GlobalUnlock(m_hDevNames);
+    GlobalUnlock(PrintData(this).hDevNames);
     return result;
 }
 // Symbol: ?GetPortName@CPrintDialog@@QEBA?AV?$CStringT@_WV?$StrTraitMFC_DLL@_WV?$ChTraitsCRT@_W@ATL@@@@@ATL@@XZ
 CString CPrintDialog::GetPortName() const {
-    if (m_hDevNames == nullptr) {
+    if (PrintData(this).hDevNames == nullptr) {
         return CString();
     }
 
-    DEVNAMES* pdn = static_cast<DEVNAMES*>(GlobalLock(m_hDevNames));
+    DEVNAMES* pdn = static_cast<DEVNAMES*>(GlobalLock(PrintData(this).hDevNames));
     if (pdn == nullptr) {
         return CString();
     }
 
     CString result(reinterpret_cast<const wchar_t*>(pdn) + pdn->wOutputOffset);
-    GlobalUnlock(m_hDevNames);
+    GlobalUnlock(PrintData(this).hDevNames);
     return result;
 }
 // Symbol: ?GetMessageMap@CPrintDialog@@MEBAPEBUAFX_MSGMAP@@XZ
@@ -174,90 +155,64 @@ extern "C" void MS_ABI impl__OnPrintSetup_CPrintDialog__IEAAXXZ(CPrintDialog* pT
         return;
     }
 
-    auto* access = static_cast<CPrintDialogAccess*>(pThis);
-    const int oldPrintSetupOnly = access->m_bPrintSetupOnly;
-    access->m_bPrintSetupOnly = TRUE;
+    auto& pd = PrintData(pThis);
+    const DWORD oldFlags = pd.Flags;
+    pd.Flags |= PD_PRINTSETUP;
     pThis->DoModal();
-    access->m_bPrintSetupOnly = oldPrintSetupOnly;
+    pd.Flags = (pd.Flags & ~PD_PRINTSETUP) | (oldFlags & PD_PRINTSETUP);
 }
 CPrintDialog::CPrintDialog(int bPrintSetupOnly, unsigned long dwFlags, CWnd* pParentWnd)
-    : CDialog(), m_bPrintSetupOnly(bPrintSetupOnly), m_dwFlags(dwFlags),
-      m_hDevMode(nullptr), m_hDevNames(nullptr), m_hDC(nullptr),
-      m_nCopies(1), m_nFromPage(1), m_nToPage(1) {
-    (void)pParentWnd;
-    memset(_printdialog_padding, 0, sizeof(_printdialog_padding));
-}
-CPrintDialog::~CPrintDialog() {
-    if (m_hDevMode != nullptr) {
-        GlobalFree(m_hDevMode);
-        m_hDevMode = nullptr;
-    }
-    if (m_hDevNames != nullptr) {
-        GlobalFree(m_hDevNames);
-        m_hDevNames = nullptr;
-    }
-    if (m_hDC != nullptr) {
-        DeleteDC(static_cast<HDC>(m_hDC));
-        m_hDC = nullptr;
-    }
-}
-intptr_t CPrintDialog::DoModal() {
-    PRINTDLGW pd;
-    memset(&pd, 0, sizeof(pd));
+    : CDialog() {
+    // Retail 0x218e71-0x218f0b: reference +0x130, backing block +0x138.
+    auto& image = PrintDialogStorage(this);
+    image.pd = &image.actual;
+    image.actual = {};
+    auto& pd = *image.pd;
     pd.lStructSize = sizeof(pd);
-    pd.hwndOwner = nullptr;
-    pd.hDevMode = static_cast<HGLOBAL>(m_hDevMode);
-    pd.hDevNames = static_cast<HGLOBAL>(m_hDevNames);
-    pd.Flags = m_dwFlags | PD_RETURNDC;
-    pd.nCopies = static_cast<WORD>(m_nCopies);
-    pd.nFromPage = static_cast<WORD>(m_nFromPage);
-    pd.nToPage = static_cast<WORD>(m_nToPage);
-    pd.nMinPage = 1;
-    pd.nMaxPage = 0xFFFF;
-
-    if (m_bPrintSetupOnly) {
-        pd.Flags |= PD_PRINTSETUP;
-    }
-
-    if (PrintDlgW(&pd)) {
-        // Store results
-        m_hDevMode = pd.hDevMode;
-        m_hDevNames = pd.hDevNames;
-        m_hDC = pd.hDC;
-        m_nCopies = pd.nCopies;
-        m_nFromPage = pd.nFromPage;
-        m_nToPage = pd.nToPage;
-        return IDOK;
-    }
-
-    return IDCANCEL;
+    pd.Flags = (dwFlags | PD_ENABLEPRINTHOOK | PD_ENABLESETUPHOOK) & ~PD_RETURNIC;
+    if (impl__AfxHelpEnabled__YAHXZ()) pd.Flags |= PD_SHOWHELP;
+    pd.lpfnPrintHook = impl__AfxCommDlgProc__YA_KPEAUHWND____I_K_J_Z;
+    pd.lpfnSetupHook = impl__AfxCommDlgProc__YA_KPEAUHWND____I_K_J_Z;
+    m_pParentWnd = pParentWnd;
+    m_nIDHelp = bPrintSetupOnly ? 0x7009 : 0x7008;
+    pd.Flags |= bPrintSetupOnly ? PD_PRINTSETUP : PD_RETURNDC;
+}
+// Retail deleting destructor 0x218f30 only destroys the CDialog base;
+// printer handles belong to the caller (CPrintInfo separately deletes its DC).
+CPrintDialog::~CPrintDialog() {}
+intptr_t CPrintDialog::DoModal() {
+    auto& pd = PrintData(this);
+    pd.hwndOwner = impl__PreModal_CDialog__IEAAPEAUHWND____XZ(this);
+    const BOOL result = PrintDlgW(&pd);
+    impl__PostModal_CDialog__IEAAXXZ(this);
+    return result ? result : IDCANCEL;
 }
 int CPrintDialog::GetCopies() const {
-    return m_nCopies;
+    return PrintData(this).nCopies;
 }
 int CPrintDialog::GetFromPage() const {
-    return m_nFromPage;
+    return PrintData(this).nFromPage;
 }
 int CPrintDialog::GetToPage() const {
-    return m_nToPage;
+    return PrintData(this).nToPage;
 }
 int CPrintDialog::GetPortrait() const {
-    if (m_hDevMode == nullptr) {
+    if (PrintData(this).hDevMode == nullptr) {
         return TRUE;
     }
 
-    DEVMODEW* pdm = static_cast<DEVMODEW*>(GlobalLock(m_hDevMode));
+    DEVMODEW* pdm = static_cast<DEVMODEW*>(GlobalLock(PrintData(this).hDevMode));
     if (pdm == nullptr) {
         return TRUE;
     }
 
     int result = (pdm->dmOrientation == DMORIENT_PORTRAIT);
-    GlobalUnlock(m_hDevMode);
+    GlobalUnlock(PrintData(this).hDevMode);
     return result;
 }
 void* CPrintDialog::GetPrinterDC() const {
-    return m_hDC;
+    return PrintData(this).hDC;
 }
 void* CPrintDialog::GetDevMode() const {
-    return m_hDevMode;
+    return PrintData(this).hDevMode;
 }
