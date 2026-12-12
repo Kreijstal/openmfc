@@ -31,6 +31,7 @@
 
 #include <windows.h>
 #include <shobjidl.h>
+#include <atomic>
 #include <cstddef>
 #include <cstring>
 #include <new>
@@ -359,8 +360,35 @@ ITaskbarList3* GetFrameTaskbarList() {
     EnsureGlobalDataInitialized();
     return static_cast<ITaskbarList3*>(impl__GetITaskbarList3_AFX_GLOBAL_DATA__QEAAPEAUITaskbarList3__XZ(impl__afxGlobalData__3UAFX_GLOBAL_DATA__A));
 }
+// Retail loader RVA 0xd7610: probe the search-flag support, otherwise load
+// the absolute system-directory path (LoadLibraryW at 0xd75b7).
+HMODULE LoadTaskbarDwmLibrary() {
+    HMODULE kernel = ::GetModuleHandleW(L"kernel32.dll");
+    if (kernel && ::GetProcAddress(kernel, "SetDefaultDllDirectories"))
+        return ::LoadLibraryExW(L"dwmapi.dll", nullptr, LOAD_LIBRARY_SEARCH_SYSTEM32);
+
+    wchar_t path[MAX_PATH + 1] = {};
+    const UINT length = ::GetSystemDirectoryW(path, MAX_PATH + 1);
+    if (length == 0 || length > MAX_PATH) return nullptr;
+    if (path[length - 1] != L'\\' && ::wcscat_s(path, MAX_PATH + 1, L"\\") != 0)
+        return nullptr;
+    if (::wcscat_s(path, MAX_PATH + 1, L"dwmapi.dll") != 0) return nullptr;
+    return ::LoadLibraryW(path);
+}
 FARPROC TaskbarDwmProc(const char* name) {
-    static HMODULE module = ::LoadLibraryExW(L"dwmapi.dll", nullptr, LOAD_LIBRARY_SEARCH_SYSTEM32);
+    // Retail wrapper RVA 0x1cadf0 leaves the cache empty on load failure.
+    static std::atomic<HMODULE> cache{nullptr};
+    HMODULE module = cache.load();
+    if (!module) {
+        module = LoadTaskbarDwmLibrary();
+        if (module) {
+            HMODULE expected = nullptr;
+            if (!cache.compare_exchange_strong(expected, module)) {
+                ::FreeLibrary(module);
+                module = expected;
+            }
+        }
+    }
     return module ? ::GetProcAddress(module, name) : nullptr;
 }
 void* FrameImplOf(CMDIChildWndEx* p) { return &p->m_Impl; }
