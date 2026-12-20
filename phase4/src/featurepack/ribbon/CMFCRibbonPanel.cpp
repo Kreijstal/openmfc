@@ -6,10 +6,14 @@
 #include "detail/CbarcoreSupport.h"
 #include "detail/MfcFeature23ImplSupport.h"
 #include "detail/MfccoreSupport.h"
-#include "detail/RibbonPanelSupport.h"
+#include "detail/RibbonGallery.h"
 #include "detail/RibbonAccessible.h"
 
 namespace rs = openmfc::ribbon_side;
+extern "C" CMFCRibbonBaseElement* MS_ABI impl__HitTest_CMFCRibbonGallery__MEAAPEAVCMFCRibbonBaseElement__VCPoint___Z(
+    CMFCRibbonGallery*, CPoint);
+extern "C" void MS_ABI impl__OnHighlight_CMFCRibbonGalleryIcon__MEAAXH_Z(CMFCRibbonGalleryIcon*, int);
+extern "C" void MS_ABI impl__OnLButtonDown_CMFCRibbonGalleryIcon__MEAAXVCPoint___Z(CMFCRibbonGalleryIcon*, CPoint);
 
 #include "openmfc/afxole.h"
 #include "openmfc/afxmfc.h"
@@ -1235,6 +1239,8 @@ extern "C" void MS_ABI impl__Highlight_CMFCRibbonPanel__MEAAXHVCPoint___Z(
             impl__PopTooltip_CMFCRibbonBar__QEAAXXZ(const_cast<CMFCRibbonBar*>(pBar));
         if (pOld != nullptr) {
             rs::State(pOld).bIsHighlighted = FALSE;
+            if (rs::IsKindOf(pOld, "CMFCRibbonGalleryIcon"))
+                impl__OnHighlight_CMFCRibbonGalleryIcon__MEAAXH_Z(static_cast<CMFCRibbonGalleryIcon*>(pOld), FALSE);
             impl__RedrawElement_CMFCRibbonPanel__MEAAXPEAVCMFCRibbonBaseElement___Z(pThis, pOld);
             SetPanelHighlighted(pThis, nullptr);
         }
@@ -1242,6 +1248,8 @@ extern "C" void MS_ABI impl__Highlight_CMFCRibbonPanel__MEAAXHVCPoint___Z(
     if (pHot != nullptr && (!bMouseIsDown || rs::State(pHot).bIsPressed)) {
         SetPanelHighlighted(pThis, pHot);
         rs::State(pHot).bIsHighlighted = TRUE;
+        if (pHot != pOld && rs::IsKindOf(pHot, "CMFCRibbonGalleryIcon"))
+            impl__OnHighlight_CMFCRibbonGalleryIcon__MEAAXH_Z(static_cast<CMFCRibbonGalleryIcon*>(pHot), TRUE);
         impl__RedrawElement_CMFCRibbonPanel__MEAAXPEAVCMFCRibbonBaseElement___Z(pThis, pHot);
     }
 
@@ -1270,6 +1278,9 @@ extern "C" CMFCRibbonBaseElement* MS_ABI impl__HitTest_CMFCRibbonPanel__UEAAPEAV
         if (!::PtInRect(&bounds, pt)) continue;
         if (!rs::IsOwnObject(item))
             return rs::VSlot<CMFCRibbonBaseElement* (*)(void*, long long)>(item, 0x268)(item, point);
+        if (rs::IsKindOf(item, "CMFCRibbonGallery"))
+            return impl__HitTest_CMFCRibbonGallery__MEAAPEAVCMFCRibbonBaseElement__VCPoint___Z(
+                static_cast<CMFCRibbonGallery*>(item), CPoint(pt.x, pt.y));
         if (rs::KindOf(item) == rs::OwnKind::Group)
             return impl__HitTest_CMFCRibbonButtonsGroup__MEAAPEAVCMFCRibbonBaseElement__VCPoint___Z(
                 static_cast<CMFCRibbonButtonsGroup*>(item), point);
@@ -1463,6 +1474,16 @@ extern "C" CMFCRibbonBaseElement* MS_ABI impl__MouseButtonDown_CMFCRibbonPanel__
         rs::VSlot<void (*)(void*, long long)>(item, 0x430)(item, point);
     else if (rs::IsKindOf(item, "CMFCRibbonDefaultPanelButton"))
         impl__OnLButtonDown_CMFCRibbonDefaultPanelButton__UEAAXVCPoint___Z(item, point);
+    else if (rs::IsKindOf(item, "CMFCRibbonGalleryIcon")) {
+        const auto pt = UnpackPoint(point);
+        impl__OnLButtonDown_CMFCRibbonGalleryIcon__MEAAXVCPoint___Z(
+            static_cast<CMFCRibbonGalleryIcon*>(item), CPoint(pt.x, pt.y));
+    } else if (rs::IsKindOf(item, "CMFCRibbonColorButton"))
+        impl__OnShowPopupMenu_CMFCRibbonColorButton__MEAAXXZ(item);
+    else if (rs::IsKindOf(item, "CMFCRibbonUndoButton"))
+        impl__OnShowPopupMenu_CMFCRibbonUndoButton__MEAAXXZ(item);
+    else if (rs::IsKindOf(item, "CMFCRibbonGallery"))
+        static_cast<CMFCRibbonGallery*>(item)->ShowPalette();
     else if (rs::KindOf(item) == rs::OwnKind::Button)
         impl__OnLButtonDown_CMFCRibbonButton__MEAAXVCPoint___Z(static_cast<CMFCRibbonButton*>(item), point);
     else impl__OnLButtonDown_CMFCRibbonBaseElement__MEAAXVCPoint___Z(item, point);
@@ -1481,7 +1502,13 @@ extern "C" void MS_ABI impl__MouseButtonUp_CMFCRibbonPanel__MEAAXVCPoint___Z(
     HWND hwnd = parent ? parent->GetSafeHwnd() : nullptr;
     if (!rs::IsOwnObject(item))
         rs::VSlot<void (*)(void*, long long)>(item, 0x438)(item, point);
-    else if (rs::KindOf(item) == rs::OwnKind::Button)
+    else if (rs::IsKindOf(item, "CMFCRibbonGalleryIcon")) {
+        auto* icon = static_cast<CMFCRibbonGalleryIcon*>(item);
+        if (icon->pressed && ::PtInRect(&rs::State(icon).rect, UnpackPoint(point))) {
+            icon->pressed = FALSE;
+            icon->Click();
+        }
+    } else if (rs::KindOf(item) == rs::OwnKind::Button && !rs::IsKindOf(item, "CMFCRibbonGallery"))
         impl__OnLButtonUp_CMFCRibbonButton__MEAAXVCPoint___Z(static_cast<CMFCRibbonButton*>(item), point);
     if (!::IsWindow(hwnd) || !rs::Find(item)) return;
     rs::State(item).bIsPressed = FALSE;

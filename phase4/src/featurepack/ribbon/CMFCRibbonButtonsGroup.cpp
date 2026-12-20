@@ -7,6 +7,7 @@
 
 #include "openmfc/afxole.h"
 #include "openmfc/afxmfc.h"
+#include "detail/RibbonGallery.h"
 #include "detail/RibbonElementSideState.h"
 #include "detail/CMFCToolBarImagesSupport.h"
 #include "detail/CbarcoreSupport.h"
@@ -142,6 +143,11 @@ extern "C" void MS_ABI impl__CleanUpSizes_CMFCRibbonButtonsGroup__MEAAXXZ(CMFCRi
 extern "C" CObject* MS_ABI impl__CreateObject_CMFCRibbonRecentFilesList__SAPEAVCObject__XZ();
 extern "C" CObject* MS_ABI impl__CreateObject_CMFCRibbonMainPanelButton__SAPEAVCObject__XZ();
 
+extern "C" void MS_ABI impl__CopyFrom_CMFCRibbonColorButton__MEAAXAEBVCMFCRibbonBaseElement___Z(
+    CMFCRibbonColorButton*, const CMFCRibbonColorButton*);
+extern "C" void MS_ABI impl__CopyFrom_CMFCRibbonGalleryIcon__MEAAXAEBVCMFCRibbonBaseElement___Z(
+    CMFCRibbonGalleryIcon*, const CMFCRibbonBaseElement*);
+
 // Group clones own their child objects and image wells independently of the source.
 namespace openmfc::ribbon_side {
 std::unique_ptr<CMFCRibbonBaseElement> CloneElement(CMFCRibbonBaseElement* source) {
@@ -150,6 +156,22 @@ std::unique_ptr<CMFCRibbonBaseElement> CloneElement(CMFCRibbonBaseElement* sourc
     if (!type) return {};
     std::unique_ptr<CMFCRibbonBaseElement> copy;
     // The local IMPLEMENT_DYNAMIC descriptors have no factory callback.
+    if (IsKindOf(source, "CMFCRibbonColorButton")) {
+        auto color = std::make_unique<CMFCRibbonColorButton>();
+        impl__CopyFrom_CMFCRibbonColorButton__MEAAXAEBVCMFCRibbonBaseElement___Z(
+            color.get(), static_cast<CMFCRibbonColorButton*>(source));
+        return color;
+    }
+    if (IsKindOf(source, "CMFCRibbonGalleryIcon")) {
+        auto icon = std::make_unique<CMFCRibbonGalleryIcon>();
+        impl__CopyFrom_CMFCRibbonGalleryIcon__MEAAXAEBVCMFCRibbonBaseElement___Z(icon.get(), source);
+        return icon;
+    }
+    if (type == RUNTIME_CLASS(CMFCRibbonGallery)) {
+        auto gallery = std::make_unique<CMFCRibbonGallery>();
+        gallery->CopyGallery(*static_cast<CMFCRibbonGallery*>(source));
+        return gallery;
+    }
     if (type == RUNTIME_CLASS(CMFCRibbonButton)) {
         const auto* button = static_cast<CMFCRibbonButton*>(source);
         const auto large = button->GetIcon(TRUE);
@@ -635,6 +657,15 @@ CSize MeasureElement(CMFCRibbonBaseElement* element, CDC* dc) {
             static_cast<CMFCRibbonButtonsGroup*>(element), &size, dc);
         return size;
     }
+    if (IsKindOf(element, "CMFCRibbonGallery"))
+        return static_cast<CMFCRibbonGallery*>(element)->Measure(dc, false);
+    if (IsKindOf(element, "CMFCRibbonGalleryIcon")) {
+        auto* owner = static_cast<CMFCRibbonGalleryIcon*>(element)->owner;
+        if (!owner) return CSize(0, 0);
+        const auto image = owner->IconSize();
+        const int border = owner->smallIcons ? 0 : 8;
+        return CSize(image.cx + border, image.cy + border);
+    }
     if (IsKindOf(element, "CMFCRibbonSeparator")) return CSize(4, 4);
     if (IsKindOf(element, "CMFCRibbonComboBox"))
         return static_cast<CMFCRibbonComboBox*>(element)->GetIntermediateSize(dc);
@@ -662,6 +693,10 @@ void PlaceElement(CMFCRibbonBaseElement* element, CDC* dc, RECT bounds) {
             static_cast<CMFCRibbonButtonsGroup*>(element), dc);
     } else if (IsKindOf(element, "CMFCRibbonComboBox")) {
         static_cast<CMFCRibbonComboBox*>(element)->SetRect(CRect(bounds));
+    } else if (IsKindOf(element, "CMFCRibbonGallery")) {
+        static_cast<CMFCRibbonGallery*>(element)->PositionIcons(dc);
+    } else if (IsKindOf(element, "CMFCRibbonGalleryIcon")) {
+        static_cast<CMFCRibbonGalleryIcon*>(element)->rect = bounds;
     } else if (KindOf(element) == OwnKind::Button) {
         impl__OnAfterChangeRect_CMFCRibbonButton__MEAAXPEAVCDC___Z(static_cast<CMFCRibbonButton*>(element), dc);
     }
@@ -681,6 +716,14 @@ void DrawElement(CMFCRibbonBaseElement* element, CDC* dc) {
     }
     if (IsKindOf(element, "CMFCRibbonComboBox")) {
         static_cast<CMFCRibbonComboBox*>(element)->OnDraw(dc);
+        return;
+    }
+    if (IsKindOf(element, "CMFCRibbonGalleryIcon")) {
+        static_cast<CMFCRibbonGalleryIcon*>(element)->Draw(dc);
+        return;
+    }
+    if (IsKindOf(element, "CMFCRibbonGallery") && !static_cast<CMFCRibbonGallery*>(element)->IsButtonLook()) {
+        static_cast<CMFCRibbonGallery*>(element)->DrawPalette(dc);
         return;
     }
     if (IsKindOf(element, "CMFCRibbonSeparator")) {

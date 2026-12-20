@@ -14,21 +14,6 @@ namespace {
 // accessors and the undo list use the offsets from the MSVC x64 class layout.
 // CArray<CString> supplies all five native array words including data and size.
 struct UndoButton final : CMFCRibbonGallery {
-    BYTE beforeImageIndexes[0x1b8 - sizeof(CMFCRibbonGallery)]{};
-    int smallImage;
-    int largeImage;
-    BYTE beforeIcon[0x1d8 - 0x1c0]{};
-    HICON icon;
-    BYTE beforeDefault[0x1ec - 0x1e0]{};
-    BOOL defaultCommand = TRUE;
-    BYTE beforeSelection[0x4c0 - 0x1f0]{};
-    int selected = -1;
-    int iconsPerRow = 1;
-    int icons = 0;
-    BOOL buttonMode = TRUE;
-    BOOL notifyPaletteID = FALSE;
-    BOOL smallIcons = FALSE;
-    BYTE beforeActions[0x4f8 - 0x4d8]{};
     int actions = -1;
     CSize maxText{0, 0};
     CString cancel;
@@ -37,8 +22,8 @@ struct UndoButton final : CMFCRibbonGallery {
     CArray<CString> labels;
 
     UndoButton(UINT id = 0, LPCWSTR text = nullptr, int smallIndex = -1, int largeIndex = -1, HICON image = nullptr)
-        : CMFCRibbonGallery(id, text, smallIndex, largeIndex, 0, 0),
-          smallImage(smallIndex), largeImage(largeIndex), icon(image) {
+        : CMFCRibbonGallery(id, text, smallIndex, largeIndex, 0, 0) {
+        m_largeIcon = icon = image;
         Init();
     }
 

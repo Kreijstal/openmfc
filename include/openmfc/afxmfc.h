@@ -3016,7 +3016,64 @@ protected:
     DWORD_PTR CopyItemValue(const CMFCRibbonComboBox& source, DWORD_PTR value) const override;
 };
 
-class CMFCRibbonGallery : public CMFCRibbonBaseElement { DECLARE_DYNAMIC(CMFCRibbonGallery) public: CMFCRibbonGallery(); CMFCRibbonGallery(UINT nID, const wchar_t* lpszText, int, int, UINT, int) : CMFCRibbonGallery() { SetID(nID); SetText(lpszText); } virtual ~CMFCRibbonGallery(); char _pad[32]; };
+class CMFCRibbonGallery : public CMFCRibbonButton {
+    DECLARE_DYNAMIC(CMFCRibbonGallery)
+public:
+    CMFCRibbonGallery();
+    CMFCRibbonGallery(UINT id, const wchar_t* text, int smallIndex, int largeIndex, UINT palette, int width);
+    ~CMFCRibbonGallery() override;
+
+    // MSVC x64 layout. SDK inline accessors address the gallery directly,
+    // including the palette ID, selected item and number of columns.
+    BYTE beforeImageIndexes[0x1b8 - sizeof(CMFCRibbonButton)]{};
+    int smallImage = -1;
+    int largeImage = -1;
+    BYTE beforeIcon[0x1d8 - 0x1c0]{};
+    HICON icon = nullptr;
+    BYTE beforeDefault[0x1ec - 0x1e0]{};
+    BOOL defaultCommand = FALSE;
+    BYTE beforeGallery[0x270 - 0x1f0]{};
+    CArray<CMFCRibbonBaseElement*, CMFCRibbonBaseElement*> entries;
+    CArray<CString> groupNames;
+    CArray<int, int> groupStarts;
+    CMFCToolBarImages paletteImages;
+    CArray<CString> tooltips;
+    UINT paletteID = 0;
+    int imagesInRow = 0;
+    int panelColumns = 6;
+    int imagesInColumn = 0;
+    int scrollOffset = 0;
+    int scrollTotal = 0;
+    int selected = -1;
+    int iconsPerRow = -1;
+    int icons = 0;
+    BOOL buttonMode = FALSE;
+    BOOL notifyPaletteID = FALSE;
+    BOOL smallIcons = FALSE;
+    BOOL enableMenuResize = FALSE;
+    BOOL menuResizeVertical = FALSE;
+    BOOL ownerDraw = FALSE;
+    BOOL defaultButtonStyle = TRUE;
+    BOOL menuSideBar = FALSE;
+    BOOL collapsed = FALSE;
+    BOOL resetColumns = FALSE;
+
+    void RemoveIcons();
+    void BuildIcons();
+    void PositionIcons(CDC* dc);
+    void Select(int index);
+    void CopyGallery(const CMFCRibbonGallery& source);
+    void ShowPalette();
+    void DrawPalette(CDC* dc);
+    bool IsButtonLook() const;
+    CSize IconSize() const;
+    CSize Measure(CDC* dc, bool compact) const;
+};
+static_assert(sizeof(CMFCRibbonGallery) == 0x4f8);
+static_assert(offsetof(CMFCRibbonGallery, paletteImages) == 0x2e8);
+static_assert(offsetof(CMFCRibbonGallery, tooltips) == 0x480);
+static_assert(offsetof(CMFCRibbonGallery, selected) == 0x4c0);
+static_assert(offsetof(CMFCRibbonGallery, ownerDraw) == 0x4e0);
 class CMFCRibbonLabel : public CMFCRibbonBaseElement { DECLARE_DYNAMIC(CMFCRibbonLabel) public: CMFCRibbonLabel(); CMFCRibbonLabel(const wchar_t*, int) : CMFCRibbonLabel() {} virtual ~CMFCRibbonLabel(); char _pad[32]; };
 class CMFCRibbonMainPanel : public CMFCRibbonBaseElement { DECLARE_DYNAMIC(CMFCRibbonMainPanel) public: CMFCRibbonMainPanel(); virtual ~CMFCRibbonMainPanel(); char _pad[32]; };
 class CMFCRibbonProgressBar : public CMFCRibbonBaseElement { DECLARE_DYNAMIC(CMFCRibbonProgressBar) public: CMFCRibbonProgressBar(); CMFCRibbonProgressBar(UINT nID, int, int) : CMFCRibbonProgressBar() { SetID(nID); } virtual ~CMFCRibbonProgressBar(); void SetRange(int nMin, int nMax); void SetPos(int nPos, int bRedraw); void SetInfiniteMode(int bSet); virtual void OnDraw(CDC* pDC); virtual CSize GetRegularSize(CDC* pDC) const; virtual void CopyFrom(const CMFCRibbonBaseElement& src); virtual void OnDrawOnList(CDC* pDC, const CString& strText, int nTextOffset, CRect rect, int bIsHighlighted, int bIsDisabled); virtual int SetACCData(CWnd* pParentWnd, CAccessibilityData& data); protected: void CommonInit(); char _pad[32]; };
@@ -3038,6 +3095,7 @@ public:
     ~ButtonIndexMap() override;
     void Clear();
     void Add(int button, int value);
+    void Remove(int button);
     int Lookup(int button, int missing = -1) const;
 
 private:

@@ -661,6 +661,86 @@ void CheckStatusBar() {
     dtor(bar);
 }
 
+void CheckGallery() {
+    auto create = method<void*(void*, UINT, LPCWSTR, int, int, SIZE, int, BOOL)>(
+        "??0CMFCRibbonGallery@@QEAA@IPEB_WHHVCSize@@HH@Z");
+    auto destroy = method<void(void*)>("??1CMFCRibbonGallery@@UEAA@XZ");
+    auto add = method<void(void*, LPCWSTR, int)>("?AddGroup@CMFCRibbonGallery@@QEAAXPEB_WH@Z");
+    auto rename = method<void(void*, int, LPCWSTR)>("?SetGroupName@CMFCRibbonGallery@@QEAAXHPEB_W@Z");
+    auto name = method<LPCWSTR(void*, int)>("?GetGroupName@CMFCRibbonGallery@@QEBAPEB_WH@Z");
+    auto setTip = method<void(void*, int, LPCWSTR)>("?SetItemToolTip@CMFCRibbonGallery@@QEAAXHPEB_W@Z");
+    auto tip = method<LPCWSTR(void*, int)>("?GetItemToolTip@CMFCRibbonGallery@@QEBAPEB_WH@Z");
+    auto size = method<SIZE*(void*, SIZE*, void*)>("?GetRegularSize@CMFCRibbonGalleryIcon@@MEAA?AVCSize@@PEAVCDC@@@Z");
+    auto build = method<void(void*)>("?CreateIcons@CMFCRibbonGallery@@IEAAXXZ");
+    auto click = method<void(void*, POINT)>("?OnClick@CMFCRibbonGalleryIcon@@MEAAXVCPoint@@@Z");
+    auto selected = method<int(UINT)>("?GetLastSelectedItem@CMFCRibbonGallery@@SAHI@Z");
+    auto copy = method<void(void*, const void*)>("?CopyFrom@CMFCRibbonGallery@@MEAAXAEBVCMFCRibbonBaseElement@@@Z");
+    auto clear = method<void(void*)>("?Clear@CMFCRibbonGallery@@UEAAXXZ");
+    alignas(16) BYTE gallery[0x4f8]{}, clone[0x4f8]{};
+    CHECK(create(gallery, 1205, L"Shapes", 2, 4, {18,20}, 0, TRUE) == gallery);
+    CHECK(create(clone, 1206, L"Clone", -1, -1, {8,8}, 0, TRUE) == clone);
+    add(gallery, L"First", 2);
+    add(gallery, L"Second", 3);
+    setTip(gallery, 3, L"Circle");
+    build(gallery);
+    rename(gallery, 1, L"Round");
+    CHECK(!wcscmp(name(gallery, 1), L"Round") && !name(gallery, 2));
+    CHECK(!wcscmp(tip(gallery, 3), L"Circle") && !tip(gallery, -1));
+    CHECK(field<int>(gallery, 0x4c8) == 5 && field<INT_PTR>(gallery, 0x280) == 10);
+    auto** entries = field<void**>(gallery, 0x278);
+    auto* icon = entries[5];
+    CHECK(field<void*>(icon, 0x270) == gallery && field<int>(icon, 0x278) == 3);
+    SIZE extent{};
+    CHECK(size(icon, &extent, nullptr) == &extent && extent.cx == 26 && extent.cy == 28);
+    click(icon, {0,0});
+    CHECK(selected(1205) == 3 && field<int>(gallery, 0x4c0) == 3 && field<BOOL>(icon, 0x14c));
+    copy(clone, gallery);
+    clear(gallery);
+    CHECK(selected(1205) == -1 && !field<INT_PTR>(gallery, 0x280) && !tip(gallery, 3));
+    CHECK(!wcscmp(tip(clone, 3), L"Circle") && !wcscmp(name(clone, 1), L"Round"));
+    CHECK(field<INT_PTR>(clone, 0x280) == 10);
+    destroy(clone);
+    destroy(gallery);
+}
+
+void CheckColors() {
+    auto create = method<void*(void*, UINT, LPCWSTR, int, COLORREF)>("??0CMFCRibbonColorButton@@QEAA@IPEB_WHK@Z");
+    auto destroy = method<void(void*)>("??1CMFCRibbonColorButton@@UEAA@XZ");
+    auto group = method<void(void*, LPCWSTR, const void*, BOOL)>(
+        "?AddColorsGroup@CMFCRibbonColorButton@@QEAAXPEB_WAEBV?$CList@KK@@H@Z");
+    auto document = method<void(void*, LPCWSTR, void*)>(
+        "?SetDocumentColors@CMFCRibbonColorButton@@QEAAXPEB_WAEAV?$CList@KK@@@Z");
+    auto color = method<COLORREF(void*, int)>("?GetColorByIndex@CMFCRibbonColorButton@@IEBAKH@Z");
+    auto highlight = method<void(void*, int)>("?NotifyHighlightListItem@CMFCRibbonColorButton@@MEAAXH@Z");
+    auto hot = method<COLORREF(void*)>("?GetHighlightedColor@CMFCRibbonColorButton@@QEBAKXZ");
+    auto update = method<void(void*, COLORREF)>("?UpdateColor@CMFCRibbonColorButton@@QEAAXK@Z");
+    auto box = method<void(void*, SIZE)>("?SetColorBoxSize@CMFCRibbonColorButton@@QEAAXVCSize@@@Z");
+    auto clear = method<void(void*)>("?RemoveAllColorGroups@CMFCRibbonColorButton@@QEAAXXZ");
+    struct Node { Node* next; Node* previous; COLORREF value; };
+    struct ColorList { void* vptr; Node* head; Node* tail; INT_PTR count; void* free; void* blocks; INT_PTR blockSize; };
+    Node first{}, second{};
+    first = {&second, nullptr, RGB(210,30,90)};
+    second = {nullptr, &first, RGB(30,120,240)};
+    ColorList colors{nullptr, &first, &second, 2, nullptr, nullptr, 10};
+    alignas(16) BYTE button[0x5d8]{};
+    CHECK(create(button, 1122, L"Fill", 1, RGB(20,40,60)) == button);
+    CHECK(field<COLORREF>(button, 0x4f8) == RGB(20,40,60) && field<INT_PTR>(button, 0x518) > 0);
+    group(button, L"Theme", &colors, TRUE);
+    CHECK(field<INT_PTR>(button, 0x518) == 2 && color(button, 1) == second.value);
+    first.value = RGB(222,222,222);
+    document(button, L"Used", &colors);
+    CHECK(color(button, 2) == first.value && color(button, 4) == CLR_INVALID);
+    highlight(button, 2);
+    CHECK(hot(button) == first.value);
+    update(button, second.value);
+    CHECK(field<COLORREF>(button, 0x4f8) == second.value);
+    box(button, {14,19});
+    CHECK(field<SIZE>(button, 0x5d0).cx == 14 && field<SIZE>(button, 0x5d0).cy == 19);
+    clear(button);
+    CHECK(!field<INT_PTR>(button, 0x518) && !field<INT_PTR>(button, 0x568));
+    destroy(button);
+}
+
 void CheckUndo() {
     auto ctor = method<void*(void*, UINT, LPCWSTR, int, int)>("??0CMFCRibbonUndoButton@@QEAA@IPEB_WHH@Z");
     auto dtor = method<void(void*)>("??1CMFCRibbonUndoButton@@UEAA@XZ");
@@ -702,6 +782,8 @@ int main() {
         std::printf("Failed to load openmfc.dll (%lu)\n", ::GetLastError());
         return 2;
     }
+    CheckGallery();
+    CheckColors();
     CheckUndo();
     CheckTabs();
     CheckStatusBar();

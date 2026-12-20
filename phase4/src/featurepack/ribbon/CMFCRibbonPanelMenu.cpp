@@ -135,6 +135,10 @@ void AddMenuItem(HMENU menu, CMFCRibbonBaseElement* item) {
 }
 }
 
+CMFCPopupMenu* OpenMfcNewGalleryMenu(CMFCRibbonGallery* gallery) {
+    return new PanelPopup(impl___0CMFCRibbonPanelMenuBar__QEAA_PEAVCMFCRibbonGallery___Z, gallery);
+}
+
 CMFCPopupMenu* OpenMfcShowPanelPopup(CMFCRibbonPanel* panel, CWnd* owner,
                                     CMFCRibbonBaseElement* button, RECT anchor) {
     if (!panel || !owner || !::IsWindow(owner->GetSafeHwnd())) return nullptr;

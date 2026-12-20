@@ -46,6 +46,18 @@ void ButtonIndexMap::Add(int button, int value) {
     ++count;
 }
 
+void ButtonIndexMap::Remove(int button) {
+    if (!buckets) return;
+    auto** link = &buckets[ButtonHash(button) % capacity];
+    while (*link && (*link)->button != button) link = &(*link)->next;
+    if (!*link) return;
+    auto* entry = *link;
+    *link = entry->next;
+    entry->next = freeList;
+    freeList = entry;
+    if (!--count) Clear();
+}
+
 int ButtonIndexMap::Lookup(int button, int missing) const {
     if (!buckets) return missing;
     for (auto* p = buckets[ButtonHash(button) % capacity]; p; p = p->next)

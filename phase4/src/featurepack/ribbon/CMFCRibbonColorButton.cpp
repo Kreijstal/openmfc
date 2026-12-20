@@ -1,352 +1,375 @@
-// CMFCRibbonColorButton — OpenMFC implementation.
-// Sources: manual_small_stub_implementations.cpp
+// CMFCRibbonColorButton — grouped, document and automatic palette colors.
+#define OPENMFC_APPCORE_IMPL
+#include "detail/MfccoreSupport.h"
+#include "detail/RibbonGallery.h"
+#include <commdlg.h>
+#include <oleacc.h>
 
-#include "detail/ManualSmallStubImplementationsSupport.h"
+namespace rs = openmfc::ribbon_side;
+using Colors = CList<COLORREF, COLORREF>;
+using ColorButton = CMFCRibbonColorButton;
 
-#include <cstddef>
-#include <cstdint>
-#include <cstdlib>
-#include <cwchar>
-
-// These are existing method thunks, not C++ member calls: CString storage in the
-// retail object is manipulated through its CSimpleStringT/CStringT exports.
-extern "C" void MS_ABI impl__SetString___CSimpleStringT__W_00_ATL__QEAAXPEB_W_Z(
-    void* pThis, const wchar_t* psz);
-extern "C" int MS_ABI impl__Remove___CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL__QEAAH_W_Z(
-    void* pThis, wchar_t ch);
-extern "C" void* MS_ABI impl___0__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL__QEAA_XZ(
-    void* pThis);
 extern "C" int MS_ABI impl__SetACCData_CMFCRibbonBaseElement__UEAAHPEAVCWnd__AEAVCAccessibilityData___Z(
-    CMFCRibbonBaseElement* pThis, CWnd* pParent, CAccessibilityData& data);
-extern "C" void MS_ABI impl__NotifyHighlightListItem_CMFCRibbonBaseElement__UEAAXH_Z(
-    CMFCRibbonBaseElement* pThis, int index);
+    CMFCRibbonBaseElement*, CWnd*, CAccessibilityData&);
+extern "C" void MS_ABI impl__NotifyHighlightListItem_CMFCRibbonBaseElement__UEAAXH_Z(CMFCRibbonBaseElement*, int);
+extern "C" void MS_ABI impl__GetElementsByID_CMFCRibbonBar__QEAAXIAEAV__CArray_PEAVCMFCRibbonBaseElement__PEAV1____Z(
+    CMFCRibbonBar*, UINT, RibbonElementArray&);
+extern "C" void MS_ABI impl__SetPalette_CMFCRibbonColorButton__QEAAXPEAVCPalette___Z(ColorButton*, CPalette*);
+extern "C" void MS_ABI impl__AddGroup_CMFCRibbonGallery__QEAAXPEB_WH_Z(CMFCRibbonGallery*, LPCWSTR, int);
+extern "C" void MS_ABI impl__Clear_CMFCRibbonGallery__UEAAXXZ(CMFCRibbonGallery*);
+extern "C" void MS_ABI impl__RemoveAllSubItems_CMFCRibbonButton__QEAAXXZ(CMFCRibbonButton*);
+extern "C" void MS_ABI impl__AddSubItem_CMFCRibbonGallery__QEAAXPEAVCMFCRibbonBaseElement__HH_Z(
+    CMFCRibbonGallery*, CMFCRibbonBaseElement*, int, int);
+extern "C" int MS_ABI impl__NotifyCommand_CMFCRibbonBaseElement__QEAAHH_Z(CMFCRibbonBaseElement*, int);
 
 namespace {
+void Fill(HDC dc, RECT bounds, COLORREF color) {
+    auto brush = ::CreateSolidBrush(color);
+    ::FillRect(dc, &bounds, brush);
+    ::DeleteObject(brush);
+}
 
-// CMFCRibbonColorButton is not declared in include/openmfc. This local tail view
-// is pinned from the mfc140u exports below: CreateObject (RVA 0xf3be0) allocates
-// 0x5d8 bytes; GetColorByIndex (RVA 0xf5280) reads the two CArray data/size
-// pairs; EnableAutomaticButton (RVA 0xf4760) and EnableOtherButton (RVA 0xf4830)
-// address the flags and CString fields. The retail header names/order are in
-// afxribboncolorbutton.h; this view deliberately makes no claim about base fields.
-struct RibbonColorButtonArrayView {
-    void* vfptr;
-    void* data;
-    std::int64_t size;
-    std::int64_t capacity;
-    std::int64_t growBy;
-};
+void Init(ColorButton& self) {
+    self.automatic = RGB(0, 0, 0);
+    self.highlighted = CLR_INVALID;
+    self.defaultCommand = self.ownerDraw = self.buttonMode = self.smallIcons = TRUE;
+    self.automaticOnTop = TRUE;
+    self.automaticBorder = self.hasAutomatic = self.hasOther = self.grouped = self.simple = FALSE;
+    self.iconsPerRow = 5;
+    self.box = CSize(22, 22);
+    impl__SetPalette_CMFCRibbonColorButton__QEAAXPEAVCPalette___Z(&self, nullptr);
+}
 
-struct RibbonColorButtonView {
-    std::byte baseAndGallery[0x4f8];
-    std::uint32_t color;
-    std::uint32_t highlightedColor;
-    std::uint32_t automaticColor;
-    std::uint32_t pad0;
-    RibbonColorButtonArrayView colors;
-    RibbonColorButtonArrayView documentColors;
-    RibbonColorButtonArrayView contiguousColumnRanges;
-    std::int32_t automaticButton;
-    std::int32_t automaticButtonOnTop;
-    std::int32_t automaticButtonBorder;
-    std::int32_t otherButton;
-    std::int32_t hasGroups;
-    std::int32_t simpleButtonLook;
-    void* automaticButtonLabel;
-    void* automaticButtonToolTip;
-    void* otherButtonLabel;
-    void* otherButtonToolTip;
-    void* documentColorsLabel;
-    void* otherButtonObject;
-    void* automaticButtonObject;
-    std::uint64_t colorBoxSize;
-};
-
-static_assert(sizeof(RibbonColorButtonArrayView) == 0x28);
-static_assert(offsetof(RibbonColorButtonArrayView, data) == 0x08);
-static_assert(offsetof(RibbonColorButtonArrayView, size) == 0x10);
-static_assert(offsetof(RibbonColorButtonArrayView, capacity) == 0x18);
-static_assert(offsetof(RibbonColorButtonArrayView, growBy) == 0x20);
-static_assert(offsetof(RibbonColorButtonView, color) == 0x4f8);
-static_assert(offsetof(RibbonColorButtonView, highlightedColor) == 0x4fc);
-static_assert(offsetof(RibbonColorButtonView, automaticColor) == 0x500);
-static_assert(offsetof(RibbonColorButtonView, colors) == 0x508);
-static_assert(offsetof(RibbonColorButtonView, documentColors) == 0x530);
-static_assert(offsetof(RibbonColorButtonView, contiguousColumnRanges) == 0x558);
-static_assert(offsetof(RibbonColorButtonView, automaticButton) == 0x580);
-static_assert(offsetof(RibbonColorButtonView, otherButton) == 0x58c);
-static_assert(offsetof(RibbonColorButtonView, automaticButtonLabel) == 0x598);
-static_assert(offsetof(RibbonColorButtonView, otherButtonLabel) == 0x5a8);
-static_assert(offsetof(RibbonColorButtonView, documentColorsLabel) == 0x5b8);
-static_assert(offsetof(RibbonColorButtonView, otherButtonObject) == 0x5c0);
-static_assert(offsetof(RibbonColorButtonView, colorBoxSize) == 0x5d0);
-static_assert(sizeof(RibbonColorButtonView) == 0x5d8);
-
+void ResetGroups(ColorButton& self) {
+    self.colors.RemoveAll();
+    self.ranges.RemoveAll();
+    self.grouped = FALSE;
+    impl__Clear_CMFCRibbonGallery__UEAAXXZ(&self);
+}
 } // namespace
+
+CMFCRibbonColorButton::CMFCRibbonColorButton(UINT id, const wchar_t* text, BOOL simpleLook,
+                                             int smallIndex, int largeIndex, COLORREF initial)
+    : CMFCRibbonGallery(id, text, smallIndex, largeIndex, 0, 0), color(initial) {
+    Init(*this);
+    simple = simpleLook;
+}
+
+COLORREF CMFCRibbonColorButton::Color(int index) const {
+    if (index < 0) return CLR_INVALID;
+    if (index < colors.GetCount()) return colors[index];
+    const INT_PTR offset = index - colors.GetCount();
+    return offset < document.GetCount() ? document[offset] : CLR_INVALID;
+}
+
+CString CMFCRibbonColorButton::ColorText(int index) const {
+    const auto value = Color(index);
+    if (value == CLR_INVALID) return CString();
+    CString text;
+    text.Format(L"RGB(%d, %d, %d)", GetRValue(value), GetGValue(value), GetBValue(value));
+    return text;
+}
+
+void CMFCRibbonColorButton::Choose(COLORREF value) {
+    if (color == value) return;
+    auto apply = [value](ColorButton* button) {
+        button->color = value;
+        rs::CallRedraw(button);
+    };
+    apply(this);
+    if (auto* bar = GetTopLevelRibbonBar()) {
+        RibbonElementArray matching;
+        impl__GetElementsByID_CMFCRibbonBar__QEAAXIAEAV__CArray_PEAVCMFCRibbonBaseElement__PEAV1____Z(
+            bar, GetID(), matching);
+        for (INT_PTR i = 0; i < matching.GetCount(); ++i)
+            if (matching[i] != this && rs::IsKindOf(matching[i], "CMFCRibbonColorButton"))
+                apply(static_cast<ColorButton*>(matching[i]));
+    }
+    if (auto* original = GetOriginal(); rs::IsKindOf(original, "CMFCRibbonColorButton"))
+        apply(static_cast<ColorButton*>(original));
+}
+
+void CMFCRibbonColorButton::DrawImage(CDC* dc, RibbonImageType type, CRect rect) {
+    if (!dc || !dc->GetSafeHdc()) return;
+    if (simple) {
+        CMFCRibbonButton::DrawImage(dc, type, rect);
+        return;
+    }
+    const auto height = (std::max)(3, rect.Height() / 4);
+    CRect glyph = rect;
+    glyph.bottom -= height;
+    CMFCRibbonButton::DrawImage(dc, type, glyph);
+    const auto value = color == CLR_INVALID ? automatic : color;
+    RECT swatch{rect.left, glyph.bottom, rect.right, rect.bottom};
+    Fill(dc->GetSafeHdc(), swatch, rs::State(this).bIsDisabled ? ::GetSysColor(COLOR_GRAYTEXT) : value);
+}
+
+void CMFCRibbonColorButton::DrawCell(CDC* dc, CRect rect, int index, CMFCRibbonGalleryIcon* entry) {
+    if (!dc || !dc->GetSafeHdc()) return;
+    auto value = Color(index);
+    if (value == CLR_INVALID) return;
+    bool contiguous = false;
+    for (INT_PTR i = 0; i < ranges.GetCount(); ++i)
+        if (index >= LOWORD(ranges[i]) && index < HIWORD(ranges[i])) contiguous = true;
+    const int vertical = contiguous ? 0 : 2;
+    RECT bounds{rect.left + 2, rect.top + vertical, rect.right - 2, rect.bottom - vertical};
+    Fill(dc->GetSafeHdc(), bounds, value);
+    const bool hot = entry && (entry->highlighted || rs::State(entry).bIsHighlighted);
+    const int frame = value == color || hot ? COLOR_HIGHLIGHT : COLOR_3DSHADOW;
+    ::FrameRect(dc->GetSafeHdc(), &bounds, ::GetSysColorBrush(frame));
+    if (value == color) {
+        ::InflateRect(&bounds, 1, 1);
+        ::FrameRect(dc->GetSafeHdc(), &bounds, ::GetSysColorBrush(COLOR_HIGHLIGHT));
+    }
+}
 
 // Symbol: ??0CMFCRibbonColorButton@@QEAA@IPEB_WHHHK@Z
 extern "C" void* MS_ABI impl___0CMFCRibbonColorButton__QEAA_IPEB_WHHHK_Z(
-    void* pThis, int id, const wchar_t* text, int red, int green, int blue, int alpha) {
-    (void)id;
-    (void)text;
-    (void)red;
-    (void)green;
-    (void)blue;
-    (void)alpha;
-    return pThis;
+    void* storage, UINT id, LPCWSTR text, BOOL simple, int smallIndex, int largeIndex, COLORREF color) {
+    return storage ? new (storage) ColorButton(id, text, simple, smallIndex, largeIndex, color) : nullptr;
 }
 // Symbol: ??0CMFCRibbonColorButton@@QEAA@IPEB_WHK@Z
 extern "C" void* MS_ABI impl___0CMFCRibbonColorButton__QEAA_IPEB_WHK_Z(
-    void* pThis, int id, const wchar_t* text, int red, int green, int blue) {
-    (void)id;
-    (void)text;
-    (void)red;
-    (void)green;
-    (void)blue;
-    return pThis;
+    void* storage, UINT id, LPCWSTR text, int smallIndex, COLORREF color) {
+    return storage ? new (storage) ColorButton(id, text, FALSE, smallIndex, -1, color) : nullptr;
 }
 // Symbol: ??0CMFCRibbonColorButton@@QEAA@XZ
 extern "C" void* MS_ABI impl___0CMFCRibbonColorButton__QEAA_XZ(void* pThis) {
-    return pThis;
+    return pThis ? new (pThis) ColorButton : nullptr;
 }
-// The destructor export resolves at RVA 0xf41b0 (mfc140u), but it releases
-// five shared strings, three CArrays, and then chains to the ribbon-gallery
-// destructor; the required member destruction/layout support is not modeled.
 // Symbol: ??1CMFCRibbonColorButton@@UEAA@XZ
-extern "C" void MS_ABI impl___1CMFCRibbonColorButton__UEAA_XZ(void* /*pThis*/) {}
+extern "C" void MS_ABI impl___1CMFCRibbonColorButton__UEAA_XZ(void* pThis) {
+    if (pThis) static_cast<ColorButton*>(pThis)->~ColorButton();
+}
 
-// RVA 0xf52d0 (mfc140u) returns immediately for an empty list; otherwise it
-// appends colors, calls CMFCRibbonGallery::AddGroup(name, count), records the
-// group's icon range, and marks groups present. AddGroup only updates gallery
-// group state when its +0x4e0 built flag is set; that sibling thunk is currently
-// a stub, so the gallery-group registration is absent here.
 // Symbol: ?AddColorsGroup@CMFCRibbonColorButton@@QEAAXPEB_WAEBV?$CList@KK@@H@Z
 extern "C" void MS_ABI impl__AddColorsGroup_CMFCRibbonColorButton__QEAAXPEB_WAEBV__CList_KK__H_Z(
-    void* /*pThis*/, const wchar_t* /*name*/, const void* /*colors*/, int /*contiguousColumns*/) {}
+    ColorButton* self, LPCWSTR name, const Colors* colors, BOOL contiguous) {
+    if (!self || !colors || colors->IsEmpty()) return;
+    if (!self->grouped) ResetGroups(*self);
+    self->grouped = TRUE;
+    const auto start = self->colors.GetCount();
+    auto position = colors->GetHeadPosition();
+    while (position.pNode) self->colors.Add(colors->GetNext(position));
+    impl__AddGroup_CMFCRibbonGallery__QEAAXPEB_WH_Z(self, name, static_cast<int>(colors->GetCount()));
+    if (contiguous) self->ranges.Add(MAKELPARAM(start, self->colors.GetCount()));
+}
 
-// RVA 0xf4100 (mfc140u) initializes color/flag defaults and delegates remaining
-// array and size initialization to internal helpers; the gallery/base layout is
-// not modeled.
 // Symbol: ?CommonInit@CMFCRibbonColorButton@@IEAAXXZ
-extern "C" void MS_ABI impl__CommonInit_CMFCRibbonColorButton__IEAAXXZ(void* /*pThis*/) {}
+extern "C" void MS_ABI impl__CommonInit_CMFCRibbonColorButton__IEAAXXZ(void* pThis) {
+    if (pThis) Init(*static_cast<ColorButton*>(pThis));
+}
 
-// RVA 0xf48d0 (mfc140u) first calls CMFCRibbonGallery::CopyFrom, then copies
-// color-button members only when the source passes the runtime-class check;
-// otherwise it returns after the base call. The gallery CopyFrom thunk is a
-// stub, and its source/base layouts and array ownership are not modeled here.
 // Symbol: ?CopyFrom@CMFCRibbonColorButton@@MEAAXAEBVCMFCRibbonBaseElement@@@Z
 extern "C" void MS_ABI impl__CopyFrom_CMFCRibbonColorButton__MEAAXAEBVCMFCRibbonBaseElement___Z(
-    void* /*pThis*/, const void* /*source*/) {}
+    ColorButton* self, const ColorButton* source) {
+    if (!self || self == source || !rs::IsKindOf(source, "CMFCRibbonColorButton")) return;
+    self->color = source->color;
+    self->automatic = source->automatic;
+    self->highlighted = CLR_INVALID;
+    self->colors.Copy(source->colors);
+    self->document.Copy(source->document);
+    self->ranges.Copy(source->ranges);
+    self->hasAutomatic = source->hasAutomatic;
+    self->automaticOnTop = source->automaticOnTop;
+    self->automaticBorder = source->automaticBorder;
+    self->hasOther = source->hasOther;
+    self->grouped = source->grouped;
+    self->simple = source->simple;
+    self->automaticLabel = source->automaticLabel;
+    self->automaticTip = source->automaticTip;
+    self->otherLabel = source->otherLabel;
+    self->otherTip = source->otherTip;
+    self->documentLabel = source->documentLabel;
+    self->box = source->box;
+    self->otherButton = self->autoButton = nullptr;
+    self->CopyGallery(*source);
+}
 
-// RVA 0xf3be0 (mfc140u) allocates 0x5d8 bytes and invokes the default
-// constructor. That constructor is currently a no-op thunk, so returning an
-// allocated but uninitialized object would not reproduce retail behavior.
 // Symbol: ?CreateObject@CMFCRibbonColorButton@@SAPEAVCObject@@XZ
 extern "C" void* MS_ABI impl__CreateObject_CMFCRibbonColorButton__SAPEAVCObject__XZ() {
-    return nullptr;
+    return new ColorButton;
 }
 
-// RVA 0xf42d0 (mfc140u) immediately forwards to CMFCRibbonButton::DrawImage
-// when the simple-button-look flag at +0x594 is set. Otherwise it adjusts the
-// rectangle for DPI/RTL state, draws palette content, and calls this object's
-// vtable entry at byte offset +0x1c8 (slot 57); the full drawing state is not modeled.
 // Symbol: ?DrawImage@CMFCRibbonColorButton@@MEAAXPEAVCDC@@W4RibbonImageType@CMFCRibbonBaseElement@@VCRect@@@Z
 extern "C" void MS_ABI impl__DrawImage_CMFCRibbonColorButton__MEAAXPEAVCDC__W4RibbonImageType_CMFCRibbonBaseElement__VCRect___Z(
-    void* /*pThis*/, void* /*pDC*/, int /*imageType*/, const void* /*rectImage*/) {}
+    ColorButton* self, CDC* dc, CMFCRibbonBaseElement::RibbonImageType type, CRect rect) {
+    if (self) self->DrawImage(dc, type, rect);
+}
 
-// RVA 0xf4760 (mfc140u) stores the automatic label/color/flags, defaults a
-// missing tooltip to the label, and strips '&' from that tooltip. The retail
-// body uses explicit length assignment; SetString preserves the same text while
-// routing the operation through its existing thunk.
 // Symbol: ?EnableAutomaticButton@CMFCRibbonColorButton@@QEAAXPEB_WKH0HH@Z
 extern "C" void MS_ABI impl__EnableAutomaticButton_CMFCRibbonColorButton__QEAAXPEB_WKH0HH_Z(
-    void* pThis, const wchar_t* label, unsigned long colorAutomatic,
-    int enable, const wchar_t* toolTip, int onTop, int drawBorder) {
-    auto* self = static_cast<RibbonColorButtonView*>(pThis);
-    const wchar_t* effectiveLabel = label ? label : L"";
-    impl__SetString___CSimpleStringT__W_00_ATL__QEAAXPEB_W_Z(
-        &self->automaticButtonLabel, effectiveLabel);
-    impl__SetString___CSimpleStringT__W_00_ATL__QEAAXPEB_W_Z(
-        &self->automaticButtonToolTip, toolTip ? toolTip : effectiveLabel);
-    impl__Remove___CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL__QEAAH_W_Z(
-        &self->automaticButtonToolTip, L'&');
-    self->automaticColor = static_cast<std::uint32_t>(colorAutomatic);
-    self->automaticButton = enable;
-    self->automaticButtonOnTop = onTop;
-    self->automaticButtonBorder = drawBorder;
+    ColorButton* self, LPCWSTR label, COLORREF color, BOOL enable, LPCWSTR tooltip, BOOL onTop, BOOL drawBorder) {
+    if (!self) return;
+    self->hasAutomatic = label != nullptr && enable;
+    self->automatic = color;
+    self->automaticLabel = label ? label : L"";
+    self->automaticTip = tooltip ? tooltip : self->automaticLabel.GetString();
+    self->automaticTip.Remove(L'&');
+    self->automaticOnTop = onTop;
+    self->automaticBorder = drawBorder;
 }
 
-// RVA 0xf4830 (mfc140u) enables the other-button flag iff its label is non-null,
-// stores the label and tooltip (defaulting the tooltip to the label), and strips
-// '&' from the tooltip.
 // Symbol: ?EnableOtherButton@CMFCRibbonColorButton@@QEAAXPEB_W0@Z
 extern "C" void MS_ABI impl__EnableOtherButton_CMFCRibbonColorButton__QEAAXPEB_W0_Z(
-    void* pThis, const wchar_t* label, const wchar_t* toolTip) {
-    auto* self = static_cast<RibbonColorButtonView*>(pThis);
-    self->otherButton = label != nullptr;
-    const wchar_t* effectiveLabel = label ? label : L"";
-    impl__SetString___CSimpleStringT__W_00_ATL__QEAAXPEB_W_Z(
-        &self->otherButtonLabel, effectiveLabel);
-    impl__SetString___CSimpleStringT__W_00_ATL__QEAAXPEB_W_Z(
-        &self->otherButtonToolTip, toolTip ? toolTip : effectiveLabel);
-    impl__Remove___CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL__QEAAH_W_Z(
-        &self->otherButtonToolTip, L'&');
+    ColorButton* self, LPCWSTR label, LPCWSTR tooltip) {
+    if (!self) return;
+    self->hasOther = label != nullptr;
+    self->otherLabel = label ? label : L"";
+    self->otherTip = tooltip ? tooltip : self->otherLabel.GetString();
+    self->otherTip.Remove(L'&');
 }
 
-// RVA 0xf5280 (mfc140u) indexes m_Colors first, then m_DocumentColors after
-// subtracting the first array's size; negative/out-of-range indices return -1.
 // Symbol: ?GetColorByIndex@CMFCRibbonColorButton@@IEBAKH@Z
 extern "C" unsigned long MS_ABI impl__GetColorByIndex_CMFCRibbonColorButton__IEBAKH_Z(
-    const void* pThis, int index) {
-    const auto* self = static_cast<const RibbonColorButtonView*>(pThis);
-    if (index < 0) return 0xffffffffUL;
-    if (static_cast<std::int64_t>(index) < self->colors.size) {
-        return static_cast<const std::uint32_t*>(self->colors.data)[index];
-    }
-    const std::int64_t documentIndex =
-        static_cast<std::int64_t>(index) - self->colors.size;
-    if (documentIndex >= self->documentColors.size) return 0xffffffffUL;
-    return static_cast<const std::uint32_t*>(self->documentColors.data)[documentIndex];
+    const ColorButton* self, int index) {
+    return self ? self->Color(index) : CLR_INVALID;
 }
 
-// RVA 0xf4bd0 (mfc140u) returns the highlighted-color member at +0x4fc.
 // Symbol: ?GetHighlightedColor@CMFCRibbonColorButton@@QEBAKXZ
 extern "C" unsigned long MS_ABI impl__GetHighlightedColor_CMFCRibbonColorButton__QEBAKXZ(
-    const void* pThis) {
-    return static_cast<const RibbonColorButtonView*>(pThis)->highlightedColor;
+    const ColorButton* self) {
+    return self ? self->highlighted : CLR_INVALID;
 }
 
-// RVA 0xf5640 (mfc140u) maps the icon index to a color, looks up the color-name
-// table or formats an RGB fallback, and otherwise delegates to the base tooltip.
-// The color-name table and full CString/base-gallery behavior are unavailable;
-// this conservative stub constructs an empty CString result.
 // Symbol: ?GetIconToolTip@CMFCRibbonColorButton@@MEBA?AV?$CStringT@_WV?$StrTraitMFC_DLL@_WV?$ChTraitsCRT@_W@ATL@@@@@ATL@@PEBVCMFCRibbonGalleryIcon@@@Z
-extern "C" void* MS_ABI impl__GetIconToolTip_CMFCRibbonColorButton__MEBA_AV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL__PEBVCMFCRibbonGalleryIcon___Z(
-    void* pRet, const void* /*pThis*/, const void* /*pIcon*/) {
-    return impl___0__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL__QEAA_XZ(pRet);
+extern "C" CString* MS_ABI impl__GetIconToolTip_CMFCRibbonColorButton__MEBA_AV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL__PEBVCMFCRibbonGalleryIcon___Z(
+    const ColorButton* self, CString* result, const CMFCRibbonGalleryIcon* icon) {
+    if (!result) return nullptr;
+    if (!self || !icon) return new (result) CString();
+    return new (result) CString(icon->index < 0 ? icon->Tooltip() : self->ColorText(icon->index));
 }
 
-// RVA 0xf5610 (mfc140u) stores GetColorByIndex(index) in +0x4fc and forwards
-// to the base notification thunk. That base thunk remains a conservative stub,
-// so the parent-ribbon notification itself is not reproduced.
 // Symbol: ?NotifyHighlightListItem@CMFCRibbonColorButton@@MEAAXH@Z
 extern "C" void MS_ABI impl__NotifyHighlightListItem_CMFCRibbonColorButton__MEAAXH_Z(
     void* pThis, int index) {
-    auto* self = static_cast<RibbonColorButtonView*>(pThis);
-    self->highlightedColor = static_cast<std::uint32_t>(
-        impl__GetColorByIndex_CMFCRibbonColorButton__IEBAKH_Z(pThis, index));
-    impl__NotifyHighlightListItem_CMFCRibbonBaseElement__UEAAXH_Z(
-        static_cast<CMFCRibbonBaseElement*>(pThis), index);
+    auto* self = static_cast<ColorButton*>(pThis);
+    if (!self) return;
+    self->highlighted = self->Color(index);
+    impl__NotifyHighlightListItem_CMFCRibbonBaseElement__UEAAXH_Z(self, index);
 }
 
-// RVA 0xf5240 (mfc140u) updates the selected color for valid icon indices and
-// then forwards the click to CMFCRibbonGallery; that sibling thunk is a stub.
 // Symbol: ?OnClickPaletteIcon@CMFCRibbonColorButton@@MEAAXPEAVCMFCRibbonGalleryIcon@@@Z
 extern "C" void MS_ABI impl__OnClickPaletteIcon_CMFCRibbonColorButton__MEAAXPEAVCMFCRibbonGalleryIcon___Z(
-    void* /*pThis*/, void* /*icon*/) {}
+    ColorButton* self, CMFCRibbonGalleryIcon* icon) {
+    if (!self || !icon) return;
+    if (icon->index >= 0) self->Choose(self->Color(icon->index));
+    impl__OnClickPaletteIcon_CMFCRibbonGallery__MEAAXPEAVCMFCRibbonGalleryIcon___Z(self, icon);
+}
 
-// RVA 0xf5120 (mfc140u) recognizes the stored other/automatic button objects;
-// the other-button path runs a temporary menu-command selection flow and returns
-// TRUE, while the automatic-button path updates its selection state but returns
-// FALSE. The popup/menu and temporary command-routing infrastructure is absent.
 // Symbol: ?OnClickPaletteSubItem@CMFCRibbonColorButton@@MEAAHPEAVCMFCRibbonButton@@PEAVCMFCRibbonPanelMenuBar@@@Z
 extern "C" int MS_ABI impl__OnClickPaletteSubItem_CMFCRibbonColorButton__MEAAHPEAVCMFCRibbonButton__PEAVCMFCRibbonPanelMenuBar___Z(
-    void* /*pThis*/, void* /*button*/, void* /*menuBar*/) {
-    return 0;
-}
-
-// RVA 0xf4c70 (mfc140u) distinguishes palette icons from special-button paths,
-// queries the icon at vtable byte offset +0x1b0 (slot 54), adjusts the icon
-// rectangle for selection/group state, then dispatches through byte offset
-// +0x5a0 (slot 180) on the object returned by the helper at RVA 0x9774
-// (mfc140u). Those objects and drawing state are not modeled here.
-// Symbol: ?OnDrawPaletteIcon@CMFCRibbonColorButton@@MEAAXPEAVCDC@@VCRect@@HPEAVCMFCRibbonGalleryIcon@@K@Z
-extern "C" void MS_ABI impl__OnDrawPaletteIcon_CMFCRibbonColorButton__MEAAXPEAVCDC__VCRect__HPEAVCMFCRibbonGalleryIcon__K_Z(
-    void* /*pThis*/, void* /*pDC*/, const void* /*rect*/, int /*iconIndex*/,
-    void* /*icon*/, unsigned long /*textColor*/) {}
-
-// The Unicode symbol is absent from the --u map; its ANSI twin at RVA 0xf59f0
-// (mfc140) builds palette icons and automatic/other popup buttons, then updates
-// gallery layout. Those gallery/menu layouts and callback paths are not modeled.
-// Symbol: ?OnShowPopupMenu@CMFCRibbonColorButton@@MEAAXXZ
-extern "C" void MS_ABI impl__OnShowPopupMenu_CMFCRibbonColorButton__MEAAXXZ(void* /*pThis*/) {}
-
-// The Unicode symbol is absent from the --u map; its byte-identical ANSI twin
-// at RVA 0xf5ff0 (mfc140) clears the color array and group-range allocation,
-// resets the group flag, then dispatches the gallery vtable slot at +0x510.
-// Symbol: ?RemoveAllColorGroups@CMFCRibbonColorButton@@QEAAXXZ
-extern "C" void MS_ABI impl__RemoveAllColorGroups_CMFCRibbonColorButton__QEAAXXZ(
-    void* pThis) {
-    if (!pThis) return;
-
-    auto* self = static_cast<RibbonColorButtonView*>(pThis);
-    if (self->colors.data) std::free(self->colors.data);
-    self->colors.data = nullptr;
-    self->colors.size = 0;
-    self->colors.capacity = 0;
-
-    if (self->contiguousColumnRanges.data) {
-        std::free(self->contiguousColumnRanges.data);
-    }
-    self->contiguousColumnRanges.data = nullptr;
-    self->contiguousColumnRanges.size = 0;
-    self->contiguousColumnRanges.capacity = 0;
-    self->hasGroups = 0;
-
-    using GalleryUpdate = void (MS_ABI *)(void*);
-    void** vtable = *static_cast<void***>(pThis);
-    auto update = reinterpret_cast<GalleryUpdate>(vtable[0x510 / sizeof(void*)]);
-    update(pThis);
-}
-
-// The Unicode symbol is absent from the --u map; its ANSI twin at RVA 0xf5280
-// (mfc140) delegates to base accessibility, sets role 0x3a, and formats the
-// selected RGB value. The base thunk is currently a stub, so only this derived
-// role/name portion can be reproduced here.
-// Symbol: ?SetACCData@CMFCRibbonColorButton@@UEAAHPEAVCWnd@@AEAVCAccessibilityData@@@Z
-extern "C" int MS_ABI impl__SetACCData_CMFCRibbonColorButton__UEAAHPEAVCWnd__AEAVCAccessibilityData___Z(
-    void* pThis, CWnd* pParent, CAccessibilityData* pData) {
-    if (!pThis || !pData) return FALSE;
-
-    (void)impl__SetACCData_CMFCRibbonBaseElement__UEAAHPEAVCWnd__AEAVCAccessibilityData___Z(
-        static_cast<CMFCRibbonBaseElement*>(pThis), pParent, *pData);
-
-    const auto color = static_cast<const RibbonColorButtonView*>(pThis)->color;
-    wchar_t rgb[32];
-    std::swprintf(rgb, sizeof(rgb) / sizeof(rgb[0]), L"RGB(%u, %u, %u)",
-        color & 0xffu, (color >> 8) & 0xffu, (color >> 16) & 0xffu);
-    pData->m_nAccRole = 0x3a;
-    impl__SetString___CSimpleStringT__W_00_ATL__QEAAXPEB_W_Z(&pData->m_strAccName, rgb);
+    ColorButton* self, CMFCRibbonButton* button, CMFCRibbonPanelMenuBar* /*menu*/) {
+    if (!self || !button) return FALSE;
+    auto* item = button->GetOriginal() ? button->GetOriginal() : button;
+    if (item == self->autoButton) self->Choose(CLR_INVALID);
+    else if (item == self->otherButton) {
+        static COLORREF custom[16]{};
+        CHOOSECOLORW choice{sizeof choice};
+        auto* bar = self->GetTopLevelRibbonBar();
+        choice.hwndOwner = bar ? bar->GetSafeHwnd() : nullptr;
+        choice.rgbResult = self->color == CLR_INVALID ? self->automatic : self->color;
+        choice.lpCustColors = custom;
+        choice.Flags = CC_FULLOPEN | CC_RGBINIT;
+        if (!::ChooseColorW(&choice)) return TRUE;
+        self->Choose(choice.rgbResult);
+    } else return FALSE;
+    impl__NotifyCommand_CMFCRibbonBaseElement__QEAAHH_Z(self, FALSE);
     return TRUE;
 }
 
-// The Unicode symbol is absent from the --u map; the ANSI twin at RVA 0xf6070
-// (mfc140) scales CSize using module DPI state, writes +0x5d0 and updates gallery
-// sizing fields at +0x350/+0x354. The DPI state and gallery sizing path are not
-// modeled here.
+// Symbol: ?OnDrawPaletteIcon@CMFCRibbonColorButton@@MEAAXPEAVCDC@@VCRect@@HPEAVCMFCRibbonGalleryIcon@@K@Z
+extern "C" void MS_ABI impl__OnDrawPaletteIcon_CMFCRibbonColorButton__MEAAXPEAVCDC__VCRect__HPEAVCMFCRibbonGalleryIcon__K_Z(
+    ColorButton* self, CDC* dc, CRect rect, int index, CMFCRibbonGalleryIcon* icon, COLORREF /*text*/) {
+    if (self) self->DrawCell(dc, rect, index, icon);
+}
+
+// Symbol: ?OnShowPopupMenu@CMFCRibbonColorButton@@MEAAXXZ
+extern "C" void MS_ABI impl__OnShowPopupMenu_CMFCRibbonColorButton__MEAAXXZ(void* pThis) {
+    auto* self = static_cast<ColorButton*>(pThis);
+    if (!self) return;
+    self->RemoveIcons();
+    impl__RemoveAllSubItems_CMFCRibbonButton__QEAAXXZ(self);
+    self->autoButton = self->otherButton = nullptr;
+    if (self->hasAutomatic) {
+        self->autoButton = new CMFCRibbonButton(self->GetID(), self->automaticLabel);
+        rs::State(self->autoButton).bIsChecked = self->color == CLR_INVALID;
+        impl__AddSubItem_CMFCRibbonGallery__QEAAXPEAVCMFCRibbonBaseElement__HH_Z(
+            self, self->autoButton, -1, self->automaticOnTop);
+    }
+    if (self->hasOther) {
+        self->otherButton = new CMFCRibbonButton(self->GetID(), self->otherLabel);
+        impl__AddSubItem_CMFCRibbonGallery__QEAAXPEAVCMFCRibbonBaseElement__HH_Z(
+            self, self->otherButton, -1, FALSE);
+    }
+    self->icons = static_cast<int>(self->colors.GetCount());
+    const auto groups = self->groupNames.GetCount();
+    if (self->document.GetCount())
+        impl__AddGroup_CMFCRibbonGallery__QEAAXPEB_WH_Z(self, self->documentLabel,
+            static_cast<int>(self->document.GetCount()));
+    self->ShowPalette();
+    self->groupNames.SetSize(groups);
+    self->groupStarts.SetSize(groups);
+}
+
+// Symbol: ?RemoveAllColorGroups@CMFCRibbonColorButton@@QEAAXXZ
+extern "C" void MS_ABI impl__RemoveAllColorGroups_CMFCRibbonColorButton__QEAAXXZ(
+    void* pThis) {
+    if (pThis) ResetGroups(*static_cast<ColorButton*>(pThis));
+}
+
+// Symbol: ?SetACCData@CMFCRibbonColorButton@@UEAAHPEAVCWnd@@AEAVCAccessibilityData@@@Z
+extern "C" int MS_ABI impl__SetACCData_CMFCRibbonColorButton__UEAAHPEAVCWnd__AEAVCAccessibilityData___Z(
+    ColorButton* self, CWnd* parent, CAccessibilityData* data) {
+    if (!self || !data || !impl__SetACCData_CMFCRibbonBaseElement__UEAAHPEAVCWnd__AEAVCAccessibilityData___Z(
+        self, parent, *data)) return FALSE;
+    data->m_nAccRole = ROLE_SYSTEM_BUTTONDROPDOWNGRID;
+    if (self->color == CLR_INVALID) data->m_strAccValue = self->automaticLabel;
+    else data->m_strAccValue.Format(L"RGB(%d, %d, %d)", GetRValue(self->color),
+                                    GetGValue(self->color), GetBValue(self->color));
+    return TRUE;
+}
+
 // Symbol: ?SetColorBoxSize@CMFCRibbonColorButton@@QEAAXVCSize@@@Z
 extern "C" void MS_ABI impl__SetColorBoxSize_CMFCRibbonColorButton__QEAAXVCSize___Z(
-    void* /*pThis*/, long long /*sizeBox*/) {}
+    ColorButton* self, CSize size) {
+    if (!self) return;
+    self->box = size;
+    self->paletteImages.SetImageSize(size, FALSE);
+    self->PositionIcons(nullptr);
+}
 
-// The ANSI twin at RVA 0xf57a0 (mfc140) stores the label and replaces the
-// document-color array. This class's constructors are currently no-op thunks,
-// so its CString/CArray subobjects are not initialized for safe mutation here.
-// Keep this entry stubbed rather than calling CString/CArray operations on
-// potentially uninitialized storage.
 // Symbol: ?SetDocumentColors@CMFCRibbonColorButton@@QEAAXPEB_WAEAV?$CList@KK@@@Z
 extern "C" void MS_ABI impl__SetDocumentColors_CMFCRibbonColorButton__QEAAXPEB_WAEAV__CList_KK___Z(
-    void* /*pThis*/, const wchar_t* /*label*/, void* /*colors*/) {}
+    ColorButton* self, LPCWSTR label, Colors& colors) {
+    if (!self) return;
+    self->documentLabel = label ? label : L"";
+    self->document.RemoveAll();
+    auto position = colors.GetHeadPosition();
+    while (position.pNode) self->document.Add(colors.GetNext(position));
+}
 
-// The Unicode symbol is absent from the --u map; the ANSI twin at RVA 0xf5730
-// (mfc140) optionally sets a default box size, clears the regular-color array,
-// and copies palette entries. The CPalette-to-array path is not modeled here.
 // Symbol: ?SetPalette@CMFCRibbonColorButton@@QEAAXPEAVCPalette@@@Z
 extern "C" void MS_ABI impl__SetPalette_CMFCRibbonColorButton__QEAAXPEAVCPalette___Z(
-    void* /*pThis*/, void* /*palette*/) {}
+    ColorButton* self, CPalette* palette) {
+    if (!self || self->grouped) return;
+    const auto handle = static_cast<HPALETTE>(palette ? palette->GetSafeHandle() : ::GetStockObject(DEFAULT_PALETTE));
+    WORD count = 0;
+    if (!handle || !::GetObjectW(handle, sizeof count, &count)) return;
+    std::vector<PALETTEENTRY> entries(count);
+    UINT loaded = ::GetPaletteEntries(handle, 0, count, entries.data());
+    self->colors.RemoveAll();
+    for (UINT i = 0; i < loaded; ++i) {
+        const auto& entry = entries[i];
+        self->colors.Add(RGB(entry.peRed, entry.peGreen, entry.peBlue));
+    }
+    if (palette) self->box = CSize(16, 16);
+    self->icons = static_cast<int>(loaded);
+    self->RemoveIcons();
+}
 
-// The Unicode symbol is absent from the --u map; the ANSI twin at RVA 0xf5100
-// (mfc140) updates the selected color, propagates it to related ribbon elements,
-// and invalidates the owning UI. Those parent and element layouts are not modeled.
 // Symbol: ?UpdateColor@CMFCRibbonColorButton@@QEAAXK@Z
 extern "C" void MS_ABI impl__UpdateColor_CMFCRibbonColorButton__QEAAXK_Z(
-    void* /*pThis*/, unsigned long /*color*/) {}
+    ColorButton* self, COLORREF color) {
+    if (self) self->Choose(color);
+}
