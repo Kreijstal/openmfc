@@ -1074,7 +1074,6 @@ extern "C" void MS_ABI impl__GetProperty_COleDispatchDriver__QEBAXJGPEAX_Z(
 
 
 
-std::vector<DocumentState> g_documentStates;
 std::list<ClientItemState> g_clientItemStates;
 std::vector<ServerDocState> g_serverDocStates;
 std::vector<ServerItemState> g_serverItemStates;
@@ -1101,22 +1100,6 @@ CString FindFactoryLicense(REFCLSID clsid, const CString& fallbackProgId) {
 }
 BSTR AllocateLicenseBstr(const CString& value) {
     return value.IsEmpty() ? nullptr : ::SysAllocString(value.GetString());
-}
-DocumentState* GetDocumentState(COleDocument* document, bool create) {
-    if (!document) return nullptr;
-    for (DocumentState& state : g_documentStates) {
-        if (state.document == document) return &state;
-    }
-    if (!create) return nullptr;
-    g_documentStates.push_back(DocumentState());
-    g_documentStates.back().document = document;
-    return &g_documentStates.back();
-}
-void RemoveDocumentState(COleDocument* document) {
-    g_documentStates.erase(
-        std::remove_if(g_documentStates.begin(), g_documentStates.end(),
-                       [document](const DocumentState& state) { return state.document == document; }),
-        g_documentStates.end());
 }
 ClientItemState* GetClientItemState(COleClientItem* item, bool create) {
     if (!item) return nullptr;
@@ -1263,17 +1246,14 @@ void RemoveOleControlState(COleControl* control) {
     g_oleControlStates.erase(it, g_oleControlStates.end());
 }
 void AddDocumentItem(COleDocument* document, COleClientItem* item) {
-    DocumentState* state = GetDocumentState(document, true);
-    if (!state || !item) return;
-    if (std::find(state->items.begin(), state->items.end(), item) == state->items.end()) {
-        state->items.push_back(item);
-    }
+    if (!document || !item) return;
+    if (!document->m_docItemList.Find(item).pNode) document->m_docItemList.AddTail(item);
     item->m_pDocument = document;
 }
 void RemoveDocumentItem(COleDocument* document, COleClientItem* item) {
-    DocumentState* state = GetDocumentState(document, false);
-    if (!state || !item) return;
-    state->items.erase(std::remove(state->items.begin(), state->items.end(), item), state->items.end());
+    if (!document || !item) return;
+    auto pos = document->m_docItemList.Find(item);
+    if (pos.pNode) document->m_docItemList.RemoveAt(pos);
     if (item->m_pDocument == document) item->m_pDocument = nullptr;
 }
 void AddServerDocItem(COleServerDoc* document, COleServerItem* item) {
@@ -1282,6 +1262,7 @@ void AddServerDocItem(COleServerDoc* document, COleServerItem* item) {
     if (std::find(state->items.begin(), state->items.end(), item) == state->items.end()) {
         state->items.push_back(item);
     }
+    if (!document->m_docItemList.Find(item).pNode) document->m_docItemList.AddTail(item);
     item->m_pServerDoc = document;
     item->m_pDocument = document;
 }
@@ -1289,6 +1270,8 @@ void RemoveServerDocItem(COleServerDoc* document, COleServerItem* item) {
     ServerDocState* state = GetServerDocState(document, false);
     if (!state || !item) return;
     state->items.erase(std::remove(state->items.begin(), state->items.end(), item), state->items.end());
+    auto pos = document->m_docItemList.Find(item);
+    if (pos.pNode) document->m_docItemList.RemoveAt(pos);
     if (item->m_pServerDoc == document) item->m_pServerDoc = nullptr;
     if (item->m_pDocument == document) item->m_pDocument = nullptr;
 }

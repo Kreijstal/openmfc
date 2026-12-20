@@ -913,19 +913,6 @@ static_assert(sizeof(RetailCOleControlSiteLayout) == 0x180,
 } } }
 
 namespace openmfc { namespace detail { namespace olecore {
-struct DocumentState {
-    COleDocument* document = nullptr;
-    std::vector<COleClientItem*> items;
-    UINT nextItemNumber = 1;                 // retail seed is document +0x1b8
-    BOOL lastVisible = FALSE;                // retail document +0x1bc
-    IStorage* rootStorage = nullptr;          // borrowed retail document +0x1c8
-    BOOL sameAsLoad = TRUE;
-    CString storageName;
-    DVTARGETDEVICE* targetDevice = nullptr;
-};
-} } }
-
-namespace openmfc { namespace detail { namespace olecore {
 struct ContainerMenuMerge {
     MenuResource source;
     MenuResource help;
@@ -1037,7 +1024,6 @@ struct OleControlState {
 namespace openmfc { namespace detail { namespace olecore {
 } } }
 namespace openmfc { namespace detail { namespace olecore {
-extern std::vector<DocumentState> g_documentStates;
 } } }
 namespace openmfc { namespace detail { namespace olecore {
 extern std::list<ClientItemState> g_clientItemStates;
@@ -1074,11 +1060,9 @@ namespace openmfc { namespace detail { namespace olecore {
 } } }
 
 namespace openmfc { namespace detail { namespace olecore {
-DocumentState* GetDocumentState(COleDocument* document, bool create);
 } } }
 
 namespace openmfc { namespace detail { namespace olecore {
-void RemoveDocumentState(COleDocument* document);
 } } }
 
 namespace openmfc { namespace detail { namespace olecore {

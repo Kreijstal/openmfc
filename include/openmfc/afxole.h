@@ -1213,24 +1213,15 @@ public:
     void OnUpdatePasteMenu(CCmdUI* pCmdUI);
 
 public:
-    BOOL m_bCompoundFile;
-    BOOL m_bRemember;
-
-    // Retail document-file members that overlap the existing 96-byte pad.
-    // CString is kept as same-size storage: this class's current constructor
-    // does not construct the embedded CString representation.
-    struct RetailTailStorage {
-        BYTE m_reserved_188[0x40];              // through +0x1c8; COleDocument ctor RVA 0x253e90 (mfc140u)
-        IStorage* m_lpRootStg;                  // +0x1c8; COleClientItem::GetItemStorageCompound RVA 0x245aa0 (mfc140u)
-        BOOL m_bSameAsLoad;                     // +0x1d0; ctor RVA 0x253e90 (mfc140u)
-        BOOL m_bRememberRetail;                 // +0x1d4; ctor RVA 0x253e90 (mfc140u)
-        void* m_strStorageNameStorage;          // CString +0x1d8; ctor RVA 0x253e90 (mfc140u)
-        DVTARGETDEVICE* m_ptd;                  // +0x1e0; ctor RVA 0x253e90 (mfc140u)
-    };
-    union {
-        RetailTailStorage m_retailTail;
-        char _coledocument_padding[96];
-    };
+    CObList m_docItemList;
+    DWORD m_dwNextItemNumber = 1;
+    BOOL m_bLastVisible = FALSE;
+    BOOL m_bCompoundFile = FALSE;
+    IStorage* m_lpRootStg = nullptr;
+    BOOL m_bSameAsLoad = TRUE;
+    BOOL m_bRemember = TRUE;
+    CString m_strStorageName;
+    DVTARGETDEVICE* m_ptd = nullptr;
 };
 
 //=============================================================================

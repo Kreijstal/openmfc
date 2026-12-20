@@ -7,6 +7,8 @@
 #define OPENMFC_APPCORE_IMPL
 
 #include "detail/OlecoreSupport.h"
+#include "detail/OleStorage.h"
+#include "detail/OleClientCreation.h"
 #include "detail/CCmdTargetVirtualsSupport.h"
 #include "detail/FrameLifetimeSupport.h"
 #include <memory>
@@ -22,7 +24,18 @@
   #define MS_ABI
 #endif
 
-// Forward declarations for impl functions referenced from other impls below.
+// (mangled: ?AfxMessageBox@@YAHIII@Z)
+extern "C" int MS_ABI impl__AfxMessageBox__YAHIII_Z(UINT nIDPrompt, UINT nType,
+                                                    UINT nIDHelp);
+
+// ---- forward declarations for impl_ functions defined later in this file ----
+extern "C" void MS_ABI impl__WriteItemCompound_COleClientItem__QEAAXAEAVCArchive___Z(
+    COleClientItem* pThis, CArchive& /*ar*/);
+extern "C" void MS_ABI impl__WriteItemFlat_COleClientItem__QEAAXAEAVCArchive___Z(
+    COleClientItem* pThis, CArchive& /*ar*/);
+extern "C" void MS_ABI impl__ReadItem_COleClientItem__UEAAXAEAVCArchive___Z(
+        COleClientItem* item, CArchive& ar);
+
 extern "C" int MS_ABI impl__FinishCreate_COleClientItem__MEAAHJ_Z(
         COleClientItem* pThis, long hr);
 extern "C" DWORD MS_ABI impl__GetNewItemNumber_COleClientItem__QEAAKXZ(COleClientItem*);
@@ -98,203 +111,215 @@ void FormatClientItemName(wchar_t* buffer, unsigned int cchBuffer, DWORD itemNum
 }
 }
 
-//=============================================================================
-// Wave 2: COleClientItem methods (30 exports).
-//
-// Each implementation is an extern "C" ms_abi function named impl_<mangled>
-// with the MSVC-retail parameter list passed explicitly (first parameter is
-// the COleClientItem "this" pointer).  The build script scans the
-// "// Symbol:" comments below and excludes those symbols from the generated
-// weak stubs, so these strong definitions take effect.
-//
-extern "C" int MS_ABI impl__CanCloseFrame_CDocument__UEAAHPEAVCFrameWnd___Z(
-    CDocument* pThis, CFrameWnd* pFrameWnd);
-// AfxMessageBox(UINT,UINT,UINT) — impl defined in strcore.cpp
-// (mangled: ?AfxMessageBox@@YAHIII@Z)
-extern "C" int MS_ABI impl__AfxMessageBox__YAHIII_Z(UINT nIDPrompt, UINT nType,
-                                                    UINT nIDHelp);
+extern "C" void MS_ABI impl__UpdateItemType_COleClientItem__QEAAXXZ(COleClientItem*);
+extern "C" void MS_ABI impl__GetItemStorage_COleClientItem__UEAAXXZ(COleClientItem*);
+extern "C" void MS_ABI impl__GetObjectDescriptorData_COleClientItem__IEAAXPEAUtagPOINT__PEAUtagSIZE__PEAUtagSTGMEDIUM___Z(
+    COleClientItem*, POINT*, SIZE*, STGMEDIUM*);
+extern "C" int MS_ABI impl__GetLinkSourceData_COleClientItem__IEAAHPEAUtagSTGMEDIUM___Z(COleClientItem*, STGMEDIUM*);
 
-// ---- forward declarations for impl_ functions defined later in this file ----
-extern "C" void MS_ABI impl__WriteItemCompound_COleClientItem__QEAAXAEAVCArchive___Z(
-    COleClientItem* pThis, CArchive& /*ar*/);
-extern "C" void MS_ABI impl__WriteItemFlat_COleClientItem__QEAAXAEAVCArchive___Z(
-    COleClientItem* pThis, CArchive& /*ar*/);
+namespace {
+using namespace openmfc::detail::storage;
 
-// SDK clients and the storage helpers share the same in-place COM pointers.
-// Only additional OpenMFC caches are kept in ClientItemState.
+IOleClientSite* StorageSite(COleClientItem* item) {
+    if (item->IsKindOf(CRichEditCntrItem::GetThisClass()))
+        return static_cast<CRichEditCntrItem*>(item)->CRichEditCntrItem::GetClientSite();
+    return &item->m_retailTail.m_xOleClientSite;
+}
+
+void CheckStorage(HRESULT result) {
+    if (FAILED(result)) AfxThrowOleException(result);
+}
+
+void SetStorage(COleClientItem* item, IStorage* storage, ILockBytes* backing) {
+    if (auto* previous = std::exchange(item->m_lpStorage, storage)) previous->Release();
+    if (auto* bytes = std::exchange(item->m_lpLockBytes, backing)) bytes->Release();
+}
+
+HRESULT CreateSubstorage(COleClientItem* item, IStorage** storage) {
+    auto* doc = item->GetDocument();
+    if (!doc) return E_UNEXPECTED;
+    if (!doc->m_lpRootStg) {
+        HRESULT hr = ::StgCreateDocfile(nullptr, STGM_DELETEONRELEASE | STGM_CREATE | STGM_SHARE_EXCLUSIVE |
+                                        STGM_READWRITE, 0, &doc->m_lpRootStg);
+        if (FAILED(hr)) return hr;
+    }
+    WCHAR name[32];
+    FormatClientItemName(name, _countof(name), item->m_dwItemNumber);
+    return doc->m_lpRootStg->CreateStorage(name, STGM_TRANSACTED | STGM_CREATE | STGM_SHARE_EXCLUSIVE |
+                                          STGM_READWRITE, 0, 0, storage);
+}
+
+// Save to the object's current storage or to a separate destination. During
+// compound Save As the document calls SaveCompleted only after committing.
+HRESULT SaveObject(COleClientItem* item, IStorage* dest, bool deferCompletion) {
+    if (!dest) return STG_E_INVALIDPOINTER;
+    auto persist = Query<IPersistStorage>(item->m_lpObject);
+    const bool same = dest == item->m_lpStorage;
+    HRESULT hr = S_OK;
+    if (persist) {
+        hr = ::OleSave(persist.get(), dest, same);
+        if (FAILED(hr)) return hr;
+    } else if (!same && item->m_lpStorage) {
+        hr = item->m_lpStorage->CopyTo(0, nullptr, nullptr, dest);
+        if (FAILED(hr)) return hr;
+    } else if (!item->m_lpStorage) return E_NOINTERFACE;
+    hr = dest->Commit(STGC_DEFAULT);
+    if (persist) {
+        if (SUCCEEDED(hr) && deferCompletion) item->m_bNeedCommit = TRUE;
+        else {
+            const HRESULT completed = persist->SaveCompleted(nullptr);
+            if (SUCCEEDED(hr)) hr = completed;
+        }
+    }
+    return hr;
+}
+
+HRESULT LoadObject(COleClientItem* item, IStorage* storage, ILockBytes* bytes) {
+    IOleObject* object = nullptr;
+    HRESULT result = ::OleLoad(storage, IID_IOleObject, StorageSite(item), reinterpret_cast<void**>(&object));
+    if (FAILED(result)) return result;
+    if (!object) return E_NOINTERFACE;
+    item->COleClientItem::Release(OLECLOSE_NOSAVE);
+    item->m_lpObject = object;
+    storage->AddRef();
+    if (bytes) bytes->AddRef();
+    SetStorage(item, storage, bytes);
+    return S_OK;
+}
+
+void WriteStorageBytes(CArchive& ar, ILockBytes* bytes) {
+    STATSTG stat{};
+    CheckStorage(bytes->Stat(&stat, STATFLAG_NONAME));
+    if (stat.cbSize.HighPart) AfxThrowArchiveException(CArchiveException::badIndex, nullptr);
+    DWORD length = stat.cbSize.LowPart;
+    ar.Write(&length, sizeof(length));
+    BYTE chunk[16384];
+    for (DWORD pos = 0; pos < length;) {
+        const ULONG count = (std::min)(length - pos, static_cast<DWORD>(sizeof(chunk)));
+        ULARGE_INTEGER offset{};
+        offset.LowPart = pos;
+        ULONG got = 0;
+        CheckStorage(bytes->ReadAt(offset, chunk, count, &got));
+        if (got != count) AfxThrowOleException(STG_E_READFAULT);
+        ar.Write(chunk, got);
+        pos += got;
+    }
+}
+
+void ReadStorageBytes(CArchive& ar, ILockBytes* bytes) {
+    DWORD length = 0;
+    if (ar.Read(&length, sizeof(length)) != sizeof(length))
+        AfxThrowArchiveException(CArchiveException::endOfFile, nullptr);
+    BYTE chunk[16384];
+    for (DWORD pos = 0; pos < length;) {
+        const ULONG count = (std::min)(length - pos, static_cast<DWORD>(sizeof(chunk)));
+        if (ar.Read(chunk, count) != count) AfxThrowArchiveException(CArchiveException::endOfFile, nullptr);
+        ULARGE_INTEGER offset{};
+        offset.LowPart = pos;
+        ULONG written = 0;
+        CheckStorage(bytes->WriteAt(offset, chunk, count, &written));
+        if (written != count) AfxThrowOleException(STG_E_WRITEFAULT);
+        pos += written;
+    }
+}
+
+template<class Create>
+BOOL CreateOleObject(COleClientItem* item, OLERENDER render, CLIPFORMAT cf, FORMATETC* supplied, Create create) {
+    item->COleClientItem::Close(OLECLOSE_NOSAVE);
+    EnsureItemNumber(item);
+    impl__GetItemStorage_COleClientItem__UEAAXXZ(item);
+    FORMATETC format{};
+    if (!supplied && cf && render == OLERENDER_FORMAT) {
+        format = MakeFormatEtc(cf, nullptr);
+        supplied = &format;
+    }
+    auto* site = StorageSite(item);
+    HRESULT result = create(supplied, site, item->m_lpStorage, reinterpret_cast<void**>(&item->m_lpObject));
+    return impl__FinishCreate_COleClientItem__MEAAHJ_Z(item, result);
+}
+
+BOOL CreateFromSource(COleClientItem* item, COleDataObject* source, OLERENDER render,
+                      CLIPFORMAT cf, FORMATETC* format, bool link, bool picture) {
+    if (!item || !source) return FALSE;
+    Owner<IDataObject> data(source->GetIDataObject(TRUE));
+    if (!data) return FALSE;
+    return CreateOleObject(item, render, cf, format,
+        [&](FORMATETC* fmt, IOleClientSite* site, IStorage* storage, void** object) {
+            if (link) return ::OleCreateLinkFromData(data.get(), IID_IOleObject, render, fmt, site, storage, object);
+            if (picture) return ::OleCreateStaticFromData(data.get(), IID_IOleObject, render, fmt, site, storage, object);
+            return ::OleCreateFromData(data.get(), IID_IOleObject, render, fmt, site, storage, object);
+        });
+}
+}
 
 // Symbol: ?CreateFromFile@COleClientItem@@QEAAHPEB_WAEBU_GUID@@W4tagOLERENDER@@GPEAUtagFORMATETC@@@Z
 extern "C" int MS_ABI impl__CreateFromFile_COleClientItem__QEAAHPEB_WAEBU_GUID__W4tagOLERENDER__GPEAUtagFORMATETC___Z(
         COleClientItem* pThis, const wchar_t* lpszFileName, const GUID& clsid,
         OLERENDER render, unsigned short cfFormat, FORMATETC* lpFormatEtc) {
-    if (!pThis) return FALSE;
-    if (!lpszFileName) return FALSE;
-    pThis->Close(OLECLOSE_NOSAVE);
-
-    FORMATETC formatEtc;
-    memset(&formatEtc, 0, sizeof(formatEtc));
-    LPFORMATETC lpFormatEtcUsed = lpFormatEtc;
-    if (render == OLERENDER_DRAW && lpFormatEtcUsed == nullptr) {
-        // Default to a metafile draw aspect (matches retail behavior).
-        formatEtc.cfFormat = CF_METAFILEPICT;
-        formatEtc.dwAspect = DVASPECT_CONTENT;
-        formatEtc.lindex = -1;
-        formatEtc.tymed = TYMED_MFPICT;
-        lpFormatEtcUsed = &formatEtc;
-    } else if (render == OLERENDER_FORMAT && lpFormatEtcUsed == nullptr && cfFormat != 0) {
-        formatEtc.cfFormat = (CLIPFORMAT)cfFormat;
-        formatEtc.dwAspect = DVASPECT_CONTENT;
-        formatEtc.lindex = -1;
-        formatEtc.tymed = TYMED_HGLOBAL;
-        lpFormatEtcUsed = &formatEtc;
-    }
-
-    HRESULT hr = OleCreateFromFile(clsid, lpszFileName, IID_IOleObject, render,
-                                   lpFormatEtcUsed, nullptr, nullptr,
-                                   reinterpret_cast<void**>(&pThis->m_lpObject));
-    if (FAILED(hr) || !pThis->m_lpObject) {
-        pThis->m_lpObject = nullptr;
-        pThis->AuxiliaryState().link = nullptr;
-        return FALSE;
-    }
-    return impl__FinishCreate_COleClientItem__MEAAHJ_Z(pThis, hr);
+    if (!pThis || !lpszFileName || !*lpszFileName) return FALSE;
+    return CreateOleObject(pThis, render, cfFormat, lpFormatEtc,
+        [&](FORMATETC* format, IOleClientSite* site, IStorage* storage, void** object) {
+            return ::OleCreateFromFile(clsid, lpszFileName, IID_IOleObject, render, format, site, storage, object);
+        });
 }
 // Symbol: ?CreateLinkFromFile@COleClientItem@@QEAAHPEB_WW4tagOLERENDER@@GPEAUtagFORMATETC@@@Z
 extern "C" int MS_ABI impl__CreateLinkFromFile_COleClientItem__QEAAHPEB_WW4tagOLERENDER__GPEAUtagFORMATETC___Z(
         COleClientItem* pThis, const wchar_t* lpszFileName, OLERENDER render,
         unsigned short cfFormat, FORMATETC* lpFormatEtc) {
-    if (!pThis) return FALSE;
-    if (!lpszFileName) return FALSE;
-    pThis->Close(OLECLOSE_NOSAVE);
-
-    FORMATETC formatEtc;
-    memset(&formatEtc, 0, sizeof(formatEtc));
-    LPFORMATETC lpFormatEtcUsed = lpFormatEtc;
-    if (render == OLERENDER_DRAW && lpFormatEtcUsed == nullptr) {
-        formatEtc.cfFormat = CF_METAFILEPICT;
-        formatEtc.dwAspect = DVASPECT_CONTENT;
-        formatEtc.lindex = -1;
-        formatEtc.tymed = TYMED_MFPICT;
-        lpFormatEtcUsed = &formatEtc;
-    } else if (render == OLERENDER_FORMAT && lpFormatEtcUsed == nullptr && cfFormat != 0) {
-        formatEtc.cfFormat = (CLIPFORMAT)cfFormat;
-        formatEtc.dwAspect = DVASPECT_CONTENT;
-        formatEtc.lindex = -1;
-        formatEtc.tymed = TYMED_HGLOBAL;
-        lpFormatEtcUsed = &formatEtc;
-    }
-
-    HRESULT hr = OleCreateLinkToFile(lpszFileName, IID_IOleObject, render,
-                                     lpFormatEtcUsed, nullptr, nullptr,
-                                     reinterpret_cast<void**>(&pThis->m_lpObject));
-    if (FAILED(hr) || !pThis->m_lpObject) {
-        pThis->m_lpObject = nullptr;
-        pThis->AuxiliaryState().link = nullptr;
-        return FALSE;
-    }
-    pThis->m_lpObject->QueryInterface(IID_IOleLink, reinterpret_cast<void**>(&pThis->AuxiliaryState().link));
-    return impl__FinishCreate_COleClientItem__MEAAHJ_Z(pThis, hr);
+    if (!pThis || !lpszFileName || !*lpszFileName) return FALSE;
+    return CreateOleObject(pThis, render, cfFormat, lpFormatEtc,
+        [&](FORMATETC* format, IOleClientSite* site, IStorage* storage, void** object) {
+            return ::OleCreateLinkToFile(lpszFileName, IID_IOleObject, render, format, site, storage, object);
+        });
 }
 // Symbol: ?CreateLinkFromData@COleClientItem@@QEAAHPEAVCOleDataObject@@W4tagOLERENDER@@GPEAUtagFORMATETC@@@Z
 extern "C" int MS_ABI impl__CreateLinkFromData_COleClientItem__QEAAHPEAVCOleDataObject__W4tagOLERENDER__GPEAUtagFORMATETC___Z(
         COleClientItem* pThis, COleDataObject* pDataObject, OLERENDER render,
         unsigned short cfFormat, FORMATETC* lpFormatEtc) {
-    if (!pThis || !pDataObject) return FALSE;
-    IDataObject* pData = pDataObject->GetIDataObject(TRUE);
-    if (!pData) return FALSE;
-    pThis->Close(OLECLOSE_NOSAVE);
-
-    FORMATETC formatEtc;
-    memset(&formatEtc, 0, sizeof(formatEtc));
-    LPFORMATETC lpFormatEtcUsed = lpFormatEtc;
-    if (render == OLERENDER_DRAW && lpFormatEtcUsed == nullptr) {
-        formatEtc.cfFormat = CF_METAFILEPICT;
-        formatEtc.dwAspect = DVASPECT_CONTENT;
-        formatEtc.lindex = -1;
-        formatEtc.tymed = TYMED_MFPICT;
-        lpFormatEtcUsed = &formatEtc;
-    } else if (render == OLERENDER_FORMAT && lpFormatEtcUsed == nullptr && cfFormat != 0) {
-        formatEtc.cfFormat = (CLIPFORMAT)cfFormat;
-        formatEtc.dwAspect = DVASPECT_CONTENT;
-        formatEtc.lindex = -1;
-        formatEtc.tymed = TYMED_HGLOBAL;
-        lpFormatEtcUsed = &formatEtc;
-    }
-
-    HRESULT hr = OleCreateLinkFromData(pData, IID_IOleObject, render, lpFormatEtcUsed,
-                                       nullptr, nullptr,
-                                       reinterpret_cast<void**>(&pThis->m_lpObject));
-    pData->Release();
-    if (FAILED(hr) || !pThis->m_lpObject) {
-        pThis->m_lpObject = nullptr;
-        pThis->AuxiliaryState().link = nullptr;
-        return FALSE;
-    }
-    pThis->m_lpObject->QueryInterface(IID_IOleLink, reinterpret_cast<void**>(&pThis->AuxiliaryState().link));
-    return impl__FinishCreate_COleClientItem__MEAAHJ_Z(pThis, hr);
+    return CreateFromSource(pThis, pDataObject, render, cfFormat, lpFormatEtc, true, false);
 }
 // Symbol: ?CreateStaticFromData@COleClientItem@@QEAAHPEAVCOleDataObject@@W4tagOLERENDER@@GPEAUtagFORMATETC@@@Z
 extern "C" int MS_ABI impl__CreateStaticFromData_COleClientItem__QEAAHPEAVCOleDataObject__W4tagOLERENDER__GPEAUtagFORMATETC___Z(
         COleClientItem* pThis, COleDataObject* pDataObject, OLERENDER render,
         unsigned short cfFormat, FORMATETC* lpFormatEtc) {
-    if (!pThis || !pDataObject) return FALSE;
-    IDataObject* pData = pDataObject->GetIDataObject(TRUE);
-    if (!pData) return FALSE;
-    pThis->Close(OLECLOSE_NOSAVE);
-
-    FORMATETC formatEtc;
-    memset(&formatEtc, 0, sizeof(formatEtc));
-    LPFORMATETC lpFormatEtcUsed = lpFormatEtc;
-    if (render == OLERENDER_DRAW && lpFormatEtcUsed == nullptr) {
-        formatEtc.cfFormat = CF_METAFILEPICT;
-        formatEtc.dwAspect = DVASPECT_CONTENT;
-        formatEtc.lindex = -1;
-        formatEtc.tymed = TYMED_MFPICT;
-        lpFormatEtcUsed = &formatEtc;
-    } else if (render == OLERENDER_FORMAT && lpFormatEtcUsed == nullptr && cfFormat != 0) {
-        formatEtc.cfFormat = (CLIPFORMAT)cfFormat;
-        formatEtc.dwAspect = DVASPECT_CONTENT;
-        formatEtc.lindex = -1;
-        formatEtc.tymed = TYMED_HGLOBAL;
-        lpFormatEtcUsed = &formatEtc;
-    }
-
-    HRESULT hr = OleCreateStaticFromData(pData, IID_IOleObject, render, lpFormatEtcUsed,
-                                         nullptr, nullptr,
-                                         reinterpret_cast<void**>(&pThis->m_lpObject));
-    pData->Release();
-    if (FAILED(hr) || !pThis->m_lpObject) {
-        pThis->m_lpObject = nullptr;
-        pThis->AuxiliaryState().link = nullptr;
-        return FALSE;
-    }
-    return impl__FinishCreate_COleClientItem__MEAAHJ_Z(pThis, hr);
+    return CreateFromSource(pThis, pDataObject, render, cfFormat, lpFormatEtc, false, true);
 }
 // Symbol: ?CreateCloneFrom@COleClientItem@@QEAAHPEBV1@@Z
-// TODO(clean-room): transcribed partially. Retail clones the source item's
-// storage via IStorage; storage state now exists in ClientItemState but this
-// body has not yet been connected to that state. Conservative: fail.
 extern "C" int MS_ABI impl__CreateCloneFrom_COleClientItem__QEAAHPEBV1__Z(
         COleClientItem* pThis, const COleClientItem* pSrcItem) {
-    (void)pSrcItem;
-    if (!pThis) return FALSE;
-    if (!pSrcItem) return FALSE;
-    // TODO(clean-room): fully implement via OleClone / storage copy.
-    return FALSE;
+    if (!pThis || !pSrcItem || pSrcItem == pThis || !pSrcItem->m_lpObject) return FALSE;
+    pThis->COleClientItem::Close(OLECLOSE_NOSAVE);
+    EnsureItemNumber(pThis);
+    impl__GetItemStorage_COleClientItem__UEAAXXZ(pThis);
+    auto hr = SaveObject(const_cast<COleClientItem*>(pSrcItem), pThis->m_lpStorage, false);
+    if (SUCCEEDED(hr)) {
+        hr = ::OleLoad(pThis->m_lpStorage, IID_IOleObject, StorageSite(pThis),
+                       reinterpret_cast<void**>(&pThis->m_lpObject));
+    }
+    pThis->m_nDrawAspect = pSrcItem->m_nDrawAspect;
+    return impl__FinishCreate_COleClientItem__MEAAHJ_Z(pThis, hr);
 }
 // Symbol: ?FinishCreate@COleClientItem@@MEAAHJ@Z
-// Local partial setup after an OLE create call. Retail FinishCreate (entry
-// RVA 0x244ba0 (mfc140u)) also calls CheckGeneral and UpdateItemType, obtains
-// and configures IOleCache, and updates additional private state.
 extern "C" int MS_ABI impl__FinishCreate_COleClientItem__MEAAHJ_Z(
         COleClientItem* pThis, long hr) {
     if (!pThis) return FALSE;
-    if (!pThis->m_lpObject) return FALSE;
-    if (FAILED(hr)) return FALSE;
-    EnsureItemNumber(pThis);
-    if (!pThis->AuxiliaryState().link) {
-        pThis->m_lpObject->QueryInterface(IID_IOleLink, reinterpret_cast<void**>(&pThis->AuxiliaryState().link));
+    pThis->m_scLast = hr;
+    if (FAILED(hr) || !pThis->m_lpObject) {
+        pThis->COleClientItem::Release(OLECLOSE_NOSAVE);
+        pThis->m_retailTail.m_nItemState = OLE_EMPTY;
+        return FALSE;
     }
+    if (!pThis->m_lpViewObject) {
+        pThis->m_lpObject->QueryInterface(IID_PPV_ARGS(&pThis->m_lpViewObject));
+    }
+    if (pThis->m_lpViewObject)
+        pThis->m_lpViewObject->SetAdvise(pThis->m_nDrawAspect, 0, &pThis->m_retailTail.m_xAdviseSink);
+    if (!pThis->AuxiliaryState().link)
+        pThis->m_lpObject->QueryInterface(IID_PPV_ARGS(&pThis->AuxiliaryState().link));
+    impl__UpdateItemType_COleClientItem__QEAAXXZ(pThis);
+    if (!pThis->m_dwConnection)
+        pThis->m_lpObject->Advise(&pThis->m_retailTail.m_xAdviseSink, &pThis->m_dwConnection);
+    ::OleSetContainedObject(pThis->m_lpObject, TRUE);
     pThis->m_retailTail.m_nItemState = OLE_LOADED;
     return TRUE;
 }
@@ -388,40 +413,23 @@ extern "C" int MS_ABI impl__CanPasteLink_COleClientItem__SAHXZ() {
            ::IsClipboardFormatAvailable(cfFileNameW);
 }
 // Symbol: ?CanCreateFromData@COleClientItem@@SAHPEBVCOleDataObject@@@Z
-// A clipboard-backed data object can always be pasted; an arbitrary
-// IDataObject is only usable if it exposes embedded-object creation.
 extern "C" int MS_ABI impl__CanCreateFromData_COleClientItem__SAHPEBVCOleDataObject___Z(
         const COleDataObject* pDataObject) {
     if (!pDataObject) return FALSE;
-    if (pDataObject->m_bClipboard) {
-        return impl__CanPaste_COleClientItem__SAHXZ();
-    }
-    LPDATAOBJECT pData = pDataObject->m_lpDataObject;
-    if (!pData) return FALSE;
-    // TODO(clean-room): transcribed partially.  Retail queries the data
-    // object for embedded-object support; without that IID we conservatively
-    // refuse non-clipboard data objects.
-    return FALSE;
+    if (pDataObject->m_bClipboard) return impl__CanPaste_COleClientItem__SAHXZ();
+    auto* data = pDataObject->m_lpDataObject;
+    if (!data) return FALSE;
+    HRESULT hr = ::OleQueryCreateFromData(data);
+    return hr == S_OK || hr == OLE_S_STATIC;
 }
 // Symbol: ?CanCreateLinkFromData@COleClientItem@@SAHPEBVCOleDataObject@@@Z
 extern "C" int MS_ABI impl__CanCreateLinkFromData_COleClientItem__SAHPEBVCOleDataObject___Z(
         const COleDataObject* pDataObject) {
     if (!pDataObject) return FALSE;
-    if (pDataObject->m_bClipboard) {
-        return impl__CanPasteLink_COleClientItem__SAHXZ();
-    }
-    LPDATAOBJECT pData = pDataObject->m_lpDataObject;
-    if (!pData) return FALSE;
-    // TODO(clean-room): transcribed partially (see CanCreateFromData).
-    return FALSE;
+    if (pDataObject->m_bClipboard) return impl__CanPasteLink_COleClientItem__SAHXZ();
+    return pDataObject->m_lpDataObject && ::OleQueryLinkFromData(pDataObject->m_lpDataObject) == S_OK;
 }
 // Symbol: ?GetClipboardData@COleClientItem@@QEAAXPEAVCOleDataSource@@HPEAUtagPOINT@@PEAUtagSIZE@@@Z
-// Attempts to populate a COleDataSource with embedded-item data and, when
-// requested, delayed-render formats from the object. Important limitation:
-// GetEmbeddedItemData below is a stub that clears the medium, so this body
-// currently does not cache an embedded payload; lpOffset/lpSize are also
-// ignored, and this body does not invoke GetLinkSourceData to create the MFC
-// link-source medium.
 extern "C" void MS_ABI impl__GetClipboardData_COleClientItem__QEAAXPEAVCOleDataSource__HPEAUtagPOINT__PEAUtagSIZE___Z(
         COleClientItem* pThis, COleDataSource* pDataSource, int bIncludeLink,
         tagPOINT* lpOffset, tagSIZE* lpSize) {
@@ -464,14 +472,19 @@ extern "C" void MS_ABI impl__AddCachedData_COleClientItem__IEAAXPEAVCOleDataSour
     pData->Release();
 }
 // Symbol: ?GetEmbeddedItemData@COleClientItem@@IEAAXPEAUtagSTGMEDIUM@@@Z
-// TODO(clean-room): transcribed partially. Retail creates a compound-doc
-// storage containing the embedded object and returns a TYMED_ISTORAGE medium.
-// IStorage state is represented in ClientItemState but is not wired into this
-// body, so the medium is left empty.
 extern "C" void MS_ABI impl__GetEmbeddedItemData_COleClientItem__IEAAXPEAUtagSTGMEDIUM___Z(
         COleClientItem* pThis, STGMEDIUM* lpMedium) {
-    if (!pThis || !lpMedium) return;
-    memset(lpMedium, 0, sizeof(STGMEDIUM));
+    if (!lpMedium) return;
+    *lpMedium = {};
+    if (!pThis || (!pThis->m_lpObject && !pThis->m_lpStorage)) return;
+    ILockBytes* bytes = nullptr;
+    IStorage* target = nullptr;
+    CheckStorage(CreateMemoryStorage(&bytes, &target));
+    Owner<ILockBytes> backing(bytes);
+    Owner<IStorage> storage(target);
+    CheckStorage(SaveObject(pThis, storage.get(), false));
+    lpMedium->tymed = TYMED_ISTORAGE;
+    lpMedium->pstg = storage.release();
 }
 // Symbol: ?DoDragDrop@COleClientItem@@QEAAKPEBUtagRECT@@VCPoint@@HK0@Z
 // Starts a drag/drop using this item's data source and returns its drop
@@ -585,27 +598,26 @@ extern "C" void MS_ABI impl__GetItemName_COleClientItem__QEBAXPEA_WI_Z(
     FormatClientItemName(lpszBuffer, nMaxLen, state ? state->itemNumber : 0);
 }
 // Symbol: ?CommitItem@COleClientItem@@UEAAXH@Z
-// TODO(clean-room): transcribed partially. Retail commits the item's storage
-// after checking its modified flag. Both values are represented in
-// ClientItemState, but this body has not yet been connected to that state.
 extern "C" void MS_ABI impl__CommitItem_COleClientItem__UEAAXH_Z(
         COleClientItem* pThis, int bSuccess) {
-    (void)bSuccess;
     if (!pThis) return;
-    // TODO(clean-room): commit IStorage when storage is modeled.
+    Owner<IStorage> pending(std::exchange(pThis->m_lpNewStorage, nullptr));
+    if (!pThis->m_bNeedCommit) return;
+    pThis->m_bNeedCommit = FALSE;
+    auto persist = Query<IPersistStorage>(pThis->m_lpObject);
+    auto* doc = pThis->GetDocument();
+    const bool replace = bSuccess && pending && (!doc || doc->m_bRemember);
+    if (persist) CheckStorage(persist->SaveCompleted(replace ? pending.get() : nullptr));
+    if (replace) SetStorage(pThis, pending.release(), nullptr);
+    if (!bSuccess && pThis->m_lpStorage) pThis->m_lpStorage->Revert();
 }
 // Symbol: ?GetItemStorage@COleClientItem@@UEAAXXZ
-// Retail is a two-way dispatcher on the container document's compound-file
-// flag (entry RVA 0x246060 (mfc140u)). The compound target remains a stub;
-// the flat target now creates and tracks the in-memory storage pair.
 extern "C" void MS_ABI impl__GetItemStorage_COleClientItem__UEAAXXZ(
         COleClientItem* pThis) {
-    if (!pThis || !pThis->GetDocument()) return;
-    if (pThis->GetDocument()->m_bCompoundFile) {
+    if (!pThis) return;
+    if (pThis->GetDocument() && pThis->GetDocument()->m_bCompoundFile)
         impl__GetItemStorageCompound_COleClientItem__QEAAXXZ(pThis);
-    } else {
-        impl__GetItemStorageFlat_COleClientItem__QEAAXXZ(pThis);
-    }
+    else impl__GetItemStorageFlat_COleClientItem__QEAAXXZ(pThis);
 }
 // Symbol: ?Delete@COleClientItem@@QEAAXH@Z
 // Removes the item from its container document, releases the OLE object
@@ -829,22 +841,20 @@ extern "C" int MS_ABI impl__SetPrintDevice_COleClientItem__QEAAHPEBUtagPDW___Z(
     // forwards to SetPrintDevice(const DVTARGETDEVICE*); see that stub.
     return FALSE;
 }
-// COleClientItem::UpdateItemType() — retail (0x244b20) stores the resolved
-// item type into the unmodeled member at offset 0x94:
-//     if (QueryInterface(m_lpObject, IID_IOleLink)) { m_nItemType = 1; pLink->Release(); }
-//     else if (SUCCEEDED(m_lpObject->GetMiscStatus(DVASPECT_CONTENT, &status)) &&
-//              !(status & OLEMISC_STATIC)) m_nItemType = 2;
-//     else m_nItemType = 3;
-// m_nItemType is now named at retail +0x94; this body remains a stub and does
-// not update that state.
 // Symbol: ?UpdateItemType@COleClientItem@@QEAAXXZ
 extern "C" void MS_ABI impl__UpdateItemType_COleClientItem__QEAAXXZ(
     COleClientItem* pThis)
 {
     if (!pThis) return;
-    // TODO(clean-room): retail sets the modeled m_nItemType (+0x94) to
-    // otLink(1) / otEmbedded(2) / otStatic(3) after querying IOleLink and
-    // OLEMISC_STATIC; that state write remains unimplemented.
+    if (!pThis->m_lpObject) {
+        pThis->m_retailTail.m_nItemType = 0;
+        return;
+    }
+    DWORD status = 0;
+    if (Query<IOleLink>(pThis->m_lpObject)) pThis->m_retailTail.m_nItemType = 1;
+    else if (SUCCEEDED(pThis->m_lpObject->GetMiscStatus(DVASPECT_CONTENT, &status)) && !(status & OLEMISC_STATIC))
+        pThis->m_retailTail.m_nItemType = 2;
+    else pThis->m_retailTail.m_nItemType = 3;
 }
 // COleClientItem::WriteItem(CArchive&) — retail (0x2460a0) dispatches on the
 // container document's compound-file flag:
@@ -861,32 +871,43 @@ extern "C" void MS_ABI impl__WriteItem_COleClientItem__UEAAXAEAVCArchive___Z(
         impl__WriteItemFlat_COleClientItem__QEAAXAEAVCArchive___Z(pThis, ar);
     }
 }
-// COleClientItem::WriteItemCompound(CArchive&) — retail (0x245e60). The retail
-// body saves the item into a sub-storage of the archive's compound file using
-// item storage state (retail offsets 0x68/0x70) and the archive's IStorage; it
-// also forwards to WriteItemFlat. Item storage is represented in
-// ClientItemState, but CArchive's storage state remains unmodeled.
 // Symbol: ?WriteItemCompound@COleClientItem@@QEAAXAEAVCArchive@@@Z
 extern "C" void MS_ABI impl__WriteItemCompound_COleClientItem__QEAAXAEAVCArchive___Z(
-    COleClientItem* pThis, CArchive& /*ar*/)
+    COleClientItem* pThis, CArchive& ar)
 {
     if (!pThis) return;
-    // TODO(clean-room): retail writes the item into a compound-document
-    // sub-storage using the modeled ClientItemState storage pointers; CArchive's
-    // IStorage is still not represented.
+    if (ar.m_bForceFlat) {
+        impl__WriteItemFlat_COleClientItem__QEAAXAEAVCArchive___Z(pThis, ar);
+        return;
+    }
+    auto* doc = pThis->GetDocument();
+    if (!doc) AfxThrowOleException(E_UNEXPECTED);
+    IStorage* dest = pThis->m_lpStorage;
+    if (!doc->m_bSameAsLoad || !dest) {
+        if (pThis->m_lpNewStorage) pThis->m_lpNewStorage->Release();
+        pThis->m_lpNewStorage = nullptr;
+        CheckStorage(CreateSubstorage(pThis, &pThis->m_lpNewStorage));
+        dest = pThis->m_lpNewStorage;
+    }
+    CheckStorage(SaveObject(pThis, dest, true));
 }
-// COleClientItem::WriteItemFlat(CArchive&) — retail (0x245910). The retail
-// body writes the item's CLSID (via IPersist::GetClassID) and its lock-object
-// / storage state through item offsets 0x68/0x70 and CArchive internals. Item
-// state is represented in ClientItemState; archive internals remain missing.
 // Symbol: ?WriteItemFlat@COleClientItem@@QEAAXAEAVCArchive@@@Z
 extern "C" void MS_ABI impl__WriteItemFlat_COleClientItem__QEAAXAEAVCArchive___Z(
-    COleClientItem* pThis, CArchive& /*ar*/)
+    COleClientItem* pThis, CArchive& ar)
 {
     if (!pThis) return;
-    // TODO(clean-room): retail queries the object for IPersist, writes the
-    // class id and modeled item storage/stream state into the archive; the
-    // necessary CArchive internal storage/stream access is still absent.
+    if (pThis->m_lpStorage && pThis->m_lpLockBytes) {
+        CheckStorage(SaveObject(pThis, pThis->m_lpStorage, false));
+        WriteStorageBytes(ar, pThis->m_lpLockBytes);
+        return;
+    }
+    IStorage* target = nullptr;
+    ILockBytes* backing = nullptr;
+    CheckStorage(CreateMemoryStorage(&backing, &target));
+    Owner<ILockBytes> bytes(backing);
+    Owner<IStorage> storage(target);
+    CheckStorage(SaveObject(pThis, storage.get(), false));
+    WriteStorageBytes(ar, bytes.get());
 }
 // Symbol: ??0COleClientItem@@QEAA@PEAVCOleDocument@@@Z
 // COleClientItem::COleClientItem(COleDocument* pContainerDoc)
@@ -915,63 +936,22 @@ BOOL COleClientItem::CreateFromClipboard(OLERENDER render, CLIPFORMAT cfFormat, 
     wrapper.Attach(dataObject, TRUE);
     return CreateFromData(&wrapper, render, cfFormat, lpFormatEtc);
 }
-BOOL COleClientItem::CreateNewItem(REFCLSID clsid, OLERENDER render, CLIPFORMAT cfFormat, FORMATETC* lpFormatEtc) {
-    (void)render; (void)cfFormat; (void)lpFormatEtc;
-    Close(OLECLOSE_NOSAVE);
-    HRESULT hr = CoCreateInstance(clsid, nullptr, CLSCTX_ALL, IID_IOleObject,
-                                  reinterpret_cast<void**>(&m_lpObject));
-    if (SUCCEEDED(hr) && m_lpObject) {
-        EnsureItemNumber(this);
-        OleSetContainedObject(m_lpObject, TRUE);
-        m_retailTail.m_nItemState = OLE_LOADED;
-        return TRUE;
-    }
-    m_lpObject = nullptr;
-    return FALSE;
+BOOL COleClientItem::CreateNewItem(REFCLSID clsid, OLERENDER render, CLIPFORMAT cf, FORMATETC* format) {
+    return CreateOleObject(this, render, cf, format,
+        [&](FORMATETC* fmt, IOleClientSite* site, IStorage* storage, void** object) {
+            return ::OleCreate(clsid, IID_IOleObject, render, fmt, site, storage, object);
+        });
 }
-BOOL COleClientItem::CreateStaticFromClipboard(OLERENDER render, CLIPFORMAT cfFormat, FORMATETC* lpFormatEtc) {
-    return CreateFromClipboard(render, cfFormat, lpFormatEtc);
+BOOL COleClientItem::CreateStaticFromClipboard(OLERENDER render, CLIPFORMAT cf, FORMATETC* format) {
+    COleDataObject source;
+    return source.AttachClipboard() && CreateFromSource(this, &source, render, cf, format, false, true);
 }
-BOOL COleClientItem::CreateFromData(COleDataObject* pDataObject, OLERENDER render, CLIPFORMAT cfFormat, FORMATETC* lpFormatEtc) {
-    if (!pDataObject) return FALSE;
-    IDataObject* dataObject = pDataObject->GetIDataObject(TRUE);
-    if (!dataObject) return FALSE;
-
-    Close(OLECLOSE_NOSAVE);
-    FORMATETC format = MakeFormatEtc(cfFormat, lpFormatEtc);
-    HRESULT hr = OleCreateFromData(dataObject, IID_IOleObject, render,
-                                   cfFormat || lpFormatEtc ? &format : nullptr,
-                                   nullptr, nullptr,
-                                   reinterpret_cast<void**>(&m_lpObject));
-    dataObject->Release();
-    if (SUCCEEDED(hr) && m_lpObject) {
-        EnsureItemNumber(this);
-        m_retailTail.m_nItemState = OLE_LOADED;
-        return TRUE;
-    }
-    m_lpObject = nullptr;
-    return FALSE;
+BOOL COleClientItem::CreateFromData(COleDataObject* source, OLERENDER render, CLIPFORMAT cf, FORMATETC* format) {
+    return CreateFromSource(this, source, render, cf, format, false, false);
 }
-BOOL COleClientItem::CreateLinkFromClipboard(OLERENDER render, CLIPFORMAT cfFormat, FORMATETC* lpFormatEtc) {
-    IDataObject* dataObject = nullptr;
-    HRESULT hr = OleGetClipboard(&dataObject);
-    if (FAILED(hr) || !dataObject) return FALSE;
-
-    Close(OLECLOSE_NOSAVE);
-    FORMATETC format = MakeFormatEtc(cfFormat, lpFormatEtc);
-    hr = OleCreateLinkFromData(dataObject, IID_IOleObject, render,
-                               cfFormat || lpFormatEtc ? &format : nullptr,
-                               nullptr, nullptr,
-                               reinterpret_cast<void**>(&m_lpObject));
-    dataObject->Release();
-    if (SUCCEEDED(hr) && m_lpObject) {
-        EnsureItemNumber(this);
-        m_lpObject->QueryInterface(IID_IOleLink, reinterpret_cast<void**>(&AuxiliaryState().link));
-        m_retailTail.m_nItemState = OLE_LOADED;
-        return TRUE;
-    }
-    m_lpObject = nullptr;
-    return FALSE;
+BOOL COleClientItem::CreateLinkFromClipboard(OLERENDER render, CLIPFORMAT cf, FORMATETC* format) {
+    COleDataObject source;
+    return source.AttachClipboard() && CreateFromSource(this, &source, render, cf, format, true, false);
 }
 void COleClientItem::Activate(LONG nVerb, CView* pView, HWND hwndParent, LPCRECT lpRect, LPCRECT lpClipRect, BOOL bSplit) {
     (void)lpClipRect; (void)bSplit;
@@ -1047,11 +1027,13 @@ void COleClientItem::SetItemState(OLE_STATUS nNewState) {
     m_retailTail.m_nItemState = nNewState;
 }
 void COleClientItem::Close(OLE_CLOSE dwCloseOption) {
-    Release(static_cast<OLECLOSE>(dwCloseOption));
+    COleClientItem::Release(static_cast<OLECLOSE>(dwCloseOption));
     m_retailTail.m_nItemState = OLE_EMPTY;
 }
 void COleClientItem::Release(OLECLOSE dwCloseOption) {
+    if (m_lpViewObject) m_lpViewObject->SetAdvise(m_nDrawAspect, 0, nullptr);
     if (m_lpObject) {
+        if (m_dwConnection) m_lpObject->Unadvise(std::exchange(m_dwConnection, 0UL));
         m_lpObject->Close(dwCloseOption);
         m_lpObject->Release();
         m_lpObject = nullptr;
@@ -1064,6 +1046,8 @@ void COleClientItem::Release(OLECLOSE dwCloseOption) {
         AuxiliaryState().inPlaceObject->Release();
         AuxiliaryState().inPlaceObject = nullptr;
     }
+    if (auto* pending = std::exchange(m_lpNewStorage, nullptr)) pending->Release();
+    m_bNeedCommit = FALSE;
     if (auto* view = std::exchange(m_lpViewObject, nullptr)) view->Release();
     if (auto* storage = std::exchange(m_lpStorage, nullptr)) storage->Release();
     if (auto* bytes = std::exchange(m_lpLockBytes, nullptr)) bytes->Release();
@@ -1215,19 +1199,31 @@ COleControlSite* COleClientItem::GetControlSite() const {
 }
 void COleClientItem::Serialize(CArchive& ar) {
     CDocItem::Serialize(ar);
+    constexpr DWORD version = 0x100;
+    DWORD aspects = DVASPECT_CONTENT;
     if (ar.IsStoring()) {
-        ar << m_retailTail.m_nItemState << m_nDrawAspect << AuxiliaryState().inPlaceActive;
-        ClientItemState* state = FindClientItemState(this);
-        const BOOL modified = state ? state->modified : FALSE;
-        const LONG activeVerb = state ? state->activeVerb : OLEIVERB_PRIMARY;
-        ar << modified << activeVerb;
+        if (m_lpViewObject) {
+            IAdviseSink* sink = nullptr;
+            m_lpViewObject->GetAdvise(&aspects, nullptr, &sink);
+            if (sink) sink->Release();
+        }
+        ar << version << m_dwItemNumber << aspects << WORD(0) << static_cast<DWORD>(m_nDrawAspect);
+        impl__WriteItem_COleClientItem__UEAAXAEAVCArchive___Z(this, ar);
         return;
     }
 
-    ar >> m_retailTail.m_nItemState >> m_nDrawAspect >> AuxiliaryState().inPlaceActive;
-    ClientItemState* state = GetClientItemState(this, true);
-    if (!state) return;
-    ar >> state->modified >> state->activeVerb;
+    DWORD schema, itemNumber, drawAspect;
+    WORD reserved;
+    ar >> schema;
+    if (schema != version) AfxThrowArchiveException(CArchiveException::badSchema);
+    ar >> itemNumber >> aspects >> reserved >> drawAspect;
+    m_dwItemNumber = itemNumber;
+    m_nDrawAspect = static_cast<int>(drawAspect);
+    impl__ReadItem_COleClientItem__UEAAXAEAVCArchive___Z(this, ar);
+    if (!impl__FinishCreate_COleClientItem__MEAAHJ_Z(this, S_OK))
+        AfxThrowOleException(FAILED(m_scLast) ? m_scLast : E_FAIL);
+    if (m_lpViewObject && aspects)
+        m_lpViewObject->SetAdvise(aspects, 0, &m_retailTail.m_xAdviseSink);
 }
 void COleClientItem::AssertValid() const {
     ClientItemState* state = FindClientItemState(this);
@@ -1547,68 +1543,32 @@ ASSERT_CLIENTITEM_TAIL(m_xOleIPSite, 0xe8);
 #undef ASSERT_CLIENTITEM_TAIL
 #endif
 
-#define ASSERT_DOCUMENT_TAIL(member, offset) \
-    static_assert(offsetof(COleDocument, m_retailTail) + \
-                      offsetof(COleDocument::RetailTailStorage, member) == (offset), \
-                  "COleDocument::RetailTailStorage::" #member)
-static_assert(sizeof(COleDocument) == 0x1e8, "COleDocument size remains 0x1e8");
-static_assert(offsetof(COleDocument, m_retailTail) == 0x188,
-              "COleDocument retail tail begins at +0x188");
-ASSERT_DOCUMENT_TAIL(m_reserved_188, 0x188);
-ASSERT_DOCUMENT_TAIL(m_lpRootStg, 0x1c8);
-ASSERT_DOCUMENT_TAIL(m_bSameAsLoad, 0x1d0);
-ASSERT_DOCUMENT_TAIL(m_bRememberRetail, 0x1d4);
-ASSERT_DOCUMENT_TAIL(m_strStorageNameStorage, 0x1d8);
-ASSERT_DOCUMENT_TAIL(m_ptd, 0x1e0);
-#undef ASSERT_DOCUMENT_TAIL
+static_assert(sizeof(COleDocument) == 0x1e8);
+static_assert(offsetof(COleDocument, m_docItemList) == 0x180);
+static_assert(offsetof(COleDocument, m_dwNextItemNumber) == 0x1b8);
+static_assert(offsetof(COleDocument, m_bCompoundFile) == 0x1c0);
+static_assert(offsetof(COleDocument, m_lpRootStg) == 0x1c8);
+static_assert(offsetof(COleDocument, m_bRemember) == 0x1d4);
+static_assert(offsetof(COleDocument, m_strStorageName) == 0x1d8);
+static_assert(offsetof(COleDocument, m_ptd) == 0x1e0);
 
 // Symbol: ?GetItemStorageCompound@COleClientItem@@QEAAXXZ
-// Retail entry: RVA 0x245aa0 (mfc140u). It initializes the document's root
-// storage if absent, formats "Embedding %lu" from item+0x58, and creates an
-// item sub-storage with flags 0x11012 at item+0x68. The item/document state
-// carries these values, but COleDocument's working root-storage association is
-// kept in a separate private OleDocExtra table and has no accessor in this TU;
-// when the root storage is absent, retail also virtual-dispatches the document's
-// initializer. Without that shared storage accessor/dispatch, leave this stubbed.
-// STUB: needs the document root IStorage (+0x1c8), kept private in core/ole/COleDocument.cpp OleDocExtra (not in this shard).
 extern "C" void MS_ABI impl__GetItemStorageCompound_COleClientItem__QEAAXXZ(
         COleClientItem* pThis) {
-    (void)pThis;
+    if (!pThis) return;
+    IStorage* storage = nullptr;
+    CheckStorage(CreateSubstorage(pThis, &storage));
+    SetStorage(pThis, storage, nullptr);
 }
 
 // Symbol: ?GetItemStorageFlat@COleClientItem@@QEAAXXZ
-// Retail entry: RVA 0x2456b0 (mfc140u). CreateILockBytesOnHGlobal(NULL, TRUE)
-// writes item+0x70; StgCreateDocfileOnILockBytes then creates item+0x68 with
-// flags 0x1012 (STGM_READWRITE|STGM_SHARE_EXCLUSIVE|STGM_CREATE). On the first
-// failure retail throws the OLE exception; on the second it releases and clears
-// the lock-bytes pointer before throwing. The state table owns these COM refs.
-// Deviation: null this/missing side-state are guarded and return, rather than
-// retail's unchecked writes, because the local object does not hold these refs.
 extern "C" void MS_ABI impl__GetItemStorageFlat_COleClientItem__QEAAXXZ(
         COleClientItem* pThis) {
     if (!pThis) return;
-    ClientItemState* state = GetClientItemState(pThis, true);
-    if (!state) return;
-
-    ILockBytes* lockBytes = nullptr;
-    HRESULT hr = ::CreateILockBytesOnHGlobal(nullptr, TRUE, &lockBytes);
-    if (FAILED(hr)) {
-        AfxThrowOleException(hr);
-        return;
-    }
-    state->lockBytes = lockBytes;
-
+    ILockBytes* bytes = nullptr;
     IStorage* storage = nullptr;
-    hr = ::StgCreateDocfileOnILockBytes(
-        lockBytes, STGM_READWRITE | STGM_SHARE_EXCLUSIVE | STGM_CREATE,
-        0, &storage);
-    if (FAILED(hr)) {
-        lockBytes->Release();
-        state->lockBytes = nullptr;
-        AfxThrowOleException(hr);
-        return;
-    }
-    state->storage = storage;
+    CheckStorage(CreateMemoryStorage(&bytes, &storage));
+    SetStorage(pThis, storage, bytes);
 }
 
 // Symbol: ?GetLinkSourceData@COleClientItem@@IEAAHPEAUtagSTGMEDIUM@@@Z
@@ -1707,52 +1667,30 @@ extern "C" int MS_ABI impl__GetLinkUpdateOptions_COleClientItem__QEAA_AW4tagOLEU
 }
 
 // Symbol: ?GetNewItemNumber@COleClientItem@@QEAAKXZ
-// Retail starts at the document's next number and skips numbers already in use.
 extern "C" DWORD MS_ABI impl__GetNewItemNumber_COleClientItem__QEAAKXZ(COleClientItem* item) {
-    if (!item || !item->m_pDocument) return 0;
-    auto* document = GetDocumentState(static_cast<COleDocument*>(item->m_pDocument), true);
-    if (!document) return 0;
-
+    if (!item || !item->GetDocument()) return 0;
+    auto* document = item->GetDocument();
     for (;;) {
-        const DWORD number = document->nextItemNumber++;
-        if (number == 0) continue;
-        const auto used = std::any_of(document->items.begin(), document->items.end(),
-            [number](const COleClientItem* other) {
-                const auto* state = FindClientItemState(other);
-                return state && state->itemNumber == number;
-            });
+        const DWORD number = document->m_dwNextItemNumber++;
+        if (!number) continue;
+        POSITION pos = reinterpret_cast<POSITION>(document->GetStartPosition());
+        bool used = false;
+        while (auto* other = document->GetNextClientItem(pos)) {
+            if (other->m_dwItemNumber == number) { used = true; break; }
+        }
         if (!used) return number;
     }
 }
 
 // Symbol: ?GetObjectDescriptorData@COleClientItem@@IEAAXPEAUtagPOINT@@PEAUtagSIZE@@PEAUtagSTGMEDIUM@@@Z
-// COleClientItem::GetObjectDescriptorData(LPPOINT, LPSIZE, LPSTGMEDIUM) —
-// retail 0x245810:
-//     POINT ptOffset = lpOffset ? *lpOffset : (0,0);
-//     if (lpOffset) CDC::DPtoHIMETRIC(NULL, &ptOffset);      // 0x24583a
-//     SIZE  sizeItem = lpSize   ? *lpSize   : (0,0);
-//     if (lpSize)   CDC::DPtoHIMETRIC(NULL, &sizeItem);      // 0x24585b
-//     InternalAddRef();                                      // 0x24586e
-//     CString strSource(m_pDocument->[doc+0x48]);            // 0x24587a
-//         // [doc+0x48] is a CString member of CDocument — m_strPathName in
-//         // the standard CDocument layout, not verified independently here
-//     HGLOBAL h = <helper 0x25eb44>(m_lpObject,
-//                     m_pDocument->[doc+0x48] ? strSource : NULL,
-//                     m_nDrawAspect, ptOffset, &sizeItem);   // 0x2458a3
-//     InternalRelease();                                     // 0x2458a8
-//     if (h == NULL) AfxThrowMemoryException();              // 0x2458f5
-//     lpMedium->tymed = TYMED_HGLOBAL; lpMedium->hGlobal = h;
-//     lpMedium->pUnkForRelease = NULL;                       // 0x2458b1
-// Left as generated: the whole payload is built by the unexported helper at
-// 0x25eb44 (MFC's private AfxOleGetObjectDescriptorData), which was not
-// decoded, and OpenMFC has no equivalent — the sibling
-// COleServerItem::GetObjectDescriptorData is stubbed for the same reason.
-// Writing an OBJECTDESCRIPTOR here from the public format documentation
-// instead of from the retail helper would be a guess, not a transcription.
-// STUB: needs the undecoded private helper 0x25eb44 (_AfxOleGetObjectDescriptorData), shared with COleServerItem.
 extern "C" void MS_ABI impl__GetObjectDescriptorData_COleClientItem__IEAAXPEAUtagPOINT__PEAUtagSIZE__PEAUtagSTGMEDIUM___Z(
         COleClientItem* pThis, POINT* lpOffset, SIZE* lpSize, STGMEDIUM* lpMedium) {
-    (void)pThis; (void)lpOffset; (void)lpSize; (void)lpMedium;
+    if (!lpMedium) return;
+    *lpMedium = {};
+    if (!pThis || !pThis->m_lpObject) return;
+    auto* doc = pThis->GetDocument();
+    CheckStorage(ObjectDescriptor(pThis->m_lpObject, doc ? doc->m_strPathName.GetString() : nullptr,
+                                  pThis->m_nDrawAspect, lpOffset, lpSize, lpMedium));
 }
 
 // Symbol: ?GetPrintDeviceInfo@COleClientItem@@IEAAHPEAPEAUIOleCache@@PEAPEAUtagDVTARGETDEVICE@@PEAK@Z
@@ -2170,9 +2108,6 @@ extern "C" int MS_ABI impl__ReactivateAndUndo_COleClientItem__QEAAHXZ(
 //         ReadItemCompound(ar);            // jmp 0x2441e0
 //     else
 //         ReadItemFlat(ar);                // jmp 0x243d50
-// OpenMFC's COleDocument does declare m_bCompoundFile, so the dispatch itself
-// is reproduced; both targets are still stubs (see immediately below), so the
-// call is currently a no-op either way.
 extern "C" void MS_ABI impl__ReadItem_COleClientItem__UEAAXAEAVCArchive___Z(
         COleClientItem* pThis, CArchive& ar) {
     if (!pThis) return;
@@ -2184,41 +2119,43 @@ extern "C" void MS_ABI impl__ReadItem_COleClientItem__UEAAXAEAVCArchive___Z(
 }
 
 // Symbol: ?ReadItemCompound@COleClientItem@@QEAAXAEAVCArchive@@@Z
-// COleClientItem::ReadItemCompound(CArchive&) — retail 0x2441e0.  It reads the
-// item number from the archive, formats "Embedding %lu" from it exactly as
-// GetItemStorageCompound (0x2440c0) does, opens that sub-storage out of the
-// document's root IStorage (doc+0x1c8) into m_lpStorage (item+0x68), and then
-// loads the object from it.
-// Left as generated: the item number, m_lpStorage and the document's root
-// IStorage are all retail-only members that OpenMFC does not declare, so there
-// is nowhere to put anything this function would read.  The sibling writer,
-// WriteItemCompound, is stubbed in this file for the same reason.
-// STUB: needs the document root IStorage (+0x1c8) from core/ole/COleDocument.cpp OleDocExtra, plus a retail-slot COleClientItem vtable (GetClientSite 0x190 / FinishCreate 0x1a0).
 extern "C" void MS_ABI impl__ReadItemCompound_COleClientItem__QEAAXAEAVCArchive___Z(
         COleClientItem* pThis, CArchive& ar) {
-    (void)pThis; (void)ar;
+    if (!pThis) return;
+    auto* doc = pThis->GetDocument();
+    if (ar.m_bForceFlat) {
+        impl__ReadItemFlat_COleClientItem__QEAAXAEAVCArchive___Z(pThis, ar);
+        pThis->m_dwItemNumber = impl__GetNewItemNumber_COleClientItem__QEAAKXZ(pThis);
+        IStorage* dest = nullptr;
+        CheckStorage(CreateSubstorage(pThis, &dest));
+        Owner<IStorage> child(dest);
+        CheckStorage(SaveObject(pThis, dest, false));
+        CheckStorage(LoadObject(pThis, dest, nullptr));
+        return;
+    }
+    if (!doc || !doc->m_lpRootStg) AfxThrowOleException(STG_E_INVALIDPOINTER);
+    WCHAR name[32];
+    FormatClientItemName(name, _countof(name), pThis->m_dwItemNumber);
+    IStorage* storage = nullptr;
+    CheckStorage(doc->m_lpRootStg->OpenStorage(name, nullptr, STGM_TRANSACTED | STGM_SHARE_EXCLUSIVE |
+                                              STGM_READWRITE, nullptr, 0, &storage));
+    Owner<IStorage> child(storage);
+    CheckStorage(LoadObject(pThis, storage, nullptr));
 }
 
 // Symbol: ?ReadItemFlat@COleClientItem@@QEAAXAEAVCArchive@@@Z
-// COleClientItem::ReadItemFlat(CArchive&) — retail 0x243d50:
-//     if (!ar.IsLoading() /*ar+0x20 bit 0*/) ... ;             // 0x243d62
-//     DWORD cb = <read 4 bytes from the archive buffer,
-//                 refilling it through 0x1cfc70 when short>;   // 0x243d91
-//     HGLOBAL h = GlobalAlloc(GMEM_MOVEABLE|GMEM_ZEROINIT /*0x2002*/, cb);
-//     if (h == NULL) AfxThrowMemoryException();                // 0x243db2
-//     ar.Read(GlobalLock(h), cb);                              // 0x243dca
-//     GlobalUnlock(h);
-//     if (bytesRead != cb) AfxThrowArchiveException(...);      // 0x243ee2
-//     CreateILockBytesOnHGlobal(h, TRUE, &m_lpLockBytes /*item+0x70*/);
-//     ... then StgOpenStorageOnILockBytes into m_lpStorage (item+0x68) and
-//     loads the object from it.
-// Left as generated: m_lpLockBytes and m_lpStorage are retail-only members, so
-// the loaded bytes would have nowhere to go.  The sibling writer,
-// WriteItemFlat, is stubbed in this file for the same reason.
-// STUB: load path dispatches GetClientSite (slot 0x190) and FinishCreate (slot 0x1a0); COleClientItem has no retail-layout vtable to dispatch overrides through.
 extern "C" void MS_ABI impl__ReadItemFlat_COleClientItem__QEAAXAEAVCArchive___Z(
         COleClientItem* pThis, CArchive& ar) {
-    (void)pThis; (void)ar;
+    if (!pThis) return;
+    ILockBytes* backing = nullptr;
+    CheckStorage(::CreateILockBytesOnHGlobal(nullptr, TRUE, &backing));
+    Owner<ILockBytes> bytes(backing);
+    ReadStorageBytes(ar, backing);
+    IStorage* storage = nullptr;
+    CheckStorage(::StgOpenStorageOnILockBytes(backing, nullptr, STGM_READWRITE | STGM_SHARE_EXCLUSIVE,
+                                             nullptr, 0, &storage));
+    Owner<IStorage> root(storage);
+    CheckStorage(LoadObject(pThis, storage, backing));
 }
 
 // Symbol: ?Release@COleClientItem@@UEAAXW4tagOLECLOSE@@@Z
