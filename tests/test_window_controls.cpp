@@ -112,6 +112,29 @@ struct Tip : CToolTipCtrl {
     INT_PTR strings() const { return m_mapString.GetCount(); }
 };
 
+void checkHitTest(CWnd& parent) {
+    HWND button = ::CreateWindowW(L"BUTTON", L"Press", WS_CHILD | WS_VISIBLE, 220, 0, 80, 40,
+                                  parent.m_hWnd, reinterpret_cast<HMENU>(153), nullptr, nullptr);
+    HWND label = ::CreateWindowW(L"STATIC", L"Text", WS_CHILD | WS_VISIBLE, 220, 50, 80, 40,
+                                 parent.m_hWnd, reinterpret_cast<HMENU>(154), nullptr, nullptr);
+    CHECK(button && label);
+    CPoint point(240, 15);
+    TOOLINFOW info{};
+    CHECK(parent.OnToolHitTest(point, nullptr) == 153);
+    CHECK(parent.OnToolHitTest(point, &info) == 153 && !info.uId);
+    info.cbSize = offsetof(TOOLINFOW, lpReserved);
+    info.uFlags = TTF_TRANSPARENT;
+    info.rect.left = 84;
+    CHECK(parent.OnToolHitTest(point, &info) == 153);
+    CHECK(info.hwnd == parent.m_hWnd && info.uId == reinterpret_cast<UINT_PTR>(button));
+    CHECK(info.uFlags == (TTF_TRANSPARENT | TTF_IDISHWND) && info.rect.left == 84);
+    CHECK(info.lpszText == LPSTR_TEXTCALLBACKW);
+    CHECK(parent.OnToolHitTest(CPoint(240, 60), &info) == 154);
+    CHECK(info.uFlags & TTF_CENTERTIP);
+    CHECK(parent.OnToolHitTest(CPoint(150, 100), &info) == -1);
+    CHECK(::DestroyWindow(button) && ::DestroyWindow(label));
+}
+
 void checkTips(CWnd& parent, CWnd& child) {
     HWND window;
     {
@@ -176,6 +199,7 @@ int main() {
     CHECK(frame.child.scrolled == 2);
     StringMap().check();
     checkTips(frame, frame.child);
+    checkHitTest(frame);
     gestures(frame);
     noSite(frame);
     CHECK(zero.UnsubclassWindow() == nested && !zero.GetSafeHwnd());

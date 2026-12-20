@@ -584,43 +584,35 @@ extern "C" int MS_ABI impl__OnAmbientProperty_CWnd__UEAAHPEAVCOleControlSite__JP
 // Symbol: ?OnToolHitTest@CWnd@@UEBA_JVCPoint@@PEAUtagTOOLINFOW@@@Z
 extern "C" LONGLONG MS_ABI impl__OnToolHitTest_CWnd__UEBA_JVCPoint__PEAUtagTOOLINFOW___Z(
     const CWnd* pThis, CPoint point, TOOLINFOW* pTI) {
-    if (!pThis || !pTI) {
-        return -1;
-    }
-    std::memset(pTI, 0, sizeof(*pTI));
-    pTI->cbSize = sizeof(*pTI);
-    if (!pThis->m_hWnd) {
-        return -1;
-    }
+    HWND window = pThis ? pThis->GetSafeHwnd() : nullptr;
+    if (!window) return -1;
 
-    RECT clientRect{};
-    if (!::GetClientRect(pThis->m_hWnd, &clientRect)) {
-        return -1;
+    HWND child = ::RealChildWindowFromPoint(window, point);
+    if (child == window) return -1;
+    if (!child) {
+        POINT screen = point;
+        ::ClientToScreen(window, &screen);
+        for (auto item = ::GetWindow(window, GW_CHILD); item; item = ::GetWindow(item, GW_HWNDNEXT)) {
+            if (::GetDlgCtrlID(item) == 0xffff || !(::GetWindowLongW(item, GWL_STYLE) & WS_VISIBLE))
+                continue;
+            RECT bounds{};
+            if (::GetWindowRect(item, &bounds) && ::PtInRect(&bounds, screen)) child = item;
+        }
     }
-    POINT ptScreen{point.x, point.y};
-    POINT ptClient{point.x, point.y};
-    if (!::ScreenToClient(pThis->m_hWnd, &ptClient) || !::PtInRect(&clientRect, ptClient)) {
-        return -1;
-    }
+    if (!child) return -1;
 
-    HWND hHit = ::WindowFromPoint(ptScreen);
-    if (!hHit || (hHit != pThis->m_hWnd && !::IsChild(pThis->m_hWnd, hHit))) {
-        return -1;
+    const UINT id = ::GetDlgCtrlID(child);
+    if (pTI && pTI->cbSize >= offsetof(TOOLINFOW, lpReserved)) {
+        pTI->hwnd = window;
+        pTI->uId = reinterpret_cast<UINT_PTR>(child);
+        pTI->lpszText = LPSTR_TEXTCALLBACKW;
+        pTI->uFlags |= TTF_IDISHWND;
+        if (!(::SendMessageW(child, WM_GETDLGCODE, 0, 0) & DLGC_BUTTON)) {
+            constexpr UINT notButton = 0x80000000u;
+            pTI->uFlags |= notButton | TTF_CENTERTIP;
+        }
     }
-
-    pTI->hwnd = hHit;
-    pTI->uId = reinterpret_cast<UINT_PTR>(hHit);
-    pTI->lpszText = nullptr;
-    RECT targetRect{};
-    if (::GetWindowRect(hHit, &targetRect)) {
-        POINT origin{targetRect.left, targetRect.top};
-        ::ScreenToClient(pThis->m_hWnd, &origin);
-        pTI->rect.left = origin.x;
-        pTI->rect.top = origin.y;
-        pTI->rect.right = origin.x + (targetRect.right - targetRect.left);
-        pTI->rect.bottom = origin.y + (targetRect.bottom - targetRect.top);
-    }
-    return static_cast<LONGLONG>(reinterpret_cast<LONG_PTR>(hHit));
+    return id;
 }
 // Symbol: ?PreSubclassWindow@CWnd@@UEAAXXZ
 extern "C" void MS_ABI impl__PreSubclassWindow_CWnd__UEAAXXZ(CWnd* pThis) {
