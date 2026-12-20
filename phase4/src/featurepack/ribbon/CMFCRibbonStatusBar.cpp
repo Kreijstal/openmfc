@@ -209,8 +209,6 @@ extern "C" int MS_ABI impl__Create_CWnd__UEAAHPEB_W0KAEBUtagRECT__PEAV1_IPEAUCCr
     CWnd* pThis, const wchar_t* lpszClassName, const wchar_t* lpszWindowName,
     unsigned long dwStyle, const RECT& rect, CWnd* pParentWnd, unsigned int nID,
     CCreateContext* pContext);                                                                        // core/window/CWnd.cpp
-extern "C" void MS_ABI impl__RegisterWindowClass_AFX_GLOBAL_DATA__QEAA_AV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL__PEB_W_Z(
-    CString* pRet, void* pThis, const wchar_t* lpszClassNamePrefix);                                 // core/runtime/AFX_GLOBAL_DATA.cpp
 extern "C" void MS_ABI impl__Initialize_AFX_GLOBAL_DATA__QEAAXXZ(void* pThis);                        // core/runtime/AFX_GLOBAL_DATA.cpp
 extern "C" unsigned char impl__afxGlobalData__3UAFX_GLOBAL_DATA__A[720];                              // featurepack/CMFC_misc_stubs.cpp
 extern "C" unsigned int impl__AFX_WM_CHANGEVISUALMANAGER__3IA;                                        // core/runtime/Globals.cpp
@@ -440,9 +438,7 @@ extern "C" int MS_ABI impl__CreateEx_CMFCRibbonStatusBar__QEAAHPEAVCWnd__KKI_Z(
         dwStyle |= 0x0100;   // SBARS_SIZEGRIP
     }
     EnsureGlobalDataInitialized();
-    CString strClassName;
-    impl__RegisterWindowClass_AFX_GLOBAL_DATA__QEAA_AV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL__PEB_W_Z(
-        &strClassName, impl__afxGlobalData__3UAFX_GLOBAL_DATA__A, L"Afx:RibbonStatusBar");
+    const CString strClassName = openmfc::detail::mfccore::RegisterWindowClass(L"Afx:RibbonStatusBar");
     dwStyle |= WS_CLIPSIBLINGS;
     if (!impl__Create_CWnd__UEAAHPEB_W0KAEBUtagRECT__PEAV1_IPEAUCCreateContext___Z(
             pThis, strClassName.GetString(), nullptr, dwStyle, rect, pParentWnd, nID, nullptr)) {

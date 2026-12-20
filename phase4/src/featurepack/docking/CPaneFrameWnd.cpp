@@ -24,9 +24,6 @@ extern "C" int MS_ABI impl__AddMiniFrame_CDockingManager__UEAAHPEAVCPaneFrameWnd
     CDockingManager*, void*);
 extern "C" int MS_ABI impl__RemoveMiniFrame_CDockingManager__UEAAHPEAVCPaneFrameWnd___Z(
     CDockingManager*, void*);
-extern "C" void MS_ABI impl__RegisterWindowClass_AFX_GLOBAL_DATA__QEAA_AV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL__PEB_W_Z(
-    CString*, void*, const wchar_t*);
-extern "C" unsigned char impl__afxGlobalData__3UAFX_GLOBAL_DATA__A[];
 extern "C" unsigned int impl__AFX_WM_CHECKEMPTYMINIFRAME__3IA;
 extern "C" int MS_ABI impl__GetTotalRefCount_CPaneContainerManager__QEBAHXZ(const void*);
 extern "C" void* MS_ABI impl__GetParentMiniFrame_CBasePane__UEBAPEAVCPaneFrameWnd__H_Z(const CBasePane*, int);
@@ -1058,14 +1055,10 @@ BOOL CPaneFrameWnd::CreatePopup(DWORD extendedStyle, const wchar_t* title, DWORD
     }
     if (owner) extendedStyle |= ::GetWindowLongPtrW(owner->m_hWnd, GWL_EXSTYLE) & WS_EX_LAYOUTRTL;
 
-    alignas(CString) unsigned char storage[sizeof(CString)];
-    auto* className = reinterpret_cast<CString*>(storage);
-    impl__RegisterWindowClass_AFX_GLOBAL_DATA__QEAA_AV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL__PEB_W_Z(
-        className, impl__afxGlobalData__3UAFX_GLOBAL_DATA__A, L"Afx:PaneFrame");
+    const CString windowClass = openmfc::detail::mfccore::RegisterWindowClass(L"Afx:PaneFrame");
     const CRect bounds = NormalizeRect(&rect, kPaneFrameDefaultWidth, kPaneFrameDefaultHeight);
     style = (style & ~WS_CHILD) | WS_POPUP | WS_CLIPCHILDREN;
-    const BOOL created = CWnd::CreateEx(extendedStyle, className->GetString(), title, style, *static_cast<const RECT*>(bounds), owner, 0, context);
-    className->~CString();
+    const BOOL created = CWnd::CreateEx(extendedStyle, windowClass.GetString(), title, style, *static_cast<const RECT*>(bounds), owner, 0, context);
     if (!created) return FALSE;
     {
         std::lock_guard<std::mutex> lock(g_other6Mutex);

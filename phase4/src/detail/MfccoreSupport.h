@@ -518,6 +518,7 @@ void ImportMenuIntoPopupItems(HMENU hMenu, std::vector<CMFCToolBarMenuButton*>& 
 
 namespace openmfc { namespace detail { namespace mfccore {
 CFont& GlobalMenuFont(BOOL horizontal);
+CString RegisterWindowClass(const wchar_t* prefix);
 } } }
 
 namespace openmfc { namespace detail { namespace mfccore {

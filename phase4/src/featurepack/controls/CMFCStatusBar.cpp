@@ -107,8 +107,6 @@ extern "C" int MS_ABI impl__Create_CWnd__UEAAHPEB_W0KAEBUtagRECT__PEAV1_IPEAUCCr
     CWnd* pThis, const wchar_t* lpszClassName, const wchar_t* lpszWindowName,
     unsigned long dwStyle, const RECT& rect, CWnd* pParentWnd, unsigned int nID,
     CCreateContext* pContext);                                                              // core/window/CWnd.cpp:603
-extern "C" void MS_ABI impl__RegisterWindowClass_AFX_GLOBAL_DATA__QEAA_AV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL__PEB_W_Z(
-    CString* pRet, void* pThis, const wchar_t* lpszClassNamePrefix);                       // core/runtime/AFX_GLOBAL_DATA.cpp:15
 extern "C" unsigned char impl__afxGlobalData__3UAFX_GLOBAL_DATA__A[720];                   // featurepack/CMFC_misc_stubs.cpp:3652
 extern "C" unsigned char impl__afxGlobalUtils__3VCGlobalUtils__A[16];                      // featurepack/CMFC_misc_stubs.cpp:3665
 extern "C" void* impl__m_pVisManager_CMFCVisualManager__1PEAV1_EA;                         // core/runtime/StaticData.cpp (mirrored by detail/MfccoreSupport.cpp:608)
@@ -741,9 +739,7 @@ extern "C" int MS_ABI impl__CreateEx_CMFCStatusBar__QEAAHPEAVCWnd__KKI_Z(
     // PreCreateWindow's m_dwStyle fix-up (retail runs it from inside CWnd::Create).
     if ((pThis->m_dwStyle & 0xff00) == 0x8200) pThis->m_dwStyle &= 0xfffff07f;
 
-    CString strClass;
-    impl__RegisterWindowClass_AFX_GLOBAL_DATA__QEAA_AV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL__PEB_W_Z(
-        &strClass, impl__afxGlobalData__3UAFX_GLOBAL_DATA__A, L"Afx:StatusBar");
+    const CString strClass = openmfc::detail::mfccore::RegisterWindowClass(L"Afx:StatusBar");
     dwStyle |= WS_CLIPSIBLINGS;
 
     if (!impl__Create_CWnd__UEAAHPEB_W0KAEBUtagRECT__PEAV1_IPEAUCCreateContext___Z(

@@ -334,6 +334,43 @@ void checkGlobalData() {
         CHECK(font && font != horizontal.GetSafeHandle() && CFont::FromHandle(font) == &local.fontRegular);
     }
     CHECK(::GetObjectType(font) == 0 && horizontal.GetSafeHandle());
+
+    CString expected;
+    HINSTANCE instance = AfxGetInstanceHandle();
+    HCURSOR cursor = ::LoadCursorW(nullptr, IDC_ARROW);
+    expected.Format(L"OpenMfc:Test:%x:%x:%x:%x", static_cast<UINT>(reinterpret_cast<UINT_PTR>(instance)),
+                    CS_DBLCLKS, static_cast<UINT>(reinterpret_cast<UINT_PTR>(cursor)), COLOR_BTNFACE + 1);
+    CString cls = global->RegisterWindowClass(L"OpenMfc:Test");
+    CHECK(cls == expected && global->RegisterWindowClass(L"OpenMfc:Test") == cls);
+    WNDCLASSW info{};
+    CHECK(::GetClassInfoW(instance, cls, &info) && info.hCursor == cursor && info.style == CS_DBLCLKS);
+    CHECK(info.hbrBackground == reinterpret_cast<HBRUSH>(COLOR_BTNFACE + 1));
+    CHECK(::UnregisterClassW(cls, instance));
+
+    CString buffer(L"pre<V>  first<V>next</V>last  </V>post<V>  </V>"), value(L"old");
+    CHECK(!global->ExcludeTag(buffer, L"v", value) && value == L"old");
+    CHECK(global->ExcludeTag(buffer, L"V", value) && value == L"first<V>next</V>last");
+    CHECK(buffer == L"prepost<V>  </V>");
+    CHECK(global->ExcludeTag(buffer, L"V", value) && value.IsEmpty() && buffer == L"prepost");
+    buffer = L"<V><V>broken</V>";
+    CHECK(!global->ExcludeTag(buffer, L"V", value) && buffer == L"<V><V>broken</V>" && value.IsEmpty());
+    buffer = L"<V>  \"LT\\t\\n\\r\\bGTAMP\" </V>";
+    CHECK(global->ExcludeTag(buffer, L"V", value, TRUE) && value == L"<\t\n\r\b>&" && buffer.IsEmpty());
+
+    CDC dc;
+    CHECK(dc.CreateCompatibleDC(nullptr));
+    CBitmap image;
+    CHECK(image.CreateBitmap(80, 20, 1, 1, nullptr));
+    auto previous = ::SelectObject(dc.GetSafeHdc(), image.GetSafeHandle());
+    CHECK(previous && ::PatBlt(dc.GetSafeHdc(), 0, 0, 80, 20, WHITENESS));
+    CString text(L"Test");
+    CHECK(!global->DrawTextOnGlass(nullptr, &dc, 0, 0, text, CRect(0, 0, 80, 20), DT_SINGLELINE, 2, RGB(255,255,255)));
+    bool painted = false;
+    for (int y = 0; y < 20 && !painted; ++y)
+        for (int x = 0; x < 80; ++x)
+            if (::GetPixel(dc.GetSafeHdc(), x, y) == RGB(0,0,0)) { painted = true; break; }
+    CHECK(painted && text == L"Test");
+    CHECK(::SelectObject(dc.GetSafeHdc(), previous) == image.GetSafeHandle());
 }
 
 void checkMenuBar(TestApp& app, HINSTANCE resources) {

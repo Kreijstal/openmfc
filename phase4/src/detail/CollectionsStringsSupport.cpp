@@ -451,29 +451,6 @@ const wchar_t* SkipDialogString(const wchar_t* cur) {
     while (*cur) ++cur;
     return cur + 1;
 }
-std::wstring MakeWindowClassName(const wchar_t* requested) {
-    if (requested && *requested) return requested;
-
-    unsigned long counter = 0;
-    wchar_t buffer[80] = {};
-    wsprintfW(buffer, L"OpenMFCWindowClass%lu", ++counter);
-    return buffer;
-}
-bool ExtractTaggedText(CString* buffer, const wchar_t* beginTag, const wchar_t* endTag) {
-    if (!buffer || !beginTag || !*beginTag) return false;
-    std::wstring text = static_cast<const wchar_t*>(*buffer);
-    std::wstring begin = beginTag;
-    size_t beginPos = text.find(begin);
-    if (beginPos == std::wstring::npos) return false;
-    beginPos += begin.size();
-
-    size_t endPos = std::wstring::npos;
-    if (endTag && *endTag) endPos = text.find(endTag, beginPos);
-    if (endPos == std::wstring::npos) endPos = text.size();
-
-    *buffer = CString(text.substr(beginPos, endPos - beginPos).c_str());
-    return true;
-}
 const wchar_t* DocumentTitleOrPathName(CDocument* doc) {
     if (!doc) return L"";
     const wchar_t* title = doc->GetTitle();

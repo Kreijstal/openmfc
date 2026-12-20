@@ -3,50 +3,117 @@
 
 #define OPENMFC_APPCORE_IMPL
 
-#include "detail/CollectionsStringsSupport.h"
-#include "detail/ManualSmallStubImplementationsSupport.h"
+#include "detail/MfccoreSupport.h"
 #include "detail/RegcoreSupport.h"
 
+#include <string_view>
 #include <uxtheme.h>
+
+extern "C" int MS_ABI impl__AfxRegisterClass__YAHPEAUtagWNDCLASSW___Z(WNDCLASSW*);
+extern "C" int MS_ABI impl__IsDwmCompositionEnabled_AFX_GLOBAL_DATA__QEAAHXZ(void*);
 
 // Symbol: ?ExcludeTag@AFX_GLOBAL_DATA@@QEAAHAEAV?$CStringT@_WV?$StrTraitMFC_DLL@_WV?$ChTraitsCRT@_W@ATL@@@@@ATL@@PEB_W0H@Z
 extern "C" int MS_ABI impl__ExcludeTag_AFX_GLOBAL_DATA__QEAAHAEAV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL__PEB_W0H_Z(
-    void*, CString* buffer, const wchar_t* beginTag, const wchar_t* endTag, int) {
-    return ExtractTaggedText(buffer, beginTag, endTag) ? TRUE : FALSE;
-}
-// Symbol: ?RegisterWindowClass@AFX_GLOBAL_DATA@@QEAA?AV?$CStringT@_WV?$StrTraitMFC_DLL@_WV?$ChTraitsCRT@_W@ATL@@@@@ATL@@PEB_W@Z
-extern "C" void MS_ABI impl__RegisterWindowClass_AFX_GLOBAL_DATA__QEAA_AV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL__PEB_W_Z(
-    CString* ret, void*, const wchar_t* requestedClassName) {
-    std::wstring className = MakeWindowClassName(requestedClassName);
-    HINSTANCE instance = GetModuleHandleW(nullptr);
+    void*, CString& buffer, const wchar_t* tag, CString& value, BOOL charsList) {
+    if (!tag) return FALSE;
+    const std::wstring open = std::wstring(L"<") + tag + L">";
+    const std::wstring close = std::wstring(L"</") + tag + L">";
+    const std::wstring_view text(buffer.GetString(), buffer.GetLength());
+    const auto first = text.find(open);
+    if (first == text.npos) return FALSE;
 
-    WNDCLASSEXW existing = {};
-    existing.cbSize = sizeof(existing);
-    if (!GetClassInfoExW(instance, className.c_str(), &existing)) {
-        WNDCLASSEXW wc = {};
-        wc.cbSize = sizeof(wc);
-        wc.style = CS_DBLCLKS | CS_HREDRAW | CS_VREDRAW;
-        wc.lpfnWndProc = DefWindowProcW;
-        wc.hInstance = instance;
-        wc.hCursor = LoadCursorW(nullptr, IDC_ARROW);
-        wc.hbrBackground = reinterpret_cast<HBRUSH>(COLOR_WINDOW + 1);
-        wc.lpszClassName = className.c_str();
-        RegisterClassExW(&wc);
+    // Balance nested occurrences of this tag before modifying either string.
+    const auto content = first + open.size();
+    size_t cursor = content;
+    for (int depth = 1; depth; ) {
+        cursor = text.find(L'<', cursor);
+        if (cursor == text.npos) return FALSE;
+        if (text.compare(cursor, close.size(), close) == 0) {
+            if (--depth == 0) break;
+            cursor += close.size();
+        } else if (text.compare(cursor, open.size(), open) == 0) {
+            ++depth;
+            cursor += open.size();
+        } else {
+            ++cursor;
+        }
     }
 
-    new (ret) CString(className.c_str());
+    value = buffer.Mid(static_cast<int>(content), static_cast<int>(cursor - content));
+    value.TrimLeft().TrimRight();
+    buffer.Delete(static_cast<int>(first), static_cast<int>(cursor + close.size() - first));
+    if (charsList) {
+        if (value.GetLength() > 1 && value[0] == L'"') value = value.Mid(1, value.GetLength() - 2);
+        value.Replace(L"\\t", L"\t");
+        value.Replace(L"\\n", L"\n");
+        value.Replace(L"\\r", L"\r");
+        value.Replace(L"\\b", L"\b");
+        value.Replace(L"LT", L"<");
+        value.Replace(L"GT", L">");
+        value.Replace(L"AMP", L"&");
+    }
+    return TRUE;
 }
+
+CString openmfc::detail::mfccore::RegisterWindowClass(const wchar_t* prefix) {
+    if (!prefix) AfxThrowInvalidArgException();
+    HINSTANCE instance = AfxGetInstanceHandle();
+    HCURSOR cursor = ::LoadCursorW(nullptr, IDC_ARROW);
+    CString name;
+    name.Format(L"%ls:%x:%x:%x:%x", prefix, static_cast<UINT>(reinterpret_cast<UINT_PTR>(instance)),
+                CS_DBLCLKS, static_cast<UINT>(reinterpret_cast<UINT_PTR>(cursor)), COLOR_BTNFACE + 1);
+
+    WNDCLASSW info{};
+    if (!::GetClassInfoW(instance, name, &info)) {
+        info.style = CS_DBLCLKS;
+        info.lpfnWndProc = ::DefWindowProcW;
+        info.hInstance = instance;
+        info.hCursor = cursor;
+        info.hbrBackground = reinterpret_cast<HBRUSH>(COLOR_BTNFACE + 1);
+        info.lpszClassName = name;
+        if (!impl__AfxRegisterClass__YAHPEAUtagWNDCLASSW___Z(&info)) AfxThrowResourceException();
+    }
+    return name;
+}
+
+// Symbol: ?RegisterWindowClass@AFX_GLOBAL_DATA@@QEAA?AV?$CStringT@_WV?$StrTraitMFC_DLL@_WV?$ChTraitsCRT@_W@ATL@@@@@ATL@@PEB_W@Z
+extern "C" CString* MS_ABI impl__RegisterWindowClass_AFX_GLOBAL_DATA__QEAA_AV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL__PEB_W_Z(
+    void*, CString* result, const wchar_t* prefix) {
+    return ::new (result) CString(openmfc::detail::mfccore::RegisterWindowClass(prefix));
+}
+
 // Symbol: ?DrawTextOnGlass@AFX_GLOBAL_DATA@@QEAAHPEAXPEAVCDC@@HHV?$CStringT@_WV?$StrTraitMFC_DLL@_WV?$ChTraitsCRT@_W@ATL@@@@@ATL@@VCRect@@KHK@Z
 extern "C" int MS_ABI impl__DrawTextOnGlass_AFX_GLOBAL_DATA__QEAAHPEAXPEAVCDC__HHV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL__VCRect__KHK_Z(
-    void*, void*, CDC* dc, int, int, const CString* text, CRect rect, unsigned long color, int format, unsigned long) {
-    if (!dc || !dc->GetSafeHdc()) return FALSE;
-    COLORREF oldColor = SetTextColor(dc->GetSafeHdc(), color);
-    int oldBkMode = SetBkMode(dc->GetSafeHdc(), TRANSPARENT);
-    RECT winRect = { rect.left, rect.top, rect.right, rect.bottom };
-    int result = DrawTextW(dc->GetSafeHdc(), CStringText(text), -1, &winRect, static_cast<UINT>(format));
-    SetBkMode(dc->GetSafeHdc(), oldBkMode);
-    SetTextColor(dc->GetSafeHdc(), oldColor);
-    return result;
+    void* self, HTHEME theme, CDC* dc, int part, int state, CString text, CRect rect, DWORD flags, int glow, COLORREF color) {
+    if (!dc) return FALSE;
+    if (theme && impl__IsDwmCompositionEnabled_AFX_GLOBAL_DATA__QEAAHXZ(self)) {
+        auto module = ::GetModuleHandleW(L"uxtheme.dll");
+        if (module) {
+            auto draw = reinterpret_cast<decltype(&::DrawThemeTextEx)>(::GetProcAddress(module, "DrawThemeTextEx"));
+            if (draw) {
+                DTTOPTS options{};
+                options.dwSize = sizeof(options);
+                options.dwFlags = DTT_COMPOSITED;
+                if (glow > 0) {
+                    options.dwFlags |= DTT_GLOWSIZE;
+                    options.iGlowSize = glow;
+                }
+                if (color != CLR_INVALID) {
+                    options.dwFlags |= DTT_TEXTCOLOR;
+                    options.crText = color;
+                }
+                draw(theme, dc->GetSafeHdc(), part, state, text, -1, flags, rect, &options);
+                return TRUE;
+            }
+            auto basic = reinterpret_cast<decltype(&::DrawThemeText)>(::GetProcAddress(module, "DrawThemeText"));
+            if (basic) {
+                basic(theme, dc->GetSafeHdc(), part, state, text, -1, flags, 0, rect);
+                return TRUE;
+            }
+        }
+    }
+    dc->DrawText(text.GetString(), text.GetLength(), rect, flags);
+    return FALSE;
 }
 
 namespace {
@@ -743,14 +810,15 @@ extern "C" int MS_ABI impl__SetLayeredAttrib_AFX_GLOBAL_DATA__QEAAHPEAUHWND____K
 
 // Symbol: ?SetMenuFont@AFX_GLOBAL_DATA@@QEAAHPEAUtagLOGFONTW@@H@Z
 // Retail mfc140 0x6b4c0.  Slot 0x2c4170 is GDI32!CreateFontIndirect.  A NULL lpLogFont
-// reaches AfxThrowInvalidArgException (0x225b80); here it just returns FALSE.
+// reaches AfxThrowInvalidArgException (0x225b80).
 // Note that the horizontal path MUTATES the caller's LOGFONT (lfUnderline 1 then 0,
 // lfWeight forced to FW_BOLD (700) then restored) -- that is retail behaviour, not ours.
 // The FALSE returns test CGdiObject::Attach's result, i.e. "CreateFontIndirect gave
 // NULL".  The pThis null guard is ours.
 extern "C" int MS_ABI impl__SetMenuFont_AFX_GLOBAL_DATA__QEAAHPEAUtagLOGFONTW__H_Z(
     void* pThis, LOGFONTW* lpLogFont, int bHorz) {
-    if (pThis == nullptr || lpLogFont == nullptr) return FALSE;   // 0x6b4cf
+    if (!pThis) return FALSE;
+    if (!lpLogFont) AfxThrowInvalidArgException();
     AfxGlobalData* p = GD(pThis);
 
     if (!bHorz) {                                             // 0x6b4d8 -> 0x6b581
@@ -973,9 +1041,6 @@ extern "C" void MS_ABI impl__UpdateFonts_AFX_GLOBAL_DATA__QEAAXXZ(void* pThis) {
 // Retail mfc140 0x6afd0.  Slots: 0x2c4dc0 USER32!GetSysColor, 0x2c52f0
 // USER32!GetSysColorBrush, 0x2c4258 GDI32!CreateSolidBrush, 0x2c4150 GDI32!CreatePen,
 // 0x2c4148 GDI32!CreatePatternBrush, 0x2c4168 GDI32!GetDeviceCaps.
-// Deviation: retail raises AfxThrowInvalidArgException (0x225b80) when
-// GetSysColorBrush or CreateDitherBitmap returns NULL; OpenMFC has no exception plumbing
-// on this path, so those failures are stored as NULL handles and execution continues.
 extern "C" void MS_ABI impl__UpdateSysColors_AFX_GLOBAL_DATA__QEAAXXZ(void* pThis) {
     if (pThis == nullptr) return;
     AfxGlobalData* p = GD(pThis);
@@ -986,8 +1051,9 @@ extern "C" void MS_ABI impl__UpdateSysColors_AFX_GLOBAL_DATA__QEAAXXZ(void* pThi
     p->m_bIsWhiteHighContrast = (::GetSysColor(COLOR_3DDKSHADOW) == 0 &&
                                  ::GetSysColor(COLOR_BTNFACE)   == RGB(255, 255, 255)) ? 1 : 0;
 
-    HDC hDC = ::GetWindowDC(nullptr);                          // CWindowDC dc(NULL), 0x6b042
-    p->m_nBitsPerPixel = (hDC != nullptr) ? ::GetDeviceCaps(hDC, BITSPIXEL) : 0;   // 0x6b052
+    CWindowDC dc(nullptr);
+    HDC hDC = dc.GetSafeHdc();
+    p->m_nBitsPerPixel = ::GetDeviceCaps(hDC, BITSPIXEL);
 
     p->clrBtnFace      = p->clrBarFace     = ::GetSysColor(COLOR_BTNFACE);        // 0x6b060
     p->clrBtnShadow    = p->clrBarShadow   = ::GetSysColor(COLOR_BTNSHADOW);      // 0x6b071
@@ -1024,6 +1090,7 @@ extern "C" void MS_ABI impl__UpdateSysColors_AFX_GLOBAL_DATA__QEAAXXZ(void* pThi
     p->hbrBtnShadow = ::GetSysColorBrush(COLOR_BTNSHADOW);                        // 0x6b1e1
     p->hbrBtnHilite = ::GetSysColorBrush(COLOR_BTNHIGHLIGHT);                     // 0x6b1f9
     p->hbrWindow    = ::GetSysColorBrush(COLOR_WINDOW);                           // 0x6b211
+    if (!p->hbrBtnShadow || !p->hbrBtnHilite || !p->hbrWindow) AfxThrowInvalidArgException();
 
     ResetGdi(p->brBtnFace,         ::CreateSolidBrush(p->clrBtnFace));            // 0x6b229
     ResetGdi(p->brBarFace,         ::CreateSolidBrush(p->clrBarFace));            // 0x6b24c
@@ -1050,48 +1117,40 @@ extern "C" void MS_ABI impl__UpdateSysColors_AFX_GLOBAL_DATA__QEAAXXZ(void* pThi
         // 0x6b42b..0x6b480: 8bpp and below get a dithered pattern brush instead.
         HBITMAP hbmDither = static_cast<HBITMAP>(
             impl__CreateDitherBitmap_AFX_GLOBAL_DATA__IEAAPEAUHBITMAP____PEAUHDC_____Z(pThis, hDC));
-        if (hbmDither != nullptr) {
-            ResetGdi(p->brLight, ::CreatePatternBrush(hbmDither));
-            ::DeleteObject(hbmDither);                                            // ~CBitmap, 0x6b480
-        }
+        if (!hbmDither) AfxThrowInvalidArgException();
+        CBitmap dither;
+        dither.Attach(hbmDither);
+        ResetGdi(p->brLight, ::CreatePatternBrush(hbmDither));
     }
 
     impl__CleanUp_CMenuImages__SAXXZ();                                           // 0x6b485
     impl__m_bSDParamsModified_CDockingManager__1HA = 1;                           // 0x6b48a
-
-    if (hDC != nullptr) ::ReleaseDC(nullptr, hDC);                                // ~CWindowDC, 0x6b496
 }
 
 // Symbol: ?UpdateTextMetrics@AFX_GLOBAL_DATA@@IEAAXXZ
 // Retail mfc140 0x6b5b0.  Slot 0x2c4268 is GDI32!GetTextMetrics.  Everything happens
 // inside `if (dc.SelectObject(&fontRegular) != NULL)` -- when the select fails, retail
-// takes the branch to the AfxThrowInvalidArgException call at 0x6b6ac (inside this
-// function; the callee's entry is 0x225b80) and throws, so no metric is written; here
-// it simply returns.  The fontVert select is not checked in retail either.
+// raises AfxThrowInvalidArgException before writing either metric.
 // The "+2 for small fonts, +5 otherwise" constant pair is 0x6b611/0x6b618 (5 and 5-3).
 extern "C" void MS_ABI impl__UpdateTextMetrics_AFX_GLOBAL_DATA__IEAAXXZ(void* pThis) {
     if (pThis == nullptr) return;
     AfxGlobalData* p = GD(pThis);
 
-    HDC hDC = ::GetWindowDC(nullptr);                          // CWindowDC dc(NULL)
-    if (hDC == nullptr) return;
+    CWindowDC dc(nullptr);
+    HDC hDC = dc.GetSafeHdc();
+    HGDIOBJ hOldFont = ::SelectObject(hDC, p->fontRegular.m_hObject);
+    if (!hOldFont) AfxThrowInvalidArgException();
+    TEXTMETRICW tm{};
+    ::GetTextMetricsW(hDC, &tm);                           // 0x6b60b
+    int nPad = (tm.tmHeight < 15) ? 2 : 5;                 // 0x6b61f
+    p->m_nTextHeightHorz = tm.tmHeight       + nPad;       // 0x6b628
+    p->m_nTextWidthHorz  = tm.tmMaxCharWidth + nPad;       // 0x6b631
 
-    HGDIOBJ hOldFont = ::SelectObject(hDC, p->fontRegular.m_hObject);   // 0x6b5f2
-    if (hOldFont != nullptr) {
-        TEXTMETRICW tm;
-        ::GetTextMetricsW(hDC, &tm);                           // 0x6b60b
-        int nPad = (tm.tmHeight < 15) ? 2 : 5;                 // 0x6b61f
-        p->m_nTextHeightHorz = tm.tmHeight       + nPad;       // 0x6b628
-        p->m_nTextWidthHorz  = tm.tmMaxCharWidth + nPad;       // 0x6b631
+    ::SelectObject(hDC, p->fontVert.m_hObject);            // 0x6b642
+    ::GetTextMetricsW(hDC, &tm);                           // 0x6b64f
+    nPad = (tm.tmHeight < 15) ? 2 : 5;                     // 0x6b658
+    p->m_nTextHeightVert = tm.tmHeight       + nPad;       // 0x6b661
+    p->m_nTextWidthVert  = tm.tmMaxCharWidth + nPad;       // 0x6b66c
 
-        ::SelectObject(hDC, p->fontVert.m_hObject);            // 0x6b642
-        ::GetTextMetricsW(hDC, &tm);                           // 0x6b64f
-        nPad = (tm.tmHeight < 15) ? 2 : 5;                     // 0x6b658
-        p->m_nTextHeightVert = tm.tmHeight       + nPad;       // 0x6b661
-        p->m_nTextWidthVert  = tm.tmMaxCharWidth + nPad;       // 0x6b66c
-
-        ::SelectObject(hDC, hOldFont);                         // 0x6b679
-    }
-
-    ::ReleaseDC(nullptr, hDC);                                 // ~CWindowDC, 0x6b683
+    ::SelectObject(hDC, hOldFont);                         // 0x6b679
 }

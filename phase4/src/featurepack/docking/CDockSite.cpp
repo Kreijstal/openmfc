@@ -55,6 +55,7 @@
 #define OPENMFC_APPCORE_IMPL
 
 #include "detail/CbarcoreSupport.h"
+#include "detail/MfccoreSupport.h"
 #include "detail/FeaturePackDockSite.h"
 #include "detail/ClassicDockingSupport.h"
 #include "detail/ManualSmallStubImplementationsSupport.h"
@@ -334,9 +335,6 @@ const int kHitLeft = 10, kHitRight = 11, kHitTop = 12, kHitBottom = 15;
 
 IMPLEMENT_DYNCREATE(CDockSite, CBasePane)
 
-extern "C" void MS_ABI impl__RegisterWindowClass_AFX_GLOBAL_DATA__QEAA_AV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL__PEB_W_Z(
-    CString*, void*, const wchar_t*);
-extern "C" unsigned char impl__afxGlobalData__3UAFX_GLOBAL_DATA__A[];
 
 RECT openmfc::detail::mfccore::EmptyDockSiteBounds(RECT rect, DWORD alignment) {
     using namespace openmfc::detail::dock;
@@ -374,13 +372,9 @@ BOOL CDockSite::CreateEx(DWORD extended, DWORD style, const RECT&, CWnd* parent,
     m_dwControlBarStyle = controlBarStyle;
     m_pDockSite = reinterpret_cast<CDockSite*>(parent);
 
-    alignas(CString) unsigned char storage[sizeof(CString)];
-    auto* name = reinterpret_cast<CString*>(storage);
-    impl__RegisterWindowClass_AFX_GLOBAL_DATA__QEAA_AV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL__PEB_W_Z(
-        name, impl__afxGlobalData__3UAFX_GLOBAL_DATA__A, L"Afx:DockPane");
-    const BOOL created = CWnd::CreateEx(extended, name->GetString(), nullptr,
+    const CString windowClass = openmfc::detail::mfccore::RegisterWindowClass(L"Afx:DockPane");
+    const BOOL created = CWnd::CreateEx(extended, windowClass.GetString(), nullptr,
         style | WS_CHILD | WS_CLIPSIBLINGS | WS_CLIPCHILDREN, bounds, parent, m_nDockBarID, context);
-    name->~CString();
     if (!created) {
         m_pDockSite = nullptr;
         return FALSE;

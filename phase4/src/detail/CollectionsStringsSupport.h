@@ -262,14 +262,6 @@ const wchar_t* SkipDialogString(const wchar_t* cur);
 bool ReadDialogFont(const DLGTEMPLATE* tmpl, CString* fontName, unsigned short* fontSize);
 
 namespace openmfc { namespace detail { namespace collectionsstrings {
-std::wstring MakeWindowClassName(const wchar_t* requested);
-} } }
-
-namespace openmfc { namespace detail { namespace collectionsstrings {
-bool ExtractTaggedText(CString* buffer, const wchar_t* beginTag, const wchar_t* endTag);
-} } }
-
-namespace openmfc { namespace detail { namespace collectionsstrings {
 const wchar_t* DocumentTitleOrPathName(CDocument* doc);
 } } }
 
