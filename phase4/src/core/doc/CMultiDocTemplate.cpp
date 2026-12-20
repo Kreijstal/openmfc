@@ -121,3 +121,8 @@ void CMultiDocTemplate::RemoveDocument(CDocument* pDoc) { impl__RemoveDocument_C
 void* CMultiDocTemplate::GetFirstDocPosition() const { return impl__GetFirstDocPosition_CMultiDocTemplate__UEBAPEAU__POSITION__XZ(this); }
 CDocument* CMultiDocTemplate::GetNextDoc(void*& rPos) const { return impl__GetNextDoc_CMultiDocTemplate__UEBAPEAVCDocument__AEAPEAU__POSITION___Z(this, rPos); }
 void CMultiDocTemplate::SetDefaultTitle(CDocument* pDoc) { impl__SetDefaultTitle_CMultiDocTemplate__UEAAXPEAVCDocument___Z(this, pDoc); }
+
+CDocument* CMultiDocTemplate::OpenDocumentFile(LPCWSTR path, BOOL addToMRU, BOOL visible) {
+    return CDocTemplate::OpenDocumentFile(path, addToMRU, visible);
+}
+void CMultiDocTemplate::LoadTemplate() { impl__LoadTemplate_CMultiDocTemplate__UEAAXXZ(this); }

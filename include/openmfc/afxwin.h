@@ -3585,6 +3585,8 @@ class CView;
 class CArchive;
 extern "C" void __cdecl impl___0CDocument__QEAA_XZ(CDocument*);
 
+namespace openmfc::detail { class DocumentAdapter; }
+
 // CDocument - Document base class
 class CDocument : public CCmdTarget {
     DECLARE_DYNCREATE(CDocument)
@@ -3593,34 +3595,66 @@ public:
     virtual ~CDocument();
     CDocTemplate* GetDocTemplate() const { return m_pDocTemplate; }
 
-    // Document operations
-    virtual int OnNewDocument();
-    virtual int OnOpenDocument(const wchar_t* lpszPathName);
-    virtual int OnSaveDocument(const wchar_t* lpszPathName);
-    virtual void OnCloseDocument();
-    virtual void DeleteContents();
-    
-    virtual void SetModifiedFlag(int bModified = 1);
-    virtual int IsModified() const;
-    
-    virtual void SetTitle(const wchar_t* lpszTitle);
-    virtual const wchar_t* GetTitle() const;
-    
-    virtual void SetPathName(const wchar_t* lpszPathName, int bAddToMRU = 1);
-    virtual const wchar_t* GetPathName() const;
-    
-    // View management
-    virtual void AddView(CView* pView);
-    virtual void RemoveView(CView* pView);
+    const AFX_INTERFACEMAP* GetInterfaceMap() const override;
+
+    // Virtual slots 22 through 69 follow the x64 SDK. The view-list
+    // mutators and accessors returning string pointers are nonvirtual.
+    virtual openmfc::detail::DocumentAdapter* GetAdapter();
+    virtual void SetTitle(const wchar_t* title);
+    virtual void SetPathName(const wchar_t* path, BOOL addToMRU = TRUE);
+    virtual void ClearPathName();
+    virtual BOOL IsModified();
+    virtual void SetModifiedFlag(BOOL modified = TRUE);
     virtual void* GetFirstViewPosition() const;
     virtual CView* GetNextView(void*& pos) const;
-    virtual void UpdateAllViews(CView* pSender = nullptr, unsigned long lHint = 0, CObject* pHint = nullptr);
-    
-    // File operations
-    virtual int SaveModified();
-    virtual int DoSave(const wchar_t* lpszPathName = nullptr, int bReplace = 1);
-    virtual int DoFileSave();
-    
+    virtual void OnChangedViewList();
+    virtual void DeleteContents();
+    virtual BOOL OnNewDocument();
+    virtual BOOL OnOpenDocument(const wchar_t* path);
+    virtual BOOL OnSaveDocument(const wchar_t* path);
+    virtual void OnCloseDocument();
+    virtual void ReportSaveLoadException(LPCWSTR path, CException* error, BOOL saving, UINT prompt);
+    virtual CFile* GetFile(LPCWSTR path, UINT flags, CFileException* error);
+    virtual void ReleaseFile(CFile* file, BOOL abort);
+    virtual void OnBeforeRichPreviewFontChanged() {}
+    virtual void OnRichPreviewFontChanged() {}
+    virtual void OnRichPreviewTextColorChanged() {}
+    virtual void OnRichPreviewBackColorChanged() {}
+    virtual void OnRichPreviewSiteChanged() {}
+    virtual void OnRichPreviewUnload();
+    virtual HRESULT LoadDocumentFromStream(IStream* stream, DWORD mode);
+    virtual BOOL GetThumbnail(UINT size, HBITMAP* bitmap, int* alphaType);
+    virtual void InitializeSearchContent() {}
+    virtual void ClearChunkList();
+    virtual BOOL SetChunkValue(void* chunk);
+    virtual void BeginReadChunks();
+    virtual BOOL ReadNextChunkValue(void** chunk);
+    virtual void RemoveChunk(REFGUID propertySet, DWORD id);
+    virtual void* FindChunk(REFGUID propertySet, DWORD id);
+    virtual void OnDocumentEvent(int eventId);
+    virtual BOOL CanCloseFrame(CFrameWnd* frame);
+    virtual BOOL SaveModified();
+    virtual void PreCloseFrame(CFrameWnd* frame);
+    virtual BOOL DoSave(LPCWSTR path = nullptr, BOOL replace = TRUE);
+    virtual BOOL DoFileSave();
+    virtual void UpdateFrameCounts();
+    virtual HMENU GetDefaultMenu();
+    virtual HACCEL GetDefaultAccelerator();
+    virtual void OnIdle();
+    virtual HRESULT OnLoadDocumentFromStream(IStream* stream, DWORD mode);
+    virtual HRESULT OnPreviewHandlerQueryFocus(HWND* window);
+    virtual HRESULT OnPreviewHandlerTranslateAccelerator(MSG* message);
+    virtual BOOL OnCreatePreviewFrame();
+    virtual void OnUnloadHandler();
+    virtual void OnDrawThumbnail(CDC& dc, LPRECT rect);
+
+    BOOL IsModified() const;
+    const wchar_t* GetTitle() const;
+    const wchar_t* GetPathName() const;
+    void AddView(CView* view);
+    void RemoveView(CView* view);
+    void UpdateAllViews(CView* sender = nullptr, unsigned long hint = 0, CObject* object = nullptr);
+
     // Serialization
     virtual void Serialize(CArchive& ar) override;
     
@@ -3640,7 +3674,7 @@ public:
     IUnknown* m_spUnkSite = nullptr;
     CPtrList m_lstChunks;
     void* m_posReadChunk = nullptr;
-    void* m_pDocumentAdapter = nullptr;
+    openmfc::detail::DocumentAdapter* m_pDocumentAdapter = nullptr;
     BOOL m_bAutoDelete = TRUE;
     BOOL m_bEmbedded = FALSE;
     BOOL m_bGetThumbnailMode = FALSE;
@@ -4341,6 +4375,8 @@ protected:
 // CDocTemplate - Document template base class
 class CDocTemplate : public CCmdTarget {
     DECLARE_DYNAMIC(CDocTemplate)
+protected:
+    CDocTemplate();
 public:
     CDocTemplate(unsigned int nIDResource, CRuntimeClass* pDocClass,
                  CRuntimeClass* pFrameClass, CRuntimeClass* pViewClass);
@@ -4350,33 +4386,25 @@ public:
                        CRuntimeClass* frameClass = nullptr, CRuntimeClass* viewClass = nullptr);
     CFrameWnd* CreateOleFrame(CWnd* parent, CDocument* document, BOOL createView);
 
-    // Document creation
-    virtual CDocument* CreateNewDocument();
-
-protected:
-    CDocTemplate();  // Default constructor for derived classes
-
-public:
-    virtual CFrameWnd* CreateNewFrame(CDocument* pDoc = nullptr, CFrameWnd* pOther = nullptr);
-    virtual int CreateAndReplaceFrame(CFrameWnd* pTargetFrame, CDocument* pDoc);
-    
-    // Document management
-    virtual CDocument* OpenDocumentFile(const wchar_t* lpszPathName = nullptr, int bMakeVisible = 1);
-    virtual void InitialUpdateFrame(CFrameWnd* pFrame, CDocument* pDoc, int bMakeVisible = 1);
-    virtual void SetDefaultTitle(CDocument* pDocument);
-    
-    // String resources
-    virtual int GetDocString(CString& rString, int nID) const;
-    
-    // Matching
-    virtual int MatchDocType(const wchar_t* lpszPathName, CDocument*& rpDocMatch);
-    
-    // Document list
-    virtual void AddDocument(CDocument* pDoc);
-    virtual void RemoveDocument(CDocument* pDoc);
+    virtual void LoadTemplate();
     virtual void* GetFirstDocPosition() const;
-    virtual CDocument* GetNextDoc(void*& rPos) const;
-    
+    virtual CDocument* GetNextDoc(void*& pos) const;
+    virtual void AddDocument(CDocument* document);
+    virtual void RemoveDocument(CDocument* document);
+    virtual int GetDocString(CString& result, int index) const;
+    virtual int MatchDocType(const wchar_t* path, CDocument*& match);
+    virtual CDocument* CreateNewDocument();
+    virtual CFrameWnd* CreateNewFrame(CDocument* doc = nullptr, CFrameWnd* other = nullptr);
+    virtual void InitialUpdateFrame(CFrameWnd* frame, CDocument* doc, BOOL visible = TRUE);
+    virtual BOOL SaveAllModified();
+    virtual void CloseAllDocuments(BOOL endSession);
+    virtual CDocument* OpenDocumentFile(LPCWSTR path = nullptr, BOOL visible = TRUE);
+    virtual CDocument* OpenDocumentFile(LPCWSTR path, BOOL addToMRU, BOOL visible);
+    virtual void SetDefaultTitle(CDocument* doc);
+    virtual void OnIdle();
+
+    int CreateAndReplaceFrame(CFrameWnd* target, CDocument* doc);
+
 public:
     BOOL m_bAutoDelete = TRUE;
     CObject* m_pAttachedFactory = nullptr;
@@ -4414,6 +4442,7 @@ public:
 
     // Overrides
     virtual CDocument* OpenDocumentFile(const wchar_t* lpszPathName = nullptr, int bMakeVisible = 1) override;
+    CDocument* OpenDocumentFile(LPCWSTR path, BOOL addToMRU, BOOL visible) override;
     virtual void AddDocument(CDocument* pDoc) override;
     virtual void RemoveDocument(CDocument* pDoc) override;
     virtual void* GetFirstDocPosition() const override;
@@ -4435,6 +4464,8 @@ public:
 
     // Overrides
     virtual CDocument* OpenDocumentFile(const wchar_t* lpszPathName = nullptr, int bMakeVisible = 1) override;
+    void LoadTemplate() override;
+    CDocument* OpenDocumentFile(LPCWSTR path, BOOL addToMRU, BOOL visible) override;
     virtual void AddDocument(CDocument* pDoc) override;
     virtual void RemoveDocument(CDocument* pDoc) override;
     virtual void* GetFirstDocPosition() const override;

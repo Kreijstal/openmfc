@@ -368,3 +368,15 @@ int CDocTemplate::GetDocString(CString& rString, int nID) const { return impl__G
 int CDocTemplate::MatchDocType(const wchar_t* lpszPathName, CDocument*& rpDocMatch) { return impl__MatchDocType_CDocTemplate__UEAAHPEB_WAEAPEAVCDocument___Z(this, lpszPathName, rpDocMatch); }
 void* CDocTemplate::GetFirstDocPosition() const { return impl__GetFirstDocPosition_CDocTemplate__UEBAPEAXXZ(this); }
 CDocument* CDocTemplate::GetNextDoc(void*& rPos) const { return impl__GetNextDoc_CDocTemplate__UEBAPEAVCDocument__AEAPEAX_Z(this, rPos); }
+
+void CDocTemplate::LoadTemplate() { impl__LoadTemplate_CDocTemplate__UEAAXXZ(this); }
+BOOL CDocTemplate::SaveAllModified() { return impl__SaveAllModified_CDocTemplate__UEAAHXZ(this); }
+void CDocTemplate::CloseAllDocuments(BOOL endSession) {
+    impl__CloseAllDocuments_CDocTemplate__UEAAXH_Z(this, endSession);
+}
+CDocument* CDocTemplate::OpenDocumentFile(LPCWSTR path, BOOL addToMRU, BOOL visible) {
+    auto* document = OpenDocumentFile(path, visible);
+    if (document && path && *path) document->SetPathName(path, addToMRU);
+    return document;
+}
+void CDocTemplate::OnIdle() { impl__OnIdle_CDocTemplate__UEAAXXZ(this); }

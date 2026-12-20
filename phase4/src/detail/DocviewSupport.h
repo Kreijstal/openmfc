@@ -61,24 +61,6 @@ bool PathHasExtensionInsensitive(const wchar_t* path, const wchar_t* expectedExt
 } } }
 
 namespace openmfc { namespace detail { namespace docview {
-struct DocChunkState {
-    GUID guid = {};
-    DWORD id = 0;
-    void* value = nullptr;
-};
-} } }
-
-namespace openmfc { namespace detail { namespace docview {
-struct DocumentExtraState {
-    std::vector<DocChunkState> chunks;
-    size_t chunkReadIndex = 0;
-    bool searchHandler = false;
-    HMENU defaultMenu = nullptr;
-    HACCEL defaultAccel = nullptr;
-};
-} } }
-
-namespace openmfc { namespace detail { namespace docview {
 struct TemplateExtraState {
     CMultiDocTemplate* multi = nullptr;
     CSingleDocTemplate* single = nullptr;
@@ -108,9 +90,6 @@ struct EditViewExtraState {
 };
 } } }
 
-namespace openmfc { namespace detail { namespace docview {
-extern std::unordered_map<const CDocument*, DocumentExtraState> g_documentExtraStates;
-} } }
 namespace openmfc { namespace detail { namespace docview {
 extern std::unordered_map<const CDocTemplate*, TemplateExtraState> g_templateExtraStates;
 } } }

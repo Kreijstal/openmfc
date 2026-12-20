@@ -40,6 +40,7 @@ extern "C" void MS_ABI impl__AddView_CDocument__UEAAXPEAVCView___Z(
         pView->m_pDocument->CDocument::RemoveView(pView);
     pThis->m_viewList.AddTail(pView);
     pView->m_pDocument = pThis;
+    pThis->OnChangedViewList();
 }
 extern "C" void MS_ABI impl__RemoveView_CDocument__UEAAXPEAVCView___Z(
     CDocument* pThis, CView* pView)
@@ -49,6 +50,7 @@ extern "C" void MS_ABI impl__RemoveView_CDocument__UEAAXPEAVCView___Z(
     if (!pos.pNode) return;
     pThis->m_viewList.RemoveAt(pos);
     if (pView->m_pDocument == pThis) pView->m_pDocument = nullptr;
+    pThis->OnChangedViewList();
 }
 extern "C" void* MS_ABI impl__GetFirstViewPosition_CDocument__UEBAPEAXXZ(
     const CDocument* pThis)
@@ -522,7 +524,6 @@ bool PathHasExtensionInsensitive(const wchar_t* path, const wchar_t* expectedExt
 
     return ::CompareStringOrdinal(dot, -1, expectedExt, -1, TRUE) == CSTR_EQUAL;
 }
-std::unordered_map<const CDocument*, DocumentExtraState> g_documentExtraStates;
 std::unordered_map<const CDocTemplate*, TemplateExtraState> g_templateExtraStates;
 std::unordered_map<const CEditView*, EditViewExtraState> g_editViewExtraStates;
 std::wstring EditViewText(const CEditView* view) {
@@ -576,7 +577,7 @@ extern "C" int MS_ABI impl__GetThumbnail_CDocument__UEAAHIPEAPEAUHBITMAP____PEAW
     RECT rc = {0, 0, static_cast<LONG>(size), static_cast<LONG>(size)};
     ::FillRect(mem, &rc, static_cast<HBRUSH>(::GetStockObject(WHITE_BRUSH)));
     CDC dc; dc.m_hDC = mem; dc.m_hAttribDC = mem;
-    if (pThis) impl__OnDrawThumbnail_CDocument__UEAAXAEAVCDC__PEAUtagRECT___Z(pThis, &dc, &rc);
+    if (pThis) pThis->OnDrawThumbnail(dc, &rc);
     ::SelectObject(mem, old);
     ::DeleteDC(mem);
     ::ReleaseDC(nullptr, screen);

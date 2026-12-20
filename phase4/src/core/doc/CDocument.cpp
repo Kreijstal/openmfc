@@ -4,6 +4,16 @@
 #define OPENMFC_APPCORE_IMPL
 
 #include "detail/DocviewSupport.h"
+#include "detail/InterfaceMapsSupport.h"
+#include <shobjidl.h>
+#include <propsys.h>
+#include <utility>
+
+extern "C" ULONG MS_ABI impl__ExternalQueryInterface_CCmdTarget__QEAAKPEBXPEAPEAX_Z(
+    CCmdTarget* target, const void* id, void** out);
+extern "C" ULONG MS_ABI impl__ExternalAddRef_CCmdTarget__QEAAKXZ(CCmdTarget* target);
+extern "C" ULONG MS_ABI impl__ExternalRelease_CCmdTarget__QEAAKXZ(CCmdTarget* target);
+namespace { extern const AFX_INTERFACEMAP documentMap; }
 
 //=============================================================================
 // Sibling entry points the nested-interface bodies at the end of this file
@@ -23,11 +33,67 @@ extern "C" void* MS_ABI impl__SetFocus_CWnd__QEAAPEAV1_XZ(CWnd* pThis);
 extern "C" void MS_ABI impl__AfxOleLockApp__YAXXZ();
 extern "C" void MS_ABI impl__AfxOleUnlockApp__YAXXZ();
 
+namespace openmfc::detail {
+
+// ATL::IDocument is a reference-counted adapter with its own virtual table.
+// The document owns one reference. External clients may keep it longer.
+class DocumentAdapter {
+public:
+    explicit DocumentAdapter(CDocument* owner) : document(owner) {}
+    virtual ~DocumentAdapter() = default;
+    virtual LONG AddRef() { return ::InterlockedIncrement(&references); }
+    virtual LONG Release() {
+        LONG count = ::InterlockedDecrement(&references);
+        if (!count) delete this;
+        return count;
+    }
+    virtual HRESULT LoadFromStream(IStream* stream, DWORD mode) {
+        return document ? document->LoadDocumentFromStream(stream, mode) : E_UNEXPECTED;
+    }
+    virtual void InitializeSearchContent() { if (document) document->InitializeSearchContent(); }
+    virtual void BeginReadChunks() { if (document) document->BeginReadChunks(); }
+    virtual BOOL GetThumbnail(UINT size, HBITMAP* bitmap, int* alpha) {
+        return document && document->GetThumbnail(size, bitmap, alpha);
+    }
+    virtual void ClearChunkList() { if (document) document->ClearChunkList(); }
+    virtual BOOL SetChunkValue(void* value) { return document && document->SetChunkValue(value); }
+    virtual BOOL ReadNextChunkValue(void** chunk) { return document && document->ReadNextChunkValue(chunk); }
+    virtual void RemoveChunk(REFGUID set, DWORD id) { if (document) document->RemoveChunk(set, id); }
+    virtual void* FindChunk(REFGUID set, DWORD id) {
+        return document ? document->FindChunk(set, id) : nullptr;
+    }
+    virtual void* GetContainer() const { return document; }
+    volatile LONG references = 1;
+    CDocument* document;
+};
+}
+
+namespace {
+// These four entries in ATL::IFilterChunkValue are used by CDocument.
+// The virtual destructor takes the MSVC scalar-deleting destructor flag.
+struct FilterChunk {
+    template<typename Result, typename... Args>
+    Result Call(size_t index, Args... args) {
+        using Method = Result (MS_ABI*)(FilterChunk*, Args...);
+        auto* methods = *reinterpret_cast<Method**>(this);
+        return methods[index](this, args...);
+    }
+    void Destroy() { Call<void>(0, 1U); }
+    BOOL Valid() { return Call<BOOL>(2); }
+    REFGUID Set() { return Call<REFGUID>(8); }
+    DWORD Id() { return Call<DWORD>(9); }
+};
+
+CPtrList::POSITION ChunkPosition(void* raw) {
+    CPtrList::POSITION pos;
+    pos.pNode = static_cast<decltype(pos.pNode)>(raw);
+    return pos;
+}
+}
+
 namespace {
 
 //-----------------------------------------------------------------------------
-// Retail CDocument members OpenMFC's declaration does not have.
-//
 static_assert(sizeof(CDocument) == 0x180);
 static_assert(offsetof(CDocument, m_pDocTemplate) == 0x50);
 static_assert(offsetof(CDocument, m_viewList) == 0x58);
@@ -138,7 +204,7 @@ extern "C" void MS_ABI impl__OnCloseDocument_CDocument__UEAAXXZ(CDocument* pThis
 // DeleteContents
 // Symbol: ?DeleteContents@CDocument@@UEAAXXZ
 extern "C" void MS_ABI impl__DeleteContents_CDocument__UEAAXXZ(CDocument* pThis) {
-    if (pThis) g_documentExtraStates[pThis].chunks.clear();
+    if (pThis) pThis->ClearChunkList();
 }
 // SetTitle
 // Symbol: ?SetTitle@CDocument@@UEAAXPEB_W@Z
@@ -198,9 +264,9 @@ extern "C" const AFX_MSGMAP* MS_ABI impl__GetMessageMap_CDocument__MEBAPEBUAFX_M
 // Symbol: ?GetThisMessageMap@CDocument@@KAPEBUAFX_MSGMAP@@XZ
 extern "C" const AFX_MSGMAP* MS_ABI impl__GetThisMessageMap_CDocument__KAPEBUAFX_MSGMAP__XZ() { return &g_docviewEmptyMap; }
 // Symbol: ?GetInterfaceMap@CDocument@@MEBAPEBUAFX_INTERFACEMAP@@XZ
-extern "C" const AFX_INTERFACEMAP* MS_ABI impl__GetInterfaceMap_CDocument__MEBAPEBUAFX_INTERFACEMAP__XZ(const CDocument*) { return g_docviewEmptyInterfaceMap; }
+extern "C" const AFX_INTERFACEMAP* MS_ABI impl__GetInterfaceMap_CDocument__MEBAPEBUAFX_INTERFACEMAP__XZ(const CDocument*) { return &documentMap; }
 // Symbol: ?GetThisInterfaceMap@CDocument@@KAPEBUAFX_INTERFACEMAP@@XZ
-extern "C" const AFX_INTERFACEMAP* MS_ABI impl__GetThisInterfaceMap_CDocument__KAPEBUAFX_INTERFACEMAP__XZ() { return g_docviewEmptyInterfaceMap; }
+extern "C" const AFX_INTERFACEMAP* MS_ABI impl__GetThisInterfaceMap_CDocument__KAPEBUAFX_INTERFACEMAP__XZ() { return &documentMap; }
 // Symbol: ?GetFile@CDocument@@UEAAPEAVCFile@@PEB_WIPEAVCFileException@@@Z
 extern "C" CFile* MS_ABI impl__GetFile_CDocument__UEAAPEAVCFile__PEB_WIPEAVCFileException___Z(CDocument*, const wchar_t* path, unsigned int openFlags, CFileException* exception) {
     CFile* file = new (std::nothrow) CFile();
@@ -236,9 +302,28 @@ extern "C" void MS_ABI impl__SendInitialUpdate_CDocument__QEAAXXZ(CDocument* pTh
         static_cast<CView*>(pThis->m_viewList.GetNext(pos))->OnInitialUpdate();
 }
 // Symbol: ?UpdateFrameCounts@CDocument@@UEAAXXZ
-extern "C" void MS_ABI impl__UpdateFrameCounts_CDocument__UEAAXXZ(CDocument* pThis) { if (pThis) pThis->UpdateAllViews(nullptr, 0, nullptr); }
+extern "C" void MS_ABI impl__UpdateFrameCounts_CDocument__UEAAXXZ(CDocument* pThis) {
+    if (!pThis) return;
+    std::vector<CFrameWnd*> frames;
+    for (auto pos = pThis->m_viewList.GetHeadPosition(); pos.pNode;) {
+        auto* view = static_cast<CView*>(pThis->m_viewList.GetNext(pos));
+        auto* frame = view ? view->GetParentFrame() : nullptr;
+        if (!frame || !::IsWindowVisible(frame->m_hWnd) ||
+            std::find(frames.begin(), frames.end(), frame) != frames.end()) continue;
+        frames.push_back(frame);
+    }
+    int number = 0;
+    for (auto* frame : frames) {
+        frame->m_retailPrefix.m_nWindow = frames.size() > 1 ? ++number : 0;
+        frame->OnUpdateFrameTitle(TRUE);
+    }
+}
 // Symbol: ?OnChangedViewList@CDocument@@UEAAXXZ
-extern "C" void MS_ABI impl__OnChangedViewList_CDocument__UEAAXXZ(CDocument* pThis) { impl__UpdateFrameCounts_CDocument__UEAAXXZ(pThis); }
+extern "C" void MS_ABI impl__OnChangedViewList_CDocument__UEAAXXZ(CDocument* pThis) {
+    if (!pThis) return;
+    if (pThis->m_viewList.IsEmpty() && pThis->m_bAutoDelete) pThis->OnCloseDocument();
+    else pThis->UpdateFrameCounts();
+}
 // Symbol: ?OnCmdMsg@CDocument@@UEAAHIHPEAXPEAUAFX_CMDHANDLERINFO@@@Z
 extern "C" int MS_ABI impl__OnCmdMsg_CDocument__UEAAHIHPEAXPEAUAFX_CMDHANDLERINFO___Z(CDocument* pThis, unsigned int id, int code, void* extra, AFX_CMDHANDLERINFO* info) { return pThis ? pThis->CCmdTarget::OnCmdMsg(id, code, extra, info) : FALSE; }
 // Symbol: ?OnFileSave@CDocument@@IEAAXXZ
@@ -251,42 +336,61 @@ extern "C" void MS_ABI impl__OnFileClose_CDocument__IEAAXXZ(CDocument* pThis) { 
 extern "C" void MS_ABI impl__ReportSaveLoadException_CDocument__UEAAXPEB_WPEAVCException__HI_Z(CDocument*, const wchar_t*, CException* ex, int, unsigned int) { if (ex) impl__ReportError_CException__UEAAHII_Z(ex, MB_OK | MB_ICONEXCLAMATION, 0); }
 // Chunk/read-preview state.
 // Symbol: ?ClearChunkList@CDocument@@UEAAXXZ
-extern "C" void MS_ABI impl__ClearChunkList_CDocument__UEAAXXZ(CDocument* pThis) { if (pThis) g_documentExtraStates[pThis].chunks.clear(); }
+extern "C" void MS_ABI impl__ClearChunkList_CDocument__UEAAXXZ(CDocument* doc) {
+    if (!doc) return;
+    doc->m_posReadChunk = nullptr;
+    while (!doc->m_lstChunks.IsEmpty()) {
+        auto* chunk = static_cast<FilterChunk*>(doc->m_lstChunks.RemoveHead());
+        if (chunk) chunk->Destroy();
+    }
+}
 // Symbol: ?BeginReadChunks@CDocument@@UEAAXXZ
-extern "C" void MS_ABI impl__BeginReadChunks_CDocument__UEAAXXZ(CDocument* pThis) { if (pThis) g_documentExtraStates[pThis].chunkReadIndex = 0; }
+extern "C" void MS_ABI impl__BeginReadChunks_CDocument__UEAAXXZ(CDocument* doc) {
+    if (doc) doc->m_posReadChunk = doc->m_lstChunks.GetHeadPosition().pNode;
+}
 // Symbol: ?SetChunkValue@CDocument@@UEAAHPEAUIFilterChunkValue@ATL@@@Z
-extern "C" int MS_ABI impl__SetChunkValue_CDocument__UEAAHPEAUIFilterChunkValue_ATL___Z(CDocument* pThis, void* value) {
-    if (!pThis || !value) return FALSE;
-    DocChunkState chunk;
-    chunk.id = static_cast<DWORD>(g_documentExtraStates[pThis].chunks.size());
-    chunk.value = value;
-    g_documentExtraStates[pThis].chunks.push_back(chunk);
+extern "C" int MS_ABI impl__SetChunkValue_CDocument__UEAAHPEAUIFilterChunkValue_ATL___Z(CDocument* doc, void* value) {
+    auto* chunk = static_cast<FilterChunk*>(value);
+    if (!doc || !chunk || !chunk->Valid()) return FALSE;
+    if (!doc->FindChunk(chunk->Set(), chunk->Id())) doc->m_lstChunks.AddTail(value);
     return TRUE;
 }
 // Symbol: ?ReadNextChunkValue@CDocument@@UEAAHPEAPEAUIFilterChunkValue@ATL@@@Z
-extern "C" int MS_ABI impl__ReadNextChunkValue_CDocument__UEAAHPEAPEAUIFilterChunkValue_ATL___Z(CDocument* pThis, void** value) {
-    if (value) *value = nullptr;
-    if (!pThis || !value) return FALSE;
-    auto& state = g_documentExtraStates[pThis];
-    if (state.chunkReadIndex >= state.chunks.size()) return FALSE;
-    *value = state.chunks[state.chunkReadIndex++].value;
+extern "C" int MS_ABI impl__ReadNextChunkValue_CDocument__UEAAHPEAPEAUIFilterChunkValue_ATL___Z(CDocument* doc, void** out) {
+    if (!doc || !out || !doc->m_posReadChunk) return FALSE;
+    auto pos = ChunkPosition(doc->m_posReadChunk);
+    *out = doc->m_lstChunks.GetNext(pos);
+    doc->m_posReadChunk = pos.pNode;
     return TRUE;
 }
 // Symbol: ?FindChunk@CDocument@@UEAAPEAU__POSITION@@AEBU_GUID@@K@Z
-extern "C" void* MS_ABI impl__FindChunk_CDocument__UEAAPEAU__POSITION__AEBU_GUID__K_Z(CDocument* pThis, const GUID* guid, unsigned long id) {
-    if (!pThis || !guid) return nullptr;
-    auto& chunks = g_documentExtraStates[pThis].chunks;
-    for (size_t i = 0; i < chunks.size(); ++i) if (chunks[i].id == id && IsEqualGUID(chunks[i].guid, *guid)) return reinterpret_cast<void*>(i + 1);
+extern "C" void* MS_ABI impl__FindChunk_CDocument__UEAAPEAU__POSITION__AEBU_GUID__K_Z(
+    CDocument* doc, const GUID* propertySet, DWORD id) {
+    if (!doc || !propertySet) return nullptr;
+    for (auto pos = doc->m_lstChunks.GetHeadPosition(); pos.pNode;) {
+        const auto current = pos;
+        auto* chunk = static_cast<FilterChunk*>(doc->m_lstChunks.GetNext(pos));
+        if (chunk && IsEqualGUID(chunk->Set(), *propertySet) && chunk->Id() == id) return current.pNode;
+    }
     return nullptr;
 }
 // Symbol: ?RemoveChunk@CDocument@@UEAAXAEBU_GUID@@K@Z
-extern "C" void MS_ABI impl__RemoveChunk_CDocument__UEAAXAEBU_GUID__K_Z(CDocument* pThis, const GUID* guid, unsigned long id) {
-    if (!pThis || !guid) return;
-    auto& chunks = g_documentExtraStates[pThis].chunks;
-    chunks.erase(std::remove_if(chunks.begin(), chunks.end(), [&](const DocChunkState& c){ return c.id == id && IsEqualGUID(c.guid, *guid); }), chunks.end());
+extern "C" void MS_ABI impl__RemoveChunk_CDocument__UEAAXAEBU_GUID__K_Z(
+    CDocument* doc, const GUID* propertySet, DWORD id) {
+    if (!doc || !propertySet) return;
+    auto pos = ChunkPosition(doc->FindChunk(*propertySet, id));
+    if (!pos.pNode) return;
+    auto next = pos;
+    auto* chunk = static_cast<FilterChunk*>(doc->m_lstChunks.GetNext(next));
+    if (pos.pNode == doc->m_posReadChunk) doc->m_posReadChunk = next.pNode;
+    doc->m_lstChunks.RemoveAt(pos);
+    if (chunk) chunk->Destroy();
 }
 // Symbol: ?LoadDocumentFromStream@CDocument@@UEAAJPEAUIStream@@K@Z
-extern "C" long MS_ABI impl__LoadDocumentFromStream_CDocument__UEAAJPEAUIStream__K_Z(CDocument* pThis, void* stream, unsigned long) {
+extern "C" long MS_ABI impl__LoadDocumentFromStream_CDocument__UEAAJPEAUIStream__K_Z(CDocument* pThis, void* stream, DWORD mode) {
+    return pThis ? pThis->OnLoadDocumentFromStream(static_cast<IStream*>(stream), mode) : E_POINTER;
+}
+static HRESULT LoadDocumentData(CDocument* pThis, void* stream) {
     if (!pThis || !stream) return E_POINTER;
     IStream* pStream = static_cast<IStream*>(stream);
     CMemFile memFile;
@@ -307,7 +411,7 @@ extern "C" long MS_ABI impl__LoadDocumentFromStream_CDocument__UEAAJPEAUIStream_
     return S_OK;
 }
 // Symbol: ?OnLoadDocumentFromStream@CDocument@@UEAAJPEAUIStream@@K@Z
-extern "C" long MS_ABI impl__OnLoadDocumentFromStream_CDocument__UEAAJPEAUIStream__K_Z(CDocument* pThis, void* stream, unsigned long mode) { return impl__LoadDocumentFromStream_CDocument__UEAAJPEAUIStream__K_Z(pThis, stream, mode); }
+extern "C" long MS_ABI impl__OnLoadDocumentFromStream_CDocument__UEAAJPEAUIStream__K_Z(CDocument* pThis, void* stream, unsigned long mode) { return LoadDocumentData(pThis, stream); }
 // Symbol: ?GetThumbnail@CDocument@@UEAAHIPEAPEAUHBITMAP__@@PEAW4WTS_ALPHATYPE@@@Z
 extern "C" void MS_ABI impl__OnDrawThumbnail_CDocument__UEAAXAEAVCDC__PEAUtagRECT___Z(CDocument*, CDC* dc, RECT* rect);
 // Symbol: ?OnDrawThumbnail@CDocument@@UEAAXAEAVCDC@@PEAUtagRECT@@@Z
@@ -331,11 +435,11 @@ extern "C" long MS_ABI impl__OnPreviewHandlerTranslateAccelerator_CDocument__UEA
     return S_FALSE;
 }
 // Symbol: ?IsSearchAndOrganizeHandler@CDocument@@QEBAHXZ
-extern "C" int MS_ABI impl__IsSearchAndOrganizeHandler_CDocument__QEBAHXZ(const CDocument* pThis) { auto it = g_documentExtraStates.find(pThis); return it != g_documentExtraStates.end() && it->second.searchHandler; }
+extern "C" int MS_ABI impl__IsSearchAndOrganizeHandler_CDocument__QEBAHXZ(const CDocument* pThis) { return pThis && (pThis->m_bPreviewHandlerMode || pThis->m_bSearchMode || pThis->m_bGetThumbnailMode); }
 // Symbol: ?GetDefaultMenu@CDocument@@UEAAPEAUHMENU__@@XZ
-extern "C" HMENU MS_ABI impl__GetDefaultMenu_CDocument__UEAAPEAUHMENU____XZ(CDocument* pThis) { return pThis ? g_documentExtraStates[pThis].defaultMenu : nullptr; }
+extern "C" HMENU MS_ABI impl__GetDefaultMenu_CDocument__UEAAPEAUHMENU____XZ(CDocument*) { return nullptr; }
 // Symbol: ?GetDefaultAccelerator@CDocument@@UEAAPEAUHACCEL__@@XZ
-extern "C" HACCEL MS_ABI impl__GetDefaultAccelerator_CDocument__UEAAPEAUHACCEL____XZ(CDocument* pThis) { return pThis ? g_documentExtraStates[pThis].defaultAccel : nullptr; }
+extern "C" HACCEL MS_ABI impl__GetDefaultAccelerator_CDocument__UEAAPEAUHACCEL____XZ(CDocument*) { return nullptr; }
 // Symbol: ?OnCreatePreviewFrame@CDocument@@UEAAHXZ
 extern "C" int MS_ABI impl__OnCreatePreviewFrame_CDocument__UEAAHXZ(CDocument* pThis) {
     if (!pThis) {
@@ -350,14 +454,112 @@ extern "C" void MS_ABI impl__OnFinalRelease_CDocument__UEAAXXZ(CDocument* pThis)
 // Symbol: ?OnIdle@CDocument@@UEAAXXZ
 extern "C" void MS_ABI impl__OnIdle_CDocument__UEAAXXZ(CDocument* pThis) { if (pThis) pThis->UpdateAllViews(nullptr, 0, nullptr); }
 // Symbol: ?OnRichPreviewUnload@CDocument@@UEAAXXZ
-extern "C" void MS_ABI impl__OnRichPreviewUnload_CDocument__UEAAXXZ(CDocument* pThis) { impl__ClearChunkList_CDocument__UEAAXXZ(pThis); }
+extern "C" void MS_ABI impl__OnRichPreviewUnload_CDocument__UEAAXXZ(CDocument* doc) {
+    if (!doc) return;
+    doc->SetModifiedFlag(FALSE);
+    doc->OnUnloadHandler();
+    doc->DeleteContents();
+    if (auto* site = std::exchange(doc->m_pPreviewHandlerSite, nullptr)) site->Release();
+    if (auto* frame = std::exchange(doc->m_pPreviewFrame, nullptr))
+        if (IsWindow(frame->m_hWnd)) ::DestroyWindow(frame->m_hWnd);
+    if (auto* stream = std::exchange(doc->m_pStream, nullptr)) stream->Release();
+    doc->m_hWndHost = nullptr;
+    doc->m_rectHost = CRect(0, 0, 0, 0);
+    doc->m_grfMode = 0;
+}
 // Symbol: ?OnUnloadHandler@CDocument@@UEAAXXZ
-extern "C" void MS_ABI impl__OnUnloadHandler_CDocument__UEAAXXZ(CDocument* pThis) { impl__OnRichPreviewUnload_CDocument__UEAAXXZ(pThis); }
+extern "C" void MS_ABI impl__OnUnloadHandler_CDocument__UEAAXXZ(CDocument*) {}
 // Symbol: ?OnFileSendMail@CDocument@@IEAAXXZ
 extern "C" void MS_ABI impl__OnFileSendMail_CDocument__IEAAXXZ(CDocument* pThis) { if (pThis && pThis->GetPathName()[0]) ::ShellExecuteW(nullptr, L"open", pThis->GetPathName(), nullptr, nullptr, SW_SHOWNORMAL); }
 // Symbol: ?OnUpdateFileSendMail@CDocument@@IEAAXPEAVCCmdUI@@@Z
 extern "C" void MS_ABI impl__OnUpdateFileSendMail_CDocument__IEAAXPEAVCCmdUI___Z(CDocument* pThis, CCmdUI* ui) { if (ui) impl__Enable_CCmdUI__UEAAXH_Z(ui, pThis && pThis->GetPathName()[0]); }
-CDocument::CDocument() = default;
+
+openmfc::detail::DocumentAdapter* CDocument::GetAdapter() {
+    if (!m_pDocumentAdapter) m_pDocumentAdapter = new openmfc::detail::DocumentAdapter(this);
+    m_pDocumentAdapter->AddRef();
+    return m_pDocumentAdapter;
+}
+void CDocument::ClearPathName() {
+    impl__ClearPathName_CDocument__UEAAXXZ(this);
+}
+void CDocument::OnChangedViewList() {
+    impl__OnChangedViewList_CDocument__UEAAXXZ(this);
+}
+void CDocument::ReportSaveLoadException(LPCWSTR path, CException* error, BOOL saving, UINT prompt) {
+    impl__ReportSaveLoadException_CDocument__UEAAXPEB_WPEAVCException__HI_Z(this, path, error, saving, prompt);
+}
+CFile* CDocument::GetFile(LPCWSTR path, UINT flags, CFileException* error) {
+    return impl__GetFile_CDocument__UEAAPEAVCFile__PEB_WIPEAVCFileException___Z(this, path, flags, error);
+}
+void CDocument::ReleaseFile(CFile* file, BOOL abort) {
+    impl__ReleaseFile_CDocument__UEAAXPEAVCFile__H_Z(this, file, abort);
+}
+void CDocument::OnRichPreviewUnload() {
+    impl__OnRichPreviewUnload_CDocument__UEAAXXZ(this);
+}
+HRESULT CDocument::LoadDocumentFromStream(IStream* stream, DWORD mode) {
+    return impl__LoadDocumentFromStream_CDocument__UEAAJPEAUIStream__K_Z(this, stream, mode);
+}
+BOOL CDocument::GetThumbnail(UINT size, HBITMAP* bitmap, int* alphaType) {
+    return impl__GetThumbnail_CDocument__UEAAHIPEAPEAUHBITMAP____PEAW4WTS_ALPHATYPE___Z(this, size, bitmap, alphaType);
+}
+void CDocument::ClearChunkList() {
+    impl__ClearChunkList_CDocument__UEAAXXZ(this);
+}
+BOOL CDocument::SetChunkValue(void* value) {
+    return impl__SetChunkValue_CDocument__UEAAHPEAUIFilterChunkValue_ATL___Z(this, value);
+}
+void CDocument::BeginReadChunks() {
+    impl__BeginReadChunks_CDocument__UEAAXXZ(this);
+}
+BOOL CDocument::ReadNextChunkValue(void** value) {
+    return impl__ReadNextChunkValue_CDocument__UEAAHPEAPEAUIFilterChunkValue_ATL___Z(this, value);
+}
+void CDocument::RemoveChunk(REFGUID set, DWORD id) {
+    impl__RemoveChunk_CDocument__UEAAXAEBU_GUID__K_Z(this, &set, id);
+}
+void* CDocument::FindChunk(REFGUID set, DWORD id) {
+    return impl__FindChunk_CDocument__UEAAPEAU__POSITION__AEBU_GUID__K_Z(this, &set, id);
+}
+void CDocument::OnDocumentEvent(int eventId) {
+    impl__OnDocumentEvent_CDocument__UEAAXW4DocumentEvent_1__Z(this, eventId);
+}
+BOOL CDocument::CanCloseFrame(CFrameWnd* frame) {
+    return impl__CanCloseFrame_CDocument__UEAAHPEAVCFrameWnd___Z(this, frame);
+}
+void CDocument::PreCloseFrame(CFrameWnd* frame) {
+    impl__PreCloseFrame_CDocument__UEAAXPEAVCFrameWnd___Z(this, frame);
+}
+void CDocument::UpdateFrameCounts() {
+    impl__UpdateFrameCounts_CDocument__UEAAXXZ(this);
+}
+HMENU CDocument::GetDefaultMenu() {
+    return impl__GetDefaultMenu_CDocument__UEAAPEAUHMENU____XZ(this);
+}
+HACCEL CDocument::GetDefaultAccelerator() {
+    return impl__GetDefaultAccelerator_CDocument__UEAAPEAUHACCEL____XZ(this);
+}
+void CDocument::OnIdle() {
+    impl__OnIdle_CDocument__UEAAXXZ(this);
+}
+HRESULT CDocument::OnLoadDocumentFromStream(IStream* stream, DWORD mode) {
+    return impl__OnLoadDocumentFromStream_CDocument__UEAAJPEAUIStream__K_Z(this, stream, mode);
+}
+HRESULT CDocument::OnPreviewHandlerQueryFocus(HWND* window) {
+    return impl__OnPreviewHandlerQueryFocus_CDocument__UEAAJPEAPEAUHWND_____Z(this, window);
+}
+HRESULT CDocument::OnPreviewHandlerTranslateAccelerator(MSG* message) {
+    return impl__OnPreviewHandlerTranslateAccelerator_CDocument__UEAAJPEAUtagMSG___Z(this, message);
+}
+BOOL CDocument::OnCreatePreviewFrame() {
+    return impl__OnCreatePreviewFrame_CDocument__UEAAHXZ(this);
+}
+void CDocument::OnUnloadHandler() {
+    impl__OnUnloadHandler_CDocument__UEAAXXZ(this);
+}
+void CDocument::OnDrawThumbnail(CDC& dc, LPRECT rect) {
+    impl__OnDrawThumbnail_CDocument__UEAAXAEAVCDC__PEAUtagRECT___Z(this, &dc, rect);
+}
 CDocument::~CDocument() {
     if (m_pDocTemplate) m_pDocTemplate->CDocTemplate::RemoveDocument(this);
     impl__DisconnectViews_CDocument__QEAAXXZ(this);
@@ -365,7 +567,11 @@ CDocument::~CDocument() {
     if (m_spUnkSite) m_spUnkSite->Release();
     if (m_pPreviewHandlerSite) m_pPreviewHandlerSite->Release();
     if (m_bOLELocked) impl__AfxOleUnlockApp__YAXXZ();
-    g_documentExtraStates.erase(this);
+    CDocument::ClearChunkList();
+    if (m_pDocumentAdapter) {
+        m_pDocumentAdapter->document = nullptr;
+        m_pDocumentAdapter->Release();
+    }
 }
 int CDocument::OnNewDocument() { return impl__OnNewDocument_CDocument__UEAAHXZ(this); }
 int CDocument::OnOpenDocument(const wchar_t* lpszPathName) { return impl__OnOpenDocument_CDocument__UEAAHPEB_W_Z(this, lpszPathName); }
@@ -373,6 +579,7 @@ int CDocument::OnSaveDocument(const wchar_t* lpszPathName) { return impl__OnSave
 void CDocument::OnCloseDocument() { impl__OnCloseDocument_CDocument__UEAAXXZ(this); }
 void CDocument::DeleteContents() { impl__DeleteContents_CDocument__UEAAXXZ(this); }
 void CDocument::SetModifiedFlag(int bModified) { impl__SetModifiedFlag_CDocument__UEAAXH_Z(this, bModified); }
+BOOL CDocument::IsModified() { return m_bModified; }
 int CDocument::IsModified() const { return impl__IsModified_CDocument__UEBAHXZ(this); }
 void CDocument::SetTitle(const wchar_t* lpszTitle) { impl__SetTitle_CDocument__UEAAXPEB_W_Z(this, lpszTitle); }
 const wchar_t* CDocument::GetTitle() const { return impl__GetTitle_CDocument__UEBAPEB_WXZ(this); }
@@ -388,110 +595,23 @@ int CDocument::DoSave(const wchar_t* lpszPathName, int bReplace) { return impl__
 int CDocument::DoFileSave() { return impl__DoFileSave_CDocument__UEAAHXZ(this); }
 void CDocument::Serialize(CArchive& ar) { impl__Serialize_CDocument__UEAAXAEAVCArchive___Z(this, &ar); }
 
-//=============================================================================
-// CDocument's nested interface parts (rich-preview / search handler support).
-//
-// Every method below is transcribed from the retail body in mfc140u.dll.  Only
-// XInitializeWithStream::Initialize, XPreviewHandler::DoPreview,
-// XObjectWithSite::GetSite and the two XOleWindow methods resolve by name in
-// mfc140u_rva_symbols.json; the others were located through the part
-// vftables the retail constructor (RVA 0x21a9c0 (mfc140u)) parks at +0x150..
-// +0x170 (vftables at 0x180328ec8/0x180328e70/0x180328e38/0x180328e08/
-// 0x180328dd8 (mfc140u)), in IUnknown-then-interface-declaration slot order.
-//
-// Every retail body opens with METHOD_PROLOGUE_EX_(CDocument, <Part>): the
-// part-to-document this-adjustment plus an AFX_MAINTAIN_STATE2 built from
-// CCmdTarget::m_pModuleState (doc+0x38) and popped on exit.  The module-state
-// push is NOT reproduced: OpenMFC's CCmdTarget is 32 bytes and has no stored
-// per-object module state to push.
-//
-// Retail virtual calls go through CDocument's vftable; the byte offsets named
-// below were identified from a CDocument-derived vftable in the ANSI twin
-// (RVA 0x2efe28 (mfc140), whose slot 0 resolves to COleServerDocEx and whose
-// slots 0x208/0x210/0x218 are CDocument's own bodies): 0x100 OnNewDocument,
-// 0x160 OnRichPreviewUnload, 0x168 LoadDocumentFromStream,
-// 0x208 OnPreviewHandlerQueryFocus, 0x210 OnPreviewHandlerTranslateAccelerator,
-// 0x218 OnCreatePreviewFrame.  Slots 0x138..0x158 all point at one shared bare
-// `ret` (0x2820 (mfc140)); by declaration order between ReleaseFile (0x130)
-// and OnRichPreviewUnload (0x160) they are OnBeforeRichPreviewFontChanged,
-// OnRichPreviewFontChanged, OnRichPreviewTextColorChanged,
-// OnRichPreviewBackColorChanged and OnRichPreviewSiteChanged -- the empty
-// inline notifications of afxwin.h, which are not exported.
-//
-// DEVIATION, stated once for the whole block: OpenMFC's CDocument declares
-// OnNewDocument as a virtual, so that call is a C++ virtual call -- but through
-// OpenMFC's OWN g++ vtable layout, where OnNewDocument sits at byte offset 0x40
-// (measured: &CDocument::OnNewDocument encodes 0x41 under the Itanium ABI), not
-// at retail's 0x100.  It is correct for a document whose vptr is an OpenMFC-
-// compiled vtable; for an object carrying a retail-layout MSVC vtable it would
-// reach a different slot.  OpenMFC declares none of OnCreatePreviewFrame,
-// LoadDocumentFromStream, OnRichPreviewUnload, OnPreviewHandlerQueryFocus or
-// OnPreviewHandlerTranslateAccelerator, so those sites call this file's
-// CDocument base thunk directly and a derived override is NOT picked up.  Note
-// that several of those OpenMFC base thunks do not match their retail bodies
-// (see the notes on Unload and QueryFocus).  The five empty notifications are
-// omitted: with no OpenMFC declaration no override can exist, and the base
-// body is a no-op.
-//
-// All fifteen entry points are also present in mfc140u.dll's own export table
-// (mfc_complete_ordinal_mapping.json ordinals), at exactly the RVAs the part
-// vftable slots give; they are merely missing from mfc140u_rva_symbols.json.
-//=============================================================================
-
+// The document's five preview interfaces use fixed offsets in the x64 ABI.
 // Symbol: ?ContextSensitiveHelp@XOleWindow@CDocument@@UEAAJH@Z
-// XOleWindow::ContextSensitiveHelp(BOOL) -- RVA 0x21dcb0 (mfc140u): only the
-// module-state push/pop, then `mov $0x80004001,%eax`: always E_NOTIMPL, the
-// argument is never read.
 extern "C" long MS_ABI impl__ContextSensitiveHelp_XOleWindow_CDocument__UEAAJH_Z(void* pThisItf, int fEnterMode) {
     (void)pThisItf; (void)fEnterMode;
     return E_NOTIMPL;
 }
 
 // Symbol: ?DoPreview@XPreviewHandler@CDocument@@UEAAJXZ
-// XPreviewHandler::DoPreview() -- RVA 0x21d330 (mfc140u):
-//     if (pThis->m_pStream == NULL) return E_FAIL;           // cmpq $0,0xb8
-//     pThis->m_bEmbedded = TRUE;                              // movl $1,0x124
-//     pThis->OnNewDocument();                  // vftable 0x100, result ignored
-//     if (!pThis->OnCreatePreviewFrame())      // vftable 0x218
-//         return E_FAIL;
-//     HRESULT hr = pThis->LoadDocumentFromStream(pThis->m_pStream,
-//                                                pThis->m_grfMode); // 0x168
-//     pThis->m_pStream->Release(); pThis->m_pStream = NULL;
-//     if (hr != S_OK) return hr;               // `test %esi,%esi`: any nonzero,
-//                                              // S_FALSE included
-//     pThis->m_pPreviewFrame->SetWindowPos(NULL, m_rectHost.left,
-//         m_rectHost.top, width, height, SWP_NOZORDER | SWP_NOACTIVATE); // 0x14
-//     pThis->m_pPreviewFrame->ShowWindow(SW_SHOW);            // 5
-//     pThis->SendInitialUpdate();
-//     return S_OK;
-// The three direct calls are CWnd::SetWindowPos, CWnd::ShowWindow and
-// CDocument::SendInitialUpdate (their ANSI-twin targets 0x2a7970, 0x2a79e0 and
-// 0x21acc0 (mfc140) resolve to those names).
-// NOT reproduced: retail wraps the LoadDocumentFromStream call in
-// TRY/CATCH_ALL.  The FuncInfo4 of 0x21d330 (handler data at RVA 0x391cb0
-// (mfc140u)) names one catch of type .PEAVCException@@ whose funclet is at RVA
-// 0x2c1c2f (mfc140u): it calls CException::Delete (0x227370 (mfc140u)) on the
-// caught object and stores E_FAIL (0x80004005) into the hr home slot; the
-// continuation at 0x21d3dd (mfc140u), which no branch in the body targets,
-// reloads hr from that slot and joins the Release.  So retail is
-//     TRY { hr = LoadDocumentFromStream(...); }
-//     CATCH_ALL(e) { e->Delete(); hr = E_FAIL; } END_CATCH_ALL
-// This DLL raises MFC exceptions through _CxxThrowException, which a gcc
-// catch cannot see, so here an exception propagates out of the method and
-// m_pStream is neither released nor cleared.
-// DEVIATION: retail dereferences m_pPreviewFrame unchecked.  OpenMFC's
-// OnCreatePreviewFrame never sets it (it only reports whether a view exists),
-// so a NULL frame skips the SetWindowPos/ShowWindow pair here instead of
-// faulting.
 extern "C" long MS_ABI impl__DoPreview_XPreviewHandler_CDocument__UEAAJXZ(void* pThisItf) {
     CDocument* pThis = DocFromPart(pThisItf, kXPreviewHandlerOffset);
     auto* t = pThis;
     if (t->m_pStream == nullptr) return E_FAIL;
     t->m_bEmbedded = TRUE;
     pThis->OnNewDocument();
-    if (!impl__OnCreatePreviewFrame_CDocument__UEAAHXZ(pThis)) return E_FAIL;
+    if (!pThis->OnCreatePreviewFrame()) return E_FAIL;
 
-    const long hr = impl__LoadDocumentFromStream_CDocument__UEAAJPEAUIStream__K_Z(pThis, t->m_pStream, t->m_grfMode);
+    const long hr = pThis->LoadDocumentFromStream(t->m_pStream, t->m_grfMode);
     t->m_pStream->Release();
     t->m_pStream = nullptr;
     if (hr != S_OK) return hr;
@@ -508,12 +628,6 @@ extern "C" long MS_ABI impl__DoPreview_XPreviewHandler_CDocument__UEAAJXZ(void* 
 }
 
 // Symbol: ?GetSite@XObjectWithSite@CDocument@@UEAAJAEBU_GUID@@PEAPEAX@Z
-// XObjectWithSite::GetSite(REFIID riid, void** ppvSite) -- RVA 0x21daa0 (mfc140u):
-//     if (ppvSite == NULL) return E_POINTER;
-//     if (pThis->m_spUnkSite != NULL)                     // -0x98 == doc+0xd0
-//         return pThis->m_spUnkSite->QueryInterface(riid, ppvSite);
-//     *ppvSite = NULL;
-//     return E_FAIL;
 extern "C" long MS_ABI impl__GetSite_XObjectWithSite_CDocument__UEAAJAEBU_GUID__PEAPEAX_Z(
         void* pThisItf, const GUID* riid, void** ppvSite) {
     if (ppvSite == nullptr) return E_POINTER;
@@ -524,10 +638,6 @@ extern "C" long MS_ABI impl__GetSite_XObjectWithSite_CDocument__UEAAJAEBU_GUID__
 }
 
 // Symbol: ?GetWindow@XOleWindow@CDocument@@UEAAJPEAPEAUHWND__@@@Z
-// XOleWindow::GetWindow(HWND* phwnd) -- RVA 0x21dc50 (mfc140u):
-//     if (phwnd == NULL) return E_INVALIDARG;
-//     *phwnd = pThis->m_hWndHost;                         // -0xd0 == doc+0xa0
-//     return S_OK;
 extern "C" long MS_ABI impl__GetWindow_XOleWindow_CDocument__UEAAJPEAPEAUHWND_____Z(void* pThisItf, HWND* phwnd) {
     if (phwnd == nullptr) return E_INVALIDARG;
     *phwnd = DocFromPart(pThisItf, kXOleWindowOffset)->m_hWndHost;
@@ -535,27 +645,6 @@ extern "C" long MS_ABI impl__GetWindow_XOleWindow_CDocument__UEAAJPEAPEAUHWND___
 }
 
 // Symbol: ?Initialize@XInitializeWithStream@CDocument@@UEAAJPEAUIStream@@K@Z
-// XInitializeWithStream::Initialize(IStream* pStream, DWORD grfMode) --
-// RVA 0x21d030 (mfc140u):
-//     if (pStream == NULL) return E_INVALIDARG;
-//     pThis->m_bPreviewHandlerMode = TRUE;                // -0x24 == doc+0x12c
-//     pThis->m_bAutoDelete = FALSE;                       // -0x30 == doc+0x120
-//     pStream->AddRef();
-//     pThis->m_pStream = pStream;                         // doc+0xb8
-//     pThis->m_grfMode = grfMode;                         // doc+0xc0
-//     if (!pThis->m_bOLELocked) {                         // doc+0x98
-//         AfxOleLockApp();  // inlined: AfxGetModuleState() then lock incl 0x60
-//         pThis->m_bOLELocked = TRUE;
-//     }
-//     return S_OK;
-// A stream already held in m_pStream is overwritten without a Release, as in
-// retail.  m_bAutoDelete is OpenMFC's declared member (+0x34), not the
-// overlay.  The inlined lock sequence is exactly the body of AfxOleLockApp
-// (RVA 0x25f240 (mfc140u)), so that thunk is called.  OpenMFC's AfxOleLockApp
-// (detail/OlecoreSupport.cpp) is not a byte copy of retail's: besides counting
-// the lock it also calls ::CoAddRefServerProcess.
-// Not mirrored: OpenMFC's IsSearchAndOrganizeHandler reads its own side-table
-// flag, not the overlay's m_bPreviewHandlerMode set here.
 extern "C" long MS_ABI impl__Initialize_XInitializeWithStream_CDocument__UEAAJPEAUIStream__K_Z(
         void* pThisItf, IStream* pStream, unsigned long grfMode) {
     if (pStream == nullptr) return E_INVALIDARG;
@@ -564,6 +653,7 @@ extern "C" long MS_ABI impl__Initialize_XInitializeWithStream_CDocument__UEAAJPE
     t->m_bPreviewHandlerMode = TRUE;
     pThis->m_bAutoDelete = FALSE;
     pStream->AddRef();
+    if (t->m_pStream) t->m_pStream->Release();
     t->m_pStream = pStream;
     t->m_grfMode = grfMode;
     if (!t->m_bOLELocked) {
@@ -574,32 +664,19 @@ extern "C" long MS_ABI impl__Initialize_XInitializeWithStream_CDocument__UEAAJPE
 }
 
 // Symbol: ?QueryFocus@XPreviewHandler@CDocument@@UEAAJPEAPEAUHWND__@@@Z
-// XPreviewHandler::QueryFocus(HWND* phwnd) -- RVA 0x21d550 (mfc140u):
-//     return pThis->OnPreviewHandlerQueryFocus(phwnd);    // vftable 0x208
-// The dispatch is transcribed faithfully, but OpenMFC's base thunk returns the
-// first view's HWND; retail's base (RVA 0x21c9a0 (mfc140u)) stores ::GetFocus()
-// and returns HRESULT_FROM_WIN32(GetLastError()) when that is NULL.
 extern "C" long MS_ABI impl__QueryFocus_XPreviewHandler_CDocument__UEAAJPEAPEAUHWND_____Z(void* pThisItf, HWND* phwnd) {
-    return impl__OnPreviewHandlerQueryFocus_CDocument__UEAAJPEAPEAUHWND_____Z(
-        DocFromPart(pThisItf, kXPreviewHandlerOffset), phwnd);
+    return DocFromPart(pThisItf, kXPreviewHandlerOffset)->OnPreviewHandlerQueryFocus(phwnd);
 }
 
 // Symbol: ?SetBackgroundColor@XPreviewHandlerVisuals@CDocument@@UEAAJK@Z
-// XPreviewHandlerVisuals::SetBackgroundColor(COLORREF) -- RVA 0x21d730 (mfc140u):
-//     pThis->m_clrRichPreviewBackColor = color;           // doc+0x134
-//     pThis->OnRichPreviewBackColorChanged();   // vftable 0x150 (empty in base; see block note)
-//     return S_OK;
 extern "C" long MS_ABI impl__SetBackgroundColor_XPreviewHandlerVisuals_CDocument__UEAAJK_Z(void* pThisItf, unsigned long color) {
-    DocFromPart(pThisItf, kXPreviewHandlerVisualsOffset)->m_clrRichPreviewBackColor = color;
+    auto* document = DocFromPart(pThisItf, kXPreviewHandlerVisualsOffset);
+    document->m_clrRichPreviewBackColor = color;
+    document->OnRichPreviewBackColorChanged();
     return S_OK;
 }
 
 // Symbol: ?SetFocus@XPreviewHandler@CDocument@@UEAAJXZ
-// XPreviewHandler::SetFocus() -- RVA 0x21d4f0 (mfc140u):
-//     if (pThis->m_pPreviewFrame != NULL                  // -0x90 == doc+0xc8
-//         && ::IsWindow(pThis->m_pPreviewFrame->m_hWnd))  // IAT 0x1802c7138 (mfc140u) = IsWindow
-//         pThis->m_pPreviewFrame->SetFocus();             // CWnd::SetFocus (0x2a7a70 (mfc140))
-//     return S_OK;
 extern "C" long MS_ABI impl__SetFocus_XPreviewHandler_CDocument__UEAAJXZ(void* pThisItf) {
     auto* t = DocFromPart(pThisItf, kXPreviewHandlerOffset);
     if (t->m_pPreviewFrame != nullptr && ::IsWindow(t->m_pPreviewFrame->m_hWnd))
@@ -608,46 +685,19 @@ extern "C" long MS_ABI impl__SetFocus_XPreviewHandler_CDocument__UEAAJXZ(void* p
 }
 
 // Symbol: ?SetFont@XPreviewHandlerVisuals@CDocument@@UEAAJPEBUtagLOGFONTW@@@Z
-// XPreviewHandlerVisuals::SetFont(const LOGFONTW* plf) -- RVA 0x21d790
-// (mfc140u).  This is one body that is NOT byte-identical to the ANSI twin
-// (0x21bc70 (mfc140) converts the LOGFONTW to a LOGFONTA first); the Unicode
-// body is:
-//     if (plf == NULL) return E_POINTER;
-//     pThis->OnBeforeRichPreviewFontChanged();   // vftable 0x138 (empty in base)
-//     pThis->m_lfRichPreviewFont.DeleteObject(); // CGdiObject::DeleteObject 0x2a3f60 (mfc140u)
-//     pThis->m_lfRichPreviewFont.Attach(::CreateFontIndirectW(plf));
-//                              // IAT 0x1802c61b0 (mfc140u) = CreateFontIndirectW;
-//                              // CGdiObject::Attach 0x2a3ed0 (mfc140u)
-//     pThis->OnRichPreviewFontChanged();         // vftable 0x140 (empty in base)
-//     return S_OK;
-// DEVIATION: no CFont object is constructed in the overlay, so the font is
-// kept as the bare HFONT at retail's m_hObject offset (doc+0x148) and the two
-// CGdiObject members are open-coded: DeleteObject is ::DeleteObject on a
-// non-NULL handle followed by clearing it, Attach stores a non-NULL handle.
-// Retail's Attach also registers the handle in the permanent GDI handle map;
-// that registration is not reproduced.
 extern "C" long MS_ABI impl__SetFont_XPreviewHandlerVisuals_CDocument__UEAAJPEBUtagLOGFONTW___Z(void* pThisItf, const LOGFONTW* plf) {
     if (plf == nullptr) return E_POINTER;
     auto* t = DocFromPart(pThisItf, kXPreviewHandlerVisualsOffset);
     HFONT font = ::CreateFontIndirectW(plf);
     if (!font) return E_FAIL;
+    t->OnBeforeRichPreviewFontChanged();
     if (t->m_lfRichPreviewFont.GetSafeHandle()) t->m_lfRichPreviewFont.DeleteObject();
     t->m_lfRichPreviewFont.Attach(font);
+    t->OnRichPreviewFontChanged();
     return S_OK;
 }
 
 // Symbol: ?SetRect@XPreviewHandler@CDocument@@UEAAJPEBUtagRECT@@@Z
-// XPreviewHandler::SetRect(const RECT* prc) -- RVA 0x21d270 (mfc140u):
-//     if (prc == NULL) return E_INVALIDARG;
-//     ::CopyRect(&pThis->m_rectHost, prc);      // IAT 0x1802c7218 (mfc140u) = CopyRect
-//     if (pThis->m_pPreviewFrame != NULL) {
-//         pThis->m_pPreviewFrame->SetWindowPos(NULL, 0, 0,
-//             m_rectHost.right - m_rectHost.left, m_rectHost.bottom - m_rectHost.top,
-//             SWP_NOZORDER | SWP_NOACTIVATE);   // CWnd::SetWindowPos
-//         pThis->UpdateAllViews(NULL, 0, NULL); // the exported non-virtual,
-//                                               // 0x21ac40 (mfc140)
-//     }
-//     return S_OK;
 extern "C" long MS_ABI impl__SetRect_XPreviewHandler_CDocument__UEAAJPEBUtagRECT___Z(void* pThisItf, const RECT* prc) {
     if (prc == nullptr) return E_INVALIDARG;
     CDocument* pThis = DocFromPart(pThisItf, kXPreviewHandlerOffset);
@@ -663,19 +713,6 @@ extern "C" long MS_ABI impl__SetRect_XPreviewHandler_CDocument__UEAAJPEBUtagRECT
 }
 
 // Symbol: ?SetSite@XObjectWithSite@CDocument@@UEAAJPEAUIUnknown@@@Z
-// XObjectWithSite::SetSite(IUnknown* punkSite) -- RVA 0x21d9c0 (mfc140u):
-//     pThis->m_spUnkSite = punkSite;   // inlined CComPtr assignment: skipped
-//                                      // when equal, else AddRef new, swap,
-//                                      // Release old
-//     if (pThis->m_pPreviewHandlerSite != NULL) {         // doc+0x178
-//         pThis->m_pPreviewHandlerSite->Release();
-//         pThis->m_pPreviewHandlerSite = NULL;
-//     }
-//     if (pThis->m_spUnkSite != NULL)       // HRESULT discarded
-//         pThis->m_spUnkSite->QueryInterface(IID_IPreviewHandlerFrame,
-//                                            (void**)&pThis->m_pPreviewHandlerSite);
-//     pThis->OnRichPreviewSiteChanged();    // vftable 0x158 (empty in base)
-//     return S_OK;
 extern "C" long MS_ABI impl__SetSite_XObjectWithSite_CDocument__UEAAJPEAUIUnknown___Z(void* pThisItf, IUnknown* punkSite) {
     auto* t = DocFromPart(pThisItf, kXObjectWithSiteOffset);
     if (t->m_spUnkSite != punkSite) {
@@ -690,26 +727,19 @@ extern "C" long MS_ABI impl__SetSite_XObjectWithSite_CDocument__UEAAJPEAUIUnknow
     }
     if (t->m_spUnkSite != nullptr)
         t->m_spUnkSite->QueryInterface(kIID_IPreviewHandlerFrame, reinterpret_cast<void**>(&t->m_pPreviewHandlerSite));
+    t->OnRichPreviewSiteChanged();
     return S_OK;
 }
 
 // Symbol: ?SetTextColor@XPreviewHandlerVisuals@CDocument@@UEAAJK@Z
-// XPreviewHandlerVisuals::SetTextColor(COLORREF) -- RVA 0x21d840 (mfc140u):
-//     pThis->m_clrRichPreviewTextColor = color;           // doc+0x138
-//     pThis->OnRichPreviewTextColorChanged();   // vftable 0x148 (empty in base)
-//     return S_OK;
 extern "C" long MS_ABI impl__SetTextColor_XPreviewHandlerVisuals_CDocument__UEAAJK_Z(void* pThisItf, unsigned long color) {
-    DocFromPart(pThisItf, kXPreviewHandlerVisualsOffset)->m_clrRichPreviewTextColor = color;
+    auto* document = DocFromPart(pThisItf, kXPreviewHandlerVisualsOffset);
+    document->m_clrRichPreviewTextColor = color;
+    document->OnRichPreviewTextColorChanged();
     return S_OK;
 }
 
 // Symbol: ?SetWindow@XPreviewHandler@CDocument@@UEAAJPEAUHWND__@@PEBUtagRECT@@@Z
-// XPreviewHandler::SetWindow(HWND hwnd, const RECT* prc) -- RVA 0x21d200 (mfc140u):
-//     pThis->m_hWndHost = hwnd;                           // -0xb8 == doc+0xa0
-//     if (prc != NULL)
-//         ::CopyRect(&pThis->m_rectHost, prc);  // IAT 0x1802c7218 (mfc140u) = CopyRect
-//     return S_OK;
-// hwnd is stored unvalidated and nothing is re-parented or resized here.
 extern "C" long MS_ABI impl__SetWindow_XPreviewHandler_CDocument__UEAAJPEAUHWND____PEBUtagRECT___Z(
         void* pThisItf, HWND hwnd, const RECT* prc) {
     auto* t = DocFromPart(pThisItf, kXPreviewHandlerOffset);
@@ -719,28 +749,100 @@ extern "C" long MS_ABI impl__SetWindow_XPreviewHandler_CDocument__UEAAJPEAUHWND_
 }
 
 // Symbol: ?TranslateAcceleratorW@XPreviewHandler@CDocument@@UEAAJPEAUtagMSG@@@Z
-// XPreviewHandler::TranslateAccelerator(MSG* pmsg) -- missing from
-// mfc140u_rva_symbols.json, but mfc140u's export table resolves this symbol to
-// RVA 0x21d5b0 (mfc140u), which is also slot 9 of the XPreviewHandler vftable
-// (0x180328e70 (mfc140u)); identical in shape to the ANSI twin's
-// ?TranslateAcceleratorA@... at 0x21ba90 (mfc140):
-//     return pThis->OnPreviewHandlerTranslateAccelerator(pmsg); // vftable 0x210
 extern "C" long MS_ABI impl__TranslateAcceleratorW_XPreviewHandler_CDocument__UEAAJPEAUtagMSG___Z(void* pThisItf, MSG* pmsg) {
-    return impl__OnPreviewHandlerTranslateAccelerator_CDocument__UEAAJPEAUtagMSG___Z(
-        DocFromPart(pThisItf, kXPreviewHandlerOffset), pmsg);
+    return DocFromPart(pThisItf, kXPreviewHandlerOffset)->OnPreviewHandlerTranslateAccelerator(pmsg);
 }
 
 // Symbol: ?Unload@XPreviewHandler@CDocument@@UEAAJXZ
-// XPreviewHandler::Unload() -- RVA 0x21d4a0 (mfc140u):
-//     pThis->OnRichPreviewUnload();                       // vftable 0x160
-//     return S_OK;
-// The dispatch is transcribed faithfully, but OpenMFC's base thunk only clears
-// the chunk list; retail's base (RVA 0x21ce10 (mfc140u)) also clears
-// m_bModified, calls vftable 0x220 and DeleteContents, releases
-// m_pPreviewHandlerSite, calls ::DestroyWindow on m_pPreviewFrame's HWND (when
-// ::IsWindow) and clears the pointer, releases m_pStream and
-// resets m_hWndHost/m_rectHost/m_grfMode.
 extern "C" long MS_ABI impl__Unload_XPreviewHandler_CDocument__UEAAJXZ(void* pThisItf) {
-    impl__OnRichPreviewUnload_CDocument__UEAAXXZ(DocFromPart(pThisItf, kXPreviewHandlerOffset));
+    DocFromPart(pThisItf, kXPreviewHandlerOffset)->OnRichPreviewUnload();
     return S_OK;
 }
+
+namespace {
+const AFX_INTERFACEMAP_ENTRY documentParts[] = {
+    { &IID_IInitializeWithStream, kXInitializeWithStreamOffset },
+    { &IID_IPreviewHandler, kXPreviewHandlerOffset },
+    { &IID_IPreviewHandlerVisuals, kXPreviewHandlerVisualsOffset },
+    { &IID_IObjectWithSite, kXObjectWithSiteOffset },
+    { &IID_IOleWindow, kXOleWindowOffset },
+    { nullptr, static_cast<size_t>(-1) }
+};
+const AFX_INTERFACEMAP documentMap = { impl__GetThisInterfaceMap_CCmdTarget__KAPEBUAFX_INTERFACEMAP__XZ, documentParts };
+
+template<class Interface, ptrdiff_t Offset>
+struct PreviewPart : Interface {
+    CDocument* Document() { return DocFromPart(this, Offset); }
+    HRESULT STDMETHODCALLTYPE QueryInterface(REFIID id, void** out) override {
+        return impl__ExternalQueryInterface_CCmdTarget__QEAAKPEBXPEAPEAX_Z(Document(), &id, out);
+    }
+    ULONG STDMETHODCALLTYPE AddRef() override { return impl__ExternalAddRef_CCmdTarget__QEAAKXZ(Document()); }
+    ULONG STDMETHODCALLTYPE Release() override { return impl__ExternalRelease_CCmdTarget__QEAAKXZ(Document()); }
+};
+
+struct InitializeStream final : PreviewPart<IInitializeWithStream, kXInitializeWithStreamOffset> {
+    HRESULT STDMETHODCALLTYPE Initialize(IStream* stream, DWORD mode) override {
+        return impl__Initialize_XInitializeWithStream_CDocument__UEAAJPEAUIStream__K_Z(this, stream, mode);
+    }
+};
+
+struct PreviewHandler final : PreviewPart<IPreviewHandler, kXPreviewHandlerOffset> {
+    HRESULT STDMETHODCALLTYPE SetWindow(HWND host, const RECT* rect) override {
+        return impl__SetWindow_XPreviewHandler_CDocument__UEAAJPEAUHWND____PEBUtagRECT___Z(this, host, rect);
+    }
+    HRESULT STDMETHODCALLTYPE SetRect(const RECT* rect) override {
+        return impl__SetRect_XPreviewHandler_CDocument__UEAAJPEBUtagRECT___Z(this, rect);
+    }
+    HRESULT STDMETHODCALLTYPE DoPreview() override { return impl__DoPreview_XPreviewHandler_CDocument__UEAAJXZ(this); }
+    HRESULT STDMETHODCALLTYPE Unload() override { return impl__Unload_XPreviewHandler_CDocument__UEAAJXZ(this); }
+    HRESULT STDMETHODCALLTYPE SetFocus() override { return impl__SetFocus_XPreviewHandler_CDocument__UEAAJXZ(this); }
+    HRESULT STDMETHODCALLTYPE QueryFocus(HWND* window) override {
+        return impl__QueryFocus_XPreviewHandler_CDocument__UEAAJPEAPEAUHWND_____Z(this, window);
+    }
+    HRESULT STDMETHODCALLTYPE TranslateAccelerator(MSG* message) override {
+        return impl__TranslateAcceleratorW_XPreviewHandler_CDocument__UEAAJPEAUtagMSG___Z(this, message);
+    }
+};
+
+struct PreviewVisuals final : PreviewPart<IPreviewHandlerVisuals, kXPreviewHandlerVisualsOffset> {
+    HRESULT STDMETHODCALLTYPE SetBackgroundColor(COLORREF color) override {
+        return impl__SetBackgroundColor_XPreviewHandlerVisuals_CDocument__UEAAJK_Z(this, color);
+    }
+    HRESULT STDMETHODCALLTYPE SetFont(const LOGFONTW* font) override {
+        return impl__SetFont_XPreviewHandlerVisuals_CDocument__UEAAJPEBUtagLOGFONTW___Z(this, font);
+    }
+    HRESULT STDMETHODCALLTYPE SetTextColor(COLORREF color) override {
+        return impl__SetTextColor_XPreviewHandlerVisuals_CDocument__UEAAJK_Z(this, color);
+    }
+};
+
+struct PreviewSite final : PreviewPart<IObjectWithSite, kXObjectWithSiteOffset> {
+    HRESULT STDMETHODCALLTYPE SetSite(IUnknown* site) override {
+        return impl__SetSite_XObjectWithSite_CDocument__UEAAJPEAUIUnknown___Z(this, site);
+    }
+    HRESULT STDMETHODCALLTYPE GetSite(REFIID id, void** out) override {
+        return impl__GetSite_XObjectWithSite_CDocument__UEAAJAEBU_GUID__PEAPEAX_Z(this, &id, out);
+    }
+};
+
+struct PreviewWindow final : PreviewPart<IOleWindow, kXOleWindowOffset> {
+    HRESULT STDMETHODCALLTYPE GetWindow(HWND* window) override {
+        return impl__GetWindow_XOleWindow_CDocument__UEAAJPEAPEAUHWND_____Z(this, window);
+    }
+    HRESULT STDMETHODCALLTYPE ContextSensitiveHelp(BOOL enter) override {
+        return impl__ContextSensitiveHelp_XOleWindow_CDocument__UEAAJH_Z(this, enter);
+    }
+};
+static_assert(sizeof(InitializeStream) == 8 && sizeof(PreviewHandler) == 8 && sizeof(PreviewVisuals) == 8);
+static_assert(sizeof(PreviewSite) == 8 && sizeof(PreviewWindow) == 8);
+}
+
+CDocument::CDocument() {
+    new (&m_previewInterfaces[0]) InitializeStream;
+    new (&m_previewInterfaces[1]) PreviewHandler;
+    new (&m_previewInterfaces[2]) PreviewVisuals;
+    new (&m_previewInterfaces[3]) PreviewSite;
+    new (&m_previewInterfaces[4]) PreviewWindow;
+}
+
+const AFX_INTERFACEMAP* CDocument::GetInterfaceMap() const { return &documentMap; }
