@@ -3,6 +3,7 @@
 
 #define OPENMFC_APPCORE_IMPL
 
+#include "detail/VisualManagerDrawing.h"
 #include "detail/MfccoreSupport.h"
 
 #include <cstdint>
@@ -155,7 +156,6 @@ extern "C" int MS_ABI impl__CreateAutoHideButtonRegion_CMFCVisualManagerVS2005__
     void* pThis, CRect rect, unsigned long dwAlignment, POINT*& points);
 
 static_assert(sizeof(CMFCVisualManager) == 0x108, "CMFCVisualManager ends where the OfficeXP colour words begin");
-static_assert(sizeof(CMFCVisualManagerVS2005) == 0x148, "OpenMFC's VS2005 object: CMFCVisualManager + 64 bytes (+0x108..+0x147)");
 
 namespace {
 
@@ -413,7 +413,6 @@ extern "C" CRuntimeClass* MS_ABI impl__GetRuntimeClass_CMFCVisualManagerVS2005__
 // 0x1b32dc, CMFCAutoHideButton::m_bOverlappingTabs = 0 at 0x1b32ec, and an
 // unnamed static at 0x1803b6f6c = 0) and its member stores are not reproduced.
 CMFCVisualManagerVS2005::CMFCVisualManagerVS2005() {
-    memset(_pad, 0, sizeof(_pad));
     ApplyVisualPaletteForClass(GetThisClass());
 }
 CMFCVisualManagerVS2005::~CMFCVisualManagerVS2005() {}
@@ -716,28 +715,12 @@ extern "C" void MS_ABI impl__OnDrawAutoHideButtonBorder_CMFCVisualManagerVS2005_
     ::DeleteObject(hPen);
 }
 
-// CMFCVisualManagerVS2005::OnDrawCaptionButton(CDC*, CMFCCaptionButton*, BOOL
-// bActive, BOOL bHorz, BOOL bMaximized, BOOL bDisabled, int nImageID) -- entry
-// 0x1b3c00 (mfc140), 0x1b5600 (mfc140u).  Retail delegates to
-// CMFCVisualManagerOfficeXP::OnDrawCaptionButton (0x1aea90, call at 0x1b3db0)
-// when bActive or pButton->[+0x30] is set; otherwise it asks the button for its
-// rect (pButton vftable +0x28, call at 0x1b3c4a), fills it with
-// afxGlobalData.brBarFace (the CBrush at +0x118; its handle is the +0x120 word
-// read at 0x1b3c8e) when pButton->[+0x8]/[+0xc]/[+0x18] is set and bDisabled
-// is clear, resolves the icon through pButton vftable
-// +0x38 when nImageID == -1, centres CMenuImages::Size() in the rect, draws it
-// through this->vftable[+0x618] and finally frames it with
-// afxGlobalData.clrBarDkShadow (+0x6c).
-// STUB: OpenMFC's CMFCCaptionButton is a CObject plus 16 bytes
-// (include/openmfc/afxmfc.h) -- +0x18 and +0x30 lie past its end -- and its
-// virtuals at +0x28 / +0x38 cannot be dispatched on OpenMFC's objects (the
-// GetIconID export in featurepack/controls/CMFCCaptionButton.cpp still has an
-// auto-generated parameter list), and the OfficeXP fallback is itself an empty
-// body.  Parameter list corrected from the mangled name (it had no `this`).
 // Symbol: ?OnDrawCaptionButton@CMFCVisualManagerVS2005@@UEAAXPEAVCDC@@PEAVCMFCCaptionButton@@HHHHH@Z
 extern "C" void MS_ABI impl__OnDrawCaptionButton_CMFCVisualManagerVS2005__UEAAXPEAVCDC__PEAVCMFCCaptionButton__HHHHH_Z(
-    void* /*pThis*/, CDC* /*pDC*/, CMFCCaptionButton* /*pButton*/, int /*bActive*/, int /*bHorz*/,
-    int /*bMaximized*/, int /*bDisabled*/, int /*nImageID*/) {}
+    void* pThis, CDC* pDC, CMFCCaptionButton* pButton, int bActive, int bHorz,
+    int bMaximized, int bDisabled, int nImageID) {
+    openmfc::detail::visual::DrawCaptionButton(pDC, pButton, bActive, bHorz, bMaximized, bDisabled, nImageID);
+}
 
 // CMFCVisualManagerVS2005::OnDrawPaneCaption(CDC*, CDockablePane*, BOOL bActive,
 // CRect rectCaption, CRect rectButtons) -- entry 0x1b3930 (mfc140), 0x1b5330
@@ -834,22 +817,13 @@ extern "C" void MS_ABI impl__OnDrawSeparator_CMFCVisualManagerVS2005__UEAAXPEAVC
         pThis, pDC, pBar, rect, bIsHoriz);
 }
 
-// CMFCVisualManagerVS2005::OnDrawTab(CDC*, CRect rectTab, int iTab, BOOL
-// bIsActive, const CMFCBaseTabCtrl* pTabWnd) -- entry 0x1b4030 (mfc140),
-// 0x1b5a30 (mfc140u).  Retail opens by calling three CMFCBaseTabCtrl virtuals
-// on pTabWnd -- +0x510 (IsFlatTab), +0x520 (IsOneNoteStyle), +0x528
-// (IsVS2005Style), calls at 0x1b4066 / 0x1b4081 / 0x1b409c, slot names as
-// CMFCVisualManagerOfficeXP.cpp derives them -- and branches on each, then
-// reads the tab colours through +0x3c8 / +0x3d0.
-// STUB: those virtuals cannot be dispatched on OpenMFC's CMFCBaseTabCtrl
-// (a CWnd plus padding with none of them), so not even the first branch can
-// be chosen -- the same limitation CMFCVisualManagerOfficeXP.cpp and
-// CMFCVisualManagerVS2008.cpp record for their OnDrawTab.  Parameter list
-// corrected from the mangled name (it had no `this`).
 // Symbol: ?OnDrawTab@CMFCVisualManagerVS2005@@UEAAXPEAVCDC@@VCRect@@HHPEBVCMFCBaseTabCtrl@@@Z
 extern "C" void MS_ABI impl__OnDrawTab_CMFCVisualManagerVS2005__UEAAXPEAVCDC__VCRect__HHPEBVCMFCBaseTabCtrl___Z(
-    void* /*pThis*/, CDC* /*pDC*/, CRect /*rectTab*/, int /*iTab*/, int /*bIsActive*/,
-    const CMFCBaseTabCtrl* /*pTabWnd*/) {}
+    void* pThis, CDC* pDC, CRect rectTab, int iTab, int bIsActive,
+    const CMFCBaseTabCtrl* pTabWnd) {
+    using namespace openmfc::detail::visual;
+    DrawTab(TabStyle::VS2005, pDC, rectTab, iTab, bIsActive, pTabWnd, true);
+}
 
 // CMFCVisualManagerVS2005::OnDrawToolBoxFrame(CDC*, const CRect&) -- entry
 // 0x1b4f90 (mfc140), 0x1b6990 (mfc140u), complete body:
@@ -863,20 +837,12 @@ extern "C" void MS_ABI impl__OnDrawToolBoxFrame_CMFCVisualManagerVS2005__UEAAXPE
     VS05_Draw3dRect(pDC, rect, clr, clr);
 }
 
-// CMFCVisualManagerVS2005::OnEraseTabsArea(CDC*, CRect rect, const
-// CMFCBaseTabCtrl* pTabWnd) -- entry 0x1b3dd0 (mfc140), 0x1b57d0 (mfc140u).
-// The first thing retail does is call pTabWnd's vftable +0x510 (IsFlatTab,
-// call at 0x1b3e0c); TRUE delegates to CMFCVisualManagerOfficeXP::OnEraseTabsArea
-// (0x1ae830, call at 0x1b4008).  Otherwise, on a rich-colour desktop, it asks
-// +0x520 and +0x528, tests pTabWnd->[+0x1fc], and fills rect with
-// afxGlobalData.brBarFace / brBtnFace or a gradient over the parent frame.
-// STUB: the +0x510 / +0x520 / +0x528 virtuals cannot be dispatched on
-// OpenMFC's CMFCBaseTabCtrl (see OnDrawTab), and the OfficeXP fallback is an
-// empty body for the same reason.  Parameter list corrected from the mangled
-// name (it had no `this`).
 // Symbol: ?OnEraseTabsArea@CMFCVisualManagerVS2005@@UEAAXPEAVCDC@@VCRect@@PEBVCMFCBaseTabCtrl@@@Z
 extern "C" void MS_ABI impl__OnEraseTabsArea_CMFCVisualManagerVS2005__UEAAXPEAVCDC__VCRect__PEBVCMFCBaseTabCtrl___Z(
-    void* /*pThis*/, CDC* /*pDC*/, CRect /*rect*/, const CMFCBaseTabCtrl* /*pTabWnd*/) {}
+    void* pThis, CDC* pDC, CRect rect, const CMFCBaseTabCtrl* pTabWnd) {
+    using namespace openmfc::detail::visual;
+    EraseTabs(TabStyle::VS2005, pDC, rect, pTabWnd);
+}
 
 // CMFCVisualManagerVS2005::OnFillAutoHideButtonBackground(CDC*, CRect rect,
 // CMFCAutoHideButton* pButton) -- entry 0x1b4760 (mfc140), 0x1b6160 (mfc140u),
@@ -1062,4 +1028,9 @@ extern "C" void MS_ABI impl__OnUpdateSystemColors_CMFCVisualManagerVS2005__UEAAX
 
     impl__m_bDefaultWinXPColors_CMFCVisualManagerOffice2003__1HA = bDefaultWinXPColors;
     VS05_WriteColor(pThis, 0x114, GD_clrBtnDkShadow());
+}
+
+void CMFCVisualManagerVS2005::OnDrawTab(CDC* dc, CRect bounds, int index, BOOL active, const CMFCBaseTabCtrl* tabs) {
+    using namespace openmfc::detail::visual;
+    DrawTab(TabStyle::VS2005, dc, bounds, index, active, tabs, false);
 }

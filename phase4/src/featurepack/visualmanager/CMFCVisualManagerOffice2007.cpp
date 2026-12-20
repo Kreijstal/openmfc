@@ -3,6 +3,8 @@
 
 #define OPENMFC_APPCORE_IMPL
 
+#include "detail/VisualManagerDrawing.h"
+#include "detail/VisualManagerResources.h"
 #include "detail/MfccoreSupport.h"
 
 // OpenMFC: CMFCVisualManagerOffice2007 ribbon/status-bar drawing overrides
@@ -46,43 +48,26 @@ namespace { inline void Office2007PredicateInitGate(); }
 // CMFCVisualManagerOffice2007 - Ribbon drawing overrides
 //=============================================================================
 
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
 //=============================================================================
 // CMFCVisualManagerOffice2007 - Status-bar drawing overrides
 //=============================================================================
 
-
-
 // Implementations this unit calls that are defined with their own class.
 extern "C" unsigned long MS_ABI impl__OnDrawPropertySheetListItem_CMFCVisualManager__UEAAKPEAVCDC__PEAVCMFCPropertySheet__VCRect__HH_Z(
     void* pThis, CDC* pDC, void*, const CRect& rect, int nItem, int nState);
+
+extern "C" void MS_ABI impl__OnDrawRibbonDefaultPaneButtonIndicator_CMFCVisualManager__UEAAXPEAVCDC__PEAVCMFCRibbonButton__VCRect__HH_Z(
+    CMFCVisualManager* pThis, CDC* pDC, CMFCRibbonButton* pButton, CRect rect, int bIsSelected, int bHighlighted);
+extern "C" void MS_ABI impl__OnDrawRibbonGalleryButton_CMFCVisualManager__UEAAXPEAVCDC__PEAVCMFCRibbonGalleryIcon___Z(
+    CMFCVisualManager* pThis, CDC* pDC, void* pButton);
+extern "C" void MS_ABI impl__OnDrawRibbonKeyTip_CMFCVisualManager__UEAAXPEAVCDC__PEAVCMFCRibbonBaseElement__VCRect__V__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL___Z(
+    CMFCVisualManager* pThis, CDC* pDC, CMFCRibbonBaseElement* pElement, CRect rect, CString str);
+extern "C" void MS_ABI impl__OnDrawRibbonLaunchButton_CMFCVisualManager__UEAAXPEAVCDC__PEAVCMFCRibbonLaunchButton__PEAVCMFCRibbonPanel___Z(
+    CMFCVisualManager* pThis, CDC* pDC, void* pButton, CMFCRibbonPanel* pPanel);
+extern "C" void MS_ABI impl__OnDrawRibbonMenuCheckFrame_CMFCVisualManager__UEAAXPEAVCDC__PEAVCMFCRibbonButton__VCRect___Z(
+    CMFCVisualManager* pThis, CDC* pDC, CMFCRibbonButton* pButton, CRect rect);
+extern "C" void MS_ABI impl__OnDrawRibbonRecentFilesFrame_CMFCVisualManager__UEAAXPEAVCDC__PEAVCMFCRibbonMainPanel__VCRect___Z(
+    CMFCVisualManager* pThis, CDC* pDC, CMFCRibbonMainPanel* pPanel, CRect rect);
 
 // Symbol: ?OnDrawRibbonButtonsGroup@CMFCVisualManagerOffice2007@@UEAAKPEAVCDC@@PEAVCMFCRibbonButtonsGroup@@VCRect@@@Z
 extern "C" unsigned long MS_ABI impl__OnDrawRibbonButtonsGroup_CMFCVisualManagerOffice2007__UEAAKPEAVCDC__PEAVCMFCRibbonButtonsGroup__VCRect___Z(
@@ -167,12 +152,9 @@ extern "C" void MS_ABI impl__OnDrawRibbonDefaultPaneButton_CMFCVisualManagerOffi
 }
 // Symbol: ?OnDrawRibbonDefaultPaneButtonIndicator@CMFCVisualManagerOffice2007@@UEAAXPEAVCDC@@PEAVCMFCRibbonButton@@VCRect@@HH@Z
 extern "C" void MS_ABI impl__OnDrawRibbonDefaultPaneButtonIndicator_CMFCVisualManagerOffice2007__UEAAXPEAVCDC__PEAVCMFCRibbonButton__VCRect__HH_Z(
-    CMFCVisualManagerOffice2007* pThis, CDC* /*pDC*/, CMFCRibbonButton* /*pButton*/, CRect /*rect*/, int /*bIsSelected*/, int /*bIsHighlighted*/)
-{
-    // No base-class virtual declared in the OpenMFC headers and the retail
-    // body paints an Office2007-themed indicator bitmap.
-    if (!pThis) return;
-    // TODO(clean-room): transcribed partially
+    CMFCVisualManagerOffice2007* pThis, CDC* pDC, CMFCRibbonButton* pButton, CRect rect, int bIsSelected, int bHighlighted) {
+    impl__OnDrawRibbonDefaultPaneButtonIndicator_CMFCVisualManager__UEAAXPEAVCDC__PEAVCMFCRibbonButton__VCRect__HH_Z(
+        pThis, pDC, pButton, rect, bIsSelected, bHighlighted);
 }
 // Symbol: ?OnDrawRibbonGalleryBorder@CMFCVisualManagerOffice2007@@UEAAXPEAVCDC@@PEAVCMFCRibbonGallery@@VCRect@@@Z
 extern "C" void MS_ABI impl__OnDrawRibbonGalleryBorder_CMFCVisualManagerOffice2007__UEAAXPEAVCDC__PEAVCMFCRibbonGallery__VCRect___Z(
@@ -185,30 +167,21 @@ extern "C" void MS_ABI impl__OnDrawRibbonGalleryBorder_CMFCVisualManagerOffice20
 }
 // Symbol: ?OnDrawRibbonGalleryButton@CMFCVisualManagerOffice2007@@UEAAXPEAVCDC@@PEAVCMFCRibbonGalleryIcon@@@Z
 extern "C" void MS_ABI impl__OnDrawRibbonGalleryButton_CMFCVisualManagerOffice2007__UEAAXPEAVCDC__PEAVCMFCRibbonGalleryIcon___Z(
-    CMFCVisualManagerOffice2007* pThis, CDC* /*pDC*/, void* /*pButton*/ /* CMFCRibbonGalleryIcon* -- not declared in headers */)
-{
-    // Retail paints the themed gallery-icon hover/pressed background. No
-    // base-class virtual and no CMFCRibbonGalleryIcon declaration exist here.
-    if (!pThis) return;
-    // TODO(clean-room): transcribed partially
+    CMFCVisualManagerOffice2007* pThis, CDC* pDC, void* pButton) {
+    impl__OnDrawRibbonGalleryButton_CMFCVisualManager__UEAAXPEAVCDC__PEAVCMFCRibbonGalleryIcon___Z(
+        pThis, pDC, pButton);
 }
 // Symbol: ?OnDrawRibbonKeyTip@CMFCVisualManagerOffice2007@@UEAAXPEAVCDC@@PEAVCMFCRibbonBaseElement@@VCRect@@V?$CStringT@_WV?$StrTraitMFC_DLL@_WV?$ChTraitsCRT@_W@ATL@@@@@ATL@@@Z
 extern "C" void MS_ABI impl__OnDrawRibbonKeyTip_CMFCVisualManagerOffice2007__UEAAXPEAVCDC__PEAVCMFCRibbonBaseElement__VCRect__V__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL___Z(
-    CMFCVisualManagerOffice2007* pThis, CDC* /*pDC*/, CMFCRibbonBaseElement* /*pElement*/, CRect /*rect*/, void** /*pstrKeyTip*/ /* CStringT (wchar_t) by value -> pointer to caller copy */)
-{
-    // Retail renders the KeyTip bubble using the ribbon's theme and the
-    // key-tip string. No base-class virtual is declared in the headers.
-    if (!pThis) return;
-    // TODO(clean-room): transcribed partially
+    CMFCVisualManagerOffice2007* pThis, CDC* pDC, CMFCRibbonBaseElement* pElement, CRect rect, CString str) {
+    impl__OnDrawRibbonKeyTip_CMFCVisualManager__UEAAXPEAVCDC__PEAVCMFCRibbonBaseElement__VCRect__V__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL___Z(
+        pThis, pDC, pElement, rect, str);
 }
 // Symbol: ?OnDrawRibbonLaunchButton@CMFCVisualManagerOffice2007@@UEAAXPEAVCDC@@PEAVCMFCRibbonLaunchButton@@PEAVCMFCRibbonPanel@@@Z
 extern "C" void MS_ABI impl__OnDrawRibbonLaunchButton_CMFCVisualManagerOffice2007__UEAAXPEAVCDC__PEAVCMFCRibbonLaunchButton__PEAVCMFCRibbonPanel___Z(
-    CMFCVisualManagerOffice2007* pThis, CDC* /*pDC*/, void* /*pButton*/ /* CMFCRibbonLaunchButton* -- not declared in headers */, CMFCRibbonPanel* /*pPanel*/)
-{
-    // Retail paints the themed panel-launch (chevron) button. No base-class
-    // virtual and no CMFCRibbonLaunchButton declaration exist here.
-    if (!pThis) return;
-    // TODO(clean-room): transcribed partially
+    CMFCVisualManagerOffice2007* pThis, CDC* pDC, void* pButton, CMFCRibbonPanel* pPanel) {
+    impl__OnDrawRibbonLaunchButton_CMFCVisualManager__UEAAXPEAVCDC__PEAVCMFCRibbonLaunchButton__PEAVCMFCRibbonPanel___Z(
+        pThis, pDC, pButton, pPanel);
 }
 // Symbol: ?OnDrawRibbonMainPanelButtonBorder@CMFCVisualManagerOffice2007@@UEAAXPEAVCDC@@PEAVCMFCRibbonButton@@@Z
 extern "C" void MS_ABI impl__OnDrawRibbonMainPanelButtonBorder_CMFCVisualManagerOffice2007__UEAAXPEAVCDC__PEAVCMFCRibbonButton___Z(
@@ -230,12 +203,9 @@ extern "C" void MS_ABI impl__OnDrawRibbonMainPanelFrame_CMFCVisualManagerOffice2
 }
 // Symbol: ?OnDrawRibbonMenuCheckFrame@CMFCVisualManagerOffice2007@@UEAAXPEAVCDC@@PEAVCMFCRibbonButton@@VCRect@@@Z
 extern "C" void MS_ABI impl__OnDrawRibbonMenuCheckFrame_CMFCVisualManagerOffice2007__UEAAXPEAVCDC__PEAVCMFCRibbonButton__VCRect___Z(
-    CMFCVisualManagerOffice2007* pThis, CDC* /*pDC*/, CMFCRibbonButton* /*pButton*/, CRect /*rect*/)
-{
-    // Retail frames the check area of a ribbon menu item. No base-class
-    // virtual is declared in the OpenMFC headers.
-    if (!pThis) return;
-    // TODO(clean-room): transcribed partially
+    CMFCVisualManagerOffice2007* pThis, CDC* pDC, CMFCRibbonButton* pButton, CRect rect) {
+    impl__OnDrawRibbonMenuCheckFrame_CMFCVisualManager__UEAAXPEAVCDC__PEAVCMFCRibbonButton__VCRect___Z(
+        pThis, pDC, pButton, rect);
 }
 // Symbol: ?OnDrawRibbonPanel@CMFCVisualManagerOffice2007@@UEAAKPEAVCDC@@PEAVCMFCRibbonPanel@@VCRect@@2@Z
 extern "C" unsigned long MS_ABI impl__OnDrawRibbonPanel_CMFCVisualManagerOffice2007__UEAAKPEAVCDC__PEAVCMFCRibbonPanel__VCRect__2_Z(
@@ -257,12 +227,9 @@ extern "C" void MS_ABI impl__OnDrawRibbonPanelCaption_CMFCVisualManagerOffice200
 }
 // Symbol: ?OnDrawRibbonRecentFilesFrame@CMFCVisualManagerOffice2007@@UEAAXPEAVCDC@@PEAVCMFCRibbonMainPanel@@VCRect@@@Z
 extern "C" void MS_ABI impl__OnDrawRibbonRecentFilesFrame_CMFCVisualManagerOffice2007__UEAAXPEAVCDC__PEAVCMFCRibbonMainPanel__VCRect___Z(
-    CMFCVisualManagerOffice2007* pThis, CDC* /*pDC*/, CMFCRibbonMainPanel* /*pPanel*/, CRect /*rect*/)
-{
-    // Retail frames the "Recent Documents" list inside the main panel. No
-    // base-class virtual is declared in the OpenMFC headers.
-    if (!pThis) return;
-    // TODO(clean-room): transcribed partially
+    CMFCVisualManagerOffice2007* pThis, CDC* pDC, CMFCRibbonMainPanel* pPanel, CRect rect) {
+    impl__OnDrawRibbonRecentFilesFrame_CMFCVisualManager__UEAAXPEAVCDC__PEAVCMFCRibbonMainPanel__VCRect___Z(
+        pThis, pDC, pPanel, rect);
 }
 // Symbol: ?OnDrawRibbonSliderChannel@CMFCVisualManagerOffice2007@@UEAAXPEAVCDC@@PEAVCMFCRibbonSlider@@VCRect@@@Z
 extern "C" void MS_ABI impl__OnDrawRibbonSliderChannel_CMFCVisualManagerOffice2007__UEAAXPEAVCDC__PEAVCMFCRibbonSlider__VCRect___Z(
@@ -398,12 +365,28 @@ extern "C" void MS_ABI impl__OnDrawRibbonProgressBar_CMFCVisualManagerOffice2007
 }
 static CMFCVisualManagerOffice2007::Style g_office2007Style = CMFCVisualManagerOffice2007::Office2007_LunaBlue;
 CMFCVisualManagerOffice2007::CMFCVisualManagerOffice2007() {
-    memset(_pad, 0, sizeof(_pad));
+    new (_styleData) openmfc::detail::visual::OfficeResources;
     impl__m_bAutoFreeRes_CMFCVisualManagerOffice2007__1HA = TRUE;
     impl__m_Style_CMFCVisualManagerOffice2007__1W4Style_1_A = static_cast<std::uint32_t>(g_office2007Style);
     ApplyVisualPaletteForClass(GetThisClass());
 }
-CMFCVisualManagerOffice2007::~CMFCVisualManagerOffice2007() {}
+CMFCVisualManagerOffice2007::~CMFCVisualManagerOffice2007() {
+    using namespace openmfc::detail::visual;
+    reinterpret_cast<OfficeResources*>(_styleData)->~OfficeResources();
+}
+
+CMapPtrToPtr& CMFCVisualManagerOffice2007::ActivationFlags() const {
+    auto* data = const_cast<unsigned char*>(_styleData);
+    return reinterpret_cast<openmfc::detail::visual::OfficeResources*>(data)->active;
+}
+
+void CMFCVisualManagerOffice2007::CleanUp() {
+    using namespace openmfc::detail::visual;
+    reinterpret_cast<OfficeResources*>(_styleData)->~OfficeResources();
+    new (_styleData) OfficeResources;
+    m_bLoaded = FALSE;
+    m_bToolTipParams = FALSE;
+}
 CObject* CMFCVisualManagerOffice2007::CreateObject() { return new CMFCVisualManagerOffice2007(); }
 int CMFCVisualManagerOffice2007::SetStyle(CMFCVisualManagerOffice2007::Style style, const wchar_t*) {
     if (style < Office2007_LunaBlue || style > Office2007_Aqua) {
@@ -556,90 +539,37 @@ extern "C" void MS_ABI impl__CleanStyle_CMFCVisualManagerOffice2007__SAXXZ()
 }
 
 // Symbol: ?CleanUp@CMFCVisualManagerOffice2007@@MEAAXXZ
-// Retail (0x1991e0 (mfc140)) resets the whole Office2007 theme block: it
-// stores -1 into the 21 COLORREF fields at +0xc5e4..+0xc634 inclusive, then
-// calls ?Clear@CMFCToolBarImages@@QEAAXXZ (0x16dcb0 (mfc140), 0x16f690
-// (mfc140u)) on the CMFCToolBarImages members at +0x310, +0x4a8, +0x640,
-// +0x7d8 ... and a virtual at vtable +0x60 on the sub-objects at +0x2cf0,
-// +0x22f0, +0x24f0, +0x26f0, +0x28f0 ... (class identified below).
-// None of those members exist in OpenMFC's 64-byte derived block, so there is
-// no state to reset. Deliberately left a no-op.
-// Re-read 2026-09-29 in mfc140u (entry RVA 0x19abe0 (mfc140u)), which adds:
-// the vtable +0x60 sub-objects are CMFCControlRenderer -- the constructor
-// ??0CMFCVisualManagerOffice2007@@IEAA@XZ (0x199610 (mfc140u)) builds the ones
-// at +0x22f0 and +0x2cf0 with ??0CMFCControlRenderer@@QEAA@XZ (0x320c0
-// (mfc140u)), whose vftable 0x1802e30b0 (mfc140u) has
-// ?CleanUp@CMFCControlRenderer@@UEAAXXZ (0x323f0 (mfc140u)) in slot 12; the
-// constructor builds every block from +0x22f0 to +0xc2f0 with that same
-// constructor, directly or as the element constructor handed to the
-// vector-constructor helper 0x2b77c0 (mfc140u). The objects the 7-pass loop
-// below reaches (+0xc778 ...) are built by a different element constructor,
-// 0x19a110 (mfc140u, not exported), and their class was not identified. The body also
-// calls ?DeleteObject@CGdiObject@@QEAAHXZ (0x2a3f60 (mfc140u)) on the GDI
-// objects at +0xc4f0/+0xc500/+0xc510/+0xc520/+0xc530/+0xc540/+0xc550/+0xc560
-// /+0xc570, ?Clear@CMFCVisualManagerBitmapCache@@QEAAXXZ (0x199330
-// (mfc140u)) on the bitmap caches at +0x104b8..+0x109e0, and runs a 7-pass
-// loop (stride 0x8c0) that calls vtable +0x60 on the objects at
-// +0xc778/+0xc978/+0xcb78/+0xcd78 and Clear on the caches at +0xcf88/+0xcfe0;
-// it also stores 0xff000000 into +0xc694/+0xc698/+0xc69c/+0xc6a0, -1 into
-// +0xc66c, +0xc6d0, +0xc6d4 and +0xc764..+0xc770, 0 into +0x2fc, runs the
-// afxGlobalData init gate and copies afxGlobalData+0x78 into +0xc670,
-// re-seeds +0x10a3c..+0x10a6c, empties the map at +0x10a70 through the
-// unnamed helper 0x1ba40 (mfc140u; frees the hash table at +0x8 and the
-// block chain at +0x28, zeroes +0x18/+0x20), and -- last -- stores 0 into +0x2f0,
-// the "style resources loaded" flag the Office2007 predicate tests. It makes
-// no base-class call. There is no OpenMFC state behind any of it.
-extern "C" void MS_ABI impl__CleanUp_CMFCVisualManagerOffice2007__MEAAXXZ(void* /*pThis*/) {}
+extern "C" void MS_ABI impl__CleanUp_CMFCVisualManagerOffice2007__MEAAXXZ(void* pThis) {
+    if (pThis) static_cast<CMFCVisualManagerOffice2007*>(pThis)->CleanUp();
+}
 
 // Symbol: ?DrawNcBtn@CMFCVisualManagerOffice2007@@IEAAXPEAVCDC@@AEBVCRect@@IW4AFX_BUTTON_STATE@CMFCVisualManager@@HHH@Z
-// Retail entry RVA 0x1a2440 (mfc140u) has NO non-themed fallback: it selects one of the embedded
-// CMFCToolBarImages objects by the SC_ command id -- 0xf060 SC_CLOSE -> +0x970,
-// 0xf020 SC_MINIMIZE -> +0x1300, 0xf030 SC_MAXIMIZE -> +0xfd0, 0xf120
-// SC_RESTORE -> +0xca0, each +0x198 further when the bSmall argument is
-// non-zero (they are 2-element arrays of stride 0x198) -- and draws it into
-// the DC. Any other command id falls straight through to the epilogue and
-// draws nothing. Those image objects and their bitmaps are Office2007 state
-// OpenMFC does not model, so no faithful body is possible; left a stub rather
-// than painting something invented.
 extern "C" void MS_ABI impl__DrawNcBtn_CMFCVisualManagerOffice2007__IEAAXPEAVCDC__AEBVCRect__IW4AFX_BUTTON_STATE_CMFCVisualManager__HHH_Z(
-    void* /*pThis*/, CDC* /*pDC*/, const CRect* /*pRect*/, unsigned int /*uiSysCommand*/,
-    int /*state*/, int /*bSmall*/, int /*bHorz*/, int /*bMaximized*/) {}
+    void* pThis, CDC* pDC, const CRect* pRect, unsigned int uiSysCommand,
+    int state, int bSmall, int bActive, int bMDI) {
+    if (pRect) openmfc::detail::visual::DrawNcButton(pDC, *pRect, uiSysCommand, state, bActive);
+}
 
 // Symbol: ?DrawNcCaption@CMFCVisualManagerOffice2007@@IEAAXPEAVCDC@@VCRect@@KKAEBV?$CStringT@_WV?$StrTraitMFC_DLL@_WV?$ChTraitsCRT@_W@ATL@@@@@ATL@@2PEAUHICON__@@HHHAEBVCObList@@@Z
-// The Unicode symbol has no RVA in mfc140_rva_symbols.json (that file is built
-// from mfc140.dll, the ANSI twin, so only the @D form appears); the body is at
-// mfc140 0x1a10e0, and the Unicode export is at mfc140u 0x1a2ae0.
-// It paints the whole themed non-client caption (gradient,
-// icon, caption text via DrawNcText, and the button list) out of the manager's
-// Office2007 renderers and colour block. Not modellable here; left a stub.
 extern "C" void MS_ABI impl__DrawNcCaption_CMFCVisualManagerOffice2007__IEAAXPEAVCDC__VCRect__KKAEBV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL__2PEAUHICON____HHHAEBVCObList___Z(
-    void* /*pThis*/, CDC* /*pDC*/, CRect /*rectCaption*/, unsigned long /*dwStyle*/,
-    unsigned long /*dwStyleEx*/, const void* /*strTitle*/, const void* /*strDocument*/,
-    HICON /*hIcon*/, int /*bActive*/, int /*bTextCenter*/, int /*bMaximized*/,
-    const void* /*lstButtons*/) {}
+    void* pThis, CDC* pDC, CRect rectCaption, unsigned long dwStyle,
+    unsigned long dwStyleEx, const void* strTitle, const void* strDocument,
+    HICON hIcon, int bPrefix, int bActive, int bTextCenter,
+    const void* lstButtons) {
+    openmfc::detail::visual::DrawNcCaption(pDC, rectCaption, dwStyle, dwStyleEx,
+        static_cast<const CString*>(strTitle), static_cast<const CString*>(strDocument),
+        hIcon, bPrefix, bActive, bTextCenter, static_cast<const CObList*>(lstButtons));
+}
 
 // Symbol: ?DrawNcText@CMFCVisualManagerOffice2007@@IEAAXPEAVCDC@@AEAVCRect@@AEBV?$CStringT@_WV?$StrTraitMFC_DLL@_WV?$ChTraitsCRT@_W@ATL@@@@@ATL@@2HHHHHHK@Z
-// As above: the ANSI twin is at mfc140 0x1a0cc0, the Unicode export at
-// mfc140u 0x1a26c0. Re-read 2026-09-14 (mfc140u): after the early-outs
-// (both strings empty, or rect.right <= rect.left) it does
-// SetBkMode(TRANSPARENT), saves ::GetTextColor(m_hAttribDC), builds
-// DT_END_ELLIPSIS|DT_NOPREFIX|DT_SINGLELINE|DT_VCENTER (0x8824, plus
-// DT_RTLREADING when the 8th argument is set), and takes its text colours
-// from the Office2007 block: the pairs this->[+0xc590 / +0xc594] and
-// [+0xc598 / +0xc59c], each indexed by the 7th argument, the 6th argument
-// choosing which string gets which pair (a lone title uses the second
-// pair). It then measures with ::GetTextExtentPoint32W, centres when the
-// 9th argument is set, and draws either through vftable +0x5a8
-// (DrawTextOnGlass, when the 10th is set, passing the 11th and 12th
-// through) or SetTextColor + DrawText. The parameter names on the stub
-// below are the earlier generation's and were NOT re-derived here. Those
-// four colours are the palette the style module loads; nothing in this
-// build holds them, so the body is left a stub rather than painted in a
-// colour retail never uses.
 extern "C" void MS_ABI impl__DrawNcText_CMFCVisualManagerOffice2007__IEAAXPEAVCDC__AEAVCRect__AEBV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL__2HHHHHHK_Z(
-    void* /*pThis*/, CDC* /*pDC*/, CRect* /*pRect*/, const void* /*strTitle*/,
-    const void* /*strDocument*/, int /*bPrefix*/, int /*bActive*/, int /*bTextCenter*/,
-    int /*bIsRTL*/, int /*nTextAlign*/, int /*bMaximized*/, unsigned long /*dwStyle*/) {}
+    void* pThis, CDC* pDC, CRect* pRect, const void* strTitle,
+    const void* strDocument, int bPrefix, int bActive, int bIsRTL,
+    int bTextCenter, int bGlass, int nGlassGlowSize, unsigned long clrGlassText) {
+    if (pRect) openmfc::detail::visual::DrawNcText(pDC, *pRect,
+        static_cast<const CString*>(strTitle), static_cast<const CString*>(strDocument),
+        bPrefix, bActive, bIsRTL, bTextCenter, bGlass ? clrGlassText : CLR_INVALID);
+}
 
 namespace {
 // The plain-GDI branch of retail's DrawSeparator (see the comment above),
@@ -788,46 +718,16 @@ extern "C" unsigned long MS_ABI impl__GetMenuItemTextColor_CMFCVisualManagerOffi
 }
 
 // Symbol: ?GetNcBtnSize@CMFCVisualManagerOffice2007@@UEBA?AVCSize@@H@Z
-// Retail 0x1a2320, transcribed completely:
-//     neg %r8d; sbb %rax,%rax; and $8,%eax; mov 0x300(%rax,%rcx,1),%rax
-//     mov %rax,(%rdx); mov %rdx,%rax; ret
-// i.e. it copies the 8-byte CSize at this->[+0x300 + (bSmall ? 8 : 0)] into the
-// caller's return buffer (RDX holds the hidden return pointer -- CSize is
-// returned in memory, and the buffer pointer comes back in RAX).
-// The constructor at 0x197c10 zero-fills exactly those two CSize slots
-// (`lea 0x300(%rbx),%rdi` then a 2-iteration loop storing r15 = 0), and only
-// loading the Office2007 style bitmaps replaces them. OpenMFC never loads them,
-// so both entries are CSize(0, 0) here, which is what a freshly constructed
-// retail manager also returns. This also repairs the ABI: the generated stub
-// returned nullptr instead of the caller's buffer.
 extern "C" CSize* MS_ABI impl__GetNcBtnSize_CMFCVisualManagerOffice2007__UEBA_AVCSize__H_Z(
-    const void* /*pThis*/, CSize* pRet, int /*bSmall*/)
-{
-    if (pRet) *pRet = CSize(0, 0);
+    const void* pThis, CSize* pRet, int bSmall) {
+    if (pRet && pThis) *pRet = static_cast<const CMFCVisualManagerOffice2007*>(pThis)->CaptionButtonSize(bSmall);
     return pRet;
 }
 
 // Symbol: ?GetRibbonBar@CMFCVisualManagerOffice2007@@QEBAPEAVCMFCRibbonBar@@PEAVCWnd@@@Z
-// The mangled name lost its RVA to a COMDAT fold with
-// ?GetRibbonBar@CMFCVisualManagerWindows7@@QEBAPEAVCMFCRibbonBar@@PEAVCWnd@@@Z
-// (0x1a16b0). PROVED, twice: in mfc140u.dll both names resolve to the single
-// RVA 0x1a30b0, and in mfc140.dll ?OnNcPaint@CMFCVisualManagerOffice2007@@
-// (entry 0x1a1770) reaches this body with a direct `call 0x1801a16b0` at
-// 0x1a1828, i.e. Office2007's own code runs it.
-// It does: when pWnd is NULL it takes the object returned by
-// ?AfxGetModuleThreadState@@YAPEAVAFX_MODULE_THREAD_STATE@@XZ (0x1346a0),
-// reads its +0x8, and calls that object's vtable +0xf8 to obtain a
-// window; then, if the window's m_hWnd (+0x40) is non-NULL, it returns
-// pWnd->[+0x370] when ?IsKindOf@CObject@@QEBAHPEBUCRuntimeClass@@@Z (0x233310)
-// matches the CRuntimeClass at 0x1802e7160, or pWnd->[+0x710] when it matches
-// the one at 0x1802ec3c8, else NULL. Neither descriptor is named in the RVA
-// map, and +0x370 / +0x710 are frame members OpenMFC does not model, so the
-// body is resolved but NOT reproducible; left a stub returning NULL. What is
-// missing here is the frame layout, not the disassembly.
 extern "C" void* MS_ABI impl__GetRibbonBar_CMFCVisualManagerOffice2007__QEBAPEAVCMFCRibbonBar__PEAVCWnd___Z(
-    const void* /*pThis*/, CWnd* /*pWnd*/)
-{
-    return nullptr;
+    const void* pThis, CWnd* pWnd) {
+    return openmfc::detail::visual::RibbonBar(pWnd);
 }
 
 // Symbol: ?GetRibbonEditBackgroundColor@CMFCVisualManagerOffice2007@@UEAAKPEAVCMFCRibbonRichEditCtrl@@HHH@Z
@@ -865,32 +765,9 @@ extern "C" unsigned long MS_ABI impl__GetRibbonHyperlinkTextColor_CMFCVisualMana
 }
 
 // Symbol: ?GetRibbonPopupBorderSize@CMFCVisualManagerOffice2007@@UEBAHPEBVCMFCRibbonPanelMenu@@@Z
-// Retail 0x1aad20 inverts the usual shape: when the predicate is FALSE it
-// returns this->[+0xf4] directly (`mov 0xf4(%rbx),%eax` at 0x1aad39), and only
-// the themed path inspects the menu (CMFCRibbonPanelMenu vtable +0x3a0, then
-// ?IsKindOf@CObject@@QEBAHPEBUCRuntimeClass@@@Z (0x233310) against the
-// CRuntimeClass at 0x180307f90, whose name is not in the RVA map).
-// +0xf4 is NOT an Office2007 member: it lives in the CMFCVisualManager
-// base block and its value IS established by the construction chain, which is
-// why this returns a constant rather than staying a stub.
-//   ??0CMFCVisualManager@@QEAA@H@Z          (0x182640) `movl $0x2,0xf4(%rbx)`
-//   ??0CMFCVisualManagerOfficeXP@@IEAA@H@Z  (0x1abe10) `mov  %edi,0xf4(%rbx)`
-//                                                      with edi = 1 (0x1abeea)
-//   ??0CMFCVisualManagerOffice2003@@QEAA@XZ (0x18ed30) does not touch +0xf4
-//   ??0CMFCVisualManagerOffice2007@@IEAA@XZ (0x197c10) does not touch +0xf4
-// and the Office2007 ctor chain is 0x197c10 -> 0x18ed30 -> 0x1abe10 ->
-// 0x182640, so the base ctor's 2 is overwritten by OfficeXP's 1 and +0xf4 is 1
-// for every constructed Office2007 manager. Scanning the whole Office2007 /
-// Office2003 / OfficeXP text range 0x190000..0x1b0000 finds exactly one other
-// store to +0xf4 -- the themed style-load path at 0x199d47
-// (`movl $0x1,0x0(%r13)` with r13 = this+0xf4 from 0x199d40) -- and it stores
-// 1 as well, so 1 is the answer on both sides of the predicate here.
-// CMFCVisualManagerWindows7's copy of the same override (0x1c2550) reads the
-// same member on its own !predicate edge, which corroborates the reading.
 extern "C" int MS_ABI impl__GetRibbonPopupBorderSize_CMFCVisualManagerOffice2007__UEBAHPEBVCMFCRibbonPanelMenu___Z(
-    const void* /*pThis*/, const void* /*pMenu*/)
-{
-    return 1;
+    const void* pThis, const void* pMenu) {
+    return pThis ? static_cast<const CMFCVisualManagerOffice2007*>(pThis)->GetMenuBorderSize() : 1;
 }
 
 // Symbol: ?GetRibbonQuickAccessToolBarRightMargin@CMFCVisualManagerOffice2007@@UEAAHXZ
@@ -1135,16 +1012,13 @@ extern "C" int MS_ABI impl__GetTabHorzMargin_CMFCVisualManagerOffice2007__UEAAHP
 }
 
 // Symbol: ?GetTabTextColor@CMFCVisualManagerOffice2007@@UEAAKPEBVCMFCBaseTabCtrl@@HH@Z
-// Retail 0x1a6270, complete. The default edge is `or $0xffffffff,%eax`, i.e.
-// (COLORREF)-1 meaning "no override, use the caller's default"; it is taken
-// when the predicate is FALSE, when the tab's +0x1fc is non-zero, when the
-// vtable +0x520 query is TRUE, or when the vtable +0x3c8 query already returned
-// a colour other than -1. Only the fully themed path returns
-// this->[+0xc6a0 (-4 when bIsActive)]. The predicate is FALSE here, so -1.
 extern "C" unsigned long MS_ABI impl__GetTabTextColor_CMFCVisualManagerOffice2007__UEAAKPEBVCMFCBaseTabCtrl__HH_Z(
-    CMFCVisualManagerOffice2007* /*pThis*/, const CMFCBaseTabCtrl* /*pTabWnd*/, int /*iTab*/, int /*bIsActive*/)
-{
-    return (unsigned long)-1;
+    CMFCVisualManagerOffice2007* pThis, const CMFCBaseTabCtrl* pTabWnd, int iTab, int bIsActive) {
+    const auto* info = pTabWnd ? pTabWnd->GetTabInfo(iTab) : nullptr;
+    if (!info) return CLR_INVALID;
+    if (info->m_clrText != CLR_INVALID) return info->m_clrText;
+    if (bIsActive) return pTabWnd->GetActiveTabTextColor();
+    return ::GetSysColor(COLOR_BTNTEXT);
 }
 
 // Symbol: ?GetToolbarButtonTextColor@CMFCVisualManagerOffice2007@@UEAAKPEAVCMFCToolBarButton@@W4AFX_BUTTON_STATE@CMFCVisualManager@@@Z
@@ -1238,45 +1112,16 @@ extern "C" int MS_ABI impl__IsOwnerDrawMenuCheck_CMFCVisualManagerOffice2007__UE
 }
 
 // Symbol: ?IsRibbonPresent@CMFCVisualManagerOffice2007@@QEBAHPEAVCWnd@@@Z
-// The mangled name lost its RVA to a COMDAT fold with
-// ?IsRibbonPresent@CMFCVisualManagerWindows7@@QEBAHPEAVCWnd@@@Z (0x1a1740) --
-// PROVED: in mfc140u.dll both names resolve to the single RVA 0x1a3140.
-// That body is
-// `pBar = GetRibbonBar(pWnd); return pBar != NULL && ::IsWindowVisible(pBar->m_hWnd);`.
-// The GetRibbonBar call reaches the thunk defined above; the U-image import
-// slot 0x1802c7328 resolves to USER32!IsWindowVisible (iatu.py). GetRibbonBar
-// still returns NULL when it cannot identify the unmodelled frame members, but
-// this body preserves retail's conditional query for any non-null result.
 extern "C" int MS_ABI impl__IsRibbonPresent_CMFCVisualManagerOffice2007__QEBAHPEAVCWnd___Z(
-    const void* pThis, CWnd* pWnd)
-{
-    auto* pRibbon = static_cast<CMFCRibbonBar*>(
-        impl__GetRibbonBar_CMFCVisualManagerOffice2007__QEBAPEAVCMFCRibbonBar__PEAVCWnd___Z(pThis, pWnd));
-    return pRibbon != nullptr && ::IsWindowVisible(pRibbon->m_hWnd);
+    const void* pThis, CWnd* pWnd) {
+    return openmfc::detail::visual::HasRibbon(pWnd);
 }
 
 // Symbol: ?IsWindowActive@CMFCVisualManagerOffice2007@@IEBAHPEAVCWnd@@@Z
-// Retail 0x1a08d0, transcribed completely:
-//     if (pWnd == NULL) return FALSE;
-//     if (pWnd->m_hWnd (+0x40) == NULL) return FALSE;
-//     entry = <CMap assoc lookup, 0x1c07c>(this + 0x10a70, hWnd, &tmp, &tmp);
-//     return entry ? entry->[+8] : TRUE;
-// +0x10a70 is a CMapWordToPtr (the destructor path calls
-// ?RemoveAll@CMapWordToPtr@@QEAAXXZ (0x1bad0) on it at 0x199c52), keyed by
-// HWND. Retail populates it from ?OnNcActivate@CMFCVisualManagerOffice2007@@
-// (0x1a0910), which calls this function and then stores the result through the
-// map's operator[] at 0x1a09ce. OpenMFC models neither the map nor a working
-// OnNcActivate override (this file's OnNcActivate is still a generated stub),
-// so nothing can ever populate it and the lookup always misses. The retail
-// answer therefore reduces here to the two NULL guards followed by TRUE, which
-// is what is implemented -- the lookup branch is a deliberate omission, not an
-// oversight.
 extern "C" int MS_ABI impl__IsWindowActive_CMFCVisualManagerOffice2007__IEBAHPEAVCWnd___Z(
-    const void* /*pThis*/, CWnd* pWnd)
-{
-    if (pWnd == nullptr) return FALSE;
-    if (pWnd->m_hWnd == nullptr) return FALSE;
-    return TRUE;
+    const void* pThis, CWnd* pWnd) {
+    return pThis && openmfc::detail::visual::IsActive(
+        static_cast<const CMFCVisualManagerOffice2007*>(pThis)->ActivationFlags(), pWnd);
 }
 
 // Symbol: ?MakeResourceID@CMFCVisualManagerOffice2007@@KA?AV?$CStringT@_WV?$StrTraitMFC_DLL@_WV?$ChTraitsCRT@_W@ATL@@@@@ATL@@PEB_W@Z
@@ -1603,19 +1448,13 @@ extern "C" unsigned long MS_ABI impl__OnFillRibbonButton_CMFCVisualManagerOffice
 extern "C" void MS_ABI impl__OnUpdateSystemColors_CMFCVisualManagerOffice2007__UEAAXXZ(CMFCVisualManagerOffice2007* pThis);
 
 namespace {
-// See the batch banner: the retail base classes are OpenMFC siblings with an
-// identical layout, and the callees never touch the derived block.
-static_assert(sizeof(CMFCVisualManagerOffice2003) == sizeof(CMFCVisualManagerOffice2007),
-              "Office2003/Office2007 layouts must match for the sibling-thunk calls below");
-static_assert(sizeof(CMFCVisualManagerOfficeXP) == sizeof(CMFCVisualManagerOffice2007),
-              "OfficeXP/Office2007 layouts must match for the sibling-thunk calls below");
 inline CMFCVisualManagerOffice2003* AsOffice2003(CMFCVisualManagerOffice2007* p)
 {
-    return reinterpret_cast<CMFCVisualManagerOffice2003*>(p);
+    return p;
 }
 inline CMFCVisualManagerOfficeXP* AsOfficeXP(CMFCVisualManagerOffice2007* p)
 {
-    return reinterpret_cast<CMFCVisualManagerOfficeXP*>(p);
+    return p;
 }
 } // namespace
 
@@ -2260,48 +2099,18 @@ extern "C" void MS_ABI impl__OnHighlightRarelyUsedMenuItems_CMFCVisualManagerOff
 }
 
 // Symbol: ?OnNcActivate@CMFCVisualManagerOffice2007@@UEAAHPEAVCWnd@@H@Z
-// Retail 0x1a2310 (mfc140u), no predicate. Transcribed:
-//     if (pWnd == NULL || pWnd->m_hWnd == NULL) return FALSE;
-//     if (afxGlobalData.IsDwmCompositionEnabled()) return FALSE;
-//     if (pWnd->[+0xa8] & 0x20) bActive = TRUE;
-//     if (!pWnd->IsWindowEnabled()) bActive = FALSE;
-//     if (this->vftable[127]() /* byte 0x3f8, non-exported helper mfc140 0x1971f0 */) {
-//         bIsMDIFrame = pWnd->IsKindOf(RUNTIME_CLASS(CMDIFrameWnd));   // descriptor mfc140 0x180339c20
-//         bWasActive  = IsWindowActive(pWnd);                     // this file's thunk
-//     } else bIsMDIFrame = bWasActive = FALSE;
-//     m_ActivateFlag[pWnd->m_hWnd] = bActive;                     // CMap at this+0x10a70, operator[] mfc140 0x1ab868
-//     ::SendMessage(pWnd->m_hWnd, WM_NCPAINT, 0, 0);
-//     if (this->vftable[127]() && bIsMDIFrame && bWasActive != bActive)
-//         ::RedrawWindow(pWnd->[+0x1d8], NULL, NULL, 0x81 /* RDW_INVALIDATE | RDW_ALLCHILDREN */);
-//     return TRUE;
-// (The slot-127 helper, mfc140u 0x198bf0, is `predicate() && !DwmComposition`,
-// so in this build it is FALSE and bIsMDIFrame / bWasActive are FALSE.)
-// Left a stub: the HWND -> BOOL map at +0x10a70 is the state this function
-// exists to maintain (IsWindowActive reads it), and OpenMFC's object has no
-// such member; the +0xa8 / +0x1d8 window members are likewise unmodelled.
-// More importantly, the reachable retail edge returns TRUE, which tells the
-// frame that the visual manager owns non-client activation -- but this
-// file's OnNcPaint never paints the themed caption (its reachable edge is
-// `return FALSE`), so returning TRUE here would suppress the frame's default
-// WM_NCACTIVATE handling and leave captions never changing state. Returning
-// FALSE keeps the default handling; it is the safer deviation.
 extern "C" int MS_ABI impl__OnNcActivate_CMFCVisualManagerOffice2007__UEAAHPEAVCWnd__H_Z(
-    CMFCVisualManagerOffice2007* /*pThis*/, CWnd* /*pWnd*/, int /*bActive*/)
-{
-    return FALSE;
+    CMFCVisualManagerOffice2007* pThis, CWnd* pWnd, int bActive) {
+    if (!pThis) return FALSE;
+    return openmfc::detail::visual::Activate(pThis->ActivationFlags(), pWnd, bActive);
 }
 
 // Symbol: ?OnNcPaint@CMFCVisualManagerOffice2007@@UEAAHPEAVCWnd@@AEBVCObList@@VCRect@@@Z
-// Retail entry RVA 0x1a3170 (mfc140u): first call the predicate; if it is
-// false, or pWnd / pWnd->m_hWnd is null, return FALSE. Otherwise the 0x9a8-byte
-// themed painter clips to rectRedraw when non-empty, checks the ribbon window,
-// and draws the caption/buttons. The predicate is false without style resources,
-// so only its afxGlobalData initialization side effect and FALSE result are reachable.
 extern "C" int MS_ABI impl__OnNcPaint_CMFCVisualManagerOffice2007__UEAAHPEAVCWnd__AEBVCObList__VCRect___Z(
-    CMFCVisualManagerOffice2007* /*pThis*/, CWnd* /*pWnd*/, const CObList* /*lstSysButtons*/, CRect /*rectRedraw*/)
-{
-    Office2007PredicateInitGate();
-    return FALSE;
+    CMFCVisualManagerOffice2007* pThis, CWnd* pWnd, const CObList* lstSysButtons, CRect rectRedraw) {
+    using namespace openmfc::detail::visual;
+    if (!pThis || !pThis->IsLoaded()) return FALSE;
+    return PaintFrame(pWnd, lstSysButtons, rectRedraw, IsActive(pThis->ActivationFlags(), pWnd));
 }
 
 // Symbol: ?OnSetWindowRegion@CMFCVisualManagerOffice2007@@UEAAHPEAVCWnd@@VCSize@@@Z
@@ -2382,4 +2191,9 @@ extern "C" void MS_ABI impl__SetResourceHandle_CMFCVisualManagerOffice2007__SAXP
         impl__OnUpdateSystemColors_CMFCVisualManagerOffice2007__UEAAXXZ(
             static_cast<CMFCVisualManagerOffice2007*>(pManager));
     }
+}
+
+CSize CMFCVisualManagerOffice2007::CaptionButtonSize(BOOL useSmall) const {
+    const auto* data = reinterpret_cast<const openmfc::detail::visual::OfficeResources*>(_styleData);
+    return data->captionButtonSize[useSmall ? 1 : 0];
 }

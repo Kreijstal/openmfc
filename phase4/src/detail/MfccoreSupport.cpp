@@ -1,14 +1,15 @@
 #include "MfccoreSupport.h"
 #include "MenuTearOffSupport.h"
 
-IMPLEMENT_DYNAMIC(CMFCVisualManager, CObject)
+IMPLEMENT_DYNCREATE(CMFCVisualManager, CObject)
 alignas(CFont) unsigned char g_menuFontStorage[sizeof(CFont)] = {};
-IMPLEMENT_DYNAMIC(CMFCVisualManagerOffice2003, CMFCVisualManager)
-IMPLEMENT_DYNAMIC(CMFCVisualManagerOffice2007, CMFCVisualManager)
-IMPLEMENT_DYNAMIC(CMFCVisualManagerOfficeXP, CMFCVisualManager)
-IMPLEMENT_DYNAMIC(CMFCVisualManagerVS2005, CMFCVisualManager)
-IMPLEMENT_DYNAMIC(CMFCVisualManagerWindows, CMFCVisualManager)
-IMPLEMENT_DYNAMIC(CMFCVisualManagerWindows7, CMFCVisualManager)
+IMPLEMENT_DYNCREATE(CMFCVisualManagerOffice2003, CMFCVisualManagerOfficeXP)
+IMPLEMENT_DYNCREATE(CMFCVisualManagerOffice2007, CMFCVisualManagerOffice2003)
+IMPLEMENT_DYNCREATE(CMFCVisualManagerOfficeXP, CMFCVisualManager)
+IMPLEMENT_DYNCREATE(CMFCVisualManagerVS2005, CMFCVisualManagerOffice2003)
+IMPLEMENT_DYNCREATE(CMFCVisualManagerVS2008, CMFCVisualManagerVS2005)
+IMPLEMENT_DYNCREATE(CMFCVisualManagerWindows, CMFCVisualManagerOfficeXP)
+IMPLEMENT_DYNCREATE(CMFCVisualManagerWindows7, CMFCVisualManagerWindows)
 IMPLEMENT_DYNAMIC(CMFCVisualManagerAero, CMFCVisualManager)
 IMPLEMENT_DYNAMIC(CBasePane, CWnd)
 IMPLEMENT_DYNAMIC(CPane, CBasePane)
@@ -746,6 +747,7 @@ CMFCVisualManager* CreateVisualManagerFromRuntimeClass(CRuntimeClass* pRTI) {
     CObject* pObject = pClass->CreateObject();
     if (pObject != nullptr && pObject->IsKindOf(RUNTIME_CLASS(CMFCVisualManager))) {
         CMFCVisualManager* manager = static_cast<CMFCVisualManager*>(pObject);
+        manager->SetAutoDestroy(TRUE);
         g_pVisualManager = manager;
         SyncVisualManagerExports();
         return manager;
@@ -753,6 +755,7 @@ CMFCVisualManager* CreateVisualManagerFromRuntimeClass(CRuntimeClass* pRTI) {
 
     delete pObject;
     CMFCVisualManager* manager = new CMFCVisualManager();
+    manager->SetAutoDestroy(TRUE);
     g_pVisualManager = manager;
     SyncVisualManagerExports();
     return manager;

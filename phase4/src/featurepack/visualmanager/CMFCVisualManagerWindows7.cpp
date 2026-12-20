@@ -3,6 +3,8 @@
 
 #define OPENMFC_APPCORE_IMPL
 
+#include "detail/VisualManagerDrawing.h"
+#include "detail/VisualManagerResources.h"
 #include "detail/MfccoreSupport.h"
 
 // Symbol: ?CreateObject@CMFCVisualManagerWindows7@@SAPEAVCObject@@XZ
@@ -37,10 +39,28 @@ extern "C" void MS_ABI impl__OnDrawRibbonProgressBar_CMFCVisualManagerWindows7__
     pThis->CMFCVisualManagerWindows7::OnDrawRibbonProgressBar(pDC, pProgress, rectProgress, rectChunk, bInfiniteMode);
 }
 CMFCVisualManagerWindows7::CMFCVisualManagerWindows7() {
-    memset(_pad, 0, sizeof(_pad));
+    new (_styleData) openmfc::detail::visual::WindowsResources;
     ApplyVisualPaletteForClass(GetThisClass());
 }
-CMFCVisualManagerWindows7::~CMFCVisualManagerWindows7() {}
+CMFCVisualManagerWindows7::~CMFCVisualManagerWindows7() {
+    using namespace openmfc::detail::visual;
+    reinterpret_cast<WindowsResources*>(_styleData)->~WindowsResources();
+}
+
+CMapPtrToPtr& CMFCVisualManagerWindows7::ActivationFlags() const {
+    auto* data = const_cast<unsigned char*>(_styleData);
+    return reinterpret_cast<openmfc::detail::visual::WindowsResources*>(data)->active;
+}
+
+void CMFCVisualManagerWindows7::CleanUp() {
+    using namespace openmfc::detail::visual;
+    reinterpret_cast<WindowsResources*>(_styleData)->~WindowsResources();
+    new (_styleData) WindowsResources;
+    m_bLoaded = FALSE;
+    m_AppCaptionFont.DeleteObject();
+    m_penSeparatorDark.DeleteObject();
+    m_penSeparatorLight.DeleteObject();
+}
 CObject* CMFCVisualManagerWindows7::CreateObject() { return new CMFCVisualManagerWindows7(); }
 int CMFCVisualManagerWindows7::SetStyle(const wchar_t*) {
     ApplyVisualPaletteForClass(GetThisClass());
@@ -237,84 +257,16 @@ extern "C" void MS_ABI impl__CleanStyle_CMFCVisualManagerWindows7__SAXXZ()
 }
 
 // Symbol: ?CleanUp@CMFCVisualManagerWindows7@@UEAAXXZ
-// Retail 0x1bb9a0 tears down the whole Windows 7 theme block: it calls
-// ?DeleteObject@CGdiObject@@QEAAHXZ (0x2a1ea0) on the four GDI objects at
-// this->[+0x218, +0x228, +0x238, +0x250], ?Clear@CMFCToolBarImages@@QEAAXXZ
-// (0x16dcb0) on the images at [+0x698] and [+0x830], and a virtual at vtable
-// +0x60 on each member of the long run of CMFCControlRenderer sub-objects that
-// starts at [+0x298] and continues 0x200 bytes apart ([+0x498], [+0x9c8],
-// [+0xbc8], [+0xdc8], [+0xfd8], [+0x11d8] ...). They are CMFCControlRenderers
-// because ??0CMFCVisualManagerWindows7@@QEAA@XZ constructs them with
-// ??0CMFCControlRenderer@@QEAA@XZ (0x32170).
-// Those members are all inside the ~0x9300-byte retail object; OpenMFC models
-// none of them (the derived block here is 64 opaque bytes), so there is no
-// state to reset. Left a no-op.
-extern "C" void MS_ABI impl__CleanUp_CMFCVisualManagerWindows7__UEAAXXZ(CMFCVisualManagerWindows7* /*pThis*/) {}
+extern "C" void MS_ABI impl__CleanUp_CMFCVisualManagerWindows7__UEAAXXZ(CMFCVisualManagerWindows7* pThis) {
+    if (pThis) static_cast<CMFCVisualManagerWindows7*>(pThis)->CleanUp();
+}
 
 // Symbol: ?DrawNcBtn@CMFCVisualManagerWindows7@@UEAAXPEAVCDC@@AEBVCRect@@IW4AFX_BUTTON_STATE@CMFCVisualManager@@HHH@Z
-// Retail 0x1bb580. This one does NOT use the predicate above; it branches on
-// this->[+0x8], the HTHEME the base visual manager opens for the window class
-// (proved by the use it is put to: it is passed as the first argument of
-// UxTheme!DrawThemeBackground, import slot 0x2c53e0).
-//
-// THEMED branch (this->[+0x8] != NULL), transcribed but NOT implemented -- see
-// the note after it:
-//     SC_CLOSE    (0xF060): part = p7 ? 0x14 : 0x12 + (p5 ? 1 : 0)
-//     SC_MINIMIZE (0xF020): part = p7 ? 0x10 : (p5 ? 0    : 0x0F)
-//     SC_MAXIMIZE (0xF030): part = p7 ? 0    : (p5 ? 0    : 0x11)
-//     SC_RESTORE  (0xF120): part = 0x15 + (p7 ? 1 : 0)
-//     SC_HELP     (0xF180): part = p7 ? 0x18 : (p5 ? 0    : 0x17)
-//     anything else: return
-//     state = (nState == 0) ? (p6 ? 1 : 4) : (nState == 2 ? 2 : 3)
-//     if (part == 0) return;
-//     ::DrawThemeBackground(this->[+0x8], pDC ? pDC->m_hDC : NULL,
-//                           part, state, &rect /*the caller's, not a copy*/, NULL);
-//
-// NON-THEMED branch (this->[+0x8] == NULL) -- this is the one implemented
-// below, verbatim:
-//     SC_MINIMIZE -> DFCS_CAPTIONMIN(1), SC_MAXIMIZE -> DFCS_CAPTIONMAX(2),
-//     SC_CLOSE -> DFCS_CAPTIONCLOSE(0), SC_RESTORE -> DFCS_CAPTIONRESTORE(3),
-//     SC_HELP -> DFCS_CAPTIONHELP(4) (the `lea 0x4(%rcx)` at 0x1bb5ce adds
-//     this->[+0x8], which is NULL on this branch); anything else returns.
-//     uState = part | (p6 ? 0 : DFCS_INACTIVE);          // `bts $8` + cmovne
-//     if (nState != 0) uState |= (nState == 2) ? DFCS_HOT : DFCS_PUSHED;
-//     ::DrawFrameControl(pDC->m_hDC, &rectCopy, DFC_CAPTION, uState);
-// The `cmp $0x2` then `cmove` of 0x1000 over 0x200 at 0x1bb606..0x1bb614
-// selects DFCS_HOT for state 2, which in afxvisualmanager.h's enum order
-// (Regular=0, Pressed=1, Highlighted=2) is ButtonsIsHighlighted; every other
-// non-regular state selects DFCS_PUSHED.
-//
-// OpenMFC's CMFCVisualManager has no theme-handle member -- its derived
-// storage is one opaque padding array -- so reading this->[+0x8] would be an
-// invented offset. The themed branch is therefore documented above and not
-// executed; this build always takes the DrawFrameControl path.
-// One addition to the transcription: retail's GDI branch reads pDC->m_hDC
-// without a NULL test (only the themed branch tests pDC); the `if (!hdc)`
-// guard below is OpenMFC's, not retail's.
 extern "C" void MS_ABI impl__DrawNcBtn_CMFCVisualManagerWindows7__UEAAXPEAVCDC__AEBVCRect__IW4AFX_BUTTON_STATE_CMFCVisualManager__HHH_Z(
     CMFCVisualManagerWindows7* pThis, CDC* pDC, const CRect& rect, unsigned int nButton,
-    CMFCVisualManager::AFX_BUTTON_STATE nState, int /*p5*/, int p6, int /*p7*/)
-{
-    if (!pThis) return;
-    HDC hdc = W7SafeHdc(pDC);
-    if (!hdc) return;
-
-    UINT uState;
-    switch (nButton) {
-    case SC_MINIMIZE: uState = DFCS_CAPTIONMIN;     break;
-    case SC_MAXIMIZE: uState = DFCS_CAPTIONMAX;     break;
-    case SC_CLOSE:    uState = DFCS_CAPTIONCLOSE;   break;
-    case SC_RESTORE:  uState = DFCS_CAPTIONRESTORE; break;
-    case 0xF180U /* SC_HELP; not defined by this SDK's WINVER */:
-                      uState = DFCS_CAPTIONHELP;    break;
-    default: return;
-    }
-    if (!p6) uState |= DFCS_INACTIVE;
-    if (nState != CMFCVisualManager::ButtonsIsRegular) {
-        uState |= (nState == CMFCVisualManager::ButtonsIsHighlighted) ? DFCS_HOT : DFCS_PUSHED;
-    }
-    RECT nativeRect = W7ToRECT(rect);
-    ::DrawFrameControl(hdc, &nativeRect, DFC_CAPTION, uState);
+    CMFCVisualManager::AFX_BUTTON_STATE nState, int p5, int p6, int p7) {
+    if (pThis) openmfc::detail::visual::DrawNcButton(pDC, rect, nButton, nState, p6,
+        pThis->Theme(CMFCBaseVisualManager::Window));
 }
 
 // Symbol: ?DrawNcText@CMFCVisualManagerWindows7@@UEAAXPEAVCDC@@AEAVCRect@@AEBV?$CStringT@_WV?$StrTraitMFC_DLL@_WV?$ChTraitsCRT@_W@ATL@@@@@ATL@@HHHHHK@Z
@@ -467,28 +419,9 @@ extern "C" void MS_ABI impl__DrawSeparator_CMFCVisualManagerWindows7__UEAAXPEAVC
 }
 
 // Symbol: ?GetRibbonBar@CMFCVisualManagerWindows7@@QEBAPEAVCMFCRibbonBar@@PEAVCWnd@@@Z
-// Retail 0x1a16b0, resolved in full:
-//     if (pWnd == NULL) pWnd = <AfxGetMainWnd>:
-//                       ?AfxGetModuleThreadState@@YAPEAVAFX_MODULE_THREAD_STATE@@XZ
-//                       (0x1346a0), read its [+0x8], call that object's
-//                       vtable +0xf8;
-//     if (pWnd == NULL || pWnd->m_hWnd (+0x40) == NULL) return NULL;
-//     if (pWnd->IsKindOf(RUNTIME_CLASS(CFrameWndEx)))    return pWnd->[+0x370];
-//     if (pWnd->IsKindOf(RUNTIME_CLASS(CMDIFrameWndEx))) return pWnd->[+0x710];
-//     return NULL;
-// The two descriptors were identified by reading their m_lpszClassName: the
-// one at mfc140 0x2e7160 names "CFrameWndEx" and the one at 0x2ec3c8 names
-// "CMDIFrameWndEx". +0x370 and +0x710 are the ribbon-bar pointers inside those
-// frames, and OpenMFC's CFrameWndEx / CMDIFrameWndEx do not model them (their
-// retail sizes are 0x6f0 / 0x4710, nothing like this tree's). Resolved but not
-// reproducible: left a stub returning NULL. What is missing is the frame
-// layout, not the disassembly.
-// (?GetRibbonBar@CMFCVisualManagerOffice2007@@... is COMDAT-folded onto this
-// same body and is stubbed the same way in CMFCVisualManagerOffice2007.cpp.)
 extern "C" CMFCRibbonBar* MS_ABI impl__GetRibbonBar_CMFCVisualManagerWindows7__QEBAPEAVCMFCRibbonBar__PEAVCWnd___Z(
-    const CMFCVisualManagerWindows7* /*pThis*/, CWnd* /*pWnd*/)
-{
-    return nullptr;
+    const CMFCVisualManagerWindows7* pThis, CWnd* pWnd) {
+    return openmfc::detail::visual::RibbonBar(pWnd);
 }
 
 // Symbol: ?GetRibbonEditBackgroundColor@CMFCVisualManagerWindows7@@UEAAKPEAVCMFCRibbonRichEditCtrl@@HHH@Z
@@ -507,32 +440,9 @@ extern "C" unsigned long MS_ABI impl__GetRibbonEditBackgroundColor_CMFCVisualMan
 }
 
 // Symbol: ?GetRibbonPopupBorderSize@CMFCVisualManagerWindows7@@UEBAHPEBVCMFCRibbonPanelMenu@@@Z
-// Retail 0x1c2550. Predicate FALSE returns this->[+0xf4] directly
-// (`mov 0xf4(%rbx),%eax` at 0x1c2569). Predicate TRUE walks the panel menu
-// (vtable +0x3a0, IsKindOf against the CRuntimeClass at 0x307f90, then a
-// chain of menu/manager members) before falling back to a virtual at vtable
-// +0x5f8 on `this`. Only the FALSE branch is reachable here.
-// +0xf4 is a CMFCVisualManager base member. It lies inside OpenMFC's
-// zero-filled `_visualmanager_padding`, but no OpenMFC constructor stores the
-// retail value there (only this file's OnUpdateSystemColors, on its
-// non-NULL-handle path, writes it), so reading it would yield 0 on a fresh
-// manager. Its retail value on a constructed Windows7 manager IS established
-// by the constructor chain 0x1ba8b0 -> 0x1b6fe0 -> 0x1abe10 -> 0x182640:
-//   ??0CMFCVisualManager@@QEAA@H@Z          (0x182640) `movl $0x2,0xf4(%rbx)` at 0x18270e
-//   ??0CMFCVisualManagerOfficeXP@@IEAA@H@Z  (0x1abe10) `mov  %edi,0xf4(%rbx)` at 0x1abf49,
-//                                                      edi = 1 (`lea 0x1(%rdx)` at 0x1abeea)
-//   ??0CMFCVisualManagerWindows@@QEAA@H@Z   (0x1b6fe0) does not touch +0xf4
-//   ??0CMFCVisualManagerWindows7@@QEAA@XZ   (0x1ba8b0) does not touch +0xf4
-// and the only other store to +0xf4 anywhere in 0x1b6000..0x1c3000 (the
-// Windows / Windows7 text) is ?OnUpdateSystemColors@CMFCVisualManagerWindows7@@
-// (0x1bbea0), which stores 1 again at 0x1bbf1e..0x1bbf25. So the member reads
-// 1 for every Windows7 manager, before and after a style load, and 1 is
-// returned here -- the same reading, by the same argument, that
-// CMFCVisualManagerOffice2007.cpp records for its twin at 0x1aad20.
 extern "C" int MS_ABI impl__GetRibbonPopupBorderSize_CMFCVisualManagerWindows7__UEBAHPEBVCMFCRibbonPanelMenu___Z(
-    const CMFCVisualManagerWindows7* /*pThis*/, const void* /*pMenu*/)
-{
-    return 1;
+    const CMFCVisualManagerWindows7* pThis, const void* pMenu) {
+    return pThis ? static_cast<const CMFCVisualManagerWindows7*>(pThis)->GetMenuBorderSize() : 1;
 }
 
 // Symbol: ?GetStyleResourceID@CMFCVisualManagerWindows7@@KA?AV?$CStringT@_WV?$StrTraitMFC_DLL@_WV?$ChTraitsCRT@_W@ATL@@@@@ATL@@XZ
@@ -606,43 +516,16 @@ extern "C" int MS_ABI impl__IsOwnerDrawMenuCheck_CMFCVisualManagerWindows7__UEAA
 }
 
 // Symbol: ?IsRibbonPresent@CMFCVisualManagerWindows7@@QEBAHPEAVCWnd@@@Z
-// Retail 0x1a1740, complete:
-//     pBar = GetRibbonBar(pWnd);              // direct call to 0x1a16b0
-//     return pBar != NULL && ::IsWindowVisible(pBar->m_hWnd /*+0x40*/);
-// (the import slot at 0x2c5350 resolves to USER32!IsWindowVisible.)
-// GetRibbonBar cannot be implemented here (see its comment), so the result
-// would be FALSE unconditionally -- indistinguishable from a stub, so it is
-// left one.
 extern "C" int MS_ABI impl__IsRibbonPresent_CMFCVisualManagerWindows7__QEBAHPEAVCWnd___Z(
-    const CMFCVisualManagerWindows7* /*pThis*/, CWnd* /*pWnd*/)
-{
-    return 0;
+    const CMFCVisualManagerWindows7* pThis, CWnd* pWnd) {
+    return openmfc::detail::visual::HasRibbon(pWnd);
 }
 
 // Symbol: ?IsWindowActive@CMFCVisualManagerWindows7@@IEBAHPEAVCWnd@@@Z
-// Retail 0x1c2bb0, transcribed completely:
-//     if (pWnd == NULL) return FALSE;
-//     if (pWnd->m_hWnd (+0x40) == NULL) return FALSE;
-//     entry = <hash-map assoc lookup, 0x1c07c>(this + 0x9258, hWnd, &tmp, &tmp);
-//     return entry ? entry->[+8] : TRUE;
-// +0x9258 is a CMap-shaped hash table keyed by HWND (its element type is not
-// named in the object code; the layout is CMap's: table pointer at [+0x8],
-// bucket count at [+0x10], and each association holds key at +0, value at
-// +0x8, next at +0x10, hash at +0x18). 0x1c07c is the shared bucket-lookup
-// helper: it hashes the key with an ldiv-based multiply (constants 0x1f31d /
-// 0x41a7 / 0xb14), takes it modulo the bucket count and walks the chain
-// comparing hash then key. Retail populates that map from
-// ?OnNcActivate@CMFCVisualManagerWindows7@@... (0x1c2bf0 touches +0x9258 at
-// 0x1c2ce8). OpenMFC models neither the map nor a working OnNcActivate
-// override (this file's is a documented stub), so the lookup can never
-// hit and the retail answer reduces here to the two NULL guards followed by
-// TRUE. The lookup branch is a deliberate omission, not an oversight.
 extern "C" int MS_ABI impl__IsWindowActive_CMFCVisualManagerWindows7__IEBAHPEAVCWnd___Z(
-    const CMFCVisualManagerWindows7* /*pThis*/, CWnd* pWnd)
-{
-    if (pWnd == nullptr) return FALSE;
-    if (pWnd->m_hWnd == nullptr) return FALSE;
-    return TRUE;
+    const CMFCVisualManagerWindows7* pThis, CWnd* pWnd) {
+    return pThis && openmfc::detail::visual::IsActive(
+        static_cast<const CMFCVisualManagerWindows7*>(pThis)->ActivationFlags(), pWnd);
 }
 
 // Symbol: ?MakeResourceID@CMFCVisualManagerWindows7@@KA?AV?$CStringT@_WV?$StrTraitMFC_DLL@_WV?$ChTraitsCRT@_W@ATL@@@@@ATL@@PEB_W@Z
@@ -810,21 +693,11 @@ extern "C" void MS_ABI impl__OnDrawRibbonCaption_CMFCVisualManagerWindows7__UEAA
 }
 
 // Symbol: ?OnDrawRibbonCaptionButton@CMFCVisualManagerWindows7@@UEAAXPEAVCDC@@PEAVCMFCRibbonCaptionButton@@@Z
-// Retail 0x1bfa70 has no predicate and no base-class branch at all. It builds
-// a button state from three virtuals on the caption button (vtable +0x1b0,
-// +0x1b8, +0x1c0), works out whether the owning window is active -- when
-// pButton->[+0x270] is NULL it goes through pButton->[+0xd8]->m_hWnd,
-// USER32!GetParent (slot 0x2c5300), ?FromHandle@CWnd@@ (0x289180) and
-// IsWindowActive (0x1c2bb0) -- inflates a copy of the button rect at
-// pButton->[+0xc8] by -1/-1 when the manager's [+0x8] theme handle is NULL
-// and by -2/-2 when it is not (`neg %rcx; sbb %edx,%edx; dec %edx` at
-// 0x1bfb3c..0x1bfb46, USER32!InflateRect slot 0x2c5310), and finally calls the virtual at vtable +0x648 on `this`, which the argument
-// layout identifies as DrawNcBtn (pDC, rect, pButton->[+0x118], state, 0,
-// bActive, bMaximized).
-// Every input except pDC comes from CMFCRibbonCaptionButton members OpenMFC
-// does not declare, so there is no reachable branch to reproduce. Left a stub.
 extern "C" void MS_ABI impl__OnDrawRibbonCaptionButton_CMFCVisualManagerWindows7__UEAAXPEAVCDC__PEAVCMFCRibbonCaptionButton___Z(
-    CMFCVisualManagerWindows7* /*pThis*/, CDC* /*pDC*/, CMFCRibbonCaptionButton* /*pButton*/) {}
+    CMFCVisualManagerWindows7* pThis, CDC* pDC, CMFCRibbonCaptionButton* pButton) {
+    using namespace openmfc::detail::visual;
+    DrawRibbon(pDC, pButton, RibbonPart::Caption);
+}
 
 // Symbol: ?OnDrawRibbonCategory@CMFCVisualManagerWindows7@@UEAAXPEAVCDC@@PEAVCMFCRibbonCategory@@VCRect@@@Z
 // Retail 0x1bff60. Predicate FALSE (0x1bff9c) calls 0x18a780 =
@@ -1169,24 +1042,10 @@ extern "C" void MS_ABI impl__OnFillMenuImageRect_CMFCVisualManagerWindows7__UEAA
 }
 
 // Symbol: ?OnFillRibbonButton@CMFCVisualManagerWindows7@@UEAAKPEAVCDC@@PEAVCMFCRibbonButton@@@Z
-// Retail 0x1c17d0. Predicate FALSE (0x1c1822) calls 0x1b1bf0 =
-// ?OnFillRibbonButton@CMFCVisualManagerOfficeXP@@MEAAK... with the same three
-// arguments; predicate TRUE is the largest body in this class -- it starts
-// from ?IsMenuMode@CMFCRibbonBaseElement@@QEBAHXZ (0x10580) and then selects
-// among a dozen CMFCControlRenderer members and the bitmap cache before
-// returning a text colour.
-// The retail FALSE path calls CMFCVisualManagerOfficeXP::OnFillRibbonButton.
-// That override in CMFCVisualManagerOfficeXP.cpp is still an empty placeholder
-// returning 0 because CMFCRibbonButton's state/layout is not modeled. The
-// CMFCVisualManager impl__ thunk is also only a bare -1 stub in this tree; its
-// retail branch description is not implemented, and it is not the retail
-// callee. Windows7 is declared as a direct CMFCVisualManager
-// subclass rather than the retail Windows/OfficeXP chain, so neither body is a
-// safe substitute. Leave this stub pending the ribbon layout and hierarchy.
 extern "C" unsigned long MS_ABI impl__OnFillRibbonButton_CMFCVisualManagerWindows7__UEAAKPEAVCDC__PEAVCMFCRibbonButton___Z(
-    CMFCVisualManagerWindows7* /*pThis*/, CDC* /*pDC*/, CMFCRibbonButton* /*pButton*/)
-{
-    return 0;
+    CMFCVisualManagerWindows7* pThis, CDC* pDC, CMFCRibbonButton* pButton) {
+    using namespace openmfc::detail::visual;
+    return DrawRibbon(pDC, pButton, RibbonPart::Fill);
 }
 
 // Symbol: ?OnFillRibbonQuickAccessToolBarPopup@CMFCVisualManagerWindows7@@UEAAXPEAVCDC@@PEAVCMFCRibbonPanelMenuBar@@VCRect@@@Z
@@ -1245,78 +1104,19 @@ extern "C" void MS_ABI impl__OnHighlightMenuItem_CMFCVisualManagerWindows7__UEAA
 }
 
 // Symbol: ?OnNcActivate@CMFCVisualManagerWindows7@@UEAAHPEAVCWnd@@H@Z
-// Retail entry 0x1c2bf0 (mfc140; 0x1c45f0 in mfc140u), transcribed:
-//     if (pWnd == NULL || pWnd->m_hWnd (+0x40) == NULL) return FALSE;
-//     if (afxGlobalData.IsDwmCompositionEnabled()) return FALSE;   // 0x6c260
-//     pBar = GetRibbonBar(pWnd);                                    // 0x1a16b0
-//     if (pBar == NULL || pBar->m_hWnd == NULL
-//         || !::IsWindowVisible(pBar->m_hWnd)                       // slot 0x2c5350
-//         || pBar->[+0x468] == 0) return FALSE;
-//     if (pWnd->[+0xa8] & 0x20) bActive = TRUE;                     // 0x1c2c8a..0x1c2c99
-//     bNew = pWnd->IsWindowEnabled() ? bActive : FALSE;             // 0x2a7a10
-//     if (this->vtable[+0x3f8]()) {
-//         bMDI = pWnd->IsKindOf(<CRuntimeClass at 0x339c20>);       // 0x233310
-//                // (that descriptor's m_lpszClassName is "CMDIFrameWnd")
-//         bOld = IsWindowActive(pWnd);                              // 0x1c2bb0
-//     } else bMDI = bOld = FALSE;
-//     m_mapActive(this+0x9258)[pWnd->m_hWnd] = bNew;                // CMap operator[] at 0x1ab868
-//     ::SendMessage(pWnd->m_hWnd, WM_NCPAINT, 0, 0);                // slot 0x2c5378
-//     if (this->vtable[+0x3f8]() && bMDI && bOld != bNew)
-//         ::RedrawWindow(pWnd->[+0x1d8], NULL, NULL,
-//                        RDW_INVALIDATE | RDW_ALLCHILDREN);          // slot 0x2c5388, flags 0x81
-//     return TRUE;
-// (vtable +0x3f8 of the Windows7 vftable at mfc140 0x31cdd0 is 0x7260, a
-// shared `xor %eax,%eax; ret` body, so for this class itself bMDI and bOld
-// are always FALSE and the RedrawWindow is reached only by a derived override.)
-// Every TRUE path goes through GetRibbonBar returning a visible ribbon bar,
-// and this file's GetRibbonBar is a stub returning NULL (the frame layout it
-// needs is not modelled); the per-HWND map at this+0x9258 has no storage in
-// OpenMFC's 64-byte derived block either. The reachable result is therefore
-// FALSE for every input, which is indistinguishable from a stub, so it is left
-// one -- the same call IsRibbonPresent makes above.
 extern "C" int MS_ABI impl__OnNcActivate_CMFCVisualManagerWindows7__UEAAHPEAVCWnd__H_Z(
-    CMFCVisualManagerWindows7* /*pThis*/, CWnd* /*pWnd*/, int /*bActive*/)
-{
-    return FALSE;
+    CMFCVisualManagerWindows7* pThis, CWnd* pWnd, int bActive) {
+    if (!pThis || !openmfc::detail::visual::HasRibbon(pWnd)) return FALSE;
+    return openmfc::detail::visual::Activate(pThis->ActivationFlags(), pWnd, bActive);
 }
 
 // Symbol: ?OnNcPaint@CMFCVisualManagerWindows7@@UEAAHPEAVCWnd@@AEBVCObList@@VCRect@@@Z
-// Retail entry 0x1c2d60 (mfc140; 0x1c4760 in mfc140u). It returns FALSE
-// (the `xor %eax,%eax` at 0x1c30cf) when
-// afxGlobalData.IsDwmCompositionEnabled() (0x6c260) is
-// non-zero, when pWnd or pWnd->m_hWnd is NULL, when the theme handle at
-// this->[+0x8] is NULL, when GetRibbonBar(pWnd) (0x1a16b0) is NULL or not
-// ::IsWindowVisible (slot 0x2c5350), or when that bar's [+0x468] is zero.
-// Past those guards it returns TRUE immediately if pWnd->GetStyle()
-// (0x2a75a0) has bit 24 set (WS_MAXIMIZE). Otherwise it builds a CWindowDC
-// (0x2a1b60) and, if that DC's m_hDC is NULL, destroys it and returns FALSE
-// (the `mov %r12d,%r14d` at 0x1c30be, r12d still zero); else it returns TRUE
-// after painting the frame through it: clipped to the caller's rect
-// (CreateRectRgnIndirect slot 0x2c41a0 + ?SelectClipRgn@CDC@@ 0x2a0d60)
-// unless ::IsRectEmpty (slot 0x2c52c8), the client area removed with
-// ?ExcludeClipRect@CDC@@ (0x2a0e20) after GetWindowRect / ScreenToClient /
-// GetClientRect / OffsetRect (GetWindowRect slot 0x2c5370,
-// ?ScreenToClient@CWnd@@ 0x2a11f0, slots 0x2c5358 and 0x2c5318),
-// then four UxTheme!DrawThemeBackground calls (slot 0x2c53e0) on
-// this->[+0x8] with parts 1, 9, 7 and 8 and a state of 1 when the window
-// counts as active, else 2 -- activity from IsWindowActive (0x1c2bb0);
-// when that is TRUE, the virtual at vtable +0x3f8 returns TRUE (it is
-// `xor %eax,%eax; ret` for this class) and pWnd IsKindOf the descriptor
-// at 0x339bf0 ("CMDIChildWnd"), it is re-derived through
-// ?GetMDIFrame@CMDIChildWnd@@ (0x2a5790) and ?MDIGetActive@CMDIFrameWnd@@
-// (0x2a4a00): when both return non-NULL it stays active only if the active
-// child's m_hWnd is pWnd's and IsWindowActive(frame) holds (a NULL from
-// either leaves it active).
-// [+0x8] lies inside OpenMFC's zero-filled CMFCVisualManager padding and no
-// OpenMFC body opens a theme into it, and GetRibbonBar is a stub returning
-// NULL, so every reachable path returns FALSE -- indistinguishable from a
-// stub, and left one. (Retail never reads the system-button list at
-// all -- R8 is not even saved -- and reads the rect only on the paint path.)
 extern "C" int MS_ABI impl__OnNcPaint_CMFCVisualManagerWindows7__UEAAHPEAVCWnd__AEBVCObList__VCRect___Z(
-    CMFCVisualManagerWindows7* /*pThis*/, CWnd* /*pWnd*/, const CObList& /*lstSysButtons*/,
-    CRect /*rectRedraw*/)
-{
-    return FALSE;
+    CMFCVisualManagerWindows7* pThis, CWnd* pWnd, const CObList& lstSysButtons,
+    CRect rectRedraw) {
+    using namespace openmfc::detail::visual;
+    if (!pThis || !HasRibbon(pWnd)) return FALSE;
+    return PaintFrame(pWnd, &lstSysButtons, rectRedraw, IsActive(pThis->ActivationFlags(), pWnd));
 }
 
 // Symbol: ?OnUpdateSystemColors@CMFCVisualManagerWindows7@@UEAAXXZ

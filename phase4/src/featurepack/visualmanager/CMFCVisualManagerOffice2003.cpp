@@ -3,6 +3,7 @@
 
 #define OPENMFC_APPCORE_IMPL
 
+#include "detail/VisualManagerDrawing.h"
 #include "detail/MfccoreSupport.h"
 
 // OpenMFC: CMFCVisualManagerOffice2003 drawing overrides
@@ -968,46 +969,14 @@ void O2003_DrawBarGripper(CMFCVisualManagerOffice2003* pThis, CDC* pDC, CRect re
 
 } // namespace
 
-
-
-
 //=============================================================================
 // CMFCVisualManagerOffice2003 - Ribbon drawing overrides
 //=============================================================================
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
 
 //=============================================================================
 // CMFCVisualManagerOffice2003 - Erase/fill overrides with no base-class
 // virtual declared in the OpenMFC headers (conservative no-ops)
 //=============================================================================
-
-
-
-
-
-
-
-
-
-
-
-
-
-
 
 // Symbol: ?OnDrawRibbonSliderChannel@CMFCVisualManagerOffice2003@@UEAAXPEAVCDC@@PEAVCMFCRibbonSlider@@VCRect@@@Z
 extern "C" void MS_ABI impl__OnDrawRibbonSliderChannel_CMFCVisualManagerOffice2003__UEAAXPEAVCDC__PEAVCMFCRibbonSlider__VCRect___Z(
@@ -1097,22 +1066,15 @@ extern "C" void MS_ABI impl__OnDrawStatusBarSizeBox_CMFCVisualManagerOffice2003_
 // Symbol: ?OnDrawTab@CMFCVisualManagerOffice2003@@UEAAXPEAVCDC@@VCRect@@HHPEBVCMFCBaseTabCtrl@@@Z
 extern "C" void MS_ABI impl__OnDrawTab_CMFCVisualManagerOffice2003__UEAAXPEAVCDC__VCRect__HHPEBVCMFCBaseTabCtrl___Z(
     CMFCVisualManagerOffice2003* pThis, CDC* pDC, CRect rectTab, int iTab, int bIsActive,
-    const CMFCBaseTabCtrl* pTabWnd)
-{
-    if (!pThis) return;
-    // TODO(clean-room): transcribed partially -- retail paints the Office2003
-    // tab button theme; delegate to base.
-    pThis->CMFCVisualManager::OnDrawTab(pDC, rectTab, iTab, bIsActive, pTabWnd);
+    const CMFCBaseTabCtrl* pTabWnd) {
+    using namespace openmfc::detail::visual;
+    DrawTab(TabStyle::OfficeXP, pDC, rectTab, iTab, bIsActive, pTabWnd, true);
 }
 // Symbol: ?OnDrawTabsButtonBorder@CMFCVisualManagerOffice2003@@UEAAXPEAVCDC@@AEAVCRect@@PEAVCMFCButton@@IPEAVCMFCBaseTabCtrl@@@Z
 extern "C" void MS_ABI impl__OnDrawTabsButtonBorder_CMFCVisualManagerOffice2003__UEAAXPEAVCDC__AEAVCRect__PEAVCMFCButton__IPEAVCMFCBaseTabCtrl___Z(
     CMFCVisualManagerOffice2003* pThis, CDC* pDC, CRect& rect, CMFCButton* pButton,
-    unsigned int uiState, CMFCBaseTabCtrl* pWndTab)
-{
-    if (!pThis) return;
-    // TODO(clean-room): transcribed partially -- retail draws the Office2003
-    // tab-button border; delegate to base.
-    pThis->CMFCVisualManager::OnDrawTabsButtonBorder(pDC, rect, pButton, uiState, pWndTab);
+    unsigned int uiState, CMFCBaseTabCtrl* pWndTab) {
+    openmfc::detail::visual::DrawTabButton(pDC, rect, pButton, uiState);
 }
 // Symbol: ?OnDrawTask@CMFCVisualManagerOffice2003@@UEAAXPEAVCDC@@PEAVCMFCTasksPaneTask@@PEAVCImageList@@HH@Z
 extern "C" void MS_ABI impl__OnDrawTask_CMFCVisualManagerOffice2003__UEAAXPEAVCDC__PEAVCMFCTasksPaneTask__PEAVCImageList__HH_Z(
@@ -1154,87 +1116,80 @@ extern "C" void MS_ABI impl__OnDrawTearOffCaption_CMFCVisualManagerOffice2003__U
 }
 // Symbol: ?OnErasePopupWindowButton@CMFCVisualManagerOffice2003@@UEAAXPEAVCDC@@VCRect@@PEAVCMFCDesktopAlertWndButton@@@Z
 extern "C" void MS_ABI impl__OnErasePopupWindowButton_CMFCVisualManagerOffice2003__UEAAXPEAVCDC__VCRect__PEAVCMFCDesktopAlertWndButton___Z(
-    CMFCVisualManagerOffice2003* pThis, CDC* /*pDC*/, CRect /*rect*/, CMFCDesktopAlertWndButton* /*pButton*/)
-{
-    // Retail erases the popup-window button area with the Office2003 theme.
-    // No base-class virtual is declared in the OpenMFC headers.
-    if (!pThis) return;
-    // TODO(clean-room): transcribed partially
+    CMFCVisualManagerOffice2003* pThis, CDC* pDC, CRect rect, CMFCDesktopAlertWndButton* pButton) {
+    if (!pThis || !pDC || !pButton) return;
+    if (!pButton->m_bIsCaptionButton) {
+        const HWND button = pButton->GetSafeHwnd(), parent = button ? ::GetParent(button) : nullptr;
+        if (parent && ::GetClientRect(parent, rect))
+            ::MapWindowPoints(parent, button, reinterpret_cast<POINT*>(&rect), 2);
+    }
+    O2003_FillGradient(pDC, rect, pThis->BarGradientLight(), pThis->BarGradientDark(), TRUE, 0, 0);
 }
 // Symbol: ?OnEraseTabsArea@CMFCVisualManagerOffice2003@@UEAAXPEAVCDC@@VCRect@@PEBVCMFCBaseTabCtrl@@@Z
 extern "C" void MS_ABI impl__OnEraseTabsArea_CMFCVisualManagerOffice2003__UEAAXPEAVCDC__VCRect__PEBVCMFCBaseTabCtrl___Z(
-    CMFCVisualManagerOffice2003* pThis, CDC* /*pDC*/, CRect /*rectArea*/, const CMFCBaseTabCtrl* /*pTabWnd*/)
-{
-    // Retail erases the tab area with the Office2003 theme color. No base-class
-    // virtual is declared in the OpenMFC headers.
-    if (!pThis) return;
-    // TODO(clean-room): transcribed partially
+    CMFCVisualManagerOffice2003* pThis, CDC* pDC, CRect rectArea, const CMFCBaseTabCtrl* pTabWnd) {
+    using namespace openmfc::detail::visual;
+    EraseTabs(TabStyle::OfficeXP, pDC, rectArea, pTabWnd);
 }
 // Symbol: ?OnEraseTabsButton@CMFCVisualManagerOffice2003@@UEAAXPEAVCDC@@VCRect@@PEAVCMFCButton@@PEAVCMFCBaseTabCtrl@@@Z
 extern "C" void MS_ABI impl__OnEraseTabsButton_CMFCVisualManagerOffice2003__UEAAXPEAVCDC__VCRect__PEAVCMFCButton__PEAVCMFCBaseTabCtrl___Z(
-    CMFCVisualManagerOffice2003* pThis, CDC* /*pDC*/, CRect /*rect*/, CMFCButton* /*pButton*/, CMFCBaseTabCtrl* /*pWndTab*/)
-{
-    // Retail erases a single tab button before redrawing it with the
-    // Office2003 theme. No base-class virtual is declared in the headers.
-    if (!pThis) return;
-    // TODO(clean-room): transcribed partially
+    CMFCVisualManagerOffice2003* pThis, CDC* pDC, CRect rect, CMFCButton* pButton, CMFCBaseTabCtrl* pWndTab) {
+    using namespace openmfc::detail::visual;
+    EraseTabs(TabStyle::OfficeXP, pDC, rect, pWndTab, pButton);
 }
 // Symbol: ?OnEraseTabsFrame@CMFCVisualManagerOffice2003@@UEAAHPEAVCDC@@VCRect@@PEBVCMFCBaseTabCtrl@@@Z
 extern "C" int MS_ABI impl__OnEraseTabsFrame_CMFCVisualManagerOffice2003__UEAAHPEAVCDC__VCRect__PEBVCMFCBaseTabCtrl___Z(
-    CMFCVisualManagerOffice2003* pThis, CDC* /*pDC*/, CRect /*rect*/, const CMFCBaseTabCtrl* /*pTabWnd*/)
-{
-    // Retail fills the frame around the tabs and reports whether it painted.
-    // No base-class virtual is declared in the OpenMFC headers.
-    if (!pThis) return 0;
-    // TODO(clean-room): transcribed partially
-    return 0;
+    CMFCVisualManagerOffice2003* pThis, CDC* pDC, CRect rect, const CMFCBaseTabCtrl* pTabWnd) {
+    return openmfc::detail::visual::EraseTabFrame(pDC, rect, pTabWnd);
 }
 // Symbol: ?OnFillAutoHideButtonBackground@CMFCVisualManagerOffice2003@@UEAAXPEAVCDC@@VCRect@@PEAVCMFCAutoHideButton@@@Z
 extern "C" void MS_ABI impl__OnFillAutoHideButtonBackground_CMFCVisualManagerOffice2003__UEAAXPEAVCDC__VCRect__PEAVCMFCAutoHideButton___Z(
-    CMFCVisualManagerOffice2003* pThis, CDC* /*pDC*/, CRect /*rect*/, void* /*pButton*/ /* CMFCAutoHideButton* -- not declared in headers */)
-{
-    // Retail fills the auto-hide tab button background with the Office2003
-    // theme. No base-class virtual and no CMFCAutoHideButton declaration
-    // exist in the OpenMFC headers.
-    if (!pThis) return;
-    // TODO(clean-room): transcribed partially
+    CMFCVisualManagerOffice2003* pThis, CDC* pDC, CRect rect, void* pButton /* CMFCAutoHideButton* -- not declared in headers */) {
+    if (pThis && pDC)
+        O2003_FillGradient(pDC, rect, pThis->BarGradientLight(), pThis->BarGradientDark(),
+                           rect.Width() > rect.Height(), 0, 0);
 }
 // Symbol: ?OnFillBarBackground@CMFCVisualManagerOffice2003@@UEAAXPEAVCDC@@PEAVCBasePane@@VCRect@@2H@Z
 extern "C" void MS_ABI impl__OnFillBarBackground_CMFCVisualManagerOffice2003__UEAAXPEAVCDC__PEAVCBasePane__VCRect__2H_Z(
-    CMFCVisualManagerOffice2003* pThis, CDC* pDC, CBasePane* pBar, CRect rectClient, CRect rectClip, int bNCArea)
-{
-    if (!pThis) return;
-    // TODO(clean-room): transcribed partially -- retail fills the bar with the
-    // Office2003 gradient background; delegate to base.
-    pThis->CMFCVisualManager::OnFillBarBackground(pDC, pBar, rectClient, rectClip, bNCArea);
+    CMFCVisualManagerOffice2003* pThis, CDC* pDC, CBasePane* pBar, CRect rectClient, CRect rectClip, int bNCArea) {
+    if (!pThis || !pDC) return;
+    if (!Office2003_RichColorDesktop()) {
+        pThis->CMFCVisualManager::OnFillBarBackground(pDC, pBar, rectClient, rectClip, bNCArea);
+        return;
+    }
+    auto hdc = pDC->GetSafeHdc();
+    const auto saved = ::SaveDC(hdc);
+    if (saved && !rectClip.IsRectEmpty())
+        ::IntersectClipRect(hdc, rectClip.left, rectClip.top, rectClip.right, rectClip.bottom);
+    O2003_FillGradient(pDC, rectClient, pThis->BarGradientLight(), pThis->BarGradientDark(),
+                       rectClient.Width() > rectClient.Height(), 0, 0);
+    if (saved) ::RestoreDC(hdc, saved);
 }
 // Symbol: ?OnFillButtonInterior@CMFCVisualManagerOffice2003@@UEAAXPEAVCDC@@PEAVCMFCToolBarButton@@VCRect@@W4AFX_BUTTON_STATE@CMFCVisualManager@@@Z
 extern "C" void MS_ABI impl__OnFillButtonInterior_CMFCVisualManagerOffice2003__UEAAXPEAVCDC__PEAVCMFCToolBarButton__VCRect__W4AFX_BUTTON_STATE_CMFCVisualManager___Z(
-    CMFCVisualManagerOffice2003* pThis, CDC* /*pDC*/, CMFCToolBarButton* /*pButton*/, CRect /*rect*/, CMFCVisualManager::AFX_BUTTON_STATE /*state*/)
-{
-    // Retail fills the toolbar-button interior with the Office2003 state
-    // gradient. No base-class virtual is declared in the OpenMFC headers.
-    if (!pThis) return;
-    // TODO(clean-room): transcribed partially
+    CMFCVisualManagerOffice2003* pThis, CDC* pDC, CMFCToolBarButton* pButton, CRect rect, CMFCVisualManager::AFX_BUTTON_STATE state) {
+    if (!pThis || !pDC || !pButton) return;
+    const bool down = state == CMFCVisualManager::ButtonsIsPressed || (pButton->m_nStyle & 0x110000);
+    if (!down && state != CMFCVisualManager::ButtonsIsHighlighted) return;
+    const COLORREF mid = DM_Blend255(GD_clrHilite(), 80, GD_clrWindow(), 175);
+    O2003_FillGradient(pDC, rect, down ? mid : GD_clrBarHilite(), down ? GD_clrBarHilite() : mid, TRUE, 0, 0);
 }
 // Symbol: ?OnFillCommandsListBackground@CMFCVisualManagerOffice2003@@UEAAKPEAVCDC@@VCRect@@H@Z
 extern "C" unsigned long MS_ABI impl__OnFillCommandsListBackground_CMFCVisualManagerOffice2003__UEAAKPEAVCDC__VCRect__H_Z(
-    CMFCVisualManagerOffice2003* pThis, CDC* /*pDC*/, CRect /*rect*/, int /*bIsSelected*/)
-{
-    // Retail fills the customize commands list with the Office2003 theme and
-    // returns the text color. No base-class virtual is declared.
-    if (!pThis) return 0;
-    // TODO(clean-room): transcribed partially
-    return 0;
+    CMFCVisualManagerOffice2003* pThis, CDC* pDC, CRect rect, int bIsSelected) {
+    if (!pThis || !pDC) return CLR_INVALID;
+    if (bIsSelected) {
+        O2003_FillRect(pDC, rect, GD_clrHilite());
+        return ::GetSysColor(COLOR_HIGHLIGHTTEXT);
+    }
+    O2003_FillRect(pDC, rect, GD_clrWindow());
+    return GD_clrBarText();
 }
 // Symbol: ?OnFillHeaderCtrlBackground@CMFCVisualManagerOffice2003@@UEAAXPEAVCMFCHeaderCtrl@@PEAVCDC@@VCRect@@@Z
 extern "C" void MS_ABI impl__OnFillHeaderCtrlBackground_CMFCVisualManagerOffice2003__UEAAXPEAVCMFCHeaderCtrl__PEAVCDC__VCRect___Z(
-    CMFCVisualManagerOffice2003* pThis, CMFCHeaderCtrl* /*pHeaderCtrl*/, CDC* /*pDC*/, CRect /*rect*/)
-{
-    // Retail fills the header-control background with the Office2003 theme.
-    // No base-class virtual is declared in the OpenMFC headers.
-    if (!pThis) return;
-    // TODO(clean-room): transcribed partially
+    CMFCVisualManagerOffice2003* pThis, CMFCHeaderCtrl* pHeaderCtrl, CDC* pDC, CRect rect) {
+    if (pThis && pDC)
+        O2003_FillGradient(pDC, rect, pThis->BarGradientLight(), pThis->BarGradientDark(), TRUE, 0, 0);
 }
 // CMFCVisualManagerOffice2003::OnFillHighlightedArea -- retail mfc140 RVA
 // 0x191a80, transcribed in O2003_FillHighlightedArea() above (the same body
@@ -1250,50 +1205,36 @@ extern "C" void MS_ABI impl__OnFillHighlightedArea_CMFCVisualManagerOffice2003__
 }
 // Symbol: ?OnFillOutlookBarCaption@CMFCVisualManagerOffice2003@@UEAAXPEAVCDC@@VCRect@@AEAK@Z
 extern "C" void MS_ABI impl__OnFillOutlookBarCaption_CMFCVisualManagerOffice2003__UEAAXPEAVCDC__VCRect__AEAK_Z(
-    CMFCVisualManagerOffice2003* pThis, CDC* /*pDC*/, CRect /*rectCaption*/, unsigned long& /*clrText*/)
-{
-    // Retail fills the Outlook bar caption with the Office2003 gradient and
-    // returns the caption text color through the reference. No base-class
-    // virtual is declared in the OpenMFC headers.
-    if (!pThis) return;
-    // TODO(clean-room): transcribed partially
+    CMFCVisualManagerOffice2003* pThis, CDC* pDC, CRect rectCaption, unsigned long& clrText) {
+    if (!pThis || !pDC) return;
+    O2003_FillGradient(pDC, rectCaption, GD_clrHilite(), ::GetSysColor(COLOR_ACTIVECAPTION), TRUE, 0, 0);
+    clrText = ::GetSysColor(COLOR_CAPTIONTEXT);
 }
 // Symbol: ?OnFillOutlookPageButton@CMFCVisualManagerOffice2003@@UEAAXPEAVCDC@@AEBVCRect@@HHAEAK@Z
 extern "C" void MS_ABI impl__OnFillOutlookPageButton_CMFCVisualManagerOffice2003__UEAAXPEAVCDC__AEBVCRect__HHAEAK_Z(
-    CMFCVisualManagerOffice2003* pThis, CDC* /*pDC*/, const CRect& /*rect*/, int /*bIsHighlighted*/, int /*bIsPressed*/, unsigned long& /*clrText*/)
-{
-    // Retail fills an Outlook page navigation button with the Office2003
-    // state gradient and reports its text color. No base-class virtual is
-    // declared in the OpenMFC headers.
-    if (!pThis) return;
-    // TODO(clean-room): transcribed partially
+    CMFCVisualManagerOffice2003* pThis, CDC* pDC, const CRect& rect, int bIsHighlighted, int bIsPressed, unsigned long& clrText) {
+    if (!pThis || !pDC) return;
+    const auto light = bIsHighlighted ? GD_clrBarHilite() : pThis->BarGradientLight();
+    const auto dark = bIsHighlighted ? DM_Blend255(GD_clrHilite(), 90, GD_clrWindow(), 165) : pThis->BarGradientDark();
+    O2003_FillGradient(pDC, rect, bIsPressed ? dark : light, bIsPressed ? light : dark, TRUE, 0, 0);
+    clrText = GD_clrBarText();
 }
 // Symbol: ?OnFillPopupWindowBackground@CMFCVisualManagerOffice2003@@UEAAXPEAVCDC@@VCRect@@@Z
 extern "C" void MS_ABI impl__OnFillPopupWindowBackground_CMFCVisualManagerOffice2003__UEAAXPEAVCDC__VCRect___Z(
-    CMFCVisualManagerOffice2003* pThis, CDC* /*pDC*/, CRect /*rect*/)
-{
-    // Retail fills the popup-window background with the Office2003 theme.
-    // No base-class virtual is declared in the OpenMFC headers.
-    if (!pThis) return;
-    // TODO(clean-room): transcribed partially
+    CMFCVisualManagerOffice2003* pThis, CDC* pDC, CRect rect) {
+    if (pThis && pDC)
+        O2003_FillGradient(pDC, rect, pThis->BarGradientLight(), pThis->BarGradientDark(), TRUE, 0, 0);
 }
 // Symbol: ?OnFillTab@CMFCVisualManagerOffice2003@@UEAAXPEAVCDC@@VCRect@@PEAVCBrush@@HHPEBVCMFCBaseTabCtrl@@@Z
 extern "C" void MS_ABI impl__OnFillTab_CMFCVisualManagerOffice2003__UEAAXPEAVCDC__VCRect__PEAVCBrush__HHPEBVCMFCBaseTabCtrl___Z(
-    CMFCVisualManagerOffice2003* pThis, CDC* /*pDC*/, CRect /*rectFill*/, CBrush* /*pBrush*/, int /*iTab*/, int /*bIsActive*/, const CMFCBaseTabCtrl* /*pTabWnd*/)
-{
-    // Retail fills the active/inactive tab body with the Office2003 theme.
-    // No base-class virtual is declared in the OpenMFC headers.
-    if (!pThis) return;
-    // TODO(clean-room): transcribed partially
+    CMFCVisualManagerOffice2003* pThis, CDC* pDC, CRect rectFill, CBrush* pBrush, int iTab, int bIsActive, const CMFCBaseTabCtrl* pTabWnd) {
+    openmfc::detail::visual::FillTab(pDC, rectFill, pBrush, iTab, bIsActive, pTabWnd);
 }
 // Symbol: ?OnFillTasksGroupInterior@CMFCVisualManagerOffice2003@@UEAAXPEAVCDC@@VCRect@@H@Z
 extern "C" void MS_ABI impl__OnFillTasksGroupInterior_CMFCVisualManagerOffice2003__UEAAXPEAVCDC__VCRect__H_Z(
-    CMFCVisualManagerOffice2003* pThis, CDC* /*pDC*/, CRect /*rect*/, int /*bSpecial*/)
-{
-    // Retail fills the tasks-group interior with the Office2003 theme.
-    // No base-class virtual is declared in the OpenMFC headers.
-    if (!pThis) return;
-    // TODO(clean-room): transcribed partially
+    CMFCVisualManagerOffice2003* pThis, CDC* pDC, CRect rect, int bSpecial) {
+    if (pThis && pDC)
+        O2003_FillRect(pDC, rect, bSpecial ? pThis->BarGradientLight() : GD_clrWindow());
 }
 // Symbol: ?CreateObject@CMFCVisualManagerOffice2003@@SAPEAVCObject@@XZ
 extern "C" CObject* MS_ABI impl__CreateObject_CMFCVisualManagerOffice2003__SAPEAVCObject__XZ() { return new CMFCVisualManagerOffice2003(); }
@@ -1316,7 +1257,9 @@ extern "C" void MS_ABI impl__OnDrawStatusBarProgress_CMFCVisualManagerOffice2003
                                    clrBar, clrProgressBarDest, clrProgressText, bProgressText);
 }
 CMFCVisualManagerOffice2003::CMFCVisualManagerOffice2003() {
-    memset(_pad, 0, sizeof(_pad));
+    m_WinXPTheme = GetStandardWindowsTheme();
+    m_clrBarGradientDark = ::GetSysColor(COLOR_3DFACE);
+    m_clrBarGradientLight = ::GetSysColor(COLOR_3DHIGHLIGHT);
     impl__m_bDefaultWinXPColors_CMFCVisualManagerOffice2003__1HA = TRUE;
     impl__m_bStatusBarOfficeXPLook_CMFCVisualManagerOffice2003__1HA = TRUE;
     impl__m_bUseGlobalTheme_CMFCVisualManagerOffice2003__1HA = TRUE;
@@ -1472,26 +1415,13 @@ extern "C" unsigned long MS_ABI impl__GetPropertyGridGroupTextColor_CMFCVisualMa
     return impl__GetPropertyGridGroupTextColor_CMFCVisualManager__UEAAKPEAVCMFCPropertyGridCtrl___Z(pThis, pGrid);
 }
 
-// CMFCVisualManagerOffice2003::GetShowAllMenuItemsHeight(CDC*, const CSize&)
-// -- retail mfc140 RVA 0x191e80, complete body:
-//     CSize sz = CMenuImages::Size();   // call at 0x191e89
-//     return sz.cy + 10;                // 0x191e8e / 0x191e91
-// Neither pDC nor sizeDefault is read.  CMenuImages::Size (mfc140 RVA 0x8fbb0)
-// returns a square CSize whose edge is 9 scaled by afxGlobalData's DPI ratio:
-// it starts from 9 (0x8fbcd), takes 1.0 unless afxGlobalData[+0x2c0] is set, in
-// which case the ratio at afxGlobalData[+0x2b8], and only when that ratio is
-// not 1.0 recomputes the edge as (int)(ratio * 9.0 + 0.5) (0x8fc10..0x8fc20).
-// At the default 100% scaling the edge is therefore 9 and this returns 19.
-// OpenMFC cannot call its own CMenuImages::Size thunk here: that thunk
-// (phase4/src/featurepack/controls/CMFCReBar.cpp) is a stub that returns
-// nullptr and never writes the caller's CSize return buffer, so the result
-// would be uninitialised stack.
+extern "C" CSize* impl__Size_CMenuImages__SA_AVCSize__XZ(CSize*);
 // Symbol: ?GetShowAllMenuItemsHeight@CMFCVisualManagerOffice2003@@UEAAHPEAVCDC@@AEBVCSize@@@Z
 extern "C" int MS_ABI impl__GetShowAllMenuItemsHeight_CMFCVisualManagerOffice2003__UEAAHPEAVCDC__AEBVCSize___Z(
-    CMFCVisualManagerOffice2003* /*pThis*/, CDC* /*pDC*/, const CSize& /*sizeDefault*/)
-{
-    const int nMenuImageEdge = 9;   // CMenuImages::Size().cy at 100% scaling
-    return nMenuImageEdge + 10;
+    CMFCVisualManagerOffice2003* pThis, CDC* pDC, const CSize& sizeDefault) {
+    CSize size{};
+    impl__Size_CMenuImages__SA_AVCSize__XZ(&size);
+    return size.cy + 10;
 }
 
 // CMFCVisualManagerOffice2003::GetSmartDockingBaseGuideColors(COLORREF&, COLORREF&)
@@ -2284,22 +2214,11 @@ extern "C" unsigned long MS_ABI impl__OnDrawPopupWindowCaption_CMFCVisualManager
     return GD_clrBarHilite();
 }
 
-// CMFCVisualManagerOffice2003::OnDrawRibbonButtonsGroup(CDC* pDC,
-//         CMFCRibbonButtonsGroup* pGroup, CRect rectGroup) -- retail mfc140 RVA 0x1965c0:
-//     if (pGroup && pGroup->IsKindOf(CMFCRibbonQuickAccessToolBar)) return -1;   // 0x1965e5 (descriptor 0x180309930)
-//     if (pGroup->[+0x190] == 0) return -1;                                       // 0x1965f2 (element count)
-//     if (pGroup->[+0x188][0]->[+0x158] == 0) return -1;                          // 0x19660d..0x19661e (first element)
-//     CPen pen(PS_SOLID, 1, this->[+0x21c]); select it and NULL_BRUSH;            // 0x196636..0x196664
-//     ::InflateRect(rectGroup, -1, -1); ::RoundRect(pDC->m_hDC, l, t, r, b, 2, 2); // 0x19667b / 0x1966a5
-//     restore; return -1;
-// Left stubbed: OpenMFC's CMFCRibbonButtonsGroup is CMFCRibbonBaseElement plus
-// 32 bytes of padding, so the element array at +0x188/+0x190 and the first
-// element's +0x158 flag cannot be read.  Returns -1 as every retail path does.
 // Symbol: ?OnDrawRibbonButtonsGroup@CMFCVisualManagerOffice2003@@UEAAKPEAVCDC@@PEAVCMFCRibbonButtonsGroup@@VCRect@@@Z
 extern "C" unsigned long MS_ABI impl__OnDrawRibbonButtonsGroup_CMFCVisualManagerOffice2003__UEAAKPEAVCDC__PEAVCMFCRibbonButtonsGroup__VCRect___Z(
-    CMFCVisualManagerOffice2003* /*pThis*/, CDC* /*pDC*/, CMFCRibbonButtonsGroup* /*pGroup*/, CRect /*rectGroup*/)
-{
-    return (unsigned long)-1;
+    CMFCVisualManagerOffice2003* pThis, CDC* pDC, CMFCRibbonButtonsGroup* pGroup, CRect rectGroup) {
+    using namespace openmfc::detail::visual;
+    return DrawRibbon(pDC, pGroup, RibbonPart::Group, &rectGroup);
 }
 
 // CMFCVisualManagerOffice2003::OnDrawRibbonCategoryCaption(CDC* pDC,

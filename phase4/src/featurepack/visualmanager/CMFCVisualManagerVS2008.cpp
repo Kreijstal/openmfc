@@ -1,6 +1,7 @@
 // CMFCVisualManagerVS2008 — OpenMFC implementation.
 // Sources: manual_small_stub_implementations.cpp
 
+#include "detail/VisualManagerDrawing.h"
 #include "detail/ManualSmallStubImplementationsSupport.h"
 
 #include <cstdint>
@@ -292,11 +293,6 @@ inline bool VS08_IsDroppedDown(const CMFCToolBarButton* pButton)
     return pPopup != nullptr;
 }
 
-// The vptr OpenMFC's CMFCVisualManagerVS2005 constructor installs, captured by
-// this class's constructor (see the destructor below for why).  Every
-// OpenMFC-built VS2005 subobject gets the same value.
-const void* g_pVS2005Vptr = nullptr;
-
 // vftable +0x5c8 (slot 185): see the file header.
 constexpr int kMenuImageMargin = 3;
 
@@ -532,67 +528,24 @@ inline int VS08_MenuImageWidth()
 
 } // namespace
 
-// ??0CMFCVisualManagerVS2008@@QEAA@XZ -- entry 0x1b5080 (mfc140), 0x1b6a80 (mfc140u):
-//     CMFCVisualManagerVS2005::CMFCVisualManagerVS2005();   // call 0x1b3260 at 0x1b508d
-//     vptr = &CMFCVisualManagerVS2008::`vftable';            // 0x18031c0b8 (mfc140), 0x1b5093
-//     *(void**)(this + 0x200) = NULL;                        // qword store, 0x1b509f
-//     m_bOSColors (+0x330) = FALSE;                          // 0x1b50a6
-//     CMFCVisualManagerVS2008::OnUpdateSystemColors();       // direct call 0x1b6700, 0x1b50af
-//     return this;
-// DEVIATION: OpenMFC has no VS2008 vftable, so the vptr left by OpenMFC's
-// CMFCVisualManagerVS2005 constructor stays in place -- an object built here
-// dispatches (and reports GetRuntimeClass) as CMFCVisualManagerVS2005 inside
-// this DLL.  +0x200 and +0x330 lie beyond OpenMFC's 328-byte VS2005 object and
-// inside the 0x338 bytes a VS2008 object occupies, so the two stores are made
-// exactly as retail makes them.
-// (Not on this file's stub list -- it was a bare `return pThis;` that left the
-// object unconstructed -- but CreateObject below depends on it.)
+CMFCVisualManagerVS2008::CMFCVisualManagerVS2008() {
+    m_bConnectMenuToParent = m_bShadowDroppedDownMenuButton = FALSE;
+    impl__OnUpdateSystemColors_CMFCVisualManagerVS2008__UEAAXXZ(this);
+}
+
 // Symbol: ??0CMFCVisualManagerVS2008@@QEAA@XZ
 extern "C" void* MS_ABI impl___0CMFCVisualManagerVS2008__QEAA_XZ(void* pThis) {
-    impl___0CMFCVisualManagerVS2005__QEAA_XZ(pThis);
-    std::memcpy(&g_pVS2005Vptr, pThis, sizeof g_pVS2005Vptr);   // for the destructor
-    char* p = static_cast<char*>(pThis);
-    void* const pNull = nullptr;
-    std::memcpy(p + 0x200, &pNull, sizeof pNull);
-    const int bOSColors = FALSE;
-    std::memcpy(p + kOffOSColors, &bOSColors, sizeof bOSColors);
-    impl__OnUpdateSystemColors_CMFCVisualManagerVS2008__UEAAXXZ(pThis);
-    return pThis;
+    return pThis ? new (pThis) CMFCVisualManagerVS2008() : nullptr;
 }
 
-// ??1CMFCVisualManagerVS2008@@UEAA@XZ -- entry 0x1b5110 (mfc140), 0x1b6b10 (mfc140u),
-// complete body:
-//     vptr = &CMFCVisualManagerVS2008::`vftable';   // 0x1b5110..0x1b5117
-//     jmp CMFCVisualManagerVS2005::~CMFCVisualManagerVS2005   // 0x1b3350, tail call
-// DEVIATION, forced by the base thunk: OpenMFC's ??1CMFCVisualManagerVS2005
-// thunk (featurepack/visualmanager/Thunks.cpp) is `p->~CMFCVisualManagerVS2005()`,
-// which g++ compiles as a VIRTUAL call through slot 1 of whatever vptr the
-// object holds (`mov (%rcx),%rax; jmp *0x8(%rax)` in
-// build-phase4/obj/featurepack/visualmanager/Thunks.o).  This export's callers
-// are the destructors of MSVC-compiled classes derived from
-// CMFCVisualManagerVS2008, which leave their own MSVC vptr in the object, so
-// slot 1 there would be their scalar deleting destructor.  Standing in for
-// retail's "install this class's vftable" step, the vptr the VS2005
-// constructor installed (captured by the constructor above) is put back
-// first; if no object was ever built through that constructor there is no
-// such vptr and the base destructor is not run.
 // Symbol: ??1CMFCVisualManagerVS2008@@UEAA@XZ
 extern "C" void MS_ABI impl___1CMFCVisualManagerVS2008__UEAA_XZ(void* pThis) {
-    if (pThis == nullptr || g_pVS2005Vptr == nullptr) return;
-    std::memcpy(pThis, &g_pVS2005Vptr, sizeof g_pVS2005Vptr);
-    impl___1CMFCVisualManagerVS2005__UEAA_XZ(pThis);
+    if (pThis) static_cast<CMFCVisualManagerVS2008*>(pThis)->CMFCVisualManagerVS2008::~CMFCVisualManagerVS2008();
 }
 
-// ?CreateObject@CMFCVisualManagerVS2008@@SAPEAVCObject@@XZ -- entry 0x1b5040
-// (mfc140), 0x1b6a40 (mfc140u), complete body:
-//     void* p = operator new(0x338);                 // ??2@YAPEAX_K@Z, 0x1b5049
-//     return p ? new(p) CMFCVisualManagerVS2008 : NULL;   // ctor 0x1b5080, 0x1b505b
-// The allocation goes through the same exported MFC operator new.
 // Symbol: ?CreateObject@CMFCVisualManagerVS2008@@SAPEAVCObject@@XZ
 extern "C" CObject* MS_ABI impl__CreateObject_CMFCVisualManagerVS2008__SAPEAVCObject__XZ() {
-    void* p = impl___2_YAPEAX_K_Z(0x338);
-    if (p == nullptr) return nullptr;
-    return static_cast<CObject*>(impl___0CMFCVisualManagerVS2008__QEAA_XZ(p));
+    return CMFCVisualManagerVS2008::CreateObject();
 }
 
 // ?GetSmartDockingTheme@CMFCVisualManagerVS2008@@UEAA?AW4AFX_SMARTDOCK_THEME@@XZ
@@ -761,81 +714,39 @@ extern "C" unsigned long MS_ABI impl__OnDrawPaneCaption_CMFCVisualManagerVS2008_
     return bActive ? GD_clrCaptionText() : GD_clrInactiveCaptionText();
 }
 
-// ?OnDrawTab@CMFCVisualManagerVS2008@@... -- entry 0x1b5e10 (mfc140), 0x1b7810 (mfc140u).
-// Opens with pTabWnd->GetTabBkColor(iTab) (vftable +0x3c8, call at 0x1b5e57)
-// and a read of pTabWnd->[+0x1dc].  Unless ALL of (rich-colour desktop,
-// pTabWnd->[+0x1fc] == 0, the tab control's vftable +0x510 query FALSE, that
-// colour == -1) hold, it calls CMFCVisualManagerVS2005::OnDrawTab (0x1b4030,
-// the call at 0x1b624a) and returns; otherwise it goes on to query the tab
-// control's vftable +0x520 / +0x528 / +0x530 and this->[+0x80] (an HTHEME) and
-// paints or delegates along several paths (0x1b5f08..0x1b6227).
-// STUB: the CMFCBaseTabCtrl virtuals at +0x510 / +0x528 (IsFlatTab /
-// IsVS2005Style in the slot map CMFCVisualManagerOfficeXP.cpp derives), and
-// the +0x3c8 / +0x3d0 / +0x520 / +0x530 ones, cannot be dispatched on
-// OpenMFC's tab controls, so no branch can be chosen.  (The VS2005 fallback
-// in CMFCVisualManagerVS2005.cpp now has the correct parameter list, but it
-// is itself an empty stub for this same reason.)
 // Symbol: ?OnDrawTab@CMFCVisualManagerVS2008@@UEAAXPEAVCDC@@VCRect@@HHPEBVCMFCBaseTabCtrl@@@Z
 extern "C" void MS_ABI impl__OnDrawTab_CMFCVisualManagerVS2008__UEAAXPEAVCDC__VCRect__HHPEBVCMFCBaseTabCtrl___Z(
-    void* /*pThis*/, CDC* /*pDC*/, CRect /*rectTab*/, int /*iTab*/, int /*bIsActive*/,
-    const CMFCBaseTabCtrl* /*pTabWnd*/) {}
+    void* pThis, CDC* pDC, CRect rectTab, int iTab, int bIsActive,
+    const CMFCBaseTabCtrl* pTabWnd) {
+    using namespace openmfc::detail::visual;
+    DrawTab(TabStyle::VS2008, pDC, rectTab, iTab, bIsActive, pTabWnd, true);
+}
 
-// ?OnDrawTabResizeBar@CMFCVisualManagerVS2008@@... -- entry 0x1b6d20 (mfc140),
-// 0x1b8720 (mfc140u).  On a rich-colour desktop whose tab control answers
-// FALSE to its vftable +0x510 query (call at 0x1b6dcf) it paints the bar
-// itself -- clips to rect, widens it against a frame window's client area and
-// fills it with FillGradient(rect, this->[+0x214], this->[+0x218], FALSE, 0, 0)
-// (0x1b6ddd..0x1b6ef3); otherwise it calls CMFCVisualManager::
-// OnDrawTabResizeBar (0x185890, the call at 0x1b6f21).
-// STUB: the +0x510 virtual (IsFlatTab, see OnDrawTab) cannot be dispatched on
-// OpenMFC's tab controls, so the branch cannot be chosen.
 // Symbol: ?OnDrawTabResizeBar@CMFCVisualManagerVS2008@@UEAAXPEAVCDC@@PEAVCMFCBaseTabCtrl@@HVCRect@@PEAVCBrush@@PEAVCPen@@@Z
 extern "C" void MS_ABI impl__OnDrawTabResizeBar_CMFCVisualManagerVS2008__UEAAXPEAVCDC__PEAVCMFCBaseTabCtrl__HVCRect__PEAVCBrush__PEAVCPen___Z(
-    void* /*pThis*/, CDC* /*pDC*/, CMFCBaseTabCtrl* /*pWndTab*/, int /*bIsVert*/, CRect /*rect*/,
-    CBrush* /*pbrFace*/, CPen* /*pPen*/) {}
+    void* pThis, CDC* pDC, CMFCBaseTabCtrl* pWndTab, int bIsVert, CRect rect,
+    CBrush* pbrFace, CPen* pPen) {
+    openmfc::detail::visual::DrawResizeBar(pDC, rect, pWndTab, bIsVert, pbrFace, pPen);
+}
 
-// ?OnEraseTabsArea@CMFCVisualManagerVS2008@@... -- entry 0x1b58e0 (mfc140),
-// 0x1b72e0 (mfc140u).  On a rich-colour desktop, when pTabWnd's vftable +0x528
-// query (call at 0x1b5977) is TRUE and pTabWnd->[+0x1fc] == 0, it widens rect
-// against a frame window's client area (the frame is read from 0x1803b6f18
-// (mfc140), else pTabWnd->GetTopLevelFrame()) and fills it with
-// FillGradient(rect, this->[+0x214], this->[+0x218], FALSE, 0, 0); otherwise
-// CMFCVisualManagerVS2005::OnEraseTabsArea (0x1b3dd0, the call at 0x1b5a81).
-// STUB: the +0x528 virtual (IsVS2005Style, see OnDrawTab) cannot be dispatched
-// on OpenMFC's tab controls, so the branch cannot be chosen.  Unlike
-// GetTabFrameColors, where the query only decides one colour store, here it
-// selects between two whole painting paths, and the TRUE arm is the one
-// that paints STYLE_3D_VS2005 tab areas, so no default is assumed.  (The
-// VS2005 fallback now has the correct parameter list but is itself an empty
-// stub.)
 // Symbol: ?OnEraseTabsArea@CMFCVisualManagerVS2008@@UEAAXPEAVCDC@@VCRect@@PEBVCMFCBaseTabCtrl@@@Z
 extern "C" void MS_ABI impl__OnEraseTabsArea_CMFCVisualManagerVS2008__UEAAXPEAVCDC__VCRect__PEBVCMFCBaseTabCtrl___Z(
-    void* /*pThis*/, CDC* /*pDC*/, CRect /*rect*/, const CMFCBaseTabCtrl* /*pTabWnd*/) {}
+    void* pThis, CDC* pDC, CRect rect, const CMFCBaseTabCtrl* pTabWnd) {
+    using namespace openmfc::detail::visual;
+    EraseTabs(TabStyle::VS2008, pDC, rect, pTabWnd);
+}
 
-// ?OnEraseTabsButton@CMFCVisualManagerVS2008@@... -- entry 0x1b5aa0 (mfc140),
-// 0x1b74a0 (mfc140u).  Same shape as OnEraseTabsArea: on a rich-colour desktop
-// it asks pWndTab's vftable +0x528 (call at 0x1b5b42) and tests pWndTab->[+0x1fc]
-// and the button's +0x114 / +0x11c words before painting a clipped gradient
-// from this->[+0x214] / [+0x218] (0x1b5b80..0x1b5ca5); otherwise it calls
-// CMFCVisualManagerOffice2003::OnEraseTabsButton (0x193260, the call at 0x1b5cc6).
-// STUB: the +0x528 virtual (IsVS2005Style, see OnDrawTab) cannot be dispatched
-// on OpenMFC's tab controls, so the branch cannot be chosen.
 // Symbol: ?OnEraseTabsButton@CMFCVisualManagerVS2008@@UEAAXPEAVCDC@@VCRect@@PEAVCMFCButton@@PEAVCMFCBaseTabCtrl@@@Z
 extern "C" void MS_ABI impl__OnEraseTabsButton_CMFCVisualManagerVS2008__UEAAXPEAVCDC__VCRect__PEAVCMFCButton__PEAVCMFCBaseTabCtrl___Z(
-    void* /*pThis*/, CDC* /*pDC*/, CRect /*rect*/, CMFCButton* /*pButton*/, CMFCBaseTabCtrl* /*pWndTab*/) {}
+    void* pThis, CDC* pDC, CRect rect, CMFCButton* pButton, CMFCBaseTabCtrl* pWndTab) {
+    using namespace openmfc::detail::visual;
+    EraseTabs(TabStyle::VS2008, pDC, rect, pWndTab, pButton);
+}
 
-// ?OnEraseTabsFrame@CMFCVisualManagerVS2008@@... -- entry 0x1b5cf0 (mfc140),
-// 0x1b76f0 (mfc140u).  The first thing it does is call pTabWnd's vftable
-// +0x528 (call at 0x1b5d14); when that is TRUE on a rich-colour desktop it fills rect
-// with pTabWnd->GetTabBkColor(<vftable +0x428 result>) (this->[+0x118] when
-// that is -1) and returns TRUE; otherwise it returns
-// CMFCVisualManagerOffice2003::OnEraseTabsFrame (0x1930a0, the call at 0x1b5dff).
-// STUB: the +0x528 virtual (IsVS2005Style, see OnDrawTab) cannot be dispatched
-// on OpenMFC's tab controls.  FALSE tells the caller nothing was painted.
 // Symbol: ?OnEraseTabsFrame@CMFCVisualManagerVS2008@@UEAAHPEAVCDC@@VCRect@@PEBVCMFCBaseTabCtrl@@@Z
 extern "C" int MS_ABI impl__OnEraseTabsFrame_CMFCVisualManagerVS2008__UEAAHPEAVCDC__VCRect__PEBVCMFCBaseTabCtrl___Z(
-    void* /*pThis*/, CDC* /*pDC*/, CRect /*rect*/, const CMFCBaseTabCtrl* /*pTabWnd*/) {
-    return 0;
+    void* pThis, CDC* pDC, CRect rect, const CMFCBaseTabCtrl* pTabWnd) {
+    return openmfc::detail::visual::EraseTabFrame(pDC, rect, pTabWnd);
 }
 
 // ?OnFillBarBackground@CMFCVisualManagerVS2008@@... -- entry 0x1b5120 (mfc140),
@@ -1188,4 +1099,9 @@ extern "C" void MS_ABI impl__OnUpdateSystemColors_CMFCVisualManagerVS2008__UEAAX
 
     if (VS08_OSColors(pThis) == 0) return;
     // Themed palette tail not transcribed -- see DEVIATION above.
+}
+
+void CMFCVisualManagerVS2008::OnDrawTab(CDC* dc, CRect bounds, int index, BOOL active, const CMFCBaseTabCtrl* tabs) {
+    using namespace openmfc::detail::visual;
+    DrawTab(TabStyle::VS2008, dc, bounds, index, active, tabs, false);
 }

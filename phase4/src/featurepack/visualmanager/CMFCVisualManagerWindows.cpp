@@ -3,6 +3,9 @@
 
 #define OPENMFC_APPCORE_IMPL
 
+#include "detail/VisualManagerDrawing.h"
+#include <uxtheme.h>
+#include <vssym32.h>
 #include "detail/MfccoreSupport.h"
 
 // Symbol: ?CreateObject@CMFCVisualManagerWindows@@SAPEAVCObject@@XZ
@@ -34,8 +37,7 @@ extern "C" void MS_ABI impl__OnDrawStatusBarProgress_CMFCVisualManagerWindows__U
     pThis->CMFCVisualManagerWindows::OnDrawStatusBarProgress(pDC, pBar, rectProgress, nProgressTotal, nProgressCurr,
                                    clrBar, clrProgressBarDest, clrProgressText, bProgressText);
 }
-CMFCVisualManagerWindows::CMFCVisualManagerWindows() {
-    memset(_pad, 0, sizeof(_pad));
+CMFCVisualManagerWindows::CMFCVisualManagerWindows(int temporary) : CMFCVisualManagerOfficeXP(temporary) {
     impl__m_b3DTabsXPTheme_CMFCVisualManagerWindows__2HA = TRUE;
     ApplyVisualPaletteForClass(GetThisClass());
 }
@@ -385,25 +387,11 @@ extern "C" unsigned long MS_ABI impl__GetToolbarButtonTextColor_CMFCVisualManage
         reinterpret_cast<CMFCVisualManagerOfficeXP*>(pThis), pButton, state);
 }
 
-// CMFCVisualManagerWindows::IsDefaultWinXPPopupButton (retail 0x1ba640) is
-//     return m_hThemeWindow(+0x08) != NULL
-//         && pButton->m_bIsCloseButton(+0xb24) != 0
-//         && pButton->m_bIsCaptionButton(+0xb20) != 0;
-// (the +0xb24 test comes first, at 0x1ba648).  The two field names follow the
-// declaration order in the retail afxdesktopalertwnd.h (m_bIsCaptionButton,
-// then m_bIsCloseButton, directly after the CMFCButton base whose retail size
-// 0xb20 is pinned in featurepack/menu/CMFCMenuButton.cpp).
-// STUB, not an implementation: OpenMFC's CMFCDesktopAlertWndButton
-// (include/openmfc/afxmfc.h) is CObject + `char _pad[16]`, 24 bytes, so the
-// +0xb20 / +0xb24 reads would run far off the end of every button this DLL
-// constructs.  The m_hThemeWindow gate is never non-NULL here, so FALSE is the
-// value retail would produce too, but the body cannot be transcribed until the
-// button's layout is modelled (headerRequest filed).
 // Symbol: ?IsDefaultWinXPPopupButton@CMFCVisualManagerWindows@@UEBAHPEAVCMFCDesktopAlertWndButton@@@Z
 extern "C" int MS_ABI impl__IsDefaultWinXPPopupButton_CMFCVisualManagerWindows__UEBAHPEAVCMFCDesktopAlertWndButton___Z(
-    const CMFCVisualManagerWindows* /*pThis*/, CMFCDesktopAlertWndButton* /*pButton*/)
-{
-    return FALSE;
+    const CMFCVisualManagerWindows* pThis, CMFCDesktopAlertWndButton* pButton) {
+    return pThis && pThis->Theme(CMFCBaseVisualManager::Window) && pButton &&
+        pButton->m_bIsCloseButton && pButton->m_bIsCaptionButton;
 }
 
 // CMFCVisualManagerWindows::IsWinXPThemeAvailable (retail 0x1b7110), a static:
@@ -927,21 +915,15 @@ extern "C" void MS_ABI impl__OnDrawTask_CMFCVisualManagerWindows__UEAAXPEAVCDC__
         reinterpret_cast<CMFCVisualManagerOfficeXP*>(pThis), pDC, pTask, pIcons, bIsHighlighted, bIsSelected);
 }
 
-// CMFCVisualManagerWindows::OnDrawTasksGroupAreaBorder (retail 0x1b9780):
-//     if (m_hThemeExplorerBar(+0x50) == NULL || bNoTitle == 0) return;
-//     CRect r = rect; r.bottom = r.top + 1;      // a one-pixel strip (0x1b97a9..0x1b97bd)
-//     ::DrawThemeBackground(+0x50, pDC ? pDC->m_hDC : NULL,
-//                           bSpecial ? 12 /*EBP_SPECIALGROUPHEAD*/ : 8 /*EBP_NORMALGROUPHEAD*/,
-//                           0, &r, NULL);        // call at 0x1b9802, slot 0x2c53e0
-// STUB by the campaign's definition -- the body below is empty.  The empty
-// body is what retail executes on the path this tree can reach (the +0x50
-// handle is never opened here, so retail returns without drawing anything;
-// there is no base-class call on this path), but the themed branch is not
-// reproduced because no HTHEME is modelled in this tree.
 // Symbol: ?OnDrawTasksGroupAreaBorder@CMFCVisualManagerWindows@@UEAAXPEAVCDC@@VCRect@@HH@Z
 extern "C" void MS_ABI impl__OnDrawTasksGroupAreaBorder_CMFCVisualManagerWindows__UEAAXPEAVCDC__VCRect__HH_Z(
-    CMFCVisualManagerWindows* /*pThis*/, CDC* /*pDC*/, CRect /*rect*/, int /*bSpecial*/, int /*bNoTitle*/)
-{
+    CMFCVisualManagerWindows* pThis, CDC* pDC, CRect rect, int bSpecial, int bNoTitle) {
+    if (!pThis || !bNoTitle || !pDC || !pDC->GetSafeHdc()) return;
+    if (const auto theme = pThis->Theme(CMFCBaseVisualManager::Explorer)) {
+        rect.bottom = rect.top + 1;
+        ::DrawThemeBackground(theme, pDC->GetSafeHdc(),
+            bSpecial ? EBP_SPECIALGROUPHEAD : EBP_NORMALGROUPHEAD, 0, rect, nullptr);
+    }
 }
 
 // CMFCVisualManagerWindows::OnDrawTasksGroupCaption (retail 0x1b92f0):
@@ -1261,23 +1243,8 @@ extern "C" void MS_ABI impl__OnUpdateSystemColors_CMFCVisualManagerWindows__UEAA
     }
 }
 
-// CMFCVisualManagerWindows::SetOfficeStyleMenus (retail 0x1b7180) is the single
-// instruction `mov %edx,0x210(%rcx)` -- m_bOfficeStyleMenus = bOn.
-// STUB, not an implementation: +0x210 lies past the end of OpenMFC's object.
-// OpenMFC's CMFCVisualManagerWindows is CMFCVisualManager (0x108) + `char
-// _pad[64]` = 0x148 bytes, while retail's is 0x218 (the m_nObjectSize of its
-// CRuntimeClass, 0x31cd98 in mfc140), deriving from CMFCVisualManagerOfficeXP
-// (0x210).  Every manager this DLL creates (CreateObject, the default-manager
-// path) is 0x148 bytes, so the store would corrupt the heap.  A side table
-// would not reach the other readers of the flag, which read +0x210 directly:
-// the retail header's inlines (IsOfficeStyleMenus, and GetPopupMenuGap /
-// IsHighlightWholeMenuItem / IsOfficeXPStyleMenus when a client binds them
-// statically), and retail CMFCVisualManagerWindows7::IsHighlightWholeMenuItem
-// (0x1bb550, mfc140: `cmp %eax,0x210(%rbx)` at 0x1bb562), whose OpenMFC thunk
-// in CMFCVisualManagerWindows7.cpp documents the same unmodelled +0x210.
-// Needs the class layout fixed in include/openmfc/afxmfc.h (headerRequest filed).
 // Symbol: ?SetOfficeStyleMenus@CMFCVisualManagerWindows@@QEAAXH@Z
 extern "C" void MS_ABI impl__SetOfficeStyleMenus_CMFCVisualManagerWindows__QEAAXH_Z(
-    CMFCVisualManagerWindows* /*pThis*/, int /*bOn*/)
-{
+    CMFCVisualManagerWindows* pThis, int bOn) {
+    if (pThis) pThis->SetOfficeStyleMenus(bOn);
 }

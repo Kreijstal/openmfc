@@ -3,6 +3,7 @@
 
 #define OPENMFC_APPCORE_IMPL
 
+#include "detail/VisualManagerDrawing.h"
 #include "detail/MfccoreSupport.h"
 // Read-only: the retail tasks-pane record layouts OnDrawTask /
 // OnDrawTasksGroupCaption below read (same set CMFCTasksPane.cpp includes).
@@ -1089,8 +1090,8 @@ extern "C" CRuntimeClass* MS_ABI impl__GetThisClass_CMFCVisualManagerOfficeXP__S
 // Symbol: ?GetRuntimeClass@CMFCVisualManagerOfficeXP@@UEBAPEAUCRuntimeClass@@XZ
 extern "C" CRuntimeClass* MS_ABI impl__GetRuntimeClass_CMFCVisualManagerOfficeXP__UEBAPEAUCRuntimeClass__XZ(CMFCVisualManagerOfficeXP* pThis) { return CMFCVisualManagerOfficeXP::GetThisClass(); }
 // Symbol: ??0CMFCVisualManagerOfficeXP@@IEAA@H@Z
-extern "C" void* MS_ABI impl___0CMFCVisualManagerOfficeXP__IEAA_H_Z(void* pThis, int) {
-    return new(pThis) CMFCVisualManagerOfficeXP();
+extern "C" void* MS_ABI impl___0CMFCVisualManagerOfficeXP__IEAA_H_Z(void* pThis, int temporary) {
+    return new(pThis) CMFCVisualManagerOfficeXP(temporary);
 }
 // Symbol: ?OnDrawPropertySheetListItem@CMFCVisualManagerOfficeXP@@MEAAKPEAVCDC@@PEAVCMFCPropertySheet@@VCRect@@HH@Z
 extern "C" unsigned long MS_ABI impl__OnDrawPropertySheetListItem_CMFCVisualManagerOfficeXP__MEAAKPEAVCDC__PEAVCMFCPropertySheet__VCRect__HH_Z(
@@ -1099,49 +1100,51 @@ extern "C" unsigned long MS_ABI impl__OnDrawPropertySheetListItem_CMFCVisualMana
     return impl__OnDrawPropertySheetListItem_CMFCVisualManager__UEAAKPEAVCDC__PEAVCMFCPropertySheet__VCRect__HH_Z(
         pThis, pDC, pPropSheet, rect, nItem, nState);
 }
-CMFCVisualManagerOfficeXP::CMFCVisualManagerOfficeXP() {
-    memset(_pad, 0, sizeof(_pad));
+CMFCVisualManagerOfficeXP::CMFCVisualManagerOfficeXP(int temporary) : CMFCVisualManager(temporary) {
+    m_bOfficeXPStyleMenus = m_bMenuFlatLook = TRUE;
+    m_nMenuBorderSize = 1;
+    m_clrBarBkgnd = XPBarBkgndColor();
+    m_clrMenuLight = ::GetSysColor(COLOR_MENU);
+    m_clrInactiveTabText = ::GetSysColor(COLOR_BTNTEXT);
+    m_clrHighlight = XPHighlightColor();
+    m_clrMenuItemBorder = m_clrPressedButtonBorder = ::GetSysColor(COLOR_HIGHLIGHT);
+    m_clrSeparator = m_clrGripper = ::GetSysColor(COLOR_BTNSHADOW);
+    m_brBarBkgnd.Attach(::CreateSolidBrush(m_clrBarBkgnd));
+    m_brMenuLight.Attach(::CreateSolidBrush(m_clrMenuLight));
+    m_brTabBack.Attach(::CreateSolidBrush(m_clrBarBkgnd));
+    m_brHighlight.Attach(::CreateSolidBrush(m_clrHighlight));
+    m_penSeparator.Attach(::CreatePen(PS_SOLID, 1, m_clrSeparator));
+    m_penMenuItemBorder.Attach(::CreatePen(PS_SOLID, 1, m_clrMenuItemBorder));
+    CreateGripperBrush();
     ApplyVisualPaletteForClass(GetThisClass());
 }
 CMFCVisualManagerOfficeXP::~CMFCVisualManagerOfficeXP() {}
 CObject* CMFCVisualManagerOfficeXP::CreateObject() { return new CMFCVisualManagerOfficeXP(); }
-// Retail entry RVA 0x1b0f90 (mfc140u) builds two 8x8 monochrome ::CreateBitmap patterns and
-// attaches ::CreatePatternBrush results to the CBrush members at +0x140 and
-// +0x150.  OpenMFC's CMFCVisualManagerOfficeXP has no storage at those offsets
-// (see the file header), so there is nowhere to keep the brushes.
-// XP_CreateGripperBrush (above) carries the first pattern and OnDrawBarGripper
-// the second, each built around its one use.
+void CMFCVisualManagerOfficeXP::CreateGripperBrush() {
+    const WORD vertical[] = {0xaa, 0xaa, 0xaa, 0xaa, 0xaa, 0xaa, 0xaa, 0xaa};
+    auto bitmap = ::CreateBitmap(8, 8, 1, 1, vertical);
+    if (!bitmap) return;
+    auto brush = ::CreatePatternBrush(bitmap);
+    ::DeleteObject(bitmap);
+    if (brush) {
+        m_brGripperVert.DeleteObject();
+        m_brGripperVert.Attach(brush);
+    }
+    if (auto horizontal = XP_CreateGripperBrush()) {
+        m_brGripperHorz.DeleteObject();
+        m_brGripperHorz.Attach(horizontal);
+    }
+}
 // Symbol: ?CreateGripperBrush@CMFCVisualManagerOfficeXP@@MEAAXXZ
-extern "C" void MS_ABI impl__CreateGripperBrush_CMFCVisualManagerOfficeXP__MEAAXXZ(CMFCVisualManagerOfficeXP* /*pThis*/) {}
+extern "C" void MS_ABI impl__CreateGripperBrush_CMFCVisualManagerOfficeXP__MEAAXXZ(CMFCVisualManagerOfficeXP* pThis) {
+    if (pThis) pThis->CreateGripperBrush();
+}
 
-// CMFCVisualManagerOfficeXP::ExtendMenuButton(CMFCToolBarMenuButton*, CRect& rect)
-// -- retail entry RVA 0x1b10d0 (mfc140u; inner instruction addresses below are mfc140.dll):
-//     CMFCPopupMenu* pPopup = pMenuButton->m_pPopupMenu;             // +0xc0, 0x1af6f3
-//     if (!pPopup || !pPopup->m_hWnd) return;                          // +0x40, 0x1af700/0x1af709
-//     CRect rectPopup; ::GetWindowRect(pPopup->m_hWnd, &rectPopup);    // 0x1af724
-//     if (pMenuButton->IsKindOf(RUNTIME_CLASS(CMFCCustomizeButton)) /*0x1803aa148*/
-//         && pMenuButton->m_pWndParent /*+0x80*/
-//         && parent->IsKindOf(RUNTIME_CLASS(CBasePane))) {             // 0x1802da490, 0x1af734..0x1af76a
-//         CRect r = rect; parent->ClientToScreen(&r);                  // 0x2a1250
-//         if (parent->vtbl[+0x2d8]()) { r.right = rectPopup.right; r.bottom = rectPopup.bottom; }
-//         else { r.left = rectPopup.left; r.right = rectPopup.right; r.bottom++; }
-//         CRect rInter; if (!::IntersectRect(&rInter, &r, &rectPopup)) return;   // 0x1af7c9
-//     }
-//     switch (pPopup->[+0x1650]) {                                      // drop direction, 0x1af7d3
-//         case 1: rect.bottom += (rectPopup.Width()  >= rect.Width())  ? 4 : 1; break;   // 0x1af838
-//         case 2: rect.top    -= (rectPopup.Width()  >= rect.Width())  ? 4 : 1; break;   // 0x1af81e
-//         case 3: rect.right  += (rectPopup.Height() >= rect.Height()) ? 4 : 1; break;   // 0x1af803
-//         case 4: rect.left   -= (rectPopup.Height() >= rect.Height()) ? 4 : 1; break;   // 0x1af7e9
-//     }
-// Left a stub: the body is reached only through m_pPopupMenu (+0xc0), which is
-// inside OpenMFC's CMFCToolBarMenuButton padding and is never set anywhere in
-// this tree (phase4/src/featurepack/toolbar/CMFCToolBar.cpp leaves
-// DropDownMenu / GetDroppedDownMenu stubbed for the same reason), so every
-// call would take the early return at 0x1af703.  (The two descriptors read
-// back as "CMFCCustomizeButton" and "CBasePane".)
 // Symbol: ?ExtendMenuButton@CMFCVisualManagerOfficeXP@@MEAAXPEAVCMFCToolBarMenuButton@@AEAVCRect@@@Z
 extern "C" void MS_ABI impl__ExtendMenuButton_CMFCVisualManagerOfficeXP__MEAAXPEAVCMFCToolBarMenuButton__AEAVCRect___Z(
-    CMFCVisualManagerOfficeXP* /*pThis*/, CMFCToolBarMenuButton* /*pMenuButton*/, CRect* /*pRect*/) {}
+    CMFCVisualManagerOfficeXP* pThis, CMFCToolBarMenuButton* pMenuButton, CRect* pRect) {
+    openmfc::detail::visual::ExtendMenuButton(pMenuButton, pRect);
+}
 
 // CMFCVisualManagerOfficeXP::GetAutoHideButtonTextColor(CMFCAutoHideButton*)
 // -- retail RVA 0x1b17d0.  Guarded afxGlobalData.Initialize(), then returns
@@ -1741,29 +1744,12 @@ extern "C" void MS_ABI impl__OnDrawCaptionBarInfoArea_CMFCVisualManagerOfficeXP_
     DC_Draw3dRect(pDC, rect, GD_clrBtnShadow(), GD_clrBtnShadow());
 }
 
-// CMFCVisualManagerOfficeXP::OnDrawCaptionButton(CDC*, CMFCCaptionButton*, BOOL bActive,
-//         BOOL bHorz, BOOL bMaximized, BOOL bDisabled, int nImageID) -- retail entry RVA
-// 0x1b0490 (mfc140u; inner instruction addresses below are mfc140.dll).  It starts with pButton->GetRect() (vtable +0x28, call at
-// 0x1aead6), reads the button's m_bPushed (+0x8) / m_bFocused (+0xc) /
-// m_bDroppedDown (+0x18), fills the rect through the visual-manager virtual at
-// +0x638 with m_brHighlightDn or m_brHighlight, asks
-// pButton->GetIconID(bHorz, bMaximized) (vtable +0x38, 0x1aeb8c) when
-// nImageID == -1, centres a CMenuImages::Size() glyph and hands it to
-// this->OnDrawCaptionButtonIcon (vtable +0x618, 0x1aebf3), then frames with
-// afxGlobalData.clrBarDkShadow.  The three flag offsets ARE pinned in this
-// repo (S_Cmfccaptionmenubutton in phase4/src/detail/CMFCCaptionMenuButtonSupport.h:
-// m_bPushed 8, m_bFocused 12, m_bDroppedDown 24) even though
-// include/openmfc/afxmfc.h declares CMFCCaptionButton as a 24-byte placeholder.
-// Left a stub because the geometry is not generally obtainable: GetRect and
-// GetIconID are CMFCCaptionButton virtuals, and the base class has no m_rect
-// member (the shadow header records that its rectangle is computed from
-// m_ptOrg). Some specialized caption-button models install custom slot tables,
-// but this thunk cannot assume every CMFCCaptionButton* uses one of those
-// tables; the generic placeholder has no retail-compatible MSVC vtable.
 // Symbol: ?OnDrawCaptionButton@CMFCVisualManagerOfficeXP@@MEAAXPEAVCDC@@PEAVCMFCCaptionButton@@HHHHH@Z
 extern "C" void MS_ABI impl__OnDrawCaptionButton_CMFCVisualManagerOfficeXP__MEAAXPEAVCDC__PEAVCMFCCaptionButton__HHHHH_Z(
-    CMFCVisualManagerOfficeXP* /*pThis*/, CDC* /*pDC*/, CMFCCaptionButton* /*pButton*/,
-    int /*bActive*/, int /*bHorz*/, int /*bMaximized*/, int /*bDisabled*/, int /*nImageID*/) {}
+    CMFCVisualManagerOfficeXP* pThis, CDC* pDC, CMFCCaptionButton* pButton,
+    int bActive, int bHorz, int bMaximized, int bDisabled, int nImageID) {
+    openmfc::detail::visual::DrawCaptionButton(pDC, pButton, bActive, bHorz, bMaximized, bDisabled, nImageID);
+}
 
 // CMFCVisualManagerOfficeXP::OnDrawCaptionButtonIcon(CDC*, CMFCCaptionButton*,
 //         CMenuImages::IMAGES_IDS id, BOOL bActive, BOOL bDisabled, CPoint ptImage)
@@ -2588,36 +2574,19 @@ extern "C" unsigned long MS_ABI impl__OnDrawPopupWindowCaption_CMFCVisualManager
     return GD_clrBtnText();
 }
 
-// Retail entry RVA 0x1b3bd0 (mfc140u; inner instruction addresses below are mfc140.dll) queries several CMFCRibbonButton
-// virtuals, including +0x1d0 (three calls), +0x1c8 (two calls), +0x1b0,
-// +0x1d8, +0x1b8 and +0x1c0, and reads the element's +0x100 member before
-// framing with m_clrMenuItemBorder (+0x138, read three times) through
-// CDC::Draw3dRect / MoveTo / LineTo.  OpenMFC's CMFCRibbonButton
-// is a 64-byte placeholder over a CMFCRibbonBaseElement that models only m_nID
-// and m_strText (include/openmfc/afxmfc.h), with an unrelated vtable, so
-// neither the state virtuals nor the member can be reached; left a stub.
 // Symbol: ?OnDrawRibbonButtonBorder@CMFCVisualManagerOfficeXP@@MEAAXPEAVCDC@@PEAVCMFCRibbonButton@@@Z
 extern "C" void MS_ABI impl__OnDrawRibbonButtonBorder_CMFCVisualManagerOfficeXP__MEAAXPEAVCDC__PEAVCMFCRibbonButton___Z(
-    CMFCVisualManagerOfficeXP* /*pThis*/, CDC* /*pDC*/, CMFCRibbonButton* /*pButton*/) {}
+    CMFCVisualManagerOfficeXP* pThis, CDC* pDC, CMFCRibbonButton* pButton) {
+    using namespace openmfc::detail::visual;
+    DrawRibbon(pDC, pButton, RibbonPart::Border);
+}
 
-// CMFCVisualManagerOfficeXP::OnDrawRibbonCategoryScroll(CDC*, CRibbonCategoryScroll*)
-// -- retail entry RVA 0x1b3ed0 (mfc140u; inner instruction addresses below are mfc140.dll):
-//     CRect rect = pScroll->m_rect; rect.bottom--;                       // +0xc8, 0x1b24e6..0x1b24ff
-//     this->OnFillHighlightedArea(pDC, rect,                            // vtable +0x638, 0x1b2575
-//         pScroll->IsHighlighted() /*vtable +0x1b0*/ ? &m_brHighlight : &afxGlobalData.brBarFace, NULL);
-//     BOOL bLeft = pScroll->m_bIsLeft;                                  // +0x270, 0x1b2582
-//     if (afxGlobalData.m_bIsRTL /*+0x274*/) bLeft = !bLeft;            // 0x1b25a0..0x1b25b0
-//     CMenuImages::Draw(pDC, bLeft ? IdArrowLeftLarge /*17*/ : IdArrowRightLarge /*14*/,
-//                       rect, ImageBlack, CSize(0,0));                  // 0x1b25da
-//     pDC->Draw3dRect(rect, afxGlobalData.clrBarShadow, afxGlobalData.clrBarShadow);  // +0x64, 0x1b2636
-// The +0x270 flag IS pinned (S_Cribboncategoryscroll::m_bIsLeft in
-// phase4/src/detail/CRibbonCategoryScrollSupport.h), but the element rect at
-// +0xc8 lies in that struct's unnamed padding and IsHighlighted is a
-// CMFCRibbonBaseElement virtual OpenMFC's vtable does not carry, so the
-// geometry and the fill choice cannot be obtained; left a stub.
 // Symbol: ?OnDrawRibbonCategoryScroll@CMFCVisualManagerOfficeXP@@MEAAXPEAVCDC@@PEAVCRibbonCategoryScroll@@@Z
 extern "C" void MS_ABI impl__OnDrawRibbonCategoryScroll_CMFCVisualManagerOfficeXP__MEAAXPEAVCDC__PEAVCRibbonCategoryScroll___Z(
-    CMFCVisualManagerOfficeXP* /*pThis*/, CDC* /*pDC*/, void* /*pScroll*/ /* CRibbonCategoryScroll* */) {}
+    CMFCVisualManagerOfficeXP* pThis, CDC* pDC, void* pScroll) {
+    using namespace openmfc::detail::visual;
+    DrawRibbon(pDC, pScroll, RibbonPart::Scroll);
+}
 
 // CMFCVisualManagerOfficeXP::OnDrawRibbonColorPaletteBox(CDC*, CMFCRibbonColorButton*,
 //         CMFCRibbonGalleryIcon*, COLORREF color, CRect rect, BOOL bDrawTopEdge,
@@ -2798,21 +2767,11 @@ extern "C" void MS_ABI impl__OnDrawRibbonRecentFilesFrame_CMFCVisualManagerOffic
     DC_Draw3dRect(pDC, rectEdge, GD_clrBtnShadow(), GD_clrBarHilite());
 }
 
-// Retail (RVA 0x1b2790, mfc140.dll) dispatches two CMFCRibbonStatusBarPane
-// virtuals (vtable +0x1b0 and +0x1c0), fills with m_brHighlight (+0x1a0) or
-// m_brHighlightDn (+0x1b0) or leaves the background, and makes up to three
-// Draw3dRect calls: the highlighted frame uses m_clrMenuItemBorder (+0x138),
-// the adjusted-bottom frame uses clrBarShadow, and a final frame uses
-// clrBarText or CLR_INVALID as its second colour depending on high contrast.
-// It returns a text
-// colour.  OpenMFC's CMFCRibbonStatusBarPane is a placeholder (CMFCRibbonBaseElement
-// plus 32 bytes of padding) with an unrelated vtable, so the two state
-// virtuals cannot be dispatched; left a stub. The return value below is a
-// placeholder, not a value established from retail.
 // Symbol: ?OnDrawRibbonStatusBarPane@CMFCVisualManagerOfficeXP@@MEAAKPEAVCDC@@PEAVCMFCRibbonStatusBar@@PEAVCMFCRibbonStatusBarPane@@@Z
 extern "C" unsigned long MS_ABI impl__OnDrawRibbonStatusBarPane_CMFCVisualManagerOfficeXP__MEAAKPEAVCDC__PEAVCMFCRibbonStatusBar__PEAVCMFCRibbonStatusBarPane___Z(
-    CMFCVisualManagerOfficeXP* /*pThis*/, CDC* /*pDC*/, CMFCRibbonStatusBar* /*pBar*/, CMFCRibbonStatusBarPane* /*pPane*/) {
-    return 0;
+    CMFCVisualManagerOfficeXP* pThis, CDC* pDC, CMFCRibbonStatusBar* pBar, CMFCRibbonStatusBarPane* pPane) {
+    using namespace openmfc::detail::visual;
+    return DrawRibbon(pDC, pPane, RibbonPart::Pane);
 }
 
 // CMFCVisualManagerOfficeXP::OnDrawScrollButtons(CDC*, const CRect& rect,
@@ -3104,26 +3063,13 @@ extern "C" void MS_ABI impl__OnDrawStatusBarPaneBorder_CMFCVisualManagerOfficeXP
     DC_Draw3dRect(pDC, rectPane, GD_clrBtnShadow(), GD_clrBtnShadow());
 }
 
-// Retail (RVA 0x1ae260, mfc140.dll) first calls five CMFCBaseTabCtrl virtuals
-// in a row -- vtable +0x510 IsFlatTab, +0x520 IsOneNoteStyle, +0x560 IsColored,
-// +0x528 IsVS2005Style, +0x530 IsLeftRightRounded -- and if ANY of them returns
-// non-zero (the five tests at 0x1ae29e..0x1ae30c all jump to 0x1ae6ad) it
-// delegates to CMFCVisualManager::OnDrawTab (0x183ce0, the call at 0x1ae6d0)
-// and returns.  Only when all five are zero does it paint the OfficeXP tab
-// itself: three local CPens, this->GetTabFrameColors (vtable +0x228, 0x1ae368),
-// m_bDrawLastTabLine (+0x208) and the tab control's layout fields.  The slot
-// names were read off the retail CMFCBaseTabCtrl vtable at 0x1802dbd88
-// (installed by ??0CMFCBaseTabCtrl@@QEAA@XZ at 0x156dd): +0x508 and +0x558/
-// +0x560 resolve to the exported IsTabVisible / HideSingleTab / IsColored,
-// which pins the run of inline `return FALSE` virtuals between them to
-// afxbasetabctrl.h's declaration order.  OpenMFC's CMFCBaseTabCtrl (a CWnd
-// plus 128 bytes of padding) has none of those virtuals, so the guard cannot
-// be evaluated; left a stub.  (An earlier comment here said the non-zero case
-// "returns without painting anything"; it delegates to the base class.)
 // Symbol: ?OnDrawTab@CMFCVisualManagerOfficeXP@@MEAAXPEAVCDC@@VCRect@@HHPEBVCMFCBaseTabCtrl@@@Z
 extern "C" void MS_ABI impl__OnDrawTab_CMFCVisualManagerOfficeXP__MEAAXPEAVCDC__VCRect__HHPEBVCMFCBaseTabCtrl___Z(
-    CMFCVisualManagerOfficeXP* /*pThis*/, CDC* /*pDC*/, CRect /*rectTab*/, int /*iTab*/, int /*bIsActive*/,
-    const CMFCBaseTabCtrl* /*pTabWnd*/) {}
+    CMFCVisualManagerOfficeXP* pThis, CDC* pDC, CRect rectTab, int iTab, int bIsActive,
+    const CMFCBaseTabCtrl* pTabWnd) {
+    using namespace openmfc::detail::visual;
+    DrawTab(TabStyle::OfficeXP, pDC, rectTab, iTab, bIsActive, pTabWnd, true);
+}
 
 
 // CMFCVisualManagerOfficeXP::OnDrawTabCloseButton(CDC*, CRect rect,
@@ -3162,18 +3108,12 @@ extern "C" void MS_ABI impl__OnDrawTabCloseButton_CMFCVisualManagerOfficeXP__MEA
     }
 }
 
-// Retail (RVA 0x1afed0, mfc140.dll) branches on pWndTab->IsFlatTab()
-// (CMFCBaseTabCtrl vtable +0x510, call at 0x1afef4; slot identified as in
-// OnDrawTab above) and on CMFCButton::m_bHover (+0x114) / m_bClickStarted
-// (+0x11c), then draws one Draw3dRect whose two colours are
-// afxGlobalData.clrBarDkShadow (+0x6c) and, on two of the three painting paths,
-// m_clrGripper (+0x128, XP_Colors().c128).  IsFlatTab is not dispatchable on
-// OpenMFC's CMFCBaseTabCtrl (see OnDrawTab), so the branch cannot be chosen;
-// left a stub.
 // Symbol: ?OnDrawTabsButtonBorder@CMFCVisualManagerOfficeXP@@MEAAXPEAVCDC@@AEAVCRect@@PEAVCMFCButton@@IPEAVCMFCBaseTabCtrl@@@Z
 extern "C" void MS_ABI impl__OnDrawTabsButtonBorder_CMFCVisualManagerOfficeXP__MEAAXPEAVCDC__AEAVCRect__PEAVCMFCButton__IPEAVCMFCBaseTabCtrl___Z(
-    CMFCVisualManagerOfficeXP* /*pThis*/, CDC* /*pDC*/, CRect* /*pRect*/, CMFCButton* /*pButton*/,
-    unsigned int /*uiState*/, CMFCBaseTabCtrl* /*pWndTab*/) {}
+    CMFCVisualManagerOfficeXP* pThis, CDC* pDC, CRect* pRect, CMFCButton* pButton,
+    unsigned int uiState, CMFCBaseTabCtrl* pWndTab) {
+    if (pRect) openmfc::detail::visual::DrawTabButton(pDC, *pRect, pButton, uiState);
+}
 
 // CMFCVisualManagerOfficeXP::OnDrawTask(CDC*, CMFCTasksPaneTask* pTask, CImageList* pIcons,
 //         BOOL bIsHighlighted, BOOL bIsSelected) -- retail RVA 0x1b0b80 (mfc140.dll):
@@ -3639,35 +3579,20 @@ extern "C" void MS_ABI impl__OnErasePopupWindowButton_CMFCVisualManagerOfficeXP_
     XP_FillSolid(pDC, rect, (bHover != 0 && bClickStarted != 0) ? x.c11c : x.c118);
 }
 
-// Retail (RVA 0x1ae830, mfc140.dll) is
-//     if (pTabWnd->IsFlatTab())                          // vtable +0x510, call at 0x1ae852
-//         { CMFCVisualManager::OnFillPopupWindowBackground(pDC, rect); return; }  // 0x183c90 (ICF-shared
-//                                                        //   with the base OnEraseTabsArea body)
-//     ::FillRect(pDC->m_hDC, rect,
-//                pTabWnd->[+0x1fc] ? afxGlobalData.brBtnFace (+0xa8).m_hObject
-//                                  : m_brTabBack (+0x190).m_hObject);
-// Left a stub: IsFlatTab is not dispatchable on OpenMFC's CMFCBaseTabCtrl (see
-// OnDrawTab), +0x1fc is in that class's padding, and m_brTabBack is
-// ::CreateSolidBrush of a value OnUpdateSystemColors computes differently on
-// each of its two paths (clrBtnFace at 0x1ac7bc on the low-colour path, an
-// HLS-converted blend through HLStoRGB_ONE at 0x1ac32b on the gradient path)
-// that this file does not model (see the file header).
 // Symbol: ?OnEraseTabsArea@CMFCVisualManagerOfficeXP@@MEAAXPEAVCDC@@VCRect@@PEBVCMFCBaseTabCtrl@@@Z
 extern "C" void MS_ABI impl__OnEraseTabsArea_CMFCVisualManagerOfficeXP__MEAAXPEAVCDC__VCRect__PEBVCMFCBaseTabCtrl___Z(
-    CMFCVisualManagerOfficeXP* /*pThis*/, CDC* /*pDC*/, CRect /*rect*/, const CMFCBaseTabCtrl* /*pTabWnd*/) {}
+    CMFCVisualManagerOfficeXP* pThis, CDC* pDC, CRect rect, const CMFCBaseTabCtrl* pTabWnd) {
+    using namespace openmfc::detail::visual;
+    EraseTabs(TabStyle::OfficeXP, pDC, rect, pTabWnd);
+}
 
-// Retail (RVA 0x1afd90, mfc140.dll) branches on pWndTab->IsFlatTab() (vtable
-// +0x510, call at 0x1afdbc) exactly as OnEraseTabsArea; on the flat side it
-// fills with m_brHighlightDn (+0x1b0) when m_bHover && m_bClickStarted, with
-// m_brHighlight (+0x1a0) when only one of them is set, else with
-// afxGlobalData.brBarFace, and then calls the +0x638 virtual with the same
-// brush; on the other side it fills with afxGlobalData.brBtnFace or
-// m_brTabBack (+0x190) on pWndTab->[+0x1fc].  Left a stub for the reasons given
-// at OnEraseTabsArea (IsFlatTab, +0x1fc and m_brTabBack).
 // Symbol: ?OnEraseTabsButton@CMFCVisualManagerOfficeXP@@MEAAXPEAVCDC@@VCRect@@PEAVCMFCButton@@PEAVCMFCBaseTabCtrl@@@Z
 extern "C" void MS_ABI impl__OnEraseTabsButton_CMFCVisualManagerOfficeXP__MEAAXPEAVCDC__VCRect__PEAVCMFCButton__PEAVCMFCBaseTabCtrl___Z(
-    CMFCVisualManagerOfficeXP* /*pThis*/, CDC* /*pDC*/, CRect /*rect*/, CMFCButton* /*pButton*/,
-    CMFCBaseTabCtrl* /*pWndTab*/) {}
+    CMFCVisualManagerOfficeXP* pThis, CDC* pDC, CRect rect, CMFCButton* pButton,
+    CMFCBaseTabCtrl* pWndTab) {
+    using namespace openmfc::detail::visual;
+    EraseTabs(TabStyle::OfficeXP, pDC, rect, pWndTab, pButton);
+}
 
 // CMFCVisualManagerOfficeXP::OnFillBarBackground(CDC*, CBasePane* pBar, CRect rectClient,
 //         CRect rectClip, BOOL bNCArea) -- retail RVA 0x1ad730 (mfc140.dll):
@@ -4047,22 +3972,11 @@ extern "C" void MS_ABI impl__OnFillPopupWindowBackground_CMFCVisualManagerOffice
     XP_FillPopupWindowBackground(pDC, rect);
 }
 
-// Retail (RVA 0x1b1bf0, mfc140.dll) is a 0x5b0-byte body that starts with the
-// button's virtual at vtable +0x4a8 (0x1b1c35) and its +0x138 member, then
-// dispatches +0x418, +0x1b0, +0x1d8, +0x1c8 (IsHighlighted / IsPressed /
-// IsChecked / IsDisabled and relatives), tests an IsKindOf against the
-// descriptor at 0x180302a10, and fills through CDrawingManager::DrawRect /
-// HighlightRect (0x5abf0 / 0x56750) or the +0x638 virtual with the OfficeXP
-// brushes, returning a text colour.  OpenMFC's CMFCRibbonButton placeholder
-// carries none of those virtuals or members, so none of the branches can be
-// chosen; left a stub. (The two CDrawingManager exports have since been
-// implemented in phase4/src/core/gdi/CDrawingManager.cpp; they were a second
-// blocker when this comment was first written and no longer are.) The return
-// value below is a placeholder, not a value established from retail.
 // Symbol: ?OnFillRibbonButton@CMFCVisualManagerOfficeXP@@MEAAKPEAVCDC@@PEAVCMFCRibbonButton@@@Z
 extern "C" unsigned long MS_ABI impl__OnFillRibbonButton_CMFCVisualManagerOfficeXP__MEAAKPEAVCDC__PEAVCMFCRibbonButton___Z(
-    CMFCVisualManagerOfficeXP* /*pThis*/, CDC* /*pDC*/, CMFCRibbonButton* /*pButton*/) {
-    return 0;
+    CMFCVisualManagerOfficeXP* pThis, CDC* pDC, CMFCRibbonButton* pButton) {
+    using namespace openmfc::detail::visual;
+    return DrawRibbon(pDC, pButton, RibbonPart::Fill);
 }
 
 
@@ -4079,22 +3993,12 @@ extern "C" void MS_ABI impl__OnFillRibbonMenuFrame_CMFCVisualManagerOfficeXP__ME
     XP_FillSolid(pDC, rect, XP_Colors().c110);
 }
 
-// CMFCVisualManagerOfficeXP::OnFillTab(CDC*, CRect rectFill, CBrush* pbrFill, int iTab,
-//         BOOL bIsActive, const CMFCBaseTabCtrl* pTabWnd) -- retail RVA 0x1ae6f0 (mfc140.dll):
-//     if (pTabWnd->GetTabBkColor(iTab) != -1 && !bIsActive) {           // vtable +0x3c8, 0x1ae72b
-//         CBrush br(pTabWnd->GetTabBkColor(iTab));                        // 0x2a1fa0
-//         ::FillRect(pDC->m_hDC, rectFill, br); return; }                 // 0x1ae76f
-//     if (pTabWnd->IsOneNoteStyle() || pTabWnd->IsVS2005Style() || pTabWnd->IsLeftRightRounded())  // +0x520/+0x528/+0x530
-//         { CMFCVisualManager::OnFillTab(pDC, rectFill, pbrFill, iTab, bIsActive, pTabWnd); return; }  // 0x185110
-//     if (bIsActive) ::FillRect(pDC->m_hDC, rectFill, pbrFill ? pbrFill->m_hObject : NULL);  // 0x1ae7ee
-// Left a stub: GetTabBkColor and the three style virtuals are CMFCBaseTabCtrl
-// vtable slots (+0x3c8 resolves to the exported ?GetTabBkColor@CMFCBaseTabCtrl@@
-// on the retail vtable at 0x1802dbd88) that OpenMFC's CMFCBaseTabCtrl does not
-// carry, so neither the early-out nor the delegation can be decided.
 // Symbol: ?OnFillTab@CMFCVisualManagerOfficeXP@@MEAAXPEAVCDC@@VCRect@@PEAVCBrush@@HHPEBVCMFCBaseTabCtrl@@@Z
 extern "C" void MS_ABI impl__OnFillTab_CMFCVisualManagerOfficeXP__MEAAXPEAVCDC__VCRect__PEAVCBrush__HHPEBVCMFCBaseTabCtrl___Z(
-    CMFCVisualManagerOfficeXP* /*pThis*/, CDC* /*pDC*/, CRect /*rectFill*/, CBrush* /*pbrFill*/,
-    int /*iTab*/, int /*bIsActive*/, const CMFCBaseTabCtrl* /*pTabWnd*/) {}
+    CMFCVisualManagerOfficeXP* pThis, CDC* pDC, CRect rectFill, CBrush* pbrFill,
+    int iTab, int bIsActive, const CMFCBaseTabCtrl* pTabWnd) {
+    openmfc::detail::visual::FillTab(pDC, rectFill, pbrFill, iTab, bIsActive, pTabWnd);
+}
 
 // CMFCVisualManagerOfficeXP::OnFillTasksGroupInterior(CDC*, CRect rect, BOOL bSpecial)
 // -- retail RVA 0x1b0af0 (mfc140.dll):
@@ -4246,4 +4150,9 @@ extern "C" void MS_ABI impl__OnUpdateSystemColors_CMFCVisualManagerOfficeXP__MEA
     XP_WriteColor(pThis, 0x134, x.c134);   // m_clrMenuBorder
     XP_WriteColor(pThis, 0x138, x.c138);   // m_clrMenuItemBorder
     XP_WriteColor(pThis, 0x124, static_cast<COLORREF>(-1));   // m_clrPressedButtonBorder, 0x1ac9e5
+}
+
+void CMFCVisualManagerOfficeXP::OnDrawTab(CDC* dc, CRect bounds, int index, BOOL active, const CMFCBaseTabCtrl* tabs) {
+    using namespace openmfc::detail::visual;
+    DrawTab(TabStyle::OfficeXP, dc, bounds, index, active, tabs, false);
 }

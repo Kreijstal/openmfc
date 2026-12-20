@@ -153,18 +153,48 @@ public:
 //=============================================================================
 // CMFCVisualManager - Base visual manager
 //=============================================================================
-class CMFCVisualManager : public CObject {
+class CMFCBaseVisualManager : public CObject {
+public:
+    enum WinXpTheme { WinXpTheme_None = -1, WinXpTheme_NonStandard, WinXpTheme_Blue,
+                      WinXpTheme_Olive, WinXpTheme_Silver };
+    CMFCBaseVisualManager();
+    ~CMFCBaseVisualManager() override;
+    virtual BOOL DrawPushButton(CDC*, CRect, CMFCButton*, UINT);
+    virtual BOOL DrawStatusBarProgress(CDC*, CMFCStatusBar*, CRect, int, int,
+                                       COLORREF, COLORREF, COLORREF, BOOL);
+    virtual BOOL DrawComboDropButton(CDC*, CRect, BOOL, BOOL, BOOL);
+    virtual BOOL DrawComboBorder(CDC*, CRect, BOOL, BOOL, BOOL);
+    virtual void FillReBarPane(CDC*, CBasePane*, CRect);
+    virtual BOOL DrawCheckBox(CDC*, CRect, BOOL, int, BOOL, BOOL);
+    virtual BOOL DrawRadioButton(CDC*, CRect, BOOL, BOOL, BOOL, BOOL);
+    virtual WinXpTheme GetStandardWindowsTheme();
+    void UpdateSystemColors();
+    void CleanUpThemes();
+
+    enum ThemePart { Window, Toolbar, Rebar, Button, Status, Combo, Progress, Header,
+        Scroll, Explorer, Tree, Start, TaskBand, Taskbar, Spin, Tab, Tooltip, Track, Menu, ThemeCount };
+    HANDLE Theme(ThemePart part) const { return m_themes[part]; }
+private:
+    HANDLE m_themes[ThemeCount]{};
+};
+
+class CMFCVisualManager : public CMFCBaseVisualManager {
     DECLARE_DYNAMIC(CMFCVisualManager)
 public:
     // Order matches afxvisualmanager.h (Regular=0, Pressed=1, Highlighted=2); ABI-visible to callers.
     enum AFX_BUTTON_STATE { ButtonsIsRegular = 0, ButtonsIsPressed = 1, ButtonsIsHighlighted = 2, ButtonsIsDisabled = 3 };
 
     CMFCVisualManager();
-    CMFCVisualManager(int) : CMFCVisualManager() {}
+    explicit CMFCVisualManager(int temporary);
+    static CObject* AFXAPI CreateObject() { return new CMFCVisualManager; }
     virtual ~CMFCVisualManager();
 
     static CMFCVisualManager* GetInstance();
     static void SetDefaultManager(CRuntimeClass* pRTI);
+    int GetMenuBorderSize() const { return m_nMenuBorderSize; }
+    BOOL IsAutoDestroy() const { return m_bAutoDestroy; }
+    void SetAutoDestroy(BOOL enabled) { m_bAutoDestroy = enabled; }
+    BOOL IsToolbarButtonFillEnabled() const { return m_bEnableToolbarButtonFill; }
     static void AdjustFrames();
     static void AdjustToolbars();
     static CMFCVisualManager* CreateVisualManager(CRuntimeClass* pRTI);
@@ -258,81 +288,155 @@ public:
     static COLORREF GetThemeColor(COLORREF clrBase, int nIntensity);
 
 protected:
-    char _visualmanager_padding[256];
-};
-
-// Office variant visual managers (minimal stubs)
-class CMFCVisualManagerOffice2003 : public CMFCVisualManager {
-    DECLARE_DYNAMIC(CMFCVisualManagerOffice2003)
-public:
-    CMFCVisualManagerOffice2003();
-    virtual ~CMFCVisualManagerOffice2003();
-    static CObject* AFXAPI CreateObject();
-protected:
-    char _pad[64];
-};
-
-class CMFCVisualManagerOffice2007 : public CMFCVisualManager {
-    DECLARE_DYNAMIC(CMFCVisualManagerOffice2007)
-public:
-    enum Style {
-        Office2007_LunaBlue = 0,
-        Office2007_ObsidianBlack = 1,
-        Office2007_Silver = 2,
-        Office2007_Aqua = 3
-    };
-    CMFCVisualManagerOffice2007();
-    virtual ~CMFCVisualManagerOffice2007();
-    static CObject* AFXAPI CreateObject();
-    static int SetStyle(Style style, const wchar_t* lpszPath = nullptr);
-    static Style GetStyle();
-protected:
-    char _pad[64];
+    BOOL m_bMenuFlatLook = FALSE;
+    BOOL m_bShadowHighlightedImage = TRUE;
+    BOOL m_bEmbossDisabledImage = TRUE;
+    BOOL m_bFadeInactiveImage = FALSE;
+    BOOL m_bEnableToolbarButtonFill = TRUE;
+    BOOL m_bFrameMenuCheckedItems = TRUE;
+    BOOL m_bIsTemporary = FALSE;
+    BOOL m_bActiveCaptions = TRUE;
+    BOOL m_bOfficeXPStyleMenus = FALSE;
+    BOOL m_bAlwaysFillTab = FALSE;
+    BOOL m_b3DTabWideBorder = TRUE;
+    int m_nMenuShadowDepth = 0;
+    int m_nVertMargin = 0;
+    int m_nHorzMargin = 0;
+    int m_nGroupVertOffset = 0;
+    int m_nGroupCaptionHeight = 0;
+    int m_nGroupCaptionHorzOffset = 0;
+    int m_nGroupCaptionVertOffset = 0;
+    int m_nTasksHorzOffset = 0;
+    int m_nTasksIconHorzOffset = 0;
+    int m_nTasksIconVertOffset = 0;
+    int m_nMenuBorderSize = 2;
+    COLORREF m_clrMenuShadowBase = COLORREF(-1);
+    CPoint m_ptRibbonMainImageOffset{};
+    BOOL m_bAutoDestroy = FALSE;
 };
 
 class CMFCVisualManagerOfficeXP : public CMFCVisualManager {
     DECLARE_DYNAMIC(CMFCVisualManagerOfficeXP)
 public:
-    CMFCVisualManagerOfficeXP();
-    CMFCVisualManagerOfficeXP(int) : CMFCVisualManagerOfficeXP() {}
-    virtual ~CMFCVisualManagerOfficeXP();
+    explicit CMFCVisualManagerOfficeXP(int temporary = FALSE);
+    ~CMFCVisualManagerOfficeXP() override;
     static CObject* AFXAPI CreateObject();
+    void CreateGripperBrush();
+    void OnDrawTab(CDC*, CRect, int, BOOL, const CMFCBaseTabCtrl*) override;
 protected:
-    char _pad[64];
+    COLORREF m_clrBarBkgnd{}, m_clrMenuRarelyUsed{}, m_clrMenuLight{}, m_clrInactiveTabText{};
+    COLORREF m_clrHighlight{}, m_clrHighlightDn{}, m_clrHighlightChecked{}, m_clrPressedButtonBorder{};
+    COLORREF m_clrGripper{}, m_clrSeparator{}, m_clrPaneBorder{}, m_clrMenuBorder{}, m_clrMenuItemBorder{};
+    CBrush m_brGripperHorz, m_brGripperVert, m_brBarBkgnd, m_brMenuRarelyUsed, m_brMenuLight;
+    CBrush m_brTabBack, m_brHighlight, m_brHighlightDn, m_brHighlightChecked, m_brFloatToolBarBorder;
+    CPen m_penSeparator, m_penMenuItemBorder;
+    BOOL m_bConnectMenuToParent = TRUE;
+    BOOL m_bShadowDroppedDownMenuButton = TRUE;
+    BOOL m_bDrawLastTabLine = TRUE;
 };
 
-class CMFCVisualManagerVS2005 : public CMFCVisualManager {
+class CMFCVisualManagerOffice2003 : public CMFCVisualManagerOfficeXP {
+    DECLARE_DYNAMIC(CMFCVisualManagerOffice2003)
+public:
+    CMFCVisualManagerOffice2003();
+    ~CMFCVisualManagerOffice2003() override;
+    static CObject* AFXAPI CreateObject();
+    COLORREF BarGradientDark() const { return m_clrBarGradientDark; }
+    COLORREF BarGradientLight() const { return m_clrBarGradientLight; }
+protected:
+    WinXpTheme m_WinXPTheme = WinXpTheme_None;
+    COLORREF m_clrBarGradientDark{}, m_clrBarGradientLight{};
+    COLORREF m_gradients[31]{};
+    CPen m_penBottomLine, m_penSeparatorLight, m_penTaskPaneGroupBorder;
+    CBrush m_brTearOffCaption, m_brFace;
+    BOOL m_bIsStandardWinXPTheme = FALSE;
+};
+
+class CMFCVisualManagerOffice2007 : public CMFCVisualManagerOffice2003 {
+    DECLARE_DYNAMIC(CMFCVisualManagerOffice2007)
+public:
+    enum Style {
+        Office2007_LunaBlue = 0, Office2007_ObsidianBlack = 1,
+        Office2007_Silver = 2, Office2007_Aqua = 3
+    };
+    CMFCVisualManagerOffice2007();
+    ~CMFCVisualManagerOffice2007() override;
+    static CObject* AFXAPI CreateObject();
+    static int SetStyle(Style style, const wchar_t* lpszPath = nullptr);
+    static Style GetStyle();
+    CSize CaptionButtonSize(BOOL useSmall) const;
+    void CleanUp();
+    BOOL IsLoaded() const { return m_bLoaded; }
+    CMapPtrToPtr& ActivationFlags() const;
+protected:
+    BOOL m_bLoaded = FALSE;
+    BOOL m_bNcTextCenter = FALSE;
+    BOOL m_bPlannerBlack = FALSE;
+    BOOL m_bToolTipParams = FALSE;
+    alignas(8) unsigned char _styleData[68264 - 768]{};
+};
+
+class CMFCVisualManagerVS2005 : public CMFCVisualManagerOffice2003 {
     DECLARE_DYNAMIC(CMFCVisualManagerVS2005)
 public:
     CMFCVisualManagerVS2005();
-    virtual ~CMFCVisualManagerVS2005();
+    ~CMFCVisualManagerVS2005() override;
     static CObject* AFXAPI CreateObject();
+    void OnDrawTab(CDC*, CRect, int, BOOL, const CMFCBaseTabCtrl*) override;
 protected:
-    char _pad[64];
+    COLORREF m_colorActiveTabBorder{};
+    CPen m_penActiveTabBorder;
+    CBrush m_brMenuButtonDroppedDown, m_brMenuItemCheckedHighlight;
+    WinXpTheme m_CurrAppTheme = WinXpTheme_None;
 };
 
-class CMFCVisualManagerWindows : public CMFCVisualManager {
+class CMFCVisualManagerVS2008 : public CMFCVisualManagerVS2005 {
+    DECLARE_DYNCREATE(CMFCVisualManagerVS2008)
+public:
+    CMFCVisualManagerVS2008();
+    ~CMFCVisualManagerVS2008() override = default;
+    void OnDrawTab(CDC*, CRect, int, BOOL, const CMFCBaseTabCtrl*) override;
+protected:
+    BOOL m_bOSColors = FALSE;
+};
+
+class CMFCVisualManagerWindows : public CMFCVisualManagerOfficeXP {
     DECLARE_DYNAMIC(CMFCVisualManagerWindows)
 public:
-    CMFCVisualManagerWindows();
-    CMFCVisualManagerWindows(int) : CMFCVisualManagerWindows() {}
-    virtual ~CMFCVisualManagerWindows();
+    explicit CMFCVisualManagerWindows(int temporary = FALSE);
+    ~CMFCVisualManagerWindows() override;
     CSize GetCaptionButtonExtraBorder() const override;
     static CObject* AFXAPI CreateObject();
+    void SetOfficeStyleMenus(BOOL enable) { m_bOfficeStyleMenus = enable; }
+    BOOL IsOfficeStyleMenus() const { return m_bOfficeStyleMenus; }
 protected:
-    char _pad[64];
+    BOOL m_bOfficeStyleMenus = FALSE;
 };
 
-class CMFCVisualManagerWindows7 : public CMFCVisualManager {
+class CMFCVisualManagerWindows7 : public CMFCVisualManagerWindows {
     DECLARE_DYNAMIC(CMFCVisualManagerWindows7)
 public:
     CMFCVisualManagerWindows7();
-    virtual ~CMFCVisualManagerWindows7();
+    ~CMFCVisualManagerWindows7() override;
     static CObject* AFXAPI CreateObject();
     static int SetStyle(const wchar_t* lpszPath);
+    void CleanUp();
+    BOOL IsLoaded() const { return m_bLoaded; }
+    CMapPtrToPtr& ActivationFlags() const;
 protected:
-    char _pad[64];
+    CGdiObject m_AppCaptionFont;
+    CPen m_penSeparatorDark, m_penSeparatorLight;
+    BOOL m_bLoaded = FALSE;
+    COLORREF m_clrRibbonBarBkgnd = CLR_INVALID;
+    alignas(8) unsigned char _styleData[37520 - 592]{};
 };
+
+static_assert(sizeof(CMFCBaseVisualManager) == 160 && sizeof(CMFCVisualManager) == 264);
+static_assert(sizeof(CMFCVisualManagerOfficeXP) == 528 && sizeof(CMFCVisualManagerOffice2003) == 752);
+static_assert(sizeof(CMFCVisualManagerVS2005) == 816 && sizeof(CMFCVisualManagerVS2008) == 824);
+static_assert(sizeof(CMFCVisualManagerWindows) == 536 && sizeof(CMFCVisualManagerWindows7) == 37520);
+static_assert(sizeof(CMFCVisualManagerOffice2007) == 68264);
+
 class CMFCVisualManagerAero : public CMFCVisualManager { DECLARE_DYNAMIC(CMFCVisualManagerAero) public: CMFCVisualManagerAero(); virtual ~CMFCVisualManagerAero(); protected: char _pad[64]; };
 
 //=============================================================================
@@ -2692,8 +2796,13 @@ protected:
 
 class CMFCDesktopAlertWnd : public CWnd {
 public: CMFCDesktopAlertWnd() {} char _pad[16]; };
-class CMFCDesktopAlertWndButton : public CObject {
-public: CMFCDesktopAlertWndButton() {} char _pad[16]; };
+class CMFCDesktopAlertWndButton : public CMFCButton {
+    char _buttonTail[0xb20 - sizeof(CMFCButton)]{};
+public:
+    BOOL m_bIsCaptionButton = FALSE;
+    BOOL m_bIsCloseButton = FALSE;
+};
+static_assert(sizeof(CMFCDesktopAlertWndButton) == 0xb28);
 class CMFCStatusBar : public CStatusBar {
     DECLARE_DYNAMIC(CMFCStatusBar)
 public: CMFCStatusBar(); virtual ~CMFCStatusBar(); void EnablePaneProgressBar(int nIndex, long nTotal, int nMax, unsigned long clrBar, unsigned long clrProgressBarDest, unsigned long clrProgressText); long GetPaneProgress(int nIndex) const; void SetPaneProgress(int nIndex, long nProgress, int bRedraw); char _pad[64]; };
