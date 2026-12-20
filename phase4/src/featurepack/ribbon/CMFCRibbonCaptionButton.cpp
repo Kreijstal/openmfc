@@ -4,18 +4,18 @@
 #define OPENMFC_APPCORE_IMPL
 
 #include "detail/MfccoreSupport.h"
+#include "detail/RibbonBarElements.h"
+
+using openmfc::ribbon_bar::CaptionButton;
 
 extern "C" void MS_ABI impl__OnDrawRibbonCaptionButton_CMFCVisualManager__UEAAXPEAVCDC__PEAVCMFCRibbonCaptionButton___Z(
     CMFCVisualManager* pThis, CDC* pDC, CMFCRibbonCaptionButton* pButton);
 
 CMFCRibbonCaptionButton::CMFCRibbonCaptionButton() { memset(_pad, 0, sizeof(_pad)); }
 CMFCRibbonCaptionButton::~CMFCRibbonCaptionButton() {}
-// Retail RVA 0xd7be0 (mfc140u) allocates 0x278 bytes and calls the (UINT, HWND)
-// constructor at RVA 0xd7c30. OpenMFC declares a different base class and only a
-// default constructor, so faithful construction needs the header layout corrected.
 // Symbol: ?CreateObject@CMFCRibbonCaptionButton@@SAPEAVCObject@@XZ
 extern "C" CObject* MS_ABI impl__CreateObject_CMFCRibbonCaptionButton__SAPEAVCObject__XZ() {
-    return nullptr;
+    return new CaptionButton;
 }
 
 // Retail RVA 0xd7db0 (mfc140u) calls USER32!GetSystemMetrics with 0x37 then
@@ -45,15 +45,21 @@ extern "C" void MS_ABI impl__OnDraw_CMFCRibbonCaptionButton__MEAAXPEAVCDC___Z(
         manager, pDC, pThis);
 }
 
-// The name lookup misses this export, but ordinal 10395 maps it to RVA 0xd7d20
-// (mfc140u). Retail reads fields including this+0x270 and this+0x118, and writes
-// this+0x13c; these belong to the retail button layout, not the OpenMFC
-// CMFCRibbonBaseElement-derived class with only a 32-byte tail. Keep this as a
-// stub rather than applying accesses for the incompatible retail layout.
+void CaptionButton::Click() {
+    auto& state = openmfc::ribbon_side::State(this);
+    if (!state.bIsHighlighted || !state.bIsPressed || state.bIsDisabled) return;
+    state.bIsPressed = FALSE;
+    HWND window = target;
+    if (!window) {
+        auto* bar = GetTopLevelRibbonBar();
+        if (bar && bar->GetSafeHwnd()) window = ::GetParent(bar->GetSafeHwnd());
+    }
+    if (window) ::PostMessageW(window, WM_SYSCOMMAND, GetID(), 0);
+}
+
 // Symbol: ?OnLButtonUp@CMFCRibbonCaptionButton@@MEAAXVCPoint@@@Z
 extern "C" void MS_ABI impl__OnLButtonUp_CMFCRibbonCaptionButton__MEAAXVCPoint___Z(
-    CMFCRibbonCaptionButton* pThis, long long point) {
-    (void)pThis;
-    (void)point;
+    CaptionButton* pThis, CPoint /*point*/) {
+    if (pThis) pThis->Click();
 }
 

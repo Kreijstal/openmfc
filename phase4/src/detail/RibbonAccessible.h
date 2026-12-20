@@ -137,3 +137,4 @@ public:
 };
 
 IDispatch* OpenMfcCategoryAccessible(CMFCRibbonCategory*, CMFCRibbonPanel* = nullptr);
+IDispatch* OpenMfcTabsAccessible(CMFCRibbonBar*);

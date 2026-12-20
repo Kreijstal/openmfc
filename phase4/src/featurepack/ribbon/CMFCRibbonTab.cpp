@@ -4,7 +4,7 @@
 #define OPENMFC_APPCORE_IMPL
 
 #include "detail/MfccoreSupport.h"
-#include "detail/RibbonElementSideState.h"
+#include "detail/RibbonBarElements.h"
 #include "detail/RibbonState.h"
 
 extern "C" void MS_ABI impl__AfxThrowMemoryException__YAXXZ();
@@ -21,6 +21,7 @@ extern "C" void MS_ABI impl__SetKeyboardNavigationLevel_CMFCRibbonBar__QEAAXPEAV
 extern "C" void MS_ABI impl__OnDraw_CMFCRibbonTab__UEAAXPEAVCDC___Z(CMFCRibbonTab*, CDC*);
 
 namespace rs = openmfc::ribbon_side;
+namespace rb = openmfc::ribbon_bar;
 using openmfc::ribbon_state::RibbonCategoryStates;
 
 namespace {
@@ -45,23 +46,46 @@ namespace openmfc::ribbon_side {
 void LayoutTabs(CMFCRibbonBar& bar, CDC& dc, const RECT& client) {
     const int count = bar.GetCategoryCount();
     bar.m_nTabsHeight = 0;
-    if (!count) return;
+    bar.m_nCaptionHeight = 0;
+    auto& contexts = rb::Contexts(&bar);
+    for (INT_PTR i = 0; i < contexts.GetCount(); ++i) {
+        State(contexts[i]).rect = {};
+        contexts[i]->rightEdge = -1;
+    }
+    int visible = 0;
+    bool captions = false;
+    for (int i = 0; i < count; ++i) {
+        auto* category = bar.GetCategory(i);
+        if (!rb::Visible(category)) continue;
+        ++visible;
+        captions |= OpenMfcCategoryContext(category).id != 0;
+    }
+    if (!visible) return;
     TEXTMETRICW metrics{};
     ::GetTextMetricsW(dc.m_hDC, &metrics);
-    bar.m_nTabsHeight = (std::min)(client.bottom, (std::max)(22L, metrics.tmHeight + 8));
+    if (captions) bar.m_nCaptionHeight = metrics.tmHeight + 6;
+    const LONG top = client.top + bar.m_nCaptionHeight;
+    bar.m_nTabsHeight = (std::min)(client.bottom, top + (std::max)(22L, metrics.tmHeight + 8));
     LONG left = client.left;
     for (int i = 0; i < count; ++i) {
         auto* tab = CategoryTab(bar.GetCategory(i));
-        if (!tab) continue;
+        if (!tab || !State(tab).bIsVisible) continue;
         const CString title = tab->GetText();
         SIZE text{};
         ::GetTextExtentPoint32W(dc.m_hDC, title.GetString(), title.GetLength(), &text);
         auto& state = State(tab);
         state.tabFullWidth = text.cx + 20;
-        const int room = (client.right - left) / (count - i);
+        const int room = (client.right - left) / visible--;
         const int width = (std::min)(room, state.tabFullWidth);
         state.tabTruncated = width < state.tabFullWidth;
-        state.rect = {left, client.top, left + width, bar.m_nTabsHeight};
+        state.rect = {left, top, left + width, bar.m_nTabsHeight};
+        const auto id = OpenMfcCategoryContext(bar.GetCategory(i)).id;
+        if (auto* caption = rb::Caption(&bar, id)) {
+            const RECT strip = {left, client.top, left + width, top};
+            RECT& bounds = State(caption).rect;
+            ::UnionRect(&bounds, &bounds, &strip);
+            caption->rightEdge = left + width;
+        }
         left += width;
     }
 }
@@ -70,14 +94,14 @@ CMFCRibbonTab* HitTab(CMFCRibbonBar& bar, CPoint point) {
     for (int i = 0; i < bar.GetCategoryCount(); ++i) {
         auto* tab = CategoryTab(bar.GetCategory(i));
         const RECT bounds = Rect(tab);
-        if (tab && ::PtInRect(&bounds, point)) return tab;
+        if (tab && State(tab).bIsVisible && ::PtInRect(&bounds, point)) return tab;
     }
     return nullptr;
 }
 
 void DrawTabs(CMFCRibbonBar& bar, CDC& dc) {
     for (int i = 0; i < bar.GetCategoryCount(); ++i) {
-        if (auto* tab = CategoryTab(bar.GetCategory(i)))
+        if (auto* tab = CategoryTab(bar.GetCategory(i)); tab && State(tab).bIsVisible)
             impl__OnDraw_CMFCRibbonTab__UEAAXPEAVCDC___Z(tab, &dc);
     }
 }
@@ -148,7 +172,11 @@ class TabAccessible final : public RibbonAccessible {
     CMFCRibbonTab* Child(long id) const {
         if (id == CHILDID_SELF) return tab;
         if (tab || id < 1) return nullptr;
-        return CategoryTab(bar->GetCategory(id - 1));
+        for (int i = 0; i < bar->GetCategoryCount(); ++i) {
+            auto* category = bar->GetCategory(i);
+            if (rb::Visible(category) && --id == 0) return CategoryTab(category);
+        }
+        return nullptr;
     }
 
     HRESULT Data(VARIANT child, CAccessibilityData& data) const override {
@@ -166,13 +194,16 @@ class TabAccessible final : public RibbonAccessible {
         if (!result) return E_POINTER;
         result->vt = VT_EMPTY;
         if (!Connected()) return RPC_E_DISCONNECTED;
+        long visible = 0;
         for (int i = 0; i < bar->GetCategoryCount(); ++i) {
             auto* category = bar->GetCategory(i);
+            if (!rb::Visible(category)) continue;
+            ++visible;
             auto* element = CategoryTab(category);
             if (!element || (tab && element != tab)) continue;
             if (focus ? !rs::State(element).bIsFocused : bar->m_pActiveCategory != category) continue;
             result->vt = VT_I4;
-            result->lVal = tab ? CHILDID_SELF : i + 1;
+            result->lVal = tab ? CHILDID_SELF : visible;
             return S_OK;
         }
         return S_FALSE;
@@ -193,7 +224,9 @@ public:
     HRESULT STDMETHODCALLTYPE get_accChildCount(long* count) override {
         if (!count) return E_POINTER;
         if (!Connected()) return RPC_E_DISCONNECTED;
-        *count = tab ? 0 : bar->GetCategoryCount();
+        *count = 0;
+        if (!tab) for (int i = 0; i < bar->GetCategoryCount(); ++i)
+            *count += rb::Visible(bar->GetCategory(i));
         return S_OK;
     }
     HRESULT STDMETHODCALLTYPE get_accChild(VARIANT child, IDispatch** result) override {
@@ -251,7 +284,11 @@ extern "C" long MS_ABI impl__accNavigate_CMFCRibbonTab__UEAAJJUtagVARIANT__PEAU2
     if (!next && navDir != NAVDIR_PREVIOUS && navDir != NAVDIR_LEFT) return S_FALSE;
     for (int i = 0; i < bar->GetCategoryCount(); ++i) {
         if (CategoryTab(bar->GetCategory(i)) != pThis) continue;
-        auto* sibling = CategoryTab(bar->GetCategory(i + (next ? 1 : -1)));
+        int adjacent = i;
+        do {
+            adjacent += next ? 1 : -1;
+        } while (adjacent >= 0 && adjacent < bar->GetCategoryCount() && !rb::Visible(bar->GetCategory(adjacent)));
+        auto* sibling = CategoryTab(bar->GetCategory(adjacent));
         if (!sibling) break;
         auto* accessible = new (std::nothrow) TabAccessible(bar, sibling);
         if (!accessible) return E_OUTOFMEMORY;
@@ -428,4 +465,8 @@ extern "C" int MS_ABI impl__SetACCData_CMFCRibbonTab__UEAAHPEAVCWnd__AEAVCAccess
     if (bar->IsMinimized()) data.m_bAccState |= STATE_SYSTEM_COLLAPSED;
     data.m_strAccDefAction = L"Switch";
     return TRUE;
+}
+
+IDispatch* OpenMfcTabsAccessible(CMFCRibbonBar* bar) {
+    return bar ? new (std::nothrow) TabAccessible(bar, nullptr) : nullptr;
 }

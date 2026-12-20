@@ -2319,3 +2319,11 @@ extern "C" void MS_ABI impl__OnVScroll_CMFCRibbonPanelMenuBar__IEAAXIIPEAVCScrol
     if (bHandled == 0) impl__Default_CWnd__IEAA_JXZ(AsWnd(pThis));
     s_bInVScroll = 0;
 }
+
+bool OpenMfcRibbonMenuMode(CMFCRibbonPanelMenuBar* menu) {
+    return menu && At<int>(menu, kOffIsMenuMode) != 0;
+}
+
+void OpenMfcSetRibbonMenuMode(CMFCRibbonPanelMenuBar* menu, bool enabled) {
+    if (menu) At<int>(menu, kOffIsMenuMode) = enabled;
+}

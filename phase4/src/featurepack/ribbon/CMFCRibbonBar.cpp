@@ -7,35 +7,7 @@
 #include "detail/CMFCRibbonBarSupport.h"
 #include "detail/MfcFeature7ImplSupport.h"
 #include "detail/MfccoreSupport.h"
-#include "detail/RibbonCategoryLayout.h"
-
-// CMFCRibbonBar methods that the transcribed retail member layout makes
-// implementable for real. Each one was decoded from the retail mfc140u export
-// (ordinal -> RVA -> objdump) rather than inferred, and the member offsets the
-// shipping code uses are exactly the ones in include/openmfc/afxmfc.h (see the
-// static_asserts in mfccore.cpp).
-//
-// Retail offsets referenced below:
-//   0x450 = 1104 m_bToolTip
-//   0x454 = 1108 m_bToolTipDescr
-//   0x458 = 1112 m_bKeyTips
-//
-// Only two CMFCRibbonBar exports are implemented here. GetCategoryCount is
-// deliberately NOT among them: retail reads m_arCategories.m_nSize at 0xb60,
-// but OpenMFC's categories live in a side table that AddCategory populates and
-// nothing writes that member, so a retail-exact read would report 0 for every
-// ribbon this library actually builds. Trading working behaviour for byte
-// fidelity is the wrong trade; the existing side-table implementation in
-// cbarcore.cpp stays until the CArray members are maintained for real. The
-// rest reach through CMFCRibbonCategory / CMFCRibbonBaseElement / the panel
-// classes, which OpenMFC does not model; ForceRecalcLayout, for instance, sets
-// two flags this file could set and then iterates every category invoking a
-// virtual on it. Implementing only the flag half would look like progress
-// while silently doing a fraction of the work, so those are left as stubs
-// until the element classes exist.
-//
-// Kept in a global_*.cpp file so the build's AUTO_EXCLUDES pass (scan of
-// `// Symbol:` comments) drops the generated stubs for these ordinals.
+#include "detail/RibbonBarElements.h"
 
 #include "openmfc/afxwin.h"
 #include "openmfc/afxmfc.h"
@@ -50,6 +22,7 @@
 
 
 namespace rs = openmfc::ribbon_side;
+namespace rb = openmfc::ribbon_bar;
 extern "C" void* MS_ABI impl___0CMFCRibbonTabsGroup__QEAA_XZ(void*);
 extern "C" void MS_ABI impl___1CMFCRibbonTabsGroup__UEAA_XZ(void*);
 void OpenMfcUpdateTabs(CMFCRibbonBar& bar);
@@ -90,6 +63,82 @@ void VisitRibbonCombos(CMFCRibbonBar& bar, Visit visit) {
     }
 }
 
+void DropCaptions(CMFCRibbonBar& bar) {
+    auto& captions = rb::Contexts(&bar);
+    for (INT_PTR i = 0; i < captions.GetCount(); ++i) delete captions[i];
+    captions.RemoveAll();
+}
+
+// The public overloads enumerate contexts in tab order and append to the
+// caller's array. A run of adjacent tabs in the same context has one caption.
+template<class Callback>
+void VisitContexts(CMFCRibbonBar* bar, Callback callback) {
+    if (!bar) return;
+    UINT previous = 0;
+    for (int i = 0; i < bar->GetCategoryCount(); ++i) {
+        auto* category = bar->GetCategory(i);
+        if (!rb::Visible(category)) continue;
+        UINT id = OpenMfcCategoryContext(category).id;
+        if (!id || id == previous) continue;
+        if (auto* caption = rb::Caption(bar, id)) callback(caption);
+        previous = id;
+    }
+}
+
+void ShowTab(CMFCRibbonCategory* category, BOOL visible) {
+    if (!category) return;
+    OpenMfcCategoryContext(category).visible = visible;
+    if (auto* tab = rb::Tab(category)) {
+        auto& state = rs::State(tab);
+        state.bIsVisible = visible;
+        if (!visible) state.rect = {};
+    }
+}
+
+void LayoutCaptionButtons(CMFCRibbonBar& bar, RECT& client) {
+    auto& buttons = rb::Buttons(&bar).items;
+    for (auto& button : buttons) rs::State(&button).rect = {};
+    bar.m_rectSysButtons = CRect(0, 0, 0, 0);
+    bar.m_nSystemButtonsNum = 0;
+    if (!bar.m_bMaximizeMode && !bar.m_bReplaceFrameCaption) return;
+    const auto frame = ::GetParent(bar.GetSafeHwnd());
+    if (!bar.m_bMaximizeMode && (!frame || !(::GetWindowLongW(frame, GWL_STYLE) & WS_SYSMENU))) return;
+    const LONG height = ::GetSystemMetrics(SM_CYSMSIZE);
+    const LONG width = ::GetSystemMetrics(SM_CXSMSIZE);
+    LONG right = client.right;
+    for (int i = 2; i >= 0; --i) {
+        if (right - width < client.left) break;
+        rs::State(&buttons[i]).rect = {right - width, client.top, right, client.top + height};
+        right -= width;
+        ++bar.m_nSystemButtonsNum;
+    }
+    bar.m_rectSysButtons = CRect(right, client.top, client.right, client.top + height);
+    client.right = right;
+}
+
+CMFCRibbonBaseElement* HitCaption(CMFCRibbonBar& bar, CPoint point) {
+    for (auto& button : rb::Buttons(&bar).items)
+        if (::PtInRect(&rs::State(&button).rect, point)) return &button;
+    auto& array = rb::Contexts(&bar);
+    for (INT_PTR i = 0; i < array.GetCount(); ++i)
+        if (::PtInRect(&rs::State(array[i]).rect, point)) return array[i];
+    return nullptr;
+}
+
+void PaintCaptions(CMFCRibbonBar& bar, CDC* dc) {
+    VisitContexts(&bar, [dc](rb::ContextCaption* caption) { caption->Draw(dc); });
+    for (auto& button : rb::Buttons(&bar).items) {
+        auto& state = rs::State(&button);
+        RECT rect = state.rect;
+        if (::IsRectEmpty(&rect)) continue;
+        UINT icon = button.GetID() == SC_CLOSE ? DFCS_CAPTIONCLOSE :
+                    button.GetID() == SC_RESTORE ? DFCS_CAPTIONRESTORE :
+                    button.GetID() == SC_MAXIMIZE ? DFCS_CAPTIONMAX : DFCS_CAPTIONMIN;
+        if (state.bIsPressed) icon |= DFCS_PUSHED;
+        ::DrawFrameControl(dc->m_hDC, &rect, DFC_CAPTION, icon);
+    }
+}
+
 void LayoutRibbonCombos(CMFCRibbonBar& bar) {
     const HWND window = bar.GetSafeHwnd();
     RECT client{};
@@ -100,7 +149,9 @@ void LayoutRibbonCombos(CMFCRibbonBar& bar) {
     CDC dc;
     dc.m_hDC = hdc;
     OpenMfcLayoutQuickAccess(bar, dc, client);
-    rs::LayoutTabs(bar, dc, client);
+    RECT tabs = client;
+    LayoutCaptionButtons(bar, tabs);
+    rs::LayoutTabs(bar, dc, tabs);
     OpenMfcUpdateTabs(bar);
     if (bar.m_pActiveCategory && !(bar.m_dwHideFlags & 1)) {
         const auto rect = CRect(client.left, bar.m_nTabsHeight, client.right, client.bottom);
@@ -131,6 +182,7 @@ void PaintRibbonCombos(CMFCRibbonBar& bar, HDC hdc) {
     const auto font = ::SelectObject(hdc, ::GetStockObject(DEFAULT_GUI_FONT));
     CDC dc;
     dc.m_hDC = hdc;
+    PaintCaptions(bar, &dc);
     rs::DrawTabs(bar, dc);
     rs::DrawElement(reinterpret_cast<CMFCRibbonButtonsGroup*>(bar.m_QAToolbar), &dc);
     if (bar.m_pActiveCategory && !(bar.m_dwHideFlags & 1))
@@ -155,6 +207,13 @@ LRESULT CALLBACK RibbonWindowSubclass(HWND window, UINT message, WPARAM wp, LPAR
         });
     } else if (message == WM_LBUTTONDOWN || message == WM_LBUTTONDBLCLK) {
         const CPoint point(static_cast<short>(LOWORD(lp)), static_cast<short>(HIWORD(lp)));
+        if (auto* caption = HitCaption(bar, point)) {
+            rs::State(caption).bIsPressed = rs::State(caption).bIsHighlighted = TRUE;
+            bar.m_pPressed = caption;
+            ::SetCapture(window);
+            ::InvalidateRect(window, nullptr, FALSE);
+            return 0;
+        }
         if (auto* command = OpenMfcHitQuickAccess(bar, point)) {
             impl__NotifyCommand_CMFCRibbonBaseElement__QEAAHH_Z(command, TRUE);
             return 0;
@@ -171,6 +230,21 @@ LRESULT CALLBACK RibbonWindowSubclass(HWND window, UINT message, WPARAM wp, LPAR
         if (bar.m_pActiveCategory && !(bar.m_dwHideFlags & 1) &&
             impl__OnLButtonDown_CMFCRibbonCategory__UEAAPEAVCMFCRibbonBaseElement__VCPoint___Z(
                 bar.m_pActiveCategory, point)) return 0;
+    } else if (message == WM_LBUTTONUP && bar.m_pPressed) {
+        auto* pressed = bar.m_pPressed;
+        bar.m_pPressed = nullptr;
+        if (::GetCapture() == window) ::ReleaseCapture();
+        const CPoint point(static_cast<short>(LOWORD(lp)), static_cast<short>(HIWORD(lp)));
+        if (HitCaption(bar, point) == pressed) {
+            for (auto& button : rb::Buttons(&bar).items)
+                if (&button == pressed) button.Click();
+            VisitContexts(&bar, [&](rb::ContextCaption* caption) {
+                if (pressed == caption) impl__ActivateContextCategory_CMFCRibbonBar__QEAAHI_Z(&bar, caption->id);
+            });
+        }
+        rs::State(pressed).bIsPressed = rs::State(pressed).bIsHighlighted = FALSE;
+        ::InvalidateRect(window, nullptr, FALSE);
+        return 0;
     } else if ((message == WM_LBUTTONUP || message == WM_MOUSEMOVE) &&
                bar.m_pActiveCategory && !(bar.m_dwHideFlags & 1)) {
         const CPoint point(static_cast<short>(LOWORD(lp)), static_cast<short>(HIWORD(lp)));
@@ -285,21 +359,13 @@ extern "C" CRuntimeClass* MS_ABI impl__GetRuntimeClass_CMFCRibbonBar__UEBAPEAUCR
 extern "C" CRuntimeClass* MS_ABI impl__GetThisClass_CMFCRibbonBar__SAPEAUCRuntimeClass__XZ() {
     return CMFCRibbonBar::GetThisClass();
 }
-// CMFCRibbonBar::FindCategoryIndexByData(unsigned int) -- retail scans
-// m_arCategories (m_pData +0xb58 / m_nSize +0xb60) and compares each
-// category's data member at +0xb8 with the argument, returning the first
-// matching index or -1.
-//
-// OpenMFC's CMFCRibbonCategory declares only m_strName plus opaque padding;
-// there is no data member at +0xb8 and the ribbon_state side tables store no
-// per-category data, so no category can ever match.
-// TODO(clean-room): partially transcribed -- needs a per-category data
-// member that is not modeled.
 // Symbol: ?FindCategoryIndexByData@CMFCRibbonBar@@QEBAHK@Z
 extern "C" int MS_ABI impl__FindCategoryIndexByData_CMFCRibbonBar__QEBAHK_Z(
-    const CMFCRibbonBar* pThis, unsigned int /*nData*/)
-{
-    if (!pThis) return -1;
+    const CMFCRibbonBar* pThis, unsigned int nData) {
+    if (pThis) {
+        for (int i = 0; i < pThis->GetCategoryCount(); ++i)
+            if (OpenMfcCategoryContext(pThis->GetCategory(i)).data == nData) return i;
+    }
     return -1;
 }
 // CMFCRibbonBar::GetCategoryIndex(CMFCRibbonCategory*) -- retail scans
@@ -324,24 +390,17 @@ extern "C" int MS_ABI impl__GetCategoryIndex_CMFCRibbonBar__QEBAHPEAVCMFCRibbonC
     }
     return -1;
 }
-// CMFCRibbonBar::GetVisibleCategoryCount() -- retail counts categories whose
-// visibility flag at +0xa8 is non-zero. Every category OpenMFC creates is
-// visible, so this is just the side-table category count.
 // Symbol: ?GetVisibleCategoryCount@CMFCRibbonBar@@QEBAHXZ
 extern "C" int MS_ABI impl__GetVisibleCategoryCount_CMFCRibbonBar__QEBAHXZ(
-    const CMFCRibbonBar* pThis)
-{
-    if (!pThis) return 0;
-
-    std::lock_guard<std::mutex> lock(RibbonMutex());
-    auto it = RibbonBarStates().find(const_cast<CMFCRibbonBar*>(pThis));
-    if (it == RibbonBarStates().end()) return 0;
-    return static_cast<int>(it->second.categories.size());
+    const CMFCRibbonBar* pThis) {
+    int count = 0;
+    if (pThis)
+        for (int i = 0; i < pThis->GetCategoryCount(); ++i) count += rb::Visible(pThis->GetCategory(i));
+    return count;
 }
 namespace {
 bool CategoryVisible(const CMFCRibbonCategory* category) {
-    auto it = RibbonCategoryStates().find(category);
-    return it != RibbonCategoryStates().end() && it->second.tab && rs::State(it->second.tab.get()).bIsVisible;
+    return rb::Visible(category);
 }
 }
 
@@ -397,75 +456,40 @@ extern "C" void MS_ABI impl__GetVisibleElements_CMFCRibbonBar__QEAAXAEAV__CArray
         impl__GetVisibleElements_CMFCRibbonCategory__QEAAXAEAV__CArray_PEAVCMFCRibbonBaseElement__PEAV1____Z(
             pThis->m_pActiveCategory, arElements);
 }
-// CMFCRibbonBar::FindContextCaption(unsigned int) -- retail scans
-// m_arContextCaptions (CArray at +0xb28, m_pData +0xb30 / m_nSize +0xb38)
-// and returns the caption whose context ID (+0x274) matches nID.
-// OpenMFC has no context-caption state at all: the member array is an opaque
-// blob nothing populates and CMFCRibbonContextCaption carries only padding.
-// TODO(clean-room): partially transcribed -- context captions are not
-// modeled.
 // Symbol: ?FindContextCaption@CMFCRibbonBar@@IEBAPEAVCMFCRibbonContextCaption@@I@Z
 extern "C" CMFCRibbonContextCaption* MS_ABI impl__FindContextCaption_CMFCRibbonBar__IEBAPEAVCMFCRibbonContextCaption__I_Z(
-    const CMFCRibbonBar* pThis, unsigned int /*nID*/)
-{
-    if (!pThis) return nullptr;
-    return nullptr;
+    const CMFCRibbonBar* pThis, unsigned int nID) {
+    return reinterpret_cast<CMFCRibbonContextCaption*>(rb::Caption(pThis, nID));
 }
-// CMFCRibbonBar::GetContextName(unsigned int, CString&) -- retail calls
-// FindContextCaption(nID); if found, copies the caption's CString name
-// (+0xa0) into strName and returns 1, otherwise returns 0. FindContextCaption
-// can never match in this library, so the copy path is unreachable.
-// TODO(clean-room): partially transcribed -- context captions are not
-// modeled.
 // Symbol: ?GetContextName@CMFCRibbonBar@@QEBAHIAEAV?$CStringT@_WV?$StrTraitMFC_DLL@_WV?$ChTraitsCRT@_W@ATL@@@@@ATL@@@Z
 extern "C" int MS_ABI impl__GetContextName_CMFCRibbonBar__QEBAHIAEAV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL___Z(
-    const CMFCRibbonBar* pThis, unsigned int nID, CString& /*strName*/)
-{
-    if (!pThis || nID == 0) return 0;
-
-    CMFCRibbonContextCaption* pCaption =
-        impl__FindContextCaption_CMFCRibbonBar__IEBAPEAVCMFCRibbonContextCaption__I_Z(pThis, nID);
-    if (pCaption != nullptr) {
-        // Retail copies pCaption->m_strText (+0xa0) into strName here.
-        return 1;
-    }
-    return 0;
+    const CMFCRibbonBar* pThis, unsigned int nID, CString& strName) {
+    auto* caption = rb::Caption(pThis, nID);
+    if (!caption) return FALSE;
+    strName = caption->GetText();
+    return TRUE;
 }
-// CMFCRibbonBar::GetVisibleContextCaptionCount() -- retail iterates the
-// categories and counts distinct non-zero context IDs (+0xac) among visible
-// categories (+0xa8). OpenMFC never assigns context IDs, so the count is 0.
-// TODO(clean-room): partially transcribed -- category context IDs are not
-// modeled.
 // Symbol: ?GetVisibleContextCaptionCount@CMFCRibbonBar@@QEAAHXZ
 extern "C" int MS_ABI impl__GetVisibleContextCaptionCount_CMFCRibbonBar__QEAAHXZ(
-    CMFCRibbonBar* pThis)
-{
-    if (!pThis) return 0;
-    return 0;
+    CMFCRibbonBar* pThis) {
+    int count = 0;
+    VisitContexts(pThis, [&](rb::ContextCaption*) { ++count; });
+    return count;
 }
-// CMFCRibbonBar::GetVisibleContextCaptions(CArray<CMFCRibbonContextCaption*,
-// CMFCRibbonContextCaption*>&) -- retail appends the context caption of each
-// visible category (no array clear; SetSize grows from the current count).
-// No context captions exist here, so nothing is appended.
-// TODO(clean-room): partially transcribed -- context captions are not
-// modeled.
 // Symbol: ?GetVisibleContextCaptions@CMFCRibbonBar@@QEAAXAEAV?$CArray@PEAVCMFCRibbonContextCaption@@PEAV1@@@@Z
 extern "C" void MS_ABI impl__GetVisibleContextCaptions_CMFCRibbonBar__QEAAXAEAV__CArray_PEAVCMFCRibbonContextCaption__PEAV1____Z(
     CMFCRibbonBar* pThis,
-    CArray<CMFCRibbonContextCaption*, CMFCRibbonContextCaption*>& /*arCaptions*/)
-{
-    if (!pThis) return;
+    CArray<CMFCRibbonContextCaption*, CMFCRibbonContextCaption*>& arCaptions) {
+    VisitContexts(pThis, [&](rb::ContextCaption* caption) {
+        arCaptions.Add(reinterpret_cast<CMFCRibbonContextCaption*>(caption));
+    });
 }
-// CMFCRibbonBar::GetVisibleContextCaptions(CArray<int, int>*) -- retail
-// appends each visible context ID (+0xac) via SetAtGrow (append-only, no
-// clear). No context IDs exist here, so nothing is appended.
-// TODO(clean-room): partially transcribed -- category context IDs are not
-// modeled.
 // Symbol: ?GetVisibleContextCaptions@CMFCRibbonBar@@QEAAXPEAV?$CArray@HH@@@Z
 extern "C" void MS_ABI impl__GetVisibleContextCaptions_CMFCRibbonBar__QEAAXPEAV__CArray_HH___Z(
-    CMFCRibbonBar* pThis, CArray<int, int>* /*arIDs*/)
-{
-    if (!pThis) return;
+    CMFCRibbonBar* pThis, CArray<int, int>* arIDs) {
+    if (arIDs) VisitContexts(pThis, [&](rb::ContextCaption* caption) {
+        arIDs->Add(static_cast<int>(caption->id));
+    });
 }
 // CMFCRibbonBar::ForceRecalcLayout() -- retail sets both recalc flags
 // (0x424/0x428), calls CleanUpSizes() on the main category and every
@@ -483,19 +507,14 @@ extern "C" void MS_ABI impl__ForceRecalcLayout_CMFCRibbonBar__QEAAXXZ(
     pThis->m_bRecalcCategoryWidth  = TRUE;
     pThis->m_bForceRedraw          = TRUE;
 }
-// CMFCRibbonBar::IsCaptionButtons() -- retail returns FALSE if any of the
-// three caption-button rects (m_CaptionButtons +0xce0, stride 0x278) is
-// empty, else TRUE. The caption-button group is an opaque, never-populated
-// blob in OpenMFC (all-zero rects), so IsRectEmpty would be true for each
-// and retail would return FALSE.
-// TODO(clean-room): partially transcribed -- the caption-button group is not
-// modeled.
 // Symbol: ?IsCaptionButtons@CMFCRibbonBar@@QEAAHXZ
 extern "C" int MS_ABI impl__IsCaptionButtons_CMFCRibbonBar__QEAAHXZ(
-    CMFCRibbonBar* pThis)
-{
-    if (!pThis) return 0;
-    return 0;
+    CMFCRibbonBar* pThis) {
+    if (pThis) {
+        for (auto& button : rb::Buttons(pThis).items)
+            if (!::IsRectEmpty(&rs::State(&button).rect)) return TRUE;
+    }
+    return FALSE;
 }
 // CMFCRibbonBar::FindNearest(CPoint, const CArray<CMFCRibbonBaseElement*,
 // CMFCRibbonBaseElement*>&) [static] -- retail (RVA 0xe3d50, mfc140u),
@@ -558,6 +577,7 @@ extern "C" CMFCRibbonBaseElement* MS_ABI impl__HitTest_CMFCRibbonBar__UEAAPEAVCM
     if (!pThis) return nullptr;
     if (recalcLayout) LayoutRibbonCombos(*pThis);
     if (auto* command = OpenMfcHitQuickAccess(*pThis, point)) return command;
+    if (auto* caption = HitCaption(*pThis, point)) return caption;
     if (auto* tab = rs::HitTab(*pThis, point)) return tab;
     if (auto* combo = HitRibbonCombo(*pThis, point)) return combo;
     if (pThis->m_dwHideFlags & 1) return nullptr;
@@ -636,19 +656,34 @@ extern "C" void MS_ABI impl__HideKeyTips_CMFCRibbonBar__QEAAXXZ(
 {
     if (!pThis) return;
 }
-// CMFCRibbonBar::HideAllContextCategories() -- retail hides every category
-// with a non-zero context ID (+0xac), clears the active-category panels'
-// highlight state and reselects the active category, returning the number of
-// categories hidden. OpenMFC never creates context categories, so there is
-// nothing to hide and the count is 0.
-// TODO(clean-room): partially transcribed -- context categories are not
-// modeled.
+namespace {
+BOOL ChangeContexts(CMFCRibbonBar* bar, UINT id, BOOL show) {
+    if (!bar) return FALSE;
+    BOOL changed = FALSE;
+    CMFCRibbonCategory* firstVisible = nullptr;
+    for (int i = 0; i < bar->GetCategoryCount(); ++i) {
+        auto* category = bar->GetCategory(i);
+        const UINT context = OpenMfcCategoryContext(category).id;
+        if (context && (id == 0 || context == id)) {
+            if (rb::Visible(category) != (show != FALSE)) changed = TRUE;
+            ShowTab(category, show);
+        }
+        if (!firstVisible && rb::Visible(category)) firstVisible = category;
+    }
+    if (bar->m_pActiveCategory && !rb::Visible(bar->m_pActiveCategory))
+        bar->SetActiveCategory(firstVisible, FALSE);
+    else if (changed && bar->GetSafeHwnd()) {
+        LayoutRibbonCombos(*bar);
+        ::InvalidateRect(bar->GetSafeHwnd(), nullptr, TRUE);
+    }
+    return changed;
+}
+}
+
 // Symbol: ?HideAllContextCategories@CMFCRibbonBar@@QEAAHXZ
 extern "C" int MS_ABI impl__HideAllContextCategories_CMFCRibbonBar__QEAAHXZ(
-    CMFCRibbonBar* pThis)
-{
-    if (!pThis) return 0;
-    return 0;
+    CMFCRibbonBar* pThis) {
+    return ChangeContexts(pThis, 0, FALSE);
 }
 // CMFCRibbonBar::LoadFromBuffer(const wchar_t*) -- retail parses the XML
 // buffer through the ribbon XML loader and builds the whole bar (categories,
@@ -1177,12 +1212,6 @@ extern "C" void MS_ABI impl__RecalcLayout_CMFCRibbonBar__UEAAXXZ(
     LayoutRibbonCombos(*pThis);
     ::InvalidateRect(pThis->GetSafeHwnd(), nullptr, TRUE);
 }
-// CMFCRibbonBar::RemoveAllCategories() -- retail (RVA 0xdb150) clears
-// m_pPrintPreviewCategory when it is one of the removed categories, deletes
-// every category in m_arCategories (virtual dtor + operator delete) and every
-// context caption, then RemoveAll on both arrays. Implemented over the ribbon
-// side table, which is where OpenMFC keeps the category list; context captions
-// do not exist here.
 // Symbol: ?RemoveAllCategories@CMFCRibbonBar@@QEAAXXZ
 extern "C" void MS_ABI impl__RemoveAllCategories_CMFCRibbonBar__QEAAXXZ(
     CMFCRibbonBar* pThis)
@@ -1197,11 +1226,14 @@ extern "C" void MS_ABI impl__RemoveAllCategories_CMFCRibbonBar__QEAAXXZ(
         RibbonBarState& state = it->second;
         categories = state.categories;
         state.categories.clear();
+        rb::CategoryArray(pThis).RemoveAll();
+        pThis->m_pPrintPreviewCategory = nullptr;
         state.ownedCategories.clear();
         state.activeCategory = nullptr;
         pThis->m_pActiveCategory = nullptr;
     }
 
+    DropCaptions(*pThis);
     OpenMfcUpdateTabs(*pThis);
     for (CMFCRibbonCategory* pCategory : categories) {
         if (!pCategory) continue;
@@ -1209,13 +1241,6 @@ extern "C" void MS_ABI impl__RemoveAllCategories_CMFCRibbonBar__QEAAXXZ(
         ::operator delete(pCategory);
     }
 }
-// CMFCRibbonBar::RemoveCategory(int) -- retail (RVA 0xdaf90) bounds-checks the
-// index, deletes the category (virtual dtor + operator delete), shifts the
-// array (memmove) and, when the active category was removed, reselects the
-// category at min(nIndex, count-1) if it is visible (+0xa8) or the first
-// visible category, clearing the active pointer if none is visible. Implemented
-// over the ribbon side table; every OpenMFC category is visible (no +0xa8
-// member), so the first candidate always wins.
 // Symbol: ?RemoveCategory@CMFCRibbonBar@@QEAAHH@Z
 extern "C" int MS_ABI impl__RemoveCategory_CMFCRibbonBar__QEAAHH_Z(
     CMFCRibbonBar* pThis, int nIndex)
@@ -1232,6 +1257,8 @@ extern "C" int MS_ABI impl__RemoveCategory_CMFCRibbonBar__QEAAHH_Z(
 
         pRemoved = state.categories[static_cast<size_t>(nIndex)];
         state.categories.erase(state.categories.begin() + nIndex);
+        rb::CategoryArray(pThis).RemoveAt(nIndex);
+        if (pThis->m_pPrintPreviewCategory == pRemoved) pThis->m_pPrintPreviewCategory = nullptr;
         state.ownedCategories.erase(pRemoved);
 
         if (state.activeCategory == pRemoved) {
@@ -1243,7 +1270,12 @@ extern "C" int MS_ABI impl__RemoveCategory_CMFCRibbonBar__QEAAHH_Z(
                     pick = state.categories.size() - 1;
                 }
                 state.activeCategory = state.categories[pick];
-                RibbonCategoryStates()[state.activeCategory].activationTime = ::GetTickCount();
+                if (!rb::Visible(state.activeCategory)) {
+                    auto first = std::find_if(state.categories.begin(), state.categories.end(), rb::Visible);
+                    state.activeCategory = first == state.categories.end() ? nullptr : *first;
+                }
+                if (state.activeCategory)
+                    RibbonCategoryStates()[state.activeCategory].activationTime = ::GetTickCount();
             }
             pThis->m_pActiveCategory = state.activeCategory;
         }
@@ -1270,17 +1302,16 @@ extern "C" void MS_ABI impl__RemoveAllFromTabs_CMFCRibbonBar__QEAAXXZ(
     if (it == RibbonBarStates().end()) return;
     it->second.tabs.clear();
 }
-// CMFCRibbonBar::SetActiveMDIChild(CWnd*) -- retail (RVA 0xe0250) iterates the
-// tab elements (m_TabElements +0x620/+0x628) and writes pWnd's m_hWnd into
-// each tab that is kind-of the MDI tab group (element +0x270). The tab group
-// and the element slot are not modeled.
-// TODO(clean-room): transcribed partially -- the tab element group and its
-// +0x270 MDI-child slot are not modeled.
 // Symbol: ?SetActiveMDIChild@CMFCRibbonBar@@QEAAXPEAVCWnd@@@Z
 extern "C" void MS_ABI impl__SetActiveMDIChild_CMFCRibbonBar__QEAAXPEAVCWnd___Z(
-    CMFCRibbonBar* pThis, CWnd* /*pWnd*/)
-{
+    CMFCRibbonBar* pThis, CWnd* pWnd) {
     if (!pThis) return;
+    HWND child = pWnd ? pWnd->GetSafeHwnd() : nullptr;
+    for (auto& button : rb::Buttons(pThis).items) button.target = child;
+    for (auto* tab : g_ribbonBarStates[pThis].tabs) {
+        if (tab && rs::IsKindOf(tab, "CMFCRibbonCaptionButton") && rs::IsOwnObject(tab))
+            static_cast<rb::CaptionButton*>(tab)->target = child;
+    }
 }
 // CMFCRibbonBar::RemoveAllKeys() -- retail (RVA 0xe3160) removes and destroys
 // every key tip in m_arKeyElements (CArray at +0xb80). OpenMFC has no key-tip
@@ -1365,26 +1396,17 @@ extern "C" void MS_ABI impl__SetApplicationButton_CMFCRibbonBar__QEAAXPEAVCMFCRi
         pThis->m_sizeMainButton = CSize(0, 0);
     }
 }
-// CMFCRibbonBar::SetMaximizeMode(BOOL, CWnd*) -- retail (RVA 0xdffa0) returns
-// immediately when the mode is unchanged, otherwise it rebuilds the caption
-// buttons and re-links the system menu (unmodeled), then stores the mode into
-// m_bMaximizeMode, clears m_pHighlighted/m_pPressed, dispatches the
-// RecalcLayout virtual and repaints the bar (0x105). The declared-member tail
-// is reproduced.
-// TODO(clean-room): partially transcribed -- the caption-button rebuild and
-// system-menu re-linking are not modeled.
 // Symbol: ?SetMaximizeMode@CMFCRibbonBar@@QEAAXHPEAVCWnd@@@Z
 extern "C" void MS_ABI impl__SetMaximizeMode_CMFCRibbonBar__QEAAXHPEAVCWnd___Z(
-    CMFCRibbonBar* pThis, int bMax, CWnd* /*pWnd*/)
-{
-    if (!pThis) return;
-    if (pThis->m_bMaximizeMode == bMax) return;
-
+    CMFCRibbonBar* pThis, int bMax, CWnd* pWnd) {
+    if (!pThis || pThis->m_bMaximizeMode == bMax) return;
     pThis->m_bMaximizeMode = bMax;
+    impl__SetActiveMDIChild_CMFCRibbonBar__QEAAXPEAVCWnd___Z(pThis, bMax ? pWnd : nullptr);
+    rb::Buttons(pThis).items[1].SetID(bMax ? SC_RESTORE : SC_MAXIMIZE);
     pThis->m_pHighlighted = nullptr;
     pThis->m_pPressed = nullptr;
     impl__RecalcLayout_CMFCRibbonBar__UEAAXXZ(pThis);
-    pThis->RedrawWindow(nullptr, nullptr, 0x105);
+    if (pThis->GetSafeHwnd()) pThis->RedrawWindow(nullptr, nullptr, 0x105);
 }
 // CMFCRibbonBar::EnableKeyTips(BOOL) — retail is a single store:
 //     mov DWORD PTR [rcx+0x458],edx ; ret
@@ -1437,10 +1459,24 @@ CMFCRibbonBar::CMFCRibbonBar(BOOL bReplaceFrameCaption) {
     m_bKeyTips                = TRUE;  // 0x458, rbp (low half; 0x45c stays 0)
     m_bReplaceFrameCaption    = bReplaceFrameCaption;  // 0x468, the ctor arg
 
+    new (m_arContextCaptions) rb::Captions;
+    new (m_arCategories) rb::Categories;
+    new (m_arVisibleCategoriesSaved) rb::SavedIndices;
+    auto* group = new (m_CaptionButtons) rb::CaptionButtons;
+    constexpr UINT commands[] = {SC_MINIMIZE, SC_MAXIMIZE, SC_CLOSE};
+    for (int i = 0; i < 3; ++i) {
+        group->items[i].SetID(commands[i]);
+        group->items[i].SetParentRibbonBar(this);
+    }
     g_ribbonBarStates[this].quickAccessToolbar = OpenMfcCreateQuickAccess(*this);
     impl___0CMFCRibbonTabsGroup__QEAA_XZ(m_Tabs);
 }
 CMFCRibbonBar::~CMFCRibbonBar() {
+    DropCaptions(*this);
+    rb::Buttons(this).~CaptionButtons();
+    rb::Contexts(this).~CArray();
+    rb::CategoryArray(this).~CArray();
+    reinterpret_cast<rb::SavedIndices*>(m_arVisibleCategoriesSaved)->~CArray();
     impl___1CMFCRibbonTabsGroup__UEAA_XZ(m_Tabs);
     impl___1CMFCRibbonQuickAccessToolBar__UEAA_XZ(m_QAToolbar);
     if (m_hWnd) ::RemoveWindowSubclass(m_hWnd, RibbonWindowSubclass, reinterpret_cast<UINT_PTR>(this));
@@ -1474,7 +1510,7 @@ CMFCRibbonCategory* CMFCRibbonBar::AddCategory(const wchar_t* lpszName, unsigned
         if (!categoryClass->IsDerivedFrom(RUNTIME_CLASS(CMFCRibbonCategory))) return nullptr;
         category.reset(static_cast<CMFCRibbonCategory*>(categoryClass->CreateObject()));
     } else {
-        category.reset(new (std::nothrow) CMFCRibbonCategory);
+        category.reset(OpenMfcNewRibbonCategory());
     }
     if (!category) return nullptr;
     category->CommonInit(this, lpszName, uiSmallImage, uiLargeImage, sizeSmall, sizeLarge);
@@ -1485,6 +1521,7 @@ CMFCRibbonCategory* CMFCRibbonBar::AddCategory(const wchar_t* lpszName, unsigned
     state.ownedCategories.insert(category.get());
     const auto insertPos = nInsertAt >= 0 && nInsertAt < static_cast<int>(state.categories.size())
         ? state.categories.begin() + nInsertAt : state.categories.end();
+    rb::CategoryArray(this).InsertAt(insertPos - state.categories.begin(), category.get());
     state.categories.insert(insertPos, category.get());
     if (!state.activeCategory) {
         m_pActiveCategory = state.activeCategory = category.get();
@@ -1496,6 +1533,7 @@ BOOL CMFCRibbonBar::AddCategory(CMFCRibbonCategory* pCategory) {
     if (!pCategory) return FALSE;
     RibbonBarState& state = g_ribbonBarStates[this];
     if (std::find(state.categories.begin(), state.categories.end(), pCategory) == state.categories.end()) {
+        rb::CategoryArray(this).Add(pCategory);
         state.categories.push_back(pCategory);
     }
     state.ownedCategories.insert(pCategory);
@@ -1908,64 +1946,44 @@ extern "C" long MS_ABI impl__accNavigate_CMFCRibbonBar__UEAAJJUtagVARIANT__PEAU2
     }
 }
 
-// CMFCRibbonBar::ActivateContextCategory(UINT) -- retail (RVA 0xdb9a0):
-// returns FALSE at once for uiContextID == 0, otherwise scans m_arCategories
-// (m_pData +0xb58 / m_nSize +0xb60) for the first category whose context ID
-// (+0xac) equals uiContextID and whose visible flag (+0xa8) is set, calls the
-// bar's vtable+0x668 virtual (SetActiveCategory) on it and returns TRUE.
-// OpenMFC keeps its categories in the ribbon side table, not in the
-// m_arCategories blob, and CMFCRibbonCategory models neither a context ID nor
-// a visibility flag, so no category can ever match.
-// TODO(clean-room): partially transcribed -- category context IDs (+0xac) and
-// visibility (+0xa8) are not modeled.
 // Symbol: ?ActivateContextCategory@CMFCRibbonBar@@QEAAHI@Z
 extern "C" int MS_ABI impl__ActivateContextCategory_CMFCRibbonBar__QEAAHI_Z(
-    CMFCRibbonBar* pThis, unsigned int /*uiContextID*/)
-{
-    if (!pThis) return FALSE;
+    CMFCRibbonBar* pThis, unsigned int uiContextID) {
+    if (!pThis || !uiContextID) return FALSE;
+    for (int i = 0; i < pThis->GetCategoryCount(); ++i) {
+        auto* category = pThis->GetCategory(i);
+        if (rb::Visible(category) && OpenMfcCategoryContext(category).id == uiContextID)
+            return pThis->SetActiveCategory(category, TRUE);
+    }
     return FALSE;
 }
 
-// CMFCRibbonBar::AddContextCategory(LPCTSTR lpszName, LPCTSTR lpszContextName,
-// UINT uiContextID, AFX_RibbonCategoryColor clrContext, UINT uiSmallImagesResID,
-// UINT uiLargeImagesResID, CSize sizeSmallImage, CSize sizeLargeImage,
-// CRuntimeClass* pRTI) -- retail (RVA 0xda650 in mfc140u; the ANSI twin is
-// 0xdb270 in mfc140), transcribed:
-//     if (lpszContextName == NULL || uiContextID == 0) AfxThrowInvalidArgException();
-//     pCat = AddCategory(lpszName, uiSmallImagesResID, uiLargeImagesResID,
-//                        sizeSmallImage, sizeLargeImage, -1, pRTI);       // 0xda450 mfc140u
-//     if (pCat == NULL) return NULL;
-//     pCat->m_bIsVisible = FALSE;                                          // +0xa8
-//     for each caption in m_arContextCaptions (+0xb30/+0xb38):
-//         if (caption->m_uiID /*+0x274*/ == uiContextID) {
-//             caption->m_strText /*+0xa0*/ = lpszContextName;   // wcslen + the non-exported assign at 0x2e30
-//             caption->m_Color   /*+0x270*/ = clrContext;  goto stamp;
-//         }
-//     caption = new CMFCRibbonContextCaption(lpszContextName, uiContextID, clrContext);  // 0x280 bytes, ctor 0xd7e30
-//     caption->m_pRibbonBar /*+0xd8*/ = this;
-//     m_arContextCaptions.Add(caption);
-//   stamp:
-//     pCat->m_Color /*+0x258*/ = clrContext;  pCat->m_uiContextID /*+0xac*/ = uiContextID;
-//     return pCat;
-// The category is created hidden and only becomes a tab when
-// ActivateContextCategory/ShowContextCategories flips +0xa8. OpenMFC's
-// CMFCRibbonCategory has no visibility, context-id or colour member (it is 80
-// bytes; all three offsets lie beyond it) and models no context captions, so
-// a category created through the side-table AddCategory here would be an
-// always-visible ordinary tab -- the opposite of what the caller asked for.
-// Left unimplemented as the smaller error. The generated parameter list was
-// replaced with the one the mangled name describes.
-// TODO(clean-room): not transcribed -- category visibility (+0xa8), context
-// ID (+0xac), colour (+0x258) and the context-caption array are not modeled.
 // Symbol: ?AddContextCategory@CMFCRibbonBar@@QEAAPEAVCMFCRibbonCategory@@PEB_W0IW4AFX_RibbonCategoryColor@@IIVCSize@@2PEAUCRuntimeClass@@@Z
 extern "C" CMFCRibbonCategory* MS_ABI impl__AddContextCategory_CMFCRibbonBar__QEAAPEAVCMFCRibbonCategory__PEB_W0IW4AFX_RibbonCategoryColor__IIVCSize__2PEAUCRuntimeClass___Z(
-    CMFCRibbonBar* pThis, const wchar_t* /*lpszName*/, const wchar_t* /*lpszContextName*/,
-    unsigned int /*uiContextID*/, int /*clrContext*/, unsigned int /*uiSmallImagesResID*/,
-    unsigned int /*uiLargeImagesResID*/, CSize /*sizeSmallImage*/, CSize /*sizeLargeImage*/,
-    CRuntimeClass* /*pRTI*/)
-{
-    if (!pThis) return nullptr;
-    return nullptr;
+    CMFCRibbonBar* pThis, const wchar_t* lpszName, const wchar_t* lpszContextName,
+    unsigned int uiContextID, int clrContext, unsigned int uiSmallImagesResID,
+    unsigned int uiLargeImagesResID, CSize sizeSmallImage, CSize sizeLargeImage,
+    CRuntimeClass* pRTI) {
+    if (!pThis || !lpszContextName || !uiContextID) return nullptr;
+    auto* category = pThis->AddCategory(lpszName, uiSmallImagesResID, uiLargeImagesResID,
+                                        sizeSmallImage, sizeLargeImage, -1, pRTI);
+    if (!category) return nullptr;
+    auto& context = OpenMfcCategoryContext(category);
+    context.id = uiContextID;
+    context.color = clrContext;
+    ShowTab(category, FALSE);
+    auto* caption = rb::Caption(pThis, uiContextID);
+    if (caption) {
+        caption->SetText(lpszContextName);
+        caption->color = clrContext;
+    } else {
+        auto created = std::make_unique<rb::ContextCaption>(lpszContextName, uiContextID, clrContext);
+        created->SetParentRibbonBar(pThis);
+        rb::Contexts(pThis).Add(created.get());
+        created.release();
+    }
+    if (pThis->m_pActiveCategory == category) pThis->SetActiveCategory(nullptr, FALSE);
+    return category;
 }
 
 // CMFCRibbonBar::AddMainCategory(LPCTSTR lpszName, UINT uiSmallImagesResID,
@@ -2027,29 +2045,18 @@ extern "C" void* MS_ABI impl__AddPrintPreviewCategory_CMFCRibbonBar__QEAAPEAVCMF
     return nullptr;
 }
 
-// CMFCRibbonBar::AddQATOnlyCategory(const wchar_t*, UINT, CSize) -- retail
-// (RVA 0xda7c0 in mfc140u; the ANSI twin is 0xdb3e0 in mfc140) is a
-// two-liner, re-read from the mfc140u listing:
-//     pCat = AddCategory(lpszName, uiSmallImagesResID, 0, sizeSmallImage,
-//                        CSize(32, 32), -1, NULL);            // 0xda450 mfc140u
-//     if (pCat != NULL) pCat->m_bIsVisible /*+0xa8*/ = FALSE;
-// The whole point of the call is the second line: the category exists only to
-// host quick-access-toolbar commands and must never appear as a tab.
-// CMFCRibbonCategory has no visibility member in OpenMFC (see the note on
-// GetVisibleCategoryCount above), so a category created here would be
-// indistinguishable from a normal tab and would be counted and shown as one.
-// Leaving it unimplemented is the smaller error.
-// The generated parameter list was replaced with the one the mangled name
-// describes (this, name, resource id, CSize by value).
-// TODO(clean-room): partially transcribed -- the category visibility flag
-// (+0xa8) is not modeled.
 // Symbol: ?AddQATOnlyCategory@CMFCRibbonBar@@QEAAPEAVCMFCRibbonCategory@@PEB_WIVCSize@@@Z
 extern "C" CMFCRibbonCategory* MS_ABI impl__AddQATOnlyCategory_CMFCRibbonBar__QEAAPEAVCMFCRibbonCategory__PEB_WIVCSize___Z(
-    CMFCRibbonBar* pThis, const wchar_t* /*lpszName*/, unsigned int /*uiSmallImagesResID*/,
-    CSize /*sizeSmallImage*/)
-{
+    CMFCRibbonBar* pThis, const wchar_t* lpszName, unsigned int uiSmallImagesResID,
+    CSize sizeSmallImage) {
     if (!pThis) return nullptr;
-    return nullptr;
+    auto* category = pThis->AddCategory(lpszName, uiSmallImagesResID, 0, sizeSmallImage, CSize(32,32), -1, nullptr);
+    if (category) {
+        ShowTab(category, FALSE);
+        OpenMfcCategoryContext(category).qatOnly = true;
+        if (pThis->m_pActiveCategory == category) pThis->SetActiveCategory(nullptr, FALSE);
+    }
+    return category;
 }
 
 // CMFCRibbonBar::CalcFixedLayout(BOOL, BOOL) -- retail (RVA 0xda8e0). CSize
@@ -3650,51 +3657,17 @@ extern "C" void MS_ABI impl__SetWindows7Look_CMFCRibbonBar__QEAAXHH_Z(
     }
 }
 
-// CMFCRibbonBar::ShowCategory(int nIndex, BOOL bShow) -- retail (RVA 0xdb870
-// in mfc140; not in this host's mfc140u map), transcribed in full:
-//     if (nIndex < 0 || nIndex >= m_arCategories.GetSize()) return;   // +0xb60
-//     m_arCategories[nIndex]->m_bIsVisible = bShow;                   // +0xb58, +0xa8
-// (The second bounds check that throws AfxThrowInvalidArgException is
-// CArray::operator[]'s own and can never fire after the first.)
-// OpenMFC's categories are kept in the ribbon side table, not in
-// m_arCategories, and CMFCRibbonCategory has no visibility member (+0xa8 lies
-// beyond its 80 bytes), so there is nothing to write. The generated
-// parameter list dropped `this`; it is restored.
-// TODO(clean-room): not transcribed -- category visibility (+0xa8) is not
-// modeled.
 // Symbol: ?ShowCategory@CMFCRibbonBar@@QEAAXHH@Z
-extern "C" void MS_ABI impl__ShowCategory_CMFCRibbonBar__QEAAXHH_Z(CMFCRibbonBar* pThis, int /*nIndex*/, int /*bShow*/)
-{
+extern "C" void MS_ABI impl__ShowCategory_CMFCRibbonBar__QEAAXHH_Z(CMFCRibbonBar* pThis, int nIndex, int bShow) {
     if (!pThis) return;
+    ShowTab(pThis->GetCategory(nIndex), bShow);
+    if (pThis->GetSafeHwnd()) LayoutRibbonCombos(*pThis);
 }
 
-// CMFCRibbonBar::ShowContextCategories(UINT uiContextID, BOOL bShow) --
-// retail (RVA 0xdb8b0 in mfc140; not in this host's mfc140u map),
-// transcribed in full:
-//     if (uiContextID == 0) return;
-//     BOOL bActiveHidden = FALSE;
-//     for each cat in m_arCategories (+0xb58/+0xb60):
-//         if (cat->m_uiContextID /*+0xac*/ == uiContextID) {
-//             cat->m_bIsVisible /*+0xa8*/ = bShow;
-//             if (!bShow && cat == m_pActiveCategory /*+0xb08*/) bActiveHidden = TRUE;
-//         }
-//     if (!bActiveHidden) return;
-//     for each cat in m_arCategories:
-//         if (cat->m_bIsVisible) { this->SetActiveCategory(cat, FALSE); return; }  // vtable +0x668
-//     m_pActiveCategory = NULL;
-// (The loop increment is the constant 1 held in esi -- the back-edge lands
-// after the `lea 0x1(%r10),%esi` -- so the cmove into r10d does not change
-// the stride.) Category context IDs and visibility are not members of
-// OpenMFC's CMFCRibbonCategory and the categories do not live in
-// m_arCategories, so nothing here can be reproduced. The generated
-// parameter list dropped `this`; it is restored.
-// TODO(clean-room): not transcribed -- category context IDs (+0xac) and
-// visibility (+0xa8) are not modeled.
 // Symbol: ?ShowContextCategories@CMFCRibbonBar@@QEAAXIH@Z
 extern "C" void MS_ABI impl__ShowContextCategories_CMFCRibbonBar__QEAAXIH_Z(
-    CMFCRibbonBar* pThis, unsigned int /*uiContextID*/, int /*bShow*/)
-{
-    if (!pThis) return;
+    CMFCRibbonBar* pThis, unsigned int uiContextID, int bShow) {
+    if (uiContextID) ChangeContexts(pThis, uiContextID, bShow);
 }
 
 // CMFCRibbonBar::ShowKeyTips(BOOL bRepos) -- retail (RVA 0xe3ed0 in mfc140;

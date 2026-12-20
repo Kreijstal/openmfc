@@ -2,6 +2,16 @@
 
 #include "detail/RibbonPanelSupport.h"
 
+struct RibbonCategoryContext {
+    BOOL visible = TRUE;
+    UINT id = 0;
+    int color = 0;
+    DWORD_PTR data = 0;
+    bool qatOnly = false;
+};
+CMFCRibbonCategory* OpenMfcNewRibbonCategory();
+RibbonCategoryContext& OpenMfcCategoryContext(const CMFCRibbonCategory*);
+
 RECT OpenMfcPanelRect(const CMFCRibbonPanel*);
 int OpenMfcPanelPreferredWidth(const CMFCRibbonPanel*);
 void OpenMfcLayoutRibbonCategory(CMFCRibbonCategory*, CDC*, CRect);

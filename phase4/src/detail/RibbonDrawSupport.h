@@ -2,6 +2,8 @@
 
 #include "detail/RibbonElementSideState.h"
 
+int OpenMfcAddRibbonCommand(void* commandsListBox, CMFCRibbonBaseElement* item);
+
 namespace openmfc::ribbon_side {
 
 // Commands in a customization list use the list's label and selection colours.

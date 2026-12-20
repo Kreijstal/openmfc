@@ -268,6 +268,108 @@ void CheckCategory(void* bar, void* category) {
     CHECK(find(category, 955, FALSE) == extra);
 }
 
+void CheckCommands(void* bar, void* category) {
+    auto find = method<void*(void*, UINT, int)>("?FindByID@CMFCRibbonCategory@@QEBAPEAVCMFCRibbonBaseElement@@IH@Z");
+    auto findData = method<void*(void*, DWORD_PTR)>("?FindByData@CMFCRibbonButton@@MEAAPEAVCMFCRibbonBaseElement@@_K@Z");
+    auto setMenu = method<void(void*, HMENU, int, int)>("?SetMenu@CMFCRibbonButton@@QEAAXPEAUHMENU__@@HH@Z");
+    auto subItem = method<int(void*, UINT)>("?FindSubItemIndexByID@CMFCRibbonButton@@QEBAHI@Z");
+    auto show = method<void(void*)>("?OnShowPopupMenu@CMFCRibbonButton@@MEAAXXZ");
+    auto close = method<void(void*)>("?ClosePopupMenu@CMFCRibbonButton@@UEAAXXZ");
+    auto dropped = method<void*(void*)>("?GetDroppedDown@CMFCRibbonBar@@UEAAPEAVCMFCRibbonBaseElement@@XZ");
+    void* button = find(category, 103, TRUE);
+    CHECK(button);
+    HMENU menu = ::CreatePopupMenu();
+    HMENU sub = ::CreatePopupMenu();
+    CHECK(::AppendMenuW(menu, MF_STRING, 405, L"&Paste special"));
+    CHECK(::AppendMenuW(menu, MF_SEPARATOR, 0, nullptr));
+    CHECK(::AppendMenuW(sub, MF_STRING, 406, L"Plain text"));
+    CHECK(::AppendMenuW(menu, MF_POPUP, reinterpret_cast<UINT_PTR>(sub), L"Format"));
+    MENUITEMINFOW info{sizeof info};
+    info.fMask = MIIM_DATA;
+    info.dwItemData = 0xabcdef012345ULL;
+    CHECK(::SetMenuItemInfoW(sub, 0, TRUE, &info));
+    setMenu(button, menu, TRUE, FALSE);
+    ::DestroyMenu(menu);
+    CHECK(subItem(button, 405) == 0 && subItem(button, 406) == -1);
+    auto* nested = find(category, 406, TRUE);
+    CHECK(nested && findData(button, info.dwItemData) == nested);
+
+    alignas(8) BYTE cmdUI[72]{};
+    method<void*(void*)>("??0CMFCRibbonCmdUI@@QEAA@XZ")(cmdUI);
+    std::memcpy(cmdUI + 64, &button, sizeof button);
+    auto enable = method<void(void*, int)>("?Enable@CMFCRibbonCmdUI@@UEAAXH@Z");
+    enable(cmdUI, FALSE);
+    show(button);
+    CHECK(!dropped(bar));
+    enable(cmdUI, TRUE);
+    show(button);
+    CHECK(dropped(bar) == button);
+    close(button);
+    CHECK(!dropped(bar));
+
+    auto listCtor = method<void*(void*, void*, int, int, int)>(
+        "??0CMFCRibbonCommandsListBox@@QEAA@PEAVCMFCRibbonBar@@HHH@Z");
+    auto listDtor = method<void(void*)>("??1CMFCRibbonCommandsListBox@@UEAA@XZ");
+    auto populate = method<void(void*, void*)>("?FillFromCategory@CMFCRibbonCommandsListBox@@QEAAXPEAVCMFCRibbonCategory@@@Z");
+    auto index = method<int(void*, UINT)>("?GetCommandIndex@CMFCRibbonCommandsListBox@@QEBAHI@Z");
+    auto selected = method<void*(void*)>("?GetSelected@CMFCRibbonCommandsListBox@@QEBAPEAVCMFCRibbonBaseElement@@XZ");
+    auto add = method<int(void*, void*, int, int)>("?AddCommand@CMFCRibbonCommandsListBox@@QEAAHPEAVCMFCRibbonBaseElement@@HH@Z");
+    alignas(8) BYTE box[0x108]{};
+    CHECK(listCtor(box, bar, TRUE, TRUE, FALSE) == box);
+    HWND window = ::CreateWindowW(L"LISTBOX", L"", WS_POPUP | LBS_HASSTRINGS, 0, 0, 180, 400,
+                                   nullptr, nullptr, nullptr, nullptr);
+    CHECK(window);
+    std::memcpy(box + 0x40, &window, sizeof window);
+    populate(box, category);
+    CHECK(index(box, 103) >= 0 && index(box, 955) >= 0);
+    CHECK(index(box, 406) >= 0 && !add(box, button, TRUE, TRUE));
+    ::SendMessageW(window, LB_SETCURSEL, index(box, 406), 0);
+    CHECK(selected(box) == nested);
+    ::DestroyWindow(window);
+    std::memset(box + 0x40, 0, sizeof window);
+    listDtor(box);
+    setMenu(button, nullptr, FALSE, FALSE);
+    CHECK(!find(category, 406, TRUE));
+}
+
+void CheckContexts(void* bar, void* home) {
+    auto add = method<void*(void*, LPCWSTR, LPCWSTR, UINT, int, UINT, UINT, SIZE, SIZE, void*)>(
+        "?AddContextCategory@CMFCRibbonBar@@QEAAPEAVCMFCRibbonCategory@@PEB_W0IW4AFX_RibbonCategoryColor@@IIVCSize@@2PEAUCRuntimeClass@@@Z");
+    auto qat = method<void*(void*, LPCWSTR, UINT, SIZE)>(
+        "?AddQATOnlyCategory@CMFCRibbonBar@@QEAAPEAVCMFCRibbonCategory@@PEB_WIVCSize@@@Z");
+    auto visible = method<int(void*)>("?GetVisibleCategoryCount@CMFCRibbonBar@@QEBAHXZ");
+    auto count = method<int(void*)>("?GetVisibleContextCaptionCount@CMFCRibbonBar@@QEAAHXZ");
+    auto children = method<int(void*)>("?GetContextCategoryCount@CMFCRibbonContextCaption@@QEAAHXZ");
+    auto show = method<void(void*, UINT, int)>("?ShowContextCategories@CMFCRibbonBar@@QEAAXIH@Z");
+    auto activate = method<int(void*, UINT)>("?ActivateContextCategory@CMFCRibbonBar@@QEAAHI@Z");
+    auto hide = method<int(void*)>("?HideAllContextCategories@CMFCRibbonBar@@QEAAHXZ");
+    auto caption = method<void*(void*, UINT)>(
+        "?FindContextCaption@CMFCRibbonBar@@IEBAPEAVCMFCRibbonContextCaption@@I@Z");
+    auto action = method<HRESULT(void*, VARIANT)>(
+        "?accDoDefaultAction@CMFCRibbonContextCaption@@MEAAJUtagVARIANT@@@Z");
+    auto find = method<int(void*, DWORD)>("?FindCategoryIndexByData@CMFCRibbonBar@@QEBAHK@Z");
+    CHECK(qat(bar, L"Extra", 0, {16,16}));
+    auto* a = add(bar, L"Draw", L"Shapes", 37, 3, 0, 0, {16,16}, {32,32}, nullptr);
+    auto* b = add(bar, L"Brushes", L"Shapes", 37, 3, 0, 0, {16,16}, {32,32}, nullptr);
+    CHECK(a && b && field<INT_PTR>(bar, 0xb60) == 4);
+    CHECK(field<void**>(bar, 0xb58)[3] == b && field<UINT>(a, 0xac) == 37);
+    DWORD_PTR data = 925;
+    std::memcpy(static_cast<BYTE*>(b) + 0xb8, &data, sizeof data);
+    CHECK(find(bar, 925) == 3 && find(bar, 11) == -1);
+    void* group = caption(bar, 37);
+    CHECK(group && !caption(bar, 36) && field<UINT>(group, 0x274) == 37);
+    CHECK(visible(bar) == 1 && count(bar) == 0 && children(group) == 0 && !activate(bar, 37));
+    show(bar, 37, TRUE);
+    CHECK(visible(bar) == 3 && count(bar) == 1 && children(group) == 2);
+    CHECK(activate(bar, 37) && field<void*>(bar, 0xb08) == a);
+    VARIANT child{};
+    child.vt = VT_I4;
+    child.lVal = 2;
+    CHECK(action(group, child) == S_OK && field<void*>(bar, 0xb08) == b);
+    CHECK(hide(bar) && !hide(bar));
+    CHECK(visible(bar) == 1 && count(bar) == 0 && field<void*>(bar, 0xb08) == home);
+}
+
 void CheckTabs() {
     auto ctor = method<void*(void*, int)>("??0CMFCRibbonBar@@QEAA@H@Z");
     auto dtor = method<void(void*)>("??1CMFCRibbonBar@@UEAA@XZ");
@@ -293,6 +395,7 @@ void CheckTabs() {
     void* tab = hit(bar, {2, 2}, TRUE, FALSE);
     CHECK(tab);
     CheckCategory(bar, home);
+    CheckCommands(bar, home);
     LONG x, y, width, height;
     VARIANT child{};
     child.vt = VT_I4;
@@ -340,6 +443,7 @@ void CheckTabs() {
     ::VariantClear(&adjacent);
 
     CheckQuickAccess(bar);
+    CheckContexts(bar, home);
     std::memset(bar + 0x40, 0, sizeof window);
     ::DestroyWindow(window);
     dtor(bar);

@@ -612,6 +612,10 @@ extern "C" void MS_ABI impl__SetParentRibbonBar_CMFCRibbonButtonsGroup__MEAAXPEA
 
 
 namespace openmfc::ribbon_side {
+extern "C" void MS_ABI impl__OnAfterChangeRect_CMFCRibbonButton__MEAAXPEAVCDC___Z(
+    CMFCRibbonButton*, CDC*);
+extern "C" void MS_ABI impl__OnDraw_CMFCRibbonSeparator__MEAAXPEAVCDC___Z(CMFCRibbonSeparator*, CDC*);
+
 CSize MeasureElement(CMFCRibbonBaseElement* element, CDC* dc) {
     CSize size;
     if (!element || !State(element).bIsVisible) return size;
@@ -632,9 +636,10 @@ CSize MeasureElement(CMFCRibbonBaseElement* element, CDC* dc) {
     // image or a text label. Measure the same content DrawElement will use.
     const CSize text = MeasureRibbonText(element, dc);
     const CSize image = element->GetImageSize(CMFCRibbonBaseElement::RibbonImageSmall);
+    const int arrow = KindOf(element) == OwnKind::Button && !State(element).items.empty() ? 14 : 0;
     if (image.cx > 0 && State(element).pParentGroup)
-        return CSize(image.cx + 6, image.cy + 6);
-    return CSize(std::max(22, text.cx + image.cx + 8), std::max(text.cy, image.cy) + 6);
+        return CSize(image.cx + 6 + arrow, image.cy + 6);
+    return CSize(std::max(22, text.cx + image.cx + 8 + arrow), std::max(text.cy, image.cy) + 6);
 }
 
 void PlaceElement(CMFCRibbonBaseElement* element, CDC* dc, RECT bounds) {
@@ -650,6 +655,8 @@ void PlaceElement(CMFCRibbonBaseElement* element, CDC* dc, RECT bounds) {
             static_cast<CMFCRibbonButtonsGroup*>(element), dc);
     } else if (IsKindOf(element, "CMFCRibbonComboBox")) {
         static_cast<CMFCRibbonComboBox*>(element)->SetRect(CRect(bounds));
+    } else if (KindOf(element) == OwnKind::Button) {
+        impl__OnAfterChangeRect_CMFCRibbonButton__MEAAXPEAVCDC___Z(static_cast<CMFCRibbonButton*>(element), dc);
     }
 }
 
@@ -669,13 +676,23 @@ void DrawElement(CMFCRibbonBaseElement* element, CDC* dc) {
         static_cast<CMFCRibbonComboBox*>(element)->OnDraw(dc);
         return;
     }
+    if (IsKindOf(element, "CMFCRibbonSeparator")) {
+        impl__OnDraw_CMFCRibbonSeparator__MEAAXPEAVCDC___Z(static_cast<CMFCRibbonSeparator*>(element), dc);
+        return;
+    }
     const auto& state = State(element);
     if (state.bIsHighlighted || state.bIsPressed || state.bIsChecked) {
         ::FillRect(hdc, &rect, ::GetSysColorBrush(COLOR_3DLIGHT));
         ::FrameRect(hdc, &rect, ::GetSysColorBrush(COLOR_3DSHADOW));
     }
     const CSize image = element->GetImageSize(CMFCRibbonBaseElement::RibbonImageSmall);
-    const bool imageOnly = state.pParentGroup && image.cx > 0;
+    if (!state.items.empty() && KindOf(element) == OwnKind::Button) {
+        RECT arrow{std::max(rect.left, rect.right - 14), rect.top, rect.right, rect.bottom};
+        ::DrawFrameControl(hdc, &arrow, DFC_SCROLL, DFCS_SCROLLDOWN | DFCS_FLAT |
+                          (state.bIsDisabled ? DFCS_INACTIVE : 0));
+        rect.right = arrow.left;
+    }
+    const bool imageOnly = (state.pParentGroup || state.bQuickAccessMode) && image.cx > 0;
     if (image.cx > 0) {
         const int x = imageOnly ? (rect.left + rect.right - image.cx) / 2 : rect.left + 3;
         const int y = (rect.top + rect.bottom - image.cy) / 2;

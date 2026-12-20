@@ -29,6 +29,10 @@ namespace rs = openmfc::ribbon_side;
 // Keep geometry and mouse tracking alongside the compact panel. Member offsets
 // in the retail panel exceed the size of instances allocated by this DLL.
 // Child geometry and interaction flags are shared with button groups.
+extern "C" void MS_ABI impl__OnLButtonDown_CMFCRibbonButton__MEAAXVCPoint___Z(CMFCRibbonButton*, long long);
+extern "C" void MS_ABI impl__OnLButtonUp_CMFCRibbonButton__MEAAXVCPoint___Z(CMFCRibbonButton*, long long);
+extern "C" void MS_ABI impl__OnLButtonDown_CMFCRibbonDefaultPanelButton__UEAAXVCPoint___Z(void*, long long);
+
 namespace {
 
 struct PanelExtraState {
@@ -320,11 +324,7 @@ extern "C" void MS_ABI impl___1CMFCRibbonPanel__UEAA_XZ(void* pThis) {
 // Symbol: ?Add@CMFCRibbonPanel@@UEAAXPEAVCMFCRibbonBaseElement@@@Z
 extern "C" void MS_ABI impl__Add_CMFCRibbonPanel__UEAAXPEAVCMFCRibbonBaseElement___Z(
     CMFCRibbonPanel* pThis, CMFCRibbonBaseElement* pElement) {
-    if (!pThis || !pElement) return;
-    std::lock_guard<std::mutex> lock(g_ribbonMutex);
-    auto& state = g_ribbonPanels[pThis];
-    state.elements.push_back(pElement);
-    state.ownedElements.insert(pElement);
+    if (pThis && pElement) pThis->Add(pElement);
 }
 // Symbol: ?AddSeparator@CMFCRibbonPanel@@UEAAXXZ
 extern "C" void MS_ABI impl__AddSeparator_CMFCRibbonPanel__UEAAXXZ(CMFCRibbonPanel* pThis) {
@@ -627,8 +627,26 @@ CMFCRibbonPanel::~CMFCRibbonPanel() {
     ClearRibbonPanelState(this);
     ErasePanelExtras(this);
 }
+namespace {
+void AttachToPanel(CMFCRibbonPanel* panel, CMFCRibbonBaseElement* item) {
+    for (const auto& entry : openmfc::ribbon_state::RibbonCategoryStates()) {
+        const auto& panels = entry.second.panels;
+        if (std::find(panels.begin(), panels.end(), panel) != panels.end()) {
+            auto* category = const_cast<CMFCRibbonCategory*>(entry.first);
+            rs::CallSetParentCategory(item, category);
+            rs::CallSetParentRibbonBar(item, category->GetParentRibbonBar());
+            break;
+        }
+    }
+    auto& state = PanelExtras()[panel];
+    if (state.parentMenu) rs::CallSetParentMenu(item, state.parentMenu);
+    state.preferredWidth = 0;
+}
+}
+
 void CMFCRibbonPanel::Add(CMFCRibbonBaseElement* pElem) {
     if (!pElem) return;
+    AttachToPanel(this, pElem);
     RibbonPanelState& state = g_ribbonPanelStates[this];
     state.elements.push_back(pElem);
     state.ownedElements.insert(pElem);
@@ -1294,41 +1312,20 @@ extern "C" int MS_ABI impl__HitTestEx_CMFCRibbonPanel__UEBAHVCPoint___Z(
     return -1;
 }
 
-// CMFCRibbonPanel::Insert(CMFCRibbonBaseElement*, int) -- retail (RVA
-// 0x1173d0), transcribed:
-//     if (nIndex == -1) nIndex = m_arElements.GetSize();
-//     if (nIndex < 0 || nIndex > m_arElements.GetSize()) return FALSE;
-//     pElem->SetParentCategory(<pointer at +0x158>);        // vtable +0x2d8
-//     if (!pElem-><vtable +0x338>() && <flag at +0xb0>)     // cached panel flag
-//         for (i ...) if (!m_arElements[i]-><vtable +0x338>()) { <+0xb0> = 0; break; }
-//     if (nIndex == m_arElements.GetSize()) m_arElements.Add(pElem);
-//     else                                  m_arElements.InsertAt(nIndex, pElem);
-//     return TRUE;
-// The bounds contract (including nIndex == -1 meaning "append") and the
-// insertion are transcribed exactly.  The parent-category link (+0x158) and
-// the cached +0xb0 flag are not declared by the clean-room CMFCRibbonPanel,
-// so neither is updated.
-// Ownership: the element joins the panel's owned set, exactly as
-// CMFCRibbonPanel::Add above -- retail's panel destructor likewise deletes
-// every element held in m_arElements.
-// TODO(clean-room): partially transcribed -- the parent-category link and the
-// cached +0xb0 flag are not modeled.
 // Symbol: ?Insert@CMFCRibbonPanel@@UEAAHPEAVCMFCRibbonBaseElement@@H@Z
 extern "C" int MS_ABI impl__Insert_CMFCRibbonPanel__UEAAHPEAVCMFCRibbonBaseElement__H_Z(
-    CMFCRibbonPanel* pThis, CMFCRibbonBaseElement* pElem, int nIndex)
-{
-    if (!pThis) return 0;
-
-    std::lock_guard<std::mutex> lock(RibbonMutex());
+    CMFCRibbonPanel* pThis, CMFCRibbonBaseElement* pElem, int nIndex) {
+    if (!pThis) return FALSE;
     auto& state = RibbonPanelStates()[pThis];
-    const int nCount = static_cast<int>(state.elements.size());
-
-    if (nIndex == -1) nIndex = nCount;
-    if (nIndex < 0 || nIndex > nCount) return 0;
-
+    const int count = static_cast<int>(state.elements.size());
+    if (nIndex == -1) nIndex = count;
+    if (nIndex < 0 || nIndex > count) return FALSE;
+    if (pElem) {
+        AttachToPanel(pThis, pElem);
+        state.ownedElements.insert(pElem);
+    }
     state.elements.insert(state.elements.begin() + nIndex, pElem);
-    if (pElem) state.ownedElements.insert(pElem);
-    return 1;
+    return TRUE;
 }
 
 // CMFCRibbonPanel::InsertSeparator(int) -- retail (RVA 0x1174f0),
@@ -1453,79 +1450,43 @@ extern "C" void MS_ABI impl__MakeGalleryItemVisible_CMFCRibbonPanel__QEAAXPEAVCM
     // m_pScrollBar is 0: no SetScrollPos.
 }
 
-// CMFCRibbonPanel::MouseButtonDown(CPoint point) -- retail (mfc140u RVA
-// 0x11aa30), transcribed:
-//     m_bMouseIsDown = TRUE;
-//     if (m_pHighlighted == NULL) return NULL;
-//     if (!m_pHighlighted->HasMenu()                                     // element +0x280
-//         || !m_pHighlighted->IsKindOf(RUNTIME_CLASS(CMFCRibbonButton))  // 0x300a80
-//         || ((CMFCRibbonButton*)m_pHighlighted)->m_rectMenu.IsRectEmpty() // +0x1a8
-//         || !m_rectMenu.PtInRect(point)) {
-//         m_pHighlighted->m_bIsPressed = TRUE;                           // +0x144
-//         RedrawElement(m_pHighlighted);                                 // own +0x220
-//     }
-//     HWND hWndParentMenu = m_pParentMenuBar ? m_pParentMenuBar->m_hWnd : NULL;
-//     m_pHighlighted->OnLButtonDown(point);                              // element +0x430
-//     if (hWndParentMenu != NULL && !::IsWindow(hWndParentMenu)) return NULL;
-//     return m_pHighlighted;
-// The base HasMenu slot target is mfc140u 0x71e0 (`return FALSE`), so the
-// pressed branch is the one taken; the m_bIsPressed write is skipped (element
-// members are unmodeled, see the top of this file).  m_pParentMenuBar is 0.
-// OnLButtonDown is the exported base thunk.  Retail re-reads m_pHighlighted
-// after OnLButtonDown; it is re-read from the side table here as well.
 // Symbol: ?MouseButtonDown@CMFCRibbonPanel@@MEAAPEAVCMFCRibbonBaseElement@@VCPoint@@@Z
 extern "C" CMFCRibbonBaseElement* MS_ABI impl__MouseButtonDown_CMFCRibbonPanel__MEAAPEAVCMFCRibbonBaseElement__VCPoint___Z(
-    CMFCRibbonPanel* pThis, long long point)
-{
+    CMFCRibbonPanel* pThis, long long point) {
     if (!pThis) return nullptr;
-    CMFCRibbonBaseElement* pHot;
-    {
-        std::lock_guard<std::mutex> lock(PanelExtrasMutex());
-        PanelExtraState& st = PanelExtras()[pThis];
-        st.bMouseIsDown = TRUE;
-        pHot = st.pHighlighted;
-    }
-    if (!pHot || rs::State(pHot).bIsDisabled) return nullptr;
-    rs::State(pHot).bIsPressed = TRUE;
-    impl__RedrawElement_CMFCRibbonPanel__MEAAXPEAVCMFCRibbonBaseElement___Z(pThis, pHot);
-    impl__OnLButtonDown_CMFCRibbonBaseElement__MEAAXVCPoint___Z(PanelHighlighted(pThis), point);
+    auto& state = PanelExtras()[pThis];
+    auto* item = state.pHighlighted;
+    if (!item || rs::State(item).bIsDisabled) return nullptr;
+    state.bMouseIsDown = TRUE;
+    rs::State(item).bIsPressed = TRUE;
+    impl__RedrawElement_CMFCRibbonPanel__MEAAXPEAVCMFCRibbonBaseElement___Z(pThis, item);
+    if (!rs::IsOwnObject(item))
+        rs::VSlot<void (*)(void*, long long)>(item, 0x430)(item, point);
+    else if (rs::IsKindOf(item, "CMFCRibbonDefaultPanelButton"))
+        impl__OnLButtonDown_CMFCRibbonDefaultPanelButton__UEAAXVCPoint___Z(item, point);
+    else if (rs::KindOf(item) == rs::OwnKind::Button)
+        impl__OnLButtonDown_CMFCRibbonButton__MEAAXVCPoint___Z(static_cast<CMFCRibbonButton*>(item), point);
+    else impl__OnLButtonDown_CMFCRibbonBaseElement__MEAAXVCPoint___Z(item, point);
     return PanelHighlighted(pThis);
 }
 
-// CMFCRibbonPanel::MouseButtonUp(CPoint point) -- retail (mfc140u RVA
-// 0x11ab60), transcribed:
-//     m_bMouseIsDown = FALSE;
-//     if (m_pHighlighted == NULL) return;
-//     CWnd* pWnd = GetParentWnd(); HWND hWnd = pWnd ? pWnd->m_hWnd : NULL;  // own +0x158
-//     CMFCRibbonBaseElement* pHot = m_pHighlighted;
-//     pHot->OnLButtonUp(point);                                          // element +0x438
-//     if (!::IsWindow(hWnd)) return;
-//     if (pHot->m_bIsPressed) {                                          // +0x144
-//         pHot->m_bIsPressed = FALSE;
-//         RedrawElement(pHot);
-//         if (m_pHighlighted != NULL && m_pHighlighted != pHot) RedrawElement(m_pHighlighted);
-//     }
-// The base OnLButtonUp slot is the inline no-op at mfc140u 0x27d0, and the
-// element's m_bIsPressed reads clear (see the top of this file), so after
-// the IsWindow test nothing further runs.
 // Symbol: ?MouseButtonUp@CMFCRibbonPanel@@MEAAXVCPoint@@@Z
 extern "C" void MS_ABI impl__MouseButtonUp_CMFCRibbonPanel__MEAAXVCPoint___Z(
-    CMFCRibbonPanel* pThis, long long point)
-{
-    (void)point;
+    CMFCRibbonPanel* pThis, long long point) {
     if (!pThis) return;
-    CMFCRibbonBaseElement* pHot;
-    {
-        std::lock_guard<std::mutex> lock(PanelExtrasMutex());
-        PanelExtraState& st = PanelExtras()[pThis];
-        st.bMouseIsDown = FALSE;
-        pHot = st.pHighlighted;
-    }
-    if (pHot == nullptr) return;
-    CWnd* pWnd = impl__GetParentWnd_CMFCRibbonPanel__MEBAPEAVCWnd__XZ(pThis);
-    HWND hWnd = pWnd != nullptr ? pWnd->m_hWnd : nullptr;
-    rs::State(pHot).bIsPressed = FALSE;
-    if (::IsWindow(hWnd)) impl__RedrawElement_CMFCRibbonPanel__MEAAXPEAVCMFCRibbonBaseElement___Z(pThis, pHot);
+    auto& state = PanelExtras()[pThis];
+    state.bMouseIsDown = FALSE;
+    auto* item = state.pHighlighted;
+    if (!item) return;
+    auto* parent = impl__GetParentWnd_CMFCRibbonPanel__MEBAPEAVCWnd__XZ(pThis);
+    HWND hwnd = parent ? parent->GetSafeHwnd() : nullptr;
+    if (!rs::IsOwnObject(item))
+        rs::VSlot<void (*)(void*, long long)>(item, 0x438)(item, point);
+    else if (rs::KindOf(item) == rs::OwnKind::Button)
+        impl__OnLButtonUp_CMFCRibbonButton__MEAAXVCPoint___Z(static_cast<CMFCRibbonButton*>(item), point);
+    if (!::IsWindow(hwnd) || !rs::Find(item)) return;
+    rs::State(item).bIsPressed = FALSE;
+    impl__RedrawElement_CMFCRibbonPanel__MEAAXPEAVCMFCRibbonBaseElement___Z(pThis, item);
 }
 
 // CMFCRibbonPanel::NotifyControlCommand(BOOL, int, WPARAM, LPARAM) -- retail

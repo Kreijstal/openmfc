@@ -10,6 +10,8 @@ CMFCRibbonButton* OpenMfcPanelLaunchButton(const CMFCRibbonPanel*);
 void OpenMfcAttachPanelMenu(CMFCRibbonPanel*, CMFCRibbonPanelMenuBar*,
                             CMFCRibbonBaseElement* = nullptr, CMFCRibbonGallery* = nullptr);
 bool OpenMfcPanelCanScrollDown(const CMFCRibbonPanel*);
+CMFCPopupMenu* OpenMfcShowRibbonButtonPopup(CMFCRibbonBaseElement*, const RibbonElementArray&, bool);
+void OpenMfcSetRibbonMenuMode(CMFCRibbonPanelMenuBar*, bool);
 CMFCPopupMenu* OpenMfcShowPanelPopup(CMFCRibbonPanel*, CWnd*, CMFCRibbonBaseElement*, RECT);
 
 extern "C" {

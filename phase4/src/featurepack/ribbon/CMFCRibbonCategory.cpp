@@ -121,6 +121,8 @@ struct CategoryScrollButton : CMFCRibbonButton {
 static_assert(offsetof(CategoryScrollButton, left) == 0x270);
 
 struct CategoryLayout {
+    RibbonCategoryContext context;
+    RibbonCategoryContext* embedded = nullptr;
     CRect rect{0, 0, 0, 0};
     std::vector<std::unique_ptr<CMFCRibbonBaseElement>> hidden;
     std::vector<int> order, widths, minimum;
@@ -195,6 +197,30 @@ struct CategoryImageAccess : CMFCRibbonCategory {
 };
 }
 
+namespace {
+// The SDK's inline IsVisible, GetContextID and SetData access these fields
+// directly. Keep them in the native storage for exported category instances.
+// Classes supplied by OpenMFC clients can still use the compact base layout.
+struct NativeCategory final : CMFCRibbonCategory {
+    BYTE padding[0xa8 - sizeof(CMFCRibbonCategory)]{};
+    RibbonCategoryContext context;
+    BYTE tail[0xb30 - 0xa8 - sizeof(RibbonCategoryContext)]{};
+    NativeCategory() { Layout(this).embedded = &context; }
+};
+static_assert(offsetof(NativeCategory, context) == 0xa8);
+static_assert(offsetof(RibbonCategoryContext, data) == 0x10);
+static_assert(sizeof(NativeCategory) == 0xb30);
+}
+
+CMFCRibbonCategory* OpenMfcNewRibbonCategory() {
+    return new (std::nothrow) NativeCategory;
+}
+
+RibbonCategoryContext& OpenMfcCategoryContext(const CMFCRibbonCategory* category) {
+    auto& layout = Layout(category);
+    return layout.embedded ? *layout.embedded : layout.context;
+}
+
 void OpenMfcLayoutRibbonCategory(CMFCRibbonCategory* category, CDC* dc, CRect rect) {
     if (!category) return;
     Layout(category).rect = rect;
@@ -216,7 +242,7 @@ extern "C" void MS_ABI impl___1CMFCRibbonPanel__UEAA_XZ(void* pThis);
 extern "C" void* MS_ABI impl___0CMFCRibbonCategory__IEAA_XZ(void* pThis) {
     if (!pThis) return nullptr;
     std::lock_guard<std::mutex> lock(g_ribbonMutex);
-    return new(pThis) CMFCRibbonCategory();
+    return new(pThis) NativeCategory();
 }
 // Symbol: ??1CMFCRibbonCategory@@UEAA@XZ
 extern "C" void MS_ABI impl___1CMFCRibbonCategory__UEAA_XZ(void* pThis) {
@@ -671,7 +697,7 @@ extern "C" void* MS_ABI impl___0CMFCRibbonCategory__IEAA_PEAVCMFCRibbonBar__PEB_
     void* storage, CMFCRibbonBar* bar, const wchar_t* name, UINT smallResource, UINT large,
     CSize smallSize, CSize largeSize) {
     if (!storage) return nullptr;
-    auto* category = new (storage) CMFCRibbonCategory();
+    auto* category = new (storage) NativeCategory();
     category->CommonInit(bar, name, smallResource, large, smallSize, largeSize);
     return category;
 }

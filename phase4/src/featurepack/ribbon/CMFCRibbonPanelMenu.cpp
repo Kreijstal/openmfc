@@ -155,6 +155,36 @@ CMFCPopupMenu* OpenMfcShowPanelPopup(CMFCRibbonPanel* panel, CWnd* owner,
     return popup.release();
 }
 
+CMFCPopupMenu* OpenMfcShowRibbonButtonPopup(CMFCRibbonBaseElement* button, const RibbonElementArray& items,
+                                           bool rightAlign) {
+    if (!button || !items.GetSize()) return nullptr;
+    auto* bar = button->GetTopLevelRibbonBar();
+    if (!bar || !bar->GetSafeHwnd()) return nullptr;
+    auto popup = std::make_unique<PanelPopup>(
+        impl___0CMFCRibbonPanelMenuBar__QEAA_PEAVCMFCRibbonBar__AEBV__CArray_PEAVCMFCRibbonBaseElement__PEAV1___H_Z,
+        bar, &items, FALSE);
+    auto* layout = reinterpret_cast<CMFCRibbonPanelMenuLayout*>(popup.get());
+    auto* menuBar = reinterpret_cast<CMFCRibbonPanelMenuBar*>(popup->bar);
+    OpenMfcAttachPanelMenu(static_cast<CMFCRibbonPanel*>(layout->panel), menuBar, button);
+    OpenMfcSetRibbonMenuMode(menuBar, true);
+    std::shared_ptr<std::remove_pointer_t<HMENU>> menu(::CreatePopupMenu(), ::DestroyMenu);
+    if (!menu) return nullptr;
+    for (INT_PTR index = 0; index < items.GetSize(); ++index) AddMenuItem(menu.get(), items[index]);
+    auto bounds = rs::Rect(button);
+    POINT pt{bounds.left, bounds.bottom};
+    if (rightAlign) {
+        int width = 0;
+        for (INT_PTR index = 0; index < items.GetSize(); ++index)
+            if (items[index]) width = std::max(width, rs::MeasureElement(items[index], nullptr).cx);
+        pt.x = bounds.right - width;
+    }
+    ::ClientToScreen(bar->GetSafeHwnd(), &pt);
+    const auto hwnd = ::GetParent(bar->GetSafeHwnd());
+    if (!popup->Create(hwnd ? CWnd::FromHandle(hwnd) : bar, pt.x, pt.y, menu.get())) return nullptr;
+    g_popupMenuStates[popup.get()].menuLifetime = std::move(menu);
+    return popup.release();
+}
+
 CMFCPopupMenu* OpenMfcShowCategoryPopup(CMFCRibbonCategory* category, CMFCRibbonBar* bar, CRect rect) {
     if (!category || !bar || !bar->GetSafeHwnd()) return nullptr;
     long long packed;
