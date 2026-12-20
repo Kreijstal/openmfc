@@ -1,4 +1,5 @@
 #include "CMFCCaptionMenuButtonSupport.h"
+#include "openmfc/afxmfc.h"
 
 // Implementations this unit calls that are defined with their own class.
 extern "C" void MS_ABI
@@ -36,11 +37,9 @@ void MS_ABI slot_Dump_Cmfccaptionmenubutton(const void* pThis, void* /*dc*/) {
     if (!pThis) return;
     static_cast<const CObject*>(pThis)->CObject::Dump();
 }
-void* MS_ABI slot_GetRect(void* retptr, const void* pThis) {
-    // No stored rect in the base; return an empty rect anchored at m_ptOrg.
-    const S_Cmfccaptionmenubutton* s = (const S_Cmfccaptionmenubutton*)pThis;
-    RECT r = { s->m_ptOrg.x, s->m_ptOrg.y, s->m_ptOrg.x, s->m_ptOrg.y };
-    *(RECT*)retptr = r;
+void* MS_ABI slot_GetRect(const void* pThis, void* retptr) {
+    // MSVC x64 passes this in RCX and the hidden CRect result in RDX.
+    *static_cast<CRect*>(retptr) = static_cast<const CMFCCaptionButton*>(pThis)->CMFCCaptionButton::GetRect();
     return retptr;
 }
 unsigned MS_ABI slot_GetIconID(const void* /*pThis*/, int /*bActive*/,

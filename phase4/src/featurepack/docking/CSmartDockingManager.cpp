@@ -275,6 +275,7 @@ extern "C" void* MS_ABI impl___0CSmartDockingManager__QEAA_XZ(void* pThis) {
     m->m_bCentralGroupShown = FALSE;
     m->m_pwndOwner = nullptr;
     m->m_pDockingWnd = nullptr;
+    m->m_pCentralGroup = nullptr;
     m->m_rcOuter.left = m->m_rcOuter.top = m->m_rcOuter.right = m->m_rcOuter.bottom = 0;
     impl___0CSmartDockingHighlighterWnd__QEAA_XZ(PlaceMarker(pThis));
     m->m_nHiliteSideNo = kSdNone;
@@ -331,14 +332,8 @@ extern "C" void MS_ABI impl__CauseCancelMode_CSmartDockingManager__QEAAXXZ(void*
 //     m_pwndOwner = pwndOwner;
 //     m_wndPlaceMarker.Create(pwndOwner);
 //     m_bCreated = TRUE;
-// Deviation: after Destroy(), if either chosen descriptor has a NULL
-// m_pfnCreateObject, this returns without creating anything (m_bCreated stays
-// FALSE).  Retail would call through that NULL pointer, but its own descriptors
-// carry a factory (in mfc140.dll both m_pfnCreateObject fields point at the
-// classes' exported CreateObject); OpenMFC's default descriptors for both guide classes
-// (featurepack/docking/RuntimeClasses.cpp) currently have none, so without this
-// guard every Create with a NULL prtMarker / prtCentralGroup would fault.
-// A factory that returns NULL is not guarded, as in retail.
+// A client-supplied runtime class may lack a factory or fail allocation.
+// Clean up every marker created so far and leave the controller stopped.
 extern "C" void MS_ABI impl__Create_CSmartDockingManager__QEAAXPEAVCWnd__PEAUCRuntimeClass__1_Z(
     void* pThis, CWnd* pwndOwner, CRuntimeClass* prtMarker, CRuntimeClass* prtCentralGroup) {
     SdManagerLayout* m = Mgr(pThis);
@@ -356,16 +351,26 @@ extern "C" void MS_ABI impl__Create_CSmartDockingManager__QEAAXPEAVCWnd__PEAUCRu
     }
     impl__Destroy_CSmartDockingManager__QEAAXXZ(pThis);
     if (rtCentral->m_pfnCreateObject == nullptr || rtMarker->m_pfnCreateObject == nullptr) {
-        return;   // Deviation (see above).
+        return;
     }
     m->m_pCentralGroup = rtCentral->m_pfnCreateObject();
+    if (!m->m_pCentralGroup) return;
+    auto abortCreation = [&] {
+        for (int i = kSdLeft; i <= kSdBottom; ++i)
+            if (m->m_arMarkers[i]) VDelete(m->m_arMarkers[i]);
+        for (auto& marker : m->m_arMarkers) marker = nullptr;
+        VDelete(m->m_pCentralGroup);
+        m->m_pCentralGroup = nullptr;
+    };
     for (int i = kSdLeft; i <= kSdBottom; ++i) {
         m->m_arMarkers[i] = rtMarker->m_pfnCreateObject();
+        if (!m->m_arMarkers[i]) return abortCreation();
         VGuideCreate(m->m_arMarkers[i], i, pwndOwner);
     }
     VGroupCreate(m->m_pCentralGroup, pwndOwner);
     for (int i = kSdCLeft; i <= kSdCMiddle; ++i) {
         m->m_arMarkers[i] = VGetGuide(m->m_pCentralGroup, i);
+        if (!m->m_arMarkers[i]) return abortCreation();
     }
     m->m_pwndOwner = pwndOwner;
     impl__Create_CSmartDockingHighlighterWnd__QEAAXPEAVCWnd___Z(PlaceMarker(pThis), pwndOwner);
@@ -403,6 +408,10 @@ extern "C" void MS_ABI impl__Destroy_CSmartDockingManager__QEAAXXZ(void* pThis) 
         VDelete(m->m_pCentralGroup);
     }
     m->m_pCentralGroup = nullptr;
+    for (int i = kSdCLeft; i <= kSdCMiddle; ++i) m->m_arMarkers[i] = nullptr;
+    auto* highlighter = reinterpret_cast<CWnd*>(PlaceMarker(pThis));
+    if (highlighter->m_hWnd) highlighter->DestroyWindow();
+    m->m_pwndOwner = m->m_pDockingWnd = nullptr;
     m->m_bCreated = FALSE;
 }
 

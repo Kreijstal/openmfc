@@ -1544,16 +1544,40 @@ extern "C" HBITMAP MS_ABI impl__GetMask_CMFCToolBarImages__QEAAPEAUHBITMAP____H_
     // the mask bitmap produced in the global mono DC; not modeled.
     return nullptr;
 }
-// Retail (0x180171170) walks the bitmap pixels and grows an HRGN out of the
-// runs of clrTransparent; conservative.
 // Symbol: ?CreateRegionFromImage@CMFCToolBarImages@@SAPEAUHRGN__@@PEAUHBITMAP__@@K@Z
 extern "C" HRGN MS_ABI impl__CreateRegionFromImage_CMFCToolBarImages__SAPEAUHRGN____PEAUHBITMAP____K_Z(
-    HBITMAP hBitmap, unsigned long clrTransparent)
+    HBITMAP hBitmap, COLORREF clrTransparent)
 {
-    (void)clrTransparent;
-    if (!hBitmap) return nullptr;
-    // TODO(clean-room): transcribed partially -- retail (0x180171170) scans
-    // the bitmap and accumulates region rectangles; not modeled.
+    BITMAP bitmap{};
+    if (!hBitmap || !::GetObjectW(hBitmap, sizeof(bitmap), &bitmap)) return nullptr;
+    MemoryDC source(::CreateCompatibleDC(nullptr), &::DeleteDC);
+    if (!source) return nullptr;
+    const auto previous = ::SelectObject(source.get(), hBitmap);
+    if (!previous) return nullptr;
+
+    // Start with the entire image and subtract transparent runs. An entirely
+    // transparent bitmap produces a valid empty region.
+    HRGN result = ::CreateRectRgn(0, 0, bitmap.bmWidth, bitmap.bmHeight);
+    const HRGN run = ::CreateRectRgn(0, 0, 0, 0);
+    bool ok = result && run;
+    for (int y = 0; ok && y < bitmap.bmHeight; ++y) {
+        int start = -1;
+        for (int x = 0; x <= bitmap.bmWidth; ++x) {
+            if (x < bitmap.bmWidth && ::GetPixel(source.get(), x, y) == clrTransparent) {
+                if (start < 0) start = x;
+            } else if (start >= 0) {
+                if (!::SetRectRgn(run, start, y, x, y + 1) || ::CombineRgn(result, result, run, RGN_DIFF) == ERROR) {
+                    ok = false;
+                    break;
+                }
+                start = -1;
+            }
+        }
+    }
+    ::SelectObject(source.get(), previous);
+    if (run) ::DeleteObject(run);
+    if (ok) return result;
+    if (result) ::DeleteObject(result);
     return nullptr;
 }
 // Retail (0x180170c20) recolorizes the well from clr1 to clr2 through the

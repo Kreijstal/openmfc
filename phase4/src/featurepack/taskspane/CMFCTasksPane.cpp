@@ -5,7 +5,9 @@
 
 #include "detail/CtrlcoreSupport.h"
 #include "detail/CMFCTasksPaneSupport.h"
+#include "detail/CMFCCaptionMenuButtonSupport.h"
 #include "detail/MfccoreSupport.h"
+#include "detail/CWinAppSupport.h"
 #include "detail/CMFCTasksPaneTaskGroupSupport.h"     // S_Cmfctaskspanetaskgroup (retail group record)
 #include "detail/CMFCTasksPaneTaskSupport.h"          // S_Cmfctaskspanetask (retail task record)
 #include "detail/CMFCTasksPanePropertyPageSupport.h"  // S_Cmfctaskspanepropertypage (retail page record)
@@ -788,11 +790,6 @@ extern "C" void MS_ABI impl__OnPressHomeButton_CMFCTasksPane__UEAAXXZ(
 //       OnPressOtherButton(pBtn, this);                       // vtable +0x768
 //       m_bMenuBtnPressed = FALSE;
 //   }
-// (Review: an earlier comment named 0x453c0 "AfxFindResourceHandle"; it is
-// CDockablePane::FindButtonByHit, whose OpenMFC body is a stub returning NULL
-// because m_arrButtons has no storage -- see docking/CDockablePane.cpp -- so
-// the 0x19 branch currently ends at the NULL test.)  The two virtuals are
-// called as this class's own exports.
 // Symbol: ?OnPressButtons@CMFCTasksPane@@MEAAXI@Z
 extern "C" void MS_ABI impl__OnPressButtons_CMFCTasksPane__MEAAXI_Z(
     CMFCTasksPane* pThis, unsigned int nHit)
@@ -1294,27 +1291,38 @@ int CMFCTasksPane::AddGroup(int nGroup, const wchar_t* lpszName, BOOL bBottomHas
     state.groups.push_back(std::move(group));
     return static_cast<int>(state.groups.size() - 1);
 }
-// STUB.  CMFCTasksPane::AddMRUFilesList(int nGroup, int nMaxFiles) -- retail
-// mfc140u RVA 0x147c20, decoded:
-//   pGroup = FindIndex(nGroup)->data (out of range -> return -1);
-//   remove every task of pGroup whose m_uiCommandID is in
-//     [ID_FILE_MRU_FILE1 = 0xE110, +0xF], remembering the first such node;
-//   CRecentFileList* pMRU = AfxGetModuleState()->m_pCurrentWinApp->m_pRecentFileList;   // +0x8 / +0x118
-//   if (pMRU == NULL) return pGroup->m_lstTasks.m_nCount - 1;
-//   n = min(nMaxFiles, pMRU->m_nSize);
-//   for (i = 0; i < n; i++) if (GetMRUFileName(pMRU, i, strName))    // vtable +0x7b8
-//       new task(pGroup, strName, -1, 0xE110 + i, 0, NULL, 0, 0) inserted before the
-//       remembered node (InsertBefore) or AddTail'd;
-//   AdjustScroll(); ReposTasks(FALSE); return pGroup->m_lstTasks.m_nCount - 1;
-// Blocked: OpenMFC's AFX_MODULE_STATE (detail/RegcoreSupport.h) and CWinApp
-// carry no retail-offset m_pCurrentWinApp / m_pRecentFileList, and
-// include/openmfc/afxwin.h declares no CWinApp::m_pRecentFileList at all, so
-// the recent-file list cannot be reached.  Signature corrected to carry `this`.
+// Retail (0x147c20) inserts before the node following the last removed
+// MRU task. Use the same group storage as the exported AddGroup and AddTask.
 // Symbol: ?AddMRUFilesList@CMFCTasksPane@@QEAAHHH@Z
 extern "C" int MS_ABI impl__AddMRUFilesList_CMFCTasksPane__QEAAHHH_Z(CMFCTasksPane* pThis, int nGroup, int nMaxFiles) {
-    // STUB: no CRecentFileList object exists to read (CWinApp keeps its MRU in core/app/CWinApp.cpp's AppRuntimeState side table; no m_pRecentFileList member).
-    (void)pThis; (void)nGroup; (void)nMaxFiles;
-    return -1;
+    auto pane = g_tasksPaneStates.find(pThis);
+    if (pane == g_tasksPaneStates.end() || nGroup < 0 ||
+        static_cast<size_t>(nGroup) >= pane->second.groups.size()) return -1;
+
+    auto& tasks = pane->second.groups[nGroup].tasks;
+    size_t insertAt = tasks.size();
+    size_t kept = 0;
+    for (size_t i = 0; i < tasks.size(); ++i) {
+        if (tasks[i].commandID - kDefaultRecentFileMenuFirstId < 16u) {
+            insertAt = kept;
+            continue;
+        }
+        if (i != kept) tasks[kept] = std::move(tasks[i]);
+        ++kept;
+    }
+    tasks.resize(kept);
+
+    auto app = g_appRuntimeStates.find(AfxGetApp());
+    if (app != g_appRuntimeStates.end()) {
+        const auto& entries = app->second.recentEntries;
+        for (int i = 0; i < nMaxFiles && i < 16 && static_cast<size_t>(i) < entries.size(); ++i) {
+            wchar_t title[513]{};
+            if (entries[i].empty() || ::GetFileTitleW(entries[i].c_str(), title, 512) != 0) continue;
+            pThis->AddTask(nGroup, title, -1, kDefaultRecentFileMenuFirstId + i, 0);
+        }
+        std::rotate(tasks.begin() + insertAt, tasks.begin() + kept, tasks.end());
+    }
+    return static_cast<int>(tasks.size()) - 1;
 }
 
 // CMFCTasksPane::AddPage(LPCTSTR lpszPageLabel) -- transcribed from mfc140u
@@ -1875,18 +1883,14 @@ extern "C" void MS_ABI impl__DrawCaption_CMFCTasksPane__MEAAXPEAVCDC__VCRect___Z
     {
         std::lock_guard<std::mutex> lock(g_paneCoreStateMutex_Mfccore);
         auto it = g_paneCoreState_Mfccore.find(pThis);
-        if (it != g_paneCoreState_Mfccore.end() && it->second.captionButtons != nullptr) {
-            for (INT_PTR i = 0; i < it->second.captionButtonCount; ++i) {
-                auto& b = it->second.captionButtons[i];
-                if (b.id == 0x17 || b.id == 0x18 || b.id == 0x19) {
-                    const BOOL bHidden = !(b.visible != FALSE && bMultiPage &&
-                                           self->m_bUseNavigationToolbar == 0);
-                    b.visible = bHidden ? FALSE : TRUE;
-                }
-                if (b.id == 0x17)
-                    b.enabled = self->m_iActivePage > 0;
-                else if (b.id == 0x18)
-                    b.enabled = self->m_iActivePage < self->m_nHistorySize - 1;
+        if (it != g_paneCoreState_Mfccore.end()) {
+            for (const auto& b : it->second.captionButtons) {
+                if (b->m_nHit == 0x17 || b->m_nHit == 0x18 || b->m_nHit == 0x19)
+                    b->m_bHidden = b->m_bHidden || !bMultiPage || self->m_bUseNavigationToolbar;
+                if (b->m_nHit == 0x17)
+                    b->m_bEnabled = self->m_iActivePage > 0;
+                else if (b->m_nHit == 0x18)
+                    b->m_bEnabled = self->m_iActivePage < self->m_nHistorySize - 1;
             }
         }
     }
@@ -2156,6 +2160,22 @@ extern "C" int MS_ABI impl__GetTaskLocation_CMFCTasksPane__QEBAHIAEAH0_Z(
     const CMFCTasksPane* pThis, unsigned int uiCommandID, int* pnGroup, int* pnTask)
 {
     if (pThis == nullptr || pnGroup == nullptr || pnTask == nullptr) return FALSE;
+    auto pane = g_tasksPaneStates.find(pThis);
+    if (pane != g_tasksPaneStates.end() && !pane->second.groups.empty()) {
+        const auto& groups = pane->second.groups;
+        for (size_t g = 0; g < groups.size(); ++g) {
+            const auto& tasks = groups[g].tasks;
+            for (size_t t = 0; t < tasks.size(); ++t) {
+                if (tasks[t].commandID == uiCommandID) {
+                    *pnGroup = static_cast<int>(g);
+                    *pnTask = static_cast<int>(t);
+                    return TRUE;
+                }
+            }
+        }
+        *pnGroup = *pnTask = -1;
+        return FALSE;
+    }
     *pnGroup = 0;
     for (TpNode* g = HeadNode(GroupList(pThis)); g != nullptr; g = g->pNext) {
         const TPGroup* pGroup = reinterpret_cast<const TPGroup*>(g->data);
@@ -2635,10 +2655,6 @@ extern "C" int MS_ABI impl__PreTranslateMessage_CMFCTasksPane__UEAAHPEAUtagMSG__
 //   m_wndToolBar.UpdateButtons();                                     // 0x143d80, this = +0x7b8
 //   if (pBtn = FindButtonByHit(0x17)) pBtn->m_bEnabled /*+0x14*/ = m_iActivePage > 0;        // 0x453c0
 //   if (pBtn = FindButtonByHit(0x18)) pBtn->m_bEnabled = m_iActivePage < m_arrHistoryStack.m_nSize - 1;
-// CreateMenu is implemented above.  CMFCTasksPaneToolBar::UpdateButtons and
-// CDockablePane::FindButtonByHit are still stubs (the latter returns NULL, so
-// the two enable-state writes are skipped); both are called as exports so the
-// chain completes when they do.  m_menuOther is addressed as a CMenu (HMENU at +8).
 // Symbol: ?RebuildMenu@CMFCTasksPane@@IEAAXXZ
 extern "C" void MS_ABI impl__RebuildMenu_CMFCTasksPane__IEAAXXZ(CMFCTasksPane* pThis)
 {
@@ -2649,14 +2665,11 @@ extern "C" void MS_ABI impl__RebuildMenu_CMFCTasksPane__IEAAXXZ(CMFCTasksPane* p
     if (pMenu->m_hMenu != nullptr) impl__DestroyMenu_CMenu__QEAAHXZ(pMenu);
     impl__Attach_CMenu__QEAAHPEAUHMENU_____Z(pMenu, impl__CreateMenu_CMFCTasksPane__QEBAPEAUHMENU____XZ(pThis));
     impl__UpdateButtons_CMFCTasksPaneToolBar__QEAAXXZ();
-    struct CaptionButtonView { void* vfptr; void* p8; int m_bHidden; int m_bEnabled; int p18; int p1c; int m_nHit; };
-    static_assert(offsetof(CaptionButtonView, m_bEnabled) == 0x14 && offsetof(CaptionButtonView, m_nHit) == 0x20,
-                  "CMFCCaptionButton fields read by retail at +0x14 / +0x20");
     const CDockablePane* pDock = reinterpret_cast<const CDockablePane*>(pThis);
-    CaptionButtonView* pBtn = static_cast<CaptionButtonView*>(
+    CMFCCaptionButton* pBtn = static_cast<CMFCCaptionButton*>(
         impl__FindButtonByHit_CDockablePane__IEBAPEAVCMFCCaptionButton__I_Z(pDock, 0x17u));
     if (pBtn != nullptr) pBtn->m_bEnabled = (self->m_iActivePage > 0) ? 1 : 0;
-    pBtn = static_cast<CaptionButtonView*>(
+    pBtn = static_cast<CMFCCaptionButton*>(
         impl__FindButtonByHit_CDockablePane__IEBAPEAVCMFCCaptionButton__I_Z(pDock, 0x18u));
     if (pBtn != nullptr) {
         pBtn->m_bEnabled = (static_cast<long long>(self->m_iActivePage) < self->m_nHistorySize - 1) ? 1 : 0;
@@ -3142,38 +3155,20 @@ extern "C" void MS_ABI impl__SetActivePage_CMFCTasksPane__QEAAXH_Z(CMFCTasksPane
 //   same for m_nHit = 0x18;
 //   m_arrButtons.SetAtGrow(m_nSize, new CMFCCaptionMenuButton:
 //       m_nHit = 0x19, m_bLeftAlign = FALSE, m_bOSMenu = FALSE);     // tail jmp 0x1d4910
-// OpenMFC's CDockablePane models m_arrButtons as the semantic
-// CaptionButtonState array in its PaneCoreState side table
-// (detail/DockingState.h, filled by docking/CDockablePane.cpp's
-// SetCaptionButtons, read by its EnableButton / IsButtonEnabled / hit tests).
-// The three buttons are appended to that array with retail's visible
-// (m_bHidden = 0) and enabled (m_bEnabled = 1) states.  Deviation: the
-// record has no m_bLeftAlign / m_bOSMenu fields, so those two stores have no
-// counterpart.
+extern "C" void* MS_ABI impl___0CMFCCaptionMenuButton__QEAA_IH_Z(void*, unsigned, int);
 // Symbol: ?SetCaptionButtons@CMFCTasksPane@@MEAAXXZ
 extern "C" void MS_ABI impl__SetCaptionButtons_CMFCTasksPane__MEAAXXZ(CMFCTasksPane* pThis) {
     if (pThis == nullptr) return;
     impl__SetCaptionButtons_CDockablePane__MEAAXXZ(reinterpret_cast<CDockablePane*>(pThis));
-    constexpr UINT ids[] = {0x17, 0x18, 0x19};
+    auto* menu = static_cast<S_Cmfccaptionmenubutton*>(impl___0CMFCCaptionMenuButton__QEAA_IH_Z(
+        ::operator new(sizeof(S_Cmfccaptionmenubutton)), 0x19, FALSE));
+    menu->m_bOSMenu = FALSE;
+    std::shared_ptr<CMFCCaptionButton> menuButton(reinterpret_cast<CMFCCaptionButton*>(menu));
     std::lock_guard<std::mutex> lock(g_paneCoreStateMutex_Mfccore);
-    auto& state = g_paneCoreState_Mfccore[pThis];
-    using openmfc::docking_state::CaptionButtonState;
-    const INT_PTR nOld = state.captionButtons != nullptr ? state.captionButtonCount : 0;
-    const SIZE_T bytes = sizeof(CaptionButtonState) * static_cast<SIZE_T>(nOld + 3);
-    void* p = state.captionButtons != nullptr
-        ? ::HeapReAlloc(::GetProcessHeap(), HEAP_ZERO_MEMORY, state.captionButtons, bytes)
-        : ::HeapAlloc(::GetProcessHeap(), HEAP_ZERO_MEMORY, bytes);
-    if (p == nullptr) return;
-    auto* buttons = static_cast<CaptionButtonState*>(p);
-    for (INT_PTR i = 0; i < 3; ++i) {
-        CaptionButtonState* b = ::new (static_cast<void*>(&buttons[nOld + i])) CaptionButtonState{};
-        b->id = ids[i];
-        b->visible = TRUE;
-        b->enabled = TRUE;
-    }
-    state.captionButtons = buttons;
-    state.captionButtonCount = nOld + 3;
-    state.captionButtonCapacity = state.captionButtonCount;
+    auto& buttons = g_paneCoreState_Mfccore[pThis].captionButtons;
+    buttons.push_back(std::make_shared<CMFCCaptionButton>(0x17, TRUE));
+    buttons.push_back(std::make_shared<CMFCCaptionButton>(0x18, TRUE));
+    buttons.push_back(std::move(menuButton));
 }
 
 // CMFCTasksPane::SetFont(CDC* pDC) -- transcribed from the retail body at

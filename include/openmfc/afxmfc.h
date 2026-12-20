@@ -664,6 +664,19 @@ public:
     CMFCAutoHideBar* BeginAutoHide(CDockingManager& manager, DWORD alignment, CMFCAutoHideBar* bar, BOOL useTimer);
     void EndAutoHide(BOOL restoreWindow);
     void OnTimer(UINT_PTR timer);
+    int OnCreate(CREATESTRUCTW* create);
+    void OnDestroy();
+    void OnNcCalcSize(BOOL validRects, NCCALCSIZE_PARAMS* params);
+    void OnNcPaint();
+    LRESULT OnNcHitTest(CPoint point);
+    void OnNcMouseMove(UINT hit, CPoint point);
+    void OnNcLButtonDown(UINT hit, CPoint point);
+    void OnLButtonDown(UINT flags, CPoint point);
+    void OnLButtonUp(UINT flags, CPoint point);
+    void OnLButtonDblClk(UINT flags, CPoint point);
+    void OnMouseMove(UINT flags, CPoint point);
+    void OnCancelMode();
+    LRESULT OnCaptureChanged(WPARAM, LPARAM);
 
 protected:
     void PostNcDestroy() override;

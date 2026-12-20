@@ -1395,10 +1395,7 @@ extern "C" void* MS_ABI impl__MoveWindow_CBasePane__UEAAPEAXAEBVCRect__HPEAX_Z(
     return nullptr;
 }
 
-// STUB. In the ANSI image, CBasePane vtable slot 7 resolves to the shared body
-// at RVA 0x3ae0 (mfc140), also named for CPaneTrackingWnd::OnEraseBkgnd; it is
-// `mov $1,%eax; ret`. The exact result is still a lone constant return, which
-// the campaign classifies as a stub.
+// mfc140u RVA 0x3a60 returns TRUE without inspecting the DC.
 // Symbol: ?OnEraseBkgnd@CBasePane@@IEAAHPEAVCDC@@@Z
 extern "C" int MS_ABI impl__OnEraseBkgnd_CBasePane__IEAAHPEAVCDC___Z(CBasePane* pThis, CDC* pDC) {
     (void)pThis;
@@ -1577,10 +1574,7 @@ extern "C" __int64 MS_ABI impl__OnPrintClient_CBasePane__IEAA_JPEAVCDC__I_Z(
     return 0;
 }
 
-// STUB. In the ANSI image, CBasePane vftable slot 151 resolves to the shared
-// body at RVA 0x3ae0 (mfc140), also named for CPaneTrackingWnd::OnEraseBkgnd;
-// it is `mov $1,%eax; ret` and reads no arguments. The exact result is still a
-// lone constant return, which the campaign classifies as a stub.
+// mfc140u RVA 0x3a60 returns TRUE for every child ID.
 // Symbol: ?OnSetAccData@CBasePane@@UEAAHJ@Z
 extern "C" int MS_ABI impl__OnSetAccData_CBasePane__UEAAHJ_Z(CBasePane* pThis, long lVal) {
     (void)pThis;

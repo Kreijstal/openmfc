@@ -105,7 +105,7 @@ void MS_ABI slot_Dump_Cmfccaptionmenubutton(const void* pThis, void* /*dc*/);
 // Slot 5: CMFCCaptionButton::GetRect — CRect returned by value (large struct
 // via hidden return pointer under the MS x64 ABI).
 namespace openmfc { namespace detail { namespace cmfccaptionmenubutton {
-void* MS_ABI slot_GetRect(void* retptr, const void* pThis);
+void* MS_ABI slot_GetRect(const void* pThis, void* retptr);
 } } }
 
 // Slot 7: CMFCCaptionButton::GetIconID — maps the hit code to a marlett/system

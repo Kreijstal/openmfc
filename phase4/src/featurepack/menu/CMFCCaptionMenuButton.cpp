@@ -41,7 +41,7 @@ extern "C" void MS_ABI impl__OnDraw_CMFCCaptionMenuButton__UEAAXPEAVCDC__HHHH_Z(
         return;
     }
 
-    RECT rc = GetCaptionMenuRect(pThis);
+    CRect rc = static_cast<const CMFCCaptionButton*>(pThis)->CMFCCaptionButton::GetRect();
     if (rc.right <= rc.left || rc.bottom <= rc.top) {
         return;
     }
@@ -51,7 +51,7 @@ extern "C" void MS_ABI impl__OnDraw_CMFCCaptionMenuButton__UEAAXPEAVCDC__HHHH_Z(
                                          : COLOR_INACTIVECAPTION));
     HBRUSH hbr = ::CreateSolidBrush(bk);
     if (hbr) {
-        ::FillRect(hdc, &rc, hbr);
+        ::FillRect(hdc, rc, hbr);
         ::DeleteObject(hbr);
     }
 

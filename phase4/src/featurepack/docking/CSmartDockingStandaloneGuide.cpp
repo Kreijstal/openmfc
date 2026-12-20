@@ -333,6 +333,8 @@ extern "C" void MS_ABI impl__Create_CSmartDockingStandaloneGuide__UEAAXW4SDMarke
     VInitImages(pThis, &params);
     HRGN hRgn = impl__CreateRegionFromImage_CMFCToolBarImages__SAPEAUHRGN____PEAUHBITMAP____K_Z(
         ImgField<HBITMAP>(g->m_Image, kImgImageWell), params.m_clrTransparent);
+    if (!hRgn) return;
+    impl__DeleteObject_CGdiObject__QEAAHXZ(Rgn(g));
     impl__Attach_CGdiObject__QEAAHPEAX_Z(Rgn(g), hRgn);
     RECT rcBox = {0, 0, 0, 0};
     ::GetRgnBox(g->m_Rgn_hObject, &rcBox);
@@ -355,10 +357,10 @@ extern "C" void MS_ABI impl__Create_CSmartDockingStandaloneGuide__UEAAXW4SDMarke
 // Symbol: ?CreateObject@CSmartDockingStandaloneGuide@@SAPEAVCObject@@XZ
 // Transcribed from retail RVA 0x12ee10 (mfc140u): `return new CSmartDockingStandaloneGuide;`
 // (operator new(0x468), then the constructor when the allocation succeeded).
-extern "C" void* MS_ABI impl__CreateObject_CSmartDockingStandaloneGuide__SAPEAVCObject__XZ() {
+extern "C" CObject* MS_ABI impl__CreateObject_CSmartDockingStandaloneGuide__SAPEAVCObject__XZ() {
     void* p = ::operator new(sizeof(SdStandaloneGuideLayout), std::nothrow);
     if (p == nullptr) return nullptr;
-    return impl___0CSmartDockingStandaloneGuide__QEAA_XZ(p);
+    return static_cast<CObject*>(impl___0CSmartDockingStandaloneGuide__QEAA_XZ(p));
 }
 
 // Symbol: ?Destroy@CSmartDockingStandaloneGuide@@UEAAXXZ
@@ -406,6 +408,40 @@ extern "C" void MS_ABI impl__Highlight_CSmartDockingStandaloneGuide__UEAAXH_Z(vo
     if (hbmp != nullptr) WndBmpFace(g) = hbmp;
     ::InvalidateRect(WndBmpHwndRaw(g), nullptr, TRUE);
 }
+
+namespace {
+// OpenMFC does not ship the default resource bitmaps. Render a small window
+// with its target side shaded when the built-in resource cannot be loaded.
+void AddDefaultGuide(CMFCToolBarImages& image, int side, bool hot) {
+    constexpr int size = 26;
+    BITMAPINFO info{};
+    info.bmiHeader.biSize = sizeof(info.bmiHeader);
+    info.bmiHeader.biWidth = size;
+    info.bmiHeader.biHeight = -size;
+    info.bmiHeader.biPlanes = 1;
+    info.bmiHeader.biBitCount = 32;
+    info.bmiHeader.biCompression = BI_RGB;
+    void* bits = nullptr;
+    HBITMAP bitmap = ::CreateDIBSection(nullptr, &info, DIB_RGB_COLORS, &bits, nullptr, 0);
+    if (!bitmap) return;
+    auto* pixels = static_cast<DWORD*>(bits);
+    constexpr DWORD border = 0xff42608b;
+    const DWORD fill = hot ? 0xffffc65c : 0xff92c7fb;
+    for (int y = 0; y < size; ++y) {
+        for (int x = 0; x < size; ++x) {
+            const bool edge = x == 0 || y == 0 || x == size - 1 || y == size - 1;
+            const bool inner = x >= 4 && x < size - 4 && y >= 4 && y < size - 4;
+            const bool outline = x == 4 || x == size - 5 || y == 4 || y == size - 5 || y == 7;
+            const bool target = side == 0 ? x < size / 2 : side == 1 ? x >= size / 2 :
+                                side == 2 ? y < size / 2 : side == 3 ? y >= size / 2 : true;
+            *pixels++ = edge || (inner && outline) ? border :
+                        inner ? (target ? fill : 0xffffffff) : 0xffe6effc;
+        }
+    }
+    image.AddImage(bitmap, TRUE);
+    ::DeleteObject(bitmap);
+}
+} // namespace
 
 // Symbol: ?InitImages@CSmartDockingStandaloneGuide@@MEAAXAEAVCSmartDockingInfo@@@Z
 // Transcribed from retail RVA 0x12f540 (mfc140u):
@@ -476,16 +512,18 @@ extern "C" void MS_ABI impl__InitImages_CSmartDockingStandaloneGuide__MEAAXAEAVC
     }
     ImgField<BOOL>(g->m_Image, kImgMapTo3DColors) = FALSE;
     ImgField<BOOL>(g->m_Image, kImgAlwaysLight) = (uiIDLight == 0) ? TRUE : FALSE;
-    impl__LoadStr_CMFCToolBarImages__QEAAHPEB_WPEAUHINSTANCE____H_Z(
-        Img(g->m_Image), MAKEINTRESOURCEW(static_cast<WORD>(uiID)), nullptr, FALSE);
+    if (!impl__LoadStr_CMFCToolBarImages__QEAAHPEB_WPEAUHINSTANCE____H_Z(
+            Img(g->m_Image), MAKEINTRESOURCEW(static_cast<WORD>(uiID)), nullptr, FALSE) && g->m_bIsDefaultImage)
+        AddDefaultGuide(*Img(g->m_Image), k, false);
     impl__SetSingleImage_CMFCToolBarImages__QEAAXXZ(Img(g->m_Image));
     if (params.m_clrTransparent != ImgField<COLORREF>(g->m_Image, kImgTransparent)) {
         ImgField<COLORREF>(g->m_Image, kImgTransparent) = params.m_clrTransparent;
     }
     if (uiIDLight != 0) {
         ImgField<BOOL>(g->m_ImageHot, kImgMapTo3DColors) = FALSE;
-        impl__LoadStr_CMFCToolBarImages__QEAAHPEB_WPEAUHINSTANCE____H_Z(
-            Img(g->m_ImageHot), MAKEINTRESOURCEW(static_cast<WORD>(uiIDLight)), nullptr, FALSE);
+        if (!impl__LoadStr_CMFCToolBarImages__QEAAHPEB_WPEAUHINSTANCE____H_Z(
+                Img(g->m_ImageHot), MAKEINTRESOURCEW(static_cast<WORD>(uiIDLight)), nullptr, FALSE) && g->m_bIsDefaultImage)
+            AddDefaultGuide(*Img(g->m_ImageHot), k, true);
         impl__SetSingleImage_CMFCToolBarImages__QEAAXXZ(Img(g->m_ImageHot));
         if (params.m_clrTransparent != ImgField<COLORREF>(g->m_ImageHot, kImgTransparent)) {
             ImgField<COLORREF>(g->m_ImageHot, kImgTransparent) = params.m_clrTransparent;
