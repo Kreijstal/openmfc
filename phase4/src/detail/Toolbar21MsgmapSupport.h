@@ -40,10 +40,8 @@ namespace openmfc { namespace detail { namespace toolbar21msgmap {
 const AFX_MSGMAP* AFXAPI gbm_CMFCToolBar();
 } } }
 namespace openmfc { namespace detail { namespace toolbar21msgmap {
-const AFX_MSGMAP* AFXAPI gbm_CMFCToolBarButtonCustomizeDialog();
 } } }
 namespace openmfc { namespace detail { namespace toolbar21msgmap {
-const AFX_MSGMAP* AFXAPI gbm_CMFCToolBarButtonsListButton();
 } } }
 namespace openmfc { namespace detail { namespace toolbar21msgmap {
 const AFX_MSGMAP* AFXAPI gbm_CMFCToolBarComboBoxEdit();
@@ -66,10 +64,8 @@ namespace openmfc { namespace detail { namespace toolbar21msgmap {
 extern const AFX_MSGMAP classCMFCToolBar_msgmap;
 } } }
 namespace openmfc { namespace detail { namespace toolbar21msgmap {
-extern const AFX_MSGMAP classCMFCToolBarButtonCustomizeDialog_msgmap;
 } } }
 namespace openmfc { namespace detail { namespace toolbar21msgmap {
-extern const AFX_MSGMAP classCMFCToolBarButtonsListButton_msgmap;
 } } }
 namespace openmfc { namespace detail { namespace toolbar21msgmap {
 extern const AFX_MSGMAP classCMFCToolBarComboBoxEdit_msgmap;

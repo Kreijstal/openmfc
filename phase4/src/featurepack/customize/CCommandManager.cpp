@@ -39,6 +39,12 @@ extern "C" void* MS_ABI impl__GetCmdMgr__YAPEAVCCommandManager__XZ() {
     static CommandManager manager;
     return &manager;
 }
+
+BOOL OpenMfcMenuItemWithoutImage(UINT command) {
+    auto* manager = static_cast<CommandManager*>(impl__GetCmdMgr__YAPEAVCCommandManager__XZ());
+    return manager->hidden.Find(command).pNode != nullptr;
+}
+
 // Symbol: ??0CCommandManager@@IEAA@XZ
 extern "C" void* MS_ABI impl___0CCommandManager__IEAA_XZ(void* storage) {
     return storage ? new (storage) CommandManager : nullptr;

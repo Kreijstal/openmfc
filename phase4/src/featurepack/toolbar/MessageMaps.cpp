@@ -5,6 +5,7 @@
 #include "detail/Mfc04MsgmapSupport.h"
 #include "detail/Mfc06MsgmapSupport.h"
 #include "detail/Toolbar21MsgmapSupport.h"
+#include "detail/CMFCToolBarButtonCustomizeSupport.h"
 #include "detail/Toolbar22MsgmapSupport.h"
 
 #define DEF_MM(Cls, GMSym, GTMSym) \
@@ -39,14 +40,20 @@ DEF_MM(CMFCToolBar,
        impl__GetThisMessageMap_CMFCToolBar__KAPEBUAFX_MSGMAP__XZ)
 // Symbol: ?GetMessageMap@CMFCToolBarButtonCustomizeDialog@@MEBAPEBUAFX_MSGMAP@@XZ
 // Symbol: ?GetThisMessageMap@CMFCToolBarButtonCustomizeDialog@@KAPEBUAFX_MSGMAP@@XZ
-DEF_MM(CMFCToolBarButtonCustomizeDialog,
-       impl__GetMessageMap_CMFCToolBarButtonCustomizeDialog__MEBAPEBUAFX_MSGMAP__XZ,
-       impl__GetThisMessageMap_CMFCToolBarButtonCustomizeDialog__KAPEBUAFX_MSGMAP__XZ)
+extern "C" const AFX_MSGMAP* MS_ABI impl__GetMessageMap_CMFCToolBarButtonCustomizeDialog__MEBAPEBUAFX_MSGMAP__XZ(const void*) {
+    return CMFCToolBarButtonCustomizeDialog::GetThisMessageMap();
+}
+extern "C" const AFX_MSGMAP* MS_ABI impl__GetThisMessageMap_CMFCToolBarButtonCustomizeDialog__KAPEBUAFX_MSGMAP__XZ() {
+    return CMFCToolBarButtonCustomizeDialog::GetThisMessageMap();
+}
 // Symbol: ?GetMessageMap@CMFCToolBarButtonsListButton@@MEBAPEBUAFX_MSGMAP@@XZ
 // Symbol: ?GetThisMessageMap@CMFCToolBarButtonsListButton@@KAPEBUAFX_MSGMAP@@XZ
-DEF_MM(CMFCToolBarButtonsListButton,
-       impl__GetMessageMap_CMFCToolBarButtonsListButton__MEBAPEBUAFX_MSGMAP__XZ,
-       impl__GetThisMessageMap_CMFCToolBarButtonsListButton__KAPEBUAFX_MSGMAP__XZ)
+extern "C" const AFX_MSGMAP* MS_ABI impl__GetMessageMap_CMFCToolBarButtonsListButton__MEBAPEBUAFX_MSGMAP__XZ(const void*) {
+    return CMFCToolBarButtonsListButton::GetThisMessageMap();
+}
+extern "C" const AFX_MSGMAP* MS_ABI impl__GetThisMessageMap_CMFCToolBarButtonsListButton__KAPEBUAFX_MSGMAP__XZ() {
+    return CMFCToolBarButtonsListButton::GetThisMessageMap();
+}
 // Symbol: ?GetMessageMap@CMFCToolBarComboBoxEdit@@MEBAPEBUAFX_MSGMAP@@XZ
 // Symbol: ?GetThisMessageMap@CMFCToolBarComboBoxEdit@@KAPEBUAFX_MSGMAP@@XZ
 DEF_MM(CMFCToolBarComboBoxEdit,

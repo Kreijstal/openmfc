@@ -96,6 +96,126 @@ void CheckEditor() {
     CHECK(palette.m_nBitsPixel == 4);
     CHECK(palette.DoModal() == IDOK && palette.initialized);
 }
+
+struct UserImages : CMFCToolBarImages {
+    UserImages() {
+        SetImageSize(CSize(16, 15));
+        m_bUserImagesList = TRUE;
+        CClientDC screen(nullptr);
+        CBitmap image;
+        CHECK(image.CreateCompatibleBitmap(&screen, 16, 15));
+        HDC dc = ::CreateCompatibleDC(nullptr);
+        HGDIOBJ old = ::SelectObject(dc, image.GetSafeHandle());
+        CHECK(::PatBlt(dc, 0, 0, 16, 15, WHITENESS));
+        ::SelectObject(dc, old);
+        ::DeleteDC(dc);
+        for (int i = 0; i < 4; ++i)
+            CHECK(AddImage(static_cast<HBITMAP>(image.GetSafeHandle())) == i);
+    }
+    COLORREF PixelAt(int index) const {
+        HDC dc = ::CreateCompatibleDC(nullptr);
+        HGDIOBJ old = ::SelectObject(dc, GetImageWell());
+        CHECK(old);
+        COLORREF result = ::GetPixel(dc, 16 * index + 10, 10);
+        ::SelectObject(dc, old);
+        ::DeleteDC(dc);
+        return result;
+    }
+};
+
+struct ImageList : CMFCToolBarButtonsListButton {
+    void Check(CWnd& parent, CMFCToolBarImages& images) {
+        CHECK(Create(L"", WS_CHILD | WS_VISIBLE | BS_OWNERDRAW, CRect(0, 0, 64, 50), &parent, 123));
+        CHECK(SendMessage(WM_GETDLGCODE) & DLGC_WANTARROWS);
+        SetImages(&images);
+        CHECK(m_sizeButton == CSize(22, 22));
+        CMFCToolBarButton buttons[4];
+        for (int i = 0; i < 4; ++i) {
+            buttons[i].SetImage(i);
+            AddButton(&buttons[i]);
+        }
+        CHECK(m_Buttons.GetCount() == 4 && m_bInited);
+        CHECK(GetScrollBarCtrl(SB_VERT) && !GetScrollBarCtrl(SB_HORZ));
+        CHECK(m_iScrollTotal == 81 && m_iScrollPage == 1);
+        CHECK(HitTest(CPoint(6, 8)) == &buttons[0]);
+        CHECK(!SelectButton(9) && SelectButton(0));
+        CHECK(GetSelectedButton() == &buttons[0]);
+        SendMessage(WM_KEYDOWN, VK_RIGHT);
+        CHECK(GetSelectedButton() == &buttons[1]);
+        SendMessage(WM_VSCROLL, SB_LINEDOWN, reinterpret_cast<LPARAM>(m_wndScrollBar.GetSafeHwnd()));
+        CHECK(m_iScrollOffset == 27);
+        CHECK(HitTest(CPoint(6, 8)) == &buttons[1]);
+        SendMessage(WM_VSCROLL, SB_BOTTOM, reinterpret_cast<LPARAM>(m_wndScrollBar.GetSafeHwnd()));
+        SendMessage(WM_LBUTTONDOWN, MK_LBUTTON, MAKELPARAM(6, 8));
+        CHECK(GetSelectedButton() == &buttons[3]);
+        SendMessage(WM_KEYDOWN, VK_HOME);
+        CHECK(GetSelectedButton() == &buttons[0]);
+        RemoveButtons();
+        CHECK(m_Buttons.IsEmpty() && !GetSelectedButton() && !m_iScrollTotal && !m_iScrollOffset);
+        CHECK(DestroyWindow());
+    }
+};
+
+UINT editorResult;
+int editorVisits;
+void CALLBACK CloseImageEditor(HWND, UINT, UINT_PTR timer, DWORD) {
+    HWND editor = ::GetActiveWindow();
+    CHECK(editor && ::GetDlgItem(editor, IDC_AFXBARRES_DRAW_AREA));
+    ::KillTimer(nullptr, timer);
+    ++editorVisits;
+    ::SendMessageW(editor, WM_COMMAND, ID_AFX_TOOL_CLEAR, 0);
+    ::PostMessageW(editor, WM_COMMAND, editorResult, 0);
+}
+
+struct Properties : CMFCToolBarButtonCustomizeDialog {
+    using CMFCToolBarButtonCustomizeDialog::CMFCToolBarButtonCustomizeDialog;
+    void Edit(UINT command, UINT result) {
+        int prior = editorVisits;
+        editorResult = result;
+        CHECK(::SetTimer(nullptr, 0, 120, CloseImageEditor));
+        SendMessage(WM_COMMAND, command);
+        CHECK(editorVisits == prior + 1);
+    }
+    BOOL OnInitDialog() override {
+        CHECK(CMFCToolBarButtonCustomizeDialog::OnInitDialog());
+        CHECK(m_strButtonText == L"Build" && m_strAccel == L"Ctrl+B");
+        CHECK(m_wndButtonList.GetSelectedButton() && m_iSelImage == 1);
+        CHECK(m_wndEditImage.IsWindowEnabled() && m_wndAddImage.IsWindowEnabled());
+        SendMessage(WM_COMMAND, IDC_AFXBARRES_TEXT);
+        CHECK(!m_bImage && m_bText && !m_wndButtonList.IsWindowEnabled());
+        SendMessage(WM_COMMAND, IDC_AFXBARRES_IMAGE_TEXT);
+        CHECK(m_bImage && m_bText && m_wndButtonList.IsWindowEnabled());
+        CHECK(!m_wndButtonList.SelectButton(0));
+        CHECK(m_wndButtonList.SelectButton(2) && m_iSelImage == 2);
+        auto& user = *static_cast<UserImages*>(m_pImages);
+        CHECK(user.PixelAt(2) == RGB(255,255,255));
+        Edit(IDC_AFXBARRES_EDIT_IMAGE, IDCANCEL);
+        CHECK(user.PixelAt(2) == RGB(255,255,255));
+        Edit(IDC_AFXBARRES_EDIT_IMAGE, IDOK);
+        CHECK(user.PixelAt(2) == ::GetSysColor(COLOR_BTNFACE));
+        Edit(IDC_AFXBARRES_ADD_IMAGE, IDCANCEL);
+        CHECK(user.GetCount() == 4 && m_iSelImage == 2);
+        Edit(IDC_AFXBARRES_ADD_IMAGE, IDOK);
+        CHECK(user.GetCount() == 5 && m_iSelImage == 4);
+        CHECK(m_wndButtonList.GetSelectedButton()->GetImage() == 4);
+        m_wndButtonText.SetWindowText(L"Compile");
+        PostMessage(WM_COMMAND, IDOK);
+        return TRUE;
+    }
+};
+
+void CheckButtonProperties() {
+    UserImages images;
+    CWnd parent;
+    CHECK(parent.CreateEx(0, L"STATIC", L"", WS_POPUP, 0, 0, 120, 110, nullptr, nullptr));
+    ImageList().Check(parent, images);
+    CHECK(parent.DestroyWindow());
+    CMFCToolBarButton button(354, 1, L"Build\tCtrl+B", TRUE);
+    Properties properties(&button, &images, nullptr, 1, FALSE);
+    CHECK(properties.DoModal() == IDOK);
+    CHECK(button.m_strText == L"Compile\tCtrl+B");
+    CHECK(button.GetImage() == 4 && button.m_bText && button.m_bImage);
+}
 } // namespace
 
 int main() {
@@ -103,6 +223,7 @@ int main() {
     CHECK(AfxWinInit(::GetModuleHandleW(nullptr), nullptr, ::GetCommandLineW(), SW_SHOW));
     CHECK(SUCCEEDED(::OleInitialize(nullptr)));
     CheckEditor();
+    CheckButtonProperties();
     ::OleUninitialize();
     std::puts("Feature pack image editor tests passed");
 }
