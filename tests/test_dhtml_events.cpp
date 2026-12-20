@@ -3,6 +3,8 @@
 #include <windows.h>
 #include <exdisp.h>
 #include <mshtml.h>
+#include <mshtmhst.h>
+#include <urlmon.h>
 #include <ocidl.h>
 #include <cstdio>
 #include <cstdlib>
@@ -35,12 +37,17 @@ IHTMLElementCollectionVtbl allTable{};
 IHTMLWindow2Vtbl windowTable{};
 IHTMLEventObjVtbl eventTable{};
 IHTMLElementVtbl elementTable{};
+IInternetHostSecurityManagerVtbl policyTable{};
 IWebBrowser2 browser{&browserTable};
 IHTMLDocument2 document{&documentTable};
 IHTMLElementCollection all{&allTable};
 IHTMLWindow2 windowObject{&windowTable};
 IHTMLEventObj eventObject{&eventTable};
 IHTMLElement element{&elementTable};
+IInternetHostSecurityManager security{&policyTable};
+HRESULT policyResult = S_FALSE;
+int designMode = 0;
+int navigated = 0;
 int outstandingReferences = 0;
 LPCWSTR ready = L"complete";
 
@@ -65,9 +72,11 @@ template<class T> ULONG STDMETHODCALLTYPE release(T*) {
 template<class T> HRESULT STDMETHODCALLTYPE query(T* object, REFIID iid, void** result) {
     *result = nullptr;
     if (iid == IID_IUnknown || iid == IID_IDispatch) *result = object;
+    if (static_cast<void*>(object) == &browser && iid == IID_IWebBrowser2) *result = object;
     if (static_cast<void*>(object) == &document) {
         if (iid == IID_IHTMLDocument2) *result = &document;
         if (iid == IID_IConnectionPointContainer) *result = &page.container;
+        if (iid == IID_IInternetHostSecurityManager) *result = &security;
     }
     if (static_cast<void*>(object) == &element) {
         if (iid == IID_IHTMLElement) *result = &element;
@@ -91,6 +100,17 @@ Connection* connection(IConnectionPoint* point) {
     return CONTAINING_RECORD(point, Connection, point);
 }
 
+HRESULT CheckNavigation(BSTR url, VARIANT* flags, VARIANT* target, VARIANT* post, VARIANT* headers) {
+    CHECK(url && !std::wcscmp(url, L"about:blank"));
+    CHECK(flags->vt == VT_I4 && flags->lVal == 19);
+    CHECK(target->vt == VT_BSTR && !std::wcscmp(target->bstrVal, L"frame"));
+    CHECK(headers->vt == VT_BSTR && !std::wcscmp(headers->bstrVal, L"X-Flag: yes"));
+    CHECK(post->vt == (VT_ARRAY | VT_UI1) && post->parray->rgsabound[0].cElements == 3);
+    CHECK(!std::memcmp(post->parray->pvData, "A\0B", 3));
+    ++navigated;
+    return S_OK;
+}
+
 void SetUpBrowser() {
     setup(browserTable);
     setup(documentTable);
@@ -98,10 +118,27 @@ void SetUpBrowser() {
     setup(windowTable);
     setup(eventTable);
     setup(elementTable);
+    setup(policyTable);
     setup(containerTable);
     setup(pointTable);
     browserTable.get_Document = [](IWebBrowser2*, IDispatch** result) {
         return supply(result, reinterpret_cast<IDispatch*>(&document));
+    };
+    browserTable.Navigate = [](IWebBrowser2*, BSTR url, VARIANT* flags, VARIANT* target, VARIANT* post, VARIANT* headers) {
+        return CheckNavigation(url, flags, target, post, headers);
+    };
+    browserTable.Navigate2 = [](IWebBrowser2*, VARIANT* url, VARIANT* flags, VARIANT* target, VARIANT* post, VARIANT* headers) {
+        CHECK(url->vt == VT_BSTR);
+        return CheckNavigation(url->bstrVal, flags, target, post, headers);
+    };
+    documentTable.put_designMode = [](IHTMLDocument2*, BSTR mode) {
+        CHECK(mode && !std::wcscmp(mode, L"On"));
+        ++designMode;
+        return S_OK;
+    };
+    policyTable.ProcessUrlAction = [](IInternetHostSecurityManager*, DWORD action, BYTE*, DWORD, BYTE*, DWORD, DWORD, DWORD) {
+        CHECK(action == URLACTION_ACTIVEX_OVERRIDE_OBJECT_SAFETY);
+        return policyResult;
     };
     documentTable.get_all = [](IHTMLDocument2*, IHTMLElementCollection** result) { return supply(result, &all); };
     documentTable.get_parentWindow = [](IHTMLDocument2*, IHTMLWindow2** result) { return supply(result, &windowObject); };
@@ -140,6 +177,89 @@ void SetUpBrowser() {
         ++source->unadvised;
         return S_OK;
     };
+}
+
+using Navigate = void(void*, LPCWSTR, DWORD, LPCWSTR, LPCWSTR, const void*, DWORD);
+using CreateSite = BOOL(void*, void*, void**, UINT, const GUID*);
+void DestroyObject(void* object) {
+    auto* table = field<void**>(object, 0);
+    reinterpret_cast<void*(*)(void*, UINT)>(table[1])(object, 1);
+}
+void CheckHost(void* owner, bool isDialog) {
+    alignas(8) BYTE container[0xf8]{};
+    CHECK(method<void*(void*, void*)>("??0COleControlContainer@@QEAA@PEAVCWnd@@@Z")(container, owner) == container);
+    auto createSite = isDialog
+        ? method<CreateSite>("?CreateControlSite@CDHtmlDialog@@UEAAHPEAVCOleControlContainer@@PEAPEAVCOleControlSite@@IAEBU_GUID@@@Z")
+        : method<CreateSite>("?CreateControlSite@CHtmlView@@UEAAHPEAVCOleControlContainer@@PEAPEAVCOleControlSite@@IAEBU_GUID@@@Z");
+    void* site = nullptr;
+    CHECK(createSite(owner, container, &site, 102, &CLSID_WebBrowser) && site);
+    CHECK(field<void*>(site, 0x40) == container);
+    auto* ui = reinterpret_cast<IDocHostUIHandler*>(static_cast<BYTE*>(site) + 0x180);
+    IDocHostUIHandler* queried = nullptr;
+    CHECK(ui->lpVtbl->QueryInterface(ui, IID_IDocHostUIHandler, reinterpret_cast<void**>(&queried)) == S_OK);
+    CHECK(queried == ui);
+    queried->lpVtbl->Release(queried);
+    DOCHOSTUIINFO info{};
+    info.cbSize = sizeof(info);
+    if (isDialog) {
+        method<void(void*, DWORD)>("?SetHostFlags@CDHtmlDialog@@QEAAXK@Z")(owner, 0x13);
+        CHECK(field<void*>(site, 0x188) == owner);
+    }
+    CHECK(ui->lpVtbl->GetHostInfo(ui, &info) == S_OK);
+    CHECK(info.dwFlags == (isDialog ? 0x13 : 0));
+    CHECK(ui->lpVtbl->HideUI(ui) == (isDialog ? E_NOTIMPL : S_OK));
+    IDispatch* external = nullptr;
+    if (isDialog) {
+        auto assign = method<void(void*, void*)>("?SetExternalDispatch@CDHtmlDialog@@QEAAXPEAUIDispatch@@@Z");
+        assign(owner, &element);
+        CHECK(ui->lpVtbl->GetExternal(ui, &external) == E_NOTIMPL && !external);
+        policyResult = S_OK;
+        CHECK(ui->lpVtbl->GetExternal(ui, &external) == S_OK);
+        CHECK(external == reinterpret_cast<IDispatch*>(&element));
+        external->lpVtbl->Release(external);
+        assign(owner, nullptr);
+    } else {
+        CHECK(ui->lpVtbl->GetExternal(ui, &external) == S_FALSE);
+    }
+    DestroyObject(site);
+    method<void(void*)>("??1COleControlContainer@@UEAA@XZ")(container);
+}
+
+void CheckEditor() {
+    auto* type = method<void*()>("?GetThisClass@CHtmlEditView@@SAPEAUCRuntimeClass@@XZ")();
+    auto factory = method<void*()>("?CreateObject@CHtmlEditView@@SAPEAVCObject@@XZ");
+    CHECK(field<int>(type, 8) == 0x250 && field<void*(*)()>(type, 16) == factory);
+    auto* view = factory();
+    auto* table = field<void**>(view, 0);
+    CHECK(reinterpret_cast<void*(*)(void*)>(table[0])(view) == type);
+    CheckHost(view, false);
+    field<IWebBrowser2*>(view, 0x248) = &browser;
+    retain(&browser);
+    IHTMLDocument2* doc = nullptr;
+    CHECK(method<BOOL(void*, IHTMLDocument2**)>(
+        "?GetDHtmlDocument@CHtmlEditView@@QEBAHPEAPEAUIHTMLDocument2@@@Z")(view, &doc));
+    CHECK(doc == &document);
+    doc->lpVtbl->Release(doc);
+    method<Navigate>("?Navigate2@CHtmlView@@QEAAXPEB_WK00PEAXK@Z")(
+        view, L"about:blank", 19, L"frame", L"X-Flag: yes", "A\0B", 3);
+    CHECK(navigated == 2);
+    method<void(void*, LPCWSTR)>("?OnNavigateComplete2@CHtmlEditView@@UEAAXPEB_W@Z")(view, L"about:blank");
+    CHECK(designMode == 1);
+    DestroyObject(view);
+    CHECK(outstandingReferences == 0);
+
+    alignas(8) BYTE control[0xe8]{};
+    alignas(8) BYTE site[0x180]{};
+    CHECK(method<void*(void*)>("??0CHtmlEditCtrl@@QEAA@XZ")(control) == control);
+    field<void*>(control, 0xd0) = site;
+    field<void*>(site, 0x80) = &browser;
+    CHECK(method<BOOL(void*, IHTMLDocument2**)>(
+        "?GetDHtmlDocument@CHtmlEditCtrl@@QEBAHPEAPEAUIHTMLDocument2@@@Z")(control, &doc));
+    CHECK(doc == &document);
+    doc->lpVtbl->Release(doc);
+    field<void*>(control, 0xd0) = nullptr;
+    method<void(void*)>("??1CHtmlEditCtrl@@UEAA@XZ")(control);
+    CHECK(outstandingReferences == 0);
 }
 
 struct Entry {
@@ -219,6 +339,10 @@ void CheckDialog() {
     url(dialog, &browser, L"RES://Control.dll/one.html");
     field<void*>(dialog, 0) = original;
     CHECK(getMap(sink) == handlers && page.sink == sink && page.advised == 1);
+    CheckHost(dialog, true);
+    method<Navigate>("?Navigate@CDHtmlDialog@@QEAAXPEB_WK00PEAXK@Z")(
+        dialog, L"about:blank", 19, L"frame", L"X-Flag: yes", "A\0B", 3);
+    CHECK(navigated == 1);
     CHECK(!std::wcscmp(field<LPCWSTR>(dialog, 0x140), L"RES://Control.dll/one.html"));
     CHECK(field<DWORD>(dialog, 0x260) == 17);
     CHECK(getDocument(sink, &current) == S_OK && current == &document);
@@ -257,6 +381,7 @@ int main() {
     CHECK(dll);
     SetUpBrowser();
     CheckDialog();
+    CheckEditor();
     ::FreeLibrary(dll);
     std::puts("DHTML event checks passed");
 }

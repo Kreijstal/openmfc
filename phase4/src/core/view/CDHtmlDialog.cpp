@@ -6,6 +6,9 @@
 #include "detail/ViewrichSupport.h"
 
 #include "detail/DHtmlSinkSupport.h"
+#include "detail/HtmlControlSite.h"
+#include "detail/SdkVirtual.h"
+#include <urlmon.h>
 #include "detail/OleStorage.h"
 #include <utility>
 #include <cstdlib>
@@ -340,11 +343,11 @@ extern "C" long MS_ABI impl__FilterDataObject_CDHtmlDialog__UEAAJPEAUIDataObject
 }
 // Symbol: ?IsExternalDispatchSafe@CDHtmlDialog@@UEAAHXZ
 extern "C" int MS_ABI impl__IsExternalDispatchSafe_CDHtmlDialog__UEAAHXZ(CDHtmlDialog* pThis) {
-    return SUCCEEDED(pThis->CDHtmlDialog::IsExternalDispatchSafe()) ? TRUE : FALSE;
+    return pThis->CDHtmlDialog::IsExternalDispatchSafe();
 }
 // Symbol: ?CanAccessExternal@CDHtmlDialog@@UEAAHXZ
 extern "C" int MS_ABI impl__CanAccessExternal_CDHtmlDialog__UEAAHXZ(CDHtmlDialog* pThis) {
-    return SUCCEEDED(pThis->CDHtmlDialog::CanAccessExternal()) ? TRUE : FALSE;
+    return pThis->CDHtmlDialog::CanAccessExternal();
 }
 // Symbol: ?SetExternalDispatch@CDHtmlDialog@@QEAAXPEAUIDispatch@@@Z
 extern "C" void MS_ABI impl__SetExternalDispatch_CDHtmlDialog__QEAAXPEAUIDispatch___Z(
@@ -369,56 +372,50 @@ CDHtmlDialog::CDHtmlDialog(UINT nIDTemplate, UINT nHtmlResID, CWnd* pParentWnd)
     : CDialog(nIDTemplate, pParentWnd), m_nHtmlResID(nHtmlResID) {}
 CDHtmlDialog::CDHtmlDialog(LPCWSTR lpszTemplateName, LPCWSTR lpszHtmlResID, CWnd* pParentWnd)
     : CDialog(lpszTemplateName, pParentWnd), m_lpszHtmlResID(lpszHtmlResID) {}
+extern "C" const AFX_MSGMAP* MS_ABI impl__GetThisMessageMap_CDHtmlDialog__KAPEBUAFX_MSGMAP__XZ();
+extern "C" const void* MS_ABI impl__GetThisEventSinkMap_CDHtmlDialog__KAPEBUAFX_EVENTSINKMAP__XZ();
+const AFX_MSGMAP* CDHtmlDialog::GetMessageMap() const {
+    return impl__GetThisMessageMap_CDHtmlDialog__KAPEBUAFX_MSGMAP__XZ();
+}
+const AFX_EVENTSINKMAP* CDHtmlDialog::GetEventSinkMap() const {
+    return static_cast<const AFX_EVENTSINKMAP*>(impl__GetThisEventSinkMap_CDHtmlDialog__KAPEBUAFX_EVENTSINKMAP__XZ());
+}
 CDHtmlDialog::~CDHtmlDialog() {
     ReleaseDocument(this);
-    if (m_pExternalDispatch) {
-        m_pExternalDispatch->Release();
-        m_pExternalDispatch = nullptr;
-    }
-    if (m_pBrowser) {
-        m_pBrowser->Stop();
-        m_pBrowser->put_Visible(VARIANT_FALSE);
-        m_pBrowser->Release();
-        m_pBrowser = nullptr;
-    }
+    if (m_pExternalDispatch) m_pExternalDispatch->Release();
+    if (m_pBrowser) m_pBrowser->Release();
+    if (m_bAttachedControl && m_wndBrowser.m_hWnd) m_wndBrowser.Detach();
 }
-BOOL CDHtmlDialog::Create(const wchar_t* lpszTemplateName, CWnd* pParentWnd) {
-    return CDialog::Create(lpszTemplateName, pParentWnd);
+BOOL CDHtmlDialog::Create(LPCWSTR name, CWnd* parent) {
+    return CDialog::Create(name, parent);
 }
 BOOL CDHtmlDialog::OnInitDialog() {
-    BOOL bRet = CDialog::OnInitDialog();
-
-    // Create WebBrowser control in the dialog
-    HRESULT hr = CoCreateInstance(CLSID_WebBrowser, nullptr, CLSCTX_INPROC_SERVER,
-                                   IID_IWebBrowser2, (void**)&m_pBrowser);
-    if (SUCCEEDED(hr) && m_pBrowser) {
-        // Set up client site
-        CHtmlViewClientSite* pSite = new CHtmlViewClientSite(m_hWnd);
-        pSite->SetBrowser(m_pBrowser);
-
-        IOleObject* pOleObject = nullptr;
-        hr = m_pBrowser->QueryInterface(IID_IOleObject, (void**)&pOleObject);
-        if (SUCCEEDED(hr)) {
-            pOleObject->SetClientSite(pSite);
-            OleSetContainedObject(pOleObject, TRUE);
-
-            RECT rcClient;
-            ::GetClientRect(m_hWnd, &rcClient);
-            pOleObject->DoVerb(OLEIVERB_INPLACEACTIVATE, nullptr, pSite, 0, m_hWnd, &rcClient);
-            pOleObject->Release();
+    impl__AfxEnableControlContainer__YAXPEAVCOccManager___Z(nullptr);
+    CDialog::OnInitDialog();
+    if (!m_lpszTemplateName) ::SetWindowTextW(m_hWnd, m_strTitle.GetString());
+    constexpr int browserId = 0x66;
+    if (auto* existing = GetDlgItem(browserId)) {
+        auto browser = Query<IWebBrowser2>(existing->GetControlUnknown());
+        if (browser) {
+            m_pBrowser = browser.release();
+            m_bAttachedControl = m_wndBrowser.Attach(existing->GetSafeHwnd());
         }
-        pSite->Release();
-
-        m_pBrowser->put_Visible(VARIANT_TRUE);
-
-        // Load HTML if specified
-        if (m_nHtmlResID)
-            LoadFromResource(m_nHtmlResID);
-        else if (m_lpszHtmlResID)
-            LoadFromResource(m_lpszHtmlResID);
     }
-
-    return bRet;
+    if (!m_pBrowser) {
+        RECT client{};
+        ::GetClientRect(m_hWnd, &client);
+        m_wndBrowser.CreateControl(CLSID_WebBrowser, nullptr, WS_CHILD | WS_VISIBLE, client, this, browserId);
+        m_pBrowser = Query<IWebBrowser2>(m_wndBrowser.GetControlUnknown()).release();
+        if (!m_pBrowser) {
+            m_wndBrowser.DestroyWindow();
+            DestroyWindow();
+            return TRUE;
+        }
+    }
+    if (m_nHtmlResID) LoadFromResource(m_nHtmlResID);
+    else if (m_lpszHtmlResID) LoadFromResource(m_lpszHtmlResID);
+    else Navigate(m_strCurrentUrl.GetString());
+    return TRUE;
 }
 BOOL CDHtmlDialog::LoadFromResource(UINT nHtmlResID) {
     if (m_pBrowser) {
@@ -454,16 +451,12 @@ BOOL CDHtmlDialog::LoadFromResource(const wchar_t* lpszHtmlResID) {
     }
     return FALSE;
 }
-void CDHtmlDialog::Navigate(const wchar_t* lpszURL, DWORD dwFlags,
-                            const wchar_t* lpszTargetFrameName,
-                            const wchar_t* lpszHeaders,
-                            void* lpvPostData, DWORD dwPostDataLen) {
-    if (!m_pBrowser) return;
-    BSTR bstrUrl = SysAllocString(lpszURL);
-    m_pBrowser->Navigate(bstrUrl, nullptr, nullptr, nullptr, nullptr);
-    SysFreeString(bstrUrl);
-    (void)dwFlags; (void)lpszTargetFrameName; (void)lpszHeaders;
-    (void)lpvPostData; (void)dwPostDataLen;
+void CDHtmlDialog::Navigate(LPCWSTR url, DWORD flags, LPCWSTR target, LPCWSTR headers, void* data, DWORD size) {
+    if (!m_pBrowser) {
+        m_strCurrentUrl = url ? url : L"";
+        return;
+    }
+    openmfc::dhtml::Navigate(m_pBrowser, url, flags, target, headers, data, size);
 }
 long CDHtmlDialog::GetElement(LPCWSTR id, IDispatch** result, int* collection) {
     return DHtmlGetElementByName(this, id, result, collection);
@@ -764,105 +757,66 @@ long CDHtmlDialog::Select_FindString(IHTMLSelectElement* pSelect, wchar_t* lpszF
     pOptions->Release();
     return -1;
 }
-HRESULT CDHtmlDialog::GetHostInfo(DOCHOSTUIINFO* pInfo) {
-    if (!pInfo) return E_POINTER;
-    pInfo->cbSize = sizeof(DOCHOSTUIINFO);
-    pInfo->dwFlags = m_dwHostFlags;
-    pInfo->dwDoubleClick = DOCHOSTUIDBLCLK_DEFAULT;
+HRESULT CDHtmlDialog::GetHostInfo(DOCHOSTUIINFO* info) {
+    if (!info) return E_POINTER;
+    info->dwFlags = m_dwHostFlags;
     return S_OK;
 }
-HRESULT CDHtmlDialog::GetOptionKeyPath(wchar_t** ppwszPathKey, DWORD) {
-    if (!ppwszPathKey) {
-        return E_POINTER;
-    }
-    const wchar_t kBrowserKey[] = L"Software\\Microsoft\\Internet Explorer\\Main";
-    size_t cch = (sizeof(kBrowserKey) / sizeof(kBrowserKey[0]));
-    wchar_t* p = static_cast<wchar_t*>(CoTaskMemAlloc(cch * sizeof(wchar_t)));
-    if (!p) {
-        return E_OUTOFMEMORY;
-    }
-    memcpy(p, kBrowserKey, cch * sizeof(wchar_t));
-    *ppwszPathKey = p;
-    return S_OK;
+// Leave unhandled host operations to MSHTML. These defaults are shared by
+// the corresponding IDocHostUIHandler methods in the Microsoft DLL.
+HRESULT CDHtmlDialog::GetOptionKeyPath(LPWSTR*, DWORD) { return E_NOTIMPL; }
+HRESULT CDHtmlDialog::TranslateUrl(DWORD, LPWSTR, LPWSTR* out) {
+    if (!out) return E_POINTER;
+    *out = nullptr;
+    return S_FALSE;
 }
-HRESULT CDHtmlDialog::TranslateUrl(DWORD, wchar_t* pchURLIn, wchar_t** ppOut) {
-    if (!ppOut) {
-        return E_POINTER;
-    }
-    *ppOut = nullptr;
-    if (!pchURLIn) {
-        return S_OK;
-    }
-    *ppOut = CoTaskMemDuplicateW(pchURLIn);
-    return *ppOut ? S_OK : E_OUTOFMEMORY;
-}
-HRESULT CDHtmlDialog::ShowContextMenu(DWORD, POINT*, IUnknown*, IDispatch*) { return S_OK; }
+HRESULT CDHtmlDialog::ShowContextMenu(DWORD, POINT*, IUnknown*, IDispatch*) { return S_FALSE; }
 HRESULT CDHtmlDialog::ShowUI(DWORD, IOleInPlaceActiveObject*, IOleCommandTarget*,
-                              IOleInPlaceFrame*, IOleInPlaceUIWindow*) { return S_OK; }
-HRESULT CDHtmlDialog::HideUI() { return S_OK; }
-HRESULT CDHtmlDialog::UpdateUI() { return S_OK; }
-HRESULT CDHtmlDialog::EnableModeless(BOOL) { return S_OK; }
-HRESULT CDHtmlDialog::OnDocWindowActivate(BOOL) { return S_OK; }
-HRESULT CDHtmlDialog::OnFrameWindowActivate(BOOL) { return S_OK; }
-HRESULT CDHtmlDialog::ResizeBorder(LPCRECT, IOleInPlaceUIWindow*, BOOL) { return S_OK; }
+                              IOleInPlaceFrame*, IOleInPlaceUIWindow*) { return S_FALSE; }
+HRESULT CDHtmlDialog::HideUI() { return E_NOTIMPL; }
+HRESULT CDHtmlDialog::UpdateUI() { return E_NOTIMPL; }
+HRESULT CDHtmlDialog::EnableModeless(BOOL) { return E_NOTIMPL; }
+HRESULT CDHtmlDialog::OnDocWindowActivate(BOOL) { return E_NOTIMPL; }
+HRESULT CDHtmlDialog::OnFrameWindowActivate(BOOL) { return E_NOTIMPL; }
+HRESULT CDHtmlDialog::ResizeBorder(LPCRECT, IOleInPlaceUIWindow*, BOOL) { return E_NOTIMPL; }
 HRESULT CDHtmlDialog::TranslateAcceleratorW(LPMSG, const GUID*, DWORD) { return S_FALSE; }
-HRESULT CDHtmlDialog::GetDropTarget(IDropTarget* pDropTarget, IDropTarget** ppOut) {
-    if (!ppOut) return E_POINTER;
-    *ppOut = nullptr;
-    if (!pDropTarget) return S_FALSE;
-    pDropTarget->AddRef();
-    *ppOut = pDropTarget;
-    return S_OK;
+HRESULT CDHtmlDialog::GetDropTarget(IDropTarget*, IDropTarget** out) {
+    if (!out) return E_POINTER;
+    *out = nullptr;
+    return E_NOTIMPL;
 }
-HRESULT CDHtmlDialog::GetExternal(IDispatch** ppOut) {
-    if (!ppOut) return E_POINTER;
-    *ppOut = nullptr;
-    if (!m_pExternalDispatch) return S_FALSE;
+HRESULT CDHtmlDialog::GetExternal(IDispatch** out) {
+    if (!out) return E_POINTER;
+    *out = nullptr;
+    auto canAccess = openmfc::detail::sdk::Callback(this, 0x328,
+        +[](CDHtmlDialog* dialog) { return dialog->CanAccessExternal(); });
+    if (!m_pExternalDispatch || !canAccess(this)) return E_NOTIMPL;
     m_pExternalDispatch->AddRef();
-    *ppOut = m_pExternalDispatch;
+    *out = m_pExternalDispatch;
     return S_OK;
 }
-HRESULT CDHtmlDialog::FilterDataObject(IDataObject* pDataObject, IDataObject** ppOut) {
-    if (!ppOut) return E_POINTER;
-    *ppOut = nullptr;
-    if (!pDataObject) return S_FALSE;
-    pDataObject->AddRef();
-    *ppOut = pDataObject;
-    return S_OK;
+HRESULT CDHtmlDialog::FilterDataObject(IDataObject*, IDataObject** out) {
+    if (!out) return E_POINTER;
+    *out = nullptr;
+    return S_FALSE;
 }
-HRESULT CDHtmlDialog::IsExternalDispatchSafe() { return m_pExternalDispatch ? S_OK : S_FALSE; }
-HRESULT CDHtmlDialog::CanAccessExternal() { return m_pExternalDispatch ? S_OK : S_FALSE; }
-BOOL CDHtmlDialog::CreateControlSite(COleControlContainer* pContainer,
-                                       COleControlSite** pSite,
-                                       UINT nID, REFCLSID clsid) {
-    if (!pSite) {
-        return FALSE;
-    }
-    (void)clsid;
-    *pSite = nullptr;
-    if (!pContainer) {
-        return FALSE;
-    }
-    COleControlSite* created = pContainer->CreateSite(pContainer);
-    if (!created) {
-        return FALSE;
-    }
-    CWnd* containerWnd = pContainer->GetWnd();
-    if (containerWnd) {
-        containerWnd->AttachControlSite(created, nID);
-    }
-    *pSite = created;
+BOOL CDHtmlDialog::IsExternalDispatchSafe() { return FALSE; }
+BOOL CDHtmlDialog::CanAccessExternal() {
+    auto trusted = openmfc::detail::sdk::Callback(this, 0x348,
+        +[](CDHtmlDialog* dialog) { return dialog->IsExternalDispatchSafe(); });
+    if (trusted(this)) return TRUE;
+    auto manager = Query<IInternetHostSecurityManager>(m_spHtmlDoc);
+    return manager && manager->ProcessUrlAction(URLACTION_ACTIVEX_OVERRIDE_OBJECT_SAFETY,
+        nullptr, 0, nullptr, 0, 0, 0) == S_OK;
+}
+BOOL CDHtmlDialog::CreateControlSite(COleControlContainer* container, COleControlSite** site, UINT, REFCLSID) {
+    if (!site) return FALSE;
+    *site = dh::NewDialogSite(container, this);
     return TRUE;
 }
-void CDHtmlDialog::SetExternalDispatch(IDispatch* pDispatch) {
-    if (m_pExternalDispatch) {
-        m_pExternalDispatch->Release();
-        m_pExternalDispatch = nullptr;
-    }
-    m_pExternalDispatch = pDispatch;
-    if (m_pExternalDispatch) {
-        m_pExternalDispatch->AddRef();
-    }
+void CDHtmlDialog::SetExternalDispatch(IDispatch* dispatch) {
+    if (dispatch) dispatch->AddRef();
+    if (auto* old = std::exchange(m_pExternalDispatch, dispatch)) old->Release();
 }
 void CDHtmlDialog::SetHostFlags(DWORD dwFlags) {
     m_dwHostFlags = dwFlags;
@@ -1753,28 +1707,12 @@ extern "C" long MS_ABI impl__OnDocumentReadyStateChange_CDHtmlDialog__QEAAJPEAUI
     return hr;
 }
 
-// CDHtmlDialog::OnSize(UINT, int, int) -- mfc140u 0x211dc0, transcribed:
-//     CWnd::Default();                                                   ; 0x28ac80
-//     if (!m_bAttachedControl /* +0x16c */ && m_wndBrowser.m_hWnd /* +0x178+0x40 */)
-//         m_wndBrowser.MoveWindow(0, 0, cx, cy, TRUE);                   ; 0x2a9a10
-// OpenMFC does not wrap the WebBrowser control's HWND in a CWnd (m_pCtrlWnd is
-// never populated) and never attaches a template control, so the second half
-// is rendered as: take the in-place window of m_pBrowser (IOleInPlaceObject::
-// GetWindow) and ::MoveWindow it to (0,0,cx,cy) -- the same Win32 call retail
-// makes on m_wndBrowser's handle.  Deviation from retail noted accordingly.
 // Symbol: ?OnSize@CDHtmlDialog@@IEAAXIHH@Z
 extern "C" void MS_ABI impl__OnSize_CDHtmlDialog__IEAAXIHH_Z(
     CDHtmlDialog* pThis, unsigned int nType, int cx, int cy) {
-    (void)nType;
     impl__Default_CWnd__IEAA_JXZ(pThis);
-    if (!pThis->m_pBrowser) return;
-    IOleInPlaceObject* pInPlace = nullptr;
-    if (SUCCEEDED(pThis->m_pBrowser->QueryInterface(IID_IOleInPlaceObject, reinterpret_cast<void**>(&pInPlace))) && pInPlace) {
-        HWND hwndBrowser = nullptr;
-        if (SUCCEEDED(pInPlace->GetWindow(&hwndBrowser)) && hwndBrowser)
-            ::MoveWindow(hwndBrowser, 0, 0, cx, cy, TRUE);
-        pInPlace->Release();
-    }
+    if (!pThis->m_bAttachedControl && pThis->m_wndBrowser.GetSafeHwnd())
+        pThis->m_wndBrowser.MoveWindow(0, 0, cx, cy, TRUE);
 }
 
 // Symbol: ?GetDHtmlEventMap@@YAPEBUDHtmlEventMapEntry@@XZ
@@ -1790,3 +1728,11 @@ extern "C" const DHtmlEventMapEntry* MS_ABI impl__GetDHtmlEventMap__YAPEBUDHtmlE
     };
     return events;
 }
+
+extern const AFX_MSGMAP_ENTRY CDHtmlDialogEntries[] = {
+    {WM_DESTROY, 0, 0, 0, AfxSig_vv, dh::Handler(&impl__OnDestroy_CDHtmlDialog__IEAAXXZ)},
+    {WM_SIZE, 0, 0, 0, AfxSig_vwii, dh::Handler(&impl__OnSize_CDHtmlDialog__IEAAXIHH_Z)},
+    {0xc000, 0, 0, 0, reinterpret_cast<UINT_PTR>(&g_wmDestroyModeless),
+        dh::Handler(&impl__OnDestroyModeless_CDHtmlDialog__IEAA_J_K_J_Z)},
+    {}
+};

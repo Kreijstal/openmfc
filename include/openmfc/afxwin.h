@@ -4140,6 +4140,9 @@ class CHtmlView : public CFormView {
 public:
     CHtmlView();
     virtual ~CHtmlView();
+    const AFX_MSGMAP* GetMessageMap() const override;
+    const AFX_EVENTSINKMAP* GetEventSinkMap() const override;
+    BOOL CreateControlSite(COleControlContainer*, COleControlSite**, UINT, REFCLSID) override;
 
     // Creation
     virtual BOOL Create(const wchar_t* lpszClassName, const wchar_t* lpszWindowName,
@@ -4299,6 +4302,8 @@ public:
                  CWnd* pParentWnd = nullptr);
     virtual ~CDHtmlDialog();
     CRuntimeClass* GetRuntimeClass() const override;
+    const AFX_MSGMAP* GetMessageMap() const override;
+    const AFX_EVENTSINKMAP* GetEventSinkMap() const override;
     const DHtmlEventMapEntry* GetDHtmlEventMap() override;
 
     // Dialog initialization
@@ -4361,8 +4366,8 @@ public:
     virtual HRESULT GetDropTarget(IDropTarget* pDropTarget, IDropTarget** ppDropTarget);
     virtual HRESULT GetExternal(IDispatch** ppDispatch);
     virtual HRESULT FilterDataObject(IDataObject* pDO, IDataObject** ppDORet);
-    virtual HRESULT IsExternalDispatchSafe();
-    virtual HRESULT CanAccessExternal();
+    virtual BOOL IsExternalDispatchSafe();
+    virtual BOOL CanAccessExternal();
     virtual BOOL CreateControlSite(COleControlContainer* pContainer,
                                        COleControlSite** ppSite, UINT nID, REFCLSID clsid);
 
@@ -4404,6 +4409,7 @@ public:
     IWebBrowser2* m_pBrowser = nullptr;
     IHTMLDocument2* m_spHtmlDoc = nullptr;
     BOOL m_bUseHtmlTitle = FALSE;
+    BOOL m_bAttachedControl = FALSE;
     CString m_strTitle;
     CWnd m_wndBrowser;
     DWORD m_dwDHtmlEventSinkCookie = 0;

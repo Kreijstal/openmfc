@@ -1,5 +1,7 @@
 #include "Other12MsgmapSupport.h"
 
+extern const AFX_MSGMAP_ENTRY CHtmlViewEntries[];
+
 const AFX_MSGMAP* AFXAPI gbm_CPreviewViewEx() { return &classCPreviewView_msgmap; }
 namespace openmfc { namespace detail { namespace other12msgmap {
 const AFX_MSGMAP_ENTRY g_emptyMsgEntries_Other12Msgmap[] = { {0,0,0,0, AfxSig_end, (AFX_PMSG)0} };
@@ -10,7 +12,7 @@ const AFX_MSGMAP* AFXAPI gbm_CPrintDialogEx() { return impl__GetThisMessageMap_C
 const AFX_MSGMAP* AFXAPI gbm_CReBar() { return impl__GetThisMessageMap_CControlBar__KAPEBUAFX_MSGMAP__XZ(); }
 const AFX_MSGMAP* AFXAPI gbm_CRichEditView() { return impl__GetThisMessageMap_CCtrlView__KAPEBUAFX_MSGMAP__XZ(); }
 const AFX_MSGMAP* AFXAPI gbm_CScreenWnd() { return impl__GetThisMessageMap_CWnd__KAPEBUAFX_MSGMAP__XZ(); }
-const AFX_MSGMAP classCHtmlView_msgmap = { gbm_CHtmlView, g_emptyMsgEntries_Other12Msgmap };
+const AFX_MSGMAP classCHtmlView_msgmap = { gbm_CHtmlView, CHtmlViewEntries };
 const AFX_MSGMAP classCOutlookOptionsDlg_msgmap = { gbm_COutlookOptionsDlg, g_emptyMsgEntries_Other12Msgmap };
 const AFX_MSGMAP classCPreviewView_msgmap = { gbm_CPreviewView, g_emptyMsgEntries_Other12Msgmap };
 const AFX_MSGMAP classCPreviewViewEx_msgmap = { gbm_CPreviewViewEx, g_emptyMsgEntries_Other12Msgmap };

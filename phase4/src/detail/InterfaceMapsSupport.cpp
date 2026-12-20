@@ -22,8 +22,12 @@ const AFX_INTERFACEMAP* AFXAPI gib_CEnumConnections() { return impl__GetThisInte
 const AFX_INTERFACEMAP g_imap_CEnumConnections = { gib_CEnumConnections, g_ifaceEnd };
 const AFX_INTERFACEMAP* AFXAPI gib_CEnumUnknown() { return impl__GetThisInterfaceMap_CCmdTarget__KAPEBUAFX_INTERFACEMAP__XZ(); }
 const AFX_INTERFACEMAP g_imap_CEnumUnknown = { gib_CEnumUnknown, g_ifaceEnd };
-const AFX_INTERFACEMAP* AFXAPI gib_CHtmlControlSite() { return impl__GetThisInterfaceMap_CCmdTarget__KAPEBUAFX_INTERFACEMAP__XZ(); }
-const AFX_INTERFACEMAP g_imap_CHtmlControlSite = { gib_CHtmlControlSite, g_ifaceEnd };
+const AFX_INTERFACEMAP* AFXAPI gib_CHtmlControlSite() { return &g_imap_COleControlSite; }
+const AFX_INTERFACEMAP_ENTRY HtmlSiteInterfaces[] = {
+    { &IID_IDocHostUIHandler, sizeof(COleControlSite) },
+    { nullptr, 0 }
+};
+const AFX_INTERFACEMAP g_imap_CHtmlControlSite = { gib_CHtmlControlSite, HtmlSiteInterfaces };
 const AFX_INTERFACEMAP* AFXAPI gib_CMFCBaseAccessibleObject() { return impl__GetThisInterfaceMap_CCmdTarget__KAPEBUAFX_INTERFACEMAP__XZ(); }
 const AFX_INTERFACEMAP g_imap_CMFCBaseAccessibleObject = { gib_CMFCBaseAccessibleObject, g_ifaceEnd };
 const AFX_INTERFACEMAP* AFXAPI gib_COleClientItem() { return impl__GetThisInterfaceMap_CCmdTarget__KAPEBUAFX_INTERFACEMAP__XZ(); }

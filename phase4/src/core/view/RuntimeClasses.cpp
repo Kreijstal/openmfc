@@ -222,11 +222,10 @@ VDC_DESC(CCtrlView,           CView,       264);
 
 // m_lpszClassName, m_nObjectSize, m_wSchema, m_pfnCreateObject,
 // m_pfnGetBaseClass, m_pNextClass, m_pClassInit.
-#define VIEWS_RENDERTARGET_DESC(Cls, Size, Schema, BaseDesc) \
-    static CRuntimeClass* AFXAPI _openmfc_gb_##Cls() { return (BaseDesc); } \
-    CRuntimeClass class##Cls = { #Cls, (Size), (Schema), nullptr, &_openmfc_gb_##Cls, nullptr, nullptr }
-VIEWS_RENDERTARGET_DESC(CHtmlEditView, 592, 0xFFFF, &CHtmlView::classCHtmlView);
-#undef VIEWS_RENDERTARGET_DESC
+extern "C" CObject* MS_ABI impl__CreateObject_CHtmlEditView__SAPEAVCObject__XZ();
+static CRuntimeClass* AFXAPI HtmlEditViewBase() { return &CHtmlView::classCHtmlView; }
+CRuntimeClass classCHtmlEditView = { "CHtmlEditView", sizeof(CHtmlView), 0xFFFF,
+    &impl__CreateObject_CHtmlEditView__SAPEAVCObject__XZ, &HtmlEditViewBase, nullptr, nullptr };
 
 #define VIEWS_RENDERTARGET_GETTERS(Cls, GetThisSym, GetRtSym) \
     extern "C" CRuntimeClass* MS_ABI GetThisSym() { return &class##Cls; } \
