@@ -44,11 +44,6 @@ extern "C" void MS_ABI impl__Initialize_AFX_GLOBAL_DATA__QEAAXXZ(void* pThis);
 //     m_nZoomIncrement +0x18c, m_nWidth +0x190, m_nHighlighted +0x194,
 //     m_nPressed +0x198, m_bZoomButtons +0x19c, m_rectZoomOut +0x1a0,
 //     m_rectZoomIn +0x1b0, m_rectSlider +0x1c0, m_rectThumb +0x1d0
-// The clean-room CMFCRibbonSlider declaration is far smaller and only covers
-// the first bytes of the object; it does not overlap any offset used here.
-// The ctor thunks in Thunks.cpp initialise this block the way the retail
-// constructors do.  (DynCreateFactories' CreateObject still allocates the
-// clean-room size -- see the shard report.)
 namespace {
 constexpr std::size_t kOffToolTip       = 0xb8;
 constexpr std::size_t kOffRect          = 0xc8;
@@ -57,20 +52,7 @@ constexpr std::size_t kOffIsHighlighted = 0x13c;
 constexpr std::size_t kOffIsPressed     = 0x144;
 constexpr std::size_t kOffIsDisabled    = 0x148;
 
-struct SliderMembers {          // retail +0x180 .. +0x1e0
-    int  m_nMin;
-    int  m_nMax;
-    int  m_nPos;
-    int  m_nZoomIncrement;
-    int  m_nWidth;
-    int  m_nHighlighted;        // -1 none, 0 thumb, 1 slider, 2 zoom in, 3 zoom out
-    int  m_nPressed;
-    BOOL m_bZoomButtons;
-    RECT m_rectZoomOut;
-    RECT m_rectZoomIn;
-    RECT m_rectSlider;
-    RECT m_rectThumb;
-};
+using SliderMembers = CMFCRibbonSlider::Members;
 constexpr std::size_t kOffSlider = 0x180;
 static_assert(offsetof(SliderMembers, m_nZoomIncrement) + kOffSlider == 0x18c, "m_nZoomIncrement");
 static_assert(offsetof(SliderMembers, m_nPressed) + kOffSlider == 0x198, "m_nPressed");
@@ -80,7 +62,7 @@ static_assert(offsetof(SliderMembers, m_rectZoomIn) + kOffSlider == 0x1b0, "m_re
 static_assert(offsetof(SliderMembers, m_rectSlider) + kOffSlider == 0x1c0, "m_rectSlider");
 static_assert(offsetof(SliderMembers, m_rectThumb) + kOffSlider == 0x1d0, "m_rectThumb");
 static_assert(sizeof(SliderMembers) + kOffSlider == 0x1e0, "retail CMFCRibbonSlider is 0x1e0 bytes");
-static_assert(sizeof(CMFCRibbonSlider) <= kOffToolTip, "clean-room slider stays below the retail members used here");
+static_assert(offsetof(CMFCRibbonSlider, slider) == kOffSlider);
 
 template <class T> inline T& At(const void* p, std::size_t off) {
     return *reinterpret_cast<T*>(const_cast<char*>(static_cast<const char*>(p)) + off);
@@ -97,10 +79,7 @@ inline BOOL IsDisabled(const void* p) { return At<BOOL>(p, kOffIsDisabled); }
 inline void Redraw(void* p) { impl__Redraw_CMFCRibbonBaseElement__UEAAXXZ(Elem(p)); }
 
 inline CMFCVisualManager* VisualManager() {
-    // CMFCVisualManager::GetInstance() as this tree reads it (see
-    // CMFCRibbonBar::OnFillBackground): the exported m_pVisManager static;
-    // retail's inlined getter would create the default manager instead.
-    return static_cast<CMFCVisualManager*>(impl__m_pVisManager_CMFCVisualManager__1PEAV1_EA);
+    return CMFCVisualManager::GetInstance();
 }
 
 // afxGlobalData.GetRibbonImageScale() behind the one-time Initialize gate
@@ -229,8 +208,15 @@ extern "C" void MS_ABI impl__SetZoomIncrement_CMFCRibbonSlider__QEAAXH_Z(CMFCRib
 // retail member initialisation (RVA 0x123b10: four CRects zeroed, then
 // CommonInit) is performed by the exported constructor thunks in Thunks.cpp,
 // which are only reached with retail-sized (0x1e0-byte) client storage.
-CMFCRibbonSlider::CMFCRibbonSlider() { memset(_pad, 0, sizeof(_pad)); }
-CMFCRibbonSlider::~CMFCRibbonSlider() {}
+double OpenMfcRibbonImageScale() { return RibbonImageScale(); }
+
+CMFCRibbonSlider::CMFCRibbonSlider() = default;
+CMFCRibbonSlider::CMFCRibbonSlider(UINT id, int width) {
+    fields.id = id;
+    SetID(id);
+    slider.m_nWidth = width;
+}
+CMFCRibbonSlider::~CMFCRibbonSlider() = default;
 // CMFCRibbonSlider::CommonInit() -- retail RVA 0x123c70 (mfc140u):
 //     m_nMin = 0; m_nMax = 100; m_nPos = 0; m_nZoomIncrement = 10;
 //     m_nWidth = 100; m_bZoomButtons = FALSE;

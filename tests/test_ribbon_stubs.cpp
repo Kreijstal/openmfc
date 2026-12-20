@@ -936,6 +936,39 @@ void CheckUndo() {
     dtor(clone);
     ::operator delete(clone);
 }
+void CheckRangeControls() {
+    auto create = method<void*(void*, UINT, int, int)>("??0CMFCRibbonProgressBar@@QEAA@IHH@Z");
+    auto destroy = method<void(void*)>("??1CMFCRibbonProgressBar@@UEAA@XZ");
+    auto size = method<SIZE*(void*, SIZE*, void*)>("?GetRegularSize@CMFCRibbonProgressBar@@UEAA?AVCSize@@PEAVCDC@@@Z");
+    alignas(8) BYTE first[0x1a0]{}, second[0x1a0]{};
+    first[0x198] = second[0x198] = 0x5a;
+    create(first, 413, 125, 22);
+    create(second, 413, 140, 22);
+    SIZE value{};
+    CHECK(size(first, &value, nullptr) == &value);
+    CHECK(value.cx == 125 && value.cy == 22);
+    method<void(void*, int, int)>("?SetRange@CMFCRibbonProgressBar@@QEAAXHH@Z")(first, 7, 37);
+    method<void(void*, int, int)>("?SetPos@CMFCRibbonProgressBar@@QEAAXHH@Z")(first, 50, FALSE);
+    method<void(void*, BOOL)>("?SetInfiniteMode@CMFCRibbonProgressBar@@QEAAXH@Z")(first, TRUE);
+    CHECK(field<int>(first, 0x188) == 37);
+    CHECK(field<int>(second, 0x188) == 0);
+    CHECK(field<BOOL>(first, 0x194) && !field<BOOL>(second, 0x194));
+    method<void(void*, const void*)>(
+        "?CopyFrom@CMFCRibbonProgressBar@@MEAAXAEBVCMFCRibbonBaseElement@@@Z")(second, first);
+    CHECK(field<int>(second, 0x188) == 37);
+    CHECK(field<int>(second, 0x18c) == 125);
+    destroy(second);
+    destroy(first);
+    CHECK(first[0x198] == 0x5a && second[0x198] == 0x5a);
+
+    auto* slider = method<void*()>("?CreateObject@CMFCRibbonSlider@@SAPEAVCObject@@XZ")();
+    CHECK(slider && field<int>(slider, 0x190) == 100);
+    method<void(void*, int, int)>("?SetRange@CMFCRibbonSlider@@QEAAXHH@Z")(slider, 15, 68);
+    method<void(void*, int, int)>("?SetPos@CMFCRibbonSlider@@QEAAXHH@Z")(slider, 120, FALSE);
+    CHECK(field<int>(slider, 0x188) == 68);
+    method<void(void*)>("??1CMFCRibbonSlider@@UEAA@XZ")(slider);
+    ::operator delete(slider);
+}
 } // namespace
 
 int main() {
@@ -944,6 +977,7 @@ int main() {
         std::printf("Failed to load openmfc.dll (%lu)\n", ::GetLastError());
         return 2;
     }
+    CheckRangeControls();
     CheckTextControls();
     CheckGallery();
     CheckColors();

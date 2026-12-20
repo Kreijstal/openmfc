@@ -3280,9 +3280,84 @@ public:
     CSize m_labelSize{};
 };
 class CMFCRibbonMainPanel : public CMFCRibbonBaseElement { DECLARE_DYNAMIC(CMFCRibbonMainPanel) public: CMFCRibbonMainPanel(); virtual ~CMFCRibbonMainPanel(); char _pad[32]; };
-class CMFCRibbonProgressBar : public CMFCRibbonBaseElement { DECLARE_DYNAMIC(CMFCRibbonProgressBar) public: CMFCRibbonProgressBar(); CMFCRibbonProgressBar(UINT nID, int, int) : CMFCRibbonProgressBar() { SetID(nID); } virtual ~CMFCRibbonProgressBar(); void SetRange(int nMin, int nMax); void SetPos(int nPos, int bRedraw); void SetInfiniteMode(int bSet); virtual void OnDraw(CDC* pDC); virtual CSize GetRegularSize(CDC* pDC) const; virtual void CopyFrom(const CMFCRibbonBaseElement& src); virtual void OnDrawOnList(CDC* pDC, const CString& strText, int nTextOffset, CRect rect, int bIsHighlighted, int bIsDisabled); virtual int SetACCData(CWnd* pParentWnd, CAccessibilityData& data); protected: void CommonInit(); char _pad[32]; };
+// Both range controls expose their numeric fields to the SDK's inline
+// accessors. Keep the corresponding base-element fields at native offsets
+// for instances created by the run-time class factories as well.
+struct CMFCRibbonRangeFields {
+    BYTE beforeRect[0xc8 - sizeof(CMFCRibbonBaseElement)]{};
+    CRect rect{0, 0, 0, 0};
+    BYTE beforeID[0x118 - 0xd8]{};
+    UINT id = 0;
+    int row = -1;
+    BYTE beforeHighlight[0x13c - 0x120]{};
+    BOOL highlighted = FALSE;
+    BOOL focused = FALSE;
+    BOOL pressed = FALSE;
+    BOOL disabled = FALSE;
+    BYTE beforeVisible[0x15c - 0x14c]{};
+    BOOL visible = TRUE;
+    BOOL defaultMenuLook = FALSE;
+    BOOL alwaysLarge = FALSE;
+    BOOL drawDefaultIcon = TRUE;
+    BOOL onPaletteTop = FALSE;
+    BOOL beforeTooltip = FALSE;
+    BOOL updateTooltip = TRUE;
+    BOOL enableShortcut = TRUE;
+    BOOL tabElement = FALSE;
+};
+static_assert(sizeof(CMFCRibbonRangeFields) + sizeof(CMFCRibbonBaseElement) == 0x180);
+
+class CMFCRibbonProgressBar : public CMFCRibbonBaseElement {
+    DECLARE_DYNAMIC(CMFCRibbonProgressBar)
+public:
+    CMFCRibbonProgressBar();
+    CMFCRibbonProgressBar(UINT id, int width, int height);
+    ~CMFCRibbonProgressBar() override;
+    void SetRange(int nMin, int nMax);
+    void SetPos(int nPos, int bRedraw);
+    void SetInfiniteMode(int bSet);
+    virtual void OnDraw(CDC* pDC);
+    virtual CSize GetRegularSize(CDC* pDC) const;
+    virtual void CopyFrom(const CMFCRibbonBaseElement& src);
+    virtual void OnDrawOnList(CDC* pDC, const CString& strText, int nTextOffset, CRect rect,
+                              int bIsHighlighted, int bIsDisabled);
+    virtual int SetACCData(CWnd* pParentWnd, CAccessibilityData& data);
+    void CommonInit();
+
+    CMFCRibbonRangeFields fields;
+    int m_nMin = 0;
+    int m_nMax = 100;
+    int m_nPos = 0;
+    int m_nWidth = 100;
+    int m_nHeight = 22;
+    BOOL m_bInfiniteMode = FALSE;
+};
+static_assert(sizeof(CMFCRibbonProgressBar) == 0x198);
 class CMFCRibbonSeparator : public CMFCRibbonBaseElement { DECLARE_DYNAMIC(CMFCRibbonSeparator) public: CMFCRibbonSeparator(); CMFCRibbonSeparator(int) : CMFCRibbonSeparator() {} virtual ~CMFCRibbonSeparator(); char _pad[32]; };
-class CMFCRibbonSlider : public CMFCRibbonBaseElement { DECLARE_DYNAMIC(CMFCRibbonSlider) public: CMFCRibbonSlider(); CMFCRibbonSlider(UINT nID, int) : CMFCRibbonSlider() { SetID(nID); } virtual ~CMFCRibbonSlider(); char _pad[32]; };
+class CMFCRibbonSlider : public CMFCRibbonBaseElement {
+    DECLARE_DYNAMIC(CMFCRibbonSlider)
+public:
+    CMFCRibbonSlider();
+    CMFCRibbonSlider(UINT id, int width);
+    ~CMFCRibbonSlider() override;
+
+    CMFCRibbonRangeFields fields;
+    struct Members {
+        int m_nMin = 0;
+        int m_nMax = 100;
+        int m_nPos = 0;
+        int m_nZoomIncrement = 10;
+        int m_nWidth = 100;
+        int m_nHighlighted = -1;
+        int m_nPressed = -1;
+        BOOL m_bZoomButtons = FALSE;
+        RECT m_rectZoomOut{};
+        RECT m_rectZoomIn{};
+        RECT m_rectSlider{};
+        RECT m_rectThumb{};
+    } slider;
+};
+static_assert(sizeof(CMFCRibbonSlider) == 0x1e0);
 class CMFCRibbonStatusBar : public CBasePane { DECLARE_DYNAMIC(CMFCRibbonStatusBar) public: CMFCRibbonStatusBar(); virtual ~CMFCRibbonStatusBar(); char _pad[64]; };
 class CMFCRibbonStatusBarPane : public CMFCRibbonBaseElement { DECLARE_DYNAMIC(CMFCRibbonStatusBarPane) public: CMFCRibbonStatusBarPane(); virtual ~CMFCRibbonStatusBarPane(); char _pad[32]; };
 class CMFCTasksPaneTaskGroup : public CObject { DECLARE_DYNAMIC(CMFCTasksPaneTaskGroup) public: CMFCTasksPaneTaskGroup(); virtual ~CMFCTasksPaneTaskGroup(); char _pad[32]; };

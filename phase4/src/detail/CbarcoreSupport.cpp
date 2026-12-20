@@ -22,8 +22,6 @@ std::unordered_map<UINT, std::wstring> g_ribbonDescriptions;
 std::unordered_map<UINT, int> g_galleryLastSelectedByID;
 std::unordered_map<const CMFCRibbonBaseElement*, bool> g_ribbonElementsEnabled;
 std::unordered_map<const CMFCRibbonBaseElement*, CSize> g_ribbonTextSizeById;
-std::unordered_map<UINT, RibbonSliderState> g_sliderStates;
-std::unordered_map<UINT, RibbonProgressState> g_progressStates;
 std::unordered_map<UINT, RibbonStatusPaneState> g_statusPaneStates;
 std::mutex g_typeLibCacheMutex;
 std::unordered_map<std::wstring, std::unique_ptr<TypeLibCacheHandle>> g_guidTypeLibCaches;

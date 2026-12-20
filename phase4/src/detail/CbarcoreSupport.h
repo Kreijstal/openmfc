@@ -90,31 +90,6 @@ extern std::unordered_map<const CMFCRibbonBaseElement*, CSize> g_ribbonTextSizeB
 } } }
 
 namespace openmfc { namespace detail { namespace cbarcore {
-struct RibbonSliderState {
-    int nMin = 0;
-    int nMax = 100;
-    int nPos = 0;
-    bool bShowZoomButtons = false;
-    int nZoomIncrement = 1;
-};
-} } }
-namespace openmfc { namespace detail { namespace cbarcore {
-extern std::unordered_map<UINT, RibbonSliderState> g_sliderStates;
-} } }
-
-namespace openmfc { namespace detail { namespace cbarcore {
-struct RibbonProgressState {
-    int nMin = 0;
-    int nMax = 100;
-    int nPos = 0;
-    bool bInfinite = false;
-};
-} } }
-namespace openmfc { namespace detail { namespace cbarcore {
-extern std::unordered_map<UINT, RibbonProgressState> g_progressStates;
-} } }
-
-namespace openmfc { namespace detail { namespace cbarcore {
 struct RibbonStatusPaneState {
     bool bAnimating = false;
     UINT nAnimationFrame = 0;

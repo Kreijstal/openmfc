@@ -32,80 +32,12 @@ using namespace openmfc::detail::manualthunks;
 #include <unordered_map>
 #include <vector>
 
-
-namespace openmfc { namespace detail { namespace manualthunks {
-struct RibbonWriteState {
-    std::vector<std::wstring> events;
-};
-} } }
-
 namespace openmfc { namespace detail { namespace manualthunks {
 extern std::mutex g_manualThunkStateMutex;
 } } }
 namespace openmfc { namespace detail { namespace manualthunks {
-extern std::unordered_map<void*, RibbonWriteState> g_ribbonWriterState;
-} } }
-namespace openmfc { namespace detail { namespace manualthunks {
-} } }
-namespace openmfc { namespace detail { namespace manualthunks {
 extern std::unordered_map<void*, int> g_dataSourceControlState;
 } } }
-
-namespace openmfc { namespace detail { namespace manualthunks {
-std::wstring ManualThunkCStringText(const CString* text);
-} } }
-
-namespace openmfc { namespace detail { namespace manualthunks {
-int RecordRibbonWrite(void* parser, const wchar_t* name);
-} } }
-
-namespace openmfc { namespace detail { namespace manualthunks {
-int RecordRibbonAttribute(void* parser, const CString* name, const std::wstring& value);
-} } }
-
-namespace openmfc { namespace detail { namespace manualthunks {
-std::wstring ManualThunkIntText(int value, int defaultValue);
-} } }
-
-namespace openmfc { namespace detail { namespace manualthunks {
-std::wstring ManualThunkUIntText(unsigned int value, unsigned int defaultValue);
-} } }
-
-namespace openmfc { namespace detail { namespace manualthunks {
-std::wstring ManualThunkULongText(unsigned long value, unsigned long defaultValue);
-} } }
-
-namespace openmfc { namespace detail { namespace manualthunks {
-std::wstring ManualThunkSizeText(const CSize* value, const CSize* defaultValue);
-} } }
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-//=== XElementProgressBar (CMFCRibbonInfo inner class) =========================
-
-
-
 
 //=== CDataSourceControl::ToVariant ============================================
 

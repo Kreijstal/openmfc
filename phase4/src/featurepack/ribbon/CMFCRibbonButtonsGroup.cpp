@@ -149,6 +149,13 @@ extern "C" void MS_ABI impl__CopyFrom_CMFCRibbonColorButton__MEAAXAEBVCMFCRibbon
 extern "C" void MS_ABI impl__CopyFrom_CMFCRibbonGalleryIcon__MEAAXAEBVCMFCRibbonBaseElement___Z(
     CMFCRibbonGalleryIcon*, const CMFCRibbonBaseElement*);
 
+extern "C" CSize* MS_ABI impl__GetRegularSize_CMFCRibbonSlider__UEAA_AVCSize__PEAVCDC___Z(
+    CMFCRibbonSlider*, CSize*, CDC*);
+extern "C" void MS_ABI impl__CopyFrom_CMFCRibbonSlider__MEAAXAEBVCMFCRibbonBaseElement___Z(
+    CMFCRibbonSlider*, const CMFCRibbonBaseElement&);
+extern "C" void MS_ABI impl__OnAfterChangeRect_CMFCRibbonSlider__MEAAXPEAVCDC___Z(CMFCRibbonSlider*, CDC*);
+extern "C" void MS_ABI impl__OnDraw_CMFCRibbonSlider__UEAAXPEAVCDC___Z(CMFCRibbonSlider*, CDC*);
+
 // Group clones own their child objects and image wells independently of the source.
 namespace openmfc::ribbon_side {
 std::unique_ptr<CMFCRibbonBaseElement> CloneElement(CMFCRibbonBaseElement* source) {
@@ -157,6 +164,17 @@ std::unique_ptr<CMFCRibbonBaseElement> CloneElement(CMFCRibbonBaseElement* sourc
     if (!type) return {};
     std::unique_ptr<CMFCRibbonBaseElement> copy;
     // The local IMPLEMENT_DYNAMIC descriptors have no factory callback.
+    if (IsKindOf(source, "CMFCRibbonProgressBar")) {
+        auto progress = std::make_unique<CMFCRibbonProgressBar>();
+        progress->CopyFrom(*source);
+        return progress;
+    }
+    if (IsKindOf(source, "CMFCRibbonSlider")) {
+        auto slider = std::make_unique<CMFCRibbonSlider>();
+        impl__CopyFrom_CMFCRibbonSlider__MEAAXAEBVCMFCRibbonBaseElement___Z(slider.get(), *source);
+        slider->fields.id = slider->GetID();
+        return slider;
+    }
     if (IsKindOf(source, "CMFCRibbonColorButton")) {
         auto color = std::make_unique<CMFCRibbonColorButton>();
         impl__CopyFrom_CMFCRibbonColorButton__MEAAXAEBVCMFCRibbonBaseElement___Z(
@@ -662,6 +680,11 @@ CSize MeasureElement(CMFCRibbonBaseElement* element, CDC* dc) {
             static_cast<CMFCRibbonButtonsGroup*>(element), &size, dc);
         return size;
     }
+    if (IsKindOf(element, "CMFCRibbonProgressBar"))
+        return static_cast<CMFCRibbonProgressBar*>(element)->GetRegularSize(dc);
+    if (IsKindOf(element, "CMFCRibbonSlider"))
+        return *impl__GetRegularSize_CMFCRibbonSlider__UEAA_AVCSize__PEAVCDC___Z(
+            static_cast<CMFCRibbonSlider*>(element), &size, dc);
     if (IsKindOf(element, "CMFCRibbonLabel"))
         return *impl__GetIntermediateSize_CMFCRibbonLabel__MEAA_AVCSize__PEAVCDC___Z(
             static_cast<CMFCRibbonLabel*>(element), &size, dc);
@@ -705,6 +728,12 @@ void PlaceElement(CMFCRibbonBaseElement* element, CDC* dc, RECT bounds) {
     } else if (KindOf(element) == OwnKind::Group) {
         impl__OnAfterChangeRect_CMFCRibbonButtonsGroup__MEAAXPEAVCDC___Z(
             static_cast<CMFCRibbonButtonsGroup*>(element), dc);
+    } else if (IsKindOf(element, "CMFCRibbonProgressBar")) {
+        static_cast<CMFCRibbonProgressBar*>(element)->fields.rect = bounds;
+    } else if (IsKindOf(element, "CMFCRibbonSlider")) {
+        auto* slider = static_cast<CMFCRibbonSlider*>(element);
+        slider->fields.rect = bounds;
+        impl__OnAfterChangeRect_CMFCRibbonSlider__MEAAXPEAVCDC___Z(slider, dc);
     } else if (IsKindOf(element, "CMFCRibbonLabel")) {
         impl__OnAfterChangeRect_CMFCRibbonLabel__MEAAXPEAVCDC___Z(static_cast<CMFCRibbonLabel*>(element), dc);
     } else if (IsKindOf(element, "CMFCRibbonComboBox")) {
@@ -728,6 +757,19 @@ void DrawElement(CMFCRibbonBaseElement* element, CDC* dc) {
     }
     if (KindOf(element) == OwnKind::Group) {
         impl__OnDraw_CMFCRibbonButtonsGroup__MEAAXPEAVCDC___Z(static_cast<CMFCRibbonButtonsGroup*>(element), dc);
+        return;
+    }
+    if (IsKindOf(element, "CMFCRibbonProgressBar")) {
+        static_cast<CMFCRibbonProgressBar*>(element)->OnDraw(dc);
+        return;
+    }
+    if (IsKindOf(element, "CMFCRibbonSlider")) {
+        auto* slider = static_cast<CMFCRibbonSlider*>(element);
+        auto& state = State(slider);
+        slider->fields.highlighted = state.bIsHighlighted;
+        slider->fields.pressed = state.bIsPressed;
+        slider->fields.disabled = state.bIsDisabled;
+        impl__OnDraw_CMFCRibbonSlider__UEAAXPEAVCDC___Z(slider, dc);
         return;
     }
     if (IsKindOf(element, "CMFCRibbonLabel")) {
