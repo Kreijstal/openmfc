@@ -1295,8 +1295,8 @@ extern "C" void MS_ABI impl__AddFormat_COlePasteSpecialDialog__QEAAXAEBUtagFORMA
 }
 // Symbol: ?AddLinkEntry@COlePasteSpecialDialog@@QEAA?AW4tagOLEUIPASTEFLAG@@I@Z
 // COlePasteSpecialDialog::AddLinkEntry  [retval]
-extern "C" void MS_ABI impl__AddLinkEntry_COlePasteSpecialDialog__QEAA_AW4tagOLEUIPASTEFLAG__I_Z(COlePasteSpecialDialog* pThis, tagOLEUIPASTEFLAG* __ret, unsigned int p0) {
-    *__ret = pThis->AddLinkEntry(p0);
+extern "C" OLEUIPASTEFLAG MS_ABI impl__AddLinkEntry_COlePasteSpecialDialog__QEAA_AW4tagOLEUIPASTEFLAG__I_Z(COlePasteSpecialDialog* pThis, unsigned int p0) {
+    return pThis->AddLinkEntry(p0);
 }
 // Symbol: ?AddStandardFormats@COlePasteSpecialDialog@@QEAAXH@Z
 // COlePasteSpecialDialog::AddStandardFormats

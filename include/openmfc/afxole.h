@@ -2294,11 +2294,10 @@ public:
     void AddClassIDToList(CLSID*& rgclsid, int& nCount, int& nAlloc, CLSID* pClassID);
 
 public:
+    enum Selection { createNewItem, insertFromFile, linkToFile };
     OLEUIINSERTOBJECTW m_io;
-    DWORD m_dwFlags;
-
 protected:
-    char _oleinsertdialog_padding[512];
+    WCHAR m_szFileName[MAX_PATH]{};
 };
 
 //=============================================================================
@@ -2351,12 +2350,10 @@ public:
     void AddStandardFormats(BOOL bEnableLink = TRUE);
 
 public:
+    enum Selection { pasteLink = 1, pasteNormal, pasteStatic, pasteOther };
     OLEUIPASTESPECIALW m_ps;
-    DWORD m_dwFlags;
-    COleDataObject* m_pDataObject;
-
 protected:
-    char _olepastepecialdialog_padding[16];
+    UINT m_arrLinkTypes[8]{};
 };
 
 //=============================================================================
