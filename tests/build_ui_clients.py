@@ -15,7 +15,7 @@ SDK_CLIENTS = ('common_dialogs', 'property_sheets', 'internet_files', 'cfilefind
                'featurepack_graphics', 'featurepack_tabs', 'featurepack_visual', 'featurepack_controls',
                'featurepack_colors', 'frame_menu', 'featurepack_image_editor', 'winapp_ex', 'context_menus', 'featurepack_menus',
                'featurepack_alerts', 'window_controls', 'ole_sites', 'ole_enumerators', 'ole_control', 'ole_binding',
-               'animation', 'rich_edit', 'ole_dialogs', 'ole_storage', 'list_positions',
+               'animation', 'rich_edit', 'html_editor', 'ole_dialogs', 'ole_storage', 'list_positions',
                'settings_store', 'document_templates', 'document_preview', 'user_tools')
 CLIENTS = SDK_CLIENTS + ('docking_stubs', 'frame_stubs', 'propertygrid_stubs', 'ribbon_stubs', 'ribbon_xml',
                          'global_ribbon_elements_rtti_logic', 'dhtml_events')
