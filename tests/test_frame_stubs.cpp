@@ -23,6 +23,138 @@ template<class Fn> Fn slot(void* object, int index) {
     return reinterpret_cast<Fn>((*static_cast<void***>(object))[index]);
 }
 
+void checkToolbarCustomization(void* frame) {
+    alignas(8) BYTE bar[0x1350]{}, extra[0x88]{}, button[0x198]{};
+    FillMemory(button, sizeof(button), 0xcd);
+    CHECK(load<void* (*)(void*)>("??0CMFCCustomizeButton@@QEAA@XZ")(button) == button);
+    CHECK(*reinterpret_cast<void**>(button + 0x160) && !*reinterpret_cast<void**>(button + 0x168));
+    CHECK(*reinterpret_cast<INT_PTR*>(button + 0x190) == 10);
+    auto measure = load<SIZE* (*)(void*, SIZE*, void*, const SIZE*, BOOL)>(
+        "?OnCalculateSize@CMFCCustomizeButton@@UEAA?AUtagSIZE@@PEAVCDC@@AEBVCSize@@H@Z");
+    SIZE size{}, suggested{26, 22};
+    CHECK(measure(button, &size, nullptr, &suggested, TRUE) == &size && size.cx > 4 && size.cy == 22);
+    CHECK(measure(button, &size, nullptr, &suggested, FALSE) == &size && size.cx == 26 && size.cy > 4);
+    load<void (*)(void*)>("??1CMFCCustomizeButton@@UEAA@XZ")(button);
+    auto* descriptor = load<void* (*)()>("?GetThisClass@CMFCCustomizeButton@@SAPEAUCRuntimeClass@@XZ")();
+    auto* created = load<void* (*)(void*)>("?CreateObject@CRuntimeClass@@QEAAPEAVCObject@@XZ")(descriptor);
+    CHECK(created && slot<void* (*)(void*)>(created, 0)(created) == descriptor);
+    slot<void* (*)(void*, UINT)>(created, 1)(created, 1);
+
+    CHECK(load<void* (*)(void*)>("??0CMFCToolBar@@QEAA@XZ")(bar) == bar);
+    CHECK(load<BOOL (*)(void*, void*, DWORD, UINT)>("?Create@CMFCToolBar@@UEAAHPEAVCWnd@@KI@Z")(
+        bar, frame, WS_CHILD | WS_VISIBLE, 0x8123));
+    const UINT commands[]{101, 102};
+    CHECK(load<BOOL (*)(void*, const UINT*, int, BOOL)>("?SetButtons@CMFCToolBar@@UEAAHPEBIHH@Z")(
+        bar, commands, 2, FALSE));
+    auto getButton = load<BYTE* (*)(void*, int)>("?GetButton@CMFCToolBar@@QEBAPEAVCMFCToolBarButton@@H@Z");
+    auto insertDefault = load<int (*)(void*, const void*, int)>(
+        "?InsertResetStateButton@CMFCToolBar@@IEAAHAEBVCMFCToolBarButton@@H@Z");
+    CHECK(insertDefault(bar, getButton(bar, 0), -1) == 0);
+    CHECK(load<void* (*)(void*, UINT, int, LPCWSTR, BOOL, BOOL)>(
+        "??0CMFCToolBarButton@@QEAA@IHPEB_WHH@Z")(extra, 310, -1, L"Extra", FALSE, FALSE) == extra);
+    CHECK(insertDefault(bar, extra, -1) == 1);
+    load<void (*)(void*)>("??1CMFCToolBarButton@@UEAA@XZ")(extra);
+
+    auto enable = load<void (*)(void*, BOOL, int, UINT, BOOL)>("?EnableCustomizeButton@CMFCToolBar@@QEAAXHHIH@Z");
+    enable(bar, TRUE, 902, 0, TRUE);
+    auto* options = *reinterpret_cast<BYTE**>(bar + 0x1300);
+    CHECK(options && *reinterpret_cast<void**>(options + 0x140) == bar);
+    auto active = load<BYTE* (*)()>("?GetSafeActivePopupMenu@CMFCPopupMenu@@SAPEAV1@XZ");
+    auto getItem = load<BYTE* (*)(void*, int)>(
+        "?GetMenuItem@CMFCPopupMenu@@QEBAPEAVCMFCToolBarMenuButton@@H@Z");
+    auto count = load<int (*)(void*)>("?GetMenuItemCount@CMFCPopupMenu@@QEBAHXZ");
+    auto open = load<BOOL (*)(void*, void*)>("?OpenPopupMenu@CMFCToolBarMenuButton@@UEAAHPEAVCWnd@@@Z");
+    auto close = load<void (*)(void*, BOOL)>("?CloseMenu@CMFCPopupMenu@@QEAAXH@Z");
+    CHECK(open(options, bar));
+    auto* root = active();
+    CHECK(root && count(root) == 1);
+    auto descend = [&] {
+        auto* menu = active();
+        HWND window = *reinterpret_cast<HWND*>(menu + 0x40);
+        SendMessageW(window, WM_KEYDOWN, VK_HOME, 0);
+        SendMessageW(window, WM_KEYDOWN, VK_RIGHT, 0);
+        CHECK(active() && active() != menu);
+    };
+    descend();
+    descend();
+    auto* pane = active();
+    CHECK(count(pane) == 5);
+    auto present = load<BOOL (*)(UINT)>("?IsCommandExist@CMFCCustomizeMenuButton@@SAHI@Z");
+    CHECK(present(101) && present(102) && !present(310));
+    CHECK(*reinterpret_cast<UINT*>(getItem(pane, 1) + 0x24) == 310);
+    CHECK(*reinterpret_cast<UINT*>(getItem(pane, 4) + 0x128) == 0x4278);
+    auto click = load<BOOL (*)(void*)>("?OnClickMenuItem@CMFCCustomizeMenuButton@@MEAAHXZ");
+    auto* visible = reinterpret_cast<BOOL*>(getButton(bar, 0) + 0x64);
+    CHECK(*visible && click(getItem(pane, 0)) && !*visible);
+    CHECK(click(getItem(pane, 0)) && *visible);
+    CHECK(click(getItem(pane, 1)) && present(310));
+    CHECK(*reinterpret_cast<UINT*>(getButton(bar, 1) + 0x24) == 310);
+    close(root, TRUE);
+    CHECK(!active());
+    enable(bar, TRUE, 902, 0, FALSE);
+    CHECK(open(options, bar));
+    CHECK(count(active()) == 1 && *reinterpret_cast<UINT*>(getItem(active(), 0) + 0x24) == 902);
+    load<void (*)(void*)>("?OnCancelMode@CMFCCustomizeButton@@UEAAXXZ")(options);
+    CHECK(!active());
+
+    // The exported command handler resolves the popup index through the non-owning
+    // invisible-button list and posts the toolbar command to its parent.
+    auto add = load<void (*)(void*, void*)>("?AddTail@CObList@@QEAAXPEAV1@@Z");
+    add(options + 0x160, bar + 0x11f8); // Borrow both reset buttons as overflow items.
+    CHECK(open(options, bar) && count(active()) == 4);
+    CHECK(*reinterpret_cast<UINT*>(getItem(active(), 0) + 0x24) == 101);
+    close(active(), TRUE);
+    alignas(8) BYTE popupBar[0x1420]{};
+    CHECK(load<void* (*)(void*)>("??0CMFCPopupMenuBar@@QEAA@XZ")(popupBar) == popupBar);
+    CHECK(load<BOOL (*)(void*, const UINT*, int, BOOL)>("?SetButtons@CMFCToolBar@@UEAAHPEBIHH@Z")(
+        popupBar, commands, 2, FALSE));
+    auto invoke = load<BOOL (*)(void*, void*, void*)>(
+        "?InvokeCommand@CMFCCustomizeButton@@UEAAHPEAVCMFCPopupMenuBar@@PEBVCMFCToolBarButton@@@Z");
+    CHECK(!invoke(options, popupBar, getButton(bar, 0)));
+    CHECK(invoke(options, popupBar, getButton(popupBar, 0)));
+    MSG message{};
+    HWND owner = *reinterpret_cast<HWND*>(static_cast<BYTE*>(frame) + 0x40);
+    CHECK(PeekMessageW(&message, owner, WM_COMMAND, WM_COMMAND, PM_REMOVE) && message.wParam == 101);
+    load<void (*)(void*)>("??1CMFCPopupMenuBar@@UEAA@XZ")(popupBar);
+    load<void (*)(void*)>("??1CMFCToolBar@@UEAA@XZ")(bar);
+}
+
+void checkFrameInput(void* frame, HWND root) {
+    alignas(8) BYTE impl[0x190]{}, menu[0x19c8]{};
+    CHECK(load<void* (*)(void*, void*)>("??0CFrameImpl@@QEAA@PEAVCFrameWnd@@@Z")(impl, frame) == impl);
+    auto key = load<BOOL (*)(void*, int, BOOL*)>("?ProcessKeyboard@CFrameImpl@@IEAAHHPEAH@Z");
+    auto move = load<BOOL (*)(void*, POINT)>("?ProcessMouseMove@CFrameImpl@@IEAAHUtagPOINT@@@Z");
+    auto click = load<BOOL (*)(void*, UINT, POINT, HWND)>(
+        "?ProcessMouseClick@CFrameImpl@@IEAAHIUtagPOINT@@PEAUHWND__@@@Z");
+    BOOL accel = FALSE;
+    CHECK(!key(impl, VK_F4, &accel) && accel);
+    HMENU items = CreatePopupMenu();
+    CHECK(items && AppendMenuW(items, MF_STRING, 101, L"First") && AppendMenuW(items, MF_STRING, 102, L"Second"));
+    CHECK(load<void* (*)(void*)>("??0CMFCPopupMenu@@QEAA@XZ")(menu) == menu);
+    auto open = load<BOOL (*)(void*, void*, int, int, HMENU, BOOL, BOOL)>(
+        "?Create@CMFCPopupMenu@@UEAAHPEAVCWnd@@HHPEAUHMENU__@@HH@Z");
+    auto selected = load<BYTE* (*)(void*)>("?GetSelItem@CMFCPopupMenu@@QEAAPEAVCMFCToolBarMenuButton@@XZ");
+    auto active = load<void* (*)()>("?GetSafeActivePopupMenu@CMFCPopupMenu@@SAPEAV1@XZ");
+    CHECK(open(menu, frame, 200, 200, items, FALSE, FALSE) && active() == menu);
+    CHECK(key(impl, VK_HOME, &accel) && accel);
+    CHECK(selected(menu) && *reinterpret_cast<UINT*>(selected(menu) + 0x24) == 101);
+    CHECK(key(impl, VK_DOWN, nullptr));
+    CHECK(selected(menu) && *reinterpret_cast<UINT*>(selected(menu) + 0x24) == 102);
+    HWND popup = *reinterpret_cast<HWND*>(menu + 0x40);
+    RECT bounds{};
+    CHECK(GetWindowRect(popup, &bounds));
+    const POINT inside{bounds.left + 5, bounds.top + 5};
+    const POINT outside{bounds.left - 10, bounds.top - 10};
+    CHECK(!move(impl, inside) && move(impl, outside));
+    CHECK(!click(impl, WM_LBUTTONDOWN, inside, popup) && active() == menu);
+    CHECK(!click(impl, WM_LBUTTONDOWN, outside, root) && !active());
+    CHECK(open(menu, frame, 200, 200, items, FALSE, FALSE));
+    CHECK(key(impl, VK_ESCAPE, nullptr) && !active());
+    load<void (*)(void*)>("??1CMFCPopupMenu@@UEAA@XZ")(menu);
+    if (IsMenu(items)) DestroyMenu(items);
+    load<void (*)(void*)>("??1CFrameImpl@@UEAA@XZ")(impl);
+}
+
 void checkControlFrame() {
     alignas(8) BYTE control[0x390]{};
     load<void* (*)(void*)>("??0COleControl@@QEAA@XZ")(control);
@@ -167,6 +299,8 @@ int main() {
     CHECK(help(frame, 0, 0x1002b) == TRUE);
     *reinterpret_cast<UINT*>(frame + 0x168) = 43;
     CHECK(help(frame, 0, 0) == TRUE);
+    checkFrameInput(frame, root);
+    checkToolbarCustomization(frame);
     checkFramePanes(frame, root);
     checkWindowsDialog(frame, window);
     checkControlFrame();

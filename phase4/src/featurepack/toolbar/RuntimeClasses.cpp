@@ -55,7 +55,11 @@ TOOLBAR_BUTTONS_DESC(CMFCToolBarComboBoxButton, 336, 0x00000001, CMFCToolBarButt
 TOOLBAR_BUTTONS_DESC(CHelpComboBoxButton, 344, 0x80000001, &classCMFCToolBarComboBoxButton);
 TOOLBAR_BUTTONS_DESC(CMFCToolBarMenuButton, 296, 0x80000001, CMFCToolBarButton::GetThisClass());
 TOOLBAR_BUTTONS_DESC(CMFCColorMenuButton, 416, 0x80000001, CMFCToolBarMenuButton::GetThisClass());
-TOOLBAR_BUTTONS_DESC(CMFCCustomizeButton, 408, 0x80000001, CMFCToolBarMenuButton::GetThisClass());
+extern "C" CObject* AFXAPI impl__CreateObject_CMFCCustomizeButton__SAPEAVCObject__XZ();
+CRuntimeClass classCMFCCustomizeButton = {
+    "CMFCCustomizeButton", 408, 0x80000001, &impl__CreateObject_CMFCCustomizeButton__SAPEAVCObject__XZ,
+    &CMFCToolBarMenuButton::GetThisClass, nullptr, nullptr
+};
 TOOLBAR_BUTTONS_DESC(CMFCCustomizeMenuButton, 328, 0xFFFF, CMFCToolBarMenuButton::GetThisClass());
 TOOLBAR_BUTTONS_DESC(CMFCDropDownToolbarButton, 176, 0x80000001, CMFCToolBarButton::GetThisClass());
 TOOLBAR_BUTTONS_DESC(CMFCOutlookBarPaneButton, 160, 0x00000001, CMFCToolBarButton::GetThisClass());

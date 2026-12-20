@@ -5217,11 +5217,8 @@ void CMFCToolBar::EnableCustomizeButton(BOOL enable, int command, const CString&
     if (enable) {
         if (!state.customizeButton) {
             auto button = std::make_unique<openmfc::detail::cmfccustomizebutton::CZButton>();
-            button->m_pToolbar = this;
-            button->m_pWndParent = this;
+            button->OnChangeParentWnd(this);
             button->m_nID = static_cast<UINT>(-1);
-            button->m_n14c = button->m_n150 = button->m_n158 = 1;
-            button->m_n190 = 10;
             state.customizeButton = std::move(button);
         }
         auto* button = static_cast<openmfc::detail::cmfccustomizebutton::CZButton*>(state.customizeButton.get());

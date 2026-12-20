@@ -19,6 +19,8 @@
 #define OPENMFC_APPCORE_IMPL
 
 #include "detail/CMFCPopupMenuSupport.h"
+#include "detail/CMFCCustomizeMenuButtonSupport.h"
+#include "detail/CMFCCustomizeButtonSupport.h"
 #include "detail/CMFCDropDownListBoxSupport.h"
 #include "detail/MfccoreSupport.h"
 #include "detail/MenuTearOffSupport.h"
@@ -1400,7 +1402,8 @@ std::shared_ptr<std::remove_pointer_t<HMENU>> PopupMenuLifetime(const CMFCToolBa
 }
 
 bool CanSavePopupItems(const PopupMenuState& state) {
-    return state.parentButton && !state.saving && !state.parentButton->IsMenuPaletteMode();
+    return state.parentButton && !state.saving && !state.parentButton->IsMenuPaletteMode() &&
+           !openmfc::detail::cmfccustomizebutton::AsCustomizeButton(state.parentButton);
 }
 
 bool StorePopupItems(CMFCPopupMenu* popup) {
@@ -1428,10 +1431,17 @@ bool SavePopupBranch(CMFCPopupMenu* popup) {
     return StorePopupItems(popup);
 }
 
+extern "C" int MS_ABI impl__IsCustomizePane_CFrameImpl__IEBAHPEBVCMFCPopupMenu___Z(const void*, const void*);
+extern "C" void MS_ABI impl__ShowQuickCustomizePane_CFrameImpl__IEAAXPEAVCMFCPopupMenu___Z(void*, void*);
+
 void ActivatePopupRow(CMFCPopupMenu* popup, bool submenuOnly, bool keyboard) {
     auto& state = g_popupMenuStates.at(popup);
     auto* item = popup->GetSelItem();
     if (!CanSelectMenuRow(item)) return;
+    if (auto* customize = openmfc::detail::cmfccustomizemenubutton::AsCustomizeItem(item)) {
+        if (!submenuOnly && !customize->OnClickMenuItem()) RootPopup(popup)->CloseMenu(TRUE);
+        return;
+    }
     if (state.dropDownList) {
         if (!submenuOnly) {
             const HWND window = popup->GetSafeHwnd();
@@ -1458,6 +1468,8 @@ void ActivatePopupRow(CMFCPopupMenu* popup, bool submenuOnly, bool keyboard) {
         if (!childState.menuLifetime) childState.menuLifetime = state.menuLifetime;
         SetPopupTearOff(childState, *item);
         ImportMenuIntoPopupItems(childState.menu, childState.items, childState.ownedItems);
+        if (impl__IsCustomizePane_CFrameImpl__IEBAHPEBVCMFCPopupMenu___Z(nullptr, child.get()))
+            impl__ShowQuickCustomizePane_CFrameImpl__IEAAXPEAVCMFCPopupMenu___Z(nullptr, child.get());
         BindPopupItems(*child, childState);
         if (CreatePopupWindow(child.get(), *static_cast<const RECT*>(anchor), true)) {
             childState.deleteOnClose = true;
@@ -1890,7 +1902,8 @@ bool CreatePopupWindow(CMFCPopupMenu* popup, const RECT& anchor, bool toSide) {
     return ::IsWindow(window) != FALSE;
 }
 
-void SetPopupItems(PopupMenuState& state, CWnd* parent, HMENU menu, BOOL locked, BOOL mainMenu) {
+void SetPopupItems(PopupMenuState& state, CWnd* parent, HMENU menu, BOOL locked, BOOL mainMenu,
+                   bool keepItems = false) {
     state.parent = parent;
     state.parentWindow = parent ? parent->GetSafeHwnd() : nullptr;
     state.menu = menu;
@@ -1912,8 +1925,10 @@ void SetPopupItems(PopupMenuState& state, CWnd* parent, HMENU menu, BOOL locked,
     state.tearOffTracking = false;
     state.closing = false;
     state.previousFocus = ::GetFocus();
-    openmfc::detail::SetupActiveTearOffMenus(menu);
-    ImportMenuIntoPopupItems(menu, state.items, state.ownedItems);
+    if (!keepItems) {
+        openmfc::detail::SetupActiveTearOffMenus(menu);
+        ImportMenuIntoPopupItems(menu, state.items, state.ownedItems);
+    }
 }
 } // namespace
 
@@ -2045,7 +2060,9 @@ BOOL CMFCPopupMenu::CreateForButton(CWnd* parent, const CRect& anchor, HMENU men
                                     CMFCToolBarMenuButton* button, BOOL horizontal) {
     if (auto* active = RootPopup(GetActiveMenu())) active->CloseMenu();
     auto& state = g_popupMenuStates[this];
-    SetPopupItems(state, parent, menu, button->m_bLocked, FALSE);
+    // A customize button supplies owned overflow items before opening its window.
+    const bool customize = openmfc::detail::cmfccustomizebutton::AsCustomizeButton(button) != nullptr;
+    SetPopupItems(state, parent, menu, button->m_bLocked, FALSE, customize);
     state.menuLifetime = PopupMenuLifetime(button, menu);
     BindPopupItems(*this, state);
     SetPopupTearOff(state, *button);
@@ -2121,7 +2138,10 @@ CMFCToolBarMenuButton* CMFCPopupMenu::FindSubItemByCommand(UINT uiCmd) const {
 }
 BOOL CMFCPopupMenu::InsertItem(const CMFCToolBarMenuButton& button, int iInsertAt) {
     PopupMenuState& state = g_popupMenuStates[this];
-    CMFCToolBarMenuButton* copy = new CMFCToolBarMenuButton(button);
+    using openmfc::detail::cmfccustomizemenubutton::CZMenuButton;
+    CMFCToolBarMenuButton* copy =
+        button.IsKindOf(impl__GetThisClass_CMFCCustomizeMenuButton__SAPEAUCRuntimeClass__XZ())
+        ? new CZMenuButton(static_cast<const CZMenuButton&>(button)) : new CMFCToolBarMenuButton(button);
     copy->m_pWndParent = this;
     if (iInsertAt < 0 || iInsertAt >= static_cast<int>(state.items.size())) {
         state.items.push_back(copy);

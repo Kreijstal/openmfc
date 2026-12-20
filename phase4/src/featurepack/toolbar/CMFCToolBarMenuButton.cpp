@@ -5,6 +5,7 @@
 
 #include "detail/CbarcoreSupport.h"
 #include "detail/MfccoreSupport.h"
+#include "detail/CMFCCustomizeButtonSupport.h"
 #include "detail/MenuTearOffSupport.h"
 
 #include <cstddef>
@@ -779,13 +780,17 @@ extern "C" int MS_ABI impl__OnDrawOnCustomizeList_CMFCToolBarMenuButton__UEAAHPE
 
 BOOL CMFCToolBarMenuButton::OpenPopupMenu(CWnd* parent) {
     const HWND window = parent ? parent->GetSafeHwnd() : nullptr;
-    if (!::IsWindow(window) || !m_hMenu || ::GetMenuItemCount(m_hMenu) <= 0) return FALSE;
+    if (!::IsWindow(window)) return FALSE;
+    auto* customize = openmfc::detail::cmfccustomizebutton::AsCustomizeButton(this);
+    if (!customize && (!m_hMenu || ::GetMenuItemCount(m_hMenu) <= 0)) return FALSE;
     if (GetOpenPopup()) return TRUE;
     CRect anchor = m_rect;
     if (anchor.IsRectEmpty()) ::GetClientRect(window, anchor);
     ::MapWindowPoints(window, nullptr, reinterpret_cast<POINT*>(&anchor), 2);
 
-    auto popup = std::make_unique<CMFCPopupMenu>();
+    auto popup = customize ? std::unique_ptr<CMFCPopupMenu>(customize->CreatePopupMenu())
+                           : std::make_unique<CMFCPopupMenu>();
+    if (!popup) return FALSE;
     const bool horizontal = !(::GetWindowLongPtrW(window, GWL_STYLE) & CCS_VERT);
     if (!popup->CreateForButton(parent, anchor, m_hMenu, this, horizontal)) return FALSE;
     MbAt<CMFCPopupMenu*>(this, kMbPopupMenu) = popup.release();
