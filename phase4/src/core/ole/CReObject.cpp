@@ -1,20 +1,27 @@
-// CReObject — OpenMFC implementation.
-// Sources: manual_small_stub_implementations.cpp
+#include "detail/RichEditObject.h"
 
-#include "detail/ManualSmallStubImplementationsSupport.h"
+// Symbol: ??0CReObject@@QEAA@XZ
+CReObject::CReObject() : REOBJECT{} {
+    cbStruct = sizeof(REOBJECT);
+}
 
 // Symbol: ??0CReObject@@QEAA@PEAVCRichEditCntrItem@@@Z
-extern "C" void* MS_ABI impl___0CReObject__QEAA_PEAVCRichEditCntrItem___Z(void* pThis, void* pItem) {
-    (void)pItem;
-    return pThis;
+CReObject::CReObject(CRichEditCntrItem* item) : CReObject() {
+    if (!item) return;
+    item->GetClassID(&clsid);
+    poleobj = item->m_lpObject;
+    pstg = item->m_lpStorage;
+    polesite = item->m_lpClientSite;
+    if (poleobj) poleobj->AddRef();
+    if (pstg) pstg->AddRef();
+    if (polesite) polesite->AddRef();
+    dvaspect = item->m_nDrawAspect;
+    dwFlags = REO_RESIZABLE;
 }
-// Symbol: ??0CReObject@@QEAA@XZ
-extern "C" void* MS_ABI impl___0CReObject__QEAA_XZ(void* pThis) {
-    return pThis;
-}
+
 // Symbol: ??1CReObject@@QEAA@XZ
-extern "C" void MS_ABI impl___1CReObject__QEAA_XZ(void* pThis) {
-    if (pThis == nullptr) {
-        return;
-    }
+CReObject::~CReObject() {
+    if (poleobj) poleobj->Release();
+    if (pstg) pstg->Release();
+    if (polesite) polesite->Release();
 }

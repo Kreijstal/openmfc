@@ -1,4 +1,4 @@
 #include "CRichEditDocSupport.h"
 
-IMPLEMENT_DYNAMIC(CRichEditDoc, COleDocument)
+IMPLEMENT_DYNAMIC(CRichEditDoc, COleServerDoc)
 IMPLEMENT_DYNAMIC(CRichEditCntrItem, COleClientItem)

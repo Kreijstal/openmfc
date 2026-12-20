@@ -120,8 +120,7 @@ extern "C" void MS_ABI impl__Attach_COleDataObject__QEAAXPEAUIDataObject__H_Z(
 extern "C" int MS_ABI impl__IsDataAvailable_COleDataObject__QEAAHGPEAUtagFORMATETC___Z(
     COleDataObject* pThis, unsigned short cfFormat, FORMATETC* lpFormatEtc);              // core/ole/Thunks.cpp
 extern "C" void MS_ABI impl__Release_COleDataObject__QEAAXXZ(COleDataObject* pThis);      // core/ole/Thunks.cpp
-extern "C" void MS_ABI impl__GetSelText_CRichEditCtrl__QEBA_AV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL__XZ(
-    CString* pRet, const CRichEditCtrl* pThis);                                           // core/controls/CRichEditCtrl.cpp
+                                           // core/controls/CRichEditCtrl.cpp
 
 namespace {
 
@@ -2003,14 +2002,9 @@ extern "C" int MS_ABI impl__SameAsSelected_CRichEditView__IEAAHPEB_WHH_Z(
     if (!pThis || !lpszCompare) {
         return FALSE;
     }
-    alignas(8) unsigned char strStorage[sizeof(CString)];
-    CString* pSelect = reinterpret_cast<CString*>(strStorage);
-    impl__GetSelText_CRichEditCtrl__QEBA_AV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL__XZ(
-        pSelect, &pThis->m_richEdit);
-    const int nCmp = bCase ? ::lstrcmpW(lpszCompare, (const wchar_t*)*pSelect)
-                           : ::lstrcmpiW(lpszCompare, (const wchar_t*)*pSelect);
-    pSelect->~CString();
-    return nCmp == 0 ? TRUE : FALSE;
+    const CString selection = pThis->GetRichEditCtrl().GetSelText();
+    return (bCase ? ::lstrcmpW(lpszCompare, selection.GetString())
+                  : ::lstrcmpiW(lpszCompare, selection.GetString())) == 0;
 }
 
 // HRESULT CRichEditView::ShowContainerUI(BOOL bShow)

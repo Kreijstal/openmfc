@@ -58,7 +58,7 @@ BOOL COleDocObjectItem::IsDocObject() const {
     if (document) document->Release();
     return SUCCEEDED(hr);
 }
-BOOL COleDocObjectItem::IsActive() const { return m_bInPlaceActive && IsOpen(); }
+BOOL COleDocObjectItem::IsActive() const { return AuxiliaryState().inPlaceActive && IsOpen(); }
 IOleDocumentView* COleDocObjectItem::GetActiveView() const {
     return m_retailTail.m_pActiveView;
 }
@@ -88,13 +88,13 @@ void COleDocObjectItem::ActivateAndShow() {
     if (view == GetActiveView()) view->Show(TRUE);
     view->Release();
 }
-BOOL COleDocObjectItem::IsOpen() const { return m_nStatus == OLE_OPEN; }
+BOOL COleDocObjectItem::IsOpen() const { return COleClientItem::m_retailTail.m_nItemState == OLE_OPEN; }
 void COleDocObjectItem::OnActivateView() {
     if (!m_lpObject) return;
     if (GetActiveView()) ActivateAndShow();
     else if (FAILED(m_retailTail.m_xOleDocumentSite.ActivateMe(nullptr))) return;
-    if (m_lpInPlaceObject) m_bInPlaceActive = TRUE;
-    m_nStatus = OLE_OPEN;
+    if (AuxiliaryState().inPlaceObject) AuxiliaryState().inPlaceActive = TRUE;
+    COleClientItem::m_retailTail.m_nItemState = OLE_OPEN;
 }
 BOOL COleDocObjectItem::OnPreparePrinting(void* pInfo) { (void)pInfo; return TRUE; }
 void COleDocObjectItem::OnBeginPrinting(CDC* pDC, void* pInfo) { (void)pDC; (void)pInfo; }
@@ -576,7 +576,7 @@ void COleDocObjectItem::OnInsertMenus(CMenu* shared, OLEMENUGROUPWIDTHS* widths)
     }
 
     if (shared && shared->m_hMenu) COleClientItem::OnRemoveMenus(shared);
-    auto source = GetOleMenuResource(m_pContainerDoc, false);
+    auto source = GetOleMenuResource(COleClientItem::GetDocument(), false);
     if (!source || !shared || !shared->m_hMenu) {
         widths->width[0] = 0;
         return;

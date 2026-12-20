@@ -1486,8 +1486,8 @@ public:
     // Storage
     void GetClassID(CLSID* pClassID);
     LPOLEOBJECT GetObject() const { return m_lpObject; }
-    LPOLELINK GetLinkObject() const { return m_lpLink; }
-    LPOLEINPLACEOBJECT GetInPlaceObject() const { return m_lpInPlaceObject; }
+    LPOLELINK GetLinkObject() const { return AuxiliaryState().link; }
+    LPOLEINPLACEOBJECT GetInPlaceObject() const { return AuxiliaryState().inPlaceObject; }
 
     // Clipboard
     void CopyToClipboard(BOOL bIncludeLink = FALSE);
@@ -1552,24 +1552,32 @@ private:
     HRESULT InvokeOleVerb(LONG verb, CView* view, MSG* message, HWND parent, LPCRECT position);
 
 public:
-    COleDocument* m_pContainerDoc;
-    LPOLEOBJECT m_lpObject;
-    LPOLELINK m_lpLink;
-    LPOLEINPLACEOBJECT m_lpInPlaceObject;
-    OLE_STATUS m_nStatus;
-    int m_nDrawAspect;
-    COleControlSite* m_pControlSite;
-    LPOLEINPLACEFRAME m_lpFrame;
-    LPOLEINPLACEUIWINDOW m_lpDocFrame;
-    BOOL m_bInPlaceActive;
+    COleDocument* GetDocument() const { return static_cast<COleDocument*>(m_pDocument); }
+    IOleObject* m_lpObject = nullptr;
+    IViewObject2* m_lpViewObject = nullptr;
+    DWORD m_dwItemNumber = 0;
+    int m_nDrawAspect = DVASPECT_CONTENT;
+    SCODE m_scLast = S_OK;
+    IStorage* m_lpStorage = nullptr;
+    ILockBytes* m_lpLockBytes = nullptr;
+    DWORD m_dwConnection = 0;
+    BYTE m_bLinkUnavail = FALSE;
+    BYTE m_bMoniker = FALSE;
+    BYTE m_bLocked = FALSE;
+    BYTE m_bNeedCommit = FALSE;
+    BYTE m_bClosing = FALSE;
+    BYTE m_bReserved[3]{};
+    IStorage* m_lpNewStorage = nullptr;
 
-#ifdef __GNUC__
-protected:
-    // Keep the existing MinGW/Itanium declaration unchanged. This compiler is
-    // a source/link check only; the retail overlay below is for MSVC ABI.
-    char _oleclientitem_padding[96];
-#else
-public:
+    // Interfaces cached by OpenMFC in addition to the SDK's in-place fields.
+    struct Auxiliary {
+        LPOLELINK link = nullptr;
+        LPOLEINPLACEOBJECT inPlaceObject = nullptr;
+        COleControlSite* site = nullptr;
+        BOOL inPlaceActive = FALSE;
+    };
+    Auxiliary& AuxiliaryState() const;
+
     struct XOleClientSite : IOleClientSite {
         HRESULT STDMETHODCALLTYPE QueryInterface(REFIID, void**) override;
         ULONG STDMETHODCALLTYPE AddRef() override;
@@ -1610,13 +1618,7 @@ public:
         HRESULT STDMETHODCALLTYPE OnPosRectChange(LPCRECT) override;
     };
 
-    // Retail fields that fit this class's current tail. Earlier retail
-    // members whose offsets overlap the existing OpenMFC declarations are
-    // represented in the COleClientItem side table (OlecoreSupport.h). The
-    // four-byte packing keeps this overlay at +0x8c rather than aligning it up.
-#pragma pack(push, 4)
     struct RetailTailStorage {
-        DWORD m_reserved_8c;                     // +0x8c; gap before ctor-initialized state, RVA 0x244200 (mfc140u)
         int m_nItemState;                        // +0x90; ctor RVA 0x244200 (mfc140u)
         DWORD m_nItemType;                       // +0x94; UpdateItemType RVA 0x244b20 (mfc140u)
         CView* m_pView;                          // +0x98; OnActivateUI RVA 0x248760 (mfc140u)
@@ -1634,15 +1636,14 @@ public:
         XAdviseSink m_xAdviseSink;                // interface part +0xe0
         XOleIPSite m_xOleIPSite;                  // interface part +0xe8
     };
-#pragma pack(pop)
     RetailTailStorage m_retailTail{};
-#endif
 };
 
 //=============================================================================
 // CRichEditDoc / CRichEditCntrItem - Rich Edit OLE item helpers
 //=============================================================================
-class CRichEditDoc : public COleDocument {
+struct _reobject;
+class CRichEditDoc : public COleServerDoc {
     DECLARE_DYNAMIC(CRichEditDoc)
 public:
     CRichEditDoc();
@@ -1652,14 +1653,14 @@ public:
     virtual COleClientItem* GetPrimarySelectedItem(CView* pView);
     CRichEditCntrItem* LookupItem(IOleObject* pOleObject) const;
 
-protected:
-    char _richeditdoc_padding[32];
+    BOOL m_bRTF = TRUE;
+    BOOL m_bUpdateObjectCache = FALSE;
 };
 
 class CRichEditCntrItem : public COleClientItem {
     DECLARE_DYNAMIC(CRichEditCntrItem)
 public:
-    explicit CRichEditCntrItem(COleDocument* pContainerDoc = nullptr);
+    explicit CRichEditCntrItem(_reobject* object = nullptr, CRichEditDoc* pContainerDoc = nullptr);
     virtual ~CRichEditCntrItem();
 
     virtual IOleClientSite* GetClientSite();
@@ -1667,8 +1668,9 @@ public:
                              IOleInPlaceUIWindow** ppDoc,
                              LPOLEINPLACEFRAMEINFO lpFrameInfo);
 
-protected:
-    char _richeditcntritem_padding[32];
+    IOleClientSite* m_lpClientSite = nullptr;
+    BOOL m_bMark = FALSE;
+    BOOL m_bLock = FALSE;
 };
 
 //=============================================================================

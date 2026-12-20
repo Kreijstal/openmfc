@@ -535,7 +535,7 @@ COleDocument::~COleDocument() {
     DocumentState* state = GetDocumentState(this, false);
     if (state) {
         for (COleClientItem* item : state->items) {
-            if (item && item->m_pContainerDoc == this) item->m_pContainerDoc = nullptr;
+            if (item && item->m_pDocument == this) item->m_pDocument = nullptr;
             if (item && item->m_pDocument == this) item->m_pDocument = nullptr;
         }
     }
@@ -936,7 +936,7 @@ extern "C" void MS_ABI impl__DeleteContents_COleDocument__UEAAXXZ(COleDocument* 
             pItem->Release(OLECLOSE_NOSAVE);
         }
         impl__RemoveItem_COleDocument__UEAAXPEAVCDocItem___Z(pThis, pItem);
-        if (pItem->m_pDocument == pThis || pItem->m_pContainerDoc == pThis) break;   // still attached: stop rather than spin
+        if (pItem->m_pDocument == pThis) break;   // still attached: stop rather than spin
         impl__InternalRelease_CCmdTarget__QEAAKXZ(pItem);
     }
     if (impl__IsSearchAndOrganizeHandler_CDocument__QEBAHXZ(pThis)) {

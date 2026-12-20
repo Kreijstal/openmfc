@@ -107,95 +107,6 @@ void FormatClientItemName(wchar_t* buffer, unsigned int cchBuffer, DWORD itemNum
 // "// Symbol:" comments below and excludes those symbols from the generated
 // weak stubs, so these strong definitions take effect.
 //
-// The COleClientItem state model and member order still differ from retail. In
-// particular, do not treat the public member names here as proof that a field
-// is at its retail offset. Retail-only state that collides with live members is
-// kept in pThis-keyed ClientItemState; non-conflicting tail state is named in
-// afxole.h. Several methods remain conservative or stubbed despite that model.
-//=============================================================================
-
-//-----------------------------------------------------------------------------
-// Creation
-//-----------------------------------------------------------------------------
-
-
-
-
-
-
-
-//-----------------------------------------------------------------------------
-// Activation
-//-----------------------------------------------------------------------------
-
-
-
-
-//-----------------------------------------------------------------------------
-// State
-//-----------------------------------------------------------------------------
-
-
-//-----------------------------------------------------------------------------
-// Clipboard / Data source
-//-----------------------------------------------------------------------------
-
-
-
-
-
-
-
-
-
-//-----------------------------------------------------------------------------
-// Query / Get accessors
-//-----------------------------------------------------------------------------
-
-
-
-
-
-
-
-
-
-//-----------------------------------------------------------------------------
-// Storage / lifetime
-//-----------------------------------------------------------------------------
-
-
-
-
-// COleClientItem / COleServerDoc methods, wave 2 (ole-2). The method-level
-// comments below distinguish retail observations from the local approximations;
-// do not read this legacy grouping as a claim that every body is complete or
-// that its untagged numeric addresses are from mfc140u (see the file-level
-// ANSI-twin note above).
-//
-// COleClientItem layout in include/openmfc/afxole.h is not the retail layout:
-// it omits multiple retail fields and places its declared members differently.
-// The retail offsets below come from the disassemblies, not from that header.
-// COleServerDoc's retail tail (+0x234..+0x293) is now named in afxole.h and
-// pinned in CDocObjectServer.cpp. Its interface-part vtables remain storage
-// only, so methods requiring those callbacks are still conservative.
-//
-// Kept in a global_*.cpp file so the build's AUTO_EXCLUDES pass drops the
-// generated stubs for these symbols.
-
-#include "openmfc/afxwin.h"
-#include "openmfc/afxole.h"
-#include "openmfc/afxstr.h"
-
-#include <ole2.h>
-
-#ifdef __GNUC__
-  #define MS_ABI __attribute__((ms_abi))
-#else
-  #define MS_ABI
-#endif
-
-// ---- sibling impl_ exports (defined in other phase4/src/*.cpp) ----
 extern "C" int MS_ABI impl__CanCloseFrame_CDocument__UEAAHPEAVCFrameWnd___Z(
     CDocument* pThis, CFrameWnd* pFrameWnd);
 // AfxMessageBox(UINT,UINT,UINT) — impl defined in strcore.cpp
@@ -209,80 +120,8 @@ extern "C" void MS_ABI impl__WriteItemCompound_COleClientItem__QEAAXAEAVCArchive
 extern "C" void MS_ABI impl__WriteItemFlat_COleClientItem__QEAAXAEAVCArchive___Z(
     COleClientItem* pThis, CArchive& /*ar*/);
 
-//=============================================================================
-// COleClientItem
-//=============================================================================
-
-
-
-
-
-
-
-
-
-
-
-
-//=============================================================================
-// COleServerDoc
-//=============================================================================
-//
-// The retail COleServerDoc carries its in-place frame, doc-frame, item rects,
-// and doc-object server inside the region that OpenMFC leaves as padding (only
-// m_bEmbedded is declared). Functions below that depend on that region return
-// safe defaults and are marked TODO(clean-room).
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-#include "openmfc/afxole.h"
-#include "openmfc/afxmfc.h"
-
-#ifdef __GNUC__
-  #define MS_ABI __attribute__((ms_abi))
-#else
-  #define MS_ABI
-#endif
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
+// SDK clients and the storage helpers share the same in-place COM pointers.
+// Only additional OpenMFC caches are kept in ClientItemState.
 
 // Symbol: ?CreateFromFile@COleClientItem@@QEAAHPEB_WAEBU_GUID@@W4tagOLERENDER@@GPEAUtagFORMATETC@@@Z
 extern "C" int MS_ABI impl__CreateFromFile_COleClientItem__QEAAHPEB_WAEBU_GUID__W4tagOLERENDER__GPEAUtagFORMATETC___Z(
@@ -315,7 +154,7 @@ extern "C" int MS_ABI impl__CreateFromFile_COleClientItem__QEAAHPEB_WAEBU_GUID__
                                    reinterpret_cast<void**>(&pThis->m_lpObject));
     if (FAILED(hr) || !pThis->m_lpObject) {
         pThis->m_lpObject = nullptr;
-        pThis->m_lpLink = nullptr;
+        pThis->AuxiliaryState().link = nullptr;
         return FALSE;
     }
     return impl__FinishCreate_COleClientItem__MEAAHJ_Z(pThis, hr);
@@ -350,10 +189,10 @@ extern "C" int MS_ABI impl__CreateLinkFromFile_COleClientItem__QEAAHPEB_WW4tagOL
                                      reinterpret_cast<void**>(&pThis->m_lpObject));
     if (FAILED(hr) || !pThis->m_lpObject) {
         pThis->m_lpObject = nullptr;
-        pThis->m_lpLink = nullptr;
+        pThis->AuxiliaryState().link = nullptr;
         return FALSE;
     }
-    pThis->m_lpObject->QueryInterface(IID_IOleLink, reinterpret_cast<void**>(&pThis->m_lpLink));
+    pThis->m_lpObject->QueryInterface(IID_IOleLink, reinterpret_cast<void**>(&pThis->AuxiliaryState().link));
     return impl__FinishCreate_COleClientItem__MEAAHJ_Z(pThis, hr);
 }
 // Symbol: ?CreateLinkFromData@COleClientItem@@QEAAHPEAVCOleDataObject@@W4tagOLERENDER@@GPEAUtagFORMATETC@@@Z
@@ -388,10 +227,10 @@ extern "C" int MS_ABI impl__CreateLinkFromData_COleClientItem__QEAAHPEAVCOleData
     pData->Release();
     if (FAILED(hr) || !pThis->m_lpObject) {
         pThis->m_lpObject = nullptr;
-        pThis->m_lpLink = nullptr;
+        pThis->AuxiliaryState().link = nullptr;
         return FALSE;
     }
-    pThis->m_lpObject->QueryInterface(IID_IOleLink, reinterpret_cast<void**>(&pThis->m_lpLink));
+    pThis->m_lpObject->QueryInterface(IID_IOleLink, reinterpret_cast<void**>(&pThis->AuxiliaryState().link));
     return impl__FinishCreate_COleClientItem__MEAAHJ_Z(pThis, hr);
 }
 // Symbol: ?CreateStaticFromData@COleClientItem@@QEAAHPEAVCOleDataObject@@W4tagOLERENDER@@GPEAUtagFORMATETC@@@Z
@@ -426,7 +265,7 @@ extern "C" int MS_ABI impl__CreateStaticFromData_COleClientItem__QEAAHPEAVCOleDa
     pData->Release();
     if (FAILED(hr) || !pThis->m_lpObject) {
         pThis->m_lpObject = nullptr;
-        pThis->m_lpLink = nullptr;
+        pThis->AuxiliaryState().link = nullptr;
         return FALSE;
     }
     return impl__FinishCreate_COleClientItem__MEAAHJ_Z(pThis, hr);
@@ -453,10 +292,10 @@ extern "C" int MS_ABI impl__FinishCreate_COleClientItem__MEAAHJ_Z(
     if (!pThis->m_lpObject) return FALSE;
     if (FAILED(hr)) return FALSE;
     EnsureItemNumber(pThis);
-    if (!pThis->m_lpLink) {
-        pThis->m_lpObject->QueryInterface(IID_IOleLink, reinterpret_cast<void**>(&pThis->m_lpLink));
+    if (!pThis->AuxiliaryState().link) {
+        pThis->m_lpObject->QueryInterface(IID_IOleLink, reinterpret_cast<void**>(&pThis->AuxiliaryState().link));
     }
-    pThis->m_nStatus = OLE_LOADED;
+    pThis->m_retailTail.m_nItemState = OLE_LOADED;
     return TRUE;
 }
 // Symbol: ?Activate@COleClientItem@@QEAAXJPEAVCView@@PEAUtagMSG@@@Z
@@ -486,10 +325,10 @@ extern "C" int MS_ABI impl__ActivateAs_COleClientItem__UEAAHPEB_WAEBU_GUID__1_Z(
 extern "C" void MS_ABI impl__DeactivateUI_COleClientItem__QEAAXXZ(
         COleClientItem* pThis) {
     if (!pThis) return;
-    if (pThis->m_lpInPlaceObject) {
-        pThis->m_lpInPlaceObject->InPlaceDeactivate();
+    if (pThis->AuxiliaryState().inPlaceObject) {
+        pThis->AuxiliaryState().inPlaceObject->InPlaceDeactivate();
     }
-    pThis->m_bInPlaceActive = FALSE;
+    pThis->AuxiliaryState().inPlaceActive = FALSE;
 }
 // Symbol: ?CheckGeneral@COleClientItem@@MEAAXJ@Z
 // Retail stores the OLE notification code as the item status and throws an
@@ -497,7 +336,7 @@ extern "C" void MS_ABI impl__DeactivateUI_COleClientItem__QEAAXXZ(
 extern "C" void MS_ABI impl__CheckGeneral_COleClientItem__MEAAXJ_Z(
         COleClientItem* pThis, long nCode) {
     if (!pThis) return;
-    pThis->m_nStatus = (OLE_STATUS)nCode;
+    pThis->m_scLast = nCode;
     if (nCode < 0) {
         AfxThrowOleException(nCode);
     }
@@ -761,8 +600,8 @@ extern "C" void MS_ABI impl__CommitItem_COleClientItem__UEAAXH_Z(
 // the flat target now creates and tracks the in-memory storage pair.
 extern "C" void MS_ABI impl__GetItemStorage_COleClientItem__UEAAXXZ(
         COleClientItem* pThis) {
-    if (!pThis || !pThis->m_pContainerDoc) return;
-    if (pThis->m_pContainerDoc->m_bCompoundFile) {
+    if (!pThis || !pThis->GetDocument()) return;
+    if (pThis->GetDocument()->m_bCompoundFile) {
         impl__GetItemStorageCompound_COleClientItem__QEAAXXZ(pThis);
     } else {
         impl__GetItemStorageFlat_COleClientItem__QEAAXXZ(pThis);
@@ -775,26 +614,25 @@ extern "C" void MS_ABI impl__Delete_COleClientItem__QEAAXH_Z(
         COleClientItem* pThis, int bAutoDelete) {
     if (!pThis) return;
 
-    if (pThis->m_pContainerDoc) {
-        pThis->m_pContainerDoc->RemoveItem(pThis);
+    if (pThis->GetDocument()) {
+        pThis->GetDocument()->RemoveItem(pThis);
     }
     pThis->m_pDocument = nullptr;
-    pThis->m_pContainerDoc = nullptr;
 
-    if (pThis->m_lpLink) {
-        pThis->m_lpLink->Release();
-        pThis->m_lpLink = nullptr;
+    if (pThis->AuxiliaryState().link) {
+        pThis->AuxiliaryState().link->Release();
+        pThis->AuxiliaryState().link = nullptr;
     }
-    if (pThis->m_lpInPlaceObject) {
-        pThis->m_lpInPlaceObject->Release();
-        pThis->m_lpInPlaceObject = nullptr;
+    if (pThis->AuxiliaryState().inPlaceObject) {
+        pThis->AuxiliaryState().inPlaceObject->Release();
+        pThis->AuxiliaryState().inPlaceObject = nullptr;
     }
     if (pThis->m_lpObject) {
         pThis->m_lpObject->Release();
         pThis->m_lpObject = nullptr;
     }
-    pThis->m_nStatus = OLE_EMPTY;
-    pThis->m_bInPlaceActive = FALSE;
+    pThis->m_retailTail.m_nItemState = OLE_EMPTY;
+    pThis->AuxiliaryState().inPlaceActive = FALSE;
 
     if (bAutoDelete) {
         delete pThis;
@@ -883,8 +721,8 @@ extern "C" void MS_ABI impl__SetDrawAspect_COleClientItem__UEAAXW4tagDVASPECT___
         if (hIcon) GlobalFree(hIcon);
     }
     pThis->m_nDrawAspect = nDrawAspect;
-    if (pThis->m_pContainerDoc) {
-        pThis->m_pContainerDoc->SetModifiedFlag(TRUE);
+    if (pThis->GetDocument()) {
+        pThis->GetDocument()->SetModifiedFlag(TRUE);
     }
 }
 // COleClientItem::SetItemRects(const RECT*, const RECT*) — retail (0x249140):
@@ -927,7 +765,7 @@ extern "C" int MS_ABI impl__SetItemRects_COleClientItem__QEAAHPEBUtagRECT__0_Z(
         impl__OnGetClipRect_COleClientItem__MEAAXAEAVCRect___Z(pThis, rcClip);
     }
     HRESULT hr = pInPlace->SetObjectRects(rcPos, rcClip);
-    pThis->m_nStatus = (OLE_STATUS)hr;
+    pThis->m_scLast = hr;
     pInPlace->Release();
     return SUCCEEDED(hr);
 }
@@ -1017,7 +855,7 @@ extern "C" void MS_ABI impl__WriteItem_COleClientItem__UEAAXAEAVCArchive___Z(
     COleClientItem* pThis, CArchive& ar)
 {
     if (!pThis) return;
-    if (pThis->m_pContainerDoc && pThis->m_pContainerDoc->m_bCompoundFile) {
+    if (pThis->GetDocument() && pThis->GetDocument()->m_bCompoundFile) {
         impl__WriteItemCompound_COleClientItem__QEAAXAEAVCArchive___Z(pThis, ar);
     } else {
         impl__WriteItemFlat_COleClientItem__QEAAXAEAVCArchive___Z(pThis, ar);
@@ -1056,17 +894,16 @@ extern "C" void* MS_ABI impl___0COleClientItem__QEAA_PEAVCOleDocument___Z(
     void* storage, COleDocument* document) {
     return new (storage) COleClientItem(document);
 }
-COleClientItem::COleClientItem(COleDocument* pContainerDoc)
-    : m_pContainerDoc(pContainerDoc), m_lpObject(nullptr), m_lpLink(nullptr),
-      m_lpInPlaceObject(nullptr), m_nStatus(OLE_EMPTY), m_nDrawAspect(DVASPECT_CONTENT),
-      m_pControlSite(nullptr), m_lpFrame(nullptr), m_lpDocFrame(nullptr),
-      m_bInPlaceActive(FALSE) {
+COleClientItem::Auxiliary& COleClientItem::AuxiliaryState() const {
+    return GetClientItemState(const_cast<COleClientItem*>(this), true)->interfaces;
+}
+COleClientItem::COleClientItem(COleDocument* pContainerDoc) {
     m_pDocument = pContainerDoc;
     GetClientItemState(this, true);
     if (pContainerDoc) AddDocumentItem(pContainerDoc, this);
 }
 COleClientItem::~COleClientItem() {
-    if (m_pContainerDoc) RemoveDocumentItem(m_pContainerDoc, this);
+    if (GetDocument()) RemoveDocumentItem(GetDocument(), this);
     Close(OLECLOSE_NOSAVE);
     RemoveClientItemState(this);
 }
@@ -1086,7 +923,7 @@ BOOL COleClientItem::CreateNewItem(REFCLSID clsid, OLERENDER render, CLIPFORMAT 
     if (SUCCEEDED(hr) && m_lpObject) {
         EnsureItemNumber(this);
         OleSetContainedObject(m_lpObject, TRUE);
-        m_nStatus = OLE_LOADED;
+        m_retailTail.m_nItemState = OLE_LOADED;
         return TRUE;
     }
     m_lpObject = nullptr;
@@ -1109,7 +946,7 @@ BOOL COleClientItem::CreateFromData(COleDataObject* pDataObject, OLERENDER rende
     dataObject->Release();
     if (SUCCEEDED(hr) && m_lpObject) {
         EnsureItemNumber(this);
-        m_nStatus = OLE_LOADED;
+        m_retailTail.m_nItemState = OLE_LOADED;
         return TRUE;
     }
     m_lpObject = nullptr;
@@ -1129,8 +966,8 @@ BOOL COleClientItem::CreateLinkFromClipboard(OLERENDER render, CLIPFORMAT cfForm
     dataObject->Release();
     if (SUCCEEDED(hr) && m_lpObject) {
         EnsureItemNumber(this);
-        m_lpObject->QueryInterface(IID_IOleLink, reinterpret_cast<void**>(&m_lpLink));
-        m_nStatus = OLE_LOADED;
+        m_lpObject->QueryInterface(IID_IOleLink, reinterpret_cast<void**>(&AuxiliaryState().link));
+        m_retailTail.m_nItemState = OLE_LOADED;
         return TRUE;
     }
     m_lpObject = nullptr;
@@ -1145,21 +982,21 @@ void COleClientItem::Activate(LONG nVerb, CView* pView, HWND hwndParent, LPCRECT
     if (SUCCEEDED(hr)) {
         ClientItemState* state = GetClientItemState(this, true);
         if (state) state->activeVerb = nVerb;
-        if (m_lpInPlaceObject) {
-            m_lpInPlaceObject->Release();
-            m_lpInPlaceObject = nullptr;
+        if (AuxiliaryState().inPlaceObject) {
+            AuxiliaryState().inPlaceObject->Release();
+            AuxiliaryState().inPlaceObject = nullptr;
         }
-        if (SUCCEEDED(m_lpObject->QueryInterface(IID_IOleInPlaceObject, reinterpret_cast<void**>(&m_lpInPlaceObject)))) {
-            m_bInPlaceActive = TRUE;
+        if (SUCCEEDED(m_lpObject->QueryInterface(IID_IOleInPlaceObject, reinterpret_cast<void**>(&AuxiliaryState().inPlaceObject)))) {
+            AuxiliaryState().inPlaceActive = TRUE;
         }
-        m_nStatus = OLE_RUNNING;
+        m_retailTail.m_nItemState = OLE_RUNNING;
     }
 }
 void COleClientItem::Deactivate() {
-    if (m_lpInPlaceObject) {
-        m_lpInPlaceObject->InPlaceDeactivate();
+    if (AuxiliaryState().inPlaceObject) {
+        AuxiliaryState().inPlaceObject->InPlaceDeactivate();
     }
-    m_bInPlaceActive = FALSE;
+    AuxiliaryState().inPlaceActive = FALSE;
 }
 int COleClientItem::DoVerb(LONG nVerb, CView* pView, MSG* lpMsg) {
     if (!m_lpObject) return -1;
@@ -1168,21 +1005,21 @@ int COleClientItem::DoVerb(LONG nVerb, CView* pView, MSG* lpMsg) {
     if (FAILED(hr)) return static_cast<int>(hr);
     ClientItemState* state = GetClientItemState(this, true);
     if (state) state->activeVerb = nVerb;
-    if (m_lpInPlaceObject) {
-        m_lpInPlaceObject->Release();
-        m_lpInPlaceObject = nullptr;
+    if (AuxiliaryState().inPlaceObject) {
+        AuxiliaryState().inPlaceObject->Release();
+        AuxiliaryState().inPlaceObject = nullptr;
     }
-    if (SUCCEEDED(m_lpObject->QueryInterface(IID_IOleInPlaceObject, reinterpret_cast<void**>(&m_lpInPlaceObject)))) {
-        m_bInPlaceActive = TRUE;
+    if (SUCCEEDED(m_lpObject->QueryInterface(IID_IOleInPlaceObject, reinterpret_cast<void**>(&AuxiliaryState().inPlaceObject)))) {
+        AuxiliaryState().inPlaceActive = TRUE;
     }
-    m_nStatus = OLE_RUNNING;
+    m_retailTail.m_nItemState = OLE_RUNNING;
     return 0;
 }
 HRESULT COleClientItem::InvokeOleVerb(LONG verb, CView* view, MSG* message, HWND parent, LPCRECT position) {
     auto& tail = m_retailTail;
     auto* previousView = std::exchange(tail.m_pView, view);
-    const auto previousStatus = m_nStatus;
-    const auto wasInPlaceActive = m_bInPlaceActive;
+    const auto previousStatus = m_retailTail.m_nItemState;
+    const auto wasInPlaceActive = AuxiliaryState().inPlaceActive;
     const bool hadFrame = tail.m_pInPlaceFrame != nullptr;
     const bool hadDocumentFrame = tail.m_pInPlaceDoc != nullptr;
     CRect bounds(0, 0, 0, 0);
@@ -1195,23 +1032,23 @@ HRESULT COleClientItem::InvokeOleVerb(LONG verb, CView* view, MSG* message, HWND
         tail.m_pView = previousView;
         if (!hadFrame) ReleaseFrameHook(tail.m_pInPlaceFrame);
         if (!hadDocumentFrame) ReleaseFrameHook(tail.m_pInPlaceDoc);
-        m_nStatus = previousStatus;
-        m_bInPlaceActive = wasInPlaceActive;
+        m_retailTail.m_nItemState = previousStatus;
+        AuxiliaryState().inPlaceActive = wasInPlaceActive;
     }
     return result;
 }
 BOOL COleClientItem::IsInPlaceActive() const {
-    return m_bInPlaceActive;
+    return AuxiliaryState().inPlaceActive;
 }
 OLE_STATUS COleClientItem::GetItemState() const {
-    return m_nStatus;
+    return m_retailTail.m_nItemState;
 }
 void COleClientItem::SetItemState(OLE_STATUS nNewState) {
-    m_nStatus = nNewState;
+    m_retailTail.m_nItemState = nNewState;
 }
 void COleClientItem::Close(OLE_CLOSE dwCloseOption) {
     Release(static_cast<OLECLOSE>(dwCloseOption));
-    m_nStatus = OLE_EMPTY;
+    m_retailTail.m_nItemState = OLE_EMPTY;
 }
 void COleClientItem::Release(OLECLOSE dwCloseOption) {
     if (m_lpObject) {
@@ -1219,18 +1056,21 @@ void COleClientItem::Release(OLECLOSE dwCloseOption) {
         m_lpObject->Release();
         m_lpObject = nullptr;
     }
-    if (m_lpLink) {
-        m_lpLink->Release();
-        m_lpLink = nullptr;
+    if (AuxiliaryState().link) {
+        AuxiliaryState().link->Release();
+        AuxiliaryState().link = nullptr;
     }
-    if (m_lpInPlaceObject) {
-        m_lpInPlaceObject->Release();
-        m_lpInPlaceObject = nullptr;
+    if (AuxiliaryState().inPlaceObject) {
+        AuxiliaryState().inPlaceObject->Release();
+        AuxiliaryState().inPlaceObject = nullptr;
     }
+    if (auto* view = std::exchange(m_lpViewObject, nullptr)) view->Release();
+    if (auto* storage = std::exchange(m_lpStorage, nullptr)) storage->Release();
+    if (auto* bytes = std::exchange(m_lpLockBytes, nullptr)) bytes->Release();
     ReleaseFrameHook(m_retailTail.m_pInPlaceFrame);
     ReleaseFrameHook(m_retailTail.m_pInPlaceDoc);
     m_retailTail.m_pView = nullptr;
-    m_bInPlaceActive = FALSE;
+    AuxiliaryState().inPlaceActive = FALSE;
 }
 BOOL COleClientItem::Draw(CDC* pDC, LPCRECT lpBounds, DVASPECT nDrawAspect) {
     if (!m_lpObject || !pDC || !pDC->GetSafeHdc() || !lpBounds) return FALSE;
@@ -1268,36 +1108,36 @@ void COleClientItem::OnChange(OLE_NOTIFICATION nCode, DWORD dwParam) {
     (void)dwParam;
     if (nCode == OLE_CHANGED) {
         SetModifiedFlag(TRUE);
-        if (m_pContainerDoc) {
-            m_pContainerDoc->SetModifiedFlag(TRUE);
-            m_pContainerDoc->UpdateAllViews(nullptr, 0, nullptr);
+        if (GetDocument()) {
+            GetDocument()->SetModifiedFlag(TRUE);
+            GetDocument()->UpdateAllViews(nullptr, 0, nullptr);
         }
     }
 }
 void COleClientItem::OnActivate() {
-    m_bInPlaceActive = TRUE;
-    if (m_nStatus == OLE_EMPTY && m_lpObject) {
-        m_nStatus = OLE_LOADED;
+    AuxiliaryState().inPlaceActive = TRUE;
+    if (m_retailTail.m_nItemState == OLE_EMPTY && m_lpObject) {
+        m_retailTail.m_nItemState = OLE_LOADED;
     }
-    if (m_nStatus == OLE_LOADED || m_nStatus == OLE_OPEN) {
-        m_nStatus = OLE_RUNNING;
+    if (m_retailTail.m_nItemState == OLE_LOADED || m_retailTail.m_nItemState == OLE_OPEN) {
+        m_retailTail.m_nItemState = OLE_RUNNING;
     }
-    if (m_pControlSite) {
-        m_pControlSite->Activate(TRUE);
+    if (AuxiliaryState().site) {
+        AuxiliaryState().site->Activate(TRUE);
     }
 }
 void COleClientItem::OnDeactivate() {
-    m_bInPlaceActive = FALSE;
-    if (m_nStatus == OLE_RUNNING) {
-        m_nStatus = OLE_OPEN;
+    AuxiliaryState().inPlaceActive = FALSE;
+    if (m_retailTail.m_nItemState == OLE_RUNNING) {
+        m_retailTail.m_nItemState = OLE_OPEN;
     }
-    if (m_pControlSite) {
-        m_pControlSite->Activate(FALSE);
+    if (AuxiliaryState().site) {
+        AuxiliaryState().site->Activate(FALSE);
     }
 }
 void COleClientItem::OnGetItemPosition(CRect& rPosition) {
-    if (m_pControlSite) {
-        CWnd* siteWindow = m_pControlSite->GetWindow();
+    if (AuxiliaryState().site) {
+        CWnd* siteWindow = AuxiliaryState().site->GetWindow();
         HWND hwnd = siteWindow ? siteWindow->GetSafeHwnd() : nullptr;
         if (hwnd) {
             RECT rc = {};
@@ -1313,9 +1153,9 @@ void COleClientItem::OnGetItemPosition(CRect& rPosition) {
         }
     }
 
-    if (m_lpInPlaceObject) {
+    if (AuxiliaryState().inPlaceObject) {
         HWND hwnd = nullptr;
-        if (SUCCEEDED(m_lpInPlaceObject->GetWindow(&hwnd)) && hwnd) {
+        if (SUCCEEDED(AuxiliaryState().inPlaceObject->GetWindow(&hwnd)) && hwnd) {
             RECT rc = {};
             if (::GetWindowRect(hwnd, &rc)) {
                 HWND parent = ::GetParent(hwnd);
@@ -1329,10 +1169,10 @@ void COleClientItem::OnGetItemPosition(CRect& rPosition) {
         }
     }
 
-    if (m_pContainerDoc) {
-        POSITION pos = m_pContainerDoc->GetFirstViewPosition();
+    if (GetDocument()) {
+        POSITION pos = GetDocument()->GetFirstViewPosition();
         if (pos) {
-            CWnd* pView = static_cast<CWnd*>(m_pContainerDoc->GetNextView(pos));
+            CWnd* pView = static_cast<CWnd*>(GetDocument()->GetNextView(pos));
             if (pView && pView->GetSafeHwnd()) {
                 RECT rc = {};
                 if (::GetClientRect(pView->GetSafeHwnd(), &rc)) {
@@ -1346,14 +1186,14 @@ void COleClientItem::OnGetItemPosition(CRect& rPosition) {
     rPosition = CRect(0, 0, 100, 100);
 }
 BOOL COleClientItem::OnChangeItemPosition(const CRect& rectPos) {
-    if (!m_lpInPlaceObject) return FALSE;
+    if (!AuxiliaryState().inPlaceObject) return FALSE;
     RECT rect = { rectPos.left, rectPos.top, rectPos.right, rectPos.bottom };
-    return SUCCEEDED(m_lpInPlaceObject->SetObjectRects(&rect, &rect));
+    return SUCCEEDED(AuxiliaryState().inPlaceObject->SetObjectRects(&rect, &rect));
 }
 void COleClientItem::OnDiscardUndoState() {
     SetModifiedFlag(FALSE);
-    if (m_nStatus == OLE_CHANGED) {
-        m_nStatus = OLE_OPEN;
+    if (m_retailTail.m_nItemState == OLE_CHANGED) {
+        m_retailTail.m_nItemState = OLE_OPEN;
     }
     ClientItemState* state = FindClientItemState(this);
     if (state) {
@@ -1368,15 +1208,15 @@ void COleClientItem::OnDiscardUndoState() {
     }
 }
 void COleClientItem::SetControlSite(COleControlSite* pSite) {
-    m_pControlSite = pSite;
+    AuxiliaryState().site = pSite;
 }
 COleControlSite* COleClientItem::GetControlSite() const {
-    return m_pControlSite;
+    return AuxiliaryState().site;
 }
 void COleClientItem::Serialize(CArchive& ar) {
     CDocItem::Serialize(ar);
     if (ar.IsStoring()) {
-        ar << m_nStatus << m_nDrawAspect << m_bInPlaceActive;
+        ar << m_retailTail.m_nItemState << m_nDrawAspect << AuxiliaryState().inPlaceActive;
         ClientItemState* state = FindClientItemState(this);
         const BOOL modified = state ? state->modified : FALSE;
         const LONG activeVerb = state ? state->activeVerb : OLEIVERB_PRIMARY;
@@ -1384,7 +1224,7 @@ void COleClientItem::Serialize(CArchive& ar) {
         return;
     }
 
-    ar >> m_nStatus >> m_nDrawAspect >> m_bInPlaceActive;
+    ar >> m_retailTail.m_nItemState >> m_nDrawAspect >> AuxiliaryState().inPlaceActive;
     ClientItemState* state = GetClientItemState(this, true);
     if (!state) return;
     ar >> state->modified >> state->activeVerb;
@@ -1394,29 +1234,28 @@ void COleClientItem::AssertValid() const {
     if (!state) {
         state = GetClientItemState(const_cast<COleClientItem*>(this), true);
     }
-    if (state) state->item = const_cast<COleClientItem*>(this);
 
-    if (m_nStatus != OLE_EMPTY && !m_lpObject && !m_lpLink) {
-        const_cast<COleClientItem*>(this)->m_nStatus = OLE_EMPTY;
+    if (m_retailTail.m_nItemState != OLE_EMPTY && !m_lpObject && !AuxiliaryState().link) {
+        const_cast<COleClientItem*>(this)->m_retailTail.m_nItemState = OLE_EMPTY;
     }
 }
 void COleClientItem::OnShowItem() {
-    if (m_nStatus == OLE_EMPTY) {
-        m_nStatus = OLE_LOADED;
+    if (m_retailTail.m_nItemState == OLE_EMPTY) {
+        m_retailTail.m_nItemState = OLE_LOADED;
     }
-    m_bInPlaceActive = TRUE;
+    AuxiliaryState().inPlaceActive = TRUE;
 }
 void COleClientItem::OnOpen() {
-    if (m_nStatus < OLE_OPEN) {
-        m_nStatus = OLE_OPEN;
+    if (m_retailTail.m_nItemState < OLE_OPEN) {
+        m_retailTail.m_nItemState = OLE_OPEN;
     }
-    m_bInPlaceActive = TRUE;
+    AuxiliaryState().inPlaceActive = TRUE;
 }
 void COleClientItem::OnClose() {
-    if (m_nStatus == OLE_OPEN || m_nStatus == OLE_RUNNING) {
-        m_nStatus = OLE_LOADED;
+    if (m_retailTail.m_nItemState == OLE_OPEN || m_retailTail.m_nItemState == OLE_RUNNING) {
+        m_retailTail.m_nItemState = OLE_LOADED;
     }
-    m_bInPlaceActive = FALSE;
+    AuxiliaryState().inPlaceActive = FALSE;
 }
 BOOL COleClientItem::OnShowControlBars(CFrameWnd* pFrameWnd, BOOL bShow) {
     if (!pFrameWnd) return FALSE;
@@ -1525,15 +1364,15 @@ BOOL COleClientItem::Reload() {
     return SUCCEEDED(hr);
 }
 BOOL COleClientItem::UpdateLink() {
-    return m_lpLink && SUCCEEDED(m_lpLink->Update(nullptr));
+    return AuxiliaryState().link && SUCCEEDED(AuxiliaryState().link->Update(nullptr));
 }
 BOOL COleClientItem::IsLinkUpToDate() const {
     if (!m_lpObject) return TRUE;
     return m_lpObject->IsUpToDate() == S_OK;
 }
 BOOL COleClientItem::CanActivate() { return m_lpObject != nullptr; }
-BOOL COleClientItem::IsOpen() const { return m_nStatus == OLE_OPEN; }
-BOOL COleClientItem::IsRunning() const { return m_nStatus == OLE_RUNNING; }
+BOOL COleClientItem::IsOpen() const { return m_retailTail.m_nItemState == OLE_OPEN; }
+BOOL COleClientItem::IsRunning() const { return m_retailTail.m_nItemState == OLE_RUNNING; }
 HRESULT COleClientItem::EnumVerbs(IEnumOLEVERB** ppEnumOleVerb) {
     if (!ppEnumOleVerb) return E_POINTER;
     *ppEnumOleVerb = nullptr;
@@ -1673,19 +1512,22 @@ extern "C" void MS_ABI impl__ReadItemFlat_COleClientItem__QEAAXAEAVCArchive___Z(
 // where retail calls it, and that deviation is noted at each site.
 //=============================================================================
 
-// The retail-only fields that do not collide with OpenMFC's existing public
-// members overlay its former tail padding. The object-size assertion is portable;
-// the client-item tail-offset assertions are compiled only outside the GNU ABI
-// build, where clang-cl is authoritative for the retail layout.
+static_assert(offsetof(COleClientItem, m_lpObject) == 0x48);
+static_assert(offsetof(COleClientItem, m_lpViewObject) == 0x50);
+static_assert(offsetof(COleClientItem, m_dwItemNumber) == 0x58);
+static_assert(offsetof(COleClientItem, m_nDrawAspect) == 0x5c);
+static_assert(offsetof(COleClientItem, m_scLast) == 0x60);
+static_assert(offsetof(COleClientItem, m_lpStorage) == 0x68);
+static_assert(offsetof(COleClientItem, m_lpLockBytes) == 0x70);
+static_assert(offsetof(COleClientItem, m_dwConnection) == 0x78);
+static_assert(offsetof(COleClientItem, m_lpNewStorage) == 0x88);
 static_assert(sizeof(COleClientItem) == 0xf0, "COleClientItem size remains 0xf0");
 #ifndef __GNUC__
 #define ASSERT_CLIENTITEM_TAIL(member, offset) \
     static_assert(offsetof(COleClientItem, m_retailTail) + \
                       offsetof(COleClientItem::RetailTailStorage, member) == (offset), \
                   "COleClientItem::RetailTailStorage::" #member)
-static_assert(offsetof(COleClientItem, m_retailTail) == 0x8c,
-              "COleClientItem retail tail begins at +0x8c");
-ASSERT_CLIENTITEM_TAIL(m_reserved_8c, 0x8c);
+static_assert(offsetof(COleClientItem, m_retailTail) == 0x90);
 ASSERT_CLIENTITEM_TAIL(m_nItemState, 0x90);
 ASSERT_CLIENTITEM_TAIL(m_nItemType, 0x94);
 ASSERT_CLIENTITEM_TAIL(m_pView, 0x98);
@@ -2138,12 +1980,12 @@ extern "C" void MS_ABI impl__OnGetClipRect_COleClientItem__MEAAXAEAVCRect___Z(
 
     const auto* retail = reinterpret_cast<const openmfc::detail::olecore::RetailCOleClientItemLayout*>(pThis);
     HWND hWnd = retail->m_pView ? retail->m_pView->GetSafeHwnd() : nullptr;
-    if (!hWnd && pThis->m_pControlSite) {
-        CWnd* pSiteWnd = pThis->m_pControlSite->GetWindow();
+    if (!hWnd && pThis->AuxiliaryState().site) {
+        CWnd* pSiteWnd = pThis->AuxiliaryState().site->GetWindow();
         if (pSiteWnd) hWnd = pSiteWnd->GetSafeHwnd();
     }
-    if (!hWnd && pThis->m_lpInPlaceObject) {
-        if (FAILED(pThis->m_lpInPlaceObject->GetWindow(&hWnd))) hWnd = nullptr;
+    if (!hWnd && pThis->AuxiliaryState().inPlaceObject) {
+        if (FAILED(pThis->AuxiliaryState().inPlaceObject->GetWindow(&hWnd))) hWnd = nullptr;
     }
     if (hWnd) ::GetClientRect(hWnd, static_cast<RECT*>(rClipRect));
 }
@@ -2186,7 +2028,7 @@ void COleClientItem::OnInsertMenus(CMenu* shared, OLEMENUGROUPWIDTHS* widths) {
     widths->width[0] = widths->width[2] = widths->width[4] = 0;
     if (!shared || !shared->m_hMenu) return;
     COleClientItem::OnRemoveMenus(shared);
-    auto source = GetOleMenuResource(m_pContainerDoc, false);
+    auto source = GetOleMenuResource(GetDocument(), false);
     if (!source) return;
     auto& menu = GetClientItemState(this, true)->mergedMenus[shared->m_hMenu];
     menu.source = std::move(source);
@@ -2334,7 +2176,7 @@ extern "C" int MS_ABI impl__ReactivateAndUndo_COleClientItem__QEAAHXZ(
 extern "C" void MS_ABI impl__ReadItem_COleClientItem__UEAAXAEAVCArchive___Z(
         COleClientItem* pThis, CArchive& ar) {
     if (!pThis) return;
-    if (pThis->m_pContainerDoc && pThis->m_pContainerDoc->m_bCompoundFile) {
+    if (pThis->GetDocument() && pThis->GetDocument()->m_bCompoundFile) {
         impl__ReadItemCompound_COleClientItem__QEAAXAEAVCArchive___Z(pThis, ar);
     } else {
         impl__ReadItemFlat_COleClientItem__QEAAXAEAVCArchive___Z(pThis, ar);

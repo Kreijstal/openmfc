@@ -17,6 +17,7 @@ using namespace openmfc::detail::olecore;
 #include <cwchar>
 #include <cstdio>
 #include <docobj.h>
+#include <list>
 #include <map>
 #include <new>
 #include <shlobj.h>
@@ -751,9 +752,7 @@ ASSERT_RETAIL_DOC(m_ptd, 0x1e0);
 static_assert(sizeof(RetailCOleDocumentLayout) == 0x1e8,
               "retail COleDocument size");
 
-// Full retail COleClientItem shadow used for disassembly cross-checks. The
-// OpenMFC object only overlays the tail fields that do not collide with its
-// existing public members; its side-table state below covers the conflicts.
+// SDK layout for verifying offsets across the client item family.
 struct RetailCOleClientItemLayout {
     BYTE m_ccmdTargetPrefix[0x40];
     COleDocument* m_pDocument;             // +0x40; ctor RVA 0x244200 (mfc140u)
@@ -931,22 +930,25 @@ struct ContainerMenuMerge {
     MenuResource source;
     MenuResource help;
 };
+// A list node stays stable during reentrant COM calls. The references keep
+// SDK inline accessors and existing storage helpers on the same fields.
 struct ClientItemState {
-    COleClientItem* item = nullptr;
+    COleClientItem* const item;
+    COleClientItem::Auxiliary interfaces;
     LONG activeVerb = OLEIVERB_PRIMARY;
     BOOL modified = FALSE;
-    DWORD itemNumber = 0;
-    SCODE lastStatus = S_OK;
-    DWORD adviseConnection = 0;
-    BYTE linkUnavailable = 0;
-    BYTE monikerAssigned = 0;
-    BYTE externallyLocked = 0;
-    BYTE needCommit = 0;
-    BYTE closing = 0;
-    IViewObject2* viewObject = nullptr;
-    IStorage* storage = nullptr;                     // retail +0x68
-    ILockBytes* lockBytes = nullptr;                 // retail +0x70
-    IStorage* newStorage = nullptr;                  // retail +0x88 (not overlaid in the compact public object)
+    DWORD& itemNumber = item->m_dwItemNumber;
+    SCODE& lastStatus = item->m_scLast;
+    DWORD& adviseConnection = item->m_dwConnection;
+    BYTE& linkUnavailable = item->m_bLinkUnavail;
+    BYTE& monikerAssigned = item->m_bMoniker;
+    BYTE& externallyLocked = item->m_bLocked;
+    BYTE& needCommit = item->m_bNeedCommit;
+    BYTE& closing = item->m_bClosing;
+    IViewObject2*& viewObject = item->m_lpViewObject;
+    IStorage*& storage = item->m_lpStorage;
+    ILockBytes*& lockBytes = item->m_lpLockBytes;
+    IStorage*& newStorage = item->m_lpNewStorage;
     CView* activeView = nullptr;
     DWORD savedViewStyle = 0;
     COleFrameHook* inPlaceFrame = nullptr;
@@ -959,89 +961,11 @@ struct ClientItemState {
     IUnknown* attachedDataObject = nullptr;
     HGLOBAL iconicMetafile = nullptr;
     HGLOBAL contentMetafile = nullptr;
-    ClientItemState() = default;
+    explicit ClientItemState(COleClientItem* object) : item(object) {}
     ClientItemState(const ClientItemState&) = delete;
     ClientItemState& operator=(const ClientItemState&) = delete;
-    ClientItemState(ClientItemState&& other) noexcept
-        : item(other.item), activeVerb(other.activeVerb), modified(other.modified),
-          itemNumber(other.itemNumber), lastStatus(other.lastStatus),
-          adviseConnection(other.adviseConnection), linkUnavailable(other.linkUnavailable),
-          monikerAssigned(other.monikerAssigned), externallyLocked(other.externallyLocked),
-          needCommit(other.needCommit), closing(other.closing),
-          viewObject(other.viewObject), storage(other.storage), lockBytes(other.lockBytes),
-          newStorage(other.newStorage),
-          activeView(other.activeView), savedViewStyle(other.savedViewStyle),
-          inPlaceFrame(other.inPlaceFrame), inPlaceDoc(other.inPlaceDoc),
-          serverWindow(other.serverWindow), frameMenuBarVisibility(other.frameMenuBarVisibility),
-          mergedMenus(std::move(other.mergedMenus)),
-          hostName(std::move(other.hostName)),
-          hostObjectName(std::move(other.hostObjectName)),
-          attachedDataObject(other.attachedDataObject),
-          iconicMetafile(other.iconicMetafile), contentMetafile(other.contentMetafile) {
-        other.item = nullptr;
-        other.attachedDataObject = nullptr;
-        other.viewObject = nullptr;
-        other.storage = nullptr;
-        other.lockBytes = nullptr;
-        other.newStorage = nullptr;
-        other.iconicMetafile = nullptr;
-        other.contentMetafile = nullptr;
-        other.hostName.Empty();
-        other.hostObjectName.Empty();
-    }
-    ClientItemState& operator=(ClientItemState&& other) noexcept {
-        if (this != &other) {
-            if (attachedDataObject) attachedDataObject->Release();
-            if (viewObject) viewObject->Release();
-            if (storage) storage->Release();
-            if (lockBytes) lockBytes->Release();
-            if (iconicMetafile) GlobalFree(iconicMetafile);
-            if (contentMetafile) GlobalFree(contentMetafile);
-            item = other.item;
-            activeVerb = other.activeVerb;
-            modified = other.modified;
-            itemNumber = other.itemNumber;
-            lastStatus = other.lastStatus;
-            adviseConnection = other.adviseConnection;
-            linkUnavailable = other.linkUnavailable;
-            monikerAssigned = other.monikerAssigned;
-            externallyLocked = other.externallyLocked;
-            needCommit = other.needCommit;
-            closing = other.closing;
-            viewObject = other.viewObject;
-            storage = other.storage;
-            lockBytes = other.lockBytes;
-            newStorage = other.newStorage;
-            activeView = other.activeView;
-            savedViewStyle = other.savedViewStyle;
-            inPlaceFrame = other.inPlaceFrame;
-            inPlaceDoc = other.inPlaceDoc;
-            serverWindow = other.serverWindow;
-            frameMenuBarVisibility = other.frameMenuBarVisibility;
-            mergedMenus = std::move(other.mergedMenus);
-            hostName = std::move(other.hostName);
-            hostObjectName = std::move(other.hostObjectName);
-            attachedDataObject = other.attachedDataObject;
-            iconicMetafile = other.iconicMetafile;
-            contentMetafile = other.contentMetafile;
-            other.item = nullptr;
-            other.attachedDataObject = nullptr;
-            other.viewObject = nullptr;
-            other.storage = nullptr;
-            other.lockBytes = nullptr;
-            other.newStorage = nullptr;
-            other.hostName.Empty();
-            other.hostObjectName.Empty();
-            other.iconicMetafile = nullptr;
-            other.contentMetafile = nullptr;
-        }
-        return *this;
-    }
     ~ClientItemState() {
         if (attachedDataObject) attachedDataObject->Release();
-        if (viewObject) viewObject->Release();
-        if (storage) storage->Release();
-        if (lockBytes) lockBytes->Release();
         if (iconicMetafile) GlobalFree(iconicMetafile);
         if (contentMetafile) GlobalFree(contentMetafile);
     }
@@ -1116,7 +1040,7 @@ namespace openmfc { namespace detail { namespace olecore {
 extern std::vector<DocumentState> g_documentStates;
 } } }
 namespace openmfc { namespace detail { namespace olecore {
-extern std::vector<ClientItemState> g_clientItemStates;
+extern std::list<ClientItemState> g_clientItemStates;
 } } }
 namespace openmfc { namespace detail { namespace olecore {
 extern std::vector<ServerDocState> g_serverDocStates;

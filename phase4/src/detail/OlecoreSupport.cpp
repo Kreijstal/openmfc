@@ -1075,7 +1075,7 @@ extern "C" void MS_ABI impl__GetProperty_COleDispatchDriver__QEBAXJGPEAX_Z(
 
 
 std::vector<DocumentState> g_documentStates;
-std::vector<ClientItemState> g_clientItemStates;
+std::list<ClientItemState> g_clientItemStates;
 std::vector<ServerDocState> g_serverDocStates;
 std::vector<ServerItemState> g_serverItemStates;
 std::vector<OleControlState> g_oleControlStates;
@@ -1124,9 +1124,7 @@ ClientItemState* GetClientItemState(COleClientItem* item, bool create) {
         if (state.item == item) return &state;
     }
     if (!create) return nullptr;
-    g_clientItemStates.push_back(ClientItemState());
-    g_clientItemStates.back().item = item;
-    return &g_clientItemStates.back();
+    return &g_clientItemStates.emplace_back(item);
 }
 ClientItemState* FindClientItemState(const COleClientItem* item) {
     for (ClientItemState& state : g_clientItemStates) {
@@ -1135,10 +1133,7 @@ ClientItemState* FindClientItemState(const COleClientItem* item) {
     return nullptr;
 }
 void RemoveClientItemState(COleClientItem* item) {
-    g_clientItemStates.erase(
-        std::remove_if(g_clientItemStates.begin(), g_clientItemStates.end(),
-                       [item](const ClientItemState& state) { return state.item == item; }),
-        g_clientItemStates.end());
+    g_clientItemStates.remove_if([item](const ClientItemState& state) { return state.item == item; });
 }
 void AddOleObjectFactory(COleObjectFactory* factory) {
     if (!factory) return;
@@ -1273,14 +1268,12 @@ void AddDocumentItem(COleDocument* document, COleClientItem* item) {
     if (std::find(state->items.begin(), state->items.end(), item) == state->items.end()) {
         state->items.push_back(item);
     }
-    item->m_pContainerDoc = document;
     item->m_pDocument = document;
 }
 void RemoveDocumentItem(COleDocument* document, COleClientItem* item) {
     DocumentState* state = GetDocumentState(document, false);
     if (!state || !item) return;
     state->items.erase(std::remove(state->items.begin(), state->items.end(), item), state->items.end());
-    if (item->m_pContainerDoc == document) item->m_pContainerDoc = nullptr;
     if (item->m_pDocument == document) item->m_pDocument = nullptr;
 }
 void AddServerDocItem(COleServerDoc* document, COleServerItem* item) {

@@ -476,10 +476,10 @@ COleClientItem* FindItemByLinkIndex(const COleDocument* pDocument, unsigned long
     return nullptr;
 }
 HRESULT UpdateSingleOleLinkItem(COleClientItem* pItem) {
-    if (!pItem || !pItem->m_lpLink) {
+    if (!pItem || !pItem->GetLinkObject()) {
         return OLE_E_NOTRUNNING;
     }
-    return pItem->m_lpLink->Update(nullptr);
+    return pItem->GetLinkObject()->Update(nullptr);
 }
 void DrawBitmapCentered(HDC hdc, HBITMAP hBitmap, const RECT& rect) {
     if (hdc == nullptr || hBitmap == nullptr) {

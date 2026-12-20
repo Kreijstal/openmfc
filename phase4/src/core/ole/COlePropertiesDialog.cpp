@@ -402,7 +402,7 @@ extern "C" long MS_ABI impl__GetObjectInfo_XOleUIObjInfo_COlePropertiesDialog__U
             }
             *lplpszLocation = p;
         } else {
-            CDocument* pDoc = reinterpret_cast<CDocument*>(pItem->m_pContainerDoc);
+            CDocument* pDoc = pItem->m_pDocument;
             CString str;
             if (pDoc) {
                 str = pDoc->m_strPathName;

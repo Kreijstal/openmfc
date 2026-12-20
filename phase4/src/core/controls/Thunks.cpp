@@ -1196,11 +1196,15 @@ extern "C" void MS_ABI impl__PasteSpecial_CRichEditCtrl__QEAAXIKPEAUHMETAFILE___
 // Symbol: ?SetDefaultCharFormat@CRichEditCtrl@@QEAAHAEAUCHARFORMAT2W@@@Z
 // CRichEditCtrl::SetDefaultCharFormat
 extern "C" int MS_ABI impl__SetDefaultCharFormat_CRichEditCtrl__QEAAHAEAUCHARFORMAT2W___Z(CRichEditCtrl* pThis, CHARFORMAT2W* p0) {
+    if (!pThis || !p0) return FALSE;
+    p0->cbSize = sizeof(*p0);
     return (int)pThis->SetDefaultCharFormat((*p0));
 }
 // Symbol: ?SetParaFormat@CRichEditCtrl@@QEAAHAEAUPARAFORMAT2@@@Z
 // CRichEditCtrl::SetParaFormat
 extern "C" int MS_ABI impl__SetParaFormat_CRichEditCtrl__QEAAHAEAUPARAFORMAT2___Z(CRichEditCtrl* pThis, PARAFORMAT2* p0) {
+    if (!pThis || !p0) return FALSE;
+    p0->cbSize = sizeof(*p0);
     return (int)pThis->SetParaFormat((*p0));
 }
 // Symbol: ?SetSel@CRichEditCtrl@@QEAAXJJ@Z
@@ -1211,6 +1215,8 @@ extern "C" void MS_ABI impl__SetSel_CRichEditCtrl__QEAAXJJ_Z(CRichEditCtrl* pThi
 // Symbol: ?SetSelectionCharFormat@CRichEditCtrl@@QEAAHAEAUCHARFORMAT2W@@@Z
 // CRichEditCtrl::SetSelectionCharFormat
 extern "C" int MS_ABI impl__SetSelectionCharFormat_CRichEditCtrl__QEAAHAEAUCHARFORMAT2W___Z(CRichEditCtrl* pThis, CHARFORMAT2W* p0) {
+    if (!pThis || !p0) return FALSE;
+    p0->cbSize = sizeof(*p0);
     return (int)pThis->SetSelectionCharFormat((*p0));
 }
 // Symbol: ?SetWordCharFormat@CRichEditCtrl@@QEAAHAEAU_charformatw@@@Z
