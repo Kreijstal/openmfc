@@ -15,7 +15,8 @@ int failures = 0;
 struct Document : COleServerDoc {
     Document() { m_bAutoDelete = FALSE; }
     COleServerItem* item = nullptr;
-    COleServerItem* OnGetEmbeddedItem() override { return item; }
+    unsigned requests = 0;
+    COleServerItem* OnGetEmbeddedItem() override { ++requests; return item; }
 };
 struct Item : COleServerItem {
     Item(Document& doc) : COleServerItem(&doc, FALSE) {}
@@ -207,6 +208,10 @@ void run() {
     CHECK(item.IsConnected());
     if (copy) CHECK(copy->Release() == 0);
     CHECK(!item.IsConnected());
+    CHECK(doc.GetEmbeddedItem() == &item && !item.IsLinkedItem());
+    CHECK(doc.GetEmbeddedItem() == &item && doc.requests == 1);
+    CHECK(item.IsConnected());
+    CHECK(object->AddRef() == 2 && object->Release() == 1);
     CSize size(33,44);
     CHECK(!item.OnGetExtent(DVASPECT_CONTENT, size) && size == CSize(0,0));
     CHECK(item.OnSetExtent(DVASPECT_CONTENT, CSize(22,16)));

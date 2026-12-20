@@ -1082,7 +1082,7 @@ public:
     HRESULT STDMETHODCALLTYPE GetObject(LPOLESTR pszItem, DWORD, IBindCtx*, REFIID riid, void** ppvObject) override {
         if (!ppvObject) return E_POINTER;
         *ppvObject = nullptr;
-        COleClientItem* item = m_document ? m_document->OnGetLinkedItem(pszItem) : nullptr;
+        COleClientItem* item = m_document ? m_document->FindClientItem(pszItem) : nullptr;
         if (!item || !item->GetObject()) return MK_E_NOOBJECT;
         return item->GetObject()->QueryInterface(riid, ppvObject);
     }
@@ -1092,7 +1092,7 @@ public:
         return E_FAIL;
     }
     HRESULT STDMETHODCALLTYPE IsRunning(LPOLESTR pszItem) override {
-        COleClientItem* item = m_document ? m_document->OnGetLinkedItem(pszItem) : nullptr;
+        COleClientItem* item = m_document ? m_document->FindClientItem(pszItem) : nullptr;
         return (item && item->IsRunning()) ? S_OK : S_FALSE;
     }
 

@@ -14,7 +14,6 @@ using namespace openmfc::detail::storage;
 
 extern "C" long AFXAPI impl__Process_COleException__SAJPEBVCException___Z(const CException*);
 extern "C" void AFXAPI impl__CommitItems_COleDocument__QEAAXHPEAUIStorage___Z(COleDocument*, BOOL, IStorage*);
-extern "C" void AFXAPI impl__SaveToStorage_COleLinkingDoc__MEAAXPEAVCObject___Z(COleLinkingDoc*, CObject*);
 extern "C" BOOL AFXAPI impl__Attach_CDC__QEAAHPEAUHDC_____Z(CDC*, HDC);
 extern "C" HDC AFXAPI impl__Detach_CDC__QEAAPEAUHDC____XZ(CDC*);
 extern "C" void AFXAPI impl__SetAttribDC_CMetaFileDC__UEAAXPEAUHDC_____Z(CMetaFileDC*, HDC);
@@ -304,7 +303,7 @@ void COleServerItem::OnSaveEmbedding(IStorage* storage) {
         IStorage* root;
         ~RestoreRoot() { doc->m_lpRootStg = root; }
     } restore{doc, std::exchange(doc->m_lpRootStg, storage)};
-    impl__SaveToStorage_COleLinkingDoc__MEAAXPEAVCObject___Z(doc, this);
+    doc->SaveToStorage(this);
 }
 
 void COleServerItem::GetEmbedSourceData(STGMEDIUM* medium) {

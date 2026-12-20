@@ -591,17 +591,22 @@ extern "C" int MS_ABI impl__DeactivateAndUndo_COleServerDoc__QEAAHXZ(
     // DeactivateAndUndo; the client-site member is not modeled.
     return FALSE;
 }
-// COleServerDoc::DeleteContents() — retail (0x265960) calls the base
-// COleDocument::DeleteContents and then iterates the document's client items,
-// deleting each. The base override and the item-list iteration are not modeled
-// in OpenMFC (COleDocument does not declare DeleteContents); the closest base
-// (CDocument::DeleteContents) is forwarded to.
 // Symbol: ?DeleteContents@COleServerDoc@@UEAAXXZ
 extern "C" void MS_ABI impl__DeleteContents_COleServerDoc__UEAAXXZ(
     COleServerDoc* pThis)
 {
     if (!pThis) return;
-    pThis->CDocument::DeleteContents();
+    pThis->COleDocument::DeleteContents();
+    // Hold each item across callbacks that may release other items in the document.
+    POSITION pos = pThis->GetStartPosition();
+    while (auto* item = pThis->GetNextServerItem(pos))
+        ::InterlockedIncrement(reinterpret_cast<volatile LONG*>(&item->m_dwRef));
+    pos = pThis->GetStartPosition();
+    while (auto* item = pThis->GetNextServerItem(pos))
+        if (item->m_bAutoDelete) delete item;
+    pos = pThis->GetStartPosition();
+    while (auto* item = pThis->GetNextServerItem(pos))
+        impl__InternalRelease_CCmdTarget__QEAAKXZ(item);
     // TODO(clean-room): transcribed partially. Retail additionally iterates the
     // document's COleClientItem list and calls Delete(TRUE) on each; the item
     // list iteration is not modeled in OpenMFC.
@@ -814,6 +819,8 @@ COleServerDoc::COleServerDoc()
 }
 COleServerDoc::~COleServerDoc() {
     COleServerDoc::OnDeactivate();
+    if (auto* embedded = std::exchange(m_retailTail.m_pEmbeddedItem, nullptr))
+        impl__ExternalRelease_CCmdTarget__QEAAKXZ(embedded);
     m_retailTail.m_pDocObjectServer = nullptr;
     delete std::exchange(m_retailTail.m_ownedDocObjectServer, nullptr);
     ReleaseClientSite(this);
@@ -852,14 +859,20 @@ void COleServerDoc::SaveEmbedding() {
         SetModifiedFlag(FALSE);
     }
 }
-COleClientItem* COleServerDoc::GetEmbeddedItem() {
-    return OnGetEmbeddedItem();
+COleServerItem* COleServerDoc::GetEmbeddedItem() {
+    if (!m_retailTail.m_pEmbeddedItem) {
+        m_retailTail.m_pEmbeddedItem = OnGetEmbeddedItem();
+        if (m_retailTail.m_pEmbeddedItem)
+            impl__ExternalAddRef_CCmdTarget__QEAAKXZ(m_retailTail.m_pEmbeddedItem);
+    }
+    return m_retailTail.m_pEmbeddedItem;
 }
-COleServerItem* COleServerDoc::GetEmbeddedServerItem() {
-    ServerDocState* state = GetServerDocState(this, false);
-    if (!state || state->items.empty()) return nullptr;
-    return state->items.front();
+
+COleServerItem* COleServerDoc::OnGetEmbeddedItem() {
+    auto* state = GetServerDocState(this, false);
+    return state && !state->items.empty() ? state->items.front() : nullptr;
 }
+
 COleServerItem* COleServerDoc::GetLinkedServerItem(const wchar_t* lpszItemName) {
     ServerDocState* state = GetServerDocState(this, false);
     if (!state || state->items.empty()) return nullptr;
@@ -874,13 +887,12 @@ COleServerItem* COleServerDoc::GetLinkedServerItem(const wchar_t* lpszItemName) 
     }
     return state->items.size() == 1 ? state->items.front() : nullptr;
 }
-BOOL COleServerDoc::OnSetHostNames(const wchar_t* lpszHost, const wchar_t* lpszHostObj) {
+void COleServerDoc::OnSetHostNames(const wchar_t* lpszHost, const wchar_t* lpszHostObj) {
     ServerDocState* state = GetServerDocState(this, true);
     if (state) {
         state->hostName = lpszHost ? lpszHost : L"";
         state->hostObjectName = lpszHostObj ? lpszHostObj : L"";
     }
-    return TRUE;
 }
 //=============================================================================
 // COleServerDoc — wave 3
@@ -3280,4 +3292,57 @@ ULONG STDMETHODCALLTYPE COleServerDoc::XOleObject::AddRef() {
 }
 ULONG STDMETHODCALLTYPE COleServerDoc::XOleObject::Release() {
     return impl__ExternalRelease_CCmdTarget__QEAAKXZ(DocFromPart(this, kOff_m_xOleObject));
+}
+
+// Route internal virtual calls through the same implementations as SDK imports.
+void COleServerDoc::DeleteContents() {
+    impl__DeleteContents_COleServerDoc__UEAAXXZ(this);
+}
+BOOL COleServerDoc::OnSaveDocument(LPCWSTR path) {
+    return impl__OnSaveDocument_COleServerDoc__UEAAHPEB_W_Z(this, path);
+}
+BOOL COleServerDoc::CanCloseFrame(CFrameWnd* frame) {
+    return impl__CanCloseFrame_COleServerDoc__UEAAHPEAVCFrameWnd___Z(this, frame);
+}
+BOOL COleServerDoc::SaveModified() {
+    return impl__SaveModified_COleServerDoc__MEAAHXZ(this);
+}
+HMENU COleServerDoc::GetDefaultMenu() {
+    return impl__GetDefaultMenu_COleServerDoc__MEAAPEAUHMENU____XZ(this);
+}
+HACCEL COleServerDoc::GetDefaultAccelerator() {
+    return impl__GetDefaultAccelerator_COleServerDoc__MEAAPEAUHACCEL____XZ(this);
+}
+COleServerItem* COleServerDoc::OnGetLinkedItem(LPCWSTR name) {
+    return impl__OnGetLinkedItem_COleServerDoc__UEAAPEAVCOleServerItem__PEB_W_Z(this, name);
+}
+IMoniker* COleServerDoc::GetMoniker(OLEGETMONIKER assign) {
+    return impl__GetMoniker_COleServerDoc__UEAAPEAUIMoniker__W4tagOLEGETMONIKER___Z(this, assign);
+}
+BOOL COleServerDoc::OnUpdateDocument() {
+    return impl__OnUpdateDocument_COleServerDoc__UEAAHXZ(this);
+}
+HRESULT COleServerDoc::OnExecOleCmd(const GUID* group, DWORD command, DWORD options, VARIANT* in, VARIANT* out) {
+    return impl__OnExecOleCmd_COleServerDoc__MEAAJPEBU_GUID__KKPEAUtagVARIANT__1_Z(this, group, command, options, in, out);
+}
+void COleServerDoc::OnShowDocument(BOOL show) {
+    impl__OnShowDocument_COleServerDoc__MEAAXH_Z(this, show);
+}
+void COleServerDoc::OnFrameWindowActivate(BOOL active) {
+    impl__OnFrameWindowActivate_COleServerDoc__MEAAXH_Z(this, active);
+}
+BOOL COleServerDoc::OnReactivateAndUndo() {
+    return impl__OnReactivateAndUndo_COleServerDoc__MEAAHXZ(this);
+}
+BOOL COleServerDoc::GetFileTypeString(CString& type) {
+    return impl__GetFileTypeString_COleServerDoc__MEAAHAEAV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL___Z(this, type);
+}
+void COleServerDoc::OnNewEmbedding(IStorage* storage) {
+    impl__OnNewEmbedding_COleServerDoc__MEAAXPEAUIStorage___Z(this, storage);
+}
+void COleServerDoc::OnOpenEmbedding(IStorage* storage) {
+    impl__OnOpenEmbedding_COleServerDoc__MEAAXPEAUIStorage___Z(this, storage);
+}
+void COleServerDoc::OnSaveEmbedding(IStorage* storage) {
+    impl__OnSaveEmbedding_COleServerDoc__MEAAXPEAUIStorage___Z(this, storage);
 }

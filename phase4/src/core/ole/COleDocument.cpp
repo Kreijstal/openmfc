@@ -341,16 +341,8 @@ COleDocument::~COleDocument() {
     ReleaseAndClear(m_lpRootStg);
     ::CoTaskMemFree(m_ptd);
 }
-void COleDocument::AddItem(COleClientItem* pItem) {
-    if (pItem) AddDocumentItem(this, pItem);
-}
-void COleDocument::RemoveItem(COleClientItem* pItem) {
-    RemoveDocumentItem(this, pItem);
-}
-// Retail GetStartPosition (mfc140u 0x254110) is `return m_docItemList.m_pNodeHead`.
-// Here a POSITION is (index + 1) into the client-items-then-other-items list.
-COleClientItem* COleDocument::GetStartPosition() const {
-    return reinterpret_cast<COleClientItem*>(m_docItemList.GetHeadPosition().pNode);
+POSITION COleDocument::GetStartPosition() const {
+    return reinterpret_cast<POSITION>(m_docItemList.GetHeadPosition().pNode);
 }
 // Retail GetNextClientItem (mfc140u 0x254180) is a tail-jump into
 // GetNextItemOfKind(pos, RUNTIME_CLASS(COleClientItem)).
@@ -359,7 +351,7 @@ COleClientItem* COleDocument::GetNextClientItem(POSITION& pos) const {
         impl__GetNextItemOfKind_COleDocument__IEBAPEAVCDocItem__AEAPEAU__POSITION__PEAUCRuntimeClass___Z(
             this, &pos, impl__GetThisClass_COleClientItem__SAPEAUCRuntimeClass__XZ()));
 }
-COleClientItem* COleDocument::GetPrimarySelectedItem(CView* pView) const {
+COleClientItem* COleDocument::GetPrimarySelectedItem(CView* pView) {
     POSITION pos = reinterpret_cast<POSITION>(GetStartPosition());
     while (auto* item = GetNextClientItem(pos)) {
         if (!pView || pView->IsSelected(item)) return item;
@@ -393,7 +385,7 @@ void COleDocument::OnShowViews(BOOL bVisible) {
         }
     }
 }
-COleClientItem* COleDocument::OnGetLinkedItem(const wchar_t* lpszItemName) {
+COleClientItem* COleDocument::FindClientItem(const wchar_t* lpszItemName) {
     POSITION pos = reinterpret_cast<POSITION>(GetStartPosition());
     if (!lpszItemName || !*lpszItemName) return GetNextClientItem(pos);
     size_t index = ParseLinkedItemIndex(lpszItemName);
@@ -414,11 +406,8 @@ COleClientItem* COleDocument::OnGetLinkedItem(const wchar_t* lpszItemName) {
     }
     return count == 1 ? first : nullptr;
 }
-COleClientItem* COleDocument::OnGetEmbeddedItem() {
-    return GetPrimarySelectedItem(nullptr);
-}
 void COleDocument::OnEditChangeIcon(COleClientItem* pItem) {
-    COleClientItem* target = pItem ? pItem : OnGetEmbeddedItem();
+    COleClientItem* target = pItem ? pItem : GetPrimarySelectedItem(nullptr);
     if (!target) return;
 
     COleChangeIconDialog dlg(target);
@@ -427,7 +416,7 @@ void COleDocument::OnEditChangeIcon(COleClientItem* pItem) {
     }
 }
 void COleDocument::OnEditConvert(COleClientItem* pItem) {
-    COleClientItem* target = pItem ? pItem : OnGetEmbeddedItem();
+    COleClientItem* target = pItem ? pItem : GetPrimarySelectedItem(nullptr);
     if (!target) return;
 
     CLSID oldClass = {};
@@ -521,8 +510,7 @@ extern "C" void* MS_ABI impl__GetNextItem_COleDocument__UEBAPEAVCDocItem__AEAPEA
 extern "C" void* MS_ABI impl__GetNextItemOfKind_COleDocument__IEBAPEAVCDocItem__AEAPEAU__POSITION__PEAUCRuntimeClass___Z(const COleDocument* pThis, void** pPos, CRuntimeClass* pClass) {
     if (!pThis || !pPos || *pPos == nullptr) return nullptr;
     do {
-        CDocItem* pItem = static_cast<CDocItem*>(
-            impl__GetNextItem_COleDocument__UEBAPEAVCDocItem__AEAPEAU__POSITION___Z(pThis, pPos));
+        CDocItem* pItem = pThis->GetNextItem(*reinterpret_cast<POSITION*>(pPos));
         if (pItem && ItemIsKindOf(pItem, pClass)) return pItem;
     } while (*pPos != nullptr);
     return nullptr;
@@ -534,6 +522,11 @@ extern "C" void* MS_ABI impl__GetNextItemOfKind_COleDocument__IEBAPEAVCDocItem__
 extern "C" void* MS_ABI impl__GetNextServerItem_COleDocument__QEBAPEAVCOleServerItem__AEAPEAU__POSITION___Z(const COleDocument* pThis, void** pPos) {
     return impl__GetNextItemOfKind_COleDocument__IEBAPEAVCDocItem__AEAPEAU__POSITION__PEAUCRuntimeClass___Z(
         pThis, pPos, impl__GetThisClass_COleServerItem__SAPEAUCRuntimeClass__XZ());
+}
+
+COleServerItem* COleDocument::GetNextServerItem(POSITION& pos) const {
+    return static_cast<COleServerItem*>(impl__GetNextServerItem_COleDocument__QEBAPEAVCOleServerItem__AEAPEAU__POSITION___Z(
+        this, reinterpret_cast<void**>(&pos)));
 }
 
 // COleDocument::OnEditChangeIcon() -- mfc140u 0x26cad0 (mfc140 0x26b890):
@@ -1412,4 +1405,63 @@ extern "C" void MS_ABI impl__UpdateModifiedFlag_COleDocument__UEAAXXZ(COleDocume
             break;
         }
     }
+}
+
+// Route internal virtual calls through the same implementations as SDK imports.
+void COleDocument::Serialize(CArchive& ar) {
+    impl__Serialize_COleDocument__UEAAXAEAVCArchive___Z(this, &ar);
+}
+BOOL COleDocument::OnCmdMsg(UINT id, int code, void* extra, AFX_CMDHANDLERINFO* info) {
+    return impl__OnCmdMsg_COleDocument__UEAAHIHPEAXPEAUAFX_CMDHANDLERINFO___Z(this, id, code, extra, info);
+}
+void COleDocument::SetPathName(LPCWSTR path, BOOL addToMRU) {
+    impl__SetPathName_COleDocument__UEAAXPEB_WH_Z(this, path, addToMRU);
+}
+COleClientItem* COleDocument::GetInPlaceActiveItem(CWnd* window) {
+    return static_cast<COleClientItem*>(impl__GetInPlaceActiveItem_COleDocument__UEAAPEAVCOleClientItem__PEAVCWnd___Z(this, window));
+}
+CDocItem* COleDocument::GetNextItem(POSITION& pos) const {
+    return static_cast<CDocItem*>(impl__GetNextItem_COleDocument__UEBAPEAVCDocItem__AEAPEAU__POSITION___Z(this, reinterpret_cast<void**>(&pos)));
+}
+void COleDocument::AddItem(CDocItem* item) {
+    impl__AddItem_COleDocument__UEAAXPEAVCDocItem___Z(this, item);
+}
+void COleDocument::RemoveItem(CDocItem* item) {
+    impl__RemoveItem_COleDocument__UEAAXPEAVCDocItem___Z(this, item);
+}
+BOOL COleDocument::OnNewDocument() {
+    return impl__OnNewDocument_COleDocument__UEAAHXZ(this);
+}
+void COleDocument::OnCloseDocument() {
+    impl__OnCloseDocument_COleDocument__UEAAXXZ(this);
+}
+BOOL COleDocument::OnOpenDocument(LPCWSTR path) {
+    return impl__OnOpenDocument_COleDocument__UEAAHPEB_W_Z(this, path);
+}
+BOOL COleDocument::OnSaveDocument(LPCWSTR path) {
+    return impl__OnSaveDocument_COleDocument__UEAAHPEB_W_Z(this, path);
+}
+BOOL COleDocument::SaveModified() {
+    return impl__SaveModified_COleDocument__UEAAHXZ(this);
+}
+BOOL COleDocument::DoSave(LPCWSTR path, BOOL replace) {
+    return impl__DoSave_COleDocument__UEAAHPEB_WH_Z(this, path, replace);
+}
+void COleDocument::PreCloseFrame(CFrameWnd* frame) {
+    impl__PreCloseFrame_COleDocument__UEAAXPEAVCFrameWnd___Z(this, frame);
+}
+void COleDocument::UpdateModifiedFlag() {
+    impl__UpdateModifiedFlag_COleDocument__UEAAXXZ(this);
+}
+void COleDocument::LoadFromStorage() {
+    impl__LoadFromStorage_COleDocument__MEAAXXZ(this);
+}
+void COleDocument::SaveToStorage(CObject* object) {
+    impl__SaveToStorage_COleDocument__MEAAXPEAVCObject___Z(this, object);
+}
+void COleDocument::OnIdle() {
+    impl__OnIdle_COleDocument__UEAAXXZ(this);
+}
+HRESULT COleDocument::OnLoadDocumentFromStream(IStream* stream, DWORD mode) {
+    return impl__OnLoadDocumentFromStream_COleDocument__MEAAJPEAUIStream__K_Z(this, stream, mode);
 }

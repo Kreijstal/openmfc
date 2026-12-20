@@ -1188,32 +1188,45 @@ public:
     COleDocument();
     virtual ~COleDocument();
 
-    // Item management
-    void AddItem(COleClientItem* pItem);
-    void RemoveItem(COleClientItem* pItem);
-    COleClientItem* GetStartPosition() const;
-    COleClientItem* GetNextClientItem(POSITION& pos) const;
-    COleClientItem* GetPrimarySelectedItem(CView* pView = nullptr) const;
-    int GetItemCount() const;
+    void Serialize(CArchive& ar) override;
+    BOOL OnCmdMsg(UINT id, int code, void* extra, AFX_CMDHANDLERINFO* info) override;
+    void SetPathName(LPCWSTR path, BOOL addToMRU = TRUE) override;
+    BOOL OnNewDocument() override;
+    BOOL OnOpenDocument(LPCWSTR path) override;
+    BOOL OnSaveDocument(LPCWSTR path) override;
+    void OnCloseDocument() override;
+    void DeleteContents() override;
+    BOOL SaveModified() override;
+    BOOL DoSave(LPCWSTR path = nullptr, BOOL replace = TRUE) override;
+    void PreCloseFrame(CFrameWnd* frame) override;
+    void OnIdle() override;
+    HRESULT OnLoadDocumentFromStream(IStream* stream, DWORD mode) override;
 
-    // In-place activation
-    void EnableCompoundFile(BOOL bEnable = TRUE);
+    // The document extension starts after CDocument::OnDrawThumbnail.
+    virtual COleClientItem* GetInPlaceActiveItem(CWnd* window);
+    virtual POSITION GetStartPosition() const;
+    virtual CDocItem* GetNextItem(POSITION& pos) const;
+    virtual void AddItem(CDocItem* item);
+    virtual void RemoveItem(CDocItem* item);
+    virtual void UpdateModifiedFlag();
+    virtual COleClientItem* GetPrimarySelectedItem(CView* view = nullptr);
+    virtual void OnShowViews(BOOL visible);
+    virtual IMoniker* GetMoniker(OLEGETMONIKER assign);
+    virtual IOleItemContainer* GetContainer();
+    virtual void LoadFromStorage();
+    virtual void SaveToStorage(CObject* object = nullptr);
+
+    COleClientItem* GetNextClientItem(POSITION& pos) const;
+    COleServerItem* GetNextServerItem(POSITION& pos) const;
+    COleClientItem* FindClientItem(LPCWSTR name);
+    int GetItemCount() const;
+    void EnableCompoundFile(BOOL enable = TRUE);
     BOOL HasBlankItems() const;
     BOOL IsInPlaceActive() const;
-    void OnShowViews(BOOL bVisible);
-    virtual COleClientItem* OnGetLinkedItem(const wchar_t* lpszItemName);
-    virtual COleClientItem* OnGetEmbeddedItem();
-
-    // Notifications
-    virtual void OnEditChangeIcon(COleClientItem* pItem);
-    virtual void OnEditConvert(COleClientItem* pItem);
-    virtual void OnEditLinks();
-
-    // OLE support
-    LPOLEITEMCONTAINER GetItemContainer();
-    virtual LPMONIKER GetMoniker(OLEGETMONIKER assign);
-    virtual LPOLEITEMCONTAINER GetContainer();
-    void DeleteContents() override;
+    void OnEditChangeIcon(COleClientItem* item);
+    void OnEditConvert(COleClientItem* item);
+    void OnEditLinks();
+    IOleItemContainer* GetItemContainer();
 
     // Command UI update handlers
     void OnUpdateEditChangeIcon(CCmdUI* pCmdUI);
@@ -1244,16 +1257,22 @@ public:
     COleLinkingDoc();
     virtual ~COleLinkingDoc();
 
-    // Moniker support
-    LPMONIKER GetMoniker(OLEGETMONIKER nAssign) override;
-    virtual LPMONIKER GetFileMoniker();
-    virtual BOOL RegisterIfServerAttached(const wchar_t* lpszFileName, BOOL bSetModified);
+    BOOL OnNewDocument() override;
+    BOOL OnOpenDocument(LPCWSTR path) override;
+    BOOL OnSaveDocument(LPCWSTR path) override;
+    void OnCloseDocument() override;
+    void ReportSaveLoadException(LPCWSTR path, CException* error, BOOL saving, UINT prompt) override;
+    void OnShowViews(BOOL visible) override;
+    IMoniker* GetMoniker(OLEGETMONIKER assign) override;
+    IOleItemContainer* GetContainer() override;
+    void SaveToStorage(CObject* object = nullptr) override;
+    virtual COleServerItem* OnGetLinkedItem(LPCWSTR name);
+    virtual COleClientItem* OnFindEmbeddedItem(LPCWSTR name);
+    virtual BOOL RegisterIfServerAttached(LPCWSTR fileName, BOOL setModified);
+    IMoniker* GetFileMoniker();
     void Revoke();
     BOOL IsRegistered() const;
-
-    // Overrides
-    virtual void OnShowDocument(BOOL bShow);
-    LPOLEITEMCONTAINER GetContainer() override;
+    void OnShowDocument(BOOL show);
 
 protected:
     const AFX_INTERFACEMAP* GetInterfaceMap() const override;
@@ -1313,36 +1332,48 @@ public:
     void SaveEmbedding();
     void OnCloseDocument() override;
 
-    // Client tracking
-    COleClientItem* GetEmbeddedItem();
-    COleServerItem* GetEmbeddedServerItem();  // Returns COleServerItem instead
-    COleServerItem* GetLinkedServerItem(const wchar_t* lpszItemName);
-    virtual BOOL OnSetHostNames(const wchar_t* lpszHost, const wchar_t* lpszHostObj);
+    COleServerItem* GetEmbeddedItem();
+    COleServerItem* GetEmbeddedServerItem() { return GetEmbeddedItem(); }
+    COleServerItem* GetLinkedServerItem(LPCWSTR name);
+    BOOL CanCloseFrame(CFrameWnd* frame) override;
+    BOOL SaveModified() override;
+    void DeleteContents() override;
+    BOOL OnSaveDocument(LPCWSTR path) override;
+    HMENU GetDefaultMenu() override;
+    HACCEL GetDefaultAccelerator() override;
+    IMoniker* GetMoniker(OLEGETMONIKER assign) override;
+    COleServerItem* OnGetLinkedItem(LPCWSTR name) override;
+    void OnUpdateFileExit(CCmdUI* ui);
+    void OnUpdateFileUpdate(CCmdUI* ui);
+    void UpdateUsingHostObj(UINT id, CCmdUI* ui);
 
-    // Server state
-    BOOL IsEmbedded() const { return m_bEmbedded; }
-
-    // Command UI update handlers
-    void OnUpdateFileExit(CCmdUI* pCmdUI);
-    void OnUpdateFileUpdate(CCmdUI* pCmdUI);
-    void UpdateUsingHostObj(unsigned int nID, CCmdUI* pCmdUI);
-
-protected:
+    virtual BOOL OnUpdateDocument();
+    virtual COleServerItem* OnGetEmbeddedItem();
     virtual void OnClose(OLECLOSE closeOption);
-    // The returned server takes ownership of the supplied site reference.
+    virtual void OnSetHostNames(LPCWSTR host, LPCWSTR object);
+    virtual HRESULT OnExecOleCmd(const GUID* group, DWORD command, DWORD options, VARIANT* in, VARIANT* out);
     virtual CDocObjectServer* GetDocObjectServer(IOleDocumentSite* site);
-    const AFX_INTERFACEMAP* GetInterfaceMap() const override;
-    IUnknown* GetInterfaceHook(const void* iid) override;
-public:
+    virtual void OnShowDocument(BOOL show);
     virtual void OnDeactivate();
     virtual void OnDeactivateUI(BOOL undoable);
-protected:
+    virtual void OnDocWindowActivate(BOOL active);
+    virtual void OnShowControlBars(CFrameWnd* frame, BOOL show);
     virtual void OnSetItemRects(LPCRECT position, LPCRECT clip);
+    virtual BOOL OnReactivateAndUndo();
+    virtual void OnFrameWindowActivate(BOOL active);
     virtual COleIPFrameWnd* CreateInPlaceFrame(CWnd* parent);
     virtual void DestroyInPlaceFrame(COleIPFrameWnd* frame);
-    virtual void OnDocWindowActivate(BOOL active);
     virtual void OnResizeBorder(LPCRECT border, IOleInPlaceUIWindow* window, BOOL frame);
-    virtual void OnShowControlBars(CFrameWnd* frame, BOOL show);
+    virtual BOOL GetFileTypeString(CString& type);
+    virtual void OnNewEmbedding(IStorage* storage);
+    virtual void OnOpenEmbedding(IStorage* storage);
+    virtual void OnSaveEmbedding(IStorage* storage);
+
+    BOOL IsEmbedded() const { return m_bEmbedded; }
+
+protected:
+    const AFX_INTERFACEMAP* GetInterfaceMap() const override;
+    IUnknown* GetInterfaceHook(const void* iid) override;
 
 private:
     friend class CDocObjectServer;
@@ -1668,8 +1699,8 @@ public:
     CRichEditDoc();
     virtual ~CRichEditDoc();
 
-    virtual COleClientItem* GetInPlaceActiveItem(CWnd* pWnd);
-    virtual COleClientItem* GetPrimarySelectedItem(CView* pView);
+    COleClientItem* GetInPlaceActiveItem(CWnd* pWnd) override;
+    COleClientItem* GetPrimarySelectedItem(CView* pView) override;
     CRichEditCntrItem* LookupItem(IOleObject* pOleObject) const;
 
     BOOL m_bRTF = TRUE;

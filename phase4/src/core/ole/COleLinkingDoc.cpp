@@ -1262,3 +1262,32 @@ HRESULT STDMETHODCALLTYPE COleLinkingDoc::XOleItemContainer::ParseDisplayName(IB
 HRESULT STDMETHODCALLTYPE COleLinkingDoc::XOleItemContainer::GetObjectStorage(LPOLESTR name, IBindCtx* context, REFIID iid, void** result) {
     return impl__GetObjectStorage_XOleItemContainer_COleLinkingDoc__UEAAJPEA_WPEAUIBindCtx__AEBU_GUID__PEAPEAX_Z(this, name, context, iid, result);
 }
+
+// Route internal virtual calls through the same implementations as SDK imports.
+void COleLinkingDoc::OnCloseDocument() {
+    impl__OnCloseDocument_COleLinkingDoc__UEAAXXZ(this);
+}
+void COleLinkingDoc::OnShowViews(BOOL visible) {
+    impl__OnShowViews_COleLinkingDoc__MEAAXH_Z(this, visible);
+}
+BOOL COleLinkingDoc::OnNewDocument() {
+    return impl__OnNewDocument_COleLinkingDoc__UEAAHXZ(this);
+}
+BOOL COleLinkingDoc::OnOpenDocument(LPCWSTR path) {
+    return impl__OnOpenDocument_COleLinkingDoc__UEAAHPEB_W_Z(this, path);
+}
+BOOL COleLinkingDoc::OnSaveDocument(LPCWSTR path) {
+    return impl__OnSaveDocument_COleLinkingDoc__UEAAHPEB_W_Z(this, path);
+}
+COleServerItem* COleLinkingDoc::OnGetLinkedItem(LPCWSTR name) {
+    return impl__OnGetLinkedItem_COleLinkingDoc__MEAAPEAVCOleServerItem__PEB_W_Z(this, name);
+}
+COleClientItem* COleLinkingDoc::OnFindEmbeddedItem(LPCWSTR name) {
+    return impl__OnFindEmbeddedItem_COleLinkingDoc__MEAAPEAVCOleClientItem__PEB_W_Z(this, name);
+}
+void COleLinkingDoc::SaveToStorage(CObject* object) {
+    impl__SaveToStorage_COleLinkingDoc__MEAAXPEAVCObject___Z(this, object);
+}
+void COleLinkingDoc::ReportSaveLoadException(LPCWSTR path, CException* error, BOOL saving, UINT prompt) {
+    impl__ReportSaveLoadException_COleLinkingDoc__UEAAXPEB_WPEAVCException__HI_Z(this, path, error, saving, prompt);
+}
