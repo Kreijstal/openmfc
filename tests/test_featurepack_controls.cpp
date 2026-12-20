@@ -3,6 +3,7 @@
 #define _ATL_NO_DEFAULT_LIBS
 #include <afxwin.h>
 #include <afxcontrolbars.h>
+#include <afxtoolbarslistcheckbox.h>
 #include <cstdio>
 #include <cstdlib>
 
@@ -152,6 +153,44 @@ void testEditableList(CWnd& frame) {
     CHECK(list.DestroyWindow());
 }
 
+struct CheckList : CMFCToolBarsListCheckBox {
+    void run(CWnd& parent) {
+        CHECK(Create(WS_CHILD | WS_VISIBLE | LBS_HASSTRINGS | LBS_NOTIFY,
+                     CRect(0, 0, 180, 90), &parent, 121));
+        CHECK(GetStyle() & LBS_OWNERDRAWFIXED);
+        CHECK(GetCheckStyle() == 0 && m_arCheckData.IsEmpty());
+        CHECK(AddString(L"File") == 0 && AddString(L"Edit") == 1);
+        CHECK(m_arCheckData.GetSize() == 2 && IsCheckEnabled(0) && IsCheckEnabled(1));
+        CHECK(SetItemData(0, 0x12345678abcdef01ULL) != LB_ERR);
+        CHECK(SetItemData(1, 0x350) != LB_ERR);
+        EnableCheck(1, FALSE);
+        SetCheckStyle(BS_AUTO3STATE);
+        SetCheck(0, BST_INDETERMINATE);
+        CHECK(GetCheck(0) == BST_INDETERMINATE);
+        CHECK(InsertString(0, L"New") == 0 && m_arCheckData.GetSize() == 3);
+        CHECK(IsCheckEnabled(0) && IsCheckEnabled(1) && !IsCheckEnabled(2));
+        CHECK(GetCheck(1) == BST_INDETERMINATE && GetItemData(1) == 0x12345678abcdef01ULL);
+        CHECK(GetItemData(2) == 0x350 && GetCheck(2) == BST_UNCHECKED);
+        CHECK(SetCurSel(2) == 2);
+        SendMessage(WM_KEYDOWN, VK_SPACE, 1);
+        CHECK(GetCheck(2) == BST_UNCHECKED);
+        EnableCheck(2, TRUE);
+        SendMessage(WM_KEYDOWN, VK_SPACE, 1);
+        CHECK(GetCheck(2) == BST_CHECKED);
+        CHECK(DeleteString(0) == 2 && m_arCheckData.GetSize() == 2);
+        CHECK(GetCheck(0) == BST_INDETERMINATE && GetItemData(0) == 0x12345678abcdef01ULL);
+        CHECK(GetCheck(1) == BST_CHECKED && GetItemData(1) == 0x350);
+        Enable(1, FALSE);
+        CHECK(!IsEnabled(1) && IsCheckEnabled(1));
+        SendMessage(WM_KEYDOWN, VK_SPACE, 1);
+        CHECK(GetCheck(1) == BST_CHECKED);
+        ResetContent();
+        CHECK(m_arCheckData.IsEmpty() && !GetCount());
+        CHECK(AddString(L"Open") == 0 && !GetCheck(0) && IsEnabled(0) && IsCheckEnabled(0));
+        CHECK(DestroyWindow());
+    }
+};
+
 void testListInstance(CWnd& frame) {
     CVSListBox list;
     CHECK(list.Create(L"Plain", WS_CHILD | WS_VISIBLE, CRect(0, 0, 300, 150), &frame, 542));
@@ -178,5 +217,6 @@ int main() {
     testButton(frame);
     testEditableList(frame);
     testListInstance(frame);
+    CheckList().run(frame);
     std::puts("Feature pack controls tests passed");
 }

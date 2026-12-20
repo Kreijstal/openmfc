@@ -52,7 +52,6 @@ namespace openmfc { namespace detail { namespace toolbar22msgmap {
 const AFX_MSGMAP* AFXAPI gbm_CMFCToolBarsKeyboardPropertyPage();
 } } }
 namespace openmfc { namespace detail { namespace toolbar22msgmap {
-const AFX_MSGMAP* AFXAPI gbm_CMFCToolBarsListCheckBox();
 } } }
 namespace openmfc { namespace detail { namespace toolbar22msgmap {
 const AFX_MSGMAP* AFXAPI gbm_CMFCToolBarsListPropertyPage();
@@ -77,7 +76,6 @@ namespace openmfc { namespace detail { namespace toolbar22msgmap {
 extern const AFX_MSGMAP classCMFCToolBarsKeyboardPropertyPage_msgmap;
 } } }
 namespace openmfc { namespace detail { namespace toolbar22msgmap {
-extern const AFX_MSGMAP classCMFCToolBarsListCheckBox_msgmap;
 } } }
 namespace openmfc { namespace detail { namespace toolbar22msgmap {
 extern const AFX_MSGMAP classCMFCToolBarsListPropertyPage_msgmap;

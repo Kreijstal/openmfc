@@ -3131,15 +3131,60 @@ public:
 class CCheckListBox : public CListBox {
     DECLARE_DYNAMIC(CCheckListBox)
 public:
-    CCheckListBox() = default;
-    virtual ~CCheckListBox();
+    CCheckListBox() { EnableActiveAccessibility(); }
+    ~CCheckListBox() override;
+    BOOL Create(DWORD style, const RECT& rect, CWnd* parent, UINT id) override;
+    void SetCheck(int index, int check);
+    int GetCheck(int index);
+    void Enable(int index, BOOL enabled = TRUE);
+    BOOL IsEnabled(int index);
+    void SetCheckStyle(UINT style) { m_nStyle = style; }
+    UINT GetCheckStyle() const { return m_nStyle; }
 
-    int Create(DWORD dwStyle, const struct tagRECT& rect, CWnd* pParentWnd, unsigned int nID);
-    void SetCheck(int nIndex, int nCheck);
-    int GetCheck(int nIndex);
-    void Enable(int nIndex, int bEnabled = 1);
-    int IsEnabled(int nIndex);
+    virtual CRect OnGetCheckPosition(CRect item, CRect check) { return check; }
+    void DrawItem(DRAWITEMSTRUCT* item) override;
+    void MeasureItem(MEASUREITEMSTRUCT* item) override;
+    BOOL OnChildNotify(UINT message, WPARAM, LPARAM, LRESULT*) override;
+    HRESULT get_accRole(VARIANT child, VARIANT* role) override;
+    HRESULT get_accState(VARIANT child, VARIANT* state) override;
+    HRESULT get_accDefaultAction(VARIANT child, BSTR* text) override;
+    HRESULT accDoDefaultAction(VARIANT child) override;
+    void PreSubclassWindow() override;
+
+    static const AFX_MSGMAP* AFXAPI GetThisMessageMap();
+    const AFX_MSGMAP* GetMessageMap() const override;
+    int OnCreate(CREATESTRUCTW*);
+    void OnDestroy();
+    void OnKeyDown(UINT key, UINT repeat, UINT flags);
+    void OnLButtonDown(UINT flags, CPoint point);
+    void OnLButtonDblClk(UINT flags, CPoint point);
+    LRESULT OnSetFont(WPARAM, LPARAM);
+    LRESULT OnDeleteString(WPARAM, LPARAM);
+    LRESULT OnResetContent(WPARAM, LPARAM);
+    LRESULT OnLBAddString(WPARAM, LPARAM);
+    LRESULT OnLBFindString(WPARAM, LPARAM);
+    LRESULT OnLBFindStringExact(WPARAM, LPARAM);
+    LRESULT OnLBGetItemData(WPARAM, LPARAM);
+    LRESULT OnLBGetText(WPARAM, LPARAM);
+    LRESULT OnLBInsertString(WPARAM, LPARAM);
+    LRESULT OnLBSelectString(WPARAM, LPARAM);
+    LRESULT OnLBSetItemData(WPARAM, LPARAM);
+    LRESULT OnLBSetItemHeight(WPARAM, LPARAM);
+    int CheckFromPoint(CPoint point, BOOL& hit);
+    void SetSelectionCheck(int check);
+    void InvalidateCheck(int index);
+    void InvalidateItem(int index);
+    int CalcMinimumItemHeight();
+    int PreCompareItem(COMPAREITEMSTRUCT*);
+    void PreDeleteItem(DELETEITEMSTRUCT*);
+    void PreDrawItem(DRAWITEMSTRUCT*);
+    void PreMeasureItem(MEASUREITEMSTRUCT*);
+    bool PreDrawItemThemed(CDC*, DRAWITEMSTRUCT&, int check, int height);
+    void PreDrawItemNonThemed(CDC*, DRAWITEMSTRUCT&, int check, int height);
+    int m_cyText = 0;
+    UINT m_nStyle = 0;
 };
+static_assert(sizeof(CCheckListBox) == 0xf0 && offsetof(CCheckListBox, m_nStyle) == 0xec);
 
 // CDragListBox - drag-enabled list box wrapper
 class CDragListBox : public CListBox {

@@ -6,6 +6,7 @@
 #include "detail/Mfc05MsgmapSupport.h"
 #include "detail/Mfc08MsgmapSupport.h"
 #include "detail/Toolbar22MsgmapSupport.h"
+#include "detail/CMFCToolBarsListCheckBox.h"
 #include "detail/Toolbar23MsgmapSupport.h"
 
 #define DEF_MM(Cls, GMSym, GTMSym) \
@@ -71,9 +72,12 @@ DEF_MM(CMFCToolBarsKeyboardPropertyPage,
        impl__GetThisMessageMap_CMFCToolBarsKeyboardPropertyPage__KAPEBUAFX_MSGMAP__XZ)
 // Symbol: ?GetMessageMap@CMFCToolBarsListCheckBox@@MEBAPEBUAFX_MSGMAP@@XZ
 // Symbol: ?GetThisMessageMap@CMFCToolBarsListCheckBox@@KAPEBUAFX_MSGMAP@@XZ
-DEF_MM(CMFCToolBarsListCheckBox,
-       impl__GetMessageMap_CMFCToolBarsListCheckBox__MEBAPEBUAFX_MSGMAP__XZ,
-       impl__GetThisMessageMap_CMFCToolBarsListCheckBox__KAPEBUAFX_MSGMAP__XZ)
+extern "C" const AFX_MSGMAP* MS_ABI impl__GetMessageMap_CMFCToolBarsListCheckBox__MEBAPEBUAFX_MSGMAP__XZ(const void*) {
+    return CMFCToolBarsListCheckBox::GetThisMessageMap();
+}
+extern "C" const AFX_MSGMAP* MS_ABI impl__GetThisMessageMap_CMFCToolBarsListCheckBox__KAPEBUAFX_MSGMAP__XZ() {
+    return CMFCToolBarsListCheckBox::GetThisMessageMap();
+}
 // Symbol: ?GetMessageMap@CMFCToolBarsListPropertyPage@@MEBAPEBUAFX_MSGMAP@@XZ
 // Symbol: ?GetThisMessageMap@CMFCToolBarsListPropertyPage@@KAPEBUAFX_MSGMAP@@XZ
 DEF_MM(CMFCToolBarsListPropertyPage,

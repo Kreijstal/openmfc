@@ -1,4 +1,5 @@
 // COutlookOptionsDlg — OpenMFC implementation.
+#include "detail/CMFCToolBarsListCheckBox.h"
 #include "detail/ManualSmallStubImplementationsSupport.h"
 
 #include <cstddef>
@@ -64,12 +65,6 @@ namespace {
 // ---------------------------------------------------------------------------
 // The retail object (0x508 bytes), offsets from the constructor (0x9e850).
 // ---------------------------------------------------------------------------
-struct OptionsList final : CCheckListBox {
-    int m_cyText = 0;
-    int m_nStyle = 0;
-    CArray<BOOL, BOOL> m_arCheckData;
-};
-
 struct S_OutlookOptionsDlg final : CDialog {
     explicit S_OutlookOptionsDlg(CMFCBaseTabCtrl* parent)
         : CDialog(0x426c, parent), m_pParent(parent) {}
@@ -82,7 +77,7 @@ struct S_OutlookOptionsDlg final : CDialog {
     CButton m_btnMoveUp;
     CButton m_btnMoveDown;
     CButton m_btnReset;
-    OptionsList m_wndList;
+    CMFCToolBarsListCheckBox m_wndList;
     CMFCBaseTabCtrl* m_pParent;
 };
 static_assert(offsetof(S_OutlookOptionsDlg, m_btnMoveUp) == 0x130, "ctor: lea 0x130(%rsi),%rbx; CWnd ctor");
@@ -385,7 +380,7 @@ void S_OutlookOptionsDlg::DoDataExchange(CDataExchange* exchange) {
         CWnd* child = item == kIdcList ? static_cast<CWnd*>(&m_wndList)
             : item == kIdcMoveUp ? &m_btnMoveUp : item == kIdcMoveDown ? &m_btnMoveDown : &m_btnReset;
         if (!child->m_hWnd) {
-            if (HWND wnd = ::GetDlgItem(m_hWnd, item)) child->Attach(wnd);
+            if (HWND wnd = ::GetDlgItem(m_hWnd, item)) child->SubclassWindow(wnd);
         }
     }
 }
