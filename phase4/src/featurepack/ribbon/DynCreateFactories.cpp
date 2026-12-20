@@ -55,10 +55,11 @@ extern "C" CObject* MS_ABI impl__CreateObject_CMFCRibbonCheckBox__SAPEAVCObject_
 {
     return new (std::nothrow) CMFCRibbonCheckBox();
 }
+CMFCRibbonEdit* OpenMfcMakeRibbonEdit(void*, UINT, int, LPCWSTR, int);
 // Symbol: ?CreateObject@CMFCRibbonEdit@@SAPEAVCObject@@XZ
 extern "C" CObject* MS_ABI impl__CreateObject_CMFCRibbonEdit__SAPEAVCObject__XZ()
 {
-    return new (std::nothrow) CMFCRibbonEdit();
+    return OpenMfcMakeRibbonEdit(nullptr, 0, 0, nullptr, -1);
 }
 // Symbol: ?CreateObject@CMFCRibbonGallery@@SAPEAVCObject@@XZ
 extern "C" CObject* MS_ABI impl__CreateObject_CMFCRibbonGallery__SAPEAVCObject__XZ()

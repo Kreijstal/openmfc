@@ -1,0 +1,80 @@
+#!/usr/bin/env python3
+"""Build and run independent x64 clients against a production OpenMFC DLL."""
+import argparse
+import os
+from pathlib import Path
+import shutil
+import subprocess
+import sys
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / 'phase4/scripts'))
+import build_msvc
+
+CLIENTS = ('common_dialogs', 'docking_stubs', 'propertygrid_stubs', 'ribbon_stubs')
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--build', type=Path, required=True, help='directory containing openmfc.dll and openmfc.lib')
+    parser.add_argument('--sdk', type=Path, help='msvc-wine SDK with ATL/MFC installed')
+    parser.add_argument('--compiler', default='cl' if os.name == 'nt' else 'clang-cl')
+    parser.add_argument('--client', choices=CLIENTS, action='append', help='run only the specified client')
+    parser.add_argument('--reference', action='store_true', help='run the common dialog client against mfc140u')
+    args = parser.parse_args()
+    out = args.build.resolve()
+    out.mkdir(parents=True, exist_ok=True)
+    sdk = args.sdk.resolve() if args.sdk else None
+    clients = args.client or (['common_dialogs'] if args.reference else CLIENTS)
+    if args.reference and clients != ['common_dialogs']:
+        parser.error('Only common_dialogs uses the Microsoft import library.')
+    if not args.reference and not (out / 'openmfc.dll').is_file():
+        parser.error('Build the production DLL in --build first.')
+
+    flags, libraries = build_msvc.compile_flags(sdk, args.compiler)
+    # No OpenMFC headers or forced includes. The dialog client gets its ABI
+    # declarations from the SDK and the other clients use GetProcAddress.
+    flags = [flag for flag in flags if not flag.startswith(('/DOPENMFC', '/FI'))
+             and flag not in ('/I' + str(ROOT / 'include'), '/I' + str(ROOT / 'phase4/src'))]
+    if sdk and 'common_dialogs' in clients:
+        mfc = build_msvc.latest(sdk / 'VC/Tools/MSVC') / 'atlmfc'
+        flags.append('/I' + str(mfc / 'include'))
+        libraries.append(mfc / 'lib/x64')
+
+    env = os.environ.copy()
+    runner = []
+    if os.name != 'nt':
+        if sdk:
+            redist = sdk / 'VC/Redist/MSVC'
+            patterns = ['Microsoft.VC*.CRT/*.dll']
+            if args.reference:
+                patterns.append('Microsoft.VC*.MFC/mfc140u.dll')
+            for pattern in patterns:
+                for library in redist.glob('*/x64/' + pattern):
+                    shutil.copy2(library, out / library.name)
+        env.setdefault('WINEDLLOVERRIDES', 'msvcp140,vcruntime140,vcruntime140_1,mfc140u=n;mscoree,mshtml=')
+        env.setdefault('WINEDEBUG', '-all')
+        runner = (['xvfb-run', '-a'] if not env.get('DISPLAY') else []) + ['wine']
+
+    for client in clients:
+        source = ROOT / 'tests' / f'test_{client}.cpp'
+        name = source.stem + ('_reference' if args.reference else '')
+        obj = out / (name + '.obj')
+        exe = out / (name + '.exe')
+        options = flags.copy()
+        libs = ['kernel32.lib', 'user32.lib', 'gdi32.lib', 'comctl32.lib', 'comdlg32.lib',
+                'shell32.lib', 'ole32.lib', 'oleaut32.lib', 'uuid.lib', 'advapi32.lib']
+        if client == 'common_dialogs':
+            options.append('/D_AFXDLL')
+            libs.extend(['mfc140u.lib' if args.reference else 'openmfc.lib', 'atls.lib'])
+        print(f'Building and running {name}', flush=True)
+        subprocess.run(build_msvc.compile_command(source, obj, args.compiler, options),
+                       cwd=out, env=env, check=True)
+        subprocess.run(['link' if os.name == 'nt' else 'lld-link', '/nologo', '/subsystem:console',
+                        '/opt:ref', '/out:' + str(exe), *['/libpath:' + str(p) for p in libraries],
+                        str(obj), *libs], cwd=out, env=env, check=True)
+        subprocess.run([*runner, str(exe)], cwd=out, env=env, check=True, timeout=90)
+
+
+if __name__ == '__main__':
+    main()

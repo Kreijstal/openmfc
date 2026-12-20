@@ -6,6 +6,7 @@
 #include "detail/CbarcoreSupport.h"
 #include "detail/CMFCRibbonCategorySupport.h"
 #include "detail/MfccoreSupport.h"
+#include "detail/RibbonElementSideState.h"
 
 #include "openmfc/afxole.h"
 #include "openmfc/afxmfc.h"
@@ -48,9 +49,7 @@ extern "C" void MS_ABI impl___1CMFCRibbonPanel__UEAA_XZ(void* pThis);
 extern "C" void* MS_ABI impl___0CMFCRibbonCategory__IEAA_XZ(void* pThis) {
     if (!pThis) return nullptr;
     std::lock_guard<std::mutex> lock(g_ribbonMutex);
-    CMFCRibbonCategory* category = new(pThis) CMFCRibbonCategory();
-    g_ribbonCategories[category] = RibbonCategoryState{};
-    return category;
+    return new(pThis) CMFCRibbonCategory();
 }
 // Symbol: ??1CMFCRibbonCategory@@UEAA@XZ
 extern "C" void MS_ABI impl___1CMFCRibbonCategory__UEAA_XZ(void* pThis) {
@@ -592,16 +591,21 @@ CMFCRibbonBar* CMFCRibbonCategory::GetParentRibbonBar() const {
     return found == g_ribbonBarStates.end() ? nullptr : m_parentRibbonBar;
 }
 
+extern "C" void MS_ABI impl__SetName_CMFCRibbonCategory__QEAAXPEB_W_Z(
+    CMFCRibbonCategory*, const wchar_t*);
+
 void CMFCRibbonCategory::CommonInit(CMFCRibbonBar* bar, const wchar_t* name, UINT smallResource, UINT large,
                                     CSize smallSize, CSize largeSize) {
-    m_strName = name ? name : L"";
+    auto& tab = g_ribbonCategoryStates[this].tab;
+    if (!tab) tab = std::make_unique<CMFCRibbonTab>();
+    tab->CMFCRibbonBaseElement::SetParentCategory(this);
+    impl__SetName_CMFCRibbonCategory__QEAAXPEB_W_Z(this, name);
     SetParentRibbonBar(bar);
     SetImageResources(smallResource, large, smallSize, largeSize);
 }
 
 CMFCRibbonCategory::CMFCRibbonCategory(const wchar_t* name, UINT smallResource, UINT large) {
     CommonInit(nullptr, name, smallResource, large, CSize(16, 16), CSize(32, 32));
-    g_ribbonCategoryStates[this];
 }
 CMFCRibbonCategory::~CMFCRibbonCategory() {
     ClearRibbonCategoryState(this);
@@ -1428,7 +1432,10 @@ extern "C" void MS_ABI impl__SetName_CMFCRibbonCategory__QEAAXPEB_W_Z(
         }
     }
 
-    (void)strKeys;   // no embedded tab element to hand the key tips to
+    if (auto* tab = g_ribbonCategoryStates[pThis].tab.get()) {
+        tab->SetText(strName.GetString());
+        openmfc::ribbon_side::State(tab).keys = strKeys;
+    }
     RibbonCategoryNameAccess::Set(pThis, strName);
 }
 

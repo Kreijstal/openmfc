@@ -8,6 +8,8 @@
 #include "openmfc/afxole.h"
 #include "openmfc/afxmfc.h"
 #include "detail/RibbonElementSideState.h"
+#include "detail/CMFCToolBarImagesSupport.h"
+#include "detail/CbarcoreSupport.h"
 
 #ifdef __GNUC__
   #define MS_ABI __attribute__((ms_abi))
@@ -39,6 +41,7 @@ std::vector<CMFCRibbonBaseElement*>& Buttons(const void* pThis) {
 } // namespace
 
 void OpenMfcRibbonGroupRemoveAll(CMFCRibbonButtonsGroup* pThis);
+void OpenMfcSyncRecentFileButtons(CMFCRibbonButtonsGroup* group);
 
 CMFCRibbonButtonsGroup::CMFCRibbonButtonsGroup() { memset(_pad, 0, sizeof(_pad)); }
 // Retail ~CMFCRibbonButtonsGroup (RVA 0xea0a0, mfc140u) calls RemoveAll
@@ -72,9 +75,12 @@ extern "C" void* MS_ABI impl___0CMFCRibbonButtonsGroup__QEAA_PEAVCMFCRibbonBaseE
 // Symbol: ?AddButton@CMFCRibbonButtonsGroup@@QEAAXPEAVCMFCRibbonBaseElement@@@Z
 extern "C" void MS_ABI impl__AddButton_CMFCRibbonButtonsGroup__QEAAXPEAVCMFCRibbonBaseElement___Z(
     CMFCRibbonButtonsGroup* pThis, CMFCRibbonBaseElement* pButton) {
+    if (!pThis || !pButton || pButton == pThis) return;
+    if (std::find(Buttons(pThis).begin(), Buttons(pThis).end(), pButton) != Buttons(pThis).end()) return;
     rs::CallSetParentCategory(pButton, State(pThis).pParent);
     State(pButton).pParentGroup = pThis;
     Buttons(pThis).push_back(pButton);
+    OpenMfcSyncRecentFileButtons(pThis);
 }
 
 // Retail RVA 0xea180 (mfc140u) walks the CList from its head and calls
@@ -89,18 +95,23 @@ extern "C" void MS_ABI impl__AddButtons_CMFCRibbonButtonsGroup__QEAAXAEBV__CList
     }
 }
 
-// Retail RVA 0xeb6e0 (mfc140u) calls AddToKeyList (vtable +0x3d0) on every
-// button.
-// STUB: key tips are not modeled -- the base element AddToKeyList that every
-// DLL-built button reaches is itself a stub (CMFCRibbonKeyTip has no OpenMFC
-// layout), so only client-built buttons could take part.
+extern "C" void MS_ABI impl__AddToKeyList_CMFCRibbonBaseElement__UEAAXAEAV__CArray_PEAVCMFCRibbonKeyTip__PEAV1____Z(
+    CMFCRibbonBaseElement*, RibbonKeyTipArray&);
+
 // Symbol: ?AddToKeyList@CMFCRibbonButtonsGroup@@MEAAXAEAV?$CArray@PEAVCMFCRibbonKeyTip@@PEAV1@@@@Z
 extern "C" void MS_ABI impl__AddToKeyList_CMFCRibbonButtonsGroup__MEAAXAEAV__CArray_PEAVCMFCRibbonKeyTip__PEAV1____Z(
-    CMFCRibbonButtonsGroup* pThis, RibbonKeyTipArray& arElems) {
-    for (CMFCRibbonBaseElement* pButton : Buttons(pThis)) {
-        if (!rs::IsOwnObject(pButton)) {
-            rs::VSlot<void (*)(void*, RibbonKeyTipArray&)>(pButton, 0x3d0)(pButton, arElems);
-        }
+    CMFCRibbonButtonsGroup* pThis, RibbonKeyTipArray& arElems)
+{
+    if (!pThis) return;
+    for (auto* button : Buttons(pThis)) {
+        if (!rs::IsOwnObject(button))
+            rs::VSlot<void (*)(void*, RibbonKeyTipArray&)>(button, 0x3d0)(button, arElems);
+        else if (rs::KindOf(button) == rs::OwnKind::Group)
+            impl__AddToKeyList_CMFCRibbonButtonsGroup__MEAAXAEAV__CArray_PEAVCMFCRibbonKeyTip__PEAV1____Z(
+                static_cast<CMFCRibbonButtonsGroup*>(button), arElems);
+        else
+            impl__AddToKeyList_CMFCRibbonBaseElement__UEAAXAEAV__CArray_PEAVCMFCRibbonKeyTip__PEAV1____Z(
+                button, arElems);
     }
 }
 
@@ -128,26 +139,62 @@ extern "C" void MS_ABI impl__CleanUpSizes_CMFCRibbonButtonsGroup__MEAAXXZ(CMFCRi
     }
 }
 
-// Retail RVA 0xeb1a0 (mfc140u): CMFCRibbonBaseElement::CopyFrom(src)
-// (0x10350), RemoveAll (0xea1c0), then for every source button
-// pNew = src->GetRuntimeClass()->CreateObject() (0x234d60),
-// pNew->CopyFrom(*srcButton) (vtable +0x2e0) and m_arButtons.Add(pNew) -- not
-// AddButton, so the copies get no parent group.  Finally retail copies the
-// three embedded image lists with CMFCToolBarImages::CopyTo (0x16f2f0); the
-// group image lists are not modeled (SetImages below is a stub), so that last
-// step has nothing to copy here.
+// Group clones own their child objects and image wells independently of the source.
+namespace openmfc::ribbon_side {
+std::unique_ptr<CMFCRibbonBaseElement> CloneElement(CMFCRibbonBaseElement* source) {
+    if (!source) return {};
+    auto* type = source->GetRuntimeClass();
+    if (!type) return {};
+    std::unique_ptr<CMFCRibbonBaseElement> copy;
+    // The local IMPLEMENT_DYNAMIC descriptors have no factory callback.
+    if (type == RUNTIME_CLASS(CMFCRibbonButton)) {
+        const auto* button = static_cast<CMFCRibbonButton*>(source);
+        const auto large = button->GetIcon(TRUE);
+        const auto smallIcon = button->GetIcon(FALSE);
+        copy = std::make_unique<CMFCRibbonButton>(button->GetID(), button->GetText(),
+            large ? ::CopyIcon(large) : nullptr, FALSE, smallIcon ? ::CopyIcon(smallIcon) : nullptr, TRUE);
+    } else if (type == RUNTIME_CLASS(CMFCRibbonButtonsGroup)) {
+        copy = std::make_unique<CMFCRibbonButtonsGroup>();
+    } else if (type == RUNTIME_CLASS(CMFCRibbonBaseElement)) {
+        copy = std::make_unique<CMFCRibbonBaseElement>();
+    } else if (type == RUNTIME_CLASS(CMFCRibbonSeparator)) {
+        copy = std::make_unique<CMFCRibbonSeparator>();
+    } else if (type == RUNTIME_CLASS(CMFCRibbonLabel)) {
+        copy = std::make_unique<CMFCRibbonLabel>();
+    } else if (type == RUNTIME_CLASS(CMFCRibbonCheckBox)) {
+        copy = std::make_unique<CMFCRibbonCheckBox>();
+    } else if (type->m_pfnCreateObject) {
+        copy.reset(static_cast<CMFCRibbonBaseElement*>(type->CreateObject()));
+    }
+    if (copy) CallCopyFrom(copy.get(), *source);
+    return copy;
+}
+} // namespace openmfc::ribbon_side
+
 // Symbol: ?CopyFrom@CMFCRibbonButtonsGroup@@MEAAXAEBVCMFCRibbonBaseElement@@@Z
 extern "C" void MS_ABI impl__CopyFrom_CMFCRibbonButtonsGroup__MEAAXAEBVCMFCRibbonBaseElement___Z(
-    CMFCRibbonButtonsGroup* pThis, const CMFCRibbonBaseElement& src) {
+    CMFCRibbonButtonsGroup* pThis, const CMFCRibbonBaseElement& src)
+{
+    if (!pThis || pThis == &src) return;
     impl__CopyFrom_CMFCRibbonBaseElement__UEAAXAEBV1__Z(pThis, src);
     OpenMfcRibbonGroupRemoveAll(pThis);
-    const auto srcButtons = Buttons(&src);  // copy: src may alias this
-    for (CMFCRibbonBaseElement* pSrcButton : srcButtons) {
-        CObject* pObj = pSrcButton->GetRuntimeClass()->CreateObject();
-        auto* pNew = static_cast<CMFCRibbonBaseElement*>(pObj);
-        rs::CallCopyFrom(pNew, *pSrcButton);
-        Buttons(pThis).push_back(pNew);
+    auto& target = State(pThis);
+    const auto& source = State(&src);
+    target.images.reset();
+    if (source.images) {
+        target.images = std::make_unique<rs::GroupImages>();
+        source.images->normal.CopyTo(target.images->normal);
+        source.images->hot.CopyTo(target.images->hot);
+        source.images->disabled.CopyTo(target.images->disabled);
     }
+    target.items.reserve(source.items.size());
+    for (auto* item : source.items) {
+        auto copy = rs::CloneElement(item);
+        if (!copy) continue;
+        State(copy.get()).pParentGroup = pThis;
+        target.items.push_back(copy.release());
+    }
+    OpenMfcSyncRecentFileButtons(pThis);
 }
 
 // Retail RVA 0xeaa40 (mfc140u): first non-NULL button->Find(pElement)
@@ -272,12 +319,13 @@ extern "C" CMFCRibbonBaseElement* MS_ABI impl__GetHighlighted_CMFCRibbonButtonsG
 }
 
 // Symbol: ?GetImageSize@CMFCRibbonButtonsGroup@@QEBA?BVCSize@@XZ
-// Retail RVA 0xeb7e0 (mfc140u) writes its CSize through the hidden result pointer
-// and returns that pointer. Preserve the ABI with a zero-size stub; the required
-// image fields at +0x1b0/+0x210 are not modeled here.
-extern "C" long long* MS_ABI impl__GetImageSize_CMFCRibbonButtonsGroup__QEBA_BVCSize__XZ(
-    const void* /*pThis*/, long long* pResult) {
-    *pResult = 0;
+extern "C" CSize* MS_ABI impl__GetImageSize_CMFCRibbonButtonsGroup__QEBA_BVCSize__XZ(
+    const CMFCRibbonButtonsGroup* pThis, CSize* pResult)
+{
+    if (!pResult) return nullptr;
+    const auto* state = rs::Find(pThis);
+    *pResult = state && state->images && state->images->normal.IsValid()
+        ? state->images->normal.GetImageSize() : CSize();
     return pResult;
 }
 // Retail RVA 0xeb400 (mfc140u): button->GetItemIDsList(lstItems) (vtable
@@ -317,12 +365,17 @@ extern "C" CMFCRibbonBaseElement* MS_ABI impl__GetPressed_CMFCRibbonButtonsGroup
 }
 
 // Symbol: ?GetRegularSize@CMFCRibbonButtonsGroup@@UEAA?AVCSize@@PEAVCDC@@@Z
-// Retail RVA 0xea3f0 (mfc140u) receives a hidden CSize result pointer in RDX,
-// the CDC pointer in R8, and returns the result pointer. Preserve that ABI with
-// a zero-size stub; the required button and image storage is not modeled here.
-extern "C" long long* MS_ABI impl__GetRegularSize_CMFCRibbonButtonsGroup__UEAA_AVCSize__PEAVCDC___Z(
-    void* /*pThis*/, long long* pResult, void* /*pDC*/) {
-    *pResult = 0;
+extern "C" CSize* MS_ABI impl__GetRegularSize_CMFCRibbonButtonsGroup__UEAA_AVCSize__PEAVCDC___Z(
+    CMFCRibbonButtonsGroup* pThis, CSize* pResult, CDC* pDC)
+{
+    if (!pResult) return nullptr;
+    *pResult = CSize();
+    if (!pThis) return pResult;
+    for (auto* item : Buttons(pThis)) {
+        const auto size = rs::MeasureElement(item, pDC);
+        pResult->cx += size.cx;
+        pResult->cy = std::max(pResult->cy, size.cy);
+    }
     return pResult;
 }
 // Retail RVA 0xeb870 (mfc140u): button->GetVisibleElements(arElements)
@@ -347,45 +400,74 @@ extern "C" CMFCRibbonBaseElement* MS_ABI impl__HitTest_CMFCRibbonButtonsGroup__M
     auto& buttons = Buttons(pThis);
     for (size_t i = 0; i < buttons.size(); ++i) {
         const RECT rc = State(buttons[i]).rect;
-        if (::PtInRect(&rc, pt)) return buttons[i];
+        if (!::PtInRect(&rc, pt)) continue;
+        auto* button = buttons[i];
+        if (rs::KindOf(button) == rs::OwnKind::Group)
+            return impl__HitTest_CMFCRibbonButtonsGroup__MEAAPEAVCMFCRibbonBaseElement__VCPoint___Z(
+                static_cast<CMFCRibbonButtonsGroup*>(button), point);
+        return button;
     }
     return nullptr;
 }
 
-// Retail RVA 0xea580 (mfc140u) lays the buttons out inside m_rect: it asks the
-// parent bar (IsKindOf CMFCRibbonQuickAccessToolBar's bar, +0x434/+0x468), the
-// group's IsQuickAccessToolBar (+0x4b0), each button's GetSize (+0x1f8),
-// IsDrawTooltipImage/ibid (+0x240), the bar's IsQATItemVisible (+0x698) and
-// then calls each button's SetParentCategory, OnAfterChangeRect (+0x258) and
-// sets m_Location (+0x100).
-// STUB: the per-button sizing virtual GetSize (+0x1f8) and OnAfterChangeRect
-// (+0x258) have no exported OpenMFC implementation a DLL-built button can be
-// dispatched to, so the layout cannot be computed.
+// Each child gets the full group height. A control that cannot fit loses
+// its rectangle, so a resize also removes it from hit testing and tab order.
 // Symbol: ?OnAfterChangeRect@CMFCRibbonButtonsGroup@@MEAAXPEAVCDC@@@Z
 extern "C" void MS_ABI impl__OnAfterChangeRect_CMFCRibbonButtonsGroup__MEAAXPEAVCDC___Z(
-    CMFCRibbonButtonsGroup* /*pThis*/, CDC* /*pDC*/) {}
+    CMFCRibbonButtonsGroup* pThis, CDC* pDC)
+{
+    if (!pThis) return;
+    const RECT bounds = rs::Rect(pThis);
+    LONG x = bounds.left;
+    auto& buttons = Buttons(pThis);
+    for (size_t i = 0; i < buttons.size(); ++i) {
+        auto* item = buttons[i];
+        rs::CallSetParentCategory(item, State(pThis).pParent);
+        const CSize size = rs::MeasureElement(item, pDC);
+        RECT rect{};
+        if (!rs::RectIsEmpty(bounds) && size.cx > 0 && size.cx <= bounds.right - x) {
+            rect = {x, bounds.top, x + size.cx, bounds.bottom};
+            x += size.cx;
+        }
+        State(item).location = buttons.size() == 1 ? 0 : (i == 0 ? 1 : (i + 1 == buttons.size() ? 3 : 2));
+        rs::PlaceElement(item, pDC, rect);
+    }
+}
 
-// Retail RVA 0xea240 (mfc140u): returns for an empty m_rect; otherwise draws
-// the group frame through CMFCVisualManager slot +0x4d8
-// (OnDrawRibbonButtonsGroup), sets the returned text colour, and for every
-// button with a non-empty rect clears its text when GetImageSize (+0x238) is
-// non-zero, calls its OnDraw (+0x308) and restores the text.
-// STUB: needs the button OnDraw/GetImageSize virtuals of DLL-built buttons
-// and the visual-manager group painter, none of which is dispatchable here.
 // Symbol: ?OnDraw@CMFCRibbonButtonsGroup@@MEAAXPEAVCDC@@@Z
 extern "C" void MS_ABI impl__OnDraw_CMFCRibbonButtonsGroup__MEAAXPEAVCDC___Z(
-    CMFCRibbonButtonsGroup* /*pThis*/, CDC* /*pDC*/) {}
+    CMFCRibbonButtonsGroup* pThis, CDC* pDC)
+{
+    const RECT bounds = rs::Rect(pThis);
+    if (!pDC || !pDC->GetSafeHdc() || rs::RectIsEmpty(bounds)) return;
+    auto& state = State(pThis);
+    if (state.bShowGroupBorder)
+        ::FrameRect(pDC->GetSafeHdc(), &bounds, ::GetSysColorBrush(COLOR_3DSHADOW));
+    for (auto* button : state.items) rs::DrawElement(button, pDC);
+}
 
-// Retail RVA 0xeb000 (mfc140u) picks the disabled (+0x4d8), hot (+0x340) or
-// normal (+0x1a8) image list from the button's IsDisabled/IsHighlighted state,
-// and draws image nImageIndex through CMFCToolBarImages::PrepareDrawImage /
-// Draw / EndDrawImage (0x16c060 / 0x16c6d0 / 0x16c270).
-// STUB: CMFCToolBarImages' draw pipeline (PrepareDrawImage/Draw/EndDrawImage)
-// is not available as OpenMFC exports with retail semantics.
 // Symbol: ?OnDrawImage@CMFCRibbonButtonsGroup@@UEAAXPEAVCDC@@VCRect@@PEAVCMFCRibbonBaseElement@@H@Z
 extern "C" void MS_ABI impl__OnDrawImage_CMFCRibbonButtonsGroup__UEAAXPEAVCDC__VCRect__PEAVCMFCRibbonBaseElement__H_Z(
-    CMFCRibbonButtonsGroup* /*pThis*/, CDC* /*pDC*/, const RECT* /*rectImage*/,
-    CMFCRibbonBaseElement* /*pButton*/, int /*nImageIndex*/) {}
+    CMFCRibbonButtonsGroup* pThis, CDC* pDC, const RECT* rectImage,
+    CMFCRibbonBaseElement* pButton, int nImageIndex)
+{
+    if (!pThis || !pDC || !pDC->GetSafeHdc() || !rectImage || rs::RectIsEmpty(*rectImage)) return;
+    auto& images = State(pThis).images;
+    if (!images || nImageIndex < 0) return;
+    const bool disabled = pButton && rs::ElementFlag(pButton, rs::kSlotIsDisabled, &rs::ElementState::bIsDisabled);
+    const bool hot = pButton && rs::ElementFlag(pButton, rs::kSlotIsHighlighted, &rs::ElementState::bIsHighlighted);
+    CMFCToolBarImages* source = &images->normal;
+    if (disabled && nImageIndex < images->disabled.GetCount()) source = &images->disabled;
+    else if (!disabled && hot && nImageIndex < images->hot.GetCount()) source = &images->hot;
+    if (nImageIndex >= source->GetCount()) return;
+    tagAFXDrawState draw{};
+    if (!source->PrepareDrawImage(draw)) return;
+    const auto size = source->GetImageSize();
+    const int x = rectImage->left + (rectImage->right - rectImage->left - size.cx) / 2;
+    const int y = rectImage->top + (rectImage->bottom - rectImage->top - size.cy) / 2;
+    source->Draw(pDC, x, y, nImageIndex, FALSE, disabled && source == &images->normal);
+    source->EndDrawImage(draw);
+}
 
 // Retail RVA 0xeb760 (mfc140u) calls OnRTLChanged(bIsRTL) (vtable +0x3f8) on
 // every button.
@@ -425,6 +507,7 @@ extern "C" void MS_ABI impl__OnUpdateCmdUI_CMFCRibbonButtonsGroup__MEAAXPEAVCMFC
 void OpenMfcRibbonGroupRemoveAll(CMFCRibbonButtonsGroup* pThis) {
     std::vector<CMFCRibbonBaseElement*> buttons;
     buttons.swap(Buttons(pThis));
+    OpenMfcSyncRecentFileButtons(pThis);
     for (CMFCRibbonBaseElement* pButton : buttons) {
         if (pButton != nullptr) delete static_cast<CObject*>(pButton);
     }
@@ -456,18 +539,19 @@ extern "C" int MS_ABI impl__ReplaceByID_CMFCRibbonButtonsGroup__MEAAHIPEAVCMFCRi
     return FALSE;
 }
 
-// Retail RVA 0xeae70 (mfc140u) copies each non-NULL argument into the
-// matching embedded image list with CMFCToolBarImages::CopyTo (0x16f2f0); then,
-// when the global ribbon image scale differs from 1.0 and the normal list's
-// image size is 16x16, it SmoothResize (0x171a30)s all three lists to that scale.
-// STUB: the global ribbon image-scale state (afxGlobalData at 0x3c1620 /
-// 0x3c18d8 / 0x3c18e0) is not modeled, so the resize tail cannot be
-// reproduced; and CMFCToolBarImages::CopyTo is itself a stub, so the copy
-// would not transfer any image either.
+// Preserve the supplied cell size. OpenMFC has no global ribbon image scale.
 // Symbol: ?SetImages@CMFCRibbonButtonsGroup@@QEAAXPEAVCMFCToolBarImages@@00@Z
 extern "C" void MS_ABI impl__SetImages_CMFCRibbonButtonsGroup__QEAAXPEAVCMFCToolBarImages__00_Z(
-    CMFCRibbonButtonsGroup* /*pThis*/, CMFCToolBarImages* /*pImages*/,
-    CMFCToolBarImages* /*pHotImages*/, CMFCToolBarImages* /*pDisabledImages*/) {}
+    CMFCRibbonButtonsGroup* pThis, CMFCToolBarImages* pImages,
+    CMFCToolBarImages* pHotImages, CMFCToolBarImages* pDisabledImages)
+{
+    if (!pThis) return;
+    auto& images = State(pThis).images;
+    if (!images) images = std::make_unique<rs::GroupImages>();
+    if (pImages) pImages->CopyTo(images->normal);
+    if (pHotImages) pHotImages->CopyTo(images->hot);
+    if (pDisabledImages) pDisabledImages->CopyTo(images->disabled);
+}
 
 // Retail RVA 0xeb330 (mfc140u): m_pOriginal (+0xe8) = the last link of the
 // pOriginal->m_pOriginal chain (pOriginal itself when it has none); then, when
@@ -495,7 +579,7 @@ extern "C" void MS_ABI impl__SetOriginal_CMFCRibbonButtonsGroup__MEAAXPEAVCMFCRi
 // Symbol: ?SetParentCategory@CMFCRibbonButtonsGroup@@UEAAXPEAVCMFCRibbonCategory@@@Z
 extern "C" void MS_ABI impl__SetParentCategory_CMFCRibbonButtonsGroup__UEAAXPEAVCMFCRibbonCategory___Z(
     CMFCRibbonButtonsGroup* pThis, CMFCRibbonCategory* pCategory) {
-    State(pThis).pParent = pCategory;
+    pThis->CMFCRibbonBaseElement::SetParentCategory(pCategory);
     auto& buttons = Buttons(pThis);
     for (size_t i = 0; i < buttons.size(); ++i) {
         rs::CallSetParentCategory(buttons[i], pCategory);
@@ -519,9 +603,92 @@ extern "C" void MS_ABI impl__SetParentMenu_CMFCRibbonButtonsGroup__MEAAXPEAVCMFC
 // Symbol: ?SetParentRibbonBar@CMFCRibbonButtonsGroup@@MEAAXPEAVCMFCRibbonBar@@@Z
 extern "C" void MS_ABI impl__SetParentRibbonBar_CMFCRibbonButtonsGroup__MEAAXPEAVCMFCRibbonBar___Z(
     CMFCRibbonButtonsGroup* pThis, CMFCRibbonBar* pRibbonBar) {
-    State(pThis).pRibbonBar = pRibbonBar;
+    pThis->CMFCRibbonBaseElement::SetParentRibbonBar(pRibbonBar);
     auto& buttons = Buttons(pThis);
     for (size_t i = 0; i < buttons.size(); ++i) {
         rs::CallSetParentRibbonBar(buttons[i], pRibbonBar);
     }
 }
+
+
+namespace openmfc::ribbon_side {
+CSize MeasureElement(CMFCRibbonBaseElement* element, CDC* dc) {
+    CSize size;
+    if (!element || !State(element).bIsVisible) return size;
+    if (!IsOwnObject(element)) {
+        VSlot<CSize* (*)(void*, CSize*, CDC*)>(element, 0x1f8)(element, &size, dc);
+        return size;
+    }
+    if (KindOf(element) == OwnKind::Group) {
+        impl__GetRegularSize_CMFCRibbonButtonsGroup__UEAA_AVCSize__PEAVCDC___Z(
+            static_cast<CMFCRibbonButtonsGroup*>(element), &size, dc);
+        return size;
+    }
+    if (IsKindOf(element, "CMFCRibbonSeparator")) return CSize(4, 4);
+    if (IsKindOf(element, "CMFCRibbonComboBox"))
+        return static_cast<CMFCRibbonComboBox*>(element)->GetIntermediateSize(dc);
+
+    // Compact OpenMFC buttons can show a group strip, an icon, a category
+    // image or a text label. Measure the same content DrawElement will use.
+    const CSize text = MeasureRibbonText(element, dc);
+    const CSize image = element->GetImageSize(CMFCRibbonBaseElement::RibbonImageSmall);
+    if (image.cx > 0 && State(element).pParentGroup)
+        return CSize(image.cx + 6, image.cy + 6);
+    return CSize(std::max(22, text.cx + image.cx + 8), std::max(text.cy, image.cy) + 6);
+}
+
+void PlaceElement(CMFCRibbonBaseElement* element, CDC* dc, RECT bounds) {
+    auto& state = State(element);
+    state.rect = bounds;
+    if (RectIsEmpty(bounds)) {
+        state.bIsFocused = state.bIsPressed = state.bIsHighlighted = FALSE;
+    }
+    if (!IsOwnObject(element)) {
+        VSlot<void (*)(void*, CDC*)>(element, 0x258)(element, dc);
+    } else if (KindOf(element) == OwnKind::Group) {
+        impl__OnAfterChangeRect_CMFCRibbonButtonsGroup__MEAAXPEAVCDC___Z(
+            static_cast<CMFCRibbonButtonsGroup*>(element), dc);
+    } else if (IsKindOf(element, "CMFCRibbonComboBox")) {
+        static_cast<CMFCRibbonComboBox*>(element)->SetRect(CRect(bounds));
+    }
+}
+
+void DrawElement(CMFCRibbonBaseElement* element, CDC* dc) {
+    HDC hdc = dc ? dc->GetSafeHdc() : nullptr;
+    RECT rect = Rect(element);
+    if (!hdc || RectIsEmpty(rect)) return;
+    if (!IsOwnObject(element)) {
+        VSlot<void (*)(void*, CDC*)>(element, 0x308)(element, dc);
+        return;
+    }
+    if (KindOf(element) == OwnKind::Group) {
+        impl__OnDraw_CMFCRibbonButtonsGroup__MEAAXPEAVCDC___Z(static_cast<CMFCRibbonButtonsGroup*>(element), dc);
+        return;
+    }
+    if (IsKindOf(element, "CMFCRibbonComboBox")) {
+        static_cast<CMFCRibbonComboBox*>(element)->OnDraw(dc);
+        return;
+    }
+    const auto& state = State(element);
+    if (state.bIsHighlighted || state.bIsPressed || state.bIsChecked) {
+        ::FillRect(hdc, &rect, ::GetSysColorBrush(COLOR_3DLIGHT));
+        ::FrameRect(hdc, &rect, ::GetSysColorBrush(COLOR_3DSHADOW));
+    }
+    const CSize image = element->GetImageSize(CMFCRibbonBaseElement::RibbonImageSmall);
+    const bool imageOnly = state.pParentGroup && image.cx > 0;
+    if (image.cx > 0) {
+        const int x = imageOnly ? (rect.left + rect.right - image.cx) / 2 : rect.left + 3;
+        const int y = (rect.top + rect.bottom - image.cy) / 2;
+        element->DrawImage(dc, CMFCRibbonBaseElement::RibbonImageSmall, CRect(x, y, x + image.cx, y + image.cy));
+        if (imageOnly) return;
+        rect.left = x + image.cx + 3;
+    }
+    const auto text = element->GetText();
+    const int mode = ::SetBkMode(hdc, TRANSPARENT);
+    const COLORREF color = ::SetTextColor(hdc, ::GetSysColor(state.bIsDisabled ? COLOR_GRAYTEXT : COLOR_BTNTEXT));
+    ::DrawTextW(hdc, text.GetString(), text.GetLength(), &rect,
+                DT_CENTER | DT_VCENTER | DT_SINGLELINE | DT_END_ELLIPSIS);
+    ::SetTextColor(hdc, color);
+    ::SetBkMode(hdc, mode);
+}
+} // namespace openmfc::ribbon_side

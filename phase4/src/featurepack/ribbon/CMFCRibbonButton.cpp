@@ -6,6 +6,15 @@
 #include "detail/CbarcoreSupport.h"
 #include "detail/CMFCRibbonBaseElementSupport.h"
 #include "detail/MfccoreSupport.h"
+#include "detail/RibbonElementSideState.h"
+
+namespace rs = openmfc::ribbon_side;
+
+extern "C" int MS_ABI impl__SetACCData_CMFCRibbonBaseElement__UEAAHPEAVCWnd__AEAVCAccessibilityData___Z(
+    CMFCRibbonBaseElement*, CWnd*, CAccessibilityData&);
+extern "C" void MS_ABI impl__OnDrawImage_CMFCRibbonButtonsGroup__UEAAXPEAVCDC__VCRect__PEAVCMFCRibbonBaseElement__H_Z(
+    CMFCRibbonButtonsGroup*, CDC*, const RECT*, CMFCRibbonBaseElement*, int);
+
 
 extern "C" void MS_ABI impl__GetToolTipText_CMFCRibbonBaseElement__UEBA_AV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL__XZ(
     void* pResult, const CMFCRibbonBaseElement* pThis);
@@ -32,16 +41,25 @@ extern "C" int MS_ABI impl__CanBeStretched_CMFCRibbonButton__UEAAHXZ(CMFCRibbonB
     return pThis ? TRUE : FALSE;
 }
 // Symbol: ?GetRegularSize@CMFCRibbonButton@@UEAA?AVCSize@@PEAVCDC@@@Z
-extern "C" void MS_ABI impl__GetRegularSize_CMFCRibbonButton__UEAA_AVCSize__PEAVCDC___Z(void* pRet, const CMFCRibbonButton* pThis, CDC* /*pDC*/) {
-    BuildCSizeResult(pRet, 32 + RibbonTextPixels(pThis), 22);
+extern "C" CSize* MS_ABI impl__GetRegularSize_CMFCRibbonButton__UEAA_AVCSize__PEAVCDC___Z(
+    const CMFCRibbonButton* pThis, CSize* pRet, CDC* /*pDC*/)
+{
+    if (pRet) *pRet = CSize(32 + RibbonTextPixels(pThis), 22);
+    return pRet;
 }
 // Symbol: ?GetCompactSize@CMFCRibbonButton@@UEAA?AVCSize@@PEAVCDC@@@Z
-extern "C" void MS_ABI impl__GetCompactSize_CMFCRibbonButton__UEAA_AVCSize__PEAVCDC___Z(void* pRet, const CMFCRibbonButton* pThis, CDC* /*pDC*/) {
-    BuildCSizeResult(pRet, 22 + RibbonTextPixels(pThis), 22);
+extern "C" CSize* MS_ABI impl__GetCompactSize_CMFCRibbonButton__UEAA_AVCSize__PEAVCDC___Z(
+    const CMFCRibbonButton* pThis, CSize* pRet, CDC* /*pDC*/)
+{
+    if (pRet) *pRet = CSize(22 + RibbonTextPixels(pThis), 22);
+    return pRet;
 }
 // Symbol: ?GetIntermediateSize@CMFCRibbonButton@@UEAA?AVCSize@@PEAVCDC@@@Z
-extern "C" void MS_ABI impl__GetIntermediateSize_CMFCRibbonButton__UEAA_AVCSize__PEAVCDC___Z(void* pRet, const CMFCRibbonButton* pThis, CDC* /*pDC*/) {
-    BuildCSizeResult(pRet, 26 + RibbonTextPixels(pThis), 22);
+extern "C" CSize* MS_ABI impl__GetIntermediateSize_CMFCRibbonButton__UEAA_AVCSize__PEAVCDC___Z(
+    const CMFCRibbonButton* pThis, CSize* pRet, CDC* /*pDC*/)
+{
+    if (pRet) *pRet = CSize(26 + RibbonTextPixels(pThis), 22);
+    return pRet;
 }
 // Symbol: ?OnCalcTextSize@CMFCRibbonButton@@UEAAXPEAVCDC@@@Z
 extern "C" void MS_ABI impl__OnCalcTextSize_CMFCRibbonButton__UEAAXPEAVCDC___Z(CMFCRibbonButton* pThis, CDC* pDC) {
@@ -120,40 +138,38 @@ extern "C" void MS_ABI impl__OnShowPopupMenu_CMFCRibbonButton__MEAAXXZ(
 {
     if (!pThis) return;
 }
-// CMFCRibbonButton::RemoveAllSubItems() -- retail walks the sub-item CArray
-// (+0x248/+0x250/+0x258), deletes each sub-item via its scalar-deleting
-// destructor and calls CArray::SetSize(0).  The sub-item array is not
-// modeled.
-// TODO(clean-room): transcribed partially -- sub-items are not modeled.
 // Symbol: ?RemoveAllSubItems@CMFCRibbonButton@@QEAAXXZ
 extern "C" void MS_ABI impl__RemoveAllSubItems_CMFCRibbonButton__QEAAXXZ(
     CMFCRibbonButton* pThis)
 {
-    if (!pThis) return;
+    if (!pThis || !rs::Find(pThis)) return;
+    std::vector<CMFCRibbonBaseElement*> items;
+    items.swap(rs::State(pThis).items);
+    for (auto* item : items) delete item;
 }
-// CMFCRibbonButton::RemoveSubItem(int) -- retail validates nIndex against the
-// sub-item count (+0x258), deletes a non-null item, erases a valid entry, and
-// returns TRUE; it returns FALSE for an out-of-range index. The old OpenMFC
-// fallback always returns FALSE because the sub-item array is not modeled.
-// TODO(clean-room): sub-items are not modeled; retain the safe failure fallback.
 // Symbol: ?RemoveSubItem@CMFCRibbonButton@@QEAAHH@Z
 extern "C" int MS_ABI impl__RemoveSubItem_CMFCRibbonButton__QEAAHH_Z(
-    CMFCRibbonButton* pThis, int /*nIndex*/)
+    CMFCRibbonButton* pThis, int nIndex)
 {
-    if (!pThis) return FALSE;
-    return FALSE;
+    if (!pThis || nIndex < 0) return FALSE;
+    auto& items = rs::State(pThis).items;
+    if (static_cast<size_t>(nIndex) >= items.size()) return FALSE;
+    auto* item = items[nIndex];
+    items.erase(items.begin() + nIndex);
+    delete item;
+    return TRUE;
 }
-// CMFCRibbonButton::SetACCData(CWnd*, CAccessibilityData&) -- retail first
-// delegates to the base routine (RVA 0x11200 (mfc140u), which initializes the
-// data block), then derives the role and state flags from virtual calls
-// including vtable+0x4b8. For non-null this, the OpenMFC body below only
-// returns TRUE; it does not initialize/populate the block. The fields/virtuals are unmodeled.
-// TODO(clean-room): retained pre-existing return-value approximation; output data differs from retail.
 // Symbol: ?SetACCData@CMFCRibbonButton@@UEAAHPEAVCWnd@@AEAVCAccessibilityData@@@Z
 extern "C" int MS_ABI impl__SetACCData_CMFCRibbonButton__UEAAHPEAVCWnd__AEAVCAccessibilityData___Z(
-    CMFCRibbonButton* pThis, CWnd* /*pWndParent*/, CAccessibilityData& /*data*/)
+    CMFCRibbonButton* pThis, CWnd* pWndParent, CAccessibilityData& data)
 {
-    if (!pThis) return FALSE;
+    if (!impl__SetACCData_CMFCRibbonBaseElement__UEAAHPEAVCWnd__AEAVCAccessibilityData___Z(pThis, pWndParent, data))
+        return FALSE;
+    if (!rs::State(pThis).items.empty()) {
+        data.m_nAccRole = 0x38; // ROLE_SYSTEM_BUTTONDROPDOWN
+        data.m_bAccState |= STATE_SYSTEM_HASPOPUP;
+        data.m_strAccDefAction = L"Open";
+    }
     return TRUE;
 }
 // CMFCRibbonButton::SetDescription(const wchar_t*) -- retail forwards to
@@ -205,13 +221,17 @@ extern "C" void MS_ABI impl__SetOriginal_CMFCRibbonButton__MEAAXPEAVCMFCRibbonBa
 extern "C" void MS_ABI impl__SetParentCategory_CMFCRibbonButton__UEAAXPEAVCMFCRibbonCategory___Z(
     CMFCRibbonButton* button, CMFCRibbonCategory* category)
 {
-    if (button) button->CMFCRibbonBaseElement::SetParentCategory(category);
+    if (!button) return;
+    button->CMFCRibbonBaseElement::SetParentCategory(category);
+    for (auto* item : rs::State(button).items) rs::CallSetParentCategory(item, category);
 }
 // Symbol: ?SetParentRibbonBar@CMFCRibbonButton@@MEAAXPEAVCMFCRibbonBar@@@Z
 extern "C" void MS_ABI impl__SetParentRibbonBar_CMFCRibbonButton__MEAAXPEAVCMFCRibbonBar___Z(
     CMFCRibbonButton* button, CMFCRibbonBar* bar)
 {
-    if (button) button->CMFCRibbonBaseElement::SetParentRibbonBar(bar);
+    if (!button) return;
+    button->CMFCRibbonBaseElement::SetParentRibbonBar(bar);
+    for (auto* item : rs::State(button).items) rs::CallSetParentRibbonBar(item, bar);
 }
 
 CMFCRibbonButton::CMFCRibbonButton() = default;
@@ -230,6 +250,7 @@ CMFCRibbonButton::CMFCRibbonButton(UINT id, const wchar_t* text, HICON large, BO
 }
 
 CMFCRibbonButton::~CMFCRibbonButton() {
+    impl__RemoveAllSubItems_CMFCRibbonButton__QEAAXXZ(this);
     if (!m_ownsRibbonIcons) return;
     if (m_largeIcon) ::DestroyIcon(m_largeIcon);
     if (m_smallIcon && m_smallIcon != m_largeIcon) ::DestroyIcon(m_smallIcon);
@@ -252,6 +273,12 @@ CSize CMFCRibbonButton::GetImageSize(RibbonImageType type) const {
         return CSize(size, size);
     }
     const int index = GetImageIndex(large);
+    if (!large && index >= 0) {
+        const auto* state = rs::Find(this);
+        const auto* group = state ? rs::Find(state->pParentGroup) : nullptr;
+        if (group && group->images && index < group->images->normal.GetCount())
+            return group->images->normal.GetImageSize();
+    }
     const auto* category = GetParentCategory();
     return category && index >= 0 && index < category->GetImageCount(large)
         ? category->GetImageSize(large) : CSize(0, 0);
@@ -273,34 +300,52 @@ void CMFCRibbonButton::DrawImage(CDC* dc, RibbonImageType type, CRect bounds) {
             0, nullptr, DI_NORMAL);
         return;
     }
+    if (!large && m_smallImageIndex >= 0) {
+        const auto* state = rs::Find(this);
+        const auto* group = state ? rs::Find(state->pParentGroup) : nullptr;
+        if (group && group->images && m_smallImageIndex < group->images->normal.GetCount()) {
+            const RECT rect{bounds.left, bounds.top, bounds.right, bounds.bottom};
+            impl__OnDrawImage_CMFCRibbonButtonsGroup__UEAAXPEAVCDC__VCRect__PEAVCMFCRibbonBaseElement__H_Z(
+                state->pParentGroup, dc, &rect, this, m_smallImageIndex);
+            return;
+        }
+    }
     if (auto* category = GetParentCategory())
         category->OnDrawImage(dc, bounds, this, large, GetImageIndex(large), FALSE);
 }
 
-// Stub: mfc140u RVA 0xe84a0 reads the parent-category pointer, sub-item array
-// (+0x248/+0x250/+0x258), and element state; these button fields are unmodeled.
 // Symbol: ?AddSubItem@CMFCRibbonButton@@QEAAXPEAVCMFCRibbonBaseElement@@H@Z
 extern "C" void MS_ABI impl__AddSubItem_CMFCRibbonButton__QEAAXPEAVCMFCRibbonBaseElement__H_Z(
-    CMFCRibbonButton* pThis, CMFCRibbonBaseElement* pSubItem, int nIndex) {
-    (void)pThis; (void)pSubItem; (void)nIndex;
+    CMFCRibbonButton* pThis, CMFCRibbonBaseElement* pSubItem, int nIndex)
+{
+    if (!pThis || !pSubItem || pSubItem == pThis) return;
+    auto& state = rs::State(pThis);
+    auto& items = state.items;
+    if (std::find(items.begin(), items.end(), pSubItem) != items.end()) return;
+    rs::CallSetParentCategory(pSubItem, state.pParent);
+    rs::CallSetParentRibbonBar(pSubItem, state.pRibbonBar);
+    const auto at = nIndex < 0 || static_cast<size_t>(nIndex) >= items.size() ? items.end() : items.begin() + nIndex;
+    items.insert(at, pSubItem);
 }
 
-// Stub: mfc140u RVA 0xe87a0 calls the base list-box handler; only when the
-// deep flag is set and +0x218 is clear does it visit sub-items (+0x250/+0x258).
 // Symbol: ?AddToListBox@CMFCRibbonButton@@MEAAHPEAVCMFCRibbonCommandsListBox@@H@Z
 extern "C" int MS_ABI impl__AddToListBox_CMFCRibbonButton__MEAAHPEAVCMFCRibbonCommandsListBox__H_Z(
-    CMFCRibbonButton* pThis, void* pWndListBox, int bDeep) {
-    (void)pThis; (void)pWndListBox; (void)bDeep;
-    return 0;
+    CMFCRibbonButton* pThis, CMFCRibbonCommandsListBox* pWndListBox, int bDeep)
+{
+    if (!pThis || !pWndListBox) return -1;
+    int index = impl__AddToListBox_CMFCRibbonBaseElement__UEAAHPEAVCMFCRibbonCommandsListBox__H_Z(
+        pThis, pWndListBox, bDeep);
+    if (bDeep) for (auto* item : rs::State(pThis).items)
+        index = rs::CallAddToListBox(item, pWndListBox, bDeep);
+    return index;
 }
 
-// Stub: mfc140u RVA 0xe8850 walks the sub-item array (+0x250/+0x258), calls
-// each child's vtable byte offset +0x340, then tail-jumps to
-// CMFCRibbonBaseElement::ClosePopupMenu (RVA 0x110a0, mfc140u). The declared
-// button has neither the retail array layout nor matching virtual slots.
 // Symbol: ?ClosePopupMenu@CMFCRibbonButton@@UEAAXXZ
-extern "C" void MS_ABI impl__ClosePopupMenu_CMFCRibbonButton__UEAAXXZ(CMFCRibbonButton* pThis) {
-    (void)pThis;
+extern "C" void MS_ABI impl__ClosePopupMenu_CMFCRibbonButton__UEAAXXZ(CMFCRibbonButton* pThis)
+{
+    if (!pThis) return;
+    for (auto* item : rs::State(pThis).items) rs::CallClosePopupMenu(item);
+    impl__ClosePopupMenu_CMFCRibbonBaseElement__UEAAXXZ(pThis);
 }
 
 // Stub: mfc140u RVA 0xe5080 writes button state fields in +0x180..+0x218
@@ -311,12 +356,24 @@ extern "C" void MS_ABI impl__CommonInit_CMFCRibbonButton__IEAAXXZ(CMFCRibbonButt
     (void)pThis;
 }
 
-// Stub: mfc140u RVA 0xe7aa0 copies menu/icon, sizing, and sub-item state across
-// the button layout; those fields are not modeled.
 // Symbol: ?CopyFrom@CMFCRibbonButton@@MEAAXAEBVCMFCRibbonBaseElement@@@Z
 extern "C" void MS_ABI impl__CopyFrom_CMFCRibbonButton__MEAAXAEBVCMFCRibbonBaseElement___Z(
-    CMFCRibbonButton* pThis, const CMFCRibbonBaseElement* pSource) {
-    (void)pThis; (void)pSource;
+    CMFCRibbonButton* pThis, const CMFCRibbonBaseElement& src)
+{
+    if (!pThis || &src == pThis) return;
+    impl__CopyFrom_CMFCRibbonBaseElement__UEAAXAEBV1__Z(pThis, src);
+    if (rs::KindOf(&src) != rs::OwnKind::Button) return;
+    const auto& button = static_cast<const CMFCRibbonButton&>(src);
+    pThis->SetImageIndex(button.GetImageIndex(TRUE), TRUE);
+    pThis->SetImageIndex(button.GetImageIndex(FALSE), FALSE);
+    impl__RemoveAllSubItems_CMFCRibbonButton__QEAAXXZ(pThis);
+    auto& items = rs::State(pThis).items;
+    const auto& source = rs::State(&src).items;
+    items.reserve(source.size());
+    for (auto* child : source) {
+        auto copy = rs::CloneElement(child);
+        if (copy) items.push_back(copy.release());
+    }
 }
 
 // Partial: mfc140u RVA 0xe97e0 measures/draws text using button and parent state
@@ -353,51 +410,62 @@ extern "C" void MS_ABI impl__FillWindowList_CMFCRibbonButton__IEAAXXZ(CMFCRibbon
     (void)pThis;
 }
 
-// Stub: mfc140u RVA 0xe8950 compares base data (+0x110), then searches the
-// sub-item array recursively; base data and button sub-items are not modeled.
 // Symbol: ?FindByData@CMFCRibbonButton@@MEAAPEAVCMFCRibbonBaseElement@@_K@Z
 extern "C" CMFCRibbonBaseElement* MS_ABI impl__FindByData_CMFCRibbonButton__MEAAPEAVCMFCRibbonBaseElement___K_Z(
-    CMFCRibbonButton* pThis, unsigned __int64 dwData) {
-    (void)pThis; (void)dwData;
+    CMFCRibbonButton* pThis, unsigned __int64 dwData)
+{
+    if (!pThis) return nullptr;
+    auto& state = rs::State(pThis);
+    if (state.dwData == dwData) return pThis;
+    for (auto* item : state.items)
+        if (auto* match = rs::CallFindByData(item, dwData)) return match;
     return nullptr;
 }
 
-// Partial: mfc140u RVA 0xe88c0 checks this element's ID before searching its
-// sub-items. OpenMFC can check its modeled own ID but has no sub-item storage.
 // Symbol: ?FindByID@CMFCRibbonButton@@MEAAPEAVCMFCRibbonBaseElement@@I@Z
 extern "C" CMFCRibbonBaseElement* MS_ABI impl__FindByID_CMFCRibbonButton__MEAAPEAVCMFCRibbonBaseElement__I_Z(
-    CMFCRibbonButton* pThis, unsigned int uiCmdID) {
-    return impl__FindByID_CMFCRibbonBaseElement__UEAAPEAV1_I_Z(pThis, uiCmdID);
+    CMFCRibbonButton* pThis, unsigned int uiCmdID)
+{
+    if (!pThis || pThis->GetID() == uiCmdID) return pThis;
+    for (auto* item : rs::State(pThis).items)
+        if (auto* match = rs::CallFindByID(item, uiCmdID)) return match;
+    return nullptr;
 }
 
-// Stub: mfc140u RVA 0xe8560 scans the sub-item array (+0x250/+0x258) and
-// compares each element's ID at +0x118; that layout is not modeled.
 // Symbol: ?FindSubItemIndexByID@CMFCRibbonButton@@QEBAHI@Z
 extern "C" int MS_ABI impl__FindSubItemIndexByID_CMFCRibbonButton__QEBAHI_Z(
-    const CMFCRibbonButton* pThis, unsigned int uiID) {
-    (void)pThis; (void)uiID;
+    const CMFCRibbonButton* pThis, unsigned int uiID)
+{
+    const auto* state = rs::Find(pThis);
+    if (!state) return -1;
+    for (size_t i = 0; i < state->items.size(); ++i)
+        if (state->items[i]->GetID() == uiID) return static_cast<int>(i);
     return -1;
 }
 
-// Partial: mfc140u RVA 0xe9110 appends this element, then recursively appends
-// sub-items. OpenMFC has no sub-item storage, but can append the button itself.
 // Symbol: ?GetElements@CMFCRibbonButton@@MEAAXAEAV?$CArray@PEAVCMFCRibbonBaseElement@@PEAV1@@@@Z
 extern "C" void MS_ABI impl__GetElements_CMFCRibbonButton__MEAAXAEAV__CArray_PEAVCMFCRibbonBaseElement__PEAV1____Z(
     CMFCRibbonButton* pThis,
-    CArray<CMFCRibbonBaseElement*, CMFCRibbonBaseElement*>& elements) {
-    if (pThis) elements.Add(pThis);
+    CArray<CMFCRibbonBaseElement*, CMFCRibbonBaseElement*>& elements)
+{
+    if (!pThis) return;
+    elements.Add(pThis);
+    for (auto* item : rs::State(pThis).items) {
+        if (rs::KindOf(item) == rs::OwnKind::Button)
+            impl__GetElements_CMFCRibbonButton__MEAAXAEAV__CArray_PEAVCMFCRibbonBaseElement__PEAV1____Z(
+                static_cast<CMFCRibbonButton*>(item), elements);
+        else elements.Add(item);
+    }
 }
 
-// Partial: mfc140u RVA 0xe90a0 delegates to the base ID search and visits
-// sub-items; OpenMFC can append the button itself but has no sub-item storage.
 // Symbol: ?GetElementsByID@CMFCRibbonButton@@MEAAXIAEAV?$CArray@PEAVCMFCRibbonBaseElement@@PEAV1@@@@Z
 extern "C" void MS_ABI impl__GetElementsByID_CMFCRibbonButton__MEAAXIAEAV__CArray_PEAVCMFCRibbonBaseElement__PEAV1____Z(
     CMFCRibbonButton* pThis, unsigned int uiCmdID,
-    CArray<CMFCRibbonBaseElement*, CMFCRibbonBaseElement*>& elements) {
-    if (pThis) {
-        impl__GetElementsByID_CMFCRibbonBaseElement__UEAAXIAEAV__CArray_PEAVCMFCRibbonBaseElement__PEAV1____Z(
-            pThis, uiCmdID, elements);
-    }
+    CArray<CMFCRibbonBaseElement*, CMFCRibbonBaseElement*>& elements)
+{
+    if (!pThis) return;
+    if (pThis->GetID() == uiCmdID) elements.Add(pThis);
+    for (auto* item : rs::State(pThis).items) rs::CallGetElementsByID(item, uiCmdID, elements);
 }
 
 // Stub: mfc140u RVA 0xe9790 reads this+0xf0, the referenced object's +0x190,
@@ -417,13 +485,12 @@ extern "C" CSize* MS_ABI impl__GetImageSize_CMFCRibbonButton__UEBA_AVCSize__W4Ri
     return result;
 }
 
-// Partial: mfc140u RVA 0xe8c20 calls a virtual sizing method and reads button
-// geometry that is not modeled. Initialize its MS ABI CRect result buffer safely.
 // Symbol: ?GetKeyTipRect@CMFCRibbonButton@@MEAA?AVCRect@@PEAVCDC@@H@Z
 extern "C" CRect* MS_ABI impl__GetKeyTipRect_CMFCRibbonButton__MEAA_AVCRect__PEAVCDC__H_Z(
-    CMFCRibbonButton* /*pThis*/, CRect* pResult, CDC* /*pDC*/, int /*bIsMenu*/) {
-    if (!pResult) return nullptr;
-    return new (pResult) CRect();
+    CMFCRibbonButton* pThis, CRect* pResult, CDC* pDC, int bIsMenu)
+{
+    if (pResult) *pResult = rs::KeyTipRect(pThis, pDC, bIsMenu);
+    return pResult;
 }
 
 // Partial: mfc140u RVA 0xe89e0 can substitute a button-specific tooltip
@@ -437,13 +504,13 @@ extern "C" CString* MS_ABI impl__GetToolTipText_CMFCRibbonButton__UEBA_AV__CStri
     return pResult;
 }
 
-// Stub: mfc140u RVA 0xe7500 calls NotifyCommand(this, 1) and returns if it is
-// nonzero; otherwise it calls virtual byte slot +0x280, then calls +0x288 only
-// if the first slot returns nonzero. The NotifyCommand thunk is itself a stub,
-// and this declaration does not model the retail vtable slots.
+extern "C" int MS_ABI impl__NotifyCommand_CMFCRibbonBaseElement__QEAAHH_Z(CMFCRibbonBaseElement*, int);
+
 // Symbol: ?OnAccDefaultAction@CMFCRibbonButton@@UEAAXXZ
-extern "C" void MS_ABI impl__OnAccDefaultAction_CMFCRibbonButton__UEAAXXZ(CMFCRibbonButton* pThis) {
-    (void)pThis;
+extern "C" void MS_ABI impl__OnAccDefaultAction_CMFCRibbonButton__UEAAXXZ(CMFCRibbonButton* button) {
+    if (!button || impl__NotifyCommand_CMFCRibbonBaseElement__QEAAHH_Z(button, TRUE)) return;
+    if (!rs::IsOwnObject(button) && rs::VSlot<BOOL (*)(void*)>(button, 0x280)(button))
+        rs::VSlot<void (*)(void*)>(button, 0x288)(button);
 }
 
 // Stub: mfc140u RVA 0xe91b0 reads base strings and calls virtual slots +0x368,
@@ -454,13 +521,13 @@ extern "C" void MS_ABI impl__OnAfterChangeRect_CMFCRibbonButton__MEAAXPEAVCDC___
     (void)pThis; (void)pDC;
 }
 
-// Stub: mfc140u RVA 0xe7480 checks interaction/highlight state, the command
-// rect (+0x1a8), and parent-menu state (+0xf8); those fields are not modeled.
-// CPoint is passed as an 8-byte MS ABI aggregate in RDX.
 // Symbol: ?OnClick@CMFCRibbonButton@@UEAAXVCPoint@@@Z
 extern "C" void MS_ABI impl__OnClick_CMFCRibbonButton__UEAAXVCPoint___Z(
-    CMFCRibbonButton* pThis, long long point) {
-    (void)pThis; (void)point;
+    CMFCRibbonButton* button, POINT point) {
+    if (!button) return;
+    const auto* state = rs::Find(button);
+    if (state && !rs::RectIsEmpty(state->rect) && !::PtInRect(&state->rect, point)) return;
+    impl__NotifyCommand_CMFCRibbonBaseElement__QEAAHH_Z(button, TRUE);
 }
 
 // Stub: mfc140u RVA 0xe6750 reads button flags/geometry and invokes virtual

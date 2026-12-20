@@ -42,9 +42,9 @@ static_assert(offsetof(S_RibbonPanelLaunchButtonField, field_0x114) == 0x114,
 extern "C" void MS_ABI impl__GetKeyTipRect_CMFCRibbonButton__MEAA_AVCRect__PEAVCDC__H_Z(
     CMFCRibbonButton* pThis, void* pResult, CDC* pDC, int bIsMenu);
 extern "C" void MS_ABI impl__OnClick_CMFCRibbonButton__UEAAXVCPoint___Z(
-    CMFCRibbonButton* pThis, long long point);
-extern "C" void MS_ABI impl__GetRegularSize_CMFCRibbonButton__UEAA_AVCSize__PEAVCDC___Z(
-    void* pResult, const CMFCRibbonButton* pThis, CDC* pDC);
+    CMFCRibbonButton* pThis, POINT point);
+extern "C" CSize* MS_ABI impl__GetRegularSize_CMFCRibbonButton__UEAA_AVCSize__PEAVCDC___Z(
+    const CMFCRibbonButton* pThis, CSize* pResult, CDC* pDC);
 extern "C" void MS_ABI impl__OnDraw_CMFCRibbonButton__UEAAXPEAVCDC___Z(
     CMFCRibbonButton* pThis, CDC* pDC);
 extern "C" int MS_ABI impl__SetACCData_CMFCRibbonButton__UEAAHPEAVCWnd__AEAVCAccessibilityData___Z(
@@ -125,7 +125,7 @@ extern "C" void* MS_ABI impl__GetRegularSize_CMFCRibbonLaunchButton__UEAA_AVCSiz
         std::memset(pResult, 0, sizeof(std::int32_t) * 2);
     } else {
         impl__GetRegularSize_CMFCRibbonButton__UEAA_AVCSize__PEAVCDC___Z(
-            pResult, reinterpret_cast<const CMFCRibbonButton*>(pThis), pDC);
+            reinterpret_cast<const CMFCRibbonButton*>(pThis), static_cast<CSize*>(pResult), pDC);
     }
     return pResult;
 }
@@ -133,8 +133,6 @@ extern "C" void* MS_ABI impl__GetRegularSize_CMFCRibbonLaunchButton__UEAA_AVCSiz
 // Retail mfc140u RVA 0x1154f0 reads the pointer at +0xf8. If set, it
 // tail-dispatches vtable byte offset +0x8b0 (slot 278) with (that object, this,
 // CPoint). If absent, it calls the inherited OnClick with a zero point.
-// The base thunk is currently a no-op in OpenMFC, so only that fallback path
-// remains conservative; the parent-menu virtual dispatch is transcribed.
 // Symbol: ?OnClick@CMFCRibbonLaunchButton@@UEAAXVCPoint@@@Z
 extern "C" void MS_ABI impl__OnClick_CMFCRibbonLaunchButton__UEAAXVCPoint___Z(
     void* pThis, long long point) {
@@ -148,7 +146,7 @@ extern "C" void MS_ABI impl__OnClick_CMFCRibbonLaunchButton__UEAAXVCPoint___Z(
         return;
     }
     impl__OnClick_CMFCRibbonButton__UEAAXVCPoint___Z(
-        reinterpret_cast<CMFCRibbonButton*>(pThis), 0);
+        reinterpret_cast<CMFCRibbonButton*>(pThis), POINT{});
 }
 
 // Retail mfc140u RVA 0x115450 ignores an empty button rect, dispatches to

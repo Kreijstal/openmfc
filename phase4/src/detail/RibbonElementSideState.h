@@ -13,8 +13,6 @@
 // this DLL are not even retail-sized.  The retail field each entry stands for is
 // named next to it; bodies that use this table cite the retail RVA they follow.
 //
-// Only translation units of the ribbon_a shard include this header, so the
-// function-local statics below are the single instance of this state.
 // Entries are created on first use and dropped by ~CMFCRibbonBaseElement.
 
 #include "openmfc/afxwin.h"
@@ -24,6 +22,7 @@
 #include <algorithm>
 
 #include <cstring>
+#include <memory>
 #include <mutex>
 #include <unordered_map>
 #include <vector>
@@ -41,7 +40,12 @@ class CMFCPopupMenu;
 
 namespace openmfc { namespace ribbon_side {
 
+struct GroupImages {
+    CMFCToolBarImages normal, hot, disabled;
+};
+
 struct ElementState {
+    CString keys, menuKeys;
     RECT rect = {0, 0, 0, 0};                      // m_rect              +0xc8
     CMFCRibbonBar* pRibbonBar = nullptr;           // m_pRibbonBar        +0xd8
     CMFCRibbonCategory* pParent = nullptr;         // m_pParent           +0xe0
@@ -77,6 +81,9 @@ struct ElementState {
     // CMFCRibbonButton::m_arSubItems (+0x248) or
     // CMFCRibbonButtonsGroup::m_arButtons (+0x180), depending on the class.
     std::vector<CMFCRibbonBaseElement*> items;
+    std::unique_ptr<GroupImages> images;
+    bool tabTruncated = false;
+    int tabFullWidth = 0;
 };
 
 inline std::recursive_mutex& Mutex() {
@@ -130,6 +137,22 @@ inline bool IsKindOf(const void* pObject, const char* szName) {
 inline bool RectIsEmpty(const RECT& rc) {
     return rc.right <= rc.left || rc.bottom <= rc.top;
 }
+
+inline RECT Rect(const void* element) {
+    const auto* state = Find(element);
+    return state ? state->rect : RECT{};
+}
+
+// The panel and button group use the same measurement and layout rules.
+std::unique_ptr<CMFCRibbonBaseElement> CloneElement(CMFCRibbonBaseElement* source);
+CSize MeasureElement(CMFCRibbonBaseElement* element, CDC* dc);
+void PlaceElement(CMFCRibbonBaseElement* element, CDC* dc, RECT bounds);
+void DrawElement(CMFCRibbonBaseElement* element, CDC* dc);
+CSize MeasureKeys(CMFCRibbonBaseElement* element, CDC* dc, BOOL menu);
+CRect KeyTipRect(CMFCRibbonBaseElement* element, CDC* dc, BOOL menu);
+void LayoutTabs(CMFCRibbonBar& bar, CDC& dc, const RECT& client);
+CMFCRibbonTab* HitTab(CMFCRibbonBar& bar, CPoint point);
+void DrawTabs(CMFCRibbonBar& bar, CDC& dc);
 
 
 // ---------------------------------------------------------------------------
@@ -361,7 +384,9 @@ inline CMFCRibbonBaseElement* CallTabStop(CMFCRibbonBaseElement* e, bool bFirst)
                       : impl__GetLastTabStop_CMFCRibbonButtonsGroup__MEAAPEAVCMFCRibbonBaseElement__XZ(OPENMFC_RS_GROUP(e));
     }
     const ElementState* st = Find(e);
-    return (st != nullptr && !RectIsEmpty(st->rect)) ? e : nullptr;
+    if (!st || RectIsEmpty(st->rect) || !st->bIsVisible || st->bIsDisabled ||
+        IsKindOf(e, "CMFCRibbonSeparator") || IsKindOf(e, "CMFCRibbonLabel")) return nullptr;
+    return e;
 }
 inline void CallSetParentCategory(CMFCRibbonBaseElement* e, CMFCRibbonCategory* c) {
     if (!IsOwnObject(e)) { VSlot<void (*)(void*, void*)>(e, kSlotSetParentCategory)(e, c); return; }
@@ -378,7 +403,7 @@ inline void CallSetParentRibbonBar(CMFCRibbonBaseElement* e, CMFCRibbonBar* b) {
     switch (KindOf(e)) {
     case OwnKind::Group: impl__SetParentRibbonBar_CMFCRibbonButtonsGroup__MEAAXPEAVCMFCRibbonBar___Z(OPENMFC_RS_GROUP(e), b); return;
     case OwnKind::Button: impl__SetParentRibbonBar_CMFCRibbonButton__MEAAXPEAVCMFCRibbonBar___Z(OPENMFC_RS_BUTTON(e), b); return;
-    default: State(e).pRibbonBar = b; return;
+    default: e->CMFCRibbonBaseElement::SetParentRibbonBar(b); return;
     }
 }
 inline void CallSetParentMenu(CMFCRibbonBaseElement* e, CMFCRibbonPanelMenuBar* m) {

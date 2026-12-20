@@ -7,6 +7,7 @@
 #include "detail/CMFCRibbonBarSupport.h"
 #include "detail/MfcFeature7ImplSupport.h"
 #include "detail/MfccoreSupport.h"
+#include "detail/RibbonElementSideState.h"
 
 // CMFCRibbonBar methods that the transcribed retail member layout makes
 // implementable for real. Each one was decoded from the retail mfc140u export
@@ -39,6 +40,7 @@
 #include "openmfc/afxwin.h"
 #include "openmfc/afxmfc.h"
 #include <commctrl.h>
+#include <oleacc.h>
 
 #ifdef __GNUC__
   #define MS_ABI __attribute__((ms_abi))
@@ -46,6 +48,13 @@
   #define MS_ABI
 #endif
 
+
+namespace rs = openmfc::ribbon_side;
+extern "C" void* MS_ABI impl___0CMFCRibbonTabsGroup__QEAA_XZ(void*);
+extern "C" void MS_ABI impl___1CMFCRibbonTabsGroup__UEAA_XZ(void*);
+void OpenMfcUpdateTabs(CMFCRibbonBar& bar);
+extern "C" void MS_ABI impl__OnLButtonDown_CMFCRibbonTab__UEAAXVCPoint___Z(CMFCRibbonTab*, CPoint);
+extern "C" void MS_ABI impl__OnLButtonDblClk_CMFCRibbonTab__UEAAXVCPoint___Z(CMFCRibbonTab*, CPoint);
 
 namespace {
 template<class Visit>
@@ -79,13 +88,16 @@ void LayoutRibbonCombos(CMFCRibbonBar& bar) {
     const HGDIOBJ font = ::SelectObject(hdc, ::GetStockObject(DEFAULT_GUI_FONT));
     CDC dc;
     dc.m_hDC = hdc;
+    rs::LayoutTabs(bar, dc, client);
+    OpenMfcUpdateTabs(bar);
+    const LONG top = bar.m_nTabsHeight + 4;
     LONG x = 5;
     VisitRibbonCombos(bar, [&](CMFCRibbonComboBox& combo, bool visible) {
-        if (visible && x < client.right && client.bottom > 4) {
+        if (visible && x < client.right && client.bottom > top) {
             const CSize size = combo.GetIntermediateSize(&dc);
             const LONG right = (std::min)(x + size.cx, client.right);
-            const LONG bottom = (std::min)(4L + size.cy, client.bottom);
-            combo.SetRect(CRect(x, 4, right, bottom));
+            const LONG bottom = (std::min)(top + size.cy, client.bottom);
+            combo.SetRect(CRect(x, top, right, bottom));
             x = right + 6;
         } else {
             combo.SetRect(CRect(0, 0, 0, 0));
@@ -112,6 +124,7 @@ void PaintRibbonCombos(CMFCRibbonBar& bar, HDC hdc) {
     const auto font = ::SelectObject(hdc, ::GetStockObject(DEFAULT_GUI_FONT));
     CDC dc;
     dc.m_hDC = hdc;
+    rs::DrawTabs(bar, dc);
     VisitRibbonCombos(bar, [&](CMFCRibbonComboBox& combo, bool visible) {
         if (visible) combo.OnDraw(&dc);
     });
@@ -133,8 +146,13 @@ LRESULT CALLBACK RibbonWindowSubclass(HWND window, UINT message, WPARAM wp, LPAR
         VisitRibbonCombos(bar, [&](CMFCRibbonComboBox& combo, bool) {
             if (combo.m_editWindow && combo.m_editWindow->GetSafeHwnd() == edit) combo.SyncEditText();
         });
-    } else if (message == WM_LBUTTONDOWN) {
+    } else if (message == WM_LBUTTONDOWN || message == WM_LBUTTONDBLCLK) {
         const CPoint point(static_cast<short>(LOWORD(lp)), static_cast<short>(HIWORD(lp)));
+        if (auto* tab = rs::HitTab(bar, point)) {
+            if (message == WM_LBUTTONDOWN) impl__OnLButtonDown_CMFCRibbonTab__UEAAXVCPoint___Z(tab, point);
+            else impl__OnLButtonDblClk_CMFCRibbonTab__UEAAXVCPoint___Z(tab, point);
+            return 0;
+        }
         if (auto* combo = HitRibbonCombo(bar, point)) {
             combo->OnLButtonDown(point);
             return 0;
@@ -142,7 +160,7 @@ LRESULT CALLBACK RibbonWindowSubclass(HWND window, UINT message, WPARAM wp, LPAR
     } else if (message == WM_PAINT || message == WM_PRINTCLIENT) {
         bool hasCombo = false;
         VisitRibbonCombos(bar, [&](CMFCRibbonComboBox&, bool visible) { hasCombo |= visible; });
-        if (hasCombo) {
+        if (hasCombo || bar.GetCategoryCount() > 0) {
             LayoutRibbonCombos(bar);
             if (message == WM_PAINT) {
                 PAINTSTRUCT paint{};
@@ -216,18 +234,9 @@ extern "C" int MS_ABI impl__GetCategoryCount_CMFCRibbonBar__QEBAHXZ(const CMFCRi
 }
 // Symbol: ?SetActiveCategory@CMFCRibbonBar@@UEAAHPEAVCMFCRibbonCategory@@H@Z
 extern "C" int MS_ABI impl__SetActiveCategory_CMFCRibbonBar__UEAAHPEAVCMFCRibbonCategory__H_Z(
-    CMFCRibbonBar* pThis, CMFCRibbonCategory* pCategory, int) {
-    if (!pThis) return FALSE;
-    std::lock_guard<std::mutex> lock(g_ribbonMutex);
-    auto& state = g_ribbonBars[pThis];
-    if (pCategory == nullptr) {
-        state.activeCategory = nullptr;
-        return TRUE;
-    }
-    auto it = std::find(state.categories.begin(), state.categories.end(), pCategory);
-    if (it == state.categories.end()) return FALSE;
-    state.activeCategory = pCategory;
-    return TRUE;
+    CMFCRibbonBar* pThis, CMFCRibbonCategory* pCategory, int bForceRestore)
+{
+    return pThis && pThis->SetActiveCategory(pCategory, bForceRestore);
 }
 // Symbol: ?AddToTabs@CMFCRibbonBar@@QEAAXPEAVCMFCRibbonBaseElement@@@Z
 extern "C" void MS_ABI impl__AddToTabs_CMFCRibbonBar__QEAAXPEAVCMFCRibbonBaseElement___Z(
@@ -246,11 +255,9 @@ extern "C" void MS_ABI impl__SetQuickAccessToolbarOnTop_CMFCRibbonBar__QEAAXH_Z(
     g_ribbonBars[pThis].quickAccessToolbarOnTop = (bOnTop != FALSE);
 }
 // Symbol: ?ToggleMimimizeState@CMFCRibbonBar@@QEAAXXZ
-extern "C" void MS_ABI impl__ToggleMimimizeState_CMFCRibbonBar__QEAAXXZ(CMFCRibbonBar* pThis) {
-    if (!pThis) return;
-    std::lock_guard<std::mutex> lock(g_ribbonMutex);
-    auto& state = g_ribbonBars[pThis];
-    state.minimized = !state.minimized;
+extern "C" void MS_ABI impl__ToggleMimimizeState_CMFCRibbonBar__QEAAXXZ(CMFCRibbonBar* pThis)
+{
+    if (pThis) pThis->ToggleMimimizeState();
 }
 // Symbol: ?GetRuntimeClass@CMFCRibbonBar@@UEBAPEAUCRuntimeClass@@XZ
 extern "C" CRuntimeClass* MS_ABI impl__GetRuntimeClass_CMFCRibbonBar__UEBAPEAUCRuntimeClass__XZ(
@@ -592,6 +599,7 @@ extern "C" CMFCRibbonBaseElement* MS_ABI impl__HitTest_CMFCRibbonBar__UEAAPEAVCM
 {
     if (!pThis) return nullptr;
     if (recalcLayout) LayoutRibbonCombos(*pThis);
+    if (auto* tab = rs::HitTab(*pThis, point)) return tab;
     return HitRibbonCombo(*pThis, point);
 }
 // CMFCRibbonBar::GetDroppedDown() -- retail queries the main-button group,
@@ -758,18 +766,15 @@ extern "C" int MS_ABI impl__GetAccObjectCount_CMFCRibbonBar__QEAAHXZ(
     if (!pThis) return 0;
     return 0;
 }
-// CMFCRibbonBar::GetAccessibleDispatch() -- retail loads the pointer at +0x50
-// (the accessibility dispatch in the real CWnd layout) and returns it. OpenMFC's
-// CWnd does not declare a pointer at +0x50 (m_nFlags, a DWORD, lives there),
-// so no dispatch object can be returned.
-// TODO(clean-room): partially transcribed -- the CWnd accessibility dispatch
-// member is not modeled.
 // Symbol: ?GetAccessibleDispatch@CMFCRibbonBar@@QEAAPEAUIDispatch@@XZ
 extern "C" void* MS_ABI impl__GetAccessibleDispatch_CMFCRibbonBar__QEAAPEAUIDispatch__XZ(
     CMFCRibbonBar* pThis)
 {
-    if (!pThis) return nullptr;
-    return nullptr;
+    if (!pThis || !pThis->GetSafeHwnd()) return nullptr;
+    IAccessible* accessible = nullptr;
+    if (FAILED(::CreateStdAccessibleObject(pThis->GetSafeHwnd(), OBJID_CLIENT,
+            __uuidof(IAccessible), reinterpret_cast<void**>(&accessible)))) return nullptr;
+    return static_cast<IDispatch*>(accessible);
 }
 // CMFCRibbonBar::OnSettingChange(UINT, const wchar_t*) -- retail (RVA 0xdfe50)
 // calls the CWnd base handler first, then for nFlags in {0x22 SPI_SETDESKWALLPAPER,
@@ -1221,8 +1226,10 @@ extern "C" void MS_ABI impl__RemoveAllCategories_CMFCRibbonBar__QEAAXXZ(
         state.categories.clear();
         state.ownedCategories.clear();
         state.activeCategory = nullptr;
+        pThis->m_pActiveCategory = nullptr;
     }
 
+    OpenMfcUpdateTabs(*pThis);
     for (CMFCRibbonCategory* pCategory : categories) {
         if (!pCategory) continue;
         impl___1CMFCRibbonCategory__UEAA_XZ(pCategory);
@@ -1263,10 +1270,13 @@ extern "C" int MS_ABI impl__RemoveCategory_CMFCRibbonBar__QEAAHH_Z(
                     pick = state.categories.size() - 1;
                 }
                 state.activeCategory = state.categories[pick];
+                RibbonCategoryStates()[state.activeCategory].activationTime = ::GetTickCount();
             }
+            pThis->m_pActiveCategory = state.activeCategory;
         }
     }
 
+    OpenMfcUpdateTabs(*pThis);
     if (pRemoved) {
         impl___1CMFCRibbonCategory__UEAA_XZ(pRemoved);
         ::operator delete(pRemoved);
@@ -1455,8 +1465,10 @@ CMFCRibbonBar::CMFCRibbonBar(BOOL bReplaceFrameCaption) {
     m_bReplaceFrameCaption    = bReplaceFrameCaption;  // 0x468, the ctor arg
 
     g_ribbonBarStates[this];
+    impl___0CMFCRibbonTabsGroup__QEAA_XZ(m_Tabs);
 }
 CMFCRibbonBar::~CMFCRibbonBar() {
+    impl___1CMFCRibbonTabsGroup__UEAA_XZ(m_Tabs);
     if (m_hWnd) ::RemoveWindowSubclass(m_hWnd, RibbonWindowSubclass, reinterpret_cast<UINT_PTR>(this));
     ClearRibbonBarState(this);
 }
@@ -1501,7 +1513,8 @@ CMFCRibbonCategory* CMFCRibbonBar::AddCategory(const wchar_t* lpszName, unsigned
         ? state.categories.begin() + nInsertAt : state.categories.end();
     state.categories.insert(insertPos, category.get());
     if (!state.activeCategory) {
-        state.activeCategory = category.get();
+        m_pActiveCategory = state.activeCategory = category.get();
+        g_ribbonCategoryStates[m_pActiveCategory].activationTime = ::GetTickCount();
     }
     return category.release();
 }
@@ -1515,7 +1528,8 @@ BOOL CMFCRibbonBar::AddCategory(CMFCRibbonCategory* pCategory) {
     g_ribbonCategoryStates[pCategory];
     pCategory->SetParentRibbonBar(this);
     if (!state.activeCategory) {
-        state.activeCategory = pCategory;
+        m_pActiveCategory = state.activeCategory = pCategory;
+        g_ribbonCategoryStates[m_pActiveCategory].activationTime = ::GetTickCount();
     }
     return TRUE;
 }
@@ -1529,12 +1543,17 @@ CMFCRibbonCategory* CMFCRibbonBar::GetCategory(int nIndex) const {
     if (nIndex < 0 || nIndex >= static_cast<int>(it->second.categories.size())) return nullptr;
     return it->second.categories[static_cast<size_t>(nIndex)];
 }
-BOOL CMFCRibbonBar::SetActiveCategory(CMFCRibbonCategory* pCategory, BOOL) {
+BOOL CMFCRibbonBar::SetActiveCategory(CMFCRibbonCategory* pCategory, BOOL bForceRestore) {
     RibbonBarState& state = g_ribbonBarStates[this];
     if (pCategory && std::find(state.categories.begin(), state.categories.end(), pCategory) == state.categories.end()) {
         return FALSE;
     }
-    state.activeCategory = pCategory;
+    m_pActiveCategory = state.activeCategory = pCategory;
+    if (pCategory) g_ribbonCategoryStates[pCategory].activationTime = ::GetTickCount();
+    if (bForceRestore) {
+        state.minimized = false;
+        m_dwHideFlags &= ~1u;
+    }
     if (m_hWnd) {
         LayoutRibbonCombos(*this);
         ::InvalidateRect(m_hWnd, nullptr, TRUE);
@@ -1557,6 +1576,12 @@ void CMFCRibbonBar::SetQuickAccessToolbarOnTop(BOOL bOnTop) {
 void CMFCRibbonBar::ToggleMimimizeState() {
     RibbonBarState& state = g_ribbonBarStates[this];
     state.minimized = !state.minimized;
+    if (state.minimized) m_dwHideFlags |= 1;
+    else m_dwHideFlags &= ~1u;
+    if (m_hWnd) {
+        LayoutRibbonCombos(*this);
+        ::InvalidateRect(m_hWnd, nullptr, TRUE);
+    }
 }
 BOOL CMFCRibbonBar::IsMinimized() const {
     auto it = g_ribbonBarStates.find(this);

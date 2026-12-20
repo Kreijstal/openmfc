@@ -1307,15 +1307,16 @@ extern "C" void* MS_ABI impl___0CMFCRibbonCheckBox__QEAA_IPEB_W_Z(void* pThis, u
 extern "C" void* MS_ABI impl___0CMFCRibbonCheckBox__QEAA_XZ(void* pThis) {
     return new(pThis) CMFCRibbonCheckBox();
 }
+CMFCRibbonEdit* OpenMfcMakeRibbonEdit(void*, UINT, int, LPCWSTR, int);
 // Symbol: ??0CMFCRibbonEdit@@IEAA@XZ
 // Constructor: CMFCRibbonEdit::CMFCRibbonEdit
 extern "C" void* MS_ABI impl___0CMFCRibbonEdit__IEAA_XZ(void* pThis) {
-    return new(pThis) CMFCRibbonEdit();
+    return pThis ? OpenMfcMakeRibbonEdit(pThis, 0, 0, nullptr, -1) : nullptr;
 }
 // Symbol: ??0CMFCRibbonEdit@@QEAA@IHPEB_WH@Z
 // Constructor: CMFCRibbonEdit::CMFCRibbonEdit
 extern "C" void* MS_ABI impl___0CMFCRibbonEdit__QEAA_IHPEB_WH_Z(void* pThis, unsigned int p0, int p1, const wchar_t* p2, int p3) {
-    return new(pThis) CMFCRibbonEdit(p0, p1, p2, p3);
+    return pThis ? OpenMfcMakeRibbonEdit(pThis, p0, p1, p2, p3) : nullptr;
 }
 // Symbol: ??0CMFCRibbonGallery@@QEAA@IPEB_WHHIH@Z
 // Constructor: CMFCRibbonGallery::CMFCRibbonGallery
@@ -1439,7 +1440,7 @@ extern "C" void MS_ABI impl___1CMFCRibbonCheckBox__UEAA_XZ(void* pThis) {
 // Symbol: ??1CMFCRibbonEdit@@UEAA@XZ
 // Destructor: CMFCRibbonEdit::~CMFCRibbonEdit
 extern "C" void MS_ABI impl___1CMFCRibbonEdit__UEAA_XZ(void* pThis) {
-    ((CMFCRibbonEdit*)pThis)->CMFCRibbonEdit::~CMFCRibbonEdit();
+    if (pThis) static_cast<CMFCRibbonEdit*>(pThis)->~CMFCRibbonEdit();
 }
 // Symbol: ??1CMFCRibbonGallery@@UEAA@XZ
 // Destructor: CMFCRibbonGallery::~CMFCRibbonGallery

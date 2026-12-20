@@ -2,6 +2,7 @@
 
 #include "openmfc/afxmfc.h"
 
+#include <memory>
 #include <mutex>
 #include <unordered_map>
 #include <unordered_set>
@@ -15,6 +16,8 @@ struct RibbonPanelState {
 };
 
 struct RibbonCategoryState {
+    std::unique_ptr<CMFCRibbonTab> tab;
+    DWORD activationTime = 0;
     std::vector<CMFCRibbonPanel*> panels;
     std::unordered_set<CMFCRibbonPanel*> ownedPanels;
 };

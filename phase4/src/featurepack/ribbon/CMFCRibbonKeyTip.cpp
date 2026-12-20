@@ -3,30 +3,36 @@
 
 #include "detail/ManualSmallStubImplementationsSupport.h"
 
-namespace {
-// CMFCRibbonKeyTip is not declared in include/openmfc. Retail's constructor
-// stores pElement/rectScreen/bIsMenu at +0xe8/+0xf0/+0x100 (mfc140u RVA
-// 0x10e010); the CWnd base size is pinned in afxwin.h.
-struct RibbonKeyTipLayout {
-    alignas(8) unsigned char wnd[sizeof(CWnd)];
-    void* pElement;
-    RECT rectScreen;
+#include "detail/RibbonElementSideState.h"
+
+namespace rs = openmfc::ribbon_side;
+
+// The retail constructor stores pElement/rectScreen/bIsMenu at
+// +0xe8/+0xf0/+0x100 (mfc140u RVA 0x10e010).
+class CMFCRibbonKeyTip final : public CWnd {
+public:
+    CMFCRibbonKeyTip(CMFCRibbonBaseElement* element, BOOL menu)
+        : pElement(element), bIsMenu(menu) {}
+    ~CMFCRibbonKeyTip() override {
+        if (m_hWnd) {
+            ::DestroyWindow(m_hWnd);
+            m_hWnd = nullptr;
+        }
+    }
+    CMFCRibbonBaseElement* pElement;
+    RECT rectScreen{};
     BOOL bIsMenu;
 };
-static_assert(sizeof(CWnd) == 0xe8, "CWnd base ends at CMFCRibbonKeyTip +0xe8");
-static_assert(offsetof(RibbonKeyTipLayout, pElement) == 0xe8,
-              "CMFCRibbonKeyTip::m_pElement at +0xe8 (mfc140u RVA 0x10e010)");
-static_assert(offsetof(RibbonKeyTipLayout, rectScreen) == 0xf0,
-              "CMFCRibbonKeyTip::m_rectScreen at +0xf0 (mfc140u RVA 0x10e010)");
-static_assert(offsetof(RibbonKeyTipLayout, bIsMenu) == 0x100,
-              "CMFCRibbonKeyTip::m_bIsMenu at +0x100 (mfc140u RVA 0x10e010)");
-static_assert(sizeof(RibbonKeyTipLayout) == 0x108,
-              "CMFCRibbonKeyTip fields extend through +0x104 (mfc140u RVA 0x10e010)");
-static_assert(sizeof(CString) == 8, "retail CString is one data pointer");
-}
+static_assert(offsetof(CMFCRibbonKeyTip, pElement) == 0xe8);
+static_assert(offsetof(CMFCRibbonKeyTip, rectScreen) == 0xf0);
+static_assert(offsetof(CMFCRibbonKeyTip, bIsMenu) == 0x100);
+static_assert(sizeof(CMFCRibbonKeyTip) == 0x108);
 
-extern "C" void* MS_ABI impl___0CWnd__QEAA_XZ(void* pThis);
-extern "C" void MS_ABI impl___1CWnd__UEAA_XZ(CWnd* pThis);
+extern "C" CWnd* MS_ABI impl__GetParentWnd_CMFCRibbonBaseElement__UEBAPEAVCWnd__XZ(
+    const CMFCRibbonBaseElement*);
+extern "C" void MS_ABI impl__OnDrawKeyTip_CMFCRibbonBaseElement__UEAAXPEAVCDC__AEBVCRect__H_Z(
+    CMFCRibbonBaseElement*, CDC*, const CRect&, int);
+extern "C" CString impl__m_strClassName_CMFCRibbonKeyTip__1V__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL__A;
 extern "C" int MS_ABI impl__ShowWindow_CWnd__QEAAHH_Z(CWnd* pThis, int nCmdShow);
 extern "C" void MS_ABI impl__OnDestroy_CWnd__IEAAXXZ(CWnd* pThis);
 extern "C" void MS_ABI impl__UpdateMenuShadow_CMFCRibbonKeyTip__IEAAXXZ(void* pThis);
@@ -37,31 +43,17 @@ extern "C" void MS_ABI impl__UpdateAllShadows_CMFCPopupMenu__SAXPEAUtagRECT___Z(
 // Symbol: ??0CMFCRibbonKeyTip@@QEAA@PEAVCMFCRibbonBaseElement@@H@Z
 extern "C" void* MS_ABI impl___0CMFCRibbonKeyTip__QEAA_PEAVCMFCRibbonBaseElement__H_Z(
     void* pThis, void* element, int flags) {
-    // Retail RVA 0x10e010 (mfc140u) constructs the CWnd base, installs the
-    // derived vfptr, zeroes m_rectScreen, stores the element/flag, then calls
-    // SetRectEmpty on that rectangle. The derived vfptr is unavailable here;
-    // keep the OpenMFC CWnd vfptr while initializing the established state.
-    impl___0CWnd__QEAA_XZ(pThis);
-    auto* layout = static_cast<RibbonKeyTipLayout*>(pThis);
-    layout->pElement = element;
-    ::SetRectEmpty(&layout->rectScreen);
-    layout->bIsMenu = flags;
-    return pThis;
+    if (!pThis) return nullptr;
+    return new (pThis) CMFCRibbonKeyTip(static_cast<CMFCRibbonBaseElement*>(element), flags);
 }
-// Retail RVA 0x10e0c0 (mfc140u) writes the CMFCRibbonKeyTip vfptr and then
-// tail-calls CWnd::~CWnd (RVA 0x28b740, mfc140u). OpenMFC has no declared
-// CMFCRibbonKeyTip vfptr to install; the CWnd destructor immediately installs
-// its own vfptr before cleanup, so call that base destructor thunk directly.
 // Symbol: ??1CMFCRibbonKeyTip@@UEAA@XZ
 extern "C" void MS_ABI impl___1CMFCRibbonKeyTip__UEAA_XZ(void* pThis) {
-    impl___1CWnd__UEAA_XZ(static_cast<CWnd*>(pThis));
+    if (pThis) static_cast<CMFCRibbonKeyTip*>(pThis)->CMFCRibbonKeyTip::~CMFCRibbonKeyTip();
 }
 
 // Retail RVA 0x10e530 (mfc140u) returns for null this/ HWND or an invisible
 // window; otherwise it calls CWnd::ShowWindow(SW_HIDE) and the private shadow
-// updater (RVA 0x10e570, mfc140u). The OpenMFC CWnd thunk handles the ordinary
-// HWND path but does not dispatch through a control site; the shadow updater
-// remains unavailable, so that part is still omitted.
+// updater (RVA 0x10e570, mfc140u).
 // Symbol: ?Hide@CMFCRibbonKeyTip@@QEAAXXZ
 extern "C" void MS_ABI impl__Hide_CMFCRibbonKeyTip__QEAAXXZ(void* pThis) {
     if (!pThis) return;
@@ -73,9 +65,7 @@ extern "C" void MS_ABI impl__Hide_CMFCRibbonKeyTip__QEAAXXZ(void* pThis) {
 
 // Retail RVA 0x10e5c0 (mfc140u) tests IsWindowVisible(m_hWnd), conditionally
 // hides the window and updates its shadow, then unconditionally calls
-// CWnd::OnDestroy. OpenMFC reproduces the visible-window/base teardown path,
-// but ShowWindow does not dispatch through a control site and the shadow updater
-// remains a stub. A null-this guard is an additional safety check.
+// CWnd::OnDestroy.
 // Symbol: ?OnDestroy@CMFCRibbonKeyTip@@IEAAXXZ
 extern "C" void MS_ABI impl__OnDestroy_CMFCRibbonKeyTip__IEAAXXZ(void* pThis) {
     if (!pThis) return;
@@ -109,23 +99,115 @@ extern "C" int MS_ABI impl__OnMouseActivate_CMFCRibbonKeyTip__IEAAHPEAVCWnd__II_
     return 3;
 }
 
-// STUB: retail mfc140u RVA 0x10e0f0 builds a CPaintDC and draws through the
-// element's CMFCRibbonBaseElement vtable (slot +0x3b0, OnDrawKeyTip), which
-// OpenMFC's CMFCRibbonBaseElement (CObject virtuals only) does not have.
-// Symbol: ?OnPaint@CMFCRibbonKeyTip@@IEAAXXZ
-extern "C" void MS_ABI impl__OnPaint_CMFCRibbonKeyTip__IEAAXXZ(void* pThis) {
-    (void)pThis;
+namespace openmfc::ribbon_side {
+CMFCRibbonKeyTip* NewKeyTip(CMFCRibbonBaseElement* element, BOOL menu) {
+    return new CMFCRibbonKeyTip(element, menu);
 }
 
-// STUB: retail mfc140u RVA 0x10e230 gets the parent window and key-tip rect
-// from the element through CMFCRibbonBaseElement vtable slots +0x158
-// (GetParentWnd), +0x3c0 (GetKeyTipRect) and +0x1c8 before CreateEx; OpenMFC's
-// CMFCRibbonBaseElement has no such slots, so the geometry cannot be obtained.
+CSize MeasureKeys(CMFCRibbonBaseElement* element, CDC* dc, BOOL menu) {
+    const auto* state = Find(element);
+    if (!state) return CSize();
+    const CString& keys = menu ? state->menuKeys : state->keys;
+    if (keys.IsEmpty()) return CSize();
+    SIZE size{keys.GetLength() * 7, 16};
+    if (dc && dc->GetSafeHdc())
+        ::GetTextExtentPoint32W(dc->GetSafeHdc(), keys.GetString(), keys.GetLength(), &size);
+    return CSize(std::max(size.cx + 8, size.cy + 4), size.cy + 4);
+}
+
+CRect KeyTipRect(CMFCRibbonBaseElement* element, CDC* dc, BOOL menu) {
+    const RECT bounds = Rect(element);
+    if (RectIsEmpty(bounds)) return CRect();
+    const auto size = MeasureKeys(element, dc, menu);
+    if (size.cx == 0 || size.cy == 0) return CRect();
+    const int center = menu ? bounds.right : (bounds.left + bounds.right) / 2;
+    return CRect(CPoint(center - size.cx / 2, bounds.bottom - size.cy / 2), size);
+}
+} // namespace openmfc::ribbon_side
+
+// Symbol: ?OnPaint@CMFCRibbonKeyTip@@IEAAXXZ
+extern "C" void MS_ABI impl__OnPaint_CMFCRibbonKeyTip__IEAAXXZ(void* pThis)
+{
+    auto* tip = static_cast<CMFCRibbonKeyTip*>(pThis);
+    if (!tip || !tip->m_hWnd) return;
+    CPaintDC dc(tip);
+    RECT client{};
+    ::GetClientRect(tip->m_hWnd, &client);
+    if (!tip->pElement || !dc.GetSafeHdc()) return;
+    const auto old = ::SelectObject(dc.GetSafeHdc(), ::GetStockObject(DEFAULT_GUI_FONT));
+    if (rs::IsOwnObject(tip->pElement)) {
+        impl__OnDrawKeyTip_CMFCRibbonBaseElement__UEAAXPEAVCDC__AEBVCRect__H_Z(
+            tip->pElement, &dc, CRect(client), tip->bIsMenu);
+    } else {
+        rs::VSlot<void (*)(void*, CDC*, const CRect&, BOOL)>(tip->pElement, 0x3b0)(
+            tip->pElement, &dc, CRect(client), tip->bIsMenu);
+    }
+    if (old) ::SelectObject(dc.GetSafeHdc(), old);
+}
+
+namespace {
+LRESULT CALLBACK KeyTipSubclass(HWND hwnd, UINT message, WPARAM wp, LPARAM lp, UINT_PTR id, DWORD_PTR data) {
+    auto* tip = reinterpret_cast<CMFCRibbonKeyTip*>(data);
+    switch (message) {
+    case WM_MOUSEACTIVATE: return MA_NOACTIVATE;
+    case WM_ERASEBKGND: return TRUE;
+    case WM_PAINT:
+        impl__OnPaint_CMFCRibbonKeyTip__IEAAXXZ(tip);
+        return 0;
+    case WM_DESTROY:
+        impl__OnDestroy_CMFCRibbonKeyTip__IEAAXXZ(tip);
+        break;
+    case WM_NCDESTROY:
+        ::RemoveWindowSubclass(hwnd, KeyTipSubclass, id);
+        tip->m_hWnd = nullptr;
+        break;
+    }
+    return ::DefSubclassProc(hwnd, message, wp, lp);
+}
+} // namespace
+
 // Symbol: ?Show@CMFCRibbonKeyTip@@QEAAHH@Z
-extern "C" int MS_ABI impl__Show_CMFCRibbonKeyTip__QEAAHH_Z(void* pThis, int bRepos) {
-    (void)pThis;
-    (void)bRepos;
-    return 0;
+extern "C" int MS_ABI impl__Show_CMFCRibbonKeyTip__QEAAHH_Z(void* pThis, int bRepos)
+{
+    auto* tip = static_cast<CMFCRibbonKeyTip*>(pThis);
+    if (!tip || !tip->pElement) return FALSE;
+    auto* element = tip->pElement;
+    const bool own = rs::IsOwnObject(element);
+    auto* parent = own ? impl__GetParentWnd_CMFCRibbonBaseElement__UEBAPEAVCWnd__XZ(element)
+        : rs::VSlot<CWnd* (*)(void*)>(element, 0x158)(element);
+    if (!parent || !::IsWindow(parent->GetSafeHwnd())) return FALSE;
+    if (bRepos || !tip->m_hWnd) {
+        CClientDC dc(parent);
+        const auto old = ::SelectObject(dc.GetSafeHdc(), ::GetStockObject(DEFAULT_GUI_FONT));
+        CRect bounds;
+        if (own) bounds = rs::KeyTipRect(element, &dc, tip->bIsMenu);
+        else rs::VSlot<CRect* (*)(void*, CRect*, CDC*, BOOL)>(element, 0x3c0)(
+            element, &bounds, &dc, tip->bIsMenu);
+        if (old) ::SelectObject(dc.GetSafeHdc(), old);
+        if (bounds.IsRectEmpty()) {
+            impl__Hide_CMFCRibbonKeyTip__QEAAXXZ(tip);
+            return FALSE;
+        }
+        tip->rectScreen = {bounds.left, bounds.top, bounds.right, bounds.bottom};
+        ::MapWindowPoints(parent->GetSafeHwnd(), nullptr, reinterpret_cast<POINT*>(&tip->rectScreen), 2);
+    }
+    if (!tip->m_hWnd) {
+        auto& className = impl__m_strClassName_CMFCRibbonKeyTip__1V__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL__A;
+        className = L"STATIC";
+        tip->m_hWnd = ::CreateWindowExW(WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE,
+            className.GetString(), nullptr, WS_POPUP, 0, 0, 0, 0,
+            parent->GetSafeHwnd(), nullptr, ::GetModuleHandleW(nullptr), nullptr);
+        if (!tip->m_hWnd) return FALSE;
+        if (!::SetWindowSubclass(tip->m_hWnd, KeyTipSubclass, 1, reinterpret_cast<DWORD_PTR>(tip))) {
+            ::DestroyWindow(tip->m_hWnd);
+            tip->m_hWnd = nullptr;
+            return FALSE;
+        }
+    }
+    const RECT& rect = tip->rectScreen;
+    ::InvalidateRect(tip->m_hWnd, nullptr, TRUE);
+    return ::SetWindowPos(tip->m_hWnd, HWND_TOP, rect.left, rect.top,
+                          rect.right - rect.left, rect.bottom - rect.top, SWP_NOACTIVATE | SWP_SHOWWINDOW);
 }
 
 // Retail mfc140u RVA 0x10e570:
@@ -138,7 +220,7 @@ extern "C" void MS_ABI impl__UpdateMenuShadow_CMFCRibbonKeyTip__IEAAXXZ(void* pT
     CWnd* pActive = static_cast<CWnd*>(impl__m_pActivePopupMenu_CMFCPopupMenu__1PEAV1_EA);
     if (pActive == nullptr) return;
     if (impl__FromHandlePermanent_CWnd__SAPEAV1_PEAUHWND_____Z(pActive->m_hWnd) == nullptr) return;
-    RECT* rect = &static_cast<RibbonKeyTipLayout*>(pThis)->rectScreen;
+    RECT* rect = &static_cast<CMFCRibbonKeyTip*>(pThis)->rectScreen;
     if (::IsRectEmpty(rect)) return;
     impl__UpdateAllShadows_CMFCPopupMenu__SAXPEAUtagRECT___Z(rect);
 }
