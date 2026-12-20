@@ -515,7 +515,6 @@ extern "C" void  MS_ABI impl__AfxDoRegisterMFCControlClass__YAXPEB_W0_Z(const wc
 extern "C" void* MS_ABI impl___0CControlSiteFactoryMgr__QEAA_XZ(void* pThis);
 extern "C" BOOL  MS_ABI impl__RegisterSiteFactory_CControlSiteFactoryMgr__QEAAHPEAVIControlSiteFactory___Z(void* pThis, void* pFactory);
 extern "C" BOOL  MS_ABI impl__UnregisterSiteFactory_CControlSiteFactoryMgr__QEAAHPEAVIControlSiteFactory___Z(void* pThis, void* pFactory);
-extern "C" void* MS_ABI impl___0CCommandManager__IEAA_XZ(void* pThis);
 
 // The OCC manager handed to AfxEnableControlContainer.  Deliberately given
 // external C linkage (not file-static) so a future consumer can pick it up
@@ -593,44 +592,6 @@ struct g4_DHtmlEventMapEntry {
 const g4_DHtmlEventMapEntry g4_dhtmlEventMapEmpty[] = {
     { 5 /*DHTMLEVENTMAPENTRY_END*/, 0, nullptr, nullptr, 0, 0 },
 };
-
-// --- CCommandManager singleton -------------------------------------------
-// sizeof(CCommandManager) == 0x120: retail's vector deleting destructor
-// (RVA 0x2ee70) passes 0x120 to operator delete, and retail GetCmdMgr
-// (RVA 0x2ed70) is a bare `lea rax, <module-scope instance>; ret`, i.e. the
-// manager is a static singleton rather than a lazily new'd object.
-alignas(16) unsigned char g4_cmdMgrStorage[0x120];
-
-// Bring that storage into the state retail's constructor (RVA 0x2ed80)
-// leaves it in.  Zeroed storage is NOT safe: CCommandManager's public
-// accessors are INLINE in afxcommandmanager.h, so a client compiles them
-// into its own code and runs them against this object --
-// GetMenuUserImage() calls CMap::Lookup(), whose GetAssocAt() computes
-// `nHashValue % m_nHashTableSize` BEFORE testing m_pHashTable for NULL
-// (afxtempl.h:1538), i.e. a zeroed m_nHashTableSize is an integer
-// divide-by-zero in the caller.  The offsets below are exactly the stores
-// retail's constructor makes, and they agree independently with the member
-// layout in afxcommandmanager.h:
-//   0x000 CCommandManager vfptr
-//   0x008 m_CommandIndex            CMap  (hash size 0x018, block size 0x038)
-//   0x040 m_CommandIndexUser        CMap  (hash size 0x050, block size 0x070)
-//   0x078 m_DefaultImages           CMap  (hash size 0x088, block size 0x0a8)
-//   0x0b0 m_lstCommandsWithoutImages CList (            block size 0x0e0)
-//   0x0e8 m_mapMenuUserImages       CMap  (hash size 0x0f8, block size 0x118)
-// Everything else retail writes is zero, which static storage already is.
-// The six vfptrs stay NULL -- this DLL has no MSVC-layout vtable for CMap,
-// CList or CCommandManager -- which is harmless because none of the inline
-// accessors dispatch virtually and retail never destroys the singleton.
-void g4_InitCmdMgrStorage(unsigned char* p) {
-    static const unsigned kHashSizeOffsets[]  = { 0x18, 0x50, 0x88, 0xf8 };
-    static const unsigned kBlockSizeOffsets[] = { 0x38, 0x70, 0xa8, 0xe0, 0x118 };
-    for (unsigned off : kHashSizeOffsets) {
-        *reinterpret_cast<unsigned int*>(p + off) = 17;   // CMap m_nHashTableSize
-    }
-    for (unsigned off : kBlockSizeOffsets) {
-        *reinterpret_cast<long long*>(p + off) = 10;      // m_nBlockSize
-    }
-}
 
 }  // namespace
 
@@ -3037,33 +2998,6 @@ extern "C" void MS_ABI impl__ControlBarCleanUp__YAXXZ() {
     // flag is honoured.
     //
 
-}
-// Symbol: ?GetCmdMgr@@YAPEAVCCommandManager@@XZ
-extern "C" void* MS_ABI impl__GetCmdMgr__YAPEAVCCommandManager__XZ() {
-    // Retail GetCmdMgr (RVA 0x2ed70) hands back the address of a module-scope
-    // CCommandManager built by static initialization -- it never allocates
-    // and never returns NULL, so callers dereference the result unchecked.
-    // The size of that object is known (0x120; see g4_cmdMgrStorage in the
-    // prologue), so the singleton is modelled with static storage of exactly
-    // that size and run through OpenMFC's own constructor thunk.
-    // That thunk is a no-op, which would leave every embedded CMap with
-    // m_nHashTableSize == 0 -- and the header-inline CCommandManager
-    // accessors that clients compile into their own code divide by exactly
-    // that field -- so the constants retail's constructor writes are applied
-    // here as well (see g4_InitCmdMgrStorage; the values are idempotent).
-    // Caveat: the six vfptr slots retail fills in (0x00, 0x08, 0x40, 0x78,
-    // 0xb0, 0xe8) stay null.  That is safe for every exported
-    // CCommandManager method -- all of which ignore their `this` -- and for
-    // the inline accessors, which dispatch nothing; only a virtual delete of
-    // the manager would fault, which retail never does since the singleton
-    // is static.
-    static bool s_inited = [] {
-        impl___0CCommandManager__IEAA_XZ(g4_cmdMgrStorage);
-        g4_InitCmdMgrStorage(g4_cmdMgrStorage);
-        return true;
-    }();
-    (void)s_inited;
-    return g4_cmdMgrStorage;
 }
 // Symbol: ?GetCommCtrlVersion@@YAJPEAK0@Z
 extern "C" long MS_ABI impl__GetCommCtrlVersion__YAJPEAK0_Z(unsigned long* p0, unsigned long* p1) {

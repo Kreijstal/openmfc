@@ -12,6 +12,22 @@ static UINT ButtonHash(int index) {
 
 ButtonIndexMap::~ButtonIndexMap() { Clear(); }
 
+// CMap<int,int,int,int> and its UINT variants archive a count followed
+// by pairs of 32-bit values in hash-table traversal order.
+void ButtonIndexMap::Serialize(CArchive& ar) {
+    if (ar.IsStoring()) {
+        ar.WriteCount(count);
+        ForEach([&](int button, int value) { ar << button << value; });
+    } else {
+        const auto entries = ar.ReadCount();
+        for (ULONGLONG i = 0; i != entries; ++i) {
+            int button, value;
+            ar >> button >> value;
+            Add(button, value);
+        }
+    }
+}
+
 void ButtonIndexMap::Clear() {
     delete[] buckets;
     if (blocks) impl__FreeDataChain_CPlex__QEAAXXZ(blocks);

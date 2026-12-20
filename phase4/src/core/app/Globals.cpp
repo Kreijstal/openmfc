@@ -28,6 +28,7 @@ HINSTANCE AFXAPI AfxGetInstanceHandleHelper() {
     // OpenMFC keeps it aligned with AfxGetInstanceHandle state.
     return AfxGetInstanceHandle();
 }
+extern "C" void MS_ABI impl__SetCurrentHandles_CWinApp__QEAAXXZ(CWinApp*);
 // AfxWinInit implementation
 // Symbol: ?AfxWinInit@@YAHPEAUHINSTANCE__@@0PEA_WH@Z
 BOOL AFXAPI AfxWinInit(HINSTANCE hInstance, HINSTANCE hPrevInstance,
@@ -39,6 +40,7 @@ BOOL AFXAPI AfxWinInit(HINSTANCE hInstance, HINSTANCE hPrevInstance,
     module->m_hCurrentResourceHandle=hInstance;
     if(auto* app=module->m_pCurrentWinApp) {
         app->m_hInstance=hInstance;app->m_lpCmdLine=lpCmdLine;app->m_nCmdShow=nCmdShow;
+        impl__SetCurrentHandles_CWinApp__QEAAXXZ(app);
     }
 
     return TRUE;

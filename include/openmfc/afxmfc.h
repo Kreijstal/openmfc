@@ -1665,6 +1665,13 @@ namespace openmfc::detail {
 class ButtonIndexMap final : public CObject {
 public:
     ~ButtonIndexMap() override;
+    void Serialize(CArchive& archive) override;
+    template<class Callback> void ForEach(Callback callback) const {
+        if (!buckets) return;
+        for (UINT bucket = 0; bucket != capacity; ++bucket)
+            for (auto* entry = buckets[bucket]; entry; entry = entry->next)
+                callback(entry->button, entry->value);
+    }
     void Clear();
     void Add(int button, int value);
     void Remove(int button);
@@ -2985,7 +2992,7 @@ public:
     CString GetRegSectionPath(const wchar_t* lpszSectionAdd = nullptr);
     int GetInt(const wchar_t* lpszEntry, int nDefault = 0);
     BOOL WriteInt(const wchar_t* lpszEntry, int nValue);
-    CString GetString(const wchar_t* lpszEntry, const wchar_t* lpszDefault = nullptr);
+    CString GetString(const wchar_t* lpszEntry, const wchar_t* lpszDefault = L"");
     BOOL WriteString(const wchar_t* lpszEntry, const wchar_t* lpszValue);
     virtual BOOL LoadState(const wchar_t* lpszSectionName = nullptr, void* pFrameImpl = nullptr);
     virtual BOOL SaveState(const wchar_t* lpszSectionName = nullptr, void* pFrameImpl = nullptr);

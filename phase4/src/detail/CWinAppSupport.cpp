@@ -132,9 +132,8 @@ std::wstring LowerWide(std::wstring value) {
     return value;
 }
 std::wstring GetAppRegistryRoot(CWinApp* app) {
-    AppRuntimeState& state = g_appRuntimeStates[app];
-    if (!state.registryRoot.empty()) return state.registryRoot;
-    if (app && app->m_pszRegistryKey && *app->m_pszRegistryKey) return app->m_pszRegistryKey;
+    if (app && app->m_pszRegistryKey && *app->m_pszRegistryKey)
+        return std::wstring(L"Software\\") + app->m_pszRegistryKey;
     if (app && app->m_pszAppName && *app->m_pszAppName) return std::wstring(L"Software\\") + app->m_pszAppName;
     return L"Software\\OpenMFC";
 }

@@ -90,6 +90,7 @@
 
 #include "detail/CbarcoreSupport.h"
 #include "detail/FrameImplSupport.h"
+#include "detail/WinAppExSupport.h"
 #include "detail/CFullScreenImplSupport.h"
 #include "detail/CWinAppSupport.h"
 #include "detail/MfccoreSupport.h"
@@ -1448,8 +1449,6 @@ extern "C" int MS_ABI impl__OnShowCustomizePane_CFrameImpl__IEAAHPEAVCMFCPopupMe
 //     pApp->OnClosingMainFrame(this);                                             // CWinAppEx vftable (ANSI 0x31e370) +0x268 = 0x1c6b60
 //     StoreWindowPlacement();                                                     // 0x620b0
 // Nothing is torn down here -- the side-table state lives until ??1CFrameImpl.
-// OnClosingMainFrame uses the CWinAppEx thunk. Application overrides of this
-// protected virtual are not routed through the SDK vtable here.
 // Symbol: ?OnCloseFrame@CFrameImpl@@IEAAXXZ
 extern "C" void MS_ABI impl__OnCloseFrame_CFrameImpl__IEAAXXZ(void* pThis) {
     CWinApp* pApp = impl__AfxGetApp__YAPEAVCWinApp__XZ();
@@ -1462,7 +1461,8 @@ extern "C" void MS_ABI impl__OnCloseFrame_CFrameImpl__IEAAXXZ(void* pThis) {
         if (owner && ::IsWindow(owner->GetSafeHwnd()))
             impl__RestoreState_CFullScreenImpl__QEAAXPEAVCFrameWnd___Z(&static_cast<CFrameImpl*>(pThis)->fullScreen, owner);
     }
-    impl__OnClosingMainFrame_CWinAppEx__MEAAXPEAVCFrameImpl___Z(static_cast<CWinAppEx*>(pApp), pThis);
+    auto* app = static_cast<CWinAppEx*>(pApp);
+    openmfc::detail::appex::Callback(app, 0x268, impl__OnClosingMainFrame_CWinAppEx__MEAAXPEAVCFrameImpl___Z)(app, pThis);
     impl__StoreWindowPlacement_CFrameImpl__IEAAXXZ(pThis);
 }
 // Transcribed from retail 0x623a0:
@@ -1475,14 +1475,13 @@ extern "C" void MS_ABI impl__OnCloseFrame_CFrameImpl__IEAAXXZ(void* pThis) {
 //         m_pRibbonBar->RecalcLayout();                                           // CMFCRibbonBar vftable (ANSI 0x2fccd8) +0x430 = 0xdd0a0
 //     <afxGlobalData Initialize-once prologue>
 //     afxGlobalData.+0x274 = (m_pFrame->GetExStyle() & WS_EX_LAYOUTRTL) != 0;    // 0x2a75d0; the public name is m_bIsRTL
-// DEVIATION: LoadState / RecalcLayout go to the CWinAppEx / CMFCRibbonBar thunks, not
-// the objects' vtables; a NULL frame skips the SetWindowPos and the RTL store.
 // Symbol: ?OnLoadFrame@CFrameImpl@@IEAAXXZ
 extern "C" void MS_ABI impl__OnLoadFrame_CFrameImpl__IEAAXXZ(void* pThis) {
     CWinApp* pApp = impl__AfxGetApp__YAPEAVCWinApp__XZ();
     if (pApp != nullptr &&
         impl__IsKindOf_CObject__QEBAHPEBUCRuntimeClass___Z(pApp, impl__GetThisClass_CWinAppEx__SAPEAUCRuntimeClass__XZ())) {
-        (void)impl__LoadState_CWinAppEx__UEAAHPEB_WPEAVCFrameImpl___Z(static_cast<CWinAppEx*>(pApp), nullptr, pThis);
+        auto* app = static_cast<CWinAppEx*>(pApp);
+        openmfc::detail::appex::Callback(app, 0x230, impl__LoadState_CWinAppEx__UEAAHPEB_WPEAVCFrameImpl___Z)(app, nullptr, pThis);
     }
     CFrameWnd* pFrame = OwnerFrame(pThis);
     CWnd* pRibbonStatusBar = RibbonStatusBar(pThis);
@@ -3623,11 +3622,6 @@ extern "C" void MS_ABI impl__RemoveTearOffToolbar_CFrameImpl__IEAAXPEAVCBasePane
 //         if (!::IntersectRect(&rectInter, &rectDesktop, &rectNormal)) return;        // slot 0x2c4d48
 //         cs.x = rectInter.left; cs.y = rectInter.top; cs.cx = rectNormal.Width(); cs.cy = rectNormal.Height();
 //     }
-// DEVIATION: OpenMFC's CWinAppEx has no m_bLoadWindowPlacement member (retail +0x1b4,
-// which ??0CWinAppEx@@QEAA@H@Z (entry 0x1c59d0) sets to 1 with the `movq $0x1,0x1b4(%rsi)`
-// at 0x1c5a97), so the constructor value TRUE is assumed;
-// the app comes from impl__AfxGetApp, m_nCmdShow is the OpenMFC CWinApp member, and
-// LoadWindowPlacement goes to the CWinAppEx thunk, not the app's vtable.
 // Symbol: ?RestorePosition@CFrameImpl@@IEAAXAEAUtagCREATESTRUCTW@@@Z
 extern "C" void MS_ABI impl__RestorePosition_CFrameImpl__IEAAXAEAUtagCREATESTRUCTW___Z(void* pThis, CREATESTRUCTW* pcs) {
     (void)pThis;
@@ -3645,10 +3639,10 @@ extern "C" void MS_ABI impl__RestorePosition_CFrameImpl__IEAAXAEAUtagCREATESTRUC
     CRect rectNormal(pcs->x, pcs->y, pcs->x + pcs->cx, pcs->y + pcs->cy);
     int nFlags = 0;
     int nShowCmd = SW_SHOWNORMAL;
-    const BOOL bLoadWindowPlacement = TRUE;   // retail: pApp->+0x1b4
-    if (bLoadWindowPlacement) {
-        if (!impl__LoadWindowPlacement_CWinAppEx__MEAAHAEAVCRect__AEAH1_Z(
-                static_cast<CWinAppEx*>(pApp), &rectNormal, &nFlags, &nShowCmd)) {
+    auto* app = static_cast<CWinAppEx*>(pApp);
+    if (app->m_bLoadWindowPlacement) {
+        auto load = openmfc::detail::appex::Callback(app, 0x290, impl__LoadWindowPlacement_CWinAppEx__MEAAHAEAVCRect__AEAH1_Z);
+        if (!load(app, &rectNormal, &nFlags, &nShowCmd)) {
             return;
         }
         if (nShowCmd != SW_SHOWMAXIMIZED) {
@@ -3748,8 +3742,7 @@ std::wstring TearOffProfilePath(CWinAppEx& app, const wchar_t* section) {
         }
     }
     if (path.back() != L'\\') path += L'\\';
-    const CString base = app.GetRegSectionPath();
-    const wchar_t* profile = section && *section ? section : base.GetString();
+    const wchar_t* profile = section && *section ? section : app.GetRegistryBase();
     path += profile && *profile ? profile : L"Workspace";
     return path;
 }
@@ -4092,8 +4085,6 @@ extern "C" void MS_ABI impl__StopCaptionButtonsTracking_CFrameImpl__IEAAXXZ(void
 //     ::OffsetRect(&wp.rcNormalPosition, rectDesktop.left, rectDesktop.top);
 //     CRect rect = wp.rcNormalPosition;
 //     pApp->StoreWindowPlacement(rect, wp.flags, wp.showCmd);                        // CWinAppEx vftable (ANSI 0x31e370) +0x298 = 0x1c6fd0
-// DEVIATION: the app comes from impl__AfxGetApp and the StoreWindowPlacement call
-// goes to the CWinAppEx thunk, not the app's vtable (a client override is not reached).
 // Symbol: ?StoreWindowPlacement@CFrameImpl@@IEAAXXZ
 extern "C" void MS_ABI impl__StoreWindowPlacement_CFrameImpl__IEAAXXZ(void* pThis) {
     CWinApp* pApp = impl__AfxGetApp__YAPEAVCWinApp__XZ();
@@ -4116,8 +4107,9 @@ extern "C" void MS_ABI impl__StoreWindowPlacement_CFrameImpl__IEAAXXZ(void* pThi
     ::SystemParametersInfo(SPI_GETWORKAREA, 0, &rectDesktop, 0);
     ::OffsetRect(&wp.rcNormalPosition, rectDesktop.left, rectDesktop.top);
     const CRect rectNormal(wp.rcNormalPosition);
-    (void)impl__StoreWindowPlacement_CWinAppEx__MEAAHAEBVCRect__HH_Z(
-        static_cast<CWinAppEx*>(pApp), &rectNormal, static_cast<int>(wp.flags), static_cast<int>(wp.showCmd));
+    auto* app = static_cast<CWinAppEx*>(pApp);
+    auto store = openmfc::detail::appex::Callback(app, 0x298, impl__StoreWindowPlacement_CWinAppEx__MEAAHAEBVCRect__HH_Z);
+    store(app, &rectNormal, static_cast<int>(wp.flags), static_cast<int>(wp.showCmd));
 }
 
 // Transcribed from retail 0x65d10:

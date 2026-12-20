@@ -353,7 +353,6 @@ struct AppRuntimeState {
     std::unordered_map<std::wstring, unsigned int> profileInts;
     std::unordered_map<std::wstring, std::wstring> profileStrings;
     std::unordered_map<std::wstring, std::vector<unsigned char>> profileBinary;
-    std::wstring registryRoot;
     std::wstring appId;
     bool shellOpenEnabled = false;
     bool taskbarEnabled = false;

@@ -4,6 +4,7 @@
 #define OPENMFC_APPCORE_IMPL
 
 #include "detail/CMFCCustomizeButtonSupport.h"
+#include "detail/CMFCCmdUsageCountSupport.h"
 #include "detail/CMFCToolBarSupport.h"
 #include "detail/MfcFeature5ImplSupport.h"
 #include "detail/MfctoolbarBatch2Support.h"
@@ -3177,62 +3178,29 @@ extern "C" int MS_ABI impl__RemoveStateFromRegistry_CMFCToolBar__UEAAHPEB_WHI_Z(
 // and it is the right one to pair with an "mfc140.dll RVA" citation.  Neither
 // address is wrong; they simply belong to different images.
 //
-// Deviations, both deliberate:
-//  * the CCommandManager half is skipped -- CMFCToolBar::m_DefaultImages is
-//    inert storage here (a 56-byte blob, not a CMap), and
-//    CCommandManager::ClearAllCmdImages / SetCmdImage are empty stubs in
-//    phase4/src/featurepack/customize/CCommandManager.cpp, so there is nothing
-//    to replay.
-//  * the pane walk runs over the mfccore.cpp toolbar side table (every live
-//    CMFCToolBar on this thread) instead of retail's private CObList of all
-//    toolbars, which OpenMFC has no equivalent of.  This is the same
-//    substitution AutoGrayInactiveImages above makes.
-// CMFCToolBar::RestoreOriginalState is itself still a stub in this file, so
-// today the loop has no visible effect; the control flow is reproduced so that
-// it starts working the moment that stub is filled in.  Warning for whoever
-// fills it in: this walks g_toolBarStates by reference, so a RestoreOriginalState
-// that inserts or erases a g_toolBarStates entry would invalidate the iterator.
-// Snapshot the keys into a local vector first if that becomes possible.
+extern "C" void* MS_ABI impl__GetCmdMgr__YAPEAVCCommandManager__XZ();
+extern "C" void MS_ABI impl__ClearAllCmdImages_CCommandManager__QEAAXXZ(void*);
+extern "C" void MS_ABI impl__SetCmdImage_CCommandManager__QEAAXIHH_Z(void*, UINT, int, int);
+
+// Symbol: ?m_DefaultImages@CMFCToolBar@@1V?$CMap@IIHH@@A
+extern "C" openmfc::detail::ButtonIndexMap impl__m_DefaultImages_CMFCToolBar__1V__CMap_IIHH__A{};
+
 // Symbol: ?ResetAll@CMFCToolBar@@SAXXZ
 extern "C" void MS_ABI impl__ResetAll_CMFCToolBar__SAXXZ()
 {
-    // TODO(clean-room): partially transcribed -- the CCommandManager /
-    // m_DefaultImages replay is skipped (neither is modelled).
-    for (auto& entry : g_toolBarStates) {
-        CMFCToolBar* pBar = const_cast<CMFCToolBar*>(entry.first);
-        if (!pBar) continue;
-        if (impl__CanBeRestored_CMFCToolBar__UEBAHXZ(pBar)) {
-            impl__RestoreOriginalState_CMFCToolBar__UEAAHXZ(pBar);
-        }
+    auto* manager = impl__GetCmdMgr__YAPEAVCCommandManager__XZ();
+    impl__ClearAllCmdImages_CCommandManager__QEAAXXZ(manager);
+    impl__m_DefaultImages_CMFCToolBar__1V__CMap_IIHH__A.ForEach([&](UINT command, int image) {
+        impl__SetCmdImage_CCommandManager__QEAAXIHH_Z(manager, command, image, FALSE);
+    });
+    std::vector<CMFCToolBar*> bars;
+    for (const auto& entry : g_toolBarStates)
+        bars.push_back(const_cast<CMFCToolBar*>(entry.first));
+    for (auto* bar : bars) {
+        if (bar && g_toolBarStates.count(bar) && impl__CanBeRestored_CMFCToolBar__UEBAHXZ(bar))
+            impl__RestoreOriginalState_CMFCToolBar__UEAAHXZ(bar);
     }
 }
-// ?m_DefaultImages@CMFCToolBar@@1V?$CMap@IIHH@@A is an afxtempl.h
-// CMap<UINT, UINT, int, int> -- the same 56-byte {vfptr, m_pHashTable,
-// m_nHashTableSize, m_nCount, m_pFreeList, m_pBlocks, m_nBlockSize} shape
-// decoded for m_AccelKeys near the top of this file.  Its retail .data image
-// at 0x3b1f90 (mfc140u) reads, QWORD by QWORD:
-//     +0x00 0x1802e2e88 (the CMap vftable)   +0x08 0   +0x10 0x11   +0x18 0
-//     +0x20 0           +0x28 0               +0x30 0x0a
-// i.e. the CMap constructor state m_nHashTableSize = 17, m_nBlockSize = 10,
-// everything else NULL/0.  That state is reproduced below in the opaque
-// 56-byte blob the Support header models the object as (the type is not
-// this file's to change); the vfptr has no OpenMFC equivalent and stays NULL.
-// In retail it is populated by LoadToolBarEx (entry 0x14e650; the SetAt call
-// at 0x14e8ce inside it) and walked by ResetAll (entry 0x1594b0, which reads
-// m_nCount at 0x3b1fa8 before the SetCmdImage replay); neither side is
-// modelled here yet, so nothing in this tree populates or walks it.
-namespace {
-constexpr CMap_IIHH_56Bytes MakeDefaultImagesInitialState()
-{
-    CMap_IIHH_56Bytes m = {};
-    m.data[0x10] = 17;   // m_nHashTableSize (little-endian low byte of the UINT at +0x10)
-    m.data[0x30] = 10;   // m_nBlockSize     (low byte of the INT_PTR at +0x30)
-    return m;
-}
-} // namespace
-// Symbol: ?m_DefaultImages@CMFCToolBar@@1V?$CMap@IIHH@@A
-extern "C" CMap_IIHH_56Bytes impl__m_DefaultImages_CMFCToolBar__1V__CMap_IIHH__A =
-    MakeDefaultImagesInitialState();
 // The eight CMFCToolBarImages statics below are shared with other CMFCToolBar
 // code through their exported symbols, so they keep plain (non-static)
 // linkage; `extern "C"` plus an initializer in one declaration matches the
@@ -4319,36 +4287,18 @@ extern "C" StaticCSize impl__m_sizeMenuButton_CMFCToolBar__1VCSize__A = { -1, -1
 // Symbol: ?m_sizeMenuImage@CMFCToolBar@@1VCSize@@A
 extern "C" StaticCSize impl__m_sizeMenuImage_CMFCToolBar__1VCSize__A = { -1, -1 };
 
-// ?m_UsageCount@ sits at 0x3b1fd0 and the next static (?m_lstBasicCommands@)
-// at 0x3b2020, i.e. 0x50 further on; the shadow struct in
-// detail/CMFCCmdUsageCountSupport.h models the object as 0x48 bytes, so the
-// remaining 8 are 16-byte alignment padding.  0x50 is used here as the safe
-// upper bound.  The size matters: AddCommandUsage below hands this object to
-// CMFCCmdUsageCount::AddCmd, which writes m_nTotalCount at +0x40 -- against the
-// previous 8-byte blob that was a straight overrun.
-// The retail .data image at 0x3b1fd0 (mfc140u) reads, QWORD by QWORD:
-//     +0x00 0x1802dfee8 (CMFCCmdUsageCount vftable)   +0x08 0x1802dfeb8 (the CMap vftable)
-//     +0x10 0   +0x18 0x11   +0x20 0   +0x28 0   +0x30 0   +0x38 0x0a   +0x40 0   +0x48 0
-// i.e. the CMap<UINT,UINT,UINT,UINT> at +8 (the CU::m_map block of the shadow
-// struct) in its constructor state -- m_nHashTableSize = 17 at +0x18,
-// m_nBlockSize = 10 at +0x38 -- and m_nTotalCount = 0 at +0x40.  That state is
-// reproduced below (one byte per line-group, little-endian); the two vfptrs
-// have no OpenMFC equivalent and stay NULL.
+// Several toolbar clients refer to this exported storage by its link name.
+// Construct both the CObject and its inline CMap before the first profile save.
 // Symbol: ?m_UsageCount@CMFCToolBar@@1VCMFCCmdUsageCount@@A
-extern "C" alignas(8) unsigned char impl__m_UsageCount_CMFCToolBar__1VCMFCCmdUsageCount__A[80] = {
-    0,  0, 0, 0, 0, 0, 0, 0,   // +0x00 CMFCCmdUsageCount vfptr (NULL here)
-    0,  0, 0, 0, 0, 0, 0, 0,   // +0x08 m_map vfptr (NULL here)
-    0,  0, 0, 0, 0, 0, 0, 0,   // +0x10 m_map.m_pHashTable
-    17, 0, 0, 0, 0, 0, 0, 0,   // +0x18 m_map.m_nHashTableSize = 17
-    0,  0, 0, 0, 0, 0, 0, 0,   // +0x20 m_map.m_nCount
-    0,  0, 0, 0, 0, 0, 0, 0,   // +0x28 m_map.m_pFreeList
-    0,  0, 0, 0, 0, 0, 0, 0,   // +0x30 m_map.m_pBlocks
-    10, 0, 0, 0, 0, 0, 0, 0,   // +0x38 m_map.m_nBlockSize = 10
-    0,  0, 0, 0, 0, 0, 0, 0,   // +0x40 m_nTotalCount = 0 (+4 pad)
-    0,  0, 0, 0, 0, 0, 0, 0,   // +0x48 alignment tail
-};
+extern "C" alignas(8) unsigned char impl__m_UsageCount_CMFCToolBar__1VCMFCCmdUsageCount__A[80] = {};
+namespace {
+using openmfc::detail::CommandUsageCount;
+struct ToolbarUsage {
+    CommandUsageCount* value = new (impl__m_UsageCount_CMFCToolBar__1VCMFCCmdUsageCount__A) CommandUsageCount;
+    ~ToolbarUsage() { value->~CommandUsageCount(); }
+} toolbarUsage;
+}
 
-// ---------------------------------------------------------------------------
 // Accessibility helper shared by the three Acc* exports below.
 //
 // Retail dispatches CMFCToolBarButton::GetAccCount through vtable slot 0x188.
@@ -4506,10 +4456,6 @@ extern "C" void MS_ABI impl__AddBasicCommand_CMFCToolBar__SAXI_Z(unsigned int ui
 //     jmp CMFCCmdUsageCount::AddCmd(&CMFCToolBar::m_UsageCount, uiCmd)
 // (rcx = 0x1803b1fd0 = ?m_UsageCount@CMFCToolBar@@1VCMFCCmdUsageCount@@A,
 //  target 0x1800232e0 = ?AddCmd@CMFCCmdUsageCount@@QEAAXI@Z).
-// AddCmd itself is only partly modelled -- see the note on its definition in
-// featurepack/customize/CMFCCmdUsageCount.cpp -- but the command-range gate and
-// the total-count bump it does implement now run against real storage, which is
-// why m_UsageCount above had to grow from 8 bytes to the retail 80.
 // Symbol: ?AddCommandUsage@CMFCToolBar@@SAXI@Z
 extern "C" void MS_ABI impl__AddCommandUsage_CMFCToolBar__SAXI_Z(unsigned int uiCmd) {
     impl__AddCmd_CMFCCmdUsageCount__QEAAXI_Z(
@@ -4879,10 +4825,7 @@ extern "C" int MS_ABI impl__CanHandleSiblings_CMFCToolBar__QEAAHXZ(CMFCToolBar* 
 // addresses 0x1803c25a0/0x3c2740/0x3c28e0/0x3c2a80/0x3c2c20/0x3c2dc0/0x3c2f60/
 // 0x3c3100 map to m_Images / m_ColdImages / m_MenuImages / m_DisabledImages /
 // m_DisabledMenuImages / m_LargeImages / m_LargeColdImages /
-// m_LargeDisabledImages in that order.  The one omission is the CMap::RemoveAll
-// on m_DefaultImages and on the usage-count map: OpenMFC models neither CMap,
-// though the total-count reset next to it is done because m_UsageCount is now
-// real storage.
+// m_LargeDisabledImages in that order.
 // Symbol: ?CleanUpImages@CMFCToolBar@@SAXXZ
 extern "C" void MS_ABI impl__CleanUpImages_CMFCToolBar__SAXXZ() {
     impl__Clear_CMFCToolBarImages__QEAAXXZ(&impl__m_Images_CMFCToolBar__1VCMFCToolBarImages__A);
@@ -4894,13 +4837,8 @@ extern "C" void MS_ABI impl__CleanUpImages_CMFCToolBar__SAXXZ() {
     impl__Clear_CMFCToolBarImages__QEAAXXZ(&impl__m_LargeColdImages_CMFCToolBar__1VCMFCToolBarImages__A);
     impl__Clear_CMFCToolBarImages__QEAAXXZ(&impl__m_LargeDisabledImages_CMFCToolBar__1VCMFCToolBarImages__A);
 
-    // TODO(clean-room): retail also empties the m_DefaultImages CMap and the
-    // per-command CMap inside m_UsageCount; neither CMap is modelled.
-    // m_nTotalCount lives at +0x40 of the CMFCCmdUsageCount object (see
-    // detail/CMFCCmdUsageCountSupport.h).
-    std::memset(impl__m_UsageCount_CMFCToolBar__1VCMFCCmdUsageCount__A + 0x40, 0,
-                sizeof(unsigned int));
-
+    impl__m_DefaultImages_CMFCToolBar__1V__CMap_IIHH__A.Clear();
+    toolbarUsage.value->Reset();
     impl__CleanUp_CMFCToolBarImages__SAXXZ();
 }
 

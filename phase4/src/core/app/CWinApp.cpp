@@ -6,6 +6,10 @@
 #include "detail/CWinAppSupport.h"
 #include "detail/AppProfile.h"
 #include "openmfc/afxstat_.h"
+#include "detail/RegcoreSupport.h"
+#include <cstdlib>
+
+extern "C" int MS_ABI impl__AfxLoadString__YAHIPEA_WI_Z(UINT, wchar_t*, UINT);
 
 // Implementations this unit calls that are defined with their own class.
 extern "C" void MS_ABI impl__ParseLast_CCommandLineInfo__IEAAXH_Z(CCommandLineInfo* pThis, int bLast);
@@ -282,21 +286,6 @@ extern "C" int MS_ABI impl__EnableTaskbarInteraction_CWinApp__QEAAHH_Z(CWinApp* 
     g_appRuntimeStates[pThis].taskbarEnabled = enable != FALSE;
     return TRUE;
 }
-// Symbol: ?GetAppRegistryKey@CWinApp@@QEAAPEAUHKEY__@@PEAVCAtlTransactionManager@ATL@@@Z
-extern "C" HKEY MS_ABI impl__GetAppRegistryKey_CWinApp__QEAAPEAUHKEY____PEAVCAtlTransactionManager_ATL___Z(CWinApp* pThis, void*) {
-    if (!pThis) return nullptr;
-    HKEY key = nullptr;
-    return ::RegCreateKeyExW(HKEY_CURRENT_USER, GetAppRegistryRoot(pThis).c_str(), 0, nullptr, 0, KEY_ALL_ACCESS, nullptr, &key, nullptr) == ERROR_SUCCESS ? key : nullptr;
-}
-// Symbol: ?GetSectionKey@CWinApp@@QEAAPEAUHKEY__@@PEB_WPEAVCAtlTransactionManager@ATL@@@Z
-extern "C" HKEY MS_ABI impl__GetSectionKey_CWinApp__QEAAPEAUHKEY____PEB_WPEAVCAtlTransactionManager_ATL___Z(CWinApp* pThis, const wchar_t* section, void*) {
-    if (!pThis || !section) return nullptr;
-    std::wstring path = GetAppRegistryRoot(pThis);
-    if (!path.empty() && path.back() != L'\\') path.push_back(L'\\');
-    path.append(section);
-    HKEY key = nullptr;
-    return ::RegCreateKeyExW(HKEY_CURRENT_USER, path.c_str(), 0, nullptr, 0, KEY_ALL_ACCESS, nullptr, &key, nullptr) == ERROR_SUCCESS ? key : nullptr;
-}
 // Symbol: ?GetDataRecoveryHandler@CWinApp@@UEAAPEAVCDataRecoveryHandler@@XZ
 extern "C" void* MS_ABI impl__GetDataRecoveryHandler_CWinApp__UEAAPEAVCDataRecoveryHandler__XZ(CWinApp* pThis) {
     if (!pThis) return nullptr;
@@ -524,27 +513,87 @@ extern "C" void MS_ABI impl__SelectPrinter_CWinApp__QEAAXPEAX0H_Z(CWinApp* pThis
     state.printerDevNames = static_cast<HGLOBAL>(devNames);
     state.printerDevMode = static_cast<HGLOBAL>(devMode);
 }
+extern "C" const wchar_t* OpenMfcCurrentAppID() {
+    auto* app = AfxGetApp();
+    return app ? app->m_pszAppID : nullptr;
+}
 // Symbol: ?SetAppID@CWinApp@@IEAAXPEB_W@Z
 extern "C" void MS_ABI impl__SetAppID_CWinApp__IEAAXPEB_W_Z(CWinApp* pThis, const wchar_t* appId) {
-    if (pThis) g_appRuntimeStates[pThis].appId = WideValue(appId);
+    if (!pThis) return;
+    if (auto* shell = ::GetModuleHandleW(L"shell32.dll")) {
+        using SetID = HRESULT (WINAPI*)(PCWSTR);
+        auto set = reinterpret_cast<SetID>(::GetProcAddress(shell, "SetCurrentProcessExplicitAppUserModelID"));
+        if (set) {
+            pThis->m_pszAppID = appId;
+            set(appId);
+        }
+    }
 }
+namespace {
+wchar_t* DuplicateAppName(LPCWSTR value) {
+    auto* copy = ::_wcsdup(value);
+    if (!copy) AfxThrowMemoryException();
+    return copy;
+}
+}
+
 // Symbol: ?SetCurrentHandles@CWinApp@@QEAAXXZ
 extern "C" void MS_ABI impl__SetCurrentHandles_CWinApp__QEAAXXZ(CWinApp* pThis) {
     if (!pThis) return;
-    pThis->m_hInstance = AfxGetInstanceHandle();
-    pThis->m_nThreadID = ::GetCurrentThreadId();
-    pThis->m_hThread = ::GetCurrentThread();
+    auto* module = pThis->m_pModuleState;
+    if (!module) AfxThrowInvalidArgException();
+    module->m_hCurrentInstanceHandle = pThis->m_hInstance;
+    module->m_hCurrentResourceHandle = pThis->m_hInstance;
+
+    wchar_t file[MAX_PATH];
+    const DWORD n = ::GetModuleFileNameW(pThis->m_hInstance, file, MAX_PATH);
+    if (!n || n == MAX_PATH) AfxThrowInvalidArgException();
+    auto* leaf = std::wcsrchr(file, L'\\');
+    leaf = leaf ? leaf + 1 : file;
+    if (auto* extension = std::wcsrchr(leaf, L'.')) *extension = 0;
+    if (!pThis->m_pszExeName) pThis->m_pszExeName = DuplicateAppName(leaf);
+
+    wchar_t text[256];
+    if (!pThis->m_pszAppName) {
+        const auto* name = impl__AfxLoadString__YAHIPEA_WI_Z(0xe000, text, 256) ? text : pThis->m_pszExeName;
+        pThis->m_pszAppName = DuplicateAppName(name);
+    }
+    if (!pThis->m_pszAppID) {
+        auto& id = g_appRuntimeStates[pThis].appId;
+        if (impl__AfxLoadString__YAHIPEA_WI_Z(0xe006, text, 256)) id = text;
+        pThis->m_pszAppID = id.c_str();
+    }
+    module->m_lpszCurrentAppName = pThis->m_pszAppName;
+    if (!pThis->m_pszHelpFilePath) {
+        const auto path = std::wstring(file) + (pThis->m_eHelpType == 1 ? L".CHM" : L".HLP");
+        pThis->m_pszHelpFilePath = DuplicateAppName(path.c_str());
+    }
+    if (!pThis->m_pszProfileName) {
+        const auto path = std::wstring(leaf) + L".INI";
+        pThis->m_pszProfileName = DuplicateAppName(path.c_str());
+    }
 }
 // Symbol: ?SetRegistryKey@CWinApp@@IEAAXPEB_W@Z
 extern "C" void MS_ABI impl__SetRegistryKey_CWinApp__IEAAXPEB_W_Z(CWinApp* pThis, const wchar_t* key) {
-    if (pThis) g_appRuntimeStates[pThis].registryRoot = key && *key ? std::wstring(L"Software\\") + key : L"Software\\OpenMFC";
+    if (!pThis) return;
+    if (!key) AfxThrowInvalidArgException();
+    if (!pThis->m_pszAppName) impl__SetCurrentHandles_CWinApp__QEAAXXZ(pThis);
+    auto* registry = DuplicateAppName(key);
+    auto* profile = ::_wcsdup(pThis->m_pszAppName);
+    if (!profile) {
+        std::free(registry);
+        AfxThrowMemoryException();
+    }
+    std::free(const_cast<wchar_t*>(pThis->m_pszRegistryKey));
+    std::free(const_cast<wchar_t*>(pThis->m_pszProfileName));
+    pThis->m_pszRegistryKey = registry;
+    pThis->m_pszProfileName = profile;
 }
 // Symbol: ?SetRegistryKey@CWinApp@@IEAAXI@Z
 extern "C" void MS_ABI impl__SetRegistryKey_CWinApp__IEAAXI_Z(CWinApp* pThis, unsigned int id) {
-    if (!pThis) return;
-    wchar_t buffer[64] = {};
-    std::swprintf(buffer, 64, L"OpenMFC\\%u", id);
-    g_appRuntimeStates[pThis].registryRoot = std::wstring(L"Software\\") + buffer;
+    wchar_t name[256]{};
+    impl__AfxLoadString__YAHIPEA_WI_Z(id, name, 256);
+    impl__SetRegistryKey_CWinApp__IEAAXPEB_W_Z(pThis, name);
 }
 // Symbol: ?Unregister@CWinApp@@UEAAHXZ
 extern "C" int MS_ABI impl__Unregister_CWinApp__UEAAHXZ(CWinApp* pThis) {

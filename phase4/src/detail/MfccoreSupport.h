@@ -414,18 +414,6 @@ struct MenuHashState {
 };
 } } }
 
-namespace openmfc { namespace detail { namespace mfccore {
-struct WinAppExState {
-    std::unordered_map<std::wstring, int> ints;
-    std::unordered_map<std::wstring, CString> strings;
-    std::unordered_map<std::wstring, std::vector<unsigned char>> binaries;
-    std::unordered_set<std::wstring> objects;
-    std::unordered_set<std::wstring> states;
-    CRect windowRect = CRect(0, 0, 0, 0);
-    int windowShowCmd = SW_SHOWNORMAL;
-    int windowFlags = 0;
-};
-} } }
 
 namespace openmfc { namespace detail { namespace mfccore {
 extern thread_local std::unordered_map<const CMFCPopupMenu*, PopupMenuState> g_popupMenuStates;
@@ -462,9 +450,6 @@ extern thread_local std::unordered_map<const CMenuHash*, MenuHashState> g_menuHa
 } } }
 namespace openmfc { namespace detail { namespace mfccore {
 extern thread_local std::unordered_map<const CMFCBaseTabCtrl*, TabCtrlState> g_tabCtrlStates;
-} } }
-namespace openmfc { namespace detail { namespace mfccore {
-extern std::unordered_map<const CWinAppEx*, WinAppExState> g_winAppExStates;
 } } }
 namespace openmfc { namespace detail { namespace mfccore {
 extern BOOL g_forceMenuFocus;
@@ -547,7 +532,6 @@ void ClearPopupMenuBarState(const CMFCPopupMenuBar* pMenuBar);
 
 namespace openmfc { namespace detail { namespace mfccore {
 CString SettingsPath(const wchar_t* section, const wchar_t* profile);
-std::wstring CurrentAppExSection(CWinAppEx* app);
 } } }
 
 namespace openmfc { namespace detail { namespace mfccore {
@@ -583,7 +567,6 @@ std::wstring WideKey(const wchar_t* value);
 } } }
 
 namespace openmfc { namespace detail { namespace mfccore {
-std::wstring AppEntryKey(const wchar_t* section, const wchar_t* entry);
 } } }
 
 namespace openmfc { namespace detail { namespace mfccore {

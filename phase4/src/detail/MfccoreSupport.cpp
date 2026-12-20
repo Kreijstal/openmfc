@@ -184,7 +184,6 @@ thread_local std::unordered_map<const CContextMenuManager*, ContextMenuState> g_
 thread_local std::unordered_map<const CTooltipManager*, TooltipManagerState> g_tooltipManagerStates;
 thread_local std::unordered_map<const CMenuHash*, MenuHashState> g_menuHashStates;
 thread_local std::unordered_map<const CMFCBaseTabCtrl*, TabCtrlState> g_tabCtrlStates;
-std::unordered_map<const CWinAppEx*, WinAppExState> g_winAppExStates;
 BOOL g_forceMenuFocus = FALSE;
 BOOL g_showAllAccelerators = FALSE;
 CFont* g_menuFontPtr = nullptr;
@@ -408,12 +407,6 @@ CString SettingsPath(const wchar_t* section, const wchar_t* profile) {
     return result;
 }
 
-std::wstring CurrentAppExSection(CWinAppEx* app) {
-    if (!app) return L"";
-    CString section = app->GetRegSectionPath(nullptr);
-    const wchar_t* value = static_cast<const wchar_t*>(section);
-    return value ? std::wstring(value) : std::wstring();
-}
 namespace {
 constexpr UINT menuItemFields = MIIM_FTYPE | MIIM_STATE | MIIM_ID | MIIM_STRING | MIIM_SUBMENU |
                                 MIIM_BITMAP | MIIM_CHECKMARKS | MIIM_DATA;
@@ -551,12 +544,6 @@ CFont& EnsureMenuFont_Mfccore() {
 }
 std::wstring WideKey(const wchar_t* value) {
     return value ? std::wstring(value) : std::wstring();
-}
-std::wstring AppEntryKey(const wchar_t* section, const wchar_t* entry) {
-    std::wstring key = WideKey(section);
-    key.push_back(L'/');
-    key += WideKey(entry);
-    return key;
 }
 HMENU LoadMenuResource(UINT uiMenuResId, HMENU* pOwnedMenu) {
     HMENU hMenu = ::LoadMenuW(AfxGetResourceHandle(), MAKEINTRESOURCEW(uiMenuResId));
