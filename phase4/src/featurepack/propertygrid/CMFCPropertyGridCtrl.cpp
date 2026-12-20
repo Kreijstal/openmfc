@@ -27,11 +27,8 @@ extern "C" void MS_ABI impl__OnDrawValue_CMFCPropertyGridProperty__UEAAXPEAVCDC_
 //     +0x678 CMFCPropertyGridProperty* m_pSel -> state->current
 //     +0x5a4 int m_nDescrRows            -> state->descriptionRows
 //     +0x684..+0x69c seven COLORREFs     -> state->customColors[0..6]
-// The window-level members below have no home anywhere, so this file keeps
-// them in a second per-instance side table (PropertyGridWndState), erased by
-// the destructor.  Retail member map, as established from the ctor and the
-// handlers that read them:
-//     +0x0e8 CToolTipCtrl m_ToolTip              (no OpenMFC counterpart)
+// The same side table records window resources and layout metrics.
+//     +0x0e8 CToolTipCtrl m_ToolTip
 //     +0x208 CMFCHeaderCtrl m_wndHeader          (vslot 91 returns &this->+0x208)
 //     +0x348 CMFCPropertyGridToolTipCtrl m_IPToolTip
 //     +0x460 CScrollBar m_wndScrollVert
@@ -58,11 +55,7 @@ extern "C" void MS_ABI impl__OnDrawValue_CMFCPropertyGridProperty__UEAAXPEAVCDC_
 //     +0x100 CWnd* m_pWndInPlace  +0x108 CComboBox* m_pWndCombo
 //     +0x118 CMFCPropertyGridCtrl* m_pWndList  +0x120 m_pParent
 //     +0x128 CList m_lstSubItems (head +0x130, tail +0x138, count +0x140)
-// OpenMFC's property has no m_Rect / m_rectButton / m_bInPlaceEdit /
-// m_pWndInPlace / m_pWndCombo / m_bGroup; the substitutions each handler makes
-// for those are stated at the handler.  In particular OpenMFC never creates an
-// in-place edit window, so every retail path that starts with
-// `if (pProp->m_pWndInPlace == NULL) return;` is taken as the early return.
+// PropertyGridPropertyState holds the row, flags and owned child windows.
 //
 // Property vtable slots (mfc140u vftable 0x1802fb460) dispatched below, all
 // through the sibling's impl__ thunks (the OpenMFC vtable is not the retail
@@ -98,7 +91,6 @@ extern "C" void MS_ABI impl__TrackToolTip_CMFCPropertyGridCtrl__IEAAXVCPoint___Z
 //   core/window/Thunks.cpp     : Default@CWnd, OnSetFocus@CWnd, OnDestroy@CWnd,
 //                                OnGetObject@CWnd, SetFocus@CWnd
 //   core/window/CWnd.cpp       : FromHandle@CWnd, SendChildNotifyLastMsg@CWnd, OnNotify@CWnd
-//   core/runtime/CObject.cpp   : IsKindOf@CObject
 //   core/runtime/AFX_GLOBAL_DATA.cpp : Initialize@AFX_GLOBAL_DATA (a no-op here)
 //   core/runtime/Globals.cpp   : AfxFindResourceHandle, ?AFX_WM_PROPERTY_CHANGED@@3IA
 //   core/runtime/StaticData.cpp: ?m_pActivePopupMenu@CMFCPopupMenu@@ (?m_pVisManager@
@@ -110,14 +102,11 @@ extern "C" void MS_ABI impl__TrackToolTip_CMFCPropertyGridCtrl__IEAAXVCPoint___Z
 //                                blob), ReadBoolProp
 //   featurepack/controls/CTagManager.cpp : ??0CTagManager / ??1CTagManager / ExcludeTag
 //   featurepack/controls/CMFCControlContainer.cpp : UTF8ToString
-//   featurepack/propertygrid/RuntimeClasses.cpp : GetThisClass@CMFCPropertyGridColorProperty
 //   featurepack/propertygrid/CMFCPropertyGridProperty.cpp : OnClickButton / OnClickValue /
 //                                OnDblClk / PushChar / OnSetCursor / OnDrawDescription /
-//                                HasButton / OnCtlColor (placeholder-typed there)
+//                                HasButton / OnCtlColor
 //   featurepack/propertygrid/Thunks.cpp : Redraw@CMFCPropertyGridProperty
 //   core/window/CWnd.cpp       : PreTranslateMessage@CWnd
-//   featurepack/propertygrid/CMFCPropertyGridProperty.cpp : OnActivateByTab (typed there
-//                                with the same (this) list declared here)
 //   detail/CWinAppSupport.cpp  : impl__AfxGetThreadState
 extern "C" __int64 MS_ABI impl__Default_CWnd__IEAA_JXZ(CWnd* pThis);
 extern "C" void MS_ABI impl__OnSetFocus_CWnd__IEAAXPEAV1__Z(CWnd* pThis, void* pOldWnd);
@@ -127,7 +116,6 @@ extern "C" void* MS_ABI impl__SetFocus_CWnd__QEAAPEAV1_XZ(CWnd* pThis);
 extern "C" CWnd* MS_ABI impl__FromHandle_CWnd__SAPEAV1_PEAUHWND_____Z(HWND hWnd);
 extern "C" int MS_ABI impl__SendChildNotifyLastMsg_CWnd__QEAAHPEA_J_Z(CWnd* pThis, LONGLONG* pResult);
 extern "C" int MS_ABI impl__OnNotify_CWnd__MEAAH_K_JPEA_J_Z(CWnd* pThis, WPARAM wParam, LPARAM lParam, LRESULT* pResult);
-extern "C" int MS_ABI impl__IsKindOf_CObject__QEBAHPEBUCRuntimeClass___Z(const CObject* pThis, const CRuntimeClass* pClass);
 extern "C" void MS_ABI impl__Initialize_AFX_GLOBAL_DATA__QEAAXXZ();
 extern "C" HINSTANCE MS_ABI impl__AfxFindResourceHandle__YAPEAUHINSTANCE____PEB_W0_Z(const wchar_t* lpszResource, const wchar_t* lpszType);
 extern "C" unsigned int impl__AFX_WM_PROPERTY_CHANGED__3IA;
@@ -145,11 +133,8 @@ extern "C" int MS_ABI impl__ExcludeTag_CTagManager__QEAAHPEB_WAEAV__CStringT__WV
     void* pThis, const wchar_t* lpszTag, CString* pValue, int bTrim);
 extern "C" int MS_ABI impl__UTF8ToString_CMFCControlContainer__SAHPEBDAEAV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL__H_Z(
     const char* pszUTF8, CString* pStrResult, int cbUTF8);
-extern "C" CRuntimeClass* MS_ABI impl__GetThisClass_CMFCPropertyGridColorProperty__SAPEAUCRuntimeClass__XZ();
 extern "C" void MS_ABI impl__OnClickButton_CMFCPropertyGridProperty__UEAAXVCPoint___Z(CMFCPropertyGridProperty* pThis, CPoint point);
 extern "C" int MS_ABI impl__OnUpdateValue_CMFCPropertyGridProperty__UEAAHXZ(CMFCPropertyGridProperty* pThis);
-extern "C" void MS_ABI impl__FormatProperty_CMFCPropertyGridProperty__UEAA_AV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL__XZ(
-    CString* pRet, CMFCPropertyGridProperty* pThis);
 extern "C" void MS_ABI impl__Expand_CMFCPropertyGridProperty__QEAAXH_Z(
     CMFCPropertyGridProperty* pThis, int bExpand);
 extern "C" void MS_ABI impl__AdjustLayout_CMFCPropertyGridCtrl__UEAAXXZ(CMFCPropertyGridCtrl* pThis);
@@ -162,7 +147,6 @@ extern "C" void MS_ABI impl__OnDrawDescription_CMFCPropertyGridProperty__UEAAXPE
 extern "C" int MS_ABI impl__HasButton_CMFCPropertyGridProperty__MEBAHXZ(CMFCPropertyGridProperty* pThis);
 extern "C" void MS_ABI impl__Redraw_CMFCPropertyGridProperty__QEAAXXZ(CMFCPropertyGridProperty* pThis);
 extern "C" int MS_ABI impl__PreTranslateMessage_CWnd__UEAAHPEAUtagMSG___Z(CWnd* pThis, MSG* pMsg);
-extern "C" int MS_ABI impl__OnActivateByTab_CMFCPropertyGridProperty__MEAAHXZ(CMFCPropertyGridProperty* pThis);
 // _AFX_THREAD_STATE is only forward-declared by afxwin.h; its definition lives in
 // detail/CWinAppSupport.h, which cannot be included here because that header
 // also carries top-level asm(".set") aliases that add undefined C++ symbols to
@@ -174,81 +158,71 @@ extern "C" CClientDC* MS_ABI impl___0CClientDC__QEAA_PEAVCWnd___Z(CClientDC* pTh
 extern "C" void MS_ABI impl___1CClientDC__UEAA_XZ(CClientDC* pThis);
 extern "C" void MS_ABI impl__SetColor_CMFCPropertyGridColorProperty__QEAAXK_Z(void* pThis, unsigned long color);
 extern "C" int MS_ABI impl__OnUpdateValue_CMFCPropertyGridColorProperty__UEAAHXZ(void* pThis);
-// The sibling defines this one with the auto-generated list `(void** p0, unsigned p1)`
-// (no `this`); it is a `return nullptr` stub, so the extra argument is harmless.
-// Its real signature per the mangled name is the one declared here.
+extern "C" const wchar_t* MS_ABI impl__AfxRegisterWndClass__YAPEB_WIPEAUHICON____PEAUHBRUSH____0_Z(UINT, HCURSOR, HBRUSH, HICON);
+extern "C" CDC* MS_ABI impl__FromHandle_CDC__SAPEAV1_PEAUHDC_____Z(HDC);
+extern "C" int MS_ABI impl__OnEdit_CMFCPropertyGridProperty__UEAAHPEAUtagPOINT___Z(CMFCPropertyGridProperty*, POINT*);
+extern "C" int MS_ABI impl__EndEditItem_CMFCPropertyGridCtrl__UEAAHH_Z(CMFCPropertyGridCtrl*, int);
+extern "C" void MS_ABI impl__EnsureVisible_CMFCPropertyGridCtrl__QEAAXPEAVCMFCPropertyGridProperty__H_Z(CMFCPropertyGridCtrl*, CMFCPropertyGridProperty*, int);
+extern "C" void MS_ABI impl__InitHeader_CMFCPropertyGridCtrl__UEAAXXZ(CMFCPropertyGridCtrl*);
+extern "C" void MS_ABI impl__SetScrollSizes_CMFCPropertyGridCtrl__IEAAXXZ(CMFCPropertyGridCtrl*);
+extern "C" void MS_ABI impl__Reposition_CMFCPropertyGridProperty__IEAAXAEAH_Z(CMFCPropertyGridProperty*, int*);
+extern "C" int MS_ABI impl__ProcessClipboardAccelerators_CMFCPropertyGridCtrl__MEAAHI_Z(CMFCPropertyGridCtrl*, unsigned);
+extern "C" int MS_ABI impl__OnRotateListValue_CMFCPropertyGridProperty__MEAAHH_Z(CMFCPropertyGridProperty*, int);
+extern "C" CMFCPropertyGridProperty* MS_ABI impl__HitTest_CMFCPropertyGridProperty__QEAAPEAV1_VCPoint__PEAW4ClickArea_1__Z(CMFCPropertyGridProperty*, CPoint, int*);
+extern "C" void MS_ABI impl__OnDrawValue_CMFCPropertyGridColorProperty__UEAAXPEAVCDC__VCRect___Z(void*, CDC*, CRect);
+extern "C" void MS_ABI impl__OnDrawDescription_CMFCPropertyGridCtrl__MEAAXPEAVCDC__VCRect___Z(CMFCPropertyGridCtrl*, CDC*, CRect);
+extern "C" void MS_ABI impl__OnDrawExpandBox_CMFCPropertyGridProperty__UEAAXPEAVCDC__VCRect___Z(CMFCPropertyGridProperty*, CDC*, CRect);
+void CloseGridColorPopup(CMFCPropertyGridProperty*);
 extern "C" HBRUSH MS_ABI impl__OnCtlColor_CMFCPropertyGridProperty__MEAAPEAUHBRUSH____PEAVCDC__I_Z(
     CMFCPropertyGridProperty* pThis, CDC* pDC, unsigned int nCtlColor);
 
 namespace {
 
-// Window-level retail members (see the map above) that have no home in
-// OpenMFC's object.  Defaults are the retail ctor's values except where noted.
-struct PropertyGridWndState {
-    HFONT hFont = nullptr;                 // +0x578 m_hFont (not owned)
-    HFONT hFontBold = nullptr;             // +0x580 CFont m_fontBold: only its HFONT, owned here
-    BOOL bHeaderCtrl = TRUE;               // +0x548
-    BOOL bVSDotNetLook = FALSE;            // +0x558
-    BOOL bMarkModifiedProperties = FALSE;  // +0x55c
-    int nDescrHeight = -1;                 // +0x5a0
-    int nHeaderHeight = 0;                 // +0x5b8 (retail AdjustLayout fills it; OpenMFC's does not)
-    // +0x5bc m_nRowHeight: retail AdjustLayout derives it from the font; OpenMFC's
-    // AdjustLayout (above) computes no geometry and PropertyGridItemRect
-    // (detail/MfccoreSupport.cpp) lays rows out at a fixed 18, so start there.
-    int nRowHeight = 18;
-    // +0x5c0 m_nLeftColumnWidth: retail ctor 0, set by AdjustLayout/OnSize.  This
-    // file's HitTest splits name/value at x == 120, so start from the same value
-    // so the splitter hit-tests below agree with it until OnSize/OnLButtonUp run.
-    int nLeftColumnWidth = 120;
-    int nVertScrollOffset = 0;             // +0x5c4
-    int nVertScrollTotal = 0;              // +0x5c8 (never raised: no scroll layout here)
-    int nVertScrollPage = 0;               // +0x5cc (never raised: no scroll layout here)
-    BOOL bTracking = FALSE;                // +0x5f0
-    BOOL bTrackingDescr = FALSE;           // +0x5f4
-    BOOL bFocused = FALSE;                 // +0x5f8
-    BOOL bControlBarColors = FALSE;        // +0x5fc
-    BOOL bShowDragContext = TRUE;          // +0x604 (name inferred from its use in TrackHeader; retail ctor 1)
-    RECT rectTrackHeader = {0, 0, 0, 0};   // +0x5d0 m_rectTrackHeader (TrackHeader 0xc7da0)
-    RECT rectTrackDescr = {0, 0, 0, 0};    // +0x5e0 m_rectTrackDescr  (TrackDescr 0xc7f60)
-};
-
-// Share native thread storage with the window-creation hooks.
-using AfxThreadStateMirror=_AFX_THREAD_STATE;
-
-// Kept as a hand-rolled singly-linked list rather than a std::unordered_map:
-// the map would pull libstdc++ rehash/throw helpers into this object that the
-// campaign's link audit (checkfile.sh) rejects as new undefined symbols.
-struct PropertyGridWndStateNode {
-    const CMFCPropertyGridCtrl* pCtrl;
-    PropertyGridWndState state;
-    PropertyGridWndStateNode* pNext;
-};
-thread_local PropertyGridWndStateNode* g_propertyGridWndStates = nullptr;
-
-PropertyGridWndStateNode* FindWndStateNode(const CMFCPropertyGridCtrl* pCtrl) {
-    for (PropertyGridWndStateNode* p = g_propertyGridWndStates; p != nullptr; p = p->pNext) {
-        if (p->pCtrl == pCtrl) return p;
-    }
-    return nullptr;
+using AfxThreadStateMirror = _AFX_THREAD_STATE;
+using PropertyGridWndState = PropertyGridCtrlState;
+PropertyGridWndState& WndState(const CMFCPropertyGridCtrl* ctrl) {
+    return EnsurePropertyGridCtrlState(ctrl);
 }
-PropertyGridWndState& WndState(const CMFCPropertyGridCtrl* pCtrl) {
-    if (PropertyGridWndStateNode* p = FindWndStateNode(pCtrl)) return p->state;
-    PropertyGridWndStateNode* p = new PropertyGridWndStateNode{pCtrl, PropertyGridWndState(), g_propertyGridWndStates};
-    g_propertyGridWndStates = p;
-    return p->state;
+
+void ReleaseGridWindows(PropertyGridCtrlState& grid) {
+    if (grid.toolTip) ::DestroyWindow(grid.toolTip);
+    grid.toolTip = nullptr;
+    grid.toolCount = 0;
+    grid.trackedText.clear();
+    if (grid.header) ::DestroyWindow(grid.header);
+    grid.header = nullptr;
+    grid.scrollBar.reset();
 }
-// Destructor hook: releases the owned bold font and drops the node.
-void EraseWndState(const CMFCPropertyGridCtrl* pCtrl) {
-    PropertyGridWndStateNode** pp = &g_propertyGridWndStates;
-    while (*pp != nullptr) {
-        if ((*pp)->pCtrl == pCtrl) {
-            PropertyGridWndStateNode* dead = *pp;
-            *pp = dead->pNext;
-            if (dead->state.hFontBold != nullptr) ::DeleteObject(dead->state.hFontBold);
-            delete dead;
-            return;
-        }
-        pp = &(*pp)->pNext;
+
+TOOLINFOW ToolInfo(HWND owner, UINT_PTR id) {
+    TOOLINFOW tool{};
+    tool.cbSize = sizeof(tool);
+    tool.hwnd = owner;
+    tool.uId = id;
+    return tool;
+}
+
+void HideTrackedTip(CMFCPropertyGridCtrl* ctrl) {
+    auto* grid = FindMutablePropertyGridCtrlState(ctrl);
+    if (!grid || !grid->toolTip || grid->trackedText.empty()) return;
+    auto tool = ToolInfo(ctrl->m_hWnd, 0);
+    ::SendMessageW(grid->toolTip, TTM_TRACKACTIVATE, FALSE, reinterpret_cast<LPARAM>(&tool));
+    grid->trackedText.clear();
+}
+
+void EditorLostFocus(CMFCPropertyGridCtrl* ctrl, bool combo) {
+    auto* grid = FindMutablePropertyGridCtrlState(ctrl);
+    auto* item = grid ? FindMutablePropertyGridPropertyState(grid->current) : nullptr;
+    if (!item || item->buttonDown || item->endingEdit || !grid->current->IsEnabled()) return;
+    CWnd* child = (combo ? item->combo : item->edit).get();
+    HWND focus = ::GetFocus();
+    if (!child || ::IsChild(ctrl->m_hWnd, focus)) return;
+    HWND editor = child->GetSafeHwnd();
+    if (!impl__EndEditItem_CMFCPropertyGridCtrl__UEAAHH_Z(ctrl, TRUE)) {
+        if (::IsWindow(editor)) ::SetFocus(editor);
+    } else if (auto* live = FindMutablePropertyGridCtrlState(ctrl)) {
+        live->bFocused = focus == ctrl->m_hWnd;
+        ctrl->Invalidate(FALSE);
     }
 }
 
@@ -265,27 +239,19 @@ BOOL DescriptionAreaOf(const CMFCPropertyGridCtrl* pCtrl) {
     return (state && state->descriptionRows > 0) ? TRUE : FALSE;
 }
 
-// m_rectList (+0x590): retail AdjustLayout derives it from the client rect minus
-// the header and description area.  OpenMFC's AdjustLayout computes no geometry
-// and PropertyGridItemRect treats the whole client area as the list, so the
-// client rect is the list rect here.
-CRect ListRectOf(const CMFCPropertyGridCtrl* pCtrl) {
-    RECT rc = {0, 0, 0, 0};
-    if (pCtrl && pCtrl->GetSafeHwnd()) ::GetClientRect(pCtrl->GetSafeHwnd(), &rc);
-    return CRect(rc);
+CRect ListRectOf(const CMFCPropertyGridCtrl* ctrl) {
+    const auto* grid = FindPropertyGridCtrlState(ctrl);
+    return grid ? grid->listRect : CRect{};
 }
 
-// pProp->m_Rect (+0x44): OpenMFC keeps no per-property rect; PropertyGridItemRect
-// is what this file's drawing and accessibility code use for the same purpose.
-CRect PropRectOf(CMFCPropertyGridCtrl* pCtrl, CMFCPropertyGridProperty* pProp) {
-    return PropertyGridItemRect(pCtrl, PropertyGridChildIDFromProperty(pCtrl, pProp));
+CRect PropRectOf(CMFCPropertyGridCtrl* ctrl, CMFCPropertyGridProperty* prop) {
+    const auto* item = FindPropertyGridPropertyState(prop);
+    return item && item->owner == ctrl ? item->row : CRect{};
 }
 
-// pProp->m_bGroup (+0x70): OpenMFC's property has no group flag (the
-// (name, data, rowHeight) ctor that sets it is the sibling's); a property with
-// sub-items is the closest observable equivalent.
-BOOL IsGroupOf(const CMFCPropertyGridProperty* pProp) {
-    return (pProp && pProp->GetSubItemsCount() > 0) ? TRUE : FALSE;
+BOOL IsGroupOf(const CMFCPropertyGridProperty* prop) {
+    const auto* item = FindPropertyGridPropertyState(prop);
+    return item && (item->kind == PropertyGridKind::Group || !item->subItems.empty());
 }
 
 int IndexOfVisible(const std::vector<CMFCPropertyGridProperty*>& items, const CMFCPropertyGridProperty* pProp) {
@@ -336,15 +302,16 @@ inline HCURSOR LoadAfxCursor(WORD id) {
 // Retail loads the two splitter cursors lazily in Init (0xc6390 mfc140u):
 //     if (afxGlobalData.m_hcurStretch == NULL)     m_hcurStretch     = AfxGetApp()->LoadCursor(AFX_IDC_HSPLITBAR);
 //     if (afxGlobalData.m_hcurStretchVert == NULL) m_hcurStretchVert = AfxGetApp()->LoadCursor(AFX_IDC_VSPLITBAR);
-// DEVIATION: this file's Init (above) predates this and does not, so OnSetCursor
-// runs the same lazy load before reading the slots.
+// Use the standard sizing cursors if the client has no MFC cursor resources.
 inline void EnsureSplitterCursors() {
     EnsureGlobalDataInitialized();
     if (GlobalDataPtr(kGlobalDataCurStretch) == nullptr) {
-        SetGlobalDataPtr(kGlobalDataCurStretch, LoadAfxCursor(kIdcHSplitBar));
+        auto cursor = LoadAfxCursor(kIdcHSplitBar);
+        SetGlobalDataPtr(kGlobalDataCurStretch, cursor ? cursor : ::LoadCursorW(nullptr, IDC_SIZEWE));
     }
     if (GlobalDataPtr(kGlobalDataCurStretchV) == nullptr) {
-        SetGlobalDataPtr(kGlobalDataCurStretchV, LoadAfxCursor(kIdcVSplitBar));
+        auto cursor = LoadAfxCursor(kIdcVSplitBar);
+        SetGlobalDataPtr(kGlobalDataCurStretchV, cursor ? cursor : ::LoadCursorW(nullptr, IDC_SIZENS));
     }
 }
 
@@ -377,47 +344,39 @@ struct WaitCursorScope {
     }
 };
 
-// The `CString strPrev = pSel->FormatProperty(); CWaitCursor wait;
-// pSel->OnClickButton(pt); if (strPrev != pSel->FormatProperty())
-// OnPropertyChanged(pSel);` sequence (retail compares the two buffers with
-// wcscmp, i.e. CString::operator!=) shared by OnClickButton (0xc8fd0), two
-// OnKeyDown arms (0xca3c0) and the WM_SYSKEYDOWN arm of PreTranslateMessage
-// (0xc91b0), all mfc140u.  In every one of them retail takes strPrev BEFORE
-// BeginWaitCursor (FormatProperty at vslot 0x58, then ?AfxGetModuleState@@ +
-// ?BeginWaitCursor@CCmdTarget@@), so the wait-cursor scope lives here, after
-// the first FormatProperty, and EndWaitCursor runs after OnPropertyChanged as
-// the CWaitCursor destructor does. DEVIATION: the property thunks below use
-// OpenMFC's property vptr; CMFCPropertyGridColorProperty keeps the base vptr,
-// so its retail FormatProperty / OnClickButton overrides are not selected.
-struct FormattedPropertyValue {
-    alignas(CString) unsigned char storage[sizeof(CString)];
-    bool initialized = false;
-
-    CString* Get() { return reinterpret_cast<CString*>(storage); }
-    void Format(CMFCPropertyGridProperty* pProp) {
-        impl__FormatProperty_CMFCPropertyGridProperty__UEAA_AV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL__XZ(
-            Get(), pProp);
-        initialized = true;
-    }
-    ~FormattedPropertyValue() {
-        if (initialized) Get()->~CString();
-    }
-};
-
-void ClickButtonAndNotify(CMFCPropertyGridCtrl* pThis, CMFCPropertyGridProperty* pProp, CPoint point) {
-    FormattedPropertyValue strPrev;
-    strPrev.Format(pProp);
+void ClickButtonAndNotify(CMFCPropertyGridCtrl* ctrl, CMFCPropertyGridProperty* prop, CPoint point) {
+    const auto* item = FindPropertyGridPropertyState(prop);
+    if (!item || !item->HasButton()) return;
+    const auto kind = item->kind;
+    const CString before = prop->CMFCPropertyGridProperty::FormatProperty();
     WaitCursorScope wait;
-    impl__OnClickButton_CMFCPropertyGridProperty__UEAAXVCPoint___Z(pProp, point);
-    FormattedPropertyValue strNew;
-    strNew.Format(pProp);
-    if (strPrev.Get()->Compare(*strNew.Get()) != 0) {
-        impl__OnPropertyChanged_CMFCPropertyGridCtrl__UEBAXPEAVCMFCPropertyGridProperty___Z(pThis, pProp);
-    }
+    impl__OnClickButton_CMFCPropertyGridProperty__UEAAXVCPoint___Z(prop, point);
+    // The font dialog and color palette notify on selection themselves.
+    if (kind == PropertyGridKind::File && CurSelOf(ctrl) == prop &&
+        before != prop->CMFCPropertyGridProperty::FormatProperty())
+        impl__OnPropertyChanged_CMFCPropertyGridCtrl__UEBAXPEAVCMFCPropertyGridProperty___Z(ctrl, prop);
 }
 
 } // namespace
 
+// Tool zero is the tracking tooltip for clipped text. Numbered callback
+// tools cover the name and value cells currently visible in the viewport.
+void AddGridTools(CMFCPropertyGridCtrl* ctrl, const CRect& row) {
+    auto& grid = WndState(ctrl);
+    if (!grid.toolTip) return;
+    RECT visible{};
+    if (!::IntersectRect(&visible, row, grid.listRect)) return;
+    for (int col = 0; col < 2; ++col) {
+        auto tool = ToolInfo(ctrl->m_hWnd, grid.toolCount + 1);
+        tool.rect = visible;
+        const int split = grid.listRect.left + grid.nLeftColumnWidth;
+        if (col) tool.rect.left = split;
+        else tool.rect.right = split;
+        if (::IsRectEmpty(&tool.rect)) continue;
+        tool.lpszText = LPSTR_TEXTCALLBACKW;
+        if (::SendMessageW(grid.toolTip, TTM_ADDTOOLW, 0, reinterpret_cast<LPARAM>(&tool))) ++grid.toolCount;
+    }
+}
 
 // Symbol: ?get_accChildCount@CMFCPropertyGridCtrl@@UEAAJPEAJ@Z
 extern "C" HRESULT MS_ABI impl__get_accChildCount_CMFCPropertyGridCtrl__UEAAJPEAJ_Z(
@@ -453,7 +412,7 @@ extern "C" HRESULT MS_ABI impl__get_accValue_CMFCPropertyGridCtrl__UEAAJUtagVARI
     CMFCPropertyGridProperty* prop = childID == CHILDID_SELF ? (FindPropertyGridCtrlState(pThis) ? FindPropertyGridCtrlState(pThis)->current : nullptr)
                                                              : PropertyGridPropertyFromChildID(pThis, childID);
     if (!prop) return S_FALSE;
-    CString value = prop->FormatProperty();
+    CString value = prop->CMFCPropertyGridProperty::FormatProperty();
     return AllocPropertyGridString(static_cast<const wchar_t*>(value), pszValue);
 }
 // Symbol: ?get_accDescription@CMFCPropertyGridCtrl@@UEAAJUtagVARIANT@@PEAPEA_W@Z
@@ -572,57 +531,135 @@ extern "C" HRESULT MS_ABI impl__get_accKeyboardShortcut_CMFCPropertyGridCtrl__UE
 // Symbol: ?EditItem@CMFCPropertyGridCtrl@@UEAAHPEAVCMFCPropertyGridProperty@@PEAUtagPOINT@@@Z
 extern "C" int MS_ABI impl__EditItem_CMFCPropertyGridCtrl__UEAAHPEAVCMFCPropertyGridProperty__PEAUtagPOINT___Z(
     CMFCPropertyGridCtrl* pThis, CMFCPropertyGridProperty* pProp, POINT* point) {
-    (void)point;
-    if (!pThis || !pProp || !pProp->IsEnabled()) return FALSE;
-    pThis->SetCurSel(pProp, TRUE);
-    return TRUE;
+    const auto* item = FindPropertyGridPropertyState(pProp);
+    if (!pThis || !item || item->owner != pThis || !pProp->IsEnabled() ||
+        !pProp->IsVisible() || IsGroupOf(pProp)) return FALSE;
+    HideTrackedTip(pThis);
+    impl__EnsureVisible_CMFCPropertyGridCtrl__QEAAXPEAVCMFCPropertyGridProperty__H_Z(pThis, pProp, TRUE);
+    return impl__OnEdit_CMFCPropertyGridProperty__UEAAHPEAUtagPOINT___Z(pProp, point);
 }
 // Symbol: ?EndEditItem@CMFCPropertyGridCtrl@@UEAAHH@Z
 extern "C" int MS_ABI impl__EndEditItem_CMFCPropertyGridCtrl__UEAAHH_Z(CMFCPropertyGridCtrl* pThis, int bUpdateData) {
-    const PropertyGridCtrlState* state = FindPropertyGridCtrlState(pThis);
-    if (!state || !state->current) return FALSE;
-    return bUpdateData ? state->current->OnUpdateValue() : state->current->OnEndEdit();
+    auto* prop = CurSelOf(pThis);
+    auto* item = FindMutablePropertyGridPropertyState(prop);
+    if (!item || !item->edit || item->endingEdit) return TRUE;
+    item->endingEdit = true;
+    const BOOL valid = !bUpdateData || prop->CMFCPropertyGridProperty::OnUpdateValue();
+    // AFX_WM_PROPERTY_CHANGED is synchronous and may delete this property.
+    if (FindPropertyGridPropertyState(prop) != item) return TRUE;
+    if (valid) prop->CMFCPropertyGridProperty::OnEndEdit();
+    item->endingEdit = false;
+    return valid;
 }
 // Symbol: ?EnsureVisible@CMFCPropertyGridCtrl@@QEAAXPEAVCMFCPropertyGridProperty@@H@Z
 extern "C" void MS_ABI impl__EnsureVisible_CMFCPropertyGridCtrl__QEAAXPEAVCMFCPropertyGridProperty__H_Z(
     CMFCPropertyGridCtrl* pThis, CMFCPropertyGridProperty* pProp, int bExpandParents) {
-    if (!pThis || !pProp) return;
-    if (bExpandParents) {
-        PropertyGridPropertyState* state = FindMutablePropertyGridPropertyState(pProp);
-        while (state && state->parent) {
-            state->parent->Expand(TRUE);
-            state = FindMutablePropertyGridPropertyState(state->parent);
+    const auto* item = FindPropertyGridPropertyState(pProp);
+    if (!pThis || !item || item->owner != pThis) return;
+    auto& grid = WndState(pThis);
+    if (bExpandParents && !grid.alphabeticMode) {
+        for (auto* parent = item->parent; parent; ) {
+            if (!parent->IsExpanded()) parent->Expand(TRUE);
+            const auto* ancestor = FindPropertyGridPropertyState(parent);
+            parent = ancestor ? ancestor->parent : nullptr;
         }
     }
-    pThis->SetCurSel(pProp, TRUE);
+    if (item->row.IsRectEmpty()) pThis->AdjustLayout();
+    if (!grid.nRowHeight || item->row.IsRectEmpty()) return;
+    // The first row starts one pixel above the list. A partially visible
+    // target needs a single line scroll, while a distant one needs a jump.
+    const int top = grid.listRect.top - 1, bottom = grid.listRect.bottom;
+    const auto& row = item->row;
+    if (row.top >= top && row.bottom <= bottom) return;
+    if (row.top < top && row.bottom >= top)
+        impl__OnVScroll_CMFCPropertyGridCtrl__IEAAXIIPEAVCScrollBar___Z(pThis, SB_LINEUP, 0, nullptr);
+    else if (row.bottom > bottom && row.top <= bottom)
+        impl__OnVScroll_CMFCPropertyGridCtrl__IEAAXIIPEAVCScrollBar___Z(pThis, SB_LINEDOWN, 0, nullptr);
+    else {
+        const int index = grid.nVertScrollOffset + (row.top - top) / grid.nRowHeight;
+        impl__OnVScroll_CMFCPropertyGridCtrl__IEAAXIIPEAVCScrollBar___Z(pThis, SB_THUMBPOSITION, index, nullptr);
+    }
 }
 // Symbol: ?HitTest@CMFCPropertyGridCtrl@@QEBAPEAVCMFCPropertyGridProperty@@VCPoint@@PEAW4ClickArea@2@H@Z
 extern "C" CMFCPropertyGridProperty* MS_ABI impl__HitTest_CMFCPropertyGridCtrl__QEBAPEAVCMFCPropertyGridProperty__VCPoint__PEAW4ClickArea_2_H_Z(
     CMFCPropertyGridCtrl* pThis, CPoint point, int* pClickArea, int) {
-    if (pClickArea) *pClickArea = point.x < 120 ? 1 : 2;
-    return PropertyGridHitTestByPoint(pThis, point);
+    auto* hit = PropertyGridHitTestByPoint(pThis, point);
+    return hit ? impl__HitTest_CMFCPropertyGridProperty__QEAAPEAV1_VCPoint__PEAW4ClickArea_1__Z(hit, point, pClickArea) : nullptr;
 }
 // Symbol: ?OnDrawProperty@CMFCPropertyGridCtrl@@UEBAHPEAVCDC@@PEAVCMFCPropertyGridProperty@@@Z
 extern "C" int MS_ABI impl__OnDrawProperty_CMFCPropertyGridCtrl__UEBAHPEAVCDC__PEAVCMFCPropertyGridProperty___Z(
     CMFCPropertyGridCtrl* pThis, CDC* pDC, CMFCPropertyGridProperty* pProp) {
-    if (!pDC || !pDC->GetSafeHdc() || !pProp) return FALSE;
-    int childID = PropertyGridChildIDFromProperty(pThis, pProp);
-    CRect rect = PropertyGridItemRect(pThis, childID);
-    COLORREF back = pProp->IsEnabled() ? ::GetSysColor(COLOR_WINDOW) : ::GetSysColor(COLOR_BTNFACE);
-    ::SetBkColor(pDC->GetSafeHdc(), back);
-    RECT nativeRect = NativeRect(rect);
-    ::ExtTextOutW(pDC->GetSafeHdc(), 0, 0, ETO_OPAQUE, &nativeRect, nullptr, 0, nullptr);
-    CRect nameRect(rect.left + 4 + pProp->GetHierarchyLevel() * 12, rect.top, rect.left + rect.Width() / 2, rect.bottom);
-    CRect valueRect(rect.left + rect.Width() / 2 + 4, rect.top, rect.right - 2, rect.bottom);
-    impl__OnDrawName_CMFCPropertyGridProperty__UEAAXPEAVCDC__VCRect___Z(pProp, pDC, nameRect);
-    impl__OnDrawValue_CMFCPropertyGridProperty__UEAAXPEAVCDC__VCRect___Z(pProp, pDC, valueRect);
+    const auto* grid = FindPropertyGridCtrlState(pThis);
+    const auto* item = FindPropertyGridPropertyState(pProp);
+    if (!grid || !item || !pDC || !pDC->GetSafeHdc()) return FALSE;
+    CRect rect = item->row;
+    if (rect.IsRectEmpty() || rect.bottom <= grid->listRect.top || rect.top >= grid->listRect.bottom) return FALSE;
+    HDC dc = pDC->GetSafeHdc();
+    const int saved = ::SaveDC(dc);
+    const bool group = IsGroupOf(pProp);
+    const bool selected = grid->current == pProp;
+    const int split = grid->listRect.left + grid->nLeftColumnWidth;
+    COLORREF back = grid->customColors[group ? 2 : 0], text = grid->customColors[group ? 3 : 1];
+    if (back == CLR_NONE) back = ::GetSysColor(group || !pProp->IsEnabled() ? COLOR_BTNFACE : COLOR_WINDOW);
+    if (text == CLR_NONE) text = ::GetSysColor(pProp->IsEnabled() ? COLOR_WINDOWTEXT : COLOR_GRAYTEXT);
+    ::SetBkColor(dc, back);
+    ::SetTextColor(dc, text);
+    ::SetBkMode(dc, TRANSPARENT);
+    ::ExtTextOutW(dc, 0, 0, ETO_OPAQUE, rect, nullptr, 0, nullptr);
+    CRect name(rect.left, rect.top, group && grid->groupNameFullWidth ? rect.right : split, rect.bottom);
+    if (selected) {
+        ::FillRect(dc, name, ::GetSysColorBrush(COLOR_HIGHLIGHT));
+        ::SetTextColor(dc, ::GetSysColor(COLOR_HIGHLIGHTTEXT));
+    }
+    if (group) {
+        CRect box(name.left + 3, name.top + 3, name.left + grid->nRowHeight - 3, name.bottom - 3);
+        impl__OnDrawExpandBox_CMFCPropertyGridProperty__UEAAXPEAVCDC__VCRect___Z(pProp, pDC, box);
+        name.left += grid->nRowHeight;
+    }
+    name.left += 4;
+    impl__OnDrawName_CMFCPropertyGridProperty__UEAAXPEAVCDC__VCRect___Z(pProp, pDC, name);
+    if (!group) {
+        ::SetTextColor(dc, text);
+        if (grid->bMarkModifiedProperties && pProp->IsModified() && grid->hFontBold)
+            ::SelectObject(dc, grid->hFontBold);
+        CRect value(split + 4, rect.top, rect.right - 2, rect.bottom);
+        if (selected && !item->button.IsRectEmpty()) {
+            CRect button = item->button;
+            value.right = button.left;
+            const UINT pushed = item->buttonDown ? DFCS_PUSHED : 0;
+            if (item->hasList || item->kind == PropertyGridKind::Color)
+                ::DrawFrameControl(dc, button, DFC_SCROLL, DFCS_SCROLLCOMBOBOX | pushed);
+            else {
+                ::DrawFrameControl(dc, button, DFC_BUTTON, DFCS_BUTTONPUSH | pushed);
+                ::DrawTextW(dc, L"...", -1, button, DT_CENTER | DT_SINGLELINE | DT_VCENTER);
+            }
+        }
+        if (item->kind == PropertyGridKind::Color)
+            impl__OnDrawValue_CMFCPropertyGridColorProperty__UEAAXPEAVCDC__VCRect___Z(pProp, pDC, value);
+        else
+            impl__OnDrawValue_CMFCPropertyGridProperty__UEAAXPEAVCDC__VCRect___Z(pProp, pDC, value);
+    }
+    ::RestoreDC(dc, saved);
     return TRUE;
 }
 // Symbol: ?OnDraw@CMFCPropertyGridCtrl@@MEAAXPEAVCDC@@@Z
 extern "C" void MS_ABI impl__OnDraw_CMFCPropertyGridCtrl__MEAAXPEAVCDC___Z(CMFCPropertyGridCtrl* pThis, CDC* pDC) {
-    if (!pThis || !pDC || !pDC->GetSafeHdc()) return;
-    for (CMFCPropertyGridProperty* prop : VisiblePropertyGridItems(pThis)) {
+    const auto* grid = FindPropertyGridCtrlState(pThis);
+    if (!grid || !pDC || !pDC->GetSafeHdc()) return;
+    HDC dc = pDC->GetSafeHdc();
+    CRect client = grid->listRect;
+    if (pThis->m_hWnd) ::GetClientRect(pThis->m_hWnd, client);
+    ::FillRect(dc, client, grid->backgroundBrush ? grid->backgroundBrush : ::GetSysColorBrush(COLOR_WINDOW));
+    const auto& list = grid->listRect;
+    int saved = ::SaveDC(dc);
+    ::SelectObject(dc, grid->hFont ? grid->hFont : ::GetStockObject(DEFAULT_GUI_FONT));
+    ::IntersectClipRect(dc, list.left, list.top, list.right, list.bottom);
+    for (auto* prop : VisiblePropertyGridItems(pThis))
         impl__OnDrawProperty_CMFCPropertyGridCtrl__UEBAHPEAVCDC__PEAVCMFCPropertyGridProperty___Z(pThis, pDC, prop);
+    ::RestoreDC(dc, saved);
+    if (grid->descriptionRows > 0) {
+        client.top = list.bottom;
+        impl__OnDrawDescription_CMFCPropertyGridCtrl__MEAAXPEAVCDC__VCRect___Z(pThis, pDC, client);
     }
 }
 // Symbol: ?OnFillBackground@CMFCPropertyGridCtrl@@MEAAXPEAVCDC@@VCRect@@@Z
@@ -643,12 +680,15 @@ extern "C" void MS_ABI impl__SetCustomColors_CMFCPropertyGridCtrl__QEAAXKKKKKKK_
     PropertyGridCtrlState& state = EnsurePropertyGridCtrlState(pThis);
     COLORREF values[7] = {c1, c2, c3, c4, c5, c6, c7};
     std::copy(std::begin(values), std::end(values), std::begin(state.customColors));
+    if (state.backgroundBrush) ::DeleteObject(state.backgroundBrush);
+    state.backgroundBrush = c1 == CLR_NONE ? nullptr : ::CreateSolidBrush(c1);
+    if (pThis->m_hWnd) ::InvalidateRect(pThis->m_hWnd, nullptr, TRUE);
 }
 // Symbol: ?GetCustomColors@CMFCPropertyGridCtrl@@QEAAXAEAK000000@Z
 extern "C" void MS_ABI impl__GetCustomColors_CMFCPropertyGridCtrl__QEAAXAEAK000000_Z(
     CMFCPropertyGridCtrl* pThis, COLORREF* c1, COLORREF* c2, COLORREF* c3, COLORREF* c4, COLORREF* c5, COLORREF* c6, COLORREF* c7) {
     const PropertyGridCtrlState* state = FindPropertyGridCtrlState(pThis);
-    const COLORREF defaults[7] = {RGB(0, 0, 0), RGB(128, 128, 128), RGB(128, 0, 0), RGB(0, 128, 0), RGB(0, 0, 128), RGB(255, 255, 255), RGB(255, 255, 0)};
+    const COLORREF defaults[7] = {CLR_NONE, CLR_NONE, CLR_NONE, CLR_NONE, CLR_NONE, CLR_NONE, CLR_NONE};
     const COLORREF* colors = state ? state->customColors : defaults;
     if (c1) *c1 = colors[0];
     if (c2) *c2 = colors[1];
@@ -664,7 +704,24 @@ extern "C" void MS_ABI impl__EnableDescriptionArea_CMFCPropertyGridCtrl__QEAAXH_
 }
 // Symbol: ?Init@CMFCPropertyGridCtrl@@MEAAXXZ
 extern "C" void MS_ABI impl__Init_CMFCPropertyGridCtrl__MEAAXXZ(CMFCPropertyGridCtrl* pThis) {
-    if (pThis) EnsurePropertyGridCtrlState(pThis);
+    if (!pThis || !::IsWindow(pThis->m_hWnd)) return;
+    auto& grid = WndState(pThis);
+    impl__InitHeader_CMFCPropertyGridCtrl__UEAAXXZ(pThis);
+    if (!grid.scrollBar) {
+        auto bar = std::make_unique<CScrollBar>();
+        RECT rect{};
+        if (bar->Create(WS_CHILD | WS_VISIBLE | SBS_VERT, rect, pThis, 2)) grid.scrollBar = std::move(bar);
+    }
+    if (!grid.toolTip) {
+        grid.toolTip = ::CreateWindowExW(WS_EX_TOPMOST, TOOLTIPS_CLASSW, nullptr, WS_POPUP | TTS_ALWAYSTIP | TTS_NOPREFIX,
+                                         0, 0, 0, 0, pThis->m_hWnd, nullptr, nullptr, nullptr);
+        auto tool = ToolInfo(pThis->m_hWnd, 0);
+        tool.uFlags = TTF_TRACK | TTF_ABSOLUTE;
+        tool.lpszText = const_cast<wchar_t*>(L"");
+        ::SendMessageW(grid.toolTip, TTM_ADDTOOLW, 0, reinterpret_cast<LPARAM>(&tool));
+    }
+    impl__CreateBoldFont_CMFCPropertyGridCtrl__IEAAXXZ(pThis);
+    pThis->AdjustLayout();
 }
 // Symbol: ?NotifyAccessibility@CMFCPropertyGridCtrl@@MEAAXPEAVCMFCPropertyGridProperty@@@Z
 extern "C" void MS_ABI impl__NotifyAccessibility_CMFCPropertyGridCtrl__MEAAXPEAVCMFCPropertyGridProperty___Z(
@@ -681,27 +738,23 @@ CMFCPropertyGridCtrl::CMFCPropertyGridCtrl() {
     EnsurePropertyGridCtrlState(this);
 }
 CMFCPropertyGridCtrl::~CMFCPropertyGridCtrl() {
-    PropertyGridCtrlState* state = FindMutablePropertyGridCtrlState(this);
-    if (state) {
-        std::vector<CMFCPropertyGridProperty*> properties = state->properties;
-        state->properties.clear();
-        state->current = nullptr;
-        for (CMFCPropertyGridProperty* prop : properties) {
-            SetPropertyGridOwnerRecursive(prop, nullptr);
-            delete prop;
-        }
+    if (m_hWnd) DestroyWindow();
+    if (auto* grid = FindMutablePropertyGridCtrlState(this)) {
+        ReleaseGridWindows(*grid);
+        if (grid->hFontBold) ::DeleteObject(grid->hFontBold);
+        if (grid->backgroundBrush) ::DeleteObject(grid->backgroundBrush);
+        auto properties = std::move(grid->properties);
+        grid->current = nullptr;
+        for (auto* prop : properties) delete prop;
     }
     g_propertyGridCtrlStates.erase(this);
-    // Window-level side table (see PropertyGridWndState above): the bold font is
-    // the only owned handle in it (retail: CFont m_fontBold's own destructor).
-    EraseWndState(this);
 }
 BOOL CMFCPropertyGridCtrl::Create(DWORD dwStyle, const RECT& rect, CWnd* pParentWnd, UINT nID) {
-    EnsurePropertyGridCtrlState(this);
-    return CWnd::CreateEx(0, L"SysListView32", L"", dwStyle, rect.left, rect.top,
-                          rect.right - rect.left, rect.bottom - rect.top,
-                          pParentWnd ? pParentWnd->GetSafeHwnd() : nullptr,
-                          reinterpret_cast<HMENU>(static_cast<UINT_PTR>(nID)), this);
+    INITCOMMONCONTROLSEX init{sizeof(init), ICC_LISTVIEW_CLASSES | ICC_UPDOWN_CLASS | ICC_WIN95_CLASSES};
+    if (!::InitCommonControlsEx(&init)) return FALSE;
+    const wchar_t* cls = impl__AfxRegisterWndClass__YAPEB_WIPEAUHICON____PEAUHBRUSH____0_Z(
+        CS_DBLCLKS, ::LoadCursorW(nullptr, IDC_ARROW), nullptr, nullptr);
+    return cls && CWnd::CreateEx(0, cls, L"", dwStyle | WS_CLIPCHILDREN, rect, pParentWnd, nID, this);
 }
 int CMFCPropertyGridCtrl::AddProperty(CMFCPropertyGridProperty* pProp, int nPos, int bRedraw) {
     if (!pProp) return -1;
@@ -814,10 +867,60 @@ void CMFCPropertyGridCtrl::ExpandAll(BOOL bExpand) {
     TouchPropertyGridCtrl(this, TRUE);
 }
 void CMFCPropertyGridCtrl::AdjustLayout() {
-    ++EnsurePropertyGridCtrlState(this).layoutRevision;
-    Invalidate(FALSE);
+    auto& grid = WndState(this);
+    if (grid.adjustingLayout) return;
+    grid.adjustingLayout = true;
+    ++grid.layoutRevision;
+    if (m_hWnd) {
+        CRect client;
+        ::GetClientRect(m_hWnd, client);
+        HFONT font = grid.hFont ? grid.hFont : static_cast<HFONT>(::GetStockObject(DEFAULT_GUI_FONT));
+        HDC dc = ::GetDC(m_hWnd);
+        if (dc) {
+            HGDIOBJ old = ::SelectObject(dc, font);
+            TEXTMETRICW metrics{};
+            if (::GetTextMetricsW(dc, &metrics)) grid.nRowHeight = metrics.tmHeight + 4;
+            ::SelectObject(dc, old);
+            ::ReleaseDC(m_hWnd, dc);
+        }
+        grid.nHeaderHeight = grid.bHeaderCtrl && grid.header ? grid.nRowHeight + 4 : 0;
+        grid.listRect = client;
+        grid.listRect.top += grid.nHeaderHeight;
+        if (grid.descriptionRows > 0) {
+            int height = grid.nDescrHeight < 0 ? grid.descriptionRows * grid.nRowHeight + 8 : grid.nDescrHeight;
+            grid.listRect.bottom = std::max(grid.listRect.top, client.bottom - height);
+        }
+        impl__SetScrollSizes_CMFCPropertyGridCtrl__IEAAXXZ(this);
+        if (grid.scrollBar) {
+            if (grid.nVertScrollTotal) {
+                int width = ::GetSystemMetrics(SM_CXVSCROLL);
+                grid.listRect.right = std::max(grid.listRect.left, grid.listRect.right - width);
+                ::MoveWindow(grid.scrollBar->m_hWnd, grid.listRect.right, grid.listRect.top,
+                             width, std::max(0, grid.listRect.Height()), TRUE);
+            } else {
+                ::MoveWindow(grid.scrollBar->m_hWnd, 0, 0, 0, 0, TRUE);
+            }
+        }
+        grid.nLeftColumnWidth = std::max(0, std::min(grid.nLeftColumnWidth, grid.listRect.Width() - 5));
+        if (grid.header) {
+            ::SendMessageW(grid.header, WM_SETFONT, reinterpret_cast<WPARAM>(font), FALSE);
+            ::MoveWindow(grid.header, 0, 0, client.Width(), grid.nHeaderHeight, TRUE);
+            ::ShowWindow(grid.header, grid.bHeaderCtrl ? SW_SHOWNOACTIVATE : SW_HIDE);
+            for (int col = 0; col < 2; ++col) {
+                HDITEMW item{};
+                item.mask = HDI_WIDTH | HDI_TEXT;
+                item.cxy = col ? std::max(0, client.Width() - grid.nLeftColumnWidth - 2) : grid.nLeftColumnWidth + 2;
+                item.pszText = (col ? grid.rightCaption : grid.leftCaption).data();
+                ::SendMessageW(grid.header, HDM_SETITEMW, col, reinterpret_cast<LPARAM>(&item));
+            }
+        }
+    }
+    impl__ReposProperties_CMFCPropertyGridCtrl__IEAAXXZ(this);
+    grid.adjustingLayout = false;
+    if (m_hWnd) Invalidate(FALSE);
 }
 void CMFCPropertyGridCtrl::SetDescriptionRows(int nRows) {
+    EnsurePropertyGridCtrlState(this).nDescrHeight = -1;
     EnsurePropertyGridCtrlState(this).descriptionRows = (nRows < 0) ? 0 : nRows;
     TouchPropertyGridCtrl(this, TRUE);
 }
@@ -827,6 +930,10 @@ void CMFCPropertyGridCtrl::SetCurSel(CMFCPropertyGridProperty* pProp, BOOL bRedr
         const PropertyGridPropertyState* propState = FindPropertyGridPropertyState(pProp);
         if (!propState || propState->owner != this) return;
     }
+    if (state.current != pProp && !impl__EndEditItem_CMFCPropertyGridCtrl__UEAAHH_Z(this, TRUE)) return;
+    if (FindPropertyGridCtrlState(this) != &state) return;
+    const auto* item = FindPropertyGridPropertyState(pProp);
+    if (pProp && (!item || item->owner != this)) return;
     state.current = pProp;
     if (bRedraw) {
         TouchPropertyGridCtrl(this, FALSE);
@@ -843,11 +950,7 @@ void CMFCPropertyGridCtrl::ResetOriginalValues(BOOL bRedraw) {
     }
 }
 void CMFCPropertyGridCtrl::MarkModifiedProperties(BOOL bModified, BOOL bRedraw) {
-    const PropertyGridCtrlState* state = FindPropertyGridCtrlState(this);
-    if (!state) return;
-    for (CMFCPropertyGridProperty* prop : state->properties) {
-        MarkPropertyGridModifiedRecursive(prop, bModified);
-    }
+    WndState(this).bMarkModifiedProperties = bModified;
     if (bRedraw) {
         TouchPropertyGridCtrl(this, FALSE);
     }
@@ -865,16 +968,6 @@ void CMFCPropertyGridCtrl::SetListDelimiter(wchar_t c) {
 void CMFCPropertyGridCtrl::SetAlphabeticMode(BOOL bSet) {
     auto& state = EnsurePropertyGridCtrlState(this);
     state.alphabeticMode = bSet ? TRUE : FALSE;
-    if (state.alphabeticMode) {
-        auto compareProps = [this](const CMFCPropertyGridProperty* lhs, const CMFCPropertyGridProperty* rhs) {
-            return CompareProps(lhs, rhs) < 0;
-        };
-        std::stable_sort(state.properties.begin(), state.properties.end(),
-            compareProps);
-        for (CMFCPropertyGridProperty* prop : state.properties) {
-            SortPropertyGridSubItemsRecursive(prop, compareProps);
-        }
-    }
     TouchPropertyGridCtrl(this, TRUE);
 }
 void CMFCPropertyGridCtrl::SetGroupNameFullWidth(BOOL bSet, BOOL bRedraw) {
@@ -886,6 +979,7 @@ void CMFCPropertyGridCtrl::SetGroupNameFullWidth(BOOL bSet, BOOL bRedraw) {
 int CMFCPropertyGridCtrl::GetTotalItems(BOOL bIncludeHidden) const {
     const PropertyGridCtrlState* state = FindPropertyGridCtrlState(this);
     if (!state) return 0;
+    if (!bIncludeHidden) return static_cast<int>(VisiblePropertyGridItems(this).size());
     int count = 0;
     for (CMFCPropertyGridProperty* prop : state->properties) {
         count += CountPropertyGridItems(prop, bIncludeHidden);
@@ -899,28 +993,10 @@ int CMFCPropertyGridCtrl::CompareProps(const CMFCPropertyGridProperty* pProp1, c
     return pProp1->GetName().Compare(pProp2->GetName());
 }
 // Symbol: ?CloseColorPopup@CMFCPropertyGridCtrl@@UEAAXXZ
-// Transcribed from retail entry RVA 0xcadc0 (mfc140u):
-//     CMFCPropertyGridProperty* pSel = m_pSel;                              // +0x678
-//     if (pSel != NULL && pSel->IsKindOf(RUNTIME_CLASS(CMFCPropertyGridColorProperty))) {
-//         ((CMFCPropertyGridColorProperty*)pSel)->m_pPopup = NULL;          // +0x180
-//         pSel->m_bButtonIsDown = FALSE;                                    // +0x64
-//         pSel->Redraw();                                                   // ?Redraw@CMFCPropertyGridProperty@@ 0xc1730 (mfc140u)
-//         if (pSel->m_pWndInPlace != NULL) pSel->m_pWndInPlace->SetFocus(); // +0x100
-//     }
-// DEVIATION: OpenMFC's colour property (CMFCPropertyGridColorProperty.cpp) does
-// keep m_pPopup at retail +0x180, but only its ctor writes it (NULL; its
-// OnClickButton is a stub), so the NULL store is omitted as a no-op; the base
-// has no button-down flag, and no in-place edit window is ever created, so of
-// the four statements only the Redraw has an effect here.
 extern "C" void MS_ABI impl__CloseColorPopup_CMFCPropertyGridCtrl__UEAAXXZ(CMFCPropertyGridCtrl* pThis) {
-    if (!pThis) return;
-    CMFCPropertyGridProperty* pSel = CurSelOf(pThis);
-    if (pSel == nullptr) return;
-    if (!impl__IsKindOf_CObject__QEBAHPEBUCRuntimeClass___Z(
-            pSel, impl__GetThisClass_CMFCPropertyGridColorProperty__SAPEAUCRuntimeClass__XZ())) {
-        return;
-    }
-    impl__Redraw_CMFCPropertyGridProperty__QEAAXXZ(pSel);
+    auto* prop = CurSelOf(pThis);
+    const auto* item = FindPropertyGridPropertyState(prop);
+    if (item && item->kind == PropertyGridKind::Color) CloseGridColorPopup(prop);
 }
 
 // Symbol: ?CreateBoldFont@CMFCPropertyGridCtrl@@IEAAXXZ
@@ -952,54 +1028,44 @@ extern "C" void MS_ABI impl__CreateBoldFont_CMFCPropertyGridCtrl__IEAAXXZ(CMFCPr
 }
 
 // Symbol: ?EnableHeaderCtrl@CMFCPropertyGridCtrl@@QEAAXHPEB_W0@Z
-// Transcribed from retail entry RVA 0xc7b80 (mfc140u):
-//     ENSURE(lpszLeftColumn != NULL && lpszRightColumn != NULL);   // AfxThrowInvalidArgException
-//     if (m_pSel != NULL) m_pSel->OnEndEdit();                      // property vslot 16
-//     m_bHeaderCtrl = bEnable;                                      // +0x548
-//     if (bEnable) {
-//         HDITEM hdItem; hdItem.mask = HDI_TEXT; hdItem.pszText = lpszLeftColumn; hdItem.cchTextMax = wcslen + 1;
-//         GetHeaderCtrl().SetItem(0, &hdItem);                       // vslot 91 -> &m_wndHeader; HDM_SETITEM
-//         hdItem.pszText = lpszRightColumn; ...; GetHeaderCtrl().SetItem(1, &hdItem);
-//     }
-//     AdjustLayout();                                               // vslot 94
-//     RedrawWindow(NULL, NULL, RDW_INVALIDATE | RDW_UPDATENOW | RDW_ERASE);   // 0x105
-// DEVIATION: OpenMFC has no CMFCHeaderCtrl member (and the sibling's Create is a
-// stub), so the two HDM_SETITEM calls have nowhere to go and are skipped; the
-// column captions are dropped.  The ENSURE is reproduced as an early return
-// rather than a throw.
 extern "C" void MS_ABI impl__EnableHeaderCtrl_CMFCPropertyGridCtrl__QEAAXHPEB_W0_Z(
     CMFCPropertyGridCtrl* pThis, int bEnable, const wchar_t* lpszLeftColumn, const wchar_t* lpszRightColumn) {
-    if (!pThis || lpszLeftColumn == nullptr || lpszRightColumn == nullptr) return;
-    if (CMFCPropertyGridProperty* pSel = CurSelOf(pThis)) {
-        pSel->OnEndEdit();
+    if (!pThis || !lpszLeftColumn || !lpszRightColumn) return;
+    impl__EndEditItem_CMFCPropertyGridCtrl__UEAAHH_Z(pThis, FALSE);
+    auto& grid = WndState(pThis);
+    grid.bHeaderCtrl = bEnable;
+    if (bEnable) {
+        grid.leftCaption = lpszLeftColumn;
+        grid.rightCaption = lpszRightColumn;
+        impl__InitHeader_CMFCPropertyGridCtrl__UEAAXXZ(pThis);
     }
-    WndState(pThis).bHeaderCtrl = bEnable ? TRUE : FALSE;
     pThis->AdjustLayout();
-    pThis->RedrawWindow(nullptr, nullptr, RDW_INVALIDATE | RDW_UPDATENOW | RDW_ERASE);
 }
 
 // Symbol: ?GetScrollBarCtrl@CMFCPropertyGridCtrl@@UEBAPEAVCScrollBar@@H@Z
-// Retail entry RVA 0xc9fb0 (mfc140u):
-//     if (nBar == SB_HORZ) return NULL;
-//     return m_wndScrollVert.GetSafeHwnd() != NULL ? &m_wndScrollVert : NULL;   // +0x460, +0x4a0
-// STUB: OpenMFC has no embedded CScrollBar member to hand back (nothing creates
-// one -- this file's Init does not run retail's m_wndScrollVert.Create), so the
-// only honest answer is the "not created" branch for both bars.
 extern "C" CScrollBar* MS_ABI impl__GetScrollBarCtrl_CMFCPropertyGridCtrl__UEBAPEAVCScrollBar__H_Z(
     const CMFCPropertyGridCtrl* pThis, int nBar) {
-    (void)pThis; (void)nBar;
-    return nullptr;
+    const auto* grid = FindPropertyGridCtrlState(pThis);
+    return nBar != SB_HORZ && grid && grid->scrollBar && ::IsWindow(grid->scrollBar->m_hWnd)
+        ? grid->scrollBar.get() : nullptr;
 }
 
 // Symbol: ?InitHeader@CMFCPropertyGridCtrl@@UEAAXXZ
-// Retail entry RVA 0xc66c0 (mfc140u):
-//     CRect rectDummy; rectDummy.SetRectEmpty();
-//     GetHeaderCtrl().Create(WS_CHILD | WS_VISIBLE, rectDummy, this, 1);   // vslot 91 -> +0x208; CWnd vslot 91
-// STUB: OpenMFC's grid has no CMFCHeaderCtrl member (retail m_wndHeader +0x208,
-// reached through the inline GetHeaderCtrl) and no side-table home for one, so
-// there is no object to Create; every header call in this file is skipped.
 extern "C" void MS_ABI impl__InitHeader_CMFCPropertyGridCtrl__UEAAXXZ(CMFCPropertyGridCtrl* pThis) {
-    (void)pThis;
+    if (!pThis || !::IsWindow(pThis->m_hWnd)) return;
+    auto& grid = WndState(pThis);
+    if (grid.header) return;
+    grid.header = ::CreateWindowExW(0, WC_HEADERW, L"", WS_CHILD | WS_VISIBLE | HDS_HORZ | HDS_FULLDRAG,
+                                    0, 0, 0, 0, pThis->m_hWnd, reinterpret_cast<HMENU>(1), nullptr, nullptr);
+    if (!grid.header) return;
+    for (int col = 0; col < 2; ++col) {
+        HDITEMW header{};
+        header.mask = HDI_TEXT | HDI_WIDTH | HDI_FORMAT;
+        header.fmt = HDF_STRING | HDF_LEFT;
+        header.pszText = (col ? grid.rightCaption : grid.leftCaption).data();
+        header.cxy = grid.nLeftColumnWidth;
+        ::SendMessageW(grid.header, HDM_INSERTITEMW, col, reinterpret_cast<LPARAM>(&header));
+    }
 }
 
 // Symbol: ?OnCancelMode@CMFCPropertyGridCtrl@@IEAAXXZ
@@ -1016,8 +1082,6 @@ extern "C" void MS_ABI impl__InitHeader_CMFCPropertyGridCtrl__UEAAXXZ(CMFCProper
 //     m_IPToolTip.Deactivate();                                            // +0x348
 //     EndEditItem(TRUE);                                                   // vslot 100
 //     CWnd::OnCancelMode();  -> tail-jump to ?Default@CWnd@@
-// DEVIATIONS: m_IPToolTip has no OpenMFC member; its Deactivate is skipped.
-// This implementation also returns for a NULL pThis, which retail assumes valid.
 extern "C" void MS_ABI impl__OnCancelMode_CMFCPropertyGridCtrl__IEAAXXZ(CMFCPropertyGridCtrl* pThis) {
     if (!pThis) return;
     PropertyGridWndState& wnd = WndState(pThis);
@@ -1032,6 +1096,7 @@ extern "C" void MS_ABI impl__OnCancelMode_CMFCPropertyGridCtrl__IEAAXXZ(CMFCProp
         if (::GetCapture() == pThis->m_hWnd) ::ReleaseCapture();
     }
     if (::GetCapture() == pThis->m_hWnd) ::ReleaseCapture();
+    HideTrackedTip(pThis);
     impl__EndEditItem_CMFCPropertyGridCtrl__UEAAHH_Z(pThis, TRUE);
     impl__Default_CWnd__IEAA_JXZ(pThis);
 }
@@ -1064,16 +1129,11 @@ extern "C" void MS_ABI impl__OnChar_CMFCPropertyGridCtrl__IEAAXIII_Z(
 //         m_pSel->OnClickButton(point);                           // vslot 17
 //         if (strPrev != m_pSel->FormatProperty()) OnPropertyChanged(m_pSel);   // wcscmp; grid vslot 95
 //     }
-// NULL pThis and m_pSel guards are added; retail assumes a valid this pointer
-// and dereferences m_pSel without checking it. DEVIATION: the property click is
-// routed through OpenMFC's base-property impl__ thunk, so derived property
-// OnClickButton overrides (e.g. color/file/font dialogs) are not dispatched.
-// This class declaration has no compatible property vslot for that override.
 extern "C" void MS_ABI impl__OnClickButton_CMFCPropertyGridCtrl__UEAAXVCPoint___Z(CMFCPropertyGridCtrl* pThis, CPoint point) {
     if (!pThis) return;
     CMFCPropertyGridProperty* pSel = CurSelOf(pThis);
     if (pSel == nullptr) return;
-    if (!impl__OnUpdateValue_CMFCPropertyGridProperty__UEAAHXZ(pSel)) return;
+    if (!impl__OnUpdateValue_CMFCPropertyGridProperty__UEAAHXZ(pSel) || CurSelOf(pThis) != pSel) return;
     ClickButtonAndNotify(pThis, pSel, point);   // strPrev / CWaitCursor / click / compare
 }
 
@@ -1083,22 +1143,13 @@ extern "C" void MS_ABI impl__OnClickButton_CMFCPropertyGridCtrl__UEAAXVCPoint___
 extern "C" void MS_ABI impl__OnCloseCombo_CMFCPropertyGridCtrl__IEAAXXZ(CMFCPropertyGridCtrl* pThis) {
     if (!pThis) return;
     if (CMFCPropertyGridProperty* pSel = CurSelOf(pThis)) {
-        pSel->OnCloseCombo();
+        pSel->CMFCPropertyGridProperty::OnCloseCombo();
     }
 }
 
 // Symbol: ?OnComboKillFocus@CMFCPropertyGridCtrl@@IEAAXXZ
-// Retail entry RVA 0xcaf50 (mfc140u):
-//     if (m_pSel == NULL || m_pSel->m_pWndCombo == NULL || !m_pSel->m_bEnabled) return;   // +0x678, +0x108, +0x78
-//     CWnd* pFocus = CWnd::FromHandle(::GetFocus());
-//     if (::IsChild(m_hWnd, pFocus ? pFocus->m_hWnd : NULL)) return;
-//     if (!EndEditItem(TRUE)) m_pSel->m_pWndCombo->SetFocus();               // grid vslot 100
-//     else OnKillFocus(CWnd::FromHandle(::GetFocus()));
-// STUB: OpenMFC's property has no m_pWndCombo and its OnEdit never calls
-// CreateCombo or records a combo, so retail's first test always fails here;
-// nothing past it can be exercised honestly.
 extern "C" void MS_ABI impl__OnComboKillFocus_CMFCPropertyGridCtrl__IEAAXXZ(CMFCPropertyGridCtrl* pThis) {
-    (void)pThis;
+    EditorLostFocus(pThis, true);
 }
 
 // Symbol: ?OnCreate@CMFCPropertyGridCtrl@@IEAAHPEAUtagCREATESTRUCTW@@@Z
@@ -1123,16 +1174,12 @@ extern "C" int MS_ABI impl__OnCreate_CMFCPropertyGridCtrl__IEAAHPEAUtagCREATESTR
 //     if (m_pSel != NULL) {                                                    // +0x678
 //         HWND hWnd     = pWnd != NULL ? pWnd->m_hWnd : NULL;
 //         HWND hInPlace = m_pSel->m_pWndInPlace != NULL ? m_pSel->m_pWndInPlace->m_hWnd : NULL;   // +0x100
-//         if (hWnd == hInPlace) {
+//         if (hInPlace && hWnd == hInPlace) {
 //             HBRUSH hbrProp = m_pSel->OnCtlColor(pDC, nCtlColor);           // property vslot 34
 //             if (hbrProp != NULL) hbr = hbrProp;
 //         }
 //     }
 //     return hbr;
-// Retail calls SendChildNotifyLastMsg through pWnd without a NULL test; a guard
-// is added.  DEVIATION: OpenMFC never creates an in-place edit window, so
-// hInPlace is always NULL here and the property's OnCtlColor is consulted only
-// when pWnd is NULL (the same comparison retail makes with m_pWndInPlace == NULL).
 extern "C" HBRUSH MS_ABI impl__OnCtlColor_CMFCPropertyGridCtrl__IEAAPEAUHBRUSH____PEAVCDC__PEAVCWnd__I_Z(
     CMFCPropertyGridCtrl* pThis, CDC* pDC, CWnd* pWnd, unsigned int nCtlColor) {
     if (!pThis) return nullptr;
@@ -1146,8 +1193,9 @@ extern "C" HBRUSH MS_ABI impl__OnCtlColor_CMFCPropertyGridCtrl__IEAAPEAUHBRUSH__
     CMFCPropertyGridProperty* pSel = CurSelOf(pThis);
     if (pSel != nullptr) {
         const HWND hWnd = pWnd != nullptr ? pWnd->m_hWnd : nullptr;
-        const HWND hInPlace = nullptr;   // no m_pWndInPlace in OpenMFC
-        if (hWnd == hInPlace) {
+        const auto* item = FindPropertyGridPropertyState(pSel);
+        const HWND hInPlace = item && item->edit ? item->edit->m_hWnd : nullptr;
+        if (hInPlace && hWnd == hInPlace) {
             HBRUSH hbrProp = impl__OnCtlColor_CMFCPropertyGridProperty__MEAAPEAUHBRUSH____PEAVCDC__I_Z(pSel, pDC, nCtlColor);
             if (hbrProp != nullptr) hbr = hbrProp;
         }
@@ -1165,11 +1213,6 @@ extern "C" HBRUSH MS_ABI impl__OnCtlColor_CMFCPropertyGridCtrl__IEAAPEAUHBRUSH__
 //     m_IPToolTip.DestroyWindow();                                    // +0x348, CWnd vslot 26
 //     m_ToolTip.DestroyWindow();                                      // +0x0e8
 //     CWnd::OnDestroy();  -> tail-jump to ?OnDestroy@CWnd@@
-// The property list lives in PropertyGridCtrlState; each property is detached
-// from the side tables (SetPropertyGridOwnerRecursive(NULL), as RemoveAll above
-// does) before delete. DEVIATIONS: neither tooltip has an OpenMFC member; their
-// DestroyWindow calls are skipped, and this body returns for NULL pThis although
-// retail assumes a valid object.
 extern "C" void MS_ABI impl__OnDestroy_CMFCPropertyGridCtrl__IEAAXXZ(CMFCPropertyGridCtrl* pThis) {
     if (!pThis) return;
     if (PropertyGridCtrlState* state = FindMutablePropertyGridCtrlState(pThis)) {
@@ -1183,6 +1226,7 @@ extern "C" void MS_ABI impl__OnDestroy_CMFCPropertyGridCtrl__IEAAXXZ(CMFCPropert
         }
         state->current = nullptr;
     }
+    if (auto* grid = FindMutablePropertyGridCtrlState(pThis)) ReleaseGridWindows(*grid);
     impl__OnDestroy_CWnd__IEAAXXZ(pThis);
 }
 
@@ -1216,8 +1260,6 @@ extern "C" void MS_ABI impl__OnDrawBorder_CMFCPropertyGridCtrl__MEAAXPEAVCDC___Z
 // a custom text colour is never restored and SetTextColor(CLR_INVALID) is a
 // no-op); it is transcribed as-is.  m_clrDescriptionBackground / Text are
 // state->customColors[4] / [5] (the +0x684.. array in SetCustomColors order);
-// note that side table defaults them to real colours rather than retail's -1,
-// so the afxGlobalData branch is only reached after SetCustomColors(..., -1, ...).
 // DEVIATION: OpenMFC's afxGlobalData blob is zero-filled, so when a brush /
 // colour slot is empty the system value UpdateSysColors would have put there is
 // used (GetSysColorBrush(COLOR_BTNFACE), GetSysColor(COLOR_BTNSHADOW)) instead
@@ -1281,18 +1323,8 @@ extern "C" void MS_ABI impl__OnDrawDescription_CMFCPropertyGridCtrl__MEAAXPEAVCD
 }
 
 // Symbol: ?OnEditKillFocus@CMFCPropertyGridCtrl@@IEAAXXZ
-// Retail entry RVA 0xcae80 (mfc140u):
-//     if (m_pSel == NULL || !m_pSel->m_bInPlaceEdit || !m_pSel->m_bEnabled) return;   // +0x678, +0x6c, +0x78
-//     CWnd* pFocus = CWnd::FromHandle(::GetFocus());
-//     if (::IsChild(m_hWnd, pFocus ? pFocus->m_hWnd : NULL)) return;
-//     if (!m_pSel->OnKillFocus(pFocus)) return;                                // property vslot 37 (base: TRUE)
-//     if (!EndEditItem(TRUE)) m_pSel->m_pWndInPlace->SetFocus();               // grid vslot 100; +0x100
-//     else OnKillFocus(CWnd::FromHandle(::GetFocus()));
-// STUB: OpenMFC's property has no m_bInPlaceEdit / m_pWndInPlace and never
-// enters in-place editing, so retail's first test always fails here; the
-// SetFocus branch would dereference a member OpenMFC does not have.
 extern "C" void MS_ABI impl__OnEditKillFocus_CMFCPropertyGridCtrl__IEAAXXZ(CMFCPropertyGridCtrl* pThis) {
-    (void)pThis;
+    EditorLostFocus(pThis, false);
 }
 
 // Symbol: ?OnEraseBkgnd@CMFCPropertyGridCtrl@@IEAAHPEAVCDC@@@Z
@@ -1362,9 +1394,6 @@ extern "C" void MS_ABI impl__OnHeaderEndTrack_CMFCPropertyGridCtrl__IEAAXPEAUtag
 //         ::UpdateWindow(m_hWnd);
 //     }
 //     *pResult = 0;
-// DEVIATION: OpenMFC has no m_wndHeader, so HDM_GETITEM is sent to the header
-// that raised the notification (pNMHDR->hwndFrom), which is that member in
-// retail; the ENSURE is an early return, and m_rectList is the list rect above.
 extern "C" void MS_ABI impl__OnHeaderItemChanged_CMFCPropertyGridCtrl__IEAAXPEAUtagNMHDR__PEA_J_Z(
     CMFCPropertyGridCtrl* pThis, NMHDR* pNMHDR, LRESULT* pResult) {
     if (!pThis || pNMHDR == nullptr) return;
@@ -1544,24 +1573,13 @@ extern "C" __int64 MS_ABI impl__OnInitControl_CMFCPropertyGridCtrl__IEAA_J_K_J_Z
 //         return;
 //     default: CWnd::OnKeyDown(); return;
 //     }
-// DEVIATIONS (each replaces a retail member OpenMFC does not keep):
-//  * the neighbour above/below is found by index in VisiblePropertyGridItems
-//    instead of a HitTest 2px outside m_pSel->m_Rect (no per-property rect);
-//  * m_nVertScrollPage is 0 in the side table (nothing computes a scroll layout
-//    here), so PgUp / PgDn take retail's page == 0 route to Home / End, and the
-//    Home / End walks use state->properties (alphabetic mode keeps no separate
-//    terminal list here) and sub-item vectors;
-//  * m_bGroup is IsGroupOf (has sub-items), m_bInPlaceEdit is always FALSE, and
-//    AFX_PROP_HAS_BUTTON is the sibling's HasButton thunk (which reports an
-//    option list, retail's HAS_LIST bit, since the flags word is not modelled);
-//  * TrackHeader is still a stub, so the Ctrl+Left / Ctrl+Right arms only run the
-//    +0x604 save / restore around it.
 extern "C" void MS_ABI impl__OnKeyDown_CMFCPropertyGridCtrl__IEAAXIII_Z(
     CMFCPropertyGridCtrl* pThis, unsigned int nChar, unsigned int nRepCnt, unsigned int nFlags) {
     (void)nRepCnt; (void)nFlags;
     if (!pThis) return;
     const PropertyGridCtrlState* state = FindPropertyGridCtrlState(pThis);
-    if (state == nullptr || state->properties.empty()) {
+    const auto items = VisiblePropertyGridItems(pThis);
+    if (!state || items.empty()) {
         impl__Default_CWnd__IEAA_JXZ(pThis);
         return;
     }
@@ -1569,26 +1587,16 @@ extern "C" void MS_ABI impl__OnKeyDown_CMFCPropertyGridCtrl__IEAAXIII_Z(
     CMFCPropertyGridProperty* pSel = state->current;
 
     auto selectFirst = [&]() {
-        CMFCPropertyGridProperty* pFirst = state->properties.front();
-        if (pFirst == nullptr) return;
-        pThis->SetCurSel(pFirst, TRUE);
+        pThis->SetCurSel(items.front(), TRUE);
         impl__OnVScroll_CMFCPropertyGridCtrl__IEAAXIIPEAVCScrollBar___Z(pThis, SB_TOP, 0, nullptr);
     };
     auto selectLast = [&]() {
-        CMFCPropertyGridProperty* pLast = state->properties.back();
-        if (pLast == nullptr) return;
-        for (;;) {
-            const PropertyGridPropertyState* propState = FindPropertyGridPropertyState(pLast);
-            if (!pLast->IsExpanded() || propState == nullptr || propState->subItems.empty()) break;
-            pLast = propState->subItems.back();
-        }
-        pThis->SetCurSel(pLast, TRUE);
+        pThis->SetCurSel(items.back(), TRUE);
         impl__OnVScroll_CMFCPropertyGridCtrl__IEAAXIIPEAVCScrollBar___Z(pThis, SB_BOTTOM, 0, nullptr);
     };
     // The visible item `delta` rows away from m_pSel, or NULL: what retail's
     // HitTest 2px above / below m_pSel->m_Rect (or one page away) resolves to.
     auto neighbourAt = [&](int delta) -> CMFCPropertyGridProperty* {
-        std::vector<CMFCPropertyGridProperty*> items = VisiblePropertyGridItems(pThis);
         const int index = IndexOfVisible(items, pSel);
         if (index < 0) return nullptr;
         const int target = index + delta;
@@ -1648,7 +1656,6 @@ extern "C" void MS_ABI impl__OnKeyDown_CMFCPropertyGridCtrl__IEAAXIII_Z(
 
     case VK_PRIOR: {
         if (pSel == nullptr || wnd.nVertScrollPage == 0) { selectFirst(); return; }
-        // Not reachable while nVertScrollPage stays 0 (see DEVIATIONS).
         impl__EnsureVisible_CMFCPropertyGridCtrl__QEAAXPEAVCMFCPropertyGridProperty__H_Z(pThis, pSel, FALSE);
         CMFCPropertyGridProperty* pProp = neighbourAt(-wnd.nVertScrollPage);
         if (pProp == nullptr) { selectFirst(); return; }
@@ -1660,7 +1667,6 @@ extern "C" void MS_ABI impl__OnKeyDown_CMFCPropertyGridCtrl__IEAAXIII_Z(
     case VK_NEXT: {
         if (pSel == nullptr) { selectFirst(); return; }
         if (wnd.nVertScrollPage == 0) { selectLast(); return; }
-        // Not reachable while nVertScrollPage stays 0 (see DEVIATIONS).
         impl__EnsureVisible_CMFCPropertyGridCtrl__QEAAXPEAVCMFCPropertyGridProperty__H_Z(pThis, pSel, FALSE);
         CMFCPropertyGridProperty* pProp = neighbourAt(wnd.nVertScrollPage);
         if (pProp == nullptr) { selectLast(); return; }
@@ -1679,7 +1685,7 @@ extern "C" void MS_ABI impl__OnKeyDown_CMFCPropertyGridCtrl__IEAAXIII_Z(
 
     case VK_ADD:
         if (pSel != nullptr && IsGroupOf(pSel) && !pSel->IsExpanded()) {
-            pSel->Expand(TRUE);   // m_bInPlaceEdit is never set in OpenMFC
+            pSel->Expand(TRUE);
         }
         return;
 
@@ -1718,20 +1724,11 @@ extern "C" void MS_ABI impl__OnKeyDown_CMFCPropertyGridCtrl__IEAAXIII_Z(
 //         }
 //     }
 //     CWnd::OnKillFocus(pNewWnd);  -> tail-jump to ?Default@CWnd@@
-// The retail property header says the base OnKillFocus returns TRUE
-// (afxpropertygridctrl.h:145); its color-property override at line 271 compares
-// pNewWnd's HWND with m_pPopup's HWND. OpenMFC's property declaration omits
-// this virtual, and the color-property constructor keeps the base vptr, so its
-// runtime type cannot be recovered through the current CObject::IsKindOf path.
-// The OpenMFC color constructor sets m_pPopup to NULL and its OnClickButton is
-// still a stub. DEVIATION: this body assumes the base TRUE result for all
-// selected properties; it cannot honor the color override's conditional result
-// until the property vtable/type representation and popup infrastructure exist.
-// A NULL pThis guard is also added; retail assumes a valid object.
 extern "C" void MS_ABI impl__OnKillFocus_CMFCPropertyGridCtrl__IEAAXPEAVCWnd___Z(CMFCPropertyGridCtrl* pThis, CWnd* pNewWnd) {
     if (!pThis) return;
     const HWND hNew = pNewWnd != nullptr ? pNewWnd->m_hWnd : nullptr;
-    if (!::IsChild(pThis->m_hWnd, hNew)) {
+    const auto* item = FindPropertyGridPropertyState(CurSelOf(pThis));
+    if (!::IsChild(pThis->m_hWnd, hNew) && !(item && item->buttonDown)) {
         impl__EndEditItem_CMFCPropertyGridCtrl__UEAAHH_Z(pThis, TRUE);
         WndState(pThis).bFocused = FALSE;
         if (CMFCPropertyGridProperty* pSel = CurSelOf(pThis)) {
@@ -1762,10 +1759,6 @@ extern "C" void MS_ABI impl__OnKillFocus_CMFCPropertyGridCtrl__IEAAXPEAVCWnd___Z
 //         ::SendMessage(m_pSel->m_pWndInPlace->m_hWnd, WM_LBUTTONUP, 0, 0);
 //     }
 //     if (::PtInRect(&m_pSel->m_Rect, point)) m_pSel->OnDblClk(point);  // +0x44; property vslot 19
-// DEVIATIONS: no header control (the two HDM_SETITEM calls are skipped; the
-// column width is still stored), m_bGroup is IsGroupOf, m_bIsValueList is not
-// modelled (taken as FALSE, so a group toggles on either column), no in-place
-// window (the two forwarded button messages are skipped), m_Rect is PropRectOf.
 extern "C" void MS_ABI impl__OnLButtonDblClk_CMFCPropertyGridCtrl__IEAAXIVCPoint___Z(
     CMFCPropertyGridCtrl* pThis, unsigned int nFlags, CPoint point) {
     (void)nFlags;
@@ -1777,6 +1770,7 @@ extern "C" void MS_ABI impl__OnLButtonDblClk_CMFCPropertyGridCtrl__IEAAXIVCPoint
         RECT rectClient = {0, 0, 0, 0};
         ::GetClientRect(pThis->m_hWnd, &rectClient);
         wnd.nLeftColumnWidth = static_cast<int>(rectClient.right - rectClient.left) / 2;
+        pThis->AdjustLayout();
         return;
     }
     CMFCPropertyGridProperty* pSel = CurSelOf(pThis);
@@ -1830,13 +1824,6 @@ extern "C" void MS_ABI impl__OnLButtonDblClk_CMFCPropertyGridCtrl__IEAAXIVCPoint
 //         }
 //         break;
 //     }
-// DEVIATIONS: TrackDescr / TrackHeader are still stubs (the capture and flag
-// handling around them is kept); m_Rect is PropRectOf; ClickExpandBox is never
-// produced by this file's HitTest (it reports name or value only), and
-// OnClickName is the empty retail base, so those two arms are inert here.
-// OpenMFC never creates an in-place window, so the ClickValue arm ends at
-// retail's `m_pWndInPlace == NULL` test after EditItem -- the button /
-// OnClickValue tail cannot be reached in this model.
 extern "C" void MS_ABI impl__OnLButtonDown_CMFCPropertyGridCtrl__IEAAXIVCPoint___Z(
     CMFCPropertyGridCtrl* pThis, unsigned int nFlags, CPoint point) {
     (void)nFlags;
@@ -1864,7 +1851,7 @@ extern "C" void MS_ABI impl__OnLButtonDown_CMFCPropertyGridCtrl__IEAAXIVCPoint__
     CMFCPropertyGridProperty* pHit =
         impl__HitTest_CMFCPropertyGridCtrl__QEBAPEAVCMFCPropertyGridProperty__VCPoint__PEAW4ClickArea_2_H_Z(pThis, point, &clickArea, FALSE);
     pThis->SetCurSel(pHit, TRUE);
-    if (pHit == nullptr) return;
+    if (!pHit || CurSelOf(pThis) != pHit) return;
     if (rectList.Height() > PropRectOf(pThis, pHit).Height()) {
         impl__EnsureVisible_CMFCPropertyGridCtrl__QEAAXPEAVCMFCPropertyGridProperty__H_Z(pThis, pHit, FALSE);
     }
@@ -1878,7 +1865,10 @@ extern "C" void MS_ABI impl__OnLButtonDown_CMFCPropertyGridCtrl__IEAAXIVCPoint__
     case 2:   // ClickValue
         if (!pHit->IsEnabled()) break;
         if (!impl__EditItem_CMFCPropertyGridCtrl__UEAAHPEAVCMFCPropertyGridProperty__PEAUtagPOINT___Z(pThis, pHit, &ptClick)) break;
-        // pHit->m_pWndInPlace == NULL in OpenMFC: retail returns here.
+        if (const auto* item = FindPropertyGridPropertyState(pHit); item && item->button.PtInRect(point))
+            ClickButtonAndNotify(pThis, pHit, point);
+        else
+            impl__OnClickValue_CMFCPropertyGridProperty__UEAAHIVCPoint___Z(pHit, WM_LBUTTONDOWN, point);
         break;
     default:
         break;
@@ -1907,8 +1897,6 @@ extern "C" void MS_ABI impl__OnLButtonDown_CMFCPropertyGridCtrl__IEAAXIVCPoint__
 //         AdjustLayout();                                                    // grid vslot 94
 //         RedrawWindow(NULL, NULL, RDW_INVALIDATE | RDW_UPDATENOW | RDW_ERASE);
 //     }
-// DEVIATION: no header control, so the two HDM_SETITEM calls are skipped (the
-// width is still stored); m_nHeaderHeight stays 0 in the side table.
 extern "C" void MS_ABI impl__OnLButtonUp_CMFCPropertyGridCtrl__IEAAXIVCPoint___Z(
     CMFCPropertyGridCtrl* pThis, unsigned int nFlags, CPoint point) {
     (void)nFlags;
@@ -1923,6 +1911,7 @@ extern "C" void MS_ABI impl__OnLButtonUp_CMFCPropertyGridCtrl__IEAAXIVCPoint___Z
         ::GetClientRect(pThis->m_hWnd, &rectClient);
         const int nMaxWidth = static_cast<int>(rectClient.right - rectClient.left) - ::GetSystemMetrics(SM_CXHSCROLL) - 5;
         wnd.nLeftColumnWidth = std::min(std::max(wnd.nRowHeight, static_cast<int>(point.x)), nMaxWidth);
+        pThis->AdjustLayout();
     }
     if (wnd.bTrackingDescr) {
         impl__TrackDescr_CMFCPropertyGridCtrl__IEAAXH_Z(pThis, INT_MIN);
@@ -1962,8 +1951,6 @@ extern "C" void MS_ABI impl__OnMouseMove_CMFCPropertyGridCtrl__IEAAXIVCPoint___Z
 //         for (int i = 0; i < nSteps; i++) OnVScroll(zDelta < 0 ? SB_LINEDOWN : SB_LINEUP, 0, NULL);   // `shr $0xf` of the 16-bit delta
 //     }
 //     return TRUE;
-// m_nVertScrollTotal never leaves 0 in the side table (no scroll layout is
-// computed here), so the loop is inert until that changes.
 extern "C" int MS_ABI impl__OnMouseWheel_CMFCPropertyGridCtrl__IEAAHIFVCPoint___Z(
     CMFCPropertyGridCtrl* pThis, unsigned int nFlags, short zDelta, CPoint pt) {
     (void)nFlags; (void)pt;
@@ -2039,46 +2026,51 @@ extern "C" void MS_ABI impl__OnNcPaint_CMFCPropertyGridCtrl__IEAAXXZ(CMFCPropert
 }
 
 // Symbol: ?OnNeedTipText@CMFCPropertyGridCtrl@@IEAAHIPEAUtagNMHDR@@PEA_J@Z
-// Retail entry RVA 0xcb2b0 (mfc140u):
-//     if (m_ToolTip.m_hWnd == NULL || pNMH->hwndFrom != m_ToolTip.m_hWnd) return FALSE;   // +0x0e8 / +0x128
-//     CPoint pt; ::GetCursorPos(&pt); ::ScreenToClient(m_hWnd, &pt);
-//     CMFCPropertyGridProperty* pProp = HitTest(pt, NULL, FALSE);
-//     if (pProp == NULL) return FALSE;
-//     if (pt.x < m_rectList.left + m_nLeftColumnWidth) { if (!pProp-><+0x84> || <+0x550>) strTipText = pProp->GetNameTooltip(); }
-//     else                                             { if (!pProp-><+0x88> || <+0x550>) strTipText = pProp->GetValueTooltip(); }
-//     if (strTipText.IsEmpty()) return FALSE;
-//     ((NMTTDISPINFO*)pNMH)->lpszText = strTipText;                          // static CString at 0x3bb1c8 (mfc140)
-//     m_ToolTip.SetFont(CFont::FromHandle((HFONT)::SendMessage(m_hWnd, WM_GETFONT, 0, 0)));   // WM_SETFONT to +0x128
-//     return TRUE;
-// STUB: the first test is against m_ToolTip, the CToolTipCtrl member OpenMFC
-// does not have and never creates, so retail's very first early return is the
-// whole reachable body here.
 extern "C" int MS_ABI impl__OnNeedTipText_CMFCPropertyGridCtrl__IEAAHIPEAUtagNMHDR__PEA_J_Z(
     CMFCPropertyGridCtrl* pThis, unsigned int id, NMHDR* pNMH, LRESULT* pResult) {
-    (void)pThis; (void)id; (void)pNMH; (void)pResult;
-    return FALSE;
+    auto* grid = FindMutablePropertyGridCtrlState(pThis);
+    if (!grid || !grid->toolTip || !pNMH || pNMH->hwndFrom != grid->toolTip) return FALSE;
+    POINT pt{};
+    if (!::GetCursorPos(&pt) || !::ScreenToClient(pThis->m_hWnd, &pt)) return FALSE;
+    auto* prop = PropertyGridHitTestByPoint(pThis, CPoint(pt.x, pt.y));
+    if (!prop || !grid->trackedText.empty()) return FALSE;
+    const bool name = pt.x < grid->listRect.left + grid->nLeftColumnWidth;
+    CString text = name ? prop->CMFCPropertyGridProperty::GetNameTooltip()
+                        : prop->CMFCPropertyGridProperty::GetValueTooltip();
+    if (text.IsEmpty()) return FALSE;
+    grid->tipText = text.GetString();
+    reinterpret_cast<NMTTDISPINFOW*>(pNMH)->lpszText = grid->tipText.data();
+    ::SendMessageW(grid->toolTip, WM_SETFONT, reinterpret_cast<WPARAM>(grid->hFont), FALSE);
+    if (pResult) *pResult = 0;
+    return TRUE;
 }
 
 // Symbol: ?OnNotify@CMFCPropertyGridCtrl@@MEAAH_K_JPEA_J@Z
-// Transcribed from retail entry RVA 0xcb1a0 (mfc140u):
-//     BOOL bRes = CWnd::OnNotify(wParam, lParam, pResult);           // ?OnNotify@CWnd@@
-//     NMHDR* pNMHDR = (NMHDR*)lParam; ENSURE(pNMHDR != NULL);
-//     if (pNMHDR->code == TTN_SHOW)                                  // 0xfffffdf7
-//         m_ToolTip.SetWindowPos(&CWnd::wndTop, -1, -1, -1, -1, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);   // +0x0e8; 0x13
-//     return bRes;
-// DEVIATION: m_ToolTip has no OpenMFC member, so the TTN_SHOW z-order fix-up
-// has nothing to act on and is skipped; the ENSURE is an early return.
 extern "C" int MS_ABI impl__OnNotify_CMFCPropertyGridCtrl__MEAAH_K_JPEA_J_Z(
     CMFCPropertyGridCtrl* pThis, unsigned __int64 wParam, __int64 lParam, __int64* pResult) {
-    if (!pThis) return FALSE;
-    const int bRes = impl__OnNotify_CWnd__MEAAH_K_JPEA_J_Z(pThis, static_cast<WPARAM>(wParam), static_cast<LPARAM>(lParam),
-                                                          reinterpret_cast<LRESULT*>(pResult));
-    const NMHDR* pNMHDR = reinterpret_cast<const NMHDR*>(lParam);
-    if (pNMHDR == nullptr) return bRes;
-    if (pNMHDR->code == static_cast<UINT>(TTN_SHOW)) {
-        // m_ToolTip.SetWindowPos(&wndTop, ...) -- no tooltip member here.
+    auto* grid = FindMutablePropertyGridCtrlState(pThis);
+    auto* hdr = reinterpret_cast<NMHDR*>(lParam);
+    if (!grid || !hdr || !hdr->hwndFrom) return FALSE;
+    if (hdr->hwndFrom == grid->toolTip) {
+        if (hdr->code == TTN_GETDISPINFOW)
+            return impl__OnNeedTipText_CMFCPropertyGridCtrl__IEAAHIPEAUtagNMHDR__PEA_J_Z(
+                pThis, static_cast<unsigned>(wParam), hdr, pResult);
+        if (hdr->code == TTN_SHOW)
+            ::SetWindowPos(grid->toolTip, HWND_TOP, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
+    } else if (hdr->hwndFrom == grid->header && !grid->adjustingLayout) {
+        switch (hdr->code) {
+        case HDN_ITEMCHANGEDW: case HDN_ITEMCHANGEDA:
+            impl__OnHeaderItemChanged_CMFCPropertyGridCtrl__IEAAXPEAUtagNMHDR__PEA_J_Z(pThis, hdr, pResult);
+            return TRUE;
+        case HDN_TRACKW: case HDN_TRACKA:
+            impl__OnHeaderTrack_CMFCPropertyGridCtrl__IEAAXPEAUtagNMHDR__PEA_J_Z(pThis, hdr, pResult);
+            return TRUE;
+        case HDN_ENDTRACKW: case HDN_ENDTRACKA:
+            impl__OnHeaderEndTrack_CMFCPropertyGridCtrl__IEAAXPEAUtagNMHDR__PEA_J_Z(pThis, hdr, pResult);
+            return TRUE;
+        }
     }
-    return bRes;
+    return impl__OnNotify_CWnd__MEAAH_K_JPEA_J_Z(pThis, wParam, lParam, pResult);
 }
 
 // Symbol: ?OnPaint@CMFCPropertyGridCtrl@@IEAAXXZ
@@ -2159,9 +2151,6 @@ extern "C" void MS_ABI impl__OnPropertyChanged_CMFCPropertyGridCtrl__UEBAXPEAVCM
 //         if (pHit->IsProcessFirstClick()) pHit->OnClickValue(WM_RBUTTONDOWN, point);   // vslots 40, 18
 //         break;
 //     }
-// DEVIATIONS as for OnLButtonDown: OnRClickName / OnRClickValue are the empty
-// retail bases, and the ClickValue arm ends at retail's `m_pWndInPlace == NULL`
-// test after EditItem.
 extern "C" void MS_ABI impl__OnRButtonDown_CMFCPropertyGridCtrl__IEAAXIVCPoint___Z(
     CMFCPropertyGridCtrl* pThis, unsigned int nFlags, CPoint point) {
     (void)nFlags;
@@ -2180,7 +2169,7 @@ extern "C" void MS_ABI impl__OnRButtonDown_CMFCPropertyGridCtrl__IEAAXIVCPoint__
         impl__HitTest_CMFCPropertyGridCtrl__QEBAPEAVCMFCPropertyGridProperty__VCPoint__PEAW4ClickArea_2_H_Z(pThis, point, &clickArea, FALSE);
     CMFCPropertyGridProperty* pOldSel = CurSelOf(pThis);
     pThis->SetCurSel(pHit, TRUE);
-    if (pHit == nullptr) return;
+    if (!pHit || CurSelOf(pThis) != pHit) return;
     impl__EnsureVisible_CMFCPropertyGridCtrl__QEAAXPEAVCMFCPropertyGridProperty__H_Z(pThis, pHit, FALSE);
     switch (clickArea) {
     case 1:   // ClickName: retail dispatches the empty OnRClickName
@@ -2189,7 +2178,8 @@ extern "C" void MS_ABI impl__OnRButtonDown_CMFCPropertyGridCtrl__IEAAXIVCPoint__
         if (!pHit->IsEnabled() || pHit != pOldSel) break;
         POINT ptClick = {point.x, point.y};
         if (!impl__EditItem_CMFCPropertyGridCtrl__UEAAHPEAVCMFCPropertyGridProperty__PEAUtagPOINT___Z(pThis, pHit, &ptClick)) break;
-        // pHit->m_pWndInPlace == NULL in OpenMFC: retail returns here.
+        if (const auto* item = FindPropertyGridPropertyState(pHit); item && !item->button.PtInRect(point))
+            impl__OnClickValue_CMFCPropertyGridProperty__UEAAHIVCPoint___Z(pHit, WM_RBUTTONDOWN, point);
         break;
     }
     default:
@@ -2203,7 +2193,7 @@ extern "C" void MS_ABI impl__OnRButtonDown_CMFCPropertyGridCtrl__IEAAXIVCPoint__
 extern "C" void MS_ABI impl__OnSelectCombo_CMFCPropertyGridCtrl__IEAAXXZ(CMFCPropertyGridCtrl* pThis) {
     if (!pThis) return;
     if (CMFCPropertyGridProperty* pSel = CurSelOf(pThis)) {
-        pSel->OnSelectCombo();
+        pSel->CMFCPropertyGridProperty::OnSelectCombo();
     }
 }
 
@@ -2225,9 +2215,6 @@ extern "C" void MS_ABI impl__OnSelectCombo_CMFCPropertyGridCtrl__IEAAXXZ(CMFCPro
 //         }
 //     }
 //     return CWnd::OnSetCursor();  -> ?Default@CWnd@@
-// DEVIATION: m_rectButton is not modelled (an empty rect, so PtInRect is FALSE);
-// the cursor slots are lazily filled first (see EnsureSplitterCursors) because
-// this file's Init does not run retail's load.
 extern "C" int MS_ABI impl__OnSetCursor_CMFCPropertyGridCtrl__IEAAHPEAVCWnd__II_Z(
     CMFCPropertyGridCtrl* pThis, CWnd* pWnd, unsigned int nHitTest, unsigned int message) {
     (void)pWnd; (void)message;
@@ -2253,7 +2240,8 @@ extern "C" int MS_ABI impl__OnSetCursor_CMFCPropertyGridCtrl__IEAAHPEAVCWnd__II_
             CMFCPropertyGridProperty* pHit =
                 impl__HitTest_CMFCPropertyGridCtrl__QEBAPEAVCMFCPropertyGridProperty__VCPoint__PEAW4ClickArea_2_H_Z(
                     pThis, CPoint(pt.x, pt.y), &clickArea, FALSE);
-            if (pHit != nullptr && pHit == CurSelOf(pThis) && clickArea == 2 &&
+            const auto* item = FindPropertyGridPropertyState(pHit);
+            if (item && pHit == CurSelOf(pThis) && clickArea == 2 && !item->button.PtInRect(CPoint(pt.x, pt.y)) &&
                 impl__OnSetCursor_CMFCPropertyGridProperty__UEBAHXZ(pHit)) {
                 return TRUE;
             }
@@ -2339,33 +2327,46 @@ extern "C" void MS_ABI impl__OnStyleChanged_CMFCPropertyGridCtrl__IEAAXHPEAUtagS
 }
 
 // Symbol: ?OnUpdateSpin@CMFCPropertyGridCtrl@@IEAA_J_K_J@Z
-// Retail entry RVA 0xc7d70 (mfc140u); wParam and lParam are not read:
-//     if (m_pSel != NULL && m_pSel->m_bInPlaceEdit && m_pSel->m_bEnabled)   // +0x678, +0x6c, +0x78
-//         m_pSel->OnUpdateValue();                                          // property vslot 12
-//     return 0;
-// STUB: OpenMFC's property has no m_bInPlaceEdit and never enters in-place
-// editing (this file's EditItem only selects), so retail's gate is always
-// closed here and the whole reachable body is `return 0`.  Parameter list
-// corrected to the mangled signature (this, wParam, lParam).
 extern "C" __int64 MS_ABI impl__OnUpdateSpin_CMFCPropertyGridCtrl__IEAA_J_K_J_Z(
     CMFCPropertyGridCtrl* pThis, unsigned __int64 wParam, __int64 lParam) {
-    (void)pThis; (void)wParam; (void)lParam;
+    auto* prop = CurSelOf(pThis);
+    const auto* item = FindPropertyGridPropertyState(prop);
+    if (item && item->edit && !item->endingEdit && prop->IsEnabled())
+        prop->CMFCPropertyGridProperty::OnUpdateValue();
     return 0;
 }
 
 // Symbol: ?OnVScroll@CMFCPropertyGridCtrl@@IEAAXIIPEAVCScrollBar@@@Z
-// STUB: retail entry RVA 0xc9e40 (mfc140u) ignores the spin's scroll messages
-// (m_pSel->m_pWndSpin +0x110), hides m_IPToolTip, EndEditItem(TRUE)s, moves
-// m_nVertScrollOffset (+0x5c4) by the SB_ code clamped to
-// [0, m_nVertScrollTotal - m_nVertScrollPage + 1], then SetScrollPos,
-// ReposProperties and ScrollWindow(0, delta * m_nRowHeight, NULL, &m_rectList).
-// Not done: OpenMFC's row layout (PropertyGridItemRect / HitTest in
-// detail/MfccoreSupport.cpp) ignores the scroll offset and SetScrollSizes never
-// raises the totals (no scroll bar), so shifting the offset and ScrollWindow'ing
-// the client area would desynchronise the painted rows from hit-testing.
 extern "C" void MS_ABI impl__OnVScroll_CMFCPropertyGridCtrl__IEAAXIIPEAVCScrollBar___Z(
     CMFCPropertyGridCtrl* pThis, unsigned int nSBCode, unsigned int nPos, CScrollBar* pScrollBar) {
-    (void)pThis; (void)nSBCode; (void)nPos; (void)pScrollBar;
+    auto* grid = FindMutablePropertyGridCtrlState(pThis);
+    if (!grid || !grid->scrollBar || !grid->nVertScrollTotal) return;
+    if (pScrollBar && pScrollBar->m_hWnd != grid->scrollBar->m_hWnd) return;
+    HideTrackedTip(pThis);
+    if (!impl__EndEditItem_CMFCPropertyGridCtrl__UEAAHH_Z(pThis, TRUE)) return;
+    if (FindPropertyGridCtrlState(pThis) != grid || !grid->scrollBar || !grid->nVertScrollTotal) return;
+    const int limit = std::max(0, grid->nVertScrollTotal - grid->nVertScrollPage + 1);
+    int next = grid->nVertScrollOffset;
+    switch (nSBCode) {
+    case SB_TOP: next = 0; break;
+    case SB_BOTTOM: next = limit; break;
+    case SB_LINEUP: --next; break;
+    case SB_LINEDOWN: ++next; break;
+    case SB_PAGEUP: next -= grid->nVertScrollPage; break;
+    case SB_PAGEDOWN: next += grid->nVertScrollPage; break;
+    case SB_THUMBTRACK: case SB_THUMBPOSITION:
+        next = static_cast<int>(std::min(nPos, static_cast<unsigned>(limit)));
+        break;
+    default: return;
+    }
+    next = std::clamp(next, 0, limit);
+    const int delta = grid->nVertScrollOffset - next;
+    if (!delta) return;
+    grid->nVertScrollOffset = next;
+    ::SetScrollPos(grid->scrollBar->m_hWnd, SB_CTL, next, TRUE);
+    impl__ReposProperties_CMFCPropertyGridCtrl__IEAAXXZ(pThis);
+    ::ScrollWindowEx(pThis->m_hWnd, 0, delta * grid->nRowHeight, grid->listRect,
+                     grid->listRect, nullptr, nullptr, SW_INVALIDATE | SW_ERASE);
 }
 
 // Symbol: ?PreSubclassWindow@CMFCPropertyGridCtrl@@MEAAXXZ
@@ -2388,193 +2389,86 @@ extern "C" void MS_ABI impl__PreSubclassWindow_CMFCPropertyGridCtrl__MEAAXXZ(CMF
 }
 
 // Symbol: ?PreTranslateMessage@CMFCPropertyGridCtrl@@UEAAHPEAUtagMSG@@@Z
-// Transcribed from retail mfc140.dll (ANSI twin) entry RVA 0xc96c0; the
-// mfc140u symbol-map lookup does not resolve this export. The function bodies
-// are byte-identical across the two images:
-//     switch (pMsg->message) {
-//     case WM_KEYDOWN: case WM_SYSKEYDOWN:
-//     case WM_LBUTTONDOWN: case WM_LBUTTONUP: case WM_RBUTTONDOWN: case WM_RBUTTONUP:
-//     case WM_MBUTTONDOWN: case WM_MBUTTONUP:
-//     case WM_NCLBUTTONDOWN: case WM_NCLBUTTONUP: case WM_NCRBUTTONDOWN: case WM_NCRBUTTONUP:
-//     case WM_NCMBUTTONDOWN: case WM_NCMBUTTONUP:
-//         ::SendMessage(m_ToolTip.m_hWnd, TTM_RELAYEVENT, 0, (LPARAM)pMsg);      // +0x128
-//         if (m_IPToolTip.m_hWnd != NULL) m_IPToolTip.ShowWindow(SW_HIDE);         // +0x388
-//         break;
-//     case WM_MOUSEMOVE:
-//         ::SendMessage(m_ToolTip.m_hWnd, TTM_RELAYEVENT, 0, (LPARAM)pMsg);
-//         if (pMsg->wParam == 0) { CPoint pt; ::GetCursorPos(&pt); ::ScreenToClient(m_hWnd, &pt); TrackToolTip(pt); }
-//         break;
-//     }
-//     if (pMsg->message == WM_KEYDOWN && pMsg->wParam == VK_TAB && m_pSel != NULL &&
-//         m_pSel->OnActivateByTab()) return TRUE;                                  // property vslot 44
-//     if (pMsg->message == WM_SYSKEYDOWN && (pMsg->wParam == VK_RIGHT || pMsg->wParam == VK_DOWN) &&
-//         m_pSel != NULL && m_pSel->m_bEnabled && (m_pSel->m_dwFlags & AFX_PROP_HAS_BUTTON) &&   // +0x78; +0x40 bit 2
-//         EditItem(m_pSel, NULL)) {                                                // grid vslot 98
-//         CString strPrev = m_pSel->FormatProperty(); CWaitCursor wait;
-//         m_pSel->OnClickButton(CPoint(-1, -1));                                   // property vslot 17
-//         if (strPrev != m_pSel->FormatProperty()) OnPropertyChanged(m_pSel);     // wcscmp; grid vslot 95
-//         return TRUE;
-//     }
-//     if (pMsg->message == WM_KEYDOWN && pMsg->wParam == VK_RETURN && m_pSel != NULL &&
-//         m_pSel->m_bGroup && !m_pSel->m_bInPlaceEdit) {                           // +0x70, +0x6c
-//         m_pSel->Expand(!m_pSel->m_bExpanded); return TRUE;                       // +0x74; ?Expand@ 0xc1600
-//     }
-//     if (m_pSel == NULL || !m_pSel->m_bInPlaceEdit || !m_pSel->m_bEnabled)
-//         return CWnd::PreTranslateMessage(pMsg);                                  // mfc140.dll ANSI entry RVA 0x28a080; mfc140u lookup unresolved
-//     -- in-place edit active (retail path; not reachable in this OpenMFC model) --
-//     BOOL bDropped = m_pSel->m_pWndCombo != NULL &&                               // +0x108
-//                     ::SendMessage(m_pSel->m_pWndCombo->m_hWnd, CB_GETDROPPEDSTATE, 0, 0);
-//     if (pMsg->message == WM_KEYDOWN) {
-//         if (bDropped && pMsg->wParam != VK_RETURN) return FALSE;
-//         switch (pMsg->wParam) {
-//         case VK_RETURN:
-//             if (m_pSel->m_bButtonIsFocused) { strPrev / OnClickButton(CPoint(-1,-1)) / OnPropertyChanged as above; return TRUE; }   // +0x68
-//             if (bDropped) { HWND h = m_pSel->m_pWndInPlace ? m_pSel->m_pWndInPlace->m_hWnd : NULL;   // +0x100, read before the call
-//                             m_pSel->OnSelectCombo(); if (::IsWindow(h)) m_pSel->m_pWndInPlace->SetFocus(); }   // vslot 20; ?SetFocus@CWnd@@ 0x2a9b60
-//             if (!EndEditItem(TRUE)) ::MessageBeep((UINT)-1);                     // grid vslot 100
-//             SetFocus(); return TRUE;
-//         case VK_ESCAPE: EndEditItem(FALSE); SetFocus(); return TRUE;
-//         case VK_UP: case VK_DOWN:
-//             if (m_pSel->m_lstOptions.GetCount() > 1) { m_pSel->OnRotateListValue(pMsg->wParam != VK_UP); return TRUE; }   // +0xe0; vslot 45
-//             if (::IsWindow(m_pSel->m_pWndInPlace->m_hWnd)) ::SendMessage(that, WM_KEYDOWN, pMsg->wParam, pMsg->lParam);
-//             return TRUE;
-//         default:
-//             if (!m_pSel->m_bAllowEdit) { m_pSel->PushChar((UINT)pMsg->wParam); return TRUE; }   // +0x7c; vslot 23
-//             return ProcessClipboardAccelerators((UINT)pMsg->wParam);             // grid vslot 110
-//         }
-//     }
-//     if (pMsg->message < 0x200 || pMsg->message > 0x20e) return FALSE;            // WM_MOUSEFIRST..WM_MOUSELAST
-//     CPoint pt; ::GetCursorPos(&pt); ::ScreenToClient(m_hWnd, &pt);
-//     if (m_pSel->m_pWndSpin != NULL) {                                            // +0x110
-//         CRect rectSpin; ::GetClientRect(spin, &rectSpin); ::MapWindowPoints(spin, m_hWnd, &rectSpin, 2);
-//         if (::PtInRect(&rectSpin, pt)) { ::MapWindowPoints(m_hWnd, spin, &pt, 1);
-//             ::SendMessage(spin, pMsg->message, pMsg->wParam, MAKELPARAM(pt.x, pt.y)); return TRUE; }
-//     }
-//     if (!m_pSel->m_bAllowEdit) ::HideCaret(m_pSel->m_pWndInPlace->m_hWnd);
-//     CRect rectEdit; ::GetClientRect(inplace, &rectEdit); ::MapWindowPoints(inplace, m_hWnd, &rectEdit, 2);
-//     if (::PtInRect(&rectEdit, pt) && pMsg->message == WM_LBUTTONDBLCLK && m_pSel->OnDblClk(pt)) return TRUE;   // vslot 19
-//     if (::PtInRect(&rectEdit, pt) && pMsg->message == WM_RBUTTONDOWN && !m_pSel->m_bAllowEdit) return TRUE;
-//     if (!::PtInRect(&rectEdit, pt) && (pMsg->message == WM_LBUTTONDOWN || pMsg->message == WM_RBUTTONDOWN ||
-//                                        pMsg->message == WM_MBUTTONDOWN || pMsg->message == WM_NCLBUTTONDOWN)) {
-//         if (::PtInRect(&m_pSel->m_rectButton, pt)) {                             // +0x54
-//             strPrev; CWaitCursor; OnClickButton(pt) /* grid vslot 99 */; compare / OnPropertyChanged; return TRUE;
-//         }
-//         if (!EndEditItem(TRUE)) return TRUE;
-//         return CWnd::PreTranslateMessage(pMsg);
-//     }
-//     ::MapWindowPoints(m_hWnd, inplace, &pt, 1);
-//     ::SendMessage(inplace, pMsg->message, pMsg->wParam, MAKELPARAM(pt.x, pt.y)); return TRUE;
-// (Offsets are read from the image; the member names used for the property's
-// +0x68 / +0x7c / +0x110 and its +0xc8 option list follow the
-// afxpropertygridctrl.h declaration order around the members already pinned in
-// the map at the top of this file.)
-// DEVIATIONS: m_ToolTip / m_IPToolTip have no OpenMFC member, so the two
-// TTM_RELAYEVENT sends and the SW_HIDE are skipped (TrackToolTip is still
-// dispatched, as retail does, except that an added NULL m_hWnd guard skips the
-// whole GetCursorPos / ScreenToClient / TrackToolTip block when the control has
-// no window). In the Alt+Right/Down branch, retail calls the selected property's
-// vslot 17 directly; ClickButtonAndNotify uses the base-property impl__ thunk,
-// so derived OnClickButton overrides (e.g. color/file/font dialogs) are not
-// dispatched. Grid vslot 99 belongs to the separate in-place mouse-button path,
-// which is unreachable here because OpenMFC never enters in-place editing.
-// `m_dwFlags & AFX_PROP_HAS_BUTTON` is the
-// sibling's HasButton thunk and m_bGroup is IsGroupOf, as in OnKeyDown. That
-// HasButton substitution is not exact: retail tests bit 0x2 alone here (`testb $0x2,0x40(%rdx)`), while
-// retail HasButton (RVA 0xc11a0 mfc140u) tests 0x3 (HAS_LIST | HAS_BUTTON), and
-// OpenMFC's property has no m_dwFlags -- its HasButton means "has an option list",
-// matching its OnClickButton, which rotates that list.  So in this model a
-// list-valued property takes the Alt+Down/Right branch where retail would not
-// (retail AddOption, RVA 0xc12f0 mfc140u, sets m_dwFlags = 1), and a font or
-// file property (retail ctors set m_dwFlags = 2, e.g. the font ctor at RVA
-// 0xc59f0 mfc140u; OpenMFC option list empty) does not take it where retail
-// would.  The colour property agrees in both models: its retail ctor (RVA
-// 0xc4960 mfc140u) sets m_dwFlags = 1, so bit 0x2 is clear and retail skips
-// the branch too.  And because OpenMFC never
-// enters in-place editing (m_bInPlaceEdit is not modelled and is never set),
-// the `!m_pSel->m_bInPlaceEdit` test always hands off to CWnd::PreTranslateMessage
-// here -- nothing from the in-place branch above is reachable in this model.
-// Retail has no NULL test on pThis or pMsg; both guards are added.
+// Native child controls receive mouse and spin messages directly. The grid
+// intercepts edit commands and leaves ordinary typing to the edit control.
 extern "C" int MS_ABI impl__PreTranslateMessage_CMFCPropertyGridCtrl__UEAAHPEAUtagMSG___Z(
     CMFCPropertyGridCtrl* pThis, MSG* pMsg) {
-    if (!pThis || pMsg == nullptr) return FALSE;
-    switch (pMsg->message) {
-    case WM_KEYDOWN: case WM_SYSKEYDOWN:
-    case WM_LBUTTONDOWN: case WM_LBUTTONUP: case WM_RBUTTONDOWN: case WM_RBUTTONUP:
-    case WM_MBUTTONDOWN: case WM_MBUTTONUP:
-    case WM_NCLBUTTONDOWN: case WM_NCLBUTTONUP: case WM_NCRBUTTONDOWN: case WM_NCRBUTTONUP:
-    case WM_NCMBUTTONDOWN: case WM_NCMBUTTONUP:
-        // m_ToolTip.RelayEvent(pMsg) / m_IPToolTip.ShowWindow(SW_HIDE): no tooltip members here.
-        break;
-    case WM_MOUSEMOVE:
-        // m_ToolTip.RelayEvent(pMsg): no tooltip member here.
-        if (pMsg->wParam == 0 && pThis->m_hWnd != nullptr) {
-            POINT pt = {0, 0};
-            ::GetCursorPos(&pt);
-            ::ScreenToClient(pThis->m_hWnd, &pt);
-            impl__TrackToolTip_CMFCPropertyGridCtrl__IEAAXVCPoint___Z(pThis, CPoint(pt.x, pt.y));
+    const auto* grid = FindPropertyGridCtrlState(pThis);
+    if (!grid || !pMsg) return FALSE;
+    if (pMsg->message == WM_MOUSEMOVE || pMsg->message == WM_KEYDOWN || pMsg->message == WM_SYSKEYDOWN ||
+        (pMsg->message >= WM_LBUTTONDOWN && pMsg->message <= WM_MBUTTONUP)) {
+        if (grid->toolTip)
+            ::SendMessageW(grid->toolTip, TTM_RELAYEVENT, 0, reinterpret_cast<LPARAM>(pMsg));
+        if (pMsg->message != WM_MOUSEMOVE) HideTrackedTip(pThis);
+    }
+    auto* prop = grid->current;
+    const auto* item = FindPropertyGridPropertyState(prop);
+    if (item && prop->IsEnabled()) {
+        const auto key = static_cast<UINT>(pMsg->wParam);
+        if (pMsg->message == WM_SYSKEYDOWN && (key == VK_RIGHT || key == VK_DOWN) && item->HasButton() &&
+            impl__EditItem_CMFCPropertyGridCtrl__UEAAHPEAVCMFCPropertyGridProperty__PEAUtagPOINT___Z(pThis, prop, nullptr)) {
+            ClickButtonAndNotify(pThis, prop, CPoint(-1, -1));
+            return TRUE;
         }
-        break;
-    default:
-        break;
-    }
-
-    CMFCPropertyGridProperty* pSel = CurSelOf(pThis);
-    if (pMsg->message == WM_KEYDOWN && pMsg->wParam == VK_TAB && pSel != nullptr &&
-        impl__OnActivateByTab_CMFCPropertyGridProperty__MEAAHXZ(pSel)) {
-        return TRUE;
-    }
-    if (pMsg->message == WM_SYSKEYDOWN && (pMsg->wParam == VK_RIGHT || pMsg->wParam == VK_DOWN) &&
-        pSel != nullptr && pSel->IsEnabled() && impl__HasButton_CMFCPropertyGridProperty__MEBAHXZ(pSel) &&
-        impl__EditItem_CMFCPropertyGridCtrl__UEAAHPEAVCMFCPropertyGridProperty__PEAUtagPOINT___Z(pThis, pSel, nullptr)) {
-        pSel = CurSelOf(pThis);   // retail re-reads m_pSel after EditItem (and has no NULL test; one is added)
-        if (pSel != nullptr) {
-            // Retail's PreTranslateMessage arm does the format/click/compare
-            // sequence directly; it does not call the grid OnClickButton entry
-            // (which would additionally call OnUpdateValue).
-            ClickButtonAndNotify(pThis, pSel, CPoint(-1, -1));
+        if (pMsg->message == WM_KEYDOWN) {
+            if (key == VK_RETURN && !item->edit && IsGroupOf(prop)) {
+                prop->Expand(!prop->IsExpanded());
+                return TRUE;
+            }
+            if (key == VK_TAB && !item->edit && !IsGroupOf(prop))
+                return impl__EditItem_CMFCPropertyGridCtrl__UEAAHPEAVCMFCPropertyGridProperty__PEAUtagPOINT___Z(pThis, prop, nullptr);
+            if (item->edit) {
+                const bool dropped = item->combo && ::SendMessageW(item->combo->m_hWnd, CB_GETDROPPEDSTATE, 0, 0);
+                if (dropped && key != VK_RETURN) return FALSE;
+                if (key == VK_RETURN || key == VK_ESCAPE) {
+                    if (dropped) prop->CMFCPropertyGridProperty::OnSelectCombo();
+                    if (impl__EndEditItem_CMFCPropertyGridCtrl__UEAAHH_Z(pThis, key == VK_RETURN))
+                        ::SetFocus(pThis->m_hWnd);
+                    else ::MessageBeep(-1);
+                    return TRUE;
+                }
+                if ((key == VK_UP || key == VK_DOWN) && item->options.size() > 1)
+                    return impl__OnRotateListValue_CMFCPropertyGridProperty__MEAAHH_Z(prop, key == VK_DOWN);
+                return impl__ProcessClipboardAccelerators_CMFCPropertyGridCtrl__MEAAHI_Z(pThis, key);
+            }
         }
-        return TRUE;
     }
-    if (pMsg->message == WM_KEYDOWN && pMsg->wParam == VK_RETURN && pSel != nullptr && IsGroupOf(pSel)) {
-        impl__Expand_CMFCPropertyGridProperty__QEAAXH_Z(pSel, !pSel->IsExpanded());   // m_bInPlaceEdit is never set in OpenMFC
-        return TRUE;
-    }
-    // m_pSel == NULL || !m_bInPlaceEdit || !m_bEnabled: always the base hand-off here.
     return impl__PreTranslateMessage_CWnd__UEAAHPEAUtagMSG___Z(pThis, pMsg);
 }
 
 // Symbol: ?ProcessClipboardAccelerators@CMFCPropertyGridCtrl@@MEAAHI@Z
-// Retail entry RVA 0xcb870 (mfc140u):
-//     if (m_pSel == NULL || m_pSel->m_pWndInPlace == NULL || m_pSel->m_pWndInPlace->m_hWnd == NULL) return FALSE;   // +0x678, +0x100, +0x40
-//     BOOL bCtrl  = ::GetAsyncKeyState(VK_CONTROL) & 0x8000;
-//     BOOL bShift = ::GetAsyncKeyState(VK_SHIFT) & 0x8000;
-//     UINT uiMsg;
-//     if      ((bCtrl && (nChar == 'C' || nChar == VK_INSERT)))          uiMsg = WM_COPY;
-//     else if ((bCtrl && nChar == 'V') || (bShift && nChar == VK_INSERT)) uiMsg = WM_PASTE;
-//     else if ((bCtrl && nChar == 'X') || (bShift && nChar == VK_DELETE)) uiMsg = WM_CUT;
-//     else return FALSE;
-//     ::SendMessage(m_pSel->m_pWndInPlace->m_hWnd, uiMsg, 0, 0);
-//     return TRUE;
-// STUB: everything past the first line targets m_pWndInPlace, which OpenMFC's
-// property does not have and never creates, so retail's first test is the
-// whole reachable body.  Parameter list corrected to the mangled signature
-// (this, nChar).
 extern "C" int MS_ABI impl__ProcessClipboardAccelerators_CMFCPropertyGridCtrl__MEAAHI_Z(
     CMFCPropertyGridCtrl* pThis, unsigned int nChar) {
-    (void)pThis; (void)nChar;
-    return FALSE;
+    const auto* item = FindPropertyGridPropertyState(CurSelOf(pThis));
+    if (!item || !item->edit || !::IsWindow(item->edit->m_hWnd)) return FALSE;
+    const bool ctrl = (::GetAsyncKeyState(VK_CONTROL) & 0x8000) != 0;
+    const bool shift = (::GetAsyncKeyState(VK_SHIFT) & 0x8000) != 0;
+    UINT message;
+    if (ctrl && (nChar == 'C' || nChar == VK_INSERT)) message = WM_COPY;
+    else if ((ctrl && nChar == 'V') || (shift && nChar == VK_INSERT)) message = WM_PASTE;
+    else if ((ctrl && nChar == 'X') || (shift && nChar == VK_DELETE)) message = WM_CUT;
+    else return FALSE;
+    ::SendMessageW(item->edit->m_hWnd, message, 0, 0);
+    return TRUE;
 }
 
 // Symbol: ?ReposProperties@CMFCPropertyGridCtrl@@IEAAXXZ
-// STUB: retail entry RVA 0xc6a60 (mfc140u) removes every tool from m_ToolTip
-// (+0xe8, DelTool x m_nTooltipsCount), then walks m_lstProps / m_lstTerminalProps
-// calling CMFCPropertyGridProperty::Reposition (0xc1a80) from
-// y = m_rectList.top - m_nVertScrollOffset * m_nRowHeight - 1.  Reposition is a
-// stub (no per-property m_Rect / m_rectButton in OpenMFC's property) and the
-// grid has no m_ToolTip; row geometry here comes from PropertyGridItemRect
-// (detail/MfccoreSupport.cpp, fixed 18px rows, no scroll offset).
 extern "C" void MS_ABI impl__ReposProperties_CMFCPropertyGridCtrl__IEAAXXZ(CMFCPropertyGridCtrl* pThis) {
-    (void)pThis;
+    auto* grid = FindMutablePropertyGridCtrlState(pThis);
+    if (!grid) return;
+    HideTrackedTip(pThis);
+    while (grid->toolCount) {
+        auto tool = ToolInfo(pThis->m_hWnd, grid->toolCount--);
+        ::SendMessageW(grid->toolTip, TTM_DELTOOLW, 0, reinterpret_cast<LPARAM>(&tool));
+    }
+    int y = grid->listRect.top - grid->nVertScrollOffset * grid->nRowHeight - 1;
+    if (grid->alphabeticMode) {
+        for (auto* prop : VisiblePropertyGridItems(pThis))
+            impl__Reposition_CMFCPropertyGridProperty__IEAAXAEAH_Z(prop, &y);
+    } else {
+        for (auto* prop : grid->properties)
+            impl__Reposition_CMFCPropertyGridProperty__IEAAXAEAH_Z(prop, &y);
+    }
 }
 
 // Symbol: ?SetCurrFont@CMFCPropertyGridCtrl@@IEAAPEAUHFONT__@@PEAVCDC@@@Z
@@ -2592,26 +2486,23 @@ extern "C" HFONT MS_ABI impl__SetCurrFont_CMFCPropertyGridCtrl__IEAAPEAUHFONT___
 }
 
 // Symbol: ?SetScrollSizes@CMFCPropertyGridCtrl@@IEAAXXZ
-// Retail entry RVA 0xc9c60 (mfc140u):
-//     if (m_wndScrollVert.m_hWnd == NULL) return;                                  // +0x460 / +0x4a0
-//     if (m_nRowHeight == 0) { m_nVertScrollTotal = m_nVertScrollPage = 0; m_nVertScrollOffset = 0; }   // +0x5bc; +0x5c8/+0x5cc; +0x5c4
-//     else {
-//         m_nVertScrollPage  = m_rectList.Height() / m_nRowHeight - 1;             // +0x590
-//         m_nVertScrollTotal = GetTotalItems(FALSE);                               // ?GetTotalItems@ 0xc9da0
-//         if (m_nVertScrollTotal <= m_nVertScrollPage) m_nVertScrollTotal = m_nVertScrollPage = 0;
-//         m_nVertScrollOffset = min(m_nVertScrollOffset, m_nVertScrollTotal);
-//     }
-//     SCROLLINFO si = {sizeof si, SIF_RANGE | SIF_PAGE | SIF_POS, 0, m_nVertScrollTotal, m_nVertScrollPage, m_nVertScrollOffset};
-//     SetScrollInfo(SB_VERT, &si, TRUE);                                           // CWnd::SetScrollInfo 0x28e890 -> the GetScrollBarCtrl override
-//     ::EnableScrollBar(m_wndScrollVert.m_hWnd, SB_CTL, m_nVertScrollTotal > 0 ? ESB_ENABLE_BOTH : ESB_DISABLE_BOTH);
-//     m_wndScrollVert.EnableWindow(TRUE);                                          // ?EnableWindow@CWnd@@ 0x2a9b30
-// STUB: OpenMFC has no embedded CScrollBar and nothing creates one (this file's
-// Init does not run retail's m_wndScrollVert.Create, and GetScrollBarCtrl above
-// answers NULL for the same reason), so retail's first test is the whole
-// reachable body; the side table's scroll totals stay 0.  Parameter list
-// corrected to the mangled signature (this).
 extern "C" void MS_ABI impl__SetScrollSizes_CMFCPropertyGridCtrl__IEAAXXZ(CMFCPropertyGridCtrl* pThis) {
-    (void)pThis;
+    auto* grid = FindMutablePropertyGridCtrlState(pThis);
+    if (!grid || !grid->scrollBar || !grid->scrollBar->m_hWnd) return;
+    const int count = static_cast<int>(VisiblePropertyGridItems(pThis).size());
+    // MFC leaves one row of overlap when paging and uses the visible count
+    // itself as the inclusive scrollbar maximum (mfc140u RVA 0xc9c60).
+    const int page = grid->nRowHeight > 0 ? std::max(1, grid->listRect.Height() / grid->nRowHeight - 1) : 0;
+    const bool enabled = page && count > page;
+    grid->nVertScrollTotal = enabled ? count : 0;
+    grid->nVertScrollPage = enabled ? page : 0;
+    grid->nVertScrollOffset = enabled ? std::clamp(grid->nVertScrollOffset, 0, count - page + 1) : 0;
+    SCROLLINFO info{sizeof(info), SIF_RANGE | SIF_PAGE | SIF_POS | SIF_DISABLENOSCROLL,
+                    0, grid->nVertScrollTotal, static_cast<UINT>(grid->nVertScrollPage), grid->nVertScrollOffset};
+    HWND bar = grid->scrollBar->m_hWnd;
+    ::SetScrollInfo(bar, SB_CTL, &info, TRUE);
+    ::EnableWindow(bar, TRUE);
+    ::EnableScrollBar(bar, SB_CTL, enabled ? ESB_ENABLE_BOTH : ESB_DISABLE_BOTH);
 }
 
 // Symbol: ?SetVSDotNetLook@CMFCPropertyGridCtrl@@QEAAXH@Z
@@ -2677,11 +2568,6 @@ extern "C" void MS_ABI impl__TrackDescr_CMFCPropertyGridCtrl__IEAAXH_Z(CMFCPrope
 //         hdItem.cxy = rectClient.Width() + 10;
 //         GetHeaderCtrl().SetItem(1, &hdItem);
 //     } else dc.InvertRect(m_rectTrackHeader);
-// (The min/max is exactly retail's two-branch compare against
-// Width - SM_CXHSCROLL(0x15) - 5.)  m_rectList is ListRectOf; the other members
-// live in PropertyGridWndState.  DEVIATION (as in OnLButtonUp / OnLButtonDblClk
-// above): OpenMFC has no header control, so the two HDM_SETITEM calls are
-// skipped; the column width is still stored.
 extern "C" void MS_ABI impl__TrackHeader_CMFCPropertyGridCtrl__IEAAXH_Z(CMFCPropertyGridCtrl* pThis, int nOffset) {
     if (!pThis) return;
     PropertyGridWndState& wnd = WndState(pThis);
@@ -2702,7 +2588,7 @@ extern "C" void MS_ABI impl__TrackHeader_CMFCPropertyGridCtrl__IEAAXH_Z(CMFCProp
             ::GetClientRect(pThis->m_hWnd, &rectClient);
             const int nMaxWidth = static_cast<int>(rectClient.right - rectClient.left) - ::GetSystemMetrics(SM_CXHSCROLL) - 5;
             wnd.nLeftColumnWidth = std::min(std::max(wnd.nRowHeight, nOffset), nMaxWidth);
-            // GetHeaderCtrl().SetItem(0 / 1, &hdItem): no header control (see above).
+            pThis->AdjustLayout();
         } else {
             ::InvertRect(pDC->m_hDC, &wnd.rectTrackHeader);
         }
@@ -2711,77 +2597,183 @@ extern "C" void MS_ABI impl__TrackHeader_CMFCPropertyGridCtrl__IEAAXH_Z(CMFCProp
 }
 
 // Symbol: ?TrackToolTip@CMFCPropertyGridCtrl@@IEAAXVCPoint@@@Z
-// Retail entry RVA 0xc8060 (mfc140u):
-//     if (m_bTracking || m_bTrackingDescr) return;                                     // +0x5f0, +0x5f4
-//     CPoint ptScreen = point; ::ClientToScreen(m_hWnd, &ptScreen);                     // a stack copy; `point` stays in client coordinates
-//     CRect rectTT; ::GetWindowRect(m_IPToolTip.m_hWnd, &rectTT);                        // +0x388
-//     if (::PtInRect(&rectTT, ptScreen) && ::IsWindowVisible(m_IPToolTip.m_hWnd)) return;
-//     if (!::IsWindowVisible(m_IPToolTip.m_hWnd)) ::SetRectEmpty(&rectTT);
-//     if (::GetCapture() == m_hWnd) ::ReleaseCapture();
-//     CMFCPropertyGridProperty* pProp = HitTest(point, NULL, FALSE);                    // ?HitTest@ 0xc8630; the client point
-//     if (pProp == NULL || labs(point.x - m_nLeftColumnWidth - m_rectList.left) <= 2) { m_IPToolTip.Deactivate(); return; }   // ?Deactivate@CMFCPropertyGridToolTipCtrl@@ 0xccd80
-//     if (pProp->m_bInPlaceEdit) return;                                                // +0x6c
-//     CString strTip; CRect rectTip = pProp->m_Rect; BOOL bValue = FALSE;               // +0x44
-//     if (point.x < m_rectList.left + m_nLeftColumnWidth) {
-//         if (pProp->m_bGroup) { rectTip.left += m_nRowHeight; if (point.x <= rectTip.left) { m_IPToolTip.Deactivate(); return; } }   // +0x70
-//         if (pProp-><+0x84 name-truncated flag>) {
-//             BOOL bShow = TRUE;
-//             if (<+0x550 grid flag>) bShow = pProp->GetNameTooltip().IsEmpty();       // property vslot 24
-//             if (bShow) strTip = pProp->m_strName;                                     // +0xa0
-//         }
-//     } else {
-//         if (pProp-><+0x88 value-truncated flag>) {
-//             BOOL bShow = TRUE;
-//             if (<+0x550>) bShow = pProp->GetValueTooltip().IsEmpty();                 // property vslot 25
-//             if (bShow) strTip = pProp->FormatProperty();                              // vslot 11
-//         }
-//         rectTip.left = m_rectList.left + m_nLeftColumnWidth + 1; bValue = TRUE;
-//     }
-//     if (strTip.IsEmpty()) { m_IPToolTip.Deactivate(); return; }
-//     ClientToScreen(&rectTip);
-//     if (rectTip.TopLeft() == rectTT.TopLeft()) return;                                 // already shown there
-//     m_IPToolTip.<+0x100> = 4;                                                          // grid +0x448 = m_IPToolTip (+0x348) + 0x100
-//     m_IPToolTip.SetFont(bValue && pProp-><+0x8c modified flag> && m_bMarkModifiedProperties   // +0x55c
-//                         ? &m_fontBold : CFont::FromHandle((HFONT)::SendMessage(m_hWnd, WM_GETFONT, 0, 0)));   // WM_SETFONT to +0x388
-//     m_IPToolTip.Track(rectTip, strTip);                                               // ?Track@CMFCPropertyGridToolTipCtrl@@ 0xcc9f0
-//     SetCapture();                                                                     // ::SetCapture(m_hWnd) -> ?FromHandle@CWnd@@
-// (Only the offsets above are read from the image; the +0x84 / +0x88 / +0x8c /
-// +0x550 flag names are not established here.)
-// STUB: the body exists to position m_IPToolTip (+0x348 CMFCPropertyGridToolTipCtrl),
-// which has no home in OpenMFC's grid object or side table and is never
-// created (retail Init does m_IPToolTip.Create(this); this file's Init does
-// not); every path that does not return early ends in a call on it.  The
-// name/value-truncated flags (+0x84/+0x88) it tests are set by retail's
-// OnDrawName/OnDrawValue and are not modelled either.  Parameter list corrected to the mangled signature (this, point).
+// A tracking tool in the native tooltip window overlays truncated cell text.
 extern "C" void MS_ABI impl__TrackToolTip_CMFCPropertyGridCtrl__IEAAXVCPoint___Z(CMFCPropertyGridCtrl* pThis, CPoint point) {
-    (void)pThis; (void)point;
+    auto* grid = FindMutablePropertyGridCtrlState(pThis);
+    if (!grid || !grid->toolTip || grid->bTracking || grid->bTrackingDescr) return;
+    auto* prop = PropertyGridHitTestByPoint(pThis, point);
+    const auto* item = FindPropertyGridPropertyState(prop);
+    const int split = grid->listRect.left + grid->nLeftColumnWidth;
+    if (!item || item->edit || std::abs(point.x - split) <= 2) {
+        HideTrackedTip(pThis);
+        return;
+    }
+    const bool name = point.x < split;
+    CRect cell = item->row;
+    if (name) {
+        cell.right = split;
+        if (IsGroupOf(prop)) cell.left += grid->nRowHeight;
+    } else {
+        cell.left = split;
+        if (!item->button.IsRectEmpty() && prop == grid->current) cell.right = item->button.left;
+    }
+    const CString text = name ? prop->GetName() : prop->CMFCPropertyGridProperty::FormatProperty();
+    HFONT font = grid->hFont ? grid->hFont : static_cast<HFONT>(::GetStockObject(DEFAULT_GUI_FONT));
+    if (!name && grid->bMarkModifiedProperties && prop->IsModified() && grid->hFontBold) font = grid->hFontBold;
+    HDC dc = ::GetDC(pThis->m_hWnd);
+    SIZE size{};
+    if (dc) {
+        HGDIOBJ old = ::SelectObject(dc, font);
+        ::GetTextExtentPoint32W(dc, text, text.GetLength(), &size);
+        ::SelectObject(dc, old);
+        ::ReleaseDC(pThis->m_hWnd, dc);
+    }
+    if (text.IsEmpty() || !cell.PtInRect(point) || size.cx + 6 <= cell.Width()) {
+        HideTrackedTip(pThis);
+        return;
+    }
+    POINT pos{cell.left, cell.top};
+    ::ClientToScreen(pThis->m_hWnd, &pos);
+    auto tool = ToolInfo(pThis->m_hWnd, 0);
+    tool.uFlags = TTF_TRACK | TTF_ABSOLUTE;
+    grid->trackedText = text.GetString();
+    tool.lpszText = grid->trackedText.data();
+    ::SendMessageW(grid->toolTip, WM_SETFONT, reinterpret_cast<WPARAM>(font), FALSE);
+    ::SendMessageW(grid->toolTip, TTM_UPDATETIPTEXTW, 0, reinterpret_cast<LPARAM>(&tool));
+    ::SendMessageW(grid->toolTip, TTM_TRACKPOSITION, 0, MAKELPARAM(pos.x, pos.y));
+    ::SendMessageW(grid->toolTip, TTM_TRACKACTIVATE, TRUE, reinterpret_cast<LPARAM>(&tool));
 }
 
 // Symbol: ?UpdateColor@CMFCPropertyGridCtrl@@UEAAXK@Z
-// Transcribed from retail entry RVA 0xcad10 (mfc140u):
-//     if (m_pSel == NULL || !m_pSel->IsKindOf(RUNTIME_CLASS(CMFCPropertyGridColorProperty))) return;   // +0x678; 0x234cf0
-//     CMFCPropertyGridColorProperty* pColorProp = (CMFCPropertyGridColorProperty*)m_pSel;
-//     COLORREF colorOld = pColorProp->m_Color;                                      // +0x160
-//     pColorProp->SetColor(color);                                                  // ?SetColor@CMFCPropertyGridColorProperty@@ 0xc51e0
-//     if (color != colorOld) OnPropertyChanged(m_pSel);                             // grid vslot 95
-//     if (color == (COLORREF)-1 && m_pSel->m_pWndInPlace != NULL && ::IsWindow(m_pSel->m_pWndInPlace->m_hWnd))   // +0x100
-//         m_pSel->m_pWndInPlace->SetWindowText(L"");                                // ?SetWindowTextW@CWnd@@ 0x2a9790
-//     m_pSel->OnUpdateValue();                                                      // property vslot 12
-// m_pSel is PropertyGridCtrlState::current.  m_Color is read at its retail
-// offset +0x160 (pinned in CMFCPropertyGridColorProperty.cpp's ColorPropertyTail).
-// OpenMFC never creates an in-place edit window, so the SetWindowText branch is
-// not reachable.  Vslot 12 is dispatched to the colour property's own
-// OnUpdateValue thunk (the selection was just proved to be one), since objects
-// built by its constructor keep the OpenMFC base vptr.
 extern "C" void MS_ABI impl__UpdateColor_CMFCPropertyGridCtrl__UEAAXK_Z(CMFCPropertyGridCtrl* pThis, unsigned long color) {
-    CMFCPropertyGridProperty* pSel = CurSelOf(pThis);
-    if (pSel == nullptr) return;
-    if (!impl__IsKindOf_CObject__QEBAHPEBUCRuntimeClass___Z(pSel, impl__GetThisClass_CMFCPropertyGridColorProperty__SAPEAUCRuntimeClass__XZ())) return;
-    COLORREF colorOld;
-    std::memcpy(&colorOld, reinterpret_cast<const unsigned char*>(pSel) + 0x160, sizeof colorOld);
-    impl__SetColor_CMFCPropertyGridColorProperty__QEAAXK_Z(pSel, color);
-    if (color != colorOld) {
-        impl__OnPropertyChanged_CMFCPropertyGridCtrl__UEBAXPEAVCMFCPropertyGridProperty___Z(pThis, pSel);
+    auto* prop = CurSelOf(pThis);
+    const auto* item = FindPropertyGridPropertyState(prop);
+    if (!item || item->kind != PropertyGridKind::Color) return;
+    COLORREF old = static_cast<COLORREF>(prop->GetValue().lVal);
+    impl__SetColor_CMFCPropertyGridColorProperty__QEAAXK_Z(prop, color);
+    if (color == CLR_NONE && item->edit) ::SetWindowTextW(item->edit->m_hWnd, L"");
+    if (color != old) impl__OnPropertyChanged_CMFCPropertyGridCtrl__UEBAXPEAVCMFCPropertyGridProperty___Z(pThis, prop);
+}
+
+
+BOOL CMFCPropertyGridCtrl::PreTranslateMessage(MSG* msg) {
+    return impl__PreTranslateMessage_CMFCPropertyGridCtrl__UEAAHPEAUtagMSG___Z(this, msg);
+}
+
+// The exported handlers and the CWnd dispatch path share a single state.
+// Child controls use the same ID, so route WM_COMMAND by HWND as well.
+LRESULT CMFCPropertyGridCtrl::WindowProc(UINT message, WPARAM wParam, LPARAM lParam) {
+    const CPoint pt(static_cast<short>(LOWORD(lParam)), static_cast<short>(HIWORD(lParam)));
+    auto* grid = FindMutablePropertyGridCtrlState(this);
+    if (!grid) return CWnd::WindowProc(message, wParam, lParam);
+    switch (message) {
+    case WM_CREATE:
+        return impl__OnCreate_CMFCPropertyGridCtrl__IEAAHPEAUtagCREATESTRUCTW___Z(this, reinterpret_cast<CREATESTRUCTW*>(lParam));
+    case WM_DESTROY:
+        impl__OnDestroy_CMFCPropertyGridCtrl__IEAAXXZ(this);
+        return 0;
+    case WM_SIZE:
+        impl__OnSize_CMFCPropertyGridCtrl__IEAAXIHH_Z(this, static_cast<UINT>(wParam), LOWORD(lParam), HIWORD(lParam));
+        return 0;
+    case WM_SETFONT:
+        grid->hFont = reinterpret_cast<HFONT>(wParam);
+        impl__CreateBoldFont_CMFCPropertyGridCtrl__IEAAXXZ(this);
+        AdjustLayout();
+        return 0;
+    case WM_GETFONT: return reinterpret_cast<LRESULT>(grid->hFont);
+    case WM_GETDLGCODE: return impl__OnGetDlgCode_CMFCPropertyGridCtrl__IEAAIXZ(this);
+    case WM_PAINT: impl__OnPaint_CMFCPropertyGridCtrl__IEAAXXZ(this); return 0;
+    case WM_ERASEBKGND: return TRUE;
+    case WM_PRINTCLIENT:
+        return impl__OnPrintClient_CMFCPropertyGridCtrl__IEAA_JPEAVCDC__I_Z(this,
+            impl__FromHandle_CDC__SAPEAV1_PEAUHDC_____Z(reinterpret_cast<HDC>(wParam)), static_cast<UINT>(lParam));
+    case WM_SETFOCUS:
+        impl__OnSetFocus_CMFCPropertyGridCtrl__IEAAXPEAVCWnd___Z(this,
+            impl__FromHandle_CWnd__SAPEAV1_PEAUHWND_____Z(reinterpret_cast<HWND>(wParam)));
+        return 0;
+    case WM_KILLFOCUS:
+        impl__OnKillFocus_CMFCPropertyGridCtrl__IEAAXPEAVCWnd___Z(this,
+            impl__FromHandle_CWnd__SAPEAV1_PEAUHWND_____Z(reinterpret_cast<HWND>(wParam)));
+        return 0;
+    case WM_KEYDOWN:
+        impl__OnKeyDown_CMFCPropertyGridCtrl__IEAAXIII_Z(this, static_cast<UINT>(wParam), LOWORD(lParam), HIWORD(lParam));
+        return 0;
+    case WM_CHAR:
+        impl__OnChar_CMFCPropertyGridCtrl__IEAAXIII_Z(this, static_cast<UINT>(wParam), LOWORD(lParam), HIWORD(lParam));
+        return 0;
+    case WM_SETCURSOR:
+        if (impl__OnSetCursor_CMFCPropertyGridCtrl__IEAAHPEAVCWnd__II_Z(
+                this, this, LOWORD(lParam), HIWORD(lParam))) return TRUE;
+        break;
+    case WM_CANCELMODE:
+        impl__OnCancelMode_CMFCPropertyGridCtrl__IEAAXXZ(this);
+        return 0;
+    case WM_RBUTTONDOWN:
+        HideTrackedTip(this);
+        impl__OnRButtonDown_CMFCPropertyGridCtrl__IEAAXIVCPoint___Z(this, static_cast<UINT>(wParam), pt);
+        return 0;
+    case WM_LBUTTONDOWN:
+        HideTrackedTip(this);
+        impl__OnLButtonDown_CMFCPropertyGridCtrl__IEAAXIVCPoint___Z(this, static_cast<UINT>(wParam), pt);
+        return 0;
+    case WM_LBUTTONDBLCLK:
+        impl__OnLButtonDblClk_CMFCPropertyGridCtrl__IEAAXIVCPoint___Z(this, static_cast<UINT>(wParam), pt);
+        return 0;
+    case WM_LBUTTONUP:
+        impl__OnLButtonUp_CMFCPropertyGridCtrl__IEAAXIVCPoint___Z(this, static_cast<UINT>(wParam), pt);
+        return 0;
+    case WM_MOUSEMOVE: {
+        impl__OnMouseMove_CMFCPropertyGridCtrl__IEAAXIVCPoint___Z(this, static_cast<UINT>(wParam), pt);
+        if (!wParam) {
+            TRACKMOUSEEVENT track{sizeof(track), TME_LEAVE, m_hWnd, 0};
+            ::TrackMouseEvent(&track);
+            impl__TrackToolTip_CMFCPropertyGridCtrl__IEAAXVCPoint___Z(this, pt);
+        }
+        return 0;
     }
-    (void)impl__OnUpdateValue_CMFCPropertyGridColorProperty__UEAAHXZ(pSel);
+    case WM_MOUSELEAVE: HideTrackedTip(this); break;
+    case WM_MOUSEWHEEL:
+        return impl__OnMouseWheel_CMFCPropertyGridCtrl__IEAAHIFVCPoint___Z(this, LOWORD(wParam), GET_WHEEL_DELTA_WPARAM(wParam), pt);
+    case WM_VSCROLL:
+        if (!lParam || (grid->scrollBar && reinterpret_cast<HWND>(lParam) == grid->scrollBar->m_hWnd))
+            impl__OnVScroll_CMFCPropertyGridCtrl__IEAAXIIPEAVCScrollBar___Z(this, LOWORD(wParam), HIWORD(wParam), grid->scrollBar.get());
+        return 0;
+    case WM_COMMAND: {
+        const auto* item = FindPropertyGridPropertyState(grid->current);
+        HWND child = reinterpret_cast<HWND>(lParam);
+        if (!item || !child) break;
+        if (item->edit && child == item->edit->m_hWnd && HIWORD(wParam) == EN_KILLFOCUS) {
+            impl__OnEditKillFocus_CMFCPropertyGridCtrl__IEAAXXZ(this);
+            return 0;
+        }
+        if (item->combo && child == item->combo->m_hWnd) {
+            switch (HIWORD(wParam)) {
+            case CBN_SELENDOK: impl__OnSelectCombo_CMFCPropertyGridCtrl__IEAAXXZ(this); return 0;
+            case CBN_CLOSEUP: impl__OnCloseCombo_CMFCPropertyGridCtrl__IEAAXXZ(this); return 0;
+            case CBN_KILLFOCUS: impl__OnComboKillFocus_CMFCPropertyGridCtrl__IEAAXXZ(this); return 0;
+            }
+        }
+        break;
+    }
+    case WM_NOTIFY: {
+        auto* hdr = reinterpret_cast<NMHDR*>(lParam);
+        LRESULT result = 0;
+        if (hdr && hdr->code == UDN_DELTAPOS)
+            impl__OnSpinDeltaPos_CMFCPropertyGridCtrl__IEAAXPEAUtagNMHDR__PEA_J_Z(this, hdr, &result);
+        else
+            impl__OnNotify_CMFCPropertyGridCtrl__MEAAH_K_JPEA_J_Z(this, wParam, lParam, &result);
+        return result;
+    }
+    case WM_CTLCOLOREDIT: case WM_CTLCOLORSTATIC: {
+        const auto* item = FindPropertyGridPropertyState(grid->current);
+        if (item && item->edit && item->edit->m_hWnd == reinterpret_cast<HWND>(lParam)) {
+            auto* dc = impl__FromHandle_CDC__SAPEAV1_PEAUHDC_____Z(reinterpret_cast<HDC>(wParam));
+            if (auto brush = impl__OnCtlColor_CMFCPropertyGridProperty__MEAAPEAUHBRUSH____PEAVCDC__I_Z(
+                    grid->current, dc, message - WM_CTLCOLORMSGBOX)) return reinterpret_cast<LRESULT>(brush);
+        }
+        break;
+    }
+    case WM_USER + 101: return impl__OnUpdateSpin_CMFCPropertyGridCtrl__IEAA_J_K_J_Z(this, wParam, lParam);
+    }
+    return CWnd::WindowProc(message, wParam, lParam);
 }

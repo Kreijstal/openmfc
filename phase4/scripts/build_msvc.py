@@ -299,7 +299,7 @@ def main():
     link += ['/LIBPATH:' + str(path) for path in libraries]
     link += [str(obj) for obj in sorted(objects)]
     link += [name + '.lib' for name in ('kernel32', 'gdi32', 'user32', 'comctl32', 'comdlg32',
-             'wininet', 'ws2_32', 'advapi32', 'ole32', 'oleaut32', 'oleacc', 'uuid', 'oledlg',
+             'shell32', 'shlwapi', 'propsys', 'wininet', 'ws2_32', 'advapi32', 'ole32', 'oleaut32', 'oleacc', 'uuid', 'oledlg',
              'crypt32', 'odbc32', 'uxtheme', 'gdiplus', 'd2d1', 'dwrite', 'windowscodecs')]
     response = out / 'link.rsp'
     response.write_text('\n'.join('"' + part + '"' for part in link))

@@ -1782,6 +1782,8 @@ public:
     CMFCPropertyGridCtrl();
     virtual ~CMFCPropertyGridCtrl();
 
+    LRESULT WindowProc(UINT message, WPARAM wParam, LPARAM lParam) override;
+    BOOL PreTranslateMessage(MSG* message) override;
     virtual BOOL Create(DWORD dwStyle, const RECT& rect, CWnd* pParentWnd, UINT nID);
     int AddProperty(CMFCPropertyGridProperty* pProp, int nPos = -1, int bRedraw = TRUE);
     int GetPropertyCount() const;

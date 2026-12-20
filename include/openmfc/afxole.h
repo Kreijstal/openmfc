@@ -459,7 +459,7 @@ static_assert(offsetof(CSplitterWnd,m_htTrack)==0x178,"native splitter tracking 
 //=============================================================================
 // CTaskDialog - Vista+ Task Dialog
 //=============================================================================
-class CTaskDialog {
+class CTaskDialog : public CObject {
 public:
     // Button IDs
     enum {
@@ -478,46 +478,108 @@ public:
                 const CString& strWindowTitle, int nCommonButtons = TDCBF_OK_BUTTON,
                 int nTaskDialogOptions = 0, const CString& strFooter = CString());
     CTaskDialog(const CString& strContent, const CString& strMainInstruction,
-                const CString& strWindowTitle, int nCommonButtons, int nTaskDialogOptions,
-                int, int, const CString& strFooter);
-    virtual ~CTaskDialog();
+                const CString& strWindowTitle, int first, int last, int nCommonButtons,
+                int nTaskDialogOptions, const CString& strFooter);
+    ~CTaskDialog() override;
+    CRuntimeClass* GetRuntimeClass() const override;
 
-    // Configuration
-    void SetDialogWidth(int nWidth = 0);
-    void SetMainIcon(HICON hMainIcon);
-    void SetMainIcon(const wchar_t* pszMainIcon);
-    void SetMainIcon(UINT nMainIconID);
-    void SetFooterIcon(HICON hFooterIcon);
-    void SetFooterIcon(const wchar_t* pszFooterIcon);
-    void SetFooterText(const wchar_t* pszFooterText);
-    void SetFooterText(const CString& strFooterText);
-    void SetVerificationCheckboxText(const wchar_t* pszText);
-    void SetVerificationCheckboxText(const CString& strText);
-    void SetExpandedInformation(const wchar_t* pszText);
-    void SetExpandedControlText(const wchar_t* pszText);
-    void SetCollapsedControlText(const wchar_t* pszText);
-    void SetProgressBarRange(int nMin, int nMax);
-    void SetProgressBarPosition(int nPos);
-    void SetProgressBarMarquee(BOOL bMarquee = TRUE, int nSpeed = 0);
+    void SetDialogWidth(int width = 0);
+    void SetMainIcon(HICON);
+    void SetMainIcon(const wchar_t*);
+    void SetMainIcon(UINT);
+    void SetFooterIcon(HICON);
+    void SetFooterIcon(const wchar_t*);
+    void SetContent(const CString&);
+    void SetMainInstruction(const CString&);
+    void SetWindowTitle(const CString&);
+    void SetFooterText(const wchar_t*);
+    void SetFooterText(const CString&);
+    void SetVerificationCheckboxText(const wchar_t*);
+    void SetVerificationCheckboxText(const CString&);
+    void SetVerificationCheckbox(BOOL);
+    void SetExpansionArea(const CString&, const CString&, const CString&);
+    void SetExpandedInformation(const wchar_t*);
+    void SetExpandedControlText(const wchar_t*);
+    void SetCollapsedControlText(const wchar_t*);
+    void SetProgressBarRange(int, int);
+    void SetProgressBarPosition(int);
+    void SetProgressBarState(int state = PBST_NORMAL);
+    void SetProgressBarMarquee(BOOL enabled = TRUE, int speed = 0);
 
-    // Adding controls
-    HRESULT AddCommandControl(int nCommandID, const wchar_t* pszLabel);
-    void AddCommandControl(int nCommandID, const CString& strLabel, int nReserved0 = 0, int nReserved1 = 0);
-    HRESULT AddRadioButton(int nRadioButtonID, const wchar_t* pszLabel);
-    void AddRadioButton(int nRadioButtonID, const CString& strLabel, int nReserved = 0);
-    HRESULT AddPushButton(int nButtonID, const wchar_t* pszLabel);
+    HRESULT AddCommandControl(int id, const wchar_t* label);
+    void AddCommandControl(int id, const CString& label, BOOL enabled = TRUE, BOOL elevation = FALSE);
+    HRESULT AddRadioButton(int id, const wchar_t* label);
+    void AddRadioButton(int id, const CString& label, BOOL enabled = TRUE);
+    HRESULT AddPushButton(int id, const wchar_t* label);
+    void LoadCommandControls(int first, int last);
+    void LoadRadioButtons(int first, int last);
+    void RemoveAllCommandControls();
+    void RemoveAllRadioButtons();
+    void SetDefaultCommandControl(int id);
+    void SetDefaultRadioButton(int id);
+    void SetCommandControlOptions(int id, BOOL enabled, BOOL elevation = FALSE);
+    void SetRadioButtonOptions(int id, BOOL enabled);
+    BOOL IsCommandControlEnabled(int id) const;
+    BOOL IsRadioButtonEnabled(int id) const;
+    void SetCommonButtonOptions(int disabled, int elevation = 0);
+    void SetCommonButtons(int buttons, int disabled = 0, int elevation = 0);
 
-    // Display
-    int DoModal(HWND hWndParent = nullptr);
-    BOOL GetVerificationCheckboxState() const { return m_bVerificationChecked; }
-    int GetSelectedCommandControlID() const { return m_nSelectedCommandID; }
-    int GetSelectedRadioButtonID() const { return m_nSelectedRadioButtonID; }
-    BOOL IsExpanded() const { return m_bExpanded; }
-    void SetOptions(int nTaskDialogOptions);
+    INT_PTR DoModal(HWND parent = nullptr);
+    BOOL GetVerificationCheckboxState() const;
+    int GetSelectedCommandControlID() const;
+    int GetSelectedRadioButtonID() const;
+    BOOL IsExpanded() const { return (m_nTaskDialogOptions & TDF_EXPANDED_BY_DEFAULT) != 0; }
+    void SetOptions(int options);
     int GetOptions() const;
     static BOOL IsSupported();
 
-public:
+protected:
+    void ClickCommandControl(int id) const;
+    void ClickRadioButton(int id) const;
+    void NavigateTo(CTaskDialog& page) const;
+    virtual HRESULT OnCreate();
+    virtual HRESULT OnInit();
+    virtual HRESULT OnDestroy();
+    virtual HRESULT OnCommandControlClick(int);
+    virtual HRESULT OnRadioButtonClick(int);
+    virtual HRESULT OnVerificationCheckboxClick(BOOL);
+    virtual HRESULT OnExpandButtonClick(BOOL);
+    virtual HRESULT OnHyperlinkClick(const CString&);
+    virtual HRESULT OnHelp();
+    virtual HRESULT OnTimer(long);
+    virtual HRESULT OnNavigatePage();
+    virtual int GetCommonButtonId(int flag) const;
+    virtual int GetCommonButtonFlag(int id) const;
+    virtual int GetCommonButtonCount() const;
+
+private:
+    friend HRESULT CALLBACK TaskDialogCallback(HWND, UINT, WPARAM, LPARAM, LONG_PTR);
+    enum : BYTE { Enabled = 1, Elevation = 2 };
+    struct _CTaskDialogButton {
+        int id;
+        CString caption;
+        BYTE state;
+    };
+    using ButtonArray = CArray<_CTaskDialogButton>;
+    INT_PTR GetButtonIndex(int, const ButtonArray&) const;
+    TASKDIALOG_BUTTON* GetButtonData(const ButtonArray&) const;
+    void FillStruct(TASKDIALOGCONFIG&);
+    void FreeStruct(TASKDIALOGCONFIG&);
+    void Notify(UINT, WPARAM = 0, LPARAM = 0) const;
+    void ApplyControlOptions() const;
+
+    HWND m_hWnd = nullptr;
+    int m_nCommonButtons;
+    int m_nButtonDisabled = 0;
+    int m_nButtonElevation = 0;
+    int m_nTaskDialogOptions;
+    int m_nDialogWidth = 0;
+    int m_nDefaultCommandControl = 0;
+    int m_nDefaultRadioButton = 0;
+    union { HICON m_hMainIcon = nullptr; const wchar_t* m_pszMainIcon; };
+    union { HICON m_hFooterIcon = nullptr; const wchar_t* m_pszFooterIcon; };
+    ButtonArray m_buttons;
+    ButtonArray m_radios;
     CString m_strContent;
     CString m_strMainInstruction;
     CString m_strWindowTitle;
@@ -526,24 +588,15 @@ public:
     CString m_strExpandedInfo;
     CString m_strExpandedControlText;
     CString m_strCollapsedControlText;
-
-    int m_nCommonButtons;
-    int m_nTaskDialogOptions;
-    int m_nDialogWidth;
-    HICON m_hMainIcon;
-    HICON m_hFooterIcon;
-    int m_nProgressMin;
-    int m_nProgressMax;
-    int m_nProgressPos;
-    BOOL m_bProgressMarquee;
-    BOOL m_bVerificationChecked;
-    int m_nSelectedCommandID;
-    int m_nSelectedRadioButtonID;
-    BOOL m_bExpanded;
-
-protected:
-    char _taskdialog_padding[64];
+    int m_nProgressMin = 0;
+    int m_nProgressMax = 100;
+    int m_nProgressState = PBST_NORMAL;
+    int m_nProgressPos = 0;
+    BOOL m_bVerificationChecked = FALSE;
+    int m_nSelectedRadioButtonID = 0;
+    int m_nSelectedCommandID = 0;
 };
+static_assert(sizeof(CTaskDialog) == 0xf0, "native task dialog size");
 
 // CDocItem - base for OLE client/server items
 class CDocItem : public CCmdTarget {

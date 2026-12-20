@@ -58,6 +58,13 @@ IMPLEMENT_DYNCREATE(CMFCTabCtrl, CMFCBaseTabCtrl)
 void SetPropertyGridOwnerRecursive(CMFCPropertyGridProperty* pProp, CMFCPropertyGridCtrl* pOwner) {
     if (!pProp) return;
     auto& state = EnsurePropertyGridPropertyState(pProp);
+    if (state.owner && state.owner != pOwner) {
+        auto* grid = FindMutablePropertyGridCtrlState(state.owner);
+        if (grid && grid->current == pProp) grid->current = nullptr;
+        if (state.edit) pProp->CMFCPropertyGridProperty::OnEndEdit();
+        state.row.SetRectEmpty();
+        state.button.SetRectEmpty();
+    }
     state.owner = pOwner;
     for (CMFCPropertyGridProperty* child : state.subItems) {
         SetPropertyGridOwnerRecursive(child, pOwner);
@@ -1051,7 +1058,7 @@ BOOL PropertyGridValuesEqual(const VARIANT& lhs, const VARIANT& rhs) {
         case VT_R8:
             return lhs.dblVal == rhs.dblVal;
         default:
-            break;
+            return PropertyGridVariantToString(lhs) == PropertyGridVariantToString(rhs);
         }
     }
 
@@ -1102,12 +1109,24 @@ void AppendVisiblePropertyGridItems(CMFCPropertyGridProperty* pProp,
         AppendVisiblePropertyGridItems(child, items);
     }
 }
+
 std::vector<CMFCPropertyGridProperty*> VisiblePropertyGridItems(const CMFCPropertyGridCtrl* pCtrl) {
     std::vector<CMFCPropertyGridProperty*> items;
-    const PropertyGridCtrlState* state = FindPropertyGridCtrlState(pCtrl);
+    const auto* state = FindPropertyGridCtrlState(pCtrl);
     if (!state) return items;
-    for (CMFCPropertyGridProperty* prop : state->properties) {
-        AppendVisiblePropertyGridItems(prop, items);
+    if (state->alphabeticMode) {
+        auto collect = [&](auto&& recurse, CMFCPropertyGridProperty* prop) -> void {
+            const auto* item = FindPropertyGridPropertyState(prop);
+            if (!item || !prop->IsVisible()) return;
+            if (item->kind != PropertyGridKind::Group && item->subItems.empty()) items.push_back(prop);
+            for (auto* child : item->subItems) recurse(recurse, child);
+        };
+        for (auto* prop : state->properties) collect(collect, prop);
+        std::stable_sort(items.begin(), items.end(), [](const auto* a, const auto* b) {
+            return a->GetName().Compare(b->GetName()) < 0;
+        });
+    } else {
+        for (auto* prop : state->properties) AppendVisiblePropertyGridItems(prop, items);
     }
     return items;
 }
@@ -1147,24 +1166,24 @@ RECT NativeRect(const CRect& rect) {
     return nativeRect;
 }
 CRect PropertyGridItemRect(CMFCPropertyGridCtrl* pCtrl, int childID) {
-    RECT rcClient{0, 0, 240, 18};
-    if (pCtrl && pCtrl->GetSafeHwnd()) {
-        pCtrl->GetClientRect(&rcClient);
+    const auto* grid = FindPropertyGridCtrlState(pCtrl);
+    if (!grid) return {};
+    if (childID == CHILDID_SELF) {
+        CRect client = grid->listRect;
+        if (pCtrl->GetSafeHwnd()) ::GetClientRect(pCtrl->GetSafeHwnd(), client);
+        return client;
     }
-
-    const int rowHeight = 18;
-    int top = 0;
-    if (childID > CHILDID_SELF) {
-        top = (childID - 1) * rowHeight;
-    }
-    return CRect(rcClient.left, top, rcClient.right, top + rowHeight);
+    const auto* item = FindPropertyGridPropertyState(PropertyGridPropertyFromChildID(pCtrl, childID));
+    return item ? item->row : CRect{};
 }
 CMFCPropertyGridProperty* PropertyGridHitTestByPoint(CMFCPropertyGridCtrl* pCtrl, CPoint point) {
-    if (!pCtrl) return nullptr;
-    const int rowHeight = 18;
-    if (point.y < 0) return nullptr;
-    int childID = point.y / rowHeight + 1;
-    return PropertyGridPropertyFromChildID(pCtrl, childID);
+    const auto* grid = FindPropertyGridCtrlState(pCtrl);
+    if (!grid || !grid->listRect.PtInRect(point)) return nullptr;
+    for (auto* prop : VisiblePropertyGridItems(pCtrl)) {
+        const auto* item = FindPropertyGridPropertyState(prop);
+        if (item && item->row.PtInRect(point)) return prop;
+    }
+    return nullptr;
 }
 CMFCPropertyGridProperty* FindPropertyGridSubItemByData(CMFCPropertyGridProperty* pProp, DWORD_PTR dwData) {
     const PropertyGridPropertyState* state = FindPropertyGridPropertyState(pProp);

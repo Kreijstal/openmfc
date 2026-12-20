@@ -38,8 +38,9 @@ extern "C" void MS_ABI impl__OnSetFont_CDialog__IEAAXPEAVCFont__H_Z(CDialog* sel
     openmfc::detail::WindowSlot<SetFont>(self,97)(self,font);self->Default();
 }
 
-// Symbol: ?HandleInitDialog@CDialog@@IEAA_J_K_J@Z
-extern "C" INT_PTR MS_ABI impl__HandleInitDialog_CDialog__IEAA_J_K_J_Z(CDialog* dialog, WPARAM, LPARAM) {
+// PrintDlgEx delivers WM_INITDIALOG through a COM callback. It has no
+// default dialog procedure to invoke, so dispatch OnInitDialog directly.
+static INT_PTR InitializeDialog(CDialog* dialog, bool printCallback) {
     if (!dialog) return TRUE;
     using namespace openmfc::detail;
     dialog->PreInitDialog();
@@ -55,10 +56,10 @@ extern "C" INT_PTR MS_ABI impl__HandleInitDialog_CDialog__IEAA_J_K_J_Z(CDialog* 
         }
     }
 
-    const auto result = dialog->Default();
+    const auto result = printCallback ? dialog->OnInitDialog() : dialog->Default();
     constexpr UINT oleControlContainer = 0x100;
     if (result && (dialog->m_nFlags & oleControlContainer)) {
-        if (dialog->m_pCtrlCont) {
+        if (!printCallback && dialog->m_pCtrlCont) {
             // COleControlContainer::m_pSiteFocus in the release x64 layout.
             *reinterpret_cast<COleControlSite**>(reinterpret_cast<BYTE*>(dialog->m_pCtrlCont) + 0xd8) = nullptr;
         }
@@ -68,6 +69,16 @@ extern "C" INT_PTR MS_ABI impl__HandleInitDialog_CDialog__IEAA_J_K_J_Z(CDialog* 
         }
     }
     return result;
+}
+
+// Symbol: ?HandleInitDialog@CDialog@@IEAA_J_K_J@Z
+extern "C" INT_PTR MS_ABI impl__HandleInitDialog_CDialog__IEAA_J_K_J_Z(CDialog* dialog, WPARAM, LPARAM) {
+    return InitializeDialog(dialog, false);
+}
+
+// Symbol: ?HandleInitDialog@CPrintDialogEx@@QEAA_J_K_J@Z
+LRESULT CPrintDialogEx::HandleInitDialog(WPARAM, LPARAM) {
+    return InitializeDialog(this, true);
 }
 
 // Symbol: ?OnCommandHelp@CDialog@@IEAA_J_K_J@Z

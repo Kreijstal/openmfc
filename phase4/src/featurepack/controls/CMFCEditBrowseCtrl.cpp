@@ -251,19 +251,6 @@ extern "C" int MS_ABI impl__OnDrawBrowseButton_CMFCVisualManagerWindows__UEAAHPE
 // it in the retail order.
 extern "C" int MS_ABI impl__BrowseForFolder_CShellManager__QEAAHAEAV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL__PEAVCWnd__PEB_W2IPEAH_Z(
     void* pThis, CString* pStrOutFolder, CWnd* pWndParent, const wchar_t* lpszInitialFolder, const wchar_t* lpszTitle, UINT ulFlags, int* piFolderImage);
-// core/dialog/CFileDialog.cpp, core/dialog/RuntimeClasses.cpp, detail/DlgcommonSupport.cpp.
-// GetPathName returns a CString by value; the retail call site (0x5ffcd inside
-// OnBrowse, 0x5fbc0) passes `this` in RCX and the hidden return slot in RDX,
-// but the OpenMFC definition (detail/DlgcommonSupport.cpp:77) takes
-// (CString* __ret, const CFileDialog* pThis) -- the reverse.  It is called
-// here exactly as it is defined, so the in-DLL call works; the export-ABI
-// defect is reported in headerRequests.
-extern "C" void* MS_ABI impl___0CFileDialog__QEAA_HPEB_W0K0PEAVCWnd__KH_Z(
-    void* p, int bOpenFileDialog, const wchar_t* lpszDefExt, const wchar_t* lpszFileName, unsigned long dwFlags,
-    const wchar_t* lpszFilter, CWnd* pParentWnd, unsigned long dwSize, int bVistaStyle);
-extern "C" intptr_t MS_ABI impl__DoModal_CFileDialog__UEAA_JXZ(CFileDialog* pThis);
-extern "C" void MS_ABI impl__GetPathName_CFileDialog__QEBA_AV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL__XZ(CString* __ret, const CFileDialog* pThis);
-extern "C" void MS_ABI impl___1CFileDialog__UEAA_XZ(CFileDialog* pThis);
 // featurepack/controls/CTagManager.cpp, featurepack/controls/CMFCControlContainer.cpp
 extern "C" void MS_ABI impl___0CTagManager__QEAA_PEB_W_Z(void* self, const wchar_t* buffer);
 extern "C" void MS_ABI impl___1CTagManager__UEAA_XZ(void* self);
@@ -1038,14 +1025,7 @@ extern "C" void MS_ABI impl__OnNcPaint_CMFCEditBrowseCtrl__IEAAXXZ(void* pThis) 
 //     SetFocus();                                                          // 0x2a9b60
 // The two AtlThrow(E_FAIL) guards on CString data pointers (0x6011b, 0x6012c)
 // cannot fire -- a CString's m_pszData is never NULL -- and are not
-// reproduced.  The CFileDialog is OpenMFC's, built by its ctor thunk in raw
-// storage; its DoModal (core/dialog/CFileDialog.cpp:85, reached through the
-// ?DoModal@CFileDialog@@ thunk in detail/DlgcommonSupport.cpp) runs
-// ::GetOpenFileNameW / ::GetSaveFileNameW and returns IDOK with m_strPathName
-// set on success, so the file branch does change the text.  (Retail's
-// DoModal additionally honours bVistaStyle with IFileDialog; OpenMFC's does
-// not.)  The BrowseForFolder / GetPathName argument orders are discussed at
-// their declarations.
+// reproduced.
 // Symbol: ?OnBrowse@CMFCEditBrowseCtrl@@UEAAXXZ
 extern "C" void MS_ABI impl__OnBrowse_CMFCEditBrowseCtrl__UEAAXXZ(void* pThis) {
     if (pThis == nullptr || HWndOf(pThis) == nullptr) { ThrowInvalidArg(); return; }
@@ -1093,36 +1073,22 @@ extern "C" void MS_ABI impl__OnBrowse_CMFCEditBrowseCtrl__UEAAXXZ(void* pThis) {
             }
         }
 
-        // CFileDialog exists in this DLL only through its impl__ thunks, so the
-        // object is built in raw storage and torn down through the dtor thunk.
-        alignas(CFileDialog) unsigned char dlgStorage[sizeof(CFileDialog)];
-        std::memset(dlgStorage, 0, sizeof dlgStorage);
-        CFileDialog* pDlg = reinterpret_cast<CFileDialog*>(dlgStorage);
-        impl___0CFileDialog__QEAA_HPEB_W0K0PEAVCWnd__KH_Z(
-            pDlg, TRUE,
+        CFileDialog dialog(TRUE,
             self->m_strDefFileExt.IsEmpty() ? nullptr : self->m_strDefFileExt.GetString(),
             strFile.GetString(), self->m_dwFileDialogFlags,
-            self->m_strFileFilter.IsEmpty() ? nullptr : self->m_strFileFilter.GetString(),
-            nullptr, 0, TRUE);
-
-        bool bChanged = false;
-        if (impl__DoModal_CFileDialog__UEAA_JXZ(pDlg) == IDOK) {
-            CString strPath;
-            impl__GetPathName_CFileDialog__QEBA_AV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL__XZ(&strPath, pDlg);
-            bChanged = std::wcscmp(strFile.GetString(), strPath.GetString()) != 0;
-        }
-        if (bChanged) {
-            CString strPath;
-            impl__GetPathName_CFileDialog__QEBA_AV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL__XZ(&strPath, pDlg);
-            impl__SetWindowTextW_CWnd__QEAAXPEB_W_Z(pWnd, strPath.GetString());
-            ::SendMessage(hWnd, EM_SETMODIFY, TRUE, 0);
-            DispatchOnAfterUpdate(pThis);
+            self->m_strFileFilter.IsEmpty() ? nullptr : self->m_strFileFilter.GetString());
+        if (dialog.DoModal() == IDOK) {
+            const CString path = dialog.GetPathName();
+            if (std::wcscmp(strFile.GetString(), path.GetString()) != 0) {
+                impl__SetWindowTextW_CWnd__QEAAXPEB_W_Z(pWnd, path.GetString());
+                ::SendMessage(hWnd, EM_SETMODIFY, TRUE, 0);
+                DispatchOnAfterUpdate(pThis);
+            }
         }
         if (impl__FromHandle_CWnd__SAPEAV1_PEAUHWND_____Z(::GetParent(hWnd)) != nullptr) {
             CWnd* pParent = impl__FromHandle_CWnd__SAPEAV1_PEAUHWND_____Z(::GetParent(hWnd));
             if (pParent != nullptr) ::RedrawWindow(pParent->m_hWnd, nullptr, nullptr, kRdwParentRefresh);
         }
-        impl___1CFileDialog__UEAA_XZ(pDlg);
         break;
     }
     default:

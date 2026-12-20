@@ -2,7 +2,7 @@
 // Sources: manual_small_stub_implementations.cpp, mfccore.cpp
 //
 // Layout.  OpenMFC declares no CMFCPropertyGridColorProperty class, and its
-// CMFCPropertyGridProperty (include/openmfc/afxmfc.h) is a GCC C++ class whose
+// CMFCPropertyGridProperty (include/openmfc/afxmfc.h) is a C++ class whose
 // layout is NOT retail's: its state lives in a smaller object plus the
 // PropertyGridPropertyState side table.  Clients, however, compile against the
 // retail header (afxpropertygridctrl.h:250) and allocate retail's sizeof, so the
@@ -100,6 +100,163 @@ extern "C" void MS_ABI impl__Draw3dRect_CDC__QEAAXPEBUtagRECT__KK_Z(
 extern "C" int MS_ABI impl__InitColors_CMFCColorBar__KAHPEAVCPalette__AEAV__CArray_KK___Z(
     void* pPalette, void* arColors);
 
+extern "C" int MS_ABI impl__OnEdit_CMFCPropertyGridProperty__UEAAHPEAUtagPOINT___Z(CMFCPropertyGridProperty*, POINT*);
+extern "C" void MS_ABI impl__AdjustInPlaceEditRect_CMFCPropertyGridProperty__UEAAXAEAVCRect__0_Z(CMFCPropertyGridProperty*, CRect*, CRect*);
+extern "C" void MS_ABI impl__UpdateColor_CMFCPropertyGridCtrl__UEAAXK_Z(CMFCPropertyGridCtrl*, unsigned long);
+extern "C" void MS_ABI impl__OnPropertyChanged_CMFCPropertyGridCtrl__UEBAXPEAVCMFCPropertyGridProperty___Z(const CMFCPropertyGridCtrl*, CMFCPropertyGridProperty*);
+extern "C" void MS_ABI impl__SetColor_CMFCPropertyGridColorProperty__QEAAXK_Z(void*, unsigned long);
+extern "C" const wchar_t* MS_ABI impl__AfxRegisterWndClass__YAPEB_WIPEAUHICON____PEAUHBRUSH____0_Z(UINT, HCURSOR, HBRUSH, HICON);
+void CloseGridColorPopup(CMFCPropertyGridProperty*);
+
+namespace {
+// The color menu is internal to the grid. A CWnd popup keeps the same
+// focus/close contract and paints the supplied palette in a keyboard-
+// navigable grid, with optional automatic and custom-color rows.
+class GridColorPalette final : public CWnd {
+    static constexpr int cell = 22;
+    CMFCPropertyGridProperty* prop;
+    int count, columns, rows, selected;
+    bool automatic, other, choosing = false;
+
+    int first() const { return automatic ? -1 : 0; }
+    int last() const { return other ? count : count - 1; }
+
+    RECT cellRect(int index) const {
+        const int y = automatic ? cell : 0;
+        if (index < 0) return {0, 0, columns * cell, cell};
+        if (index == count) return {0, y + rows * cell, columns * cell, y + (rows + 1) * cell};
+        int x = index % columns * cell, top = y + index / columns * cell;
+        return {x, top, x + cell, top + cell};
+    }
+
+    void choose(int index) {
+        auto* property = prop;
+        auto* tail = ColorTail(property);
+        auto* grid = EnsurePropertyGridPropertyState(property).owner;
+        COLORREF color = CLR_NONE;
+        if (index == count) {
+            COLORREF colors[16]{};
+            CHOOSECOLORW choice{sizeof(choice)};
+            choice.hwndOwner = grid->m_hWnd;
+            choice.rgbResult = tail->m_Color;
+            choice.lpCustColors = colors;
+            choice.Flags = CC_RGBINIT | (tail->m_bStdColorDlg ? 0 : CC_FULLOPEN);
+            choosing = true;
+            ::ShowWindow(m_hWnd, SW_HIDE);
+            const BOOL accepted = ::ChooseColorW(&choice);
+            if (!FindPropertyGridPropertyState(property)) return;
+            if (!accepted) { CloseGridColorPopup(property); return; }
+            color = choice.rgbResult;
+        } else if (index >= 0) {
+            color = tail->m_Colors.m_pData[index];
+        }
+        CloseGridColorPopup(property);
+        if (FindPropertyGridPropertyState(property)) impl__UpdateColor_CMFCPropertyGridCtrl__UEAAXK_Z(grid, color);
+    }
+
+public:
+    explicit GridColorPalette(CMFCPropertyGridProperty* property) : prop(property) {
+        const auto* tail = ColorTail(prop);
+        count = static_cast<int>(tail->m_Colors.m_nSize);
+        columns = std::clamp(tail->m_nColumnsNumber, 1, std::max(count, 1));
+        rows = (count + columns - 1) / columns;
+        automatic = !tail->m_strAutoColor.IsEmpty();
+        other = !tail->m_strOtherColor.IsEmpty();
+        selected = first();
+        for (int i = 0; i < count; ++i)
+            if (tail->m_Colors.m_pData[i] == tail->m_Color) selected = i;
+    }
+    BOOL Open(CMFCPropertyGridCtrl* grid, POINT pos) {
+        if (last() < first()) return FALSE;
+        const wchar_t* cls = impl__AfxRegisterWndClass__YAPEB_WIPEAUHICON____PEAUHBRUSH____0_Z(
+            CS_SAVEBITS, ::LoadCursorW(nullptr, IDC_ARROW), ::GetSysColorBrush(COLOR_BTNFACE), nullptr);
+        if (!cls) return FALSE;
+        int width = columns * cell + 2 * ::GetSystemMetrics(SM_CXBORDER);
+        int height = (rows + automatic + other) * cell + 2 * ::GetSystemMetrics(SM_CYBORDER);
+        MONITORINFO monitor{sizeof(monitor)};
+        if (::GetMonitorInfoW(::MonitorFromPoint(pos, MONITOR_DEFAULTTONEAREST), &monitor)) {
+            const RECT& work = monitor.rcWork;
+            pos.x = std::max(work.left, std::min(work.right - width, pos.x));
+            if (pos.y + height > work.bottom)
+                pos.y = std::max(work.top, pos.y - height - EnsurePropertyGridCtrlState(grid).nRowHeight);
+        }
+        return CWnd::CreateEx(WS_EX_TOOLWINDOW, cls, L"", WS_POPUP | WS_BORDER, pos.x, pos.y,
+                              width, height, grid->m_hWnd, nullptr, nullptr);
+    }
+    LRESULT WindowProc(UINT msg, WPARAM wParam, LPARAM lParam) override {
+        if (msg == WM_PAINT) {
+            PAINTSTRUCT ps{};
+            HDC dc = ::BeginPaint(m_hWnd, &ps);
+            const auto* tail = ColorTail(prop);
+            ::SelectObject(dc, ::GetStockObject(DEFAULT_GUI_FONT));
+            ::SetBkMode(dc, TRANSPARENT);
+            for (int index = first(); index <= last(); ++index) {
+                RECT box = cellRect(index);
+                bool hot = index == selected;
+                ::FillRect(dc, &box, ::GetSysColorBrush(hot ? COLOR_HIGHLIGHT : COLOR_BTNFACE));
+                if (index < 0 || index == count) {
+                    ::SetTextColor(dc, ::GetSysColor(hot ? COLOR_HIGHLIGHTTEXT : COLOR_BTNTEXT));
+                    const CString& label = index < 0 ? tail->m_strAutoColor : tail->m_strOtherColor;
+                    ::DrawTextW(dc, label, -1, &box, DT_CENTER | DT_VCENTER | DT_SINGLELINE);
+                } else {
+                    ::InflateRect(&box, -3, -3);
+                    HBRUSH swatch = ::CreateSolidBrush(tail->m_Colors.m_pData[index]);
+                    ::FillRect(dc, &box, swatch);
+                    ::DeleteObject(swatch);
+                    ::FrameRect(dc, &box, ::GetSysColorBrush(COLOR_WINDOWFRAME));
+                }
+            }
+            ::EndPaint(m_hWnd, &ps);
+            return 0;
+        }
+        if (msg == WM_MOUSEMOVE || msg == WM_LBUTTONUP) {
+            POINT pt{static_cast<short>(LOWORD(lParam)), static_cast<short>(HIWORD(lParam))};
+            for (int index = first(); index <= last(); ++index) {
+                const RECT box = cellRect(index);
+                if (!::PtInRect(&box, pt)) continue;
+                if (msg == WM_LBUTTONUP) choose(index);
+                else if (selected != index) { selected = index; ::InvalidateRect(m_hWnd, nullptr, FALSE); }
+                return 0;
+            }
+        }
+        if (msg == WM_KEYDOWN) {
+            switch (wParam) {
+            case VK_HOME: selected = first(); break;
+            case VK_END: selected = last(); break;
+            case VK_LEFT: --selected; break;
+            case VK_RIGHT: ++selected; break;
+            case VK_UP: selected -= columns; break;
+            case VK_DOWN: selected += columns; break;
+            case VK_RETURN: case VK_SPACE: choose(selected); return 0;
+            case VK_ESCAPE: CloseGridColorPopup(prop); return 0;
+            }
+            selected = std::clamp(selected, first(), last());
+            ::InvalidateRect(m_hWnd, nullptr, FALSE);
+            return 0;
+        }
+        if ((msg == WM_KILLFOCUS || msg == WM_CLOSE) && !choosing && ColorTail(prop)->m_pPopup == this) {
+            CloseGridColorPopup(prop);
+            return 0;
+        }
+        return CWnd::WindowProc(msg, wParam, lParam);
+    }
+};
+}
+
+void CloseGridColorPopup(CMFCPropertyGridProperty* prop) {
+    auto* item = FindMutablePropertyGridPropertyState(prop);
+    if (!item || item->kind != PropertyGridKind::Color) return;
+    auto* tail = ColorTail(prop);
+    auto* palette = static_cast<GridColorPalette*>(tail->m_pPopup);
+    if (!palette) return;
+    tail->m_pPopup = nullptr;
+    const bool restore = ::GetFocus() == palette->m_hWnd;
+    delete palette;
+    item->buttonDown = false;
+    prop->Redraw();
+    if (restore && !item->endingEdit && item->edit) ::SetFocus(item->edit->m_hWnd);
+}
+
 // Symbol: ??0CMFCPropertyGridColorProperty@@QEAA@AEBV?$CStringT@_WV?$StrTraitMFC_DLL@_WV?$ChTraitsCRT@_W@ATL@@@@@ATL@@AEBKPEAVCPalette@@PEB_W_K@Z
 // Transcribed from retail RVA 0xc4960 (mfc140u):
 //     CMFCPropertyGridProperty(strName, COleVariant() /*VT_EMPTY*/, lpszDescr, dwData, NULL, NULL, NULL);
@@ -116,11 +273,7 @@ extern "C" int MS_ABI impl__InitColors_CMFCColorBar__KAHPEAVCPalette__AEAV__CArr
 // handed as the original value -- the resulting value/original pair is the same
 // VT_I4 retail ends with.  (2) OpenMFC has no MSVC-layout vftable for this class
 // (nor for CArray<COLORREF>), so the base's vptr is kept and m_Colors.vfptr is
-// NULL.  (3) OpenMFC's base has no m_dwFlags, so the value 1 is not stored.
-// That is the drop-down-list bit (AFX_PROP_HAS_LIST), not the has-button bit:
-// retail AddOption (mfc140u) stores the same 1, while the
-// CMFCPropertyGridFileProperty ctors (RVAs 0xc54b0 / 0xc55f0 (mfc140u)) store
-// 2.  Retail HasButton tests (m_dwFlags & 3), so both bits show a button.
+// NULL. The side-table kind supplies the drop-down flag and click handler.
 extern "C" void* MS_ABI impl___0CMFCPropertyGridColorProperty__QEAA_AEBV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL__AEBKPEAVCPalette__PEB_W_K_Z(
     void* pThis, const CString* strName, const COLORREF* color, void* pPalette,
     const wchar_t* lpszDescr, unsigned long long dwData) {
@@ -130,6 +283,9 @@ extern "C" void* MS_ABI impl___0CMFCPropertyGridColorProperty__QEAA_AEBV__CStrin
         static_cast<CMFCPropertyGridProperty*>(pThis), strName, &varValue,
         lpszDescr, static_cast<DWORD_PTR>(dwData), nullptr, nullptr, nullptr);
 
+    auto& item = EnsurePropertyGridPropertyState(static_cast<CMFCPropertyGridProperty*>(pThis));
+    item.kind = PropertyGridKind::Color;
+    item.validChars = L"0123456789abcdefABCDEF";
     ColorPropertyTail* t = ColorTail(pThis);
     t->m_Color = clr;                                   // +0x160
     t->m_ColorOrig = clr;                               // +0x164
@@ -168,27 +324,24 @@ extern "C" void MS_ABI impl__SetOriginalValue_CMFCPropertyGridColorProperty__UEA
 // OpenMFC; see the ctor).  Parameter list corrected to the mangled signature
 // (this only, void return).
 extern "C" void MS_ABI impl___1CMFCPropertyGridColorProperty__UEAA_XZ(void* pThis) {
-    ColorPropertyTail* t = ColorTail(pThis);
+    impl___1CMFCPropertyGridProperty__UEAA_XZ(pThis);
+}
+
+void DestroyGridColorMembers(CMFCPropertyGridProperty* prop) {
+    CloseGridColorPopup(prop);
+    ColorPropertyTail* t = ColorTail(prop);
     if (t->m_Colors.m_pData != nullptr) {
         std::free(t->m_Colors.m_pData);   // retail's CArray dtor calls CRT free
     }
     t->m_strOtherColor.~CString();
     t->m_strAutoColor.~CString();
-    impl___1CMFCPropertyGridProperty__UEAA_XZ(pThis);
 }
 
 // Symbol: ?AdjustInPlaceEditRect@CMFCPropertyGridColorProperty@@MEAAXAEAVCRect@@0@Z
-// STUB: retail (RVA 0xc5020 (mfc140u)) empties rectSpin (::SetRectEmpty), copies
-// the base's m_Rect (+0x44) into rectEdit and derives rectEdit.left from grid
-// fields of m_pWndList (+0x118 -> +0x55c/+0x590/+0x5ac/+0x5b0/+0x5c0), then calls
-// the AdjustButtonRect virtual (vtable +0x100, slot 32) and takes rectEdit.right
-// from m_rectButton (+0x54).  None of m_Rect, m_rectButton or m_pWndList exist
-// in OpenMFC's base, and no in-place editor is ever created, so there is
-// nothing faithful to compute.  Parameter list corrected to the mangled
-// signature (this, CRect&, CRect&).
 extern "C" void MS_ABI impl__AdjustInPlaceEditRect_CMFCPropertyGridColorProperty__MEAAXAEAVCRect__0_Z(
     void* pThis, CRect* rectEdit, CRect* rectSpin) {
-    (void)pThis; (void)rectEdit; (void)rectSpin;
+    impl__AdjustInPlaceEditRect_CMFCPropertyGridProperty__UEAAXAEAVCRect__0_Z(
+        static_cast<CMFCPropertyGridProperty*>(pThis), rectEdit, rectSpin);
 }
 
 // Symbol: ?EnableAutomaticButton@CMFCPropertyGridColorProperty@@QEAAXPEB_WKH@Z
@@ -237,21 +390,26 @@ extern "C" CString* MS_ABI impl__FormatProperty_CMFCPropertyGridColorProperty__U
 }
 
 // Symbol: ?OnClickButton@CMFCPropertyGridColorProperty@@UEAAXVCPoint@@@Z
-// STUB: retail (RVA 0xc4c60 (mfc140u)) sets m_bButtonIsDown (+0x64), redraws,
-// allocates a 0x2ed8-byte CMFCColorPopupMenu constructed from m_Colors, m_Color,
-// m_ColorAutomatic and m_nColumnsNumber, stores it in m_pPopup (+0x180), hands
-// it m_pWndList (+0x118) at popup +0x2ec0, enables its Other/Automatic buttons
-// on the embedded colour bar (popup +0x19c8), positions it from m_pWndList
-// grid fields (+0x590/+0x5c0) and m_rectButton.bottom (+0x60; m_rectButton is
-// at +0x54), converts that point with ::ClientToScreen, then calls the popup's
-// Create virtual (vtable +0x430). If Create fails it resets m_pPopup to NULL.
-// Otherwise it calls SetFocus on the result of vtable +0x3a0.
-// OpenMFC has neither the retail CMFCColorPopupMenu layout nor the base's
-// m_Rect / m_pWndList / m_bButtonIsDown, so the popup cannot be built.
-// Parameter list corrected to the mangled signature (this, CPoint by value).
 extern "C" void MS_ABI impl__OnClickButton_CMFCPropertyGridColorProperty__UEAAXVCPoint___Z(
     void* pThis, long long point) {
-    (void)pThis; (void)point;
+    auto* prop = static_cast<CMFCPropertyGridProperty*>(pThis);
+    auto* item = FindMutablePropertyGridPropertyState(prop);
+    if (!item || !item->owner || !::IsWindow(item->owner->m_hWnd) || !prop->IsEnabled()) return;
+    auto* tail = ColorTail(prop);
+    if (tail->m_pPopup) { CloseGridColorPopup(prop); return; }
+    if (!item->edit && !impl__OnEdit_CMFCPropertyGridProperty__UEAAHPEAUtagPOINT___Z(prop, nullptr)) return;
+    auto* grid = item->owner;
+    const auto& layout = EnsurePropertyGridCtrlState(grid);
+    POINT pos{layout.listRect.left + layout.nLeftColumnWidth, item->button.bottom};
+    ::ClientToScreen(grid->m_hWnd, &pos);
+    auto popup = std::make_unique<GridColorPalette>(prop);
+    if (!popup->Open(grid, pos)) return;
+    HWND hwnd = popup->m_hWnd;
+    tail->m_pPopup = popup.release();
+    item->buttonDown = true;
+    prop->Redraw();
+    ::ShowWindow(hwnd, SW_SHOWNOACTIVATE);
+    ::SetFocus(hwnd);
 }
 
 // Symbol: ?OnDrawValue@CMFCPropertyGridColorProperty@@UEAAXPEAVCDC@@VCRect@@@Z
@@ -269,10 +427,7 @@ extern "C" void MS_ABI impl__OnClickButton_CMFCPropertyGridColorProperty__UEAAXV
 //     pDC->Draw3dRect(&rectColor, 0, 0);
 // DEVIATIONS: (1) the brush is a raw ::CreateSolidBrush/::DeleteObject pair.
 // Retail's CBrush(COLORREF) ctor throws a resource exception if creation
-// fails; here FillRect just receives a NULL brush. (2) The base OnDrawValue
-// thunk calls FormatProperty virtually through the OpenMFC base vptr (see the
-// ctor's DEVIATION 2), so the text it draws comes from the base FormatProperty
-// and not from this class's hex formatter.
+// fails; here FillRect just receives a NULL brush.
 extern "C" void MS_ABI impl__OnDrawValue_CMFCPropertyGridColorProperty__UEAAXPEAVCDC__VCRect___Z(
     void* pThis, CDC* pDC, CRect rect) {
     CRect rectColor = rect;
@@ -294,39 +449,34 @@ extern "C" void MS_ABI impl__OnDrawValue_CMFCPropertyGridColorProperty__UEAAXPEA
 }
 
 // Symbol: ?OnEdit@CMFCPropertyGridColorProperty@@UEAAHPEAUtagPOINT@@@Z
-// STUB: retail (RVA 0xc4e70 (mfc140u)) clears m_pWndInPlace (+0x100), gets the
-// edit rect from the AdjustInPlaceEditRect virtual (vtable +0x108), creates a
-// CMFCMaskedEdit (0x128 bytes; ??0CMFCMaskedEdit@@QEAA@XZ) with a hex valid-char
-// set, Create()s it on m_pWndList (+0x118), stores it in m_pWndInPlace, sets its
-// text from the FormatProperty virtual (vtable +0x58), sends it WM_SETFONT,
-// SetFocus()es it, sets m_bInPlaceEdit (+0x6c) and returns TRUE.  OpenMFC's
-// property grid never creates in-place edit windows and its base has none of
-// those members, so the TRUE ("edit started") result would be a lie.
-// Parameter list corrected to the mangled signature (this, LPPOINT).
 extern "C" int MS_ABI impl__OnEdit_CMFCPropertyGridColorProperty__UEAAHPEAUtagPOINT___Z(
     void* pThis, POINT* lptClick) {
-    (void)pThis; (void)lptClick;
-    return FALSE;
+    return impl__OnEdit_CMFCPropertyGridProperty__UEAAHPEAUtagPOINT___Z(
+        static_cast<CMFCPropertyGridProperty*>(pThis), lptClick);
 }
 
 // Symbol: ?OnUpdateValue@CMFCPropertyGridColorProperty@@UEAAHXZ
-// Retail entry RVA 0xc53a0 (mfc140u):
-//     if (m_pWndInPlace == NULL) return FALSE;                          // +0x100
-//     CString str; m_pWndInPlace->GetWindowText(str);
-//     if (!str.IsEmpty()) {
-//         COLORREF colorCurr = m_Color; int nR = 0, nG = 0, nB = 0;
-//         _stscanf_s(str, L"%2x%2x%2x", &nR, &nG, &nB);
-//         m_Color = RGB(nR, nG, nB);
-//         if (colorCurr != m_Color) m_pWndList->OnPropertyChanged(this);   // grid vtable +0x2f8
-//     }
-//     return TRUE;
-// STUB: OpenMFC never creates an in-place edit window (the same convention
-// CMFCPropertyGridCtrl.cpp applies to every `m_pWndInPlace == NULL` guard), so
-// only retail's leading early return is reachable.  Parameter list corrected
-// to the mangled signature (this).
 extern "C" int MS_ABI impl__OnUpdateValue_CMFCPropertyGridColorProperty__UEAAHXZ(void* pThis) {
-    (void)pThis;
-    return FALSE;
+    auto* prop = static_cast<CMFCPropertyGridProperty*>(pThis);
+    const auto* item = FindPropertyGridPropertyState(prop);
+    if (!item || !item->edit || !::IsWindow(item->edit->m_hWnd)) return FALSE;
+    HWND edit = item->edit->m_hWnd;
+    const int length = ::GetWindowTextLengthW(edit);
+    if (!length) return TRUE;
+    CString input;
+    input.ReleaseBuffer(::GetWindowTextW(edit, input.GetBuffer(length), length + 1));
+    auto* tail = ColorTail(prop);
+    if (tail->m_Color == CLR_NONE && tail->m_strAutoColor.Compare(input) == 0) return TRUE;
+    const auto* text = input.GetString();
+    if (length > 6 || std::wcsspn(text, L"0123456789abcdefABCDEF") != static_cast<size_t>(length)) return FALSE;
+    unsigned red = 0, green = 0, blue = 0;
+    swscanf(text, L"%2x%2x%2x", &red, &green, &blue);
+    COLORREF color = RGB(red, green, blue);
+    if (color != tail->m_Color) {
+        impl__SetColor_CMFCPropertyGridColorProperty__QEAAXK_Z(prop, color);
+        impl__OnPropertyChanged_CMFCPropertyGridCtrl__UEBAXPEAVCMFCPropertyGridProperty___Z(item->owner, prop);
+    }
+    return TRUE;
 }
 
 // Symbol: ?ResetOriginalValue@CMFCPropertyGridColorProperty@@MEAAXXZ
@@ -348,13 +498,7 @@ extern "C" void MS_ABI impl__ResetOriginalValue_CMFCPropertyGridColorProperty__M
 //         ::UpdateWindow(m_pWndList->m_hWnd);
 //     }
 //     if (m_pWndInPlace != NULL) m_pWndInPlace->SetWindowText(FormatProperty());  // +0x100, vtable +0x58
-// DEVIATIONS: in OpenMFC's base, m_varValue is a protected member of a
-// different layout and cannot be reached from this free function, so the
-// value is stored through the base SetValue thunk; that thunk also refreshes
-// the owning grid (TouchPropertyGridCtrl), which stands in for retail's
-// InvalidateRect/UpdateWindow pair (OpenMFC does not model m_Rect), and
-// recomputes the base's modified flag, which retail's SetColor does not touch.
-// The in-place branch is absent because OpenMFC never creates m_pWndInPlace.
+// Base SetValue updates the edit text and invalidates the owning grid.
 extern "C" void MS_ABI impl__SetColor_CMFCPropertyGridColorProperty__QEAAXK_Z(void* pThis, unsigned long color) {
     ColorTail(pThis)->m_Color = color;
     COleVariant varValue(static_cast<long>(color));

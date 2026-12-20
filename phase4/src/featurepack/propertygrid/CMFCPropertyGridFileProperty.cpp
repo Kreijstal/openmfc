@@ -59,8 +59,7 @@ extern "C" void MS_ABI impl__SetString___CSimpleStringT__W_00_ATL__QEAAXPEB_W_Z(
 // featurepack/propertygrid/Thunks.cpp; afxShellManager in featurepack/CMFC_misc_stubs.cpp;
 // GetThisClass / InitShellManager in core/app/CWinAppEx.cpp; BrowseForFolder in
 // core/app/CShellManager.cpp; IsKindOf in core/runtime/CObject.cpp; AfxGetApp in
-// detail/RegcoreSupport.cpp; CFileDialog ctor/dtor in core/dialog/, DoModal /
-// GetPathName in detail/DlgcommonSupport.cpp; SetFocus in core/window/CWndFocus.cpp.
+// detail/RegcoreSupport.cpp; CFileDialog in core/dialog/CFileDialog.cpp; SetFocus in core/window/CWndFocus.cpp.
 extern "C" void MS_ABI impl__Redraw_CMFCPropertyGridProperty__QEAAXXZ(CMFCPropertyGridProperty* pThis);
 extern "C" void MS_ABI impl__SetValue_CMFCPropertyGridProperty__UEAAXAEBVCOleVariant___Z(
     CMFCPropertyGridProperty* pThis, const COleVariant* p0);
@@ -72,22 +71,13 @@ extern "C" int MS_ABI impl__BrowseForFolder_CShellManager__QEAAHAEAV__CStringT__
     const wchar_t* lpszTitle, UINT ulFlags, int* piFolderImage);
 extern "C" int MS_ABI impl__IsKindOf_CObject__QEBAHPEBUCRuntimeClass___Z(const CObject* pThis, const CRuntimeClass* pClass);
 extern "C" CWinApp* MS_ABI impl__AfxGetApp__YAPEAVCWinApp__XZ();
-extern "C" void* MS_ABI impl___0CFileDialog__QEAA_HPEB_W0K0PEAVCWnd__KH_Z(
-    void* p, int bOpenFileDialog, const wchar_t* lpszDefExt, const wchar_t* lpszFileName,
-    unsigned long dwFlags, const wchar_t* lpszFilter, CWnd* pParentWnd, unsigned long dwSize,
-    int bVistaStyle);
-extern "C" void MS_ABI impl___1CFileDialog__UEAA_XZ(CFileDialog* pThis);
-extern "C" intptr_t MS_ABI impl__DoModal_CFileDialog__UEAA_JXZ(CFileDialog* pThis);
-extern "C" void MS_ABI impl__GetPathName_CFileDialog__QEBA_AV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL__XZ(
-    CString* __ret, const CFileDialog* pThis);
 extern "C" CWnd* MS_ABI impl__SetFocus_CWnd__QEAAPEAV1_XZ(CWnd* pThis);
 
 // Symbol: ??0CMFCPropertyGridFileProperty@@QEAA@AEBV?$CStringT@_WV?$StrTraitMFC_DLL@_WV?$ChTraitsCRT@_W@ATL@@@@@ATL@@0_KPEB_W@Z
 // Transcribed from retail entry RVA 0xc54b0 (mfc140u): make a VT_BSTR value
 // from the second CString, call the base constructor with the name, description
 // and data, initialize the two empty tail strings, then set the folder flag.
-// OpenMFC has no derived MSVC vftable or equivalent base m_dwFlags storage, so
-// the retail vfptr and +0x40 value 2 are not reproduced.
+// The side-table kind supplies the button flag and click handler.
 extern "C" void* MS_ABI impl___0CMFCPropertyGridFileProperty__QEAA_AEBV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL__0_KPEB_W_Z(
     void* pThis, const CString* name, const CString* value, unsigned long long data,
     const wchar_t* description) {
@@ -95,6 +85,7 @@ extern "C" void* MS_ABI impl___0CMFCPropertyGridFileProperty__QEAA_AEBV__CString
     impl___0CMFCPropertyGridProperty__QEAA_AEBV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL__AEBVCOleVariant__PEB_W_K222_Z(
         pThis, name, &varValue, description, data, nullptr, nullptr, nullptr);
 
+    EnsurePropertyGridPropertyState(static_cast<CMFCPropertyGridProperty*>(pThis)).kind = PropertyGridKind::File;
     FilePropertyTail* tail = FileTail(pThis);
     new (&tail->m_strDefExt) CString();
     new (&tail->m_strFilter) CString();
@@ -105,8 +96,7 @@ extern "C" void* MS_ABI impl___0CMFCPropertyGridFileProperty__QEAA_AEBV__CString
 // Transcribed from retail entry RVA 0xc55f0 (mfc140u): initialize the base
 // from the second CString and initial-directory string, then initialize the
 // dialog type, flags, default extension, and filter at their verified tail
-// offsets. The retail derived vfptr and base +0x40 value 2 are not reproduced:
-// OpenMFC has no matching MSVC vftable or m_dwFlags storage.
+// offsets.
 extern "C" void* MS_ABI impl___0CMFCPropertyGridFileProperty__QEAA_AEBV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL__H0PEB_WK11_K_Z(
     void* pThis, const CString* name, int openFileDialog, const CString* value,
     const wchar_t* defaultExtension, unsigned long dialogFlags,
@@ -116,6 +106,7 @@ extern "C" void* MS_ABI impl___0CMFCPropertyGridFileProperty__QEAA_AEBV__CString
     impl___0CMFCPropertyGridProperty__QEAA_AEBV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL__AEBVCOleVariant__PEB_W_K222_Z(
         pThis, name, &varValue, initialDirectory, data, nullptr, nullptr, nullptr);
 
+    EnsurePropertyGridPropertyState(static_cast<CMFCPropertyGridProperty*>(pThis)).kind = PropertyGridKind::File;
     FilePropertyTail* tail = FileTail(pThis);
     new (&tail->m_strDefExt) CString();
     new (&tail->m_strFilter) CString();
@@ -132,10 +123,14 @@ extern "C" void* MS_ABI impl___0CMFCPropertyGridFileProperty__QEAA_AEBV__CString
 // CMFCPropertyGridProperty destructor. The retail vftable store is omitted:
 // OpenMFC has no MSVC-layout vftable for this undeclared derived class.
 extern "C" void MS_ABI impl___1CMFCPropertyGridFileProperty__UEAA_XZ(void* pThis) {
-    FilePropertyTail* tail = FileTail(pThis);
+    impl___1CMFCPropertyGridProperty__UEAA_XZ(pThis);
+}
+
+// Grid-owned properties are deleted through the OpenMFC base vtable.
+void DestroyGridFileMembers(CMFCPropertyGridProperty* prop) {
+    auto* tail = FileTail(prop);
     tail->m_strFilter.~CString();
     tail->m_strDefExt.~CString();
-    impl___1CMFCPropertyGridProperty__UEAA_XZ(pThis);
 }
 // Symbol: ?OnClickButton@CMFCPropertyGridFileProperty@@UEAAXVCPoint@@@Z
 // Transcribed from retail entry RVA 0xc57d0 (mfc140u):
@@ -162,14 +157,6 @@ extern "C" void MS_ABI impl___1CMFCPropertyGridFileProperty__UEAA_XZ(void* pThis
 // done:
 //     m_bButtonIsDown = FALSE;  Redraw();
 //     (m_pWndInPlace != NULL ? m_pWndInPlace : m_pWndList)->SetFocus();   // 0x2a9b60
-// Model substitutions: m_pWndList is the owner the PropertyGridPropertyState
-// side table records; OpenMFC never creates an in-place edit window, so
-// m_pWndInPlace is NULL; m_varValue is the base's GetValue().
-// DEVIATIONS: (1) m_bButtonIsDown (+0x64) has no OpenMFC home and is not stored.
-// (2) m_varValue is protected in OpenMFC's differently laid-out base, so the
-// new path is stored through the base SetValue thunk (as SetColor in
-// CMFCPropertyGridColorProperty.cpp does), which also refreshes the grid.
-// (3) SetFocus is skipped when there is no owner (retail would call it on NULL).
 // BrowseForFolder is called with retail's argument order (strOutFolder,
 // pWndParent, lpszInitialFolder, lpszTitle, ulFlags, piFolderImage).
 extern "C" void MS_ABI impl__OnClickButton_CMFCPropertyGridFileProperty__UEAAXVCPoint___Z(
@@ -200,26 +187,19 @@ extern "C" void MS_ABI impl__OnClickButton_CMFCPropertyGridFileProperty__UEAAXVC
                 strPath.GetString(), nullptr, BIF_RETURNONLYFSDIRS, nullptr);
         }
     } else {
-        alignas(CFileDialog) unsigned char dlgStorage[sizeof(CFileDialog)];
-        std::memset(dlgStorage, 0, sizeof dlgStorage);
-        CFileDialog* pDlg = reinterpret_cast<CFileDialog*>(dlgStorage);
-        impl___0CFileDialog__QEAA_HPEB_W0K0PEAVCWnd__KH_Z(
-            pDlg, t->m_bOpenFileDialog, t->m_strDefExt.GetString(), strPath.GetString(),
-            t->m_dwFileOpenFlags, t->m_strFilter.GetString(), pWndList, 0, TRUE);
-        if (impl__DoModal_CFileDialog__UEAA_JXZ(pDlg) == IDOK) {
+        CFileDialog dialog(t->m_bOpenFileDialog, t->m_strDefExt.GetString(),
+                           strPath.GetString(), t->m_dwFileOpenFlags,
+                           t->m_strFilter.GetString(), pWndList);
+        if (dialog.DoModal() == IDOK) {
             bUpdate = TRUE;
-            alignas(CString) unsigned char pathStorage[sizeof(CString)];
-            CString* pPath = reinterpret_cast<CString*>(pathStorage);
-            impl__GetPathName_CFileDialog__QEBA_AV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL__XZ(pPath, pDlg);
-            strPath = *pPath;
-            pPath->~CString();
+            strPath = dialog.GetPathName();
         }
-        impl___1CFileDialog__UEAA_XZ(pDlg);
     }
     if (!bSkip && bUpdate) {
         COleVariant varPath(strPath.GetString());
         impl__SetValue_CMFCPropertyGridProperty__UEAAXAEBVCOleVariant___Z(pProp, &varPath);
     }
     impl__Redraw_CMFCPropertyGridProperty__QEAAXXZ(pProp);
-    if (pWndList != nullptr) impl__SetFocus_CWnd__QEAAPEAV1_XZ(pWndList);
+    if (state && state->edit) ::SetFocus(state->edit->m_hWnd);
+    else if (pWndList != nullptr) impl__SetFocus_CWnd__QEAAPEAV1_XZ(pWndList);
 }

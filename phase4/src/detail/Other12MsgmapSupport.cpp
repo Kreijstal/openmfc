@@ -14,7 +14,11 @@ const AFX_MSGMAP classCHtmlView_msgmap = { gbm_CHtmlView, g_emptyMsgEntries_Othe
 const AFX_MSGMAP classCOutlookOptionsDlg_msgmap = { gbm_COutlookOptionsDlg, g_emptyMsgEntries_Other12Msgmap };
 const AFX_MSGMAP classCPreviewView_msgmap = { gbm_CPreviewView, g_emptyMsgEntries_Other12Msgmap };
 const AFX_MSGMAP classCPreviewViewEx_msgmap = { gbm_CPreviewViewEx, g_emptyMsgEntries_Other12Msgmap };
-const AFX_MSGMAP classCPrintDialogEx_msgmap = { gbm_CPrintDialogEx, g_emptyMsgEntries_Other12Msgmap };
+static const AFX_MSGMAP_ENTRY printEntries[] = {
+    ON_MESSAGE(WM_INITDIALOG, static_cast<LRESULT (CDialog::*)(WPARAM, LPARAM)>(&CPrintDialogEx::HandleInitDialog))
+    {0, 0, 0, 0, AfxSig_end, nullptr}
+};
+const AFX_MSGMAP classCPrintDialogEx_msgmap = { gbm_CPrintDialogEx, printEntries };
 const AFX_MSGMAP classCReBar_msgmap = { gbm_CReBar, g_emptyMsgEntries_Other12Msgmap };
 const AFX_MSGMAP classCRichEditView_msgmap = { gbm_CRichEditView, g_emptyMsgEntries_Other12Msgmap };
 const AFX_MSGMAP classCScreenWnd_msgmap = { gbm_CScreenWnd, g_emptyMsgEntries_Other12Msgmap };

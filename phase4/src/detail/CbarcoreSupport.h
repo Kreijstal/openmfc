@@ -156,15 +156,6 @@ struct UserToolsManagerState {
 } } }
 
 namespace openmfc { namespace detail { namespace cbarcore {
-struct TaskDialogButtonState {
-    std::vector<std::wstring> labels;
-    std::vector<TASKDIALOG_BUTTON> buttons;
-    std::unordered_set<int> disabled;
-    int defaultButton = 0;
-};
-} } }
-
-namespace openmfc { namespace detail { namespace cbarcore {
 struct SplitterDim {
     int ideal = 0;
     int min = 0;
@@ -202,14 +193,6 @@ std::vector<int> SplitterSizesFromInfo(int total, const std::vector<SplitterDim>
 } } }
 
 namespace openmfc { namespace detail { namespace cbarcore {
-struct TaskDialogState {
-    TaskDialogButtonState commandControls;
-    TaskDialogButtonState radioButtons;
-    int progressState = 0;
-};
-} } }
-
-namespace openmfc { namespace detail { namespace cbarcore {
 struct TabbedPaneState {
     std::vector<void*> tabs;
     CRect tabArea = CRect(0, 0, 0, 0);
@@ -232,12 +215,6 @@ namespace openmfc { namespace detail { namespace cbarcore {
 extern std::unordered_map<void*, UserToolsManagerState> g_userToolManagers;
 } } }
 namespace openmfc { namespace detail { namespace cbarcore {
-extern std::mutex g_taskDialogMutex;
-} } }
-namespace openmfc { namespace detail { namespace cbarcore {
-extern std::unordered_map<CTaskDialog*, TaskDialogState> g_taskDialogs;
-} } }
-namespace openmfc { namespace detail { namespace cbarcore {
 extern std::mutex g_tabbedPaneMutex;
 } } }
 namespace openmfc { namespace detail { namespace cbarcore {
@@ -245,38 +222,6 @@ extern std::unordered_map<void*, TabbedPaneState> g_tabbedPanes;
 } } }
 namespace openmfc { namespace detail { namespace cbarcore {
 extern std::unordered_map<void*, HDC> g_windowlessDCs;
-} } }
-
-namespace openmfc { namespace detail { namespace cbarcore {
-
-} } }
-
-
-
-
-
-namespace openmfc { namespace detail { namespace cbarcore {
-void AddTaskDialogButton(TaskDialogButtonState& state, int id, const wchar_t* label, int enabled);
-} } }
-
-namespace openmfc { namespace detail { namespace cbarcore {
-TASKDIALOG_BUTTON* FirstTaskDialogButton(TaskDialogButtonState& state);
-} } }
-
-namespace openmfc { namespace detail { namespace cbarcore {
-ptrdiff_t FindTaskDialogButtonIndex(const TaskDialogButtonState& state, int id);
-} } }
-
-namespace openmfc { namespace detail { namespace cbarcore {
-int CommonButtonId(int commonButtonFlag);
-} } }
-
-namespace openmfc { namespace detail { namespace cbarcore {
-int CommonButtonFlagByIndex(int commonButtons, int index);
-} } }
-
-namespace openmfc { namespace detail { namespace cbarcore {
-void FillTaskDialogConfig(CTaskDialog* dialog, TASKDIALOGCONFIG& config);
 } } }
 
 namespace openmfc { namespace detail { namespace cbarcore {

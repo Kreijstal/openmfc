@@ -3119,21 +3119,6 @@ extern "C" int MS_ABI impl__IsHelpKey__YAHPEAUtagMSG___Z(void* /*struct*/* p0) {
     if (::GetKeyState(VK_MENU) < 0) return FALSE;
     return TRUE;
 }
-// Symbol: ?TaskDialogCallback@@YAJPEAUHWND__@@I_K_J2@Z
-extern "C" long MS_ABI impl__TaskDialogCallback__YAJPEAUHWND____I_K_J2_Z(void* /*struct*/* p0, unsigned int p1, unsigned __int64 p2, __int64 p3, unsigned __int64 p4) {
-    // STUB: retail (RVA 0x140a60) drives the CTaskDialog at lpCallbackData through
-    // its retail layout (m_hWnd +0x8, options +0x1c, button arrays +0x48/+0x70,
-    // progress fields +0xd0..+0xe8); include/openmfc/afxole.h's CTaskDialog has no
-    // m_hWnd and a different member layout, so the body cannot be transcribed.
-    // PFTASKDIALOGCALLBACK. CTaskDialog.cpp (phase4/src/core/dialog) doesn't
-    // wire a callback into its TASKDIALOGCONFIG at all, so there's no
-    // per-instance state (CTaskDialog* via lpCallbackData) reachable from
-    // here to act on notifications like TDN_BUTTON_CLICKED. S_OK is the
-    // documented honest default for a callback that lets the dialog proceed
-    // without overriding its behavior.
-    (void)p0; (void)p1; (void)p2; (void)p3; (void)p4;
-    return S_OK;
-}
 // Symbol: ?_AfxDeleteRegKey@@YAHPEB_W@Z
 extern "C" int MS_ABI impl___AfxDeleteRegKey__YAHPEB_W_Z(const wchar_t* p0) {
     if (!p0 || !p0[0]) return FALSE;

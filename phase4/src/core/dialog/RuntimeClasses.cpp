@@ -135,8 +135,8 @@ extern "C" void MS_ABI impl___1CFileDialog__UEAA_XZ(CFileDialog* pThis) {
     if (pThis) pThis->CFileDialog::~CFileDialog();
 }
 // Symbol: ??1CFolderPickerDialog@@UEAA@XZ
-extern "C" void MS_ABI impl___1CFolderPickerDialog__UEAA_XZ(CFileDialog* pThis) {
-    if (pThis) pThis->CFileDialog::~CFileDialog();
+extern "C" void MS_ABI impl___1CFolderPickerDialog__UEAA_XZ(CFolderPickerDialog* pThis) {
+    if (pThis) pThis->CFolderPickerDialog::~CFolderPickerDialog();
 }
 // Symbol: ??1CPropertyPage@@UEAA@XZ
 extern "C" void MS_ABI impl___1CPropertyPage__UEAA_XZ(CPropertyPage* pThis) {
@@ -172,7 +172,3 @@ extern "C" CRuntimeClass* MS_ABI impl__GetThisClass_CCommonDialog__SAPEAUCRuntim
 extern "C" CRuntimeClass* MS_ABI impl__GetRuntimeClass_CCommonDialog__UEBAPEAUCRuntimeClass__XZ(const void*) {
     return &classCCommonDialog;
 }
-// Implemented in manual_small_stub_implementations.cpp; this unit had a second, unlinked copy.
-// Symbol: ?GetThisClass@CFolderPickerDialog@@SAPEAUCRuntimeClass@@XZ
-// Implemented in manual_small_stub_implementations.cpp; this unit had a second, unlinked copy.
-// Symbol: ?GetRuntimeClass@CFolderPickerDialog@@UEBAPEAUCRuntimeClass@@XZ

@@ -8,6 +8,7 @@
 // Windows types - OpenMFC is Windows-only
 #include <windows.h>
 #include <commctrl.h>
+#include <commdlg.h>
 #include <richedit.h>
 #include <exdisp.h>
 #include <shlobj.h>
@@ -1498,44 +1499,140 @@ public:
                 CWnd* pParentWnd = nullptr,
                 unsigned long dwSize = 0,
                 int bVistaStyle = 1);
-    
-    virtual ~CFileDialog();
-    
-    // Operations
-    virtual intptr_t DoModal();
-    
-    // File information
+    ~CFileDialog() override;
+    INT_PTR DoModal() override;
+
+    OPENFILENAMEW& GetOFN();
+    const OPENFILENAMEW& GetOFN() const;
     CString GetPathName() const;
     CString GetFileName() const;
     CString GetFileExt() const;
     CString GetFileTitle() const;
     CString GetFolderPath() const;
-    
-    // Multiple file selection
-    CString GetNextPathName(void*& pos) const;
+    __POSITION* GetStartPosition() const { return reinterpret_cast<__POSITION*>(m_pOFN->lpstrFile); }
+    CString GetNextPathName(__POSITION*& pos) const;
+    CString GetNextPathName(void*& pos) const {
+        auto* current = static_cast<__POSITION*>(pos);
+        CString path = GetNextPathName(current);
+        pos = current;
+        return path;
+    }
+    void SetDefExt(const wchar_t*);
+    void SetTemplate(const wchar_t*, const wchar_t*);
+    void SetControlText(int, const wchar_t*);
+    void HideControl(int);
 
-    // Customization
-    void SetDefExt(const wchar_t* lpszDefExt);
-    
+    BOOL IsPickFoldersMode() const { return m_bPickFoldersMode; }
+    BOOL IsPickNonFileSysFoldersMode() const { return m_bPickNonFileSysFoldersMode; }
+    IFileOpenDialog* GetIFileOpenDialog();
+    IFileSaveDialog* GetIFileSaveDialog();
+    IFileDialogCustomize* GetIFileDialogCustomize();
+    void ApplyOFNToShellDialog();
+    virtual void UpdateOFNFromShellDialog();
+    IShellItem* GetResult();
+    IShellItemArray* GetResults();
+    void AddPlace(IShellItem*, FDAP = FDAP_BOTTOM);
+    void AddPlace(const wchar_t*, FDAP = FDAP_BOTTOM);
+    BOOL SetProperties(const wchar_t*);
+
+    HRESULT AddCheckButton(DWORD, const CString&, BOOL);
+    HRESULT AddComboBox(DWORD);
+    HRESULT AddControlItem(DWORD, DWORD, const CString&);
+    HRESULT AddEditBox(DWORD, const CString&);
+    HRESULT AddMenu(DWORD, const CString&);
+    HRESULT AddPushButton(DWORD, const CString&);
+    HRESULT AddRadioButtonList(DWORD);
+    HRESULT AddSeparator(DWORD);
+    HRESULT AddText(DWORD, const CString&);
+    HRESULT EnableOpenDropDown(DWORD);
+    HRESULT EndVisualGroup();
+    HRESULT GetCheckButtonState(DWORD, BOOL&);
+    HRESULT GetControlItemState(DWORD, DWORD, CDCONTROLSTATEF&);
+    HRESULT GetControlState(DWORD, CDCONTROLSTATEF&);
+    HRESULT GetEditBoxText(DWORD, CString&);
+    HRESULT GetSelectedControlItem(DWORD, DWORD&);
+    HRESULT MakeProminent(DWORD);
+    HRESULT RemoveControlItem(DWORD, DWORD);
+    HRESULT SetCheckButtonState(DWORD, BOOL);
+    HRESULT SetControlItemState(DWORD, DWORD, CDCONTROLSTATEF);
+    HRESULT SetControlItemText(DWORD, DWORD, const CString&);
+    HRESULT SetControlLabel(DWORD, const CString&);
+    HRESULT SetControlState(DWORD, CDCONTROLSTATEF);
+    HRESULT SetEditBoxText(DWORD, const CString&);
+    HRESULT SetSelectedControlItem(DWORD, DWORD);
+    HRESULT StartVisualGroup(DWORD, const CString&);
+
 protected:
-    int m_bOpenFileDialog;
-    unsigned long m_dwFlags;
-    CString m_strDefExt;
-    CString m_strFileName;
+    // Release x64 slots 102..112, following UpdateOFNFromShellDialog at 101.
+    virtual UINT OnShareViolation(const wchar_t*);
+    virtual BOOL OnFileNameOK();
+    virtual void OnLBSelChangedNotify(UINT, UINT, UINT);
+    virtual void OnInitDone();
+    virtual void OnFileNameChange();
+    virtual void OnFolderChange();
+    virtual void OnTypeChange();
+    virtual void OnItemSelected(DWORD, DWORD);
+    virtual void OnButtonClicked(DWORD);
+    virtual void OnCheckButtonToggled(DWORD, BOOL);
+    virtual void OnControlActivating(DWORD);
+    BOOL OnNotify(WPARAM, LPARAM, LRESULT*) override;
+    const AFX_INTERFACEMAP* GetInterfaceMap() const override;
+    static const AFX_INTERFACEMAP* AFXAPI GetThisInterfaceMap();
+
+    OPENFILENAMEW* m_pOFN;
+    BOOL m_bVistaStyle;
+    BOOL m_bPickFoldersMode;
+    BOOL m_bPickNonFileSysFoldersMode;
+    DWORD m_dwCookie;
+    IFileDialog* m_pIFileDialog;
+    IFileDialogCustomize* m_pIFileDialogCustomize;
+    BOOL m_bOpenFileDialog;
     CString m_strFilter;
-    CString m_strInitialDir;
-    
-    // File results
-    CString m_strPathName;
-    CString m_strFileNameOnly;
-    CString m_strFileExt;
-    CString m_strFileTitle;
-    CString m_strFolderPath;
-    
-    // Multiple files
-    void* m_pFileList;
-    
-    char _filedialog_padding[1032];
+    wchar_t m_szFileTitle[256];
+    wchar_t m_szFileName[MAX_PATH];
+    OPENFILENAMEW* m_pofnTemp;
+    BOOL m_bFileTypesSet;
+
+    class XFileDialogEvents : public IFileDialogEvents {
+        CFileDialog* Owner();
+    public:
+        STDMETHOD(QueryInterface)(REFIID, void**) override;
+        STDMETHOD_(ULONG, AddRef)() override;
+        STDMETHOD_(ULONG, Release)() override;
+        STDMETHOD(OnFileOk)(IFileDialog*) override;
+        STDMETHOD(OnFolderChanging)(IFileDialog*, IShellItem*) override;
+        STDMETHOD(OnFolderChange)(IFileDialog*) override;
+        STDMETHOD(OnSelectionChange)(IFileDialog*) override;
+        STDMETHOD(OnShareViolation)(IFileDialog*, IShellItem*, FDE_SHAREVIOLATION_RESPONSE*) override;
+        STDMETHOD(OnTypeChange)(IFileDialog*) override;
+        STDMETHOD(OnOverwrite)(IFileDialog*, IShellItem*, FDE_OVERWRITE_RESPONSE*) override;
+        STDMETHOD(OnHelp)(IFileDialog*);
+    } m_xFileDialogEvents;
+
+    class XFileDialogControlEvents : public IFileDialogControlEvents {
+        CFileDialog* Owner();
+    public:
+        STDMETHOD(QueryInterface)(REFIID, void**) override;
+        STDMETHOD_(ULONG, AddRef)() override;
+        STDMETHOD_(ULONG, Release)() override;
+        STDMETHOD(OnItemSelected)(IFileDialogCustomize*, DWORD, DWORD) override;
+        STDMETHOD(OnButtonClicked)(IFileDialogCustomize*, DWORD) override;
+        STDMETHOD(OnCheckButtonToggled)(IFileDialogCustomize*, DWORD, BOOL) override;
+        STDMETHOD(OnControlActivating)(IFileDialogCustomize*, DWORD) override;
+    } m_xFileDialogControlEvents;
+
+private:
+    static UINT_PTR CALLBACK FileDialogHook(HWND, UINT, WPARAM, LPARAM);
+};
+static_assert(sizeof(CFileDialog) == 0x590, "native file dialog size");
+
+class CFolderPickerDialog : public CFileDialog {
+public:
+    explicit CFolderPickerDialog(const wchar_t* folder = nullptr, DWORD flags = 0,
+                                 CWnd* parent = nullptr, DWORD size = 0,
+                                 BOOL nonFileSystemFolders = FALSE);
+    static CRuntimeClass* GetThisClass();
+    CRuntimeClass* GetRuntimeClass() const override;
 };
 
 // CColorDialog - Color selection dialog
@@ -1635,10 +1732,11 @@ protected:
 //=============================================================================
 // CPrintDialogEx - Extended Print dialog (PrintDlgEx)
 //=============================================================================
-class CPrintDialogEx : public CDialog {
+class CPrintDialogEx : public CDialog, public IPrintDialogCallback, public IObjectWithSite {
     DECLARE_DYNAMIC(CPrintDialogEx)
 public:
-    CPrintDialogEx(DWORD dwFlags = PD_ALLPAGES, CWnd* pParentWnd = nullptr);
+    CPrintDialogEx(DWORD dwFlags = PD_ALLPAGES | PD_USEDEVMODECOPIES | PD_NOPAGENUMS |
+                       PD_HIDEPRINTTOFILE | PD_NOSELECTION | PD_NOCURRENTPAGE, CWnd* pParentWnd = nullptr);
     virtual ~CPrintDialogEx();
 
     virtual intptr_t DoModal() override;
@@ -1655,11 +1753,24 @@ public:
     LPDEVMODEW GetDevMode() const;
     void SetPageRange(int nMinPage, int nMaxPage, BOOL bPageRange = TRUE);
 
-public:
-    PRINTDLGEXW m_pdex;
+    BOOL GetDefaults();
+    HWND PreModal();
+    void PostModal();
+    LRESULT HandleInitDialog(WPARAM, LPARAM);
+    LRESULT DefWindowProcW(UINT, WPARAM, LPARAM) override;
+    const AFX_MSGMAP* GetMessageMap() const override;
 
-protected:
-    char _printdialogex_padding[24];
+    HRESULT STDMETHODCALLTYPE QueryInterface(REFIID, void**) override;
+    ULONG STDMETHODCALLTYPE AddRef() override;
+    ULONG STDMETHODCALLTYPE Release() override;
+    HRESULT STDMETHODCALLTYPE InitDone() override;
+    HRESULT STDMETHODCALLTYPE SelectionChange() override;
+    HRESULT STDMETHODCALLTYPE HandleMessage(HWND, UINT, WPARAM, LPARAM, LRESULT*) override;
+    HRESULT STDMETHODCALLTYPE SetSite(IUnknown*) override;
+    HRESULT STDMETHODCALLTYPE GetSite(REFIID, void**) override;
+
+    PRINTDLGEXW m_pdex;
+    IUnknown* m_pUnkSite;
 };
 
 // CPageSetupDialog - Page setup dialog

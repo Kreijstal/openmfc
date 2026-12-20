@@ -1043,6 +1043,11 @@ struct PropertyGridVariantValue {
 } } }
 
 namespace openmfc { namespace detail { namespace mfccore {
+// The derived grid properties use the OpenMFC base vtable and construct
+// their extra members in the caller's storage. Only their constructors
+// set these tags, so a plain property never needs a derived-layout probe.
+enum class PropertyGridKind { Value, Group, File, Font, Color };
+
 struct PropertyGridPropertyState {
     std::vector<CMFCPropertyGridProperty*> subItems;
     std::vector<std::wstring> options;
@@ -1054,6 +1059,19 @@ struct PropertyGridPropertyState {
     BOOL spinEnabled = FALSE;
     int spinMin = 0;
     int spinMax = 0;
+    PropertyGridKind kind = PropertyGridKind::Value;
+    bool hasList = false;
+    bool buttonDown = false;
+    bool endingEdit = false;
+    CRect row{};
+    CRect button{};
+    std::wstring validChars;
+    std::unique_ptr<CWnd> edit, combo, spin;
+
+    bool HasButton() const {
+        return hasList || kind == PropertyGridKind::File || kind == PropertyGridKind::Font ||
+               kind == PropertyGridKind::Color;
+    }
 };
 } } }
 
@@ -1068,15 +1086,38 @@ struct PropertyGridCtrlState {
     wchar_t listDelimiter = L',';
     BOOL alphabeticMode = FALSE;
     BOOL groupNameFullWidth = FALSE;
-    COLORREF customColors[7] = {
-        RGB(0, 0, 0),
-        RGB(128, 128, 128),
-        RGB(128, 0, 0),
-        RGB(0, 128, 0),
-        RGB(0, 0, 128),
-        RGB(255, 255, 255),
-        RGB(255, 255, 0)
-    };
+    COLORREF customColors[7] = {CLR_NONE, CLR_NONE, CLR_NONE, CLR_NONE,
+                                CLR_NONE, CLR_NONE, CLR_NONE};
+    HBRUSH backgroundBrush = nullptr;
+    CRect listRect{0, 0, 240, 18};
+    int nRowHeight = 18;
+    int nLeftColumnWidth = 120;
+    int nVertScrollOffset = 0;
+    int nVertScrollTotal = 0;
+    int nVertScrollPage = 0;
+    HFONT hFont = nullptr;
+    HFONT hFontBold = nullptr;
+    BOOL bHeaderCtrl = TRUE;
+    BOOL bVSDotNetLook = FALSE;
+    BOOL bMarkModifiedProperties = FALSE;
+    int nDescrHeight = -1;
+    int nHeaderHeight = 0;
+    BOOL bTracking = FALSE;
+    BOOL bTrackingDescr = FALSE;
+    BOOL bFocused = FALSE;
+    BOOL bControlBarColors = FALSE;
+    BOOL bShowDragContext = TRUE;
+    RECT rectTrackHeader{};
+    RECT rectTrackDescr{};
+    std::wstring leftCaption = L"Property";
+    std::wstring rightCaption = L"Value";
+    HWND header = nullptr;
+    std::unique_ptr<CScrollBar> scrollBar;
+    HWND toolTip = nullptr;
+    std::wstring tipText;
+    std::wstring trackedText;
+    UINT_PTR toolCount = 0;
+    bool adjustingLayout = false;
 };
 } } }
 
