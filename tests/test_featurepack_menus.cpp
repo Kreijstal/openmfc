@@ -570,6 +570,57 @@ struct UpdatingToolbar : CMFCToolBar {
     }
 };
 
+struct TipToolbar : CMFCToolBar {
+    mutable int callbacks = 0;
+    BOOL OnUserToolTip(CMFCToolBarButton* button, CString& text) const override {
+        ++callbacks;
+        if (button->m_nID != 750) return FALSE;
+        text = L"Run command";
+        return TRUE;
+    }
+    void check(Frame& frame) {
+        CHECK(CMFCToolBar::Create(&frame, WS_CHILD | WS_VISIBLE | CBRS_TOP, 338));
+        CHECK(m_pToolTip && m_pToolTip->m_hWnd);
+        CHECK(::SetWindowPos(m_hWnd, nullptr, 1, 120, 310, 35, SWP_NOZORDER));
+        const UINT commands[]{750, 0, 751};
+        CHECK(CMFCToolBar::SetButtons(commands, 3));
+        CMFCToolBar::AdjustLocations();
+        UpdateTooltips();
+        CHECK(m_nTooltipsCount == 2 && m_pToolTip->GetToolCount() == 2);
+        CToolInfo tool{};
+        CHECK(m_pToolTip->GetToolInfo(tool, this, 1));
+        CHECK(!m_pToolTip->GetToolInfo(tool, this, 2));
+        CHECK(m_pToolTip->GetToolInfo(tool, this, 3));
+        CHECK(tool.lpszText == LPSTR_TEXTCALLBACKW);
+        CRect first, last;
+        CMFCToolBar::GetItemRect(0, first);
+        CMFCToolBar::GetItemRect(2, last);
+        CHECK(!first.IsRectEmpty() && !last.IsRectEmpty() && ::EqualRect(last, &tool.rect));
+
+        TOOLINFOW info{};
+        info.cbSize = offsetof(TOOLINFOW, lpReserved);
+        callbacks = 0;
+        CHECK(CMFCToolBar::OnToolHitTest(first.CenterPoint(), nullptr) == 750);
+        CHECK(callbacks == 0);
+        CHECK(CMFCToolBar::OnToolHitTest(first.CenterPoint(), &info) == 750 && callbacks == 1);
+        CHECK(info.hwnd == m_hWnd && info.uId == 750 && ::EqualRect(&info.rect, first));
+        CHECK(info.lpszText && wcscmp(info.lpszText, L"Run command") == 0);
+        std::free(info.lpszText);
+        info.lpszText = nullptr;
+        GetButton(2)->m_bUserButton = TRUE;
+        GetButton(2)->m_strText = L"&Release";
+        CHECK(CMFCToolBar::OnToolHitTest(last.CenterPoint(), &info) == 751 && callbacks == 2);
+        CHECK(info.lpszText && wcscmp(info.lpszText, L"Release") == 0);
+        std::free(info.lpszText);
+        info.lpszText = nullptr;
+        SetShowTooltips(FALSE);
+        CHECK(CMFCToolBar::OnToolHitTest(first.CenterPoint(), &info) == -1 && callbacks == 2);
+        SetShowTooltips(TRUE);
+        CHECK(DestroyWindow());
+        CHECK(!m_pToolTip);
+    }
+};
+
 void CheckShowAll() {
     auto* button = static_cast<CMFCShowAllButton*>(RUNTIME_CLASS(CMFCShowAllButton)->CreateObject());
     CHECK(button && button->IsKindOf(RUNTIME_CLASS(CMFCShowAllButton)));
@@ -606,6 +657,7 @@ int main() {
     PopupBar().check();
     CheckShowAll();
     UpdatingToolbar().check(frame);
+    TipToolbar().check(frame);
     CString path;
     path.Format(L"SOFTWARE\\%s", key);
     CHECK(::RegDeleteTreeW(HKEY_CURRENT_USER, path) == ERROR_SUCCESS);

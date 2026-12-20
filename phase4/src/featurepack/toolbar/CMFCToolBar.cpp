@@ -12,6 +12,8 @@
 #include "detail/MfcFeature5ImplSupport.h"
 #include "detail/MfctoolbarBatch2Support.h"
 #include "detail/MfccoreSupport.h"
+#include "detail/SdkVirtual.h"
+#include <oleacc.h>
 #include "detail/ToolBarComboSupport.h"
 #include "detail/SettingsStore.h"
 #include "openmfc/afxstat_.h"
@@ -50,8 +52,11 @@ extern "C" void MS_ABI   impl__OnSetFocus_CWnd__IEAAXPEAV1__Z(CWnd* pThis, CWnd*
 extern "C" void MS_ABI   impl__UpdateDialogControls_CWnd__QEAAXPEAVCCmdTarget__H_Z(
                              CWnd* pThis, CCmdTarget* pTarget, int bDisableIfNoHandler);
 extern "C" int MS_ABI    impl__PreTranslateMessage_CWnd__UEAAHPEAUtagMSG___Z(CWnd* pThis, MSG* pMsg);
-extern "C" int MS_ABI    impl__CreateToolTip_CTooltipManager__SAHAEAPEAVCToolTipCtrl__PEAVCWnd__I_Z(
-                             CToolTipCtrl** ppToolTip, CWnd* pParentWnd, unsigned int nType);
+extern "C" UINT impl__AFX_WM_UPDATETOOLTIPS__3IA;
+extern "C" BOOL MS_ABI impl__OnUserToolTip_CMFCToolBar__UEBAHPEAVCMFCToolBarButton__AEAV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL___Z(
+    const CMFCToolBar*, CMFCToolBarButton*, CString&);
+extern "C" BOOL MS_ABI impl__FindDefaultAccelerator_CKeyboardManager__SAHIAEAV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL__PEAVCFrameWnd__H_Z(
+    UINT, CString*, CFrameWnd*, BOOL);
 extern "C" void MS_ABI impl__OnCancelMode_CMFCToolBar__IEAAXXZ(CMFCToolBar* pThis);
 extern "C" void MS_ABI impl__OnChangeHot_CMFCToolBar__UEAAXH_Z(CMFCToolBar* pThis, int nHot);
 extern "C" void MS_ABI impl__OnAfterButtonDelete_CMFCToolBar__MEAAXXZ(CMFCToolBar* pThis);
@@ -1846,6 +1851,8 @@ void PopulateToolbarContextMenu(HMENU popup) {
 } // namespace
 
 BEGIN_MESSAGE_MAP(CMFCToolBar, CMFCBaseToolBar)
+    ON_NOTIFY_EX_RANGE(TTN_NEEDTEXTW, 0, 0xffff, &CMFCToolBar::OnNeedTipText)
+    ON_REGISTERED_MESSAGE(impl__AFX_WM_UPDATETOOLTIPS__3IA, &CMFCToolBar::OnUpdateToolTips)
     ON_COMMAND_RANGE(ResetCommand, NewMenuCommand, &CMFCToolBar::OnToolbarCommand)
     ON_WM_CONTEXTMENU()
 END_MESSAGE_MAP()
@@ -2042,8 +2049,7 @@ extern "C" int MS_ABI impl__OnCreate_CMFCToolBar__IEAAHPEAUtagCREATESTRUCTW___Z(
     impl__Attach_CGdiObject__QEAAHPEAX_Z(
         &pThis->m_penDrag,
         ::CreatePen(PS_SOLID, 1, static_cast<COLORREF>(GlobalDataInt(0x34))));
-    impl__CreateToolTip_CTooltipManager__SAHAEAPEAVCToolTipCtrl__PEAVCWnd__I_Z(
-        reinterpret_cast<CToolTipCtrl**>(&pThis->m_pToolTip), pThis, 2);
+    CTooltipManager::CreateToolTip(pThis->m_pToolTip, pThis, 2);
 
     CMFCVisualManager* pVM =
         static_cast<CMFCVisualManager*>(impl__m_pVisManager_CMFCVisualManager__1PEAV1_EA);
@@ -2095,20 +2101,13 @@ extern "C" void MS_ABI impl__OnCustomizeMode_CMFCToolBar__MEAAXH_Z(CMFCToolBar* 
         if ((pButton->m_nStyle & 0x40000) == 0) EnableToolbarButtonControl(*pButton, !bCustomize);
     }
 }
-// Retail (0x180152fd0): destroys m_penDrag (0x12c0), deletes m_pToolTip
-// (0x12e8), calls base CBasePane::OnDestroy, clears the global
-// m_pLastHookedToolbar when it points at this toolbar, and unlinks itself from
-// the global toolbar list (0x1803b2098). Only the m_pLastHookedToolbar side
-// effect and the tooltip pointer reset are reproduced; m_penDrag is a CPen and
-// m_pToolTip a CMFCToolTipCtrl* whose full type is not available here.
 // Symbol: ?OnDestroy@CMFCToolBar@@IEAAXXZ
 extern "C" void MS_ABI impl__OnDestroy_CMFCToolBar__IEAAXXZ(CMFCToolBar* pThis)
 {
     if (!pThis) return;
     pThis->m_DropTarget.Revoke();
-    // TODO(clean-room): partially transcribed -- CPen dtor, tooltip delete, base
-    // OnDestroy and the global toolbar-list unlink are not modeled.
-    pThis->m_pToolTip = nullptr;
+    // The global toolbar-list unlink and base OnDestroy still need wiring.
+    CTooltipManager::DeleteToolTip(pThis->m_pToolTip);
     if (impl__m_pLastHookedToolbar_CMFCToolBar__1PEAV1_EA == pThis) {
         impl__m_pLastHookedToolbar_CMFCToolBar__1PEAV1_EA = nullptr;
     }
@@ -2257,50 +2256,74 @@ extern "C" void MS_ABI impl__OnSysColorChange_CMFCToolBar__IEAAXXZ(CMFCToolBar* 
     // CMFCToolBarImages::OnSysColorChange loop (0x180151890) not modeled.
     pThis->RedrawWindow(nullptr, nullptr, 0x505);
 }
-// Retail (0x18014ff80) is complex: it gates on m_bShowTooltips /
-// GetCapture() == this, hit-tests via vslot 0x730, and fills pTI->lpszText
-// through CTooltipManager::SetTooltipText (0x180182560). The conservative
-// version below keeps the button-rect hit test and the minimal TOOLINFOW
-// fields, which is the observable part without the tooltip text plumbing.
-// Symbol: ?OnToolHitTest@CMFCToolBar@@MEBA_JVCPoint@@PEAUtagTOOLINFOW@@@Z
-extern "C" __int64 MS_ABI impl__OnToolHitTest_CMFCToolBar__MEBA_JVCPoint__PEAUtagTOOLINFOW___Z(
-    const CMFCToolBar* pThis, CPoint point, TOOLINFOW* pTI)
-{
-    if (!pThis) return -1;
-    // TODO(clean-room): partially transcribed -- the m_bShowTooltips/GetCapture
-    // gate and CTooltipManager::SetTooltipText are not modeled.
+namespace {
+bool LoadToolbarLabel(UINT command, CString& text) {
+    wchar_t buffer[256]{};
+    return impl__AfxLoadString__YAHIPEA_WI_Z(command, buffer, 256) &&
+        impl__AfxExtractSubString__YAHAEAV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL__PEB_WH_W_Z(
+            &text, buffer, 1, L'\n');
+}
 
-    const int nCount = pThis->GetCount();
-    int iHit = -1;
-    for (int i = 0; i < nCount; ++i) {
-        CMFCToolBarButton* pButton = pThis->GetButton(i);
-        if (pButton && pButton->m_rect.PtInRect(point)) {
-            iHit = i;
-            break;
+void AppendToolbarShortcut(const CMFCToolBar& toolbar, UINT command, CString& text) {
+    if (!impl__m_bShowShortcutKeys_CMFCToolBar__1HA || !command || command == UINT(-1)) return;
+    auto* frame = impl__AFXGetParentFrame__YAPEAVCFrameWnd__PEBVCWnd___Z(&toolbar);
+    if (!frame) return;
+    auto* top = static_cast<CFrameWnd*>(impl__g_pTopLevelFrame__3PEAVCFrameWnd__EA);
+    if (!top) top = frame->GetTopLevelFrame();
+    if (!top) return;
+    CString keys;
+    auto find = &impl__FindDefaultAccelerator_CKeyboardManager__SAHIAEAV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL__PEAVCFrameWnd__H_Z;
+    if (find(command, &keys, top, TRUE) || find(command, &keys, top->GetActiveFrame(), FALSE)) {
+        text += L" (";
+        text += keys;
+        text += L")";
+    }
+}
+}
+
+INT_PTR CMFCToolBar::OnToolHitTest(CPoint point, TOOLINFOW* info) const {
+    if (!impl__m_bShowTooltips_CMFCToolBar__1HA) return -1;
+    const auto child = CWnd::OnToolHitTest(point, info);
+    if (child != -1) return child;
+
+    using openmfc::detail::sdk::Callback;
+    const int index = Callback(this, 0x730, &impl__HitTest_CMFCToolBar__UEAAHVCPoint___Z)(
+        const_cast<CMFCToolBar*>(this), point);
+    auto* button = GetButton(index);
+    if (!button) return -1;
+    const UINT command = button->m_nID;
+    const UINT id = command == UINT(-1) ? 0 : command;
+    if (!info) return id;
+
+    CString text;
+    auto userTooltip = Callback(this, 0x768, &impl__OnUserToolTip_CMFCToolBar__UEBAHPEAVCMFCToolBarButton__AEAV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL___Z);
+    if (!userTooltip(this, button, text)) {
+        auto* tools = static_cast<CUserToolsManager*>(impl__afxUserToolsManager__3PEAVCUserToolsManager__EA);
+        if ((!id || button->m_bUserButton) && !button->m_strText.IsEmpty()) {
+            text = button->m_strText;
+            text.Remove(L'&');
+        } else if (tools && tools->IsUserToolCmd(command)) {
+            text = button->m_strText;
+        } else {
+            LoadToolbarLabel(command, text);
         }
     }
-    if (iHit == -1) return -1;
+    if (text.IsEmpty()) return -1;
+    AppendToolbarShortcut(*this, command, text);
+    CString description;
+    if (auto* frame = GetParentFrame(); frame && frame->GetSafeHwnd())
+        frame->GetMessageString(command, description);
+    CTooltipManager::SetTooltipText(info, m_pToolTip, 2, text, description.GetString());
+    Callback(this, 0x6e8, &impl__GetItemRect_CMFCToolBar__UEBAXHPEAUtagRECT___Z)(this, index, &info->rect);
+    info->uId = id;
+    info->hwnd = m_hWnd;
+    return id;
+}
 
-    CMFCToolBarButton* pButton = pThis->GetButton(iHit);
-    if (!pButton) return -1;
-
-    // A NULL pTI is legal (OnHelpHitTest passes one): retail (0x14ff80,
-    // mfc140u) branches to 0x150350 after the GetButton and returns
-    // `m_nID == (UINT)-1 ? 0 : m_nID` without touching the TOOLINFO.  This
-    // used to be an early `return -1`, which made every help hit-test miss.
-    if (!pTI) {
-        return pButton->m_nID == static_cast<unsigned int>(-1) ? 0 : (__int64)pButton->m_nID;
-    }
-
-    std::memset(pTI, 0, sizeof(*pTI));
-    pTI->cbSize = sizeof(*pTI);
-    pTI->hwnd = pThis->GetSafeHwnd();
-    pTI->uId = pButton->m_nID;
-    pTI->rect.left   = pButton->m_rect.left;
-    pTI->rect.top    = pButton->m_rect.top;
-    pTI->rect.right  = pButton->m_rect.right;
-    pTI->rect.bottom = pButton->m_rect.bottom;
-    return (__int64)pButton->m_nID;
+// Symbol: ?OnToolHitTest@CMFCToolBar@@MEBA_JVCPoint@@PEAUtagTOOLINFOW@@@Z
+extern "C" __int64 MS_ABI impl__OnToolHitTest_CMFCToolBar__MEBA_JVCPoint__PEAUtagTOOLINFOW___Z(
+    const CMFCToolBar* pThis, CPoint point, TOOLINFOW* pTI) {
+    return pThis ? pThis->CMFCToolBar::OnToolHitTest(point, pTI) : -1;
 }
 // Symbol: ?OnToolbarAppearance@CMFCToolBar@@IEAAXXZ
 extern "C" void MS_ABI impl__OnToolbarAppearance_CMFCToolBar__IEAAXXZ(CMFCToolBar* pThis) {
@@ -2432,69 +2455,37 @@ extern "C" void MS_ABI impl__OnUpdateCmdUI_CMFCToolBar__UEAAXPEAVCFrameWnd__H_Z(
     if (pTarget) impl__UpdateDialogControls_CWnd__QEAAXPEAVCCmdTarget__H_Z(
         pThis, pTarget, bDisableIfNoHandler && pThis->m_bDisableControlsIfNoHandler);
 }
-// Retail (0x18015b930):
-//     if (wParam & 2) {
-//         CTooltipManager::CreateToolTip(&m_pToolTip, this, 2);
-//         UpdateTooltips();
-//     }
-//     return 0;
-// UpdateTooltips (0x180159ce0) is not modeled.
-// Symbol: ?OnUpdateToolTips@CMFCToolBar@@IEAA_J_K_J@Z
-extern "C" __int64 MS_ABI impl__OnUpdateToolTips_CMFCToolBar__IEAA_J_K_J_Z(
-    CMFCToolBar* pThis, unsigned long long wParam, long long lParam)
-{
-    (void)lParam;
-    if (!pThis) return 0;
-
-    if (wParam & 2) {
-        impl__CreateToolTip_CTooltipManager__SAHAEAPEAVCToolTipCtrl__PEAVCWnd__I_Z(
-            reinterpret_cast<CToolTipCtrl**>(&pThis->m_pToolTip), pThis, 2);
-        // TODO(clean-room): retail then calls UpdateTooltips (0x180159ce0);
-        // not modeled.
-    }
+LRESULT CMFCToolBar::OnUpdateToolTips(WPARAM types, LPARAM) {
+    if ((types & 2) && CTooltipManager::CreateToolTip(m_pToolTip, this, 2)) UpdateTooltips();
     return 0;
 }
-// Retail (0x180159370), transcribed:
-//     pFrame = AFXGetParentFrame(this);  if (!pFrame) return FALSE;
-//     if (pFrame->IsKindOf(RUNTIME_CLASS(CMFCDropDownFrame)))     // 0x1803b1208
-//         { pFrame = AFXGetParentFrame(pFrame); if (!pFrame) return FALSE; }
-//     if      (pFrame->IsKindOf(RUNTIME_CLASS(CMDIFrameWndEx)))  // 0x1802ee478
-//          return pFrame->vslot0x400(pButton, strText);
-//     else if (pFrame->IsKindOf(RUNTIME_CLASS(CFrameWndEx)))     // 0x1802e9210
-//          return pFrame->vslot0x3d8(pButton, strText);
-//     else if (pFrame->IsKindOf(RUNTIME_CLASS(CMDIChildWndEx)))  // 0x1802ed888
-//          return pFrame->vslot0x3b8(pButton, strText);
-//     return FALSE;
-// The frame that is skipped is a CMFCDropDownFrame, not a CMDIChildWndEx -- an
-// earlier revision of this comment had that wrong; all four names were read back
-// out of the CRuntimeClass descriptors.  The three slots are each class'
-// GetToolbarButtonToolTipText(CMFCToolBarButton*, CString&), whose only bodies
-// in MFC are the header inlines `{ return FALSE; }` (afxmdiframewndex.h:264,
-// afxframewndex.h:191, afxmdichildwndex.h:133); OpenMFC declares no such C++
-// virtual, so the frame resolution is transcribed and each slot is folded to
-// that base inline -- an application frame's override is NOT reached.
+
+// Symbol: ?OnUpdateToolTips@CMFCToolBar@@IEAA_J_K_J@Z
+extern "C" __int64 MS_ABI impl__OnUpdateToolTips_CMFCToolBar__IEAA_J_K_J_Z(
+    CMFCToolBar* pThis, unsigned long long wParam, long long lParam) {
+    return pThis ? pThis->OnUpdateToolTips(wParam, lParam) : 0;
+}
 // Symbol: ?OnUserToolTip@CMFCToolBar@@UEBAHPEAVCMFCToolBarButton@@AEAV?$CStringT@_WV?$StrTraitMFC_DLL@_WV?$ChTraitsCRT@_W@ATL@@@@@ATL@@@Z
 extern "C" int MS_ABI impl__OnUserToolTip_CMFCToolBar__UEBAHPEAVCMFCToolBarButton__AEAV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL___Z(
-    const CMFCToolBar* pThis, CMFCToolBarButton* pButton, CString& strText)
-{
-    (void)pButton; (void)strText;
-    CFrameWnd* pFrame = impl__AFXGetParentFrame__YAPEAVCFrameWnd__PEBVCWnd___Z(pThis);
-    if (!pFrame) return FALSE;
-    if (impl__IsKindOf_CObject__QEBAHPEBUCRuntimeClass___Z(
-            pFrame, impl__GetThisClass_CMFCDropDownFrame__SAPEAUCRuntimeClass__XZ())) {
-        pFrame = impl__AFXGetParentFrame__YAPEAVCFrameWnd__PEBVCWnd___Z(pFrame);
-        if (!pFrame) return FALSE;
-    }
-    if (impl__IsKindOf_CObject__QEBAHPEBUCRuntimeClass___Z(
-            pFrame, impl__GetThisClass_CMDIFrameWndEx__SAPEAUCRuntimeClass__XZ()))
-        return FALSE;   // vslot 0x400, CMDIFrameWndEx::GetToolbarButtonToolTipText inline
-    if (impl__IsKindOf_CObject__QEBAHPEBUCRuntimeClass___Z(
-            pFrame, impl__GetThisClass_CFrameWndEx__SAPEAUCRuntimeClass__XZ()))
-        return FALSE;   // vslot 0x3d8, CFrameWndEx::GetToolbarButtonToolTipText inline
-    if (impl__IsKindOf_CObject__QEBAHPEBUCRuntimeClass___Z(
-            pFrame, impl__GetThisClass_CMDIChildWndEx__SAPEAUCRuntimeClass__XZ()))
-        return FALSE;   // vslot 0x3b8, CMDIChildWndEx::GetToolbarButtonToolTipText inline
-    return FALSE;
+    const CMFCToolBar* pThis, CMFCToolBarButton* pButton, CString& strText) {
+    if (!pThis || !pButton) return FALSE;
+    auto* frame = impl__AFXGetParentFrame__YAPEAVCFrameWnd__PEBVCWnd___Z(pThis);
+    if (frame && frame->IsKindOf(impl__GetThisClass_CMFCDropDownFrame__SAPEAUCRuntimeClass__XZ()))
+        frame = impl__AFXGetParentFrame__YAPEAVCFrameWnd__PEBVCWnd___Z(frame);
+    if (!frame) return FALSE;
+    unsigned slot;
+    if (frame->IsKindOf(impl__GetThisClass_CMDIFrameWndEx__SAPEAUCRuntimeClass__XZ()))
+        slot = 0x400;
+    else if (frame->IsKindOf(impl__GetThisClass_CFrameWndEx__SAPEAUCRuntimeClass__XZ()))
+        slot = 0x3d8;
+    else if (frame->IsKindOf(impl__GetThisClass_CMDIChildWndEx__SAPEAUCRuntimeClass__XZ()))
+        slot = 0x3b8;
+    else
+        return FALSE;
+    // The frame's inline default declines the request. SDK subclasses can supply the text.
+    using Tooltip = BOOL (MS_ABI *)(CFrameWnd*, CMFCToolBarButton*, CString&);
+    auto callback = openmfc::detail::sdk::Callback<Tooltip>(frame, slot, nullptr);
+    return callback && callback(frame, pButton, strText);
 }
 // Retail (0x180154640):
 //     bResized = (m_sizeLast.cx < lpwndpos->cx) || (m_sizeLast.cy < lpwndpos->cy);
@@ -2587,12 +2578,9 @@ extern "C" int MS_ABI impl__PreTranslateMessage_CMFCToolBar__MEAAHPEAUtagMSG___Z
         if (nMsg == m) { bForward = true; break; }
     }
     if (bForward && pThis->m_pToolTip) {
-        // CMFCToolTipCtrl is only forward-declared; its CWnd base carries
-        // m_hWnd at offset 0x40.
-        HWND hwndTip = *reinterpret_cast<HWND*>(
-            reinterpret_cast<char*>(pThis->m_pToolTip) + 0x40);
+        HWND hwndTip = pThis->m_pToolTip->GetSafeHwnd();
         if (hwndTip) {
-            ::SendMessageW(hwndTip, 0x407, 0, reinterpret_cast<LPARAM>(pMsg));
+            ::SendMessageW(hwndTip, TTM_RELAYEVENT, 0, reinterpret_cast<LPARAM>(pMsg));
         }
     }
 
@@ -3442,182 +3430,139 @@ extern "C" void MS_ABI impl__UpdateImagesColor_CMFCToolBar__IEAAXXZ(CMFCToolBar*
     // NB: retail does NOT touch m_DisabledImages here -- 7 static lists + 8
     // locked lists = 15 calls at 0x180151890.
 }
-// Retail (0x180159ce0) posts tooltip-add messages to m_pToolTip for every
-// button with text; the tooltip manager and button walk are unmodeled.
+void CMFCToolBar::UpdateTooltips() {
+    HWND window = m_pToolTip ? m_pToolTip->GetSafeHwnd() : nullptr;
+    if (!window) return;
+    auto count = ::SendMessageW(window, TTM_GETTOOLCOUNT, 0, 0);
+    while (count > 0) {
+        TOOLINFOW info{};
+        info.cbSize = offsetof(TOOLINFOW, lpReserved);
+        if (::SendMessageW(window, TTM_ENUMTOOLSW, --count, reinterpret_cast<LPARAM>(&info)))
+            ::SendMessageW(window, TTM_DELTOOLW, 0, reinterpret_cast<LPARAM>(&info));
+    }
+    m_nTooltipsCount = 0;
+    for (int i = 0; i < GetCount(); ++i) {
+        auto* button = GetButton(i);
+        if (!button || button->m_nStyle == TBSTYLE_SEP) continue;
+        CString text;
+        LoadToolbarLabel(button->m_nID, text);
+        if (!button->OnUpdateToolTip(this, i, *m_pToolTip, text))
+            m_pToolTip->AddTool(this, LPSTR_TEXTCALLBACKW, button->m_rect, i + 1);
+        ++m_nTooltipsCount;
+    }
+}
+
 // Symbol: ?UpdateTooltips@CMFCToolBar@@IEAAXXZ
-extern "C" void MS_ABI impl__UpdateTooltips_CMFCToolBar__IEAAXXZ(CMFCToolBar* pThis)
-{
-    if (!pThis) return;
-    // TODO(clean-room): transcribed partially -- retail (0x180159ce0) walks
-    // m_Buttons and drives m_pToolTip via TTM_ADDTOOL; not modeled.
+extern "C" void MS_ABI impl__UpdateTooltips_CMFCToolBar__IEAAXXZ(CMFCToolBar* pThis) {
+    if (pThis) pThis->UpdateTooltips();
 }
 // Symbol: ?WrapToolBar@CMFCToolBar@@QEAAHHHPEAVCDC@@HH@Z
 extern "C" int MS_ABI impl__WrapToolBar_CMFCToolBar__QEAAHHHPEAVCDC__HH_Z(
     CMFCToolBar* pThis, int cx, int cy, CDC* pDC, int columnWidth, int rowHeight) {
     return pThis ? WrapToolbar(*pThis, cx, cy, pDC, columnWidth, rowHeight) : 0;
 }
-// Retail (0x18015a4a0): validate vt==VT_I4, resolve the button by child id,
-// then for m_nID outside {0, 0xFFFFFFFF} run the button's OnClick virtual and
-// post WM_COMMAND to the frame when it returns 0; for the two special ids call
-// vslot 0x50.
-// The child-id resolution (AccGetButtonByChildId, 0x18015ba90) numbers
-// buttons 1-based among those passing the button vslot 0x188 gate; with that
-// gate unmodeled the child id maps to GetButton(nChild - 1).
+
+extern "C" CMFCToolBarButton* MS_ABI impl__AccGetButtonByChildId_CMFCToolBar__IEAAPEAVCMFCToolBarButton__J_Z(
+    CMFCToolBar*, long);
+extern "C" int MS_ABI impl__AccGetButtonsCount_CMFCToolBar__MEAAHXZ(CMFCToolBar*);
+
+namespace {
+int AccessibleButtonCount(CMFCToolBar* bar) {
+    return bar ? openmfc::detail::sdk::Callback(bar, 0x7a0,
+        impl__AccGetButtonsCount_CMFCToolBar__MEAAHXZ)(bar) : 0;
+}
+}
+
+// Native 0x15a4a0 dispatches OnClickUp for command buttons and OnClick for menus.
 // Symbol: ?accDoDefaultAction@CMFCToolBar@@MEAAJUtagVARIANT@@@Z
 extern "C" long MS_ABI impl__accDoDefaultAction_CMFCToolBar__MEAAJUtagVARIANT___Z(
     CMFCToolBar* pThis, VARIANT varChild)
 {
-    if (!pThis) return S_OK;
-    if (varChild.vt != 3 /*VT_I4*/) return E_INVALIDARG;
-
-    const LONG nChild = varChild.lVal;
-    if (nChild == 0) return S_OK;
-
-    // Retail resolves the button through AccGetButtonByChildId (0x18015ba90);
-    // child ids are 1-based, so index = nChild - 1.
-    CMFCToolBarButton* pButton = pThis->GetButton(static_cast<int>(nChild - 1));
-    if (!pButton) return S_OK;
-
-    // Retail (0x18015a4db..): `dec m_nID; cmp $0xFFFFFFFD; ja` — the vslot-0x50
-    // path is taken only for m_nID == 0 or m_nID == 0xFFFFFFFF; every other id
-    // runs the OnClick + WM_COMMAND path.
-    if (pButton->m_nID != 0 && pButton->m_nID != 0xFFFFFFFFu) {
-        // TODO(clean-room): retail invokes the button OnClick virtual (vslot
-        // 0x58) and posts WM_COMMAND (0x111) only when it returns 0; the
-        // virtual is not modeled.  Retail resolves the owner as
-        // m_pWndParent@0xA0, falling back to GetParent(m_hWnd); m_pWndParent
-        // is not modeled either, so the fallback is used here.
-        HWND hOwner = ::GetParent(pThis->GetSafeHwnd());
-        if (hOwner) {
-            ::SendMessageW(hOwner, WM_COMMAND, pButton->m_nID, 0);
-        }
-    } else {
-        // TODO(clean-room): retail calls button vslot 0x50; not modeled.
+    if (varChild.vt != VT_I4) return E_INVALIDARG;
+    auto* button = impl__AccGetButtonByChildId_CMFCToolBar__IEAAPEAVCMFCToolBarButton__J_Z(pThis, varChild.lVal);
+    if (!button) return S_OK;
+    if (!button->m_nID || button->m_nID == UINT(-1)) {
+        button->OnClick(pThis, FALSE);
+    } else if (!button->OnClickUp()) {
+        const HWND owner = pThis->m_hWndOwner ? pThis->m_hWndOwner : ::GetParent(pThis->GetSafeHwnd());
+        if (owner) ::SendMessageW(owner, WM_COMMAND, button->m_nID, 0);
     }
     return S_OK;
 }
-// Retail (0x18015a250): null pVarOut -> E_INVALIDARG; ScreenToClient the point,
-// walk the buttons, and on the first m_rect hit store the 1-based child id.
 // Symbol: ?accHitTest@CMFCToolBar@@MEAAJJJPEAUtagVARIANT@@@Z
 extern "C" long MS_ABI impl__accHitTest_CMFCToolBar__MEAAJJJPEAUtagVARIANT___Z(
     CMFCToolBar* pThis, long x, long y, VARIANT* pVarOut)
 {
-    if (!pThis) return S_OK;
-    if (!pVarOut) return E_INVALIDARG;
-
-    pVarOut->vt = 3;   // VT_I4
-    pVarOut->lVal = 0;
-
-    POINT pt;
-    pt.x = x;
-    pt.y = y;
-    if (pThis->GetSafeHwnd()) {
-        ::ScreenToClient(pThis->GetSafeHwnd(), &pt);
-    }
-
-    const int nCount = pThis->GetCount();
-    for (int i = 0; i < nCount; ++i) {
-        CMFCToolBarButton* pButton = pThis->GetButton(i);
-        if (!pButton) continue;
-        // TODO(clean-room): retail first calls the button's vslot 0x188
-        // (rect/visibility check) and only tests m_rect when it returns > 0.
-        if (pButton->m_rect.PtInRect(CPoint(pt))) {
-            pVarOut->lVal = i + 1;   // 1-based child id
-            // TODO(clean-room): retail then calls the button's vslot 0x180 to
-            // fill accessibility data; not modeled.
-            return S_OK;
+    if (!pThis || !pVarOut) return E_INVALIDARG;
+    pVarOut->vt = VT_I4;
+    pVarOut->lVal = CHILDID_SELF;
+    POINT point{x, y};
+    ::ScreenToClient(pThis->GetSafeHwnd(), &point);
+    LONG child = 1;
+    for (auto pos = pThis->m_Buttons.GetHeadPosition(); pos != nullptr;) {
+        auto* button = static_cast<CMFCToolBarButton*>(pThis->m_Buttons.GetNext(pos));
+        if (!button) AfxThrowInvalidArgException();
+        if (button->GetAccCount() <= 0) continue;
+        if (button->m_rect.PtInRect(point)) {
+            pVarOut->lVal = child;
+            button->SetACCData(pThis, pThis->m_AccData);
+            break;
         }
+        ++child;
     }
     return S_OK;
 }
-// Retail (0x18015a3e0), fully transcribed.  NAVDIR ids: LEFT=3, RIGHT=4,
-// NEXT=5, PREVIOUS=6, FIRSTCHILD=7, LASTCHILD=8 (oleacc.h).  LEFT shares a
-// body with PREVIOUS, RIGHT with NEXT; out-of-range navigation clears vt to
-// VT_EMPTY and returns S_FALSE; FIRSTCHILD/LASTCHILD reject a non-zero start
-// child with S_FALSE.
 // Symbol: ?accNavigate@CMFCToolBar@@MEAAJJUtagVARIANT@@PEAU2@@Z
 extern "C" long MS_ABI impl__accNavigate_CMFCToolBar__MEAAJJUtagVARIANT__PEAU2__Z(
     CMFCToolBar* pThis, long navDir, VARIANT varStart, VARIANT* pvarEnd)
 {
     if (!pvarEnd) return E_INVALIDARG;
-
-    pvarEnd->vt = 0;   // VT_EMPTY
-    if (varStart.vt != 3 /*VT_I4*/) return E_INVALIDARG;
-
-    const long nCount = pThis ? static_cast<long>(pThis->GetCount()) : 0;
-
+    pvarEnd->vt = VT_EMPTY;
+    if (varStart.vt != VT_I4) return E_INVALIDARG;
+    const long count = AccessibleButtonCount(pThis);
+    const long start = varStart.lVal;
     switch (navDir) {
-    case 3:  // NAVDIR_LEFT
-    case 6:  // NAVDIR_PREVIOUS
-        {
-            const long n = varStart.lVal;
-            if (n == 0) return S_FALSE;
-            const long next = n - 1;
-            pvarEnd->vt = 3;
-            pvarEnd->lVal = next;
-            if (next > 0) return S_OK;
-            pvarEnd->vt = 0;   // out of range -> empty + S_FALSE
-        }
-        return S_FALSE;
-
-    case 4:  // NAVDIR_RIGHT
-    case 5:  // NAVDIR_NEXT
-        {
-            const long n = varStart.lVal;
-            if (n == 0) return S_FALSE;
-            const long next = n + 1;
-            pvarEnd->vt = 3;
-            pvarEnd->lVal = next;
-            if (next <= nCount) return S_OK;
-            pvarEnd->vt = 0;   // out of range -> empty + S_FALSE
-        }
-        return S_FALSE;
-
-    case 7:  // NAVDIR_FIRSTCHILD
-        if (varStart.lVal != 0) return S_FALSE;
-        pvarEnd->vt = 3;
-        pvarEnd->lVal = 1;
-        return S_OK;
-
-    case 8:  // NAVDIR_LASTCHILD
-        if (varStart.lVal != 0) return S_FALSE;
-        pvarEnd->vt = 3;
-        pvarEnd->lVal = nCount;
-        return S_OK;
-
+    case NAVDIR_LEFT:
+    case NAVDIR_PREVIOUS:
+        if (start <= 1) return S_FALSE;
+        pvarEnd->lVal = start - 1;
+        break;
+    case NAVDIR_RIGHT:
+    case NAVDIR_NEXT:
+        if (!start || start >= count) return S_FALSE;
+        pvarEnd->lVal = start + 1;
+        break;
+    case NAVDIR_FIRSTCHILD:
+    case NAVDIR_LASTCHILD:
+        if (start) return S_FALSE;
+        pvarEnd->lVal = navDir == NAVDIR_FIRSTCHILD ? 1 : count;
+        break;
     default:
-        // Retail (0x18015a488) returns S_FALSE for any other navDir, leaving
-        // pvarEnd->vt at VT_EMPTY (set at entry).
         return S_FALSE;
     }
+    pvarEnd->vt = VT_I4;
+    return S_OK;
 }
-// Retail (0x18015a350): null ppDispChild -> E_INVALIDARG; otherwise zero the
-// out-param and return S_FALSE unless the child resolves through the RTTI and
-// IAccessibleFromWindow plumbing, which is unmodeled.
 // Symbol: ?get_accChild@CMFCToolBar@@MEAAJUtagVARIANT@@PEAPEAUIDispatch@@@Z
 extern "C" long MS_ABI impl__get_accChild_CMFCToolBar__MEAAJUtagVARIANT__PEAPEAUIDispatch___Z(
     CMFCToolBar* pThis, VARIANT varChild, IDispatch** ppDispChild)
 {
-    if (!pThis) return S_FALSE;
     if (!ppDispChild) return E_INVALIDARG;
     *ppDispChild = nullptr;
-
-    if (varChild.vt != 3 /*VT_I4*/) return S_FALSE;
-    if (varChild.lVal == 0) return S_FALSE;
-
-    // TODO(clean-room): retail resolves the button, checks IsKindOf(
-    // CMFCToolBarButton) and calls IAccessibleFromWindow on its host window
-    // (0x1803e9148); not modeled, so children are reported as not accessible.
-    return S_FALSE;
+    if (varChild.vt != VT_I4 || !varChild.lVal) return S_FALSE;
+    auto* button = impl__AccGetButtonByChildId_CMFCToolBar__IEAAPEAVCMFCToolBarButton__J_Z(pThis, varChild.lVal);
+    if (!button || !button->IsKindOf(RUNTIME_CLASS(CMFCToolBarMenuButton))) return S_FALSE;
+    auto* popup = static_cast<CMFCToolBarMenuButton*>(button)->GetPopupMenu();
+    if (!popup || !popup->GetSafeHwnd()) return S_FALSE;
+    return ::AccessibleObjectFromWindow(popup->GetSafeHwnd(), OBJID_CLIENT, IID_IAccessible,
+                                          reinterpret_cast<void**>(ppDispChild));
 }
-// Retail (0x18015a320), fully transcribed: *pCountChildren = GetCount().
 // Symbol: ?get_accChildCount@CMFCToolBar@@MEAAJPEAJ@Z
 extern "C" long MS_ABI impl__get_accChildCount_CMFCToolBar__MEAAJPEAJ_Z(
     CMFCToolBar* pThis, long* pCountChildren)
 {
-    if (!pThis) return S_OK;
     if (!pCountChildren) return E_INVALIDARG;
-    *pCountChildren = static_cast<long>(pThis->GetCount());
+    *pCountChildren = AccessibleButtonCount(pThis);
     return S_OK;
 }
 // CMFCToolBar::EnableLargeIcons(BOOL) — retail is a single store:
@@ -3922,6 +3867,7 @@ LRESULT CALLBACK FeatureToolbarPaintSubclass(HWND window, UINT message, WPARAM w
         ::RemoveWindowSubclass(window, FeatureToolbarPaintSubclass, id);
     } else if (message == WM_DESTROY) {
         if (toolbar->m_bStretchButton) EndToolbarStretch(*toolbar, false);
+        CTooltipManager::DeleteToolTip(toolbar->m_pToolTip);
         toolbar->m_DropTarget.Revoke();
     } else if (message == WM_NCDESTROY) {
         CloseToolbarMenus(*toolbar);
@@ -4029,6 +3975,7 @@ void DeleteToolbarCopies(CObList& list) {
 }
 
 CMFCToolBar::~CMFCToolBar() {
+    CTooltipManager::DeleteToolTip(m_pToolTip);
     DeleteToolbarCopies(m_OrigButtons);
     DeleteToolbarCopies(m_OrigResetButtons);
     if (m_bStretchButton) EndToolbarStretch(*this, false);
@@ -4065,6 +4012,7 @@ BOOL CMFCToolBar::CreateEx(CWnd* pParentWnd, DWORD controlStyle, DWORD dwStyle, 
     g_toolBarStates[this].parent = pParentWnd;
     ::SendMessageW(m_hWnd, TB_BUTTONSTRUCTSIZE, sizeof(TBBUTTON), 0);
     RegisterToolbarDropTarget(*this);
+    CTooltipManager::CreateToolTip(m_pToolTip, this, 2);
     return TRUE;
 }
 BOOL CMFCToolBar::LoadToolBar(UINT id, UINT cold, UINT menu, BOOL locked, UINT disabled,
@@ -4227,6 +4175,8 @@ void CMFCToolBar::AdjustLayout() {
         ::SendMessageW(m_hWnd, TB_SETBUTTONSIZE, 0, MAKELPARAM(state.buttonSize.cx, state.buttonSize.cy));
         ::SendMessageW(m_hWnd, TB_SETBITMAPSIZE, 0, MAKELPARAM(state.imageSize.cx, state.imageSize.cy));
         ::SendMessageW(m_hWnd, TB_AUTOSIZE, 0, 0);
+        if (GetRuntimeClass() == RUNTIME_CLASS(CMFCToolBar))
+            impl__AdjustLocations_CMFCToolBar__MEAAXXZ(this);
         ::InvalidateRect(m_hWnd, nullptr, TRUE);
     }
 
@@ -4322,145 +4272,62 @@ struct ToolbarUsage {
 } toolbarUsage;
 }
 
-// Accessibility helper shared by the three Acc* exports below.
-//
-// Retail dispatches CMFCToolBarButton::GetAccCount through vtable slot 0x188.
-// mfc140u exports exactly one GetAccCount body (?GetAccCount@CMFCToolBarButton@@UEAAHXZ,
-// RVA 0x15eab0) and no derived button class overrides it, so inlining that one
-// body here is equivalent to the virtual dispatch.  Fully transcribed:
-//     if (m_bVisible == 0)              return 0;   // 0x64
-//     if (::IsRectEmpty(&m_rect))       return 0;   // 0x68
-//     return (~m_nStyle) & 1;                       // 0x28 -- 0 for a separator
-// The three offsets match include/openmfc/afxmfc.h (m_nStyle @40, m_bVisible
-// @100, m_rect @104).
-namespace {
-inline int ToolBarButtonAccCount(const CMFCToolBarButton* pButton)
-{
-    if (!pButton) return 0;
-    if (!pButton->m_bVisible) return 0;
-    if (::IsRectEmpty(reinterpret_cast<const RECT*>(&pButton->m_rect))) return 0;
-    return static_cast<int>((~pButton->m_nStyle) & 1u);
-}
-} // namespace
-
-// Retail (0x18015ba90) walks m_Buttons (0x1190) with a 1-based counter that is
-// advanced only for buttons whose GetAccCount() is > 0, and returns the button
-// whose counter equals lVal (NULL when the walk runs out):
-//     nId = 1;
-//     for (node = m_Buttons.head; node != NULL; node = node->next) {
-//         pButton = node->data;                 // NULL -> AfxThrowInvalidArgException
-//         if (pButton->GetAccCount() <= 0) continue;
-//         if (nId == lVal) return pButton;
-//         nId++;
-//     }
-//     return NULL;
-// Deviation: OpenMFC keeps the live buttons in the mfccore.cpp side table, so
-// the walk runs over GetCount()/GetButton() instead of the m_Buttons CObList
-// (which stays empty here).  The retail NULL-element throw has no counterpart;
-// a NULL entry is skipped by ToolBarButtonAccCount returning 0.
+// Child IDs are dense and one based. Hidden or unlaid-out buttons and
+// separators do not contribute a child (mfc140u 0x15ba50, 0x15ba90).
 // Symbol: ?AccGetButtonByChildId@CMFCToolBar@@IEAAPEAVCMFCToolBarButton@@J@Z
 extern "C" CMFCToolBarButton* MS_ABI impl__AccGetButtonByChildId_CMFCToolBar__IEAAPEAVCMFCToolBarButton__J_Z(
     CMFCToolBar* pThis, long lVal)
 {
-    if (!pThis) return nullptr;
-
-    long nId = 1;
-    const int nCount = pThis->GetCount();
-    for (int i = 0; i < nCount; ++i) {
-        CMFCToolBarButton* pButton = pThis->GetButton(i);
-        if (ToolBarButtonAccCount(pButton) <= 0) continue;
-        if (nId == lVal) return pButton;
-        ++nId;
+    if (!pThis || lVal <= 0) return nullptr;
+    for (auto pos = pThis->m_Buttons.GetHeadPosition(); pos != nullptr;) {
+        auto* button = static_cast<CMFCToolBarButton*>(pThis->m_Buttons.GetNext(pos));
+        if (!button) AfxThrowInvalidArgException();
+        if (button->GetAccCount() > 0 && --lVal == 0) return button;
     }
     return nullptr;
 }
 
-// Retail (0x18015ba50), fully transcribed: the sum of GetAccCount() over every
-// button in m_Buttons (0x1190).  Same side-table deviation as above.
 // Symbol: ?AccGetButtonsCount@CMFCToolBar@@MEAAHXZ
 extern "C" int MS_ABI impl__AccGetButtonsCount_CMFCToolBar__MEAAHXZ(CMFCToolBar* pThis)
 {
     if (!pThis) return 0;
-
-    int nTotal = 0;
-    const int nCount = pThis->GetCount();
-    for (int i = 0; i < nCount; ++i) {
-        nTotal += ToolBarButtonAccCount(pThis->GetButton(i));
+    int count = 0;
+    for (auto pos = pThis->m_Buttons.GetHeadPosition(); pos != nullptr;) {
+        auto* button = static_cast<CMFCToolBarButton*>(pThis->m_Buttons.GetNext(pos));
+        if (!button) AfxThrowInvalidArgException();
+        count += button->GetAccCount();
     }
-    return nTotal;
+    return count;
 }
 
-// Retail (0x18015baf0) is the inverse of AccGetButtonByChildId: it maps a
-// button index to the 1-based accessibility child id.
-//     if (nButtonIndex < 0 || nButtonIndex >= m_Buttons.GetCount()) return 0;
-//     nId = 1; iButton = 0;
-//     for (node = m_Buttons.head; node != NULL; node = node->next) {
-//         if (node->data->GetAccCount() > 0) {
-//             if (iButton == nButtonIndex) return nId;
-//             nId++;
-//         }
-//         iButton++;
-//     }
-//     return 0;
-// Note the asymmetry that is deliberately reproduced: the running index
-// iButton advances for every button, but nId only for accessible ones, so a
-// hidden/separator button consumes an index without consuming a child id.
-// Same side-table deviation as above.
 // Symbol: ?AccGetChildIdByButtonIndex@CMFCToolBar@@IEAAHH@Z
 extern "C" int MS_ABI impl__AccGetChildIdByButtonIndex_CMFCToolBar__IEAAHH_Z(
     CMFCToolBar* pThis, int nButtonIndex)
 {
-    if (!pThis) return 0;
-
-    const int nCount = pThis->GetCount();
-    if (nButtonIndex < 0 || nButtonIndex >= nCount) return 0;
-
-    int nId = 1;
-    for (int i = 0; i < nCount; ++i) {
-        if (ToolBarButtonAccCount(pThis->GetButton(i)) > 0) {
-            if (i == nButtonIndex) return nId;
-            ++nId;
-        }
+    if (!pThis || nButtonIndex < 0 || nButtonIndex >= pThis->m_Buttons.GetCount()) return 0;
+    int id = 0;
+    for (auto pos = pThis->m_Buttons.GetHeadPosition(); pos != nullptr;) {
+        auto* button = static_cast<CMFCToolBarButton*>(pThis->m_Buttons.GetNext(pos));
+        if (!button) AfxThrowInvalidArgException();
+        const bool available = button->GetAccCount() > 0;
+        if (available) ++id;
+        if (nButtonIndex-- == 0) return available ? id : 0;
     }
     return 0;
 }
 
-// Retail (0x18015a560):
-//     if (afxGlobalData not yet initialised) afxGlobalData.Initialize();
-//     if (*(int*)(&afxGlobalData + 0x278) == 0) return;   // accessibility gate
-//     pButton = GetButton(iButton); if (pButton == NULL) return;
-//     pButton->SetACCData(this, this->m_AccData);          // vslot 0x180, this+0x150
-//     nChildId = AccGetChildIdByButtonIndex(iButton);
-//     if (nChildId <= 0) return;
-//     ::NotifyWinEvent(EVENT_OBJECT_FOCUS, m_hWnd, OBJID_CLIENT, nChildId);
-// (0x1802c7210 resolves to USER32!NotifyWinEvent; 0x8005 is EVENT_OBJECT_FOCUS
-// and 0xfffffffc is OBJID_CLIENT.)
-//
-// Two deviations, both because OpenMFC models neither side:
-//   * the afxGlobalData flag at +0x278 is not modelled, so the gate is dropped
-//     and the event is always sent.  NotifyWinEvent is inert when no
-//     accessibility client is hooked, which is exactly when retail's flag is
-//     clear, so the observable difference is confined to sessions that already
-//     have a client attached;
-//   * SetACCData (CMFCToolBarButton vslot 0x180) cannot be dispatched (no
-//     button vtable) and the exported base thunk is a stub, so that call is
-//     skipped.  (The CAccessibilityData itself IS declared -- CBasePane::m_AccData
-//     at 0x150 in afxmfc.h; an earlier revision of this comment said it was not.)
 // Symbol: ?AccNotifyObjectFocusEvent@CMFCToolBar@@MEAAXH@Z
 extern "C" void MS_ABI impl__AccNotifyObjectFocusEvent_CMFCToolBar__MEAAXH_Z(
     CMFCToolBar* pThis, int iButton)
 {
     if (!pThis) return;
-
-    // TODO(clean-room): retail gates on afxGlobalData+0x278 and calls
-    // pButton->SetACCData(this, m_AccData) first; neither is modelled.
-    CMFCToolBarButton* pButton = pThis->GetButton(iButton);
-    if (!pButton) return;
-
-    const int nChildId = impl__AccGetChildIdByButtonIndex_CMFCToolBar__IEAAHH_Z(pThis, iButton);
-    if (nChildId <= 0) return;
-
-    ::NotifyWinEvent(EVENT_OBJECT_FOCUS, pThis->GetSafeHwnd(), OBJID_CLIENT, nChildId);
+    EnsureGlobalDataInitialized();
+    if (!GlobalDataInt(0x278)) return; // AFX_GLOBAL_DATA::m_bEnableAccessibility
+    auto* button = pThis->GetButton(iButton);
+    if (!button) return;
+    button->SetACCData(pThis, pThis->m_AccData);
+    const int id = impl__AccGetChildIdByButtonIndex_CMFCToolBar__IEAAHH_Z(pThis, iButton);
+    if (id > 0) ::NotifyWinEvent(EVENT_OBJECT_FOCUS, pThis->GetSafeHwnd(), OBJID_CLIENT, id);
 }
 
 // Retail (RVA 0x156fa0, mfc140u), fully transcribed:
@@ -6705,58 +6572,32 @@ extern "C" void MS_ABI impl__OnNcPaint_CMFCToolBar__IEAAXXZ(CMFCToolBar* pThis) 
     impl__DrawNcArea_CMFCControlBarImpl__IEAAXXZ(&pThis->m_Impl);
 }
 
-// Retail (RVA 0x159ec0, mfc140u; the ON_NOTIFY_EX_RANGE(TTN_NEEDTEXTW, 0,
-// 0xffff) entry of the message map), fully transcribed:
-//     if (!m_pToolTip || !m_pToolTip->m_hWnd ||                    // 0x12e8, +0x40
-//         pNMH->hwndFrom != m_pToolTip->m_hWnd) return FALSE;
-//     CPoint pt; ::GetCursorPos(&pt); ::ScreenToClient(m_hWnd, &pt);
-//     TOOLINFOW ti; memset(&ti, 0, 0x48); ti.cbSize = 0x40;   // TTTOOLINFOW_V2_SIZE
-//     if (OnToolHitTest(pt, &ti) < 0) return FALSE;              // vslot 0xf8
-//     LPWSTR psz = ti.lpszText;
-//     if (psz == NULL || psz == LPSTR_TEXTCALLBACK) return FALSE;
-//     static CString strTipText;                                 // 0x3c3298
-//     strTipText.SetString(psz, psz ? wcslen(psz) : 0);          // 0x2e30
-//     free(psz);                                                 // 0x1802c74e8
-//     ((NMTTDISPINFOW*)pNMH)->lpszText = (LPWSTR)(LPCWSTR)strTipText;   // +0x18
-//     if (!afxGlobalData.<+0>) { Initialize(); <+0> = 1; }
-//     ::SendMessage(m_pToolTip->m_hWnd, WM_SETFONT, (WPARAM)afxGlobalData.<+0x1b0>, 0);
-//     return TRUE;
-// (pResult is never written.)  Deviations: OnToolHitTest is this file's
-// export rather than vslot 0xf8 -- and it never fills lpszText, so today the
-// function returns FALSE at the NULL test; the font slot is skipped when it
-// reads NULL (see the note on afxGlobalData at the top).
+BOOL CMFCToolBar::OnNeedTipText(UINT, NMHDR* header, LRESULT* result) {
+    if (!header || !m_pToolTip || !m_pToolTip->m_hWnd || header->hwndFrom != m_pToolTip->m_hWnd)
+        return FALSE;
+    POINT point{};
+    ::GetCursorPos(&point);
+    ::ScreenToClient(m_hWnd, &point);
+    TOOLINFOW info{};
+    info.cbSize = offsetof(TOOLINFOW, lpReserved);
+    if (OnToolHitTest(CPoint(point.x, point.y), &info) < 0 || info.lpszText == LPSTR_TEXTCALLBACKW ||
+        IS_INTRESOURCE(info.lpszText))
+        return FALSE;
+    static thread_local CString label;
+    label = info.lpszText;
+    std::free(info.lpszText);
+    reinterpret_cast<NMTTDISPINFOW*>(header)->lpszText = const_cast<LPWSTR>(label.GetString());
+    EnsureGlobalDataInitialized();
+    if (void* font = GlobalDataPtr(kGlobalDataFontTooltip))
+        ::SendMessageW(m_pToolTip->m_hWnd, WM_SETFONT, reinterpret_cast<WPARAM>(font), 0);
+    if (result) *result = 0;
+    return TRUE;
+}
+
 // Symbol: ?OnNeedTipText@CMFCToolBar@@IEAAHIPEAUtagNMHDR@@PEA_J@Z
 extern "C" int MS_ABI impl__OnNeedTipText_CMFCToolBar__IEAAHIPEAUtagNMHDR__PEA_J_Z(
     CMFCToolBar* pThis, unsigned int id, NMHDR* pNMH, __int64* pResult) {
-    (void)id; (void)pResult;
-    if (!pThis || !pNMH) return FALSE;
-    CWnd* pToolTip = reinterpret_cast<CWnd*>(pThis->m_pToolTip);
-    if (!pToolTip || !pToolTip->m_hWnd || pNMH->hwndFrom != pToolTip->m_hWnd) return FALSE;
-
-    POINT pt = { 0, 0 };
-    ::GetCursorPos(&pt);
-    ::ScreenToClient(pThis->m_hWnd, &pt);
-
-    TOOLINFOW ti;
-    std::memset(&ti, 0, sizeof ti);
-    ti.cbSize = 0x40;
-    if (impl__OnToolHitTest_CMFCToolBar__MEBA_JVCPoint__PEAUtagTOOLINFOW___Z(
-            pThis, CPoint(pt.x, pt.y), &ti) < 0) {
-        return FALSE;
-    }
-    wchar_t* pszText = ti.lpszText;
-    if (pszText == nullptr || pszText == LPSTR_TEXTCALLBACKW) return FALSE;
-
-    static CString strTipText;
-    strTipText = pszText;
-    std::free(pszText);
-    reinterpret_cast<NMTTDISPINFOW*>(pNMH)->lpszText = const_cast<wchar_t*>(strTipText.GetString());
-
-    EnsureGlobalDataInitialized();
-    if (void* hFont = GlobalDataPtr(kGlobalDataFontTooltip)) {
-        ::SendMessage(pToolTip->m_hWnd, WM_SETFONT, reinterpret_cast<WPARAM>(hFont), 0);
-    }
-    return TRUE;
+    return pThis && pThis->OnNeedTipText(id, pNMH, pResult);
 }
 
 // Retail (RVA 0x15ad80, mfc140u; the first ON_REGISTERED_MESSAGE entry of the
@@ -6840,43 +6681,13 @@ extern "C" void MS_ABI impl__OnRButtonDown_CMFCToolBar__IEAAXIVCPoint___Z(
     }
 }
 
-// Retail (RVA 0x15a190, mfc140u; slot 151 of the vtable at 0x1803157c8),
-// fully transcribed:
-//     m_AccData.Clear();       // this+0x150: zero +0x30..+0x53, then Empty() on the
-//                              // CStrings at +0, +8, +0x10, +0x18, +0x20, +0 (again), +0x28
-//     CMFCToolBarButton* p = AccGetButtonByChildId(lVal);        // 0x15ba90
-//     if (!p) return FALSE;
-//     p->SetACCData(this, m_AccData);                            // vslot 0x180
-//     return TRUE;
-// m_AccData is the CAccessibilityData at CBasePane+0x150 (afxmfc.h).
-// Deviation: SetACCData is not dispatched; the exported base thunk is called
-// instead, and that thunk is an argument-ignoring stub today, so the cleared
-// block stays empty.
 // Symbol: ?OnSetAccData@CMFCToolBar@@UEAAHJ@Z
 extern "C" int MS_ABI impl__OnSetAccData_CMFCToolBar__UEAAHJ_Z(CMFCToolBar* pThis, long lVal) {
     if (!pThis) return FALSE;
-
-    CAccessibilityData& acc = pThis->m_AccData;
-    acc.m_nAccRole = 0;
-    acc.m_bAccState = 0;
-    acc.m_nAccHit = 0;
-    acc.m_rectAccLocation.left = acc.m_rectAccLocation.top = 0;
-    acc.m_rectAccLocation.right = acc.m_rectAccLocation.bottom = 0;
-    acc.m_ptAccHit.x = acc.m_ptAccHit.y = 0;
-    acc.m_strAccName.Empty();
-    acc.m_strAccValue.Empty();
-    acc.m_strDescription.Empty();
-    acc.m_strAccKeys.Empty();
-    acc.m_strAccHelp.Empty();
-    acc.m_strAccName.Empty();
-    acc.m_strAccDefAction.Empty();
-
-    CMFCToolBarButton* pButton =
-        impl__AccGetButtonByChildId_CMFCToolBar__IEAAPEAVCMFCToolBarButton__J_Z(pThis, lVal);
-    if (!pButton) return FALSE;
-    // TODO(clean-room): vslot 0x180 (SetACCData) is not dispatched; the base
-    // export below is a stub.
-    impl__SetACCData_CMFCToolBarButton__UEAAHPEAVCWnd__AEAVCAccessibilityData___Z(pButton, pThis, &acc);
+    pThis->m_AccData = CAccessibilityData();
+    auto* button = impl__AccGetButtonByChildId_CMFCToolBar__IEAAPEAVCMFCToolBarButton__J_Z(pThis, lVal);
+    if (!button) return FALSE;
+    button->SetACCData(pThis, pThis->m_AccData);
     return TRUE;
 }
 
@@ -6930,36 +6741,14 @@ extern "C" int MS_ABI impl__OnSetCursor_CMFCToolBar__IEAAHPEAVCWnd__II_Z(
     return static_cast<int>(impl__Default_CWnd__IEAA_JXZ(pThis));
 }
 
-// Retail (RVA 0x1572f0, mfc140u; slot 234 of the vtable at 0x1803157c8),
-// fully transcribed:
-//     UINT id = pButton->m_nID;                                    // +0x24
-//     if (id - 1 > 0xFFFFFFFD) return FALSE;    // id == 0 || id == (UINT)-1
-//     CString strText;  WCHAR szFullText[256];
-//     BOOL bRet = TRUE;
-//     if (AfxLoadString(id, szFullText, 256) &&                    // 0x2af0b0
-//         AfxExtractSubString(strText, szFullText, 1, L'\n'))      // 0x2ae130
-//         pButton->m_strText = strText;                            // +0x38, 0xde30
-//     else bRet = FALSE;
-//     return bRet;
-// i.e. the tooltip half ("prompt\ntip") of the command's string resource
-// becomes the button label.
 // Symbol: ?OnSetDefaultButtonText@CMFCToolBar@@UEAAHPEAVCMFCToolBarButton@@@Z
 extern "C" int MS_ABI impl__OnSetDefaultButtonText_CMFCToolBar__UEAAHPEAVCMFCToolBarButton___Z(
     CMFCToolBar* pThis, CMFCToolBarButton* pButton) {
-    (void)pThis;
-    if (!pButton) return FALSE;
-    const unsigned int nID = pButton->m_nID;
-    if (nID - 1u > 0xFFFFFFFDu) return FALSE;
-
-    wchar_t szFullText[256] = { 0 };
-    CString strText;
-    if (impl__AfxLoadString__YAHIPEA_WI_Z(nID, szFullText, 256) &&
-        impl__AfxExtractSubString__YAHAEAV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL__PEB_WH_W_Z(
-            &strText, szFullText, 1, L'\n')) {
-        pButton->m_strText = strText;
-        return TRUE;
-    }
-    return FALSE;
+    if (!pButton || !pButton->m_nID || pButton->m_nID == UINT(-1)) return FALSE;
+    CString text;
+    if (!LoadToolbarLabel(pButton->m_nID, text)) return FALSE;
+    pButton->m_strText = text;
+    return TRUE;
 }
 
 // Retail (RVA 0x159280, mfc140u), fully transcribed -- eight calls to

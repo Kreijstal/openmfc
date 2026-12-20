@@ -478,8 +478,6 @@ extern "C" unsigned long MS_ABI impl__GetStyle_CWnd__QEBAKXZ(const CWnd* pThis);
 extern "C" CFrameWnd* MS_ABI impl__GetParentFrame_CWnd__QEBAPEAVCFrameWnd__XZ(const CWnd* pThis);
 extern "C" CFrameWnd* MS_ABI impl__GetTopLevelFrame_CWnd__QEBAPEAVCFrameWnd__XZ(const CWnd* pThis);
 extern "C" const MSG* MS_ABI impl__GetCurrentMessage_CWnd__KAPEBUtagMSG__XZ();
-extern "C" void MS_ABI impl__GetMessageString_CFrameWnd__UEBAXIAEAV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL___Z(
-    const CFrameWnd* pThis, unsigned int nID, CString* rMessage);
 extern "C" CWinThread* MS_ABI impl__AfxGetThread__YAPEAVCWinThread__XZ();
 extern "C" CWnd* MS_ABI impl__GetMainWnd_CWinThread__UEAAPEAVCWnd__XZ(CWinThread* pThis);
 extern "C" void* MS_ABI impl__Create_CSettingsStoreSP__QEAAAEAVCSettingsStore__HH_Z(void* pThis, int bAdmin, int bReadOnly);
@@ -526,7 +524,6 @@ extern "C" int MS_ABI impl__OnSetDefaultButtonText_CMFCToolBar__UEAAHPEAVCMFCToo
 extern "C" int MS_ABI impl__EnableContextMenuItems_CMFCToolBar__MEAAHPEAVCMFCToolBarButton__PEAVCMenu___Z(
     CMFCToolBar* pThis, CMFCToolBarButton* pButton, CMenu* pPopup);
 extern "C" void MS_ABI impl__ShowCommandMessageString_CMFCToolBar__MEAAXI_Z(CMFCToolBar* pThis, unsigned int uiCmdId);
-extern "C" __int64 MS_ABI impl__OnToolHitTest_CMFCToolBar__MEBA_JVCPoint__PEAUtagTOOLINFOW___Z(const CMFCToolBar* pThis, CPoint point, TOOLINFOW* pTI);
 extern "C" void MS_ABI impl__OnToolbarAppearance_CMFCToolBar__IEAAXXZ(CMFCToolBar* pThis);
 extern "C" void MS_ABI impl__Deactivate_CMFCToolBar__UEAAXXZ(CMFCToolBar* pThis);
 extern "C" void MS_ABI impl__OnUpdateCmdUI_CMFCToolBar__UEAAXPEAVCFrameWnd__H_Z(CMFCToolBar* pThis, CFrameWnd* pTarget, int bDisableIfNoHandler);
@@ -539,8 +536,6 @@ extern "C" void* MS_ABI impl___0CMFCToolBarMenuButton__QEAA_IPEAUHMENU____HPEB_W
 extern "C" CMFCToolBarButton* MS_ABI impl__CreateFromOleData_CMFCToolBarButton__SAPEAV1_PEAVCOleDataObject___Z(COleDataObject* pDataObject);
 extern "C" int MS_ABI impl__ExportToMenuButton_CMFCToolBarButton__UEBAHAEAVCMFCToolBarMenuButton___Z(
     const CMFCToolBarButton* pThis, CMFCToolBarMenuButton* pMenuButton);
-extern "C" int MS_ABI impl__OnToolHitTest_CMFCToolBarButton__UEAAHPEBVCWnd__PEAUtagTOOLINFOW___Z(
-    CMFCToolBarButton* pThis, const CWnd* pWnd, TOOLINFOW* pTI);
 extern "C" int MS_ABI impl__OnClick_CMFCToolBarMenuButton__UEAAHPEAVCWnd__H_Z(CMFCToolBarMenuButton* pThis, CWnd* pWnd, int bDelay);
 extern "C" int MS_ABI impl__OpenPopupMenu_CMFCToolBarMenuButton__UEAAHPEAVCWnd___Z(CMFCToolBarMenuButton* pThis, CWnd* pWnd);
 extern "C" void MS_ABI impl__OnCancelMode_CMFCToolBarMenuButton__UEAAXXZ(void* pButton);
@@ -2416,80 +2411,36 @@ extern "C" void MS_ABI impl__OnToolbarText_CMFCPopupMenuBar__IEAAXXZ(CMFCPopupMe
     impl__AdjustLayout_CMFCPopupMenuBar__MEAAXXZ(pThis);
 }
 
-// Retail (RVA 0xbef60, mfc140u), fully transcribed:
-//     if (m_bPaletteMode) return CMFCToolBar::OnToolHitTest(point, pTI);         // +0x1390, 0x14ff80
-//     int iHit = HitTest(point);  if (iHit == -1) return -1;                     // vslot 0x730
-//     CMFCToolBarButton* pButton = GetButton(iHit);                              // 0x14fe00
-//     if (pButton == NULL || !pButton->IsKindOf(RUNTIME_CLASS(CMFCToolBarButton))) return iHit;   // 0x3b1628
-//         // NB: both tests (0xbefb4, 0xbefcb) jump to the `movslq %ebp` epilogue with
-//         // ebp still holding iHit -- retail returns the HIT INDEX here, not -1.
-//     if (pTI != NULL) { pTI->uId = pButton->m_nID; pTI->hwnd = m_hWnd; pTI->rect = pButton->m_rect; }
-//     if (!pButton->OnToolHitTest(this, pTI)) return (int)pButton->m_nID;        // button vslot 0x108 (slot 33 of 0x3184e8 = ?OnToolHitTest@CMFCToolBarButton@@); movslq -> sign-extended
-//     if (pTI != NULL && pTI->lpszText != NULL) {
-//         CString strTipText;  strTipText.SetString(pTI->lpszText, wcslen(pTI->lpszText));   // 0x2e30
-//         free(pTI->lpszText);                                                   // 0x2c74e8
-//         CString strDescr;
-//         CFrameWnd* pFrame = GetParentFrame();                                  // 0x28e200
-//         if (pFrame != NULL && pFrame->m_hWnd != NULL && !pButton->IsKindOf(RUNTIME_CLASS(CMFCShowAllButton)))   // 0x30f268
-//             pFrame->GetMessageString(pButton->m_nID, strDescr);                // frame vslot 0x2f8 (slot 95 = ?GetMessageString@CFrameWnd@@)
-//         CTooltipManager::SetTooltipText(pTI, m_pToolTip, AFX_TOOLTIP_TYPE_TOOLBAR (2), strTipText, strDescr);   // +0x12e8, 0x182560
-//     }
-//     return iHit;
-// DEVIATIONS: the button's OnToolHitTest is reached through the exported
-// CMFCToolBarButton thunk, non-virtually -- and that thunk is still a
-// `return 0` stub (featurepack/toolbar/CMFCToolBarButton.cpp, auto-generated
-// parameter list), so today the text block is never entered and the button id
-// is returned, exactly as retail does for a button that declines the tooltip.
-// The frame's GetMessageString goes through the core/frame/CFrameWnd.cpp
-// thunk, which is a real body: it empties the string and dispatches to the C++
-// virtual, so an OpenMFC-built frame's override IS reached (a client-built
-// frame's slot-95 override is not).  pTI->lpszText is freed with free() as
-// retail does (the button allocated it with the CRT allocator).
+INT_PTR CMFCPopupMenuBar::OnToolHitTest(CPoint point, TOOLINFOW* info) const {
+    if (m_bPaletteMode) return CMFCToolBar::OnToolHitTest(point, info);
+    const int hit = impl__HitTest_CMFCToolBar__UEAAHVCPoint___Z(const_cast<CMFCPopupMenuBar*>(this), point);
+    if (hit < 0) return -1;
+    auto* button = GetButton(hit);
+    if (!button) return hit;
+    if (info) {
+        info->uId = button->m_nID;
+        info->hwnd = m_hWnd;
+        info->rect = *static_cast<LPCRECT>(button->m_rect);
+    }
+    if (!button->OnToolHitTest(this, info)) return static_cast<int>(button->m_nID);
+    if (info && m_pToolTip && info->lpszText != LPSTR_TEXTCALLBACKW && !IS_INTRESOURCE(info->lpszText)) {
+        CString text(info->lpszText);
+        std::free(info->lpszText);
+        info->lpszText = nullptr;
+        CString description;
+        auto* frame = GetParentFrame();
+        if (frame && frame->GetSafeHwnd() &&
+            !button->IsKindOf(impl__GetThisClass_CMFCShowAllButton__SAPEAUCRuntimeClass__XZ()))
+            frame->GetMessageString(button->m_nID, description);
+        CTooltipManager::SetTooltipText(info, m_pToolTip, 2, text, description.GetString());
+    }
+    return hit;
+}
+
 // Symbol: ?OnToolHitTest@CMFCPopupMenuBar@@MEBA_JVCPoint@@PEAUtagTOOLINFOW@@@Z
 extern "C" __int64 MS_ABI impl__OnToolHitTest_CMFCPopupMenuBar__MEBA_JVCPoint__PEAUtagTOOLINFOW___Z(
-    const CMFCPopupMenuBar* pThis, long long pointPacked, TOOLINFOW* pTI)
-{
-    if (!pThis) return -1;
-    const CMFCToolBar* pBar = static_cast<const CMFCToolBar*>(pThis);
-    const CPoint point = UnpackPoint(pointPacked);
-    if (At<int>(pThis, kOffPaletteMode) != 0) {
-        return impl__OnToolHitTest_CMFCToolBar__MEBA_JVCPoint__PEAUtagTOOLINFOW___Z(pBar, point, pTI);
-    }
-
-    const int iHit = impl__HitTest_CMFCToolBar__UEAAHVCPoint___Z(const_cast<CMFCToolBar*>(pBar), point);
-    if (iHit == -1) return -1;
-    CMFCToolBarButton* pButton = impl__GetButton_CMFCToolBar__QEBAPEAVCMFCToolBarButton__H_Z(pBar, iHit);
-    if (pButton == nullptr ||
-        !impl__IsKindOf_CObject__QEBAHPEBUCRuntimeClass___Z(pButton, impl__GetThisClass_CMFCToolBarButton__SAPEAUCRuntimeClass__XZ())) {
-        return iHit;   // retail: the epilogue's ebp is still iHit (see above)
-    }
-    if (pTI != nullptr) {
-        pTI->uId  = pButton->m_nID;
-        pTI->hwnd = HWndOf(pThis);
-        pTI->rect.left   = pButton->m_rect.left;
-        pTI->rect.top    = pButton->m_rect.top;
-        pTI->rect.right  = pButton->m_rect.right;
-        pTI->rect.bottom = pButton->m_rect.bottom;
-    }
-    if (!impl__OnToolHitTest_CMFCToolBarButton__UEAAHPEBVCWnd__PEAUtagTOOLINFOW___Z(pButton, static_cast<const CWnd*>(pThis), pTI)) {   // vslot 0x108
-        // `mov 0x24(%rdi),%ebp` then the shared `movslq %ebp,%rax` epilogue: the
-        // UINT id is SIGN-extended, so a (UINT)-1 submenu item yields -1 ("no tool").
-        return static_cast<__int64>(static_cast<int>(pButton->m_nID));
-    }
-    if (pTI != nullptr && pTI->lpszText != nullptr) {
-        CString strTipText(pTI->lpszText);
-        ::free(pTI->lpszText);
-        CString strDescr;
-        CFrameWnd* pFrame = impl__GetParentFrame_CWnd__QEBAPEAVCFrameWnd__XZ(static_cast<const CWnd*>(pThis));
-        if (pFrame != nullptr && HWndOf(pFrame) != nullptr &&
-            !impl__IsKindOf_CObject__QEBAHPEBUCRuntimeClass___Z(pButton, impl__GetThisClass_CMFCShowAllButton__SAPEAUCRuntimeClass__XZ())) {
-            impl__GetMessageString_CFrameWnd__UEBAXIAEAV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL___Z(
-                pFrame, pButton->m_nID, &strDescr);                                        // frame vslot 0x2f8
-        }
-        CTooltipManager::SetTooltipText(pTI, reinterpret_cast<CToolTipCtrl*>(pBar->m_pToolTip),
-            2 /* AFX_TOOLTIP_TYPE_TOOLBAR */, strTipText, strDescr.GetString());
-    }
-    return iHit;
+    const CMFCPopupMenuBar* pThis, long long pointPacked, TOOLINFOW* pTI) {
+    return pThis ? pThis->CMFCPopupMenuBar::OnToolHitTest(UnpackPoint(pointPacked), pTI) : -1;
 }
 
 // Retail (RVA 0xbf550, mfc140u), fully transcribed:

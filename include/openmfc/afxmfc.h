@@ -1148,6 +1148,10 @@ public:
     const AFX_MSGMAP* GetMessageMap() const override;
     BOOL OnCommand(WPARAM wp, LPARAM lp) override;
     void OnToolbarCommand(UINT command);
+    INT_PTR OnToolHitTest(CPoint point, TOOLINFOW* info) const override;
+    BOOL OnNeedTipText(UINT id, NMHDR* header, LRESULT* result);
+    LRESULT OnUpdateToolTips(WPARAM types, LPARAM);
+    void UpdateTooltips();
     void OnContextMenu(CWnd* source, CPoint point);
 
 
@@ -1226,7 +1230,7 @@ public:
     CPoint m_ptLastMouse;                  // 0x12D8 4824
 
     CWnd*              m_pWndLastCapture;  // 0x12E0 4832
-    CMFCToolTipCtrl*   m_pToolTip;         // 0x12E8 4840
+    CToolTipCtrl*      m_pToolTip;         // 0x12E8 4840
     CMFCToolBarButton* m_pDragButton;      // 0x12F0 4848
     CMFCToolBar*       m_pBrotherToolBar;  // 0x12F8 4856
     CMFCToolBarButton* m_pCustomizeBtn;    // 0x1300 4864
@@ -1796,6 +1800,7 @@ class CMFCPopupMenuBar : public CMFCToolBar {
 public:
     CMFCPopupMenuBar();
     virtual ~CMFCPopupMenuBar();
+    INT_PTR OnToolHitTest(CPoint point, TOOLINFOW* info) const override;
 
     virtual BOOL ImportFromMenu(HMENU hMenu, BOOL bShowAllCommands = FALSE);
     virtual HMENU ExportToMenu() const;
