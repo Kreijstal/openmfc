@@ -961,11 +961,17 @@ void CheckStatusBar() {
         "?HitTest@CMFCRibbonStatusBar@@MEAAPEAVCMFCRibbonBaseElement@@VCPoint@@HH@Z");
     auto info = method<void(void*, LPCWSTR)>("?SetInformation@CMFCRibbonStatusBar@@QEAAXPEB_W@Z");
     auto remove = method<int(void*, UINT)>("?RemoveElement@CMFCRibbonStatusBar@@QEAAHI@Z");
-    alignas(16) BYTE bar[0x2218]{};
+    alignas(16) BYTE bar[0x2220]{};
+    bar[0x2218] = 0x5a;
     CHECK(ctor(bar) == bar);
-    HWND window = ::CreateWindowW(L"STATIC", L"", WS_POPUP, 10, 20, 400, 30, nullptr, nullptr, nullptr, nullptr);
-    CHECK(window);
-    std::memcpy(bar + 0x40, &window, sizeof window);
+    CHECK(field<int>(bar, 0x20d4) == -1 && bar[0x2218] == 0x5a);
+    auto owner = ::CreateWindowW(L"STATIC", L"", WS_POPUP, 10, 20, 400, 30, nullptr, nullptr, nullptr, nullptr);
+    CHECK(owner);
+    auto* parent = method<void*(HWND)>("?FromHandle@CWnd@@SAPEAV1@PEAUHWND__@@@Z")(owner);
+    CHECK(method<int(void*, void*, DWORD, UINT)>("?Create@CMFCRibbonStatusBar@@QEAAHPEAVCWnd@@KI@Z")(
+        bar, parent, WS_CHILD | WS_VISIBLE, 0x7f02));
+    auto window = field<HWND>(bar, 0x40);
+    CHECK(window && ::MoveWindow(window, 0, 0, 400, 30, FALSE));
     void* left = create();
     void* right = create();
     setID(left, 411);
@@ -974,10 +980,19 @@ void CheckStatusBar() {
     setText(right, L"100%");
     add(bar, left, L"Status", TRUE);
     extended(bar, right, L"Zoom", TRUE);
+    CHECK(field<void*>(left, 0xd8) == bar && field<void*>(right, 0xd8) == bar);
+    CHECK(!field<BOOL>(left, 0x274) && field<BOOL>(right, 0x274));
+    CHECK(field<INT_PTR>(bar, 0x2178) == 1 && field<void**>(bar, 0x2170)[0] == left);
+    CHECK(field<INT_PTR>(bar, 0x21a0) == 1 && field<void**>(bar, 0x2198)[0] == right);
+    CHECK(field<INT_PTR>(bar, 0x2128) == 1 && !std::wcscmp(field<LPCWSTR*>(bar, 0x2120)[0], L"Status"));
     SIZE bounds{};
     CHECK(fixed(bar, &bounds, TRUE, TRUE) == &bounds && bounds.cx == 0x7fff && bounds.cy >= 24);
     CHECK(size(left, &bounds, nullptr) == &bounds && bounds.cx > 20);
-    layout(bar);
+    CHECK(::MoveWindow(window, 0, 0, 320, 30, FALSE));
+    auto narrow = field<RECT>(right, 0xc8);
+    CHECK(narrow.left > 0 && narrow.right <= 320);
+    CHECK(::MoveWindow(window, 0, 0, 400, 30, FALSE));
+    CHECK(field<RECT>(right, 0xc8).right == narrow.right + 80);
     RECT ex{};
     CHECK(area(bar, &ex) && ex.left > 200 && ex.right == 400);
     CHECK(hit(bar, {3, 10}, FALSE, FALSE) == left);
@@ -987,11 +1002,36 @@ void CheckStatusBar() {
     info(bar, nullptr);
     CHECK(hit(bar, {3, 10}, FALSE, FALSE) == left);
     CHECK(remove(bar, 412) && !remove(bar, 412));
+    CHECK(!field<INT_PTR>(bar, 0x21a0) && !field<INT_PTR>(bar, 0x2150));
     layout(bar);
     CHECK(!area(bar, &ex));
-    std::memset(bar + 0x40, 0, sizeof window);
+    auto* progress = create();
+    setID(progress, 413);
+    method<void(void*, void*)>("?AddDynamicElement@CMFCRibbonStatusBar@@QEAAXPEAVCMFCRibbonBaseElement@@@Z")(bar, progress);
+    CHECK(field<INT_PTR>(bar, 0x2178) == 2 && field<INT_PTR>(bar, 0x21f8) == 1);
+    auto setImages = method<void(void*, HBITMAP, int, COLORREF)>(
+        "?SetAnimationList@CMFCRibbonStatusBarPane@@QEAAXPEAUHBITMAP__@@HK@Z");
+    auto start = method<void(void*, UINT, UINT)>("?StartAnimation@CMFCRibbonStatusBarPane@@QEAAXII@Z");
+    auto tick = method<void(HWND, UINT, UINT_PTR, DWORD)>("?AnimTimerProc@CMFCRibbonStatusBarPane@@KAXPEAUHWND__@@I_KK@Z");
+    DWORD pixels[16 * 8]{};
+    HBITMAP strip = ::CreateBitmap(16, 8, 1, 32, pixels);
+    CHECK(strip);
+    setImages(progress, strip, 8, RGB(255, 0, 255));
+    ::DeleteObject(strip);
+    CHECK(size(progress, &bounds, nullptr) == &bounds && bounds.cx == 26 && bounds.cy == 8);
+    start(progress, 1000, 2000);
+    auto timer = field<UINT>(progress, 0x284);
+    CHECK(timer && field<int>(progress, 0x280) == 0);
+    auto started = field<DWORD>(progress, 0x28c);
+    tick(nullptr, WM_TIMER, timer, started + 1);
+    CHECK(field<int>(progress, 0x280) == 1);
+    tick(nullptr, WM_TIMER, timer, started + 2001);
+    CHECK(!field<UINT>(progress, 0x284) && field<int>(progress, 0x280) == -1);
+    CHECK(remove(bar, 413) && !field<INT_PTR>(bar, 0x21f8));
     ::DestroyWindow(window);
     dtor(bar);
+    CHECK(bar[0x2218] == 0x5a);
+    ::DestroyWindow(owner);
 }
 
 void CheckButtonDescriptions() {

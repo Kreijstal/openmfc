@@ -84,7 +84,6 @@ namespace openmfc { namespace detail { namespace cbarcore {
 extern std::unordered_map<const CMFCRibbonBaseElement*, bool> g_ribbonElementsEnabled;
 } } }
 namespace openmfc { namespace detail { namespace cbarcore {
-extern std::unordered_map<const CMFCRibbonBaseElement*, CSize> g_ribbonTextSizeById;
 } } }
 
 namespace openmfc { namespace detail { namespace cbarcore {

@@ -99,8 +99,8 @@ IMPLEMENT_DYNAMIC(CMFCRibbonMainPanel, CMFCRibbonBaseElement)
 IMPLEMENT_DYNAMIC(CMFCRibbonProgressBar, CMFCRibbonBaseElement)
 IMPLEMENT_DYNAMIC(CMFCRibbonSeparator, CMFCRibbonBaseElement)
 IMPLEMENT_DYNAMIC(CMFCRibbonSlider, CMFCRibbonBaseElement)
-IMPLEMENT_DYNAMIC(CMFCRibbonStatusBar, CBasePane)
-IMPLEMENT_DYNAMIC(CMFCRibbonStatusBarPane, CMFCRibbonBaseElement)
+IMPLEMENT_DYNAMIC(CMFCRibbonStatusBar, CMFCRibbonBar)
+IMPLEMENT_DYNAMIC(CMFCRibbonStatusBarPane, CMFCRibbonButton)
 IMPLEMENT_DYNAMIC(CMFCTasksPaneTaskGroup, CObject)
 namespace openmfc { namespace detail { namespace mfccore {
 CMFCVisualManager* g_pVisualManager = nullptr;

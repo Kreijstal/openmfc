@@ -19,7 +19,6 @@ decltype(openmfc::ribbon_state::RibbonCategoryStates()) g_ribbonCategories = ope
 decltype(openmfc::ribbon_state::RibbonBarStates()) g_ribbonBars = openmfc::ribbon_state::RibbonBarStates();
 std::unordered_map<UINT, int> g_galleryLastSelectedByID;
 std::unordered_map<const CMFCRibbonBaseElement*, bool> g_ribbonElementsEnabled;
-std::unordered_map<const CMFCRibbonBaseElement*, CSize> g_ribbonTextSizeById;
 std::unordered_map<UINT, RibbonStatusPaneState> g_statusPaneStates;
 std::mutex g_typeLibCacheMutex;
 std::unordered_map<std::wstring, std::unique_ptr<TypeLibCacheHandle>> g_guidTypeLibCaches;

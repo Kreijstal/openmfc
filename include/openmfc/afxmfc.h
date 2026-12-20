@@ -3686,8 +3686,66 @@ public:
     } slider;
 };
 static_assert(sizeof(CMFCRibbonSlider) == 0x1e0);
-class CMFCRibbonStatusBar : public CBasePane { DECLARE_DYNAMIC(CMFCRibbonStatusBar) public: CMFCRibbonStatusBar(); virtual ~CMFCRibbonStatusBar(); char _pad[64]; };
-class CMFCRibbonStatusBarPane : public CMFCRibbonBaseElement { DECLARE_DYNAMIC(CMFCRibbonStatusBarPane) public: CMFCRibbonStatusBarPane(); virtual ~CMFCRibbonStatusBarPane(); char _pad[32]; };
+class CMFCRibbonStatusBar : public CMFCRibbonBar {
+    DECLARE_DYNAMIC(CMFCRibbonStatusBar)
+public:
+    CMFCRibbonStatusBar();
+    ~CMFCRibbonStatusBar() override;
+
+    int m_cxSizeBox = 0;
+    int m_cxFree = -1;
+    RECT m_rectSizeBox{};
+    RECT m_rectResizeBottom{};
+    RECT m_rectInfo{};
+    BOOL m_bBottomFrame = FALSE;
+    CString m_strInfo;
+    CArray<CString, const CString&> m_arElementLabels;
+    CArray<CString, const CString&> m_arExElementLabels;
+    CArray<CMFCRibbonBaseElement*, CMFCRibbonBaseElement*> m_arElements;
+    CArray<CMFCRibbonBaseElement*, CMFCRibbonBaseElement*> m_arExElements;
+    CArray<CMFCRibbonBaseElement*, CMFCRibbonBaseElement*> m_arCustomizeItems;
+    CList<CMFCRibbonBaseElement*, CMFCRibbonBaseElement*> m_lstDynElements;
+};
+
+class CMFCRibbonStatusBarPane : public CMFCRibbonButton {
+    DECLARE_DYNAMIC(CMFCRibbonStatusBarPane)
+public:
+    CMFCRibbonStatusBarPane();
+    ~CMFCRibbonStatusBarPane() override;
+    void SetParentRibbonBar(CMFCRibbonBar* bar) override;
+    BOOL IsDrawTooltipImage() const override { return m_AnimImages.GetCount() <= 0; }
+
+    BYTE beforeRect[0xc8 - sizeof(CMFCRibbonButton)]{};
+    RECT m_rect{};
+    CMFCRibbonBar* m_pRibbonBar = nullptr;
+    BYTE beforeID[0x118 - 0xe0]{};
+    UINT m_uiID = 0;
+    int m_nRow = -1;
+    BOOL m_bCompactMode = FALSE;
+    BOOL m_bTextAlwaysOnRight = TRUE;
+    BYTE beforeVisible[0x15c - 0x128]{};
+    BOOL m_bIsVisible = TRUE;
+    BYTE beforeText[0x180 - 0x160]{};
+    CSize m_sizeStatusText{};
+    CSize m_sizeStatusTextBottom{};
+    CSize m_szMargin{9, 0};
+    BYTE beforeIcon[0x1d8 - 0x198]{};
+    HICON m_hIcon = nullptr;
+    HICON m_hIconSmall = nullptr;
+    BYTE beforeAlpha[0x204 - 0x1e8]{};
+    BOOL m_bAlphaBlendIcon = FALSE;
+    BYTE beforeStatic[0x270 - 0x208]{};
+    BOOL m_bIsStatic = TRUE;
+    BOOL m_bIsExtended = FALSE;
+    BOOL m_bIsTextTruncated = FALSE;
+    int m_nTextAlign = TA_LEFT;
+    int m_nAnimationIndex = -1;
+    UINT m_nAnimTimerID = 0;
+    UINT m_nAnimationDuration = 0;
+    DWORD m_dwAnimationStartTime = 0;
+    CString m_strAlmostLargeText;
+    CMFCToolBarImages m_AnimImages;
+};
 class CMFCTasksPaneTaskGroup : public CObject { DECLARE_DYNAMIC(CMFCTasksPaneTaskGroup) public: CMFCTasksPaneTaskGroup(); virtual ~CMFCTasksPaneTaskGroup(); char _pad[32]; };
 
 //=============================================================================
