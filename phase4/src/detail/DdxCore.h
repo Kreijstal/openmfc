@@ -13,6 +13,9 @@
 #include <cwchar>
 #include <cstdlib>
 
+extern "C" void AFXAPI impl__AfxThrowNotSupportedException__YAXXZ();
+extern "C" void AFXAPI impl__AttachControlSite_CWnd__QEAAXPEAV1_I_Z(CWnd*, CWnd*, UINT);
+
 namespace openmfc_ddx {
 
 using CDX = CDataExchange;
@@ -23,6 +26,21 @@ inline HWND Ctrl(void* pDX,int nIDC,bool edit=false) {
     auto* dx=static_cast<CDataExchange*>(pDX);
     if(!dx)return nullptr;
     return edit ? dx->PrepareEditCtrl(nIDC) : dx->PrepareCtrl(nIDC);
+}
+
+// DDX_Control binds the wrapper on the first exchange. Further loads and
+// saves retain the existing window procedure and control-site attachment.
+inline void Control(void* pDX, int id, void* pv) {
+    auto* dx = static_cast<CDataExchange*>(pDX);
+    auto* control = static_cast<CWnd*>(pv);
+    if (!dx || !control || control->m_hWnd || control->m_pCtrlSite) return;
+    HWND hwnd = dx->PrepareCtrl(id);
+    if (hwnd && !control->SubclassWindow(hwnd)) {
+        impl__AfxThrowNotSupportedException__YAXXZ();
+        return;
+    }
+    if (!hwnd || ::GetParent(hwnd) != dx->m_pDlgWnd->m_hWnd)
+        impl__AttachControlSite_CWnd__QEAAXPEAV1_I_Z(control, dx->m_pDlgWnd, hwnd ? 0 : id);
 }
 
 // Numeric type tags for the templated text exchange.

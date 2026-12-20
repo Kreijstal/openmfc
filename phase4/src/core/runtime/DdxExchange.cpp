@@ -324,7 +324,7 @@ extern "C" void MS_ABI impl__DDX_Check__YAXPEAVCDataExchange__HAEAH_Z(void* pDX,
 }
 // Symbol: ?DDX_Control@@YAXPEAVCDataExchange@@HAEAVCWnd@@@Z
 extern "C" void MS_ABI impl__DDX_Control__YAXPEAVCDataExchange__HAEAVCWnd___Z(void* pDX, int nIDC, void* pv) {
-    openmfc_ddx::Ctrl(pDX, nIDC);
+    openmfc_ddx::Control(pDX, nIDC, pv);
 }
 // Symbol: ?DDX_DateTimeCtrl@@YAXPEAVCDataExchange@@HAEAU_FILETIME@@@Z
 extern "C" void MS_ABI impl__DDX_DateTimeCtrl__YAXPEAVCDataExchange__HAEAU_FILETIME___Z(void* pDX, int nIDC, void* pv) {

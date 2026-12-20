@@ -90,20 +90,13 @@ extern "C" void MS_ABI impl__GetDlgItem_CWnd__QEBAXHPEAPEAUHWND_____Z(
     }
     *pWnd = ::GetDlgItem(pThis->m_hWnd, nID);
 }
+extern "C" void AFXAPI impl__AttachControlSite_COleControlContainer__QEAAXPEAVCWnd__I_Z(
+    COleControlContainer*, CWnd*, UINT);
 // Symbol: ?AttachControlSite@CWnd@@QEAAXPEAV1@I@Z
 extern "C" void MS_ABI impl__AttachControlSite_CWnd__QEAAXPEAV1_I_Z(
-    CWnd* pThis, CWnd* pWnd, unsigned int nID)
-{
-    (void)nID;
-    if (!pThis || !pWnd) {
-        return;
-    }
-    // Retail: if pThis->m_pCtrlCont == NULL and pWnd owns a control
-    // container, pThis adopts pWnd's container and attaches a control site
-    // for nID. OpenMFC does not model OLE control containers (m_pCtrlCont is
-    // not a declared member of the simplified CWnd layout), so there is no
-    // container to share.
-    // TODO(clean-room): transcribed partially
+    CWnd* pThis, CWnd* parent, UINT id) {
+    if (pThis && !pThis->m_pCtrlSite && parent && parent->m_pCtrlCont)
+        impl__AttachControlSite_COleControlContainer__QEAAXPEAVCWnd__I_Z(parent->m_pCtrlCont, pThis, id);
 }
 // Symbol: ?CalcWindowRect@CWnd@@UEAAXPEAUtagRECT@@I@Z
 extern "C" void MS_ABI impl__CalcWindowRect_CWnd__UEAAXPEAUtagRECT__I_Z(
@@ -2427,29 +2420,19 @@ int CWnd::SubclassDlgItem(UINT p0, void* p1)
     }
     return pWnd->SubclassWindow(hChild) ? TRUE : FALSE;
 }
-int CWnd::SubclassWindow(HWND p0)
+int CWnd::SubclassWindow(HWND hwnd)
 {
-    if (!p0) {
-        return FALSE;
-    }
-
-    WNDPROC previous = reinterpret_cast<WNDPROC>(::GetWindowLongPtrW(p0, GWLP_WNDPROC));
+    if (!::IsWindow(hwnd) || m_hWnd || OpenMfcLookupCWnd(hwnd) || !Attach(hwnd)) return FALSE;
+    PreSubclassWindow();
+    if (m_hWnd != hwnd || !::IsWindow(hwnd)) return FALSE;
+    WNDPROC previous = reinterpret_cast<WNDPROC>(::SetWindowLongPtrW(
+        hwnd, GWLP_WNDPROC, reinterpret_cast<LONG_PTR>(AfxWndProc)));
     if (!previous) {
+        Detach();
         return FALSE;
     }
-
-    if (m_hWnd) {
-        UnsubclassWindow();
-    }
-
-    CWnd* old = OpenMfcLookupCWnd(p0);
-    if (old && old != this) {
-        return FALSE;
-    }
-
-    Attach(p0);
-    m_pfnSuper = previous;
-    ::SetWindowLongPtrW(p0, GWLP_WNDPROC, reinterpret_cast<LONG_PTR>(AfxWndProc));
+    WNDPROC* super = GetSuperWndProcAddr();
+    if (super && previous != AfxWndProc) *super = previous;
     return TRUE;
 }
 HWND CWnd::UnsubclassWindow()
