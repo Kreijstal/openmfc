@@ -60,8 +60,6 @@ std::map<void*, D2DTextState> g_d2dTextFormatStates;
 std::map<void*, D2DTextState> g_d2dTextLayoutStates;
 std::map<void*, MenuTearOffState> g_menuTearOffStates;
 std::map<void*, ToolTipInfoState> g_toolTipInfoStates;
-std::map<void*, SettingsStoreState> g_settingsStoreStates;
-std::map<std::wstring, std::map<std::wstring, SettingsValue>> g_settingsStoreValues;
 std::map<void*, TabViewState> g_tabViewStates;
 std::map<void*, FontHolderState> g_fontHolderStates;
 std::map<void*, PictureHolderState> g_pictureHolderStates;
@@ -156,22 +154,7 @@ bool ParseBoolText(const wchar_t* text, int* value) {
     }
     return false;
 }
-std::wstring NormalizeSettingPath(const std::wstring& base, const wchar_t* child) {
-    std::wstring path = Trim_CollectionsStrings(base);
-    std::wstring extra = Trim_CollectionsStrings(child ? child : L"");
-    if (path.empty()) path = L"Software\\OpenMFC";
-    if (!extra.empty()) {
-        if (!path.empty() && path.back() != L'\\') path += L'\\';
-        path += extra;
-    }
-    return path;
-}
-std::map<std::wstring, SettingsValue>& CurrentSettingsValues(void* self) {
-    SettingsStoreState& state = g_settingsStoreStates[self];
-    state.path = NormalizeSettingPath(state.path);
-    state.open = true;
-    return g_settingsStoreValues[state.path];
-}
+
 bool ParseKeyValueList(const wchar_t* text, std::map<std::wstring, std::wstring>* values, std::vector<std::wstring>* positional) {
     if (!text || !values) return false;
     std::vector<std::wstring> parts = SplitList(text);

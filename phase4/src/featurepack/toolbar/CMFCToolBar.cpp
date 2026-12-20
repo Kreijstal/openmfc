@@ -1530,13 +1530,7 @@ extern "C" int MS_ABI impl__LoadResetOriginalState_CMFCToolBar__IEAAHAEAVCSettin
 //                                     IsHorizontal() ? size.cy : size.cx, TRUE);   // 0x543c0
 //     }
 //     return bResult;
-// Deviations: (1) the in-memory CSettingsStore's Read(BYTE**) allocates with
-// LocalAlloc, so the buffer is released with LocalFree rather than delete[];
-// (2) the CWinAppEx +0x1bc smart-update flag is not modelled (same as
-// SaveState's deviation), so LoadLastOriginalState is not called; (3) Serialize /
-// AdjustLayout / CalcFixedLayout are this file's exports, IsHorizontal (slot
-// 0x2d8 = RVA 0x8860) is inlined as `m_dwStyle & 0xa000`; (4) the catch is
-// catch(CException*) with Delete, MFC's CATCH_ALL.
+// The settings store transfers ownership of the byte array to the caller.
 // Symbol: ?LoadState@CMFCToolBar@@UEAAHPEB_WHI@Z
 extern "C" int MS_ABI impl__LoadState_CMFCToolBar__UEAAHPEB_WHI_Z(
     CMFCToolBar* pThis, const wchar_t* lpszProfileName, int nIndex, unsigned int uiID)
@@ -1581,7 +1575,7 @@ extern "C" int MS_ABI impl__LoadState_CMFCToolBar__UEAAHPEB_WHI_Z(
     } catch (CException* pEx) {
         pEx->Delete();
     }
-    if (lpbData) ::LocalFree(lpbData);
+    delete[] lpbData;
 
     impl__LoadResetOriginalState_CMFCToolBar__IEAAHAEAVCSettingsStore___Z(
         pThis, *static_cast<CSettingsStore*>(pStore));

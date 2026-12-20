@@ -14,7 +14,8 @@ import build_msvc
 SDK_CLIENTS = ('common_dialogs', 'internet_files', 'cfilefind_times_logic', 'sockets',
                'featurepack_graphics', 'featurepack_tabs', 'featurepack_visual', 'featurepack_controls',
                'featurepack_colors', 'frame_menu', 'window_controls',
-               'animation', 'rich_edit', 'ole_dialogs', 'ole_storage', 'list_positions')
+               'animation', 'rich_edit', 'ole_dialogs', 'ole_storage', 'list_positions',
+               'settings_store', 'document_templates')
 CLIENTS = SDK_CLIENTS + ('docking_stubs', 'frame_stubs', 'propertygrid_stubs', 'ribbon_stubs')
 
 
@@ -68,7 +69,7 @@ def main():
         options = flags.copy()
         libs = ['kernel32.lib', 'user32.lib', 'gdi32.lib', 'comctl32.lib', 'comdlg32.lib',
                 'shell32.lib', 'ole32.lib', 'oleaut32.lib', 'uuid.lib', 'advapi32.lib']
-        if client.startswith('featurepack_') or client == 'frame_menu':
+        if client.startswith('featurepack_') or client in ('frame_menu', 'document_templates', 'settings_store'):
             libs.extend(['gdiplus.lib', 'oleacc.lib'])
         if client == 'featurepack_visual':
             libs.append('uxtheme.lib')

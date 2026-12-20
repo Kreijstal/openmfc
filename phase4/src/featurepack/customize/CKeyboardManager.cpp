@@ -30,21 +30,12 @@
 // featurepack/customize/StaticData.cpp (the ints), and read here the way retail
 // reads them.
 //
-// Structural deviations, named again where they bite:
-//  (1) CFrameWnd::m_hAccelTable.  Retail reads and writes it at +0xf8.  It is
-//      accessed here through OpenMFC's own C++ member (at +0xf0 in OpenMFC's
-//      include/openmfc/afxwin.h layout), as CMFCToolBarsKeyboardPropertyPage.cpp
-//      and CMFCKeyMapDialog.cpp do, so this file agrees with every other
-//      OpenMFC reader and writer of the frame's table (see headerRequests).
-//  (2) CMultiDocTemplate::m_hAccelTable.  Retail reads it at +0xf8; OpenMFC's
-//      CMultiDocTemplate declares no accelerator table at all (the same
-//      deviation (3) of CMFCToolBarsKeyboardPropertyPage.cpp).
-//  (3) CFrameWnd::GetDefaultAccelerator is retail vslot 109 (+0x368).  It is
+// CFrameWnd::GetDefaultAccelerator is retail vslot 109 (+0x368).  It is
 //      dispatched through that slot only when the frame's vftable lies outside
 //      this image (an MSVC client class, whose vftable has retail layout);
 //      an object OpenMFC built itself carries a g++ vftable and goes through
 //      the exported thunk, which makes the C++ virtual call.
-//  (4) The CSettingsStore calls (retail vslots 0x28 CreateKey, 0x30 Open,
+// The CSettingsStore calls (retail vslots 0x28 CreateKey, 0x30 Open,
 //      0x60 Write(LPCTSTR,LPBYTE,UINT), 0x98 Read(LPCTSTR,LPBYTE*,UINT*) of the
 //      CSettingsStore vftable at mfc140u 0x30e610 -- slot contents read from the
 //      table and named by ordinal) go through the exported thunks, as
@@ -105,7 +96,7 @@ static_assert(sizeof(KbdUIntList) == 56 && sizeof(KbdUIntListNode) == 24, "retai
 static_assert(offsetof(KbdUIntList, m_pNodeHead) == 0x08 && offsetof(KbdUIntListNode, data) == 0x10, "retail CList<UINT,UINT> offsets");
 extern "C" KbdUIntList impl__m_lstUnpermittedCommands_CMFCToolBar__1V__CList_II__A;
 
-// The mingw linker's image base symbol (deviation (3)).
+// The mingw linker's image base symbol (the frame dispatch described above).
 extern "C" IMAGE_DOS_HEADER __ImageBase;
 
 // This file's own thunks that are called before their definitions.
@@ -239,8 +230,25 @@ extern "C" void MS_ABI impl__ResetAll_CKeyboardManager__QEAAXXZ(CKeyboardManager
 extern "C" int MS_ABI impl__LoadState_CKeyboardManager__QEAAHPEB_WPEAVCFrameWnd___Z(CKeyboardManager* pThis, const wchar_t* profile, CFrameWnd* frame) { return pThis ? pThis->LoadState(profile, frame) : FALSE; }
 // Symbol: ?SaveState@CKeyboardManager@@QEAAHPEB_WPEAVCFrameWnd@@@Z
 extern "C" int MS_ABI impl__SaveState_CKeyboardManager__QEAAHPEB_WPEAVCFrameWnd___Z(CKeyboardManager* pThis, const wchar_t* profile, CFrameWnd* frame) { return pThis ? pThis->SaveState(profile, frame) : FALSE; }
-CKeyboardManager::CKeyboardManager() { memset(_keyboardmanager_padding, 0, sizeof(_keyboardmanager_padding)); }
-CKeyboardManager::~CKeyboardManager() {}
+extern "C" void* impl__afxKeyboardManager__3PEAVCKeyboardManager__EA;
+extern "C" CWinApp* MS_ABI impl__AfxGetApp__YAPEAVCWinApp__XZ();
+extern "C" void* MS_ABI impl__GetFirstDocTemplatePosition_CWinApp__QEBAPEAU__POSITION__XZ(const CWinApp*);
+extern "C" CDocTemplate* MS_ABI impl__GetNextDocTemplate_CWinApp__QEBAPEAVCDocTemplate__AEAPEAU__POSITION___Z(
+    const CWinApp*, void**);
+extern "C" CString* MS_ABI impl__AFXGetRegPath__YA_AV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL__PEB_W0_Z(
+    CString*, const wchar_t*, const wchar_t*);
+extern "C" HINSTANCE AFXAPI impl__AfxFindResourceHandle__YAPEAUHINSTANCE____PEB_W0_Z(
+    const wchar_t*, const wchar_t*);
+
+static_assert(sizeof(CKeyboardManager) == sizeof(void*));
+CKeyboardManager::CKeyboardManager() {
+    impl__afxKeyboardManager__3PEAVCKeyboardManager__EA = this;
+}
+CKeyboardManager::~CKeyboardManager() {
+    if (impl__afxKeyboardManager__3PEAVCKeyboardManager__EA == this)
+        impl__afxKeyboardManager__3PEAVCKeyboardManager__EA = nullptr;
+    CleanUp();
+}
 BOOL CKeyboardManager::IsKeyPrintable(UINT nChar) { return nChar >= 0x20 && nChar < 0x7f; }
 UINT CKeyboardManager::TranslateCharToUpper(UINT nChar) { return static_cast<UINT>(std::towupper(static_cast<wint_t>(nChar))); }
 // Retail ShowAllAccelerators (RVA 0x74580, mfc140u) is `mov %ecx,m_bAllAccelerators ; ret`:
@@ -251,10 +259,15 @@ void CKeyboardManager::ShowAllAccelerators(BOOL bShowAll) {
     impl__m_bAllAccelerators_CKeyboardManager__1HA = bShowAll;
     g_showAllAccelerators = bShowAll;
 }
-void CKeyboardManager::CleanUp() { g_showAllAccelerators = FALSE; }
-void CKeyboardManager::ResetAll() { g_showAllAccelerators = FALSE; }
-BOOL CKeyboardManager::LoadState(const wchar_t*, CFrameWnd*) { return TRUE; }
-BOOL CKeyboardManager::SaveState(const wchar_t*, CFrameWnd*) { return TRUE; }
+void CKeyboardManager::CleanUp() {
+    for (BOOL main : {FALSE, TRUE}) {
+        auto slot = SelectAccelStatics(main);
+        if (*slot.ppAccel) impl___3_YAXPEAX_Z(*slot.ppAccel);
+        *slot.ppAccel = nullptr;
+        *slot.phAccelLast = nullptr;
+        *slot.pnSize = 0;
+    }
+}
 // Retail (RVA 0x741f0, mfc140u), fully transcribed:
 //     ENSURE(hAccelCur != NULL);
 //     if (hAccelCur == hAccelLast) {             // cached copy is current
@@ -304,7 +317,7 @@ extern "C" void MS_ABI impl__SetAccelTable_CKeyboardManager__KAXAEAPEAUtagACCEL_
 //         if (lpAccel[i].key == nKey && lpAccel[i].fVirt == fVirt)   // +2 (word), +0 (byte)
 //             return TRUE;
 //     return FALSE;
-// The GetDefaultAccelerator dispatch is deviation (3).
+// The GetDefaultAccelerator dispatch is the frame dispatch described above.
 // Symbol: ?IsKeyHandled@CKeyboardManager@@SAHGEPEAVCFrameWnd@@H@Z
 extern "C" int MS_ABI impl__IsKeyHandled_CKeyboardManager__SAHGEPEAVCFrameWnd__H_Z(
     unsigned short nKey, unsigned char fVirt, CFrameWnd* pWndFrame, int bIsDefaultFrame) {
@@ -345,7 +358,7 @@ extern "C" int MS_ABI impl__IsKeyHandled_CKeyboardManager__SAHGEPEAVCFrameWnd__H
 //         }
 //     }
 //     return bFound;
-// The GetDefaultAccelerator dispatch is deviation (3).  The helper is built and
+// The GetDefaultAccelerator dispatch is the frame dispatch described above.  The helper is built and
 // torn down with CMFCAcceleratorKey's exported ctor / dtor thunks where retail
 // inlines them (the dtor is a vftable store in retail and a no-op in OpenMFC).
 // Symbol: ?FindDefaultAccelerator@CKeyboardManager@@SAHIAEAV?$CStringT@_WV?$StrTraitMFC_DLL@_WV?$ChTraitsCRT@_W@ATL@@@@@ATL@@PEAVCFrameWnd@@H@Z
@@ -398,12 +411,7 @@ extern "C" int MS_ABI impl__FindDefaultAccelerator_CKeyboardManager__SAHIAEAV__C
 //     }
 //     delete[] lpAccel;                              // ucrt free, on both paths
 //     return hAccelTable != NULL;
-// DEVIATIONS: the store calls are deviation (4); a NULL store from OpenMFC's
-// Create (retail's returns a reference) reads as a failed Open; lpAccel starts
-// NULL so the failed-Read path frees nothing; the buffer is released with
-// ::LocalFree, not free, because OpenMFC's CSettingsStore::Read
-// (core/app/CSettingsStore.cpp) allocates it with LocalAlloc (the same
-// deviation CMouseManager.cpp makes).
+// The settings store transfers ownership of the byte array to the caller.
 // Symbol: ?LoadAcceleratorState@CKeyboardManager@@IEAAHPEB_WIAEAPEAUHACCEL__@@@Z
 extern "C" int MS_ABI impl__LoadAcceleratorState_CKeyboardManager__IEAAHPEB_WIAEAPEAUHACCEL_____Z(
     void* pThis, const wchar_t* lpszProfileName, unsigned int uiResId, HACCEL* hAccelTable) {
@@ -420,6 +428,10 @@ extern "C" int MS_ABI impl__LoadAcceleratorState_CKeyboardManager__IEAAHPEB_WIAE
     unsigned int uiSize = 0;
     LPACCEL lpAccel = nullptr;
     if (impl__Read_CSettingsStore__UEAAHPEB_WPEAPEAEPEAI_Z(pReg, kEntryData, reinterpret_cast<unsigned char**>(&lpAccel), &uiSize)) {
+        if (uiSize == 0 || uiSize % sizeof(ACCEL)) {
+            delete[] reinterpret_cast<BYTE*>(lpAccel);
+            return FALSE;
+        }
         const int nAccelSize = static_cast<int>(uiSize / sizeof(ACCEL));
         if (lpAccel == nullptr) { ThrowInvalidArg(); return FALSE; }
         for (int i = 0; i < nAccelSize; i++) {
@@ -428,7 +440,7 @@ extern "C" int MS_ABI impl__LoadAcceleratorState_CKeyboardManager__IEAAHPEB_WIAE
         *hAccelTable = ::CreateAcceleratorTableW(lpAccel, nAccelSize);
     }
 
-    if (lpAccel != nullptr) ::LocalFree(lpAccel);
+    delete[] reinterpret_cast<BYTE*>(lpAccel);
     return *hAccelTable != nullptr;
 }
 
@@ -447,7 +459,7 @@ extern "C" int MS_ABI impl__LoadAcceleratorState_CKeyboardManager__IEAAHPEB_WIAE
 //     reg.Write(L"Accelerators", (LPBYTE)lpAccel, nAccelSize * sizeof(ACCEL));   // vslot 0x60, result ignored
 //     delete[] lpAccel;                              // ucrt free
 //     return TRUE;
-// DEVIATIONS: the store calls are deviation (4); a NULL store from OpenMFC's
+// DEVIATIONS: the store calls are the settings access described above; a NULL store from OpenMFC's
 // Create reads as a failed CreateKey; the array goes through ??2@ / ??3@
 // (OpenMFC's malloc / free pair).
 // Symbol: ?SaveAcceleratorState@CKeyboardManager@@IEAAHPEB_WIPEAUHACCEL__@@@Z
@@ -469,78 +481,34 @@ extern "C" int MS_ABI impl__SaveAcceleratorState_CKeyboardManager__IEAAHPEB_WIPE
     LPACCEL lpAccel = NewAccelArray(nAccelSize);
     if (lpAccel == nullptr) { ThrowInvalidArg(); return FALSE; }
     ::CopyAcceleratorTableW(hAccelTable, lpAccel, nAccelSize);
-    (void)impl__Write_CSettingsStore__UEAAHPEB_WPEAEI_Z(pReg, kEntryData, reinterpret_cast<const unsigned char*>(lpAccel),
+    const BOOL written = impl__Write_CSettingsStore__UEAAHPEB_WPEAEI_Z(pReg, kEntryData, reinterpret_cast<const unsigned char*>(lpAccel),
                                                         static_cast<unsigned int>(nAccelSize) * static_cast<unsigned int>(sizeof(ACCEL)));
     impl___3_YAXPEAX_Z(lpAccel);
-    return TRUE;
+    return written;
 }
 
-// Retail (RVA 0x73520, mfc140u), fully transcribed:
-//     ENSURE(hAccelNew != NULL);
-//     HACCEL hAccelTable = NULL;
-//     if (pTemplate != NULL) {
-//         ENSURE(pDefaultFrame == NULL);
-//         hAccelTable = pTemplate->m_hAccelTable;    // +0xf8
-//         ENSURE(hAccelTable != NULL);
-//         pTemplate->m_hAccelTable = hAccelNew;
-//         for (POSITION pos = pTemplate->GetFirstDocPosition(); pos != NULL;) {    // vslot 23 (+0xb8)
-//             CDocument* pDoc = pTemplate->GetNextDoc(pos);                         // vslot 24 (+0xc0)
-//             for (POSITION posView = pDoc->GetFirstViewPosition(); posView != NULL;) {   // doc vslot 28 (+0xe0)
-//                 CView* pView = pDoc->GetNextView(posView);                        // doc vslot 29 (+0xe8)
-//                 CFrameWnd* pFrame = pView->GetParentFrame();                      // 0x28e200
-//                 if (pFrame->m_hAccelTable == hAccelTable)                         // +0xf8
-//                     pFrame->m_hAccelTable = hAccelNew;
-//             }
-//         }
-//     } else {
-//         if (pDefaultFrame == NULL) {
-//             // AfxGetMainWnd(), inlined: AfxGetModuleThreadState() (0x133a20)
-//             // ->m_pCurrentWinThread (+0x8); NULL -> return FALSE; else its
-//             // GetMainWnd() (vslot 31, +0xf8); NULL -> return FALSE.
-//             pDefaultFrame = DYNAMIC_DOWNCAST(CFrameWnd, AfxGetMainWnd());   // IsKindOf 0x234cf0, 0x18033aef0
-//             if (pDefaultFrame == NULL) return FALSE;
-//         }
-//         hAccelTable = pDefaultFrame->m_hAccelTable;   // +0xf8
-//         pDefaultFrame->m_hAccelTable = hAccelNew;     // stored even when the old table is NULL
-//         if (hAccelTable == NULL) return FALSE;
-//     }
-//     ::DestroyAcceleratorTable(hAccelTable);       // import slot 0x1802c6d18
-//     return TRUE;
-// (The descriptor 0x18033aef0 is CFrameWnd's: in the mfc140.dll twin the same
-// call site loads the address ?GetThisClass@CFrameWnd@@ returns.  Template
-// vslots 23 / 24 were read out of the CMultiDocTemplate vftable at mfc140u
-// 0x329458 (?GetFirstDocPosition@ / ?GetNextDoc@CMultiDocTemplate@@); the
-// document slot names are MFC's CDocument declaration, not read from a vftable.)
-// DEVIATIONS:
-//  * the template branch: OpenMFC's CMultiDocTemplate has no m_hAccelTable
-//    (deviation (2)), so its table reads as NULL and retail's
-//    ENSURE(hAccelTable != NULL) fires -- that throw is all this branch does
-//    here (after the ENSURE(pDefaultFrame == NULL) retail makes first); the
-//    document / view walk that follows it in retail is not reached;
-//  * the frame's table is OpenMFC's CFrameWnd::m_hAccelTable (deviation (1));
-//  * AfxGetMainWnd goes through the AfxGetThread and CWinThread::GetMainWnd
-//    thunks (as CMFCKeyMapDialog.cpp does).  Both differ from what retail
-//    inlines here.  OpenMFC's AfxGetThread (detail/CWinAppSupport.cpp)
-//    falls back to the app object when no thread pointer is set, where retail
-//    reads m_pCurrentWinThread alone.  OpenMFC's GetMainWnd thunk returns
-//    m_pMainWnd and nothing else, where retail makes the vslot-31 call: a
-//    GetMainWnd override is not consulted, and the body of the base
-//    CWinThread::GetMainWnd (RVA 0x274960, mfc140u) -- m_pActiveWnd (+0x48)
-//    if set, else m_pMainWnd (+0x40), else
-//    CWnd::FromHandle(::GetActiveWindow()) -- is not reproduced either, so
-//    with no m_pMainWnd this returns FALSE where retail may fall back to the
-//    active window.
 // Symbol: ?UpdateAccelTable@CKeyboardManager@@QEAAHPEAVCMultiDocTemplate@@PEAUHACCEL__@@PEAVCFrameWnd@@@Z
 extern "C" int MS_ABI impl__UpdateAccelTable_CKeyboardManager__QEAAHPEAVCMultiDocTemplate__PEAUHACCEL____PEAVCFrameWnd___Z(
     void* pThis, CMultiDocTemplate* pTemplate, HACCEL hAccelNew, CFrameWnd* pDefaultFrame) {
     (void)pThis;   // retail never reads `this`
     if (hAccelNew == nullptr) { ThrowInvalidArg(); return FALSE; }
 
-    if (pTemplate != nullptr) {
-        if (pDefaultFrame != nullptr) { ThrowInvalidArg(); return FALSE; }
-        // hAccelTable = pTemplate->m_hAccelTable reads as NULL (see DEVIATIONS).
-        ThrowInvalidArg();
-        return FALSE;
+    if (pTemplate) {
+        HACCEL previous = pTemplate->m_hAccelTable;
+        if (pDefaultFrame || !previous) { ThrowInvalidArg(); return FALSE; }
+        if (previous == hAccelNew) return TRUE;
+        pTemplate->m_hAccelTable = hAccelNew;
+        for (auto pos = pTemplate->m_docList.GetHeadPosition(); pos.pNode;) {
+            auto* doc = static_cast<CDocument*>(pTemplate->m_docList.GetNext(pos));
+            if (!doc) continue;
+            for (auto viewPos = doc->m_viewList.GetHeadPosition(); viewPos.pNode;) {
+                auto* view = static_cast<CView*>(doc->m_viewList.GetNext(viewPos));
+                auto* frame = view ? view->GetParentFrame() : nullptr;
+                if (frame && frame->m_hAccelTable == previous) frame->m_hAccelTable = hAccelNew;
+            }
+        }
+        ::DestroyAcceleratorTable(previous);
+        return TRUE;
     }
 
     if (pDefaultFrame == nullptr) {
@@ -555,8 +523,9 @@ extern "C" int MS_ABI impl__UpdateAccelTable_CKeyboardManager__QEAAHPEAVCMultiDo
     }
 
     HACCEL hAccelTable = pDefaultFrame->m_hAccelTable;
+    if (!hAccelTable) return FALSE;
+    if (hAccelTable == hAccelNew) return TRUE;
     pDefaultFrame->m_hAccelTable = hAccelNew;
-    if (hAccelTable == nullptr) return FALSE;
 
     ::DestroyAcceleratorTable(hAccelTable);
     return TRUE;
@@ -589,4 +558,73 @@ extern "C" int MS_ABI impl__UpdateAccelTable_CKeyboardManager__QEAAHPEAVCMultiDo
         return FALSE;
     }
     return TRUE;
+}
+
+
+namespace {
+template<class Operation>
+void ForEachShortcutTable(CFrameWnd* frame, Operation operation) {
+    auto* app = impl__AfxGetApp__YAPEAVCWinApp__XZ();
+    if (app) {
+        auto pos = impl__GetFirstDocTemplatePosition_CWinApp__QEBAPEAU__POSITION__XZ(app);
+        while (pos) {
+            auto* doc = impl__GetNextDocTemplate_CWinApp__QEBAPEAVCDocTemplate__AEAPEAU__POSITION___Z(app, &pos);
+            if (!doc || !doc->IsKindOf(CMultiDocTemplate::GetThisClass())) continue;
+            auto* type = static_cast<CMultiDocTemplate*>(doc);
+            if (type->m_hAccelTable && type->m_nIDResource)
+                operation(type, nullptr, type->m_nIDResource, type->m_hAccelTable);
+        }
+    }
+    if (!frame) {
+        auto* thread = impl__AfxGetThread__YAPEAVCWinThread__XZ();
+        auto* window = thread ? impl__GetMainWnd_CWinThread__UEAAPEAVCWnd__XZ(thread) : nullptr;
+        if (window && window->IsKindOf(CFrameWnd::GetThisClass())) frame = static_cast<CFrameWnd*>(window);
+    }
+    if (frame && frame->m_hAccelTable) operation(nullptr, frame, 0, frame->m_hAccelTable);
+}
+
+CString KeyboardPath(LPCWSTR profile) {
+    alignas(CString) unsigned char storage[sizeof(CString)];
+    auto* path = impl__AFXGetRegPath__YA_AV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL__PEB_W0_Z(
+        reinterpret_cast<CString*>(storage), L"KeyboardManager", profile);
+    CString result(std::move(*path));
+    path->~CString();
+    return result;
+}
+}
+
+void CKeyboardManager::ResetAll() {
+    ForEachShortcutTable(nullptr, [this](CMultiDocTemplate* type, CFrameWnd* frame, UINT id, HACCEL) {
+        if (frame) id = frame->m_nIDHelp;
+        if (!id) return;
+        auto name = MAKEINTRESOURCEW(id);
+        HINSTANCE module = impl__AfxFindResourceHandle__YAPEAUHINSTANCE____PEB_W0_Z(name, RT_ACCELERATOR);
+        HACCEL replacement = ::LoadAcceleratorsW(module, name);
+        if (replacement)
+            impl__UpdateAccelTable_CKeyboardManager__QEAAHPEAVCMultiDocTemplate__PEAUHACCEL____PEAVCFrameWnd___Z(
+                this, type, replacement, frame);
+    });
+}
+
+BOOL CKeyboardManager::LoadState(LPCWSTR profile, CFrameWnd* frame) {
+    CString path = KeyboardPath(profile);
+    ForEachShortcutTable(frame, [&](CMultiDocTemplate* type, CFrameWnd* owner, UINT id, HACCEL) {
+        HACCEL replacement = nullptr;
+        if (!impl__LoadAcceleratorState_CKeyboardManager__IEAAHPEB_WIAEAPEAUHACCEL_____Z(
+                this, path.GetString(), id, &replacement)) return;
+        if (!impl__UpdateAccelTable_CKeyboardManager__QEAAHPEAVCMultiDocTemplate__PEAUHACCEL____PEAVCFrameWnd___Z(
+                this, type, replacement, owner))
+            ::DestroyAcceleratorTable(replacement);
+    });
+    return TRUE;
+}
+
+BOOL CKeyboardManager::SaveState(LPCWSTR profile, CFrameWnd* frame) {
+    CString path = KeyboardPath(profile);
+    BOOL result = TRUE;
+    ForEachShortcutTable(frame, [&](CMultiDocTemplate*, CFrameWnd*, UINT id, HACCEL table) {
+        if (!impl__SaveAcceleratorState_CKeyboardManager__IEAAHPEB_WIPEAUHACCEL_____Z(
+                this, path.GetString(), id, table)) result = FALSE;
+    });
+    return result;
 }

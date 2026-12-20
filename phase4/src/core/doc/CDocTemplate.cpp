@@ -21,10 +21,7 @@ extern "C" void MS_ABI impl___0CDocTemplate__IEAA_IPEAUCRuntimeClass__00_Z(
 // Destructor
 // Symbol: ??1CDocTemplate@@UEAA@XZ
 extern "C" void MS_ABI impl___1CDocTemplate__UEAA_XZ(CDocTemplate* pThis) {
-    if (!pThis) return;
-    while (pThis->m_pFirstDoc)
-        pThis->CDocTemplate::RemoveDocument(pThis->m_pFirstDoc);
-    g_templateExtraStates.erase(pThis);
+    if (pThis) pThis->CDocTemplate::~CDocTemplate();
 }
 // CreateNewDocument
 // Symbol: ?CreateNewDocument@CDocTemplate@@UEAAPEAVCDocument@@XZ
@@ -144,13 +141,16 @@ extern "C" void MS_ABI impl__AddDocument_CDocTemplate__UEAAXPEAVCDocument___Z(
 
 void CDocTemplate::AddDocument(CDocument* document) {
     if (!document || document->m_pDocTemplate == this) return;
-    if (auto* previous = document->m_pDocTemplate) previous->RemoveDocument(document);
-
+    if (auto* previous = document->m_pDocTemplate)
+        previous->CDocTemplate::RemoveDocument(document);
+    auto& state = g_templateExtraStates[this];
+    if (state.single) {
+        if (auto* old = state.single->m_pOnlyDoc) old->m_pDocTemplate = nullptr;
+        state.single->m_pOnlyDoc = document;
+    } else {
+        state.Documents().AddTail(document);
+    }
     document->m_pDocTemplate = this;
-    document->m_pNextDoc = nullptr;
-    if (m_pLastDoc) m_pLastDoc->m_pNextDoc = document;
-    else m_pFirstDoc = document;
-    m_pLastDoc = document;
 }
 
 // Symbol: ?RemoveDocument@CDocTemplate@@UEAAXPEAVCDocument@@@Z
@@ -162,19 +162,15 @@ extern "C" void MS_ABI impl__RemoveDocument_CDocTemplate__UEAAXPEAVCDocument___Z
 
 void CDocTemplate::RemoveDocument(CDocument* document) {
     if (!document || document->m_pDocTemplate != this) return;
-    CDocument* previous = nullptr;
-    for (auto* current = m_pFirstDoc; current; current = current->m_pNextDoc) {
-        if (current != document) {
-            previous = current;
-            continue;
-        }
-        if (previous) previous->m_pNextDoc = current->m_pNextDoc;
-        else m_pFirstDoc = current->m_pNextDoc;
-        if (m_pLastDoc == current) m_pLastDoc = previous;
-        document->m_pNextDoc = nullptr;
-        document->m_pDocTemplate = nullptr;
-        return;
+    auto& state = g_templateExtraStates[this];
+    if (state.single) {
+        if (state.single->m_pOnlyDoc == document) state.single->m_pOnlyDoc = nullptr;
+    } else {
+        auto& documents = state.Documents();
+        auto pos = documents.Find(document);
+        if (pos.pNode) documents.RemoveAt(pos);
     }
+    document->m_pDocTemplate = nullptr;
 }
 // InitialUpdateFrame
 // Symbol: ?InitialUpdateFrame@CDocTemplate@@UEAAXPEAVCFrameWnd@@PEAVCDocument@@H@Z
@@ -221,7 +217,7 @@ extern "C" CRuntimeClass* MS_ABI impl__GetRuntimeClass_CDocTemplate__UEBAPEAUCRu
 extern "C" CRuntimeClass* MS_ABI impl__GetThisClass_CDocTemplate__SAPEAUCRuntimeClass__XZ() { return &CDocTemplate::classCDocTemplate; }
 // CDocTemplate residuals.
 // Symbol: ?LoadTemplate@CDocTemplate@@UEAAXXZ
-extern "C" void MS_ABI impl__LoadTemplate_CDocTemplate__UEAAXXZ(CDocTemplate* pThis) { if (pThis) { CString s; (void)pThis->GetDocString(s, kDocName); } }
+extern "C" void MS_ABI impl__LoadTemplate_CDocTemplate__UEAAXXZ(CDocTemplate* pThis) { if (pThis && pThis->m_nIDResource) pThis->m_strDocStrings.LoadString(pThis->m_nIDResource); }
 // Symbol: ?SaveAllModified@CDocTemplate@@UEAAHXZ
 extern "C" int MS_ABI impl__SaveAllModified_CDocTemplate__UEAAHXZ(CDocTemplate* pThis) { if (!pThis) return FALSE; for (void* pos=pThis->GetFirstDocPosition(); pos;) { CDocument* d=pThis->GetNextDoc(pos); if (d && !d->SaveModified()) return FALSE; } return TRUE; }
 // Symbol: ?CloseAllDocuments@CDocTemplate@@UEAAXH@Z
@@ -252,6 +248,10 @@ extern "C" void MS_ABI impl__SetContainerInfo_CDocTemplate__QEAAXI_Z(CDocTemplat
 void CDocTemplate::SetContainerInfo(UINT id) {
     auto menu = LoadOleMenu(id);
     auto& state = g_templateExtraStates[this];
+    m_nIDContainerResource = id;
+    m_hMenuInPlace = menu.get();
+    m_hAccelInPlace = id ? ::LoadAcceleratorsW(impl__AfxFindResourceHandle__YAPEAUHINSTANCE____PEB_W0_Z(
+        MAKEINTRESOURCEW(id), RT_ACCELERATOR), MAKEINTRESOURCEW(id)) : nullptr;
     state.containerId = id;
     state.containerMenu = std::move(menu);
 }
@@ -273,6 +273,13 @@ void CDocTemplate::SetServerInfo(UINT embeddingId, UINT inPlaceId,
                                  CRuntimeClass* frameClass, CRuntimeClass* viewClass) {
     auto menu = LoadOleMenu(inPlaceId);
     auto& state = g_templateExtraStates[this];
+    m_nIDEmbeddingResource = embeddingId;
+    m_nIDServerResource = inPlaceId;
+    m_pOleFrameClass = frameClass;
+    m_pOleViewClass = viewClass;
+    m_hMenuInPlaceServer = menu.get();
+    m_hAccelInPlaceServer = inPlaceId ? ::LoadAcceleratorsW(impl__AfxFindResourceHandle__YAPEAUHINSTANCE____PEB_W0_Z(
+        MAKEINTRESOURCEW(inPlaceId), RT_ACCELERATOR), MAKEINTRESOURCEW(inPlaceId)) : nullptr;
     state.oleEmbeddingId = embeddingId;
     state.oleInPlaceServerId = inPlaceId;
     state.oleFrameClass = frameClass;
@@ -280,7 +287,7 @@ void CDocTemplate::SetServerInfo(UINT embeddingId, UINT inPlaceId,
     state.serverMenu = std::move(menu);
 }
 // Symbol: ?SetPreviewInfo@CDocTemplate@@QEAAXIPEAUCRuntimeClass@@0@Z
-extern "C" void MS_ABI impl__SetPreviewInfo_CDocTemplate__QEAAXIPEAUCRuntimeClass__0_Z(CDocTemplate* pThis, unsigned int id, CRuntimeClass* viewClass, CRuntimeClass* frameClass) { if (pThis) { auto& s=g_templateExtraStates[pThis]; s.previewId=id; s.previewViewClass=viewClass; s.previewFrameClass=frameClass; } }
+extern "C" void MS_ABI impl__SetPreviewInfo_CDocTemplate__QEAAXIPEAUCRuntimeClass__0_Z(CDocTemplate* pThis, unsigned int id, CRuntimeClass* viewClass, CRuntimeClass* frameClass) { if (pThis) { pThis->m_nIDPreviewResource = id; pThis->m_pPreviewViewClass = viewClass; pThis->m_pPreviewFrameClass = frameClass; } }
 // Symbol: ?CreatePreviewFrame@CDocTemplate@@QEAAPEAVCFrameWnd@@PEAVCWnd@@PEAVCDocument@@@Z
 extern "C" CFrameWnd* MS_ABI impl__CreatePreviewFrame_CDocTemplate__QEAAPEAVCFrameWnd__PEAVCWnd__PEAVCDocument___Z(CDocTemplate* pThis, CWnd*, CDocument* doc) { return pThis ? pThis->CreateNewFrame(doc, nullptr) : nullptr; }
 // Symbol: ?CreateOleFrame@CDocTemplate@@QEAAPEAVCFrameWnd@@PEAVCWnd@@PEAVCDocument@@H@Z
@@ -308,20 +315,24 @@ CFrameWnd* CDocTemplate::CreateOleFrame(CWnd* parent, CDocument* document, BOOL 
     if (!frame->LoadFrame(frameId, WS_CHILD | WS_CLIPSIBLINGS, parent, &context)) return nullptr;
     return static_cast<CFrameWnd*>(owner.Release());
 }
-CDocTemplate::CDocTemplate(unsigned int nIDResource, CRuntimeClass* pDocClass,
-                           CRuntimeClass* pFrameClass, CRuntimeClass* pViewClass) {
-    impl___0CDocTemplate__QEAA_IPEAUCRuntimeClass__00_Z(
-        this, nIDResource, pDocClass, pFrameClass, pViewClass);
+static_assert(sizeof(CDocTemplate) == 0xf0 && offsetof(CDocTemplate, m_nIDResource) == 0x98);
+static_assert(offsetof(CDocTemplate, m_pDocClass) == 0xb0);
+static_assert(offsetof(CDocTemplate, m_strDocStrings) == 0xe8);
+
+CDocTemplate::CDocTemplate(unsigned int id, CRuntimeClass* docClass,
+                           CRuntimeClass* frameClass, CRuntimeClass* viewClass)
+    : m_nIDResource(id), m_pDocClass(docClass), m_pFrameClass(frameClass), m_pViewClass(viewClass) {
+    if (id) m_strDocStrings.LoadString(id);
 }
-CDocTemplate::CDocTemplate() {
-    m_nIDResource = 0;
-    m_pDocClass = nullptr;
-    m_pFrameClass = nullptr;
-    m_pViewClass = nullptr;
-    m_pFirstDoc = nullptr;
-    m_pLastDoc = nullptr;
+CDocTemplate::CDocTemplate() = default;
+CDocTemplate::~CDocTemplate() {
+    auto entry = g_templateExtraStates.find(this);
+    if (entry == g_templateExtraStates.end()) return;
+    auto& documents = entry->second.baseDocuments;
+    while (!documents.IsEmpty())
+        static_cast<CDocument*>(documents.RemoveHead())->m_pDocTemplate = nullptr;
+    g_templateExtraStates.erase(entry);
 }
-CDocTemplate::~CDocTemplate() { impl___1CDocTemplate__UEAA_XZ(this); }
 CDocument* CDocTemplate::CreateNewDocument() { return impl__CreateNewDocument_CDocTemplate__UEAAPEAVCDocument__XZ(this); }
 CFrameWnd* CDocTemplate::CreateNewFrame(CDocument* pDoc, CFrameWnd* pOther) { return impl__CreateNewFrame_CDocTemplate__UEAAPEAVCFrameWnd__PEAVCDocument__PEAV2__Z(this, pDoc, pOther); }
 int CDocTemplate::CreateAndReplaceFrame(CFrameWnd* pFrame, CDocument* pDoc) {

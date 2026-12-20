@@ -2649,10 +2649,7 @@ extern "C" void* MS_ABI impl__GroupCaptionHitTest_CMFCTasksPane__MEBAPEAVCMFCTas
 //   } catch (...) { }                     // handler resumes at 0x14a0d0 -- the common tail
 //   if (lpbData != NULL) free(lpbData);                                       // IAT 0x2c74e8
 //   return CPane::LoadState(lpszProfileName, nIndex, uiID);                   // 0xa1ca0
-// Deviations: as SaveState; the catch arm is CException* (deleted), matching
-// docking/CDockingManager.cpp; the buffer is released with ::LocalFree because
-// OpenMFC's CSettingsStore::Read allocates it with LocalAlloc (see
-// customize/CMouseManager.cpp's LoadState).
+// The settings store transfers ownership of the byte array to the caller.
 // Symbol: ?LoadState@CMFCTasksPane@@UEAAHPEB_WHI@Z
 extern "C" int MS_ABI impl__LoadState_CMFCTasksPane__UEAAHPEB_WHI_Z(CMFCTasksPane* pThis, const wchar_t* lpszProfileName, int nIndex, unsigned int uiID) {
     if (pThis == nullptr) return FALSE;
@@ -2676,7 +2673,7 @@ extern "C" int MS_ABI impl__LoadState_CMFCTasksPane__UEAAHPEB_WHI_Z(CMFCTasksPan
         } catch (CException* e) {
             e->Delete();
         }
-        if (lpbData != nullptr) ::LocalFree(lpbData);
+        delete[] lpbData;
     }
     return impl__LoadState_CPane__UEAAHPEB_WHI_Z(reinterpret_cast<CPane*>(pThis), lpszProfileName, nIndex, uiID);
 }

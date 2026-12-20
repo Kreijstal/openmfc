@@ -2720,9 +2720,6 @@ public:
     void ResetAll();
     BOOL LoadState(const wchar_t* lpszProfileName = nullptr, CFrameWnd* pDefaultFrame = nullptr);
     BOOL SaveState(const wchar_t* lpszProfileName = nullptr, CFrameWnd* pDefaultFrame = nullptr);
-
-protected:
-    char _keyboardmanager_padding[64];
 };
 
 class CMFCToolTipInfo {

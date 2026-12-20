@@ -3627,21 +3627,30 @@ public:
 public:
     CString m_strTitle;           // Document title
     CString m_strPathName;        // Full path to document file
-    int m_bModified;              // Modified flag
-    int m_bAutoDelete;            // Auto-delete flag
-
-    // View list (simplified - real MFC uses CPtrList)
-    CView* m_pFirstView;          // First view in list
-    CView* m_pLastView;           // Last view in list
-
-    // For template's document list
-    CDocument* m_pNextDoc;        // Next document in template's list
-
-protected:
-    friend class CDocTemplate;
-    friend void __cdecl impl___0CDocument__QEAA_XZ(CDocument*);
     CDocTemplate* m_pDocTemplate = nullptr;
-    char _document_padding[264];
+    CPtrList m_viewList;
+    BOOL m_bModified = FALSE;
+    BOOL m_bFinalRelease = FALSE;
+    BOOL m_bOLELocked = FALSE;
+    HWND m_hWndHost = nullptr;
+    CRect m_rectHost{};
+    IStream* m_pStream = nullptr;
+    DWORD m_grfMode = 0;
+    CFrameWnd* m_pPreviewFrame = nullptr;
+    IUnknown* m_spUnkSite = nullptr;
+    CPtrList m_lstChunks;
+    void* m_posReadChunk = nullptr;
+    void* m_pDocumentAdapter = nullptr;
+    BOOL m_bAutoDelete = TRUE;
+    BOOL m_bEmbedded = FALSE;
+    BOOL m_bGetThumbnailMode = FALSE;
+    BOOL m_bPreviewHandlerMode = FALSE;
+    BOOL m_bSearchMode = FALSE;
+    COLORREF m_clrRichPreviewBackColor = RGB(255,255,255);
+    COLORREF m_clrRichPreviewTextColor = 0;
+    CFont m_lfRichPreviewFont;
+    void* m_previewInterfaces[5]{};
+    IUnknown* m_pPreviewHandlerSite = nullptr;
 };
 
 class CPreviewView;
@@ -4369,19 +4378,29 @@ public:
     virtual CDocument* GetNextDoc(void*& rPos) const;
     
 public:
-    CRuntimeClass* m_pDocClass;   // Document class
-    CRuntimeClass* m_pFrameClass; // Frame class
-    CRuntimeClass* m_pViewClass;  // View class
-    
-    unsigned int m_nIDResource;   // Resource ID for menu/icon/etc.
-    
-    // Document list (simplified)
-    CDocument* m_pFirstDoc;       // First document in list
-    CDocument* m_pLastDoc;        // Last document in list
-    
-protected:
-    // Padding for ABI compatibility
-    char _doctemplate_padding[128];
+    BOOL m_bAutoDelete = TRUE;
+    CObject* m_pAttachedFactory = nullptr;
+    CString m_strCLSID;
+    CLSID m_clsid{};
+    HMENU m_hMenuInPlace = nullptr;
+    HACCEL m_hAccelInPlace = nullptr;
+    HMENU m_hMenuEmbedding = nullptr;
+    HACCEL m_hAccelEmbedding = nullptr;
+    HMENU m_hMenuInPlaceServer = nullptr;
+    HACCEL m_hAccelInPlaceServer = nullptr;
+    UINT m_nIDResource = 0;
+    UINT m_nIDServerResource = 0;
+    UINT m_nIDEmbeddingResource = 0;
+    UINT m_nIDContainerResource = 0;
+    UINT m_nIDPreviewResource = 0;
+    CRuntimeClass* m_pDocClass = nullptr;
+    CRuntimeClass* m_pFrameClass = nullptr;
+    CRuntimeClass* m_pViewClass = nullptr;
+    CRuntimeClass* m_pOleFrameClass = nullptr;
+    CRuntimeClass* m_pOleViewClass = nullptr;
+    CRuntimeClass* m_pPreviewFrameClass = nullptr;
+    CRuntimeClass* m_pPreviewViewClass = nullptr;
+    CString m_strDocStrings;
 };
 
 // CSingleDocTemplate - Single document interface template
@@ -4402,10 +4421,7 @@ public:
     virtual void SetDefaultTitle(CDocument* pDocument) override;
     
 public:
-    CDocument* m_pOnlyDoc;        // Single document
-    
-protected:
-    // Padding for ABI compatibility
+    CDocument* m_pOnlyDoc = nullptr;
 };
 
 // CMultiDocTemplate - Multiple document interface template
@@ -4425,9 +4441,10 @@ public:
     virtual CDocument* GetNextDoc(void*& rPos) const override;
     virtual void SetDefaultTitle(CDocument* pDocument) override;
     
-protected:
-    // Padding for ABI compatibility
-    char _multidoctemplate_padding[80];
+    HMENU m_hMenuShared = nullptr;
+    HACCEL m_hAccelTable = nullptr;
+    CPtrList m_docList;
+    UINT m_nUntitledCount = 0;
 };
 
 //=============================================================================

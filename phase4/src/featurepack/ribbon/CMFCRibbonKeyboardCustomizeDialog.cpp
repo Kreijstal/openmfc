@@ -21,6 +21,10 @@ extern "C" unsigned int impl__AFX_WM_RESETKEYBOARD__3IA;
 extern "C" int MS_ABI impl__UpdateAccelTable_CKeyboardManager__QEAAHPEAVCMultiDocTemplate__PEAUHACCEL____PEAVCFrameWnd___Z(
     void*, CMultiDocTemplate*, HACCEL, CFrameWnd*);
 
+extern "C" void* MS_ABI impl__GetFirstDocTemplatePosition_CWinApp__QEBAPEAU__POSITION__XZ(const CWinApp*);
+extern "C" CDocTemplate* MS_ABI impl__GetNextDocTemplate_CWinApp__QEBAPEAVCDocTemplate__AEAPEAU__POSITION___Z(
+    const CWinApp*, void**);
+
 namespace {
 constexpr int kIdcAssignedToTitle = 0x4090;
 constexpr int kIdcNewShortcutKey = 0x4104;
@@ -111,7 +115,8 @@ static_assert(sizeof(KeyboardDialog) == 0xa30);
 
 // Keep the opening key map available for reset even when the frame uses
 // dynamically built accelerators without a resource ID.
-thread_local std::unordered_map<const KeyboardDialog*, std::vector<ACCEL>> initialKeys;
+using ViewKeys = std::unordered_map<CMultiDocTemplate*, std::vector<ACCEL>>;
+thread_local std::unordered_map<const KeyboardDialog*, ViewKeys> initialKeys;
 
 KeyboardDialog::~KeyboardDialog() {
     initialKeys.erase(this);
@@ -163,6 +168,22 @@ BOOL KeyboardDialog::OnInitDialog() {
     ::SendMessageW(categories.m_hWnd, LB_SETCURSEL, 0, 0);
     ::SendMessageW(views.m_hWnd, CB_RESETCONTENT, 0, 0);
     ::SendMessageW(views.m_hWnd, CB_ADDSTRING, 0, reinterpret_cast<LPARAM>(L"Default"));
+    if (const auto* app = AfxGetApp()) {
+        auto position = impl__GetFirstDocTemplatePosition_CWinApp__QEBAPEAU__POSITION__XZ(app);
+        while (position) {
+            auto* doc = impl__GetNextDocTemplate_CWinApp__QEBAPEAVCDocTemplate__AEAPEAU__POSITION___Z(
+                app, &position);
+            if (!doc || !doc->IsKindOf(CMultiDocTemplate::GetThisClass())) continue;
+            auto* view = static_cast<CMultiDocTemplate*>(doc);
+            if (!view->m_hAccelTable) continue;
+            CString caption;
+            if (!view->GetDocString(caption, 1) || caption.IsEmpty()) continue;
+            auto index = ::SendMessageW(views.m_hWnd, CB_ADDSTRING, 0,
+                                        reinterpret_cast<LPARAM>(caption.GetString()));
+            if (index >= 0)
+                ::SendMessageW(views.m_hWnd, CB_SETITEMDATA, index, reinterpret_cast<LPARAM>(view));
+        }
+    }
     ::SendMessageW(views.m_hWnd, CB_SETCURSEL, 0, 0);
     ChangeView();
     ChangeCategory();
@@ -194,15 +215,19 @@ void KeyboardDialog::ChangeView() {
         auto data = ::SendMessageW(views.m_hWnd, CB_GETITEMDATA, index, 0);
         if (data != CB_ERR) selectedTemplate = reinterpret_cast<CMultiDocTemplate*>(data);
     }
+    if (selectedTemplate) table = selectedTemplate->m_hAccelTable;
     int size = table ? ::CopyAcceleratorTableW(table, nullptr, 0) : 0;
     auto buffer = size ? std::make_unique<ACCEL[]>(size) : nullptr;
     if (size) size = ::CopyAcceleratorTableW(table, buffer.get(), size);
     delete[] entries;
     entries = buffer.release();
     count = size;
-    auto initial = initialKeys.try_emplace(this);
+    auto initial = initialKeys[this].try_emplace(selectedTemplate);
     if (initial.second && count) initial.first->second.assign(entries, entries + count);
-    if (frame && frame->m_hWnd) {
+    if (selectedTemplate && selectedTemplate->m_nIDResource) {
+        HICON icon = ::LoadIconW(AfxGetResourceHandle(), MAKEINTRESOURCEW(selectedTemplate->m_nIDResource));
+        ::SendMessageW(viewIcon.m_hWnd, STM_SETICON, reinterpret_cast<WPARAM>(icon), 0);
+    } else if (frame && frame->m_hWnd) {
         const auto icon = ::SendMessageW(frame->m_hWnd, WM_GETICON, ICON_SMALL, 0);
         ::SendMessageW(viewIcon.m_hWnd, STM_SETICON, icon, 0);
     }
@@ -276,20 +301,22 @@ void KeyboardDialog::AddKey(LPACCEL entry) {
 
 bool KeyboardDialog::Replace(std::unique_ptr<ACCEL[]> data, int size) {
     if (frame || selectedTemplate) {
-        HACCEL replacement = size ? ::CreateAcceleratorTableW(data.get(), size) : nullptr;
-        if (size && !replacement) return false;
-        if (selectedTemplate || (replacement && frame->m_hAccelTable)) {
-            if (!replacement ||
-                !impl__UpdateAccelTable_CKeyboardManager__QEAAHPEAVCMultiDocTemplate__PEAUHACCEL____PEAVCFrameWnd___Z(
+        auto& current = selectedTemplate ? selectedTemplate->m_hAccelTable : frame->m_hAccelTable;
+        // The manager updates all open document frames that share this table.
+        // A table with an inert entry lets it replace the last shortcut too.
+        ACCEL empty{};
+        HACCEL replacement = size ? ::CreateAcceleratorTableW(data.get(), size)
+                                  : current ? ::CreateAcceleratorTableW(&empty, 1) : nullptr;
+        if ((size || current) && !replacement) return false;
+        if (current) {
+            if (!impl__UpdateAccelTable_CKeyboardManager__QEAAHPEAVCMultiDocTemplate__PEAUHACCEL____PEAVCFrameWnd___Z(
                     impl__afxKeyboardManager__3PEAVCKeyboardManager__EA, selectedTemplate, replacement,
                     selectedTemplate ? nullptr : frame)) {
-                if (replacement) ::DestroyAcceleratorTable(replacement);
+                ::DestroyAcceleratorTable(replacement);
                 return false;
             }
         } else {
-            auto old = frame->m_hAccelTable;
-            frame->m_hAccelTable = replacement;
-            if (old) ::DestroyAcceleratorTable(old);
+            current = replacement;
         }
         table = replacement;
     }
@@ -330,10 +357,16 @@ void KeyboardDialog::Reset() {
     if (auto* manager = static_cast<CKeyboardManager*>(impl__afxKeyboardManager__3PEAVCKeyboardManager__EA))
         manager->ResetAll();
     if (auto it = initialKeys.find(this); it != initialKeys.end()) {
-        auto size = static_cast<int>(it->second.size());
-        auto data = size ? std::make_unique<ACCEL[]>(size) : nullptr;
-        if (size) std::copy(it->second.begin(), it->second.end(), data.get());
-        Replace(std::move(data), size);
+        auto* active = selectedTemplate;
+        for (const auto& view : it->second) {
+            selectedTemplate = view.first;
+            auto size = static_cast<int>(view.second.size());
+            auto data = size ? std::make_unique<ACCEL[]>(size) : nullptr;
+            if (size) std::copy(view.second.begin(), view.second.end(), data.get());
+            Replace(std::move(data), size);
+        }
+        selectedTemplate = active;
+        ChangeView();
     }
     if (frame && frame->m_hWnd && impl__AFX_WM_RESETKEYBOARD__3IA)
         ::SendMessageW(frame->m_hWnd, impl__AFX_WM_RESETKEYBOARD__3IA, 0, 0);

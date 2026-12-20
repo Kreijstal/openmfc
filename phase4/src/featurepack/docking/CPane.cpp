@@ -4,6 +4,7 @@
 #define OPENMFC_APPCORE_IMPL
 
 #include "detail/PaneContainerLayout.h"
+#include <memory>
 #include "detail/MultiPaneFrameSupport.h"
 #include "detail/MfccoreSupport.h"
 #include "detail/FeaturePackDockSite.h"
@@ -1421,10 +1422,6 @@ extern "C" int MS_ABI impl__IsTabbed_CPane__UEBAHXZ(const CPane* pThis) {
 // RectRecentDocked value is first read into m_rectSavedDockedRect (+0x3d8) and
 // then copied to the recent-slider rectangle (+0x308), regardless of the Read
 // result. It finally calls CBasePane::LoadState and returns that result.
-// This keeps the settings-store owner in static storage like CBasePane.cpp;
-// retail destroys its stack CSettingsStoreSP on return, which this translation
-// unit's existing settings-store support does not model. A local mutex serializes
-// this reused owner's mutable path across concurrent calls to this function.
 extern "C" int MS_ABI impl__LoadState_CPane__UEAAHPEB_WHI_Z(
     CPane* pThis, const wchar_t* lpszProfileName, int nIndex, unsigned int uiID) {
     if (pThis == nullptr) return FALSE;
@@ -1445,11 +1442,9 @@ extern "C" int MS_ABI impl__LoadState_CPane__UEAAHPEB_WHI_Z(
             &strSection, L"%sPane-%d%x", strProfile.GetString(), nIndex, uiID);
     }
 
-    static void* s_regSP[2] = {nullptr, nullptr};
-    static std::mutex s_regSPMutex;
-    std::lock_guard<std::mutex> regSPLock(s_regSPMutex);
-    void* pReg = impl__Create_CSettingsStoreSP__QEAAAEAVCSettingsStore__HH_Z(
-        static_cast<void*>(s_regSP), FALSE, TRUE);
+    void* slots[2]{};
+    void* pReg = impl__Create_CSettingsStoreSP__QEAAAEAVCSettingsStore__HH_Z(slots, FALSE, TRUE);
+    std::unique_ptr<CObject> owner(static_cast<CObject*>(pReg));
     if (pReg == nullptr ||
         !impl__Open_CSettingsStore__UEAAHPEB_W_Z(pReg, strSection.GetString())) {
         return FALSE;
@@ -2480,43 +2475,12 @@ extern "C" void MS_ABI impl__RemoveFromMiniframe_CPane__MEAAXPEAVCWnd__W4AFX_DOC
 //    Unicode build formats a wide string.  OpenMFC's CString::Format
 //    (include/openmfc/afxstr.h) is a plain vswprintf and does not implement
 //    %Ts, so the already-expanded form is used.
-//  * retail builds the CSettingsStoreSP on the stack and destroys the owned
-//    store on the way out -- the instructions at 0xa2768..0xa277d inside
-//    SaveState (entry mfc140 0xa24e0) reload the owner's first quadword and
-//    call the store's vtable slot 1 with the flag 1, i.e. the scalar
-//    deleting destructor.  OpenMFC cannot reproduce that here: the
-//    store comes from CSettingsStore::CreateObject, which allocates with
-//    ::operator new (phase4/src/detail/DyncreateFactoriesSupport.h:54), so
-//    releasing it needs ::operator delete -- and checkfile.sh's link audit
-//    rejects the new `_ZdlPv` reference that would introduce into this
-//    object.  The 16-byte owner object is therefore hand-rolled as a
-//    function-local static (retail zeroes both quadwords of its stack one,
-//    which is the static's initial state) and one store is created and reused
-//    instead of one per call.
-//    That reuse is NOT transparent, and the code below compensates for it.
-//    OpenMFC's CSettingsStore::CreateKey (phase4/src/core/app/CSettingsStore.cpp:33)
-//    does `state.path = NormalizeSettingPath(state.path, key)` -- it APPENDS
-//    the key to whatever path the store already carries, it does not replace
-//    it.  On a fresh store the path is empty and CreateKey yields
-//    "Software\OpenMFC\<section>"; on the reused static the second and every
-//    later SaveState would nest one section inside the previous one and write
-//    the pane's values somewhere no reader looks.  Open(_T("")) resets the
-//    path to "Software\OpenMFC" (NormalizeSettingPath's empty-base default),
-//    which is byte-for-byte the state a freshly constructed store is in, so
-//    the CreateKey below produces the same path a per-call store would.
-//    However, concurrent calls now share this store object's mutable path, so
-//    one call can redirect another call's key. The global settings maps are
-//    also unsynchronized; this static-store reuse adds a path race and is not
-//    thread-safe.
 //  * IsFloating and GetCurrentAlignment are reached through the exported
 //    CBasePane implementations rather than by virtual dispatch, so a derived
 //    override is not seen.  For GetCurrentAlignment that is not a behavioural
 //    change for a plain dock site: slot 103 of the retail CDockSite vftable
 //    (mfc140 0x2e4388) is ?GetCurrentAlignment@CBasePane@@UEBAKXZ itself.
 //
-// Note that OpenMFC's CSettingsStore (phase4/src/core/app/CSettingsStore.cpp)
-// is an in-memory map keyed by path, not the Windows registry, so what this
-// writes is only visible to CSettingsStore readers in the same process.
 extern "C" int MS_ABI impl__SaveState_CPane__UEAAHPEB_WHI_Z(
     CPane* pThis, const wchar_t* lpszProfileName, int nIndex, unsigned int uiID) {
     if (pThis == nullptr) return FALSE;
@@ -2536,16 +2500,9 @@ extern "C" int MS_ABI impl__SaveState_CPane__UEAAHPEB_WHI_Z(
         strSection.Format(L"%sPane-%d%x", strProfileName.GetString(), nIndex, uiID);
     }
 
-    static void* s_regSP[2] = { nullptr, nullptr };   // the hand-rolled CSettingsStoreSP
-    void* pReg = impl__Create_CSettingsStoreSP__QEAAAEAVCSettingsStore__HH_Z(
-        static_cast<void*>(s_regSP), FALSE, FALSE);
-    if (pReg != nullptr) {
-        // Put the reused store back into the state a fresh one would be in --
-        // CreateKey appends to the stored path rather than replacing it.  See
-        // the note above.
-        (void)impl__Open_CSettingsStore__UEAAHPEB_W_Z(pReg, L"");
-    }
-
+    void* slots[2]{};
+    void* pReg = impl__Create_CSettingsStoreSP__QEAAAEAVCSettingsStore__HH_Z(slots, FALSE, FALSE);
+    std::unique_ptr<CObject> owner(static_cast<CObject*>(pReg));
     if (pReg != nullptr &&
         impl__CreateKey_CSettingsStore__UEAAHPEB_W_Z(pReg, strSection.GetString())) {
         CRecentDockSiteInfoLayout& recent = pThis->m_recentDockInfo.m_layout;

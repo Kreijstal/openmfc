@@ -80,24 +80,7 @@ struct ToolTipInfoState {
 };
 } } }
 
-namespace openmfc { namespace detail { namespace collectionsstrings {
-struct SettingsValue {
-    enum Kind { String, Dword, Binary, Rect, ObjectPtr } kind = String;
-    CString stringValue;
-    unsigned long dwordValue = 0;
-    std::vector<unsigned char> binaryValue;
-    CRect rectValue;
-    void* objectValue = nullptr;
-};
-} } }
 
-namespace openmfc { namespace detail { namespace collectionsstrings {
-struct SettingsStoreState {
-    std::wstring path;
-    bool open = false;
-    bool readOnly = false;
-};
-} } }
 
 namespace openmfc { namespace detail { namespace collectionsstrings {
 struct TabViewEntry {
@@ -155,12 +138,6 @@ namespace openmfc { namespace detail { namespace collectionsstrings {
 extern std::map<void*, ToolTipInfoState> g_toolTipInfoStates;
 } } }
 namespace openmfc { namespace detail { namespace collectionsstrings {
-extern std::map<void*, SettingsStoreState> g_settingsStoreStates;
-} } }
-namespace openmfc { namespace detail { namespace collectionsstrings {
-extern std::map<std::wstring, std::map<std::wstring, SettingsValue>> g_settingsStoreValues;
-} } }
-namespace openmfc { namespace detail { namespace collectionsstrings {
 extern std::map<void*, TabViewState> g_tabViewStates;
 } } }
 namespace openmfc { namespace detail { namespace collectionsstrings {
@@ -202,13 +179,7 @@ namespace openmfc { namespace detail { namespace collectionsstrings {
 bool ParseBoolText(const wchar_t* text, int* value);
 } } }
 
-namespace openmfc { namespace detail { namespace collectionsstrings {
-std::wstring NormalizeSettingPath(const std::wstring& base, const wchar_t* child = nullptr);
-} } }
 
-namespace openmfc { namespace detail { namespace collectionsstrings {
-std::map<std::wstring, SettingsValue>& CurrentSettingsValues(void* self);
-} } }
 
 namespace openmfc { namespace detail { namespace collectionsstrings {
 bool ParseKeyValueList(const wchar_t* text, std::map<std::wstring, std::wstring>* values, std::vector<std::wstring>* positional = nullptr);

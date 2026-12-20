@@ -3,7 +3,8 @@
 
 // CSettingsStoreSP static runtime-class storage.
 
-#include "openmfc/afxwin.h"
+#define OPENMFC_APPCORE_IMPL
+#include "detail/SettingsStore.h"
 
 #ifdef __GNUC__
   #define MS_ABI __attribute__((ms_abi))
@@ -76,12 +77,11 @@ extern "C" void* MS_ABI impl__Create_CSettingsStoreSP__QEAAAEAVCSettingsStore__H
         *ppRegistry = pNew;
 
         if (pNew != nullptr) {
-            unsigned char* r = reinterpret_cast<unsigned char*>(pNew);
-            *reinterpret_cast<int*>(r + 0x28) = bReadOnly;
-            *reinterpret_cast<int*>(r + 0x2C) = bAdmin;
-            *reinterpret_cast<void**>(r + 0x08) =
-                bAdmin ? static_cast<void*>(HKEY_LOCAL_MACHINE) : static_cast<void*>(HKEY_CURRENT_USER);
-            *reinterpret_cast<DWORD_PTR*>(r + 0x30) = *reinterpret_cast<DWORD_PTR*>(self + 8);
+            auto* store = static_cast<CSettingsStore*>(pNew);
+            store->m_bReadOnly = bReadOnly;
+            store->m_bAdmin = bAdmin;
+            store->m_hKey = bAdmin ? HKEY_LOCAL_MACHINE : HKEY_CURRENT_USER;
+            store->m_dwUserData = *reinterpret_cast<DWORD_PTR*>(self + 8);
         }
     }
     return *ppRegistry;

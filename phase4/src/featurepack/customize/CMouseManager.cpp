@@ -698,9 +698,7 @@ extern "C" void MS_ABI impl__GetViewNames_CMouseManager__QEBAXAEAVCStringList___
 // Deviations: (1) the catch arms (file header).  (2) Open/Read are called through their
 // exported thunks, not the store's vtable, so a CSettingsStore subclass installed with
 // CSettingsStoreSP::SetRuntimeClass is not dispatched to (as in CMFCToolBar.cpp).
-// (3) The buffer is released with ::LocalFree, not free: OpenMFC's
-// CSettingsStore::Read (core/app/CSettingsStore.cpp) allocates it with LocalAlloc, and
-// freeing that with the CRT would corrupt the heap.
+// The settings store transfers ownership of the byte array to the caller.
 // Symbol: ?LoadState@CMouseManager@@QEAAHPEB_W@Z
 extern "C" int MS_ABI impl__LoadState_CMouseManager__QEAAHPEB_W_Z(void* pThis, const wchar_t* lpszProfileName) {
     if (Live(pThis) == nullptr) return FALSE;
@@ -725,7 +723,7 @@ extern "C" int MS_ABI impl__LoadState_CMouseManager__QEAAHPEB_W_Z(void* pThis, c
         impl___1CArchive__QEAA_XZ(pAr);
         impl___1CMemFile__UEAA_XZ(pFile);
     }
-    if (lpbData != nullptr) ::LocalFree(lpbData);
+    delete[] lpbData;
     return bResult;
 }
 

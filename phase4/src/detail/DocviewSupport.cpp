@@ -35,72 +35,43 @@ extern "C" const wchar_t* MS_ABI impl__GetPathName_CDocument__UEBAPEB_WXZ(
 extern "C" void MS_ABI impl__AddView_CDocument__UEAAXPEAVCView___Z(
     CDocument* pThis, CView* pView)
 {
-    if (!pThis || !pView) return;
-
-    // Set view's document
+    if (!pThis || !pView || pThis->m_viewList.Find(pView).pNode) return;
+    if (pView->m_pDocument && pView->m_pDocument != pThis)
+        pView->m_pDocument->CDocument::RemoveView(pView);
+    pThis->m_viewList.AddTail(pView);
     pView->m_pDocument = pThis;
-    NextView(pView) = nullptr;
-
-    // Add to end of list
-    if (!pThis->m_pFirstView) {
-        pThis->m_pFirstView = pView;
-        pThis->m_pLastView = pView;
-    } else {
-        NextView(pThis->m_pLastView) = pView;
-        pThis->m_pLastView = pView;
-    }
 }
 extern "C" void MS_ABI impl__RemoveView_CDocument__UEAAXPEAVCView___Z(
     CDocument* pThis, CView* pView)
 {
     if (!pThis || !pView) return;
-
-    // Find and remove from list
-    CView* pPrev = nullptr;
-    CView* pCur = pThis->m_pFirstView;
-    while (pCur) {
-        if (pCur == pView) {
-            if (pPrev) {
-                NextView(pPrev) = NextView(pCur);
-            } else {
-                pThis->m_pFirstView = NextView(pCur);
-            }
-            if (pThis->m_pLastView == pView) {
-                pThis->m_pLastView = pPrev;
-            }
-            pView->m_pDocument = nullptr;
-            ForgetView(pView);
-            break;
-        }
-        pPrev = pCur;
-        pCur = NextView(pCur);
-    }
+    auto pos = pThis->m_viewList.Find(pView);
+    if (!pos.pNode) return;
+    pThis->m_viewList.RemoveAt(pos);
+    if (pView->m_pDocument == pThis) pView->m_pDocument = nullptr;
 }
 extern "C" void* MS_ABI impl__GetFirstViewPosition_CDocument__UEBAPEAXXZ(
     const CDocument* pThis)
 {
-    return pThis ? pThis->m_pFirstView : nullptr;
+    return pThis ? pThis->m_viewList.GetHeadPosition().pNode : nullptr;
 }
 extern "C" CView* MS_ABI impl__GetNextView_CDocument__UEBAPEAVCView__AEAPEAX_Z(
     const CDocument* pThis, void*& pos)
 {
     if (!pThis || !pos) return nullptr;
-
-    CView* pView = static_cast<CView*>(pos);
-    pos = NextView(pView);
-    return pView;
+    CPtrList::POSITION current;
+    current.pNode = static_cast<decltype(current.pNode)>(pos);
+    auto* view = static_cast<CView*>(pThis->m_viewList.GetNext(current));
+    pos = current.pNode;
+    return view;
 }
 extern "C" void MS_ABI impl__UpdateAllViews_CDocument__UEAAXPEAVCView__KPEAVCObject___Z(
     CDocument* pThis, CView* pSender, LPARAM lHint, CObject* pHint)
 {
     if (!pThis) return;
-
-    CView* pView = pThis->m_pFirstView;
-    while (pView) {
-        if (pView != pSender) {
-            pView->OnUpdate(pSender, lHint, pHint);
-        }
-        pView = NextView(pView);
+    for (auto pos = pThis->m_viewList.GetHeadPosition(); pos.pNode;) {
+        auto* view = static_cast<CView*>(pThis->m_viewList.GetNext(pos));
+        if (view && view != pSender) view->OnUpdate(pSender, lHint, pHint);
     }
 }
 extern "C" void MS_ABI impl__Serialize_CDocument__UEAAXAEAVCArchive___Z(
@@ -310,13 +281,7 @@ extern "C" void MS_ABI impl___0CDocTemplate__QEAA_IPEAUCRuntimeClass__00_Z(
     CDocTemplate* pThis, unsigned int nIDResource,
     CRuntimeClass* pDocClass, CRuntimeClass* pFrameClass, CRuntimeClass* pViewClass)
 {
-    if (!pThis) return;
-    pThis->m_nIDResource = nIDResource;
-    pThis->m_pDocClass = pDocClass;
-    pThis->m_pFrameClass = pFrameClass;
-    pThis->m_pViewClass = pViewClass;
-    pThis->m_pFirstDoc = nullptr;
-    pThis->m_pLastDoc = nullptr;
+    if (pThis) new (pThis) CDocTemplate(nIDResource, pDocClass, pFrameClass, pViewClass);
 }
 extern "C" CDocument* MS_ABI impl__OpenDocumentFile_CDocTemplate__UEAAPEAVCDocument__PEB_WH_Z(
     CDocTemplate* pThis, const wchar_t* lpszPathName, int bMakeVisible)
@@ -355,16 +320,27 @@ extern "C" CDocument* MS_ABI impl__OpenDocumentFile_CDocTemplate__UEAAPEAVCDocum
 extern "C" void* MS_ABI impl__GetFirstDocPosition_CDocTemplate__UEBAPEAXXZ(
     const CDocTemplate* pThis)
 {
-    return pThis ? pThis->m_pFirstDoc : nullptr;
+    if (!pThis) return nullptr;
+    auto it = g_templateExtraStates.find(pThis);
+    if (it == g_templateExtraStates.end()) return nullptr;
+    auto& state = it->second;
+    if (state.single) return state.single->m_pOnlyDoc ? reinterpret_cast<void*>(INT_PTR(-1)) : nullptr;
+    return state.Documents().GetHeadPosition().pNode;
 }
 extern "C" CDocument* MS_ABI impl__GetNextDoc_CDocTemplate__UEBAPEAVCDocument__AEAPEAX_Z(
     const CDocTemplate* pThis, void*& pos)
 {
     if (!pThis || !pos) return nullptr;
-
-    CDocument* pDoc = static_cast<CDocument*>(pos);
-    pos = pDoc->m_pNextDoc;
-    return pDoc;
+    auto& state = g_templateExtraStates[pThis];
+    if (state.single) {
+        pos = nullptr;
+        return state.single->m_pOnlyDoc;
+    }
+    CPtrList::POSITION current;
+    current.pNode = static_cast<decltype(current.pNode)>(pos);
+    auto* document = static_cast<CDocument*>(state.Documents().GetNext(current));
+    pos = current.pNode;
+    return document;
 }
 extern "C" void MS_ABI impl__SetDefaultTitle_CDocTemplate__UEAAXPEAVCDocument___Z(
     CDocTemplate* pThis, CDocument* pDoc)
@@ -449,29 +425,12 @@ extern "C" int MS_ABI impl__MatchDocType_CDocTemplate__UEAAHPEB_WAEAPEAVCDocumen
     return yesAttemptForeign;
 }
 extern "C" void MS_ABI impl___0CSingleDocTemplate__QEAA_XZ(CSingleDocTemplate* pThis) {
-    if (!pThis) return;
-    pThis->m_nIDResource = 0;
-    pThis->m_pDocClass = nullptr;
-    pThis->m_pFrameClass = nullptr;
-    pThis->m_pViewClass = nullptr;
-    pThis->m_pFirstDoc = nullptr;
-    pThis->m_pLastDoc = nullptr;
-    pThis->m_pOnlyDoc = nullptr;
+    if (pThis) new (pThis) CSingleDocTemplate();
 }
 extern "C" void MS_ABI impl___0CMultiDocTemplate__QEAA_XZ(CMultiDocTemplate* pThis) {
-    if (!pThis) return;
-    pThis->m_nIDResource = 0;
-    pThis->m_pDocClass = nullptr;
-    pThis->m_pFrameClass = nullptr;
-    pThis->m_pViewClass = nullptr;
-    pThis->m_pFirstDoc = nullptr;
-    pThis->m_pLastDoc = nullptr;
+    if (pThis) new (pThis) CMultiDocTemplate();
 }
 namespace openmfc { namespace detail { namespace docview {
-static std::unordered_map<CView*,CView*> viewLinks;
-CView*& NextView(CView* view) { return viewLinks[view]; }
-void ForgetView(CView* view) { viewLinks.erase(view); }
-
 bool LoadTemplateDocString(UINT resourceId, int index, CString& out) {
     out.Empty();
     if (resourceId == 0 || index < 0 || index >= kDocStringCount) {

@@ -80,6 +80,10 @@ struct DocumentExtraState {
 
 namespace openmfc { namespace detail { namespace docview {
 struct TemplateExtraState {
+    CMultiDocTemplate* multi = nullptr;
+    CSingleDocTemplate* single = nullptr;
+    CPtrList baseDocuments;
+    CPtrList& Documents() { return multi ? multi->m_docList : baseDocuments; }
     UINT containerId = 0;
     UINT oleEmbeddingId = 0;
     UINT oleInPlaceServerId = 0;
@@ -654,7 +658,5 @@ extern "C" int MS_ABI impl__GetThumbnail_CDocument__UEAAHIPEAPEAUHBITMAP____PEAW
 
 
 namespace openmfc { namespace detail { namespace docview {
-CView*& NextView(CView*);
-void ForgetView(CView*);
 void CleanupFormView(CFormView*) noexcept;
 } } }

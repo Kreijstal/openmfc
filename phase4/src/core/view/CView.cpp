@@ -45,7 +45,6 @@ extern "C" void MS_ABI impl___1CView__UEAA_XZ(CView* pThis) {
     if (pThis->m_pDocument) {
         pThis->m_pDocument->RemoveView(pThis);
     }
-    ForgetView(pThis);
 }
 // OnInitialUpdate
 // Symbol: ?OnInitialUpdate@CView@@UEAAXXZ
