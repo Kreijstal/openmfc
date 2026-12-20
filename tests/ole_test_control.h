@@ -27,6 +27,9 @@ struct Control final : IOleObject, IOleInPlaceObjectWindowless, IQuickActivate,
     int activations = 0, quick = 0, loads = 0, initializations = 0, messages = 0;
     BOOL allowQuick = TRUE, reject = FALSE;
     HRESULT verbResult = S_OK;
+    HRESULT current = S_OK, updateResult = S_OK;
+    int updates = 0;
+    CLSID classID = CLSID_NULL;
     LONG verbIndex = 0;
     MSG* verbMessage = nullptr;
     long number = 0;
@@ -75,9 +78,9 @@ struct Control final : IOleObject, IOleInPlaceObjectWindowless, IQuickActivate,
         return hr;
     }
     HRESULT STDMETHODCALLTYPE EnumVerbs(IEnumOLEVERB**) override { return E_NOTIMPL; }
-    HRESULT STDMETHODCALLTYPE Update() override { return S_OK; }
-    HRESULT STDMETHODCALLTYPE IsUpToDate() override { return S_OK; }
-    HRESULT STDMETHODCALLTYPE GetUserClassID(CLSID* id) override { *id = CLSID_NULL; return S_OK; }
+    HRESULT STDMETHODCALLTYPE Update() override { ++updates; return updateResult; }
+    HRESULT STDMETHODCALLTYPE IsUpToDate() override { return current; }
+    HRESULT STDMETHODCALLTYPE GetUserClassID(CLSID* id) override { *id = classID; return S_OK; }
     HRESULT STDMETHODCALLTYPE GetUserType(DWORD, LPOLESTR*) override { return E_NOTIMPL; }
     HRESULT STDMETHODCALLTYPE SetExtent(DWORD, SIZEL* size) override { extent = *size; return S_OK; }
     HRESULT STDMETHODCALLTYPE GetExtent(DWORD, SIZEL* size) override { *size = extent; return S_OK; }

@@ -1401,7 +1401,16 @@ BOOL COleClientItem::Reload() {
     return SUCCEEDED(m_scLast) && FinishCreate(m_scLast);
 }
 BOOL COleClientItem::UpdateLink() {
-    return AuxiliaryState().link && SUCCEEDED(AuxiliaryState().link->Update(nullptr));
+    if (!m_lpObject) {
+        m_scLast = OLE_E_NOTRUNNING;
+        return FALSE;
+    }
+    m_scLast = S_OK;
+    if (m_lpObject->IsUpToDate() != S_OK) {
+        m_scLast = m_lpObject->Update();
+        if (GetDocument()) GetDocument()->SetModifiedFlag(TRUE);
+    }
+    return m_scLast == S_OK;
 }
 BOOL COleClientItem::IsLinkUpToDate() const {
     if (!m_lpObject) return TRUE;

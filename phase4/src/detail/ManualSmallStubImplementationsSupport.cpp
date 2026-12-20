@@ -312,8 +312,6 @@ std::mutex g_bitmapRenderTargetMutex;
 std::unordered_map<void*, void*> g_bitmapRenderTargetBitmaps;
 std::mutex g_innerUnknownMutex;
 std::unordered_map<void*, unsigned long> g_innerUnknownRefCounts;
-std::mutex g_coleUIlinkInfoMutex;
-std::unordered_map<void*, std::pair<COleDocument*, COleClientItem*>> g_coleUILinkInfoTargets;
 std::mutex g_reflectorControlMutex;
 std::unordered_map<void*, COleControl*> g_reflectorControls_ManualSmallStubImplementations;
 HBITMAP LoadBitmapFromResource(const wchar_t* resource) {
@@ -394,41 +392,6 @@ bool LoadBitmapButtonStateImages(
         return true;
     }
     return false;
-}
-void SetCOleUILinkInfoTarget(void* pThis, COleDocument* document, COleClientItem* item) {
-    std::lock_guard<std::mutex> lock(g_coleUIlinkInfoMutex);
-    g_coleUILinkInfoTargets[pThis] = std::make_pair(document, item);
-}
-bool GetCOleUILinkInfoTarget(void* pThis, COleDocument*& pDocument, COleClientItem*& pItem) {
-    std::lock_guard<std::mutex> lock(g_coleUIlinkInfoMutex);
-    auto it = g_coleUILinkInfoTargets.find(pThis);
-    if (it == g_coleUILinkInfoTargets.end()) {
-        pDocument = nullptr;
-        pItem = nullptr;
-        return false;
-    }
-    pDocument = it->second.first;
-    pItem = it->second.second;
-    return true;
-}
-COleClientItem* FindItemByLinkIndex(const COleDocument* pDocument, unsigned long link) {
-    if (!pDocument || link == 0) {
-        return nullptr;
-    }
-    POSITION pos = pDocument->GetStartPosition();
-    for (unsigned long i = 1; pos != nullptr; ++i) {
-        COleClientItem* item = pDocument->GetNextClientItem(pos);
-        if (i == link) {
-            return item;
-        }
-    }
-    return nullptr;
-}
-HRESULT UpdateSingleOleLinkItem(COleClientItem* pItem) {
-    if (!pItem || !pItem->GetLinkObject()) {
-        return OLE_E_NOTRUNNING;
-    }
-    return pItem->GetLinkObject()->Update(nullptr);
 }
 void DrawBitmapCentered(HDC hdc, HBITMAP hBitmap, const RECT& rect) {
     if (hdc == nullptr || hBitmap == nullptr) {

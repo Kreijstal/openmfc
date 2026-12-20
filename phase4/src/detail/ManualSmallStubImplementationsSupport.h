@@ -433,12 +433,6 @@ namespace openmfc { namespace detail { namespace manualsmallstubimplementations 
 extern std::unordered_map<void*, unsigned long> g_innerUnknownRefCounts;
 } } }
 namespace openmfc { namespace detail { namespace manualsmallstubimplementations {
-extern std::mutex g_coleUIlinkInfoMutex;
-} } }
-namespace openmfc { namespace detail { namespace manualsmallstubimplementations {
-extern std::unordered_map<void*, std::pair<COleDocument*, COleClientItem*>> g_coleUILinkInfoTargets;
-} } }
-namespace openmfc { namespace detail { namespace manualsmallstubimplementations {
 extern std::mutex g_reflectorControlMutex;
 } } }
 namespace openmfc { namespace detail { namespace manualsmallstubimplementations {
@@ -457,22 +451,6 @@ namespace openmfc { namespace detail { namespace manualsmallstubimplementations 
 bool LoadBitmapButtonStateImages(
     void* pThis, const wchar_t* normal, const wchar_t* selected,
     const wchar_t* disabled, const wchar_t* focus);
-} } }
-
-namespace openmfc { namespace detail { namespace manualsmallstubimplementations {
-void SetCOleUILinkInfoTarget(void* pThis, COleDocument* document, COleClientItem* item);
-} } }
-
-namespace openmfc { namespace detail { namespace manualsmallstubimplementations {
-bool GetCOleUILinkInfoTarget(void* pThis, COleDocument*& pDocument, COleClientItem*& pItem);
-} } }
-
-namespace openmfc { namespace detail { namespace manualsmallstubimplementations {
-COleClientItem* FindItemByLinkIndex(const COleDocument* pDocument, unsigned long link);
-} } }
-
-namespace openmfc { namespace detail { namespace manualsmallstubimplementations {
-HRESULT UpdateSingleOleLinkItem(COleClientItem* pItem);
 } } }
 
 namespace openmfc { namespace detail { namespace manualsmallstubimplementations {
