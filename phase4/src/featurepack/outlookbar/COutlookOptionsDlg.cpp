@@ -1,30 +1,11 @@
 // COutlookOptionsDlg — OpenMFC implementation.
-// Sources: manual_small_stub_implementations.cpp
-
 #include "detail/ManualSmallStubImplementationsSupport.h"
 
 #include <cstddef>
-#include <cstdlib>
-#include <cstring>
+#include <new>
 
-// ===========================================================================
-// COutlookOptionsDlg -- the "Navigation Pane Options" dialog shown by
-// CMFCOutlookBarTabCtrl::OnShowOptions.  It derives CDialog and is not declared
-// in the public SDK headers (afxoutlookbartabctrl.h:78 only names it as a
-// friend), nor anywhere in include/openmfc, so `this` is taken as void* and the
-// layout is pinned in-file below.
-//
-// Every implemented body was transcribed from the retail disassembly (the
-// method described in the header of core/ole/COleControl.cpp); the constructor
-// is still a stub (see it).  All RVAs below are mfc140u
-// function ENTRIES.  The exports were resolved through their ordinal and
-// mfc140u.dll's export address table (six of them -- OnInitDialog, OnMoveDown,
-// OnMoveUp, OnOK, OnReset, OnSelchange -- have no entry in
-// mfc140u_rva_symbols.json); the non-exported scalar deleting destructor is
-// vftable slot 1.  The bodies were read in mfc140.dll, whose code is
-// byte-identical, and the vftable slot numbers below come from its
-// COutlookOptionsDlg vftable:
-//
+// COutlookOptionsDlg is private to the Outlook bar. Its controls and parent
+// reference have fixed locations in caller-supplied storage in mfc140u.
 //   ??0COutlookOptionsDlg (ctor)       0x9e850     OnDblclkList   0x9eab0
 //   scalar deleting dtor (vslot 1)     0x9e8e0     OnMoveDown     0x9eb10
 //   DoDataExchange       (vslot 66)    0x9e9a0     OnMoveUp       0x9eb20
@@ -52,48 +33,6 @@
 // implementations -- CMFCOutlookBarTabCtrl overrides none of them
 // (afxoutlookbartabctrl.h).
 //
-// Structural deviations, applied uniformly:
-//
-//  (1) Devirtualised calls.  OpenMFC's CMFCBaseTabCtrl C++ vtable does not
-//      have the retail slot numbering, so the four parent virtuals above are
-//      called through their exported CMFCBaseTabCtrl thunks, and the thread's
-//      GetMainWnd (retail: CWinThread vslot 31) through the CWinThread thunk.
-//      An override in a client-derived tab control or thread is bypassed.
-//
-//  (2) The parent's tab count.  Retail reads CMFCBaseTabCtrl::m_iTabsNum at
-//      parent+0x150 (the inline GetTabsNum()).  That read is kept, but OpenMFC
-//      does not maintain +0x150: its tabs live in the side table behind
-//      CMFCBaseTabCtrl::GetTabsCount(), and +0x150 falls inside the opaque
-//      padding of OpenMFC's CMFCBaseTabCtrl (afxmfc.h:1086), which its C++
-//      constructor zeroes and which models no m_iTabsNum.  So on such a tab
-//      control OnInitDialog lists no tabs.  (GetTabsCount is a C++ member with
-//      no impl__ thunk; calling it from here fails checkfile's link audit.)
-//
-//  (3) CArray<int,int>.  OnOK builds a local CArray<int,int> in the retail x64
-//      layout (vfptr, m_pData, then INT_PTR size/max/grow) and passes it to
-//      CMFCBaseTabCtrl::SetTabsOrder, whose retail body reads m_nSize at +0x10.
-//      The vfptr is left NULL (OpenMFC has no MSVC CArray<int,int> vftable) and
-//      the storage uses malloc/free (retail's destructor frees with CRT free).
-//
-//  (4) NULL guards.  Retail dereferences m_parent (+0x500) without testing
-//      it; here the parent-dependent calls are skipped when it is NULL, and
-//      every export returns early on a NULL `this`.
-//
-// NOT REACHABLE TODAY (outside this file): the exported constructor above is
-// still a stub that leaves the object uninitialised, OpenMFC's OnShowOptions
-// never creates this dialog, CWnd::UpdateData never calls DoDataExchange and
-// OpenMFC's DDX_Control (core/runtime/DdxExchange.cpp) only looks the control
-// up -- it does not attach it -- so m_wndList / the buttons keep a NULL m_hWnd
-// in an OpenMFC-run dialog, and every SendMessage below then goes to a NULL
-// window and returns 0.  In addition, OpenMFC's COutlookOptionsDlg message map
-// (detail/Other12MsgmapSupport.cpp) has no entries, so none of the handlers
-// below is reached through message dispatch.
-// ===========================================================================
-
-// ---------------------------------------------------------------------------
-// Thunks this file calls.  Each signature was checked against the definition
-// named on its line.
-// ---------------------------------------------------------------------------
 extern "C" int   MS_ABI impl__OnInitDialog_CDialog__UEAAHXZ(CDialog* pThis);                                           // detail/DlgcoreSupport.cpp
 extern "C" void  MS_ABI impl__OnOK_CDialog__MEAAXXZ(CDialog* pThis);                                                   // detail/DlgcoreSupport.cpp
 extern "C" void  MS_ABI impl__DDX_Control__YAXPEAVCDataExchange__HAEAVCWnd___Z(void* pDX, int nIDC, void* pv);       // core/runtime/DdxExchange.cpp
@@ -125,13 +64,26 @@ namespace {
 // ---------------------------------------------------------------------------
 // The retail object (0x508 bytes), offsets from the constructor (0x9e850).
 // ---------------------------------------------------------------------------
-struct S_OutlookOptionsDlg {
-    alignas(8) unsigned char m_base[0x130];         // +0x000 CDialog (OpenMFC sizeof(CDialog) == 0x130, asserted below)
-    alignas(8) unsigned char m_btnMoveUp[0xe8];     // +0x130 CButton (IDC_AFXBARRES_MOVEUP)
-    alignas(8) unsigned char m_btnMoveDown[0xe8];   // +0x218 CButton (IDC_AFXBARRES_MOVEDOWN)
-    alignas(8) unsigned char m_btnReset[0xe8];      // +0x300 CButton (IDC_AFXBARRES_RESET)
-    alignas(8) unsigned char m_wndList[0x118];      // +0x3e8 CMFCToolBarsListCheckBox (IDC_AFXBARRES_LIST)
-    CMFCBaseTabCtrl*         m_pParent;             // +0x500 CMFCOutlookBarTabCtrl& m_parent
+struct OptionsList final : CCheckListBox {
+    int m_cyText = 0;
+    int m_nStyle = 0;
+    CArray<BOOL, BOOL> m_arCheckData;
+};
+
+struct S_OutlookOptionsDlg final : CDialog {
+    explicit S_OutlookOptionsDlg(CMFCBaseTabCtrl* parent)
+        : CDialog(0x426c, parent), m_pParent(parent) {}
+
+    void DoDataExchange(CDataExchange* exchange) override;
+    BOOL OnInitDialog() override;
+    void OnOK() override;
+    LRESULT WindowProc(UINT message, WPARAM wp, LPARAM lp) override;
+
+    CButton m_btnMoveUp;
+    CButton m_btnMoveDown;
+    CButton m_btnReset;
+    OptionsList m_wndList;
+    CMFCBaseTabCtrl* m_pParent;
 };
 static_assert(offsetof(S_OutlookOptionsDlg, m_btnMoveUp) == 0x130, "ctor: lea 0x130(%rsi),%rbx; CWnd ctor");
 static_assert(offsetof(S_OutlookOptionsDlg, m_btnMoveDown) == 0x218, "ctor: lea 0x218(%rsi),%rbx; CWnd ctor");
@@ -142,81 +94,32 @@ static_assert(sizeof(S_OutlookOptionsDlg) == 0x508, "scalar deleting dtor 0x9e8e
 static_assert(sizeof(CDialog) == 0x130, "OpenMFC CDialog fills exactly the retail base block");
 static_assert(sizeof(CWnd) == 0xe8, "retail CButton is a bare CWnd (0xe8)");
 static_assert(offsetof(CWnd, m_hWnd) == 0x40, "retail reads m_wndList.m_hWnd at 0x428 == 0x3e8 + 0x40 and the parent's at +0x40");
-// Deviation (2): the retail parent+0x150 read stays inside OpenMFC's object.
-static_assert(sizeof(CMFCBaseTabCtrl) >= 0x154, "parent+0x150 (m_iTabsNum) lies inside OpenMFC's CMFCBaseTabCtrl");
 
 // Resource IDs (afxribbonres.h, 14.51 SDK).
 constexpr int kIdcMoveUp   = 17025;   // IDC_AFXBARRES_MOVEUP   (0x4281)
 constexpr int kIdcMoveDown = 17026;   // IDC_AFXBARRES_MOVEDOWN (0x4282)
 constexpr int kIdcList     = 16923;   // IDC_AFXBARRES_LIST     (0x421b)
 constexpr int kIdcReset    = 16613;   // IDC_AFXBARRES_RESET    (0x40e5)
-constexpr std::size_t kTabsNumOffset = 0x150;
-constexpr std::size_t kDefaultTabsOrderOffset = 0x4f0;   // CBaseTabbedPane::m_arDefaultTabsOrder (retail)   // CMFCBaseTabCtrl::m_iTabsNum (retail)
+constexpr std::size_t kDefaultTabsOrderOffset = 0x4f0;
 
 inline S_OutlookOptionsDlg* D(void* p) { return static_cast<S_OutlookOptionsDlg*>(p); }
 inline CWnd* Wnd(void* p) { return static_cast<CWnd*>(p); }
 inline CDialog* Dlg(void* p) { return static_cast<CDialog*>(p); }
-inline CWnd* SubWnd(unsigned char* p) { return reinterpret_cast<CWnd*>(p); }
-inline CCheckListBox* List(S_OutlookOptionsDlg* d) { return reinterpret_cast<CCheckListBox*>(d->m_wndList); }
-inline HWND ListHwnd(S_OutlookOptionsDlg* d) { return reinterpret_cast<CWnd*>(d->m_wndList)->m_hWnd; }
+inline CCheckListBox* List(S_OutlookOptionsDlg* d) { return &d->m_wndList; }
+inline HWND ListHwnd(S_OutlookOptionsDlg* d) { return d->m_wndList.m_hWnd; }
 inline LRESULT ListSend(S_OutlookOptionsDlg* d, UINT msg, WPARAM wParam = 0, LPARAM lParam = 0) {
     return ::SendMessage(ListHwnd(d), msg, wParam, lParam);
 }
-// Retail reads m_parent.m_iTabsNum afresh on every loop test; deviation (2).
-inline int ParentTabsNum(const S_OutlookOptionsDlg* d) {
-    return *reinterpret_cast<const int*>(reinterpret_cast<const unsigned char*>(d->m_pParent) + kTabsNumOffset);
-}
-inline HWND ParentHwnd(const S_OutlookOptionsDlg* d) { return reinterpret_cast<const CWnd*>(d->m_pParent)->m_hWnd; }
+inline HWND ParentHwnd(const S_OutlookOptionsDlg* d) { return d->m_pParent->m_hWnd; }
 
-// CArray<int,int> in the retail x64 layout; deviation (3).  Offsets read from
-// OnOK's frame: vfptr at arr+0, m_pData +8, m_nSize +0x10, m_nMaxSize +0x18,
-// m_nGrowBy +0x20 (all zero-initialised).
+// Read the CBaseTabbedPane default order in its fixed storage.
 struct S_IntArray {
-    void*          vfptr;      // +0x00 retail CArray<int,int> vftable; NULL here
-    int*           m_pData;    // +0x08
-    std::ptrdiff_t m_nSize;    // +0x10
-    std::ptrdiff_t m_nMaxSize; // +0x18
-    std::ptrdiff_t m_nGrowBy;  // +0x20
+    void*          vfptr;      // +0x00
+    int* m_pData;
+    INT_PTR m_nSize, m_nMaxSize, m_nGrowBy;
 };
-static_assert(sizeof(S_IntArray) == 0x28, "retail CArray<int,int> is 0x28 bytes");
+static_assert(sizeof(S_IntArray) == 0x28);
 
-// CArray<int,int>::Add(v) as OnOK inlines it: SetSize(m_nSize + 1) through the
-// non-exported SetSize instantiation (0x15034, mfc140u) -- whose growth rule,
-// with m_nGrowBy 0, is clamp(m_nSize / 8, 4, 1024), the transcription in
-// featurepack/taskspane/CMFCTasksPane.cpp -- then m_pData[old size] = v.
-// Retail throws on a negative size; the array here only ever grows from 0.
-void IntArrayAdd(S_IntArray& a, int v) {
-    const std::ptrdiff_t n = a.m_nSize;
-    if (n + 1 > a.m_nMaxSize) {
-        std::ptrdiff_t newMax;
-        if (a.m_pData == nullptr) {
-            newMax = (a.m_nGrowBy > n + 1) ? a.m_nGrowBy : n + 1;
-        } else {
-            std::ptrdiff_t grow = a.m_nGrowBy;
-            if (grow == 0) {
-                grow = n / 8;
-                if (grow > 1024) grow = 1024;
-                if (grow < 4) grow = 4;
-            }
-            newMax = a.m_nMaxSize + grow;
-            if (n + 1 >= newMax) newMax = n + 1;
-        }
-        int* p = static_cast<int*>(std::malloc(static_cast<std::size_t>(newMax) * sizeof(int)));
-        if (p == nullptr) return;
-        std::memset(p, 0, static_cast<std::size_t>(newMax) * sizeof(int));
-        if (a.m_pData != nullptr) {
-            std::memcpy(p, a.m_pData, static_cast<std::size_t>(n) * sizeof(int));
-            std::free(a.m_pData);
-        }
-        a.m_pData = p;
-        a.m_nMaxSize = newMax;
-    }
-    a.m_nSize = n + 1;
-    a.m_pData[n] = v;
-}
-
-// AfxGetMainWnd() as retail inlines it: AfxGetModuleThreadState()->
-// m_pCurrentWinThread, then its GetMainWnd (vslot 31, +0xf8); deviation (1).
 CWnd* MainWnd() {
     CWinThread* pThread = impl__AfxGetThread__YAPEAVCWinThread__XZ();
     return pThread != nullptr ? impl__GetMainWnd_CWinThread__UEAAPEAVCWnd__XZ(pThread) : nullptr;
@@ -224,13 +127,9 @@ CWnd* MainWnd() {
 
 } // namespace
 
-// Not on this change's assignment and unchanged: still a stub that leaves the
-// object uninitialised (retail 0x9e850, mfc140u, is summarised in the file
-// header).
 // Symbol: ??0COutlookOptionsDlg@@QEAA@AEAVCMFCOutlookBarTabCtrl@@@Z
 extern "C" void* MS_ABI impl___0COutlookOptionsDlg__QEAA_AEAVCMFCOutlookBarTabCtrl___Z(void* pThis, void* pTabCtrl) {
-    (void)pTabCtrl;
-    return pThis;
+    return pThis ? ::new(pThis) S_OutlookOptionsDlg(static_cast<CMFCBaseTabCtrl*>(pTabCtrl)) : nullptr;
 }
 
 // Retail (RVA 0x9e9a0, mfc140u -- vslot 66), transcribed:
@@ -238,17 +137,14 @@ extern "C" void* MS_ABI impl___0COutlookOptionsDlg__QEAA_AEAVCMFCOutlookBarTabCt
 //     DDX_Control(pDX, IDC_AFXBARRES_MOVEDOWN, m_btnMoveDown);   // +0x218
 //     DDX_Control(pDX, IDC_AFXBARRES_LIST,     m_wndList);       // +0x3e8
 //     DDX_Control(pDX, IDC_AFXBARRES_RESET,    m_btnReset);      // +0x300 (tail call)
-// No base-class DoDataExchange is called.  In OpenMFC this is never reached
-// (UpdateData does not call DoDataExchange) and DDX_Control does not attach
-// the control, so the members' m_hWnd stay NULL -- see the file header.
 // Symbol: ?DoDataExchange@COutlookOptionsDlg@@MEAAXPEAVCDataExchange@@@Z
 extern "C" void MS_ABI impl__DoDataExchange_COutlookOptionsDlg__MEAAXPEAVCDataExchange___Z(void* pThis, void* pDX) {
     if (pThis == nullptr) return;
     S_OutlookOptionsDlg* d = D(pThis);
-    impl__DDX_Control__YAXPEAVCDataExchange__HAEAVCWnd___Z(pDX, kIdcMoveUp, d->m_btnMoveUp);
-    impl__DDX_Control__YAXPEAVCDataExchange__HAEAVCWnd___Z(pDX, kIdcMoveDown, d->m_btnMoveDown);
-    impl__DDX_Control__YAXPEAVCDataExchange__HAEAVCWnd___Z(pDX, kIdcList, d->m_wndList);
-    impl__DDX_Control__YAXPEAVCDataExchange__HAEAVCWnd___Z(pDX, kIdcReset, d->m_btnReset);
+    impl__DDX_Control__YAXPEAVCDataExchange__HAEAVCWnd___Z(pDX, kIdcMoveUp, &d->m_btnMoveUp);
+    impl__DDX_Control__YAXPEAVCDataExchange__HAEAVCWnd___Z(pDX, kIdcMoveDown, &d->m_btnMoveDown);
+    impl__DDX_Control__YAXPEAVCDataExchange__HAEAVCWnd___Z(pDX, kIdcList, &d->m_wndList);
+    impl__DDX_Control__YAXPEAVCDataExchange__HAEAVCWnd___Z(pDX, kIdcReset, &d->m_btnReset);
 }
 
 // Retail (RVA 0x9f0c0, mfc140u), transcribed:
@@ -270,17 +166,20 @@ extern "C" void MS_ABI impl__MoveItem_COutlookOptionsDlg__IEAAXH_Z(void* pThis, 
     if (pThis == nullptr) return;
     S_OutlookOptionsDlg* d = D(pThis);
     const int nSel = static_cast<int>(ListSend(d, LB_GETCURSEL));
+    const int nInsertAt = nSel + (bMoveUp ? -1 : 1);
+    if (nSel < 0 || nInsertAt < 0 || nInsertAt >= ListSend(d, LB_GETCOUNT)) return;
+    const int neighbor = d->m_wndList.GetCheck(nInsertAt);
     CString str;
     impl__GetText_CListBox__QEBAXHAEAV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL___Z(
-        reinterpret_cast<const CListBox*>(d->m_wndList), nSel, &str);
+        &d->m_wndList, nSel, &str);
     const LRESULT dwData = ListSend(d, LB_GETITEMDATA, static_cast<WPARAM>(static_cast<INT_PTR>(nSel)));
     const int nCheck = impl__GetCheck_CCheckListBox__QEAAHH_Z(List(d), nSel);
     ListSend(d, LB_DELETESTRING, static_cast<WPARAM>(static_cast<unsigned int>(nSel)));   // retail: mov %ebx,%r8d (zero-extended)
-    const int nInsertAt = nSel + (bMoveUp ? -1 : 1);
     const int nNew = static_cast<int>(ListSend(d, LB_INSERTSTRING, static_cast<WPARAM>(static_cast<INT_PTR>(nInsertAt)),
                                                reinterpret_cast<LPARAM>(static_cast<LPCTSTR>(str))));
     ListSend(d, LB_SETITEMDATA, static_cast<WPARAM>(static_cast<INT_PTR>(nNew)), dwData);
-    impl__SetCheck_CCheckListBox__QEAAXHH_Z(List(d), nNew, nCheck);
+    d->m_wndList.SetCheck(nSel, neighbor);
+    d->m_wndList.SetCheck(nNew, nCheck);
     ListSend(d, LB_SETCURSEL, static_cast<WPARAM>(static_cast<INT_PTR>(nNew)));
     impl__OnSelchange_COutlookOptionsDlg__IEAAXXZ(pThis);
 }
@@ -317,7 +216,7 @@ extern "C" void MS_ABI impl__OnDblclkList_COutlookOptionsDlg__IEAAXXZ(void* pThi
 //     }
 //     return TRUE;
 // Retail fetches the main window twice (once for the NULL test, once for
-// GetExStyle); it is fetched once here.  Deviations (1) and (2) apply.
+// GetExStyle); it is fetched once here.
 // Symbol: ?OnInitDialog@COutlookOptionsDlg@@MEAAHXZ
 extern "C" int MS_ABI impl__OnInitDialog_COutlookOptionsDlg__MEAAHXZ(void* pThis) {
     if (pThis == nullptr) return FALSE;
@@ -329,7 +228,7 @@ extern "C" int MS_ABI impl__OnInitDialog_COutlookOptionsDlg__MEAAHXZ(void* pThis
         }
     }
     if (d->m_pParent != nullptr) {
-        for (int i = 0; i < ParentTabsNum(d); i++) {
+        for (int i = 0; i < d->m_pParent->GetTabsCount(); i++) {
             CString strLabel;
             impl__GetTabLabel_CMFCBaseTabCtrl__UEBAHHAEAV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL___Z(
                 d->m_pParent, i, strLabel);
@@ -348,8 +247,8 @@ extern "C" int MS_ABI impl__OnInitDialog_COutlookOptionsDlg__MEAAHXZ(void* pThis
         : nullptr;
     if (pParentBar == nullptr ||
         !impl__IsKindOf_CObject__QEBAHPEBUCRuntimeClass___Z(pParentBar, impl__GetThisClass_CMFCOutlookBar__SAPEAUCRuntimeClass__XZ())) {
-        impl__EnableWindow_CWnd__QEAAHH_Z(SubWnd(d->m_btnReset), FALSE);
-        impl__ShowWindow_CWnd__QEAAHH_Z(SubWnd(d->m_btnReset), SW_HIDE);
+        impl__EnableWindow_CWnd__QEAAHH_Z(&d->m_btnReset, FALSE);
+        impl__ShowWindow_CWnd__QEAAHH_Z(&d->m_btnReset, SW_HIDE);
     }
     return TRUE;
 }
@@ -379,15 +278,11 @@ extern "C" void MS_ABI impl__OnMoveUp_COutlookOptionsDlg__IEAAXXZ(void* pThis) {
 //     m_parent.SetTabsOrder(arTabsOrder);                         // result dropped
 //     CDialog::OnOK();                                            // called directly
 //     // ~CArray: free(m_pData)
-// Deviations (1) and (3) apply.  OpenMFC's SetTabsOrder currently reads its
-// argument through OpenMFC's own CArray declaration (afx.h:579, int-sized
-// members without a vfptr), not the retail layout it is handed here; see the
-// headerRequests of this change.
 // Symbol: ?OnOK@COutlookOptionsDlg@@MEAAXXZ
 extern "C" void MS_ABI impl__OnOK_COutlookOptionsDlg__MEAAXXZ(void* pThis) {
     if (pThis == nullptr) return;
     S_OutlookOptionsDlg* d = D(pThis);
-    S_IntArray arTabsOrder = {};
+    CArray<int, int> arTabsOrder;
     for (int i = 0; i < static_cast<int>(ListSend(d, LB_GETCOUNT)); i++) {
         const int iTab = static_cast<int>(ListSend(d, LB_GETITEMDATA, static_cast<WPARAM>(static_cast<INT_PTR>(i))));
         const int bCheck = impl__GetCheck_CCheckListBox__QEAAHH_Z(List(d), i);
@@ -395,14 +290,13 @@ extern "C" void MS_ABI impl__OnOK_COutlookOptionsDlg__MEAAXXZ(void* pThis) {
             bCheck != impl__IsTabVisible_CMFCBaseTabCtrl__UEBAHH_Z(d->m_pParent, iTab)) {
             impl__ShowTab_CMFCBaseTabCtrl__UEAAHHHHH_Z(d->m_pParent, iTab, bCheck, FALSE, FALSE);
         }
-        IntArrayAdd(arTabsOrder, iTab);
+        arTabsOrder.Add(iTab);
     }
     if (d->m_pParent != nullptr) {
         impl__SetTabsOrder_CMFCBaseTabCtrl__QEAAHAEBV__CArray_HH___Z(
-            d->m_pParent, *reinterpret_cast<const CArray<int, int>*>(&arTabsOrder));
+            d->m_pParent, arTabsOrder);
     }
     impl__OnOK_CDialog__MEAAXXZ(Dlg(pThis));
-    if (arTabsOrder.m_pData != nullptr) std::free(arTabsOrder.m_pData);
 }
 
 // Retail (RVA 0x9ee60, mfc140u), transcribed:
@@ -432,7 +326,6 @@ extern "C" void MS_ABI impl__OnOK_COutlookOptionsDlg__MEAAXXZ(void* pThis) {
 // storage at the retail offsets (m_pTabWnd is asserted at +0x4e8 in
 // featurepack/docking/CBaseTabbedPane.cpp, followed by the 0x28-byte
 // CArray<int,int> block ending at sizeof == 0x518, asserted below).
-// Deviations (1) and (4) apply; the bounds checks cannot fail (i < m_nSize).
 // Symbol: ?OnReset@COutlookOptionsDlg@@IEAAXXZ
 extern "C" void MS_ABI impl__OnReset_COutlookOptionsDlg__IEAAXXZ(void* pThis) {
     if (pThis == nullptr) return;
@@ -448,22 +341,17 @@ extern "C" void MS_ABI impl__OnReset_COutlookOptionsDlg__IEAAXXZ(void* pThis) {
     const S_IntArray& arDefault = *reinterpret_cast<const S_IntArray*>(
         reinterpret_cast<const unsigned char*>(pBar) + kDefaultTabsOrderOffset);
 
-    S_IntArray arTabsOrder = {};
-    for (int i = 0;; i++) {
-        if (arDefault.m_nSize == 0) impl__FillDefaultTabsOrderArray_CBaseTabbedPane__QEAAXXZ(pBar);
-        if (static_cast<std::ptrdiff_t>(i) >= arDefault.m_nSize) break;
-        if (arDefault.m_nSize == 0) impl__FillDefaultTabsOrderArray_CBaseTabbedPane__QEAAXXZ(pBar);
+    CArray<int, int> arTabsOrder;
+    if (!arDefault.m_nSize) impl__FillDefaultTabsOrderArray_CBaseTabbedPane__QEAAXXZ(pBar);
+    for (INT_PTR i = 0; i < arDefault.m_nSize; ++i) {
         const int iTab = impl__GetTabByID_CMFCBaseTabCtrl__UEBAHH_Z(d->m_pParent, arDefault.m_pData[i]);
-        if (iTab < 0) {
-            if (arTabsOrder.m_pData != nullptr) std::free(arTabsOrder.m_pData);
-            return;
-        }
-        IntArrayAdd(arTabsOrder, iTab);
+        if (iTab < 0) return;
+        arTabsOrder.Add(iTab);
     }
 
     ListSend(d, LB_RESETCONTENT);
-    for (std::ptrdiff_t i = 0; i < arTabsOrder.m_nSize; i++) {
-        const int iTab = arTabsOrder.m_pData[i];
+    for (std::ptrdiff_t i = 0; i < arTabsOrder.GetSize(); i++) {
+        const int iTab = arTabsOrder[i];
         CString strLabel;
         impl__GetTabLabel_CMFCBaseTabCtrl__UEBAHHAEAV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL___Z(
             d->m_pParent, iTab, strLabel);
@@ -475,7 +363,6 @@ extern "C" void MS_ABI impl__OnReset_COutlookOptionsDlg__IEAAXXZ(void* pThis) {
     }
     ListSend(d, LB_SETCURSEL, 0);
     impl__OnSelchange_COutlookOptionsDlg__IEAAXXZ(pThis);
-    if (arTabsOrder.m_pData != nullptr) std::free(arTabsOrder.m_pData);
 }
 
 // Retail (RVA 0x9ea20, mfc140u), transcribed:
@@ -486,8 +373,55 @@ extern "C" void MS_ABI impl__OnReset_COutlookOptionsDlg__IEAAXXZ(void* pThis) {
 extern "C" void MS_ABI impl__OnSelchange_COutlookOptionsDlg__IEAAXXZ(void* pThis) {
     if (pThis == nullptr) return;
     S_OutlookOptionsDlg* d = D(pThis);
-    impl__EnableWindow_CWnd__QEAAHH_Z(SubWnd(d->m_btnMoveUp), static_cast<int>(ListSend(d, LB_GETCURSEL)) > 0);
+    impl__EnableWindow_CWnd__QEAAHH_Z(&d->m_btnMoveUp, static_cast<int>(ListSend(d, LB_GETCURSEL)) > 0);
     const int nSel = static_cast<int>(ListSend(d, LB_GETCURSEL));
     const int nCount = static_cast<int>(ListSend(d, LB_GETCOUNT));
-    impl__EnableWindow_CWnd__QEAAHH_Z(SubWnd(d->m_btnMoveDown), nSel < nCount - 1);
+    impl__EnableWindow_CWnd__QEAAHH_Z(&d->m_btnMoveDown, nSel < nCount - 1);
+}
+
+void S_OutlookOptionsDlg::DoDataExchange(CDataExchange* exchange) {
+    impl__DoDataExchange_COutlookOptionsDlg__MEAAXPEAVCDataExchange___Z(this, exchange);
+    for (auto item : {kIdcMoveUp, kIdcMoveDown, kIdcReset, kIdcList}) {
+        CWnd* child = item == kIdcList ? static_cast<CWnd*>(&m_wndList)
+            : item == kIdcMoveUp ? &m_btnMoveUp : item == kIdcMoveDown ? &m_btnMoveDown : &m_btnReset;
+        if (!child->m_hWnd) {
+            if (HWND wnd = ::GetDlgItem(m_hWnd, item)) child->Attach(wnd);
+        }
+    }
+}
+
+BOOL S_OutlookOptionsDlg::OnInitDialog() {
+    return impl__OnInitDialog_COutlookOptionsDlg__MEAAHXZ(this);
+}
+
+void S_OutlookOptionsDlg::OnOK() {
+    impl__OnOK_COutlookOptionsDlg__MEAAXXZ(this);
+}
+
+LRESULT S_OutlookOptionsDlg::WindowProc(UINT message, WPARAM wp, LPARAM lp) {
+    if (message == WM_COMMAND) {
+        const auto id = LOWORD(wp);
+        const auto code = HIWORD(wp);
+        if (id == kIdcList && code == LBN_SELCHANGE) {
+            impl__OnSelchange_COutlookOptionsDlg__IEAAXXZ(this);
+            return 0;
+        }
+        if (id == kIdcList && code == LBN_DBLCLK) {
+            impl__OnDblclkList_COutlookOptionsDlg__IEAAXXZ(this);
+            return 0;
+        }
+        if (code == BN_CLICKED) {
+            switch (id) {
+            case kIdcMoveUp: impl__OnMoveUp_COutlookOptionsDlg__IEAAXXZ(this); return 0;
+            case kIdcMoveDown: impl__OnMoveDown_COutlookOptionsDlg__IEAAXXZ(this); return 0;
+            case kIdcReset: impl__OnReset_COutlookOptionsDlg__IEAAXXZ(this); return 0;
+            }
+        }
+    }
+    return CDialog::WindowProc(message, wp, lp);
+}
+
+INT_PTR OpenMfcShowOutlookOptions(CMFCBaseTabCtrl* parent) {
+    S_OutlookOptionsDlg dialog(parent);
+    return dialog.DoModal();
 }

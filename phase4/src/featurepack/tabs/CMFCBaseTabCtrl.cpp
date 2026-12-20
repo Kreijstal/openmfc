@@ -1501,10 +1501,14 @@ int CMFCBaseTabCtrl::GetTabsCount() const {
     return state ? static_cast<int>(state->tabs.size()) : 0;
 }
 
+void OpenMfcRefreshOutlookTabs(CMFCBaseTabCtrl* tabs, bool changed);
+
 void CMFCBaseTabCtrl::RefreshTabs() {
+    const bool changed = m_arTabs.GetSize() != m_iTabsNum;
     SyncTabInfo();
     const auto* state = FindTabCtrlState(this);
     if (state && state->liveLayout && m_hWnd) static_cast<CMFCTabCtrl*>(this)->RecalcLayout();
+    else if (m_hWnd) OpenMfcRefreshOutlookTabs(this, changed);
 }
 
 extern "C" UINT impl__AFX_WM_ON_GET_TAB_TOOLTIP__3IA;

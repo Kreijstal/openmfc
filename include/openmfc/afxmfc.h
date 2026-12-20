@@ -3029,6 +3029,36 @@ class CMFCTasksPaneTaskGroup : public CObject { DECLARE_DYNAMIC(CMFCTasksPaneTas
 //=============================================================================
 // Visual Studio list box wrappers
 //=============================================================================
+namespace openmfc::detail {
+// CMap<int,int,int,int> and its UINT-valued counterpart share the SDK x64
+// layout. Both toolbar tabs and list-box buttons map a zero-based index
+// to one 32-bit value. Each entry begins with the public key/value pair.
+class ButtonIndexMap final : public CObject {
+public:
+    ~ButtonIndexMap() override;
+    void Clear();
+    void Add(int button, int value);
+    int Lookup(int button, int missing = -1) const;
+
+private:
+    struct Entry {
+        int button;
+        int value;
+        Entry* next;
+        UINT hash;
+    };
+    static_assert(sizeof(Entry) == 24);
+    Entry** buckets = nullptr;
+    UINT capacity = 17;
+    INT_PTR count = 0;
+    Entry* freeList = nullptr;
+    CPlex* blocks = nullptr;
+    INT_PTR blockSize = 10;
+};
+static_assert(sizeof(ButtonIndexMap) == 0x38);
+
+} // namespace openmfc::detail
+
 class CVSListBoxBase : public CStatic {
     DECLARE_DYNAMIC(CVSListBoxBase)
 public:

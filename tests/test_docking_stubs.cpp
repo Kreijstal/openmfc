@@ -24,6 +24,119 @@ template<class Fn> Fn slot(void* object, unsigned index) {
     return reinterpret_cast<Fn>((*static_cast<void***>(object))[index]);
 }
 
+void checkOutlook(HWND parent, void* owner) {
+    auto attach = load<BOOL (*)(void*, HWND)>("?Attach@CWnd@@QEAAHPEAUHWND__@@@Z");
+    auto detach = load<HWND (*)(void*)>("?Detach@CWnd@@QEAAPEAUHWND__@@XZ");
+    alignas(8) BYTE tabs[0x2df8], dialog[0x508], pages[2][0xe8]{};
+    FillMemory(tabs, sizeof(tabs), 0xcd);
+    CHECK(load<void* (*)(void*)>("??0CMFCOutlookBarTabCtrl@@QEAA@XZ")(tabs) == tabs);
+    auto* toolbar = tabs + 0x428;
+    CHECK(*reinterpret_cast<void**>(toolbar + 0x1388) == tabs);
+    CHECK(*reinterpret_cast<int*>(toolbar + 0x10b8) == TRUE);
+    CHECK(*reinterpret_cast<int*>(toolbar + 0x1360) == 17);
+    CHECK(*reinterpret_cast<int*>(tabs + 0x3c4) == -1);
+    CHECK(*reinterpret_cast<int*>(tabs + 0x3d8) == TA_CENTER);
+    RECT bounds{10, 10, 290, 300};
+    CHECK(load<BOOL (*)(void*, const RECT*, void*, UINT)>(
+        "?Create@CMFCOutlookBarTabCtrl@@UEAAHAEBVCRect@@PEAVCWnd@@I@Z")(tabs, &bounds, owner, 432));
+    HWND control = GetDlgItem(parent, 432);
+    CHECK(control && GetDlgItem(control, 0xe800));
+    auto add = load<void (*)(void*, void*, LPCWSTR, int, BOOL, DWORD)>(
+        "?AddControl@CMFCOutlookBarTabCtrl@@QEAAXPEAVCWnd@@PEB_WHHK@Z");
+    HWND children[2]{};
+    for (int i = 0; i < 2; ++i) {
+        children[i] = CreateWindowW(L"STATIC", nullptr, WS_CHILD, 0, 0, 10, 10, control,
+            reinterpret_cast<HMENU>(UINT_PTR(500 + i)), nullptr, nullptr);
+        CHECK(children[i]);
+        load<void* (*)(void*)>("??0CWnd@@QEAA@XZ")(pages[i]);
+        CHECK(attach(pages[i], children[i]));
+        add(tabs, pages[i], i ? L"Calendar" : L"Mail", -1, FALSE, 0);
+    }
+    CHECK(IsWindowVisible(children[0]) && !IsWindowVisible(children[1]));
+    auto rect = load<BOOL (*)(void*, int, RECT*)>("?GetTabRect@CMFCBaseTabCtrl@@UEBAHHAEAVCRect@@@Z");
+    RECT first{}, last{};
+    CHECK(rect(tabs, 0, &first) && rect(tabs, 1, &last));
+    CHECK(!IsRectEmpty(&first) && first.bottom < last.top);
+    POINT hit{8, last.top + 4};
+    CHECK(!load<void* (*)(void*, const POINT*)>(
+        "?FindTargetWnd@CMFCOutlookBarTabCtrl@@UEAAPEAVCWnd@@AEBVCPoint@@@Z")(tabs, &hit));
+    SendMessageW(control, WM_LBUTTONDOWN, MK_LBUTTON, MAKELPARAM(hit.x, hit.y));
+    SendMessageW(control, WM_LBUTTONUP, 0, MAKELPARAM(hit.x, hit.y));
+    CHECK(!IsWindowVisible(children[0]) && IsWindowVisible(children[1]));
+    auto scroll = load<void (*)(void*, int, int, int)>("?EnableScrollButtons@CMFCOutlookBarTabCtrl@@QEAAXHHH@Z");
+    scroll(tabs, TRUE, TRUE, FALSE);
+    HWND up = *reinterpret_cast<HWND*>(tabs + 0x17f8), down = *reinterpret_cast<HWND*>(tabs + 0x2318);
+    CHECK(IsWindowVisible(up) && IsWindowVisible(down) && IsWindowEnabled(up) && !IsWindowEnabled(down));
+    scroll(tabs, FALSE, FALSE, FALSE);
+    CHECK(!IsWindowVisible(up) && !IsWindowVisible(down));
+
+    FillMemory(dialog, sizeof(dialog), 0xcd);
+    CHECK(load<void* (*)(void*, void*)>("??0COutlookOptionsDlg@@QEAA@AEAVCMFCOutlookBarTabCtrl@@@Z")(dialog, tabs)
+          == dialog);
+    CHECK(*reinterpret_cast<void**>(dialog + 0x500) == tabs);
+    HWND host = CreateWindowW(L"STATIC", L"Options", WS_POPUP, 0, 0, 250, 140, nullptr, nullptr, nullptr, nullptr);
+    HWND list = CreateWindowW(L"LISTBOX", nullptr, WS_CHILD | WS_VISIBLE,
+        0, 0, 190, 100, host, reinterpret_cast<HMENU>(0x421b), nullptr, nullptr);
+    const int buttons[] = {17025, 17026, 16613};
+    for (auto id : buttons)
+        CHECK(CreateWindowW(L"BUTTON", nullptr, WS_CHILD, 0, 0, 15, 15, host,
+                            reinterpret_cast<HMENU>(UINT_PTR(id)), nullptr, nullptr));
+    CHECK(host && list && attach(dialog, host));
+    CHECK(slot<BOOL (*)(void*)>(dialog, 96)(dialog));
+    CHECK(SendMessageW(list, LB_GETCOUNT, 0, 0) == 2);
+    load<void (*)(void*)>("?OnDblclkList@COutlookOptionsDlg@@IEAAXXZ")(dialog);
+    load<void (*)(void*)>("?OnMoveDown@COutlookOptionsDlg@@IEAAXXZ")(dialog);
+    CHECK(SendMessageW(list, LB_GETITEMDATA, 0, 0) == 1 && SendMessageW(list, LB_GETITEMDATA, 1, 0) == 0);
+    auto checked = load<int (*)(void*, int)>("?GetCheck@CCheckListBox@@QEAAHH@Z");
+    CHECK(checked(dialog + 0x3e8, 0) && !checked(dialog + 0x3e8, 1));
+    CHECK(detach(dialog) == host && DestroyWindow(host));
+    slot<void* (*)(void*, unsigned)>(dialog, 1)(dialog, 0);
+    CHECK(DestroyWindow(control));
+    for (auto& page : pages) load<void (*)(void*)>("??1CWnd@@UEAA@XZ")(page);
+    load<void (*)(void*)>("??1CMFCOutlookBarTabCtrl@@UEAA@XZ")(tabs);
+}
+
+void checkOutlookToolbar(HWND parent, void* owner) {
+    alignas(8) BYTE bar[0x568]{}, pages[3][0xe8]{};
+    CHECK(load<void* (*)(void*)>("??0CMFCOutlookBar@@QEAA@XZ")(bar) == bar);
+    load<void (*)(void*, BOOL)>("?SetMode2003@CMFCOutlookBar@@QEAAXH@Z")(bar, TRUE);
+    const RECT bounds{10, 10, 300, 330};
+    CHECK(load<BOOL (*)(void*, LPCWSTR, void*, const RECT*, UINT, DWORD, DWORD, void*)>(
+        "?Create@CMFCOutlookBar@@UEAAHPEB_WPEAVCWnd@@AEBUtagRECT@@IKKPEAUCCreateContext@@@Z")(
+            bar, L"Outlook", owner, &bounds, 510, WS_VISIBLE | WS_CHILD, 0, nullptr));
+    auto* tabs = *reinterpret_cast<BYTE**>(bar + 0x4e8);
+    CHECK(tabs && load<BOOL (*)(void*)>("?IsMode2003@CMFCOutlookBarTabCtrl@@QEBAHXZ")(tabs));
+    auto* toolbar = tabs + 0x428;
+    const auto add = load<BOOL (*)(void*, void*, BOOL, BOOL, BOOL)>(
+        "?AddTab@CBaseTabbedPane@@UEAAHPEAVCWnd@@HHH@Z");
+    HWND children[3]{};
+    for (int i = 0; i < 3; ++i) {
+        children[i] = CreateWindowW(L"STATIC", i == 0 ? L"Mail" : i == 1 ? L"Calendar" : L"Contacts", WS_CHILD,
+            0, 0, 10, 10, parent, reinterpret_cast<HMENU>(UINT_PTR(511 + i)), nullptr, nullptr);
+        load<void* (*)(void*)>("??0CWnd@@QEAA@XZ")(pages[i]);
+        CHECK(load<BOOL (*)(void*, HWND)>("?Attach@CWnd@@QEAAHPEAUHWND__@@@Z")(pages[i], children[i]));
+        CHECK(add(bar, pages[i], TRUE, FALSE, FALSE));
+    }
+    auto more = load<BOOL (*)(void*)>("?CanShowMorePageButtons@CMFCOutlookBarTabCtrl@@UEBAHXZ");
+    auto fewer = load<void (*)(void*)>("?OnShowFewerPageButtons@CMFCOutlookBarTabCtrl@@UEAAXXZ");
+    CHECK(!more(tabs));
+    fewer(tabs);
+    CHECK(more(tabs));
+    auto button = load<void* (*)(void*, int)>("?GetButton@CMFCToolBar@@QEBAPEAVCMFCToolBarButton@@H@Z");
+    auto send = load<BOOL (*)(void*, void*)>("?OnSendCommand@CMFCOutlookBarToolBar@@UEAAHPEBVCMFCToolBarButton@@@Z");
+    CHECK(button(toolbar, 0) && !button(toolbar, 1));
+    CHECK(send(toolbar, button(toolbar, 0)));
+    CHECK(!IsWindowVisible(children[0]) && IsWindowVisible(children[2]));
+    CHECK(!send(toolbar, button(toolbar, 0)));
+    auto style = load<UINT (*)(void*, int)>("?GetButtonStyle@CMFCToolBar@@QEBAIH@Z");
+    CHECK((style(toolbar, 0) & 0x10002) == 0x10002);
+    load<void (*)(void*)>("?OnShowMorePageButtons@CMFCOutlookBarTabCtrl@@UEAAXXZ")(tabs);
+    CHECK(!more(tabs) && !button(toolbar, 0));
+    CHECK(DestroyWindow(GetDlgItem(parent, 510)));
+    load<void (*)(void*)>("??1CMFCOutlookBar@@UEAA@XZ")(bar);
+    for (auto& page : pages) load<void (*)(void*)>("??1CWnd@@UEAA@XZ")(page);
+}
+
 void checkRow() {
     alignas(8) BYTE site[0x220]{}, row[0x70]{};
     load<void* (*)(void*)>("??0CDockSite@@QEAA@XZ")(site);
@@ -424,6 +537,8 @@ int main() {
     CHECK(parent);
     void* owner = load<void* (*)(HWND)>("?FromHandle@CWnd@@SAPEAV1@PEAUHWND__@@@Z")(parent);
     CHECK(owner);
+    checkOutlook(parent, owner);
+    checkOutlookToolbar(parent, owner);
     checkBitmapRegion();
     checkRow();
     checkDockablePane(parent, owner);

@@ -190,6 +190,19 @@ void CBaseTabbedPane::RecalcLayout() {
         SWP_NOACTIVATE | SWP_NOZORDER);
 }
 
+extern "C" CRuntimeClass* MS_ABI impl__GetThisClass_CMFCOutlookBarTabCtrl__SAPEAUCRuntimeClass__XZ();
+extern "C" int MS_ABI impl__SetActiveTab_CMFCOutlookBarTabCtrl__UEAAHH_Z(void*, int);
+namespace {
+void ActivatePaneTab(CMFCBaseTabCtrl* tabs, int index) {
+    if (tabs->IsKindOf(impl__GetThisClass_CMFCOutlookBarTabCtrl__SAPEAUCRuntimeClass__XZ()))
+        impl__SetActiveTab_CMFCOutlookBarTabCtrl__UEAAHH_Z(tabs, index);
+    else if (tabs->IsKindOf(RUNTIME_CLASS(CMFCTabCtrl)))
+        static_cast<CMFCTabCtrl*>(tabs)->ActivateTab(index);
+    else
+        tabs->SetActiveTab(index);
+}
+}
+
 BOOL CBaseTabbedPane::AddTab(CWnd* window, BOOL visible, BOOL activate, BOOL detachable) {
     return InsertTab(window, -1, visible, activate, detachable);
 }
@@ -210,7 +223,7 @@ BOOL CBaseTabbedPane::InsertTab(CWnd* window, int index, BOOL visible, BOOL acti
     }
     openmfc::detail::FinishTabInsertion(*this, *window, oldParent);
     m_pTabWnd->ShowTab(index, visible, TRUE, FALSE);
-    if (visible && activate) m_pTabWnd->ActivateTab(index);
+    if (visible && activate) ActivatePaneTab(m_pTabWnd, index);
     return TRUE;
 }
 
@@ -235,7 +248,7 @@ BOOL CBaseTabbedPane::ShowTab(CWnd* window, BOOL show, BOOL activate) {
     if (!m_pTabWnd || !window || !window->m_hWnd) return FALSE;
     const int index = impl__GetTabFromHwnd_CMFCBaseTabCtrl__UEBAHPEAUHWND_____Z(m_pTabWnd, window->m_hWnd);
     if (!m_pTabWnd->ShowTab(index, show, TRUE, FALSE)) return FALSE;
-    if (show && activate) m_pTabWnd->ActivateTab(index);
+    if (show && activate) ActivatePaneTab(m_pTabWnd, index);
     return TRUE;
 }
 

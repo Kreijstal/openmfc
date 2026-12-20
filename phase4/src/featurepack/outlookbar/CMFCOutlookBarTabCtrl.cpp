@@ -1,24 +1,51 @@
 // CMFCOutlookBarTabCtrl — OpenMFC implementation.
-// Sources: global_cmfcoutlookbartabctrl.cpp, manual_small_stub_implementations.cpp, mfccore.cpp
-
 #define OPENMFC_APPCORE_IMPL
 
 #include "detail/CMFCOutlookBarTabCtrlSupport.h"
-#include "detail/ManualSmallStubImplementationsSupport.h"
 #include "detail/MfccoreSupport.h"
+#include "detail/DockingState.h"
 
-// Retail (0x18009bd80, ~0x220 bytes): IsMode2003 check, InternalAddTab via
-// vslot 0x328, style/colour bookkeeping and SetActiveTab.  Not transcribed.
+#include <algorithm>
+#include <memory>
+#include <vector>
+#include <windowsx.h>
+
+using namespace openmfc::detail::outlook;
+
+extern "C" CRuntimeClass* MS_ABI impl__GetThisClass_CMFCOutlookBarTabCtrl__SAPEAUCRuntimeClass__XZ();
+extern "C" CRuntimeClass* MS_ABI impl__GetThisClass_CMFCOutlookBarPaneButton__SAPEAUCRuntimeClass__XZ();
+extern "C" CRuntimeClass* MS_ABI impl__GetThisClass_CMFCOutlookBarPane__SAPEAUCRuntimeClass__XZ();
+extern "C" CRuntimeClass* MS_ABI impl__GetThisClass_CPaneFrameWnd__SAPEAUCRuntimeClass__XZ();
+extern "C" int MS_ABI impl__GetVisibleTabsNum_CMFCBaseTabCtrl__UEBAHXZ(const CMFCBaseTabCtrl*);
+extern "C" CWnd* MS_ABI impl__GetTabWndNoWrapper_CMFCBaseTabCtrl__UEBAPEAVCWnd__H_Z(
+    const CMFCBaseTabCtrl*, int);
+extern "C" void MS_ABI impl__SetStdImage_CMFCButton__QEAAXW4IMAGES_IDS_CMenuImages__W4IMAGE_STATE_3_0_Z(
+    void*, int, int, int);
+extern "C" void MS_ABI impl__ScrollUp_CMFCOutlookBarPane__IEAAXXZ(void*);
+extern "C" void MS_ABI impl__ScrollDown_CMFCOutlookBarPane__IEAAXXZ(void*);
+extern "C" void MS_ABI impl__SetLockedSizes_CMFCToolBar__QEAAXUtagSIZE__0H_Z(
+    CMFCToolBar*, SIZE, SIZE, int);
+extern "C" HINSTANCE MS_ABI impl__AfxFindResourceHandle__YAPEAUHINSTANCE____PEB_W0_Z(
+    const wchar_t*, const wchar_t*);
+
 // Symbol: ?AddControl@CMFCOutlookBarTabCtrl@@QEAAXPEAVCWnd@@PEB_WHHK@Z
 extern "C" void MS_ABI impl__AddControl_CMFCOutlookBarTabCtrl__QEAAXPEAVCWnd__PEB_WHHK_Z(
-    void* pThis, void* pWnd, const wchar_t* lpszText, int bIsInternal,
-    unsigned int nID, unsigned long dwStyle)
+    void* pThis, void* pWnd, const wchar_t* lpszText, int image,
+    int detachable, unsigned long dwStyle)
 {
-    (void)pWnd; (void)lpszText; (void)bIsInternal; (void)nID; (void)dwStyle;
-    if (pThis == nullptr)
-        return;
-    // TODO(clean-room): not transcribed -- tab insertion via vslot 0x328 /
-    // IsMode2003 / InternalAddTab (retail 0x18009bd80).
+    auto* tabs = static_cast<OutlookBarTabCtrl*>(pThis);
+    if (!tabs || !pWnd) return;
+    if (!tabs->InsertTab(static_cast<CWnd*>(pWnd), lpszText, -1, image, TRUE)) return;
+    if (!detachable || tabs->Mode2003()) return;
+    auto* page = tabs->GetTabWnd(tabs->GetTabsCount() - 1);
+    if (!page || !page->IsKindOf(RUNTIME_CLASS(CDockablePane))) return;
+    auto* pane = static_cast<CDockablePane*>(page);
+    pane->m_pMiniFrameRTC = impl__GetThisClass_CPaneFrameWnd__SAPEAUCRuntimeClass__XZ();
+    pane->m_dwStyle |= 0x40;
+    pane->m_dwControlBarStyle = dwStyle;
+    using namespace openmfc::docking_state;
+    std::lock_guard<std::mutex> lock(PaneCoreStateMutex());
+    PaneCoreStates()[pane].tabbedControlBarRTC = impl__GetThisClass_CMFCOutlookBar__SAPEAUCRuntimeClass__XZ();
 }
 // Retail (0x18009e5f0): `return *(int*)(+0x3c4) > 0;`.
 // Symbol: ?CanShowFewerPageButtons@CMFCOutlookBarTabCtrl@@UEBAHXZ
@@ -40,51 +67,28 @@ extern "C" int MS_ABI impl__CanShowMorePageButtons_CMFCOutlookBarTabCtrl__UEBAHX
     const OutlookBarTabCtrl* pTab = static_cast<const OutlookBarTabCtrl*>(pThis);
     return pTab->m_nPageButtonsTotal > pTab->m_nPageButtonsVisible ? TRUE : FALSE;
 }
-// Retail (0x18009bc60): CWnd::Create(this, lpszClassName=NULL,
-// lpszWindowName=@0x18033d19c (an empty wide string), 0x56000000, rect,
-// pParentWnd, nID, NULL); on success calls vslot 0x60 (tab layout) and
-// sets +0xf0 = 1.
 // Symbol: ?Create@CMFCOutlookBarTabCtrl@@UEAAHAEBVCRect@@PEAVCWnd@@I@Z
 extern "C" int MS_ABI impl__Create_CMFCOutlookBarTabCtrl__UEAAHAEBVCRect__PEAVCWnd__I_Z(
     void* pThis, const RECT& rect, CWnd* pParentWnd, unsigned int nID)
 {
-    if (pThis == nullptr)
+    auto* tabs = static_cast<OutlookBarTabCtrl*>(pThis);
+    if (!tabs || !pParentWnd || !tabs->CWnd::Create(nullptr, L"", 0x56000000, rect, pParentWnd, nID))
         return FALSE;
-
-    int nRet = impl__Create_CWnd__UEAAHPEB_W0KAEBUtagRECT__PEAV1_IPEAUCCreateContext___Z(
-        reinterpret_cast<CWnd*>(pThis), nullptr, L"", 0x56000000,
-        rect, pParentWnd, static_cast<UINT>(nID), nullptr);
-    if (nRet) {
-        // TODO(clean-room): transcribed partially -- retail invokes the tab
-        // layout virtual (vslot 0x60) here; not modeled.
-        static_cast<OutlookBarTabCtrl*>(pThis)->m_bCreated = 1;
-    }
-    return nRet;
+    tabs->m_bHighLightTabs = TRUE;
+    tabs->Layout();
+    return TRUE;
 }
-// Retail (0x18009b9f0):
-//     void* p = operator new(0x2df8);
-//     if (p) CMFCOutlookBarTabCtrl::CMFCOutlookBarTabCtrl(p);   // 0x18009ba30
-//     return p;
 // Symbol: ?CreateObject@CMFCOutlookBarTabCtrl@@SAPEAVCObject@@XZ
 extern "C" void* MS_ABI impl__CreateObject_CMFCOutlookBarTabCtrl__SAPEAVCObject__XZ(void)
 {
-    void* pObj = ::operator new(0x2df8, std::nothrow);
-    if (pObj != nullptr) {
-        impl___0CMFCOutlookBarTabCtrl__QEAA_XZ(pObj);
-    }
-    return pObj;
+    return new (std::nothrow) OutlookBarTabCtrl;
 }
-// Retail (0x18009d4a0, ~0x400 bytes): paints the tab image + text through the
-// visual manager, the tab button images and AFX_GLOBAL_DATA.  Not transcribed.
 // Symbol: ?DrawTabButton@CMFCOutlookBarTabCtrl@@IEAAXAEAVCDC@@HH@Z
 extern "C" void MS_ABI impl__DrawTabButton_CMFCOutlookBarTabCtrl__IEAAXAEAVCDC__HH_Z(
     void* pThis, void* pDC, int nIndex, int bHighlight)
 {
-    (void)pDC; (void)nIndex; (void)bHighlight;
-    if (pThis == nullptr)
-        return;
-    // TODO(clean-room): not transcribed -- tab image/text painting via the
-    // visual manager (retail 0x18009d4a0).
+    auto* tabs = static_cast<OutlookBarTabCtrl*>(pThis);
+    if (tabs && pDC) tabs->DrawTab(static_cast<CDC*>(pDC)->GetSafeHdc(), nIndex, bHighlight);
 }
 // Retail (0x18009daf0): `mov %ecx,0x320766(%rip); ret` -- stores bEnable into
 // the class static m_bEnableAnimation (retail 0x1803be25c, modeled as
@@ -94,104 +98,54 @@ extern "C" void MS_ABI impl__EnableAnimation_CMFCOutlookBarTabCtrl__SAXH_Z(int b
 {
     impl__m_bEnableAnimation_CMFCOutlookBarTabCtrl__1HA = bEnable;
 }
-// Retail (0x18009db00):
-//     old = m_bEnableScrollButtons@+0x3d4
-//     new = IsMode2003() ? 0 : bEnable;       // force-off in Outlook 2003 mode
-//     +0x3d4 = new
-//     if (new) { show both child buttons (ShowWindow 4, MoveWindow, internal
-//                button-state helper 0x18001dd80 with ids 0x18/0xd); }
-//     else     { hide both child buttons (ShowWindow 0); }
-//     RedrawWindow(child m_hWnd@+0x17f8, 0, 0, 0x105);
-//     RedrawWindow(child m_hWnd@+0x2318, 0, 0, 0x105);
-//     if (old != new) vslot 0x318 (relayout);
 // Symbol: ?EnableScrollButtons@CMFCOutlookBarTabCtrl@@QEAAXHHH@Z
 extern "C" void MS_ABI impl__EnableScrollButtons_CMFCOutlookBarTabCtrl__QEAAXHHH_Z(
     void* pThis, int bEnable, int bShowUp, int bShowDown)
 {
-    (void)bShowUp; (void)bShowDown;
-    if (pThis == nullptr)
-        return;
-
-    OutlookBarTabCtrl* pTab = static_cast<OutlookBarTabCtrl*>(pThis);
-    const int nOldEnable = pTab->m_bEnableScrollButtons;
-
-    const int nNewEnable =
-        impl__IsMode2003_CMFCOutlookBarTabCtrl__QEBAHXZ(pThis) ? 0 : bEnable;
-    pTab->m_bEnableScrollButtons = nNewEnable;
-
-    // The two scroll-button children live at +0x17b8 (m_hWnd +0x17f8) and
-    // +0x22d8 (m_hWnd +0x2318); they are created in OnCreate which is not
-    // modeled, so the hwnds are NULL here in practice.
-    HWND hwndUp   = *reinterpret_cast<HWND*>(static_cast<char*>(pThis) + 0x17f8);
-    HWND hwndDown = *reinterpret_cast<HWND*>(static_cast<char*>(pThis) + 0x2318);
-
-    if (nNewEnable) {
-        if (hwndUp != nullptr)
-            ::ShowWindow(hwndUp, SW_SHOWNOACTIVATE);
-        if (hwndDown != nullptr)
-            ::ShowWindow(hwndDown, SW_SHOWNOACTIVATE);
-        // TODO(clean-room): transcribed partially -- retail also calls the
-        // MoveWindow-style helper (0x1802a9b30) with bShowUp/bShowDown and the
-        // internal button-state helper (0x18001dd80, ids 0x18/0xd); not
-        // modeled.
-    } else {
-        if (hwndUp != nullptr)
-            ::ShowWindow(hwndUp, SW_HIDE);
-        if (hwndDown != nullptr)
-            ::ShowWindow(hwndDown, SW_HIDE);
+    auto* tabs = static_cast<OutlookBarTabCtrl*>(pThis);
+    if (!tabs) return;
+    const auto old = tabs->m_bEnableScrollButtons;
+    tabs->m_bEnableScrollButtons = tabs->Mode2003() ? FALSE : bEnable;
+    for (auto* button : {&tabs->m_up, &tabs->m_down}) {
+        if (!button->m_hWnd) continue;
+        const bool up = button == &tabs->m_up;
+        ::ShowWindow(button->m_hWnd, tabs->m_bEnableScrollButtons ? SW_SHOWNOACTIVATE : SW_HIDE);
+        if (tabs->m_bEnableScrollButtons) {
+            ::EnableWindow(button->m_hWnd, up ? bShowUp : bShowDown);
+            impl__SetStdImage_CMFCButton__QEAAXW4IMAGES_IDS_CMenuImages__W4IMAGE_STATE_3_0_Z(
+                button, up ? 0x18 : 0x0d, 0, 0);
+        }
+        ::RedrawWindow(button->m_hWnd, nullptr, nullptr, RDW_INVALIDATE | RDW_UPDATENOW);
     }
-
-    if (hwndUp != nullptr)
-        ::RedrawWindow(hwndUp, nullptr, nullptr, 0x105);
-    if (hwndDown != nullptr)
-        ::RedrawWindow(hwndDown, nullptr, nullptr, 0x105);
-
-    if (nOldEnable != nNewEnable) {
-        // TODO(clean-room): transcribed partially -- retail invokes the
-        // relayout virtual (vslot 0x318); not modeled.
-        if (pTab->m_hWnd != nullptr)
-            ::RedrawWindow(pTab->m_hWnd, nullptr, nullptr, 0x505);
-    }
+    if (old != tabs->m_bEnableScrollButtons) tabs->Layout();
 }
-// Retail (0x18009cd90): for each tab record in the +0x108/+0x110 array (count
-// +0x150) whose +0x48 "non-detachable" flag is set, returns NULL when the
-// point is inside the tab rect (+0x20); otherwise returns
-// CWnd::FromHandlePermanent(GetParent(m_hWnd)).  The per-tab records are
-// unmodeled, so the parent-window fall-through is the live path.
 // Symbol: ?FindTargetWnd@CMFCOutlookBarTabCtrl@@UEAAPEAVCWnd@@AEBVCPoint@@@Z
 extern "C" CWnd* MS_ABI impl__FindTargetWnd_CMFCOutlookBarTabCtrl__UEAAPEAVCWnd__AEBVCPoint___Z(
     void* pThis, const CPoint& point)
 {
-    (void)point;
-    if (pThis == nullptr)
-        return nullptr;
-    // TODO(clean-room): transcribed partially -- retail returns NULL when the
-    // point falls on a tab whose +0x48 flag is set; the per-tab records
-    // (array +0x108/+0x110, count +0x150) are not modeled.
-    HWND hWnd = static_cast<OutlookBarTabCtrl*>(pThis)->m_hWnd;
-    return impl__FromHandlePermanent_CWnd__SAPEAV1_PEAUHWND_____Z(::GetParent(hWnd));
+    auto* tabs = static_cast<OutlookBarTabCtrl*>(pThis);
+    if (!tabs || tabs->HitTab(point) >= 0) return nullptr;
+    return CWnd::FromHandle(::GetParent(tabs->m_hWnd));
 }
-// Retail (0x18009d860): SetRectEmpty both rects, then unions every tab rect
-// (+0x20 of the records behind the +0x108/+0x110 array, count +0x150) into
-// rectTabArea / rectPaneArea, and finally ClientToScreen's both rects.  The
-// per-tab records are unmodeled, so the empty-rect + ClientToScreen path is
-// the faithful result for a control without modeled tabs.
 // Symbol: ?GetTabArea@CMFCOutlookBarTabCtrl@@UEBAXAEAVCRect@@0@Z
 extern "C" void MS_ABI impl__GetTabArea_CMFCOutlookBarTabCtrl__UEBAXAEAVCRect__0_Z(
     const void* pThis, CRect& rectTabArea, CRect& rectPaneArea)
 {
-    if (pThis == nullptr)
-        return;
-
+    const auto* tabs = static_cast<const OutlookBarTabCtrl*>(pThis);
+    if (!tabs) return;
     rectTabArea.SetRectEmpty();
     rectPaneArea.SetRectEmpty();
-
-    // TODO(clean-room): transcribed partially -- retail unions the per-tab
-    // rects (+0x20 of the records behind array +0x108/+0x110); not modeled.
-    impl__ClientToScreen_CWnd__QEBAXPEAUtagRECT___Z(
-        reinterpret_cast<const CWnd*>(pThis), rectTabArea);
-    impl__ClientToScreen_CWnd__QEBAXPEAUtagRECT___Z(
-        reinterpret_cast<const CWnd*>(pThis), rectPaneArea);
+    for (int i = 0; i < tabs->GetTabsCount(); ++i) {
+        const auto* tab = tabs->GetTabInfo(i);
+        if (!tab) continue;
+        const auto& rect = tab->m_rect;
+        if (i == 0) rectTabArea = rect;
+        else if (rect.top == rectTabArea.bottom) rectTabArea.bottom = rect.bottom;
+        else if (rectPaneArea.IsRectEmpty()) rectPaneArea = rect;
+        else rectPaneArea.bottom += rect.Height();
+    }
+    impl__ClientToScreen_CWnd__QEBAXPEAUtagRECT___Z(tabs, rectTabArea);
+    impl__ClientToScreen_CWnd__QEBAXPEAUtagRECT___Z(tabs, rectPaneArea);
 }
 // Retail (0x18009da10):
 //     if (nIndex == -1) nIndex = m_nTabToDetach@+0x1e0;
@@ -203,7 +157,7 @@ extern "C" int MS_ABI impl__GetTabNumberToDetach_CMFCOutlookBarTabCtrl__MEBAHH_Z
     if (pThis == nullptr)
         return nIndex;
     if (nIndex == -1)
-        return static_cast<const OutlookBarTabCtrl*>(pThis)->m_nTabToDetach;
+        return static_cast<const OutlookBarTabCtrl*>(pThis)->m_iPressed;
     return nIndex;
 }
 // Retail (0x18009deb0):
@@ -231,11 +185,6 @@ extern "C" int MS_ABI impl__IsMode2003_CMFCOutlookBarTabCtrl__QEBAHXZ(const void
     return *reinterpret_cast<const int*>(static_cast<const char*>(pParent) + 0x550) != 0
                ? TRUE : FALSE;
 }
-// Retail (0x18009bcc0): calls GetTabArea (vslot 0x2e0) into two stack rects,
-// ClientToScreen's both, then returns
-// PtInRect(rectTabArea, point) || PtInRect(rectPaneArea, point).  The
-// GetTabArea OpenMFC path empties both rects (no modeled tab records), so
-// FALSE is the terminal result.
 // Symbol: ?IsPtInTabArea@CMFCOutlookBarTabCtrl@@UEBAHVCPoint@@@Z
 extern "C" int MS_ABI impl__IsPtInTabArea_CMFCOutlookBarTabCtrl__UEBAHVCPoint___Z(
     const void* pThis, CPoint point)
@@ -294,83 +243,58 @@ extern "C" void MS_ABI impl__OnChangeTabs_CMFCOutlookBarTabCtrl__UEAAXXZ(void* p
         return;
     static_cast<OutlookBarTabCtrl*>(pThis)->m_nPageButtonsVisible = -1;
 }
-// Retail (0x18009ddb0): resolves the parent (FromHandlePermanent(GetParent));
-// when the parent IsKindOf(CMFCOutlookBar) and lParam matches the m_hWnd of
-// one of the two internal scroll buttons (+0x17b8 / +0x22d8) it dispatches
-// through the parent's vslot-0x7f0 virtual and returns 1; everything else
-// falls through to CWnd::OnCommand (0x18028e040).  The scroll-button children
-// and the vslot are unmodeled, so the base routing is the safe live path.
 // Symbol: ?OnCommand@CMFCOutlookBarTabCtrl@@MEAAH_K_J@Z
 extern "C" int MS_ABI impl__OnCommand_CMFCOutlookBarTabCtrl__MEAAH_K_J_Z(
     void* pThis, unsigned __int64 wParam, __int64 lParam)
 {
-    if (pThis == nullptr)
-        return FALSE;
-    // TODO(clean-room): transcribed partially -- retail special-cases the two
-    // internal scroll-button windows (+0x17b8/+0x22d8, created in OnCreate)
-    // and routes their commands through the parent's vslot-0x7f0 virtual;
-    // neither the children nor the virtual are modeled, so everything is
-    // forwarded to the base handler (non-destructive for unrelated commands).
-    return impl__OnCommand_CWnd__MEAAH_K_J_Z(static_cast<CWnd*>(pThis),
-        static_cast<WPARAM>(wParam), static_cast<LPARAM>(lParam));
+    auto* tabs = static_cast<OutlookBarTabCtrl*>(pThis);
+    return tabs && tabs->OnCommand(wParam, lParam);
 }
-// Retail (0x18009dc10): CMFCBaseTabCtrl::OnCreate (0x180019ff0) first (-1
-// aborts); then creates the two internal scroll buttons (CButton at +0x17b8 /
-// +0x22d8, ids 0x18/0xd, style 0x40000000), stores +0x18fc/+0x241c = 0x64,
-// creates the internal CMFCToolBar at +0x428 (id 0x800) and wires the parent
-// hwnd at +0x4c8, then returns 0.  The child-object Create virtuals (vslot
-// 0x2d8/0x658) are unmodeled.
 // Symbol: ?OnCreate@CMFCOutlookBarTabCtrl@@IEAAHPEAUtagCREATESTRUCTW@@@Z
 extern "C" int MS_ABI impl__OnCreate_CMFCOutlookBarTabCtrl__IEAAHPEAUtagCREATESTRUCTW___Z(
     void* pThis, CREATESTRUCTW* lpCreateStruct)
 {
-    if (pThis == nullptr)
+    auto* tabs = static_cast<OutlookBarTabCtrl*>(pThis);
+    if (!tabs || impl__OnCreate_CMFCBaseTabCtrl__IEAAHPEAUtagCREATESTRUCTW___Z(tabs, lpCreateStruct) == -1)
         return -1;
 
-    const int nRet = impl__OnCreate_CMFCBaseTabCtrl__IEAAHPEAUtagCREATESTRUCTW___Z(
-        static_cast<CMFCBaseTabCtrl*>(pThis), lpCreateStruct);
-    if (nRet == -1)
-        return -1;
-
-    // TODO(clean-room): transcribed partially -- retail creates the two scroll
-    // buttons (+0x17b8/+0x22d8, ids 0x18/0xd, style 0x40000000), stores
-    // +0x18fc/+0x241c = 0x64, creates the internal toolbar (+0x428, id 0x800,
-    // +0x10bc = 0) and wires the parent hwnd at +0x4c8; the child-object
-    // Create virtuals are not modeled.
+    const RECT empty{};
+    for (auto* button : {&tabs->m_up, &tabs->m_down}) {
+        const bool up = button == &tabs->m_up;
+        if (!button->m_hWnd && !button->Create(up ? L"\x25B2" : L"\x25BC", WS_CHILD, empty, tabs, UINT(-1)))
+            return -1;
+        impl__SetStdImage_CMFCButton__QEAAXW4IMAGES_IDS_CMenuImages__W4IMAGE_STATE_3_0_Z(
+            button, up ? 0x18 : 0x0d, 0, 0);
+    }
+    auto& bar = tabs->m_toolbar;
+    bar.m_bLargeIconsAreEnbaled = FALSE;
+    if (!bar.m_hWnd && !bar.CreateEx(tabs, TBSTYLE_FLAT, 0x50402808, CRect(), 0xe800)) return -1;
+    bar.m_bRouteCommandsViaFrame = FALSE;
+    bar.m_dwStyle &= ~0x200000u;
+    HDC dc = ::GetDC(tabs->m_hWnd);
+    TEXTMETRICW tm{};
+    if (dc) {
+        ::GetTextMetricsW(dc, &tm);
+        ::ReleaseDC(tabs->m_hWnd, dc);
+    }
+    tabs->m_nTabsHeight = (std::max)(16L, tm.tmHeight) + 8;
     return 0;
 }
-// Retail (0x18009da20) is a single tail-call to the owner drop-target virtual
-// (vslot 0x580) which forwards to the drag logic shared with OnDragOver.  The
-// drop machinery is unmodeled; DROPEFFECT_NONE is the safe default.
 // Symbol: ?OnDragEnter@CMFCOutlookBarTabCtrl@@MEAAKPEAVCOleDataObject@@KVCPoint@@@Z
 extern "C" unsigned long MS_ABI
 impl__OnDragEnter_CMFCOutlookBarTabCtrl__MEAAKPEAVCOleDataObject__KVCPoint___Z(
-    void* pThis, void* /*pDataObject*/, unsigned long /*dwKeyState*/, CPoint /*point*/)
+    void* pThis, void* data, unsigned long flags, CPoint point)
 {
-    if (pThis == nullptr)
-        return 0;
-    // TODO(clean-room): partially transcribed -- retail forwards to the
-    // vslot-0x580 drop-target virtual (the shared drag-enter/over logic in
-    // CMFCBaseTabCtrl); that virtual is not modeled.
-    return 0;   // DROPEFFECT_NONE
+    auto* tabs = static_cast<OutlookBarTabCtrl*>(pThis);
+    return tabs ? tabs->OnDragEnter(static_cast<COleDataObject*>(data), flags, point) : DROPEFFECT_NONE;
 }
-// Retail (0x18009da40): resolves the drop source (COleDataObject query
-// 0x18015c790), accepts it only when IsKindOf(CMFCOutlookBarPaneButton, class
-// 0x1803b13b8), hit-tests the tab (vslot 0x440) and returns DROPEFFECT_MOVE
-// (2) when MK_LBUTTON is held, else DROPEFFECT_NONE.  The drop-source
-// machinery is unmodeled; DROPEFFECT_NONE is the safe default.
 // Symbol: ?OnDragOver@CMFCOutlookBarTabCtrl@@MEAAKPEAVCOleDataObject@@KVCPoint@@@Z
 extern "C" unsigned long MS_ABI
 impl__OnDragOver_CMFCOutlookBarTabCtrl__MEAAKPEAVCOleDataObject__KVCPoint___Z(
-    void* pThis, void* /*pDataObject*/, unsigned long /*dwKeyState*/, CPoint /*point*/)
+    void* pThis, void* data, unsigned long flags, CPoint point)
 {
-    if (pThis == nullptr)
-        return 0;
-    // TODO(clean-room): partially transcribed -- retail accepts only an
-    // CMFCOutlookBarPaneButton drop source and returns DROPEFFECT_MOVE (2)
-    // when MK_LBUTTON is set; the source lookup / IsKindOf / hit-test are not
-    // modeled.
-    return 0;   // DROPEFFECT_NONE
+    auto* tabs = static_cast<OutlookBarTabCtrl*>(pThis);
+    return tabs ? tabs->OnDragOver(static_cast<COleDataObject*>(data), flags, point) : DROPEFFECT_NONE;
 }
 // Retail (0x180003a60): `mov $0x1,%eax; ret` -- always returns TRUE.
 // Symbol: ?OnEraseBkgnd@CMFCOutlookBarTabCtrl@@IEAAHPEAVCDC@@@Z
@@ -392,7 +316,7 @@ extern "C" void MS_ABI impl__OnLButtonDown_CMFCOutlookBarTabCtrl__IEAAXIVCPoint_
         return;
 
     OutlookBarTabCtrl* pTab = static_cast<OutlookBarTabCtrl*>(pThis);
-    if (::PtInRect(&pTab->m_rcScrollButtons, point)) {
+    if (::PtInRect(pTab->m_rcScrollButtons, point)) {
         pTab->m_bScrollButtonPressed = 1;
         ::SetCapture(pTab->m_hWnd);
     } else {
@@ -418,83 +342,43 @@ extern "C" void MS_ABI impl__OnLButtonUp_CMFCOutlookBarTabCtrl__IEAAXIVCPoint___
     impl__OnLButtonUp_CMFCBaseTabCtrl__IEAAXIVCPoint___Z(
         static_cast<CMFCBaseTabCtrl*>(pThis), nFlags, point);
 }
-// Retail (0x18009e000): when the +0x3cc capture flag is clear it forwards to
-// CMFCBaseTabCtrl::OnMouseMove (0x180017e50).  Otherwise it recomputes the
-// page-button index from the horizontal drag:
-//     new = current(+0x3c4) + (scrollOffset@+0x400 - point.x) / tabHeight@+0x1d8
-// clamps it to [0, count] (vslot 0x358 GetTabsCount), and when it changed
-// runs the vslot-0x318 relayout and refreshes the scroll info (pos =
-// (m_nScrollTop@+0x408 + scrollOffset@+0x400) / 2).  The +0x400/+0x408 values
-// alias the scroll-button rect's top/bottom.
 // Symbol: ?OnMouseMove@CMFCOutlookBarTabCtrl@@IEAAXIVCPoint@@@Z
 extern "C" void MS_ABI impl__OnMouseMove_CMFCOutlookBarTabCtrl__IEAAXIVCPoint___Z(
     void* pThis, unsigned int nFlags, CPoint point)
 {
-    if (pThis == nullptr)
-        return;
-
-    OutlookBarTabCtrl* pTab = static_cast<OutlookBarTabCtrl*>(pThis);
-    if (pTab->m_bScrollButtonPressed == 0) {
-        impl__OnMouseMove_CMFCBaseTabCtrl__IEAAXIVCPoint___Z(
-            static_cast<CMFCBaseTabCtrl*>(pThis), nFlags, point);
+    auto* tabs = static_cast<OutlookBarTabCtrl*>(pThis);
+    if (!tabs) return;
+    if (!tabs->m_bScrollButtonPressed) {
+        const int hit = tabs->HitTab(point);
+        if (tabs->m_iHighlighted != hit) {
+            tabs->m_iHighlighted = hit;
+            ::InvalidateRect(tabs->m_hWnd, nullptr, FALSE);
+            TRACKMOUSEEVENT track{sizeof(track), TME_LEAVE, tabs->m_hWnd};
+            ::TrackMouseEvent(&track);
+        }
+        impl__OnMouseMove_CMFCBaseTabCtrl__IEAAXIVCPoint___Z(tabs, nFlags, point);
         return;
     }
-
-    if (pTab->m_nTabButtonHeight == 0)
-        return;
-
-    const int nCur = pTab->m_nPageButtonsVisible;
-    if (nCur == -1)
-        return;
-
-    const int nScrollOffset = pTab->m_rcScrollButtons.top;   // retail +0x400
-    const int nDelta = (nScrollOffset - point.x) / pTab->m_nTabButtonHeight;
-    if (nDelta == 0)
-        return;
-
-    const int nNew = nDelta + nCur;
-
-    // Retail clamps the new index into [0, count] using the GetTabsCount
-    // virtual (vslot 0x358).
-    int nClamped = nNew < 0 ? 0 : nNew;
-    const int nCount = static_cast<CMFCBaseTabCtrl*>(pThis)->GetTabsCount();
-    if (nCount < nClamped)
-        nClamped = nCount;
-
-    pTab->m_nPageButtonsVisible = nClamped;
-    if (nClamped != nCur) {
-        pTab->m_bPageButtonsPainted = 1;
-        // TODO(clean-room): transcribed partially -- retail invokes the
-        // relayout virtual (vslot 0x318) and refreshes the internal scroll
-        // bar's info (pos = (0x408 + 0x400) / 2); neither is modeled.
-        if (pTab->m_hWnd != nullptr)
-            ::RedrawWindow(pTab->m_hWnd, nullptr, nullptr, 0x505);
-        pTab->m_bPageButtonsPainted = 0;
+    if (!tabs->m_nTabsHeight || tabs->m_nPageButtonsVisible < 0) return;
+    const int delta = (tabs->m_rcScrollButtons.top - point.y) / tabs->m_nTabsHeight;
+    if (!delta) return;
+    const int next = std::clamp(tabs->m_nPageButtonsVisible + delta, 0, tabs->VisibleCount());
+    if (next != tabs->m_nPageButtonsVisible) {
+        tabs->ChangePageCount(next);
+        POINT cursor{point.x, (tabs->m_rcScrollButtons.top + tabs->m_rcScrollButtons.bottom) / 2};
+        ::ClientToScreen(tabs->m_hWnd, &cursor);
+        ::SetCursorPos(cursor.x, cursor.y);
     }
 }
-// Retail (0x18009ce50): constructs a CPaintDC, fills the client rect with the
-// global background brush and draws each tab through the tab-button painter
-// (vslot 0x358 count + per-tab DrawTabButton).  Those drawing helpers and
-// AFX_GLOBAL_DATA are unmodeled; the conservative version keeps the
-// BeginPaint/EndPaint bracket that validates the update region (preventing
-// repaint loops).
 // Symbol: ?OnPaint@CMFCOutlookBarTabCtrl@@IEAAXXZ
 extern "C" void MS_ABI impl__OnPaint_CMFCOutlookBarTabCtrl__IEAAXXZ(void* pThis)
 {
-    if (pThis == nullptr)
-        return;
-
-    HWND hWnd = static_cast<OutlookBarTabCtrl*>(pThis)->m_hWnd;
-    if (hWnd == nullptr)
-        return;
-
-    PAINTSTRUCT ps;
-    HDC hdc = ::BeginPaint(hWnd, &ps);
-    (void)hdc;
-    // TODO(clean-room): partially transcribed -- retail paints the background
-    // and the tab buttons through AFX_GLOBAL_DATA / the visual manager
-    // (vslot 0x358 count loop + DrawTabButton); not modeled.
-    ::EndPaint(hWnd, &ps);
+    auto* tabs = static_cast<OutlookBarTabCtrl*>(pThis);
+    if (!tabs || !tabs->m_hWnd) return;
+    PAINTSTRUCT ps{};
+    HDC dc = ::BeginPaint(tabs->m_hWnd, &ps);
+    if (dc) tabs->Paint(dc);
+    ::EndPaint(tabs->m_hWnd, &ps);
 }
 // Retail (0x18009d950): GetCursorPos -> ScreenToClient(m_hWnd); when the
 // point hits the scroll-button rect at +0x3fc it sets cursor resource 0x7f85
@@ -514,81 +398,45 @@ extern "C" int MS_ABI impl__OnSetCursor_CMFCOutlookBarTabCtrl__IEAAHPEAVCWnd__II
     if (pTab->m_hWnd != nullptr)
         ::ScreenToClient(pTab->m_hWnd, &pt);
 
-    if (::PtInRect(&pTab->m_rcScrollButtons, pt)) {
+    if (::PtInRect(pTab->m_rcScrollButtons, pt)) {
         ::SetCursor(::LoadCursorW(nullptr, MAKEINTRESOURCEW(0x7f85)));
         return TRUE;
     }
 
-    // TODO(clean-room): transcribed partially -- retail hit-tests the tabs
-    // (vslot 0x440) and, on a hit, sets the AFX_GLOBAL_DATA drag cursor and
-    // returns TRUE; without a modeled hit test the base CWnd::Default tail is
-    // the faithful path for a control with no tab records.
+    if (pTab->HitTab(CPoint(pt)) >= 0) {
+        ::SetCursor(::LoadCursorW(nullptr, IDC_HAND));
+        return TRUE;
+    }
     return static_cast<int>(impl__Default_CWnd__IEAA_JXZ(static_cast<CWnd*>(pThis)));
 }
-// Retail (0x18009e590): `decl 0x3c4; 0x3d0 = 1; vslot 0x318; 0x3d0 = 0`.
 // Symbol: ?OnShowFewerPageButtons@CMFCOutlookBarTabCtrl@@UEAAXXZ
 extern "C" void MS_ABI impl__OnShowFewerPageButtons_CMFCOutlookBarTabCtrl__UEAAXXZ(
     void* pThis)
 {
-    if (pThis == nullptr)
-        return;
-
-    OutlookBarTabCtrl* pTab = static_cast<OutlookBarTabCtrl*>(pThis);
-    --pTab->m_nPageButtonsVisible;
-    pTab->m_bPageButtonsPainted = 1;
-    // TODO(clean-room): transcribed partially -- retail invokes the relayout
-    // virtual (vslot 0x318); not modeled.
-    if (pTab->m_hWnd != nullptr)
-        ::RedrawWindow(pTab->m_hWnd, nullptr, nullptr, 0x505);
-    pTab->m_bPageButtonsPainted = 0;
+    auto* tabs = static_cast<OutlookBarTabCtrl*>(pThis);
+    if (tabs) tabs->ChangePageCount(tabs->m_nPageButtonsVisible - 1);
 }
-// Retail (0x18009e550): `incl 0x3c4; 0x3d0 = 1; vslot 0x318; 0x3d0 = 0`.
 // Symbol: ?OnShowMorePageButtons@CMFCOutlookBarTabCtrl@@UEAAXXZ
 extern "C" void MS_ABI impl__OnShowMorePageButtons_CMFCOutlookBarTabCtrl__UEAAXXZ(
     void* pThis)
 {
-    if (pThis == nullptr)
-        return;
-
-    OutlookBarTabCtrl* pTab = static_cast<OutlookBarTabCtrl*>(pThis);
-    ++pTab->m_nPageButtonsVisible;
-    pTab->m_bPageButtonsPainted = 1;
-    // TODO(clean-room): transcribed partially -- retail invokes the relayout
-    // virtual (vslot 0x318); not modeled.
-    if (pTab->m_hWnd != nullptr)
-        ::RedrawWindow(pTab->m_hWnd, nullptr, nullptr, 0x505);
-    pTab->m_bPageButtonsPainted = 0;
+    auto* tabs = static_cast<OutlookBarTabCtrl*>(pThis);
+    if (tabs) tabs->ChangePageCount(tabs->m_nPageButtonsVisible + 1);
 }
-// Retail (0x18009f220): constructs a local COutlookOptionsDlg (ctor
-// 0x18009e850) and, when DoModal() (0x1802088b0) returns IDOK (1), sets
-// +0x3d0, runs the vslot-0x318 relayout and clears +0x3d0.  The dialog class
-// is unmodeled.
 // Symbol: ?OnShowOptions@CMFCOutlookBarTabCtrl@@UEAAXXZ
 extern "C" void MS_ABI impl__OnShowOptions_CMFCOutlookBarTabCtrl__UEAAXXZ(void* pThis)
 {
-    if (pThis == nullptr)
-        return;
-    // TODO(clean-room): not transcribed -- retail shows the modal
-    // COutlookOptionsDlg (ctor 0x18009e850, ~0x530 bytes on the stack) and,
-    // on IDOK, runs the relayout virtual (vslot 0x318); neither the dialog
-    // nor the virtual is modeled.
+    auto* tabs = static_cast<OutlookBarTabCtrl*>(pThis);
+    if (tabs && OpenMfcShowOutlookOptions(tabs) == IDOK)
+        tabs->ChangePageCount(tabs->m_nPageButtonsVisible);
 }
-// Retail (0x18009ce20): calls CWnd::Default (0x18028ac80) then tail-calls the
-// relayout virtual (vslot 0x318).
 // Symbol: ?OnSize@CMFCOutlookBarTabCtrl@@IEAAXIHH@Z
 extern "C" void MS_ABI impl__OnSize_CMFCOutlookBarTabCtrl__IEAAXIHH_Z(
     void* pThis, unsigned int /*nType*/, int /*cx*/, int /*cy*/)
 {
-    if (pThis == nullptr)
-        return;
-
+    if (!pThis) return;
     (void)impl__Default_CWnd__IEAA_JXZ(static_cast<CWnd*>(pThis));
-
-    // TODO(clean-room): transcribed partially -- retail tail-calls the
-    // relayout virtual (vslot 0x318); not modeled.
-    HWND hWnd = static_cast<OutlookBarTabCtrl*>(pThis)->m_hWnd;
-    if (hWnd != nullptr)
-        ::RedrawWindow(hWnd, nullptr, nullptr, 0x505);
+    static_cast<OutlookBarTabCtrl*>(pThis)->Layout();
 }
 // Retail (0x18009e790): `switch (uiCmd - 0xf200) { case 0: vslot 0x5c0;
 // case 1: vslot 0x5c8; case 2: vslot 0x5e0; }` -- the virtuals dispatch to
@@ -600,8 +448,6 @@ extern "C" void MS_ABI impl__OnToolbarCommand_CMFCOutlookBarTabCtrl__IEAAXI_Z(
     if (pThis == nullptr)
         return;
 
-    // TODO(clean-room): transcribed partially -- retail dispatches through the
-    // vslots 0x5c0/0x5c8/0x5e0; the exported handlers are called directly.
     switch (uiCmd - 0xf200) {
     case 0:
         impl__OnShowMorePageButtons_CMFCOutlookBarTabCtrl__UEAAXXZ(pThis);
@@ -616,87 +462,82 @@ extern "C" void MS_ABI impl__OnToolbarCommand_CMFCOutlookBarTabCtrl__IEAAXI_Z(
         break;
     }
 }
-// Retail (0x18009e150, ~0x3e0 bytes): no-op unless IsMode2003(); then rebuilds
-// the internal toolbar (CMFCToolBar at +0x428, vslot-0x6b0 button rebuild, the
-// +0x1778 button map and the +0x418 CImageList) and updates the +0x5d0/+0x5d8
-// enable-state virtuals.  The toolbar object, the button list and the
-// virtuals are unmodeled.
 // Symbol: ?RebuildToolBar@CMFCOutlookBarTabCtrl@@IEAAXXZ
 extern "C" void MS_ABI impl__RebuildToolBar_CMFCOutlookBarTabCtrl__IEAAXXZ(void* pThis)
 {
-    if (pThis == nullptr)
-        return;
-
-    if (impl__IsMode2003_CMFCOutlookBarTabCtrl__QEBAHXZ(pThis) == 0)
-        return;
-
-    // TODO(clean-room): not transcribed -- the toolbar object at +0x428, its
-    // vslot-0x6b0 button rebuild, the +0x1778 button map, the +0x418
-    // CImageList and the enable-state virtuals (vslot 0x5d0/0x5d8) are not
-    // modeled.
+    auto* tabs = static_cast<OutlookBarTabCtrl*>(pThis);
+    if (!tabs || !tabs->Mode2003()) return;
+    auto& bar = tabs->m_toolbar;
+    bar.buttonTabs.Clear();
+    std::vector<UINT> commands;
+    for (int i = 0; i < tabs->GetTabsCount(); ++i) {
+        auto* info = tabs->GetTabInfo(i);
+        if (!info || !info->m_bVisible || !info->m_rect.IsRectEmpty()) continue;
+        bar.buttonTabs.Add(static_cast<int>(commands.size()), i);
+        commands.push_back(0xf203u + static_cast<UINT>(commands.size()));
+    }
+    if (!bar.SetButtons(commands.data(), static_cast<int>(commands.size()), TRUE)) return;
+    bar.EnableCustomizeButton(TRUE, -1, CString(), FALSE);
+    CSize size = tabs->m_toolbarImages.GetSafeHandle() ? tabs->m_sizeToolbarImage : tabs->GetImageSize();
+    if (!size.cx || !size.cy) size = CSize(16, 16);
+    impl__SetLockedSizes_CMFCToolBar__QEAAXUtagSIZE__0H_Z(&bar, SIZE{size.cx + 10, size.cy + 14}, size, TRUE);
+    HIMAGELIST images = tabs->m_toolbarImages.GetSafeHandle();
+    if (!images) images = tabs->GetImageListHandle();
+    if (bar.m_hWnd) ::SendMessageW(bar.m_hWnd, TB_SETIMAGELIST, 0, reinterpret_cast<LPARAM>(images));
+    for (int i = 0; i < bar.GetCount(); ++i) {
+        auto* button = bar.GetButton(i);
+        const int tab = bar.buttonTabs.Lookup(i);
+        auto* info = tabs->GetTabInfo(tab);
+        if (!button || !info) continue;
+        button->m_strText = info->m_strText;
+        button->m_iImage = tabs->m_toolbarImages.GetSafeHandle() ? tab : static_cast<int>(info->m_uiIcon);
+        button->m_bLocked = TRUE;
+        button->m_pWndParent = &bar;
+        if (bar.m_hWnd)
+            ::SendMessageW(bar.m_hWnd, TB_CHANGEBITMAP, button->m_nID, button->m_iImage);
+    }
+    impl__OnUpdateCmdUI_CMFCOutlookBarToolBar__UEAAXPEAVCFrameWnd__H_Z(&bar, nullptr, FALSE);
+    bar.AdjustLayout();
+    if (bar.m_hWnd) ::InvalidateRect(bar.m_hWnd, nullptr, TRUE);
 }
-// Retail (0x18009be80, ~0x670 bytes): early-outs when pThis is NULL, m_hWnd
-// (+0x40) is NULL or the tab-button height (+0x1d8) is 0; otherwise it lays
-// out the page buttons / scroll buttons and the internal toolbar using
-// AFX_GLOBAL_DATA and the tab records.  The layout machinery is unmodeled.
 // Symbol: ?RecalcLayout@CMFCOutlookBarTabCtrl@@UEAAXXZ
 extern "C" void MS_ABI impl__RecalcLayout_CMFCOutlookBarTabCtrl__UEAAXXZ(void* pThis)
 {
-    if (pThis == nullptr)
-        return;
-
-    OutlookBarTabCtrl* pTab = static_cast<OutlookBarTabCtrl*>(pThis);
-    if (pTab->m_hWnd == nullptr || pTab->m_nTabButtonHeight == 0)
-        return;
-
-    // TODO(clean-room): not transcribed -- the page-button / scroll-button
-    // layout and the internal toolbar placement depend on AFX_GLOBAL_DATA and
-    // the per-tab records (array +0x108/+0x110); not modeled.
+    if (pThis) static_cast<OutlookBarTabCtrl*>(pThis)->Layout();
 }
-// Retail (0x18009c590): bounds-checks `0 <= nIndex < count(+0x150) < size
-// (+0x110)`, returns TRUE immediately when nIndex equals the active tab
-// (+0x154), and otherwise performs the tab switch (IsMode2003 gate, parent
-// virtuals vslot 0x800/0x808, EnableScrollButtons, vslot-0x318 relayout) and
-// returns TRUE.  The internal records are unmodeled, so the switch is mirrored
-// through the declared CMFCBaseTabCtrl side-table methods.
 // Symbol: ?SetActiveTab@CMFCOutlookBarTabCtrl@@UEAAHH@Z
 extern "C" int MS_ABI impl__SetActiveTab_CMFCOutlookBarTabCtrl__UEAAHH_Z(
     void* pThis, int nIndex)
 {
-    if (pThis == nullptr)
-        return FALSE;
-
-    CMFCBaseTabCtrl* pBase = static_cast<CMFCBaseTabCtrl*>(pThis);
-    if (nIndex < 0 || nIndex >= pBase->GetTabsCount())
-        return FALSE;
-    if (pBase->GetActiveTab() == nIndex)
-        return TRUE;
-
-    // TODO(clean-room): transcribed partially -- retail switches the tab via
-    // the parent virtuals (vslot 0x800/0x808), the scroll-button state and
-    // the vslot-0x318 relayout; only the base side-table switch is applied.
-    pBase->SetActiveTab(nIndex);
-
-    OutlookBarTabCtrl* pTab = static_cast<OutlookBarTabCtrl*>(pThis);
-    if (pTab->m_hWnd != nullptr)
-        ::RedrawWindow(pTab->m_hWnd, nullptr, nullptr, 0x505);
+    auto* tabs = static_cast<OutlookBarTabCtrl*>(pThis);
+    if (!tabs || nIndex < 0 || nIndex >= tabs->GetTabsCount()) return FALSE;
+    const int old = tabs->GetActiveTab();
+    if (old == nIndex) return TRUE;
+    auto* next = tabs->GetTabInfo(nIndex);
+    if (!next || !next->m_bVisible) return FALSE;
+    const HWND control = tabs->m_hWnd;
+    tabs->SetActiveTab(nIndex);
+    if (!control || CWnd::FromHandlePermanent(control) != tabs) return TRUE;
+    if (auto* page = tabs->GetTabWnd(nIndex)) {
+        auto* parent = static_cast<CWnd*>(CWnd::FromHandlePermanent(::GetParent(control)));
+        if (parent && parent->IsKindOf(impl__GetThisClass_CMFCOutlookBar__SAPEAUCRuntimeClass__XZ())
+                && !tabs->Mode2003()) ::SetWindowTextW(parent->m_hWnd, next->m_strText);
+        if (old >= 0 && page->m_hWnd) {
+            if (page->IsKindOf(RUNTIME_CLASS(CView))) {
+                if (auto* frame = page->GetParentFrame()) frame->SetActiveView(static_cast<CView*>(page));
+            } else ::SetFocus(page->m_hWnd);
+        }
+    }
     return TRUE;
 }
-// Retail (0x18009d930): `mov %edx,0x3c0(%rcx)` then tail-call vslot 0x318.
 // Symbol: ?SetBorderSize@CMFCOutlookBarTabCtrl@@QEAAXH@Z
 extern "C" void MS_ABI impl__SetBorderSize_CMFCOutlookBarTabCtrl__QEAAXH_Z(
     void* pThis, int nSize)
 {
-    if (pThis == nullptr)
-        return;
-
-    OutlookBarTabCtrl* pTab = static_cast<OutlookBarTabCtrl*>(pThis);
-    pTab->m_nBorderSize = nSize;
-
-    // TODO(clean-room): transcribed partially -- retail tail-calls the
-    // relayout virtual (vslot 0x318); not modeled.
-    if (pTab->m_hWnd != nullptr)
-        ::RedrawWindow(pTab->m_hWnd, nullptr, nullptr, 0x505);
+    auto* tabs = static_cast<OutlookBarTabCtrl*>(pThis);
+    if (!tabs) return;
+    tabs->m_nBorderSize = nSize;
+    tabs->Layout();
 }
 // Retail (0x18009de80): stores nAlign at +0x3d8; when bRedraw is set and
 // m_hWnd is valid it RedrawWindow's with flags 0x105.
@@ -714,32 +555,301 @@ extern "C" void MS_ABI impl__SetPageButtonTextAlign_CMFCOutlookBarTabCtrl__QEAAX
         ::RedrawWindow(pTab->m_hWnd, nullptr, nullptr, 0x105);
     }
 }
-// Retail (RVA 0x9e610): mode-2003 only; loads the bitmap resource, builds a
-// CImageList of cx x bm.bmHeight with a gutter based on nCols and installs it
-// on the internal toolbar (+0x418/+0x420).  The image-list machinery and the
-// internal toolbar are not modeled, so the failure path (0) is returned.
 // Symbol: ?SetToolbarImageList@CMFCOutlookBarTabCtrl@@QEAAHIHK@Z
 extern "C" int MS_ABI impl__SetToolbarImageList_CMFCOutlookBarTabCtrl__QEAAHIHK_Z(
     void* pThis, unsigned int uiBitmapResID, int cx, unsigned long nCols)
 {
-    (void)uiBitmapResID; (void)cx; (void)nCols;
-    if (!pThis) return 0;
-    if (!impl__IsMode2003_CMFCOutlookBarTabCtrl__QEBAHXZ(pThis)) return 0;
-    // TODO(clean-room): transcribed partially -- bitmap/image-list creation and
-    // the internal toolbar install are not modeled.
-    return 0;
+    auto* tabs = static_cast<OutlookBarTabCtrl*>(pThis);
+    if (!tabs || !tabs->Mode2003() || cx <= 0) return FALSE;
+    auto resource = MAKEINTRESOURCEW(uiBitmapResID);
+    auto module = impl__AfxFindResourceHandle__YAPEAUHINSTANCE____PEB_W0_Z(resource, RT_BITMAP);
+    HBITMAP image = ::LoadBitmapW(module, resource);
+    if (!image) return FALSE;
+    BITMAP bm{};
+    BOOL success = FALSE;
+    if (::GetObjectW(image, sizeof(bm), &bm)) {
+        const UINT depth = bm.bmBitsPixel >= 8 ? bm.bmBitsPixel : ILC_COLOR4;
+        const UINT flags = depth | (nCols == CLR_NONE ? 0 : ILC_MASK);
+        auto& list = tabs->m_toolbarImages;
+        if (list.GetSafeHandle()) list.DeleteImageList();
+        if (list.Create(cx, bm.bmHeight, flags, 0, 0)) {
+            success = list.Add(image, static_cast<COLORREF>(nCols)) != -1;
+            if (success) tabs->m_sizeToolbarImage = CSize(cx, bm.bmHeight);
+        }
+    }
+    ::DeleteObject(image);
+    if (success) tabs->Layout();
+    return success;
 }
 // Symbol: ??0CMFCOutlookBarTabCtrl@@QEAA@XZ
 extern "C" void* MS_ABI impl___0CMFCOutlookBarTabCtrl__QEAA_XZ(void* pThis) {
-    return pThis;
+    return pThis ? ::new(pThis) OutlookBarTabCtrl : nullptr;
 }
 // Symbol: ??1CMFCOutlookBarTabCtrl@@UEAA@XZ
 extern "C" void MS_ABI impl___1CMFCOutlookBarTabCtrl__UEAA_XZ(void* pThis) {
-    if (pThis != nullptr) {
-        static_cast<CWnd*>(pThis)->CWnd::~CWnd();
-    }
+    if (pThis) static_cast<OutlookBarTabCtrl*>(pThis)->~OutlookBarTabCtrl();
 }
 // Symbol: ?OnUpdateToolbarCommand@CMFCOutlookBarTabCtrl@@IEAAXPEAVCCmdUI@@@Z
-extern "C" void MS_ABI impl__OnUpdateToolbarCommand_CMFCOutlookBarTabCtrl__IEAAXPEAVCCmdUI___Z(void*, CCmdUI* ui) {
-    if (ui) impl__Enable_CCmdUI__UEAAXH_Z(ui, TRUE);
+extern "C" void MS_ABI impl__OnUpdateToolbarCommand_CMFCOutlookBarTabCtrl__IEAAXPEAVCCmdUI___Z(void* pThis, CCmdUI* ui) {
+    if (!pThis || !ui) return;
+    if (ui->m_nID == 0xf200) ui->Enable(impl__CanShowMorePageButtons_CMFCOutlookBarTabCtrl__UEBAHXZ(pThis));
+    if (ui->m_nID == 0xf201) ui->Enable(impl__CanShowFewerPageButtons_CMFCOutlookBarTabCtrl__UEBAHXZ(pThis));
+}
+
+void OpenMfcRefreshOutlookTabs(CMFCBaseTabCtrl* tabs, bool changed) {
+    if (!tabs->IsKindOf(impl__GetThisClass_CMFCOutlookBarTabCtrl__SAPEAUCRuntimeClass__XZ())) return;
+    if (changed) impl__OnChangeTabs_CMFCOutlookBarTabCtrl__UEAAXXZ(tabs);
+    static_cast<OutlookBarTabCtrl*>(tabs)->Layout();
+}
+
+BOOL OutlookBarTabCtrl::Mode2003() const {
+    return impl__IsMode2003_CMFCOutlookBarTabCtrl__QEBAHXZ(this);
+}
+
+int OutlookBarTabCtrl::VisibleCount() const {
+    return impl__GetVisibleTabsNum_CMFCBaseTabCtrl__UEBAHXZ(this);
+}
+
+int OutlookBarTabCtrl::HitTab(CPoint point) const {
+    for (int i = 0; i < GetTabsCount(); ++i) {
+        const auto* info = GetTabInfo(i);
+        if (info && info->m_bVisible && ::PtInRect(info->m_rect, point)) return i;
+    }
+    return -1;
+}
+
+void OutlookBarTabCtrl::ChangePageCount(int count) {
+    m_nPageButtonsVisible = count;
+    m_bPageButtonsPainted = TRUE;
+    Layout();
+    m_bPageButtonsPainted = FALSE;
+}
+
+void OutlookBarTabCtrl::Layout() {
+    if (!m_hWnd || m_nTabsHeight <= 0) return;
+    RECT bounds{};
+    ::GetClientRect(m_hWnd, &bounds);
+    ::InflateRect(&bounds, -1 - m_nBorderSize, -1 - m_nBorderSize);
+    const int count = VisibleCount();
+    const int current = GetActiveTab();
+    const bool modern = Mode2003() != FALSE;
+    const bool showTabs = count > 1 || !m_bHideSingleTab;
+    const int height = m_nTabsHeight;
+    int y = bounds.top;
+    m_rcPage = CRect(bounds);
+    m_rcCaption.SetRectEmpty();
+    m_rcScrollButtons.SetRectEmpty();
+    int toolbarHeight = 0;
+    if (modern) {
+        const CSize size = m_toolbarImages.GetSafeHandle() ? m_sizeToolbarImage : GetImageSize();
+        toolbarHeight = (size.cy > 0 ? size.cy : 16) + 12;
+        if (m_nPageButtonsVisible < 0 || m_nPageButtonsVisible > count) m_nPageButtonsVisible = count;
+        const int room = bounds.bottom - bounds.top - height - toolbarHeight;
+        m_nPageButtonsTotal = (std::min)(count, (std::max)(0, room / (2 * height)));
+        const int shown = (std::min)(m_nPageButtonsTotal, m_nPageButtonsVisible);
+        y = bounds.bottom - toolbarHeight - shown * height;
+        m_rcCaption = CRect(bounds.left, bounds.top + 3, bounds.right, bounds.top + height);
+        m_rcScrollButtons = CRect(bounds.left, y - 8, bounds.right, y);
+        m_rcPage.top = m_rcCaption.bottom;
+        m_rcPage.bottom = m_rcScrollButtons.top;
+    } else if (showTabs) {
+        ++m_rcPage.top;
+        --m_rcPage.bottom;
+    }
+
+    auto& state = EnsureTabCtrlState(this);
+    int remaining = count;
+    for (int i = 0; i < GetTabsCount(); ++i) {
+        auto* tab = GetTabInfo(i);
+        if (!tab) continue;
+        auto& rect = tab->m_rect;
+        rect.SetRectEmpty();
+        if (tab->m_bVisible && showTabs) {
+            --remaining;
+            if (!modern || y < bounds.bottom - toolbarHeight)
+                rect = CRect(bounds.left, y, bounds.right + 1, y + height);
+            if (!modern && m_bEnableScrollButtons && (i == current || i == current + 1)) {
+                rect.right -= height;
+                HWND button = i == current ? m_up.m_hWnd : m_down.m_hWnd;
+                ::SetWindowPos(button, nullptr, rect.right, rect.top, height, height, SWP_NOZORDER | SWP_NOACTIVATE);
+            }
+            if (!modern && i == current) {
+                m_rcPage.top = rect.bottom;
+                m_rcPage.bottom = bounds.bottom - remaining * height;
+                y = m_rcPage.bottom + 1;
+            } else y += height;
+        }
+        state.tabs[i].rect = rect;
+    }
+
+    if (!modern && m_bEnableScrollButtons && current == count - 1) {
+        m_rcPage.bottom -= height;
+        ::SetWindowPos(m_down.m_hWnd, nullptr, bounds.right - height + 1, bounds.bottom - height + 1,
+                       height, height, SWP_NOZORDER | SWP_NOACTIVATE);
+    }
+    state.page = m_rcPage;
+    state.tabsHeight = height;
+    for (int i = 0; i < GetTabsCount(); ++i) {
+        auto* tab = GetTabInfo(i);
+        if (!tab || !tab->m_pWnd || !tab->m_pWnd->m_hWnd) continue;
+        HWND child = tab->m_pWnd->m_hWnd;
+        if (tab->m_bVisible)
+            ::SetWindowPos(child, nullptr, m_rcPage.left, m_rcPage.top, (std::max)(0, m_rcPage.Width()),
+                           (std::max)(0, m_rcPage.Height()), SWP_NOZORDER | SWP_NOACTIVATE);
+        ::ShowWindow(child, tab->m_bVisible && current == i ? SW_SHOWNOACTIVATE : SW_HIDE);
+    }
+    if (!count && !modern) ::ShowWindow(m_hWnd, SW_HIDE);
+    else if (count && !(::GetWindowLongW(m_hWnd, GWL_STYLE) & WS_VISIBLE))
+        ::ShowWindow(m_hWnd, SW_SHOWNOACTIVATE);
+    if (m_toolbar.m_hWnd) {
+        ::ShowWindow(m_toolbar.m_hWnd, modern ? SW_SHOWNOACTIVATE : SW_HIDE);
+        if (modern) {
+            ::SetWindowPos(m_toolbar.m_hWnd, nullptr, bounds.left, bounds.bottom - toolbarHeight,
+                           bounds.right - bounds.left, toolbarHeight, SWP_NOZORDER | SWP_NOACTIVATE);
+            impl__RebuildToolBar_CMFCOutlookBarTabCtrl__IEAAXXZ(this);
+        }
+    }
+    ::InvalidateRect(m_hWnd, nullptr, FALSE);
+}
+
+void OutlookBarTabCtrl::DrawTab(HDC dc, int index, BOOL highlight) const {
+    const auto* tab = GetTabInfo(index);
+    if (!dc || !tab || !tab->m_bVisible || tab->m_rect.IsRectEmpty()) return;
+    const auto old = ::SaveDC(dc);
+    RECT bounds = *static_cast<const RECT*>(tab->m_rect);
+    const bool selected = index == GetActiveTab();
+    const bool pressed = m_iPressed == index && highlight;
+    const int background = selected || pressed ? COLOR_HIGHLIGHT : highlight ? COLOR_3DLIGHT : COLOR_BTNFACE;
+    const COLORREF face = tab->m_clrBack == CLR_NONE ? ::GetSysColor(background) : tab->m_clrBack;
+    ::SetDCBrushColor(dc, face);
+    ::FillRect(dc, &bounds, static_cast<HBRUSH>(::GetStockObject(DC_BRUSH)));
+    ::DrawEdge(dc, &bounds, pressed ? EDGE_SUNKEN : EDGE_RAISED, BF_RECT | BF_ADJUST | BF_SOFT);
+    ::InflateRect(&bounds, -4, 0);
+    if (pressed) ::OffsetRect(&bounds, 1, 1);
+
+    const auto images = GetImageListHandle();
+    int width = m_sizeImage.cx, height = m_sizeImage.cy;
+    if (images) ::ImageList_GetIconSize(images, &width, &height);
+    if (width <= 0 || height <= 0) width = height = 16;
+    const int top = (bounds.top + bounds.bottom - height) / 2;
+    if (tab->m_hIcon) {
+        ::DrawIconEx(dc, bounds.left, top, tab->m_hIcon, width, height, 0, nullptr, DI_NORMAL);
+        bounds.left += width + 5;
+    } else if (images && tab->m_uiIcon != UINT(-1)) {
+        ::ImageList_Draw(images, tab->m_uiIcon, dc, bounds.left, top, ILD_TRANSPARENT);
+        bounds.left += width + 5;
+    }
+    if (!tab->m_bIconOnly) {
+        ::SetBkMode(dc, TRANSPARENT);
+        const auto color = selected || pressed ? COLOR_HIGHLIGHTTEXT : COLOR_BTNTEXT;
+        ::SetTextColor(dc, tab->m_clrText == CLR_NONE ? ::GetSysColor(color) : tab->m_clrText);
+        UINT align = Mode2003() ? DT_LEFT : m_nPageButtonTextAlign == TA_CENTER ? DT_CENTER :
+                     m_nPageButtonTextAlign == TA_RIGHT ? DT_RIGHT : DT_LEFT;
+        ::DrawTextW(dc, tab->m_strText, -1, &bounds, align | DT_SINGLELINE | DT_VCENTER | DT_END_ELLIPSIS | DT_NOPREFIX);
+    }
+    if (old) ::RestoreDC(dc, old);
+}
+
+void OutlookBarTabCtrl::Paint(HDC dc) const {
+    RECT bounds{};
+    ::GetClientRect(m_hWnd, &bounds);
+    const int saved = ::SaveDC(dc);
+    ::FillRect(dc, &bounds, ::GetSysColorBrush(COLOR_BTNFACE));
+    ::SelectObject(dc, ::GetStockObject(DEFAULT_GUI_FONT));
+    for (int i = 0; i < GetTabsCount(); ++i) DrawTab(dc, i, i == m_iHighlighted);
+    if (!m_rcCaption.IsRectEmpty()) {
+        auto* tab = GetTabInfo(GetActiveTab());
+        RECT caption = *static_cast<const RECT*>(m_rcCaption);
+        ::FillRect(dc, &caption, ::GetSysColorBrush(COLOR_ACTIVECAPTION));
+        ::InflateRect(&caption, -5, 0);
+        ::SetBkMode(dc, TRANSPARENT);
+        ::SetTextColor(dc, ::GetSysColor(COLOR_CAPTIONTEXT));
+        if (tab) ::DrawTextW(dc, tab->m_strText, -1, &caption, DT_SINGLELINE | DT_VCENTER | DT_END_ELLIPSIS | DT_NOPREFIX);
+    }
+    if (!m_rcScrollButtons.IsRectEmpty()) {
+        RECT splitter = *static_cast<const RECT*>(m_rcScrollButtons);
+        ::DrawEdge(dc, &splitter, EDGE_RAISED, BF_TOP | BF_BOTTOM | BF_SOFT);
+    }
+    if (saved) ::RestoreDC(dc, saved);
+}
+
+DROPEFFECT OutlookBarTabCtrl::OnDragEnter(COleDataObject* data, DWORD keys, CPoint point) {
+    return OnDragOver(data, keys, point);
+}
+
+DROPEFFECT OutlookBarTabCtrl::OnDragOver(COleDataObject* data, DWORD keys, CPoint point) {
+    if (!data) return DROPEFFECT_NONE;
+    std::unique_ptr<CMFCToolBarButton> button(CMFCToolBarButton::CreateFromOleData(data));
+    if (!button || !button->IsKindOf(impl__GetThisClass_CMFCOutlookBarPaneButton__SAPEAUCRuntimeClass__XZ()))
+        return DROPEFFECT_NONE;
+    int index = HitTab(point);
+    if (index < 0) return DROPEFFECT_NONE;
+    impl__SetActiveTab_CMFCOutlookBarTabCtrl__UEAAHH_Z(this, index);
+    return keys & MK_CONTROL ? DROPEFFECT_COPY : DROPEFFECT_MOVE;
+}
+
+BOOL OutlookBarTabCtrl::OnCommand(WPARAM wp, LPARAM lp) {
+    const HWND from = reinterpret_cast<HWND>(lp);
+    if (from && (from == m_up.m_hWnd || from == m_down.m_hWnd)) {
+        auto* page = impl__GetTabWndNoWrapper_CMFCBaseTabCtrl__UEBAPEAVCWnd__H_Z(this, GetActiveTab());
+        if (page && page->IsKindOf(impl__GetThisClass_CMFCOutlookBarPane__SAPEAUCRuntimeClass__XZ())) {
+            if (from == m_up.m_hWnd) impl__ScrollUp_CMFCOutlookBarPane__IEAAXXZ(page);
+            else impl__ScrollDown_CMFCOutlookBarPane__IEAAXXZ(page);
+        }
+        if (!::IsWindowEnabled(from)) ::SetFocus(m_hWnd);
+        return TRUE;
+    }
+    const auto command = LOWORD(wp);
+    if (command >= 0xf200 && command <= 0xf202) {
+        impl__OnToolbarCommand_CMFCOutlookBarTabCtrl__IEAAXI_Z(this, command);
+        return TRUE;
+    }
+    if (command >= 0xf203 && command - 0xf203 < m_toolbar.GetCount()) {
+        return impl__OnSendCommand_CMFCOutlookBarToolBar__UEAAHPEBVCMFCToolBarButton___Z(
+            &m_toolbar, m_toolbar.GetButton(command - 0xf203));
+    }
+    return impl__OnCommand_CWnd__MEAAH_K_J_Z(this, wp, lp);
+}
+
+LRESULT OutlookBarTabCtrl::WindowProc(UINT message, WPARAM wp, LPARAM lp) {
+    const CPoint point(GET_X_LPARAM(lp), GET_Y_LPARAM(lp));
+    switch (message) {
+    case WM_CREATE:
+        return impl__OnCreate_CMFCOutlookBarTabCtrl__IEAAHPEAUtagCREATESTRUCTW___Z(
+            this, reinterpret_cast<CREATESTRUCTW*>(lp));
+    case WM_ERASEBKGND:
+        return TRUE;
+    case WM_PAINT:
+        impl__OnPaint_CMFCOutlookBarTabCtrl__IEAAXXZ(this);
+        return 0;
+    case WM_PRINTCLIENT:
+        if (wp) Paint(reinterpret_cast<HDC>(wp));
+        return 0;
+    case WM_SIZE:
+        impl__OnSize_CMFCOutlookBarTabCtrl__IEAAXIHH_Z(this, static_cast<UINT>(wp), LOWORD(lp), HIWORD(lp));
+        return 0;
+    case WM_CANCELMODE:
+        impl__OnCancelMode_CMFCOutlookBarTabCtrl__IEAAXXZ(this);
+        return 0;
+    case WM_SETCURSOR:
+        return impl__OnSetCursor_CMFCOutlookBarTabCtrl__IEAAHPEAVCWnd__II_Z(
+            this, reinterpret_cast<void*>(wp), LOWORD(lp), HIWORD(lp));
+    case WM_LBUTTONDOWN:
+        impl__OnLButtonDown_CMFCOutlookBarTabCtrl__IEAAXIVCPoint___Z(this, static_cast<UINT>(wp), point);
+        return 0;
+    case WM_LBUTTONUP:
+        impl__OnLButtonUp_CMFCOutlookBarTabCtrl__IEAAXIVCPoint___Z(this, static_cast<UINT>(wp), point);
+        return 0;
+    case WM_MOUSEMOVE:
+        impl__OnMouseMove_CMFCOutlookBarTabCtrl__IEAAXIVCPoint___Z(this, static_cast<UINT>(wp), point);
+        return 0;
+    case WM_MOUSELEAVE:
+        m_iHighlighted = -1;
+        ::InvalidateRect(m_hWnd, nullptr, FALSE);
+        return 0;
+    case WM_COMMAND:
+        if (OnCommand(wp, lp)) return TRUE;
+        return Default();
+    }
+    return CMFCBaseTabCtrl::WindowProc(message, wp, lp);
 }

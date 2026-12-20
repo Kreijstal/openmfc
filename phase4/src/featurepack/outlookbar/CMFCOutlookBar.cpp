@@ -165,6 +165,7 @@ extern "C" unsigned __int64 MS_ABI impl__GetLength_CMemFile__UEBA_KXZ(const CMem
 // through their impl__ thunks, except CanAcceptPane (a CBasePane virtual in
 // OpenMFC) which is overridden below.
 //---------------------------------------------------------------------------
+extern "C" int MS_ABI impl__OnCreate_CMFCOutlookBar__IEAAHPEAUtagCREATESTRUCTW___Z(void*, CREATESTRUCTW*);
 namespace {
 class OutlookBarObject : public CBaseTabbedPane {
 public:
@@ -181,6 +182,12 @@ public:
         return impl__GetThisMessageMap_CMFCOutlookBar__KAPEBUAFX_MSGMAP__XZ();
     }
     BOOL CanAcceptPane(const CBasePane* pBar) const override;
+    LRESULT WindowProc(UINT message, WPARAM wp, LPARAM lp) override {
+        if (message == WM_CREATE)
+            return impl__OnCreate_CMFCOutlookBar__IEAAHPEAUtagCREATESTRUCTW___Z(
+                this, reinterpret_cast<CREATESTRUCTW*>(lp));
+        return CBaseTabbedPane::WindowProc(message, wp, lp);
+    }
 
     CMFCBaseTabCtrl* TabWnd() const { return reinterpret_cast<CMFCBaseTabCtrl*>(m_pTabWnd); }
     CMFCBaseTabCtrl*& TabWndSlot() { return reinterpret_cast<CMFCBaseTabCtrl*&>(m_pTabWnd); }
