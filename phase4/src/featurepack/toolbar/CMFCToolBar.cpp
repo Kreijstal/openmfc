@@ -10,29 +10,11 @@
 #include "detail/MfctoolbarBatch2Support.h"
 #include "detail/MfccoreSupport.h"
 #include "detail/ToolBarComboSupport.h"
+#include "detail/SettingsStore.h"
 #include "openmfc/afxstat_.h"
 
 #include <algorithm>
 #include <memory>
-
-// CMFCToolBar Feature Pack exports, wave 4 ("mfc-feature-4").
-//
-// Each function is transcribed from the retail mfc140u export
-// (ordinal -> RVA -> objdump) against the member layout documented in
-// include/openmfc/afxmfc.h (CMFCToolBar own members run 0x3F8..0x1350).
-// Where the retail body needs internal helpers, unmodeled globals or virtual
-// slots that OpenMFC does not model, the implementation keeps the visible side
-// effects (member writes, window invalidation, message posting) and returns
-// the safe default, with a `// TODO(clean-room)` marker.
-//
-// Cross-file impl helpers referenced here:
-//   thunks.cpp   : CWnd::Default / CWnd::OnSetFocus / CWnd::UpdateDialogControls
-//   wincore.cpp  : CWnd::PreTranslateMessage
-//   mfccore.cpp  : CTooltipManager::CreateToolTip
-//   feature-3    : CMFCToolBar::OnCancelMode / OnChangeHot / OnAfterButtonDelete
-//
-// Kept in a global_*.cpp file so the build's AUTO_EXCLUDES pass drops the
-// generated stubs for these ordinals.
 
 #include "openmfc/afxmfc.h"
 #include "openmfc/afxstat_.h"
@@ -556,8 +538,6 @@ extern "C" void MS_ABI impl__SetLargeIcons_CMFCToolBar__SAXH_Z(int bLargeIcons);
 extern "C" unsigned char impl__m_UsageCount_CMFCToolBar__1VCMFCCmdUsageCount__A[80];
 extern "C" int MS_ABI impl__SmartUpdate_CMFCToolBar__MEAAHAEBVCObList___Z(CMFCToolBar* pThis, const CObList& lstButtons);
 // core/file/CMemFile.cpp, core/app/CSettingsStore.cpp, docking/CPane.cpp, docking/CDockSite.cpp
-extern "C" CMemFile* MS_ABI impl___0CMemFile__QEAA_PEAEII_Z(void* p, BYTE* lpBuffer, UINT nBufferSize, UINT nGrowBytes);
-extern "C" int MS_ABI impl__Read_CSettingsStore__UEAAHPEB_WPEAPEAEPEAI_Z(void* pStore, const wchar_t* name, unsigned char** ppData, unsigned int* pcbData);
 extern "C" int MS_ABI impl__LoadState_CPane__UEAAHPEB_WHI_Z(CPane* pThis, const wchar_t* lpszProfileName, int nIndex, unsigned int uiID);
 extern "C" int MS_ABI impl__ResizeRow_CDockSite__QEAAHPEAVCDockingPanesRow__HH_Z(void* pThis, void* pRow, int nNewSize, int bAdjustLayout);
 extern "C" int MS_ABI impl__DeleteKey_CSettingsStore__UEAAHPEB_WH_Z(void* pStore, const wchar_t* key, int bAdmin);
@@ -589,31 +569,12 @@ extern "C" CSize* MS_ABI impl__CalcFixedLayout_CMFCToolBar__UEAA_AVCSize__HH_Z(
 //                                             headerRequest filed for that file)
 //   core/app/CSettingsStore.cpp             : Write(LPCTSTR,LPCTSTR), Write(LPCTSTR,LPBYTE,UINT)
 //   core/window/Thunks.cpp                  : GetDlgCtrlID@CWnd
-//   core/file/Thunks.cpp                    : ??0CMemFile(UINT), ??1CMemFile, Detach, GetLength
-//   core/runtime/CArchive.cpp / Thunks.cpp  : ??0CArchive, Flush, ??1CArchive
-//   detail/RegcoreSupport.cpp               : AfxGetApp
-//   core/app/CWinAppEx.cpp                  : GetThisClass@CWinAppEx
-//   featurepack/docking/CPane.cpp           : SaveState@CPane (real body)
-//   core/frame/Thunks.cpp                   : RecalcLayout@CFrameWnd (virtual dispatch)
-//   featurepack/docking/Thunks.cpp          : SetWindowPos@CBasePane
-//   core/runtime/CCmdTarget.cpp             : BeginWaitCursor / EndWaitCursor
-//   featurepack/toolbar/CMFCToolBarImages.cpp : CopyImageToClipboard (partial body)
-//   this file (defined later)               : ?m_pUserImages@ / ?m_Images@ storage,
-//                                             Serialize (stub, see its comment)
 extern "C" void  MS_ABI impl__AddTail_CObList__QEAAXPEAV1__Z(CObList* pThis, CObList* pNewList);
 extern "C" void  MS_ABI impl__RemovePane_CDockingPanesRow__UEAAXPEAVCPane___Z(void* pRow, CPane* pPane);
 extern "C" void  MS_ABI impl__AddPane_CDockingPanesRow__UEAAXPEAVCPane__W4AFX_DOCK_METHOD__PEBUtagRECT__H_Z(
                             void* pRow, CPane* pPane, int dockMethod, const RECT* lpRect, int bAddLast);
 extern "C" int   MS_ABI impl__Write_CSettingsStore__UEAAHPEB_W0_Z(void* pStore, const wchar_t* lpszValueName, const wchar_t* lpszValue);
-extern "C" int   MS_ABI impl__Write_CSettingsStore__UEAAHPEB_WPEAEI_Z(void* pStore, const wchar_t* lpszValueName, const unsigned char* pData, unsigned int nBytes);
 extern "C" int   MS_ABI impl__GetDlgCtrlID_CWnd__QEBAHXZ(const CWnd* pThis);
-extern "C" void* MS_ABI impl___0CMemFile__QEAA_I_Z(void* pThis, unsigned int nGrowBytes);
-extern "C" void  MS_ABI impl___1CMemFile__UEAA_XZ(void* pThis);
-extern "C" unsigned char* MS_ABI impl__Detach_CMemFile__QEAAPEAEXZ(CMemFile* pThis);
-extern "C" unsigned __int64 MS_ABI impl__GetLength_CMemFile__UEBA_KXZ(const CMemFile* pThis);
-extern "C" void* MS_ABI impl___0CArchive__QEAA_PEAVCFile__IHPEAX_Z(void* pThis, CFile* pFile, unsigned int nMode, int nBufSize, void* lpBuf);
-extern "C" void  MS_ABI impl__Flush_CArchive__QEAAXXZ(CArchive* pThis);
-extern "C" void  MS_ABI impl___1CArchive__QEAA_XZ(void* pThis);
 extern "C" CWinApp* MS_ABI impl__AfxGetApp__YAPEAVCWinApp__XZ();
 extern "C" CRuntimeClass* MS_ABI impl__GetThisClass_CWinAppEx__SAPEAUCRuntimeClass__XZ();
 extern "C" int   MS_ABI impl__SaveState_CPane__UEAAHPEB_WHI_Z(CPane* pThis, const wchar_t* lpszProfileName, int nIndex, unsigned int uiID);
@@ -1377,37 +1338,14 @@ extern "C" int MS_ABI impl__LoadLargeIconsState_CMFCToolBar__SAHPEB_W_Z(
     return impl__Read_CSettingsStore__UEAAHPEB_WAEAH_Z(
         pStore, L"LargeIcons", &impl__m_bLargeIcons_CMFCToolBar__1HA);
 }
-// Retail (0x18015a660), transcribed:
-//     CObList lst;
-//     BOOL bRet = FALSE;
-//     if (store.Read(L"OriginalItems", lst))      // vslot 0x90, literal 0x180342c08
-//         bRet = SmartUpdate(lst);                // vslot 0x870
-//     while (lst not empty) delete lst.RemoveHead();
-//     return bRet;
-// (Slot 0x870 of the retail mfc140u CMFCToolBar vtable at 0x1803157c8 is
-// ?SmartUpdate@CMFCToolBar@@MEAAHAEBVCObList@@@Z; the read value name is
-// "OriginalItems", not the class name.)
-// Re-read on mfc140u (RVA 0x15a660: Read is store vslot 0x90
-// = ?Read@CSettingsStore@@UEAAHPEB_WAEAVCObject@@@Z 0x12a260, SmartUpdate is
-// vslot 0x870, and the drain is RemoveHead + deleting dtor per element, then
-// CObList::RemoveAll 0x8350).  Caveat: OpenMFC's in-memory CSettingsStore
-// Read(CObject&) deserialises nothing into the list and SmartUpdate is still a
-// stub, so today this returns SmartUpdate's FALSE when a value is stored.  SmartUpdate is this
-// file's export rather than vslot 0x870.
 // Symbol: ?LoadLastOriginalState@CMFCToolBar@@MEAAHAEAVCSettingsStore@@@Z
 extern "C" int MS_ABI impl__LoadLastOriginalState_CMFCToolBar__MEAAHAEAVCSettingsStore___Z(
-    CMFCToolBar* pThis, CSettingsStore& store)
-{
-    CObList lst;
-    int bRet = FALSE;
-    if (impl__Read_CSettingsStore__UEAAHPEB_WAEAVCObject___Z(&store, L"OriginalItems", &lst))
-        bRet = impl__SmartUpdate_CMFCToolBar__MEAAHAEBVCObList___Z(pThis, lst);
-    while (lst.GetCount() != 0) {
-        CObject* p = lst.RemoveHead();
-        delete p;
-    }
-    impl__RemoveAll_CObList__QEAAXXZ(&lst);
-    return bRet;
+    CMFCToolBar* pThis, CSettingsStore& store) {
+    CObList previous;
+    const bool loaded = store.Read(L"OriginalItems", previous);
+    const BOOL changed = loaded && impl__SmartUpdate_CMFCToolBar__MEAAHAEBVCObList___Z(pThis, previous);
+    while (!previous.IsEmpty()) delete previous.RemoveHead();
+    return changed;
 }
 // Retail (RVA 0x1582b0, mfc140u), fully transcribed:
 //     CString strPath = AFXGetRegPath(L"MFCToolBars", lpszProfileName);        // 0xd2070
@@ -1463,127 +1401,67 @@ extern "C" int MS_ABI impl__LoadParameters_CMFCToolBar__SAHPEB_W_Z(
     impl__SetLargeIcons_CMFCToolBar__SAXH_Z(impl__m_bLargeIcons_CMFCToolBar__1HA);
     return bRet ? TRUE : FALSE;
 }
-// Retail (0x18015af10), transcribed.  Note the direction: it REPLACES
-// m_OrigResetButtons with what it read, it does not filter the existing list.
-//     CObList lst;
-//     if (store.Read(L"OrigResetItems", lst) && lst.GetCount() > 0) {  // vslot 0x90
-//         while (m_OrigResetButtons.GetCount() != 0)                   // 0x11f8/0x1210
-//             delete m_OrigResetButtons.RemoveHead();
-//         for (p in lst)
-//             if (p->IsKindOf(RUNTIME_CLASS(CMFCToolBarButton)))       // 0x1803b1628
-//                 m_OrigResetButtons.AddTail(p);
-//     }
-//     lst.RemoveAll();
-//     return TRUE;                       // unconditional -- even when Read failed
-// (0x1803b1628 reads back as "CMFCToolBarButton"; 0x180231f40/0x180231e70/
-// 0x180008350 are CObList::RemoveHead/AddTail/RemoveAll.)
-// Re-read on mfc140u (RVA 0x15af10;
-// "OrigResetItems" is literal 0x342c28, the Read is store vslot 0x90, the
-// IsKindOf descriptor 0x3b1628, RemoveHead/AddTail/RemoveAll 0x231f40 /
-// 0x231e70 / 0x8350), including retail's unconditional TRUE; what the in-memory
-// CSettingsStore's Read(CObject&) yields is the callee's concern.
 // Symbol: ?LoadResetOriginalState@CMFCToolBar@@IEAAHAEAVCSettingsStore@@@Z
 extern "C" int MS_ABI impl__LoadResetOriginalState_CMFCToolBar__IEAAHAEAVCSettingsStore___Z(
-    CMFCToolBar* pThis, CSettingsStore& store)
-{
-    CObList lst;
-    if (impl__Read_CSettingsStore__UEAAHPEB_WAEAVCObject___Z(&store, L"OrigResetItems", &lst) &&
-        lst.GetCount() > 0) {
-        while (pThis->m_OrigResetButtons.GetCount() != 0) {
-            CObject* p = pThis->m_OrigResetButtons.RemoveHead();
-            delete p;
-        }
-        for (CObList::POSITION pos = lst.GetHeadPosition(); pos != CObList::POSITION(nullptr);) {
-            CObject* p = lst.GetNext(pos);
-            if (p && impl__IsKindOf_CObject__QEBAHPEBUCRuntimeClass___Z(
-                         p, impl__GetThisClass_CMFCToolBarButton__SAPEAUCRuntimeClass__XZ()))
-                pThis->m_OrigResetButtons.AddTail(p);
+    CMFCToolBar* pThis, CSettingsStore& store) {
+    CObList saved;
+    if (store.Read(L"OrigResetItems", saved) && !saved.IsEmpty()) {
+        auto& originals = pThis->m_OrigResetButtons;
+        while (!originals.IsEmpty()) delete originals.RemoveHead();
+        while (!saved.IsEmpty()) {
+            std::unique_ptr<CObject> item(saved.RemoveHead());
+            if (item && item->IsKindOf(RUNTIME_CLASS(CMFCToolBarButton))) {
+                originals.AddTail(item.get());
+                item.release();
+            }
         }
     }
-    impl__RemoveAll_CObList__QEAAXXZ(&lst);
+    while (!saved.IsEmpty()) delete saved.RemoveHead();
     return TRUE;
 }
-// Retail (0x1801539c0), transcribed down to the key construction:
-//     strPath = AFXGetRegPath(L"MFCToolBars", lpszProfileName);
-//     if (nIndex == -1) nIndex = GetDlgCtrlID();                 // 0x1802a99a0
-//     strKey.Format(uiID == -1 ? L"%TsMFCToolBar-%d"
-//                              : L"%TsMFCToolBar-%d%x", strPath, nIndex, uiID);
-//     CSettingsStoreSP sp; CSettingsStore& reg = sp.Create(FALSE, TRUE);
-//     if (!reg.Open(strKey)) return FALSE;                       // vslot 0x30
-//     ... reg.Read(L"Buttons", <CObList>) and the remaining layout values ...
-// (Literals at 0x180342a60 / 0x180342a78 / 0x180342aa0 / 0x180342ac8.)
-// Full body (mfc140u RVA 0x1539c0), after the key:
-//     LPBYTE lpbData = NULL; UINT uiDataSize; BOOL bLoaded = FALSE;
-//     CSettingsStoreSP sp; CSettingsStore& reg = sp.Create(FALSE, TRUE);   // 0x12a550
-//     if (!reg.Open(strKey)) return FALSE;                                 // vslot 0x30
-//     if (!reg.Read(L"Buttons", &lpbData, &uiDataSize)) return FALSE;      // vslot 0x98, 0x342ac8
-//     try {
-//         CMemFile file(lpbData, uiDataSize, 0);                           // 0x22aec0
-//         CArchive ar(&file, CArchive::load, 0x1000, NULL);                // 0x1d1550
-//         Serialize(ar);  bLoaded = TRUE;                                  // vslot 0x10
-//     } catch (...) {}                                                     // landing pad 0x153beb
-//     if (lpbData) delete[] lpbData;                                       // IAT 0x2c74e8
-//     LoadResetOriginalState(reg);                                         // 0x15af10 (direct)
-//     CWinAppEx* pApp = DYNAMIC_DOWNCAST(CWinAppEx, AfxGetModuleState()->m_pCurrentWinApp);  // RTC 0x3207c8
-//     if (bLoaded && pApp && pApp->m_bResourceSmartUpdate /*+0x1bc*/) LoadLastOriginalState(reg);  // vslot 0x868
-//     BOOL bResult = CPane::LoadState(lpszProfileName, nIndex, uiID);      // 0xa1ca0
-//     AdjustLayout();                                                      // vslot 0x428
-//     if (m_pParentDockBar && m_pDockBarRow) {                             // +0x128 / +0x130
-//         CSize size = CalcFixedLayout(TRUE, IsHorizontal());              // vslots 0x4d0 / 0x2d8
-//         m_pParentDockBar->ResizeRow(m_pDockBarRow,
-//                                     IsHorizontal() ? size.cy : size.cx, TRUE);   // 0x543c0
-//     }
-//     return bResult;
-// The settings store transfers ownership of the byte array to the caller.
+namespace {
+bool ResourceSmartUpdateEnabled() {
+    auto* app = AfxGetApp();
+    return app && app->IsKindOf(RUNTIME_CLASS(CWinAppEx)) &&
+           static_cast<CWinAppEx*>(app)->IsResourceSmartUpdate();
+}
+
+CString ToolbarSettingsKey(const wchar_t* profile, int index, UINT uiID) {
+    const CString path = SettingsPath(L"MFCToolBars", profile);
+    CString key;
+    if (uiID == UINT(-1)) key.Format(L"%sMFCToolBar-%d", path.GetString(), index);
+    else key.Format(L"%sMFCToolBar-%d%x", path.GetString(), index, uiID);
+    return key;
+}
+}
+
 // Symbol: ?LoadState@CMFCToolBar@@UEAAHPEB_WHI@Z
 extern "C" int MS_ABI impl__LoadState_CMFCToolBar__UEAAHPEB_WHI_Z(
     CMFCToolBar* pThis, const wchar_t* lpszProfileName, int nIndex, unsigned int uiID)
 {
-    CString strPath;
-    impl__AFXGetRegPath__YA_AV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL__PEB_W0_Z(
-        &strPath, L"MFCToolBars", lpszProfileName);
+    if (!pThis) return FALSE;
     if (nIndex == -1) nIndex = impl__GetDlgCtrlID_CWnd__QEBAHXZ(pThis);
-    CString strKey;
-    if (uiID == static_cast<unsigned int>(-1))
-        strKey.Format(L"%sMFCToolBar-%d", strPath.GetString(), nIndex);
-    else
-        strKey.Format(L"%sMFCToolBar-%d%x", strPath.GetString(), nIndex, uiID);
-
-    unsigned char* lpbData = nullptr;
-    unsigned int uiDataSize = 0;
     SettingsStoreSP sp;
-    void* pStore = sp.Create(FALSE, TRUE);
-    if (!pStore) return FALSE;
-    if (!impl__Open_CSettingsStore__UEAAHPEB_W_Z(pStore, strKey.GetString())) return FALSE;
-    if (!impl__Read_CSettingsStore__UEAAHPEB_WPEAPEAEPEAI_Z(pStore, L"Buttons", &lpbData, &uiDataSize))
-        return FALSE;
+    auto* store = static_cast<CSettingsStore*>(sp.Create(FALSE, TRUE));
+    if (!store || !store->Open(ToolbarSettingsKey(lpszProfileName, nIndex, uiID))) return FALSE;
 
-    int bLoaded = FALSE;
+    BYTE* data = nullptr;
+    UINT size = 0;
+    if (!store->Read(L"Buttons", &data, &size)) return FALSE;
+    std::unique_ptr<BYTE[]> buffer(data);
+    bool loaded = false;
     try {
-        alignas(16) unsigned char fileStorage[sizeof(CMemFile)];
-        CMemFile* pFile = static_cast<CMemFile*>(
-            impl___0CMemFile__QEAA_PEAEII_Z(fileStorage, lpbData, uiDataSize, 0));
-        alignas(16) unsigned char arStorage[sizeof(CArchive)];
-        CArchive* pAr = static_cast<CArchive*>(impl___0CArchive__QEAA_PEAVCFile__IHPEAX_Z(
-            arStorage, pFile, 1 /* CArchive::load */, 0x1000, nullptr));
-        try {
-            impl__Serialize_CMFCToolBar__UEAAXAEAVCArchive___Z(pThis, pAr);
-            bLoaded = TRUE;
-        } catch (...) {
-            impl___1CArchive__QEAA_XZ(pAr);
-            impl___1CMemFile__UEAA_XZ(pFile);
-            throw;
-        }
-        impl___1CArchive__QEAA_XZ(pAr);
-        impl___1CMemFile__UEAA_XZ(pFile);
-    } catch (CException* pEx) {
-        pEx->Delete();
+        CMemFile file(data, size);
+        CArchive archive(&file, CArchive::load);
+        pThis->Serialize(archive);
+        archive.Close();
+        loaded = true;
+    } catch (CException* error) {
+        error->Delete();
     }
-    delete[] lpbData;
-
-    impl__LoadResetOriginalState_CMFCToolBar__IEAAHAEAVCSettingsStore___Z(
-        pThis, *static_cast<CSettingsStore*>(pStore));
-    (void)bLoaded;   // TODO(clean-room): CWinAppEx +0x1bc gate for LoadLastOriginalState not modelled
+    impl__LoadResetOriginalState_CMFCToolBar__IEAAHAEAVCSettingsStore___Z(pThis, *store);
+    if (loaded && ResourceSmartUpdateEnabled())
+        impl__LoadLastOriginalState_CMFCToolBar__MEAAHAEAVCSettingsStore___Z(pThis, *store);
 
     const int bResult = impl__LoadState_CPane__UEAAHPEB_WHI_Z(pThis, lpszProfileName, nIndex, uiID);
     impl__AdjustLayout_CMFCToolBar__UEAAXXZ(pThis);
@@ -3120,26 +2998,19 @@ extern "C" int MS_ABI impl__RemoveButton_CMFCToolBar__UEAAHH_Z(CMFCToolBar* pThi
     impl__RebuildAccelerationKeys_CMFCToolBar__IEAAXXZ(pThis);
     return TRUE;
 }
-// Retail (0x18015b480): scans m_OrigResetButtons (0x11f8) for the button whose
-// m_nID == uiID and removes it; returns FALSE when not found.
 // Symbol: ?RemoveResetStateButton@CMFCToolBar@@IEAAHI@Z
 extern "C" int MS_ABI impl__RemoveResetStateButton_CMFCToolBar__IEAAHI_Z(
-    CMFCToolBar* pThis, unsigned int uiID)
-{
+    CMFCToolBar* pThis, unsigned int uiID) {
     if (!pThis) return FALSE;
-
-    INT_PTR nIndex = 0;
-    CObList::POSITION pos = pThis->m_OrigResetButtons.GetHeadPosition();
-    while (pos != CObList::POSITION(nullptr)) {
-        CMFCToolBarButton* pButton =
-            static_cast<CMFCToolBarButton*>(pThis->m_OrigResetButtons.GetNext(pos));
-        if (pButton && pButton->m_nID == uiID) {
-            CObList::POSITION removePos = pThis->m_OrigResetButtons.FindIndex(nIndex);
-            if (removePos == CObList::POSITION(nullptr)) return FALSE;
-            pThis->m_OrigResetButtons.RemoveAt(removePos);
+    auto& originals = pThis->m_OrigResetButtons;
+    for (auto pos = originals.GetHeadPosition(); pos != nullptr;) {
+        const auto current = pos;
+        auto* button = static_cast<CMFCToolBarButton*>(originals.GetNext(pos));
+        if (button && button->m_nID == uiID) {
+            originals.RemoveAt(current);
+            delete button;
             return TRUE;
         }
-        ++nIndex;
     }
     return FALSE;
 }
@@ -3485,18 +3356,73 @@ extern "C" void MS_ABI impl__SizeToolBar_CMFCToolBar__IEAAXHH_Z(
     CMFCToolBar* pThis, int length, BOOL vertical) {
     if (pThis) SizeToolbar(*pThis, length, vertical);
 }
-// Retail (0x180159950) walks the CObList comparing against m_OrigButtons and
-// refreshes m_bResourceWasChanged / button styles; CObList contents live in a
-// side table and the comparison helpers are unmodeled.
+extern "C" int MS_ABI impl__InsertResetStateButton_CMFCToolBar__IEAAHAEBVCMFCToolBarButton__H_Z(
+    CMFCToolBar*, const CMFCToolBarButton*, int);
+extern "C" int MS_ABI impl__InsertButton_CMFCToolBar__UEAAHAEBVCMFCToolBarButton___J_Z(
+    CMFCToolBar*, const CMFCToolBarButton*, INT_PTR);
+
+namespace {
+std::vector<const CMFCToolBarButton*> ButtonSnapshot(const CObList& list) {
+    std::vector<const CMFCToolBarButton*> result;
+    result.reserve(static_cast<size_t>(list.GetCount()));
+    for (auto pos = list.GetHeadPosition(); pos != nullptr;) {
+        auto* item = list.GetNext(pos);
+        if (item && item->IsKindOf(RUNTIME_CLASS(CMFCToolBarButton)))
+            result.push_back(static_cast<const CMFCToolBarButton*>(item));
+    }
+    return result;
+}
+}
+
 // Symbol: ?SmartUpdate@CMFCToolBar@@MEAAHAEBVCObList@@@Z
 extern "C" int MS_ABI impl__SmartUpdate_CMFCToolBar__MEAAHAEBVCObList___Z(
-    CMFCToolBar* pThis, const CObList& lstButtons)
-{
-    (void)lstButtons;
-    if (!pThis) return 0;
-    // TODO(clean-room): transcribed partially -- the retail list comparison
-    // (0x180159950) is not modeled.
-    return 0;
+    CMFCToolBar* toolbar, const CObList& previous) {
+    if (!toolbar) return FALSE;
+    const auto oldItems = ButtonSnapshot(previous);
+    const auto current = ButtonSnapshot(toolbar->m_OrigButtons);
+    const auto contains = [](const auto& items, const CMFCToolBarButton* wanted) {
+        return std::any_of(items.begin(), items.end(),
+                           [wanted](const auto* item) { return wanted->CompareWith(*item); });
+    };
+
+    // Preserve user customization. Only commands that disappeared from the
+    // resource or were introduced since the last version affect the live bar.
+    toolbar->m_bResourceWasChanged = FALSE;
+    for (const auto* old : oldItems) {
+        if (contains(current, old)) continue;
+        toolbar->m_bResourceWasChanged = TRUE;
+        int index = impl__CommandToIndex_CMFCToolBar__QEBAHIH_Z(toolbar, old->m_nID, 0);
+        if (index < 0) continue;
+        impl__RemoveButton_CMFCToolBar__UEAAHH_Z(toolbar, index);
+        if (toolbar->m_bQuickCustomize)
+            impl__RemoveResetStateButton_CMFCToolBar__IEAAHI_Z(toolbar, old->m_nID);
+    }
+    for (size_t i = 0; i < current.size(); ++i) {
+        if (contains(oldItems, current[i])) continue;
+        toolbar->m_bResourceWasChanged = TRUE;
+        const int index = (std::min)(static_cast<int>(i), toolbar->GetCount());
+        const UINT id = current[i]->m_nID;
+        if (!id) {
+            impl__InsertSeparator_CMFCToolBar__UEAAH_J_Z(toolbar, index);
+        } else {
+            const int image = impl__m_DefaultImages_CMFCToolBar__1V__CMap_IIHH__A.Lookup(id);
+            CMFCToolBarButton added(id, image, nullptr, FALSE, toolbar->m_bLocked);
+            impl__InsertButton_CMFCToolBar__UEAAHAEBVCMFCToolBarButton___J_Z(toolbar, &added, index);
+            if (toolbar->m_bQuickCustomize)
+                impl__InsertResetStateButton_CMFCToolBar__IEAAHAEBVCMFCToolBarButton__H_Z(toolbar, &added, index);
+        }
+    }
+    if (toolbar->m_bResourceWasChanged) {
+        RestoreNativeToolbarButtons(*toolbar);
+        impl__RebuildAccelerationKeys_CMFCToolBar__IEAAXXZ(toolbar);
+    } else {
+        // A reordering alone is reported as a change without reordering
+        // the user's buttons.
+        toolbar->m_bResourceWasChanged = current.size() != oldItems.size() ||
+            !std::equal(current.begin(), current.end(), oldItems.begin(),
+                        [](const auto* a, const auto* b) { return a->CompareWith(*b); });
+    }
+    return toolbar->m_bResourceWasChanged;
 }
 // Symbol: ?StretchPane@CMFCToolBar@@UEAA?AVCSize@@HH@Z
 extern "C" CSize* MS_ABI impl__StretchPane_CMFCToolBar__UEAA_AVCSize__HH_Z(
@@ -4193,10 +4119,6 @@ CMFCToolBar::~CMFCToolBar() {
     m_DropTarget.Revoke();
     if (m_hWnd) CloseToolbarMenus(*this);
     if (m_hWnd) ::RemoveWindowSubclass(m_hWnd, FeatureToolbarPaintSubclass, reinterpret_cast<UINT_PTR>(this));
-    // Retail (~CMFCToolBar, RVA 0x14d6b0 mfc140u) ends with
-    // m_AccelKeys.RemoveAll() at 0x14d759; release the map's blocks the same
-    // way.  (Retail also deletes the m_OrigButtons / m_OrigResetButtons items
-    // and calls RemoveAllButtons first; those are not reproduced here.)
     AccelMapRemoveAll(AccelKeysOf(this));
     ClearToolBarState(this);
 }
@@ -4283,7 +4205,7 @@ BOOL CMFCToolBar::SetButtons(const UINT* lpIDArray, int nIDCount, BOOL bImages) 
             tb.iBitmap = button->m_iImage;
             tb.idCommand = static_cast<int>(button->m_nID);
             tb.fsState = TBSTATE_ENABLED;
-            tb.fsStyle = button->m_nID == 0 ? TBSTYLE_SEP : TBSTYLE_BUTTON;
+            tb.fsStyle = (button->m_nStyle & TBSTYLE_SEP) ? TBSTYLE_SEP : TBSTYLE_BUTTON;
             ::SendMessageW(m_hWnd, TB_ADDBUTTONSW, 1, reinterpret_cast<LPARAM>(&tb));
         }
         impl__RebuildAccelerationKeys_CMFCToolBar__IEAAXXZ(this);
@@ -4295,47 +4217,36 @@ BOOL CMFCToolBar::SetButtons(const UINT* lpIDArray, int nIDCount, BOOL bImages) 
             DeleteToolbarCopies(m_OrigResetButtons);
             for (int i = 0; i < GetCount(); ++i) {
                 auto* item = GetButton(i);
-                if (!item || item == m_pCustomizeBtn) continue;
+                if (!item) continue;
                 if (auto* copy = CloneToolBarButton(*item)) m_OrigResetButtons.AddTail(copy);
             }
         }
     }
     return TRUE;
 }
-BOOL CMFCToolBar::ReplaceButton(UINT nID, const CMFCToolBarButton& button, BOOL) {
-    ToolBarState& state = g_toolBarStates[this];
+int CMFCToolBar::ReplaceButton(UINT id, const CMFCToolBarButton& button, BOOL replaceAll) {
+    auto& state = g_toolBarStates[this];
+    int count = 0;
     for (size_t i = 0; i < state.buttons.size(); ++i) {
-        CMFCToolBarButton* current = state.buttons[i];
-        if (!current || current->m_nID != nID) continue;
-
-        CMFCToolBarButton* replacement = CloneToolBarButton(button);
-        if (!replacement) return FALSE;
-
-        if (m_bStretchButton && m_pDragButton == current) EndToolbarStretch(*this);
-        if (state.ownedButtons.erase(current) != 0) {
-            delete current;
-        }
-        state.buttons[i] = replacement;
-        state.ownedButtons.insert(replacement);
-        SyncToolbarButtonList(*this);
-        if (!IsEmbeddedToolbarControl(*replacement)) ButtonChangeParentWnd(replacement, this);
-
-        if (m_hWnd && IsEmbeddedToolbarControl(*replacement)) {
-            ButtonChangeParentWnd(replacement, this);
-            RestoreNativeToolbarButtons(*this);
-        } else if (m_hWnd) {
-            TBBUTTONINFO tbi = {};
-            tbi.cbSize = sizeof(TBBUTTONINFO);
-            tbi.dwMask = TBIF_COMMAND | TBIF_IMAGE | TBIF_STATE | TBIF_STYLE;
-            tbi.idCommand = static_cast<int>(replacement->m_nID);
-            tbi.iImage = replacement->m_iImage;
-            tbi.fsState = TBSTATE_ENABLED;
-            tbi.fsStyle = replacement->m_nID == 0 ? TBSTYLE_SEP : TBSTYLE_BUTTON;
-            ::SendMessageW(m_hWnd, TB_SETBUTTONINFO, nID, reinterpret_cast<LPARAM>(&tbi));
-        }
-        return TRUE;
+        auto* old = state.buttons[i];
+        if (!old || old == m_pCustomizeBtn || old->m_nID != id) continue;
+        std::unique_ptr<CMFCToolBarButton> replacement(CloneToolBarButton(button));
+        if (!replacement) break;
+        if (m_bStretchButton && m_pDragButton == old) EndToolbarStretch(*this);
+        if (m_pDragButton == old) m_pDragButton = nullptr;
+        state.ownedButtons.insert(replacement.get());
+        state.buttons[i] = replacement.release();
+        old->OnCancelMode();
+        DeleteSideButton(this, old);
+        ButtonChangeParentWnd(state.buttons[i], this);
+        ++count;
+        if (!replaceAll) break;
     }
-    return FALSE;
+    if (count) {
+        RestoreNativeToolbarButtons(*this);
+        impl__RebuildAccelerationKeys_CMFCToolBar__IEAAXXZ(this);
+    }
+    return count;
 }
 int CMFCToolBar::GetCount() const {
     auto it = g_toolBarStates.find(this);
@@ -5291,7 +5202,6 @@ void CMFCToolBar::EnableCustomizeButton(BOOL enable, int command, const CString&
         if (!state.customizeButton) {
             auto button = std::make_unique<openmfc::detail::cmfccustomizebutton::CZButton>();
             button->OnChangeParentWnd(this);
-            button->m_nID = static_cast<UINT>(-1);
             state.customizeButton = std::move(button);
         }
         auto* button = static_cast<openmfc::detail::cmfccustomizebutton::CZButton*>(state.customizeButton.get());
@@ -5299,11 +5209,23 @@ void CMFCToolBar::EnableCustomizeButton(BOOL enable, int command, const CString&
         button->m_str138 = text;
         button->m_strText = text;
         m_pCustomizeBtn = button;
-    } else {
+        if (!ContainsPtr(state.buttons, m_pCustomizeBtn)) state.buttons.push_back(button);
+    } else if (m_pCustomizeBtn) {
+        auto* current = m_pCustomizeBtn;
+        if (m_pDragButton == current) m_pDragButton = nullptr;
+        const auto pos = std::find(state.buttons.begin(), state.buttons.end(), current);
+        if (pos != state.buttons.end()) {
+            const int index = static_cast<int>(pos - state.buttons.begin());
+            for (int* tracked : {&m_iSelected, &m_iButtonCapture, &m_iHighlighted})
+                if (*tracked == index) *tracked = -1;
+            state.buttons.erase(pos);
+        }
+        current->OnCancelMode();
         m_pCustomizeBtn = nullptr;
-        state.customizeButton.reset();
+        DeleteSideButton(this, current);
     }
-    m_bQuickCustomize = enable && quickCustomize;
+    m_bQuickCustomize = quickCustomize;
+    RestoreNativeToolbarButtons(*this);
     auto* parent = static_cast<CWnd*>(CWnd::FromHandlePermanent(::GetParent(m_hWnd)));
     if (parent && parent->IsKindOf(RUNTIME_CLASS(CPaneFrameWnd)))
         static_cast<CPaneFrameWnd*>(parent)->UpdateToolbarOptionsButton();
@@ -5999,7 +5921,7 @@ extern "C" int MS_ABI impl__InsertButton_CMFCToolBar__UEAAHAEBVCMFCToolBarButton
         if (!type) return -1;
         pButton = static_cast<CMFCToolBarButton*>(
             impl__CreateObject_CRuntimeClass__QEAAPEAVCObject__XZ(type));
-        if (pButton) impl__CopyFrom_CMFCToolBarButton__UEAAXAEBV1__Z(pButton, pSrc);
+        if (pButton) pButton->CopyFrom(*pSrc);
     }
     if (!pButton) return -1;
 
@@ -6040,7 +5962,7 @@ extern "C" int MS_ABI impl__InsertResetStateButton_CMFCToolBar__IEAAHAEBVCMFCToo
         impl__CreateObject_CRuntimeClass__QEAAPEAVCObject__XZ(pRTC));
     if (!pButton) return -1;
 
-    impl__CopyFrom_CMFCToolBarButton__UEAAXAEBV1__Z(pButton, pSrc);
+    pButton->CopyFrom(*pSrc);
 
     if (iInsertAt == -1 || iInsertAt == nCount) {
         pThis->m_OrigResetButtons.AddTail(pButton);
@@ -7303,20 +7225,11 @@ extern "C" int MS_ABI impl__RestoreOriginalState_CMFCToolBar__UEAAHXZ(CMFCToolBa
     return bRet;
 }
 
-// Retail (RVA 0x15a620, mfc140u), fully transcribed:
-//     if (m_OrigButtons.GetCount() != 0)                    // +0x11c0, count at +0x11d8
-//         store.Write(L"OriginalItems", m_OrigButtons);    // vslot 0x58 = Write(LPCTSTR, CObject&), literal 0x342c08
-// The CObject& overload of OpenMFC's CSettingsStore records the object
-// pointer in its in-memory map; nothing is serialised.
 // Symbol: ?SaveOriginalState@CMFCToolBar@@MEAAXAEAVCSettingsStore@@@Z
 extern "C" void MS_ABI impl__SaveOriginalState_CMFCToolBar__MEAAXAEAVCSettingsStore___Z(
-    CMFCToolBar* pThis, CSettingsStore& store)
-{
-    if (!pThis) return;
-    if (pThis->m_OrigButtons.GetCount() != 0) {
-        impl__Write_CSettingsStore__UEAAHPEB_WAEAVCObject___Z(
-            &store, L"OriginalItems", &pThis->m_OrigButtons);
-    }
+    CMFCToolBar* pThis, CSettingsStore& store) {
+    if (pThis && !pThis->m_OrigButtons.IsEmpty())
+        store.Write(L"OriginalItems", pThis->m_OrigButtons);
 }
 
 // Retail (RVA 0x158050, mfc140u), fully transcribed:
@@ -7367,123 +7280,33 @@ extern "C" int MS_ABI impl__SaveParameters_CMFCToolBar__SAHPEB_W_Z(const wchar_t
     return bRet ? TRUE : FALSE;
 }
 
-// Retail (RVA 0x15aed0, mfc140u), fully transcribed -- the same shape as
-// SaveOriginalState on the other list:
-//     if (m_OrigResetButtons.GetCount() != 0)                  // +0x11f8, count at +0x1210
-//         store.Write(L"OrigResetItems", m_OrigResetButtons);  // vslot 0x58, literal 0x342c28
 // Symbol: ?SaveResetOriginalState@CMFCToolBar@@IEAAXAEAVCSettingsStore@@@Z
 extern "C" void MS_ABI impl__SaveResetOriginalState_CMFCToolBar__IEAAXAEAVCSettingsStore___Z(
-    CMFCToolBar* pThis, CSettingsStore& store)
-{
-    if (!pThis) return;
-    if (pThis->m_OrigResetButtons.GetCount() != 0) {
-        impl__Write_CSettingsStore__UEAAHPEB_WAEAVCObject___Z(
-            &store, L"OrigResetItems", &pThis->m_OrigResetButtons);
-    }
+    CMFCToolBar* pThis, CSettingsStore& store) {
+    if (pThis && !pThis->m_OrigResetButtons.IsEmpty())
+        store.Write(L"OrigResetItems", pThis->m_OrigResetButtons);
 }
 
-// Retail (RVA 0x153510, mfc140u), fully transcribed:
-//     CString strPath = AFXGetRegPath(L"MFCToolBars", lpszProfileName);     // 0xd2070
-//     if (nIndex == -1) nIndex = GetDlgCtrlID();                            // 0x2a99a0
-//     CString strKey;
-//     strKey.Format(uiID == (UINT)-1 ? L"%TsMFCToolBar-%d"                  // 0x342a78
-//                                    : L"%TsMFCToolBar-%d%x", strPath, nIndex, uiID);   // 0x342aa0
-//     {
-//         CMemFile file(0x400);                                             // 0x22ae70
-//         {
-//             CArchive ar(&file, CArchive::store /*0*/, 0x1000, NULL);      // 0x1d1550
-//             Serialize(ar);                                                // vslot 0x10
-//             ar.Flush();                                                   // 0x1d1be0
-//         }                                                                 // ~CArchive 0x1d1700
-//         UINT uiDataSize = (UINT)file.GetLength();                         // inlined: m_nFileSize
-//         LPBYTE lpbData = file.Detach();                                   // inlined: m_lpBuffer, then zero
-//                                                                           //   m_lpBuffer/m_nFileSize/m_nBufferSize/m_nPosition
-//         if (lpbData != NULL) {
-//             CSettingsStoreSP sp;  CSettingsStore& reg = sp.Create(FALSE, FALSE);   // 0x12a550
-//             if (reg.CreateKey(strKey)) {                                  // vslot 0x28
-//                 if (::IsWindow(m_hWnd)) {
-//                     CString strName;  GetWindowText(strName);             // 0x28be00
-//                     reg.Write(L"Name", strName);                          // vslot 0x70 = Write(LPCTSTR,LPCTSTR), 0x33f4d8
-//                 }
-//                 BOOL bResult = reg.Write(L"Buttons", lpbData, uiDataSize);   // vslot 0x60 = Write(LPCTSTR,LPBYTE,UINT), 0x342ac8
-//                 CWinAppEx* pApp = DYNAMIC_DOWNCAST(CWinAppEx, AfxGetApp());   // AfxGetModuleState()->m_pCurrentWinApp (+8), RTC 0x3207c8
-//                 if (bResult && pApp && pApp->IsResourceSmartUpdate() /* +0x1bc */)
-//                     SaveOriginalState(reg);                               // vslot 0x860
-//                 SaveResetOriginalState(reg);                              // 0x15aed0 (direct call)
-//             }
-//             free(lpbData);                                                // IAT 0x2c74e8
-//         }                                                                 // ~CMemFile 0x22afa0
-//     }
-//     return CPane::SaveState(lpszProfileName, nIndex, uiID);               // 0xa1f20
-// Deviations: (1) CMFCToolBar::Serialize below is still a stub, so the
-// CMemFile stays empty, Detach() hands back NULL and the "Name"/"Buttons"
-// values are never written -- the flow is kept so it starts working the moment
-// Serialize is filled in.  (2) Serialize is reached through this file's export
-// thunk rather than vslot 0x10, so a derived override is not re-entered (the
-// only one mfc140u exports is ?Serialize@CMFCColorBar@@MEAAXAEAVCArchive@@@Z;
-// CMFCMenuBar has none).  (3) CWinAppEx::m_bResourceSmartUpdate (+0x1bc) is not a member
-// of OpenMFC's CWinAppEx (anonymous padding; its ctor argument is discarded --
-// see the same note in featurepack/menu/CMFCMenuBar.cpp), so the
-// IsResourceSmartUpdate gate is taken as FALSE and SaveOriginalState is not
-// called; headerRequest filed.  (4) "%Ts" is written as "%s", the
-// CSettingsStoreSP owner is the hand-rolled SettingsStoreSP, and the CMemFile /
-// CArchive objects are built in place through their exported ctor/dtor thunks
-// because the C++ classes' members are not linkable from this unit.
 // Symbol: ?SaveState@CMFCToolBar@@UEAAHPEB_WHI@Z
 extern "C" int MS_ABI impl__SaveState_CMFCToolBar__UEAAHPEB_WHI_Z(
-    CMFCToolBar* pThis, const wchar_t* lpszProfileName, int nIndex, unsigned int uiID)
-{
+    CMFCToolBar* pThis, const wchar_t* lpszProfileName, int nIndex, unsigned int uiID) {
     if (!pThis) return FALSE;
-
-    CString strPath;
-    impl__AFXGetRegPath__YA_AV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL__PEB_W0_Z(
-        &strPath, L"MFCToolBars", lpszProfileName);
-    if (nIndex == -1) {
-        nIndex = impl__GetDlgCtrlID_CWnd__QEBAHXZ(pThis);
-    }
-    CString strKey;
-    if (uiID == static_cast<unsigned int>(-1)) {
-        strKey.Format(L"%sMFCToolBar-%d", strPath.GetString(), nIndex);
-    } else {
-        strKey.Format(L"%sMFCToolBar-%d%x", strPath.GetString(), nIndex, uiID);
-    }
-
-    {
-        alignas(16) unsigned char fileStorage[sizeof(CMemFile)];
-        CMemFile* pFile = static_cast<CMemFile*>(impl___0CMemFile__QEAA_I_Z(fileStorage, 0x400));
-        {
-            alignas(16) unsigned char arStorage[sizeof(CArchive)];
-            CArchive* pAr = static_cast<CArchive*>(impl___0CArchive__QEAA_PEAVCFile__IHPEAX_Z(
-                arStorage, pFile, 0 /* CArchive::store */, 0x1000, nullptr));
-            impl__Serialize_CMFCToolBar__UEAAXAEAVCArchive___Z(pThis, pAr);   // TODO(clean-room): vslot 0x10 not dispatched
-            impl__Flush_CArchive__QEAAXXZ(pAr);
-            impl___1CArchive__QEAA_XZ(pAr);
+    if (nIndex == -1) nIndex = impl__GetDlgCtrlID_CWnd__QEBAHXZ(pThis);
+    SettingsStoreSP sp;
+    auto* store = static_cast<CSettingsStore*>(sp.Create(FALSE, FALSE));
+    if (store && store->CreateKey(ToolbarSettingsKey(lpszProfileName, nIndex, uiID))) {
+        if (::IsWindow(pThis->m_hWnd)) {
+            CString name;
+            impl__GetWindowTextW_CWnd__QEBAXAEAV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL___Z(
+                pThis, &name);
+            store->Write(L"Name", name.GetString());
         }
-        const unsigned int uiDataSize = static_cast<unsigned int>(impl__GetLength_CMemFile__UEBA_KXZ(pFile));
-        unsigned char* lpbData = impl__Detach_CMemFile__QEAAPEAEXZ(pFile);
-        if (lpbData != nullptr) {
-            SettingsStoreSP sp;
-            void* pStore = sp.Create(FALSE, FALSE);
-            if (pStore && impl__CreateKey_CSettingsStore__UEAAHPEB_W_Z(pStore, strKey.GetString())) {
-                if (::IsWindow(pThis->m_hWnd)) {
-                    CString strName;
-                    impl__GetWindowTextW_CWnd__QEBAXAEAV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL___Z(
-                        pThis, &strName);
-                    impl__Write_CSettingsStore__UEAAHPEB_W0_Z(pStore, L"Name", strName.GetString());
-                }
-                const int bResult = impl__Write_CSettingsStore__UEAAHPEB_WPEAEI_Z(pStore, L"Buttons", lpbData, uiDataSize);
-                // TODO(clean-room): `bResult && pApp->IsResourceSmartUpdate()` -- the
-                // CWinAppEx member at +0x1bc is not modelled (deviation 3 above), so
-                // the retail SaveOriginalState(reg) call is not made.
-                (void)bResult;
-                impl__SaveResetOriginalState_CMFCToolBar__IEAAXAEAVCSettingsStore___Z(
-                    pThis, *reinterpret_cast<CSettingsStore*>(pStore));
-            }
-            std::free(lpbData);
-        }
-        impl___1CMemFile__UEAA_XZ(pFile);
+        // CSettingsStore's object-reference overload calls the virtual
+        // serializer and stores its stream without an extra class header.
+        if (store->Write(L"Buttons", *pThis) && ResourceSmartUpdateEnabled())
+            impl__SaveOriginalState_CMFCToolBar__MEAAXAEAVCSettingsStore___Z(pThis, *store);
+        impl__SaveResetOriginalState_CMFCToolBar__IEAAXAEAVCSettingsStore___Z(pThis, *store);
     }
-
     return impl__SaveState_CPane__UEAAHPEB_WHI_Z(pThis, lpszProfileName, nIndex, uiID);
 }
 
@@ -7556,7 +7379,7 @@ void RestoreNativeToolbarButtons(CMFCToolBar& toolbar) {
     for (int i = 0; i < toolbar.GetCount(); ++i) {
         const auto* button = toolbar.GetButton(i);
         const bool embedded = IsEmbeddedToolbarControl(*button);
-        const bool separator = button->m_nID == 0 || (button->m_nStyle & TBSTYLE_SEP) != 0;
+        const bool separator = (button->m_nStyle & TBSTYLE_SEP) != 0;
         TBBUTTON native{};
         native.idCommand = static_cast<int>(button->m_nID);
         native.iBitmap = !embedded && button->m_bImage && button->GetImage() >= 0 ? button->GetImage() : I_IMAGENONE;
@@ -7597,7 +7420,7 @@ void CMFCToolBar::Serialize(CArchive& archive) {
         std::vector<CMFCToolBarButton*> buttons;
         for (int i = 0; i < GetCount(); ++i) {
             auto* button = GetButton(i);
-            if (button && ButtonCanBeStored(button)) buttons.push_back(button);
+            if (button && button->CanBeStored() && ButtonCanBeStored(button)) buttons.push_back(button);
         }
         archive.WriteCount(buttons.size());
         for (auto* button : buttons) archive.WriteObjectValue(*button);
@@ -7700,7 +7523,7 @@ extern "C" void MS_ABI impl__SetButtonInfo_CMFCToolBar__QEAAXHIIH_Z(
 
     pButton->m_nID = nID;
     pButton->m_nStyle = nStyle;
-    impl__SetImage_CMFCToolBarButton__UEAAXH_Z(pButton, iImage);   // TODO(clean-room): vslot 0x190 not dispatched
+    pButton->SetImage(iImage);
 
     if ((nStyle & 1u) != 0 && iImage > 0) {   // kTbbsSeparator: a separator's "image" is its width
         pThis->AdjustLayout();
@@ -7734,7 +7557,7 @@ extern "C" void MS_ABI impl__SetButtonStyle_CMFCToolBar__UEAAXHI_Z(
     if (nStyle & 0x40000u) {      // TBBS_DISABLED
         nStyle &= ~0x20000u;      // TBBS_PRESSED
     }
-    pButton->m_nStyle = nStyle;   // CMFCToolBarButton::SetStyle, vslot 0x128 inline
+    pButton->SetStyle(nStyle);
 
     if (((nStyle & nOldStyle) & 0x20000u) == 0) {
         impl__InvalidateButton_CMFCToolBar__QEAAPEAVCMFCToolBarButton__H_Z(pThis, nIndex);

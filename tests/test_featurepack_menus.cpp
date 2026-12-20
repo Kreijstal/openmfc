@@ -13,6 +13,10 @@
 } } while (0)
 
 namespace {
+struct TestApp : CWinAppEx {
+    using CWinApp::SetRegistryKey;
+};
+
 struct CommandSource : CMFCToolBarButton {
     HWND child = nullptr;
     HWND GetHwnd() override { return child; }
@@ -319,10 +323,56 @@ void CheckToolbarButtons() {
     ::DestroyMenu(one);
     ::DestroyMenu(two);
 }
+
+struct SavedToolbar : CMFCToolBar {
+    void check(Frame& frame, const wchar_t* profile) {
+        CHECK(CMFCToolBar::Create(&frame, WS_CHILD | WS_VISIBLE | CBRS_TOP, 340));
+        const UINT commands[] = {501, 502, 0, 503, 504, 505};
+        CHECK(CMFCToolBar::SetButtons(commands, 6, TRUE));
+        EnableCustomizeButton(TRUE, 333, L"Edit", TRUE);
+        CHECK(GetCount() == 7 && GetButton(6)->m_nID == 0);
+        EnableCustomizeButton(TRUE, 334, L"Modify", TRUE);
+        CHECK(GetCount() == 7 && m_Buttons.GetCount() == 7);
+        CHECK(CMFCToolBar::SetButtons(commands, 6, TRUE));
+        CHECK(GetCount() == 7 && m_OrigResetButtons.GetCount() == 7);
+        EnableCustomizeButton(FALSE, 334, L"");
+        CHECK(m_bQuickCustomize && !m_pCustomizeBtn && GetCount() == 6 && m_Buttons.GetCount() == 6);
+        CHECK(CMFCToolBar::InsertButton(CMFCToolBarButton(501, 2)) == 6);
+        CHECK(ReplaceButton(501, CMFCToolBarButton(566, 3), TRUE) == 2);
+        CHECK(CMFCToolBar::SaveState(profile, 340, 5));
+
+        const UINT update[] = {501, 506, 0, 503, 504, 505};
+        CHECK(CMFCToolBar::SetButtons(update, 6, TRUE));
+        CHECK(CMFCToolBar::LoadState(profile, 340, 5));
+        CHECK(m_bResourceWasChanged && GetCount() == 7 && m_Buttons.GetCount() == 7);
+        CHECK(GetButton(0)->m_nID == 566 && GetButton(6)->m_nID == 566);
+        CHECK(GetButton(1)->m_nID == 506 && GetButton(1)->GetImage() == 1);
+        CHECK(CommandToIndex(502) == -1 && m_OrigResetButtons.GetCount() == 7);
+        auto* added = static_cast<CMFCToolBarButton*>(m_OrigResetButtons.GetAt(m_OrigResetButtons.FindIndex(1)));
+        CHECK(added->m_nID == 506);
+        CHECK(!CMFCToolBar::SmartUpdate(m_OrigButtons) && !m_bResourceWasChanged);
+        CObList reordered;
+        CMFCToolBarButton last(505, 4), middle(504, 3), first(501, 0);
+        CMFCToolBarButton extra(506, 1), separator(0, -1), group(503, 2);
+        reordered.AddTail(&last);
+        reordered.AddTail(&middle);
+        reordered.AddTail(&separator);
+        reordered.AddTail(&group);
+        reordered.AddTail(&extra);
+        reordered.AddTail(&first);
+        CHECK(CMFCToolBar::SmartUpdate(reordered) && m_bResourceWasChanged);
+        CHECK(GetCount() == 7 && GetButton(0)->m_nID == 566);
+        DestroyWindow();
+    }
+};
 } // namespace
 
 int main() {
+    TestApp app;
     CHECK(AfxWinInit(::GetModuleHandleW(nullptr), nullptr, ::GetCommandLineW(), 0));
+    wchar_t key[128];
+    swprintf_s(key, L"OpenMFC-Bar-%lu-%llu", ::GetCurrentProcessId(), ::GetTickCount64());
+    app.SetRegistryKey(key);
     INITCOMMONCONTROLSEX init{sizeof(init), ICC_WIN95_CLASSES};
     CHECK(::InitCommonControlsEx(&init));
     Frame frame;
@@ -333,5 +383,9 @@ int main() {
     CheckToolbarResources(frame);
     CheckUsage();
     CheckToolbarButtons();
+    SavedToolbar().check(frame, app.GetRegSectionPath(L"Toolbars"));
+    CString path;
+    path.Format(L"SOFTWARE\\%s", key);
+    CHECK(::RegDeleteTreeW(HKEY_CURRENT_USER, path) == ERROR_SUCCESS);
     std::puts("Feature pack menu tests passed");
 }

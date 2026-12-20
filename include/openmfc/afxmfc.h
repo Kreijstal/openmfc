@@ -1129,7 +1129,7 @@ public:
     BOOL LoadBitmap(UINT nIDResource);
     void DoPaint(CDC* dc);
     virtual BOOL SetButtons(const UINT* lpIDArray, int nIDCount, BOOL bImages = TRUE);
-    BOOL ReplaceButton(UINT nID, const CMFCToolBarButton& button, BOOL bNotify = FALSE);
+    int ReplaceButton(UINT nID, const CMFCToolBarButton& button, BOOL replaceAll = FALSE);
     int GetCount() const;
     CMFCToolBarButton* GetButton(int nIndex) const;
     static void SetSizes(SIZE sizeButton, SIZE sizeImage);
