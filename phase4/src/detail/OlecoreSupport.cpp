@@ -292,10 +292,12 @@ HRESULT MakeDispatchVariant(VARTYPE vt, va_list* args, VARIANTARG* var) {
     case VT_DISPATCH:
         var->vt = VT_DISPATCH;
         var->pdispVal = va_arg(*args, LPDISPATCH);
+        if (var->pdispVal) var->pdispVal->AddRef();
         return S_OK;
     case VT_UNKNOWN:
         var->vt = VT_UNKNOWN;
         var->punkVal = va_arg(*args, LPUNKNOWN);
+        if (var->punkVal) var->punkVal->AddRef();
         return S_OK;
     case VT_VARIANT: {
         VARIANT* src = va_arg(*args, VARIANT*);
@@ -1345,93 +1347,4 @@ HWND GetSiteParentWindow(const COleControlSite* pSite) {
     }
     return nullptr;
 }
-RECT GetSitePositionRect(const COleControlSite* pSite) {
-    RECT rc = {};
-    HWND hwndParent = GetSiteParentWindow(pSite);
-    if (pSite && pSite->m_hWnd) {
-        ::GetWindowRect(pSite->m_hWnd, &rc);
-        if (hwndParent) {
-            ::MapWindowPoints(nullptr, hwndParent, reinterpret_cast<POINT*>(&rc), 2);
-        }
-        return rc;
-    }
-    if (hwndParent) {
-        ::GetClientRect(hwndParent, &rc);
-    }
-    return rc;
-}
-void SetVariantBool(VARIANT* pVar, BOOL value) {
-    VariantInit(pVar);
-    pVar->vt = VT_BOOL;
-    pVar->boolVal = value ? VARIANT_TRUE : VARIANT_FALSE;
-}
-BOOL TryGetAmbientOverride(COleControlSite* pSite, DISPID dispid, VARIANT* pVarResult) {
-    if (!pSite || !pVarResult || !pSite->m_pCtrlCont || !pSite->m_pCtrlCont->GetWnd()) {
-        return FALSE;
-    }
-    VariantInit(pVarResult);
-    CWnd* pWnd = pSite->m_pCtrlCont->GetWnd();
-    if (impl__OnAmbientProperty_CWnd__UEAAHPEAVCOleControlSite__JPEAUtagVARIANT___Z(
-            pWnd, pSite, dispid, pVarResult)) {
-        return TRUE;
-    }
-    VariantClear(pVarResult);
-    return FALSE;
-}
-std::map<const COleControlSite*, OleControlSiteState> g_oleControlSiteState;
-extern "C" OleControlSiteState* GetOleControlSiteState(COleControlSite* pSite, bool create) {
-    if (!pSite) return nullptr;
-    auto it = g_oleControlSiteState.find(pSite);
-    if (it == g_oleControlSiteState.end()) {
-        if (!create) return nullptr;
-        it = g_oleControlSiteState.emplace(pSite, OleControlSiteState{}).first;
-    }
-    return &it->second;
-}
-void SetControlSiteId(const COleControlSite* pSite, UINT controlId) {
-    if (!pSite) {
-        return;
-    }
-    g_oleControlSiteState[pSite].controlId = controlId;
-}
-void RemoveControlSiteState(const COleControlSite* pSite) {
-    auto it = g_oleControlSiteState.find(pSite);
-    if (it != g_oleControlSiteState.end()) {
-        if (it->second.adapter) {
-            it->second.adapter->DetachSite();
-            it->second.adapter->Release();
-        }
-        g_oleControlSiteState.erase(it);
-    }
-}
-BOOL TryGetControlSiteId(const COleControlSite* pSite, UINT* pControlId) {
-    if (!pSite || !pControlId) {
-        return FALSE;
-    }
-    auto it = g_oleControlSiteState.find(pSite);
-    if (it == g_oleControlSiteState.end()) {
-        return FALSE;
-    }
-    *pControlId = it->second.controlId;
-    return TRUE;
-}
-ControlSiteAdapter* GetControlSiteAdapter(COleControlSite* pSite, bool create) {
-    if (!pSite) {
-        return nullptr;
-    }
-    auto it = g_oleControlSiteState.find(pSite);
-    if (it == g_oleControlSiteState.end()) {
-        if (!create) {
-            return nullptr;
-        }
-        it = g_oleControlSiteState.emplace(pSite, OleControlSiteState{}).first;
-    }
-    if (!it->second.adapter && create) {
-        it->second.adapter = new(std::nothrow) ControlSiteAdapter(pSite);
-    }
-    return it->second.adapter;
-}
-} } }
-
-namespace openmfc { namespace detail { namespace olecore {
 } } }  // namespace openmfc::detail::olecore

@@ -855,11 +855,13 @@ public:
     void CheckDlgButton(int p0, UINT p1);
     void CheckRadioButton(int p0, int p1, int p2);
     void ClientToScreen(RECT* p0) const;
-    int CreateControl(const GUID*& p0, const WCHAR* p1, DWORD p2, const RECT*& p3, void* p4, UINT p5, CFile* p6, int p7, WCHAR* p8);
-    int CreateControl(const GUID*& p0, const WCHAR* p1, DWORD p2, const POINT* p3, const SIZE* p4, void* p5, UINT p6, CFile* p7, int p8, WCHAR* p9);
-    int CreateControl(const CControlCreationInfo*& p0, DWORD p1, const POINT* p2, const SIZE* p3, void* p4, UINT p5);
-    int CreateControl(const WCHAR* p0, const WCHAR* p1, DWORD p2, const RECT*& p3, void* p4, UINT p5, CFile* p6, int p7, WCHAR* p8);
-    int CreateControlSite(COleControlContainer* p0, COleControlSite** p1, UINT p2, const GUID*& p3);
+    BOOL CreateControl(REFCLSID, LPCWSTR, DWORD, const RECT&, CWnd*, UINT,
+                       CFile* = nullptr, BOOL = FALSE, BSTR = nullptr);
+    BOOL CreateControl(REFCLSID, LPCWSTR, DWORD, const POINT*, const SIZE*, CWnd*, UINT,
+                       CFile* = nullptr, BOOL = FALSE, BSTR = nullptr);
+    BOOL CreateControl(const CControlCreationInfo&, DWORD, const POINT*, const SIZE*, CWnd*, UINT);
+    BOOL CreateControl(LPCWSTR, LPCWSTR, DWORD, const RECT&, CWnd*, UINT,
+                       CFile* = nullptr, BOOL = FALSE, BSTR = nullptr);
     int CreateDlg(const WCHAR* p0, void* p1);
     int CreateDlgIndirect(const DLGTEMPLATE* p0, void* p1, HINSTANCE p2);
     int CreateRunDlgIndirect(const DLGTEMPLATE* p0, void* p1, HINSTANCE p2);

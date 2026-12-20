@@ -1,5 +1,6 @@
 #define OPENMFC_APPCORE_IMPL
 #include "InterfaceMapsSupport.h"
+#include "OleSiteParts.h"
 #include "openmfc/afxdocob.h"
 
 namespace openmfc { namespace detail { namespace interfacemaps {
@@ -44,9 +45,30 @@ const AFX_INTERFACEMAP g_imap_COleClientItem = { gib_COleClientItem, clientItemI
 const AFX_INTERFACEMAP* AFXAPI gib_COleControl() { return impl__GetThisInterfaceMap_CCmdTarget__KAPEBUAFX_INTERFACEMAP__XZ(); }
 const AFX_INTERFACEMAP g_imap_COleControl = { gib_COleControl, g_ifaceEnd };
 const AFX_INTERFACEMAP* AFXAPI gib_COleControlContainer() { return impl__GetThisInterfaceMap_CCmdTarget__KAPEBUAFX_INTERFACEMAP__XZ(); }
-const AFX_INTERFACEMAP g_imap_COleControlContainer = { gib_COleControlContainer, g_ifaceEnd };
+namespace {
+const AFX_INTERFACEMAP_ENTRY OleControlContainerInterfaces[] = {
+    { &IID_IOleInPlaceFrame, offsetof(COleControlContainer, m_xOleIPFrame) },
+    { &IID_IOleContainer, offsetof(COleControlContainer, m_xOleContainer) },
+    { nullptr, static_cast<size_t>(-1) }
+};
+}
+const AFX_INTERFACEMAP g_imap_COleControlContainer = { gib_COleControlContainer, OleControlContainerInterfaces };
 const AFX_INTERFACEMAP* AFXAPI gib_COleControlSite() { return impl__GetThisInterfaceMap_CCmdTarget__KAPEBUAFX_INTERFACEMAP__XZ(); }
-const AFX_INTERFACEMAP g_imap_COleControlSite = { gib_COleControlSite, g_ifaceEnd };
+namespace {
+const AFX_INTERFACEMAP_ENTRY OleControlSiteInterfaces[] = {
+    { &IID_IOleClientSite, offsetof(COleControlSite, m_xOleClientSiteVftable) },
+    { &IID_IOleInPlaceSite, offsetof(COleControlSite, m_xOleIPSiteVftable) },
+    { &IID_IOleInPlaceSiteEx, offsetof(COleControlSite, m_xOleIPSiteVftable) },
+    { &IID_IOleInPlaceSiteWindowless, offsetof(COleControlSite, m_xOleIPSiteVftable) },
+    { &IID_IOleControlSite, offsetof(COleControlSite, m_xOleControlSiteVftable) },
+    { &IID_IDispatch, offsetof(COleControlSite, m_xAmbientPropsVftable) },
+    { &olecore::BoundObjectSiteId, offsetof(COleControlSite, m_xBoundObjectSiteVftable) },
+    { &olecore::NotifyDBEventsId, offsetof(COleControlSite, m_xNotifyDBEventsVftable) },
+    { &olecore::RowsetNotifyId, offsetof(COleControlSite, m_xRowsetNotifyVftable) },
+    { nullptr, static_cast<size_t>(-1) }
+};
+}
+const AFX_INTERFACEMAP g_imap_COleControlSite = { gib_COleControlSite, OleControlSiteInterfaces };
 const AFX_INTERFACEMAP* AFXAPI gib_COleDocObjectItem() { return impl__GetThisInterfaceMap_COleClientItem__KAPEBUAFX_INTERFACEMAP__XZ(); }
 namespace {
 constexpr size_t documentSite = offsetof(COleDocObjectItem, m_retailTail) +

@@ -512,51 +512,11 @@ extern "C" void G3_MS_ABI impl__DestroyInstance_CMFCVisualManager__SAXH_Z(int bA
 // Thunks used by this group's implementations (this DLL defines its C++
 // methods only as extern "C" impl__ thunks -- see the file header comment).
 extern "C" void  MS_ABI impl__AfxDoRegisterMFCControlClass__YAXPEB_W0_Z(const wchar_t*, const wchar_t*);
-extern "C" void* MS_ABI impl___0CControlSiteFactoryMgr__QEAA_XZ(void* pThis);
-extern "C" BOOL  MS_ABI impl__RegisterSiteFactory_CControlSiteFactoryMgr__QEAAHPEAVIControlSiteFactory___Z(void* pThis, void* pFactory);
-extern "C" BOOL  MS_ABI impl__UnregisterSiteFactory_CControlSiteFactoryMgr__QEAAHPEAVIControlSiteFactory___Z(void* pThis, void* pFactory);
 
-// The OCC manager handed to AfxEnableControlContainer.  Deliberately given
-// external C linkage (not file-static) so a future consumer can pick it up
-// with a one-line declaration; retail keeps it in AFX_MODULE_STATE+0xA0,
-// which OpenMFC's 3-pointer AFX_MODULE_STATE (detail/RegcoreSupport.h) has
-// no room for.  Nothing in OpenMFC reads it yet.
+COccManager* OpenMfcSetOccManager(COccManager* requested);
 extern "C" void* g4_g_pOccManager = nullptr;
 
 namespace {
-
-// --- control-site factory registry ---------------------------------------
-// Retail AfxRegisterSiteFactory/AfxUnregisterSiteFactory (RVA 0x238450 /
-// 0x238490) fetch a process-local CControlSiteFactoryMgr and tail-call
-// CControlSiteFactoryMgr::RegisterSiteFactory / ::UnregisterSiteFactory.
-// OpenMFC has that class (core/ole/CControlSiteFactoryMgr.cpp) but no
-// process-local instance, so this group owns the singleton.
-CRITICAL_SECTION* g4_GetSiteFactoryLock() {
-    static CRITICAL_SECTION s_cs;
-    static bool s_inited = [] { ::InitializeCriticalSection(&s_cs); return true; }();
-    (void)s_inited;
-    return &s_cs;
-}
-
-S_Ccontrolsitefactorymgr* g4_GetSiteFactoryMgr() {
-    static S_Ccontrolsitefactorymgr s_mgr;   // zero-initialized static storage
-    static bool s_inited = [] {
-        impl___0CControlSiteFactoryMgr__QEAA_XZ(&s_mgr);
-        return true;
-    }();
-    (void)s_inited;
-    return &s_mgr;
-}
-
-// CControlSiteFactoryMgr::RegisterSiteFactory does an unconditional AddTail;
-// retail checks for an existing entry first (the CList::Find loop at RVA
-// 0x180238352), so the duplicate check lives here.
-bool g4_IsSiteFactoryRegistered(const S_Ccontrolsitefactorymgr* p, void* pFactory) {
-    for (const CNode* node = p->m_lstFactory.m_pNodeHead; node != nullptr; node = node->pNext) {
-        if (node->data == pFactory) return true;
-    }
-    return false;
-}
 
 // --- AFX_SIZEPARENTPARAMS -------------------------------------------------
 // Layout taken verbatim from MFC's own afxpriv.h (VS2022 atlmfc):
@@ -1174,19 +1134,7 @@ extern "C" void MS_ABI impl__AfxEditviewTerm__YAXXZ() {
 // Symbol: ?AfxEnableControlContainer@@YAXPEAVCOccManager@@@Z
 // AfxEnableControlContainer(COccManager* pOccManager)
 extern "C" void MS_ABI impl__AfxEnableControlContainer__YAXPEAVCOccManager___Z(void* pOccManager) {
-    // Retail (RVA 0x237260) stores pOccManager into AFX_MODULE_STATE+0xA0
-    // (m_pOccManager), first creating a process-local default COccManager
-    // when the argument is NULL (its factory at RVA 0x2384d0 allocates 8
-    // bytes -- a lone vfptr -- and stores the COccManager vtable).
-    // Neither half is reproducible here: OpenMFC's AFX_MODULE_STATE
-    // (detail/RegcoreSupport.h) is a 3-pointer struct with no m_pOccManager
-    // slot, and core/ole/COccManager.cpp is thunks only -- there is no
-    // COccManager constructor export and no vtable to point an 8-byte
-    // default object at, so fabricating one would hand the caller an object
-    // that faults on its first virtual call.  The caller's own manager is
-    // kept so it is not silently dropped; nothing in OpenMFC consumes it yet
-    // (verified: no reference to m_pOccManager anywhere in the tree).
-    g4_g_pOccManager = pOccManager;
+    g4_g_pOccManager = OpenMfcSetOccManager(static_cast<COccManager*>(pOccManager));
 }
 // Symbol: ?AfxEndDeferRegisterClass@@YAHJ@Z
 extern "C" int MS_ABI impl__AfxEndDeferRegisterClass__YAHJ_Z(long p0) {
@@ -2578,27 +2526,9 @@ extern "C" int MS_ABI impl__AfxRegisterPreviewHandler__YAHPEB_W00_Z(const wchar_
     ::RegCloseKey(hKey);
     return (lr == ERROR_SUCCESS) ? 1 : 0;
 }
-// Symbol: ?AfxRegisterSiteFactory@@YAHPEAVIControlSiteFactory@@@Z
-// AfxRegisterSiteFactory(IControlSiteFactory* pFactory)
 extern "C" int MS_ABI impl__AfxRegisterSiteFactory__YAHPEAVIControlSiteFactory___Z(void* pFactory) {
-    // Retail (RVA 0x238450) resolves the process-local CControlSiteFactoryMgr
-    // and tail-calls CControlSiteFactoryMgr::RegisterSiteFactory; the same
-    // shape is used here against this group's singleton (see prologue).
-    // NOTE: both retail paths of that member (RVA 0x238340) end in
-    // `xor eax,eax`, i.e. retail answers FALSE even after a successful add.
-    // OpenMFC's member returns TRUE, and this forwarder returns whatever the
-    // member says so the two never disagree.
-    if (pFactory == nullptr) {
-        return FALSE;   // retail throws an invalid-argument exception here
-    }
-    S_Ccontrolsitefactorymgr* pMgr = g4_GetSiteFactoryMgr();
-    CRITICAL_SECTION* pLock = g4_GetSiteFactoryLock();
-    ::EnterCriticalSection(pLock);
-    BOOL bResult = g4_IsSiteFactoryRegistered(pMgr, pFactory)
-        ? TRUE      // already registered: retail's Find hit skips the AddTail
-        : impl__RegisterSiteFactory_CControlSiteFactoryMgr__QEAAHPEAVIControlSiteFactory___Z(pMgr, pFactory);
-    ::LeaveCriticalSection(pLock);
-    return bResult;
+    return openmfc::detail::ControlSiteFactories().RegisterSiteFactory(
+        static_cast<IControlSiteFactory*>(pFactory));
 }
 // Symbol: ?AfxRegisterThumbnailHandler@@YAHPEB_W0K@Z
 // AfxRegisterThumbnailHandler(LPCWSTR pszCLSID, LPCWSTR pszExt, DWORD dwFlags)
@@ -2855,22 +2785,9 @@ extern "C" void MS_ABI impl__AfxUnmergeMenus__YAXPEAUHMENU____00_Z(HMENU shared,
         }
     }
 }
-// Symbol: ?AfxUnregisterSiteFactory@@YAHPEAVIControlSiteFactory@@@Z
-// AfxUnregisterSiteFactory(IControlSiteFactory* pFactory)
 extern "C" int MS_ABI impl__AfxUnregisterSiteFactory__YAHPEAVIControlSiteFactory___Z(void* pFactory) {
-    // Mirror of AfxRegisterSiteFactory: retail (RVA 0x238490) tail-calls
-    // CControlSiteFactoryMgr::UnregisterSiteFactory, which walks the list and
-    // returns TRUE only when the factory was actually found and removed
-    // (RVA 0x2383c0) -- the same contract OpenMFC's member implements.
-    if (pFactory == nullptr) {
-        return FALSE;   // retail throws an invalid-argument exception here
-    }
-    S_Ccontrolsitefactorymgr* pMgr = g4_GetSiteFactoryMgr();
-    CRITICAL_SECTION* pLock = g4_GetSiteFactoryLock();
-    ::EnterCriticalSection(pLock);
-    BOOL bResult = impl__UnregisterSiteFactory_CControlSiteFactoryMgr__QEAAHPEAVIControlSiteFactory___Z(pMgr, pFactory);
-    ::LeaveCriticalSection(pLock);
-    return bResult;
+    return openmfc::detail::ControlSiteFactories().UnregisterSiteFactory(
+        static_cast<IControlSiteFactory*>(pFactory));
 }
 // Symbol: ?AfxUnregisterWndClasses@@YAXXZ
 extern "C" void MS_ABI impl__AfxUnregisterWndClasses__YAXXZ() {
@@ -3131,19 +3048,7 @@ extern "C" __declspec(allocate(".CRT$XCL")) void (__cdecl* const g8_pfnLibInit)(
 // RVA gap to the next exported datum. Correctly sized already; left as a null CKeyboardManager*.
 extern "C" void* MS_ABI impl__afxKeyboardManager__3PEAVCKeyboardManager__EA = {};
 // Symbol: ?afxMenuHash@@3VCMenuHash@@A
-// Exported data object (an instance of CMenuHash). sizeof(CMenuHash) == 72, align 8 in
-// MSVC 14.51 (afxmenuhash.h via cl.exe and the PDB LF_STRUCTURE agree; it has no base
-// class there -- vfptr at 0, CMap at 8, BOOL m_bIsActive at 64). The harvested mfc140
-// RVA gap 0x3aad10 -> 0x3aad90 (?m_mapFloatingBars@CPaneFrameWnd) is 128, an upper
-// bound only; storage is sized to that bound so it cannot be undersized for any
-// toolset build of the DLL being cloned.
-// Zero-initialised. A constructible CMenuHash *does* exist here
-// (core/window/CMenuHash.cpp, also 72 bytes, so it would fit), but it is OpenMFC's own
-// layout: CObject-derived with an opaque padding blob, so constructing into this
-// storage would install an Itanium vptr at offset 0 where an MSVC client expects an
-// MSVC vftable, and would put no member where m_bIsActive is read. Zero is the safer
-// value -- a null vptr faults at the call rather than dispatching to the wrong slot.
-extern "C" alignas(16) unsigned char MS_ABI impl__afxMenuHash__3VCMenuHash__A[128] = {};
+extern "C" CMenuHash impl__afxMenuHash__3VCMenuHash__A{};
 // Symbol: ?afxShellManager@@3PEAVCShellManager@@EA
 // Pointer-typed export (PEAV... = pointer to class): 8 bytes, matching the mfc140
 // RVA gap to the next exported datum. Correctly sized already; left as a null CShellManager*.

@@ -8,6 +8,7 @@
 #include "detail/CWndAccessibilitySupport.h"
 #include "detail/CMenuSupport.h"
 #include "detail/WincoreSupport.h"
+#include "detail/RegcoreSupport.h"
 #include "detail/WindowHandleMapSupport.h"
 #include "detail/WindowInputSupport.h"
 #include <cstdarg>
@@ -133,14 +134,7 @@ extern "C" int MS_ABI impl__CreateControl_CWnd__QEAAHAEBVCControlCreationInfo__K
     CWnd* pParentWnd,
     unsigned int nID)
 {
-    if (!pThis) {
-        return FALSE;
-    }
-    // Delegate to the existing C++ member (wincore.cpp), which handles the
-    // CControlCreationInfo description and parent placement.
-    const CControlCreationInfo* pInfoPtr = pInfo;
-    void* parent = pParentWnd;
-    return pThis->CreateControl(pInfoPtr, dwStyle, pPoint, pSize, parent, nID);
+    return pThis && pInfo && pThis->CreateControl(*pInfo, dwStyle, pPoint, pSize, pParentWnd, nID);
 }
 // Symbol: ?CreateControlSite@CWnd@@MEAAHPEAVCOleControlContainer@@PEAPEAVCOleControlSite@@IAEBU_GUID@@@Z
 extern "C" int MS_ABI impl__CreateControlSite_CWnd__MEAAHPEAVCOleControlContainer__PEAPEAVCOleControlSite__IAEBU_GUID___Z(
@@ -517,13 +511,8 @@ extern "C" int MS_ABI impl__CreateControl_CWnd__QEAAHAEBU_GUID__PEB_WKAEBUtagREC
     CFile* pPersist,
     int bStorage,
     WCHAR* pLicKey) {
-    if (!pThis) {
-        return FALSE;
-    }
-    const GUID* clsidPtr = &clsid;
-    RECT const* rectPtr = &rect;
-    void* parent = pParentWnd;
-    return pThis->CreateControl(clsidPtr, pWindowName, dwStyle, rectPtr, parent, nID, pPersist, bStorage, pLicKey);
+    return pThis && pThis->CreateControl(clsid, pWindowName, dwStyle, rect, pParentWnd, nID,
+                                          pPersist, bStorage, pLicKey);
 }
 // Symbol: ?CreateControl@CWnd@@QEAAHAEBU_GUID@@PEB_WKPEBUtagPOINT@@PEBUtagSIZE@@PEAV1@IPEAVCFile@@HPEA_W@Z
 extern "C" int MS_ABI impl__CreateControl_CWnd__QEAAHAEBU_GUID__PEB_WKPEBUtagPOINT__PEBUtagSIZE__PEAV1_IPEAVCFile__HPEA_W_Z(
@@ -538,21 +527,8 @@ extern "C" int MS_ABI impl__CreateControl_CWnd__QEAAHAEBU_GUID__PEB_WKPEBUtagPOI
     CFile* pPersist,
     int bStorage,
     WCHAR* pLicKey) {
-    if (!pThis) {
-        return FALSE;
-    }
-    const GUID* clsidPtr = &clsid;
-    const RECT* rectPtr = nullptr;
-    if (pPoint || pSize) {
-        static RECT fallbackRect{};
-        fallbackRect.left = pPoint ? pPoint->x : 0;
-        fallbackRect.top = pPoint ? pPoint->y : 0;
-        fallbackRect.right = fallbackRect.left + (pSize ? pSize->cx : 0);
-        fallbackRect.bottom = fallbackRect.top + (pSize ? pSize->cy : 0);
-        rectPtr = &fallbackRect;
-    }
-    void* parent = pParentWnd;
-    return pThis->CreateControl(clsidPtr, pWindowName, dwStyle, rectPtr, parent, nID, pPersist, bStorage, pLicKey);
+    return pThis && pThis->CreateControl(clsid, pWindowName, dwStyle, pPoint, pSize, pParentWnd, nID,
+                                          pPersist, bStorage, pLicKey);
 }
 // Symbol: ?CreateControl@CWnd@@QEAAHPEB_W0KAEBUtagRECT@@PEAV1@IPEAVCFile@@HPEA_W@Z
 extern "C" int MS_ABI impl__CreateControl_CWnd__QEAAHPEB_W0KAEBUtagRECT__PEAV1_IPEAVCFile__HPEA_W_Z(
@@ -566,12 +542,8 @@ extern "C" int MS_ABI impl__CreateControl_CWnd__QEAAHPEB_W0KAEBUtagRECT__PEAV1_I
     CFile* pPersist,
     int bStorage,
     WCHAR* pLicKey) {
-    if (!pThis) {
-        return FALSE;
-    }
-    const RECT* rectPtr = &rect;
-    void* parent = pParentWnd;
-    return pThis->CreateControl(lpszClass, pWindowName, dwStyle, rectPtr, parent, nID, pPersist, bStorage, pLicKey);
+    return pThis && pThis->CreateControl(lpszClass, pWindowName, dwStyle, rect, pParentWnd, nID,
+                                          pPersist, bStorage, pLicKey);
 }
 // Symbol: ?GetDlgItemTextW@CWnd@@QEBAHHAEAV?$CStringT@_WV?$StrTraitMFC_DLL@_WV?$ChTraitsCRT@_W@ATL@@@@@ATL@@@Z
 extern "C" int MS_ABI impl__GetDlgItemTextW_CWnd__QEBAHHAEAV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL___Z(
@@ -603,166 +575,10 @@ extern "C" int MS_ABI impl__IsFrameWnd_CWnd__UEBAHXZ(const CWnd* pThis) {
 extern "C" int MS_ABI impl__OnAmbientProperty_CWnd__UEAAHPEAVCOleControlSite__JPEAUtagVARIANT___Z(
     CWnd* pThis, COleControlSite* pSite, long dispid, VARIANT* pVar)
 {
-    if (!pThis || !pVar) {
-        return FALSE;
-    }
-    (void)pThis;
-
-    const VARTYPE requested = pVar->vt;
-    VariantInit(pVar);
-    auto set_bool = [&](BOOL value) -> int {
-        pVar->vt = VT_BOOL;
-        pVar->boolVal = value ? VARIANT_TRUE : VARIANT_FALSE;
-        return TRUE;
-    };
-    auto set_long = [&](long value) -> int {
-        pVar->vt = VT_I4;
-        pVar->lVal = value;
-        return TRUE;
-    };
-    auto set_bstr = [&](const wchar_t* value) -> int {
-        pVar->vt = VT_BSTR;
-        pVar->bstrVal = ::SysAllocString(value ? value : L"");
-        return TRUE;
-    };
-
-    auto site_bool = [&](VARIANT_BOOL* out) -> bool {
-        if (!pSite) {
-            return false;
-        }
-        return pSite->GetAmbientProperty(dispid, VT_BOOL, out) == TRUE;
-    };
-    auto site_long = [&](long* out) -> bool {
-        if (!pSite) {
-            return false;
-        }
-        return pSite->GetAmbientProperty(dispid, VT_I4, out) == TRUE;
-    };
-    auto site_bstr = [&](BSTR* out) -> bool {
-        if (!pSite) {
-            return false;
-        }
-        return pSite->GetAmbientProperty(dispid, VT_BSTR, out) == TRUE;
-    };
-
-    switch (dispid) {
-    case DISPID_AMBIENT_USERMODE:
-        if ((requested == VT_BOOL || requested == VT_EMPTY) && pSite) {
-            VARIANT_BOOL site = VARIANT_FALSE;
-            if (site_bool(&site)) {
-                return set_bool(site == VARIANT_TRUE);
-            }
-            return set_bool(TRUE);
-        }
-        if (requested == VT_I4 || requested == VT_I2 || requested == VT_UI4 || requested == VT_UI2) {
-            long value = 1;
-            if (pSite && site_long(&value)) {
-                return set_long(value);
-            }
-            return set_long(1);
-        }
-        if (requested == VT_EMPTY) {
-            return set_bool(TRUE);
-        }
-        return FALSE;
-
-    case DISPID_AMBIENT_BACKCOLOR:
-    case DISPID_AMBIENT_FORECOLOR:
-        if (requested == VT_BSTR) {
-            return FALSE;
-        }
-        if ((requested == VT_I4 || requested == VT_I2 || requested == VT_EMPTY) && pSite) {
-            long color = 0;
-            if (site_long(&color)) {
-                return set_long(color);
-            }
-        }
-        if (requested == VT_I4 || requested == VT_I2 || requested == VT_EMPTY) {
-            long color = (dispid == DISPID_AMBIENT_BACKCOLOR)
-                ? static_cast<long>(::GetSysColor(COLOR_WINDOW))
-                : static_cast<long>(::GetSysColor(COLOR_WINDOWTEXT));
-            return set_long(color);
-        }
-        return FALSE;
-
-    case DISPID_AMBIENT_DISPLAYNAME:
-    case DISPID_AMBIENT_SCALEUNITS:
-        if ((requested == VT_BSTR || requested == VT_EMPTY)) {
-            if (pSite) {
-                BSTR value = nullptr;
-                if (site_bstr(&value)) {
-                    return set_bstr(value);
-                }
-            }
-            return set_bstr(L"");
-        }
-        return FALSE;
-
-    case DISPID_AMBIENT_UIDEAD:
-    case DISPID_AMBIENT_SHOWGRABHANDLES:
-    case DISPID_AMBIENT_SHOWHATCHING:
-    case DISPID_AMBIENT_DISPLAYASDEFAULT:
-    case DISPID_AMBIENT_SUPPORTSMNEMONICS:
-        if ((requested == VT_BOOL || requested == VT_EMPTY) && pSite) {
-            VARIANT_BOOL value = VARIANT_FALSE;
-            if (site_bool(&value)) {
-                return set_bool(value == VARIANT_TRUE);
-            }
-        }
-        if (requested == VT_BOOL || requested == VT_EMPTY) {
-            BOOL value = (dispid == DISPID_AMBIENT_SHOWHATCHING || dispid == DISPID_AMBIENT_UIDEAD) ? FALSE : TRUE;
-            return set_bool(value);
-        }
-        if (requested == VT_I4 || requested == VT_I2 || requested == VT_UI4 || requested == VT_UI2) {
-            long value = (dispid == DISPID_AMBIENT_SHOWHATCHING || dispid == DISPID_AMBIENT_UIDEAD) ? 0 : 1;
-            if (pSite && site_long(&value)) {
-                return set_long(value);
-            }
-            return set_long(value);
-        }
-        return FALSE;
-
-    case DISPID_AMBIENT_LOCALEID:
-        if (requested == VT_BSTR) {
-            return FALSE;
-        }
-        if ((requested == VT_I4 || requested == VT_I2 || requested == VT_EMPTY) && pSite) {
-            long locale = 0;
-            if (site_long(&locale)) {
-                return set_long(locale);
-            }
-        }
-        if (requested == VT_I4 || requested == VT_I2 || requested == VT_EMPTY) {
-            return set_long(static_cast<long>(::GetUserDefaultLCID()));
-        }
-        return FALSE;
-
-    case DISPID_AMBIENT_APPEARANCE:
-        if (requested == VT_BOOL) {
-            VARIANT_BOOL value = VARIANT_FALSE;
-            if (site_bool(&value)) {
-                return set_bool(value == VARIANT_TRUE);
-            }
-            return set_bool(FALSE);
-        }
-        if ((requested == VT_I4 || requested == VT_I2 || requested == VT_UI4 || requested == VT_UI2) && pSite) {
-            long value = 0;
-            if (site_long(&value)) {
-                return set_long(value);
-            }
-        }
-        if (requested == VT_I4 || requested == VT_I2 || requested == VT_UI4 || requested == VT_UI2 || requested == VT_EMPTY) {
-            return set_long(0);
-        }
-        return FALSE;
-
-    case DISPID_AMBIENT_FONT:
-    case DISPID_AMBIENT_TEXTALIGN:
-        return FALSE;
-
-    default:
-        return FALSE;
-    }
+    if (!pThis || !pVar) return FALSE;
+    auto* container = pThis->m_pCtrlCont;
+    if (!container && pSite) container = pSite->m_pCtrlCont;
+    return container && container->GetAmbientProp(pSite, dispid, pVar);
 }
 // Symbol: ?OnToolHitTest@CWnd@@UEBA_JVCPoint@@PEAUtagTOOLINFOW@@@Z
 extern "C" LONGLONG MS_ABI impl__OnToolHitTest_CWnd__UEBA_JVCPoint__PEAUtagTOOLINFOW___Z(
@@ -1009,9 +825,16 @@ void CWnd::ActivateTopParent()
     ::SetActiveWindow(hTop);
     ::SetForegroundWindow(hTop);
 }
-void CWnd::AttachControlSite(COleControlSite* p0, UINT p1)
+void CWnd::AttachControlSite(COleControlSite* site, UINT id)
 {
-    GetWindowRuntimeState(this).properties[{0x434F, static_cast<WORD>(p1)}] = p0;
+    if (m_pCtrlSite && m_pCtrlSite->m_pWndCtrl == this) m_pCtrlSite->m_pWndCtrl = nullptr;
+    if (site) {
+        if (site->m_pWndCtrl && site->m_pWndCtrl->m_pCtrlSite == site)
+            site->m_pWndCtrl->m_pCtrlSite = nullptr;
+        site->m_pWndCtrl = this;
+        site->m_nID = id;
+    }
+    m_pCtrlSite = site;
 }
 void CWnd::BindDefaultProperty(long id, WORD type, const WCHAR* field, void* source) {
     if (!m_pCtrlSite) return;
@@ -1081,146 +904,52 @@ void CWnd::CheckRadioButton(int p0, int p1, int p2)
     }
 }
 
-int CWnd::CreateControl(const GUID*& p0, const WCHAR* p1, DWORD p2, const RECT*& p3, void* p4, UINT p5, CFile* p6, int p7, WCHAR* p8)
+extern "C" BOOL MS_ABI impl__CreateControl_COleControlContainer__QEAAHPEAVCWnd__AEBU_GUID__PEB_WKPEBUtagPOINT__PEBUtagSIZE__IPEAVCFile__HPEA_WPEAPEAVCOleControlSite___Z(
+    COleControlContainer*, CWnd*, const GUID*, LPCWSTR, DWORD, const POINT*, const SIZE*, UINT,
+    CFile*, BOOL, BSTR, COleControlSite**);
+extern "C" BOOL MS_ABI impl__CreateControl_COleControlContainer__QEAAHPEAVCWnd__AEBVCControlCreationInfo__KPEBUtagPOINT__PEBUtagSIZE__I_Z(
+    COleControlContainer*, CWnd*, const void*, DWORD, const POINT*, const SIZE*, UINT);
+
+BOOL CWnd::CreateControl(REFCLSID clsid, LPCWSTR name, DWORD style, const RECT& rect, CWnd* parent,
+                         UINT id, CFile* file, BOOL storage, BSTR license)
 {
-    COleControl* control = dynamic_cast<COleControl*>(this);
-    if (!control || !p0) {
-        return FALSE;
-    }
-
-    CWnd* pParent = p4 ? static_cast<CWnd*>(p4) : this;
-    if (!pParent) {
-        pParent = this;
-    }
-    RECT rect{};
-    if (p3) {
-        rect = *p3;
-    } else if (pParent && pParent->m_hWnd) {
-        ::GetClientRect(pParent->m_hWnd, &rect);
-    }
-
-    return control->CreateControl(*p0, p1, p2, rect, pParent, p5, p6, p7, nullptr) ? TRUE : FALSE;
+    const POINT point{rect.left, rect.top};
+    const SIZE size{rect.right - rect.left, rect.bottom - rect.top};
+    return CreateControl(clsid, name, style, &point, &size, parent, id, file, storage, license);
 }
-int CWnd::CreateControl(const GUID*& p0, const WCHAR* p1, DWORD p2, const POINT* p3, const SIZE* p4, void* p5, UINT p6, CFile* p7, int p8, WCHAR* p9)
+
+BOOL CWnd::CreateControl(REFCLSID clsid, LPCWSTR name, DWORD style, const POINT* point,
+                         const SIZE* size, CWnd* parent, UINT id, CFile* file, BOOL storage, BSTR license)
 {
-    COleControl* control = dynamic_cast<COleControl*>(this);
-    if (!control || !p0) {
-        return FALSE;
-    }
-
-    CWnd* pParent = p5 ? static_cast<CWnd*>(p5) : this;
-    if (!pParent) {
-        pParent = this;
-    }
-
-    RECT rect{};
-    if (p3) {
-        rect.left = p3->x;
-        rect.top = p3->y;
-        rect.right = rect.left + (p4 ? p4->cx : 0);
-        rect.bottom = rect.top + (p4 ? p4->cy : 0);
-    }
-    if (rect.right <= rect.left || rect.bottom <= rect.top) {
-        if (pParent && pParent->m_hWnd) {
-            ::GetClientRect(pParent->m_hWnd, &rect);
-        }
-    }
-
-    return control->CreateControl(*p0, p1, p2, rect, pParent, p6, p7, p8, nullptr) ? TRUE : FALSE;
+    if (!parent || !parent->InitControlContainer(FALSE)) return FALSE;
+    return impl__CreateControl_COleControlContainer__QEAAHPEAVCWnd__AEBU_GUID__PEB_WKPEBUtagPOINT__PEBUtagSIZE__IPEAVCFile__HPEA_WPEAPEAVCOleControlSite___Z(
+        parent->m_pCtrlCont, this, &clsid, name, style, point, size, id, file, storage, license, nullptr);
 }
-int CWnd::CreateControl(const CControlCreationInfo*& p0, DWORD p1, const POINT* p2, const SIZE* p3, void* p4, UINT p5)
+
+BOOL CWnd::CreateControl(const CControlCreationInfo& info, DWORD style, const POINT* point,
+                         const SIZE* size, CWnd* parent, UINT id)
 {
-    if (!p0) {
-        return FALSE;
-    }
-
-    if (COleControl* control = dynamic_cast<COleControl*>(this)) {
-        CWnd* pParent = p4 ? static_cast<CWnd*>(p4) : this;
-        if (!pParent) {
-            pParent = this;
-        }
-        RECT rect{};
-        if (p2) {
-            rect.left = p2->x;
-            rect.top = p2->y;
-            rect.right = rect.left + (p3 ? p3->cx : 0);
-            rect.bottom = rect.top + (p3 ? p3->cy : 0);
-        } else if (pParent && pParent->m_hWnd) {
-            ::GetClientRect(pParent->m_hWnd, &rect);
-        }
-
-        return control->CreateControl(L"", L"", p1, rect, pParent, 0, nullptr, FALSE, nullptr) ? TRUE : FALSE;
-    }
-
-    return FALSE;
+    if (!parent || !parent->InitControlContainer(FALSE)) return FALSE;
+    return impl__CreateControl_COleControlContainer__QEAAHPEAVCWnd__AEBVCControlCreationInfo__KPEBUtagPOINT__PEBUtagSIZE__I_Z(
+        parent->m_pCtrlCont, this, &info, style, point, size, id);
 }
-int CWnd::CreateControl(const WCHAR* p0, const WCHAR* p1, DWORD p2, const RECT*& p3, void* p4, UINT p5, CFile* p6, int p7, WCHAR* p8)
-{
-    if (COleControl* control = dynamic_cast<COleControl*>(this)) {
-        CWnd* pParent = p4 ? static_cast<CWnd*>(p4) : this;
-        if (!pParent) {
-            pParent = this;
-        }
-        RECT rect{};
-        if (p3) {
-            rect = *p3;
-        } else if (pParent && pParent->m_hWnd) {
-            ::GetClientRect(pParent->m_hWnd, &rect);
-        }
-        return control->CreateControl(p0, p1, p2, rect, pParent, p5, p6, p7, p8 ? p8 : nullptr) ? TRUE : FALSE;
-    }
 
-    return FALSE;
+BOOL CWnd::CreateControl(LPCWSTR progId, LPCWSTR name, DWORD style, const RECT& rect,
+                         CWnd* parent, UINT id, CFile* file, BOOL storage, BSTR license)
+{
+    if (!progId) return FALSE;
+    CLSID clsid{};
+    HRESULT hr = (*progId == L'{') ? ::CLSIDFromString(progId, &clsid) : ::CLSIDFromProgID(progId, &clsid);
+    return SUCCEEDED(hr) && CreateControl(clsid, name, style, rect, parent, id, file, storage, license);
 }
-int CWnd::CreateControlContainer(COleControlContainer** p0)
+
+BOOL CWnd::CreateControlContainer(COleControlContainer** result)
 {
-    if (!p0) {
-        return FALSE;
-    }
-
-    auto it = g_controlContainerMap.find(this);
-    if (it != g_controlContainerMap.end()) {
-        *p0 = it->second;
-        return TRUE;
-    }
-
-    COleControlContainer* pContainer = new(std::nothrow) COleControlContainer(this);
-    if (!pContainer) {
-        *p0 = nullptr;
-        return FALSE;
-    }
-
-    g_controlContainerMap[this] = pContainer;
-    *p0 = pContainer;
+    if (!result) return FALSE;
+    *result = nullptr; // The default site factory is selected by InitControlContainer.
     return TRUE;
 }
-int CWnd::CreateControlSite(COleControlContainer* p0, COleControlSite** p1, UINT p2, const GUID*& p3)
-{
-    (void)p3;
-    if (!p1) {
-        return FALSE;
-    }
-    *p1 = nullptr;
 
-    COleControlContainer* pContainer = p0;
-    if (!pContainer) {
-        if (!CreateControlContainer(&pContainer) || !pContainer) {
-            return FALSE;
-        }
-    }
-
-    COleControlSite* pSite = pContainer->CreateSite(pContainer);
-    if (!pSite) {
-        return FALSE;
-    }
-
-    AttachControlSite(pSite, p2);
-    *p1 = pSite;
-    if (CWnd* pParent = pContainer->GetWnd()) {
-        pSite->m_hWnd = pParent->m_hWnd;
-    }
-    return TRUE;
-}
 LONGLONG CWnd::DefWindowProcW(UINT p0, ULONGLONG p1, LONGLONG p2)
 {
     if (!m_hWnd) {
@@ -1412,36 +1141,11 @@ int CWnd::GetCheckedRadioButton(int p0, int p1) const
 }
 COleControlContainer* CWnd::GetControlContainer()
 {
-    auto it = g_controlContainerMap.find(this);
-    if (it != g_controlContainerMap.end()) {
-        return it->second;
-    }
-    return nullptr;
+    return m_pCtrlCont;
 }
 IUnknown* CWnd::GetControlUnknown()
 {
-    if (!m_hWnd) {
-        return nullptr;
-    }
-
-    auto it = g_controlContainerMap.find(this);
-    if (it == g_controlContainerMap.end() || !it->second) {
-        return nullptr;
-    }
-
-    COleControlContainer* pContainer = it->second;
-    CPtrList& sites = pContainer->m_listSites;
-    for (CPtrList::POSITION pos = sites.GetHeadPosition(); pos != nullptr;) {
-        COleControlSite* pSite = static_cast<COleControlSite*>(sites.GetNext(pos));
-        if (!pSite) {
-            continue;
-        }
-        if ((pSite->m_hWnd == m_hWnd || pSite->m_pControl == this) && pSite->m_lpObject) {
-            return pSite->m_lpObject;
-        }
-    }
-
-    return nullptr;
+    return m_pCtrlSite ? m_pCtrlSite->m_pObject : nullptr;
 }
 int CWnd::GetDlgCtrlID() const
 {
@@ -1619,12 +1323,24 @@ int CWnd::HandleFloatingSysCommand(UINT p0, INT_PTR p1)
     }
     return static_cast<int>(::SendMessageW(m_hWnd, WM_SYSCOMMAND, p0, p1));
 }
-int CWnd::InitControlContainer(int p0)
+int CWnd::InitControlContainer(int fromResource)
 {
-    COleControlContainer* pContainer = nullptr;
-    int result = CreateControlContainer(&pContainer);
-    (void)p0;
-    return result;
+    if (!m_pCtrlCont) {
+        if (!CreateControlContainer(&m_pCtrlCont)) return FALSE;
+        if (!m_pCtrlCont) {
+            auto* manager = impl__AfxGetModuleState__YAPEAVAFX_MODULE_STATE__XZ()->m_pOccManager;
+            m_pCtrlCont = manager ? manager->CreateContainer(this) : new COleControlContainer(this);
+        }
+        if (!m_pCtrlCont) return FALSE;
+        if (!fromResource) m_pCtrlCont->FillListSitesOrWnds(GetOccDialogInfo());
+    }
+    for (CWnd* current = this; current && !(current->m_nFlags & 0x100);) {
+        current->m_nFlags |= 0x100;
+        HWND parent = current->m_hWnd ? ::GetParent(current->m_hWnd) : nullptr;
+        if (!parent || !(::GetWindowLongW(parent, GWL_STYLE) & WS_CHILD)) break;
+        current = static_cast<CWnd*>(CWnd::FromHandlePermanent(parent));
+    }
+    return TRUE;
 }
 void CWnd::InvokeHelper(long id, WORD flags, WORD type, void* result, const BYTE* types, ...) {
     va_list args;

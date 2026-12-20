@@ -1,53 +1,65 @@
 #include "CControlSiteFactoryMgrSupport.h"
+#include <mutex>
+#include <vector>
 
-static_assert(sizeof(CListMirror) == 56, "CList mirror must be 56 bytes");
-static_assert(sizeof(S_Ccontrolsitefactorymgr) == 72, "CControlSiteFactoryMgr must be 72 bytes");
-static_assert(offsetof(S_Ccontrolsitefactorymgr, m_lstFactory) == 8, "m_lstFactory offset");
-static_assert(offsetof(S_Ccontrolsitefactorymgr, m_pOleControlSiteDefaultFactory) == 64, "default factory offset");
-namespace openmfc { namespace detail { namespace ccontrolsitefactorymgr {
-void list_add_tail(CListMirror* pl, void* value) {
-    CNode* pNode = static_cast<CNode*>(::operator new(sizeof(CNode)));
-    pNode->data  = value;
-    pNode->pNext = nullptr;
-    pNode->pPrev = pl->m_pNodeTail;
-    if (pl->m_pNodeTail != nullptr)
-        pl->m_pNodeTail->pNext = pNode;
-    else
-        pl->m_pNodeHead = pNode;
-    pl->m_pNodeTail = pNode;
-    pl->m_nCount++;
-}
-BOOL list_remove_value(CListMirror* pl, void* value) {
-    for (CNode* p = pl->m_pNodeHead; p != nullptr; p = p->pNext) {
-        if (p->data == value) {
-            if (p->pPrev != nullptr) p->pPrev->pNext = p->pNext;
-            else                     pl->m_pNodeHead = p->pNext;
-            if (p->pNext != nullptr) p->pNext->pPrev = p->pPrev;
-            else                     pl->m_pNodeTail = p->pPrev;
-            ::operator delete(p);
-            pl->m_nCount--;
-            return TRUE;
-        }
+static_assert(sizeof(CControlSiteFactoryMgr) == 72);
+static_assert(offsetof(CControlSiteFactoryMgr, m_lstFactory) == 8);
+static_assert(offsetof(CControlSiteFactoryMgr, m_pOleControlSiteDefaultFactory) == 64);
+
+namespace {
+std::mutex factoryLock;
+
+class DefaultSiteFactory final : public IControlSiteFactory {
+public:
+    COleControlSite* CreateSite(COleControlContainer* parent, const CControlCreationInfo&) override {
+        return new COleControlSite(parent);
     }
+};
+}
+
+CControlSiteFactoryMgr& openmfc::detail::ControlSiteFactories() {
+    static CControlSiteFactoryMgr manager;
+    return manager;
+}
+
+CControlSiteFactoryMgr::CControlSiteFactoryMgr()
+    : m_pOleControlSiteDefaultFactory(new DefaultSiteFactory) {
+    m_lstFactory.AddTail(m_pOleControlSiteDefaultFactory);
+}
+
+CControlSiteFactoryMgr::~CControlSiteFactoryMgr() {
+    delete m_pOleControlSiteDefaultFactory;
+}
+
+BOOL CControlSiteFactoryMgr::RegisterSiteFactory(IControlSiteFactory* factory) {
+    if (!factory) return FALSE;
+    std::lock_guard<std::mutex> guard(factoryLock);
+    if (m_lstFactory.Find(factory) == nullptr) m_lstFactory.AddHead(factory);
+    // MFC's exported RegisterSiteFactory returns zero even after inserting.
     return FALSE;
 }
-void list_destroy(CListMirror* pl) {
-    CNode* p = pl->m_pNodeHead;
-    while (p != nullptr) {
-        CNode* pNext = p->pNext;
-        ::operator delete(p);
-        p = pNext;
+
+BOOL CControlSiteFactoryMgr::UnregisterSiteFactory(IControlSiteFactory* factory) {
+    std::lock_guard<std::mutex> guard(factoryLock);
+    auto pos = m_lstFactory.Find(factory);
+    if (pos == nullptr) return FALSE;
+    m_lstFactory.RemoveAt(pos);
+    return TRUE;
+}
+
+COleControlSite* CControlSiteFactoryMgr::CreateSite(COleControlContainer* parent,
+                                                     const CControlCreationInfo& info) {
+    // A callback may register another factory. Do not retain a list cursor or
+    // hold the registry lock across calls to application code.
+    std::vector<IControlSiteFactory*> factories;
+    {
+        std::lock_guard<std::mutex> guard(factoryLock);
+        auto pos = m_lstFactory.GetHeadPosition();
+        while (pos != nullptr)
+            factories.push_back(static_cast<IControlSiteFactory*>(m_lstFactory.GetNext(pos)));
     }
-    pl->m_pNodeHead = nullptr;
-    pl->m_pNodeTail = nullptr;
-    pl->m_pNodeFree = nullptr;
-    pl->m_pBlocks   = nullptr;
-    pl->m_nCount    = 0;
+    for (auto* factory : factories) {
+        if (auto* site = factory->CreateSite(parent, info)) return site;
+    }
+    return nullptr;
 }
-void* MS_ABI vdtor_Ccontrolsitefactorymgr(void* p, unsigned flags) {
-    impl___1CControlSiteFactoryMgr__UEAA_XZ(p);
-    if (flags & 1)
-        ::operator delete(p);
-    return p;
-}
-} } }  // namespace openmfc::detail::ccontrolsitefactorymgr

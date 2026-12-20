@@ -1869,103 +1869,100 @@ class COleControlSite : public CCmdTarget {
 public:
     COleControlSite(COleControlContainer* pCtrlCont = nullptr);
     virtual ~COleControlSite();
+    const AFX_INTERFACEMAP* GetInterfaceMap() const override;
 
-    // Control management
-    BOOL CreateControl(CWnd* pWndCtrl, REFCLSID clsid, const wchar_t* lpszWindowName,
-                       DWORD dwStyle, const RECT& rect, UINT nID, CFile* pPersist = nullptr,
-                       BOOL bStorage = FALSE, BSTR bstrLicKey = nullptr);
-    BOOL CreateControl(CWnd* pWndCtrl, const wchar_t* lpszProgID,
-                       DWORD dwStyle, const RECT& rect, UINT nID);
+    virtual HRESULT CreateControl(CWnd*, REFCLSID, LPCWSTR, DWORD, const RECT&, UINT,
+                                  CFile* = nullptr, BOOL = FALSE, BSTR = nullptr);
+    virtual HRESULT CreateControl(CWnd*, REFCLSID, LPCWSTR, DWORD, const POINT*, const SIZE*, UINT,
+                                  CFile* = nullptr, BOOL = FALSE, BSTR = nullptr);
     virtual BOOL DestroyControl();
+    virtual HRESULT DoVerb(LONG, MSG* = nullptr);
+    virtual void InvokeHelperV(DISPID, WORD, VARTYPE, void*, const BYTE*, va_list);
+    virtual void SetPropertyV(DISPID, VARTYPE, va_list);
+    virtual void InvokeHelper(DISPID, WORD, VARTYPE, void*, const BYTE*, ...);
+    virtual void GetProperty(DISPID, VARTYPE, void*) const;
+    virtual void SetProperty(DISPID, VARTYPE, ...);
+    virtual BOOL SafeSetProperty(DISPID, VARTYPE, ...);
+    virtual DWORD GetStyle() const;
+    virtual DWORD GetExStyle() const;
+    virtual BOOL ModifyStyle(DWORD, DWORD, UINT = 0);
+    virtual BOOL ModifyStyleEx(DWORD, DWORD, UINT = 0);
+    virtual void SetWindowTextW(LPCWSTR);
+    virtual void GetWindowTextW(CString&) const;
+    virtual int GetDlgCtrlID() const;
+    virtual int SetDlgCtrlID(int);
+    virtual void MoveWindow(int, int, int, int);
+    virtual BOOL SetWindowPos(const CWnd*, int, int, int, int, UINT);
+    virtual BOOL ShowWindow(int);
+    virtual BOOL IsWindowEnabled() const;
+    virtual BOOL EnableWindow(BOOL);
+    virtual CWnd* SetFocus();
+    virtual CWnd* SetFocus(MSG*);
+    virtual void EnableDSC();
+    virtual void BindDefaultProperty(DISPID, VARTYPE, LPCWSTR, CWnd*);
+    virtual void BindProperty(DISPID, CWnd*);
+    virtual BOOL QuickActivate();
+    virtual HRESULT CreateControlCommon(CWnd*, REFCLSID, const CControlCreationInfo&, LPCWSTR,
+                                        DWORD, const POINT*, const SIZE*, UINT, CFile*, BOOL, BSTR);
+    virtual HRESULT CreateOrLoad(const CControlCreationInfo&);
+    virtual HRESULT CreateOrLoad(REFCLSID, CFile*, BOOL, BSTR);
 
-    // Activation
+    BOOL CreateControl(CWnd*, LPCWSTR, DWORD, const RECT&, UINT);
+    HRESULT TryInvokeHelperV(DISPID, WORD, VARTYPE, void*, const BYTE*, va_list);
     void Activate(BOOL bActivate);
     void Deactivate();
     BOOL IsInPlaceActive() const;
-
-    // Properties / Methods
-    void SetProperty(DISPID dwDispID, VARTYPE vtProp, ...);
-    void GetProperty(DISPID dwDispID, VARTYPE vtProp, void* pvProp);
-    HRESULT InvokeHelper(DISPID dwDispID, WORD wFlags, VARTYPE vtRet,
-                         void* pvRet, const BYTE* pbParamInfo, ...);
-    HRESULT InvokeHelperV(DISPID dwDispID, WORD wFlags, VARTYPE vtRet,
-                          void* pvRet, const BYTE* pbParamInfo, va_list argList);
-
-    // Ambient properties
     BOOL GetAmbientProperty(DISPID dwDispid, VARTYPE vtProp, void* pvProp);
-
-    // Extended control features
     void ShowPropertyFrame();
-    void EnableWindow(BOOL bEnable);
-
-    // CWnd wrapper
     CWnd* GetWindow() const;
     long GetWindow(HWND__** phWnd);
     COleControlContainer* GetContainer() const;
     long GetContainer(IOleContainer** ppContainer);
     COleControl* GetControl() const;
-
-    // IOleControlSite / IDispatch support
     LPOLEOBJECT GetOleObject();
     LPOLEINPLACEOBJECT GetInPlaceObject();
     LPDISPATCH GetDispatch();
 
-public:
     COleControlContainer* m_pCtrlCont;
-    COleControl* m_pControl;
-    LPOLEOBJECT m_lpObject;
-    LPOLEINPLACEOBJECT m_lpInPlaceObject;
-    LPDISPATCH m_lpDispatch;
-    HWND m_hWnd;
-    BOOL m_bInPlaceActive;
-    DWORD m_dwStyle;
-
-public:
-    // Retail state beyond the compact public prefix overlays the existing
-    // 296-byte tail. Embedded CString/VARIANT/dispatch-driver values are raw
-    // storage only; their constructors are not added to this compact class.
-    // RetailCOleControlSiteLayout and per-field offset assertions live in the
-    // OLE support/family sources. Evidence is cited beside each overlay field.
-    struct RetailTailStorage {
-        BYTE m_reserved_78[8];                  // through +0x80; ctor RVA 0x2394e0 (mfc140u)
-        LPOLEOBJECT m_pObject;                  // +0x80; ctor RVA 0x2394e0 (mfc140u)
-        LPOLEINPLACEOBJECT m_pInPlaceObject;    // +0x88; ctor RVA 0x2394e0 (mfc140u)
-        void* m_pActiveObject;                  // +0x90; ctor RVA 0x2394e0 (mfc140u)
-        void* m_pWindowlessObject;              // +0x98; ctor RVA 0x2394e0 (mfc140u)
-        DWORD m_dwEventSink;                    // +0xa0; CreateControlCommon RVA 0x239c90 (mfc140u)
-        DWORD m_dwPropNotifySink;               // +0xa4; CreateControlCommon RVA 0x239c90 (mfc140u)
-        DWORD m_dwStyleMask;                    // +0xa8; CreateControlCommon RVA 0x239c90 (mfc140u)
-        DWORD m_dwStyleRetail;                  // +0xac; CreateControlCommon RVA 0x239c90 (mfc140u)
-        DWORD m_dwMiscStatus;                   // +0xb0; ctor RVA 0x2394e0 (mfc140u)
-        BOOL m_bIsWindowless;                   // +0xb4; GetStyle entry RVA 0x23b820 (mfc140u)
-        CONTROLINFO m_ctlInfo;                  // +0xb8; GetControlInfo RVA 0x23b1b0 (mfc140u)
-        BOOL m_bIgnoreNotify;                   // +0xd0; ctor RVA 0x2394e0 (mfc140u)
-        DWORD m_dwNotifyDBEvents;               // +0xd4; CreateControlCommon RVA 0x239c90 (mfc140u)
-        void* m_pDataSourceControl;             // +0xd8; ctor RVA 0x2394e0 (mfc140u)
-        void* m_pBindings;                      // +0xe0; ctor RVA 0x2394e0 (mfc140u)
-        void* m_pDSCSiteOrRowSource;            // +0xe8; ctor RVA 0x2394e0 (mfc140u)
-        DISPID m_defdispid;                     // +0xf0; ctor RVA 0x2394e0 (mfc140u)
-        UINT m_dwType;                          // +0xf4; retail afxocc.h member order
-        void* m_strDataFieldStorage;            // CString +0xf8; ctor RVA 0x2394e0 (mfc140u)
-        BOOL m_bIsDirty;                        // +0x100; retail afxocc.h member order
-        DWORD m_reserved_104;                   // +0x104; alignment before VARIANT
-        BYTE m_varResult[0x18];                 // VARIANT +0x108; VariantInit clears 0x18 bytes, ctor RVA 0x2394e0 (mfc140u)
-        void* m_dispDriverStorage[2];           // COleDispatchDriver +0x120 (lpDispatch, +0x128 m_bAutoRelease); ctor RVA 0x2394e0 (mfc140u)
-        CDC* m_pDC;                             // +0x130; ctor RVA 0x2394e0 (mfc140u)
-        void* m_xOleClientSiteVftable;          // interface part +0x138; ctor RVA 0x2394e0 (mfc140u)
-        void* m_xOleIPSiteVftable;              // interface part +0x140; ctor RVA 0x2394e0 (mfc140u)
-        void* m_xOleControlSiteVftable;          // interface part +0x148; ctor RVA 0x2394e0 (mfc140u)
-        void* m_xAmbientPropsVftable;            // interface part +0x150; ctor RVA 0x2394e0 (mfc140u)
-        void* m_xPropertyNotifySinkVftable;      // interface part +0x158; ctor RVA 0x2394e0 (mfc140u)
-        void* m_xEventSinkVftable;               // interface part +0x160; ctor RVA 0x2394e0 (mfc140u)
-        void* m_xBoundObjectSiteVftable;         // interface part +0x168; ctor RVA 0x2394e0 (mfc140u)
-        void* m_xNotifyDBEventsVftable;          // interface part +0x170; ctor RVA 0x2394e0 (mfc140u)
-        void* m_xRowsetNotifyVftable;            // interface part +0x178; ctor RVA 0x2394e0 (mfc140u)
-    };
-    union {
-        RetailTailStorage m_retailTail;
-        char _olecontrolsite_padding[0x180 - 0x78];   // retail sizeof 0x180
-    };
+    HWND m_hWnd = nullptr;
+    CWnd* m_pWndCtrl = nullptr;
+    UINT m_nID = 0;
+    RECT m_rect{};
+    IID m_iidEvents{};
+    BOOL m_bInPlaceActive = FALSE;
+    union { IOleObject* m_pObject = nullptr; IOleObject* m_lpObject; };
+    union { IOleInPlaceObject* m_pInPlaceObject = nullptr; IOleInPlaceObject* m_lpInPlaceObject; };
+    IOleInPlaceActiveObject* m_pActiveObject = nullptr;
+    IOleInPlaceObjectWindowless* m_pWindowlessObject = nullptr;
+    DWORD m_dwEventSink = 0;
+    DWORD m_dwPropNotifySink = 0;
+    DWORD m_dwStyleMask = 0;
+    DWORD m_dwStyle = 0;
+    DWORD m_dwMiscStatus = 0;
+    BOOL m_bIsWindowless = FALSE;
+    CONTROLINFO m_ctlInfo{};
+    BOOL m_bIgnoreNotify = FALSE;
+    DWORD m_dwNotifyDBEvents = 0;
+    void* m_pDataSourceControl = nullptr;
+    void* m_pBindings = nullptr;
+    void* m_pDSCSiteOrRowSource = nullptr;
+    DISPID m_defdispid = DISPID_UNKNOWN;
+    UINT m_dwType = 0;
+    CString m_strDataField;
+    BOOL m_bIsDirty = FALSE;
+    VARIANT m_varResult{};
+    LPDISPATCH m_lpDispatch = nullptr;
+    BOOL m_bAutoRelease = TRUE;
+    CDC* m_pDC = nullptr;
+    void* m_xOleClientSiteVftable = nullptr;
+    void* m_xOleIPSiteVftable = nullptr;
+    void* m_xOleControlSiteVftable = nullptr;
+    void* m_xAmbientPropsVftable = nullptr;
+    void* m_xPropertyNotifySinkVftable = nullptr;
+    void* m_xEventSinkVftable = nullptr;
+    void* m_xBoundObjectSiteVftable = nullptr;
+    void* m_xNotifyDBEventsVftable = nullptr;
+    void* m_xRowsetNotifyVftable = nullptr;
 };
 
 //=============================================================================
@@ -1976,19 +1973,61 @@ class COleControlContainer : public CCmdTarget {
 public:
     COleControlContainer(CWnd* pWnd);
     virtual ~COleControlContainer();
+    const AFX_INTERFACEMAP* GetInterfaceMap() const override;
+
+    virtual void BroadcastAmbientPropertyChange(DISPID);
+    virtual COleControlSite* FindItem(UINT nID) const;
+    virtual BOOL GetAmbientProp(COleControlSite*, DISPID, VARIANT*);
+    virtual void ScrollChildren(int, int);
+    virtual void OnUIActivate(COleControlSite*);
+    virtual void OnUIDeactivate(COleControlSite*);
+    virtual void CheckDlgButton(int, UINT);
+    virtual void CheckRadioButton(int, int, int);
+    virtual CWnd* GetDlgItem(int) const;
+    virtual void GetDlgItem(int, HWND*) const;
+    virtual UINT GetDlgItemInt(int, BOOL*, BOOL) const;
+    virtual int GetDlgItemTextW(int, LPWSTR, int) const;
+    virtual LRESULT SendDlgItemMessageW(int, UINT, WPARAM, LPARAM);
+    virtual void SetDlgItemInt(int, UINT, BOOL);
+    virtual void SetDlgItemTextW(int, LPCWSTR);
+    virtual UINT IsDlgButtonChecked(int) const;
+    virtual BOOL HandleSetFocus();
+    virtual BOOL HandleWindowlessMessage(UINT, WPARAM, LPARAM, LRESULT*);
+    virtual BOOL OnPaint(CDC*);
+    virtual BOOL FillListSitesOrWnds(_AFX_OCC_DIALOG_INFO*);
 
     COleControlSite* CreateSite(COleControlContainer* pCtrlCont);
     BOOL DeleteSite(COleControlSite* pSite);
-    COleControlSite* FindItem(UINT nID) const;
-
     CWnd* GetWnd() const { return m_pWnd; }
 
-public:
     CWnd* m_pWnd;
-    CPtrList m_listSites;
+    CMapPtrToPtr m_siteMap;
+    CPtrList m_listSitesOrWnds;
+    COLORREF m_crBack = CLR_INVALID;
+    COLORREF m_crFore = CLR_INVALID;
+    IFontDisp* m_pOleFont = nullptr;
+    COleControlSite* m_pSiteUIActive = nullptr;
+    COleControlSite* m_pSiteCapture = nullptr;
+    COleControlSite* m_pSiteFocus = nullptr;
+    int m_nWindowlessControls = 0;
+    void* m_xOleIPFrame = nullptr;
+    void* m_xOleContainer = nullptr;
+};
 
-protected:
-    char _olecontrolcontainer_padding[160];
+struct AFX_EVENT;
+class COccManager {
+public:
+    virtual ~COccManager() = default;
+    virtual BOOL OnEvent(CCmdTarget*, UINT, AFX_EVENT*, AFX_CMDHANDLERINFO*);
+    virtual COleControlContainer* CreateContainer(CWnd*);
+    virtual COleControlSite* CreateSite(COleControlContainer*);
+    virtual COleControlSite* CreateSite(COleControlContainer*, const CControlCreationInfo&);
+    virtual const DLGTEMPLATE* PreCreateDialog(_AFX_OCC_DIALOG_INFO*, const DLGTEMPLATE*);
+    virtual void PostCreateDialog(_AFX_OCC_DIALOG_INFO*);
+    virtual DLGTEMPLATE* SplitDialogTemplate(const DLGTEMPLATE*, DLGITEMTEMPLATE**);
+    virtual BOOL CreateDlgControls(CWnd*, LPCWSTR, _AFX_OCC_DIALOG_INFO*);
+    virtual BOOL CreateDlgControls(CWnd*, void*, _AFX_OCC_DIALOG_INFO*);
+    virtual BOOL IsDialogMessageW(CWnd*, MSG*);
 };
 
 //=============================================================================
@@ -2150,9 +2189,9 @@ public:
     HWND GetSafeHwnd() const;
     DWORD GetStyle() const;
     DWORD GetExStyle() const;
-    COleControlSite* m_pSite;
-    CWnd* m_pWnd;
-    char _olecontrolsiteorwnd_padding[16];
+    HWND m_hWnd = nullptr;
+    COleControlSite* m_pSite = nullptr;
+    BOOL m_bAutoRadioButton = FALSE;
 };
 
 //=============================================================================

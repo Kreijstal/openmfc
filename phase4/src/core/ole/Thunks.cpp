@@ -1561,8 +1561,7 @@ extern "C" int MS_ABI impl__Draw_COleClientItem__QEAAHPEAVCDC__PEBUtagRECT__W4ta
 // Symbol: ?EnableWindow@COleControlSite@@UEAAHH@Z
 // COleControlSite::EnableWindow
 extern "C" int MS_ABI impl__EnableWindow_COleControlSite__UEAAHH_Z(COleControlSite* pThis, int p0) {
-    if (!pThis || !pThis->m_hWnd) return 0;
-    return ::EnableWindow(pThis->m_hWnd, p0);
+    return pThis && pThis->COleControlSite::EnableWindow(p0);
 }
 // Symbol: ?EndBusyState@COleMessageFilter@@UEAAXXZ
 // COleMessageFilter::EndBusyState
@@ -1746,8 +1745,11 @@ extern "C" int MS_ABI impl__HasBlankItems_COleDocument__QEBAHXZ(const COleDocume
 }
 // Symbol: ?InvokeHelper@COleControlSite@@UEAAXJGGPEAXPEBEZZ
 // COleControlSite::InvokeHelper
-extern "C" void MS_ABI impl__InvokeHelper_COleControlSite__UEAAXJGGPEAXPEBEZZ(COleControlSite* pThis, long p0, unsigned short p1, unsigned short p2, void* p3, const unsigned char* p4) {
-    pThis->COleControlSite::InvokeHelper(p0, p1, p2, p3, p4);
+extern "C" void MS_ABI impl__InvokeHelper_COleControlSite__UEAAXJGGPEAXPEBEZZ(COleControlSite* pThis, long p0, unsigned short p1, unsigned short p2, void* p3, const unsigned char* p4, ...) {
+    va_list args;
+    va_start(args, p4);
+    pThis->InvokeHelperV(p0, p1, p2, p3, p4, args);
+    va_end(args);
 }
 // Symbol: ?InvokeHelperV@COleControlSite@@UEAAXJGGPEAXPEBEPEAD@Z
 // COleControlSite::InvokeHelperV
@@ -2131,8 +2133,11 @@ extern "C" void MS_ABI impl__SetPageName_COlePropertyPage__QEAAXPEB_W_Z(COleProp
 }
 // Symbol: ?SetProperty@COleControlSite@@UEAAXJGZZ
 // COleControlSite::SetProperty
-extern "C" void MS_ABI impl__SetProperty_COleControlSite__UEAAXJGZZ(COleControlSite* pThis, long p0, unsigned short p1) {
-    pThis->COleControlSite::SetProperty(p0, p1);
+extern "C" void MS_ABI impl__SetProperty_COleControlSite__UEAAXJGZZ(COleControlSite* pThis, long p0, unsigned short p1, ...) {
+    va_list args;
+    va_start(args, p1);
+    pThis->SetPropertyV(p0, p1, args);
+    va_end(args);
 }
 // Symbol: ?SetText@COleControl@@QEAAXPEB_W@Z
 // COleControl::SetText

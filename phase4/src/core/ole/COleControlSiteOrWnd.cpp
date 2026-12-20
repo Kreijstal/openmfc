@@ -15,67 +15,29 @@
   #define MS_ABI
 #endif
 
+static_assert(sizeof(COleControlSiteOrWnd) == 24);
+static_assert(offsetof(COleControlSiteOrWnd, m_pSite) == 8);
 
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-// Implemented in thunks.cpp; this unit had a second, unlinked copy.
-// Symbol: ?GetStyle@COleControlSiteOrWnd@@QEBAKXZ
-// Symbol: ??0COleControlSiteOrWnd@@QEAA@PEAUHWND__@@H@Z
-// COleControlSiteOrWnd::COleControlSiteOrWnd(HWND hWnd, BOOL bNeedFont)
-extern "C" void* MS_ABI impl___0COleControlSiteOrWnd__QEAA_PEAUHWND____H_Z(void* hWnd, int bNeedFont) {
-    (void)hWnd;
-    (void)bNeedFont;
-    return new COleControlSiteOrWnd();
+extern "C" COleControlSiteOrWnd* MS_ABI impl___0COleControlSiteOrWnd__QEAA_PEAUHWND____H_Z(
+    COleControlSiteOrWnd* self, HWND window, BOOL autoRadio) {
+    return self ? ::new(self) COleControlSiteOrWnd{window, nullptr, autoRadio} : nullptr;
 }
-// Symbol: ??0COleControlSiteOrWnd@@QEAA@PEAVCOleControlSite@@@Z
-// COleControlSiteOrWnd::COleControlSiteOrWnd(COleControlSite* pSite)
-extern "C" void* MS_ABI impl___0COleControlSiteOrWnd__QEAA_PEAVCOleControlSite___Z(COleControlSite* pSite) {
-    auto* pThis = new COleControlSiteOrWnd();
-    pThis->m_pSite = pSite;
-    pThis->m_pWnd = nullptr;
-    return pThis;
+
+extern "C" COleControlSiteOrWnd* MS_ABI impl___0COleControlSiteOrWnd__QEAA_PEAVCOleControlSite___Z(
+    COleControlSiteOrWnd* self, COleControlSite* site) {
+    return self ? ::new(self) COleControlSiteOrWnd{nullptr, site, FALSE} : nullptr;
 }
+
 HWND COleControlSiteOrWnd::GetSafeHwnd() const {
-    if (m_pSite) {
-        return m_pSite->m_hWnd;
-    }
-    return m_pWnd ? m_pWnd->GetSafeHwnd() : nullptr;
+    return m_pSite ? m_pSite->m_hWnd : m_hWnd;
 }
+
 DWORD COleControlSiteOrWnd::GetStyle() const {
-    if (m_pSite) {
-        return m_pSite->m_dwStyle;
-    }
-    HWND hWnd = GetSafeHwnd();
-    if (!hWnd) {
-        return 0;
-    }
-    return static_cast<DWORD>(GetWindowLongPtrW(hWnd, GWL_STYLE));
+    if (m_pSite) return m_pSite->GetStyle();
+    return m_hWnd ? static_cast<DWORD>(::GetWindowLongPtrW(m_hWnd, GWL_STYLE)) : 0;
 }
+
 DWORD COleControlSiteOrWnd::GetExStyle() const {
-    HWND hWnd = GetSafeHwnd();
-    if (!hWnd) {
-        return 0;
-    }
-    return static_cast<DWORD>(GetWindowLongPtrW(hWnd, GWL_EXSTYLE));
+    if (m_pSite) return m_pSite->GetExStyle();
+    return m_hWnd ? static_cast<DWORD>(::GetWindowLongPtrW(m_hWnd, GWL_EXSTYLE)) : 0;
 }

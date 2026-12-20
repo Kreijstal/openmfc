@@ -1885,17 +1885,13 @@ BOOL COleControl::CreateControl(REFCLSID clsid, const wchar_t* lpszWindowName,
                                  UINT nID, CFile* pPersist, BOOL bStorage, BSTR bstrLicKey) {
     if (!pParentWnd) return FALSE;
 
+    if (!pParentWnd->InitControlContainer(FALSE)) return FALSE;
     COleControlContainer* container = pParentWnd->GetControlContainer();
-    if (!container) {
-        if (!pParentWnd->CreateControlContainer(&container) || !container) return FALSE;
-    }
 
     COleControlSite* site = container->CreateSite(container);
     if (!site) return FALSE;
-    site->m_pControl = this;
 
-    if (!site->CreateControl(this, clsid, lpszWindowName, dwStyle, rect, nID, pPersist, bStorage, bstrLicKey)) {
-        site->m_pControl = nullptr;
+    if (FAILED(site->CreateControl(this, clsid, lpszWindowName, dwStyle, rect, nID, pPersist, bStorage, bstrLicKey))) {
         container->DeleteSite(site);
         return FALSE;
     }
