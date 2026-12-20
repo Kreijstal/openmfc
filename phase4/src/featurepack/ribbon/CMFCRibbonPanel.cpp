@@ -1458,22 +1458,19 @@ extern "C" void MS_ABI impl__MouseButtonUp_CMFCRibbonPanel__MEAAXVCPoint___Z(
     impl__RedrawElement_CMFCRibbonPanel__MEAAXPEAVCMFCRibbonBaseElement___Z(pThis, item);
 }
 
-// CMFCRibbonPanel::NotifyControlCommand(BOOL, int, WPARAM, LPARAM) -- retail
-// (mfc140u RVA 0x11ade0):
-//     for (i = 0; i < m_arElements.GetSize(); i++)
-//         if (m_arElements[i]->NotifyControlCommand(bAccelerator, nNotifyCode, wParam, lParam))
-//             return TRUE;                                              // element +0x468
-//     return FALSE;
-// Called through the exported base NotifyControlCommand (slot target 0x71e0).
 // Symbol: ?NotifyControlCommand@CMFCRibbonPanel@@MEAAHHH_K_J@Z
 extern "C" int MS_ABI impl__NotifyControlCommand_CMFCRibbonPanel__MEAAHHH_K_J_Z(
-    CMFCRibbonPanel* pThis, int bAccelerator, int nNotifyCode, WPARAM wParam, LPARAM lParam)
-{
+    CMFCRibbonPanel* pThis, int bAccelerator, int nNotifyCode, WPARAM wParam, LPARAM lParam) {
     if (!pThis) return FALSE;
-    for (CMFCRibbonBaseElement* pElem : PanelElements(pThis)) {
-        if (impl__NotifyControlCommand_CMFCRibbonBaseElement__MEAAHHH_K_J_Z(
-                pElem, bAccelerator, nNotifyCode, wParam, lParam))
+    using Notify = BOOL (*)(void*, BOOL, int, WPARAM, LPARAM);
+    for (auto* item : PanelElements(pThis)) {
+        if (!rs::IsOwnObject(item)) {
+            if (rs::VSlot<Notify>(item, 0x468)(item, bAccelerator, nNotifyCode, wParam, lParam))
+                return TRUE;
+        } else if (impl__NotifyControlCommand_CMFCRibbonBaseElement__MEAAHHH_K_J_Z(
+                       item, bAccelerator, nNotifyCode, wParam, lParam)) {
             return TRUE;
+        }
     }
     return FALSE;
 }
@@ -2128,6 +2125,11 @@ void OpenMfcSetPanelLayout(CMFCRibbonPanel* panel, CRect bounds, int preferredWi
     layout.rect = {bounds.left, bounds.top, bounds.right, bounds.bottom};
     layout.preferredWidth = preferredWidth;
     layout.menu = true;
+}
+
+bool OpenMfcPanelHighlighted(const CMFCRibbonPanel* panel) {
+    auto it = PanelExtras().find(panel);
+    return it != PanelExtras().end() && it->second.bIsHighlighted;
 }
 
 RECT OpenMfcPanelRect(const CMFCRibbonPanel* panel) {

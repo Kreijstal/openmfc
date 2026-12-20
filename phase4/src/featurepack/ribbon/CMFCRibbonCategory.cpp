@@ -127,6 +127,8 @@ struct CategoryLayout {
     RibbonCategoryContext* embedded = nullptr;
     CRect rect{0, 0, 0, 0};
     std::vector<std::unique_ptr<CMFCRibbonBaseElement>> hidden;
+    using PanelIcon = std::unique_ptr<std::remove_pointer_t<HICON>, decltype(&::DestroyIcon)>;
+    std::vector<PanelIcon> icons;
     std::vector<int> order, widths, minimum;
     int offset = 0;
     bool active = false;
@@ -224,6 +226,15 @@ static_assert(sizeof(NativeCategory) == 0xb30);
 
 CMFCRibbonCategory* OpenMfcNewRibbonCategory() {
     return new (std::nothrow) NativeCategory;
+}
+
+CMFCRibbonPanel* OpenMfcAddPanelWithIcon(CMFCRibbonCategory& category, LPCWSTR caption, int index) {
+    auto images = CategoryImageAccess::List(category, FALSE);
+    CategoryLayout::PanelIcon icon(images ? ::ImageList_GetIcon(images, index, ILD_TRANSPARENT) : nullptr,
+                                   &::DestroyIcon);
+    auto* panel = category.AddPanel(caption, icon.get());
+    if (panel && icon) Layout(&category).icons.push_back(std::move(icon));
+    return panel;
 }
 
 RibbonCategoryContext& OpenMfcCategoryContext(const CMFCRibbonCategory* category) {
@@ -936,7 +947,22 @@ extern "C" void MS_ABI impl__GetVisibleElements_CMFCRibbonCategory__QEAAXAEAV__C
 // Symbol: ?HighlightPanel@CMFCRibbonCategory@@QEAAPEAVCMFCRibbonPanel@@PEAV2@VCPoint@@@Z
 extern "C" CMFCRibbonPanel* MS_ABI impl__HighlightPanel_CMFCRibbonCategory__QEAAPEAVCMFCRibbonPanel__PEAV2_VCPoint___Z(
     CMFCRibbonCategory* pThis, CMFCRibbonPanel* pHighlighted, CPoint point) {
-    for (auto* panel : Panels(pThis)) impl__Highlight_CMFCRibbonPanel__MEAAXHVCPoint___Z(panel, panel == pHighlighted, Pack(point));
+    if (!pThis) return nullptr;
+    CMFCRibbonPanel* previous = nullptr;
+    for (auto* panel : Panels(pThis)) {
+        const bool highlighted = OpenMfcPanelHighlighted(panel);
+        if (highlighted) previous = panel;
+        if (!highlighted && panel != pHighlighted) continue;
+        if (rs::IsOwnObject(panel)) {
+            impl__Highlight_CMFCRibbonPanel__MEAAXHVCPoint___Z(panel, panel == pHighlighted, Pack(point));
+        } else {
+            using Highlight = void (*)(void*, BOOL, CPoint);
+            rs::VSlot<Highlight>(panel, 0x238)(panel, panel == pHighlighted, point);
+        }
+    }
+    if (auto* parent = ParentWindow(pThis))
+        if (auto window = parent->GetSafeHwnd()) ::UpdateWindow(window);
+    return previous;
 }
 
 // Symbol: ?HitTest@CMFCRibbonCategory@@QEBAPEAVCMFCRibbonBaseElement@@VCPoint@@H@Z

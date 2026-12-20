@@ -1,5 +1,6 @@
 // x64 ABI tests for ribbon objects created by the public DLL exports.
 #include <windows.h>
+#include <commctrl.h>
 #include <oleauto.h>
 #include <oleacc.h>
 #include <cstdio>
@@ -647,6 +648,113 @@ void CheckContexts(void* bar, void* home) {
     CHECK(visible(bar) == 1 && count(bar) == 0 && field<void*>(bar, 0xb08) == home);
 }
 
+void CheckPreview(void* bar, void* active) {
+    auto count = method<int(void*)>("?GetCategoryCount@CMFCRibbonBar@@QEBAHXZ");
+    auto visible = method<int(void*)>("?GetVisibleCategoryCount@CMFCRibbonBar@@QEBAHXZ");
+    auto enable = method<void(void*, BOOL)>("?EnablePrintPreview@CMFCRibbonBar@@QEAAXH@Z");
+    auto preview = method<void*(void*)>("?AddPrintPreviewCategory@CMFCRibbonBar@@QEAAPEAVCMFCRibbonCategory@@XZ");
+    auto mode = method<void(void*, BOOL)>("?SetPrintPreviewMode@CMFCRibbonBar@@IEAAXH@Z");
+    auto panel = method<void*(void*, int)>("?GetPanel@CMFCRibbonCategory@@QEAAPEAVCMFCRibbonPanel@@H@Z");
+    auto find = method<void*(void*, UINT)>("?FindByID@CMFCRibbonPanel@@QEBAPEAVCMFCRibbonBaseElement@@I@Z");
+    auto layout = method<SIZE*(void*, SIZE*, BOOL, BOOL)>("?CalcFixedLayout@CMFCRibbonBar@@MEAA?AVCSize@@HH@Z");
+    enable(bar, FALSE);
+    CHECK(!preview(bar) && count(bar) == 2);
+    enable(bar, TRUE);
+    auto* category = preview(bar);
+    CHECK(category && count(bar) == 3 && visible(bar) == 2);
+    CHECK(method<int(void*)>("?GetPanelCount@CMFCRibbonCategory@@QEBAHXZ")(category) == 3);
+    CHECK(find(panel(category, 0), 0xe304));
+    CHECK(find(panel(category, 1), 0xe305) && find(panel(category, 1), 0xe301));
+    CHECK(find(panel(category, 2), 0xe300) && find(panel(category, 2), 0xe302));
+    mode(bar, TRUE);
+    CHECK(visible(bar) == 1 && field<void*>(bar, 0xb08) == category && field<void*>(bar, 0xb10) == active);
+    SIZE size{};
+    CHECK(layout(bar, &size, TRUE, TRUE) == &size && size.cx == 0x7fff && size.cy > 30);
+    mode(bar, FALSE);
+    CHECK(visible(bar) == 2 && field<void*>(bar, 0xb08) == active);
+    enable(bar, FALSE);
+    CHECK(!field<void*>(bar, 0xb20) && count(bar) == 2);
+}
+
+void CheckRibbonWindow() {
+    HWND owner = ::CreateWindowW(L"STATIC", L"Ribbon owner", WS_POPUP, 10, 10, 520, 200,
+                                 nullptr, nullptr, nullptr, nullptr);
+    CHECK(owner);
+    auto* parent = method<void*(HWND)>("?FromHandle@CWnd@@SAPEAV1@PEAUHWND__@@@Z")(owner);
+    alignas(16) BYTE bar[8400]{};
+    CHECK(method<void*(void*, int)>("??0CMFCRibbonBar@@QEAA@H@Z")(bar, FALSE));
+    CHECK(method<int(void*, void*, DWORD, UINT)>("?Create@CMFCRibbonBar@@QEAAHPEAVCWnd@@KI@Z")(
+        bar, parent, WS_CHILD | WS_VISIBLE, 0x7f01));
+    auto window = field<HWND>(bar, 0x40);
+    CHECK(window && ::IsWindow(window));
+    wchar_t text[64]{};
+    CHECK(::GetWindowTextW(window, text, 64) && std::wcscmp(text, L"Ribbon owner") == 0);
+    auto* tool = field<void*>(bar, 0xc00);
+    CHECK(tool && ::IsWindow(field<HWND>(tool, 0x40)));
+    auto add = method<void*(void*, LPCWSTR, UINT, UINT, SIZE, SIZE, int, void*)>(
+        "?AddCategory@CMFCRibbonBar@@QEAAPEAVCMFCRibbonCategory@@PEB_WIIVCSize@@1HPEAUCRuntimeClass@@@Z");
+    auto* first = add(bar, L"&Home", 0, 0, {16,16}, {32,32}, -1, nullptr);
+    auto* next = add(bar, L"&View", 0, 0, {16,16}, {32,32}, -1, nullptr);
+    auto* button = method<void*()>("?CreateObject@CMFCRibbonButton@@SAPEAVCObject@@XZ")();
+    method<void(void*, UINT)>("?SetID@CMFCRibbonBaseElement@@UEAAXI@Z")(button, 1273);
+    method<void(void*, LPCWSTR)>("?SetText@CMFCRibbonBaseElement@@UEAAXPEB_W@Z")(button, L"Help");
+    method<void(void*, LPCWSTR)>("?SetToolTipText@CMFCRibbonBaseElement@@UEAAXPEB_W@Z")(button, L"Help topics");
+    method<void(void*, void*)>("?AddToTabs@CMFCRibbonBar@@QEAAXPEAVCMFCRibbonBaseElement@@@Z")(bar, button);
+    CHECK(first && next && ::MoveWindow(window, 0, 0, 520, 175, FALSE));
+    auto hit = method<void*(void*, POINT, int, int)>(
+        "?HitTest@CMFCRibbonBar@@UEAAPEAVCMFCRibbonBaseElement@@VCPoint@@HH@Z");
+    auto* tab = hit(bar, {2, 3}, FALSE, FALSE);
+    CHECK(tab);
+    int secondX = 0, buttonX = 0;
+    for (int x = 3; x < 520; ++x) {
+        auto* item = hit(bar, {x, 5}, FALSE, FALSE);
+        if (!secondX && item && item != tab) secondX = x;
+        if (item == button) { buttonX = x + 1; break; }
+    }
+    CHECK(secondX && buttonX > secondX);
+    POINT previous{}, target{buttonX, 5};
+    if (::GetCursorPos(&previous) && ::ClientToScreen(window, &target) && ::SetCursorPos(target.x, target.y)) {
+        NMTTDISPINFOW notification{};
+        notification.hdr = {field<HWND>(tool, 0x40), 1, TTN_GETDISPINFOW};
+        ::SendMessageW(window, WM_NOTIFY, 1, reinterpret_cast<LPARAM>(&notification));
+        ::SetCursorPos(previous.x, previous.y);
+        CHECK(notification.lpszText && std::wcscmp(notification.lpszText, L"Help topics") == 0);
+    }
+    auto keyDown = method<BOOL(void*, void*, WPARAM, LPARAM)>(
+        "?OnSysKeyDown@CMFCRibbonBar@@QEAAHPEAVCFrameWnd@@_K_J@Z");
+    CHECK(keyDown(bar, nullptr, VK_MENU, 0));
+    ::SendMessageW(window, WM_TIMER, 0xec1a, 0);
+    CHECK(field<int>(bar, 0x414) == 0);
+    ::SendMessageW(window, WM_CANCELMODE, 0, 0);
+    CHECK(field<int>(bar, 0x414) == -1);
+    ::SendMessageW(window, WM_MOUSEMOVE, 0, MAKELPARAM(secondX, 5));
+    CHECK(field<void*>(bar, 0x488) == hit(bar, {secondX, 5}, FALSE, FALSE));
+    ::SendMessageW(window, WM_LBUTTONDOWN, MK_LBUTTON, MAKELPARAM(secondX, 5));
+    ::SendMessageW(window, WM_LBUTTONUP, 0, MAKELPARAM(secondX, 5));
+    CHECK(field<void*>(bar, 0xb08) == next);
+    const auto point = MAKELPARAM(buttonX, 5);
+    ::SendMessageW(window, WM_LBUTTONDOWN, MK_LBUTTON, point);
+    CHECK(field<void*>(bar, 0x490) == button && ::GetCapture() == window);
+    ::SendMessageW(window, WM_CANCELMODE, 0, 0);
+    CHECK(!field<void*>(bar, 0x490) && !field<void*>(bar, 0x488) && ::GetCapture() != window);
+    MSG command{};
+    CHECK(!::PeekMessageW(&command, owner, WM_COMMAND, WM_COMMAND, PM_REMOVE));
+    ::SendMessageW(window, WM_LBUTTONDOWN, MK_LBUTTON, point);
+    ::SendMessageW(window, WM_LBUTTONUP, 0, point);
+    CHECK(::PeekMessageW(&command, owner, WM_COMMAND, WM_COMMAND, PM_REMOVE) && command.wParam == 1273);
+    CheckPreview(bar, next);
+    method<void(void*)>("?ForceRecalcLayout@CMFCRibbonBar@@QEAAXXZ")(bar);
+    CHECK(hit(bar, {2, 3}, FALSE, FALSE) == tab);
+    CHECK(::MoveWindow(window, 0, 0, 200, 150, FALSE));
+    CHECK(!hit(bar, {2, 3}, TRUE, FALSE) && (field<DWORD>(bar, 0x478) & 2));
+    CHECK(::MoveWindow(window, 0, 0, 520, 175, FALSE));
+    CHECK(hit(bar, {2, 3}, TRUE, FALSE) == tab && !(field<DWORD>(bar, 0x478) & 2));
+    CHECK(::DestroyWindow(window));
+    CHECK(!field<HWND>(bar, 0x40) && !field<void*>(bar, 0xc00));
+    method<void(void*)>("??1CMFCRibbonBar@@UEAA@XZ")(bar);
+    ::DestroyWindow(owner);
+}
+
 void CheckTabs() {
     auto ctor = method<void*(void*, int)>("??0CMFCRibbonBar@@QEAA@H@Z");
     auto dtor = method<void(void*)>("??1CMFCRibbonBar@@UEAA@XZ");
@@ -1036,6 +1144,7 @@ int main() {
     CheckColors();
     CheckUndo();
     CheckTabs();
+    CheckRibbonWindow();
     CheckStatusBar();
     CheckRecentFiles();
     std::puts("Ribbon checks passed");

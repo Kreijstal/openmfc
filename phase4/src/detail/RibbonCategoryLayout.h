@@ -10,8 +10,10 @@ struct RibbonCategoryContext {
     bool qatOnly = false;
 };
 CMFCRibbonCategory* OpenMfcNewRibbonCategory();
+CMFCRibbonPanel* OpenMfcAddPanelWithIcon(CMFCRibbonCategory&, LPCWSTR, int);
 RibbonCategoryContext& OpenMfcCategoryContext(const CMFCRibbonCategory*);
 
+bool OpenMfcPanelHighlighted(const CMFCRibbonPanel*);
 RECT OpenMfcPanelRect(const CMFCRibbonPanel*);
 int OpenMfcPanelPreferredWidth(const CMFCRibbonPanel*);
 void OpenMfcLayoutRibbonCategory(CMFCRibbonCategory*, CDC*, CRect);
