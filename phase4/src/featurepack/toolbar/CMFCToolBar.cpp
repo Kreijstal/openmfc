@@ -599,21 +599,31 @@ extern "C" void  MS_ABI impl__SaveOriginalState_CMFCToolBar__MEAAXAEAVCSettingsS
 extern "C" void  MS_ABI impl__SaveResetOriginalState_CMFCToolBar__IEAAXAEAVCSettingsStore___Z(CMFCToolBar* pThis, CSettingsStore& store);
 
 namespace {
-// Retail keeps every live CMFCToolBar in a private static CObList (0x3b2090,
-// mfc140u; head at 0x3b2098, count at 0x3b20a8) that OnCreate/OnDestroy
-// maintain.  OpenMFC has no such list; the substitution made throughout this
-// file (AutoGrayInactiveImages, ResetAll, RedrawUnderlines, ...) is the
-// mfccore.cpp toolbar side table.  The keys are snapshotted first because the
-// per-bar work below (AdjustLayout, OnCustomizeMode, OnCancelMode) touches the
-// same table.
-inline std::vector<CMFCToolBar*> SnapshotToolBars()
-{
+// The SDK exposes this list by reference. Keep its positions and creation
+// order stable while bars are being added and removed.
+thread_local CObList liveToolbars;
+
+void RegisterToolbar(CMFCToolBar* toolbar) {
+    if (liveToolbars.Find(toolbar) == nullptr) liveToolbars.AddTail(toolbar);
+}
+
+void UnregisterToolbar(CMFCToolBar* toolbar) {
+    const auto position = liveToolbars.Find(toolbar);
+    if (position != nullptr) liveToolbars.RemoveAt(position);
+}
+
+// Callbacks can create or destroy toolbars. Do not retain a list position
+// across user code, and recheck list membership before using a saved pointer.
+std::vector<CMFCToolBar*> SnapshotToolBars() {
     std::vector<CMFCToolBar*> bars;
-    bars.reserve(g_toolBarStates.size());
-    for (auto& entry : g_toolBarStates) {
-        if (entry.first) bars.push_back(const_cast<CMFCToolBar*>(entry.first));
-    }
+    bars.reserve(liveToolbars.GetCount());
+    for (auto pos = liveToolbars.GetHeadPosition(); pos != nullptr;)
+        bars.push_back(static_cast<CMFCToolBar*>(liveToolbars.GetNext(pos)));
     return bars;
+}
+
+bool IsLiveToolbar(CMFCToolBar* toolbar) {
+    return liveToolbars.Find(toolbar) != nullptr && CWnd::FromHandlePermanent(toolbar->m_hWnd);
 }
 
 // Writer counterpart of GlobalDataInt above (RestoreFocus clears a flag).
@@ -2009,8 +2019,7 @@ void RegisterToolbarDropTarget(CMFCToolBar& toolbar) {
 // its base body is the afxvisualmanager.h:245 inline `return FALSE` and the
 // only override is CMFCVisualManagerOffice2003's export, so that is chosen by
 // IsKindOf; the manager is read from ?m_pVisManager@ (no lazy GetInstance, as
-// in DrawSeparator).  The global toolbar list is the mfccore.cpp side table:
-// "AddTail(this)" is creating this toolbar's entry in it.
+// in DrawSeparator).
 // Symbol: ?OnCreate@CMFCToolBar@@IEAAHPEAUtagCREATESTRUCTW@@@Z
 extern "C" int MS_ABI impl__OnCreate_CMFCToolBar__IEAAHPEAUtagCREATESTRUCTW___Z(
     CMFCToolBar* pThis, LPCREATESTRUCTW lpCreateStruct)
@@ -2061,7 +2070,8 @@ extern "C" int MS_ABI impl__OnCreate_CMFCToolBar__IEAAHPEAUtagCREATESTRUCTW___Z(
     if (bRound) impl__SetRoundedRgn_CMFCToolBar__IEAAXXZ(pThis);
     else ::SetWindowRgn(pThis->m_hWnd, nullptr, FALSE);
 
-    (void)g_toolBarStates[pThis];   // retail: the all-toolbars CObList (0x3b2090) AddTail(this)
+    (void)g_toolBarStates[pThis];
+    RegisterToolbar(pThis);
     return 0;
 }
 // Retail (0x1801546e0): brush = base CWnd::OnCtlColor(...); when
@@ -2105,6 +2115,7 @@ extern "C" void MS_ABI impl__OnCustomizeMode_CMFCToolBar__MEAAXH_Z(CMFCToolBar* 
 extern "C" void MS_ABI impl__OnDestroy_CMFCToolBar__IEAAXXZ(CMFCToolBar* pThis)
 {
     if (!pThis) return;
+    UnregisterToolbar(pThis);
     pThis->m_DropTarget.Revoke();
     // The global toolbar-list unlink and base OnDestroy still need wiring.
     CTooltipManager::DeleteToolTip(pThis->m_pToolTip);
@@ -2728,21 +2739,12 @@ extern "C" void MS_ABI impl__RedrawCustomizeButton_CMFCToolBar__IEAAXXZ(CMFCTool
 // 0x26 is L'&'.  Retail also computes the '&' offset in wchar units and skips
 // a negative one, which is unreachable, so it is not reproduced.
 //
-// Deviations: OpenMFC has no equivalent of the retail global pane list, so the
-// outer loop runs over the mfccore.cpp toolbar side table -- which is already
-// CMFCToolBar-only, making the IsKindOf filter implicit -- and the buttons come
-// from that same side table rather than from the m_Buttons CObList (empty
-// here).  CWnd::FromHandlePermanent, i.e. "this pane object is attached to a
-// live window", becomes a GetSafeHwnd() test, because CMFCToolBar::Create does
-// not register its HWND in the permanent map.
 // Symbol: ?RedrawUnderlines@CMFCToolBar@@SAXXZ
 extern "C" void MS_ABI impl__RedrawUnderlines_CMFCToolBar__SAXXZ()
 {
-    for (auto& entry : g_toolBarStates) {
-        CMFCToolBar* pBar = const_cast<CMFCToolBar*>(entry.first);
-        if (!pBar) continue;
+    for (auto* pBar : SnapshotToolBars()) {
+        if (!IsLiveToolbar(pBar)) continue;
         const HWND hwnd = pBar->GetSafeHwnd();
-        if (!hwnd) continue;
 
         BOOL bAny = FALSE;
         const int nCount = pBar->GetCount();
@@ -3005,12 +3007,10 @@ extern "C" void MS_ABI impl__ResetAll_CMFCToolBar__SAXXZ()
     impl__m_DefaultImages_CMFCToolBar__1V__CMap_IIHH__A.ForEach([&](UINT command, int image) {
         impl__SetCmdImage_CCommandManager__QEAAXIHH_Z(manager, command, image, FALSE);
     });
-    std::vector<CMFCToolBar*> bars;
-    for (const auto& entry : g_toolBarStates)
-        bars.push_back(const_cast<CMFCToolBar*>(entry.first));
-    for (auto* bar : bars) {
-        if (bar && g_toolBarStates.count(bar) && impl__CanBeRestored_CMFCToolBar__UEBAHXZ(bar))
-            impl__RestoreOriginalState_CMFCToolBar__UEAAHXZ(bar);
+    using openmfc::detail::sdk::Callback;
+    for (auto* bar : SnapshotToolBars()) {
+        if (IsLiveToolbar(bar) && Callback(bar, 0x718, &impl__CanBeRestored_CMFCToolBar__UEBAHXZ)(bar))
+            Callback(bar, 0x720, &impl__RestoreOriginalState_CMFCToolBar__UEAAHXZ)(bar);
     }
 }
 // The eight CMFCToolBarImages statics below are shared with other CMFCToolBar
@@ -3866,6 +3866,7 @@ LRESULT CALLBACK FeatureToolbarPaintSubclass(HWND window, UINT message, WPARAM w
     if (g_toolBarStates.find(toolbar) == g_toolBarStates.end() || toolbar->GetSafeHwnd() != window) {
         ::RemoveWindowSubclass(window, FeatureToolbarPaintSubclass, id);
     } else if (message == WM_DESTROY) {
+        UnregisterToolbar(toolbar);
         if (toolbar->m_bStretchButton) EndToolbarStretch(*toolbar, false);
         CTooltipManager::DeleteToolTip(toolbar->m_pToolTip);
         toolbar->m_DropTarget.Revoke();
@@ -3975,6 +3976,7 @@ void DeleteToolbarCopies(CObList& list) {
 }
 
 CMFCToolBar::~CMFCToolBar() {
+    if (m_hWnd) UnregisterToolbar(this);
     CTooltipManager::DeleteToolTip(m_pToolTip);
     DeleteToolbarCopies(m_OrigButtons);
     DeleteToolbarCopies(m_OrigResetButtons);
@@ -4013,6 +4015,7 @@ BOOL CMFCToolBar::CreateEx(CWnd* pParentWnd, DWORD controlStyle, DWORD dwStyle, 
     ::SendMessageW(m_hWnd, TB_BUTTONSTRUCTSIZE, sizeof(TBBUTTON), 0);
     RegisterToolbarDropTarget(*this);
     CTooltipManager::CreateToolTip(m_pToolTip, this, 2);
+    RegisterToolbar(this);
     return TRUE;
 }
 BOOL CMFCToolBar::LoadToolBar(UINT id, UINT cold, UINT menu, BOOL locked, UINT disabled,
@@ -4433,13 +4436,6 @@ extern "C" void MS_ABI impl__AdjustLocations_CMFCToolBar__MEAAXXZ(CMFCToolBar* p
 //  0x1802c7130 = USER32!RedrawWindow.  Note the second CopyTo/GrayImages pair
 //  re-reads the class static rather than the parameter, which is reproduced.)
 //
-// Deviations: OpenMFC has no equivalent of the retail global pane list, so the
-// loop runs over the mfccore.cpp toolbar side table (every live CMFCToolBar on
-// this thread), and the CWnd::FromHandlePermanent test -- "this pane object is
-// attached to a live window" -- becomes a GetSafeHwnd() test, because
-// CMFCToolBar::Create does not put its HWND in the permanent map.
-// CMFCToolBarImages::CopyTo and ::GrayImages are themselves partial in this
-// repo (the pixel work is not modelled); only their state writes take effect.
 // Symbol: ?AutoGrayInactiveImages@CMFCToolBar@@SAXHHH@Z
 extern "C" void MS_ABI impl__AutoGrayInactiveImages_CMFCToolBar__SAXHHH_Z(
     int bEnable, int nGrayImagePercentage, int bRedrawAllToolbars)
@@ -4458,11 +4454,9 @@ extern "C" void MS_ABI impl__AutoGrayInactiveImages_CMFCToolBar__SAXHHH_Z(
         impl__Clear_CMFCToolBarImages__QEAAXXZ(&impl__m_ColdImages_CMFCToolBar__1VCMFCToolBarImages__A);
     }
 
-    for (auto& entry : g_toolBarStates) {
-        CMFCToolBar* pBar = const_cast<CMFCToolBar*>(entry.first);
-        if (!pBar) continue;
+    for (auto* pBar : SnapshotToolBars()) {
+        if (!IsLiveToolbar(pBar)) continue;
         const HWND hwnd = pBar->GetSafeHwnd();
-        if (!hwnd) continue;
 
         if (pBar->m_bLocked) {
             if (impl__m_bAutoGrayInactiveImages_CMFCToolBar__1HA) {
@@ -5129,73 +5123,21 @@ extern "C" int MS_ABI impl__FindDropIndex_CMFCToolBar__MEBAHVCPoint__AEAVCRect__
     return index;
 }
 
-// Retail (mfc140.dll RVA 0x153270), fully transcribed: a linear scan of the
-// private "all toolbars" CObList (object at 0x3ab090, its m_pNodeHead read at
-// 0x3ab098) for the bar whose window handle matches.
-//     for (node = lstAllToolbars.m_pNodeHead; node; node = node->pNext) {
-//         CMFCToolBar* pBar = node->data;          // node + 0x10
-//         HWND h = (pBar == NULL) ? NULL : pBar->m_hWnd;   // CWnd + 0x40
-//         if (h == hWnd) return pBar;
-//     }
-//     return NULL;
-// (0x3ab090 is not exported; it is bracketed by
-// ?m_lstUnpermittedCommands@CMFCToolBar@@1V?$CList@II@@A at 0x3ab058 and
-// ?m_lstProtectedCommands@CMFCToolBarButton@@1V?$CList@II@@A at 0x3ab0c8, i.e.
-// exactly one 56-byte CObList wide, and it is the same object
-// ?GetAllToolbars@CMFCToolBar@@SAAEBVCObList@@XZ returns.)
-//
-// Deviation: OpenMFC has no equivalent of that list, so the scan runs over the
-// mfccore.cpp toolbar side table -- every live CMFCToolBar on this thread --
-// which is the same substitution AutoGrayInactiveImages and ResetAll make.  A
-// NULL hWnd never matches, because a detached bar has GetSafeHwnd() == NULL and
-// retail would compare NULL == NULL; the explicit guard keeps that from
-// returning an arbitrary detached toolbar.
 // Symbol: ?FromHandlePermanent@CMFCToolBar@@SAPEAV1@PEAUHWND__@@@Z
 extern "C" CMFCToolBar* MS_ABI impl__FromHandlePermanent_CMFCToolBar__SAPEAV1_PEAUHWND_____Z(
     HWND hWnd)
 {
     if (hWnd == nullptr) return nullptr;
-
-    for (auto& entry : g_toolBarStates) {
-        CMFCToolBar* pBar = const_cast<CMFCToolBar*>(entry.first);
-        if (pBar && pBar->GetSafeHwnd() == hWnd) return pBar;
+    for (auto pos = liveToolbars.GetHeadPosition(); pos != nullptr;) {
+        auto* toolbar = static_cast<CMFCToolBar*>(liveToolbars.GetNext(pos));
+        if (toolbar->GetSafeHwnd() == hWnd) return toolbar;
     }
     return nullptr;
 }
 
-// Retail (mfc140.dll RVA 0x157c70) is two instructions:
-//     lea rax, [rip + <0x3ab090>] ; ret
-// i.e. it hands back a reference to the private static CObList of every live
-// CMFCToolBar (see the note on FromHandlePermanent above for how that address
-// is identified).  Retail maintains that list from the window handlers, not
-// from the constructor: ?OnCreate@CMFCToolBar@@ (RVA 0x150650) takes its
-// address at 0x150890 to append, and ?OnDestroy@CMFCToolBar@@ (0x151630) at
-// 0x1516af to remove -- so a bar only appears once its window exists.
-//
-// Deviation: OpenMFC has no such list.  A file-scope CObList stands in and is
-// rebuilt from the mfccore.cpp toolbar side table on every call, so callers see
-// the live toolbars of the calling thread.  Two consequences worth knowing:
-// the returned list is rebuilt (so a POSITION held across two calls is stale),
-// and the order is the side table's, not creation order.  The important part
-// versus the previous stub is that the reference is now valid at all -- the
-// generated body returned a null reference, which faults in the caller.
-namespace {
-CObList& OpenMFC_AllToolbars()
-{
-    static CObList s_lstAllToolbars;
-    impl__RemoveAll_CObList__QEAAXXZ(&s_lstAllToolbars);
-    for (auto& entry : g_toolBarStates) {
-        CMFCToolBar* pBar = const_cast<CMFCToolBar*>(entry.first);
-        if (pBar) {
-            s_lstAllToolbars.AddTail(static_cast<CObject*>(pBar));
-        }
-    }
-    return s_lstAllToolbars;
-}
-}  // namespace
 // Symbol: ?GetAllToolbars@CMFCToolBar@@SAAEBVCObList@@XZ
 extern "C" const CObList* MS_ABI impl__GetAllToolbars_CMFCToolBar__SAAEBVCObList__XZ() {
-    return &OpenMFC_AllToolbars();
+    return &liveToolbars;
 }
 
 // Retail (mfc140.dll RVA 0x14d760), fully transcribed:
@@ -5264,12 +5206,6 @@ extern "C" unsigned int MS_ABI impl__GetButtonStyle_CMFCToolBar__QEBAIH_Z(
 // The zero-command early return happens AFTER the list has already been
 // emptied, which is why the RemoveAll is unconditional here too.)
 //
-// Deviations, the same two the other whole-toolbar walks in this file make:
-// the scan runs over the mfccore.cpp side table instead of retail's private
-// all-toolbars CObList, and the "this pane object owns a live window" test
-// becomes a GetSafeHwnd() test because CMFCToolBar::Create does not put its
-// HWND into CWnd's permanent map.  The count is accumulated while adding
-// rather than read back from the list.
 // Symbol: ?GetCommandButtons@CMFCToolBar@@SAHIAEAVCObList@@@Z
 extern "C" int MS_ABI impl__GetCommandButtons_CMFCToolBar__SAHIAEAVCObList___Z(
     unsigned int uiCmd, CObList* pLstButtons)
@@ -5279,9 +5215,8 @@ extern "C" int MS_ABI impl__GetCommandButtons_CMFCToolBar__SAHIAEAVCObList___Z(
     if (uiCmd == 0) return 0;
 
     int nCount = 0;
-    for (auto& entry : g_toolBarStates) {
-        CMFCToolBar* pBar = const_cast<CMFCToolBar*>(entry.first);
-        if (!pBar || pBar->GetSafeHwnd() == nullptr) continue;
+    for (auto* pBar : SnapshotToolBars()) {
+        if (!IsLiveToolbar(pBar)) continue;
 
         const int nButtons = pBar->GetCount();
         for (int i = 0; i < nButtons; ++i) {
@@ -7322,27 +7257,23 @@ extern "C" int MS_ABI impl__SetCommandUsageOptions_CMFCToolBar__SAHII_Z(
 //     }
 //     if (!bSet) m_pSelToolbar = NULL;                                         // 0x3be338
 //     return TRUE;
-// Deviations: the three passes run over the mfccore.cpp toolbar side table
-// (SnapshotToolBars) instead of retail's private CObList, the
-// FromHandlePermanent test becomes a GetSafeHwnd() test (see RedrawUnderlines),
-// the restart condition compares the side table's size, OnCustomizeMode is
-// reached through this file's export thunk rather than vslot 0x818, and
-// GetStyle is the inlined ::GetWindowLongW(GWL_STYLE).
 // Symbol: ?SetCustomizeMode@CMFCToolBar@@SAHH@Z
 extern "C" int MS_ABI impl__SetCustomizeMode_CMFCToolBar__SAHH_Z(int bSet)
 {
     if (impl__m_bCustomizeMode_CMFCToolBar__1HA == bSet) return FALSE;
 
+    using openmfc::detail::sdk::Callback;
     bool bRestart;
     do {
         bRestart = false;
-        const std::vector<CMFCToolBar*> bars = SnapshotToolBars();
-        const std::size_t nCount = g_toolBarStates.size();
-        for (CMFCToolBar* pBar : bars) {
-            if (bRestart) break;
-            if (!pBar->GetSafeHwnd()) continue;
-            impl__OnCustomizeMode_CMFCToolBar__MEAAXH_Z(pBar, bSet);   // TODO(clean-room): vslot 0x818 not dispatched
-            if (g_toolBarStates.size() != nCount) bRestart = true;
+        const auto count = liveToolbars.GetCount();
+        for (auto* bar : SnapshotToolBars()) {
+            if (!IsLiveToolbar(bar)) continue;
+            Callback(bar, 0x818, &impl__OnCustomizeMode_CMFCToolBar__MEAAXH_Z)(bar, bSet);
+            if (liveToolbars.GetCount() != count) {
+                bRestart = true;
+                break;
+            }
         }
     } while (bRestart);
 
@@ -7350,21 +7281,22 @@ extern "C" int MS_ABI impl__SetCustomizeMode_CMFCToolBar__SAHH_Z(int bSet)
 
     const std::vector<CMFCToolBar*> bars = SnapshotToolBars();
     for (CMFCToolBar* pBar : bars) {
-        if (!pBar->GetSafeHwnd()) continue;
-        if (pBar->m_bLocked) continue;
-        pBar->AdjustLayout();
+        if (!IsLiveToolbar(pBar) || pBar->m_bLocked) continue;
+        Callback(pBar, 0x428, &impl__AdjustLayout_CMFCToolBar__UEAAXXZ)(pBar);
     }
 
     bool bFrameDone = false;
     for (CMFCToolBar* pBar : bars) {
+        if (!IsLiveToolbar(pBar)) continue;
         const HWND hwnd = pBar->GetSafeHwnd();
         const LONG style = hwnd ? ::GetWindowLongW(hwnd, GWL_STYLE) : 0;
         if ((style & WS_VISIBLE) == 0) continue;
 
-        CWnd* pSite = static_cast<CWnd*>(impl__GetDockSiteFrameWnd_CBasePane__UEBAPEAVCWnd__XZ(pBar));
+        auto* pSite = static_cast<CWnd*>(Callback(pBar, 0x348,
+            &impl__GetDockSiteFrameWnd_CBasePane__UEBAPEAVCWnd__XZ)(pBar));
         if (pSite && !bFrameDone &&
             impl__IsKindOf_CObject__QEBAHPEBUCRuntimeClass___Z(pSite, impl__GetThisClass_CFrameWnd__SAPEAUCRuntimeClass__XZ())) {
-            impl__RecalcLayout_CFrameWnd__UEAAXH_Z(static_cast<CFrameWnd*>(pSite), TRUE);
+            Callback(pSite, 0x300, &impl__RecalcLayout_CFrameWnd__UEAAXH_Z)(static_cast<CFrameWnd*>(pSite), TRUE);
             bFrameDone = true;
         }
         if (hwnd) {
@@ -7430,8 +7362,6 @@ extern "C" void MS_ABI impl__SetHeight_CMFCToolBar__QEAAXH_Z(CMFCToolBar* pThis,
 //         pBar = node->data;  if (!pBar) AfxThrowInvalidArgException();
 //         if (CWnd::FromHandlePermanent(pBar->m_hWnd)) pBar->OnCancelMode();   // 0x28adc0, 0x1516b0 (direct call)
 //     }
-// Deviations: the walk runs over the mfccore.cpp side table with the
-// GetSafeHwnd() substitution for FromHandlePermanent (see RedrawUnderlines).
 // Symbol: ?SetHelpMode@CMFCToolBar@@SAXH@Z
 extern "C" void MS_ABI impl__SetHelpMode_CMFCToolBar__SAXH_Z(int bOn)
 {
@@ -7450,8 +7380,7 @@ extern "C" void MS_ABI impl__SetHelpMode_CMFCToolBar__SAXH_Z(int bOn)
     impl__m_hookMouseHelp_CMFCToolBar__1PEAUHHOOK____EA = nullptr;
     impl__m_pLastHookedToolbar_CMFCToolBar__1PEAV1_EA = nullptr;
     for (CMFCToolBar* pBar : bars) {
-        if (!pBar->GetSafeHwnd()) continue;
-        impl__OnCancelMode_CMFCToolBar__IEAAXXZ(pBar);
+        if (IsLiveToolbar(pBar)) impl__OnCancelMode_CMFCToolBar__IEAAXXZ(pBar);
     }
 }
 
@@ -7542,8 +7471,7 @@ extern "C" void MS_ABI impl__SetHotTextColor_CMFCToolBar__SAXK_Z(unsigned long c
 // Scale(v) is the (int)(v * m_dblLargeImageRatio + 0.5) idiom (ScaleLarge
 // near the top of this file); the comparisons are made component-wise on the
 // freshly scaled values exactly as retail does.
-// Deviations: the walk runs over the mfccore.cpp side table with the
-// GetSafeHwnd() substitution (see RedrawUnderlines).  CBasePane::AdjustLayout
+// CBasePane::AdjustLayout
 // is a header inline no-op that OpenMFC neither exports nor declares, so the
 // parent's vslot 0x428 cannot be dispatched here: it is called only when the
 // parent is itself a CMFCToolBar (its exported AdjustLayout); any other
@@ -7565,6 +7493,7 @@ extern "C" void MS_ABI impl__SetLargeIcons_CMFCToolBar__SAXH_Z(int bLargeIcons)
 
     const std::vector<CMFCToolBar*> bars = SnapshotToolBars();
     for (CMFCToolBar* pBar : bars) {
+        if (!IsLiveToolbar(pBar)) continue;
         const HWND hwnd = pBar->GetSafeHwnd();
         if (!hwnd) continue;
 

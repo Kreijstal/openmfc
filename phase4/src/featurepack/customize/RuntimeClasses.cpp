@@ -76,7 +76,10 @@ extern CRuntimeClass classCMFCCustomizeButton;
 TOOLBAR_CUSTOMIZE_DESC(CMFCToolBarsCommandsPropertyPage, 848, 0xFFFF, &CPropertyPage::classCPropertyPage);
 TOOLBAR_CUSTOMIZE_DESC(CMFCToolBarsCustomizeDialog, 3512, 0xFFFF, &CPropertySheet::classCPropertySheet);
 TOOLBAR_CUSTOMIZE_DESC(CMFCToolBarsKeyboardPropertyPage, 2552, 0xFFFF, &CPropertyPage::classCPropertyPage);
-TOOLBAR_CUSTOMIZE_DESC(CMFCToolBarsListPropertyPage, 1816, 0xFFFF, &CPropertyPage::classCPropertyPage);
+extern "C" CObject* MS_ABI impl__CreateObject_CMFCToolBarsListPropertyPage__SAPEAVCObject__XZ();
+static CRuntimeClass* AFXAPI ListPageBaseClass() { return &CPropertyPage::classCPropertyPage; }
+CRuntimeClass classCMFCToolBarsListPropertyPage = { "CMFCToolBarsListPropertyPage", 0x718, 0xffff,
+    impl__CreateObject_CMFCToolBarsListPropertyPage__SAPEAVCObject__XZ, ListPageBaseClass, nullptr, nullptr };
 extern "C" CObject* MS_ABI impl__CreateObject_CMFCToolBarsMenuPropertyPage__SAPEAVCObject__XZ();
 static CRuntimeClass* AFXAPI MenuPageBaseClass() { return &CPropertyPage::classCPropertyPage; }
 CRuntimeClass classCMFCToolBarsMenuPropertyPage = { "CMFCToolBarsMenuPropertyPage", 0xac0, 0xffff,

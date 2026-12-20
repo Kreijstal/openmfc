@@ -13,7 +13,7 @@ import build_msvc
 
 SDK_CLIENTS = ('common_dialogs', 'app_runtime', 'property_sheets', 'internet_files', 'cfilefind_times_logic', 'sockets',
                'featurepack_graphics', 'featurepack_tabs', 'featurepack_visual', 'featurepack_controls',
-               'featurepack_colors', 'frame_menu', 'featurepack_image_editor', 'winapp_ex', 'context_menus', 'featurepack_menus',
+               'featurepack_colors', 'frame_menu', 'featurepack_customization', 'featurepack_image_editor', 'winapp_ex', 'context_menus', 'featurepack_menus',
                'featurepack_alerts', 'window_controls', 'ole_sites', 'ole_enumerators', 'ole_control', 'ole_binding',
                'animation', 'rich_edit', 'view_stubs', 'html_editor', 'ole_dialogs', 'ole_storage', 'ole_links', 'ole_server', 'list_positions',
                'settings_store', 'document_templates', 'document_preview', 'user_tools')

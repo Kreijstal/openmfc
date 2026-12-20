@@ -7,6 +7,7 @@
 #include "detail/Toolbar21MsgmapSupport.h"
 #include "detail/CMFCToolBarButtonCustomizeSupport.h"
 #include "detail/Toolbar22MsgmapSupport.h"
+#include "detail/CMFCToolBarNameDialog.h"
 
 #define DEF_MM(Cls, GMSym, GTMSym) \
     extern "C" const AFX_MSGMAP* MS_ABI GMSym(const void*) { return &class##Cls##_msgmap; } \
@@ -89,7 +90,10 @@ DEF_MM(CMFCToolBarEditCtrl,
     extern "C" const AFX_MSGMAP* MS_ABI GTMSym() { return &class##Cls##_msgmap; }
 // Symbol: ?GetMessageMap@CMFCToolBarNameDialog@@MEBAPEBUAFX_MSGMAP@@XZ
 // Symbol: ?GetThisMessageMap@CMFCToolBarNameDialog@@KAPEBUAFX_MSGMAP@@XZ
-DEF_MM(CMFCToolBarNameDialog,
-       impl__GetMessageMap_CMFCToolBarNameDialog__MEBAPEBUAFX_MSGMAP__XZ,
-       impl__GetThisMessageMap_CMFCToolBarNameDialog__KAPEBUAFX_MSGMAP__XZ)
+extern "C" const AFX_MSGMAP* MS_ABI impl__GetMessageMap_CMFCToolBarNameDialog__MEBAPEBUAFX_MSGMAP__XZ(const void*) {
+    return CMFCToolBarNameDialog::GetThisMessageMap();
+}
+extern "C" const AFX_MSGMAP* MS_ABI impl__GetThisMessageMap_CMFCToolBarNameDialog__KAPEBUAFX_MSGMAP__XZ() {
+    return CMFCToolBarNameDialog::GetThisMessageMap();
+}
 #undef DEF_MM

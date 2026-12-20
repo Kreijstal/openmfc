@@ -6,6 +6,7 @@
 #include "detail/Mfc05MsgmapSupport.h"
 #include "detail/Mfc08MsgmapSupport.h"
 #include "detail/Toolbar22MsgmapSupport.h"
+#include "detail/CMFCToolBarsListPropertyPage.h"
 #include "detail/CMFCToolBarsListCheckBox.h"
 #include "detail/Toolbar23MsgmapSupport.h"
 
@@ -80,9 +81,12 @@ extern "C" const AFX_MSGMAP* MS_ABI impl__GetThisMessageMap_CMFCToolBarsListChec
 }
 // Symbol: ?GetMessageMap@CMFCToolBarsListPropertyPage@@MEBAPEBUAFX_MSGMAP@@XZ
 // Symbol: ?GetThisMessageMap@CMFCToolBarsListPropertyPage@@KAPEBUAFX_MSGMAP@@XZ
-DEF_MM(CMFCToolBarsListPropertyPage,
-       impl__GetMessageMap_CMFCToolBarsListPropertyPage__MEBAPEBUAFX_MSGMAP__XZ,
-       impl__GetThisMessageMap_CMFCToolBarsListPropertyPage__KAPEBUAFX_MSGMAP__XZ)
+extern "C" const AFX_MSGMAP* MS_ABI impl__GetMessageMap_CMFCToolBarsListPropertyPage__MEBAPEBUAFX_MSGMAP__XZ(const void*) {
+    return CMFCToolBarsListPropertyPage::GetThisMessageMap();
+}
+extern "C" const AFX_MSGMAP* MS_ABI impl__GetThisMessageMap_CMFCToolBarsListPropertyPage__KAPEBUAFX_MSGMAP__XZ() {
+    return CMFCToolBarsListPropertyPage::GetThisMessageMap();
+}
 #undef DEF_MM
 #undef DEF_MM
 #define DEF_MM(Cls, GMSym, GTMSym) \

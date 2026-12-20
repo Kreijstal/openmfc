@@ -1,94 +1,73 @@
-// CMFCToolBarNameDialog — OpenMFC implementation.
-// Sources: manual_small_stub_implementations.cpp
+#define OPENMFC_APPCORE_IMPL
+#include "detail/CMFCToolBarNameDialog.h"
+#include "detail/FeatureDialogTemplate.h"
 
-#include "detail/ManualSmallStubImplementationsSupport.h"
-#include "detail/ModuleThreadStateSupport.h"
+#define MS_ABI AFXAPI
 
-extern "C" int MS_ABI impl__OnInitDialog_CDialog__UEAAHXZ(CDialog* pThis);
-extern "C" DWORD MS_ABI impl__GetExStyle_CWnd__QEBAKXZ(const CWnd* pThis);
-extern "C" int MS_ABI impl__ModifyStyleEx_CWnd__QEAAHKKI_Z(
-    CWnd* pThis, unsigned long dwRemove, unsigned long dwAdd, unsigned int nFlags);
-extern "C" BOOL MS_ABI impl__EnableWindow_CWnd__QEAAHH_Z(CWnd* pThis, BOOL bEnable);
-extern "C" int MS_ABI impl__UpdateData_CWnd__QEAAHH_Z(CWnd* pThis, int bSaveAndValidate);
-extern "C" void MS_ABI impl__DDX_Control__YAXPEAVCDataExchange__HAEAVCWnd___Z(
-    void* pDX, int nIDC, void* pv);
+extern "C" void MS_ABI impl__DDX_Control__YAXPEAVCDataExchange__HAEAVCWnd___Z(void*, int, void*);
 extern "C" void MS_ABI impl__DDX_Text__YAXPEAVCDataExchange__HAEAV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL___Z(
-    void* pDX, int nIDC, void* pv);
+    void*, int, void*);
 
 namespace {
-// No CMFCToolBarNameDialog declaration exists in include/openmfc. Retail accesses
-// m_btnOk at +0x130 and the CString data pointer at +0x218.
-struct CMFCToolBarNameDialogLayout {
-    unsigned char base[0x130];
-    unsigned char m_btnOk[0xe8];
-    const wchar_t* m_strToolbarName;
-};
-static_assert(offsetof(CMFCToolBarNameDialogLayout, m_btnOk) == 0x130,
-              "retail CMFCToolBarNameDialog::m_btnOk offset");
-static_assert(offsetof(CMFCToolBarNameDialogLayout, m_strToolbarName) == 0x218,
-              "retail CMFCToolBarNameDialog::m_strToolbarName offset");
-
-bool HasToolbarName(const void* pThis) {
-    const auto* dialog = static_cast<const CMFCToolBarNameDialogLayout*>(pThis);
-    const auto* text = reinterpret_cast<const unsigned char*>(dialog->m_strToolbarName);
-    return *reinterpret_cast<const int*>(text - 0x10) != 0;
+constexpr WORD NameDialog = 16130;
+constexpr WORD ToolbarName = 16516;
+const openmfc::detail::FeatureDialogTemplate& NameTemplate() {
+    static const auto form = [] {
+        openmfc::detail::FeatureDialogTemplate dialog(L"Toolbar Name", 188, 69);
+        dialog.Add(WORD(-1), L"STATIC", L"&Toolbar name", 7, 7, 173, 10);
+        dialog.Add(ToolbarName, L"EDIT", L"", 7, 20, 173, 14,
+                   WS_TABSTOP | ES_AUTOHSCROLL, WS_EX_CLIENTEDGE);
+        dialog.Add(IDOK, L"BUTTON", L"OK", 76, 46, 50, 15, WS_TABSTOP | BS_DEFPUSHBUTTON);
+        dialog.Add(IDCANCEL, L"BUTTON", L"Cancel", 130, 46, 50, 15, WS_TABSTOP);
+        return dialog;
+    }();
+    return form;
 }
-} // namespace
-
-// Symbol: ??0CMFCToolBarNameDialog@@QEAA@PEAVCWnd@@@Z
-// Still a stub: retail initializes the CDialog/CButton subobjects and toolbar-name
-// CString and installs class vtables; this translation unit has no class/vtable
-// model with which to reproduce those ABI-dependent pieces safely.
-extern "C" void* MS_ABI impl___0CMFCToolBarNameDialog__QEAA_PEAVCWnd___Z(void* pThis, void* pParent) {
-    (void)pParent;
-    return pThis;
 }
-// Symbol: ?DoDataExchange@CMFCToolBarNameDialog@@MEAAXPEAVCDataExchange@@@Z
-// Retail mfc140u RVA 0x1765e0 calls DDX_Control(pDX, 1, this+0x130), then tail-jumps
-// to DDX_Text(pDX, 0x4084, this+0x218). Both thunk definitions are present in
-// core/runtime/DdxExchange.cpp.
-extern "C" void MS_ABI impl__DoDataExchange_CMFCToolBarNameDialog__MEAAXPEAVCDataExchange___Z(
-    void* pThis, void* pDataExchange) {
-    auto* self = static_cast<unsigned char*>(pThis);
-    impl__DDX_Control__YAXPEAVCDataExchange__HAEAVCWnd___Z(
-        pDataExchange, 1, self + 0x130);
+
+BEGIN_MESSAGE_MAP(CMFCToolBarNameDialog, CDialog)
+    ON_CONTROL(EN_UPDATE, ToolbarName, &CMFCToolBarNameDialog::OnUpdateToolbarName)
+END_MESSAGE_MAP()
+
+CMFCToolBarNameDialog::CMFCToolBarNameDialog(CWnd* parent) : CDialog(NameDialog, parent) {
+    NameTemplate().Fallback(*this);
+}
+
+void CMFCToolBarNameDialog::DoDataExchange(CDataExchange* exchange) {
+    CDialog::DoDataExchange(exchange);
+    impl__DDX_Control__YAXPEAVCDataExchange__HAEAVCWnd___Z(exchange, IDOK, &m_btnOk);
     impl__DDX_Text__YAXPEAVCDataExchange__HAEAV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL___Z(
-        pDataExchange, 0x4084, self + 0x218);
+        exchange, ToolbarName, &m_strToolbarName);
 }
-// Symbol: ?OnInitDialog@CMFCToolBarNameDialog@@MEAAHXZ
-// Retail mfc140.dll (ANSI twin) entry RVA 0x174cd0; --u has no resolved RVA for
-// this symbol. It ignores CDialog::OnInitDialog's result, checks the current
-// thread's virtual GetMainWnd(), then re-fetches the thread/window and calls
-// GetExStyle on that second result (without a second null guard). If the RTL bit
-// is set it applies it, then enables m_btnOk iff the CString length is nonzero
-// and returns TRUE.
-extern "C" int MS_ABI impl__OnInitDialog_CMFCToolBarNameDialog__MEAAHXZ(void* pThis) {
-    (void)impl__OnInitDialog_CDialog__UEAAHXZ(reinterpret_cast<CDialog*>(pThis));
 
-    auto* threadState = impl__AfxGetModuleThreadState__YAPEAVAFX_MODULE_THREAD_STATE__XZ();
-    CWinThread* thread = threadState->m_pCurrentWinThread;
-    if (thread != nullptr && thread->GetMainWnd() != nullptr) {
-        threadState = impl__AfxGetModuleThreadState__YAPEAVAFX_MODULE_THREAD_STATE__XZ();
-        thread = threadState->m_pCurrentWinThread;
-        CWnd* mainWindow = thread != nullptr ? thread->GetMainWnd() : nullptr;
-        if ((impl__GetExStyle_CWnd__QEBAKXZ(mainWindow) & WS_EX_LAYOUTRTL) != 0) {
-            impl__ModifyStyleEx_CWnd__QEAAHKKI_Z(
-                reinterpret_cast<CWnd*>(pThis), 0, WS_EX_LAYOUTRTL, 0);
-        }
-    }
-
-    auto* dialog = static_cast<CMFCToolBarNameDialogLayout*>(pThis);
-    impl__EnableWindow_CWnd__QEAAHH_Z(
-        reinterpret_cast<CWnd*>(dialog->m_btnOk), HasToolbarName(pThis) ? TRUE : FALSE);
+BOOL CMFCToolBarNameDialog::OnInitDialog() {
+    CDialog::OnInitDialog();
+    if (auto* main = AfxGetMainWnd(); main && (::GetWindowLongW(main->m_hWnd, GWL_EXSTYLE) & WS_EX_LAYOUTRTL))
+        CWnd::ModifyStyleEx(m_hWnd, 0, WS_EX_LAYOUTRTL, 0);
+    ::EnableWindow(m_btnOk.m_hWnd, !m_strToolbarName.IsEmpty());
     return TRUE;
 }
+
+void CMFCToolBarNameDialog::OnUpdateToolbarName() {
+    if (UpdateData(TRUE)) ::EnableWindow(m_btnOk.m_hWnd, !m_strToolbarName.IsEmpty());
+}
+
+// SDK export adapters
+// Symbol: ??0CMFCToolBarNameDialog@@QEAA@PEAVCWnd@@@Z
+extern "C" CMFCToolBarNameDialog* MS_ABI impl___0CMFCToolBarNameDialog__QEAA_PEAVCWnd___Z(
+    CMFCToolBarNameDialog* self, CWnd* parent) {
+    return new (self) CMFCToolBarNameDialog(parent);
+}
+// Symbol: ?DoDataExchange@CMFCToolBarNameDialog@@MEAAXPEAVCDataExchange@@@Z
+extern "C" void MS_ABI impl__DoDataExchange_CMFCToolBarNameDialog__MEAAXPEAVCDataExchange___Z(
+    CMFCToolBarNameDialog* self, CDataExchange* exchange) {
+    self->CMFCToolBarNameDialog::DoDataExchange(exchange);
+}
+// Symbol: ?OnInitDialog@CMFCToolBarNameDialog@@MEAAHXZ
+extern "C" BOOL MS_ABI impl__OnInitDialog_CMFCToolBarNameDialog__MEAAHXZ(CMFCToolBarNameDialog* self) {
+    return self->CMFCToolBarNameDialog::OnInitDialog();
+}
 // Symbol: ?OnUpdateToolbarName@CMFCToolBarNameDialog@@IEAAXXZ
-// Retail mfc140.dll (ANSI twin) entry RVA 0x174c90; --u has no resolved RVA for
-// this symbol. It unconditionally calls UpdateData(TRUE), then enables the OK
-// button exactly when the CString length is nonzero.
-extern "C" void MS_ABI impl__OnUpdateToolbarName_CMFCToolBarNameDialog__IEAAXXZ(void* pThis) {
-    impl__UpdateData_CWnd__QEAAHH_Z(reinterpret_cast<CWnd*>(pThis), TRUE);
-    auto* dialog = static_cast<CMFCToolBarNameDialogLayout*>(pThis);
-    impl__EnableWindow_CWnd__QEAAHH_Z(
-        reinterpret_cast<CWnd*>(dialog->m_btnOk), HasToolbarName(pThis) ? TRUE : FALSE);
+extern "C" void MS_ABI impl__OnUpdateToolbarName_CMFCToolBarNameDialog__IEAAXXZ(CMFCToolBarNameDialog* self) {
+    self->CMFCToolBarNameDialog::OnUpdateToolbarName();
 }
