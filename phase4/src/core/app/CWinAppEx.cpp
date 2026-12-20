@@ -7,7 +7,7 @@
 #include "detail/MenuTearOffSupport.h"
 #include "detail/FrameImplSupport.h"
 #include "detail/SettingsStore.h"
-#include "detail/WinAppExSupport.h"
+#include "detail/SdkVirtual.h"
 #include "detail/CWinAppSupport.h"
 #include <memory>
 
@@ -49,7 +49,7 @@ extern "C" void MS_ABI impl__SaveState_CMFCReBarState__SAXAEAV__CStringT__WV__St
 extern "C" std::int32_t impl__m_bDisableRecalcLayout_CDockingManager__2HA;
 extern "C" std::int32_t impl__m_bUpdateImages_CMFCToolBarButton__2HA;
 
-using openmfc::detail::appex::Callback;
+using openmfc::detail::sdk::Callback;
 
 static_assert(sizeof(CWinAppEx) == 0x1c8);
 static_assert(offsetof(CWinAppEx, m_bLoadUserToolbars) == 0x178);

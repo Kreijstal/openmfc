@@ -90,7 +90,7 @@
 
 #include "detail/CbarcoreSupport.h"
 #include "detail/FrameImplSupport.h"
-#include "detail/WinAppExSupport.h"
+#include "detail/SdkVirtual.h"
 #include "detail/CFullScreenImplSupport.h"
 #include "detail/CWinAppSupport.h"
 #include "detail/MfccoreSupport.h"
@@ -1067,13 +1067,22 @@ void DetachMenuBar(CMFCMenuBar* bar) {
     }
 }
 
+void ReplaceDefaultMenu(CMFCMenuBar* bar, HMENU menu) {
+    std::lock_guard<std::mutex> lock(g_featurePackStateMutex);
+    for (auto& entry : g_frameImplStates) {
+        if (entry.second.menuBar != bar) continue;
+        entry.first->defaultMenu = menu;
+        if (entry.first->frame) entry.first->frame->m_retailPrefix.m_hMenuDefault = menu;
+    }
+}
+
 BOOL SetMenu(void* impl, HMENU menu, bool removeFrameMenu) {
     auto* bar = MenuBar(impl);
     if (!bar) return FALSE;
     auto* data = static_cast<CFrameImpl*>(impl);
     if (removeFrameMenu && data->frame && data->frame->GetSafeHwnd())
         ::SetMenu(data->frame->GetSafeHwnd(), nullptr);
-    bar->CreateFromMenu(menu ? menu : data->defaultMenu, FALSE, FALSE);
+    SetMenuBarContents(bar, menu ? menu : data->defaultMenu, FALSE, FALSE);
     return TRUE;
 }
 }
@@ -1462,7 +1471,7 @@ extern "C" void MS_ABI impl__OnCloseFrame_CFrameImpl__IEAAXXZ(void* pThis) {
             impl__RestoreState_CFullScreenImpl__QEAAXPEAVCFrameWnd___Z(&static_cast<CFrameImpl*>(pThis)->fullScreen, owner);
     }
     auto* app = static_cast<CWinAppEx*>(pApp);
-    openmfc::detail::appex::Callback(app, 0x268, impl__OnClosingMainFrame_CWinAppEx__MEAAXPEAVCFrameImpl___Z)(app, pThis);
+    openmfc::detail::sdk::Callback(app, 0x268, impl__OnClosingMainFrame_CWinAppEx__MEAAXPEAVCFrameImpl___Z)(app, pThis);
     impl__StoreWindowPlacement_CFrameImpl__IEAAXXZ(pThis);
 }
 // Transcribed from retail 0x623a0:
@@ -1481,7 +1490,7 @@ extern "C" void MS_ABI impl__OnLoadFrame_CFrameImpl__IEAAXXZ(void* pThis) {
     if (pApp != nullptr &&
         impl__IsKindOf_CObject__QEBAHPEBUCRuntimeClass___Z(pApp, impl__GetThisClass_CWinAppEx__SAPEAUCRuntimeClass__XZ())) {
         auto* app = static_cast<CWinAppEx*>(pApp);
-        openmfc::detail::appex::Callback(app, 0x230, impl__LoadState_CWinAppEx__UEAAHPEB_WPEAVCFrameImpl___Z)(app, nullptr, pThis);
+        openmfc::detail::sdk::Callback(app, 0x230, impl__LoadState_CWinAppEx__UEAAHPEB_WPEAVCFrameImpl___Z)(app, nullptr, pThis);
     }
     CFrameWnd* pFrame = OwnerFrame(pThis);
     CWnd* pRibbonStatusBar = RibbonStatusBar(pThis);
@@ -1550,7 +1559,7 @@ extern "C" void MS_ABI impl__SetMenuBar_CFrameImpl__IEAAXPEAVCMFCMenuBar___Z(voi
     }
     HWND hwnd = impl->frame ? impl->frame->GetSafeHwnd() : nullptr;
     impl->defaultMenu = hwnd ? ::GetMenu(hwnd) : nullptr;
-    bar->CreateFromMenu(impl->defaultMenu, TRUE, FALSE);
+    openmfc::detail::frame::SetMenuBarContents(bar, impl->defaultMenu, TRUE, FALSE);
     if (hwnd) ::SetMenu(hwnd, nullptr);
     impl__SetDefaultMenuResId_CMFCMenuBar__QEAAXI_Z(bar, impl->defaultResource);
 }
@@ -3644,7 +3653,7 @@ extern "C" void MS_ABI impl__RestorePosition_CFrameImpl__IEAAXAEAUtagCREATESTRUC
     int nShowCmd = SW_SHOWNORMAL;
     auto* app = static_cast<CWinAppEx*>(pApp);
     if (app->m_bLoadWindowPlacement) {
-        auto load = openmfc::detail::appex::Callback(app, 0x290, impl__LoadWindowPlacement_CWinAppEx__MEAAHAEAVCRect__AEAH1_Z);
+        auto load = openmfc::detail::sdk::Callback(app, 0x290, impl__LoadWindowPlacement_CWinAppEx__MEAAHAEAVCRect__AEAH1_Z);
         if (!load(app, &rectNormal, &nFlags, &nShowCmd)) {
             return;
         }
@@ -4111,7 +4120,7 @@ extern "C" void MS_ABI impl__StoreWindowPlacement_CFrameImpl__IEAAXXZ(void* pThi
     ::OffsetRect(&wp.rcNormalPosition, rectDesktop.left, rectDesktop.top);
     const CRect rectNormal(wp.rcNormalPosition);
     auto* app = static_cast<CWinAppEx*>(pApp);
-    auto store = openmfc::detail::appex::Callback(app, 0x298, impl__StoreWindowPlacement_CWinAppEx__MEAAHAEBVCRect__HH_Z);
+    auto store = openmfc::detail::sdk::Callback(app, 0x298, impl__StoreWindowPlacement_CWinAppEx__MEAAHAEBVCRect__HH_Z);
     store(app, &rectNormal, static_cast<int>(wp.flags), static_cast<int>(wp.showCmd));
 }
 

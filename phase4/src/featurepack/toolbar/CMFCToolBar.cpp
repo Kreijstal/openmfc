@@ -7409,6 +7409,10 @@ void RestoreNativeToolbarButtons(CMFCToolBar& toolbar) {
 }
 }
 
+void openmfc::detail::mfccore::RefreshToolbarButtons(CMFCToolBar& toolbar) {
+    RestoreNativeToolbarButtons(toolbar);
+}
+
 // The base pane and native CObList records are followed by the text-label flag,
 // caption and MRU width. Load the whole record before replacing the buttons.
 void CMFCToolBar::Serialize(CArchive& archive) {

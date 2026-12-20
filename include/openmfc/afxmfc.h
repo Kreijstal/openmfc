@@ -1250,12 +1250,30 @@ public:
     virtual void AdjustLocations();
     static CFont& GetMenuFont(BOOL bHorz = TRUE);
 
-protected:
-    char _mfcmenubar_padding[96];
-public:
+    BOOL m_bAutoDocMenus = TRUE;
+    BOOL m_bClearHashOnClose = FALSE;
+    CWnd* m_pParentWnd = nullptr;
+    HMENU m_hMenu = nullptr;
+    HMENU m_hDefaultMenu = nullptr;
+    HMENU m_hSysMenu = nullptr;
+    HICON m_hSysIcon = nullptr;
+    UINT m_uiDefMenuResId = 0;
+    UINT m_nHelpComboID = 0;
+    int m_nSystemButtonsNum = 0;
+    int m_nSystemButtonsNumSaved = 0;
+    int m_nHelpComboWidth = 0;
+    BOOL m_bMaximizeMode = FALSE;
+    BOOL m_bHaveButtons = FALSE;
+    BOOL m_bForceDownArrows = FALSE;
+    CSize m_szSystemButton{};
+    CString m_strHelpComboPrompt;
     CMFCToolBarsMenuPropertyPage* m_pMenuPage = nullptr;
     CRuntimeClass* m_pMenuButtonRTC = nullptr;
 };
+static_assert(offsetof(CMFCMenuBar, m_hMenu) == 0x1360);
+static_assert(offsetof(CMFCMenuBar, m_uiDefMenuResId) == 0x1380);
+static_assert(offsetof(CMFCMenuBar, m_bMaximizeMode) == 0x1394);
+static_assert(offsetof(CMFCMenuBar, m_bForceDownArrows) == 0x139c);
 static_assert(offsetof(CMFCMenuBar, m_pMenuPage) == 0x13b0);
 static_assert(sizeof(CMFCMenuBar) == 0x13c0);
 

@@ -157,7 +157,6 @@ UINT PaneCommandID(const CBasePane* pPane) {
     return static_cast<UINT>(::GetDlgCtrlID(hwnd));
 }
 thread_local std::unordered_map<const CMFCPopupMenu*, PopupMenuState> g_popupMenuStates;
-thread_local std::unordered_map<const CMFCMenuBar*, MenuBarState> g_menuBarStates;
 thread_local std::unordered_map<const CMFCToolBar*, ToolBarState> g_toolBarStates;
 decltype(openmfc::ribbon_state::RibbonPanelStates()) g_ribbonPanelStates = openmfc::ribbon_state::RibbonPanelStates();
 decltype(openmfc::ribbon_state::RibbonCategoryStates()) g_ribbonCategoryStates = openmfc::ribbon_state::RibbonCategoryStates();
@@ -178,14 +177,6 @@ void ClearPopupMenuState(const CMFCPopupMenu* pMenu) {
         delete item;
     }
     g_popupMenuStates.erase(it);
-}
-void ClearMenuBarState(const CMFCMenuBar* pMenuBar) {
-    auto it = g_menuBarStates.find(pMenuBar);
-    if (it == g_menuBarStates.end()) return;
-    for (CMFCToolBarButton* item : it->second.ownedItems) {
-        delete item;
-    }
-    g_menuBarStates.erase(it);
 }
 void ClearToolBarButtons(ToolBarState& state) {
     for (auto* button : state.ownedButtons) delete button;
@@ -713,8 +704,7 @@ CMFCVisualManager* CreateVisualManagerFromRuntimeClass(CRuntimeClass* pRTI) {
 
 CSize CalcMenuBarFixedLayout(const CMFCMenuBar* pMenuBar) {
     if (!pMenuBar) return CSize();
-    const auto it = g_menuBarStates.find(pMenuBar);
-    const int count = it == g_menuBarStates.end() ? 0 : static_cast<int>(it->second.items.size());
+    const int count = pMenuBar->GetCount();
     return CSize(std::max(23, count * 80), 22);
 }
 CMFCPopupMenu* g_pActivePopupMenu = nullptr;

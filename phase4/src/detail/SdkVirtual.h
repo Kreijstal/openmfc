@@ -4,12 +4,12 @@
 
 extern "C" IMAGE_DOS_HEADER __ImageBase;
 
-namespace openmfc::detail::appex {
-// The SDK adds its workspace virtuals after CWinApp at 0x230. The local
-// CWinApp table is shorter, so use the named base implementation there.
-template<class Function>
-Function Callback(CWinAppEx* app, unsigned offset, Function base) {
-    auto* table = *reinterpret_cast<void* const* const*>(app);
+namespace openmfc::detail::sdk {
+// Client-derived MFC classes use the SDK virtual table. Internal classes
+// sometimes have shorter tables, so call their named method directly.
+template<class Function, class Object>
+Function Callback(Object* self, unsigned offset, Function base) {
+    auto* table = *reinterpret_cast<void* const* const*>(self);
     const auto* image = reinterpret_cast<const BYTE*>(&__ImageBase);
     const auto* header = reinterpret_cast<const IMAGE_NT_HEADERS*>(image + __ImageBase.e_lfanew);
     const auto* address = reinterpret_cast<const BYTE*>(table);

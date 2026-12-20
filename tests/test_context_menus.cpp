@@ -6,6 +6,8 @@
 #include <afxwin.h>
 #include <afxcontrolbars.h>
 #include <afxtoolbarsmenupropertypage.h>
+#include <afxtoolbarsystemmenubutton.h>
+#include <afxtoolbarmenubuttonsbutton.h>
 #include <initializer_list>
 #include <afxmenuhash.h>
 #undef afxMenuHash
@@ -285,6 +287,79 @@ void checkMenuPage(Manager& manager, HMENU menu) {
     CHECK(manager.ResetState());
 }
 
+class BarProbe : public CMFCMenuBar {
+public:
+    using CMFCMenuBar::BuildOrigItems;
+    using CMFCMenuBar::LoadState;
+    using CMFCMenuBar::RestoreOriginalState;
+    using CMFCMenuBar::SaveState;
+    using CMFCMenuBar::m_pMenuButtonRTC;
+    void OnDefaultMenuLoaded(HMENU menu) override { loaded = menu; }
+    HMENU loaded = nullptr;
+};
+
+void checkMenuBar(TestApp& app, HINSTANCE resources) {
+    struct Frame : CFrameWndEx {} frame;
+    app.m_pMainWnd = &frame;
+    HWND window = ::CreateWindowW(L"STATIC", L"Main menu", WS_OVERLAPPEDWINDOW,
+        20, 20, 410, 260, nullptr, nullptr, nullptr, nullptr);
+    CHECK(window && frame.Attach(window));
+    HMENU original = ::LoadMenuW(resources, MAKEINTRESOURCEW(100));
+    HMENU other = ::LoadMenuW(resources, MAKEINTRESOURCEW(101));
+    CHECK(original && other);
+    HMENU restored = nullptr;
+    {
+        BarProbe bar;
+        CHECK(bar.m_pMenuButtonRTC == RUNTIME_CLASS(CMFCToolBarMenuButton));
+        CHECK(bar.Create(&frame, WS_CHILD | WS_VISIBLE, 0x8100));
+        CHECK(!bar.BuildOrigItems(490));
+        CHECK(bar.BuildOrigItems(100));
+        const auto& items = bar.GetOrigButtons();
+        CHECK(items.GetCount() == 1 && items.GetHead()->IsKindOf(RUNTIME_CLASS(CMFCToolBarMenuButton)));
+        auto* button = static_cast<const CMFCToolBarMenuButton*>(items.GetHead());
+        CHECK(button->m_nID == 0 && button->m_strText.IsEmpty() && button->GetCommands().GetCount() == 4);
+        bar.SetDefaultMenuResId(100);
+        bar.CreateFromMenu(original, TRUE, TRUE);
+        CHECK(bar.GetHMenu() == original && bar.GetDefaultMenu() == original);
+        CHECK(bar.GetCount() == 1 && bar.GetMenuItem(0) == bar.GetButton(0));
+        CHECK(bar.GetButton(0)->m_nID == 0 && bar.GetButton(0)->m_strText == L"F");
+        const HMENU system = ::GetSystemMenu(window, FALSE);
+        CHECK(system && ::EnableMenuItem(system, SC_CLOSE, MF_GRAYED) != UINT(-1));
+        bar.SetMaximizeMode(TRUE, &frame, FALSE);
+        CHECK(bar.GetCount() == 5 && bar.GetSystemButtonsCount() == 3);
+        CHECK(bar.GetSystemMenu() && bar.GetSystemMenu()->GetSysMenu() == system);
+        CHECK(bar.GetSystemButton(0, FALSE)->m_uiSystemCommand == SC_MINIMIZE);
+        CHECK(bar.GetSystemButton(1, FALSE)->m_uiSystemCommand == SC_RESTORE);
+        CHECK(bar.GetSystemButton(2, FALSE)->m_uiSystemCommand == SC_CLOSE);
+        CHECK(bar.GetSystemButton(2, FALSE)->m_nStyle & TBBS_DISABLED);
+        CHECK(!bar.GetSystemButton(3, FALSE));
+        bar.SetMaximizeMode(FALSE, nullptr, FALSE);
+        CHECK(!bar.GetSystemMenu() && bar.GetSystemButtonsCount() == 0 && bar.GetCount() == 1);
+        CHECK(bar.InsertButton(CMFCToolBarButton(506, -1, L"Extra")) == 1);
+        bar.CreateFromMenu(other, FALSE);
+        CHECK(bar.GetHMenu() == other && bar.GetDefaultMenu() == original && bar.GetCount() == 1);
+        bar.CreateFromMenu(original, FALSE);
+        CHECK(bar.GetCount() == 2 && bar.GetMenuItem(1)->m_nID == 506);
+        CHECK(bar.SaveState(L"MenuOverrides", 61, 0));
+        CHECK(afxMenuHash.RemoveMenu(original));
+        CHECK(bar.RemoveButton(1) && bar.GetCount() == 1);
+        CHECK(bar.LoadState(L"MenuOverrides", 61, 0));
+        CHECK(bar.GetCount() == 2 && bar.GetMenuItem(1)->m_nID == 506);
+        CHECK(bar.RestoreOriginalState());
+        restored = bar.GetDefaultMenu();
+        CHECK(restored && restored != original && ::IsMenu(restored) && bar.loaded == restored);
+        CHECK(bar.GetHMenu() == restored && bar.GetCount() == 1 && bar.GetMenuItem(0)->m_strText == L"F");
+        CHECK(!::IsMenu(original));
+        CHECK(bar.DestroyWindow());
+    }
+    app.m_pMainWnd = nullptr;
+    CHECK(frame.Detach() == window && ::DestroyWindow(window));
+    for (auto menu : {original, other, restored}) {
+        if (menu) afxMenuHash.RemoveMenu(menu);
+        if (::IsMenu(menu)) ::DestroyMenu(menu);
+    }
+}
+
 void checkWorkspace(Manager& manager, HMENU menu) {
     CHECK(manager.LoadState(nullptr));
     CMFCPopupMenuBar stored;
@@ -343,6 +418,7 @@ int main() {
         checkWorkspace(manager, first);
         checkTracking(manager, first);
         checkMenuPage(manager, first);
+        checkMenuBar(app, resources.module);
     }
     CHECK(!::IsMenu(root));
     CString path;

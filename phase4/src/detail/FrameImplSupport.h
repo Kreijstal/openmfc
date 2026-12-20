@@ -19,5 +19,7 @@ void SetBorder(void* impl, BOOL border);
 void ApplyFullScreenBounds(void* impl, MINMAXINFO* bounds);
 void AttachMenuBar(CWnd* parent, CMFCMenuBar* bar);
 void DetachMenuBar(CMFCMenuBar* bar);
+void ReplaceDefaultMenu(CMFCMenuBar* bar, HMENU menu);
+void SetMenuBarContents(CMFCMenuBar* bar, HMENU menu, BOOL isDefault, BOOL forceUpdate);
 BOOL SetMenu(void* impl, HMENU menu, bool removeFrameMenu);
 }

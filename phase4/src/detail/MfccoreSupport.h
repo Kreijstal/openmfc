@@ -289,15 +289,6 @@ struct PopupMenuState {
 } } }
 
 namespace openmfc { namespace detail { namespace mfccore {
-struct MenuBarState {
-    CWnd* parent = nullptr;
-    HMENU menu = nullptr;
-    std::vector<CMFCToolBarButton*> items;
-    std::unordered_set<CMFCToolBarButton*> ownedItems;
-};
-} } }
-
-namespace openmfc { namespace detail { namespace mfccore {
 struct ToolBarState {
     CWnd* parent = nullptr;
     DWORD dockStyle = 0;
@@ -401,7 +392,6 @@ extern thread_local std::unordered_map<const CMFCPopupMenu*, PopupMenuState> g_p
 bool ReloadPopupItems(CMFCPopupMenu& popup, HMENU menu, bool useCache);
 } } }
 namespace openmfc { namespace detail { namespace mfccore {
-extern thread_local std::unordered_map<const CMFCMenuBar*, MenuBarState> g_menuBarStates;
 } } }
 namespace openmfc { namespace detail { namespace mfccore {
 extern thread_local std::unordered_map<const CMFCToolBar*, ToolBarState> g_toolBarStates;
@@ -450,7 +440,7 @@ void ClearPopupMenuState(const CMFCPopupMenu* pMenu);
 } } }
 
 namespace openmfc { namespace detail { namespace mfccore {
-void ClearMenuBarState(const CMFCMenuBar* pMenuBar);
+void RefreshToolbarButtons(CMFCToolBar& toolbar);
 } } }
 
 namespace openmfc { namespace detail { namespace mfccore {

@@ -1,5 +1,6 @@
 // CMFCToolBarsMenuPropertyPage — Menu tab of the toolbar customization sheet.
 #include "detail/MfccoreSupport.h"
+#include "detail/FrameImplSupport.h"
 
 #include <cstddef>
 #include <cstdint>
@@ -24,7 +25,6 @@ extern "C" int   MS_ABI impl__LoadStringW___CStringT__WV__StrTraitMFC_DLL__WV__C
 extern "C" int   MS_ABI impl__GetDocString_CDocTemplate__UEBAHAEAV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL__W4DocStringIndex_1__Z(const CDocTemplate* pThis, CString* rString, int nID);   // core/doc/CDocTemplate.cpp
 
 extern "C" void  MS_ABI impl__OnChangeHot_CMFCMenuBar__UEAAXH_Z(CMFCMenuBar* pThis, int iHot);                      // featurepack/menu/CMFCMenuBar.cpp
-extern "C" void  MS_ABI impl__CreateFromMenu_CMFCMenuBar__UEAAXPEAUHMENU____HH_Z(CMFCMenuBar* pThis, HMENU hMenu, int bDefaultMenu, int bForceUpdate);   // featurepack/menu/CMFCMenuBar.cpp
 extern "C" int   MS_ABI impl__SaveMenuBar_CMenuHash__QEAAHPEAUHMENU____PEAVCMFCToolBar___Z(CMenuHash* pThis, HMENU hMenu, CMFCToolBar* pBar);   // core/window/CMenuHash.cpp
 extern "C" int   MS_ABI impl__RemoveMenu_CMenuHash__QEAAHPEAUHMENU_____Z(CMenuHash* pThis, HMENU menu);                   // core/window/CMenuHash.cpp
 extern "C" void  MS_ABI impl__AdjustLayout_CMFCToolBar__UEAAXXZ(CMFCToolBar* pThis);                                // featurepack/toolbar/CMFCToolBar.cpp
@@ -128,9 +128,6 @@ static_assert(sizeof(CWnd) == 0xe8 && sizeof(CStatic) == 0xe8 && sizeof(CButton)
               "the plain controls are bare CWnds");
 static_assert(sizeof(CString) == 8, "one CStringT data pointer");
 static_assert(offsetof(CWnd, m_hWnd) == 0x40, "retail reads control / popup HWNDs at +0x40");
-// Retail CMFCMenuBar members (featurepack/menu/CMFCMenuBar.cpp pins them).
-constexpr int kOffMenuBarHMenu        = 0x1360;   // HMENU m_hMenu
-constexpr int kOffMenuBarDefaultMenu  = 0x1368;   // HMENU m_hDefaultMenu
 constexpr UINT kIddPropPage3 = 0x3f06;
 constexpr int  kIdcMenuDescription           = 0x407a;   // IDC_AFXBARRES_MENU_DESCRIPTION
 constexpr int  kIdcTemplIcon                 = 0x407b;   // IDC_AFXBARRES_TEMPL_ICON
@@ -155,7 +152,6 @@ constexpr UINT kIdsMenuAnimationFirst        = 0x42d6;   // IDS_AFXBARRES_MENU_A
 constexpr UINT kIdsMenuAnimationLast         = 0x42da;   // .. IDS_AFXBARRES_MENU_ANIMATION_DEFAULT (17114)
 constexpr UINT kMbYesNoQuestion              = MB_YESNO | MB_ICONQUESTION;   // the 0x24 both AfxMessageBox calls pass
 // Retail CMFCMenuBar::m_uiDefMenuResId (featurepack/menu/CMFCMenuBar.cpp pins it).
-constexpr int  kOffMenuBarDefMenuResId       = 0x1380;
 // CMFCToolBarsCustomizeDialog::m_uiFlags: retail tests +0x284 (`testb
 // $0x1,0x284(%rbx)`); featurepack/customize/CMFCToolBarsCustomizeDialog.cpp's
 // S_CustDlg pins the same offset.
@@ -322,7 +318,7 @@ extern "C" void MS_ABI impl__OnDestroy_CMFCToolBarsMenuPropertyPage__IEAAXXZ(voi
             impl__SaveMenuBar_CMenuHash__QEAAHPEAUHMENU____PEAVCMFCToolBar___Z(MenuHash(), d->m_hmenuSelected, AsToolBar(d->m_pMenuBar));
         }
         if (d->m_hmenuCurr != nullptr) {
-            impl__CreateFromMenu_CMFCMenuBar__UEAAXPEAUHMENU____HH_Z(d->m_pMenuBar, d->m_hmenuCurr, FALSE, FALSE);
+            openmfc::detail::frame::SetMenuBarContents(d->m_pMenuBar, d->m_hmenuCurr, FALSE, FALSE);
         }
         d->m_pMenuBar = nullptr;
     }
@@ -366,7 +362,7 @@ extern "C" int MS_ABI impl__OnInitDialog_CMFCToolBarsMenuPropertyPage__MEAAHXZ(v
         impl__UpdateData_CWnd__QEAAHH_Z(Self(pThis), FALSE);
     } else {
         d->m_pMenuBar->m_pMenuPage = d;
-        d->m_hmenuCurr = At<HMENU>(d->m_pMenuBar, kOffMenuBarHMenu);
+        d->m_hmenuCurr = d->m_pMenuBar->m_hMenu;
         impl__OnChangeHot_CMFCMenuBar__UEAAXH_Z(d->m_pMenuBar, -1);
         impl__SaveMenuBar_CMenuHash__QEAAHPEAUHMENU____PEAVCMFCToolBar___Z(MenuHash(), d->m_hmenuCurr, AsToolBar(d->m_pMenuBar));
 
@@ -487,7 +483,7 @@ extern "C" void MS_ABI impl__OnResetFrameMenu_CMFCToolBarsMenuPropertyPage__IEAA
         const HMENU hNewMenu = ::LoadMenu(hInst, MAKEINTRESOURCE(LOWORD(uiMenuResId)));
         if (!hNewMenu) return;
         static_cast<CMultiDocTemplate*>(pTemplate)->m_hMenuShared = hNewMenu;
-        impl__CreateFromMenu_CMFCMenuBar__UEAAXPEAUHMENU____HH_Z(d->m_pMenuBar, hNewMenu, FALSE, FALSE);
+        openmfc::detail::frame::SetMenuBarContents(d->m_pMenuBar, hNewMenu, FALSE, FALSE);
         impl__UpdateMDIChildrenMenus_CMFCMenuBar__KAXPEAVCMultiDocTemplate___Z(reinterpret_cast<CMultiDocTemplate*>(pTemplate));
         if (d->m_pParentFrame != nullptr &&
             ::SendMessage(d->m_pParentFrame->m_hWnd, impl__AFX_WM_RESETMENU__3IA, static_cast<WPARAM>(uiMenuResId), 0) != 0) {
@@ -496,17 +492,18 @@ extern "C" void MS_ABI impl__OnResetFrameMenu_CMFCToolBarsMenuPropertyPage__IEAA
         impl__SaveMenuBar_CMenuHash__QEAAHPEAUHMENU____PEAVCMFCToolBar___Z(MenuHash(), hNewMenu, pBar);
         if (hOldMenu == hMenuCurr) d->m_hmenuCurr = hNewMenu;
     } else {
-        const UINT uiResId = At<UINT>(d->m_pMenuBar, kOffMenuBarDefMenuResId);
+        const UINT uiResId = d->m_pMenuBar->m_uiDefMenuResId;
         if (uiResId != 0) {
             HINSTANCE hInst = impl__AfxFindResourceHandle__YAPEAUHINSTANCE____PEB_W0_Z(MAKEINTRESOURCEW(LOWORD(uiResId)), RT_MENU);
-            hOldMenu = At<HMENU>(d->m_pMenuBar, kOffMenuBarDefaultMenu);
+            hOldMenu = d->m_pMenuBar->m_hDefaultMenu;
             const HMENU hMenu = ::LoadMenu(hInst, MAKEINTRESOURCE(LOWORD(uiResId)));
             if (!hMenu) return;
-            impl__CreateFromMenu_CMFCMenuBar__UEAAXPEAUHMENU____HH_Z(d->m_pMenuBar, hMenu, TRUE, FALSE);
+            openmfc::detail::frame::SetMenuBarContents(d->m_pMenuBar, hMenu, TRUE, FALSE);
             if (d->m_pParentFrame != nullptr &&
                 ::SendMessage(d->m_pParentFrame->m_hWnd, impl__AFX_WM_RESETMENU__3IA, static_cast<WPARAM>(uiResId), 0) != 0) {
                 impl__AdjustLayout_CMFCToolBar__UEAAXXZ(pBar);
             }
+            openmfc::detail::frame::ReplaceDefaultMenu(d->m_pMenuBar, hMenu);
             if (d->m_pParentFrame) d->m_pParentFrame->m_retailPrefix.m_hMenuDefault = hMenu;
             impl__SaveMenuBar_CMenuHash__QEAAHPEAUHMENU____PEAVCMFCToolBar___Z(MenuHash(), hMenu, pBar);
             if (d->m_bIsDefaultMDIMenu) d->m_hmenuCurr = hMenu;
@@ -634,13 +631,13 @@ extern "C" void MS_ABI impl__OnSelchangeMenuList_CMFCToolBarsMenuPropertyPage__I
         CWinThread* pThread = impl__AfxGetThread__YAPEAVCWinThread__XZ();
         CWnd* pMain = pThread != nullptr ? impl__GetMainWnd_CWinThread__UEAAPEAVCWnd__XZ(pThread) : nullptr;
         if (pMain != nullptr) hIcon = reinterpret_cast<HICON>(::GetClassLongPtr(pMain->m_hWnd, GCLP_HICON));
-        hMenu = At<HMENU>(d->m_pMenuBar, kOffMenuBarDefaultMenu);
+        hMenu = d->m_pMenuBar->m_hDefaultMenu;
     }
     if (hMenu == nullptr) {
         ThrowInvalidArg();
         return;
     }
-    impl__CreateFromMenu_CMFCMenuBar__UEAAXPEAUHMENU____HH_Z(d->m_pMenuBar, hMenu, FALSE, FALSE);
+    openmfc::detail::frame::SetMenuBarContents(d->m_pMenuBar, hMenu, FALSE, FALSE);
     ::SendMessage(d->m_wndIcon.GetSafeHwnd(), kStmSetIcon, reinterpret_cast<WPARAM>(hIcon), 0);
     d->m_hmenuSelected = hMenu;
     impl__UpdateData_CWnd__QEAAHH_Z(Self(pThis), FALSE);
@@ -665,7 +662,7 @@ extern "C" int MS_ABI impl__SelectMenu_CMFCToolBarsMenuPropertyPage__QEAAHPEAVCD
         if (reinterpret_cast<CDocTemplate*>(::SendMessage(d->m_wndMenuesList.GetSafeHwnd(), CB_GETITEMDATA, static_cast<WPARAM>(i), 0)) != pTemplate)
             continue;
         if (!bSaveCurr) d->m_hmenuSelected = nullptr;
-        if (d->m_pMenuBar != nullptr) d->m_hmenuCurr = At<HMENU>(d->m_pMenuBar, kOffMenuBarHMenu);
+        if (d->m_pMenuBar != nullptr) d->m_hmenuCurr = d->m_pMenuBar->m_hMenu;
         ::SendMessage(d->m_wndMenuesList.GetSafeHwnd(), CB_SETCURSEL, static_cast<WPARAM>(i), 0);
         impl__OnSelchangeMenuList_CMFCToolBarsMenuPropertyPage__IEAAXXZ(pThis);
         return TRUE;
