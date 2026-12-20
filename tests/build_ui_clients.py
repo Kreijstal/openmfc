@@ -70,7 +70,8 @@ def main():
         options = flags.copy()
         libs = ['kernel32.lib', 'user32.lib', 'gdi32.lib', 'comctl32.lib', 'comdlg32.lib',
                 'shell32.lib', 'ole32.lib', 'oleaut32.lib', 'uuid.lib', 'advapi32.lib']
-        if client.startswith('featurepack_') or client in ('frame_menu', 'document_templates', 'settings_store', 'user_tools'):
+        if client.startswith('featurepack_') or client in ('frame_menu', 'winapp_ex', 'document_templates',
+                                                             'settings_store', 'user_tools'):
             libs.extend(['gdiplus.lib', 'oleacc.lib'])
         if client == 'featurepack_visual':
             libs.append('uxtheme.lib')
