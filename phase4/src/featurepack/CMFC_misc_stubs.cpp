@@ -2995,8 +2995,7 @@ extern "C" void* MS_ABI impl___AfxFindSiteOrWnd__YAPEAUCOleControlSiteOrWnd__PEA
 // Exported data object. sizeof(AFX_GLOBAL_DATA) == 720, align 8 -- agreed by three
 // independent sources: afxglobals.h (MSVC 14.51 atlmfc, measured with cl.exe), the
 // LF_STRUCTURE record in uafxcw.amd64.pdb, and the mfc140 RVA gap 0x3ba380 -> 0x3ba650
-// (?AFX_WM_ON_MOVETOTABGROUP@@3IA) == 720. Zero-initialised; AFX_GLOBAL_DATA's real
-// ctor (system metrics, sys colours, GDI objects) has no counterpart in this repo.
+// (?AFX_WM_ON_MOVETOTABGROUP@@3IA) == 720.
 extern "C" alignas(16) unsigned char MS_ABI impl__afxGlobalData__3UAFX_GLOBAL_DATA__A[720] = {};
 // Retail constructs it in the CRT dynamic initializer at RVA 0x13c0 (mfc140u):
 // `AFX_GLOBAL_DATA::AFX_GLOBAL_DATA(&afxGlobalData)` (0x6a590) then atexit of a thunk

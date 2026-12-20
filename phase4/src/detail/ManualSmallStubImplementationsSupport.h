@@ -32,9 +32,6 @@ using namespace openmfc::detail::manualsmallstubimplementations;
 
 
 namespace openmfc { namespace detail { namespace manualsmallstubimplementations {
-struct CMFCBaseToolBarObject : public CObject {};
-} } }
-namespace openmfc { namespace detail { namespace manualsmallstubimplementations {
 struct COutlookCustomizeButtonObject : public CObject {};
 } } }
 namespace openmfc { namespace detail { namespace manualsmallstubimplementations {

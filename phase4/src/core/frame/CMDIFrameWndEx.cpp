@@ -250,8 +250,8 @@ extern "C" int MS_ABI impl__InvalidateIconicBitmaps_CMDIChildWndEx__QEAAHXZ(CMDI
 // core/frame/CFrameImpl.cpp does; the Initialize/Resume/GetITaskbarList3 bodies take
 // no `this` in this tree (retail passes &afxGlobalData in rcx, which they ignore).
 extern "C" unsigned char impl__afxGlobalData__3UAFX_GLOBAL_DATA__A[720];
-extern "C" void MS_ABI impl__Initialize_AFX_GLOBAL_DATA__QEAAXXZ();
-extern "C" int MS_ABI impl__Resume_AFX_GLOBAL_DATA__QEAAHXZ();
+extern "C" void MS_ABI impl__Initialize_AFX_GLOBAL_DATA__QEAAXXZ(void*);
+extern "C" int MS_ABI impl__Resume_AFX_GLOBAL_DATA__QEAAHXZ(void*);
 extern "C" void* MS_ABI impl__GetITaskbarList3_AFX_GLOBAL_DATA__QEAAPEAUITaskbarList3__XZ();
 // CMFCPopupMenu items / CMFCToolBarMenuButton (featurepack/menu, featurepack/toolbar,
 // detail/CbarcoreSupport.cpp); the ctor thunk placement-constructs OpenMFC's class.
@@ -491,7 +491,7 @@ void SetWindowsDlgMenuText(CMDIFrameWndEx* pThis, const wchar_t* pszText) {
 void EnsureGlobalDataInitialized() {
     int* pInitialized = reinterpret_cast<int*>(impl__afxGlobalData__3UAFX_GLOBAL_DATA__A);
     if (*pInitialized == 0) {
-        impl__Initialize_AFX_GLOBAL_DATA__QEAAXXZ();
+        impl__Initialize_AFX_GLOBAL_DATA__QEAAXXZ(impl__afxGlobalData__3UAFX_GLOBAL_DATA__A);
         *pInitialized = 1;
     }
 }
@@ -1782,7 +1782,7 @@ extern "C" unsigned int MS_ABI impl__OnPowerBroadcast_CMDIFrameWndEx__IEAAII_J_Z
     __int64 result = impl__Default_CWnd__IEAA_JXZ(pThis);
     if (nPowerEvent == 7 /* PBT_APMRESUMESUSPEND */) {
         EnsureGlobalDataInitialized();
-        (void)impl__Resume_AFX_GLOBAL_DATA__QEAAHXZ();
+        (void)impl__Resume_AFX_GLOBAL_DATA__QEAAHXZ(impl__afxGlobalData__3UAFX_GLOBAL_DATA__A);
     }
     return static_cast<unsigned int>(result);
 }

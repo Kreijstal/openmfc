@@ -20,8 +20,7 @@
 #define MFC_TOOLBARS_DESC(Cls, Size, Schema, BaseDesc) \
     static CRuntimeClass* AFXAPI _openmfc_gb_##Cls() { return (BaseDesc); } \
     CRuntimeClass class##Cls = { #Cls, (Size), (Schema), nullptr, &_openmfc_gb_##Cls, nullptr, nullptr }
-extern CRuntimeClass classCMFCToolBar;
-MFC_TOOLBARS_DESC(CMFCTasksPaneToolBar, 4960, 0x00000001, &classCMFCToolBar);
+MFC_TOOLBARS_DESC(CMFCTasksPaneToolBar, 4960, 0x00000001, CMFCToolBar::GetThisClass());
 #undef MFC_TOOLBARS_DESC
 
 #define MFC_TOOLBARS_GETTERS(Cls, GetThisSym, GetRtSym) \

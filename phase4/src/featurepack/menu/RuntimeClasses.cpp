@@ -15,20 +15,6 @@
   #define MS_ABI
 #endif
 
-// m_lpszClassName, m_nObjectSize, m_wSchema, m_pfnCreateObject,
-// m_pfnGetBaseClass, m_pNextClass, m_pClassInit.
-#define MFC_TOOLBARS_DESC(Cls, Size, Schema, BaseDesc) \
-    static CRuntimeClass* AFXAPI _openmfc_gb_##Cls() { return (BaseDesc); } \
-    CRuntimeClass class##Cls = { #Cls, (Size), (Schema), nullptr, &_openmfc_gb_##Cls, nullptr, nullptr }
-extern CRuntimeClass classCMFCToolBar;
-MFC_TOOLBARS_DESC(CMFCPopupMenuBar, 5152, 0x00000001, &classCMFCToolBar);
-MFC_TOOLBARS_DESC(CMFCMenuBar, 5056, 0x80000001, &classCMFCToolBar);
-#undef MFC_TOOLBARS_DESC
-
-#define MFC_TOOLBARS_GETTERS(Cls, GetThisSym, GetRtSym) \
-    extern "C" CRuntimeClass* MS_ABI GetThisSym() { return &class##Cls; } \
-    extern "C" CRuntimeClass* MS_ABI GetRtSym(const void*) { return &class##Cls; }
-
 // OpenMFC: RTTI getters (GetThisClass / GetRuntimeClass) for 9 classes.
 // File-internal CRuntimeClass descriptors; real m_nObjectSize / m_wSchema harvested
 // from mfc140u.dll (tools/harvest). GetRuntimeClass returns the static descriptor
@@ -81,20 +67,22 @@ extern CRuntimeClass classCMFCCustomizeMenuButton;
     extern "C" CRuntimeClass* MS_ABI GetThisSym() { return &class##Cls; } \
     extern "C" CRuntimeClass* MS_ABI GetRtSym(const void*) { return &class##Cls; }
 
-#define MFC_TOOLBARS_GETTERS(Cls, GetThisSym, GetRtSym) \
-    extern "C" CRuntimeClass* MS_ABI GetThisSym() { return &class##Cls; } \
-    extern "C" CRuntimeClass* MS_ABI GetRtSym(const void*) { return &class##Cls; }
 // Symbol: ?GetThisClass@CMFCPopupMenuBar@@SAPEAUCRuntimeClass@@XZ
 // Symbol: ?GetRuntimeClass@CMFCPopupMenuBar@@UEBAPEAUCRuntimeClass@@XZ
-MFC_TOOLBARS_GETTERS(CMFCPopupMenuBar,
-           impl__GetThisClass_CMFCPopupMenuBar__SAPEAUCRuntimeClass__XZ,
-           impl__GetRuntimeClass_CMFCPopupMenuBar__UEBAPEAUCRuntimeClass__XZ)
+extern "C" CRuntimeClass* MS_ABI impl__GetThisClass_CMFCPopupMenuBar__SAPEAUCRuntimeClass__XZ() {
+    return CMFCPopupMenuBar::GetThisClass();
+}
+extern "C" CRuntimeClass* MS_ABI impl__GetRuntimeClass_CMFCPopupMenuBar__UEBAPEAUCRuntimeClass__XZ(const void*) {
+    return CMFCPopupMenuBar::GetThisClass();
+}
 // Symbol: ?GetThisClass@CMFCMenuBar@@SAPEAUCRuntimeClass@@XZ
 // Symbol: ?GetRuntimeClass@CMFCMenuBar@@UEBAPEAUCRuntimeClass@@XZ
-MFC_TOOLBARS_GETTERS(CMFCMenuBar,
-           impl__GetThisClass_CMFCMenuBar__SAPEAUCRuntimeClass__XZ,
-           impl__GetRuntimeClass_CMFCMenuBar__UEBAPEAUCRuntimeClass__XZ)
-#undef MFC_TOOLBARS_GETTERS
+extern "C" CRuntimeClass* MS_ABI impl__GetThisClass_CMFCMenuBar__SAPEAUCRuntimeClass__XZ() {
+    return CMFCMenuBar::GetThisClass();
+}
+extern "C" CRuntimeClass* MS_ABI impl__GetRuntimeClass_CMFCMenuBar__UEBAPEAUCRuntimeClass__XZ(const void*) {
+    return CMFCMenuBar::GetThisClass();
+}
 #define POPUPMENU_BUTTON_GETTERS(Cls, GetThisSym, GetRtSym) \
     extern "C" CRuntimeClass* MS_ABI GetThisSym() { return &class##Cls; } \
     extern "C" CRuntimeClass* MS_ABI GetRtSym(const void*) { return &class##Cls; }

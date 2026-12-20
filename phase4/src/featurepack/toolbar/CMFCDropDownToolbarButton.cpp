@@ -11,9 +11,6 @@ extern "C" void* impl__m_pUserImages_CMFCToolBar__1PEAVCMFCToolBarImages__EA;
 extern "C" int MS_ABI impl__SetHot_CMFCToolBar__QEAAHPEAVCMFCToolBarButton___Z(CMFCToolBar*, CMFCToolBarButton*);
 extern "C" void MS_ABI impl__SetImage_CMFCToolBarButton__UEAAXH_Z(CMFCToolBarButton*, int);
 extern "C" unsigned char impl__afxGlobalData__3UAFX_GLOBAL_DATA__A[720];
-extern CRuntimeClass classCMFCMenuBar;
-extern CRuntimeClass classCMFCPopupMenuBar;
-extern CRuntimeClass classCMFCToolBar;
 
 namespace {
 thread_local CMFCDropDownToolbarButton* heldButton = nullptr;
@@ -33,7 +30,7 @@ double RibbonScale() {
 }
 
 CMFCMenuBar* ParentMenuBar(CWnd* wnd) {
-    return wnd && (wnd->IsKindOf(&classCMFCMenuBar) || wnd->IsKindOf(CMFCMenuBar::GetThisClass()))
+    return wnd && wnd->IsKindOf(CMFCMenuBar::GetThisClass())
         ? static_cast<CMFCMenuBar*>(wnd) : nullptr;
 }
 }
@@ -109,8 +106,7 @@ BOOL CMFCDropDownToolbarButton::DropDownToolbar(CWnd* wnd) {
     if (!wnd) wnd = m_pWndParent;
     if (!m_pToolBar || m_pPopupMenu || !wnd || !wnd->m_hWnd) return FALSE;
     POINT position{m_rect.left - 1, m_rect.bottom};
-    if (m_pWndParent && (m_pWndParent->IsKindOf(&classCMFCToolBar) ||
-                         m_pWndParent->IsKindOf(CMFCToolBar::GetThisClass())) &&
+    if (m_pWndParent && m_pWndParent->IsKindOf(CMFCToolBar::GetThisClass()) &&
         !(static_cast<CMFCToolBar*>(m_pWndParent)->m_dwStyle & 0xa000))
         position = {m_rect.right + 1, m_rect.top};
     ::ClientToScreen(wnd->m_hWnd, &position);
@@ -156,8 +152,7 @@ BOOL CMFCDropDownToolbarButton::OnClick(CWnd* wnd, BOOL delay) {
     if (m_pPopupMenu) {
         ClosePopup();
     } else {
-        const bool popupBar = m_pWndParent && (m_pWndParent->IsKindOf(&classCMFCPopupMenuBar) ||
-                                                m_pWndParent->IsKindOf(CMFCPopupMenuBar::GetThisClass()));
+        const bool popupBar = m_pWndParent && m_pWndParent->IsKindOf(CMFCPopupMenuBar::GetThisClass());
         if (!delay || !popupBar || impl__m_bCustomizeMode_CMFCToolBar__1HA) DropDownToolbar(wnd);
         if (auto* menu = ParentMenuBar(m_pWndParent)) impl__SetHot_CMFCToolBar__QEAAHPEAVCMFCToolBarButton___Z(menu, this);
     }

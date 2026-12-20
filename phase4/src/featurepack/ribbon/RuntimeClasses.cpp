@@ -9,7 +9,6 @@
 
 extern CRuntimeClass classCMFCBaseAccessibleObject;
 extern CRuntimeClass classCMFCPopupMenu;
-extern CRuntimeClass classCMFCPopupMenuBar;
 extern CRuntimeClass classCMFCPropertyPage;
 extern CRuntimeClass classCMFCPropertySheet;
 extern CRuntimeClass classCMFCRibbonGalleryMenuButton;
@@ -27,7 +26,7 @@ extern CRuntimeClass classCMFCRibbonGalleryMenuButton;
     extern "C" CObject* MS_ABI impl__CreateObject_##Cls##__SAPEAVCObject__XZ(); \
     Descriptor(Cls, Size, Base, &impl__CreateObject_##Cls##__SAPEAVCObject__XZ)
 
-RIBBON_INTERNAL_CLASS(CMFCRibbonPanelMenuBar, 5520, &classCMFCPopupMenuBar, nullptr);
+RIBBON_INTERNAL_CLASS(CMFCRibbonPanelMenuBar, 5520, CMFCPopupMenuBar::GetThisClass(), nullptr);
 RIBBON_INTERNAL_CLASS(CMFCRibbonPanelMenu, 12128, &classCMFCPopupMenu, nullptr);
 RIBBON_CREATABLE(RIBBON_INTERNAL_CLASS, CMFCRibbonMiniToolBar, 12144, &classCMFCRibbonPanelMenu);
 RIBBON_CREATABLE(RIBBON_INTERNAL_CLASS, CMFCRibbonCustomizePropertyPage, 7376, &classCMFCPropertyPage);

@@ -298,6 +298,44 @@ public:
     HMENU loaded = nullptr;
 };
 
+void checkGlobalData() {
+    static_assert(sizeof(AFX_GLOBAL_DATA) == 720);
+    auto* global = GetGlobalData();
+    CHECK(global && global->m_bInitialized);
+    const auto& horizontal = CMFCMenuBar::GetMenuFont(TRUE);
+    const auto& vertical = CMFCMenuBar::GetMenuFont(FALSE);
+    CHECK(&horizontal == &global->fontRegular && &vertical == &global->fontVert);
+    CHECK(horizontal.IsKindOf(RUNTIME_CLASS(CFont)) && vertical.IsKindOf(RUNTIME_CLASS(CFont)));
+    CHECK(horizontal.GetSafeHandle() && vertical.GetSafeHandle());
+    CHECK(CFont::FromHandle(static_cast<HFONT>(horizontal.GetSafeHandle())) == &horizontal);
+    LOGFONTW saved{};
+    CHECK(::GetObjectW(horizontal.GetSafeHandle(), sizeof(saved), &saved));
+    auto changed = saved;
+    changed.lfHeight = -31;
+    CHECK(CMFCMenuBar::SetMenuFont(&changed, TRUE));
+    LOGFONTW actual{};
+    CHECK(::GetObjectW(horizontal.GetSafeHandle(), sizeof(actual), &actual) && actual.lfHeight == -31);
+    CHECK(CMFCMenuBar::SetMenuFont(&saved, TRUE));
+
+    HFONT font = nullptr;
+    {
+        AFX_GLOBAL_DATA local;
+        CHECK(!local.m_bInitialized && !local.fontRegular.GetSafeHandle());
+        CHECK(local.m_bUseBuiltIn32BitIcons && local.m_nDragFrameThicknessFloat == 4);
+        CHECK(local.m_nDragFrameThicknessDock == 3 && local.m_nAutoHideToolBarSpacing == 14);
+        CHECK(local.m_nAutoHideToolBarMargin == 4 && local.m_nCoveredMainWndClientAreaPercent == 50);
+        CHECK(local.m_nMaxToolTipWidth == -1);
+        local.Initialize();
+        CHECK(local.m_nBitsPerPixel > 0 && local.m_bEnableAccessibility);
+        CHECK(local.brBtnFace.IsKindOf(RUNTIME_CLASS(CBrush)) && local.penBarFace.IsKindOf(RUNTIME_CLASS(CPen)));
+        CHECK(local.brBtnFace.GetSafeHandle() && local.penBarFace.GetSafeHandle());
+        CHECK(local.fontRegular.IsKindOf(RUNTIME_CLASS(CFont)) && local.fontVert.GetSafeHandle());
+        font = static_cast<HFONT>(local.fontRegular.GetSafeHandle());
+        CHECK(font && font != horizontal.GetSafeHandle() && CFont::FromHandle(font) == &local.fontRegular);
+    }
+    CHECK(::GetObjectType(font) == 0 && horizontal.GetSafeHandle());
+}
+
 void checkMenuBar(TestApp& app, HINSTANCE resources) {
     struct Frame : CFrameWndEx {} frame;
     app.m_pMainWnd = &frame;
@@ -309,6 +347,25 @@ void checkMenuBar(TestApp& app, HINSTANCE resources) {
     CHECK(original && other);
     HMENU restored = nullptr;
     {
+        CMFCBaseToolBar base;
+        CHECK(base.GetRuntimeClass() == RUNTIME_CLASS(CMFCBaseToolBar));
+        CHECK(base.IsKindOf(RUNTIME_CLASS(CPane)) && !base.GetSafeHwnd());
+        CObject* plain = RUNTIME_CLASS(CMFCBaseToolBar)->CreateObject();
+        CHECK(plain && plain->GetRuntimeClass() == base.GetRuntimeClass());
+        delete plain;
+        auto* barClass = RUNTIME_CLASS(CMFCMenuBar);
+        CHECK(barClass->m_nObjectSize == sizeof(CMFCMenuBar) && barClass->m_wSchema == 0x80000001);
+        CObject* created = barClass->CreateObject();
+        CHECK(created && created->GetRuntimeClass() == barClass);
+        CHECK(created->IsKindOf(RUNTIME_CLASS(CMFCToolBar)));
+        CHECK(created->IsKindOf(RUNTIME_CLASS(CMFCBaseToolBar)));
+        delete created;
+        auto* popupClass = RUNTIME_CLASS(CMFCPopupMenuBar);
+        CHECK(popupClass->m_nObjectSize == sizeof(CMFCPopupMenuBar) && popupClass->m_wSchema == 1);
+        created = popupClass->CreateObject();
+        CHECK(created && created->GetRuntimeClass() == popupClass);
+        CHECK(created->IsKindOf(RUNTIME_CLASS(CMFCToolBar)));
+        delete created;
         BarProbe bar;
         CHECK(bar.m_pMenuButtonRTC == RUNTIME_CLASS(CMFCToolBarMenuButton));
         CHECK(bar.Create(&frame, WS_CHILD | WS_VISIBLE, 0x8100));
@@ -419,6 +476,7 @@ int main() {
         checkTracking(manager, first);
         checkMenuPage(manager, first);
         checkMenuBar(app, resources.module);
+        checkGlobalData();
     }
     CHECK(!::IsMenu(root));
     CString path;

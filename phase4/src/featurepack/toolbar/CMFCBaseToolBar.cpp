@@ -3,7 +3,6 @@
 
 #define OPENMFC_APPCORE_IMPL
 
-#include "detail/ManualSmallStubImplementationsSupport.h"
 #include "detail/MfccoreSupport.h"
 
 #include "openmfc/afxole.h"
@@ -18,30 +17,6 @@
 static_assert(offsetof(CWnd, m_hWnd) == 0x40, "CWnd::m_hWnd @0x40");
 static_assert(offsetof(CPane, m_pData) == 0x1c0, "CPane::m_pData @0x1c0");
 static_assert(offsetof(CPane, m_rectVirtual) == 0x1e0, "CPane::m_rectVirtual @0x1e0");
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
 
 // Symbol: ??1CMFCBaseToolBar@@UEAA@XZ
 // Retail (RVA 0x1c840, mfc140u) installs the CMFCBaseToolBar vftable, then
@@ -71,8 +46,7 @@ extern "C" void MS_ABI impl__OnAfterStretch_CMFCBaseToolBar__MEAAXH_Z(
     }
 }
 // Symbol: ?OnAfterChangeParent@CMFCBaseToolBar@@UEAAXPEAVCWnd@@@Z
-// disas.py's symbol map omits this export, but ordinal 8631 maps to RVA 0x27d0
-// (mfc140u), whose entry is a bare return. Keep this as an honest no-op stub.
+// Native mfc140u ordinal 8631 returns immediately at RVA 0x27d0.
 extern "C" void MS_ABI impl__OnAfterChangeParent_CMFCBaseToolBar__UEAAXPEAVCWnd___Z(
     void* pThis, void* pWnd) {
     (void)pThis;
@@ -80,7 +54,7 @@ extern "C" void MS_ABI impl__OnAfterChangeParent_CMFCBaseToolBar__UEAAXPEAVCWnd_
 }
 // Symbol: ?CreateObject@CMFCBaseToolBar@@SAPEAVCObject@@XZ
 extern "C" void* MS_ABI impl__CreateObject_CMFCBaseToolBar__SAPEAVCObject__XZ() {
-    return new (std::nothrow) CMFCBaseToolBarObject();
+    return CMFCBaseToolBar::CreateObject();
 }
 CMFCBaseToolBar::CMFCBaseToolBar() {
     std::lock_guard<std::mutex> lock(g_paneCoreStateMutex_Mfccore);
@@ -96,6 +70,6 @@ CMFCBaseToolBar::~CMFCBaseToolBar() {
 }
 // Symbol: ??0CMFCBaseToolBar@@QEAA@XZ
 // CMFCBaseToolBar::CMFCBaseToolBar()
-extern "C" void* MS_ABI impl___0CMFCBaseToolBar__QEAA_XZ() {
-    return new CMFCBaseToolBar();
+extern "C" void* MS_ABI impl___0CMFCBaseToolBar__QEAA_XZ(void* self) {
+    return ::new (self) CMFCBaseToolBar();
 }

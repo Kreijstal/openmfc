@@ -12,9 +12,6 @@ extern "C" void MS_ABI impl__OnDestroy_CFrameWnd__IEAAXXZ(CFrameWnd*);
 extern "C" CSize* MS_ABI impl__CalcSize_CMFCToolBar__UEAA_AVCSize__H_Z(CMFCToolBar*, CSize*, BOOL);
 extern "C" void MS_ABI impl__AdjustLocations_CMFCToolBar__MEAAXXZ(CMFCToolBar*);
 extern "C" BOOL impl__m_bCustomizeMode_CMFCToolBar__1HA;
-extern CRuntimeClass classCMFCMenuBar;
-extern CRuntimeClass classCMFCPopupMenuBar;
-extern CRuntimeClass classCMFCToolBar;
 
 // Symbol: ?m_strClassName@CMFCDropDownFrame@@1V?$CStringT@_WV?$StrTraitMFC_DLL@_WV?$ChTraitsCRT@_W@ATL@@@@@ATL@@A
 extern "C" CString impl__m_strClassName_CMFCDropDownFrame__1V__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL__A{};
@@ -22,7 +19,7 @@ namespace {
 CString& frameClass = impl__m_strClassName_CMFCDropDownFrame__1V__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL__A;
 CMFCToolBar* ParentToolbar(const CMFCDropDownFrame& frame) {
     auto* parent = frame.m_pParentBtn ? frame.m_pParentBtn->m_pWndParent : nullptr;
-    if (parent && (parent->IsKindOf(&classCMFCToolBar) || parent->IsKindOf(CMFCToolBar::GetThisClass())))
+    if (parent && parent->IsKindOf(CMFCToolBar::GetThisClass()))
         return static_cast<CMFCToolBar*>(parent);
     return nullptr;
 }
@@ -175,13 +172,13 @@ void CMFCDropDownFrame::PostNcDestroy() {
 
 CMFCMenuBar* CMFCDropDownFrame::GetParentMenuBar() const {
     auto* bar = m_pParentBtn ? m_pParentBtn->m_pWndParent : nullptr;
-    return bar && (bar->IsKindOf(&classCMFCMenuBar) || bar->IsKindOf(CMFCMenuBar::GetThisClass()))
+    return bar && bar->IsKindOf(CMFCMenuBar::GetThisClass())
         ? static_cast<CMFCMenuBar*>(bar) : nullptr;
 }
 
 CMFCDropDownFrame* CMFCDropDownFrame::GetParentPopupMenu() const {
     auto* bar = m_pParentBtn ? m_pParentBtn->m_pWndParent : nullptr;
-    if (!bar || (!bar->IsKindOf(&classCMFCPopupMenuBar) && !bar->IsKindOf(CMFCPopupMenuBar::GetThisClass())))
+    if (!bar || !bar->IsKindOf(CMFCPopupMenuBar::GetThisClass()))
         return nullptr;
     auto* frame = bar->GetParent();
     return frame && frame->IsKindOf(&classCMFCDropDownFrame) ? static_cast<CMFCDropDownFrame*>(frame) : nullptr;

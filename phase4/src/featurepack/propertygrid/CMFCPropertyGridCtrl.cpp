@@ -116,7 +116,7 @@ extern "C" void* MS_ABI impl__SetFocus_CWnd__QEAAPEAV1_XZ(CWnd* pThis);
 extern "C" CWnd* MS_ABI impl__FromHandle_CWnd__SAPEAV1_PEAUHWND_____Z(HWND hWnd);
 extern "C" int MS_ABI impl__SendChildNotifyLastMsg_CWnd__QEAAHPEA_J_Z(CWnd* pThis, LONGLONG* pResult);
 extern "C" int MS_ABI impl__OnNotify_CWnd__MEAAH_K_JPEA_J_Z(CWnd* pThis, WPARAM wParam, LPARAM lParam, LRESULT* pResult);
-extern "C" void MS_ABI impl__Initialize_AFX_GLOBAL_DATA__QEAAXXZ();
+extern "C" void MS_ABI impl__Initialize_AFX_GLOBAL_DATA__QEAAXXZ(void*);
 extern "C" HINSTANCE MS_ABI impl__AfxFindResourceHandle__YAPEAUHINSTANCE____PEB_W0_Z(const wchar_t* lpszResource, const wchar_t* lpszType);
 extern "C" unsigned int impl__AFX_WM_PROPERTY_CHANGED__3IA;
 extern "C" void* impl__m_pActivePopupMenu_CMFCPopupMenu__1PEAV1_EA;
@@ -289,7 +289,7 @@ inline void* GlobalDataPtr(int off) { void* v; std::memcpy(&v, GlobalDataBytes()
 inline void SetGlobalDataPtr(int off, void* v) { std::memcpy(GlobalDataBytes() + off, &v, sizeof v); }
 inline void EnsureGlobalDataInitialized() {
     if (GlobalDataInt(kGlobalDataInitGate) == 0) {
-        impl__Initialize_AFX_GLOBAL_DATA__QEAAXXZ();
+        impl__Initialize_AFX_GLOBAL_DATA__QEAAXXZ(impl__afxGlobalData__3UAFX_GLOBAL_DATA__A);
         const int one = 1;
         std::memcpy(GlobalDataBytes() + kGlobalDataInitGate, &one, sizeof one);
     }

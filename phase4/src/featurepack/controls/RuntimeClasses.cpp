@@ -99,9 +99,8 @@ MFC_MISC_CTRLS_DESC(CMFCStatusBar, 1056, 0xFFFF, &CPane::classCPane);
 #define MFC_TOOLBARS_DESC(Cls, Size, Schema, BaseDesc) \
     static CRuntimeClass* AFXAPI _openmfc_gb_##Cls() { return (BaseDesc); } \
     CRuntimeClass class##Cls = { #Cls, (Size), (Schema), nullptr, &_openmfc_gb_##Cls, nullptr, nullptr }
-extern CRuntimeClass classCMFCPopupMenuBar;
 extern "C" CObject* AFXAPI impl__CreateObject_CMFCColorBar__SAPEAVCObject__XZ();
-static CRuntimeClass* AFXAPI _openmfc_gb_CMFCColorBar() { return &classCMFCPopupMenuBar; }
+static CRuntimeClass* AFXAPI _openmfc_gb_CMFCColorBar() { return CMFCPopupMenuBar::GetThisClass(); }
 CRuntimeClass classCMFCColorBar = { "CMFCColorBar", 5384, 0x00000001,
     &impl__CreateObject_CMFCColorBar__SAPEAVCObject__XZ, &_openmfc_gb_CMFCColorBar, nullptr, nullptr };
 #undef MFC_TOOLBARS_DESC

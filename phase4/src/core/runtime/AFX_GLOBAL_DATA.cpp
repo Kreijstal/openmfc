@@ -48,59 +48,11 @@ extern "C" int MS_ABI impl__DrawTextOnGlass_AFX_GLOBAL_DATA__QEAAHPEAXPEAVCDC__H
     SetTextColor(dc->GetSafeHdc(), oldColor);
     return result;
 }
-// Symbol: ??0AFX_GLOBAL_DATA@@QEAA@XZ
-extern "C" void* MS_ABI impl___0AFX_GLOBAL_DATA__QEAA_XZ(void* pThis) {
-    return pThis;
-}
-
-// ---------------------------------------------------------------------------
-// AFX_GLOBAL_DATA lifecycle / system-state members.
-//
-// Everything below this line was transcribed from the retail disassembly with
-//   python3 <wf>/disas.py '<mangled>'   (image: mfc140.dll, the ANSI twin of the
-// mfc140u.dll OpenMFC reimplements -- function bodies are byte-identical, so the
-// control flow, member offsets and constants read out of it are correct; only the
-// RVAs differ between the two images, and every RVA quoted below is an mfc140 RVA
-// and is labelled as such).  Import slots were resolved with iat.py, never guessed.
-//
-// THE OBJECT IS A RAW BLOB.  ?afxGlobalData@@3UAFX_GLOBAL_DATA@@A is exported by
-// featurepack/CMFC_misc_stubs.cpp:3646 as a 720-byte zero-initialised array -- there
-// is no AFX_GLOBAL_DATA C++ type in OpenMFC and no constructor runs for it.  These
-// thunks therefore work against the `void* pThis` they are handed, through the
-// shadow struct `AfxGlobalData` below.  That shadow is a transcription of the retail
-// declaration (MSVC 14.51 atlmfc/include/afxglobals.h:66) with every member offset
-// pinned by a static_assert, and it agrees with the offsets ~20 other files in this
-// tree already hard-code (clrBtnFace 0x28, clrBtnShadow 0x2c, clrBtnHilite 0x30,
-// clrBtnText 0x34, fontRegular 0x1a8, fontTooltip 0x1b8, fontBold 0x1c8,
-// m_dblRibbonImageScale 0x2b8, m_bIsRibbonImageScale 0x2c0).  Four offsets are
-// confirmed a second time by the disassembly itself: GetColor (0x6bba0) reads 19
-// distinct COLORREF members whose switch labels are the COLOR_* indices, Initialize
-// (0x6a5c0) writes bIsWindows7 at 0x258, and CreateDitherBitmap (0x6b6c0) /
-// UpdateSysColors (0x6afd0) reach the object's statics at absolute 0x3ba3a8 /
-// 0x3ba3c8 / 0x3ba3e0 / 0x3ba3e4, which are afxGlobalData (mfc140 0x3ba380) + 0x28 /
-// 0x48 / 0x60 / 0x64 -- clrBtnFace, clrHilite, clrBarFace, clrBarShadow.
-//
-// DELIBERATE DEVIATION, applies to every GDI member below.  In retail the brush/pen/
-// font members are real CBrush/CPen/CFont objects and are written through
-// CGdiObject::Detach + CGdiObject::Attach, which also add/remove the handle in the
-// MFC handle map.  Here the blob has no vftable pointers and no handle map entry can
-// be meaningful, so ResetGdi() below deletes the old handle and stores the new one
-// directly.  The resulting memory image (vfptr left NULL, m_hObject at +8 of each
-// 16-byte slot) is what every other file in this tree already reads.
-// ---------------------------------------------------------------------------
 
 namespace {
-
-// CGdiObject in an x64 MSVC build: vftable pointer, then the HGDIOBJ.  sizeof == 16,
-// and CBrush / CPen / CFont / CBitmap add no members.
-struct GdiObj {
-    void*   vfptr;
-    HGDIOBJ m_hObject;
-};
-
-// Transcription of `struct AFX_GLOBAL_DATA` (afxglobals.h:66).  Member ORDER and
-// hence every offset comes from that header; the offsets marked below are the ones
-// independently confirmed by the retail disassembly.
+// afxGlobalData is exported as aligned storage. Its CRT initializer and SDK
+// stack objects both enter the same placement constructor (mfc140u 0x6a590).
+static_assert(sizeof(CBrush) == 16 && sizeof(CPen) == 16 && sizeof(CFont) == 16);
 struct AfxGlobalData {
     int      m_bInitialized;                    // 0x000  (Initialize 0x6a5c0 guards on it)
     int      m_bUseSystemFont;                  // 0x004  (UpdateFonts 0x6aaa3)
@@ -140,17 +92,17 @@ struct AfxGlobalData {
     COLORREF clrInactiveCaptionGradient;        // 0x098
     COLORREF clrActiveBorder;                   // 0x09c  (GetColor case COLOR_ACTIVEBORDER)
     COLORREF clrInactiveBorder;                 // 0x0a0  (GetColor case COLOR_INACTIVEBORDER)
-    GdiObj   brBtnFace;                         // 0x0a8
-    GdiObj   brHilite;                          // 0x0b8
-    GdiObj   brLight;                           // 0x0c8
-    GdiObj   brBlack;                           // 0x0d8
-    GdiObj   brActiveCaption;                   // 0x0e8
-    GdiObj   brInactiveCaption;                 // 0x0f8
-    GdiObj   brWindow;                          // 0x108
-    GdiObj   brBarFace;                         // 0x118
-    GdiObj   penHilite;                         // 0x128
-    GdiObj   penBarFace;                        // 0x138
-    GdiObj   penBarShadow;                      // 0x148
+    CBrush   brBtnFace;                         // 0x0a8
+    CBrush   brHilite;                          // 0x0b8
+    CBrush   brLight;                           // 0x0c8
+    CBrush   brBlack;                           // 0x0d8
+    CBrush   brActiveCaption;                   // 0x0e8
+    CBrush   brInactiveCaption;                 // 0x0f8
+    CBrush   brWindow;                          // 0x108
+    CBrush   brBarFace;                         // 0x118
+    CPen     penHilite;                         // 0x128
+    CPen     penBarFace;                        // 0x138
+    CPen     penBarShadow;                      // 0x148
     HCURSOR  m_hcurStretch;                     // 0x158
     HCURSOR  m_hcurStretchVert;                 // 0x160
     HCURSOR  m_hcurHand;                        // 0x168  (GetHandCursor 0x6c566)
@@ -162,16 +114,16 @@ struct AfxGlobalData {
     HICON    m_hiconColors;                     // 0x198
     LONG     m_sizeSmallIcon_cx;                // 0x1a0  (OnSettingChange 0x6aed9)
     LONG     m_sizeSmallIcon_cy;                // 0x1a4  (OnSettingChange 0x6aeec)
-    GdiObj   fontRegular;                       // 0x1a8
-    GdiObj   fontTooltip;                       // 0x1b8
-    GdiObj   fontBold;                          // 0x1c8
-    GdiObj   fontDefaultGUIBold;                // 0x1d8
-    GdiObj   fontUnderline;                     // 0x1e8
-    GdiObj   fontDefaultGUIUnderline;           // 0x1f8
-    GdiObj   fontVert;                          // 0x208
-    GdiObj   fontVertCaption;                   // 0x218
-    GdiObj   fontSmall;                         // 0x228
-    GdiObj   fontMarlett;                       // 0x238
+    CFont    fontRegular;                       // 0x1a8
+    CFont    fontTooltip;                       // 0x1b8
+    CFont    fontBold;                          // 0x1c8
+    CFont    fontDefaultGUIBold;                // 0x1d8
+    CFont    fontUnderline;                     // 0x1e8
+    CFont    fontDefaultGUIUnderline;           // 0x1f8
+    CFont    fontVert;                          // 0x208
+    CFont    fontVertCaption;                   // 0x218
+    CFont    fontSmall;                         // 0x228
+    CFont    fontMarlett;                       // 0x238
     RECT     m_rectVirtual;                     // 0x248  (OnSettingChange 0x6aee5)
     int      bIsWindows7;                       // 0x258  (Initialize 0x6a64a)
     int      bIsRemoteSession;                  // 0x25c  (Initialize 0x6a659)
@@ -248,21 +200,13 @@ static_assert(offsetof(AfxGlobalData, m_hinstDwmapiDLL)        == 0x2c8, "");
 
 inline AfxGlobalData* GD(void* pThis) { return static_cast<AfxGlobalData*>(pThis); }
 
-// Retail: CGdiObject::Detach() + ::DeleteObject() + CGdiObject::Attach().  See the
-// "DELIBERATE DEVIATION" note above for why the handle map step is dropped.
-inline void ResetGdi(GdiObj& o, HGDIOBJ hNew) {
-    if (o.m_hObject != nullptr) {
-        ::DeleteObject(o.m_hObject);
-        o.m_hObject = nullptr;
-    }
-    o.m_hObject = hNew;
+inline void ResetGdi(CGdiObject& object, HGDIOBJ replacement) {
+    object.DeleteObject();
+    if (replacement) object.Attach(replacement);
 }
 
-inline void DeleteGdi(GdiObj& o) {
-    if (o.m_hObject != nullptr) {
-        ::DeleteObject(o.m_hObject);
-        o.m_hObject = nullptr;
-    }
+inline void DeleteGdi(CGdiObject& object) {
+    object.DeleteObject();
 }
 
 // --- IsDwmCompositionEnabled / ResetCheckCompositionFlag file statics ------------
@@ -375,43 +319,33 @@ extern "C" CWnd* MS_ABI impl__FromHandle_CWnd__SAPEAV1_PEAUHWND_____Z(HWND hWnd)
 extern "C" void* MS_ABI impl__GetITaskbarList3_CWinApp__QEAAPEAUITaskbarList3__XZ(void* pApp);
 extern "C" unsigned char impl__afxGlobalData__3UAFX_GLOBAL_DATA__A[720];   // featurepack/CMFC_misc_stubs.cpp
 
+// Symbol: ??0AFX_GLOBAL_DATA@@QEAA@XZ
+extern "C" void* MS_ABI impl___0AFX_GLOBAL_DATA__QEAA_XZ(void* storage) {
+    if (!storage) return nullptr;
+    auto* data = ::new(storage) AfxGlobalData{};
+    data->m_nDragFrameThicknessFloat = 4;
+    data->m_nDragFrameThicknessDock = 3;
+    data->m_nAutoHideToolBarSpacing = 14;
+    data->m_nAutoHideToolBarMargin = 4;
+    data->m_nCoveredMainWndClientAreaPercent = 50;
+    data->m_nMaxToolTipWidth = -1;
+    data->m_bUseBuiltIn32BitIcons = TRUE;
+    data->m_bIsRibbonImageScale = TRUE;
+    return data;
+}
+
 // Symbol: ??1AFX_GLOBAL_DATA@@QEAA@XZ
-// Retail mfc140 0x6a6a0.  CleanUp(), then the ten CFont subobjects are destroyed in
-// reverse declaration order (0x238 fontMarlett down to 0x1a8 fontRegular), then the
-// three CPens (0x148, 0x138, 0x128), then the eight CBrushes (0x118 down to 0xa8) --
-// the last of which is the tail jump to ~CGdiObject at 0x1c7a0.  ~CGdiObject stores
-// the CGdiObject vftable and calls CGdiObject::DeleteObject, so the observable effect
-// per subobject is "delete the handle if there is one".  OpenMFC's blob has no
-// vftables to restore, so only the handle half is reproduced.
 extern "C" void MS_ABI impl___1AFX_GLOBAL_DATA__QEAA_XZ(void* pThis) {
-    if (pThis == nullptr) return;
-    AfxGlobalData* p = GD(pThis);
-
+    if (!pThis) return;
     impl__CleanUp_AFX_GLOBAL_DATA__QEAAXXZ(pThis);
+    GD(pThis)->~AfxGlobalData();
+}
 
-    DeleteGdi(p->fontMarlett);              // 0x238
-    DeleteGdi(p->fontSmall);                // 0x228
-    DeleteGdi(p->fontVertCaption);          // 0x218
-    DeleteGdi(p->fontVert);                 // 0x208
-    DeleteGdi(p->fontDefaultGUIUnderline);  // 0x1f8
-    DeleteGdi(p->fontUnderline);            // 0x1e8
-    DeleteGdi(p->fontDefaultGUIBold);       // 0x1d8
-    DeleteGdi(p->fontBold);                 // 0x1c8
-    DeleteGdi(p->fontTooltip);              // 0x1b8
-    DeleteGdi(p->fontRegular);              // 0x1a8
-
-    DeleteGdi(p->penBarShadow);             // 0x148
-    DeleteGdi(p->penBarFace);               // 0x138
-    DeleteGdi(p->penHilite);                // 0x128
-
-    DeleteGdi(p->brBarFace);                // 0x118
-    DeleteGdi(p->brWindow);                 // 0x108
-    DeleteGdi(p->brInactiveCaption);        // 0x0f8
-    DeleteGdi(p->brActiveCaption);          // 0x0e8
-    DeleteGdi(p->brBlack);                  // 0x0d8
-    DeleteGdi(p->brLight);                  // 0x0c8
-    DeleteGdi(p->brHilite);                 // 0x0b8
-    DeleteGdi(p->brBtnFace);                // 0x0a8
+namespace openmfc::detail::mfccore {
+CFont& GlobalMenuFont(BOOL horizontal) {
+    auto* data = GD(impl__afxGlobalData__3UAFX_GLOBAL_DATA__A);
+    return horizontal ? data->fontRegular : data->fontVert;
+}
 }
 
 // Symbol: ?CleanUp@AFX_GLOBAL_DATA@@QEAAXXZ
@@ -660,20 +594,8 @@ extern "C" int MS_ABI impl__GetNonClientMetrics_AFX_GLOBAL_DATA__QEAAHAEAUtagNON
 // Slots: 0x2c4688 KERNEL32!VerSetConditionMask, 0x2c4690 KERNEL32!VerifyVersionInfo,
 // 0x2c4c50 USER32!GetSystemMetrics.
 //
-// DELIBERATE DEVIATION -- `this` is ignored and the exported singleton is used.
-// Retail works on `this`.  But five in-tree callers still declare this thunk with an
-// EMPTY parameter list and call it with no argument, which leaves RCX undefined:
-// core/frame/CFrameImpl.cpp:145/310, core/frame/CMDIFrameWndEx.cpp:241/492,
-// core/frame/CMDIChildWndEx.cpp:159/256, core/frame/CMDIClientAreaWnd.cpp:167/694,
-// featurepack/propertygrid/CMFCPropertyGridCtrl.cpp:130/324.  With a body that writes
-// ~700 bytes through `this`, a stray RCX would corrupt whatever it points at.  The
-// only AFX_GLOBAL_DATA instance this DLL supports is the exported blob (the exported
-// constructor above does nothing), so every well-formed caller passes exactly that
-// address and redirecting to it changes nothing for them.  Restore `GD(pThis)` once
-// those callers pass the pointer.
 extern "C" void MS_ABI impl__Initialize_AFX_GLOBAL_DATA__QEAAXXZ(void* pThis) {
-    (void)pThis;
-    pThis = impl__afxGlobalData__3UAFX_GLOBAL_DATA__A;
+    if (!pThis) return;
     AfxGlobalData* p = GD(pThis);
     if (p->m_bInitialized) return;                            // 0x6a5db
 
@@ -793,15 +715,8 @@ extern "C" void MS_ABI impl__ResetCheckCompositionFlag_AFX_GLOBAL_DATA__QEAAXXZ(
 // data this tree already defines (visualmanager/StaticData.cpp:34, core/runtime/
 // StaticData.cpp:54).
 //
-// CALLER MISMATCH: the mangled name is __thiscall so this thunk takes pThis, but
-// core/frame/CMDIFrameWndEx.cpp:242 forward declares it with an EMPTY parameter list
-// and calls it with no argument at line 1945, which leaves RCX undefined.  A null
-// check cannot catch a non-null garbage RCX, so -- exactly as in Initialize above and
-// for the same reason -- `this` is ignored and the exported singleton is used.  Restore
-// `GD(pThis)` once that caller passes the pointer.
 extern "C" int MS_ABI impl__Resume_AFX_GLOBAL_DATA__QEAAHXZ(void* pThis) {
-    (void)pThis;
-    pThis = impl__afxGlobalData__3UAFX_GLOBAL_DATA__A;
+    if (!pThis) return FALSE;
     if (GD(pThis)->m_bEnableAccessibility) {
         GD(pThis)->m_bEnableAccessibility = TRUE;             // 0x6c596: normalises to 1
     }

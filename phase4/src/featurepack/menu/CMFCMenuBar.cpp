@@ -209,20 +209,6 @@ inline HWND OwnerHwnd(const void* pThis) {
     return bar->m_hWndOwner ? bar->m_hWndOwner : ::GetParent(bar->GetSafeHwnd());
 }
 
-// Mirror of CList<CObject*, CObject*>::CNode (include/openmfc/afx.h), the node
-// a CObList::POSITION points at; used to walk GetAllToolbars() from this
-// translation unit (the pattern featurepack/visualmanager/CMFCVisualManager.cpp uses).
-struct MenuBarObNode {
-    MenuBarObNode* pNext;
-    MenuBarObNode* pPrev;
-    CObject*       data;
-};
-static_assert(sizeof(CObList::POSITION) == sizeof(void*), "POSITION is one pointer");
-inline const MenuBarObNode* ObNodeFromPos(CObList::POSITION pos) {
-    const MenuBarObNode* p = nullptr;
-    std::memcpy(&p, &pos, sizeof(p));
-    return p;
-}
 } // namespace
 
 // Symbol: ?Create@CMFCMenuBar@@UEAAHPEAVCWnd@@KI@Z
@@ -416,8 +402,9 @@ void CMFCMenuBar::AdjustLocations() {
     std::lock_guard<std::mutex> lock(g_paneCoreStateMutex_Mfccore);
     g_paneCoreState_Mfccore[this].recentRect = CRect(0, 0, width, height);
 }
-CFont& CMFCMenuBar::GetMenuFont(BOOL) {
-    return EnsureMenuFont_Mfccore();
+CFont& CMFCMenuBar::GetMenuFont(BOOL horizontal) {
+    EnsureGlobalDataInitialized();
+    return GlobalMenuFont(horizontal);
 }
 
 // ===========================================================================
@@ -1425,31 +1412,22 @@ extern "C" void MS_ABI impl__SetMenuButtonRTC_CMFCMenuBar__QEAAXPEAUCRuntimeClas
 // Symbol: ?SetMenuFont@CMFCMenuBar@@SAHPEAUtagLOGFONTW@@H@Z
 extern "C" int MS_ABI impl__SetMenuFont_CMFCMenuBar__SAHPEAUtagLOGFONTW__H_Z(LOGFONTW* lpLogFont, int bHorz) {
     EnsureGlobalDataInitialized();
-    if (!impl__SetMenuFont_AFX_GLOBAL_DATA__QEAAHPEAUtagLOGFONTW__H_Z(impl__afxGlobalData__3UAFX_GLOBAL_DATA__A, lpLogFont, bHorz)) {
-        return FALSE;
+    if (!impl__SetMenuFont_AFX_GLOBAL_DATA__QEAAHPEAUtagLOGFONTW__H_Z(
+            impl__afxGlobalData__3UAFX_GLOBAL_DATA__A, lpLogFont, bHorz)) return FALSE;
+    const auto* bars = impl__GetAllToolbars_CMFCToolBar__SAAEBVCObList__XZ();
+    if (!bars) return TRUE;
+    // AdjustLayout can recreate toolbar windows and repopulate the list.
+    std::vector<HWND> windows;
+    for (auto pos = bars->GetHeadPosition(); pos != nullptr;) {
+        auto* bar = static_cast<CMFCToolBar*>(bars->GetNext(pos));
+        if (!bar) impl__AfxThrowInvalidArgException__YAXXZ();
+        if (bar && bar->GetSafeHwnd()) windows.push_back(bar->GetSafeHwnd());
     }
-    const CObList* pList = impl__GetAllToolbars_CMFCToolBar__SAAEBVCObList__XZ();
-    if (pList == nullptr) return TRUE;
-    std::size_t n = 0;
-    for (const MenuBarObNode* p = ObNodeFromPos(pList->FindIndex(0)); p != nullptr; p = p->pNext) ++n;
-    if (n == 0) return TRUE;
-    CMFCToolBar** bars = static_cast<CMFCToolBar**>(std::malloc(n * sizeof(CMFCToolBar*)));
-    if (bars == nullptr) return TRUE;
-    std::size_t count = 0;
-    for (const MenuBarObNode* p = ObNodeFromPos(pList->FindIndex(0)); p != nullptr && count < n; p = p->pNext) {
-        if (p->data == nullptr) {   // retail: AfxThrowInvalidArgException()
-            impl__AfxThrowInvalidArgException__YAXXZ();
-            std::free(bars);
-            return TRUE;
-        }
-        bars[count++] = static_cast<CMFCToolBar*>(p->data);
+    for (auto window : windows) {
+        auto* bar = static_cast<CWnd*>(CWnd::FromHandlePermanent(window));
+        if (bar && bar->IsKindOf(RUNTIME_CLASS(CMFCToolBar)))
+            impl__AdjustLayout_CMFCToolBar__UEAAXXZ(static_cast<CMFCToolBar*>(bar));
     }
-    for (std::size_t i = 0; i < count; ++i) {
-        if (impl__FromHandlePermanent_CWnd__SAPEAV1_PEAUHWND_____Z(HWndOf(bars[i])) != nullptr) {
-            impl__AdjustLayout_CMFCToolBar__UEAAXXZ(bars[i]);
-        }
-    }
-    std::free(bars);
     return TRUE;
 }
 

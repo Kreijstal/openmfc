@@ -420,9 +420,7 @@ extern BOOL g_forceMenuFocus;
 namespace openmfc { namespace detail { namespace mfccore {
 extern BOOL g_showAllAccelerators;
 } } }
-extern unsigned char g_menuFontStorage[sizeof(CFont)];
 namespace openmfc { namespace detail { namespace mfccore {
-extern CFont* g_menuFontPtr;
 } } }
 namespace openmfc { namespace detail { namespace mfccore {
 extern COLORREF g_visualAccentColor;
@@ -519,7 +517,7 @@ void ImportMenuIntoPopupItems(HMENU hMenu, std::vector<CMFCToolBarMenuButton*>& 
 } } }
 
 namespace openmfc { namespace detail { namespace mfccore {
-CFont& EnsureMenuFont_Mfccore();
+CFont& GlobalMenuFont(BOOL horizontal);
 } } }
 
 namespace openmfc { namespace detail { namespace mfccore {

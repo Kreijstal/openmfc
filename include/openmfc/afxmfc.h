@@ -1111,14 +1111,14 @@ protected:
 // adds no data of its own, but it must exist for the RTTI base chain and for
 // anything that up-casts through it.
 class CMFCBaseToolBar : public CPane {
-    DECLARE_DYNAMIC(CMFCBaseToolBar)
+    DECLARE_DYNCREATE(CMFCBaseToolBar)
 public:
     CMFCBaseToolBar();
     virtual ~CMFCBaseToolBar();
 };  // sizeof 1016, same as CPane
 
 class CMFCToolBar : public CMFCBaseToolBar {
-    DECLARE_DYNAMIC(CMFCToolBar)
+    DECLARE_SERIAL(CMFCToolBar)
 public:
     CMFCToolBar();
     virtual ~CMFCToolBar();
@@ -1237,7 +1237,7 @@ public:
 // CMFCMenuBar - Feature Pack menu bar
 //=============================================================================
 class CMFCMenuBar : public CMFCToolBar {
-    DECLARE_DYNAMIC(CMFCMenuBar)
+    DECLARE_SERIAL(CMFCMenuBar)
 public:
     CMFCMenuBar();
     virtual ~CMFCMenuBar();
@@ -1786,7 +1786,7 @@ extern template class MenuMap<HMENU, HANDLE>;
 // CMFCPopupMenuBar - Toolbar hosted inside popup menus
 //=============================================================================
 class CMFCPopupMenuBar : public CMFCToolBar {
-    DECLARE_DYNAMIC(CMFCPopupMenuBar)
+    DECLARE_SERIAL(CMFCPopupMenuBar)
 public:
     CMFCPopupMenuBar();
     virtual ~CMFCPopupMenuBar();

@@ -20,13 +20,11 @@
 #define MFC_TOOLBARS_DESC(Cls, Size, Schema, BaseDesc) \
     static CRuntimeClass* AFXAPI _openmfc_gb_##Cls() { return (BaseDesc); } \
     CRuntimeClass class##Cls = { #Cls, (Size), (Schema), nullptr, &_openmfc_gb_##Cls, nullptr, nullptr }
-MFC_TOOLBARS_DESC(CMFCBaseToolBar, 1016, 0xFFFF, &CPane::classCPane);
-MFC_TOOLBARS_DESC(CMFCToolBar, 4944, 0x80000001, &classCMFCBaseToolBar);
 extern "C" CObject* MS_ABI impl__CreateObject_CMFCDropDownToolBar__SAPEAVCObject__XZ();
-static CRuntimeClass* AFXAPI _openmfc_gb_CMFCDropDownToolBar() { return &classCMFCToolBar; }
+static CRuntimeClass* AFXAPI _openmfc_gb_CMFCDropDownToolBar() { return CMFCToolBar::GetThisClass(); }
 CRuntimeClass classCMFCDropDownToolBar = {"CMFCDropDownToolBar", 4944, 0x00000001,
     &impl__CreateObject_CMFCDropDownToolBar__SAPEAVCObject__XZ, &_openmfc_gb_CMFCDropDownToolBar, nullptr, nullptr};
-MFC_TOOLBARS_DESC(CMFCPrintPreviewToolBar, 4944, 0xFFFF, &classCMFCToolBar);
+MFC_TOOLBARS_DESC(CMFCPrintPreviewToolBar, 4944, 0xFFFF, CMFCToolBar::GetThisClass());
 #undef MFC_TOOLBARS_DESC
 
 #define MFC_TOOLBARS_GETTERS(Cls, GetThisSym, GetRtSym) \
@@ -101,14 +99,20 @@ TOOLBAR_BUTTONS_DESC(CTasksPaneNavigateButton, 136, 0x00000001, CMFCToolBarButto
     extern "C" CRuntimeClass* MS_ABI GetRtSym(const void*) { return &class##Cls; }
 // Symbol: ?GetThisClass@CMFCBaseToolBar@@SAPEAUCRuntimeClass@@XZ
 // Symbol: ?GetRuntimeClass@CMFCBaseToolBar@@UEBAPEAUCRuntimeClass@@XZ
-MFC_TOOLBARS_GETTERS(CMFCBaseToolBar,
-           impl__GetThisClass_CMFCBaseToolBar__SAPEAUCRuntimeClass__XZ,
-           impl__GetRuntimeClass_CMFCBaseToolBar__UEBAPEAUCRuntimeClass__XZ)
+extern "C" CRuntimeClass* MS_ABI impl__GetThisClass_CMFCBaseToolBar__SAPEAUCRuntimeClass__XZ() {
+    return CMFCBaseToolBar::GetThisClass();
+}
+extern "C" CRuntimeClass* MS_ABI impl__GetRuntimeClass_CMFCBaseToolBar__UEBAPEAUCRuntimeClass__XZ(const void*) {
+    return CMFCBaseToolBar::GetThisClass();
+}
 // Symbol: ?GetThisClass@CMFCToolBar@@SAPEAUCRuntimeClass@@XZ
 // Symbol: ?GetRuntimeClass@CMFCToolBar@@UEBAPEAUCRuntimeClass@@XZ
-MFC_TOOLBARS_GETTERS(CMFCToolBar,
-           impl__GetThisClass_CMFCToolBar__SAPEAUCRuntimeClass__XZ,
-           impl__GetRuntimeClass_CMFCToolBar__UEBAPEAUCRuntimeClass__XZ)
+extern "C" CRuntimeClass* MS_ABI impl__GetThisClass_CMFCToolBar__SAPEAUCRuntimeClass__XZ() {
+    return CMFCToolBar::GetThisClass();
+}
+extern "C" CRuntimeClass* MS_ABI impl__GetRuntimeClass_CMFCToolBar__UEBAPEAUCRuntimeClass__XZ(const void*) {
+    return CMFCToolBar::GetThisClass();
+}
 // Symbol: ?GetThisClass@CMFCDropDownToolBar@@SAPEAUCRuntimeClass@@XZ
 // Symbol: ?GetRuntimeClass@CMFCDropDownToolBar@@UEBAPEAUCRuntimeClass@@XZ
 MFC_TOOLBARS_GETTERS(CMFCDropDownToolBar,

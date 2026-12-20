@@ -2,7 +2,6 @@
 #include "MenuTearOffSupport.h"
 
 IMPLEMENT_DYNCREATE(CMFCVisualManager, CObject)
-alignas(CFont) unsigned char g_menuFontStorage[sizeof(CFont)] = {};
 IMPLEMENT_DYNCREATE(CMFCVisualManagerOffice2003, CMFCVisualManagerOfficeXP)
 IMPLEMENT_DYNCREATE(CMFCVisualManagerOffice2007, CMFCVisualManagerOffice2003)
 IMPLEMENT_DYNCREATE(CMFCVisualManagerOfficeXP, CMFCVisualManager)
@@ -19,9 +18,9 @@ IMPLEMENT_DYNAMIC(CBaseTabbedPane, CDockablePane)
 IMPLEMENT_SERIAL(CTabbedPane, CBaseTabbedPane, 0x80000002)
 IMPLEMENT_SERIAL(CUserTool, CObject, 0x80000001)
 IMPLEMENT_DYNAMIC(CUserToolsManager, CObject)
-IMPLEMENT_DYNAMIC(CMFCBaseToolBar, CPane)
-IMPLEMENT_DYNAMIC(CMFCToolBar, CMFCBaseToolBar)
-IMPLEMENT_DYNAMIC(CMFCMenuBar, CMFCToolBar)
+IMPLEMENT_DYNCREATE(CMFCBaseToolBar, CPane)
+IMPLEMENT_SERIAL(CMFCToolBar, CMFCBaseToolBar, VERSIONABLE_SCHEMA | 1)
+IMPLEMENT_SERIAL(CMFCMenuBar, CMFCToolBar, VERSIONABLE_SCHEMA | 1)
 IMPLEMENT_DYNAMIC(CMFCRibbonBar, CPane)
 static_assert(sizeof(CMFCRibbonBar) == 8400, "CMFCRibbonBar sizeof 8400");
 static_assert(offsetof(CMFCRibbonBar, m_nTabsHeight) == 1016, "m_nTabsHeight @1016");
@@ -49,7 +48,7 @@ static_assert(offsetof(CMFCRibbonBar, m_bWindows7Look) == 8392, "m_bWindows7Look
 IMPLEMENT_DYNAMIC(CMiniFrameWnd, CFrameWnd)
 IMPLEMENT_DYNAMIC(CMFCButton, CButton)
 IMPLEMENT_DYNAMIC(CMFCPopupMenu, CMiniFrameWnd)
-IMPLEMENT_DYNAMIC(CMFCPopupMenuBar, CMFCToolBar)
+IMPLEMENT_SERIAL(CMFCPopupMenuBar, CMFCToolBar, 1)
 IMPLEMENT_DYNAMIC(CMFCBaseTabCtrl, CWnd)
 IMPLEMENT_DYNCREATE(CMFCTabCtrl, CMFCBaseTabCtrl)
 void SetPropertyGridOwnerRecursive(CMFCPropertyGridProperty* pProp, CMFCPropertyGridCtrl* pOwner) {
@@ -166,7 +165,6 @@ thread_local std::unordered_map<const CTooltipManager*, TooltipManagerState> g_t
 thread_local std::unordered_map<const CMFCBaseTabCtrl*, TabCtrlState> g_tabCtrlStates;
 BOOL g_forceMenuFocus = FALSE;
 BOOL g_showAllAccelerators = FALSE;
-CFont* g_menuFontPtr = nullptr;
 COLORREF g_visualAccentColor = RGB(0, 120, 215);
 COLORREF g_visualBackgroundColor = RGB(240, 240, 240);
 COLORREF g_visualBorderColor = RGB(160, 160, 160);
@@ -514,13 +512,6 @@ void ImportMenuIntoPopupItems(HMENU hMenu, std::vector<CMFCToolBarMenuButton*>& 
         items.push_back(button);
         ownedItems.insert(button);
     }
-}
-CFont& EnsureMenuFont_Mfccore() {
-    if (!g_menuFontPtr) {
-        g_menuFontPtr = reinterpret_cast<CFont*>(g_menuFontStorage);
-        g_menuFontPtr->m_hObject = nullptr;
-    }
-    return *g_menuFontPtr;
 }
 std::wstring WideKey(const wchar_t* value) {
     return value ? std::wstring(value) : std::wstring();
