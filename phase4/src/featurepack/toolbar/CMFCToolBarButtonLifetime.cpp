@@ -35,6 +35,6 @@ CMFCToolBarButton::CMFCToolBarButton(UINT uiCmdID, int iImage, const wchar_t* lp
     if (lpszText) m_strText = lpszText;
     m_bUserButton = bUserButton;
     m_bLocked = bLocked;
-    if (bUserButton) m_iUserImage = iImage; else m_iImage = iImage;
+    SetImage(iImage);
 }
 CMFCToolBarButton::~CMFCToolBarButton() {}

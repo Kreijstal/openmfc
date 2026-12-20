@@ -283,6 +283,42 @@ void CheckUsage() {
     CMFCToolBar::AddCommandUsage(201);
     CHECK(!CMFCToolBar::IsCommandRarelyUsed(201));
 }
+
+__declspec(noinline) void CheckButtonDispatch(CMFCToolBarButton& button, CMFCToolBarButton& other) {
+    CHECK(button.CompareWith(other));
+    button.SetStyle(TBBS_DISABLED);
+    CHECK(button.m_nStyle == TBBS_DISABLED);
+    button.SetImage(26);
+    CHECK(button.GetImage() == 26 && GetCmdMgr()->GetCmdImage(button.m_nID, FALSE) == 26);
+    other.SetImage(-1);
+    CHECK(other.GetImage() == 26);
+    button.SetRect(CRect(1, 2, 20, 23));
+    CHECK(button.GetInvalidateRect() == button.Rect());
+    CHECK(button.GetAccCount() == 1);
+    button.SetStyle(TBBS_SEPARATOR);
+    CHECK(button.GetAccCount() == 0);
+    CHECK(!button.IsOwnerOf(nullptr) && !button.HasFocus());
+}
+
+void CheckToolbarButtons() {
+    CMFCToolBarButton first(410, 7, L"First"), second(410, -1, L"Second");
+    CHECK(second.GetImage() == 7);
+    CheckButtonDispatch(first, second);
+    HMENU one = ::CreatePopupMenu(), two = ::CreatePopupMenu();
+    CHECK(one && two);
+    CHECK(::AppendMenuW(one, MF_STRING, 101, L"Before"));
+    CHECK(::AppendMenuW(two, MF_STRING, 101, L"After"));
+    {
+        CMFCToolBarMenuButton left(UINT(-1), one, -1, L"Left");
+        CMFCToolBarMenuButton right(UINT(-1), two, -1, L"Right");
+        CHECK(left.CompareWith(right) && right.CompareWith(left));
+        CHECK(::AppendMenuW(two, MF_STRING, 102, L"Inserted"));
+        right.CreateFromMenu(two);
+        CHECK(!left.CompareWith(right));
+    }
+    ::DestroyMenu(one);
+    ::DestroyMenu(two);
+}
 } // namespace
 
 int main() {
@@ -296,5 +332,6 @@ int main() {
     CheckDropDown(frame);
     CheckToolbarResources(frame);
     CheckUsage();
+    CheckToolbarButtons();
     std::puts("Feature pack menu tests passed");
 }

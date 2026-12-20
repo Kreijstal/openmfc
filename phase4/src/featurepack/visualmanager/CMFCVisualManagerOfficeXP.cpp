@@ -466,50 +466,6 @@ inline COLORREF XPHighlightColor() { return XP_Colors().c118; }
 // at +0x160 is ::CreateSolidBrush of it, made at 0x1ac8ed.
 inline COLORREF XPBarBkgndColor() { return XP_Colors().c108; }
 
-// CMFCToolBarButton::IsEditable() -- the virtual retail dispatches at 0x1b05b4
-// (vtable byte offset 0xd0, slot 26).  It is not exported, so it is transcribed
-// here from the retail body itself rather than dispatched to.
-//
-// Do NOT dispatch this through the object's vptr.  The MSVC-shaped 53-entry
-// vtable in phase4/src/detail/CMFCToolBarButtonSupport.cpp is never installed on
-// anything: OpenMFC_PatchToolBarButtonVtable has no caller anywhere in the tree
-// (its own header comment claiming "called from the exported ctors" is stale),
-// and the exported constructor -- impl___0CMFCToolBarButton__QEAA_XZ in
-// phase4/src/featurepack/toolbar/Thunks.cpp -- placement-news a mingw-built
-// CMFCToolBarButton, whose Itanium-ABI vtable has six entries
-// (GetRuntimeClass, the two dtor slots, Serialize, AssertValid, Dump).  Reading
-// index 26 of that would be 208 bytes past the end of the vtable and calling
-// the result would be an indirect call into unrelated data.
-//
-// Retail's slot-26 body is at 0x23820 (reached from the CMFCToolBarButton vtable
-// at image address 0x180313e98, which ??0CMFCToolBarButton@@QEAA@XZ installs at
-// 0x15a530).  It reads only m_nID (+0x24) and returns FALSE for the reserved
-// command-ID ranges, TRUE otherwise:
-//     UINT id = m_nID;                                  // 0x23824
-//     if (id - 0xe110 <= 0x0f)  return FALSE;           // 0x23827..0x23830
-//     if (id - 0xf000 <= 0x1ef) return FALSE;           // 0x23832..0x2383d
-//     if ((int)id >= 0xff00)    return FALSE;           // 0x2383f..0x23845
-//     if (id - 0xe210 <= 0x0f)  return FALSE;           // 0x23847..0x23850
-//     ... two further "reserved command" lookups (a global object at 0x3b7110
-//     whose +0x40 field is compared against id, and a list walk over the global
-//     at 0x3ab0c8 via the helper at 0x11f3c) ...
-//     return TRUE;                                      // 0x23874
-// The two global lookups are omitted: OpenMFC has neither table, and both can
-// only turn a TRUE into a FALSE, so omitting them cannot make a button that
-// retail treats as editable be treated as non-editable here.
-// (m_nID is at +0x24 == 36 in OpenMFC's CMFCToolBarButton too -- see the
-// harvested layout in include/openmfc/afxmfc.h.)
-inline int XP_Button_IsEditable(const CMFCToolBarButton* pButton)
-{
-    if (pButton == nullptr) return 0;
-    const unsigned int id = pButton->m_nID;
-    if (static_cast<unsigned int>(id - 0xe110u) <= 0x0fu)  return 0;
-    if (static_cast<unsigned int>(id - 0xf000u) <= 0x1efu) return 0;
-    if (static_cast<int>(id) >= 0xff00)                    return 0;
-    if (static_cast<unsigned int>(id - 0xe210u) <= 0x0fu)  return 0;
-    return 1;
-}
-
 inline HDC XP_Hdc(CDC* pDC) { return pDC ? pDC->GetSafeHdc() : nullptr; }
 
 inline RECT XP_ToRECT(const CRect& r) { return RECT{ r.left, r.top, r.right, r.bottom }; }
@@ -1293,11 +1249,6 @@ extern "C" void MS_ABI impl__GetSmartDockingBaseGuideColors_CMFCVisualManagerOff
 // AFX_BUTTON_STATE value 2, exactly as CMFCVisualManager.cpp does in this repo.
 // Deviation: retail dereferences pButton unconditionally; the null guards here
 // are OpenMFC's.
-// Deviation: pButton->IsEditable() is not dispatched through the object's vptr
-// -- see XP_Button_IsEditable at the top of this file for why that would be an
-// out-of-bounds indirect call here.  It is transcribed from the retail body at
-// 0x23820 instead, minus that body's two reserved-command global lookups, which
-// can only widen the "not editable" set.
 // Symbol: ?GetToolbarButtonTextColor@CMFCVisualManagerOfficeXP@@MEAAKPEAVCMFCToolBarButton@@W4AFX_BUTTON_STATE@CMFCVisualManager@@@Z
 extern "C" unsigned long MS_ABI impl__GetToolbarButtonTextColor_CMFCVisualManagerOfficeXP__MEAAKPEAVCMFCToolBarButton__W4AFX_BUTTON_STATE_CMFCVisualManager___Z(
     CMFCVisualManagerOfficeXP* pThis, CMFCToolBarButton* pButton, int state)
@@ -1310,7 +1261,7 @@ extern "C" unsigned long MS_ABI impl__GetToolbarButtonTextColor_CMFCVisualManage
 
     const bool bDisabled =
         (impl__m_bCustomizeMode_CMFCToolBar__1HA != 0)
-            ? (XP_Button_IsEditable(pButton) == 0)
+            ? !pButton->IsEditable()
             : ((pButton->m_nStyle & 0x00040000u) != 0);
 
     if (impl__IsKindOf_CObject__QEBAHPEBUCRuntimeClass___Z(

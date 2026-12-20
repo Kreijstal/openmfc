@@ -317,11 +317,22 @@ void CMFCToolBarMenuButton::CopyFrom(const CMFCToolBarButton& src) {
         SetTearOff(menuSrc.GetTearOff());
     }
 }
-int CMFCToolBarMenuButton::CompareWith(const CMFCToolBarButton& other) const {
-    if (m_nID != other.m_nID) {
-        return m_nID < other.m_nID ? -1 : 1;
+namespace {
+bool SameMenuItems(HMENU left, HMENU right) {
+    if (left == right) return true;
+    const int count = left ? ::GetMenuItemCount(left) : 0;
+    if (count < 0 || count != (right ? ::GetMenuItemCount(right) : 0)) return false;
+    for (int i = 0; i < count; ++i) {
+        if (::GetMenuItemID(left, i) != ::GetMenuItemID(right, i) ||
+            !SameMenuItems(::GetSubMenu(left, i), ::GetSubMenu(right, i))) return false;
     }
-    return m_strText.Compare(other.m_strText);
+    return true;
+}
+}
+
+BOOL CMFCToolBarMenuButton::CompareWith(const CMFCToolBarButton& other) const {
+    if (m_nID != other.m_nID || !other.IsKindOf(RUNTIME_CLASS(CMFCToolBarMenuButton))) return FALSE;
+    return SameMenuItems(m_hMenu, static_cast<const CMFCToolBarMenuButton&>(other).m_hMenu);
 }
 // Retail RVA 0x1761c0 (mfc140u), fully transcribed:
 //     if (!afxGlobalData.<+0>) { afxGlobalData.Initialize(); <+0> = 1; }
@@ -1030,4 +1041,35 @@ void CMFCToolBarMenuButton::SetTearOff(UINT id) {
 // Symbol: ?SetTearOff@CMFCToolBarMenuButton@@UEAAXI@Z
 extern "C" void MS_ABI impl__SetTearOff_CMFCToolBarMenuButton__UEAAXI_Z(CMFCToolBarMenuButton* button, UINT id) {
     if (button) button->CMFCToolBarMenuButton::SetTearOff(id);
+}
+
+BOOL CMFCToolBarMenuButton::OnClick(CWnd* parent, BOOL delay) {
+    return impl__OnClick_CMFCToolBarMenuButton__UEAAHPEAVCWnd__H_Z(this, parent, delay);
+}
+void CMFCToolBarMenuButton::OnChangeParentWnd(CWnd* parent) {
+    impl__OnChangeParentWnd_CMFCToolBarMenuButton__UEAAXPEAVCWnd___Z(this, parent);
+}
+void CMFCToolBarMenuButton::OnCancelMode() {
+    impl__OnCancelMode_CMFCToolBarMenuButton__UEAAXXZ(this);
+}
+int CMFCToolBarMenuButton::OnDrawOnCustomizeList(CDC* dc, const CRect& bounds, BOOL selected) {
+    return impl__OnDrawOnCustomizeList_CMFCToolBarMenuButton__UEAAHPEAVCDC__AEBVCRect__H_Z(this, dc, &bounds, selected);
+}
+CMFCPopupMenu* CMFCToolBarMenuButton::CreatePopupMenu() {
+    return new CMFCPopupMenu;
+}
+BOOL CMFCToolBarMenuButton::OnBeforeDrag() const {
+    return impl__OnBeforeDrag_CMFCToolBarMenuButton__UEBAHXZ(this);
+}
+void CMFCToolBarMenuButton::SaveBarState() {
+    impl__SaveBarState_CMFCToolBarMenuButton__UEAAXXZ(this);
+}
+void CMFCToolBarMenuButton::SetRadio() {
+    impl__SetRadio_CMFCToolBarMenuButton__UEAAXXZ(this);
+}
+void CMFCToolBarMenuButton::ResetImageToDefault() {
+    impl__ResetImageToDefault_CMFCToolBarMenuButton__UEAAXXZ(this);
+}
+BOOL CMFCToolBarMenuButton::SetACCData(CWnd* parent, CAccessibilityData& data) {
+    return impl__SetACCData_CMFCToolBarMenuButton__UEAAHPEAVCWnd__AEAVCAccessibilityData___Z(this, parent, &data);
 }

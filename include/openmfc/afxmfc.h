@@ -825,6 +825,7 @@ protected:
 //=============================================================================
 // CMFCToolBarButton
 //=============================================================================
+class CToolTipCtrl;
 class CMFCToolBarButton : public CObject {
     DECLARE_SERIAL(CMFCToolBarButton)
 public:
@@ -868,6 +869,38 @@ public:
     virtual BOOL IsDroppedDown() const { return FALSE; }
     virtual BOOL OnBeforeDrag() const { return TRUE; }
     virtual BOOL OnBeforeDrop(CMFCToolBar*) { return TRUE; }
+    virtual BOOL OnToolHitTest(const CWnd* window, TOOLINFOW* info);
+    virtual void SaveBarState() {}
+    virtual void OnShow(BOOL) {}
+    virtual const CRect GetInvalidateRect() const { return m_rect; }
+    virtual void SetStyle(UINT style) { m_nStyle = style; }
+    virtual void ResetImageToDefault();
+    virtual BOOL CompareWith(const CMFCToolBarButton& other) const { return m_nID == other.m_nID; }
+    virtual void EnableWindow(BOOL enable = TRUE) {
+        if (HWND window = GetHwnd()) ::EnableWindow(window, enable);
+    }
+    virtual BOOL IsWindowVisible() {
+        HWND window = GetHwnd();
+        return window && (::GetWindowLongW(window, GWL_STYLE) & WS_VISIBLE);
+    }
+    virtual BOOL IsOwnerOf(HWND window) {
+        HWND control = GetHwnd();
+        return control && (control == window || ::IsChild(control, window));
+    }
+    virtual BOOL HasFocus() const {
+        HWND control = const_cast<CMFCToolBarButton*>(this)->GetHwnd();
+        HWND focus = ::GetFocus();
+        return control && (control == focus || ::IsChild(control, focus));
+    }
+    virtual BOOL OnGetCustomToolTipText(CString&) { return FALSE; }
+    virtual BOOL OnUpdateToolTip(CWnd*, int, CToolTipCtrl&, CString&) { return FALSE; }
+    virtual BOOL IsFirstInGroup() const;
+    virtual BOOL IsLastInGroup() const;
+    virtual BOOL SetACCData(CWnd* parent, CAccessibilityData& data);
+    virtual int GetAccCount();
+    virtual void SetImage(int image);
+    virtual void SetRadio() {}
+    virtual BOOL IsExtraSize() const { return m_bExtraSize; }
 
     int GetImage() const { return m_bUserButton ? m_iUserImage : m_iImage; }
     BOOL IsLocked() const { return m_bLocked; }
@@ -2761,17 +2794,37 @@ public:
     void DrawMenuItem(CDC* dc, const CRect& bounds, CMFCToolBarImages* images, BOOL customize,
                       BOOL hot, BOOL grayDisabled, BOOL contentOnly);
     BOOL ClickMenu(CWnd* parent, const POINT* clientPoint);
-    BOOL OpenPopupMenu(CWnd* parent);
+    virtual BOOL OpenPopupMenu(CWnd* parent);
     CMFCPopupMenu* GetOpenPopup() const;
     UINT GetTearOff() const;
     bool IsMenuPaletteMode() const;
-    void SetTearOff(UINT id);
     void OnPopupClosed(const CMFCPopupMenu* popup, HWND parent);
     void Initialize(UINT uiID, HMENU hMenu, BOOL bHasDropDownArrow, const wchar_t* lpszText, BOOL bUserButton);
     virtual void CreateFromMenu(HMENU hMenu);
     virtual HMENU CreateMenu() const;
-    virtual void CopyFrom(const CMFCToolBarButton& src);
-    virtual int CompareWith(const CMFCToolBarButton& other) const;
+    void CopyFrom(const CMFCToolBarButton& src) override;
+    BOOL OnClick(CWnd* parent, BOOL delay = TRUE) override;
+    void OnChangeParentWnd(CWnd* parent) override;
+    BOOL HaveHotBorder() const override { return FALSE; }
+    void OnCancelMode() override;
+    BOOL OnContextHelp(CWnd* parent) override { return OnClick(parent, FALSE); }
+    int OnDrawOnCustomizeList(CDC* dc, const CRect& bounds, BOOL selected) override;
+    BOOL IsDroppedDown() const override { return GetOpenPopup() != nullptr; }
+    virtual CMFCPopupMenu* CreatePopupMenu();
+    virtual void OnAfterCreatePopupMenu() {}
+    virtual BOOL IsEmptyMenuAllowed() const { return FALSE; }
+    BOOL OnBeforeDrag() const override;
+    void SaveBarState() override;
+    void ResetImageToDefault() override;
+    void SetRadio() override;
+    BOOL CompareWith(const CMFCToolBarButton& other) const override;
+    virtual BOOL IsBorder() const { return TRUE; }
+    virtual BOOL OnClickMenuItem() { return FALSE; }
+    virtual BOOL IsExclusive() const { return FALSE; }
+    virtual BOOL HasButton() const { return FALSE; }
+    BOOL SetACCData(CWnd* parent, CAccessibilityData& data) override;
+    virtual BOOL IsTearOffMenu() const { return GetTearOff() != 0; }
+    virtual void SetTearOff(UINT id);
 
     HMENU m_hMenu;
     char _pad[152];  // CMFCToolBarMenuButton real sizeof 296 (base 136 + 8 + 152)
