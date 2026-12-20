@@ -195,6 +195,118 @@ void checkTaskButtons() {
     load<void (*)(void*)>("??1CMFCTasksPane@@UEAA@XZ")(pane);
 }
 
+void checkTasksWindow(HWND parent, void* owner) {
+    alignas(8) BYTE pane[0x1b18];
+    FillMemory(pane, sizeof(pane), 0xcd);
+    load<void* (*)(void*)>("??0CMFCTasksPane@@QEAA@XZ")(pane);
+    auto create = load<BOOL (*)(void*, LPCWSTR, void*, const RECT*, BOOL, UINT, DWORD, DWORD, DWORD, void*)>(
+        "?Create@CDockablePane@@UEAAHPEB_WPEAVCWnd@@AEBUtagRECT@@HIKKKPEAUCCreateContext@@@Z");
+    auto enable = load<void (*)(void*, BOOL, UINT, SIZE, SIZE)>(
+        "?EnableNavigationToolbar@CMFCTasksPane@@QEAAXHIVCSize@@0@Z");
+    auto addGroup = load<int (*)(void*, int, LPCWSTR, BOOL, BOOL, HICON)>(
+        "?AddGroup@CMFCTasksPane@@QEAAHHPEB_WHHPEAUHICON__@@@Z");
+    auto addTask = load<int (*)(void*, int, LPCWSTR, int, UINT, ULONGLONG)>(
+        "?AddTask@CMFCTasksPane@@QEAAHHPEB_WHI_K@Z");
+    auto getTask = load<BYTE* (*)(void*, int, int)>(
+        "?GetTask@CMFCTasksPane@@QEBAPEAVCMFCTasksPaneTask@@HH@Z");
+    auto repos = load<int (*)(void*, BOOL)>("?ReposTasks@CMFCTasksPane@@MEAAHH@Z");
+    auto hit = load<void* (*)(void*, POINT)>("?TaskHitTest@CMFCTasksPane@@IEBAPEAVCMFCTasksPaneTask@@VCPoint@@@Z");
+    enable(pane, TRUE, 123, {16, 16}, {22, 22});
+    CHECK(*reinterpret_cast<BOOL*>(pane + 0x4e4) && *reinterpret_cast<UINT*>(pane + 0x54c) == 123);
+    CHECK(reinterpret_cast<SIZE*>(pane + 0x598)->cx == 22 && !repos(pane, TRUE));
+    RECT bounds{10, 10, 330, 305};
+    CHECK(create(pane, L"Tasks", owner, &bounds, FALSE, 151, WS_CHILD | WS_VISIBLE, 0, 0, nullptr));
+    HWND hwnd = GetDlgItem(parent, 151);
+    HWND toolbar = *reinterpret_cast<HWND*>(pane + 0x7f8);
+    CHECK(hwnd && IsWindow(toolbar) && GetParent(toolbar) == hwnd && !IsWindowVisible(toolbar));
+    CHECK(IsWindow(*reinterpret_cast<HWND*>(pane + 0x6c0)));
+    CHECK(SendMessageW(toolbar, TB_BUTTONCOUNT, 0, 0) == 6);
+    CHECK(addGroup(pane, 0, L"Commands", FALSE, TRUE, nullptr) == 0);
+    CHECK(addTask(pane, 0, L"Open", -1, 2001, 0x1234) == 0);
+    BYTE* task = getTask(pane, 0, 0);
+    CHECK(task && *reinterpret_cast<UINT*>(task + 0x30) == 2001);
+    auto* rect = reinterpret_cast<RECT*>(task + 0x18);
+    CHECK(!IsRectEmpty(rect));
+    RECT saved = *rect;
+    CHECK(repos(pane, TRUE) >= rect->bottom && EqualRect(rect, &saved));
+    CHECK(hit(pane, {rect->left + 1, rect->top + 1}) == task);
+    POINT screen{rect->left + 1, rect->top + 1};
+    CHECK(ClientToScreen(hwnd, &screen));
+    const auto mouse = MAKELPARAM(rect->left + 1, rect->top + 1);
+    SendMessageW(hwnd, WM_MOUSEMOVE, 0, mouse);
+    SendMessageW(hwnd, WM_LBUTTONDOWN, MK_LBUTTON, mouse);
+    CHECK(*reinterpret_cast<void**>(pane + 0x600) == task);
+    CHECK(load<BOOL (*)(void*, LONG)>("?OnSetAccData@CMFCTasksPane@@UEAAHJ@Z")(pane, MAKELONG(screen.x, screen.y)));
+    CHECK(!lstrcmpW(*reinterpret_cast<LPCWSTR*>(pane + 0x150), L"Open"));
+    CHECK(*reinterpret_cast<UINT*>(pane + 0x180) == 0x1e && (*reinterpret_cast<UINT*>(pane + 0x184) & 4));
+    SendMessageW(hwnd, WM_LBUTTONUP, 0, mouse);
+    MSG command{};
+    CHECK(PeekMessageW(&command, parent, WM_COMMAND, WM_COMMAND, PM_REMOVE) && command.wParam == 2001);
+    CHECK(GetCapture() != hwnd && !*reinterpret_cast<void**>(pane + 0x600));
+    alignas(8) BYTE dc[0x20]{};
+    load<void* (*)(void*)>("??0CDC@@QEAA@XZ")(dc);
+    HDC image = CreateCompatibleDC(nullptr);
+    HDC screenDC = GetDC(nullptr);
+    HBITMAP buffer = CreateCompatibleBitmap(screenDC, 320, 295);
+    ReleaseDC(nullptr, screenDC);
+    auto oldBitmap = SelectObject(image, buffer);
+    CHECK(load<BOOL (*)(void*, HDC)>("?Attach@CDC@@QEAAHPEAUHDC__@@@Z")(dc, image));
+    CHECK(PatBlt(image, 0, 0, 320, 295, BLACKNESS));
+    load<void (*)(void*, void*)>("?DoPaint@CMFCTasksPane@@MEAAXPEAVCDC@@@Z")(pane, dc);
+    CHECK(GetPixel(image, 3, 3) == GetSysColor(COLOR_WINDOW));
+    auto* group = load<BYTE* (*)(void*, int)>(
+        "?GetTaskGroup@CMFCTasksPane@@QEBAPEAVCMFCTasksPaneTaskGroup@@H@Z")(pane, 0);
+    CHECK(group);
+    const auto& caption = *reinterpret_cast<RECT*>(group + 0x5c);
+    CHECK(GetPixel(image, caption.left + 2, caption.top + 2) == GetSysColor(COLOR_HIGHLIGHT));
+    CHECK(load<HDC (*)(void*)>("?Detach@CDC@@QEAAPEAUHDC__@@XZ")(dc) == image);
+    SelectObject(image, oldBitmap);
+    DeleteObject(buffer);
+    DeleteDC(image);
+    load<void (*)(void*)>("??1CDC@@UEAA@XZ")(dc);
+    HWND edit = CreateWindowW(L"EDIT", L"", WS_CHILD, 0, 0, 0, 0, hwnd, nullptr, GetModuleHandleW(nullptr), nullptr);
+    CHECK(edit && load<int (*)(void*, int, HWND, int, BOOL, ULONGLONG)>(
+        "?AddWindow@CMFCTasksPane@@QEAAHHPEAUHWND__@@HH_K@Z")(pane, 0, edit, 24, FALSE, 0) == 1);
+    RECT control{};
+    CHECK(IsWindowVisible(edit) && GetWindowRect(edit, &control) && control.bottom - control.top == 24);
+    auto collapse = [&](BOOL collapsed) {
+        const LPARAM groupPoint = MAKELPARAM(caption.left + 1, caption.top + 1);
+        SendMessageW(hwnd, WM_MOUSEMOVE, 0, groupPoint);
+        SendMessageW(hwnd, WM_LBUTTONDOWN, MK_LBUTTON, groupPoint);
+        SendMessageW(hwnd, WM_LBUTTONUP, 0, groupPoint);
+        for (int i = 0; i < 40 && *reinterpret_cast<void**>(pane + 0x7b0); ++i)
+            SendMessageW(hwnd, WM_TIMER, 0xec0b, 0);
+        CHECK(*reinterpret_cast<BOOL*>(group + 0x58) == collapsed);
+        CHECK(!*reinterpret_cast<void**>(pane + 0x7b0));
+        CHECK(IsWindowVisible(edit) == !collapsed);
+    };
+    collapse(TRUE);
+    collapse(FALSE);
+    CHECK(load<int (*)(void*, LPCWSTR)>("?AddPage@CMFCTasksPane@@QEAAHPEB_W@Z")(pane, L"More") == 1);
+    CHECK(IsWindowVisible(toolbar));
+    CHECK(addGroup(pane, 1, L"Other", FALSE, FALSE, nullptr) == 1);
+    CHECK(addTask(pane, 1, L"Close", -1, 2002, 0) == 0);
+    auto activate = load<void (*)(void*, int)>("?SetActivePage@CMFCTasksPane@@QEAAXH@Z");
+    activate(pane, 1);
+    CHECK(!IsWindowVisible(edit));
+    CHECK(SendMessageW(toolbar, TB_ISBUTTONENABLED, 0x427c, 0));
+    SendMessageW(hwnd, WM_COMMAND, 0x427c, 0);
+    CHECK(IsWindowVisible(edit));
+    load<void (*)(void*, BOOL)>("?EnableHistoryMenuButtons@CMFCTasksPane@@QEAAXH@Z")(pane, TRUE);
+    CHECK(*reinterpret_cast<void**>(pane + 0x1b08) && *reinterpret_cast<void**>(pane + 0x1b10));
+    for (int i = 0; i < 20; ++i) CHECK(addTask(pane, 0, L"More", -1, 2020 + i, 0) == 2 + i);
+    CHECK(*reinterpret_cast<int*>(pane + 0x514) > 0);
+    SendMessageW(hwnd, WM_MOUSEWHEEL, MAKEWPARAM(0, -WHEEL_DELTA), 0);
+    CHECK(*reinterpret_cast<int*>(pane + 0x510) == 1);
+    SendMessageW(hwnd, WM_MOUSEWHEEL, MAKEWPARAM(0, WHEEL_DELTA), 0);
+    CHECK(*reinterpret_cast<int*>(pane + 0x510) == 0);
+    CHECK(RedrawWindow(hwnd, nullptr, nullptr, RDW_INVALIDATE | RDW_UPDATENOW));
+    load<void (*)(void*, int)>("?RemoveAllTasks@CMFCTasksPane@@QEAAXH@Z")(pane, 0);
+    CHECK(!getTask(pane, 0, 0) && getTask(pane, 1, 0));
+    CHECK(DestroyWindow(hwnd));
+    load<void (*)(void*)>("??1CMFCTasksPane@@UEAA@XZ")(pane);
+}
+
 void checkContainers(HWND parent, void* owner) {
     auto make = load<void* (*)(void*)>("??0CDockablePane@@QEAA@XZ");
     auto create = load<BOOL (*)(void*, LPCWSTR, void*, const RECT*, BOOL, UINT, DWORD, DWORD, DWORD, void*)>(
@@ -316,6 +428,7 @@ int main() {
     checkRow();
     checkDockablePane(parent, owner);
     checkTaskButtons();
+    checkTasksWindow(parent, owner);
     checkContainers(parent, owner);
     checkGuides(owner);
     CHECK(DestroyWindow(parent));

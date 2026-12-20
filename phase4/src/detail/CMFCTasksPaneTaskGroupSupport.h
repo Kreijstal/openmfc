@@ -48,6 +48,7 @@ struct S_Cmfctaskspanetaskgroup {
     RECT     m_rect;           //  92
     RECT     m_rectGroup;      // 108
     SIZE     m_sizeIcon;       // 124
+    BOOL     m_bOwnsIcon;      // 132  padding, set only for internally extracted icons
     void*    m_hIcon;          // 136  HICON
     COLORREF m_clrText;        // 144
     COLORREF m_clrTextHot;     // 148

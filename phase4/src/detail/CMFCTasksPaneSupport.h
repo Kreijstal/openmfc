@@ -16,20 +16,6 @@ using namespace openmfc::detail::cmfctaskspane;
 // and cross-checked byte-for-byte against the retail mfc140u disassembly
 // (the RVA column in each comment refers to the retail export).
 //
-// The small navigation/font/accessibility handlers (OnEraseBkgnd, OnGetFont,
-// OnSetFont, OnPressBackButton/Forward/Home, OnPressButtons, OnSetAccData,
-// OnSize, OnSettingChange) are transcribed faithfully. Anything that walks
-// the task-group/task object lists (CObList at 0x608 / 0x640), the vertical
-// scroll-bar sub-window (0x680), the icon list or the history stack deep
-// enough to need object layout OpenMFC does not model gets a type-correct
-// conservative body with a TODO(clean-room) note, exactly like the earlier
-// feature batches. Internal MFC globals (the last-navigation index at
-// 0x1803b1b3c, the animation state at 0x1803be288, the visual-manager
-// initialized flag at 0x1803c1620) are never touched.
-//
-// Kept in a global_*.cpp file so the build's AUTO_EXCLUDES pass (scan of
-// `// Symbol:` comments) drops the generated stubs for these ordinals.
-
 #include "openmfc/afxwin.h"
 #include "openmfc/afxmfc.h"
 
@@ -104,71 +90,11 @@ struct S_MfcFeature20Impl {
     void* m_pHotGroupCaption;          // 0x7A0
     void* m_pClickedGroupCaption;      // 0x7A8
     void* m_pAnimatedGroup;            // 0x7B0
-    char  m_wndToolBar[0x48];          // 0x7B8  toolbar sub-window blob
+    char  m_wndToolBar[0x1360];        // 0x7B8  CMFCTasksPaneToolBar
 };
-} } }
-
-
-// Refresh idiom used by the faithful bodies below: the retail handlers call
-// internal layout helpers (0x148990 / 0x148200) that are not exported, then
-// either the virtual RecalcLayout (vtable slot 0x7d0) or a redraw with
-// RDW_INVALIDATE|RDW_ERASE|RDW_UPDATENOW (0x105). RedrawWindow on the whole
-// pane is the safe equivalent partial behaviour (see feature-6 house style).
-namespace openmfc { namespace detail { namespace cmfctaskspane {
-void RefreshPane(CMFCTasksPane* pThis);
 } } }
 
 
 // CMFCTasksPane::OnPressHomeButton -- forward-declared so OnHome (which
 // tail-calls the virtual slot 0x760 that points at it) can dispatch to it.
 extern "C" void MS_ABI impl__OnPressHomeButton_CMFCTasksPane__UEAAXXZ(CMFCTasksPane* pThis);
-
-//=============================================================================
-// Navigation buttons
-//=============================================================================
-
-
-
-
-
-
-
-
-
-//=============================================================================
-// Font / text / accessibility
-//=============================================================================
-
-
-
-
-
-
-//=============================================================================
-// Mouse / cursor
-//=============================================================================
-
-
-
-
-
-
-
-//=============================================================================
-// Drawing
-//=============================================================================
-
-
-
-
-//=============================================================================
-// Window lifecycle / misc messages
-//=============================================================================
-
-
-
-
-
-
-
-

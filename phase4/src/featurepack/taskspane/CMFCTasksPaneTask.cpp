@@ -7,51 +7,28 @@
 #include "detail/ManualSmallStubImplementationsSupport.h"
 #include "detail/MfccoreSupport.h"
 
-// Implemented in manual_small_stub_implementations.cpp; this unit had a second, unlinked copy.
-// Symbol: ?SetACCData@CMFCTasksPaneTask@@UEAAHPEAVCWnd@@AEAVCAccessibilityData@@@Z
+#include <oleacc.h>
+
 // Symbol: ?SetACCData@CMFCTasksPaneTask@@UEAAHPEAVCWnd@@AEAVCAccessibilityData@@@Z
 extern "C" int MS_ABI impl__SetACCData_CMFCTasksPaneTask__UEAAHPEAVCWnd__AEAVCAccessibilityData___Z(
     void* pThis, void* pWindow, void* pData) {
-    if (pThis == nullptr || pData == nullptr) {
-        return 0;
+    if (!pThis || !pData) return FALSE;
+    auto* self = static_cast<S_Cmfctaskspanetask*>(pThis);
+    auto& data = *static_cast<CAccessibilityData*>(pData);
+    data = CAccessibilityData();
+    if (self->m_strName) data.m_strAccName = static_cast<LPCWSTR>(self->m_strName);
+    data.m_strAccValue = data.m_strAccName;
+    data.m_strAccDefAction = L"Press";
+    data.m_nAccRole = ROLE_SYSTEM_LINK;
+    data.m_bAccState = STATE_SYSTEM_FOCUSABLE | (self->m_bEnabled ? 0 : STATE_SYSTEM_UNAVAILABLE);
+    data.m_nAccHit = 1;
+    RECT rect = self->m_rect;
+    if (pWindow) {
+        auto* window = static_cast<CWnd*>(pWindow);
+        ::MapWindowPoints(window->m_hWnd, nullptr, reinterpret_cast<POINT*>(&rect), 2);
     }
-
-    struct CTaskLayout {
-        void* vfptr;
-        void* m_pGroup;
-        void* m_strName;
-        RECT m_rect;
-        int m_nIcon;
-        int m_nWindowHeight;
-        unsigned m_uiCommandID;
-        unsigned _pad0;
-        uintptr_t m_dwUserData;
-        HWND m_hwndTask;
-        int m_bAutoDestroyWindow;
-        int m_bVisible;
-        int m_bEnabled;
-        int m_bIsSeparator;
-        int m_bIsBold;
-        unsigned long m_clrText;
-        unsigned long m_clrTextHot;
-        unsigned _pad1;
-    };
-
-    auto* self = static_cast<CTaskLayout*>(pThis);
-    auto* data = static_cast<CAccessibilityData*>(pData);
-    if (pWindow != nullptr) {
-        HWND hParent = *reinterpret_cast<HWND*>(static_cast<char*>(pWindow) + 64);
-        if (::IsWindow(hParent)) {
-            RECT rc = self->m_rect;
-            POINT ptTL { rc.left, rc.top };
-            POINT ptBR { rc.right, rc.bottom };
-            ::ClientToScreen(hParent, &ptTL);
-            ::ClientToScreen(hParent, &ptBR);
-            data->m_rectAccLocation = CRect(ptTL.x, ptTL.y, ptBR.x, ptBR.y);
-        }
-    }
-
-    return 1;
+    data.m_rectAccLocation = CRect(rect);
+    return TRUE;
 }
 CMFCTasksPaneTask::CMFCTasksPaneTask(UINT nID, const wchar_t* lpszLabel, int nIcon, BOOL bIsSeparator) {
     memset(_taskspanetask_padding, 0, sizeof(_taskspanetask_padding));
@@ -61,4 +38,4 @@ CMFCTasksPaneTask::CMFCTasksPaneTask(UINT nID, const wchar_t* lpszLabel, int nIc
     state.icon = nIcon;
     state.isSeparator = bIsSeparator ? TRUE : FALSE;
 }
-CMFCTasksPaneTask::~CMFCTasksPaneTask() { RemoveTaskFromAllGroups(this); }
+CMFCTasksPaneTask::~CMFCTasksPaneTask() { g_tasksPaneTaskStates.erase(this); }

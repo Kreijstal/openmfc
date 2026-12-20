@@ -1,3 +1,5 @@
+#define OPENMFC_APPCORE_IMPL
+#include "detail/CtrlcoreSupport.h"
 #include "CMFCTasksPaneTaskGroupSupport.h"
 
 static_assert(sizeof(S_Cmfctaskspanetaskgroup) == 152, "CMFCTasksPaneTaskGroup must be size 152");
@@ -45,6 +47,18 @@ void MS_ABI vslot_Dump_Cmfctaskspanetaskgroup(void* pThis, void* /*dc*/) {
 }
 void* MS_ABI vdtor_Cmfctaskspanetaskgroup(void* p, unsigned flags) {
     S_Cmfctaskspanetaskgroup* self = (S_Cmfctaskspanetaskgroup*)p;
+    auto* tasks = reinterpret_cast<CObList*>(self->m_lstTasks);
+    while (!tasks->IsEmpty()) {
+        auto* task = tasks->RemoveHead();
+        if (task) {
+            using Dtor = void* (MS_ABI *)(void*, unsigned);
+            auto** table = *reinterpret_cast<void***>(task);
+            reinterpret_cast<Dtor>(table[1])(task, 1);
+        }
+    }
+    tasks->~CObList();
+    if (self->m_bOwnsIcon && self->m_hIcon) ::DestroyIcon(static_cast<HICON>(self->m_hIcon));
+    reinterpret_cast<CString*>(&self->m_strName)->~CString();
     self->m_pPage = nullptr;
     if (flags & 1)
         ::operator delete(p);

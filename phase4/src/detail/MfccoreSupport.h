@@ -1173,32 +1173,6 @@ struct TasksPaneTaskState {
 } } }
 
 namespace openmfc { namespace detail { namespace mfccore {
-struct TasksPaneGroupState {
-    struct TaskEntry {
-        CMFCTasksPaneTask* task = nullptr;
-        std::wstring label;
-        int icon = -1;
-        UINT commandID = 0;
-        unsigned __int64 userData = 0;
-    };
-
-    std::wstring name;
-    BOOL hasGripper = FALSE;
-    BOOL isSpecial = FALSE;
-    int icon = -1;
-    HICON hIcon = nullptr;
-    std::vector<TaskEntry> tasks;
-};
-} } }
-
-namespace openmfc { namespace detail { namespace mfccore {
-struct TasksPaneState {
-    std::wstring caption;
-    std::vector<TasksPaneGroupState> groups;
-};
-} } }
-
-namespace openmfc { namespace detail { namespace mfccore {
 extern thread_local std::unordered_map<const CMFCPropertyGridProperty*, PropertyGridPropertyState> g_propertyGridPropertyStates;
 } } }
 namespace openmfc { namespace detail { namespace mfccore {
@@ -1207,10 +1181,6 @@ extern thread_local std::unordered_map<const CMFCPropertyGridCtrl*, PropertyGrid
 namespace openmfc { namespace detail { namespace mfccore {
 extern thread_local std::unordered_map<const CMFCTasksPaneTask*, TasksPaneTaskState> g_tasksPaneTaskStates;
 } } }
-namespace openmfc { namespace detail { namespace mfccore {
-extern thread_local std::unordered_map<const CMFCTasksPane*, TasksPaneState> g_tasksPaneStates;
-} } }
-
 namespace openmfc { namespace detail { namespace mfccore {
 PropertyGridPropertyState& EnsurePropertyGridPropertyState(const CMFCPropertyGridProperty* pProp);
 } } }
@@ -1359,18 +1329,6 @@ void SortPropertyGridSubItemsRecursive(CMFCPropertyGridProperty* pProp, Compare 
 
 namespace openmfc { namespace detail { namespace mfccore {
 TasksPaneTaskState& EnsureTasksPaneTaskState(const CMFCTasksPaneTask* pTask);
-} } }
-
-namespace openmfc { namespace detail { namespace mfccore {
-TasksPaneState& EnsureTasksPaneState(const CMFCTasksPane* pPane);
-} } }
-
-namespace openmfc { namespace detail { namespace mfccore {
-void RemoveTaskFromAllGroups(const CMFCTasksPaneTask* pTask);
-} } }
-
-namespace openmfc { namespace detail { namespace mfccore {
-TasksPaneGroupState& EnsureTasksPaneGroup(TasksPaneState& state, int nGroup);
 } } }
 
 namespace openmfc { namespace detail { namespace mfccore {

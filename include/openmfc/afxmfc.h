@@ -1990,7 +1990,7 @@ protected:
 //=============================================================================
 // CMFCTasksPane - Tasks pane control
 //=============================================================================
-class CMFCTasksPane : public CBasePane {
+class CMFCTasksPane : public CDockablePane {
     DECLARE_DYNAMIC(CMFCTasksPane)
 public:
     CMFCTasksPane();
@@ -2013,7 +2013,10 @@ public:
     void OnUpdateForward(CCmdUI* pCmdUI);
 
 protected:
-    char _taskspane_padding[128];
+    LRESULT WindowProc(UINT message, WPARAM wParam, LPARAM lParam) override;
+    // The exported task, page, scroll and navigation handlers share the
+    // in-place x64 members described by CMFCTasksPaneSupport.h.
+    alignas(8) char _taskspane_padding[0x1b18 - sizeof(CDockablePane)];
 };
 
 //=============================================================================

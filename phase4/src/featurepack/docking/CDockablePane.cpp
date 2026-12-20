@@ -234,6 +234,9 @@ extern "C" void MS_ABI impl__OnLButtonDblClk_CPane__IEAAXIVCPoint___Z(CPane*, UI
 extern "C" void MS_ABI impl__OnProcessDblClk_CPane__UEAAXXZ(CPane*);
 extern "C" int MS_ABI impl__OnShowControlBarMenu_CPane__UEAAHVCPoint___Z(CPane*, void*);
 extern "C" void MS_ABI impl__OnPressCloseButton_CDockablePane__MEAAXXZ(CDockablePane*);
+extern "C" void MS_ABI impl__OnPressButtons_CMFCTasksPane__MEAAXI_Z(CMFCTasksPane*, UINT);
+extern "C" void MS_ABI impl__DrawCaption_CMFCTasksPane__MEAAXPEAVCDC__VCRect___Z(
+    CMFCTasksPane*, CDC*, const RECT*);
 extern "C" void MS_ABI impl__OnPressCloseButton_CTabbedPane__MEAAXXZ(CTabbedPane*);
 extern "C" void MS_ABI impl__ToggleAutoHide_CDockablePane__UEAAXXZ(CDockablePane*);
 extern "C" void MS_ABI impl__RedrawButton_CDockablePane__IEAAXPEBVCMFCCaptionButton___Z(
@@ -2027,8 +2030,6 @@ extern "C" void MS_ABI impl__DrawCaption_CDockablePane__MEAAXPEAVCDC__VCRect___Z
     if (!pThis || !pDC || !pDC->m_hDC || !pRectCaption || ::IsRectEmpty(pRectCaption)) return;
     const HWND window = pThis->m_hWnd;
     const HDC dc = pDC->m_hDC;
-    // The compact CMFCTasksPane also delegates caption drawing here. Its
-    // CBasePane prefix has no dockable pane fields beyond the window.
     const bool dockable = pThis->IsKindOf(RUNTIME_CLASS(CDockablePane));
     const BOOL active = dockable && DockablePaneField<BOOL>(pThis, kOffActive);
     const BOOL pinned = dockable && DockablePaneField<BOOL>(pThis, kOffPinState);
@@ -2762,6 +2763,12 @@ extern "C" void MS_ABI impl__OnLButtonUp_CDockablePane__IEAAXIVCPoint___Z(
     impl__StopCaptionButtonsTracking_CDockablePane__MEAAXXZ(pThis);
     if (!button || hit != button->m_nHit || !button->m_bEnabled || !::IsWindow(window)) return;
     switch (hit) {
+    case 0x17:
+    case 0x18:
+    case 0x19:
+        if (pThis->IsKindOf(RUNTIME_CLASS(CMFCTasksPane)))
+            impl__OnPressButtons_CMFCTasksPane__MEAAXI_Z(static_cast<CMFCTasksPane*>(pThis), hit);
+        break;
     case HTCLOSE:
         if (pThis->IsKindOf(RUNTIME_CLASS(CTabbedPane)))
             impl__OnPressCloseButton_CTabbedPane__MEAAXXZ(static_cast<CTabbedPane*>(pThis));
@@ -2923,7 +2930,10 @@ extern "C" void MS_ABI impl__OnNcPaint_CDockablePane__IEAAXXZ(CDockablePane* pTh
         if (!::IsRectEmpty(&redraw)) ::IntersectClipRect(dc, redraw.left, redraw.top, redraw.right, redraw.bottom);
         CDC output;
         output.SetOutputDC(dc);
-        impl__DrawCaption_CDockablePane__MEAAXPEAVCDC__VCRect___Z(pThis, &output, &caption);
+        if (pThis->IsKindOf(RUNTIME_CLASS(CMFCTasksPane)))
+            impl__DrawCaption_CMFCTasksPane__MEAAXPEAVCDC__VCRect___Z(static_cast<CMFCTasksPane*>(pThis), &output, &caption);
+        else
+            impl__DrawCaption_CDockablePane__MEAAXPEAVCDC__VCRect___Z(pThis, &output, &caption);
         output.ReleaseOutputDC();
         ::RestoreDC(dc, saved);
     }

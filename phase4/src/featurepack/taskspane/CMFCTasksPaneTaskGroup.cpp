@@ -7,60 +7,26 @@
 #include "detail/ManualSmallStubImplementationsSupport.h"
 #include "detail/MfccoreSupport.h"
 
-// Implemented in manual_small_stub_implementations.cpp; this unit had a second, unlinked copy.
-// Symbol: ?SetACCData@CMFCTasksPaneTaskGroup@@UEAAHPEAVCWnd@@AEAVCAccessibilityData@@@Z
+#include <oleacc.h>
+
 // Symbol: ?SetACCData@CMFCTasksPaneTaskGroup@@UEAAHPEAVCWnd@@AEAVCAccessibilityData@@@Z
 extern "C" int MS_ABI impl__SetACCData_CMFCTasksPaneTaskGroup__UEAAHPEAVCWnd__AEAVCAccessibilityData___Z(
     void* pThis, void* pWindow, void* pData) {
-    if (pThis == nullptr || pData == nullptr) {
-        return 0;
+    if (!pThis || !pData) return FALSE;
+    auto* self = static_cast<S_Cmfctaskspanetaskgroup*>(pThis);
+    auto& data = *static_cast<CAccessibilityData*>(pData);
+    data = CAccessibilityData();
+    if (self->m_strName) data.m_strAccName = static_cast<LPCWSTR>(self->m_strName);
+    data.m_nAccRole = ROLE_SYSTEM_GROUPING;
+    data.m_bAccState = 0;
+    data.m_nAccHit = 1;
+    RECT rect = self->m_rect;
+    if (pWindow) {
+        auto* window = static_cast<CWnd*>(pWindow);
+        ::MapWindowPoints(window->m_hWnd, nullptr, reinterpret_cast<POINT*>(&rect), 2);
     }
-
-    struct CTaskGroupLayout {
-        void* vfptr;
-        void* m_pPage;
-        void* m_strName;
-        char _lstTasks[56];
-        int m_bIsBottom;
-        int m_bIsSpecial;
-        int m_bIsCollapsed;
-        RECT m_rect;
-        RECT m_rectGroup;
-        SIZE m_sizeIcon;
-        HICON m_hIcon;
-        unsigned long m_clrText;
-        unsigned long m_clrTextHot;
-    };
-
-    auto* self = static_cast<CTaskGroupLayout*>(pThis);
-    auto* data = static_cast<CAccessibilityData*>(pData);
-    data->m_strAccName = self->m_strName ? *static_cast<CString*>(self->m_strName) : CString();
-    data->m_strAccValue.Empty();
-    data->m_strDescription.Empty();
-    data->m_strAccKeys.Empty();
-    data->m_strAccHelp.Empty();
-    data->m_strAccDefAction.Empty();
-    data->m_nAccRole = 0;
-    data->m_bAccState = self->m_bIsCollapsed ? 0 : 1;
-    data->m_nAccHit = 0;
-
-    CRect rect(self->m_rect.left, self->m_rect.top, self->m_rect.right, self->m_rect.bottom);
-    if (pWindow != nullptr) {
-        HWND hWnd = *reinterpret_cast<HWND*>(static_cast<char*>(pWindow) + 64);
-        if (::IsWindow(hWnd)) {
-            POINT ptTL { rect.left, rect.top };
-            POINT ptBR { rect.right, rect.bottom };
-            ::ClientToScreen(hWnd, &ptTL);
-            ::ClientToScreen(hWnd, &ptBR);
-            rect = CRect(ptTL.x, ptTL.y, ptBR.x, ptBR.y);
-        }
-    }
-
-    data->m_rectAccLocation = rect;
-    data->m_ptAccHit.x = (rect.left + rect.right) / 2;
-    data->m_ptAccHit.y = (rect.top + rect.bottom) / 2;
-
-    return 1;
+    data.m_rectAccLocation = CRect(rect);
+    return TRUE;
 }
 CMFCTasksPaneTaskGroup::CMFCTasksPaneTaskGroup() { memset(_pad, 0, sizeof(_pad)); }
 CMFCTasksPaneTaskGroup::~CMFCTasksPaneTaskGroup() {}

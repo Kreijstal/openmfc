@@ -73,7 +73,7 @@ void SetPropertyGridOwnerRecursive(CMFCPropertyGridProperty* pProp, CMFCProperty
 IMPLEMENT_DYNAMIC(CMFCPropertyGridProperty, CObject)
 IMPLEMENT_DYNAMIC(CMFCPropertyGridCtrl, CWnd)
 IMPLEMENT_DYNAMIC(CMFCTasksPaneTask, CObject)
-IMPLEMENT_DYNAMIC(CMFCTasksPane, CBasePane)
+IMPLEMENT_DYNAMIC(CMFCTasksPane, CDockablePane)
 IMPLEMENT_SERIAL(CPaneFrameWnd, CWnd, 0x80000002)
 IMPLEMENT_DYNAMIC(CDockingManager, CObject)
 IMPLEMENT_DYNAMIC(CFrameWndEx, CFrameWnd)
@@ -768,7 +768,6 @@ CMFCPopupMenu* g_pActivePopupMenu = nullptr;
 thread_local std::unordered_map<const CMFCPropertyGridProperty*, PropertyGridPropertyState> g_propertyGridPropertyStates;
 thread_local std::unordered_map<const CMFCPropertyGridCtrl*, PropertyGridCtrlState> g_propertyGridCtrlStates;
 thread_local std::unordered_map<const CMFCTasksPaneTask*, TasksPaneTaskState> g_tasksPaneTaskStates;
-thread_local std::unordered_map<const CMFCTasksPane*, TasksPaneState> g_tasksPaneStates;
 PropertyGridPropertyState& EnsurePropertyGridPropertyState(const CMFCPropertyGridProperty* pProp) {
     return g_propertyGridPropertyStates[pProp];
 }
@@ -1217,34 +1216,6 @@ void MarkPropertyGridModifiedRecursive(CMFCPropertyGridProperty* pProp, BOOL bMo
 }
 TasksPaneTaskState& EnsureTasksPaneTaskState(const CMFCTasksPaneTask* pTask) {
     return g_tasksPaneTaskStates[pTask];
-}
-TasksPaneState& EnsureTasksPaneState(const CMFCTasksPane* pPane) {
-    return g_tasksPaneStates[pPane];
-}
-void RemoveTaskFromAllGroups(const CMFCTasksPaneTask* pTask) {
-    g_tasksPaneTaskStates.erase(pTask);
-    for (auto& [unusedPaneKey, paneState] : g_tasksPaneStates) {
-        (void)unusedPaneKey;
-        for (auto& group : paneState.groups) {
-            auto& tasks = group.tasks;
-            tasks.erase(
-                std::remove_if(tasks.begin(), tasks.end(),
-                    [pTask](const TasksPaneGroupState::TaskEntry& task) { return task.task == pTask; }),
-                tasks.end());
-        }
-    }
-}
-TasksPaneGroupState& EnsureTasksPaneGroup(TasksPaneState& state, int nGroup) {
-    if (nGroup < 0) {
-        state.groups.push_back({});
-        return state.groups.back();
-    }
-
-    const size_t groupIndex = static_cast<size_t>(nGroup);
-    if (groupIndex >= state.groups.size()) {
-        state.groups.resize(groupIndex + 1);
-    }
-    return state.groups[groupIndex];
 }
 void ExpandPropertyRecursive(CMFCPropertyGridProperty* pProp, BOOL bExpand) {
     if (!pProp) return;

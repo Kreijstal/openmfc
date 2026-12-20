@@ -16,11 +16,3 @@ static_assert(offsetof(S_MfcFeature20Impl, m_pHistoryData)          == 0x780, "m
 static_assert(offsetof(S_MfcFeature20Impl, m_nHistorySize)          == 0x788, "m_nHistorySize @0x788");
 static_assert(offsetof(S_MfcFeature20Impl, m_pHotGroupCaption)      == 0x7A0, "m_pHotGroupCaption @0x7A0");
 static_assert(offsetof(S_MfcFeature20Impl, m_pClickedGroupCaption)  == 0x7A8, "m_pClickedGroupCaption @0x7A8");
-namespace openmfc { namespace detail { namespace cmfctaskspane {
-void RefreshPane(CMFCTasksPane* pThis)
-{
-    if (!pThis) return;
-    pThis->RecalcLayout();
-    pThis->RedrawWindow(nullptr, nullptr, 0x105);
-}
-} } }  // namespace openmfc::detail::cmfctaskspane
