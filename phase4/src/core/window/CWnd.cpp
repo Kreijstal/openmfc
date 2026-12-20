@@ -9,6 +9,7 @@
 #include "detail/CMenuSupport.h"
 #include "detail/WincoreSupport.h"
 #include "detail/WindowHandleMapSupport.h"
+#include "openmfc/afxstat_.h"
 
 // Hand-written real implementations for header-defined classes that were one
 // export short of complete. Constructors placement-new into the caller-provided
@@ -860,13 +861,27 @@ extern "C" void MS_ABI impl__OnFinalRelease_CWnd__UEAAXXZ(CWnd* pThis) {
 
     pThis->PostNcDestroy();
 }
+namespace {
+// An ON_NOTIFY entry receives the address of this pair via OnCmdMsg.
+struct WindowNotification {
+    LRESULT* result;
+    NMHDR* header;
+};
+}
+
 // Symbol: ?OnNotify@CWnd@@MEAAH_K_JPEA_J@Z
-extern "C" int MS_ABI impl__OnNotify_CWnd__MEAAH_K_JPEA_J_Z(
-    CWnd* pThis, WPARAM wParam, LPARAM lParam, LRESULT* pResult) {
-    if (pResult) {
-        *pResult = 0;
-    }
-    return pThis ? pThis->CWnd::OnNotify(static_cast<uintptr_t>(wParam), lParam, reinterpret_cast<intptr_t*>(pResult)) : FALSE;
+extern "C" int MS_ABI impl__OnNotify_CWnd__MEAAH_K_JPEA_J_Z(CWnd* self, WPARAM, LPARAM lp, LRESULT* result) {
+    auto* header = reinterpret_cast<NMHDR*>(lp);
+    if (!self || !header || !header->hwndFrom) return FALSE;
+    auto* thread = AfxGetThreadState();
+    if (thread && thread->m_hLockoutNotifyWindow == self->m_hWnd) return TRUE;
+    LRESULT ignored = 0;
+    if (!result) result = &ignored;
+    const auto id = static_cast<UINT>(::GetDlgCtrlID(header->hwndFrom));
+    const auto code = MAKELONG(header->code, WM_NOTIFY);
+    if (CWnd::ReflectLastMsg(header->hwndFrom, result)) return TRUE;
+    WindowNotification notify{result, header};
+    return self->OnCmdMsg(id, code, &notify, nullptr);
 }
 void CWnd::CancelToolTips(int p0)
 {
@@ -1747,10 +1762,10 @@ int CWnd::OnChildNotify(UINT p0, ULONGLONG p1, LONGLONG p2, LONGLONG* p3)
         return CWnd::OnCommand(static_cast<uintptr_t>(p1), p2);
     }
     if (p0 == WM_NOTIFY) {
-        intptr_t result = static_cast<intptr_t>(*p3);
-        int handled = CWnd::OnNotify(static_cast<uintptr_t>(p1), p2, &result);
-        *p3 = result;
-        return handled;
+        auto* header = reinterpret_cast<NMHDR*>(p2);
+        if (!header) return FALSE;
+        WindowNotification notify{p3, header};
+        return OnCmdMsg(0, MAKELONG(header->code, WM_NOTIFY + WM_REFLECT_BASE), &notify, nullptr);
     }
 
     return 0;

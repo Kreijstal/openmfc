@@ -1,0 +1,118 @@
+// SDK-compiled tests for Feature Pack controls and their message routing.
+#define _AFX_NOFORCE_LIBS
+#define _ATL_NO_DEFAULT_LIBS
+#include <afxwin.h>
+#include <afxcontrolbars.h>
+#include <cstdio>
+#include <cstdlib>
+
+#define CHECK(condition) do { if (!(condition)) { \
+    std::fprintf(stderr, "failed line %d: %s\n", __LINE__, #condition); std::exit(1); \
+} } while (0)
+
+namespace {
+struct EditableList : CVSListBox {
+    bool allowRemoval = false;
+    int up = -1, down = -1, renamed = -1, added = -1;
+    int custom = 0;
+    int stdIndex(UINT bit) const { return GetStdButtonNum(bit); }
+    HWND button(int i) const {
+        auto pos = m_lstButtons.FindIndex(i);
+        return pos ? m_lstButtons.GetAt(pos)->GetSafeHwnd() : nullptr;
+    }
+    void OnClickButton(int index) override {
+        if (GetButtonID(index) == 42) ++custom;
+        else CVSListBoxBase::OnClickButton(index);
+    }
+    BOOL OnBeforeRemoveItem(int) override { return allowRemoval; }
+    void OnAfterMoveItemUp(int index) override { up = index; }
+    void OnAfterMoveItemDown(int index) override { down = index; }
+    void OnAfterRenameItem(int index) override { renamed = index; }
+    void OnAfterAddItem(int index) override { added = index; }
+    void press(WORD key) {
+        NMLVKEYDOWN event{};
+        event.hdr = {m_pWndList->m_hWnd, 1, LVN_KEYDOWN};
+        event.wVKey = key;
+        ::SendMessageW(m_hWnd, WM_NOTIFY, 1, reinterpret_cast<LPARAM>(&event));
+    }
+};
+
+void testEditableList(CWnd& frame) {
+    EditableList list;
+    CHECK(list.IsKindOf(RUNTIME_CLASS(CVSListBoxBase)));
+    CHECK(!list.GetButtonsCount() && !list.IsCreatingNewItem());
+    CHECK(list.GetButtonNum(1) == -1 && list.GetButtonID(0) == 0);
+    CHECK(list.Create(L"Targets", WS_CHILD | WS_VISIBLE | WS_TABSTOP, CRect(0, 0, 300, 160), &frame, 541));
+    CHECK(list.m_pWndList && ::IsWindow(list.m_pWndList->m_hWnd));
+    CHECK(::GetDlgItem(list.m_hWnd, 1) == list.m_pWndList->m_hWnd);
+    CHECK(list.SetStandardButtons());
+    CHECK(list.GetButtonsCount() == 4);
+    CHECK(list.GetButtonID(0) == AFX_VSLISTBOX_BTN_NEW_ID);
+    CHECK(list.GetButtonNum(AFX_VSLISTBOX_BTN_DOWN_ID) == 3);
+    CHECK(list.stdIndex(AFX_VSLISTBOX_BTN_DELETE) == 1 && list.stdIndex(AFX_VSLISTBOX_BTN_UP) == 2);
+    CHECK(list.AddButton(555, L"Extra", VK_F8, 0, 42));
+    CHECK(list.GetButtonsCount() == 5 && list.GetButtonNum(42) == 4);
+    CHECK(list.button(4) && list.EnableButton(4, FALSE) && !::IsWindowEnabled(list.button(4)));
+    CHECK(list.EnableButton(4, TRUE) && ::IsWindowEnabled(list.button(4)));
+    list.EnableBrowseButton(TRUE);
+    list.SetGrayDisabledButtons(TRUE);
+    CHECK(list.IsBrowseButton() && list.IsGrayDisabledButtons());
+    list.EnableBrowseButton(FALSE);
+    CHECK(!list.IsBrowseButton());
+    ::SendMessageW(list.button(4), BM_CLICK, 0, 0);
+    CHECK(list.custom == 1);
+    list.press(VK_F8);
+    CHECK(list.custom == 2);
+    constexpr DWORD_PTR userData = 0x1ff002211ccULL;
+    CHECK(list.AddItem(L"One", userData) == 0);
+    CHECK(list.AddItem(L"Two", 2) == 1);
+    CHECK(list.AddItem(L"Three", 3) == 2);
+    CHECK(list.GetCount() == 3 && list.GetSelItem() == 0);
+    CHECK(list.GetItemData(0) == userData && list.GetItemText(0) == L"One");
+    list.OnClickButton(3);
+    CHECK(list.GetSelItem() == 1 && list.GetItemData(1) == userData);
+    CHECK(list.GetItemText(1) == L"One" && list.down >= 0);
+    list.OnClickButton(2);
+    CHECK(list.GetSelItem() == 0 && list.GetItemText(0) == L"One" && list.up >= 0);
+    list.OnEndEditLabel(L"Changed");
+    CHECK(list.renamed == 0 && list.GetItemText(0) == L"Changed");
+    list.OnClickButton(1);
+    CHECK(list.GetCount() == 3);
+    list.allowRemoval = true;
+    list.press(VK_DELETE);
+    CHECK(list.GetCount() == 2 && list.GetItemText(0) == L"Two");
+    list.OnClickButton(0);
+    CHECK(list.IsCreatingNewItem() && list.GetCount() == 3);
+    CHECK(ListView_GetEditControl(list.m_pWndList->m_hWnd));
+    list.OnEndEditLabel(L"Four");
+    CHECK(list.added == 2 && !list.IsCreatingNewItem() && list.GetItemText(2) == L"Four");
+    CHECK(list.DestroyWindow());
+}
+
+void testListInstance(CWnd& frame) {
+    CVSListBox list;
+    CHECK(list.Create(L"Plain", WS_CHILD | WS_VISIBLE, CRect(0, 0, 300, 150), &frame, 542));
+    CHECK(list.SetStandardButtons(AFX_VSLISTBOX_BTN_NEW | AFX_VSLISTBOX_BTN_DOWN));
+    CHECK(list.GetButtonsCount() == 2 && list.GetButtonNum(AFX_VSLISTBOX_BTN_DELETE_ID) == -1);
+    CHECK(list.AddItem(L"One", 5) == 0);
+    CHECK(list.AddItem(L"Two", 8) == 1);
+    CHECK(list.AddItem(L"Before", 24, 0) == 0);
+    CHECK(list.GetSelItem() == 0 && list.GetItemData(0) == 24);
+    CHECK(!list.RemoveItem(2) && list.GetCount() == 2);
+    CHECK(list.RemoveItem(0) && list.GetSelItem() == 0);
+    CHECK(list.GetItemText(0) == L"One");
+    CHECK(list.DestroyWindow());
+}
+}
+
+int main() {
+    CHECK(AfxWinInit(::GetModuleHandleW(nullptr), nullptr, ::GetCommandLineW(), 0));
+    INITCOMMONCONTROLSEX init{sizeof(init), ICC_WIN95_CLASSES};
+    CHECK(::InitCommonControlsEx(&init));
+    CWnd frame;
+    CHECK(frame.CreateEx(0, L"STATIC", L"Parent", WS_POPUP | WS_VISIBLE,
+                         CRect(0, 0, 320, 200), nullptr, 0));
+    testEditableList(frame);
+    testListInstance(frame);
+    std::puts("Feature pack controls tests passed");
+}

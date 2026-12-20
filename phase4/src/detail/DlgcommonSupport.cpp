@@ -17,8 +17,14 @@ IMPLEMENT_DYNAMIC(CFindReplaceDialog, CommonDialogBase)
 IMPLEMENT_DYNAMIC(CFileDialog, CommonDialogBase)
 IMPLEMENT_DYNAMIC(CPrintDialogEx, CommonDialogBase)
 IMPLEMENT_DYNAMIC(CVSListBoxBase, CStatic)
-IMPLEMENT_DYNAMIC(CVSListBoxEditCtrl, CEdit)
-IMPLEMENT_DYNAMIC(CVSListBox, CListBox)
+extern "C" CRuntimeClass* MS_ABI impl__GetThisClass_CMFCEditBrowseCtrl__SAPEAUCRuntimeClass__XZ();
+namespace {
+struct BrowseEditBase {
+    static CRuntimeClass* GetThisClass() { return impl__GetThisClass_CMFCEditBrowseCtrl__SAPEAUCRuntimeClass__XZ(); }
+};
+}
+IMPLEMENT_DYNAMIC(CVSListBoxEditCtrl, BrowseEditBase)
+IMPLEMENT_DYNAMIC(CVSListBox, CVSListBoxBase)
 namespace openmfc { namespace detail { namespace dlgcommon {
 COLORREF s_acrCustClr[16] = {
     RGB(255,255,255), RGB(255,255,255), RGB(255,255,255), RGB(255,255,255),

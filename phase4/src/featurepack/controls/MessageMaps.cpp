@@ -1,6 +1,7 @@
 // MessageMaps — OpenMFC implementation.
 // Sources: global_mfc_02_msgmap.cpp, global_mfc_03_msgmap.cpp, global_mfc_04_msgmap.cpp, global_mfc_05_msgmap.cpp, global_mfc_06_msgmap.cpp, global_mfc_07_msgmap.cpp, global_mfc_08_msgmap.cpp, global_other_13_msgmap.cpp, global_other_14_msgmap.cpp
 
+#include "openmfc/afxmfc.h"
 #include "detail/Mfc02MsgmapSupport.h"
 #include "detail/Mfc03MsgmapSupport.h"
 #include "detail/Mfc04MsgmapSupport.h"
@@ -187,28 +188,27 @@ DEF_MM(CMFCToolTipCtrl,
        impl__GetMessageMap_CMFCToolTipCtrl__MEBAPEBUAFX_MSGMAP__XZ,
        impl__GetThisMessageMap_CMFCToolTipCtrl__KAPEBUAFX_MSGMAP__XZ)
 #undef DEF_MM
-#define DEF_MM(Cls, GMSym, GTMSym) \
-    extern "C" const AFX_MSGMAP* MS_ABI GMSym(const void*) { return &class##Cls##_msgmap; } \
-    extern "C" const AFX_MSGMAP* MS_ABI GTMSym() { return &class##Cls##_msgmap; }
 // Symbol: ?GetMessageMap@CVSListBox@@MEBAPEBUAFX_MSGMAP@@XZ
 // Symbol: ?GetThisMessageMap@CVSListBox@@KAPEBUAFX_MSGMAP@@XZ
-DEF_MM(CVSListBox,
-       impl__GetMessageMap_CVSListBox__MEBAPEBUAFX_MSGMAP__XZ,
-       impl__GetThisMessageMap_CVSListBox__KAPEBUAFX_MSGMAP__XZ)
-#undef DEF_MM
-#undef DEF_MM
-#define DEF_MM(Cls, GMSym, GTMSym) \
-    extern "C" const AFX_MSGMAP* MS_ABI GMSym(const void*) { return &class##Cls##_msgmap; } \
-    extern "C" const AFX_MSGMAP* MS_ABI GTMSym() { return &class##Cls##_msgmap; }
+extern "C" const AFX_MSGMAP* MS_ABI impl__GetMessageMap_CVSListBox__MEBAPEBUAFX_MSGMAP__XZ(const void*) {
+    return CVSListBox::GetThisMessageMap();
+}
+extern "C" const AFX_MSGMAP* MS_ABI impl__GetThisMessageMap_CVSListBox__KAPEBUAFX_MSGMAP__XZ() {
+    return CVSListBox::GetThisMessageMap();
+}
 // Symbol: ?GetMessageMap@CVSListBoxBase@@MEBAPEBUAFX_MSGMAP@@XZ
 // Symbol: ?GetThisMessageMap@CVSListBoxBase@@KAPEBUAFX_MSGMAP@@XZ
-DEF_MM(CVSListBoxBase,
-       impl__GetMessageMap_CVSListBoxBase__MEBAPEBUAFX_MSGMAP__XZ,
-       impl__GetThisMessageMap_CVSListBoxBase__KAPEBUAFX_MSGMAP__XZ)
+extern "C" const AFX_MSGMAP* MS_ABI impl__GetMessageMap_CVSListBoxBase__MEBAPEBUAFX_MSGMAP__XZ(const void*) {
+    return CVSListBoxBase::GetThisMessageMap();
+}
+extern "C" const AFX_MSGMAP* MS_ABI impl__GetThisMessageMap_CVSListBoxBase__KAPEBUAFX_MSGMAP__XZ() {
+    return CVSListBoxBase::GetThisMessageMap();
+}
 // Symbol: ?GetMessageMap@CVSListBoxEditCtrl@@MEBAPEBUAFX_MSGMAP@@XZ
 // Symbol: ?GetThisMessageMap@CVSListBoxEditCtrl@@KAPEBUAFX_MSGMAP@@XZ
-DEF_MM(CVSListBoxEditCtrl,
-       impl__GetMessageMap_CVSListBoxEditCtrl__MEBAPEBUAFX_MSGMAP__XZ,
-       impl__GetThisMessageMap_CVSListBoxEditCtrl__KAPEBUAFX_MSGMAP__XZ)
-#undef DEF_MM
-#undef DEF_MM
+extern "C" const AFX_MSGMAP* MS_ABI impl__GetMessageMap_CVSListBoxEditCtrl__MEBAPEBUAFX_MSGMAP__XZ(const void*) {
+    return CVSListBoxEditCtrl::GetThisMessageMap();
+}
+extern "C" const AFX_MSGMAP* MS_ABI impl__GetThisMessageMap_CVSListBoxEditCtrl__KAPEBUAFX_MSGMAP__XZ() {
+    return CVSListBoxEditCtrl::GetThisMessageMap();
+}

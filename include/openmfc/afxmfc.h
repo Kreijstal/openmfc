@@ -3063,33 +3063,141 @@ class CVSListBoxBase : public CStatic {
     DECLARE_DYNAMIC(CVSListBoxBase)
 public:
     CVSListBoxBase() = default;
-    virtual ~CVSListBoxBase() = default;
+    ~CVSListBoxBase() override;
+
+    // CStatic's two SDK virtuals precede CVSListBoxBase::AddItem at slot 93.
+    virtual BOOL Create(const wchar_t* text, DWORD style, const RECT& rect, CWnd* parent, UINT id = 0xffff);
+    virtual void DrawItem(DRAWITEMSTRUCT* item);
+
+    // In the SDK the data accessors are pure virtual in CVSListBoxBase. The
+    // implementation here shares the control messages through GetListHwnd().
+    virtual int AddItem(const CString& text, DWORD_PTR data = 0, int index = -1);
+    virtual BOOL RemoveItem(int index);
+    virtual int GetCount() const;
+    virtual int GetSelItem() const;
+    virtual BOOL SelectItem(int index);
+    virtual CString GetItemText(int index) const;
+    virtual void SetItemText(int index, const CString& text);
+    virtual DWORD_PTR GetItemData(int index) const;
+    virtual void SetItemData(int index, DWORD_PTR data);
+    virtual BOOL EditItem(int index);
+    virtual void OnClickButton(int index);
+    virtual void OnKey(WORD key, BYTE flags);
+    virtual void OnEndEditLabel(const wchar_t* label);
+    // SDK extension hooks, invoked for the corresponding list notifications.
+    virtual int OnGetImage(LVITEMW*) { return -1; }
+    virtual void OnSelectionChanged() {}
+    virtual BOOL OnBeforeRemoveItem(int) { return TRUE; }
+    virtual void OnAfterAddItem(int) {}
+    virtual void OnAfterRenameItem(int) {}
+    virtual void OnAfterMoveItemUp(int) {}
+    virtual void OnAfterMoveItemDown(int) {}
+    virtual void OnBrowse() {}
+    virtual void CreateNewItem();
+    virtual HWND GetListHwnd() const;
+    virtual CWnd* OnCreateList();
+    virtual void OnSizeList();
+    void PreSubclassWindow() override;
+    BOOL OnCommand(WPARAM wp, LPARAM lp) override;
+    static const AFX_MSGMAP* AFXAPI GetThisMessageMap();
+    const AFX_MSGMAP* GetMessageMap() const override;
+
+    BOOL AddButton(UINT image, const wchar_t* tip, WORD key, BYTE flags, UINT id);
+    BOOL EnableButton(int index, BOOL enable);
+    UINT GetButtonID(int index) const;
+    int GetButtonNum(UINT id) const;
+    int GetStdButtonNum(UINT flag) const;
+    BOOL SetStandardButtons(UINT mask);
+    void EnableBrowseButton(BOOL enable) { m_bBrowseButton = enable; }
+    BOOL IsBrowseButton() const { return m_bBrowseButton; }
+    BOOL IsCreatingNewItem() const { return m_bNewItem; }
+    void SetGrayDisabledButtons(BOOL enable);
+    void Init();
+    void AdjustLayout();
+    int OnCreate(CREATESTRUCTW* cs);
+    void OnPaint();
+    void OnSize(UINT type, int cx, int cy);
+    BOOL OnEraseBkgnd(CDC* dc);
+    void OnSetFocus(CWnd* old);
+    void OnEnable(BOOL enable);
+    UINT OnGetDlgCode();
+    LRESULT SetCaption(WPARAM wp, LPARAM lp);
+    LRESULT SetFontMessage(WPARAM wp, LPARAM lp);
+    LRESULT GetFontMessage(WPARAM wp, LPARAM lp);
+    void OnSetFont(HFONT font, BOOL redraw);
+    HFONT OnGetFont() const { return static_cast<HFONT>(m_font.GetSafeHandle()); }
+
+protected:
+    CList<CMFCButton*, CMFCButton*> m_lstButtons;
+    CList<DWORD, DWORD> m_lstKeyAccell;
+    openmfc::detail::ButtonIndexMap m_mapButtonIDs;
+    UINT m_uiStandardBtns = 0;
+    BOOL m_bNewItem = FALSE;
+    BOOL m_bIsActualDelete = TRUE;
+    BOOL m_bBrowseButton = FALSE;
+    BOOL m_bGrayDisabledButtons = FALSE;
+    BOOL m_bDefaultCaption = TRUE;
+    CSize m_sizeButton{};
+    CRect m_rectCaption{};
+    CGdiObject m_font;
+    CString m_strCaption;
 };
 
 class CVSListBoxEditCtrl : public CEdit {
     DECLARE_DYNAMIC(CVSListBoxEditCtrl)
 public:
     CVSListBoxEditCtrl() = default;
-    virtual ~CVSListBoxEditCtrl() = default;
+    ~CVSListBoxEditCtrl() override = default;
+    void LockSize(CVSListBoxBase* parent, BOOL lock);
+    LRESULT WindowProc(UINT message, WPARAM wp, LPARAM lp) override;
+    void OnKeyDown(UINT key, UINT repeat, UINT flags);
+    void OnNcCalcSize(BOOL valid, NCCALCSIZE_PARAMS* params);
+    void OnWindowPosChanging(WINDOWPOS* pos);
+    static const AFX_MSGMAP* AFXAPI GetThisMessageMap();
+    const AFX_MSGMAP* GetMessageMap() const override;
+
+private:
+    int m_nBrowseButtonWidth = 20;
+    BOOL m_bIsButtonPressed = FALSE, m_bIsButtonHighlighted = FALSE, m_bIsButtonCaptured = FALSE;
+    BOOL m_bDefaultImage = TRUE;
+    CRect m_rectBtn{};
+    CSize m_sizeImage{};
+    CString m_strDefFileExt, m_strFileFilter;
+    DWORD m_dwFileDialogFlags = OFN_HIDEREADONLY | OFN_OVERWRITEPROMPT;
+    CString m_strBrowseFolderTitle;
+    UINT m_ulBrowseFolderFlags = 0;
+    int m_mode = 0;
+    CImageList m_imageBrowse;
+    BOOL m_bLocked = FALSE;
+    CVSListBoxBase* m_pParentList = nullptr;
 };
 
-class CVSListBox : public CListBox {
+class CVSListBox : public CVSListBoxBase {
     DECLARE_DYNAMIC(CVSListBox)
 public:
     CVSListBox() = default;
-    virtual ~CVSListBox() = default;
-
-    virtual int AddItem(const CString& strText, uintptr_t dwData = 0, int bSelect = 1);
-    virtual int RemoveItem(int nIndex);
-    virtual int GetCount() const;
-    virtual int GetSelItem() const;
-    virtual int SelectItem(int nIndex);
-    virtual int EditItem(int nIndex);
-    virtual uintptr_t GetItemData(int nIndex) const;
-    virtual void SetItemData(int nIndex, uintptr_t dwData);
-    virtual CString GetItemText(int nIndex) const;
-    virtual void SetItemText(int nIndex, const CString& strText);
+    ~CVSListBox() override;
+    HWND GetListHwnd() const override { return m_pWndList ? m_pWndList->GetSafeHwnd() : nullptr; }
+    CWnd* OnCreateList() override;
+    BOOL EditItem(int index) override;
+    BOOL PreTranslateMessage(MSG* message) override;
+    void OnKeyDown(NMHDR* header, LRESULT* result);
+    void OnDblclkList(NMHDR* header, LRESULT* result);
+    void OnEndLabelEdit(NMHDR* header, LRESULT* result);
+    void OnGetdispinfo(NMHDR* header, LRESULT* result);
+    void OnItemChanged(NMHDR* header, LRESULT* result);
+    LRESULT OnInitControl(WPARAM size, LPARAM data);
+    static const AFX_MSGMAP* AFXAPI GetThisMessageMap();
+    const AFX_MSGMAP* GetMessageMap() const override;
+    CListCtrl* m_pWndList = nullptr;
+protected:
+    CPoint m_ptClick{-1, -1};
+    CVSListBoxEditCtrl m_wndEdit;
 };
+
+static_assert(sizeof(CVSListBoxBase) == 0x1d8);
+static_assert(sizeof(CVSListBoxEditCtrl) == 0x160);
+static_assert(sizeof(CVSListBox) == 0x348);
 
 //=============================================================================
 // Wave 2 D2D/Animation minimal declarations

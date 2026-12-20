@@ -2811,31 +2811,9 @@ inline int CWnd::OnCommand(uintptr_t wParam, intptr_t lParam) {
     return FALSE;
 }
 
+extern "C" int AFXAPI impl__OnNotify_CWnd__MEAAH_K_JPEA_J_Z(CWnd*, WPARAM, LPARAM, LRESULT*);
 inline int CWnd::OnNotify(uintptr_t wParam, intptr_t lParam, intptr_t* pResult) {
-    if (pResult) {
-        *pResult = 0;
-    }
-    const NMHDR* pNotify = reinterpret_cast<const NMHDR*>(lParam);
-    if (!pNotify || !pNotify->hwndFrom) {
-        return FALSE;
-    }
-
-    int nID = static_cast<int>(wParam);
-    int nCode = static_cast<int>(pNotify->code);
-    if (OnCmdMsg(nID, nCode, reinterpret_cast<void*>(lParam), nullptr)) {
-        return TRUE;
-    }
-
-#if defined(OPENMFC_APPCORE_IMPL)
-    CWnd* pSender = nullptr;
-#else
-    CWnd* pSender = CWnd::FromHandle(pNotify->hwndFrom);
-#endif
-    if (pSender && pSender != this &&
-        pSender->OnCmdMsg(nID, nCode, reinterpret_cast<void*>(lParam), nullptr)) {
-        return TRUE;
-    }
-    return FALSE;
+    return impl__OnNotify_CWnd__MEAAH_K_JPEA_J_Z(this, wParam, lParam, pResult);
 }
 
 extern "C" int AFXAPI impl__OnWndMsg_CWnd__MEAAHI_K_JPEA_J_Z(CWnd*,UINT,WPARAM,LPARAM,LRESULT*);
