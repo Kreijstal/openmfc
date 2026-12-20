@@ -8,6 +8,7 @@ CMFCColorPopupMenu::CMFCColorPopupMenu(CMFCColorButton& owner)
                     owner.m_lstDocColors, owner.m_nColumns, 0, 0, owner.m_ColorAutomatic,
                     static_cast<UINT>(::GetDlgCtrlID(owner.GetSafeHwnd())), &owner),
       m_bEnabledInCustomizeMode(owner.m_bEnabledInCustomizeMode) {
+    m_bAutoDestroy = FALSE;
     m_wndColorBar.m_bStdColorDlg = !owner.m_bAltColorDlg;
 }
 
@@ -18,12 +19,13 @@ CMFCColorPopupMenu::CMFCColorPopupMenu(CMFCColorMenuButton& owner, CMFCColorBar:
                     owner.m_bIsDocumentColors ? owner.m_strDocumentColorsLabel.GetString() : nullptr,
                     docs, owner.m_nColumns, owner.m_nHorzDockRows, owner.m_nVertDockColumns,
                     owner.m_colorAutomatic, owner.m_nID, nullptr) {
+    m_bAutoDestroy = FALSE;
     m_wndColorBar.m_bStdColorDlg = owner.m_bStdColorDlg;
     g_popupMenuStates[this].parentButton = &owner;
 }
 
 CMFCColorPopupMenu::~CMFCColorPopupMenu() {
-    m_autoDestroy = FALSE;
+    m_bAutoDestroy = FALSE;
     if (m_hWnd) ::DestroyWindow(m_hWnd);
 }
 
@@ -61,7 +63,7 @@ BOOL CMFCColorPopupMenu::Open(CWnd& parent, CPoint location) {
     }
     ::ShowWindow(m_hWnd, SW_SHOWNOACTIVATE);
     ActivatePopupMenu(nullptr, this);
-    m_autoDestroy = TRUE;
+    m_bAutoDestroy = TRUE;
     return TRUE;
 }
 
@@ -78,8 +80,8 @@ CPane* CMFCColorPopupMenu::CreateTearOffBar(CFrameWnd* frame, UINT id, const wch
 }
 
 void CMFCColorPopupMenu::Close() {
-    if (!m_hWnd || m_destroying) return;
-    m_destroying = TRUE;
+    if (!m_hWnd || m_bTobeDstroyed) return;
+    m_bTobeDstroyed = TRUE;
     CloseMenu();
 }
 
@@ -90,7 +92,7 @@ LRESULT CMFCColorPopupMenu::WindowProc(UINT message, WPARAM wp, LPARAM lp) {
         return 0;
     }
     if (message == WM_KEYDOWN && m_wndColorBar.OnKey(static_cast<UINT>(wp))) return 0;
-    if (message == WM_ACTIVATE && LOWORD(wp) == WA_INACTIVE && !m_destroying) ::PostMessageW(m_hWnd, WM_CLOSE, 0, 0);
+    if (message == WM_ACTIVATE && LOWORD(wp) == WA_INACTIVE && !m_bTobeDstroyed) ::PostMessageW(m_hWnd, WM_CLOSE, 0, 0);
     return CWnd::WindowProc(message, wp, lp);
 }
 
@@ -104,7 +106,7 @@ void CMFCColorPopupMenu::PostNcDestroy() {
     auto it = g_popupMenuStates.find(this);
     if (it != g_popupMenuStates.end() && it->second.parentButton)
         it->second.parentButton->OnPopupClosed(this, it->second.parentWindow);
-    if (m_autoDestroy) delete this;
+    if (m_bAutoDestroy) delete this;
 }
 
 // SDK export adapters

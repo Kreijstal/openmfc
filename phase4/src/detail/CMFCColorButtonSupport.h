@@ -97,41 +97,6 @@ public:
     void Close();
     void PostNcDestroy() override;
 
-    // Complete the inherited popup layout through the embedded toolbar, scroll
-    // and shadow resources. The color bar follows the last popup member.
-    CMFCPopupMenuBar m_wndMenuBar;
-    int m_direction = 0;
-    HMENU m_menu = nullptr;
-    BOOL m_autoDestroy = FALSE;
-    BOOL m_trackMode = FALSE;
-    BOOL m_resized = FALSE;
-    BOOL m_rightAlign = FALSE;
-    BOOL m_shown = FALSE;
-    BOOL m_destroying = FALSE;
-    int m_menuHeight = 0, m_maxWidth = -1, m_logoWidth = 0, m_lastID = 0, m_logoLocation = 0;
-    CSize m_animationSize{};
-    BOOL m_animRight = FALSE, m_animDown = FALSE, m_animationDone = TRUE, m_disableAnimation = FALSE;
-    BOOL m_scrollable = FALSE, m_showScrollbar = FALSE;
-    CRect m_scrollUp{}, m_scrollDown{};
-    int m_scrollMode = 0, m_scrollHeight = 0, m_maxHeight = -1, m_fadePercent = 0;
-    CScrollBar m_scrollbar;
-    CBitmap m_screenSource, m_screenDest, m_screenTmp;
-    COLORREF* m_source = nullptr;
-    COLORREF* m_destination = nullptr;
-    COLORREF* m_temp = nullptr;
-    int m_shadowSize = 0;
-    CBitmap m_shadowRight, m_shadowBottom;
-    CWnd* m_shadow = nullptr;
-    BOOL m_tracking = FALSE, m_tearOffActive = FALSE;
-    CRect m_tearOff{};
-    CToolTipCtrl m_tooltip;
-    BOOL m_resizeTracking = FALSE, m_wasResized = FALSE, m_resizeOnTop = FALSE, m_resizable = FALSE;
-    CSize m_minimum{}, m_current{};
-    CRect m_resize{};
-    BOOL m_quickCustomize = FALSE, m_escClose = FALSE;
-    int m_quickType = 0;
-    CMFCRibbonBaseElement* m_ribbon = nullptr;
-    HWND m_floaty = nullptr;
     CMFCColorBar m_wndColorBar;
     BOOL m_bEnabledInCustomizeMode = FALSE;
 };

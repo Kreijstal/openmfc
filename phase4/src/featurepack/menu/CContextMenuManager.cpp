@@ -172,8 +172,10 @@ CMFCPopupMenu* CContextMenuManager::ShowPopupMenu(HMENU menu, int x, int y, CWnd
             owner = CWnd::FromHandle(::GetParent(owner->GetSafeHwnd()));
     }
     auto popup = std::make_unique<CMFCPopupMenu>();
+    popup->m_bAutoDestroy = FALSE; // The manager retains its root menu and its submenus.
+    popup->m_bTrackMode = m_bTrackMode;
+    popup->m_bRightAlign = right;
     auto& state = g_popupMenuStates[popup.get()];
-    state.rightAlign = right != FALSE;
     state.preserveActive = m_bDontCloseActiveMenu != FALSE;
     state.contextMenu = true;
     if (m_bTrackMode) state.trackedCommand = &m_nLastCommandID;

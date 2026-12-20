@@ -8,7 +8,6 @@ extern "C" void MS_ABI impl___1CMFCRibbonPanelMenuBar__UEAA_XZ(void*);
 
 namespace openmfc::ribbon_side {
 struct PanelPopup : CMFCPopupMenu {
-    BYTE inherited[0x19c8 - sizeof(CMFCPopupMenu)]{};
     alignas(8) BYTE bar[0x1590]{};
     BOOL forceClose = FALSE;
 

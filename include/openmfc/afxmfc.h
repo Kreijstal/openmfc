@@ -192,6 +192,7 @@ public:
     static CMFCVisualManager* GetInstance();
     static void SetDefaultManager(CRuntimeClass* pRTI);
     int GetMenuBorderSize() const { return m_nMenuBorderSize; }
+    int GetMenuShadowDepth() const { return m_nMenuShadowDepth; }
     BOOL IsAutoDestroy() const { return m_bAutoDestroy; }
     void SetAutoDestroy(BOOL enabled) { m_bAutoDestroy = enabled; }
     BOOL IsToolbarButtonFillEnabled() const { return m_bEnableToolbarButtonFill; }
@@ -1704,38 +1705,6 @@ private:
 };
 static_assert(sizeof(CMFCMenuButton) == 0xb48);
 
-//=============================================================================
-// CMFCPopupMenu - Feature Pack popup menu
-//=============================================================================
-class CMFCPopupMenu : public CMiniFrameWnd {
-    DECLARE_DYNAMIC(CMFCPopupMenu)
-public:
-    CMFCPopupMenu();
-    virtual ~CMFCPopupMenu();
-
-    static CMFCPopupMenu* GetActiveMenu();
-    static CMFCPopupMenu* GetSafeActivePopupMenu();
-    static void SetForceMenuFocus(BOOL bForceFocus = TRUE);
-    static BOOL ActivatePopupMenu(CFrameWnd* pTopFrame, CMFCPopupMenu* pPopupMenu);
-    BOOL Create(CWnd* pParentWnd, int x, int y, HMENU hMenu, BOOL bLocked = FALSE, BOOL bIsMainMenu = FALSE);
-    BOOL CreateForButton(CWnd* parent, const CRect& anchor, HMENU menu, CMFCToolBarMenuButton* button, BOOL horizontal);
-    void CloseMenu(BOOL bSetFocusToBar = FALSE);
-    void SaveState();
-    int GetMenuItemCount() const;
-    CMFCToolBarMenuButton* GetMenuItem(int nIndex) const;
-    CMFCToolBarMenuButton* GetSelItem();
-    CMFCToolBarMenuButton* FindSubItemByCommand(UINT uiCmd) const;
-    BOOL InsertItem(const CMFCToolBarMenuButton& button, int iInsertAt = -1);
-    BOOL InsertSeparator(int iInsertAt = -1);
-    void EnableResize(CSize sizeMinResize);
-    void EnableVertResize(int nMinResize = 1);
-    void SetMaxWidth(int iMaxWidth);
-    BOOL HideRarelyUsedCommands() const;
-
-protected:
-    char _mfcpopupmenu_padding[64];
-};
-
 namespace openmfc::detail {
 UINT MapIndexHash(int index);
 
@@ -1831,6 +1800,85 @@ public:
 static_assert(offsetof(CMFCPopupMenuBar, m_arColumns) == 0x13b0);
 static_assert(offsetof(CMFCPopupMenuBar, m_HiddenItemsAccel) == 0x13e8);
 static_assert(sizeof(CMFCPopupMenuBar) == 0x1420);
+
+//=============================================================================
+// CMFCPopupMenu - Feature Pack popup menu
+//=============================================================================
+class CMFCToolBarsMenuPropertyPage;
+class CMFCShadowWnd;
+class CMFCPopupMenu : public CMiniFrameWnd {
+    DECLARE_DYNAMIC(CMFCPopupMenu)
+public:
+    CMFCPopupMenu();
+    CMFCPopupMenu(CMFCToolBarsMenuPropertyPage* page, const wchar_t* name);
+    virtual ~CMFCPopupMenu();
+
+    static CMFCPopupMenu* GetActiveMenu();
+    static CMFCPopupMenu* GetSafeActivePopupMenu();
+    static void SetForceMenuFocus(BOOL bForceFocus = TRUE);
+    static BOOL ActivatePopupMenu(CFrameWnd* pTopFrame, CMFCPopupMenu* pPopupMenu);
+    BOOL Create(CWnd* pParentWnd, int x, int y, HMENU hMenu, BOOL bLocked = FALSE, BOOL bIsMainMenu = FALSE);
+    BOOL CreateForButton(CWnd* parent, const CRect& anchor, HMENU menu, CMFCToolBarMenuButton* button, BOOL horizontal);
+    void CloseMenu(BOOL bSetFocusToBar = FALSE);
+    void SaveState();
+    int GetMenuItemCount() const;
+    CMFCToolBarMenuButton* GetMenuItem(int nIndex) const;
+    CMFCToolBarMenuButton* GetSelItem();
+    CMFCToolBarMenuButton* FindSubItemByCommand(UINT uiCmd) const;
+    BOOL InsertItem(const CMFCToolBarMenuButton& button, int iInsertAt = -1);
+    BOOL InsertSeparator(int iInsertAt = -1);
+    void EnableResize(CSize sizeMinResize);
+    void EnableVertResize(int nMinResize = 1);
+    void SetMaxWidth(int iMaxWidth);
+    BOOL HideRarelyUsedCommands() const;
+
+    BOOL m_bAutoDestroyParent = TRUE;
+    CWnd* m_pMessageWnd = nullptr;
+    CPoint m_ptLocation{}, m_ptLocationInitial{};
+    CSize m_FinalSize{};
+    CString m_strCaption;
+    CMFCToolBarsMenuPropertyPage* const m_pMenuCustomizationPage;
+    CMFCToolBarMenuButton* m_pParentBtn = nullptr;
+    CMFCPopupMenuBar m_wndMenuBar;
+    int m_DropDirection = 0;
+    HMENU m_hMenu = nullptr;
+    BOOL m_bAutoDestroy = TRUE;
+    BOOL m_bTrackMode = FALSE;
+    BOOL m_bHasBeenResized = FALSE;
+    BOOL m_bRightAlign = FALSE;
+    BOOL m_bShown = FALSE;
+    BOOL m_bTobeDstroyed = FALSE;
+    int m_nMenuBarHeight = 0, m_iMaxWidth = -1, m_iLogoWidth = 0, m_nLastCommandID = 0, m_nLogoLocation = 0;
+    CSize m_AnimSize{};
+    BOOL m_bIsAnimRight = TRUE, m_bIsAnimDown = TRUE, m_bAnimationIsDone = TRUE, m_bDisableAnimation = FALSE;
+    BOOL m_bScrollable = FALSE, m_bShowScrollBar = FALSE;
+    CRect m_rectScrollUp{}, m_rectScrollDn{};
+    int m_iScrollMode = 0, m_iScrollBtnHeight = 0, m_nMaxHeight = -1, m_iFadePercent = 0;
+    CScrollBar m_wndScrollBarVert;
+    CBitmap m_bmpScreenSrc, m_bmpScreenDst, m_bmpScreenTmp;
+    COLORREF* m_cFadeSrcBits = nullptr;
+    COLORREF* m_cFadeDstBits = nullptr;
+    COLORREF* m_cFadeTmpBits = nullptr;
+    int m_iShadowSize = 0;
+    CBitmap m_bmpShadowRight, m_bmpShadowBottom;
+    CMFCShadowWnd* m_pWndShadow = nullptr;
+    BOOL m_bTearOffTracking = FALSE, m_bIsTearOffCaptionActive = FALSE;
+    CRect m_rectTearOffCaption{};
+    CToolTipCtrl m_wndToolTip;
+    BOOL m_bResizeTracking = FALSE, m_bWasResized = FALSE, m_bIsResizeBarOnTop = FALSE, m_bIsResizable = FALSE;
+    CSize m_sizeMinResize{}, m_sizeCurrent{};
+    CRect m_rectResize{};
+    BOOL m_bQuickCusomize = FALSE, m_bEscClose = FALSE;
+    int m_QuickType = 2;
+    CMFCRibbonBaseElement* m_pParentRibbonElement = nullptr;
+    HWND m_hwndConnectedFloaty = nullptr;
+};
+static_assert(offsetof(CMFCPopupMenu, m_wndMenuBar) == 0x230);
+static_assert(offsetof(CMFCPopupMenu, m_hMenu) == 0x1658);
+static_assert(offsetof(CMFCPopupMenu, m_wndScrollBarVert) == 0x16e0);
+static_assert(offsetof(CMFCPopupMenu, m_wndToolTip) == 0x1858);
+static_assert(offsetof(CMFCPopupMenu, m_pParentRibbonElement) == 0x19b8);
+static_assert(sizeof(CMFCPopupMenu) == 0x19c8);
 
 //=============================================================================
 // CMFCBaseTabCtrl - Base tab control

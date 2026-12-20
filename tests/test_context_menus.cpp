@@ -143,12 +143,31 @@ void checkOriginals(Manager& manager) {
     CHECK(manager.m_MenuOriginalItems.IsEmpty() && copy.GetOrigButtons().GetCount() == 4);
 }
 
+void checkPopup() {
+    CMFCPopupMenu popup;
+    CHECK(!popup.GetHMenu() && !popup.GetMessageWnd() && !popup.IsRightAlign());
+    auto* bar = popup.CMFCPopupMenu::GetMenuBar();
+    CHECK(bar && !bar->GetSafeHwnd() && bar->GetCount() == 0);
+    CHECK(popup.InsertItem(CMFCToolBarMenuButton(410, nullptr, -1, L"First")) == 0);
+    CHECK(popup.InsertItem(CMFCToolBarMenuButton(411, nullptr, -1, L"Last")) == 1);
+    CHECK(popup.InsertSeparator(1) == 1);
+    CHECK(popup.GetMenuItemCount() == 3 && bar->GetCount() == 3);
+    CHECK(popup.GetMenuItem(0) == bar->GetButton(0) && bar->GetButton(2)->m_nID == 411);
+    CHECK(popup.RemoveItem(1) && bar->GetCount() == 2);
+    popup.RemoveAllItems();
+    CHECK(bar->GetCount() == 0 && popup.GetMenuItemCount() == 0);
+}
+
+HMENU trackedMenu = nullptr;
+CWnd* trackedOwner = nullptr;
 bool chooseCommand = false;
 int attempts = 0;
 void CALLBACK menuTimer(HWND, UINT, UINT_PTR, DWORD) {
     CHECK(++attempts < 40);
     auto* menu = CMFCPopupMenu::GetSafeActivePopupMenu();
     if (!menu || !::IsWindow(menu->GetSafeHwnd())) return;
+    CHECK(menu->GetHMenu() == trackedMenu && menu->GetMessageWnd() == trackedOwner);
+    CHECK(menu->IsRightAlign() && menu->CMFCPopupMenu::GetMenuBar()->GetCount() == 4);
     if (chooseCommand) {
         menu->PostMessage(WM_KEYDOWN, VK_HOME);
         menu->PostMessage(WM_KEYDOWN, VK_RETURN);
@@ -165,6 +184,8 @@ void checkTracking(Manager& manager, HMENU menu) {
     CHECK(window.Attach(owner));
     CMFCPopupMenu::SetAnimationType(CMFCPopupMenu::NO_ANIMATION);
     manager.intercept = false;
+    trackedMenu = menu;
+    trackedOwner = &window;
     for (int pass = 0; pass < 2; ++pass) {
         attempts = 0;
         chooseCommand = (pass == 0);
@@ -233,6 +254,7 @@ int main() {
         CHECK(manager.shown == first && manager.location == CPoint(17, 22) && manager.aligned);
         CHECK(app.ShowPopupMenu(100, CPoint(31, 40), nullptr));
         CHECK(manager.shown == first && manager.location == CPoint(31, 40) && !manager.aligned);
+        checkPopup();
         checkHash(first);
         checkOriginals(manager);
         checkWorkspace(manager, first);
