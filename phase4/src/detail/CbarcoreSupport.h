@@ -74,10 +74,8 @@ constexpr int kApproxRibbonCharPx = 6;
 } } }
 
 namespace openmfc { namespace detail { namespace cbarcore {
-extern std::unordered_map<UINT, std::wstring> g_ribbonToolTips;
 } } }
 namespace openmfc { namespace detail { namespace cbarcore {
-extern std::unordered_map<UINT, std::wstring> g_ribbonDescriptions;
 } } }
 namespace openmfc { namespace detail { namespace cbarcore {
 extern std::unordered_map<UINT, int> g_galleryLastSelectedByID;
@@ -180,12 +178,6 @@ extern std::unordered_map<void*, TabbedPaneState> g_tabbedPanes;
 } } }
 namespace openmfc { namespace detail { namespace cbarcore {
 extern std::unordered_map<void*, HDC> g_windowlessDCs;
-} } }
-
-namespace openmfc { namespace detail { namespace cbarcore {
-inline UINT RibbonElementID(const CMFCRibbonBaseElement* pElem) {
-    return (pElem != nullptr) ? pElem->GetID() : 0;
-}
 } } }
 
 namespace openmfc { namespace detail { namespace cbarcore {

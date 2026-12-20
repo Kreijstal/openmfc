@@ -129,7 +129,6 @@ inline bool ClassDerivesFrom(const CRuntimeClass* pClass, const char* szName) {
 
 inline bool IsKindOf(const void* pObject, const char* szName) {
     if (pObject == nullptr) return false;
-    // CMFCRibbonQuickAccessToolBar's OpenMFC ctor stores a null vptr.
     if (*reinterpret_cast<const void* const*>(pObject) == nullptr) return false;
     return ClassDerivesFrom(static_cast<const CObject*>(pObject)->GetRuntimeClass(), szName);
 }
@@ -460,6 +459,7 @@ inline void CallOnRTLChanged(CMFCRibbonBaseElement* e, int b) {
 inline void CallCleanUpSizes(CMFCRibbonBaseElement* e) {
     if (!IsOwnObject(e)) { VSlot<void (*)(void*)>(e, 0x318)(e); return; }
     if (KindOf(e) == OwnKind::Group) impl__CleanUpSizes_CMFCRibbonButtonsGroup__MEAAXXZ(OPENMFC_RS_GROUP(e));
+    else if (KindOf(e) == OwnKind::Button) OPENMFC_RS_BUTTON(e)->CleanUpSizes();
 }
 inline int CallAddToListBox(CMFCRibbonBaseElement* e, CMFCRibbonCommandsListBox* lb, int bDeep) {
     if (!IsOwnObject(e)) return VSlot<int (*)(void*, void*, int)>(e, kSlotAddToListBox)(e, lb, bDeep);

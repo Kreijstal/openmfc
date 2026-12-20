@@ -168,8 +168,21 @@ void CheckEdit(void* bar) {
     CHECK(!wcscmp(field<LPCWSTR>(owner, 0x298), L"before"));
     blur(edit, nullptr);
     CHECK(!field<BOOL>(owner, 0x290));
+    method<void(void*, int, int)>("?EnableSpinButtons@CMFCRibbonEdit@@QEAAXHH@Z")(owner, 1, 90);
+    auto createSpin = method<BOOL(void*, void*, void*)>(
+        "?CreateSpinButton@CMFCRibbonEdit@@IEAAHPEAVCMFCRibbonRichEditCtrl@@PEAVCWnd@@@Z");
+    CHECK(createSpin(owner, edit, bar));
+    void* spin = field<void*>(owner, 0x2a8);
+    CHECK(spin && field<void*>(spin, 0x108) == owner);
+    HWND arrows = field<HWND>(spin, 0x40);
+    CHECK(::IsWindow(arrows) && ::GetDlgCtrlID(arrows) == 202);
+    CHECK(reinterpret_cast<HWND>(::SendMessageW(arrows, UDM_GETBUDDY, 0, 0)) == window);
+    CHECK(::SetWindowTextW(window, L"47"));
+    NMUPDOWN delta{{arrows, 202, UDN_DELTAPOS}, 47, 1};
+    CHECK(::SendMessageW(::GetParent(arrows), WM_NOTIFY, 202, reinterpret_cast<LPARAM>(&delta)) == 0);
+    CHECK(!std::wcscmp(field<LPCWSTR>(owner, 0x298), L"47"));
     dtor(owner);
-    CHECK(!::IsWindow(window));
+    CHECK(!::IsWindow(window) && !::IsWindow(arrows));
 }
 
 HWND AddControl(HWND window, LPCWSTR type, UINT id, DWORD style = 0) {
@@ -949,6 +962,35 @@ void CheckStatusBar() {
     dtor(bar);
 }
 
+void CheckButtonDescriptions() {
+    auto create = method<void*(void*, UINT, LPCWSTR, int, int, BOOL)>(
+        "??0CMFCRibbonButton@@QEAA@IPEB_WHHH@Z");
+    auto destroy = method<void(void*)>("??1CMFCRibbonButton@@UEAA@XZ");
+    auto size = method<SIZE*(void*, SIZE*, void*)>("?GetIntermediateSize@CMFCRibbonButton@@UEAA?AVCSize@@PEAVCDC@@@Z");
+    auto describe = method<void(void*, LPCWSTR)>("?SetDescription@CMFCRibbonButton@@UEAAXPEB_W@Z");
+    auto allowed = method<BOOL(void*)>("?CanBeAddedToQuickAccessToolBar@CMFCRibbonBaseElement@@UEBAHXZ");
+    alignas(8) BYTE first[0x270]{}, second[0x270]{};
+    CHECK(create(first, 735, L"Print", -1, -1, TRUE) && create(second, 735, L"Print", -1, -1, TRUE));
+    SIZE initial{}, larger{}, unchanged{};
+    CHECK(size(first, &initial, nullptr) == &initial && initial.cy > 0);
+    describe(first, L"Print the active document");
+    CHECK(size(first, &larger, nullptr) == &larger && larger.cx > initial.cx && larger.cy > initial.cy);
+    CHECK(size(second, &unchanged, nullptr) == &unchanged && unchanged.cx == initial.cx && unchanged.cy == initial.cy);
+    describe(first, L"");
+    CHECK(size(first, &larger, nullptr) == &larger && larger.cx == initial.cx && larger.cy == initial.cy);
+    CHECK(allowed(first));
+
+    alignas(8) BYTE tools[0x70]{};
+    void* type = method<void*()>("?GetThisClass@CUserTool@@SAPEAUCRuntimeClass@@XZ")();
+    CHECK(method<void*(void*, UINT, UINT, UINT, void*, UINT, UINT)>(
+        "??0CUserToolsManager@@QEAA@IIIPEAUCRuntimeClass@@II@Z")(tools, 735, 736, 750, type, 0, 0));
+    CHECK(!allowed(first));
+    method<void(void*)>("??1CUserToolsManager@@UEAA@XZ")(tools);
+    CHECK(allowed(first));
+    destroy(second);
+    destroy(first);
+}
+
 void CheckTextControls() {
     alignas(8) BYTE label[0x270]{}, check[0x270]{}, link[0x278]{}, copy[0x278]{};
     auto labelSize = method<SIZE*(void*, SIZE*, void*)>("?GetIntermediateSize@CMFCRibbonLabel@@MEAA?AVCSize@@PEAVCDC@@@Z");
@@ -1140,6 +1182,7 @@ int main() {
     }
     CheckRangeControls();
     CheckTextControls();
+    CheckButtonDescriptions();
     CheckGallery();
     CheckColors();
     CheckUndo();

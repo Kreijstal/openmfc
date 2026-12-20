@@ -169,9 +169,7 @@ extern "C" CString* MS_ABI impl__GetToolTipText_CMFCRibbonStatusBarPane__MEBA_AV
     if (!result) return nullptr;
     if (!pane) return new (result) CString();
     if (FieldsOf(pane).bIsTextTruncated) return new (result) CString(pane->GetText());
-    std::lock_guard<std::mutex> lock(g_ribbonMutex);
-    auto it = g_ribbonToolTips.find(RibbonElementID(pane));
-    return it != g_ribbonToolTips.end() ? new (result) CString(it->second.c_str()) : new (result) CString();
+    return new (result) CString(pane->ToolTip());
 }
 // Symbol: ?SetAnimationList@CMFCRibbonStatusBarPane@@QEAAHIHK@Z
 extern "C" int MS_ABI impl__SetAnimationList_CMFCRibbonStatusBarPane__QEAAHIHK_Z(

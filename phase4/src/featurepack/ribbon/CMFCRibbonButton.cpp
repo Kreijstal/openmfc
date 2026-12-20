@@ -47,7 +47,6 @@ struct ButtonState {
     bool defaultCommand = false;
     bool rightAlign = false;
     bool windowList = false;
-    bool alwaysShowDescription = false;
     bool menuHot = false;
     RECT command{}, menu{};
     std::unique_ptr<CMFCPopupMenu> popup;
@@ -172,11 +171,29 @@ extern "C" CSize* MS_ABI impl__GetIntermediateSize_CMFCRibbonButton__UEAA_AVCSiz
     if (pRet) *pRet = ButtonSize(pThis, pDC, false, false);
     return pRet;
 }
+CSize CMFCRibbonButton::MeasureButtonText(CDC* dc, bool bottom) {
+    HDC hdc = dc ? dc->GetSafeHdc() : nullptr;
+    auto font = hdc ? static_cast<HFONT>(::GetCurrentObject(hdc, OBJ_FONT)) : nullptr;
+    if (!m_sizeTextRight.cy || m_textFont != font) {
+        m_textFont = font;
+        m_sizeTextRight = m_sizeTextBottom = MeasureRibbonText(this, dc);
+        if (m_bAlwaysShowDescription && !Description().IsEmpty()) {
+            const auto& text = Description();
+            SIZE extra{7 * text.GetLength(), 16};
+            if (hdc) ::GetTextExtentPoint32W(hdc, text, text.GetLength(), &extra);
+            m_sizeTextRight.cx = std::max<int>(m_sizeTextRight.cx, extra.cx + 6);
+            m_sizeTextRight.cy += extra.cy + 2;
+        }
+    }
+    return bottom ? m_sizeTextBottom : m_sizeTextRight;
+}
+
+
 // Symbol: ?OnCalcTextSize@CMFCRibbonButton@@UEAAXPEAVCDC@@@Z
 extern "C" void MS_ABI impl__OnCalcTextSize_CMFCRibbonButton__UEAAXPEAVCDC___Z(CMFCRibbonButton* pThis, CDC* pDC) {
     if (!pThis) return;
-    std::lock_guard<std::mutex> lock(g_ribbonMutex);
-    g_ribbonTextSizeById[pThis] = MeasureRibbonText(pThis, pDC);
+    pThis->CleanUpSizes();
+    pThis->MeasureButtonText(pDC);
 }
 // Symbol: ?OnDraw@CMFCRibbonButton@@UEAAXPEAVCDC@@@Z
 extern "C" void MS_ABI impl__OnDraw_CMFCRibbonButton__UEAAXPEAVCDC___Z(CMFCRibbonButton* pThis, CDC* pDC) {
@@ -303,18 +320,12 @@ extern "C" int MS_ABI impl__SetACCData_CMFCRibbonButton__UEAAHPEAVCWnd__AEAVCAcc
     }
     return TRUE;
 }
-// CMFCRibbonButton::SetDescription(const wchar_t*) -- retail forwards to
-// CMFCRibbonBaseElement::SetDescription and, when the flag at +0x210 is set,
-// zeroes the +0x180/+0x188 pointers.  The base forwarding is implemented
-// (ribbon_state side table); the flag/pointer members are not modeled.
-// TODO(clean-room): transcribed partially -- the +0x180/+0x188 pointer reset
-// behind the +0x210 flag is not modeled.
 // Symbol: ?SetDescription@CMFCRibbonButton@@UEAAXPEB_W@Z
 extern "C" void MS_ABI impl__SetDescription_CMFCRibbonButton__UEAAXPEB_W_Z(
-    CMFCRibbonButton* pThis, const wchar_t* lpszText)
-{
+    CMFCRibbonButton* pThis, const wchar_t* lpszText) {
     if (!pThis) return;
     impl__SetDescription_CMFCRibbonBaseElement__UEAAXPEB_W_Z(pThis, lpszText);
+    if (pThis->ShowsDescription()) pThis->CleanUpSizes();
 }
 // Symbol: ?SetMenu@CMFCRibbonButton@@QEAAXIHH@Z
 extern "C" void MS_ABI impl__SetMenu_CMFCRibbonButton__QEAAXIHH_Z(
@@ -367,7 +378,7 @@ CMFCRibbonButton::CMFCRibbonButton(UINT id, const wchar_t* text, int smallImage,
     : m_smallImageIndex(smallImage), m_largeImageIndex(large) {
     SetID(id);
     SetText(text);
-    if (description) ButtonStates()[this].alwaysShowDescription = true;
+    m_bAlwaysShowDescription = description;
 }
 
 CMFCRibbonButton::CMFCRibbonButton(UINT id, const wchar_t* text, HICON large, BOOL description, HICON smallImage,
@@ -375,7 +386,7 @@ CMFCRibbonButton::CMFCRibbonButton(UINT id, const wchar_t* text, HICON large, BO
     : m_largeIcon(large), m_smallIcon(smallImage), m_ownsRibbonIcons(autoDestroy) {
     SetID(id);
     SetText(text);
-    if (description) ButtonStates()[this].alwaysShowDescription = true;
+    m_bAlwaysShowDescription = description;
 }
 
 CMFCRibbonButton::~CMFCRibbonButton() {
@@ -508,7 +519,7 @@ extern "C" void MS_ABI impl__CopyFrom_CMFCRibbonButton__MEAAXAEBVCMFCRibbonBaseE
     target.defaultCommand = menu.defaultCommand;
     target.rightAlign = menu.rightAlign;
     target.windowList = menu.windowList;
-    target.alwaysShowDescription = menu.alwaysShowDescription;
+    pThis->SetAlwaysShowDescription(button.ShowsDescription());
     pThis->SetImageIndex(button.GetImageIndex(TRUE), TRUE);
     pThis->SetImageIndex(button.GetImageIndex(FALSE), FALSE);
     impl__RemoveAllSubItems_CMFCRibbonButton__QEAAXXZ(pThis);
@@ -754,13 +765,12 @@ namespace openmfc::ribbon_info {
 void SetButtonFlags(CMFCRibbonButton& button, const RI_XElementButton& info) {
     auto& flags = ButtonStates()[&button];
     flags.defaultCommand = info.m_bIsDefaultCommand != FALSE;
-    flags.alwaysShowDescription = info.m_bIsAlwaysShowDescription != FALSE;
+    button.SetAlwaysShowDescription(info.m_bIsAlwaysShowDescription);
 }
 
 void GetButtonFlags(const CMFCRibbonButton& button, RI_XElementButton& info) {
     const auto it = ButtonStates().find(&button);
-    if (it == ButtonStates().end()) return;
-    info.m_bIsDefaultCommand = it->second.defaultCommand;
-    info.m_bIsAlwaysShowDescription = it->second.alwaysShowDescription;
+    if (it != ButtonStates().end()) info.m_bIsDefaultCommand = it->second.defaultCommand;
+    info.m_bIsAlwaysShowDescription = button.ShowsDescription();
 }
 } // namespace openmfc::ribbon_info

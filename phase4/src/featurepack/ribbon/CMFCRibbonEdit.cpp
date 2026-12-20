@@ -38,10 +38,6 @@ struct RibbonEdit final : CMFCRibbonEdit {
         : CMFCRibbonEdit(id, editWidth, label, image), width(editWidth), floatWidth(editWidth) {}
     ~RibbonEdit() override { Destroy(); }
     void Destroy() {
-        if (spin && spin->GetSafeHwnd()) {
-            ::DestroyWindow(spin->GetSafeHwnd());
-            spin->m_hWnd = nullptr;
-        }
         delete spin;
         spin = nullptr;
         delete control;
@@ -179,21 +175,18 @@ extern "C" void* MS_ABI impl__CreateEdit_CMFCRibbonEdit__UEAAPEAVCMFCRibbonRichE
     return edit->control;
 }
 
+CWnd* OpenMfcCreateRibbonSpinButton(CMFCRibbonEdit*, CWnd*, CWnd*, int, int);
+
 // Symbol: ?CreateSpinButton@CMFCRibbonEdit@@IEAAHPEAVCMFCRibbonRichEditCtrl@@PEAVCWnd@@@Z
 extern "C" int MS_ABI impl__CreateSpinButton_CMFCRibbonEdit__IEAAHPEAVCMFCRibbonRichEditCtrl__PEAVCWnd___Z(
-    void* pThis, void* pWndEdit, CWnd* pWndParent)
-{
+    void* pThis, void* pWndEdit, CWnd* pWndParent) {
     auto* edit = Edit(pThis);
-    if (!edit || !edit->hasSpin || !pWndEdit || !pWndParent || !pWndParent->GetSafeHwnd()) return FALSE;
-    if (edit->spin) return TRUE;
-    auto spin = std::make_unique<CWnd>();
-    spin->m_hWnd = ::CreateWindowExW(0, UPDOWN_CLASSW, nullptr, WS_CHILD | WS_VISIBLE | UDS_ALIGNRIGHT |
-        UDS_SETBUDDYINT | UDS_ARROWKEYS, 0, 0, 0, 0, pWndParent->GetSafeHwnd(), nullptr, nullptr, nullptr);
-    if (!spin->m_hWnd) return FALSE;
-    ::SendMessageW(spin->m_hWnd, UDM_SETBUDDY, reinterpret_cast<WPARAM>(static_cast<CWnd*>(pWndEdit)->GetSafeHwnd()), 0);
-    ::SendMessageW(spin->m_hWnd, UDM_SETRANGE32, edit->minimum, edit->maximum);
-    edit->spin = spin.release();
-    return TRUE;
+    if (!edit || !edit->hasSpin) return FALSE;
+    if (edit->spin && edit->spin->GetSafeHwnd()) return TRUE;
+    delete edit->spin;
+    edit->spin = OpenMfcCreateRibbonSpinButton(
+        edit, static_cast<CWnd*>(pWndEdit), pWndParent, edit->minimum, edit->maximum);
+    return edit->spin != nullptr;
 }
 
 // Symbol: ?DestroyCtrl@CMFCRibbonEdit@@UEAAXXZ

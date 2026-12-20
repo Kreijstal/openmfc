@@ -31,9 +31,7 @@ CMFCRibbonBaseElement* RibbonCommandsListBoxItemData(void* list, int index) {
 CString ItemLabel(CMFCRibbonBaseElement* item) {
     if (rs::IsKindOf(item, "CMFCRibbonSeparator")) return CString(L"<Separator>");
     impl__UpdateTooltipInfo_CMFCRibbonBaseElement__UEAAXXZ(item);
-    const auto found = g_ribbonToolTips.find(RibbonElementID(item));
-    const auto text = found == g_ribbonToolTips.end() || found->second.empty()
-        ? item->GetText() : CString(found->second.c_str());
+    const auto text = item->ToolTip().IsEmpty() ? item->GetText() : item->ToolTip();
     CString label;
     for (int i = 0; i < text.GetLength(); ++i) {
         wchar_t ch = text.GetAt(i);

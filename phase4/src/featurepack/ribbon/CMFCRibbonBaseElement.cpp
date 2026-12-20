@@ -51,35 +51,54 @@ extern "C" void MS_ABI impl__Add_CMFCRibbonQuickAccessToolBar__IEAAXPEAVCMFCRibb
 
 // Symbol: ?SetToolTipText@CMFCRibbonBaseElement@@UEAAXPEB_W@Z
 extern "C" void MS_ABI impl__SetToolTipText_CMFCRibbonBaseElement__UEAAXPEB_W_Z(CMFCRibbonBaseElement* pThis, const wchar_t* lpszText) {
-    if (!pThis) return;
-    std::lock_guard<std::mutex> lock(g_ribbonMutex);
-    g_ribbonToolTips[RibbonElementID(pThis)] = (lpszText != nullptr) ? lpszText : L"";
+    if (pThis) pThis->SetToolTipText(lpszText);
 }
+extern "C" int MS_ABI impl__FindDefaultAccelerator_CKeyboardManager__SAHIAEAV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL__PEAVCFrameWnd__H_Z(
+    UINT, CString*, CFrameWnd*, int);
+
 // Symbol: ?GetToolTipText@CMFCRibbonBaseElement@@UEBA?AV?$CStringT@_WV?$StrTraitMFC_DLL@_WV?$ChTraitsCRT@_W@ATL@@@@@ATL@@XZ
 extern "C" CString* MS_ABI impl__GetToolTipText_CMFCRibbonBaseElement__UEBA_AV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL__XZ(
     const CMFCRibbonBaseElement* element, CString* result) {
     if (!result) return nullptr;
-    if (!element) return new (result) CString();
-    std::lock_guard<std::mutex> lock(g_ribbonMutex);
-    auto it = g_ribbonToolTips.find(RibbonElementID(element));
-    if (it != g_ribbonToolTips.end()) return new (result) CString(it->second.c_str());
-    return new (result) CString(element->GetText());
+    if (!element || rs::ElementFlag(element, rs::kSlotIsDroppedDown, &rs::ElementState::bIsDroppedDown))
+        return new (result) CString();
+    const auto& flags = rs::State(element);
+    CString title(element->ToolTip());
+    if (title.IsEmpty() && flags.bQuickAccessMode) {
+        const auto text = element->GetText();
+        for (int i = 0; i < text.GetLength(); ++i) {
+            if (text.GetAt(i) == L'&') {
+                if (i + 1 == text.GetLength() || text.GetAt(i + 1) != L'&') continue;
+                ++i;
+            }
+            title += text.GetAt(i);
+        }
+    }
+    auto* bar = flags.bEnableTooltipInfoShortcut ? element->GetTopLevelRibbonBar() : nullptr;
+    if (bar && bar->GetSafeHwnd() && element->GetID() && !title.IsEmpty()) {
+        auto shortcut = [&](CFrameWnd* frame, BOOL primary, CString& text) {
+            return frame && impl__FindDefaultAccelerator_CKeyboardManager__SAHIAEAV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL__PEAVCFrameWnd__H_Z(
+                element->GetID(), &text, frame, primary);
+        };
+        CString text;
+        auto* frame = bar->GetTopLevelFrame();
+        if (frame && (shortcut(frame, TRUE, text) || shortcut(frame->GetActiveFrame(), FALSE, text))) {
+            title += L" (";
+            title += text;
+            title += L")";
+        }
+    }
+    return new (result) CString(title);
 }
 // Symbol: ?SetDescription@CMFCRibbonBaseElement@@UEAAXPEB_W@Z
 extern "C" void MS_ABI impl__SetDescription_CMFCRibbonBaseElement__UEAAXPEB_W_Z(CMFCRibbonBaseElement* pThis, const wchar_t* lpszText) {
-    if (!pThis) return;
-    std::lock_guard<std::mutex> lock(g_ribbonMutex);
-    g_ribbonDescriptions[RibbonElementID(pThis)] = (lpszText != nullptr) ? lpszText : L"";
+    if (pThis) pThis->SetDescription(lpszText);
 }
 // Symbol: ?GetDescription@CMFCRibbonBaseElement@@UEBA?AV?$CStringT@_WV?$StrTraitMFC_DLL@_WV?$ChTraitsCRT@_W@ATL@@@@@ATL@@XZ
 extern "C" CString* MS_ABI impl__GetDescription_CMFCRibbonBaseElement__UEBA_AV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL__XZ(
     const CMFCRibbonBaseElement* element, CString* result) {
     if (!result) return nullptr;
-    if (!element) return new (result) CString();
-    std::lock_guard<std::mutex> lock(g_ribbonMutex);
-    auto it = g_ribbonDescriptions.find(RibbonElementID(element));
-    if (it != g_ribbonDescriptions.end()) return new (result) CString(it->second.c_str());
-    return new (result) CString();
+    return element ? new (result) CString(element->Description()) : new (result) CString();
 }
 namespace openmfc::ribbon_side {
 CMFCRibbonKeyTip* NewKeyTip(CMFCRibbonBaseElement* element, BOOL menu);
@@ -107,48 +126,19 @@ extern "C" int MS_ABI impl__AddToListBox_CMFCRibbonBaseElement__UEAAHPEAVCMFCRib
     CMFCRibbonBaseElement* pThis, CMFCRibbonCommandsListBox* pListBox, int /*deep*/) {
     return OpenMfcAddRibbonCommand(pListBox, pThis);
 }
-// CMFCRibbonBaseElement::CanBeAddedToQuickAccessToolBar() const -- retail
-// RVA 0x11120 (mfc140u) admits IDs in [1..0xe10f], [0xe120..0xefff], and
-// [0xf1f0..0xffffffff] through its first range gate, then rejects signed IDs
-// >= 0xff00 and [0xe210..0xe21f]. Thus 0, [0xe110..0xe11f], and
-// [0xf000..0xf1ef] fail the range gate. Retail also rejects an ID matching
-// the +0x40 field of the global pointer at RVA 0x3be3b0 (mfc140u). The range
-// logic below matches the compare/branch sequence; that global comparison is
-// omitted because its object is not modeled.
-// TODO(clean-room): transcribed partially -- the global-object ID comparison
-// at RVA 0x3be3b0 (mfc140u) is not modeled.
+extern "C" void* impl__afxUserToolsManager__3PEAVCUserToolsManager__EA;
+
 // Symbol: ?CanBeAddedToQuickAccessToolBar@CMFCRibbonBaseElement@@UEBAHXZ
 extern "C" int MS_ABI impl__CanBeAddedToQuickAccessToolBar_CMFCRibbonBaseElement__UEBAHXZ(
-    const CMFCRibbonBaseElement* pThis)
-{
+    const CMFCRibbonBaseElement* pThis) {
     if (!pThis) return FALSE;
-
     const UINT id = pThis->GetID();
-
-    // First stage admits [0xe120..0xefff], [1..0xe10f], and
-    // [0xf1f0..0xffffffff]. Other IDs (including 0 and [0xe110..0xe11f]) fail.
-    const UINT a0 = id - 0xe120u;
-    if (a0 > 0xedfu) {
-        const UINT a1 = id - 1u;
-        if (a1 > 0xe10eu) {
-            const UINT a2 = id - 0xf1f0u;
-            if (a2 > 0xffff0e0eu) {
-                return FALSE;
-            }
-        }
-    }
-
-    // Second stage: >= 0xff00 (signed) and [0xe210..0xe21f] are internal
-    // command IDs and are excluded.
-    if (static_cast<int>(id) >= 0xff00) {
-        return FALSE;
-    }
-    const UINT a3 = id - 0xe210u;
-    if (a3 <= 0xfu) {
-        return FALSE;
-    }
-
-    return TRUE;
+    // Exclude MRU entries, system commands and internal MFC ranges.
+    if (!id || id == UINT_MAX || (id >= 0xe110 && id < 0xe120) ||
+        (id >= 0xe210 && id < 0xe220) || (id >= 0xf000 && id < 0xf1f0) ||
+        static_cast<int>(id) >= 0xff00) return FALSE;
+    const auto* tools = static_cast<CUserToolsManager*>(impl__afxUserToolsManager__3PEAVCUserToolsManager__EA);
+    return !tools || id != tools->GetToolsEntryCmd();
 }
 // Symbol: ?ClosePopupMenu@CMFCRibbonBaseElement@@UEAAXXZ
 extern "C" void MS_ABI impl__ClosePopupMenu_CMFCRibbonBaseElement__UEAAXXZ(
@@ -170,6 +160,8 @@ extern "C" void MS_ABI impl__CopyFrom_CMFCRibbonBaseElement__UEAAXAEBV1__Z(
     if (!pThis || pThis == &src) return;
     pThis->SetID(src.GetID());
     pThis->SetText(src.GetText());
+    pThis->SetDescription(src.Description());
+    pThis->SetToolTipText(src.ToolTip());
     auto& dst = rs::State(pThis);
     const auto& from = rs::State(&src);
     pThis->CMFCRibbonBaseElement::SetParentCategory(from.pParent);
@@ -368,9 +360,10 @@ extern "C" void MS_ABI impl__UpdateTooltipInfo_CMFCRibbonBaseElement__UEAAXXZ(
         }
         title += tooltip[i];
     }
-    std::lock_guard<std::mutex> lock(g_ribbonMutex);
-    g_ribbonDescriptions[id] = description;
-    g_ribbonToolTips[id] = title;
+    pThis->SetDescription(description.c_str());
+    pThis->SetToolTipText(title.c_str());
+    if (rs::KindOf(pThis) == rs::OwnKind::Button)
+        static_cast<CMFCRibbonButton*>(pThis)->CleanUpSizes();
 }
 // Symbol: ?accDoDefaultAction@CMFCRibbonBaseElement@@UEAAJUtagVARIANT@@@Z
 extern "C" long MS_ABI impl__accDoDefaultAction_CMFCRibbonBaseElement__UEAAJUtagVARIANT___Z(
@@ -449,9 +442,7 @@ extern "C" long MS_ABI impl__get_accParent_CMFCRibbonBaseElement__UEAAJPEAPEAUID
         : static_cast<IDispatch*>(impl__GetAccessibleDispatch_CMFCRibbonBar__QEAAPEAUIDispatch__XZ(bar));
     return *ppdispParent ? S_OK : S_FALSE;
 }
-CMFCRibbonBaseElement::CMFCRibbonBaseElement() : m_nID(0) {
-    memset(_ribbonbaseelement_padding, 0, sizeof(_ribbonbaseelement_padding));
-}
+CMFCRibbonBaseElement::CMFCRibbonBaseElement() : m_nID(0) {}
 namespace {
 auto& RibbonOriginals() {
     static std::unordered_map<const CMFCRibbonBaseElement*, CMFCRibbonBaseElement*> originals;
@@ -526,7 +517,11 @@ void CMFCRibbonBaseElement::DrawImage(CDC*, RibbonImageType, CRect) {}
 UINT CMFCRibbonBaseElement::GetID() const { return m_nID; }
 void CMFCRibbonBaseElement::SetID(UINT nID) { m_nID = nID; }
 CString CMFCRibbonBaseElement::GetText() const { return m_strText; }
-void CMFCRibbonBaseElement::SetText(const wchar_t* lpszText) { if(lpszText) m_strText = lpszText; }
+void CMFCRibbonBaseElement::SetText(const wchar_t* lpszText) {
+    m_strText = lpszText ? lpszText : L"";
+    if (rs::IsOwnObject(this) && rs::KindOf(this) == rs::OwnKind::Button)
+        static_cast<CMFCRibbonButton*>(this)->CleanUpSizes();
+}
 // Symbol: ?GetKeyTipSize@CMFCRibbonBaseElement@@UEAA?AVCSize@@PEAVCDC@@@Z
 extern "C" CSize* MS_ABI impl__GetKeyTipSize_CMFCRibbonBaseElement__UEAA_AVCSize__PEAVCDC___Z(
     CMFCRibbonBaseElement* pThis, CSize* pRet, CDC* pDC)
@@ -658,14 +653,9 @@ extern "C" void MS_ABI impl__OnAccDefaultAction_CMFCRibbonBaseElement__UEAAXXZ(
     impl__NotifyCommand_CMFCRibbonBaseElement__QEAAHH_Z(pThis, TRUE);
 }
 
-// Retail RVA 0x11180 (mfc140u) calls CMFCRibbonQuickAccessToolBar::Add at
-// RVA 0x122fe0 (mfc140u), then returns TRUE. OpenMFC's Add thunk accepts both
-// pointer arguments but is itself a no-op placeholder, so the call is retained
-// while the actual QAT insertion remains unavailable.
 // Symbol: ?OnAddToQAToolbar@CMFCRibbonBaseElement@@UEAAHAEAVCMFCRibbonQuickAccessToolBar@@@Z
 extern "C" int MS_ABI impl__OnAddToQAToolbar_CMFCRibbonBaseElement__UEAAHAEAVCMFCRibbonQuickAccessToolBar___Z(
-    CMFCRibbonBaseElement* pThis, CMFCRibbonQuickAccessToolBar& qat)
-{
+    CMFCRibbonBaseElement* pThis, CMFCRibbonQuickAccessToolBar& qat) {
     impl__Add_CMFCRibbonQuickAccessToolBar__IEAAXPEAVCMFCRibbonBaseElement___Z(&qat, pThis);
     return TRUE;
 }
@@ -674,11 +664,7 @@ extern "C" int MS_ABI impl__OnAddToQAToolbar_CMFCRibbonBaseElement__UEAAHAEAVCMF
 extern "C" void MS_ABI impl__OnAfterChangeRect_CMFCRibbonBaseElement__UEAAXPEAVCDC___Z(
     CMFCRibbonBaseElement* pThis, CDC*) {
     if (!pThis) return;
-    {
-        std::lock_guard<std::mutex> lock(g_ribbonMutex);
-        const auto it = g_ribbonToolTips.find(RibbonElementID(pThis));
-        if (it != g_ribbonToolTips.end() && !it->second.empty()) return;
-    }
+    if (!pThis->ToolTip().IsEmpty()) return;
     if (rs::IsOwnObject(pThis)) impl__UpdateTooltipInfo_CMFCRibbonBaseElement__UEAAXXZ(pThis);
     else rs::VSlot<void (*)(void*)>(pThis, 0x368)(pThis);
 }

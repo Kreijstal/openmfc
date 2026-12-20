@@ -87,11 +87,6 @@ extern "C" void MS_ABI impl__OnDraw_CMFCRibbonLabel__MEAAXPEAVCDC___Z(
     ::RestoreDC(dc, saved);
 }
 
-// The mfc140u ordinal map contains this export, although --u does not resolve
-// its RVA. The ANSI-twin body at RVA 0x10f4f0 (mfc140) calls the base method,
-// writes role 0x29 and state 0, empties the default-action string, and returns
-// TRUE. Bodies are byte-identical across the two images. The base thunk here is
-// still a stub, so only the label-specific post-base updates are reproduced.
 // Symbol: ?SetACCData@CMFCRibbonLabel@@UEAAHPEAVCWnd@@AEAVCAccessibilityData@@@Z
 extern "C" int MS_ABI impl__SetACCData_CMFCRibbonLabel__UEAAHPEAVCWnd__AEAVCAccessibilityData___Z(
     CMFCRibbonLabel* pThis, CWnd* pParentWnd, CAccessibilityData& data) {

@@ -1352,13 +1352,18 @@ public:
     void SetID(UINT nID);
     CString GetText() const;
     void SetText(const wchar_t* lpszText);
+    const CString& ToolTip() const { return m_strToolTip; }
+    const CString& Description() const { return m_strDescription; }
+    void SetToolTipText(LPCWSTR text) { m_strToolTip = text ? text : L""; }
+    void SetDescription(LPCWSTR text) { m_strDescription = text ? text : L""; }
 
 protected:
     UINT m_nID;
     CString m_strText;
     CMFCRibbonCategory* m_ribbonCategory = nullptr;
     CMFCRibbonBar* m_ribbonBar = nullptr;
-    char _ribbonbaseelement_padding[16]{};
+    CString m_strToolTip;
+    CString m_strDescription;
 };
 
 //=============================================================================
@@ -1378,6 +1383,10 @@ public:
     BOOL IsLargeImage() const;
     void SetAlwaysLargeImage(BOOL large = TRUE) { m_alwaysLargeImage = large; }
     virtual BOOL IsDrawTooltipImage() const { return TRUE; }
+    BOOL ShowsDescription() const { return m_bAlwaysShowDescription; }
+    void SetAlwaysShowDescription(BOOL show) { m_bAlwaysShowDescription = show; CleanUpSizes(); }
+    void CleanUpSizes() { m_sizeTextRight = m_sizeTextBottom = CSize(0, 0); }
+    CSize MeasureButtonText(CDC* dc, bool bottom = false);
     CSize GetImageSize(RibbonImageType type) const override;
     void DrawImage(CDC* dc, RibbonImageType type, CRect bounds) override;
 
@@ -1388,7 +1397,10 @@ protected:
     HICON m_smallIcon = nullptr;
     BOOL m_ownsRibbonIcons = FALSE;
     BOOL m_alwaysLargeImage = FALSE;
-    char _ribbonbutton_padding[32]{};
+    CSize m_sizeTextRight{};
+    CSize m_sizeTextBottom{};
+    BOOL m_bAlwaysShowDescription = FALSE;
+    HFONT m_textFont = nullptr;
 };
 
 //=============================================================================

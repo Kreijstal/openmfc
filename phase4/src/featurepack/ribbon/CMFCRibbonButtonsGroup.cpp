@@ -671,6 +671,11 @@ extern "C" void MS_ABI impl__OnAfterChangeRect_CMFCRibbonButton__MEAAXPEAVCDC___
     CMFCRibbonButton*, CDC*);
 extern "C" void MS_ABI impl__OnDraw_CMFCRibbonSeparator__MEAAXPEAVCDC___Z(CMFCRibbonSeparator*, CDC*);
 
+extern "C" CSize* MS_ABI impl__GetIntermediateSize_CMFCRibbonEdit__UEAA_AVCSize__PEAVCDC___Z(
+    CMFCRibbonEdit*, CSize*, CDC*);
+extern "C" void MS_ABI impl__OnAfterChangeRect_CMFCRibbonEdit__UEAAXPEAVCDC___Z(void*, CDC*);
+extern "C" void MS_ABI impl__OnDraw_CMFCRibbonEdit__UEAAXPEAVCDC___Z(CMFCRibbonEdit*, CDC*);
+
 CSize MeasureElement(CMFCRibbonBaseElement* element, CDC* dc) {
     CSize size;
     if (!element || !State(element).bIsVisible) return size;
@@ -709,10 +714,15 @@ CSize MeasureElement(CMFCRibbonBaseElement* element, CDC* dc) {
     if (IsKindOf(element, "CMFCRibbonSeparator")) return CSize(4, 4);
     if (IsKindOf(element, "CMFCRibbonComboBox"))
         return static_cast<CMFCRibbonComboBox*>(element)->GetIntermediateSize(dc);
+    if (IsKindOf(element, "CMFCRibbonEdit"))
+        return *impl__GetIntermediateSize_CMFCRibbonEdit__UEAA_AVCSize__PEAVCDC___Z(
+            static_cast<CMFCRibbonEdit*>(element), &size, dc);
 
     // Compact OpenMFC buttons can show a group strip, an icon, a category
     // image or a text label. Measure the same content DrawElement will use.
-    const CSize text = MeasureRibbonText(element, dc);
+    const CSize text = KindOf(element) == OwnKind::Button
+        ? static_cast<CMFCRibbonButton*>(element)->MeasureButtonText(dc)
+        : MeasureRibbonText(element, dc);
     const CSize image = element->GetImageSize(CMFCRibbonBaseElement::RibbonImageSmall);
     const int arrow = KindOf(element) == OwnKind::Button && !State(element).items.empty() ? 14 : 0;
     if (image.cx > 0 && State(element).pParentGroup)
@@ -741,6 +751,8 @@ void PlaceElement(CMFCRibbonBaseElement* element, CDC* dc, RECT bounds) {
         impl__OnAfterChangeRect_CMFCRibbonLabel__MEAAXPEAVCDC___Z(static_cast<CMFCRibbonLabel*>(element), dc);
     } else if (IsKindOf(element, "CMFCRibbonComboBox")) {
         static_cast<CMFCRibbonComboBox*>(element)->SetRect(CRect(bounds));
+    } else if (IsKindOf(element, "CMFCRibbonEdit")) {
+        impl__OnAfterChangeRect_CMFCRibbonEdit__UEAAXPEAVCDC___Z(element, dc);
     } else if (IsKindOf(element, "CMFCRibbonGallery")) {
         static_cast<CMFCRibbonGallery*>(element)->PositionIcons(dc);
     } else if (IsKindOf(element, "CMFCRibbonGalleryIcon")) {
@@ -791,6 +803,10 @@ void DrawElement(CMFCRibbonBaseElement* element, CDC* dc) {
         static_cast<CMFCRibbonComboBox*>(element)->OnDraw(dc);
         return;
     }
+    if (IsKindOf(element, "CMFCRibbonEdit")) {
+        impl__OnDraw_CMFCRibbonEdit__UEAAXPEAVCDC___Z(static_cast<CMFCRibbonEdit*>(element), dc);
+        return;
+    }
     if (IsKindOf(element, "CMFCRibbonGalleryIcon")) {
         static_cast<CMFCRibbonGalleryIcon*>(element)->Draw(dc);
         return;
@@ -826,8 +842,18 @@ void DrawElement(CMFCRibbonBaseElement* element, CDC* dc) {
     const auto text = element->GetText();
     const int mode = ::SetBkMode(hdc, TRANSPARENT);
     const COLORREF color = ::SetTextColor(hdc, ::GetSysColor(state.bIsDisabled ? COLOR_GRAYTEXT : COLOR_BTNTEXT));
-    ::DrawTextW(hdc, text.GetString(), text.GetLength(), &rect,
-                DT_CENTER | DT_VCENTER | DT_SINGLELINE | DT_END_ELLIPSIS);
+    const UINT align = DT_VCENTER | DT_SINGLELINE | DT_END_ELLIPSIS;
+    if (KindOf(element) == OwnKind::Button && static_cast<CMFCRibbonButton*>(element)->ShowsDescription() &&
+        !element->Description().IsEmpty()) {
+        auto top = rect;
+        rect.left = top.left += 3;
+        top.bottom = (rect.top + rect.bottom) / 2;
+        rect.top = top.bottom;
+        ::DrawTextW(hdc, text, text.GetLength(), &top, align);
+        ::DrawTextW(hdc, element->Description(), -1, &rect, align | DT_NOPREFIX);
+    } else {
+        ::DrawTextW(hdc, text.GetString(), text.GetLength(), &rect, align | DT_CENTER);
+    }
     ::SetTextColor(hdc, color);
     ::SetBkMode(hdc, mode);
 }
