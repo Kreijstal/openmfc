@@ -8,6 +8,20 @@
 IMPLEMENT_SERIAL(CObList, CObject, 0)
 OPENMFC_DEFINE_LIST_METHODS(CObList, CObject*, CObject*)
 
+void CObList::Serialize(CArchive& ar) {
+    // Archive object references preserve class information, null entries
+    // and aliases. The general CList serializer would copy pointer bytes.
+    // Do not hold the collection mutex across user Serialize callbacks.
+    if (ar.IsStoring()) {
+        ar.WriteCount(GetCount());
+        for (auto pos = GetHeadPosition(); pos.pNode; )
+            ar.WriteObject(GetNext(pos));
+    } else {
+        for (auto remaining = ar.ReadCount(); remaining; --remaining)
+            AddTail(ar.ReadObject(nullptr));
+    }
+}
+
 #define OPENMFC_WRAP_CTOR1(fn_name, class_name, arg_type) extern "C" void* MS_ABI fn_name(class_name* pThis, arg_type arg0) { return pThis ? new (pThis) class_name(arg0) : nullptr; }
 // Symbol: ??0CObList@@QEAA@_J@Z
 OPENMFC_WRAP_CTOR1(impl___0CObList__QEAA__J_Z, CObList, long long)

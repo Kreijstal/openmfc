@@ -126,8 +126,6 @@ std::vector<int> SplitterSizesFromInfo(int total, const std::vector<SplitterDim>
     return sizes;
 }
 std::mutex g_userToolMutex;
-std::unordered_map<void*, UserToolState> g_userTools;
-std::unordered_map<void*, UserToolsManagerState> g_userToolManagers;
 std::mutex g_tabbedPaneMutex;
 std::unordered_map<void*, TabbedPaneState> g_tabbedPanes;
 std::unordered_map<void*, HDC> g_windowlessDCs;

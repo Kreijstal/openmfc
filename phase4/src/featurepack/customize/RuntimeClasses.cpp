@@ -103,11 +103,15 @@ OR_GETTERS(CMouseManager,
            impl__GetThisClass_CMouseManager__SAPEAUCRuntimeClass__XZ,
            impl__GetRuntimeClass_CMouseManager__UEBAPEAUCRuntimeClass__XZ)
 
+// SDK factories and archives must both use the registered serial descriptor.
 // Symbol: ?GetThisClass@CUserTool@@SAPEAUCRuntimeClass@@XZ
+extern "C" CRuntimeClass* MS_ABI impl__GetThisClass_CUserTool__SAPEAUCRuntimeClass__XZ() {
+    return CUserTool::GetThisClass();
+}
 // Symbol: ?GetRuntimeClass@CUserTool@@UEBAPEAUCRuntimeClass@@XZ
-OR_GETTERS(CUserTool,
-           impl__GetThisClass_CUserTool__SAPEAUCRuntimeClass__XZ,
-           impl__GetRuntimeClass_CUserTool__UEBAPEAUCRuntimeClass__XZ)
+extern "C" CRuntimeClass* MS_ABI impl__GetRuntimeClass_CUserTool__UEBAPEAUCRuntimeClass__XZ(const CUserTool*) {
+    return CUserTool::GetThisClass();
+}
 
 #undef OR_GETTERS
 

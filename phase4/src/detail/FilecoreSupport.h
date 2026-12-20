@@ -406,8 +406,7 @@ typename class_name::POSITION class_name::InsertAfter(POSITION position, arg_typ
     data.GetNext(position); \
     return position; \
 } \
-void class_name::RemoveAll() { std::lock_guard<std::mutex> lock(g_collectionStateMutex); EnsureListStorage<class_name, element_type, arg_type>(this).RemoveAll(); SyncNativeList(); } \
-void class_name::Serialize(CArchive& ar) { std::lock_guard<std::mutex> lock(g_collectionStateMutex); auto& data = EnsureListStorage<class_name, element_type, arg_type>(this); if (ar.IsStoring()) ar << data; else ar >> data; SyncNativeList(); }
+void class_name::RemoveAll() { std::lock_guard<std::mutex> lock(g_collectionStateMutex); EnsureListStorage<class_name, element_type, arg_type>(this).RemoveAll(); SyncNativeList(); }
 
 
 

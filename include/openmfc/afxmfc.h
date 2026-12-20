@@ -1944,11 +1944,16 @@ public:
     CUserTool();
     virtual ~CUserTool();
 
-    virtual int Invoke();
-    virtual void Serialize(CArchive& ar);
-
+    void Serialize(CArchive& ar) override;
+    virtual BOOL Invoke();
+    virtual HICON SetToolIcon();
+    virtual HICON LoadDefaultIcon();
+    virtual void DeleteIcon();
+    void SetCommand(const wchar_t* command);
     void DrawToolIcon(CDC* pDC, const CRect& rectImage);
+    BOOL CopyIconToClipboard();
 
+    friend class CUserToolsManager;
     UINT GetCommandId() const { return m_uiCmdId; }
     const CString& GetCommand() const { return m_strCommand; }
 
@@ -1969,11 +1974,32 @@ class CUserToolsManager : public CObject {
     DECLARE_DYNAMIC(CUserToolsManager)
 public:
     CUserToolsManager();
-    CUserToolsManager(int, int, int, CRuntimeClass*, int, int);
-    virtual ~CUserToolsManager();
+    CUserToolsManager(UINT entry, UINT first, UINT last, CRuntimeClass* type,
+                      UINT argumentsMenu, UINT directoryMenu);
+    ~CUserToolsManager() override;
+    CUserTool* CreateNewTool();
+    CUserTool* FindTool(UINT id) const;
+    BOOL InvokeTool(UINT id);
+    BOOL MoveToolUp(CUserTool* tool);
+    BOOL MoveToolDown(CUserTool* tool);
+    BOOL RemoveTool(CUserTool* tool);
+    BOOL LoadState(const wchar_t* profile);
+    BOOL SaveState(const wchar_t* profile);
+    BOOL IsUserToolCmd(UINT id) const { return id >= m_uiCmdFirst && id <= m_uiCmdLast; }
+    UINT GetToolsEntryCmd() const { return m_uiCmdToolsDummy; }
+    const CObList& GetUserTools() const { return m_lstUserTools; }
 
-protected:
-    char _usertoolsmanager_padding[32];
+    CObList m_lstUserTools;
+    const UINT m_uiCmdToolsDummy = 0;
+    const UINT m_uiCmdFirst = 0;
+    const UINT m_uiCmdLast = 0;
+    CRuntimeClass* m_pToolRTC = nullptr;
+    CString m_strFilter;
+    CString m_strDefExt;
+    UINT m_uiArgumentsMenuID = 0;
+    UINT m_uiInitialDirMenuID = 0;
+private:
+    void ClearTools();
 };
 
 //=============================================================================

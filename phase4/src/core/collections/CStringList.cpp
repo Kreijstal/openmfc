@@ -7,6 +7,19 @@
 IMPLEMENT_SERIAL(CStringList, CObject, 0)
 OPENMFC_DEFINE_LIST_METHODS(CStringList, CString, const CString&)
 
+void CStringList::Serialize(CArchive& ar) {
+    if (ar.IsStoring()) {
+        ar.WriteCount(GetCount());
+        for (auto pos = GetHeadPosition(); pos.pNode; ) ar << GetNext(pos);
+    } else {
+        for (auto remaining = ar.ReadCount(); remaining; --remaining) {
+            CString value;
+            ar >> value;
+            AddTail(value);
+        }
+    }
+}
+
 CStringList::POSITION CStringList::Find(const wchar_t* value, POSITION after) const {
     return Find(NormalizeStringKey(value), after);
 }

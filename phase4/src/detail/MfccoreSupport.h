@@ -421,10 +421,6 @@ struct WinAppExState {
     std::unordered_map<std::wstring, std::vector<unsigned char>> binaries;
     std::unordered_set<std::wstring> objects;
     std::unordered_set<std::wstring> states;
-    bool tearOffMenus = false;
-    bool userTools = false;
-    bool mouseManager = false;
-    bool shellManager = false;
     CRect windowRect = CRect(0, 0, 0, 0);
     int windowShowCmd = SW_SHOWNORMAL;
     int windowFlags = 0;
@@ -471,22 +467,10 @@ namespace openmfc { namespace detail { namespace mfccore {
 extern std::unordered_map<const CWinAppEx*, WinAppExState> g_winAppExStates;
 } } }
 namespace openmfc { namespace detail { namespace mfccore {
-extern int g_mouseManagerToken;
-} } }
-namespace openmfc { namespace detail { namespace mfccore {
-extern int g_shellManagerToken;
-} } }
-namespace openmfc { namespace detail { namespace mfccore {
-extern CUserToolsManager g_userToolsManager;
-} } }
-namespace openmfc { namespace detail { namespace mfccore {
 extern BOOL g_forceMenuFocus;
 } } }
 namespace openmfc { namespace detail { namespace mfccore {
 extern BOOL g_showAllAccelerators;
-} } }
-namespace openmfc { namespace detail { namespace mfccore {
-extern CUserToolsManager* afxUserToolsManager;
 } } }
 extern unsigned char g_menuFontStorage[sizeof(CFont)];
 namespace openmfc { namespace detail { namespace mfccore {
@@ -562,6 +546,7 @@ void ClearPopupMenuBarState(const CMFCPopupMenuBar* pMenuBar);
 } } }
 
 namespace openmfc { namespace detail { namespace mfccore {
+CString SettingsPath(const wchar_t* section, const wchar_t* profile);
 std::wstring CurrentAppExSection(CWinAppEx* app);
 } } }
 

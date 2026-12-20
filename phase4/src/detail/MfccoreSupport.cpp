@@ -185,12 +185,8 @@ thread_local std::unordered_map<const CTooltipManager*, TooltipManagerState> g_t
 thread_local std::unordered_map<const CMenuHash*, MenuHashState> g_menuHashStates;
 thread_local std::unordered_map<const CMFCBaseTabCtrl*, TabCtrlState> g_tabCtrlStates;
 std::unordered_map<const CWinAppEx*, WinAppExState> g_winAppExStates;
-int g_mouseManagerToken = 0;
-int g_shellManagerToken = 0;
-CUserToolsManager g_userToolsManager;
 BOOL g_forceMenuFocus = FALSE;
 BOOL g_showAllAccelerators = FALSE;
-CUserToolsManager* afxUserToolsManager = &g_userToolsManager;
 CFont* g_menuFontPtr = nullptr;
 COLORREF g_visualAccentColor = RGB(0, 120, 215);
 COLORREF g_visualBackgroundColor = RGB(240, 240, 240);
@@ -400,6 +396,18 @@ void ClearPopupMenuBarState(const CMFCPopupMenuBar* pMenuBar) {
     }
     g_popupMenuBarStates.erase(it);
 }
+extern "C" CString* MS_ABI impl__AFXGetRegPath__YA_AV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL__PEB_W0_Z(
+    CString* result, const wchar_t* section, const wchar_t* profile);
+
+CString SettingsPath(const wchar_t* section, const wchar_t* profile) {
+    alignas(CString) BYTE storage[sizeof(CString)];
+    auto* path = impl__AFXGetRegPath__YA_AV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL__PEB_W0_Z(
+        reinterpret_cast<CString*>(storage), section, profile);
+    CString result(*path);
+    path->~CString();
+    return result;
+}
+
 std::wstring CurrentAppExSection(CWinAppEx* app) {
     if (!app) return L"";
     CString section = app->GetRegSectionPath(nullptr);

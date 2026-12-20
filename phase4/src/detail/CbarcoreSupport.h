@@ -143,17 +143,6 @@ namespace openmfc { namespace detail { namespace cbarcore {
 extern std::unordered_map<std::wstring, std::unique_ptr<TypeLibCacheHandle>> g_guidTypeLibCaches;
 } } }
 
-namespace openmfc { namespace detail { namespace cbarcore {
-struct UserToolState {
-    std::wstring command;
-    HICON icon = nullptr;
-};
-} } }
-namespace openmfc { namespace detail { namespace cbarcore {
-struct UserToolsManagerState {
-    std::vector<void*> tools;
-};
-} } }
 
 namespace openmfc { namespace detail { namespace cbarcore {
 struct SplitterDim {
@@ -207,12 +196,6 @@ struct GenericFeaturePackObject : CObject {
 
 namespace openmfc { namespace detail { namespace cbarcore {
 extern std::mutex g_userToolMutex;
-} } }
-namespace openmfc { namespace detail { namespace cbarcore {
-extern std::unordered_map<void*, UserToolState> g_userTools;
-} } }
-namespace openmfc { namespace detail { namespace cbarcore {
-extern std::unordered_map<void*, UserToolsManagerState> g_userToolManagers;
 } } }
 namespace openmfc { namespace detail { namespace cbarcore {
 extern std::mutex g_tabbedPaneMutex;

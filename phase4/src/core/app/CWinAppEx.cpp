@@ -194,9 +194,11 @@ extern "C" int MS_ABI impl__EnableTearOffMenus_CWinAppEx__QEAAHPEB_WII_Z(CWinApp
 }
 // Symbol: ?EnableUserTools@CWinAppEx@@QEAAHIIIPEAUCRuntimeClass@@II@Z
 extern "C" int MS_ABI impl__EnableUserTools_CWinAppEx__QEAAHIIIPEAUCRuntimeClass__II_Z(
-    CWinAppEx* pThis, unsigned int, unsigned int, unsigned int, CRuntimeClass*, unsigned int, unsigned int) {
-    if (!pThis) return FALSE;
-    g_winAppExStates[pThis].userTools = true;
+    CWinAppEx* pThis, UINT entry, UINT first, UINT last, CRuntimeClass* type, UINT arguments, UINT directory) {
+    if (!pThis || impl__afxUserToolsManager__3PEAVCUserToolsManager__EA) return FALSE;
+    impl__afxUserToolsManager__3PEAVCUserToolsManager__EA =
+        new CUserToolsManager(entry, first, last, type, arguments, directory);
+    pThis->m_bUserToolsManagerAutoCreated = TRUE;
     return TRUE;
 }
 // Symbol: ?InitMouseManager@CWinAppEx@@QEAAHXZ
@@ -221,9 +223,11 @@ extern "C" CShellManager* MS_ABI impl__GetShellManager_CWinAppEx__QEAAPEAVCShell
 }
 // Symbol: ?GetUserToolsManager@CWinAppEx@@QEAAPEAVCUserToolsManager@@XZ
 extern "C" CUserToolsManager* MS_ABI impl__GetUserToolsManager_CWinAppEx__QEAAPEAVCUserToolsManager__XZ(CWinAppEx* pThis) {
-    if (!pThis) return nullptr;
-    g_winAppExStates[pThis].userTools = true;
-    return afxUserToolsManager;
+    return pThis ? pThis->GetUserToolsManager() : nullptr;
+}
+
+CUserToolsManager* CWinAppEx::GetUserToolsManager() {
+    return static_cast<CUserToolsManager*>(impl__afxUserToolsManager__3PEAVCUserToolsManager__EA);
 }
 // Symbol: ?LoadWindowPlacement@CWinAppEx@@MEAAHAEAVCRect@@AEAH1@Z
 extern "C" int MS_ABI impl__LoadWindowPlacement_CWinAppEx__MEAAHAEAVCRect__AEAH1_Z(CWinAppEx* pThis, CRect* rect, int* showCmd, int* flags) {
@@ -374,6 +378,10 @@ void CWinAppEx::ReleaseManagers() {
     if (m_bMouseManagerAutocreated) {
         delete static_cast<CObject*>(g_pAfxMouseManager);
         m_bMouseManagerAutocreated = FALSE;
+    }
+    if (m_bUserToolsManagerAutoCreated) {
+        delete GetUserToolsManager();
+        m_bUserToolsManagerAutoCreated = FALSE;
     }
     if (m_bShellManagerAutocreated) {
         delete static_cast<CShellManager*>(impl__afxShellManager__3PEAVCShellManager__EA);
