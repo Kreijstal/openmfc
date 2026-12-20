@@ -5,6 +5,8 @@
 #include <afxext.h>
 #include <afxcview.h>
 #include <afxdlgs.h>
+#include <afxole.h>
+#include <afxtabview.h>
 #include <cstdio>
 
 namespace {
@@ -41,6 +43,59 @@ struct ScrollView final : CScrollView {
     void OnDraw(CDC*) override {}
     bool HasAnchor() const { return m_pAnchorWindow != nullptr; }
 };
+
+struct TabView final : CTabView {
+    CView* active = nullptr;
+    int changes = 0;
+    void PostNcDestroy() override {}
+    void OnActivateView(CView* view) override {
+        active = view;
+        ++changes;
+    }
+};
+
+void CheckTabs() {
+    CRuntimeClass* type = RUNTIME_CLASS(CTabView);
+    CObject* object = type->CreateObject();
+    CHECK(object && object->IsKindOf(type) && object->IsKindOf(RUNTIME_CLASS(CView)));
+    delete object;
+
+    Frame frame;
+    HWND hwnd = ::CreateWindowW(L"STATIC", L"", WS_POPUP, 0, 0, 240, 160, nullptr, nullptr, nullptr, nullptr);
+    CHECK(hwnd && frame.Attach(hwnd));
+    Document doc;
+    CCreateContext context{};
+    context.m_pCurrentDoc = &doc;
+    {
+        TabView tabs;
+        CHECK(tabs.Create(nullptr, nullptr, WS_CHILD | WS_VISIBLE, CRect(0, 0, 220, 140), &frame, 17, &context));
+        HWND control = tabs.GetTabControl().GetSafeHwnd();
+        CHECK(control && ::GetParent(control) == tabs.GetSafeHwnd());
+        CHECK(tabs.AddView(RUNTIME_CLASS(CEditView), L"Edit", -1, &context) == 0);
+        CHECK(tabs.AddView(RUNTIME_CLASS(CListView), L"List") == 1);
+        CView* first = tabs.GetActiveView();
+        CHECK(first && first->IsKindOf(RUNTIME_CLASS(CEditView)));
+        CHECK(first && first->GetDocument() == &doc && tabs.FindTab(first->GetSafeHwnd()) == 0);
+        CHECK(tabs.changes == 0);
+        tabs.OnInitialUpdate();
+        CHECK(tabs.changes == 1 && tabs.active == first && frame.GetActiveView() == first);
+        CHECK(tabs.SetActiveView(1));
+        CView* second = tabs.GetActiveView();
+        CHECK(second && second->IsKindOf(RUNTIME_CLASS(CListView)));
+        CHECK(second && second->GetDocument() == &doc && tabs.FindTab(second->GetSafeHwnd()) == 1);
+        CHECK(tabs.changes == 2 && tabs.active == second && frame.GetActiveView() == second);
+        CHECK(tabs.FindTab(control) == -1);
+        HWND removed = first ? first->GetSafeHwnd() : nullptr;
+        CHECK(tabs.RemoveView(0));
+        CHECK(::IsWindow(removed));
+        if (::IsWindow(removed)) ::DestroyWindow(removed);
+        CHECK(second && tabs.FindTab(second->GetSafeHwnd()) == 0);
+        CHECK(tabs.DestroyWindow());
+    }
+    CHECK(!doc.GetFirstViewPosition());
+    frame.Detach();
+    ::DestroyWindow(hwnd);
+}
 
 void CheckView() {
     Frame frame;
@@ -357,6 +412,7 @@ void CheckTracking(CWnd& owner) {
 int main() {
     if (!AfxWinInit(GetModuleHandle(nullptr), nullptr, GetCommandLine(), 0)) return 2;
     CheckView();
+    CheckTabs();
     CheckGeometry();
     CheckPixels();
     CWnd owner;

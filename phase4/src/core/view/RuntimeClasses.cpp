@@ -47,48 +47,11 @@
 
 
 
-// OpenMFC: RTTI getters (GetThisClass / GetRuntimeClass) for a second batch of
-// common-control / view wrappers (14 exports, 7 classes).
-//
-// These are MFC DECLARE_DYNAMIC classes with no separately-exported CRuntimeClass
-// data symbol — only the two getters are exported. The repo has no class body for
-// them, so each gets a file-internal CRuntimeClass descriptor (schema 0xFFFF =
-// DYNAMIC, no factory) whose the base-class link chains to the real base descriptor
-// (classCWnd / classCButton / classCView), following the repo's own
-// IMPLEMENT_DYNAMIC convention (the base link is the generated m_pfnGetBaseClass thunk) so
-// IsKindOf/IsDerivedFrom walk the correct RUNTIME_CLASS graph. m_nObjectSize is
-// the real MSVC sizeof harvested with cl.exe /d1reportSingleClassLayout:
-//   CMonthCalCtrl 232, CReBarCtrl 232, CStatusBarCtrl 232, CToolBarCtrl 232,
-//   CRichEditCtrl 232 (all CWnd), CSplitButton 248 (CButton),
-//   CTabView 15880 (CView).
-// GetRuntimeClass returns the static descriptor directly (never
-// pThis->GetRuntimeClass(), which would recurse through this very export in a
-// drop-in client).
-//
-// Named global_*_rtti.cpp so build_phase4.sh's shard glob compiles it.
-
-#include "openmfc/afxwin.h"   // CWnd / CButton / CView + CRuntimeClass
-
-#ifdef __GNUC__
-  #define MS_ABI __attribute__((ms_abi))
-#else
-  #define MS_ABI
-#endif
-
-// m_lpszClassName, m_nObjectSize, m_wSchema, m_pfnCreateObject,
-// m_pfnGetBaseClass, m_pNextClass, m_pClassInit.
-#define CC2_DESC(Cls, Base, Size) \
-    static CRuntimeClass* AFXAPI _openmfc_gb_##Cls() { return &Base::class##Base; } \
-    CRuntimeClass class##Cls = { #Cls, (Size), 0xFFFF, nullptr, &_openmfc_gb_##Cls, nullptr, nullptr }
-
-CC2_DESC(CTabView,       CView,   15880);
-#undef CC2_DESC
-
-
-
-
-
-
+extern "C" CObject* MS_ABI impl__CreateObject_CTabView__SAPEAVCObject__XZ();
+CRuntimeClass classCTabView = {
+    "CTabView", 15880, 0xFFFF, &impl__CreateObject_CTabView__SAPEAVCObject__XZ,
+    &CView::GetThisClass, nullptr, nullptr
+};
 
 // OpenMFC: RTTI getters (GetThisClass / GetRuntimeClass) for 9 classes.
 // File-internal CRuntimeClass descriptors; real m_nObjectSize / m_wSchema harvested

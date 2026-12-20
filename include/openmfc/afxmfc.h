@@ -1970,6 +1970,7 @@ public:
 
     virtual BOOL Create(DWORD dwStyle, const RECT& rect, CWnd* pParentWnd, UINT nID);
     int GetTabsCount() const;
+    void AutoDestroyWindow(BOOL destroy = TRUE) { m_bAutoDestroyWindow = destroy; }
     void SyncTabInfo();
     CMFCTabInfo* GetTabInfo(int index) const;
     BOOL OnSetAccData(long child);

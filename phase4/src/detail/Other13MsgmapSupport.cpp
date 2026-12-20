@@ -13,7 +13,8 @@ const AFX_MSGMAP classCSplitButton_msgmap = { gbm_CSplitButton, g_emptyMsgEntrie
 const AFX_MSGMAP classCSplitterWnd_msgmap = { gbm_CSplitterWnd, g_emptyMsgEntries_Other13Msgmap };
 const AFX_MSGMAP classCSplitterWndEx_msgmap = { gbm_CSplitterWndEx, g_emptyMsgEntries_Other13Msgmap };
 const AFX_MSGMAP classCStatusBar_msgmap = { gbm_CStatusBar, g_emptyMsgEntries_Other13Msgmap };
-const AFX_MSGMAP classCTabView_msgmap = { gbm_CTabView, g_emptyMsgEntries_Other13Msgmap };
+extern const AFX_MSGMAP_ENTRY CTabViewEntries[];
+const AFX_MSGMAP classCTabView_msgmap = { gbm_CTabView, CTabViewEntries };
 const AFX_MSGMAP classCToolBarCtrl_msgmap = { gbm_CToolBarCtrl, g_emptyMsgEntries_Other13Msgmap };
 const AFX_MSGMAP classCVSListBox_msgmap = { gbm_CVSListBox, g_emptyMsgEntries_Other13Msgmap };
 } } }  // namespace openmfc::detail::other13msgmap
