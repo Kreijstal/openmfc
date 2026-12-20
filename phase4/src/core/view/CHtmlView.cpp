@@ -850,30 +850,15 @@ void CHtmlView::PutProperty(const wchar_t* lpszProperty, const VARIANT& vtValue)
 //                               VTS_BSTR /*0x1803b29dc = "\x08"*/, lpszProperty);
 //     return result;
 // DISPID 0x12f (303) is IWebBrowserApp::GetProperty (exdisp.idl `[id(303)]`).
-// DEVIATION: this repo's CWnd::InvokeHelper thunk is a stub and m_pControlWnd
-// is never populated, so the same DISPID is reached through the IWebBrowser2
-// vtable instead (GetProperty, slot 35) -- exactly what retail's own
-// GetProperty(LPCTSTR, CString&) (entry 0x27cd00 mfc140u, ordinal 6126; the
-// `mov 0x118(%rax)` is at 0x27cd66 inside it) does.  The value is moved into
-// the return slot only on success; on failure it stays VT_EMPTY.  Retail's
-// InvokeHelper path throws (COleDispatchException / COleException) on a failed
-// Invoke; this body returns the VT_EMPTY variant instead -- second DEVIATION.
+extern "C" void MS_ABI impl__InvokeHelper_CWnd__QEAAXJGGPEAXPEBEZZ(
+    CWnd*, DISPID, WORD, VARTYPE, void*, const BYTE*, ...);
 // Symbol: ?GetProperty@CHtmlView@@QEAA?AVCOleVariant@@PEB_W@Z
 extern "C" void* MS_ABI impl__GetProperty_CHtmlView__QEAA_AVCOleVariant__PEB_W_Z(
     CHtmlView* pThis, COleVariant* pRet, const wchar_t* lpszProperty) {
     new (pRet) COleVariant();
-    if (pThis && pThis->m_pBrowser && lpszProperty) {
-        VARIANT v;
-        VariantInit(&v);
-        BSTR bstrProp = SysAllocString(lpszProperty);
-        HRESULT hr = pThis->m_pBrowser->GetProperty(bstrProp, &v);
-        SysFreeString(bstrProp);
-        if (SUCCEEDED(hr)) {
-            *static_cast<VARIANT*>(pRet) = v;   // ownership moves into the return slot
-        } else {
-            VariantClear(&v);
-        }
-    }
+    constexpr BYTE types[] = {VT_BSTR, 0};
+    impl__InvokeHelper_CWnd__QEAAXJGGPEAXPEBEZZ(
+        pThis->GetControlWindow(), 303, DISPATCH_METHOD, VT_VARIANT, pRet, types, lpszProperty);
     return pRet;
 }
 
@@ -942,9 +927,7 @@ extern "C" void MS_ABI impl__Navigate2_CHtmlView__QEAAXPEB_WKAEAVCByteArray__00_
 // every V_BSTR (+8) unconditionally -- here the BYREF indirection is taken only
 // when VT_BYREF is set and a BSTR is read only when V_VT == VT_BSTR (otherwise
 // the empty string), and NULL VARIANT pointers return early with *Cancel =
-// VARIANT_FALSE where retail would fault.  The virtual OnBeforeNavigate2 is
-// reached through the C++ vtable, which is the repo's equivalent of retail's
-// slot-129 call.
+// VARIANT_FALSE where retail would fault.
 // Symbol: ?BeforeNavigate2@CHtmlView@@MEAAXPEAUIDispatch@@PEAUtagVARIANT@@1111PEAF@Z
 extern "C" void MS_ABI impl__BeforeNavigate2_CHtmlView__MEAAXPEAUIDispatch__PEAUtagVARIANT__1111PEAF_Z(
     CHtmlView* pThis, IDispatch* /*pDisp*/, VARIANT* URL, VARIANT* Flags, VARIANT* TargetFrameName,
@@ -985,8 +968,10 @@ extern "C" void MS_ABI impl__BeforeNavigate2_CHtmlView__MEAAXPEAUIDispatch__PEAU
     CString strHeaders         = StringFromBstr(V_VT(Headers) == VT_BSTR ? V_BSTR(Headers) : nullptr);
 
     BOOL bCancel = FALSE;
-    pThis->OnBeforeNavigate2(strURL, static_cast<DWORD>(V_I4(Flags)), strTargetFrameName,
-                             *pArray, strHeaders, &bCancel);
+    auto before = openmfc::detail::sdk::Callback(pThis, 0x408,
+        &impl__OnBeforeNavigate2_CHtmlView__UEAAXPEB_WK0AEAVCByteArray__0PEAH_Z);
+    before(pThis, strURL, static_cast<DWORD>(V_I4(Flags)), strTargetFrameName,
+           *pArray, strHeaders, &bCancel);
     if (Cancel) *Cancel = bCancel ? VARIANT_TRUE : VARIANT_FALSE;
 
     impl___1CByteArray__UEAA_XZ(pArray);
@@ -1010,7 +995,9 @@ extern "C" void MS_ABI impl__DocumentComplete_CHtmlView__MEAAXPEAUIDispatch__PEA
     CHtmlView* pThis, IDispatch* /*pDisp*/, VARIANT* URL) {
     if (!pThis || !URL) return;
     CString str = StringFromBstr(V_VT(URL) == VT_BSTR ? V_BSTR(URL) : nullptr);
-    pThis->OnDocumentComplete(str);
+    auto complete = openmfc::detail::sdk::Callback(pThis, 0x450,
+        &impl__OnDocumentComplete_CHtmlView__UEAAXPEB_W_Z);
+    complete(pThis, str);
 }
 
 // CHtmlView::ExecFormsCommand, RVA 0x27bf50 (mfc140u):
@@ -1059,7 +1046,9 @@ extern "C" void MS_ABI impl__NavigateComplete2_CHtmlView__MEAAXPEAUIDispatch__PE
     CHtmlView* pThis, IDispatch* /*pDisp*/, VARIANT* URL) {
     if (!pThis || !URL) return;
     CString str = StringFromBstr(V_VT(URL) == VT_BSTR ? V_BSTR(URL) : nullptr);
-    pThis->OnNavigateComplete2(str);
+    auto complete = openmfc::detail::sdk::Callback(pThis, 0x400,
+        +[](CHtmlView* view, LPCWSTR url) { view->OnNavigateComplete2(url); });
+    complete(pThis, str);
 }
 
 // CHtmlView::NavigateError (sink), RVA 0x27d500 (mfc140u).
@@ -1076,7 +1065,9 @@ extern "C" void MS_ABI impl__NavigateError_CHtmlView__MEAAXPEAUIDispatch__PEAUta
     CString strURL   = StringFromBstr(V_VT(pvURL) == VT_BSTR ? V_BSTR(pvURL) : nullptr);
     CString strFrame = StringFromBstr(V_VT(pvFrame) == VT_BSTR ? V_BSTR(pvFrame) : nullptr);
     BOOL bCancel = FALSE;
-    pThis->OnNavigateError(strURL, strFrame, static_cast<DWORD>(V_I4(pvStatusCode)), &bCancel);
+    auto error = openmfc::detail::sdk::Callback(pThis, 0x490,
+        &impl__OnNavigateError_CHtmlView__UEAAXPEB_W0KPEAH_Z);
+    error(pThis, strURL, strFrame, static_cast<DWORD>(V_I4(pvStatusCode)), &bCancel);
     if (pvbCancel) *pvbCancel = bCancel ? VARIANT_TRUE : VARIANT_FALSE;
 }
 
@@ -1400,35 +1391,48 @@ extern "C" OLECMDF MS_ABI impl__QueryStatusWB_CHtmlView__QEBA_AW4OLECMDF__W4OLEC
 // NULL, (size_t)-1, afxDispCustom, (UINT)-1, 0 } -- nCtrlIDLast is 0 there,
 // not -1 (afxdisp.h END_EVENTSINK_MAP).  Retail's pfn slots hold vcall thunks
 // (0x27e7e0..0x27e900, `mov (%rcx),%rax; mov 0xNNN(%rax),%rax; jmp *`) that
-// dispatch through the CHtmlView vftable; here they hold this file's impl__
-// thunks, which dispatch through the C++ vtable and have the same MS-ABI
-// (this, args...) shape.  Nothing in this repo consumes the pfn yet:
-// CCmdTarget::CallMemberFunc and CCmdTarget::OnEvent are stubs
-// (core/runtime/CCmdTarget.cpp), so the map is currently reachable only as
-// data via GetEventSinkMap / GetEventSinkEntry.
+// dispatch through the CHtmlView vftable. BrowserEvent selects the SDK
+// slot for client views and the corresponding base method for internal ones.
 // ---------------------------------------------------------------------------
 namespace {
+template<unsigned Offset, auto Base, class Signature = decltype(Base)>
+struct BrowserEvent;
+
+template<unsigned Offset, auto Base, class... Args>
+struct BrowserEvent<Offset, Base, void (*)(CHtmlView*, Args...)> {
+    static void MS_ABI Invoke(CHtmlView* view, Args... args) {
+        openmfc::detail::sdk::Callback(view, Offset, Base)(view, args...);
+    }
+};
+
 const wchar_t kEvName_[] = L"";   // retail 0x18033d19c
+template<unsigned Offset, auto Base>
+EvSinkMapEntry_ Event(DISPID id, const char* params = nullptr) {
+    auto handler = &BrowserEvent<Offset, Base>::Invoke;
+    return {{kEvName_, id, params, VT_BOOL, reinterpret_cast<const void*>(handler),
+             nullptr, 0, evDispCustom_}, 0xe900u, 0xffffffffu};
+}
+
 const EvSinkMapEntry_ g_evsinkEntries_CHtmlView[] = {
-    { { kEvName_, 102 /*DISPID_STATUSTEXTCHANGE*/,  "\x08",                         VT_BOOL, (const void*)&impl__OnStatusTextChange_CHtmlView__UEAAXPEB_W_Z,   nullptr, 0, evDispCustom_ }, 0xe900u, 0xffffffffu },
-    { { kEvName_, 108 /*DISPID_PROGRESSCHANGE*/,    "\x03\x03",                     VT_BOOL, (const void*)&impl__OnProgressChange_CHtmlView__UEAAXJJ_Z,        nullptr, 0, evDispCustom_ }, 0xe900u, 0xffffffffu },
-    { { kEvName_, 105 /*DISPID_COMMANDSTATECHANGE*/,"\x03\x0b",                     VT_BOOL, (const void*)&impl__OnCommandStateChange_CHtmlView__UEAAXJH_Z,    nullptr, 0, evDispCustom_ }, 0xe900u, 0xffffffffu },
-    { { kEvName_, 106 /*DISPID_DOWNLOADBEGIN*/,     nullptr,                        VT_BOOL, (const void*)&impl__OnDownloadBegin_CHtmlView__UEAAXXZ,            nullptr, 0, evDispCustom_ }, 0xe900u, 0xffffffffu },
-    { { kEvName_, 104 /*DISPID_DOWNLOADCOMPLETE*/,  nullptr,                        VT_BOOL, (const void*)&impl__OnDownloadComplete_CHtmlView__UEAAXXZ,         nullptr, 0, evDispCustom_ }, 0xe900u, 0xffffffffu },
-    { { kEvName_, 113 /*DISPID_TITLECHANGE*/,       "\x08",                         VT_BOOL, (const void*)&impl__OnTitleChange_CHtmlView__UEAAXPEB_W_Z,         nullptr, 0, evDispCustom_ }, 0xe900u, 0xffffffffu },
-    { { kEvName_, 252 /*DISPID_NAVIGATECOMPLETE2*/, "\x09\x4c",                     VT_BOOL, (const void*)&impl__NavigateComplete2_CHtmlView__MEAAXPEAUIDispatch__PEAUtagVARIANT___Z, nullptr, 0, evDispCustom_ }, 0xe900u, 0xffffffffu },
-    { { kEvName_, 250 /*DISPID_BEFORENAVIGATE2*/,   "\x09\x4c\x4c\x4c\x4c\x4c\x4b", VT_BOOL, (const void*)&impl__BeforeNavigate2_CHtmlView__MEAAXPEAUIDispatch__PEAUtagVARIANT__1111PEAF_Z, nullptr, 0, evDispCustom_ }, 0xe900u, 0xffffffffu },
-    { { kEvName_, 112 /*DISPID_PROPERTYCHANGE*/,    "\x08",                         VT_BOOL, (const void*)&impl__OnPropertyChange_CHtmlView__UEAAXPEB_W_Z,      nullptr, 0, evDispCustom_ }, 0xe900u, 0xffffffffu },
-    { { kEvName_, 251 /*DISPID_NEWWINDOW2*/,        "\x49\x4b",                     VT_BOOL, (const void*)&impl__OnNewWindow2_CHtmlView__UEAAXPEAPEAUIDispatch__PEAH_Z, nullptr, 0, evDispCustom_ }, 0xe900u, 0xffffffffu },
-    { { kEvName_, 259 /*DISPID_DOCUMENTCOMPLETE*/,  "\x09\x4c",                     VT_BOOL, (const void*)&impl__DocumentComplete_CHtmlView__MEAAXPEAUIDispatch__PEAUtagVARIANT___Z, nullptr, 0, evDispCustom_ }, 0xe900u, 0xffffffffu },
-    { { kEvName_, 271 /*DISPID_NAVIGATEERROR*/,     "\x09\x4c\x4c\x4c\x4b",         VT_BOOL, (const void*)&impl__NavigateError_CHtmlView__MEAAXPEAUIDispatch__PEAUtagVARIANT__11PEAF_Z, nullptr, 0, evDispCustom_ }, 0xe900u, 0xffffffffu },
-    { { kEvName_, 253 /*DISPID_ONQUIT*/,            nullptr,                        VT_BOOL, (const void*)&impl__OnQuit_CHtmlView__UEAAXXZ,                     nullptr, 0, evDispCustom_ }, 0xe900u, 0xffffffffu },
-    { { kEvName_, 254 /*DISPID_ONVISIBLE*/,         "\x0b",                         VT_BOOL, (const void*)&impl__OnVisible_CHtmlView__UEAAXH_Z,                 nullptr, 0, evDispCustom_ }, 0xe900u, 0xffffffffu },
-    { { kEvName_, 255 /*DISPID_ONTOOLBAR*/,         "\x0b",                         VT_BOOL, (const void*)&impl__OnToolBar_CHtmlView__UEAAXH_Z,                 nullptr, 0, evDispCustom_ }, 0xe900u, 0xffffffffu },
-    { { kEvName_, 256 /*DISPID_ONMENUBAR*/,         "\x0b",                         VT_BOOL, (const void*)&impl__OnMenuBar_CHtmlView__UEAAXH_Z,                 nullptr, 0, evDispCustom_ }, 0xe900u, 0xffffffffu },
-    { { kEvName_, 257 /*DISPID_ONSTATUSBAR*/,       "\x0b",                         VT_BOOL, (const void*)&impl__OnStatusBar_CHtmlView__UEAAXH_Z,               nullptr, 0, evDispCustom_ }, 0xe900u, 0xffffffffu },
-    { { kEvName_, 258 /*DISPID_ONFULLSCREEN*/,      "\x0b",                         VT_BOOL, (const void*)&impl__OnFullScreen_CHtmlView__UEAAXH_Z,              nullptr, 0, evDispCustom_ }, 0xe900u, 0xffffffffu },
-    { { kEvName_, 260 /*DISPID_ONTHEATERMODE*/,     "\x0b",                         VT_BOOL, (const void*)&impl__OnTheaterMode_CHtmlView__UEAAXH_Z,             nullptr, 0, evDispCustom_ }, 0xe900u, 0xffffffffu },
+    Event<0x410, impl__OnStatusTextChange_CHtmlView__UEAAXPEB_W_Z>(102, "\x08"),
+    Event<0x418, impl__OnProgressChange_CHtmlView__UEAAXJJ_Z>(108, "\x03\x03"),
+    Event<0x420, impl__OnCommandStateChange_CHtmlView__UEAAXJH_Z>(105, "\x03\x0b"),
+    Event<0x428, impl__OnDownloadBegin_CHtmlView__UEAAXXZ>(106),
+    Event<0x430, impl__OnDownloadComplete_CHtmlView__UEAAXXZ>(104),
+    Event<0x438, impl__OnTitleChange_CHtmlView__UEAAXPEB_W_Z>(113, "\x08"),
+    Event<0x498, impl__NavigateComplete2_CHtmlView__MEAAXPEAUIDispatch__PEAUtagVARIANT___Z>(252, "\x09\x4c"),
+    Event<0x4a0, impl__BeforeNavigate2_CHtmlView__MEAAXPEAUIDispatch__PEAUtagVARIANT__1111PEAF_Z>(250, "\x09\x4c\x4c\x4c\x4c\x4c\x4b"),
+    Event<0x440, impl__OnPropertyChange_CHtmlView__UEAAXPEB_W_Z>(112, "\x08"),
+    Event<0x448, impl__OnNewWindow2_CHtmlView__UEAAXPEAPEAUIDispatch__PEAH_Z>(251, "\x49\x4b"),
+    Event<0x4a8, impl__DocumentComplete_CHtmlView__MEAAXPEAUIDispatch__PEAUtagVARIANT___Z>(259, "\x09\x4c"),
+    Event<0x4b0, impl__NavigateError_CHtmlView__MEAAXPEAUIDispatch__PEAUtagVARIANT__11PEAF_Z>(271, "\x09\x4c\x4c\x4c\x4b"),
+    Event<0x458, impl__OnQuit_CHtmlView__UEAAXXZ>(253),
+    Event<0x460, impl__OnVisible_CHtmlView__UEAAXH_Z>(254, "\x0b"),
+    Event<0x468, impl__OnToolBar_CHtmlView__UEAAXH_Z>(255, "\x0b"),
+    Event<0x470, impl__OnMenuBar_CHtmlView__UEAAXH_Z>(256, "\x0b"),
+    Event<0x478, impl__OnStatusBar_CHtmlView__UEAAXH_Z>(257, "\x0b"),
+    Event<0x480, impl__OnFullScreen_CHtmlView__UEAAXH_Z>(258, "\x0b"),
+    Event<0x488, impl__OnTheaterMode_CHtmlView__UEAAXH_Z>(260, "\x0b"),
     { { nullptr,  -1 /*DISPID_UNKNOWN*/,           nullptr,                        VT_VOID, nullptr, nullptr, (size_t)-1, evDispCustom_ }, 0xffffffffu, 0u },
 };
 unsigned int g_evsinkEntryCount_CHtmlView = 0xffffffffu;

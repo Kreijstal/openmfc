@@ -2,9 +2,86 @@
 // a windowless browser, so navigation never leaves this process.
 #include "ole_test_control.h"
 #include <afxhtml.h>
+#include <afxdhtml.h>
 #include <cwchar>
 
 namespace {
+template<class Target, class... Args>
+void Fire(Target& target, DISPID id, Args... args) {
+    for (auto* entry = target.GetEventSinkMap()->lpEntries; entry->dispEntry.pfn; ++entry) {
+        if (entry->dispEntry.lDispID == id) {
+            using Handler = void (CCmdTarget::*)(Args...);
+            (target.*reinterpret_cast<Handler>(entry->dispEntry.pfn))(args...);
+            return;
+        }
+    }
+    CHECK(false);
+}
+
+struct BrowserView final : CHtmlView {
+    using CHtmlView::GetEventSinkMap;
+    int count = 0;
+    void OnStatusTextChange(LPCWSTR text) override {
+        CHECK(std::wcscmp(text, L"Loading") == 0);
+        ++count;
+    }
+    void OnProgressChange(long progress, long maximum) override {
+        CHECK(progress == 2 && maximum == 4);
+        ++count;
+    }
+    void OnNavigateComplete2(LPCWSTR url) override {
+        CHECK(std::wcscmp(url, L"about:blank") == 0);
+        ++count;
+    }
+    void OnDocumentComplete(LPCWSTR url) override {
+        CHECK(std::wcscmp(url, L"about:blank") == 0);
+        ++count;
+    }
+    void OnNavigateError(LPCWSTR url, LPCWSTR frame, DWORD code, BOOL* cancel) override {
+        CHECK(std::wcscmp(url, L"about:blank") == 0 && std::wcscmp(frame, L"frame") == 0);
+        CHECK(code == 404 && !*cancel);
+        *cancel = TRUE;
+        ++count;
+    }
+};
+
+struct BrowserDialog final : CDHtmlDialog {
+    using CDHtmlDialog::GetEventSinkMap;
+    int count = 0;
+    void OnNavigateComplete(IDispatch* source, LPCWSTR url) override {
+        CHECK(!source && std::wcscmp(url, L"about:blank") == 0);
+        ++count;
+    }
+    void OnDocumentComplete(IDispatch* source, LPCWSTR url) override {
+        CHECK(!source && std::wcscmp(url, L"about:blank") == 0);
+        ++count;
+    }
+};
+
+void CheckEvents() {
+    BrowserView view;
+    BrowserDialog dialog;
+    IDispatch* source = nullptr;
+    VARIANT url{}, frame{}, error{};
+    url.vt = frame.vt = VT_BSTR;
+    url.bstrVal = SysAllocString(L"about:blank");
+    frame.bstrVal = SysAllocString(L"frame");
+    error.vt = VT_I4;
+    error.lVal = 404;
+    VARIANT_BOOL cancel = VARIANT_FALSE;
+    Fire(view, 102, L"Loading");
+    Fire(view, 108, 2L, 4L);
+    Fire(view, 252, source, &url);
+    Fire(view, 259, source, &url);
+    Fire(view, 271, source, &url, &frame, &error, &cancel);
+    CHECK(view.count == 5 && cancel == VARIANT_TRUE);
+    Fire(dialog, 252, source, &url);
+    Fire(dialog, 259, source, &url);
+    CHECK(dialog.count == 2);
+    VariantClear(&url);
+    VariantClear(&frame);
+}
+
 struct Browser final : IWebBrowser2 {
     ULONG refs = 1;
     int navigations = 0;
@@ -145,6 +222,7 @@ void CheckActivation(Host& host, Factory& factory, LPCWSTR page, HRESULT result)
 int main() {
     if (!AfxWinInit(GetModuleHandle(nullptr), nullptr, GetCommandLine(), 0) || !AfxOleInit()) return 2;
     AfxEnableControlContainer();
+    CheckEvents();
     {
         Host host;
         Factory factory;

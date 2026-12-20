@@ -1003,15 +1003,21 @@ static_assert(sizeof(DHtmlEventSinkMap) == 0x18, "AFX_EVENTSINKMAP is three poin
 void MS_ABI DHtml_OnBeforeNavigate2(CDHtmlDialog* pThis, IDispatch* pDisp, VARIANT* URL,
                                     VARIANT*, VARIANT*, VARIANT*, VARIANT*, BOOL*) {
     CString strUrl(URL ? URL->bstrVal : nullptr);
-    pThis->OnBeforeNavigate(pDisp, strUrl);
+    auto callback = openmfc::detail::sdk::Callback(pThis, 0x330,
+        &impl__OnBeforeNavigate_CDHtmlDialog__UEAAXPEAUIDispatch__PEB_W_Z);
+    callback(pThis, pDisp, strUrl);
 }
 void MS_ABI DHtml_OnNavigateComplete2(CDHtmlDialog* pThis, IDispatch* pDisp, VARIANT* URL) {
     CString strUrl(URL ? URL->bstrVal : nullptr);
-    pThis->OnNavigateComplete(pDisp, strUrl);
+    auto callback = openmfc::detail::sdk::Callback(pThis, 0x338,
+        &impl__OnNavigateComplete_CDHtmlDialog__UEAAXPEAUIDispatch__PEB_W_Z);
+    callback(pThis, pDisp, strUrl);
 }
 void MS_ABI DHtml_OnDocumentComplete(CDHtmlDialog* pThis, IDispatch* pDisp, VARIANT* URL) {
     CString strUrl(URL ? URL->bstrVal : nullptr);
-    pThis->OnDocumentComplete(pDisp, strUrl);
+    auto callback = openmfc::detail::sdk::Callback(pThis, 0x340,
+        &impl__OnDocumentComplete_CDHtmlDialog__UEAAXPEAUIDispatch__PEB_W_Z);
+    callback(pThis, pDisp, strUrl);
 }
 
 // CDHtmlDialog's event sink map, byte-for-byte from retail mfc140u .rdata at
