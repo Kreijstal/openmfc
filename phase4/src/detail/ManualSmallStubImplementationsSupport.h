@@ -175,13 +175,6 @@ struct CD2DRadialGradientBrushState {
 
 
 namespace openmfc { namespace detail { namespace manualsmallstubimplementations {
-struct CEnumConnPointsState {
-    std::vector<void*> m_connectionPoints;
-    std::size_t m_position = 0;
-};
-} } }
-
-namespace openmfc { namespace detail { namespace manualsmallstubimplementations {
 struct CEnumConnectionsState {
     std::vector<CONNECTDATA> m_connections;
     std::size_t m_position = 0;
@@ -261,12 +254,6 @@ extern std::mutex g_cd2dRadialGradientBrushStateMutex;
 } } }
 namespace openmfc { namespace detail { namespace manualsmallstubimplementations {
 extern std::unordered_map<void*, CD2DRadialGradientBrushState> g_cd2dRadialGradientBrushStates;
-} } }
-namespace openmfc { namespace detail { namespace manualsmallstubimplementations {
-extern std::mutex g_enumConnPointsStateMutex;
-} } }
-namespace openmfc { namespace detail { namespace manualsmallstubimplementations {
-extern std::unordered_map<void*, CEnumConnPointsState> g_enumConnPointsStates;
 } } }
 namespace openmfc { namespace detail { namespace manualsmallstubimplementations {
 extern std::mutex g_enumConnectionsStateMutex;
@@ -413,15 +400,7 @@ CD2DGradientBrushState& EnsureCD2DGradientBrushState(void* pThis);
 
 
 namespace openmfc { namespace detail { namespace manualsmallstubimplementations {
-CEnumConnPointsState& EnsureCEnumConnPointsState(void* pThis);
-} } }
-
-namespace openmfc { namespace detail { namespace manualsmallstubimplementations {
 CEnumConnectionsState& EnsureCEnumConnectionsState(void* pThis, bool synthetic = false);
-} } }
-
-namespace openmfc { namespace detail { namespace manualsmallstubimplementations {
-void ClearCEnumConnPointsState(void* pThis);
 } } }
 
 namespace openmfc { namespace detail { namespace manualsmallstubimplementations {

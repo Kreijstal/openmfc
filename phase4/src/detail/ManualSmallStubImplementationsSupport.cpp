@@ -45,8 +45,6 @@ std::mutex g_cd2dGradientBrushStateMutex;
 std::unordered_map<void*, CD2DGradientBrushState> g_cd2dGradientBrushStates;
 std::mutex g_cd2dRadialGradientBrushStateMutex;
 std::unordered_map<void*, CD2DRadialGradientBrushState> g_cd2dRadialGradientBrushStates;
-std::mutex g_enumConnPointsStateMutex;
-std::unordered_map<void*, CEnumConnPointsState> g_enumConnPointsStates;
 std::mutex g_enumConnectionsStateMutex;
 std::unordered_map<void*, CEnumConnectionsState> g_enumConnectionsStates;
 std::mutex g_docObjectServerItemStateMutex;
@@ -271,11 +269,6 @@ CD2DGradientBrushState& EnsureCD2DGradientBrushState(void* pThis) {
     }
     return it->second;
 }
-CEnumConnPointsState& EnsureCEnumConnPointsState(void* pThis) {
-    std::lock_guard<std::mutex> lock(g_enumConnPointsStateMutex);
-    auto [it, inserted] = g_enumConnPointsStates.try_emplace(pThis);
-    return it->second;
-}
 CEnumConnectionsState& EnsureCEnumConnectionsState(void* pThis, bool synthetic) {
     std::lock_guard<std::mutex> lock(g_enumConnectionsStateMutex);
     auto [it, inserted] = g_enumConnectionsStates.try_emplace(pThis);
@@ -283,19 +276,6 @@ CEnumConnectionsState& EnsureCEnumConnectionsState(void* pThis, bool synthetic) 
         it->second.m_synthetic = synthetic;
     }
     return it->second;
-}
-void ClearCEnumConnPointsState(void* pThis) {
-    std::lock_guard<std::mutex> lock(g_enumConnPointsStateMutex);
-    const auto it = g_enumConnPointsStates.find(pThis);
-    if (it == g_enumConnPointsStates.end()) {
-        return;
-    }
-    for (void* connectionPoint : it->second.m_connectionPoints) {
-        if (connectionPoint != nullptr) {
-            static_cast<IUnknown*>(connectionPoint)->Release();
-        }
-    }
-    g_enumConnPointsStates.erase(it);
 }
 void ClearCEnumConnectionsState(void* pThis) {
     bool synthetic = false;
