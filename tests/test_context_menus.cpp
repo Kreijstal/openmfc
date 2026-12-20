@@ -150,7 +150,18 @@ void checkOriginals(Manager& manager) {
 }
 
 void checkPopup() {
-    CMFCPopupMenu popup;
+    class Popup : public CMFCPopupMenu {
+    public:
+        void RecalcLayout(BOOL = TRUE) override { ++layouts; }
+        int layouts = 0;
+    } popup;
+    auto* popupClass = RUNTIME_CLASS(CMFCPopupMenu);
+    CHECK(popupClass->m_nObjectSize == sizeof(CMFCPopupMenu) && popupClass->m_wSchema == 0x80000001);
+    auto* dynamic = popupClass->CreateObject();
+    CHECK(dynamic && dynamic->GetRuntimeClass() == popupClass);
+    delete dynamic;
+    popup.EnableMenuLogo(17, CMFCPopupMenu::MENU_LOGO_LEFT);
+    CHECK(popup.layouts == 1);
     CHECK(!popup.GetHMenu() && !popup.GetMessageWnd() && !popup.IsRightAlign());
     auto* bar = popup.CMFCPopupMenu::GetMenuBar();
     CHECK(bar && !bar->GetSafeHwnd() && bar->GetCount() == 0);
@@ -167,13 +178,39 @@ void checkPopup() {
 HMENU trackedMenu = nullptr;
 CWnd* trackedOwner = nullptr;
 bool chooseCommand = false;
+class LogoFrame : public CFrameWndEx {
+public:
+    void OnDrawMenuLogo(CDC* dc, CMFCPopupMenu* menu, const CRect& logo) override {
+        CHECK(dc && menu && logo.Width() >= 24 && logo.Height() > 0);
+        last = menu;
+        dc->FillSolidRect(logo, RGB(64, 128, 24));
+    }
+    CMFCPopupMenu* last = nullptr;
+};
 int attempts = 0;
 void CALLBACK menuTimer(HWND, UINT, UINT_PTR, DWORD) {
     CHECK(++attempts < 40);
     auto* menu = CMFCPopupMenu::GetSafeActivePopupMenu();
     if (!menu || !::IsWindow(menu->GetSafeHwnd())) return;
+    if (!menu->CMFCPopupMenu::IsIdle()) return;
+    CHECK(menu->IsShown());
     CHECK(menu->GetHMenu() == trackedMenu && menu->GetMessageWnd() == trackedOwner);
     CHECK(menu->IsRightAlign() && menu->CMFCPopupMenu::GetMenuBar()->GetCount() == 4);
+    auto* bar = menu->CMFCPopupMenu::GetMenuBar();
+    CHECK(::IsWindow(bar->GetSafeHwnd()) && ::GetParent(bar->GetSafeHwnd()) == menu->GetSafeHwnd());
+    CHECK(::GetDlgCtrlID(bar->GetSafeHwnd()) == 1);
+    CHECK(bar->GetButton(0)->GetParentWnd() == bar);
+    menu->EnableMenuLogo(24, CMFCPopupMenu::MENU_LOGO_LEFT);
+    RECT client{}, barBounds{};
+    CHECK(::GetClientRect(menu->GetSafeHwnd(), &client) && ::GetWindowRect(bar->GetSafeHwnd(), &barBounds));
+    POINT logo{12, client.bottom / 2};
+    CHECK(::ClientToScreen(menu->GetSafeHwnd(), &logo));
+    CHECK(menu->CheckArea(CPoint(logo)) == CMFCPopupMenu::LOGO);
+    CHECK(menu->CheckArea(CPoint(barBounds.left + 5, barBounds.top + 5)) == CMFCPopupMenu::MENU);
+    CHECK(menu->CheckArea(CPoint(0, 0)) == CMFCPopupMenu::OUTSIDE);
+    ::RedrawWindow(menu->GetSafeHwnd(), nullptr, nullptr, RDW_INVALIDATE | RDW_UPDATENOW);
+    CHECK(static_cast<LogoFrame*>(trackedOwner)->last == menu);
+    menu->EnableMenuLogo(0);
     if (chooseCommand) {
         menu->PostMessage(WM_KEYDOWN, VK_HOME);
         menu->PostMessage(WM_KEYDOWN, VK_RETURN);
@@ -186,15 +223,18 @@ void checkTracking(Manager& manager, HMENU menu) {
     HWND owner = ::CreateWindowExW(0, L"STATIC", L"Owner", WS_OVERLAPPEDWINDOW | WS_VISIBLE,
         20, 20, 400, 300, nullptr, nullptr, ::GetModuleHandleW(nullptr), nullptr);
     CHECK(owner);
-    CWnd window;
+    LogoFrame window;
     CHECK(window.Attach(owner));
-    CMFCPopupMenu::SetAnimationType(CMFCPopupMenu::NO_ANIMATION);
+    CHECK(CMFCPopupMenu::GetAnimationSpeed() == 15 && CMFCPopupMenu::GetForceShadow());
     manager.intercept = false;
     trackedMenu = menu;
     trackedOwner = &window;
-    for (int pass = 0; pass < 2; ++pass) {
+    for (auto animation : {CMFCPopupMenu::FADE, CMFCPopupMenu::UNFOLD, CMFCPopupMenu::SLIDE,
+                           CMFCPopupMenu::NO_ANIMATION}) {
+        CMFCPopupMenu::SetAnimationType(animation);
+        window.last = nullptr;
         attempts = 0;
-        chooseCommand = (pass == 0);
+        chooseCommand = animation == CMFCPopupMenu::FADE;
         const auto timer = ::SetTimer(nullptr, 0, 40, menuTimer);
         CHECK(timer);
         const auto command = manager.TrackPopupMenu(menu, 220, 100, &window, TRUE);

@@ -178,8 +178,11 @@ BOOL CZMenuButton::OnClickMenuItem() {
         const int pos = m_uiIndex < toolbar->GetCount() ? static_cast<int>(m_uiIndex) : -1;
         const int inserted = impl__InsertButton_CMFCToolBar__UEAAHAEBVCMFCToolBarButton___J_Z(toolbar, original, pos);
         if (inserted < 0) return FALSE;
-        auto* popup = m_pWndParent && m_pWndParent->IsKindOf(RUNTIME_CLASS(CMFCPopupMenu))
-            ? static_cast<CMFCPopupMenu*>(m_pWndParent) : nullptr;
+        auto* parent = m_pWndParent;
+        if (parent && parent->IsKindOf(RUNTIME_CLASS(CMFCPopupMenuBar)))
+            parent = g_toolBarStates[static_cast<CMFCToolBar*>(parent)].parent;
+        auto* popup = parent && parent->IsKindOf(RUNTIME_CLASS(CMFCPopupMenu))
+            ? static_cast<CMFCPopupMenu*>(parent) : nullptr;
         if (popup) {
             for (int i = 0; i < popup->GetMenuItemCount(); ++i) {
                 auto* item = AsCustomizeItem(popup->GetMenuItem(i));

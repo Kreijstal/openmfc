@@ -129,9 +129,8 @@ CRuntimeClass classCMFCColorBar = { "CMFCColorBar", 5384, 0x00000001,
 #define POPUPMENU_BUTTON_DESC(Cls, Size, Schema, BaseDesc) \
     static CRuntimeClass* AFXAPI _openmfc_gb_##Cls() { return (BaseDesc); } \
     CRuntimeClass class##Cls = { #Cls, (Size), (Schema), nullptr, &_openmfc_gb_##Cls, nullptr, nullptr }
-extern CRuntimeClass classCMFCPopupMenu;
-POPUPMENU_BUTTON_DESC(CMFCColorPopupMenu, 11992, 0xFFFF, &classCMFCPopupMenu);
-POPUPMENU_BUTTON_DESC(CMFCDropDownListBox, 6640, 0xFFFF, &classCMFCPopupMenu);
+POPUPMENU_BUTTON_DESC(CMFCColorPopupMenu, 11992, 0xFFFF, CMFCPopupMenu::GetThisClass());
+POPUPMENU_BUTTON_DESC(CMFCDropDownListBox, 6640, 0xFFFF, CMFCPopupMenu::GetThisClass());
 POPUPMENU_BUTTON_DESC(CMFCColorButton, 3016, 0xFFFF, &CMFCButton::classCMFCButton);
 POPUPMENU_BUTTON_DESC(CMFCLinkCtrl, 2880, 0xFFFF, &CMFCButton::classCMFCButton);
 #undef POPUPMENU_BUTTON_DESC

@@ -47,7 +47,7 @@ static_assert(offsetof(CMFCRibbonBar, m_Tabs) == 6744, "m_Tabs @6744");
 static_assert(offsetof(CMFCRibbonBar, m_bWindows7Look) == 8392, "m_bWindows7Look @8392");
 IMPLEMENT_DYNAMIC(CMiniFrameWnd, CFrameWnd)
 IMPLEMENT_DYNAMIC(CMFCButton, CButton)
-IMPLEMENT_DYNAMIC(CMFCPopupMenu, CMiniFrameWnd)
+IMPLEMENT_SERIAL(CMFCPopupMenu, CMiniFrameWnd, VERSIONABLE_SCHEMA | 1)
 IMPLEMENT_SERIAL(CMFCPopupMenuBar, CMFCToolBar, 1)
 IMPLEMENT_DYNAMIC(CMFCBaseTabCtrl, CWnd)
 IMPLEMENT_DYNCREATE(CMFCTabCtrl, CMFCBaseTabCtrl)

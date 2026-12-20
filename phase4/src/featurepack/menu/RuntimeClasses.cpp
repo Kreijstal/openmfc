@@ -35,7 +35,6 @@
 #define POPUPMENU_BUTTON_DESC(Cls, Size, Schema, BaseDesc) \
     static CRuntimeClass* AFXAPI _openmfc_gb_##Cls() { return (BaseDesc); } \
     CRuntimeClass class##Cls = { #Cls, (Size), (Schema), nullptr, &_openmfc_gb_##Cls, nullptr, nullptr }
-POPUPMENU_BUTTON_DESC(CMFCPopupMenu, 6600, 0x80000001, &CMiniFrameWnd::classCMiniFrameWnd);
 POPUPMENU_BUTTON_DESC(CMFCMenuButton, 2888, 0xFFFF, &CMFCButton::classCMFCButton);
 #undef POPUPMENU_BUTTON_DESC
 
@@ -88,9 +87,12 @@ extern "C" CRuntimeClass* MS_ABI impl__GetRuntimeClass_CMFCMenuBar__UEBAPEAUCRun
     extern "C" CRuntimeClass* MS_ABI GetRtSym(const void*) { return &class##Cls; }
 // Symbol: ?GetThisClass@CMFCPopupMenu@@SAPEAUCRuntimeClass@@XZ
 // Symbol: ?GetRuntimeClass@CMFCPopupMenu@@UEBAPEAUCRuntimeClass@@XZ
-POPUPMENU_BUTTON_GETTERS(CMFCPopupMenu,
-           impl__GetThisClass_CMFCPopupMenu__SAPEAUCRuntimeClass__XZ,
-           impl__GetRuntimeClass_CMFCPopupMenu__UEBAPEAUCRuntimeClass__XZ)
+extern "C" CRuntimeClass* MS_ABI impl__GetThisClass_CMFCPopupMenu__SAPEAUCRuntimeClass__XZ() {
+    return CMFCPopupMenu::GetThisClass();
+}
+extern "C" CRuntimeClass* MS_ABI impl__GetRuntimeClass_CMFCPopupMenu__UEBAPEAUCRuntimeClass__XZ(const void*) {
+    return CMFCPopupMenu::GetThisClass();
+}
 // Symbol: ?GetThisClass@CMFCMenuButton@@SAPEAUCRuntimeClass@@XZ
 // Symbol: ?GetRuntimeClass@CMFCMenuButton@@UEBAPEAUCRuntimeClass@@XZ
 POPUPMENU_BUTTON_GETTERS(CMFCMenuButton,

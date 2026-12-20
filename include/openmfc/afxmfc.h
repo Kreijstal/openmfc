@@ -1842,7 +1842,7 @@ static_assert(sizeof(CMFCPopupMenuBar) == 0x1420);
 //=============================================================================
 class CMFCShadowWnd;
 class CMFCPopupMenu : public CMiniFrameWnd {
-    DECLARE_DYNAMIC(CMFCPopupMenu)
+    DECLARE_SERIAL(CMFCPopupMenu)
 public:
     CMFCPopupMenu();
     CMFCPopupMenu(CMFCToolBarsMenuPropertyPage* page, const wchar_t* name);
