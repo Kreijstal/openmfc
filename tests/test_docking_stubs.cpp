@@ -124,14 +124,16 @@ void checkOutlookToolbar(HWND parent, void* owner) {
     CHECK(more(tabs));
     auto button = load<void* (*)(void*, int)>("?GetButton@CMFCToolBar@@QEBAPEAVCMFCToolBarButton@@H@Z");
     auto send = load<BOOL (*)(void*, void*)>("?OnSendCommand@CMFCOutlookBarToolBar@@UEAAHPEBVCMFCToolBarButton@@@Z");
-    CHECK(button(toolbar, 0) && !button(toolbar, 1));
+    auto customize = [&] { return *reinterpret_cast<void**>(toolbar + 0x1300); };
+    CHECK(button(toolbar, 0) && customize() && button(toolbar, 1) == customize());
+    CHECK(!button(toolbar, 2));
     CHECK(send(toolbar, button(toolbar, 0)));
     CHECK(!IsWindowVisible(children[0]) && IsWindowVisible(children[2]));
     CHECK(!send(toolbar, button(toolbar, 0)));
     auto style = load<UINT (*)(void*, int)>("?GetButtonStyle@CMFCToolBar@@QEBAIH@Z");
     CHECK((style(toolbar, 0) & 0x10002) == 0x10002);
     load<void (*)(void*)>("?OnShowMorePageButtons@CMFCOutlookBarTabCtrl@@UEAAXXZ")(tabs);
-    CHECK(!more(tabs) && !button(toolbar, 0));
+    CHECK(!more(tabs) && button(toolbar, 0) == customize() && !button(toolbar, 1));
     CHECK(DestroyWindow(GetDlgItem(parent, 510)));
     load<void (*)(void*)>("??1CMFCOutlookBar@@UEAA@XZ")(bar);
     for (auto& page : pages) load<void (*)(void*)>("??1CWnd@@UEAA@XZ")(page);

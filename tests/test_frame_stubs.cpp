@@ -45,11 +45,13 @@ void checkToolbarCustomization(void* frame) {
         bar, frame, WS_CHILD | WS_VISIBLE, 0x8123));
     const UINT commands[]{101, 102};
     CHECK(load<BOOL (*)(void*, const UINT*, int, BOOL)>("?SetButtons@CMFCToolBar@@UEAAHPEBIHH@Z")(
-        bar, commands, 2, FALSE));
+        bar, commands, 2, TRUE));
     auto getButton = load<BYTE* (*)(void*, int)>("?GetButton@CMFCToolBar@@QEBAPEAVCMFCToolBarButton@@H@Z");
     auto insertDefault = load<int (*)(void*, const void*, int)>(
         "?InsertResetStateButton@CMFCToolBar@@IEAAHAEBVCMFCToolBarButton@@H@Z");
-    CHECK(insertDefault(bar, getButton(bar, 0), -1) == 0);
+    auto removeDefault = load<BOOL (*)(void*, UINT)>(
+        "?RemoveResetStateButton@CMFCToolBar@@IEAAHI@Z");
+    CHECK(removeDefault(bar, 102));
     CHECK(load<void* (*)(void*, UINT, int, LPCWSTR, BOOL, BOOL)>(
         "??0CMFCToolBarButton@@QEAA@IHPEB_WHH@Z")(extra, 310, -1, L"Extra", FALSE, FALSE) == extra);
     CHECK(insertDefault(bar, extra, -1) == 1);

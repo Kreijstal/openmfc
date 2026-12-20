@@ -55,8 +55,10 @@ void OutlookToolbar::AdjustLayout() {
         m_pCustomizeBtn->m_rect = CRect(x, -1, x + customize, height);
         m_pCustomizeBtn->OnMove();
     }
-    const int hide = GetCount() - (x - bounds.left) / (width - 2);
-    for (int i = GetCount() - 1; i >= 0; --i) {
+    int pageCount = GetCount();
+    if (pageCount && GetButton(pageCount - 1) == m_pCustomizeBtn) --pageCount;
+    const int hide = pageCount - (x - bounds.left) / (width - 2);
+    for (int i = pageCount - 1; i >= 0; --i) {
         auto* button = GetButton(i);
         if (!button) continue;
         if (i < hide) button->m_rect.SetRectEmpty();
