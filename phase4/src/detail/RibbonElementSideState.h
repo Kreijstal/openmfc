@@ -304,6 +304,9 @@ void MS_ABI impl__OnUpdateCmdUI_CMFCRibbonButtonsGroup__MEAAXPEAVCMFCRibbonCmdUI
 int MS_ABI impl__ReplaceByID_CMFCRibbonButtonsGroup__MEAAHIPEAVCMFCRibbonBaseElement___Z(CMFCRibbonButtonsGroup*, unsigned int, CMFCRibbonBaseElement*);
 void MS_ABI impl__OnShow_CMFCRibbonButtonsGroup__MEAAXH_Z(CMFCRibbonButtonsGroup*, int);
 void MS_ABI impl__OnRTLChanged_CMFCRibbonButtonsGroup__MEAAXH_Z(CMFCRibbonButtonsGroup*, int);
+void MS_ABI impl__OnShow_CMFCRibbonEdit__UEAAXH_Z(void*, int);
+void MS_ABI impl__OnRTLChanged_CMFCRibbonEdit__UEAAXH_Z(void*, int);
+void MS_ABI impl__OnRTLChanged_CMFCRibbonGallery__UEAAXH_Z(CMFCRibbonGallery*, int);
 void MS_ABI impl__CleanUpSizes_CMFCRibbonButtonsGroup__MEAAXXZ(CMFCRibbonButtonsGroup*);
 int MS_ABI impl__AddToListBox_CMFCRibbonBaseElement__UEAAHPEAVCMFCRibbonCommandsListBox__H_Z(CMFCRibbonBaseElement*, CMFCRibbonCommandsListBox*, int);
 int MS_ABI impl__AddToListBox_CMFCRibbonButton__MEAAHPEAVCMFCRibbonCommandsListBox__H_Z(CMFCRibbonButton*, CMFCRibbonCommandsListBox*, int);
@@ -449,12 +452,18 @@ inline BOOL CallReplaceByID(CMFCRibbonBaseElement* e, unsigned int id, CMFCRibbo
 // Base OnShow (+0x260), OnRTLChanged (+0x3f8) and CleanUpSizes (+0x318) are
 // the empty `ret` at mfc140u 0x27d0.
 inline void CallOnShow(CMFCRibbonBaseElement* e, int b) {
+    if (!e) return;
     if (!IsOwnObject(e)) { VSlot<void (*)(void*, int)>(e, 0x260)(e, b); return; }
     if (KindOf(e) == OwnKind::Group) impl__OnShow_CMFCRibbonButtonsGroup__MEAAXH_Z(OPENMFC_RS_GROUP(e), b);
+    else if (IsKindOf(e, "CMFCRibbonEdit")) impl__OnShow_CMFCRibbonEdit__UEAAXH_Z(e, b);
 }
 inline void CallOnRTLChanged(CMFCRibbonBaseElement* e, int b) {
+    if (!e) return;
     if (!IsOwnObject(e)) { VSlot<void (*)(void*, int)>(e, 0x3f8)(e, b); return; }
     if (KindOf(e) == OwnKind::Group) impl__OnRTLChanged_CMFCRibbonButtonsGroup__MEAAXH_Z(OPENMFC_RS_GROUP(e), b);
+    else if (IsKindOf(e, "CMFCRibbonEdit")) impl__OnRTLChanged_CMFCRibbonEdit__UEAAXH_Z(e, b);
+    else if (IsKindOf(e, "CMFCRibbonGallery"))
+        impl__OnRTLChanged_CMFCRibbonGallery__UEAAXH_Z(static_cast<CMFCRibbonGallery*>(e), b);
 }
 inline void CallCleanUpSizes(CMFCRibbonBaseElement* e) {
     if (!IsOwnObject(e)) { VSlot<void (*)(void*)>(e, 0x318)(e); return; }

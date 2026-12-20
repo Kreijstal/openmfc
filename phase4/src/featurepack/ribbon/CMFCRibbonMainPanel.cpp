@@ -26,7 +26,6 @@ void MainPanel::AddRight(CMFCRibbonBaseElement* element, int width) {
     right = element;
     rightWidth = width;
     impl__Insert_CMFCRibbonPanel__UEAAHPEAVCMFCRibbonBaseElement__H_Z(this, element, position);
-    Sync();
 }
 
 void MainPanel::Layout(CDC* dc, CRect bounds) {
@@ -85,7 +84,6 @@ extern "C" void MS_ABI impl__Add_CMFCRibbonMainPanel__UEAAXPEAVCMFCRibbonBaseEle
     MainPanel* self, CMFCRibbonBaseElement* element) {
     if (!self || !element) return;
     impl__Insert_CMFCRibbonPanel__UEAAHPEAVCMFCRibbonBaseElement__H_Z(self, element, self->MenuCount());
-    self->Sync();
 }
 
 // Symbol: ?AddRecentFilesList@CMFCRibbonMainPanel@@QEAAXPEB_WH@Z
@@ -104,7 +102,6 @@ extern "C" void MS_ABI impl__AddToBottom_CMFCRibbonMainPanel__QEAAXPEAVCMFCRibbo
     if (!self || !button) return;
     self->Add(button);
     ++self->bottomCount;
-    self->Sync();
 }
 
 // Symbol: ?AddToRight@CMFCRibbonMainPanel@@QEAAXPEAVCMFCRibbonBaseElement@@H@Z
@@ -128,7 +125,6 @@ extern "C" void MS_ABI impl__CopyFrom_CMFCRibbonMainPanel__MEAAXAEAVCMFCRibbonPa
         self->right = source.right ? self->GetElement(source.MenuCount()) : nullptr;
         self->application = source.application;
     }
-    self->Sync();
 }
 
 // Symbol: ?DoPaint@CMFCRibbonMainPanel@@MEAAXPEAVCDC@@@Z

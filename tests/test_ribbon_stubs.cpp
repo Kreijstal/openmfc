@@ -44,6 +44,14 @@ void CheckPanelFactories() {
     CHECK(panel && button);
     method<void(void*, UINT)>("?SetID@CMFCRibbonBaseElement@@UEAAXI@Z")(button, 119);
     method<void(void*, void*)>("?Add@CMFCRibbonPanel@@UEAAXPEAVCMFCRibbonBaseElement@@@Z")(panel, button);
+    CHECK(field<INT_PTR>(panel, 0x6e0) == 1 && field<void**>(panel, 0x6d8)[0] == button);
+    auto* inserted = method<void*()>("?CreateObject@CMFCRibbonCheckBox@@SAPEAVCObject@@XZ")();
+    CHECK(method<int(void*, void*, int)>(
+        "?Insert@CMFCRibbonPanel@@UEAAHPEAVCMFCRibbonBaseElement@@H@Z")(panel, inserted, 0));
+    CHECK(field<INT_PTR>(panel, 0x6e0) == 2);
+    CHECK(field<void**>(panel, 0x6d8)[0] == inserted && field<void**>(panel, 0x6d8)[1] == button);
+    CHECK(method<int(void*, int, int)>("?Remove@CMFCRibbonPanel@@QEAAHHH@Z")(panel, 0, TRUE));
+    CHECK(field<INT_PTR>(panel, 0x6e0) == 1 && field<void**>(panel, 0x6d8)[0] == button);
     CHECK(find(panel, 119) == button);
     CHECK(!replace(panel, 0, panelType) && !replace(panel, 1, checkType));
     CHECK(find(panel, 119) == button);
@@ -51,7 +59,10 @@ void CheckPanelFactories() {
     CHECK(label && find(panel, 119) == label);
     auto* check = replaceID(panel, 119, checkType);
     CHECK(check && find(panel, 119) == check);
+    CHECK(field<void**>(panel, 0x6d8)[0] == check);
     CHECK(!replaceID(panel, 120, labelType));
+    method<void(void*)>("?RemoveAll@CMFCRibbonPanel@@QEAAXXZ")(panel);
+    CHECK(!field<INT_PTR>(panel, 0x6e0) && !find(panel, 119));
     method<void(void*)>("??1CMFCRibbonPanel@@UEAA@XZ")(panel);
     ::operator delete(panel);
 }
@@ -80,6 +91,7 @@ void CheckButtons(void* category) {
 
     void* panel = addPanel(category, L"Edit", nullptr, nullptr);
     void* group = makeGroup();
+    CHECK(!std::wcscmp(field<LPCWSTR>(panel, 0x140), L"Edit"));
     void* left = makeButton();
     void* right = makeButton();
     CHECK(panel && group && left && right);
@@ -209,6 +221,27 @@ void CheckEdit(void* bar) {
     CHECK(!std::wcscmp(field<LPCWSTR>(owner, 0x298), L"47"));
     dtor(owner);
     CHECK(!::IsWindow(window) && !::IsWindow(arrows));
+
+    auto* group = method<void*()>("?CreateObject@CMFCRibbonButtonsGroup@@SAPEAVCObject@@XZ")();
+    auto* nested = method<void*()>("?CreateObject@CMFCRibbonEdit@@SAPEAVCObject@@XZ")();
+    auto show = method<void(void*, BOOL)>("?OnShow@CMFCRibbonButtonsGroup@@MEAAXH@Z");
+    auto rtl = method<void(void*, BOOL)>("?OnRTLChanged@CMFCRibbonButtonsGroup@@MEAAXH@Z");
+    method<void(void*, void*)>(
+        "?AddButton@CMFCRibbonButtonsGroup@@QEAAXPEAVCMFCRibbonBaseElement@@@Z")(group, nested);
+    auto* child = create(nested, bar, ES_AUTOHSCROLL);
+    CHECK(child);
+    HWND nestedWindow = field<HWND>(child, 0x40);
+    show(group, TRUE);
+    CHECK(::GetWindowLongPtrW(nestedWindow, GWL_STYLE) & WS_VISIBLE);
+    rtl(group, TRUE);
+    CHECK(::GetWindowLongPtrW(nestedWindow, GWL_EXSTYLE) & WS_EX_RTLREADING);
+    rtl(group, FALSE);
+    CHECK(!(::GetWindowLongPtrW(nestedWindow, GWL_EXSTYLE) & WS_EX_RTLREADING));
+    show(group, FALSE);
+    CHECK(!(::GetWindowLongPtrW(nestedWindow, GWL_STYLE) & WS_VISIBLE));
+    method<void(void*)>("??1CMFCRibbonButtonsGroup@@UEAA@XZ")(group);
+    ::operator delete(group);
+    CHECK(!::IsWindow(nestedWindow));
 }
 
 HWND AddControl(HWND window, LPCWSTR type, UINT id, DWORD style = 0) {

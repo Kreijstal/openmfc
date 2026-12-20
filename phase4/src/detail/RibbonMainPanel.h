@@ -8,8 +8,6 @@ extern "C" CRuntimeClass* MS_ABI impl__GetThisClass_CMFCRibbonApplicationButton_
 
 namespace openmfc::ribbon_bar {
 struct MainPanel : CMFCRibbonPanel {
-    BYTE padding[0x6d0 - sizeof(CMFCRibbonPanel)]{};
-    RibbonElementArray elements;
     int bottomCount = 0;
     int topMargin = 0;
     int rightWidth = 0;
@@ -21,10 +19,6 @@ struct MainPanel : CMFCRibbonPanel {
         return impl__GetThisClass_CMFCRibbonMainPanel__SAPEAUCRuntimeClass__XZ();
     }
     int MenuCount() const { return GetCount() - bottomCount - (right != nullptr); }
-    void Sync() {
-        elements.SetSize(GetCount());
-        for (int i = 0; i < GetCount(); ++i) elements[i] = GetElement(i);
-    }
     void AddRight(CMFCRibbonBaseElement* element, int width);
     void Layout(CDC* dc, CRect rect);
 };
@@ -48,7 +42,6 @@ struct ApplicationButton final : CMFCRibbonButton {
 };
 
 static_assert(sizeof(MainPanel) == 0x728);
-static_assert(offsetof(MainPanel, elements) == 0x6d0);
 static_assert(offsetof(MainPanel, bottomCount) == 0x6f8);
 static_assert(offsetof(MainPanel, right) == 0x720);
 static_assert(sizeof(MainPanelButton) == 0x270);

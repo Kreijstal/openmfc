@@ -1444,10 +1444,16 @@ public:
     CString GetName() const;
 
 protected:
+    BYTE m_beforePanelName[0x140 - sizeof(CObject)]{};
     CString m_strName;
+    BYTE m_beforeDefaultButtonIcon[0x660 - 0x148]{};
     HICON m_hIcon;
-    char _ribbonpanel_padding[64];
+    BYTE m_beforePanelElements[0x6d0 - 0x668]{};
+public:
+    CArray<CMFCRibbonBaseElement*, CMFCRibbonBaseElement*> m_arElements;
 };
+static_assert(sizeof(CMFCRibbonPanel) == 0x6f8);
+static_assert(offsetof(CMFCRibbonPanel, m_arElements) == 0x6d0);
 
 //=============================================================================
 // CMFCRibbonCategory - Ribbon category (tab)

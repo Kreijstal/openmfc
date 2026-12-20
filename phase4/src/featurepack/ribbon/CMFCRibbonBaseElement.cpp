@@ -496,11 +496,9 @@ CMFCRibbonCategory* CMFCRibbonBaseElement::GetParentCategory() const {
     // covers elements reached through Insert and Replace.
     for (const auto& [category, state] : RibbonCategoryStates()) {
         for (const auto* panel : state.panels) {
-            const auto found = RibbonPanelStates().find(panel);
-            if (found == RibbonPanelStates().end()) continue;
-            const auto& elements = found->second.elements;
-            if (std::find(elements.begin(), elements.end(), this) != elements.end())
-                return const_cast<CMFCRibbonCategory*>(category);
+            if (!panel) continue;
+            for (int i = 0; i < panel->GetCount(); ++i)
+                if (panel->GetElement(i) == this) return const_cast<CMFCRibbonCategory*>(category);
         }
     }
     return nullptr;
@@ -543,9 +541,9 @@ extern "C" CMFCRibbonPanel* MS_ABI impl__GetParentPanel_CMFCRibbonBaseElement__U
         element = st->pParentGroup;
     }
     for (const auto& entry : g_ribbonPanels) {
-        const auto& items = entry.second.elements;
-        if (std::find(items.begin(), items.end(), element) != items.end())
-            return const_cast<CMFCRibbonPanel*>(entry.first);
+        const auto* panel = entry.first;
+        for (int i = 0; i < panel->GetCount(); ++i)
+            if (panel->GetElement(i) == element) return const_cast<CMFCRibbonPanel*>(panel);
     }
     return nullptr;
 }

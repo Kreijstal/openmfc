@@ -38,11 +38,7 @@ extern "C" void MS_ABI impl__OnLButtonDown_CMFCRibbonGalleryIcon__MEAAXVCPoint__
 #include <string>
 
 //=============================================================================
-// Shared modeling used by the panel bodies transcribed from mfc140u below.
-//
-// Keep geometry and mouse tracking alongside the compact panel. Member offsets
-// in the retail panel exceed the size of instances allocated by this DLL.
-// Child geometry and interaction flags are shared with button groups.
+// Geometry and interaction flags are shared with button groups.
 extern "C" void MS_ABI impl__OnLButtonDown_CMFCRibbonButton__MEAAXVCPoint___Z(CMFCRibbonButton*, long long);
 extern "C" void MS_ABI impl__OnLButtonUp_CMFCRibbonButton__MEAAXVCPoint___Z(CMFCRibbonButton*, long long);
 extern "C" void MS_ABI impl__OnLButtonDown_CMFCRibbonDefaultPanelButton__UEAAXVCPoint___Z(void*, long long);
@@ -104,17 +100,15 @@ void ErasePanelExtras(const CMFCRibbonPanel* pPanel) {
     }
 }
 
-// Copy of the panel's element list (ribbon_state side table), taken under
-// RibbonMutex() so that element thunks are called without holding it.
-std::vector<CMFCRibbonBaseElement*> PanelElements(const CMFCRibbonPanel* pPanel) {
-    std::vector<CMFCRibbonBaseElement*> out;
+// Keep callbacks free to edit the panel without invalidating the iteration.
+std::vector<CMFCRibbonBaseElement*> PanelElements(const CMFCRibbonPanel* panel) {
+    std::vector<CMFCRibbonBaseElement*> items;
+    if (!panel) return items;
     std::lock_guard<std::mutex> lock(openmfc::ribbon_state::RibbonMutex());
-    auto it = openmfc::ribbon_state::RibbonPanelStates().find(pPanel);
-    if (it == openmfc::ribbon_state::RibbonPanelStates().end()) return out;
-    for (CMFCRibbonBaseElement* p : it->second.elements) {
-        if (p != nullptr) out.push_back(p);
-    }
-    return out;
+    items.reserve(panel->GetCount());
+    for (int i = 0; i < panel->GetCount(); ++i)
+        if (auto* item = panel->GetElement(i)) items.push_back(item);
+    return items;
 }
 
 RECT ElementRect(const CMFCRibbonBaseElement* element) {
@@ -254,11 +248,6 @@ extern "C" void MS_ABI impl__OnAfterChangeRect_CMFCRibbonBaseElement__UEAAXPEAVC
     CMFCRibbonBaseElement* pThis, CDC* pDC);
 extern "C" int MS_ABI impl__SetACCData_CMFCRibbonBaseElement__UEAAHPEAVCWnd__AEAVCAccessibilityData___Z(
     CMFCRibbonBaseElement* pThis, CWnd* pParent, CAccessibilityData& data);
-extern "C" void MS_ABI impl__OnRTLChanged_CMFCRibbonButtonsGroup__MEAAXH_Z(CMFCRibbonButtonsGroup* pThis, int bIsRTL);
-extern "C" void MS_ABI impl__OnRTLChanged_CMFCRibbonEdit__UEAAXH_Z(void* pThis, int bIsRTL);
-extern "C" void MS_ABI impl__OnRTLChanged_CMFCRibbonGallery__UEAAXH_Z(CMFCRibbonGallery* pThis, int bIsRTL);
-extern "C" void MS_ABI impl__OnShow_CMFCRibbonButtonsGroup__MEAAXH_Z(CMFCRibbonButtonsGroup* pThis, int bShow);
-extern "C" void MS_ABI impl__OnShow_CMFCRibbonEdit__UEAAXH_Z(void* pThis, int bShow);
 extern "C" void MS_ABI impl__PopTooltip_CMFCRibbonBar__QEAAXXZ(CMFCRibbonBar* pThis);
 extern "C" void MS_ABI impl__OnUpdateCmdUI_CMFCRibbonBaseElement__MEAAXPEAVCMFCRibbonCmdUI__PEAVCFrameWnd__H_Z(
     CMFCRibbonBaseElement* pThis, class CMFCRibbonCmdUI* pCmdUI, CFrameWnd* pTarget, int bDisableIfNoHandler);
@@ -271,79 +260,9 @@ extern "C" void MS_ABI impl__RedrawElement_CMFCRibbonPanel__MEAAXPEAVCMFCRibbonB
 extern "C" void MS_ABI impl__ScrollPalette_CMFCRibbonPanel__IEAAXHH_Z(
     CMFCRibbonPanel* pThis, int nScrollOffset, int bIsDelta);
 
-namespace {
-
-// Element OnShow (vftable +0x260): the base slot is the inline no-op at
-// mfc140u 0x27d0; the exported overrides are CMFCRibbonButtonsGroup (0xea950)
-// and CMFCRibbonEdit (0xfc3e0, inherited by CMFCRibbonComboBox).
-void ElementOnShow(CMFCRibbonBaseElement* pElem, BOOL bShow) {
-    if (PanelRuntimeClassIs(pElem, "CMFCRibbonButtonsGroup"))
-        impl__OnShow_CMFCRibbonButtonsGroup__MEAAXH_Z(static_cast<CMFCRibbonButtonsGroup*>(pElem), bShow);
-    else if (PanelRuntimeClassIs(pElem, "CMFCRibbonEdit"))
-        impl__OnShow_CMFCRibbonEdit__UEAAXH_Z(pElem, bShow);
-}
-
-// Element OnRTLChanged (vftable +0x3f8): base is the same inline no-op; the
-// exported overrides are CMFCRibbonButtonsGroup (0xeb760), CMFCRibbonEdit
-// (0xfc860) and CMFCRibbonGallery (0x114c80).
-void ElementOnRTLChanged(CMFCRibbonBaseElement* pElem, BOOL bIsRTL) {
-    if (PanelRuntimeClassIs(pElem, "CMFCRibbonButtonsGroup"))
-        impl__OnRTLChanged_CMFCRibbonButtonsGroup__MEAAXH_Z(static_cast<CMFCRibbonButtonsGroup*>(pElem), bIsRTL);
-    else if (PanelRuntimeClassIs(pElem, "CMFCRibbonEdit"))
-        impl__OnRTLChanged_CMFCRibbonEdit__UEAAXH_Z(pElem, bIsRTL);
-    else if (PanelRuntimeClassIs(pElem, "CMFCRibbonGallery"))
-        impl__OnRTLChanged_CMFCRibbonGallery__UEAAXH_Z(reinterpret_cast<CMFCRibbonGallery*>(pElem), bIsRTL);
-}
-
-} // namespace
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
 // Symbol: ??1CMFCRibbonPanel@@UEAA@XZ
 extern "C" void MS_ABI impl___1CMFCRibbonPanel__UEAA_XZ(void* pThis) {
-    auto* panel = reinterpret_cast<CMFCRibbonPanel*>(pThis);
-    if (!panel) return;
-
-    std::vector<CMFCRibbonBaseElement*> ownedElements;
-    {
-        std::lock_guard<std::mutex> lock(g_ribbonMutex);
-        auto panelIt = g_ribbonPanels.find(panel);
-        if (panelIt != g_ribbonPanels.end()) {
-            ownedElements.assign(panelIt->second.ownedElements.begin(), panelIt->second.ownedElements.end());
-            g_ribbonPanels.erase(panelIt);
-        }
-        for (auto& [_, categoryState] : g_ribbonCategories) {
-            categoryState.ownedPanels.erase(panel);
-            auto& panels = categoryState.panels;
-            panels.erase(std::remove(panels.begin(), panels.end(), panel), panels.end());
-        }
-    }
-
-    for (auto* element : ownedElements) delete element;
-    panel->~CMFCRibbonPanel();
+    if (pThis) static_cast<CMFCRibbonPanel*>(pThis)->~CMFCRibbonPanel();
 }
 // Symbol: ?Add@CMFCRibbonPanel@@UEAAXPEAVCMFCRibbonBaseElement@@@Z
 extern "C" void MS_ABI impl__Add_CMFCRibbonPanel__UEAAXPEAVCMFCRibbonBaseElement___Z(
@@ -356,21 +275,12 @@ extern "C" void MS_ABI impl__AddSeparator_CMFCRibbonPanel__UEAAXXZ(CMFCRibbonPan
 }
 // Symbol: ?GetCount@CMFCRibbonPanel@@QEBAHXZ
 extern "C" int MS_ABI impl__GetCount_CMFCRibbonPanel__QEBAHXZ(const CMFCRibbonPanel* pThis) {
-    if (!pThis) return 0;
-    std::lock_guard<std::mutex> lock(g_ribbonMutex);
-    auto it = g_ribbonPanels.find(const_cast<CMFCRibbonPanel*>(pThis));
-    return (it == g_ribbonPanels.end()) ? 0 : static_cast<int>(it->second.elements.size());
+    return pThis ? pThis->GetCount() : 0;
 }
 // Symbol: ?GetElement@CMFCRibbonPanel@@QEBAPEAVCMFCRibbonBaseElement@@H@Z
 extern "C" CMFCRibbonBaseElement* MS_ABI impl__GetElement_CMFCRibbonPanel__QEBAPEAVCMFCRibbonBaseElement__H_Z(
     const CMFCRibbonPanel* pThis, int nIndex) {
-    if (!pThis || nIndex < 0) return nullptr;
-    std::lock_guard<std::mutex> lock(g_ribbonMutex);
-    auto it = g_ribbonPanels.find(const_cast<CMFCRibbonPanel*>(pThis));
-    if (it == g_ribbonPanels.end()) return nullptr;
-    const auto& elements = it->second.elements;
-    if (nIndex >= static_cast<int>(elements.size())) return nullptr;
-    return elements[static_cast<size_t>(nIndex)];
+    return pThis ? pThis->GetElement(nIndex) : nullptr;
 }
 // Symbol: ?CreateObject@CMFCRibbonPanel@@SAPEAVCObject@@XZ
 extern "C" CObject* MS_ABI impl__CreateObject_CMFCRibbonPanel__SAPEAVCObject__XZ() {
@@ -654,7 +564,6 @@ extern "C" CMFCRibbonBaseElement* MS_ABI impl__GetDroppedDown_CMFCRibbonPanel__Q
 CMFCRibbonPanel::CMFCRibbonPanel(const wchar_t* lpszName, HICON hIcon)
     : m_hIcon(hIcon) {
     if (lpszName) m_strName = lpszName;
-    memset(_ribbonpanel_padding, 0, sizeof(_ribbonpanel_padding));
     g_ribbonPanelStates[this];
 }
 CMFCRibbonPanel::~CMFCRibbonPanel() {
@@ -682,21 +591,17 @@ void CMFCRibbonPanel::Add(CMFCRibbonBaseElement* pElem) {
     if (!pElem) return;
     AttachToPanel(this, pElem);
     RibbonPanelState& state = g_ribbonPanelStates[this];
-    state.elements.push_back(pElem);
+    m_arElements.Add(pElem);
     state.ownedElements.insert(pElem);
 }
 void CMFCRibbonPanel::AddSeparator() {
     Add(new CMFCRibbonSeparator(FALSE));
 }
 int CMFCRibbonPanel::GetCount() const {
-    auto it = g_ribbonPanelStates.find(this);
-    return it == g_ribbonPanelStates.end() ? 0 : static_cast<int>(it->second.elements.size());
+    return static_cast<int>(m_arElements.GetSize());
 }
 CMFCRibbonBaseElement* CMFCRibbonPanel::GetElement(int nIndex) const {
-    auto it = g_ribbonPanelStates.find(this);
-    if (it == g_ribbonPanelStates.end()) return nullptr;
-    if (nIndex < 0 || nIndex >= static_cast<int>(it->second.elements.size())) return nullptr;
-    return it->second.elements[static_cast<size_t>(nIndex)];
+    return nIndex >= 0 && nIndex < GetCount() ? m_arElements[nIndex] : nullptr;
 }
 CString CMFCRibbonPanel::GetName() const { return m_strName; }
 // Symbol: ??0CMFCRibbonPanel@@IEAA@PEAVCMFCRibbonGallery@@@Z
@@ -1024,17 +929,8 @@ extern "C" CMFCRibbonBaseElement* MS_ABI impl__GetHighlighted_CMFCRibbonPanel__Q
 extern "C" int MS_ABI impl__GetIndex_CMFCRibbonPanel__UEBAHPEAVCMFCRibbonBaseElement___Z(
     const CMFCRibbonPanel* pThis, CMFCRibbonBaseElement* pElem) {
     if (!pThis) return -1;
-
-    std::lock_guard<std::mutex> lock(RibbonMutex());
-    auto it = RibbonPanelStates().find(pThis);
-    if (it == RibbonPanelStates().end()) return -1;
-
-    const auto& elements = it->second.elements;
-    for (size_t i = 0; i < elements.size(); ++i) {
-        if (elements[i] == pElem) {
-            return static_cast<int>(i);
-        }
-    }
+    for (int i = 0; i < pThis->GetCount(); ++i)
+        if (pThis->GetElement(i) == pElem) return i;
     return -1;
 }
 
@@ -1234,31 +1130,14 @@ extern "C" CMFCRibbonBaseElement* MS_ABI impl__HitTest_CMFCRibbonPanel__UEAAPEAV
     return bCheckPanelCaption && ::PtInRect(&state.caption, pt) ? DefaultButton(pThis, true) : nullptr;
 }
 
-// CMFCRibbonPanel::HitTestEx(CPoint) const -- retail (mfc140u RVA 0x11a960):
-//     for (i = 0; i < m_arElements.GetSize(); i++)
-//         if (!m_arElements[i]->m_rect.IsRectEmpty() && m_arElements[i]->m_rect.PtInRect(pt))
-//             return i;
-//     return -1;
-// The index is the position in the side-table element list (separators are
-// stored there as null entries and keep their index, as retail's separator
-// objects do; a separator has no element rect to hit).
 // Symbol: ?HitTestEx@CMFCRibbonPanel@@UEBAHVCPoint@@@Z
 extern "C" int MS_ABI impl__HitTestEx_CMFCRibbonPanel__UEBAHVCPoint___Z(
-    const CMFCRibbonPanel* pThis, long long point)
-{
+    const CMFCRibbonPanel* pThis, long long point) {
     if (!pThis) return -1;
     const POINT pt = UnpackPoint(point);
-    std::vector<CMFCRibbonBaseElement*> elements;
-    {
-        std::lock_guard<std::mutex> lock(RibbonMutex());
-        auto it = RibbonPanelStates().find(pThis);
-        if (it == RibbonPanelStates().end()) return -1;
-        elements = it->second.elements;
-    }
-    for (size_t i = 0; i < elements.size(); ++i) {
-        if (elements[i] == nullptr) continue;
-        RECT rc = ElementRect(elements[i]);
-        if (!::IsRectEmpty(&rc) && ::PtInRect(&rc, pt)) return static_cast<int>(i);
+    for (int i = 0; i < pThis->GetCount(); ++i) {
+        const RECT bounds = ElementRect(pThis->GetElement(i));
+        if (::PtInRect(&bounds, pt)) return i;
     }
     return -1;
 }
@@ -1273,7 +1152,7 @@ extern "C" int MS_ABI impl__Insert_CMFCRibbonPanel__UEAAHPEAVCMFCRibbonBaseEleme
     AttachToPanel(pThis, pElem);
     auto& state = RibbonPanelStates()[pThis];
     state.ownedElements.insert(pElem);
-    state.elements.insert(state.elements.begin() + nIndex, pElem);
+    pThis->m_arElements.InsertAt(nIndex, pElem);
     return TRUE;
 }
 
@@ -1458,7 +1337,7 @@ extern "C" int MS_ABI impl__NotifyControlCommand_CMFCRibbonPanel__MEAAHHH_K_J_Z(
 //     m_btnDefault.OnShow(!m_btnDefault.m_rect.IsRectEmpty());
 //     m_btnDefault.OnAfterChangeRect(pDC);
 //     m_btnLaunch.OnAfterChangeRect(pDC);
-// OnShow goes through ElementOnShow, OnAfterChangeRect through the exported
+// OnShow goes through rs::CallOnShow, OnAfterChangeRect through the exported
 // base thunk (see the top of this file); the two embedded buttons are not
 // modeled.
 // Symbol: ?OnAfterChangeRect@CMFCRibbonPanel@@MEAAXPEAVCDC@@@Z
@@ -1468,7 +1347,7 @@ extern "C" void MS_ABI impl__OnAfterChangeRect_CMFCRibbonPanel__MEAAXPEAVCDC___Z
     if (!pThis) return;
     for (CMFCRibbonBaseElement* pElem : PanelElements(pThis)) {
         RECT rc = ElementRect(pElem);
-        ElementOnShow(pElem, !::IsRectEmpty(&rc));
+        rs::CallOnShow(pElem, !::IsRectEmpty(&rc));
         impl__OnAfterChangeRect_CMFCRibbonBaseElement__UEAAXPEAVCDC___Z(pElem, pDC);
     }
 }
@@ -1550,9 +1429,9 @@ extern "C" int MS_ABI impl__OnKey_CMFCRibbonPanel__UEAAHI_Z(
 extern "C" void MS_ABI impl__OnRTLChanged_CMFCRibbonPanel__MEAAXH_Z(
     CMFCRibbonPanel* pThis, int bIsRTL) {
     if (!pThis) return;
-    for (auto* item : PanelElements(pThis)) ElementOnRTLChanged(item, bIsRTL);
-    if (auto* launch = OpenMfcPanelLaunchButton(pThis)) ElementOnRTLChanged(launch, bIsRTL);
-    if (auto* button = DefaultButton(pThis)) ElementOnRTLChanged(button, bIsRTL);
+    for (auto* item : PanelElements(pThis)) rs::CallOnRTLChanged(item, bIsRTL);
+    if (auto* launch = OpenMfcPanelLaunchButton(pThis)) rs::CallOnRTLChanged(launch, bIsRTL);
+    if (auto* button = DefaultButton(pThis)) rs::CallOnRTLChanged(button, bIsRTL);
 }
 
 // CMFCRibbonPanel::OnSetAccData(long lVal) -- retail (mfc140u RVA 0x11d2d0):
@@ -1603,7 +1482,7 @@ extern "C" int MS_ABI impl__OnSetAccData_CMFCRibbonPanel__MEAAHJ_Z(
 //         CMFCRibbonBaseElement* p = m_arElements[i];
 //         p->OnShow(bShow && !p->m_rect.IsRectEmpty());                  // element +0x260
 //     }
-// OnShow goes through ElementOnShow (see the top of this file).
+// OnShow goes through rs::CallOnShow.
 // Symbol: ?OnShow@CMFCRibbonPanel@@MEAAXH@Z
 extern "C" void MS_ABI impl__OnShow_CMFCRibbonPanel__MEAAXH_Z(
     CMFCRibbonPanel* pThis, int bShow)
@@ -1611,7 +1490,7 @@ extern "C" void MS_ABI impl__OnShow_CMFCRibbonPanel__MEAAXH_Z(
     if (!pThis) return;
     for (CMFCRibbonBaseElement* pElem : PanelElements(pThis)) {
         RECT rc = ElementRect(pElem);
-        ElementOnShow(pElem, bShow && !::IsRectEmpty(&rc));
+        rs::CallOnShow(pElem, bShow && !::IsRectEmpty(&rc));
     }
 }
 
@@ -1666,7 +1545,7 @@ extern "C" int MS_ABI impl__Remove_CMFCRibbonPanel__QEAAHHH_Z(
     {
         std::lock_guard<std::mutex> lock(RibbonMutex());
         auto& state = RibbonPanelStates()[pThis];
-        state.elements.erase(state.elements.begin() + nIndex);
+        pThis->m_arElements.RemoveAt(nIndex);
         state.ownedElements.erase(item);
     }
     PanelExtras()[pThis].preferredWidth = 0;
@@ -1691,7 +1570,9 @@ extern "C" void MS_ABI impl__RemoveAll_CMFCRibbonPanel__QEAAXXZ(CMFCRibbonPanel*
         auto it = RibbonPanelStates().find(pThis);
         if (it == RibbonPanelStates().end()) return;
 
-        doomed.swap(it->second.elements);
+        doomed.reserve(pThis->GetCount());
+        for (int i = 0; i < pThis->GetCount(); ++i) doomed.push_back(pThis->GetElement(i));
+        pThis->m_arElements.RemoveAll();
         it->second.ownedElements.clear();
     }
 
@@ -1712,9 +1593,9 @@ extern "C" int MS_ABI impl__Replace_CMFCRibbonPanel__QEAAHHPEAVCMFCRibbonBaseEle
     {
         std::lock_guard<std::mutex> lock(RibbonMutex());
         auto& state = RibbonPanelStates()[pThis];
-        if (nIndex >= static_cast<int>(state.elements.size()) || state.elements[nIndex] != old)
+        if (pThis->GetElement(nIndex) != old)
             return FALSE;
-        state.elements[nIndex] = pElem;
+        pThis->m_arElements[nIndex] = pElem;
         state.ownedElements.erase(old);
         state.ownedElements.insert(pElem);
     }

@@ -11,7 +11,6 @@
 namespace openmfc::ribbon_state {
 
 struct RibbonPanelState {
-    std::vector<CMFCRibbonBaseElement*> elements;
     std::unordered_set<CMFCRibbonBaseElement*> ownedElements;
 };
 
