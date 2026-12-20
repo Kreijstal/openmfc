@@ -1,25 +1,15 @@
-// Behavioral test for CFileFind CTime-returning time getters.
-// Builds a CFileFind-layout buffer from a real temp file's WIN32_FIND_DATAW
-// (via FindFirstFileW) and verifies the converted CTime values under Wine.
-
-#include <windows.h>
+// Exercise the public SDK layout and both time overloads on a real file.
+#define _AFX_NOFORCE_LIBS
+#define _ATL_NO_DEFAULT_LIBS
+#include <afxwin.h>
+#include <afxinet.h>
 #include <cstdio>
-#include <cstring>
-
-#include "../phase4/src/core/file/CFileFind.cpp"
 
 static int g_failures = 0;
 static void check(bool cond, const char* what) {
     std::printf("%s: %s\n", cond ? "PASS" : "FAIL", what);
     if (!cond) ++g_failures;
 }
-
-// Mirror CFileFind's prefix exactly (vptr, m_hFindFile, m_findData).
-struct CFFView {
-    void*            vptr;
-    HANDLE           m_hFindFile;
-    WIN32_FIND_DATAW m_findData;
-};
 
 // Reference conversion (independent of the impl).
 static long long ref_convert(const FILETIME& ft) {
@@ -42,32 +32,36 @@ int main() {
     HANDLE hf = FindFirstFileW(path, &fd);
     check(hf != INVALID_HANDLE_VALUE, "FindFirstFileW found the temp file");
 
-    CFFView ff;
-    std::memset(&ff, 0, sizeof(ff));
-    ff.m_hFindFile = hf;          // a valid, active find handle
-    ff.m_findData = fd;
+    CFileFind ff;
+    static_assert(sizeof(ff) == 56 && sizeof(CGopherFileFind) == 72 && sizeof(CFtpFileFind) == 72);
+    check(ff.FindFile(path) != FALSE, "exact path opens a search");
+    check(!ff.FindNextFile(), "single match has no successor");
+    check(ff.GetFileName() == fd.cFileName, "last record remains available");
+    check(ff.GetFilePath().CompareNoCase(path) == 0, "full path");
+    CString title(fd.cFileName);
+    title.Truncate(title.ReverseFind(L'.'));
+    check(ff.GetFileTitle() == title, "title excludes the extension");
+    check(ff.GetLength() == 4, "length of the current file");
+    check(!ff.IsDots() && !ff.IsDirectory(), "file attributes");
+    FILETIME ft = {};
+    check(ff.GetLastWriteTime(&ft) && !CompareFileTime(&ft, &fd.ftLastWriteTime),
+          "raw time agrees with FindFirstFile");
+    CTime t;
+    check(ff.GetLastWriteTime(t), "GetLastWriteTime returns TRUE for an active find");
+    check(t.GetTime() == ref_convert(fd.ftLastWriteTime), "write time matches reference conversion");
+    check(t.GetTime() > 1000000000LL, "write time is a plausible post-2001 epoch value");
+    check(ff.GetCreationTime(t) && t.GetTime() == ref_convert(fd.ftCreationTime),
+          "creation time matches reference conversion");
+    check(ff.GetLastAccessTime(t) && t.GetTime() == ref_convert(fd.ftLastAccessTime),
+          "access time matches reference conversion");
 
-    long long t = 0;
-    int rc = impl__GetLastWriteTime_CFileFind__UEBAHAEAVCTime_ATL___Z(&ff, &t);
-    check(rc == 1, "GetLastWriteTime returns TRUE for an active find");
-    check(t == ref_convert(fd.ftLastWriteTime), "write time matches reference conversion");
-    check(t > 1000000000LL, "write time is a plausible post-2001 epoch value");
-
-    long long tc = 0;
-    impl__GetCreationTime_CFileFind__UEBAHAEAVCTime_ATL___Z(&ff, &tc);
-    check(tc == ref_convert(fd.ftCreationTime), "creation time matches reference conversion");
-
-    long long ta = 0;
-    impl__GetLastAccessTime_CFileFind__UEBAHAEAVCTime_ATL___Z(&ff, &ta);
-    check(ta == ref_convert(fd.ftLastAccessTime), "access time matches reference conversion");
-
-    // Inactive find (null handle) -> FALSE.
-    CFFView empty;
-    std::memset(&empty, 0, sizeof(empty));
-    long long tz = 12345;
-    int rz = impl__GetLastWriteTime_CFileFind__UEBAHAEAVCTime_ATL___Z(&empty, &tz);
-    check(rz == 0, "inactive find (null handle) returns FALSE");
-    check(tz == 12345, "inactive find leaves the out value untouched");
+    ff.Close();
+    t = CTime(static_cast<__time64_t>(12345));
+    check(!ff.GetLastWriteTime(t), "inactive find returns FALSE");
+    check(t.GetTime() == 12345, "inactive find leaves the out value untouched");
+    check(ff.FindFile(path) && !ff.FindNextFile() && ff.GetLength() == 4, "reuse after close");
+    ff.Close();
+    ff.Close();
 
     FindClose(hf);
     DeleteFileW(path);

@@ -120,10 +120,10 @@ CString CGopherConnection::GetLocatorType(const CGopherLocator& refLocator) {
     if (!locator.IsEmpty()) return locator.Left(1);
     return CString();
 }
-CFtpFileFind* CGopherConnection::CreateFileFind(CGopherLocator* pLocator) {
-    auto* pFind = new GopherFileFind(reinterpret_cast<CFtpConnection*>(this), m_dwContext);
-    if (pFind && pLocator) pFind->m_strRoot = LocatorToString(pLocator);
-    return pFind;
+CGopherFileFind* CGopherConnection::CreateFileFind(CGopherLocator* locator) {
+    auto* finder = new CGopherFileFind(this, m_dwContext);
+    if (locator) finder->FindFile(*locator, nullptr);
+    return finder;
 }
 
 // Symbol: ?OpenFile@CGopherConnection@@QEAAPEAVCGopherFile@@AEAVCGopherLocator@@KPEB_W_K@Z

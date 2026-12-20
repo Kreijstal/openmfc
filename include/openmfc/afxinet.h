@@ -387,7 +387,7 @@ public:
                                         const wchar_t* selector, DWORD type,
                                         INTERNET_PORT port = INTERNET_INVALID_PORT_NUMBER);
     static CString GetLocatorType(const CGopherLocator& refLocator);
-    CFtpFileFind* CreateFileFind(CGopherLocator* pLocator = nullptr);
+    CGopherFileFind* CreateFileFind(CGopherLocator* pLocator = nullptr);
 
 };
 
@@ -406,86 +406,101 @@ public:
 //=============================================================================
 // CFileFind - Base file finder
 //=============================================================================
+namespace ATL { class CTime; }
+
 class CFileFind : public CObject {
     DECLARE_DYNAMIC(CFileFind)
 public:
     CFileFind();
-    virtual ~CFileFind();
+    explicit CFileFind(ATL::CAtlTransactionManager* manager);
+    ~CFileFind() override;
 
-    virtual int FindFile(const wchar_t* pstrName, DWORD dwUnused = 0);
-    virtual int FindNextFile();
-    virtual void Close();
-    virtual int IsDirectory() const;
-    virtual int IsDots() const;
-    virtual int IsArchived() const;
-    virtual int IsCompressed() const;
-    virtual int IsHidden() const;
-    virtual int IsNormal() const;
-    virtual int IsReadOnly() const;
-    virtual int IsSystem() const;
-    virtual int IsTemporary() const;
-    virtual int MatchesMask(DWORD dwMask) const;
-    virtual ULONGLONG GetLength() const;
+    ULONGLONG GetLength() const;
     virtual CString GetFileName() const;
     virtual CString GetFilePath() const;
     virtual CString GetFileTitle() const;
     virtual CString GetFileURL() const;
     virtual CString GetRoot() const;
-    int GetLastWriteTime(FILETIME* pFileTime) const;
-    int GetLastAccessTime(FILETIME* pFileTime) const;
-    int GetCreationTime(FILETIME* pFileTime) const;
+    virtual BOOL GetLastWriteTime(FILETIME*) const;
+    virtual BOOL GetLastAccessTime(FILETIME*) const;
+    virtual BOOL GetCreationTime(FILETIME*) const;
+    virtual BOOL GetLastWriteTime(ATL::CTime&) const;
+    virtual BOOL GetLastAccessTime(ATL::CTime&) const;
+    virtual BOOL GetCreationTime(ATL::CTime&) const;
+    virtual BOOL MatchesMask(DWORD mask) const;
+    virtual BOOL IsDots() const;
+    BOOL IsDirectory() const { return MatchesMask(FILE_ATTRIBUTE_DIRECTORY); }
+    BOOL IsArchived() const { return MatchesMask(FILE_ATTRIBUTE_ARCHIVE); }
+    BOOL IsCompressed() const { return MatchesMask(FILE_ATTRIBUTE_COMPRESSED); }
+    BOOL IsHidden() const { return MatchesMask(FILE_ATTRIBUTE_HIDDEN); }
+    BOOL IsNormal() const { return MatchesMask(FILE_ATTRIBUTE_NORMAL); }
+    BOOL IsReadOnly() const { return MatchesMask(FILE_ATTRIBUTE_READONLY); }
+    BOOL IsSystem() const { return MatchesMask(FILE_ATTRIBUTE_SYSTEM); }
+    BOOL IsTemporary() const { return MatchesMask(FILE_ATTRIBUTE_TEMPORARY); }
 
-    static int GetFileName(CString& strFileName);
-
-public:
-    HANDLE m_hFindFile;
-    WIN32_FIND_DATAW m_findData;
-    CString m_strFileName;
-    CString m_strRoot;
-    int m_bGotFirst;
-
+    void Close();
+    virtual BOOL FindFile(const wchar_t* name = nullptr, DWORD unused = 0);
+    virtual BOOL FindNextFile();
 protected:
-    char _filefind_padding[32];
+    virtual void CloseContext();
+    void* m_pFoundInfo = nullptr;
+    void* m_pNextInfo = nullptr;
+    HANDLE m_hContext = nullptr;
+    CString m_strRoot;
+    wchar_t m_chDirSeparator = L'\\';
+    ATL::CAtlTransactionManager* m_pTM = nullptr;
+    void AllocateRecords(size_t bytes);
+    const WIN32_FIND_DATAW* Current() const {
+        return static_cast<const WIN32_FIND_DATAW*>(m_pFoundInfo);
+    }
 };
 
-//=============================================================================
-// CFtpFileFind - FTP file finder
-//=============================================================================
 class CFtpFileFind : public CFileFind {
     DECLARE_DYNAMIC(CFtpFileFind)
 public:
-    CFtpFileFind(CFtpConnection* pFtpConnection, DWORD_PTR dwContext = 1);
-    virtual ~CFtpFileFind();
-
-    virtual int FindFile(const wchar_t* pstrName, DWORD dwFlags = INTERNET_FLAG_RELOAD) override;
-    virtual int FindNextFile() override;
-    virtual void Close() override;
-    virtual CString GetFileURL() const override;
-
-public:
-    CFtpConnection* m_pFtpConnection;
-    DWORD_PTR m_dwContext;
-    HINTERNET m_hFindHandle;
-    WIN32_FIND_DATAW m_findFileData;
-    CString m_strFileName;
-
+    explicit CFtpFileFind(CFtpConnection* connection, DWORD_PTR context = 1);
+    ~CFtpFileFind() override;
+    BOOL FindFile(const wchar_t* name = nullptr, DWORD flags = INTERNET_FLAG_RELOAD) override;
+    BOOL FindNextFile() override;
+    CString GetFileURL() const override;
 protected:
-    char _ftpfifind_padding[32];
+    void CloseContext() override;
+    CFtpConnection* m_pConnection;
+    DWORD_PTR m_dwContext;
 };
 
-//=============================================================================
-// CGopherFileFind - Gopher file finder
-//=============================================================================
-class GopherFileFind : public CFtpFileFind {
-    DECLARE_DYNAMIC(GopherFileFind)
+class CGopherFileFind : public CFileFind {
 public:
-    GopherFileFind(CFtpConnection* pFtp, DWORD_PTR dwContext = 1);
-    virtual ~GopherFileFind();
-
-    virtual CString GetFileName() const override;
-    virtual CString GetScreenName() const;
-    virtual CGopherLocator GetLocator() const;
-    virtual int GetFileLength(DWORD_PTR& dwLength) const;
+    explicit CGopherFileFind(CGopherConnection* connection, DWORD_PTR context = 1);
+    ~CGopherFileFind() override;
+    CRuntimeClass* GetRuntimeClass() const override;
+    virtual BOOL FindFile(CGopherLocator& locator, const wchar_t* query,
+                          DWORD flags = INTERNET_FLAG_RELOAD);
+    BOOL FindFile(const wchar_t* query, DWORD flags = INTERNET_FLAG_RELOAD) override;
+    BOOL FindNextFile() override;
+    BOOL IsDots() const override;
+    BOOL GetLastWriteTime(FILETIME*) const override;
+    BOOL GetLastAccessTime(FILETIME*) const override;
+    BOOL GetCreationTime(FILETIME*) const override;
+    BOOL GetLastWriteTime(ATL::CTime&) const override;
+    BOOL GetLastAccessTime(ATL::CTime&) const override;
+    BOOL GetCreationTime(ATL::CTime&) const override;
+    CGopherLocator GetLocator() const;
+    CString GetScreenName() const;
+    virtual ULONGLONG GetLength() const;
+    CString GetFileName() const override;
+    CString GetFilePath() const override;
+    CString GetFileTitle() const override;
+    CString GetFileURL() const override;
+    CString GetRoot() const override;
+protected:
+    void CloseContext() override;
+    CGopherConnection* m_pConnection;
+    DWORD_PTR m_dwContext;
+    BOOL Find(const wchar_t* locator, const wchar_t* query, DWORD flags);
+    const GOPHER_FIND_DATAW* CurrentGopher() const {
+        return static_cast<const GOPHER_FIND_DATAW*>(m_pFoundInfo);
+    }
 };
 
 //=============================================================================

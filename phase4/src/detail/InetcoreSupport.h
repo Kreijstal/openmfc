@@ -57,7 +57,7 @@ extern std::unordered_map<HINTERNET, CInternetSession*> g_sessionMap;
 
 
 namespace openmfc { namespace detail { namespace inetcore {
-extern thread_local CString g_lastFileName;
+
 } } }
 
 namespace openmfc { namespace detail { namespace inetcore {

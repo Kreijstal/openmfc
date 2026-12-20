@@ -11,11 +11,9 @@ IMPLEMENT_DYNAMIC(CHttpConnection, CInternetConnection)
 IMPLEMENT_DYNAMIC(CFtpConnection, CInternetConnection)
 IMPLEMENT_DYNAMIC(CFileFind, CObject)
 IMPLEMENT_DYNAMIC(CFtpFileFind, CFileFind)
-IMPLEMENT_DYNAMIC(GopherFileFind, CFtpFileFind)
 IMPLEMENT_DYNAMIC(CGopherConnection, CInternetConnection)
 namespace openmfc { namespace detail { namespace inetcore {
 std::unordered_map<HINTERNET, CInternetSession*> g_sessionMap;
-thread_local CString g_lastFileName;
 CString LocatorToString(const CGopherLocator* pLocator) {
     return pLocator ? pLocator->m_Locator : CString();
 }

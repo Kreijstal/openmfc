@@ -4,7 +4,6 @@
 #define OPENMFC_APPCORE_IMPL
 
 #include "detail/DeferredRttiSupport.h"
-#include "detail/InetFilefindRttiSupport.h"
 
 #define OPENMFC_APPCORE_IMPL
 #include "openmfc/afxmfc.h"
@@ -106,72 +105,3 @@ VIEWS_RENDERTARGET_GETTERS(CGopherFileFind,
            impl__GetThisClass_CGopherFileFind__SAPEAUCRuntimeClass__XZ,
            impl__GetRuntimeClass_CGopherFileFind__UEBAPEAUCRuntimeClass__XZ)
 #undef VIEWS_RENDERTARGET_GETTERS
-// Implemented in inetcore.cpp; this unit had a second, unlinked copy.
-// Symbol: ?GetThisClass@CFtpFileFind@@SAPEAUCRuntimeClass@@XZ
-// Implemented in inetcore.cpp; this unit had a second, unlinked copy.
-// Symbol: ?GetRuntimeClass@CFtpFileFind@@UEBAPEAUCRuntimeClass@@XZ
-// Implemented in inetcore.cpp; this unit had a second, unlinked copy.
-// Symbol: ?FindNextFileW@CFtpFileFind@@UEAAHXZ
-// Implemented in inetcore.cpp; this unit had a second, unlinked copy.
-// Symbol: ?CloseContext@CFtpFileFind@@MEAAXXZ
-// Implemented in inetcore.cpp; this unit had a second, unlinked copy.
-// Symbol: ?GetFileURL@CFtpFileFind@@UEBA?AV?$CStringT@_WV?$StrTraitMFC_DLL@_WV?$ChTraitsCRT@_W@ATL@@@@@ATL@@XZ
-// Implemented in inetcore.cpp; this unit had a second, unlinked copy.
-// Symbol: ?GetThisClass@CGopherConnection@@SAPEAUCRuntimeClass@@XZ
-// Implemented in inetcore.cpp; this unit had a second, unlinked copy.
-// Symbol: ?GetRuntimeClass@CGopherConnection@@UEBAPEAUCRuntimeClass@@XZ
-// Implemented in inetcore.cpp; this unit had a second, unlinked copy.
-// Symbol: ?GetAttribute@CGopherConnection@@QEAAHAEAVCGopherLocator@@V?$CStringT@_WV?$StrTraitMFC_DLL@_WV?$ChTraitsCRT@_W@ATL@@@@@ATL@@AEAV34@@Z
-// Implemented in inetcore.cpp; this unit had a second, unlinked copy.
-// Symbol: ?Write@CGopherFile@@UEAAXPEBXI@Z
-// Implemented in inetcore.cpp; this unit had a second, unlinked copy.
-// Symbol: ?WriteString@CGopherFile@@UEAAXPEB_W@Z
-// Implemented in inetcore.cpp; this unit had a second, unlinked copy.
-// Symbol: ?CloseContext@CGopherFileFind@@MEAAXXZ
-// Implemented in inetcore.cpp; this unit had a second, unlinked copy.
-// Symbol: ?FindFile@CGopherFileFind@@UEAAHAEAVCGopherLocator@@PEB_WK@Z
-// Implemented in inetcore.cpp; this unit had a second, unlinked copy.
-// Symbol: ?FindFile@CGopherFileFind@@UEAAHPEB_WK@Z
-// Implemented in inetcore.cpp; this unit had a second, unlinked copy.
-// Symbol: ?FindNextFileW@CGopherFileFind@@UEAAHXZ
-// Implemented in inetcore.cpp; this unit had a second, unlinked copy.
-// Symbol: ?GetCreationTime@CGopherFileFind@@UEBAHAEAVCTime@ATL@@@Z
-// Implemented in inetcore.cpp; this unit had a second, unlinked copy.
-// Symbol: ?GetCreationTime@CGopherFileFind@@UEBAHPEAU_FILETIME@@@Z
-// Implemented in inetcore.cpp; this unit had a second, unlinked copy.
-// Symbol: ?GetFileName@CGopherFileFind@@UEBA?AV?$CStringT@_WV?$StrTraitMFC_DLL@_WV?$ChTraitsCRT@_W@ATL@@@@@ATL@@XZ
-// Implemented in inetcore.cpp; this unit had a second, unlinked copy.
-// Symbol: ?GetFilePath@CGopherFileFind@@UEBA?AV?$CStringT@_WV?$StrTraitMFC_DLL@_WV?$ChTraitsCRT@_W@ATL@@@@@ATL@@XZ
-// Implemented in inetcore.cpp; this unit had a second, unlinked copy.
-// Symbol: ?GetFileTitle@CGopherFileFind@@UEBA?AV?$CStringT@_WV?$StrTraitMFC_DLL@_WV?$ChTraitsCRT@_W@ATL@@@@@ATL@@XZ
-// Implemented in inetcore.cpp; this unit had a second, unlinked copy.
-// Symbol: ?GetFileURL@CGopherFileFind@@UEBA?AV?$CStringT@_WV?$StrTraitMFC_DLL@_WV?$ChTraitsCRT@_W@ATL@@@@@ATL@@XZ
-// Implemented in inetcore.cpp; this unit had a second, unlinked copy.
-// Symbol: ?GetLastAccessTime@CGopherFileFind@@UEBAHAEAVCTime@ATL@@@Z
-// Implemented in inetcore.cpp; this unit had a second, unlinked copy.
-// Symbol: ?GetLastAccessTime@CGopherFileFind@@UEBAHPEAU_FILETIME@@@Z
-// Implemented in inetcore.cpp; this unit had a second, unlinked copy.
-// Symbol: ?GetLastWriteTime@CGopherFileFind@@UEBAHAEAVCTime@ATL@@@Z
-// Implemented in inetcore.cpp; this unit had a second, unlinked copy.
-// Symbol: ?GetLastWriteTime@CGopherFileFind@@UEBAHPEAU_FILETIME@@@Z
-// Implemented in inetcore.cpp; this unit had a second, unlinked copy.
-// Symbol: ?GetLength@CGopherFileFind@@UEBA_KXZ
-// Implemented in inetcore.cpp; this unit had a second, unlinked copy.
-// Symbol: ?GetLocator@CGopherFileFind@@QEBA?AVCGopherLocator@@XZ
-// Implemented in inetcore.cpp; this unit had a second, unlinked copy.
-// Symbol: ?GetRoot@CGopherFileFind@@UEBA?AV?$CStringT@_WV?$StrTraitMFC_DLL@_WV?$ChTraitsCRT@_W@ATL@@@@@ATL@@XZ
-// Implemented in inetcore.cpp; this unit had a second, unlinked copy.
-// Symbol: ?GetScreenName@CGopherFileFind@@QEBA?AV?$CStringT@_WV?$StrTraitMFC_DLL@_WV?$ChTraitsCRT@_W@ATL@@@@@ATL@@XZ
-// Implemented in inetcore.cpp; this unit had a second, unlinked copy.
-// Symbol: ?IsDots@CGopherFileFind@@UEBAHXZ
-// Symbol: ??0CGopherFileFind@@QEAA@PEAVCGopherConnection@@_K@Z
-extern "C" void* MS_ABI impl___0CGopherFileFind__QEAA_PEAVCGopherConnection___K_Z(
-        void* p, CGopherConnection* pConn, unsigned long long dwContext) {
-    // GopherFileFind ctor takes CFtpConnection*; reinterpret_cast is the
-    // established precedent (inetcore.cpp:1534 does the same cast).
-    return new (p) GopherFileFind(reinterpret_cast<CFtpConnection*>(pConn), dwContext);
-}
-// Symbol: ??1CGopherFileFind@@UEAA@XZ
-extern "C" void MS_ABI impl___1CGopherFileFind__UEAA_XZ(void* pThis) {
-    ((GopherFileFind*)pThis)->GopherFileFind::~GopherFileFind();
-}

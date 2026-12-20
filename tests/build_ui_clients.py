@@ -11,7 +11,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / 'phase4/scripts'))
 import build_msvc
 
-SDK_CLIENTS = ('common_dialogs', 'internet_files')
+SDK_CLIENTS = ('common_dialogs', 'internet_files', 'cfilefind_times_logic')
 CLIENTS = SDK_CLIENTS + ('docking_stubs', 'propertygrid_stubs', 'ribbon_stubs')
 
 
