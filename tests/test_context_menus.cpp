@@ -153,6 +153,11 @@ void checkPopup() {
     class Popup : public CMFCPopupMenu {
     public:
         void RecalcLayout(BOOL = TRUE) override { ++layouts; }
+        using CMFCPopupMenu::get_accName;
+        using CMFCPopupMenu::get_accRole;
+        using CMFCPopupMenu::get_accState;
+        using CMFCPopupMenu::get_accChild;
+        using CMFCPopupMenu::get_accChildCount;
         int layouts = 0;
     } popup;
     auto* popupClass = RUNTIME_CLASS(CMFCPopupMenu);
@@ -170,9 +175,82 @@ void checkPopup() {
     CHECK(popup.InsertSeparator(1) == 1);
     CHECK(popup.GetMenuItemCount() == 3 && bar->GetCount() == 3);
     CHECK(popup.GetMenuItem(0) == bar->GetButton(0) && bar->GetButton(2)->m_nID == 411);
+    long count = 0;
+    CHECK(popup.Popup::get_accChildCount(&count) == S_OK && count == 0);
+    VARIANT child{}, role{}, state{};
+    child.vt = VT_I4;
+    CHECK(popup.Popup::get_accRole(child, &role) == S_OK && role.vt == VT_I4 && role.lVal == ROLE_SYSTEM_MENUPOPUP);
+    child.lVal = 1;
+    BSTR name = nullptr;
+    CHECK(popup.Popup::get_accName(child, &name) == S_FALSE && !name);
+    CHECK(popup.Popup::get_accState(child, &state) == S_OK && state.vt == VT_I4 && !state.lVal);
+    IDispatch* accessible = nullptr;
+    CHECK(popup.Popup::get_accChild(child, &accessible) == S_FALSE && !accessible);
+    for (int i = 0; i < 3; ++i)
+        popup.GetMenuItem(i)->SetRect(CRect(0, i * 18, 60, i * 18 + 18));
+    CHECK(popup.Popup::get_accChildCount(&count) == S_OK && count == 2);
+    for (long i : {1, 2}) {
+        child.lVal = i;
+        name = nullptr;
+        CHECK(popup.Popup::get_accName(child, &name) == S_OK && name);
+        CHECK(!wcscmp(name, i == 1 ? L"First" : L"Last"));
+        ::SysFreeString(name);
+        CHECK(popup.Popup::get_accRole(child, &role) == S_OK && role.vt == VT_I4 && role.lVal == ROLE_SYSTEM_MENUITEM);
+        CHECK(popup.Popup::get_accState(child, &state) == S_OK && state.vt == VT_I4 &&
+              state.lVal == (STATE_SYSTEM_FOCUSED | STATE_SYSTEM_FOCUSABLE));
+    }
     CHECK(popup.RemoveItem(1) && bar->GetCount() == 2);
     popup.RemoveAllItems();
     CHECK(bar->GetCount() == 0 && popup.GetMenuItemCount() == 0);
+
+    struct OwnedPopup : CMFCPopupMenu {
+        explicit OwnedPopup(bool& flag) : destroyed(flag) {}
+        ~OwnedPopup() override { destroyed = true; }
+        using CMFCPopupMenu::PostNcDestroy;
+        bool& destroyed;
+    };
+    bool destroyed = false;
+    (new OwnedPopup(destroyed))->OwnedPopup::PostNcDestroy();
+    CHECK(destroyed);
+}
+
+LRESULT CALLBACK recordCommand(HWND window, UINT message, WPARAM wp, LPARAM lp, UINT_PTR, DWORD_PTR data) {
+    if (message == WM_COMMAND) *reinterpret_cast<UINT*>(data) = LOWORD(wp);
+    return ::DefSubclassProc(window, message, wp, lp);
+}
+
+void checkToolbarAccessibility() {
+    struct Bar : CMFCToolBar {
+        using CMFCToolBar::AccGetChildIdByButtonIndex;
+        using CMFCToolBar::get_accChildCount;
+        using CMFCToolBar::accDoDefaultAction;
+        using CMFCToolBar::accHitTest;
+        using CMFCToolBar::accNavigate;
+    } bar;
+    auto owner = ::CreateWindowW(L"STATIC", L"", WS_OVERLAPPEDWINDOW, 20, 20, 320, 220,
+                                 nullptr, nullptr, nullptr, nullptr);
+    UINT command = 0;
+    CHECK(owner && ::SetWindowSubclass(owner, recordCommand, 1, reinterpret_cast<DWORD_PTR>(&command)));
+    auto window = ::CreateWindowW(L"STATIC", L"", WS_CHILD, 0, 0, 280, 25, owner, nullptr, nullptr, nullptr);
+    CHECK(window && bar.Attach(window));
+    for (int i = 0; i < 3; ++i) {
+        CHECK(bar.InsertButton(CMFCToolBarButton(410 + i, 0, L"Item")) == i);
+        bar.GetButton(i)->SetRect(CRect(i * 42, 0, 42 * (i + 1), 20));
+    }
+    bar.GetButton(1)->SetVisible(FALSE);
+    long count = 0;
+    CHECK(bar.Bar::get_accChildCount(&count) == S_OK && count == 2);
+    CHECK(bar.AccGetChildIdByButtonIndex(1) == 0 && bar.AccGetChildIdByButtonIndex(2) == 2);
+    VARIANT child{}, next{};
+    child.vt = VT_I4;
+    CHECK(bar.Bar::accNavigate(NAVDIR_LASTCHILD, child, &next) == S_OK && next.vt == VT_I4 && next.lVal == 2);
+    POINT point{90, 8};
+    CHECK(::ClientToScreen(window, &point));
+    CHECK(bar.Bar::accHitTest(point.x, point.y, &child) == S_OK && child.vt == VT_I4 && child.lVal == 2);
+    CHECK(bar.Bar::accNavigate(NAVDIR_NEXT, child, &next) == S_FALSE && next.vt == VT_EMPTY);
+    CHECK(bar.Bar::accDoDefaultAction(child) == S_OK && command == 412);
+    bar.Detach();
+    ::DestroyWindow(owner);
 }
 
 HMENU trackedMenu = nullptr;
@@ -547,6 +625,7 @@ int main() {
         CHECK(app.ShowPopupMenu(100, CPoint(31, 40), nullptr));
         CHECK(manager.shown == first && manager.location == CPoint(31, 40) && !manager.aligned);
         checkPopup();
+        checkToolbarAccessibility();
         checkHash(first);
         checkOriginals(manager);
         checkWorkspace(manager, first);
