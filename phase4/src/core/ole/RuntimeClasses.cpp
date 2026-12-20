@@ -127,8 +127,7 @@ CRuntimeClass classCOleServerDocEx = {
     "COleServerDocEx", 664, 0xffff, &impl__CreateObject_COleServerDocEx__SAPEAVCObject__XZ,
     &_openmfc_gb_COleServerDocEx, nullptr, nullptr
 };
-OLED_DESC(COleServerItem,       224, &CDocItem::classCDocItem);
-OLED_DESC(CDocObjectServerItem, 224, &classCOleServerItem);
+
 OLED_DESC(COleObjectFactory,    136, &CCmdTarget::classCCmdTarget);
 #undef OLED_DESC
 
@@ -363,15 +362,21 @@ OLED_GETTERS(COleServerDocEx,
 
 // Symbol: ?GetThisClass@COleServerItem@@SAPEAUCRuntimeClass@@XZ
 // Symbol: ?GetRuntimeClass@COleServerItem@@UEBAPEAUCRuntimeClass@@XZ
-OLED_GETTERS(COleServerItem,
-             impl__GetThisClass_COleServerItem__SAPEAUCRuntimeClass__XZ,
-             impl__GetRuntimeClass_COleServerItem__UEBAPEAUCRuntimeClass__XZ)
+extern "C" CRuntimeClass* MS_ABI impl__GetThisClass_COleServerItem__SAPEAUCRuntimeClass__XZ() {
+    return COleServerItem::GetThisClass();
+}
+extern "C" CRuntimeClass* MS_ABI impl__GetRuntimeClass_COleServerItem__UEBAPEAUCRuntimeClass__XZ(const void*) {
+    return COleServerItem::GetThisClass();
+}
 
 // Symbol: ?GetThisClass@CDocObjectServerItem@@SAPEAUCRuntimeClass@@XZ
 // Symbol: ?GetRuntimeClass@CDocObjectServerItem@@UEBAPEAUCRuntimeClass@@XZ
-OLED_GETTERS(CDocObjectServerItem,
-             impl__GetThisClass_CDocObjectServerItem__SAPEAUCRuntimeClass__XZ,
-             impl__GetRuntimeClass_CDocObjectServerItem__UEBAPEAUCRuntimeClass__XZ)
+extern "C" CRuntimeClass* MS_ABI impl__GetThisClass_CDocObjectServerItem__SAPEAUCRuntimeClass__XZ() {
+    return CDocObjectServerItem::GetThisClass();
+}
+extern "C" CRuntimeClass* MS_ABI impl__GetRuntimeClass_CDocObjectServerItem__UEBAPEAUCRuntimeClass__XZ(const void*) {
+    return CDocObjectServerItem::GetThisClass();
+}
 
 // Symbol: ?GetThisClass@COleObjectFactory@@SAPEAUCRuntimeClass@@XZ
 // Symbol: ?GetRuntimeClass@COleObjectFactory@@UEBAPEAUCRuntimeClass@@XZ

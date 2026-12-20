@@ -1,43 +1,33 @@
-// CDocObjectServerItem — OpenMFC implementation.
-// Sources: manual_small_stub_implementations.cpp
+#define OPENMFC_APPCORE_IMPL
+#include "openmfc/afxdocob.h"
 
-#include "detail/ManualSmallStubImplementationsSupport.h"
+static_assert(sizeof(CDocObjectServerItem) == 0xe0);
 
-// Symbol: ??0CDocObjectServerItem@@IEAA@PEAVCOleServerDoc@@H@Z
-extern "C" void* MS_ABI impl___0CDocObjectServerItem__IEAA_PEAVCOleServerDoc__H_Z(
-    void* pThis, void* pDoc, int unusedId) {
-    (void)pDoc;
-    (void)unusedId;
-    return pThis;
-}
-// Symbol: ??1CDocObjectServerItem@@UEAA@XZ
-extern "C" void MS_ABI impl___1CDocObjectServerItem__UEAA_XZ(void* pThis) {
-    if (pThis != nullptr) {
-        ClearCDocObjectServerItemState(pThis);
-    }
-}
-// Symbol: ?OnDoVerb@CDocObjectServerItem@@MEAAXJ@Z
-extern "C" void MS_ABI impl__OnDoVerb_CDocObjectServerItem__MEAAXJ_Z(void* pThis, int nVerb) {
-    if (pThis == nullptr) {
+CDocObjectServerItem::CDocObjectServerItem(COleServerDoc* document, BOOL autoDelete)
+    : COleServerItem(document, autoDelete) {}
+CDocObjectServerItem::~CDocObjectServerItem() = default;
+
+void CDocObjectServerItem::OnDoVerb(LONG verb) {
+    if (GetDocument() && GetDocument()->m_retailTail.m_pDocObjectServer &&
+        (verb == OLEIVERB_SHOW || verb == OLEIVERB_INPLACEACTIVATE)) {
+        OnShow();
         return;
     }
-    auto& state = EnsureCDocObjectServerItemState(pThis);
-    state.m_lastVerb = nVerb;
-    state.m_visible = (nVerb != -7);
+    COleServerItem::OnDoVerb(verb);
 }
-// Symbol: ?OnHide@CDocObjectServerItem@@MEAAXXZ
-extern "C" void MS_ABI impl__OnHide_CDocObjectServerItem__MEAAXXZ(void* pThis) {
-    if (pThis == nullptr) {
-        return;
-    }
-    auto& state = EnsureCDocObjectServerItemState(pThis);
-    state.m_visible = false;
+
+void CDocObjectServerItem::OnHide() {
+    if (GetDocument() && GetDocument()->m_retailTail.m_pDocObjectServer)
+        AfxThrowOleException(OLEOBJ_E_INVALIDVERB);
+    COleServerItem::OnHide();
 }
-// Symbol: ?OnShow@CDocObjectServerItem@@MEAAXXZ
-extern "C" void MS_ABI impl__OnShow_CDocObjectServerItem__MEAAXXZ(void* pThis) {
-    if (pThis == nullptr) {
-        return;
+
+void CDocObjectServerItem::OnShow() {
+    if (GetDocument()) {
+        if (auto* server = GetDocument()->m_retailTail.m_pDocObjectServer) {
+            server->ActivateDocObject();
+            return;
+        }
     }
-    auto& state = EnsureCDocObjectServerItemState(pThis);
-    state.m_visible = true;
+    COleServerItem::OnShow();
 }

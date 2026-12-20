@@ -179,13 +179,6 @@ struct CEnumConnectionsState {
 };
 } } }
 
-namespace openmfc { namespace detail { namespace manualsmallstubimplementations {
-struct CDocObjectServerItemState {
-    int m_lastVerb = 0;
-    bool m_visible = true;
-};
-} } }
-
 
 namespace openmfc { namespace detail { namespace manualsmallstubimplementations {
 struct CHotKeyCtrlState {
@@ -257,12 +250,6 @@ extern std::mutex g_enumConnectionsStateMutex;
 } } }
 namespace openmfc { namespace detail { namespace manualsmallstubimplementations {
 extern std::unordered_map<void*, CEnumConnectionsState> g_enumConnectionsStates;
-} } }
-namespace openmfc { namespace detail { namespace manualsmallstubimplementations {
-extern std::mutex g_docObjectServerItemStateMutex;
-} } }
-namespace openmfc { namespace detail { namespace manualsmallstubimplementations {
-extern std::unordered_map<void*, CDocObjectServerItemState> g_docObjectServerItemStates;
 } } }
 namespace openmfc { namespace detail { namespace manualsmallstubimplementations {
 extern std::mutex g_hotKeyCtrlStateMutex;
@@ -402,14 +389,6 @@ CEnumConnectionsState& EnsureCEnumConnectionsState(void* pThis, bool synthetic =
 
 namespace openmfc { namespace detail { namespace manualsmallstubimplementations {
 void ClearCEnumConnectionsState(void* pThis);
-} } }
-
-namespace openmfc { namespace detail { namespace manualsmallstubimplementations {
-CDocObjectServerItemState& EnsureCDocObjectServerItemState(void* pThis);
-} } }
-
-namespace openmfc { namespace detail { namespace manualsmallstubimplementations {
-void ClearCDocObjectServerItemState(void* pThis);
 } } }
 
 

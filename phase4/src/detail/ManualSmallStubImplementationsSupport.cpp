@@ -47,8 +47,6 @@ std::mutex g_cd2dRadialGradientBrushStateMutex;
 std::unordered_map<void*, CD2DRadialGradientBrushState> g_cd2dRadialGradientBrushStates;
 std::mutex g_enumConnectionsStateMutex;
 std::unordered_map<void*, CEnumConnectionsState> g_enumConnectionsStates;
-std::mutex g_docObjectServerItemStateMutex;
-std::unordered_map<void*, CDocObjectServerItemState> g_docObjectServerItemStates;
 std::mutex g_hotKeyCtrlStateMutex;
 std::unordered_map<void*, CHotKeyCtrlState> g_hotKeyCtrlStates;
 std::mutex g_outlookCustomizeButtonStateMutex;
@@ -296,15 +294,6 @@ void ClearCEnumConnectionsState(void* pThis) {
     if (synthetic) {
         ::operator delete(pThis);
     }
-}
-CDocObjectServerItemState& EnsureCDocObjectServerItemState(void* pThis) {
-    std::lock_guard<std::mutex> lock(g_docObjectServerItemStateMutex);
-    auto [it, inserted] = g_docObjectServerItemStates.try_emplace(pThis);
-    return it->second;
-}
-void ClearCDocObjectServerItemState(void* pThis) {
-    std::lock_guard<std::mutex> lock(g_docObjectServerItemStateMutex);
-    g_docObjectServerItemStates.erase(pThis);
 }
 std::mutex g_bitmapButtonStateMutex;
 std::unordered_map<void*, CBitmapButtonState> g_bitmapButtonStates;

@@ -24,9 +24,9 @@ typedef DWORD DROPEFFECT;
 // MFC-specific OLE types
 typedef DWORD OLE_STATUS;
 typedef DWORD OLE_CLOSE;
-typedef DWORD OLE_NOTIFICATION;
-inline constexpr OLE_NOTIFICATION OLE_CHANGED = 0, OLE_SAVED = 1, OLE_CLOSED = 2,
-                                  OLE_RENAMED = 3, OLE_CHANGED_STATE = 4, OLE_CHANGED_ASPECT = 5;
+enum OLE_NOTIFICATION {
+    OLE_CHANGED, OLE_SAVED, OLE_CLOSED, OLE_RENAMED, OLE_CHANGED_STATE, OLE_CHANGED_ASPECT
+};
 
 // OLE item state constants
 #ifndef OLE_EMPTY
@@ -1416,7 +1416,7 @@ public:
         BOOL m_inPlaceTransition;
         IOleClientSite* m_clientSite;           // OpenMFC uses +0x230 for m_bEmbedded.
         CDocObjectServer* m_ownedDocObjectServer; // Retained through a client-site disconnect.
-        BYTE m_reserved_248[8];
+        COleServerItem* m_pEmbeddedItem;        // +0x248
         COleIPFrameWnd* m_pInPlaceFrame;         // +0x250; ctor RVA 0x2657b0 (mfc140u)
         openmfc::detail::olecore::ServerInPlaceState* m_inPlaceState; // +0x258
         BYTE m_reserved_260[8];
@@ -1755,35 +1755,124 @@ public:
 //=============================================================================
 class COleServerItem : public CDocItem {
     DECLARE_DYNAMIC(COleServerItem)
-public:
-    COleServerItem(COleServerDoc* pServerDoc, BOOL bAutoDelete = FALSE);
-    virtual ~COleServerItem();
-    BOOL IsBlank() const override { return TRUE; }
-
-    // Drawing / rendering
-    virtual BOOL OnDraw(CDC* pDC, CSize& rSize);
-    virtual BOOL OnDrawEx(CDC* pDC, DVASPECT nDrawAspect, CSize& rSize);
-    virtual BOOL OnGetExtent(DVASPECT nDrawAspect, CSize& rSize);
-    virtual BOOL OnSetExtent(DVASPECT nDrawAspect, const CSize& size);
-
-    // Data
-    virtual void Serialize(CArchive& ar) override;
-    COleDataSource* GetDataSource();
-    void CopyToClipboard(BOOL bIncludeLink = FALSE);
-
-    // Embedding support
-    void NotifyChanged();
-    BOOL IsConnected() const;
-
-    // Document
-    COleServerDoc* GetDocument() const;
-
-public:
-    COleServerDoc* m_pServerDoc;
-    BOOL m_bAutoDelete;
-
 protected:
-    char _oleserveritem_padding[136];
+    COleServerItem(COleServerDoc* document, BOOL autoDelete);
+public:
+    ~COleServerItem() override;
+    void OnFinalRelease() override;
+    void Serialize(CArchive& ar) override;
+    COleServerDoc* GetDocument() const { return static_cast<COleServerDoc*>(m_pDocument); }
+    COleDataSource* GetDataSource() { return &m_dataSource; }
+    BOOL IsConnected() const;
+    void NotifyClient(OLE_NOTIFICATION code, DWORD_PTR param);
+    void NotifyChanged(DVASPECT aspect = DVASPECT_CONTENT) { NotifyClient(OLE_CHANGED, aspect); }
+    void CopyToClipboard(BOOL includeLink = FALSE);
+    DROPEFFECT DoDragDrop(LPCRECT bounds, CPoint offset, BOOL includeLink, DWORD effects, LPCRECT start);
+    void GetClipboardData(COleDataSource* source, BOOL includeLink, POINT* offset, SIZE* size);
+    void GetEmbedSourceData(STGMEDIUM* medium);
+    void AddOtherClipboardData(COleDataSource* source);
+    BOOL GetLinkSourceData(STGMEDIUM* medium);
+    void GetObjectDescriptorData(POINT* offset, SIZE* size, STGMEDIUM* medium);
+    IDataObject* GetDataObject();
+    IOleObject* GetOleObject();
+    IMoniker* GetMoniker(OLEGETMONIKER assign);
+
+    virtual BOOL OnDraw(CDC* dc, CSize& size) = 0;
+    virtual void OnUpdate(COleServerItem* sender, LPARAM hint, CObject* object, DVASPECT aspect);
+    virtual BOOL OnDrawEx(CDC* dc, DVASPECT aspect, CSize& size);
+    virtual BOOL OnSetExtent(DVASPECT aspect, const CSize& size);
+    virtual BOOL OnGetExtent(DVASPECT aspect, CSize& size);
+    virtual void OnDoVerb(LONG verb);
+    virtual BOOL OnSetColorScheme(const LOGPALETTE* palette);
+    virtual COleDataSource* OnGetClipboardData(BOOL includeLink, POINT* offset, SIZE* size);
+    virtual BOOL OnQueryUpdateItems();
+    virtual void OnUpdateItems();
+protected:
+    virtual void OnShow();
+    virtual void OnOpen();
+    virtual void OnHide();
+public:
+    virtual BOOL OnInitFromData(COleDataObject*, BOOL);
+    virtual BOOL OnRenderGlobalData(FORMATETC*, HGLOBAL*);
+    virtual BOOL OnRenderFileData(FORMATETC*, CFile*);
+    virtual BOOL OnRenderData(FORMATETC*, STGMEDIUM*);
+    virtual BOOL OnSetData(FORMATETC*, STGMEDIUM*, BOOL);
+protected:
+    BOOL IsBlank() const override;
+    virtual BOOL GetMetafileData(FORMATETC*, STGMEDIUM*);
+    virtual void OnSaveEmbedding(IStorage*);
+    const AFX_INTERFACEMAP* GetInterfaceMap() const override;
+public:
+    CSize m_sizeExtent{0, 0};
+    BOOL m_bNeedUnlock = FALSE;
+    BOOL m_bAutoDelete;
+    CString m_strItemName;
+    IOleAdviseHolder* m_lpOleAdviseHolder = nullptr;
+    IDataAdviseHolder* m_lpDataAdviseHolder = nullptr;
+
+    class CItemDataSource : public COleDataSource {
+    protected:
+        BOOL OnRenderGlobalData(FORMATETC*, HGLOBAL*) override;
+        BOOL OnRenderFileData(FORMATETC*, CFile*) override;
+        BOOL OnRenderData(FORMATETC*, STGMEDIUM*) override;
+        BOOL OnSetData(FORMATETC*, STGMEDIUM*, BOOL) override;
+    } m_dataSource;
+    struct XOleObject : IOleObject {
+        HRESULT STDMETHODCALLTYPE QueryInterface(REFIID, void**) override;
+        ULONG STDMETHODCALLTYPE AddRef() override;
+        ULONG STDMETHODCALLTYPE Release() override;
+        HRESULT STDMETHODCALLTYPE SetClientSite(IOleClientSite*) override;
+        HRESULT STDMETHODCALLTYPE GetClientSite(IOleClientSite**) override;
+        HRESULT STDMETHODCALLTYPE SetHostNames(LPCOLESTR, LPCOLESTR) override;
+        HRESULT STDMETHODCALLTYPE Close(DWORD) override;
+        HRESULT STDMETHODCALLTYPE SetMoniker(DWORD, IMoniker*) override;
+        HRESULT STDMETHODCALLTYPE GetMoniker(DWORD, DWORD, IMoniker**) override;
+        HRESULT STDMETHODCALLTYPE InitFromData(IDataObject*, BOOL, DWORD) override;
+        HRESULT STDMETHODCALLTYPE GetClipboardData(DWORD, IDataObject**) override;
+        HRESULT STDMETHODCALLTYPE DoVerb(LONG, MSG*, IOleClientSite*, LONG, HWND, LPCRECT) override;
+        HRESULT STDMETHODCALLTYPE EnumVerbs(IEnumOLEVERB**) override;
+        HRESULT STDMETHODCALLTYPE Update() override;
+        HRESULT STDMETHODCALLTYPE IsUpToDate() override;
+        HRESULT STDMETHODCALLTYPE GetUserClassID(CLSID*) override;
+        HRESULT STDMETHODCALLTYPE GetUserType(DWORD, LPOLESTR*) override;
+        HRESULT STDMETHODCALLTYPE SetExtent(DWORD, SIZEL*) override;
+        HRESULT STDMETHODCALLTYPE GetExtent(DWORD, SIZEL*) override;
+        HRESULT STDMETHODCALLTYPE Advise(IAdviseSink*, DWORD*) override;
+        HRESULT STDMETHODCALLTYPE Unadvise(DWORD) override;
+        HRESULT STDMETHODCALLTYPE EnumAdvise(IEnumSTATDATA**) override;
+        HRESULT STDMETHODCALLTYPE GetMiscStatus(DWORD, DWORD*) override;
+        HRESULT STDMETHODCALLTYPE SetColorScheme(LOGPALETTE*) override;
+    } m_xOleObject;
+    class XDataObject : public IDataObject {
+    public:
+        STDMETHOD(QueryInterface)(REFIID,void**);
+        STDMETHOD_(ULONG,AddRef)();
+        STDMETHOD_(ULONG,Release)();
+        STDMETHOD(GetData)(FORMATETC*,STGMEDIUM*);
+        STDMETHOD(GetDataHere)(FORMATETC*,STGMEDIUM*);
+        STDMETHOD(QueryGetData)(FORMATETC*);
+        STDMETHOD(GetCanonicalFormatEtc)(FORMATETC*,FORMATETC*);
+        STDMETHOD(SetData)(FORMATETC*,STGMEDIUM*,BOOL);
+        STDMETHOD(EnumFormatEtc)(DWORD,IEnumFORMATETC**);
+        STDMETHOD(DAdvise)(FORMATETC*,DWORD,IAdviseSink*,DWORD*);
+        STDMETHOD(DUnadvise)(DWORD);
+        STDMETHOD(EnumDAdvise)(IEnumSTATDATA**);
+    } m_xDataObject;
+};
+
+//=============================================================================
+// Active document server item
+//=============================================================================
+class CDocObjectServerItem : public COleServerItem {
+    DECLARE_DYNAMIC(CDocObjectServerItem)
+protected:
+    CDocObjectServerItem(COleServerDoc* document, BOOL autoDelete);
+public:
+    ~CDocObjectServerItem() override;
+protected:
+    void OnDoVerb(LONG verb) override;
+    void OnShow() override;
+    void OnHide() override;
 };
 
 //=============================================================================

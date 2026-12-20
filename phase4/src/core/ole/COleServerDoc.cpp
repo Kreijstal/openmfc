@@ -111,10 +111,6 @@ extern "C" IUnknown* MS_ABI impl__GetInterface_CCmdTarget__QEAAPEAUIUnknown__PEB
 extern "C" unsigned long MS_ABI impl__InternalRelease_CCmdTarget__QEAAKXZ(
     CCmdTarget* pThis);                                      // core/runtime/CCmdTarget.cpp
 extern "C" long MS_ABI impl__Process_COleException__SAJPEBVCException___Z(const CException*);
-extern "C" int MS_ABI impl__OnQueryUpdateItems_COleServerItem__UEAAHXZ(
-    COleServerItem* pThis);                                  // core/ole/COleServerItem.cpp
-extern "C" void MS_ABI impl__OnUpdateItems_COleServerItem__UEAAXXZ(
-    COleServerItem* pThis);                                  // core/ole/COleServerItem.cpp
 
 namespace openmfc::detail::olecore {
 struct ReleaseInterface {
@@ -824,7 +820,6 @@ COleServerDoc::~COleServerDoc() {
     ServerDocState* state = GetServerDocState(this, false);
     if (state) {
         for (COleServerItem* item : state->items) {
-            if (item && item->m_pServerDoc == this) item->m_pServerDoc = nullptr;
             if (item && item->m_pDocument == this) item->m_pDocument = nullptr;
         }
     }
@@ -1302,13 +1297,6 @@ extern "C" int MS_ABI impl__AfxOleGetUserCtrl__YAHXZ();                         
 extern "C" long MS_ABI impl__EndDeferErrors_COleLinkingDoc__QEAAJJ_Z(COleLinkingDoc* pThis, long sc); // core/ole/COleLinkingDoc.cpp
 extern "C" long MS_ABI impl__GetClassID_XPersistFile_COleLinkingDoc__UEAAJPEAU_GUID___Z(
     void* pThisItf, GUID* lpClassID);                                            // core/ole/COleLinkingDoc.cpp
-extern "C" void* MS_ABI impl__GetDataObject_COleServerItem__QEAAPEAUIDataObject__XZ(COleServerItem* pThis); // core/ole/COleServerItem.cpp
-extern "C" void* MS_ABI impl__GetOleObject_COleServerItem__QEAAPEAUIOleObject__XZ(COleServerItem* pThis);   // core/ole/COleServerItem.cpp
-extern "C" int MS_ABI impl__OnInitFromData_COleServerItem__UEAAHPEAVCOleDataObject__H_Z(
-    COleServerItem* pThis, COleDataObject* pDataObject, int bCreation);         // core/ole/COleServerItem.cpp
-extern "C" void MS_ABI impl__OnUpdate_COleServerItem__UEAAXPEAV1__JPEAVCObject__W4tagDVASPECT___Z(
-    COleServerItem* pThis, COleServerItem* pSender, LONG_PTR lHint,
-    CObject* pHint, int nDrawAspect);                                           // core/ole/COleServerItem.cpp
 // Forward declarations of this file's own thunks used before their definitions.
 extern "C" void MS_ABI impl__OnFrameWindowActivate_COleServerDoc__MEAAXH_Z(COleServerDoc* pThis, int bActivate);
 extern "C" void MS_ABI impl__OnNewEmbedding_COleServerDoc__MEAAXPEAUIStorage___Z(COleServerDoc* pThis, IStorage* lpStorage);
@@ -1363,10 +1351,10 @@ HRESULT ForwardToEmbeddedItem(void* part, size_t partOffset, Getter getter, Call
     return itf ? call(itf) : E_FAIL;
 }
 inline IDataObject* ItemDataObject(COleServerItem* item) {
-    return static_cast<IDataObject*>(impl__GetDataObject_COleServerItem__QEAAPEAUIDataObject__XZ(item));
+    return item ? item->GetDataObject() : nullptr;
 }
 inline IOleObject* ItemOleObject(COleServerItem* item) {
-    return static_cast<IOleObject*>(impl__GetOleObject_COleServerItem__QEAAPEAUIOleObject__XZ(item));
+    return item ? item->GetOleObject() : nullptr;
 }
 HRESULT ProcessAndDelete(CException* error) {
     if (!error) return E_UNEXPECTED;
@@ -1920,8 +1908,7 @@ extern "C" void MS_ABI impl__UpdateAllItems_COleServerDoc__QEAAXPEAVCOleServerIt
     const std::vector<COleServerItem*> items = state->items;   // OnUpdate may add/remove items
     for (COleServerItem* item : items) {
         if (item && item != pSender)
-            impl__OnUpdate_COleServerItem__UEAAXPEAV1__JPEAVCObject__W4tagDVASPECT___Z(
-                item, pSender, static_cast<LONG_PTR>(lHint), pHint, nDrawAspect);
+            item->OnUpdate(pSender, static_cast<LPARAM>(lHint), pHint, static_cast<DVASPECT>(nDrawAspect));
     }
 }
 
@@ -2523,7 +2510,7 @@ extern "C" long MS_ABI impl__InitFromData_XOleObject_COleServerDoc__UEAAJPEAUIDa
         if (!pItem) return E_FAIL;
         COleDataObject dataObject;
         dataObject.Attach(static_cast<IDataObject*>(pDataObject), FALSE);
-        return impl__OnInitFromData_COleServerItem__UEAAHPEAVCOleDataObject__H_Z(pItem, &dataObject, fCreation)
+        return pItem->OnInitFromData(&dataObject, fCreation)
             ? S_OK : S_FALSE;
     } catch (CException* error) {
         return ProcessAndDelete(error);
@@ -2642,7 +2629,7 @@ extern "C" long MS_ABI impl__IsUpToDate_XOleObject_COleServerDoc__UEAAJXZ(
     COleServerItem* pItem = pThis->GetEmbeddedServerItem();
     if (pItem == nullptr)
         return S_OK;                              // deviation: retail never gets here
-    return impl__OnQueryUpdateItems_COleServerItem__UEAAHXZ(pItem) ? S_FALSE : S_OK;
+    return pItem->OnQueryUpdateItems() ? S_FALSE : S_OK;
 }
 
 // COleServerDoc::XPersistStorage::Load(IStorage*) -- retail RVA 0x268280
@@ -3121,7 +3108,7 @@ extern "C" long MS_ABI impl__Update_XOleObject_COleServerDoc__UEAAJXZ(
     COleServerDoc* pThis = DocFromPart(pThisItf, kOff_m_xOleObject);
     COleServerItem* pItem = pThis->GetEmbeddedServerItem();
     if (pItem != nullptr)                         // deviation: retail does not check
-        impl__OnUpdateItems_COleServerItem__UEAAXXZ(pItem);
+        pItem->OnUpdateItems();
     return S_OK;
 }
 

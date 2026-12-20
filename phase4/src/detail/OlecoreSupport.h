@@ -965,16 +965,6 @@ struct ServerDocState {
 } } }
 
 namespace openmfc { namespace detail { namespace olecore {
-struct ServerItemState {
-    COleServerItem* item = nullptr;
-    COleDataSource* dataSource = nullptr;
-    SIZE contentExtent = {0, 0};
-    BOOL hasExtent = FALSE;
-    ~ServerItemState() { delete dataSource; }
-};
-} } }
-
-namespace openmfc { namespace detail { namespace olecore {
 struct OleControlEventSink {
     IID iid = IID_NULL;
     DWORD cookie = 0;
@@ -1026,9 +1016,6 @@ extern std::list<ClientItemState> g_clientItemStates;
 } } }
 namespace openmfc { namespace detail { namespace olecore {
 extern std::vector<ServerDocState> g_serverDocStates;
-} } }
-namespace openmfc { namespace detail { namespace olecore {
-extern std::vector<ServerItemState> g_serverItemStates;
 } } }
 namespace openmfc { namespace detail { namespace olecore {
 extern std::vector<OleControlState> g_oleControlStates;
@@ -1141,14 +1128,6 @@ ServerDocState* GetServerDocState(COleServerDoc* document, bool create);
 
 namespace openmfc { namespace detail { namespace olecore {
 void RemoveServerDocState(COleServerDoc* document);
-} } }
-
-namespace openmfc { namespace detail { namespace olecore {
-ServerItemState* GetServerItemState(COleServerItem* item, bool create);
-} } }
-
-namespace openmfc { namespace detail { namespace olecore {
-void RemoveServerItemState(COleServerItem* item);
 } } }
 
 namespace openmfc { namespace detail { namespace olecore {

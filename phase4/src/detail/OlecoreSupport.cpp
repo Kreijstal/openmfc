@@ -74,6 +74,7 @@ IMPLEMENT_DYNAMIC(COleLinkingDoc, COleDocument)
 IMPLEMENT_DYNAMIC(COleServerDoc, COleLinkingDoc)
 IMPLEMENT_DYNAMIC(COleClientItem, CDocItem)
 IMPLEMENT_DYNAMIC(COleServerItem, CDocItem)
+IMPLEMENT_DYNAMIC(CDocObjectServerItem, COleServerItem)
 IMPLEMENT_DYNAMIC(COleObjectFactory, CCmdTarget)
 IMPLEMENT_DYNAMIC(COleTemplateServer, COleObjectFactory)
 IMPLEMENT_DYNAMIC(COleControlSite, CCmdTarget)
@@ -1078,7 +1079,6 @@ extern "C" void MS_ABI impl__GetProperty_COleDispatchDriver__QEBAXJGPEAX_Z(
 
 std::list<ClientItemState> g_clientItemStates;
 std::vector<ServerDocState> g_serverDocStates;
-std::vector<ServerItemState> g_serverItemStates;
 std::vector<OleControlState> g_oleControlStates;
 std::vector<COleObjectFactory*> g_oleObjectFactories;
 CString ClsidKey(REFCLSID clsid) {
@@ -1145,22 +1145,6 @@ void RemoveServerDocState(COleServerDoc* document) {
         std::remove_if(g_serverDocStates.begin(), g_serverDocStates.end(),
                        [document](const ServerDocState& state) { return state.document == document; }),
         g_serverDocStates.end());
-}
-ServerItemState* GetServerItemState(COleServerItem* item, bool create) {
-    if (!item) return nullptr;
-    for (ServerItemState& state : g_serverItemStates) {
-        if (state.item == item) return &state;
-    }
-    if (!create) return nullptr;
-    g_serverItemStates.push_back(ServerItemState());
-    g_serverItemStates.back().item = item;
-    return &g_serverItemStates.back();
-}
-void RemoveServerItemState(COleServerItem* item) {
-    g_serverItemStates.erase(
-        std::remove_if(g_serverItemStates.begin(), g_serverItemStates.end(),
-                       [item](const ServerItemState& state) { return state.item == item; }),
-        g_serverItemStates.end());
 }
 BOOL EnsureLinkingDocMoniker(COleLinkingDoc* document, const wchar_t* fileName, BOOL setModified) {
     if (!document) return FALSE;
@@ -1265,7 +1249,6 @@ void AddServerDocItem(COleServerDoc* document, COleServerItem* item) {
         state->items.push_back(item);
     }
     if (!document->m_docItemList.Find(item).pNode) document->m_docItemList.AddTail(item);
-    item->m_pServerDoc = document;
     item->m_pDocument = document;
 }
 void RemoveServerDocItem(COleServerDoc* document, COleServerItem* item) {
@@ -1274,7 +1257,7 @@ void RemoveServerDocItem(COleServerDoc* document, COleServerItem* item) {
     state->items.erase(std::remove(state->items.begin(), state->items.end(), item), state->items.end());
     auto pos = document->m_docItemList.Find(item);
     if (pos.pNode) document->m_docItemList.RemoveAt(pos);
-    if (item->m_pServerDoc == document) item->m_pServerDoc = nullptr;
+    if (document->m_retailTail.m_pEmbeddedItem == item) document->m_retailTail.m_pEmbeddedItem = nullptr;
     if (item->m_pDocument == document) item->m_pDocument = nullptr;
 }
 size_t ParseLinkedItemIndex(const wchar_t* itemName) {

@@ -103,8 +103,8 @@ constexpr size_t kOffObjInfo    = 0x298;  // m_xOleUIObjInfo
 // Retail enum OLE_NOTIFICATION (atlmfc afxole.h:115): OLE_CHANGED = 0,
 // OLE_CHANGED_ASPECT = 5.  OpenMFC's own afxole.h #defines OLE_CHANGED as 5,
 // which is not the retail value, so the literals are spelled here.
-constexpr OLE_NOTIFICATION kOLE_CHANGED        = 0;
-constexpr OLE_NOTIFICATION kOLE_CHANGED_ASPECT = 5;
+constexpr OLE_NOTIFICATION kOLE_CHANGED        = OLE_CHANGED;
+constexpr OLE_NOTIFICATION kOLE_CHANGED_ASPECT = OLE_CHANGED_ASPECT;
 constexpr UINT kAFX_IDP_FAILED_TO_CONVERT      = 0xF18B;  // atlmfc afxres.h
 
 constexpr UINT kAFX_IDS_PASTELINKEDTYPE = 0xF094;  // atlmfc afxres.h

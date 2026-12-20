@@ -140,7 +140,14 @@ const AFX_INTERFACEMAP_ENTRY serverDocInterfaces[] = {
 }
 const AFX_INTERFACEMAP g_imap_COleServerDoc = { gib_COleServerDoc, serverDocInterfaces };
 const AFX_INTERFACEMAP* AFXAPI gib_COleServerItem() { return impl__GetThisInterfaceMap_CCmdTarget__KAPEBUAFX_INTERFACEMAP__XZ(); }
-const AFX_INTERFACEMAP g_imap_COleServerItem = { gib_COleServerItem, g_ifaceEnd };
+namespace {
+const AFX_INTERFACEMAP_ENTRY serverItemInterfaces[] = {
+    { &IID_IOleObject, offsetof(COleServerItem, m_xOleObject) },
+    { &IID_IDataObject, offsetof(COleServerItem, m_xDataObject) },
+    { nullptr, static_cast<size_t>(-1) }
+};
+}
+const AFX_INTERFACEMAP g_imap_COleServerItem = { gib_COleServerItem, serverItemInterfaces };
 const AFX_INTERFACEMAP* AFXAPI gib_CRichEditView() { return impl__GetThisInterfaceMap_CCmdTarget__KAPEBUAFX_INTERFACEMAP__XZ(); }
 static const AFX_INTERFACEMAP_ENTRY richEditViewInterfaces[] = {
     { &IID_IRichEditOleCallback, offsetof(CRichEditView, m_xRichEditOleCallback) },
