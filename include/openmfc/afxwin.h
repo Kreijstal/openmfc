@@ -1378,101 +1378,101 @@ class CPropertyPage : public CDialog {
     DECLARE_DYNAMIC(CPropertyPage)
 public:
     CPropertyPage();
-    explicit CPropertyPage(unsigned int nIDTemplate, unsigned int nIDCaption = 0);
-    explicit CPropertyPage(const wchar_t* lpszTemplateName, unsigned int nIDCaption = 0);
-    CPropertyPage(unsigned int nIDTemplate, unsigned int nIDCaption, unsigned int, unsigned int, unsigned long)
-        : CPropertyPage(nIDTemplate, nIDCaption) {}
-    CPropertyPage(unsigned int nIDTemplate, unsigned int nIDCaption, unsigned long)
-        : CPropertyPage(nIDTemplate, nIDCaption) {}
-    CPropertyPage(const wchar_t* lpszTemplateName, unsigned int nIDCaption, unsigned int, unsigned int, unsigned long)
-        : CPropertyPage(lpszTemplateName, nIDCaption) {}
-    CPropertyPage(const wchar_t* lpszTemplateName, unsigned int nIDCaption, unsigned long)
-        : CPropertyPage(lpszTemplateName, nIDCaption) {}
-    virtual ~CPropertyPage() = default;
+    explicit CPropertyPage(UINT id, UINT caption = 0, DWORD size = sizeof(PROPSHEETPAGEW));
+    explicit CPropertyPage(LPCWSTR name, UINT caption = 0, DWORD size = sizeof(PROPSHEETPAGEW));
+    CPropertyPage(UINT id, UINT caption, UINT title, UINT subtitle, DWORD size = sizeof(PROPSHEETPAGEW));
+    CPropertyPage(LPCWSTR name, UINT caption, UINT title, UINT subtitle, DWORD size = sizeof(PROPSHEETPAGEW));
+    ~CPropertyPage() override;
 
-    // Overridables
-    virtual int OnSetActive();
-    virtual int OnKillActive();
-    virtual void OnOK();
-    virtual void OnCancel();
-    virtual int OnApply();
+    BOOL PreTranslateMessage(MSG*) override;
+    BOOL OnNotify(WPARAM, LPARAM, LRESULT*) override;
+    void OnOK() override;
+    void OnCancel() override;
+    virtual BOOL OnApply();
     virtual void OnReset();
-    virtual int OnQueryCancel();
-    virtual int OnWizardBack();
-    virtual int OnWizardNext();
-    virtual int OnWizardFinish();
+    virtual BOOL OnSetActive();
+    virtual BOOL OnKillActive();
+    virtual BOOL OnQueryCancel();
+    virtual LRESULT OnWizardBack();
+    virtual LRESULT OnWizardNext();
+    virtual BOOL OnWizardFinish();
+    virtual HWND OnWizardFinishEx();
+    virtual CPropertySheet* GetParentSheet();
 
-    // Operations
-    void SetModified(int bChanged = 1);
-    int QuerySiblings(uintptr_t wParam, intptr_t lParam);
+    void SetModified(BOOL changed = TRUE);
+    int QuerySiblings(WPARAM wParam, LPARAM lParam);
     void CancelToClose();
+    PROPSHEETPAGEW& GetPSP() { return *m_pPSP; }
+    const PROPSHEETPAGEW& GetPSP() const { return *m_pPSP; }
+    void AllocPSP(DWORD size);
+    void CommonConstruct(LPCWSTR name, UINT caption, UINT title = 0, UINT subtitle = 0);
+    const DLGTEMPLATE* InitDialogInfo(const DLGTEMPLATE* source);
+    void Cleanup();
+    void PreProcessPageTemplate(PROPSHEETPAGEW& page, BOOL wizard);
+    LRESULT MapWizardResult(LRESULT result);
+    static const AFX_MSGMAP* GetThisMessageMap();
+    const AFX_MSGMAP* GetMessageMap() const override;
 
-    CPropertySheet* GetParentSheet();
-
-public:
-    unsigned int m_nIDCaption;
-    int m_bModified;
-
-protected:
-    char _propertypage_padding[32];
+    PROPSHEETPAGEW* m_pPSP = nullptr;
+    CString m_strCaption;
+    BOOL m_bFirstSetActive = TRUE;
+    CString m_strHeaderTitle;
+    CString m_strHeaderSubTitle;
 };
-
-//=============================================================================
-// CPropertySheet - Property sheet (tabbed dialog)
-//=============================================================================
+static_assert(sizeof(CPropertyPage) == 344);
+static_assert(offsetof(CPropertyPage, m_pPSP) == 0x130);
 
 class CPropertySheet : public CWnd {
     DECLARE_DYNAMIC(CPropertySheet)
 public:
     CPropertySheet();
-    explicit CPropertySheet(unsigned int nIDCaption, CWnd* pParentWnd = nullptr, unsigned int iSelectPage = 0);
-    explicit CPropertySheet(const wchar_t* pszCaption, CWnd* pParentWnd = nullptr, unsigned int iSelectPage = 0);
-    virtual ~CPropertySheet() = default;
+    explicit CPropertySheet(UINT caption, CWnd* parent = nullptr, UINT select = 0);
+    explicit CPropertySheet(LPCWSTR caption, CWnd* parent = nullptr, UINT select = 0);
+    ~CPropertySheet() override;
 
-    // Attributes
+    BOOL ContinueModal() override;
+    BOOL OnCmdMsg(UINT, int, void*, AFX_CMDHANDLERINFO*) override;
+    BOOL OnCommand(WPARAM, LPARAM) override;
+    BOOL PreTranslateMessage(MSG*) override;
+    virtual BOOL Create(CWnd* parent = nullptr, DWORD style = 0xFFFFFFFF, DWORD exStyle = 0);
+    virtual INT_PTR DoModal();
+    virtual BOOL OnInitDialog();
+    virtual void BuildPropPageArray();
+    virtual BOOL IsLeftNavigationPane(HWND) const { return FALSE; }
+    virtual BOOL CanAddPageToDynamicLayout() const { return TRUE; }
+    static const AFX_MSGMAP* GetThisMessageMap();
+    const AFX_MSGMAP* GetMessageMap() const override;
+
     int GetPageCount() const;
     CPropertyPage* GetActivePage() const;
     int GetActiveIndex() const;
-    CPropertyPage* GetPage(int nPage) const;
-    int GetPageIndex(CPropertyPage* pPage) const;
-
-    // Operations
-    int SetActivePage(int nPage);
-    int SetActivePage(CPropertyPage* pPage);
-    void SetTitle(const wchar_t* lpszText, unsigned int nStyle = 0);
+    CPropertyPage* GetPage(int page) const;
+    int GetPageIndex(CPropertyPage* page) const;
+    BOOL SetActivePage(int page);
+    BOOL SetActivePage(CPropertyPage* page);
+    void SetTitle(LPCWSTR text, UINT style = 0);
     void SetWizardMode();
-    void SetWizardButtons(unsigned long dwFlags);
-    void SetFinishText(const wchar_t* lpszText);
+    void SetWizardButtons(DWORD flags);
+    void SetFinishText(LPCWSTR text);
+    void AddPage(CPropertyPage* page);
+    void RemovePage(CPropertyPage* page);
+    void RemovePage(int page);
+    void PressButton(int button);
+    void EndDialog(int result);
+    void CommonConstruct(CWnd* parent, UINT select);
+    void ConfigureWizard(HBITMAP watermark, HPALETTE palette, HBITMAP header);
 
-    void AddPage(CPropertyPage* pPage);
-    void RemovePage(CPropertyPage* pPage);
-    void RemovePage(int nPage);
-
-    void PressButton(int nButton);
-    void EndDialog(int nEndID);
-
-    // Modal/Modeless
-    virtual intptr_t DoModal();
-    virtual BOOL Create(CWnd* pParentWnd = nullptr, unsigned long dwStyle = 0xFFFFFFFF, unsigned long dwExStyle = 0);
-    virtual int OnInitDialog();
-
-protected:
-    // Overridables
-    virtual void OnPageChanged();
-
-public:
-    const wchar_t* m_pszCaption;
-    CWnd* m_pParentWnd;
-    unsigned int m_nActivePage;
-    int m_bWizardMode;
-
-    // Simple page storage (max 16 pages for simplicity)
-    CPropertyPage* m_pages[16];
-    int m_nPageCount;
-
-protected:
-    char _propertysheet_padding[8];
+    PROPSHEETHEADERW m_psh{};
+    CPtrArray m_pages;
+    CString m_strCaption;
+    CWnd* m_pParentWnd = nullptr;
+    BOOL m_bStacked = TRUE;
+    BOOL m_bModeless = FALSE;
+    SIZE m_sizeMin{0, 0};
 };
+static_assert(offsetof(CPropertySheet, m_psh) == 0xe8);
+static_assert(offsetof(CPropertySheet, m_pages) == 0x148);
+static_assert(sizeof(CPropertySheet) == 400);
 
 //=============================================================================
 // Common Dialogs

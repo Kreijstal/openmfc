@@ -8,14 +8,14 @@ extern "C" void* MS_ABI impl___0CMFCPropertySheet__QEAA_IPEAVCWnd__I_Z(
     void* pThis, unsigned int nIDCaption, CWnd* pParentWnd, unsigned int iSelectPage) {
     (void)nIDCaption;
     InitBase_Cmfcpropertysheet(pThis, pParentWnd, iSelectPage);
-    static_cast<CPropertySheet*>(pThis)->m_pszCaption = nullptr;
+    static_cast<CPropertySheet*>(pThis)->SetTitle(nullptr);
     return pThis;
 }
 // Symbol: ??0CMFCPropertySheet@@QEAA@PEB_WPEAVCWnd@@I@Z
 extern "C" void* MS_ABI impl___0CMFCPropertySheet__QEAA_PEB_WPEAVCWnd__I_Z(
     void* pThis, const wchar_t* pszCaption, CWnd* pParentWnd, unsigned int iSelectPage) {
     InitBase_Cmfcpropertysheet(pThis, pParentWnd, iSelectPage);
-    static_cast<CPropertySheet*>(pThis)->m_pszCaption = pszCaption;
+    static_cast<CPropertySheet*>(pThis)->SetTitle(pszCaption);
     return pThis;
 }
 // Symbol: ??0CMFCPropertySheet@@QEAA@XZ
@@ -202,8 +202,8 @@ extern "C" void MS_ABI impl__OnDrawPageHeader_CMFCPropertySheet__UEAAXPEAVCDC__H
     std::wstring label = L"";
     int pageIndex = nPage;
     auto* sheet = static_cast<CPropertySheet*>(pThis);
-    if (sheet && sheet->m_nActivePage >= 0) {
-        pageIndex = sheet->m_nActivePage;
+    if (sheet && sheet->GetActiveIndex() >= 0) {
+        pageIndex = sheet->GetActiveIndex();
     }
     wchar_t tmp[48]{};
     std::swprintf(tmp, 48, L"Page %d", pageIndex + 1);

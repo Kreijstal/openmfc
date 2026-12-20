@@ -569,3 +569,18 @@ extern "C" int MS_ABI impl__SetSystemFont_CDialogTemplate__QEAAHG_Z(void* pThis,
     if (nFontSize == 0) nFontSize = wDefSize;
     return impl__SetFont_CDialogTemplate__QEAAHPEB_WG_Z(pThis, pszFace, nFontSize);
 }
+
+namespace openmfc::detail::dlgcore {
+
+// Property sheets keep their indirect dialog templates until the pages are
+// released. Keep the resource and the caller's original template read-only.
+HGLOBAL CopyPropertyTemplate(const DLGTEMPLATE* source, BOOL wizard) {
+    S_CDialogTemplate copy{};
+    impl___0CDialogTemplate__QEAA_PEBUDLGTEMPLATE___Z(&copy, source);
+    if (!copy.m_hTemplate) return nullptr;
+    if (copy.m_bSystemFont || wizard)
+        impl__SetSystemFont_CDialogTemplate__QEAAHG_Z(&copy, 0);
+    return static_cast<HGLOBAL>(impl__Detach_CDialogTemplate__QEAAPEAXXZ(&copy));
+}
+
+} // namespace openmfc::detail::dlgcore

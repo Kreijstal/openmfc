@@ -11,7 +11,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / 'phase4/scripts'))
 import build_msvc
 
-SDK_CLIENTS = ('common_dialogs', 'internet_files', 'cfilefind_times_logic', 'sockets',
+SDK_CLIENTS = ('common_dialogs', 'property_sheets', 'internet_files', 'cfilefind_times_logic', 'sockets',
                'featurepack_graphics', 'featurepack_tabs', 'featurepack_visual', 'featurepack_controls',
                'featurepack_colors', 'frame_menu', 'winapp_ex', 'context_menus', 'featurepack_menus',
                'featurepack_alerts', 'window_controls', 'ole_sites', 'ole_control', 'ole_binding',

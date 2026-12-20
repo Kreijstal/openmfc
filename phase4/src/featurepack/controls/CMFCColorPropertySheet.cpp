@@ -142,11 +142,7 @@ void CMFCColorPropertySheet::OnSize(UINT, int, int) {
 }
 
 void CMFCColorPropertySheet::PostNcDestroy() {
-    // The SDK CPropertySheet modeless flag occupies the first DWORD in the
-    // retained tail. Embedded color sheets are owned by the color dialog.
-    BOOL modeless;
-    std::memcpy(&modeless, _propertysheet_padding, sizeof(modeless));
-    if (modeless) delete this;
+    if (m_bModeless) delete this;
 }
 
 // SDK export adapters

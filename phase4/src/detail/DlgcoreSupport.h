@@ -36,15 +36,6 @@ INT_PTR CALLBACK PropPageDlgProc(HWND hDlg, UINT message, WPARAM wParam, LPARAM 
 
 #include <map>
 namespace openmfc { namespace detail { namespace dlgcore {
-extern std::map<CPropertyPage*, PROPSHEETPAGEW> g_propertyPagePspMap;
-} } }
-namespace openmfc { namespace detail { namespace dlgcore {
-extern std::map<HWND, CPropertySheet*> g_propertySheetMap;
-} } }
-namespace openmfc { namespace detail { namespace dlgcore {
-extern std::map<CPropertySheet*, CString> g_propertySheetCaptions;
-} } }
-namespace openmfc { namespace detail { namespace dlgcore {
 extern thread_local CPropertySheet* g_pendingPropertySheet;
 } } }
 
@@ -59,17 +50,7 @@ struct CDialogExAccess : CDialogEx {
 };
 } } }
 
-namespace openmfc { namespace detail { namespace dlgcore {
-struct CPropertyPageAccess : CPropertyPage {
-    using CPropertyPage::_propertypage_padding;
-};
-} } }
 
-namespace openmfc { namespace detail { namespace dlgcore {
-struct CPropertySheetAccess : CPropertySheet {
-    using CPropertySheet::_propertysheet_padding;
-};
-} } }
 
 namespace openmfc { namespace detail { namespace dlgcore {
 struct CDialogExBackgroundState {
@@ -87,13 +68,7 @@ namespace openmfc { namespace detail { namespace dlgcore {
 CDialogExAccess* DialogExAccess(CDialogEx* pThis);
 } } }
 
-namespace openmfc { namespace detail { namespace dlgcore {
-CPropertyPageAccess* PropertyPageAccess(CPropertyPage* pThis);
-} } }
 
-namespace openmfc { namespace detail { namespace dlgcore {
-CPropertySheetAccess* PropertySheetAccess(CPropertySheet* pThis);
-} } }
 
 extern "C" void MS_ABI impl__CommonConstruct_CDialogEx__IEAAXXZ(CDialogEx* pThis);
 

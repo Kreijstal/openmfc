@@ -1,14 +1,13 @@
-// CPropertySheet — OpenMFC implementation.
-// Sources: dlgcore.cpp
 
 #define OPENMFC_APPCORE_IMPL
 
 #include "detail/DlgcoreSupport.h"
+#include "detail/WindowModalSupport.h"
 
 
 #include <cstddef>
+#include <memory>
 
-// Implementations this unit calls that are defined with their own class.
 extern "C" void MS_ABI impl__PreProcessPageTemplate_CPropertyPage__IEAAXAEAU_PROPSHEETPAGEW__H_Z(
     CPropertyPage* pThis, PROPSHEETPAGEW& psp, int bWizard);
 extern "C" int MS_ABI impl__OnCmdMsg_CCmdTarget__UEAAHIHPEAXPEAUAFX_CMDHANDLERINFO___Z(
@@ -20,166 +19,94 @@ extern "C" CPropertyPage* MS_ABI impl__GetActivePage_CPropertySheet__QEBAPEAVCPr
 extern "C" __int64 MS_ABI impl__Default_CWnd__IEAA_JXZ(CWnd* pThis);                      // core/window/Thunks.cpp
 extern "C" int MS_ABI impl__ModifyStyleEx_CWnd__QEAAHKKI_Z(
     CWnd* pThis, unsigned long dwRemove, unsigned long dwAdd, unsigned int nFlags);        // core/window/CWnd.cpp
-// ?AfxCallWndProc@@YA_JPEAVCWnd@@PEAUHWND__@@I_K_J@Z.  Declared here with the
-// signature its mangled name describes.  The definition in
-// featurepack/CMFC_misc_stubs.cpp still carries an auto-generated parameter
-// list (void**, void**, unsigned int, unsigned __int64, __int64); each of those
-// is passed in the same register with the same width as the real parameter, so
-// the call is ABI-correct, and that body already treats p0 as the CWnd* and p1
-// as the HWND.
 extern "C" __int64 MS_ABI impl__AfxCallWndProc__YA_JPEAVCWnd__PEAUHWND____I_K_J_Z(
     CWnd* pWnd, HWND hWnd, unsigned int nMsg, unsigned __int64 wParam, __int64 lParam);
 
-extern "C" IMAGE_DOS_HEADER __ImageBase;   // this DLL's own image base (linker-provided)
-
 namespace {
-
-// Every body below reads a window's HWND at +0x40 (`mov 0x40(%rsi),%rcx`,
-// `mov 0x40(%rax),%rcx`); OpenMFC's CWnd keeps m_hWnd there.
-static_assert(offsetof(CWnd, m_hWnd) == 0x40, "retail reads m_hWnd at +0x40");
-
-// MFC private messages (afxpriv.h), as the retail bodies pass them.
-constexpr UINT kWM_COMMANDHELP = 0x0365;   // `mov $0x365,%r8d` in OnCommandHelp
-constexpr UINT kWM_KICKIDLE    = 0x036A;   // `mov $0x36a,%edx` in OnKickIdle
-
-// CCmdTarget::OnCmdMsg is MSVC vftable slot 5: `mov 0x28(%rcx),%rax` at
-// 0x207df1 and `mov 0x28(%rax),%rax` at 0x207e20, both inside
-// CPropertySheet::OnCmdMsg (entry 0x207d80, mfc140u).
-constexpr std::size_t kVs_OnCmdMsg = 5;
-using OnCmdMsgFn = int (MS_ABI*)(void* pThis, unsigned int nID, int nCode, void* pExtra, void* pHandlerInfo);
-
-// True when p lies inside this DLL's own image -- i.e. a vptr that is one of
-// g++'s vtables, not an MSVC client's.  Same test as core/dialog/CDialog.cpp.
-bool PointsIntoThisImage(const void* p) {
-    const unsigned char* base = reinterpret_cast<const unsigned char*>(&__ImageBase);
-    const IMAGE_NT_HEADERS* nt = reinterpret_cast<const IMAGE_NT_HEADERS*>(
-        base + reinterpret_cast<const IMAGE_DOS_HEADER*>(base)->e_lfanew);
-    const unsigned char* q = static_cast<const unsigned char*>(p);
-    return q >= base && q < base + nt->OptionalHeader.SizeOfImage;
+constexpr UINT kWM_COMMANDHELP = 0x0365;
+constexpr UINT kWM_KICKIDLE = 0x036a;
 }
-
-// pTarget->OnCmdMsg(...) for a target whose vtable may be either kind, the same
-// helper core/dialog/CDialog.cpp uses for the identical CDialog::OnCmdMsg.  A
-// client object (MSVC vftable) is dispatched through retail slot 5.  An object
-// carrying g++'s vtable -- e.g. the temporary CWnd wrapper FromHandle creates
-// for an HWND with no permanent CWnd -- has a different slot order (CDialog.cpp
-// records slot 5 as CObject::Dump there), so it goes through the g++ virtual.
-int DispatchOnCmdMsg(CCmdTarget* pTarget, UINT nID, int nCode, void* pExtra,
-                     AFX_CMDHANDLERINFO* pHandlerInfo) {
-    if (PointsIntoThisImage(*reinterpret_cast<void* const*>(pTarget))) {
-        return pTarget->OnCmdMsg(nID, nCode, pExtra, pHandlerInfo);
-    }
-    OnCmdMsgFn fn = reinterpret_cast<OnCmdMsgFn>(
-        (*reinterpret_cast<void* const* const*>(pTarget))[kVs_OnCmdMsg]);
-    return fn(pTarget, nID, nCode, pExtra, pHandlerInfo);
-}
-
-} // namespace
 
 // Symbol: ??0CPropertySheet@@QEAA@IPEAVCWnd@@I@Z
-// Constructor: CPropertySheet::CPropertySheet(unsigned int, CWnd*, unsigned int)
 extern "C" void* MS_ABI impl___0CPropertySheet__QEAA_IPEAVCWnd__I_Z(
     void* pThis, unsigned int nIDCaption, CWnd* pParentWnd, unsigned int iSelectPage) {
     return new(pThis) CPropertySheet(nIDCaption, pParentWnd, iSelectPage);
 }
 // Symbol: ??0CPropertySheet@@QEAA@IPEAVCWnd@@IPEAUHBITMAP__@@PEAUHPALETTE__@@1@Z
-// Constructor: CPropertySheet::CPropertySheet(unsigned int, CWnd*, unsigned int, HBITMAP, HPALETTE, HBITMAP)
 extern "C" void* MS_ABI impl___0CPropertySheet__QEAA_IPEAVCWnd__IPEAUHBITMAP____PEAUHPALETTE____1_Z(
     void* pThis, unsigned int nIDCaption, CWnd* pParentWnd, unsigned int iSelectPage,
     HBITMAP hbmWatermark, HPALETTE hpalWatermark, HBITMAP hbmHeader) {
-    (void)hbmWatermark;
-    (void)hpalWatermark;
-    (void)hbmHeader;
-    return new(pThis) CPropertySheet(nIDCaption, pParentWnd, iSelectPage);
+    auto* sheet = new(pThis) CPropertySheet(nIDCaption, pParentWnd, iSelectPage);
+    sheet->ConfigureWizard(hbmWatermark, hpalWatermark, hbmHeader);
+    return sheet;
 }
 // Symbol: ??0CPropertySheet@@QEAA@PEB_WPEAVCWnd@@I@Z
-// Constructor: CPropertySheet::CPropertySheet(wchar_t const*, CWnd*, unsigned int)
 extern "C" void* MS_ABI impl___0CPropertySheet__QEAA_PEB_WPEAVCWnd__I_Z(
     void* pThis, const wchar_t* pszCaption, CWnd* pParentWnd, unsigned int iSelectPage) {
     return new(pThis) CPropertySheet(pszCaption, pParentWnd, iSelectPage);
 }
 // Symbol: ??0CPropertySheet@@QEAA@PEB_WPEAVCWnd@@IPEAUHBITMAP__@@PEAUHPALETTE__@@2@Z
-// Constructor: CPropertySheet::CPropertySheet(wchar_t const*, CWnd*, unsigned int, HBITMAP, HPALETTE, HBITMAP)
 extern "C" void* MS_ABI impl___0CPropertySheet__QEAA_PEB_WPEAVCWnd__IPEAUHBITMAP____PEAUHPALETTE____2_Z(
     void* pThis, const wchar_t* pszCaption, CWnd* pParentWnd, unsigned int iSelectPage,
     HBITMAP hbmWatermark, HPALETTE hpalWatermark, HBITMAP hbmHeader) {
-    (void)hbmWatermark;
-    (void)hpalWatermark;
-    (void)hbmHeader;
-    return new(pThis) CPropertySheet(pszCaption, pParentWnd, iSelectPage);
+    auto* sheet = new(pThis) CPropertySheet(pszCaption, pParentWnd, iSelectPage);
+    sheet->ConfigureWizard(hbmWatermark, hpalWatermark, hbmHeader);
+    return sheet;
 }
 // Symbol: ?CommonConstruct@CPropertySheet@@QEAAXPEAVCWnd@@I@Z
 extern "C" void MS_ABI impl__CommonConstruct_CPropertySheet__QEAAXPEAVCWnd__I_Z(
     CPropertySheet* pThis, CWnd* pParentWnd, UINT iSelectPage) {
-    if (!pThis) return;
-    pThis->m_hWnd = nullptr;
-    pThis->m_pszCaption = nullptr;
-    pThis->m_pParentWnd = pParentWnd;
-    pThis->m_nActivePage = iSelectPage;
-    pThis->m_bWizardMode = FALSE;
-    pThis->m_nPageCount = 0;
-    std::memset(pThis->m_pages, 0, sizeof(pThis->m_pages));
-    std::memset(PropertySheetAccess(pThis)->_propertysheet_padding, 0, sizeof(PropertySheetAccess(pThis)->_propertysheet_padding));
+    pThis->CommonConstruct(pParentWnd, iSelectPage);
 }
 // Symbol: ?CommonConstruct@CPropertySheet@@QEAAXPEAVCWnd@@IPEAUHBITMAP__@@PEAUHPALETTE__@@1@Z
 extern "C" void MS_ABI impl__CommonConstruct_CPropertySheet__QEAAXPEAVCWnd__IPEAUHBITMAP____PEAUHPALETTE____1_Z(
     CPropertySheet* pThis, CWnd* pParentWnd, UINT iSelectPage, HBITMAP hbmWatermark, HPALETTE hpalWatermark, HBITMAP hbmHeader) {
-    (void)hbmWatermark;
-    (void)hpalWatermark;
-    (void)hbmHeader;
-    impl__CommonConstruct_CPropertySheet__QEAAXPEAVCWnd__I_Z(pThis, pParentWnd, iSelectPage);
+    pThis->CommonConstruct(pParentWnd, iSelectPage);
+    pThis->ConfigureWizard(hbmWatermark, hpalWatermark, hbmHeader);
 }
 // Symbol: ?Construct@CPropertySheet@@QEAAXIPEAVCWnd@@I@Z
 extern "C" void MS_ABI impl__Construct_CPropertySheet__QEAAXIPEAVCWnd__I_Z(
     CPropertySheet* pThis, UINT nIDCaption, CWnd* pParentWnd, UINT iSelectPage) {
-    impl__CommonConstruct_CPropertySheet__QEAAXPEAVCWnd__I_Z(pThis, pParentWnd, iSelectPage);
-    wchar_t caption[256] = {};
-    HINSTANCE instance = AfxGetInstanceHandle();
-    if (!instance) instance = ::GetModuleHandleW(nullptr);
-    if (pThis && nIDCaption && ::LoadStringW(instance, nIDCaption, caption, 256) > 0) {
-        g_propertySheetCaptions[pThis] = caption;
-        pThis->m_pszCaption = static_cast<const wchar_t*>(g_propertySheetCaptions[pThis]);
-    }
+    pThis->CommonConstruct(pParentWnd, iSelectPage);
+    pThis->m_strCaption.Empty();
+    if (nIDCaption) pThis->m_strCaption.LoadString(nIDCaption);
+    pThis->m_psh.pszCaption = pThis->m_strCaption.GetString();
 }
 // Symbol: ?Construct@CPropertySheet@@QEAAXIPEAVCWnd@@IPEAUHBITMAP__@@PEAUHPALETTE__@@1@Z
 extern "C" void MS_ABI impl__Construct_CPropertySheet__QEAAXIPEAVCWnd__IPEAUHBITMAP____PEAUHPALETTE____1_Z(
     CPropertySheet* pThis, UINT nIDCaption, CWnd* pParentWnd, UINT iSelectPage, HBITMAP hbmWatermark, HPALETTE hpalWatermark, HBITMAP hbmHeader) {
-    (void)nIDCaption;
-    impl__CommonConstruct_CPropertySheet__QEAAXPEAVCWnd__IPEAUHBITMAP____PEAUHPALETTE____1_Z(
-        pThis, pParentWnd, iSelectPage, hbmWatermark, hpalWatermark, hbmHeader);
+    pThis->CommonConstruct(pParentWnd, iSelectPage);
+    pThis->m_strCaption.Empty();
+    if (nIDCaption) pThis->m_strCaption.LoadString(nIDCaption);
+    pThis->m_psh.pszCaption = pThis->m_strCaption.GetString();
+    pThis->ConfigureWizard(hbmWatermark, hpalWatermark, hbmHeader);
 }
 // Symbol: ?Construct@CPropertySheet@@QEAAXPEB_WPEAVCWnd@@I@Z
 extern "C" void MS_ABI impl__Construct_CPropertySheet__QEAAXPEB_WPEAVCWnd__I_Z(
     CPropertySheet* pThis, const wchar_t* pszCaption, CWnd* pParentWnd, UINT iSelectPage) {
-    impl__CommonConstruct_CPropertySheet__QEAAXPEAVCWnd__I_Z(pThis, pParentWnd, iSelectPage);
-    if (pThis) pThis->m_pszCaption = pszCaption;
+    pThis->CommonConstruct(pParentWnd, iSelectPage);
+    pThis->SetTitle(pszCaption);
 }
 // Symbol: ?Construct@CPropertySheet@@QEAAXPEB_WPEAVCWnd@@IPEAUHBITMAP__@@PEAUHPALETTE__@@2@Z
 extern "C" void MS_ABI impl__Construct_CPropertySheet__QEAAXPEB_WPEAVCWnd__IPEAUHBITMAP____PEAUHPALETTE____2_Z(
     CPropertySheet* pThis, const wchar_t* pszCaption, CWnd* pParentWnd, UINT iSelectPage, HBITMAP hbmWatermark, HPALETTE hpalWatermark, HBITMAP hbmHeader) {
-    (void)hbmWatermark;
-    (void)hpalWatermark;
-    (void)hbmHeader;
-    impl__Construct_CPropertySheet__QEAAXPEB_WPEAVCWnd__I_Z(pThis, pszCaption, pParentWnd, iSelectPage);
+    pThis->CommonConstruct(pParentWnd, iSelectPage);
+    pThis->SetTitle(pszCaption);
+    pThis->ConfigureWizard(hbmWatermark, hpalWatermark, hbmHeader);
 }
 // Symbol: ?BuildPropPageArray@CPropertySheet@@UEAAXXZ
 extern "C" void MS_ABI impl__BuildPropPageArray_CPropertySheet__UEAAXXZ(CPropertySheet* pThis) {
-    if (!pThis) return;
-    for (int i = 0; i < pThis->m_nPageCount; ++i) {
-        CPropertyPage* page = pThis->m_pages[i];
-        if (!page) continue;
-        PROPSHEETPAGEW psp;
-        impl__PreProcessPageTemplate_CPropertyPage__IEAAXAEAU_PROPSHEETPAGEW__H_Z(
-            page, psp, pThis->m_bWizardMode);
-    }
+    pThis->CPropertySheet::BuildPropPageArray();
 }
-// Symbol: ?ContinueModal@CPropertySheet@@UEAAHXZ
 extern "C" int MS_ABI impl__ContinueModal_CPropertySheet__UEAAHXZ(CPropertySheet* pThis) {
-    return pThis && pThis->m_hWnd && ::IsWindow(pThis->m_hWnd);
+    return pThis && (pThis->m_nFlags & openmfc::detail::wfContinueModal) &&
+           pThis->m_hWnd && PropSheet_GetCurrentPageHwnd(pThis->m_hWnd);
 }
 // Symbol: ?EnableStackedTabs@CPropertySheet@@QEAAXH@Z
 extern "C" void MS_ABI impl__EnableStackedTabs_CPropertySheet__QEAAXH_Z(CPropertySheet* pThis, int bStacked) {
-    if (!pThis || !pThis->GetSafeHwnd()) return;
+    if (!pThis) return;
+    pThis->m_bStacked = bStacked;
+    if (!pThis->GetSafeHwnd()) return;
     HWND tab = PropSheet_GetTabControl(pThis->GetSafeHwnd());
     if (!tab) return;
     LONG_PTR style = ::GetWindowLongPtrW(tab, GWL_STYLE);
@@ -192,7 +119,7 @@ extern "C" void MS_ABI impl__EnableStackedTabs_CPropertySheet__QEAAXH_Z(CPropert
 extern "C" const AFX_MSGMAP* MS_ABI impl__GetMessageMap_CPropertySheet__MEBAPEBUAFX_MSGMAP__XZ(
     const CPropertySheet* pThis) {
     (void)pThis;
-    return EmptyMessageMap_Dlgcore();
+    return CPropertySheet::GetThisMessageMap();
 }
 // Symbol: ?GetRuntimeClass@CPropertySheet@@UEBAPEAUCRuntimeClass@@XZ
 extern "C" CRuntimeClass* MS_ABI impl__GetRuntimeClass_CPropertySheet__UEBAPEAUCRuntimeClass__XZ(
@@ -205,7 +132,7 @@ extern "C" CRuntimeClass* MS_ABI impl__GetThisClass_CPropertySheet__SAPEAUCRunti
 }
 // Symbol: ?GetThisMessageMap@CPropertySheet@@KAPEBUAFX_MSGMAP@@XZ
 extern "C" const AFX_MSGMAP* MS_ABI impl__GetThisMessageMap_CPropertySheet__KAPEBUAFX_MSGMAP__XZ() {
-    return EmptyMessageMap_Dlgcore();
+    return CPropertySheet::GetThisMessageMap();
 }
 // Symbol: ?HandleInitDialog@CPropertySheet@@IEAA_J_K_J@Z
 extern "C" LRESULT MS_ABI impl__HandleInitDialog_CPropertySheet__IEAA_J_K_J_Z(
@@ -218,26 +145,6 @@ extern "C" LRESULT MS_ABI impl__HandleInitDialog_CPropertySheet__IEAA_J_K_J_Z(
 extern "C" void MS_ABI impl__OnClose_CPropertySheet__IEAAXXZ(CPropertySheet* pThis) {
     if (pThis) pThis->EndDialog(IDCANCEL);
 }
-// CPropertySheet::OnCmdMsg -- transcribed from RVA 0x207d80 (mfc140u; the
-// export's ordinal resolves there through the mfc140u export address table).
-// That entry is shared: the linker folded this body with the byte-identical
-// CDialog::OnCmdMsg, which is also exported at 0x207d80 (mfc140u, ordinals
-// 8901 and 8916).  The ANSI twin folds them the same way: two export ordinals
-// share 0x205f30 (mfc140), a byte-identical body.  Retail:
-//     if (CCmdTarget::OnCmdMsg(nID, nCode, pExtra, pHandlerInfo))  // direct call 0x1de460
-//         return TRUE;
-//     if ((nCode != CN_COMMAND && nCode != CN_UPDATE_COMMAND_UI)   // test ebx / cmp -1
-//         || !(nID & 0x8000) || nID >= 0xf000)                     // bt $0xf / cmp $0xf000
-//         return FALSE;
-//     CWnd* pOwner = CWnd::FromHandle(::GetParent(m_hWnd));       // IAT GetParent, +0x40
-//     if (pOwner != NULL && pOwner->OnCmdMsg(...)) return TRUE;   // vslot 5
-//     CWinThread* pThread = AfxGetModuleThreadState()->m_pCurrentWinThread;  // +0x8
-//     if (pThread != NULL && pThread->OnCmdMsg(...)) return TRUE; // vslot 5
-//     return FALSE;
-// OpenMFC stand-ins: AfxGetThread() for the inlined module-thread-state read,
-// and DispatchOnCmdMsg (top of file) for the two virtual calls so a g++-vtable
-// owner is not dispatched through the MSVC slot.  The NULL-`this` guard is
-// OpenMFC's; retail has none.
 // Symbol: ?OnCmdMsg@CPropertySheet@@UEAAHIHPEAXPEAUAFX_CMDHANDLERINFO@@@Z
 extern "C" int MS_ABI impl__OnCmdMsg_CPropertySheet__UEAAHIHPEAXPEAUAFX_CMDHANDLERINFO___Z(
     CPropertySheet* pThis, UINT nID, int nCode, void* pExtra, AFX_CMDHANDLERINFO* pHandlerInfo) {
@@ -252,12 +159,12 @@ extern "C" int MS_ABI impl__OnCmdMsg_CPropertySheet__UEAAHIHPEAXPEAUAFX_CMDHANDL
     }
     CWnd* pOwner = impl__FromHandle_CWnd__SAPEAV1_PEAUHWND_____Z(::GetParent(pThis->m_hWnd));
     if (pOwner != nullptr &&
-        DispatchOnCmdMsg(pOwner, nID, nCode, pExtra, pHandlerInfo)) {
+        pOwner->OnCmdMsg(nID, nCode, pExtra, pHandlerInfo)) {
         return TRUE;
     }
     CWinThread* pThread = impl__AfxGetThread__YAPEAVCWinThread__XZ();
     if (pThread != nullptr &&
-        DispatchOnCmdMsg(pThread, nID, nCode, pExtra, pHandlerInfo)) {
+        pThread->OnCmdMsg(nID, nCode, pExtra, pHandlerInfo)) {
         return TRUE;
     }
     return FALSE;
@@ -265,22 +172,21 @@ extern "C" int MS_ABI impl__OnCmdMsg_CPropertySheet__UEAAHIHPEAXPEAUAFX_CMDHANDL
 // Symbol: ?OnCommand@CPropertySheet@@UEAAH_K_J@Z
 extern "C" int MS_ABI impl__OnCommand_CPropertySheet__UEAAH_K_J_Z(
     CPropertySheet* pThis, WPARAM wParam, LPARAM lParam) {
-    (void)lParam;
-    UINT id = LOWORD(wParam);
-    if (pThis && (id == IDOK || id == IDCANCEL)) {
-        pThis->EndDialog(id);
-        return TRUE;
+    // Let the common control process unhandled button commands. It must
+    // validate the current page and notify each page before dismissing.
+    if (!pThis) return FALSE;
+    if (pThis->CWnd::OnCommand(wParam, lParam)) return TRUE;
+    if (lParam && HIWORD(wParam) == BN_CLICKED) {
+        HWND button = reinterpret_cast<HWND>(lParam);
+        if (::SendMessageW(button, WM_GETDLGCODE, 0, 0) & (DLGC_BUTTON | DLGC_DEFPUSHBUTTON)) {
+            const LONG_PTR type = ::GetWindowLongPtrW(button, GWL_STYLE) & BS_TYPEMASK;
+            if (type == BS_PUSHBUTTON || type == BS_DEFPUSHBUTTON ||
+                type == BS_USERBUTTON || type == BS_OWNERDRAW)
+                pThis->m_nModalResult = LOWORD(wParam);
+        }
     }
     return FALSE;
 }
-// CPropertySheet::OnCommandHelp -- transcribed from RVA 0x218580 (mfc140u).
-// Retail forwards WM_COMMANDHELP to the active page through AfxCallWndProc:
-//     CPropertyPage* pPage = GetActivePage();                      // call 0x2174a0
-//     return AfxCallWndProc(pPage, pPage->m_hWnd, WM_COMMANDHELP,  // call 0x28aa70
-//                           wParam, lParam);                       // m_hWnd +0x40, 0x365
-// DEVIATION: retail does not test pPage and dereferences it unconditionally;
-// OpenMFC returns 0 when there is no active page (or no `this`) instead of
-// faulting.
 // Symbol: ?OnCommandHelp@CPropertySheet@@IEAA_J_K_J@Z
 extern "C" LRESULT MS_ABI impl__OnCommandHelp_CPropertySheet__IEAA_J_K_J_Z(
     CPropertySheet* pThis, WPARAM wParam, LPARAM lParam) {
@@ -301,20 +207,6 @@ extern "C" HBRUSH MS_ABI impl__OnCtlColor_CPropertySheet__IEAAPEAUHBRUSH____PEAV
     }
     return ::GetSysColorBrush(colorIndex);
 }
-// CPropertySheet::OnGetMinMaxInfo -- transcribed from RVA 0x218620 (mfc140u).
-// Retail:
-//     CWnd::OnGetMinMaxInfo(lpMMI);            // call 0x28ac80 == CWnd::Default()
-//     if (m_pDynamicLayout != NULL             // CWnd +0x98
-//         && (m_sizeMin.cx != 0 || m_sizeMin.cy != 0)) {   // CPropertySheet +0x188/+0x18c
-//         lpMMI->ptMinTrackSize.x = m_sizeMin.cx;          // MINMAXINFO +0x18
-//         lpMMI->ptMinTrackSize.y = m_sizeMin.cy;          // MINMAXINFO +0x1c
-//     }
-// DEVIATION: only the Default() call is performed.  OpenMFC's CWnd has no
-// m_pDynamicLayout at +0x98 (that range is _cwnd_padding2) and OpenMFC's
-// CPropertySheet has no m_sizeMin (its own layout puts _propertysheet_padding
-// and tail padding at +0x184..+0x190), so neither operand of the guard exists
-// to be read; the minimum-track-size clamp is left out rather than read from
-// padding.  The NULL-`this` guard is OpenMFC's.
 // Symbol: ?OnGetMinMaxInfo@CPropertySheet@@IEAAXPEAUtagMINMAXINFO@@@Z
 extern "C" void MS_ABI impl__OnGetMinMaxInfo_CPropertySheet__IEAAXPEAUtagMINMAXINFO___Z(
     CPropertySheet* pThis, MINMAXINFO* lpMMI) {
@@ -322,14 +214,6 @@ extern "C" void MS_ABI impl__OnGetMinMaxInfo_CPropertySheet__IEAAXPEAUtagMINMAXI
     if (!pThis) return;
     (void)impl__Default_CWnd__IEAA_JXZ(pThis);
 }
-// CPropertySheet::OnKickIdle -- transcribed from RVA 0x217f70 (mfc140u).
-// Retail:
-//     CPropertyPage* pPage = GetActivePage();                  // call 0x2174a0
-//     if (pPage != NULL)
-//         return ::SendMessage(pPage->m_hWnd, WM_KICKIDLE,     // m_hWnd +0x40, 0x36a
-//                              wParam, lParam);                // IAT slot 0x1802c7120 (mfc140u) = SendMessageW
-//     return 0;                                                // (rax is the NULL pPage)
-// The NULL-`this` guard is OpenMFC's.
 // Symbol: ?OnKickIdle@CPropertySheet@@IEAA_J_K_J@Z
 extern "C" LRESULT MS_ABI impl__OnKickIdle_CPropertySheet__IEAA_J_K_J_Z(
     CPropertySheet* pThis, WPARAM wParam, LPARAM lParam) {
@@ -338,19 +222,6 @@ extern "C" LRESULT MS_ABI impl__OnKickIdle_CPropertySheet__IEAA_J_K_J_Z(
     if (pPage == nullptr) return 0;
     return ::SendMessage(pPage->m_hWnd, kWM_KICKIDLE, wParam, lParam);
 }
-// CPropertySheet::OnNcCreate -- transcribed from RVA 0x2182c0 (mfc140u).
-// Retail:
-//     ModifyStyleEx(WS_EX_CONTEXTHELP, 0);          // call 0x2a9740: edx=0x400, r8d=0, r9d=0
-//     if (m_pDynamicLayout != NULL                  // CWnd +0x98
-//         && !(GetStyle() & WS_CHILD))              // call 0x2a9690; bt $0x1e
-//         ModifyStyle(DS_MODALFRAME, WS_THICKFRAME); // call 0x2a96f0: edx=0x80, r8d=0x40000, r9d=0
-//     return (BOOL)Default();                       // tail jmp 0x28ac80 (CWnd::Default)
-// DEVIATION: the resizable-frame branch is left out.  Retail takes it only
-// when CWnd::m_pDynamicLayout (+0x98, allocated by EnableDynamicLayout(TRUE))
-// is non-NULL; OpenMFC's CWnd has no such member (+0x98 is _cwnd_padding2) and
-// never allocates a CMFCDynamicLayout, so there is nothing to test.  The
-// pCreateStruct argument is unused by retail as well.  The NULL-`this` guard is
-// OpenMFC's.
 // Symbol: ?OnNcCreate@CPropertySheet@@IEAAHPEAUtagCREATESTRUCTW@@@Z
 extern "C" int MS_ABI impl__OnNcCreate_CPropertySheet__IEAAHPEAUtagCREATESTRUCTW___Z(
     CPropertySheet* pThis, CREATESTRUCTW* pCreateStruct) {
@@ -382,273 +253,272 @@ extern "C" int MS_ABI impl__PreTranslateMessage_CPropertySheet__UEAAHPEAUtagMSG_
     }
     return FALSE;
 }
-CPropertySheet::CPropertySheet()
-    : CWnd(), m_pszCaption(nullptr), m_pParentWnd(nullptr),
-      m_nActivePage(0), m_bWizardMode(FALSE), m_nPageCount(0)
-{
-    memset(m_pages, 0, sizeof(m_pages));
-    memset(_propertysheet_padding, 0, sizeof(_propertysheet_padding));
+
+BEGIN_MESSAGE_MAP(CPropertySheet, CWnd)
+END_MESSAGE_MAP()
+
+CPropertySheet::CPropertySheet() { CommonConstruct(nullptr, 0); }
+CPropertySheet::CPropertySheet(UINT caption, CWnd* parent, UINT select) {
+    CommonConstruct(parent, select);
+    if (caption) m_strCaption.LoadString(caption);
+    m_psh.pszCaption = m_strCaption.GetString();
 }
-CPropertySheet::CPropertySheet(unsigned int nIDCaption, CWnd* pParentWnd, unsigned int iSelectPage)
-    : CWnd(), m_pszCaption(nullptr), m_pParentWnd(pParentWnd),
-      m_nActivePage(iSelectPage), m_bWizardMode(FALSE), m_nPageCount(0)
-{
-    wchar_t caption[256] = {};
-    HINSTANCE instance = AfxGetInstanceHandle();
-    if (!instance) instance = ::GetModuleHandleW(nullptr);
-    if (nIDCaption && ::LoadStringW(instance, nIDCaption, caption, 256) > 0) {
-        g_propertySheetCaptions[this] = caption;
-        m_pszCaption = static_cast<const wchar_t*>(g_propertySheetCaptions[this]);
+CPropertySheet::CPropertySheet(LPCWSTR caption, CWnd* parent, UINT select) {
+    CommonConstruct(parent, select);
+    SetTitle(caption);
+}
+CPropertySheet::~CPropertySheet() {
+    if (m_hWnd) DestroyWindow();
+    if (m_psh.dwFlags & PSH_PROPSHEETPAGE)
+        delete[] reinterpret_cast<const BYTE*>(m_psh.ppsp);
+}
+
+void CPropertySheet::CommonConstruct(CWnd* parent, UINT select) {
+    if (m_psh.dwFlags & PSH_PROPSHEETPAGE)
+        delete[] reinterpret_cast<const BYTE*>(m_psh.ppsp);
+    m_psh = {};
+    m_psh.dwSize = sizeof(m_psh);
+    m_psh.dwFlags = PSH_PROPSHEETPAGE;
+    m_psh.nStartPage = select;
+    m_pParentWnd = parent;
+    m_bStacked = TRUE;
+    m_bModeless = FALSE;
+    m_sizeMin = {};
+}
+
+void CPropertySheet::ConfigureWizard(HBITMAP watermark, HPALETTE palette, HBITMAP header) {
+    m_psh.dwFlags |= PSH_WIZARD97;
+    if (watermark) {
+        m_psh.dwFlags |= PSH_WATERMARK | PSH_USEHBMWATERMARK;
+        m_psh.hbmWatermark = watermark;
     }
-    memset(m_pages, 0, sizeof(m_pages));
-    memset(_propertysheet_padding, 0, sizeof(_propertysheet_padding));
+    if (palette) {
+        m_psh.dwFlags |= PSH_USEHPLWATERMARK;
+        m_psh.hplWatermark = palette;
+    }
+    if (header) {
+        m_psh.dwFlags |= PSH_HEADER | PSH_USEHBMHEADER;
+        m_psh.hbmHeader = header;
+    }
 }
-CPropertySheet::CPropertySheet(const wchar_t* pszCaption, CWnd* pParentWnd, unsigned int iSelectPage)
-    : CWnd(), m_pszCaption(pszCaption), m_pParentWnd(pParentWnd),
-      m_nActivePage(iSelectPage), m_bWizardMode(FALSE), m_nPageCount(0)
-{
-    memset(m_pages, 0, sizeof(m_pages));
-    memset(_propertysheet_padding, 0, sizeof(_propertysheet_padding));
+
+namespace {
+bool IsWizard(const PROPSHEETHEADERW& header) {
+    return (header.dwFlags & (PSH_WIZARD | PSH_WIZARD97 | PSH_AEROWIZARD)) != 0;
 }
+
+// A property sheet can be opened from another sheet's initialization handler.
+struct PendingSheet {
+    CPropertySheet* previous = g_pendingPropertySheet;
+    explicit PendingSheet(CPropertySheet* sheet) { g_pendingPropertySheet = sheet; }
+    ~PendingSheet() { g_pendingPropertySheet = previous; }
+};
+
+INT_PTR ShowSheet(CPropertySheet* sheet, bool modeless, CWnd* parent) {
+    if (sheet->m_hWnd || sheet->m_pages.IsEmpty()) return -1;
+    sheet->BuildPropPageArray();
+    sheet->m_bModeless = modeless;
+    auto& header = sheet->m_psh;
+    header.dwFlags |= PSH_USECALLBACK;
+    // MFC runs its own modal loop except for the Aero wizard, which
+    // requires the common control's native modal loop.
+    const bool nativeModal = !modeless && (header.dwFlags & PSH_AEROWIZARD);
+    if (!nativeModal) header.dwFlags |= PSH_MODELESS;
+    else header.dwFlags &= ~PSH_MODELESS;
+    header.pfnCallback = PropSheetCallback;
+    if (!header.hInstance) header.hInstance = AfxGetInstanceHandle();
+    header.hwndParent = parent ? parent->GetSafeHwnd() : ::GetActiveWindow();
+    INT_PTR result;
+    {
+        PendingSheet pending(sheet);
+        result = ::PropertySheetW(&header);
+    }
+    if (!modeless) header.dwFlags &= ~PSH_MODELESS;
+    if (!nativeModal && result != 0 && result != -1) {
+        if (!sheet->m_hWnd) sheet->Attach(reinterpret_cast<HWND>(result));
+        // At PSCB_INITIALIZED the common control can still be building
+        // the first page. Client initialization may change or submit it.
+        sheet->OnInitDialog();
+    }
+    return result;
+}
+}
+
+void CPropertySheet::BuildPropPageArray() {
+    size_t bytes = 0;
+    for (INT_PTR i = 0; i < m_pages.GetCount(); ++i) {
+        auto* page = static_cast<CPropertyPage*>(m_pages[i]);
+        if (!page || !page->m_pPSP) AfxThrowInvalidArgException();
+        auto size = page->m_pPSP->dwSize;
+        if (size < PROPSHEETPAGEW_V1_SIZE || bytes > SIZE_MAX - size) AfxThrowInvalidArgException();
+        bytes += size;
+    }
+    // A page may append private bytes to PROPSHEETPAGE. Its dwSize, rather
+    // than sizeof(PROPSHEETPAGE), is the stride to the next page.
+    std::unique_ptr<BYTE[]> pages(bytes ? new BYTE[bytes] : nullptr);
+    BYTE* output = pages.get();
+    for (INT_PTR i = 0; i < m_pages.GetCount(); ++i) {
+        auto* page = static_cast<CPropertyPage*>(m_pages[i]);
+        auto size = page->m_pPSP->dwSize;
+        std::memcpy(output, page->m_pPSP, size);
+        page->PreProcessPageTemplate(*reinterpret_cast<PROPSHEETPAGEW*>(output), IsWizard(m_psh));
+        output += size;
+    }
+    if (m_psh.dwFlags & PSH_PROPSHEETPAGE)
+        delete[] reinterpret_cast<const BYTE*>(m_psh.ppsp);
+    m_psh.dwFlags |= PSH_PROPSHEETPAGE;
+    m_psh.nPages = static_cast<UINT>(m_pages.GetCount());
+    m_psh.ppsp = reinterpret_cast<PROPSHEETPAGEW*>(pages.release());
+}
+
 int CPropertySheet::GetPageCount() const {
-    return m_nPageCount;
+    if (m_hWnd) {
+        HWND tab = PropSheet_GetTabControl(m_hWnd);
+        if (tab) return TabCtrl_GetItemCount(tab);
+    }
+    return static_cast<int>(m_pages.GetCount());
+}
+CPropertyPage* CPropertySheet::GetPage(int index) const {
+    if (index < 0 || index >= m_pages.GetCount()) return nullptr;
+    return static_cast<CPropertyPage*>(m_pages[index]);
+}
+int CPropertySheet::GetPageIndex(CPropertyPage* page) const {
+    for (INT_PTR i = 0; i < m_pages.GetCount(); ++i)
+        if (m_pages[i] == page) return static_cast<int>(i);
+    return -1;
 }
 CPropertyPage* CPropertySheet::GetActivePage() const {
-    if (m_hWnd) {
-        int nActive = (int)PropSheet_HwndToIndex(m_hWnd, (HWND)PropSheet_GetCurrentPageHwnd(m_hWnd));
-        if (nActive >= 0 && nActive < m_nPageCount) {
-            return m_pages[nActive];
-        }
-    }
-    if ((int)m_nActivePage < m_nPageCount) {
-        return m_pages[m_nActivePage];
+    if (!m_hWnd) return GetPage(static_cast<int>(m_psh.nStartPage));
+    HWND active = PropSheet_GetCurrentPageHwnd(m_hWnd);
+    if (!active) return nullptr;
+    for (INT_PTR i = 0; i < m_pages.GetCount(); ++i) {
+        auto* page = static_cast<CPropertyPage*>(m_pages[i]);
+        if (page && page->m_hWnd == active) return page;
     }
     return nullptr;
 }
 int CPropertySheet::GetActiveIndex() const {
-    if (m_hWnd) {
-        return (int)PropSheet_HwndToIndex(m_hWnd, (HWND)PropSheet_GetCurrentPageHwnd(m_hWnd));
-    }
-    return (int)m_nActivePage;
+    return m_hWnd ? GetPageIndex(GetActivePage()) : static_cast<int>(m_psh.nStartPage);
 }
-CPropertyPage* CPropertySheet::GetPage(int nPage) const {
-    if (nPage >= 0 && nPage < m_nPageCount) {
-        return m_pages[nPage];
-    }
-    return nullptr;
-}
-int CPropertySheet::GetPageIndex(CPropertyPage* pPage) const {
-    for (int i = 0; i < m_nPageCount; i++) {
-        if (m_pages[i] == pPage) {
-            return i;
-        }
-    }
-    return -1;
-}
-int CPropertySheet::SetActivePage(int nPage) {
-    if (m_hWnd) {
-        return PropSheet_SetCurSel(m_hWnd, nullptr, nPage);
-    }
-    if (nPage >= 0 && nPage < m_nPageCount) {
-        m_nActivePage = nPage;
-        return TRUE;
-    }
-    return FALSE;
-}
-int CPropertySheet::SetActivePage(CPropertyPage* pPage) {
-    int nIndex = GetPageIndex(pPage);
-    if (nIndex >= 0) {
-        return SetActivePage(nIndex);
-    }
-    return FALSE;
-}
-void CPropertySheet::SetTitle(const wchar_t* lpszText, unsigned int nStyle) {
-    m_pszCaption = lpszText;
-    if (m_hWnd) {
-        PropSheet_SetTitle(m_hWnd, nStyle, lpszText);
-    }
-}
-void CPropertySheet::SetWizardMode() {
-    m_bWizardMode = TRUE;
-}
-void CPropertySheet::SetWizardButtons(unsigned long dwFlags) {
-    if (m_hWnd) {
-        ::SendMessageW(m_hWnd, PSM_SETWIZBUTTONS, 0, (LPARAM)dwFlags);
-    }
-}
-void CPropertySheet::SetFinishText(const wchar_t* lpszText) {
-    if (m_hWnd) {
-        ::SendMessageW(m_hWnd, PSM_SETFINISHTEXT, 0, (LPARAM)lpszText);
-    }
-}
-void CPropertySheet::AddPage(CPropertyPage* pPage) {
-    if (m_nPageCount < 16 && pPage) {
-        m_pages[m_nPageCount++] = pPage;
-        // If sheet is already created, add page dynamically
-        if (m_hWnd && pPage->m_lpszTemplateName) {
-            PROPSHEETPAGEW psp = {};
-            psp.dwSize = sizeof(psp);
-            psp.dwFlags = PSP_DLGINDIRECT;
-            psp.hInstance = AfxGetInstanceHandle();
-            psp.pszTemplate = pPage->m_lpszTemplateName;
-            psp.pfnDlgProc = PropPageDlgProc;
-            psp.lParam = reinterpret_cast<LPARAM>(pPage);
-            HPROPSHEETPAGE hPage = CreatePropertySheetPageW(&psp);
-            if (hPage) {
-                PropSheet_AddPage(m_hWnd, hPage);
-            }
-        }
-    }
-}
-void CPropertySheet::RemovePage(CPropertyPage* pPage) {
-    int nIndex = GetPageIndex(pPage);
-    if (nIndex >= 0) {
-        RemovePage(nIndex);
-    }
-}
-void CPropertySheet::RemovePage(int nPage) {
-    if (nPage >= 0 && nPage < m_nPageCount) {
-        if (m_hWnd) {
-            PropSheet_RemovePage(m_hWnd, nPage, nullptr);
-        }
-        // Shift pages down
-        for (int i = nPage; i < m_nPageCount - 1; i++) {
-            m_pages[i] = m_pages[i + 1];
-        }
-        m_pages[--m_nPageCount] = nullptr;
-    }
-}
-void CPropertySheet::PressButton(int nButton) {
-    if (m_hWnd) {
-        ::PostMessageW(m_hWnd, PSM_PRESSBUTTON, (WPARAM)nButton, 0);
-    }
-}
-void CPropertySheet::EndDialog(int nEndID) {
-    if (m_hWnd) {
-        // For modal property sheets, post a message to close
-        if (nEndID == IDOK) {
-            ::PostMessageW(m_hWnd, PSM_PRESSBUTTON, (WPARAM)PSBTN_OK, 0);
-        } else {
-            ::PostMessageW(m_hWnd, PSM_PRESSBUTTON, (WPARAM)PSBTN_CANCEL, 0);
-        }
-    }
-}
-intptr_t CPropertySheet::DoModal() {
-    if (m_nPageCount == 0) {
-        return -1;
-    }
-
-    HINSTANCE hInst = AfxGetInstanceHandle();
-    if (!hInst) {
-        hInst = GetModuleHandle(nullptr);
-    }
-
-    // Build array of PROPSHEETPAGE structures
-    PROPSHEETPAGEW* pPages = new PROPSHEETPAGEW[m_nPageCount];
-    memset(pPages, 0, sizeof(PROPSHEETPAGEW) * m_nPageCount);
-
-    for (int i = 0; i < m_nPageCount; i++) {
-        pPages[i].dwSize = sizeof(PROPSHEETPAGEW);
-        pPages[i].dwFlags = 0;
-        pPages[i].hInstance = hInst;
-        pPages[i].pszTemplate = m_pages[i]->m_lpszTemplateName;
-        pPages[i].pfnDlgProc = PropPageDlgProc;
-        pPages[i].lParam = reinterpret_cast<LPARAM>(m_pages[i]);
-    }
-
-    // Build property sheet header
-    PROPSHEETHEADERW psh = {};
-    psh.dwSize = sizeof(psh);
-    psh.dwFlags = PSH_PROPSHEETPAGE | PSH_USECALLBACK;
-    if (m_bWizardMode) {
-        psh.dwFlags |= PSH_WIZARD;
-    }
-    psh.hwndParent = m_pParentWnd ? m_pParentWnd->m_hWnd : nullptr;
-    psh.hInstance = hInst;
-    psh.pszCaption = m_pszCaption;
-    psh.nPages = m_nPageCount;
-    psh.nStartPage = m_nActivePage;
-    psh.ppsp = pPages;
-    psh.pfnCallback = PropSheetCallback;
-
-    // Show the property sheet
-    g_pendingPropertySheet = this;
-    INT_PTR nResult = PropertySheetW(&psh);
-    g_pendingPropertySheet = nullptr;
-    for (auto it = g_propertySheetMap.begin(); it != g_propertySheetMap.end();) {
-        if (it->second == this) it = g_propertySheetMap.erase(it); else ++it;
-    }
-
-    delete[] pPages;
-
-    // Convert result: positive = IDOK, 0 = IDCANCEL, negative = error
-    if (nResult > 0) {
-        return IDOK;
-    } else if (nResult == 0) {
-        return IDCANCEL;
-    }
-    return -1;
-}
-int CPropertySheet::Create(CWnd* pParentWnd, unsigned long dwStyle, unsigned long dwExStyle) {
-    if (m_nPageCount == 0) {
-        return FALSE;
-    }
-
-    HINSTANCE hInst = AfxGetInstanceHandle();
-    if (!hInst) {
-        hInst = GetModuleHandle(nullptr);
-    }
-
-    // Build array of PROPSHEETPAGE structures
-    PROPSHEETPAGEW* pPages = new PROPSHEETPAGEW[m_nPageCount];
-    memset(pPages, 0, sizeof(PROPSHEETPAGEW) * m_nPageCount);
-
-    for (int i = 0; i < m_nPageCount; i++) {
-        pPages[i].dwSize = sizeof(PROPSHEETPAGEW);
-        pPages[i].dwFlags = 0;
-        pPages[i].hInstance = hInst;
-        pPages[i].pszTemplate = m_pages[i]->m_lpszTemplateName;
-        pPages[i].pfnDlgProc = PropPageDlgProc;
-        pPages[i].lParam = reinterpret_cast<LPARAM>(m_pages[i]);
-    }
-
-    // Build property sheet header for modeless
-    PROPSHEETHEADERW psh = {};
-    psh.dwSize = sizeof(psh);
-    psh.dwFlags = PSH_PROPSHEETPAGE | PSH_MODELESS | PSH_USECALLBACK;
-    if (m_bWizardMode) {
-        psh.dwFlags |= PSH_WIZARD;
-    }
-    psh.hwndParent = pParentWnd ? pParentWnd->m_hWnd : nullptr;
-    psh.hInstance = hInst;
-    psh.pszCaption = m_pszCaption;
-    psh.nPages = m_nPageCount;
-    psh.nStartPage = m_nActivePage;
-    psh.ppsp = pPages;
-    psh.pfnCallback = PropSheetCallback;
-
-    // Create the modeless property sheet
-    g_pendingPropertySheet = this;
-    m_hWnd = (HWND)PropertySheetW(&psh);
-    g_pendingPropertySheet = nullptr;
-    m_pParentWnd = pParentWnd;
-
-    if (m_hWnd) {
-        if (dwStyle != 0xFFFFFFFFUL) ::SetWindowLongPtrW(m_hWnd, GWL_STYLE, static_cast<LONG_PTR>(dwStyle));
-        if (dwExStyle != 0) ::SetWindowLongPtrW(m_hWnd, GWL_EXSTYLE, static_cast<LONG_PTR>(dwExStyle));
-        if (dwStyle != 0xFFFFFFFFUL || dwExStyle != 0) {
-            ::SetWindowPos(m_hWnd, nullptr, 0, 0, 0, 0,
-                           SWP_NOMOVE | SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE | SWP_FRAMECHANGED);
-        }
-    }
-
-    delete[] pPages;
-
-    return m_hWnd != nullptr;
-}
-int CPropertySheet::OnInitDialog() {
+BOOL CPropertySheet::SetActivePage(int page) {
+    if (m_hWnd) return PropSheet_SetCurSel(m_hWnd, nullptr, page);
+    m_psh.nStartPage = static_cast<UINT>(page);
     return TRUE;
 }
-void CPropertySheet::OnPageChanged() {
-    // Default: do nothing
+BOOL CPropertySheet::SetActivePage(CPropertyPage* page) {
+    int index = GetPageIndex(page);
+    return index >= 0 && SetActivePage(index);
+}
+void CPropertySheet::SetTitle(LPCWSTR text, UINT style) {
+    m_strCaption = text ? text : L"";
+    m_psh.pszCaption = m_strCaption.GetString();
+    m_psh.dwFlags = (m_psh.dwFlags & ~PSH_PROPTITLE) | (style & PSH_PROPTITLE);
+    if (m_hWnd) PropSheet_SetTitle(m_hWnd, style, m_psh.pszCaption);
+}
+void CPropertySheet::SetWizardMode() { m_psh.dwFlags |= PSH_WIZARD; }
+void CPropertySheet::SetWizardButtons(DWORD flags) {
+    if (m_hWnd) ::PostMessageW(m_hWnd, PSM_SETWIZBUTTONS, 0, flags);
+}
+void CPropertySheet::SetFinishText(LPCWSTR text) {
+    if (m_hWnd) PropSheet_SetFinishText(m_hWnd, text);
+}
+void CPropertySheet::AddPage(CPropertyPage* page) {
+    if (!page || !page->m_pPSP) AfxThrowInvalidArgException();
+    if (m_hWnd) {
+        const auto size = page->m_pPSP->dwSize;
+        if (size < PROPSHEETPAGEW_V1_SIZE) AfxThrowInvalidArgException();
+        std::unique_ptr<BYTE[]> copy(new BYTE[size]);
+        std::memcpy(copy.get(), page->m_pPSP, size);
+        auto* prepared = reinterpret_cast<PROPSHEETPAGEW*>(copy.get());
+        page->PreProcessPageTemplate(*prepared, IsWizard(m_psh));
+        HPROPSHEETPAGE handle = ::CreatePropertySheetPageW(prepared);
+        if (!handle) return;
+        if (!PropSheet_AddPage(m_hWnd, handle)) {
+            ::DestroyPropertySheetPage(handle);
+            return;
+        }
+    }
+    m_pages.Add(page);
+}
+void CPropertySheet::RemovePage(CPropertyPage* page) {
+    int index = GetPageIndex(page);
+    if (index >= 0) RemovePage(index);
+}
+void CPropertySheet::RemovePage(int page) {
+    if (page < 0 || page >= m_pages.GetCount()) return;
+    if (m_hWnd) PropSheet_RemovePage(m_hWnd, page, nullptr);
+    m_pages.RemoveAt(page);
+}
+void CPropertySheet::PressButton(int button) {
+    if (button == PSBTN_FINISH) m_nModalResult = 0x3025; // ID_WIZFINISH
+    if (m_hWnd) ::SendMessageW(m_hWnd, PSM_PRESSBUTTON, button, 0);
+}
+void CPropertySheet::EndDialog(int result) {
+    if (!m_hWnd) return;
+    EndModalLoop(result);
+    ::PostMessageW(m_hWnd, PSM_PRESSBUTTON, PSBTN_CANCEL, 0);
+}
+INT_PTR CPropertySheet::DoModal() {
+    if (m_hWnd || m_pages.IsEmpty()) return -1;
+    if (m_psh.dwFlags & PSH_AEROWIZARD) return ShowSheet(this, false, m_pParentWnd);
+    struct ModalOwner {
+        HWND owner;
+        bool enable;
+        explicit ModalOwner(HWND hwnd) : owner(hwnd), enable(hwnd && ::IsWindowEnabled(hwnd)) {
+            if (enable) ::EnableWindow(owner, FALSE);
+        }
+        ~ModalOwner() {
+            if (enable && ::IsWindow(owner)) {
+                ::EnableWindow(owner, TRUE);
+                ::SetActiveWindow(owner);
+            }
+        }
+    } owner(m_pParentWnd ? m_pParentWnd->GetSafeHwnd() : ::GetActiveWindow());
+    m_nModalResult = 0;
+    m_nFlags |= openmfc::detail::wfContinueModal;
+    INT_PTR created = ShowSheet(this, false, m_pParentWnd);
+    INT_PTR result = m_nModalResult;
+    if (created == 0 || created == -1) result = -1;
+    else if (ContinueModal()) {
+        DWORD flags = openmfc::detail::mlfShowOnIdle;
+        if (GetStyle() & DS_NOIDLEMSG) flags |= openmfc::detail::mlfNoIdleMessage;
+        result = RunModalLoop(flags);
+    }
+    m_nFlags &= ~(openmfc::detail::wfContinueModal | openmfc::detail::wfModalLoop);
+    if (m_hWnd) DestroyWindow();
+    return result;
+}
+BOOL CPropertySheet::Create(CWnd* parent, DWORD style, DWORD exStyle) {
+    if (parent) m_pParentWnd = parent;
+    INT_PTR result = ShowSheet(this, true, m_pParentWnd);
+    if (result == 0 || result == -1) return FALSE;
+    if (!m_hWnd) return FALSE;
+    if (style != 0xffffffff) ::SetWindowLongPtrW(m_hWnd, GWL_STYLE, style);
+    if (exStyle) ::SetWindowLongPtrW(m_hWnd, GWL_EXSTYLE, exStyle);
+    if (style != 0xffffffff || exStyle) {
+        UINT flags = SWP_NOMOVE | SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE | SWP_FRAMECHANGED;
+        if (style != 0xffffffff) flags |= (style & WS_VISIBLE) ? SWP_SHOWWINDOW : SWP_HIDEWINDOW;
+        ::SetWindowPos(m_hWnd, nullptr, 0, 0, 0, 0, flags);
+    }
+    return TRUE;
+}
+BOOL CPropertySheet::OnInitDialog() {
+    RECT bounds{};
+    if (m_hWnd && ::GetWindowRect(m_hWnd, &bounds)) {
+        m_sizeMin = {bounds.right - bounds.left, bounds.bottom - bounds.top};
+        impl__EnableStackedTabs_CPropertySheet__QEAAXH_Z(this, m_bStacked);
+    }
+    return TRUE;
+}
+BOOL CPropertySheet::OnCmdMsg(UINT id, int code, void* extra, AFX_CMDHANDLERINFO* info) {
+    return impl__OnCmdMsg_CPropertySheet__UEAAHIHPEAXPEAUAFX_CMDHANDLERINFO___Z(this, id, code, extra, info);
+}
+BOOL CPropertySheet::OnCommand(WPARAM wParam, LPARAM lParam) {
+    return impl__OnCommand_CPropertySheet__UEAAH_K_J_Z(this, wParam, lParam);
+}
+BOOL CPropertySheet::ContinueModal() {
+    return impl__ContinueModal_CPropertySheet__UEAAHXZ(this);
+}
+BOOL CPropertySheet::PreTranslateMessage(MSG* message) {
+    return impl__PreTranslateMessage_CPropertySheet__UEAAHPEAUtagMSG___Z(this, message);
 }

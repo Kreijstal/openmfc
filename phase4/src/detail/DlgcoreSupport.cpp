@@ -9,77 +9,30 @@ IMPLEMENT_DYNAMIC(CPropertyPage, CDialog)
 IMPLEMENT_DYNAMIC(CPropertySheet, CWnd)
 INT_PTR CALLBACK PropPageDlgProc(HWND hDlg, UINT message, WPARAM wParam, LPARAM lParam)
 {
-    CPropertyPage* pPage = nullptr;
-
     if (message == WM_INITDIALOG) {
-        // lParam is PROPSHEETPAGE*
-        PROPSHEETPAGEW* psp = reinterpret_cast<PROPSHEETPAGEW*>(lParam);
-        if (psp) {
-            pPage = reinterpret_cast<CPropertyPage*>(psp->lParam);
-            if (pPage) {
-                pPage->m_hWnd = hDlg;
-                SetWindowLongPtrW(hDlg, DWLP_USER, reinterpret_cast<LONG_PTR>(pPage));
-            }
-        }
-        if (pPage) {
-            return pPage->OnInitDialog() ? TRUE : FALSE;
-        }
-        return TRUE;
+        auto* psp = reinterpret_cast<const PROPSHEETPAGEW*>(lParam);
+        auto* page = psp ? reinterpret_cast<CPropertyPage*>(psp->lParam) : nullptr;
+        if (!page || !page->Attach(hDlg)) return FALSE;
+        ::SetWindowLongPtrW(hDlg, DWLP_USER, reinterpret_cast<LONG_PTR>(page));
+        return page->OnInitDialog();
     }
-
-    pPage = reinterpret_cast<CPropertyPage*>(GetWindowLongPtrW(hDlg, DWLP_USER));
-    if (!pPage) {
+    auto* page = reinterpret_cast<CPropertyPage*>(::GetWindowLongPtrW(hDlg, DWLP_USER));
+    if (!page || page->m_hWnd != hDlg) return FALSE;
+    if (message == WM_NCDESTROY) {
+        ::SetWindowLongPtrW(hDlg, DWLP_USER, 0);
+        page->Detach();
         return FALSE;
     }
-
-    switch (message) {
-    case WM_NOTIFY: {
-        NMHDR* pnmh = reinterpret_cast<NMHDR*>(lParam);
-        switch (pnmh->code) {
-        case PSN_SETACTIVE:
-            SetWindowLongPtrW(hDlg, DWLP_MSGRESULT, pPage->OnSetActive() ? 0 : -1);
-            return TRUE;
-        case PSN_KILLACTIVE:
-            SetWindowLongPtrW(hDlg, DWLP_MSGRESULT, pPage->OnKillActive() ? FALSE : TRUE);
-            return TRUE;
-        case PSN_APPLY:
-            SetWindowLongPtrW(hDlg, DWLP_MSGRESULT, pPage->OnApply() ? PSNRET_NOERROR : PSNRET_INVALID);
-            return TRUE;
-        case PSN_RESET:
-            pPage->OnReset();
-            return TRUE;
-        case PSN_QUERYCANCEL:
-            SetWindowLongPtrW(hDlg, DWLP_MSGRESULT, pPage->OnQueryCancel() ? FALSE : TRUE);
-            return TRUE;
-        case PSN_WIZBACK:
-            SetWindowLongPtrW(hDlg, DWLP_MSGRESULT, pPage->OnWizardBack());
-            return TRUE;
-        case PSN_WIZNEXT:
-            SetWindowLongPtrW(hDlg, DWLP_MSGRESULT, pPage->OnWizardNext());
-            return TRUE;
-        case PSN_WIZFINISH:
-            SetWindowLongPtrW(hDlg, DWLP_MSGRESULT, pPage->OnWizardFinish() ? FALSE : TRUE);
-            return TRUE;
-        }
-        break;
-    }
-    case WM_COMMAND:
-        if (LOWORD(wParam) == IDOK) {
-            pPage->OnOK();
-            return TRUE;
-        } else if (LOWORD(wParam) == IDCANCEL) {
-            pPage->OnCancel();
-            return TRUE;
-        }
-        break;
-    }
-
-    return FALSE;
+    LRESULT result = 0;
+    if (!page->OnWndMsg(message, wParam, lParam, &result)) return FALSE;
+    // These messages return the result directly from the dialog procedure.
+    if ((message >= WM_CTLCOLORMSGBOX && message <= WM_CTLCOLORSTATIC) ||
+        message == WM_CHARTOITEM || message == WM_VKEYTOITEM ||
+        message == WM_COMPAREITEM || message == WM_QUERYDRAGICON) return result;
+    ::SetWindowLongPtrW(hDlg, DWLP_MSGRESULT, result);
+    return TRUE;
 }
 namespace openmfc { namespace detail { namespace dlgcore {
-std::map<CPropertyPage*, PROPSHEETPAGEW> g_propertyPagePspMap;
-std::map<HWND, CPropertySheet*> g_propertySheetMap;
-std::map<CPropertySheet*, CString> g_propertySheetCaptions;
 thread_local CPropertySheet* g_pendingPropertySheet = nullptr;
 const AFX_MSGMAP* EmptyMessageMap_Dlgcore() {
     static const AFX_MSGMAP_ENTRY entries[] = {{0, 0, 0, 0, 0, nullptr}};
@@ -89,12 +42,6 @@ const AFX_MSGMAP* EmptyMessageMap_Dlgcore() {
 std::map<CDialogEx*, CDialogExBackgroundState> g_dialogExBackgroundState;
 CDialogExAccess* DialogExAccess(CDialogEx* pThis) {
     return static_cast<CDialogExAccess*>(pThis);
-}
-CPropertyPageAccess* PropertyPageAccess(CPropertyPage* pThis) {
-    return static_cast<CPropertyPageAccess*>(pThis);
-}
-CPropertySheetAccess* PropertySheetAccess(CPropertySheet* pThis) {
-    return static_cast<CPropertySheetAccess*>(pThis);
 }
 // Symbol: ??0CDialogEx@@QEAA@XZ
 extern "C" void* MS_ABI impl___0CDialogEx__QEAA_XZ(CDialogEx* pThis) {
@@ -167,13 +114,23 @@ extern "C" void MS_ABI impl__SetDlgItemText_CWnd__QEAAXHPEB_W_Z(
         ::SetWindowTextW(hCtrl, lpszString ? lpszString : L"");
     }
 }
-int CALLBACK PropSheetCallback(HWND hDlg, UINT message, LPARAM lParam) {
-    (void)lParam;
-    if (message == PSCB_INITIALIZED) {
-        if (g_pendingPropertySheet) {
-            g_pendingPropertySheet->m_hWnd = hDlg;
-            g_propertySheetMap[hDlg] = g_pendingPropertySheet;
-        }
+static LRESULT CALLBACK SheetSubclass(HWND hwnd, UINT message, WPARAM wParam,
+                                      LPARAM lParam, UINT_PTR id, DWORD_PTR data) {
+    auto* sheet = reinterpret_cast<CPropertySheet*>(data);
+    if (message == WM_NCDESTROY) {
+        ::RemoveWindowSubclass(hwnd, SheetSubclass, id);
+        if (sheet->m_hWnd == hwnd) sheet->Detach();
+    } else if (sheet->m_hWnd == hwnd) {
+        LRESULT result = 0;
+        if (sheet->OnWndMsg(message, wParam, lParam, &result)) return result;
+    }
+    return ::DefSubclassProc(hwnd, message, wParam, lParam);
+}
+int CALLBACK PropSheetCallback(HWND hDlg, UINT message, LPARAM) {
+    auto* sheet = g_pendingPropertySheet;
+    if (message == PSCB_INITIALIZED && sheet && sheet->Attach(hDlg)) {
+        ::SetWindowSubclass(hDlg, SheetSubclass, 0, reinterpret_cast<DWORD_PTR>(sheet));
+        if (!(sheet->m_psh.dwFlags & PSH_MODELESS)) sheet->OnInitDialog();
     }
     return 0;
 }
