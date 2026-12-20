@@ -34,6 +34,43 @@ struct Document : COleDocument {
                 STGM_SHARE_EXCLUSIVE | STGM_READWRITE, 0, &m_lpRootStg)));
     }
 
+    void printDevice(COleClientItem& item) {
+        PRINTDLGW dialog{};
+        dialog.lStructSize = sizeof(dialog);
+        static const WCHAR devices[] = L"Driver\0Printer\0Port\0";
+        dialog.hDevNames = GlobalAlloc(GHND, sizeof(DEVNAMES) + sizeof(devices));
+        dialog.hDevMode = GlobalAlloc(GHND, sizeof(DEVMODEW) + 2);
+        auto* names = static_cast<DEVNAMES*>(GlobalLock(dialog.hDevNames));
+        names->wDriverOffset = sizeof(DEVNAMES) / sizeof(WCHAR);
+        names->wDeviceOffset = names->wDriverOffset + 7;
+        names->wOutputOffset = names->wDeviceOffset + 8;
+        std::memcpy(names + 1, devices, sizeof(devices));
+        GlobalUnlock(dialog.hDevNames);
+        auto* mode = static_cast<DEVMODEW*>(GlobalLock(dialog.hDevMode));
+        mode->dmSize = sizeof(DEVMODEW);
+        mode->dmDriverExtra = 2;
+        mode->dmOrientation = DMORIENT_LANDSCAPE;
+        *reinterpret_cast<WORD*>(mode + 1) = 0x55aa;
+        GlobalUnlock(dialog.hDevMode);
+        CHECK(ApplyPrintDevice(&dialog));
+        CHECK(m_ptd && m_ptd->tdDriverNameOffset == sizeof(DVTARGETDEVICE));
+        if (m_ptd) {
+            auto* start = reinterpret_cast<const BYTE*>(m_ptd);
+            CHECK(!wcscmp(reinterpret_cast<LPCWSTR>(start + m_ptd->tdDriverNameOffset), L"Driver"));
+            CHECK(!wcscmp(reinterpret_cast<LPCWSTR>(start + m_ptd->tdDeviceNameOffset), L"Printer"));
+            CHECK(!wcscmp(reinterpret_cast<LPCWSTR>(start + m_ptd->tdPortNameOffset), L"Port"));
+            auto* copy = reinterpret_cast<const DEVMODEW*>(start + m_ptd->tdExtDevmodeOffset);
+            CHECK(copy->dmOrientation == DMORIENT_LANDSCAPE && copy->dmDriverExtra == 2);
+            CHECK(*reinterpret_cast<const WORD*>(copy + 1) == 0x55aa);
+            CHECK(item.SetPrintDevice(m_ptd));
+        }
+        CHECK(item.SetPrintDevice(&dialog));
+        CHECK(item.SetPrintDevice(static_cast<const DVTARGETDEVICE*>(nullptr)));
+        CHECK(ApplyPrintDevice(static_cast<const PRINTDLGW*>(nullptr)) && !m_ptd);
+        CHECK(!GlobalFree(dialog.hDevNames));
+        CHECK(!GlobalFree(dialog.hDevMode));
+    }
+
     void checkList(COleClientItem* item) {
         CHECK(m_docItemList.GetCount() == (item ? 1 : 0));
         POSITION pos = GetStartPosition();
@@ -100,6 +137,31 @@ struct Item : COleClientItem {
         ReleaseStgMedium(&medium);
     }
 
+    void clipboard() {
+        COleDataSource source;
+        POINT offset{17, 7};
+        SIZE size{10, 30};
+        GetClipboardData(&source, FALSE, &offset, &size);
+        auto* data = static_cast<IDataObject*>(source.GetInterface(&IID_IDataObject));
+        CHECK(data);
+        if (!data) return;
+        FORMATETC format{static_cast<CLIPFORMAT>(RegisterClipboardFormatW(L"Object Descriptor")),
+                         nullptr, DVASPECT_CONTENT, -1, TYMED_HGLOBAL};
+        STGMEDIUM medium{};
+        CHECK(data->GetData(&format, &medium) == S_OK && medium.tymed == TYMED_HGLOBAL);
+        if (medium.tymed == TYMED_HGLOBAL) {
+            auto* descriptor = static_cast<OBJECTDESCRIPTOR*>(GlobalLock(medium.hGlobal));
+            CHECK(descriptor && descriptor->clsid == CLSID_StaticDib);
+            CHECK(descriptor && descriptor->pointl.x > descriptor->pointl.y);
+            CHECK(descriptor && descriptor->sizel.cy > descriptor->sizel.cx);
+            GlobalUnlock(medium.hGlobal);
+            ReleaseStgMedium(&medium);
+        }
+        format.cfFormat = static_cast<CLIPFORMAT>(RegisterClipboardFormatW(L"Embedded Object"));
+        format.tymed = TYMED_ISTORAGE;
+        CHECK(data->QueryGetData(&format) == S_OK);
+    }
+
     void checkCommit(bool compound) {
         CHECK(!!m_bNeedCommit == compound);
         IStorage* previous = m_lpStorage;
@@ -127,6 +189,47 @@ struct Item : COleClientItem {
         CHECK(m_lpStorage && m_lpObject && m_lpViewObject && m_nItemState == 1);
     }
 };
+
+void registryIcon() {
+    // Limit the temporary class registration to this process.
+    WCHAR path[128];
+    swprintf_s(path, L"Software\\OpenMfcIconTest-%lu", GetCurrentProcessId());
+    HKEY temporary = nullptr;
+    DWORD created = 0;
+    CHECK(RegCreateKeyExW(HKEY_CURRENT_USER, path, 0, nullptr, REG_OPTION_VOLATILE,
+                         KEY_ALL_ACCESS, nullptr, &temporary, &created) == ERROR_SUCCESS);
+    if (!temporary) return;
+    if (created != REG_CREATED_NEW_KEY) {
+        RegCloseKey(temporary);
+        CHECK(false);
+        return;
+    }
+    const auto status = RegOverridePredefKey(HKEY_CLASSES_ROOT, temporary);
+    CHECK(status == ERROR_SUCCESS);
+    if (status == ERROR_SUCCESS) {
+        CLSID id{};
+        CHECK(SUCCEEDED(CoCreateGuid(&id)));
+        WCHAR guid[40], subkey[100], location[MAX_PATH];
+        StringFromGUID2(id, guid, _countof(guid));
+        swprintf_s(subkey, L"CLSID\\%s\\DefaultIcon", guid);
+        HKEY key = nullptr;
+        CHECK(RegCreateKeyExW(temporary, subkey, 0, nullptr, REG_OPTION_VOLATILE, KEY_WRITE,
+                             nullptr, &key, nullptr) == ERROR_SUCCESS);
+        if (key) {
+            GetSystemDirectoryW(location, MAX_PATH);
+            wcscat_s(location, L"\\shell32.dll,0");
+            CHECK(RegSetValueExW(key, nullptr, 0, REG_SZ, reinterpret_cast<BYTE*>(location),
+                                DWORD((wcslen(location) + 1) * sizeof(WCHAR))) == ERROR_SUCCESS);
+            RegCloseKey(key);
+            HICON icon = COleClientItem::GetIconFromRegistry(id);
+            CHECK(icon != nullptr);
+            if (icon) DestroyIcon(icon);
+        }
+        CHECK(RegOverridePredefKey(HKEY_CLASSES_ROOT, nullptr) == ERROR_SUCCESS);
+    }
+    RegCloseKey(temporary);
+    CHECK(RegDeleteTreeW(HKEY_CURRENT_USER, path) == ERROR_SUCCESS);
+}
 
 void roundTrip(bool compound, bool forceFlat) {
     Document doc(compound);
@@ -172,12 +275,15 @@ void roundTrip(bool compound, bool forceFlat) {
 int main() {
     if (!AfxWinInit(GetModuleHandle(nullptr), nullptr, GetCommandLine(), 0) || FAILED(OleInitialize(nullptr)))
         return 2;
+    registryIcon();
     for (int i = 0; i < 4; ++i) {
         try {
             if (i == 3) {
                 Document doc(true);
                 Item item(&doc);
                 item.create(true);
+                doc.printDevice(item);
+                item.clipboard();
                 item.saveAs(doc, FALSE);
                 item.saveAs(doc, TRUE);
             } else {

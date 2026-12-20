@@ -16,6 +16,7 @@
 #define OPENMFC_APPCORE_IMPL
 
 #include "detail/OlecoreSupport.h"
+#include "detail/OlePrintDevice.h"
 #include <cstdlib>
 
 #if defined(__GNUC__) && !defined(__clang__)
@@ -320,63 +321,7 @@ DVTARGETDEVICE* OleCopyTargetDevice(const DVTARGETDEVICE* ptd) {
     if (ptd->tdSize) std::memcpy(ptdNew, ptd, ptd->tdSize);
     return ptdNew;
 }
-// _AfxOleCreateTargetDevice(LPDEVNAMES, LPDEVMODEW) (mfc140u 0x26031c): build a
-// DVTARGETDEVICE holding the driver/device/port names and the DEVMODE.
-// Retail's wcscpy_s result handling (the three `cmp $0xc / cmp $0x50` pairs):
-// 0 and STRUNCATE (0x50) continue, ENOMEM (0xc) is AfxThrowMemoryException
-// (0x2276c0), anything else AfxThrowInvalidArgException (0x227720).
-void CheckWcscpyResult(int err) {
-    if (err == 0 || err == 0x50 /*STRUNCATE*/) return;
-    if (err == 0xc /*ENOMEM*/) impl__AfxThrowMemoryException__YAXXZ();
-    impl__AfxThrowInvalidArgException__YAXXZ();
-}
-DVTARGETDEVICE* OleCreateTargetDevice(const DEVNAMES* lpDevNames, const DEVMODEW* lpDevMode) {
-    const wchar_t* base = reinterpret_cast<const wchar_t*>(lpDevNames);
-    const wchar_t* lpszDriver = lpDevNames->wDriverOffset ? base + lpDevNames->wDriverOffset : nullptr;
-    const wchar_t* lpszDevice = lpDevNames->wDeviceOffset ? base + lpDevNames->wDeviceOffset : nullptr;
-    const wchar_t* lpszPort   = lpDevNames->wOutputOffset ? base + lpDevNames->wOutputOffset : nullptr;
-    if (!lpszDriver || !lpszDevice || !lpszPort) impl__AfxThrowInvalidArgException__YAXXZ();
-    if (!lpDevMode) impl__AfxThrowInvalidArgException__YAXXZ();
-    const unsigned int cbDriver = static_cast<unsigned int>((std::wcslen(lpszDriver) + 1) * sizeof(wchar_t));
-    const unsigned int cbDevice = static_cast<unsigned int>((std::wcslen(lpszDevice) + 1) * sizeof(wchar_t));
-    const unsigned int cbPort   = static_cast<unsigned int>((std::wcslen(lpszPort) + 1) * sizeof(wchar_t));
-    const unsigned int cbTotal  = 0x10 /*sizeof(DVTARGETDEVICE) header*/ + lpDevMode->dmSize +
-                                  lpDevMode->dmDriverExtra + cbDriver + cbDevice + cbPort;
-    DVTARGETDEVICE* ptd = static_cast<DVTARGETDEVICE*>(::CoTaskMemAlloc(cbTotal));
-    if (!ptd) return nullptr;
-    ptd->tdSize = cbTotal;
-    ptd->tdDriverNameOffset = 0x10;
-    CheckWcscpyResult(::wcscpy_s(reinterpret_cast<wchar_t*>(reinterpret_cast<BYTE*>(ptd) + ptd->tdDriverNameOffset),
-                                 cbDriver / sizeof(wchar_t), lpszDriver));
-    ptd->tdDeviceNameOffset = static_cast<WORD>(ptd->tdDriverNameOffset + cbDriver);
-    CheckWcscpyResult(::wcscpy_s(reinterpret_cast<wchar_t*>(reinterpret_cast<BYTE*>(ptd) + ptd->tdDeviceNameOffset),
-                                 cbDevice / sizeof(wchar_t), lpszDevice));
-    ptd->tdPortNameOffset = static_cast<WORD>(ptd->tdDeviceNameOffset + cbDevice);
-    CheckWcscpyResult(::wcscpy_s(reinterpret_cast<wchar_t*>(reinterpret_cast<BYTE*>(ptd) + ptd->tdPortNameOffset),
-                                 cbPort / sizeof(wchar_t), lpszPort));
-    ptd->tdExtDevmodeOffset = static_cast<WORD>(ptd->tdPortNameOffset + cbPort);
-    // Retail copies sizeof(DEVMODEW) + dmDriverExtra bytes through memcpy_s
-    // and treats a destination too short for that as an invalid argument.
-    const unsigned int cbDevMode = sizeof(DEVMODEW) + lpDevMode->dmDriverExtra;
-    if (cbTotal - ptd->tdExtDevmodeOffset < cbDevMode) impl__AfxThrowInvalidArgException__YAXXZ();
-    std::memcpy(reinterpret_cast<BYTE*>(ptd) + ptd->tdExtDevmodeOffset, lpDevMode, cbDevMode);
-    return ptd;
-}
-// _AfxOleCreateTargetDevice(const PRINTDLGW*) (mfc140u 0x2605d8): lock the
-// PRINTDLG's hDevNames/hDevMode and build from them.
-DVTARGETDEVICE* OleCreateTargetDevice(const PRINTDLGW* ppd) {
-    const DEVNAMES* lpDevNames = static_cast<const DEVNAMES*>(::GlobalLock(ppd->hDevNames));
-    if (!lpDevNames) return nullptr;
-    const DEVMODEW* lpDevMode = static_cast<const DEVMODEW*>(::GlobalLock(ppd->hDevMode));
-    if (!lpDevMode) {
-        ::GlobalUnlock(ppd->hDevNames);
-        return nullptr;
-    }
-    DVTARGETDEVICE* ptd = OleCreateTargetDevice(lpDevNames, lpDevMode);
-    ::GlobalUnlock(ppd->hDevNames);
-    ::GlobalUnlock(ppd->hDevMode);
-    return ptd;
-}
+
 
 // Resource ids from the real afxres.h (OpenMFC's headers do not define them).
 const unsigned int kAFX_IDS_UNTITLED        = 0xF003;
@@ -691,10 +636,8 @@ extern "C" int MS_ABI impl__ApplyPrintDevice_COleDocument__QEAAHPEBUtagDVTARGETD
 //     return bResult;
 // Symbol: ?ApplyPrintDevice@COleDocument@@QEAAHPEBUtagPDW@@@Z
 extern "C" int MS_ABI impl__ApplyPrintDevice_COleDocument__QEAAHPEBUtagPDW___Z(COleDocument* pThis, const tagPDW* ppd) {
-    DVTARGETDEVICE* ptd = ppd ? OleCreateTargetDevice(ppd) : nullptr;
-    int bResult = impl__ApplyPrintDevice_COleDocument__QEAAHPEBUtagDVTARGETDEVICE___Z(pThis, ptd);
-    ::CoTaskMemFree(ptd);
-    return bResult;
+    auto target = openmfc::detail::storage::PrintTarget(ppd);
+    return impl__ApplyPrintDevice_COleDocument__QEAAHPEBUtagDVTARGETDEVICE___Z(pThis, target.get());
 }
 
 // COleDocument::CommitItems(BOOL, LPSTORAGE) -- mfc140u 0x254510:

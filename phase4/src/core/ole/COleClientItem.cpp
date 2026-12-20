@@ -8,6 +8,8 @@
 
 #include "detail/OlecoreSupport.h"
 #include "detail/OleStorage.h"
+#include "detail/OlePrintDevice.h"
+#include <shlwapi.h>
 #include "detail/OleClientCreation.h"
 #include "detail/CCmdTargetVirtualsSupport.h"
 #include "detail/FrameLifetimeSupport.h"
@@ -433,43 +435,63 @@ extern "C" int MS_ABI impl__CanCreateLinkFromData_COleClientItem__SAHPEBVCOleDat
 extern "C" void MS_ABI impl__GetClipboardData_COleClientItem__QEAAXPEAVCOleDataSource__HPEAUtagPOINT__PEAUtagSIZE___Z(
         COleClientItem* pThis, COleDataSource* pDataSource, int bIncludeLink,
         tagPOINT* lpOffset, tagSIZE* lpSize) {
-    (void)lpOffset; (void)lpSize;
     if (!pThis || !pDataSource) return;
-
-    STGMEDIUM medium;
-    memset(&medium, 0, sizeof(medium));
+    STGMEDIUM medium{};
+    auto cache = [&](LPCWSTR name) {
+        if (medium.tymed == TYMED_NULL) return;
+        try {
+            auto format = static_cast<CLIPFORMAT>(::RegisterClipboardFormatW(name));
+            pDataSource->CacheData(format, &medium, nullptr);
+        } catch (...) {
+            ::ReleaseStgMedium(&medium);
+            throw;
+        }
+        medium = {};
+    };
     impl__GetEmbeddedItemData_COleClientItem__IEAAXPEAUtagSTGMEDIUM___Z(pThis, &medium);
-    if (medium.tymed != TYMED_NULL && medium.tymed != 0) {
-        static const CLIPFORMAT cfEmbeddedObject =
-            (CLIPFORMAT)::RegisterClipboardFormatW(L"Embedded Object");
-        pDataSource->CacheData(cfEmbeddedObject, &medium, nullptr);
-    }
-    if (bIncludeLink) {
-        impl__AddCachedData_COleClientItem__IEAAXPEAVCOleDataSource___Z(pThis, pDataSource);
+    cache(L"Embedded Object");
+    impl__GetObjectDescriptorData_COleClientItem__IEAAXPEAUtagPOINT__PEAUtagSIZE__PEAUtagSTGMEDIUM___Z(
+        pThis, lpOffset, lpSize, &medium);
+    cache(L"Object Descriptor");
+    impl__AddCachedData_COleClientItem__IEAAXPEAVCOleDataSource___Z(pThis, pDataSource);
+    if (bIncludeLink &&
+        impl__GetLinkSourceData_COleClientItem__IEAAHPEAUtagSTGMEDIUM___Z(pThis, &medium)) {
+        cache(L"Link Source");
+        impl__GetObjectDescriptorData_COleClientItem__IEAAXPEAUtagPOINT__PEAUtagSIZE__PEAUtagSTGMEDIUM___Z(
+            pThis, lpOffset, lpSize, &medium);
+        cache(L"Link Source Descriptor");
     }
 }
 // Symbol: ?AddCachedData@COleClientItem@@IEAAXPEAVCOleDataSource@@@Z
-// Enumerates the object's advertised formats and delays-render each of them
-// through the supplied data source (matches retail's cache strategy).
 extern "C" void MS_ABI impl__AddCachedData_COleClientItem__IEAAXPEAVCOleDataSource___Z(
-        COleClientItem* pThis, COleDataSource* pDataSource) {
-    if (!pThis || !pDataSource || !pThis->m_lpObject) return;
-
-    IDataObject* pData = nullptr;
-    if (FAILED(pThis->m_lpObject->QueryInterface(
-            IID_IDataObject, reinterpret_cast<void**>(&pData)))) {
-        return;
-    }
-    IEnumFORMATETC* pEnum = nullptr;
-    if (SUCCEEDED(pData->EnumFormatEtc(DATADIR_GET, &pEnum))) {
-        FORMATETC formatEtc;
-        ULONG fetched = 0;
-        while (pEnum->Next(1, &formatEtc, &fetched) == S_OK && fetched != 0) {
-            pDataSource->DelayRenderData(formatEtc.cfFormat, &formatEtc);
+        COleClientItem* item, COleDataSource* source) {
+    if (!item || !source) return;
+    auto cache = Query<IOleCache>(item->m_lpObject);
+    auto data = Query<IDataObject>(item->m_lpObject);
+    if (!cache || !data) return;
+    IEnumSTATDATA* entries = nullptr;
+    if (cache->EnumCache(&entries) != S_OK || !entries) return;
+    Owner<IEnumSTATDATA> enumerator(entries);
+    STATDATA entry{};
+    while (enumerator->Next(1, &entry, nullptr) == S_OK) {
+        Owner<IAdviseSink> sink(entry.pAdvSink);
+        TargetDevice target(entry.formatetc.ptd);
+        STGMEDIUM medium{};
+        if (data->GetData(&entry.formatetc, &medium) != S_OK) continue;
+        // A medium that belongs to the source object may become invalid
+        // after the client item is destroyed. Only cache independent data.
+        if (medium.pUnkForRelease) {
+            ::ReleaseStgMedium(&medium);
+            continue;
         }
-        pEnum->Release();
+        try {
+            source->CacheData(entry.formatetc.cfFormat, &medium, &entry.formatetc);
+            target.release();
+        } catch (...) {
+            ::ReleaseStgMedium(&medium);
+            throw;
+        }
     }
-    pData->Release();
 }
 // Symbol: ?GetEmbeddedItemData@COleClientItem@@IEAAXPEAUtagSTGMEDIUM@@@Z
 extern "C" void MS_ABI impl__GetEmbeddedItemData_COleClientItem__IEAAXPEAUtagSTGMEDIUM___Z(
@@ -557,14 +579,19 @@ extern "C" HICON MS_ABI impl__GetIconFromRegistry_COleClientItem__QEBAPEAUHICON_
     return impl__GetIconFromRegistry_COleClientItem__SAPEAUHICON____AEAU_GUID___Z(clsid);
 }
 // Symbol: ?GetIconFromRegistry@COleClientItem@@SAPEAUHICON__@@AEAU_GUID@@@Z
-// TODO(clean-room): transcribed partially.  Retail reads the
-// HKCR\CLSID\{guid}\DefaultIcon value and loads the icon resource; the
-// clean-room registry parsing is deferred.
 extern "C" HICON MS_ABI impl__GetIconFromRegistry_COleClientItem__SAPEAUHICON____AEAU_GUID___Z(
         GUID& clsid) {
-    (void)clsid;
-    // TODO(clean-room): implement HKCR\CLSID\{guid}\DefaultIcon lookup.
-    return nullptr;
+    WCHAR id[40], key[80];
+    if (!::StringFromGUID2(clsid, id, _countof(id))) return nullptr;
+    if (swprintf_s(key, L"CLSID\\%s\\DefaultIcon", id) < 0) return nullptr;
+    WCHAR location[MAX_PATH]{};
+    DWORD bytes = sizeof(location);
+    if (::RegGetValueW(HKEY_CLASSES_ROOT, key, nullptr, RRF_RT_REG_SZ,
+                       nullptr, location, &bytes) != ERROR_SUCCESS || !location[0])
+        return nullptr;
+    const int index = ::PathParseIconLocationW(location);
+    HICON icon = nullptr;
+    return ::ExtractIconExW(location, index, &icon, nullptr, 1) == 1 ? icon : nullptr;
 }
 // Symbol: ?GetInPlaceWindow@COleClientItem@@QEAAPEAVCWnd@@XZ
 // Retail mfc140u 0x2492a0 returns the live server HWND while the item is UI active.
@@ -807,39 +834,46 @@ extern "C" void MS_ABI impl__SetLinkUpdateOptions_COleClientItem__QEAAXW4tagOLEU
     // OpenMFC header.
     (void)hr;
 }
-// COleClientItem::SetPrintDevice(const DVTARGETDEVICE*) — retail entry RVA
-// 0x24acd0 (mfc140u). The body wraps the target device in an IStream and hands
-// it to the item's storage / IOleItemContainer machinery. Target-device and
-// storage state are modeled, but this body remains a conservative failure.
 // Symbol: ?SetPrintDevice@COleClientItem@@QEAAHPEBUtagDVTARGETDEVICE@@@Z
 extern "C" int MS_ABI impl__SetPrintDevice_COleClientItem__QEAAHPEBUtagDVTARGETDEVICE___Z(
-    COleClientItem* pThis, const tagDVTARGETDEVICE* ptd)
-{
-    (void)ptd;
-    if (!pThis) return FALSE;
-    // TODO(clean-room): transcribed partially. Retail serializes the target
-    // device into a stream (CreateStreamOnHGlobal) and passes it through the
-    // item's unmodeled storage state; OpenMFC cannot reproduce that path.
-    return FALSE;
+    COleClientItem* item, const DVTARGETDEVICE* target) {
+    if (!item || !item->m_lpObject || (target && target->tdSize < offsetof(DVTARGETDEVICE, tdData)))
+        return FALSE;
+    auto cache = Query<IOleCache>(item->m_lpObject);
+    if (!cache) return FALSE;
+
+    TargetDevice previous;
+    DWORD oldConnection = 0;
+    IEnumSTATDATA* entries = nullptr;
+    if (SUCCEEDED(cache->EnumCache(&entries)) && entries) {
+        Owner<IEnumSTATDATA> enumerator(entries);
+        STATDATA entry{};
+        while (enumerator->Next(1, &entry, nullptr) == S_OK) {
+            if (entry.pAdvSink) entry.pAdvSink->Release();
+            if (entry.formatetc.ptd) {
+                previous.reset(entry.formatetc.ptd);
+                oldConnection = entry.dwConnection;
+                break;
+            }
+        }
+    }
+    if (target) {
+        if (previous && previous->tdSize == target->tdSize &&
+            !std::memcmp(previous.get(), target, target->tdSize)) return TRUE;
+        // Set up the replacement before dropping the old printer cache.
+        FORMATETC format{CF_METAFILEPICT, const_cast<DVTARGETDEVICE*>(target),
+                         DVASPECT_CONTENT, -1, TYMED_MFPICT};
+        DWORD connection = 0;
+        if (cache->Cache(&format, ADVFCACHE_ONSAVE, &connection) != S_OK) return FALSE;
+    }
+    if (previous) cache->Uncache(oldConnection);
+    return TRUE;
 }
-// COleClientItem::SetPrintDevice(const PRINTDLG*) — retail (0x24ae30):
-//     ptd = (pPD ? BuildTargetDevice(pPD) : NULL);   // helper 0x2605d8
-//     bResult = SetPrintDevice(ptd);
-//     if (ptd) CoTaskMemFree(ptd);
-//     return bResult;
-// The DVTARGETDEVICE builder and stream/IOleItemContainer path remain
-// unimplemented even though document target-device and item-storage state
-// are represented.
 // Symbol: ?SetPrintDevice@COleClientItem@@QEAAHPEBUtagPDW@@@Z
 extern "C" int MS_ABI impl__SetPrintDevice_COleClientItem__QEAAHPEBUtagPDW___Z(
-    COleClientItem* pThis, const tagPDW* pPD)
-{
-    (void)pPD;
-    if (!pThis) return FALSE;
-    // TODO(clean-room): transcribed partially. Retail converts the PRINTDLG
-    // (hDevMode/hDevNames) into a DVTARGETDEVICE (helper 0x2605d8) and
-    // forwards to SetPrintDevice(const DVTARGETDEVICE*); see that stub.
-    return FALSE;
+    COleClientItem* item, const PRINTDLGW* dialog) {
+    auto target = PrintTarget(dialog);
+    return impl__SetPrintDevice_COleClientItem__QEAAHPEBUtagDVTARGETDEVICE___Z(item, target.get());
 }
 // Symbol: ?UpdateItemType@COleClientItem@@QEAAXXZ
 extern "C" void MS_ABI impl__UpdateItemType_COleClientItem__QEAAXXZ(
