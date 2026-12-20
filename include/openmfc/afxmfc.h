@@ -1594,6 +1594,38 @@ public:
 static_assert(sizeof(CMFCButton) == 0xb20);
 static_assert(offsetof(CMFCButton, m_images) == 0x158);
 
+class CMFCMenuButton : public CMFCButton {
+public:
+    CMFCMenuButton() = default;
+    ~CMFCMenuButton() override = default;
+    CRuntimeClass* GetRuntimeClass() const override;
+    static const AFX_MSGMAP* AFXAPI GetThisMessageMap();
+    const AFX_MSGMAP* GetMessageMap() const override;
+    BOOL PreTranslateMessage(MSG* message) override;
+    CSize SizeToContent(BOOL calcOnly = FALSE) override;
+    void OnDraw(CDC* dc, const CRect& rect, UINT state) override;
+    virtual void OnShowMenu();
+    void OnKeyDown(UINT key, UINT repeat, UINT flags);
+    void OnLButtonDown(UINT flags, CPoint point);
+    void OnLButtonUp(UINT flags, CPoint point);
+    void OnLButtonDblClk(UINT flags, CPoint point);
+    void OnKillFocus(CWnd* wnd);
+    UINT OnGetDlgCode() { return DLGC_WANTARROWS; }
+    LRESULT OnInitControl(WPARAM size, LPARAM data);
+
+    BOOL m_bRightArrow = FALSE;
+    HMENU m_hMenu = nullptr;
+    int m_nMenuResult = 0;
+    BOOL m_bStayPressed = FALSE;
+    BOOL m_bOSMenu = TRUE;
+    BOOL m_bDefaultClick = FALSE;
+    BOOL m_bMenuIsActive = FALSE;
+    BOOL m_bClickOnMenu = FALSE;
+private:
+    void ReleaseButtonCapture();
+};
+static_assert(sizeof(CMFCMenuButton) == 0xb48);
+
 //=============================================================================
 // CMFCPopupMenu - Feature Pack popup menu
 //=============================================================================
