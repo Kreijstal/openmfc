@@ -6,22 +6,16 @@
 // Symbol: ??0CMFCPropertySheet@@QEAA@IPEAVCWnd@@I@Z
 extern "C" void* MS_ABI impl___0CMFCPropertySheet__QEAA_IPEAVCWnd__I_Z(
     void* pThis, unsigned int nIDCaption, CWnd* pParentWnd, unsigned int iSelectPage) {
-    (void)nIDCaption;
-    InitBase_Cmfcpropertysheet(pThis, pParentWnd, iSelectPage);
-    static_cast<CPropertySheet*>(pThis)->SetTitle(nullptr);
-    return pThis;
+    return InitBase_Cmfcpropertysheet(pThis, nIDCaption, pParentWnd, iSelectPage);
 }
 // Symbol: ??0CMFCPropertySheet@@QEAA@PEB_WPEAVCWnd@@I@Z
 extern "C" void* MS_ABI impl___0CMFCPropertySheet__QEAA_PEB_WPEAVCWnd__I_Z(
     void* pThis, const wchar_t* pszCaption, CWnd* pParentWnd, unsigned int iSelectPage) {
-    InitBase_Cmfcpropertysheet(pThis, pParentWnd, iSelectPage);
-    static_cast<CPropertySheet*>(pThis)->SetTitle(pszCaption);
-    return pThis;
+    return InitBase_Cmfcpropertysheet(pThis, pszCaption, pParentWnd, iSelectPage);
 }
 // Symbol: ??0CMFCPropertySheet@@QEAA@XZ
 extern "C" void* MS_ABI impl___0CMFCPropertySheet__QEAA_XZ(void* pThis) {
-    InitBase_Cmfcpropertysheet(pThis, nullptr, 0);
-    return pThis;
+    return InitBase_Cmfcpropertysheet(pThis);
 }
 // Symbol: ??1CMFCPropertySheet@@UEAA@XZ
 extern "C" void MS_ABI impl___1CMFCPropertySheet__UEAA_XZ(void* pThis) {

@@ -39,7 +39,6 @@ extern "C" void MS_ABI impl__RemovePage_CPropertySheet__QEAAXH_Z(CPropertySheet*
 extern "C" void MS_ABI impl__RemovePage_CPropertySheet__QEAAXPEAVCPropertyPage___Z(CPropertySheet*, CPropertyPage*);
 extern "C" int MS_ABI impl__OnInitDialog_CPropertySheet__UEAAHXZ(CPropertySheet*);
 extern "C" int MS_ABI impl__PreTranslateMessage_CPropertySheet__UEAAHPEAUtagMSG___Z(CPropertySheet*, MSG*);
-extern "C" void MS_ABI impl__CommonConstruct_CPropertySheet__QEAAXPEAVCWnd__I_Z(CPropertySheet*, CWnd*, unsigned int);
 extern "C" void MS_ABI impl___1CMFCPropertySheetCategoryInfo__UEAA_XZ(void*);
 extern "C" void* MS_ABI impl___0CMFCPropertySheetCategoryInfo__QEAA_PEB_WHHPEBV0_AEAVCMFCPropertySheet___Z(
     void*, const wchar_t*, int, int, const void*, void*);
@@ -133,10 +132,10 @@ void BuildPageListText(void* pPage, wchar_t* out, size_t cch, int fallbackIndex)
 // CPropertySheet with the given ctor args. The most-derived vtable is installed
 // at runtime through the CRuntimeClass / CreateObject path.
 namespace openmfc { namespace detail { namespace cmfcpropertysheet {
-inline void* InitBase_Cmfcpropertysheet(void* pThis, CWnd* pParentWnd, unsigned int iSelectPage) {
+template<class... Args>
+inline void* InitBase_Cmfcpropertysheet(void* pThis, Args... args) {
     std::memset(pThis, 0, kSizeof_CMFCPropertySheet);
-    auto* base = static_cast<CPropertySheet*>(pThis);
-    impl__CommonConstruct_CPropertySheet__QEAAXPEAVCWnd__I_Z(base, pParentWnd, iSelectPage);
+    ::new (pThis) CPropertySheet(args...);
     if (auto* state = GetSheetState(pThis, true)) {
         state->navBarWidth = kDefaultNavBarWidth;
     }
