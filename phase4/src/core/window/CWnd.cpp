@@ -12,6 +12,7 @@
 #include "detail/WindowHandleMapSupport.h"
 #include "detail/WindowInputSupport.h"
 #include <cstdarg>
+#include <vector>
 #include "openmfc/afxstat_.h"
 
 // Hand-written real implementations for header-defined classes that were one
@@ -988,29 +989,27 @@ void CWnd::FilterToolTipMessage(MSG* p0)
         ::SendMessageW(m_hWnd, WM_MOUSEMOVE, p0->wParam, p0->lParam);
     }
 }
-void* CWnd::FindSiteOrWnd(const COleControlSiteOrWnd* p0) const
+void* CWnd::FindSiteOrWnd(const COleControlSiteOrWnd* item) const
 {
-    if (!p0) {
-        return nullptr;
-    }
-    auto it = g_wndRuntimeStates.find(const_cast<CWnd*>(this));
-    if (it != g_wndRuntimeStates.end()) {
-        for (const auto& entry : it->second.properties) {
-            if (entry.second == p0) {
-                return entry.second;
-            }
-        }
-    }
-    return const_cast<COleControlSiteOrWnd*>(p0);
+    if (!m_pCtrlCont || !item) return nullptr;
+    return m_pCtrlCont->m_listSitesOrWnds.Find(const_cast<COleControlSiteOrWnd*>(item)).pNode;
 }
+
 void* CWnd::FindSiteOrWndWithFocus() const
 {
-    HWND hFocus = ::GetFocus();
-    if (!hFocus) {
-        return nullptr;
+    if (!m_pCtrlCont) return nullptr;
+    const auto& items = m_pCtrlCont->m_listSitesOrWnds;
+    const HWND focus = ::GetFocus();
+    for (auto pos = items.GetHeadPosition(); pos != nullptr;) {
+        const auto here = pos;
+        auto* item = static_cast<COleControlSiteOrWnd*>(items.GetNext(pos));
+        if (item && ((focus && item->GetSafeHwnd() == focus) ||
+            (item->m_pSite && item->m_pSite == m_pCtrlCont->m_pSiteFocus)))
+            return here.pNode;
     }
-    return FindSiteOrWnd(reinterpret_cast<const COleControlSiteOrWnd*>(CWnd::FromHandle(hFocus)));
+    return nullptr;
 }
+
 long CWnd::GetAccessibilityHitTest(long p0, long p1, VARIANT* p2)
 {
     if (!m_hWnd || !p2) {
@@ -1237,24 +1236,55 @@ int CWnd::GetGestureConfig(CGestureConfig* config) {
     return ::GetGestureConfig(m_hWnd, 0, 0, &count, config->m_pConfigs, sizeof(GESTURECONFIG));
 }
 
-COleControlSiteOrWnd* CWnd::GetNextDlgGroupItem(void* p0) const
-{
-    if (!m_hWnd) {
-        return nullptr;
+namespace {
+COleControlSiteOrWnd* NavigateDialog(const CWnd* host, void* start, bool previous, bool tab) {
+    if (!host->m_pCtrlCont) return nullptr;
+    const auto& list = host->m_pCtrlCont->m_listSitesOrWnds;
+    if (list.IsEmpty()) return nullptr;
+    const auto focus = start ? nullptr : host->FindSiteOrWndWithFocus();
+    std::vector<COleControlSiteOrWnd*> order;
+    INT_PTR current = -1;
+    auto pos = list.GetHeadPosition();
+    while (pos != nullptr) {
+        const auto node = pos.pNode;
+        auto* item = static_cast<COleControlSiteOrWnd*>(list.GetNext(pos));
+        if (!item) continue;
+        if (item == start || node == focus) current = static_cast<INT_PTR>(order.size());
+        order.push_back(item);
     }
-    HWND hWndStart = p0 ? static_cast<CWnd*>(p0)->m_hWnd : nullptr;
-    HWND hWndNext = ::GetNextDlgGroupItem(m_hWnd, hWndStart, TRUE);
-    return hWndNext ? reinterpret_cast<COleControlSiteOrWnd*>(CWnd::FromHandle(hWndNext)) : nullptr;
-}
-COleControlSiteOrWnd* CWnd::GetNextDlgTabItem(void* p0, int p1) const
-{
-    if (!m_hWnd) {
-        return nullptr;
+    if (current < 0) return nullptr;
+    INT_PTR first = 0, end = static_cast<INT_PTR>(order.size());
+    if (!tab) {
+        first = current;
+        while (first && !(order[first]->GetStyle() & WS_GROUP)) --first;
+        end = current + 1;
+        while (end < static_cast<INT_PTR>(order.size()) && !(order[end]->GetStyle() & WS_GROUP)) ++end;
     }
-    HWND hWndStart = p0 ? static_cast<CWnd*>(p0)->m_hWnd : nullptr;
-    HWND hWndNext = ::GetNextDlgTabItem(m_hWnd, hWndStart, p1 != FALSE);
-    return hWndNext ? reinterpret_cast<COleControlSiteOrWnd*>(CWnd::FromHandle(hWndNext)) : nullptr;
+    for (INT_PTR checked = first; checked < end; ++checked) {
+        if (previous) current = current == first ? end - 1 : current - 1;
+        else current = current + 1 == end ? first : current + 1;
+        auto* entry = order[current];
+        DWORD style = entry->GetStyle();
+        if ((style & (WS_DISABLED | WS_VISIBLE)) != WS_VISIBLE) continue;
+        if (tab && !(style & WS_TABSTOP)) continue;
+        if (!tab && entry->m_hWnd && (::SendMessageW(entry->m_hWnd, WM_GETDLGCODE, 0, 0) & DLGC_STATIC))
+            continue;
+        return entry;
+    }
+    return nullptr;
 }
+}
+
+COleControlSiteOrWnd* CWnd::GetNextDlgGroupItem(void* current) const
+{
+    return NavigateDialog(this, current, false, false);
+}
+
+COleControlSiteOrWnd* CWnd::GetNextDlgTabItem(void* current, int previous) const
+{
+    return NavigateDialog(this, current, previous != FALSE, true);
+}
+
 // Only derived dialog hosts retain OLE dialog metadata. Both CWnd base
 // implementations resolve to the null-return entry at mfc140u RVA 0x71e0.
 _AFX_OCC_DIALOG_INFO* CWnd::GetOccDialogInfo() { return nullptr; }
@@ -1270,14 +1300,9 @@ COleControlSite* CWnd::GetOleControlSite(UINT p0) const
 }
 
 
-COleControlSiteOrWnd* CWnd::GetPrevDlgGroupItem(void* p0) const
+COleControlSiteOrWnd* CWnd::GetPrevDlgGroupItem(void* current) const
 {
-    if (!m_hWnd) {
-        return nullptr;
-    }
-    HWND hWndStart = p0 ? static_cast<CWnd*>(p0)->m_hWnd : nullptr;
-    HWND hWndPrev = ::GetNextDlgGroupItem(m_hWnd, hWndStart, FALSE);
-    return hWndPrev ? reinterpret_cast<COleControlSiteOrWnd*>(CWnd::FromHandle(hWndPrev)) : nullptr;
+    return NavigateDialog(this, current, true, false);
 }
 void CWnd::GetProperty(long id, WORD type, void* result) const {
     if (m_pCtrlSite)
@@ -1286,14 +1311,12 @@ void CWnd::GetProperty(long id, WORD type, void* result) const {
 
 long CWnd::GetWindowLessChildCount()
 {
-    if (!m_hWnd) {
-        return 0;
-    }
+    if (!m_pCtrlCont) return 0;
     long count = 0;
-    for (HWND hWnd = ::GetWindow(m_hWnd, GW_CHILD); hWnd; hWnd = ::GetWindow(hWnd, GW_HWNDNEXT)) {
-        if ((::GetWindowLongPtrW(hWnd, GWL_STYLE) & WS_CLIPSIBLINGS) == 0) {
-            ++count;
-        }
+    const auto& items = m_pCtrlCont->m_listSitesOrWnds;
+    for (auto pos = items.GetHeadPosition(); pos != nullptr;) {
+        auto* item = static_cast<COleControlSiteOrWnd*>(items.GetNext(pos));
+        if (item && item->m_pSite && item->m_pSite->m_bIsWindowless) ++count;
     }
     return count;
 }

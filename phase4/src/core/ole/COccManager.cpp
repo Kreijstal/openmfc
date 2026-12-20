@@ -5,6 +5,7 @@
 #include "detail/CControlSiteFactoryMgrSupport.h"
 #include "detail/ManualSmallStubImplementationsSupport.h"
 
+#include <olectl.h>
 #include <cstddef>
 #include <cstdlib>
 #include <cstring>
@@ -44,6 +45,7 @@ extern "C" int MS_ABI impl__FillListSitesOrWnds_COleControlContainer__UEAAHPEAU_
 extern "C" void MS_ABI impl__FreezeEvents_COleControlSite__QEAAXH_Z(COleControlSite* pThis, int bFreeze);
 extern "C" unsigned long MS_ABI impl__GetDefBtnCode_COleControlSite__QEAAKXZ(COleControlSite* pThis);
 extern "C" unsigned long MS_ABI impl__GetStyle_COleControlSite__UEBAKXZ(COleControlSite* pThis);
+extern "C" void MS_ABI impl__SendMnemonic_COleControlSite__QEAAXPEAUtagMSG___Z(COleControlSite*, MSG*);
 extern "C" int MS_ABI impl__IsMatchingMnemonic_COleControlSite__QEAAHPEAUtagMSG___Z(
     COleControlSite* pThis, MSG* pMsg);
 extern "C" void MS_ABI impl__SetDefaultButton_COleControlSite__QEAAXH_Z(COleControlSite* pThis, int bDefault);
@@ -257,49 +259,12 @@ inline const WORD* DlgItemClassName(const DLGITEMTEMPLATE* pItem, int bDialogEx)
     return reinterpret_cast<const WORD*>(reinterpret_cast<const BYTE*>(pItem) + (bDialogEx ? 0x18 : 0x12));
 }
 
-// ---------------------------------------------------------------------------
-// The retail CWnd::m_pCtrlSite link (CWnd +0xd0).
-//
-// Retail stores the COleControlSite that owns a control window into that
-// window's CWnd in COleControlSite::AttachWindow, at the moment the site's
-// m_hWnd (+0x48) becomes that window's handle (see the AttachWindow
-// transcription at core/ole/COleControlSite.cpp:654).  OpenMFC's CWnd has no
-// m_pCtrlSite, so the link is recovered from the same fact: the site in the
-// PARENT window's container whose m_hWnd equals this window's handle.  The
-// parent's container is OpenMFC's stand-in for the retail CWnd::m_pCtrlCont
-// (+0xc8) and is reachable only for a permanent CWnd, so a control whose
-// parent is not a permanent OpenMFC window resolves to NULL, exactly as a
-// retail CWnd that was never attached to a site does.  Sites that have not
-// captured a window yet (m_hWnd NULL) never match.
-// ---------------------------------------------------------------------------
-COleControlSite* SiteOfWnd(const CWnd* pWnd) {
-    if (!pWnd || !pWnd->m_hWnd) {
-        return nullptr;
-    }
-    HWND hParent = ::GetParent(pWnd->m_hWnd);
-    if (!hParent) {
-        return nullptr;
-    }
-    CWnd* pParent = impl__FromHandlePermanent_CWnd__SAPEAV1_PEAUHWND_____Z(hParent);
-    if (!pParent) {
-        return nullptr;
-    }
-    COleControlContainer* pCont = impl__GetControlContainer_CWnd__QEAAPEAVCOleControlContainer__XZ(pParent);
-    if (!pCont) {
-        return nullptr;
-    }
-    void* found = nullptr;
-    return pCont->m_siteMap.Lookup(pWnd->m_hWnd, found) ? static_cast<COleControlSite*>(found) : nullptr;
+COleControlSite* SiteOfWnd(const CWnd* window) {
+    return window ? window->m_pCtrlSite : nullptr;
 }
 
-DWORD SiteMiscStatusOf(COleControlSite* pSite) {
-    DWORD dwMisc = 0;
-    if (pSite && pSite->m_lpObject) {
-        if (FAILED(pSite->m_lpObject->GetMiscStatus(DVASPECT_CONTENT, &dwMisc))) {
-            dwMisc = 0;
-        }
-    }
-    return dwMisc;
+DWORD SiteMiscStatusOf(COleControlSite* site) {
+    return site ? site->m_dwMiscStatus : 0;
 }
 
 // Stack CMemFile built and torn down through the exported thunks (the C++
@@ -714,29 +679,85 @@ extern "C" unsigned long MS_ABI impl__GetDefBtnCode_COccManager__SAKPEAVCWnd___Z
            (DLGC_DEFPUSHBUTTON | DLGC_UNDEFPUSHBUTTON);
 }
 
-// Symbol: ?IsDialogMessageW@COccManager@@UEAAHPEAVCWnd@@PEAUtagMSG@@@Z
-// Not implemented.  Retail 0x241fa0 (mfc140u) is the container-aware dialog
-// keyboard manager (~650 instructions).  It reads the focus CWnd's
-// m_pCtrlSite(+0xd0) and offers keyboard messages to that site's
-// IOleInPlaceActiveObject at site+0x90 (TranslateAccelerator, slot 5), then
-// implements Tab / arrow / mnemonic / default-button navigation over the
-// dialog's m_pCtrlCont(+0xc8)->m_listSitesOrWnds -- the retail list of
-// 24-byte COleControlSiteOrWnd records {HWND, site, bAutoRadioButton} that
-// FillListSitesOrWnds builds so that OLE sites and plain child windows share
-// one tab order -- through two unexported walkers (0x241914, 0x241990) and
-// CWnd::GetNextDlgGroupItem(COleControlSiteOrWnd*) (0x2aa1b0), the
-// container's focus site (+0xd8), and the two UI-activation helpers below.  OpenMFC's container keeps only a list
-// of COleControlSite* (no window records, no +0xd8), its site has no +0x90
-// and no CWnd has m_pCtrlSite, so the tab-order walk this body is built on
-// cannot be reproduced; substituting ::IsDialogMessage would invent
-// behaviour.  Returns FALSE (message not handled).
-// STUB: needs retail COleControlSiteOrWnd records + CWnd::m_pCtrlSite (see above).
 extern "C" int MS_ABI impl__IsDialogMessageW_COccManager__UEAAHPEAVCWnd__PEAUtagMSG___Z(
     void* pThis, CWnd* pWndDlg, MSG* lpMsg) {
-    (void)pThis;
-    (void)pWndDlg;
-    (void)lpMsg;
-    return FALSE;
+    if (!pWndDlg || !lpMsg || !pWndDlg->m_hWnd) return FALSE;
+    auto* host = pWndDlg->m_pCtrlCont;
+    if (!host) return ::IsDialogMessageW(pWndDlg->m_hWnd, lpMsg);
+    auto* active = host->m_pSiteUIActive ? host->m_pSiteUIActive : host->m_pSiteFocus;
+    if (active && active->m_pActiveObject && lpMsg->message >= WM_KEYFIRST &&
+        lpMsg->message <= WM_KEYLAST) {
+        auto* object = active->m_pActiveObject;
+        object->AddRef();
+        HRESULT hr = object->TranslateAccelerator(lpMsg);
+        object->Release();
+        if (hr == S_OK) return TRUE;
+    }
+    auto& order = host->m_listSitesOrWnds;
+    auto focus = pWndDlg->FindSiteOrWndWithFocus();
+    COleControlSiteOrWnd* current = nullptr;
+    auto pos = order.GetHeadPosition();
+    while (pos != nullptr) {
+        const auto node = pos.pNode;
+        auto* entry = static_cast<COleControlSiteOrWnd*>(order.GetNext(pos));
+        if (node == focus) {
+            current = entry;
+            break;
+        }
+    }
+
+    auto select = [host, lpMsg](COleControlSiteOrWnd* entry) {
+        if (!entry) return FALSE;
+        if (entry->m_pSite) {
+            entry->m_pSite->SetFocus(lpMsg);
+            return TRUE;
+        }
+        if (!entry->m_hWnd) return FALSE;
+        if (host->m_pSiteUIActive && host->m_pSiteUIActive->m_pInPlaceObject)
+            host->m_pSiteUIActive->m_pInPlaceObject->UIDeactivate();
+        host->m_pSiteFocus = nullptr;
+        ::SetFocus(entry->m_hWnd);
+        if (::SendMessageW(entry->m_hWnd, WM_GETDLGCODE, 0, 0) & DLGC_HASSETSEL)
+            ::SendMessageW(entry->m_hWnd, EM_SETSEL, 0, -1);
+        return TRUE;
+    };
+    if (lpMsg->message == WM_KEYDOWN && current) {
+        UINT code = current->m_hWnd ? static_cast<UINT>(::SendMessageW(current->m_hWnd,
+            WM_GETDLGCODE, lpMsg->wParam, reinterpret_cast<LPARAM>(lpMsg))) : 0;
+        if (!(code & DLGC_WANTALLKEYS)) {
+            if (lpMsg->wParam == VK_TAB && !(code & DLGC_WANTTAB)) {
+                if (select(pWndDlg->GetNextDlgTabItem(current, ::GetKeyState(VK_SHIFT) < 0))) return TRUE;
+            } else if (lpMsg->wParam >= VK_LEFT && lpMsg->wParam <= VK_DOWN && !(code & DLGC_WANTARROWS)) {
+                const bool back = lpMsg->wParam == VK_LEFT || lpMsg->wParam == VK_UP;
+                auto* next = back ? pWndDlg->GetPrevDlgGroupItem(current)
+                                  : pWndDlg->GetNextDlgGroupItem(current);
+                if (select(next)) {
+                    if (next->m_bAutoRadioButton && next->m_hWnd)
+                        ::SendMessageW(next->m_hWnd, BM_CLICK, 0, 0);
+                    return TRUE;
+                }
+            } else if (lpMsg->wParam == VK_RETURN && current->m_pSite &&
+                       (current->m_pSite->m_dwMiscStatus & OLEMISC_ACTSLIKEBUTTON)) {
+                current->m_pSite->InvokeHelper(DISPID_DOCLICK, DISPATCH_METHOD, VT_EMPTY, nullptr, nullptr);
+                return TRUE;
+            }
+        }
+    }
+    if (lpMsg->message == WM_SYSCHAR || lpMsg->message == WM_CHAR) {
+        auto it = order.GetHeadPosition();
+        while (it != nullptr) {
+            auto* entry = static_cast<COleControlSiteOrWnd*>(order.GetNext(it));
+            auto* site = entry ? entry->m_pSite : nullptr;
+            if (!site || !site->IsWindowEnabled() ||
+                !impl__IsMatchingMnemonic_COleControlSite__QEAAHPEAUtagMSG___Z(site, lpMsg)) continue;
+            if (site->m_dwMiscStatus & OLEMISC_ACTSLIKELABEL)
+                return select(pWndDlg->GetNextDlgTabItem(entry, FALSE));
+            site->SetFocus(lpMsg);
+            impl__SendMnemonic_COleControlSite__QEAAXPEAUtagMSG___Z(site, lpMsg);
+            return TRUE;
+        }
+    }
+    return ::IsDialogMessageW(pWndDlg->m_hWnd, lpMsg);
 }
 
 // Symbol: ?IsLabelControl@COccManager@@SAHPEAUCOleControlSiteOrWnd@@@Z

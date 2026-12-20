@@ -20,6 +20,7 @@ extern "C" CWnd* MS_ABI impl__SetFocus_CWnd__QEAAPEAV1_XZ(CWnd* self) {
 extern "C" BOOL MS_ABI impl__IsDialogMessageW_CWnd__QEAAHPEAUtagMSG___Z(CWnd* self,MSG* message) {
     if(self->m_nFlags&0x100) {
         void* manager=*reinterpret_cast<void**>(reinterpret_cast<char*>(impl__AfxGetModuleState__YAPEAVAFX_MODULE_STATE__XZ())+0xa0);
+        if (!manager) return ::IsDialogMessageW(self->m_hWnd, message);
         using Dialog=BOOL (MS_ABI*)(void*,CWnd*,MSG*);
         return openmfc::detail::WindowSlot<Dialog>(manager,10)(manager,self,message);
     }

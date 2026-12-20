@@ -12,6 +12,11 @@ int failures = 0;
 #define CHECK(test) do { if (!(test)) { ++failures; std::printf("FAIL line %d: %s\n", __LINE__, #test); } } while (0)
 
 struct Host : CWnd {
+    using CWnd::InitControlContainer;
+    using CWnd::GetWindowLessChildCount;
+    using CWnd::GetControlContainer;
+    using CWnd::FindSiteOrWnd;
+    using CWnd::FindSiteOrWndWithFocus;
     BOOL OnAmbientProperty(COleControlSite* site, DISPID id, VARIANT* value) override {
         if (id == 419) {
             value->vt = VT_I4;
@@ -24,6 +29,10 @@ struct Host : CWnd {
 
 struct Site : COleControlSite {
     explicit Site(COleControlContainer* container) : COleControlSite(container) {}
+    int focusCalls = 0;
+    CWnd* SetFocus() override { ++focusCalls; return nullptr; }
+    CWnd* SetFocus(LPMSG) override { ++focusCalls; return nullptr; }
+    DWORD GetStyle() const override { return WS_CHILD | WS_VISIBLE | WS_TABSTOP; }
     void verifyInterfaces(HWND host) {
         CComPtr<IOleClientSite> client;
         CHECK(ExternalQueryInterface(&IID_IOleClientSite, reinterpret_cast<void**>(&client)) == S_OK);
@@ -80,7 +89,8 @@ struct Site : COleControlSite {
 };
 
 void testHost(Host& host) {
-    COleControlContainer container(&host);
+    CHECK(host.InitControlContainer());
+    auto& container = *host.GetControlContainer();
     CHECK(container.m_pWnd == &host);
     CHECK(container.m_listSitesOrWnds.IsEmpty() && container.m_siteMap.IsEmpty());
     CHECK(!container.m_pSiteFocus && !container.m_pSiteCapture && !container.m_pSiteUIActive);
@@ -96,9 +106,9 @@ void testHost(Host& host) {
     container.m_listSitesOrWnds.AddTail(record);
     CHECK(container.FindItem(200) == site);
     CHECK(container.FindItem(42) == nullptr);
-    HWND radio = ::CreateWindowW(L"BUTTON", L"One", WS_CHILD | BS_AUTORADIOBUTTON, 0, 0, 10, 10,
+    HWND radio = ::CreateWindowW(L"BUTTON", L"One", WS_CHILD | WS_VISIBLE | WS_TABSTOP | WS_GROUP | BS_AUTORADIOBUTTON, 0, 0, 10, 10,
                                   host.m_hWnd, reinterpret_cast<HMENU>(101), nullptr, nullptr);
-    HWND edit = ::CreateWindowW(L"EDIT", L"Two", WS_CHILD, 0, 12, 10, 10,
+    HWND edit = ::CreateWindowW(L"EDIT", L"Two", WS_CHILD | WS_VISIBLE | WS_TABSTOP, 0, 12, 10, 10,
                                  host.m_hWnd, reinterpret_cast<HMENU>(301), nullptr, nullptr);
     CHECK(radio && edit);
     COleControlSiteOrWnd windowRecord(radio, TRUE);
@@ -115,7 +125,39 @@ void testHost(Host& host) {
         auto* start = container.m_listSitesOrWnds.GetNext(pos);
         CHECK(start->m_hWnd == radio && start->m_bAutoRadioButton);
         CHECK(container.m_listSitesOrWnds.GetNext(pos) == record);
-        CHECK(container.m_listSitesOrWnds.GetNext(pos)->m_hWnd == edit);
+        auto* last = container.m_listSitesOrWnds.GetNext(pos);
+        CHECK(last->m_hWnd == edit);
+        CHECK(host.FindSiteOrWnd(start) == container.m_listSitesOrWnds.GetHeadPosition());
+        CHECK(host.FindSiteOrWnd(record) != nullptr);
+        CHECK(!host.FindSiteOrWnd(&windowRecord));
+        container.m_pSiteFocus = site;
+        CHECK(host.FindSiteOrWndWithFocus() == host.FindSiteOrWnd(record));
+        CHECK(host.GetNextDlgTabItem(start, FALSE) == record);
+        CHECK(host.GetNextDlgTabItem(last, TRUE) == record);
+        CHECK(host.GetNextDlgTabItem(record, FALSE) == last);
+        CHECK(host.GetNextDlgTabItem(last, FALSE) == start);
+        CHECK(host.GetNextDlgGroupItem(start) == record);
+        CHECK(host.GetPrevDlgGroupItem(start) == last);
+        CHECK(host.GetNextDlgGroupItem(last) == start);
+        container.m_pSiteFocus = nullptr;
+        ::ShowWindow(host.m_hWnd, SW_SHOW);
+        ::SetActiveWindow(host.m_hWnd);
+        ::SetFocus(radio);
+        CHECK(::GetFocus() == radio);
+        CHECK(host.GetWindowLessChildCount() == 0);
+        site->m_bIsWindowless = TRUE;
+        CHECK(host.GetWindowLessChildCount() == 1);
+        container.m_nWindowlessControls = 1;
+        CHECK(host.FindSiteOrWndWithFocus() == host.FindSiteOrWnd(start));
+        host.m_nFlags |= WF_OLECTLCONTAINER;
+        MSG tab{};
+        tab.message = WM_KEYDOWN;
+        tab.wParam = VK_TAB;
+        tab.hwnd = radio;
+        CHECK(host.IsDialogMessage(&tab));
+        CHECK(site->focusCalls == 1);
+        site->m_bIsWindowless = FALSE;
+        container.m_nWindowlessControls = 0;
     }
     container.SetDlgItemInt(301, 257, FALSE);
     BOOL translated = FALSE;
@@ -130,6 +172,7 @@ int main() {
     if (!AfxWinInit(GetModuleHandle(nullptr), nullptr, GetCommandLine(), 0) || FAILED(OleInitialize(nullptr)))
         return 2;
     {
+        AfxEnableControlContainer();
         Host host;
         HWND hwnd = ::CreateWindowW(L"STATIC", L"ActiveX Host", WS_POPUP, 0, 0, 200, 150,
                                      nullptr, nullptr, nullptr, nullptr);
