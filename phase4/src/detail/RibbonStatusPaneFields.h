@@ -55,10 +55,13 @@ struct PaneFields {
     BOOL    bIsTextTruncated = FALSE;     // CommonInit: mov %rdx,0x278 (with +0x27c)
     int     nTextAlign = 0;               // TA_LEFT
     int     nAnimationIndex = -1;         // CommonInit: movl $-1,0x280
-    UINT    nAnimTimerID = 0;             // CommonInit: mov %edx,0x284
+    UINT_PTR nAnimTimerID = 0;             // CommonInit: mov %edx,0x284
     UINT    nAnimationDuration = 0;       // CommonInit: mov %rdx,0x288 (with +0x28c)
     DWORD   dwAnimationStartTime = 0;
     CString strAlmostLargeText;
+    HICON icon = nullptr;
+    BOOL alphaBlend = FALSE;
+    HWND parent = nullptr;
     int     cxMargin = 9;                 // CommonInit: movq $9,0x190 (m_szMargin = CSize(9,0))
     std::unique_ptr<AnimImagesStorage> animImages = std::make_unique<AnimImagesStorage>();
 };

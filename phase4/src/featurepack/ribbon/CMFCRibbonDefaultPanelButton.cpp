@@ -1,152 +1,136 @@
-// CMFCRibbonDefaultPanelButton — OpenMFC implementation.
-// Sources: manual_small_stub_implementations.cpp
+#define OPENMFC_APPCORE_IMPL
+#include "detail/RibbonPanelSupport.h"
+#include "detail/RibbonDrawSupport.h"
 
-#include "detail/ManualSmallStubImplementationsSupport.h"
+namespace rs = openmfc::ribbon_side;
 
-extern "C" void MS_ABI impl__OnDraw_CMFCRibbonButton__UEAAXPEAVCDC___Z(
-    CMFCRibbonButton* pThis, CDC* pDC);
-extern "C" void* MS_ABI impl__ShowPopup_CMFCRibbonPanel__QEAAPEAVCMFCRibbonPanelMenu__PEAVCMFCRibbonDefaultPanelButton___Z(
-    void* pPanel, void* pButton);
+extern "C" int MS_ABI impl__SetACCData_CMFCRibbonButton__UEAAHPEAVCWnd__AEAVCAccessibilityData___Z(
+    CMFCRibbonButton*, CWnd*, CAccessibilityData&);
+extern "C" CRuntimeClass* MS_ABI impl__GetThisClass_CMFCRibbonDefaultPanelButton__SAPEAUCRuntimeClass__XZ();
+extern "C" void MS_ABI impl__CopyFrom_CMFCRibbonButton__MEAAXAEBVCMFCRibbonBaseElement___Z(
+    CMFCRibbonButton*, const CMFCRibbonBaseElement&);
 
-// The retail constructor at RVA 0x115650 (mfc140u) stores the panel at +0x278
-// and clears the icon handle at +0x270; CreateObject allocates 0x280 bytes
-// (RVA 0x115610). Keep only this verified derived tail; inherited state stays
-// opaque and current bodies do not access it.
-struct CMFCRibbonDefaultPanelButtonRetailTail {
-    unsigned char inheritedAndBaseState[0x270];
-    HICON m_hIcon;
-    void* m_pPanel;
+namespace {
+struct DefaultPanelButton final : CMFCRibbonButton {
+    BYTE inherited[0x270 - sizeof(CMFCRibbonButton)]{};
+    HICON icon;
+    CMFCRibbonPanel* panel;
+
+    explicit DefaultPanelButton(CMFCRibbonPanel* parent = nullptr, HICON image = nullptr)
+        : icon(image), panel(parent) {
+        if (panel) SetText(panel->GetName());
+    }
+
+    CRuntimeClass* GetRuntimeClass() const override {
+        return impl__GetThisClass_CMFCRibbonDefaultPanelButton__SAPEAUCRuntimeClass__XZ();
+    }
+
+    CSize GetImageSize(RibbonImageType) const override { return CSize(16, 16); }
+    void DrawImage(CDC* dc, RibbonImageType, CRect area) override {
+        if (!dc || !dc->GetSafeHdc() || area.IsRectEmpty()) return;
+        const int edge = std::min(16, std::min(area.Width(), area.Height()));
+        const auto center = area.CenterPoint();
+        ::DrawIconEx(dc->GetSafeHdc(), center.x - edge / 2, center.y - edge / 2,
+                     icon ? icon : ::LoadIconW(nullptr, MAKEINTRESOURCEW(32512)), edge, edge, 0, nullptr, DI_NORMAL);
+    }
+
+    void Show() {
+        if (!panel || rs::State(this).bIsDisabled || rs::State(this).bIsDroppedDown) return;
+        impl__ShowPopup_CMFCRibbonPanel__QEAAPEAVCMFCRibbonPanelMenu__PEAVCMFCRibbonDefaultPanelButton___Z(
+            panel, reinterpret_cast<CMFCRibbonDefaultPanelButton*>(this));
+    }
 };
-static_assert(offsetof(CMFCRibbonDefaultPanelButtonRetailTail, m_hIcon) == 0x270,
-              "retail CMFCRibbonDefaultPanelButton icon offset");
-static_assert(offsetof(CMFCRibbonDefaultPanelButtonRetailTail, m_pPanel) == 0x278,
-              "retail CMFCRibbonDefaultPanelButton panel offset");
-static_assert(sizeof(CMFCRibbonDefaultPanelButtonRetailTail) == 0x280,
-              "retail CMFCRibbonDefaultPanelButton size");
+static_assert(offsetof(DefaultPanelButton, panel) == 0x278);
+static_assert(sizeof(DefaultPanelButton) == 0x280);
+}
+
+CMFCRibbonButton* OpenMfcNewDefaultPanelButton(CMFCRibbonPanel* panel, HICON icon) {
+    return new DefaultPanelButton(panel, icon);
+}
 
 // Symbol: ??0CMFCRibbonDefaultPanelButton@@QEAA@PEAVCMFCRibbonPanel@@@Z
 extern "C" void* MS_ABI impl___0CMFCRibbonDefaultPanelButton__QEAA_PEAVCMFCRibbonPanel___Z(
     void* pThis, void* pPanel) {
-    (void)pPanel;
-    return pThis;
+    return pThis ? new (pThis) DefaultPanelButton(static_cast<CMFCRibbonPanel*>(pPanel)) : nullptr;
 }
-// Retail entry RVA 0x1156d0 (mfc140u) calls CMFCRibbonButton::CopyFrom (entry
-// RVA 0xe7aa0, mfc140u), copies fields at +0x278 and +0xe0, then when +0x278 is non-null
-// follows its +0x140 field and calls a helper with this+0xb8. Those layouts
-// and the helper's behavior are not modeled here.
-// TODO(clean-room): keep stubbed until the required ribbon-button shadow layout is available.
 // Symbol: ?CopyFrom@CMFCRibbonDefaultPanelButton@@UEAAXAEBVCMFCRibbonBaseElement@@@Z
 extern "C" void MS_ABI impl__CopyFrom_CMFCRibbonDefaultPanelButton__UEAAXAEBVCMFCRibbonBaseElement___Z(
     void* pThis, const CMFCRibbonBaseElement& source) {
-    (void)pThis;
-    (void)source;
+    if (!pThis || pThis == &source) return;
+    auto* button = static_cast<DefaultPanelButton*>(pThis);
+    impl__CopyFrom_CMFCRibbonButton__MEAAXAEBVCMFCRibbonBaseElement___Z(button, source);
+    if (!rs::IsKindOf(&source, "CMFCRibbonDefaultPanelButton")) return;
+    const auto& src = static_cast<const DefaultPanelButton&>(source);
+    button->icon = src.icon;
+    button->panel = src.panel;
 }
 
-// Retail RVA 0x115610 (mfc140u) allocates 0x280 bytes and calls this class's
-// constructor at RVA 0x115650. The existing constructor thunk in this file
-// only returns pThis and does not initialize the allocated object, so using it
-// here would not create a valid CObject.
-// TODO(clean-room): factory requires a faithful constructor/vtable implementation.
 // Symbol: ?CreateObject@CMFCRibbonDefaultPanelButton@@SAPEAVCObject@@XZ
 extern "C" void* MS_ABI impl__CreateObject_CMFCRibbonDefaultPanelButton__SAPEAVCObject__XZ() {
-    return nullptr;
+    return new DefaultPanelButton();
 }
 
-// Retail RVA 0x1159c0 (mfc140u) dispatches to a qualifying original element;
-// otherwise it uses the visual-manager path when the icon is null, or scales
-// and draws the icon. The inherited button state and rendering infrastructure
-// needed by those paths are not modeled here.
-// TODO(clean-room): image drawing depends on missing ribbon-button/rendering state.
 // Symbol: ?DrawImage@CMFCRibbonDefaultPanelButton@@UEAAXPEAVCDC@@W4RibbonImageType@CMFCRibbonBaseElement@@VCRect@@@Z
 extern "C" void MS_ABI impl__DrawImage_CMFCRibbonDefaultPanelButton__UEAAXPEAVCDC__W4RibbonImageType_CMFCRibbonBaseElement__VCRect___Z(
     void* pThis, CDC* pDC, int type, const CRect* rectImage) {
-    (void)pThis;
-    (void)pDC;
-    (void)type;
-    (void)rectImage;
+    if (!pThis || !rectImage) return;
+    static_cast<DefaultPanelButton*>(pThis)->DrawImage(pDC,
+        static_cast<CMFCRibbonBaseElement::RibbonImageType>(type), *rectImage);
 }
 
-// Retail RVA 0x115690 (mfc140u) obtains the visual manager through its private
-// lazy helper and dispatches slot +0x468 with pDC and this. Reuse the existing
-// CMFCRibbonButton OnDraw thunk, which obtains OpenMFC's visual manager and
-// calls OnDrawRibbonDefaultPaneButton. Its null guards and the local renderer
-// are OpenMFC deviations from the retail dispatch.
 // Symbol: ?OnDraw@CMFCRibbonDefaultPanelButton@@UEAAXPEAVCDC@@@Z
 extern "C" void MS_ABI impl__OnDraw_CMFCRibbonDefaultPanelButton__UEAAXPEAVCDC___Z(
     void* pThis, CDC* pDC) {
-    impl__OnDraw_CMFCRibbonButton__UEAAXPEAVCDC___Z(
-        static_cast<CMFCRibbonButton*>(pThis), pDC);
+    if (pThis) rs::DrawElement(static_cast<DefaultPanelButton*>(pThis), pDC);
 }
 
-// Retail RVA 0x1158a0 (mfc140u) saves/clears the flag at +0x148, adjusts a
-// rectangle, invokes the drawing virtuals, then restores the flag and releases
-// a CString-related temporary. The required ribbon/button state is not modeled.
-// TODO(clean-room): list rendering requires missing state and draw dispatch.
 // Symbol: ?OnDrawOnList@CMFCRibbonDefaultPanelButton@@UEAAXPEAVCDC@@V?$CStringT@_WV?$StrTraitMFC_DLL@_WV?$ChTraitsCRT@_W@ATL@@@@@ATL@@HVCRect@@HH@Z
 extern "C" void MS_ABI impl__OnDrawOnList_CMFCRibbonDefaultPanelButton__UEAAXPEAVCDC__V__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL__HVCRect__HH_Z(
     void* pThis, CDC* pDC, CString* strText, int nTextOffset,
     const CRect* rect, int bIsSelected, int bHighlighted) {
-    (void)pThis;
-    (void)pDC;
-    (void)strText;
-    (void)nTextOffset;
-    (void)rect;
-    (void)bIsSelected;
-    (void)bHighlighted;
+    rs::DrawListItem(static_cast<DefaultPanelButton*>(pThis), pDC, strText, nTextOffset,
+                     rect, bIsSelected, bHighlighted);
 }
 
-// The ANSI-twin entry RVA 0x116a40 (mfc140) dispatches through virtual slots
-// +0x1c8 and +0x288, checks panel state at +0x278/+0x10c, and may call
-// SendMessageA through IAT slot 0x1802c5378 (resolved USER32.dll!SendMessageA)
-// on the HWND at +0x108/+0x40 with WM_KEYDOWN/VK_DOWN. Those inherited fields
-// and dispatch targets are not modeled here, so keep this as a stub. The
-// Unicode RVA map does not resolve this export; its argument is a key code.
 // Symbol: ?OnKey@CMFCRibbonDefaultPanelButton@@UEAAHH@Z
 extern "C" int MS_ABI impl__OnKey_CMFCRibbonDefaultPanelButton__UEAAHH_Z(
-    void* pThis, int nChar) {
-    (void)pThis;
-    (void)nChar;
-    return 0;
+    void* pThis, int /*bIsMenu*/) {
+    if (!pThis) return FALSE;
+    auto* button = static_cast<DefaultPanelButton*>(pThis);
+    button->Show();
+    auto* popup = rs::State(button).pPopupMenu;
+    if (popup && popup->GetSafeHwnd()) ::SendMessageW(popup->GetSafeHwnd(), WM_KEYDOWN, VK_DOWN, 0);
+    return FALSE;
 }
 
-// The ANSI-twin entry RVA 0x1164d0 (mfc140) calls the base-element mouse-down
-// handler at RVA 0x10060 (mfc140), then dispatches vtable slot +0x288. The base
-// handler uses additional unmodeled ribbon state. The Unicode RVA map does not
-// resolve this export. CPoint is an 8-byte MS ABI aggregate and is represented
-// by long long here, so this remains a stub rather than a partial interaction.
 // Symbol: ?OnLButtonDown@CMFCRibbonDefaultPanelButton@@UEAAXVCPoint@@@Z
 extern "C" void MS_ABI impl__OnLButtonDown_CMFCRibbonDefaultPanelButton__UEAAXVCPoint___Z(
-    void* pThis, long long point) {
-    (void)pThis;
-    (void)point;
+    void* pThis, long long /*point*/) {
+    if (!pThis) return;
+    auto* button = static_cast<DefaultPanelButton*>(pThis);
+    auto& flags = rs::State(button);
+    if (flags.bIsDisabled) return;
+    flags.bIsPressed = TRUE;
+    button->Show();
 }
 
-// The ANSI-twin entry RVA 0x116500 (mfc140) tail-jumps to
-// CMFCRibbonPanel::ShowPopup (entry RVA 0x11da30, mfc140), passing the panel
-// at +0x278 as RCX and this as RDX. The Unicode RVA map does not resolve this
-// export. Forward that exact call; OpenMFC's ShowPopup thunk currently returns
-// null, so the popup itself remains unavailable in this build.
 // Symbol: ?OnShowPopupMenu@CMFCRibbonDefaultPanelButton@@UEAAXXZ
 extern "C" void MS_ABI impl__OnShowPopupMenu_CMFCRibbonDefaultPanelButton__UEAAXXZ(
     void* pThis) {
-    auto* tail = static_cast<CMFCRibbonDefaultPanelButtonRetailTail*>(pThis);
-    (void)impl__ShowPopup_CMFCRibbonPanel__QEAAPEAVCMFCRibbonPanelMenu__PEAVCMFCRibbonDefaultPanelButton___Z(
-        tail->m_pPanel, pThis);
+    if (pThis) static_cast<DefaultPanelButton*>(pThis)->Show();
 }
 
-// The ANSI-twin entry RVA 0x116510 (mfc140) calls inherited
-// CMFCRibbonButton::SetACCData (entry RVA 0xe8fb0, mfc140). If that call
-// returns FALSE, the derived method skips its remaining writes but still
-// returns TRUE; otherwise it fills accessibility role/state/location data
-// using button/panel geometry and virtual state, then returns TRUE. The Unicode
-// RVA map does not resolve this export. CAccessibilityData is modeled, but the
-// required inherited state is not, so retain the stub rather than write bad data.
 // Symbol: ?SetACCData@CMFCRibbonDefaultPanelButton@@UEAAHPEAVCWnd@@AEAVCAccessibilityData@@@Z
 extern "C" int MS_ABI impl__SetACCData_CMFCRibbonDefaultPanelButton__UEAAHPEAVCWnd__AEAVCAccessibilityData___Z(
     void* pThis, CWnd* pParentWnd, CAccessibilityData& data) {
-    (void)pThis;
-    (void)pParentWnd;
-    (void)data;
-    return 0;
+    if (!pThis) return FALSE;
+    auto* button = static_cast<DefaultPanelButton*>(pThis);
+    if (impl__SetACCData_CMFCRibbonButton__UEAAHPEAVCWnd__AEAVCAccessibilityData___Z(button, pParentWnd, data)) {
+        data.m_nAccRole = 0x38; // ROLE_SYSTEM_BUTTONDROPDOWN
+        data.m_bAccState |= 0x40000000; // STATE_SYSTEM_HASPOPUP
+        data.m_strAccDefAction = L"Open";
+        if (button->panel) data.m_strAccName = button->panel->GetName();
+    }
+    return TRUE;
 }
 

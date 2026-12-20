@@ -12,8 +12,7 @@ extern "C" void MS_ABI impl__CopyFrom_CMFCRibbonBaseElement__UEAAXAEBV1__Z(
     CMFCRibbonBaseElement* pThis, const CMFCRibbonBaseElement& src);
 
 #include <cstring>
-#include <atomic>
-#include <oleacc.h>
+#include "detail/RibbonAccessible.h"
 
 extern "C" int MS_ABI impl__SetACCData_CMFCRibbonBaseElement__UEAAHPEAVCWnd__AEAVCAccessibilityData___Z(
     CMFCRibbonBaseElement*, CWnd*, CAccessibilityData&);
@@ -132,8 +131,7 @@ namespace {
 // The bar and its categories own the UI objects. A client can keep the COM
 // interface alive after category deletion or window destruction, so resolve
 // the tab against the live category list before each access.
-class TabAccessible final : public IAccessible {
-    std::atomic<ULONG> references{1};
+class TabAccessible final : public RibbonAccessible {
     CMFCRibbonBar* bar;
     HWND window;
     CMFCRibbonTab* tab; // null denotes the group
@@ -153,7 +151,7 @@ class TabAccessible final : public IAccessible {
         return CategoryTab(bar->GetCategory(id - 1));
     }
 
-    HRESULT Data(VARIANT child, CAccessibilityData& data) const {
+    HRESULT Data(VARIANT child, CAccessibilityData& data) const override {
         if (!Connected()) return RPC_E_DISCONNECTED;
         if (child.vt != VT_I4) return E_INVALIDARG;
         if (auto* element = Child(child.lVal))
@@ -164,19 +162,7 @@ class TabAccessible final : public IAccessible {
             bar->m_Tabs, bar, data) ? S_OK : S_FALSE;
     }
 
-    HRESULT String(VARIANT child, BSTR* result, CString CAccessibilityData::* member) const {
-        if (!result) return E_POINTER;
-        *result = nullptr;
-        CAccessibilityData data;
-        auto hr = Data(child, data);
-        if (hr != S_OK) return hr;
-        const auto& text = data.*member;
-        if (text.IsEmpty()) return S_FALSE;
-        *result = ::SysAllocStringLen(text.GetString(), text.GetLength());
-        return *result ? S_OK : E_OUTOFMEMORY;
-    }
-
-    HRESULT Current(VARIANT* result, bool focus) const {
+    HRESULT Current(VARIANT* result, bool focus) const override {
         if (!result) return E_POINTER;
         result->vt = VT_EMPTY;
         if (!Connected()) return RPC_E_DISCONNECTED;
@@ -195,56 +181,6 @@ class TabAccessible final : public IAccessible {
 public:
     TabAccessible(CMFCRibbonBar* owner, CMFCRibbonTab* element)
         : bar(owner), window(owner->GetSafeHwnd()), tab(element) {}
-
-    HRESULT STDMETHODCALLTYPE QueryInterface(REFIID iid, void** out) override {
-        if (!out) return E_POINTER;
-        *out = nullptr;
-        if (iid != IID_IUnknown && iid != IID_IDispatch && iid != __uuidof(IAccessible)) return E_NOINTERFACE;
-        *out = static_cast<IAccessible*>(this);
-        AddRef();
-        return S_OK;
-    }
-    ULONG STDMETHODCALLTYPE AddRef() override { return ++references; }
-    ULONG STDMETHODCALLTYPE Release() override {
-        const auto count = --references;
-        if (!count) delete this;
-        return count;
-    }
-
-    HRESULT STDMETHODCALLTYPE GetTypeInfoCount(UINT* count) override {
-        if (!count) return E_POINTER;
-        *count = 1;
-        return S_OK;
-    }
-    HRESULT STDMETHODCALLTYPE GetTypeInfo(UINT index, LCID locale, ITypeInfo** info) override {
-        if (!info) return E_POINTER;
-        *info = nullptr;
-        if (index) return DISP_E_BADINDEX;
-        constexpr GUID library = {0x1ea4dbf0, 0x3c3b, 0x11cf, {0x81,0x0c,0x00,0xaa,0x00,0x38,0x9b,0x71}};
-        ITypeLib* types = nullptr;
-        HRESULT hr = ::LoadRegTypeLib(library, 1, 1, locale, &types);
-        if (FAILED(hr)) return hr;
-        hr = types->GetTypeInfoOfGuid(__uuidof(IAccessible), info);
-        types->Release();
-        return hr;
-    }
-    HRESULT STDMETHODCALLTYPE GetIDsOfNames(REFIID, LPOLESTR* names, UINT count, LCID locale, DISPID* ids) override {
-        ITypeInfo* info = nullptr;
-        HRESULT hr = GetTypeInfo(0, locale, &info);
-        if (FAILED(hr)) return hr;
-        hr = ::DispGetIDsOfNames(info, names, count, ids);
-        info->Release();
-        return hr;
-    }
-    HRESULT STDMETHODCALLTYPE Invoke(DISPID id, REFIID, LCID locale, WORD flags, DISPPARAMS* args,
-                                     VARIANT* result, EXCEPINFO* exception, UINT* error) override {
-        ITypeInfo* info = nullptr;
-        HRESULT hr = GetTypeInfo(0, locale, &info);
-        if (FAILED(hr)) return hr;
-        hr = ::DispInvoke(static_cast<IAccessible*>(this), info, id, flags, args, result, exception, error);
-        info->Release();
-        return hr;
-    }
 
     HRESULT STDMETHODCALLTYPE get_accParent(IDispatch** result) override {
         if (!result) return E_POINTER;
@@ -270,50 +206,6 @@ public:
         *result = new (std::nothrow) TabAccessible(bar, element);
         return *result ? S_OK : E_OUTOFMEMORY;
     }
-    HRESULT STDMETHODCALLTYPE get_accName(VARIANT child, BSTR* out) override {
-        return String(child, out, &CAccessibilityData::m_strAccName);
-    }
-    HRESULT STDMETHODCALLTYPE get_accDescription(VARIANT child, BSTR* out) override {
-        return String(child, out, &CAccessibilityData::m_strDescription);
-    }
-    HRESULT STDMETHODCALLTYPE get_accKeyboardShortcut(VARIANT child, BSTR* out) override {
-        return String(child, out, &CAccessibilityData::m_strAccKeys);
-    }
-    HRESULT STDMETHODCALLTYPE get_accDefaultAction(VARIANT child, BSTR* out) override {
-        return String(child, out, &CAccessibilityData::m_strAccDefAction);
-    }
-    HRESULT STDMETHODCALLTYPE get_accValue(VARIANT child, BSTR* out) override {
-        return String(child, out, &CAccessibilityData::m_strAccValue);
-    }
-    HRESULT STDMETHODCALLTYPE get_accHelp(VARIANT child, BSTR* out) override {
-        return String(child, out, &CAccessibilityData::m_strAccHelp);
-    }
-    HRESULT STDMETHODCALLTYPE get_accRole(VARIANT child, VARIANT* out) override {
-        if (!out) return E_POINTER;
-        CAccessibilityData data;
-        auto hr = Data(child, data);
-        if (hr != S_OK) return hr;
-        out->vt = VT_I4;
-        out->lVal = data.m_nAccRole;
-        return S_OK;
-    }
-    HRESULT STDMETHODCALLTYPE get_accState(VARIANT child, VARIANT* out) override {
-        if (!out) return E_POINTER;
-        CAccessibilityData data;
-        auto hr = Data(child, data);
-        if (hr != S_OK) return hr;
-        out->vt = VT_I4;
-        out->lVal = data.m_bAccState;
-        return S_OK;
-    }
-    HRESULT STDMETHODCALLTYPE get_accHelpTopic(BSTR* file, VARIANT, long* topic) override {
-        if (!file || !topic) return E_POINTER;
-        *file = nullptr;
-        *topic = 0;
-        return S_FALSE;
-    }
-    HRESULT STDMETHODCALLTYPE get_accFocus(VARIANT* out) override { return Current(out, true); }
-    HRESULT STDMETHODCALLTYPE get_accSelection(VARIANT* out) override { return Current(out, false); }
     HRESULT STDMETHODCALLTYPE accSelect(long flags, VARIANT child) override {
         if (!Connected()) return RPC_E_DISCONNECTED;
         auto* element = child.vt == VT_I4 ? Child(child.lVal) : nullptr;
@@ -327,17 +219,6 @@ public:
             ::InvalidateRect(window, nullptr, FALSE);
         }
         return !(flags & SELFLAG_TAKESELECTION) || Activate(element, TRUE) ? S_OK : S_FALSE;
-    }
-    HRESULT STDMETHODCALLTYPE accLocation(long* x, long* y, long* w, long* h, VARIANT child) override {
-        if (!x || !y || !w || !h) return E_POINTER;
-        CAccessibilityData data;
-        auto hr = Data(child, data);
-        if (hr != S_OK) return hr;
-        *x = data.m_rectAccLocation.left;
-        *y = data.m_rectAccLocation.top;
-        *w = data.m_rectAccLocation.Width();
-        *h = data.m_rectAccLocation.Height();
-        return S_OK;
     }
     HRESULT STDMETHODCALLTYPE accNavigate(long direction, VARIANT start, VARIANT* out) override {
         if (!Connected()) return RPC_E_DISCONNECTED;
@@ -354,8 +235,6 @@ public:
         if (child.vt != VT_I4) return E_INVALIDARG;
         return Activate(Child(child.lVal), TRUE) ? S_OK : S_FALSE;
     }
-    HRESULT STDMETHODCALLTYPE put_accName(VARIANT, BSTR) override { return E_ACCESSDENIED; }
-    HRESULT STDMETHODCALLTYPE put_accValue(VARIANT, BSTR) override { return E_ACCESSDENIED; }
 };
 } // namespace
 

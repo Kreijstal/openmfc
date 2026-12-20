@@ -134,7 +134,8 @@
 
 #include "detail/ManualSmallStubImplementationsSupport.h"
 #include "detail/CMemDCSupport.h"
-#include "detail/RibbonState.h"
+#include "detail/RibbonCategoryLayout.h"
+namespace rs = openmfc::ribbon_side;
 
 #include <algorithm>
 #include <cstddef>
@@ -635,27 +636,11 @@ inline bool IsRibbonPanelInRegularMode(const void* pThis) {
     return true;
 }
 
-// The per-object part every constructor shares before CommonInit (transcribed
-// from ??0CMFCRibbonPanelMenuBar@@IEAA@XZ, RVA 0x11e2b0 mfc140u; the other four
-// constructors carry the identical prologue):
-//     CMFCPopupMenuBar::CMFCPopupMenuBar();          // 0xbbf80
-//     vfptr = &CMFCRibbonPanelMenuBar::`vftable'     // 0x30a748 -- OpenMFC keeps the
-//                                                    // CMFCPopupMenuBar vtable its base ctor installed
-//     m_sizePrefered = m_sizeCategory = CSize(0,0); m_rectAutoCommand = CRect(0,0,0,0);
-//     m_ptStartMenu = CPoint(0,0);                   // the five movq $0 at +0x1448..+0x1468
-//     CWnd::CWnd(&m_wndScrollBarVert); vfptr = CScrollBar vftable (0x2f82c8)
-// DEVIATION: the embedded scroll bar is built with the CWnd placement thunk and
-// keeps the CWnd vtable (constructing a C++ CScrollBar here would drag its
-// vtable and every inherited CWnd virtual into this object as undefined C++
-// symbols, which the link audit forbids); OpenMFC's CScrollBar adds no data
-// members, so the layout is identical.
 inline void ConstructPrologue(void* pThis) {
     impl___0CMFCPopupMenuBar__QEAA_XZ(pThis);
-    SizePreferedOf(pThis) = SIZE{0, 0};
-    At<SIZE>(pThis, kOffSizeCategory) = SIZE{0, 0};
-    RectAutoCommandOf(pThis) = RECT{0, 0, 0, 0};
-    PtStartMenuOf(pThis) = POINT{0, 0};
-    impl___0CWnd__QEAA_XZ(ScrollBarOf(pThis));
+    static_assert(sizeof(CMFCPopupMenuBar) <= 0x1420);
+    std::memset(static_cast<char*>(pThis) + sizeof(CMFCPopupMenuBar), 0, 0x1590 - sizeof(CMFCPopupMenuBar));
+    new (ScrollBarOf(pThis)) CScrollBar();
 }
 } // namespace
 
@@ -680,6 +665,7 @@ inline void ConstructPrologue(void* pThis) {
 extern "C" void MS_ABI impl__CommonInit_CMFCRibbonPanelMenuBar__IEAAXXZ(void* pThis) {
     if (pThis == nullptr) return;
     // (panel->m_pParentMenuBar = this is skipped: unmodeled, see above)
+    OpenMfcAttachPanelMenu(PanelOf(pThis), static_cast<CMFCRibbonPanelMenuBar*>(pThis));
     CategoryOf(pThis) = nullptr;
     At<SIZE>(pThis, kOffSizeCategory) = SIZE{0, 0};
     DelayedCloseButtonOf(pThis) = nullptr;
@@ -704,191 +690,75 @@ extern "C" void MS_ABI impl__CommonInit_CMFCRibbonPanelMenuBar__IEAAXXZ(void* pT
     At<int>(pThis, kOffAutoCommandTimer) = 0;
 }
 
-// CMFCRibbonPanelMenuBar(): retail RVA 0x11e2b0 (mfc140u).  After the shared
-// prologue (ConstructPrologue above):
-//     m_pPanel = new CMFCRibbonPanel(NULL, NULL);   // ??2@YAPEAX_K@Z(0x6f8) + ??0CMFCRibbonPanel@@IEAA@PEB_WPEAUHICON__@@@Z (0x115d70)
-//     CommonInit();
-// DEVIATION: m_pPanel is left NULL.  The only route to a CMFCRibbonPanel from
-// this file, ??0CMFCRibbonPanel@@IEAA@PEB_WPEAUHICON__@@@Z in
-// featurepack/ribbon/CMFCRibbonPanel.cpp, is a misdeclared placeholder that
-// reads `this` as the name string and heap-allocates an unrelated object
-// (reported as a header request); calling it would be undefined behaviour.
 // Symbol: ??0CMFCRibbonPanelMenuBar@@IEAA@XZ
 extern "C" void* MS_ABI impl___0CMFCRibbonPanelMenuBar__IEAA_XZ(void* pThis) {
-    if (pThis == nullptr) return nullptr;
+    if (!pThis) return nullptr;
     ConstructPrologue(pThis);
-    PanelOf(pThis) = nullptr;   // retail: the freshly constructed 0x6f8-byte panel
+    PanelOf(pThis) = new CMFCRibbonPanel();
     impl__CommonInit_CMFCRibbonPanelMenuBar__IEAAXXZ(pThis);
     return pThis;
 }
 
-// CMFCRibbonPanelMenuBar(CMFCRibbonBar* pRibbonBar, const CArray<...>& arButtons,
-// BOOL bIsFloatyMode): retail RVA 0x11ddd0 (mfc140u).  After the shared prologue:
-//     m_pPanel = new CMFCRibbonPanel(NULL, NULL);
-//     CommonInit();
-//     AddButtons(pRibbonBar, arButtons, bIsFloatyMode);     // 0x11e170
-// DEVIATION: m_pPanel stays NULL (see the XZ constructor), so AddButtons has no
-// panel to fill; it still records pRibbonBar and the simple-mode flag.
 // Symbol: ??0CMFCRibbonPanelMenuBar@@QEAA@PEAVCMFCRibbonBar@@AEBV?$CArray@PEAVCMFCRibbonBaseElement@@PEAV1@@@H@Z
 extern "C" void* MS_ABI impl___0CMFCRibbonPanelMenuBar__QEAA_PEAVCMFCRibbonBar__AEBV__CArray_PEAVCMFCRibbonBaseElement__PEAV1___H_Z(
     void* pThis, CMFCRibbonBar* pRibbonBar, const void* pArButtons, int bIsFloatyMode) {
-    if (pThis == nullptr) return nullptr;
+    if (!pThis) return nullptr;
     ConstructPrologue(pThis);
-    PanelOf(pThis) = nullptr;   // retail: the freshly constructed 0x6f8-byte panel
+    PanelOf(pThis) = new CMFCRibbonPanel();
     impl__CommonInit_CMFCRibbonPanelMenuBar__IEAAXXZ(pThis);
     impl__AddButtons_CMFCRibbonPanelMenuBar__IEAAXPEAVCMFCRibbonBar__AEBV__CArray_PEAVCMFCRibbonBaseElement__PEAV1___H_Z(
         pThis, pRibbonBar, pArButtons, bIsFloatyMode);
     return pThis;
 }
 
-// CMFCRibbonPanelMenuBar(CMFCRibbonGallery* pPaletteButton): retail RVA 0x11deb0
-// (mfc140u).  After the shared prologue:
-//     m_pPanel = new CMFCRibbonPanel(pPaletteButton);       // ??0CMFCRibbonPanel@@IEAA@PEAVCMFCRibbonGallery@@@Z (0x115f10)
-//     CommonInit();
-//     CArray<CMFCRibbonBaseElement*, CMFCRibbonBaseElement*> arButtons;
-//     pPaletteButton->GetMenuItems(arButtons);              // 0x114880
-//     AddButtons(pPaletteButton->GetTopLevelRibbonBar(), arButtons, FALSE);   // 0x10140, 0x11e170
-// DEVIATION: m_pPanel stays NULL (the gallery-flavoured panel ctor thunk is the
-// same kind of placeholder as the named one).  GetMenuItems and
-// GetTopLevelRibbonBar are called through their exported thunks with the
-// retail arguments; both definitions are still argument-ignoring placeholders
-// in this tree (header requests), so today the array stays empty and the bar
-// is NULL, and AddButtons only records the simple-mode flag.
 // Symbol: ??0CMFCRibbonPanelMenuBar@@QEAA@PEAVCMFCRibbonGallery@@@Z
 extern "C" void* MS_ABI impl___0CMFCRibbonPanelMenuBar__QEAA_PEAVCMFCRibbonGallery___Z(
     void* pThis, CMFCRibbonGallery* pPaletteButton) {
-    if (pThis == nullptr) return nullptr;
+    if (!pThis) return nullptr;
     ConstructPrologue(pThis);
-    PanelOf(pThis) = nullptr;   // retail: new CMFCRibbonPanel(pPaletteButton)
+    PanelOf(pThis) = new CMFCRibbonPanel();
     impl__CommonInit_CMFCRibbonPanelMenuBar__IEAAXXZ(pThis);
-    CArray<CMFCRibbonBaseElement*, CMFCRibbonBaseElement*> arButtons;
-    CMFCRibbonBar* pBar = nullptr;
-    if (pPaletteButton != nullptr) {   // retail dereferences it unconditionally
-        impl__GetMenuItems_CMFCRibbonGallery__IEAAXAEAV__CArray_PEAVCMFCRibbonBaseElement__PEAV1____Z(pPaletteButton, arButtons);
-        // CMFCRibbonGallery -> CMFCRibbonButton -> CMFCRibbonBaseElement is a
-        // single-inheritance chain (retail passes the same pointer to 0x10140).
-        pBar = impl__GetTopLevelRibbonBar_CMFCRibbonBaseElement__QEBAPEAVCMFCRibbonBar__XZ(
-            reinterpret_cast<const CMFCRibbonBaseElement*>(pPaletteButton));
+    OpenMfcAttachPanelMenu(PanelOf(pThis), static_cast<CMFCRibbonPanelMenuBar*>(pThis), nullptr, pPaletteButton);
+    if (pPaletteButton) {
+        RibbonElementArray buttons;
+        impl__GetMenuItems_CMFCRibbonGallery__IEAAXAEAV__CArray_PEAVCMFCRibbonBaseElement__PEAV1____Z(pPaletteButton, buttons);
+        impl__AddButtons_CMFCRibbonPanelMenuBar__IEAAXPEAVCMFCRibbonBar__AEBV__CArray_PEAVCMFCRibbonBaseElement__PEAV1___H_Z(
+            pThis, pPaletteButton->GetTopLevelRibbonBar(), &buttons, FALSE);
     }
-    // The retail array is an MSVC CArray (vfptr, m_pData +8, m_nSize +0x10);
-    // AddButtons reads those two fields, so hand it a retail-shaped view.
-    struct { void* vfptr; CMFCRibbonBaseElement** pData; INT_PTR nSize; } msArray = {nullptr, arButtons.GetData(), arButtons.GetSize()};
-    impl__AddButtons_CMFCRibbonPanelMenuBar__IEAAXPEAVCMFCRibbonBar__AEBV__CArray_PEAVCMFCRibbonBaseElement__PEAV1___H_Z(
-        pThis, pBar, &msArray, FALSE);
     return pThis;
 }
 
-// CMFCRibbonPanelMenuBar(CMFCRibbonPanel* pPanel): retail RVA 0x11dbf0 (mfc140u).
-// After the shared prologue:
-//     CObject* pClone = pPanel->GetRuntimeClass()->CreateObject();      // vslot 0, 0x234d60
-//     if (pClone == NULL || !pClone->IsKindOf(RUNTIME_CLASS(CMFCRibbonPanel))) pClone = NULL;
-//     m_pPanel = (CMFCRibbonPanel*)pClone;
-//     m_pPanel->CopyFrom(*pPanel);                    // panel slot +0x170 -- NO null check in retail
-//     CommonInit();
-//     m_pPanelOrigin = pPanel;
-//     m_pPanel->m_pParentMenuBar = this;              // +0x160
-//     m_pPanel->m_btnLaunch(+0x170).SetParentMenu(this);           // element slot +0x2e8 (the CMFCRibbonLaunchButton, 0x278 bytes)
-//     for (i = 0; i < m_pPanel->m_arElements.GetSize(); i++)       // +0x6d8 / +0x6e0
-//         m_pPanel->m_arElements[i]->SetParentMenu(this);          // element slot +0x2e8
-//     m_pRibbonBar = m_pPanel->m_pParent->m_pParentRibbonBar;      // panel +0x158, category +0x760
-// (a negative or out-of-range index throws AfxThrowInvalidArgException; it
-// cannot happen in the loop as written.)
-// DEVIATIONS: (1) the clone is attempted exactly as retail does, but OpenMFC's
-// CMFCRibbonPanel is IMPLEMENT_DYNAMIC, so CreateObject yields NULL unless the
-// client's panel class is DYNCREATE; a NULL clone is tolerated (retail would
-// fault) and leaves m_pPanel NULL.  (2) The element SetParentMenu calls go
-// through the exported thunk, over the element list the ribbon_state side table
-// holds for the clone (the embedded launch button at +0x170 is not modeled).
-// (3) m_pRibbonBar is recovered from the side tables of the SOURCE panel
-// (PanelParentCategory -> CategoryParentBar), which is the value retail's
-// CopyFrom would have propagated into the clone's +0x158.
 // Symbol: ??0CMFCRibbonPanelMenuBar@@QEAA@PEAVCMFCRibbonPanel@@@Z
 extern "C" void* MS_ABI impl___0CMFCRibbonPanelMenuBar__QEAA_PEAVCMFCRibbonPanel___Z(
     void* pThis, CMFCRibbonPanel* pPanel) {
-    if (pThis == nullptr) return nullptr;
+    if (!pThis) return nullptr;
     ConstructPrologue(pThis);
-
-    CMFCRibbonPanel* pClone = nullptr;
-    if (pPanel != nullptr) {
-        CObject* pObj = impl__CreateObject_CRuntimeClass__QEAAPEAVCObject__XZ(RuntimeClassOf(pPanel));
-        if (pObj != nullptr && IsKindOfRt(pObj, impl__GetThisClass_CMFCRibbonPanel__SAPEAUCRuntimeClass__XZ())) {
-            pClone = static_cast<CMFCRibbonPanel*>(pObj);
-        }
-    }
-    PanelOf(pThis) = pClone;
-    if (pClone != nullptr) {
-        impl__CopyFrom_CMFCRibbonPanel__MEAAXAEAV1__Z(pClone, *pPanel);
-    }
+    auto* clone = new CMFCRibbonPanel();
+    if (pPanel) impl__CopyFrom_CMFCRibbonPanel__MEAAXAEAV1__Z(clone, *pPanel);
+    PanelOf(pThis) = clone;
     impl__CommonInit_CMFCRibbonPanelMenuBar__IEAAXXZ(pThis);
     At<CMFCRibbonPanel*>(pThis, kOffPanelOrigin) = pPanel;
-    if (pClone != nullptr) {
-        // (pClone->m_pParentMenuBar = this and the default button's SetParentMenu are skipped: unmodeled)
-        CArray<CMFCRibbonBaseElement*, CMFCRibbonBaseElement*> arElements;
-        impl__GetElements_CMFCRibbonPanel__QEAAXAEAV__CArray_PEAVCMFCRibbonBaseElement__PEAV1____Z(pClone, arElements);
-        for (int i = 0; i < arElements.GetSize(); i++) {
-            impl__SetParentMenu_CMFCRibbonBaseElement__UEAAXPEAVCMFCRibbonPanelMenuBar___Z(
-                arElements[i], reinterpret_cast<CMFCRibbonPanelMenuBar*>(pThis));
-        }
-    }
     RibbonBarOf(pThis) = SideTableParentBar(SideTableParentCategory(pPanel));
     return pThis;
 }
 
-// CMFCRibbonPanelMenuBar(CMFCRibbonCategory* pCategory, CSize size): retail RVA
-// 0x11dfc0 (mfc140u).  CSize arrives by value in R8.  After the shared prologue:
-//     m_pPanel = NULL;
-//     CommonInit();
-//     m_pCategory = (CMFCRibbonCategory*)pCategory->GetRuntimeClass()->CreateObject();  // no NULL / IsKindOf check
-//     m_pCategory->CopyFrom(*pCategory);                       // category slot +0x1b8
-//     m_pCategory->m_pParentMenuBar = this;                    // +0x768
-//     for (i = 0; i < m_pCategory->m_arPanels.GetSize(); i++) {   // +0x7b0
-//         CMFCRibbonPanel* pPanel = m_pCategory->GetPanel(i);  // 0xeda20
-//         pPanel->m_pParentMenuBar = this;                     // +0x160
-//         pPanel->m_btnLaunch(+0x170).SetParentMenu(this);     // element slot +0x2e8 (CMFCRibbonLaunchButton, 0x278 bytes)
-//         pPanel->m_btnDefault(+0x3f0).SetParentMenu(this);    // element slot +0x2e8 (CMFCRibbonDefaultPanelButton, 0x280 bytes)
-//         for (j ...) pPanel->m_arElements[j]->SetParentMenu(this);   // +0x6d8/+0x6e0, slot +0x2e8
-//     }
-//     m_sizeCategory = size;
-//     m_pRibbonBar = m_pCategory->m_pParentRibbonBar;          // +0x760
-// DEVIATIONS: a NULL clone (OpenMFC's CMFCRibbonCategory is IMPLEMENT_DYNAMIC;
-// only a client DYNCREATE category clones) is tolerated where retail would
-// fault; the +0x768 / +0x160 back-links and the two embedded buttons are not
-// modeled; the per-element SetParentMenu goes through the exported thunk over
-// the side-table element lists; m_pRibbonBar comes from the SOURCE category's
-// side-table entry (the value retail's CopyFrom propagates into +0x760).
 // Symbol: ??0CMFCRibbonPanelMenuBar@@QEAA@PEAVCMFCRibbonCategory@@VCSize@@@Z
 extern "C" void* MS_ABI impl___0CMFCRibbonPanelMenuBar__QEAA_PEAVCMFCRibbonCategory__VCSize___Z(
     void* pThis, CMFCRibbonCategory* pCategory, long long size) {
-    if (pThis == nullptr) return nullptr;
+    if (!pThis) return nullptr;
     ConstructPrologue(pThis);
     PanelOf(pThis) = nullptr;
     impl__CommonInit_CMFCRibbonPanelMenuBar__IEAAXXZ(pThis);
-
-    CMFCRibbonCategory* pClone = nullptr;
-    if (pCategory != nullptr) {
-        pClone = static_cast<CMFCRibbonCategory*>(
-            impl__CreateObject_CRuntimeClass__QEAAPEAVCObject__XZ(RuntimeClassOf(pCategory)));
+    if (pCategory) {
+        auto* clone = new CMFCRibbonCategory();
+        CategoryOf(pThis) = clone;
+        impl__CopyFrom_CMFCRibbonCategory__UEAAXAEAV1__Z(clone, *pCategory);
+        OpenMfcAttachCategoryMenu(clone, static_cast<CMFCRibbonPanelMenuBar*>(pThis),
+                                  openmfc::ribbon_state::RibbonCategoryStates()[pCategory].tab.get());
+        RibbonBarOf(pThis) = pCategory->GetParentRibbonBar();
     }
-    CategoryOf(pThis) = pClone;
-    if (pClone != nullptr) {
-        impl__CopyFrom_CMFCRibbonCategory__UEAAXAEAV1__Z(pClone, *pCategory);
-        // (pClone->m_pParentMenuBar = this is skipped: unmodeled)
-        const int nPanels = impl__GetPanelCount_CMFCRibbonCategory__QEBAHXZ(pClone);
-        for (int i = 0; i < nPanels; i++) {
-            CMFCRibbonPanel* pPanel = impl__GetPanel_CMFCRibbonCategory__QEAAPEAVCMFCRibbonPanel__H_Z(pClone, i);
-            if (pPanel == nullptr) continue;   // retail dereferences it unconditionally
-            // (pPanel->m_pParentMenuBar = this and the two embedded buttons are skipped: unmodeled)
-            CArray<CMFCRibbonBaseElement*, CMFCRibbonBaseElement*> arElements;
-            impl__GetElements_CMFCRibbonPanel__QEAAXAEAV__CArray_PEAVCMFCRibbonBaseElement__PEAV1____Z(pPanel, arElements);
-            for (int j = 0; j < arElements.GetSize(); j++) {
-                impl__SetParentMenu_CMFCRibbonBaseElement__UEAAXPEAVCMFCRibbonPanelMenuBar___Z(
-                    arElements[j], reinterpret_cast<CMFCRibbonPanelMenuBar*>(pThis));
-            }
-        }
-    }
-    const POINT sz = UnpackPoint(size);
-    At<SIZE>(pThis, kOffSizeCategory) = SIZE{sz.x, sz.y};
-    RibbonBarOf(pThis) = SideTableParentBar(pCategory);
+    const auto dimensions = UnpackPoint(size);
+    At<SIZE>(pThis, kOffSizeCategory) = SIZE{dimensions.x, dimensions.y};
     return pThis;
 }
 
@@ -943,7 +813,7 @@ extern "C" void MS_ABI impl___1CMFCRibbonPanelMenuBar__UEAA_XZ(void* pThis) {
         }
         pPanel = PanelOf(pThis);
         if (pPanel != nullptr) {
-            DeleteThroughVtable(pPanel);
+            delete pPanel;
             PanelOf(pThis) = nullptr;
         }
     }
@@ -955,7 +825,7 @@ extern "C" void MS_ABI impl___1CMFCRibbonPanelMenuBar__UEAA_XZ(void* pThis) {
         }
         pCategory = CategoryOf(pThis);
         if (pCategory != nullptr) {
-            DeleteThroughVtable(pCategory);
+            delete pCategory;
             CategoryOf(pThis) = nullptr;
         }
         pBar = RibbonBarOf(pThis);
@@ -983,55 +853,32 @@ extern "C" void MS_ABI impl___1CMFCRibbonPanelMenuBar__UEAA_XZ(void* pThis) {
     impl___1CMFCPopupMenuBar__UEAA_XZ(pThis);
 }
 
-// AddButtons(CMFCRibbonBar* pRibbonBar, const CArray<...>& arButtons, BOOL
-// bFloatyMode): retail RVA 0x11e170 (mfc140u), transcribed:
-//     m_bSimpleMode = TRUE;
-//     m_pRibbonBar = pRibbonBar;
-//     m_pPanel->m_pParentMenuBar = this;          // +0x160 -- no NULL check in retail
-//     m_pPanel->m_bFloatyMode = bFloatyMode;      // +0xc0
-//     m_pPanel->m_nXMargin = m_pPanel->m_nYMargin = 2;   // +0xf0, +0xf4
-//     m_pPanel->RemoveAll();                      // 0x116c10
-//     for (i = 0; i < arButtons.GetSize(); i++) {          // MSVC CArray: m_pData +8, m_nSize +0x10
-//         CMFCRibbonBaseElement* pSrc = arButtons[i];
-//         CMFCRibbonBaseElement* pClone = (CMFCRibbonBaseElement*)pSrc->GetRuntimeClass()->CreateObject();  // no NULL check
-//         pClone->CopyFrom(*pSrc);                // element slot +0x2e0
-//         pClone->SetOriginal(pSrc);              // element slot +0x2f0
-//         pClone->m_bCompactMode = TRUE;          // +0x12c
-//         pClone->SetParentMenu(this);            // element slot +0x2e8
-//         m_pPanel->Add(pClone);                  // panel slot +0x1a8
-//     }
-// DEVIATIONS: the four panel member stores are unmodeled and skipped; a NULL
-// m_pPanel (the OpenMFC constructors, see the file header) skips RemoveAll and
-// the loop -- with no panel there is nowhere to add the clones, and cloning
-// them only to leak them would be worse than not cloning; a clone that
-// CreateObject cannot produce (the element class is not DYNCREATE) is skipped
-// where retail would fault; the +0x12c flag is unmodeled.
 // Symbol: ?AddButtons@CMFCRibbonPanelMenuBar@@IEAAXPEAVCMFCRibbonBar@@AEBV?$CArray@PEAVCMFCRibbonBaseElement@@PEAV1@@@H@Z
 extern "C" void MS_ABI impl__AddButtons_CMFCRibbonPanelMenuBar__IEAAXPEAVCMFCRibbonBar__AEBV__CArray_PEAVCMFCRibbonBaseElement__PEAV1___H_Z(
     void* pThis, CMFCRibbonBar* pRibbonBar, const void* pArButtons, int bFloatyMode) {
-    (void)bFloatyMode;   // only stored into the unmodeled panel +0xc0
-    if (pThis == nullptr) return;
-    At<int>(pThis, kOffSimpleMode) = 1;
+    if (!pThis) return;
+    At<int>(pThis, kOffSimpleMode) = TRUE;
+    At<int>(pThis, kOffIsFloaty) = bFloatyMode;
     RibbonBarOf(pThis) = pRibbonBar;
-    CMFCRibbonPanel* pPanel = PanelOf(pThis);
-    if (pPanel == nullptr || pArButtons == nullptr) return;   // retail: unconditional (see above)
-    // (panel +0x160 / +0xc0 / +0xf0 / +0xf4 stores skipped: unmodeled)
-    impl__RemoveAll_CMFCRibbonPanel__QEAAXXZ(pPanel);
-
-    CMFCRibbonBaseElement* const* pData = At<CMFCRibbonBaseElement* const*>(pArButtons, kOffMsArrayData);
-    const INT_PTR nSize = At<INT_PTR>(pArButtons, kOffMsArraySize);
-    for (INT_PTR i = 0; i < nSize; i++) {
-        CMFCRibbonBaseElement* pSrc = pData[i];
-        if (pSrc == nullptr) continue;   // retail dereferences it unconditionally
-        CObject* pObj = impl__CreateObject_CRuntimeClass__QEAAPEAVCObject__XZ(RuntimeClassOf(pSrc));
-        if (pObj == nullptr) continue;   // retail dereferences it unconditionally
-        CMFCRibbonBaseElement* pClone = static_cast<CMFCRibbonBaseElement*>(pObj);
-        impl__CopyFrom_CMFCRibbonBaseElement__UEAAXAEBV1__Z(pClone, *pSrc);
-        impl__SetOriginal_CMFCRibbonBaseElement__UEAAXPEAV1__Z(pClone, pSrc);
-        // (pClone->m_bCompactMode = TRUE skipped: unmodeled)
-        impl__SetParentMenu_CMFCRibbonBaseElement__UEAAXPEAVCMFCRibbonPanelMenuBar___Z(
-            pClone, reinterpret_cast<CMFCRibbonPanelMenuBar*>(pThis));
-        impl__Add_CMFCRibbonPanel__UEAAXPEAVCMFCRibbonBaseElement___Z(pPanel, pClone);
+    auto* panel = PanelOf(pThis);
+    if (!panel || !pArButtons) return;
+    impl__RemoveAll_CMFCRibbonPanel__QEAAXXZ(panel);
+    const auto& buttons = *static_cast<const RibbonElementArray*>(pArButtons);
+    for (INT_PTR i = 0; i < buttons.GetSize(); ++i) {
+        auto* source = buttons[i];
+        if (!source) {
+            panel->AddSeparator();
+            continue;
+        }
+        auto item = rs::CloneElement(source);
+        if (!item) continue;
+        item->SetOriginal(source);
+        item->SetParentRibbonBar(pRibbonBar);
+        rs::CallSetParentMenu(item.get(), static_cast<CMFCRibbonPanelMenuBar*>(pThis));
+        auto& flags = rs::State(item.get());
+        flags.bFloatyMode = bFloatyMode;
+        flags.bCompactMode = bFloatyMode;
+        panel->Add(item.release());
     }
 }
 
@@ -1569,13 +1416,13 @@ extern "C" void MS_ABI impl__OnClickButton_CMFCRibbonPanelMenuBar__UEAAXPEAVCMFC
     void* pThis, CMFCRibbonButton* pButton, long long point) {
     (void)point;   // never read by retail
     if (pThis == nullptr || pButton == nullptr) return;   // retail dereferences pButton unconditionally
-    // (pButton->m_bIsPressed / m_bIsHighlighted = FALSE skipped: unmodeled)
-    RECT rect = {0, 0, 0, 0};
-    ::GetClientRect(HWndOf(pThis), &rect);   // retail: the button's own rect (+0xc8), unmodeled
+    auto& flags = rs::State(pButton);
+    flags.bIsPressed = flags.bIsHighlighted = FALSE;
+    RECT rect = rs::Rect(pButton);
     ::RedrawWindow(HWndOf(pThis), &rect, nullptr, kRdwInvalidateEraseUpdate);
     // (m_pPanel->m_pPaletteButton->OnClickPaletteSubItem skipped: +0x168 unmodeled)
     const int bNotified = impl__NotifyCommand_CMFCRibbonBaseElement__QEAAHH_Z(
-        reinterpret_cast<CMFCRibbonBaseElement*>(pButton), TRUE);   // 0x10ab0; placeholder today (see above)
+        reinterpret_cast<CMFCRibbonBaseElement*>(pButton), TRUE);
     if (At<int>(pThis, kOffIsFloaty) != 0) {
         if (ParentWndOfKind(pThis, impl__GetThisClass_CMFCRibbonMiniToolBar__SAPEAUCRuntimeClass__XZ()) != nullptr) {
             return;

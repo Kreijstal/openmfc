@@ -6,6 +6,10 @@
 #include "detail/CbarcoreSupport.h"
 #include "detail/MfccoreSupport.h"
 #include "detail/RibbonStatusPaneFields.h"
+#include "detail/RibbonElementSideState.h"
+
+namespace rs = openmfc::ribbon_side;
+using openmfc::ribbon_status_pane::FieldsOf;
 
 #include <mutex>
 #include <unordered_map>
@@ -22,42 +26,92 @@ extern "C" int MS_ABI impl__DrawRibbonText_CMFCRibbonButton__UEAAHPEAVCDC__AEBV_
     CMFCRibbonButton* pThis, CDC* pDC, const CString* strText,
     const CRect* rectText, unsigned int uiDTFlags, unsigned long clrText);                                 // CMFCRibbonButton.cpp
 
+extern "C" int MS_ABI impl__SetAnimationList_CMFCRibbonStatusBarPane__QEAAHIHK_Z(
+    CMFCRibbonStatusBarPane*, UINT, int, COLORREF);
+extern "C" void MS_ABI impl__SetAnimationList_CMFCRibbonStatusBarPane__QEAAXPEAUHBITMAP____HK_Z(
+    CMFCRibbonStatusBarPane*, HBITMAP, int, COLORREF);
+extern "C" void MS_ABI impl__AnimTimerProc_CMFCRibbonStatusBarPane__KAXPEAUHWND____I_KK_Z(
+    HWND, UINT, UINT_PTR, DWORD);
+
+namespace {
+std::mutex g_paneAnimationsLock;
+std::unordered_map<UINT_PTR, CMFCRibbonStatusBarPane*> g_paneAnimations;
+
+CMFCRibbonStatusBarPane* ConstructPane(void* storage, UINT id, LPCWSTR text, BOOL isStatic,
+                                      HICON icon, BOOL alphaBlend) {
+    if (!storage) return nullptr;
+    auto* pane = new (storage) CMFCRibbonStatusBarPane();
+    pane->SetID(id);
+    pane->SetText(text);
+    auto& fields = FieldsOf(pane);
+    fields.icon = icon;
+    fields.alphaBlend = alphaBlend;
+    fields.bIsStatic = isStatic;
+    return pane;
+}
+
+void RedrawPane(CMFCRibbonStatusBarPane* pane) {
+    const auto window = FieldsOf(pane).parent;
+    if (window && ::IsWindow(window)) {
+        auto rect = rs::Rect(pane);
+        ::InvalidateRect(window, &rect, FALSE);
+    } else rs::CallRedraw(pane);
+}
+
+bool SetStrip(CMFCRibbonStatusBarPane* pane, HBITMAP bitmap, int width, COLORREF transparent) {
+    if (!pane) return false;
+    impl__StopAnimation_CMFCRibbonStatusBarPane__QEAAXXZ(pane);
+    auto* images = FieldsOf(pane).animImages->Get();
+    images->Clear();
+    BITMAP bm{};
+    if (!bitmap || !::GetObjectW(bitmap, sizeof bm, &bm) || width <= 0 ||
+        bm.bmWidth < width || bm.bmHeight <= 0) return false;
+    images->SetImageSize(SIZE{width, bm.bmHeight});
+    images->SetTransparentColor(transparent);
+    return images->AddImage(bitmap) >= 0 && images->GetCount() != 0;
+}
+}
+
 // Symbol: ??0CMFCRibbonStatusBarPane@@QEAA@IPEB_WHPEAUHICON__@@0H@Z
 extern "C" void* MS_ABI impl___0CMFCRibbonStatusBarPane__QEAA_IPEB_WHPEAUHICON____0H_Z(
-    void* pThis, UINT nID, const wchar_t* lpszText, int /*bIsStatic*/, HICON /*hIcon*/, HICON /*hIconDisabled*/, int /*nTextAlign*/) {
-    if (!pThis) return nullptr;
-    auto* pPane = new(pThis) CMFCRibbonStatusBarPane();
-    pPane->SetID(nID);
-    pPane->SetText(lpszText);
-    return pPane;
+    void* pThis, UINT nID, LPCWSTR text, BOOL isStatic, HICON icon, LPCWSTR almostLargeText, BOOL alphaBlend) {
+    auto* pane = ConstructPane(pThis, nID, text, isStatic, icon, alphaBlend);
+    if (pane && almostLargeText) FieldsOf(pane).strAlmostLargeText = almostLargeText;
+    return pane;
 }
 // Symbol: ??0CMFCRibbonStatusBarPane@@QEAA@IPEB_WIHKPEAUHICON__@@HH@Z
 extern "C" void* MS_ABI impl___0CMFCRibbonStatusBarPane__QEAA_IPEB_WIHKPEAUHICON____HH_Z(
-    void* pThis, UINT nID, const wchar_t* lpszText, UINT /*cxText*/, int /*bAlmostLargeText*/, DWORD /*dwStyle*/,
-    HICON /*hIcon*/, int /*nTextAlign*/, int /*bIsExtended*/) {
-    if (!pThis) return nullptr;
-    auto* pPane = new(pThis) CMFCRibbonStatusBarPane();
-    pPane->SetID(nID);
-    pPane->SetText(lpszText);
-    return pPane;
+    void* pThis, UINT nID, LPCWSTR text, UINT resource, int width, COLORREF transparent,
+    HICON icon, BOOL isStatic, BOOL alphaBlend) {
+    auto* pane = ConstructPane(pThis, nID, text, isStatic, icon, alphaBlend);
+    if (pane) impl__SetAnimationList_CMFCRibbonStatusBarPane__QEAAHIHK_Z(pane, resource, width, transparent);
+    return pane;
 }
 // Symbol: ??0CMFCRibbonStatusBarPane@@QEAA@IPEB_WPEAUHBITMAP__@@HKPEAUHICON__@@HH@Z
 extern "C" void* MS_ABI impl___0CMFCRibbonStatusBarPane__QEAA_IPEB_WPEAUHBITMAP____HKPEAUHICON____HH_Z(
-    void* pThis, UINT nID, const wchar_t* lpszText, HBITMAP hBmpAnimation, int cxAnimation, DWORD dwAnimationSpeed,
-    HICON /*hIcon*/, int /*nTextAlign*/, int /*bIsExtended*/) {
-    if (!pThis) return nullptr;
-    auto* pPane = new(pThis) CMFCRibbonStatusBarPane();
-    pPane->SetID(nID);
-    pPane->SetText(lpszText);
-    auto& state = g_statusPaneStates[pPane->GetID()];
-    state.hAnimationBitmap = hBmpAnimation;
-    state.cxAnimation = cxAnimation;
-    state.dwAnimationDelay = dwAnimationSpeed;
-    return pPane;
+    void* pThis, UINT nID, LPCWSTR text, HBITMAP bitmap, int width, COLORREF transparent,
+    HICON icon, BOOL isStatic, BOOL alphaBlend) {
+    auto* pane = ConstructPane(pThis, nID, text, isStatic, icon, alphaBlend);
+    if (pane) SetStrip(pane, bitmap, width, transparent);
+    return pane;
 }
 // Symbol: ?GetIntermediateSize@CMFCRibbonStatusBarPane@@MEAA?AVCSize@@PEAVCDC@@@Z
-extern "C" void MS_ABI impl__GetIntermediateSize_CMFCRibbonStatusBarPane__MEAA_AVCSize__PEAVCDC___Z(void* pRet, const CMFCRibbonStatusBarPane* pThis, CDC* /*pDC*/) {
-    BuildCSizeResult(pRet, 96 + RibbonTextPixels(pThis), 22);
+extern "C" CSize* MS_ABI impl__GetIntermediateSize_CMFCRibbonStatusBarPane__MEAA_AVCSize__PEAVCDC___Z(
+    const CMFCRibbonStatusBarPane* pane, CSize* size, CDC* dc) {
+    if (!size) return nullptr;
+    *size = CSize();
+    if (!pane) return size;
+    const auto& fields = FieldsOf(pane);
+    const auto label = fields.strAlmostLargeText.IsEmpty() ? pane->GetText() : fields.strAlmostLargeText;
+    SIZE extent{label.GetLength() * 7, 16};
+    if (dc && dc->GetSafeHdc() && !label.IsEmpty())
+        ::GetTextExtentPoint32W(dc->GetSafeHdc(), label.GetString(), label.GetLength(), &extent);
+    CSize image;
+    if (fields.animImages->Get()->GetCount()) image = fields.animImages->Get()->GetImageSize();
+    else if (fields.icon) image = CSize(::GetSystemMetrics(SM_CXSMICON), ::GetSystemMetrics(SM_CYSMICON));
+    size->cx = extent.cx + 2 * fields.cxMargin + image.cx + (image.cx && extent.cx ? 4 : 0);
+    size->cy = std::max<int>(extent.cy, image.cy) + 4;
+    return size;
 }
 // Symbol: ?OnCalcTextSize@CMFCRibbonStatusBarPane@@MEAAXPEAVCDC@@@Z
 extern "C" void MS_ABI impl__OnCalcTextSize_CMFCRibbonStatusBarPane__MEAAXPEAVCDC___Z(CMFCRibbonStatusBarPane* pThis, CDC* pDC) {
@@ -67,115 +121,121 @@ extern "C" void MS_ABI impl__OnCalcTextSize_CMFCRibbonStatusBarPane__MEAAXPEAVCD
 }
 // Symbol: ?OnDraw@CMFCRibbonStatusBarPane@@MEAAXPEAVCDC@@@Z
 extern "C" void MS_ABI impl__OnDraw_CMFCRibbonStatusBarPane__MEAAXPEAVCDC___Z(CMFCRibbonStatusBarPane* pThis, CDC* pDC) {
-    if (pThis == nullptr || pDC == nullptr) {
-        return;
+    if (!pThis || !pDC || !pDC->GetSafeHdc()) return;
+    auto rect = rs::Rect(pThis);
+    if (::IsRectEmpty(&rect)) return;
+    auto& fields = FieldsOf(pThis);
+    auto& flags = rs::State(pThis);
+    HDC hdc = pDC->GetSafeHdc();
+    const int saved = ::SaveDC(hdc);
+    ::IntersectClipRect(hdc, rect.left, rect.top, rect.right, rect.bottom);
+    if (!fields.bIsStatic && (flags.bIsHighlighted || flags.bIsPressed))
+        ::FillRect(hdc, &rect, ::GetSysColorBrush(flags.bIsPressed ? COLOR_3DSHADOW : COLOR_3DLIGHT));
+    ::InflateRect(&rect, -fields.cxMargin, 0);
+    auto* images = fields.animImages->Get();
+    const bool animated = fields.nAnimationIndex >= 0 && fields.nAnimationIndex < images->GetCount();
+    HICON icon = animated ? images->ExtractIcon(fields.nAnimationIndex) : fields.icon;
+    if (icon) {
+        const auto size = animated ? images->GetImageSize() : CSize(16, 16);
+        ::DrawIconEx(hdc, rect.left, (rect.top + rect.bottom - size.cy) / 2, icon, size.cx, size.cy,
+                     0, nullptr, DI_NORMAL);
+        if (animated) ::DestroyIcon(icon);
+        rect.left += size.cx + 4;
     }
-    if (CMFCVisualManager* manager = CMFCVisualManager::GetInstance(); manager != nullptr) {
-        manager->OnDrawRibbonStatusBarPane(pDC, nullptr, pThis);
-    }
+    const auto label = pThis->GetText();
+    SIZE extent{};
+    ::GetTextExtentPoint32W(hdc, label.GetString(), label.GetLength(), &extent);
+    fields.bIsTextTruncated = extent.cx > rect.right - rect.left;
+    ::SetBkMode(hdc, TRANSPARENT);
+    ::SetTextColor(hdc, ::GetSysColor(flags.bIsDisabled ? COLOR_GRAYTEXT : COLOR_BTNTEXT));
+    const auto alignment = fields.nTextAlign == TA_CENTER ? DT_CENTER :
+                           fields.nTextAlign == TA_RIGHT ? DT_RIGHT : DT_LEFT;
+    ::DrawTextW(hdc, label.GetString(), label.GetLength(), &rect,
+                DT_SINGLELINE | DT_VCENTER | DT_END_ELLIPSIS | DT_NOPREFIX | alignment);
+    if (saved) ::RestoreDC(hdc, saved);
 }
 // Symbol: ?OnFillBackground@CMFCRibbonStatusBarPane@@UEAAKPEAVCDC@@@Z
-extern "C" unsigned long MS_ABI impl__OnFillBackground_CMFCRibbonStatusBarPane__UEAAKPEAVCDC___Z(CMFCRibbonStatusBarPane* /*pThis*/, CDC* /*pDC*/) {
-    const COLORREF color = SystemColor(COLOR_BTNFACE);
-    return color;
+extern "C" unsigned long MS_ABI impl__OnFillBackground_CMFCRibbonStatusBarPane__UEAAKPEAVCDC___Z(CMFCRibbonStatusBarPane* pThis, CDC* pDC) {
+    if (!pThis) return CLR_DEFAULT;
+    const auto& flags = rs::State(pThis);
+    auto bounds = rs::Rect(pThis);
+    if (pDC && pDC->GetSafeHdc() && !FieldsOf(pThis).bIsStatic && (flags.bIsHighlighted || flags.bIsPressed))
+        ::FillRect(pDC->GetSafeHdc(), &bounds, ::GetSysColorBrush(flags.bIsPressed ? COLOR_3DSHADOW : COLOR_3DLIGHT));
+    return ::GetSysColor(flags.bIsDisabled ? COLOR_GRAYTEXT : COLOR_BTNTEXT);
 }
 // Symbol: ?GetToolTipText@CMFCRibbonStatusBarPane@@MEBA?AV?$CStringT@_WV?$StrTraitMFC_DLL@_WV?$ChTraitsCRT@_W@ATL@@@@@ATL@@XZ
-extern "C" void MS_ABI impl__GetToolTipText_CMFCRibbonStatusBarPane__MEBA_AV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL__XZ(
-    void* pRet, const CMFCRibbonStatusBarPane* pThis) {
-    if (!pThis) {
-        BuildCStringResult(pRet, L"");
-        return;
-    }
+extern "C" CString* MS_ABI impl__GetToolTipText_CMFCRibbonStatusBarPane__MEBA_AV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL__XZ(
+    const CMFCRibbonStatusBarPane* pane, CString* result) {
+    if (!result) return nullptr;
+    if (!pane) return new (result) CString();
+    if (FieldsOf(pane).bIsTextTruncated) return new (result) CString(pane->GetText());
     std::lock_guard<std::mutex> lock(g_ribbonMutex);
-    auto it = g_ribbonToolTips.find(RibbonElementID(pThis));
-    if (it != g_ribbonToolTips.end()) {
-        BuildCStringResult(pRet, it->second);
-        return;
-    }
-    CString text = pThis->GetText();
-    BuildCStringResult(pRet, (const wchar_t*)text);
+    auto it = g_ribbonToolTips.find(RibbonElementID(pane));
+    return it != g_ribbonToolTips.end() ? new (result) CString(it->second.c_str()) : new (result) CString();
 }
 // Symbol: ?SetAnimationList@CMFCRibbonStatusBarPane@@QEAAHIHK@Z
 extern "C" int MS_ABI impl__SetAnimationList_CMFCRibbonStatusBarPane__QEAAHIHK_Z(
-    CMFCRibbonStatusBarPane* pThis, UINT nAnimationListResID, int cxAnimation, DWORD dwAnimationSpeed) {
-    if (!pThis) return FALSE;
-    std::lock_guard<std::mutex> lock(g_ribbonMutex);
-    auto& state = g_statusPaneStates[pThis->GetID()];
-    state.hAnimationBitmap = nullptr;
-    state.cxAnimation = cxAnimation;
-    state.dwAnimationDelay = dwAnimationSpeed;
-    state.nAnimationCount = 0;
-    return (nAnimationListResID != 0);
+    CMFCRibbonStatusBarPane* pThis, UINT resource, int width, COLORREF transparent) {
+    if (!pThis || !resource) return FALSE;
+    auto bitmap = static_cast<HBITMAP>(::LoadImageW(AfxGetResourceHandle(), MAKEINTRESOURCEW(resource),
+                                                     IMAGE_BITMAP, 0, 0, LR_CREATEDIBSECTION));
+    if (!bitmap) return FALSE;
+    const BOOL success = SetStrip(pThis, bitmap, width, transparent);
+    ::DeleteObject(bitmap);
+    return success;
 }
 // Symbol: ?SetAnimationList@CMFCRibbonStatusBarPane@@QEAAXPEAUHBITMAP__@@HK@Z
 extern "C" void MS_ABI impl__SetAnimationList_CMFCRibbonStatusBarPane__QEAAXPEAUHBITMAP____HK_Z(
-    CMFCRibbonStatusBarPane* pThis, HBITMAP hAnimationList, int cxAnimation, DWORD dwAnimationSpeed) {
-    if (!pThis) return;
-    std::lock_guard<std::mutex> lock(g_ribbonMutex);
-    auto& state = g_statusPaneStates[pThis->GetID()];
-    state.hAnimationBitmap = hAnimationList;
-    state.cxAnimation = cxAnimation;
-    state.dwAnimationDelay = dwAnimationSpeed;
-    state.nAnimationCount = 0;
+    CMFCRibbonStatusBarPane* pThis, HBITMAP bitmap, int width, COLORREF transparent) {
+    SetStrip(pThis, bitmap, width, transparent);
 }
 // Symbol: ?StartAnimation@CMFCRibbonStatusBarPane@@QEAAXII@Z
 extern "C" void MS_ABI impl__StartAnimation_CMFCRibbonStatusBarPane__QEAAXII_Z(
-    CMFCRibbonStatusBarPane* pThis, UINT nAnimationDuration, UINT nAnimationDelay) {
+    CMFCRibbonStatusBarPane* pThis, UINT frameDelay, UINT duration) {
     if (!pThis) return;
-    std::lock_guard<std::mutex> lock(g_ribbonMutex);
-    auto& state = g_statusPaneStates[pThis->GetID()];
-    state.bAnimating = true;
-    state.nAnimationFrame = 0;
-    state.nAnimationCount = nAnimationDuration;
-    if (nAnimationDelay != 0) state.dwAnimationDelay = nAnimationDelay;
+    impl__StopAnimation_CMFCRibbonStatusBarPane__QEAAXXZ(pThis);
+    auto& fields = FieldsOf(pThis);
+    if (!fields.animImages->Get()->GetCount()) return;
+    const UINT_PTR timer = ::SetTimer(nullptr, 0, frameDelay,
+        impl__AnimTimerProc_CMFCRibbonStatusBarPane__KAXPEAUHWND____I_KK_Z);
+    if (!timer) return;
+    {
+        std::lock_guard<std::mutex> lock(g_paneAnimationsLock);
+        g_paneAnimations.emplace(timer, pThis);
+    }
+    fields.nAnimTimerID = timer;
+    fields.nAnimationDuration = duration;
+    fields.dwAnimationStartTime = ::GetTickCount();
+    fields.nAnimationIndex = 0;
+    RedrawPane(pThis);
 }
 // Symbol: ?StopAnimation@CMFCRibbonStatusBarPane@@QEAAXXZ
 extern "C" void MS_ABI impl__StopAnimation_CMFCRibbonStatusBarPane__QEAAXXZ(CMFCRibbonStatusBarPane* pThis) {
     if (!pThis) return;
-    std::lock_guard<std::mutex> lock(g_ribbonMutex);
-    g_statusPaneStates[pThis->GetID()].bAnimating = false;
+    auto& fields = FieldsOf(pThis);
+    if (!fields.nAnimTimerID) return;
+    ::KillTimer(nullptr, fields.nAnimTimerID);
+    {
+        std::lock_guard<std::mutex> lock(g_paneAnimationsLock);
+        g_paneAnimations.erase(fields.nAnimTimerID);
+    }
+    fields.nAnimTimerID = 0;
+    fields.nAnimationIndex = -1;
+    fields.dwAnimationStartTime = fields.nAnimationDuration = 0;
+    RedrawPane(pThis);
 }
 CMFCRibbonStatusBarPane::CMFCRibbonStatusBarPane() { memset(_pad, 0, sizeof(_pad)); }
-// The side-table entry (detail/RibbonStatusPaneFields.h) dies with the pane,
-// together with its m_AnimImages object -- the members retail's destructor
-// (RVA 0x127af0, mfc140u: StopAnimation, ~CMFCToolBarImages on +0x298, release
-// of the +0x290 CString) tears down.
-CMFCRibbonStatusBarPane::~CMFCRibbonStatusBarPane() { openmfc::ribbon_status_pane::ErasePaneFields(this); }
-
-// CMFCRibbonStatusBarPane::m_mapAnimations / m_CriticalSection -- retail keeps
-// the timer-id -> pane map (CMap at 0x3b1e40) under a critical section
-// (0x3b1e88).  Modeled file-locally; entries are added by the retail
-// StartAnimation (RVA 0x1282b0: SetTimer(NULL, 0, nFrameDelay, AnimTimerProc),
-// m_mapAnimations.SetAt(m_nAnimTimerID, this)).
-namespace {
-std::mutex g_paneAnimationsLock;                                   // m_CriticalSection
-std::unordered_map<UINT_PTR, CMFCRibbonStatusBarPane*> g_paneAnimations;   // m_mapAnimations
-} // namespace
-
-// CMFCRibbonStatusBarPane::AnimTimerProc(HWND, UINT, UINT_PTR idEvent, DWORD
-// dwTime) -- retail RVA 0x128480 (mfc140u), transcribed:
-//     m_CriticalSection.Lock();                            // EnterCriticalSection(0x3b1e88)
-//     CMFCRibbonStatusBarPane* pPane;
-//     if (!m_mapAnimations.Lookup((UINT)idEvent, pPane)) { Unlock(); return; }
-//     m_CriticalSection.Unlock();
-//     if (pPane->m_nAnimationDuration != 0 &&               // +0x288
-//         dwTime - pPane->m_dwAnimationStartTime > m_nAnimationDuration)  // +0x28c, unsigned
-//         pPane->StopAnimation();                           // 0x128350
-//     else {
-//         if (++pPane->m_nAnimationIndex >= pPane->m_AnimImages.GetCount())  // +0x280, +0x2a0
-//             pPane->m_nAnimationIndex = 0;
-//         pPane->Redraw();                                  // vtable +0x380 (= CMFCRibbonBaseElement::Redraw)
-//     }
-// The pane members live in detail/RibbonStatusPaneFields.h.  This tree's
-// StartAnimation (above) is not the retail body -- it creates no timer and
-// does not register the pane -- so the map stays empty until it is.
+CMFCRibbonStatusBarPane::~CMFCRibbonStatusBarPane() {
+    impl__StopAnimation_CMFCRibbonStatusBarPane__QEAAXXZ(this);
+    openmfc::ribbon_status_pane::ErasePaneFields(this);
+}
 // Symbol: ?AnimTimerProc@CMFCRibbonStatusBarPane@@KAXPEAUHWND__@@I_KK@Z
 extern "C" void MS_ABI impl__AnimTimerProc_CMFCRibbonStatusBarPane__KAXPEAUHWND____I_KK_Z(
     HWND /*hwnd*/, UINT /*uMsg*/, UINT_PTR idEvent, DWORD dwTime) {
     CMFCRibbonStatusBarPane* pPane = nullptr;
     {
         std::lock_guard<std::mutex> lock(g_paneAnimationsLock);
-        auto it = g_paneAnimations.find(static_cast<UINT>(idEvent));
+        auto it = g_paneAnimations.find(idEvent);
         if (it == g_paneAnimations.end()) return;
         pPane = it->second;
     }
@@ -188,7 +248,7 @@ extern "C" void MS_ABI impl__AnimTimerProc_CMFCRibbonStatusBarPane__KAXPEAUHWND_
     if (++f.nAnimationIndex >= f.animImages->Get()->GetCount()) {
         f.nAnimationIndex = 0;
     }
-    impl__Redraw_CMFCRibbonBaseElement__UEAAXXZ(pPane);
+    RedrawPane(pPane);
 }
 
 // CMFCRibbonStatusBarPane::CommonInit() -- retail RVA 0x127ab0 (mfc140u):
@@ -234,8 +294,12 @@ extern "C" void MS_ABI impl__CopyFrom_CMFCRibbonStatusBarPane__MEAAXAEBVCMFCRibb
     if (!pThis) return;
     impl__CopyFrom_CMFCRibbonBaseElement__UEAAXAEBV1__Z(pThis, src);
     auto& d = openmfc::ribbon_status_pane::FieldsOf(pThis);
+    if (!rs::IsKindOf(&src, "CMFCRibbonStatusBarPane")) return;
     auto& s = openmfc::ribbon_status_pane::FieldsOf(&src);
     if (&d == &s) return;
+    d.icon = s.icon;
+    d.alphaBlend = s.alphaBlend;
+    d.cxMargin = s.cxMargin;
     d.bIsStatic = s.bIsStatic;
     d.bIsExtended = s.bIsExtended;
     d.strAlmostLargeText = s.strAlmostLargeText;

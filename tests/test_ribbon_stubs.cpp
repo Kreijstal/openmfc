@@ -95,6 +95,39 @@ void CheckButtons(void* category) {
     CHECK(find(other, 102) && find(other, 102) != right);
     setID(right, 103);
     CHECK(find(other, 102) && !find(other, 103));
+
+    auto launch = method<void(void*, UINT, int, LPCWSTR)>("?EnableLaunchButton@CMFCRibbonPanel@@QEAAXIHPEB_W@Z");
+    auto findPanel = method<void*(void*, UINT)>("?FindByID@CMFCRibbonPanel@@QEBAPEAVCMFCRibbonBaseElement@@I@Z");
+    auto menu = method<void*(void*, void*)>("??0CMFCRibbonPanelMenu@@QEAA@PEAVCMFCRibbonPanel@@@Z");
+    auto freeMenu = method<void(void*)>("??1CMFCRibbonPanelMenu@@UEAA@XZ");
+    auto menuParent = method<void*(void*)>("?GetParentWnd@CMFCRibbonPanel@@MEBAPEAVCWnd@@XZ");
+    auto parentButton = method<void*(void*)>("?GetParentButton@CMFCRibbonPanel@@QEBAPEAVCMFCRibbonBaseElement@@XZ");
+    auto popup = method<void*(void*, void*)>("?ShowPopup@CMFCRibbonPanel@@QEAAPEAVCMFCRibbonPanelMenu@@PEAVCMFCRibbonDefaultPanelButton@@@Z");
+    auto cancel = method<void(void*)>("?CancelMode@CMFCRibbonPanel@@IEAAXXZ");
+    alignas(16) BYTE popupMenu[0x2f60];
+    std::memset(popupMenu, 0xcc, sizeof popupMenu);
+    launch(panel, 109, -1, L"ED");
+    CHECK(findPanel(panel, 109));
+    CHECK(menu(popupMenu, panel) == popupMenu);
+    auto* clone = field<void*>(popupMenu, 0x2f28);
+    CHECK(clone && clone != panel && menuParent(clone) == popupMenu + 0x19c8);
+    CHECK(findPanel(clone, 109) && findPanel(clone, 109) != findPanel(panel, 109));
+    CHECK(findPanel(clone, 103) && findPanel(clone, 103) != right);
+    CHECK(!parentButton(clone));
+    launch(panel, 0, -1, nullptr);
+    CHECK(!findPanel(panel, 109) && findPanel(clone, 109));
+    freeMenu(popupMenu);
+    CHECK(findPanel(panel, 103) == right);
+
+    collapse(panel, nullptr);
+    auto* expanded = popup(panel, nullptr);
+    CHECK(expanded);
+    clone = field<void*>(expanded, 0x2f28);
+    CHECK(clone && parentButton(clone) && findPanel(clone, 103) != right);
+    CHECK(::IsWindow(field<HWND>(expanded, 0x40)));
+    cancel(panel);
+    CHECK(findPanel(panel, 103) == right);
+    reposition(panel, nullptr, &bounds);
 }
 
 void CheckEdit(void* bar) {
@@ -128,6 +161,113 @@ void CheckEdit(void* bar) {
     CHECK(!::IsWindow(window));
 }
 
+void CheckQuickAccess(BYTE* bar) {
+    auto init = method<void*(void*)>("??0CMFCRibbonQuickAccessToolBarDefaultState@@QEAA@XZ");
+    auto addCommand = method<void(void*, UINT, int)>("?AddCommand@CMFCRibbonQuickAccessToolBarDefaultState@@QEAAXIH@Z");
+    auto clear = method<void(void*)>("?RemoveAll@CMFCRibbonQuickAccessToolBarDefaultState@@QEAAXXZ");
+    auto apply = method<void(void*, const void*)>(
+        "?SetQuickAccessDefaultState@CMFCRibbonBar@@QEAAXAEBVCMFCRibbonQuickAccessToolBarDefaultState@@@Z");
+    auto get = method<void(void*, void*)>("?GetQuickAccessCommands@CMFCRibbonBar@@QEAAXAEAV?$CList@II@@@Z");
+    auto find = method<void*(void*, UINT, int, int)>("?FindByID@CMFCRibbonBar@@QEBAPEAVCMFCRibbonBaseElement@@IHH@Z");
+    auto remove = method<void(void*, void*)>("?Remove@CMFCRibbonQuickAccessToolBar@@IEAAXPEAVCMFCRibbonBaseElement@@@Z");
+    auto reset = method<void(void*)>("?ResetCommands@CMFCRibbonQuickAccessToolBar@@IEAAXXZ");
+    auto getSize = method<SIZE*(void*, SIZE*, void*)>("?GetRegularSize@CMFCRibbonQuickAccessToolBar@@MEAA?AVCSize@@PEAVCDC@@@Z");
+    alignas(16) BYTE defaults[0x50]{};
+    CHECK(init(defaults) == defaults);
+    addCommand(defaults, 101, TRUE);
+    addCommand(defaults, 0, TRUE);
+    addCommand(defaults, 102, TRUE);
+    addCommand(defaults, 103, FALSE);
+    apply(bar, defaults);
+    clear(defaults);
+    auto* qat = bar + 0x1380;
+    CHECK(field<INT_PTR>(qat, 0x190) == 4); // two commands, separator, customize button
+    SIZE size{};
+    CHECK(getSize(qat, &size, nullptr) == &size && size.cx > 0 && size.cy > 0);
+    auto* original = find(bar, 101, FALSE, TRUE);
+    CHECK(original && find(bar, 101, FALSE, FALSE) != original);
+    struct Node { Node* next; Node* prev; UINT value; };
+    struct CommandList {
+        void* vfptr;
+        Node* head;
+        Node* tail;
+        INT_PTR count;
+        void* freeList;
+        void* blocks;
+        INT_PTR blockSize = 10;
+    } commands{};
+    get(bar, &commands);
+    CHECK(commands.count == 3 && commands.head->value == 101 && commands.head->next->value == 0);
+    CHECK(commands.tail->value == 102);
+    remove(qat, original);
+    CHECK(find(bar, 101, FALSE, FALSE) == original);
+    reset(qat);
+    CHECK(find(bar, 101, FALSE, FALSE) != original);
+    apply(bar, defaults);
+    get(bar, &commands);
+    CHECK(commands.count == 0 && !commands.blocks);
+}
+
+void CheckCategory(void* bar, void* category) {
+    auto create = method<void*()>("?CreateObject@CMFCRibbonButton@@SAPEAVCObject@@XZ");
+    auto setID = method<void(void*, UINT)>("?SetID@CMFCRibbonBaseElement@@UEAAXI@Z");
+    auto hidden = method<void(void*, void*)>("?AddHidden@CMFCRibbonCategory@@QEAAXPEAVCMFCRibbonBaseElement@@@Z");
+    auto find = method<void*(void*, UINT, int)>("?FindByID@CMFCRibbonCategory@@QEBAPEAVCMFCRibbonBaseElement@@IH@Z");
+    auto findBar = method<void*(void*, UINT, int, int)>("?FindByID@CMFCRibbonBar@@QEBAPEAVCMFCRibbonBaseElement@@IHH@Z");
+    auto location = method<HRESULT(void*, LONG*, LONG*, LONG*, LONG*, VARIANT)>(
+        "?accLocation@CMFCRibbonCategory@@UEAAJPEAJ000UtagVARIANT@@@Z");
+    auto hit = method<HRESULT(void*, LONG, LONG, VARIANT*)>("?accHitTest@CMFCRibbonCategory@@UEAAJJJPEAUtagVARIANT@@@Z");
+    auto panel = method<void*(void*, POINT)>("?GetPanelFromPoint@CMFCRibbonCategory@@QEBAPEAVCMFCRibbonPanel@@VCPoint@@@Z");
+    auto key = method<int(void*, UINT)>("?OnKey@CMFCRibbonCategory@@UEAAHI@Z");
+    auto focused = method<void*(void*)>("?GetFocused@CMFCRibbonCategory@@QEAAPEAVCMFCRibbonBaseElement@@XZ");
+    auto size = method<int(void*, void*)>("?GetMinWidth@CMFCRibbonCategory@@IEAAHPEAVCDC@@@Z");
+    auto makeMenu = method<void*(void*, void*, SIZE)>("??0CMFCRibbonPanelMenu@@QEAA@PEAVCMFCRibbonCategory@@VCSize@@@Z");
+    auto freeMenu = method<void(void*)>("??1CMFCRibbonPanelMenu@@UEAA@XZ");
+    void* extra = create();
+    setID(extra, 955);
+    hidden(category, extra);
+    CHECK(find(category, 955, FALSE) == extra && !find(category, 955, TRUE));
+    CHECK(findBar(bar, 955, FALSE, TRUE) == extra && !findBar(bar, 955, TRUE, TRUE));
+    CHECK(size(category, nullptr) > 2);
+    VARIANT child{};
+    child.vt = VT_I4;
+    child.lVal = 1;
+    LONG x, y, width, height;
+    CHECK(location(category, &x, &y, &width, &height, child) == S_OK && width > 0 && height > 0);
+    CHECK(panel(category, {x - 10 + 3, y - 20 + 3}));
+    CHECK(hit(category, x + 3, y + 3, &child) == S_OK && child.vt == VT_I4 && child.lVal == 1);
+    auto panelDispatch = method<HRESULT(void*, VARIANT, IDispatch**)>(
+        "?get_accChild@CMFCRibbonCategory@@UEAAJUtagVARIANT@@PEAPEAUIDispatch@@@Z");
+    IDispatch* dispatch = nullptr;
+    CHECK(panelDispatch(category, child, &dispatch) == S_OK && dispatch);
+    IAccessible* accessible = nullptr;
+    CHECK(dispatch->QueryInterface(__uuidof(IAccessible), reinterpret_cast<void**>(&accessible)) == S_OK);
+    LONG count = 0;
+    CHECK(accessible->get_accChildCount(&count) == S_OK && count >= 2);
+    BSTR label = nullptr;
+    VARIANT self{};
+    self.vt = VT_I4;
+    CHECK(accessible->get_accName(self, &label) == S_OK && lstrcmpW(label, L"Edit") == 0);
+    ::SysFreeString(label);
+    IDispatch* parent = nullptr;
+    CHECK(accessible->get_accParent(&parent) == S_OK && parent);
+    parent->Release();
+    accessible->Release();
+    dispatch->Release();
+    CHECK(key(category, VK_TAB) && focused(category));
+    auto* first = focused(category);
+    CHECK(key(category, VK_RIGHT) && focused(category) != first);
+    CHECK(!key(category, VK_F2));
+    alignas(16) BYTE popupMenu[0x2f60]{};
+    CHECK(makeMenu(popupMenu, category, {300, 100}) == popupMenu);
+    auto* copy = field<void*>(popupMenu, 0x2f48);
+    CHECK(copy && copy != category);
+    CHECK(find(copy, 955, FALSE) && find(copy, 955, FALSE) != extra);
+    CHECK(find(copy, 103, TRUE) && find(copy, 103, TRUE) != find(category, 103, TRUE));
+    freeMenu(popupMenu);
+    CHECK(find(category, 955, FALSE) == extra);
+}
+
 void CheckTabs() {
     auto ctor = method<void*(void*, int)>("??0CMFCRibbonBar@@QEAA@H@Z");
     auto dtor = method<void(void*)>("??1CMFCRibbonBar@@UEAA@XZ");
@@ -152,6 +292,7 @@ void CheckTabs() {
     CheckEdit(bar);
     void* tab = hit(bar, {2, 2}, TRUE, FALSE);
     CHECK(tab);
+    CheckCategory(bar, home);
     LONG x, y, width, height;
     VARIANT child{};
     child.vt = VT_I4;
@@ -198,6 +339,7 @@ void CheckTabs() {
     accessible->Release();
     ::VariantClear(&adjacent);
 
+    CheckQuickAccess(bar);
     std::memset(bar + 0x40, 0, sizeof window);
     ::DestroyWindow(window);
     dtor(bar);
@@ -265,6 +407,57 @@ void CheckRecentFiles() {
     method<void(void*)>("??1CMFCRibbonBar@@UEAA@XZ")(bar);
 }
 
+void CheckStatusBar() {
+    auto ctor = method<void*(void*)>("??0CMFCRibbonStatusBar@@QEAA@XZ");
+    auto dtor = method<void(void*)>("??1CMFCRibbonStatusBar@@UEAA@XZ");
+    auto create = method<void*()>("?CreateObject@CMFCRibbonStatusBarPane@@SAPEAVCObject@@XZ");
+    auto setID = method<void(void*, UINT)>("?SetID@CMFCRibbonBaseElement@@UEAAXI@Z");
+    auto setText = method<void(void*, LPCWSTR)>("?SetText@CMFCRibbonBaseElement@@UEAAXPEB_W@Z");
+    auto add = method<void(void*, void*, LPCWSTR, int)>(
+        "?AddElement@CMFCRibbonStatusBar@@QEAAXPEAVCMFCRibbonBaseElement@@PEB_WH@Z");
+    auto extended = method<void(void*, void*, LPCWSTR, int)>(
+        "?AddExtendedElement@CMFCRibbonStatusBar@@QEAAXPEAVCMFCRibbonBaseElement@@PEB_WH@Z");
+    auto layout = method<void(void*)>("?RecalcLayout@CMFCRibbonStatusBar@@UEAAXXZ");
+    auto fixed = method<SIZE*(void*, SIZE*, int, int)>("?CalcFixedLayout@CMFCRibbonStatusBar@@MEAA?AVCSize@@HH@Z");
+    auto size = method<SIZE*(void*, SIZE*, void*)>("?GetIntermediateSize@CMFCRibbonStatusBarPane@@MEAA?AVCSize@@PEAVCDC@@@Z");
+    auto area = method<int(void*, RECT*)>("?GetExtendedArea@CMFCRibbonStatusBar@@UEBAHAEAVCRect@@@Z");
+    auto hit = method<void*(void*, POINT, int, int)>(
+        "?HitTest@CMFCRibbonStatusBar@@MEAAPEAVCMFCRibbonBaseElement@@VCPoint@@HH@Z");
+    auto info = method<void(void*, LPCWSTR)>("?SetInformation@CMFCRibbonStatusBar@@QEAAXPEB_W@Z");
+    auto remove = method<int(void*, UINT)>("?RemoveElement@CMFCRibbonStatusBar@@QEAAHI@Z");
+    alignas(16) BYTE bar[0x2218]{};
+    CHECK(ctor(bar) == bar);
+    HWND window = ::CreateWindowW(L"STATIC", L"", WS_POPUP, 10, 20, 400, 30, nullptr, nullptr, nullptr, nullptr);
+    CHECK(window);
+    std::memcpy(bar + 0x40, &window, sizeof window);
+    void* left = create();
+    void* right = create();
+    setID(left, 411);
+    setID(right, 412);
+    setText(left, L"Ready");
+    setText(right, L"100%");
+    add(bar, left, L"Status", TRUE);
+    extended(bar, right, L"Zoom", TRUE);
+    SIZE bounds{};
+    CHECK(fixed(bar, &bounds, TRUE, TRUE) == &bounds && bounds.cx == 0x7fff && bounds.cy >= 24);
+    CHECK(size(left, &bounds, nullptr) == &bounds && bounds.cx > 20);
+    layout(bar);
+    RECT ex{};
+    CHECK(area(bar, &ex) && ex.left > 200 && ex.right == 400);
+    CHECK(hit(bar, {3, 10}, FALSE, FALSE) == left);
+    CHECK(hit(bar, {ex.left + 8, 10}, FALSE, FALSE) == right);
+    info(bar, L"Saving");
+    CHECK(!hit(bar, {3, 10}, FALSE, FALSE) && hit(bar, {ex.left + 8, 10}, FALSE, FALSE) == right);
+    info(bar, nullptr);
+    CHECK(hit(bar, {3, 10}, FALSE, FALSE) == left);
+    CHECK(remove(bar, 412) && !remove(bar, 412));
+    layout(bar);
+    CHECK(!area(bar, &ex));
+    std::memset(bar + 0x40, 0, sizeof window);
+    ::DestroyWindow(window);
+    dtor(bar);
+}
+
 void CheckUndo() {
     auto ctor = method<void*(void*, UINT, LPCWSTR, int, int)>("??0CMFCRibbonUndoButton@@QEAA@IPEB_WHH@Z");
     auto dtor = method<void(void*)>("??1CMFCRibbonUndoButton@@UEAA@XZ");
@@ -308,6 +501,7 @@ int main() {
     }
     CheckUndo();
     CheckTabs();
+    CheckStatusBar();
     CheckRecentFiles();
     std::puts("Ribbon checks passed");
     return 0;
