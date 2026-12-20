@@ -231,6 +231,8 @@ UINT PaneCommandID(const CBasePane* pPane);
 namespace openmfc { namespace detail { namespace mfccore {
 class DropDownListBox;
 
+openmfc::detail::TearOffMenuHandle LoadContextMenu(UINT resource);
+
 struct PopupMenuState {
     CWnd* parent = nullptr;
     int x = 0;
@@ -238,6 +240,10 @@ struct PopupMenuState {
     HMENU menu = nullptr;
     bool locked = false;
     bool mainMenu = false;
+    bool rightAlign = false;
+    bool preserveActive = false;
+    bool contextMenu = false;
+    UINT* trackedCommand = nullptr;
     CSize minResize{0, 0};
     int maxWidth = 0;
     bool resizeBarOnTop = false;
@@ -325,13 +331,6 @@ struct MenuButtonState {
 };
 } } }
 
-namespace openmfc { namespace detail { namespace mfccore {
-struct ContextMenuState {
-    std::unordered_map<UINT, HMENU> menusById;
-    std::unordered_map<UINT, HMENU> ownedMenusById;
-    std::unordered_map<std::wstring, UINT> idsByName;
-};
-} } }
 
 namespace openmfc { namespace detail { namespace mfccore {
 struct TooltipManagerState {
@@ -408,11 +407,6 @@ struct TabCtrlState {
 };
 } } }
 
-namespace openmfc { namespace detail { namespace mfccore {
-struct MenuHashState {
-    std::unordered_map<HMENU, CMFCToolBar*> barsByMenu;
-};
-} } }
 
 
 namespace openmfc { namespace detail { namespace mfccore {
@@ -440,13 +434,7 @@ namespace openmfc { namespace detail { namespace mfccore {
 extern thread_local std::unordered_map<const CMFCToolBarMenuButton*, MenuButtonState> g_menuButtonStates;
 } } }
 namespace openmfc { namespace detail { namespace mfccore {
-extern thread_local std::unordered_map<const CContextMenuManager*, ContextMenuState> g_contextMenuStates;
-} } }
-namespace openmfc { namespace detail { namespace mfccore {
 extern thread_local std::unordered_map<const CTooltipManager*, TooltipManagerState> g_tooltipManagerStates;
-} } }
-namespace openmfc { namespace detail { namespace mfccore {
-extern thread_local std::unordered_map<const CMenuHash*, MenuHashState> g_menuHashStates;
 } } }
 namespace openmfc { namespace detail { namespace mfccore {
 extern thread_local std::unordered_map<const CMFCBaseTabCtrl*, TabCtrlState> g_tabCtrlStates;
@@ -569,9 +557,6 @@ std::wstring WideKey(const wchar_t* value);
 namespace openmfc { namespace detail { namespace mfccore {
 } } }
 
-namespace openmfc { namespace detail { namespace mfccore {
-HMENU LoadMenuResource(UINT uiMenuResId, HMENU* pOwnedMenu);
-} } }
 
 namespace openmfc { namespace detail { namespace mfccore {
 HDC SafeHdc(CDC* pDC);
@@ -621,9 +606,6 @@ namespace openmfc { namespace detail { namespace mfccore {
 void DrawRectText(CDC* pDC, CRect rect, const wchar_t* text, COLORREF color);
 } } }
 
-namespace openmfc { namespace detail { namespace mfccore {
-void DestroyContextMenus(ContextMenuState& state);
-} } }
 
 namespace openmfc { namespace detail { namespace mfccore {
 void SyncVisualManagerExports();

@@ -173,7 +173,7 @@ struct MenuBarStaticCSize { long cx; long cy; };   // the shape CMFCToolBar.cpp 
 extern "C" MenuBarStaticCSize impl__m_sizeButton_CMFCToolBar__1VCSize__A;            // 0x1803b1e38
 extern "C" MenuBarStaticCSize impl__m_sizeCurButton_CMFCToolBar__1VCSize__A;         // 0x1803b1ee8
 extern "C" MenuBarStaticCSize impl__m_sizeMenuButton_CMFCToolBar__1VCSize__A;        // 0x1803b1d08
-extern "C" unsigned char impl__afxMenuHash__3VCMenuHash__A[128];                     // 0x1803b1d10 (72-byte CMenuHash; storage is the upper bound, see CMFC_misc_stubs.cpp)
+extern "C" CMenuHash impl__afxMenuHash__3VCMenuHash__A;
 
 // Cross-file thunks.  Each was grepped to its definition; the parameter lists
 // are derived from the mangled names (several definitions still carry
@@ -1350,7 +1350,7 @@ extern "C" void MS_ABI impl__ResetImages_CMFCMenuBar__MEAAXXZ(CMFCMenuBar* pThis
         impl__AfxThrowInvalidArgException__YAXXZ();
         return;
     }
-    CMenuHash* pHash = reinterpret_cast<CMenuHash*>(impl__afxMenuHash__3VCMenuHash__A);
+    CMenuHash* pHash = &impl__afxMenuHash__3VCMenuHash__A;
     CMFCToolBar* pBar = AsToolBar(pThis);
     impl__SaveMenuBar_CMenuHash__QEAAHPEAUHMENU____PEAVCMFCToolBar___Z(pHash, At<HMENU>(pThis, kOffHMenu), pBar);
 

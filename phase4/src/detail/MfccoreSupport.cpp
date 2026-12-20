@@ -84,7 +84,6 @@ IMPLEMENT_DYNAMIC(CMFCToolBarMenuButtonsButton, CMFCToolBarMenuButton)
 IMPLEMENT_DYNAMIC(CContextMenuManager, CObject)
 IMPLEMENT_DYNAMIC(CKeyboardManager, CObject)
 IMPLEMENT_DYNAMIC(CTooltipManager, CObject)
-IMPLEMENT_DYNAMIC(CMenuHash, CObject)
 IMPLEMENT_DYNAMIC(CWinAppEx, CWinApp)
 IMPLEMENT_DYNAMIC(CMFCStatusBar, CStatusBar)
 IMPLEMENT_DYNAMIC(CMFCRibbonButtonsGroup, CMFCRibbonBaseElement)
@@ -180,9 +179,7 @@ decltype(openmfc::ribbon_state::RibbonCategoryStates()) g_ribbonCategoryStates =
 decltype(openmfc::ribbon_state::RibbonBarStates()) g_ribbonBarStates = openmfc::ribbon_state::RibbonBarStates();
 thread_local std::unordered_map<const CMFCPopupMenuBar*, PopupMenuBarState> g_popupMenuBarStates;
 thread_local std::unordered_map<const CMFCToolBarMenuButton*, MenuButtonState> g_menuButtonStates;
-thread_local std::unordered_map<const CContextMenuManager*, ContextMenuState> g_contextMenuStates;
 thread_local std::unordered_map<const CTooltipManager*, TooltipManagerState> g_tooltipManagerStates;
-thread_local std::unordered_map<const CMenuHash*, MenuHashState> g_menuHashStates;
 thread_local std::unordered_map<const CMFCBaseTabCtrl*, TabCtrlState> g_tabCtrlStates;
 BOOL g_forceMenuFocus = FALSE;
 BOOL g_showAllAccelerators = FALSE;
@@ -545,17 +542,6 @@ CFont& EnsureMenuFont_Mfccore() {
 std::wstring WideKey(const wchar_t* value) {
     return value ? std::wstring(value) : std::wstring();
 }
-HMENU LoadMenuResource(UINT uiMenuResId, HMENU* pOwnedMenu) {
-    HMENU hMenu = ::LoadMenuW(AfxGetResourceHandle(), MAKEINTRESOURCEW(uiMenuResId));
-    if (hMenu) {
-        if (pOwnedMenu) *pOwnedMenu = hMenu;
-        HMENU hSubMenu = ::GetSubMenu(hMenu, 0);
-        return hSubMenu ? hSubMenu : hMenu;
-    }
-    hMenu = ::CreatePopupMenu();
-    if (pOwnedMenu) *pOwnedMenu = hMenu;
-    return hMenu;
-}
 HDC SafeHdc(CDC* pDC) {
     return pDC ? pDC->GetSafeHdc() : nullptr;
 }
@@ -663,14 +649,6 @@ void DrawRectText(CDC* pDC, CRect rect, const wchar_t* text, COLORREF color) {
     ::DrawTextW(hdc, text, -1, &nativeRect, DT_CENTER | DT_VCENTER | DT_SINGLELINE | DT_NOPREFIX);
     ::SetBkMode(hdc, oldMode);
     ::SetTextColor(hdc, oldText);
-}
-void DestroyContextMenus(ContextMenuState& state) {
-    for (auto& entry : state.ownedMenusById) {
-        if (entry.second) ::DestroyMenu(entry.second);
-    }
-    state.menusById.clear();
-    state.ownedMenusById.clear();
-    state.idsByName.clear();
 }
 void SyncVisualManagerExports() {
     impl__m_pRTIDefault_CMFCVisualManager__1PEAUCRuntimeClass__EA = g_pDefaultVisualManagerClass;

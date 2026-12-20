@@ -173,7 +173,7 @@ extern "C" void  MS_ABI impl__AfxThrowOleException__YAXJ_Z(LONG sc);            
 extern "C" unsigned int impl__AFX_WM_RESETMENU__3IA;                                                               // core/runtime/Globals.cpp
 
 // Exported data objects, read and written the way retail does.
-extern "C" unsigned char impl__afxMenuHash__3VCMenuHash__A[128];                        // featurepack/CMFC_misc_stubs.cpp (data 0x3b1d10)
+extern "C" CMenuHash impl__afxMenuHash__3VCMenuHash__A;
 extern "C" std::uint32_t impl__m_AnimationType_CMFCPopupMenu__1W4ANIMATION_TYPE_1_A;    // featurepack/menu/StaticData.cpp (data 0x3be290)
 extern "C" std::int32_t  impl__m_bMenuShadows_CMFCMenuBar__1HA;                         // featurepack/menu/StaticData.cpp
 extern "C" POINT impl__m_ptMenuLastPos_CMFCToolBarsMenuPropertyPage__1VCPoint__A;       // defined at the end of this file
@@ -302,7 +302,7 @@ inline CString* Str(unsigned char* storage) { return reinterpret_cast<CString*>(
 template <typename T>
 inline T& At(void* p, int off) { return *reinterpret_cast<T*>(static_cast<unsigned char*>(p) + off); }
 
-inline CMenuHash* MenuHash() { return reinterpret_cast<CMenuHash*>(impl__afxMenuHash__3VCMenuHash__A); }
+inline CMenuHash* MenuHash() { return &impl__afxMenuHash__3VCMenuHash__A; }
 inline CMFCToolBar* AsToolBar(CMFCMenuBar* p) { return reinterpret_cast<CMFCToolBar*>(p); }
 
 // ENSURE(x): retail throws through ?AfxThrowInvalidArgException@@.

@@ -376,15 +376,8 @@ extern "C" int MS_ABI impl__OnViewDoubleClick_CWinAppEx__UEAAHPEAVCWnd__H_Z(
 }
 // Symbol: ?ShowPopupMenu@CWinAppEx@@UEAAHIAEBVCPoint@@PEAVCWnd@@@Z
 extern "C" int MS_ABI impl__ShowPopupMenu_CWinAppEx__UEAAHIAEBVCPoint__PEAVCWnd___Z(CWinAppEx*, unsigned int menuId, const CPoint* point, CWnd* owner) {
-    HMENU menu = ::LoadMenuW(AfxGetResourceHandle(), MAKEINTRESOURCEW(menuId));
-    if (!menu) return FALSE;
-    HMENU popup = ::GetSubMenu(menu, 0);
-    BOOL shown = FALSE;
-    if (popup && point) {
-        shown = ::TrackPopupMenu(popup, TPM_LEFTALIGN | TPM_TOPALIGN, point->x, point->y, 0, owner ? owner->GetSafeHwnd() : nullptr, nullptr);
-    }
-    ::DestroyMenu(menu);
-    return shown ? TRUE : FALSE;
+    auto* manager = CWinAppEx::m_pContextMenuManager;
+    return manager && point && manager->ShowPopupMenu(menuId, point->x, point->y, owner);
 }
 CWinAppEx::CWinAppEx(BOOL smartUpdate)
     : CWinApp(nullptr), m_strRegSection(L"Workspace"), m_bResourceSmartUpdate(smartUpdate) {

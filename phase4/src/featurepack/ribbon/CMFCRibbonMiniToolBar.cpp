@@ -249,15 +249,12 @@ extern "C" int MS_ABI impl__Show_CMFCRibbonMiniToolBar__QEAAHHH_Z(MiniToolBar* s
 extern "C" int MS_ABI impl__ShowWithContextMenu_CMFCRibbonMiniToolBar__QEAAHHHIPEAVCWnd___Z(
     MiniToolBar* self, int x, int y, UINT resource, CWnd* owner) {
     if (!self || !owner) return FALSE;
-    for (const auto& entry : g_contextMenuStates) {
-        auto* manager = const_cast<CContextMenuManager*>(entry.first);
-        if (!manager->GetMenuById(resource)) continue;
-        const bool keyboard = x == -1 || y == -1;
-        if (!keyboard && !self->Show(x, y, true)) return FALSE;
-        if (manager->ShowPopupMenu(resource, x, y, owner, TRUE, FALSE)) return TRUE;
-        if (!keyboard) ::DestroyWindow(self->GetSafeHwnd());
-        return FALSE;
-    }
+    auto* manager = CWinAppEx::m_pContextMenuManager;
+    if (!manager || !manager->GetMenuById(resource)) return FALSE;
+    const bool keyboard = x == -1 || y == -1;
+    if (!keyboard && !self->Show(x, y, true)) return FALSE;
+    if (manager->ShowPopupMenu(resource, x, y, owner, TRUE, FALSE)) return TRUE;
+    if (!keyboard) ::DestroyWindow(self->GetSafeHwnd());
     return FALSE;
 }
 

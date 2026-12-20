@@ -756,6 +756,7 @@ constexpr DWORD kPopupStyle = WS_POPUP | WS_BORDER;
 constexpr DWORD kPopupExStyle = WS_EX_TOOLWINDOW;
 constexpr int kTearOffGripHeight = 12;
 
+extern "C" CMenuHash impl__afxMenuHash__3VCMenuHash__A;
 extern "C" int MS_ABI impl__InsertButton_CMFCToolBar__MEAAHPEAVCMFCToolBarButton__H_Z(
     CMFCToolBar*, CMFCToolBarButton*, int);
 extern "C" int MS_ABI impl__AddPane_CDockingManager__QEAAHPEAVCBasePane__HHH_Z(
@@ -887,6 +888,7 @@ RECT PopupWindowBounds(PopupMenuState& state) {
     if (state.maxWidth > 0) width = (std::min)(width, (std::max)(state.maxWidth, int(state.minResize.cx)) + borderWidth);
 
     int x = state.opensToSide ? anchor.right : anchor.left;
+    if (state.rightAlign) x -= width;
     int y = state.opensToSide ? anchor.top : anchor.bottom;
     if (hasUserSize) {
         x = state.resizeFromLeft ? resized.right - width : resized.left;
@@ -1402,7 +1404,9 @@ std::shared_ptr<std::remove_pointer_t<HMENU>> PopupMenuLifetime(const CMFCToolBa
 }
 
 bool CanSavePopupItems(const PopupMenuState& state) {
-    return state.parentButton && !state.saving && !state.parentButton->IsMenuPaletteMode() &&
+    if (state.saving) return false;
+    if (state.contextMenu) return state.menu != nullptr;
+    return state.parentButton && !state.parentButton->IsMenuPaletteMode() &&
            !openmfc::detail::cmfccustomizebutton::AsCustomizeButton(state.parentButton);
 }
 
@@ -1410,8 +1414,6 @@ bool StorePopupItems(CMFCPopupMenu* popup) {
     const auto it = g_popupMenuStates.find(popup);
     if (it == g_popupMenuStates.end() || !CanSavePopupItems(it->second)) return false;
     auto& state = it->second;
-    const auto menu = ExportPopupMenuItems(state.items);
-    if (!menu) return false;
     struct SaveGuard {
         CMFCPopupMenu* popup;
         ~SaveGuard() {
@@ -1420,6 +1422,19 @@ bool StorePopupItems(CMFCPopupMenu* popup) {
         }
     } guard{popup};
     state.saving = true;
+    if (state.contextMenu) {
+        CMFCPopupMenuBar bar;
+        for (auto* item : state.items) {
+            if (!item) continue;
+            auto copy = std::make_unique<CMFCToolBarMenuButton>(*item);
+            if (impl__InsertButton_CMFCToolBar__MEAAHPEAVCMFCToolBarButton__H_Z(
+                    &bar, copy.get(), -1) < 0) return false;
+            copy.release();
+        }
+        return impl__afxMenuHash__3VCMenuHash__A.SaveMenuBar(state.menu, &bar) != FALSE;
+    }
+    const auto menu = ExportPopupMenuItems(state.items);
+    if (!menu) return false;
     state.parentButton->CreateFromMenu(menu.get());
     return true;
 }
@@ -1479,8 +1494,11 @@ void ActivatePopupRow(CMFCPopupMenu* popup, bool submenuOnly, bool keyboard) {
     } else if (!submenuOnly && item->m_nID && item->m_nID != UINT(-1)) {
         const UINT command = item->m_nID;
         const HWND owner = state.commandWindow;
-        RootPopup(popup)->CloseMenu(TRUE);
-        ::PostMessageW(owner, WM_COMMAND, MAKEWPARAM(command, 0), 0);
+        auto* root = RootPopup(popup);
+        auto* result = g_popupMenuStates.at(root).trackedCommand;
+        if (result) *result = command;
+        root->CloseMenu(TRUE);
+        if (!result) ::PostMessageW(owner, WM_COMMAND, MAKEWPARAM(command, 0), 0);
     }
 }
 
@@ -1834,11 +1852,15 @@ LRESULT CALLBACK PopupWindowProc(HWND window, UINT message, WPARAM wp, LPARAM lp
         }
         break;
     case WM_CAPTURECHANGED:
+        if (g_pActivePopupMenu && g_pActivePopupMenu != popup &&
+            g_popupMenuStates.at(g_pActivePopupMenu).preserveActive) break;
         if (state.scrollBar && reinterpret_cast<HWND>(lp) == state.scrollBar) break;
         if (state.closing || state.parentPopup) break;
         popup->CloseMenu();
         return 0;
     case WM_KILLFOCUS:
+        if (g_pActivePopupMenu && g_pActivePopupMenu != popup &&
+            g_popupMenuStates.at(g_pActivePopupMenu).preserveActive) break;
         if (state.scrollBar && reinterpret_cast<HWND>(wp) == state.scrollBar) break;
         if (state.closing || state.parentPopup) break;
         popup->CloseMenu();
@@ -1858,7 +1880,18 @@ LRESULT CALLBACK PopupWindowProc(HWND window, UINT message, WPARAM wp, LPARAM lp
             auto& parent = g_popupMenuStates.at(state.parentPopup);
             if (parent.childPopup == popup) parent.childPopup = nullptr;
         }
-        if (g_pActivePopupMenu == popup) SetActivePopup(state.parentPopup);
+        if (g_pActivePopupMenu == popup) {
+            SetActivePopup(state.parentPopup);
+            if (state.preserveActive && state.previousFocus) {
+                for (auto& previous : g_popupMenuStates) {
+                    if (previous.first->GetSafeHwnd() == state.previousFocus && !previous.second.closing) {
+                        SetActivePopup(const_cast<CMFCPopupMenu*>(previous.first));
+                        ::SetCapture(state.previousFocus);
+                        break;
+                    }
+                }
+            }
+        }
         if (state.parentButton) state.parentButton->OnPopupClosed(popup, state.parentWindow);
         const bool deleteOnClose = state.deleteOnClose;
         ::SetWindowLongPtrW(window, GWLP_USERDATA, 0);
@@ -1902,6 +1935,21 @@ bool CreatePopupWindow(CMFCPopupMenu* popup, const RECT& anchor, bool toSide) {
     return ::IsWindow(window) != FALSE;
 }
 
+bool LoadContextItems(PopupMenuState& state) {
+    CMFCPopupMenuBar bar;
+    if (!impl__afxMenuHash__3VCMenuHash__A.LoadMenuBar(state.menu, &bar)) return false;
+    ImportMenuIntoPopupItems(nullptr, state.items, state.ownedItems);
+    for (int i = 0; i < bar.GetCount(); ++i) {
+        auto* item = bar.GetButton(i);
+        if (!item) continue;
+        auto button = std::make_unique<CMFCToolBarMenuButton>();
+        button->CopyFrom(*item);
+        state.ownedItems.insert(button.get());
+        state.items.push_back(button.release());
+    }
+    return !state.items.empty();
+}
+
 void SetPopupItems(PopupMenuState& state, CWnd* parent, HMENU menu, BOOL locked, BOOL mainMenu,
                    bool keepItems = false) {
     state.parent = parent;
@@ -1927,7 +1975,8 @@ void SetPopupItems(PopupMenuState& state, CWnd* parent, HMENU menu, BOOL locked,
     state.previousFocus = ::GetFocus();
     if (!keepItems) {
         openmfc::detail::SetupActiveTearOffMenus(menu);
-        ImportMenuIntoPopupItems(menu, state.items, state.ownedItems);
+        if (!state.contextMenu || !LoadContextItems(state))
+            ImportMenuIntoPopupItems(menu, state.items, state.ownedItems);
     }
 }
 } // namespace
@@ -2043,14 +2092,16 @@ BOOL CMFCPopupMenu::ActivatePopupMenu(CFrameWnd*, CMFCPopupMenu* popup) {
 }
 BOOL CMFCPopupMenu::Create(CWnd* parent, int x, int y, HMENU menu, BOOL locked, BOOL mainMenu) {
     CloseMenu();
-    if (auto* active = RootPopup(GetActiveMenu())) active->CloseMenu();
     auto& state = g_popupMenuStates[this];
+    if (!state.preserveActive) {
+        if (auto* active = RootPopup(GetActiveMenu())) active->CloseMenu();
+    }
     SetPopupItems(state, parent, menu, locked, mainMenu);
     BindPopupItems(*this, state);
     state.x = x;
     state.y = y;
     state.commandWindow = state.parentWindow;
-    if (state.commandWindow || state.dropDownList) {
+    if (state.commandWindow || state.dropDownList || state.contextMenu) {
         return CreatePopupWindow(this, RECT{x, y, x, y}, false);
     }
     g_pActivePopupMenu = this;

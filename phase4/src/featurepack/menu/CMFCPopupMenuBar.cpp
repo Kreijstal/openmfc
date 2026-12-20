@@ -40,7 +40,6 @@ extern "C" void MS_ABI impl__CloseDelayedSubMenu_CMFCPopupMenuBar__UEAAXXZ(CMFCP
 }
 CMFCPopupMenuBar::CMFCPopupMenuBar() {
     m_bMenuMode = TRUE;
-    m_bLocked = TRUE;
 }
 CMFCPopupMenuBar::~CMFCPopupMenuBar() {
     ClearPopupMenuBarState(this);
@@ -55,7 +54,35 @@ HMENU CMFCPopupMenuBar::ExportToMenu() const {
     const auto it = g_popupMenuBarStates.find(this);
     return it == g_popupMenuBarStates.end() ? ::CreatePopupMenu() : ExportPopupMenuItems(it->second.items).release();
 }
-BOOL CMFCPopupMenuBar::BuildOrigItems(UINT) { return TRUE; }
+// mfc140u 0xbf970 retains the identities of the original resource
+// commands separately from the live (possibly customized) button list.
+BOOL CMFCPopupMenuBar::BuildOrigItems(UINT resource) {
+    while (!m_OrigButtons.IsEmpty()) delete m_OrigButtons.RemoveHead();
+    auto* app = AfxGetApp();
+    if (!app || !app->IsKindOf(RUNTIME_CLASS(CWinAppEx)) ||
+        !static_cast<CWinAppEx*>(app)->IsResourceSmartUpdate()) return FALSE;
+    auto root = LoadContextMenu(resource);
+    HMENU menu = root ? ::GetSubMenu(root.get(), 0) : nullptr;
+    if (!menu) return FALSE;
+    const int count = ::GetMenuItemCount(menu);
+    for (int i = 0; i < count; ++i) {
+        const UINT id = ::GetMenuItemID(menu, i);
+        std::unique_ptr<CMFCToolBarButton> button;
+        if (id == UINT(-1)) {
+            auto sub = std::make_unique<CMFCToolBarMenuButton>(0, nullptr, TRUE, L"");
+            sub->CreateFromMenu(::GetSubMenu(menu, i));
+            button = std::move(sub);
+        } else if (id == 0) {
+            button = std::make_unique<CMFCToolBarButton>();
+            button->m_nStyle = TBSTYLE_SEP;
+        } else {
+            button = std::make_unique<CMFCToolBarButton>(id, -1, L"");
+        }
+        m_OrigButtons.AddTail(button.get());
+        button.release();
+    }
+    return TRUE;
+}
 CMFCToolBarMenuButton* CMFCPopupMenuBar::GetMenuItem(int nIndex) const {
     auto it = g_popupMenuBarStates.find(this);
     if (it == g_popupMenuBarStates.end()) return nullptr;
@@ -218,7 +245,7 @@ extern "C" std::int32_t  impl__m_bSendMenuSelectMsg_CMFCPopupMenu__1HA;         
 extern "C" void*         impl__g_pTopLevelFrame__3PEAVCFrameWnd__EA;               // 0x1803be1b8
 extern "C" void*         impl__afxUserToolsManager__3PEAVCUserToolsManager__EA;    // 0x1803be3b0
 extern "C" void*         impl__m_pVisManager_CMFCVisualManager__1PEAV1_EA;         // 0x1803be3c0
-extern "C" unsigned char impl__afxMenuHash__3VCMenuHash__A[128];                   // 0x1803b1d10 (72-byte CMenuHash; storage is the upper bound)
+extern "C" CMenuHash impl__afxMenuHash__3VCMenuHash__A;
 
 // Cross-file thunks.  Each was grepped to its definition; parameter lists are
 // derived from the mangled names.
@@ -971,18 +998,12 @@ extern "C" void MS_ABI impl__InvokeMenuCommand_CMFCPopupMenuBar__IEAAXIPEBVCMFCT
 
 // Retail (RVA 0xbf5e0, mfc140u), fully transcribed -- a tail jump:
 //     return afxMenuHash.LoadMenuBar(hMenu, this);        // 0x3b1d10, 0x8ee80
-// ?afxMenuHash@@3VCMenuHash@@A is a zero-initialised 128-byte blob in
-// featurepack/CMFC_misc_stubs.cpp (retail's object is 72 bytes); CMenuHash::LoadMenuBar (core/window/CMenuHash.cpp)
-// keys its side table by the object address and never dereferences it, so
-// the blob is a valid `this` for it.  Note that OpenMFC's CMenuHash records the
-// (hMenu -> bar) pair instead of restoring an archived bar state, so the
-// observable effect is only the TRUE return.
 // Symbol: ?LoadFromHash@CMFCPopupMenuBar@@QEAAHPEAUHMENU__@@@Z
 extern "C" int MS_ABI impl__LoadFromHash_CMFCPopupMenuBar__QEAAHPEAUHMENU_____Z(CMFCPopupMenuBar* pThis, HMENU hMenu)
 {
     if (!pThis) return FALSE;
     return impl__LoadMenuBar_CMenuHash__QEAAHPEAUHMENU____PEAVCMFCToolBar___Z(
-        reinterpret_cast<CMenuHash*>(impl__afxMenuHash__3VCMenuHash__A), hMenu, AsToolBar(pThis));
+        &impl__afxMenuHash__3VCMenuHash__A, hMenu, AsToolBar(pThis));
 }
 
 // Retail (RVA 0xbf930, mfc140u), fully transcribed:

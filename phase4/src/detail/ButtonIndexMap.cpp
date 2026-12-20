@@ -5,7 +5,7 @@ namespace openmfc::detail {
 extern "C" CPlex* MS_ABI impl__Create_CPlex__SAPEAU1_AEAPEAU1__K1_Z(CPlex**, size_t, size_t);
 extern "C" void MS_ABI impl__FreeDataChain_CPlex__QEAAXXZ(CPlex*);
 // mfc140u 0x236e0 uses the standard MFC hash of the button index.
-static UINT ButtonHash(int index) {
+UINT MapIndexHash(int index) {
     const auto value = 16807LL * (index % 127773) - 2836LL * (index / 127773);
     return static_cast<UINT>(value < 0 ? value + 0x7fffffff : value);
 }
@@ -39,7 +39,7 @@ void ButtonIndexMap::Clear() {
 
 void ButtonIndexMap::Add(int button, int value) {
     if (!buckets) buckets = new Entry*[capacity]{};
-    const UINT hash = ButtonHash(button);
+    const UINT hash = MapIndexHash(button);
     auto& head = buckets[hash % capacity];
     for (auto* p = head; p; p = p->next) {
         if (p->button == button) {
@@ -64,7 +64,7 @@ void ButtonIndexMap::Add(int button, int value) {
 
 void ButtonIndexMap::Remove(int button) {
     if (!buckets) return;
-    auto** link = &buckets[ButtonHash(button) % capacity];
+    auto** link = &buckets[MapIndexHash(button) % capacity];
     while (*link && (*link)->button != button) link = &(*link)->next;
     if (!*link) return;
     auto* entry = *link;
@@ -76,7 +76,7 @@ void ButtonIndexMap::Remove(int button) {
 
 int ButtonIndexMap::Lookup(int button, int missing) const {
     if (!buckets) return missing;
-    for (auto* p = buckets[ButtonHash(button) % capacity]; p; p = p->next)
+    for (auto* p = buckets[MapIndexHash(button) % capacity]; p; p = p->next)
         if (p->button == button) return p->value;
     return missing;
 }

@@ -1,0 +1,246 @@
+// Build with the Microsoft SDK headers and run with either mfc140u or OpenMFC.
+#define _AFX_NOFORCE_LIBS
+#define _ATL_NO_DEFAULT_LIBS
+// afxmenuhash.h leaves its data export undecorated.
+#define afxMenuHash afxMenuHashStatic
+#include <afxwin.h>
+#include <afxcontrolbars.h>
+#include <afxmenuhash.h>
+#undef afxMenuHash
+extern __declspec(dllimport) CMenuHash afxMenuHash;
+
+#include <cstdio>
+#include <cstdlib>
+
+#define CHECK(condition) do { if (!(condition)) { \
+    std::fprintf(stderr, "failed line %d: %s\n", __LINE__, #condition); std::exit(1); \
+} } while (0)
+
+namespace {
+class TestApp : public CWinAppEx {
+public:
+    using CWinApp::SetRegistryKey;
+    using CWinAppEx::ShowPopupMenu;
+    using CWinAppEx::m_bSaveState;
+};
+
+class Manager : public CContextMenuManager {
+public:
+    using CContextMenuManager::CopyOriginalMenuItemsFromMenu;
+    using CContextMenuManager::CopyOriginalMenuItemsToMenu;
+    using CContextMenuManager::ShowPopupMenu;
+    using CContextMenuManager::m_Menus;
+    using CContextMenuManager::m_MenuNames;
+    using CContextMenuManager::m_MenuOriginalItems;
+
+    CMFCPopupMenu* ShowPopupMenu(HMENU popup, int x, int y, CWnd* owner, BOOL own, BOOL destroy, BOOL right) override {
+        if (!intercept)
+            return CContextMenuManager::ShowPopupMenu(popup, x, y, owner, own, destroy, right);
+        shown = popup;
+        location = CPoint(x, y);
+        aligned = right;
+        CHECK(destroy && !own);
+        return &preview;
+    }
+    bool intercept = true;
+    HMENU shown = nullptr;
+    CPoint location;
+    BOOL aligned = FALSE;
+    CMFCPopupMenu preview;
+};
+
+struct Resources {
+    wchar_t path[MAX_PATH]{};
+    HINSTANCE previous = AfxGetResourceHandle(), module = nullptr;
+    Resources() {
+        wchar_t file[MAX_PATH], dir[MAX_PATH];
+        CHECK(::GetTempPathW(MAX_PATH, dir) && ::GetTempFileNameW(dir, L"ctx", 0, path));
+        CHECK(::GetModuleFileNameW(nullptr, file, MAX_PATH) && ::CopyFileW(file, path, FALSE));
+        HANDLE update = ::BeginUpdateResourceW(path, TRUE);
+        CHECK(update);
+        // MENU with two commands, a separator and a submenu.
+        WORD menu[] = {0, 0, MF_POPUP | MF_END, 'F', 0,
+                       0, 301, 'O', 'n', 'e', 0,
+                       MF_SEPARATOR, 0, 0,
+                       0, 302, 'T', 'w', 'o', 0,
+                       MF_POPUP | MF_END, 'M', 0, MF_END, 303, 'X', 0};
+        for (UINT id = 100; id <= 101; ++id)
+            CHECK(::UpdateResourceW(update, RT_MENU, MAKEINTRESOURCEW(id), 0, menu, sizeof(menu)));
+        WORD names[21] = {5, 'F', 'i', 'l', 'e', 's'};
+        CHECK(::UpdateResourceW(update, RT_STRING, MAKEINTRESOURCEW(13), 0, names, sizeof(names)));
+        CHECK(::EndUpdateResourceW(update, FALSE));
+        module = ::LoadLibraryExW(path, nullptr, LOAD_LIBRARY_AS_DATAFILE | LOAD_LIBRARY_AS_IMAGE_RESOURCE);
+        CHECK(module);
+        AfxSetResourceHandle(module);
+    }
+    ~Resources() {
+        AfxSetResourceHandle(previous);
+        ::FreeLibrary(module);
+        ::DeleteFileW(path);
+    }
+};
+
+class Hash : public CMenuHash {
+public:
+    using CMenuHash::m_StoredMenues;
+};
+
+class ArchiveProbe : public CMFCToolBar {
+public:
+    explicit ArchiveProbe(Hash& hash) : cache(hash) {}
+    void Serialize(CArchive& ar) override {
+        CHECK(cache.IsActive());
+        if (ar.IsStoring()) ar << value;
+        else ar >> value;
+    }
+    Hash& cache;
+    int value = 0;
+};
+
+void checkHash(HMENU menu) {
+    Hash cache;
+    CHECK(!cache.IsActive());
+    ArchiveProbe target(cache);
+    CHECK(!cache.LoadMenuBar(menu, &target));
+    CHECK(!cache.SaveMenuBar(menu, &target));
+    {
+        ArchiveProbe source(cache);
+        CHECK(source.InsertButton(CMFCToolBarButton(307, 0, L"Save")) == 0);
+        source.value = 52;
+        CHECK(cache.SaveMenuBar(menu, &source));
+        CHECK(!cache.IsActive() && cache.m_StoredMenues.GetCount() == 1);
+    }
+    HANDLE file = nullptr;
+    CHECK(cache.m_StoredMenues.Lookup(menu, file));
+    CHECK(file && file != INVALID_HANDLE_VALUE);
+    CHECK(cache.LoadMenuBar(menu, &target) && target.value == 52);
+    target.value = 0;
+    CHECK(cache.LoadMenuBar(menu, &target) && target.value == 52);
+    CHECK(cache.RemoveMenu(menu) && !cache.RemoveMenu(menu));
+    CHECK(!cache.LoadMenuBar(menu, &target));
+    CHECK(::GetFileType(file) == FILE_TYPE_UNKNOWN && ::GetLastError() == ERROR_INVALID_HANDLE);
+    CHECK(!cache.IsActive() && cache.m_StoredMenues.IsEmpty());
+}
+
+void checkOriginals(Manager& manager) {
+    CMFCPopupMenuBar source, copy;
+    CHECK(!source.BuildOrigItems(490));
+    CHECK(source.BuildOrigItems(100));
+    const auto& original = source.GetOrigButtons();
+    CHECK(original.GetCount() == 4);
+    CHECK(static_cast<const CMFCToolBarButton*>(original.GetHead())->m_nID == 301);
+    CHECK(static_cast<const CMFCToolBarButton*>(original.GetAt(original.FindIndex(1)))->m_nStyle & TBBS_SEPARATOR);
+    CHECK(original.GetTail()->IsKindOf(RUNTIME_CLASS(CMFCToolBarMenuButton)));
+    manager.CopyOriginalMenuItemsFromMenu(100, source);
+    CHECK(manager.m_MenuOriginalItems.GetCount() == 1);
+    CObList* saved = nullptr;
+    CHECK(manager.m_MenuOriginalItems.Lookup(100, saved) && saved->GetCount() == 4);
+    CHECK(saved->GetHead() != original.GetHead());
+    manager.CopyOriginalMenuItemsToMenu(100, copy);
+    CHECK(copy.GetOrigButtons().GetCount() == 4 && copy.GetOrigButtons().GetHead() != saved->GetHead());
+    CHECK(!source.BuildOrigItems(490) && original.IsEmpty());
+    manager.CopyOriginalMenuItemsFromMenu(100, source);
+    CHECK(manager.m_MenuOriginalItems.IsEmpty() && copy.GetOrigButtons().GetCount() == 4);
+}
+
+bool chooseCommand = false;
+int attempts = 0;
+void CALLBACK menuTimer(HWND, UINT, UINT_PTR, DWORD) {
+    CHECK(++attempts < 40);
+    auto* menu = CMFCPopupMenu::GetSafeActivePopupMenu();
+    if (!menu || !::IsWindow(menu->GetSafeHwnd())) return;
+    if (chooseCommand) {
+        menu->PostMessage(WM_KEYDOWN, VK_HOME);
+        menu->PostMessage(WM_KEYDOWN, VK_RETURN);
+    } else {
+        menu->PostMessage(WM_KEYDOWN, VK_ESCAPE);
+    }
+}
+
+void checkTracking(Manager& manager, HMENU menu) {
+    HWND owner = ::CreateWindowExW(0, L"STATIC", L"Owner", WS_OVERLAPPEDWINDOW | WS_VISIBLE,
+        20, 20, 400, 300, nullptr, nullptr, ::GetModuleHandleW(nullptr), nullptr);
+    CHECK(owner);
+    CWnd window;
+    CHECK(window.Attach(owner));
+    CMFCPopupMenu::SetAnimationType(CMFCPopupMenu::NO_ANIMATION);
+    manager.intercept = false;
+    for (int pass = 0; pass < 2; ++pass) {
+        attempts = 0;
+        chooseCommand = (pass == 0);
+        const auto timer = ::SetTimer(nullptr, 0, 40, menuTimer);
+        CHECK(timer);
+        const auto command = manager.TrackPopupMenu(menu, 220, 100, &window, TRUE);
+        ::KillTimer(nullptr, timer);
+        CHECK(command == (chooseCommand ? 301u : 0u));
+        CHECK(attempts && !CMFCPopupMenu::GetSafeActivePopupMenu());
+        MSG message{};
+        CHECK(!::PeekMessageW(&message, owner, WM_COMMAND, WM_COMMAND, PM_REMOVE));
+    }
+    window.Detach();
+    ::DestroyWindow(owner);
+}
+
+void checkWorkspace(Manager& manager, HMENU menu) {
+    CHECK(manager.LoadState(nullptr));
+    CMFCPopupMenuBar stored;
+    CHECK(stored.InsertButton(CMFCToolBarMenuButton(301, nullptr, -1, L"Edited")) == 0);
+    CHECK(afxMenuHash.SaveMenuBar(menu, &stored));
+    CHECK(manager.SaveState(nullptr));
+    CHECK(manager.ResetState());
+    CMFCPopupMenuBar restored;
+    CHECK(!restored.LoadFromHash(menu));
+    CHECK(manager.m_MenuOriginalItems.IsEmpty() && manager.GetMenuById(100));
+    CHECK(manager.LoadState(nullptr));
+    CHECK(restored.LoadFromHash(menu));
+    CHECK(restored.GetCount() == 1 && restored.GetButton(0)->m_nID == 301);
+    CHECK(restored.GetButton(0)->m_strText == L"Edited");
+    CHECK(manager.ResetState());
+}
+}
+
+int main() {
+    TestApp app;
+    CHECK(AfxWinInit(::GetModuleHandleW(nullptr), nullptr, ::GetCommandLineW(), SW_SHOW));
+    app.m_bSaveState = FALSE;
+    wchar_t key[128];
+    swprintf_s(key, L"OpenMFC-Context-%lu-%llu", ::GetCurrentProcessId(), ::GetTickCount64());
+    app.SetRegistryKey(key);
+    CHECK(!app.ShowPopupMenu(100, CPoint(0, 0), nullptr));
+    Resources resources;
+    HMENU root;
+    {
+        Manager manager;
+        CHECK(app.GetContextMenuManager() == &manager);
+        CHECK(!manager.AddMenu(L"Missing", 490));
+        CHECK(manager.AddMenu(192, 100));
+        CHECK(!manager.AddMenu(L"Duplicate", 100));
+        CHECK(manager.AddMenu(L"Tools", 101));
+        CHECK(manager.m_Menus.GetCount() == 2 && manager.m_MenuNames.GetCount() == 2);
+        root = manager.GetMenuById(100);
+        HMENU first = ::GetSubMenu(root, 0), found = nullptr;
+        CHECK(first && ::GetMenuItemCount(first) == 4);
+        CHECK(manager.m_Menus.Lookup(100, found) && found == root);
+        CHECK(manager.m_MenuNames.Lookup(L"Files", found) && found == root);
+        UINT id = 7;
+        CHECK(!manager.GetMenuByName(L"files", &id) && id == 7);
+        CHECK(manager.GetMenuByName(L"Files", &id) == root && id == 100);
+        CStringList names;
+        names.AddTail(L"old");
+        manager.GetMenuNames(names);
+        CHECK(names.GetCount() == 2 && names.Find(L"Files") && names.Find(L"Tools"));
+        CHECK(manager.ShowPopupMenu(100, 17, 22, nullptr, FALSE, TRUE));
+        CHECK(manager.shown == first && manager.location == CPoint(17, 22) && manager.aligned);
+        CHECK(app.ShowPopupMenu(100, CPoint(31, 40), nullptr));
+        CHECK(manager.shown == first && manager.location == CPoint(31, 40) && !manager.aligned);
+        checkHash(first);
+        checkOriginals(manager);
+        checkWorkspace(manager, first);
+        checkTracking(manager, first);
+    }
+    CHECK(!::IsMenu(root));
+    CString path;
+    path.Format(L"SOFTWARE\\%s", key);
+    CHECK(::RegDeleteTreeW(HKEY_CURRENT_USER, path) == ERROR_SUCCESS);
+    std::puts("Context menu tests passed");
+}

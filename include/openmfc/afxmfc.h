@@ -825,6 +825,7 @@ protected:
 //=============================================================================
 // CMFCToolBarButton
 //=============================================================================
+class CToolTipCtrl;
 class CMFCToolBarButton : public CObject {
     DECLARE_SERIAL(CMFCToolBarButton)
 public:
@@ -868,6 +869,38 @@ public:
     virtual BOOL IsDroppedDown() const { return FALSE; }
     virtual BOOL OnBeforeDrag() const { return TRUE; }
     virtual BOOL OnBeforeDrop(CMFCToolBar*) { return TRUE; }
+    virtual BOOL OnToolHitTest(const CWnd* window, TOOLINFOW* info);
+    virtual void SaveBarState() {}
+    virtual void OnShow(BOOL) {}
+    virtual const CRect GetInvalidateRect() const { return m_rect; }
+    virtual void SetStyle(UINT style) { m_nStyle = style; }
+    virtual void ResetImageToDefault();
+    virtual BOOL CompareWith(const CMFCToolBarButton& other) const { return m_nID == other.m_nID; }
+    virtual void EnableWindow(BOOL enable = TRUE) {
+        if (HWND window = GetHwnd()) ::EnableWindow(window, enable);
+    }
+    virtual BOOL IsWindowVisible() {
+        HWND window = GetHwnd();
+        return window && (::GetWindowLongW(window, GWL_STYLE) & WS_VISIBLE);
+    }
+    virtual BOOL IsOwnerOf(HWND window) {
+        HWND control = GetHwnd();
+        return control && (control == window || ::IsChild(control, window));
+    }
+    virtual BOOL HasFocus() const {
+        HWND control = const_cast<CMFCToolBarButton*>(this)->GetHwnd();
+        HWND focus = ::GetFocus();
+        return control && (control == focus || ::IsChild(control, focus));
+    }
+    virtual BOOL OnGetCustomToolTipText(CString&) { return FALSE; }
+    virtual BOOL OnUpdateToolTip(CWnd*, int, CToolTipCtrl&, CString&) { return FALSE; }
+    virtual BOOL IsFirstInGroup() const;
+    virtual BOOL IsLastInGroup() const;
+    virtual BOOL SetACCData(CWnd* parent, CAccessibilityData& data);
+    virtual int GetAccCount();
+    virtual void SetImage(int image);
+    virtual void SetRadio() {}
+    virtual BOOL IsExtraSize() const { return m_bExtraSize; }
 
     int GetImage() const { return m_bUserButton ? m_iUserImage : m_iImage; }
     BOOL IsLocked() const { return m_bLocked; }
@@ -1690,6 +1723,53 @@ public:
 protected:
     char _mfcpopupmenu_padding[64];
 };
+
+namespace openmfc::detail {
+UINT MapIndexHash(int index);
+
+// SDK CMap specializations used by the context menu manager and menu hash.
+// The first two members of each association form the public CPair.
+template<class Key, class Value>
+class MenuMap final : public CObject {
+public:
+    ~MenuMap() override;
+    Value Lookup(const Key& key) const;
+    void SetAt(const Key& key, Value value);
+    Value Remove(const Key& key);
+    void Clear();
+
+    template<class Callback> void ForEach(Callback callback) const {
+        if (!buckets) return;
+        for (UINT bucket = 0; bucket != capacity; ++bucket)
+            for (auto* entry = buckets[bucket]; entry; entry = entry->next)
+                callback(entry->key, entry->value);
+    }
+
+private:
+    struct Entry {
+        union { Key key; }; // Only active associations own a key.
+        Value value;
+        Entry* next;
+        UINT hash;
+        Entry() {}
+        ~Entry() {}
+    };
+    static_assert(sizeof(Entry) == 0x20);
+
+    Entry** buckets = nullptr;
+    UINT capacity = 17;
+    INT_PTR count = 0;
+    Entry* freeList = nullptr;
+    CPlex* blocks = nullptr;
+    INT_PTR blockSize = 10;
+};
+
+extern template class MenuMap<UINT, HMENU>;
+extern template class MenuMap<CString, HMENU>;
+extern template class MenuMap<UINT, CObList*>;
+extern template class MenuMap<HMENU, HANDLE>;
+
+} // namespace openmfc::detail
 
 //=============================================================================
 // CMFCPopupMenuBar - Toolbar hosted inside popup menus
@@ -2714,17 +2794,37 @@ public:
     void DrawMenuItem(CDC* dc, const CRect& bounds, CMFCToolBarImages* images, BOOL customize,
                       BOOL hot, BOOL grayDisabled, BOOL contentOnly);
     BOOL ClickMenu(CWnd* parent, const POINT* clientPoint);
-    BOOL OpenPopupMenu(CWnd* parent);
+    virtual BOOL OpenPopupMenu(CWnd* parent);
     CMFCPopupMenu* GetOpenPopup() const;
     UINT GetTearOff() const;
     bool IsMenuPaletteMode() const;
-    void SetTearOff(UINT id);
     void OnPopupClosed(const CMFCPopupMenu* popup, HWND parent);
     void Initialize(UINT uiID, HMENU hMenu, BOOL bHasDropDownArrow, const wchar_t* lpszText, BOOL bUserButton);
     virtual void CreateFromMenu(HMENU hMenu);
     virtual HMENU CreateMenu() const;
-    virtual void CopyFrom(const CMFCToolBarButton& src);
-    virtual int CompareWith(const CMFCToolBarButton& other) const;
+    void CopyFrom(const CMFCToolBarButton& src) override;
+    BOOL OnClick(CWnd* parent, BOOL delay = TRUE) override;
+    void OnChangeParentWnd(CWnd* parent) override;
+    BOOL HaveHotBorder() const override { return FALSE; }
+    void OnCancelMode() override;
+    BOOL OnContextHelp(CWnd* parent) override { return OnClick(parent, FALSE); }
+    int OnDrawOnCustomizeList(CDC* dc, const CRect& bounds, BOOL selected) override;
+    BOOL IsDroppedDown() const override { return GetOpenPopup() != nullptr; }
+    virtual CMFCPopupMenu* CreatePopupMenu();
+    virtual void OnAfterCreatePopupMenu() {}
+    virtual BOOL IsEmptyMenuAllowed() const { return FALSE; }
+    BOOL OnBeforeDrag() const override;
+    void SaveBarState() override;
+    void ResetImageToDefault() override;
+    void SetRadio() override;
+    BOOL CompareWith(const CMFCToolBarButton& other) const override;
+    virtual BOOL IsBorder() const { return TRUE; }
+    virtual BOOL OnClickMenuItem() { return FALSE; }
+    virtual BOOL IsExclusive() const { return FALSE; }
+    virtual BOOL HasButton() const { return FALSE; }
+    BOOL SetACCData(CWnd* parent, CAccessibilityData& data) override;
+    virtual BOOL IsTearOffMenu() const { return GetTearOff() != 0; }
+    virtual void SetTearOff(UINT id);
 
     HMENU m_hMenu;
     char _pad[152];  // CMFCToolBarMenuButton real sizeof 296 (base 136 + 8 + 152)
@@ -2763,9 +2863,19 @@ public:
     virtual BOOL SaveState(const wchar_t* lpszProfileName = nullptr);
     virtual BOOL ResetState();
 
+    void CopyOriginalMenuItemsFromMenu(UINT resource, CMFCPopupMenuBar& menuBar);
+    void CopyOriginalMenuItemsToMenu(UINT resource, CMFCPopupMenuBar& menuBar);
+    void SetDontCloseActiveMenu(BOOL keep = TRUE) { m_bDontCloseActiveMenu = keep; }
+
 protected:
-    char _contextmenumanager_padding[64];
+    openmfc::detail::MenuMap<UINT, HMENU> m_Menus;
+    openmfc::detail::MenuMap<CString, HMENU> m_MenuNames;
+    openmfc::detail::MenuMap<UINT, CObList*> m_MenuOriginalItems;
+    UINT m_nLastCommandID = 0;
+    BOOL m_bTrackMode = FALSE;
+    BOOL m_bDontCloseActiveMenu = FALSE;
 };
+static_assert(sizeof(CContextMenuManager) == 0xc0);
 
 class CKeyboardManager : public CObject {
     DECLARE_DYNAMIC(CKeyboardManager)
@@ -2906,8 +3016,7 @@ protected:
     char _tooltipOwnerList[0x38]{};
 };
 
-class CMenuHash : public CObject {
-    DECLARE_DYNAMIC(CMenuHash)
+class CMenuHash {
 public:
     CMenuHash();
     virtual ~CMenuHash();
@@ -2917,9 +3026,13 @@ public:
     BOOL RemoveMenu(HMENU hMenu);
     void CleanUp();
 
+    BOOL IsActive() const { return m_bIsActive; }
+
 protected:
-    char _menuhash_padding[64];
+    openmfc::detail::MenuMap<HMENU, HANDLE> m_StoredMenues;
+    BOOL m_bIsActive = FALSE;
 };
+static_assert(sizeof(CMenuHash) == 0x48);
 
 class CGlobalUtils {
 public:
