@@ -1679,8 +1679,11 @@ extern "C" void MS_ABI impl__AddDefaultButtonsToCustomizePane_CFrameImpl__IEAAXP
         if (PresentCommands().Lookup(static_cast<int>(button->m_nID)) != -1) continue;
         if (button->IsKindOf(RUNTIME_CLASS(CMFCToolBarMenuButton))) {
             auto* menuButton = static_cast<CMFCToolBarMenuButton*>(button);
-            if (menuButton->m_hMenu && ::GetMenuState(menuButton->m_hMenu, button->m_nID, MF_BYCOMMAND) != UINT(-1))
-                continue;
+            if (menuButton->HasMenu()) {
+                openmfc::detail::TearOffMenuHandle menu(menuButton->CreateMenu());
+                if (menu && ::GetMenuState(menu.get(), button->m_nID, MF_BYCOMMAND) != UINT(-1))
+                    continue;
+            }
         }
         InsertCustomizeItem(*popup, *button, frame, i, FALSE);
     }

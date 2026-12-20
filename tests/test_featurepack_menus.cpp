@@ -6,6 +6,8 @@
 #include <afxmenubutton.h>
 #include <afxdropdowntoolbar.h>
 #include <afxshowallbutton.h>
+#include <afxtoolbarmenubuttonsbutton.h>
+#include <afxtoolbarsystemmenubutton.h>
 #include <cstdio>
 #include <cstdlib>
 
@@ -325,6 +327,94 @@ void CheckToolbarButtons() {
     ::DestroyMenu(two);
 }
 
+void CheckMenuCommands() {
+    HMENU menu = ::CreatePopupMenu(), child = ::CreatePopupMenu();
+    CHECK(menu && child);
+    CHECK(::AppendMenuW(child, MF_STRING, 700, L"Child"));
+    CHECK(::AppendMenuW(menu, MF_STRING | MF_CHECKED, 701, L"First"));
+    CHECK(::AppendMenuW(menu, MF_SEPARATOR, 0, nullptr));
+    CHECK(::AppendMenuW(menu, MF_STRING | MF_DISABLED, 702, L"Second"));
+    CHECK(::AppendMenuW(menu, MF_POPUP, reinterpret_cast<UINT_PTR>(child), L"Submenu"));
+    CHECK(::SetMenuDefaultItem(menu, 701, FALSE));
+    CMFCToolBarMenuButton item(UINT(-1), menu, 6, L"Commands");
+    item.SetMenuPaletteMode(TRUE, 3);
+    CHECK(::DestroyMenu(menu));
+    CHECK(item.GetImage() == 6 && item.GetCommands().GetCount() == 4);
+    auto* nested = static_cast<const CMFCToolBarMenuButton*>(item.GetCommands().GetTail());
+    CHECK(nested->m_nID == UINT(-1) && nested->GetCommands().GetCount() == 1);
+    auto* first = static_cast<const CMFCToolBarMenuButton*>(item.GetCommands().GetHead());
+    CHECK(first->m_nID == 701 && (first->m_nStyle & TBBS_CHECKED));
+    CHECK(!first->CreateMenu());
+    CMFCToolBarMenuButton copy(item);
+    CHECK(copy.IsMenuPaletteMode() && copy.GetPaletteRows() == 3 && copy.CompareWith(item));
+    CHECK(copy.GetCommands().GetHead() != first && copy.GetCommands().GetTail() != nested);
+    auto* leaf = static_cast<const CMFCToolBarMenuButton*>(nested->GetCommands().GetHead());
+    CHECK(leaf->m_nID == 700);
+    const_cast<CMFCToolBarMenuButton*>(leaf)->m_nID = 703;
+    CHECK(!copy.CompareWith(item));
+    menu = item.CreateMenu();
+    CHECK(menu && ::GetMenuItemCount(menu) == 4);
+    CHECK(::GetMenuDefaultItem(menu, FALSE, 0) == 701);
+    CHECK(::GetMenuState(menu, 2, MF_BYPOSITION) & MFS_DISABLED);
+    CHECK(::GetMenuItemID(::GetSubMenu(menu, 3), 0) == 703);
+    CHECK(::DestroyMenu(menu));
+    CMemFile file;
+    {
+        CArchive save(&file, CArchive::store);
+        item.Serialize(save);
+        save.Close();
+    }
+    file.SeekToBegin();
+    {
+        CArchive load(&file, CArchive::load);
+        copy.Serialize(load);
+        load.Close();
+    }
+    CHECK(copy.IsMenuPaletteMode() && copy.GetPaletteRows() == 3 && copy.CompareWith(item));
+    copy.CreateFromMenu(nullptr);
+    CHECK(copy.GetCommands().IsEmpty() && !item.GetCommands().IsEmpty());
+}
+
+void CheckSystemMenuButtons() {
+    CMFCToolBarMenuButtonsButton close(SC_CLOSE);
+    CHECK(close.m_nID == 0 && close.m_uiSystemCommand == SC_CLOSE);
+    CHECK(!close.CanBeStored() && !close.HaveHotBorder());
+    CHECK(!close.IsKindOf(RUNTIME_CLASS(CMFCToolBarMenuButton)));
+    auto* caption = static_cast<CMFCToolBarMenuButtonsButton*>(
+        RUNTIME_CLASS(CMFCToolBarMenuButtonsButton)->CreateObject());
+    CHECK(caption);
+    caption->CopyFrom(close);
+    CHECK(caption->m_uiSystemCommand == SC_CLOSE);
+    SIZE size = caption->OnCalculateSize(nullptr, CSize(13, 33), TRUE);
+    CHECK(size.cx == ::GetSystemMetrics(SM_CXMENUSIZE) && size.cy == ::GetSystemMetrics(SM_CYMENUSIZE));
+    delete caption;
+
+    HMENU menu = ::CreatePopupMenu();
+    HICON icon = ::LoadIconW(nullptr, IDI_APPLICATION);
+    CHECK(menu && icon);
+    CHECK(::AppendMenuW(menu, MF_STRING, SC_RESTORE, L"Restore"));
+    CHECK(::AppendMenuW(menu, MF_STRING, SC_CLOSE, L"Close"));
+    {
+        CMFCToolBarSystemMenuButton system(menu, icon);
+        CHECK(system.GetSysMenuIcon() == icon && system.GetSysMenu() == menu);
+        CHECK(!system.CanBeStored() && !system.HaveHotBorder() && !system.IsBorder());
+        CHECK(system.GetCommands().GetCount() == 2);
+        auto* copy = static_cast<CMFCToolBarSystemMenuButton*>(
+            RUNTIME_CLASS(CMFCToolBarSystemMenuButton)->CreateObject());
+        CHECK(copy && copy->IsKindOf(RUNTIME_CLASS(CMFCToolBarSystemMenuButton)));
+        copy->CopyFrom(system);
+        CHECK(copy->GetSysMenuIcon() == icon && copy->GetSysMenu() == menu);
+        size = copy->OnCalculateSize(nullptr, CSize(13, 33), TRUE);
+        CHECK(size.cx == ::GetSystemMetrics(SM_CXMENUSIZE) && size.cy == 33);
+        CHECK(::EnableMenuItem(menu, SC_CLOSE, MF_GRAYED) != UINT(-1));
+        HMENU view = copy->CreateMenu();
+        CHECK(view && view != menu && (::GetMenuState(view, SC_CLOSE, MF_BYCOMMAND) & MF_GRAYED));
+        CHECK(::DestroyMenu(view));
+        delete copy;
+    }
+    CHECK(::DestroyMenu(menu));
+}
+
 struct SavedToolbar : CMFCToolBar {
     void check(Frame& frame, const wchar_t* profile) {
         CHECK(CMFCToolBar::Create(&frame, WS_CHILD | WS_VISIBLE | CBRS_TOP, 340));
@@ -439,6 +529,8 @@ int main() {
     CheckToolbarResources(frame);
     CheckUsage();
     CheckToolbarButtons();
+    CheckMenuCommands();
+    CheckSystemMenuButtons();
     SavedToolbar().check(frame, app.GetRegSectionPath(L"Toolbars"));
     PopupBar().check();
     CheckShowAll();

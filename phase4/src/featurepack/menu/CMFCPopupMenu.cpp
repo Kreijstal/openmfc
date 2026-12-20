@@ -1150,8 +1150,8 @@ public:
             const bool separator = (item->m_nStyle & TBSTYLE_SEP) != 0;
             const auto label = TearOffLabel(item->m_strText, false);
             std::unique_ptr<CMFCToolBarButton> button;
-            if (item->m_hMenu) {
-                auto menu = ClonePopupMenu(item->m_hMenu);
+            if (item->HasMenu()) {
+                openmfc::detail::TearOffMenuHandle menu(item->CreateMenu());
                 if (!menu) return false;
                 auto submenu = std::make_unique<CMFCToolBarMenuButton>(
                     item->m_nID, menu.get(), TRUE, label.c_str(), FALSE);
@@ -1166,7 +1166,7 @@ public:
             button->m_bImage = FALSE;
             TBBUTTON native{};
             native.iBitmap = separator ? 8 : I_IMAGENONE;
-            native.idCommand = item->m_hMenu ? -(i + 1) : static_cast<int>(item->m_nID);
+            native.idCommand = item->HasMenu() ? -(i + 1) : static_cast<int>(item->m_nID);
             native.fsState = (item->m_nStyle & (UINT(TBSTATE_ENABLED) << 16)) ? 0 : TBSTATE_ENABLED;
             if (item->m_nStyle & (UINT(TBSTATE_CHECKED) << 16)) native.fsState |= TBSTATE_CHECKED;
             native.fsStyle = separator ? BTNS_SEP : BTNS_AUTOSIZE | BTNS_SHOWTEXT;
@@ -1440,7 +1440,7 @@ void ActivatePopupRow(CMFCPopupMenu* popup, bool submenuOnly, bool keyboard) {
         }
         return;
     }
-    if (item->m_hMenu && ::GetMenuItemCount(item->m_hMenu) > 0) {
+    if (!item->m_listCommands.IsEmpty()) {
         if (state.childPopup && state.childPopup->GetSafeHwnd()) return;
         CRect anchor;
         const CRect row = PopupRowBounds(state, state.selected);
@@ -1452,13 +1452,14 @@ void ActivatePopupRow(CMFCPopupMenu* popup, bool submenuOnly, bool keyboard) {
         childState.parentPopup = popup;
         childState.parentWindow = popup->GetSafeHwnd();
         childState.commandWindow = state.commandWindow;
-        childState.menu = item->m_hMenu;
+        childState.menu = item->RefreshMenuHandle();
+        if (!childState.menu) return;
         childState.parentButton = item;
         child->m_pParentBtn = item;
         child->m_bTrackMode = popup->m_bTrackMode;
         child->m_pMessageWnd = popup->m_pMessageWnd;
         child->m_bAutoDestroy = FALSE;
-        child->m_hMenu = item->m_hMenu;
+        child->m_hMenu = childState.menu;
         childState.menuLifetime = PopupMenuLifetime(item, childState.menu);
         if (!childState.menuLifetime) childState.menuLifetime = state.menuLifetime;
         SetPopupTearOff(childState, *item);
@@ -1478,8 +1479,10 @@ void ActivatePopupRow(CMFCPopupMenu* popup, bool submenuOnly, bool keyboard) {
         root->m_nLastCommandID = command;
         auto* result = g_popupMenuStates.at(root).trackedCommand;
         if (result) *result = command;
+        const bool systemMenu = root->m_pParentBtn &&
+            root->m_pParentBtn->IsKindOf(RUNTIME_CLASS(CMFCToolBarSystemMenuButton));
         root->CloseMenu(TRUE);
-        if (!result) ::PostMessageW(owner, WM_COMMAND, MAKEWPARAM(command, 0), 0);
+        if (!result) ::PostMessageW(owner, systemMenu ? WM_SYSCOMMAND : WM_COMMAND, MAKEWPARAM(command, 0), 0);
     }
 }
 
@@ -1691,7 +1694,7 @@ void PopupMouseInput(CMFCPopupMenu* root, HWND window, UINT message, LPARAM posi
         if (!::IsWindow(target)) return;
         if (message == WM_LBUTTONUP) {
             ActivatePopupRow(popup, false, false);
-        } else if (message == WM_MOUSEMOVE && changed && selectable && item->m_hMenu) {
+        } else if (message == WM_MOUSEMOVE && changed && selectable && item->HasMenu()) {
             UINT delay = 400;
             ::SystemParametersInfoW(SPI_GETMENUSHOWDELAY, 0, &delay, 0);
             ::SetTimer(target, kOpenSubmenuTimer, delay, nullptr);
@@ -2038,8 +2041,8 @@ bool openmfc::detail::CaptureTearOffToolbar(
         PopupMenuHandle submenu;
         if (button->IsKindOf(RUNTIME_CLASS(CMFCToolBarMenuButton))) {
             auto& menuButton = static_cast<CMFCToolBarMenuButton&>(*button);
-            if (menuButton.m_hMenu) {
-                submenu = ClonePopupMenu(menuButton.m_hMenu);
+            if (menuButton.HasMenu()) {
+                submenu.reset(menuButton.CreateMenu());
                 if (!submenu) return false;
                 row.fMask |= MIIM_SUBMENU;
                 row.hSubMenu = submenu.get();
@@ -2151,7 +2154,8 @@ BOOL CMFCPopupMenu::CreateForButton(CWnd* parent, const CRect& anchor, HMENU men
     BindPopupItems(*this, state);
     SetPopupTearOff(state, *button);
     const HWND window = parent->GetSafeHwnd();
-    state.commandWindow = parent->m_hWndOwner;
+    m_pMessageWnd = button->m_pWndMessage;
+    state.commandWindow = m_pMessageWnd ? m_pMessageWnd->GetSafeHwnd() : parent->m_hWndOwner;
     if (!state.commandWindow) state.commandWindow = ::GetParent(window);
     if (!state.commandWindow) state.commandWindow = window;
     state.x = anchor.left;
@@ -2241,7 +2245,7 @@ int CMFCPopupMenu::InsertItem(const CMFCToolBarMenuButton& button, int index) {
 
 int CMFCPopupMenu::InsertSeparator(int index) {
     if (!GetMenuItemCount() || index == 0) return -1;
-    CMFCToolBarMenuButton separator(0, nullptr, FALSE, nullptr, FALSE);
+    CMFCToolBarMenuButton separator(0, nullptr, -1, nullptr, FALSE);
     separator.m_nStyle |= TBSTYLE_SEP;
     return InsertItem(separator, index);
 }

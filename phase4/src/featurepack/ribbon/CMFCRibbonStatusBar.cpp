@@ -38,6 +38,34 @@ static_assert(offsetof(CMFCRibbonStatusBar, m_arCustomizeItems) == 0x21b8);
 static_assert(offsetof(CMFCRibbonStatusBar, m_lstDynElements) == 0x21e0);
 static_assert(sizeof(CMFCRibbonStatusBar) == 0x2218);
 
+extern "C" CRuntimeClass* MS_ABI impl__GetThisClass_CMFCRibbonStatusBarCustomizeButton__SAPEAUCRuntimeClass__XZ();
+
+namespace {
+struct StatusCustomizeButton final : CMFCRibbonButton {
+    BYTE beforeOriginal[0xe8 - sizeof(CMFCRibbonButton)]{};
+    CMFCRibbonBaseElement* pane = nullptr;
+    BYTE beforeCheck[0x14c - 0xf0]{};
+    BOOL checked = FALSE;
+    BYTE remaining[0x270 - 0x150]{};
+
+    StatusCustomizeButton(CMFCRibbonBaseElement* item = nullptr, LPCWSTR label = nullptr, BOOL visible = FALSE)
+        : CMFCRibbonButton(0, label), pane(item), checked(visible) {
+        SetOriginal(item);
+        rs::State(this).bIsChecked = checked;
+    }
+    CRuntimeClass* GetRuntimeClass() const override {
+        return impl__GetThisClass_CMFCRibbonStatusBarCustomizeButton__SAPEAUCRuntimeClass__XZ();
+    }
+};
+static_assert(offsetof(StatusCustomizeButton, pane) == 0xe8);
+static_assert(sizeof(StatusCustomizeButton) == 0x270);
+} // namespace
+
+// Symbol: ?CreateObject@CMFCRibbonStatusBarCustomizeButton@@SAPEAVCObject@@XZ
+extern "C" CObject* MS_ABI impl__CreateObject_CMFCRibbonStatusBarCustomizeButton__SAPEAVCObject__XZ() {
+    return new (std::nothrow) StatusCustomizeButton;
+}
+
 namespace {
 
 using PaneArray = CArray<CMFCRibbonBaseElement*, CMFCRibbonBaseElement*>;
@@ -710,6 +738,7 @@ extern "C" void MS_ABI impl__OnPaneContextMenu_CMFCRibbonStatusBar__MEAAXPEAVCWn
     if (!::LoadStringW(AfxGetResourceHandle(), 0x42bf, title, _countof(title)))
         ::lstrcpyW(title, L"Customize Status Bar");
     ::AppendMenuW(menu.get(), MF_GRAYED, 0, title);
+    impl__CleanUpCustomizeItems_CMFCRibbonStatusBar__IEAAXXZ(pThis);
     std::vector<CMFCRibbonBaseElement*> entries;
     auto append = [&](const auto& items, const auto& labels) {
         bool separate = true;
@@ -722,9 +751,13 @@ extern "C" void MS_ABI impl__OnPaneContextMenu_CMFCRibbonStatusBar__MEAAXPEAVCWn
             if (i >= labels.GetSize() || labels[i].IsEmpty()) continue;
             if (separate) ::AppendMenuW(menu.get(), MF_SEPARATOR, 0, nullptr);
             separate = false;
+            auto button = std::make_unique<StatusCustomizeButton>(item, labels[i], IsElementVisible(item));
+            button->SetParentRibbonBar(pThis);
             entries.push_back(item);
-            ::AppendMenuW(menu.get(), IsElementVisible(item) ? MF_CHECKED : MF_UNCHECKED,
-                          entries.size(), labels[i].GetString());
+            ::AppendMenuW(menu.get(), button->checked ? MF_CHECKED : MF_UNCHECKED,
+                          entries.size(), button->GetText());
+            state.m_arCustomizeItems.Add(button.get());
+            button.release();
         }
     };
     append(state.m_arElements, state.m_arElementLabels);

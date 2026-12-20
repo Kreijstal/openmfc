@@ -9,6 +9,7 @@ extern "C" CRuntimeClass* MS_ABI impl__GetThisClass_CMFCRibbonUndoButton__SAPEAU
 extern "C" void MS_ABI impl__SelectItem_CMFCRibbonGallery__QEAAXH_Z(CMFCRibbonGallery*, int);
 
 namespace rs = openmfc::ribbon_side;
+extern "C" CRuntimeClass* MS_ABI impl__GetThisClass_CRibbonUndoLabel__SAPEAUCRuntimeClass__XZ();
 
 namespace {
 // CArray<CString> supplies all five native array words including data and size.
@@ -95,11 +96,23 @@ static_assert(offsetof(UndoButton, undoFormat) == 0x518);
 static_assert(offsetof(UndoButton, labels) == 0x520);
 static_assert(sizeof(UndoButton) == 0x548);
 
+struct UndoLabel final : CMFCRibbonButton {
+    BYTE beforeMargin[0x190 - sizeof(CMFCRibbonButton)]{};
+    CSize margin{0, 0};
+    BYTE remaining[0x270 - 0x198]{};
+
+    CRuntimeClass* GetRuntimeClass() const override {
+        return impl__GetThisClass_CRibbonUndoLabel__SAPEAUCRuntimeClass__XZ();
+    }
+};
+static_assert(sizeof(UndoLabel) == 0x270);
+
 // The system popup supplies mouse, keyboard and cancellation handling. Keep
 // its final, disabled row in sync with the current range of undo actions.
 struct UndoPopup {
     UndoButton* button;
     HMENU menu;
+    UndoLabel label;
 };
 
 LRESULT CALLBACK TrackUndoHighlight(HWND window, UINT msg, WPARAM wp, LPARAM lp, UINT_PTR id, DWORD_PTR data) {
@@ -107,7 +120,8 @@ LRESULT CALLBACK TrackUndoHighlight(HWND window, UINT msg, WPARAM wp, LPARAM lp,
     if (msg == WM_MENUSELECT && reinterpret_cast<HMENU>(lp) == popup.menu) {
         auto* button = popup.button;
         button->Select(LOWORD(wp) - 1);
-        const auto status = button->Status();
+        popup.label.SetText(button->Status());
+        const auto status = popup.label.GetText();
         ::ModifyMenuW(popup.menu, button->icons, MF_BYPOSITION | MF_STRING | MF_GRAYED, 0, status.GetString());
     } else if (msg == WM_NCDESTROY) {
         ::RemoveWindowSubclass(window, TrackUndoHighlight, id);
@@ -174,6 +188,11 @@ extern "C" void MS_ABI impl__CopyFrom_CMFCRibbonUndoButton__MEAAXAEBVCMFCRibbonB
     pThis->actions = source->actions;
     pThis->selected = source->selected;
     pThis->maxText = source->maxText;
+}
+
+// Symbol: ?CreateObject@CRibbonUndoLabel@@SAPEAVCObject@@XZ
+extern "C" CObject* MS_ABI impl__CreateObject_CRibbonUndoLabel__SAPEAVCObject__XZ() {
+    return new (std::nothrow) UndoLabel;
 }
 
 // Symbol: ?CreateObject@CMFCRibbonUndoButton@@SAPEAVCObject@@XZ
@@ -245,7 +264,8 @@ extern "C" void MS_ABI impl__OnShowPopupMenu_CMFCRibbonUndoButton__MEAAXXZ(UndoB
     for (int i = 0; i < pThis->icons; ++i) {
         ::AppendMenuW(popup.menu, MF_STRING, i + 1, pThis->labels[i].GetString());
     }
-    ::AppendMenuW(popup.menu, MF_STRING | MF_GRAYED, 0, pThis->cancel.GetString());
+    popup.label.SetText(pThis->cancel);
+    ::AppendMenuW(popup.menu, MF_STRING | MF_GRAYED, 0, popup.label.GetText());
     const auto id = reinterpret_cast<UINT_PTR>(&popup);
     ::SetWindowSubclass(owner, TrackUndoHighlight, id, reinterpret_cast<DWORD_PTR>(&popup));
     rs::State(pThis).bIsDroppedDown = TRUE;

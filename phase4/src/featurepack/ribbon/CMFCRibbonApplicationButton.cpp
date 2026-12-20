@@ -55,7 +55,7 @@ bool ApplicationButton::ShowMenu() {
 }
 
 // Symbol: ?CreateObject@CMFCRibbonApplicationButton@@SAPEAVCObject@@XZ
-extern "C" void* MS_ABI impl__CreateObject_CMFCRibbonApplicationButton__SAPEAVCObject__XZ() {
+extern "C" CObject* MS_ABI impl__CreateObject_CMFCRibbonApplicationButton__SAPEAVCObject__XZ() {
     return new ApplicationButton;
 }
 

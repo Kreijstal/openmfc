@@ -275,7 +275,7 @@ extern "C" void MS_ABI impl__AddCustomCategory_CMFCRibbonCustomizePropertyPage__
 }
 
 // Symbol: ?CreateObject@CMFCRibbonCustomizePropertyPage@@SAPEAVCObject@@XZ
-extern "C" void* MS_ABI impl__CreateObject_CMFCRibbonCustomizePropertyPage__SAPEAVCObject__XZ() {
+extern "C" CObject* MS_ABI impl__CreateObject_CMFCRibbonCustomizePropertyPage__SAPEAVCObject__XZ() {
     return new (std::nothrow) CustomizePage(nullptr);
 }
 

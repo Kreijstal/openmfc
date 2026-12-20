@@ -59,7 +59,7 @@ extern "C" void* MS_ABI impl___0CMFCRibbonLaunchButton__QEAA_XZ(void* pThis) {
     return pThis ? new (pThis) LaunchButton() : nullptr;
 }
 // Symbol: ?CreateObject@CMFCRibbonLaunchButton@@SAPEAVCObject@@XZ
-extern "C" void* MS_ABI impl__CreateObject_CMFCRibbonLaunchButton__SAPEAVCObject__XZ() {
+extern "C" CObject* MS_ABI impl__CreateObject_CMFCRibbonLaunchButton__SAPEAVCObject__XZ() {
     return new LaunchButton();
 }
 

@@ -313,11 +313,8 @@ struct ToolBarState {
 
 namespace openmfc { namespace detail { namespace mfccore {
 struct MenuButtonState {
-    bool hasDropDownArrow = false;
-    bool userButton = false;
     MENUITEMINFOW menuItem{};
     std::shared_ptr<std::remove_pointer_t<HMENU>> ownedMenu;
-    std::vector<std::shared_ptr<CMFCToolBarButton>> archivedCommands;
 };
 } } }
 
@@ -419,8 +416,6 @@ namespace openmfc { namespace detail { namespace mfccore {
 extern decltype(openmfc::ribbon_state::RibbonBarStates()) g_ribbonBarStates;
 } } }
 namespace openmfc { namespace detail { namespace mfccore {
-} } }
-namespace openmfc { namespace detail { namespace mfccore {
 extern thread_local std::unordered_map<const CMFCToolBarMenuButton*, MenuButtonState> g_menuButtonStates;
 } } }
 namespace openmfc { namespace detail { namespace mfccore {
@@ -504,8 +499,6 @@ namespace openmfc { namespace detail { namespace mfccore {
 CMFCToolBarButton* CloneToolBarButton(const CMFCToolBarButton& button);
 } } }
 
-namespace openmfc { namespace detail { namespace mfccore {
-} } }
 
 namespace openmfc { namespace detail { namespace mfccore {
 CString SettingsPath(const wchar_t* section, const wchar_t* profile);
@@ -527,7 +520,7 @@ HMENU GetMenuItemSubMenu(HMENU hMenu, int index);
 } } }
 
 namespace openmfc { namespace detail { namespace mfccore {
-CMFCToolBarMenuButton* CreateMenuButtonFromMenu(HMENU hMenu, int index);
+CMFCToolBarMenuButton* CreateMenuButtonFromMenu(HMENU hMenu, int index, CRuntimeClass* type = nullptr);
 } } }
 
 namespace openmfc { namespace detail { namespace mfccore {
@@ -543,8 +536,6 @@ namespace openmfc { namespace detail { namespace mfccore {
 std::wstring WideKey(const wchar_t* value);
 } } }
 
-namespace openmfc { namespace detail { namespace mfccore {
-} } }
 
 
 namespace openmfc { namespace detail { namespace mfccore {

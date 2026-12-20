@@ -22,10 +22,6 @@ IMPLEMENT_DYNAMIC(CUserToolsManager, CObject)
 IMPLEMENT_DYNAMIC(CMFCBaseToolBar, CPane)
 IMPLEMENT_DYNAMIC(CMFCToolBar, CMFCBaseToolBar)
 IMPLEMENT_DYNAMIC(CMFCMenuBar, CMFCToolBar)
-IMPLEMENT_DYNAMIC(CMFCRibbonBaseElement, CObject)
-IMPLEMENT_DYNAMIC(CMFCRibbonButton, CMFCRibbonBaseElement)
-IMPLEMENT_DYNAMIC(CMFCRibbonPanel, CObject)
-IMPLEMENT_DYNAMIC(CMFCRibbonCategory, CObject)
 IMPLEMENT_DYNAMIC(CMFCRibbonBar, CPane)
 static_assert(sizeof(CMFCRibbonBar) == 8400, "CMFCRibbonBar sizeof 8400");
 static_assert(offsetof(CMFCRibbonBar, m_nTabsHeight) == 1016, "m_nTabsHeight @1016");
@@ -80,27 +76,16 @@ IMPLEMENT_DYNAMIC(CDockingManager, CObject)
 IMPLEMENT_DYNAMIC(CFrameWndEx, CFrameWnd)
 IMPLEMENT_DYNAMIC(CMDIFrameWndEx, CMDIFrameWnd)
 IMPLEMENT_DYNAMIC(CMDIChildWndEx, CMDIChildWnd)
-IMPLEMENT_DYNAMIC(CMFCToolBarMenuButtonsButton, CMFCToolBarMenuButton)
+IMPLEMENT_DYNCREATE(CMFCToolBarMenuButtonsButton, CMFCToolBarButton)
 IMPLEMENT_DYNAMIC(CContextMenuManager, CObject)
 IMPLEMENT_DYNAMIC(CKeyboardManager, CObject)
 IMPLEMENT_DYNAMIC(CTooltipManager, CObject)
 IMPLEMENT_DYNAMIC(CWinAppEx, CWinApp)
 IMPLEMENT_DYNAMIC(CMFCStatusBar, CStatusBar)
-IMPLEMENT_DYNAMIC(CMFCRibbonButtonsGroup, CMFCRibbonBaseElement)
 IMPLEMENT_DYNAMIC(CMFCRibbonCaptionButton, CMFCRibbonBaseElement)
 IMPLEMENT_DYNAMIC(CMFCRibbonCategoryScroll, CMFCRibbonButton)
-IMPLEMENT_DYNAMIC(CMFCRibbonTab, CMFCRibbonBaseElement)
 IMPLEMENT_DYNAMIC(CMFCRibbonContextCaption, CObject)
-IMPLEMENT_DYNAMIC(CMFCRibbonCheckBox, CMFCRibbonButton)
-IMPLEMENT_DYNAMIC(CMFCRibbonEdit, CMFCRibbonBaseElement)
-IMPLEMENT_DYNAMIC(CMFCRibbonGallery, CMFCRibbonButton)
-IMPLEMENT_DYNAMIC(CMFCRibbonLabel, CMFCRibbonButton)
 IMPLEMENT_DYNAMIC(CMFCRibbonMainPanel, CMFCRibbonBaseElement)
-IMPLEMENT_DYNAMIC(CMFCRibbonProgressBar, CMFCRibbonBaseElement)
-IMPLEMENT_DYNAMIC(CMFCRibbonSeparator, CMFCRibbonBaseElement)
-IMPLEMENT_DYNAMIC(CMFCRibbonSlider, CMFCRibbonBaseElement)
-IMPLEMENT_DYNAMIC(CMFCRibbonStatusBar, CMFCRibbonBar)
-IMPLEMENT_DYNAMIC(CMFCRibbonStatusBarPane, CMFCRibbonButton)
 IMPLEMENT_DYNAMIC(CMFCTasksPaneTaskGroup, CObject)
 namespace openmfc { namespace detail { namespace mfccore {
 CMFCVisualManager* g_pVisualManager = nullptr;
@@ -317,7 +302,8 @@ void CopyMenuButtonState(CMFCToolBarMenuButton* dst, const CMFCToolBarMenuButton
         return;
     }
 
-    g_menuButtonStates[dst] = stateIt->second;
+    g_menuButtonStates[dst].menuItem = stateIt->second.menuItem;
+    g_menuButtonStates[dst].ownedMenu.reset();
 }
 extern "C" void MS_ABI impl__CopyFrom_CMFCToolBarComboBoxButton__UEAAXAEBVCMFCToolBarButton___Z(
     CMFCToolBarComboBoxButton*, const CMFCToolBarButton*);
@@ -331,24 +317,17 @@ extern "C" void MS_ABI impl__CopyFrom_CMFCToolBarFontComboBox__MEAAXAEBVCMFCTool
     void*, const CMFCToolBarButton*);
 
 CMFCToolBarButton* CloneToolBarButton(const CMFCToolBarButton& button) {
-    if (button.IsKindOf(RUNTIME_CLASS(CMFCToolBarMenuButtonsButton))) {
-        auto* cloned = new (std::nothrow) CMFCToolBarMenuButtonsButton();
-        if (cloned) {
-            CopyToolBarButtonBaseFields(cloned, button);
-            if (button.IsKindOf(RUNTIME_CLASS(CMFCToolBarMenuButton))) {
-                const auto& menuButton = static_cast<const CMFCToolBarMenuButton&>(button);
-                cloned->m_hMenu = menuButton.m_hMenu;
-                CopyMenuButtonState(cloned, &menuButton);
-            }
-            cloned->m_uiSystemCommand = static_cast<const CMFCToolBarMenuButtonsButton&>(button).m_uiSystemCommand;
+    if (button.IsKindOf(RUNTIME_CLASS(CMFCToolBarMenuButtonsButton)) ||
+        button.IsKindOf(RUNTIME_CLASS(CMFCToolBarMenuButton))) {
+        const auto* type = button.GetRuntimeClass();
+        if (type && type->m_pfnCreateObject) {
+            std::unique_ptr<CMFCToolBarButton> cloned(static_cast<CMFCToolBarButton*>(type->m_pfnCreateObject()));
+            if (cloned) cloned->CopyFrom(button);
+            return cloned.release();
         }
-        return cloned;
-    }
-    if (button.IsKindOf(RUNTIME_CLASS(CMFCToolBarMenuButton))) {
-        const auto& menuButton = static_cast<const CMFCToolBarMenuButton&>(button);
-        auto* cloned = new (std::nothrow) CMFCToolBarMenuButton(menuButton);
-        CopyMenuButtonState(cloned, &menuButton);
-        return cloned;
+        if (button.IsKindOf(RUNTIME_CLASS(CMFCToolBarMenuButton)))
+            return new (std::nothrow) CMFCToolBarMenuButton(static_cast<const CMFCToolBarMenuButton&>(button));
+        return nullptr;
     }
     if (button.IsKindOf(RUNTIME_CLASS(CMFCToolBarFontComboBox))) {
         auto* cloned = new (std::nothrow) CMFCToolBarFontComboBox;
@@ -440,7 +419,7 @@ bool AppendPopupMenuButton(HMENU menu, const CMFCToolBarButton& button) {
     }
     item.wID = button.m_nID;
     item.fType &= ~MFT_SEPARATOR;
-    if ((button.m_nStyle & TBSTYLE_SEP) || (button.m_nID == 0 && (!menuButton || !menuButton->m_hMenu)))
+    if ((button.m_nStyle & TBSTYLE_SEP) || (button.m_nID == 0 && (!menuButton || !menuButton->HasMenu())))
         item.fType |= MFT_SEPARATOR;
     item.fState &= ~(MFS_CHECKED | MFS_DISABLED);
     if (button.m_nStyle & (UINT(TBSTATE_CHECKED) << 16)) item.fState |= MFS_CHECKED;
@@ -448,8 +427,17 @@ bool AppendPopupMenuButton(HMENU menu, const CMFCToolBarButton& button) {
 
     CString text = button.m_strText;
     openmfc::detail::TearOffMenuHandle child;
-    if (menuButton && menuButton->m_hMenu && !(item.fType & MFT_SEPARATOR)) {
-        child = ClonePopupMenu(menuButton->m_hMenu);
+    if (button.m_nStyle & 0x20000000u) {
+        if (!(item.fType & (MFT_MENUBREAK | MFT_MENUBARBREAK))) item.fType |= MFT_MENUBARBREAK;
+    }
+    if (menuButton) {
+        if (menuButton->m_bDefault) item.fState |= MFS_DEFAULT;
+        else item.fState &= ~MFS_DEFAULT;
+        if (menuButton->m_bIsRadio) item.fType |= MFT_RADIOCHECK;
+        else item.fType &= ~MFT_RADIOCHECK;
+    }
+    if (menuButton && menuButton->HasMenu() && !(item.fType & MFT_SEPARATOR)) {
+        child.reset(menuButton->CreateMenu());
         if (!child) return false;
         item.hSubMenu = child.get();
         if (const auto tearOff = menuButton->GetTearOff())
@@ -487,25 +475,38 @@ UINT GetMenuItemCommand(HMENU hMenu, int index) {
 HMENU GetMenuItemSubMenu(HMENU hMenu, int index) {
     return hMenu ? ::GetSubMenu(hMenu, index) : nullptr;
 }
-CMFCToolBarMenuButton* CreateMenuButtonFromMenu(HMENU hMenu, int index) {
+CMFCToolBarMenuButton* CreateMenuButtonFromMenu(HMENU hMenu, int index, CRuntimeClass* type) {
     MENUITEMINFOW info{};
     std::wstring label;
-    const bool read = ReadMenuItem(hMenu, index, info, label);
-    CString text(read ? label.c_str() : L"");
-    const UINT tearOff = info.hSubMenu ? openmfc::detail::DecodeTearOffTitle(text) : 0;
-    const UINT id = info.wID == UINT(-1) ? 0 : info.wID;
-    auto* button = new CMFCToolBarMenuButton(id, info.hSubMenu, info.hSubMenu != nullptr, text, FALSE);
-    button->SetTearOff(tearOff);
-    if (read) {
-        if (info.fType & MFT_SEPARATOR) button->m_nStyle |= TBSTYLE_SEP;
-        if (info.fState & MFS_CHECKED) button->m_nStyle |= UINT(TBSTATE_CHECKED) << 16;
-        if (info.fState & MFS_DISABLED) button->m_nStyle |= UINT(TBSTATE_ENABLED) << 16;
-        info.dwTypeData = nullptr;
-        info.hSubMenu = nullptr;
-        info.cch = 0;
-        g_menuButtonStates[button].menuItem = info;
+    if (!ReadMenuItem(hMenu, index, info, label)) return nullptr;
+    std::unique_ptr<CMFCToolBarMenuButton> button;
+    if (type && type->m_pfnCreateObject)
+        button.reset(static_cast<CMFCToolBarMenuButton*>(type->m_pfnCreateObject()));
+    else button = std::make_unique<CMFCToolBarMenuButton>();
+    if (!button) AfxThrowMemoryException();
+
+    // Pull-downs in a toolbar command list use -1. A top-level menu bar
+    // uses ID 0, with its child commands distinguishing it from a separator.
+    button->m_nID = info.hSubMenu ? (type ? UINT(-1) : 0u) : info.wID;
+    button->m_strText = label.c_str();
+    if (info.hSubMenu) {
+        button->SetTearOff(openmfc::detail::DecodeTearOffTitle(button->m_strText));
+        button->CreateFromMenu(info.hSubMenu);
     }
-    return button;
+    if (!type && (info.fType & MFT_SEPARATOR)) button->m_nStyle |= TBSTYLE_SEP;
+    if (info.fType & (MFT_MENUBREAK | MFT_MENUBARBREAK)) button->m_nStyle |= 0x20000000u;
+    if (info.fState & MFS_CHECKED) button->m_nStyle |= UINT(TBSTATE_CHECKED) << 16;
+    if (info.fState & MFS_DISABLED) button->m_nStyle |= UINT(TBSTATE_ENABLED) << 16;
+    button->m_bDefault = (info.fState & MFS_DEFAULT) != 0;
+    button->m_bIsRadio = (info.fType & MFT_RADIOCHECK) != 0;
+
+    // Owner-draw data, checkmark bitmaps and item data have no corresponding
+    // button fields. Retain them without borrowing the source text or submenu.
+    info.dwTypeData = nullptr;
+    info.hSubMenu = nullptr;
+    info.cch = 0;
+    g_menuButtonStates[button.get()].menuItem = info;
+    return button.release();
 }
 void ImportMenuIntoPopupItems(HMENU hMenu, std::vector<CMFCToolBarMenuButton*>& items,
                               std::unordered_set<CMFCToolBarMenuButton*>& ownedItems) {

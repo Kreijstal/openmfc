@@ -102,7 +102,7 @@ extern "C" void MS_ABI impl__CopyFrom_CMFCRibbonGalleryIcon__MEAAXAEBVCMFCRibbon
 }
 
 // Symbol: ?CreateObject@CMFCRibbonGalleryIcon@@SAPEAVCObject@@XZ
-extern "C" void* MS_ABI impl__CreateObject_CMFCRibbonGalleryIcon__SAPEAVCObject__XZ() {
+extern "C" CObject* MS_ABI impl__CreateObject_CMFCRibbonGalleryIcon__SAPEAVCObject__XZ() {
     return new CMFCRibbonGalleryIcon;
 }
 

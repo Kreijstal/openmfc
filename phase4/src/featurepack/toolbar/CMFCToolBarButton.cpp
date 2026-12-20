@@ -223,7 +223,10 @@ void CMFCToolBarButton::SetImage(int image) {
             impl__SetCmdImage_CCommandManager__QEAAXIHH_Z(commands, m_nID, image, m_bUserButton);
         }
     }
-    if (GetImage() < 0) m_bText = TRUE;
+    if (GetImage() < 0) {
+        m_bText = TRUE;
+        m_bImage = FALSE;
+    }
 }
 // Symbol: ?SetImage@CMFCToolBarButton@@UEAAXH@Z
 extern "C" void MS_ABI impl__SetImage_CMFCToolBarButton__UEAAXH_Z(void* pThis, int iImage) {

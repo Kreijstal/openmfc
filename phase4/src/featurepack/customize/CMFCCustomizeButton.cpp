@@ -159,7 +159,7 @@ CMFCPopupMenu* CZButton::CreatePopupMenu() {
         if (button->IsKindOf(RUNTIME_CLASS(CMFCToolBarMenuButton))) {
             popup->InsertItem(*static_cast<CMFCToolBarMenuButton*>(button));
         } else {
-            CMFCToolBarMenuButton item(button->m_nID, nullptr, FALSE, button->m_strText, button->m_bUserButton);
+            CMFCToolBarMenuButton item(button->m_nID, nullptr, button->GetImage(), button->m_strText, button->m_bUserButton);
             item.m_iImage = button->m_iImage;
             item.m_iUserImage = button->m_iUserImage;
             item.m_nStyle = button->m_nStyle;
@@ -186,11 +186,11 @@ CMFCPopupMenu* CZButton::CreatePopupMenu() {
             ::AppendMenuW(groups.get(), MF_SEPARATOR, 0, nullptr);
             ::AppendMenuW(groups.get(), MF_STRING, m_nCommandID, m_str138.GetString());
             CString title = Caption(0x427a, L"Add or Remove Buttons");
-            CMFCToolBarMenuButton add(UINT(-1), nullptr, TRUE, title.GetString(), FALSE);
+            CMFCToolBarMenuButton add(UINT(-1), nullptr, -1, title.GetString(), FALSE);
             add.CreateFromMenu(groups.get());
             popup->InsertItem(add);
         } else {
-            CMFCToolBarMenuButton command(m_nCommandID, nullptr, FALSE, m_str138.GetString(), FALSE);
+            CMFCToolBarMenuButton command(m_nCommandID, nullptr, -1, m_str138.GetString(), FALSE);
             popup->InsertItem(command);
         }
     }

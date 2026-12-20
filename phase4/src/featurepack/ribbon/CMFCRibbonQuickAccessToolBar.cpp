@@ -218,8 +218,13 @@ extern "C" void MS_ABI impl___1CMFCRibbonQuickAccessToolBar__UEAA_XZ(QuickAccess
     if (qat) qat->~QuickAccess();
 }
 
+// Symbol: ?CreateObject@CMFCRibbonQuickAccessCustomizeButton@@SAPEAVCObject@@XZ
+extern "C" CObject* MS_ABI impl__CreateObject_CMFCRibbonQuickAccessCustomizeButton__SAPEAVCObject__XZ() {
+    return new (std::nothrow) CustomizeButton;
+}
+
 // Symbol: ?CreateObject@CMFCRibbonQuickAccessToolBar@@SAPEAVCObject@@XZ
-extern "C" void* MS_ABI impl__CreateObject_CMFCRibbonQuickAccessToolBar__SAPEAVCObject__XZ() {
+extern "C" CObject* MS_ABI impl__CreateObject_CMFCRibbonQuickAccessToolBar__SAPEAVCObject__XZ() {
     return new QuickAccess;
 }
 

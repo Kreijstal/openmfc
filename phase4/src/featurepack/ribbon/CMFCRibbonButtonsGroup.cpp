@@ -163,7 +163,6 @@ std::unique_ptr<CMFCRibbonBaseElement> CloneElement(CMFCRibbonBaseElement* sourc
     auto* type = source->GetRuntimeClass();
     if (!type) return {};
     std::unique_ptr<CMFCRibbonBaseElement> copy;
-    // The local IMPLEMENT_DYNAMIC descriptors have no factory callback.
     if (IsKindOf(source, "CMFCRibbonProgressBar")) {
         auto progress = std::make_unique<CMFCRibbonProgressBar>();
         progress->CopyFrom(*source);

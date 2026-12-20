@@ -2848,7 +2848,7 @@ class CMFCToolBarMenuButton : public CMFCToolBarButton {
     DECLARE_SERIAL(CMFCToolBarMenuButton)
 public:
     CMFCToolBarMenuButton();
-    CMFCToolBarMenuButton(UINT uiID, HMENU hMenu, BOOL bHasDropDownArrow, const wchar_t* lpszText = nullptr, BOOL bUserButton = FALSE);
+    CMFCToolBarMenuButton(UINT uiID, HMENU hMenu, int image, const wchar_t* lpszText = nullptr, BOOL bUserButton = FALSE);
     CMFCToolBarMenuButton(const CMFCToolBarMenuButton& src);
     virtual ~CMFCToolBarMenuButton();
     void Serialize(CArchive& archive) override;
@@ -2864,7 +2864,7 @@ public:
     UINT GetTearOff() const;
     bool IsMenuPaletteMode() const;
     void OnPopupClosed(const CMFCPopupMenu* popup, HWND parent);
-    void Initialize(UINT uiID, HMENU hMenu, BOOL bHasDropDownArrow, const wchar_t* lpszText, BOOL bUserButton);
+    void Initialize(UINT uiID, HMENU hMenu, int image, const wchar_t* lpszText, BOOL bUserButton);
     virtual void CreateFromMenu(HMENU hMenu);
     virtual HMENU CreateMenu() const;
     void CopyFrom(const CMFCToolBarButton& src) override;
@@ -2891,21 +2891,80 @@ public:
     virtual BOOL IsTearOffMenu() const { return GetTearOff() != 0; }
     virtual void SetTearOff(UINT id);
 
-    HMENU m_hMenu;
-    char _pad[152];  // CMFCToolBarMenuButton real sizeof 296 (base 136 + 8 + 152)
-};
+    bool HasMenu() const { return !m_listCommands.IsEmpty() || m_nID == UINT(-1) || m_bMenuOnly; }
+    HMENU RefreshMenuHandle();
+    const CObList& GetCommands() const { return m_listCommands; }
+    CMFCPopupMenu* GetPopupMenu() const { return m_pPopupMenu; }
+    void SetMenuOnly(BOOL enable) { m_bMenuOnly = enable; }
+    void SetMessageWnd(CWnd* wnd) { m_pWndMessage = wnd; }
+    int GetPaletteRows() const { return m_nPaletteRows; }
+    void EnableQuickCustomize() { m_bQuickCustomMode = TRUE; }
+    BOOL IsQuickMode() { return m_bQuickCustomMode; }
+    BOOL IsClickedOnMenu() const { return m_bClickedOnMenu; }
+    void Initialize();
 
-class CMFCToolBarMenuButtonsButton : public CMFCToolBarMenuButton {
-    DECLARE_DYNAMIC(CMFCToolBarMenuButtonsButton)
+    CObList m_listCommands;
+    CMFCPopupMenu* m_pPopupMenu;
+    BOOL m_bDrawDownArrow, m_bMenuMode, m_bDefault, m_bClickedOnMenu, m_bHorz;
+    BOOL m_bToBeClosed, m_bMenuOnly, m_bIsRadio, m_bMenuPaletteMode;
+    BOOL m_bQuickCustomMode, m_bShowAtRightSide;
+    UINT m_uiTearOffBarID;
+    int m_nPaletteRows;
+    CWnd* m_pWndMessage;
+    CRect m_rectArrow, m_rectButton;
+};
+static_assert(sizeof(CMFCToolBarMenuButton) == 0x128);
+static_assert(offsetof(CMFCToolBarMenuButton, m_listCommands) == 0x88);
+static_assert(offsetof(CMFCToolBarMenuButton, m_pPopupMenu) == 0xc0);
+static_assert(offsetof(CMFCToolBarMenuButton, m_rectButton) == 0x118);
+
+class CMFCToolBarMenuButtonsButton : public CMFCToolBarButton {
+    DECLARE_DYNCREATE(CMFCToolBarMenuButtonsButton)
 public:
     CMFCToolBarMenuButtonsButton();
     explicit CMFCToolBarMenuButtonsButton(UINT uiSystemCommand);
-    virtual ~CMFCToolBarMenuButtonsButton();
+    ~CMFCToolBarMenuButtonsButton() override;
+    void CopyFrom(const CMFCToolBarButton& src) override;
+    SIZE OnCalculateSize(CDC* dc, const CSize& defaultSize, BOOL horizontal) override;
+    void OnDraw(CDC* dc, const CRect& bounds, CMFCToolBarImages* images, BOOL horizontal,
+                BOOL customize, BOOL hot, BOOL drawBorder, BOOL grayDisabled) override;
     BOOL CanBeStored() const override { return FALSE; }
+    BOOL HaveHotBorder() const override { return FALSE; }
+    void Serialize(CArchive&) override {} // Caption buttons are recreated by the MDI menu bar.
 
     UINT m_uiSystemCommand;
-    char _padButtons[32];
 };
+static_assert(sizeof(CMFCToolBarMenuButtonsButton) == 0x90);
+static_assert(offsetof(CMFCToolBarMenuButtonsButton, m_uiSystemCommand) == 0x88);
+
+class CMFCToolBarSystemMenuButton : public CMFCToolBarMenuButton {
+    DECLARE_SERIAL(CMFCToolBarSystemMenuButton)
+public:
+    CMFCToolBarSystemMenuButton();
+    CMFCToolBarSystemMenuButton(HMENU menu, HICON icon);
+    ~CMFCToolBarSystemMenuButton() override;
+    void CopyFrom(const CMFCToolBarButton& src) override;
+    SIZE OnCalculateSize(CDC* dc, const CSize& defaultSize, BOOL horizontal) override;
+    void OnDraw(CDC* dc, const CRect& bounds, CMFCToolBarImages* images, BOOL horizontal,
+                BOOL customize, BOOL hot, BOOL drawBorder, BOOL grayDisabled) override;
+    void OnDblClk(CWnd* wnd) override;
+    BOOL CanBeStored() const override { return FALSE; }
+    BOOL HaveHotBorder() const override { return FALSE; }
+    void Serialize(CArchive&) override {} // The icon and HMENU belong to the active MDI child.
+    void OnCancelMode() override;
+    void CreateFromMenu(HMENU menu) override;
+    HMENU CreateMenu() const override;
+    BOOL IsBorder() const override { return FALSE; }
+    void OnAfterCreatePopupMenu() override;
+
+    HICON GetSysMenuIcon() const { return m_hSysMenuIcon; }
+    HMENU GetSysMenu() const { return m_hSystemMenu; }
+
+    HICON m_hSysMenuIcon = nullptr;
+    HMENU m_hSystemMenu = nullptr;
+};
+static_assert(sizeof(CMFCToolBarSystemMenuButton) == 0x138);
+static_assert(offsetof(CMFCToolBarSystemMenuButton, m_hSystemMenu) == 0x130);
 
 //=============================================================================
 // Feature Pack managers and app settings helpers
@@ -3428,7 +3487,14 @@ public:
     CMFCRibbonCheckBox(UINT id, const wchar_t* text) : CMFCRibbonButton(id, text) {}
     ~CMFCRibbonCheckBox() override;
 };
-class CMFCRibbonEdit : public CMFCRibbonBaseElement { DECLARE_DYNAMIC(CMFCRibbonEdit) public: CMFCRibbonEdit(); CMFCRibbonEdit(UINT nID, int, const wchar_t* lpszText, int) : CMFCRibbonEdit() { SetID(nID); SetText(lpszText); } virtual ~CMFCRibbonEdit(); char _pad[32]; };
+class CMFCRibbonEdit : public CMFCRibbonButton {
+    DECLARE_DYNAMIC(CMFCRibbonEdit)
+public:
+    CMFCRibbonEdit();
+    CMFCRibbonEdit(UINT id, int, const wchar_t* text, int image)
+        : CMFCRibbonButton(id, text, image, -1) {}
+    ~CMFCRibbonEdit() override;
+};
 class CMFCRibbonComboBox : public CMFCRibbonEdit {
 public:
     CMFCRibbonComboBox(UINT id = 0, BOOL hasEditBox = TRUE, int width = -1,

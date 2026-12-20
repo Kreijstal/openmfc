@@ -72,7 +72,12 @@ static CRuntimeClass* AFXAPI _openmfc_gb_CMFCDropDownToolbarButton() { return CM
 CRuntimeClass classCMFCDropDownToolbarButton = {"CMFCDropDownToolbarButton", 176, 0x80000001,
     &impl__CreateObject_CMFCDropDownToolbarButton__SAPEAVCObject__XZ, &_openmfc_gb_CMFCDropDownToolbarButton, nullptr, nullptr};
 TOOLBAR_BUTTONS_DESC(CMFCOutlookBarPaneButton, 160, 0x00000001, CMFCToolBarButton::GetThisClass());
-TOOLBAR_BUTTONS_DESC(CMFCRibbonGalleryMenuButton, 1568, 0xFFFF, CMFCToolBarMenuButton::GetThisClass());
+extern "C" CObject* MS_ABI impl__CreateObject_CMFCRibbonGalleryMenuButton__SAPEAVCObject__XZ();
+CRuntimeClass classCMFCRibbonGalleryMenuButton = {
+    "CMFCRibbonGalleryMenuButton", 1568, 0xFFFF,
+    &impl__CreateObject_CMFCRibbonGalleryMenuButton__SAPEAVCObject__XZ,
+    &CMFCToolBarMenuButton::GetThisClass, nullptr, nullptr
+};
 extern "C" CObject* MS_ABI impl__CreateObject_CMFCShowAllButton__SAPEAVCObject__XZ();
 CRuntimeClass classCMFCShowAllButton = { "CMFCShowAllButton", 296, 0xFFFF,
     &impl__CreateObject_CMFCShowAllButton__SAPEAVCObject__XZ, &CMFCToolBarMenuButton::GetThisClass, nullptr, nullptr };
@@ -81,9 +86,7 @@ static CRuntimeClass* AFXAPI _openmfc_gb_CMFCToolBarColorButton() { return CMFCT
 CRuntimeClass classCMFCToolBarColorButton = { "CMFCToolBarColorButton", 176, 0x00000001,
     &impl__CreateObject_CMFCToolBarColorButton__SAPEAVCObject__XZ, &_openmfc_gb_CMFCToolBarColorButton, nullptr, nullptr };
 TOOLBAR_BUTTONS_DESC(CMFCToolBarEditBoxButton, 176, 0x00000001, CMFCToolBarButton::GetThisClass());
-TOOLBAR_BUTTONS_DESC(CMFCToolBarMenuButtonsButton, 144, 0xFFFF, CMFCToolBarButton::GetThisClass());
 TOOLBAR_BUTTONS_DESC(CMFCToolBarSpinEditBoxButton, 440, 0x00000001, &classCMFCToolBarEditBoxButton);
-TOOLBAR_BUTTONS_DESC(CMFCToolBarSystemMenuButton, 312, 0x80000001, CMFCToolBarMenuButton::GetThisClass());
 TOOLBAR_BUTTONS_DESC(CTasksPaneHistoryButton, 360, 0x00000001, CMFCToolBarMenuButton::GetThisClass());
 TOOLBAR_BUTTONS_DESC(CTasksPaneMenuButton, 304, 0x00000001, CMFCToolBarMenuButton::GetThisClass());
 TOOLBAR_BUTTONS_DESC(CTasksPaneNavigateButton, 136, 0x00000001, CMFCToolBarButton::GetThisClass());
@@ -193,9 +196,12 @@ extern "C" CRuntimeClass* MS_ABI impl__GetRuntimeClass_CMFCToolBarFontSizeComboB
 }
 // Symbol: ?GetThisClass@CMFCToolBarMenuButtonsButton@@SAPEAUCRuntimeClass@@XZ
 // Symbol: ?GetRuntimeClass@CMFCToolBarMenuButtonsButton@@UEBAPEAUCRuntimeClass@@XZ
-TOOLBAR_BUTTONS_GETTERS(CMFCToolBarMenuButtonsButton,
-           impl__GetThisClass_CMFCToolBarMenuButtonsButton__SAPEAUCRuntimeClass__XZ,
-           impl__GetRuntimeClass_CMFCToolBarMenuButtonsButton__UEBAPEAUCRuntimeClass__XZ)
+extern "C" CRuntimeClass* MS_ABI impl__GetThisClass_CMFCToolBarMenuButtonsButton__SAPEAUCRuntimeClass__XZ() {
+    return CMFCToolBarMenuButtonsButton::GetThisClass();
+}
+extern "C" CRuntimeClass* MS_ABI impl__GetRuntimeClass_CMFCToolBarMenuButtonsButton__UEBAPEAUCRuntimeClass__XZ(const void*) {
+    return CMFCToolBarMenuButtonsButton::GetThisClass();
+}
 // Symbol: ?GetThisClass@CMFCToolBarSpinEditBoxButton@@SAPEAUCRuntimeClass@@XZ
 // Symbol: ?GetRuntimeClass@CMFCToolBarSpinEditBoxButton@@UEBAPEAUCRuntimeClass@@XZ
 TOOLBAR_BUTTONS_GETTERS(CMFCToolBarSpinEditBoxButton,
@@ -203,7 +209,10 @@ TOOLBAR_BUTTONS_GETTERS(CMFCToolBarSpinEditBoxButton,
            impl__GetRuntimeClass_CMFCToolBarSpinEditBoxButton__UEBAPEAUCRuntimeClass__XZ)
 // Symbol: ?GetThisClass@CMFCToolBarSystemMenuButton@@SAPEAUCRuntimeClass@@XZ
 // Symbol: ?GetRuntimeClass@CMFCToolBarSystemMenuButton@@UEBAPEAUCRuntimeClass@@XZ
-TOOLBAR_BUTTONS_GETTERS(CMFCToolBarSystemMenuButton,
-           impl__GetThisClass_CMFCToolBarSystemMenuButton__SAPEAUCRuntimeClass__XZ,
-           impl__GetRuntimeClass_CMFCToolBarSystemMenuButton__UEBAPEAUCRuntimeClass__XZ)
+extern "C" CRuntimeClass* MS_ABI impl__GetThisClass_CMFCToolBarSystemMenuButton__SAPEAUCRuntimeClass__XZ() {
+    return CMFCToolBarSystemMenuButton::GetThisClass();
+}
+extern "C" CRuntimeClass* MS_ABI impl__GetRuntimeClass_CMFCToolBarSystemMenuButton__UEBAPEAUCRuntimeClass__XZ(const void*) {
+    return CMFCToolBarSystemMenuButton::GetThisClass();
+}
 #undef TOOLBAR_BUTTONS_GETTERS

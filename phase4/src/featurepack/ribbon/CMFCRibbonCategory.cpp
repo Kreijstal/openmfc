@@ -324,7 +324,7 @@ extern "C" int MS_ABI impl__GetPanelCount_CMFCRibbonCategory__QEBAHXZ(const CMFC
 }
 // Symbol: ?CreateObject@CMFCRibbonCategory@@SAPEAVCObject@@XZ
 extern "C" CObject* MS_ABI impl__CreateObject_CMFCRibbonCategory__SAPEAVCObject__XZ() {
-    return CMFCRibbonCategory::GetThisClass()->CreateObject();
+    return OpenMfcNewRibbonCategory();
 }
 // Symbol: ?GetRuntimeClass@CMFCRibbonCategory@@UEBAPEAUCRuntimeClass@@XZ
 extern "C" CRuntimeClass* MS_ABI impl__GetRuntimeClass_CMFCRibbonCategory__UEBAPEAUCRuntimeClass__XZ(

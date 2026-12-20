@@ -40,11 +40,7 @@ CMFCToolBar* CurrentToolbar() {
 }
 
 CZMenuButton::CZMenuButton(UINT id, HMENU menu, int image, const wchar_t* text, BOOL user)
-    : CMFCToolBarMenuButton(id, menu, menu != nullptr, text, user) {
-    if (user) m_iUserImage = image;
-    else m_iImage = image;
-    m_bImage = image >= 0;
-}
+    : CMFCToolBarMenuButton(id, menu, image, text, user) {}
 
 void CZMenuButton::CopyFrom(const CMFCToolBarButton& src) {
     CMFCToolBarMenuButton::CopyFrom(src);

@@ -1,71 +1,121 @@
-// Logic test for global_ribbon_elements_rtti.cpp (run under wine/host).
-#include "../phase4/src/featurepack/controls/RuntimeClasses.cpp"
-#include "../phase4/src/featurepack/ribbon/RuntimeClasses.cpp"
+// Exercise the x64 _AFXDLL runtime class records through the DLL's public API.
+#include <windows.h>
+#include <cstddef>
 #include <cstdio>
 #include <cstring>
 
-// out-of-set / framework base descriptors, defined here only so the
-// standalone test TU links. AUTO-RESOLVED region (fix_test_bases.sh):
-// >>> BASE-STATICS
-CRuntimeClass CCmdTarget::classCCmdTarget{};
-CRuntimeClass CWinThread::classCWinThread{};
-CRuntimeClass CWinApp::classCWinApp{};
-CRuntimeClass CWnd::classCWnd{};
-CRuntimeClass CDialog::classCDialog{};
-// <<< BASE-STATICS
+namespace {
+struct RuntimeClass {
+    const char* name;
+    int size;
+    unsigned schema;
+    void* (*create)();
+    RuntimeClass* (*base)();
+    RuntimeClass* next;
+    void* registration;
+};
+static_assert(offsetof(RuntimeClass, create) == 0x10 && sizeof(RuntimeClass) == 0x30);
 
-static int failures = 0;
-static void check(bool ok, const char* m){ if(!ok){ printf("FAIL: %s\n", m); failures++; } }
+struct ExpectedClass {
+    const char* name;
+    int size;
+    const char* base;
+    bool creatable;
+};
 
-struct Case { CRuntimeClass* (MS_ABI *gt)(); CRuntimeClass* (MS_ABI *grc)(const void*);
-              const char* name; int size; unsigned schema; CRuntimeClass* base; };
+constexpr ExpectedClass classes[] = {
+    {"CMFCBaseAccessibleObject", 160, "CCmdTarget", false},
+    {"CMFCRibbonApplicationButton", 1440, "CMFCRibbonButton", true},
+    {"CMFCRibbonBar", 8400, "CPane", false},
+    {"CMFCRibbonBaseElement", 384, "CMFCBaseAccessibleObject", false},
+    {"CMFCRibbonButton", 624, "CMFCRibbonBaseElement", true},
+    {"CMFCRibbonButtonsGroup", 1648, "CMFCRibbonBaseElement", true},
+    {"CMFCRibbonCaptionButton", 632, "CMFCRibbonButton", true},
+    {"CMFCRibbonCategory", 2864, "CMFCBaseAccessibleObject", true},
+    {"CMFCRibbonCheckBox", 624, "CMFCRibbonButton", true},
+    {"CMFCRibbonColorButton", 1496, "CMFCRibbonGallery", true},
+    {"CMFCRibbonColorMenuButton", 640, "CMFCRibbonButton", true},
+    {"CMFCRibbonComboBox", 816, "CMFCRibbonEdit", true},
+    {"CMFCRibbonContextCaption", 640, "CMFCRibbonButton", true},
+    {"CMFCRibbonCustomizeCategory", 72, "CObject", false},
+    {"CMFCRibbonCustomizeDialog", 29240, "CMFCPropertySheet", false},
+    {"CMFCRibbonCustomizePropertyPage", 7376, "CMFCPropertyPage", true},
+    {"CMFCRibbonDefaultPanelButton", 640, "CMFCRibbonButton", true},
+    {"CMFCRibbonEdit", 688, "CMFCRibbonButton", true},
+    {"CMFCRibbonFontComboBox", 840, "CMFCRibbonComboBox", true},
+    {"CMFCRibbonGallery", 1272, "CMFCRibbonButton", true},
+    {"CMFCRibbonGalleryIcon", 656, "CMFCRibbonButton", true},
+    {"CMFCRibbonGalleryMenuButton", 1568, "CMFCToolBarMenuButton", true},
+    {"CMFCRibbonLabel", 624, "CMFCRibbonButton", true},
+    {"CMFCRibbonLaunchButton", 632, "CMFCRibbonButton", true},
+    {"CMFCRibbonLinkCtrl", 632, "CMFCRibbonButton", true},
+    {"CMFCRibbonMainPanel", 1832, "CMFCRibbonPanel", true},
+    {"CMFCRibbonMainPanelButton", 624, "CMFCRibbonButton", true},
+    {"CMFCRibbonMiniToolBar", 12144, "CMFCRibbonPanelMenu", true},
+    {"CMFCRibbonPanel", 1784, "CMFCBaseAccessibleObject", true},
+    {"CMFCRibbonPanelMenu", 12128, "CMFCPopupMenu", false},
+    {"CMFCRibbonPanelMenuBar", 5520, "CMFCPopupMenuBar", false},
+    {"CMFCRibbonProgressBar", 408, "CMFCRibbonBaseElement", true},
+    {"CMFCRibbonQuickAccessCustomizeButton", 672, "CMFCRibbonButton", true},
+    {"CMFCRibbonQuickAccessToolBar", 1744, "CMFCRibbonButtonsGroup", true},
+    {"CMFCRibbonRecentFilesList", 1648, "CMFCRibbonButtonsGroup", true},
+    {"CMFCRibbonRichEditCtrl", 264, "CRichEditCtrl", false},
+    {"CMFCRibbonSeparator", 392, "CMFCRibbonBaseElement", true},
+    {"CMFCRibbonSlider", 480, "CMFCRibbonBaseElement", true},
+    {"CMFCRibbonStatusBar", 8728, "CMFCRibbonBar", false},
+    {"CMFCRibbonStatusBarCustomizeButton", 624, "CMFCRibbonButton", true},
+    {"CMFCRibbonStatusBarPane", 1072, "CMFCRibbonButton", true},
+    {"CMFCRibbonTab", 400, "CMFCRibbonBaseElement", false},
+    {"CMFCRibbonTabsGroup", 1648, "CMFCRibbonButtonsGroup", true},
+    {"CMFCRibbonUndoButton", 1352, "CMFCRibbonGallery", true},
+    {"CRibbonUndoLabel", 624, "CMFCRibbonButton", true},
+};
 
-int main(){
-    Case cases[] = {
-        { impl__GetThisClass_CMFCBaseAccessibleObject__SAPEAUCRuntimeClass__XZ, impl__GetRuntimeClass_CMFCBaseAccessibleObject__UEBAPEAUCRuntimeClass__XZ, "CMFCBaseAccessibleObject", 160, 0xFFFF, &CCmdTarget::classCCmdTarget },
-        { impl__GetThisClass_CMFCRibbonBaseElement__SAPEAUCRuntimeClass__XZ, impl__GetRuntimeClass_CMFCRibbonBaseElement__UEBAPEAUCRuntimeClass__XZ, "CMFCRibbonBaseElement", 384, 0xFFFF, &classCMFCBaseAccessibleObject },
-        { impl__GetThisClass_CMFCRibbonButton__SAPEAUCRuntimeClass__XZ, impl__GetRuntimeClass_CMFCRibbonButton__UEBAPEAUCRuntimeClass__XZ, "CMFCRibbonButton", 624, 0xFFFF, &classCMFCRibbonBaseElement },
-        { impl__GetThisClass_CMFCRibbonApplicationButton__SAPEAUCRuntimeClass__XZ, impl__GetRuntimeClass_CMFCRibbonApplicationButton__UEBAPEAUCRuntimeClass__XZ, "CMFCRibbonApplicationButton", 1440, 0xFFFF, &classCMFCRibbonButton },
-        { impl__GetThisClass_CMFCRibbonButtonsGroup__SAPEAUCRuntimeClass__XZ, impl__GetRuntimeClass_CMFCRibbonButtonsGroup__UEBAPEAUCRuntimeClass__XZ, "CMFCRibbonButtonsGroup", 1648, 0xFFFF, &classCMFCRibbonBaseElement },
-        { impl__GetThisClass_CMFCRibbonCaptionButton__SAPEAUCRuntimeClass__XZ, impl__GetRuntimeClass_CMFCRibbonCaptionButton__UEBAPEAUCRuntimeClass__XZ, "CMFCRibbonCaptionButton", 632, 0xFFFF, &classCMFCRibbonButton },
-        { impl__GetThisClass_CMFCRibbonCheckBox__SAPEAUCRuntimeClass__XZ, impl__GetRuntimeClass_CMFCRibbonCheckBox__UEBAPEAUCRuntimeClass__XZ, "CMFCRibbonCheckBox", 624, 0xFFFF, &classCMFCRibbonButton },
-        { impl__GetThisClass_CMFCRibbonGallery__SAPEAUCRuntimeClass__XZ, impl__GetRuntimeClass_CMFCRibbonGallery__UEBAPEAUCRuntimeClass__XZ, "CMFCRibbonGallery", 1272, 0xFFFF, &classCMFCRibbonButton },
-        { impl__GetThisClass_CMFCRibbonColorButton__SAPEAUCRuntimeClass__XZ, impl__GetRuntimeClass_CMFCRibbonColorButton__UEBAPEAUCRuntimeClass__XZ, "CMFCRibbonColorButton", 1496, 0xFFFF, &classCMFCRibbonGallery },
-        { impl__GetThisClass_CMFCRibbonColorMenuButton__SAPEAUCRuntimeClass__XZ, impl__GetRuntimeClass_CMFCRibbonColorMenuButton__UEBAPEAUCRuntimeClass__XZ, "CMFCRibbonColorMenuButton", 640, 0xFFFF, &classCMFCRibbonButton },
-        { impl__GetThisClass_CMFCRibbonEdit__SAPEAUCRuntimeClass__XZ, impl__GetRuntimeClass_CMFCRibbonEdit__UEBAPEAUCRuntimeClass__XZ, "CMFCRibbonEdit", 688, 0xFFFF, &classCMFCRibbonButton },
-        { impl__GetThisClass_CMFCRibbonComboBox__SAPEAUCRuntimeClass__XZ, impl__GetRuntimeClass_CMFCRibbonComboBox__UEBAPEAUCRuntimeClass__XZ, "CMFCRibbonComboBox", 816, 0xFFFF, &classCMFCRibbonEdit },
-        { impl__GetThisClass_CMFCRibbonContextCaption__SAPEAUCRuntimeClass__XZ, impl__GetRuntimeClass_CMFCRibbonContextCaption__UEBAPEAUCRuntimeClass__XZ, "CMFCRibbonContextCaption", 640, 0xFFFF, &classCMFCRibbonButton },
-        { impl__GetThisClass_CMFCRibbonDefaultPanelButton__SAPEAUCRuntimeClass__XZ, impl__GetRuntimeClass_CMFCRibbonDefaultPanelButton__UEBAPEAUCRuntimeClass__XZ, "CMFCRibbonDefaultPanelButton", 640, 0xFFFF, &classCMFCRibbonButton },
-        { impl__GetThisClass_CMFCRibbonFontComboBox__SAPEAUCRuntimeClass__XZ, impl__GetRuntimeClass_CMFCRibbonFontComboBox__UEBAPEAUCRuntimeClass__XZ, "CMFCRibbonFontComboBox", 840, 0xFFFF, &classCMFCRibbonComboBox },
-        { impl__GetThisClass_CMFCRibbonGalleryIcon__SAPEAUCRuntimeClass__XZ, impl__GetRuntimeClass_CMFCRibbonGalleryIcon__UEBAPEAUCRuntimeClass__XZ, "CMFCRibbonGalleryIcon", 656, 0xFFFF, &classCMFCRibbonButton },
-        { impl__GetThisClass_CMFCRibbonLabel__SAPEAUCRuntimeClass__XZ, impl__GetRuntimeClass_CMFCRibbonLabel__UEBAPEAUCRuntimeClass__XZ, "CMFCRibbonLabel", 624, 0xFFFF, &classCMFCRibbonButton },
-        { impl__GetThisClass_CMFCRibbonLaunchButton__SAPEAUCRuntimeClass__XZ, impl__GetRuntimeClass_CMFCRibbonLaunchButton__UEBAPEAUCRuntimeClass__XZ, "CMFCRibbonLaunchButton", 632, 0xFFFF, &classCMFCRibbonButton },
-        { impl__GetThisClass_CMFCRibbonLinkCtrl__SAPEAUCRuntimeClass__XZ, impl__GetRuntimeClass_CMFCRibbonLinkCtrl__UEBAPEAUCRuntimeClass__XZ, "CMFCRibbonLinkCtrl", 632, 0xFFFF, &classCMFCRibbonButton },
-        { impl__GetThisClass_CMFCRibbonMainPanelButton__SAPEAUCRuntimeClass__XZ, impl__GetRuntimeClass_CMFCRibbonMainPanelButton__UEBAPEAUCRuntimeClass__XZ, "CMFCRibbonMainPanelButton", 624, 0xFFFF, &classCMFCRibbonButton },
-        { impl__GetThisClass_CMFCRibbonProgressBar__SAPEAUCRuntimeClass__XZ, impl__GetRuntimeClass_CMFCRibbonProgressBar__UEBAPEAUCRuntimeClass__XZ, "CMFCRibbonProgressBar", 408, 0xFFFF, &classCMFCRibbonBaseElement },
-        { impl__GetThisClass_CMFCRibbonQuickAccessCustomizeButton__SAPEAUCRuntimeClass__XZ, impl__GetRuntimeClass_CMFCRibbonQuickAccessCustomizeButton__UEBAPEAUCRuntimeClass__XZ, "CMFCRibbonQuickAccessCustomizeButton", 672, 0xFFFF, &classCMFCRibbonButton },
-        { impl__GetThisClass_CMFCRibbonQuickAccessToolBar__SAPEAUCRuntimeClass__XZ, impl__GetRuntimeClass_CMFCRibbonQuickAccessToolBar__UEBAPEAUCRuntimeClass__XZ, "CMFCRibbonQuickAccessToolBar", 1744, 0xFFFF, &classCMFCRibbonButtonsGroup },
-        { impl__GetThisClass_CMFCRibbonRecentFilesList__SAPEAUCRuntimeClass__XZ, impl__GetRuntimeClass_CMFCRibbonRecentFilesList__UEBAPEAUCRuntimeClass__XZ, "CMFCRibbonRecentFilesList", 1648, 0xFFFF, &classCMFCRibbonButtonsGroup },
-        { impl__GetThisClass_CMFCRibbonSeparator__SAPEAUCRuntimeClass__XZ, impl__GetRuntimeClass_CMFCRibbonSeparator__UEBAPEAUCRuntimeClass__XZ, "CMFCRibbonSeparator", 392, 0xFFFF, &classCMFCRibbonBaseElement },
-        { impl__GetThisClass_CMFCRibbonSlider__SAPEAUCRuntimeClass__XZ, impl__GetRuntimeClass_CMFCRibbonSlider__UEBAPEAUCRuntimeClass__XZ, "CMFCRibbonSlider", 480, 0xFFFF, &classCMFCRibbonBaseElement },
-        { impl__GetThisClass_CMFCRibbonStatusBarCustomizeButton__SAPEAUCRuntimeClass__XZ, impl__GetRuntimeClass_CMFCRibbonStatusBarCustomizeButton__UEBAPEAUCRuntimeClass__XZ, "CMFCRibbonStatusBarCustomizeButton", 624, 0xFFFF, &classCMFCRibbonButton },
-        { impl__GetThisClass_CMFCRibbonStatusBarPane__SAPEAUCRuntimeClass__XZ, impl__GetRuntimeClass_CMFCRibbonStatusBarPane__UEBAPEAUCRuntimeClass__XZ, "CMFCRibbonStatusBarPane", 1072, 0xFFFF, &classCMFCRibbonButton },
-        { impl__GetThisClass_CMFCRibbonTab__SAPEAUCRuntimeClass__XZ, impl__GetRuntimeClass_CMFCRibbonTab__UEBAPEAUCRuntimeClass__XZ, "CMFCRibbonTab", 400, 0xFFFF, &classCMFCRibbonBaseElement },
-        { impl__GetThisClass_CMFCRibbonTabsGroup__SAPEAUCRuntimeClass__XZ, impl__GetRuntimeClass_CMFCRibbonTabsGroup__UEBAPEAUCRuntimeClass__XZ, "CMFCRibbonTabsGroup", 1648, 0xFFFF, &classCMFCRibbonButtonsGroup },
-        { impl__GetThisClass_CMFCRibbonUndoButton__SAPEAUCRuntimeClass__XZ, impl__GetRuntimeClass_CMFCRibbonUndoButton__UEBAPEAUCRuntimeClass__XZ, "CMFCRibbonUndoButton", 1352, 0xFFFF, &classCMFCRibbonGallery },
-        { impl__GetThisClass_CRibbonUndoLabel__SAPEAUCRuntimeClass__XZ, impl__GetRuntimeClass_CRibbonUndoLabel__UEBAPEAUCRuntimeClass__XZ, "CRibbonUndoLabel", 624, 0xFFFF, &classCMFCRibbonButton },
+#define CHECK(cond) do { if (!(cond)) { std::printf("FAIL %s, line %d, %s\n", expected.name, __LINE__, #cond); return false; } } while (0)
+
+bool CheckClass(HMODULE library, const ExpectedClass& expected) {
+    auto entry = [&](const char* format) {
+        char symbol[180];
+        std::snprintf(symbol, sizeof symbol, format, expected.name);
+        return ::GetProcAddress(library, symbol);
     };
-    for (const Case& c : cases) {
-        CRuntimeClass* r = c.gt();
-        check(r != nullptr, c.name);
-        check(r && strcmp(r->m_lpszClassName, c.name)==0, c.name);
-        check(r && r->m_nObjectSize == c.size, c.name);
-        check(r && r->m_wSchema == c.schema, c.name);
-        check(r && r->m_pfnCreateObject == nullptr, c.name);
-        check(r && r->m_pfnGetBaseClass == nullptr, c.name);
-        check(c.grc(nullptr) == r, c.name);   // no self-dispatch
-        check(r && r->BaseClass() == c.base, c.name);
+    auto getType = reinterpret_cast<RuntimeClass* (*)()>(
+        entry("?GetThisClass@%s@@SAPEAUCRuntimeClass@@XZ"));
+    auto getRuntime = reinterpret_cast<RuntimeClass* (*)(const void*)>(
+        entry("?GetRuntimeClass@%s@@UEBAPEAUCRuntimeClass@@XZ"));
+    auto factory = reinterpret_cast<void* (*)()>(entry("?CreateObject@%s@@SAPEAVCObject@@XZ"));
+    auto createObject = reinterpret_cast<void* (*)(RuntimeClass*)>(
+        ::GetProcAddress(library, "?CreateObject@CRuntimeClass@@QEAAPEAVCObject@@XZ"));
+    CHECK(getType && getRuntime && createObject);
+    auto* type = getType();
+    CHECK(type && std::strcmp(type->name, expected.name) == 0);
+    CHECK(type->size == expected.size && type->schema == 0xffff);
+    CHECK(type->base && type->base() && std::strcmp(type->base()->name, expected.base) == 0);
+    CHECK((factory != nullptr) == expected.creatable);
+    CHECK(type->create == factory);
+
+    auto* object = createObject(type);
+    CHECK((object != nullptr) == expected.creatable);
+    CHECK(getRuntime(object) == type);
+    if (object) {
+        // CObject's first two virtual slots are GetRuntimeClass and the deleting destructor.
+        auto** methods = *static_cast<void***>(object);
+        auto runtime = reinterpret_cast<RuntimeClass* (*)(void*)>(methods[0]);
+        auto destroy = reinterpret_cast<void* (*)(void*, unsigned)>(methods[1]);
+        auto* actual = runtime(object);
+        destroy(object, 1);
+        CHECK(actual == type);
     }
-    printf("%s: %d checks failed\n", failures?"FAILED":"OK", failures);
-    return failures ? 1 : 0;
+    return true;
+}
+} // namespace
+
+int main() {
+    HMODULE library = ::LoadLibraryW(L"openmfc.dll");
+    if (!library) return 2;
+    int failed = 0;
+    for (const auto& expected : classes)
+        if (!CheckClass(library, expected)) ++failed;
+    if (failed) return 1;
+    std::puts("Ribbon runtime classes and factories passed");
 }

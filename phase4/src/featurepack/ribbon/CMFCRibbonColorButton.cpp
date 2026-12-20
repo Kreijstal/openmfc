@@ -22,6 +22,36 @@ extern "C" void MS_ABI impl__AddSubItem_CMFCRibbonGallery__QEAAXPEAVCMFCRibbonBa
     CMFCRibbonGallery*, CMFCRibbonBaseElement*, int, int);
 extern "C" int MS_ABI impl__NotifyCommand_CMFCRibbonBaseElement__QEAAHH_Z(CMFCRibbonBaseElement*, int);
 
+extern "C" CRuntimeClass* MS_ABI impl__GetThisClass_CMFCRibbonColorMenuButton__SAPEAUCRuntimeClass__XZ();
+
+namespace {
+struct ColorMenuButton final : CMFCRibbonButton {
+    enum Action { None, Automatic, Other };
+    BYTE beforeCheck[0x14c - sizeof(CMFCRibbonButton)]{};
+    BOOL checked = FALSE;
+    BYTE beforeOwner[0x270 - 0x150]{};
+    ColorButton* owner;
+    Action action;
+
+    ColorMenuButton(ColorButton* parent = nullptr, Action command = None, LPCWSTR label = nullptr)
+        : CMFCRibbonButton(parent ? parent->GetID() : 0, label), owner(parent), action(command) {
+        checked = parent && action == Automatic && parent->color == CLR_INVALID;
+        rs::State(this).bIsChecked = checked;
+    }
+    CRuntimeClass* GetRuntimeClass() const override {
+        return impl__GetThisClass_CMFCRibbonColorMenuButton__SAPEAUCRuntimeClass__XZ();
+    }
+};
+static_assert(offsetof(ColorMenuButton, owner) == 0x270);
+static_assert(offsetof(ColorMenuButton, action) == 0x278);
+static_assert(sizeof(ColorMenuButton) == 0x280);
+} // namespace
+
+// Symbol: ?CreateObject@CMFCRibbonColorMenuButton@@SAPEAVCObject@@XZ
+extern "C" CObject* MS_ABI impl__CreateObject_CMFCRibbonColorMenuButton__SAPEAVCObject__XZ() {
+    return new (std::nothrow) ColorMenuButton;
+}
+
 namespace {
 void Fill(HDC dc, RECT bounds, COLORREF color) {
     auto brush = ::CreateSolidBrush(color);
@@ -187,7 +217,7 @@ extern "C" void MS_ABI impl__CopyFrom_CMFCRibbonColorButton__MEAAXAEBVCMFCRibbon
 }
 
 // Symbol: ?CreateObject@CMFCRibbonColorButton@@SAPEAVCObject@@XZ
-extern "C" void* MS_ABI impl__CreateObject_CMFCRibbonColorButton__SAPEAVCObject__XZ() {
+extern "C" CObject* MS_ABI impl__CreateObject_CMFCRibbonColorButton__SAPEAVCObject__XZ() {
     return new ColorButton;
 }
 
@@ -292,13 +322,12 @@ extern "C" void MS_ABI impl__OnShowPopupMenu_CMFCRibbonColorButton__MEAAXXZ(void
     impl__RemoveAllSubItems_CMFCRibbonButton__QEAAXXZ(self);
     self->autoButton = self->otherButton = nullptr;
     if (self->hasAutomatic) {
-        self->autoButton = new CMFCRibbonButton(self->GetID(), self->automaticLabel);
-        rs::State(self->autoButton).bIsChecked = self->color == CLR_INVALID;
+        self->autoButton = new ColorMenuButton(self, ColorMenuButton::Automatic, self->automaticLabel);
         impl__AddSubItem_CMFCRibbonGallery__QEAAXPEAVCMFCRibbonBaseElement__HH_Z(
             self, self->autoButton, -1, self->automaticOnTop);
     }
     if (self->hasOther) {
-        self->otherButton = new CMFCRibbonButton(self->GetID(), self->otherLabel);
+        self->otherButton = new ColorMenuButton(self, ColorMenuButton::Other, self->otherLabel);
         impl__AddSubItem_CMFCRibbonGallery__QEAAXPEAVCMFCRibbonBaseElement__HH_Z(
             self, self->otherButton, -1, FALSE);
     }

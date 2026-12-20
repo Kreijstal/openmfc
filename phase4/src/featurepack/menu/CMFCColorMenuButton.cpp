@@ -13,7 +13,8 @@ namespace colors = openmfc::detail::colors;
 CMFCColorMenuButton::CMFCColorMenuButton() { Initialize(); }
 
 CMFCColorMenuButton::CMFCColorMenuButton(UINT id, const wchar_t* text, CPalette* palette)
-    : CMFCToolBarMenuButton(id, nullptr, TRUE, text, FALSE) {
+    : CMFCToolBarMenuButton(id, nullptr, -1, text, FALSE) {
+    m_bDrawDownArrow = TRUE;
     Initialize();
     m_iImage = impl__GetCmdImage_CCommandManager__QEBAHIH_Z(impl__GetCmdMgr__YAPEAVCCommandManager__XZ(), id, FALSE);
     colors::LoadColors(palette, m_Colors);

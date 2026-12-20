@@ -777,38 +777,12 @@ const CMFCRibbonBar* CategoryParentBar(const CMFCRibbonCategory* pCategory)
     return nullptr;
 }
 
-// OpenMFC currently carries TWO CRuntimeClass descriptors for every ribbon
-// class: the file-scope globals in featurepack/ribbon/RuntimeClasses.cpp
-// (what the exported GetThisClass thunks return, and therefore what an MSVC
-// client's RUNTIME_CLASS() chain reaches) and the static members defined by
-// IMPLEMENT_DYNAMIC in detail/MfccoreSupport.cpp (what the vtable of an
-// object constructed inside this DLL returns from GetRuntimeClass).  Checked
-// with nm on build-phase4/obj: `D classCMFCRibbonButton` in RuntimeClasses.o
-// versus `D _ZN16CMFCRibbonButton21classCMFCRibbonButtonE` in
-// MfccoreSupport.o.  Retail's IsKindOf / IsDerivedFrom compare descriptor
-// pointers; across those two worlds a pointer compare never matches, so the
-// class tests in this file walk the m_pfnGetBaseClass chain and compare
-// m_lpszClassName instead.  Class names are unique, so the answer is the one
-// retail's pointer compare gives.  This is a deviation forced by the duplicate
-// descriptors; drop it once a single descriptor per class exists.
-bool RuntimeClassDerivesFrom(const CRuntimeClass* pClass, const char* szName)
-{
-    while (pClass != nullptr) {
-        if (pClass->m_lpszClassName != nullptr &&
-            std::strcmp(pClass->m_lpszClassName, szName) == 0) {
-            return true;
-        }
-        pClass = pClass->m_pfnGetBaseClass ? pClass->m_pfnGetBaseClass() : nullptr;
-    }
-    return false;
-}
-
-// vtable slot 0 is GetRuntimeClass for MSVC-built and OpenMFC-built objects
-// alike (see the header comment of core/runtime/CObject.cpp).
-bool ObjectIsKindOf(const CObject* pObject, const char* szName)
-{
-    if (pObject == nullptr) return false;
-    return RuntimeClassDerivesFrom(pObject->GetRuntimeClass(), szName);
+std::unique_ptr<CMFCRibbonBaseElement> CreatePanelElement(CRuntimeClass* type) {
+    if (!type) AfxThrowInvalidArgException();
+    if (!type->IsDerivedFrom(RUNTIME_CLASS(CMFCRibbonBaseElement))) return {};
+    std::unique_ptr<CObject> object(type->CreateObject());
+    if (!object || !object->IsKindOf(RUNTIME_CLASS(CMFCRibbonBaseElement))) return {};
+    return std::unique_ptr<CMFCRibbonBaseElement>(static_cast<CMFCRibbonBaseElement*>(object.release()));
 }
 
 } // namespace
@@ -1904,141 +1878,55 @@ extern "C" int MS_ABI impl__SetACCData_CMFCRibbonPanel__MEAAHPEAVCWnd__AEAVCAcce
     return 1;
 }
 
-// CMFCRibbonPanel::SetElementMenu(UINT, UINT, BOOL, BOOL) -- retail (mfc140u
-// RVA 0x11b2c0; ANSI twin 0x11c040), transcribed:
-//     CMFCRibbonBaseElement* pElem = FindByID(uiCmdID);         // 0x18011b0f0 (mfc140u)
-//     if (pElem == NULL) return FALSE;
-//     if (!pElem->IsKindOf(RUNTIME_CLASS(CMFCRibbonButton))) return FALSE;  // 0x180300a80
-//     ((CMFCRibbonButton*)pElem)->SetMenu(uiMenuResID, bRightAlign, bTopAlign); // 0x1800e5580
-//     return TRUE;
-// FindByID is this file's own exported panel implementation, the class test
-// is the name-walk ObjectIsKindOf above (see its comment for why a pointer
-// compare cannot be used yet), and the menu is handed to the exported
-// CMFCRibbonButton::SetMenu(UINT, int, int), which is still a no-op in
-// featurepack/ribbon/CMFCRibbonButton.cpp -- so the return contract is exact
-// and the menu itself is dropped there, not here.
 // Symbol: ?SetElementMenu@CMFCRibbonPanel@@QEAAHIIHH@Z
 extern "C" int MS_ABI impl__SetElementMenu_CMFCRibbonPanel__QEAAHIIHH_Z(
     CMFCRibbonPanel* pThis, unsigned int uiCmdID, unsigned int uiMenuResID,
-    int bRightAlign, int bTopAlign)
-{
+    int bRightAlign, int bTopAlign) {
     if (!pThis) return 0;
 
     CMFCRibbonBaseElement* pElem =
         impl__FindByID_CMFCRibbonPanel__QEBAPEAVCMFCRibbonBaseElement__I_Z(pThis, uiCmdID);
     if (pElem == nullptr) return 0;
-    if (!ObjectIsKindOf(pElem, "CMFCRibbonButton")) return 0;
+    if (!pElem->IsKindOf(RUNTIME_CLASS(CMFCRibbonButton))) return 0;
 
     impl__SetMenu_CMFCRibbonButton__QEAAXIHH_Z(
         static_cast<CMFCRibbonButton*>(pElem), uiMenuResID, bRightAlign, bTopAlign);
     return 1;
 }
 
-// CMFCRibbonPanel::SetElementMenu(UINT, HMENU, BOOL, BOOL) -- retail (mfc140u
-// RVA 0x11b250; ANSI twin 0x11bfd0) is the HMENU twin of the overload above:
-// the same FindByID / IsKindOf(CMFCRibbonButton) gate, then
-// CMFCRibbonButton::SetMenu(HMENU, int, int) (0x1800e52c0 in mfc140u) and
-// TRUE.  Same wiring and the same caveat about the no-op SetMenu body.
 // Symbol: ?SetElementMenu@CMFCRibbonPanel@@QEAAHIPEAUHMENU__@@HH@Z
 extern "C" int MS_ABI impl__SetElementMenu_CMFCRibbonPanel__QEAAHIPEAUHMENU____HH_Z(
-    CMFCRibbonPanel* pThis, unsigned int uiCmdID, HMENU hMenu, int bRightAlign, int bTopAlign)
-{
+    CMFCRibbonPanel* pThis, unsigned int uiCmdID, HMENU hMenu, int bRightAlign, int bTopAlign) {
     if (!pThis) return 0;
 
     CMFCRibbonBaseElement* pElem =
         impl__FindByID_CMFCRibbonPanel__QEBAPEAVCMFCRibbonBaseElement__I_Z(pThis, uiCmdID);
     if (pElem == nullptr) return 0;
-    if (!ObjectIsKindOf(pElem, "CMFCRibbonButton")) return 0;
+    if (!pElem->IsKindOf(RUNTIME_CLASS(CMFCRibbonButton))) return 0;
 
     impl__SetMenu_CMFCRibbonButton__QEAAXPEAUHMENU____HH_Z(
         static_cast<CMFCRibbonButton*>(pElem), hMenu, bRightAlign, bTopAlign);
     return 1;
 }
 
-// CMFCRibbonPanel::SetElementRTC(int, CRuntimeClass*) -- retail (mfc140u RVA
-// 0x11b450; ANSI twin 0x11c1d0), transcribed:
-//     if (pRTC == NULL) AfxThrowInvalidArgException();          // ENSURE
-//     if (!pRTC->IsDerivedFrom(RUNTIME_CLASS(CMFCRibbonBaseElement))) return NULL;
-//     CMFCRibbonBaseElement* pElem = (CMFCRibbonBaseElement*)pRTC->CreateObject();
-//     if (pElem != NULL && !pElem->IsKindOf(RUNTIME_CLASS(CMFCRibbonBaseElement)))
-//         pElem = NULL;                                          // DYNAMIC_DOWNCAST
-//     if (!Replace(nIndex, pElem)) { if (pElem) delete pElem; }
-//     return pElem;
-// CreateObject is the inline CRuntimeClass helper in afx.h (the retail call
-// lands on the exported one at 0x180234d60 in mfc140u); the IsDerivedFrom
-// (0x180234e20) and IsKindOf (0x180234cf0) tests are the name-walk helpers
-// above, for the duplicate-descriptor reason given there.  A created object
-// that fails the downcast is leaked exactly as retail leaks it (retail never
-// deletes the non-element object either).  A descriptor without a creator
-// yields NULL from CreateObject; retail then passes that NULL to Replace,
-// which faults on it when nIndex is in range and returns FALSE (so NULL
-// comes back) when it is not.  Here Replace refuses the null and NULL is
-// returned either way.  Caveat: retail's ribbon element descriptors DO carry
-// creators (mfc140u 0x180300a80 = CMFCRibbonButton has
-// ?CreateObject@CMFCRibbonButton@@ at +0x10), so
-// SetElementRTC(i, RUNTIME_CLASS(CMFCRibbonButton)) creates a button there;
-// the descriptors OpenMFC hands an MSVC client from
-// featurepack/ribbon/RuntimeClasses.cpp leave m_pfnCreateObject NULL even
-// though the factories exist in featurepack/ribbon/DynCreateFactories.cpp,
-// so the same call currently returns NULL from this body.
-// Deviation: after a failed Replace retail deletes pElem and still returns
-// the dead pointer (`mov %rbx,%rax` is reached on both arms); this body
-// returns NULL on that path, since handing back freed memory can only crash
-// the caller.
-// Deviation: a null pRTC returns NULL instead of throwing -- OpenMFC's
-// AfxThrowInvalidArgException is reached through the C++ exception machinery
-// the impl__ thunks do not use.
 // Symbol: ?SetElementRTC@CMFCRibbonPanel@@QEAAPEAVCMFCRibbonBaseElement@@HPEAUCRuntimeClass@@@Z
 extern "C" CMFCRibbonBaseElement* MS_ABI impl__SetElementRTC_CMFCRibbonPanel__QEAAPEAVCMFCRibbonBaseElement__HPEAUCRuntimeClass___Z(
-    CMFCRibbonPanel* pThis, int nIndex, CRuntimeClass* pRTC)
-{
-    if (!pThis || !pRTC) return nullptr;
-    if (!RuntimeClassDerivesFrom(pRTC, "CMFCRibbonBaseElement")) return nullptr;
-
-    CObject* pObject = pRTC->CreateObject();
-    CMFCRibbonBaseElement* pElem = nullptr;
-    if (ObjectIsKindOf(pObject, "CMFCRibbonBaseElement")) {
-        pElem = static_cast<CMFCRibbonBaseElement*>(pObject);
-    }
-
-    if (!impl__Replace_CMFCRibbonPanel__QEAAHHPEAVCMFCRibbonBaseElement___Z(pThis, nIndex, pElem)) {
-        if (pElem) {
-            delete pElem;
-        }
-        return nullptr;
-    }
-    return pElem;
+    CMFCRibbonPanel* pThis, int nIndex, CRuntimeClass* pRTC) {
+    if (!pThis) return nullptr;
+    auto element = CreatePanelElement(pRTC);
+    if (!element || !impl__Replace_CMFCRibbonPanel__QEAAHHPEAVCMFCRibbonBaseElement___Z(
+            pThis, nIndex, element.get())) return nullptr;
+    return element.release();
 }
 
-// CMFCRibbonPanel::SetElementRTCByID(UINT, CRuntimeClass*) -- retail (mfc140u
-// RVA 0x11b4f0; ANSI twin 0x11c270) is SetElementRTC with ReplaceByID
-// (0x18011b3b0 in mfc140u) in place of Replace: the same ENSURE, the same
-// IsDerivedFrom gate, CreateObject + downcast, then
-//     if (!ReplaceByID(uiCmdID, pElem)) { if (pElem) delete pElem; }
-//     return pElem;
-// Same wiring and the same two deviations as SetElementRTC above (NULL
-// instead of a freed pointer after a failed replace; NULL instead of a throw
-// for a null pRTC).
 // Symbol: ?SetElementRTCByID@CMFCRibbonPanel@@QEAAPEAVCMFCRibbonBaseElement@@IPEAUCRuntimeClass@@@Z
 extern "C" CMFCRibbonBaseElement* MS_ABI impl__SetElementRTCByID_CMFCRibbonPanel__QEAAPEAVCMFCRibbonBaseElement__IPEAUCRuntimeClass___Z(
-    CMFCRibbonPanel* pThis, unsigned int uiCmdID, CRuntimeClass* pRTC)
-{
-    if (!pThis || !pRTC) return nullptr;
-    if (!RuntimeClassDerivesFrom(pRTC, "CMFCRibbonBaseElement")) return nullptr;
-
-    CObject* pObject = pRTC->CreateObject();
-    CMFCRibbonBaseElement* pElem = nullptr;
-    if (ObjectIsKindOf(pObject, "CMFCRibbonBaseElement")) {
-        pElem = static_cast<CMFCRibbonBaseElement*>(pObject);
-    }
-
-    if (!impl__ReplaceByID_CMFCRibbonPanel__QEAAHIPEAVCMFCRibbonBaseElement___Z(pThis, uiCmdID, pElem)) {
-        if (pElem) {
-            delete pElem;
-        }
-        return nullptr;
-    }
-    return pElem;
+    CMFCRibbonPanel* pThis, unsigned int uiCmdID, CRuntimeClass* pRTC) {
+    if (!pThis) return nullptr;
+    auto element = CreatePanelElement(pRTC);
+    if (!element || !impl__ReplaceByID_CMFCRibbonPanel__QEAAHIPEAVCMFCRibbonBaseElement___Z(
+            pThis, uiCmdID, element.get())) return nullptr;
+    return element.release();
 }
 
 // Symbol: ?SetFocused@CMFCRibbonPanel@@QEAAXPEAVCMFCRibbonBaseElement@@@Z

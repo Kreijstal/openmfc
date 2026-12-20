@@ -30,6 +30,32 @@ T field(const void* object, size_t offset) {
     return value;
 }
 
+void CheckPanelFactories() {
+    auto* labelType = method<void*()>("?GetThisClass@CMFCRibbonLabel@@SAPEAUCRuntimeClass@@XZ")();
+    auto* checkType = method<void*()>("?GetThisClass@CMFCRibbonCheckBox@@SAPEAUCRuntimeClass@@XZ")();
+    auto* panelType = method<void*()>("?GetThisClass@CMFCRibbonPanel@@SAPEAUCRuntimeClass@@XZ")();
+    auto replace = method<void*(void*, int, void*)>(
+        "?SetElementRTC@CMFCRibbonPanel@@QEAAPEAVCMFCRibbonBaseElement@@HPEAUCRuntimeClass@@@Z");
+    auto replaceID = method<void*(void*, UINT, void*)>(
+        "?SetElementRTCByID@CMFCRibbonPanel@@QEAAPEAVCMFCRibbonBaseElement@@IPEAUCRuntimeClass@@@Z");
+    auto find = method<void*(void*, UINT)>("?FindByID@CMFCRibbonPanel@@QEBAPEAVCMFCRibbonBaseElement@@I@Z");
+    auto* button = method<void*()>("?CreateObject@CMFCRibbonButton@@SAPEAVCObject@@XZ")();
+    auto* panel = method<void*()>("?CreateObject@CMFCRibbonPanel@@SAPEAVCObject@@XZ")();
+    CHECK(panel && button);
+    method<void(void*, UINT)>("?SetID@CMFCRibbonBaseElement@@UEAAXI@Z")(button, 119);
+    method<void(void*, void*)>("?Add@CMFCRibbonPanel@@UEAAXPEAVCMFCRibbonBaseElement@@@Z")(panel, button);
+    CHECK(find(panel, 119) == button);
+    CHECK(!replace(panel, 0, panelType) && !replace(panel, 1, checkType));
+    CHECK(find(panel, 119) == button);
+    auto* label = replace(panel, 0, labelType);
+    CHECK(label && find(panel, 119) == label);
+    auto* check = replaceID(panel, 119, checkType);
+    CHECK(check && find(panel, 119) == check);
+    CHECK(!replaceID(panel, 120, labelType));
+    method<void(void*)>("??1CMFCRibbonPanel@@UEAA@XZ")(panel);
+    ::operator delete(panel);
+}
+
 void CheckButtons(void* category) {
     auto addPanel = method<void*(void*, LPCWSTR, HICON, void*)>(
         "?AddPanel@CMFCRibbonCategory@@QEAAPEAVCMFCRibbonPanel@@PEB_WPEAUHICON__@@PEAUCRuntimeClass@@@Z");
@@ -1252,6 +1278,7 @@ int main() {
         std::printf("Failed to load openmfc.dll (%lu)\n", ::GetLastError());
         return 2;
     }
+    CheckPanelFactories();
     CheckRangeControls();
     CheckTextControls();
     CheckButtonDescriptions();

@@ -961,8 +961,11 @@ void CMFCVisualManager::OnDrawMenuShadow(CDC* pDC, const CRect& rectClient, cons
     FillSolid(pDC, bottom, color);
     if (IsDrawableRect(rectExclude)) FillSolid(pDC, rectExclude, ::GetSysColor(COLOR_MENU));
 }
-void CMFCVisualManager::OnDrawMenuSystemButton(CDC* pDC, CRect rect, UINT, UINT, BOOL bHighlight) {
-    FillAndFrame(pDC, rect, bHighlight ? ButtonFillForState(ButtonsIsHighlighted) : ::GetSysColor(COLOR_MENU), g_visualBorderColor);
+void CMFCVisualManager::OnDrawMenuSystemButton(CDC* dc, CRect bounds, UINT command, UINT style, BOOL hot) {
+    const BOOL active = !(style & (UINT(TBSTATE_ENABLED) << 16));
+    const auto state = (style & (UINT(TBSTATE_PRESSED) << 16)) ? ButtonsIsPressed :
+                       hot ? ButtonsIsHighlighted : ButtonsIsRegular;
+    openmfc::detail::visual::DrawNcButton(dc, bounds, command, state, active);
 }
 void CMFCVisualManager::OnDrawMiniFrameBorder(CDC* pDC, CPaneFrameWnd*, CRect rectBorder, CRect) { FrameSolid(pDC, rectBorder, g_visualBorderColor); }
 void CMFCVisualManager::OnDrawOutlookBarSplitter(CDC* pDC, CRect rect) { FillSolid(pDC, rect, ::GetSysColor(COLOR_3DSHADOW)); }

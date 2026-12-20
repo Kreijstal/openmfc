@@ -50,7 +50,7 @@ extern "C" void* MS_ABI impl___0CMFCRibbonContextCaption__IEAA_PEB_WIW4AFX_Ribbo
     return pThis ? ::new (pThis) ContextCaption(pName, nContextID, color) : nullptr;
 }
 // Symbol: ?CreateObject@CMFCRibbonContextCaption@@SAPEAVCObject@@XZ
-extern "C" void* MS_ABI impl__CreateObject_CMFCRibbonContextCaption__SAPEAVCObject__XZ() {
+extern "C" CObject* MS_ABI impl__CreateObject_CMFCRibbonContextCaption__SAPEAVCObject__XZ() {
     return new ContextCaption;
 }
 

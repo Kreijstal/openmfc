@@ -13,9 +13,18 @@ namespace {
 struct GalleryMenuButton final : CMFCToolBarMenuButton {
     CMFCRibbonGallery gallery;
     GalleryMenuButton(UINT id = 0, int image = -1, LPCWSTR text = nullptr, UINT palette = 0, int width = 0)
-        : CMFCToolBarMenuButton(id, nullptr, TRUE, text), gallery(id, text, image, -1, palette, width) {
-        m_iImage = image;
+        : CMFCToolBarMenuButton(id, nullptr, image, text), gallery(id, text, image, -1, palette, width) {
+        m_bDrawDownArrow = TRUE;
         Init();
+    }
+    BOOL HasButton() const override { return TRUE; }
+    CMFCPopupMenu* CreatePopupMenu() override {
+        if (!gallery.icons) return nullptr;
+        Init();
+        if (gallery.entries.IsEmpty()) gallery.BuildIcons();
+        const auto id = gallery.paletteID ? gallery.paletteID : gallery.GetID();
+        gallery.Select(impl__GetLastSelectedItem_CMFCRibbonGallery__SAHI_Z(id));
+        return OpenMfcNewGalleryMenu(&gallery);
     }
     void Init() {
         gallery.SetID(m_nID);
@@ -78,19 +87,13 @@ extern "C" void MS_ABI impl__CopyFrom_CMFCRibbonGalleryMenuButton__UEAAXAEBVCMFC
 }
 
 // Symbol: ?CreateObject@CMFCRibbonGalleryMenuButton@@SAPEAVCObject@@XZ
-extern "C" void* MS_ABI impl__CreateObject_CMFCRibbonGalleryMenuButton__SAPEAVCObject__XZ() {
+extern "C" CObject* MS_ABI impl__CreateObject_CMFCRibbonGalleryMenuButton__SAPEAVCObject__XZ() {
     return new GalleryMenuButton;
 }
 
 // Symbol: ?CreatePopupMenu@CMFCRibbonGalleryMenuButton@@UEAAPEAVCMFCPopupMenu@@XZ
-extern "C" void* MS_ABI impl__CreatePopupMenu_CMFCRibbonGalleryMenuButton__UEAAPEAVCMFCPopupMenu__XZ(
+extern "C" CMFCPopupMenu* MS_ABI impl__CreatePopupMenu_CMFCRibbonGalleryMenuButton__UEAAPEAVCMFCPopupMenu__XZ(
     GalleryMenuButton* self) {
-    if (!self || !self->gallery.icons) return nullptr;
-    self->Init();
-    auto& gallery = self->gallery;
-    if (gallery.entries.IsEmpty()) gallery.BuildIcons();
-    const auto id = gallery.paletteID ? gallery.paletteID : gallery.GetID();
-    gallery.Select(impl__GetLastSelectedItem_CMFCRibbonGallery__SAHI_Z(id));
-    return OpenMfcNewGalleryMenu(&gallery);
+    return self ? self->GalleryMenuButton::CreatePopupMenu() : nullptr;
 }
 

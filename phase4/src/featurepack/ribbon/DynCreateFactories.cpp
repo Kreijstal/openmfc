@@ -1,61 +1,42 @@
-// DynCreateFactories — OpenMFC implementation.
-// Sources: app_feature_factories.cpp, global_dyncreate_factories.cpp
-
-#include "detail/DyncreateFactoriesSupport.h"
-
-// Small factory exports backed by concrete runtime-class callbacks or complete classes.
-
-#include "openmfc/afxmfc.h"
+// Factories for the ribbon classes declared in the OpenMFC headers.
+#define OPENMFC_APPCORE_IMPL
+#include "detail/RibbonMainPanel.h"
 
 #include <new>
 
-#if defined(__GNUC__) || defined(__clang__)
-  #define MS_ABI __attribute__((ms_abi))
-#else
-  #define MS_ABI
-#endif
+namespace {
+// Allocate the full SDK object size for compact elements returned to a caller.
+// Their methods and runtime descriptors come from the corresponding C++ class.
+template<class T, size_t Size>
+struct RibbonElementStorage final : T {
+    BYTE reserved[Size - sizeof(T)]{};
+};
 
+template<class T, size_t Size>
+CObject* MakeRibbonElement() {
+    using Element = RibbonElementStorage<T, Size>;
+    static_assert(sizeof(Element) == Size);
+    return new (std::nothrow) Element;
+}
+} // namespace
 
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
+CMFCRibbonEdit* OpenMfcMakeRibbonEdit(void*, UINT, int, LPCWSTR, int);
 
 // Symbol: ?CreateObject@CMFCRibbonButton@@SAPEAVCObject@@XZ
 extern "C" CObject* MS_ABI impl__CreateObject_CMFCRibbonButton__SAPEAVCObject__XZ()
 {
-    return new (std::nothrow) CMFCRibbonButton();
+    return MakeRibbonElement<CMFCRibbonButton, 0x270>();
 }
 // Symbol: ?CreateObject@CMFCRibbonButtonsGroup@@SAPEAVCObject@@XZ
 extern "C" CObject* MS_ABI impl__CreateObject_CMFCRibbonButtonsGroup__SAPEAVCObject__XZ()
 {
-    return new (std::nothrow) CMFCRibbonButtonsGroup();
+    return MakeRibbonElement<CMFCRibbonButtonsGroup, 0x670>();
 }
 // Symbol: ?CreateObject@CMFCRibbonCheckBox@@SAPEAVCObject@@XZ
 extern "C" CObject* MS_ABI impl__CreateObject_CMFCRibbonCheckBox__SAPEAVCObject__XZ()
 {
-    return new (std::nothrow) CMFCRibbonCheckBox();
+    return MakeRibbonElement<CMFCRibbonCheckBox, 0x270>();
 }
-CMFCRibbonEdit* OpenMfcMakeRibbonEdit(void*, UINT, int, LPCWSTR, int);
 // Symbol: ?CreateObject@CMFCRibbonEdit@@SAPEAVCObject@@XZ
 extern "C" CObject* MS_ABI impl__CreateObject_CMFCRibbonEdit__SAPEAVCObject__XZ()
 {
@@ -69,9 +50,8 @@ extern "C" CObject* MS_ABI impl__CreateObject_CMFCRibbonGallery__SAPEAVCObject__
 // Symbol: ?CreateObject@CMFCRibbonLabel@@SAPEAVCObject@@XZ
 extern "C" CObject* MS_ABI impl__CreateObject_CMFCRibbonLabel__SAPEAVCObject__XZ()
 {
-    return new (std::nothrow) CMFCRibbonLabel();
+    return MakeRibbonElement<CMFCRibbonLabel, 0x270>();
 }
-#include "detail/RibbonMainPanel.h"
 
 // Symbol: ?CreateObject@CMFCRibbonMainPanel@@SAPEAVCObject@@XZ
 extern "C" CObject* MS_ABI impl__CreateObject_CMFCRibbonMainPanel__SAPEAVCObject__XZ()
@@ -98,15 +78,3 @@ extern "C" CObject* MS_ABI impl__CreateObject_CMFCRibbonStatusBarPane__SAPEAVCOb
 {
     return new (std::nothrow) CMFCRibbonStatusBarPane();
 }
-// Symbol: ?CreateObject@CMFCRibbonColorMenuButton@@SAPEAVCObject@@XZ
-extern "C" CObject* MS_ABI impl__CreateObject_CMFCRibbonColorMenuButton__SAPEAVCObject__XZ()
-{ return CreateSized<CMFCRibbonButton, 640>(); }
-// Symbol: ?CreateObject@CMFCRibbonQuickAccessCustomizeButton@@SAPEAVCObject@@XZ
-extern "C" CObject* MS_ABI impl__CreateObject_CMFCRibbonQuickAccessCustomizeButton__SAPEAVCObject__XZ()
-{ return CreateSized<CMFCRibbonButton, 672>(); }
-// Symbol: ?CreateObject@CMFCRibbonStatusBarCustomizeButton@@SAPEAVCObject@@XZ
-extern "C" CObject* MS_ABI impl__CreateObject_CMFCRibbonStatusBarCustomizeButton__SAPEAVCObject__XZ()
-{ return CreateSized<CMFCRibbonButton, 624>(); }
-// Symbol: ?CreateObject@CRibbonUndoLabel@@SAPEAVCObject@@XZ
-extern "C" CObject* MS_ABI impl__CreateObject_CRibbonUndoLabel__SAPEAVCObject__XZ()
-{ return CreateSized<CMFCRibbonButton, 624>(); }

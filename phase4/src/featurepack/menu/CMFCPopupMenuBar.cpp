@@ -112,9 +112,7 @@ BOOL CMFCPopupMenuBar::ImportFromMenu(HMENU menu, BOOL showAll) {
         item->m_nID = command;
         item->m_bText = TRUE;
         if (state & (MF_MENUBREAK | MF_MENUBARBREAK)) item->m_nStyle |= MenuBreakStyle;
-        if (subMenu) {
-            item->CreateFromMenu(::GetSubMenu(menu, i));
-        } else {
+        if (!subMenu) {
             item->SetImage(impl__m_DefaultImages_CMFCToolBar__1V__CMap_IIHH__A.Lookup(command));
         }
         if (!append(std::move(item))) return FALSE;
@@ -149,7 +147,7 @@ BOOL CMFCPopupMenuBar::BuildOrigItems(UINT resource) {
         const UINT id = ::GetMenuItemID(menu, i);
         std::unique_ptr<CMFCToolBarButton> button;
         if (id == UINT(-1)) {
-            auto sub = std::make_unique<CMFCToolBarMenuButton>(0, nullptr, TRUE, L"");
+            auto sub = std::make_unique<CMFCToolBarMenuButton>(0, nullptr, -1, L"");
             sub->CreateFromMenu(::GetSubMenu(menu, i));
             button = std::move(sub);
         } else if (id == 0) {

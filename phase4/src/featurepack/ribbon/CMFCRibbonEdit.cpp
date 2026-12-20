@@ -128,11 +128,9 @@ extern "C" void MS_ABI impl__OnEnable_CMFCRibbonEdit__UEAAXH_Z(CMFCRibbonEdit* p
         if (edit->Window()) ::EnableWindow(edit->Window(), bEnable);
         if (edit->spin) ::EnableWindow(edit->spin->GetSafeHwnd(), bEnable);
     }
-    std::lock_guard<std::mutex> lock(g_ribbonMutex);
-    g_ribbonElementsEnabled[pThis] = bEnable != FALSE;
 }
-CMFCRibbonEdit::CMFCRibbonEdit() { memset(_pad, 0, sizeof(_pad)); }
-CMFCRibbonEdit::~CMFCRibbonEdit() {}
+CMFCRibbonEdit::CMFCRibbonEdit() = default;
+CMFCRibbonEdit::~CMFCRibbonEdit() = default;
 // Symbol: ?CommonInit@CMFCRibbonEdit@@IEAAXXZ
 extern "C" void MS_ABI impl__CommonInit_CMFCRibbonEdit__IEAAXXZ(void* pThis)
 {
