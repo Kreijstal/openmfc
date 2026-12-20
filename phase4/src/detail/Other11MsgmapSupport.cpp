@@ -12,7 +12,8 @@ const AFX_MSGMAP* AFXAPI gbm_CDHtmlDialog() { return impl__GetThisMessageMap_CDi
 const AFX_MSGMAP* AFXAPI gbm_CHtmlEditView() { return impl__GetThisMessageMap_CFormView__KAPEBUAFX_MSGMAP__XZ(); }
 const AFX_MSGMAP classCCmdTarget_msgmap = { nullptr, g_emptyMsgEntries_Other11Msgmap };
 const AFX_MSGMAP classCCommonDialog_msgmap = { gbm_CCommonDialog, g_emptyMsgEntries_Other11Msgmap };
-const AFX_MSGMAP classCCtrlView_msgmap = { gbm_CCtrlView, g_emptyMsgEntries_Other11Msgmap };
+extern const AFX_MSGMAP_ENTRY CCtrlViewEntries[];
+const AFX_MSGMAP classCCtrlView_msgmap = { gbm_CCtrlView, CCtrlViewEntries };
 const AFX_MSGMAP classCDHtmlDialog_msgmap = { gbm_CDHtmlDialog, CDHtmlDialogEntries };
 const AFX_MSGMAP classCDocObjectServer_msgmap = { gbm_CDocObjectServer, g_emptyMsgEntries_Other11Msgmap };
 const AFX_MSGMAP classCHtmlEditView_msgmap = { gbm_CHtmlEditView, CHtmlEditViewEntries };

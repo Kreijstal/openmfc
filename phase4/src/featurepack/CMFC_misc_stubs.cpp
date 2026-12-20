@@ -19,6 +19,7 @@
 #include "detail/SynccoreSupport.h"
 #include "detail/WincoreSupport.h"
 #include "detail/RegcoreSupport.h"
+#include "detail/AuxDataSupport.h"
 #include "detail/InetcoreSupport.h"
 #include "openmfc/afxmfc.h"
 #include "openmfc/afxstat_.h"
@@ -856,28 +857,19 @@ extern "C" int MS_ABI impl__AfxCriticalNewHandler__YAH_K_Z(unsigned __int64 p0) 
     AfxThrowMemoryException();
     return 0;
 }
+extern "C" int MS_ABI impl__AfxLoadString__YAHIPEA_WI_Z(UINT, LPWSTR, UINT);
 // Symbol: ?AfxCustomLogFont@@YAHIPEAUtagLOGFONTW@@@Z
-extern "C" int MS_ABI impl__AfxCustomLogFont__YAHIPEAUtagLOGFONTW___Z(unsigned int p0, void* /*struct*/* p1) {
-    // Real MFC's AFX_CUSTOMFONT type constants aren't declared anywhere in this
-    // repo's public headers, so the exact nFontType -> LOGFONT-field mapping
-    // can't be reproduced verbatim.  We approximate it with the same
-    // SPI_GETNONCLIENTMETRICS technique real MFC uses (see also
-    // GetChevronOwnerDrawMenuFont() in ManualSmallStubImplementationsSupport.cpp),
-    // picking the closest NONCLIENTMETRICS field for a handful of plausible
-    // small integer type codes and otherwise falling back to the menu font.
-    LOGFONTW* pLogFont = reinterpret_cast<LOGFONTW*>(p1);
-    if (pLogFont == nullptr) return 0;
-    NONCLIENTMETRICSW ncm{};
-    ncm.cbSize = sizeof(ncm);
-    if (!::SystemParametersInfoW(SPI_GETNONCLIENTMETRICS, sizeof(ncm), &ncm, 0)) return 0;
-    switch (p0) {
-        case 1: *pLogFont = ncm.lfCaptionFont; break;
-        case 2: *pLogFont = ncm.lfSmCaptionFont; break;
-        case 3: *pLogFont = ncm.lfStatusFont; break;
-        case 4: *pLogFont = ncm.lfMessageFont; break;
-        default: *pLogFont = ncm.lfMenuFont; break;
+extern "C" int MS_ABI impl__AfxCustomLogFont__YAHIPEAUtagLOGFONTW___Z(
+    UINT resource, LOGFONTW* font) {
+    if (!font) AfxThrowInvalidArgException();
+    wchar_t text[256]{};
+    if (!impl__AfxLoadString__YAHIPEA_WI_Z(resource, text, 256)) return FALSE;
+    if (auto* split = wcschr(text, L'\n')) {
+        *split++ = 0;
+        font->lfHeight = ::MulDiv(_wtoi(split), openmfc::detail::GetAuxData().cyPixelsPerInch, 72);
     }
-    return 1;
+    wcsncpy_s(font->lfFaceName, text, _TRUNCATE);
+    return TRUE;
 }
 // Symbol: ?AfxDelRegTreeHelper@@YAJPEAUHKEY__@@AEBV?$CStringT@_WV?$StrTraitMFC_DLL@_WV?$ChTraitsCRT@_W@ATL@@@@@ATL@@PEAVCAtlTransactionManager@3@@Z
 // LONG AFXAPI AfxDelRegTreeHelper(HKEY hParentKey, const CString& strKeyName,
@@ -1077,24 +1069,6 @@ extern "C" void MS_ABI impl__AfxDrawGrayBitmap__YAXPEAVCDC__HHAEBVCBitmap__K_Z(v
     if (hDstBmp != nullptr) ::DeleteObject(hDstBmp);
     if (hSrcDC != nullptr) ::DeleteDC(hSrcDC);
     if (hDstDC != nullptr) ::DeleteDC(hDstDC);
-}
-// Symbol: ?AfxEditviewTerm@@YAXXZ
-extern "C" void MS_ABI impl__AfxEditviewTerm__YAXXZ() {
-    // STUB. Retail AfxEditviewTerm (RVA 0x277ff0, mfc140u; the mfc140.dll
-    // export map has no RVA for it):
-    //     if (hFont != NULL) { ::DeleteObject(hFont); hFont = NULL; }
-    // where hFont is a module static (0x1803c4090 in mfc140u) that
-    // CEditView::OnCreate (RVA 0x278270, mfc140u) fills once, under
-    // AfxLockGlobals(6), with ::CreateFontIndirectW of a zeroed LOGFONT that
-    // takes lfHeight and lfWeight from ::GetObjectW(GetStockObject(SYSTEM_FONT)),
-    // sets lfCharSet = 1 (DEFAULT_CHARSET) and lfFaceName "Lucida Sans Unicode",
-    // and is then passed through AfxCustomLogFont(0xF232, ...); OnCreate then sends it to each edit view with WM_SETFONT, and
-    // registers AfxEditviewTerm once through the CRT atexit helper at RVA
-    // 0x2b7770.
-    // Not transcribable here: this repo's CEditView::OnCreate
-    // (core/view/CEditView.cpp:156) creates the EDIT window only and never
-    // creates or shares a font, so there is no handle for this hook to free.
-    // Deleting nothing is what retail does whenever the static is NULL.
 }
 // Symbol: ?AfxEnableControlContainer@@YAXPEAVCOccManager@@@Z
 // AfxEnableControlContainer(COccManager* pOccManager)

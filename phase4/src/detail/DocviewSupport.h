@@ -80,30 +80,9 @@ struct TemplateExtraState {
 } } }
 
 namespace openmfc { namespace detail { namespace docview {
-struct EditViewExtraState {
-    std::wstring buffer;
-    std::wstring findText;
-    std::wstring replaceText;
-    CFont* printerFont = nullptr;
-    const wchar_t* locked = nullptr;
-    UINT pageCount = 0;
-};
-} } }
-
-namespace openmfc { namespace detail { namespace docview {
 extern std::unordered_map<const CDocTemplate*, TemplateExtraState> g_templateExtraStates;
 } } }
-namespace openmfc { namespace detail { namespace docview {
-extern std::unordered_map<const CEditView*, EditViewExtraState> g_editViewExtraStates;
-} } }
 
-namespace openmfc { namespace detail { namespace docview {
-std::wstring EditViewText(const CEditView* view);
-} } }
-
-namespace openmfc { namespace detail { namespace docview {
-void SetEditViewText(CEditView* view, const std::wstring& text);
-} } }
 
 
 // MS ABI calling convention
@@ -134,7 +113,7 @@ extern "C" void MS_ABI impl___0CFormView__QEAA_XZ(CFormView* pThis);
 extern "C" void MS_ABI impl___0CFormView__IEAA_PEB_W_Z(CFormView* pThis, const wchar_t* lpszTemplateName);
 extern "C" void MS_ABI impl___0CFormView__IEAA_I_Z(CFormView* pThis, unsigned int nIDTemplate);
 extern "C" void MS_ABI impl___1CFormView__UEAA_XZ(CFormView* pThis) noexcept;
-extern "C" void MS_ABI impl___0CEditView__QEAA_XZ(CEditView* pThis);
+extern "C" CEditView* MS_ABI impl___0CEditView__QEAA_XZ(CEditView* pThis);
 extern "C" void MS_ABI impl___1CEditView__UEAA_XZ(CEditView* pThis);
 extern "C" void MS_ABI impl___0CListView__QEAA_XZ(CListView* pThis);
 extern "C" void MS_ABI impl___1CListView__UEAA_XZ(CListView* pThis);

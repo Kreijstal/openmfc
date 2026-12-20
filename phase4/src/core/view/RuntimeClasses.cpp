@@ -166,38 +166,7 @@ FRAMES_DOCS_PREVIEW_DESC(COleDBRecordView, 360, 0xFFFF, &CFormView::classCFormVi
     extern "C" CRuntimeClass* MS_ABI GetThisSym() { return &class##Cls; } \
     extern "C" CRuntimeClass* MS_ABI GetRtSym(const void*) { return &class##Cls; }
 
-// OpenMFC: RTTI getters (GetThisClass / GetRuntimeClass) for a batch of control,
-// view and dialog wrappers (10 exports, 5 classes).
-//
-// These are MFC DECLARE_DYNAMIC classes with no separately-exported CRuntimeClass
-// data symbol — only the two getters are exported. The repo has no class body for
-// them, so each gets a file-internal CRuntimeClass descriptor (schema 0xFFFF =
-// DYNAMIC, no factory) whose the base-class link chains to the real base descriptor
-// (classCWnd / classCButton / classCView / classCDialog / classCFileDialog),
-// matching the retail RUNTIME_CLASS graph that IsKindOf walks. m_nObjectSize is
-// the real MSVC sizeof harvested with cl.exe /d1reportSingleClassLayout:
-//   CDateTimeCtrl 232 (CWnd), CBitmapButton 296 (CButton), CCtrlView 264 (CView),
-//   CCommonDialog 304 (CDialog), CFolderPickerDialog 1424 (CFileDialog).
-// GetRuntimeClass returns the static descriptor directly (never
-// pThis->GetRuntimeClass(), which would recurse through this very export in a
-// drop-in client).
-
-#include "openmfc/afxwin.h"   // CWnd/CButton/CView/CDialog/CFileDialog + CRuntimeClass
-
-#ifdef __GNUC__
-  #define MS_ABI __attribute__((ms_abi))
-#else
-  #define MS_ABI
-#endif
-
-// m_lpszClassName, m_nObjectSize, m_wSchema, m_pfnCreateObject,
-// m_pfnGetBaseClass, m_pNextClass, m_pClassInit.
-#define VDC_DESC(Cls, Base, Size) \
-    static CRuntimeClass* AFXAPI _openmfc_gb_##Cls() { return &Base::class##Base; } \
-    CRuntimeClass class##Cls = { #Cls, (Size), 0xFFFF, nullptr, &_openmfc_gb_##Cls, nullptr, nullptr }
-
-VDC_DESC(CCtrlView,           CView,       264);
-#undef VDC_DESC
+IMPLEMENT_DYNAMIC(CCtrlView, CView)
 
 
 
@@ -312,11 +281,11 @@ OR_GETTERS(CMultiPageDHtmlDialog,
 #undef OR_GETTERS
 // Symbol: ?GetThisClass@CCtrlView@@SAPEAUCRuntimeClass@@XZ
 extern "C" CRuntimeClass* MS_ABI impl__GetThisClass_CCtrlView__SAPEAUCRuntimeClass__XZ() {
-    return &classCCtrlView;
+    return CCtrlView::GetThisClass();
 }
 // Symbol: ?GetRuntimeClass@CCtrlView@@UEBAPEAUCRuntimeClass@@XZ
 extern "C" CRuntimeClass* MS_ABI impl__GetRuntimeClass_CCtrlView__UEBAPEAUCRuntimeClass__XZ(const void*) {
-    return &classCCtrlView;
+    return CCtrlView::GetThisClass();
 }
 #define VIEWS_RENDERTARGET_GETTERS(Cls, GetThisSym, GetRtSym) \
     extern "C" CRuntimeClass* MS_ABI GetThisSym() { return &class##Cls; } \

@@ -3,6 +3,8 @@
 #define _ATL_NO_DEFAULT_LIBS
 #include <afxwin.h>
 #include <afxext.h>
+#include <afxcview.h>
+#include <afxdlgs.h>
 #include <cstdio>
 
 namespace {
@@ -97,6 +99,132 @@ void CheckView() {
     }
     frame.Detach();
     ::DestroyWindow(hwnd);
+}
+
+struct EditView final : CEditView {
+    using CEditView::OnBeginPrinting;
+    using CEditView::OnEndPrinting;
+    using CEditView::OnPreparePrinting;
+    using CEditView::OnPrint;
+    using CEditView::OnReplaceSel;
+    using CEditView::OnReplaceAll;
+    using CEditView::m_nTabStops;
+    using CEditView::m_aPageStart;
+    int missing = 0;
+    void OnTextNotFound(LPCWSTR) override { ++missing; }
+    void PostNcDestroy() override {}
+};
+
+struct ListView final : CListView {
+    int draws = 0;
+    using CListView::OnChildNotify;
+    void DrawItem(DRAWITEMSTRUCT* item) override { CHECK(item->itemID == 7); ++draws; }
+    void PostNcDestroy() override {}
+};
+
+struct TreeView final : CTreeView {
+    void PostNcDestroy() override {}
+};
+
+void CheckControls(CWnd& owner) {
+    CRect rect(0, 0, 120, 80);
+    ListView list;
+    TreeView tree;
+    CHECK(list.IsKindOf(RUNTIME_CLASS(CCtrlView)) && tree.IsKindOf(RUNTIME_CLASS(CCtrlView)));
+    CHECK(list.Create(nullptr, nullptr, WS_CHILD, rect, &owner, 64));
+    CHECK(tree.Create(nullptr, nullptr, WS_CHILD, rect, &owner, 65));
+    CHECK(&list.GetListCtrl() == reinterpret_cast<CListCtrl*>(&list));
+    CHECK(&tree.GetTreeCtrl() == reinterpret_cast<CTreeCtrl*>(&tree));
+    DRAWITEMSTRUCT item{};
+    item.itemID = 7;
+    LRESULT result{};
+    CHECK(list.OnChildNotify(WM_DRAWITEM, 0, LPARAM(&item), &result));
+    CHECK(list.draws == 1);
+    CHECK(list.DestroyWindow() && tree.DestroyWindow());
+
+    Document doc;
+    EditView edit;
+    CHECK(edit.IsKindOf(RUNTIME_CLASS(CCtrlView)));
+    CHECK(edit.m_nTabStops == 32 && !edit.m_aPageStart.GetSize());
+    CCreateContext context{};
+    context.m_pCurrentDoc = &doc;
+    CHECK(edit.Create(nullptr, nullptr, WS_CHILD | WS_VISIBLE | WS_BORDER, rect, &owner, 66, &context));
+    HWND hwnd = edit.GetSafeHwnd();
+    CHECK(edit.GetDocument() == &doc);
+    CHECK((edit.GetStyle() & ES_MULTILINE) && edit.GetExStyle() & WS_EX_CLIENTEDGE);
+    CHECK(edit.SendMessage(EM_GETLIMITTEXT) == 0xfffff);
+    CHECK(edit.SendMessage(WM_GETFONT));
+    edit.SetTabStops(16);
+    CHECK(edit.m_nTabStops == 16);
+    ::SetWindowTextW(hwnd, L"alpha beta Alpha");
+    CHECK(edit.GetBufferLength() == 16);
+    auto text = edit.LockBuffer();
+    CHECK(text && !lstrcmpW(text, L"alpha beta Alpha"));
+    edit.UnlockBuffer();
+    CHECK(edit.FindText(L"alpha", TRUE, TRUE));
+    CHECK(!edit.FindText(L"alpha", TRUE, TRUE));
+    CHECK(edit.FindText(L"alpha", TRUE, FALSE));
+    CString selected;
+    edit.GetSelectedText(selected);
+    CHECK(!lstrcmpW(selected, L"Alpha"));
+    CHECK(edit.FindText(L"alpha", FALSE, TRUE));
+    edit.OnReplaceSel(L"alpha", TRUE, TRUE, L"red");
+    CHECK(edit.GetBufferLength() == 14);
+    edit.OnReplaceAll(L"a", L"z", FALSE);
+    text = edit.LockBuffer();
+    CHECK(text && !lstrcmpW(text, L"red betz zlphz"));
+    edit.UnlockBuffer();
+    edit.SendMessage(WM_COMMAND, 0xe12a); // ID_EDIT_SELECT_ALL
+    edit.GetSelectedText(selected);
+    CHECK(selected.GetLength() == 14);
+
+    CMemFile file;
+    {
+        CArchive archive(&file, CArchive::store);
+        edit.Serialize(archive);
+        archive.Close();
+    }
+    CHECK(file.GetLength() == 4 + 2 * 14);
+    edit.DeleteContents();
+    CHECK(edit.GetBufferLength() == 0);
+    file.SeekToBegin();
+    {
+        CArchive archive(&file, CArchive::load);
+        edit.Serialize(archive);
+        archive.Close();
+    }
+    CHECK(edit.GetBufferLength() == 14);
+
+    ::SetWindowTextW(hwnd, L"one\r\ntwo\r\nthree");
+    CPrintInfo info;
+    info.m_bPreview = TRUE;
+    info.m_pPD->m_pd.hDC = ::CreateCompatibleDC(nullptr);
+    info.SetMinPage(4);
+    info.SetMaxPage(2);
+    CHECK(edit.OnPreparePrinting(&info));
+    CHECK(info.GetFromPage() == 4 && info.GetToPage() == 4);
+    CDC dc;
+    CHECK(dc.CreateCompatibleDC(nullptr));
+    CBitmap bitmap;
+    CHECK(bitmap.CreateBitmap(256, 96, 1, 32, nullptr));
+    auto previous = dc.SelectObject(&bitmap);
+    CFont font;
+    CHECK(font.CreateStockObject(SYSTEM_FONT));
+    edit.SetPrinterFont(&font);
+    CHECK(edit.GetPrinterFont() && edit.GetPrinterFont()->GetSafeHandle() == font.GetSafeHandle());
+    edit.OnBeginPrinting(&dc, &info);
+    CHECK(edit.m_aPageStart.GetSize() == 1 && edit.m_aPageStart[0] == 0);
+    TEXTMETRICW tm{};
+    ::GetTextMetricsW(dc.GetSafeHdc(), &tm);
+    info.m_nCurPage = 1;
+    info.m_rectDraw = CRect(0, 0, 200, tm.tmHeight + tm.tmExternalLeading);
+    edit.OnPrint(&dc, &info);
+    CHECK(edit.m_aPageStart.GetSize() == 2 && edit.m_aPageStart[1] == 5);
+    edit.OnEndPrinting(&dc, &info);
+    CHECK(!edit.m_aPageStart.GetSize());
+    edit.SetPrinterFont(nullptr);
+    dc.SelectObject(previous);
+    CHECK(edit.DestroyWindow());
 }
 
 struct Tracker : CRectTracker {
@@ -235,6 +363,7 @@ int main() {
     HWND hwnd = ::CreateWindowW(L"STATIC", L"", WS_POPUP, 0, 0, 100, 100, nullptr, nullptr, nullptr, nullptr);
     CHECK(hwnd && owner.Attach(hwnd));
     CheckTracking(owner);
+    CheckControls(owner);
     owner.Detach();
     ::DestroyWindow(hwnd);
     if (!failures) std::puts("View and tracker checks passed");

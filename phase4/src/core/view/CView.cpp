@@ -65,8 +65,41 @@ extern "C" void MS_ABI impl__CalcWindowRect_CView__UEAAXPEAUtagRECT__I_Z(CView* 
     if (style & WS_VSCROLL) rect->right += ::GetSystemMetrics(SM_CXVSCROLL) - overlap;
     if (style & WS_HSCROLL) rect->bottom += ::GetSystemMetrics(SM_CYHSCROLL) - overlap;
 }
+extern "C" INT_PTR MS_ABI impl__DoPrintDialog_CWinApp__QEAA_JPEAVCPrintDialog___Z(CWinApp*, CPrintDialog*);
+extern "C" BOOL MS_ABI impl__GetPrinterDeviceDefaults_CWinApp__QEAAHPEAUtagPDW___Z(CWinApp*, PRINTDLGW*);
+extern "C" HDC MS_ABI impl__CreatePrinterDC_CPrintDialog__QEAAPEAUHDC____XZ(CPrintDialog*);
+
 // Symbol: ?DoPreparePrinting@CView@@QEAAHPEAUCPrintInfo@@@Z
-extern "C" int MS_ABI impl__DoPreparePrinting_CView__QEAAHPEAUCPrintInfo___Z(CView* pThis, void* info) { return pThis ? pThis->OnPreparePrinting(info) : FALSE; }
+extern "C" int MS_ABI impl__DoPreparePrinting_CView__QEAAHPEAUCPrintInfo___Z(
+    CView*, CPrintInfo* info) {
+    if (!info || !info->m_pPD) return FALSE;
+    auto* app = AfxGetApp();
+    if (!app) return FALSE;
+    CPrintDialog* dialog = info->m_pPD;
+    auto& pd = dialog->m_pd;
+    if (pd.nMaxPage < pd.nMinPage) pd.nMaxPage = pd.nMinPage;
+    auto prompt = [&]() {
+        return impl__DoPrintDialog_CWinApp__QEAA_JPEAVCPrintDialog___Z(app, dialog) == IDOK;
+    };
+    if (info->m_bPreview || info->m_bDirect || (info->m_bDocObject && !(info->m_dwFlags & 2))) {
+        if (!pd.hDC) {
+            if (!impl__GetPrinterDeviceDefaults_CWinApp__QEAAHPEAUtagPDW___Z(app, &pd)
+                && (!info->m_bDocObject || (info->m_dwFlags & 1)) && !prompt()) return FALSE;
+            if (!pd.hDC && !impl__CreatePrinterDC_CPrintDialog__QEAAPEAUHDC____XZ(dialog)) return FALSE;
+        }
+        pd.nFromPage = pd.nMinPage;
+        pd.nToPage = pd.nMaxPage;
+    } else {
+        pd.nFromPage = pd.nMinPage;
+        pd.nToPage = pd.nMaxPage;
+        if (!prompt()) return FALSE;
+    }
+    if (!pd.hDC) return FALSE;
+    info->m_nNumPreviewPages = app->m_nNumPreviewPages;
+    if (!info->m_strPageDesc.LoadStringW(0xf044))
+        info->m_strPageDesc = L"Page %u\nPages %u-%u";
+    return TRUE;
+}
 // Symbol: ?DoPrintPreview@CView@@QEAAHIPEAV1@PEAUCRuntimeClass@@PEAUCPrintPreviewState@@@Z
 extern "C" int MS_ABI impl__DoPrintPreview_CView__QEAAHIPEAV1_PEAUCRuntimeClass__PEAUCPrintPreviewState___Z(CView* pThis, unsigned int, CView* previewView, CRuntimeClass*, void*) { if (pThis && pThis->m_hWnd) ::ShowWindow(pThis->m_hWnd, SW_HIDE); if (previewView && previewView->m_hWnd) ::ShowWindow(previewView->m_hWnd, SW_SHOW); return previewView != nullptr; }
 // The base view has no selection model. A derived view supplies one.

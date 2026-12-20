@@ -3895,77 +3895,76 @@ public:
 };
 static_assert(sizeof(CFormView)==352,"native CFormView layout");
 
-// CEditView - Edit control-based view
-class CEditView : public CView {
+class CCtrlView : public CView {
+    DECLARE_DYNAMIC(CCtrlView)
+public:
+    CCtrlView(LPCWSTR className, DWORD style);
+    ~CCtrlView() override = default;
+    BOOL PreCreateWindow(CREATESTRUCTW& cs) override;
+    const AFX_MSGMAP* GetMessageMap() const override;
+    static const AFX_MSGMAP* GetThisMessageMap();
+    void OnDraw(void*) override;
+
+    CString m_strClass;
+    DWORD m_dwDefaultStyle;
+};
+static_assert(sizeof(CCtrlView) == 0x108 && offsetof(CCtrlView, m_strClass) == 0xf8);
+
+class CEditView : public CCtrlView {
     DECLARE_DYNCREATE(CEditView)
 public:
     CEditView();
-    virtual ~CEditView();
-
-    // Text operations
-    virtual void GetSelectedText(CString& strResult) const;
-    virtual int FindText(const wchar_t* lpszFind, int bNext = 1, int bCase = 1);
-    virtual int PrintInsideRect(void* pDC, struct tagRECT& rectLayout, 
-                                struct tagRECT& rectPage, int bPrintOnly = 0); // CDC* pDC
-    
-    // Overrides
-    virtual void OnDraw(void* pDC) override;
-    virtual void Serialize(CArchive& ar) override;
-    
-    // Edit control access
+    ~CEditView() override;
+    const AFX_MSGMAP* GetMessageMap() const override;
+    static const AFX_MSGMAP* GetThisMessageMap();
+    BOOL PreCreateWindow(CREATESTRUCTW& cs) override;
+    void CalcWindowRect(RECT*, UINT = 0) override;
+    void Serialize(CArchive& ar) override;
+    void OnPrepareDC(CDC*, void* = nullptr) override;
+    BOOL OnPreparePrinting(void*) override;
+    void OnBeginPrinting(void*, void*) override;
+    void OnPrint(CDC*, void*) override;
+    void OnEndPrinting(void*, void*) override;
+    virtual void OnFindNext(LPCWSTR, BOOL, BOOL);
+    virtual void OnReplaceSel(LPCWSTR, BOOL, BOOL, LPCWSTR);
+    virtual void OnReplaceAll(LPCWSTR, LPCWSTR, BOOL);
+    virtual void OnTextNotFound(LPCWSTR);
+    virtual void DeleteContents();
     CEdit* GetEditCtrl() const;
+    void GetSelectedText(CString&) const;
+    BOOL FindText(LPCWSTR, BOOL next = TRUE, BOOL matchCase = TRUE);
+    UINT PrintInsideRect(CDC*, RECT&, UINT start, UINT end);
 
-public:
-    CEdit* m_pEditCtrl;           // Embedded edit control
-
-protected:
-    // Padding for ABI compatibility
-    char _editview_padding[88];
+    int m_nTabStops = 32;
+    LPWSTR m_pShadowBuffer = nullptr;
+    UINT m_nShadowSize = 0;
+    CUIntArray m_aPageStart;
+    HFONT m_hPrinterFont = nullptr;
+    HFONT m_hMirrorFont = nullptr;
 };
+static_assert(sizeof(CEditView) == 0x158 && offsetof(CEditView, m_aPageStart) == 0x120);
 
-// CListView - List control-based view
-class CListView : public CView {
+class CListView : public CCtrlView {
     DECLARE_DYNCREATE(CListView)
 public:
     CListView();
-    virtual ~CListView();
-
-    // List control access
+    const AFX_MSGMAP* GetMessageMap() const override;
+    static const AFX_MSGMAP* GetThisMessageMap();
+    BOOL OnChildNotify(UINT, WPARAM, LPARAM, LRESULT*) override;
+    virtual void DrawItem(DRAWITEMSTRUCT*);
     CListCtrl* GetListCtrl() const;
-
-    // Overrides
-    virtual void OnDraw(void* pDC) override;
-    virtual void OnInitialUpdate() override;
-
-public:
-    CListCtrl* m_pListCtrl;       // Embedded list control
-
-protected:
-    // Padding for ABI compatibility
-    char _listview_padding[8];
 };
 
-// CTreeView - Tree control-based view
-class CTreeView : public CView {
+class CTreeView : public CCtrlView {
     DECLARE_DYNCREATE(CTreeView)
 public:
     CTreeView();
-    virtual ~CTreeView();
-
-    // Tree control access
+    const AFX_MSGMAP* GetMessageMap() const override;
+    static const AFX_MSGMAP* GetThisMessageMap();
     CTreeCtrl* GetTreeCtrl() const;
-
-    // Overrides
-    virtual void OnDraw(void* pDC) override;
-    virtual void OnInitialUpdate() override;
-
-public:
-    CTreeCtrl* m_pTreeCtrl;       // Embedded tree control
-
-protected:
-    // Padding for ABI compatibility
-    char _treeview_padding[8];
 };
+static_assert(sizeof(CListView) == 0x108 && sizeof(CTreeView) == 0x108);
+
 
 //=============================================================================
 // CRichEditCtrl - Rich Edit 2.0 Control

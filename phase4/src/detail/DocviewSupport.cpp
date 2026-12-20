@@ -6,9 +6,9 @@ extern "C" void MS_ABI impl__OnDrawThumbnail_CDocument__UEAAXAEAVCDC__PEAUtagREC
 IMPLEMENT_DYNCREATE(CDocument, CCmdTarget)
 IMPLEMENT_DYNCREATE(CScrollView, CView)
 IMPLEMENT_DYNCREATE(CFormView, CScrollView)
-IMPLEMENT_DYNCREATE(CEditView, CView)
-IMPLEMENT_DYNCREATE(CListView, CView)
-IMPLEMENT_DYNCREATE(CTreeView, CView)
+IMPLEMENT_DYNCREATE(CEditView, CCtrlView)
+IMPLEMENT_DYNCREATE(CListView, CCtrlView)
+IMPLEMENT_DYNCREATE(CTreeView, CCtrlView)
 IMPLEMENT_DYNAMIC(CDocTemplate, CCmdTarget)
 IMPLEMENT_DYNCREATE(CSingleDocTemplate, CDocTemplate)
 IMPLEMENT_DYNCREATE(CMultiDocTemplate, CDocTemplate)
@@ -220,7 +220,7 @@ extern "C" void MS_ABI impl__DoDataExchange_CFormView__UEAAXPEAX_Z(
 extern "C" CEdit* MS_ABI impl__GetEditCtrl_CEditView__QEBAPEAVCEdit__XZ(
     const CEditView* pThis)
 {
-    return pThis ? pThis->m_pEditCtrl : nullptr;
+    return pThis ? pThis->GetEditCtrl() : nullptr;
 }
 extern "C" void MS_ABI impl__OnDraw_CEditView__UEAAXPEAX_Z(
     CEditView* pThis, void* pDC)
@@ -229,18 +229,15 @@ extern "C" void MS_ABI impl__OnDraw_CEditView__UEAAXPEAX_Z(
     (void)pThis;
     (void)pDC;
 }
-extern "C" void MS_ABI impl___0CListView__QEAA_XZ(CListView* pThis) {
-    if (!pThis) return;
-    impl___0CView__QEAA_XZ(pThis);
-    pThis->m_pListCtrl = nullptr;
+extern "C" void MS_ABI impl___0CListView__QEAA_XZ(CListView* self) {
+    new (self) CListView();
 }
-extern "C" void MS_ABI impl___1CListView__UEAA_XZ(CListView* pThis) {
-    impl___1CView__UEAA_XZ(pThis);
+extern "C" void MS_ABI impl___1CListView__UEAA_XZ(CListView* self) {
+    self->CListView::~CListView();
 }
 extern "C" CListCtrl* MS_ABI impl__GetListCtrl_CListView__QEBAPEAVCListCtrl__XZ(
-    const CListView* pThis)
-{
-    return pThis ? pThis->m_pListCtrl : nullptr;
+    const CListView* self) {
+    return self ? self->GetListCtrl() : nullptr;
 }
 extern "C" void MS_ABI impl__OnDraw_CListView__UEAAXPEAX_Z(
     CListView* pThis, void* pDC)
@@ -252,18 +249,15 @@ extern "C" void MS_ABI impl__OnDraw_CListView__UEAAXPEAX_Z(
 extern "C" void MS_ABI impl__OnInitialUpdate_CListView__UEAAXXZ(CListView* pThis) {
     impl__OnInitialUpdate_CView__UEAAXXZ(pThis);
 }
-extern "C" void MS_ABI impl___0CTreeView__QEAA_XZ(CTreeView* pThis) {
-    if (!pThis) return;
-    impl___0CView__QEAA_XZ(pThis);
-    pThis->m_pTreeCtrl = nullptr;
+extern "C" void MS_ABI impl___0CTreeView__QEAA_XZ(CTreeView* self) {
+    new (self) CTreeView();
 }
-extern "C" void MS_ABI impl___1CTreeView__UEAA_XZ(CTreeView* pThis) {
-    impl___1CView__UEAA_XZ(pThis);
+extern "C" void MS_ABI impl___1CTreeView__UEAA_XZ(CTreeView* self) {
+    self->CTreeView::~CTreeView();
 }
 extern "C" CTreeCtrl* MS_ABI impl__GetTreeCtrl_CTreeView__QEBAPEAVCTreeCtrl__XZ(
-    const CTreeView* pThis)
-{
-    return pThis ? pThis->m_pTreeCtrl : nullptr;
+    const CTreeView* self) {
+    return self ? self->GetTreeCtrl() : nullptr;
 }
 extern "C" void MS_ABI impl__OnDraw_CTreeView__UEAAXPEAX_Z(
     CTreeView* pThis, void* pDC)
@@ -521,23 +515,6 @@ bool PathHasExtensionInsensitive(const wchar_t* path, const wchar_t* expectedExt
     return ::CompareStringOrdinal(dot, -1, expectedExt, -1, TRUE) == CSTR_EQUAL;
 }
 std::unordered_map<const CDocTemplate*, TemplateExtraState> g_templateExtraStates;
-std::unordered_map<const CEditView*, EditViewExtraState> g_editViewExtraStates;
-std::wstring EditViewText(const CEditView* view) {
-    if (!view) return std::wstring();
-    if (view->m_hWnd) {
-        int len = ::GetWindowTextLengthW(view->m_hWnd);
-        std::wstring text(static_cast<size_t>(std::max(0, len)), L'\0');
-        if (len > 0) ::GetWindowTextW(view->m_hWnd, text.data(), len + 1);
-        return text;
-    }
-    auto it = g_editViewExtraStates.find(view);
-    return it == g_editViewExtraStates.end() ? std::wstring() : it->second.buffer;
-}
-void SetEditViewText(CEditView* view, const std::wstring& text) {
-    if (!view) return;
-    g_editViewExtraStates[view].buffer = text;
-    if (view->m_hWnd) ::SetWindowTextW(view->m_hWnd, text.c_str());
-}
 extern "C" void MS_ABI impl___0CFormView__QEAA_PEB_W_Z(
     CFormView* pThis, const wchar_t* lpszTemplateName)
 {
