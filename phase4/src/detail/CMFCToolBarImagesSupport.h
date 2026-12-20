@@ -4,32 +4,6 @@
 // single instance across the classes this unit was split into.
 namespace openmfc { namespace detail { namespace cmfctoolbarimages {} } }
 using namespace openmfc::detail::cmfctoolbarimages;
-// CMFCToolBarImages Feature Pack exports, wave 9 ("mfc-feature-9").
-//
-// The 30 remaining CMFCToolBarImages methods, transcribed from the retail
-// mfc140u exports (ordinal -> RVA -> objdump) against the 408-byte member
-// layout documented in include/openmfc/afxmfc.h (members 0x08..0x198, statics
-// in feature_static_data.cpp).
-//
-// Members touched by these exports are `protected`, so the extern "C" MS_ABI
-// functions reach them through the documented offsets (house pattern from
-// global_mfc-feature-5_impl.cpp::SetUserImages).  Functions whose retail body
-// depends on the global memory DCs, the CMFCColorMaker singleton (0x1803c1620)
-// or the BeginDrawImage/alpha pipeline are kept type-correct with safe
-// defaults and marked `// TODO(clean-room)`.
-//
-// Faithful transcriptions:
-//   EnableRTL, Is32BitTransparencySupported, CopyTemp, MapTo3dColors,
-//   Mirror, MirrorVert, MirrorBitmap, MirrorBitmapVert, PreMultiplyAlpha,
-//   Copy, CreateFromImageList, MapToSysColor, MapToSysColorAlpha,
-//   MapFromSysColor, OnSysColorChange (observable member effects),
-//   EndDrawImage (observable member effects), GrayImages (observable state).
-//
-// Conservative (safe default + TODO) for the pixel/gamma/alpha machinery:
-//   Draw, DrawEx, CreateMask, GetMask, DeleteImage, ExtractIconW,
-//   CopyTo, CopyImageToClipboard, MapBmpTo3dColors, AdaptColors,
-//   ConvertTo32Bits, CreateRegionFromImage, FillDitheredRect.
-
 #include "openmfc/afxmfc.h"
 
 #include <cstdint>

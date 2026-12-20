@@ -44,19 +44,6 @@ MFC_MISC_CTRLS_DESC(CMFCVisualManagerVS2008, 824, 0xFFFF, &CMFCVisualManagerVS20
   #define MS_ABI
 #endif
 
-// m_lpszClassName, m_nObjectSize, m_wSchema, m_pfnCreateObject,
-// m_pfnGetBaseClass, m_pNextClass, m_pClassInit.
-#define TABCTRL_RENDERER_LIST_DESC(Cls, Size, Schema, BaseDesc) \
-    static CRuntimeClass* AFXAPI _openmfc_gb_##Cls() { return (BaseDesc); } \
-    CRuntimeClass class##Cls = { #Cls, (Size), (Schema), nullptr, &_openmfc_gb_##Cls, nullptr, nullptr }
-TABCTRL_RENDERER_LIST_DESC(CMFCControlRenderer, 512, 0xFFFF, &CObject::classCObject);
-TABCTRL_RENDERER_LIST_DESC(CMFCShadowRenderer, 512, 0xFFFF, &classCMFCControlRenderer);
-#undef TABCTRL_RENDERER_LIST_DESC
-
-#define TABCTRL_RENDERER_LIST_GETTERS(Cls, GetThisSym, GetRtSym) \
-    extern "C" CRuntimeClass* MS_ABI GetThisSym() { return &class##Cls; } \
-    extern "C" CRuntimeClass* MS_ABI GetRtSym(const void*) { return &class##Cls; }
-
 #define MFC_MISC_CTRLS_GETTERS(Cls, GetThisSym, GetRtSym) \
     extern "C" CRuntimeClass* MS_ABI GetThisSym() { return &class##Cls; } \
     extern "C" CRuntimeClass* MS_ABI GetRtSym(const void*) { return &class##Cls; }
@@ -68,8 +55,8 @@ MFC_MISC_CTRLS_GETTERS(CMFCVisualManagerVS2008,
 #undef MFC_MISC_CTRLS_GETTERS
 #undef MFC_MISC_CTRLS_GETTERS
 #define TABCTRL_RENDERER_LIST_GETTERS(Cls, GetThisSym, GetRtSym) \
-    extern "C" CRuntimeClass* MS_ABI GetThisSym() { return &class##Cls; } \
-    extern "C" CRuntimeClass* MS_ABI GetRtSym(const void*) { return &class##Cls; }
+    extern "C" CRuntimeClass* MS_ABI GetThisSym() { return Cls::GetThisClass(); } \
+    extern "C" CRuntimeClass* MS_ABI GetRtSym(const void*) { return Cls::GetThisClass(); }
 // Symbol: ?GetThisClass@CMFCControlRenderer@@SAPEAUCRuntimeClass@@XZ
 // Symbol: ?GetRuntimeClass@CMFCControlRenderer@@UEBAPEAUCRuntimeClass@@XZ
 TABCTRL_RENDERER_LIST_GETTERS(CMFCControlRenderer,

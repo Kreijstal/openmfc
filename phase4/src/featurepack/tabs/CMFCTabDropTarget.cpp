@@ -3,6 +3,32 @@
 
 #include "detail/CMFCTabDropTargetSupport.h"
 
+#include "openmfc/afxmfc.h"
+
+static_assert(sizeof(CMFCTabDropTarget) == 0x70);
+
+BOOL CMFCTabDropTarget::Register(CMFCBaseTabCtrl* tabs) {
+    if (!COleDropTarget::Register(tabs)) return FALSE;
+    m_pOwner = tabs;
+    return TRUE;
+}
+
+DROPEFFECT CMFCTabDropTarget::OnDragEnter(CWnd*, COleDataObject* data, DWORD keys, CPoint point) {
+    return m_pOwner ? m_pOwner->OnDragEnter(data, keys, point) : DROPEFFECT_NONE;
+}
+
+DROPEFFECT CMFCTabDropTarget::OnDragOver(CWnd*, COleDataObject* data, DWORD keys, CPoint point) {
+    return m_pOwner ? m_pOwner->OnDragOver(data, keys, point) : DROPEFFECT_NONE;
+}
+
+DROPEFFECT CMFCTabDropTarget::OnDropEx(CWnd*, COleDataObject* data, DROPEFFECT effect, DROPEFFECT, CPoint point) {
+    return m_pOwner && m_pOwner->OnDrop(data, effect, point) ? effect : DROPEFFECT_NONE;
+}
+
+void CMFCTabDropTarget::OnDragLeave(CWnd*) {
+    if (m_pOwner) m_pOwner->OnDragLeave();
+}
+
 // Symbol: ?OnDragEnter@CMFCTabDropTarget@@UEAAKPEAVCWnd@@PEAVCOleDataObject@@KVCPoint@@@Z
 extern "C" DWORD MS_ABI
 impl__OnDragEnter_CMFCTabDropTarget__UEAAKPEAVCWnd__PEAVCOleDataObject__KVCPoint___Z(

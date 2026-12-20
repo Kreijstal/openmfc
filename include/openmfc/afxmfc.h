@@ -835,6 +835,18 @@ public:
     int GetCount() const;
     BOOL IsValid() const;
     CSize GetImageSize(BOOL destination = FALSE) const { return destination ? m_sizeImageDest : m_sizeImage; }
+    HBITMAP GetImageWell() const { return m_hbmImageWell; }
+    void SetImageSize(SIZE size, BOOL updateCount = FALSE);
+    COLORREF SetTransparentColor(COLORREF color);
+    BOOL SmoothResize(double scale);
+    BOOL ConvertTo32Bits(COLORREF transparent = CLR_INVALID);
+    BOOL GrayImages(int luminance);
+    void AdaptColors(COLORREF base, COLORREF tone);
+    void OnSysColorChange();
+    BOOL Mirror();
+    BOOL MirrorVert();
+    HBITMAP GetMask(int index);
+    void CreateMask(int index, BOOL highlight, BOOL shadow);
     int GetResourceOffset(UINT resourceID) const;
     BOOL CopyTo(CMFCToolBarImages& destination) const;
     BOOL DeleteImage(int index);
@@ -848,6 +860,9 @@ public:
                 CRect source = CRect(0, 0, 0, 0), BYTE alpha = 255);
 
 private:
+    friend class CMFCControlRenderer;
+    friend class CMFCShadowRenderer;
+    BOOL LoadRenderer(const wchar_t* name, CSize frame);
     void ReleaseImageWell();
     int StoreImageStrip(HBITMAP bitmap, BOOL append, const CSize* cellSize = nullptr);
 
@@ -1077,7 +1092,7 @@ public:
                             const CRect& rectSides, const CRect& rectInter);
     CMFCControlRendererInfo(UINT nID, DWORD clrTransparent, const CRect& rectImage,
                             const CRect& rectCorners, const CRect& rectSides,
-                            const CRect& rectInter, BOOL bPreMultiplyCheck = FALSE);
+                            const CRect& rectInter, BOOL bPreMultiplyCheck = TRUE);
     CMFCControlRendererInfo(const wchar_t* lpszID, const CRect& rectImage,
                             const CRect& rectCorners, const CRect& rectSides,
                             const CRect& rectInter);
@@ -1091,28 +1106,56 @@ public:
     const wchar_t* GetResourceID() const;
     void SetResourceID(const wchar_t* lpszID);
 
-protected:
-    char _controlrendererinfo_padding[96];
+    UINT m_uiBmpResID;
+    CString m_strBmpResID;
+    CRect m_rectImage;
+    CRect m_rectCorners;
+    CRect m_rectSides;
+    CRect m_rectInter;
+    COLORREF m_clrTransparent;
+    BOOL m_bPreMultiplyCheck;
 };
 
 class CMFCControlRenderer : public CObject {
-    DECLARE_DYNAMIC(CMFCControlRenderer)
+    DECLARE_DYNCREATE(CMFCControlRenderer)
 public:
     CMFCControlRenderer();
     virtual ~CMFCControlRenderer();
     virtual BOOL Create(const CMFCControlRendererInfo& info, BOOL bFlip = FALSE);
-    virtual void CleanUp();
     virtual void Draw(CDC* pDC, CRect rect, UINT index = 0, BYTE alphaSrc = 255);
     virtual void DrawFrame(CDC* pDC, CRect rect, UINT index = 0, BYTE alphaSrc = 255);
     virtual void FillInterior(CDC* pDC, CRect rect, UINT index = 0, BYTE alphaSrc = 255);
     virtual void FillInterior(CDC* pDC, CRect rect, int alignHorz, int alignVert,
                               UINT index = 0, BYTE alphaSrc = 255);
-    virtual void Mirror();
     virtual void OnSysColorChange();
+    virtual void Mirror();
+    virtual void CleanUp();
     BOOL SmoothResize(double dblImageScale);
+    const CMFCControlRendererInfo& GetParams() const { return m_Params; }
+    int GetImageCount() const;
+    BOOL IsMirror() const { return m_bMirror; }
+    BOOL IsScaled() const { return m_bIsScaled; }
+    BOOL IsValid() const { return m_Bitmap.IsValid(); }
 
 protected:
-    char _controlrenderer_padding[96];
+    void DrawSlice(CDC* dc, CRect dest, CRect source, UINT index, BYTE alpha, int x = 3, int y = 3);
+    void DrawFrameSlices(CDC* dc, CRect rect, UINT index, BYTE alpha, bool shadow);
+    CMFCToolBarImages m_Bitmap;
+    CMFCControlRendererInfo m_Params;
+    BOOL m_bMirror;
+    BOOL m_bIsScaled;
+};
+
+class CMFCShadowRenderer : public CMFCControlRenderer {
+    DECLARE_DYNCREATE(CMFCShadowRenderer)
+public:
+    virtual BOOL Create(int depth, COLORREF base, int minBrightness = 0, int maxBrightness = 100);
+    void Draw(CDC* dc, CRect rect, UINT index = 0, BYTE alpha = 255) override;
+    void DrawFrame(CDC* dc, CRect rect, UINT index = 0, BYTE alpha = 255) override;
+    void OnSysColorChange() override;
+
+protected:
+    BOOL Create(const CMFCControlRendererInfo&, BOOL) override;
 };
 
 //=============================================================================
@@ -1432,6 +1475,36 @@ struct CMFCTabToolTipInfo {
     int m_nTabIndex;
 };
 
+class CMFCTabInfo : public CObject {
+public:
+    explicit CMFCTabInfo(int id) : m_iTabID(id) {}
+    CString m_strText;
+    UINT m_uiIcon = UINT(-1);
+    HICON m_hIcon = nullptr; // The tab entry owns the icon.
+    CRect m_rect{};
+    CWnd* m_pWnd = nullptr;
+    int m_nFullWidth = 0;
+    const int m_iTabID;
+    COLORREF m_clrText = COLORREF(-1);
+    COLORREF m_clrBack = COLORREF(-1);
+    BOOL m_bVisible = TRUE;
+    BOOL m_bIsListView = FALSE;
+    BOOL m_bIconOnly = FALSE;
+    BOOL m_bAlwaysShowToolTip = FALSE;
+    BOOL m_bIsDetachable = TRUE;
+};
+
+class CMFCTabDropTarget : public COleDropTarget {
+public:
+    BOOL Register(CMFCBaseTabCtrl* tabs);
+    DROPEFFECT OnDragEnter(CWnd*, COleDataObject*, DWORD, CPoint) override;
+    DROPEFFECT OnDragOver(CWnd*, COleDataObject*, DWORD, CPoint) override;
+    DROPEFFECT OnDropEx(CWnd*, COleDataObject*, DROPEFFECT, DROPEFFECT, CPoint) override;
+    void OnDragLeave(CWnd*) override;
+private:
+    CMFCBaseTabCtrl* m_pOwner = nullptr;
+};
+
 class CMFCBaseTabCtrl : public CWnd {
     DECLARE_DYNAMIC(CMFCBaseTabCtrl)
 public:
@@ -1441,6 +1514,29 @@ public:
 
     virtual BOOL Create(DWORD dwStyle, const RECT& rect, CWnd* pParentWnd, UINT nID);
     int GetTabsCount() const;
+    void SyncTabInfo();
+    CMFCTabInfo* GetTabInfo(int index) const;
+    BOOL OnSetAccData(long child);
+    const CAccessibilityData& GetTabAccData() const { return m_AccData; }
+    void FireChangeActiveTab(int index);
+    BOOL FireChangingActiveTab(int index);
+    CWnd* CreateWrapper(CWnd* window, const wchar_t* text, BOOL detachable);
+    BOOL DetachTab(int method, int index, BOOL hide);
+    void EnterDragMode();
+    void HandleTabMouse(UINT message, UINT flags, CPoint point);
+    void DestroyTabRecords(BOOL refresh);
+    void InitializeTabWindow();
+    // The base tab control declines OLE transfers. Derived tab controls can
+    // support a data format by overriding these callbacks.
+    virtual BOOL OnDrop(COleDataObject*, DROPEFFECT, CPoint) { return FALSE; }
+    virtual DROPEFFECT OnDragEnter(COleDataObject*, DWORD, CPoint) { return DROPEFFECT_NONE; }
+    virtual void OnDragLeave() {}
+    virtual DROPEFFECT OnDragOver(COleDataObject*, DWORD, CPoint) { return DROPEFFECT_NONE; }
+    void DestroyTabWindow();
+    BOOL LabelNoPrefix() const { return m_bLabelNoPrefix; }
+    void SetDrawNoPrefix(BOOL enabled) { m_bLabelNoPrefix = enabled; }
+    void MarkTabPositionChanged() { m_bWindowPosChanged = TRUE; }
+    int GetLocation() const { return m_location; }
     void AddTab(CWnd* pWnd, const wchar_t* lpszLabel, UINT uiId = (UINT)-1, BOOL bDetachable = TRUE);
     BOOL InsertTab(CWnd* window, const wchar_t* label, int index, UINT image, BOOL detachable);
     int RemoveTab(int nIndex, int nOption = 0);
@@ -1502,12 +1598,16 @@ private:
     bool HandleTabEditKey(UINT message, WPARAM key);
 
 protected:
-    char _baseTabCtrlPrefix[0x10]{};
+    BOOL m_bEnableWrapping = FALSE;
+    BOOL m_bActivateLastVisibleTab = FALSE;
+    BOOL m_bHighLightTabs = FALSE;
+    BOOL m_bActivateTabOnRightClick = FALSE;
     int m_location = 0;
-    char _baseTabCtrlArrays[0x54]{};
+    CPtrArray m_arTabs;
+    CArray<int, int> m_arTabIndices;
     int m_iTabsNum = 0;
     int m_iActiveTab = -1;
-    char _baseTabCtrlImagePrefix[8]{};
+    int m_iTabBeforeDrag = -1;
     CImageList m_Images;
     HIMAGELIST m_hImageList = nullptr;
     CSize m_sizeImage{0, 0};
@@ -1515,9 +1615,19 @@ protected:
     CToolTipCtrl* m_labelTooltip = nullptr;
     CToolTipCtrl* m_closeTooltip = nullptr;
     BOOL m_customToolTips = FALSE;
-    char _baseTabCtrlOptionsTail[0x28]{};
+    int m_iCurTab = -1;
+    int m_nNextTabID = 1;
+    int m_nTabBorderSize = 0;
+    int m_nTabsHeight = 0;
+    int m_iHighlighted = -1;
+    int m_iPressed = -1;
+    BOOL m_bAutoDestroyWindow = TRUE;
+    BOOL m_bHideInactiveWnd = TRUE;
+    BOOL m_bActivateOnBtnUp = FALSE;
+    BOOL m_bEnableTabSwap = TRUE;
     BOOL m_bHideSingleTab = FALSE;
-    char _baseTabCtrlFlags[8]{};
+    BOOL m_bLabelNoPrefix = FALSE;
+    BOOL m_bIsDlgControl = FALSE;
     BOOL m_bIsMDITab = FALSE;
     COLORREF m_activeTabColor = COLORREF(-1);
     COLORREF m_activeTabTextColor = COLORREF(-1);
@@ -1525,11 +1635,25 @@ protected:
     int m_iEditedTab = -1;
     CEdit* m_pInPlaceEdit = nullptr;
     BOOL m_bIsInPlaceEdit = FALSE;
-    char _baseTabCtrlTail[0x110]{};
+    BOOL m_bReadyToDetach = FALSE;
+    CPoint m_ptHot{};
+    int m_nOffsetFromTabLeft = 0;
+    char _baseTabCtrlRestored[0x40]{};
+    CRuntimeClass* m_pDockingBarWrapperRTC = nullptr;
+    CMFCTabDropTarget m_DropTarget;
+    CArray<COLORREF, COLORREF> m_arAutoColors;
+    BOOL m_bIsAutoColor = FALSE;
+    BOOL m_bIsDefaultAutoColor = TRUE;
+    int m_iLastActiveTab = -1;
+    BOOL m_bActivateLastActiveTab = FALSE;
+    BOOL m_bSetActiveTabFired = FALSE;
+    BOOL m_bSetActiveTabByMouseClick = FALSE;
+    BOOL m_bWindowPosChanged = FALSE;
     BOOL m_closeButtonHighlighted = FALSE;
     BOOL m_closeButtonPressed = FALSE;
     CRect m_closeButtonRect{};
-    char _baseTabCtrlCloseTail[0x64]{};
+    CAccessibilityData m_AccData;
+    BOOL m_bUserSelectedTab = FALSE;
 };
 
 //=============================================================================
@@ -1625,6 +1749,18 @@ public:
     CMFCTabCtrl();
     virtual ~CMFCTabCtrl();
 
+    BOOL IsFlatTab() const { return m_bFlat; }
+    BOOL IsOneNoteStyle() const { return m_bIsOneNoteStyle; }
+    BOOL IsVS2005Style() const { return m_bIsVS2005Style; }
+    BOOL IsLeftRightRounded() const { return m_bLeftRightRounded; }
+    BOOL IsTransparent() const { return m_bTransparent; }
+    BOOL InitializeTabControls();
+    DROPEFFECT OnDragEnter(COleDataObject* data, DWORD keys, CPoint point) override {
+        return OnDragOver(data, keys, point);
+    }
+    void DestroyTabControls();
+    BOOL HandleTabCommand(HWND source);
+    BOOL PreTranslateMessage(MSG* message) override;
     void SetTabMaxWidth(int width);
     void SetActiveTabBoldFont(BOOL bold);
     void SetCloseButton(BOOL enable);
@@ -1671,11 +1807,18 @@ public:
     void OnSize(UINT type, int width, int height);
 
 protected:
-    char _mfctabctrl_scroll_prefix[0x18]{};
+    BOOL m_bFlat = FALSE;
+    BOOL m_bIsOneNoteStyle = FALSE;
+    BOOL m_bIsVS2005Style = FALSE;
+    BOOL m_bLeftRightRounded = FALSE;
+    BOOL m_bSharedScroll = FALSE;
+    BOOL m_bScroll = FALSE;
     BOOL m_tabCloseButton = FALSE;
     char _mfctabctrl_splitter_prefix[4]{};
     BOOL m_flatFrame = TRUE;
-    char _mfctabctrl_frame_prefix[0xc]{};
+    BOOL m_bAutoSizeWindow = TRUE;
+    BOOL m_bTransparent = FALSE;
+    BOOL m_bTopEdge = FALSE;
     BOOL m_drawFrame = TRUE;
     char _mfctabctrl_close_prefix[8]{};
     BOOL m_activeTabCloseButton = FALSE;
@@ -1686,9 +1829,12 @@ protected:
     CRect m_resizeDrag{};
     CRect m_resizeBounds{};
     CScrollBar m_wndScrollWnd;
-    char _mfctabctrl_padding[0x37a0]{};
+    struct TabButton : CMFCButton {
+        char _padding[0xb20 - sizeof(CMFCButton)]{};
+    } m_buttons[5];
+    static_assert(sizeof(TabButton) == 0xb20);
     ResizeMode m_resizeMode = RESIZE_NO;
-    char _mfctabctrl_tail[0x3c]{};
+    CList<HWND, HWND> m_lstButtons;
 
 private:
     bool StartResize(CPoint point);

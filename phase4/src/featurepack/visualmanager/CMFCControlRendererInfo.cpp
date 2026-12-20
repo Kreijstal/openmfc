@@ -39,76 +39,52 @@ extern "C" void MS_ABI impl__CommonInit_CMFCControlRendererInfo__QEAAXXZ(CMFCCon
 extern "C" const wchar_t* MS_ABI impl__GetResourceID_CMFCControlRendererInfo__QEBAPEB_WXZ(const CMFCControlRendererInfo* self) { return self ? self->GetResourceID() : L""; }
 // Symbol: ?SetResourceID@CMFCControlRendererInfo@@QEAAXPEB_W@Z
 extern "C" void MS_ABI impl__SetResourceID_CMFCControlRendererInfo__QEAAXPEB_W_Z(CMFCControlRendererInfo* self, const wchar_t* id) { if (self) self->SetResourceID(id); }
-CMFCControlRendererInfo::CMFCControlRendererInfo() {
-    memset(_controlrendererinfo_padding, 0, sizeof(_controlrendererinfo_padding));
-    CommonInit();
+static_assert(sizeof(CMFCControlRendererInfo) == 0x58);
+static_assert(offsetof(CMFCControlRendererInfo, m_rectImage) == 0x10);
+
+CMFCControlRendererInfo::CMFCControlRendererInfo() { CommonInit(); }
+CMFCControlRendererInfo::CMFCControlRendererInfo(const CMFCControlRendererInfo&) = default;
+CMFCControlRendererInfo::~CMFCControlRendererInfo() = default;
+CMFCControlRendererInfo& CMFCControlRendererInfo::operator=(const CMFCControlRendererInfo&) = default;
+
+CMFCControlRendererInfo::CMFCControlRendererInfo(UINT id, const CRect& image, const CRect& corners,
+                                                 const CRect& sides, const CRect& interior)
+    : CMFCControlRendererInfo(id, CLR_INVALID, image, corners, sides, interior, TRUE) {}
+
+CMFCControlRendererInfo::CMFCControlRendererInfo(UINT id, DWORD key, const CRect& image, const CRect& corners,
+                                                 const CRect& sides, const CRect& interior, BOOL pre)
+    : m_uiBmpResID(id), m_rectImage(image), m_rectCorners(corners), m_rectSides(sides),
+      m_rectInter(interior), m_clrTransparent(key), m_bPreMultiplyCheck(pre) {}
+
+CMFCControlRendererInfo::CMFCControlRendererInfo(const wchar_t* id, const CRect& image, const CRect& corners,
+                                                 const CRect& sides, const CRect& interior)
+    : CMFCControlRendererInfo(id, CLR_INVALID, image, corners, sides, interior, TRUE) {}
+
+CMFCControlRendererInfo::CMFCControlRendererInfo(const wchar_t* id, DWORD key, const CRect& image,
+                                                 const CRect& corners, const CRect& sides,
+                                                 const CRect& interior, BOOL pre)
+    : CMFCControlRendererInfo(0u, key, image, corners, sides, interior, pre) {
+    SetResourceID(id);
 }
-CMFCControlRendererInfo::CMFCControlRendererInfo(const CMFCControlRendererInfo& src) {
-    memset(_controlrendererinfo_padding, 0, sizeof(_controlrendererinfo_padding));
-    g_controlRendererInfoStates[this] = g_controlRendererInfoStates[const_cast<CMFCControlRendererInfo*>(&src)];
-}
-CMFCControlRendererInfo::CMFCControlRendererInfo(UINT nID, const CRect& rectImage, const CRect& rectCorners,
-                                                 const CRect& rectSides, const CRect& rectInter) {
-    memset(_controlrendererinfo_padding, 0, sizeof(_controlrendererinfo_padding));
-    ControlRendererInfoState& state = g_controlRendererInfoStates[this];
-    state.resourceNumericId = nID;
-    wchar_t buffer[32] = {};
-    wsprintfW(buffer, L"%u", nID);
-    state.resourceId = buffer;
-    state.image = rectImage;
-    state.corners = rectCorners;
-    state.sides = rectSides;
-    state.interior = rectInter;
-    state.hasImage = true;
-}
-CMFCControlRendererInfo::CMFCControlRendererInfo(UINT nID, DWORD clrTransparent, const CRect& rectImage,
-                                                 const CRect& rectCorners, const CRect& rectSides,
-                                                 const CRect& rectInter, BOOL bPreMultiplyCheck)
-    : CMFCControlRendererInfo(nID, rectImage, rectCorners, rectSides, rectInter) {
-    ControlRendererInfoState& state = g_controlRendererInfoStates[this];
-    state.transparentColor = clrTransparent;
-    state.preMultiplyCheck = bPreMultiplyCheck != FALSE;
-}
-CMFCControlRendererInfo::CMFCControlRendererInfo(const wchar_t* lpszID, const CRect& rectImage,
-                                                 const CRect& rectCorners, const CRect& rectSides,
-                                                 const CRect& rectInter) {
-    memset(_controlrendererinfo_padding, 0, sizeof(_controlrendererinfo_padding));
-    ControlRendererInfoState& state = g_controlRendererInfoStates[this];
-    state.resourceId = lpszID ? lpszID : L"";
-    unsigned long numeric = 0;
-    if (ParseUnsignedDecimalOrHex(state.resourceId.c_str(), &numeric)) state.resourceNumericId = static_cast<UINT>(numeric);
-    state.image = rectImage;
-    state.corners = rectCorners;
-    state.sides = rectSides;
-    state.interior = rectInter;
-    state.hasImage = true;
-}
-CMFCControlRendererInfo::CMFCControlRendererInfo(const wchar_t* lpszID, DWORD clrTransparent,
-                                                 const CRect& rectImage, const CRect& rectCorners,
-                                                 const CRect& rectSides, const CRect& rectInter,
-                                                 BOOL bPreMultiplyCheck)
-    : CMFCControlRendererInfo(lpszID, rectImage, rectCorners, rectSides, rectInter) {
-    ControlRendererInfoState& state = g_controlRendererInfoStates[this];
-    state.transparentColor = clrTransparent;
-    state.preMultiplyCheck = bPreMultiplyCheck != FALSE;
-}
-CMFCControlRendererInfo::~CMFCControlRendererInfo() {
-    g_controlRendererInfoStates.erase(this);
-}
-CMFCControlRendererInfo& CMFCControlRendererInfo::operator=(const CMFCControlRendererInfo& src) {
-    if (this != &src) g_controlRendererInfoStates[this] = g_controlRendererInfoStates[const_cast<CMFCControlRendererInfo*>(&src)];
-    return *this;
-}
+
 void CMFCControlRendererInfo::CommonInit() {
-    g_controlRendererInfoStates[this] = ControlRendererInfoState();
+    m_uiBmpResID = 0;
+    m_strBmpResID.Empty();
+    m_rectImage.SetRectEmpty();
+    m_rectCorners.SetRectEmpty();
+    m_rectSides.SetRectEmpty();
+    m_rectInter.SetRectEmpty();
+    m_clrTransparent = CLR_INVALID;
+    m_bPreMultiplyCheck = TRUE;
 }
 const wchar_t* CMFCControlRendererInfo::GetResourceID() const {
-    auto it = g_controlRendererInfoStates.find(const_cast<CMFCControlRendererInfo*>(this));
-    return it == g_controlRendererInfoStates.end() ? L"" : it->second.resourceId.c_str();
+    return m_strBmpResID.IsEmpty() ? MAKEINTRESOURCEW(m_uiBmpResID) : m_strBmpResID.GetString();
 }
-void CMFCControlRendererInfo::SetResourceID(const wchar_t* lpszID) {
-    ControlRendererInfoState& state = g_controlRendererInfoStates[this];
-    state.resourceId = lpszID ? lpszID : L"";
-    unsigned long numeric = 0;
-    state.resourceNumericId = ParseUnsignedDecimalOrHex(state.resourceId.c_str(), &numeric) ? static_cast<UINT>(numeric) : 0;
+void CMFCControlRendererInfo::SetResourceID(const wchar_t* id) {
+    if (IS_INTRESOURCE(id)) {
+        m_strBmpResID.Empty();
+        m_uiBmpResID = static_cast<UINT>(reinterpret_cast<UINT_PTR>(id));
+    } else {
+        m_strBmpResID = id;
+    }
 }

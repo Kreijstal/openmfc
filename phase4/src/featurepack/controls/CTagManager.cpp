@@ -183,21 +183,32 @@ extern "C" int MS_ABI impl__ParseControlRendererInfo_CTagManager__SAHAEBV__CStri
     if (!info) return FALSE;
     ControlRendererInfoState parsed;
     if (!ParseControlRendererInfoText(CStringText(value), &parsed)) return FALSE;
-    g_controlRendererInfoStates[info] = parsed;
+    info->CommonInit();
+    info->SetResourceID(parsed.resourceNumericId ? MAKEINTRESOURCEW(parsed.resourceNumericId) : parsed.resourceId.c_str());
+    info->m_rectImage = parsed.image;
+    info->m_rectCorners = parsed.corners;
+    info->m_rectSides = parsed.sides;
+    info->m_rectInter = parsed.interior;
+    info->m_clrTransparent = parsed.transparentColor;
+    info->m_bPreMultiplyCheck = parsed.preMultiplyCheck;
     return TRUE;
 }
 // Symbol: ?ParseControlRenderer@CTagManager@@SAHAEBV?$CStringT@_WV?$StrTraitMFC_DLL@_WV?$ChTraitsCRT@_W@ATL@@@@@ATL@@AEAVCMFCControlRenderer@@I@Z
 extern "C" int MS_ABI impl__ParseControlRenderer_CTagManager__SAHAEBV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL__AEAVCMFCControlRenderer__I_Z(
-    const CString* value, CMFCControlRenderer* renderer, unsigned int) {
+    const CString* value, CMFCControlRenderer* renderer, unsigned int id) {
     if (!renderer) return FALSE;
     CMFCControlRendererInfo info;
     if (!impl__ParseControlRendererInfo_CTagManager__SAHAEBV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL__AEAVCMFCControlRendererInfo___Z(value, &info)) return FALSE;
+    if (id) info.SetResourceID(MAKEINTRESOURCEW(id));
     return renderer->Create(info, FALSE);
 }
 // Symbol: ?ParseControlRenderer@CTagManager@@SAHAEBV?$CStringT@_WV?$StrTraitMFC_DLL@_WV?$ChTraitsCRT@_W@ATL@@@@@ATL@@AEAVCMFCControlRenderer@@PEB_W@Z
 extern "C" int MS_ABI impl__ParseControlRenderer_CTagManager__SAHAEBV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL__AEAVCMFCControlRenderer__PEB_W_Z(
-    const CString* value, CMFCControlRenderer* renderer, const wchar_t*) {
-    return impl__ParseControlRenderer_CTagManager__SAHAEBV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL__AEAVCMFCControlRenderer__I_Z(value, renderer, 0);
+    const CString* value, CMFCControlRenderer* renderer, const wchar_t* name) {
+    CMFCControlRendererInfo info;
+    if (!renderer || !impl__ParseControlRendererInfo_CTagManager__SAHAEBV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL__AEAVCMFCControlRendererInfo___Z(value, &info)) return FALSE;
+    if (name) info.SetResourceID(name);
+    return renderer->Create(info, FALSE);
 }
 // Symbol: ?ParseToolBarImages@CTagManager@@SAHAEBV?$CStringT@_WV?$StrTraitMFC_DLL@_WV?$ChTraitsCRT@_W@ATL@@@@@ATL@@AEAVCMFCToolBarImages@@I@Z
 extern "C" int MS_ABI impl__ParseToolBarImages_CTagManager__SAHAEBV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL__AEAVCMFCToolBarImages__I_Z(

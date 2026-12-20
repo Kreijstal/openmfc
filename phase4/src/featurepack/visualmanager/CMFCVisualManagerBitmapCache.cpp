@@ -353,8 +353,7 @@ extern "C" void MS_ABI impl___1CMFCVisualManagerBitmapCache__UEAA_XZ(void* pThis
 //   return nIndex;
 // Each inlined Add throws CInvalidArgException when m_nSize < 0.  retail
 // passes a NULL pItem (failed allocation) to Item::Cache unchanged; so does
-// this body.  The item's image content comes from Item::Cache, which is
-// still a stub (see below), so a cached item currently holds no images.
+// this body.
 // Symbol: ?Cache@CMFCVisualManagerBitmapCache@@QEAAHAEBVCSize@@AEAVCMFCControlRenderer@@@Z
 extern "C" int MS_ABI impl__Cache_CMFCVisualManagerBitmapCache__QEAAHAEBVCSize__AEAVCMFCControlRenderer___Z(
     void* pThis, const CSize* pSize, CMFCControlRenderer* pRenderer) {
@@ -390,18 +389,14 @@ extern "C" int MS_ABI impl__Cache_CMFCVisualManagerBitmapCache__QEAAHAEBVCSize__
     return static_cast<int>(nIndex);
 }
 
-// STUB.  Retail (RVA 0x1994c0, mfc140u) is
-//   return Cache(CSize(renderer.m_Params.m_rectImage.Width(), height), renderer);
-// reading m_rectImage.right/left at renderer+0x1b8/+0x1b0.  OpenMFC's
-// CMFCControlRenderer (include/openmfc/afxmfc.h) is 0x68 bytes with a padding
-// blob instead of retail's 0x200-byte layout, so those reads would run past
-// an OpenMFC-constructed object.  Returns -1, retail's "no new entry" value,
-// rather than an index that was never cached.
 // Symbol: ?CacheY@CMFCVisualManagerBitmapCache@@QEAAHHAEAVCMFCControlRenderer@@@Z
 extern "C" int MS_ABI impl__CacheY_CMFCVisualManagerBitmapCache__QEAAHHAEAVCMFCControlRenderer___Z(
     void* pThis, int nHeight, CMFCControlRenderer* pRenderer) {
-    (void)pThis; (void)nHeight; (void)pRenderer;
-    return -1;
+    if (!pThis || !pRenderer || nHeight <= 0) return -1;
+    const CSize size(pRenderer->GetParams().m_rectImage.Width(), nHeight);
+    if (size.cx <= 0) return -1;
+    return impl__Cache_CMFCVisualManagerBitmapCache__QEAAHAEBVCSize__AEAVCMFCControlRenderer___Z(
+        pThis, &size, pRenderer);
 }
 
 // RVA 0x199330 (mfc140u):
@@ -498,21 +493,49 @@ extern "C" void MS_ABI impl__AddImage_CMFCVisualManagerBitmapCacheItem_CMFCVisua
     impl__AddImage_CMFCToolBarImages__QEAAHPEAUHBITMAP____H_Z(ItemImages(pThis), hBmp, TRUE);
 }
 
-// STUB.  Retail (RVA 0x198e20, mfc140u) clears m_Images, derives the frame
-// count from renderer.GetImageCount() (inlined: renderer+0x10 is
-// m_Bitmap.m_iCount; when it is 1, GetObject on m_Bitmap's image well at
-// renderer+0xa8 divided by m_Params.m_rectImage.Height() at +0x1bc/+0x1b4),
-// sets m_Images' image size and transparent colour, and for each frame
-// renders into a 32bpp CreateDIBSection through a CDC, copying
-// renderer.m_bMirror (+0x1f8) and bracketing the draw with renderer.Mirror()
-// (vslot 11) around renderer.Draw (vslot 6), then AddImage()s the bitmap.
-// All of that reads CMFCControlRenderer members at retail offsets, and
-// OpenMFC's CMFCControlRenderer is a 0x68-byte padding blob (afxmfc.h) whose
-// state lives in a side table; the reads would run past an OpenMFC object.
+// Render each frame into an initially transparent DIB. Keep a mirrored
+// renderer in its original orientation after caching the unmirrored frames.
 // Symbol: ?Cache@CMFCVisualManagerBitmapCacheItem@CMFCVisualManagerBitmapCache@@QEAAXAEBVCSize@@AEAVCMFCControlRenderer@@@Z
 extern "C" void MS_ABI impl__Cache_CMFCVisualManagerBitmapCacheItem_CMFCVisualManagerBitmapCache__QEAAXAEBVCSize__AEAVCMFCControlRenderer___Z(
     void* pThis, const CSize* pSize, CMFCControlRenderer* pRenderer) {
-    (void)pThis; (void)pSize; (void)pRenderer;
+    if (!pThis || !pSize || !pRenderer) return;
+    auto& images = *ItemImages(pThis);
+    images.Clear();
+    const int count = pRenderer->GetImageCount();
+    if (count <= 0 || pSize->cx <= 0 || pSize->cy <= 0 ||
+        static_cast<uint64_t>(pSize->cx) * pSize->cy > MAXDWORD / sizeof(DWORD)) return;
+    images.SetImageSize(*pSize);
+    images.SetTransparentColor(pRenderer->GetParams().m_clrTransparent);
+    const bool mirror = pRenderer->IsMirror() != FALSE;
+    static_cast<S_BitmapCacheItem*>(pThis)->m_bMirror = mirror;
+    CDC dc;
+    if (!dc.Attach(::CreateCompatibleDC(nullptr))) return;
+    BITMAPINFO info{};
+    auto& h = info.bmiHeader;
+    h.biSize = sizeof(h);
+    h.biWidth = pSize->cx;
+    h.biHeight = -pSize->cy;
+    h.biPlanes = 1;
+    h.biBitCount = 32;
+    void* bits = nullptr;
+    CBitmap bitmap;
+    if (!bitmap.Attach(::CreateDIBSection(dc.m_hDC, &info, DIB_RGB_COLORS, &bits, nullptr, 0))) return;
+    const auto handle = static_cast<HBITMAP>(bitmap.m_hObject);
+    const CRect bounds(0, 0, pSize->cx, pSize->cy);
+    struct RestoreMirror {
+        CMFCControlRenderer* renderer;
+        ~RestoreMirror() { if (renderer) renderer->Mirror(); }
+    } restore{mirror ? pRenderer : nullptr};
+    if (mirror) pRenderer->Mirror();
+    for (int i = 0; i < count; ++i) {
+        ::GdiFlush();
+        std::memset(bits, 0, size_t(pSize->cx) * pSize->cy * sizeof(DWORD));
+        const auto old = ::SelectObject(dc.m_hDC, handle);
+        if (!old) break;
+        pRenderer->Draw(&dc, bounds, i, 255);
+        ::SelectObject(dc.m_hDC, old);
+        if (images.AddImage(handle, TRUE) < 0) break;
+    }
 }
 
 // RVA 0x199060 (mfc140u):

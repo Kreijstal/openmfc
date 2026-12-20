@@ -122,6 +122,14 @@ static_assert(offsetof(DockablePaneAdapterObject, m_pWnd) == 0x4f8, "adapter wra
 static_assert(sizeof(DockablePaneAdapterObject) == 0x500, "adapter retail allocation size");
 }  // namespace
 
+namespace openmfc { namespace detail {
+CWnd* UnwrapTabWindow(CWnd* window) {
+    if (window && window->IsKindOf(impl__GetThisClass_CDockablePaneAdapter__SAPEAUCRuntimeClass__XZ()))
+        return static_cast<DockablePaneAdapterObject*>(window)->m_pWnd;
+    return window;
+}
+} }
+
 // Symbol: ??0CDockablePaneAdapter@@QEAA@XZ
 // Retail RVA 0x468a0 (mfc140u): CDockablePane::CDockablePane, install the
 // adapter vftable, then initialize the members (see DockablePaneAdapterObject).
