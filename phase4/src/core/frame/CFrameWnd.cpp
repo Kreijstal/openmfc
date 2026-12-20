@@ -515,28 +515,16 @@ int CFrameWnd::OnCommand(unsigned __int64 wParam, __int64 lParam) {
     }
     return CWnd::OnCommand(static_cast<uintptr_t>(wParam), static_cast<intptr_t>(lParam));
 }
-__int64 CFrameWnd::OnCommandHelp(unsigned __int64 wParam, __int64 lParam) {
-    if (!m_hWnd) {
-        return 0;
-    }
-
-    if (lParam) {
-        HELPINFO* pHelp = reinterpret_cast<HELPINFO*>(static_cast<LPARAM>(lParam));
-        if (pHelp && pHelp->dwContextId) {
-            CString text;
-            GetMessageString(static_cast<unsigned int>(pHelp->dwContextId), text);
-            SetMessageText(static_cast<const wchar_t*>(text));
-            return 1;
-        }
-    }
-
-    if (wParam) {
-        SetMessageText(static_cast<unsigned int>(wParam));
-        return 1;
-    }
-
-    OnHelp();
-    return 1;
+// WM_COMMANDHELP carries a numeric help context in LPARAM (0x29d240).
+// The application slot at 0x320d58 + 0x1a0 is WinHelpInternal.
+extern "C" void MS_ABI impl__WinHelpInternal_CWinApp__UEAAX_KI_Z(CWinApp*, ULONG_PTR, UINT);
+__int64 CFrameWnd::OnCommandHelp(unsigned __int64, __int64 context) {
+    if (!context)
+        context = IsTracking() ? 0x10000u + GetTrackingID() : 0x20000u + m_nIDHelp;
+    if (!context) return FALSE;
+    if (auto* app = AfxGetApp())
+        impl__WinHelpInternal_CWinApp__UEAAX_KI_Z(app, static_cast<ULONG_PTR>(context), HELP_CONTEXT);
+    return TRUE;
 }
 void CFrameWnd::OnContextHelp() {
     OnHelp();
@@ -791,15 +779,13 @@ void CFrameWnd::OnInitMenuPopup(CMenu* pPopupMenu, unsigned int nIndex, int bSys
         index = remaining < count ? (std::max)(0, index + 1 - (count - remaining)) : index + 1;
     }
 }
-__int64 CFrameWnd::OnMenuChar(unsigned int nChar, unsigned int nFlags, CMenu* pMenu) {
-    // Base-frame behavior: mnemonic matching against owner-drawn menu items is a
-    // feature-pack (CMFCToolBar/CMFCPopupMenu) concern. With standard menus the
-    // system already resolves the accelerator, so return MNC_IGNORE (high word)
-    // to let default processing proceed.
-    (void)nChar;
-    (void)nFlags;
-    (void)pMenu;
-    return static_cast<__int64>(MAKELONG(0, MNC_IGNORE));
+// mfc140u 0x2a1010 clears the temporary menu before default handling.
+__int64 CFrameWnd::OnMenuChar(unsigned int, unsigned int, CMenu*) {
+    if (m_retailTail.m_bTempShowMenu) {
+        m_retailTail.m_bTempShowMenu = FALSE;
+        if (!(m_retailTail.m_dwMenuBarVisibility & 1)) SetMenuBarState(2);
+    }
+    return Default();
 }
 void CFrameWnd::OnMenuSelect(unsigned int nItemID, unsigned int nFlags, HMENU hSysMenu) {
     if (!m_hWnd) {

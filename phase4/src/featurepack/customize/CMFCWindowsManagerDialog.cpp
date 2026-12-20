@@ -39,13 +39,8 @@
 // OnInitDialog 0x1c9fe0.  The non-virtual helpers are MDIMessage 0x1c9a50,
 // UpdateButtons 0x1ca120, SelActive 0x1ca330 and FillWindowList 0x1ca420.
 //
-// NOT WIRED IN THIS TREE (outside this file, reported as headerRequests):
-// OpenMFC's message map for this class (classCMFCWindowsManagerDialog_msgmap
-// in detail/Mfc08MsgmapSupport.cpp) has no entries, so none of the handlers
-// above is reached by message dispatch today; and OpenMFC's DDX_Control
-// (core/runtime/DdxExchange.cpp) looks the control up but does not attach it
-// to the CWnd it is handed, so m_wndList.m_hWnd is only non-NULL when
-// something else attaches it.
+// The private CDialog subclass below forwards the native command IDs and
+// owner-draw notifications to these handlers.
 //
 // Layout.  The class is not declared in OpenMFC's public headers, so this file
 // is the only place its layout lives.  S_WndMgrDlg pins it: the constructor
@@ -62,13 +57,8 @@
 //  (1) vtable pointers.  Retail stores its vftable 0x1803209b8 at +0x00, the
 //      CListBox vftable 0x1802effe8 into m_wndList after ??0CWnd@@QEAA@XZ, and
 //      the CList<HWND,HWND> vftable 0x1802e9248 at +0x00 of both lists.
-//      OpenMFC has no MSVC-layout vtable for any of them, so +0x00 keeps
-//      whatever the CDialog constructor thunk leaves there (it installs none),
-//      m_wndList is built with the exported CWnd constructor alone (as
-//      CMFCKeyMapDialog.cpp does for its plain controls; that thunk placement-
-//      constructs OpenMFC's C++ CWnd, so m_wndList's +0x00 holds OpenMFC's own
-//      CWnd vptr, not an MSVC CListBox vftable), and the lists keep a
-//      NULL vfptr (as CMFCToolBarsCustomizeDialog.cpp does for its CMap).
+//      CDialog and CListBox use OpenMFC's own vtables. The plain handle
+//      lists are managed by the functions below.
 //      Consequently the retail bodies' virtual calls are devirtualised.  (None
 //      of them is on `this`: retail calls FillWindowList / SelActive /
 //      UpdateButtons / MDIMessage, CDialog::OnInitDialog, CDialog::EndDialog
@@ -177,9 +167,13 @@ static_assert(sizeof(HwndNode) == 0x18 && sizeof(HwndList) == 0x38, "retail CLis
 // ---------------------------------------------------------------------------
 // The retail object (0x298 bytes); offsets from the constructor (0x1c98a0).
 // ---------------------------------------------------------------------------
-struct S_WndMgrDlg {
-    alignas(8) unsigned char m_base[0x130];     // +0x000 CDialog (OpenMFC sizeof(CDialog) == 0x130, asserted below)
-    alignas(8) unsigned char m_wndList[0xe8];   // +0x130 CListBox (DDX 16923 IDC_AFXBARRES_LIST)
+struct S_WndMgrDlg final : CDialog {
+    S_WndMgrDlg(CMDIFrameWndEx* frame, BOOL help);
+    ~S_WndMgrDlg() override;
+    void DoDataExchange(CDataExchange* exchange) override;
+    BOOL OnInitDialog() override;
+    LRESULT WindowProc(UINT message, WPARAM wp, LPARAM lp) override;
+    CListBox m_wndList;                         // +0x130 IDC_AFXBARRES_LIST
     CMDIFrameWndEx* m_pMDIFrame;                // +0x218
     int             m_bHelpButton;              // +0x220 (const BOOL)
     int             m_bMDIActions;              // +0x224
@@ -227,8 +221,8 @@ constexpr std::size_t kGdClrWindowText    = 0x7c;
 inline S_WndMgrDlg* D(void* p) { return static_cast<S_WndMgrDlg*>(p); }
 inline CWnd* Wnd(void* p) { return static_cast<CWnd*>(p); }
 inline CDialog* Dlg(void* p) { return static_cast<CDialog*>(p); }
-inline HWND ListHwnd(const S_WndMgrDlg* d) { return reinterpret_cast<const CWnd*>(d->m_wndList)->m_hWnd; }
-inline const CListBox* ListBox(const S_WndMgrDlg* d) { return reinterpret_cast<const CListBox*>(d->m_wndList); }
+inline HWND ListHwnd(const S_WndMgrDlg* d) { return d->m_wndList.m_hWnd; }
+inline const CListBox* ListBox(const S_WndMgrDlg* d) { return &d->m_wndList; }
 inline LRESULT ListSend(const S_WndMgrDlg* d, UINT msg, WPARAM wParam = 0, LPARAM lParam = 0) {
     return ::SendMessage(ListHwnd(d), msg, wParam, lParam);
 }
@@ -339,23 +333,24 @@ CWnd* MainWnd() {
 // Symbol: ??0CMFCWindowsManagerDialog@@QEAA@PEAVCMDIFrameWndEx@@H@Z
 extern "C" void* MS_ABI impl___0CMFCWindowsManagerDialog__QEAA_PEAVCMDIFrameWndEx__H_Z(
     void* pThis, CMDIFrameWndEx* pMDIFrame, int bHelpButton) {
-    if (pThis == nullptr) return nullptr;
-    S_WndMgrDlg* d = D(pThis);
-    impl___0CDialog__QEAA_IPEAVCWnd___Z(Dlg(pThis), kIddWindows, reinterpret_cast<CWnd*>(pMDIFrame));
-    impl___0CWnd__QEAA_XZ(d->m_wndList);
-    d->m_pMDIFrame = pMDIFrame;
-    d->m_bHelpButton = bHelpButton;
-    for (HwndList* l : {&d->m_lstCloseDisabled, &d->m_lstSaveDisabled}) {
-        l->vfptr = nullptr;
-        l->m_pNodeHead = nullptr;
-        l->m_pNodeTail = nullptr;
-        l->m_nCount = 0;
-        l->m_pNodeFree = nullptr;
-        l->m_pBlocks = nullptr;
-        l->m_nBlockSize = 10;
-    }
-    d->m_bMDIActions = TRUE;
-    return pThis;
+    return pThis ? ::new(pThis) S_WndMgrDlg(pMDIFrame, bHelpButton) : nullptr;
+}
+
+S_WndMgrDlg::S_WndMgrDlg(CMDIFrameWndEx* frame, BOOL help)
+    : CDialog(kIddWindows, frame), m_pMDIFrame(frame), m_bHelpButton(help), m_bMDIActions(TRUE),
+      m_lstCloseDisabled{}, m_lstSaveDisabled{} {
+    m_lstCloseDisabled.m_nBlockSize = m_lstSaveDisabled.m_nBlockSize = 10;
+}
+S_WndMgrDlg::~S_WndMgrDlg() {
+    ListRemoveAll(m_lstSaveDisabled);
+    ListRemoveAll(m_lstCloseDisabled);
+    if (m_wndList.m_hWnd) m_wndList.Detach();
+}
+
+// The native frame performs the dialog's destructor inline (0x88c70).
+void OpenMfcShowWindowsDialog(CMDIFrameWndEx* frame, BOOL help) {
+    S_WndMgrDlg dialog(frame, help);
+    dialog.DoModal();
 }
 
 // Retail (RVA 0x1c9a20, mfc140u), fully transcribed: a single tail jump to
@@ -364,7 +359,7 @@ extern "C" void* MS_ABI impl___0CMFCWindowsManagerDialog__QEAA_PEAVCMDIFrameWndE
 // Symbol: ?DoDataExchange@CMFCWindowsManagerDialog@@MEAAXPEAVCDataExchange@@@Z
 extern "C" void MS_ABI impl__DoDataExchange_CMFCWindowsManagerDialog__MEAAXPEAVCDataExchange___Z(void* pThis, void* pDX) {
     if (pThis == nullptr) return;
-    impl__DDX_Control__YAXPEAVCDataExchange__HAEAVCWnd___Z(pDX, static_cast<int>(kIdcList), D(pThis)->m_wndList);
+    impl__DDX_Control__YAXPEAVCDataExchange__HAEAVCWnd___Z(pDX, static_cast<int>(kIdcList), &D(pThis)->m_wndList);
 }
 
 // Retail (RVA 0x1ca420, mfc140u), transcribed:
@@ -955,4 +950,49 @@ extern "C" void MS_ABI impl__UpdateButtons_CMFCWindowsManagerDialog__IEAAXXZ(voi
     for (const auto& it : items) {
         if (CWnd* pBtn = DlgItem(pThis, it.nID)) impl__EnableWindow_CWnd__QEAAHH_Z(pBtn, it.bEnable);
     }
+}
+
+void S_WndMgrDlg::DoDataExchange(CDataExchange* exchange) {
+    impl__DoDataExchange_CMFCWindowsManagerDialog__MEAAXPEAVCDataExchange___Z(this, exchange);
+    if (!m_wndList.m_hWnd) m_wndList.Attach(::GetDlgItem(m_hWnd, kIdcList));
+}
+
+BOOL S_WndMgrDlg::OnInitDialog() {
+    return impl__OnInitDialog_CMFCWindowsManagerDialog__MEAAHXZ(this);
+}
+
+LRESULT S_WndMgrDlg::WindowProc(UINT message, WPARAM wp, LPARAM lp) {
+    if (message == WM_DRAWITEM && wp == kIdcList) {
+        impl__OnDrawItem_CMFCWindowsManagerDialog__IEAAXHPEAUtagDRAWITEMSTRUCT___Z(
+            this, kIdcList, reinterpret_cast<DRAWITEMSTRUCT*>(lp));
+        return TRUE;
+    }
+    if (message == WM_HELP)
+        return impl__OnHelpInfo_CMFCWindowsManagerDialog__IEAAHPEAUtagHELPINFO___Z(
+            this, reinterpret_cast<HELPINFO*>(lp));
+    if (message == WM_COMMAND) {
+        const auto id = LOWORD(wp);
+        const auto code = HIWORD(wp);
+        if (id == kIdcList && code == LBN_SELCHANGE) {
+            impl__OnSelchangeList_CMFCWindowsManagerDialog__IEAAXXZ(this);
+            return 0;
+        }
+        if (id == kIdcList && code == LBN_DBLCLK) {
+            impl__OnActivate_CMFCWindowsManagerDialog__IEAAXXZ(this);
+            return 0;
+        }
+        if (code == BN_CLICKED) {
+            switch (id) {
+            case kIdcActivate: impl__OnActivate_CMFCWindowsManagerDialog__IEAAXXZ(this); return 0;
+            case kIdcSave: impl__OnSave_CMFCWindowsManagerDialog__IEAAXXZ(this); return 0;
+            case kIdcClose: impl__OnClose_CMFCWindowsManagerDialog__IEAAXXZ(this); return 0;
+            case kIdcCascade: impl__OnCascade_CMFCWindowsManagerDialog__IEAAXXZ(this); return 0;
+            case kIdcTileHorz: impl__OnTilehorz_CMFCWindowsManagerDialog__IEAAXXZ(this); return 0;
+            case kIdcTileVert: impl__OnTilevert_CMFCWindowsManagerDialog__IEAAXXZ(this); return 0;
+            case kIdcMinimize: impl__OnMinimize_CMFCWindowsManagerDialog__IEAAXXZ(this); return 0;
+            case kIdHelp: impl__OnWindowHelp_CMFCWindowsManagerDialog__IEAAXXZ(this); return 0;
+            }
+        }
+    }
+    return CDialog::WindowProc(message, wp, lp);
 }

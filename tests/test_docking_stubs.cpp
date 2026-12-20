@@ -24,6 +24,22 @@ template<class Fn> Fn slot(void* object, unsigned index) {
     return reinterpret_cast<Fn>((*static_cast<void***>(object))[index]);
 }
 
+void checkRow() {
+    alignas(8) BYTE site[0x220]{}, row[0x70]{};
+    load<void* (*)(void*)>("??0CDockSite@@QEAA@XZ")(site);
+    *reinterpret_cast<DWORD*>(site + 0x104) = 0x2000 | WS_CHILD;
+    FillMemory(row, sizeof(row), 0xcd);
+    CHECK(load<void* (*)(void*, void*, int, int)>("??0CDockingPanesRow@@QEAA@PEAVCDockSite@@HH@Z")(
+        row, site, 12, 35) == row);
+    CHECK(*reinterpret_cast<int*>(row + 0x10) == 35 && *reinterpret_cast<int*>(row + 0x1c) == 12);
+    CHECK(*reinterpret_cast<DWORD*>(row + 0x60) == 0x2000 && *reinterpret_cast<void**>(row + 0x68) == site);
+    CHECK(slot<BOOL (*)(void*)>(row, 5)(row));
+    CHECK(slot<int (*)(void*)>(row, 7)(row) == 0);
+    CHECK(slot<BOOL (*)(void*)>(row, 18)(row) && slot<BOOL (*)(void*)>(row, 24)(row));
+    load<void (*)(void*)>("??1CDockingPanesRow@@UEAA@XZ")(row);
+    load<void (*)(void*)>("??1CDockSite@@UEAA@XZ")(site);
+}
+
 void checkBitmapRegion() {
     auto region = load<HRGN (*)(HBITMAP, COLORREF)>(
         "?CreateRegionFromImage@CMFCToolBarImages@@SAPEAUHRGN__@@PEAUHBITMAP__@@K@Z");
@@ -297,6 +313,7 @@ int main() {
     void* owner = load<void* (*)(HWND)>("?FromHandle@CWnd@@SAPEAV1@PEAUHWND__@@@Z")(parent);
     CHECK(owner);
     checkBitmapRegion();
+    checkRow();
     checkDockablePane(parent, owner);
     checkTaskButtons();
     checkContainers(parent, owner);

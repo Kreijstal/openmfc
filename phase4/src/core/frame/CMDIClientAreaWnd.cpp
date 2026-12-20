@@ -108,9 +108,7 @@
 // OpenMFC CMFCTabCtrl ctor runs, so the CMFCTabCtrl fields are defined (zero)
 // memory. OpenMFC's CMDIChildWndEx ctor zero-fills its padding, which covers
 // +0x1e8 and initializes m_pRelatedTabGroup to NULL; MoveWindowToTabGroup
-// writes that link. The retail tab proxy at +0x720 is not constructed, so its
-// HWND at +0x760 remains unavailable; taskbar paths gate reads of it through
-// OpenMFC's IsTaskbarTabsSupportEnabled stub.
+// writes that link. TaskbarWindow obtains the proxy HWND from ChildExtra.
 
 #define OPENMFC_APPCORE_IMPL
 
@@ -672,14 +670,6 @@ int& TabResizeMode(void* pTab) { return *reinterpret_cast<int*>(static_cast<unsi
 void SetChildRelatedTabGroup(CMDIChildWndEx* pChild, void* pGroup) {
     *reinterpret_cast<void**>(reinterpret_cast<unsigned char*>(pChild) + 0x1e8) = pGroup;
 }
-// m_tabProxyWnd.m_hWnd (+0x720 + 0x40).  Only ever read behind
-// IsTaskbarTabsSupportEnabled(), which core/frame/CMDIChildWndEx.cpp keeps at
-// FALSE, because OpenMFC's CMDIChildWndEx ctor never constructs the proxy
-// window: the bytes are uninitialised until that class models it.
-HWND ChildTabProxyHwnd(CMDIChildWndEx* pChild) {
-    return *reinterpret_cast<HWND*>(reinterpret_cast<unsigned char*>(pChild) + 0x720 + 0x40);
-}
-
 // Retail's inline `if (!afxGlobalData.m_bInitialized) { Initialize(); m_bInitialized = 1; }`
 // prologue (e.g. at 0x7e98c inside CreateTabGroup, mfc140u), reading OpenMFC's
 // afxGlobalData blob the way core/frame/CFrameImpl.cpp does.
@@ -1581,7 +1571,7 @@ extern "C" void MS_ABI impl__SetTaskbarTabOrder_CMDIClientAreaWnd__QEAAXXZ(void*
             CMDIChildWndEx* pChild = AsChildEx(TabWnd(pGroup, i));
             if (pChild != nullptr && WndHandle(pChild) != nullptr
                 && impl__IsTaskbarTabsSupportEnabled_CMDIChildWndEx__QEAAHXZ(pChild)
-                && ChildTabProxyHwnd(pChild) != nullptr) {
+                && openmfc::detail::mdi::TaskbarWindow(pChild) != nullptr) {
                 impl__SetTaskbarTabOrder_CMDIChildWndEx__QEAAXPEAV1__Z(pChild, nullptr);
             }
         }
@@ -2117,10 +2107,6 @@ extern "C" void* MS_ABI impl__FindNextRegisteredWithTaskbarMDIChild_CMDIClientAr
 //         if (p && p->m_hWnd && p->m_tabProxyWnd.m_hWnd) return p;   // `lea 0x720(%rbx); test` is always true; +0x760 is the real test
 //     }
 //     return NULL;
-// Deviation: this overload never calls IsTaskbarTabsSupportEnabled in retail;
-// here the +0x760 read is placed behind that (always-FALSE) gate for the
-// reason given at ChildTabProxyHwnd, so no child is ever reported until
-// CMDIChildWndEx models its proxy window.
 // Symbol: ?FindNextRegisteredWithTaskbarMDIChild@CMDIClientAreaWnd@@QEAAPEAVCMDIChildWndEx@@PEAVCMFCTabCtrl@@H@Z
 extern "C" void* MS_ABI impl__FindNextRegisteredWithTaskbarMDIChild_CMDIClientAreaWnd__QEAAPEAVCMDIChildWndEx__PEAVCMFCTabCtrl__H_Z(void* pThis, void* pTabGroup, int nStartFrom) {
     if (Self(pThis) == nullptr || pTabGroup == nullptr) {
@@ -2129,8 +2115,7 @@ extern "C" void* MS_ABI impl__FindNextRegisteredWithTaskbarMDIChild_CMDIClientAr
     for (int i = nStartFrom < 0 ? 0 : nStartFrom; i < TabsNum(pTabGroup); ++i) {
         CMDIChildWndEx* pChild = AsChildEx(TabWnd(pTabGroup, i));
         if (pChild != nullptr && WndHandle(pChild) != nullptr
-            && impl__IsTaskbarTabsSupportEnabled_CMDIChildWndEx__QEAAHXZ(pChild)   // OpenMFC-only gate, see above
-            && ChildTabProxyHwnd(pChild) != nullptr) {
+            && openmfc::detail::mdi::TaskbarWindow(pChild) != nullptr) {
             return pChild;
         }
     }
@@ -2395,9 +2380,7 @@ extern "C" int MS_ABI impl__MoveWindowToTabGroup_CMDIClientAreaWnd__QEAAHPEAVCMF
 //     p->SetTaskbarTabOrder(FindNextRegisteredWithTaskbarMDIChild(p));      // 0x7e400 / 0x84220
 //     return 1;
 // `AfxGetModuleState()->m_pCurrentWinApp` is AfxGetApp(), reached through
-// that thunk.  Deviation: the +0x760 read sits behind IsTaskbarTabsSupportEnabled
-// (see ChildTabProxyHwnd); OpenMFC's afxGlobalData blob is zero-filled, so the
-// +0x258 test returns 0 before either is reached today.
+// that thunk. The proxy window is stored in ChildExtra.
 // Symbol: ?OnActiveTabChanged@CMDIClientAreaWnd@@IEAA_J_K_J@Z
 extern "C" __int64 MS_ABI impl__OnActiveTabChanged_CMDIClientAreaWnd__IEAA_J_K_J_Z(void* pThis, unsigned __int64 wParam, __int64 lParam) {
     S_CMDIClientAreaWnd* self = Self(pThis);
@@ -2421,8 +2404,7 @@ extern "C" __int64 MS_ABI impl__OnActiveTabChanged_CMDIClientAreaWnd__IEAA_J_K_J
     }
     CMDIChildWndEx* pChild = AsChildEx(TabWnd(pTab, static_cast<int>(wParam)));
     if (pChild == nullptr
-        || !impl__IsTaskbarTabsSupportEnabled_CMDIChildWndEx__QEAAHXZ(pChild)   // OpenMFC-only gate, see above
-        || ChildTabProxyHwnd(pChild) == nullptr) {
+        || openmfc::detail::mdi::TaskbarWindow(pChild) == nullptr) {
         return 0;
     }
     void* pNext = impl__FindNextRegisteredWithTaskbarMDIChild_CMDIClientAreaWnd__QEAAPEAVCMDIChildWndEx__PEAV2__Z(pThis, pChild);

@@ -851,43 +851,10 @@ extern "C" int MS_ABI impl__CanAcceptPane_CDockSite__UEBAHPEBVCBasePane___Z(cons
 // the afxdockingpanesrow.h inline `virtual BOOL Create() { return TRUE; }`
 // (0x3ae0), so the failure branch is unreachable for a real CDockingPanesRow
 // and is not reproduced.
-// DEVIATION, and the reason it is safe to say so: the exported row constructor
-// impl___0CDockingPanesRow__QEAA_PEAVCDockSite__HH_Z is still a `return pThis`
-// stub (CDockingPanesRow.cpp:325 as of this writing) that initialises nothing.
-// This body therefore zero-fills the block first and, when the constructor
-// thunk comes back without having stored pParentDockBar at +0x68, performs the
-// stores the retail constructor (0x4f3f0) makes itself:
-//   m_nRowHeight = nRowHeight; m_nRowOffset = nOffset;
-//   CObList m_lstControlBars(10); m_pParentDockBar = pParentDockBar;
-//   m_dwRowAlignment = pParentDockBar->GetCurrentAlignment();          // vslot +0x338
-//   m_nRowSavedHeight = m_nMinHeight = m_nExtraSpace = m_nExtraAlignment = 0;
-//   m_bVisible = TRUE; m_bIgnoreBarVisibility = FALSE;
-// Once that constructor is real the fallback is skipped automatically; it can
-// then be deleted (see headerRequests).
 extern "C" void* MS_ABI impl__CreateRow_CDockSite__UEAAPEAVCDockingPanesRow__PEAV1_HH_Z(
-    void* pThis, void* pParentDockBar, int nOffset, int nRowHeight) {
-    (void)pThis;
-    void* p = impl___2_YAPEAX_K_Z(sizeof(S_CDockingPanesRow));
-    if (p == nullptr) return nullptr;
-    std::memset(p, 0, sizeof(S_CDockingPanesRow));
-    impl___0CDockingPanesRow__QEAA_PEAVCDockSite__HH_Z(p, pParentDockBar, nOffset, nRowHeight);
-
-    S_CDockingPanesRow* r = RowOf(p);
-    if (r->m_pParentDockBar != pParentDockBar) {
-        // Constructor thunk is still a stub -- apply the retail constructor's stores.
-        r->m_nRowHeight = nRowHeight;
-        r->m_nRowOffset = nOffset;
-        impl___0CObList__QEAA__J_Z(&r->m_lstControlBars, 10);
-        r->m_pParentDockBar = static_cast<CWnd*>(AsPane(pParentDockBar));
-        r->m_dwRowAlignment = pParentDockBar != nullptr ? static_cast<DWORD>(SiteAlignment(pParentDockBar)) : 0;
-        r->m_nRowSavedHeight = 0;
-        r->m_nMinHeight = 0;
-        r->m_nExtraSpace = 0;
-        r->m_nExtraAlignment = 0;
-        r->m_bVisible = TRUE;
-        r->m_bIgnoreBarVisibility = FALSE;
-    }
-    return p;
+    void*, void* site, int offset, int height) {
+    void* row = impl___2_YAPEAX_K_Z(sizeof(S_CDockingPanesRow));
+    return impl___0CDockingPanesRow__QEAA_PEAVCDockSite__HH_Z(row, site, offset, height);
 }
 
 // Symbol: ?FindNextVisibleRow@CDockSite@@IEAAPEAVCDockingPanesRow@@AEAPEAU__POSITION@@H@Z

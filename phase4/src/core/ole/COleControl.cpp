@@ -810,19 +810,13 @@ extern "C" void MS_ABI impl__DoSuperclassPaint_COleControl__QEAAXPEAVCDC__AEBVCR
     // superclass WNDPROC.
     (void)pDC;
 }
-// COleControl::CreateFrameWindow() — retail (0x1e0f80):
-//     wnd = new CControlFrameWnd(this);            // 0xf0 bytes, ctor 0x1802b29d0
-//     if (wnd && wnd->Create(...)) return wnd;     // virtual slot 0x2d8
-//     return NULL;
-// The OpenMFC CControlFrameWnd ctor stub installs no vtable, so running the
-// virtual Create would read uninitialized memory; report failure instead.
+// The private window class and its 0xf0-byte allocation live in CControlFrameWnd.cpp.
+CWnd* OpenMfcCreateControlFrame(COleControl* control);
 // Symbol: ?CreateFrameWindow@COleControl@@MEAAPEAVCControlFrameWnd@@XZ
 extern "C" void* MS_ABI impl__CreateFrameWindow_COleControl__MEAAPEAVCControlFrameWnd__XZ(
     COleControl* pThis)
 {
-    if (!pThis) return nullptr;
-    // TODO(clean-room): transcribed partially.
-    return nullptr;
+    return OpenMfcCreateControlFrame(pThis);
 }
 // COleControl::CreateControlWindow(HWND, const CRect&, LPCRECT) — retail
 // (0x1dff10) computes the window style from m_sBorderStyle/m_sAppearance/

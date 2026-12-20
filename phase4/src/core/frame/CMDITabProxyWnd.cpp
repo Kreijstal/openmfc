@@ -21,13 +21,8 @@
 //     WM_SYSCOMMAND                     (0x112)  0x873f0  OnSysCommand
 //     WM_CLOSE                          (0x010)  0x874e0  OnClose
 // and SetRelatedMDIChildFrame is the 8-byte body at 0x86c40 (mfc140u), which
-// mfc140_rva_symbols.json names at 0x871d0 in the ANSI twin.  NOTE: OpenMFC's
-// classCMDITabProxyWnd_msgmap (detail/Frame01MsgmapSupport.cpp) currently has
-// NO entries, so none of these handlers is reachable through message routing
-// in this tree yet; they are exported entry points only (headerRequest filed).
-// Filling that map is not sufficient on its own for objects this file builds:
-// they carry OpenMFC's CWnd vptr (see "Own vptr" below), so their virtual
-// GetMessageMap / GetRuntimeClass answer CWnd's, not CMDITabProxyWnd's.
+// mfc140_rva_symbols.json names at 0x871d0 in the ANSI twin. The window
+// procedure below routes these messages for the child-owned taskbar proxy.
 //
 // NULL `this`: every exported body below returns early when `this` is NULL
 // (with FALSE / 0 / NULL, TRUE for OnSendIconicLivePreviewBitmap, matching its
@@ -78,6 +73,7 @@
 // or CreateObject here reports CWnd's GetRuntimeClass and GetMessageMap.
 
 #include "detail/ManualSmallStubImplementationsSupport.h"
+#include "detail/MDIClientSupport.h"
 
 #include <cstddef>
 #include <cstring>
@@ -296,7 +292,7 @@ HMODULE LoadSystemLibrary(const wchar_t* lpszName) {
 }
 FARPROC DwmProc(FARPROC& cache, const char* name) {
     if (cache == nullptr) {
-        HMODULE hDwm = LoadSystemLibrary(L"dwmapi.dll");
+        static HMODULE hDwm = LoadSystemLibrary(L"dwmapi.dll");
         if (hDwm != nullptr) cache = ::GetProcAddress(hDwm, name);
     }
     return cache;
@@ -690,4 +686,119 @@ extern "C" void MS_ABI impl__SetRelatedMDIChildFrame_CMDITabProxyWnd__QEAAXPEAVC
     void* pThis, CMDIChildWndEx* pRelatedMDIFrame) {
     if (pThis == nullptr) return;   // deviation: retail has no NULL check
     L(pThis)->m_pRelatedMDIChildFrame = pRelatedMDIFrame;
+}
+
+// A proxy is a top-level tool window, independent of the MDI child HWND.
+// Its exported constructor installs the CWnd vtable, so dispatch the proxy's
+// private messages here and leave standard non-client work to DefWindowProc.
+namespace openmfc::detail::mdi {
+namespace {
+LRESULT CALLBACK TaskbarProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
+    auto* proxy = reinterpret_cast<CWnd*>(::GetWindowLongPtrW(hwnd, GWLP_USERDATA));
+    if (msg == WM_NCCREATE) {
+        proxy = static_cast<CWnd*>(reinterpret_cast<CREATESTRUCTW*>(lp)->lpCreateParams);
+        if (!proxy || !proxy->Attach(hwnd)) return FALSE;
+        ::SetWindowLongPtrW(hwnd, GWLP_USERDATA, reinterpret_cast<LONG_PTR>(proxy));
+    }
+    if (!proxy) return ::DefWindowProcW(hwnd, msg, wp, lp);
+    switch (msg) {
+    case WM_NCDESTROY:
+        ::SetWindowLongPtrW(hwnd, GWLP_USERDATA, 0);
+        proxy->Detach();
+        break;
+    case WM_CLOSE:
+        impl__OnClose_CMDITabProxyWnd__IEAAXXZ(proxy);
+        return 0;
+    case WM_ACTIVATE:
+        impl__OnActivate_CMDITabProxyWnd__IEAAXIPEAVCWnd__H_Z(
+            proxy, LOWORD(wp), CWnd::FromHandle(reinterpret_cast<HWND>(lp)), HIWORD(wp));
+        return 0;
+    case WM_MOUSEACTIVATE:
+        return impl__OnMouseActivate_CMDITabProxyWnd__IEAAHPEAVCWnd__II_Z(
+            proxy, CWnd::FromHandle(reinterpret_cast<HWND>(wp)), LOWORD(lp), HIWORD(lp));
+    case WM_SYSCOMMAND:
+        if ((wp & 0xfff0) == SC_CLOSE) break;
+        impl__OnSysCommand_CMDITabProxyWnd__IEAAXI_J_Z(proxy, static_cast<UINT>(wp), lp);
+        return 0;
+    case WM_DWMSENDICONICLIVEPREVIEWBITMAP:
+        return impl__OnSendIconicLivePreviewBitmap_CMDITabProxyWnd__IEAAHXZ(proxy);
+    case WM_DWMSENDICONICTHUMBNAIL:
+        return impl__OnSendIconicThumbnail_CMDITabProxyWnd__IEAAHHH_Z(proxy, HIWORD(lp), LOWORD(lp));
+    }
+    return ::DefWindowProcW(hwnd, msg, wp, lp);
+}
+}
+
+TaskbarTab::TaskbarTab() {
+    static_assert(sizeof(storage) == sizeof(S_MDITabProxyWnd));
+    impl___0CMDITabProxyWnd__QEAA_XZ(storage);
+}
+TaskbarTab::~TaskbarTab() {
+    if (Window()) ::DestroyWindow(Window());
+    impl___1CMDITabProxyWnd__UEAA_XZ(storage);
+}
+HWND TaskbarTab::Window() const {
+    return reinterpret_cast<const CWnd*>(storage)->m_hWnd;
+}
+HWND TaskbarTab::Create(CMDIChildWndEx* child, const wchar_t* text) {
+    if (Window()) return Window();
+    WNDCLASSW cls{};
+    cls.hInstance = ModuleOfAddress(reinterpret_cast<const void*>(&TaskbarProc));
+    cls.lpfnWndProc = TaskbarProc;
+    cls.lpszClassName = L"AFX_SUPERBAR_TAB";
+    if (!::RegisterClassW(&cls) && ::GetLastError() != ERROR_CLASS_ALREADY_EXISTS) return nullptr;
+    impl__SetRelatedMDIChildFrame_CMDITabProxyWnd__QEAAXPEAVCMDIChildWndEx___Z(storage, child);
+    return ::CreateWindowExW(WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE, cls.lpszClassName, text,
+        WS_POPUP | WS_OVERLAPPEDWINDOW, -32000, -32000, 10, 10, nullptr, nullptr, cls.hInstance, storage);
+}
+void TaskbarTab::EnableIconicBitmaps() {
+    using SetAttribute = HRESULT (WINAPI*)(HWND, DWORD, LPCVOID, DWORD);
+    static FARPROC proc = nullptr;
+    auto set = reinterpret_cast<SetAttribute>(DwmProc(proc, "DwmSetWindowAttribute"));
+    if (!set) return;
+    const BOOL enable = TRUE;
+    set(Window(), 10 /* DWMWA_HAS_ICONIC_BITMAP */, &enable, sizeof(enable));
+    set(Window(), 7 /* DWMWA_FORCE_ICONIC_REPRESENTATION */, &enable, sizeof(enable));
+}
+void TaskbarTab::Invalidate() {
+    using InvalidateBitmaps = HRESULT (WINAPI*)(HWND);
+    static FARPROC proc = nullptr;
+    auto invalidate = reinterpret_cast<InvalidateBitmaps>(DwmProc(proc, "DwmInvalidateIconicBitmaps"));
+    if (invalidate) invalidate(Window());
+}
+bool CanShowOnTaskbar(CMDIChildWndEx* child) {
+    using Predicate = BOOL (MS_ABI*)(CMDIChildWndEx*);
+    // Base CanShowOnTaskBarTabs is the folded TRUE at 0x3a60.
+    return VptrInThisModule(child) || reinterpret_cast<Predicate>(SlotAt(child, 0x3f8))(child);
+}
+
+// The direct child handlers (0x860e0, 0x86180) request WM_PRINTCLIENT.
+// Supply a real bitmap-backed DC so GetCurrentObject cannot return a null
+// bitmap, even when these exports are called outside a DWM paint request.
+void SendChildPreview(HWND window, bool thumbnail) {
+    RECT client{};
+    if (!::GetClientRect(window, &client) || ::IsRectEmpty(&client)) return;
+    void* bits = nullptr;
+    HBITMAP image = Create32bppDib(client.right, client.bottom, &bits);
+    if (!image) return;
+    HDC dc = ::CreateCompatibleDC(nullptr);
+    if (dc) {
+        HGDIOBJ old = ::SelectObject(dc, image);
+        if (old) {
+            ::SendMessageW(window, WM_PRINTCLIENT, reinterpret_cast<WPARAM>(dc), PRF_CLIENT);
+            ::SelectObject(dc, old);
+            ::GdiFlush();
+            auto* pixels = static_cast<DWORD*>(bits);
+            for (size_t i = 0; i < static_cast<size_t>(client.right) * client.bottom; ++i)
+                pixels[i] |= 0xff000000;
+            if (thumbnail) CallDwmSetIconicThumbnail(window, image, 1);
+            else {
+                POINT origin{client.left, client.top};
+                CallDwmSetIconicLivePreviewBitmap(window, image, &origin, 1);
+            }
+        }
+        ::DeleteDC(dc);
+    }
+    ::DeleteObject(image);
+}
 }

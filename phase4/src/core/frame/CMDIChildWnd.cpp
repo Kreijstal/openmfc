@@ -341,11 +341,17 @@ extern "C" void MS_ABI impl__OnMDIActivate_CMDIChildWnd__IEAAXHPEAVCWnd__0_Z(
 // Symbol: ?OnMouseActivate@CMDIChildWnd@@IEAAHPEAVCWnd@@II@Z
 extern "C" int MS_ABI impl__OnMouseActivate_CMDIChildWnd__IEAAHPEAVCWnd__II_Z(
     CMDIChildWnd* pThis, CWnd* pDesktopWnd, UINT nHitTest, UINT message) {
-    (void)pThis;
-    (void)pDesktopWnd;
-    (void)nHitTest;
-    (void)message;
-    return MA_ACTIVATE;
+    if (!pThis) return MA_NOACTIVATE;
+    const int result = static_cast<int>(impl__Default_CWnd__IEAA_JXZ(pThis));
+    if (result == MA_NOACTIVATE || result == MA_NOACTIVATEANDEAT) return result;
+    auto* frame = pThis->GetMDIFrame();
+    if (!frame) {
+        AfxThrowInvalidArgException();
+        return result;
+    }
+    if (frame->MDIGetActive(nullptr) != pThis)
+        ::SendMessageW(::GetParent(pThis->m_hWnd), WM_MDIACTIVATE, reinterpret_cast<WPARAM>(pThis->m_hWnd), 0);
+    return result;
 }
 // Symbol: ?OnNcActivate@CMDIChildWnd@@IEAAHH@Z
 // The export (ordinal lookup in mfc_complete_ordinal_mapping.json + the mfc140u

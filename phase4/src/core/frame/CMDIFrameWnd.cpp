@@ -5,6 +5,7 @@
 
 #include "detail/FrameFontExportsSupport.h"
 #include "detail/WincoreSupport.h"
+#include "detail/WindowMessageSupport.h"
 
 // Symbol: ?CreateNewChild@CMDIFrameWnd@@QEAAPEAVCMDIChildWnd@@PEAUCRuntimeClass@@IPEAUHMENU__@@PEAUHACCEL__@@@Z
 extern "C" CMDIChildWnd* MS_ABI impl__CreateNewChild_CMDIFrameWnd__QEAAPEAVCMDIChildWnd__PEAUCRuntimeClass__IPEAUHMENU____PEAUHACCEL_____Z(
@@ -85,23 +86,18 @@ extern "C" int MS_ABI impl__OnCmdMsg_CMDIFrameWnd__UEAAHIHPEAXPEAUAFX_CMDHANDLER
 extern "C" int MS_ABI impl__OnCommand_CMDIFrameWnd__MEAAH_K_J_Z(CMDIFrameWnd* pThis, WPARAM wParam, LPARAM lParam) {
     return impl__OnCommand_CFrameWnd__MEAAH_K_J_Z(pThis, wParam, lParam);
 }
-// STUB: Retail entry RVA 0x2a65c0 (mfc140u) uses the following branches: when
-// lParam is null it calls CFrameWnd::IsTracking (entry RVA 0x291d40), and only
-// if that returns true reads vtable byte offset +0x310 (slot 98) and adds
-// 0x10000 to the result. It then gets the active MDI child (entry RVA 0x2a6ad0)
-// and, if present, dispatches message 0x365 through AfxCallWndProc (entry RVA
-// 0x28aa70); a nonzero child result returns 1. Otherwise it calls
-// CFrameWnd::OnCommandHelp (entry RVA 0x29d240) with the chosen context, then
-// may call a module-state object's virtual slot +0x1a0. OpenMFC has no verified
-// slot-98 accessor, so this body remains stubbed rather than making an unverified
-// virtual call or substituting ::SendMessage for AfxCallWndProc.
+// mfc140u 0x2a65c0 offers the command to the active MDI child first.
+// CFrameWnd handles every non-zero context, including the application call.
 // Symbol: ?OnCommandHelp@CMDIFrameWnd@@IEAA_J_K_J@Z
 extern "C" LRESULT MS_ABI impl__OnCommandHelp_CMDIFrameWnd__IEAA_J_K_J_Z(
     CMDIFrameWnd* pThis, WPARAM wParam, LPARAM lParam) {
-    (void)pThis;
-    (void)wParam;
-    (void)lParam;
-    return 0;
+    if (!pThis) return FALSE;
+    if (!lParam && pThis->IsTracking()) lParam = 0x10000u + pThis->GetTrackingID();
+    if (auto* child = pThis->MDIGetActive(nullptr)) {
+        if (impl__AfxCallWndProc__YA_JPEAVCWnd__PEAUHWND____I_K_J_Z(
+                child, child->m_hWnd, 0x365 /* WM_COMMANDHELP */, wParam, lParam)) return TRUE;
+    }
+    return pThis->CFrameWnd::OnCommandHelp(wParam, lParam) != 0;
 }
 // Symbol: ?OnCreateClient@CMDIFrameWnd@@UEAAHPEAUtagCREATESTRUCTW@@PEAUCCreateContext@@@Z
 extern "C" int MS_ABI impl__OnCreateClient_CMDIFrameWnd__UEAAHPEAUtagCREATESTRUCTW__PEAUCCreateContext___Z(
@@ -128,11 +124,8 @@ extern "C" int MS_ABI impl__OnMDIWindowCmd_CMDIFrameWnd__IEAAHI_Z(CMDIFrameWnd* 
 // Symbol: ?OnMenuChar@CMDIFrameWnd@@IEAA_JIIPEAVCMenu@@@Z
 extern "C" LRESULT MS_ABI impl__OnMenuChar_CMDIFrameWnd__IEAA_JIIPEAVCMenu___Z(
     CMDIFrameWnd* pThis, UINT nChar, UINT nFlags, CMenu* pMenu) {
-    (void)pThis;
-    (void)nChar;
-    (void)nFlags;
-    (void)pMenu;
-    return MAKELRESULT(0, MNC_IGNORE);
+    if (!pThis || (pThis->m_retailTail.m_lpfnCloseProc && nChar == L'-')) return 0;
+    return pThis->Default();
 }
 // Symbol: ?OnSize@CMDIFrameWnd@@IEAAXIHH@Z
 extern "C" void MS_ABI impl__OnSize_CMDIFrameWnd__IEAAXIHH_Z(CMDIFrameWnd* pThis, UINT nType, int cx, int cy) {
