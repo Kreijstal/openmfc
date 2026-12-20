@@ -245,6 +245,16 @@ extern "C" void MS_ABI impl__OnMouseMove_CMFCRibbonButton__MEAAXVCPoint___Z(
     state.menuHot = hot;
     rs::CallRedraw(pThis);
 }
+void OpenMfcTrackButtonPopup(CMFCRibbonButton* button, CMFCPopupMenu* popup) {
+    auto& flags = rs::State(button);
+    ButtonStates()[button].popup.reset(popup);
+    flags.pPopupMenu = popup;
+    flags.bIsDroppedDown = popup != nullptr;
+    flags.bIsPressed = FALSE;
+    if (!popup) flags.bOnBeforeShowItemMenuIsSent = FALSE;
+    rs::CallRedraw(button);
+}
+
 // Symbol: ?OnShowPopupMenu@CMFCRibbonButton@@MEAAXXZ
 extern "C" void MS_ABI impl__OnShowPopupMenu_CMFCRibbonButton__MEAAXXZ(
     CMFCRibbonButton* pThis) {
@@ -256,12 +266,7 @@ extern "C" void MS_ABI impl__OnShowPopupMenu_CMFCRibbonButton__MEAAXXZ(
     RibbonElementArray items;
     auto& flags = rs::State(pThis);
     for (auto* item : flags.items) items.Add(item);
-    state.popup.reset(OpenMfcShowRibbonButtonPopup(pThis, items, state.rightAlign));
-    flags.pPopupMenu = state.popup.get();
-    flags.bIsDroppedDown = flags.pPopupMenu != nullptr;
-    flags.bIsPressed = FALSE;
-    if (!flags.pPopupMenu) flags.bOnBeforeShowItemMenuIsSent = FALSE;
-    rs::CallRedraw(pThis);
+    OpenMfcTrackButtonPopup(pThis, OpenMfcShowRibbonButtonPopup(pThis, items, state.rightAlign));
 }
 // Symbol: ?RemoveAllSubItems@CMFCRibbonButton@@QEAAXXZ
 extern "C" void MS_ABI impl__RemoveAllSubItems_CMFCRibbonButton__QEAAXXZ(

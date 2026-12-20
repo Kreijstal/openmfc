@@ -1,126 +1,219 @@
-// CMFCRibbonMainPanel — OpenMFC implementation.
-// Sources: mfccore.cpp
-
+// CMFCRibbonMainPanel — the command column, right pane and bottom buttons
+// share the owning panel's element array, in that order.
 #define OPENMFC_APPCORE_IMPL
-
 #include "detail/MfccoreSupport.h"
+#include "detail/RibbonMainPanel.h"
+
+namespace rs = openmfc::ribbon_side;
+using openmfc::ribbon_bar::MainPanel;
+
+extern "C" int MS_ABI impl__Insert_CMFCRibbonPanel__UEAAHPEAVCMFCRibbonBaseElement__H_Z(
+    CMFCRibbonPanel*, CMFCRibbonBaseElement*, int);
+extern "C" int MS_ABI impl__Remove_CMFCRibbonPanel__QEAAHHH_Z(CMFCRibbonPanel*, int, int);
+extern "C" void MS_ABI impl__CopyFrom_CMFCRibbonPanel__MEAAXAEAV1__Z(CMFCRibbonPanel*, CMFCRibbonPanel&);
+extern "C" CMFCRibbonBaseElement* MS_ABI impl__MouseButtonDown_CMFCRibbonPanel__MEAAPEAVCMFCRibbonBaseElement__VCPoint___Z(
+    CMFCRibbonPanel*, long long);
+extern "C" CObject* MS_ABI impl__CreateObject_CMFCRibbonRecentFilesList__SAPEAVCObject__XZ();
+extern "C" void MS_ABI impl__FillList_CMFCRibbonRecentFilesList__QEAAXXZ(CMFCRibbonButtonsGroup*);
+extern "C" void MS_ABI impl__OnAfterChangeRect_CMFCRibbonRecentFilesList__MEAAXPEAVCDC___Z(
+    CMFCRibbonButtonsGroup*, CDC*);
+extern "C" void MS_ABI impl__OnDraw_CMFCRibbonRecentFilesList__MEAAXPEAVCDC___Z(CMFCRibbonButtonsGroup*, CDC*);
+
+void MainPanel::AddRight(CMFCRibbonBaseElement* element, int width) {
+    if (!element || element == right) return;
+    const int position = MenuCount();
+    if (right) impl__Remove_CMFCRibbonPanel__QEAAHHH_Z(this, position, TRUE);
+    right = element;
+    rightWidth = width;
+    impl__Insert_CMFCRibbonPanel__UEAAHPEAVCMFCRibbonBaseElement__H_Z(this, element, position);
+    Sync();
+}
+
+void MainPanel::Layout(CDC* dc, CRect bounds) {
+    const int count = MenuCount();
+    const int side = right ? (std::max)(0, rightWidth) : 0;
+    const bool recent = right && rs::IsKindOf(right, "CMFCRibbonRecentFilesList");
+    if (recent) impl__FillList_CMFCRibbonRecentFilesList__QEAAXXZ(static_cast<CMFCRibbonButtonsGroup*>(right));
+    int menuWidth = 0, menuHeight = 0, bottomHeight = 0, bottomWidth = 0;
+    std::vector<CSize> sizes;
+    for (int i = 0; i < GetCount(); ++i) {
+        auto* item = GetElement(i);
+        auto size = item ? rs::MeasureElement(item, dc) : CSize(0, 6);
+        if (i < count) {
+            size.cx += 24;
+            if (item) size.cy = (std::max)(22, size.cy + 4);
+            menuHeight += size.cy;
+            menuWidth = (std::max)(menuWidth, static_cast<int>(size.cx));
+        } else if (item && item != right) {
+            size.cx += 12;
+            size.cy += 6;
+            bottomHeight = (std::max)(bottomHeight, static_cast<int>(size.cy));
+            bottomWidth += size.cx + 4;
+        }
+        sizes.push_back(size);
+    }
+    const int preferred = (std::max)(menuWidth + side, bottomWidth) + 8;
+    if (bounds.Width() <= 0) bounds.right = bounds.left + preferred;
+    if (bounds.Height() <= 0) bounds.bottom = bounds.top + topMargin + menuHeight + bottomHeight + 12;
+    OpenMfcSetPanelLayout(this, bounds, preferred);
+    int left = bounds.left + 4, top = bounds.top + topMargin + 4;
+    int x = bounds.right - 4, bottom = bounds.bottom - bottomHeight - 8;
+    const int split = (std::max)(left, x - side);
+    commands = CRect(left, top, split, bottom);
+    for (int i = 0; i < count; ++i) {
+        const int next = (std::min)(bottom, top + static_cast<int>(sizes[i].cy));
+        if (auto* item = GetElement(i)) rs::PlaceElement(item, dc, {left, top, split, next});
+        top = next;
+    }
+    if (right) {
+        rs::PlaceElement(right, dc, {split, commands.top, x, bottom});
+        if (recent) impl__OnAfterChangeRect_CMFCRibbonRecentFilesList__MEAAXPEAVCDC___Z(
+            static_cast<CMFCRibbonButtonsGroup*>(right), dc);
+    }
+    for (int i = GetCount() - 1; i >= GetCount() - bottomCount; --i) {
+        if (auto* item = GetElement(i))
+            rs::PlaceElement(item, dc, {x - sizes[i].cx, bottom + 4, x, bounds.bottom - 4});
+        x -= sizes[i].cx + 4;
+    }
+}
 
 CMFCRibbonMainPanel::CMFCRibbonMainPanel() { memset(_pad, 0, sizeof(_pad)); }
 CMFCRibbonMainPanel::~CMFCRibbonMainPanel() {}
 
 // Symbol: ?Add@CMFCRibbonMainPanel@@UEAAXPEAVCMFCRibbonBaseElement@@@Z
-// Stub: retail mfc140u RVA 0x110490 calls the element's vtable slot +0x2d8 with the parent at +0x158, then inserts into the embedded array at +0x6d0 (backing pointer +0x6d8), before the optional right element. OpenMFC's declaration omits the CMFCRibbonPanel base and these fields, so using those offsets would be unsafe.
 extern "C" void MS_ABI impl__Add_CMFCRibbonMainPanel__UEAAXPEAVCMFCRibbonBaseElement___Z(
-    void* pThis, void* pElement) {
-    (void)pThis;
-    (void)pElement;
+    MainPanel* self, CMFCRibbonBaseElement* element) {
+    if (!self || !element) return;
+    impl__Insert_CMFCRibbonPanel__UEAAHPEAVCMFCRibbonBaseElement__H_Z(self, element, self->MenuCount());
+    self->Sync();
 }
 
 // Symbol: ?AddRecentFilesList@CMFCRibbonMainPanel@@QEAAXPEB_WH@Z
-// Stub: retail mfc140u RVA 0x1102d0 treats a null title as an error; otherwise it allocates and initializes a 0x670-byte recent-files element when allocation succeeds, then calls AddToRight with that pointer and the requested width. The recent-files element and the panel's required retail layout are not modeled.
 extern "C" void MS_ABI impl__AddRecentFilesList_CMFCRibbonMainPanel__QEAAXPEB_WH_Z(
-    void* pThis, const wchar_t* title, int width) {
-    (void)pThis;
-    (void)title;
-    (void)width;
+    MainPanel* self, const wchar_t* title, int width) {
+    if (!self || !title) return;
+    auto* list = static_cast<CMFCRibbonButtonsGroup*>(impl__CreateObject_CMFCRibbonRecentFilesList__SAPEAVCObject__XZ());
+    if (!list) return;
+    list->SetText(title);
+    self->AddRight(list, width);
 }
 
 // Symbol: ?AddToBottom@CMFCRibbonMainPanel@@QEAAXPEAVCMFCRibbonMainPanelButton@@@Z
-// Stub: retail mfc140u RVA 0x110410 increments the bottom-element count at +0x6f8, calls the element's vtable slot +0x2d8 with the parent at +0x158, grows the embedded array at +0x6d0, and stores through its backing pointer at +0x6d8. These fields are absent from the declared class layout.
 extern "C" void MS_ABI impl__AddToBottom_CMFCRibbonMainPanel__QEAAXPEAVCMFCRibbonMainPanelButton___Z(
-    void* pThis, void* pButton) {
-    (void)pThis;
-    (void)pButton;
+    MainPanel* self, CMFCRibbonButton* button) {
+    if (!self || !button) return;
+    self->Add(button);
+    ++self->bottomCount;
+    self->Sync();
 }
 
 // Symbol: ?AddToRight@CMFCRibbonMainPanel@@QEAAXPEAVCMFCRibbonBaseElement@@H@Z
-// Stub: retail mfc140u RVA 0x110340 removes an existing right-pane element from the array, assigns the new element to the parent at +0x158, inserts it into the array at +0x6d0, then stores it at +0x720 and its width at +0x700. The required array and field layout is absent from the OpenMFC declaration.
 extern "C" void MS_ABI impl__AddToRight_CMFCRibbonMainPanel__QEAAXPEAVCMFCRibbonBaseElement__H_Z(
-    void* pThis, void* pElement, int count) {
-    (void)pThis;
-    (void)pElement;
-    (void)count;
+    MainPanel* self, CMFCRibbonBaseElement* element, int width) {
+    if (self) self->AddRight(element, width);
 }
 
 // Symbol: ?CopyFrom@CMFCRibbonMainPanel@@MEAAXAEAVCMFCRibbonPanel@@@Z
-// Stub: retail mfc140u RVA 0x110520 first calls the base-panel CopyFrom, copies fields at +0x6f8/+0x6fc/+0x718/+0x700, clears +0x720, then remaps the right element by its source-array index and conditionally calls an internal routine on it. The source and destination retail layouts are not modeled.
 extern "C" void MS_ABI impl__CopyFrom_CMFCRibbonMainPanel__MEAAXAEAVCMFCRibbonPanel___Z(
-    void* pThis, void* pPanel) {
-    (void)pThis;
-    (void)pPanel;
+    MainPanel* self, CMFCRibbonPanel& panel) {
+    if (!self || self == &panel) return;
+    impl__CopyFrom_CMFCRibbonPanel__MEAAXAEAV1__Z(self, panel);
+    self->bottomCount = self->rightWidth = self->topMargin = 0;
+    self->right = self->application = nullptr;
+    if (panel.IsKindOf(impl__GetThisClass_CMFCRibbonMainPanel__SAPEAUCRuntimeClass__XZ())) {
+        auto& source = static_cast<MainPanel&>(panel);
+        self->topMargin = source.topMargin;
+        self->bottomCount = source.bottomCount;
+        self->rightWidth = source.rightWidth;
+        self->right = source.right ? self->GetElement(source.MenuCount()) : nullptr;
+        self->application = source.application;
+    }
+    self->Sync();
 }
 
 // Symbol: ?DoPaint@CMFCRibbonMainPanel@@MEAAXPEAVCDC@@@Z
-// Stub: retail mfc140u RVA 0x1106c0 returns if USER32!IsRectEmpty finds the panel rectangle at +0x10c empty, and also returns if a later USER32!IntersectRect finds no overlap. Otherwise it performs main-panel and element geometry/drawing work using fields through +0x720 and several virtual calls. That layout and the required rendering support are unavailable.
 extern "C" void MS_ABI impl__DoPaint_CMFCRibbonMainPanel__MEAAXPEAVCDC___Z(
-    void* pThis, void* pDC) {
-    (void)pThis;
-    (void)pDC;
+    MainPanel* self, CDC* dc) {
+    if (!self || !dc || !dc->GetSafeHdc()) return;
+    RECT rect = OpenMfcPanelRect(self);
+    ::FillRect(dc->GetSafeHdc(), &rect, ::GetSysColorBrush(COLOR_MENU));
+    for (int i = 0; i < self->GetCount(); ++i) {
+        auto* item = self->GetElement(i);
+        if (!item) continue;
+        if (rs::IsKindOf(item, "CMFCRibbonRecentFilesList"))
+            impl__OnDraw_CMFCRibbonRecentFilesList__MEAAXPEAVCDC___Z(static_cast<CMFCRibbonButtonsGroup*>(item), dc);
+        else rs::DrawElement(item, dc);
+    }
 }
 
 // Symbol: ?DrawApplicationButton@CMFCRibbonMainPanel@@IEAAXPEAVCDC@@PEAVCWnd@@@Z
-// Stub: retail mfc140u RVA 0x110a30 returns if the application-button element at +0x718 is null or outside the eligible bounds; otherwise it temporarily changes that element's rectangle, calls its drawing virtuals at +0x430 and +0x308, then restores the rectangle. The panel layout is not modeled.
 extern "C" void MS_ABI impl__DrawApplicationButton_CMFCRibbonMainPanel__IEAAXPEAVCDC__PEAVCWnd___Z(
-    void* pThis, void* pDC, void* pWnd) {
-    (void)pThis;
-    (void)pDC;
-    (void)pWnd;
+    MainPanel* self, CDC* dc, CWnd* window) {
+    if (!self || !self->application || !dc) return;
+    auto* button = self->application;
+    auto* bar = button->GetTopLevelRibbonBar();
+    auto& state = rs::State(button);
+    const auto saved = state.rect;
+    if (window && bar) ::MapWindowPoints(bar->GetSafeHwnd(), window->GetSafeHwnd(),
+                                         reinterpret_cast<POINT*>(&state.rect), 2);
+    button->DrawImage(dc, CMFCRibbonBaseElement::RibbonImageLarge, CRect(state.rect));
+    state.rect = saved;
 }
 
 // Symbol: ?GetCommandsFrame@CMFCRibbonMainPanel@@QEBA?AVCRect@@XZ
-extern "C" CRect MS_ABI impl__GetCommandsFrame_CMFCRibbonMainPanel__QEBA_AVCRect__XZ(void* pThis) {
-    (void)pThis;
-    return CRect();
+extern "C" CRect* MS_ABI impl__GetCommandsFrame_CMFCRibbonMainPanel__QEBA_AVCRect__XZ(
+    const MainPanel* self, CRect* result) {
+    if (!result) return nullptr;
+    *result = self ? self->commands : CRect(0, 0, 0, 0);
+    if (self && self->right) {
+        const RECT bounds = rs::Rect(self->right);
+        if (!::IsRectEmpty(&bounds)) result->right = bounds.right;
+    }
+    return result;
 }
 
 // Symbol: ?GetMenuElements@CMFCRibbonMainPanel@@IEBAHXZ
-// Stub: retail mfc140u RVA 0x110500 returns count(+0x6e0) - bottomCount(+0x6f8) - (rightElement(+0x720) ? 1 : 0). The OpenMFC declaration and constructor do not provide this retail storage.
-extern "C" int MS_ABI impl__GetMenuElements_CMFCRibbonMainPanel__IEBAHXZ(void* pThis) {
-    (void)pThis;
-    return 0;
+extern "C" int MS_ABI impl__GetMenuElements_CMFCRibbonMainPanel__IEBAHXZ(
+    const MainPanel* self) {
+    return self ? self->MenuCount() : 0;
 }
 
 // Symbol: ?GetPreferedMenuLocation@CMFCRibbonMainPanel@@MEAAHAEAVCRect@@@Z
-// Stub: retail mfc140u RVA 0x110630 returns FALSE and leaves the input rectangle untouched when +0x720 is null; otherwise it copies that element's rectangle, inflates it by -1, and applies a display-state adjustment before returning TRUE. The element field and supporting layout are unavailable.
 extern "C" int MS_ABI impl__GetPreferedMenuLocation_CMFCRibbonMainPanel__MEAAHAEAVCRect___Z(
-    void* pThis, CRect& rect) {
-    (void)pThis;
-    (void)rect;
-    return 0;
+    MainPanel* self, CRect& rect) {
+    if (!self || !self->right) return FALSE;
+    rect = CRect(rs::Rect(self->right));
+    rect.InflateRect(-1, -1);
+    rect.right -= 3;
+    rect.bottom -= 3;
+    return TRUE;
 }
 
 // Symbol: ?MouseButtonDown@CMFCRibbonMainPanel@@MEAAPEAVCMFCRibbonBaseElement@@VCPoint@@@Z
-// Stub: retail mfc140u RVA 0x110b20 first calls the base-panel hit test, then tests the transformed application-button rectangle at +0x718; a hit calls the button's vtable slot +0x340 and returns null, otherwise it returns the base result. The required object layout is absent.
 extern "C" void* MS_ABI impl__MouseButtonDown_CMFCRibbonMainPanel__MEAAPEAVCMFCRibbonBaseElement__VCPoint___Z(
-    void* pThis, long long point) {
-    (void)pThis;
-    (void)point;
-    return nullptr;
+    MainPanel* self, long long point) {
+    return self ? impl__MouseButtonDown_CMFCRibbonPanel__MEAAPEAVCMFCRibbonBaseElement__VCPoint___Z(self, point)
+                : nullptr;
 }
 
 // Symbol: ?OnDrawMenuBorder@CMFCRibbonMainPanel@@MEAAXPEAVCDC@@PEAVCMFCRibbonPanelMenuBar@@@Z
-// Stub: retail mfc140u RVA 0x1109f0 reads the menu-bar HWND at +0x40, calls USER32!GetParent (IAT slot 0x1802c72d8 in mfc140u), resolves the resulting window through an internal helper, then tail-calls DrawApplicationButton. The panel/menu-bar layouts are not modeled.
 extern "C" void MS_ABI impl__OnDrawMenuBorder_CMFCRibbonMainPanel__MEAAXPEAVCDC__PEAVCMFCRibbonPanelMenuBar___Z(
-    void* pThis, void* pDC, void* pBar) {
-    (void)pThis;
-    (void)pDC;
-    (void)pBar;
+    MainPanel* self, CDC* dc, CMFCRibbonPanelMenuBar* bar) {
+    if (!self || !dc || !dc->GetSafeHdc()) return;
+    RECT bounds = OpenMfcPanelRect(self);
+    ::FrameRect(dc->GetSafeHdc(), &bounds, ::GetSysColorBrush(COLOR_3DSHADOW));
+    impl__DrawApplicationButton_CMFCRibbonMainPanel__IEAAXPEAVCDC__PEAVCWnd___Z(
+        self, dc, reinterpret_cast<CWnd*>(bar));
 }
 
 // Symbol: ?RecalcWidths@CMFCRibbonMainPanel@@MEAAXPEAVCDC@@H@Z
-// Stub: --u did not resolve this export. The ANSI twin at mfc140 RVA 0x1109b0 initializes the array at +0x6a8, writes fields at +0xe4/+0xac, calls virtual/helper code, and appends a computed width; those fields are absent from the declared layout.
 extern "C" void MS_ABI impl__RecalcWidths_CMFCRibbonMainPanel__MEAAXPEAVCDC__H_Z(
-    void* pThis, void* pDC, int index) {
-    (void)pThis;
-    (void)pDC;
-    (void)index;
+    MainPanel* self, CDC* dc, int height) {
+    if (self) self->Layout(dc, CRect(0, 0, 0, height));
 }
 
 // Symbol: ?Reposition@CMFCRibbonMainPanel@@MEAAXPEAVCDC@@AEBVCRect@@@Z
-// Stub: --u did not resolve this export. The ANSI twin at mfc140 RVA 0x110a70 performs extensive element/panel geometry updates, using panel fields through +0x720 and element geometry; no matching shadow layout is available here.
 extern "C" void MS_ABI impl__Reposition_CMFCRibbonMainPanel__MEAAXPEAVCDC__AEBVCRect___Z(
-    void* pThis, void* pDC, const CRect& rect) {
-    (void)pThis;
-    (void)pDC;
-    (void)rect;
+    MainPanel* self, CDC* dc, const CRect& rect) {
+    if (self) self->Layout(dc, rect);
 }

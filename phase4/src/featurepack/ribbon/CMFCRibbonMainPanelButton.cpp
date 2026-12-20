@@ -3,7 +3,11 @@
 
 #include "detail/ManualSmallStubImplementationsSupport.h"
 
-#include <cstddef>
+#include "detail/RibbonMainPanel.h"
+
+using openmfc::ribbon_bar::MainPanelButton;
+extern "C" CMFCRibbonPanel* MS_ABI impl__GetParentPanel_CMFCRibbonBaseElement__UEBAPEAVCMFCRibbonPanel__XZ(
+    CMFCRibbonBaseElement*);
 
 extern "C" int MS_ABI impl__IsKindOf_CObject__QEBAHPEBUCRuntimeClass___Z(
     const CObject* pThis, const CRuntimeClass* pClass);
@@ -19,82 +23,33 @@ extern "C" unsigned long MS_ABI impl__OnFillRibbonMainPanelButton_CMFCVisualMana
     CMFCVisualManager* pThis, CDC* pDC, CMFCRibbonButton* pButton);
 
 namespace {
-
-// The runtime-class descriptor in RuntimeClasses.cpp and retail CreateObject
-// both give this object a size of 0x270. The only instance field these methods
-// read directly is the vptr at +0; the rest of the object is opaque here.
-struct MainPanelButtonShadow {
-    void* m_vftable;
-    unsigned char m_rest[0x268];
-};
-static_assert(offsetof(MainPanelButtonShadow, m_vftable) == 0x0,
-              "CMFCRibbonMainPanelButton vptr is at +0");
-static_assert(sizeof(MainPanelButtonShadow) == 0x270,
-              "CMFCRibbonMainPanelButton retail size is 0x270");
-static_assert(sizeof(void*) == 8, "the retail ribbon vtable is x64");
-
-// Retail obtains GetParentPanel from the button vtable at byte offset 0x270.
-// Keep that one slot explicit because CMFCRibbonMainPanelButton is not modeled
-// by the public OpenMFC declarations. The retail visual-manager slots are not
-// used here: OpenMFC's CMFCVisualManager declaration omits OnFillRibbonMainPanelButton,
-// so its local vtable cannot be indexed using the retail +0x4a0/+0x4a8 offsets.
-struct MainPanelButtonVtableSlots {
-    void* preceding[0x270 / sizeof(void*)];
-    void* getParentPanel;
-};
-static_assert(offsetof(MainPanelButtonVtableSlots, getParentPanel) == 0x270,
-              "GetParentPanel virtual slot is +0x270");
-
-template <typename Function>
-Function RibbonVirtual(void* pObject, std::size_t byteOffset) {
-    void** vtable = *reinterpret_cast<void***>(pObject);
-    return reinterpret_cast<Function>(vtable[byteOffset / sizeof(void*)]);
-}
-
-void* GetParentPanel(void* pThis) {
-    using Function = void* (MS_ABI *)(const void*);
-    return RibbonVirtual<Function>(pThis, 0x270)(pThis);
-}
-
 bool IsMainPanel(void* pThis) {
-    void* pPanel = GetParentPanel(pThis);
-    return pPanel != nullptr &&
-        impl__IsKindOf_CObject__QEBAHPEBUCRuntimeClass___Z(
-            static_cast<const CObject*>(static_cast<CMFCRibbonPanel*>(pPanel)),
-            impl__GetThisClass_CMFCRibbonMainPanel__SAPEAUCRuntimeClass__XZ()) != 0;
+    auto* panel = impl__GetParentPanel_CMFCRibbonBaseElement__UEBAPEAVCMFCRibbonPanel__XZ(
+        static_cast<CMFCRibbonBaseElement*>(pThis));
+    return panel && panel->IsKindOf(impl__GetThisClass_CMFCRibbonMainPanel__SAPEAUCRuntimeClass__XZ());
 }
 
 } // namespace
 
 // Symbol: ??0CMFCRibbonMainPanelButton@@QEAA@IPEB_WH@Z
-extern "C" void* MS_ABI impl___0CMFCRibbonMainPanelButton__QEAA_IPEB_WH_Z(void* pThis, int id, const wchar_t* text) {
-    (void)id;
-    (void)text;
-    return pThis;
+extern "C" void* MS_ABI impl___0CMFCRibbonMainPanelButton__QEAA_IPEB_WH_Z(
+    void* pThis, UINT id, const wchar_t* text, int image) {
+    return pThis ? new (pThis) MainPanelButton(id, text, image, -1) : nullptr;
 }
 // Symbol: ??0CMFCRibbonMainPanelButton@@QEAA@IPEB_WPEAUHICON__@@@Z
 extern "C" void* MS_ABI impl___0CMFCRibbonMainPanelButton__QEAA_IPEB_WPEAUHICON_____Z(
-    void* pThis, int id, const wchar_t* text, void* icon) {
-    (void)id;
-    (void)text;
-    (void)icon;
-    return pThis;
+    void* pThis, UINT id, const wchar_t* text, HICON icon) {
+    return pThis ? new (pThis) MainPanelButton(id, text, icon) : nullptr;
 }
 
 // Symbol: ??1CMFCRibbonMainPanelButton@@UEAA@XZ
-extern "C" void* MS_ABI impl___1CMFCRibbonMainPanelButton__UEAA_XZ(void* pThis) {
-    return pThis;
+extern "C" void MS_ABI impl___1CMFCRibbonMainPanelButton__UEAA_XZ(void* pThis) {
+    if (pThis) static_cast<MainPanelButton*>(pThis)->~MainPanelButton();
 }
 
-// Retail mfc140u RVA 0x110bf0 allocates 0x270 bytes and calls the default
-// constructor at RVA 0x110c30 when allocation succeeds. The existing OpenMFC
-// default-constructor thunk in this file only returns pThis, and this class has
-// no ABI-complete declaration/vtable in include/openmfc; returning that raw
-// allocation would not produce a constructed object. Leave the factory stubbed
-// until that object layout/constructor support exists.
 // Symbol: ?CreateObject@CMFCRibbonMainPanelButton@@SAPEAVCObject@@XZ
 extern "C" CObject* MS_ABI impl__CreateObject_CMFCRibbonMainPanelButton__SAPEAVCObject__XZ() {
-    return nullptr;
+    return new MainPanelButton;
 }
 
 // Retail mfc140u RVA 0x110dc0 obtains GetParentPanel through vtable +0x270,
@@ -158,5 +113,5 @@ extern "C" unsigned long MS_ABI impl__OnFillBackground_CMFCRibbonMainPanelButton
 
 // Symbol: ??0CMFCRibbonMainPanelButton@@QEAA@XZ
 extern "C" void* MS_ABI impl___0CMFCRibbonMainPanelButton__QEAA_XZ(void* pThis) {
-    return pThis;
+    return pThis ? new (pThis) MainPanelButton : nullptr;
 }

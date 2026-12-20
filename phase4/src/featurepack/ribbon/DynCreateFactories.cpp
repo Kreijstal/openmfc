@@ -71,10 +71,12 @@ extern "C" CObject* MS_ABI impl__CreateObject_CMFCRibbonLabel__SAPEAVCObject__XZ
 {
     return new (std::nothrow) CMFCRibbonLabel();
 }
+#include "detail/RibbonMainPanel.h"
+
 // Symbol: ?CreateObject@CMFCRibbonMainPanel@@SAPEAVCObject@@XZ
 extern "C" CObject* MS_ABI impl__CreateObject_CMFCRibbonMainPanel__SAPEAVCObject__XZ()
 {
-    return new (std::nothrow) CMFCRibbonMainPanel();
+    return new (std::nothrow) openmfc::ribbon_bar::MainPanel;
 }
 // Symbol: ?CreateObject@CMFCRibbonProgressBar@@SAPEAVCObject@@XZ
 extern "C" CObject* MS_ABI impl__CreateObject_CMFCRibbonProgressBar__SAPEAVCObject__XZ()

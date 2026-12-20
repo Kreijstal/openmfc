@@ -332,6 +332,81 @@ void CheckCommands(void* bar, void* category) {
     CHECK(!find(category, 406, TRUE));
 }
 
+void CheckApplication(void* bar) {
+    auto addMain = method<void*(void*, LPCWSTR, UINT, UINT, SIZE, SIZE, void*)>(
+        "?AddMainCategory@CMFCRibbonBar@@QEAAPEAVCMFCRibbonMainPanel@@PEB_WIIVCSize@@1PEAUCRuntimeClass@@@Z");
+    auto create = method<void*()>("?CreateObject@CMFCRibbonApplicationButton@@SAPEAVCObject@@XZ");
+    auto set = method<void(void*, void*, SIZE)>(
+        "?SetApplicationButton@CMFCRibbonBar@@QEAAXPEAVCMFCRibbonApplicationButton@@VCSize@@@Z");
+    auto createItem = method<void*()>("?CreateObject@CMFCRibbonMainPanelButton@@SAPEAVCObject@@XZ");
+    auto add = method<void(void*, void*)>("?Add@CMFCRibbonMainPanel@@UEAAXPEAVCMFCRibbonBaseElement@@@Z");
+    auto bottom = method<void(void*, void*)>(
+        "?AddToBottom@CMFCRibbonMainPanel@@QEAAXPEAVCMFCRibbonMainPanelButton@@@Z");
+    auto recent = method<void(void*, LPCWSTR, int)>("?AddRecentFilesList@CMFCRibbonMainPanel@@QEAAXPEB_WH@Z");
+    auto count = method<int(void*)>("?GetMenuElements@CMFCRibbonMainPanel@@IEBAHXZ");
+    auto layout = method<void(void*, void*, const RECT*)>("?Reposition@CMFCRibbonMainPanel@@MEAAXPEAVCDC@@AEBVCRect@@@Z");
+    auto frame = method<RECT*(void*, RECT*)>("?GetCommandsFrame@CMFCRibbonMainPanel@@QEBA?AVCRect@@XZ");
+    auto location = method<int(void*, RECT*)>("?GetPreferedMenuLocation@CMFCRibbonMainPanel@@MEAAHAEAVCRect@@@Z");
+    auto setID = method<void(void*, UINT)>("?SetID@CMFCRibbonBaseElement@@UEAAXI@Z");
+    auto setText = method<void(void*, LPCWSTR)>("?SetText@CMFCRibbonBaseElement@@UEAAXPEB_W@Z");
+    auto show = method<int(void*)>("?ShowMainMenu@CMFCRibbonApplicationButton@@IEAAHXZ");
+    auto close = method<void(void*)>("?ClosePopupMenu@CMFCRibbonButton@@UEAAXXZ");
+    auto dropped = method<void*(void*)>("?GetDroppedDown@CMFCRibbonBar@@UEAAPEAVCMFCRibbonBaseElement@@XZ");
+    auto* panel = addMain(bar, L"File", 0, 0, {16,16}, {32,32}, nullptr);
+    auto* app = create();
+    CHECK(panel && app && field<void*>(bar, 0xb18));
+    set(bar, app, {28,28});
+    BOOL owned = TRUE;
+    std::memcpy(static_cast<BYTE*>(bar) + 0x464, &owned, sizeof owned);
+    auto* exit = createItem();
+    setID(exit, 702);
+    setText(exit, L"Exit");
+    bottom(panel, exit);
+    recent(panel, L"History", 120);
+    auto* item = createItem();
+    setID(item, 701);
+    setText(item, L"Open");
+    add(panel, item);
+    CHECK(count(panel) == 1 && field<INT_PTR>(panel, 0x6e0) == 3 && field<int>(panel, 0x6f8) == 1);
+    auto** items = field<void**>(panel, 0x6d8);
+    CHECK(items && items[0] == item && items[1] == field<void*>(panel, 0x720) && items[2] == exit);
+    RECT bounds{0,0,350,240};
+    layout(panel, nullptr, &bounds);
+    RECT commands{}, side{};
+    CHECK(frame(panel, &commands) == &commands && location(panel, &side));
+    CHECK(commands.left < side.left && commands.right > side.right && side.bottom < bounds.bottom);
+    CHECK(show(app) && dropped(bar) == app);
+    close(app);
+    CHECK(!dropped(bar));
+}
+
+void CheckKeyboard(void* bar, void* home, void* edit, void* tab) {
+    auto keys = method<int(void*, UINT, LPCWSTR, LPCWSTR)>(
+        "?SetElementKeys@CMFCRibbonBar@@QEAAHIPEB_W0@Z");
+    auto set = method<void(void*, LPCWSTR, LPCWSTR)>("?SetKeys@CMFCRibbonBaseElement@@UEAAXPEB_W0@Z");
+    auto key = method<int(void*, MSG*)>("?PreTranslateMessage@CMFCRibbonBar@@UEAAHPEAUtagMSG@@@Z");
+    auto focus = method<void*(void*)>("?GetFocused@CMFCRibbonBar@@UEAAPEAVCMFCRibbonBaseElement@@XZ");
+    auto wheel = method<int(void*, UINT, short, POINT)>("?OnMouseWheel@CMFCRibbonBar@@IEAAHIFVCPoint@@@Z");
+    CHECK(keys(bar, 101, L"AY", nullptr) && !keys(bar, 8097, L"W", nullptr));
+    set(tab, L"HH", nullptr);
+    MSG message{field<HWND>(bar, 0x40), WM_KEYDOWN, VK_F10, 0};
+    CHECK(key(bar, &message) && field<int>(bar, 0x414) == 0 && field<INT_PTR>(bar, 0xb88) >= 2);
+    message.wParam = 'H';
+    CHECK(key(bar, &message) && field<int>(bar, 0x418) == 'H');
+    message.wParam = VK_ESCAPE;
+    CHECK(key(bar, &message) && !field<int>(bar, 0x418));
+    message.wParam = VK_HOME;
+    CHECK(key(bar, &message) && focus(bar) == tab);
+    message.wParam = VK_RIGHT;
+    CHECK(key(bar, &message) && focus(bar) != tab);
+    message.wParam = 'E';
+    CHECK(key(bar, &message) && field<void*>(bar, 0xb08) == edit && field<int>(bar, 0x414) == 1);
+    message.wParam = VK_ESCAPE;
+    CHECK(key(bar, &message) && field<int>(bar, 0x414) == 0);
+    CHECK(key(bar, &message) && field<int>(bar, 0x414) == -1 && !field<INT_PTR>(bar, 0xb88));
+    CHECK(wheel(bar, 0, WHEEL_DELTA, {12,22}) && field<void*>(bar, 0xb08) == home);
+}
+
 void CheckContexts(void* bar, void* home) {
     auto add = method<void*(void*, LPCWSTR, LPCWSTR, UINT, int, UINT, UINT, SIZE, SIZE, void*)>(
         "?AddContextCategory@CMFCRibbonBar@@QEAAPEAVCMFCRibbonCategory@@PEB_W0IW4AFX_RibbonCategoryColor@@IIVCSize@@2PEAUCRuntimeClass@@@Z");
@@ -361,6 +436,28 @@ void CheckContexts(void* bar, void* home) {
     CHECK(visible(bar) == 1 && count(bar) == 0 && children(group) == 0 && !activate(bar, 37));
     show(bar, 37, TRUE);
     CHECK(visible(bar) == 3 && count(bar) == 1 && children(group) == 2);
+    auto accessible = method<IAccessible*(void*)>("?GetAccessibleDispatch@CMFCRibbonBar@@QEAAPEAUIDispatch@@XZ");
+    auto byIndex = method<void*(void*, long)>(
+        "?AccessibleObjectByIndex@CMFCRibbonBar@@QEAAPEAVCMFCBaseAccessibleObject@@J@Z");
+    auto* proxy = accessible(bar);
+    LONG childCount = 0;
+    CHECK(proxy && proxy->get_accChildCount(&childCount) == S_OK && childCount >= 3);
+    CHECK(!byIndex(bar, 0) && !byIndex(bar, childCount + 1));
+    VARIANT id{};
+    id.vt = VT_I4;
+    for (id.lVal = 1; id.lVal <= childCount && byIndex(bar, id.lVal) != group; ++id.lVal) {}
+    CHECK(id.lVal <= childCount);
+    BSTR captionName{};
+    CHECK(proxy->get_accName(id, &captionName) == S_OK && !wcscmp(captionName, L"Shapes"));
+    ::SysFreeString(captionName);
+    IDispatch* dispatch = nullptr;
+    CHECK(proxy->get_accChild(id, &dispatch) == S_OK && dispatch);
+    IAccessible* context = nullptr;
+    CHECK(dispatch->QueryInterface(__uuidof(IAccessible), reinterpret_cast<void**>(&context)) == S_OK);
+    CHECK(context->get_accChildCount(&childCount) == S_OK && childCount == 2);
+    context->Release();
+    dispatch->Release();
+    proxy->Release();
     CHECK(activate(bar, 37) && field<void*>(bar, 0xb08) == a);
     VARIANT child{};
     child.vt = VT_I4;
@@ -396,6 +493,7 @@ void CheckTabs() {
     CHECK(tab);
     CheckCategory(bar, home);
     CheckCommands(bar, home);
+    CheckKeyboard(bar, home, edit, tab);
     LONG x, y, width, height;
     VARIANT child{};
     child.vt = VT_I4;
@@ -444,6 +542,7 @@ void CheckTabs() {
 
     CheckQuickAccess(bar);
     CheckContexts(bar, home);
+    CheckApplication(bar);
     std::memset(bar + 0x40, 0, sizeof window);
     ::DestroyWindow(window);
     dtor(bar);

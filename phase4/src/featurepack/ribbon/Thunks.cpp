@@ -1338,10 +1338,12 @@ extern "C" void* MS_ABI impl___0CMFCRibbonLabel__IEAA_XZ(void* pThis) {
 extern "C" void* MS_ABI impl___0CMFCRibbonLabel__QEAA_PEB_WH_Z(void* pThis, const wchar_t* p0, int p1) {
     return new(pThis) CMFCRibbonLabel(p0, p1);
 }
+#include "detail/RibbonMainPanel.h"
+
 // Symbol: ??0CMFCRibbonMainPanel@@QEAA@XZ
 // Constructor: CMFCRibbonMainPanel::CMFCRibbonMainPanel
 extern "C" void* MS_ABI impl___0CMFCRibbonMainPanel__QEAA_XZ(void* pThis) {
-    return new(pThis) CMFCRibbonMainPanel();
+    return pThis ? new (pThis) openmfc::ribbon_bar::MainPanel : nullptr;
 }
 // Symbol: ??0CMFCRibbonProgressBar@@QEAA@IHH@Z
 // Constructor: CMFCRibbonProgressBar::CMFCRibbonProgressBar
@@ -1455,7 +1457,7 @@ extern "C" void MS_ABI impl___1CMFCRibbonLabel__UEAA_XZ(void* pThis) {
 // Symbol: ??1CMFCRibbonMainPanel@@UEAA@XZ
 // Destructor: CMFCRibbonMainPanel::~CMFCRibbonMainPanel
 extern "C" void MS_ABI impl___1CMFCRibbonMainPanel__UEAA_XZ(void* pThis) {
-    ((CMFCRibbonMainPanel*)pThis)->CMFCRibbonMainPanel::~CMFCRibbonMainPanel();
+    if (pThis) static_cast<openmfc::ribbon_bar::MainPanel*>(pThis)->~MainPanel();
 }
 // Symbol: ??1CMFCRibbonProgressBar@@UEAA@XZ
 // Destructor: CMFCRibbonProgressBar::~CMFCRibbonProgressBar

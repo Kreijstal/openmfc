@@ -302,15 +302,13 @@ extern "C" void MS_ABI impl___1CMFCRibbonPanel__UEAA_XZ(void* pThis) {
     auto* panel = reinterpret_cast<CMFCRibbonPanel*>(pThis);
     if (!panel) return;
 
+    std::vector<CMFCRibbonBaseElement*> ownedElements;
     {
         std::lock_guard<std::mutex> lock(g_ribbonMutex);
         auto panelIt = g_ribbonPanels.find(panel);
         if (panelIt != g_ribbonPanels.end()) {
-            std::vector<CMFCRibbonBaseElement*> ownedElements(panelIt->second.ownedElements.begin(), panelIt->second.ownedElements.end());
+            ownedElements.assign(panelIt->second.ownedElements.begin(), panelIt->second.ownedElements.end());
             g_ribbonPanels.erase(panelIt);
-            for (CMFCRibbonBaseElement* element : ownedElements) {
-                delete element;
-            }
         }
         for (auto& [_, categoryState] : g_ribbonCategories) {
             categoryState.ownedPanels.erase(panel);
@@ -319,7 +317,8 @@ extern "C" void MS_ABI impl___1CMFCRibbonPanel__UEAA_XZ(void* pThis) {
         }
     }
 
-    panel->CMFCRibbonPanel::~CMFCRibbonPanel();
+    for (auto* element : ownedElements) delete element;
+    panel->~CMFCRibbonPanel();
 }
 // Symbol: ?Add@CMFCRibbonPanel@@UEAAXPEAVCMFCRibbonBaseElement@@@Z
 extern "C" void MS_ABI impl__Add_CMFCRibbonPanel__UEAAXPEAVCMFCRibbonBaseElement___Z(
@@ -2305,6 +2304,13 @@ extern "C" CMFCRibbonPanelMenu* MS_ABI impl__ShowPopup_CMFCRibbonPanel__QEAAPEAV
     flags.bIsDroppedDown = TRUE;
     flags.pPopupMenu = popup;
     return reinterpret_cast<CMFCRibbonPanelMenu*>(popup);
+}
+
+void OpenMfcSetPanelLayout(CMFCRibbonPanel* panel, CRect bounds, int preferredWidth) {
+    auto& layout = PanelExtras()[panel];
+    layout.rect = {bounds.left, bounds.top, bounds.right, bounds.bottom};
+    layout.preferredWidth = preferredWidth;
+    layout.menu = true;
 }
 
 RECT OpenMfcPanelRect(const CMFCRibbonPanel* panel) {

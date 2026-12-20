@@ -139,6 +139,9 @@ extern "C" void MS_ABI impl__CleanUpSizes_CMFCRibbonButtonsGroup__MEAAXXZ(CMFCRi
     }
 }
 
+extern "C" CObject* MS_ABI impl__CreateObject_CMFCRibbonRecentFilesList__SAPEAVCObject__XZ();
+extern "C" CObject* MS_ABI impl__CreateObject_CMFCRibbonMainPanelButton__SAPEAVCObject__XZ();
+
 // Group clones own their child objects and image wells independently of the source.
 namespace openmfc::ribbon_side {
 std::unique_ptr<CMFCRibbonBaseElement> CloneElement(CMFCRibbonBaseElement* source) {
@@ -163,6 +166,10 @@ std::unique_ptr<CMFCRibbonBaseElement> CloneElement(CMFCRibbonBaseElement* sourc
         copy = std::make_unique<CMFCRibbonLabel>();
     } else if (type == RUNTIME_CLASS(CMFCRibbonCheckBox)) {
         copy = std::make_unique<CMFCRibbonCheckBox>();
+    } else if (IsKindOf(source, "CMFCRibbonMainPanelButton")) {
+        copy.reset(static_cast<CMFCRibbonBaseElement*>(impl__CreateObject_CMFCRibbonMainPanelButton__SAPEAVCObject__XZ()));
+    } else if (IsKindOf(source, "CMFCRibbonRecentFilesList")) {
+        copy.reset(static_cast<CMFCRibbonBaseElement*>(impl__CreateObject_CMFCRibbonRecentFilesList__SAPEAVCObject__XZ()));
     } else if (type->m_pfnCreateObject) {
         copy.reset(static_cast<CMFCRibbonBaseElement*>(type->CreateObject()));
     }

@@ -1,282 +1,167 @@
-// CMFCRibbonApplicationButton exports. The public OpenMFC headers do not
-// declare this derived class, so this translation unit keeps its receiver
-// opaque and records only retail-verified offsets needed by the bodies below.
+// CMFCRibbonApplicationButton — the application menu and its two image wells.
+#define OPENMFC_APPCORE_IMPL
+#include "detail/MfccoreSupport.h"
+#include "detail/RibbonMainPanel.h"
+#include "detail/RibbonAccessible.h"
 
-#include <windows.h>
+using openmfc::ribbon_bar::ApplicationButton;
+namespace rs = openmfc::ribbon_side;
 
-#include <cstddef>
-#include <cstdint>
-
-#ifdef __GNUC__
-  #define MS_ABI __attribute__((ms_abi))
-#else
-  #define MS_ABI
-#endif
-
-class CDC;
-class CRect;
-class CWnd;
-class CMFCRibbonButton;
-class CMFCRibbonBar;
-class CMFCToolBarImages;
-struct CAccessibilityData;
-struct IDispatch;
-
-// Sibling exports used below. Their definitions were verified in:
-// CMFCToolBarImages.cpp, CMFCRibbonButton.cpp, CMFCRibbonBar.cpp, and
-// core/window/CWndHandleMap.cpp, respectively.
-extern "C" void MS_ABI impl__Clear_CMFCToolBarImages__QEAAXXZ(CMFCToolBarImages* pThis);
-extern "C" int MS_ABI impl__LoadStr_CMFCToolBarImages__QEAAHPEB_WPEAUHINSTANCE____H_Z(
-    CMFCToolBarImages* pThis, const wchar_t* name, HINSTANCE hInst, int bAdd);
-extern "C" void MS_ABI impl__SetSingleImage_CMFCToolBarImages__QEAAXXZ(CMFCToolBarImages* pThis);
-extern "C" int MS_ABI impl__AddImage_CMFCToolBarImages__QEAAHPEAUHBITMAP____H_Z(
-    CMFCToolBarImages* pThis, HBITMAP hBitmap, int bSet);
-extern "C" CWnd* MS_ABI impl__FromHandle_CWnd__SAPEAV1_PEAUHWND_____Z(HWND hWnd);
+extern "C" void MS_ABI impl__SetSingleImage_CMFCToolBarImages__QEAAXXZ(CMFCToolBarImages*);
 extern "C" int MS_ABI impl__SetACCData_CMFCRibbonButton__UEAAHPEAVCWnd__AEAVCAccessibilityData___Z(
-    CMFCRibbonButton* pThis, CWnd* pWndParent, CAccessibilityData& data);
-extern "C" IDispatch* MS_ABI impl__GetAccessibleDispatch_CMFCRibbonBar__QEAAPEAUIDispatch__XZ(
-    CMFCRibbonBar* pThis);
+    CMFCRibbonButton*, CWnd*, CAccessibilityData&);
+extern "C" void MS_ABI impl__RemoveAllKeys_CMFCRibbonBar__IEAAXXZ(CMFCRibbonBar*);
+extern "C" int MS_ABI impl__OnKey_CMFCRibbonButton__MEAAHH_Z(CMFCRibbonButton*, int);
+extern "C" void MS_ABI impl__OnLButtonDown_CMFCRibbonButton__MEAAXVCPoint___Z(CMFCRibbonButton*, long long);
+extern "C" void MS_ABI impl__ClosePopupMenu_CMFCRibbonButton__UEAAXXZ(CMFCRibbonButton*);
+extern "C" long MS_ABI impl__accNavigate_CMFCRibbonBaseElement__UEAAJJUtagVARIANT__PEAU2__Z(
+    CMFCRibbonBaseElement*, long, VARIANT, VARIANT*);
 
 namespace {
-// CMFCRibbonApplicationButton::CreateObject allocates 0x5a0 bytes in the
-// retail body at RVA 0xd88e0 (mfc140u). The embedded image objects begin at
-// +0x270 and +0x408 in DrawImage at RVA 0xd8c60 (mfc140u) and SetImage at
-// RVA 0xd9570 (mfc140, ANSI twin). The +0xd8 bar pointer and +0x108 opaque pointer are read or
-// written by the inspected application-button methods.
-struct RibbonApplicationButtonOffsetProbe {
-    std::byte _toText[0xa0];
-    std::byte m_strText[0x8];
-    std::byte _toRibbonBar[0x30];
-    void* m_pRibbonBar;
-    std::byte _toOpaqueMenuPointer[0x28];
-    void* m_opaqueMenuPointer;
-    std::byte _toImage[0x160];
-    std::byte m_Image[0x198];
-    std::byte m_ImageWindows7[0x198];
-};
-static_assert(offsetof(RibbonApplicationButtonOffsetProbe, m_strText) == 0xa0,
-              "Application-button text offset read by SetACCData");
-static_assert(offsetof(RibbonApplicationButtonOffsetProbe, m_pRibbonBar) == 0xd8,
-              "Application-button parent bar offset read by retail methods");
-static_assert(offsetof(RibbonApplicationButtonOffsetProbe, m_opaqueMenuPointer) == 0x108,
-              "Application-button opaque menu pointer written by ShowMainMenu");
-static_assert(offsetof(RibbonApplicationButtonOffsetProbe, m_Image) == 0x270,
-              "CMFCRibbonApplicationButton::m_Image");
-static_assert(offsetof(RibbonApplicationButtonOffsetProbe, m_ImageWindows7) == 0x408,
-              "CMFCRibbonApplicationButton::m_ImageWindows7");
-static_assert(sizeof(RibbonApplicationButtonOffsetProbe) == 0x5a0,
-              "Retail CMFCRibbonApplicationButton allocation size");
-
-struct ToolBarImagesOffsetProbe {
-    std::byte _toImageWell[0xa0];
-    void* m_hbmImageWell;
-};
-static_assert(offsetof(ToolBarImagesOffsetProbe, m_hbmImageWell) == 0xa0,
-              "CMFCToolBarImages::m_hbmImageWell offset used by retail setters");
-
-struct CWndHandleOffsetProbe {
-    std::byte _toHwnd[0x40];
-    HWND m_hWnd;
-};
-static_assert(offsetof(CWndHandleOffsetProbe, m_hWnd) == 0x40,
-              "CWnd::m_hWnd offset from include/openmfc/afxwin.h");
-
-struct AccessibilityDataOffsetProbe {
-    std::byte _toRole[0x30];
-    std::uint32_t m_nAccRole;
-    std::int32_t m_bAccState;
-};
-static_assert(offsetof(AccessibilityDataOffsetProbe, m_nAccRole) == 0x30,
-              "CAccessibilityData::m_nAccRole offset from include/openmfc/afxmfc.h");
-static_assert(offsetof(AccessibilityDataOffsetProbe, m_bAccState) == 0x34,
-              "CAccessibilityData::m_bAccState offset from include/openmfc/afxmfc.h");
-
-CMFCToolBarImages* ImagesAt(void* pThis, std::size_t offset) {
-    return reinterpret_cast<CMFCToolBarImages*>(static_cast<std::byte*>(pThis) + offset);
+void AssignImage(CMFCToolBarImages& images, UINT resource) {
+    images.Clear();
+    if (!resource || !images.LoadStr(MAKEINTRESOURCEW(resource), nullptr, TRUE)) return;
+    impl__SetSingleImage_CMFCToolBarImages__QEAAXXZ(&images);
+    images.ConvertTo32Bits();
 }
 
-bool HasImageWell(CMFCToolBarImages* images) {
-    return *reinterpret_cast<void**>(reinterpret_cast<std::byte*>(images) + 0xa0) != nullptr;
-}
-
-void SetApplicationButtonImageResource(void* pThis, std::size_t offset, UINT resourceId) {
-    if (pThis == nullptr) return;
-
-    CMFCToolBarImages* images = ImagesAt(pThis, offset);
-    if (HasImageWell(images)) {
-        impl__Clear_CMFCToolBarImages__QEAAXXZ(images);
-    }
-
-    // Retail passes the low WORD as MAKEINTRESOURCE and ignores LoadStr's
-    // result, then calls SetSingleImage regardless of whether loading worked.
-    const auto* resourceName = reinterpret_cast<const wchar_t*>(
-        static_cast<std::uintptr_t>(resourceId & 0xffffu));
-    (void)impl__LoadStr_CMFCToolBarImages__QEAAHPEB_WPEAUHINSTANCE____H_Z(
-        images, resourceName, nullptr, TRUE);
-    impl__SetSingleImage_CMFCToolBarImages__QEAAXXZ(images);
-}
-
-void SetApplicationButtonBitmap(void* pThis, std::size_t offset, HBITMAP bitmap) {
-    if (pThis == nullptr) return;
-
-    CMFCToolBarImages* images = ImagesAt(pThis, offset);
-    if (HasImageWell(images)) {
-        impl__Clear_CMFCToolBarImages__QEAAXXZ(images);
-    }
-    if (bitmap != nullptr) {
-        (void)impl__AddImage_CMFCToolBarImages__QEAAHPEAUHBITMAP____H_Z(
-            images, bitmap, TRUE);
-        impl__SetSingleImage_CMFCToolBarImages__QEAAXXZ(images);
-    }
+void AssignImage(CMFCToolBarImages& images, HBITMAP image) {
+    images.Clear();
+    if (image && images.AddImage(image, TRUE) >= 0)
+        impl__SetSingleImage_CMFCToolBarImages__QEAAXXZ(&images);
 }
 } // namespace
 
-// The retail factory allocates 0x5a0 bytes, runs the CMFCRibbonButton
-// constructor, installs the derived vftable, and constructs both embedded
-// CMFCToolBarImages objects (RVA 0xd88e0 (mfc140u)). This file has no verified
-// application-button vftable/placement-construction path, so returning a base
-// button or a partially initialized allocation would be incorrect.
+void ApplicationButton::DrawImage(CDC* dc, RibbonImageType type, CRect bounds) {
+    auto* bar = GetTopLevelRibbonBar();
+    auto& images = bar && bar->m_bWindows7Look && windows7Image.IsValid() ? windows7Image : image;
+    if (!images.DrawEx(dc, bounds, 0, 1, 1)) CMFCRibbonButton::DrawImage(dc, type, bounds);
+}
+
+bool ApplicationButton::ShowMenu() {
+    auto* bar = GetTopLevelRibbonBar();
+    if (!bar || !bar->m_pMainCategory || rs::State(this).bIsDisabled) return false;
+    auto* panel = bar->m_pMainCategory->GetPanel(0);
+    if (!panel) return false;
+    if (rs::State(this).pPopupMenu) impl__ClosePopupMenu_CMFCRibbonButton__UEAAXXZ(this);
+    if (panel->IsKindOf(impl__GetThisClass_CMFCRibbonMainPanel__SAPEAUCRuntimeClass__XZ())) {
+        auto* main = static_cast<openmfc::ribbon_bar::MainPanel*>(panel);
+        main->application = this;
+        main->Layout(nullptr, CRect(0, 0, 0, 0));
+    }
+    auto* popup = OpenMfcShowPanelPopup(panel, bar, this, rs::Rect(this));
+    OpenMfcTrackButtonPopup(this, popup);
+    return popup != nullptr;
+}
+
 // Symbol: ?CreateObject@CMFCRibbonApplicationButton@@SAPEAVCObject@@XZ
 extern "C" void* MS_ABI impl__CreateObject_CMFCRibbonApplicationButton__SAPEAVCObject__XZ() {
-    return nullptr;
+    return new ApplicationButton;
 }
 
-// DrawImage at RVA 0xd8c60 (mfc140u) selects between embedded images using
-// the +0x4a8 flag, adjusts the rectangle for image scaling, consults ribbon/
-// global state, and uses toolbar-image drawing helpers. Drawing state and members
-// are not modeled here, so this stays a documented stub.
 // Symbol: ?DrawImage@CMFCRibbonApplicationButton@@MEAAXPEAVCDC@@W4RibbonImageType@CMFCRibbonBaseElement@@VCRect@@@Z
 extern "C" void MS_ABI impl__DrawImage_CMFCRibbonApplicationButton__MEAAXPEAVCDC__W4RibbonImageType_CMFCRibbonBaseElement__VCRect___Z(
-    void* /*pThis*/, CDC* /*pDC*/, int /*imageType*/, const CRect* /*rectImage*/) {
+    ApplicationButton* pThis, CDC* pDC, CMFCRibbonBaseElement::RibbonImageType type, CRect rect) {
+    if (pThis) pThis->DrawImage(pDC, type, rect);
 }
 
-// The ANSI twin's body at RVA 0xd9e40 (mfc140; no Unicode symbol-map entry)
-// clears ribbon key state conditionally, then selects the base-key or popup
-// path and may dispatch a menu message. The popup/key state is not modeled.
 // Symbol: ?OnKey@CMFCRibbonApplicationButton@@MEAAHH@Z
 extern "C" int MS_ABI impl__OnKey_CMFCRibbonApplicationButton__MEAAHH_Z(
-    void* /*pThis*/, int /*bIsMenuKey*/) {
-    return 0;
+    void* pThis, int bIsMenuKey) {
+    auto* button = static_cast<ApplicationButton*>(pThis);
+    auto* bar = button ? button->GetTopLevelRibbonBar() : nullptr;
+    if (!bar) return FALSE;
+    if (!bar->m_nKeyboardNavLevel) {
+        impl__RemoveAllKeys_CMFCRibbonBar__IEAAXXZ(bar);
+        bar->m_nCurrKeyChar = 0;
+    }
+    if (!bar->m_pMainCategory) return impl__OnKey_CMFCRibbonButton__MEAAHH_Z(button, bIsMenuKey);
+    if (button->ShowMenu())
+        ::PostMessageW(rs::State(button).pPopupMenu->GetSafeHwnd(), WM_KEYDOWN, VK_HOME, 0);
+    return FALSE;
 }
 
-// The ANSI twin at RVA 0xd97f0 (mfc140; no Unicode symbol-map entry) gets the
-// parent of the ribbon bar HWND, wraps it with CWnd::FromHandle, and posts
-// WM_SYSCOMMAND/SC_CLOSE. The IAT slots were resolved as USER32 GetParent and
-// PostMessageA; UNICODE selects PostMessageW in this build.
 // Symbol: ?OnLButtonDblClk@CMFCRibbonApplicationButton@@MEAAXVCPoint@@@Z
 extern "C" void MS_ABI impl__OnLButtonDblClk_CMFCRibbonApplicationButton__MEAAXVCPoint___Z(
     void* pThis, long long /*point*/) {
-    auto* ribbonBar = *reinterpret_cast<void**>(static_cast<std::byte*>(pThis) + 0xd8);
-    HWND ribbonHwnd = *reinterpret_cast<HWND*>(static_cast<std::byte*>(ribbonBar) + 0x40);
-    CWnd* parent = impl__FromHandle_CWnd__SAPEAV1_PEAUHWND_____Z(::GetParent(ribbonHwnd));
-    HWND parentHwnd = *reinterpret_cast<HWND*>(reinterpret_cast<std::byte*>(parent) + 0x40);
-    ::PostMessage(parentHwnd, WM_SYSCOMMAND, SC_CLOSE, 0);
+    auto* button = static_cast<ApplicationButton*>(pThis);
+    auto* bar = button ? button->GetTopLevelRibbonBar() : nullptr;
+    if (bar && bar->GetSafeHwnd()) {
+        if (HWND frame = ::GetParent(bar->GetSafeHwnd())) ::PostMessageW(frame, WM_SYSCOMMAND, SC_CLOSE, 0);
+    }
 }
 
-// The ANSI twin at RVA 0xd9830 (mfc140; no Unicode symbol-map entry) tries the
-// main-menu path when the parent bar has a main panel and otherwise delegates
-// to the base button handler. The main-panel/popup state is not modeled.
 // Symbol: ?OnLButtonDown@CMFCRibbonApplicationButton@@MEAAXVCPoint@@@Z
 extern "C" void MS_ABI impl__OnLButtonDown_CMFCRibbonApplicationButton__MEAAXVCPoint___Z(
-    void* /*pThis*/, long long /*point*/) {
+    void* pThis, long long point) {
+    auto* button = static_cast<ApplicationButton*>(pThis);
+    if (button && !button->ShowMenu()) impl__OnLButtonDown_CMFCRibbonButton__MEAAXVCPoint___Z(button, point);
 }
 
-// The ANSI twin at RVA 0xd9ed0 (mfc140; no Unicode symbol-map entry) calls the
-// base SetACCData thunk and always writes role 0x3a and state 0x40100000. It
-// also sets the accessible name from the button text or a fallback string;
-// that CString/fallback path is not represented by the current shadow model.
-// The two scalar fields and the base call are transcribed; name population is
-// an explicit deviation until that string path is modeled.
 // Symbol: ?SetACCData@CMFCRibbonApplicationButton@@MEAAHPEAVCWnd@@AEAVCAccessibilityData@@@Z
 extern "C" int MS_ABI impl__SetACCData_CMFCRibbonApplicationButton__MEAAHPEAVCWnd__AEAVCAccessibilityData___Z(
     void* pThis, CWnd* pWndParent, CAccessibilityData& data) {
-    if (pThis == nullptr) return FALSE;
-    (void)impl__SetACCData_CMFCRibbonButton__UEAAHPEAVCWnd__AEAVCAccessibilityData___Z(
-        reinterpret_cast<CMFCRibbonButton*>(pThis), pWndParent, data);
-    auto* bytes = reinterpret_cast<std::byte*>(&data);
-    *reinterpret_cast<std::uint32_t*>(bytes + 0x30) = 0x3a;
-    *reinterpret_cast<std::int32_t*>(bytes + 0x34) = 0x40100000;
+    if (!pThis) return FALSE;
+    auto* button = static_cast<ApplicationButton*>(pThis);
+    impl__SetACCData_CMFCRibbonButton__UEAAHPEAVCWnd__AEAVCAccessibilityData___Z(button, pWndParent, data);
+    data.m_strAccName = button->GetText();
+    if (data.m_strAccName.IsEmpty()) data.m_strAccName = L"Application menu";
+    data.m_nAccRole = ROLE_SYSTEM_BUTTONMENU;
+    data.m_bAccState = STATE_SYSTEM_HASPOPUP | STATE_SYSTEM_FOCUSABLE;
     return TRUE;
 }
 
-// SetImage(UINT) at RVA 0xd9570 (mfc140; no Unicode symbol-map entry) clears an
-// existing image well, loads the low-WORD resource via LoadStr, and marks it
-// single-image. Retail's conditional ConvertTo32Bits tail also reads global
-// image/color settings and base-button state not modeled here; that tail is an
-// explicit deviation and is not guessed.
 // Symbol: ?SetImage@CMFCRibbonApplicationButton@@QEAAXI@Z
 extern "C" void MS_ABI impl__SetImage_CMFCRibbonApplicationButton__QEAAXI_Z(
     void* pThis, unsigned int resourceId) {
-    SetApplicationButtonImageResource(pThis, 0x270, resourceId);
+    if (pThis) AssignImage(static_cast<ApplicationButton*>(pThis)->image, resourceId);
 }
 
-// SetImage(HBITMAP) at RVA 0xd9610 (mfc140; no Unicode symbol-map entry) clears
-// an existing well, adds a non-null bitmap, and marks it single-image. The
-// conditional ConvertTo32Bits tail is omitted for the same unmodeled settings
-// described above.
 // Symbol: ?SetImage@CMFCRibbonApplicationButton@@QEAAXPEAUHBITMAP__@@@Z
 extern "C" void MS_ABI impl__SetImage_CMFCRibbonApplicationButton__QEAAXPEAUHBITMAP_____Z(
     void* pThis, HBITMAP bitmap) {
-    SetApplicationButtonBitmap(pThis, 0x270, bitmap);
+    if (pThis) AssignImage(static_cast<ApplicationButton*>(pThis)->image, bitmap);
 }
 
-// SetWindows7Image(UINT) at RVA 0xd96b0 (mfc140; no Unicode symbol-map entry)
-// follows the same resource-load/SetSingleImage sequence at the second embedded
-// image object (+0x408). Its conditional ConvertTo32Bits tail is not modeled.
 // Symbol: ?SetWindows7Image@CMFCRibbonApplicationButton@@QEAAXI@Z
 extern "C" void MS_ABI impl__SetWindows7Image_CMFCRibbonApplicationButton__QEAAXI_Z(
     void* pThis, unsigned int resourceId) {
-    SetApplicationButtonImageResource(pThis, 0x408, resourceId);
+    if (pThis) AssignImage(static_cast<ApplicationButton*>(pThis)->windows7Image, resourceId);
 }
 
-// SetWindows7Image(HBITMAP) at RVA 0xd9750 (mfc140; no Unicode symbol-map entry)
-// follows the same bitmap-add sequence at the second embedded image object
-// (+0x408). Its conditional ConvertTo32Bits tail is not modeled.
 // Symbol: ?SetWindows7Image@CMFCRibbonApplicationButton@@QEAAXPEAUHBITMAP__@@@Z
 extern "C" void MS_ABI impl__SetWindows7Image_CMFCRibbonApplicationButton__QEAAXPEAUHBITMAP_____Z(
     void* pThis, HBITMAP bitmap) {
-    SetApplicationButtonBitmap(pThis, 0x408, bitmap);
+    if (pThis) AssignImage(static_cast<ApplicationButton*>(pThis)->windows7Image, bitmap);
 }
 
-// ShowMainMenu (ANSI twin, RVA 0xd9bf0 (mfc140); no Unicode symbol-map entry)
-// creates and positions the popup menu, clones menu items, and stores popup
-// state. Those menu/panel structures and their lifecycle are not modeled.
 // Symbol: ?ShowMainMenu@CMFCRibbonApplicationButton@@IEAAHXZ
 extern "C" int MS_ABI impl__ShowMainMenu_CMFCRibbonApplicationButton__IEAAHXZ(
-    void* /*pThis*/) {
-    return 0;
+    void* pThis) {
+    return pThis && static_cast<ApplicationButton*>(pThis)->ShowMenu();
 }
 
-// accNavigate at RVA 0xd9320 (mfc140u) sets the result VARIANT's vt to
-// VT_EMPTY, requires VT_I4 input, a live parent-bar HWND, NAVDIR_NEXT/PREVIOUS,
-// child ID 0, and a nonzero bar field at +0x14dc. Its success path sets
-// VT_DISPATCH and queries
-// the existing QAToolbar subobject at bar +0x1380 via CCmdTarget
-// ExternalAddRef/GetInterface; it does not create a ribbon-menu object. This
-// file does not model that embedded object's interface path, so keep it stubbed.
 // Symbol: ?accNavigate@CMFCRibbonApplicationButton@@MEAAJJUtagVARIANT@@PEAU2@@Z
 extern "C" long MS_ABI impl__accNavigate_CMFCRibbonApplicationButton__MEAAJJUtagVARIANT__PEAU2__Z(
-    void* /*pThis*/, long /*navDir*/, VARIANT /*varStart*/, VARIANT* /*pvarEnd*/) {
-    return S_FALSE;
+    void* pThis, long navDir, VARIANT varStart, VARIANT* pvarEnd) {
+    if (!pThis || !pvarEnd || varStart.vt != VT_I4) return E_INVALIDARG;
+    auto* button = static_cast<ApplicationButton*>(pThis);
+    auto* bar = button->GetTopLevelRibbonBar();
+    if (bar && (navDir == NAVDIR_NEXT || navDir == NAVDIR_RIGHT)) {
+        ::VariantInit(pvarEnd);
+        pvarEnd->pdispVal = OpenMfcTabsAccessible(bar);
+        if (!pvarEnd->pdispVal) return S_FALSE;
+        pvarEnd->vt = VT_DISPATCH;
+        return S_OK;
+    }
+    return impl__accNavigate_CMFCRibbonBaseElement__UEAAJJUtagVARIANT__PEAU2__Z(button, navDir, varStart, pvarEnd);
 }
 
-// get_accParent at RVA 0xd8470 (mfc140u) rejects a null output, clears it, and
-// returns S_FALSE when no parent ribbon bar/window exists. With a valid bar
-// HWND it gets the bar's accessible dispatch, assigns it only if non-null, and
-// returns S_OK. GetAccessibleDispatch is called through its verified impl__
-// thunk; OpenMFC currently models that helper as returning nullptr.
 // Symbol: ?get_accParent@CMFCRibbonApplicationButton@@MEAAJPEAPEAUIDispatch@@@Z
 extern "C" long MS_ABI impl__get_accParent_CMFCRibbonApplicationButton__MEAAJPEAPEAUIDispatch___Z(
     void* pThis, IDispatch** ppdispParent) {
-    if (ppdispParent == nullptr) return E_INVALIDARG;
-    *ppdispParent = nullptr;
-
-    auto* ribbonBar = *reinterpret_cast<void**>(static_cast<std::byte*>(pThis) + 0xd8);
-    if (ribbonBar == nullptr) return S_FALSE;
-    HWND ribbonHwnd = *reinterpret_cast<HWND*>(static_cast<std::byte*>(ribbonBar) + 0x40);
-    if (ribbonHwnd == nullptr) return S_FALSE;
-
-    *ppdispParent = impl__GetAccessibleDispatch_CMFCRibbonBar__QEAAPEAUIDispatch__XZ(
-        reinterpret_cast<CMFCRibbonBar*>(ribbonBar));
-    return S_OK;
+    if (!pThis || !ppdispParent) return E_INVALIDARG;
+    auto* bar = static_cast<ApplicationButton*>(pThis)->GetTopLevelRibbonBar();
+    *ppdispParent = static_cast<IDispatch*>(impl__GetAccessibleDispatch_CMFCRibbonBar__QEAAPEAUIDispatch__XZ(bar));
+    return *ppdispParent ? S_OK : S_FALSE;
 }
