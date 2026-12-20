@@ -39,6 +39,7 @@
 // GetDHtmlEventMap, slot 7 (+0x38), read off the call site in Invoke.
 
 #include "detail/ManualSmallStubImplementationsSupport.h"
+#include "detail/DHtmlSinkSupport.h"
 
 #include <cerrno>
 #include <cstddef>
@@ -708,4 +709,20 @@ extern "C" long MS_ABI impl__QueryInterface_CDHtmlControlSink__UEAAJAEBU_GUID__P
 extern "C" unsigned long MS_ABI impl__Release_CDHtmlControlSink__UEAAKXZ(void* pThis) {
     (void)pThis;
     return 1;
+}
+
+
+namespace openmfc::dhtml {
+void* AdviseControl(CDHtmlEventSink* handler, IDispatch* control, LPCWSTR name, UINT_PTR adjust) {
+    auto* sink = new S_DHCS{};
+    return impl___0CDHtmlControlSink__QEAA_PEAUIUnknown__PEAVCDHtmlSinkHandler__PEB_W_K_Z(
+        sink, control, handler, name, adjust);
+}
+
+void DestroyControlSink(void* sink) {
+    impl___1CDHtmlControlSink__UEAA_XZ(sink);
+    delete Self(sink);
+}
+
+LPCWSTR ControlName(void* sink) { return Self(sink)->m_szControlId; }
 }

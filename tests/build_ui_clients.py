@@ -18,7 +18,7 @@ SDK_CLIENTS = ('common_dialogs', 'property_sheets', 'internet_files', 'cfilefind
                'animation', 'rich_edit', 'ole_dialogs', 'ole_storage', 'list_positions',
                'settings_store', 'document_templates', 'document_preview', 'user_tools')
 CLIENTS = SDK_CLIENTS + ('docking_stubs', 'frame_stubs', 'propertygrid_stubs', 'ribbon_stubs', 'ribbon_xml',
-                         'global_ribbon_elements_rtti_logic')
+                         'global_ribbon_elements_rtti_logic', 'dhtml_events')
 
 
 def main():

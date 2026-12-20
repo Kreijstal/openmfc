@@ -7,18 +7,6 @@
 #include <mshtmcid.h>
 #include <docobj.h>
 
-// ---------------------------------------------------------------------------
-// Retail layout note (mfc140u, read from the disassembly of the bodies below):
-//   CHtmlView derives from CFormView (afxhtml.h:87), sizeof(CFormView) == 0x160,
-//   then `CWnd m_wndBrowser` at +0x160 (its m_hWnd read at +0x40 inside it) and
-//   `CComPtr<IWebBrowser2> m_pBrowserApp` at +0x248; sizeof == 0x250.
-// This repo's header (include/openmfc/afxwin.h:3664) derives CHtmlView from
-// CView (0xf8) and holds `IWebBrowser2* m_pBrowser` (+0xf8), `CWnd* m_pControlWnd`
-// (+0x100), `BOOL m_bCreated` (+0x108) and a padding array up to 0x250.  The
-// file's existing convention, followed here, is m_pBrowser == retail
-// m_pBrowserApp and m_pControlWnd == &retail m_wndBrowser.  Never re-declare.
-// ---------------------------------------------------------------------------
-
 // Thunks defined elsewhere in the tree (definitions verified by grep).
 extern "C" __int64 MS_ABI impl__Default_CWnd__IEAA_JXZ(CWnd* pThis);                              // core/window/Thunks.cpp
 extern "C" int MS_ABI impl__PreCreateWindow_CView__MEAAHAEAUtagCREATESTRUCTW___Z(CView*, CREATESTRUCTW*); // core/view/CView.cpp
@@ -446,10 +434,7 @@ extern "C" void MS_ABI impl__OnUpdateEditPaste_CHtmlView__IEAAXPEAVCCmdUI___Z(CH
     impl__QueryFormsCommand_CHtmlView__QEAAJKPEAH00_Z(pThis, IDM_PASTE, nullptr, &bEnabled, nullptr);
     if (ui) impl__Enable_CCmdUI__UEAAXH_Z(ui, bEnabled);
 }
-CHtmlView::CHtmlView()
-    : m_pBrowser(nullptr), m_pControlWnd(nullptr), m_bCreated(FALSE) {
-    memset(_htmlview_padding, 0, sizeof(_htmlview_padding));
-}
+CHtmlView::CHtmlView() = default;
 CHtmlView::~CHtmlView() {
     if (m_pBrowser) {
         m_pBrowser->Stop();
@@ -489,7 +474,6 @@ BOOL CHtmlView::Create(LPCTSTR lpszClassName, LPCTSTR lpszWindowName,
     pSite->Release();
 
     m_pBrowser->put_Visible(VARIANT_TRUE);
-    m_bCreated = TRUE;
     return TRUE;
 }
 void CHtmlView::OnDraw(void* /*pDC*/) {
@@ -1302,7 +1286,7 @@ extern "C" void MS_ABI impl__OnSize_CHtmlView__IEAAXIHH_Z(CHtmlView* pThis, unsi
     if (!pThis) return;
     impl__Default_CWnd__IEAA_JXZ(pThis);
 
-    CWnd* pBrowserWnd = pThis->m_pControlWnd;
+    CWnd* pBrowserWnd = pThis->GetControlWindow();
     if (pBrowserWnd && ::IsWindow(pBrowserWnd->m_hWnd)) {
         RECT rect = { 0, 0, 0, 0 };
         ::GetClientRect(pThis->m_hWnd, &rect);

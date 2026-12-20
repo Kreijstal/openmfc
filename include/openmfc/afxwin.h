@@ -4135,7 +4135,7 @@ static_assert(offsetof(CRichEditView, m_xRichEditOleCallback) == 0x2c0);
 //=============================================================================
 // CHtmlView - WebBrowser-based HTML View
 //=============================================================================
-class CHtmlView : public CView {
+class CHtmlView : public CFormView {
     DECLARE_DYNCREATE(CHtmlView)
 public:
     CHtmlView();
@@ -4214,7 +4214,7 @@ public:
 
     // Control access
     IWebBrowser2* GetWebBrowser() const { return m_pBrowser; }
-    CWnd* GetControlWindow() const { return m_pControlWnd; }
+    CWnd* GetControlWindow() const { return const_cast<CWnd*>(&m_wndBrowser); }
 
     // Events (virtual overrides)
     virtual void OnBeforeNavigate2(const wchar_t* lpszURL, DWORD nFlags,
@@ -4248,13 +4248,12 @@ public:
     void OnUpdateEditPaste(CCmdUI* pCmdUI);
 
 public:
-    IWebBrowser2* m_pBrowser;
-    CWnd* m_pControlWnd;
-    BOOL m_bCreated;
-
-protected:
-    char _htmlview_padding[320];
+    CWnd m_wndBrowser;
+    IWebBrowser2* m_pBrowser = nullptr;
 };
+static_assert(sizeof(CHtmlView) == 0x250);
+static_assert(offsetof(CHtmlView, m_wndBrowser) == 0x160);
+static_assert(offsetof(CHtmlView, m_pBrowser) == 0x248);
 
 //=============================================================================
 // CDHtmlDialog - DHTML-based Dialog
@@ -4265,13 +4264,42 @@ protected:
 #define __IHTMLElement_FWD_DEFINED
 struct IHTMLElement;
 #endif
-class CDHtmlDialog : public CDialog {
+// The MSVC multiple-inheritance member pointer in a DHTML map contains
+// a code pointer and a signed adjustment relative to the event sink.
+struct DHtmlEventMapEntry {
+    enum Type { Name, Class, Tag, Element, Control, End };
+    int nType;
+    DISPID dispId;
+    LPCWSTR szName;
+    HRESULT (STDMETHODCALLTYPE *handler)(void*, IHTMLElement*);
+    int thisAdjust;
+};
+static_assert(sizeof(DHtmlEventMapEntry) == 0x20);
+
+class CDHtmlEventSink : public IDispatch {
+public:
+    HRESULT STDMETHODCALLTYPE QueryInterface(REFIID, void**) override;
+    ULONG STDMETHODCALLTYPE AddRef() override;
+    ULONG STDMETHODCALLTYPE Release() override;
+    HRESULT STDMETHODCALLTYPE GetTypeInfoCount(UINT*) override;
+    HRESULT STDMETHODCALLTYPE GetTypeInfo(UINT, LCID, ITypeInfo**) override;
+    HRESULT STDMETHODCALLTYPE GetIDsOfNames(REFIID, LPOLESTR*, UINT, LCID, DISPID*) override;
+    HRESULT STDMETHODCALLTYPE Invoke(DISPID, REFIID, LCID, WORD, DISPPARAMS*, VARIANT*, EXCEPINFO*, UINT*) override;
+    virtual const DHtmlEventMapEntry* GetDHtmlEventMap() = 0;
+    virtual BOOL DHtmlEventHook(HRESULT*, DISPID, DISPPARAMS*, VARIANT*, EXCEPINFO*, UINT*);
+    virtual HRESULT GetDHtmlDocument(IHTMLDocument2**) = 0;
+    int FindDHtmlEventEntry(const DHtmlEventMapEntry*, DISPID, IHTMLElement**);
+};
+
+class CDHtmlDialog : public CDialog, public CDHtmlEventSink {
 public:
     CDHtmlDialog();
     CDHtmlDialog(UINT nIDTemplate, UINT nHtmlResID = 0, CWnd* pParentWnd = nullptr);
     CDHtmlDialog(const wchar_t* lpszTemplateName, const wchar_t* lpszHtmlResID = nullptr,
                  CWnd* pParentWnd = nullptr);
     virtual ~CDHtmlDialog();
+    CRuntimeClass* GetRuntimeClass() const override;
+    const DHtmlEventMapEntry* GetDHtmlEventMap() override;
 
     // Dialog initialization
     virtual BOOL Create(const wchar_t* lpszTemplateName, CWnd* pParentWnd = nullptr) override;
@@ -4311,9 +4339,9 @@ public:
 
     // Event / document access
     long GetEvent(IHTMLEventObj** ppEventObj);
-    HRESULT GetDHtmlDocument(IHTMLDocument2** ppDocument);
+    HRESULT GetDHtmlDocument(IHTMLDocument2** ppDocument) override;
 
-    // IOleDocumentSite / IDocHostUIHandler stubs
+    // IOleDocumentSite / IDocHostUIHandler
     virtual HRESULT GetHostInfo(DOCHOSTUIINFO* pInfo);
     virtual HRESULT GetOptionKeyPath(wchar_t** ppszKey, DWORD dwReserved);
     virtual HRESULT TranslateUrl(DWORD dwTranslate, wchar_t* pchURLIn, wchar_t** ppchURLOut);
@@ -4351,7 +4379,7 @@ public:
 
     // Control access
     IWebBrowser2* GetBrowser() const { return m_pBrowser; }
-    CWnd* GetControlWindow() const { return m_pCtrlWnd; }
+    CWnd* GetControlWindow() const { return const_cast<CWnd*>(&m_wndBrowser); }
 
 protected:
     // CDialog DDX and destroy handlers exported through MSVC ABI wrappers.
@@ -4362,17 +4390,38 @@ protected:
     long Select_FindString(IHTMLSelectElement* pSelect, wchar_t* lpszFind, int bExact);
 
 public:
-    UINT m_nHtmlResID;
-    CString m_strHtmlResID;
-    IWebBrowser2* m_pBrowser;
-    CWnd* m_pCtrlWnd;
-    BOOL m_bCreated;
-    IDispatch* m_pExternalDispatch;
-    DWORD m_dwHostFlags;
-
-protected:
-    char _dhtmldialog_padding[328];
+    struct SinkArray {
+        void** data = nullptr;
+        int size = 0;
+        int capacity = 0;
+        void Add(void* sink);
+        void Clear();
+    };
+    BYTE m_beforeCurrentUrl[8]{};
+    CString m_strCurrentUrl;
+    LPCWSTR m_lpszHtmlResID = nullptr;
+    UINT m_nHtmlResID = 0;
+    IWebBrowser2* m_pBrowser = nullptr;
+    IHTMLDocument2* m_spHtmlDoc = nullptr;
+    BOOL m_bUseHtmlTitle = FALSE;
+    CString m_strTitle;
+    CWnd m_wndBrowser;
+    DWORD m_dwDHtmlEventSinkCookie = 0;
+    SinkArray m_ControlSinks;
+    SinkArray m_SinkedElements;
+    DWORD m_dwHostFlags = DOCHOSTUIFLAG_NO3DBORDER | DOCHOSTUIFLAG_SCROLL_NO;
+    IDispatch* m_pExternalDispatch = nullptr;
 };
+static_assert(sizeof(CDHtmlDialog) == 0x298);
+static_assert(offsetof(CDHtmlDialog, m_strCurrentUrl) == 0x140);
+static_assert(offsetof(CDHtmlDialog, m_pBrowser) == 0x158);
+static_assert(offsetof(CDHtmlDialog, m_spHtmlDoc) == 0x160);
+static_assert(offsetof(CDHtmlDialog, m_wndBrowser) == 0x178);
+static_assert(offsetof(CDHtmlDialog, m_dwDHtmlEventSinkCookie) == 0x260);
+static_assert(offsetof(CDHtmlDialog, m_ControlSinks) == 0x268);
+static_assert(offsetof(CDHtmlDialog, m_SinkedElements) == 0x278);
+static_assert(offsetof(CDHtmlDialog, m_dwHostFlags) == 0x288);
+static_assert(offsetof(CDHtmlDialog, m_pExternalDispatch) == 0x290);
 
 // CDocTemplate - Document template base class
 class CDocTemplate : public CCmdTarget {

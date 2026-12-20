@@ -531,28 +531,6 @@ struct g4_AFX_SIZEPARENTPARAMS {
     BOOL bStretch;
 };
 
-// --- DHtmlEventMapEntry ---------------------------------------------------
-// Layout from MFC's afxdhtml.h:
-//     struct DHtmlEventMapEntry
-//     { DHtmlEventMapEntryType nType; DISPID dispId; LPCTSTR szName;
-//       void (__stdcall CDHtmlSinkHandler::*pfnEventFunc)(); };
-// CDHtmlSinkHandler deliberately has two base classes, so the member pointer
-// is MSVC's multiple-inheritance form {void* pfn; int adj;} padded to 16 --
-// 32 bytes per entry, matching the 0x20 stride of retail's base map
-// (RVA 0x212020).  DHTMLEVENTMAPENTRY_END == 5 (NAME, CLASS, TAG, ELEMENT,
-// CONTROL, END).
-struct g4_DHtmlEventMapEntry {
-    int            nType;
-    long           dispId;
-    const wchar_t* szName;
-    void*          pfnEventFunc;
-    int            nAdjustor;
-    int            nPadding;
-};
-const g4_DHtmlEventMapEntry g4_dhtmlEventMapEmpty[] = {
-    { 5 /*DHTMLEVENTMAPENTRY_END*/, 0, nullptr, nullptr, 0, 0 },
-};
-
 }  // namespace
 
 // g5: MS_ABI is only #defined below this region, so the ODBC field-exchange
@@ -2947,18 +2925,6 @@ extern "C" long MS_ABI impl__GetCommCtrlVersion__YAJPEAK0_Z(unsigned long* p0, u
     }
     ::FreeLibrary(hMod);
     return hr;
-}
-// Symbol: ?GetDHtmlEventMap@@YAPEBUDHtmlEventMapEntry@@XZ
-extern "C" void* MS_ABI impl__GetDHtmlEventMap__YAPEBUDHtmlEventMapEntry__XZ() {
-    // A DHTML event map is a table walked until its DHTMLEVENTMAPENTRY_END
-    // row (END_DHTML_EVENT_MAP in afxdhtml.h emits exactly that terminator),
-    // and retail (RVA 0x212020) returns the address of a static table, never
-    // NULL -- so the honest empty answer is a terminator-only table, not a
-    // null pointer that every walker would dereference.  Retail's own base
-    // map carries one entry plus the terminator, but its handler is an
-    // internal MFC member function with no counterpart here, so only the
-    // terminator is reproduced.
-    return const_cast<g4_DHtmlEventMapEntry*>(g4_dhtmlEventMapEmpty);
 }
 // Symbol: ?IsHelpKey@@YAHPEAUtagMSG@@@Z
 extern "C" int MS_ABI impl__IsHelpKey__YAHPEAUtagMSG___Z(void* /*struct*/* p0) {

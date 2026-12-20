@@ -74,8 +74,6 @@ extern "C" IMAGE_DOS_HEADER __ImageBase;
 
 namespace {
 
-static_assert(offsetof(CHtmlView, m_pBrowser) == 0xf8,
-              "OpenMFC CHtmlView::m_pBrowser (stands in for retail m_pBrowserApp at +0x248)");
 static_assert(sizeof(CHtmlView) == 0x250, "retail CreateObject allocates 0x250 == sizeof(CHtmlView)");
 
 constexpr std::size_t kSizeofCHtmlEditView = 0x250;   // `mov $0x250,%ecx` in CreateObject (RVA 0x27e790)
