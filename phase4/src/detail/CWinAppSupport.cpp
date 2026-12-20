@@ -90,7 +90,6 @@ extern "C" CWnd* MS_ABI impl__AfxGetMainWnd__YAPEAVCWnd__XZ() {
 }
 std::unordered_map<const CCommandLineInfo*, CommandLineInfoState> g_commandLineInfoStates;
 std::unordered_map<const CDocManager*, DocManagerState> g_docManagerStates;
-std::unordered_map<const CRecentFileList*, RecentFileListState> g_recentFileListStates;
 std::unordered_map<const CCmdTarget*, int> g_waitCursorDepth;
 static CRuntimeClass* AFXAPI _openmfc_gb_g_classCDocManager() { return &CObject::classCObject; }
 CRuntimeClass g_classCDocManager = {
@@ -102,27 +101,6 @@ CRuntimeClass g_classCDocManager = {
     nullptr,
     nullptr
 };
-int AppRecentIndexFromCommand(const AppRuntimeState& state, unsigned int idOrIndex) {
-    if (idOrIndex == 0) return -1;
-
-    if (state.maxRecent > 0) {
-        const auto maxRecent = static_cast<unsigned int>(state.maxRecent);
-        if (idOrIndex >= kDefaultRecentFileMenuFirstId) {
-            const unsigned int idx = idOrIndex - kDefaultRecentFileMenuFirstId;
-            if (idx < maxRecent) return static_cast<int>(idx);
-        }
-
-        if (idOrIndex <= maxRecent) {
-            return static_cast<int>(idOrIndex - 1);
-        }
-    }
-
-    if (idOrIndex <= static_cast<unsigned int>(state.recentEntries.size())) {
-        return static_cast<int>(idOrIndex);
-    }
-
-    return -1;
-}
 std::wstring WideValue(const wchar_t* value) {
     return value ? value : L"";
 }
@@ -233,15 +211,6 @@ const wchar_t* FindFileNamePart(const wchar_t* path) {
         }
     }
     return name;
-}
-void AddRecentPath(std::vector<std::wstring>& entries, int maxEntries, const wchar_t* path) {
-    if (path == nullptr || *path == L'\0') return;
-    std::wstring value(path);
-    entries.erase(std::remove(entries.begin(), entries.end(), value), entries.end());
-    entries.insert(entries.begin(), std::move(value));
-    if (maxEntries >= 0 && static_cast<int>(entries.size()) > maxEntries) {
-        entries.resize(static_cast<size_t>(maxEntries));
-    }
 }
 std::vector<std::wstring> TokenizeCommandLine(const wchar_t* cmdLine) {
     std::vector<std::wstring> tokens;

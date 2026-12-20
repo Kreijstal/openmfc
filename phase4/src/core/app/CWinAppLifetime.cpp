@@ -4,6 +4,7 @@
 #include "detail/RegcoreSupport.h"
 #include "detail/AppDocumentManagerState.h"
 #include "detail/CWinAppSupport.h"
+#include "detail/RecentFileList.h"
 #include <cstdlib>
 #include <cwchar>
 #include <initializer_list>
@@ -59,7 +60,7 @@ CWinApp::~CWinApp() {
         ::CoUninitialize();slot<BOOL>(this,0x15c)=FALSE;
     }
     dispose(m_pDocManager,1);
-    dispose(slot<void*>(this,0x118),7);
+    delete m_pRecentFileList;
     dispose(slot<void*>(this,0x120),1);
     if(!impl__AfxGetModuleState__YAPEAVAFX_MODULE_STATE__XZ()->m_bDLL) {
         using namespace openmfc::detail::docmanager;

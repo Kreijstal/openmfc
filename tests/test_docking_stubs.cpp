@@ -275,9 +275,12 @@ void checkRecentFiles(void* pane) {
 
     alignas(8) BYTE storage[0x178]{};
     auto* app = load<void* (*)(void*, LPCWSTR)>("??0CWinApp@@QEAA@PEB_W@Z")(storage, L"Tasks");
-    auto recent = load<void (*)(void*, LPCWSTR)>("?AddToRecentFileList@CWinApp@@UEAAXPEB_W@Z");
-    recent(app, LR"(C:\older.txt)");
-    recent(app, LR"(C:\newer.txt)");
+    load<void (*)(void*, UINT)>("?LoadStdProfileSettings@CWinApp@@IEAAXI@Z")(app, 4);
+    auto* recentList = *reinterpret_cast<void**>(storage + 0x118);
+    CHECK(recentList);
+    auto recent = load<void (*)(void*, LPCWSTR)>("?Add@CRecentFileList@@UEAAXPEB_W@Z");
+    recent(recentList, LR"(C:\older.txt)");
+    recent(recentList, LR"(C:\newer.txt)");
     CHECK(refresh(pane, 0, 1) == 1);
     CHECK(addTask(pane, 0, L"Exit", -1, 101, 0) == 2);
     CHECK(refresh(pane, 0, 4) == 3);

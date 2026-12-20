@@ -5,6 +5,8 @@
 
 #include "detail/CWinAppSupport.h"
 #include "detail/AppProfile.h"
+#include "detail/RecentFileList.h"
+#include "detail/SdkVirtual.h"
 #include "openmfc/afxstat_.h"
 #include "detail/RegcoreSupport.h"
 #include <cstdlib>
@@ -79,17 +81,20 @@ extern "C" int MS_ABI impl__ProcessShellCommand_CWinApp__QEAAHAEAVCCommandLineIn
 // Symbol: ?LoadStdProfileSettings@CWinApp@@IEAAXI@Z
 extern "C" void MS_ABI impl__LoadStdProfileSettings_CWinApp__IEAAXI_Z(CWinApp* pThis, unsigned int nMaxMRU) {
     if (!pThis) return;
-    AppRuntimeState& state = g_appRuntimeStates[pThis];
-    state.maxRecent = nMaxMRU;
-    if (state.recentEntries.size() > nMaxMRU) {
-        state.recentEntries.resize(nMaxMRU);
+    if (nMaxMRU && !(pThis->m_dwPolicies & 0x20)) {
+        auto* list = new CRecentFileList(0, L"Recent File List", L"File%d", nMaxMRU, 30);
+        delete pThis->m_pRecentFileList;
+        pThis->m_pRecentFileList = list;
+        list->ReadList();
     }
+    const auto read = openmfc::detail::sdk::Callback(pThis, 0x108, impl__GetProfileIntW_CWinApp__UEAAIPEB_W0H_Z);
+    pThis->m_nNumPreviewPages = read(pThis, L"Settings", L"PreviewPages", 0);
 }
 // Symbol: ?AddToRecentFileList@CWinApp@@UEAAXPEB_W@Z
 extern "C" void MS_ABI impl__AddToRecentFileList_CWinApp__UEAAXPEB_W_Z(CWinApp* pThis, const wchar_t* pathName) {
-    if (!pThis) return;
-    AppRuntimeState& state = g_appRuntimeStates[pThis];
-    AddRecentPath(state.recentEntries, static_cast<int>(state.maxRecent), pathName);
+    if (!pathName) AfxThrowInvalidArgException();
+    if (pThis && pThis->m_pRecentFileList)
+        pThis->m_pRecentFileList->Add(pathName, pThis->m_pszAppID);
 }
 // Symbol: ?DelRegTree@CWinApp@@QEAAJPEAUHKEY__@@AEBV?$CStringT@_WV?$StrTraitMFC_DLL@_WV?$ChTraitsCRT@_W@ATL@@@@@ATL@@PEAVCAtlTransactionManager@4@@Z
 extern "C" long MS_ABI impl__DelRegTree_CWinApp__QEAAJPEAUHKEY____AEBV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL__PEAVCAtlTransactionManager_4__Z(
@@ -175,25 +180,20 @@ extern "C" void MS_ABI impl__OnFileOpen_CWinApp__IEAAXXZ(CWinApp* pThis) {
 }
 // Symbol: ?OnOpenRecentFile@CWinApp@@IEAAHI@Z
 extern "C" int MS_ABI impl__OnOpenRecentFile_CWinApp__IEAAHI_Z(CWinApp* pThis, unsigned int index) {
-    if (!pThis) return FALSE;
-    const auto& entries = g_appRuntimeStates[pThis].recentEntries;
-    const AppRuntimeState& state = g_appRuntimeStates[pThis];
-    const int resolved = AppRecentIndexFromCommand(state, index);
-    if (resolved < 0 || static_cast<size_t>(resolved) >= entries.size()) return FALSE;
-    return OpenWithTemplates(state.templates, entries[static_cast<size_t>(resolved)].c_str(), TRUE) != nullptr;
+    const UINT item = index - kDefaultRecentFileMenuFirstId;
+    auto* list = pThis ? pThis->m_pRecentFileList : nullptr;
+    if (!list || item >= static_cast<UINT>(list->m_nSize)) AfxThrowInvalidArgException();
+    const auto open = openmfc::detail::sdk::Callback(
+        pThis, 0x158, impl__OpenDocumentFile_CWinApp__UEAAPEAVCDocument__PEB_W_Z);
+    CString path = list->m_arrNames[item];
+    if (!open(pThis, path.GetString())) list->Remove(item);
+    return TRUE;
 }
 // Symbol: ?OnUpdateRecentFileMenu@CWinApp@@IEAAXPEAVCCmdUI@@@Z
 extern "C" void MS_ABI impl__OnUpdateRecentFileMenu_CWinApp__IEAAXPEAVCCmdUI___Z(CWinApp* pThis, CCmdUI* pCmdUI) {
-    if (!pThis || !pCmdUI) return;
-    const auto& entries = g_appRuntimeStates[pThis].recentEntries;
-    const AppRuntimeState& state = g_appRuntimeStates[pThis];
-    const int index = AppRecentIndexFromCommand(state, pCmdUI->m_nID);
-    if (index < 0 || static_cast<size_t>(index) >= entries.size()) {
-        pCmdUI->Enable(FALSE);
-        return;
-    }
-    pCmdUI->SetText(entries[static_cast<size_t>(index)].c_str());
-    pCmdUI->Enable(TRUE);
+    if (!pCmdUI) AfxThrowInvalidArgException();
+    if (pThis && pThis->m_pRecentFileList) pThis->m_pRecentFileList->UpdateMenu(pCmdUI);
+    else pCmdUI->Enable(FALSE);
 }
 // Symbol: ?GetRuntimeClass@CWinApp@@UEBAPEAUCRuntimeClass@@XZ
 extern "C" CRuntimeClass* MS_ABI impl__GetRuntimeClass_CWinApp__UEBAPEAUCRuntimeClass__XZ(const CWinApp*) {
@@ -498,12 +498,10 @@ extern "C" int MS_ABI impl__RunEmbedded_CWinApp__QEAAHXZ(CWinApp* pThis) {
 // Symbol: ?SaveStdProfileSettings@CWinApp@@IEAAXXZ
 extern "C" void MS_ABI impl__SaveStdProfileSettings_CWinApp__IEAAXXZ(CWinApp* pThis) {
     if (!pThis) return;
-    auto& state = g_appRuntimeStates[pThis];
-    if (state.maxRecent == 0) state.maxRecent = 4;
-    impl__WriteProfileInt_CWinApp__UEAAHPEB_W0H_Z(pThis, L"Settings", L"MaxRecentDocs", static_cast<int>(state.maxRecent));
-    for (unsigned int i = 0; i < state.maxRecent && i < state.recentEntries.size(); ++i) {
-        std::wstring key = L"RecentFile" + std::to_wstring(i + 1);
-        impl__WriteProfileStringW_CWinApp__UEAAHPEB_W00_Z(pThis, L"Settings", key.c_str(), state.recentEntries[i].c_str());
+    if (pThis->m_pRecentFileList) pThis->m_pRecentFileList->WriteList();
+    if (pThis->m_nNumPreviewPages) {
+        const auto write = openmfc::detail::sdk::Callback(pThis, 0x110, impl__WriteProfileInt_CWinApp__UEAAHPEB_W0H_Z);
+        write(pThis, L"Settings", L"PreviewPages", pThis->m_nNumPreviewPages);
     }
 }
 // Symbol: ?SelectPrinter@CWinApp@@QEAAXPEAX0H@Z

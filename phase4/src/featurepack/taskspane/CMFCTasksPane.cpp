@@ -9,6 +9,8 @@
 #include "detail/CMFCCaptionMenuButtonSupport.h"
 #include "detail/MfccoreSupport.h"
 #include "detail/CWinAppSupport.h"
+#include "detail/RecentFileList.h"
+#include "detail/SdkVirtual.h"
 #include "detail/CMFCTasksPaneTaskGroupSupport.h"     // S_Cmfctaskspanetaskgroup (retail group record)
 #include "detail/CMFCTasksPaneTaskSupport.h"          // S_Cmfctaskspanetask (retail task record)
 #include "detail/CMFCTasksPanePropertyPageSupport.h"  // S_Cmfctaskspanepropertypage (retail page record)
@@ -73,7 +75,6 @@
 //   featurepack/taskspane/CMFCTasksPaneToolBar.cpp  UpdateButtons
 //   featurepack/taskspane/CMFCTasksPaneTask.cpp / CMFCTasksPanePropertyPage.cpp
 //                                       SetACCData overrides (vtable slot 5)
-class CRecentFileList;   // only ever passed through (core/app/CRecentFileList.cpp keeps its state in a side table)
 extern "C" CObject* MS_ABI impl__RemoveHead_CObList__QEAAPEAVCObject__XZ(CObList* pThis);
 extern "C" CWnd* MS_ABI impl__FromHandle_CWnd__SAPEAV1_PEAUHWND_____Z(HWND hWnd);
 extern "C" CWnd* MS_ABI impl__FromHandlePermanent_CWnd__SAPEAV1_PEAUHWND_____Z(HWND hWnd);
@@ -127,8 +128,6 @@ extern "C" void* MS_ABI impl__FindButtonByHit_CDockablePane__IEBAPEAVCMFCCaption
 extern "C" int MS_ABI impl__DestroyMenu_CMenu__QEAAHXZ(CMenu* pThis);
 extern "C" int MS_ABI impl__Attach_CMenu__QEAAHPEAUHMENU_____Z(CMenu* pThis, HMENU hMenu);
 extern "C" void MS_ABI impl__OnSize_CBasePane__IEAAXIHH_Z(CBasePane* pThis, unsigned int nType, int cx, int cy);
-extern "C" int MS_ABI impl__GetDisplayName_CRecentFileList__UEBAHAEAV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL__HPEB_WHH_Z(
-    const CRecentFileList* pThis, CString* stringOut, int index, const wchar_t* curDir, int nCurDir, int bAtLeastName);
 extern "C" int MS_ABI impl__GetMRUFileName_CMFCTasksPane__MEAAHPEAVCRecentFileList__HAEAV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL___Z(
     CMFCTasksPane* pThis, CRecentFileList* pRecentFileList, int nIndex, CString& strName);
 // Added by the setter/layout batch.  Every one of these is defined either
@@ -1651,13 +1650,14 @@ extern "C" int MS_ABI impl__AddMRUFilesList_CMFCTasksPane__QEAAHHH_Z(CMFCTasksPa
         ForgetTask(View(pThis), task);
         DeleteViaVtable(task);
     }
-    auto app = g_appRuntimeStates.find(AfxGetApp());
-    if (app != g_appRuntimeStates.end()) {
-        const auto& entries = app->second.recentEntries;
-        for (int i = 0; i < nMaxFiles && i < 16 && static_cast<size_t>(i) < entries.size(); ++i) {
-            wchar_t title[513]{};
-            if (entries[i].empty() || ::GetFileTitleW(entries[i].c_str(), title, 512) != 0) continue;
-            auto* task = NewTask(group, title, -1, kDefaultRecentFileMenuFirstId + i, 0, nullptr, FALSE, 0);
+    auto* app = AfxGetApp();
+    if (auto* list = app ? app->m_pRecentFileList : nullptr) {
+        const auto fileName = openmfc::detail::sdk::Callback(
+            pThis, 0x7b8, impl__GetMRUFileName_CMFCTasksPane__MEAAHPEAVCRecentFileList__HAEAV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL___Z);
+        for (int i = 0; i < nMaxFiles && i < list->m_nSize; ++i) {
+            CString title;
+            if (!fileName(pThis, list, i, title)) continue;
+            auto* task = NewTask(group, title.GetString(), -1, kDefaultRecentFileMenuFirstId + i, 0, nullptr, FALSE, 0);
             if (!task) break;
             auto* object = reinterpret_cast<CObject*>(task);
             if (before) tasks->InsertBefore(PosFromNode(before), object);
@@ -2305,40 +2305,18 @@ extern "C" int MS_ABI impl__GetGroupLocation_CMFCTasksPane__QEBAHPEAVCMFCTasksPa
     return FALSE;
 }
 
-// CMFCTasksPane::GetMRUFileName(CRecentFileList* pRecentFileList, int nIndex,
-// CString& strName) -- transcribed from mfc140u RVA 0x147e20:
-//   if (pRecentFileList == NULL || nIndex < 0 || nIndex >= pRecentFileList->m_nSize)
-//       AfxThrowInvalidArgException();                             // m_nSize at +0x8
-//   if (pRecentFileList->m_arrNames[nIndex].IsEmpty()) return FALSE;   // m_arrNames at +0x10
-//   TCHAR buf[513]; memset(buf, 0, sizeof buf);
-//   if (::GetFileTitle(m_arrNames[nIndex], buf, 512) != 0) return FALSE;   // 0x14be14 = COMDLG32
-//                                           // delay-load stub (LoadLibrary "Comdlg32" + GetProcAddress)
-//   strName = buf; return TRUE;
-// Deviation (storage only): OpenMFC's CRecentFileList keeps its entries in a
-// side table (core/app/CRecentFileList.cpp), not in a retail m_arrNames array,
-// so the full path is fetched through the exported GetDisplayName thunk, whose
-// OpenMFC body returns the stored path verbatim when its last argument is
-// non-zero and FALSE for an out-of-range index.
 // Symbol: ?GetMRUFileName@CMFCTasksPane@@MEAAHPEAVCRecentFileList@@HAEAV?$CStringT@_WV?$StrTraitMFC_DLL@_WV?$ChTraitsCRT@_W@ATL@@@@@ATL@@@Z
 extern "C" int MS_ABI impl__GetMRUFileName_CMFCTasksPane__MEAAHPEAVCRecentFileList__HAEAV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL___Z(
     CMFCTasksPane* pThis, CRecentFileList* pRecentFileList, int nIndex, CString& strName)
 {
-    (void)pThis;
-    if (pRecentFileList == nullptr || nIndex < 0) {
+    if (!pRecentFileList || nIndex < 0 || nIndex >= pRecentFileList->m_nSize) {
         impl__AfxThrowInvalidArgException__YAXXZ();
         return FALSE;
     }
-    CString strPath;
-    if (!impl__GetDisplayName_CRecentFileList__UEBAHAEAV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL__HPEB_WHH_Z(
-            pRecentFileList, &strPath, nIndex, L"", 0, TRUE)) {
-        impl__AfxThrowInvalidArgException__YAXXZ();
-        return FALSE;
-    }
-    if (strPath.IsEmpty()) return FALSE;
-    wchar_t buf[513];
-    std::memset(buf, 0, sizeof(buf));
-    if (::GetFileTitleW(static_cast<const wchar_t*>(strPath), buf, 512) != 0) return FALSE;
-    strName = buf;
+    const auto& path = pRecentFileList->m_arrNames[nIndex];
+    wchar_t title[513]{};
+    if (path.IsEmpty() || ::GetFileTitleW(path.GetString(), title, 512) != 0) return FALSE;
+    strName = title;
     return TRUE;
 }
 

@@ -9,7 +9,6 @@ struct AFX_MODULE_STATE;
 // App Core Implementation (CWinApp, CWinThread)
 //
 // Implements core application and thread classes.
-// Currently stubs to satisfy linker dependencies.
 
 // Define OPENMFC_APPCORE_IMPL to use extern declarations instead of inline stubs
 #define OPENMFC_APPCORE_IMPL
@@ -334,21 +333,8 @@ struct DocManagerState {
 } } }
 
 namespace openmfc { namespace detail { namespace cwinapp {
-struct RecentFileListState {
-    UINT start = 0;
-    int maxEntries = 0;
-    int maxDisplayLen = 0;
-    std::wstring section;
-    std::wstring entryFormat;
-    std::vector<std::wstring> entries;
-};
-} } }
-
-namespace openmfc { namespace detail { namespace cwinapp {
 struct AppRuntimeState {
     std::vector<CDocTemplate*> templates;
-    std::vector<std::wstring> recentEntries;
-    unsigned int maxRecent = 4;
     unsigned char dataRecoveryHandler{};
     std::unordered_map<std::wstring, unsigned int> profileInts;
     std::unordered_map<std::wstring, std::wstring> profileStrings;
@@ -372,9 +358,6 @@ extern std::unordered_map<const CCommandLineInfo*, CommandLineInfoState> g_comma
 } } }
 namespace openmfc { namespace detail { namespace cwinapp {
 extern std::unordered_map<const CDocManager*, DocManagerState> g_docManagerStates;
-} } }
-namespace openmfc { namespace detail { namespace cwinapp {
-extern std::unordered_map<const CRecentFileList*, RecentFileListState> g_recentFileListStates;
 } } }
 namespace openmfc { namespace detail { namespace cwinapp {
 extern std::unordered_map<const CWinApp*, AppRuntimeState> g_appRuntimeStates;
@@ -419,9 +402,6 @@ namespace openmfc { namespace detail { namespace cwinapp {
 constexpr unsigned int kDefaultRecentFileMenuFirstId = 0xE110;
 } } }
 
-namespace openmfc { namespace detail { namespace cwinapp {
-int AppRecentIndexFromCommand(const AppRuntimeState& state, unsigned int idOrIndex);
-} } }
 
 namespace openmfc { namespace detail { namespace cwinapp {
 std::wstring WideValue(const wchar_t* value);
@@ -467,9 +447,6 @@ namespace openmfc { namespace detail { namespace cwinapp {
 const wchar_t* FindFileNamePart(const wchar_t* path);
 } } }
 
-namespace openmfc { namespace detail { namespace cwinapp {
-void AddRecentPath(std::vector<std::wstring>& entries, int maxEntries, const wchar_t* path);
-} } }
 
 namespace openmfc { namespace detail { namespace cwinapp {
 std::vector<std::wstring> TokenizeCommandLine(const wchar_t* cmdLine);

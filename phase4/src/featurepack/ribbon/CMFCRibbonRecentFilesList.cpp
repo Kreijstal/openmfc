@@ -1,5 +1,6 @@
 #define OPENMFC_APPCORE_IMPL
 #include "detail/CWinAppSupport.h"
+#include "detail/RecentFileList.h"
 #include "detail/RibbonElementSideState.h"
 
 #include <memory>
@@ -124,14 +125,10 @@ using RecentButton = RecentEntry<CMFCRibbonButton>;
 static_assert(sizeof(RecentButton) == 0x270 && sizeof(RecentLabel) == 0x270);
 static_assert(offsetof(RecentButton, text) == 0xa0 && offsetof(RecentLabel, command) == 0x118);
 
-std::wstring MenuText(size_t index, const std::wstring& path, const std::wstring& directory) {
+std::wstring MenuText(size_t index, LPCWSTR name) {
     std::wstring label = std::to_wstring(index + 1);
     label.insert(label.size() - 1, 1, L'&');
     label.push_back(L' ');
-    const auto* name = FindFileNamePart(path.c_str());
-    const size_t prefix = name - path.c_str();
-    if (prefix != directory.size() || _wcsnicmp(directory.c_str(), path.c_str(), prefix))
-        name = path.c_str();
     for (; *name; ++name) {
         if (*name == L'&') label.push_back(L'&');
         label.push_back(*name);
@@ -162,8 +159,9 @@ extern "C" void MS_ABI impl__FillList_CMFCRibbonRecentFilesList__QEAAXXZ(CMFCRib
         button.release();
     };
     add(std::make_unique<RecentLabel>(0, group->GetText().GetString()));
-    const auto app = g_appRuntimeStates.find(AfxGetApp());
-    if (app == g_appRuntimeStates.end()) return;
+    const auto* app = AfxGetApp();
+    const auto* list = app ? app->m_pRecentFileList : nullptr;
+    if (!list) return;
 
     std::wstring directory;
     DWORD length = ::GetCurrentDirectoryW(0, nullptr);
@@ -173,10 +171,10 @@ extern "C" void MS_ABI impl__FillList_CMFCRibbonRecentFilesList__QEAAXXZ(CMFCRib
         directory.resize(copied < length ? copied : 0);
         if (!directory.empty() && directory.back() != L'\\') directory += L'\\';
     }
-    const auto& paths = app->second.recentEntries;
-    for (size_t i = 0; i < paths.size() && i < 16; ++i) {
-        if (paths[i].empty()) continue;
-        auto label = MenuText(i, paths[i], directory);
+    for (int i = 0; i < list->m_nSize; ++i) {
+        CString name;
+        if (!list->GetDisplayName(name, i, directory.c_str(), static_cast<int>(directory.size()), TRUE)) continue;
+        auto label = MenuText(i, name.GetString());
         add(std::make_unique<RecentButton>(kDefaultRecentFileMenuFirstId + static_cast<UINT>(i), label.c_str()));
     }
 }

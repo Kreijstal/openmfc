@@ -979,9 +979,12 @@ void CheckRecentFiles() {
     CHECK(field<INT_PTR>(list, 0x190) == 1 && !find(list, 0xe110));
     alignas(8) BYTE storage[0x178]{};
     auto* app = method<void*(void*, LPCWSTR)>("??0CWinApp@@QEAA@PEB_W@Z")(storage, L"History");
-    auto add = method<void(void*, LPCWSTR)>("?AddToRecentFileList@CWinApp@@UEAAXPEB_W@Z");
-    add(app, LR"(C:\logs\File.txt)");
-    add(app, LR"(C:\work\Just&Me.txt)");
+    method<void(void*, UINT)>("?LoadStdProfileSettings@CWinApp@@IEAAXI@Z")(app, 4);
+    auto* recentList = *reinterpret_cast<void**>(storage + 0x118);
+    CHECK(recentList);
+    auto add = method<void(void*, LPCWSTR)>("?Add@CRecentFileList@@UEAAXPEB_W@Z");
+    add(recentList, LR"(C:\logs\File.txt)");
+    add(recentList, LR"(C:\work\Just&Me.txt)");
     fill(list);
     CHECK(field<INT_PTR>(list, 0x190) == 3);
     auto** items = field<void**>(list, 0x188);
@@ -1008,7 +1011,7 @@ void CheckRecentFiles() {
     CHECK(PeekMessageW(&msg, owner, WM_COMMAND, WM_COMMAND, PM_REMOVE) && msg.wParam == 0xe110);
     SIZE measured{};
     CHECK(size(list, &measured, nullptr) == &measured && measured.cx == 300 && measured.cy > 24);
-    add(app, LR"(C:\logs\File.txt)");
+    add(recentList, LR"(C:\logs\File.txt)");
     fill(list);
     CHECK(field<INT_PTR>(list, 0x190) == 3);
     CHECK(!wcscmp(field<LPCWSTR>(find(list, 0xe110), 0xa0), LR"(&1 C:\logs\File.txt)"));

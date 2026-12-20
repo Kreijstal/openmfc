@@ -168,6 +168,9 @@
 class CWnd;
 class CWinThread;
 class CWinApp;
+class CRecentFileList;
+class CDataRecoveryHandler;
+class CCommandLineInfo;
 class CDC;
 class CMenu; // Added forward declaration
 class CDataExchange;
@@ -1871,10 +1874,31 @@ public:
     const wchar_t* m_pszHelpFilePath;      // +0xd0
     const wchar_t* m_pszProfileName;       // +0xd8
     int m_eHelpType;                       // +0xe0
-protected:
-    unsigned char _winapp_padding[0x178-0xe4];
-
+    HGLOBAL m_hDevMode;                    // +0xe8
+    HGLOBAL m_hDevNames;
+    DWORD m_dwPromptContext;
+    HINSTANCE m_hLangResourceDLL;          // +0x100
+    int m_nWaitCursorCount;
+    HCURSOR m_hcurWaitCursorRestore;
+    CRecentFileList* m_pRecentFileList;    // +0x118
+    CDataRecoveryHandler* m_pDataRecoveryHandler;
+    CCommandLineInfo* m_pCmdInfo;
+    ATOM m_atomApp, m_atomSystemTopic;     // +0x130
+    UINT m_nNumPreviewPages;
+    size_t m_nSafetyPoolSize;
+    void (AFXAPI* m_lpfnDaoTerm)();
+    DWORD m_dwPolicies = 0;                // +0x148
+    DWORD m_dwRestartManagerSupportFlags;
+    int m_nAutosaveInterval;
+    BOOL m_bTaskbarInteractionEnabled;
+    BOOL m_bIsWindows7;
+    BOOL m_bComInitialized;
+    BOOL m_bTaskBarInterfacesAvailable;
+    IUnknown* m_pTaskbarList;              // +0x168
+    IUnknown* m_pTaskbarList3;
 };
+static_assert(sizeof(CWinApp) == 0x178 && offsetof(CWinApp, m_pRecentFileList) == 0x118);
+static_assert(offsetof(CWinApp, m_dwPolicies) == 0x148 && offsetof(CWinApp, m_pTaskbarList3) == 0x170);
 
 // IMPLEMENT_DYNAMIC(CWinApp, CWinThread) moved to appcore.cpp
 
