@@ -3,6 +3,7 @@
 #include "detail/ModuleThreadStateSupport.h"
 #include "detail/RegcoreSupport.h"
 #include "detail/AppDocumentManagerState.h"
+#include "detail/CWinAppSupport.h"
 #include <cstdlib>
 #include <cwchar>
 #include <initializer_list>
@@ -77,6 +78,8 @@ CWinApp::~CWinApp() {
     std::free(const_cast<wchar_t*>(m_pszExeName));
     std::free(const_cast<wchar_t*>(m_pszHelpFilePath));
     std::free(const_cast<wchar_t*>(m_pszProfileName));
+    // Do not leak profile data or recent files into a later app at this address.
+    g_appRuntimeStates.erase(this);
     m_hThread=nullptr;
 }
 // Symbol: ??0CWinApp@@QEAA@PEB_W@Z

@@ -5,11 +5,17 @@
 #include "detail/ModuleThreadStateSupport.h"
 #include "detail/RegcoreSupport.h"
 #include "detail/AppDocumentManagerState.h"
+#include "detail/CWinAppSupport.h"
 #include <cstdio>
 #include <cstring>
 #include <cstdlib>
 #include <vector>
 #include <exception>
+
+// This client exercises lifetime without linking the profile string APIs.
+namespace openmfc::detail::cwinapp {
+std::unordered_map<const CWinApp*, AppRuntimeState> g_appRuntimeStates;
+}
 
 extern "C" {
 CWinThread* MS_ABI impl___0CWinThread__QEAA_XZ(CWinThread*);
@@ -320,6 +326,7 @@ static void applications(const API& api,HMODULE image,bool source) {
         state->m_pCurrentWinThread=other;
         check(api.current()==other,"current-thread lookup does not fall back to the registered application");
         if(source) {
+            g_appRuntimeStates[appObject].recentEntries.emplace_back(L"report.txt");
             check(AfxGetApp()==appObject,"public application lookup remains independent of the current worker thread");
             auto instance=module->m_hCurrentInstanceHandle,resource=module->m_hCurrentResourceHandle;
             module->m_hCurrentInstanceHandle=reinterpret_cast<HINSTANCE>(UINT_PTR(0x34560000));
@@ -339,6 +346,7 @@ static void applications(const API& api,HMODULE image,bool source) {
             Patch close(image,"CloseHandle",reinterpret_cast<void*>(&closeHandle));
             field<void*>(appObject,0)=reinterpret_cast<void*>(UINT_PTR(0xdeadbeef));
             api.appDestroy(appObject);
+            if (source) check(!g_appRuntimeStates.count(appObject), "application destruction clears recent files");
         }
         check(closes==0,"application teardown relinquishes its pseudo handle before base cleanup");
         check(state->m_pCurrentWinThread==((pass&1) ? other:nullptr),"application teardown preserves replacement thread registration");
