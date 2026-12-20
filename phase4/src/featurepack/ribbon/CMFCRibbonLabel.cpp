@@ -4,56 +4,87 @@
 #define OPENMFC_APPCORE_IMPL
 
 #include "detail/MfccoreSupport.h"
+#include "detail/RibbonTextControls.h"
+
+namespace rs = openmfc::ribbon_side;
+extern "C" void MS_ABI impl__OnAfterChangeRect_CMFCRibbonBaseElement__UEAAXPEAVCDC___Z(
+    CMFCRibbonBaseElement*, CDC*);
+extern "C" void MS_ABI impl__OnCalcTextSize_CMFCRibbonLabel__MEAAXPEAVCDC___Z(CMFCRibbonLabel*, CDC*);
 
 extern "C" int MS_ABI impl__SetACCData_CMFCRibbonBaseElement__UEAAHPEAVCWnd__AEAVCAccessibilityData___Z(
     CMFCRibbonBaseElement* pThis, CWnd* pParentWnd, CAccessibilityData& data);
 
-CMFCRibbonLabel::CMFCRibbonLabel() { memset(_pad, 0, sizeof(_pad)); }
-CMFCRibbonLabel::~CMFCRibbonLabel() {}
-// Retail mfc140u RVA 0x10eb30 reads/writes label/button members at +0x180,
-// +0x184, +0x190, and +0x194, then dispatches a virtual at vtable+0x310.
-// CMFCRibbonLabel is currently modeled as a direct CMFCRibbonBaseElement with
-// only 32 bytes of derived padding, not the retail CMFCRibbonButton layout, so
-// those offsets are not safe to access here.
+CMFCRibbonLabel::CMFCRibbonLabel() = default;
+CMFCRibbonLabel::CMFCRibbonLabel(const wchar_t* text, BOOL multiline)
+    : CMFCRibbonButton(0, text) {
+    rs::State(this).bIsAlwaysLarge = multiline;
+}
+CMFCRibbonLabel::~CMFCRibbonLabel() = default;
 // Symbol: ?GetIntermediateSize@CMFCRibbonLabel@@MEAA?AVCSize@@PEAVCDC@@@Z
-extern "C" void MS_ABI impl__GetIntermediateSize_CMFCRibbonLabel__MEAA_AVCSize__PEAVCDC___Z(
-    CSize* pRet, CMFCRibbonLabel* pThis, CDC* pDC) {
-    (void)pRet;
-    (void)pThis;
-    (void)pDC;
+extern "C" CSize* MS_ABI impl__GetIntermediateSize_CMFCRibbonLabel__MEAA_AVCSize__PEAVCDC___Z(
+    CMFCRibbonLabel* pThis, CSize* pRet, CDC* pDC) {
+    if (!pThis || !pRet) return nullptr;
+    impl__OnCalcTextSize_CMFCRibbonLabel__MEAAXPEAVCDC___Z(pThis, pDC);
+    const bool menu = rs::State(pThis).pParentMenu != nullptr;
+    *pRet = CSize(pThis->m_labelSize.cx + (menu ? 6 : 4),
+                  pThis->m_labelSize.cy + (menu ? 6 : 8));
+    return pRet;
 }
 
-// This export is present in the mfc140u ordinal map, but --u has no resolved
-// RVA for it. Its ANSI-twin body at RVA 0x10ac0 (mfc140) reads +0xb8, tests the
-// pointee field at -0x10, and conditionally dispatches through vtable+0x368.
-// Function bodies are byte-identical across the two images; +0xb8 is outside
-// the current label layout, so that behavior cannot safely be accessed here.
 // Symbol: ?OnAfterChangeRect@CMFCRibbonLabel@@MEAAXPEAVCDC@@@Z
 extern "C" void MS_ABI impl__OnAfterChangeRect_CMFCRibbonLabel__MEAAXPEAVCDC___Z(
     CMFCRibbonLabel* pThis, CDC* pDC) {
-    (void)pThis;
-    (void)pDC;
+    impl__OnAfterChangeRect_CMFCRibbonBaseElement__UEAAXPEAVCDC___Z(pThis, pDC);
 }
 
-// Retail mfc140u RVA 0x10e990 reads unmodeled base/button state (including
-// +0x164, +0xe0, and +0x180/+0x184) and performs CDC text measurement using a
-// temporary string buffer. The clean-room label/button layout is unavailable.
 // Symbol: ?OnCalcTextSize@CMFCRibbonLabel@@MEAAXPEAVCDC@@@Z
 extern "C" void MS_ABI impl__OnCalcTextSize_CMFCRibbonLabel__MEAAXPEAVCDC___Z(
     CMFCRibbonLabel* pThis, CDC* pDC) {
-    (void)pThis;
-    (void)pDC;
+    if (!pThis) return;
+    auto& size = pThis->m_labelSize;
+    size = rs::ControlTextSize(pThis, pDC);
+    const auto& state = rs::State(pThis);
+    HDC dc = pDC ? pDC->GetSafeHdc() : nullptr;
+    if (!dc || !state.bIsAlwaysLarge || state.pParentMenu || !size.cx) return;
+
+    // Find a narrow column that fits the caption in at most two lines.
+    auto text = pThis->GetText();
+    const int height = size.cy * 2;
+    for (int width = 10; width < 200; width += 10) {
+        RECT bounds{0, 0, width, 0};
+        ::DrawTextW(dc, text.GetString(), text.GetLength(), &bounds,
+                    DT_CALCRECT | DT_WORDBREAK | DT_NOPREFIX);
+        if (bounds.bottom <= height && bounds.right >= bounds.bottom) {
+            size = CSize(bounds.right, bounds.bottom);
+            break;
+        }
+    }
 }
 
-// Retail mfc140u RVA 0x10e770 reads the label rectangle at +0xc8 and other
-// unmodeled button fields, then performs a multi-path CDC drawing operation.
-// The class declaration does not provide the retail layout needed to do this
-// without out-of-bounds accesses.
 // Symbol: ?OnDraw@CMFCRibbonLabel@@MEAAXPEAVCDC@@@Z
 extern "C" void MS_ABI impl__OnDraw_CMFCRibbonLabel__MEAAXPEAVCDC___Z(
     CMFCRibbonLabel* pThis, CDC* pDC) {
-    (void)pThis;
-    (void)pDC;
+    HDC dc = pDC ? pDC->GetSafeHdc() : nullptr;
+    if (!pThis || !dc) return;
+    const auto& state = rs::State(pThis);
+    RECT bounds = state.rect;
+    if (::IsRectEmpty(&bounds)) return;
+    const auto caption = pThis->GetText();
+    const int saved = ::SaveDC(dc);
+    ::SetBkMode(dc, TRANSPARENT);
+    ::SetTextColor(dc, ::GetSysColor(state.bIsDisabled ? COLOR_GRAYTEXT : COLOR_BTNTEXT));
+    ::InflateRect(&bounds, -2, 0);
+    UINT flags = DT_NOPREFIX | DT_END_ELLIPSIS;
+    if (state.bIsAlwaysLarge && !state.pParentMenu) {
+        RECT measured = bounds;
+        ::DrawTextW(dc, caption.GetString(), -1, &measured, DT_CALCRECT | DT_WORDBREAK | DT_NOPREFIX);
+        bounds.top += std::max(0L, (bounds.bottom - measured.bottom) / 2);
+        flags |= DT_WORDBREAK | DT_CENTER;
+    } else {
+        flags |= DT_SINGLELINE | DT_VCENTER;
+    }
+    ::DrawTextW(dc, caption.GetString(), -1, &bounds, flags);
+    ::RestoreDC(dc, saved);
 }
 
 // The mfc140u ordinal map contains this export, although --u does not resolve

@@ -7,6 +7,7 @@
 #include "detail/MfcFeature23ImplSupport.h"
 #include "detail/MfccoreSupport.h"
 #include "detail/RibbonGallery.h"
+#include "detail/RibbonTextControls.h"
 #include "detail/RibbonAccessible.h"
 
 namespace rs = openmfc::ribbon_side;
@@ -1223,7 +1224,11 @@ extern "C" void MS_ABI impl__Highlight_CMFCRibbonPanel__MEAAXHVCPoint___Z(
     CMFCRibbonBaseElement* pHot = nullptr;
     if (bHighlight) {
         pHot = impl__HitTest_CMFCRibbonPanel__UEAAPEAVCMFCRibbonBaseElement__VCPoint__H_Z(pThis, point, FALSE);
-        // pHot->OnMouseMove(point): base inline no-op.
+        if (pHot && !rs::IsOwnObject(pHot))
+            rs::VSlot<void (*)(void*, long long)>(pHot, 0x440)(pHot, point);
+        else if (pHot && rs::IsKindOf(pHot, "CMFCRibbonLinkCtrl"))
+            impl__OnMouseMove_CMFCRibbonLinkCtrl__UEAAXVCPoint___Z(
+                static_cast<CMFCRibbonLinkCtrl*>(pHot), point);
     }
 
     const CMFCRibbonCategory* pCategory;
@@ -1508,6 +1513,9 @@ extern "C" void MS_ABI impl__MouseButtonUp_CMFCRibbonPanel__MEAAXVCPoint___Z(
             icon->pressed = FALSE;
             icon->Click();
         }
+    } else if (rs::IsKindOf(item, "CMFCRibbonLinkCtrl")) {
+        if (rs::State(item).bIsPressed && ::PtInRect(&rs::State(item).rect, UnpackPoint(point)))
+            impl__OpenLink_CMFCRibbonLinkCtrl__QEAAHXZ(static_cast<CMFCRibbonLinkCtrl*>(item));
     } else if (rs::KindOf(item) == rs::OwnKind::Button && !rs::IsKindOf(item, "CMFCRibbonGallery"))
         impl__OnLButtonUp_CMFCRibbonButton__MEAAXVCPoint___Z(static_cast<CMFCRibbonButton*>(item), point);
     if (!::IsWindow(hwnd) || !rs::Find(item)) return;

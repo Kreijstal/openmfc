@@ -2981,7 +2981,13 @@ public:
 
     DECLARE_MESSAGE_MAP()
 };
-class CMFCRibbonCheckBox : public CMFCRibbonBaseElement { DECLARE_DYNAMIC(CMFCRibbonCheckBox) public: CMFCRibbonCheckBox(); CMFCRibbonCheckBox(UINT, const wchar_t*) : CMFCRibbonCheckBox() {} virtual ~CMFCRibbonCheckBox(); char _pad[32]; };
+class CMFCRibbonCheckBox : public CMFCRibbonButton {
+    DECLARE_DYNAMIC(CMFCRibbonCheckBox)
+public:
+    CMFCRibbonCheckBox();
+    CMFCRibbonCheckBox(UINT id, const wchar_t* text) : CMFCRibbonButton(id, text) {}
+    ~CMFCRibbonCheckBox() override;
+};
 class CMFCRibbonEdit : public CMFCRibbonBaseElement { DECLARE_DYNAMIC(CMFCRibbonEdit) public: CMFCRibbonEdit(); CMFCRibbonEdit(UINT nID, int, const wchar_t* lpszText, int) : CMFCRibbonEdit() { SetID(nID); SetText(lpszText); } virtual ~CMFCRibbonEdit(); char _pad[32]; };
 class CMFCRibbonComboBox : public CMFCRibbonEdit {
 public:
@@ -3149,7 +3155,15 @@ static_assert(offsetof(CMFCRibbonGallery, paletteImages) == 0x2e8);
 static_assert(offsetof(CMFCRibbonGallery, tooltips) == 0x480);
 static_assert(offsetof(CMFCRibbonGallery, selected) == 0x4c0);
 static_assert(offsetof(CMFCRibbonGallery, ownerDraw) == 0x4e0);
-class CMFCRibbonLabel : public CMFCRibbonBaseElement { DECLARE_DYNAMIC(CMFCRibbonLabel) public: CMFCRibbonLabel(); CMFCRibbonLabel(const wchar_t*, int) : CMFCRibbonLabel() {} virtual ~CMFCRibbonLabel(); char _pad[32]; };
+class CMFCRibbonLabel : public CMFCRibbonButton {
+    DECLARE_DYNAMIC(CMFCRibbonLabel)
+public:
+    CMFCRibbonLabel();
+    CMFCRibbonLabel(const wchar_t* text, BOOL multiline);
+    ~CMFCRibbonLabel() override;
+
+    CSize m_labelSize{};
+};
 class CMFCRibbonMainPanel : public CMFCRibbonBaseElement { DECLARE_DYNAMIC(CMFCRibbonMainPanel) public: CMFCRibbonMainPanel(); virtual ~CMFCRibbonMainPanel(); char _pad[32]; };
 class CMFCRibbonProgressBar : public CMFCRibbonBaseElement { DECLARE_DYNAMIC(CMFCRibbonProgressBar) public: CMFCRibbonProgressBar(); CMFCRibbonProgressBar(UINT nID, int, int) : CMFCRibbonProgressBar() { SetID(nID); } virtual ~CMFCRibbonProgressBar(); void SetRange(int nMin, int nMax); void SetPos(int nPos, int bRedraw); void SetInfiniteMode(int bSet); virtual void OnDraw(CDC* pDC); virtual CSize GetRegularSize(CDC* pDC) const; virtual void CopyFrom(const CMFCRibbonBaseElement& src); virtual void OnDrawOnList(CDC* pDC, const CString& strText, int nTextOffset, CRect rect, int bIsHighlighted, int bIsDisabled); virtual int SetACCData(CWnd* pParentWnd, CAccessibilityData& data); protected: void CommonInit(); char _pad[32]; };
 class CMFCRibbonSeparator : public CMFCRibbonBaseElement { DECLARE_DYNAMIC(CMFCRibbonSeparator) public: CMFCRibbonSeparator(); CMFCRibbonSeparator(int) : CMFCRibbonSeparator() {} virtual ~CMFCRibbonSeparator(); char _pad[32]; };

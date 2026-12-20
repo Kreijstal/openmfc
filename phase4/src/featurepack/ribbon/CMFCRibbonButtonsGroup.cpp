@@ -8,6 +8,7 @@
 #include "openmfc/afxole.h"
 #include "openmfc/afxmfc.h"
 #include "detail/RibbonGallery.h"
+#include "detail/RibbonTextControls.h"
 #include "detail/RibbonElementSideState.h"
 #include "detail/CMFCToolBarImagesSupport.h"
 #include "detail/CbarcoreSupport.h"
@@ -184,6 +185,10 @@ std::unique_ptr<CMFCRibbonBaseElement> CloneElement(CMFCRibbonBaseElement* sourc
         copy = std::make_unique<CMFCRibbonBaseElement>();
     } else if (type == RUNTIME_CLASS(CMFCRibbonSeparator)) {
         copy = std::make_unique<CMFCRibbonSeparator>();
+    } else if (IsKindOf(source, "CMFCRibbonLinkCtrl")) {
+        auto link = std::make_unique<CMFCRibbonLinkCtrl>();
+        impl__CopyFrom_CMFCRibbonLinkCtrl__UEAAXAEBVCMFCRibbonBaseElement___Z(link.get(), source);
+        return link;
     } else if (type == RUNTIME_CLASS(CMFCRibbonLabel)) {
         copy = std::make_unique<CMFCRibbonLabel>();
     } else if (type == RUNTIME_CLASS(CMFCRibbonCheckBox)) {
@@ -657,6 +662,15 @@ CSize MeasureElement(CMFCRibbonBaseElement* element, CDC* dc) {
             static_cast<CMFCRibbonButtonsGroup*>(element), &size, dc);
         return size;
     }
+    if (IsKindOf(element, "CMFCRibbonLabel"))
+        return *impl__GetIntermediateSize_CMFCRibbonLabel__MEAA_AVCSize__PEAVCDC___Z(
+            static_cast<CMFCRibbonLabel*>(element), &size, dc);
+    if (IsKindOf(element, "CMFCRibbonCheckBox"))
+        return *impl__GetIntermediateSize_CMFCRibbonCheckBox__UEAA_AVCSize__PEAVCDC___Z(
+            static_cast<CMFCRibbonCheckBox*>(element), &size, dc);
+    if (IsKindOf(element, "CMFCRibbonLinkCtrl"))
+        return *impl__GetRegularSize_CMFCRibbonLinkCtrl__UEAA_AVCSize__PEAVCDC___Z(
+            static_cast<CMFCRibbonLinkCtrl*>(element), &size, dc);
     if (IsKindOf(element, "CMFCRibbonGallery"))
         return static_cast<CMFCRibbonGallery*>(element)->Measure(dc, false);
     if (IsKindOf(element, "CMFCRibbonGalleryIcon")) {
@@ -691,6 +705,8 @@ void PlaceElement(CMFCRibbonBaseElement* element, CDC* dc, RECT bounds) {
     } else if (KindOf(element) == OwnKind::Group) {
         impl__OnAfterChangeRect_CMFCRibbonButtonsGroup__MEAAXPEAVCDC___Z(
             static_cast<CMFCRibbonButtonsGroup*>(element), dc);
+    } else if (IsKindOf(element, "CMFCRibbonLabel")) {
+        impl__OnAfterChangeRect_CMFCRibbonLabel__MEAAXPEAVCDC___Z(static_cast<CMFCRibbonLabel*>(element), dc);
     } else if (IsKindOf(element, "CMFCRibbonComboBox")) {
         static_cast<CMFCRibbonComboBox*>(element)->SetRect(CRect(bounds));
     } else if (IsKindOf(element, "CMFCRibbonGallery")) {
@@ -712,6 +728,18 @@ void DrawElement(CMFCRibbonBaseElement* element, CDC* dc) {
     }
     if (KindOf(element) == OwnKind::Group) {
         impl__OnDraw_CMFCRibbonButtonsGroup__MEAAXPEAVCDC___Z(static_cast<CMFCRibbonButtonsGroup*>(element), dc);
+        return;
+    }
+    if (IsKindOf(element, "CMFCRibbonLabel")) {
+        impl__OnDraw_CMFCRibbonLabel__MEAAXPEAVCDC___Z(static_cast<CMFCRibbonLabel*>(element), dc);
+        return;
+    }
+    if (IsKindOf(element, "CMFCRibbonCheckBox")) {
+        impl__OnDraw_CMFCRibbonCheckBox__UEAAXPEAVCDC___Z(static_cast<CMFCRibbonCheckBox*>(element), dc);
+        return;
+    }
+    if (IsKindOf(element, "CMFCRibbonLinkCtrl")) {
+        impl__OnDraw_CMFCRibbonLinkCtrl__UEAAXPEAVCDC___Z(static_cast<CMFCRibbonLinkCtrl*>(element), dc);
         return;
     }
     if (IsKindOf(element, "CMFCRibbonComboBox")) {

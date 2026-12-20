@@ -661,6 +661,41 @@ void CheckStatusBar() {
     dtor(bar);
 }
 
+void CheckTextControls() {
+    alignas(8) BYTE label[0x270]{}, check[0x270]{}, link[0x278]{}, copy[0x278]{};
+    auto labelSize = method<SIZE*(void*, SIZE*, void*)>("?GetIntermediateSize@CMFCRibbonLabel@@MEAA?AVCSize@@PEAVCDC@@@Z");
+    auto checkSize = method<SIZE*(void*, SIZE*, void*)>("?GetIntermediateSize@CMFCRibbonCheckBox@@UEAA?AVCSize@@PEAVCDC@@@Z");
+    auto linkSize = method<SIZE*(void*, SIZE*, void*)>("?GetRegularSize@CMFCRibbonLinkCtrl@@UEAA?AVCSize@@PEAVCDC@@@Z");
+    auto setText = method<void(void*, LPCWSTR)>("?SetText@CMFCRibbonBaseElement@@UEAAXPEB_W@Z");
+    auto setLink = method<void(void*, LPCWSTR)>("?SetLink@CMFCRibbonLinkCtrl@@QEAAXPEB_W@Z");
+    auto destroyLink = method<void(void*)>("??1CMFCRibbonLinkCtrl@@UEAA@XZ");
+
+    method<void*(void*, LPCWSTR, int)>("??0CMFCRibbonLabel@@QEAA@PEB_WH@Z")(label, L"Caption", TRUE);
+    method<void*(void*, UINT, LPCWSTR)>("??0CMFCRibbonCheckBox@@QEAA@IPEB_W@Z")(check, 450, L"Enable");
+    method<void*(void*, UINT, LPCWSTR, LPCWSTR)>("??0CMFCRibbonLinkCtrl@@QEAA@IPEB_W0@Z")(
+        link, 451, L"Click here", L"https://example.invalid/");
+    method<void*(void*)>("??0CMFCRibbonLinkCtrl@@QEAA@XZ")(copy);
+    SIZE size{};
+    CHECK(labelSize(label, &size, nullptr) == &size && size.cx > 20 && size.cy > 10);
+    const auto width = size.cx;
+    setText(label, L"Caption with additional text");
+    CHECK(labelSize(label, &size, nullptr) == &size && size.cx > width);
+    CHECK(checkSize(check, &size, nullptr) == &size && size.cx > 28 && size.cy >= 16);
+    CHECK(linkSize(link, &size, nullptr) == &size && size.cx > 20);
+    method<void(void*, void*)>("?CopyFrom@CMFCRibbonLinkCtrl@@UEAAXAEBVCMFCRibbonBaseElement@@@Z")(copy, link);
+    setLink(link, L"");
+    CHECK(!std::wcscmp(field<LPCWSTR>(copy, 0x270), L"https://example.invalid/"));
+    CHECK(!method<int(void*)>("?OpenLink@CMFCRibbonLinkCtrl@@QEAAHXZ")(link));
+    auto previous = ::GetCursor();
+    method<void(void*, POINT)>("?OnMouseMove@CMFCRibbonLinkCtrl@@UEAAXVCPoint@@@Z")(copy, POINT{});
+    CHECK(::GetCursor() == ::LoadCursorW(nullptr, MAKEINTRESOURCEW(32649)));
+    ::SetCursor(previous);
+    destroyLink(copy);
+    destroyLink(link);
+    method<void(void*)>("??1CMFCRibbonCheckBox@@UEAA@XZ")(check);
+    method<void(void*)>("??1CMFCRibbonLabel@@UEAA@XZ")(label);
+}
+
 void CheckGallery() {
     auto create = method<void*(void*, UINT, LPCWSTR, int, int, SIZE, int, BOOL)>(
         "??0CMFCRibbonGallery@@QEAA@IPEB_WHHVCSize@@HH@Z");
@@ -782,6 +817,7 @@ int main() {
         std::printf("Failed to load openmfc.dll (%lu)\n", ::GetLastError());
         return 2;
     }
+    CheckTextControls();
     CheckGallery();
     CheckColors();
     CheckUndo();
