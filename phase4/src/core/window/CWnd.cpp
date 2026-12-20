@@ -9,6 +9,8 @@
 #include "detail/CMenuSupport.h"
 #include "detail/WincoreSupport.h"
 #include "detail/WindowHandleMapSupport.h"
+#include "detail/WindowInputSupport.h"
+#include <cstdarg>
 #include "openmfc/afxstat_.h"
 
 // Hand-written real implementations for header-defined classes that were one
@@ -194,23 +196,28 @@ extern "C" void MS_ABI impl__HtmlHelpW_CWnd__UEAAX_KI_Z(
         }
     }
 }
+namespace {
+void InvokeSite(COleControlSite* site, DISPID id, WORD flags, VARTYPE type, void* result,
+                const BYTE* types, va_list args) {
+    if (!site) return;
+    using Invoke = void (MS_ABI*)(COleControlSite*, DISPID, WORD, VARTYPE, void*, const BYTE*, va_list);
+    openmfc::detail::WindowSlot<Invoke>(site, 26)(site, id, flags, type, result, types, args);
+}
+
+void SetSiteProperty(COleControlSite* site, DISPID id, VARTYPE type, va_list args) {
+    if (!site) return;
+    using Set = void (MS_ABI*)(COleControlSite*, DISPID, VARTYPE, va_list);
+    openmfc::detail::WindowSlot<Set>(site, 27)(site, id, type, args);
+}
+} // namespace
+
 // Symbol: ?InvokeHelper@CWnd@@QEAAXJGGPEAXPEBEZZ
 extern "C" void MS_ABI impl__InvokeHelper_CWnd__QEAAXJGGPEAXPEBEZZ(
-    CWnd* pThis, long dwDispID, unsigned short wFlags, unsigned short vtRet,
-    void* pvRet, const unsigned char* pbParamInfo)
-{
-    (void)dwDispID;
-    (void)wFlags;
-    (void)vtRet;
-    (void)pvRet;
-    (void)pbParamInfo;
-    if (!pThis) {
-        return;
-    }
-    // Retail forwards the variadic IDispatch::Invoke to the OLE control
-    // container (m_pCtrlCont at offset 0xd0). OpenMFC does not model control
-    // containers, and the variadic tail cannot be forwarded safely.
-    // TODO(clean-room): transcribed partially
+    CWnd* self, DISPID id, WORD flags, VARTYPE type, void* result, const BYTE* types, ...) {
+    va_list args;
+    va_start(args, types);
+    InvokeSite(self->m_pCtrlSite, id, flags, type, result, types, args);
+    va_end(args);
 }
 // Symbol: ?ModifyStyle@CWnd@@QEAAHKKI@Z
 extern "C" int MS_ABI impl__ModifyStyle_CWnd__QEAAHKKI_Z(
@@ -236,21 +243,14 @@ extern "C" int MS_ABI impl__ModifyStyleEx_CWnd__QEAAHKKI_Z(
     return impl__ModifyStyleEx_CWnd__SAHPEAUHWND____KKI_Z(
         pThis->m_hWnd, dwRemove, dwAdd, nFlags);
 }
+extern "C" void MS_ABI impl__DevModeChange_CWinApp__QEAAXPEA_W_Z(CWinApp*, wchar_t*);
+extern "C" void MS_ABI impl__OnSettingChange_AFX_GLOBAL_DATA__QEAAXXZ(void*);
+extern "C" void MS_ABI impl__UpdateSysColors_AFX_GLOBAL_DATA__QEAAXXZ(void*);
+extern "C" unsigned char impl__afxGlobalData__3UAFX_GLOBAL_DATA__A[];
+
 // Symbol: ?OnDevModeChange@CWnd@@IEAAXPEA_W@Z
-extern "C" void MS_ABI impl__OnDevModeChange_CWnd__IEAAXPEA_W_Z(
-    CWnd* pThis, wchar_t* lpszDeviceName)
-{
-    (void)lpszDeviceName;
-    if (!pThis || !pThis->m_hWnd) {
-        return;
-    }
-    // Retail: forwards the change to CWinApp when this is the main window and,
-    // for hidden windows, recomputes text metrics and scrolls the client area.
-    // Conservatively force a full repaint so the new mode is applied, matching
-    // the sibling CWnd::OnDisplayChange behavior.
-    // TODO(clean-room): transcribed partially
-    ::InvalidateRect(pThis->m_hWnd, nullptr, TRUE);
-    ::UpdateWindow(pThis->m_hWnd);
+extern "C" void MS_ABI impl__OnDevModeChange_CWnd__IEAAXPEA_W_Z(CWnd* self, wchar_t* device) {
+    self->OnDevModeChange(device);
 }
 // Symbol: ?OnDrawIconicThumbnailOrLivePreview@CWnd@@UEAAXAEAVCDC@@VCRect@@VCSize@@HAEAH@Z
 extern "C" void MS_ABI impl__OnDrawIconicThumbnailOrLivePreview_CWnd__UEAAXAEAVCDC__VCRect__VCSize__HAEAH_Z(
@@ -368,18 +368,11 @@ extern "C" int MS_ABI impl__ScrollWindowEx_CWnd__QEAAHHHPEBUtagRECT__0PEAVCRgn__
                                  prgnUpdate, lpRectUpdate, uiFlags);
 }
 // Symbol: ?SetProperty@CWnd@@QEAAXJGZZ
-extern "C" void MS_ABI impl__SetProperty_CWnd__QEAAXJGZZ(
-    CWnd* pThis, long dwDispID, unsigned short vtProp)
-{
-    (void)dwDispID;
-    (void)vtProp;
-    if (!pThis) {
-        return;
-    }
-    // Retail forwards the variadic property assignment to the OLE control
-    // container (m_pCtrlCont at offset 0xd0). OpenMFC does not model control
-    // containers, and the variadic value cannot be forwarded safely.
-    // TODO(clean-room): transcribed partially
+extern "C" void MS_ABI impl__SetProperty_CWnd__QEAAXJGZZ(CWnd* self, DISPID id, unsigned type, ...) {
+    va_list args;
+    va_start(args, type);
+    SetSiteProperty(self->m_pCtrlSite, id, static_cast<VARTYPE>(type), args);
+    va_end(args);
 }
 // CWnd::GetMenu
 // Symbol: ?GetMenu@CWnd@@UEBAPEAVCMenu@@XZ
@@ -1020,13 +1013,17 @@ void CWnd::AttachControlSite(COleControlSite* p0, UINT p1)
 {
     GetWindowRuntimeState(this).properties[{0x434F, static_cast<WORD>(p1)}] = p0;
 }
-void CWnd::BindDefaultProperty(long p0, WORD p1, const WCHAR* p2, void* p3)
-{
-    GetWindowRuntimeState(this).properties[{p0, p1}] = p3;
+void CWnd::BindDefaultProperty(long id, WORD type, const WCHAR* field, void* source) {
+    if (!m_pCtrlSite) return;
+    using Bind = void (MS_ABI*)(COleControlSite*, DISPID, VARTYPE, const WCHAR*, CWnd*);
+    openmfc::detail::WindowSlot<Bind>(m_pCtrlSite, 48)(
+        m_pCtrlSite, id, type, field, static_cast<CWnd*>(source));
 }
-void CWnd::BindProperty(long p0, void* p1)
-{
-    SetProperty(p0, 0, p1);
+
+void CWnd::BindProperty(long id, void* source) {
+    if (!m_pCtrlSite) return;
+    using Bind = void (MS_ABI*)(COleControlSite*, DISPID, CWnd*);
+    openmfc::detail::WindowSlot<Bind>(m_pCtrlSite, 49)(m_pCtrlSite, id, static_cast<CWnd*>(source));
 }
 void CWnd::CenterWindow(void* p0)
 {
@@ -1525,13 +1522,15 @@ IUnknown* CWnd::GetDSCCursor()
     return GetControlUnknown();
 }
 
-int CWnd::GetGestureConfig(CGestureConfig* p0)
-{
-    if (!m_hWnd) {
-        return 0;
+int CWnd::GetGestureConfig(CGestureConfig* config) {
+    if (!config) return FALSE;
+    if (!m_bGestureInited) {
+        CGestureConfig initial;
+        m_bGestureInited = TRUE;
+        SetGestureConfig(&initial);
     }
-    (void)p0;
-    return GetWindowRuntimeState(this).gestureConfigEnabled ? TRUE : FALSE;
+    UINT count = config->m_nConfigs;
+    return ::GetGestureConfig(m_hWnd, 0, 0, &count, config->m_pConfigs, sizeof(GESTURECONFIG));
 }
 
 COleControlSiteOrWnd* CWnd::GetNextDlgGroupItem(void* p0) const
@@ -1552,14 +1551,11 @@ COleControlSiteOrWnd* CWnd::GetNextDlgTabItem(void* p0, int p1) const
     HWND hWndNext = ::GetNextDlgTabItem(m_hWnd, hWndStart, p1 != FALSE);
     return hWndNext ? reinterpret_cast<COleControlSiteOrWnd*>(CWnd::FromHandle(hWndNext)) : nullptr;
 }
-_AFX_OCC_DIALOG_INFO* CWnd::GetOccDialogInfo()
-{
-    auto it = g_wndRuntimeStates.find(this);
-    if (it == g_wndRuntimeStates.end()) {
-        return nullptr;
-    }
-    return reinterpret_cast<_AFX_OCC_DIALOG_INFO*>(it->second.properties[{0x4F43, 0}]);
-}
+// Only derived dialog hosts retain OLE dialog metadata. Both CWnd base
+// implementations resolve to the null-return entry at mfc140u RVA 0x71e0.
+_AFX_OCC_DIALOG_INFO* CWnd::GetOccDialogInfo() { return nullptr; }
+BOOL CWnd::SetOccDialogInfo(_AFX_OCC_DIALOG_INFO*) { return FALSE; }
+
 COleControlSite* CWnd::GetOleControlSite(UINT p0) const
 {
     COleControlContainer* pContainer = const_cast<CWnd*>(this)->GetControlContainer();
@@ -1579,24 +1575,11 @@ COleControlSiteOrWnd* CWnd::GetPrevDlgGroupItem(void* p0) const
     HWND hWndPrev = ::GetNextDlgGroupItem(m_hWnd, hWndStart, FALSE);
     return hWndPrev ? reinterpret_cast<COleControlSiteOrWnd*>(CWnd::FromHandle(hWndPrev)) : nullptr;
 }
-void CWnd::GetProperty(long p0, WORD p1, void* p2) const
-{
-    if (!p2) {
-        return;
-    }
-    auto it = g_wndRuntimeStates.find(const_cast<CWnd*>(this));
-    if (it == g_wndRuntimeStates.end()) {
-        *reinterpret_cast<void**>(p2) = nullptr;
-        return;
-    }
-
-    auto propIt = it->second.properties.find({p0, p1});
-    if (propIt == it->second.properties.end()) {
-        *reinterpret_cast<void**>(p2) = nullptr;
-        return;
-    }
-    *reinterpret_cast<void**>(p2) = propIt->second;
+void CWnd::GetProperty(long id, WORD type, void* result) const {
+    if (m_pCtrlSite)
+        const_cast<CWnd*>(this)->InvokeHelper(id, DISPATCH_PROPERTYGET, type, result, nullptr);
 }
+
 long CWnd::GetWindowLessChildCount()
 {
     if (!m_hWnd) {
@@ -1643,60 +1626,11 @@ int CWnd::InitControlContainer(int p0)
     (void)p0;
     return result;
 }
-void CWnd::InvokeHelper(long p0, WORD p1, void* p2, VARIANT* p3)
-{
-    if (p3) {
-        // Keep return storage in a known state even when no automation target is
-        // attached to this window.
-        ::VariantClear(p3);
-        ::VariantInit(p3);
-        p3->vt = VT_EMPTY;
-    }
-
-    if (p0 == 0) {
-        return;
-    }
-
-    IDispatch* pDispatch = nullptr;
-    if (IUnknown* pUnknown = GetControlUnknown()) {
-        if (FAILED(pUnknown->QueryInterface(IID_IDispatch, reinterpret_cast<void**>(&pDispatch))) || !pDispatch) {
-            return;
-        }
-    } else {
-        // Best-effort fallback: forward well-known automation-style verbs to the
-        // window message stream when no control dispatch is present.
-        if (m_hWnd && p1 == DISPATCH_METHOD && p3 && p3->vt == VT_EMPTY) {
-            p3->vt = VT_I4;
-            p3->lVal = static_cast<LONG>(::SendMessageW(m_hWnd, WM_COMMAND, static_cast<WPARAM>(p0), 0));
-        }
-        return;
-    }
-
-    if (!p3) {
-        DISPPARAMS noParams = {};
-        pDispatch->Invoke(p0, IID_NULL, LOCALE_USER_DEFAULT, p1, &noParams, nullptr, nullptr, nullptr);
-        pDispatch->Release();
-        return;
-    }
-
-    DISPPARAMS noParams = {};
-    VARIANT result;
-    VariantInit(&result);
-    EXCEPINFO excep = {};
-    UINT argErr = 0;
-    HRESULT hr = pDispatch->Invoke(static_cast<DISPID>(p0), IID_NULL, LOCALE_USER_DEFAULT,
-                                   p1, &noParams, &result, &excep, &argErr);
-    pDispatch->Release();
-
-    if (FAILED(hr)) {
-        if (p3) {
-            p3->vt = VT_ERROR;
-            p3->scode = static_cast<SCODE>(hr);
-        }
-        return;
-    }
-
-    *p3 = result;
+void CWnd::InvokeHelper(long id, WORD flags, WORD type, void* result, const BYTE* types, ...) {
+    va_list args;
+    va_start(args, types);
+    InvokeSite(m_pCtrlSite, id, flags, type, result, types, args);
+    va_end(args);
 }
 UINT CWnd::IsDlgButtonChecked(int p0) const
 {
@@ -1827,28 +1761,26 @@ int CWnd::OnDeleteItem(int p0, DELETEITEMSTRUCT* p1)
     }
     return 0;
 }
-void CWnd::OnDevModeChange(void* p0, const WCHAR* p1)
-{
-    if (!m_hWnd) {
-        return;
-    }
-    // p1 is typically a form driver description string on Windows.
-    (void)p0;
-    if (p1) {
-        ::SetWindowTextW(m_hWnd, p1);
-    }
-    ::RedrawWindow(m_hWnd, nullptr, nullptr, RDW_INVALIDATE | RDW_UPDATENOW);
+namespace {
+void ForwardSettingsMessage(CWnd* wnd) {
+    if (!wnd->m_hWnd || (wnd->GetStyle() & WS_CHILD)) return;
+    const MSG* msg = CWnd::GetCurrentMessage();
+    if (msg) CWnd::SendMessageToDescendants(wnd->m_hWnd, msg->message, msg->wParam, msg->lParam, TRUE, TRUE);
 }
-void CWnd::OnDisplayChange(UINT p0, int p1, int p2)
-{
-    if (!m_hWnd) {
-        return;
-    }
-    (void)p0;
-    (void)p1;
-    (void)p2;
-    ::InvalidateRect(m_hWnd, nullptr, TRUE);
-    ::UpdateWindow(m_hWnd);
+} // namespace
+
+void CWnd::OnDevModeChange(wchar_t* device) {
+    CWinApp* app = AfxGetApp();
+    if (app && app->m_pMainWnd == this)
+        impl__DevModeChange_CWinApp__QEAAXPEA_W_Z(app, device);
+    ForwardSettingsMessage(this);
+}
+
+void CWnd::OnDisplayChange(UINT, int, int) {
+    if (AfxGetMainWnd() == this)
+        impl__OnSettingChange_AFX_GLOBAL_DATA__QEAAXXZ(impl__afxGlobalData__3UAFX_GLOBAL_DATA__A);
+    ForwardSettingsMessage(this);
+    Default();
 }
 LONGLONG CWnd::OnDragList(ULONGLONG p0, LONGLONG p1)
 {
@@ -2094,16 +2026,8 @@ int CWnd::OnGestureZoom(void* p0, CPoint p1, DWORD p2)
     (void)p2;
     return TRUE;
 }
-void CWnd::OnHScroll(UINT p0, UINT p1, CScrollBar* p2)
-{
-    if (p2 && p2->m_hWnd) {
-        ::SendMessageW(p2->m_hWnd, WM_HSCROLL, MAKELONG(p0, LOWORD(p1)), 0);
-        return;
-    }
-
-    if (m_hWnd) {
-        ::SendMessageW(m_hWnd, WM_HSCROLL, MAKEWPARAM(p0, LOWORD(p1)), 0);
-    }
+void CWnd::OnHScroll(UINT, UINT, CScrollBar* scrollbar) {
+    if (!scrollbar || !scrollbar->SendChildNotifyLastMsg(nullptr)) Default();
 }
 void CWnd::OnHelp()
 {
@@ -2173,28 +2097,17 @@ int CWnd::OnParentNotify(UINT p0, LONGLONG p1)
     }
     return static_cast<int>(::SendMessageW(m_hWnd, p0, static_cast<WPARAM>(p1), static_cast<LPARAM>(p1)));
 }
-void CWnd::OnSetFocus(void* p0)
-{
-    if (!p0) {
-        return;
-    }
-    if (m_hWnd) {
-        ::SetFocus(m_hWnd);
-    }
-}
-void CWnd::OnSettingChange(UINT p0, const WCHAR* p1)
-{
-    if (!m_hWnd) {
-        return;
-    }
-    ::SendMessageW(m_hWnd, WM_SETTINGCHANGE, static_cast<WPARAM>(p0), reinterpret_cast<LPARAM>(p1));
-}
-void CWnd::OnSysColorChange()
-{
-    if (!m_hWnd) {
-        return;
-    }
-    ::InvalidateRect(m_hWnd, nullptr, TRUE);
+void CWnd::OnSetFocus(void*) { Default(); }
+
+void CWnd::OnSettingChange(UINT, const WCHAR*) { OnDisplayChange(0, 0, 0); }
+
+void CWnd::OnSysColorChange() {
+    CWinApp* app = AfxGetApp();
+    if (app && app->m_pMainWnd == this)
+        impl__UpdateSysColors_AFX_GLOBAL_DATA__QEAAXXZ(impl__afxGlobalData__3UAFX_GLOBAL_DATA__A);
+    if (m_hWnd && !(GetStyle() & WS_CHILD))
+        SendMessageToDescendants(m_hWnd, WM_SYSCOLORCHANGE, 0, 0, TRUE, TRUE);
+    Default();
 }
 void CWnd::OnTouchInput(ULONGLONG p0, ULONGLONG p1, TOUCHINPUT* p2, UINT p3)
 {
@@ -2260,11 +2173,8 @@ int CWnd::OnVKeyToItem(UINT p0, CListBox* p1, UINT p2)
     }
     return static_cast<int>(::SendMessageW(p1->m_hWnd, LB_FINDSTRING, current, reinterpret_cast<LPARAM>(keyText)));
 }
-void CWnd::OnVScroll(UINT p0, UINT p1, CScrollBar* p2)
-{
-    if (p2 && p2->m_hWnd) {
-        ::SendMessageW(p2->m_hWnd, WM_VSCROLL, MAKEWPARAM(p1, 0), 0);
-    }
+void CWnd::OnVScroll(UINT, UINT, CScrollBar* scrollbar) {
+    if (!scrollbar || !scrollbar->SendChildNotifyLastMsg(nullptr)) Default();
 }
 BOOL CWnd::PaintWindowlessControls(CDC* p0)
 {
@@ -2381,25 +2291,16 @@ void CWnd::SetDlgItemTextW(int p0, const WCHAR* p1)
     ::SetDlgItemTextW(m_hWnd, p0, p1 ? p1 : L"");
 }
 
-int CWnd::SetGestureConfig(CGestureConfig* p0)
-{
-    if (!m_hWnd) {
-        return FALSE;
-    }
-    auto& state = GetWindowRuntimeState(this);
-    state.gestureConfigEnabled = (p0 != nullptr);
-    return TRUE;
+int CWnd::SetGestureConfig(CGestureConfig* config) {
+    return config && ::SetGestureConfig(m_hWnd, 0, config->m_nConfigs, config->m_pConfigs,
+                                        sizeof(GESTURECONFIG));
 }
-BOOL CWnd::SetOccDialogInfo(_AFX_OCC_DIALOG_INFO* p0)
-{
-    GetWindowRuntimeState(this).properties[{0x4F43, 0}] = p0;
-    return TRUE;
-}
-int CWnd::SetProperty(long p0, WORD p1, void* p2)
-{
-    auto& state = GetWindowRuntimeState(this);
-    state.properties[{p0, p1}] = p2;
-    return TRUE;
+
+void CWnd::SetProperty(long id, WORD type, ...) {
+    va_list args;
+    va_start(args, type);
+    SetSiteProperty(m_pCtrlSite, id, type, args);
+    va_end(args);
 }
 int CWnd::SetWindowPlacement(const WINDOWPLACEMENT* p0)
 {
@@ -2408,17 +2309,14 @@ int CWnd::SetWindowPlacement(const WINDOWPLACEMENT* p0)
     }
     return ::SetWindowPlacement(m_hWnd, p0) ? TRUE : FALSE;
 }
-int CWnd::SubclassDlgItem(UINT p0, void* p1)
-{
-    if (!m_hWnd || !p0 || !p1) {
-        return FALSE;
-    }
-    CWnd* pWnd = static_cast<CWnd*>(p1);
-    HWND hChild = ::GetDlgItem(m_hWnd, p0);
-    if (!hChild) {
-        return FALSE;
-    }
-    return pWnd->SubclassWindow(hChild) ? TRUE : FALSE;
+int CWnd::SubclassDlgItem(UINT id, void* parent) {
+    auto* wnd = static_cast<CWnd*>(parent);
+    if (!wnd) return FALSE;
+    HWND child = ::GetDlgItem(wnd->m_hWnd, id);
+    if (child) return SubclassWindow(child);
+    if (!wnd->m_pCtrlCont) return FALSE;
+    impl__AttachControlSite_CWnd__QEAAXPEAV1_I_Z(this, wnd, id);
+    return m_pCtrlSite != nullptr;
 }
 int CWnd::SubclassWindow(HWND hwnd)
 {

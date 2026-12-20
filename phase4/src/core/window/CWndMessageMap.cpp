@@ -6,9 +6,16 @@
 #define MS_ABI
 #endif
 namespace openmfc { namespace detail { namespace wincore {
-// Restore the lifetime entries first. The remaining native base-window
-// handlers still require their own bodies before they can be wired here.
+// Handlers here run after any derived message-map entries.
+using ThisClass = CWnd;
 extern const AFX_MSGMAP_ENTRY g_cwndMsgEntries[]={
+    OPENMFC_MAP_ENTRY(WM_DEVMODECHANGE, 0, 0, 0, AfxSig_v_v_s, &CWnd::OnDevModeChange)
+    OPENMFC_MAP_ENTRY(WM_DISPLAYCHANGE, 0, 0, 0, AfxSig_v_u_ii, &CWnd::OnDisplayChange)
+    OPENMFC_MAP_ENTRY(WM_SETTINGCHANGE, 0, 0, 0, AfxSig_v_u_cs, &CWnd::OnSettingChange)
+    OPENMFC_MAP_ENTRY(WM_SYSCOLORCHANGE, 0, 0, 0, AfxSig_v_v_v, &CWnd::OnSysColorChange)
+    ON_WM_HSCROLL()
+    ON_WM_VSCROLL()
+    ON_WM_SETFOCUS()
     {WM_DESTROY,0,0,0,AfxSig_vv,static_cast<AFX_PMSG>(&CWnd::OnDestroy)},
     {WM_PAINT,0,0,0,AfxSig_vv,static_cast<AFX_PMSG>(&CWnd::OnPaint)},
     {WM_NCDESTROY,0,0,0,AfxSig_vv,static_cast<AFX_PMSG>(&CWnd::OnNcDestroy)},

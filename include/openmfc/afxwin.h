@@ -917,7 +917,7 @@ public:
     long GetWindowedChildCount();
     int HandleFloatingSysCommand(UINT p0, INT_PTR p1);
     int InitControlContainer(int p0);
-    void InvokeHelper(long p0, WORD p1, void* p2, VARIANT* p3);
+    void InvokeHelper(long id, WORD flags, WORD type, void* result, const BYTE* types, ...);
     UINT IsDlgButtonChecked(int p0) const;
     int IsTopParentActive() const;
     BOOL IsDialogMessageW(MSG*);
@@ -929,7 +929,7 @@ public:
     HBRUSH OnCtlColor(CDC* p0, void* p1, UINT p2);
     int OnDeleteItem(int p0, DELETEITEMSTRUCT* p1);
     void OnDestroy();
-    void OnDevModeChange(void* p0, const WCHAR* p1);
+    void OnDevModeChange(wchar_t* device);
     void OnDisplayChange(UINT p0, int p1, int p2);
     LONGLONG OnDragList(ULONGLONG p0, LONGLONG p1);
     int OnDrawItem(int p0, DRAWITEMSTRUCT* p1);
@@ -981,7 +981,7 @@ public:
     void SetDlgItemTextW(int p0, const WCHAR* p1);
     CWnd* SetFocus();
     int SetGestureConfig(CGestureConfig* p0);
-    int SetProperty(long p0, WORD p1, void* p2);
+    void SetProperty(long id, WORD type, ...);
     int SetScrollInfo(int p0, SCROLLINFO* p1, int p2);
     int SetScrollPos(int p0, int p1, int p2);
     void SetScrollRange(int p0, int p1, int p2, int p3);

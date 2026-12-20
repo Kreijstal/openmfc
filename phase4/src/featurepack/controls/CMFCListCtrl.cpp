@@ -389,22 +389,9 @@ extern "C" void MS_ABI impl__InitColors_CMFCListCtrl__IEAAXXZ(void* pThis) {
 }
 
 // Symbol: ?InitHeader@CMFCListCtrl@@MEAAXXZ
-// Transcribed from retail entry RVA 0x77a90 (mfc140u):
-//     GetHeaderCtrl().SubclassDlgItem(0, this);              // vslot 92 then ?SubclassDlgItem@CWnd (0x291e00)
-// Retail's SubclassDlgItem(nID, pParent) (0x291e00) is
-//     HWND h = ::GetDlgItem(pParent->m_hWnd, nID); if (h) return SubclassWindow(h); /* else OCC path */
-// OpenMFC's ?SubclassDlgItem@CWnd thunk (core/window/Thunks.cpp:1723, which
-// forwards 1:1 to CWnd::SubclassDlgItem at core/window/CWnd.cpp:3580) has the
-// roles of `this` and the CWnd argument inverted and rejects nID == 0 -- the
-// list view's header IS child id 0 -- so the GetDlgItem + SubclassWindow
-// expansion is written here directly (the OCC fallback for a missing child
-// window is not reproduced: without m_pCtrlCont there is nothing to walk).
 extern "C" void MS_ABI impl__InitHeader_CMFCListCtrl__MEAAXXZ(void* pThis) {
-    if (pThis == nullptr) return;
-    HWND hWndHeader = ::GetDlgItem(HWndOf(pThis), 0);
-    if (hWndHeader != nullptr) {
-        impl__SubclassWindow_CWnd__QEAAHPEAUHWND_____Z(reinterpret_cast<CWnd*>(HeaderOf(pThis)), hWndHeader);
-    }
+    if (!pThis) return;
+    reinterpret_cast<CWnd*>(HeaderOf(pThis))->SubclassDlgItem(0, pThis);
 }
 
 // Symbol: ?InitList@CMFCListCtrl@@IEAAHXZ
