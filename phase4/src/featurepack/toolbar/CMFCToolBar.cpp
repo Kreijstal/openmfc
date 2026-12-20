@@ -5,6 +5,8 @@
 
 #include "detail/CMFCCustomizeButtonSupport.h"
 #include "detail/CMFCToolBarButtonCustomizeSupport.h"
+#include "detail/CMFCToolBarCmdUI.h"
+#include "detail/FeaturePackDockSite.h"
 #include "detail/CMFCCmdUsageCountSupport.h"
 #include "detail/CMFCToolBarSupport.h"
 #include "detail/MfcFeature5ImplSupport.h"
@@ -53,6 +55,14 @@ extern "C" int MS_ABI    impl__CreateToolTip_CTooltipManager__SAHAEAPEAVCToolTip
 extern "C" void MS_ABI impl__OnCancelMode_CMFCToolBar__IEAAXXZ(CMFCToolBar* pThis);
 extern "C" void MS_ABI impl__OnChangeHot_CMFCToolBar__UEAAXH_Z(CMFCToolBar* pThis, int nHot);
 extern "C" void MS_ABI impl__OnAfterButtonDelete_CMFCToolBar__MEAAXXZ(CMFCToolBar* pThis);
+
+extern "C" void MS_ABI impl__AFXPlaySystemSound__YAXH_Z(int);
+extern "C" BOOL MS_ABI impl__DropDownMenu_CMFCToolBar__IEAAHPEAVCMFCToolBarButton___Z(CMFCToolBar*, CMFCToolBarButton*);
+extern "C" void* MS_ABI impl__AddRow_CDockSite__QEAAPEAVCDockingPanesRow__PEAU__POSITION__H_Z(void*, void*, int);
+extern "C" void MS_ABI impl__RemovePane_CDockingPanesRow__UEAAXPEAVCPane___Z(void*, CPane*);
+extern "C" void MS_ABI impl__AddPane_CDockingPanesRow__UEAAXPEAVCPane__W4AFX_DOCK_METHOD__PEBUtagRECT__H_Z(
+    void*, CPane*, int, const RECT*, int);
+extern "C" void MS_ABI impl__MovePane_CDockingPanesRow__QEAAXPEAVCPane__HAEAPEAX_Z(void*, CPane*, int, void**);
 
 // Functions implemented in this file that are referenced by earlier functions.
 extern "C" int MS_ABI impl__RemoveButton_CMFCToolBar__UEAAHH_Z(CMFCToolBar* pThis, int iIndex);
@@ -1843,7 +1853,7 @@ END_MESSAGE_MAP()
 BOOL CMFCToolBar::OnCommand(WPARAM wp, LPARAM lp) {
     if (impl__m_bCustomizeMode_CMFCToolBar__1HA && !m_bLocked) return CWnd::OnCommand(wp, lp);
     if (!lp && wp == IDCANCEL) {
-        impl__OnCancelMode_CMFCToolBar__IEAAXXZ(this);
+        impl__RestoreFocus_CMFCToolBar__UEAAXXZ(this);
         return TRUE;
     }
     const BOOL accelerator = !lp && wp == IDOK;
@@ -2407,37 +2417,20 @@ void CMFCToolBar::OnToolbarCommand(UINT command) {
     }
 }
 
-// Retail (0x180151c80) builds a stack CMFCToolBarCmdUI and routes every
-// non-separator, non-AFX-id button through pTarget->OnCmdMsg (frame vslot
-// 0x28); it ends with CWnd::UpdateDialogControls(this, pTarget,
-// bDisableIfNoHandler && m_bDisableControlsIfNoHandler). The CmdUI object and
-// the per-button routing are not modeled; the skip conditions and the final
-// UpdateDialogControls call are kept.
 // Symbol: ?OnUpdateCmdUI@CMFCToolBar@@UEAAXPEAVCFrameWnd@@H@Z
 extern "C" void MS_ABI impl__OnUpdateCmdUI_CMFCToolBar__UEAAXPEAVCFrameWnd__H_Z(
-    CMFCToolBar* pThis, CFrameWnd* pTarget, int bDisableIfNoHandler)
-{
+    CMFCToolBar* pThis, CFrameWnd* pTarget, int bDisableIfNoHandler) {
     if (!pThis) return;
-
-    const int nCount = pThis->GetCount();
-    for (int i = 0; i < nCount; ++i) {
-        CMFCToolBarButton* pButton = pThis->GetButton(i);
-        if (!pButton) continue;
-        if (pButton->m_nStyle & 0x1) continue;          // separator/checkbox style
-        const UINT nID = pButton->m_nID;
-        if (nID == 0) continue;
-        if ((nID - 0xf000) <= 0x1ef) continue;          // AFX control-bar ids
-        if (nID >= 0xff00) continue;                    // AFX prompt ids
-        if (nID == 0xffff) continue;
-        // TODO(clean-room): retail routes the button through a stack
-        // CMFCToolBarCmdUI + pTarget->OnCmdMsg; not modeled.
+    auto* tools = static_cast<CUserToolsManager*>(impl__afxUserToolsManager__3PEAVCUserToolsManager__EA);
+    CMFCToolBarCmdUI update(*pThis);
+    for (UINT i = 0; i < update.m_nIndexMax; ++i) {
+        auto* button = pThis->GetButton(i);
+        if (!button) return;
+        if (tools && tools->IsUserToolCmd(button->m_nID)) bDisableIfNoHandler = FALSE;
+        update.Update(i, pTarget, bDisableIfNoHandler);
     }
-
-    if (!pTarget) return;
-
-    const int bDisable = (bDisableIfNoHandler != 0 &&
-                          pThis->m_bDisableControlsIfNoHandler != 0) ? 1 : 0;
-    impl__UpdateDialogControls_CWnd__QEAAXPEAVCCmdTarget__H_Z(pThis, pTarget, bDisable);
+    if (pTarget) impl__UpdateDialogControls_CWnd__QEAAXPEAVCCmdTarget__H_Z(
+        pThis, pTarget, bDisableIfNoHandler && pThis->m_bDisableControlsIfNoHandler);
 }
 // Retail (0x18015b930):
 //     if (wParam & 2) {
@@ -2644,32 +2637,16 @@ extern "C" int MS_ABI impl__PrevMenu_CMFCToolBar__UEAAHXZ(CMFCToolBar* pThis)
     // parent when the newly selected button is a dropped-down menu; not modeled.
     return 1;
 }
-// Retail (0x180157eb0):
-//     if (m_nID == 0 || m_nID == 0xffffffff) return 0;
-//     AFXPlaySystemSound(1);
-//     CMFCCmdUsageCount::AddCmd(m_nID);       // global map 0x1803b1fd0
-//     hwndParent = owner handle at [this+0xa0] or GetParent(m_hWnd);
-//     pParent = CWnd::FromHandle(hwndParent);
-//     PostMessageW(pParent->m_hWnd, WM_COMMAND, m_nID, 0);
-//     return 1;
-// The sound, the usage-count map and the owner-handle member are not modeled.
 // Symbol: ?ProcessCommand@CMFCToolBar@@QEAAHPEAVCMFCToolBarButton@@@Z
 extern "C" int MS_ABI impl__ProcessCommand_CMFCToolBar__QEAAHPEAVCMFCToolBarButton___Z(
-    CMFCToolBar* pThis, CMFCToolBarButton* pButton)
-{
-    if (!pThis || !pButton) return 0;
-
-    const UINT nID = pButton->m_nID;
-    if (nID == 0 || nID == 0xffffffff) return 0;
-
-    // TODO(clean-room): retail plays AFXPlaySystemSound(1) (0x180132460) and
-    // records the command in CMFCCmdUsageCount::AddCmd; not modeled.
-
-    CWnd* pParent = CWnd::FromHandle(::GetParent(pThis->GetSafeHwnd()));
-    if (!pParent) return 0;
-
-    ::PostMessageW(pParent->GetSafeHwnd(), WM_COMMAND, nID, 0);
-    return 1;
+    CMFCToolBar* pThis, CMFCToolBarButton* pButton) {
+    if (!pThis || !pButton || pButton->m_nID == 0 || pButton->m_nID == UINT_MAX) return FALSE;
+    impl__AFXPlaySystemSound__YAXH_Z(1);
+    impl__AddCmd_CMFCCmdUsageCount__QEAAXI_Z(impl__m_UsageCount_CMFCToolBar__1VCMFCCmdUsageCount__A,
+                                            pButton->m_nID);
+    HWND owner = pThis->m_hWndOwner ? pThis->m_hWndOwner : ::GetParent(pThis->m_hWnd);
+    if (owner) ::PostMessageW(owner, WM_COMMAND, pButton->m_nID, 0);
+    return TRUE;
 }
 // Retail (0x1801563b0), transcribed:
 //     m_AccelKeys.RemoveAll();                       // 0x1318, CMap::RemoveAll
@@ -3026,7 +3003,6 @@ extern "C" int MS_ABI impl__RemoveStateFromRegistry_CMFCToolBar__UEAAHPEB_WHI_Z(
 // and it is the right one to pair with an "mfc140.dll RVA" citation.  Neither
 // address is wrong; they simply belong to different images.
 //
-extern "C" void* MS_ABI impl__GetCmdMgr__YAPEAVCCommandManager__XZ();
 extern "C" void MS_ABI impl__ClearAllCmdImages_CCommandManager__QEAAXXZ(void*);
 extern "C" void MS_ABI impl__SetCmdImage_CCommandManager__QEAAXIHH_Z(void*, UINT, int, int);
 
@@ -3128,16 +3104,33 @@ extern "C" void MS_ABI impl__SetToolBarBtnText_CMFCToolBar__QEAAXIPEB_WHH_Z(
     button->m_bImage = bShowImage;
     button->m_bText = bShowText;
 }
-// Retail (0x18015b110) re-lays both toolbars into two rows using CMFCToolBar
-// virtual layout slots (0x350, 0x4d0, 0x58) and CMFCControlBarImpl helpers,
-// all unmodeled.
 // Symbol: ?SetTwoRowsWithSibling@CMFCToolBar@@QEAAXXZ
-extern "C" void MS_ABI impl__SetTwoRowsWithSibling_CMFCToolBar__QEAAXXZ(CMFCToolBar* pThis)
-{
-    if (!pThis) return;
-    // TODO(clean-room): transcribed partially -- the sibling two-row layout
-    // (0x18015b110) walks virtual layout slots and CObList internals that
-    // OpenMFC does not model.
+extern "C" void MS_ABI impl__SetTwoRowsWithSibling_CMFCToolBar__QEAAXXZ(CMFCToolBar* pThis) {
+    if (!pThis || !pThis->m_bHasBrother || !pThis->m_pBrotherToolBar || !pThis->m_pDockBarRow) return;
+    auto* sibling = pThis->m_pBrotherToolBar;
+    if (pThis->m_pDockBarRow != sibling->m_pDockBarRow) return;
+    auto* upper = pThis->m_bElderBrother ? pThis : sibling;
+    auto* lower = pThis->m_bElderBrother ? sibling : pThis;
+    auto* site = reinterpret_cast<CDockSite*>(lower->m_pParentDockBar);
+    if (!site || !site->m_lstDockBarRows.Find(reinterpret_cast<CObject*>(lower->m_pDockBarRow)).pNode) return;
+    auto* existing = lower->m_pDockBarRow;
+    impl__RemovePane_CDockingPanesRow__UEAAXPEAVCPane___Z(existing, upper);
+    const CSize size = upper->CMFCToolBar::CalcFixedLayout(FALSE, TRUE);
+    auto pos = site->m_lstDockBarRows.Find(reinterpret_cast<CObject*>(existing));
+    if (!pos.pNode) return;
+    void* row = impl__AddRow_CDockSite__QEAAPEAVCDockingPanesRow__PEAU__POSITION__H_Z(
+        site, pos.pNode, size.cy);
+    if (!row) {
+        impl__AddPane_CDockingPanesRow__UEAAXPEAVCPane__W4AFX_DOCK_METHOD__PEBUtagRECT__H_Z(
+            existing, upper, 5, nullptr, FALSE);
+        return;
+    }
+    impl__AddPane_CDockingPanesRow__UEAAXPEAVCPane__W4AFX_DOCK_METHOD__PEBUtagRECT__H_Z(
+        row, upper, 5, nullptr, FALSE);
+    void* deferred = ::BeginDeferWindowPos(10);
+    impl__MovePane_CDockingPanesRow__QEAAXPEAVCPane__HAEAPEAX_Z(
+        pThis->m_pDockBarRow, pThis, 0, &deferred);
+    if (deferred) ::EndDeferWindowPos(static_cast<HDWP>(deferred));
 }
 // Symbol: ?SetUserImages@CMFCToolBar@@SAHPEAVCMFCToolBarImages@@@Z
 extern "C" int MS_ABI impl__SetUserImages_CMFCToolBar__SAHPEAVCMFCToolBarImages___Z(
@@ -3149,18 +3142,17 @@ extern "C" int MS_ABI impl__SetUserImages_CMFCToolBar__SAHPEAVCMFCToolBarImages_
     impl__m_pUserImages_CMFCToolBar__1PEAVCMFCToolBarImages__EA = pImages;
     return TRUE;
 }
-// Retail (0x1801566f0) maps the command ID to status-bar text via the
-// status-bar manager singleton (0x1803be360) and AFX_GLOBAL_DATA, then posts
-// WM_SETMESSAGESTRING to the frame; all unmodeled.
 // Symbol: ?ShowCommandMessageString@CMFCToolBar@@MEAAXI@Z
 extern "C" void MS_ABI impl__ShowCommandMessageString_CMFCToolBar__MEAAXI_Z(
-    CMFCToolBar* pThis, unsigned int nID)
-{
-    (void)nID;
-    if (!pThis) return;
-    // TODO(clean-room): transcribed partially -- the command -> string table
-    // lookup and WM_SETMESSAGESTRING post depend on AFX_GLOBAL_DATA and the
-    // status-bar manager singleton; not modeled.
+    CMFCToolBar* pThis, unsigned int nID) {
+    if (!pThis || impl__m_hookMouseHelp_CMFCToolBar__1PEAUHHOOK____EA) return;
+    HWND owner = pThis->m_hWndOwner ? pThis->m_hWndOwner : ::GetParent(pThis->m_hWnd);
+    if (!owner) return;
+    UINT prompt = nID;
+    if (nID == UINT_MAX || nID == UINT(-20)) prompt = 0xe001; // AFX_IDS_IDLEMESSAGE
+    else if (nID - 0xf000 <= 0x1ef) prompt = 0xef00 + ((nID - 0xf000) >> 4);
+    else if (nID >= 0xff00) prompt = 0xef1f; // AFX_IDS_MDICHILD
+    ::SendMessageW(owner, 0x0362 /* WM_SETMESSAGESTRING */, prompt, 0);
 }
 namespace {
 struct ToolbarDC {
@@ -3385,28 +3377,36 @@ extern "C" __int64 MS_ABI impl__ToolBarMouseHookProc_CMFCToolBar__KA_JH_K_J_Z(
     // (see above).
     return 0;
 }
-// Retail (0x180159570) looks the character up in the m_AccelKeys map and runs
-// the matching command; the CMap internals (0x1318) are not modeled.
 // Symbol: ?TranslateChar@CMFCToolBar@@UEAAHI@Z
 extern "C" int MS_ABI impl__TranslateChar_CMFCToolBar__UEAAHI_Z(
-    CMFCToolBar* pThis, unsigned int nChar)
-{
-    (void)nChar;
-    if (!pThis) return 0;
-    // TODO(clean-room): transcribed partially -- m_AccelKeys map lookup not
-    // modeled.
-    return 0;
+    CMFCToolBar* pThis, unsigned int nChar) {
+    if (!pThis || !CKeyboardManager::IsKeyPrintable(nChar)) return FALSE;
+    UINT hash, bucket;
+    auto* item = AccelGetAssocAt(AccelKeysOf(pThis), CKeyboardManager::TranslateCharToUpper(nChar), hash, bucket);
+    if (!item || !item->value) return FALSE;
+    auto* button = item->value;
+    auto& animation = impl__m_AnimationType_CMFCPopupMenu__1W4ANIMATION_TYPE_1_A;
+    auto previous = animation;
+    animation = 0;
+    const BOOL opened = impl__DropDownMenu_CMFCToolBar__IEAAHPEAVCMFCToolBarButton___Z(pThis, button);
+    animation = previous;
+    return opened || impl__ProcessCommand_CMFCToolBar__QEAAHPEAVCMFCToolBarButton___Z(pThis, button);
 }
-// Retail (0x180151e40) validates the button style range and refreshes the
-// button window; internal button-state helpers are unmodeled.
 // Symbol: ?UpdateButton@CMFCToolBar@@QEAAXH@Z
 extern "C" void MS_ABI impl__UpdateButton_CMFCToolBar__QEAAXH_Z(
-    CMFCToolBar* pThis, int iIndex)
-{
-    (void)iIndex;
+    CMFCToolBar* pThis, int iIndex) {
     if (!pThis) return;
-    // TODO(clean-room): transcribed partially -- retail (0x180151e40) redraws
-    // the button through unmodeled state helpers.
+    HWND owner = pThis->m_hWndOwner ? pThis->m_hWndOwner : ::GetParent(pThis->m_hWnd);
+    CWnd* target = CWnd::FromHandle(owner);
+    if (!target || (pThis->m_bRouteCommandsViaFrame && !target->IsFrameWnd()))
+        target = impl__AFXGetParentFrame__YAPEAVCFrameWnd__PEBVCWnd___Z(pThis);
+    auto* button = pThis->GetButton(iIndex);
+    if (!target || !button) return;
+    auto* tools = static_cast<CUserToolsManager*>(impl__afxUserToolsManager__3PEAVCUserToolsManager__EA);
+    const BOOL disable = target->IsFrameWnd() &&
+        static_cast<CFrameWnd*>(target)->m_retailPrefix.m_bAutoMenuEnable &&
+        (!tools || !tools->IsUserToolCmd(button->m_nID));
+    CMFCToolBarCmdUI(*pThis).Update(iIndex, target, disable);
 }
 // Retail (0x180151890) calls CMFCToolBarImages::OnSysColorChange for seven
 // static image lists (m_DisabledImages is skipped) and the eight embedded

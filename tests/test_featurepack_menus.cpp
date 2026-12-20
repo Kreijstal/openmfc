@@ -27,9 +27,20 @@ struct CommandSource : CMFCToolBarButton {
 
 struct Frame : CWnd {
     int clicks = 0;
+    UINT prompt = 0;
+    int toolbarUpdates = 0;
+    BOOL OnCmdMsg(UINT id, int code, void* extra, AFX_CMDHANDLERINFO* handler) override {
+        if (id == 632 && code == CN_UPDATE_COMMAND_UI) {
+            ++toolbarUpdates;
+            static_cast<CCmdUI*>(extra)->Enable(TRUE);
+            return TRUE;
+        }
+        return CWnd::OnCmdMsg(id, code, extra, handler);
+    }
     int toolbarResets = 0;
     CommandSource command;
     LRESULT WindowProc(UINT message, WPARAM wp, LPARAM lp) override {
+        if (message == 0x0362) { prompt = static_cast<UINT>(wp); return 0; }
         if (message == AFX_WM_RESETTOOLBAR) ++toolbarResets;
         if (message == WM_APP + 16) return CMFCToolBar::IsLastCommandFromButton(&command);
         if (message == WM_COMMAND && LOWORD(wp) == 312 && HIWORD(wp) == BN_CLICKED)
@@ -499,6 +510,66 @@ struct PopupBar : CMFCPopupMenuBar {
     }
 };
 
+struct CommandFrame : CFrameWnd {
+    int calls = 0;
+    BOOL OnCmdMsg(UINT id, int code, void* data, AFX_CMDHANDLERINFO* handler) override {
+        if (code != CN_UPDATE_COMMAND_UI || id < 631 || id > 633) return FALSE;
+        auto& ui = *static_cast<CCmdUI*>(data);
+        CHECK(ui.m_nIndexMax == 7 && ui.m_nID == id);
+        CHECK(ui.m_pOther && !ui.m_pMenu && !ui.m_pSubMenu);
+        ++calls;
+        ui.Enable(id != 632);
+        if (id == 631) {
+            ui.SetCheck(2);
+            ui.SetText(L"&Build\tCtrl+B");
+        } else if (id == 633) {
+            ui.SetRadio(TRUE);
+        }
+        return TRUE;
+    }
+};
+
+struct UpdatingToolbar : CMFCToolBar {
+    void check(Frame& parent) {
+        CHECK(CMFCToolBar::Create(&parent, WS_CHILD | WS_VISIBLE | CBRS_TOP, 337));
+        const UINT commands[] = {631, 632, 0, 633, 634, SC_CLOSE, 0xff07};
+        CHECK(CMFCToolBar::SetButtons(commands, 7, TRUE));
+        CommandFrame target;
+        SetIgnoreSetText(FALSE);
+        CMFCToolBar::OnUpdateCmdUI(&target, TRUE);
+        CHECK(target.calls == 3);
+        CHECK(GetButton(0)->m_nStyle & TBBS_INDETERMINATE);
+        CHECK(GetButton(0)->m_strText == L"&Build");
+        CHECK(GetButton(1)->m_nStyle & TBBS_DISABLED);
+        CHECK(GetButton(3)->m_nStyle & TBBS_CHECKED);
+        CHECK(GetButton(4)->m_nStyle & TBBS_DISABLED);
+        CHECK(!(GetButton(5)->m_nStyle & TBBS_DISABLED));
+        CHECK(!(GetButton(6)->m_nStyle & TBBS_DISABLED));
+        SetIgnoreSetText(TRUE);
+        GetButton(0)->m_strText = L"&Make";
+        CMFCToolBar::OnUpdateCmdUI(&target, FALSE);
+        CHECK(GetButton(0)->m_strText == L"&Make");
+        m_bRouteCommandsViaFrame = FALSE;
+        parent.toolbarUpdates = 0;
+        UpdateButton(1);
+        CHECK(parent.toolbarUpdates == 1 && !(GetButton(1)->m_nStyle & TBBS_DISABLED));
+        GetButton(0)->m_bText = TRUE;
+        RebuildAccelerationKeys();
+        CHECK(!CMFCToolBar::TranslateChar('Q'));
+        CHECK(CMFCToolBar::TranslateChar('M'));
+        MSG msg{};
+        CHECK(::PeekMessageW(&msg, parent.m_hWnd, WM_COMMAND, WM_COMMAND, PM_REMOVE));
+        CHECK(msg.wParam == 631);
+        ShowCommandMessageString(631);
+        CHECK(parent.prompt == 631);
+        ShowCommandMessageString(SC_CLOSE);
+        CHECK(parent.prompt == 0xef06);
+        ShowCommandMessageString(UINT(-1));
+        CHECK(parent.prompt == 0xe001);
+        CHECK(DestroyWindow());
+    }
+};
+
 void CheckShowAll() {
     auto* button = static_cast<CMFCShowAllButton*>(RUNTIME_CLASS(CMFCShowAllButton)->CreateObject());
     CHECK(button && button->IsKindOf(RUNTIME_CLASS(CMFCShowAllButton)));
@@ -534,6 +605,7 @@ int main() {
     SavedToolbar().check(frame, app.GetRegSectionPath(L"Toolbars"));
     PopupBar().check();
     CheckShowAll();
+    UpdatingToolbar().check(frame);
     CString path;
     path.Format(L"SOFTWARE\\%s", key);
     CHECK(::RegDeleteTreeW(HKEY_CURRENT_USER, path) == ERROR_SUCCESS);
