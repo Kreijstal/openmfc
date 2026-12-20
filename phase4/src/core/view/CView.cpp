@@ -8,43 +8,13 @@
 #include "openmfc/afxole.h"
 #include "openmfc/afxmfc.h"
 
-#ifdef __GNUC__
-  #define MS_ABI __attribute__((ms_abi))
-#else
-  #define MS_ABI
-#endif
+extern "C" void* MS_ABI impl___0CWnd__QEAA_XZ(void*);
+extern "C" int MS_ABI impl__AfxEndDeferRegisterClass__YAHJ_Z(long);
+extern "C" void MS_ABI impl__AfxThrowInvalidArgException__YAXXZ();
 
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-// Destructor
 // Symbol: ??1CView@@UEAA@XZ
 extern "C" void MS_ABI impl___1CView__UEAA_XZ(CView* pThis) {
-    if (!pThis) return;
-    if (pThis->m_pDocument) {
-        pThis->m_pDocument->RemoveView(pThis);
-    }
+    if (pThis) pThis->CView::~CView();
 }
 // OnInitialUpdate
 // Symbol: ?OnInitialUpdate@CView@@UEAAXXZ
@@ -81,51 +51,53 @@ extern "C" void MS_ABI impl__OnActivateView_CView__MEAAXHPEAV1_0_Z(
 extern "C" CRuntimeClass* MS_ABI impl__GetRuntimeClass_CView__UEBAPEAUCRuntimeClass__XZ(const CView*) { return &CView::classCView; }
 // Symbol: ?GetThisClass@CView@@SAPEAUCRuntimeClass@@XZ
 extern "C" CRuntimeClass* MS_ABI impl__GetThisClass_CView__SAPEAUCRuntimeClass__XZ() { return &CView::classCView; }
-// CView residuals.
 // Symbol: ?CalcWindowRect@CView@@UEAAXPEAUtagRECT@@I@Z
 extern "C" void MS_ABI impl__CalcWindowRect_CView__UEAAXPEAUtagRECT__I_Z(CView* pThis, RECT* rect, unsigned int adjustType) {
-    if (!pThis || !rect) return;
-    DWORD style = pThis->m_hWnd ? static_cast<DWORD>(::GetWindowLongPtrW(pThis->m_hWnd, GWL_STYLE)) : WS_CHILD;
-    DWORD exStyle = pThis->m_hWnd ? static_cast<DWORD>(::GetWindowLongPtrW(pThis->m_hWnd, GWL_EXSTYLE)) : 0;
-    BOOL hasMenu = (adjustType != 0 && pThis->m_hWnd && ::GetMenu(pThis->m_hWnd));
-    ::AdjustWindowRectEx(rect, style, hasMenu, exStyle);
+    if (!rect) impl__AfxThrowInvalidArgException__YAXXZ();
+    if (!adjustType) {
+        pThis->CWnd::CalcWindowRect(rect, 0);
+        return;
+    }
+    const DWORD style = static_cast<DWORD>(::GetWindowLongPtrW(pThis->m_hWnd, GWL_STYLE));
+    const DWORD ex = static_cast<DWORD>(::GetWindowLongPtrW(pThis->m_hWnd, GWL_EXSTYLE));
+    ::AdjustWindowRectEx(rect, 0, FALSE, ex);
+    const int overlap = (style & WS_BORDER) ? 1 : 0;
+    if (style & WS_VSCROLL) rect->right += ::GetSystemMetrics(SM_CXVSCROLL) - overlap;
+    if (style & WS_HSCROLL) rect->bottom += ::GetSystemMetrics(SM_CYHSCROLL) - overlap;
 }
 // Symbol: ?DoPreparePrinting@CView@@QEAAHPEAUCPrintInfo@@@Z
 extern "C" int MS_ABI impl__DoPreparePrinting_CView__QEAAHPEAUCPrintInfo___Z(CView* pThis, void* info) { return pThis ? pThis->OnPreparePrinting(info) : FALSE; }
 // Symbol: ?DoPrintPreview@CView@@QEAAHIPEAV1@PEAUCRuntimeClass@@PEAUCPrintPreviewState@@@Z
 extern "C" int MS_ABI impl__DoPrintPreview_CView__QEAAHIPEAV1_PEAUCRuntimeClass__PEAUCPrintPreviewState___Z(CView* pThis, unsigned int, CView* previewView, CRuntimeClass*, void*) { if (pThis && pThis->m_hWnd) ::ShowWindow(pThis->m_hWnd, SW_HIDE); if (previewView && previewView->m_hWnd) ::ShowWindow(previewView->m_hWnd, SW_SHOW); return previewView != nullptr; }
+// The base view has no selection model. A derived view supplies one.
 // Symbol: ?IsSelected@CView@@UEBAHPEBVCObject@@@Z
-extern "C" int MS_ABI impl__IsSelected_CView__UEBAHPEBVCObject___Z(const CView* pThis, const CObject* pObject) {
-    return (pThis && pObject && (pObject == pThis || pObject == pThis->m_pDocument)) ? TRUE : FALSE;
+extern "C" int MS_ABI impl__IsSelected_CView__UEBAHPEBVCObject___Z(
+    const CView*, const CObject*) {
+    return FALSE;
 }
 // Symbol: ?OnActivateFrame@CView@@MEAAXIPEAVCFrameWnd@@@Z
-extern "C" void MS_ABI impl__OnActivateFrame_CView__MEAAXIPEAVCFrameWnd___Z(CView* pThis, unsigned int, CFrameWnd*) { if (pThis && pThis->m_hWnd) ::SetFocus(pThis->m_hWnd); }
-// Native command routing lives in core/runtime/CommandRouting.cpp.
+extern "C" void MS_ABI impl__OnActivateFrame_CView__MEAAXIPEAVCFrameWnd___Z(
+    CView*, UINT, CFrameWnd*) {
+    // The base implementation is a notification hook.
+}
 // Symbol: ?OnCreate@CView@@IEAAHPEAUtagCREATESTRUCTW@@@Z
 extern "C" int MS_ABI impl__OnCreate_CView__IEAAHPEAUtagCREATESTRUCTW___Z(CView* pThis, CREATESTRUCTW* pCreateStruct) {
-    if (!pThis) {
-        return -1;
-    }
-
-    if (pCreateStruct) {
-        pCreateStruct->style |= WS_CHILD | WS_VISIBLE;
-        pCreateStruct->style |= WS_CLIPSIBLINGS | WS_CLIPCHILDREN;
-        pCreateStruct->style &= ~WS_POPUP;
-    }
-
-    if (pThis->m_hWnd) {
-        DWORD style = static_cast<DWORD>(::GetWindowLongPtrW(pThis->m_hWnd, GWL_STYLE));
-        style |= static_cast<DWORD>(WS_CHILD | WS_VISIBLE | WS_CLIPSIBLINGS | WS_CLIPCHILDREN);
-        style &= static_cast<DWORD>(~WS_POPUP);
-        ::SetWindowLongPtrW(pThis->m_hWnd, GWL_STYLE, static_cast<LONG_PTR>(style));
-    }
-
+    if (!pThis || pThis->Default() == -1) return -1;
+    auto* context = pCreateStruct ? static_cast<CCreateContext*>(pCreateStruct->lpCreateParams) : nullptr;
+    if (context && context->m_pCurrentDoc) context->m_pCurrentDoc->AddView(pThis);
     return 0;
 }
 // Symbol: ?OnDestroy@CView@@IEAAXXZ
-extern "C" void MS_ABI impl__OnDestroy_CView__IEAAXXZ(CView* pThis) { if (pThis && pThis->m_pDocument) pThis->m_pDocument->RemoveView(pThis); }
+extern "C" void MS_ABI impl__OnDestroy_CView__IEAAXXZ(CView* pThis) {
+    if (auto* frame = pThis->GetParentFrame()) {
+        if (frame->GetActiveView() == pThis) frame->SetActiveView(nullptr, TRUE);
+    }
+    pThis->CWnd::OnDestroy();
+}
 // Symbol: ?OnDragLeave@CView@@UEAAXXZ
-extern "C" void MS_ABI impl__OnDragLeave_CView__UEAAXXZ(CView* pThis) { if (pThis && pThis->m_hWnd && ::GetCapture() == pThis->m_hWnd) ::ReleaseCapture(); }
+extern "C" void MS_ABI impl__OnDragLeave_CView__UEAAXXZ(CView*) {
+    // A view opts into drag-and-drop by overriding the base callbacks.
+}
 // Symbol: ?OnDragEnter@CView@@UEAAKPEAVCOleDataObject@@KVCPoint@@@Z
 extern "C" unsigned long MS_ABI impl__OnDragEnter_CView__UEAAKPEAVCOleDataObject__KVCPoint___Z(CView* pThis, COleDataObject* p0, unsigned long p1, CPoint p2) {
     return (unsigned long)pThis->CView::OnDragEnter(p0, p1, p2);
@@ -142,42 +114,16 @@ extern "C" int MS_ABI impl__OnDrop_CView__UEAAHPEAVCOleDataObject__KVCPoint___Z(
 extern "C" unsigned long MS_ABI impl__OnDropEx_CView__UEAAKPEAVCOleDataObject__KKVCPoint___Z(CView* pThis, COleDataObject* p0, unsigned long p1, unsigned long p2, CPoint p3) {
     return (unsigned long)pThis->CView::OnDropEx(p0, p1, p2, p3);
 }
+// This value requests the default edge-scroll processing in COleDropTarget.
 // Symbol: ?OnDragScroll@CView@@UEAAKKVCPoint@@@Z
-extern "C" unsigned long MS_ABI impl__OnDragScroll_CView__UEAAKKVCPoint___Z(CView* pThis, unsigned long keyState, CPoint point) {
-    if (!pThis || !pThis->m_hWnd) {
-        return DROPEFFECT_NONE;
-    }
-
-    if ((keyState & (MK_LBUTTON | MK_RBUTTON | MK_MBUTTON | MK_XBUTTON1 | MK_XBUTTON2)) == 0) {
-        return DROPEFFECT_NONE;
-    }
-
-    RECT client = {};
-    if (!::GetClientRect(pThis->m_hWnd, &client)) {
-        return DROPEFFECT_NONE;
-    }
-
-    constexpr int kEdge = 16;
-    int dy = 0;
-    int step = (keyState & MK_CONTROL) ? 3 : 1;
-    int line = 16 * step;
-
-    if (point.y <= client.top + kEdge) {
-        dy = line;
-    } else if (point.y >= client.bottom - kEdge) {
-        dy = -line;
-    }
-
-    if (dy != 0) {
-        ::ScrollWindowEx(pThis->m_hWnd, 0, dy, nullptr, nullptr, nullptr, nullptr, SW_INVALIDATE | SW_SCROLLCHILDREN | SW_ERASE);
-        ::UpdateWindow(pThis->m_hWnd);
-        return DROPEFFECT_SCROLL;
-    }
-
-    return DROPEFFECT_NONE;
+extern "C" unsigned long MS_ABI impl__OnDragScroll_CView__UEAAKKVCPoint___Z(
+    CView*, DWORD, CPoint) {
+    return DROPEFFECT_SCROLL;
 }
 // Symbol: ?OnDraw@CView@@MEAAXPEAVCDC@@@Z
-extern "C" void MS_ABI impl__OnDraw_CView__MEAAXPEAVCDC___Z(CView* pThis, CDC* dc) { if (pThis && dc && dc->m_hDC && pThis->m_pDocument) { RECT rc = {0, 0, 10000, 10000}; ::DrawTextW(dc->m_hDC, pThis->m_pDocument->GetTitle(), -1, &rc, DT_LEFT | DT_TOP | DT_SINGLELINE); } }
+extern "C" void MS_ABI impl__OnDraw_CView__MEAAXPEAVCDC___Z(CView*, CDC*) {
+    // The exported base of the pure virtual drawing hook is empty.
+}
 // Symbol: ?OnEndPrintPreview@CView@@MEAAXPEAVCDC@@PEAUCPrintInfo@@UtagPOINT@@PEAVCPreviewView@@@Z
 extern "C" void MS_ABI impl__OnEndPrintPreview_CView__MEAAXPEAVCDC__PEAUCPrintInfo__UtagPOINT__PEAVCPreviewView___Z(CView* pThis, CDC*, void*, POINT, void*) { if (pThis && pThis->m_hWnd) ::ShowWindow(pThis->m_hWnd, SW_SHOW); }
 // Symbol: ?OnFilePrint@CView@@IEAAXXZ
@@ -185,7 +131,19 @@ extern "C" void MS_ABI impl__OnFilePrint_CView__IEAAXXZ(CView* pThis) { if (pThi
 // Symbol: ?OnFilePrintPreview@CView@@IEAAXXZ
 extern "C" void MS_ABI impl__OnFilePrintPreview_CView__IEAAXXZ(CView* pThis) { if (pThis && pThis->m_hWnd) ::ShowWindow(pThis->m_hWnd, SW_SHOW); }
 // Symbol: ?OnMouseActivate@CView@@IEAAHPEAVCWnd@@II@Z
-extern "C" int MS_ABI impl__OnMouseActivate_CView__IEAAHPEAVCWnd__II_Z(CView*, CWnd*, unsigned int, unsigned int) { return MA_ACTIVATE; }
+extern "C" int MS_ABI impl__OnMouseActivate_CView__IEAAHPEAVCWnd__II_Z(
+    CView* self, CWnd*, UINT, UINT) {
+    int result = static_cast<int>(self->Default());
+    if (result == MA_NOACTIVATE || result == MA_NOACTIVATEANDEAT) return result;
+    auto* frame = self->GetParentFrame();
+    if (!frame) return result;
+    HWND focus = ::GetFocus();
+    if (frame->GetActiveView() == self && focus != self->m_hWnd && !::IsChild(self->m_hWnd, focus))
+        self->OnActivateView(TRUE, self, self);
+    else
+        frame->SetActiveView(self, TRUE);
+    return result;
+}
 // Symbol: ?PostNcDestroy@CView@@MEAAXXZ
 extern "C" void MS_ABI impl__PostNcDestroy_CView__MEAAXXZ(CView* pThis) {
     if (pThis && pThis->m_pDocument) pThis->m_pDocument->RemoveView(pThis);
@@ -197,12 +155,26 @@ void CView::PostNcDestroy() {
 // Symbol: ?PreCreateWindow@CView@@MEAAHAEAUtagCREATESTRUCTW@@@Z
 extern "C" int MS_ABI impl__PreCreateWindow_CView__MEAAHAEAUtagCREATESTRUCTW___Z(CView*, CREATESTRUCTW* cs) {
     if (!cs) return FALSE;
-    cs->style |= WS_CHILD | WS_VISIBLE;
-    if (!cs->lpszClass) cs->lpszClass = L"OpenMFCView";
+    if (!cs->lpszClass) {
+        impl__AfxEndDeferRegisterClass__YAHJ_Z(8);
+        cs->lpszClass = L"AfxFrameOrView140u";
+    }
+    if (cs->style & WS_BORDER) {
+        cs->dwExStyle |= WS_EX_CLIENTEDGE;
+        cs->style &= ~WS_BORDER;
+    }
     return TRUE;
 }
 CView::CView() { impl___0CView__QEAA_XZ(this); }
-CView::~CView() { impl___1CView__UEAA_XZ(this); }
+CView::~CView() {
+    if (m_pDocument) m_pDocument->RemoveView(this);
+}
+BOOL CView::PreCreateWindow(CREATESTRUCTW& cs) {
+    return impl__PreCreateWindow_CView__MEAAHAEAUtagCREATESTRUCTW___Z(this, &cs);
+}
+void CView::CalcWindowRect(RECT* rect, UINT adjust) {
+    impl__CalcWindowRect_CView__UEAAXPEAUtagRECT__I_Z(this, rect, adjust);
+}
 CDocument* CView::GetDocument() const { return impl__GetDocument_CView__UEBAPEAVCDocument__XZ(this); }
 void CView::OnUpdate(CView* pSender, LPARAM lHint, CObject* pHint) { impl__OnUpdate_CView__UEAAXPEAV1_KPEAVCObject___Z(this, pSender, lHint, pHint); }
 void CView::OnInitialUpdate() { impl__OnInitialUpdate_CView__UEAAXXZ(this); }
@@ -211,24 +183,14 @@ void CView::OnBeginPrinting(void* pDC, void* pInfo) { impl__OnBeginPrinting_CVie
 void CView::OnEndPrinting(void* pDC, void* pInfo) { impl__OnEndPrinting_CView__UEAAXPEAX0_Z(this, pDC, pInfo); }
 void CView::OnActivateView(int bActivate, CView* pActivateView, CView* pDeactiveView) { impl__OnActivateView_CView__UEAAXHPEAV1_0_Z(this, bActivate, pActivateView, pDeactiveView); }
 CFrameWnd* CView::GetParentFrame() const { return impl__GetParentFrame_CView__UEBAPEAVCFrameWnd__XZ(this); }
-DWORD CView::OnDragEnter(COleDataObject* pDataObject, DWORD dwKeyState, CPoint point) {
-    (void)point;
-    if (!pDataObject || !pDataObject->GetIDataObject(FALSE)) return DROPEFFECT_NONE;
-    return (dwKeyState & MK_CONTROL) ? DROPEFFECT_COPY : DROPEFFECT_MOVE;
-}
-DWORD CView::OnDragOver(COleDataObject* pDataObject, DWORD dwKeyState, CPoint point) {
-    return OnDragEnter(pDataObject, dwKeyState, point);
-}
-BOOL CView::OnDrop(COleDataObject* pDataObject, DWORD dropEffect, CPoint point) {
-    (void)point;
-    return pDataObject && pDataObject->GetIDataObject(FALSE) && dropEffect != DROPEFFECT_NONE;
-}
-DWORD CView::OnDropEx(COleDataObject* pDataObject, DWORD dropDefault, DWORD /*dropList*/, CPoint point) {
-    return OnDrop(pDataObject, dropDefault, point);
-}
-extern "C" void* MS_ABI impl___0CWnd__QEAA_XZ(void*);
+// The SDK base view declines drops. OnDropEx returns the sentinel that
+// instructs COleDropTarget to fall back to OnDrop.
+DWORD CView::OnDragEnter(COleDataObject*, DWORD, CPoint) { return DROPEFFECT_NONE; }
+DWORD CView::OnDragOver(COleDataObject*, DWORD, CPoint) { return DROPEFFECT_NONE; }
+BOOL CView::OnDrop(COleDataObject*, DWORD, CPoint) { return FALSE; }
+DWORD CView::OnDropEx(COleDataObject*, DWORD, DWORD, CPoint) { return DWORD(-1); }
+
 // Symbol: ??0CView@@IEAA@XZ
-// CView::CView()
 extern "C" void* MS_ABI impl___0CView__IEAA_XZ(void* self) {
     impl___0CWnd__QEAA_XZ(self);
     impl___0CView__QEAA_XZ(static_cast<CView*>(self));

@@ -10,6 +10,95 @@ CWinApp app;
 int failures = 0;
 #define CHECK(test) do { if (!(test)) { ++failures; std::printf("FAIL line %d: %s\n", __LINE__, #test); } } while (0)
 
+struct Document final : CDocument {
+    Document() { m_bAutoDelete = FALSE; }
+};
+
+struct Frame final : CFrameWnd {
+    void PostNcDestroy() override {}
+};
+
+struct View final : CView {
+    int draws = 0, updates = 0, activations = 0;
+    LRESULT activateResult = MA_ACTIVATE;
+    using CView::PreCreateWindow;
+    void PostNcDestroy() override {}
+    void OnDraw(CDC* dc) override { CHECK(dc && dc->GetSafeHdc()); ++draws; }
+    void OnInitialUpdate() override { ++updates; }
+    void OnActivateView(BOOL active, CView* next, CView*) override {
+        if (active && next == this) ++activations;
+    }
+    LRESULT DefWindowProc(UINT msg, WPARAM w, LPARAM l) override {
+        if (msg == WM_MOUSEACTIVATE) return activateResult;
+        return CView::DefWindowProc(msg, w, l);
+    }
+};
+
+struct ScrollView final : CScrollView {
+    void PostNcDestroy() override {}
+    void OnDraw(CDC*) override {}
+    bool HasAnchor() const { return m_pAnchorWindow != nullptr; }
+};
+
+void CheckView() {
+    Frame frame;
+    HWND hwnd = ::CreateWindowW(L"STATIC", L"", WS_POPUP, 0, 0, 240, 160, nullptr, nullptr, nullptr, nullptr);
+    CHECK(hwnd && frame.Attach(hwnd));
+    Document doc;
+    {
+        View view;
+        CREATESTRUCT cs{};
+        cs.style = WS_CHILD | WS_BORDER;
+        CHECK(view.PreCreateWindow(cs));
+        CHECK(cs.lpszClass && !lstrcmpW(cs.lpszClass, L"AfxFrameOrView140u"));
+        CHECK(cs.style == WS_CHILD && (cs.dwExStyle & WS_EX_CLIENTEDGE));
+        CCreateContext context{};
+        context.m_pCurrentDoc = &doc;
+        CRect bounds(0, 0, 140, 110);
+        CHECK(view.Create(nullptr, nullptr, WS_CHILD | WS_BORDER, bounds, &frame, 217, &context));
+        CHECK(view.GetDocument() == &doc);
+        CHECK(!view.IsSelected(&doc));
+        CHECK(view.OnDragScroll(0, CPoint(0, 0)) == DROPEFFECT_SCROLL);
+        CHECK(view.OnDropEx(nullptr, 0, 0, CPoint()) == DWORD(-1));
+        view.SendMessage(0x364); // WM_INITIALUPDATE
+        CHECK(view.updates == 1);
+        CClientDC dc(&view);
+        view.SendMessage(WM_PRINTCLIENT, WPARAM(dc.GetSafeHdc()), PRF_CLIENT);
+        CHECK(view.draws == 1);
+        auto activate = [&]() {
+            return view.SendMessage(WM_MOUSEACTIVATE, WPARAM(hwnd), MAKELPARAM(HTCLIENT, WM_LBUTTONDOWN));
+        };
+        view.activateResult = MA_NOACTIVATEANDEAT;
+        CHECK(activate() == MA_NOACTIVATEANDEAT);
+        CHECK(frame.GetActiveView() == nullptr && !view.activations);
+        view.activateResult = MA_ACTIVATE;
+        CHECK(activate() == MA_ACTIVATE);
+        CHECK(frame.GetActiveView() == &view && view.activations == 1);
+        CHECK(activate() == MA_ACTIVATE && view.activations == 2);
+        CHECK(view.DestroyWindow());
+        CHECK(frame.GetActiveView() == nullptr && view.GetDocument() == &doc);
+    }
+    CHECK(doc.GetFirstViewPosition() == nullptr);
+    {
+        ScrollView scroll;
+        CHECK(scroll.Create(nullptr, nullptr, WS_CHILD, CRect(0, 0, 140, 110), &frame, 218));
+        scroll.SetScrollSizes(MM_TEXT, CSize(500, 300));
+        scroll.SendMessage(WM_VSCROLL, MAKEWPARAM(SB_LINEDOWN, 0));
+        CHECK(scroll.GetScrollPosition().y > 0);
+        CHECK(scroll.SendMessage(WM_MBUTTONDOWN, MK_CONTROL, MAKELPARAM(40, 40)) == 0);
+        CHECK(!scroll.HasAnchor());
+        if (GetSystemMetrics(SM_MOUSEWHEELPRESENT)) {
+            CHECK(scroll.SendMessage(WM_MBUTTONDOWN, 0, MAKELPARAM(40, 40)) == 1);
+            CHECK(scroll.HasAnchor() && ::GetCapture());
+            CHECK(scroll.SendMessage(WM_MBUTTONDOWN, 0, MAKELPARAM(40, 40)) == 1);
+            CHECK(!scroll.HasAnchor() && !::GetCapture());
+        }
+        CHECK(scroll.DestroyWindow());
+    }
+    frame.Detach();
+    ::DestroyWindow(hwnd);
+}
+
 struct Tracker : CRectTracker {
     Tracker(const RECT& bounds, UINT style) : CRectTracker(&bounds, style) {}
     using CRectTracker::GetHandleRect;
@@ -139,6 +228,7 @@ void CheckTracking(CWnd& owner) {
 
 int main() {
     if (!AfxWinInit(GetModuleHandle(nullptr), nullptr, GetCommandLine(), 0)) return 2;
+    CheckView();
     CheckGeometry();
     CheckPixels();
     CWnd owner;

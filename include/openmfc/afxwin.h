@@ -3777,6 +3777,8 @@ class CView : public CWnd {
 public:
     CView();
     virtual ~CView();
+    BOOL PreCreateWindow(CREATESTRUCTW&) override;
+    void CalcWindowRect(RECT*, UINT = 0) override;
     const AFX_MSGMAP* GetMessageMap() const override;
     static const AFX_MSGMAP* GetThisMessageMap();
     int OnCmdMsg(UINT,int,void*,AFX_CMDHANDLERINFO*) override;

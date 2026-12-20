@@ -115,9 +115,7 @@ extern "C" void MS_ABI impl__OnUpdate_CView__UEAAXPEAV1_KPEAVCObject___Z(
 extern "C" int MS_ABI impl__OnPreparePrinting_CView__UEAAHPEAX_Z(
     CView* pThis, void* pInfo)
 {
-    if (!pThis || !pInfo) {
-        return FALSE;
-    }
+    // The base callback accepts the job without modifying the print info.
     (void)pThis;
     (void)pInfo;
     return TRUE;
@@ -148,9 +146,7 @@ extern "C" void MS_ABI impl__OnActivateView_CView__UEAAXHPEAV1_0_Z(
         return;
     }
 
-    if (bActivate) {
-        ::SetFocus(pThis->m_hWnd);
-    }
+    if (bActivate && pThis->IsTopParentActive()) pThis->SetFocus();
 }
 extern "C" CFrameWnd* MS_ABI impl__GetParentFrame_CView__UEBAPEAVCFrameWnd__XZ(
     const CView* pThis)

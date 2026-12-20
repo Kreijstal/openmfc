@@ -16,6 +16,7 @@
 #include "detail/OlecoreSupport.h"
 #include "detail/SynccoreSupport.h"
 #include "detail/WincoreSupport.h"
+#include "detail/RegcoreSupport.h"
 #include "detail/InetcoreSupport.h"
 #include "openmfc/afxmfc.h"
 #include "openmfc/afxstat_.h"
@@ -1114,21 +1115,52 @@ extern "C" void MS_ABI impl__AfxEditviewTerm__YAXXZ() {
 extern "C" void MS_ABI impl__AfxEnableControlContainer__YAXPEAVCOccManager___Z(void* pOccManager) {
     g4_g_pOccManager = OpenMfcSetOccManager(static_cast<COccManager*>(pOccManager));
 }
+extern "C" int MS_ABI impl__AfxRegisterClass__YAHPEAUtagWNDCLASSW___Z(WNDCLASSW*);
 // Symbol: ?AfxEndDeferRegisterClass@@YAHJ@Z
-extern "C" int MS_ABI impl__AfxEndDeferRegisterClass__YAHJ_Z(long p0) {
-    // OpenMFC only models the single base "AfxWnd"-style window class
-    // (RegisterOpenMFCClass/g_atomOpenMFCClass); register it on demand for
-    // any requested AFX_WND_REG bit and report success. Real MFC registers a
-    // distinct class per bit (AfxWnd/AfxControlBar/AfxMDIFrame/...), which
-    // OpenMFC does not yet model separately.
-    (void)p0;
-    if (!g_atomOpenMFCClass) {
-        HINSTANCE hInst = AfxGetInstanceHandle();
-        if (!hInst) hInst = ::GetModuleHandleW(nullptr);
-        g_atomOpenMFCClass = RegisterOpenMFCClass(hInst);
+extern "C" int MS_ABI impl__AfxEndDeferRegisterClass__YAHJ_Z(long requested) {
+    auto* module = impl__AfxGetModuleState__YAPEAVAFX_MODULE_STATE__XZ();
+    DWORD pending = static_cast<DWORD>(requested) & ~module->m_fRegisteredClasses;
+    if (!pending) return TRUE;
+    DWORD registered = 0;
+    WNDCLASSW wc{};
+    wc.lpfnWndProc = ::DefWindowProcW;
+    wc.hInstance = module->m_hCurrentInstanceHandle;
+    wc.hCursor = ::LoadCursorW(nullptr, IDC_ARROW);
+    auto add = [&](DWORD bit, LPCWSTR name, UINT style, int color, WORD icon = 0) {
+        if (!(pending & bit)) return;
+        wc.style = style;
+        wc.lpszClassName = name;
+        wc.hbrBackground = reinterpret_cast<HBRUSH>(INT_PTR(color));
+        wc.hIcon = icon ? ::LoadIconW(wc.hInstance, MAKEINTRESOURCEW(icon)) : nullptr;
+        if (icon && !wc.hIcon) wc.hIcon = ::LoadIconW(nullptr, IDI_APPLICATION);
+        if (impl__AfxRegisterClass__YAHPEAUtagWNDCLASSW___Z(&wc)) registered |= bit;
+    };
+    constexpr UINT viewStyle = CS_HREDRAW | CS_VREDRAW | CS_DBLCLKS;
+    add(0x01, L"AfxWnd140u", viewStyle, 0);
+    add(0x20, L"AfxOleControl140u", viewStyle | CS_PARENTDC, 0);
+    add(0x02, L"AfxControlBar140u", 0, COLOR_BTNFACE + 1);
+    add(0x04, L"AfxMDIFrame140u", 0, 0, 0x7a01);
+    add(0x08, L"AfxFrameOrView140u", viewStyle, COLOR_WINDOW + 1, 0x7a02);
+
+    // MFC's registration mask uses a different bit order from INITCOMMONCONTROLSEX.
+    constexpr struct { DWORD flag, classes; } controls[] = {
+        {0x10, ICC_WIN95_CLASSES}, {0x40, ICC_UPDOWN_CLASS}, {0x80, ICC_TREEVIEW_CLASSES},
+        {0x100, ICC_TAB_CLASSES}, {0x200, ICC_PROGRESS_CLASS}, {0x400, ICC_LISTVIEW_CLASSES},
+        {0x800, ICC_HOTKEY_CLASS}, {0x1000, ICC_BAR_CLASSES}, {0x2000, ICC_ANIMATE_CLASS},
+        {0x4000, ICC_INTERNET_CLASSES}, {0x8000, ICC_COOL_CLASSES}, {0x10000, ICC_USEREX_CLASSES},
+        {0x20000, ICC_DATE_CLASSES}, {0x40000, ICC_LINK_CLASS}, {0x80000, ICC_PAGESCROLLER_CLASS}
+    };
+    for (auto item : controls) {
+        if (!(pending & item.flag)) continue;
+        INITCOMMONCONTROLSEX init{sizeof(init), item.classes};
+        if (::InitCommonControlsEx(&init)) registered |= item.flag;
     }
-    return TRUE;
+    module->m_fRegisteredClasses |= registered;
+    if ((module->m_fRegisteredClasses & 0x3fc0) == 0x3fc0)
+        module->m_fRegisteredClasses |= 0x10;
+    return (module->m_fRegisteredClasses & pending) == pending;
 }
+
 // Symbol: ?AfxEnumMetaFileProc@@YAHPEAUHDC__@@PEAUtagHANDLETABLE@@PEAUtagMETARECORD@@H_J@Z
 extern "C" int MS_ABI impl__AfxEnumMetaFileProc__YAHPEAUHDC____PEAUtagHANDLETABLE__PEAUtagMETARECORD__H_J_Z(void* /*struct*/* p0, void* /*struct*/* p1, void* /*struct*/* p2, int p3, __int64 p4) {
     (void)p4;
