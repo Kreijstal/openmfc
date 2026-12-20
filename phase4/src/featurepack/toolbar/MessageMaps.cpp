@@ -35,9 +35,12 @@ DEF_MM(CMFCPrintPreviewToolBar,
     extern "C" const AFX_MSGMAP* MS_ABI GTMSym() { return &class##Cls##_msgmap; }
 // Symbol: ?GetMessageMap@CMFCToolBar@@MEBAPEBUAFX_MSGMAP@@XZ
 // Symbol: ?GetThisMessageMap@CMFCToolBar@@KAPEBUAFX_MSGMAP@@XZ
-DEF_MM(CMFCToolBar,
-       impl__GetMessageMap_CMFCToolBar__MEBAPEBUAFX_MSGMAP__XZ,
-       impl__GetThisMessageMap_CMFCToolBar__KAPEBUAFX_MSGMAP__XZ)
+extern "C" const AFX_MSGMAP* MS_ABI impl__GetMessageMap_CMFCToolBar__MEBAPEBUAFX_MSGMAP__XZ(const void*) {
+    return CMFCToolBar::GetThisMessageMap();
+}
+extern "C" const AFX_MSGMAP* MS_ABI impl__GetThisMessageMap_CMFCToolBar__KAPEBUAFX_MSGMAP__XZ() {
+    return CMFCToolBar::GetThisMessageMap();
+}
 // Symbol: ?GetMessageMap@CMFCToolBarButtonCustomizeDialog@@MEBAPEBUAFX_MSGMAP@@XZ
 // Symbol: ?GetThisMessageMap@CMFCToolBarButtonCustomizeDialog@@KAPEBUAFX_MSGMAP@@XZ
 extern "C" const AFX_MSGMAP* MS_ABI impl__GetMessageMap_CMFCToolBarButtonCustomizeDialog__MEBAPEBUAFX_MSGMAP__XZ(const void*) {

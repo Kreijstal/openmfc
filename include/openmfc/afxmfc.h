@@ -1144,6 +1144,12 @@ public:
     void AdjustSize();
     CString GetButtonText(int nIndex) const;
     void GetButtonText(int nIndex, CString& rString) const;
+    static const AFX_MSGMAP* AFXAPI GetThisMessageMap();
+    const AFX_MSGMAP* GetMessageMap() const override;
+    BOOL OnCommand(WPARAM wp, LPARAM lp) override;
+    void OnToolbarCommand(UINT command);
+    void OnContextMenu(CWnd* source, CPoint point);
+
 
 public:
     // Retail member layout, harvested with

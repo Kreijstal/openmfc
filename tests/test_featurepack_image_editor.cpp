@@ -204,11 +204,61 @@ struct Properties : CMFCToolBarButtonCustomizeDialog {
     }
 };
 
+struct CustomizeBar : CMFCToolBar {
+    void CheckMenu(int index, UINT checked, UINT disabled) {
+        CMenu popup;
+        CHECK(popup.CreatePopupMenu());
+        for (UINT id = ID_AFXBARRES_TOOLBAR_RESET; id <= ID_AFXBARRES_TOOLBAR_NEW_MENU; ++id)
+            CHECK(popup.AppendMenu(MF_STRING, id, L"Command"));
+        auto* button = GetButton(index);
+        CHECK(CMFCToolBar::EnableContextMenuItems(button, &popup));
+        CHECK(popup.GetMenuState(checked, MF_BYCOMMAND) & MF_CHECKED);
+        CHECK(popup.GetMenuState(disabled, MF_BYCOMMAND) & MF_GRAYED);
+    }
+
+    void Check(CWnd& parent, UserImages& images) {
+        CMFCToolBarImages empty;
+        CHECK(!CMFCToolBar::SetUserImages(&empty));
+        CHECK(CMFCToolBar::SetUserImages(&images));
+        CHECK(CMFCToolBar::GetUserImages() == &images);
+        CHECK(CMFCToolBar::Create(&parent, WS_CHILD | WS_VISIBLE | CBRS_TOP, 234));
+        const UINT commands[] = {405, 406, 0, 407};
+        CHECK(CMFCToolBar::SetButtons(commands, 4, TRUE));
+        m_iSelected = 0;
+        CheckMenu(0, ID_AFXBARRES_TOOLBAR_IMAGE, ID_AFXBARRES_TOOLBAR_START_GROUP);
+        GetButton(0)->m_strText = L"Label";
+        OnToolbarText();
+        CHECK(GetButton(0)->m_bText && !GetButton(0)->m_bImage);
+        CheckMenu(0, ID_AFXBARRES_TOOLBAR_TEXT, ID_AFXBARRES_COPY_IMAGE);
+        OnToolbarImageAndText();
+        CHECK(GetButton(0)->m_bText && GetButton(0)->m_bImage);
+        CheckMenu(0, ID_AFXBARRES_TOOLBAR_IMAGE_AND_TEXT, ID_AFXBARRES_TOOLBAR_START_GROUP);
+        CHECK(OnCmdMsg(ID_AFXBARRES_TOOLBAR_IMAGE, CN_COMMAND, nullptr, nullptr));
+        CHECK(!GetButton(0)->m_bText && GetButton(0)->m_bImage);
+        GetButton(3)->m_bImage = FALSE;
+        CheckMenu(3, ID_AFXBARRES_TOOLBAR_START_GROUP, ID_AFXBARRES_COPY_IMAGE);
+        m_iSelected = 1;
+        OnToolbarStartGroup();
+        CHECK(GetCount() == 5 && m_iSelected == 2 && GetButton(1)->m_nID == 0);
+        OnToolbarStartGroup();
+        CHECK(GetCount() == 4 && GetButton(1)->m_nID == 406);
+        m_iSelected = 1;
+        GetButton(1)->m_nID = 416;
+        GetButton(1)->m_bUserButton = TRUE;
+        GetButton(1)->SetImage(3);
+        CHECK(GetCmdMgr()->GetCmdImage(416, TRUE) == 3);
+        OnToolbarReset();
+        CHECK(GetCmdMgr()->GetCmdImage(416, TRUE) == -1);
+        CHECK(DestroyWindow());
+    }
+};
+
 void CheckButtonProperties() {
     UserImages images;
     CWnd parent;
     CHECK(parent.CreateEx(0, L"STATIC", L"", WS_POPUP, 0, 0, 120, 110, nullptr, nullptr));
     ImageList().Check(parent, images);
+    CustomizeBar().Check(parent, images);
     CHECK(parent.DestroyWindow());
     CMFCToolBarButton button(354, 1, L"Build\tCtrl+B", TRUE);
     Properties properties(&button, &images, nullptr, 1, FALSE);
