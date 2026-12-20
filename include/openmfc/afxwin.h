@@ -1696,7 +1696,10 @@ protected:
 class CPrintDialog : public CDialog {
     DECLARE_DYNAMIC(CPrintDialog)
 public:
-    CPrintDialog(int bPrintSetupOnly = 0, unsigned long dwFlags = 0, CWnd* pParentWnd = nullptr);
+    CPrintDialog(int bPrintSetupOnly = 0, DWORD flags = PD_USEDEVMODECOPIES | PD_NOPAGENUMS |
+                     PD_HIDEPRINTTOFILE | PD_NOSELECTION, CWnd* parent = nullptr);
+    explicit CPrintDialog(PRINTDLGW& shared);
+    PRINTDLGW& m_pd;
     virtual ~CPrintDialog();
 
     virtual intptr_t DoModal();
@@ -1717,17 +1720,11 @@ public:
     void* GetDevMode() const;
 
 protected:
-    int m_bPrintSetupOnly;
-    unsigned long m_dwFlags;
-    void* m_hDevMode;   // HGLOBAL
-    void* m_hDevNames;  // HGLOBAL
-    void* m_hDC;        // HDC
-    int m_nCopies;
-    int m_nFromPage;
-    int m_nToPage;
-
-    char _printdialog_padding[80];
+    PRINTDLGW m_pdActual{};
+    virtual CPrintDialog* AttachOnSetup();
+    void OnPrintSetup();
 };
+static_assert(sizeof(CPrintDialog) == 432);
 
 //=============================================================================
 // CPrintDialogEx - Extended Print dialog (PrintDlgEx)
@@ -3577,6 +3574,29 @@ public:
         if (m_hWnd && lpRect) ::SendMessageW(m_hWnd, TCM_ADJUSTRECT, bLarger ? TRUE : FALSE, (LPARAM)lpRect);
     }
 };
+
+struct CPrintInfo {
+    CPrintInfo();
+    ~CPrintInfo();
+    CPrintInfo(const CPrintInfo&) = delete;
+    CPrintInfo& operator=(const CPrintInfo&) = delete;
+    CPrintDialog* m_pPD;
+    BOOL m_bDocObject = FALSE;
+    BOOL m_bPreview = FALSE;
+    BOOL m_bDirect = FALSE;
+    BOOL m_bContinuePrinting = TRUE;
+    UINT m_nCurPage = 1;
+    UINT m_nNumPreviewPages = 0;
+    CString m_strPageDesc;
+    void* m_lpUserData = nullptr;
+    CRect m_rectDraw{0, 0, 0, 0};
+    int m_nJobNumber = -1;
+    UINT m_nOffsetPage = 0;
+    DWORD m_dwFlags = 0;
+    void SetMaxPage(UINT page) { if (m_pPD) m_pPD->m_pd.nMaxPage = static_cast<WORD>(page); }
+    void SetMinPage(UINT page) { if (m_pPD) m_pPD->m_pd.nMinPage = static_cast<WORD>(page); }
+};
+static_assert(sizeof(CPrintInfo) == 80 && offsetof(CPrintInfo, m_nCurPage) == 0x18);
 
 //=============================================================================
 // Document-View Architecture Classes

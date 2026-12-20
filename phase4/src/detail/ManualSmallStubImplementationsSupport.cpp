@@ -51,8 +51,6 @@ std::mutex g_enumConnectionsStateMutex;
 std::unordered_map<void*, CEnumConnectionsState> g_enumConnectionsStates;
 std::mutex g_docObjectServerItemStateMutex;
 std::unordered_map<void*, CDocObjectServerItemState> g_docObjectServerItemStates;
-std::mutex g_printInfoStateMutex;
-std::unordered_map<void*, bool> g_printInfoStates;
 std::mutex g_hotKeyCtrlStateMutex;
 std::unordered_map<void*, CHotKeyCtrlState> g_hotKeyCtrlStates;
 std::mutex g_outlookCustomizeButtonStateMutex;
@@ -348,14 +346,6 @@ CDocObjectServerItemState& EnsureCDocObjectServerItemState(void* pThis) {
 void ClearCDocObjectServerItemState(void* pThis) {
     std::lock_guard<std::mutex> lock(g_docObjectServerItemStateMutex);
     g_docObjectServerItemStates.erase(pThis);
-}
-void TrackCPrintInfo(void* pThis) {
-    std::lock_guard<std::mutex> lock(g_printInfoStateMutex);
-    g_printInfoStates[pThis] = true;
-}
-void UntrackCPrintInfo(void* pThis) {
-    std::lock_guard<std::mutex> lock(g_printInfoStateMutex);
-    g_printInfoStates.erase(pThis);
 }
 std::mutex g_bitmapButtonStateMutex;
 std::unordered_map<void*, CBitmapButtonState> g_bitmapButtonStates;

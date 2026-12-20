@@ -81,18 +81,7 @@ extern COLORREF s_acrCustClr[16];
 // CPrintDialog implementation
 //=============================================================================
 
-namespace openmfc { namespace detail { namespace dlgcommon {
-struct CPrintDialogAccess : CPrintDialog {
-    using CPrintDialog::m_bPrintSetupOnly;
-    using CPrintDialog::m_dwFlags;
-    using CPrintDialog::m_hDC;
-    using CPrintDialog::m_hDevMode;
-    using CPrintDialog::m_hDevNames;
-    using CPrintDialog::m_nCopies;
-    using CPrintDialog::m_nFromPage;
-    using CPrintDialog::m_nToPage;
-};
-} } }
+
 
 
 

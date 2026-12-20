@@ -3,6 +3,7 @@
 #define _AFX_NOFORCE_LIBS
 #define _ATL_NO_DEFAULT_LIBS
 #include <afxwin.h>
+#include <afxext.h>
 #include <afxdlgs.h>
 #include <afxtaskdialog.h>
 #include <cstdio>
@@ -164,6 +165,51 @@ void ShellDialog() {
     if (picker) picker->Release();
 }
 
+struct SetupProbe : CPrintDialog {
+    SetupProbe() : CPrintDialog(FALSE, PD_PAGENUMS) {}
+    using CPrintDialog::AttachOnSetup;
+};
+
+void PrintState() {
+    SetupProbe dialog;
+    auto& pd = dialog.m_pd;
+    Check(pd.lStructSize == sizeof(pd) && (pd.Flags & PD_RETURNDC), "print dialog record");
+    Check(pd.lpfnPrintHook && pd.lpfnSetupHook, "print and setup hooks");
+    pd.nFromPage = 7;
+    pd.nToPage = 11;
+    pd.nCopies = 3;
+    Check(dialog.GetFromPage() == 7 && dialog.GetToPage() == 11 && dialog.GetCopies() == 3,
+          "ranges and copy count read the SDK record");
+    CPrintDialog* setup = dialog.AttachOnSetup();
+    Check(setup && setup != &dialog && &setup->m_pd == &pd, "setup dialog shares PRINTDLG");
+    delete setup;
+    pd.hDevMode = GlobalAlloc(GHND, sizeof(DEVMODEW));
+    Check(pd.hDevMode != nullptr, "printer settings allocated");
+    if (pd.hDevMode) {
+        auto* mode = static_cast<DEVMODEW*>(GlobalLock(pd.hDevMode));
+        mode->dmSize = sizeof(*mode);
+        mode->dmCopies = 5;
+        GlobalUnlock(pd.hDevMode);
+        pd.Flags |= PD_USEDEVMODECOPIES;
+        Check(dialog.GetCopies() == 5, "driver copy count");
+        Check(dialog.GetDevMode() == mode, "printer settings lock");
+        while (GlobalUnlock(pd.hDevMode)) {}
+        GlobalFree(pd.hDevMode);
+        pd.hDevMode = nullptr;
+    }
+    HDC owned = CreateCompatibleDC(nullptr);
+    {
+        CPrintInfo info;
+        Check(info.m_pPD && info.m_bContinuePrinting && info.m_nCurPage == 1,
+              "print info initialized for page one");
+        Check(info.GetMinPage() == 1 && info.GetMaxPage() == 0xffff, "unbounded page range");
+        info.SetMaxPage(19);
+        Check(info.m_pPD->m_pd.nMaxPage == 19, "print info limits share the dialog record");
+        info.m_pPD->m_pd.hDC = owned;
+    }
+    Check(owned && !GetObjectType(owned), "print info released its printer DC");
+}
+
 struct PrintProbe : CPrintDialogEx {
     int order = 0;
     void PreInitDialog() override { order = order * 10 + 1; }
@@ -308,6 +354,7 @@ void TaskDialogEvents() {
 int main() {
     ClassicDialog();
     ShellDialog();
+    PrintState();
     PrintDialogEvents();
     TaskDialogEvents();
     std::printf("Common dialog failures: %d\n", failures);

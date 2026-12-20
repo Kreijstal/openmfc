@@ -1,19 +1,19 @@
-// CPrintInfo — OpenMFC implementation.
-// Sources: manual_small_stub_implementations.cpp
-
-#include "detail/ManualSmallStubImplementationsSupport.h"
+#define OPENMFC_APPCORE_IMPL
+#include "openmfc/afxwin.h"
 
 // Symbol: ??0CPrintInfo@@QEAA@XZ
-extern "C" void* MS_ABI impl___0CPrintInfo__QEAA_XZ(void* pThis) {
-    if (pThis != nullptr) {
-        TrackCPrintInfo(pThis);
-    }
-    return pThis;
+CPrintInfo::CPrintInfo()
+    : m_pPD(new CPrintDialog(FALSE, PD_USEDEVMODECOPIES | PD_NOSELECTION)) {
+    SetMinPage(1);
+    SetMaxPage(0xffff);
 }
+
 // Symbol: ??1CPrintInfo@@QEAA@XZ
-extern "C" void MS_ABI impl___1CPrintInfo__QEAA_XZ(void* pThis) {
-    if (pThis == nullptr) {
-        return;
+CPrintInfo::~CPrintInfo() {
+    if (!m_pPD) return;
+    if (m_pPD->m_pd.hDC) {
+        ::DeleteDC(m_pPD->m_pd.hDC);
+        m_pPD->m_pd.hDC = nullptr;
     }
-    UntrackCPrintInfo(pThis);
+    delete m_pPD;
 }

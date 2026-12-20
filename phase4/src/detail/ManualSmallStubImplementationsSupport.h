@@ -295,12 +295,6 @@ namespace openmfc { namespace detail { namespace manualsmallstubimplementations 
 extern std::unordered_map<void*, CDocObjectServerItemState> g_docObjectServerItemStates;
 } } }
 namespace openmfc { namespace detail { namespace manualsmallstubimplementations {
-extern std::mutex g_printInfoStateMutex;
-} } }
-namespace openmfc { namespace detail { namespace manualsmallstubimplementations {
-extern std::unordered_map<void*, bool> g_printInfoStates;
-} } }
-namespace openmfc { namespace detail { namespace manualsmallstubimplementations {
 extern std::mutex g_hotKeyCtrlStateMutex;
 } } }
 namespace openmfc { namespace detail { namespace manualsmallstubimplementations {
@@ -468,13 +462,7 @@ namespace openmfc { namespace detail { namespace manualsmallstubimplementations 
 void ClearCDocObjectServerItemState(void* pThis);
 } } }
 
-namespace openmfc { namespace detail { namespace manualsmallstubimplementations {
-void TrackCPrintInfo(void* pThis);
-} } }
 
-namespace openmfc { namespace detail { namespace manualsmallstubimplementations {
-void UntrackCPrintInfo(void* pThis);
-} } }
 
 namespace openmfc { namespace detail { namespace manualsmallstubimplementations {
 extern std::mutex g_bitmapButtonStateMutex;

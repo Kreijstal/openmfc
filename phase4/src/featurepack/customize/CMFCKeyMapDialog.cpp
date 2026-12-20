@@ -288,13 +288,6 @@ static_assert(sizeof(CRect) == sizeof(RECT) && offsetof(CRect, left) == offsetof
               offsetof(CRect, bottom) == offsetof(RECT, bottom), "CRect has the RECT layout");
 inline RECT* AsRect(CRect* p) { return reinterpret_cast<RECT*>(p); }
 
-// OpenMFC's CPrintDialog keeps the DC DoModal returns in its protected m_hDC
-// (core/dialog/CPrintDialog.cpp); the same accessor as
-// detail/DlgcommonSupport.h's CPrintDialogAccess, which is not included here
-// because that header also references CFileDialog's runtime class.
-struct PrintDialogAccess : CPrintDialog {
-    using CPrintDialog::m_hDC;
-};
 inline CListCtrl* List(S_KeyMapDlg* d) { return reinterpret_cast<CListCtrl*>(d->m_KeymapList); }
 inline const CListCtrl* List(const S_KeyMapDlg* d) { return reinterpret_cast<const CListCtrl*>(d->m_KeymapList); }
 
@@ -1295,14 +1288,6 @@ extern "C" void MS_ABI impl__OnSize_CMFCKeyMapDialog__IEAAXIHH_Z(void* pThis, un
 //         // ~CDC: if (m_hDC != NULL) ::DeleteDC(Detach());
 //     }
 //     // ~CPrintDialog inline (vftable store, then CDialog::~CDialog 0x207eb0); ~CWaitCursor (0x7687c)
-// DEVIATIONS: OpenMFC's CPrintDialog has its own layout (no m_pd reference);
-// the DC DoModal returns is its m_hDC (core/dialog/CPrintDialog.cpp), read
-// through PrintDialogAccess.  Because OpenMFC's ~CPrintDialog also DeleteDCs
-// m_hDC, the member is cleared after the CDC-equivalent DeleteDC so the DC is
-// deleted exactly once, as in retail.  The dialog object is built in local
-// storage through the exported ctor thunk and destroyed through its virtual
-// destructor.  The stack CDC is the retail-layout DCView (deviation (4)); the
-// virtual OnPrintHeader / OnPrintItem calls are devirtualised (deviation (1)).
 // Symbol: ?PrintKeyMap@CMFCKeyMapDialog@@MEAAXXZ
 extern "C" void MS_ABI impl__PrintKeyMap_CMFCKeyMapDialog__MEAAXXZ(void* pThis) {
     if (pThis == nullptr) return;
@@ -1317,9 +1302,8 @@ extern "C" void MS_ABI impl__PrintKeyMap_CMFCKeyMapDialog__MEAAXXZ(void* pThis) 
     CPrintDialog* pDlgPrint = impl___0CPrintDialog__QEAA_HKPEAVCWnd___Z(
         reinterpret_cast<CPrintDialog*>(dlgStorage), FALSE, PD_ALLPAGES | PD_RETURNDC | PD_NOSELECTION, nullptr);
     if (pDlgPrint != nullptr) {
-        PrintDialogAccess* pAccess = static_cast<PrintDialogAccess*>(pDlgPrint);
-        if (impl__DoModal_CPrintDialog__UEAA_JXZ(pDlgPrint) == IDOK && pAccess->m_hDC != nullptr) {
-            DCView dc = { nullptr, static_cast<HDC>(pAccess->m_hDC), static_cast<HDC>(pAccess->m_hDC), FALSE };
+        if (impl__DoModal_CPrintDialog__UEAA_JXZ(pDlgPrint) == IDOK && pDlgPrint->m_pd.hDC != nullptr) {
+            DCView dc = { nullptr, static_cast<HDC>(pDlgPrint->m_pd.hDC), static_cast<HDC>(pDlgPrint->m_pd.hDC), FALSE };
             CDC* pDC = reinterpret_cast<CDC*>(&dc);
 
             const int cyPage = ::GetDeviceCaps(dc.m_hAttribDC, VERTRES);
@@ -1351,7 +1335,7 @@ extern "C" void MS_ABI impl__PrintKeyMap_CMFCKeyMapDialog__MEAAXXZ(void* pThis) 
             ::EndPage(dc.m_hDC);
             ::EndDoc(dc.m_hDC);
             ::DeleteDC(dc.m_hDC);               // ~CDC
-            pAccess->m_hDC = nullptr;           // see DEVIATIONS: not deleted a second time by ~CPrintDialog
+            pDlgPrint->m_pd.hDC = nullptr;
         }
         pDlgPrint->~CPrintDialog();
     }
