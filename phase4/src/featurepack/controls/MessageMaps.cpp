@@ -2,6 +2,8 @@
 // Sources: global_mfc_02_msgmap.cpp, global_mfc_03_msgmap.cpp, global_mfc_04_msgmap.cpp, global_mfc_05_msgmap.cpp, global_mfc_06_msgmap.cpp, global_mfc_07_msgmap.cpp, global_mfc_08_msgmap.cpp, global_other_13_msgmap.cpp, global_other_14_msgmap.cpp
 
 #include "openmfc/afxmfc.h"
+#include "detail/CMFCColorButtonSupport.h"
+#include "detail/CMFCColorDialogSupport.h"
 #include "detail/Mfc02MsgmapSupport.h"
 #include "detail/Mfc03MsgmapSupport.h"
 #include "detail/Mfc04MsgmapSupport.h"
@@ -30,14 +32,20 @@ DEF_MM(CMFCCaptionBar,
        impl__GetThisMessageMap_CMFCCaptionBar__KAPEBUAFX_MSGMAP__XZ)
 // Symbol: ?GetMessageMap@CMFCColorBar@@MEBAPEBUAFX_MSGMAP@@XZ
 // Symbol: ?GetThisMessageMap@CMFCColorBar@@KAPEBUAFX_MSGMAP@@XZ
-DEF_MM(CMFCColorBar,
-       impl__GetMessageMap_CMFCColorBar__MEBAPEBUAFX_MSGMAP__XZ,
-       impl__GetThisMessageMap_CMFCColorBar__KAPEBUAFX_MSGMAP__XZ)
+extern "C" const AFX_MSGMAP* MS_ABI impl__GetMessageMap_CMFCColorBar__MEBAPEBUAFX_MSGMAP__XZ(const void*) {
+    return CMFCColorBar::GetThisMessageMap();
+}
+extern "C" const AFX_MSGMAP* MS_ABI impl__GetThisMessageMap_CMFCColorBar__KAPEBUAFX_MSGMAP__XZ() {
+    return CMFCColorBar::GetThisMessageMap();
+}
 // Symbol: ?GetMessageMap@CMFCColorButton@@MEBAPEBUAFX_MSGMAP@@XZ
 // Symbol: ?GetThisMessageMap@CMFCColorButton@@KAPEBUAFX_MSGMAP@@XZ
-DEF_MM(CMFCColorButton,
-       impl__GetMessageMap_CMFCColorButton__MEBAPEBUAFX_MSGMAP__XZ,
-       impl__GetThisMessageMap_CMFCColorButton__KAPEBUAFX_MSGMAP__XZ)
+extern "C" const AFX_MSGMAP* MS_ABI impl__GetMessageMap_CMFCColorButton__MEBAPEBUAFX_MSGMAP__XZ(const void*) {
+    return CMFCColorButton::GetThisMessageMap();
+}
+extern "C" const AFX_MSGMAP* MS_ABI impl__GetThisMessageMap_CMFCColorButton__KAPEBUAFX_MSGMAP__XZ() {
+    return CMFCColorButton::GetThisMessageMap();
+}
 #undef DEF_MM
 #undef DEF_MM
 #define DEF_MM(Cls, GMSym, GTMSym) \
@@ -45,14 +53,20 @@ DEF_MM(CMFCColorButton,
     extern "C" const AFX_MSGMAP* MS_ABI GTMSym() { return &class##Cls##_msgmap; }
 // Symbol: ?GetMessageMap@CMFCColorDialog@@MEBAPEBUAFX_MSGMAP@@XZ
 // Symbol: ?GetThisMessageMap@CMFCColorDialog@@KAPEBUAFX_MSGMAP@@XZ
-DEF_MM(CMFCColorDialog,
-       impl__GetMessageMap_CMFCColorDialog__MEBAPEBUAFX_MSGMAP__XZ,
-       impl__GetThisMessageMap_CMFCColorDialog__KAPEBUAFX_MSGMAP__XZ)
+extern "C" const AFX_MSGMAP* MS_ABI impl__GetMessageMap_CMFCColorDialog__MEBAPEBUAFX_MSGMAP__XZ(const void*) {
+    return CMFCColorDialog::GetThisMessageMap();
+}
+extern "C" const AFX_MSGMAP* MS_ABI impl__GetThisMessageMap_CMFCColorDialog__KAPEBUAFX_MSGMAP__XZ() {
+    return CMFCColorDialog::GetThisMessageMap();
+}
 // Symbol: ?GetMessageMap@CMFCColorPickerCtrl@@MEBAPEBUAFX_MSGMAP@@XZ
 // Symbol: ?GetThisMessageMap@CMFCColorPickerCtrl@@KAPEBUAFX_MSGMAP@@XZ
-DEF_MM(CMFCColorPickerCtrl,
-       impl__GetMessageMap_CMFCColorPickerCtrl__MEBAPEBUAFX_MSGMAP__XZ,
-       impl__GetThisMessageMap_CMFCColorPickerCtrl__KAPEBUAFX_MSGMAP__XZ)
+extern "C" const AFX_MSGMAP* MS_ABI impl__GetMessageMap_CMFCColorPickerCtrl__MEBAPEBUAFX_MSGMAP__XZ(const void*) {
+    return CMFCColorPickerCtrl::GetThisMessageMap();
+}
+extern "C" const AFX_MSGMAP* MS_ABI impl__GetThisMessageMap_CMFCColorPickerCtrl__KAPEBUAFX_MSGMAP__XZ() {
+    return CMFCColorPickerCtrl::GetThisMessageMap();
+}
 // Symbol: ?GetMessageMap@CMFCColorPopupMenu@@MEBAPEBUAFX_MSGMAP@@XZ
 // Symbol: ?GetThisMessageMap@CMFCColorPopupMenu@@KAPEBUAFX_MSGMAP@@XZ
 DEF_MM(CMFCColorPopupMenu,
@@ -60,14 +74,20 @@ DEF_MM(CMFCColorPopupMenu,
        impl__GetThisMessageMap_CMFCColorPopupMenu__KAPEBUAFX_MSGMAP__XZ)
 // Symbol: ?GetMessageMap@CMFCColorPropertySheet@@MEBAPEBUAFX_MSGMAP@@XZ
 // Symbol: ?GetThisMessageMap@CMFCColorPropertySheet@@KAPEBUAFX_MSGMAP@@XZ
-DEF_MM(CMFCColorPropertySheet,
-       impl__GetMessageMap_CMFCColorPropertySheet__MEBAPEBUAFX_MSGMAP__XZ,
-       impl__GetThisMessageMap_CMFCColorPropertySheet__KAPEBUAFX_MSGMAP__XZ)
+extern "C" const AFX_MSGMAP* MS_ABI impl__GetMessageMap_CMFCColorPropertySheet__MEBAPEBUAFX_MSGMAP__XZ(const void*) {
+    return CMFCColorPropertySheet::GetThisMessageMap();
+}
+extern "C" const AFX_MSGMAP* MS_ABI impl__GetThisMessageMap_CMFCColorPropertySheet__KAPEBUAFX_MSGMAP__XZ() {
+    return CMFCColorPropertySheet::GetThisMessageMap();
+}
 // Symbol: ?GetMessageMap@CMFCCustomColorsPropertyPage@@MEBAPEBUAFX_MSGMAP@@XZ
 // Symbol: ?GetThisMessageMap@CMFCCustomColorsPropertyPage@@KAPEBUAFX_MSGMAP@@XZ
-DEF_MM(CMFCCustomColorsPropertyPage,
-       impl__GetMessageMap_CMFCCustomColorsPropertyPage__MEBAPEBUAFX_MSGMAP__XZ,
-       impl__GetThisMessageMap_CMFCCustomColorsPropertyPage__KAPEBUAFX_MSGMAP__XZ)
+extern "C" const AFX_MSGMAP* MS_ABI impl__GetMessageMap_CMFCCustomColorsPropertyPage__MEBAPEBUAFX_MSGMAP__XZ(const void*) {
+    return CMFCCustomColorsPropertyPage::GetThisMessageMap();
+}
+extern "C" const AFX_MSGMAP* MS_ABI impl__GetThisMessageMap_CMFCCustomColorsPropertyPage__KAPEBUAFX_MSGMAP__XZ() {
+    return CMFCCustomColorsPropertyPage::GetThisMessageMap();
+}
 // Symbol: ?GetMessageMap@CMFCDesktopAlertDialog@@MEBAPEBUAFX_MSGMAP@@XZ
 // Symbol: ?GetThisMessageMap@CMFCDesktopAlertDialog@@KAPEBUAFX_MSGMAP@@XZ
 DEF_MM(CMFCDesktopAlertDialog,
@@ -173,9 +193,12 @@ DEF_MM(CMFCSpinButtonCtrl,
        impl__GetThisMessageMap_CMFCSpinButtonCtrl__KAPEBUAFX_MSGMAP__XZ)
 // Symbol: ?GetMessageMap@CMFCStandardColorsPropertyPage@@MEBAPEBUAFX_MSGMAP@@XZ
 // Symbol: ?GetThisMessageMap@CMFCStandardColorsPropertyPage@@KAPEBUAFX_MSGMAP@@XZ
-DEF_MM(CMFCStandardColorsPropertyPage,
-       impl__GetMessageMap_CMFCStandardColorsPropertyPage__MEBAPEBUAFX_MSGMAP__XZ,
-       impl__GetThisMessageMap_CMFCStandardColorsPropertyPage__KAPEBUAFX_MSGMAP__XZ)
+extern "C" const AFX_MSGMAP* MS_ABI impl__GetMessageMap_CMFCStandardColorsPropertyPage__MEBAPEBUAFX_MSGMAP__XZ(const void*) {
+    return CMFCStandardColorsPropertyPage::GetThisMessageMap();
+}
+extern "C" const AFX_MSGMAP* MS_ABI impl__GetThisMessageMap_CMFCStandardColorsPropertyPage__KAPEBUAFX_MSGMAP__XZ() {
+    return CMFCStandardColorsPropertyPage::GetThisMessageMap();
+}
 // Symbol: ?GetMessageMap@CMFCStatusBar@@MEBAPEBUAFX_MSGMAP@@XZ
 // Symbol: ?GetThisMessageMap@CMFCStatusBar@@KAPEBUAFX_MSGMAP@@XZ
 DEF_MM(CMFCStatusBar,

@@ -6,6 +6,7 @@
 #include "detail/CbarcoreSupport.h"
 #include "detail/MfccoreSupport.h"
 #include "detail/CMFCCustomizeButtonSupport.h"
+#include "detail/CMFCColorButtonSupport.h"
 #include "detail/MenuTearOffSupport.h"
 
 #include <cstddef>
@@ -782,12 +783,22 @@ BOOL CMFCToolBarMenuButton::OpenPopupMenu(CWnd* parent) {
     const HWND window = parent ? parent->GetSafeHwnd() : nullptr;
     if (!::IsWindow(window)) return FALSE;
     auto* customize = openmfc::detail::cmfccustomizebutton::AsCustomizeButton(this);
-    if (!customize && (!m_hMenu || ::GetMenuItemCount(m_hMenu) <= 0)) return FALSE;
+    auto* color = IsKindOf(&classCMFCColorMenuButton) ? static_cast<CMFCColorMenuButton*>(this) : nullptr;
+    if (!customize && !color && (!m_hMenu || ::GetMenuItemCount(m_hMenu) <= 0)) return FALSE;
     if (GetOpenPopup()) return TRUE;
     CRect anchor = m_rect;
     if (anchor.IsRectEmpty()) ::GetClientRect(window, anchor);
     ::MapWindowPoints(window, nullptr, reinterpret_cast<POINT*>(&anchor), 2);
 
+    if (color) {
+        auto popup = std::unique_ptr<CMFCColorPopupMenu>(static_cast<CMFCColorPopupMenu*>(color->CreatePopupMenu()));
+        if (!popup || !popup->Open(*parent, CPoint(anchor.left, anchor.bottom))) return FALSE;
+        auto* bar = &popup->m_wndColorBar;
+        MbAt<CMFCPopupMenu*>(this, kMbPopupMenu) = popup.release();
+        ::InvalidateRect(window, m_rect, FALSE);
+        ::SetFocus(bar->GetSafeHwnd());
+        return TRUE;
+    }
     auto popup = customize ? std::unique_ptr<CMFCPopupMenu>(customize->CreatePopupMenu())
                            : std::make_unique<CMFCPopupMenu>();
     if (!popup) return FALSE;

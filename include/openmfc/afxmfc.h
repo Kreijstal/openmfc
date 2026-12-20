@@ -1626,6 +1626,37 @@ protected:
     char _mfcpopupmenu_padding[64];
 };
 
+namespace openmfc::detail {
+// CMap<int,int,int,int> and its UINT-valued counterpart share the SDK x64
+// layout. Each toolbar tab, list-box button or hidden accelerator maps
+// a 32-bit key to one 32-bit value. Each entry begins with the public key/value pair.
+class ButtonIndexMap final : public CObject {
+public:
+    ~ButtonIndexMap() override;
+    void Clear();
+    void Add(int button, int value);
+    void Remove(int button);
+    int Lookup(int button, int missing = -1) const;
+
+private:
+    struct Entry {
+        int button;
+        int value;
+        Entry* next;
+        UINT hash;
+    };
+    static_assert(sizeof(Entry) == 24);
+    Entry** buckets = nullptr;
+    UINT capacity = 17;
+    INT_PTR count = 0;
+    Entry* freeList = nullptr;
+    CPlex* blocks = nullptr;
+    INT_PTR blockSize = 10;
+};
+static_assert(sizeof(ButtonIndexMap) == 0x38);
+
+} // namespace openmfc::detail
+
 //=============================================================================
 // CMFCPopupMenuBar - Toolbar hosted inside popup menus
 //=============================================================================
@@ -1645,9 +1676,35 @@ public:
     virtual void AdjustLocations();
     virtual void CloseDelayedSubMenu();
 
-protected:
-    char _mfcpopupmenubar_padding[96];
+    BOOL m_bDisableSideBarInXPMode = FALSE;
+    CMFCToolBar* m_pRelatedToolbar = nullptr;
+    UINT m_uiDefaultMenuCmdId = 0;
+    int m_iOffset = 0;
+    int m_xSeparatorOffsetLeft = 0;
+    int m_xSeparatorOffsetRight = 0;
+    int m_iMaxWidth = -1;
+    int m_iMinWidth = -1;
+    BOOL m_bFirstClick = TRUE;
+    BOOL m_bFirstMove = TRUE;
+    BOOL m_bAreAllCommandsShown = TRUE;
+    BOOL m_bInCommand = FALSE;
+    BOOL m_bTrackMode = FALSE;
+    BOOL m_bIsClickOutsideItem = TRUE;
+    BOOL m_bPaletteMode = FALSE;
+    BOOL m_bPaletteRows = TRUE;
+    BOOL m_bDropDownListMode = FALSE;
+    BOOL m_nDropDownPageSize = 0;
+    BOOL m_bInScrollMode = FALSE;
+    BOOL m_bResizeTracking = FALSE;
+    CPoint m_ptCursor{-1, -1};
+    CUIntArray m_arColumns;
+    CMFCToolBarMenuButton* m_pDelayedPopupMenuButton = nullptr;
+    CMFCToolBarMenuButton* m_pDelayedClosePopupMenuButton = nullptr;
+    openmfc::detail::ButtonIndexMap m_HiddenItemsAccel;
 };
+static_assert(offsetof(CMFCPopupMenuBar, m_arColumns) == 0x13b0);
+static_assert(offsetof(CMFCPopupMenuBar, m_HiddenItemsAccel) == 0x13e8);
+static_assert(sizeof(CMFCPopupMenuBar) == 0x1420);
 
 //=============================================================================
 // CMFCBaseTabCtrl - Base tab control
@@ -3210,37 +3267,6 @@ class CMFCTasksPaneTaskGroup : public CObject { DECLARE_DYNAMIC(CMFCTasksPaneTas
 //=============================================================================
 // Visual Studio list box wrappers
 //=============================================================================
-namespace openmfc::detail {
-// CMap<int,int,int,int> and its UINT-valued counterpart share the SDK x64
-// layout. Both toolbar tabs and list-box buttons map a zero-based index
-// to one 32-bit value. Each entry begins with the public key/value pair.
-class ButtonIndexMap final : public CObject {
-public:
-    ~ButtonIndexMap() override;
-    void Clear();
-    void Add(int button, int value);
-    void Remove(int button);
-    int Lookup(int button, int missing = -1) const;
-
-private:
-    struct Entry {
-        int button;
-        int value;
-        Entry* next;
-        UINT hash;
-    };
-    static_assert(sizeof(Entry) == 24);
-    Entry** buckets = nullptr;
-    UINT capacity = 17;
-    INT_PTR count = 0;
-    Entry* freeList = nullptr;
-    CPlex* blocks = nullptr;
-    INT_PTR blockSize = 10;
-};
-static_assert(sizeof(ButtonIndexMap) == 0x38);
-
-} // namespace openmfc::detail
-
 class CVSListBoxBase : public CStatic {
     DECLARE_DYNAMIC(CVSListBoxBase)
 public:

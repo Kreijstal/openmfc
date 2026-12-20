@@ -54,7 +54,10 @@ TOOLBAR_BUTTONS_DESC(CMFCToolBarButton, 136, 0x80000001, &CObject::classCObject)
 TOOLBAR_BUTTONS_DESC(CMFCToolBarComboBoxButton, 336, 0x00000001, CMFCToolBarButton::GetThisClass());
 TOOLBAR_BUTTONS_DESC(CHelpComboBoxButton, 344, 0x80000001, &classCMFCToolBarComboBoxButton);
 TOOLBAR_BUTTONS_DESC(CMFCToolBarMenuButton, 296, 0x80000001, CMFCToolBarButton::GetThisClass());
-TOOLBAR_BUTTONS_DESC(CMFCColorMenuButton, 416, 0x80000001, CMFCToolBarMenuButton::GetThisClass());
+extern "C" CObject* AFXAPI impl__CreateObject_CMFCColorMenuButton__SAPEAVCObject__XZ();
+static CRuntimeClass* AFXAPI _openmfc_gb_CMFCColorMenuButton() { return CMFCToolBarMenuButton::GetThisClass(); }
+CRuntimeClass classCMFCColorMenuButton = { "CMFCColorMenuButton", 416, 0x80000001,
+    &impl__CreateObject_CMFCColorMenuButton__SAPEAVCObject__XZ, &_openmfc_gb_CMFCColorMenuButton, nullptr, nullptr };
 extern "C" CObject* AFXAPI impl__CreateObject_CMFCCustomizeButton__SAPEAVCObject__XZ();
 CRuntimeClass classCMFCCustomizeButton = {
     "CMFCCustomizeButton", 408, 0x80000001, &impl__CreateObject_CMFCCustomizeButton__SAPEAVCObject__XZ,
@@ -65,7 +68,10 @@ TOOLBAR_BUTTONS_DESC(CMFCDropDownToolbarButton, 176, 0x80000001, CMFCToolBarButt
 TOOLBAR_BUTTONS_DESC(CMFCOutlookBarPaneButton, 160, 0x00000001, CMFCToolBarButton::GetThisClass());
 TOOLBAR_BUTTONS_DESC(CMFCRibbonGalleryMenuButton, 1568, 0xFFFF, CMFCToolBarMenuButton::GetThisClass());
 TOOLBAR_BUTTONS_DESC(CMFCShowAllButton, 296, 0xFFFF, CMFCToolBarMenuButton::GetThisClass());
-TOOLBAR_BUTTONS_DESC(CMFCToolBarColorButton, 176, 0x00000001, CMFCToolBarButton::GetThisClass());
+extern "C" CObject* AFXAPI impl__CreateObject_CMFCToolBarColorButton__SAPEAVCObject__XZ();
+static CRuntimeClass* AFXAPI _openmfc_gb_CMFCToolBarColorButton() { return CMFCToolBarButton::GetThisClass(); }
+CRuntimeClass classCMFCToolBarColorButton = { "CMFCToolBarColorButton", 176, 0x00000001,
+    &impl__CreateObject_CMFCToolBarColorButton__SAPEAVCObject__XZ, &_openmfc_gb_CMFCToolBarColorButton, nullptr, nullptr };
 TOOLBAR_BUTTONS_DESC(CMFCToolBarEditBoxButton, 176, 0x00000001, CMFCToolBarButton::GetThisClass());
 TOOLBAR_BUTTONS_DESC(CMFCToolBarMenuButtonsButton, 144, 0xFFFF, CMFCToolBarButton::GetThisClass());
 TOOLBAR_BUTTONS_DESC(CMFCToolBarSpinEditBoxButton, 440, 0x00000001, &classCMFCToolBarEditBoxButton);

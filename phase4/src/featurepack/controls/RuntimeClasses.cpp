@@ -28,7 +28,9 @@
     CRuntimeClass class##Cls = { #Cls, (Size), (Schema), nullptr, &_openmfc_gb_##Cls, nullptr, nullptr }
 MFC_DIALOGS_CTRLS_DESC(CMFCCaptionBar, 1720, 0xFFFF, &CPane::classCPane);
 MFC_DIALOGS_CTRLS_DESC(CMFCColorPropertySheet, 408, 0xFFFF, &CPropertySheet::classCPropertySheet);
-MFC_DIALOGS_CTRLS_DESC(CMFCCustomColorsPropertyPage, 1072, 0xFFFF, &CPropertyPage::classCPropertyPage);
+extern "C" CObject* MS_ABI impl__CreateObject_CMFCCustomColorsPropertyPage__SAPEAVCObject__XZ();
+CRuntimeClass classCMFCCustomColorsPropertyPage = {"CMFCCustomColorsPropertyPage", 1072, 0xFFFF,
+    &impl__CreateObject_CMFCCustomColorsPropertyPage__SAPEAVCObject__XZ, &CPropertyPage::GetThisClass, nullptr, nullptr};
 MFC_DIALOGS_CTRLS_DESC(CMFCDesktopAlertDialog, 3776, 0xFFFF, &CDialogEx::classCDialogEx);
 MFC_DIALOGS_CTRLS_DESC(CMFCDesktopAlertWnd, 6160, 0xFFFF, &CWnd::classCWnd);
 MFC_DIALOGS_CTRLS_DESC(CMFCDropDownFrame, 5488, 0x80000001, &CMiniFrameWnd::classCMiniFrameWnd);
@@ -63,7 +65,9 @@ MFC_DIALOGS_CTRLS_DESC(CMFCMaskedEdit, 296, 0xFFFF, &CEdit::classCEdit);
 MFC_MISC_CTRLS_DESC(CMFCPreviewCtrlImpl, 264, 0xFFFF, &CWnd::classCWnd);
 MFC_MISC_CTRLS_DESC(CMFCReBar, 1040, 0xFFFF, &CPane::classCPane);
 MFC_MISC_CTRLS_DESC(CMFCShellTreeCtrl, 256, 0xFFFF, &CTreeCtrl::classCTreeCtrl);
-MFC_MISC_CTRLS_DESC(CMFCStandardColorsPropertyPage, 1048, 0xFFFF, &CPropertyPage::classCPropertyPage);
+extern "C" CObject* MS_ABI impl__CreateObject_CMFCStandardColorsPropertyPage__SAPEAVCObject__XZ();
+CRuntimeClass classCMFCStandardColorsPropertyPage = {"CMFCStandardColorsPropertyPage", 1048, 0xFFFF,
+    &impl__CreateObject_CMFCStandardColorsPropertyPage__SAPEAVCObject__XZ, &CPropertyPage::GetThisClass, nullptr, nullptr};
 MFC_MISC_CTRLS_DESC(CMFCStatusBar, 1056, 0xFFFF, &CPane::classCPane);
 #undef MFC_MISC_CTRLS_DESC
 
@@ -91,7 +95,10 @@ MFC_MISC_CTRLS_DESC(CMFCStatusBar, 1056, 0xFFFF, &CPane::classCPane);
     static CRuntimeClass* AFXAPI _openmfc_gb_##Cls() { return (BaseDesc); } \
     CRuntimeClass class##Cls = { #Cls, (Size), (Schema), nullptr, &_openmfc_gb_##Cls, nullptr, nullptr }
 extern CRuntimeClass classCMFCPopupMenuBar;
-MFC_TOOLBARS_DESC(CMFCColorBar, 5384, 0x00000001, &classCMFCPopupMenuBar);
+extern "C" CObject* AFXAPI impl__CreateObject_CMFCColorBar__SAPEAVCObject__XZ();
+static CRuntimeClass* AFXAPI _openmfc_gb_CMFCColorBar() { return &classCMFCPopupMenuBar; }
+CRuntimeClass classCMFCColorBar = { "CMFCColorBar", 5384, 0x00000001,
+    &impl__CreateObject_CMFCColorBar__SAPEAVCObject__XZ, &_openmfc_gb_CMFCColorBar, nullptr, nullptr };
 #undef MFC_TOOLBARS_DESC
 
 #define MFC_TOOLBARS_GETTERS(Cls, GetThisSym, GetRtSym) \

@@ -178,3 +178,13 @@ int CALLBACK PropSheetCallback(HWND hDlg, UINT message, LPARAM lParam) {
     return 0;
 }
 } } }  // namespace openmfc::detail::dlgcore
+
+CDialogEx::CDialogEx() {
+    impl__CommonConstruct_CDialogEx__IEAAXXZ(this);
+}
+CDialogEx::CDialogEx(UINT id, CWnd* parent) : CDialog(id, parent) {
+    impl__CommonConstruct_CDialogEx__IEAAXXZ(this);
+}
+CDialogEx::CDialogEx(const wchar_t* name, CWnd* parent) : CDialog(name, parent) {
+    impl__CommonConstruct_CDialogEx__IEAAXXZ(this);
+}

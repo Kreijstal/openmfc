@@ -57,8 +57,6 @@ std::mutex g_outlookCustomizeButtonStateMutex;
 std::unordered_map<void*, COutlookCustomizeButtonState> g_outlookCustomizeButtonStates;
 std::mutex g_printPreviewToolBarStateMutex;
 std::unordered_map<void*, CMFCPrintPreviewToolBarState> g_printPreviewToolBarStates;
-std::mutex g_colorPopupMenuStateMutex;
-std::unordered_map<void*, CMFCColorPopupMenuState> g_colorPopupMenuStates;
 void ApplyBitmapBrushDefaults(CD2DBitmapBrushState& state) {
     state.m_resource = nullptr;
     state.m_parentRenderTarget = nullptr;
@@ -174,25 +172,6 @@ CMFCPrintPreviewToolBarState& EnsureCMFCPrintPreviewToolBarState(void* pThis) {
 void ClearCMFCPrintPreviewToolBarState(void* pThis) {
     std::lock_guard<std::mutex> lock(g_printPreviewToolBarStateMutex);
     g_printPreviewToolBarStates.erase(pThis);
-}
-CMFCColorPopupMenuState& EnsureCMFCColorPopupMenuState(void* pThis) {
-    std::lock_guard<std::mutex> lock(g_colorPopupMenuStateMutex);
-    auto [it, inserted] = g_colorPopupMenuStates.try_emplace(pThis);
-    if (inserted) {
-        it->second = CMFCColorPopupMenuState{};
-    }
-    return it->second;
-}
-void ClearCMFCColorPopupMenuState(void* pThis) {
-    std::lock_guard<std::mutex> lock(g_colorPopupMenuStateMutex);
-    auto it = g_colorPopupMenuStates.find(pThis);
-    if (it == g_colorPopupMenuStates.end()) {
-        return;
-    }
-    if (it->second.m_tearOffBar != nullptr) {
-        delete static_cast<CPane*>(it->second.m_tearOffBar);
-    }
-    g_colorPopupMenuStates.erase(it);
 }
 void ApplyCD2DBrushDefaults(CD2DBrushState& state) {
     state.m_resource = nullptr;
@@ -548,9 +527,6 @@ void ResetCDBVariantMemory(void* pThis) {
 
     pVar->m_dwType = DBVT_NULL;
     pVar->m_ptr = nullptr;
-}
-extern "C" CObject* MS_ABI impl__CreateObject_CMFCToolBarColorButton__SAPEAVCObject__XZ() {
-    return new (std::nothrow) CMFCToolBarColorButtonObject();
 }
 extern "C" int MS_ABI impl__Create_CHotKeyCtrl__UEAAHKAEBUtagRECT__PEAVCWnd__I_Z(
     void* pThis, unsigned long nStyles, const void* pRect, void* pParentWnd, unsigned int nID) {

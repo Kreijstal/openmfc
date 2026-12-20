@@ -48,12 +48,6 @@ struct CBitmapButtonState {
     HBITMAP focus = nullptr;
 };
 } } }
-namespace openmfc { namespace detail { namespace manualsmallstubimplementations {
-struct CMFCToolBarColorButtonObject : public CObject {
-public:
-    CMFCToolBarColorButtonObject() = default;
-};
-} } }
 
 // Menu font used by the CChevronOwnerDrawMenu thunks, here and in the class file.
 namespace openmfc { namespace detail { namespace manualsmallstubimplementations {
@@ -227,14 +221,6 @@ struct CMFCPrintPreviewToolBarState {
 };
 } } }
 
-namespace openmfc { namespace detail { namespace manualsmallstubimplementations {
-struct CMFCColorPopupMenuState {
-    void* m_tearOffBar = nullptr;
-    unsigned int m_commandId = 0;
-    void* m_text = nullptr;
-    bool m_created = false;
-};
-} } }
 
 namespace openmfc { namespace detail { namespace manualsmallstubimplementations {
 unsigned long long HashRawBytes(const void* data, std::size_t bytes);
@@ -312,12 +298,6 @@ extern std::mutex g_printPreviewToolBarStateMutex;
 namespace openmfc { namespace detail { namespace manualsmallstubimplementations {
 extern std::unordered_map<void*, CMFCPrintPreviewToolBarState> g_printPreviewToolBarStates;
 } } }
-namespace openmfc { namespace detail { namespace manualsmallstubimplementations {
-extern std::mutex g_colorPopupMenuStateMutex;
-} } }
-namespace openmfc { namespace detail { namespace manualsmallstubimplementations {
-extern std::unordered_map<void*, CMFCColorPopupMenuState> g_colorPopupMenuStates;
-} } }
 
 extern "C" void MS_ABI impl__CommonInit_CD2DBitmap__IEAAXXZ(void* pThis);
 
@@ -380,13 +360,7 @@ namespace openmfc { namespace detail { namespace manualsmallstubimplementations 
 void ClearCMFCPrintPreviewToolBarState(void* pThis);
 } } }
 
-namespace openmfc { namespace detail { namespace manualsmallstubimplementations {
-CMFCColorPopupMenuState& EnsureCMFCColorPopupMenuState(void* pThis);
-} } }
 
-namespace openmfc { namespace detail { namespace manualsmallstubimplementations {
-void ClearCMFCColorPopupMenuState(void* pThis);
-} } }
 
 namespace openmfc { namespace detail { namespace manualsmallstubimplementations {
 void ApplyCD2DBrushDefaults(CD2DBrushState& state);
@@ -932,9 +906,6 @@ extern "C" void MS_ABI impl__Destroy_CD2DGradientBrush__MEAAXXZ(void* pThis);
 
 
 
-namespace openmfc { namespace detail { namespace manualsmallstubimplementations {
-extern "C" CObject* MS_ABI impl__CreateObject_CMFCToolBarColorButton__SAPEAVCObject__XZ();
-} } }
 
 
 

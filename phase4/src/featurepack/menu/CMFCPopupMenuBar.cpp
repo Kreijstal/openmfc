@@ -22,8 +22,9 @@ extern "C" int MS_ABI impl__GetGutterWidth_CMFCPopupMenuBar__QEAAHXZ(CMFCPopupMe
     return pThis ? pThis->GetGutterWidth() : 0;
 }
 // Symbol: ?CalcSize@CMFCPopupMenuBar@@MEAA?AVCSize@@H@Z
-extern "C" void MS_ABI impl__CalcSize_CMFCPopupMenuBar__MEAA_AVCSize__H_Z(CSize* pRet, CMFCPopupMenuBar* pThis, int bVertDock) {
-    new (pRet) CSize(pThis ? pThis->CMFCPopupMenuBar::CalcSize(bVertDock) : CSize());
+extern "C" CSize* MS_ABI impl__CalcSize_CMFCPopupMenuBar__MEAA_AVCSize__H_Z(CMFCPopupMenuBar* pThis, CSize* pRet, int bVertDock) {
+    if (pRet) *pRet = pThis->CMFCPopupMenuBar::CalcSize(bVertDock);
+    return pRet;
 }
 // Symbol: ?AdjustLayout@CMFCPopupMenuBar@@MEAAXXZ
 extern "C" void MS_ABI impl__AdjustLayout_CMFCPopupMenuBar__MEAAXXZ(CMFCPopupMenuBar* pThis) {
@@ -38,7 +39,8 @@ extern "C" void MS_ABI impl__CloseDelayedSubMenu_CMFCPopupMenuBar__UEAAXXZ(CMFCP
     if (pThis) pThis->CMFCPopupMenuBar::CloseDelayedSubMenu();
 }
 CMFCPopupMenuBar::CMFCPopupMenuBar() {
-    memset(_mfcpopupmenubar_padding, 0, sizeof(_mfcpopupmenubar_padding));
+    m_bMenuMode = TRUE;
+    m_bLocked = TRUE;
 }
 CMFCPopupMenuBar::~CMFCPopupMenuBar() {
     ClearPopupMenuBarState(this);
@@ -96,10 +98,6 @@ void CMFCPopupMenuBar::CloseDelayedSubMenu() {
 // afxpopupmenubar.h.  The CMFCToolBar subobject ends at 0x1350 (pinned by the
 // static_assert below); the retail object is 0x1420 bytes, which is also what
 // featurepack/menu/RuntimeClasses.cpp declares as m_nObjectSize (5152).
-// OpenMFC's clean-room class is only 0x13b0 bytes (_mfcpopupmenubar_padding[96]),
-// so the members from m_arColumns (0x13b0) on lie OUTSIDE an object that OpenMFC
-// itself allocates -- growing that padding to 208 bytes is a header change this
-// file cannot make (reported as a header request).
 // ===========================================================================
 
 #include <cstddef>
@@ -142,9 +140,7 @@ constexpr int kRetailPopupMenuBarSize         = 0x1420;
 
 static_assert(sizeof(CMFCToolBar) == kOffDisableSideBarInXPMode,
               "CMFCPopupMenuBar's own members start where the CMFCToolBar subobject ends (0x1350)");
-static_assert(kOffPtCursor + 8 == 0x13b0, "m_ptCursor is the last member inside OpenMFC's 0x13b0-byte class");
-static_assert(sizeof(CMFCPopupMenuBar) <= kRetailPopupMenuBarSize,
-              "OpenMFC's CMFCPopupMenuBar must never be larger than the retail object");
+static_assert(sizeof(CMFCPopupMenuBar) == kRetailPopupMenuBarSize);
 static_assert(kOffHiddenItemsAccel + 0x38 == kRetailPopupMenuBarSize, "retail CMFCPopupMenuBar is 0x1420 bytes");
 
 // Retail CMFCPopupMenu members read here (afxpopupmenu.h order, the same
@@ -1603,10 +1599,6 @@ inline bool IsNavigableItem(const CMFCToolBarButton* p) {
 //   * HasButton (vslot 0x1f0) is folded to its FALSE base body; OpenPopupMenu,
 //     OnSendCommand, ShowCommandMessageString, AccNotifyObjectFocusEvent and
 //     the OnKey recursion go through the exported thunks, non-virtually
-//     (OpenPopupMenu is still a stub in featurepack/toolbar/CMFCToolBarMenuButton.cpp).
-//   * m_HiddenItemsAccel (+0x13e8) lies outside OpenMFC's 0x13b0-byte object
-//     and nothing in OpenMFC ever populates it; that lookup is not performed
-//     (treated as "not found", i.e. the fallback returns FALSE).
 //   * The ENSURE paths (0xbe472) call the exported AfxThrowInvalidArgException.
 // Symbol: ?OnKey@CMFCPopupMenuBar@@MEAAHI@Z
 extern "C" int MS_ABI impl__OnKey_CMFCPopupMenuBar__MEAAHI_Z(CMFCPopupMenuBar* pThis, unsigned int nChar)
@@ -1770,9 +1762,10 @@ extern "C" int MS_ABI impl__OnKey_CMFCPopupMenuBar__MEAAHI_Z(CMFCPopupMenuBar* p
         if (!bFound) {
             if (impl__m_bRecentlyUsedMenus_CMFCMenuBar__1HA == 0) return FALSE;
             if (At<int>(pThis, kOffAreAllCommandsShown) != 0) return FALSE;
-            // m_HiddenItemsAccel.Lookup(uiChar, uiCmd) -> InvokeMenuCommand(uiCmd, NULL): not performed (see DEVIATIONS).
-            (void)uiChar;
-            return FALSE;
+            int command = pThis->m_HiddenItemsAccel.Lookup(uiChar);
+            if (command < 0) return FALSE;
+            impl__InvokeMenuCommand_CMFCPopupMenuBar__IEAAXIPEBVCMFCToolBarButton___Z(pThis, command, nullptr);
+            return TRUE;
         }
         if (pButton == nullptr) return bResult;       // retail would dereference NULL below (a NULL map value never occurs)
         break;
