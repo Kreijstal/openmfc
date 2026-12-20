@@ -10,10 +10,9 @@
 #include <commctrl.h>
 #include <commdlg.h>
 #include <richedit.h>
+#include <richole.h>
 #include <exdisp.h>
 #include <shlobj.h>
-
-struct IRichEditOle;
 
 #ifndef _WINDOWS_
     typedef void* HWND;
@@ -3957,13 +3956,23 @@ public:
     // Text operations
     BOOL FindText(const wchar_t* lpszFind, BOOL bNext = TRUE, BOOL bCase = TRUE);
     BOOL FindTextSimple(const wchar_t* lpszFind, BOOL bNext = TRUE, BOOL bCase = TRUE);
-    int FindTextW(const wchar_t* lpszFind, int bNext = TRUE, int bCase = TRUE, int bWholeWord = FALSE);
-    LONG GetFindString(const wchar_t* lpszFind, FINDTEXTEXW& ft) const;
+    int FindTextW(const wchar_t* lpszFind, int matchCase = TRUE, int wholeWord = TRUE, int down = TRUE);
     int CanPaste() const;
     CHARFORMAT2W& GetCharFormatSelection();
     PARAFORMAT2& GetParaFormatSelection();
     void Stream(CArchive& ar, int bSelection);
     void TextNotFound(const wchar_t* lpszFind);
+    BOOL IsSelected(const CObject*) const override;
+    const AFX_INTERFACEMAP* GetInterfaceMap() const override;
+    BOOL PreCreateWindow(CREATESTRUCTW&) override;
+    void OnActivateView(BOOL, CView*, CView*) override;
+    void OnPrepareDC(CDC*, void*) override;
+    void OnBeginPrinting(void*, void*) override;
+    void OnPrint(CDC*, void*) override;
+    void OnEndPrinting(void*, void*) override;
+    virtual void OnFindNext(LPCWSTR, BOOL, BOOL, BOOL);
+    virtual void OnReplaceSel(LPCWSTR, BOOL, BOOL, BOOL, LPCWSTR);
+    virtual void OnReplaceAll(LPCWSTR, LPCWSTR, BOOL, BOOL);
     virtual void OnTextNotFound(const wchar_t* lpszFind);
     void OnInitialUpdate() override;
     void OnDraw(void* pDC) override;
@@ -3972,7 +3981,15 @@ public:
     void Serialize(CArchive& ar) override;
 
     // Wrap/word break
-    void WrapChanged();
+    virtual void OnPrinterChanged(const CDC&);
+    virtual void WrapChanged();
+    virtual BOOL OnPasteNativeObject(IStorage*);
+    virtual HMENU GetContextMenu(WORD, IOleObject*, CHARRANGE*);
+    virtual HRESULT GetClipboardData(CHARRANGE*, DWORD, IDataObject*, IDataObject**);
+    virtual HRESULT QueryAcceptData(IDataObject*, CLIPFORMAT*, DWORD, BOOL, HGLOBAL);
+    virtual void DeleteContents();
+    IRichEditOle* AcquireEditor() const;
+    void ReleaseEditor();
     WORD GetWordWrapMode() const;
     void SetWordWrapMode(WORD nWordWrap);
 
@@ -3983,6 +4000,30 @@ public:
     CRect GetMargins() const;
     CRect GetPrintRect() const;
     CRect GetPageRect() const;
+
+    const AFX_MSGMAP* GetMessageMap() const override;
+    static const AFX_MSGMAP* GetThisMessageMap();
+    int OnCreate(CREATESTRUCTW*);
+    void OnDestroy();
+    void OnKeyDown(UINT, UINT, UINT);
+    void OnDevModeChange(LPWSTR);
+    void OnDropFiles(HDROP);
+    void OnSelChange(NMHDR*, LRESULT*);
+    LRESULT OnFindReplaceCmd(WPARAM, LPARAM);
+    void OnEditClear();
+    void OnEditCopy();
+    void OnEditCut();
+    void OnEditFind();
+    void OnEditPaste();
+    void OnEditPasteSpecial();
+    void OnEditRepeat();
+    void OnEditReplace();
+    void OnEditSelectAll();
+    void OnEditUndo();
+    void OnEditRedo();
+    void OnFormatFont();
+    void OnInsertObject();
+    void OnEditProperties();
 
     // Command UI update handlers
     void OnUpdateBullet(CCmdUI* pCmdUI);
@@ -4004,14 +4045,47 @@ public:
     void OnUpdateParaRight(CCmdUI* pCmdUI);
 
 public:
-    CRichEditCtrl m_richEdit;
-    CRect m_rectMargins;
-    CSize m_sizePaper;
-    WORD m_nWordWrapMode;
-
-protected:
-    char _richeditview_padding[200];
+    // CCtrlView prefix. The view and the control share one CWnd and HWND.
+    CString m_strClass{L"RICHEDIT50W"};
+    DWORD m_dwDefaultStyle = 0x51b081c4;
+    alignas(8) int m_nWordWrapMode = 1; // start after CCtrlView tail padding
+    int m_nBulletIndent = 720;
+    IRichEditOle* m_lpRichEditOle = nullptr;
+    CDC m_dcTarget;
+    LONG m_lInitialSearchPos = 0;
+    UINT m_nPasteType = 0;
+    BOOL m_bFirstSearch = FALSE;
+    BOOL m_bChangeFindRange = FALSE;
+    CRect m_rectMargins{0,0,0,0};
+    CSize m_sizePaper{12240,15840};
+    CDWordArray m_aPageStart;
+    PARAFORMAT2 m_paraformat{};
+    CHARFORMAT2W m_charformat{};
+    BOOL m_bSyncCharFormat = TRUE;
+    BOOL m_bSyncParaFormat = TRUE;
+    class XRichEditOleCallback : public IRichEditOleCallback {
+        CRichEditView* Owner();
+    public:
+        HRESULT STDMETHODCALLTYPE QueryInterface(REFIID, void**) override;
+        ULONG STDMETHODCALLTYPE AddRef() override;
+        ULONG STDMETHODCALLTYPE Release() override;
+        HRESULT STDMETHODCALLTYPE GetNewStorage(IStorage**) override;
+        HRESULT STDMETHODCALLTYPE GetInPlaceContext(IOleInPlaceFrame**, IOleInPlaceUIWindow**, OLEINPLACEFRAMEINFO*) override;
+        HRESULT STDMETHODCALLTYPE ShowContainerUI(BOOL) override;
+        HRESULT STDMETHODCALLTYPE QueryInsertObject(CLSID*, IStorage*, LONG) override;
+        HRESULT STDMETHODCALLTYPE DeleteObject(IOleObject*) override;
+        HRESULT STDMETHODCALLTYPE QueryAcceptData(IDataObject*, CLIPFORMAT*, DWORD, BOOL, HGLOBAL) override;
+        HRESULT STDMETHODCALLTYPE ContextSensitiveHelp(BOOL) override;
+        HRESULT STDMETHODCALLTYPE GetClipboardData(CHARRANGE*, DWORD, IDataObject**) override;
+        HRESULT STDMETHODCALLTYPE GetDragDropEffect(BOOL, DWORD, DWORD*) override;
+        HRESULT STDMETHODCALLTYPE GetContextMenu(WORD, IOleObject*, CHARRANGE*, HMENU*) override;
+    } m_xRichEditOleCallback;
 };
+static_assert(sizeof(CRichEditView) == 0x2c8);
+static_assert(offsetof(CRichEditView, m_nWordWrapMode) == 0x108);
+static_assert(offsetof(CRichEditView, m_lpRichEditOle) == 0x110);
+static_assert(offsetof(CRichEditView, m_aPageStart) == 0x160);
+static_assert(offsetof(CRichEditView, m_xRichEditOleCallback) == 0x2c0);
 
 //=============================================================================
 // CHtmlView - WebBrowser-based HTML View

@@ -116,5 +116,9 @@ const AFX_INTERFACEMAP g_imap_COleServerDoc = { gib_COleServerDoc, serverDocInte
 const AFX_INTERFACEMAP* AFXAPI gib_COleServerItem() { return impl__GetThisInterfaceMap_CCmdTarget__KAPEBUAFX_INTERFACEMAP__XZ(); }
 const AFX_INTERFACEMAP g_imap_COleServerItem = { gib_COleServerItem, g_ifaceEnd };
 const AFX_INTERFACEMAP* AFXAPI gib_CRichEditView() { return impl__GetThisInterfaceMap_CCmdTarget__KAPEBUAFX_INTERFACEMAP__XZ(); }
-const AFX_INTERFACEMAP g_imap_CRichEditView = { gib_CRichEditView, g_ifaceEnd };
+static const AFX_INTERFACEMAP_ENTRY richEditViewInterfaces[] = {
+    { &IID_IRichEditOleCallback, offsetof(CRichEditView, m_xRichEditOleCallback) },
+    { nullptr, static_cast<size_t>(-1) }
+};
+const AFX_INTERFACEMAP g_imap_CRichEditView = { gib_CRichEditView, richEditViewInterfaces };
 } } }  // namespace openmfc::detail::interfacemaps

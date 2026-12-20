@@ -53,7 +53,7 @@ HWND ViewCtrlHwnd(const CRichEditView* view) {
 }
 
 IRichEditOle* ViewRichEditOle(const CRichEditView* view) {
-    return view->GetRichEditCtrl().GetIRichEditOle();
+    return view->AcquireEditor();
 }
 
 char* ToAnsi(const wchar_t* lpsz) {

@@ -19,9 +19,6 @@ extern "C" int MS_ABI impl__PreCreateWindow_CView__MEAAHAEAUtagCREATESTRUCTW___Z
     CView* pThis, CREATESTRUCTW* cs);
 extern "C" int MS_ABI impl__AfxEndDeferRegisterClass__YAHJ_Z(long fToRegister);      // featurepack/CMFC_misc_stubs.cpp:1209
 extern "C" __int64 MS_ABI impl__Default_CWnd__IEAA_JXZ(CWnd* pThis);                 // core/window/Thunks.cpp:1183
-extern "C" int MS_ABI impl__IsKindOf_CObject__QEBAHPEBUCRuntimeClass___Z(              // core/runtime/CObject.cpp:49
-    const CObject* pThis, const CRuntimeClass* pClass);
-extern "C" CRuntimeClass* MS_ABI impl__GetThisClass_CRichEditView__SAPEAUCRuntimeClass__XZ(); // core/view/RuntimeClasses.cpp:275
 
 namespace {
 
@@ -39,10 +36,8 @@ static_assert(offsetof(CView, m_pDocument) == 0xe8, "CView::m_pDocument at retai
 static_assert(sizeof(CString) == 8, "CString is one pointer (m_pszData), as ATL CStringW");
 static_assert(offsetof(CREATESTRUCTW, style) == 0x30, "CREATESTRUCTW::style");
 static_assert(offsetof(CREATESTRUCTW, lpszClass) == 0x40, "CREATESTRUCTW::lpszClass");
-// OpenMFC's CRichEditView derives from CView directly and embeds a child
-// CRichEditCtrl here, where retail keeps CCtrlView::m_strClass/m_dwDefaultStyle.
-static_assert(offsetof(CRichEditView, m_richEdit) == kCtrlViewStrClass,
-              "OpenMFC CRichEditView::m_richEdit overlaps retail CCtrlView::m_strClass");
+static_assert(offsetof(CRichEditView, m_strClass) == kCtrlViewStrClass);
+static_assert(offsetof(CRichEditView, m_dwDefaultStyle) == kCtrlViewDefaultStyle);
 
 inline CString* CtrlViewStrClass(void* pThis) {
     return reinterpret_cast<CString*>(static_cast<unsigned char*>(pThis) + kCtrlViewStrClass);
@@ -143,28 +138,13 @@ extern "C" __int64 MS_ABI impl__OnPrintClient_CCtrlView__IEAA_JPEAVCDC__I_Z(
 // (mfc140.dll's ANSI twin passes 0x3c000 as the second mask; the Unicode image
 // passes 0xfc000, transcribed here.)  OpenMFC's AfxEndDeferRegisterClass
 // registers its single window class regardless of the mask.
-// Deviation (OpenMFC-only guard, no retail counterpart): the one in-tree
-// caller, CRichEditView::PreCreateWindow (core/view/CRichEditView.cpp), passes
-// an OpenMFC CRichEditView, which is NOT CCtrlView-shaped -- +0xf8 is the
-// embedded m_richEdit (asserted above), so reading it as m_strClass would put
-// a vftable pointer into cs.lpszClass and CreateWindowEx would fail.  Every
-// CRichEditView in OpenMFC has that layout (its ctor thunk, core/view/
-// Thunks.cpp:1128, placement-constructs the header class), so for those
-// objects the two member-dependent steps are skipped.  Objects built by the
-// ??0CCtrlView export above (a retail-header client's CTreeView/CListView,
-// whose inline ctors call it) take the full retail path.
 // Symbol: ?PreCreateWindow@CCtrlView@@MEAAHAEAUtagCREATESTRUCTW@@@Z
 extern "C" int MS_ABI impl__PreCreateWindow_CCtrlView__MEAAHAEAUtagCREATESTRUCTW___Z(
     void* pThis, CREATESTRUCTW* cs) {
-    const bool bCtrlViewLayout = !impl__IsKindOf_CObject__QEBAHPEBUCRuntimeClass___Z(
-        static_cast<const CObject*>(static_cast<CView*>(pThis)),
-        impl__GetThisClass_CRichEditView__SAPEAUCRuntimeClass__XZ());
-    if (bCtrlViewLayout) {
-        cs->lpszClass = CtrlViewStrClass(pThis)->GetString();
-    }
+    cs->lpszClass = CtrlViewStrClass(pThis)->GetString();
     impl__AfxEndDeferRegisterClass__YAHJ_Z(0x10);
     impl__AfxEndDeferRegisterClass__YAHJ_Z(0xfc000);
-    if (bCtrlViewLayout && (cs->style | WS_BORDER) == kAfxWsDefaultView) {
+    if ((cs->style | WS_BORDER) == kAfxWsDefaultView) {
         cs->style = *CtrlViewDefaultStyle(pThis) & (cs->style | ~static_cast<DWORD>(WS_BORDER));
     }
     return impl__PreCreateWindow_CView__MEAAHAEAUtagCREATESTRUCTW___Z(static_cast<CView*>(pThis), cs);

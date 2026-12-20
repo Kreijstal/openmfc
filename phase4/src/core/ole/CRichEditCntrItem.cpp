@@ -101,8 +101,6 @@ long CRichEditCntrItem::GetWindowContext(IOleInPlaceFrame** ppFrame,
 // ---------------------------------------------------------------------------
 extern "C" CRichEditView* MS_ABI impl__GetView_CRichEditDoc__UEBAPEAVCRichEditView__XZ(
     const CRichEditDoc* pThis);                                                  // core/doc/CRichEditDoc.cpp
-extern "C" IRichEditOle* MS_ABI impl__GetIRichEditOle_CRichEditCtrl__QEBAPEAUIRichEditOle__XZ(
-    const CRichEditCtrl* pThis);                                                 // core/controls/Thunks.cpp
 extern "C" int MS_ABI impl__CanActivate_COleClientItem__MEAAHXZ(COleClientItem* pThis);  // core/ole/Thunks.cpp
 extern "C" void MS_ABI impl__OnDeactivateUI_COleClientItem__UEAAXH_Z(
     COleClientItem* pThis, int bUndoable);                                       // core/ole/COleClientItem.cpp
@@ -125,7 +123,7 @@ IRichEditOle* ItemRichEditOle(CRichEditCntrItem* pItem) {
     CRichEditView* pView = impl__GetView_CRichEditDoc__UEBAPEAVCRichEditView__XZ(
         static_cast<CRichEditDoc*>(pItem->m_pDocument));
     if (pView == nullptr) return nullptr;
-    return impl__GetIRichEditOle_CRichEditCtrl__QEBAPEAUIRichEditOle__XZ(&pView->GetRichEditCtrl());
+    return pView->AcquireEditor();
 }
 
 } // namespace

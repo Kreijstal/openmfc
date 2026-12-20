@@ -20,6 +20,46 @@ static const AFX_MSGMAP_ENTRY printEntries[] = {
 };
 const AFX_MSGMAP classCPrintDialogEx_msgmap = { gbm_CPrintDialogEx, printEntries };
 const AFX_MSGMAP classCReBar_msgmap = { gbm_CReBar, g_emptyMsgEntries_Other12Msgmap };
-const AFX_MSGMAP classCRichEditView_msgmap = { gbm_CRichEditView, g_emptyMsgEntries_Other12Msgmap };
+namespace {
+using ThisClass = CRichEditView;
+UINT richFindReplaceMessage = CFindReplaceDialog::GetFindReplaceMessage();
+const AFX_MSGMAP_ENTRY richEditEntries[] = {
+    ON_WM_CREATE()
+    ON_WM_DESTROY()
+    ON_WM_KEYDOWN()
+    ON_WM_DROPFILES()
+    OPENMFC_MAP_ENTRY(WM_DEVMODECHANGE, 0, 0, 0, AfxSig_v_v_s, &ThisClass::OnDevModeChange)
+    ON_NOTIFY_REFLECT(EN_SELCHANGE, &ThisClass::OnSelChange)
+    ON_REGISTERED_MESSAGE(richFindReplaceMessage, &ThisClass::OnFindReplaceCmd)
+    ON_COMMAND(0xe120, &ThisClass::OnEditClear)
+    ON_UPDATE_COMMAND_UI(0xe120, &ThisClass::OnUpdateNeedSel)
+    ON_COMMAND(0xe122, &ThisClass::OnEditCopy)
+    ON_UPDATE_COMMAND_UI(0xe122, &ThisClass::OnUpdateNeedSel)
+    ON_COMMAND(0xe123, &ThisClass::OnEditCut)
+    ON_UPDATE_COMMAND_UI(0xe123, &ThisClass::OnUpdateNeedSel)
+    ON_COMMAND(0xe124, &ThisClass::OnEditFind)
+    ON_UPDATE_COMMAND_UI(0xe124, &ThisClass::OnUpdateNeedText)
+    ON_COMMAND(0xe125, &ThisClass::OnEditPaste)
+    ON_UPDATE_COMMAND_UI(0xe125, &ThisClass::OnUpdateNeedClip)
+    ON_COMMAND(0xe127, &ThisClass::OnEditPasteSpecial)
+    ON_UPDATE_COMMAND_UI(0xe127, &ThisClass::OnUpdateEditPasteSpecial)
+    ON_COMMAND(0xe128, &ThisClass::OnEditRepeat)
+    ON_UPDATE_COMMAND_UI(0xe128, &ThisClass::OnUpdateNeedFind)
+    ON_COMMAND(0xe129, &ThisClass::OnEditReplace)
+    ON_UPDATE_COMMAND_UI(0xe129, &ThisClass::OnUpdateNeedText)
+    ON_COMMAND(0xe12a, &ThisClass::OnEditSelectAll)
+    ON_UPDATE_COMMAND_UI(0xe12a, &ThisClass::OnUpdateNeedText)
+    ON_COMMAND(0xe12b, &ThisClass::OnEditUndo)
+    ON_UPDATE_COMMAND_UI(0xe12b, &ThisClass::OnUpdateEditUndo)
+    ON_COMMAND(0xe12c, &ThisClass::OnEditRedo)
+    ON_UPDATE_COMMAND_UI(0xe12c, &ThisClass::OnUpdateEditRedo)
+    ON_COMMAND(0xe160, &ThisClass::OnFormatFont)
+    ON_COMMAND(0xe200, &ThisClass::OnInsertObject)
+    ON_COMMAND(0xe204, &ThisClass::OnEditProperties)
+    ON_UPDATE_COMMAND_UI(0xe204, &ThisClass::OnUpdateEditProperties)
+    {0, 0, 0, 0, AfxSig_end, nullptr}
+};
+}
+const AFX_MSGMAP classCRichEditView_msgmap = { gbm_CRichEditView, richEditEntries };
 const AFX_MSGMAP classCScreenWnd_msgmap = { gbm_CScreenWnd, g_emptyMsgEntries_Other12Msgmap };
 } } }  // namespace openmfc::detail::other12msgmap
