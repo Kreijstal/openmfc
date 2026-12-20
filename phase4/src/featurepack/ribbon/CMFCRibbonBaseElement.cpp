@@ -10,6 +10,9 @@
 #include "detail/RibbonDrawSupport.h"
 #include "detail/RibbonAccessible.h"
 #include "detail/RibbonCategoryLayout.h"
+#include "detail/RibbonInput.h"
+#include "detail/RibbonGallery.h"
+#include "detail/RibbonMainPanel.h"
 #include "detail/CMFCRibbonCmdUISupport.h"
 
 namespace rs = openmfc::ribbon_side;
@@ -835,3 +838,139 @@ extern "C" void MS_ABI impl__SetDroppedDown_CMFCRibbonBaseElement__IEAAXPEAVCMFC
     state.bIsPressed = state.bIsHighlighted = state.bIsDroppedDown;
     impl__Redraw_CMFCRibbonBaseElement__UEAAXXZ(pThis);
 }
+
+extern "C" {
+void MS_ABI impl__OnHighlight_CMFCRibbonEdit__UEAAXH_Z(void*, int);
+void MS_ABI impl__OnSetFocus_CMFCRibbonEdit__UEAAXH_Z(void*, int);
+void MS_ABI impl__OnHighlight_CMFCRibbonGalleryIcon__MEAAXH_Z(CMFCRibbonGalleryIcon*, int);
+void MS_ABI impl__OnSetFocus_CMFCRibbonGallery__UEAAXH_Z(CMFCRibbonGallery*, int);
+int MS_ABI impl__IsAutoRepeatMode_CMFCRibbonGalleryIcon__MEBAHAEAH_Z(const CMFCRibbonGalleryIcon*, int*);
+int MS_ABI impl__OnAutoRepeat_CMFCRibbonGalleryIcon__MEAAHXZ(CMFCRibbonGalleryIcon*);
+int MS_ABI impl__IsAutoRepeatMode_CMFCRibbonSlider__MEBAHAEAH_Z(const CMFCRibbonSlider*, int*);
+int MS_ABI impl__OnAutoRepeat_CMFCRibbonSlider__MEAAHXZ(CMFCRibbonSlider*);
+void MS_ABI impl__OnLButtonDblClk_CMFCRibbonTab__UEAAXVCPoint___Z(CMFCRibbonTab*, CPoint);
+void MS_ABI impl__OnShowPopupMenu_CMFCRibbonButton__MEAAXXZ(CMFCRibbonButton*);
+}
+
+namespace openmfc::ribbon_side {
+void Highlight(CMFCRibbonBaseElement* element, BOOL highlighted) {
+    if (!element) return;
+    State(element).bIsHighlighted = highlighted;
+    if (!IsOwnObject(element))
+        VSlot<void (*)(void*, BOOL)>(element, 0x450)(element, highlighted);
+    else if (IsKindOf(element, "CMFCRibbonGalleryIcon"))
+        impl__OnHighlight_CMFCRibbonGalleryIcon__MEAAXH_Z(static_cast<CMFCRibbonGalleryIcon*>(element), highlighted);
+    else if (IsKindOf(element, "CMFCRibbonEdit"))
+        impl__OnHighlight_CMFCRibbonEdit__UEAAXH_Z(element, highlighted);
+}
+
+void Focus(CMFCRibbonBaseElement* element, BOOL focused) {
+    if (!element) return;
+    State(element).bIsFocused = focused;
+    if (!IsOwnObject(element))
+        VSlot<void (*)(void*, BOOL)>(element, 0x458)(element, focused);
+    else if (IsKindOf(element, "CMFCRibbonGallery"))
+        impl__OnSetFocus_CMFCRibbonGallery__UEAAXH_Z(static_cast<CMFCRibbonGallery*>(element), focused);
+    else if (IsKindOf(element, "CMFCRibbonEdit"))
+        impl__OnSetFocus_CMFCRibbonEdit__UEAAXH_Z(element, focused);
+}
+
+bool HasMenu(CMFCRibbonBaseElement* element) {
+    if (!element) return false;
+    if (!IsOwnObject(element)) return VSlot<BOOL (*)(void*)>(element, 0x280)(element) != FALSE;
+    const auto* flags = Find(element);
+    return (flags && !flags->items.empty()) || IsKindOf(element, "CMFCRibbonGallery") ||
+           IsKindOf(element, "CMFCRibbonComboBox") || IsKindOf(element, "CMFCRibbonApplicationButton");
+}
+
+void ShowMenu(CMFCRibbonBaseElement* element) {
+    if (!element || State(element).bIsDisabled) return;
+    if (!IsOwnObject(element)) VSlot<void (*)(void*)>(element, 0x288)(element);
+    else if (IsKindOf(element, "CMFCRibbonColorButton"))
+        impl__OnShowPopupMenu_CMFCRibbonColorButton__MEAAXXZ(element);
+    else if (IsKindOf(element, "CMFCRibbonUndoButton"))
+        impl__OnShowPopupMenu_CMFCRibbonUndoButton__MEAAXXZ(element);
+    else if (IsKindOf(element, "CMFCRibbonGallery")) static_cast<CMFCRibbonGallery*>(element)->ShowPalette();
+    else if (IsKindOf(element, "CMFCRibbonComboBox")) static_cast<CMFCRibbonComboBox*>(element)->DropDownList();
+    else if (IsKindOf(element, "CMFCRibbonApplicationButton"))
+        static_cast<ribbon_bar::ApplicationButton*>(element)->ShowMenu();
+    else if (KindOf(element) == OwnKind::Button)
+        impl__OnShowPopupMenu_CMFCRibbonButton__MEAAXXZ(static_cast<CMFCRibbonButton*>(element));
+}
+
+void DoubleClick(CMFCRibbonBaseElement* element, CPoint point) {
+    if (!element || State(element).bIsDisabled) return;
+    if (!IsOwnObject(element)) VSlot<void (*)(void*, CPoint)>(element, 0x448)(element, point);
+    else if (IsKindOf(element, "CMFCRibbonTab"))
+        impl__OnLButtonDblClk_CMFCRibbonTab__UEAAXVCPoint___Z(static_cast<CMFCRibbonTab*>(element), point);
+    else if (IsKindOf(element, "CMFCRibbonApplicationButton")) {
+        long long packed;
+        std::memcpy(&packed, &point, sizeof point);
+        impl__OnLButtonDblClk_CMFCRibbonApplicationButton__MEAAXVCPoint___Z(element, packed);
+    }
+}
+
+bool RepeatDelay(CMFCRibbonBaseElement* element, int& delay) {
+    if (!element) return false;
+    if (!IsOwnObject(element)) return VSlot<BOOL (*)(void*, int*)>(element, 0x2a8)(element, &delay) != FALSE;
+    if (IsKindOf(element, "CMFCRibbonSlider"))
+        return impl__IsAutoRepeatMode_CMFCRibbonSlider__MEBAHAEAH_Z(static_cast<CMFCRibbonSlider*>(element), &delay) != FALSE;
+    if (IsKindOf(element, "CMFCRibbonGalleryIcon"))
+        return impl__IsAutoRepeatMode_CMFCRibbonGalleryIcon__MEBAHAEAH_Z(
+            static_cast<CMFCRibbonGalleryIcon*>(element), &delay) != FALSE;
+    return false;
+}
+
+bool Repeat(CMFCRibbonBaseElement* element) {
+    if (!element || State(element).bIsDisabled) return false;
+    if (!IsOwnObject(element)) return VSlot<BOOL (*)(void*)>(element, 0x2b0)(element) != FALSE;
+    if (IsKindOf(element, "CMFCRibbonSlider"))
+        return impl__OnAutoRepeat_CMFCRibbonSlider__MEAAHXZ(static_cast<CMFCRibbonSlider*>(element)) != FALSE;
+    if (IsKindOf(element, "CMFCRibbonGalleryIcon"))
+        return impl__OnAutoRepeat_CMFCRibbonGalleryIcon__MEAAHXZ(static_cast<CMFCRibbonGalleryIcon*>(element)) != FALSE;
+    return false;
+}
+
+bool ToolTipText(CMFCRibbonBaseElement* element, CMFCRibbonBar* bar, CToolTipCtrl* tip, HWND owner,
+                 NMHDR* header, LRESULT* result, bool position) {
+    if (!element || !header) return false;
+    // The tooltip reads the text after this notification has returned.
+    thread_local CString text;
+    alignas(CString) BYTE storage[sizeof(CString)];
+    auto* value = impl__GetToolTipText_CMFCRibbonBaseElement__UEBA_AV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL__XZ(
+        element, reinterpret_cast<CString*>(storage));
+    text = *value;
+    value->~CString();
+    if (text.IsEmpty()) return false;
+    if (auto* extended = dynamic_cast<CMFCToolTipCtrl*>(tip)) {
+        if (bar) extended->SetFixedWidth(bar->m_nTooltipWidthRegular, bar->m_nTooltipWidthLargeImage);
+        CString description;
+        if (!bar || bar->m_bToolTipDescr) {
+            value = impl__GetDescription_CMFCRibbonBaseElement__UEBA_AV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL__XZ(
+                element, reinterpret_cast<CString*>(storage));
+            description = *value;
+            value->~CString();
+        }
+        extended->SetDescription(description);
+        extended->SetHotRibbonButton(dynamic_cast<CMFCRibbonButton*>(element));
+        if (position) {
+            auto rect = Rect(element);
+            POINT pt{rect.left, rect.bottom};
+            ::ClientToScreen(owner, &pt);
+            extended->SetLocation(CPoint(pt.x, pt.y));
+        }
+    }
+    if (header->code == TTN_GETDISPINFOA) {
+        thread_local std::vector<char> ansi;
+        const int length = ::WideCharToMultiByte(CP_ACP, 0, text, -1, nullptr, 0, nullptr, nullptr);
+        if (!length) return false;
+        ansi.resize(length);
+        ::WideCharToMultiByte(CP_ACP, 0, text, -1, ansi.data(), length, nullptr, nullptr);
+        reinterpret_cast<NMTTDISPINFOA*>(header)->lpszText = ansi.data();
+    } else {
+        reinterpret_cast<NMTTDISPINFOW*>(header)->lpszText = const_cast<LPWSTR>(text.GetString());
+    }
+    if (result) *result = 0;
+    return true;
+}
+} // namespace openmfc::ribbon_side

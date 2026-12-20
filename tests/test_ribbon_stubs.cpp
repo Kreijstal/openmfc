@@ -95,6 +95,16 @@ void CheckButtons(void* category) {
     CHECK(find(other, 102) && find(other, 102) != right);
     setID(right, 103);
     CHECK(find(other, 102) && !find(other, 103));
+    auto replace = method<BOOL(void*, UINT, void*)>("?ReplaceByID@CMFCRibbonPanel@@QEAAHIPEAVCMFCRibbonBaseElement@@@Z");
+    void* replacement = makeButton();
+    CHECK(replace(panel, 102, replacement));
+    CHECK(find(other, 102) == replacement && parent(replacement) == panel);
+    auto insertSeparator = method<BOOL(void*, int)>("?InsertSeparator@CMFCRibbonPanel@@UEAAHH@Z");
+    auto element = method<void*(void*, int)>("?GetElement@CMFCRibbonPanel@@QEBAPEAVCMFCRibbonBaseElement@@H@Z");
+    auto remove = method<BOOL(void*, int, BOOL)>("?Remove@CMFCRibbonPanel@@QEAAHHH@Z");
+    CHECK(!insertSeparator(panel, -1) && insertSeparator(panel, 1));
+    CHECK(element(panel, 1) && !field<BOOL>(element(panel, 1), 0x180));
+    CHECK(remove(panel, 1, TRUE) && element(panel, 1) == other);
 
     auto launch = method<void(void*, UINT, int, LPCWSTR)>("?EnableLaunchButton@CMFCRibbonPanel@@QEAAXIHPEB_W@Z");
     auto findPanel = method<void*(void*, UINT)>("?FindByID@CMFCRibbonPanel@@QEBAPEAVCMFCRibbonBaseElement@@I@Z");
@@ -395,6 +405,48 @@ void CheckCategory(void* bar, void* category) {
     CHECK(find(category, 955, FALSE) == extra);
 }
 
+void CheckPanelMenu(void* bar, void* button, void* child) {
+    void* items[] = {button, child};
+    struct {
+        void* vtable;
+        void** data;
+        INT_PTR count, capacity, grow;
+    } array{nullptr, items, 2, 2, 0};
+    alignas(8) BYTE popup[0x1598]{};
+    popup[0x1590] = 0x5a;
+    auto create = method<void*(void*, void*, const void*, BOOL)>(
+        "??0CMFCRibbonPanelMenuBar@@QEAA@PEAVCMFCRibbonBar@@AEBV?$CArray@PEAVCMFCRibbonBaseElement@@PEAV1@@@H@Z");
+    auto size = method<SIZE*(void*, SIZE*, BOOL)>("?CalcSize@CMFCRibbonPanelMenuBar@@UEAA?AVCSize@@H@Z");
+    auto find = method<void*(const void*, void*)>(
+        "?FindByOrigin@CMFCRibbonPanelMenuBar@@QEBAPEAVCMFCRibbonBaseElement@@PEAV2@@Z");
+    auto hit = method<void*(const void*, POINT)>(
+        "?HitTest@CMFCRibbonPanelMenuBar@@QEBAPEAVCMFCRibbonBaseElement@@VCPoint@@@Z");
+    CHECK(create(popup, bar, &array, FALSE) == popup);
+    auto* clone = find(popup, button);
+    CHECK(clone && clone != button);
+    SIZE dimensions{};
+    CHECK(size(popup, &dimensions, FALSE) == &dimensions);
+    CHECK(dimensions.cx > 10 && dimensions.cy > 10);
+    popup[0x1428] = TRUE;
+    method<void(void*, SIZE)>("?SetPreferedSize@CMFCRibbonPanelMenuBar@@IEAAXVCSize@@@Z")(popup, {250, 0});
+    CHECK(size(popup, &dimensions, FALSE) == &dimensions);
+    CHECK(dimensions.cx >= 250 && dimensions.cy > 10);
+    CHECK(hit(popup, {5, 5}) == clone);
+    CHECK(hit(popup, {5, dimensions.cy - 1}) == find(popup, child));
+    HWND window = ::CreateWindowW(L"STATIC", L"", WS_POPUP, 0, 0, dimensions.cx, dimensions.cy,
+                                   nullptr, nullptr, nullptr, nullptr);
+    CHECK(window);
+    std::memcpy(popup + 0x40, &window, sizeof window);
+    method<void(void*, UINT, POINT)>("?OnMouseMove@CMFCRibbonPanelMenuBar@@IEAAXIVCPoint@@@Z")(popup, 0, {5, 5});
+    CHECK(field<void*>(popup, 0x1578) == clone);
+    method<void(void*, UINT_PTR)>("?OnTimer@CMFCRibbonPanelMenuBar@@IEAAX_K@Z")(popup, 0xec1b);
+    CHECK(!field<void*>(popup, 0x1578));
+    ::DestroyWindow(window);
+    std::memset(popup + 0x40, 0, sizeof window);
+    method<void(void*)>("??1CMFCRibbonPanelMenuBar@@UEAA@XZ")(popup);
+    CHECK(popup[0x1590] == 0x5a);
+}
+
 void CheckCommands(void* bar, void* category) {
     auto find = method<void*(void*, UINT, int)>("?FindByID@CMFCRibbonCategory@@QEBAPEAVCMFCRibbonBaseElement@@IH@Z");
     auto findData = method<void*(void*, DWORD_PTR)>("?FindByData@CMFCRibbonButton@@MEAAPEAVCMFCRibbonBaseElement@@_K@Z");
@@ -420,6 +472,7 @@ void CheckCommands(void* bar, void* category) {
     CHECK(subItem(button, 405) == 0 && subItem(button, 406) == -1);
     auto* nested = find(category, 406, TRUE);
     CHECK(nested && findData(button, info.dwItemData) == nested);
+    CheckPanelMenu(bar, button, nested);
 
     alignas(8) BYTE cmdUI[72]{};
     method<void*(void*)>("??0CMFCRibbonCmdUI@@QEAA@XZ")(cmdUI);

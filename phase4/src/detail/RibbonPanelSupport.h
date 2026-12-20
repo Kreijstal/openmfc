@@ -9,8 +9,12 @@ CMFCRibbonButton* OpenMfcNewLaunchButton(CMFCRibbonPanel*);
 CMFCRibbonButton* OpenMfcPanelLaunchButton(const CMFCRibbonPanel*);
 void OpenMfcAttachPanelMenu(CMFCRibbonPanel*, CMFCRibbonPanelMenuBar*,
                             CMFCRibbonBaseElement* = nullptr, CMFCRibbonGallery* = nullptr);
+CMFCRibbonGallery* OpenMfcPanelPalette(const CMFCRibbonPanel*);
+int OpenMfcPanelScrollOffset(const CMFCRibbonPanel*);
 bool OpenMfcPanelCanScrollDown(const CMFCRibbonPanel*);
 CMFCPopupMenu* OpenMfcShowRibbonButtonPopup(CMFCRibbonBaseElement*, const RibbonElementArray&, bool);
+bool OpenMfcRibbonMenuMode(CMFCRibbonPanelMenuBar*);
+bool OpenMfcRibbonFloatyMode(CMFCRibbonPanelMenuBar*);
 void OpenMfcSetRibbonMenuMode(CMFCRibbonPanelMenuBar*, bool);
 CMFCPopupMenu* OpenMfcShowPanelPopup(CMFCRibbonPanel*, CWnd*, CMFCRibbonBaseElement*, RECT);
 

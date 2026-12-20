@@ -569,24 +569,27 @@ extern "C" void MS_ABI impl__RemoveAll_CMFCRibbonButtonsGroup__QEAAXXZ(CMFCRibbo
     OpenMfcRibbonGroupRemoveAll(pThis);
 }
 
-// Retail RVA 0xead90 (mfc140u): for each button, if its m_nID (+0x118) equals
-// uiCmdID then pElem->CopyFrom(*button) (vtable +0x2e0), the slot is replaced
-// by pElem, the old button is deleted (vtable +0x8, flag 1) and TRUE is
-// returned; otherwise button->ReplaceByID(uiCmdID, pElem) (vtable +0x470) is
-// tried and a TRUE result returned.  FALSE when nothing matched.
 // Symbol: ?ReplaceByID@CMFCRibbonButtonsGroup@@MEAAHIPEAVCMFCRibbonBaseElement@@@Z
 extern "C" int MS_ABI impl__ReplaceByID_CMFCRibbonButtonsGroup__MEAAHIPEAVCMFCRibbonBaseElement___Z(
     CMFCRibbonButtonsGroup* pThis, unsigned int uiCmdID, CMFCRibbonBaseElement* pElem) {
+    if (!pThis || !pElem) return FALSE;
     auto& buttons = Buttons(pThis);
     for (size_t i = 0; i < buttons.size(); ++i) {
-        CMFCRibbonBaseElement* pButton = buttons[i];
-        if (pButton->GetID() == uiCmdID) {
-            rs::CallCopyFrom(pElem, *pButton);
-            Buttons(pThis)[i] = pElem;
-            delete static_cast<CObject*>(pButton);
-            return TRUE;
+        auto* item = buttons[i];
+        if (item->GetID() != uiCmdID) {
+            if (rs::CallReplaceByID(item, uiCmdID, pElem)) return TRUE;
+            continue;
         }
-        if (rs::CallReplaceByID(pButton, uiCmdID, pElem)) return TRUE;
+        if (item == pElem) return TRUE;
+        rs::CallCopyFrom(pElem, *item);
+        rs::CallSetParentCategory(pElem, State(pThis).pParent);
+        rs::CallSetParentRibbonBar(pElem, State(pThis).pRibbonBar);
+        rs::CallSetParentMenu(pElem, State(pThis).pParentMenu);
+        State(pElem).pParentGroup = pThis;
+        buttons[i] = pElem;
+        OpenMfcSyncRecentFileButtons(pThis);
+        delete item;
+        return TRUE;
     }
     return FALSE;
 }
