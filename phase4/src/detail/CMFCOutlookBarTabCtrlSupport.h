@@ -53,15 +53,9 @@ INT_PTR OpenMfcShowOutlookOptions(CMFCBaseTabCtrl* parent);
 
 namespace openmfc::detail::outlook {
 
-// The headers expose only the leading part of CMFCButton. The two scroll
-// buttons have a full CMFCButton image in CMFCOutlookBarTabCtrl.
 struct ScrollButton final : CMFCButton {
     ScrollButton();
-    BYTE storage[0x144 - sizeof(CMFCButton)]{};
-    UINT autoRepeat = 100;
-    BYTE tail[0xb20 - 0x148]{};
 };
-static_assert(offsetof(ScrollButton, autoRepeat) == 0x144);
 static_assert(sizeof(ScrollButton) == 0xb20);
 
 struct OutlookBarTabCtrl final : CMFCBaseTabCtrl {

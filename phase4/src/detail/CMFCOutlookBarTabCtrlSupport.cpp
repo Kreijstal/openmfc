@@ -6,10 +6,9 @@ extern "C" CRuntimeClass* MS_ABI impl__GetThisClass_CMFCOutlookBarTabCtrl__SAPEA
 namespace openmfc::detail::outlook {
 
 ScrollButton::ScrollButton() {
-    // The flat style is stored at +0xe8 and the focus rectangle (+0xfc)
-    // is disabled. The base constructor clears its other option bytes.
-    const int flat = 2;
-    std::memcpy(_mfcbutton_padding, &flat, sizeof(flat));
+    m_nFlatStyle = 2;
+    m_bDrawFocus = FALSE;
+    m_nAutoRepeatTimeDelay = 100;
 }
 
 OutlookBarTabCtrl::OutlookBarTabCtrl() : m_toolbar(this) {
