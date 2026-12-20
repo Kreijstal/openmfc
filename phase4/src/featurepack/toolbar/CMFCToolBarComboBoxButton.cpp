@@ -26,9 +26,7 @@
 // in the anonymous namespace) and never through those two header members.
 //
 // DEVIATION (whole file): m_lstItems / m_lstItemData are NOT modelled at
-// +0xe0 / +0x118.  OpenMFC's CStringList carries no in-object state (it is a
-// side-table class, see core/collections/CStringList.cpp), so a retail-shaped
-// list cannot live in the padding.  The item list lives in the cbarcore side
+// +0xe0 / +0x118.  The item list lives in the cbarcore side
 // table instead (ComboButtonState: EnsureComboState / FindComboState), which
 // is what the item API in this file (AddItem, GetItem, FindItem, ...) already
 // used before the retail bodies were added.  The 112 bytes at +0xe0 stay zero.
@@ -81,7 +79,6 @@ extern "C" int MS_ABI impl__IsKindOf_CObject__QEBAHPEBUCRuntimeClass___Z(const C
 //   featurepack/docking/CMultiPaneFrameWnd.cpp, VisiblePaneList)
 extern "C" void* MS_ABI impl___0CObList__QEAA__J_Z(void* pThis, long long nBlockSize);
 extern "C" void MS_ABI impl___1CObList__UEAA_XZ(void* pThis);
-extern "C" CObList::POSITION MS_ABI impl__FindIndex_CObList__QEBAPEAU__POSITION____J_Z(const CObList* pThis, long long nIndex);
 // Base-button thunks use the retail calling convention. The signatures
 //   below are the retail ones: SIZE is returned through a hidden pointer in
 //   RDX (the retail body writes the result to [rdx] and returns rdx in rax).
@@ -398,7 +395,7 @@ public:
     }
     ~CommandButtonList() { impl___1CObList__UEAA_XZ(List()); }
     int Count() const { return m_count; }
-    ObNode* First() const { return ObNodeFromPos(impl__FindIndex_CObList__QEBAPEAU__POSITION____J_Z(List(), 0)); }
+    ObNode* First() const { return ObNodeFromPos(List()->FindIndex(0)); }
     CommandButtonList(const CommandButtonList&) = delete;
     CommandButtonList& operator=(const CommandButtonList&) = delete;
 private:

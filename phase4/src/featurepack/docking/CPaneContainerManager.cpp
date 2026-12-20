@@ -262,8 +262,6 @@ extern "C" void MS_ABI impl__AfxThrowMemoryException__YAXXZ();
 // band. Its definition is docking/StaticData.cpp:82.
 extern "C" int impl__m_nDefaultWidth_CPaneDivider__2HA;
 
-extern "C" void* MS_ABI impl__AddTail_CObList__QEAAPEAU__POSITION__PEAVCObject___Z(
-    CObList* pThis, CObject* value);
 
 extern "C" int MS_ABI impl__CreateEx_CPaneDivider__UEAAHKKAEBUtagRECT__PEAVCWnd__IPEAUCCreateContext___Z(
     void*, DWORD, DWORD, const RECT&, CWnd*, UINT, CCreateContext*);
@@ -1144,8 +1142,7 @@ extern "C" void MS_ABI impl__AddPanesToList_CPaneContainerManager__QEAAXPEAVCObL
                 void* pWnd = DynDowncast(obj, pWndClass);
                 if (pWnd == nullptr) continue;
                 if (impl__GetStyle_CWnd__QEBAKXZ(static_cast<const CWnd*>(pWnd)) & WS_VISIBLE) {
-                    impl__AddTail_CObList__QEAAPEAU__POSITION__PEAVCObject___Z(
-                        static_cast<CObList*>(plstControlBars), static_cast<CObject*>(pWnd));
+                    static_cast<CObList*>(plstControlBars)->AddTail(static_cast<CObject*>(pWnd));
                 }
             }
         }

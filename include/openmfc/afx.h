@@ -1626,6 +1626,17 @@ public: \
     INT_PTR m_nSize, m_nMaxSize, m_nGrowBy; \
 };
 
+// SDK list accessors are inline. Keep their live head, tail and count in the
+// 0x38-byte object, with the same node addresses as the exported operations.
+#define OPENMFC_NATIVE_LIST_FIELDS \
+    void*    m_pNodeHead;   /* 0x08 */ \
+    void*    m_pNodeTail;   /* 0x10 */ \
+    INT_PTR  m_nCount;      /* 0x18 */ \
+    void*    m_pNodeFree;   /* 0x20 */ \
+    struct CPlex* m_pBlocks;/* 0x28 */ \
+    INT_PTR  m_nBlockSize;  /* 0x30 */ \
+    void SyncNativeList();
+
 #define OPENMFC_DECLARE_LIST_WRAPPER(class_name, element_type, arg_type, class_decl) \
 class class_name : public CObject { \
     class_decl(class_name) \
@@ -1661,19 +1672,7 @@ public: \
     void RemoveAll(); \
     virtual void Serialize(CArchive& ar) override; \
 protected: \
-    /* Retail member block, harvested with /d1reportSingleClassLayoutCObList.  */ \
-    /* MFC's list classes all share this shape: sizeof 56, CObject at 0..7.    */ \
-    /* OpenMFC keeps the live list contents in a side table keyed by `this`,   */ \
-    /* so these are storage for binary compatibility rather than the working   */ \
-    /* representation -- but they must exist, or anything embedding a list by  */ \
-    /* value (CMFCToolBar has three) lays out 48 bytes short per list.         */ \
-    void*    m_pNodeHead;   /* 0x08 */ \
-    void*    m_pNodeTail;   /* 0x10 */ \
-    INT_PTR  m_nCount;      /* 0x18 */ \
-    void*    m_pNodeFree;   /* 0x20 */ \
-    struct CPlex* m_pBlocks;/* 0x28 */ \
-    INT_PTR  m_nBlockSize;  /* 0x30 */ \
-    void SyncNativeList(); \
+    OPENMFC_NATIVE_LIST_FIELDS \
 };
 
 #define OPENMFC_DECLARE_MAP_WRAPPER(class_name, key_type, arg_key_type, value_type, arg_value_type, base_key_type, class_decl) \
@@ -1900,7 +1899,11 @@ public:
     POSITION InsertAfter(POSITION position, const wchar_t* newElement);
     void RemoveAll();
     virtual void Serialize(CArchive& ar) override;
+protected:
+    OPENMFC_NATIVE_LIST_FIELDS
 };
+
+#undef OPENMFC_NATIVE_LIST_FIELDS
 
 struct __POSITION;
 class CMapPtrToPtr : public CObject {

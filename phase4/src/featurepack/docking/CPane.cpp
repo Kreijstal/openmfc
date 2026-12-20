@@ -198,8 +198,6 @@ extern "C" int MS_ABI impl__FloatPane_CPane__UEAAHVCRect__W4AFX_DOCK_METHOD___N_
 extern "C" int MS_ABI impl__GetDlgCtrlID_CWnd__QEBAHXZ(const CWnd* pThis);
 extern "C" void* MS_ABI impl__GetDockSiteFrameWnd_CBasePane__UEBAPEAVCWnd__XZ(
     const CBasePane* pThis);
-extern "C" CObList::POSITION MS_ABI impl__FindIndex_CObList__QEBAPEAU__POSITION____J_Z(
-    const CObList* pThis, long long nIndex);
 extern "C" void MS_ABI impl__FixupVirtualRects_CDockingPanesRow__QEAAX_NPEAVCPane___Z(
     void* pThis, bool bMoveBackToVirtualRect, CPane* pBarToExclude);
 extern "C" int MS_ABI impl__SaveState_CBasePane__UEAAHPEB_WHI_Z(
@@ -460,7 +458,7 @@ inline int FindRecentDockSiteRowIndex(CDockBar* pDockSite, const void* pRow) {
     if (pDockSite == nullptr || pRow == nullptr) return 0;
     auto* pRows = &reinterpret_cast<RecentDockSiteRowsView*>(pDockSite)->rows;
     CObList::POSITION position =
-        impl__FindIndex_CObList__QEBAPEAU__POSITION____J_Z(pRows, 0);
+        pRows->FindIndex(0);
     RecentDockSiteRowNode* node = nullptr;
     std::memcpy(&node, &position, sizeof(node));
     int index = 0;

@@ -314,6 +314,20 @@ struct AssocSnapshot {
 } } }
 
 namespace openmfc { namespace detail { namespace filecore {
+// The SDK passes and returns one node pointer. A CList::POSITION return
+// would introduce a hidden result argument because it has a constructor.
+template<class List>
+typename List::POSITION ListPosition(__POSITION* node) {
+    typename List::POSITION pos;
+    pos.pNode = reinterpret_cast<decltype(pos.pNode)>(node);
+    return pos;
+}
+
+template<class Position>
+__POSITION* NativePosition(Position pos) {
+    return reinterpret_cast<__POSITION*>(pos.pNode);
+}
+
 template<typename VALUE>
 struct ListNodeSnapshot {
     ListNodeSnapshot* pNext = nullptr;
@@ -364,7 +378,7 @@ element_type class_name::GetPrev(POSITION& rPosition) const { std::lock_guard<st
 element_type class_name::GetAt(POSITION position) const { std::lock_guard<std::mutex> lock(g_collectionStateMutex); return EnsureListStorage<class_name, element_type, arg_type>(this).GetAt(position); } \
 void class_name::SetAt(POSITION pos, arg_type newElement) { std::lock_guard<std::mutex> lock(g_collectionStateMutex); EnsureListStorage<class_name, element_type, arg_type>(this).SetAt(pos, newElement); } \
 void class_name::RemoveAt(POSITION position) { std::lock_guard<std::mutex> lock(g_collectionStateMutex); EnsureListStorage<class_name, element_type, arg_type>(this).RemoveAt(position); SyncNativeList(); } \
-typename class_name::POSITION class_name::FindIndex(INT_PTR nIndex) const { std::lock_guard<std::mutex> lock(g_collectionStateMutex); const auto* data = FindListStorage<class_name, element_type, arg_type>(this); return data ? data->FindIndex(ClampCollectionSize(nIndex)) : POSITION(nullptr); } \
+typename class_name::POSITION class_name::FindIndex(INT_PTR nIndex) const { std::lock_guard<std::mutex> lock(g_collectionStateMutex); const auto* data = FindListStorage<class_name, element_type, arg_type>(this); return data ? data->FindIndex(nIndex) : POSITION(nullptr); } \
 typename class_name::POSITION class_name::Find(arg_type searchValue, POSITION startAfter) const { std::lock_guard<std::mutex> lock(g_collectionStateMutex); const auto* data = FindListStorage<class_name, element_type, arg_type>(this); return data ? data->Find(searchValue, startAfter) : POSITION(nullptr); } \
 typename class_name::POSITION class_name::AddHead(arg_type newElement) { std::lock_guard<std::mutex> lock(g_collectionStateMutex); auto& data = EnsureListStorage<class_name, element_type, arg_type>(this); data.AddHead(newElement); SyncNativeList(); return data.GetHeadPosition(); } \
 typename class_name::POSITION class_name::AddTail(arg_type newElement) { std::lock_guard<std::mutex> lock(g_collectionStateMutex); auto& data = EnsureListStorage<class_name, element_type, arg_type>(this); data.AddTail(newElement); SyncNativeList(); return data.GetTailPosition(); } \
@@ -375,23 +389,22 @@ element_type class_name::RemoveTail() { std::lock_guard<std::mutex> lock(g_colle
 typename class_name::POSITION class_name::InsertBefore(POSITION position, arg_type newElement) { \
     std::lock_guard<std::mutex> lock(g_collectionStateMutex); \
     auto& data = EnsureListStorage<class_name, element_type, arg_type>(this); \
-    POSITION oldPos = position; \
-    data.InsertBefore(position, newElement); SyncNativeList(); \
-    if (oldPos == POSITION(nullptr)) return data.GetTailPosition(); \
-    POSITION pos = data.GetHeadPosition(); \
-    POSITION prev(nullptr); \
-    while (pos != POSITION(nullptr) && pos != oldPos) { prev = pos; data.GetNext(pos); } \
-    return prev; \
+    if (!position.pNode) data.AddHead(newElement); \
+    else data.InsertBefore(position, newElement); \
+    SyncNativeList(); \
+    if (!position.pNode) return data.GetHeadPosition(); \
+    data.GetPrev(position); \
+    return position; \
 } \
 typename class_name::POSITION class_name::InsertAfter(POSITION position, arg_type newElement) { \
     std::lock_guard<std::mutex> lock(g_collectionStateMutex); \
     auto& data = EnsureListStorage<class_name, element_type, arg_type>(this); \
-    POSITION oldPos = position; \
-    data.InsertAfter(position, newElement); SyncNativeList(); \
-    if (oldPos == POSITION(nullptr)) return data.GetHeadPosition(); \
-    POSITION result = oldPos; \
-    data.GetNext(result); \
-    return result; \
+    if (!position.pNode) data.AddTail(newElement); \
+    else data.InsertAfter(position, newElement); \
+    SyncNativeList(); \
+    if (!position.pNode) return data.GetTailPosition(); \
+    data.GetNext(position); \
+    return position; \
 } \
 void class_name::RemoveAll() { std::lock_guard<std::mutex> lock(g_collectionStateMutex); EnsureListStorage<class_name, element_type, arg_type>(this).RemoveAll(); SyncNativeList(); } \
 void class_name::Serialize(CArchive& ar) { std::lock_guard<std::mutex> lock(g_collectionStateMutex); auto& data = EnsureListStorage<class_name, element_type, arg_type>(this); if (ar.IsStoring()) ar << data; else ar >> data; SyncNativeList(); }

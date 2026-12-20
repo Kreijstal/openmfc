@@ -125,16 +125,10 @@ extern "C" void  MS_ABI impl__SetTearOff_CMFCToolBarMenuButton__UEAAXI_Z(void* p
 
 extern "C" void* MS_ABI impl___0CObList__QEAA__J_Z(CObList* pThis, long long nBlockSize);
 extern "C" void  MS_ABI impl___1CObList__UEAA_XZ(CObList* pThis);
-extern "C" CObList::POSITION MS_ABI impl__AddTail_CObList__QEAAPEAU__POSITION__PEAVCObject___Z(CObList* pThis, CObject* value);
-extern "C" CObList::POSITION MS_ABI impl__InsertBefore_CObList__QEAAPEAU__POSITION__PEAU2_PEAVCObject___Z(CObList* pThis, CObList::POSITION* pPos, CObject* value);
-extern "C" CObList::POSITION MS_ABI impl__FindIndex_CObList__QEBAPEAU__POSITION___J_Z(const CObList* pThis, long long nIndex);
-extern "C" void  MS_ABI impl__RemoveAt_CObList__QEAAXPEAU__POSITION___Z(CObList* pThis, CObList::POSITION* pPos);
 extern "C" CObject* MS_ABI impl__RemoveHead_CObList__QEAAPEAVCObject__XZ(CObList* pThis);
 extern "C" void  MS_ABI impl__RemoveAll_CObList__QEAAXXZ(CObList* pThis);
 extern "C" void* MS_ABI impl___0CStringList__QEAA__J_Z(CStringList* pThis, long long nBlockSize);
 extern "C" void  MS_ABI impl___1CStringList__UEAA_XZ(CStringList* pThis);
-extern "C" CStringList::POSITION MS_ABI impl__AddTail_CStringList__QEAAPEAU__POSITION__PEB_W_Z(CStringList* pThis, const wchar_t* value);
-extern "C" CStringList::POSITION MS_ABI impl__Find_CStringList__QEBAPEAU__POSITION__PEB_WPEAU2__Z(const CStringList* pThis, const wchar_t* value, CStringList::POSITION* pStartAfter);
 extern "C" void  MS_ABI impl__RemoveAll_CStringList__QEAAXXZ(CStringList* pThis);
 
 extern "C" void* MS_ABI impl___2_YAPEAX_K_Z(std::size_t size);
@@ -282,7 +276,7 @@ static_assert(sizeof(CatMap) == 0x38, "retail CMap is 56 bytes");
 struct S_CustDlg {
     unsigned char base[0x190];                  // CPropertySheet (OpenMFC sizeof == 400)
     CatMap        m_ButtonsByCategory;          // +0x190
-    unsigned char m_strCategoriesList[0x38];    // +0x1c8 CStringList (retail 56 bytes; OpenMFC's 8-byte object sits at +0)
+    unsigned char m_strCategoriesList[0x38];    // +0x1c8 CStringList
     void*         m_pCustomizePage;             // +0x200 CMFCToolBarsCommandsPropertyPage*
     void*         m_pToolbarsPage;              // +0x208 CMFCToolBarsListPropertyPage*
     void*         m_pKeyboardPage;              // +0x210 CMFCToolBarsKeyboardPropertyPage*
@@ -886,7 +880,7 @@ extern "C" void* MS_ABI impl___0CMFCToolBarsCustomizeDialog__QEAA_PEAVCFrameWnd_
     if (plistCustomPages != nullptr) {
         for (RtcListNode* n = static_cast<RtcList*>(plistCustomPages)->m_pNodeHead; n != nullptr; n = n->pNext) {
             CObject* pPage = impl__CreateObject_CRuntimeClass__QEAAPEAVCObject__XZ(n->data);
-            impl__AddTail_CObList__QEAAPEAU__POSITION__PEAVCObject___Z(CustomPages(d), pPage);
+            CustomPages(d)->AddTail(pPage);
         }
     }
 
@@ -1156,7 +1150,7 @@ extern "C" void MS_ABI impl__AddButton_CMFCToolBarsCustomizeDialog__QEAAXPEB_WAE
         CatSetAt(d->m_ButtonsByCategory, lpszCategory, pList);
         if (lpszCategory == nullptr) { ThrowOle(kEFail); return; }
         if (std::wcscmp(d->m_strAllCommands.GetString(), lpszCategory) != 0) {
-            impl__AddTail_CStringList__QEAAPEAU__POSITION__PEB_W_Z(CategoryList(d), lpszCategory);
+            CategoryList(d)->AddTail(lpszCategory);
         }
     } else {
         if (pList == nullptr) { ThrowInvalidArg(); return; }
@@ -1191,14 +1185,14 @@ extern "C" void MS_ABI impl__AddButton_CMFCToolBarsCustomizeDialog__QEAAXPEB_WAE
 
     bool bInserted = false;
     if (iInsertBefore != -1 && iInsertBefore >= 0 && iInsertBefore < ListCount(pList)) {
-        CObList::POSITION pos = impl__FindIndex_CObList__QEBAPEAU__POSITION___J_Z(pList, iInsertBefore);
+        CObList::POSITION pos = pList->FindIndex(iInsertBefore);
         if (pos != CObList::POSITION(nullptr)) {
-            impl__InsertBefore_CObList__QEAAPEAU__POSITION__PEAU2_PEAVCObject___Z(pList, &pos, pNew);
+            pList->InsertBefore(pos, pNew);
             bInserted = true;
         }
     }
     if (!bInserted) {
-        impl__AddTail_CObList__QEAAPEAU__POSITION__PEAVCObject___Z(pList, pNew);
+        pList->AddTail(pNew);
     }
 
     if (lpszCategory == nullptr) { ThrowOle(kEFail); return; }
@@ -1265,7 +1259,7 @@ extern "C" int MS_ABI impl__RemoveButton_CMFCToolBarsCustomizeDialog__QEAAHPEB_W
         CMFCToolBarButton* p = Btn(items->GetNext(pos));
         if (p == nullptr) { ThrowInvalidArg(); return -1; }
         if (p->m_nID == uiCmdId) {
-            impl__RemoveAt_CObList__QEAAXPEAU__POSITION___Z(pList, &posSave);
+            pList->RemoveAt(posSave);
             DeleteRuntimeObject(p);
             return i;
         }
@@ -1347,8 +1341,8 @@ extern "C" int MS_ABI impl__RenameCategory_CMFCToolBarsCustomizeDialog__QEAAHPEB
     if (pThis == nullptr) return FALSE;
     S_CustDlg* d = D(pThis);
     CStringList* cats = CategoryList(d);
-    if (impl__Find_CStringList__QEBAPEAU__POSITION__PEB_WPEAU2__Z(cats, lpszCategoryNew, nullptr) != CStringList::POSITION(nullptr)) return FALSE;
-    CStringList::POSITION pos = impl__Find_CStringList__QEBAPEAU__POSITION__PEB_WPEAU2__Z(cats, lpszCategoryOld, nullptr);
+    if (cats->Find(lpszCategoryNew) != CStringList::POSITION(nullptr)) return FALSE;
+    CStringList::POSITION pos = cats->Find(lpszCategoryOld);
     if (pos == CStringList::POSITION(nullptr)) return FALSE;
     CObList* pList = nullptr;
     if (CatLookup(d->m_ButtonsByCategory, lpszCategoryNew, pList)) return FALSE;

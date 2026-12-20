@@ -114,7 +114,6 @@ extern "C" void  MS_ABI impl__OnNcDestroy_CWnd__IEAAXXZ(CWnd* pThis);
 extern "C" void* MS_ABI impl__GetTopLevelParent_CWnd__QEBAPEAV1_XZ(const CWnd* pThis);
 extern "C" CFrameWnd* MS_ABI impl__GetParentFrame_CWnd__QEBAPEAVCFrameWnd__XZ(const CWnd* pThis);
 extern "C" int   MS_ABI impl__GetDlgCtrlID_CWnd__QEBAHXZ(const CWnd* pThis);
-extern "C" void* MS_ABI impl__AddTail_CObList__QEAAPEAU__POSITION__PEAVCObject___Z(void* pList, void* pObject);
 extern "C" CRuntimeClass* MS_ABI impl__GetRuntimeClass_CObject__UEBAPEAUCRuntimeClass__XZ(const void* pThis);
 extern "C" CRuntimeClass* MS_ABI impl__GetThisClass_CBaseTabbedPane__SAPEAUCRuntimeClass__XZ();
 extern "C" CRuntimeClass* MS_ABI impl__GetThisClass_CFrameWnd__SAPEAUCRuntimeClass__XZ();
@@ -1849,7 +1848,7 @@ extern "C" int MS_ABI impl__GetDockingMode_CPaneFrameWnd__UEBA_AW4AFX_DOCK_TYPE_
 // tabbed pane is passed to the plain branch here instead of expanding it.
 // TODO(clean-room): transcribed partially (tabbed-pane expansion).
 extern "C" void MS_ABI impl__GetPaneList_CPaneFrameWnd__KAXAEAVCObList__PEAUCRuntimeClass__H_Z(
-    void* pLstBars, void* pRTCFilter, int /*bIncludeTabbed*/) {
+    CObList* pLstBars, void* pRTCFilter, int /*bIncludeTabbed*/) {
     if (pLstBars == nullptr) return;
     CRuntimeClass* pBasePane = impl__GetThisClass_CBasePane__SAPEAUCRuntimeClass__XZ();
     if (pBasePane == nullptr) return;
@@ -1867,7 +1866,7 @@ extern "C" void MS_ABI impl__GetPaneList_CPaneFrameWnd__KAXAEAVCObList__PEAUCRun
             impl__GetRuntimeClass_CObject__UEBAPEAUCRuntimeClass__XZ(pWnd) != pRTCFilter) {
             continue;
         }
-        impl__AddTail_CObList__QEAAPEAU__POSITION__PEAVCObject___Z(pLstBars, pWnd);
+        pLstBars->AddTail(static_cast<CObject*>(pWnd));
     }
 }
 

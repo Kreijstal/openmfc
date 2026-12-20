@@ -149,10 +149,8 @@ extern "C" int   MS_ABI impl__RemoveMenu_CMenuHash__QEAAHPEAUHMENU_____Z(CMenuHa
 extern "C" void  MS_ABI impl__AdjustLayout_CMFCToolBar__UEAAXXZ(CMFCToolBar* pThis);                                // featurepack/toolbar/CMFCToolBar.cpp
 extern "C" void  MS_ABI impl__UpdateMDIChildrenMenus_CMFCMenuBar__KAXPEAVCMultiDocTemplate___Z(CMultiDocTemplate* pTemplate);   // featurepack/menu/CMFCMenuBar.cpp
 extern "C" const CObList* MS_ABI impl__GetAllToolbars_CMFCToolBar__SAAEBVCObList__XZ();                             // featurepack/toolbar/CMFCToolBar.cpp
-extern "C" CObList::POSITION MS_ABI impl__FindIndex_CObList__QEBAPEAU__POSITION____J_Z(const CObList* pThis, long long nIndex);   // core/collections/CObList.cpp
 extern "C" void* MS_ABI impl___0CStringList__QEAA__J_Z(CStringList* pThis, long long nBlockSize);                    // core/collections/CStringList.cpp
 extern "C" void  MS_ABI impl___1CStringList__UEAA_XZ(CStringList* pThis);                                           // core/collections/CStringList.cpp
-extern "C" CStringList::POSITION MS_ABI impl__FindIndex_CStringList__QEBAPEAU__POSITION____J_Z(const CStringList* pThis, long long nIndex);   // core/collections/CStringList.cpp
 extern "C" void  MS_ABI impl__GetMenuNames_CContextMenuManager__QEBAXAEAVCStringList___Z(const CContextMenuManager* pThis, CStringList* list);   // featurepack/menu/CContextMenuManager.cpp
 
 extern "C" int   MS_ABI impl__OnInitDialog_CDialog__UEAAHXZ(CDialog* pThis);                                        // detail/DlgcoreSupport.cpp
@@ -714,7 +712,7 @@ extern "C" int MS_ABI impl__OnInitDialog_CMFCToolBarsMenuPropertyPage__MEAAHXZ(v
 
     if (d->m_pMenuBar == nullptr) {
         const CObList* pList = impl__GetAllToolbars_CMFCToolBar__SAAEBVCObList__XZ();
-        ObNode* pos = pList != nullptr ? NodeFromPos<ObNode>(impl__FindIndex_CObList__QEBAPEAU__POSITION____J_Z(pList, 0)) : nullptr;
+        ObNode* pos = pList != nullptr ? NodeFromPos<ObNode>(pList->FindIndex(0)) : nullptr;
         while (d->m_pMenuBar == nullptr && pos != nullptr) {
             CObject* pBar = pos->data;
             pos = pos->pNext;
@@ -805,7 +803,7 @@ extern "C" int MS_ABI impl__OnInitDialog_CMFCToolBarsMenuPropertyPage__MEAAHXZ(v
         CStringList* pNames = reinterpret_cast<CStringList*>(listStorage);
         impl___0CStringList__QEAA__J_Z(pNames, 10);
         impl__GetMenuNames_CContextMenuManager__QEBAXAEAVCStringList___Z(pManager, pNames);
-        for (StrNode* p = NodeFromPos<StrNode>(impl__FindIndex_CStringList__QEBAPEAU__POSITION____J_Z(pNames, 0)); p != nullptr; p = p->pNext) {
+        for (StrNode* p = NodeFromPos<StrNode>(pNames->FindIndex(0)); p != nullptr; p = p->pNext) {
             ::SendMessage(hContext, CB_ADDSTRING, 0, reinterpret_cast<LPARAM>(p->data.GetString()));
         }
         impl__EnableWindow_CWnd__QEAAHH_Z(Wnd(d->m_wndContextMenuCaption), ::SendMessage(hContext, CB_GETCOUNT, 0, 0) > 1);

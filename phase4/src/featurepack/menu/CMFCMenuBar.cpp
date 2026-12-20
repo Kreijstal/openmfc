@@ -215,7 +215,6 @@ extern "C" unsigned long MS_ABI impl__GetExStyle_CWnd__QEBAKXZ(const CWnd* pThis
 extern "C" CMenu* MS_ABI impl__FromHandle_CMenu__SAPEAV1_PEAUHMENU_____Z(HMENU hMenu);
 extern "C" int MS_ABI impl__GetMenuStringW_CMenu__QEBAHIAEAV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL__I_Z(
     const CMenu* pThis, unsigned int nIDItem, CString& rString, unsigned int nFlags);
-extern "C" CObList::POSITION MS_ABI impl__FindIndex_CObList__QEBAPEAU__POSITION____J_Z(const CObList* pThis, long long nIndex);
 extern "C" const CObList* MS_ABI impl__GetAllToolbars_CMFCToolBar__SAAEBVCObList__XZ();
 extern "C" int MS_ABI impl__LoadStringW___CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL__QEAAHPEAUHINSTANCE____I_Z(
     CString* pThis, HINSTANCE hInst, unsigned int nID);
@@ -1568,12 +1567,12 @@ extern "C" int MS_ABI impl__SetMenuFont_CMFCMenuBar__SAHPEAUtagLOGFONTW__H_Z(LOG
     const CObList* pList = impl__GetAllToolbars_CMFCToolBar__SAAEBVCObList__XZ();
     if (pList == nullptr) return TRUE;
     std::size_t n = 0;
-    for (const MenuBarObNode* p = ObNodeFromPos(impl__FindIndex_CObList__QEBAPEAU__POSITION____J_Z(pList, 0)); p != nullptr; p = p->pNext) ++n;
+    for (const MenuBarObNode* p = ObNodeFromPos(pList->FindIndex(0)); p != nullptr; p = p->pNext) ++n;
     if (n == 0) return TRUE;
     CMFCToolBar** bars = static_cast<CMFCToolBar**>(std::malloc(n * sizeof(CMFCToolBar*)));
     if (bars == nullptr) return TRUE;
     std::size_t count = 0;
-    for (const MenuBarObNode* p = ObNodeFromPos(impl__FindIndex_CObList__QEBAPEAU__POSITION____J_Z(pList, 0)); p != nullptr && count < n; p = p->pNext) {
+    for (const MenuBarObNode* p = ObNodeFromPos(pList->FindIndex(0)); p != nullptr && count < n; p = p->pNext) {
         if (p->data == nullptr) {   // retail: AfxThrowInvalidArgException()
             impl__AfxThrowInvalidArgException__YAXXZ();
             std::free(bars);

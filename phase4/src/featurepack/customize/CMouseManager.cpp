@@ -121,8 +121,6 @@ extern "C" void* MS_ABI impl__AfxFindStringResourceHandle__YAPEAUHINSTANCE____I_
 extern "C" CString* MS_ABI impl__AFXGetRegPath__YA_AV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL__PEB_W0_Z(
     CString* pRet, const wchar_t* lpszPostFix, const wchar_t* lpszProfileName);
 extern "C" void* MS_ABI impl___2_YAPEAX_K_Z(std::size_t size);
-extern "C" void  MS_ABI impl__RemoveAll_CStringList__QEAAXXZ(void* pList);
-extern "C" void* MS_ABI impl__AddTail_CStringList__QEAAPEAU__POSITION__PEB_W_Z(void* pList, const wchar_t* value);
 extern "C" unsigned int MS_ABI impl__Read_CArchive__QEAAIPEAXI_Z(CArchive* pThis, void* lpBuf, unsigned int nMax);
 extern "C" void  MS_ABI impl__Write_CArchive__QEAAXPEBXI_Z(CArchive* pThis, const void* lpBuf, unsigned int nMax);
 extern "C" void  MS_ABI impl__Flush_CArchive__QEAAXXZ(CArchive* pThis);
@@ -678,13 +676,13 @@ extern "C" int MS_ABI impl__GetViewIdByName_CMouseManager__QEBAHPEB_W_Z(const vo
 // Deviation: the name is handed to CStringList::AddTail(LPCTSTR) instead of through a
 // temporary CString copy; the list receives an equal string either way.
 // Symbol: ?GetViewNames@CMouseManager@@QEBAXAEAVCStringList@@@Z
-extern "C" void MS_ABI impl__GetViewNames_CMouseManager__QEBAXAEAVCStringList___Z(const void* pThis, void* listOfNames) {
+extern "C" void MS_ABI impl__GetViewNames_CMouseManager__QEBAXAEAVCStringList___Z(const void* pThis, CStringList* listOfNames) {
     S_CMouseManager* self = Live(pThis);
-    if (self == nullptr) return;
-    impl__RemoveAll_CStringList__QEAAXXZ(listOfNames);
+    if (!self || !listOfNames) return;
+    listOfNames->RemoveAll();
     for (void* pos = MM_GetStartPosition(&self->m_ViewsNames); pos != nullptr;) {
         const MM_StrAssoc* pAssoc = MM_GetNextAssoc(&self->m_ViewsNames, pos);
-        impl__AddTail_CStringList__QEAAPEAU__POSITION__PEB_W_Z(listOfNames, pAssoc->key);
+        listOfNames->AddTail(pAssoc->key);
     }
 }
 

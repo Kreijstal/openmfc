@@ -93,7 +93,6 @@ extern "C" int MS_ABI impl__GetCommandButtons_CMFCToolBar__SAHIAEAVCObList___Z(u
 //   core/collections/CObList.cpp : ctor / dtor / FindIndex
 extern "C" void* MS_ABI impl___0CObList__QEAA__J_Z(void* pThis, long long nBlockSize);
 extern "C" void MS_ABI impl___1CObList__UEAA_XZ(void* pThis);
-extern "C" CObList::POSITION MS_ABI impl__FindIndex_CObList__QEBAPEAU__POSITION____J_Z(const CObList* pThis, long long nIndex);
 //   featurepack/toolbar/CMFCToolBarButton.cpp : the base-class overrides.
 //   The SIZE result uses a hidden pointer in RDX under the MSVC ABI.
 extern "C" void MS_ABI impl__CopyFrom_CMFCToolBarButton__UEAAXAEBV1__Z(void* pThis, const CMFCToolBarButton* pSrc);
@@ -350,7 +349,7 @@ public:
     }
     ~CommandButtonList() { impl___1CObList__UEAA_XZ(List()); }
     int Count() const { return m_count; }
-    ObNode* First() const { return ObNodeFromPos(impl__FindIndex_CObList__QEBAPEAU__POSITION____J_Z(List(), 0)); }
+    ObNode* First() const { return ObNodeFromPos(List()->FindIndex(0)); }
     CommandButtonList(const CommandButtonList&) = delete;
     CommandButtonList& operator=(const CommandButtonList&) = delete;
 private:

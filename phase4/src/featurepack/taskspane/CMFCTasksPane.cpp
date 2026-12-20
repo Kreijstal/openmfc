@@ -74,15 +74,7 @@
 //   featurepack/taskspane/CMFCTasksPaneTask.cpp / CMFCTasksPanePropertyPage.cpp
 //                                       SetACCData overrides (vtable slot 5)
 class CRecentFileList;   // only ever passed through (core/app/CRecentFileList.cpp keeps its state in a side table)
-extern "C" CObList::POSITION MS_ABI impl__FindIndex_CObList__QEBAPEAU__POSITION____J_Z(
-    const CObList* pThis, long long nIndex);
-extern "C" CObList::POSITION MS_ABI impl__AddTail_CObList__QEAAPEAU__POSITION__PEAVCObject___Z(
-    CObList* pThis, CObject* value);
-extern "C" void MS_ABI impl__RemoveAt_CObList__QEAAXPEAU__POSITION___Z(CObList* pThis, CObList::POSITION* pPos);
 extern "C" CObject* MS_ABI impl__RemoveHead_CObList__QEAAPEAVCObject__XZ(CObList* pThis);
-extern "C" CStringList::POSITION MS_ABI
-    impl__AddTail_CStringList__QEAAPEAU__POSITION__AEBV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL___Z(
-        CStringList* pThis, const CString& value);
 extern "C" CWnd* MS_ABI impl__FromHandle_CWnd__SAPEAV1_PEAUHWND_____Z(HWND hWnd);
 extern "C" CWnd* MS_ABI impl__FromHandlePermanent_CWnd__SAPEAV1_PEAUHWND_____Z(HWND hWnd);
 extern "C" const MSG* MS_ABI impl__GetCurrentMessage_CWnd__KAPEBUtagMSG__XZ();
@@ -320,7 +312,6 @@ public:
     }
     CMFCTasksPane* pane = nullptr;
     CStringList pages;
-    unsigned char pageListTail[0x38 - sizeof(CStringList)]{};
 };
 static_assert(sizeof(NavigateButton) == 0x88 && sizeof(PageButton) == 0x130);
 static_assert(offsetof(HistoryButton, pane) == 0x128 && offsetof(HistoryButton, pages) == 0x130);
@@ -378,7 +369,7 @@ inline CObList::POSITION PosFromNode(TpNode* node) {
 // when the index is out of range.
 inline TpNode* NodeAt(const CObList* list, long long n) {
     if (n < 0) return nullptr;
-    return NodeFromPos(impl__FindIndex_CObList__QEBAPEAU__POSITION____J_Z(list, n));
+    return NodeFromPos(list->FindIndex(n));
 }
 inline TpNode* HeadNode(const CObList* list) { return NodeAt(list, 0); }
 // Replaces retail's direct read of CObList::m_nCount (see the note above).
@@ -389,7 +380,7 @@ inline long long ListCount(const CObList* list) {
 }
 inline void ListRemove(CObList* list, TpNode* node) {
     CObList::POSITION pos = PosFromNode(node);
-    impl__RemoveAt_CObList__QEAAXPEAU__POSITION___Z(list, &pos);
+    list->RemoveAt(pos);
 }
 
 // `delete pObj` in retail is a call through the object's vtable slot 1 (the
@@ -1699,7 +1690,7 @@ extern "C" int MS_ABI impl__AddPage_CMFCTasksPane__QEAAHPEB_W_Z(CMFCTasksPane* p
         new (&pPage->m_strName) CString(lpszPageLabel);
         pPage->m_pTaskPane = pThis;
     }
-    impl__AddTail_CObList__QEAAPEAU__POSITION__PEAVCObject___Z(PageList(pThis), reinterpret_cast<CObject*>(pPage));
+    PageList(pThis)->AddTail(reinterpret_cast<CObject*>(pPage));
     impl__RebuildMenu_CMFCTasksPane__IEAAXXZ(pThis);
     if (Toolbar(View(pThis)).m_hWnd) RetailRefresh(pThis, RDW_INVALIDATE);
     return static_cast<int>(ListCount(PageList(pThis))) - 1;
@@ -1726,7 +1717,7 @@ extern "C" int MS_ABI impl__AddWindow_CMFCTasksPane__QEAAHHPEAUHWND____HH_K_Z(
     if (gnode == nullptr) return -1;
     TPGroup* pGroup = reinterpret_cast<TPGroup*>(gnode->data);
     TPTask* pTask = NewTask(pGroup, L"", -1, 0u, dwUserData, hwndTask, bAutoDestroyWindow, nWindowHeight);
-    impl__AddTail_CObList__QEAAPEAU__POSITION__PEAVCObject___Z(TaskList(pGroup), reinterpret_cast<CObject*>(pTask));
+    TaskList(pGroup)->AddTail(reinterpret_cast<CObject*>(pTask));
     impl__AdjustScroll_CMFCTasksPane__IEAAXXZ(pThis);
     impl__ReposTasks_CMFCTasksPane__MEAAHH_Z(pThis, FALSE);
     return static_cast<int>(ListCount(TaskList(pGroup))) - 1;
@@ -2380,8 +2371,7 @@ extern "C" void MS_ABI impl__GetNextPages_CMFCTasksPane__QEBAXAEAVCStringList___
             return;
         }
         const TPPage* pPage = reinterpret_cast<const TPPage*>(node->data);
-        impl__AddTail_CStringList__QEAAPEAU__POSITION__AEBV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL___Z(
-            pList, *reinterpret_cast<const CString*>(&pPage->m_strName));
+        pList->AddTail(*reinterpret_cast<const CString*>(&pPage->m_strName));
     }
 }
 
@@ -2438,8 +2428,7 @@ extern "C" void MS_ABI impl__GetPreviousPages_CMFCTasksPane__QEBAXAEAVCStringLis
             return;
         }
         const TPPage* pPage = reinterpret_cast<const TPPage*>(node->data);
-        impl__AddTail_CStringList__QEAAPEAU__POSITION__AEBV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL___Z(
-            pList, *reinterpret_cast<const CString*>(&pPage->m_strName));
+        pList->AddTail(*reinterpret_cast<const CString*>(&pPage->m_strName));
     }
 }
 

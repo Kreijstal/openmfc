@@ -115,8 +115,6 @@ extern "C" void MS_ABI impl__RestoreFocus_CMFCToolBar__UEAAXXZ(CMFCToolBar* pThi
 // exist in the DLL only as those thunks from this translation unit's point of
 // view, so they are called through the thunks -- see AGENTS.md §"impl__".
 extern "C" void MS_ABI impl__RemoveAll_CObList__QEAAXXZ(CObList* pThis);
-extern "C" CObList::POSITION MS_ABI
-    impl__AddTail_CObList__QEAAPEAU__POSITION__PEAVCObject___Z(CObList* pThis, CObject* value);
 
 // Cross-file thunks used by the InsertButton / drag-over / focus / row-height
 // bodies further down.  Each one was grepped to a definition in the file named;
@@ -397,9 +395,6 @@ extern "C" void* impl__m_hookMouseHelp_CMFCToolBar__1PEAUHHOOK____EA;
 // CObList::InsertBefore as this DLL defines it (core/collections/CObList.cpp):
 // note that definition takes the POSITION *by address* and dereferences it,
 // so it is called with &pos here.
-extern "C" CObList::POSITION MS_ABI
-    impl__InsertBefore_CObList__QEAAPEAU__POSITION__PEAU2_PEAVCObject___Z(
-        CObList* pThis, CObList::POSITION* pPos, CObject* value);
 
 //   featurepack/toolbar/Thunks.cpp         : ??0CMFCToolBarButton@@QEAA@XZ
 extern "C" void* MS_ABI impl___0CMFCToolBarButton__QEAA_XZ(void* pThis);
@@ -1498,7 +1493,7 @@ extern "C" int MS_ABI impl__LoadResetOriginalState_CMFCToolBar__IEAAHAEAVCSettin
             CObject* p = lst.GetNext(pos);
             if (p && impl__IsKindOf_CObject__QEBAHPEBUCRuntimeClass___Z(
                          p, impl__GetThisClass_CMFCToolBarButton__SAPEAUCRuntimeClass__XZ()))
-                impl__AddTail_CObList__QEAAPEAU__POSITION__PEAVCObject___Z(&pThis->m_OrigResetButtons, p);
+                pThis->m_OrigResetButtons.AddTail(p);
         }
     }
     impl__RemoveAll_CObList__QEAAXXZ(&lst);
@@ -5407,8 +5402,7 @@ CObList& OpenMFC_AllToolbars()
     for (auto& entry : g_toolBarStates) {
         CMFCToolBar* pBar = const_cast<CMFCToolBar*>(entry.first);
         if (pBar) {
-            impl__AddTail_CObList__QEAAPEAU__POSITION__PEAVCObject___Z(
-                &s_lstAllToolbars, static_cast<CObject*>(pBar));
+            s_lstAllToolbars.AddTail(static_cast<CObject*>(pBar));
         }
     }
     return s_lstAllToolbars;
@@ -5509,8 +5503,7 @@ extern "C" int MS_ABI impl__GetCommandButtons_CMFCToolBar__SAHIAEAVCObList___Z(
             CMFCToolBarButton* pButton = pBar->GetButton(i);
             if (!pButton) break;
             if (pButton->m_nID == uiCmd) {
-                impl__AddTail_CObList__QEAAPEAU__POSITION__PEAVCObject___Z(
-                    pLstButtons, static_cast<CObject*>(pButton));
+                pLstButtons->AddTail(static_cast<CObject*>(pButton));
                 ++nCount;
             }
         }
@@ -5971,7 +5964,7 @@ extern "C" int MS_ABI impl__InsertResetStateButton_CMFCToolBar__IEAAHAEBVCMFCToo
     impl__CopyFrom_CMFCToolBarButton__UEAAXAEBV1__Z(pButton, pSrc);
 
     if (iInsertAt == -1 || iInsertAt == nCount) {
-        impl__AddTail_CObList__QEAAPEAU__POSITION__PEAVCObject___Z(&pThis->m_OrigResetButtons, pButton);
+        pThis->m_OrigResetButtons.AddTail(pButton);
         return static_cast<int>(pThis->m_OrigResetButtons.GetCount() - 1);
     }
 
@@ -5980,8 +5973,7 @@ extern "C" int MS_ABI impl__InsertResetStateButton_CMFCToolBar__IEAAHAEBVCMFCToo
         delete pButton;   // retail throws before allocating; keep no leak
         return -1;
     }
-    impl__InsertBefore_CObList__QEAAPEAU__POSITION__PEAU2_PEAVCObject___Z(
-        &pThis->m_OrigResetButtons, &pos, pButton);
+    pThis->m_OrigResetButtons.InsertBefore(pos, pButton);
     return iInsertAt;
 }
 
