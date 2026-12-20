@@ -106,6 +106,8 @@
 #define OPENMFC_APPCORE_IMPL
 
 #include "detail/CollectionsStringsSupport.h"
+#include "detail/RecoveryHandler.h"
+#include <memory>
 
 #include <cstdarg>
 #include <cstddef>
@@ -1596,4 +1598,33 @@ extern "C" CString* MS_ABI impl__GetNormalDocumentTitle_CDataRecoveryHandler__UE
     new (pRet) CString();
     LookupString<KeyKind::Ptr>(&const_cast<S_DRH*>(Self(pThis))->m_mapDocumentPtrToDocTitle, pDocument, *pRet);
     return pRet;
+}
+
+namespace openmfc::detail::recovery {
+CDataRecoveryHandler* Create(DWORD flags, int interval) {
+    // The deleting destructor in g_DRH_Vtbl pairs the allocation with free.
+    std::unique_ptr<void, decltype(&std::free)> memory(
+        impl___2_YAPEAX_K_Z(sizeof(S_DRH)), &std::free);
+    if (!memory) AfxThrowMemoryException();
+    impl___0CDataRecoveryHandler__QEAA_KH_Z(memory.get(), flags, interval);
+    auto destroy = [](void* p) { DR_ScalarDeletingDtor(p, 1); };
+    std::unique_ptr<void, decltype(destroy)> handler(memory.release(), destroy);
+    if (!VCall<BOOL>(handler.get(), 5)) return nullptr;
+    return static_cast<CDataRecoveryHandler*>(handler.release());
+}
+void SetRestartIdentifier(CDataRecoveryHandler* handler, const CString& identifier) {
+    VCall<void>(handler, 11, &identifier);
+}
+void SetSaveOnIdle(CDataRecoveryHandler* handler, BOOL value) {
+    VCall<void>(handler, 13, value);
+}
+BOOL SaveDocuments(CDataRecoveryHandler* handler) {
+    return VCall<BOOL>(handler, 16);
+}
+BOOL Restart(CDataRecoveryHandler* handler) {
+    if (!VCall<BOOL>(handler, 17)) return FALSE;
+    const auto reopened = VCall<BOOL>(handler, 25);
+    VCall<BOOL>(handler, 27);
+    return reopened;
+}
 }

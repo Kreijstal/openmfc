@@ -1,5 +1,6 @@
-// x64 MSVC ABI. Run with openmfc.dll beside the executable and link user32 and gdi32.
+// x64 MSVC ABI. Run with openmfc.dll beside the executable and link user32, gdi32 and ole32.
 #include <windows.h>
+#include <objbase.h>
 #include <cstdio>
 #include <cstdlib>
 
@@ -165,6 +166,8 @@ void checkControlFrame() {
     CHECK(frame && *reinterpret_cast<void**>(frame + 0xe8) == control);
     HWND hwnd = *reinterpret_cast<HWND*>(frame + 0x40);
     CHECK(IsWindow(hwnd) && (GetWindowLongW(hwnd, GWL_STYLE) & WS_SYSMENU));
+    wchar_t className[40];
+    CHECK(GetClassNameW(hwnd, className, 40) && !lstrcmpW(className, L"AfxWnd140u"));
     CHECK(DestroyWindow(hwnd));
     load<void (*)(void*)>("??1COleControl@@UEAA@XZ")(control);
 }
@@ -275,6 +278,7 @@ void checkTaskbar(void* app, void* frame, void* child, HWND window) {
     auto unreg = load<void (*)(void*, BOOL)>("?UnregisterTaskbarTab@CMDIChildWndEx@@QEAAXH@Z");
     auto invalidate = load<BOOL (*)(void*)>("?InvalidateIconicBitmaps@CMDIChildWndEx@@QEAAHXZ");
     auto count = load<int (*)(void*)>("?GetRegisteredWithTaskBarMDIChildCount@CMDIFrameWndEx@@QEAAHXZ");
+    CHECK(enable(app, FALSE));
     CHECK(!supported(child) && !registered(child));
     reg(child, nullptr);
     CHECK(!registered(child));
@@ -283,7 +287,10 @@ void checkTaskbar(void* app, void* frame, void* child, HWND window) {
     SetWindowLongW(window, GWL_STYLE, style | WS_SYSMENU);
     CHECK(!supported(child));
     SetWindowLongW(window, GWL_STYLE, style);
-    // No COM initialization. The off-screen proxy also works without Explorer.
+    // The proxy remains usable if MFC cannot initialize a single-threaded
+    // COM apartment for the shell. Keep this independent of Explorer.
+    CHECK(SUCCEEDED(CoInitializeEx(nullptr, COINIT_MULTITHREADED)));
+    CHECK(!load<void* (*)(void*)>("?GetITaskbarList3@CWinApp@@QEAAPEAUITaskbarList3@@XZ")(app));
     reg(child, nullptr);
     CHECK(registered(child) && count(frame) == 1 && invalidate(child));
     HWND proxy = FindWindowW(L"AFX_SUPERBAR_TAB", L"OpenMFC frame test");
@@ -307,6 +314,7 @@ void checkTaskbar(void* app, void* frame, void* child, HWND window) {
     CHECK(!IsWindow(proxy) && !registered(child) && !invalidate(child) && count(frame) == 0);
     unreg(child, FALSE);
     CHECK(enable(app, FALSE) && !supported(child));
+    CoUninitialize();
 }
 }
 

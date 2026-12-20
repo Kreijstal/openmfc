@@ -12,6 +12,8 @@
 #include <ocidl.h>
 #include "openmfc/afxwin.h"
 #include "detail/CWinAppSupport.h"
+#include "detail/RecoveryHandler.h"
+#include "detail/SdkVirtual.h"
 #include "detail/DlgcoreSupport.h"
 #include "detail/OlecoreSupport.h"
 #include "detail/SynccoreSupport.h"
@@ -759,32 +761,16 @@ extern "C" void MS_ABI impl__AFXSoundThreadProc__YAXPEAX_Z(void* p0) {
     ::MessageBeep(static_cast<UINT>(reinterpret_cast<uintptr_t>(p0)));
 }
 // Symbol: ?AfxApplicationRecoveryWrapper@@YAKPEAX@Z
-// Real MFC forwards this OS Application-Recovery trampoline straight to
-// CWinApp::ApplicationRecoveryCallback (see the forward declaration of
-// impl__ApplicationRecoveryCallback_CWinApp__UEAAKPEAX_Z, added near the
-// top of this file, whose real definition lives in core/app/CWinApp.cpp).
 extern "C" unsigned long MS_ABI impl__AfxApplicationRecoveryWrapper__YAKPEAX_Z(void* p0) {
-    CWinApp* pApp = AfxGetApp();
-    if (!pApp) return 0;
-    return impl__ApplicationRecoveryCallback_CWinApp__UEAAKPEAX_Z(pApp, p0);
+    auto* app = AfxGetApp();
+    if (!app) return 0;
+    return openmfc::detail::sdk::Callback(app, 0x1b8,
+        impl__ApplicationRecoveryCallback_CWinApp__UEAAKPEAX_Z)(app, p0);
 }
 // Symbol: ?AfxAutosaveTimerProc@@YAXPEAUHWND__@@I_KK@Z
-// Retail, RVA 0x373f0 (mfc140u):
-//     CWinApp* pApp = AfxGetModuleState()->m_pCurrentWinApp;    // 0x133930, +0x8
-//     if (pApp) { CDataRecoveryHandler* p = pApp->GetDataRecoveryHandler();  // vslot +0x208
-//                 if (p) p->SetSaveDocumentInfoOnIdle(TRUE); }              // vslot +0x68
-// Both calls are virtual in retail and are made here through the objects' own vfptrs
-// by slot number (the CWinApp/CDataRecoveryHandler slot numbers are documented in
-// core/app/CDataRecoveryHandler.cpp, slot 13 = SetSaveDocumentInfoOnIdle).
-extern "C" void MS_ABI impl__AfxAutosaveTimerProc__YAXPEAUHWND____I_KK_Z(HWND hWnd, UINT uMsg, UINT_PTR idEvent, DWORD dwTime) {
-    (void)hWnd; (void)uMsg; (void)idEvent; (void)dwTime;
-    CWinApp* pApp = impl__AfxGetApp__YAPEAVCWinApp__XZ();
-    if (pApp == nullptr) return;
-    using GetHandlerFn = void* (MS_ABI*)(CWinApp*);
-    void* pHandler = reinterpret_cast<GetHandlerFn>((*reinterpret_cast<void* const* const*>(pApp))[0x208 / 8])(pApp);
-    if (pHandler == nullptr) return;
-    using SetOnIdleFn = void (MS_ABI*)(void*, BOOL);
-    reinterpret_cast<SetOnIdleFn>((*static_cast<void* const* const*>(pHandler))[0x68 / 8])(pHandler, TRUE);
+extern "C" void MS_ABI impl__AfxAutosaveTimerProc__YAXPEAUHWND____I_KK_Z(HWND, UINT, UINT_PTR, DWORD) {
+    namespace recovery = openmfc::detail::recovery;
+    if (auto* handler = recovery::Current(AfxGetApp())) recovery::SetSaveOnIdle(handler, TRUE);
 }
 // Symbol: ?AfxCheckError@@YAXJ@Z
 extern "C" void MS_ABI impl__AfxCheckError__YAXJ_Z(long p0) {

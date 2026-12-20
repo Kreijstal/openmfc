@@ -3,6 +3,7 @@
 #define _ATL_NO_DEFAULT_LIBS
 #include <afxwin.h>
 #include <afxadv.h>
+#include <afxdatarecovery.h>
 
 #include <cstdio>
 #include <cstdlib>
@@ -12,6 +13,7 @@
 } } while (0)
 
 BOOL AFXAPI AfxComparePath(LPCWSTR, LPCWSTR);
+void AFXAPI AfxAutosaveTimerProc(HWND, UINT, UINT_PTR, DWORD);
 
 namespace {
 class TestApp : public CWinApp {
@@ -27,7 +29,96 @@ public:
         return nullptr;
     }
     CString opened;
+    using CWinApp::RegisterWithRestartManager;
+    using CWinApp::m_nAutosaveInterval;
+    using CWinApp::m_pDataRecoveryHandler;
+    using CWinApp::m_dwRestartManagerSupportFlags;
+    using CWinApp::m_bIsWindows7;
+    using CWinApp::m_bTaskbarInteractionEnabled;
+    using CWinApp::m_pTaskbarList;
+    using CWinApp::m_pTaskbarList3;
+
+    HRESULT RegisterWithRestartManager(LPCWSTR command, DWORD flags, APPLICATION_RECOVERY_CALLBACK callback,
+                                       LPVOID data, DWORD interval, DWORD callbackFlags) override {
+        restart = command;
+        notify = callback;
+        context = data;
+        ping = interval;
+        CHECK(flags == RESTART_NO_PATCH && callbackFlags == 0);
+        return S_FALSE;
+    }
+    DWORD GetApplicationRestartFlags() override { return RESTART_NO_PATCH; }
+    LPVOID GetApplicationRecoveryParameter() override { return this; }
+    DWORD GetApplicationRecoveryPingInterval() override { return 8000; }
+    DWORD ApplicationRecoveryCallback(LPVOID data) override {
+        CHECK(data == this);
+        return 42;
+    }
+    CString restart;
+    APPLICATION_RECOVERY_CALLBACK notify = nullptr;
+    LPVOID context = nullptr;
+    DWORD ping = 0;
 };
+
+void checkTaskbar(TestApp& app) {
+    CHECK(app.IsWindows7() == app.m_bIsWindows7);
+    CHECK(app.m_bTaskbarInteractionEnabled && app.IsTaskbarInteractionEnabled() == app.IsWindows7());
+    CHECK(app.EnableTaskbarInteraction(FALSE));
+    CHECK(!app.IsTaskbarInteractionEnabled() && !app.GetITaskbarList() && !app.GetITaskbarList3());
+    CWnd main;
+    app.m_pMainWnd = &main;
+    CHECK(!app.EnableTaskbarInteraction(TRUE));
+    app.m_pMainWnd = nullptr;
+    CHECK(app.EnableTaskbarInteraction(TRUE));
+    auto* list = app.GetITaskbarList();
+    auto* tabs = app.GetITaskbarList3();
+    CHECK(list == app.m_pTaskbarList && tabs == app.m_pTaskbarList3);
+    CHECK(list == app.GetITaskbarList() && tabs == app.GetITaskbarList3());
+    app.ReleaseTaskBarRefs();
+    CHECK(!app.IsTaskbarInteractionEnabled() && !app.m_pTaskbarList && !app.m_pTaskbarList3);
+}
+
+void checkRecovery(TestApp& app) {
+    CHECK(!app.m_dwRestartManagerSupportFlags && !app.m_pDataRecoveryHandler);
+    app.m_dwRestartManagerSupportFlags = AFX_RESTART_MANAGER_SUPPORT_RESTART | AFX_RESTART_MANAGER_SUPPORT_RECOVERY;
+    app.m_nAutosaveInterval = 12345;
+    auto* handler = app.GetDataRecoveryHandler();
+    CHECK(handler && handler == app.m_pDataRecoveryHandler && handler == app.GetDataRecoveryHandler());
+    CHECK(handler->GetAutosaveInterval() == 12345 && !handler->GetSaveDocumentInfoOnIdle());
+    AfxAutosaveTimerProc(nullptr, WM_TIMER, 0, 0);
+    CHECK(handler->GetSaveDocumentInfoOnIdle());
+    CHECK(app.OnIdle(0) && !handler->GetSaveDocumentInfoOnIdle() && !app.OnIdle(1));
+
+    auto* original = app.m_lpCmdLine;
+    wchar_t cmd[] = L"/options";
+    app.m_lpCmdLine = cmd;
+    CHECK(app.RegisterWithRestartManager(TRUE, L"example") == S_FALSE);
+    CHECK(app.restart == L"/options /RestartByRestartManager:example");
+    CHECK(handler->GetRestartIdentifier() == L"example");
+    CHECK(app.notify && app.context == &app && app.ping == 8000 && app.notify(app.context) == 42);
+    CString prior = app.restart;
+    app.m_lpCmdLine = const_cast<LPWSTR>(prior.GetString());
+    CHECK(app.RegisterWithRestartManager(FALSE, L"example") == S_FALSE);
+    CHECK(app.restart == prior && !app.notify && !app.context && app.ping == 0);
+    app.m_lpCmdLine = cmd;
+    CHECK(app.RegisterWithRestartManager(FALSE, L"") == S_FALSE);
+    CHECK(handler->GetRestartIdentifier().GetLength() == 36);
+    app.m_lpCmdLine = original;
+
+    struct Handler : CDataRecoveryHandler {
+        Handler() : CDataRecoveryHandler(0, 0) {}
+        BOOL ReadOpenDocumentList() override { calls += L'1'; return read; }
+        BOOL ReopenPreviousDocuments() override { calls += L'2'; return FALSE; }
+        BOOL RestoreAutosavedDocuments() override { calls += L'3'; return TRUE; }
+        BOOL read = FALSE;
+        CString calls;
+    } test;
+    app.m_pDataRecoveryHandler = &test;
+    CHECK(!app.RestartInstance() && test.calls == L"1");
+    test.read = TRUE;
+    CHECK(!app.RestartInstance() && test.calls == L"1123");
+    app.m_pDataRecoveryHandler = handler;
+}
 
 void checkPaths() {
     CHECK(AfxComparePath(L"C:\\Work\\Foo.txt", L"c:\\work\\foo.TXT") == TRUE);
@@ -106,6 +197,8 @@ int main() {
     app.m_pszProfileName = ::_wcsdup(file);
     checkPaths();
     checkRecentFiles(app);
+    checkTaskbar(app);
+    checkRecovery(app);
     CHECK(::DeleteFileW(file));
     std::puts("Application runtime tests passed");
 }

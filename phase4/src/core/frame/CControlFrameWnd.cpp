@@ -66,13 +66,6 @@ static_assert(sizeof(ControlFrame) == 0xf0 && offsetof(ControlFrame, control) ==
 static_assert(offsetof(CREATESTRUCTW, lpszClass) == 0x40,
               "PreCreateWindow (0x2b2a10, mfc140u) tests cs+0x40");
 
-// The class name OpenMFC's AfxEndDeferRegisterClass registers: it calls
-// RegisterOpenMFCClass (detail/WincoreSupport.cpp), which registers
-// g_szOpenMFCClass = L"OpenMFC_Window" (detail/WincoreSupport.h).  That header
-// is not included here because it references CFrameWnd::classCFrameWnd, a C++
-// data symbol this TU must not pull in; keep the two spellings in sync.
-constexpr const wchar_t kOpenMFCWndClass[] = L"OpenMFC_Window";
-
 inline void** Vtbl(void* p) { return *static_cast<void***>(p); }
 // The local COleControl base ends before the SDK-only control slots.
 // Concrete controls supplied by an MFC client provide the full vtable.
@@ -175,16 +168,12 @@ extern "C" void MS_ABI impl__PostNcDestroy_CControlFrameWnd__MEAAXXZ(void* pThis
 //     if (cs.lpszClass == NULL)                      // CREATESTRUCTW +0x40
 //         cs.lpszClass = <0x34fe80, L"AfxWnd140u">;
 //     return TRUE;
-// Deviation: OpenMFC's AfxEndDeferRegisterClass registers a single class named
-// g_szOpenMFCClass (detail/WincoreSupport.h; kOpenMFCWndClass above), not
-// "AfxWnd140u", so that is the name stored here: nothing in OpenMFC registers
-// "AfxWnd140u", so CreateWindowExW would reject the retail name.
 extern "C" int MS_ABI impl__PreCreateWindow_CControlFrameWnd__UEAAHAEAUtagCREATESTRUCTW___Z(
     void* pThis, CREATESTRUCTW& cs) {
     (void)pThis;
     impl__AfxEndDeferRegisterClass__YAHJ_Z(1);
     if (cs.lpszClass == nullptr) {
-        cs.lpszClass = kOpenMFCWndClass;
+        cs.lpszClass = L"AfxWnd140u";
     }
     return TRUE;
 }

@@ -335,21 +335,17 @@ struct DocManagerState {
 namespace openmfc { namespace detail { namespace cwinapp {
 struct AppRuntimeState {
     std::vector<CDocTemplate*> templates;
-    unsigned char dataRecoveryHandler{};
     std::unordered_map<std::wstring, unsigned int> profileInts;
     std::unordered_map<std::wstring, std::wstring> profileStrings;
     std::unordered_map<std::wstring, std::vector<unsigned char>> profileBinary;
     std::wstring appId;
     bool shellOpenEnabled = false;
-    bool taskbarEnabled = false;
     bool d2dEnabled = false;
     bool automated = false;
     bool embedded = false;
     HGLOBAL printerDevMode = nullptr;
     HGLOBAL printerDevNames = nullptr;
     int selectedPrinter = 0;
-    ITaskbarList* taskbarList = nullptr;
-    ITaskbarList3* taskbarList3 = nullptr;
 };
 } } }
 

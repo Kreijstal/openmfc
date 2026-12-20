@@ -1860,7 +1860,8 @@ public:
     virtual BOOL InitInstance() override;
     virtual int ExitInstance() override;
     virtual int Run() override;
-    
+    BOOL OnIdle(LONG count) override;
+
     // Native release x64 application data follows the 136-byte thread.
     HINSTANCE m_hInstance;                 // +0x88
     wchar_t* m_lpCmdLine;                  // +0x90
