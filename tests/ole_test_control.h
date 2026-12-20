@@ -26,6 +26,9 @@ struct Control final : IOleObject, IOleInPlaceObjectWindowless, IQuickActivate,
     IUnknown* provider = nullptr;
     int activations = 0, quick = 0, loads = 0, initializations = 0, messages = 0;
     BOOL allowQuick = TRUE, reject = FALSE;
+    HRESULT verbResult = S_OK;
+    LONG verbIndex = 0;
+    MSG* verbMessage = nullptr;
     long number = 0;
     SIZE extent{2540, 2540};
     CComPtr<IOleClientSite> client;
@@ -55,9 +58,11 @@ struct Control final : IOleObject, IOleInPlaceObjectWindowless, IQuickActivate,
     HRESULT STDMETHODCALLTYPE GetMoniker(DWORD, DWORD, IMoniker**) override { return E_NOTIMPL; }
     HRESULT STDMETHODCALLTYPE InitFromData(IDataObject*, BOOL, DWORD) override { return E_NOTIMPL; }
     HRESULT STDMETHODCALLTYPE GetClipboardData(DWORD, IDataObject**) override { return E_NOTIMPL; }
-    HRESULT STDMETHODCALLTYPE DoVerb(LONG verb, MSG*, IOleClientSite* site, LONG, HWND host,
+    HRESULT STDMETHODCALLTYPE DoVerb(LONG verb, MSG* msg, IOleClientSite* site, LONG index, HWND host,
                                       LPCRECT bounds) override {
-        if (verb != OLEIVERB_INPLACEACTIVATE) return S_OK;
+        verbIndex = index;
+        verbMessage = msg;
+        if (verb != OLEIVERB_INPLACEACTIVATE) return verbResult;
         CHECK(::IsWindow(host) && site && bounds);
         if (reject) return E_FAIL;
         ++activations;

@@ -1467,8 +1467,8 @@ public:
                                  CLIPFORMAT cfFormat = 0, FORMATETC* lpFormatEtc = nullptr);
 
     // Activation
-    void Activate(LONG nVerb = OLEIVERB_PRIMARY, CView* pView = nullptr, HWND hwndParent = nullptr,
-                  LPCRECT lpRect = nullptr, LPCRECT lpClipRect = nullptr,
+    void Activate(LONG nVerb = OLEIVERB_PRIMARY, CView* pView = nullptr, MSG* message = nullptr);
+    void Activate(LONG nVerb, CView* pView, HWND hwndParent, LPCRECT lpRect, LPCRECT lpClipRect = nullptr,
                   BOOL bSplit = FALSE);
     void Deactivate();
     BOOL IsInPlaceActive() const;

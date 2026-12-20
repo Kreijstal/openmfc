@@ -946,15 +946,11 @@ struct ClientItemState {
     CString hostName;
     CString hostObjectName;
     IUnknown* attachedDataObject = nullptr;
-    HGLOBAL iconicMetafile = nullptr;
-    HGLOBAL contentMetafile = nullptr;
     explicit ClientItemState(COleClientItem* object) : item(object) {}
     ClientItemState(const ClientItemState&) = delete;
     ClientItemState& operator=(const ClientItemState&) = delete;
     ~ClientItemState() {
         if (attachedDataObject) attachedDataObject->Release();
-        if (iconicMetafile) GlobalFree(iconicMetafile);
-        if (contentMetafile) GlobalFree(contentMetafile);
     }
 };
 } } }

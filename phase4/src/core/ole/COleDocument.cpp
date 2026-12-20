@@ -45,7 +45,6 @@ extern "C" int MS_ABI impl__SetPrintDevice_COleClientItem__QEAAHPEBUtagDVTARGETD
 extern "C" int MS_ABI impl__IsModified_COleClientItem__QEBAHXZ(const COleClientItem* pThis);
 extern "C" void MS_ABI impl__Deactivate_COleClientItem__QEAAXXZ(COleClientItem* pThis);
 extern "C" void MS_ABI impl__Close_COleClientItem__QEAAXW4tagOLECLOSE___Z(COleClientItem* pThis, tagOLECLOSE dwCloseOption);
-extern "C" int MS_ABI impl__DoVerb_COleClientItem__UEAAHJPEAVCView__PEAUtagMSG___Z(COleClientItem* pThis, long nVerb, CView* pView, MSG* lpMsg);
 // core/ole/Thunks.cpp (the C++ member COleConvertDialog::DoConvert is defined
 // in core/ole/COleConvertDialog.cpp but not referenced by the pristine unit,
 // and checkfile's link audit rejects any new C++ undefined symbol)
@@ -870,8 +869,7 @@ extern "C" int MS_ABI impl__OnCmdMsg_COleDocument__UEAAHIHPEAXPEAUAFX_CMDHANDLER
                 }
                 CCmdTarget* pApp = impl__AfxGetApp__YAPEAVCWinApp__XZ();   // AfxGetModuleState()->m_pCurrentWinApp in retail
                 impl__BeginWaitCursor_CCmdTarget__QEAAXXZ(pApp);
-                impl__DoVerb_COleClientItem__UEAAHJPEAVCView__PEAUtagMSG___Z(
-                    pItem, static_cast<long>(nID - kID_OLE_VERB_FIRST), pView, nullptr);
+                pItem->DoVerb(static_cast<long>(nID - kID_OLE_VERB_FIRST), pView, nullptr);
                 impl__EndWaitCursor_CCmdTarget__QEAAXXZ(pApp);
                 return TRUE;
             }
@@ -1334,8 +1332,8 @@ extern "C" void MS_ABI impl__SaveToStorage_COleDocument__MEAAXPEAVCObject___Z(CO
 //         }                                                      // the item registers itself with
 //     }                                                          //  ar.m_pDocument in its ctor
 // OpenMFC's CArchive has no m_pDocument for a loaded item to attach to, so an
-// item that comes back without a document is added here.  IsBlank is
-// dispatched by kind (see ItemIsBlank).  The DWORD goes through CArchive's
+// item that comes back without a document is added here.
+// The DWORD goes through CArchive's
 // Read/Write thunks and the objects through ReadObject/WriteObject.
 // Symbol: ?Serialize@COleDocument@@UEAAXAEAVCArchive@@@Z
 extern "C" void MS_ABI impl__Serialize_COleDocument__UEAAXAEAVCArchive___Z(COleDocument* pThis, CArchive* ar) {

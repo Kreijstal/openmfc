@@ -1,14 +1,8 @@
-#define _AFX_NOFORCE_LIBS
-#define _ATL_NO_DEFAULT_LIBS
-#include <afxwin.h>
-#include <afxole.h>
-#include <cstdio>
+#include "ole_test_control.h"
 #include <cstring>
+#include <initializer_list>
 
 namespace {
-CWinApp app;
-int failures;
-#define CHECK(test) do { if (!(test)) { ++failures; std::printf("FAIL line %d: %s\n", __LINE__, #test); } } while (0)
 
 struct Document : COleDocument {
     explicit Document(bool compound) {
@@ -184,6 +178,100 @@ struct Item : COleClientItem {
         CHECK(m_lpStorage == (success ? pending : previous));
     }
 
+    void closeAndConvert() {
+        auto* object = m_lpObject;
+        auto* storage = m_lpStorage;
+        CHECK(!IsModified());
+        Close(OLECLOSE_NOSAVE);
+        CHECK(m_lpObject == object && m_lpStorage == storage && GetItemState() == loadedState);
+        CHECK(Reload());
+        CHECK(m_lpObject && m_lpStorage == storage && GetItemState() == loadedState);
+        CHECK(SetIconicMetafile(nullptr) && m_nDrawAspect == DVASPECT_CONTENT);
+        STGMEDIUM medium{};
+        medium.tymed = TYMED_MFPICT;
+        medium.hMetaFilePict = OleMetafilePictFromIconAndLabel(
+            LoadIcon(nullptr, IDI_APPLICATION), L"Image", nullptr, 0);
+        CHECK(medium.hMetaFilePict && SetIconicMetafile(medium.hMetaFilePict));
+        CHECK(m_nDrawAspect == DVASPECT_CONTENT);
+        ReleaseStgMedium(&medium);
+        SetDrawAspect(DVASPECT_ICON);
+        medium = {};
+        medium.tymed = TYMED_MFPICT;
+        medium.hMetaFilePict = GetIconicMetafile();
+        CHECK(medium.hMetaFilePict && m_nDrawAspect == DVASPECT_ICON && IsModified());
+        if (medium.hMetaFilePict) {
+            auto* picture = static_cast<METAFILEPICT*>(GlobalLock(medium.hMetaFilePict));
+            CHECK(picture && picture->hMF && GetMetaFileBitsEx(picture->hMF, 0, nullptr));
+            GlobalUnlock(medium.hMetaFilePict);
+            ReleaseStgMedium(&medium);
+        }
+        SetDrawAspect(DVASPECT_CONTENT);
+        CHECK(ConvertTo(CLSID_StaticDib));
+        CLSID converted{};
+        CHECK(m_lpStorage == storage && SUCCEEDED(ReadClassStg(storage, &converted)));
+        CHECK(converted == CLSID_StaticDib && GetItemState() == loadedState);
+    }
+
+    void freezeBitmap() {
+        auto* original = m_lpStorage;
+        IOleCache* cache = nullptr;
+        CHECK(SUCCEEDED(m_lpObject->QueryInterface(IID_PPV_ARGS(&cache))));
+        if (!cache) return;
+        FORMATETC format{CF_DIB, nullptr, DVASPECT_CONTENT, -1, TYMED_HGLOBAL};
+        DWORD connection = 0;
+        CHECK(SUCCEEDED(cache->Cache(&format, ADVF_NODATA, &connection)));
+        STGMEDIUM data{};
+        data.tymed = TYMED_HGLOBAL;
+        data.hGlobal = GlobalAlloc(GHND, sizeof(BITMAPINFOHEADER) + 16);
+        auto* header = static_cast<BITMAPINFOHEADER*>(GlobalLock(data.hGlobal));
+        header->biSize = sizeof(*header);
+        header->biWidth = header->biHeight = 2;
+        header->biPlanes = 1;
+        header->biBitCount = 32;
+        header->biCompression = BI_RGB;
+        header->biSizeImage = 16;
+        GlobalUnlock(data.hGlobal);
+        CHECK(cache->SetData(&format, &data, FALSE) == S_OK);
+        ReleaseStgMedium(&data);
+        cache->Release();
+        CHECK(FreezeLink());
+        CHECK(m_lpStorage && original != m_lpStorage && GetItemState() == loadedState);
+        CHECK(m_nItemType == OT_STATIC && m_dwItemNumber && m_dwItemNumber != 42);
+        CHECK(GetDocument()->IsModified());
+    }
+
+    mutable SCODE reported = S_OK;
+    BOOL ReportError(SCODE error) const override {
+        reported = error;
+        return TRUE;
+    }
+
+    void serverCallbacks() {
+        COleDataSource empty;
+        Control server;
+        server.provider = empty.GetInterface(&IID_IDataObject);
+        auto* object = m_lpObject;
+        auto* storage = m_lpStorage;
+        m_lpObject = &server;
+        MSG message{};
+        CHECK(DoVerb(OLEIVERB_SHOW, nullptr, &message));
+        CHECK(server.verbMessage == &message && server.verbIndex == -1);
+        CHECK(!m_bLinkUnavail && GetItemState() == loadedState && m_scLast == S_OK);
+        server.verbResult = E_FAIL;
+        CHECK(!DoVerb(OLEIVERB_SHOW, nullptr));
+        CHECK(m_bLinkUnavail && GetItemState() == loadedState && m_scLast == E_FAIL);
+        CHECK(reported == E_FAIL);
+        server.verbResult = S_OK;
+        Activate(OLEIVERB_SHOW, nullptr);
+        CHECK(!m_bLinkUnavail && m_scLast == S_OK);
+        // An empty data source cannot be rendered as a static object.
+        CHECK(!FreezeLink());
+        CHECK(m_lpObject == &server && m_lpStorage == storage);
+        CHECK(m_scLast == S_OK && m_dwItemNumber == 1);
+        m_lpObject = object;
+        CHECK(server.refs == 1);
+    }
+
     void checkLoaded() {
         CHECK(m_dwItemNumber == 42 && m_nDrawAspect == DVASPECT_CONTENT);
         CHECK(m_lpStorage && m_lpObject && m_lpViewObject && m_nItemState == 1);
@@ -349,6 +437,24 @@ int main() {
     if (!AfxWinInit(GetModuleHandle(nullptr), nullptr, GetCommandLine(), 0) || FAILED(OleInitialize(nullptr)))
         return 2;
     registryIcon();
+    {
+        Document doc(false);
+        Item image(&doc);
+        image.create(false);
+        image.closeAndConvert();
+    }
+    {
+        Document doc(false);
+        Item refused(&doc);
+        refused.create(false);
+        refused.serverCallbacks();
+    }
+    for (bool compound : {false, true}) {
+        Document doc(compound);
+        Item bitmap(&doc);
+        bitmap.create(compound);
+        bitmap.freezeBitmap();
+    }
     for (int i = 0; i < 4; ++i) {
         try {
             if (i == 3) {
