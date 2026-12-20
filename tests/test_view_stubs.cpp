@@ -1,0 +1,152 @@
+// SDK-level view tests with in-memory GDI surfaces and a private owner window.
+#define _AFX_NOFORCE_LIBS
+#define _ATL_NO_DEFAULT_LIBS
+#include <afxwin.h>
+#include <afxext.h>
+#include <cstdio>
+
+namespace {
+CWinApp app;
+int failures = 0;
+#define CHECK(test) do { if (!(test)) { ++failures; std::printf("FAIL line %d: %s\n", __LINE__, #test); } } while (0)
+
+struct Tracker : CRectTracker {
+    Tracker(const RECT& bounds, UINT style) : CRectTracker(&bounds, style) {}
+    using CRectTracker::GetHandleRect;
+    using CRectTracker::GetHandleSize;
+    using CRectTracker::GetModifyPointers;
+    using CRectTracker::HitTestHandles;
+    using CRectTracker::m_bAllowInvert;
+    using CRectTracker::m_bErase;
+    using CRectTracker::m_bFinalErase;
+    using CRectTracker::m_rectLast;
+    using CRectTracker::m_sizeLast;
+
+    UINT allowed = 0xff;
+    int changes = 0, draws = 0, erases = 0;
+    UINT GetHandleMask() const override {
+        return allowed & CRectTracker::GetHandleMask();
+    }
+    void OnChangedRect(const CRect&) override { ++changes; }
+    void DrawTrackerRect(LPCRECT bounds, CWnd* clip, CDC* dc, CWnd* owner) override {
+        if (m_bErase) ++erases;
+        else ++draws;
+        CRectTracker::DrawTrackerRect(bounds, clip, dc, owner);
+    }
+};
+
+void CheckGeometry() {
+    Tracker t(CRect(10, 10, 40, 30), Tracker::resizeOutside | Tracker::solidLine);
+    CHECK(t.m_nHandleSize == int(GetProfileIntW(L"windows", L"oleinplaceborderwidth", 4)));
+    CHECK(t.m_sizeMin.cx == 2 * t.m_nHandleSize && t.m_sizeMin.cy == t.m_sizeMin.cx);
+    t.m_nHandleSize = 4;
+    t.m_sizeMin = CSize(8, 8);
+    CRect r;
+    t.GetTrueRect(r);
+    CHECK(r == CRect(6, 6, 44, 34));
+    CHECK(t.GetHandleMask() == 0xff);
+    t.GetHandleRect(Tracker::hitTop, &r);
+    CHECK(r == CRect(23, 6, 27, 10));
+    t.GetHandleRect(Tracker::hitBottomRight, &r);
+    CHECK(r == CRect(40, 30, 44, 34));
+    CHECK(t.HitTest(CPoint(41, 32)) == Tracker::hitBottomRight);
+    CHECK(t.HitTest(CPoint(14, 7)) == Tracker::hitNothing);
+    t.allowed = 0;
+    CHECK(t.HitTest(CPoint(41, 32)) == Tracker::hitNothing);
+    t.m_nStyle |= Tracker::hatchedBorder;
+    CHECK(t.HitTest(CPoint(41, 32)) == Tracker::hitMiddle);
+    t.allowed = 0xff;
+    t.m_rect = CRect(40, 30, 10, 10);
+    t.GetHandleRect(Tracker::hitBottomRight, &r);
+    CHECK(r == CRect(6, 6, 10, 10));
+    CHECK(t.HitTest(CPoint(7, 7)) == Tracker::hitBottomRight);
+    CHECK(t.NormalizeHit(Tracker::hitLeft) == Tracker::hitRight);
+    int* x = nullptr;
+    int* y = nullptr;
+    int ax = 0, ay = 0;
+    t.GetModifyPointers(Tracker::hitTop, &x, &y, &ax, &ay);
+    CHECK(!x && y && *y == 30 && ax == 55 && ay == 30);
+    t.GetModifyPointers(Tracker::hitMiddle, &x, &y, &ax, &ay);
+    CHECK(x && y && *x == 40 && *y == 30);
+    t.m_nStyle = Tracker::resizeInside;
+    t.m_rect = CRect(10, 10, 7, 9);
+    CHECK(t.GetHandleMask() == 0x0f && t.GetHandleSize() == 0);
+    t.m_bAllowInvert = TRUE;
+    t.AdjustRect(Tracker::hitBottomRight, &t.m_rect);
+    CHECK(t.m_rect == CRect(10, 10, 2, 2));
+    t.m_bAllowInvert = FALSE;
+    t.AdjustRect(Tracker::hitBottomRight, &t.m_rect);
+    CHECK(t.m_rect == CRect(10, 10, 18, 18));
+}
+
+void CheckPixels() {
+    CDC dc;
+    CHECK(dc.CreateCompatibleDC(nullptr));
+    CBitmap bitmap;
+    CHECK(bitmap.CreateBitmap(64, 64, 1, 32, nullptr));
+    auto previous = dc.SelectObject(&bitmap);
+    dc.FillSolidRect(0, 0, 64, 64, RGB(255, 255, 255));
+    const COLORREF white = RGB(255, 255, 255), black = RGB(0, 0, 0);
+    CRect a(4, 4, 31, 31), b(9, 4, 40, 31);
+    CBrush brush(white);
+    dc.DrawDragRect(&a, SIZE{2, 2}, nullptr, SIZE{}, &brush);
+    CHECK(dc.GetPixel(4, 4) == black && dc.GetPixel(6, 6) == white);
+    dc.DrawDragRect(&b, SIZE{2, 2}, &a, SIZE{2, 2}, &brush);
+    CHECK(dc.GetPixel(4, 4) == white && dc.GetPixel(15, 4) == black && dc.GetPixel(39, 4) == black);
+    dc.DrawDragRect(&b, SIZE{}, &b, SIZE{2, 2}, &brush);
+    CHECK(dc.GetPixel(15, 4) == white && dc.GetPixel(39, 4) == white);
+    Tracker t(a, Tracker::solidLine);
+    t.Draw(&dc);
+    CHECK(dc.GetPixel(3, 5) == black && dc.GetPixel(4, 4) == white);
+    t.m_nStyle = Tracker::resizeInside;
+    t.Draw(&dc);
+    CHECK(dc.GetPixel(4, 4) == black);
+    t.m_nStyle = Tracker::hatchedBorder;
+    t.m_nHandleSize = 4;
+    t.m_bErase = t.m_bFinalErase = FALSE;
+    t.DrawTrackerRect(&b, nullptr, &dc, nullptr);
+    CHECK(t.m_sizeLast == CSize(3, 3) && t.m_rectLast == CRect(6, 1, 43, 34));
+    CHECK(dc.GetPixel(38, 1) != dc.GetPixel(39, 1));
+    t.m_bErase = t.m_bFinalErase = TRUE;
+    t.DrawTrackerRect(&b, nullptr, &dc, nullptr);
+    CHECK(t.m_sizeLast == CSize(0, 0) && dc.GetPixel(38, 1) == white && dc.GetPixel(39, 1) == white);
+    dc.SelectObject(previous);
+}
+
+void CheckTracking(CWnd& owner) {
+    Tracker t(CRect(10, 10, 40, 30), Tracker::resizeInside);
+    HWND hwnd = owner.GetSafeHwnd();
+    ::PostMessageW(hwnd, WM_MOUSEMOVE, MK_LBUTTON, MAKELPARAM(25, 16));
+    ::PostMessageW(hwnd, WM_LBUTTONUP, 0, MAKELPARAM(28, 17));
+    CHECK(t.Track(&owner, CPoint(20, 15)));
+    CHECK(t.m_rect == CRect(18, 12, 48, 32));
+    CHECK(t.changes == 2 && t.draws == 1 && t.erases == 1);
+    CHECK(!::GetCapture());
+    ::PostMessageW(hwnd, WM_MOUSEMOVE, MK_LBUTTON, MAKELPARAM(50, 50));
+    ::PostMessageW(hwnd, WM_KEYDOWN, VK_ESCAPE, 0);
+    CHECK(!t.Track(&owner, CPoint(19, 13), TRUE, &owner));
+    CHECK(t.m_rect == CRect(18, 12, 48, 32) && !::GetCapture());
+    ::PostMessageW(hwnd, WM_MOUSEMOVE, MK_LBUTTON, MAKELPARAM(12, 14));
+    ::PostMessageW(hwnd, WM_LBUTTONUP, 0, MAKELPARAM(12, 14));
+    CHECK(t.TrackRubberBand(&owner, CPoint(30, 30), TRUE));
+    CHECK(t.m_rect == CRect(30, 30, 12, 14) && !::GetCapture());
+    ::SetCapture(hwnd);
+    CHECK(!t.Track(&owner, CPoint(19, 23)));
+    CHECK(::GetCapture() == hwnd);
+    ::ReleaseCapture();
+}
+}
+
+int main() {
+    if (!AfxWinInit(GetModuleHandle(nullptr), nullptr, GetCommandLine(), 0)) return 2;
+    CheckGeometry();
+    CheckPixels();
+    CWnd owner;
+    HWND hwnd = ::CreateWindowW(L"STATIC", L"", WS_POPUP, 0, 0, 100, 100, nullptr, nullptr, nullptr, nullptr);
+    CHECK(hwnd && owner.Attach(hwnd));
+    CheckTracking(owner);
+    owner.Detach();
+    ::DestroyWindow(hwnd);
+    if (!failures) std::puts("View and tracker checks passed");
+    return failures ? 1 : 0;
+}

@@ -2710,22 +2710,6 @@ extern "C" void MS_ABI impl__AfxTermExtensionModule__YAXAEAUAFX_EXTENSION_MODULE
     pState->pFirstSharedClass = nullptr;
     pState->pFirstSharedFactory = nullptr;
 }
-// Symbol: ?AfxTrackerTerm@@YAXXZ
-extern "C" void MS_ABI impl__AfxTrackerTerm__YAXXZ() {
-    // STUB. Retail AfxTrackerTerm (RVA 0x275e00, mfc140u):
-    //     for each of two module-static GDI handles (0x1803c4030 and
-    //     0x1803c4038 in mfc140u):
-    //         if (h != NULL) { ::DeleteObject(h); h = NULL; }
-    // i.e. it frees the GDI objects CRectTracker creates lazily and caches:
-    // a scan of mfc140u .text for rip-relative references to the two statics
-    // finds them stored inside CRectTracker::Construct (RVA 0x275eb0, mfc140u)
-    // and loaded inside CRectTracker::Draw (RVA 0x276120, mfc140u), besides
-    // this function.
-    // Not transcribable here: OpenMFC's CRectTracker (core/gdi/CRectTracker.cpp)
-    // caches no GDI objects -- grepped it for Create*Brush / CreatePen /
-    // DeleteObject / LoadBitmap: no matches; its only brush is
-    // GetStockObject(BLACK_BRUSH), which must not be deleted. Nothing to free.
-}
 // Symbol: ?AfxUnRegisterPreviewHandler@@YAHPEB_W@Z
 // AfxUnRegisterPreviewHandler(LPCWSTR pszCLSID)
 extern "C" int MS_ABI impl__AfxUnRegisterPreviewHandler__YAHPEB_W_Z(const wchar_t* p0) {
