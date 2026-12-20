@@ -11,7 +11,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / 'phase4/scripts'))
 import build_msvc
 
-SDK_CLIENTS = ('common_dialogs', 'internet_files', 'cfilefind_times_logic')
+SDK_CLIENTS = ('common_dialogs', 'internet_files', 'cfilefind_times_logic', 'sockets')
 CLIENTS = SDK_CLIENTS + ('docking_stubs', 'propertygrid_stubs', 'ribbon_stubs')
 
 
@@ -65,6 +65,8 @@ def main():
         options = flags.copy()
         libs = ['kernel32.lib', 'user32.lib', 'gdi32.lib', 'comctl32.lib', 'comdlg32.lib',
                 'shell32.lib', 'ole32.lib', 'oleaut32.lib', 'uuid.lib', 'advapi32.lib']
+        if client == 'sockets':
+            libs.append('ws2_32.lib')
         if client == 'internet_files':
             libs.append('wininet.lib')
         if client in SDK_CLIENTS:

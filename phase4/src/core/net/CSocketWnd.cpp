@@ -32,20 +32,12 @@ extern "C" LRESULT MS_ABI impl__OnSocketDead_CSocketWnd__IEAA_J_K_J_Z(
 CSocketWnd::CSocketWnd() : CWnd() {
 }
 LRESULT CSocketWnd::OnSocketNotify(WPARAM wParam, LPARAM lParam) {
-    SOCKET hSocket = (SOCKET)wParam;
-    long lEvent = (long)lParam;
-    CAsyncSocket* pSocket = CAsyncSocket::LookupHandle(hSocket, FALSE);
-    if (pSocket) {
-        CAsyncSocket::DoCallBack(hSocket, lEvent);
-    }
+    CSocket::ProcessAuxQueue();
+    Dispatch(kSocketNotifyMessage, wParam, lParam);
     return 0;
 }
 LRESULT CSocketWnd::OnSocketDead(WPARAM wParam, LPARAM lParam) {
-    SOCKET hSocket = (SOCKET)wParam;
-    (void)lParam;
-    CAsyncSocket* pSocket = CAsyncSocket::LookupHandle(hSocket, TRUE);
-    if (pSocket) {
-        pSocket->Close();
-    }
+    CSocket::ProcessAuxQueue();
+    Dispatch(kSocketDeadMessage, wParam, lParam);
     return 0;
 }

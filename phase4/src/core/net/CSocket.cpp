@@ -1,217 +1,219 @@
-// CSocket — OpenMFC implementation.
-// Sources: sockcore.cpp
-
-#define OPENMFC_APPCORE_IMPL
-
 #include "detail/SockcoreSupport.h"
 
-// Symbol: ?SendChunk@CSocket@@QEAAHPEBXHH@Z
-extern "C" int MS_ABI impl__SendChunk_CSocket__QEAAHPEBXHH_Z(
-        CSocket* pThis, const void* lpBuf, int nBufLen, int nFlags) {
-    return pThis->SendChunk(lpBuf, nBufLen, nFlags);
-}
-// Symbol: ?ReceiveFromHelper@CSocket@@MEAAHPEAXHPEAUsockaddr@@PEAHH@Z
-extern "C" int MS_ABI impl__ReceiveFromHelper_CSocket__MEAAHPEAXHPEAUsockaddr__PEAHH_Z(
-        CSocket* pThis, void* lpBuf, int nBufLen,
-        sockaddr* lpSockAddr, int* lpSockAddrLen, int nFlags) {
-    return pThis->_OpenMfcReceiveFromHelper(lpBuf, nBufLen, lpSockAddr, lpSockAddrLen, nFlags);
-}
-// Symbol: ?SendToHelper@CSocket@@MEAAHPEBXHPEBUsockaddr@@HH@Z
-extern "C" int MS_ABI impl__SendToHelper_CSocket__MEAAHPEBXHPEBUsockaddr__HH_Z(
-        CSocket* pThis, const void* lpBuf, int nBufLen,
-        const sockaddr* lpSockAddr, int nSockAddrLen, int nFlags) {
-    return pThis->_OpenMfcSendToHelper(lpBuf, nBufLen, lpSockAddr, nSockAddrLen, nFlags);
-}
-// Symbol: ?OnMessagePending@CSocket@@MEAAHXZ
-extern "C" int MS_ABI impl__OnMessagePending_CSocket__MEAAHXZ(CSocket* pThis) {
-    return pThis->_OpenMfcOnMessagePending();
-}
-// Symbol: ?ProcessAuxQueue@CSocket@@SAHXZ
-extern "C" int MS_ABI impl__ProcessAuxQueue_CSocket__SAHXZ() {
-    return CSocket::ProcessAuxQueue();
-}
-// Symbol: ?GetRuntimeClass@CSocket@@UEBAPEAUCRuntimeClass@@XZ
-extern "C" CRuntimeClass* MS_ABI impl__GetRuntimeClass_CSocket__UEBAPEAUCRuntimeClass__XZ(
-        const CSocket* pThis) {
-    if (!pThis) return &CSocket::classCSocket;
-    return CSocket::GetThisClass();
-}
-// Symbol: ?GetThisClass@CSocket@@SAPEAUCRuntimeClass@@XZ
-extern "C" CRuntimeClass* MS_ABI impl__GetThisClass_CSocket__SAPEAUCRuntimeClass__XZ() {
-    return CSocket::GetThisClass();
-}
-CSocket::CSocket()
-    : CAsyncSocket(), m_bBlocking(FALSE)
-{
-    memset(_socket_padding, 0, sizeof(_socket_padding));
-}
-CSocket::~CSocket() {
-}
-int CSocket::Accept(CAsyncSocket& rConnectedSocket,
-                     sockaddr* lpSockAddr, int* lpSockAddrLen) {
-    if (m_hSocket == INVALID_SOCKET) return FALSE;
+static_assert(sizeof(CSocket) == 40 && offsetof(CSocket, m_nTimeOut) == 16);
 
-    SOCKET hNew = ::accept(m_hSocket, lpSockAddr, lpSockAddrLen);
-    if (hNew == INVALID_SOCKET) {
-        if (m_bBlocking && WSAGetLastError() == WSAEWOULDBLOCK) {
-            PumpMessages(FD_ACCEPT);
-            hNew = ::accept(m_hSocket, lpSockAddr, lpSockAddrLen);
-        }
-        if (hNew == INVALID_SOCKET) return FALSE;
+namespace {
+bool Busy(const CSocket& socket) {
+    if (!socket.IsBlocking()) return false;
+    ::WSASetLastError(WSAEINPROGRESS);
+    return true;
+}
+}
+
+CSocket::CSocket() : m_nTimeOut(2000), m_pbBlocking(nullptr), m_nConnectError(-1) {}
+CSocket::~CSocket() { Close(); }
+
+int CSocket::Accept(CAsyncSocket& other, sockaddr* address, int* size) {
+    if (Busy(*this)) return FALSE;
+    while (!CAsyncSocket::Accept(other, address, size)) {
+        if (WSAGetLastError() != WSAEWOULDBLOCK || !PumpMessages(FD_ACCEPT)) return FALSE;
     }
-
-    rConnectedSocket.Attach(hNew);
     return TRUE;
 }
+
 void CSocket::Close() {
-    m_bBlocking = FALSE;
+    CancelBlockingCall();
     CAsyncSocket::Close();
 }
-int CSocket::Send(const void* lpBuf, int nBufLen, int nFlags) {
-    return SendChunk(lpBuf, nBufLen, nFlags);
-}
-int CSocket::Receive(void* lpBuf, int nBufLen, int nFlags) {
-    if (m_hSocket == INVALID_SOCKET) return SOCKET_ERROR;
-    int result = ::recv(m_hSocket, (char*)lpBuf, nBufLen, nFlags);
-    if (result == SOCKET_ERROR && m_bBlocking && WSAGetLastError() == WSAEWOULDBLOCK) {
-        PumpMessages(FD_READ);
-        result = ::recv(m_hSocket, (char*)lpBuf, nBufLen, nFlags);
-    }
-    return result;
-}
-int CSocket::SendTo(const void* lpBuf, int nBufLen, UINT nHostPort,
-                     const wchar_t* lpszHostAddress, int nFlags) {
-    sockaddr_in addr = {};
-    addr.sin_family = AF_INET;
-    addr.sin_port = htons((u_short)nHostPort);
-    if (lpszHostAddress) InetPtonW(AF_INET, lpszHostAddress, &addr.sin_addr);
-    else addr.sin_addr.s_addr = INADDR_BROADCAST;
-    return SendToHelper(lpBuf, nBufLen, (const sockaddr*)&addr, sizeof(addr), nFlags);
-}
-int CSocket::ReceiveFrom(void* lpBuf, int nBufLen, CString& rSocketAddress,
-                          UINT& rSocketPort, int nFlags) {
-    sockaddr_in addr = {};
-    int addrLen = sizeof(addr);
-    int result = ReceiveFromHelper(lpBuf, nBufLen, (sockaddr*)&addr, &addrLen, nFlags);
-    if (result != SOCKET_ERROR) {
-        wchar_t buf[64];
-        InetNtopW(AF_INET, &addr.sin_addr, buf, 64);
-        rSocketAddress = buf;
-        rSocketPort = ntohs(addr.sin_port);
-    }
-    return result;
-}
-int CSocket::IsBlocking() const { return m_bBlocking; }
-int CSocket::CancelBlockingCall() {
-    m_bBlocking = FALSE;
-    return TRUE;
-}
-int CSocket::ConnectHelper(const sockaddr* lpSockAddr, int nSockAddrLen) {
-    return CAsyncSocket::ConnectHelper(lpSockAddr, nSockAddrLen);
-}
-int CSocket::SendChunk(const void* lpBuf, int nBufLen, int nFlags) {
-    if (m_hSocket == INVALID_SOCKET) return SOCKET_ERROR;
-    int nLeft = nBufLen;
-    const char* pBuf = (const char*)lpBuf;
-    while (nLeft > 0) {
-        int nSent = ::send(m_hSocket, pBuf, nLeft, nFlags);
-        if (nSent == SOCKET_ERROR) {
-            if (m_bBlocking && WSAGetLastError() == WSAEWOULDBLOCK) {
-                PumpMessages(FD_WRITE);
-                continue;
-            }
-            return SOCKET_ERROR;
-        }
-        pBuf += nSent;
-        nLeft -= nSent;
-    }
-    return nBufLen;
-}
-int CSocket::ReceiveFromHelper(void* lpBuf, int nBufLen, sockaddr* lpSockAddr,
-                                int* lpSockAddrLen, int nFlags) {
-    if (m_hSocket == INVALID_SOCKET) return SOCKET_ERROR;
-    int result = ::recvfrom(m_hSocket, (char*)lpBuf, nBufLen, nFlags, lpSockAddr, lpSockAddrLen);
-    if (result == SOCKET_ERROR && m_bBlocking && WSAGetLastError() == WSAEWOULDBLOCK) {
-        PumpMessages(FD_READ);
-        result = ::recvfrom(m_hSocket, (char*)lpBuf, nBufLen, nFlags, lpSockAddr, lpSockAddrLen);
-    }
-    return result;
-}
-int CSocket::SendToHelper(const void* lpBuf, int nBufLen, const sockaddr* lpSockAddr,
-                           int nSockAddrLen, int nFlags) {
-    if (m_hSocket == INVALID_SOCKET) return SOCKET_ERROR;
-    return ::sendto(m_hSocket, (const char*)lpBuf, nBufLen, nFlags, lpSockAddr, nSockAddrLen);
-}
-int CSocket::OnMessagePending() {
-    ProcessAuxQueue();
-    return PumpMessages(0);
-}
-int CSocket::ProcessAuxQueue() {
-    std::deque<AuxSocketMessage> pending;
-    {
-        std::lock_guard<std::mutex> lock(g_auxQueueMutex);
-        if (g_auxQueue.empty()) return TRUE;
-        pending.swap(g_auxQueue);
-    }
 
-    for (const auto& item : pending) {
-        if (item.message == kSocketNotifyMessage) {
-            CAsyncSocket::DoCallBack(item.socket, item.lParam);
-        } else if (item.message == kSocketDeadMessage) {
-            constexpr int kLookupDeadSocket = TRUE;
-            CAsyncSocket* pSocket = CAsyncSocket::LookupHandle(item.socket, kLookupDeadSocket);
-            if (pSocket) pSocket->Close();
-        }
+void CSocket::CancelBlockingCall() {
+    if (m_pbBlocking) {
+        *m_pbBlocking = FALSE;
+        m_pbBlocking = nullptr;
     }
-    return TRUE;
-}
-void CSocket::AuxQueueAdd(UINT message, SOCKET hSocket, long lParam) {
-    std::lock_guard<std::mutex> lock(g_auxQueueMutex);
-    g_auxQueue.push_back({message, hSocket, lParam});
-}
-namespace {
-// This is the existing OpenMFC approximation, not retail's socket-window wait loop.
-int PumpSocketMessagesApprox(UINT uStopFlag) {
-    (void)uStopFlag;
-    MSG msg;
-    for (int i = 0; i < 100; i++) {
-        if (PeekMessageW(&msg, nullptr, 0, 0, PM_REMOVE)) {
-            TranslateMessage(&msg);
-            DispatchMessageW(&msg);
-        }
-    }
-    return TRUE;
-}
-} // namespace
-
-int CSocket::PumpMessages(UINT uStopFlag) {
-    return PumpSocketMessagesApprox(uStopFlag);
 }
 
-// === Moved from ManualThunks.cpp ===
 // Symbol: ?ConnectHelper@CSocket@@MEAAHPEBUsockaddr@@H@Z
-extern "C" int MS_ABI impl__ConnectHelper_CSocket__MEAAHPEBUsockaddr__H_Z(
-        CSocket* pThis, const sockaddr* lpSockAddr, int nSockAddrLen) {
-    // STUB: retail mfc140u RVA 0x2728a0: if m_pbBlocking (+0x18) -> WSASetLastError(
-    // WSAEINPROGRESS), FALSE; m_nConnectError (+0x20) = -1; ::connect(m_hSocket, ...);
-    // on WSAEWOULDBLOCK loop PumpMessages(FD_CONNECT) (vslot +0x98) until
-    // m_nConnectError != -1, then WSASetLastError(it) and return it == 0.
-    // Missing: OpenMFC's CSocket/CAsyncSocket layout (include/openmfc/afxsock.h,
-    // CAsyncSocket is 72 bytes) has no m_pbBlocking/m_nConnectError, and its
-    // DoCallBack/PumpMessages never record the FD_CONNECT error the loop waits on.
-    (void)pThis;
-    (void)lpSockAddr;
-    (void)nSockAddrLen;
+BOOL CSocket::ConnectHelper(const sockaddr* address, int size) {
+    if (Busy(*this)) return FALSE;
+    m_nConnectError = -1;
+    if (::connect(m_hSocket, address, size) != SOCKET_ERROR) return TRUE;
+    if (WSAGetLastError() != WSAEWOULDBLOCK) return FALSE;
+    while (m_nConnectError == -1) {
+        if (!PumpMessages(FD_CONNECT)) return FALSE;
+    }
+    WSASetLastError(m_nConnectError);
+    return m_nConnectError == 0;
+}
+
+int CSocket::Receive(void* data, int length, int flags) {
+    if (Busy(*this)) return 0;
+    for (;;) {
+        int result = ::recv(m_hSocket, static_cast<char*>(data), length, flags);
+        if (result != SOCKET_ERROR || WSAGetLastError() != WSAEWOULDBLOCK) return result;
+        if (!PumpMessages(FD_READ)) return SOCKET_ERROR;
+    }
+}
+
+// Symbol: ?SendChunk@CSocket@@QEAAHPEBXHH@Z
+int CSocket::SendChunk(const void* data, int length, int flags) {
+    for (;;) {
+        int result = ::send(m_hSocket, static_cast<const char*>(data), length, flags);
+        if (result != SOCKET_ERROR || WSAGetLastError() != WSAEWOULDBLOCK) return result;
+        if (!PumpMessages(FD_WRITE)) return SOCKET_ERROR;
+    }
+}
+
+int CSocket::Send(const void* data, int length, int flags) {
+    if (Busy(*this)) return 0;
+    if (length <= 0) return length;
+    const char* bytes = static_cast<const char*>(data);
+    int sent = 0;
+    while (sent < length) {
+        int chunk = SendChunk(bytes + sent, length - sent, flags);
+        if (chunk == SOCKET_ERROR) return SOCKET_ERROR;
+        if (!chunk) break;
+        sent += chunk;
+    }
+    return sent;
+}
+
+// Symbol: ?ReceiveFromHelper@CSocket@@MEAAHPEAXHPEAUsockaddr@@PEAHH@Z
+int CSocket::ReceiveFromHelper(void* data, int length, sockaddr* address, int* size, int flags) {
+    if (Busy(*this)) return 0;
+    for (;;) {
+        int result = CAsyncSocket::ReceiveFromHelper(data, length, address, size, flags);
+        if (result != SOCKET_ERROR || WSAGetLastError() != WSAEWOULDBLOCK) return result;
+        if (!PumpMessages(FD_READ)) return SOCKET_ERROR;
+    }
+}
+
+// Symbol: ?SendToHelper@CSocket@@MEAAHPEBXHPEBUsockaddr@@HH@Z
+int CSocket::SendToHelper(const void* data, int length, const sockaddr* address, int size, int flags) {
+    if (Busy(*this)) return SOCKET_ERROR;
+    for (;;) {
+        int result = CAsyncSocket::SendToHelper(data, length, address, size, flags);
+        if (result != SOCKET_ERROR || WSAGetLastError() != WSAEWOULDBLOCK) return result;
+        if (!PumpMessages(FD_WRITE)) return SOCKET_ERROR;
+    }
+}
+
+// Symbol: ?OnMessagePending@CSocket@@MEAAHXZ
+BOOL CSocket::OnMessagePending() {
+    MSG msg;
+    if (::PeekMessageW(&msg, nullptr, WM_PAINT, WM_PAINT, PM_REMOVE)) {
+        if (msg.message == WM_QUIT) ::PostQuitMessage(static_cast<int>(msg.wParam));
+        else ::DispatchMessageW(&msg);
+    }
     return FALSE;
 }
 
-// Symbol: ?PumpMessages@CSocket@@MEAAHI@Z
-extern "C" int MS_ABI impl__PumpMessages_CSocket__MEAAHI_Z(
-        CSocket* pThis, UINT uStopFlag) {
-    // Retail's ANSI twin (mfc140.dll RVA 0x2718b0) uses a timer, thread state,
-    // and WM_SOCKET-filtered messages with blocking state; mfc140u did not resolve.
-    // Preserve the existing OpenMFC bounded-poll behavior rather than exporting a stub.
-    if (!pThis) return FALSE;
-    return PumpSocketMessagesApprox(uStopFlag);
+// Symbol: ?ProcessAuxQueue@CSocket@@SAHXZ
+int CSocket::ProcessAuxQueue() {
+    auto& state = State();
+    if (state.dispatching) return 0;
+    struct Guard {
+        bool& active;
+        ~Guard() { active = false; }
+    } guard{state.dispatching};
+    state.dispatching = true;
+    int count = 0;
+    while (!state.pending.empty()) {
+        auto item = state.pending.front();
+        state.pending.pop_front();
+        Dispatch(item.message, item.socket, item.lParam);
+        ++count;
+    }
+    return count;
 }
 
+void CSocket::AuxQueueAdd(UINT message, SOCKET socket, LPARAM param) {
+    State().pending.push_back({message, socket, param});
+}
+
+// Symbol: ?PumpMessages@CSocket@@MEAAHI@Z
+BOOL CSocket::PumpMessages(UINT stop) {
+    if (Busy(*this)) return FALSE;
+    HWND window = SocketWindow();
+    if (!window) {
+        WSASetLastError(WSAENOBUFS);
+        return FALSE;
+    }
+    BOOL waiting = TRUE;
+    m_pbBlocking = &waiting;
+    struct BlockingScope {
+        BOOL*& flag;
+        ~BlockingScope() { flag = nullptr; }
+    } scope{m_pbBlocking};
+
+    // Keep unrelated socket events queued until the current operation has
+    // unwound. Client callbacks can start another blocking call themselves.
+    int error = 0;
+    while (waiting) {
+        MSG msg;
+        if (::PeekMessageW(&msg, window, kSocketNotifyMessage, kSocketDeadMessage, PM_REMOVE)) {
+            if (msg.message == WM_QUIT) {
+                ::PostQuitMessage(static_cast<int>(msg.wParam));
+                error = WSAEINTR;
+                break;
+            }
+            if (msg.message == kSocketNotifyMessage && msg.wParam == m_hSocket) {
+                UINT event = WSAGETSELECTEVENT(msg.lParam);
+                if (event == stop || event == FD_CLOSE) {
+                    if (stop == FD_CONNECT) {
+                        m_nConnectError = WSAGETSELECTERROR(msg.lParam);
+                        if (!m_nConnectError && event == FD_CLOSE) m_nConnectError = WSAECONNABORTED;
+                    }
+                    break;
+                }
+            }
+            if (msg.wParam || msg.lParam) AuxQueueAdd(msg.message, msg.wParam, msg.lParam);
+            continue;
+        }
+        if (::PeekMessageW(&msg, nullptr, 0, 0, PM_NOREMOVE)) {
+            if (msg.message == WM_QUIT) {
+                error = WSAEINTR;
+                break;
+            }
+            OnMessagePending();
+            if (!waiting) break;
+        }
+        DWORD result = ::MsgWaitForMultipleObjects(0, nullptr, FALSE,
+            m_nTimeOut > 0 ? static_cast<DWORD>(m_nTimeOut) : 2000, QS_ALLINPUT);
+        if (result == WAIT_FAILED) {
+            error = WSAEINTR;
+            break;
+        }
+        // Like MFC's window timer, this interval allows the caller to retry a
+        // read or write if an application already dispatched its notification.
+        if (result == WAIT_TIMEOUT) {
+            if (stop == FD_CONNECT) {
+                fd_set writes, errors;
+                FD_ZERO(&writes);
+                FD_SET(m_hSocket, &writes);
+                errors = writes;
+                timeval now = {};
+                if (::select(0, nullptr, &writes, &errors, &now) > 0) {
+                    int size = sizeof(m_nConnectError);
+                    if (::getsockopt(m_hSocket, SOL_SOCKET, SO_ERROR,
+                            reinterpret_cast<char*>(&m_nConnectError), &size) == SOCKET_ERROR)
+                        error = WSAGetLastError();
+                }
+            }
+            break;
+        }
+    }
+    if (!State().pending.empty() && State().window)
+        ::PostMessageW(State().window, kSocketNotifyMessage, 0, 0);
+    if (!waiting) error = WSAEINTR;
+    if (error) WSASetLastError(error);
+    return error == 0;
+}
+
+extern "C" CRuntimeClass* MS_ABI impl__GetRuntimeClass_CSocket__UEBAPEAUCRuntimeClass__XZ(
+        const CSocket*) {
+    return CSocket::GetThisClass();
+}
+extern "C" CRuntimeClass* MS_ABI impl__GetThisClass_CSocket__SAPEAUCRuntimeClass__XZ() {
+    return CSocket::GetThisClass();
+}

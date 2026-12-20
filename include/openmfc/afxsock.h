@@ -27,8 +27,8 @@ public:
     SOCKET GetSocket() const { return m_hSocket; }
     int Attach(SOCKET hSocket, long lEvent = FD_READ | FD_WRITE | FD_OOB | FD_ACCEPT | FD_CONNECT | FD_CLOSE);
     SOCKET Detach();
-    static SOCKET DetachHandle(SOCKET hSocket, int bDeadSocket = 1);
-    static void AttachHandle(SOCKET hSocket, CAsyncSocket* pSocket, int bDeadSocket = 1);
+    static void DetachHandle(SOCKET hSocket, int bDeadSocket = FALSE);
+    static void AttachHandle(SOCKET hSocket, CAsyncSocket* pSocket, int bDeadSocket = FALSE);
 
     // Operations
     int Bind(UINT nSocketPort, const wchar_t* lpszSocketAddress = nullptr);
@@ -42,8 +42,8 @@ public:
     virtual void Close();
 
     // I/O
-    int Send(const void* lpBuf, int nBufLen, int nFlags = 0);
-    int Receive(void* lpBuf, int nBufLen, int nFlags = 0);
+    virtual int Receive(void* lpBuf, int nBufLen, int nFlags = 0);
+    virtual int Send(const void* lpBuf, int nBufLen, int nFlags = 0);
     int SendTo(const void* lpBuf, int nBufLen, UINT nHostPort,
                const wchar_t* lpszHostAddress = nullptr, int nFlags = 0);
     int SendTo(const void* lpBuf, int nBufLen, const struct sockaddr* lpSockAddr,
@@ -77,27 +77,22 @@ public:
     static void KillSocket(SOCKET hSocket, CAsyncSocket* pSocket);
 
     // Event notification callbacks (overridable)
-    virtual void OnAccept(int nErrorCode);
-    virtual void OnClose(int nErrorCode);
-    virtual void OnConnect(int nErrorCode);
-    virtual void OnOutOfBandData(int nErrorCode);
     virtual void OnReceive(int nErrorCode);
     virtual void OnSend(int nErrorCode);
+    virtual void OnOutOfBandData(int nErrorCode);
+    virtual void OnAccept(int nErrorCode);
+    virtual void OnConnect(int nErrorCode);
+    virtual void OnClose(int nErrorCode);
 
     // Internal
     virtual int ConnectHelper(const struct sockaddr* lpSockAddr, int nSockAddrLen);
     virtual int ReceiveFromHelper(void* lpBuf, int nBufLen, struct sockaddr* lpSockAddr, int* lpSockAddrLen, int nFlags);
     virtual int SendToHelper(const void* lpBuf, int nBufLen, const struct sockaddr* lpSockAddr, int nSockAddrLen, int nFlags);
-    static void PASCAL DoCallBack(SOCKET hSocket, long lParam);
+    static void PASCAL DoCallBack(SOCKET hSocket, LPARAM lParam);
 
-protected:
+    operator SOCKET() const { return m_hSocket; }
+    static CAsyncSocket* FromHandle(SOCKET handle) { return LookupHandle(handle); }
     SOCKET m_hSocket;
-    long m_lEvent;
-    int m_nSocketType;
-    int m_bConnected;
-
-    // Padding for ABI compatibility
-    char _asyncsocket_padding[40];
 };
 
 //=============================================================================
@@ -115,42 +110,23 @@ public:
                         int* lpSockAddrLen = nullptr) override;
     virtual void Close() override;
 
-    // Blocking operations
-    int Send(const void* lpBuf, int nBufLen, int nFlags = 0);  // non-virtual, hides base
-    int Receive(void* lpBuf, int nBufLen, int nFlags = 0);
-    int SendTo(const void* lpBuf, int nBufLen, UINT nHostPort,
-               const wchar_t* lpszHostAddress = nullptr, int nFlags = 0);
-    int ReceiveFrom(void* lpBuf, int nBufLen, CString& rSocketAddress,
-                    UINT& rSocketPort, int nFlags = 0);
-
-    // Blocking mode control
-    int CancelBlockingCall();
-    int IsBlocking() const;
-
-    static void AuxQueueAdd(UINT message, SOCKET hSocket, long lParam);
+    int Send(const void* data, int length, int flags = 0) override;
+    int Receive(void* data, int length, int flags = 0) override;
+    void CancelBlockingCall();
+    BOOL IsBlocking() const { return m_pbBlocking != nullptr; }
+    static void AuxQueueAdd(UINT message, SOCKET hSocket, LPARAM lParam);
     static int ProcessAuxQueue();
     int SendChunk(const void* lpBuf, int nBufLen, int nFlags);
-    int _OpenMfcReceiveFromHelper(void* lpBuf, int nBufLen, struct sockaddr* lpSockAddr, int* lpSockAddrLen, int nFlags) {
-        return ReceiveFromHelper(lpBuf, nBufLen, lpSockAddr, lpSockAddrLen, nFlags);
-    }
-    int _OpenMfcSendToHelper(const void* lpBuf, int nBufLen, const struct sockaddr* lpSockAddr, int nSockAddrLen, int nFlags) {
-        return SendToHelper(lpBuf, nBufLen, lpSockAddr, nSockAddrLen, nFlags);
-    }
-    int _OpenMfcOnMessagePending() {
-        return OnMessagePending();
-    }
+    int m_nTimeOut;
 
 protected:
-    virtual int ConnectHelper(const struct sockaddr* lpSockAddr, int nSockAddrLen) override;
-    virtual int ReceiveFromHelper(void* lpBuf, int nBufLen, struct sockaddr* lpSockAddr, int* lpSockAddrLen, int nFlags) override;
-    virtual int SendToHelper(const void* lpBuf, int nBufLen, const struct sockaddr* lpSockAddr, int nSockAddrLen, int nFlags) override;
-    virtual int OnMessagePending();
-    int PumpMessages(UINT uStopFlag);
-
-    int m_bBlocking;
-
-protected:
-    char _socket_padding[32];
+    virtual BOOL OnMessagePending();
+    BOOL* m_pbBlocking;
+    int m_nConnectError;
+    BOOL ConnectHelper(const sockaddr* address, int size) override;
+    int ReceiveFromHelper(void* data, int length, sockaddr* address, int* size, int flags) override;
+    int SendToHelper(const void* data, int length, const sockaddr* address, int size, int flags) override;
+    virtual BOOL PumpMessages(UINT event);
 };
 
 //=============================================================================
@@ -158,12 +134,11 @@ protected:
 //=============================================================================
 class CSocketFile : public CFile {
 public:
-    // Manual RTTI (CFile doesn't derive from CObject/use DECLARE_DYNAMIC)
     static CRuntimeClass classCSocketFile;
     static CRuntimeClass* GetThisClass() { return &classCSocketFile; }
     virtual CRuntimeClass* GetRuntimeClass() const { return GetThisClass(); }
 
-    CSocketFile(CSocket* pSocket, int bArchiveCompatible = FALSE);
+    CSocketFile(CSocket* pSocket, int bArchiveCompatible = TRUE);
     virtual ~CSocketFile();
 
     virtual UINT Read(void* lpBuf, UINT nCount) override;
@@ -185,8 +160,6 @@ public:
     CSocket* m_pSocket;
     int m_bArchiveCompatible;
 
-protected:
-    char _socketfile_padding[32];
 };
 
 //=============================================================================

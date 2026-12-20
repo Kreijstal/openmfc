@@ -26,183 +26,23 @@ using namespace openmfc::detail::sockcore;
   #define MS_ABI
 #endif
 
-//=============================================================================
-// WinSock Initialization State
-//=============================================================================
-namespace openmfc { namespace detail { namespace sockcore {
-extern int g_bSocketsInitialized;
-} } }
-namespace openmfc { namespace detail { namespace sockcore {
-extern WSADATA g_wsaData;
-} } }
-
-// Simple socket handle map for LookupHandle/KillSocket/AttachHandle
-namespace openmfc { namespace detail { namespace sockcore {
-extern std::map<SOCKET, CAsyncSocket*> g_socketMap;
-} } }
-namespace openmfc { namespace detail { namespace sockcore {
-extern std::mutex g_socketMapMutex;
-} } }
-static constexpr UINT kSocketNotifyMessage = WM_USER + 0;
-static constexpr UINT kSocketDeadMessage = WM_USER + 1;
-
+namespace openmfc::detail::sockcore {
+constexpr UINT kSocketNotifyMessage = 0x0373;
+constexpr UINT kSocketDeadMessage = 0x0374;
 struct AuxSocketMessage {
     UINT message;
     SOCKET socket;
-    long lParam;
+    LPARAM lParam;
 };
-
-namespace openmfc { namespace detail { namespace sockcore {
-extern std::deque<AuxSocketMessage> g_auxQueue;
-} } }
-namespace openmfc { namespace detail { namespace sockcore {
-extern std::mutex g_auxQueueMutex;
-} } }
-
-//=============================================================================
-// AfxSocketInit (existing public export - symbol already in thunks.cpp)
-//=============================================================================
-int AfxSocketInit(WSADATA* lpwsaData);
-
-
-
-//=============================================================================
-// CAsyncSocket C++ implementation
-//=============================================================================
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-//=============================================================================
-// CSocket C++ implementation
-//=============================================================================
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-//=============================================================================
-// CSocketFile C++ implementation
-//=============================================================================
-
-// Manual CRuntimeClass definition (CFile doesn't derive from CObject)
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-//=============================================================================
-// CSocketWnd C++ implementation
-//=============================================================================
-
-
-
-
-
-//=============================================================================
-// impl_xxx Export Wrappers
-// The .def file maps MSVC_NAME=impl_xxx for each symbol below.
-// Symbols marked with "// Symbol:" are counted as real by gen_manifest.py.
-//=============================================================================
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
+struct SocketState {
+    HWND window = nullptr;
+    std::map<SOCKET, CAsyncSocket*> live;
+    std::map<SOCKET, CAsyncSocket*> dead;
+    std::deque<AuxSocketMessage> pending;
+    bool dispatching = false;
+};
+SocketState& State();
+HWND SocketWindow();
+void ReleaseWindow();
+void Dispatch(UINT message, SOCKET socket, LPARAM param);
+}
