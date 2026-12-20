@@ -929,12 +929,12 @@ public:
     int OnCharToItem(UINT p0, CListBox* p1, UINT p2);
     int OnCompareItem(int p0, COMPAREITEMSTRUCT* p1);
     HBRUSH OnCtlColor(CDC* p0, void* p1, UINT p2);
-    int OnDeleteItem(int p0, DELETEITEMSTRUCT* p1);
+    void OnDeleteItem(int p0, DELETEITEMSTRUCT* p1);
     void OnDestroy();
     void OnDevModeChange(wchar_t* device);
     void OnDisplayChange(UINT p0, int p1, int p2);
     LONGLONG OnDragList(ULONGLONG p0, LONGLONG p1);
-    int OnDrawItem(int p0, DRAWITEMSTRUCT* p1);
+    void OnDrawItem(int p0, DRAWITEMSTRUCT* p1);
     void OnEnterIdle(UINT p0, void* p1);
     LRESULT OnGesture(WPARAM wparam,LPARAM lparam);
     int OnGesturePan(void* p0, CPoint p1);
@@ -953,7 +953,7 @@ public:
     LONGLONG OnNTCtlColor(ULONGLONG p0, LONGLONG p1);
     void OnNcDestroy();
     void OnPaint();
-    int OnParentNotify(UINT p0, LONGLONG p1);
+    void OnParentNotify(UINT p0, LONGLONG p1);
     void OnSetFocus(void* p0);
     void OnSettingChange(UINT p0, const WCHAR* p1);
     void OnSysColorChange();
@@ -2976,11 +2976,20 @@ class CListBox : public CWnd {
     DECLARE_DYNAMIC(CListBox)
 public:
     CListBox() = default;
-    virtual ~CListBox() = default;
+    ~CListBox() override = default;
 
-    int Create(DWORD dwStyle, const struct tagRECT& rect, CWnd* pParentWnd, unsigned int nID) {
+    virtual int Create(DWORD dwStyle, const struct tagRECT& rect, CWnd* pParentWnd, unsigned int nID) {
         return CWnd::Create(L"LISTBOX", L"", dwStyle, rect, pParentWnd, nID);
     }
+
+    // SDK slots 92..97. Owner-draw hooks are empty on a plain CListBox.
+    virtual void DrawItem(DRAWITEMSTRUCT*) {}
+    virtual void MeasureItem(MEASUREITEMSTRUCT*) {}
+    virtual int CompareItem(COMPAREITEMSTRUCT*) { return 0; }
+    virtual void DeleteItem(DELETEITEMSTRUCT*) {}
+    virtual int VKeyToItem(UINT, UINT) { return static_cast<int>(Default()); }
+    virtual int CharToItem(UINT, UINT) { return static_cast<int>(Default()); }
+    BOOL OnChildNotify(UINT, WPARAM, LPARAM, LRESULT*) override;
 
     int GetCount() const {
         return m_hWnd ? (int)::SendMessageW(m_hWnd, LB_GETCOUNT, 0, 0) : 0;

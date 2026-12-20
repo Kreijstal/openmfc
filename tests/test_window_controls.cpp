@@ -108,6 +108,47 @@ struct StringMap : CMapStringToPtr {
     }
 };
 
+struct OwnerList : CListBox {
+    int draws = 0;
+    int removed = 0;
+    void DrawItem(DRAWITEMSTRUCT* item) override { ++draws; }
+    void MeasureItem(MEASUREITEMSTRUCT* item) override { item->itemHeight = 37; }
+    int CompareItem(COMPAREITEMSTRUCT* item) override { return item->itemData1 == 8 ? -1 : 1; }
+    void DeleteItem(DELETEITEMSTRUCT* item) override { ++removed; }
+    int CharToItem(UINT letter, UINT index) override { return int(letter + index); }
+    int VKeyToItem(UINT code, UINT index) override { return int(code * 2 + index); }
+};
+
+void checkOwnerDraw(CWnd& parent, CWnd& panel) {
+    OwnerList box;
+    CHECK(box.Create(WS_CHILD | LBS_OWNERDRAWFIXED | LBS_HASSTRINGS, CRect(0, 0, 80, 35), &panel, 455));
+    CHECK(parent.GetDescendantWindow(455, TRUE) == &box);
+    MEASUREITEMSTRUCT measure{ODT_LISTBOX, 455};
+    parent.SendMessage(WM_MEASUREITEM, 455, reinterpret_cast<LPARAM>(&measure));
+    CHECK(measure.itemHeight == 37);
+    DRAWITEMSTRUCT draw{};
+    draw.CtlType = ODT_LISTBOX;
+    draw.CtlID = 455;
+    draw.hwndItem = box.m_hWnd;
+    draw.itemData = 7;
+    panel.SendMessage(WM_DRAWITEM, 455, reinterpret_cast<LPARAM>(&draw));
+    CHECK(box.draws == 1);
+    COMPAREITEMSTRUCT compare{};
+    compare.CtlType = ODT_LISTBOX;
+    compare.CtlID = 455;
+    compare.hwndItem = box.m_hWnd;
+    compare.itemData1 = 8;
+    CHECK(int(panel.SendMessage(WM_COMPAREITEM, 455, reinterpret_cast<LPARAM>(&compare))) == -1);
+    DELETEITEMSTRUCT remove{ODT_LISTBOX, 455, 0, box.m_hWnd};
+    panel.SendMessage(WM_DELETEITEM, 455, reinterpret_cast<LPARAM>(&remove));
+    CHECK(box.removed == 1);
+    auto handle = reinterpret_cast<LPARAM>(box.m_hWnd);
+    CHECK(panel.SendMessage(WM_CHARTOITEM, MAKEWPARAM(12, 4), handle) == 16);
+    CHECK(panel.SendMessage(WM_VKEYTOITEM, MAKEWPARAM(12, 4), handle) == 28);
+    CHECK(box.DestroyWindow());
+    CHECK(!parent.GetDescendantWindow(455, TRUE));
+}
+
 struct Tip : CToolTipCtrl {
     INT_PTR strings() const { return m_mapString.GetCount(); }
 };
@@ -200,6 +241,7 @@ int main() {
     StringMap().check();
     checkTips(frame, frame.child);
     checkHitTest(frame);
+    checkOwnerDraw(frame, frame.child);
     gestures(frame);
     noSite(frame);
     CHECK(zero.UnsubclassWindow() == nested && !zero.GetSafeHwnd());

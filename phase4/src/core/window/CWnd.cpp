@@ -491,14 +491,7 @@ extern "C" int MS_ABI impl__GetWindowTextLengthW_CWnd__QEBAHXZ(const CWnd* pThis
 // Symbol: ?GetDescendantWindow@CWnd@@SAPEAV1@PEAUHWND__@@HH@Z
 extern "C" CWnd* MS_ABI impl__GetDescendantWindow_CWnd__SAPEAV1_PEAUHWND____HH_Z(
     HWND hWnd, int nID, int bOnlyPerm) {
-    HWND hChild = hWnd ? ::GetDlgItem(hWnd, nID) : nullptr;
-    if (!hChild) {
-        return nullptr;
-    }
-    if (bOnlyPerm) {
-        return impl__FromHandlePermanent_CWnd__SAPEAV1_PEAUHWND_____Z(hChild);
-    }
-    return CWnd::FromHandle(hChild);
+    return static_cast<CWnd*>(CWnd::GetDescendantWindow(hWnd, nID, bOnlyPerm));
 }
 // Symbol: ?CreateControl@CWnd@@QEAAHAEBU_GUID@@PEB_WKAEBUtagRECT@@PEAV1@IPEAVCFile@@HPEA_W@Z
 extern "C" int MS_ABI impl__CreateControl_CWnd__QEAAHAEBU_GUID__PEB_WKAEBUtagRECT__PEAV1_IPEAVCFile__HPEA_W_Z(
@@ -693,17 +686,20 @@ CObject* CWnd::CreateObject()
 {
     return new(std::nothrow) CWnd();
 }
-void* CWnd::GetDescendantWindow(HWND p0, int p1, int p2)
-{
-    if (!p0 || p1 == 0) {
-        return p2 ? impl__FromHandlePermanent_CWnd__SAPEAV1_PEAUHWND_____Z(p0) : CWnd::FromHandle(p0);
+void* CWnd::GetDescendantWindow(HWND parent, int id, int permanent) {
+    if (!parent) return nullptr;
+    HWND match = ::GetDlgItem(parent, id);
+    if (match) {
+        if (::GetWindow(match, GW_CHILD))
+            if (auto* nested = GetDescendantWindow(match, id, permanent)) return nested;
+        if (!permanent) return CWnd::FromHandle(match);
+        if (auto* child = impl__FromHandlePermanent_CWnd__SAPEAV1_PEAUHWND_____Z(match)) return child;
     }
-
-    HWND hDesc = ::GetDlgItem(p0, p1);
-    if (!hDesc) {
-        return nullptr;
+    for (HWND item = ::GetWindow(parent, GW_CHILD); item; item = ::GetWindow(item, GW_HWNDNEXT)) {
+        if (item != match)
+            if (auto* nested = GetDescendantWindow(item, id, permanent)) return nested;
     }
-    return p2 ? impl__FromHandlePermanent_CWnd__SAPEAV1_PEAUHWND_____Z(hDesc) : CWnd::FromHandle(hDesc);
+    return nullptr;
 }
 int CWnd::GrayCtlColor(HDC p0, HWND p1, UINT p2, HBRUSH p3, DWORD p4)
 {
@@ -1395,20 +1391,10 @@ LONGLONG CWnd::OnActivateTopLevel(ULONGLONG p0, LONGLONG p1)
     }
     return 0;
 }
-int CWnd::OnCharToItem(UINT p0, CListBox* p1, UINT p2)
-{
-    if (!p1 || !p1->m_hWnd) {
-        return -1;
-    }
-
-    wchar_t ch[2] = { static_cast<wchar_t>(p0), 0 };
-    int start = static_cast<int>(p2);
-    if (start < -1) {
-        start = -1;
-    }
-
-    LRESULT result = ::SendMessageW(p1->m_hWnd, LB_SELECTSTRING, static_cast<WPARAM>(start), reinterpret_cast<LPARAM>(ch));
-    return static_cast<int>(result);
+int CWnd::OnCharToItem(UINT, CListBox* list, UINT) {
+    LRESULT result{};
+    if (list && list->SendChildNotifyLastMsg(&result)) return static_cast<int>(result);
+    return static_cast<int>(Default());
 }
 int CWnd::OnChildNotify(UINT p0, ULONGLONG p1, LONGLONG p2, LONGLONG* p3)
 {
@@ -1428,23 +1414,10 @@ int CWnd::OnChildNotify(UINT p0, ULONGLONG p1, LONGLONG p2, LONGLONG* p3)
 
     return 0;
 }
-int CWnd::OnCompareItem(int p0, COMPAREITEMSTRUCT* p1)
-{
-    (void)p0;
-    if (!p1 || !m_hWnd) {
-        return 0;
-    }
-
-    if (p1->itemData1 == p1->itemData2) {
-        return 0;
-    }
-    if (p1->itemData1 > p1->itemData2) {
-        return 1;
-    }
-    if (p1->itemData1 < p1->itemData2) {
-        return -1;
-    }
-    return 0;
+int CWnd::OnCompareItem(int, COMPAREITEMSTRUCT* item) {
+    LRESULT result{};
+    if (item && ReflectLastMsg(item->hwndItem, &result)) return static_cast<int>(result);
+    return static_cast<int>(Default());
 }
 HBRUSH CWnd::OnCtlColor(CDC* p0, void* p1, UINT p2)
 {
@@ -1478,19 +1451,8 @@ HBRUSH CWnd::OnCtlColor(CDC* p0, void* p1, UINT p2)
             return ::GetSysColorBrush(COLOR_WINDOW);
     }
 }
-int CWnd::OnDeleteItem(int p0, DELETEITEMSTRUCT* p1)
-{
-    (void)p0;
-    if (!p1) {
-        return 0;
-    }
-    // No action if the item data is not a heap-allocated pointer. We keep this
-    // lightweight by not guessing ownership and only cleaning up if p1 explicitly
-    // marks an item as dynamic data.
-    if (p1->itemData) {
-        return 1;
-    }
-    return 0;
+void CWnd::OnDeleteItem(int, DELETEITEMSTRUCT* item) {
+    if (!item || !ReflectLastMsg(item->hwndItem, nullptr)) Default();
 }
 namespace {
 void ForwardSettingsMessage(CWnd* wnd) {
@@ -1568,34 +1530,16 @@ LONGLONG CWnd::OnDragList(ULONGLONG p0, LONGLONG p1)
     ::InvalidateRect(hList, nullptr, TRUE);
     return 1;
 }
-int CWnd::OnDrawItem(int p0, DRAWITEMSTRUCT* p1)
-{
-    (void)p0;
-    if (!p1 || !p1->hDC) {
-        return 0;
+void CWnd::OnDrawItem(int, DRAWITEMSTRUCT* item) {
+    if (item && item->CtlType == ODT_MENU) {
+        if (auto* menu = CMenu::FromHandlePermanent(reinterpret_cast<HMENU>(item->hwndItem))) {
+            menu->DrawItem(item);
+            return;
+        }
+    } else if (item && ReflectLastMsg(item->hwndItem, nullptr)) {
+        return;
     }
-
-    HDC hdc = p1->hDC;
-    RECT rc = p1->rcItem;
-    const WCHAR* label = reinterpret_cast<const WCHAR*>(p1->itemData);
-    if (!label) {
-        label = L"";
-    }
-
-    COLORREF textColor = (p1->itemState & ODS_SELECTED) ? GetSysColor(COLOR_HIGHLIGHTTEXT) : GetSysColor(COLOR_WINDOWTEXT);
-    COLORREF backColor = (p1->itemState & ODS_SELECTED) ? GetSysColor(COLOR_HIGHLIGHT) : GetSysColor(COLOR_WINDOW);
-    ::SetTextColor(hdc, textColor);
-    ::SetBkColor(hdc, backColor);
-    HBRUSH hBg = ::CreateSolidBrush(backColor);
-    if (hBg) {
-        ::FillRect(hdc, &rc, hBg);
-        ::DeleteObject(hBg);
-    }
-    ::ExtTextOutW(hdc, rc.left + 2, rc.top + 1, 0, &rc, label, static_cast<UINT>(lstrlenW(label)), nullptr);
-    if (p1->itemState & ODS_FOCUS) {
-        ::DrawFocusRect(hdc, &rc);
-    }
-    return 1;
+    Default();
 }
 void CWnd::OnEnterIdle(UINT p0, void* p1)
 {
@@ -1800,13 +1744,38 @@ void CWnd::OnHelpUsing()
 {
     OnHelp();
 }
-void CWnd::OnMeasureItem(int p0, MEASUREITEMSTRUCT* p1)
-{
-    if (!p1) {
-        return;
+namespace {
+CMenu* FindMeasureMenu(HMENU menu, UINT item) {
+    for (int i = 0, n = ::GetMenuItemCount(menu); i < n; ++i) {
+        if (HMENU nested = ::GetSubMenu(menu, i)) {
+            if (static_cast<UINT>(reinterpret_cast<UINT_PTR>(nested)) == item)
+                return CMenu::FromHandlePermanent(menu);
+            if (auto* match = FindMeasureMenu(nested, item)) return match;
+        } else if (::GetMenuItemID(menu, i) == item) {
+            return CMenu::FromHandlePermanent(menu);
+        }
     }
-    p1->itemWidth = p0;
-    p1->itemHeight = 16;
+    return nullptr;
+}
+}
+
+void CWnd::OnMeasureItem(int id, MEASUREITEMSTRUCT* item) {
+    if (item && item->CtlType == ODT_MENU) {
+        auto* state = AfxGetThreadState();
+        HMENU handle = state && state->m_hTrackingWindow == m_hWnd ? state->m_hTrackingMenu : nullptr;
+        if (!handle) {
+            if (auto* menu = GetMenu()) handle = menu->GetSafeHmenu();
+        }
+        if (handle) {
+            if (auto* owner = FindMeasureMenu(handle, item->itemID)) {
+                owner->MeasureItem(item);
+                return;
+            }
+        }
+    } else if (auto* child = static_cast<CWnd*>(GetDescendantWindow(m_hWnd, id, TRUE))) {
+        if (child->SendChildNotifyLastMsg(nullptr)) return;
+    }
+    Default();
 }
 LONGLONG CWnd::OnNTCtlColor(ULONGLONG p0, LONGLONG p1)
 {
@@ -1821,12 +1790,9 @@ LONGLONG CWnd::OnNTCtlColor(ULONGLONG p0, LONGLONG p1)
 
     return static_cast<LONGLONG>(reinterpret_cast<LONG_PTR>(::GetSysColorBrush(COLOR_WINDOW)));
 }
-int CWnd::OnParentNotify(UINT p0, LONGLONG p1)
-{
-    if (!m_hWnd) {
-        return 0;
-    }
-    return static_cast<int>(::SendMessageW(m_hWnd, p0, static_cast<WPARAM>(p1), static_cast<LPARAM>(p1)));
+void CWnd::OnParentNotify(UINT message, LONGLONG child) {
+    if (LOWORD(message) != WM_CREATE || !ReflectLastMsg(reinterpret_cast<HWND>(child), nullptr))
+        Default();
 }
 void CWnd::OnSetFocus(void*) { Default(); }
 
@@ -1868,41 +1834,10 @@ int CWnd::OnTouchInputs(ULONGLONG p0, ULONGLONG p1, TOUCHINPUT* p2, UINT p3)
     }
     return static_cast<int>(p3);
 }
-int CWnd::OnVKeyToItem(UINT p0, CListBox* p1, UINT p2)
-{
-    if (!p1 || !p1->m_hWnd) {
-        return -1;
-    }
-
-    int itemCount = static_cast<int>(::SendMessageW(p1->m_hWnd, LB_GETCOUNT, 0, 0));
-    if (itemCount <= 0) {
-        return -1;
-    }
-
-    int current = static_cast<int>(p2);
-    if (p0 == VK_UP) {
-        return current > 0 ? current - 1 : -1;
-    }
-    if (p0 == VK_DOWN) {
-        return (current + 1 < itemCount) ? current + 1 : -1;
-    }
-    if (p0 == VK_HOME) {
-        return itemCount > 0 ? 0 : -1;
-    }
-    if (p0 == VK_END) {
-        return itemCount > 0 ? itemCount - 1 : -1;
-    }
-
-    UINT mapped = ::MapVirtualKeyW(p0, MAPVK_VK_TO_CHAR);
-    if (!mapped || mapped == 0xFF) {
-        return -1;
-    }
-
-    wchar_t keyText[2] = { static_cast<wchar_t>(mapped & 0xFFFF), 0 };
-    if (!keyText[0]) {
-        return -1;
-    }
-    return static_cast<int>(::SendMessageW(p1->m_hWnd, LB_FINDSTRING, current, reinterpret_cast<LPARAM>(keyText)));
+int CWnd::OnVKeyToItem(UINT, CListBox* list, UINT) {
+    LRESULT result{};
+    if (list && list->SendChildNotifyLastMsg(&result)) return static_cast<int>(result);
+    return static_cast<int>(Default());
 }
 void CWnd::OnVScroll(UINT, UINT, CScrollBar* scrollbar) {
     if (!scrollbar || !scrollbar->SendChildNotifyLastMsg(nullptr)) Default();
