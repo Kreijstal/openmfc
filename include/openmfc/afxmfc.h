@@ -3338,7 +3338,43 @@ protected:
 
 class CMFCRibbonButtonsGroup : public CMFCRibbonBaseElement { DECLARE_DYNAMIC(CMFCRibbonButtonsGroup) public: CMFCRibbonButtonsGroup(); virtual ~CMFCRibbonButtonsGroup(); char _pad[32]; };
 class CMFCRibbonCaptionButton : public CMFCRibbonBaseElement { DECLARE_DYNAMIC(CMFCRibbonCaptionButton) public: CMFCRibbonCaptionButton(); virtual ~CMFCRibbonCaptionButton(); char _pad[32]; };
-class CMFCRibbonCategoryScroll : public CMFCRibbonBaseElement { DECLARE_DYNAMIC(CMFCRibbonCategoryScroll) public: CMFCRibbonCategoryScroll(); virtual ~CMFCRibbonCategoryScroll(); char _pad[32]; };
+class CMFCRibbonCategoryScroll : public CMFCRibbonButton {
+    DECLARE_DYNAMIC(CMFCRibbonCategoryScroll)
+public:
+    CMFCRibbonCategoryScroll();
+    ~CMFCRibbonCategoryScroll() override;
+    void SetParentCategory(CMFCRibbonCategory* category) override;
+    void SetBounds(RECT bounds);
+    void SetHot(BOOL hot);
+
+    BYTE beforeRect[0xc8 - sizeof(CMFCRibbonButton)]{};
+    RECT rect{};
+    CMFCRibbonBar* ribbon = nullptr;
+    CMFCRibbonCategory* category = nullptr;
+    BYTE beforeRow[0x11c - 0xe8]{};
+    int row = -1;
+    BYTE beforeHighlight[0x13c - 0x120]{};
+    BOOL highlighted = FALSE;
+    BYTE beforeVisibility[0x15c - 0x140]{};
+    BOOL visible = TRUE;
+    BYTE beforeDefaultIcon[0x168 - 0x160]{};
+    BOOL drawDefaultIcon = TRUE;
+    BYTE beforeTooltips[0x174 - 0x16c]{};
+    BOOL updateTooltip = TRUE;
+    BOOL showShortcut = TRUE;
+    BYTE beforeMargin[0x190 - 0x17c]{};
+    CSize margin{3, 3};
+    BYTE beforeImages[0x1b8 - 0x198]{};
+    int smallImage = -1;
+    int largeImage = -1;
+    int arrowMargin = 2;
+    int textOffset = 0;
+    int wrapIndex = -1;
+    BYTE beforeDefaultCommand[0x1ec - 0x1cc]{};
+    BOOL defaultCommand = TRUE;
+    BYTE beforeDirection[0x270 - 0x1f0]{};
+    BOOL left = FALSE;
+};
 class CMFCRibbonTab : public CMFCRibbonBaseElement { DECLARE_DYNAMIC(CMFCRibbonTab) public: CMFCRibbonTab(); virtual ~CMFCRibbonTab(); char _pad[32]; };
 class CMFCRibbonContextCaption : public CObject { DECLARE_DYNAMIC(CMFCRibbonContextCaption) public: CMFCRibbonContextCaption(); virtual ~CMFCRibbonContextCaption(); char _pad[32]; };
 class CMFCAutoHideBar : public CPane {

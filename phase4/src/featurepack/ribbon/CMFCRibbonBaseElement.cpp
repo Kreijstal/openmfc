@@ -10,6 +10,7 @@
 #include "detail/RibbonDrawSupport.h"
 #include "detail/RibbonAccessible.h"
 #include "detail/RibbonCategoryLayout.h"
+#include "detail/CRibbonCategoryScrollSupport.h"
 #include "detail/RibbonInput.h"
 #include "detail/RibbonGallery.h"
 #include "detail/RibbonMainPanel.h"
@@ -899,6 +900,8 @@ void DoubleClick(CMFCRibbonBaseElement* element, CPoint point) {
 bool RepeatDelay(CMFCRibbonBaseElement* element, int& delay) {
     if (!element) return false;
     if (!IsOwnObject(element)) return VSlot<BOOL (*)(void*, int*)>(element, 0x2a8)(element, &delay) != FALSE;
+    if (IsKindOf(element, "CMFCRibbonCategoryScroll"))
+        return true;
     if (IsKindOf(element, "CMFCRibbonSlider"))
         return impl__IsAutoRepeatMode_CMFCRibbonSlider__MEBAHAEAH_Z(static_cast<CMFCRibbonSlider*>(element), &delay) != FALSE;
     if (IsKindOf(element, "CMFCRibbonGalleryIcon"))
@@ -910,6 +913,8 @@ bool RepeatDelay(CMFCRibbonBaseElement* element, int& delay) {
 bool Repeat(CMFCRibbonBaseElement* element) {
     if (!element || State(element).bIsDisabled) return false;
     if (!IsOwnObject(element)) return VSlot<BOOL (*)(void*)>(element, 0x2b0)(element) != FALSE;
+    if (IsKindOf(element, "CMFCRibbonCategoryScroll"))
+        return impl__OnAutoRepeat_CRibbonCategoryScroll__EEAAHXZ(static_cast<CMFCRibbonCategoryScroll*>(element)) != FALSE;
     if (IsKindOf(element, "CMFCRibbonSlider"))
         return impl__OnAutoRepeat_CMFCRibbonSlider__MEAAHXZ(static_cast<CMFCRibbonSlider*>(element)) != FALSE;
     if (IsKindOf(element, "CMFCRibbonGalleryIcon"))

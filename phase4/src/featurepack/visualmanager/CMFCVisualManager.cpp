@@ -4,7 +4,6 @@
 #define OPENMFC_APPCORE_IMPL
 
 #include "detail/VisualManagerDrawing.h"
-#include "detail/CRibbonCategoryScrollSupport.h"
 #include <uxtheme.h>
 #include <vssym32.h>
 #include "detail/RibbonElementSideState.h"
@@ -2389,16 +2388,15 @@ COLORREF DrawRibbon(CDC* dc, const void* element, RibbonPart part, const CRect* 
     if (!hdc || !element) return CLR_INVALID;
     CRect rect;
     bool pressed = false, checked = false, highlighted = false, disabled = false, menu = false, left = false;
-    if (part == RibbonPart::Scroll && static_cast<const S_Cribboncategoryscroll*>(element)->vfptr ==
-            static_cast<const void*>(g_CRibbonCategoryScroll_vtbl)) {
-        const auto* scroll = static_cast<const S_Cribboncategoryscroll*>(element);
-        const auto* bytes = static_cast<const BYTE*>(element);
-        static_assert(offsetof(S_Cribboncategoryscroll, m_bIsLeft) == 0x270);
-        std::memcpy(&rect, bytes + 0xc8, sizeof(rect));
-        BOOL hot = FALSE;
-        std::memcpy(&hot, bytes + 0x13c, sizeof(hot));
-        highlighted = hot != FALSE;
-        left = scroll->m_bIsLeft != FALSE;
+    if (part == RibbonPart::Scroll) {
+        const auto* scroll = static_cast<const CMFCRibbonCategoryScroll*>(element);
+        rect = scroll->rect;
+        highlighted = scroll->highlighted != FALSE;
+        left = scroll->left != FALSE;
+        if (const auto* state = openmfc::ribbon_side::Find(scroll)) {
+            pressed = state->bIsPressed != FALSE;
+            disabled = state->bIsDisabled != FALSE;
+        }
     } else {
         std::lock_guard<std::recursive_mutex> lock(openmfc::ribbon_side::Mutex());
         const auto* state = openmfc::ribbon_side::Find(element);

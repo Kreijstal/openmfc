@@ -359,6 +359,37 @@ void CheckQuickAccess(BYTE* bar) {
     CHECK(commands.count == 0 && !commands.blocks);
 }
 
+void CheckCategoryScroll(BYTE* menu, void* category) {
+    auto layout = method<void(void*)>("?AdjustLocations@CMFCRibbonPanelMenuBar@@UEAAXXZ");
+    auto hit = method<void*(void*, POINT)>(
+        "?HitTestScrollButtons@CMFCRibbonCategory@@QEBAPEAVCMFCRibbonBaseElement@@VCPoint@@@Z");
+    auto move = method<void(void*, POINT)>("?OnMouseMove@CRibbonCategoryScroll@@EEAAXVCPoint@@@Z");
+    auto repeat = method<int(void*)>("?OnAutoRepeat@CRibbonCategoryScroll@@EEAAHXZ");
+    auto popup = ::CreateWindowExW(0, L"STATIC", L"", WS_POPUP, 0, 0, 24, 90, nullptr, nullptr, nullptr, nullptr);
+    CHECK(popup);
+    std::memcpy(menu + 0x40, &popup, sizeof popup);
+    layout(menu);
+    auto* right = hit(category, {21, 20});
+    CHECK(right && field<void*>(right, 0xe0) == category && !field<BOOL>(right, 0x270));
+    CHECK(!hit(category, {1, 20}));
+    move(right, {21, 20});
+    CHECK(field<BOOL>(right, 0x13c));
+    move(right, {2, 20});
+    CHECK(!field<BOOL>(right, 0x13c));
+    CHECK(repeat(right));
+    auto* left = hit(category, {1, 20});
+    CHECK(left && field<BOOL>(left, 0x270));
+    alignas(8) BYTE temporary[0x278]{};
+    CHECK(method<void*(void*)>("??0CRibbonCategoryScroll@@AEAA@XZ")(temporary) == temporary);
+    method<void(void*, void*)>("?CopyFrom@CRibbonCategoryScroll@@EEAAXAEBVCMFCRibbonBaseElement@@@Z")(temporary, left);
+    CHECK(field<BOOL>(temporary, 0x270));
+    method<void(void*)>("??1CMFCRibbonButton@@UEAA@XZ")(temporary);
+    CHECK(repeat(left));
+    CHECK(!hit(category, {1, 20}) && !repeat(left));
+    std::memset(menu + 0x40, 0, sizeof popup);
+    ::DestroyWindow(popup);
+}
+
 void CheckCategory(void* bar, void* category) {
     auto create = method<void*()>("?CreateObject@CMFCRibbonButton@@SAPEAVCObject@@XZ");
     auto setID = method<void(void*, UINT)>("?SetID@CMFCRibbonBaseElement@@UEAAXI@Z");
@@ -415,6 +446,7 @@ void CheckCategory(void* bar, void* category) {
     CHECK(copy && copy != category);
     CHECK(find(copy, 955, FALSE) && find(copy, 955, FALSE) != extra);
     CHECK(find(copy, 103, TRUE) && find(copy, 103, TRUE) != find(category, 103, TRUE));
+    CheckCategoryScroll(popupMenu + 0x19c8, copy);
     freeMenu(popupMenu);
     CHECK(find(category, 955, FALSE) == extra);
 }
