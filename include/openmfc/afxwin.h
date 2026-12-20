@@ -1771,7 +1771,7 @@ protected:
 
 // CWinApp constructor is in appcore.cpp
 
-#if !defined(OPENMFC_APPCORE_IMPL) && !defined(_AFXDLL)
+#if !defined(OPENMFC_APPCORE_IMPL) && !defined(OPENMFC_EXPORTS) && !defined(_AFXDLL)
 inline int CWinApp::InitApplication() { return 1; }
 inline BOOL CWinApp::InitInstance() { return TRUE; }
 inline int CWinApp::ExitInstance() { return CWinThread::ExitInstance(); }
@@ -1799,7 +1799,7 @@ inline CWinApp* AFXAPI AfxGetApp() {
 // These functions are not all exported MFC symbols in the ordinal mapping.
 // Consumers keep lightweight inline helpers while the DLL implementation uses
 // source-backed state internally.
-#ifndef OPENMFC_APPCORE_IMPL
+#if !defined(OPENMFC_APPCORE_IMPL) && !defined(OPENMFC_EXPORTS)
 inline HINSTANCE AFXAPI AfxGetInstanceHandle() {
     return *reinterpret_cast<HINSTANCE*>(reinterpret_cast<BYTE*>(impl__AfxGetModuleState__YAPEAVAFX_MODULE_STATE__XZ())+0x10);
 }
@@ -4255,7 +4255,7 @@ protected:
 
 // CCmdTarget and CWinThread implementations
 // Guard against redefinition when linking with appcore.cpp
-#ifndef OPENMFC_APPCORE_IMPL
+#if !defined(OPENMFC_APPCORE_IMPL) && !defined(OPENMFC_EXPORTS)
 inline CCmdTarget::~CCmdTarget() {}
 inline int CCmdTarget::OnCmdMsg(unsigned int, int, void*, AFX_CMDHANDLERINFO*) { return 0; }
 inline const AFX_MSGMAP* CCmdTarget::GetMessageMap() const { return nullptr; }

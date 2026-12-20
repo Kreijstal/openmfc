@@ -7,7 +7,9 @@
 #define MS_ABI
 #endif
 extern "C" void MS_ABI impl__AfxThrowInvalidArgException__YAXXZ();
+#ifndef OPENMFC_EXPORTS
 void AFXAPI AfxThrowInvalidArgException() {impl__AfxThrowInvalidArgException__YAXXZ();}
+#endif
 // Symbol: ?IsDerivedFrom@CRuntimeClass@@QEBAHPEBU1@@Z
 extern "C" BOOL MS_ABI impl__IsDerivedFrom_CRuntimeClass__QEBAHPEBU1__Z(const CRuntimeClass* self,const CRuntimeClass* base) {
     if(!self || !base)impl__AfxThrowInvalidArgException__YAXXZ();

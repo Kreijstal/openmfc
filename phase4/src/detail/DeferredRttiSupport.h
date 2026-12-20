@@ -46,16 +46,11 @@ namespace openmfc { namespace detail { namespace deferredrtti {
 CRuntimeClass* AFXAPI gb_CMFCToolTipCtrl();
 } } }
 
-// m_lpszClassName, m_nObjectSize, m_wSchema, m_pfnCreateObject, m_pfnGetBaseClass,
-// m_pNextClass(null), m_pNextClass(null).
-#define DEF_DESC(Cls, Size, Schema, GB) \
-    CRuntimeClass class##Cls = { #Cls, (Size), (Schema), nullptr, GB, nullptr, nullptr }
-DEF_DESC(CGopherFile, 152, 0xFFFF, gb_CGopherFile);
-DEF_DESC(CMFCHeaderCtrl, 320, 0xFFFF, gb_CMFCHeaderCtrl);
-DEF_DESC(CMFCOutlookBar, 1384, 0x00000001, gb_CMFCOutlookBar);
-DEF_DESC(CMFCOutlookBarPaneAdapter, 1280, 0x80000002, gb_CMFCOutlookBarPaneAdapter);
-DEF_DESC(CMFCToolTipCtrl, 424, 0xFFFF, gb_CMFCToolTipCtrl);
-#undef DEF_DESC
+extern CRuntimeClass classCGopherFile;
+extern CRuntimeClass classCMFCHeaderCtrl;
+extern CRuntimeClass classCMFCOutlookBar;
+extern CRuntimeClass classCMFCOutlookBarPaneAdapter;
+extern CRuntimeClass classCMFCToolTipCtrl;
 
 #define DEF_GETTERS(Cls, GT, GRC) \
     extern "C" CRuntimeClass* MS_ABI GT() { return &class##Cls; } \

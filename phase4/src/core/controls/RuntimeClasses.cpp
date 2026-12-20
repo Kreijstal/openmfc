@@ -164,7 +164,6 @@ CC2_DESC(CStatusBarCtrl, CWnd,    232);
 CC2_DESC(CToolBarCtrl,   CWnd,    232);
 CC2_DESC(CRichEditCtrl,  CWnd,    232);
 CC2_DESC(CSplitButton,   CButton, 248);
-CC2_DESC(CTabView,       CView,   15880);
 #undef CC2_DESC
 
 
@@ -227,9 +226,6 @@ CC2_DESC(CTabView,       CView,   15880);
 
 VDC_DESC(CDateTimeCtrl,       CWnd,        232);
 VDC_DESC(CBitmapButton,       CButton,     296);
-VDC_DESC(CCtrlView,           CView,       264);
-VDC_DESC(CCommonDialog,       CDialog,     304);
-VDC_DESC(CFolderPickerDialog, CFileDialog, 1424);
 #undef VDC_DESC
 
 
