@@ -342,13 +342,6 @@ bool ri_array_add_ptr(RI_Array& a, void* p) {
     return true;
 }
 
-// pElement->Read(rParser) -- retail dispatches through vtable slot 1 of the
-// element.  Deviation (1) leaves no vtable to dispatch through, so this file
-// dispatches on XBase::m_ElementType instead.  Every object that reaches this
-// switch was created by XBase/XElement::CreateFromType below, whose
-// constructors store exactly these type codes, so the two dispatches agree for
-// everything this DLL builds; a client-derived XElement subclass with an
-// overridden Read is the one case they would not.
 int ri_element_write(void* elem, void* parser);
 int ri_element_read(void* elem, void* parser) {
     using Method = int (MS_ABI*)(void*, void*);
@@ -2171,12 +2164,6 @@ extern "C" void* MS_ABI impl__CreateFromType_XElement_CMFCRibbonInfo__SAPEAV12_W
     //   0x88, 9 Label 0x88, 10 Edit 0xa8, 11 ComboBox 0xe8, 12 ComboBox_Font
     //   0xf0, 13 Slider 0x68, 14 Progress 0x68, 15 Separator 0x58, 16 Group
     //   0x230; anything else returns NULL.
-    // DEVIATION for e_TypeProgress (14): XElementProgressBar's constructor is
-    // not defined in this file -- featurepack/ribbon/Thunks.cpp owns
-    // ??0XElementProgressBar@CMFCRibbonInfo@@QEAA@XZ and its body is a no-op
-    // that initialises nothing -- so a 0x68-byte block run through it would be
-    // an uninitialised element with no type code.  NULL is returned for 14
-    // instead until that constructor is real.
     std::size_t size = 0;
     RI_CtorFn ctor = nullptr;
     switch (type) {
@@ -3619,6 +3606,19 @@ void AddString(RI_Array& items, const CString& value) {
     const auto index = ri_array_append_slot(items, sizeof(CString));
     if (index < 0) throw std::bad_alloc();
     new (static_cast<CString*>(items.m_pData) + index) CString(value);
+}
+
+void AddGalleryGroup(RI_XElementButtonGallery& gallery, const CString& name, int count) {
+    auto* group = static_cast<RI_XGalleryGroup*>(impl___2_YAPEAX_K_Z(sizeof(RI_XGalleryGroup)));
+    if (!group) throw std::bad_alloc();
+    impl___0XGalleryGroup_XElementButtonGallery_CMFCRibbonInfo__QEAA_XZ(group);
+    if (!ri_array_add_ptr(gallery.m_arGroups, group)) {
+        impl___1XGalleryGroup_XElementButtonGallery_CMFCRibbonInfo__QEAA_XZ(group);
+        impl___3_YAXPEAX_Z(group);
+        throw std::bad_alloc();
+    }
+    group->m_strName = name;
+    group->m_nItems = count;
 }
 
 void AddCommand(RI_XQAT& qat, UINT id, BOOL visible) {

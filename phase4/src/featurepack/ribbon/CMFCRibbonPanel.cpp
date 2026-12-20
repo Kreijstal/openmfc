@@ -4,6 +4,7 @@
 #define OPENMFC_APPCORE_IMPL
 
 #include "detail/CbarcoreSupport.h"
+#include "detail/RibbonSerialization.h"
 #include "detail/MfcFeature23ImplSupport.h"
 #include "detail/MfccoreSupport.h"
 #include "detail/RibbonGallery.h"
@@ -48,6 +49,10 @@ struct PanelExtraState {
     std::unique_ptr<CMFCPopupMenu> popup;
     CMFCRibbonGallery* palette = nullptr;
     int preferredWidth = 0;
+    BOOL justifyColumns = FALSE;
+    BOOL centerColumn = FALSE;
+    int imageIndex = -1;
+    std::unique_ptr<HICON__, decltype(&::DestroyIcon)> ownedIcon{nullptr, &::DestroyIcon};
     bool menu = false;
     CMFCRibbonBaseElement* pHighlighted = nullptr;   // m_pHighlighted      +0x3e8
     BOOL bIsHighlighted = FALSE;                     // m_bIsHighlighted    +0xa8
@@ -2355,3 +2360,29 @@ RECT OpenMfcPanelRect(const CMFCRibbonPanel* panel) {
 int OpenMfcPanelPreferredWidth(const CMFCRibbonPanel* panel) {
     return panel ? PanelExtras()[panel].preferredWidth : 0;
 }
+
+namespace openmfc::ribbon_info {
+void SetPanel(CMFCRibbonPanel& panel, const RI_XPanel& info) {
+    auto& state = PanelExtras()[&panel];
+    state.justifyColumns = info.m_bJustifyColumns;
+    state.centerColumn = info.m_bCenterColumnVert;
+    state.imageIndex = info.m_nImageIndex;
+}
+
+void GetPanel(const CMFCRibbonPanel& panel, RI_XPanel& info) {
+    const auto it = PanelExtras().find(&panel);
+    if (it == PanelExtras().end()) return;
+    info.m_strKeys = it->second.strDefaultButtonKeys;
+    info.m_bJustifyColumns = it->second.justifyColumns;
+    info.m_bCenterColumnVert = it->second.centerColumn;
+    info.m_nImageIndex = it->second.imageIndex;
+}
+
+void OwnPanelIcon(CMFCRibbonPanel& panel, HICON icon) {
+    PanelExtras()[&panel].ownedIcon.reset(icon);
+}
+
+HICON PanelIcon(const CMFCRibbonPanel& panel) {
+    return PanelAccess::Icon(&panel);
+}
+} // namespace openmfc::ribbon_info

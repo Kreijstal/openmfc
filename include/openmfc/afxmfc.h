@@ -3410,7 +3410,15 @@ public:
     BOOL m_bInfiniteMode = FALSE;
 };
 static_assert(sizeof(CMFCRibbonProgressBar) == 0x198);
-class CMFCRibbonSeparator : public CMFCRibbonBaseElement { DECLARE_DYNAMIC(CMFCRibbonSeparator) public: CMFCRibbonSeparator(); CMFCRibbonSeparator(int) : CMFCRibbonSeparator() {} virtual ~CMFCRibbonSeparator(); char _pad[32]; };
+class CMFCRibbonSeparator : public CMFCRibbonBaseElement {
+    DECLARE_DYNAMIC(CMFCRibbonSeparator)
+public:
+    explicit CMFCRibbonSeparator(BOOL horizontal = FALSE);
+    ~CMFCRibbonSeparator() override;
+    BYTE beforeOrientation[0x180 - sizeof(CMFCRibbonBaseElement)]{};
+    BOOL m_bIsHoriz;
+};
+static_assert(sizeof(CMFCRibbonSeparator) == 0x188);
 class CMFCRibbonSlider : public CMFCRibbonBaseElement {
     DECLARE_DYNAMIC(CMFCRibbonSlider)
 public:

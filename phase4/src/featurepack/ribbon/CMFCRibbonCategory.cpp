@@ -4,6 +4,7 @@
 #define OPENMFC_APPCORE_IMPL
 
 #include "detail/CbarcoreSupport.h"
+#include "detail/RibbonSerialization.h"
 #include "detail/CMFCRibbonCategorySupport.h"
 #include "detail/MfccoreSupport.h"
 #include "detail/RibbonCategoryLayout.h"
@@ -122,6 +123,7 @@ static_assert(offsetof(CategoryScrollButton, left) == 0x270);
 
 struct CategoryLayout {
     RibbonCategoryContext context;
+    UINT imageID[2]{};
     RibbonCategoryContext* embedded = nullptr;
     CRect rect{0, 0, 0, 0};
     std::vector<std::unique_ptr<CMFCRibbonBaseElement>> hidden;
@@ -184,6 +186,14 @@ void RedrawCategory(CMFCRibbonCategory* category) {
 }
 
 struct CategoryImageAccess : CMFCRibbonCategory {
+    static HIMAGELIST& List(CMFCRibbonCategory& category, BOOL large) {
+        return category.*(large ? &CategoryImageAccess::m_largeRibbonImages :
+                                  &CategoryImageAccess::m_smallRibbonImages);
+    }
+    static void SetSize(CMFCRibbonCategory& category, BOOL large, CSize size) {
+        category.*(large ? &CategoryImageAccess::m_largeRibbonImageSize :
+                           &CategoryImageAccess::m_smallRibbonImageSize) = size;
+    }
     static void Copy(CMFCRibbonCategory* dest, const CMFCRibbonCategory& src) {
         auto copy = [&](auto field) {
             if (dest->*field) ::ImageList_Destroy(dest->*field);
@@ -596,6 +606,9 @@ HIMAGELIST LoadRibbonImageStrip(UINT resource, CSize size) {
 }
 
 void CMFCRibbonCategory::SetImageResources(UINT smallResource, UINT large, CSize smallSize, CSize largeSize) {
+    auto& layout = CategoryLayouts()[this];
+    layout.imageID[0] = smallResource;
+    layout.imageID[1] = large;
     const auto smallList = LoadRibbonImageStrip(smallResource, smallSize);
     const auto largeList = LoadRibbonImageStrip(large, largeSize);
     if (m_smallRibbonImages) ::ImageList_Destroy(m_smallRibbonImages);
@@ -1548,3 +1561,42 @@ public:
 IDispatch* OpenMfcCategoryAccessible(CMFCRibbonCategory* category, CMFCRibbonPanel* panel) {
     return new (std::nothrow) CategoryAccessible(category, panel);
 }
+
+namespace openmfc::ribbon_info {
+void GetHidden(const CMFCRibbonCategory& category, std::vector<CMFCRibbonBaseElement*>& items) {
+    const auto it = CategoryLayouts().find(&category);
+    if (it != CategoryLayouts().end())
+        for (auto& command : it->second.hidden) items.push_back(command.get());
+}
+
+// Images may have been loaded by name or from a module supplied to the
+// loader. Preserve those strips independently of the resource's lifetime.
+void SetCategoryImages(CMFCRibbonCategory& category, const RI_XImage& smallImages, const RI_XImage& largeImages) {
+    for (int i = 0; i < 2; ++i) {
+        const auto& model = i ? largeImages : smallImages;
+        const auto& strip = Images(model);
+        const auto size = strip.GetImageSize();
+        if (!strip.GetImageWell() || strip.GetCount() <= 0 || size.cx <= 0 || size.cy <= 0) continue;
+        HIMAGELIST list = ::ImageList_Create(size.cx, size.cy, ILC_COLOR32 | ILC_MASK, strip.GetCount(), 1);
+        if (!list) continue;
+        if (::ImageList_AddMasked(list, strip.GetImageWell(), RGB(255, 0, 255)) < 0) {
+            ::ImageList_Destroy(list);
+            continue;
+        }
+        auto& current = CategoryImageAccess::List(category, i);
+        if (current) ::ImageList_Destroy(current);
+        current = list;
+        CategoryImageAccess::SetSize(category, i, size);
+        CategoryLayouts()[&category].imageID[i] = model.m_ID.m_Value;
+    }
+}
+
+HIMAGELIST ImageList(const CMFCRibbonCategory& category, BOOL large) {
+    return CategoryImageAccess::List(const_cast<CMFCRibbonCategory&>(category), large);
+}
+
+UINT ImageResource(const CMFCRibbonCategory& category, BOOL large) {
+    const auto it = CategoryLayouts().find(&category);
+    return it != CategoryLayouts().end() ? it->second.imageID[large != FALSE] : 0;
+}
+} // namespace openmfc::ribbon_info

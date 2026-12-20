@@ -4,6 +4,7 @@
 #define OPENMFC_APPCORE_IMPL
 
 #include "detail/CbarcoreSupport.h"
+#include "detail/RibbonSerialization.h"
 #include "detail/MfccoreSupport.h"
 #include "detail/RibbonElementSideState.h"
 #include <commctrl.h>
@@ -403,3 +404,28 @@ extern "C" void MS_ABI impl__SetWidth_CMFCRibbonEdit__QEAAXHH_Z(
         else edit->width = nWidth;
     }
 }
+
+namespace openmfc::ribbon_info {
+void SetEdit(CMFCRibbonEdit& edit, const RI_XElementEdit& info) {
+    if (auto* control = dynamic_cast<RibbonEdit*>(&edit)) {
+        control->width = info.m_nWidth;
+        control->floatWidth = info.m_nWidthFloaty;
+        control->hasSpin = info.m_bHasSpinButtons;
+        control->minimum = info.m_nMin;
+        control->maximum = info.m_nMax;
+        control->text = info.m_strValue;
+        if (control->Window()) ::SetWindowTextW(control->Window(), control->text);
+    }
+}
+
+void GetEdit(const CMFCRibbonEdit& edit, RI_XElementEdit& info) {
+    if (const auto* control = dynamic_cast<const RibbonEdit*>(&edit)) {
+        info.m_nWidth = control->width;
+        info.m_nWidthFloaty = control->floatWidth;
+        info.m_bHasSpinButtons = control->hasSpin;
+        info.m_nMin = control->minimum;
+        info.m_nMax = control->maximum;
+        info.m_strValue = control->text;
+    }
+}
+} // namespace openmfc::ribbon_info

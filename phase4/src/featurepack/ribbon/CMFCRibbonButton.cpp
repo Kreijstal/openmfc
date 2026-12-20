@@ -4,6 +4,7 @@
 #define OPENMFC_APPCORE_IMPL
 
 #include "detail/CbarcoreSupport.h"
+#include "detail/RibbonSerialization.h"
 #include "detail/CMFCRibbonBaseElementSupport.h"
 #include "detail/MfccoreSupport.h"
 #include "detail/RibbonPanelSupport.h"
@@ -748,3 +749,18 @@ extern "C" int MS_ABI impl__OnKey_CMFCRibbonButton__MEAAHH_Z(
     }
     return impl__NotifyCommand_CMFCRibbonBaseElement__QEAAHH_Z(pThis, TRUE);
 }
+
+namespace openmfc::ribbon_info {
+void SetButtonFlags(CMFCRibbonButton& button, const RI_XElementButton& info) {
+    auto& flags = ButtonStates()[&button];
+    flags.defaultCommand = info.m_bIsDefaultCommand != FALSE;
+    flags.alwaysShowDescription = info.m_bIsAlwaysShowDescription != FALSE;
+}
+
+void GetButtonFlags(const CMFCRibbonButton& button, RI_XElementButton& info) {
+    const auto it = ButtonStates().find(&button);
+    if (it == ButtonStates().end()) return;
+    info.m_bIsDefaultCommand = it->second.defaultCommand;
+    info.m_bIsAlwaysShowDescription = it->second.alwaysShowDescription;
+}
+} // namespace openmfc::ribbon_info

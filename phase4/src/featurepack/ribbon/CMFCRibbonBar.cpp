@@ -4,6 +4,7 @@
 #define OPENMFC_APPCORE_IMPL
 
 #include "detail/CbarcoreSupport.h"
+#include "detail/RibbonSerialization.h"
 #include "detail/CMFCRibbonBarSupport.h"
 #include "detail/MfcFeature7ImplSupport.h"
 #include "detail/MfccoreSupport.h"
@@ -26,6 +27,7 @@
 
 
 namespace rs = openmfc::ribbon_side;
+void OpenMfcRibbonGroupRemoveAll(CMFCRibbonButtonsGroup*);
 namespace rb = openmfc::ribbon_bar;
 extern "C" void* impl__m_pActivePopupMenu_CMFCPopupMenu__1PEAV1_EA;
 extern "C" void MS_ABI impl__GetVisibleElements_CMFCRibbonPanel__QEAAXAEAV__CArray_PEAVCMFCRibbonBaseElement__PEAV1____Z(
@@ -826,30 +828,56 @@ extern "C" int MS_ABI impl__HideAllContextCategories_CMFCRibbonBar__QEAAHXZ(
     CMFCRibbonBar* pThis) {
     return ChangeContexts(pThis, 0, FALSE);
 }
-// CMFCRibbonBar::LoadFromBuffer(const wchar_t*) -- retail parses the XML
-// buffer through the ribbon XML loader and builds the whole bar (categories,
-// panels, buttons). OpenMFC has no XML ribbon loader.
-// TODO(clean-room): transcribed partially -- XML ribbon parsing is not
-// modeled.
+extern "C" {
+void* MS_ABI impl___0CMFCRibbonInfo__QEAA_XZ(void*);
+void MS_ABI impl___1CMFCRibbonInfo__UEAA_XZ(void*);
+void* MS_ABI impl___0CMFCRibbonInfoLoader__QEAA_AEAVCMFCRibbonInfo___Z(void*, void*);
+void MS_ABI impl___1CMFCRibbonInfoLoader__UEAA_XZ(void*);
+int MS_ABI impl__LoadFromBuffer_CMFCRibbonInfoLoader__UEAAHPEB_W_Z(void*, LPCWSTR);
+int MS_ABI impl__Load_CMFCRibbonInfoLoader__QEAAHPEB_W0PEAUHINSTANCE_____Z(
+    void*, LPCWSTR, LPCWSTR, void*);
+int MS_ABI impl__Write_CMFCRibbonInfo__UEAAHPEAPEAEAEAI_Z(void*, BYTE**, UINT*);
+void MS_ABI impl___3_YAXPEAX_Z(void*);
+}
+
+namespace {
+struct RibbonDocument {
+    using ModelType = openmfc::ribbon_info::RI_CMFCRibbonInfo;
+    alignas(ModelType) BYTE info[sizeof(ModelType)];
+    alignas(8) BYTE loader[0x18];
+
+    RibbonDocument() {
+        impl___0CMFCRibbonInfo__QEAA_XZ(info);
+        impl___0CMFCRibbonInfoLoader__QEAA_AEAVCMFCRibbonInfo___Z(loader, info);
+    }
+    ~RibbonDocument() {
+        impl___1CMFCRibbonInfoLoader__UEAA_XZ(loader);
+        impl___1CMFCRibbonInfo__UEAA_XZ(info);
+    }
+    ModelType& Model() { return *reinterpret_cast<ModelType*>(info); }
+};
+} // namespace
+
+
 // Symbol: ?LoadFromBuffer@CMFCRibbonBar@@UEAAHPEB_W@Z
 extern "C" int MS_ABI impl__LoadFromBuffer_CMFCRibbonBar__UEAAHPEB_W_Z(
-    CMFCRibbonBar* pThis, const wchar_t* /*lpszBuffer*/)
-{
-    if (!pThis) return 0;
-    return 0;
+    CMFCRibbonBar* pThis, const wchar_t* lpszBuffer) {
+    if (!pThis || !lpszBuffer) return FALSE;
+    RibbonDocument document;
+    if (!impl__LoadFromBuffer_CMFCRibbonInfoLoader__UEAAHPEB_W_Z(document.loader, lpszBuffer)) return FALSE;
+    openmfc::ribbon_info::Construct(*pThis, document.Model());
+    return TRUE;
 }
-// CMFCRibbonBar::LoadFromResource(const wchar_t*, const wchar_t*,
-// HINSTANCE) -- retail locates the resource and feeds it to the XML ribbon
-// loader. OpenMFC has no XML ribbon loader.
-// TODO(clean-room): transcribed partially -- XML ribbon parsing is not
-// modeled.
 // Symbol: ?LoadFromResource@CMFCRibbonBar@@UEAAHPEB_W0PEAUHINSTANCE__@@@Z
 extern "C" int MS_ABI impl__LoadFromResource_CMFCRibbonBar__UEAAHPEB_W0PEAUHINSTANCE_____Z(
-    CMFCRibbonBar* pThis, const wchar_t* /*lpszResourceName*/,
-    const wchar_t* /*lpszResourceType*/, HINSTANCE /*hResource*/)
-{
-    if (!pThis) return 0;
-    return 0;
+    CMFCRibbonBar* pThis, const wchar_t* lpszResourceName,
+    const wchar_t* lpszResourceType, HINSTANCE hResource) {
+    if (!pThis || !lpszResourceName || !lpszResourceType) return FALSE;
+    RibbonDocument document;
+    if (!impl__Load_CMFCRibbonInfoLoader__QEAAHPEB_W0PEAUHINSTANCE_____Z(
+            document.loader, lpszResourceName, lpszResourceType, hResource)) return FALSE;
+    openmfc::ribbon_info::Construct(*pThis, document.Model());
+    return TRUE;
 }
 // CMFCRibbonBar::LoadFromResource(unsigned int, const wchar_t*,
 // HINSTANCE) -- retail tail-calls the resource-name overload, truncating the
@@ -1781,19 +1809,16 @@ extern "C" int MS_ABI impl__RemoveCategory_CMFCRibbonBar__QEAAHH_Z(
     }
     return 1;
 }
-// CMFCRibbonBar::RemoveAllFromTabs() -- retail (RVA 0xde250) clears the
-// m_TabElements group (CArray RemoveAll at +0x498). OpenMFC tracks the tab
-// elements in the ribbon side table, so the equivalent is clearing that list.
 // Symbol: ?RemoveAllFromTabs@CMFCRibbonBar@@QEAAXXZ
 extern "C" void MS_ABI impl__RemoveAllFromTabs_CMFCRibbonBar__QEAAXXZ(
-    CMFCRibbonBar* pThis)
-{
+    CMFCRibbonBar* pThis) {
     if (!pThis) return;
-
-    std::lock_guard<std::mutex> lock(RibbonMutex());
-    auto it = RibbonBarStates().find(pThis);
-    if (it == RibbonBarStates().end()) return;
-    it->second.tabs.clear();
+    {
+        std::lock_guard<std::mutex> lock(RibbonMutex());
+        auto it = RibbonBarStates().find(pThis);
+        if (it != RibbonBarStates().end()) it->second.tabs.clear();
+    }
+    OpenMfcRibbonGroupRemoveAll(reinterpret_cast<CMFCRibbonButtonsGroup*>(pThis->m_TabElements));
 }
 // Symbol: ?SetActiveMDIChild@CMFCRibbonBar@@QEAAXPEAVCWnd@@@Z
 extern "C" void MS_ABI impl__SetActiveMDIChild_CMFCRibbonBar__QEAAXPEAVCWnd___Z(
@@ -1843,30 +1868,37 @@ extern "C" int MS_ABI impl__SaveState_CMFCRibbonBar__MEAAHPEB_WHI_Z(
         settings.WriteCommands(commands) && settings.WriteFlag(minimizedState, pThis->IsMinimized());
     return impl__SaveState_CBasePane__UEAAHPEB_WHI_Z(pThis, lpszProfileName, nIndex, uiID) && saved;
 }
-// CMFCRibbonBar::SaveToXMLBuffer(unsigned char**) -- retail (RVA 0xe4640)
-// serializes the whole ribbon into an XML writer, detaches the buffer into
-// *ppBuffer and returns its length. OpenMFC has no ribbon XML writer.
-// TODO(clean-room): transcribed partially -- the XML serializer is not
-// modeled.
 // Symbol: ?SaveToXMLBuffer@CMFCRibbonBar@@QEBAIPEAPEAE@Z
 extern "C" unsigned int MS_ABI impl__SaveToXMLBuffer_CMFCRibbonBar__QEBAIPEAPEAE_Z(
-    const CMFCRibbonBar* pThis, unsigned char** ppBuffer)
-{
+    const CMFCRibbonBar* pThis, unsigned char** ppBuffer) {
+    if (!ppBuffer) return 0;
+    *ppBuffer = nullptr;
     if (!pThis) return 0;
-    if (ppBuffer) *ppBuffer = nullptr;
+    RibbonDocument document;
+    openmfc::ribbon_info::Collect(*pThis, document.Model(), 0x10); // Include image resource IDs.
+    UINT length = 0;
+    if (impl__Write_CMFCRibbonInfo__UEAAHPEAPEAEAEAI_Z(document.info, ppBuffer, &length)) return length;
+    impl___3_YAXPEAX_Z(*ppBuffer);
+    *ppBuffer = nullptr;
     return 0;
 }
-// CMFCRibbonBar::SaveToXMLFile(const wchar_t*) -- retail (RVA 0xe45a0)
-// calls SaveToXMLBuffer and writes the returned buffer to the file. With no
-// XML serializer the save always fails.
-// TODO(clean-room): transcribed partially -- the XML serializer is not
-// modeled.
 // Symbol: ?SaveToXMLFile@CMFCRibbonBar@@QEBAHPEB_W@Z
 extern "C" int MS_ABI impl__SaveToXMLFile_CMFCRibbonBar__QEBAHPEB_W_Z(
-    const CMFCRibbonBar* pThis, const wchar_t* /*lpszFileName*/)
-{
-    if (!pThis) return 0;
-    return 0;
+    const CMFCRibbonBar* pThis, const wchar_t* lpszFileName) {
+    if (!pThis || !lpszFileName || !*lpszFileName) return FALSE;
+    BYTE* buffer = nullptr;
+    const UINT length = impl__SaveToXMLBuffer_CMFCRibbonBar__QEBAIPEAPEAE_Z(pThis, &buffer);
+    if (!length || !buffer) return FALSE;
+    const HANDLE file = ::CreateFileW(lpszFileName, GENERIC_WRITE, FILE_SHARE_READ, nullptr,
+                                      CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, nullptr);
+    BOOL ok = FALSE;
+    if (file != INVALID_HANDLE_VALUE) {
+        DWORD written = 0;
+        ok = ::WriteFile(file, buffer, length, &written, nullptr) && written == length;
+        if (!::CloseHandle(file)) ok = FALSE;
+    }
+    impl___3_YAXPEAX_Z(buffer);
+    return ok;
 }
 // Symbol: ?SetApplicationButton@CMFCRibbonBar@@QEAAXPEAVCMFCRibbonApplicationButton@@VCSize@@@Z
 extern "C" void MS_ABI impl__SetApplicationButton_CMFCRibbonBar__QEAAXPEAVCMFCRibbonApplicationButton__VCSize___Z(
@@ -1960,6 +1992,8 @@ CMFCRibbonBar::CMFCRibbonBar(BOOL bReplaceFrameCaption) {
         group->items[i].SetParentRibbonBar(this);
     }
     g_ribbonBarStates[this].quickAccessToolbar = OpenMfcCreateQuickAccess(*this);
+    auto* tabElements = new (m_TabElements) CMFCRibbonButtonsGroup;
+    tabElements->SetParentRibbonBar(this);
     impl___0CMFCRibbonTabsGroup__QEAA_XZ(m_Tabs);
 }
 CMFCRibbonBar::~CMFCRibbonBar() {
@@ -1974,6 +2008,7 @@ CMFCRibbonBar::~CMFCRibbonBar() {
     rb::CategoryArray(this).~CArray();
     reinterpret_cast<rb::SavedIndices*>(m_arVisibleCategoriesSaved)->~CArray();
     impl___1CMFCRibbonTabsGroup__UEAA_XZ(m_Tabs);
+    reinterpret_cast<CMFCRibbonButtonsGroup*>(m_TabElements)->~CMFCRibbonButtonsGroup();
     impl___1CMFCRibbonQuickAccessToolBar__UEAA_XZ(m_QAToolbar);
     if (m_hWnd) ::RemoveWindowSubclass(m_hWnd, RibbonWindowSubclass, reinterpret_cast<UINT_PTR>(this));
     ClearRibbonBarState(this);
@@ -2188,7 +2223,6 @@ extern "C" void* impl__m_pActivePopupMenu_CMFCPopupMenu__1PEAV1_EA;
 
 // Classes named by exported signatures below that the clean-room headers do
 // not declare. Only pointers / references to them are formed.
-class CMFCRibbonQuickAccessToolBarDefaultState;
 class CMFCRibbonRichEditCtrl;
 
 namespace {

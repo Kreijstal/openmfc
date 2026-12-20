@@ -1,347 +1,535 @@
-// CMFCRibbonConstructor — OpenMFC implementation.
-// Sources: manual_small_stub_implementations.cpp
+// CMFCRibbonConstructor maps between the SDK XML records and live ribbon controls.
+#define OPENMFC_APPCORE_IMPL
 
 #include "detail/ManualSmallStubImplementationsSupport.h"
+#include "detail/RibbonSerialization.h"
+#include "detail/RibbonBarElements.h"
+#include "detail/RibbonMainPanel.h"
+#include "detail/RibbonTextControls.h"
+#include "detail/RibbonGallery.h"
 
-#include <cstddef>
+#include <algorithm>
+#include <memory>
+
+namespace rb = openmfc::ribbon_bar;
+namespace rs = openmfc::ribbon_side;
+namespace ri = openmfc::ribbon_info;
+
+CMFCRibbonEdit* OpenMfcMakeRibbonEdit(void*, UINT, int, LPCWSTR, int);
+extern "C" {
+void MS_ABI impl__EnablePrintPreview_CMFCRibbonBar__QEAAXH_Z(CMFCRibbonBar*, BOOL);
+void MS_ABI impl__SetApplicationButton_CMFCRibbonBar__QEAAXPEAVCMFCRibbonApplicationButton__VCSize___Z(
+    CMFCRibbonBar*, void*, CSize);
+void MS_ABI impl__SetQuickAccessDefaultState_CMFCRibbonBar__QEAAXAEBVCMFCRibbonQuickAccessToolBarDefaultState___Z(
+    CMFCRibbonBar*, const CMFCRibbonQuickAccessToolBarDefaultState&);
+CMFCRibbonCategory* MS_ABI impl__AddContextCategory_CMFCRibbonBar__QEAAPEAVCMFCRibbonCategory__PEB_W0IW4AFX_RibbonCategoryColor__IIVCSize__2PEAUCRuntimeClass___Z(
+    CMFCRibbonBar*, LPCWSTR, LPCWSTR, UINT, int, UINT, UINT, CSize, CSize, CRuntimeClass*);
+void* MS_ABI impl__AddMainCategory_CMFCRibbonBar__QEAAPEAVCMFCRibbonMainPanel__PEB_WIIVCSize__1PEAUCRuntimeClass___Z(
+    CMFCRibbonBar*, LPCWSTR, UINT, UINT, CSize, CSize, CRuntimeClass*);
+void MS_ABI impl__SetKeys_CMFCRibbonCategory__QEAAXPEB_W_Z(CMFCRibbonCategory*, LPCWSTR);
+void MS_ABI impl__AddHidden_CMFCRibbonCategory__QEAAXPEAVCMFCRibbonBaseElement___Z(
+    CMFCRibbonCategory*, CMFCRibbonBaseElement*);
+void MS_ABI impl__EnableLaunchButton_CMFCRibbonPanel__QEAAXIHPEB_W_Z(CMFCRibbonPanel*, UINT, int, LPCWSTR);
+void MS_ABI impl__SetKeys_CMFCRibbonPanel__QEAAXPEB_W_Z(CMFCRibbonPanel*, LPCWSTR);
+void MS_ABI impl__AddToBottom_CMFCRibbonMainPanel__QEAAXPEAVCMFCRibbonMainPanelButton___Z(
+    rb::MainPanel*, CMFCRibbonButton*);
+void MS_ABI impl__AddRecentFilesList_CMFCRibbonMainPanel__QEAAXPEB_WH_Z(rb::MainPanel*, LPCWSTR, int);
+void MS_ABI impl__Add_CMFCRibbonMainPanel__UEAAXPEAVCMFCRibbonBaseElement___Z(
+    rb::MainPanel*, CMFCRibbonBaseElement*);
+void MS_ABI impl__SetKeys_CMFCRibbonBaseElement__UEAAXPEB_W0_Z(CMFCRibbonBaseElement*, LPCWSTR, LPCWSTR);
+void MS_ABI impl__SetToolTipText_CMFCRibbonBaseElement__UEAAXPEB_W_Z(CMFCRibbonBaseElement*, LPCWSTR);
+void MS_ABI impl__SetDescription_CMFCRibbonBaseElement__UEAAXPEB_W_Z(CMFCRibbonBaseElement*, LPCWSTR);
+void MS_ABI impl__AddButton_CMFCRibbonButtonsGroup__QEAAXPEAVCMFCRibbonBaseElement___Z(
+    CMFCRibbonButtonsGroup*, CMFCRibbonBaseElement*);
+void MS_ABI impl__AddSubItem_CMFCRibbonButton__QEAAXPEAVCMFCRibbonBaseElement__H_Z(
+    CMFCRibbonButton*, CMFCRibbonBaseElement*, int);
+}
 
 namespace {
-struct RibbonConstructorXIDView {
-    CString m_Name;
-    unsigned int m_Value;
-    unsigned int _pad_0c;
+// The declaration order follows the native x64 vtable, including overloaded
+// virtuals. User overrides are reached through the calls between these methods.
+struct RibbonConstructor {
+    const ri::RI_CMFCRibbonInfo& info;
+    explicit RibbonConstructor(const ri::RI_CMFCRibbonInfo& model) : info(model) {}
+    CSize Size(int i) const { return CSize(info.m_sizeImage[i].cx, info.m_sizeImage[i].cy); }
+    virtual ~RibbonConstructor() = default;
+    virtual void ConstructRibbonBar(CMFCRibbonBar& bar) const;
+    virtual CMFCRibbonBaseElement* CreateElement(const ri::RI_XElement& source) const;
+    virtual CMFCRibbonPanel* CreatePanel(CMFCRibbonCategory& category, const ri::RI_XPanel& source) const;
+    virtual CMFCRibbonCategory* CreateCategory(CMFCRibbonBar& bar, const ri::RI_XCategory& source) const;
+    virtual CMFCRibbonCategory* CreateCategoryContext(CMFCRibbonBar& bar, const ri::RI_XContext& context, const ri::RI_XCategory& source) const;
+    virtual rb::MainPanel* CreateCategoryMain(CMFCRibbonBar& bar, const ri::RI_XCategoryMain& source) const;
+    virtual rb::ApplicationButton* CreateApplicationButton(CMFCRibbonBar& bar) const;
+    virtual void SetID(CMFCRibbonBaseElement& element, const ri::RI_XID& source) const;
+    virtual void SetIcon(CMFCRibbonButton& button, int type, const CMFCToolBarImages& images, int index) const;
+    virtual void ConstructBaseElement(CMFCRibbonBaseElement& element, const ri::RI_XElement& source) const;
+    virtual void ConstructElement(CMFCRibbonBaseElement& element, const ri::RI_XElement& source) const;
+    virtual void ConstructQATElements(CMFCRibbonBar& bar, const ri::RI_XRibbonBar& source) const;
+    virtual void ConstructTabElements(CMFCRibbonBar& bar, const ri::RI_XRibbonBar& source) const;
+    virtual void ConstructPanel(CMFCRibbonPanel& panel, const ri::RI_XPanel& source) const;
+    virtual void ConstructCategory(CMFCRibbonCategory& category, const ri::RI_XCategory& source) const;
+    virtual void ConstructCategoryMain(CMFCRibbonBar& bar, const ri::RI_XCategoryMain& source) const;
 };
-static_assert(offsetof(RibbonConstructorXIDView, m_Value) == 0x08,
-              "CMFCRibbonInfo::XID::m_Value offset");
-static_assert(sizeof(RibbonConstructorXIDView) == 0x10,
-              "CMFCRibbonInfo::XID size");
+static_assert(sizeof(RibbonConstructor) == 0x10);
 
-struct RibbonConstructorXElementView {
-    void* m_vfptr;
-    int m_ElementType;
-    int _pad_0c;
-    RibbonConstructorXIDView m_ID;
-    CString m_strText;
-    CString m_strToolTip;
-    CString m_strDescription;
-    CString m_strKeys;
-    CString m_strMenuKeys;
-    int m_bIsOnPaletteTop;
-    int m_bIsAlwaysLarge;
+struct ButtonImages : CMFCRibbonButton {
+    static void Adopt(CMFCRibbonButton& button, bool large, HICON icon) {
+        auto& current = button.*(large ? &ButtonImages::m_largeIcon : &ButtonImages::m_smallIcon);
+        auto& other = button.*(large ? &ButtonImages::m_smallIcon : &ButtonImages::m_largeIcon);
+        auto& owned = button.*&ButtonImages::m_ownsRibbonIcons;
+        if (!owned && other) other = ::CopyIcon(other);
+        if (owned && current && current != other) ::DestroyIcon(current);
+        current = icon;
+        owned = TRUE;
+    }
 };
-static_assert(offsetof(RibbonConstructorXElementView, m_ID) == 0x10,
-              "CMFCRibbonInfo::XElement::m_ID offset");
-static_assert(offsetof(RibbonConstructorXElementView, m_strText) == 0x20,
-              "CMFCRibbonInfo::XElement::m_strText offset");
-static_assert(offsetof(RibbonConstructorXElementView, m_strToolTip) == 0x28,
-              "CMFCRibbonInfo::XElement::m_strToolTip offset");
-static_assert(offsetof(RibbonConstructorXElementView, m_strDescription) == 0x30,
-              "CMFCRibbonInfo::XElement::m_strDescription offset");
-static_assert(offsetof(RibbonConstructorXElementView, m_strMenuKeys) == 0x40,
-              "CMFCRibbonInfo::XElement::m_strMenuKeys offset");
-static_assert(offsetof(RibbonConstructorXElementView, m_bIsAlwaysLarge) == 0x4c,
-              "CMFCRibbonInfo::XElement::m_bIsAlwaysLarge offset");
 
-struct RibbonConstructorXPanelView {
-    void* m_vfptr;
-    int m_ElementType;
-    int _pad_0c;
-    CString m_strName;
-    CString m_strKeys;
-    int m_nImageIndex;
-    int m_bJustifyColumns;
-    int m_bCenterColumnVert;
-};
-static_assert(offsetof(RibbonConstructorXPanelView, m_strName) == 0x10,
-              "CMFCRibbonInfo::XPanel::m_strName offset");
-static_assert(offsetof(RibbonConstructorXPanelView, m_strKeys) == 0x18,
-              "CMFCRibbonInfo::XPanel::m_strKeys offset");
-static_assert(offsetof(RibbonConstructorXPanelView, m_nImageIndex) == 0x20,
-              "CMFCRibbonInfo::XPanel::m_nImageIndex offset");
-
-struct RibbonConstructorXImageView {
-    RibbonConstructorXIDView m_ID;
-    RibbonConstructorXIDView m_ID_HDPI;
-    CMFCToolBarImages m_Image;
-};
-static_assert(offsetof(RibbonConstructorXImageView, m_Image) == 0x20,
-              "CMFCRibbonInfo::XImage::m_Image offset");
-
-struct RibbonConstructorXRibbonBarView {
-    void* m_vfptr;
-    int m_ElementType;
-    int _pad_0c;
-    int m_bToolTip;
-    int m_bToolTipDescr;
-    int m_bKeyTips;
-    int m_bPrintPreview;
-    int m_bDrawUsingFont;
-    int _pad_24;
-    RibbonConstructorXImageView m_Images;
-};
-static_assert(offsetof(RibbonConstructorXRibbonBarView, m_Images) == 0x28,
-              "CMFCRibbonInfo::XRibbonBar::m_Images offset");
-
-struct RibbonConstructorInfoView {
-    void* m_vfptr;
-    CSize m_sizeImage[2];
-    RibbonConstructorXRibbonBarView m_RibbonBar;
-};
-static_assert(sizeof(CSize) == 0x08,
-              "CMFCRibbonInfo image sizes are 8-byte CSize values");
-static_assert(offsetof(RibbonConstructorInfoView, m_sizeImage) == 0x08,
-              "CMFCRibbonInfo::m_sizeImage offset");
-static_assert(offsetof(RibbonConstructorInfoView, m_RibbonBar) == 0x18,
-              "CMFCRibbonInfo::m_RibbonBar offset");
-static_assert(offsetof(RibbonConstructorInfoView, m_RibbonBar) +
-                  offsetof(RibbonConstructorXRibbonBarView, m_Images) +
-                  offsetof(RibbonConstructorXImageView, m_Image) == 0x60,
-              "CMFCRibbonInfo::XRibbonBar::m_Images::m_Image offset");
-
-struct RibbonConstructorXCategoryView {
-    void* m_vfptr;
-    int m_ElementType;
-    int _pad_0c;
-    CString m_strName;
-};
-static_assert(offsetof(RibbonConstructorXCategoryView, m_strName) == 0x10,
-              "CMFCRibbonInfo::XCategory::m_strName offset");
-
-struct RibbonConstructorView {
-    void* m_vfptr;
-    const void* m_Info;
-};
-static_assert(offsetof(RibbonConstructorView, m_Info) == 0x08,
-              "CMFCRibbonConstructor::m_Info offset");
-static_assert(sizeof(RibbonConstructorView) == 0x10,
-              "CMFCRibbonConstructor modeled prefix size");
+void RibbonConstructor::SetIcon(CMFCRibbonButton& button, int type,
+                                const CMFCToolBarImages& images, int index) const {
+    if (index >= 0 && index < images.GetCount())
+        if (HICON icon = images.ExtractIcon(index))
+            ButtonImages::Adopt(button, type == CMFCRibbonBaseElement::RibbonImageLarge, icon);
 }
 
-extern "C" void MS_ABI impl__SetID_CMFCRibbonBaseElement__UEAAXI_Z(
-    CMFCRibbonBaseElement* pElement, unsigned int id);
-extern "C" void MS_ABI impl__SetText_CMFCRibbonBaseElement__UEAAXPEB_W_Z(
-    CMFCRibbonBaseElement* pElement, const wchar_t* text);
-extern "C" void MS_ABI impl__SetToolTipText_CMFCRibbonBaseElement__UEAAXPEB_W_Z(
-    CMFCRibbonBaseElement* pElement, const wchar_t* text);
-extern "C" void MS_ABI impl__SetDescription_CMFCRibbonBaseElement__UEAAXPEB_W_Z(
-    CMFCRibbonBaseElement* pElement, const wchar_t* text);
-extern "C" CMFCRibbonCategory* MS_ABI impl__AddCategory_CMFCRibbonBar__QEAAPEAVCMFCRibbonCategory__PEB_WIIVCSize__1HPEAUCRuntimeClass___Z(
-    CMFCRibbonBar* pBar, const wchar_t* name, unsigned int smallImage,
-    unsigned int largeImage, CSize sizeSmall, CSize sizeLarge,
-    int insertAt, CRuntimeClass* runtimeClass);
-extern "C" CMFCRibbonPanel* MS_ABI impl__AddPanel_CMFCRibbonCategory__QEAAPEAVCMFCRibbonPanel__PEB_WPEAUHICON____PEAUCRuntimeClass___Z(
-    CMFCRibbonCategory* pCategory, const wchar_t* label, HICON__* icon,
-    CRuntimeClass* runtimeClass);
-extern "C" HICON MS_ABI impl__ExtractIconW_CMFCToolBarImages__QEAAPEAUHICON____H_Z(
-    CMFCToolBarImages* pImages, int index);
+void RibbonConstructor::SetID(CMFCRibbonBaseElement& element, const ri::RI_XID& source) const {
+    element.SetID(source.m_Value);
+}
 
-// Retail ctor writes m_Info at +0x08 and installs its own vfptr (RVA 0xf80a0, mfc140u).
-// OpenMFC has no relocatable constructor vftable, so keep the reference and clear the unusable vfptr.
+void RibbonConstructor::ConstructBaseElement(CMFCRibbonBaseElement& element,
+                                              const ri::RI_XElement& source) const {
+    SetID(element, source.m_ID);
+    element.SetText(source.m_strText);
+    impl__SetKeys_CMFCRibbonBaseElement__UEAAXPEB_W0_Z(&element, source.m_strKeys, source.m_strMenuKeys);
+    impl__SetToolTipText_CMFCRibbonBaseElement__UEAAXPEB_W_Z(&element, source.m_strToolTip);
+    impl__SetDescription_CMFCRibbonBaseElement__UEAAXPEB_W_Z(&element, source.m_strDescription);
+    auto& state = rs::State(&element);
+    state.bIsOnPaletteTop = source.m_bIsOnPaletteTop;
+    state.bIsAlwaysLarge = source.m_bIsAlwaysLarge;
+}
+
+void ApplyGallery(CMFCRibbonGallery& gallery, const ri::RI_XElementButtonGallery& source) {
+    gallery.smallImage = source.m_nSmallImageIndex;
+    gallery.largeImage = source.m_nLargeImageIndex;
+    gallery.defaultCommand = source.m_bIsDefaultCommand;
+    gallery.buttonMode = source.m_bIsButtonMode;
+    gallery.enableMenuResize = source.m_bEnableMenuResize;
+    gallery.menuResizeVertical = source.m_bMenuResizeVertical;
+    gallery.iconsPerRow = source.m_nIconsInRow;
+    const auto& images = ri::Images(source.m_Images);
+    if (images.GetCount()) images.CopyTo(gallery.paletteImages);
+    if (source.m_sizeIcon_cx > 0 && source.m_sizeIcon_cy > 0)
+        gallery.paletteImages.SetImageSize({source.m_sizeIcon_cx, source.m_sizeIcon_cy}, TRUE);
+    if (source.m_ElementType == ri::Color) {
+        auto& color = static_cast<CMFCRibbonColorButton&>(gallery);
+        const auto& model = static_cast<const ri::RI_XElementButtonColor&>(source);
+        color.simple = model.m_bSimpleButtonLook;
+        color.color = model.m_clrColor;
+        color.automatic = model.m_clrAutomaticBtnColor;
+        color.automaticOnTop = model.m_bAutomaticBtnOnTop;
+        color.automaticBorder = model.m_bAutomaticBtnBorder;
+        color.automaticLabel = model.m_strAutomaticBtnLabel;
+        color.automaticTip = model.m_strAutomaticBtnToolTip;
+        color.hasAutomatic = !color.automaticLabel.IsEmpty();
+        color.otherLabel = model.m_strOtherBtnLabel;
+        color.otherTip = model.m_strOtherBtnToolTip;
+        color.hasOther = !color.otherLabel.IsEmpty();
+        color.box = CSize(source.m_sizeIcon_cx, source.m_sizeIcon_cy);
+        return;
+    }
+    int start = 0;
+    for (long long i = 0; i < source.m_arGroups.m_nSize; ++i) {
+        const auto* group = ri::At<ri::RI_XGalleryGroup>(source.m_arGroups, i);
+        if (!group || group->m_nItems < 0 || group->m_nItems > INT_MAX - start) continue;
+        gallery.groupStarts.Add(start);
+        gallery.groupNames.Add(group->m_strName);
+        start += group->m_nItems;
+    }
+    gallery.icons = gallery.paletteImages.GetCount();
+    if (!gallery.icons && start) {
+        gallery.icons = start;
+        gallery.ownerDraw = TRUE;
+    }
+}
+
+void RibbonConstructor::ConstructElement(CMFCRibbonBaseElement& element, const ri::RI_XElement& source) const {
+    ConstructBaseElement(element, source);
+    if (source.m_ElementType == ri::Group) {
+        auto& group = static_cast<CMFCRibbonButtonsGroup&>(element);
+        const auto& model = static_cast<const ri::RI_XElementGroup&>(source);
+        if (ri::Images(model.m_Images).GetCount()) {
+            auto& images = rs::State(&group).images;
+            images = std::make_unique<rs::GroupImages>();
+            ri::Images(model.m_Images).CopyTo(images->normal);
+        }
+        for (long long i = 0; i < model.m_arButtons.m_nSize; ++i) {
+            const auto* child = ri::At<ri::RI_XElement>(model.m_arButtons, i);
+            if (child) if (auto* item = CreateElement(*child))
+                impl__AddButton_CMFCRibbonButtonsGroup__QEAAXPEAVCMFCRibbonBaseElement___Z(&group, item);
+        }
+        return;
+    }
+    if (source.m_ElementType == ri::Edit) {
+        ri::SetEdit(static_cast<CMFCRibbonEdit&>(element), static_cast<const ri::RI_XElementEdit&>(source));
+        return;
+    }
+    if (source.m_ElementType == ri::Combo || source.m_ElementType == ri::FontCombo) {
+        auto& combo = static_cast<CMFCRibbonComboBox&>(element);
+        const auto& model = static_cast<const ri::RI_XElementComboBox&>(source);
+        combo.m_hasEditBox = model.m_bHasEditBox;
+        combo.m_resizeDropDownList = model.m_bResizeDropDownList;
+        if (source.m_ElementType == ri::Combo) {
+            auto* values = static_cast<const CString*>(model.m_arItems.m_pData);
+            for (long long i = 0; i < model.m_arItems.m_nSize; ++i) combo.AddItem(values[i]);
+        }
+        if (!model.m_strValue.IsEmpty() && !combo.SelectItem(static_cast<LPCWSTR>(model.m_strValue)))
+            combo.m_editText = model.m_strValue;
+        return;
+    }
+    if (source.m_ElementType < ri::Button || source.m_ElementType > ri::Label) return;
+    auto& button = static_cast<CMFCRibbonButton&>(element);
+    const auto& model = static_cast<const ri::RI_XElementButton&>(source);
+    ri::SetButtonFlags(button, model);
+    button.SetImageIndex(model.m_nSmallImageIndex, FALSE);
+    button.SetImageIndex(model.m_nLargeImageIndex, TRUE);
+    button.SetAlwaysLargeImage(model.m_bIsAlwaysLarge);
+    if (source.m_ElementType == ri::Application) {
+        const auto& app = static_cast<const ri::RI_XElementButtonApplication&>(source);
+        if (auto* main = dynamic_cast<rb::ApplicationButton*>(&button))
+            ri::Images(app.m_Image).CopyTo(main->image);
+    } else if (source.m_ElementType == ri::Gallery || source.m_ElementType == ri::Color) {
+        ApplyGallery(static_cast<CMFCRibbonGallery&>(button),
+                     static_cast<const ri::RI_XElementButtonGallery&>(source));
+    }
+    for (long long i = 0; i < model.m_arSubItems.m_nSize; ++i) {
+        const auto* item = ri::At<ri::RI_XElement>(model.m_arSubItems, i);
+        if (item) if (auto* child = CreateElement(*item))
+            impl__AddSubItem_CMFCRibbonButton__QEAAXPEAVCMFCRibbonBaseElement__H_Z(&button, child, -1);
+    }
+}
+
+CMFCRibbonBaseElement* RibbonConstructor::CreateElement(const ri::RI_XElement& source) const {
+    const UINT id = source.m_ID.m_Value;
+    std::unique_ptr<CMFCRibbonBaseElement> element;
+    switch (source.m_ElementType) {
+    case ri::Button: element = std::make_unique<CMFCRibbonButton>(); break;
+    case ri::Check: element = std::make_unique<CMFCRibbonCheckBox>(); break;
+    case ri::Color: element = std::make_unique<CMFCRibbonColorButton>(); break;
+    case ri::Undo: element.reset(ri::CreateUndo(static_cast<const ri::RI_XElementButton&>(source))); break;
+    case ri::Gallery: element = std::make_unique<CMFCRibbonGallery>(); break;
+    case ri::Link: {
+        const auto& link = static_cast<const ri::RI_XElementButtonLinkCtrl&>(source);
+        element = std::make_unique<CMFCRibbonLinkCtrl>(id, source.m_strText, link.m_strLink);
+        break;
+    }
+    case ri::Application: element = std::make_unique<rb::ApplicationButton>(); break;
+    case ri::MainPanelButton: element = std::make_unique<rb::MainPanelButton>(); break;
+    case ri::Launch: element.reset(OpenMfcNewLaunchButton(nullptr)); break;
+    case ri::Label: element = std::make_unique<CMFCRibbonLabel>(); break;
+    case ri::Edit: {
+        const auto& edit = static_cast<const ri::RI_XElementEdit&>(source);
+        element.reset(OpenMfcMakeRibbonEdit(nullptr, id, edit.m_nWidth, edit.m_strText, edit.m_nSmallImageIndex));
+        break;
+    }
+    case ri::Combo: {
+        const auto& combo = static_cast<const ri::RI_XElementComboBox&>(source);
+        element = std::make_unique<CMFCRibbonComboBox>(id, combo.m_bHasEditBox, combo.m_nWidth,
+                                                       source.m_strText, combo.m_nSmallImageIndex);
+        break;
+    }
+    case ri::FontCombo: {
+        const auto& font = static_cast<const ri::RI_XElementFontComboBox&>(source);
+        element = std::make_unique<CMFCRibbonFontComboBox>(id, font.m_nFontType, font.m_nCharSet,
+                                                           font.m_nPitchAndFamily, font.m_nWidth);
+        break;
+    }
+    case ri::Slider: {
+        const auto& range = static_cast<const ri::RI_XElementSlider&>(source);
+        auto slider = std::make_unique<CMFCRibbonSlider>(id, range.m_nWidth);
+        slider->slider.m_nMin = range.m_nMin;
+        slider->slider.m_nMax = range.m_nMax;
+        slider->slider.m_nPos = range.m_nPos;
+        slider->slider.m_bZoomButtons = range.m_bZoomButtons;
+        element = std::move(slider);
+        break;
+    }
+    case ri::Progress: {
+        const auto& progress = static_cast<const ri::RI_XElementProgressBar&>(source);
+        auto bar = std::make_unique<CMFCRibbonProgressBar>(id, progress.m_nWidth, progress.m_nHeight);
+        bar->SetRange(progress.m_nMin, progress.m_nMax);
+        bar->SetPos(progress.m_nPos, FALSE);
+        bar->SetInfiniteMode(progress.m_bInfinite);
+        element = std::move(bar);
+        break;
+    }
+    case ri::Separator:
+        element = std::make_unique<CMFCRibbonSeparator>(static_cast<const ri::RI_XElementSeparator&>(source).m_bIsHoriz);
+        break;
+    case ri::Group: element = std::make_unique<CMFCRibbonButtonsGroup>(); break;
+    default: return nullptr;
+    }
+    if (element) ConstructElement(*element, source);
+    return element.release();
+}
+
+CMFCRibbonPanel* RibbonConstructor::CreatePanel(CMFCRibbonCategory& category, const ri::RI_XPanel& source) const {
+    const auto& images = ri::Images(info.m_RibbonBar.m_Images);
+    auto icon = source.m_nImageIndex >= 0 ? images.ExtractIcon(source.m_nImageIndex) : nullptr;
+    auto* panel = category.AddPanel(source.m_strName, icon);
+    if (icon) {
+        if (panel) ri::OwnPanelIcon(*panel, icon);
+        else ::DestroyIcon(icon);
+    }
+    return panel;
+}
+
+CMFCRibbonCategory* RibbonConstructor::CreateCategory(CMFCRibbonBar& bar, const ri::RI_XCategory& source) const {
+    return bar.AddCategory(source.m_strName, source.m_SmallImages.m_ID.m_Value,
+                           source.m_LargeImages.m_ID.m_Value, Size(0), Size(1));
+}
+
+CMFCRibbonCategory* RibbonConstructor::CreateCategoryContext(CMFCRibbonBar& bar,
+        const ri::RI_XContext& context, const ri::RI_XCategory& source) const {
+    return impl__AddContextCategory_CMFCRibbonBar__QEAAPEAVCMFCRibbonCategory__PEB_W0IW4AFX_RibbonCategoryColor__IIVCSize__2PEAUCRuntimeClass___Z(
+        &bar, source.m_strName, context.m_strText, context.m_ID.m_Value, context.m_Color,
+        source.m_SmallImages.m_ID.m_Value, source.m_LargeImages.m_ID.m_Value, Size(0), Size(1), nullptr);
+}
+
+rb::MainPanel* RibbonConstructor::CreateCategoryMain(CMFCRibbonBar& bar,
+                                                      const ri::RI_XCategoryMain& source) const {
+    return static_cast<rb::MainPanel*>(
+        impl__AddMainCategory_CMFCRibbonBar__QEAAPEAVCMFCRibbonMainPanel__PEB_WIIVCSize__1PEAUCRuntimeClass___Z(
+            &bar, source.m_strName, source.m_SmallImages.m_ID.m_Value,
+            source.m_LargeImages.m_ID.m_Value, Size(0), Size(1), nullptr));
+}
+
+rb::ApplicationButton* RibbonConstructor::CreateApplicationButton(CMFCRibbonBar& bar) const {
+    auto* button = new rb::ApplicationButton;
+    impl__SetApplicationButton_CMFCRibbonBar__QEAAXPEAVCMFCRibbonApplicationButton__VCSize___Z(
+        &bar, button, CSize(45, 45));
+    bar.m_bAutoDestroyMainButton = TRUE;
+    return button;
+}
+
+void RibbonConstructor::ConstructPanel(CMFCRibbonPanel& panel, const ri::RI_XPanel& source) const {
+    ri::SetPanel(panel, source);
+    impl__SetKeys_CMFCRibbonPanel__QEAAXPEB_W_Z(&panel, source.m_strKeys);
+    const auto& launch = source.m_btnLaunch;
+    if (launch.m_ID.m_Value) {
+        impl__EnableLaunchButton_CMFCRibbonPanel__QEAAXIHPEB_W_Z(
+            &panel, launch.m_ID.m_Value, launch.m_nSmallImageIndex, launch.m_strKeys);
+        if (auto* button = OpenMfcPanelLaunchButton(&panel)) ConstructElement(*button, launch);
+    }
+    for (long long i = 0; i < source.m_arElements.m_nSize; ++i) {
+        const auto* record = ri::At<ri::RI_XElement>(source.m_arElements, i);
+        if (record) panel.Add(CreateElement(*record));
+    }
+}
+
+void RibbonConstructor::ConstructCategoryMain(CMFCRibbonBar& bar, const ri::RI_XCategoryMain& source) const {
+    auto* panel = CreateCategoryMain(bar, source);
+    if (!panel) return;
+    if (bar.m_pMainCategory)
+        ri::SetCategoryImages(*bar.m_pMainCategory, source.m_SmallImages, source.m_LargeImages);
+    for (long long i = 0; i < source.m_arElements.m_nSize; ++i) {
+        const auto* record = ri::At<ri::RI_XElement>(source.m_arElements, i);
+        if (!record) continue;
+        auto* item = CreateElement(*record);
+        if (!item) continue;
+        if (record->m_ElementType == ri::MainPanelButton)
+            impl__AddToBottom_CMFCRibbonMainPanel__QEAAXPEAVCMFCRibbonMainPanelButton___Z(
+                panel, static_cast<CMFCRibbonButton*>(item));
+        else impl__Add_CMFCRibbonMainPanel__UEAAXPEAVCMFCRibbonBaseElement___Z(panel, item);
+    }
+    if (source.m_bRecentListEnable)
+        impl__AddRecentFilesList_CMFCRibbonMainPanel__QEAAXPEB_WH_Z(
+            panel, source.m_strRecentListLabel, source.m_nRecentListWidth);
+}
+
+void RibbonConstructor::ConstructCategory(CMFCRibbonCategory& category, const ri::RI_XCategory& source) const {
+    ri::SetCategoryImages(category, source.m_SmallImages, source.m_LargeImages);
+    if (!source.m_strKeys.IsEmpty())
+        impl__SetKeys_CMFCRibbonCategory__QEAAXPEB_W_Z(&category, source.m_strKeys);
+    for (long long i = 0; i < source.m_arPanels.m_nSize; ++i) {
+        const auto* record = ri::At<ri::RI_XPanel>(source.m_arPanels, i);
+        if (!record || record->m_ElementType != ri::Panel) continue;
+        if (auto* panel = CreatePanel(category, *record)) ConstructPanel(*panel, *record);
+    }
+    for (long long i = 0; i < source.m_arElements.m_nSize; ++i) {
+        const auto* record = ri::At<ri::RI_XElement>(source.m_arElements, i);
+        if (record) if (auto* item = CreateElement(*record))
+            impl__AddHidden_CMFCRibbonCategory__QEAAXPEAVCMFCRibbonBaseElement___Z(&category, item);
+    }
+}
+
+void RibbonConstructor::ConstructQATElements(CMFCRibbonBar& bar, const ri::RI_XRibbonBar& source) const {
+    CMFCRibbonQuickAccessToolBarDefaultState defaults;
+    const auto& items = source.m_QAT.m_arItems;
+    auto* rows = static_cast<const ri::RI_XQATItem*>(items.m_pData);
+    for (long long i = 0; i < items.m_nSize; ++i) {
+        defaults.commands.Add(rows[i].m_ID.m_Value);
+        defaults.visible.Add(rows[i].m_bVisible);
+    }
+    impl__SetQuickAccessDefaultState_CMFCRibbonBar__QEAAXAEBVCMFCRibbonQuickAccessToolBarDefaultState___Z(
+        &bar, defaults);
+    bar.SetQuickAccessToolbarOnTop(source.m_QAT.m_bOnTop);
+}
+
+void RibbonConstructor::ConstructTabElements(CMFCRibbonBar& bar, const ri::RI_XRibbonBar& source) const {
+    auto* group = reinterpret_cast<CMFCRibbonButtonsGroup*>(bar.m_TabElements);
+    const auto& items = source.m_TabElements.m_arButtons;
+    for (long long i = 0; i < items.m_nSize; ++i) {
+        const auto* record = ri::At<ri::RI_XElement>(items, i);
+        if (!record) continue;
+        auto* element = CreateElement(*record);
+        if (!element) continue;
+        if (auto* button = dynamic_cast<CMFCRibbonButton*>(element))
+            SetIcon(*button, CMFCRibbonBaseElement::RibbonImageSmall, ri::Images(source.m_Images),
+                    button->GetImageIndex(FALSE));
+        element->SetParentRibbonBar(&bar);
+        rs::State(element).bIsTabElement = TRUE;
+        impl__AddButton_CMFCRibbonButtonsGroup__QEAAXPEAVCMFCRibbonBaseElement___Z(group, element);
+        bar.AddToTabs(element);
+    }
+}
+
+void RibbonConstructor::ConstructRibbonBar(CMFCRibbonBar& bar) const {
+    const auto& source = info.m_RibbonBar;
+    bar.m_bToolTip = source.m_bToolTip;
+    bar.m_bToolTipDescr = source.m_bToolTipDescr;
+    bar.m_bKeyTips = source.m_bKeyTips;
+    impl__EnablePrintPreview_CMFCRibbonBar__QEAAXH_Z(&bar, source.m_bPrintPreview);
+    CMFCRibbonFontComboBox::m_bDrawUsingFont = source.m_bDrawUsingFont;
+    if (source.m_btnMain) {
+        auto* main = bar.m_pMainButton ? bar.m_pMainButton : CreateApplicationButton(bar);
+        if (main) ConstructElement(*main, *static_cast<const ri::RI_XElement*>(source.m_btnMain));
+    }
+    if (source.m_MainCategory)
+        ConstructCategoryMain(bar, *static_cast<const ri::RI_XCategoryMain*>(source.m_MainCategory));
+    ConstructTabElements(bar, source);
+    auto create = [&](const ri::RI_Array& categories, const ri::RI_XContext* context) {
+        for (long long i = 0; i < categories.m_nSize; ++i) {
+            const auto* record = ri::At<ri::RI_XCategory>(categories, i);
+            if (!record || record->m_ElementType != ri::Category) continue;
+            auto* category = context ? CreateCategoryContext(bar, *context, *record) : CreateCategory(bar, *record);
+            if (category) ConstructCategory(*category, *record);
+        }
+    };
+    create(source.m_arCategories, nullptr);
+    for (long long i = 0; i < source.m_arContexts.m_nSize; ++i) {
+        const auto* context = ri::At<ri::RI_XContext>(source.m_arContexts, i);
+        if (context && context->m_ElementType == ri::Context) create(context->m_arCategories, context);
+    }
+    ConstructQATElements(bar, source);
+}
+} // namespace
+
+void ri::Construct(CMFCRibbonBar& bar, const ri::RI_CMFCRibbonInfo& info) {
+    RibbonConstructor(info).ConstructRibbonBar(bar);
+}
+
 // Symbol: ??0CMFCRibbonConstructor@@QEAA@AEBVCMFCRibbonInfo@@@Z
 extern "C" void* MS_ABI impl___0CMFCRibbonConstructor__QEAA_AEBVCMFCRibbonInfo___Z(
-    void* pThis, const void* info) {
-    auto* layout = static_cast<RibbonConstructorView*>(pThis);
-    layout->m_vfptr = nullptr;
-    layout->m_Info = info;
-    return pThis;
+    void* storage, const ri::RI_CMFCRibbonInfo& info) {
+    return storage ? new (storage) RibbonConstructor(info) : nullptr;
 }
 
-// Stub: RVA 0xf80f0 (mfc140u) only rewrites +0 with the class retail vfptr; OpenMFC declares no CMFCRibbonConstructor type or relocatable vtable.
 // Symbol: ??1CMFCRibbonConstructor@@UEAA@XZ
-extern "C" void MS_ABI impl___1CMFCRibbonConstructor__UEAA_XZ(void* pThis) {
-    (void)pThis;
+extern "C" void MS_ABI impl___1CMFCRibbonConstructor__UEAA_XZ(RibbonConstructor* self) {
+    if (self) self->RibbonConstructor::~RibbonConstructor();
 }
 
-// Partial transcription of RVA 0xf8c50 (mfc140u): copy the XID, text, tooltip,
-// and description through OpenMFC's supported setters. Retail also sets key
-// strings, flags at +0x164/+0x1ec/+0x21c, image indices at +0x1b8/+0x1bc,
-// child metadata at +0x16c, and child links; those states are not represented
-// by the compact destination model.
-// Set the ID first because OpenMFC stores tooltip/description state by ID.
-// Symbol: ?ConstructBaseElement@CMFCRibbonConstructor@@MEBAXAEAVCMFCRibbonBaseElement@@AEBVXElement@CMFCRibbonInfo@@@Z
-extern "C" void MS_ABI impl__ConstructBaseElement_CMFCRibbonConstructor__MEBAXAEAVCMFCRibbonBaseElement__AEBVXElement_CMFCRibbonInfo___Z(
-    void* pThis, void* pBase, const void* pInfo) {
-    (void)pThis;
-    if (pBase == nullptr || pInfo == nullptr) return;
-
-    auto* element = static_cast<CMFCRibbonBaseElement*>(pBase);
-    const auto* source = static_cast<const RibbonConstructorXElementView*>(pInfo);
-    impl__SetID_CMFCRibbonBaseElement__UEAAXI_Z(element, source->m_ID.m_Value);
-    impl__SetText_CMFCRibbonBaseElement__UEAAXPEB_W_Z(
-        element, static_cast<const wchar_t*>(source->m_strText));
-    impl__SetToolTipText_CMFCRibbonBaseElement__UEAAXPEB_W_Z(
-        element, static_cast<const wchar_t*>(source->m_strToolTip));
-    impl__SetDescription_CMFCRibbonBaseElement__UEAAXPEB_W_Z(
-        element, static_cast<const wchar_t*>(source->m_strDescription));
-}
-
-// Stub: RVA 0xf8610 (mfc140u) calls a helper on two input/target subobjects and walks category child arrays through virtual calls. RI_XCategory is pinned privately in CMFCRibbonInfo.cpp but not shared here, and the destination retail offsets/slots are absent from the compact category model.
-// Symbol: ?ConstructCategory@CMFCRibbonConstructor@@MEBAXAEAVCMFCRibbonCategory@@AEBVXCategory@CMFCRibbonInfo@@@Z
-extern "C" void MS_ABI impl__ConstructCategory_CMFCRibbonConstructor__MEBAXAEAVCMFCRibbonCategory__AEBVXCategory_CMFCRibbonInfo___Z(
-    void* pThis, void* pCategory, const void* pInfo) {
-    (void)pThis;
-    (void)pCategory;
-    (void)pInfo;
-}
-
-// Stub: RVA 0xf8500 (mfc140u) walks category-main elements and invokes main-panel virtuals. RI_XCategoryMain is pinned privately in CMFCRibbonInfo.cpp but not shared here, and the required destination main-panel state/slots are absent from the compact model.
-// Symbol: ?ConstructCategoryMain@CMFCRibbonConstructor@@MEBAXAEAVCMFCRibbonBar@@AEBVXCategoryMain@CMFCRibbonInfo@@@Z
-extern "C" void MS_ABI impl__ConstructCategoryMain_CMFCRibbonConstructor__MEBAXAEAVCMFCRibbonBar__AEBVXCategoryMain_CMFCRibbonInfo___Z(
-    void* pThis, void* pBar, const void* pInfo) {
-    (void)pThis;
-    (void)pBar;
-    (void)pInfo;
-}
-
-// Stub: RVA 0xf8a60 (mfc140u) branches on XElement type and populates type-specific elements using retail virtual slots and member offsets absent from the OpenMFC element models.
-// Symbol: ?ConstructElement@CMFCRibbonConstructor@@MEBAXAEAVCMFCRibbonBaseElement@@AEBVXElement@CMFCRibbonInfo@@@Z
-extern "C" void MS_ABI impl__ConstructElement_CMFCRibbonConstructor__MEBAXAEAVCMFCRibbonBaseElement__AEBVXElement_CMFCRibbonInfo___Z(
-    void* pThis, void* pElement, const void* pInfo) {
-    (void)pThis;
-    (void)pElement;
-    (void)pInfo;
-}
-
-// Stub: RVA 0xf8750 (mfc140u) copies panel state and iterates XPanel elements, dispatching through panel and element virtual slots. RI_XPanel is pinned privately in CMFCRibbonInfo.cpp but not shared here; the compact destination panel model lacks the required retail offsets/slots.
-// Symbol: ?ConstructPanel@CMFCRibbonConstructor@@MEBAXAEAVCMFCRibbonPanel@@AEBVXPanel@CMFCRibbonInfo@@@Z
-extern "C" void MS_ABI impl__ConstructPanel_CMFCRibbonConstructor__MEBAXAEAVCMFCRibbonPanel__AEBVXPanel_CMFCRibbonInfo___Z(
-    void* pThis, void* pPanel, const void* pInfo) {
-    (void)pThis;
-    (void)pPanel;
-    (void)pInfo;
-}
-
-// Stub: RVA 0xf8880 (mfc140u) builds temporary lookup data from the input, calls private helpers and copies info +0x220 to bar +0x434. RI_XRibbonBar/RI_XQAT are pinned privately in CMFCRibbonInfo.cpp but not shared here; the matching destination QAT state is not modeled by the compact bar API.
-// Symbol: ?ConstructQATElements@CMFCRibbonConstructor@@MEBAXAEAVCMFCRibbonBar@@AEBVXRibbonBar@CMFCRibbonInfo@@@Z
-extern "C" void MS_ABI impl__ConstructQATElements_CMFCRibbonConstructor__MEBAXAEAVCMFCRibbonBar__AEBVXRibbonBar_CMFCRibbonInfo___Z(
-    void* pThis, void* pBar, const void* pInfo) {
-    (void)pThis;
-    (void)pBar;
-    (void)pInfo;
-}
-
-// Stub: RVA 0xf82d0 (mfc140u) performs a long sequence of ribbon-bar field writes, global-state updates and virtual calls; the needed retail state/layouts are not modeled in this file.
 // Symbol: ?ConstructRibbonBar@CMFCRibbonConstructor@@UEBAXAEAVCMFCRibbonBar@@@Z
 extern "C" void MS_ABI impl__ConstructRibbonBar_CMFCRibbonConstructor__UEBAXAEAVCMFCRibbonBar___Z(
-    void* pThis, void* pBar) {
-    (void)pThis;
-    (void)pBar;
+    RibbonConstructor const* self, CMFCRibbonBar& bar) {
+    if (self) self->RibbonConstructor::ConstructRibbonBar(bar);
 }
 
-// Stub: RVA 0xf8990 (mfc140u) iterates tab-element arrays and dispatches through constructor/bar virtual slots. RI_XRibbonBar's array offsets are pinned privately in CMFCRibbonInfo.cpp but not shared here; the destination insertion state/slots are absent from the compact bar model.
-// Symbol: ?ConstructTabElements@CMFCRibbonConstructor@@MEBAXAEAVCMFCRibbonBar@@AEBVXRibbonBar@CMFCRibbonInfo@@@Z
-extern "C" void MS_ABI impl__ConstructTabElements_CMFCRibbonConstructor__MEBAXAEAVCMFCRibbonBar__AEBVXRibbonBar_CMFCRibbonInfo___Z(
-    void* pThis, void* pBar, const void* pInfo) {
-    (void)pThis;
-    (void)pBar;
-    (void)pInfo;
-}
-
-// Stub: RVA 0xf8230 (mfc140u) allocates and initializes a 0x5a0-byte application-button object, installs its retail vfptr and links it to the bar. CMFCRibbonApplicationButton.cpp pins the size and selected offsets, but this TU has no complete layout or safe placement-construction/vfptr path.
-// Symbol: ?CreateApplicationButton@CMFCRibbonConstructor@@MEBAPEAVCMFCRibbonApplicationButton@@AEAVCMFCRibbonBar@@@Z
-extern "C" void* MS_ABI impl__CreateApplicationButton_CMFCRibbonConstructor__MEBAPEAVCMFCRibbonApplicationButton__AEAVCMFCRibbonBar___Z(
-    void* pThis, void* pBar) {
-    (void)pThis;
-    (void)pBar;
-    return nullptr;
-}
-
-// RVA 0xf8150 (mfc140u) forwards the XCategory name and CMFCRibbonInfo image
-// sizes to CMFCRibbonBar::AddCategory (entry RVA 0xda450, mfc140u). The
-// Symbol: ?CreateCategory@CMFCRibbonConstructor@@MEBAPEAVCMFCRibbonCategory@@AEAVCMFCRibbonBar@@AEBVXCategory@CMFCRibbonInfo@@@Z
-extern "C" void* MS_ABI impl__CreateCategory_CMFCRibbonConstructor__MEBAPEAVCMFCRibbonCategory__AEAVCMFCRibbonBar__AEBVXCategory_CMFCRibbonInfo___Z(
-    void* pThis, void* pBar, const void* pInfo) {
-    if (pThis == nullptr || pBar == nullptr || pInfo == nullptr) return nullptr;
-
-    const auto* constructor = static_cast<const RibbonConstructorView*>(pThis);
-    const auto* info = static_cast<const RibbonConstructorInfoView*>(constructor->m_Info);
-    const auto* category = static_cast<const RibbonConstructorXCategoryView*>(pInfo);
-    if (info == nullptr) return nullptr;
-
-    return impl__AddCategory_CMFCRibbonBar__QEAAPEAVCMFCRibbonCategory__PEB_WIIVCSize__1HPEAUCRuntimeClass___Z(
-        static_cast<CMFCRibbonBar*>(pBar),
-        static_cast<const wchar_t*>(category->m_strName), 0, 0,
-        info->m_sizeImage[0], info->m_sizeImage[1], -1, nullptr);
-}
-
-// Stub: RVA 0xf81a0 (mfc140u) forwards to CMFCRibbonBar::AddContextCategory (entry RVA 0xda650, mfc140u). That OpenMFC thunk exists but deliberately returns nullptr because context IDs, category visibility, and context-caption state are not modeled; making an ordinary tab instead would be incorrect.
-// Symbol: ?CreateCategoryContext@CMFCRibbonConstructor@@MEBAPEAVCMFCRibbonCategory@@AEAVCMFCRibbonBar@@AEBVXContext@CMFCRibbonInfo@@AEBVXCategory@5@@Z
-extern "C" void* MS_ABI impl__CreateCategoryContext_CMFCRibbonConstructor__MEBAPEAVCMFCRibbonCategory__AEAVCMFCRibbonBar__AEBVXContext_CMFCRibbonInfo__AEBVXCategory_5__Z(
-    void* pThis, void* pBar, const void* pContext, const void* pCategoryList) {
-    (void)pThis;
-    (void)pBar;
-    (void)pContext;
-    (void)pCategoryList;
-    return nullptr;
-}
-
-// Stub: RVA 0xf81f0 (mfc140u) forwards to CMFCRibbonBar::AddMainCategory (entry RVA 0xda310, mfc140u). Its OpenMFC thunk exists but returns nullptr because neither the main-category state nor CMFCRibbonMainPanel is modeled.
-// Symbol: ?CreateCategoryMain@CMFCRibbonConstructor@@MEBAPEAVCMFCRibbonMainPanel@@AEAVCMFCRibbonBar@@AEBVXCategoryMain@CMFCRibbonInfo@@@Z
-extern "C" void* MS_ABI impl__CreateCategoryMain_CMFCRibbonConstructor__MEBAPEAVCMFCRibbonMainPanel__AEAVCMFCRibbonBar__AEBVXCategoryMain_CMFCRibbonInfo___Z(
-    void* pThis, void* pBar, const void* pCategoryMainInfo) {
-    (void)pThis;
-    (void)pBar;
-    (void)pCategoryMainInfo;
-    return nullptr;
-}
-
-// Stub: RVA 0xf8e30 (mfc140u) dispatches on XElement type and allocates/initializes many concrete element classes; the required type-specific retail object layouts are not modeled.
 // Symbol: ?CreateElement@CMFCRibbonConstructor@@MEBAPEAVCMFCRibbonBaseElement@@AEBVXElement@CMFCRibbonInfo@@@Z
-extern "C" void* MS_ABI impl__CreateElement_CMFCRibbonConstructor__MEBAPEAVCMFCRibbonBaseElement__AEBVXElement_CMFCRibbonInfo___Z(
-    void* pThis, const void* pInfo) {
-    (void)pThis;
-    (void)pInfo;
-    return nullptr;
+extern "C" CMFCRibbonBaseElement* MS_ABI impl__CreateElement_CMFCRibbonConstructor__MEBAPEAVCMFCRibbonBaseElement__AEBVXElement_CMFCRibbonInfo___Z(
+    RibbonConstructor const* self, const ri::RI_XElement& source) {
+    return self ? self->RibbonConstructor::CreateElement(source) : nullptr;
 }
 
-// Partial transcription of RVA 0xf8100 (mfc140u): the retail call at 0xf8123
-// extracts an icon with CMFCToolBarImages::ExtractIconW (entry RVA 0x16e6d0,
-// mfc140u), then tail-calls CMFCRibbonCategory::AddPanel (entry RVA 0xed860,
-// mfc140u). OpenMFC's ExtractIconW currently returns nullptr, but AddPanel
-// still creates/registers a named panel; panel flags and the retail icon are
-// therefore not reproduced.
 // Symbol: ?CreatePanel@CMFCRibbonConstructor@@MEBAPEAVCMFCRibbonPanel@@AEAVCMFCRibbonCategory@@AEBVXPanel@CMFCRibbonInfo@@@Z
-extern "C" void* MS_ABI impl__CreatePanel_CMFCRibbonConstructor__MEBAPEAVCMFCRibbonPanel__AEAVCMFCRibbonCategory__AEBVXPanel_CMFCRibbonInfo___Z(
-    void* pThis, void* pCategory, const void* pInfo) {
-    if (pThis == nullptr || pCategory == nullptr || pInfo == nullptr) return nullptr;
-
-    const auto* constructor = static_cast<const RibbonConstructorView*>(pThis);
-    const auto* info = static_cast<const RibbonConstructorInfoView*>(constructor->m_Info);
-    const auto* panel = static_cast<const RibbonConstructorXPanelView*>(pInfo);
-    if (info == nullptr) return nullptr;
-
-    HICON icon = nullptr;
-    if (panel->m_nImageIndex != -1) {
-        icon = impl__ExtractIconW_CMFCToolBarImages__QEAAPEAUHICON____H_Z(
-            const_cast<CMFCToolBarImages*>(&info->m_RibbonBar.m_Images.m_Image),
-            panel->m_nImageIndex);
-    }
-    return impl__AddPanel_CMFCRibbonCategory__QEAAPEAVCMFCRibbonPanel__PEB_WPEAUHICON____PEAUCRuntimeClass___Z(
-        static_cast<CMFCRibbonCategory*>(pCategory),
-        static_cast<const wchar_t*>(panel->m_strName), icon, nullptr);
+extern "C" CMFCRibbonPanel* MS_ABI impl__CreatePanel_CMFCRibbonConstructor__MEBAPEAVCMFCRibbonPanel__AEAVCMFCRibbonCategory__AEBVXPanel_CMFCRibbonInfo___Z(
+    RibbonConstructor const* self, CMFCRibbonCategory& category, const ri::RI_XPanel& source) {
+    return self ? self->RibbonConstructor::CreatePanel(category, source) : nullptr;
 }
 
-// Stub: the mfc140u symbol map does not resolve this name. The ANSI twin's
-// entry at RVA 0xf9750 (mfc140) updates button fields +0x1b8/+0x1bc,
-// +0x1d8/+0x1e0 and +0x200/+0x204 and manages image state through helpers.
-// The compact button/image model does not expose that state.
-// Symbol: ?SetIcon@CMFCRibbonConstructor@@MEBAXAEAVCMFCRibbonButton@@W4RibbonImageType@CMFCRibbonBaseElement@@AEBVCMFCToolBarImages@@H@Z
-extern "C" void MS_ABI impl__SetIcon_CMFCRibbonConstructor__MEBAXAEAVCMFCRibbonButton__W4RibbonImageType_CMFCRibbonBaseElement__AEBVCMFCToolBarImages__H_Z(
-    void* pThis, void* pButton, int imageType, const void* pImages, int index) {
-    (void)pThis;
-    (void)pButton;
-    (void)imageType;
-    (void)pImages;
-    (void)index;
+// Symbol: ?CreateCategory@CMFCRibbonConstructor@@MEBAPEAVCMFCRibbonCategory@@AEAVCMFCRibbonBar@@AEBVXCategory@CMFCRibbonInfo@@@Z
+extern "C" CMFCRibbonCategory* MS_ABI impl__CreateCategory_CMFCRibbonConstructor__MEBAPEAVCMFCRibbonCategory__AEAVCMFCRibbonBar__AEBVXCategory_CMFCRibbonInfo___Z(
+    RibbonConstructor const* self, CMFCRibbonBar& bar, const ri::RI_XCategory& source) {
+    return self ? self->RibbonConstructor::CreateCategory(bar, source) : nullptr;
 }
 
-// The mfc140 ANSI-twin body tail-dispatches to the destination element's SetID slot with XID::m_Value (+0x08).
-// OpenMFC stores the ID in its compact element model, so use its verified SetID thunk rather than writing retail +0x118.
+// Symbol: ?CreateCategoryContext@CMFCRibbonConstructor@@MEBAPEAVCMFCRibbonCategory@@AEAVCMFCRibbonBar@@AEBVXContext@CMFCRibbonInfo@@AEBVXCategory@5@@Z
+extern "C" CMFCRibbonCategory* MS_ABI impl__CreateCategoryContext_CMFCRibbonConstructor__MEBAPEAVCMFCRibbonCategory__AEAVCMFCRibbonBar__AEBVXContext_CMFCRibbonInfo__AEBVXCategory_5__Z(
+    RibbonConstructor const* self, CMFCRibbonBar& bar, const ri::RI_XContext& context, const ri::RI_XCategory& source) {
+    return self ? self->RibbonConstructor::CreateCategoryContext(bar, context, source) : nullptr;
+}
+
+// Symbol: ?CreateCategoryMain@CMFCRibbonConstructor@@MEBAPEAVCMFCRibbonMainPanel@@AEAVCMFCRibbonBar@@AEBVXCategoryMain@CMFCRibbonInfo@@@Z
+extern "C" rb::MainPanel* MS_ABI impl__CreateCategoryMain_CMFCRibbonConstructor__MEBAPEAVCMFCRibbonMainPanel__AEAVCMFCRibbonBar__AEBVXCategoryMain_CMFCRibbonInfo___Z(
+    RibbonConstructor const* self, CMFCRibbonBar& bar, const ri::RI_XCategoryMain& source) {
+    return self ? self->RibbonConstructor::CreateCategoryMain(bar, source) : nullptr;
+}
+
+// Symbol: ?CreateApplicationButton@CMFCRibbonConstructor@@MEBAPEAVCMFCRibbonApplicationButton@@AEAVCMFCRibbonBar@@@Z
+extern "C" rb::ApplicationButton* MS_ABI impl__CreateApplicationButton_CMFCRibbonConstructor__MEBAPEAVCMFCRibbonApplicationButton__AEAVCMFCRibbonBar___Z(
+    RibbonConstructor const* self, CMFCRibbonBar& bar) {
+    return self ? self->RibbonConstructor::CreateApplicationButton(bar) : nullptr;
+}
+
 // Symbol: ?SetID@CMFCRibbonConstructor@@MEBAXAEAVCMFCRibbonBaseElement@@AEBVXID@CMFCRibbonInfo@@@Z
 extern "C" void MS_ABI impl__SetID_CMFCRibbonConstructor__MEBAXAEAVCMFCRibbonBaseElement__AEBVXID_CMFCRibbonInfo___Z(
-    void* pThis, void* pElement, const void* id) {
-    (void)pThis;
-    const auto* xid = static_cast<const RibbonConstructorXIDView*>(id);
-    impl__SetID_CMFCRibbonBaseElement__UEAAXI_Z(
-        static_cast<CMFCRibbonBaseElement*>(pElement), xid->m_Value);
+    RibbonConstructor const* self, CMFCRibbonBaseElement& element, const ri::RI_XID& source) {
+    if (self) self->RibbonConstructor::SetID(element, source);
+}
+
+// Symbol: ?SetIcon@CMFCRibbonConstructor@@MEBAXAEAVCMFCRibbonButton@@W4RibbonImageType@CMFCRibbonBaseElement@@AEBVCMFCToolBarImages@@H@Z
+extern "C" void MS_ABI impl__SetIcon_CMFCRibbonConstructor__MEBAXAEAVCMFCRibbonButton__W4RibbonImageType_CMFCRibbonBaseElement__AEBVCMFCToolBarImages__H_Z(
+    RibbonConstructor const* self, CMFCRibbonButton& button, int type, const CMFCToolBarImages& images, int index) {
+    if (self) self->RibbonConstructor::SetIcon(button, type, images, index);
+}
+
+// Symbol: ?ConstructBaseElement@CMFCRibbonConstructor@@MEBAXAEAVCMFCRibbonBaseElement@@AEBVXElement@CMFCRibbonInfo@@@Z
+extern "C" void MS_ABI impl__ConstructBaseElement_CMFCRibbonConstructor__MEBAXAEAVCMFCRibbonBaseElement__AEBVXElement_CMFCRibbonInfo___Z(
+    RibbonConstructor const* self, CMFCRibbonBaseElement& element, const ri::RI_XElement& source) {
+    if (self) self->RibbonConstructor::ConstructBaseElement(element, source);
+}
+
+// Symbol: ?ConstructElement@CMFCRibbonConstructor@@MEBAXAEAVCMFCRibbonBaseElement@@AEBVXElement@CMFCRibbonInfo@@@Z
+extern "C" void MS_ABI impl__ConstructElement_CMFCRibbonConstructor__MEBAXAEAVCMFCRibbonBaseElement__AEBVXElement_CMFCRibbonInfo___Z(
+    RibbonConstructor const* self, CMFCRibbonBaseElement& element, const ri::RI_XElement& source) {
+    if (self) self->RibbonConstructor::ConstructElement(element, source);
+}
+
+// Symbol: ?ConstructQATElements@CMFCRibbonConstructor@@MEBAXAEAVCMFCRibbonBar@@AEBVXRibbonBar@CMFCRibbonInfo@@@Z
+extern "C" void MS_ABI impl__ConstructQATElements_CMFCRibbonConstructor__MEBAXAEAVCMFCRibbonBar__AEBVXRibbonBar_CMFCRibbonInfo___Z(
+    RibbonConstructor const* self, CMFCRibbonBar& bar, const ri::RI_XRibbonBar& source) {
+    if (self) self->RibbonConstructor::ConstructQATElements(bar, source);
+}
+
+// Symbol: ?ConstructTabElements@CMFCRibbonConstructor@@MEBAXAEAVCMFCRibbonBar@@AEBVXRibbonBar@CMFCRibbonInfo@@@Z
+extern "C" void MS_ABI impl__ConstructTabElements_CMFCRibbonConstructor__MEBAXAEAVCMFCRibbonBar__AEBVXRibbonBar_CMFCRibbonInfo___Z(
+    RibbonConstructor const* self, CMFCRibbonBar& bar, const ri::RI_XRibbonBar& source) {
+    if (self) self->RibbonConstructor::ConstructTabElements(bar, source);
+}
+
+// Symbol: ?ConstructPanel@CMFCRibbonConstructor@@MEBAXAEAVCMFCRibbonPanel@@AEBVXPanel@CMFCRibbonInfo@@@Z
+extern "C" void MS_ABI impl__ConstructPanel_CMFCRibbonConstructor__MEBAXAEAVCMFCRibbonPanel__AEBVXPanel_CMFCRibbonInfo___Z(
+    RibbonConstructor const* self, CMFCRibbonPanel& panel, const ri::RI_XPanel& source) {
+    if (self) self->RibbonConstructor::ConstructPanel(panel, source);
+}
+
+// Symbol: ?ConstructCategory@CMFCRibbonConstructor@@MEBAXAEAVCMFCRibbonCategory@@AEBVXCategory@CMFCRibbonInfo@@@Z
+extern "C" void MS_ABI impl__ConstructCategory_CMFCRibbonConstructor__MEBAXAEAVCMFCRibbonCategory__AEBVXCategory_CMFCRibbonInfo___Z(
+    RibbonConstructor const* self, CMFCRibbonCategory& category, const ri::RI_XCategory& source) {
+    if (self) self->RibbonConstructor::ConstructCategory(category, source);
+}
+
+// Symbol: ?ConstructCategoryMain@CMFCRibbonConstructor@@MEBAXAEAVCMFCRibbonBar@@AEBVXCategoryMain@CMFCRibbonInfo@@@Z
+extern "C" void MS_ABI impl__ConstructCategoryMain_CMFCRibbonConstructor__MEBAXAEAVCMFCRibbonBar__AEBVXCategoryMain_CMFCRibbonInfo___Z(
+    RibbonConstructor const* self, CMFCRibbonBar& bar, const ri::RI_XCategoryMain& source) {
+    if (self) self->RibbonConstructor::ConstructCategoryMain(bar, source);
 }

@@ -2,6 +2,7 @@
 
 #define OPENMFC_APPCORE_IMPL
 #include "detail/ManualSmallStubImplementationsSupport.h"
+#include "detail/RibbonSerialization.h"
 #include "detail/RibbonElementSideState.h"
 
 extern "C" CRuntimeClass* MS_ABI impl__GetThisClass_CMFCRibbonUndoButton__SAPEAUCRuntimeClass__XZ();
@@ -10,8 +11,6 @@ extern "C" void MS_ABI impl__SelectItem_CMFCRibbonGallery__QEAAXH_Z(CMFCRibbonGa
 namespace rs = openmfc::ribbon_side;
 
 namespace {
-// The public gallery is compact. Reserve its remaining space so inline MFC
-// accessors and the undo list use the offsets from the MSVC x64 class layout.
 // CArray<CString> supplies all five native array words including data and size.
 struct UndoButton final : CMFCRibbonGallery {
     int actions = -1;
@@ -258,3 +257,9 @@ extern "C" void MS_ABI impl__OnShowPopupMenu_CMFCRibbonUndoButton__MEAAXXZ(UndoB
     pThis->Select(choice - 1);
     if (choice > 0) pThis->Notify();
 }
+
+namespace openmfc::ribbon_info {
+CMFCRibbonGallery* CreateUndo(const RI_XElementButton& info) {
+    return new UndoButton(info.m_ID.m_Value, info.m_strText, info.m_nSmallImageIndex, info.m_nLargeImageIndex);
+}
+} // namespace openmfc::ribbon_info

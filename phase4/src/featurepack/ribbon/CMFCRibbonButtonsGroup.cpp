@@ -202,7 +202,7 @@ std::unique_ptr<CMFCRibbonBaseElement> CloneElement(CMFCRibbonBaseElement* sourc
     } else if (type == RUNTIME_CLASS(CMFCRibbonBaseElement)) {
         copy = std::make_unique<CMFCRibbonBaseElement>();
     } else if (type == RUNTIME_CLASS(CMFCRibbonSeparator)) {
-        copy = std::make_unique<CMFCRibbonSeparator>();
+        copy = std::make_unique<CMFCRibbonSeparator>(static_cast<CMFCRibbonSeparator*>(source)->m_bIsHoriz);
     } else if (IsKindOf(source, "CMFCRibbonLinkCtrl")) {
         auto link = std::make_unique<CMFCRibbonLinkCtrl>();
         impl__CopyFrom_CMFCRibbonLinkCtrl__UEAAXAEBVCMFCRibbonBaseElement___Z(link.get(), source);

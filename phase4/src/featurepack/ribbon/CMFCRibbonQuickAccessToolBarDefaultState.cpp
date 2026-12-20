@@ -2,12 +2,7 @@
 #define OPENMFC_APPCORE_IMPL
 #include "detail/ManualSmallStubImplementationsSupport.h"
 
-struct CMFCRibbonQuickAccessToolBarDefaultState {
-    CArray<UINT, UINT> commands;
-    CArray<BOOL, BOOL> visible;
-};
-static_assert(sizeof(CMFCRibbonQuickAccessToolBarDefaultState) == 0x50);
-static_assert(offsetof(CMFCRibbonQuickAccessToolBarDefaultState, visible) == 0x28);
+#include "detail/RibbonSerialization.h"
 
 // Symbol: ??0CMFCRibbonQuickAccessToolBarDefaultState@@QEAA@XZ
 extern "C" void* MS_ABI impl___0CMFCRibbonQuickAccessToolBarDefaultState__QEAA_XZ(void* storage) {
