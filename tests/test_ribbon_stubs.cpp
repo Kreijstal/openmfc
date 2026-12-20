@@ -199,6 +199,27 @@ void CheckQuickAccess(BYTE* bar) {
     get(bar, &commands);
     CHECK(commands.count == 3 && commands.head->value == 101 && commands.head->next->value == 0);
     CHECK(commands.tail->value == 102);
+    alignas(8) BYTE mini[0x2f70]{};
+    auto setCommands = method<void(void*, void*, const void*)>(
+        "?SetCommands@CMFCRibbonMiniToolBar@@QEAAXPEAVCMFCRibbonBar@@AEBV?$CList@II@@@Z");
+    auto show = method<int(void*, int, int)>("?Show@CMFCRibbonMiniToolBar@@QEAAHHH@Z");
+    auto count = method<int(void*)>("?GetCount@CMFCRibbonPanel@@QEBAHXZ");
+    CHECK(method<void*(void*)>("??0CMFCRibbonMiniToolBar@@QEAA@XZ")(mini) == mini);
+    CHECK(!show(mini, 200, 200));
+    setCommands(mini, bar, &commands);
+    CHECK(field<void*>(mini, 0x2f20) == bar);
+    CHECK(count(field<void*>(mini, 0x2f28)) == 2); // separators are omitted
+    POINT pointer{};
+    CHECK(::GetCursorPos(&pointer));
+    CHECK(show(mini, pointer.x, pointer.y));
+    auto miniWindow = field<HWND>(mini, 0x40);
+    CHECK(::IsWindow(miniWindow));
+    CHECK(::GetWindowLongPtrW(miniWindow, GWL_EXSTYLE) & WS_EX_LAYERED);
+    ::SendMessageW(miniWindow, WM_TIMER, 0xec06, 0);
+    ::UpdateWindow(miniWindow);
+    method<void(void*)>("??1CMFCRibbonMiniToolBar@@UEAA@XZ")(mini);
+    CHECK(!::IsWindow(miniWindow));
+
     remove(qat, original);
     CHECK(find(bar, 101, FALSE, FALSE) == original);
     reset(qat);

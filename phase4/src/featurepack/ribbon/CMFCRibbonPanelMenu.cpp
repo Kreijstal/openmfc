@@ -5,6 +5,7 @@
 #include "detail/ManualSmallStubImplementationsSupport.h"
 #include "detail/MfccoreSupport.h"
 #include "detail/RibbonCategoryLayout.h"
+#include "detail/RibbonPanelPopup.h"
 namespace rs = openmfc::ribbon_side;
 
 #include <cstddef>
@@ -61,7 +62,6 @@ static_assert(sizeof(CMFCRibbonPanelMenuLayout) == 0x2f60,
 static_assert(sizeof(void*) == 8, "the retail layout is x64");
 } // namespace
 
-extern "C" void MS_ABI impl___1CMFCRibbonPanelMenuBar__UEAA_XZ(void* pThis);
 extern "C" void MS_ABI impl___1CMFCPopupMenu__UEAA_XZ(void* pThis);
 extern "C" void MS_ABI impl__DoPaint_CMFCPopupMenu__MEAAXPEAVCDC___Z(void* pThis, CDC* pDC);
 extern "C" int MS_ABI impl__GetBorderSize_CMFCPopupMenu__MEBAHXZ(const void* pThis);
@@ -77,9 +77,6 @@ extern "C" void MS_ABI impl__OnDrawMenuBorder_CMFCRibbonPanelMenuBar__MEAAXPEAVC
     void* pThis, CDC* pDC);
 extern "C" void* impl__m_pVisManager_CMFCVisualManager__1PEAV1_EA;
 
-extern "C" CRuntimeClass* MS_ABI impl__GetThisClass_CMFCRibbonPanelMenu__SAPEAUCRuntimeClass__XZ();
-extern "C" void* MS_ABI impl___0CMFCRibbonPanelMenuBar__IEAA_XZ(
-    void* storage);
 extern "C" void* MS_ABI impl___0CMFCRibbonPanelMenuBar__QEAA_PEAVCMFCRibbonBar__AEBV__CArray_PEAVCMFCRibbonBaseElement__PEAV1___H_Z(
     void* storage, CMFCRibbonBar* bar, const void* items, int floaty);
 extern "C" void* MS_ABI impl___0CMFCRibbonPanelMenuBar__QEAA_PEAVCMFCRibbonCategory__VCSize___Z(
@@ -90,25 +87,7 @@ extern "C" void* MS_ABI impl___0CMFCRibbonPanelMenuBar__QEAA_PEAVCMFCRibbonPanel
     void* storage, CMFCRibbonPanel* panel);
 
 namespace {
-struct PanelPopup final : CMFCPopupMenu {
-    BYTE inherited[0x19c8 - sizeof(CMFCPopupMenu)]{};
-    alignas(8) BYTE bar[0x1590]{};
-    BOOL forceClose = FALSE;
-
-    template<typename Init, typename... Args>
-    explicit PanelPopup(Init init, Args... args) { init(bar, args...); }
-    CRuntimeClass* GetRuntimeClass() const override {
-        return impl__GetThisClass_CMFCRibbonPanelMenu__SAPEAUCRuntimeClass__XZ();
-    }
-    ~PanelPopup() override {
-        CloseMenu();
-        forceClose = FALSE;
-        impl___1CMFCRibbonPanelMenuBar__UEAA_XZ(bar);
-    }
-};
-static_assert(offsetof(PanelPopup, bar) == 0x19c8);
-static_assert(offsetof(PanelPopup, forceClose) == 0x2f58);
-static_assert(sizeof(PanelPopup) == 0x2f60);
+using rs::PanelPopup;
 
 void AddMenuItem(HMENU menu, CMFCRibbonBaseElement* item) {
     if (!item || rs::IsKindOf(item, "CMFCRibbonSeparator")) {
