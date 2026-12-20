@@ -152,11 +152,6 @@ extern "C" int   MS_ABI impl__Open_CSettingsStore__UEAAHPEB_W_Z(void* self, cons
 extern "C" int   MS_ABI impl__CreateKey_CSettingsStore__UEAAHPEB_W_Z(void* self, const wchar_t* key);              // core/app/CSettingsStore.cpp
 extern "C" int   MS_ABI impl__Read_CSettingsStore__UEAAHPEB_WAEAVCRect___Z(void* self, const wchar_t* name, CRect* rect);         // core/app/CSettingsStore.cpp
 extern "C" int   MS_ABI impl__Write_CSettingsStore__UEAAHPEB_WAEBVCRect___Z(void* self, const wchar_t* name, const CRect* rect);  // core/app/CSettingsStore.cpp
-// core/app/CWinAppEx.cpp defines this by-value CString return with the result
-// slot FIRST and `this` second (the member-function ABI is this=RCX, result=RDX);
-// it is declared -- and called -- exactly as that definition and
-// core/frame/CFrameImpl.cpp have it.  See headerRequests.
-extern "C" void  MS_ABI impl__GetRegSectionPath_CWinAppEx__QEAA_AV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL__PEB_W_Z(CString* ret, CWinAppEx* pThis, const wchar_t* add);
 
 extern "C" CWinApp* MS_ABI impl__AfxGetApp__YAPEAVCWinApp__XZ();                  // detail/RegcoreSupport.cpp (retail: AfxGetModuleState()->m_pCurrentWinApp)
 extern "C" void  MS_ABI impl__BeginWaitCursor_CCmdTarget__QEAAXXZ(CCmdTarget* pThis);   // core/runtime/CCmdTarget.cpp
@@ -394,13 +389,7 @@ CWinAppEx* AppEx() {
 
 // pApp->GetRegSectionPath(L"KeyMapWindowPlacement") (0x1c7ad0).
 CString RegPlacementPath(CWinAppEx* pApp) {
-    alignas(CString) unsigned char storage[sizeof(CString)];
-    CString* pPath = reinterpret_cast<CString*>(storage);
-    impl__GetRegSectionPath_CWinAppEx__QEAA_AV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL__PEB_W_Z(
-        pPath, pApp, kRegPlacement);
-    CString strPath(*pPath);
-    pPath->~CString();
-    return strPath;
+    return pApp->GetRegSectionPath(kRegPlacement);
 }
 
 // The list-view sort callback (non-exported, RVA 0x74590 mfc140u), fully

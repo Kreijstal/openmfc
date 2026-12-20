@@ -2233,21 +2233,11 @@ extern "C" void MS_ABI impl__OnPressCloseButton_CTabbedPane__MEAAXXZ(CTabbedPane
 extern "C" void MS_ABI impl__ConvertToTabbedDocument_CDockablePane__UEAAXH_Z(CDockablePane*, int);
 extern "C" void* MS_ABI impl__AfxFindStringResourceHandle__YAPEAUHINSTANCE____I_Z(UINT);
 
-namespace {
-// The retail handler uses an existing context menu manager. The public
-// CWinAppEx getter would allocate one when none has been initialized.
-struct PaneMenuApp : CWinAppEx {
-    static CContextMenuManager* ExistingManager(CWinAppEx* app) {
-        return app->*(&PaneMenuApp::m_pContextMenuManager);
-    }
-};
-} // namespace
-
 // Symbol: ?OnShowControlBarMenu@CPane@@UEAAHVCPoint@@@Z
 extern "C" int MS_ABI impl__OnShowControlBarMenu_CPane__UEAAHVCPoint___Z(CPane* pThis, void* point) {
     auto* app = AfxGetApp();
     if (!pThis || !pThis->m_hWnd || !app || !app->IsKindOf(RUNTIME_CLASS(CWinAppEx))) return FALSE;
-    auto* manager = PaneMenuApp::ExistingManager(static_cast<CWinAppEx*>(app));
+    auto* manager = CWinAppEx::m_pContextMenuManager;
     const bool dockable = (pThis->m_dwEnabledAlignment & kCbrsAlignAny) != 0;
     if (!manager || (!dockable && !pThis->CanFloat())) return FALSE;
     const auto menu = ::CreatePopupMenu();

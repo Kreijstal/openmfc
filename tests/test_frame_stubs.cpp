@@ -227,6 +227,44 @@ LRESULT CALLBACK childProc(HWND window, UINT msg, WPARAM wp, LPARAM lp) {
     return DefWindowProcW(window, msg, wp, lp);
 }
 
+void checkFullScreen() {
+    // Include a guard after each SDK object. The imported constructors write
+    // into storage supplied by the caller, including a derived class's base.
+    alignas(8) BYTE app[0x1c8 + 0x40]{}, frame[0x6f0 + 8]{};
+    FillMemory(app + 0x1c8, 0x40, 0xcd);
+    FillMemory(frame + 0x6f0, 8, 0xcd);
+    load<void* (*)(void*, BOOL)>("??0CWinAppEx@@QEAA@H@Z")(app, FALSE);
+    load<void* (*)(void*)>("??0CFrameWndEx@@IEAA@XZ")(frame);
+    CHECK(!*reinterpret_cast<BOOL*>(app + 0x1bc));
+    CHECK(app[0x1c8] == 0xcd && frame[0x6f0] == 0xcd);
+    HWND hwnd = CreateWindowExW(0, L"STATIC", L"Main", WS_OVERLAPPEDWINDOW,
+        10, 10, 350, 240, nullptr, nullptr, nullptr, nullptr);
+    CHECK(hwnd && load<BOOL (*)(void*, HWND)>("?Attach@CWnd@@QEAAHPEAUHWND__@@@Z")(frame, hwnd));
+    RECT before{}, after{};
+    CHECK(GetWindowRect(hwnd, &before));
+    auto toggle = load<void (*)(void*)>("?ShowFullScreen@CFullScreenImpl@@QEAAXXZ");
+    BYTE* fullScreen = frame + 0x1f0 + 0x128;
+    auto& active = *reinterpret_cast<BOOL*>(fullScreen + 0x20);
+    auto& command = *reinterpret_cast<UINT*>(fullScreen + 0x40);
+    CHECK(command == UINT(-1) && !active);
+    toggle(fullScreen);
+    CHECK(!active);
+    command = 0x8141;
+    toggle(fullScreen);
+    CHECK(active);
+    MINMAXINFO info{};
+    load<void (*)(void*, MINMAXINFO*)>("?OnGetMinMaxInfo@CFrameWndEx@@QEAAXPEAUtagMINMAXINFO@@@Z")(frame, &info);
+    CHECK(info.ptMaxSize.x > 0 && info.ptMaxSize.y > 0);
+    CHECK(info.ptMaxSize.x == info.ptMaxTrackSize.x && info.ptMaxSize.y == info.ptMaxTrackSize.y);
+    toggle(fullScreen);
+    CHECK(!active && GetWindowRect(hwnd, &after) && EqualRect(&before, &after));
+    CHECK(load<HWND (*)(void*)>("?Detach@CWnd@@QEAAPEAUHWND__@@XZ")(frame) == hwnd);
+    CHECK(DestroyWindow(hwnd));
+    load<void (*)(void*)>("??1CFrameWndEx@@MEAA@XZ")(frame);
+    load<void (*)(void*)>("??1CWinAppEx@@UEAA@XZ")(app);
+    CHECK(app[0x1c8] == 0xcd && frame[0x6f0] == 0xcd);
+}
+
 void checkTaskbar(void* app, void* frame, void* child, HWND window) {
     auto enable = load<BOOL (*)(void*, BOOL)>("?EnableTaskbarInteraction@CWinApp@@QEAAHH@Z");
     auto supported = load<BOOL (*)(void*)>("?IsTaskbarTabsSupportEnabled@CMDIChildWndEx@@QEAAHXZ");
@@ -309,5 +347,6 @@ int main() {
     load<void (*)(void*)>("??1CMDIChildWndEx@@MEAA@XZ")(child);
     load<void (*)(void*)>("??1CMDIFrameWndEx@@MEAA@XZ")(frame);
     load<void (*)(void*)>("??1CWinApp@@UEAA@XZ")(app);
+    checkFullScreen();
     std::puts("Frame tests passed");
 }

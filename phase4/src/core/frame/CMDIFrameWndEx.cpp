@@ -3,6 +3,7 @@
 
 #define OPENMFC_APPCORE_IMPL
 
+#include "detail/FrameImplSupport.h"
 #include "detail/CbarcoreSupport.h"
 #include "detail/MfccoreSupport.h"
 #include "detail/MDIClientSupport.h"
@@ -514,23 +515,9 @@ HWND WndHandle(const CWnd* pWnd) {
     return pWnd != nullptr ? pWnd->m_hWnd : nullptr;
 }
 
-// Retail's afxContextMenuManager (mfc140u .data 0x3be1b0): the pointer the
-// CContextMenuManager constructor (0x2f640 mfc140u) stores itself into while
-// that global is still NULL.  OpenMFC's constructor publishes nothing, so the
-// closest reachable equivalent is the manager the current CWinAppEx owns
-// (CWinAppEx::m_pContextMenuManager, written by InitContextMenuManager).  The
-// member is read directly rather than through GetContextMenuManager, which
-// would create one on demand and turn retail's "none exists" gate into "always".
-struct WinAppExAccess : CWinAppEx {
-    using CWinAppEx::m_pContextMenuManager;
-};
+// Inspect the existing manager without creating one as a side effect.
 CContextMenuManager* CurrentContextMenuManager() {
-    CWinApp* pApp = impl__AfxGetApp__YAPEAVCWinApp__XZ();
-    if (pApp == nullptr ||
-        !impl__IsKindOf_CObject__QEBAHPEBUCRuntimeClass___Z(pApp, impl__GetThisClass_CWinAppEx__SAPEAUCRuntimeClass__XZ())) {
-        return nullptr;
-    }
-    return static_cast<WinAppExAccess*>(static_cast<CWinAppEx*>(pApp))->m_pContextMenuManager;
+    return CWinAppEx::m_pContextMenuManager;
 }
 
 // CBasePane::ShowPane through the class the retail vtable slot 139 (+0x458)
@@ -790,32 +777,20 @@ extern "C" int MS_ABI impl__OnShowMDITabContextMenu_CMDIFrameWndEx__UEAAHVCPoint
     ::DestroyMenu(hMenu);
     return TRUE;
 }
-// CMDIFrameWndEx::ActiveItemRecalcLayout() — retail entry RVA 0x89b60 (an
-// earlier revision of this comment cited 0x895b0, which is not this function's
-// entry — 0x895b0 lies inside OnSetPreviewMode at 0x89570). Transcribed:
-//     COleClientItem* pItem = this-><vtable +0x468>();   // GetInPlaceActiveItem
-//     if (pItem) {
-//         if (pItem->+0xa8) pItem->+0xa8-><vtable +0xb0>();
-//         if (pItem->+0x98) {
-//             CFrameWnd* pFrame = ((CWnd*)pItem->+0x98)->GetParentFrame(); // 0x28c680
-//             if (pFrame && pFrame->+0x20c != 0)
-//                 pItem->+0xa8-><vtable +0xb0>();
-//         }
-//     }
-//     jmp this-><vtable +0x430>();       // AdjustClientArea (slot 134)
-// The tail is AdjustClientArea, NOT a RecalcLayout: vtable byte offset +0x430
-// is slot 134 of the retail CMDIFrameWndEx vtable at 0x2ec8f8, which holds
-// ?AdjustClientArea@CMDIFrameWndEx@@UEAAXXZ (0x89880). An earlier revision of
-// this function called CFrameWnd::RecalcLayout() here, which retail never does;
-// that extra layout pass is removed.
-// DEVIATION: the in-place-item half needs COleClientItem members (+0x98/+0xa8)
-// that OpenMFC does not model, so only the AdjustClientArea tail is reproduced
-// — and AdjustClientArea is itself a documented no-op stub here (see below),
-// so this function currently has no observable effect.
 // Symbol: ?ActiveItemRecalcLayout@CMDIFrameWndEx@@QEAAXXZ
 extern "C" void MS_ABI impl__ActiveItemRecalcLayout_CMDIFrameWndEx__QEAAXXZ(
     CMDIFrameWndEx* pThis) {
     if (!pThis) return;
+    auto* item = static_cast<COleClientItem*>(
+        impl__GetInPlaceActiveItem_CMDIFrameWndEx__MEAAPEAVCOleClientItem__XZ(pThis));
+    if (item && item->m_retailTail.m_pInPlaceFrame) {
+        item->m_retailTail.m_pInPlaceFrame->OnRecalcLayout();
+        auto* view = item->m_retailTail.m_pView;
+        auto* parent = view ? view->GetParentFrame() : nullptr;
+        if (parent && parent->IsKindOf(RUNTIME_CLASS(CMDIChildWndEx)) &&
+            pThis->MDIGetActive() == parent && item->m_retailTail.m_pInPlaceFrame)
+            item->m_retailTail.m_pInPlaceFrame->OnRecalcLayout();
+    }
     impl__AdjustClientArea_CMDIFrameWndEx__UEAAXXZ(pThis);
 }
 // CMDIFrameWndEx::AddDockSite() — this export has no entry in either RVA map
@@ -995,8 +970,16 @@ extern "C" void MS_ABI impl__EnableMDITabbedGroups_CMDIFrameWndEx__QEAAXHAEBVCMD
     if (pThis && params) pThis->EnableMDITabbedGroups(enable, *params);
 }
 // Symbol: ?OnUpdatePaneMenu@CMDIFrameWndEx@@IEAAXPEAVCCmdUI@@@Z
-extern "C" void MS_ABI impl__OnUpdatePaneMenu_CMDIFrameWndEx__IEAAXPEAVCCmdUI___Z(CMDIFrameWndEx*, CCmdUI* ui) {
-    if (ui) impl__Enable_CCmdUI__UEAAXH_Z(ui, TRUE);
+extern "C" void MS_ABI impl__OnUpdatePaneMenu_CMDIFrameWndEx__IEAAXPEAVCCmdUI___Z(CMDIFrameWndEx* pThis, CCmdUI* ui) {
+    if (pThis) pThis->OnUpdatePaneMenu(ui);
+}
+
+void CMDIFrameWndEx::OnUpdatePaneMenu(CCmdUI* ui) {
+    if (!ui) return;
+    auto* pane = impl__FindPaneByID_CDockingManager__UEAAPEAVCBasePane__IH_Z(
+        DockManagerOf(this), ui->m_nID, TRUE);
+    if (pane) ui->SetCheck(::IsWindowVisible(pane->m_hWnd));
+    else ui->ContinueRouting();
 }
 // The C++ constructor behind ??0CMDIFrameWndEx@@IEAA@XZ (core/frame/Thunks.cpp
 // placement-news it) and CreateObject.  Retail (entry RVA 0x87b90, mfc140u)
@@ -1794,46 +1777,22 @@ extern "C" unsigned int MS_ABI impl__OnPowerBroadcast_CMDIFrameWndEx__IEAAII_J_Z
     return static_cast<unsigned int>(result);
 }
 
-// CMDIFrameWndEx::OnSetMenu(HMENU hMenu) — retail entry RVA 0x88310 (mfc140;
-// 0x87d60 mfc140u), transcribed:
-//     COleClientItem* pItem = this-><vtable +0x468>();          // GetInPlaceActiveItem (slot 141)
-//     if (pItem != NULL && pItem->GetInPlaceWindow() != NULL)   // 0x247700 mfc140
-//         return FALSE;
-//     CMFCRibbonBar* pRibbon = m_Impl.+0x180;                   // this+0x710
-//     if (pRibbon != NULL && ((pRibbon->GetStyle() & WS_VISIBLE) || m_Impl.+0x148 /* this+0x6d8 */)) {
-//         this-><vtable +0xf0>(NULL);                            // CFrameWnd::SetMenu(CMenu*) (slot 30)
-//         pRibbon->SetActiveMDIChild(MDIGetActive(NULL));        // 0xe0e70 / 0x2a4a00 mfc140
-//         return TRUE;
-//     }
-//     if (m_Impl.+0x110 /* this+0x6a0, the CMFCMenuBar */ != NULL) {
-//         this-><vtable +0xf0>(NULL);
-//         pMenuBar-><vtable +0x878>(hMenu ? hMenu : m_Impl.+0x48 /* this+0x5d8 */, 0, 0);
-//         return TRUE;
-//     }
-//     return FALSE;
-// DEVIATIONS: (1) COleClientItem::GetInPlaceWindow has no definition in this
-// tree, so a non-NULL in-place item is taken as "has an in-place window"
-// (GetInPlaceActiveItem below cannot return non-NULL today, so the arm is
-// unreachable); (2) m_Impl.+0x148 is the CFullScreenImpl full-screen flag,
-// which CFrameImpl.cpp does not model -- read as FALSE; (3) the menu-bar arm is
-// unreachable: CFrameImpl.cpp exposes no reader for m_Impl.+0x110 and nothing in
-// the tree calls CFrameImpl::SetMenuBar, so the pointer is NULL here.
+extern "C" CWnd* MS_ABI impl__GetInPlaceWindow_COleClientItem__QEAAPEAVCWnd__XZ(void*);
 // Symbol: ?OnSetMenu@CMDIFrameWndEx@@MEAAHPEAUHMENU__@@@Z
 extern "C" int MS_ABI impl__OnSetMenu_CMDIFrameWndEx__MEAAHPEAUHMENU_____Z(CMDIFrameWndEx* pThis, HMENU hMenu) {
-    (void)hMenu;   // only the (unreachable) menu-bar arm consumes it
     if (!pThis) return FALSE;
-    void* pItem = impl__GetInPlaceActiveItem_CMDIFrameWndEx__MEAAPEAVCOleClientItem__XZ(pThis);
-    if (pItem != nullptr) {
-        return FALSE;
-    }
-    CMFCRibbonBar* pRibbon = RibbonBarOf(pThis);
-    if (pRibbon != nullptr && (impl__GetStyle_CWnd__QEBAKXZ(pRibbon) & WS_VISIBLE) != 0) {
+    auto* active = impl__GetInPlaceActiveItem_CMDIFrameWndEx__MEAAPEAVCOleClientItem__XZ(pThis);
+    if (active && impl__GetInPlaceWindow_COleClientItem__QEAAPEAVCWnd__XZ(active)) return FALSE;
+    auto* impl = FrameImplOf(pThis);
+    auto* ribbon = RibbonBarOf(pThis);
+    if (ribbon && ((impl__GetStyle_CWnd__QEBAKXZ(ribbon) & WS_VISIBLE) ||
+                   openmfc::detail::frame::IsFullScreen(impl))) {
         impl__SetMenu_CFrameWnd__UEAAHPEAVCMenu___Z(pThis, nullptr);
         impl__SetActiveMDIChild_CMFCRibbonBar__QEAAXPEAVCWnd___Z(
-            pRibbon, impl__MDIGetActive_CMDIFrameWnd__QEBAPEAVCMDIChildWnd__PEAH_Z(pThis, nullptr));
+            ribbon, impl__MDIGetActive_CMDIFrameWnd__QEBAPEAVCMDIChildWnd__PEAH_Z(pThis, nullptr));
         return TRUE;
     }
-    return FALSE;
+    return openmfc::detail::frame::SetMenu(impl, hMenu, true);
 }
 
 // CMDIFrameWndEx::OnSetPreviewMode(BOOL bPreview, CPrintPreviewState* pState)
@@ -2020,35 +1979,17 @@ extern "C" __int64 MS_ABI impl__OnToolbarDelete_CMDIFrameWndEx__IEAA_J_K_J_Z(
         FrameImplOf(pThis), reinterpret_cast<void*>(static_cast<INT_PTR>(lParam))));
 }
 
-// CMDIFrameWndEx::OnUpdateFrameMenu(HMENU hMenuAlt) — retail entry RVA 0x892f0
-// (mfc140; 0x88d40 mfc140u), transcribed:
-//     CMDIFrameWnd::OnUpdateFrameMenu(hMenuAlt);                    // 0x2a5720 mfc140
-//     BOOL bMenuBar = m_Impl.+0x110 /* this+0x6a0 */ != NULL && (pMenuBar->GetStyle() & WS_VISIBLE);
-//     BOOL bRibbon  = m_Impl.+0x180 /* this+0x710 */ != NULL && (pRibbon->GetStyle() & WS_VISIBLE);
-//     if (bMenuBar || bRibbon) {
-//         COleClientItem* pItem = this-><vtable +0x468>();          // GetInPlaceActiveItem
-//         if (pItem != NULL && pItem->GetInPlaceWindow() != NULL)   // 0x247700 mfc140
-//             this-><vtable +0xf0>(CMenu::FromHandle(hMenuAlt));    // CFrameWnd::SetMenu (slot 30)
-//         else
-//             this-><vtable +0xf0>(NULL);
-//     }
-// DEVIATIONS: as OnSetMenu -- the menu bar pointer is NULL in this tree (no
-// reader, nothing sets it) and GetInPlaceWindow has no definition, so a
-// non-NULL in-place item selects the FromHandle arm.
 // Symbol: ?OnUpdateFrameMenu@CMDIFrameWndEx@@UEAAXPEAUHMENU__@@@Z
 extern "C" void MS_ABI impl__OnUpdateFrameMenu_CMDIFrameWndEx__UEAAXPEAUHMENU_____Z(CMDIFrameWndEx* pThis, HMENU hMenuAlt) {
-    if (!pThis) return;
-    impl__OnUpdateFrameMenu_CMDIFrameWnd__UEAAXPEAUHMENU_____Z(pThis, hMenuAlt);
-    CMFCRibbonBar* pRibbon = RibbonBarOf(pThis);
-    BOOL bRibbonVisible = (pRibbon != nullptr && (impl__GetStyle_CWnd__QEBAKXZ(pRibbon) & WS_VISIBLE) != 0) ? TRUE : FALSE;
-    if (bRibbonVisible) {
-        void* pItem = impl__GetInPlaceActiveItem_CMDIFrameWndEx__MEAAPEAVCOleClientItem__XZ(pThis);
-        if (pItem != nullptr) {
-            impl__SetMenu_CFrameWnd__UEAAHPEAVCMenu___Z(pThis, impl__FromHandle_CMenu__SAPEAV1_PEAUHMENU_____Z(hMenuAlt));
-        } else {
-            impl__SetMenu_CFrameWnd__UEAAHPEAVCMenu___Z(pThis, nullptr);
-        }
-    }
+    if (pThis) pThis->CMDIFrameWndEx::OnUpdateFrameMenu(hMenuAlt);
+}
+
+void CMDIFrameWndEx::OnUpdateFrameMenu(HMENU hMenuAlt) {
+    impl__OnUpdateFrameMenu_CMDIFrameWnd__UEAAXPEAUHMENU_____Z(this, hMenuAlt);
+    if (!openmfc::detail::frame::HasVisibleMenuBar(FrameImplOf(this))) return;
+    auto* item = impl__GetInPlaceActiveItem_CMDIFrameWndEx__MEAAPEAVCOleClientItem__XZ(this);
+    SetMenu(item && impl__GetInPlaceWindow_COleClientItem__QEAAPEAVCWnd__XZ(item)
+        ? CMenu::FromHandle(hMenuAlt) : nullptr);
 }
 
 // CMDIFrameWndEx::OnWindowNew() — retail entry RVA 0x8a030 (mfc140; 0x89a80

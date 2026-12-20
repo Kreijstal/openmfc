@@ -2317,6 +2317,7 @@ public:
                         const RECT& rect, CWnd* pParentWnd, const wchar_t* lpszMenuName,
                         DWORD dwExStyle, CCreateContext* pContext) override;
     BOOL LoadFrame(UINT nIDResource, DWORD dwDefaultStyle, CWnd* pParentWnd, CCreateContext* pContext) override;
+    void OnUpdateFrameMenu(HMENU hMenuAlt) override;
     void OnSetPreviewMode(BOOL bPreview, CPrintPreviewState* pState) override;
 
     CMFCVisualManager* GetVisualManager() const;
@@ -2326,10 +2327,17 @@ public:
     // Command UI update handlers
     void OnUpdatePaneMenu(CCmdUI* pCmdUI);
 
-protected:
-    CMFCVisualManager* m_pVisualManager;
-    CDockingManager* m_pDockingManager;
-    char _framewndex_padding[128];
+    // The SDK exposes these members through inline accessors. Keep their
+    // offsets stable for both subclasses and construction via CreateObject.
+    BOOL m_bIsTlbCustMode = FALSE;
+    BOOL m_bContextHelp = FALSE;
+    BOOL m_bWasMaximized = FALSE;
+    BOOL m_bIsMinimized = FALSE;
+    HMENU m_hmenuWindow = nullptr;
+    alignas(8) BYTE m_frameImpl[0x190]{};
+    CDockingManager m_dockManager;
+    BYTE m_managerPadding[0x368 - sizeof(CDockingManager)]{};
+    CFrameWnd* m_pPrintPreviewFrame = nullptr;
 };
 
 class CMDITabInfo {
@@ -2355,6 +2363,7 @@ class CMDIFrameWndEx : public CMDIFrameWnd {
 public:
     CMDIFrameWndEx();
     virtual ~CMDIFrameWndEx();
+    void OnUpdateFrameMenu(HMENU hMenuAlt) override;
     void OnSetPreviewMode(BOOL bPreview, CPrintPreviewState* pState) override;
 
     CMFCVisualManager* GetVisualManager() const;
@@ -2817,14 +2826,14 @@ protected:
     char _globalutils_padding[32];
 };
 
-class CShellManager {
+class CShellManager : public CObject {
 public:
-    CShellManager() = default;
-    virtual ~CShellManager() = default;
+    CShellManager();
+    ~CShellManager() override;
 
     static int CALLBACK BrowseCallbackProc(HWND hwnd, UINT uMsg, LPARAM lParam, LPARAM lpData);
-    BOOL BrowseForFolder(CString& strOutFolder, CWnd* pWndParent, const wchar_t* lpszTitle,
-                         const wchar_t* lpszInitialFolder, UINT ulFlags, int* piFolderImage);
+    BOOL BrowseForFolder(CString& strOutFolder, CWnd* pWndParent, const wchar_t* lpszInitialFolder,
+                         const wchar_t* lpszTitle, UINT ulFlags, int* piFolderImage);
     LPITEMIDLIST ConcatenateItem(LPCITEMIDLIST pidl1, LPCITEMIDLIST pidl2);
     LPITEMIDLIST CopyItem(LPCITEMIDLIST pidl);
     LPITEMIDLIST CreateItem(UINT cbSize);
@@ -2832,14 +2841,18 @@ public:
     UINT GetItemCount(LPCITEMIDLIST pidl);
     UINT GetItemSize(LPCITEMIDLIST pidl);
     LPITEMIDLIST GetNextItem(LPCITEMIDLIST pidl);
-    BOOL GetParentItem(LPCITEMIDLIST pidl, LPITEMIDLIST& pidlParent);
+    int GetParentItem(LPCITEMIDLIST pidl, LPITEMIDLIST& pidlParent);
     HRESULT ItemFromPath(const wchar_t* lpszPath, LPITEMIDLIST& pidl);
+
+protected:
+    IMalloc* m_pMalloc = nullptr;
+    const wchar_t* m_lpszInitialPath = nullptr;
 };
 
 class CWinAppEx : public CWinApp {
     DECLARE_DYNAMIC(CWinAppEx)
 public:
-    explicit CWinAppEx(BOOL bResourceSmartUpdate = FALSE);
+    explicit CWinAppEx(BOOL bResourceSmartUpdate = TRUE);
     virtual ~CWinAppEx();
 
     BOOL InitContextMenuManager();
@@ -2851,7 +2864,11 @@ public:
     CShellManager* GetShellManager();
     CTooltipManager* GetTooltipManager();
     CUserToolsManager* GetUserToolsManager();
+    BOOL IsResourceSmartUpdate() const { return m_bResourceSmartUpdate; }
+    int GetDataVersionMajor() const { return m_iSavedVersionMajor; }
+    int GetDataVersionMinor() const { return m_iSavedVersionMinor; }
     int GetDataVersion() const;
+    const wchar_t* GetRegistryBase() const { return m_strRegSection; }
     const wchar_t* SetRegistryBase(const wchar_t* lpszSectionName);
     CString GetRegSectionPath(const wchar_t* lpszSectionAdd = nullptr);
     int GetInt(const wchar_t* lpszEntry, int nDefault = 0);
@@ -2864,13 +2881,31 @@ public:
     BOOL IsStateExists(const wchar_t* lpszSectionName);
     virtual int ExitInstance() override;
 
-protected:
-    CContextMenuManager* m_pContextMenuManager;
-    CKeyboardManager* m_pKeyboardManager;
-    CTooltipManager* m_pTooltipManager;
+    BOOL m_bLoadUserToolbars = TRUE;
+    BOOL m_bExitingFullScreenMode = FALSE;
     CString m_strRegSection;
-    int m_nDataVersion;
-    char _winappex_padding[96];
+    BOOL m_bKeyboardManagerAutocreated = FALSE;
+    BOOL m_bContextMenuManagerAutocreated = FALSE;
+    BOOL m_bMouseManagerAutocreated = FALSE;
+    BOOL m_bUserToolsManagerAutoCreated = FALSE;
+    BOOL m_bTearOffManagerAutoCreated = FALSE;
+    BOOL m_bShellManagerAutocreated = FALSE;
+    BOOL m_bTooltipManagerAutocreated = FALSE;
+    BOOL m_bForceDockStateLoad = FALSE;
+    BOOL m_bLoadSaveFrameBarsOnly = FALSE;
+    BOOL m_bSaveState = TRUE;
+    BOOL m_bForceImageReset = FALSE;
+    BOOL m_bLoadWindowPlacement = TRUE;
+    BOOL m_bDeferShowOnFirstWindowPlacementLoad = FALSE;
+    const BOOL m_bResourceSmartUpdate;
+    int m_iSavedVersionMajor = -1;
+    int m_iSavedVersionMinor = -1;
+
+    // Managers are process-wide. Only ownership flags belong to the SDK object.
+    static CContextMenuManager* m_pContextMenuManager;
+private:
+    static CTooltipManager* m_pTooltipManager;
+    void ReleaseManagers();
 };
 
 class CMFCDesktopAlertWnd : public CWnd {

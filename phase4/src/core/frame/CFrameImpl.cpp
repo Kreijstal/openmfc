@@ -74,8 +74,7 @@
 //   +0x128..0x177 CFullScreenImpl sub-object: the ctor calls ??0CFullScreenImpl (0x68cf0)
 //                with (this+0x128, this).  Its +0x20 (= this+0x148) is m_bFullScreen per
 //                detail/CFullScreenImplSupport.h; OnNcPaint 0x651d0 / OnNcCalcSize 0x655f0 /
-//                OnGetMinMaxInfo 0x65300 test it.  OpenMFC's CFrameImpl has no such
-//                sub-object, so those tests read the flag as FALSE here.
+//                OnGetMinMaxInfo 0x65300 test it.
 //   +0x178 CRuntimeClass* for newly created user toolbars; ctor default is the descriptor
 //                at 0x1803aa5f8, whose name reads "CMFCToolBar"; SetNewUserToolBarRTC 0x62800
 //   +0x180 CMFCRibbonBar* -- proven by DeactivateMenu 0x646e0 / OnActivateApp 0x65890
@@ -90,6 +89,8 @@
 #define OPENMFC_APPCORE_IMPL
 
 #include "detail/CbarcoreSupport.h"
+#include "detail/FrameImplSupport.h"
+#include "detail/CFullScreenImplSupport.h"
 #include "detail/CWinAppSupport.h"
 #include "detail/MfccoreSupport.h"
 #include "detail/MenuTearOffSupport.h"
@@ -110,9 +111,6 @@ extern "C" CWinApp* MS_ABI impl__AfxGetApp__YAPEAVCWinApp__XZ();
 extern "C" int MS_ABI impl__IsKindOf_CObject__QEBAHPEBUCRuntimeClass___Z(const CObject* pThis,
                                                                         const CRuntimeClass* pClass);
 extern "C" CRuntimeClass* MS_ABI impl__GetThisClass_CWinAppEx__SAPEAUCRuntimeClass__XZ();
-extern "C" void MS_ABI
-impl__GetRegSectionPath_CWinAppEx__QEAA_AV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL__PEB_W_Z(
-    CString* ret, CWinAppEx* pThis, const wchar_t* add);
 extern "C" int MS_ABI impl__LoadLargeIconsState_CMFCToolBar__SAHPEB_W_Z(const wchar_t* lpszProfileName);
 extern "C" CRuntimeClass* MS_ABI impl__GetThisClass_CMFCToolBar__SAPEAUCRuntimeClass__XZ();
 extern "C" CRuntimeClass* MS_ABI impl__GetThisClass_CMFCPrintPreviewToolBar__SAPEAUCRuntimeClass__XZ();
@@ -279,6 +277,54 @@ static_assert(offsetof(OpenMfcRetailFrameList, nBlockSize) == 0x30, "m_nBlockSiz
 // Defined (and exported) further down, next to its // Symbol: marker.
 extern "C" OpenMfcRetailFrameList impl__m_lstFrames_CFrameImpl__1V__CList_PEAVCFrameWnd__PEAV1___A;
 
+extern "C" void* MS_ABI impl___0CFullScreenImpl__QEAA_PEAVCFrameImpl___Z(void*, void*);
+extern "C" void MS_ABI impl__RestoreState_CFullScreenImpl__QEAAXPEAVCFrameWnd___Z(void*, void*);
+extern "C" void MS_ABI impl__OnGetMinMaxInfo_CFullScreenImpl__QEAAXPEAUtagMINMAXINFO___Z(void*, MINMAXINFO*);
+extern "C" void MS_ABI impl__SetDefaultMenuResId_CMFCMenuBar__QEAAXI_Z(CMFCMenuBar*, UINT);
+extern "C" void MS_ABI impl__SetMenuBar_CFrameImpl__IEAAXPEAVCMFCMenuBar___Z(void*, void*);
+
+// Frame-owned storage is 0x190 bytes in all four SDK host frame classes.
+// Keep pointers and full-screen state accessible at their inline offsets.
+namespace openmfc::detail::cbarcore {
+class CFrameImpl final {
+public:
+    explicit CFrameImpl(CFrameWnd* owner) : frame(owner) {
+        impl___0CFullScreenImpl__QEAA_PEAVCFrameImpl___Z(&fullScreen, this);
+    }
+    virtual ~CFrameImpl();
+    UINT firstUserBar = UINT(-1);
+    UINT lastUserBar = UINT(-1);
+    UINT defaultResource = 0;
+    UINT hotButton = 0;
+    UINT hitButton = 0;
+    UINT paneMenu = 0;
+    BYTE flags[0x28 - 0x20]{};
+    BOOL hasBorder = FALSE;
+    BOOL mdiChild = FALSE;
+    BOOL inPlace = FALSE;
+    BOOL hadCaption = TRUE;
+    BOOL loadDockState = TRUE;
+    BOOL toolbarMenuOnly = FALSE;
+    BOOL changingPosition = FALSE;
+    HMENU defaultMenu = nullptr;
+    BYTE listsAndProfile[0x110 - 0x50]{};
+    CMFCMenuBar* menuBar = nullptr;
+    CFrameWnd* frame;
+    CDockingManager* dockManager = nullptr;
+    S_Cfullscreenimpl fullScreen{};
+    CRuntimeClass* userBarClass = RUNTIME_CLASS(CMFCToolBar);
+    CMFCRibbonBar* ribbon = nullptr;
+    CWnd* status = nullptr;
+};
+static_assert(offsetof(CFrameImpl, paneMenu) == 0x1c);
+static_assert(offsetof(CFrameImpl, defaultMenu) == 0x48);
+static_assert(offsetof(CFrameImpl, menuBar) == 0x110);
+static_assert(offsetof(CFrameImpl, frame) == 0x118);
+static_assert(offsetof(CFrameImpl, fullScreen) == 0x128);
+static_assert(offsetof(CFrameImpl, ribbon) == 0x180);
+static_assert(sizeof(CFrameImpl) == 0x190);
+}
+
 namespace {
 
 // A minimal singly linked pointer list.  Retail keeps these as CPtrList members of
@@ -439,13 +485,6 @@ BOOL VisualManagerIsOwnerDrawCaption() {
 // the ctor thunk above already calls.
 CMFCVisualManager* VisualManager() {
     return CMFCVisualManager::GetInstance();
-}
-
-// The retail +0x148 gate is CFullScreenImpl::m_bFullScreen of the sub-object at
-// +0x128 (detail/CFullScreenImplSupport.h).  OpenMFC's CFrameImpl carries no such
-// sub-object, so the flag reads as "not full screen".
-BOOL IsFullScreen() {
-    return FALSE;
 }
 
 // Retail 0x61c2c (no export; the body AFX_GLOBAL_DATA::GetShellAutohideBars
@@ -620,11 +659,11 @@ BOOL OleInPlaceActive(const void* pThis) {
 // OnNcCalcSize 0x655f0 and OnNcPaint 0x651d0 all open with (each inlines it as:
 // test +0x180 and its +0x40; IsWindowVisible on it; else test +0x148; else
 // IsWindowVisible on m_pFrame->m_hWnd; then test +0x468).
-BOOL RibbonReplacesCaption(CMFCRibbonBar* pRibbonBar, HWND hWndFrame) {
+BOOL RibbonReplacesCaption(const void* impl, CMFCRibbonBar* pRibbonBar, HWND hWndFrame) {
     if (pRibbonBar == nullptr || pRibbonBar->m_hWnd == nullptr) {
         return FALSE;
     }
-    if (!::IsWindowVisible(pRibbonBar->m_hWnd) && !IsFullScreen() && ::IsWindowVisible(hWndFrame)) {
+    if (!::IsWindowVisible(pRibbonBar->m_hWnd) && !openmfc::detail::frame::IsFullScreen(impl) && ::IsWindowVisible(hWndFrame)) {
         return FALSE;
     }
     return pRibbonBar->m_bReplaceFrameCaption != 0;
@@ -964,18 +1003,82 @@ void AddUserToolbar(const void* pThis, void* pBar) {
 }  // namespace
 
 // ---------------------------------------------------------------------------
-// File-level helpers for the sibling frame files (NOT exports: no // Symbol: marker,
-// not in the .def).  Retail's CFrameWndEx / CMDIFrameWndEx / COleIPFrameWndEx write
-// these CFrameImpl members directly (m_Impl.m_pDockManager = &m_dockManager in their
-// constructors, m_Impl.m_pRibbonBar in AddPane, m_Impl.m_nIDDefaultResource in
-// LoadFrame, the +0x30/+0x34 pair in ?RecalcLayout@CFrameWndEx@@ 0x67fb0); OpenMFC's
-// frames have no embedded CFrameImpl, so this is the channel for those writes.
-// ---------------------------------------------------------------------------
+namespace openmfc::detail::frame {
+CFrameWnd* GetOwner(const void* impl) { return OwnerFrame(impl); }
+CMFCRibbonBar* GetRibbon(const void* impl) { return RibbonBar(impl); }
+
+bool HasVisibleMenuBar(const void* impl) {
+    auto* menu = MenuBar(impl);
+    auto* ribbon = RibbonBar(impl);
+    return (menu && (menu->GetStyle() & WS_VISIBLE)) ||
+        (ribbon && (ribbon->GetStyle() & WS_VISIBLE));
+}
+
+bool HasOwnerDrawnCaption(const void* impl) {
+    auto* ribbon = RibbonBar(impl);
+    return VisualManagerIsOwnerDrawCaption() && !OleInPlaceActive(impl) &&
+        !(ribbon && ribbon->m_bReplaceFrameCaption && (ribbon->GetStyle() & WS_VISIBLE));
+}
+
+bool IsFullScreen(const void* impl) {
+    return impl && OwnerFrame(impl) && static_cast<const CFrameImpl*>(impl)->fullScreen.m_bFullScreen;
+}
+
+void SetBorder(void* impl, BOOL border) {
+    if (impl) static_cast<CFrameImpl*>(impl)->hasBorder = border;
+}
+
+void ApplyFullScreenBounds(void* impl, MINMAXINFO* bounds) {
+    if (IsFullScreen(impl))
+        impl__OnGetMinMaxInfo_CFullScreenImpl__QEAAXPEAUtagMINMAXINFO___Z(
+            &static_cast<CFrameImpl*>(impl)->fullScreen, bounds);
+}
+
+void AttachMenuBar(CWnd* parent, CMFCMenuBar* bar) {
+    if (!parent || !bar) return;
+    auto* frame = parent->IsKindOf(RUNTIME_CLASS(CFrameWnd))
+        ? static_cast<CFrameWnd*>(parent) : parent->GetParentFrame();
+    if (!frame) return;
+    CFrameImpl* target = nullptr;
+    {
+        std::lock_guard<std::mutex> lock(g_featurePackStateMutex);
+        for (const auto& entry : g_frameImplStates) {
+            if (entry.second.ownerFrame == frame) {
+                target = entry.first;
+                break;
+            }
+        }
+    }
+    if (target) impl__SetMenuBar_CFrameImpl__IEAAXPEAVCMFCMenuBar___Z(target, bar);
+}
+
+void DetachMenuBar(CMFCMenuBar* bar) {
+    std::lock_guard<std::mutex> lock(g_featurePackStateMutex);
+    for (auto& entry : g_frameImplStates) {
+        if (entry.second.menuBar == bar) {
+            entry.second.menuBar = nullptr;
+            entry.first->menuBar = nullptr;
+        }
+    }
+}
+
+BOOL SetMenu(void* impl, HMENU menu, bool removeFrameMenu) {
+    auto* bar = MenuBar(impl);
+    if (!bar) return FALSE;
+    auto* data = static_cast<CFrameImpl*>(impl);
+    if (removeFrameMenu && data->frame && data->frame->GetSafeHwnd())
+        ::SetMenu(data->frame->GetSafeHwnd(), nullptr);
+    bar->CreateFromMenu(menu ? menu : data->defaultMenu, FALSE, FALSE);
+    return TRUE;
+}
+}
+
 extern "C" void MS_ABI openmfc_CFrameImpl_SetDockManager(void* pFrameImpl, CDockingManager* pDockManager) {
     if (pFrameImpl == nullptr) {
         return;
     }
     std::lock_guard<std::mutex> lock(g_frameImplExtraMutex);
+    static_cast<CFrameImpl*>(pFrameImpl)->dockManager = pDockManager;
     g_frameImplExtras[pFrameImpl].pDockManager = pDockManager;   // retail +0x120
 }
 extern "C" void MS_ABI openmfc_CFrameImpl_SetRibbonBar(void* pFrameImpl, CMFCRibbonBar* pRibbonBar) {
@@ -983,6 +1086,7 @@ extern "C" void MS_ABI openmfc_CFrameImpl_SetRibbonBar(void* pFrameImpl, CMFCRib
         return;
     }
     std::lock_guard<std::mutex> lock(g_frameImplExtraMutex);
+    static_cast<CFrameImpl*>(pFrameImpl)->ribbon = pRibbonBar;
     g_frameImplExtras[pFrameImpl].pRibbonBar = pRibbonBar;       // retail +0x180
 }
 extern "C" void MS_ABI openmfc_CFrameImpl_SetRibbonStatusBar(void* pFrameImpl, CWnd* pRibbonStatusBar) {
@@ -990,6 +1094,7 @@ extern "C" void MS_ABI openmfc_CFrameImpl_SetRibbonStatusBar(void* pFrameImpl, C
         return;
     }
     std::lock_guard<std::mutex> lock(g_frameImplExtraMutex);
+    static_cast<CFrameImpl*>(pFrameImpl)->status = pRibbonStatusBar;
     g_frameImplExtras[pFrameImpl].pRibbonStatusBar = pRibbonStatusBar;   // retail +0x188
 }
 extern "C" void MS_ABI openmfc_CFrameImpl_SetDefaultResourceID(void* pFrameImpl, UINT nIDDefaultResource) {
@@ -997,6 +1102,7 @@ extern "C" void MS_ABI openmfc_CFrameImpl_SetDefaultResourceID(void* pFrameImpl,
         return;
     }
     std::lock_guard<std::mutex> lock(g_frameImplExtraMutex);
+    static_cast<CFrameImpl*>(pFrameImpl)->defaultResource = nIDDefaultResource;
     g_frameImplExtras[pFrameImpl].nIDDefaultResource = nIDDefaultResource;   // retail +0x10
 }
 extern "C" void MS_ABI openmfc_CFrameImpl_SetOleInPlaceActive(void* pFrameImpl, BOOL bActive, BOOL bHadCaption) {
@@ -1038,15 +1144,14 @@ extern "C" size_t MS_ABI openmfc_CFrameImpl_CopyFrameList(CFrameWnd** pOut, size
 // block size 10, the profile string is set to the empty string, the redraw rect is
 // SetRectEmpty'd, +0x178 gets CMFCToolBar's descriptor, and +0x2c gets
 // m_pFrame->IsKindOf(CMDIChildWnd) (the descriptor at 0x180339bf0).
-// DEVIATION: the members live in the FrameImplState / FrameImplExtra side tables
-// instead of the object; the +0x2c IsKindOf result is not stored because no body in
-// this file reads it, and the CFullScreenImpl sub-object at +0x128 is not modeled.
+// Inline frame members share their SDK layout. User-toolbar ownership and
+// temporary caption-button objects are tracked separately in FrameImplExtra.
 // Symbol: ??0CFrameImpl@@QEAA@PEAVCFrameWnd@@@Z
 extern "C" void* MS_ABI impl___0CFrameImpl__QEAA_PEAVCFrameWnd___Z(void* pThis, CFrameWnd* pFrame) {
     if (pThis == nullptr) {
         return nullptr;
     }
-    auto* frameImpl = reinterpret_cast<CFrameImpl*>(pThis);
+    auto* frameImpl = ::new(pThis) CFrameImpl(pFrame);
     {
         std::lock_guard<std::mutex> lock(g_featurePackStateMutex);
         CMFCVisualManager* manager = CMFCVisualManager::GetInstance();
@@ -1078,11 +1183,16 @@ extern "C" void* MS_ABI impl___0CFrameImpl__QEAA_PEAVCFrameWnd___Z(void* pThis, 
 // the list is detached under the lock and the deletes run after it is dropped,
 // because a window object's destructor can re-enter this file.
 // DEVIATION: the tear-off list's elements (+0x98) are NOT deleted -- they are added
-// by AddTearOffToolbar from outside this file and are left to whoever added them;
-// the CFullScreenImpl sub-object is not modeled.
+// by AddTearOffToolbar from outside this file and are left to whoever added them.
 // Symbol: ??1CFrameImpl@@UEAA@XZ
 extern "C" void MS_ABI impl___1CFrameImpl__UEAA_XZ(void* pThis) {
-    auto* frameImpl = reinterpret_cast<CFrameImpl*>(pThis);
+    if (pThis) static_cast<CFrameImpl*>(pThis)->~CFrameImpl();
+}
+
+openmfc::detail::cbarcore::CFrameImpl::~CFrameImpl() {
+    void* pThis = this;
+    auto* frameImpl = this;
+    impl___1CFullScreenImpl__UEAA_XZ(&fullScreen);
     {
         std::lock_guard<std::mutex> lock(g_featurePackStateMutex);
         (void)g_frameImplStates.erase(frameImpl);
@@ -1334,9 +1444,8 @@ extern "C" int MS_ABI impl__OnShowCustomizePane_CFrameImpl__IEAAHPEAVCMFCPopupMe
 //     pApp->OnClosingMainFrame(this);                                             // CWinAppEx vftable (ANSI 0x31e370) +0x268 = 0x1c6b60
 //     StoreWindowPlacement();                                                     // 0x620b0
 // Nothing is torn down here -- the side-table state lives until ??1CFrameImpl.
-// DEVIATION: the full-screen flag reads FALSE (IsFullScreen: no CFullScreenImpl
-// sub-object is modeled), so RestoreState is never reached; OnClosingMainFrame goes to
-// the CWinAppEx thunk, not the app's vtable (a client override is not reached).
+// OnClosingMainFrame uses the CWinAppEx thunk. Application overrides of this
+// protected virtual are not routed through the SDK vtable here.
 // Symbol: ?OnCloseFrame@CFrameImpl@@IEAAXXZ
 extern "C" void MS_ABI impl__OnCloseFrame_CFrameImpl__IEAAXXZ(void* pThis) {
     CWinApp* pApp = impl__AfxGetApp__YAPEAVCWinApp__XZ();
@@ -1344,9 +1453,11 @@ extern "C" void MS_ABI impl__OnCloseFrame_CFrameImpl__IEAAXXZ(void* pThis) {
         !impl__IsKindOf_CObject__QEBAHPEBUCRuntimeClass___Z(pApp, impl__GetThisClass_CWinAppEx__SAPEAUCRuntimeClass__XZ())) {
         return;
     }
-    // retail: if (+0x148 && ::IsWindow(m_pFrame->GetSafeHwnd())) m_FullScreenMgr.RestoreState(m_pFrame);
-    // -- not reachable here, IsFullScreen() is the documented FALSE stand-in.
-    (void)IsFullScreen();
+    if (openmfc::detail::frame::IsFullScreen(pThis)) {
+        auto* owner = OwnerFrame(pThis);
+        if (owner && ::IsWindow(owner->GetSafeHwnd()))
+            impl__RestoreState_CFullScreenImpl__QEAAXPEAVCFrameWnd___Z(&static_cast<CFrameImpl*>(pThis)->fullScreen, owner);
+    }
     impl__OnClosingMainFrame_CWinAppEx__MEAAXPEAVCFrameImpl___Z(static_cast<CWinAppEx*>(pApp), pThis);
     impl__StoreWindowPlacement_CFrameImpl__IEAAXXZ(pThis);
 }
@@ -1421,20 +1532,24 @@ extern "C" void MS_ABI impl__OnChangeVisualManager_CFrameImpl__QEAAXXZ(void* pTh
         menuBarWnd->RedrawWindow(nullptr, nullptr, RDW_INVALIDATE | RDW_ERASE | RDW_ALLCHILDREN);
     }
 }
-// NOT a full transcription (pre-existing OpenMFC body).  Retail 0x63480 stores the
-// argument at +0x110 only when +0x110 is still NULL, then caches the frame's HMENU
-// (frame vftable +0xe8 = ?GetMenu@CFrameWnd@@ 0x29eee0, its +0x8 m_hMenu) at +0x48,
-// calls the menu bar's vftable +0x888 (a bare `ret` in CMFCMenuBar's own table,
-// i.e. an override hook) and continues with menu-bar setup.  Here the pointer is
-// stored unconditionally and nothing else is done.
+// The first menu bar takes over the frame's default menu (mfc140u 0x63650).
 // Symbol: ?SetMenuBar@CFrameImpl@@IEAAXPEAVCMFCMenuBar@@@Z
 extern "C" void MS_ABI impl__SetMenuBar_CFrameImpl__IEAAXPEAVCMFCMenuBar___Z(void* pThis, void* pMenuBar) {
-    if (!pThis) {
-        return;
+    auto* impl = static_cast<CFrameImpl*>(pThis);
+    auto* bar = static_cast<CMFCMenuBar*>(pMenuBar);
+    if (!impl || !bar) return;
+    {
+        std::lock_guard<std::mutex> lock(g_featurePackStateMutex);
+        auto state = g_frameImplStates.find(impl);
+        if (state == g_frameImplStates.end() || state->second.menuBar) return;
+        state->second.menuBar = bar;
+        impl->menuBar = bar;
     }
-    auto* frameImpl = reinterpret_cast<CFrameImpl*>(pThis);
-    std::lock_guard<std::mutex> lock(g_featurePackStateMutex);
-    g_frameImplStates[frameImpl].menuBar = pMenuBar;
+    HWND hwnd = impl->frame ? impl->frame->GetSafeHwnd() : nullptr;
+    impl->defaultMenu = hwnd ? ::GetMenu(hwnd) : nullptr;
+    bar->CreateFromMenu(impl->defaultMenu, TRUE, FALSE);
+    if (hwnd) ::SetMenu(hwnd, nullptr);
+    impl__SetDefaultMenuResId_CMFCMenuBar__QEAAXI_Z(bar, impl->defaultResource);
 }
 
 // Retail's static frame list: a CList<CFrameWnd*,CFrameWnd*> at RVA 0x3b1cc0
@@ -2021,12 +2136,7 @@ extern "C" void MS_ABI impl__InitUserToolbars_CFrameImpl__IEAAXPEB_WII_Z(
     if (lpszRegEntry != nullptr) {
         extra.strUserToolbarsProfile = lpszRegEntry;
     } else if (pAppEx != nullptr) {
-        alignas(CString) unsigned char storage[sizeof(CString)];
-        CString* pPath = reinterpret_cast<CString*>(storage);
-        impl__GetRegSectionPath_CWinAppEx__QEAA_AV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL__PEB_W_Z(
-            pPath, pAppEx, L"");
-        extra.strUserToolbarsProfile = *pPath;
-        pPath->~CString();
+        extra.strUserToolbarsProfile = pAppEx->GetRegSectionPath(L"");
     } else {
         extra.strUserToolbarsProfile = L"";
     }
@@ -2246,13 +2356,8 @@ extern "C" int MS_ABI impl__LoadLargeIconsState_CFrameImpl__IEAAHXZ(void* pThis)
         return FALSE;
     }
 
-    alignas(CString) unsigned char storage[sizeof(CString)];
-    CString* pPath = reinterpret_cast<CString*>(storage);
-    impl__GetRegSectionPath_CWinAppEx__QEAA_AV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL__PEB_W_Z(
-        pPath, static_cast<CWinAppEx*>(pApp), L"");
-    const int bResult = impl__LoadLargeIconsState_CMFCToolBar__SAHPEB_W_Z(pPath->GetString());
-    pPath->~CString();
-    return bResult;
+    const CString path = static_cast<CWinAppEx*>(pApp)->GetRegSectionPath(L"");
+    return impl__LoadLargeIconsState_CMFCToolBar__SAHPEB_W_Z(path.GetString());
 }
 
 namespace {
@@ -2427,9 +2532,6 @@ extern "C" void MS_ABI impl__OnCompositionChanged_CFrameImpl__IEAAXXZ(void* pThi
 // (slots: GetWindowRect 0x2c5370, IsIconic 0x2c4ca0, GetWindowPlacement 0x2c52c0,
 // CopyRect 0x2c5240, MonitorFromPoint 0x2c4cc0, GetMonitorInfoA 0x2c4cb8 (-> W),
 // SystemParametersInfoA 0x2c4cc8 (-> W), OffsetRect 0x2c5318, GetSystemMetrics 0x2c4c50.)
-// DEVIATION: a NULL frame returns instead of faulting; the full-screen flag and the
-// shell-autohide recompute are the documented stand-ins (IsFullScreen,
-// GlobalDataShellAutohideBars).
 // Symbol: ?OnGetMinMaxInfo@CFrameImpl@@IEAAXPEAUtagMINMAXINFO@@@Z
 extern "C" void MS_ABI impl__OnGetMinMaxInfo_CFrameImpl__IEAAXPEAUtagMINMAXINFO___Z(void* pThis, MINMAXINFO* lpMMI) {
     if (lpMMI == nullptr) {
@@ -2441,7 +2543,7 @@ extern "C" void MS_ABI impl__OnGetMinMaxInfo_CFrameImpl__IEAAXPEAUtagMINMAXINFO_
         return;
     }
     CMFCRibbonBar* pRibbonBar = RibbonBar(pThis);
-    const BOOL bRibbonCaption = RibbonReplacesCaption(pRibbonBar, pFrame->m_hWnd);
+    const BOOL bRibbonCaption = RibbonReplacesCaption(pThis, pRibbonBar, pFrame->m_hWnd);
 
     if ((impl__GetStyle_CWnd__QEBAKXZ(pFrame) & WS_CAPTION) != 0 &&
         (impl__GetStyle_CWnd__QEBAKXZ(pFrame) & WS_BORDER) != 0 && !bRibbonCaption) {
@@ -2815,12 +2917,12 @@ extern "C" int MS_ABI impl__OnNcCalcSize_CFrameImpl__IEAAHHPEAUtagNCCALCSIZE_PAR
     CMFCRibbonBar* pRibbonBar = RibbonBar(pThis);
     BOOL bRibbonCaption = FALSE;
     BOOL bResult = FALSE;
-    if (RibbonReplacesCaption(pRibbonBar, pFrame->m_hWnd)) {
+    if (RibbonReplacesCaption(pThis, pRibbonBar, pFrame->m_hWnd)) {
         bRibbonCaption = TRUE;
         EnsureGlobalDataInitialized();
         if (impl__IsDwmCompositionEnabled_AFX_GLOBAL_DATA__QEAAHXZ(impl__afxGlobalData__3UAFX_GLOBAL_DATA__A)) {
             BOOL bSkipAdjust = FALSE;
-            if ((impl__GetStyle_CWnd__QEBAKXZ(pFrame) & WS_MAXIMIZE) != 0 || IsFullScreen()) {
+            if ((impl__GetStyle_CWnd__QEBAKXZ(pFrame) & WS_MAXIMIZE) != 0 || openmfc::detail::frame::IsFullScreen(pThis)) {
                 EnsureGlobalDataInitialized();
                 bSkipAdjust = GlobalDataShellAutohideBars() != 0 && ::IsWindowVisible(pFrame->m_hWnd);
             }
@@ -2964,7 +3066,7 @@ extern "C" void MS_ABI impl__OnNcMouseMove_CFrameImpl__IEAAXIVCPoint___Z(void* p
 extern "C" int MS_ABI impl__OnNcPaint_CFrameImpl__IEAAHXZ(void* pThis) {
     CFrameWnd* pFrame = OwnerFrame(pThis);
     BOOL bRibbonCaption = FALSE;
-    if (RibbonReplacesCaption(RibbonBar(pThis), WndHandle(pFrame))) {
+    if (RibbonReplacesCaption(pThis, RibbonBar(pThis), WndHandle(pFrame))) {
         EnsureGlobalDataInitialized();
         bRibbonCaption = impl__IsDwmCompositionEnabled_AFX_GLOBAL_DATA__QEAAHXZ(impl__afxGlobalData__3UAFX_GLOBAL_DATA__A) ? FALSE : TRUE;
     }

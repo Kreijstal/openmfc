@@ -63,14 +63,8 @@
 // mfc140u): the ctor ENSUREs it is NULL (AfxThrowInvalidArgException otherwise) and then
 // stores `this`; the dtor stores NULL.  So at most one CMouseManager is alive at a time
 // and every live one IS afxMouseManager.  That global is reproduced by g_pAfxMouseManager.
-// DEVIATION (safety): OpenMFC's ?GetMouseManager@CWinAppEx@@ (core/app/CWinAppEx.cpp)
-// does not create a CMouseManager -- it returns the address of a 4-byte `int` token.  A
-// client calling theApp.GetMouseManager()->AddView(...) would otherwise have these bodies
-// write 0xb0 bytes of map state over that int and its neighbours.  Every thunk that
-// touches members therefore first checks pThis == g_pAfxMouseManager and, if not, does
-// nothing and returns the neutral value (FALSE / 0 / -1).  For every object the exported
-// constructor built the check is always true (see above), so on real objects behaviour is
-// retail's.  headerRequests asks for CWinAppEx to create a real one.
+// CWinAppEx::InitMouseManager uses this class's factory and shares the same
+// singleton. Member access below is limited to that live instance.
 //
 // ---- exceptions -----------------------------------------------------------------------
 // LoadState and SaveState wrap their CMemFile/CArchive work in try { } catch

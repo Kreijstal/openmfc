@@ -68,16 +68,9 @@
 //      SetFrameCustMode, the menu-bar fallback in SetupFromMenus and the
 //      "Windows..." button in AddMenuCommands are dropped, each with a note.
 //
-//  (5) afxContextMenuManager (0x3be1b0) and afxMouseManager (0x3be268) are
-//      DLL-internal globals with no OpenMFC equivalent; following
-//      core/frame/CMDIFrameWndEx.cpp the context-menu gate reads
-//      CWinAppEx::m_pContextMenuManager and the mouse gate the CWinAppEx
-//      "mouseManager" flag cannot be reached from here (see HaveMouseManager),
-//      so the Mouse page is never added.  The exported
-//      ?afxUserToolsManager@@ / ?afxKeyboardManager@@ pointers are read as
-//      retail does; both are NULL in this tree and OpenMFC's CUserToolsManager
-//      does not have the retail member layout, so the user-tool walks behind
-//      those gates are not reproduced (see AddUserTools / AddButton).
+//  (5) The context menu and mouse pages depend on the presence of the
+//      corresponding process-wide managers.
+//
 // ===========================================================================
 
 // ---------------------------------------------------------------------------
@@ -669,31 +662,10 @@ struct StackMenuButton {
     CMFCToolBarButton* get() { return reinterpret_cast<CMFCToolBarButton*>(bytes); }
 };
 
-// Retail's afxContextMenuManager (0x3be1b0) / afxMouseManager (0x3be268)
-// gates (deviation 5).  CWinAppEx::m_pContextMenuManager is protected;
-// core/frame/CMDIFrameWndEx.cpp reads it the same way.
-struct WinAppExAccess : CWinAppEx {
-    using CWinAppEx::m_pContextMenuManager;
-};
-CWinAppEx* CurrentWinAppEx() {
-    CWinApp* pApp = impl__AfxGetApp__YAPEAVCWinApp__XZ();
-    if (pApp == nullptr ||
-        !impl__IsKindOf_CObject__QEBAHPEBUCRuntimeClass___Z(pApp, impl__GetThisClass_CWinAppEx__SAPEAUCRuntimeClass__XZ())) {
-        return nullptr;
-    }
-    return static_cast<CWinAppEx*>(pApp);
-}
-bool HaveContextMenuManager() {
-    CWinAppEx* pApp = CurrentWinAppEx();
-    return pApp != nullptr && static_cast<WinAppExAccess*>(pApp)->m_pContextMenuManager != nullptr;
-}
-// afxMouseManager has no reachable equivalent at all: OpenMFC records
-// InitMouseManager only in detail/MfccoreSupport.h's g_winAppExStates, a C++
-// global this file cannot reference (the link audit rejects the new C++
-// undefined), and the exported ?GetMouseManager@CWinAppEx@@ creates one on
-// demand, which would turn retail's "none exists" gate into "always".  The
-// gate therefore reads FALSE here (headerRequests asks for a C-linkage reader).
-bool HaveMouseManager() { return false; }
+// Test the manager pointers without calling the app's lazy getters.
+bool HaveContextMenuManager() { return CWinAppEx::m_pContextMenuManager != nullptr; }
+extern "C" void* OpenMfcGetAfxMouseManager();
+bool HaveMouseManager() { return OpenMfcGetAfxMouseManager() != nullptr; }
 
 // OpenMFC's CWnd keeps m_hWnd where retail does (every retail body below reads
 // it as this+0x40); CMenu::m_hMenu likewise (+0x8).

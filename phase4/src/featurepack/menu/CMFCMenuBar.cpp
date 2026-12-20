@@ -3,6 +3,7 @@
 
 #define OPENMFC_APPCORE_IMPL
 
+#include "detail/FrameImplSupport.h"
 #include "detail/MfccoreSupport.h"
 #include "detail/MenuTearOffSupport.h"
 
@@ -356,6 +357,7 @@ CMFCMenuBar::CMFCMenuBar() {
     new (&At<CString>(this, kOffStrHelpComboPrompt)) CString();
 }
 CMFCMenuBar::~CMFCMenuBar() {
+    openmfc::detail::frame::DetachMenuBar(this);
     At<CString>(this, kOffStrHelpComboPrompt).~CString();
     ClearMenuBarState(this);
 }
@@ -366,7 +368,9 @@ CMFCMenuBar::~CMFCMenuBar() {
 BOOL CMFCMenuBar::Create(CWnd* pParentWnd, DWORD dwStyle, UINT nID) {
     g_menuBarStates[this].parent = pParentWnd;
     At<CWnd*>(this, kOffParentWnd) = pParentWnd;
-    return CMFCToolBar::Create(pParentWnd, dwStyle, nID);
+    if (!CMFCToolBar::Create(pParentWnd, dwStyle, nID)) return FALSE;
+    openmfc::detail::frame::AttachMenuBar(pParentWnd, this);
+    return TRUE;
 }
 BOOL CMFCMenuBar::CreateEx(CWnd* pParentWnd, DWORD, DWORD dwStyle, CRect, UINT nID) {
     At<CWnd*>(this, kOffParentWnd) = pParentWnd;
@@ -951,20 +955,12 @@ extern "C" void MS_ABI impl__OnChangeHot_CMFCMenuBar__UEAAXH_Z(CMFCMenuBar* pThi
 //     SetPaneStyle(GetPaneStyle() | CBRS_TOOLTIPS);                    // vslots 0x390 / 0x3d8 = m_dwStyle (+0x104) get/set
 //     CalcSysButtonSize();                                             // 0x8daa0
 //     return 0;
-// PARTIAL: the CFrameImpl::SetMenuBar delegation is dropped.  Retail reaches
-// the CFrameImpl EMBEDDED in the frame at +0x590 / +0x1f0 / +0x298; OpenMFC's
-// CMDIFrameWndEx / CFrameWndEx / COleIPFrameWndEx objects do not embed one
-// (core/frame/CMDIFrameWndEx.cpp keeps a heap-built m_Impl in a per-frame
-// record that this file cannot reach), so there is no object to hand to the
-// exported ?SetMenuBar@CFrameImpl@@ thunk.  Everything else is transcribed; the
-// LoadString failure keeps retail's throw as the exported thunk + `return -1`.
 // Symbol: ?OnCreate@CMFCMenuBar@@IEAAHPEAUtagCREATESTRUCTW@@@Z
 extern "C" int MS_ABI impl__OnCreate_CMFCMenuBar__IEAAHPEAUtagCREATESTRUCTW___Z(CMFCMenuBar* pThis, LPCREATESTRUCTW lpCreateStruct) {
     if (!pThis) return -1;
     if (impl__OnCreate_CMFCToolBar__IEAAHPEAUtagCREATESTRUCTW___Z(AsToolBar(pThis), lpCreateStruct) == -1) return -1;
 
-    // TODO(clean-room): retail calls CFrameImpl::SetMenuBar(this) on the
-    // parent frame's embedded CFrameImpl here (see the note above).
+    openmfc::detail::frame::AttachMenuBar(At<CWnd*>(pThis, kOffParentWnd), pThis);
 
     CString str;
     HINSTANCE hInst = static_cast<HINSTANCE>(impl__AfxFindStringResourceHandle__YAPEAUHINSTANCE____I_Z(kIdsMenuBarTitle));
