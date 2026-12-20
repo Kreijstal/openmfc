@@ -2988,14 +2988,91 @@ private:
     void ReleaseManagers();
 };
 
-class CMFCDesktopAlertWnd : public CWnd {
-public: CMFCDesktopAlertWnd() {} char _pad[16]; };
+class CMFCDesktopAlertDialog;
+class CMFCDesktopAlertWndInfo;
 class CMFCDesktopAlertWndButton : public CMFCButton {
 public:
+    void OnFillBackground(CDC* dc, const CRect& rect) override;
+    void OnDrawBorder(CDC* dc, CRect& rect, UINT state) override;
+    void OnDraw(CDC* dc, const CRect& rect, UINT state) override;
     BOOL m_bIsCaptionButton = FALSE;
     BOOL m_bIsCloseButton = FALSE;
 };
 static_assert(sizeof(CMFCDesktopAlertWndButton) == 0xb28);
+
+class CMFCDesktopAlertWnd : public CWnd {
+public:
+    CMFCDesktopAlertWnd() = default;
+    ~CMFCDesktopAlertWnd() override;
+    CRuntimeClass* GetRuntimeClass() const override;
+    static const AFX_MSGMAP* AFXAPI GetThisMessageMap();
+    const AFX_MSGMAP* GetMessageMap() const override;
+    virtual BOOL Create(CWnd* owner, UINT id, HMENU menu, CPoint point, CRuntimeClass* runtime);
+    virtual BOOL Create(CWnd* owner, CMFCDesktopAlertWndInfo& params, HMENU menu, CPoint point);
+    BOOL OnCommand(WPARAM wp, LPARAM lp) override;
+    virtual CSize GetDialogSize();
+    virtual BOOL OnBeforeShow(CPoint&) { return TRUE; }
+    virtual void OnDraw(CDC* dc);
+    virtual int GetCaptionHeight();
+    virtual BOOL OnClickLinkButton(UINT) { return FALSE; }
+    BOOL ProcessCommand(HWND control);
+    CRect GetCaptionRect();
+    void StartAnimation(BOOL show);
+    void DrawAnimation(CDC* dc);
+    BOOL CommonCreate(CPoint point, CMFCDesktopAlertWndInfo* params);
+    void StartWindowMove();
+    void OnTimer(UINT_PTR id);
+    void OnNcDestroy();
+    BOOL OnEraseBkgnd(CDC*);
+    void OnPaint();
+    void OnDestroy();
+    void OnClose();
+    void OnWindowPosChanged(WINDOWPOS* pos);
+    void OnMouseMove(UINT flags, CPoint point);
+    void OnLButtonUp(UINT flags, CPoint point);
+    void OnCancelMode();
+    void OnLButtonDown(UINT flags, CPoint point);
+    LRESULT OnPrintClient(CDC* dc, UINT flags);
+    LRESULT Print(WPARAM wp, LPARAM lp);
+    void SetAnimationSpeed(UINT speed);
+
+    CWnd* m_pWndOwner = nullptr;
+    CPoint m_ptLastPos{-1, -1};
+    CPoint m_ptStartMove{-1, -1};
+    BOOL m_bMoving = FALSE;
+    BOOL m_bIsActive = FALSE;
+    BOOL m_bHasCloseButton = TRUE;
+    BOOL m_bSmallCaption = TRUE;
+    UINT m_uiDlgResID = 0;
+    int m_nAutoCloseTime = 3000;
+    int m_nBtnMarginVert = 2;
+    int m_nBtnMarginHorz = 2;
+    BYTE m_nTransparency = 255;
+    HMENU m_hMenu = nullptr;
+    CMFCDesktopAlertDialog* m_pWndDlg = nullptr;
+    CMFCDesktopAlertWndButton m_btnClose;
+    CMFCDesktopAlertWndButton m_btnMenu;
+    int m_AnimationType = 0;
+    UINT m_AnimationSpeed = 30;
+    UINT m_nAnimationAlpha = 0;
+    BOOL m_bAnimationIsDone = FALSE;
+    BOOL m_bIsAnimRight = FALSE;
+    BOOL m_bIsAnimDown = FALSE;
+    BOOL m_bFadeOutAnimation = FALSE;
+    int m_iFadePercent = 0;
+    int m_iFadeStep = 0;
+    int m_nAnimStepX = 0;
+    int m_nAnimStepY = 0;
+    CSize m_AnimSize{};
+    CSize m_FinalSize{};
+    CBitmap m_bmpScreenSrc;
+    CBitmap m_bmpScreenDst;
+    CBitmap m_bmpScreenTmp;
+    COLORREF* m_cFadeSrcBits = nullptr;
+    COLORREF* m_cFadeDstBits = nullptr;
+    COLORREF* m_cFadeTmpBits = nullptr;
+};
+static_assert(sizeof(CMFCDesktopAlertWnd) == 0x1810);
 class CMFCStatusBar : public CStatusBar {
     DECLARE_DYNAMIC(CMFCStatusBar)
 public: CMFCStatusBar(); virtual ~CMFCStatusBar(); void EnablePaneProgressBar(int nIndex, long nTotal, int nMax, unsigned long clrBar, unsigned long clrProgressBarDest, unsigned long clrProgressText); long GetPaneProgress(int nIndex) const; void SetPaneProgress(int nIndex, long nProgress, int bRedraw); char _pad[64]; };

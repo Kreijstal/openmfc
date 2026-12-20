@@ -13,7 +13,7 @@ import build_msvc
 
 SDK_CLIENTS = ('common_dialogs', 'internet_files', 'cfilefind_times_logic', 'sockets',
                'featurepack_graphics', 'featurepack_tabs', 'featurepack_visual', 'featurepack_controls',
-               'featurepack_colors', 'frame_menu', 'window_controls',
+               'featurepack_colors', 'frame_menu', 'featurepack_alerts', 'window_controls',
                'animation', 'rich_edit', 'ole_dialogs', 'ole_storage', 'list_positions',
                'settings_store', 'document_templates', 'user_tools')
 CLIENTS = SDK_CLIENTS + ('docking_stubs', 'frame_stubs', 'propertygrid_stubs', 'ribbon_stubs', 'ribbon_xml')

@@ -31,7 +31,9 @@ MFC_DIALOGS_CTRLS_DESC(CMFCColorPropertySheet, 408, 0xFFFF, &CPropertySheet::cla
 extern "C" CObject* MS_ABI impl__CreateObject_CMFCCustomColorsPropertyPage__SAPEAVCObject__XZ();
 CRuntimeClass classCMFCCustomColorsPropertyPage = {"CMFCCustomColorsPropertyPage", 1072, 0xFFFF,
     &impl__CreateObject_CMFCCustomColorsPropertyPage__SAPEAVCObject__XZ, &CPropertyPage::GetThisClass, nullptr, nullptr};
-MFC_DIALOGS_CTRLS_DESC(CMFCDesktopAlertDialog, 3776, 0xFFFF, &CDialogEx::classCDialogEx);
+extern "C" CObject* MS_ABI impl__CreateObject_CMFCDesktopAlertDialog__SAPEAVCObject__XZ();
+CRuntimeClass classCMFCDesktopAlertDialog = {"CMFCDesktopAlertDialog", 3776, 0xFFFF,
+    &impl__CreateObject_CMFCDesktopAlertDialog__SAPEAVCObject__XZ, &CDialogEx::GetThisClass, nullptr, nullptr};
 MFC_DIALOGS_CTRLS_DESC(CMFCDesktopAlertWnd, 6160, 0xFFFF, &CWnd::classCWnd);
 MFC_DIALOGS_CTRLS_DESC(CMFCDropDownFrame, 5488, 0x80000001, &CMiniFrameWnd::classCMiniFrameWnd);
 MFC_DIALOGS_CTRLS_DESC(CMFCEditBrowseCtrl, 336, 0xFFFF, &CEdit::classCEdit);
