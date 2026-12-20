@@ -13,39 +13,10 @@ extern "C" CMFCRibbonBaseElement* MS_ABI impl__FindByID_CMFCRibbonBar__QEBAPEAVC
 extern "C" void MS_ABI impl__UpdateTooltipInfo_CMFCRibbonBaseElement__UEAAXXZ(CMFCRibbonBaseElement*);
 extern "C" int MS_ABI impl__GetCommandIndex_CMFCRibbonCommandsListBox__QEBAHI_Z(void*, UINT);
 
-extern "C" void* MS_ABI impl___0CWnd__QEAA_XZ(void* pThis);
-extern "C" void MS_ABI impl___1CListBox__UEAA_XZ(CListBox* pThis);
-
-// CMFCRibbonCommandsListBox is not declared in include/openmfc, so keep only
-// the retail fields this file has verified. The constructor at RVA 0xf7650
-// (mfc140u) initializes the fields from +0xe8 onward; list operations read
-// m_hWnd at +0x40. These are partial offset views, not complete class definitions.
-struct CMFCRibbonCommandsListBoxRetailPrefix {
-    unsigned char _baseToHwnd[0x40];
-    HWND m_hWnd;
-    unsigned char _baseToTextOffset[0xe8 - 0x48];
-    int m_nTextOffset;
-    int m_bDrawDefaultIcon;
-    int m_bCommandsOnly;
-    unsigned char _paddingF4[0xf8 - 0xf4];
-    void* m_pRibbonBar;
-    void* m_pSeparator;
-};
-static_assert(offsetof(CMFCRibbonCommandsListBoxRetailPrefix, m_hWnd) == 0x40,
-              "CMFCRibbonCommandsListBox::m_hWnd @ +0x40");
-static_assert(offsetof(CMFCRibbonCommandsListBoxRetailPrefix, m_nTextOffset) == 0xe8,
-              "CMFCRibbonCommandsListBox::m_nTextOffset @ +0xe8");
-static_assert(offsetof(CMFCRibbonCommandsListBoxRetailPrefix, m_bDrawDefaultIcon) == 0xec,
-              "CMFCRibbonCommandsListBox::m_bDrawDefaultIcon @ +0xec");
-static_assert(offsetof(CMFCRibbonCommandsListBoxRetailPrefix, m_bCommandsOnly) == 0xf0,
-              "CMFCRibbonCommandsListBox::m_bCommandsOnly @ +0xf0");
-static_assert(offsetof(CMFCRibbonCommandsListBoxRetailPrefix, m_pRibbonBar) == 0xf8,
-              "CMFCRibbonCommandsListBox::m_pRibbonBar @ +0xf8");
-static_assert(offsetof(CMFCRibbonCommandsListBoxRetailPrefix, m_pSeparator) == 0x100,
-              "CMFCRibbonCommandsListBox::m_pSeparator @ +0x100");
+#include "detail/RibbonCommandList.h"
 
 namespace {
-using Commands = CMFCRibbonCommandsListBoxRetailPrefix;
+using Commands = CMFCRibbonCommandsListBox;
 
 HWND RibbonCommandsListBoxHwnd(void* list) {
     return list ? static_cast<Commands*>(list)->m_hWnd : nullptr;
@@ -99,24 +70,13 @@ int OpenMfcAddRibbonCommand(void* list, CMFCRibbonBaseElement* item) {
 // Symbol: ??0CMFCRibbonCommandsListBox@@QEAA@PEAVCMFCRibbonBar@@HHH@Z
 extern "C" void* MS_ABI impl___0CMFCRibbonCommandsListBox__QEAA_PEAVCMFCRibbonBar__HHH_Z(
     void* pThis, void* pRibbonBar, int bCreateSeparator, int bDrawDefaultIcon, int bCommandsOnly) {
-    if (!pThis) return nullptr;
-    new (pThis) CListBox();
-    auto* box = static_cast<Commands*>(pThis);
-    box->m_nTextOffset = 0;
-    box->m_bDrawDefaultIcon = bDrawDefaultIcon;
-    box->m_bCommandsOnly = bCommandsOnly;
-    box->m_pRibbonBar = pRibbonBar;
-    box->m_pSeparator = bCreateSeparator ? new CMFCRibbonSeparator() : nullptr;
-    return pThis;
+    return pThis ? new (pThis) Commands(static_cast<CMFCRibbonBar*>(pRibbonBar), bCreateSeparator,
+                                        bDrawDefaultIcon, bCommandsOnly) : nullptr;
 }
 
 // Symbol: ??1CMFCRibbonCommandsListBox@@UEAA@XZ
 extern "C" void MS_ABI impl___1CMFCRibbonCommandsListBox__UEAA_XZ(void* pThis) {
-    if (!pThis) return;
-    auto* box = static_cast<Commands*>(pThis);
-    delete static_cast<CMFCRibbonSeparator*>(box->m_pSeparator);
-    box->m_pSeparator = nullptr;
-    impl___1CListBox__UEAA_XZ(static_cast<CListBox*>(pThis));
+    if (pThis) static_cast<Commands*>(pThis)->~CMFCRibbonCommandsListBox();
 }
 
 // Symbol: ?AddCommand@CMFCRibbonCommandsListBox@@QEAAHPEAVCMFCRibbonBaseElement@@HH@Z
@@ -278,3 +238,12 @@ extern "C" void MS_ABI impl__MeasureItem_CMFCRibbonCommandsListBox__MEAAXPEAUtag
     ::ReleaseDC(hwnd, hdc);
 }
 
+
+
+void CMFCRibbonCommandsListBox::Fill(CMFCRibbonCategory* category) {
+    impl__FillFromCategory_CMFCRibbonCommandsListBox__QEAAXPEAVCMFCRibbonCategory___Z(this, category);
+}
+
+void CMFCRibbonCommandsListBox::Fill(const CUIntList& ids, bool deep) {
+    impl__FillFromIDs_CMFCRibbonCommandsListBox__QEAAXAEBV__CList_II__H_Z(this, &ids, deep);
+}

@@ -161,6 +161,91 @@ void CheckEdit(void* bar) {
     CHECK(!::IsWindow(window));
 }
 
+HWND AddControl(HWND window, LPCWSTR type, UINT id, DWORD style = 0) {
+    auto handle = ::CreateWindowExW(0, type, L"", WS_CHILD | style, 0, 0, 120, 80, window,
+        reinterpret_cast<HMENU>(static_cast<UINT_PTR>(id)), ::GetModuleHandleW(nullptr), nullptr);
+    CHECK(handle);
+    return handle;
+}
+
+void CheckCustomize(void* bar, void* commands) {
+    alignas(8) BYTE sheet[0x7238]{};
+    auto create = method<void*(void*, void*, void*)>("??0CMFCRibbonCustomizeDialog@@QEAA@PEAVCWnd@@PEAVCMFCRibbonBar@@@Z");
+    CHECK(create(sheet, nullptr, bar) == sheet);
+    auto* page = field<BYTE*>(sheet, 0x7230);
+    CHECK(page && field<void*>(page, 0x1c90) == bar);
+    method<void(void*, LPCWSTR, const void*)>(
+        "?AddCustomCategory@CMFCRibbonCustomizePropertyPage@@QEAAXPEB_WAEBV?$CList@II@@@Z")(page, L"Suggested", commands);
+    CHECK(field<INT_PTR>(page, 0x1cb0) == 1);
+    auto window = ::CreateWindowW(L"STATIC", L"", WS_POPUP, 0, 0, 300, 240, nullptr, nullptr, nullptr, nullptr);
+    CHECK(window);
+    auto combo = AddControl(window, L"COMBOBOX", 0x40d9, CBS_DROPDOWNLIST);
+    auto available = AddControl(window, L"LISTBOX", 0x4101);
+    auto selected = AddControl(window, L"LISTBOX", 0x42b5);
+    auto add = AddControl(window, L"BUTTON", 0x42b3);
+    AddControl(window, L"BUTTON", 0x4106);
+    AddControl(window, L"BUTTON", 0x4281);
+    AddControl(window, L"BUTTON", 0x4282);
+    std::memcpy(page + 0x40, &window, sizeof window);
+    CHECK(method<int(void*)>("?OnInitDialog@CMFCRibbonCustomizePropertyPage@@MEAAHXZ")(page));
+    CHECK(::SendMessageW(combo, CB_GETCOUNT, 0, 0) >= 3);
+    CHECK(::SendMessageW(available, LB_GETCOUNT, 0, 0) == 4);
+    CHECK(::SendMessageW(selected, LB_GETCOUNT, 0, 0) == 3);
+    auto first = ::SendMessageW(selected, LB_GETITEMDATA, 0, 0);
+    ::SendMessageW(available, LB_SETCURSEL, 1, 0);
+    method<void(void*)>("?OnSelchangeCommandsList@CMFCRibbonCustomizePropertyPage@@IEAAXXZ")(page);
+    CHECK(!::IsWindowEnabled(add));
+    method<void(void*)>("?OnRemove@CMFCRibbonCustomizePropertyPage@@IEAAXXZ")(page);
+    CHECK(::IsWindowEnabled(add) && ::SendMessageW(selected, LB_GETCOUNT, 0, 0) == 2);
+    method<void(void*)>("?OnAdd@CMFCRibbonCustomizePropertyPage@@IEAAXXZ")(page);
+    CHECK(::SendMessageW(selected, LB_GETCOUNT, 0, 0) == 3);
+    method<void(void*)>("?OnUp@CMFCRibbonCustomizePropertyPage@@IEAAXXZ")(page);
+    CHECK(::SendMessageW(selected, LB_GETITEMDATA, 1, 0) == first);
+    method<void(void*)>("?OnToolbarReset@CMFCRibbonCustomizePropertyPage@@IEAAXXZ")(page);
+    CHECK(::SendMessageW(selected, LB_GETITEMDATA, 0, 0) == first);
+    method<void(void*)>("?OnOK@CMFCRibbonCustomizePropertyPage@@UEAAXXZ")(page);
+    ::DestroyWindow(window);
+    std::memset(page + 0x40, 0, sizeof window);
+    method<void(void*)>("??1CMFCRibbonCustomizeDialog@@UEAA@XZ")(sheet);
+}
+
+void CheckKeyboardCustomize(void* bar) {
+    alignas(8) BYTE dialog[0xa30]{};
+    CHECK(method<void*(void*, void*, void*)>(
+        "??0CMFCRibbonKeyboardCustomizeDialog@@QEAA@PEAVCMFCRibbonBar@@PEAVCWnd@@@Z")(dialog, bar, nullptr) == dialog);
+    auto window = ::CreateWindowW(L"STATIC", L"", WS_POPUP, 0, 0, 300, 240, nullptr, nullptr, nullptr, nullptr);
+    CHECK(window);
+    std::memcpy(dialog + 0x40, &window, sizeof window);
+    AddControl(window, L"LISTBOX", 0x40d9);
+    auto commands = AddControl(window, L"LISTBOX", 0x4101);
+    auto keys = AddControl(window, L"LISTBOX", 0x4103);
+    auto assign = AddControl(window, L"BUTTON", 0x4105);
+    auto remove = AddControl(window, L"BUTTON", 0x4106);
+    AddControl(window, L"EDIT", 0x4104);
+    AddControl(window, L"COMBOBOX", 0x4102, CBS_DROPDOWNLIST);
+    CHECK(method<int(void*)>("?OnInitDialog@CMFCRibbonKeyboardCustomizeDialog@@MEAAHXZ")(dialog));
+    CHECK(::SendMessageW(commands, LB_GETCOUNT, 0, 0) > 0);
+    CHECK(field<void*>(dialog, 0xa28) != nullptr);
+    auto shortcut = method<void(void*)>("?OnUpdateNewShortcutKey@CMFCRibbonKeyboardCustomizeDialog@@IEAAXXZ");
+    ACCEL accel{FVIRTKEY | FCONTROL, 'M', 0};
+    std::memcpy(dialog + 0x7d8 + 0xec, &accel, sizeof accel);
+    shortcut(dialog);
+    CHECK(::IsWindowEnabled(assign));
+    method<void(void*)>("?OnAssign@CMFCRibbonKeyboardCustomizeDialog@@IEAAXXZ")(dialog);
+    CHECK(field<int>(dialog, 0xa08) == 1 && ::SendMessageW(keys, LB_GETCOUNT, 0, 0) == 1);
+    std::memcpy(dialog + 0x7d8 + 0xec, &accel, sizeof accel);
+    shortcut(dialog);
+    CHECK(!::IsWindowEnabled(assign));
+    ::SendMessageW(keys, LB_SETCURSEL, 0, 0);
+    method<void(void*)>("?OnSelchangeCurrentKeysList@CMFCRibbonKeyboardCustomizeDialog@@IEAAXXZ")(dialog);
+    CHECK(::IsWindowEnabled(remove));
+    method<void(void*)>("?OnRemove@CMFCRibbonKeyboardCustomizeDialog@@IEAAXXZ")(dialog);
+    CHECK(field<int>(dialog, 0xa08) == 0 && ::SendMessageW(keys, LB_GETCOUNT, 0, 0) == 0);
+    ::DestroyWindow(window);
+    std::memset(dialog + 0x40, 0, sizeof window);
+    method<void(void*)>("??1CMFCRibbonKeyboardCustomizeDialog@@UEAA@XZ")(dialog);
+}
+
 void CheckQuickAccess(BYTE* bar) {
     auto init = method<void*(void*)>("??0CMFCRibbonQuickAccessToolBarDefaultState@@QEAA@XZ");
     auto addCommand = method<void(void*, UINT, int)>("?AddCommand@CMFCRibbonQuickAccessToolBarDefaultState@@QEAAXIH@Z");
@@ -220,6 +305,8 @@ void CheckQuickAccess(BYTE* bar) {
     method<void(void*)>("??1CMFCRibbonMiniToolBar@@UEAA@XZ")(mini);
     CHECK(!::IsWindow(miniWindow));
 
+    CheckCustomize(bar, &commands);
+    CheckKeyboardCustomize(bar);
     remove(qat, original);
     CHECK(find(bar, 101, FALSE, FALSE) == original);
     reset(qat);
