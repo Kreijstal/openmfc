@@ -5,6 +5,7 @@
 #include <afxcontrolbars.h>
 #include <afxmenubutton.h>
 #include <afxdropdowntoolbar.h>
+#include <afxshowallbutton.h>
 #include <cstdio>
 #include <cstdlib>
 
@@ -365,6 +366,61 @@ struct SavedToolbar : CMFCToolBar {
         DestroyWindow();
     }
 };
+
+struct PopupBar : CMFCPopupMenuBar {
+    void check() {
+        HMENU menu = ::CreatePopupMenu(), child = ::CreatePopupMenu();
+        CHECK(menu && child);
+        CHECK(::AppendMenuW(child, MF_STRING, 604, L"Nested"));
+        CHECK(::AppendMenuW(menu, MF_SEPARATOR, 0, nullptr));
+        CHECK(::AppendMenuW(menu, MF_STRING | MF_CHECKED, 200, L"&One"));
+        CHECK(::AppendMenuW(menu, MF_SEPARATOR, 0, nullptr));
+        CHECK(::AppendMenuW(menu, MF_SEPARATOR, 0, nullptr));
+        CHECK(::AppendMenuW(menu, MF_STRING | MF_DISABLED, 602, L"&Two\tCtrl+C"));
+        CHECK(::AppendMenuW(menu, MF_POPUP, reinterpret_cast<UINT_PTR>(child), L"Children"));
+        CHECK(::AppendMenuW(menu, MF_SEPARATOR, 0, nullptr));
+        CHECK(::SetMenuDefaultItem(menu, 200, FALSE));
+        CHECK(CMFCPopupMenuBar::ImportFromMenu(menu, TRUE));
+        CHECK(GetCount() == 4 && m_Buttons.GetCount() == 4 && m_bAreAllCommandsShown);
+        CHECK(GetButton(0)->m_nID == 200 && (GetButton(0)->m_nStyle & TBBS_CHECKED));
+        CHECK(GetButton(1)->m_nStyle & TBBS_SEPARATOR);
+        CHECK(GetButton(2)->m_nID == 602 && (GetButton(2)->m_nStyle & TBBS_DISABLED));
+        CHECK(GetButton(3)->m_nID == UINT(-1) && m_uiDefaultMenuCmdId == 200);
+        CHECK(GetGutterWidth() > 0);
+        CSize size = CMFCPopupMenuBar::CalcSize(FALSE);
+        CHECK(size.cx > 50 && size.cy > 45 && m_arColumns.GetSize() == 1);
+        m_iMinWidth = 250;
+        CHECK(CMFCPopupMenuBar::CalcSize(FALSE).cx >= 250);
+        m_iMinWidth = -1;
+        m_iMaxWidth = 85;
+        m_bDisableSideBarInXPMode = TRUE;
+        CHECK(GetGutterWidth() == 0 && CMFCPopupMenuBar::CalcSize(FALSE).cx <= 85);
+        HMENU exported = CMFCPopupMenuBar::ExportToMenu();
+        CHECK(exported && ::GetMenuItemCount(exported) == 4);
+        CHECK(::GetMenuDefaultItem(exported, FALSE, 0) == 200);
+        CHECK(::GetMenuItemID(::GetSubMenu(exported, 3), 0) == 604);
+        ::DestroyMenu(exported);
+        CHECK(CMFCPopupMenuBar::ImportFromMenu(menu, FALSE));
+        CHECK(GetCount() == 3 && !m_bAreAllCommandsShown);
+        UINT command;
+        CHECK(m_HiddenItemsAccel.Lookup('T', command) && command == 602);
+        CHECK(!CMFCPopupMenuBar::ImportFromMenu(nullptr) && GetCount() == 0);
+        ::DestroyMenu(menu);
+    }
+};
+
+void CheckShowAll() {
+    auto* button = static_cast<CMFCShowAllButton*>(RUNTIME_CLASS(CMFCShowAllButton)->CreateObject());
+    CHECK(button && button->IsKindOf(RUNTIME_CLASS(CMFCShowAllButton)));
+    CClientDC dc(nullptr);
+    SIZE size = button->OnCalculateSize(&dc, CSize(22, 22), TRUE);
+    CHECK(size.cx == 50 && size.cy == 15);
+    CHECK(!button->OnClick(nullptr, FALSE));
+    TOOLINFOW info{sizeof(info)};
+    CHECK(button->OnToolHitTest(nullptr, &info) && info.lpszText && info.lpszText[0]);
+    std::free(info.lpszText);
+    delete button;
+}
 } // namespace
 
 int main() {
@@ -384,6 +440,8 @@ int main() {
     CheckUsage();
     CheckToolbarButtons();
     SavedToolbar().check(frame, app.GetRegSectionPath(L"Toolbars"));
+    PopupBar().check();
+    CheckShowAll();
     CString path;
     path.Format(L"SOFTWARE\\%s", key);
     CHECK(::RegDeleteTreeW(HKEY_CURRENT_USER, path) == ERROR_SUCCESS);

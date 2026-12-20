@@ -312,16 +312,6 @@ struct ToolBarState {
 } } }
 
 namespace openmfc { namespace detail { namespace mfccore {
-struct PopupMenuBarState {
-    HMENU menu = nullptr;
-    std::vector<CMFCToolBarMenuButton*> items;
-    std::unordered_set<CMFCToolBarMenuButton*> ownedItems;
-    int selected = -1;
-    bool delayedSubMenuOpen = false;
-};
-} } }
-
-namespace openmfc { namespace detail { namespace mfccore {
 struct MenuButtonState {
     bool hasDropDownArrow = false;
     bool userButton = false;
@@ -428,7 +418,6 @@ namespace openmfc { namespace detail { namespace mfccore {
 extern decltype(openmfc::ribbon_state::RibbonBarStates()) g_ribbonBarStates;
 } } }
 namespace openmfc { namespace detail { namespace mfccore {
-extern thread_local std::unordered_map<const CMFCPopupMenuBar*, PopupMenuBarState> g_popupMenuBarStates;
 } } }
 namespace openmfc { namespace detail { namespace mfccore {
 extern thread_local std::unordered_map<const CMFCToolBarMenuButton*, MenuButtonState> g_menuButtonStates;
@@ -515,7 +504,6 @@ CMFCToolBarButton* CloneToolBarButton(const CMFCToolBarButton& button);
 } } }
 
 namespace openmfc { namespace detail { namespace mfccore {
-void ClearPopupMenuBarState(const CMFCPopupMenuBar* pMenuBar);
 } } }
 
 namespace openmfc { namespace detail { namespace mfccore {

@@ -4,6 +4,8 @@
 #define OPENMFC_APPCORE_IMPL
 
 #include "detail/MfccoreSupport.h"
+#include <cwctype>
+#include <memory>
 
 // Symbol: ?ImportFromMenu@CMFCPopupMenuBar@@UEAAHPEAUHMENU__@@H@Z
 extern "C" int MS_ABI impl__ImportFromMenu_CMFCPopupMenuBar__UEAAHPEAUHMENU____H_Z(CMFCPopupMenuBar* pThis, HMENU hMenu, int bShowAllCommands) {
@@ -41,19 +43,97 @@ extern "C" void MS_ABI impl__CloseDelayedSubMenu_CMFCPopupMenuBar__UEAAXXZ(CMFCP
 CMFCPopupMenuBar::CMFCPopupMenuBar() {
     m_bMenuMode = TRUE;
 }
-CMFCPopupMenuBar::~CMFCPopupMenuBar() {
-    ClearPopupMenuBarState(this);
+CMFCPopupMenuBar::~CMFCPopupMenuBar() = default;
+
+extern "C" int MS_ABI impl__IsCommandRarelyUsed_CMFCToolBar__SAHI_Z(UINT);
+extern "C" void MS_ABI impl__RebuildAccelerationKeys_CMFCToolBar__IEAAXXZ(CMFCToolBar*);
+extern "C" void MS_ABI impl__RemoveAllButtons_CMFCToolBar__UEAAXXZ(CMFCToolBar*);
+extern "C" int MS_ABI impl__InsertButton_CMFCToolBar__MEAAHPEAVCMFCToolBarButton__H_Z(
+    CMFCToolBar*, CMFCToolBarButton*, int);
+extern "C" CSize* MS_ABI impl__GetMenuImageSize_CMFCToolBar__SA_AVCSize__XZ(CSize*);
+extern "C" CSize* MS_ABI impl__CalcSize_CMFCToolBar__UEAA_AVCSize__H_Z(CMFCToolBar*, CSize*, BOOL);
+extern "C" void MS_ABI impl__AdjustLocations_CMFCToolBar__MEAAXXZ(CMFCToolBar*);
+extern "C" BOOL impl__m_bRecentlyUsedMenus_CMFCMenuBar__1HA;
+extern "C" BOOL impl__m_bCustomizeMode_CMFCToolBar__1HA;
+extern "C" openmfc::detail::ButtonIndexMap impl__m_DefaultImages_CMFCToolBar__1V__CMap_IIHH__A;
+
+namespace {
+UINT MenuMnemonic(const CString& label) {
+    for (const wchar_t* c = label.GetString(); *c; ++c) {
+        if (*c != L'&') continue;
+        ++c;
+        if (!*c) break;
+        if (*c != L'&') return static_cast<UINT>(std::towupper(*c));
+    }
+    return 0;
 }
-BOOL CMFCPopupMenuBar::ImportFromMenu(HMENU hMenu, BOOL) {
-    PopupMenuBarState& state = g_popupMenuBarStates[this];
-    state.menu = hMenu;
-    ImportMenuIntoPopupItems(hMenu, state.items, state.ownedItems);
+constexpr UINT MenuBreakStyle = 0x20000000u;
+}
+
+BOOL CMFCPopupMenuBar::ImportFromMenu(HMENU menu, BOOL showAll) {
+    m_pDelayedPopupMenuButton = m_pDelayedClosePopupMenuButton = nullptr;
+    impl__RemoveAllButtons_CMFCToolBar__UEAAXXZ(this);
+    m_HiddenItemsAccel.Clear();
+    m_bAreAllCommandsShown = TRUE;
+    if (!::IsMenu(menu)) return FALSE;
+    m_uiDefaultMenuCmdId = ::GetMenuDefaultItem(menu, FALSE, 0);
+    const bool filter = !showAll && !impl__m_bCustomizeMode_CMFCToolBar__1HA &&
+                        impl__m_bRecentlyUsedMenus_CMFCMenuBar__1HA;
+    const auto append = [this](std::unique_ptr<CMFCToolBarButton> item) {
+        if (impl__InsertButton_CMFCToolBar__MEAAHPEAVCMFCToolBarButton__H_Z(this, item.get(), -1) < 0)
+            return false;
+        item.release();
+        return true;
+    };
+    bool separator = false;
+    const int count = ::GetMenuItemCount(menu);
+    for (int i = 0; i < count; ++i) {
+        const UINT state = ::GetMenuState(menu, i, MF_BYPOSITION);
+        if (state == UINT(-1)) continue;
+        if (state & MF_SEPARATOR) {
+            separator = GetCount() > 0;
+            continue;
+        }
+        const UINT command = ::GetMenuItemID(menu, i);
+        const bool subMenu = command == UINT(-1);
+        std::unique_ptr<CMFCToolBarMenuButton> item(CreateMenuButtonFromMenu(menu, i));
+        if (!item) return FALSE;
+        if (filter && !subMenu && impl__IsCommandRarelyUsed_CMFCToolBar__SAHI_Z(command)) {
+            m_bAreAllCommandsShown = FALSE;
+            if (const UINT key = MenuMnemonic(item->m_strText)) m_HiddenItemsAccel.Add(key, command);
+            continue;
+        }
+        if (separator) {
+            auto line = std::make_unique<CMFCToolBarButton>();
+            line->m_nStyle = TBSTYLE_SEP;
+            if (!append(std::move(line))) return FALSE;
+            separator = false;
+        }
+        item->m_nID = command;
+        item->m_bText = TRUE;
+        if (state & (MF_MENUBREAK | MF_MENUBARBREAK)) item->m_nStyle |= MenuBreakStyle;
+        if (subMenu) {
+            item->CreateFromMenu(::GetSubMenu(menu, i));
+        } else {
+            item->SetImage(impl__m_DefaultImages_CMFCToolBar__1V__CMap_IIHH__A.Lookup(command));
+        }
+        if (!append(std::move(item))) return FALSE;
+    }
+    impl__RebuildAccelerationKeys_CMFCToolBar__IEAAXXZ(this);
     return TRUE;
 }
+
 HMENU CMFCPopupMenuBar::ExportToMenu() const {
-    const auto it = g_popupMenuBarStates.find(this);
-    return it == g_popupMenuBarStates.end() ? ::CreatePopupMenu() : ExportPopupMenuItems(it->second.items).release();
+    openmfc::detail::TearOffMenuHandle menu(::CreatePopupMenu());
+    if (!menu) return nullptr;
+    for (int i = 0; i < GetCount(); ++i) {
+        auto* button = GetButton(i);
+        if (button && !AppendPopupMenuButton(menu.get(), *button)) return nullptr;
+    }
+    if (m_uiDefaultMenuCmdId != UINT(-1)) ::SetMenuDefaultItem(menu.get(), m_uiDefaultMenuCmdId, FALSE);
+    return menu.release();
 }
+
 // mfc140u 0xbf970 retains the identities of the original resource
 // commands separately from the live (possibly customized) button list.
 BOOL CMFCPopupMenuBar::BuildOrigItems(UINT resource) {
@@ -83,34 +163,142 @@ BOOL CMFCPopupMenuBar::BuildOrigItems(UINT resource) {
     }
     return TRUE;
 }
-CMFCToolBarMenuButton* CMFCPopupMenuBar::GetMenuItem(int nIndex) const {
-    auto it = g_popupMenuBarStates.find(this);
-    if (it == g_popupMenuBarStates.end()) return nullptr;
-    if (nIndex < 0 || nIndex >= static_cast<int>(it->second.items.size())) return nullptr;
-    return it->second.items[nIndex];
+CMFCToolBarMenuButton* CMFCPopupMenuBar::GetMenuItem(int index) const {
+    auto* button = GetButton(index);
+    return button && button->IsKindOf(RUNTIME_CLASS(CMFCToolBarMenuButton))
+        ? static_cast<CMFCToolBarMenuButton*>(button) : nullptr;
 }
-int CMFCPopupMenuBar::GetGutterWidth() const { return 22; }
-CSize CMFCPopupMenuBar::CalcSize(BOOL) {
-    auto it = g_popupMenuBarStates.find(this);
-    const int count = it == g_popupMenuBarStates.end() ? 0 : static_cast<int>(it->second.items.size());
-    return CSize(160, std::max(22, count * 22));
+
+int CMFCPopupMenuBar::GetGutterWidth() const {
+    if (m_bDisableSideBarInXPMode) return 0;
+    CSize cell;
+    impl__GetMenuImageSize_CMFCToolBar__SA_AVCSize__XZ(&cell);
+    auto* manager = CMFCVisualManager::GetInstance();
+    const int margin = manager && manager->IsKindOf(RUNTIME_CLASS(CMFCVisualManagerOfficeXP)) ? 3 : 2;
+    int width = cell.cx + 2 * margin + 2;
+    auto* parent = m_hWnd ? static_cast<CWnd*>(CWnd::FromHandlePermanent(::GetParent(m_hWnd))) : nullptr;
+    if (parent && parent->IsKindOf(RUNTIME_CLASS(CMFCPopupMenu)) &&
+        static_cast<CMFCPopupMenu*>(parent)->m_bQuickCusomize) width *= 2;
+    return width;
+}
+
+namespace {
+CSize MeasurePopupItems(CMFCPopupMenuBar& bar, bool arrange) {
+    CClientDC dc(bar.m_hWnd ? static_cast<CWnd*>(&bar) : nullptr);
+    HDC hdc = dc.GetSafeHdc();
+    NONCLIENTMETRICSW metrics{sizeof(metrics)};
+    HFONT normal = nullptr, bold = nullptr;
+    if (::SystemParametersInfoW(SPI_GETNONCLIENTMETRICS, sizeof(metrics), &metrics, 0)) {
+        normal = ::CreateFontIndirectW(&metrics.lfMenuFont);
+        metrics.lfMenuFont.lfWeight = FW_BOLD;
+        bold = ::CreateFontIndirectW(&metrics.lfMenuFont);
+    }
+    const HGDIOBJ previous = ::SelectObject(hdc, normal ? normal : ::GetStockObject(DEFAULT_GUI_FONT));
+    CSize cell;
+    impl__GetMenuImageSize_CMFCToolBar__SA_AVCSize__XZ(&cell);
+    TEXTMETRICW text{};
+    ::GetTextMetricsW(hdc, &text);
+    const int row = (std::max)(cell.cy + 7, int(text.tmHeight) + 4);
+    CSize defaultSize(cell.cx + 2, row);
+    int columnWidth = 0, columnHeight = 0, totalWidth = 0, totalHeight = 0;
+    const int count = bar.GetCount();
+    std::vector<int> heights(static_cast<size_t>(count));
+    bar.m_arColumns.RemoveAll();
+    const auto finishColumn = [&] {
+        totalWidth += columnWidth;
+        totalHeight = (std::max)(totalHeight, columnHeight);
+        bar.m_arColumns.Add(totalWidth + 2);
+        columnWidth = columnHeight = 0;
+    };
+    if (!count) {
+        columnWidth = 50;
+        columnHeight = 20;
+    }
+    for (int i = 0; i < count; ++i) {
+        auto* item = bar.GetButton(i);
+        if (!item || !item->IsVisible() || item->IsHidden()) continue;
+        if ((item->m_nStyle & MenuBreakStyle) && columnHeight && !impl__m_bCustomizeMode_CMFCToolBar__1HA)
+            finishColumn();
+        if (item->m_nStyle & TBSTYLE_SEP) {
+            heights[i] = 8;
+        } else {
+            const bool isDefault = item->m_nID && item->m_nID == bar.m_uiDefaultMenuCmdId;
+            if (isDefault && bold) ::SelectObject(hdc, bold);
+            const SIZE size = item->OnCalculateSize(&dc, defaultSize, TRUE);
+            int width = size.cx;
+            if (item->m_bText && !item->m_strText.IsEmpty()) {
+                const CString& title = item->m_strText;
+                int tab = title.Find(L'\t');
+                RECT label{};
+                ::DrawTextW(hdc, title.GetString(), tab < 0 ? title.GetLength() : tab,
+                            &label, DT_SINGLELINE | DT_CALCRECT);
+                width = label.right + cell.cx + 33;
+                if (tab >= 0) {
+                    RECT key{};
+                    ::DrawTextW(hdc, title.GetString() + tab + 1, title.GetLength() - tab - 1, &key,
+                                DT_SINGLELINE | DT_NOPREFIX | DT_CALCRECT);
+                    width += key.right + 14;
+                }
+            } else if (bar.GetMenuItem(i)) width = cell.cx + 24;
+            if (isDefault && bold) ::SelectObject(hdc, normal ? normal : previous);
+            if (bar.m_iMaxWidth > 0) width = (std::min)(width, bar.m_iMaxWidth - 2);
+            columnWidth = (std::max)(columnWidth, width);
+            heights[i] = size.cy;
+        }
+        columnHeight += heights[i];
+    }
+    finishColumn();
+    ::SelectObject(hdc, previous);
+    if (normal) ::DeleteObject(normal);
+    if (bold) ::DeleteObject(bold);
+    const CSize size((std::max)(bar.m_iMinWidth, totalWidth + 2), totalHeight + 2);
+    if (arrange && bar.m_hWnd) {
+        CRect bounds;
+        ::GetClientRect(bar.m_hWnd, bounds);
+        int column = 0, x = 1, y = 1 - bar.m_iOffset * row;
+        for (int i = 0; i < count; ++i) {
+            auto* item = bar.GetButton(i);
+            if (!item) continue;
+            if (!heights[i]) { item->m_rect.SetRectEmpty(); continue; }
+            if ((item->m_nStyle & MenuBreakStyle) && column + 1 < bar.m_arColumns.GetSize()) {
+                x = bar.m_arColumns[column++] - 1;
+                y = 1 - bar.m_iOffset * row;
+            }
+            const int right = column + 1 < bar.m_arColumns.GetSize()
+                ? int(bar.m_arColumns[column]) - 1 : bounds.right - 1;
+            item->m_rect = CRect(x, y, right, y + heights[i]);
+            item->OnMove();
+            y += heights[i];
+        }
+    }
+    return size;
+}
+}
+
+CSize CMFCPopupMenuBar::CalcSize(BOOL vertical) {
+    if (!m_bPaletteMode) return MeasurePopupItems(*this, false);
+    CSize size;
+    impl__CalcSize_CMFCToolBar__UEAA_AVCSize__H_Z(this, &size, vertical);
+    return size;
 }
 void CMFCPopupMenuBar::AdjustLayout() {
-    PopupMenuBarState& state = g_popupMenuBarStates[this];
-    if (GetSafeHwnd()) {
-        ::InvalidateRect(GetSafeHwnd(), nullptr, TRUE);
-        ::UpdateWindow(GetSafeHwnd());
-    }
-    std::lock_guard<std::mutex> lock(g_paneCoreStateMutex_Mfccore);
-    g_paneCoreState_Mfccore[this].recentRect = CRect(0, 0, 160, std::max(22, static_cast<int>(state.items.size()) * 22));
+    CMFCPopupMenuBar::AdjustLocations();
+    if (m_hWnd) ::RedrawWindow(m_hWnd, nullptr, nullptr, RDW_INVALIDATE | RDW_UPDATENOW);
 }
 void CMFCPopupMenuBar::AdjustLocations() {
-    AdjustLayout();
+    if (m_bPaletteMode) impl__AdjustLocations_CMFCToolBar__MEAAXXZ(this);
+    else MeasurePopupItems(*this, true);
 }
 void CMFCPopupMenuBar::CloseDelayedSubMenu() {
-    PopupMenuBarState& state = g_popupMenuBarStates[this];
-    state.delayedSubMenuOpen = false;
-    state.selected = -1;
+    if (m_hWnd) ::KillTimer(m_hWnd, 0xec18);
+    auto* closing = m_pDelayedClosePopupMenuButton;
+    m_pDelayedClosePopupMenuButton = nullptr;
+    if (!closing) return;
+    for (int i = 0; i < GetCount(); ++i) {
+        if (GetButton(i) != closing) continue;
+        closing->OnCancelMode();
+        break;
+    }
 }
 
 // ===========================================================================

@@ -73,7 +73,9 @@ CRuntimeClass classCMFCDropDownToolbarButton = {"CMFCDropDownToolbarButton", 176
     &impl__CreateObject_CMFCDropDownToolbarButton__SAPEAVCObject__XZ, &_openmfc_gb_CMFCDropDownToolbarButton, nullptr, nullptr};
 TOOLBAR_BUTTONS_DESC(CMFCOutlookBarPaneButton, 160, 0x00000001, CMFCToolBarButton::GetThisClass());
 TOOLBAR_BUTTONS_DESC(CMFCRibbonGalleryMenuButton, 1568, 0xFFFF, CMFCToolBarMenuButton::GetThisClass());
-TOOLBAR_BUTTONS_DESC(CMFCShowAllButton, 296, 0xFFFF, CMFCToolBarMenuButton::GetThisClass());
+extern "C" CObject* MS_ABI impl__CreateObject_CMFCShowAllButton__SAPEAVCObject__XZ();
+CRuntimeClass classCMFCShowAllButton = { "CMFCShowAllButton", 296, 0xFFFF,
+    &impl__CreateObject_CMFCShowAllButton__SAPEAVCObject__XZ, &CMFCToolBarMenuButton::GetThisClass, nullptr, nullptr };
 extern "C" CObject* AFXAPI impl__CreateObject_CMFCToolBarColorButton__SAPEAVCObject__XZ();
 static CRuntimeClass* AFXAPI _openmfc_gb_CMFCToolBarColorButton() { return CMFCToolBarButton::GetThisClass(); }
 CRuntimeClass classCMFCToolBarColorButton = { "CMFCToolBarColorButton", 176, 0x00000001,

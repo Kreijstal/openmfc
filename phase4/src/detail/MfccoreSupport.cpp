@@ -177,7 +177,6 @@ thread_local std::unordered_map<const CMFCToolBar*, ToolBarState> g_toolBarState
 decltype(openmfc::ribbon_state::RibbonPanelStates()) g_ribbonPanelStates = openmfc::ribbon_state::RibbonPanelStates();
 decltype(openmfc::ribbon_state::RibbonCategoryStates()) g_ribbonCategoryStates = openmfc::ribbon_state::RibbonCategoryStates();
 decltype(openmfc::ribbon_state::RibbonBarStates()) g_ribbonBarStates = openmfc::ribbon_state::RibbonBarStates();
-thread_local std::unordered_map<const CMFCPopupMenuBar*, PopupMenuBarState> g_popupMenuBarStates;
 thread_local std::unordered_map<const CMFCToolBarMenuButton*, MenuButtonState> g_menuButtonStates;
 thread_local std::unordered_map<const CTooltipManager*, TooltipManagerState> g_tooltipManagerStates;
 thread_local std::unordered_map<const CMFCBaseTabCtrl*, TabCtrlState> g_tabCtrlStates;
@@ -383,14 +382,6 @@ CMFCToolBarButton* CloneToolBarButton(const CMFCToolBarButton& button) {
         return cloned;
     }
     return new (std::nothrow) CMFCToolBarButton(button);
-}
-void ClearPopupMenuBarState(const CMFCPopupMenuBar* pMenuBar) {
-    auto it = g_popupMenuBarStates.find(pMenuBar);
-    if (it == g_popupMenuBarStates.end()) return;
-    for (CMFCToolBarMenuButton* item : it->second.ownedItems) {
-        delete item;
-    }
-    g_popupMenuBarStates.erase(it);
 }
 extern "C" CString* MS_ABI impl__AFXGetRegPath__YA_AV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL__PEB_W0_Z(
     CString* result, const wchar_t* section, const wchar_t* profile);

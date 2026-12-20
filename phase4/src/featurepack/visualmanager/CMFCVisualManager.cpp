@@ -1154,8 +1154,11 @@ COLORREF CMFCVisualManager::GetToolbarDisabledTextColor() {
 COLORREF CMFCVisualManager::GetToolbarHighlightColor() {
     return GetHighlightedColor(COLOR_HIGHLIGHT);
 }
-int CMFCVisualManager::GetShowAllMenuItemsHeight(CDC*, const CSize& sizeDefault) {
-    return sizeDefault.cy > 0 ? sizeDefault.cy : 16;
+extern "C" CSize* MS_ABI impl__Size_CMenuImages__SA_AVCSize__XZ(CSize*);
+int CMFCVisualManager::GetShowAllMenuItemsHeight(CDC*, const CSize&) {
+    CSize glyph;
+    impl__Size_CMenuImages__SA_AVCSize__XZ(&glyph);
+    return glyph.cy + 6;
 }
 COLORREF CMFCVisualManager::GetHighlightedColor(UINT nColorIndex) const {
     COLORREF clr = ::GetSysColor(static_cast<int>(nColorIndex));
