@@ -39,11 +39,8 @@ extern "C" CRuntimeClass* MS_ABI impl__GetThisClass_COleClientItem__SAPEAUCRunti
 extern "C" CRuntimeClass* MS_ABI impl__GetThisClass_COleServerItem__SAPEAUCRuntimeClass__XZ();
 // core/doc/RuntimeClasses.cpp, core/doc/CDocItem.cpp, core/ole/COleServerItem.cpp
 extern "C" CRuntimeClass* MS_ABI impl__GetThisClass_CDocItem__SAPEAUCRuntimeClass__XZ();
-extern "C" int MS_ABI impl__IsBlank_CDocItem__UEBAHXZ(const CDocItem* pThis);
-extern "C" int MS_ABI impl__IsBlank_COleServerItem__MEBAHXZ(const COleServerItem* pThis);
 // core/ole/COleClientItem.cpp, core/ole/Thunks.cpp
 extern "C" ULONG MS_ABI impl__InternalRelease_CCmdTarget__QEAAKXZ(CCmdTarget*);
-extern "C" void MS_ABI impl__CommitItem_COleClientItem__UEAAXH_Z(COleClientItem* pThis, int bSuccess);
 extern "C" int MS_ABI impl__SetPrintDevice_COleClientItem__QEAAHPEBUtagDVTARGETDEVICE___Z(COleClientItem* pThis, const tagDVTARGETDEVICE* ptd);
 extern "C" int MS_ABI impl__IsModified_COleClientItem__QEBAHXZ(const COleClientItem* pThis);
 extern "C" void MS_ABI impl__Deactivate_COleClientItem__QEAAXXZ(COleClientItem* pThis);
@@ -302,17 +299,6 @@ struct ScopedArchive {
     ScopedArchive& operator=(const ScopedArchive&) = delete;
 };
 
-// CDocItem::IsBlank is virtual in retail (CDocItem vtable slot 22).  OpenMFC's
-// header does not declare it, so the two retail bodies are chosen by kind:
-// COleServerItem::IsBlank (TRUE) for server items, CDocItem::IsBlank for the
-// rest (COleClientItem does not override it in retail).
-int ItemIsBlank(const CDocItem* pItem) {
-    if (ItemIsKindOf(pItem, impl__GetThisClass_COleServerItem__SAPEAUCRuntimeClass__XZ())) {
-        return impl__IsBlank_COleServerItem__MEBAHXZ(static_cast<const COleServerItem*>(pItem));
-    }
-    return impl__IsBlank_CDocItem__UEBAHXZ(pItem);
-}
-
 // _AfxOleCopyTargetDevice (mfc140u 0x260648): CoTaskMemAlloc(tdSize) + memcpy.
 DVTARGETDEVICE* OleCopyTargetDevice(const DVTARGETDEVICE* ptd) {
     if (!ptd) return nullptr;
@@ -474,7 +460,7 @@ void COleDocument::OnEditConvert(COleClientItem* pItem) {
             target->SetModifiedFlag(TRUE);
         }
     } else {
-        if (target->ActivateAs(newClass, oldClass)) {
+        if (target->ActivateAs(cv->lpszUserType, oldClass, newClass)) {
             SetModifiedFlag(TRUE);
             target->SetModifiedFlag(TRUE);
         }
@@ -640,20 +626,6 @@ extern "C" int MS_ABI impl__ApplyPrintDevice_COleDocument__QEAAHPEBUtagPDW___Z(C
     return impl__ApplyPrintDevice_COleDocument__QEAAHPEBUtagDVTARGETDEVICE___Z(pThis, target.get());
 }
 
-// COleDocument::CommitItems(BOOL, LPSTORAGE) -- mfc140u 0x254510:
-//     POSITION pos = GetStartPosition();                         // vtable slot 71
-//     COleClientItem* pItem;
-//     while ((pItem = GetNextClientItem(pos)) != NULL) {
-//         if (pItem->[+0x7f] /*BYTE flag*/ && pNewStorage != NULL) {
-//             RELEASE(pItem->[+0x88]);                           // an IUnknown* slot
-//             pNewStorage->AddRef(); pItem->[+0x88] = pNewStorage;
-//         }
-//         pItem->CommitItem(bSuccess);                           // item vtable slot 57
-//     }
-// OpenMFC's COleClientItem declares neither the +0x7f flag nor the +0x88
-// interface (see the offsets table in core/ole/COleClientItem.cpp), so the
-// storage hand-over is not reproduced and pNewStorage is unused; OpenMFC's
-// header does not declare CommitItem at all, so its thunk is called directly.
 // Symbol: ?CommitItems@COleDocument@@QEAAXHPEAUIStorage@@@Z
 extern "C" void MS_ABI impl__CommitItems_COleDocument__QEAAXHPEAUIStorage___Z(COleDocument* pThis, int bSuccess, IStorage* pNewStorage) {
     (void)pNewStorage;
@@ -661,7 +633,7 @@ extern "C" void MS_ABI impl__CommitItems_COleDocument__QEAAXHPEAUIStorage___Z(CO
     POSITION pos = reinterpret_cast<POSITION>(pThis->GetStartPosition());
     COleClientItem* pItem;
     while ((pItem = pThis->GetNextClientItem(pos)) != nullptr) {
-        impl__CommitItem_COleClientItem__UEAAXH_Z(pItem, bSuccess);
+        pItem->CommitItem(bSuccess);
     }
 }
 
@@ -1373,13 +1345,13 @@ extern "C" void MS_ABI impl__Serialize_COleDocument__UEAAXAEAVCArchive___Z(COleD
         POSITION pos = reinterpret_cast<POSITION>(pThis->GetStartPosition());
         while (pos) {
             CDocItem* pItem = static_cast<CDocItem*>(impl__GetNextItem_COleDocument__UEBAPEAVCDocItem__AEAPEAU__POSITION___Z(pThis, &pos));
-            if (pItem && !ItemIsBlank(pItem)) ++dwCount;
+            if (pItem && !pItem->IsBlank()) ++dwCount;
         }
         impl__Write_CArchive__QEAAXPEBXI_Z(ar, &dwCount, sizeof(dwCount));
         pos = reinterpret_cast<POSITION>(pThis->GetStartPosition());
         while (pos) {
             CDocItem* pItem = static_cast<CDocItem*>(impl__GetNextItem_COleDocument__UEBAPEAVCDocItem__AEAPEAU__POSITION___Z(pThis, &pos));
-            if (pItem && !ItemIsBlank(pItem)) impl__WriteObject_CArchive__QEAAXPEBVCObject___Z(ar, pItem);
+            if (pItem && !pItem->IsBlank()) impl__WriteObject_CArchive__QEAAXPEBVCObject___Z(ar, pItem);
         }
     } else {
         unsigned long dwCount = 0;

@@ -11,7 +11,7 @@ extern "C" CObject* MS_ABI impl__CreateObject_CDocItem__SAPEAVCObject__XZ() {
 }
 // Symbol: ?IsBlank@CDocItem@@UEBAHXZ
 extern "C" int MS_ABI impl__IsBlank_CDocItem__UEBAHXZ(const CDocItem* pThis) {
-    return pThis == nullptr || pThis->m_pDocument == nullptr;
+    return pThis && pThis->CDocItem::IsBlank();
 }
 static_assert(sizeof(CDocItem) == 0x48 && offsetof(CDocItem, m_pDocument) == 0x40);
 CDocItem::CDocItem() : m_pDocument(nullptr) {}

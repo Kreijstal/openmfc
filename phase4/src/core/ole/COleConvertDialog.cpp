@@ -89,7 +89,7 @@ int COleConvertDialog::DoConvert(COleClientItem* pItem) {
         } else {
             CLSID clsidOld;
             pItem->GetClassID(&clsidOld);
-            pItem->ActivateAs(GetClassID(), clsidOld);
+            pItem->ActivateAs(m_cv.lpszUserType, clsidOld, GetClassID());
         }
     }
     return TRUE;

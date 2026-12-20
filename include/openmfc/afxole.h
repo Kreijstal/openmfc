@@ -25,15 +25,16 @@ typedef DWORD DROPEFFECT;
 typedef DWORD OLE_STATUS;
 typedef DWORD OLE_CLOSE;
 typedef DWORD OLE_NOTIFICATION;
+inline constexpr OLE_NOTIFICATION OLE_CHANGED = 0, OLE_SAVED = 1, OLE_CLOSED = 2,
+                                  OLE_RENAMED = 3, OLE_CHANGED_STATE = 4, OLE_CHANGED_ASPECT = 5;
 
 // OLE item state constants
 #ifndef OLE_EMPTY
 #define OLE_EMPTY 0
 #define OLE_LOADED 1
-#define OLE_RUNNING 2
+#define OLE_OPEN 2
 #define OLE_ACTIVE 3
-#define OLE_OPEN 4
-#define OLE_CHANGED 5
+#define OLE_ACTIVE_UI 4
 #endif
 
 // AFX_IDW_RESIZE_BAR constant
@@ -604,6 +605,7 @@ class CDocItem : public CCmdTarget {
 public:
     CDocItem();
     virtual ~CDocItem();
+    virtual BOOL IsBlank() const { return FALSE; }
     CDocument* m_pDocument;
 };
 
@@ -1486,20 +1488,46 @@ public:
     void CopyToClipboard(BOOL bIncludeLink = FALSE);
     static COleClientItem* PASCAL GetClipboardData();
 
-    // Overrides
-    virtual void OnChange(OLE_NOTIFICATION nCode, DWORD dwParam);
-    virtual void OnActivate();
-    virtual void OnDeactivate();
-    virtual void OnGetItemPosition(CRect& rPosition);
-    virtual BOOL OnChangeItemPosition(const CRect& rectPos);
+    // CDocItem adds IsBlank at slot 22. These methods follow the SDK's
+    // declaration order so a container can supply its own item subclass.
+    virtual void SetDrawAspect(DVASPECT aspect);
+    virtual void Release(OLECLOSE closeOption = OLECLOSE_NOSAVE);
+    virtual BOOL DoVerb(LONG verb, CView* view = nullptr, MSG* message = nullptr);
+    virtual COleDataSource* OnGetClipboardData(BOOL includeLink, POINT* offset, SIZE* size);
+    virtual BOOL ConvertTo(REFCLSID clsidNew);
+    virtual BOOL ActivateAs(LPCWSTR type, REFCLSID clsidOld, REFCLSID clsidNew);
+    virtual void OnChange(OLE_NOTIFICATION code, DWORD param);
+    virtual void OnGetItemPosition(CRect& position);
+    virtual BOOL OnScrollBy(CSize extent);
     virtual void OnDiscardUndoState();
+    virtual void OnDeactivateAndUndo();
+    virtual void OnDeactivateUI(BOOL undoable);
     virtual void OnShowItem();
-    virtual void OnOpen();
-    virtual void OnClose();
-    virtual BOOL OnShowControlBars(CFrameWnd* pFrameWnd, BOOL bShow);
+    virtual void OnGetClipRect(CRect& clip);
+    virtual BOOL CanActivate();
+    virtual void OnActivate();
+    virtual void OnActivateUI();
+    virtual void OnDeactivate();
+    virtual BOOL OnGetWindowContext(CFrameWnd** frame, CFrameWnd** document, OLEINPLACEFRAMEINFO* info);
+    virtual BOOL OnChangeItemPosition(const CRect& position);
     virtual void OnInsertMenus(CMenu* shared, OLEMENUGROUPWIDTHS* widths);
     virtual void OnSetMenu(CMenu* shared, HOLEMENU descriptor, HWND activeWindow);
     virtual void OnRemoveMenus(CMenu* shared);
+    virtual BOOL OnUpdateFrameTitle();
+    virtual BOOL OnShowControlBars(CFrameWnd* frame, BOOL show);
+    virtual BOOL ReportError(SCODE error) const;
+    virtual BOOL FreezeLink();
+    virtual IOleClientSite* GetClientSite();
+    virtual BOOL FinishCreate(SCODE result);
+    virtual void CheckGeneral(SCODE result);
+    virtual void OnDataChange(FORMATETC* format, STGMEDIUM* medium);
+    virtual void GetItemStorage();
+    virtual void ReadItem(CArchive& archive);
+    virtual void WriteItem(CArchive& archive);
+    virtual void CommitItem(BOOL success);
+
+    void OnOpen();
+    void OnClose();
 
     // Additional drawing / rendering
     HGLOBAL GetIconicMetafile();
@@ -1508,12 +1536,9 @@ public:
     void SetHostNames(const wchar_t* lpszHost, const wchar_t* lpszHostObj);
 
     // Conversion
-    BOOL ConvertTo(REFCLSID clsidNew);
-    BOOL ActivateAs(REFCLSID clsidNew, REFCLSID clsidOld);
     BOOL Reload();
     BOOL UpdateLink();
     BOOL IsLinkUpToDate() const;
-    BOOL CanActivate();
     BOOL IsOpen() const;
     BOOL IsRunning() const;
 
@@ -1532,13 +1557,7 @@ public:
     void SetControlSite(COleControlSite* pSite);
     COleControlSite* GetControlSite() const;
     void AttachDataObject(COleDataObject& dataObject) const;
-    virtual int DoVerb(LONG nVerb, CView* pView = nullptr, MSG* lpMsg = nullptr);
-    virtual void Release(OLECLOSE closeOption = OLECLOSE_NOSAVE);
-
 protected:
-    virtual IOleClientSite* GetClientSite();
-    virtual void OnGetClipRect(CRect& clip);
-    virtual BOOL OnGetWindowContext(CFrameWnd** frame, CFrameWnd** document, OLEINPLACEFRAMEINFO* info);
     const AFX_INTERFACEMAP* GetInterfaceMap() const override;
 
 private:
@@ -1684,10 +1703,10 @@ public:
     void ActivateAndShow();
     BOOL IsOpen() const;
     void OnActivateView();
-    virtual BOOL OnPreparePrinting(void* pInfo);
-    virtual void OnBeginPrinting(CDC* pDC, void* pInfo);
-    virtual void OnPrint(CDC* pDC, void* pInfo);
-    virtual void OnEndPrinting(CDC* pDC, void* pInfo);
+    BOOL OnPreparePrinting(void* pInfo);
+    void OnBeginPrinting(CDC* pDC, void* pInfo);
+    void OnPrint(CDC* pDC, void* pInfo);
+    void OnEndPrinting(CDC* pDC, void* pInfo);
     HRESULT ExecCommand(DWORD nCmdID, DWORD nCmdExecOpt = OLECMDEXECOPT_DONTPROMPTUSER,
                         const GUID* pguidCmdGroup = nullptr);
 
@@ -1732,6 +1751,7 @@ class COleServerItem : public CDocItem {
 public:
     COleServerItem(COleServerDoc* pServerDoc, BOOL bAutoDelete = FALSE);
     virtual ~COleServerItem();
+    BOOL IsBlank() const override { return TRUE; }
 
     // Drawing / rendering
     virtual BOOL OnDraw(CDC* pDC, CSize& rSize);

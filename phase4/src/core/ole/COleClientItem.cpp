@@ -123,9 +123,7 @@ namespace {
 using namespace openmfc::detail::storage;
 
 IOleClientSite* StorageSite(COleClientItem* item) {
-    if (item->IsKindOf(CRichEditCntrItem::GetThisClass()))
-        return static_cast<CRichEditCntrItem*>(item)->CRichEditCntrItem::GetClientSite();
-    return &item->m_retailTail.m_xOleClientSite;
+    return item->GetClientSite();
 }
 
 void CheckStorage(HRESULT result) {
@@ -229,7 +227,7 @@ template<class Create>
 BOOL CreateOleObject(COleClientItem* item, OLERENDER render, CLIPFORMAT cf, FORMATETC* supplied, Create create) {
     item->COleClientItem::Close(OLECLOSE_NOSAVE);
     EnsureItemNumber(item);
-    impl__GetItemStorage_COleClientItem__UEAAXXZ(item);
+    item->GetItemStorage();
     FORMATETC format{};
     if (!supplied && cf && render == OLERENDER_FORMAT) {
         format = MakeFormatEtc(cf, nullptr);
@@ -237,7 +235,7 @@ BOOL CreateOleObject(COleClientItem* item, OLERENDER render, CLIPFORMAT cf, FORM
     }
     auto* site = StorageSite(item);
     HRESULT result = create(supplied, site, item->m_lpStorage, reinterpret_cast<void**>(&item->m_lpObject));
-    return impl__FinishCreate_COleClientItem__MEAAHJ_Z(item, result);
+    return item->FinishCreate(result);
 }
 
 BOOL CreateFromSource(COleClientItem* item, COleDataObject* source, OLERENDER render,
@@ -292,14 +290,14 @@ extern "C" int MS_ABI impl__CreateCloneFrom_COleClientItem__QEAAHPEBV1__Z(
     if (!pThis || !pSrcItem || pSrcItem == pThis || !pSrcItem->m_lpObject) return FALSE;
     pThis->COleClientItem::Close(OLECLOSE_NOSAVE);
     EnsureItemNumber(pThis);
-    impl__GetItemStorage_COleClientItem__UEAAXXZ(pThis);
+    pThis->GetItemStorage();
     auto hr = SaveObject(const_cast<COleClientItem*>(pSrcItem), pThis->m_lpStorage, false);
     if (SUCCEEDED(hr)) {
         hr = ::OleLoad(pThis->m_lpStorage, IID_IOleObject, StorageSite(pThis),
                        reinterpret_cast<void**>(&pThis->m_lpObject));
     }
     pThis->m_nDrawAspect = pSrcItem->m_nDrawAspect;
-    return impl__FinishCreate_COleClientItem__MEAAHJ_Z(pThis, hr);
+    return pThis->FinishCreate(hr);
 }
 // Symbol: ?FinishCreate@COleClientItem@@MEAAHJ@Z
 extern "C" int MS_ABI impl__FinishCreate_COleClientItem__MEAAHJ_Z(
@@ -346,16 +344,16 @@ extern "C" int MS_ABI impl__ActivateAs_COleClientItem__UEAAHPEB_WAEBU_GUID__1_Z(
     return FALSE;
 }
 // Symbol: ?DeactivateUI@COleClientItem@@QEAAXXZ
-// TODO(clean-room): transcribed partially.  Retail deactivates the in-place
-// UI frame/doc-frame without fully deactivating the object; OpenMFC keeps
-// only the basic in-place object.
-extern "C" void MS_ABI impl__DeactivateUI_COleClientItem__QEAAXXZ(
-        COleClientItem* pThis) {
-    if (!pThis) return;
-    if (pThis->AuxiliaryState().inPlaceObject) {
-        pThis->AuxiliaryState().inPlaceObject->InPlaceDeactivate();
+extern "C" void MS_ABI impl__DeactivateUI_COleClientItem__QEAAXXZ(COleClientItem* item) {
+    if (!item || !item->m_lpObject) return;
+    if (auto inplace = Query<IOleInPlaceObject>(item->m_lpObject)) {
+        item->m_scLast = inplace->UIDeactivate();
+        if (SUCCEEDED(item->m_scLast)) {
+            if (item->GetItemState() == OLE_ACTIVE_UI) item->OnDeactivateUI(FALSE);
+            return;
+        }
     }
-    pThis->AuxiliaryState().inPlaceActive = FALSE;
+    item->Close(OLECLOSE_SAVEIFDIRTY);
 }
 // Symbol: ?CheckGeneral@COleClientItem@@MEAAXJ@Z
 // Retail stores the OLE notification code as the item status and throws an
@@ -715,26 +713,13 @@ extern "C" int MS_ABI impl__ReportError_COleClientItem__UEBAHJ_Z(
     }
     return FALSE;
 }
-// COleClientItem::Run() — retail (0x24af10):
-//     if (m_lpObject) {
-//         if (!OleIsRunning(m_lpObject)) {
-//             hr = OleRun(m_lpObject);
-//             OnRun(hr);                 // virtual, vtable slot 0x1A0
-//         }
-//     }
-// The OnRun notification virtual is not declared in OpenMFC's header, so the
-// notification step is skipped (TODO below).
 // Symbol: ?Run@COleClientItem@@QEAAXXZ
 extern "C" void MS_ABI impl__Run_COleClientItem__QEAAXXZ(COleClientItem* pThis)
 {
     if (!pThis || !pThis->m_lpObject) return;
     if (!OleIsRunning(pThis->m_lpObject)) {
         HRESULT hr = OleRun(pThis->m_lpObject);
-        // TODO(clean-room): transcribed partially. Retail dispatches the
-        // virtual OnRun(HRESULT) (COleClientItem vtable slot 0x1A0) so derived
-        // classes can react to the run result; OnRun is not modeled in the
-        // OpenMFC header.
-        (void)hr;
+        pThis->CheckGeneral(hr);
     }
 }
 // COleClientItem::SetDrawAspect(DVASPECT) — retail (0x246c20):
@@ -801,7 +786,7 @@ extern "C" int MS_ABI impl__SetItemRects_COleClientItem__QEAAHPEBUtagRECT__0_Z(
     if (lpClipRect) {
         rcClip = *lpClipRect;
     } else {
-        impl__OnGetClipRect_COleClientItem__MEAAXAEAVCRect___Z(pThis, rcClip);
+        pThis->OnGetClipRect(rcClip);
     }
     HRESULT hr = pInPlace->SetObjectRects(rcPos, rcClip);
     pThis->m_scLast = hr;
@@ -829,10 +814,7 @@ extern "C" void MS_ABI impl__SetLinkUpdateOptions_COleClientItem__QEAAXW4tagOLEU
     HRESULT hr = pLink->SetUpdateOptions(
         static_cast<OLEUPDATE>(nUpdateOptions));
     pLink->Release();
-    // TODO(clean-room): transcribed partially. Retail then dispatches the
-    // virtual OnRun(HRESULT) (vtable slot 0x1A0); OnRun is not modeled in the
-    // OpenMFC header.
-    (void)hr;
+    pThis->CheckGeneral(hr);
 }
 // Symbol: ?SetPrintDevice@COleClientItem@@QEAAHPEBUtagDVTARGETDEVICE@@@Z
 extern "C" int MS_ABI impl__SetPrintDevice_COleClientItem__QEAAHPEBUtagDVTARGETDEVICE___Z(
@@ -1003,7 +985,7 @@ void COleClientItem::Activate(LONG nVerb, CView* pView, HWND hwndParent, LPCRECT
         if (SUCCEEDED(m_lpObject->QueryInterface(IID_IOleInPlaceObject, reinterpret_cast<void**>(&AuxiliaryState().inPlaceObject)))) {
             AuxiliaryState().inPlaceActive = TRUE;
         }
-        m_retailTail.m_nItemState = OLE_RUNNING;
+        if (m_retailTail.m_nItemState < OLE_OPEN) m_retailTail.m_nItemState = OLE_OPEN;
     }
 }
 void COleClientItem::Deactivate() {
@@ -1026,7 +1008,7 @@ int COleClientItem::DoVerb(LONG nVerb, CView* pView, MSG* lpMsg) {
     if (SUCCEEDED(m_lpObject->QueryInterface(IID_IOleInPlaceObject, reinterpret_cast<void**>(&AuxiliaryState().inPlaceObject)))) {
         AuxiliaryState().inPlaceActive = TRUE;
     }
-    m_retailTail.m_nItemState = OLE_RUNNING;
+    if (m_retailTail.m_nItemState < OLE_OPEN) m_retailTail.m_nItemState = OLE_OPEN;
     return 0;
 }
 HRESULT COleClientItem::InvokeOleVerb(LONG verb, CView* view, MSG* message, HWND parent, LPCRECT position) {
@@ -1041,7 +1023,7 @@ HRESULT COleClientItem::InvokeOleVerb(LONG verb, CView* view, MSG* message, HWND
         OnGetItemPosition(bounds);
         position = bounds;
     }
-    const HRESULT result = m_lpObject->DoVerb(verb, message, COleClientItem::GetClientSite(), 0, parent, position);
+    const HRESULT result = m_lpObject->DoVerb(verb, message, GetClientSite(), 0, parent, position);
     if (FAILED(result)) {
         tail.m_pView = previousView;
         if (!hadFrame) ReleaseFrameHook(tail.m_pInPlaceFrame);
@@ -1052,13 +1034,16 @@ HRESULT COleClientItem::InvokeOleVerb(LONG verb, CView* view, MSG* message, HWND
     return result;
 }
 BOOL COleClientItem::IsInPlaceActive() const {
-    return AuxiliaryState().inPlaceActive;
+    return m_retailTail.m_nItemState == OLE_ACTIVE || m_retailTail.m_nItemState == OLE_ACTIVE_UI;
 }
 OLE_STATUS COleClientItem::GetItemState() const {
     return m_retailTail.m_nItemState;
 }
 void COleClientItem::SetItemState(OLE_STATUS nNewState) {
+    if (m_retailTail.m_nItemState == nNewState) return;
+    OnChange(OLE_CHANGED_STATE, nNewState);
     m_retailTail.m_nItemState = nNewState;
+    AuxiliaryState().inPlaceActive = nNewState == OLE_ACTIVE || nNewState == OLE_ACTIVE_UI;
 }
 void COleClientItem::Close(OLE_CLOSE dwCloseOption) {
     COleClientItem::Release(static_cast<OLECLOSE>(dwCloseOption));
@@ -1068,6 +1053,10 @@ void COleClientItem::Release(OLECLOSE dwCloseOption) {
     if (m_lpViewObject) m_lpViewObject->SetAdvise(m_nDrawAspect, 0, nullptr);
     if (m_lpObject) {
         if (m_dwConnection) m_lpObject->Unadvise(std::exchange(m_dwConnection, 0UL));
+        if (m_bLocked) {
+            m_bLocked = FALSE;
+            ::OleLockRunning(m_lpObject, FALSE, FALSE);
+        }
         m_lpObject->Close(dwCloseOption);
         m_lpObject->Release();
         m_lpObject = nullptr;
@@ -1114,44 +1103,30 @@ void COleClientItem::GetClassID(CLSID* pClassID) {
     if (m_lpObject) m_lpObject->GetUserClassID(pClassID);
 }
 void COleClientItem::CopyToClipboard(BOOL bIncludeLink) {
-    (void)bIncludeLink;
-    if (!m_lpObject) return;
-    IDataObject* dataObject = nullptr;
-    if (SUCCEEDED(m_lpObject->QueryInterface(IID_IDataObject, reinterpret_cast<void**>(&dataObject)))) {
-        OleSetClipboard(dataObject);
-        dataObject->Release();
+    std::unique_ptr<COleDataSource> source(OnGetClipboardData(bIncludeLink, nullptr, nullptr));
+    if (source) {
+        source->SetClipboard();
+        source.release(); // SetClipboard transfers the initial reference to OLE.
     }
 }
-void COleClientItem::OnChange(OLE_NOTIFICATION nCode, DWORD dwParam) {
-    (void)dwParam;
-    if (nCode == OLE_CHANGED) {
-        SetModifiedFlag(TRUE);
-        if (GetDocument()) {
-            GetDocument()->SetModifiedFlag(TRUE);
-            GetDocument()->UpdateAllViews(nullptr, 0, nullptr);
-        }
-    }
+void COleClientItem::OnChange(OLE_NOTIFICATION code, DWORD) {
+    if ((code == OLE_CHANGED || code == OLE_SAVED) && GetDocument())
+        GetDocument()->SetModifiedFlag(TRUE);
 }
 void COleClientItem::OnActivate() {
-    AuxiliaryState().inPlaceActive = TRUE;
-    if (m_retailTail.m_nItemState == OLE_EMPTY && m_lpObject) {
-        m_retailTail.m_nItemState = OLE_LOADED;
+    if (m_lpObject && !m_bLocked) {
+        if (SUCCEEDED(::OleLockRunning(m_lpObject, TRUE, FALSE))) m_bLocked = TRUE;
     }
-    if (m_retailTail.m_nItemState == OLE_LOADED || m_retailTail.m_nItemState == OLE_OPEN) {
-        m_retailTail.m_nItemState = OLE_RUNNING;
-    }
-    if (AuxiliaryState().site) {
-        AuxiliaryState().site->Activate(TRUE);
-    }
+    SetItemState(OLE_ACTIVE);
+    if (AuxiliaryState().site) AuxiliaryState().site->Activate(TRUE);
 }
 void COleClientItem::OnDeactivate() {
-    AuxiliaryState().inPlaceActive = FALSE;
-    if (m_retailTail.m_nItemState == OLE_RUNNING) {
-        m_retailTail.m_nItemState = OLE_OPEN;
-    }
-    if (AuxiliaryState().site) {
-        AuxiliaryState().site->Activate(FALSE);
-    }
+    SetItemState(OLE_LOADED);
+    if (AuxiliaryState().site) AuxiliaryState().site->Activate(FALSE);
+    ReleaseFrameHook(m_retailTail.m_pInPlaceFrame);
+    ReleaseFrameHook(m_retailTail.m_pInPlaceDoc);
+    m_retailTail.m_pView = nullptr;
+    m_retailTail.m_hWndServer = nullptr;
 }
 void COleClientItem::OnGetItemPosition(CRect& rPosition) {
     if (AuxiliaryState().site) {
@@ -1208,23 +1183,11 @@ BOOL COleClientItem::OnChangeItemPosition(const CRect& rectPos) {
     RECT rect = { rectPos.left, rectPos.top, rectPos.right, rectPos.bottom };
     return SUCCEEDED(AuxiliaryState().inPlaceObject->SetObjectRects(&rect, &rect));
 }
-void COleClientItem::OnDiscardUndoState() {
-    SetModifiedFlag(FALSE);
-    if (m_retailTail.m_nItemState == OLE_CHANGED) {
-        m_retailTail.m_nItemState = OLE_OPEN;
-    }
-    ClientItemState* state = FindClientItemState(this);
-    if (state) {
-        if (state->iconicMetafile) {
-            GlobalFree(state->iconicMetafile);
-            state->iconicMetafile = nullptr;
-        }
-        if (state->contentMetafile) {
-            GlobalFree(state->contentMetafile);
-            state->contentMetafile = nullptr;
-        }
-    }
-}
+// The default callbacks are extension points for a container that tracks
+// undo records or consumes object-specific advisory formats.
+void COleClientItem::OnDiscardUndoState() {}
+void COleClientItem::OnDataChange(FORMATETC*, STGMEDIUM*) {}
+
 void COleClientItem::SetControlSite(COleControlSite* pSite) {
     AuxiliaryState().site = pSite;
 }
@@ -1242,7 +1205,7 @@ void COleClientItem::Serialize(CArchive& ar) {
             if (sink) sink->Release();
         }
         ar << version << m_dwItemNumber << aspects << WORD(0) << static_cast<DWORD>(m_nDrawAspect);
-        impl__WriteItem_COleClientItem__UEAAXAEAVCArchive___Z(this, ar);
+        WriteItem(ar);
         return;
     }
 
@@ -1253,8 +1216,8 @@ void COleClientItem::Serialize(CArchive& ar) {
     ar >> itemNumber >> aspects >> reserved >> drawAspect;
     m_dwItemNumber = itemNumber;
     m_nDrawAspect = static_cast<int>(drawAspect);
-    impl__ReadItem_COleClientItem__UEAAXAEAVCArchive___Z(this, ar);
-    if (!impl__FinishCreate_COleClientItem__MEAAHJ_Z(this, S_OK))
+    ReadItem(ar);
+    if (!FinishCreate(S_OK))
         AfxThrowOleException(FAILED(m_scLast) ? m_scLast : E_FAIL);
     if (m_lpViewObject && aspects)
         m_lpViewObject->SetAdvise(aspects, 0, &m_retailTail.m_xAdviseSink);
@@ -1282,7 +1245,7 @@ void COleClientItem::OnOpen() {
     AuxiliaryState().inPlaceActive = TRUE;
 }
 void COleClientItem::OnClose() {
-    if (m_retailTail.m_nItemState == OLE_OPEN || m_retailTail.m_nItemState == OLE_RUNNING) {
+    if (m_retailTail.m_nItemState == OLE_OPEN || m_retailTail.m_nItemState == OLE_ACTIVE_UI) {
         m_retailTail.m_nItemState = OLE_LOADED;
     }
     AuxiliaryState().inPlaceActive = FALSE;
@@ -1381,9 +1344,6 @@ BOOL COleClientItem::ConvertTo(REFCLSID clsidNew) {
     if (FAILED(m_lpObject->GetUserClassID(&clsidOld))) return FALSE;
     return SUCCEEDED(CoTreatAsClass(clsidOld, clsidNew));
 }
-BOOL COleClientItem::ActivateAs(REFCLSID clsidNew, REFCLSID clsidOld) {
-    return SUCCEEDED(CoTreatAsClass(clsidOld, clsidNew));
-}
 BOOL COleClientItem::Reload() {
     IPersistStorage* persist = nullptr;
     if (!m_lpObject || FAILED(m_lpObject->QueryInterface(IID_IPersistStorage, reinterpret_cast<void**>(&persist)))) {
@@ -1402,7 +1362,7 @@ BOOL COleClientItem::IsLinkUpToDate() const {
 }
 BOOL COleClientItem::CanActivate() { return m_lpObject != nullptr; }
 BOOL COleClientItem::IsOpen() const { return m_retailTail.m_nItemState == OLE_OPEN; }
-BOOL COleClientItem::IsRunning() const { return m_retailTail.m_nItemState == OLE_RUNNING; }
+BOOL COleClientItem::IsRunning() const { return m_lpObject && ::OleIsRunning(m_lpObject); }
 HRESULT COleClientItem::EnumVerbs(IEnumOLEVERB** ppEnumOleVerb) {
     if (!ppEnumOleVerb) return E_POINTER;
     *ppEnumOleVerb = nullptr;
@@ -1476,15 +1436,6 @@ extern "C" void MS_ABI impl__ReadItemFlat_COleClientItem__QEAAXAEAVCArchive___Z(
 //   +0xd8  XOleClientSite sub-object  (OnShowWindow 0x245e7c: lea -0xd8(%rcx))
 //   +0xe0  XAdviseSink    sub-object  (OnSave       0x246046: lea -0xe0(%rcx))
 //   +0xe8  XOleIPSite     sub-object  (OnUIActivate 0x248216: lea -0xe8(%rcx))
-//
-// OpenMFC's COleClientItem (include/openmfc/afxole.h) declares its public
-// members in a different order and at different offsets from retail. The
-// retail-only item number, storage pointers, view/frame state, and interface
-// part offsets are recorded in RetailCOleClientItemLayout and the public tail
-// overlay; fields that cannot safely overlay the compact public members are
-// represented in the pThis-keyed ClientItemState. The archive's internal
-// storage/buffer state and the nested COM interface maps are still unavailable,
-// so methods depending on those facilities remain documented stubs.
 //
 // The COleClientItem primary vftable is at .rdata rva 0x329c48.  It was located
 // by searching the image for the address of OnActivateUI (0x246bc0), which the
@@ -1837,96 +1788,70 @@ extern "C" void MS_ABI impl__GetUserType_COleClientItem__QEAAXW4tagUSERCLASSTYPE
 }
 
 // Symbol: ?OnActivateUI@COleClientItem@@UEAAXXZ
-// Retail entry: RVA 0x248760 (mfc140u). It asks virtual OnGetWindowContext
-// for the frame windows, updates the main-frame menu state when available,
-// changes the private item state to 4 with an OnChange notification, saves
-// and modifies the active view's style, obtains the OLE object's in-place
-// window, and updates the in-place frame hooks. Item state, view, saved style,
-// server window and hook state are now modeled, but this remains a stub pending
-// faithful virtual and interface dispatch.
-// STUB: frame/view virtual dispatch (OnGetWindowContext, CFrameWnd slots) has no retail-compatible vtable in OpenMFC.
-extern "C" void MS_ABI impl__OnActivateUI_COleClientItem__UEAAXXZ(
-        COleClientItem* pThis) {
-    (void)pThis;
+extern "C" void MS_ABI impl__OnActivateUI_COleClientItem__UEAAXXZ(COleClientItem* item) {
+    if (!item) return;
+    auto& tail = item->m_retailTail;
+    CFrameWnd* frame = nullptr;
+    CFrameWnd* document = nullptr;
+    if (item->OnGetWindowContext(&frame, &document, nullptr) && frame) {
+        tail.m_dwFrameMenuBarVisibility = frame->GetMenuBarVisibility();
+        frame->SetMenuBarVisibility(1);
+    }
+    item->SetItemState(OLE_ACTIVE_UI);
+    if (tail.m_pView && tail.m_pView->GetSafeHwnd()) {
+        tail.m_dwContainerStyle = tail.m_pView->GetStyle();
+        CWnd::ModifyStyle(tail.m_pView->m_hWnd, 0, WS_CLIPCHILDREN, 0);
+    }
+    tail.m_hWndServer = nullptr;
+    if (auto window = Query<IOleWindow>(item->m_lpObject)) {
+        HWND hwnd = nullptr;
+        if (window->GetWindow(&hwnd) == S_OK) tail.m_hWndServer = hwnd;
+    }
+    for (auto* hook : {tail.m_pInPlaceFrame, tail.m_pInPlaceDoc}) {
+        if (hook && hook->GetFrameWnd())
+            std::memcpy(hook->GetFrameWnd()->m_retailMiddle.m_pNotifyHook, &hook, sizeof(hook));
+    }
 }
 
 // Symbol: ?OnDataChange@COleClientItem@@MEAAXPEAUtagFORMATETC@@PEAUtagSTGMEDIUM@@@Z
-// COleClientItem::OnDataChange(LPFORMATETC, LPSTGMEDIUM) — this symbol has no
-// RVA of its own; slot 0x1a8 of the COleClientItem vftable (.rdata 0x329c48)
-// points at 0x002820, whose whole body is `ret`.  The base implementation
-// therefore does nothing with either argument, and derived classes override it;
-// XAdviseSink::OnDataChange (0x245f70, below) is what calls it.  Transcribed
-// exactly.  The generated signature was missing the `this` parameter.
 extern "C" void MS_ABI impl__OnDataChange_COleClientItem__MEAAXPEAUtagFORMATETC__PEAUtagSTGMEDIUM___Z(
         COleClientItem* pThis, FORMATETC* lpFormatEtc, STGMEDIUM* lpMedium) {
-    (void)pThis; (void)lpFormatEtc; (void)lpMedium;
+    pThis->COleClientItem::OnDataChange(lpFormatEtc, lpMedium);
 }
 
 // Symbol: ?OnDeactivateAndUndo@COleClientItem@@MEAAXXZ
-// COleClientItem::OnDeactivateAndUndo() — retail 0x2472b0 is a single
-// instruction, `jmp 0x180247520`, and 0x247520 is
-// ?DeactivateUI@COleClientItem@@QEAAXXZ.  So the whole body is a tail call to
-// DeactivateUI().  Transcribed exactly, through OpenMFC's DeactivateUI thunk.
-// (For reference, retail DeactivateUI is:
-//      IOleInPlaceObject* p = QI(m_lpObject, IID_IOleInPlaceObject);
-//      if (p) { m_scLast = p->UIDeactivate(); p->Release();
-//               if (m_scLast >= 0) { if (state == 4) state = 3; return; } }
-//      Close(OLECLOSE_SAVEIFDIRTY);
-//  OpenMFC's DeactivateUI thunk is its own partial transcription of that.)
-extern "C" void MS_ABI impl__OnDeactivateAndUndo_COleClientItem__MEAAXXZ(
-        COleClientItem* pThis) {
-    if (!pThis) return;
-    impl__DeactivateUI_COleClientItem__QEAAXXZ(pThis);
+extern "C" void MS_ABI impl__OnDeactivateAndUndo_COleClientItem__MEAAXXZ(COleClientItem* item) {
+    impl__DeactivateUI_COleClientItem__QEAAXXZ(item);
 }
 
 // Symbol: ?OnDeactivateUI@COleClientItem@@UEAAXH@Z
-// COleClientItem::OnDeactivateUI(BOOL bUndoable) — retail 0x246f10:
-//     if ([this+0x90] != 3) { OnChange(4 /*OLE_CHANGED_STATE*/, 3);
-//                             [this+0x90] = 3; }              // 0x246f22
-//     if (m_pView != NULL && m_pDocument->vftable[0xe0]() != NULL)
-//         m_pView->ModifyStyle(WS_CLIPCHILDREN,
-//                              [this+0xa0] & WS_CLIPCHILDREN, 0); // 0x246f82
-//         // i.e. restores the clip-children bit saved by OnActivateUI
-//     CFrameWnd *pMain = NULL, *pDocFrame = NULL;
-//     if (OnGetWindowContext(&pMain, &pDocFrame, NULL)) {        // vftable 0x148
-//         if (pMain->vftable[0x320]() == 1) {                    // 0x246fc0
-//             pMain->vftable[0x318]([this+0xc0]);                // restore
-//             pMain->[frame+0x1d0] |= 2; ...                     // 0x246ff1
-//         }
-//         if (pDocFrame) { pDocFrame->[frame+0x1d0] |= 2; ... }  // 0x247031
-//     }
-//     bUndoable is not read anywhere in the body.
-// Left as generated: item state, saved style, m_pView and frame-hook pointers
-// now have retail-tail storage, but the frame/view virtual dispatch is not
-// compatible here; OpenMFC's OLE_* macros also use different state numbering.
-// STUB: frame virtual dispatch (slots 0x318/0x320) has no retail-compatible vtable; OLE state numbering differs.
-extern "C" void MS_ABI impl__OnDeactivateUI_COleClientItem__UEAAXH_Z(
-        COleClientItem* pThis, int bUndoable) {
-    (void)pThis; (void)bUndoable;
+extern "C" void MS_ABI impl__OnDeactivateUI_COleClientItem__UEAAXH_Z(COleClientItem* item, BOOL) {
+    if (!item) return;
+    auto& tail = item->m_retailTail;
+    item->SetItemState(OLE_ACTIVE);
+    if (tail.m_pView && tail.m_pView->GetSafeHwnd())
+        CWnd::ModifyStyle(tail.m_pView->m_hWnd, WS_CLIPCHILDREN, tail.m_dwContainerStyle & WS_CLIPCHILDREN, 0);
+    CFrameWnd* frame = nullptr;
+    CFrameWnd* document = nullptr;
+    if (item->OnGetWindowContext(&frame, &document, nullptr)) {
+        if (frame && frame->GetMenuBarVisibility() == 1)
+            frame->SetMenuBarVisibility(tail.m_dwFrameMenuBarVisibility);
+        if (frame && frame->GetSafeHwnd()) frame->RecalcLayout();
+        if (document && document->GetSafeHwnd()) document->RecalcLayout();
+    }
+    tail.m_hWndServer = nullptr;
+    if (tail.m_pView && tail.m_pView->GetSafeHwnd())
+        ::InvalidateRect(tail.m_pView->GetSafeHwnd(), nullptr, TRUE);
 }
 
 // Symbol: ?OnGetClipboardData@COleClientItem@@UEAAPEAVCOleDataSource@@HPEAUtagPOINT@@PEAUtagSIZE@@@Z
-// COleClientItem::OnGetClipboardData(BOOL, LPPOINT, LPSIZE) — transcribed from
-// retail 0x248960:
-//     void* p = ??2@YAPEAX_K@Z(0x60);          // operator new, 0x002840
-//     COleDataSource* pDataSource =
-//         p ? ??0COleDataSource@@QEAA@XZ(p) : NULL;  // ctor at 0x252050
-//     GetClipboardData(pDataSource, bIncludeLink, lpOffset, lpSize); // 0x248b10
-//         // ?GetClipboardData@COleClientItem@@QEAAXPEAVCOleDataSource@@H
-//         //  PEAUtagPOINT@@PEAUtagSIZE@@@Z, confirmed by RVA lookup
-//     return pDataSource;                               // 0x2489b7
-// The GetClipboardData call site is followed by a `nop` (0x2489b6), i.e. it
-// sits inside a try region; the handler funclet was not decoded, so nothing is
-// claimed about it here.  Deviations: retail tolerates a failed allocation and
-// calls GetClipboardData with NULL, whereas OpenMFC's operator new throws
-// instead of returning NULL.
 extern "C" COleDataSource* MS_ABI impl__OnGetClipboardData_COleClientItem__UEAAPEAVCOleDataSource__HPEAUtagPOINT__PEAUtagSIZE___Z(
         COleClientItem* pThis, int bIncludeLink, POINT* lpOffset, SIZE* lpSize) {
     if (!pThis) return nullptr;
-    COleDataSource* pDataSource = new COleDataSource();
+    auto source = std::make_unique<COleDataSource>();
     impl__GetClipboardData_COleClientItem__QEAAXPEAVCOleDataSource__HPEAUtagPOINT__PEAUtagSIZE___Z(
-        pThis, pDataSource, bIncludeLink, lpOffset, lpSize);
-    return pDataSource;
+        pThis, source.get(), bIncludeLink, lpOffset, lpSize);
+    return source.release();
 }
 
 // Symbol: ?OnGetClipRect@COleClientItem@@MEAAXAEAVCRect@@@Z
@@ -2033,17 +1958,6 @@ void COleClientItem::OnRemoveMenus(CMenu* shared) {
 }
 
 // Symbol: ?OnScrollBy@COleClientItem@@MEAAHVCSize@@@Z
-// COleClientItem::OnScrollBy(CSize) — retail 0x246e90:
-//     CSplitterWnd* pSplitter = CView::GetParentSplitter(m_pView, FALSE);
-//                                                              // 0x246ea9
-//     if (pSplitter != NULL)
-//         return pSplitter->vftable[0x370](m_pView, sizeExtent, TRUE);
-//                                                              // 0x246ec2
-//     return m_pView->vftable[0x2e8](sizeExtent, TRUE);        // 0x246eeb
-// i.e. it scrolls through the splitter when the view is in one and otherwise
-// asks the view itself, in both cases with bDoScroll = TRUE. m_pView is now
-// available in the checked retail tail overlay; the calls below use the local
-// splitter/view thunks rather than retail's incompatible vtable byte offsets.
 extern "C" int MS_ABI impl__OnScrollBy_COleClientItem__MEAAHVCSize___Z(
         COleClientItem* pThis, long long sizeExtent) {
     if (!pThis) return FALSE;
@@ -2095,13 +2009,6 @@ void COleClientItem::OnSetMenu(CMenu* shared, HOLEMENU descriptor, HWND activeWi
 }
 
 // Symbol: ?OnUpdateFrameTitle@COleClientItem@@UEAAHXZ
-// No separate RVA for this symbol is resolved in either export map. In the
-// ANSI twin, the COleClientItem vftable slot 0x170 at RVA 0x329c48 (mfc140)
-// points to the folded body at RVA 0x007260 (mfc140), `xor %eax,%eax; ret`;
-// COleFrameHook::OnUpdateFrameTitle (entry RVA 0x246790 (mfc140)) confirms the
-// slot. The base implementation is an unconditional FALSE. This exact
-// constant-return body is retained as a stub under the campaign metric; no
-// mfc140u address is inferred from the ANSI addresses.
 extern "C" int MS_ABI impl__OnUpdateFrameTitle_COleClientItem__UEAAHXZ(
         COleClientItem* pThis) {
     (void)pThis;
@@ -2263,7 +2170,7 @@ extern "C" long MS_ABI impl__DeactivateAndUndo_XOleIPSite_COleClientItem__UEAAJX
     auto* item = reinterpret_cast<COleClientItem*>(
         const_cast<unsigned char*>(part) -
         offsetof(openmfc::detail::olecore::RetailCOleClientItemLayout, m_xOleIPSiteVftable));
-    impl__OnDeactivateAndUndo_COleClientItem__MEAAXXZ(item);
+    item->OnDeactivateAndUndo();
     return S_OK;
 }
 
@@ -2279,7 +2186,7 @@ extern "C" long MS_ABI impl__DiscardUndoState_XOleIPSite_COleClientItem__UEAAJXZ
     auto* item = reinterpret_cast<COleClientItem*>(
         const_cast<unsigned char*>(part) -
         offsetof(openmfc::detail::olecore::RetailCOleClientItemLayout, m_xOleIPSiteVftable));
-    impl__OnDiscardUndoState_COleClientItem__MEAAXXZ(item);
+    item->OnDiscardUndoState();
     return S_OK;
 }
 
@@ -2424,36 +2331,26 @@ HRESULT STDMETHODCALLTYPE COleClientItem::XOleIPSite::GetWindowContext(
 }
 
 // Symbol: ?OnClose@XAdviseSink@COleClientItem@@UEAAXXZ
-// Retail entry: RVA 0x247c30 (mfc140u). After the module-state prologue it
-// dispatches OnChange(2, 0). The +0xe0 part offset is represented, but its
-// vtable is not installed and retail module state has no compatible backing.
 extern "C" void MS_ABI impl__OnClose_XAdviseSink_COleClientItem__UEAAXXZ(
-        void* pThisItf) {
-    if (!pThisItf) return;
-    const auto* part = static_cast<const unsigned char*>(pThisItf);
-    auto* item = reinterpret_cast<COleClientItem*>(
-        const_cast<unsigned char*>(part) -
+        void* self) {
+    if (!self) return;
+    auto* item = reinterpret_cast<COleClientItem*>(static_cast<BYTE*>(self) -
         offsetof(openmfc::detail::olecore::RetailCOleClientItemLayout, m_xAdviseSinkVftable));
-    impl__OnChange_COleClientItem__UEAAXW4OLE_NOTIFICATION__K_Z(
-        item, static_cast<OLE_NOTIFICATION>(2), 0);
+    openmfc::detail::CmdTargetModuleScope state(item->m_pModuleState);
+    item->OnChange(OLE_CLOSED, 0);
 }
 
 // Symbol: ?OnDataChange@XAdviseSink@COleClientItem@@UEAAXPEAUtagFORMATETC@@PEAUtagSTGMEDIUM@@@Z
-// COleClientItem::XAdviseSink::OnDataChange(FORMATETC*, STGMEDIUM*) — retail
-// 0x245f70, after the module-state prologue, is one call:
-//     pThis->OnDataChange(lpFormatEtc, lpStgMedium);   // vftable 0x1a8
-// For the base class that virtual is 0x002820 (`ret`), so nothing happens; a
-// derived override is lost because this raw interface part is not installed as
-// a usable callback, and its module-state prologue cannot be reproduced.
-// STUB: retail dispatches the item virtual OnDataChange (slot 0x1a8), which OpenMFC does not declare virtual, so client overrides are unreachable.
 extern "C" void MS_ABI impl__OnDataChange_XAdviseSink_COleClientItem__UEAAXPEAUtagFORMATETC__PEAUtagSTGMEDIUM___Z(
-        void* pThisItf, FORMATETC* lpFormatEtc, STGMEDIUM* lpMedium) {
-    (void)pThisItf; (void)lpFormatEtc; (void)lpMedium;
+        void* self, FORMATETC* format, STGMEDIUM* medium) {
+    if (!self) return;
+    auto* item = reinterpret_cast<COleClientItem*>(static_cast<BYTE*>(self) -
+        offsetof(openmfc::detail::olecore::RetailCOleClientItemLayout, m_xAdviseSinkVftable));
+    openmfc::detail::CmdTargetModuleScope state(item->m_pModuleState);
+    item->OnDataChange(format, medium);
 }
 
 // Symbol: ?OnInPlaceActivate@XOleIPSite@COleClientItem@@UEAAJXZ
-// Retail entry: RVA 0x2481b0 (mfc140.dll, ANSI twin; --u lookup unresolved).
-// It dispatches OnActivate at vtable byte offset 0x130 and then returns S_OK.
 extern "C" long MS_ABI impl__OnInPlaceActivate_XOleIPSite_COleClientItem__UEAAJXZ(
         void* pThisItf) {
     if (!pThisItf) return E_UNEXPECTED;
@@ -2467,8 +2364,6 @@ extern "C" long MS_ABI impl__OnInPlaceActivate_XOleIPSite_COleClientItem__UEAAJX
 }
 
 // Symbol: ?OnInPlaceDeactivate@XOleIPSite@COleClientItem@@UEAAJXZ
-// Retail entry: RVA 0x248590 (mfc140.dll, ANSI twin; --u lookup unresolved).
-// It dispatches OnDeactivate at vtable byte offset 0x140 and then returns S_OK.
 extern "C" long MS_ABI impl__OnInPlaceDeactivate_XOleIPSite_COleClientItem__UEAAJXZ(
         void* pThisItf) {
     if (!pThisItf) return E_UNEXPECTED;
@@ -2478,21 +2373,10 @@ extern "C" long MS_ABI impl__OnInPlaceDeactivate_XOleIPSite_COleClientItem__UEAA
         offsetof(openmfc::detail::olecore::RetailCOleClientItemLayout, m_xOleIPSiteVftable));
     openmfc::detail::CmdTargetModuleScope state(item->m_pModuleState);
     item->OnDeactivate();
-    ReleaseFrameHook(item->m_retailTail.m_pInPlaceFrame);
-    ReleaseFrameHook(item->m_retailTail.m_pInPlaceDoc);
-    item->m_retailTail.m_pView = nullptr;
     return S_OK;
 }
 
 // Symbol: ?OnPosRectChange@XOleIPSite@COleClientItem@@UEAAJPEBUtagRECT@@@Z
-// COleClientItem::XOleIPSite::OnPosRectChange(LPCRECT) — retail 0x2486b0,
-// after the module-state prologue:
-//     CRect rect(0,0,0,0); CopyRect(&rect, lprcPosRect);       // 0x2486fa
-//     pThis->OnChangeItemPosition(rect);   // vftable byte 0x150 (0x2472c0)
-//     return S_OK;                         // xor %eax,%eax at 0x248718
-// (the BOOL the virtual returns is discarded.) The wrapper calls the local
-// OnChangeItemPosition thunk and returns S_OK; it omits retail module-state
-// setup, and the raw interface part is not installed.
 extern "C" long MS_ABI impl__OnPosRectChange_XOleIPSite_COleClientItem__UEAAJPEBUtagRECT___Z(
         void* pThisItf, const RECT* lprcPosRect) {
     if (!pThisItf) return E_UNEXPECTED;
@@ -2502,46 +2386,27 @@ extern "C" long MS_ABI impl__OnPosRectChange_XOleIPSite_COleClientItem__UEAAJPEB
         const_cast<unsigned char*>(part) -
         offsetof(openmfc::detail::olecore::RetailCOleClientItemLayout, m_xOleIPSiteVftable));
     CRect rect = *lprcPosRect;
-    impl__OnChangeItemPosition_COleClientItem__MEAAHAEBVCRect___Z(item, &rect);
+    item->OnChangeItemPosition(rect);
     return S_OK;
 }
 
 // Symbol: ?OnRename@XAdviseSink@COleClientItem@@UEAAXPEAUIMoniker@@@Z
-// COleClientItem::XAdviseSink::OnRename(IMoniker*).  This symbol has no RVA in
-// the map, but slot 5 of the XAdviseSink vftable (.rdata 0x329b80, the table
-// whose slot 3 is XAdviseSink::OnDataChange at 0x245f70) holds 0x002820, whose
-// entire body is `ret`.  Unlike its four siblings on the same interface it does
-// not even take the module state — it is an empty function that ignores the
-// moniker.  Transcribed exactly.  (0x002820 is an identical-code-folded body
-// the RVA map names after CRichEditDoc::UpdateModifiedFlag; the name carries no
-// meaning here.)
 extern "C" void MS_ABI impl__OnRename_XAdviseSink_COleClientItem__UEAAXPEAUIMoniker___Z(
         void* pThisItf, IMoniker* pmk) {
     (void)pThisItf; (void)pmk;
 }
 
 // Symbol: ?OnSave@XAdviseSink@COleClientItem@@UEAAXXZ
-// Retail entry: RVA 0x246040 (mfc140.dll, ANSI twin; --u lookup unresolved).
-// It dispatches OnChange(1, 0). The +0xe0 owner offset is represented, but the
-// interface part and retail module-state backing are not installed.
 extern "C" void MS_ABI impl__OnSave_XAdviseSink_COleClientItem__UEAAXXZ(
-        void* pThisItf) {
-    if (!pThisItf) return;
-    const auto* part = static_cast<const unsigned char*>(pThisItf);
-    auto* item = reinterpret_cast<COleClientItem*>(
-        const_cast<unsigned char*>(part) -
+        void* self) {
+    if (!self) return;
+    auto* item = reinterpret_cast<COleClientItem*>(static_cast<BYTE*>(self) -
         offsetof(openmfc::detail::olecore::RetailCOleClientItemLayout, m_xAdviseSinkVftable));
-    impl__OnChange_COleClientItem__UEAAXW4OLE_NOTIFICATION__K_Z(
-        item, static_cast<OLE_NOTIFICATION>(1), 0);
+    openmfc::detail::CmdTargetModuleScope state(item->m_pModuleState);
+    item->OnChange(OLE_SAVED, 0);
 }
 
 // Symbol: ?OnShowWindow@XOleClientSite@COleClientItem@@UEAAJH@Z
-// Retail entry: RVA 0x245e70 (mfc140.dll, ANSI twin; --u lookup unresolved).
-// Unless item state at +0x90 is 3 or 4, it sets state to 2 when fShow is true
-// or 1 otherwise, sends OnChange(4, newState) when the value changes, and
-// returns S_OK. The tail overlay now models both the part offset and state.
-// Deviation: the local CObject-derived base has no retail module-state field,
-// so this performs the callback without retail's module-state prologue.
 extern "C" long MS_ABI impl__OnShowWindow_XOleClientSite_COleClientItem__UEAAJH_Z(
         void* pThisItf, int fShow) {
     if (!pThisItf) return E_UNEXPECTED;
@@ -2554,19 +2419,12 @@ extern "C" long MS_ABI impl__OnShowWindow_XOleClientSite_COleClientItem__UEAAJH_
 
     const int newState = fShow ? 2 : 1;
     if (newState != oldState) {
-        impl__OnChange_COleClientItem__UEAAXW4OLE_NOTIFICATION__K_Z(
-            reinterpret_cast<COleClientItem*>(item),
-            static_cast<OLE_NOTIFICATION>(4), static_cast<unsigned long>(newState));
-        item->m_nItemState = newState;
+        reinterpret_cast<COleClientItem*>(item)->SetItemState(newState);
     }
     return S_OK;
 }
 
 // Symbol: ?OnUIActivate@XOleIPSite@COleClientItem@@UEAAJXZ
-// Retail entry: RVA 0x248210 (mfc140.dll, ANSI twin; --u lookup unresolved).
-// It dispatches OnActivateUI at vtable byte offset 0x138 and then returns S_OK.
-// The owner offset is represented, but the nested interface part and retail
-// module-state backing are not installed.
 extern "C" long MS_ABI impl__OnUIActivate_XOleIPSite_COleClientItem__UEAAJXZ(
         void* pThisItf) {
     if (!pThisItf) return E_UNEXPECTED;
@@ -2574,18 +2432,11 @@ extern "C" long MS_ABI impl__OnUIActivate_XOleIPSite_COleClientItem__UEAAJXZ(
     auto* item = reinterpret_cast<COleClientItem*>(
         const_cast<unsigned char*>(part) -
         offsetof(openmfc::detail::olecore::RetailCOleClientItemLayout, m_xOleIPSiteVftable));
-    impl__OnActivateUI_COleClientItem__UEAAXXZ(item);
+    item->OnActivateUI();
     return S_OK;
 }
 
 // Symbol: ?OnUIDeactivate@XOleIPSite@COleClientItem@@UEAAJH@Z
-// COleClientItem::XOleIPSite::OnUIDeactivate(BOOL fUndoable) — retail
-// 0x248520, after the module-state prologue:
-//     pThis->OnDeactivateUI(fUndoable);   // vftable byte 0x110 (0x246f10)
-//     return S_OK;                        // xor %eax,%eax at 0x24855f
-// The wrapper dispatches OnDeactivateUI through the local thunk and returns
-// S_OK. Retail module-state setup is omitted, and the raw interface part is not
-// installed.
 extern "C" long MS_ABI impl__OnUIDeactivate_XOleIPSite_COleClientItem__UEAAJH_Z(
         void* pThisItf, int fUndoable) {
     if (!pThisItf) return E_UNEXPECTED;
@@ -2593,36 +2444,21 @@ extern "C" long MS_ABI impl__OnUIDeactivate_XOleIPSite_COleClientItem__UEAAJH_Z(
     auto* item = reinterpret_cast<COleClientItem*>(
         const_cast<unsigned char*>(part) -
         offsetof(openmfc::detail::olecore::RetailCOleClientItemLayout, m_xOleIPSiteVftable));
-    impl__OnDeactivateUI_COleClientItem__UEAAXH_Z(item, fUndoable);
+    item->OnDeactivateUI(fUndoable);
     return S_OK;
 }
 
 // Symbol: ?OnViewChange@XAdviseSink@COleClientItem@@UEAAXKJ@Z
-// COleClientItem::XAdviseSink::OnViewChange(DWORD aspect, LONG lindex) —
-// retail 0x245fe0, after the module-state prologue, is one call:
-//     pThis->OnChange(OLE_CHANGED /*0*/, aspect);  // vftable 0x0e8,
-//                                                  // edx=0, r8d=aspect
-// lindex is not read. The wrapper dispatches OnChange(0, aspect) through its
-// local thunk; retail module-state setup is omitted and the raw part is not
-// installed as a usable interface.
 extern "C" void MS_ABI impl__OnViewChange_XAdviseSink_COleClientItem__UEAAXKJ_Z(
-        void* pThisItf, unsigned long aspect, long lindex) {
-    (void)lindex;
-    if (!pThisItf) return;
-    const auto* part = static_cast<const unsigned char*>(pThisItf);
-    auto* item = reinterpret_cast<COleClientItem*>(
-        const_cast<unsigned char*>(part) -
+        void* self, DWORD aspect, LONG) {
+    if (!self) return;
+    auto* item = reinterpret_cast<COleClientItem*>(static_cast<BYTE*>(self) -
         offsetof(openmfc::detail::olecore::RetailCOleClientItemLayout, m_xAdviseSinkVftable));
-    impl__OnChange_COleClientItem__UEAAXW4OLE_NOTIFICATION__K_Z(
-        item, static_cast<OLE_NOTIFICATION>(0), aspect);
+    openmfc::detail::CmdTargetModuleScope state(item->m_pModuleState);
+    item->OnChange(OLE_CHANGED, aspect);
 }
 
 // Symbol: ?RequestNewObjectLayout@XOleClientSite@COleClientItem@@UEAAJXZ
-// The symbol has no separate RVA in either export map. In mfc140.dll (ANSI
-// twin), XOleClientSite vftable slot 8 points to RVA 0x00f540 (mfc140), whose
-// body unconditionally returns E_NOTIMPL and touches no item state. No owner
-// recovery is needed for this behavior. The exact bare constant return remains
-// a stub under the campaign metric; the ANSI address is not an mfc140u address.
 extern "C" long MS_ABI impl__RequestNewObjectLayout_XOleClientSite_COleClientItem__UEAAJXZ(
         void* pThisItf) {
     (void)pThisItf;
@@ -2673,7 +2509,9 @@ extern "C" long MS_ABI impl__Scroll_XOleIPSite_COleClientItem__UEAAJUtagSIZE___Z
     auto* item = reinterpret_cast<COleClientItem*>(
         const_cast<unsigned char*>(part) -
         offsetof(openmfc::detail::olecore::RetailCOleClientItemLayout, m_xOleIPSiteVftable));
-    const int bScrolled = impl__OnScrollBy_COleClientItem__MEAAHVCSize___Z(item, sizeExtent);
+    CSize extent;
+    std::memcpy(&extent, &sizeExtent, sizeof(extent));
+    const int bScrolled = item->OnScrollBy(extent);
     return bScrolled ? 0 : 1;
 }
 
@@ -2824,4 +2662,71 @@ HRESULT STDMETHODCALLTYPE COleClientItem::XOleIPSite::Scroll(SIZE extent) {
     long long packedExtent;
     std::memcpy(&packedExtent, &extent, sizeof(extent));
     return impl__Scroll_XOleIPSite_COleClientItem__UEAAJUtagSIZE___Z(this, packedExtent);
+}
+
+void COleClientItem::SetDrawAspect(DVASPECT aspect) {
+    impl__SetDrawAspect_COleClientItem__UEAAXW4tagDVASPECT___Z(this, aspect);
+}
+
+COleDataSource* COleClientItem::OnGetClipboardData(BOOL link, POINT* offset, SIZE* size) {
+    return impl__OnGetClipboardData_COleClientItem__UEAAPEAVCOleDataSource__HPEAUtagPOINT__PEAUtagSIZE___Z(this, link, offset, size);
+}
+
+BOOL COleClientItem::ActivateAs(LPCWSTR type, REFCLSID clsidOld, REFCLSID clsidNew) {
+    return impl__ActivateAs_COleClientItem__UEAAHPEB_WAEBU_GUID__1_Z(this, type, clsidOld, clsidNew);
+}
+
+void COleClientItem::OnDeactivateAndUndo() {
+    impl__OnDeactivateAndUndo_COleClientItem__MEAAXXZ(this);
+}
+
+void COleClientItem::OnDeactivateUI(BOOL undoable) {
+    impl__OnDeactivateUI_COleClientItem__UEAAXH_Z(this, undoable);
+}
+
+void COleClientItem::OnActivateUI() {
+    impl__OnActivateUI_COleClientItem__UEAAXXZ(this);
+}
+
+BOOL COleClientItem::OnUpdateFrameTitle() {
+    return impl__OnUpdateFrameTitle_COleClientItem__UEAAHXZ(this);
+}
+
+BOOL COleClientItem::ReportError(SCODE error) const {
+    return impl__ReportError_COleClientItem__UEBAHJ_Z(this, error);
+}
+
+BOOL COleClientItem::FreezeLink() {
+    return impl__FreezeLink_COleClientItem__UEAAHXZ(this);
+}
+
+BOOL COleClientItem::FinishCreate(SCODE result) {
+    return impl__FinishCreate_COleClientItem__MEAAHJ_Z(this, result);
+}
+
+void COleClientItem::CheckGeneral(SCODE result) {
+    impl__CheckGeneral_COleClientItem__MEAAXJ_Z(this, result);
+}
+
+void COleClientItem::GetItemStorage() {
+    impl__GetItemStorage_COleClientItem__UEAAXXZ(this);
+}
+
+void COleClientItem::ReadItem(CArchive& archive) {
+    impl__ReadItem_COleClientItem__UEAAXAEAVCArchive___Z(this, archive);
+}
+
+void COleClientItem::WriteItem(CArchive& archive) {
+    impl__WriteItem_COleClientItem__UEAAXAEAVCArchive___Z(this, archive);
+}
+
+void COleClientItem::CommitItem(BOOL success) {
+    impl__CommitItem_COleClientItem__UEAAXH_Z(this, success);
+}
+
+BOOL COleClientItem::OnScrollBy(CSize extent) {
+    long long value;
+    static_assert(sizeof(value) == sizeof(extent));
+    std::memcpy(&value, &extent, sizeof(value));
+    return impl__OnScrollBy_COleClientItem__MEAAHVCSize___Z(this, value);
 }

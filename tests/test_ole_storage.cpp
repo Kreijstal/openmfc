@@ -190,6 +190,79 @@ struct Item : COleClientItem {
     }
 };
 
+struct ObservedItem : Item {
+    using Item::Item;
+    int dataCalls = 0, changes = 0, activated = 0, deactivated = 0;
+    int storageCalls = 0, written = 0, committed = 0;
+    OLE_NOTIFICATION code = OLE_CHANGED;
+    DWORD param = 0;
+    FORMATETC* seenFormat = nullptr;
+    STGMEDIUM* seenMedium = nullptr;
+
+    void OnDataChange(FORMATETC* format, STGMEDIUM* medium) override {
+        ++dataCalls;
+        seenFormat = format;
+        seenMedium = medium;
+    }
+    void OnChange(OLE_NOTIFICATION value, DWORD detail) override {
+        ++changes;
+        code = value;
+        param = detail;
+        COleClientItem::OnChange(value, detail);
+    }
+    void OnActivateUI() override { ++activated; }
+    void OnDeactivateUI(BOOL canUndo) override { deactivated = canUndo ? 1 : -1; }
+    void GetItemStorage() override {
+        ++storageCalls;
+        COleClientItem::GetItemStorage();
+    }
+    void WriteItem(CArchive& archive) override {
+        ++written;
+        COleClientItem::WriteItem(archive);
+    }
+    void CommitItem(BOOL success) override {
+        ++committed;
+        COleClientItem::CommitItem(success);
+    }
+
+    void checkNotifications() {
+        auto* sink = static_cast<IAdviseSink*>(GetInterface(&IID_IAdviseSink));
+        auto* site = static_cast<IOleInPlaceSite*>(GetInterface(&IID_IOleInPlaceSite));
+        auto* client = GetClientSite();
+        CHECK(sink && site && client);
+        if (!sink || !site || !client) return;
+        FORMATETC format{CF_TEXT, nullptr, DVASPECT_CONTENT, -1, TYMED_HGLOBAL};
+        STGMEDIUM medium{};
+        sink->OnDataChange(&format, &medium);
+        CHECK(dataCalls == 1 && seenFormat == &format && seenMedium == &medium);
+        GetDocument()->SetModifiedFlag(FALSE);
+        sink->OnViewChange(DVASPECT_ICON, -1);
+        CHECK(code == OLE_CHANGED && param == DVASPECT_ICON && GetDocument()->IsModified());
+        GetDocument()->SetModifiedFlag(FALSE);
+        sink->OnSave();
+        CHECK(code == OLE_SAVED && param == 0 && GetDocument()->IsModified());
+        sink->OnClose();
+        CHECK(code == OLE_CLOSED && param == 0);
+        CHECK(client->OnShowWindow(TRUE) == S_OK && GetItemState() == openState);
+        CHECK(code == OLE_CHANGED_STATE && param == openState);
+        int before = changes;
+        CHECK(client->OnShowWindow(TRUE) == S_OK && changes == before);
+        CHECK(client->OnShowWindow(FALSE) == S_OK && GetItemState() == loadedState);
+        CHECK(code == OLE_CHANGED_STATE && param == loadedState);
+        CHECK(site->OnInPlaceActivate() == S_OK && GetItemState() == activeState);
+        CHECK(code == OLE_CHANGED_STATE && param == activeState);
+        CHECK(site->OnUIActivate() == S_OK && activated == 1);
+        CHECK(site->OnUIDeactivate(TRUE) == S_OK && deactivated == 1);
+        CHECK(site->OnInPlaceDeactivate() == S_OK && GetItemState() == loadedState);
+        CHECK(code == OLE_CHANGED_STATE && param == loadedState);
+        CMemFile file;
+        CArchive output(&file, CArchive::store);
+        Serialize(output);
+        output.Close();
+        CHECK(written == 1);
+    }
+};
+
 void registryIcon() {
     // Limit the temporary class registration to this process.
     WCHAR path[128];
@@ -280,8 +353,10 @@ int main() {
         try {
             if (i == 3) {
                 Document doc(true);
-                Item item(&doc);
+                ObservedItem item(&doc);
                 item.create(true);
+                CHECK(item.storageCalls == 1);
+                item.checkNotifications();
                 doc.printDevice(item);
                 item.clipboard();
                 item.saveAs(doc, FALSE);
