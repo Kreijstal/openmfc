@@ -13,6 +13,7 @@ extern "C" std::uint32_t impl__m_nMinUsagePercentage_CMFCCmdUsageCount__1IA;
 
 namespace openmfc::detail {
 struct CommandUsageCount : public CObject {
+    static bool Trackable(UINT id);
     void Serialize(CArchive& archive) override;
     void Reset() {
         counts.Clear();

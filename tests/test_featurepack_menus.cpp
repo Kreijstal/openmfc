@@ -13,9 +13,18 @@
 } } while (0)
 
 namespace {
+struct CommandSource : CMFCToolBarButton {
+    HWND child = nullptr;
+    HWND GetHwnd() override { return child; }
+};
+
 struct Frame : CWnd {
     int clicks = 0;
+    int toolbarResets = 0;
+    CommandSource command;
     LRESULT WindowProc(UINT message, WPARAM wp, LPARAM lp) override {
+        if (message == AFX_WM_RESETTOOLBAR) ++toolbarResets;
+        if (message == WM_APP + 16) return CMFCToolBar::IsLastCommandFromButton(&command);
         if (message == WM_COMMAND && LOWORD(wp) == 312 && HIWORD(wp) == BN_CLICKED)
             ++clicks;
         return CWnd::WindowProc(message, wp, lp);
@@ -61,6 +70,10 @@ void CheckMenuButton(Frame& frame) {
     CHECK(button.IsKindOf(RUNTIME_CLASS(CMFCMenuButton)));
     CHECK(button.Create(L"Direct", WS_VISIBLE | WS_CHILD, CRect(0, 0, 120, 26), &frame, 312));
     CHECK(button.SendMessage(WM_GETDLGCODE) == DLGC_WANTARROWS);
+    frame.command.child = button.m_hWnd;
+    CHECK(!frame.SendMessage(WM_APP + 16));
+    CHECK(frame.SendMessage(WM_APP + 16, 0, reinterpret_cast<LPARAM>(button.m_hWnd)));
+    frame.command.child = nullptr;
     button.m_hMenu = ::CreatePopupMenu();
     CHECK(button.m_hMenu && ::AppendMenuW(button.m_hMenu, MF_STRING, 101, L"&First"));
     button.m_bStayPressed = TRUE;
@@ -159,6 +172,117 @@ void CheckDropDown(Frame& frame) {
     button.check(bar, frame);
     bar.DestroyWindow();
 }
+
+struct ToolbarResources {
+    wchar_t path[MAX_PATH]{};
+    HINSTANCE previous = AfxGetResourceHandle(), module = nullptr;
+    ToolbarResources() {
+        wchar_t file[MAX_PATH], dir[MAX_PATH];
+        CHECK(::GetTempPathW(MAX_PATH, dir));
+        CHECK(::GetTempFileNameW(dir, L"bar", 0, path));
+        CHECK(::GetModuleFileNameW(nullptr, file, MAX_PATH));
+        CHECK(::CopyFileW(file, path, FALSE));
+        HANDLE update = ::BeginUpdateResourceW(path, TRUE);
+        CHECK(update);
+        WORD toolbar[] = {1, 12, 10, 4, 110, 111, 0, 112};
+        struct {
+            BITMAPINFOHEADER info;
+            DWORD pixels[36 * 10];
+        } bitmap{};
+        bitmap.info.biSize = sizeof(bitmap.info);
+        bitmap.info.biWidth = 36;
+        bitmap.info.biHeight = 10;
+        bitmap.info.biPlanes = 1;
+        bitmap.info.biBitCount = 32;
+        for (auto& pixel : bitmap.pixels) pixel = 0xff0000ff;
+        for (UINT id = 123; id <= 125; ++id) {
+            CHECK(::UpdateResourceW(update, MAKEINTRESOURCEW(241), MAKEINTRESOURCEW(id), 0,
+                                    toolbar, sizeof(toolbar)));
+            if (id != 125)
+                CHECK(::UpdateResourceW(update, RT_BITMAP, MAKEINTRESOURCEW(id), 0, &bitmap, sizeof(bitmap)));
+        }
+        CHECK(::EndUpdateResourceW(update, FALSE));
+        module = ::LoadLibraryExW(path, nullptr, LOAD_LIBRARY_AS_DATAFILE | LOAD_LIBRARY_AS_IMAGE_RESOURCE);
+        CHECK(module);
+        AfxSetResourceHandle(module);
+    }
+    ~ToolbarResources() {
+        AfxSetResourceHandle(previous);
+        ::FreeLibrary(module);
+        ::DeleteFileW(path);
+    }
+};
+
+struct ResourceBar : CMFCToolBar {
+    void check(Frame& frame, BOOL locked, UINT id, int offset) {
+        CHECK(CMFCToolBar::Create(&frame, WS_CHILD | WS_VISIBLE | CBRS_TOP, 321));
+        int resets = frame.toolbarResets;
+        CHECK(!CMFCToolBar::LoadToolBar(126, 0, 0, locked));
+        if (locked) CHECK(CMFCToolBar::LoadToolBar(125, 0, 0, TRUE) && !GetResourceID() && !GetCount());
+        CMFCToolBarInfo info;
+        if (locked) info.m_uiColdResID = info.m_uiDisabledResID = info.m_uiMenuResID = 124;
+        CHECK(CMFCToolBar::LoadToolBarEx(id, info, locked));
+        CHECK(info.m_uiHotResID == id && GetResourceID() == id);
+        CHECK(frame.toolbarResets == resets + 1);
+        CHECK(m_bLocked == locked && m_iImagesOffset == offset);
+        CHECK(GetCount() == 4 && m_OrigButtons.GetCount() == 4 && m_OrigResetButtons.GetCount() == 4);
+        CHECK(GetButton(3)->m_nID == 112 && GetButton(3)->GetImage() == offset + 2);
+        if (locked) {
+            CHECK(m_sizeButtonLocked == CSize(18, 16) && m_sizeImageLocked == CSize(12, 10));
+            CHECK(m_ImagesLocked.GetCount() == 3 && m_ColdImagesLocked.GetCount() == 3);
+            CHECK(m_DisabledImagesLocked.GetCount() == 3 && m_MenuImagesLocked.GetCount() == 3);
+        } else {
+            CHECK(m_sizeButton == CSize(18, 16) && m_sizeImage == CSize(12, 10));
+            CHECK(m_Images.GetCount() >= offset + 3);
+            const UINT custom[] = {112, 0, 110};
+            CHECK(CMFCToolBar::SetButtons(custom, 3, FALSE));
+            CHECK(GetCount() == 3 && GetButton(0)->GetImage() == offset + 2);
+        }
+        DestroyWindow();
+    }
+};
+
+struct ResourceImages : CMFCToolBarImages {
+    void check(HINSTANCE module) {
+        SetImageSize(CSize(12, 10));
+        CHECK(Load(123) && GetCount() == 3 && GetResourceOffset(123) == -1);
+        CHECK(Load(124, module, TRUE) && GetCount() == 6 && GetResourceOffset(124) == 3);
+        CHECK(m_lstOrigResInstances.GetCount() == 1 && m_lstOrigResInstances.GetHead() == module);
+        ResourceImages copy;
+        CHECK(CopyTo(copy) && copy.GetResourceOffset(124) == 3);
+        OnSysColorChange();
+        CHECK(GetCount() == 3 && GetResourceOffset(124) == 3);
+        Clear();
+        CHECK(m_lstOrigResIds.IsEmpty() && m_lstOrigResInstances.IsEmpty());
+        CHECK(GetResourceOffset(124) == -1 && copy.GetResourceOffset(124) == 3);
+        CHECK(Load(123, nullptr, TRUE) && GetResourceOffset(123) == 0);
+        CHECK(Load(124, module, TRUE) && GetResourceOffset(124) == 3);
+        CHECK(Load(123, module, TRUE) && GetCount() == 6);
+        CHECK(m_lstOrigResIds.GetCount() == 2 && m_lstOrigResInstances.GetHead() == module);
+        CHECK(Load(123) && GetCount() == 3 && m_lstOrigResIds.IsEmpty());
+    }
+};
+
+void CheckToolbarResources(Frame& frame) {
+    ToolbarResources resources;
+    ResourceImages().check(resources.module);
+    ResourceBar().check(frame, TRUE, 123, 0);
+    ResourceBar().check(frame, FALSE, 123, 0);
+    ResourceBar().check(frame, FALSE, 124, 3);
+    ResourceBar().check(frame, FALSE, 123, 0);
+}
+
+void CheckUsage() {
+    CHECK(!CMFCToolBar::IsCommandRarelyUsed(201));
+    CMFCToolBar::AddBasicCommand(200);
+    CHECK(!CMFCToolBar::IsCommandRarelyUsed(200));
+    CHECK(CMFCToolBar::IsCommandRarelyUsed(201));
+    CHECK(!CMFCToolBar::IsCommandRarelyUsed(0xe110));
+    CHECK(!CMFCToolBar::IsCommandRarelyUsed(0xe210));
+    CHECK(!CMFCToolBar::IsCommandRarelyUsed(0x427c));
+    CMFCToolBar::AddCommandUsage(201);
+    CHECK(!CMFCToolBar::IsCommandRarelyUsed(201));
+}
 } // namespace
 
 int main() {
@@ -170,5 +294,7 @@ int main() {
                          CRect(0, 0, 320, 200), nullptr, 0));
     CheckMenuButton(frame);
     CheckDropDown(frame);
+    CheckToolbarResources(frame);
+    CheckUsage();
     std::puts("Feature pack menu tests passed");
 }

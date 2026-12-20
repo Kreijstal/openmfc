@@ -14,15 +14,18 @@ extern "C" void* MS_ABI impl___0CMFCCmdUsageCount__QEAA_XZ(void* storage) {
 extern "C" void MS_ABI impl___1CMFCCmdUsageCount__UEAA_XZ(CommandUsageCount* self) {
     if (self) self->CommandUsageCount::~CommandUsageCount();
 }
-// Symbol: ?AddCmd@CMFCCmdUsageCount@@QEAAXI@Z
-extern "C" void MS_ABI impl__AddCmd_CMFCCmdUsageCount__QEAAXI_Z(CommandUsageCount* self, UINT id) {
-    if (!self || impl__m_bCustomizeMode_CMFCToolBar__1HA) return;
+bool CommandUsageCount::Trackable(UINT id) {
+    if (impl__m_bCustomizeMode_CMFCToolBar__1HA) return false;
     // The final comparison in mfc140u 0x232e0 is signed, allowing user
     // commands with the high bit set while excluding the system ranges.
-    if (id - 0xe120u > 0xedfu && id - 1u > 0xe10eu && id - 0xf1f0u > 0xffff0e0eu) return;
-    if (static_cast<int>(id) >= 0xff00 || id - 0xe210u <= 0xfu) return;
+    if (id - 0xe120u > 0xedfu && id - 1u > 0xe10eu && id - 0xf1f0u > 0xffff0e0eu) return false;
+    if (static_cast<int>(id) >= 0xff00 || id - 0xe210u <= 0xfu) return false;
     auto* tools = static_cast<CUserToolsManager*>(impl__afxUserToolsManager__3PEAVCUserToolsManager__EA);
-    if (tools && id == tools->GetToolsEntryCmd()) return;
+    return !tools || id != tools->GetToolsEntryCmd();
+}
+// Symbol: ?AddCmd@CMFCCmdUsageCount@@QEAAXI@Z
+extern "C" void MS_ABI impl__AddCmd_CMFCCmdUsageCount__QEAAXI_Z(CommandUsageCount* self, UINT id) {
+    if (!self || !CommandUsageCount::Trackable(id)) return;
     self->counts.Add(id, static_cast<UINT>(self->counts.Lookup(id, 0)) + 1u);
     ++self->total;
 }

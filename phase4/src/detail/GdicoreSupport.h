@@ -481,43 +481,6 @@ asm(".globl \"?classCMetaFileDC@CMetaFileDC@@2UCRuntimeClass@@A\"\n"
 
 // CRgn::GetRegionData
 
-//=============================================================================
-// CMFCToolBarImages
-//=============================================================================
-
-namespace openmfc::detail::gdicore {
-using ToolBarResourceOffsets = std::unordered_map<UINT, int>;
-extern thread_local std::unordered_map<const CMFCToolBarImages*, ToolBarResourceOffsets> g_toolbarResourceOffsets;
-}
-
-// Static member definitions - provided without // Symbol: comments so typed_stubs
-// handles the MSVC-named exports. We define them here for C++ completeness but
-// the linker uses the impl__ symbols from typed_stubs for the MSVC exports.
-
-// m_bIsRTL / m_nDisabledImageAlpha / m_nFadedImageAlpha are static in retail
-// MFC (AFX_IMPORT_DATA static in afxtoolbarimages.h), so they get definitions
-// here rather than per-object initialization.
-
-// Zero the retail member block and apply the non-zero retail defaults. Shared
-// by both constructors.
-#define InitImagesMembers() InitMembers()
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
 // --- extern "C" MS_ABI thunks ---
 
 

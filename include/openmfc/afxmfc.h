@@ -911,16 +911,51 @@ public:
     CWnd* m_pWndParent;      // @128
 };
 
-//=============================================================================
-// CMFCToolBar - Feature Pack toolbar
-//=============================================================================
+namespace openmfc::detail {
+// CMap<int,int,int,int> and its UINT-valued counterpart share the SDK x64
+// layout. Each toolbar tab, list-box button or hidden accelerator maps
+// a 32-bit key to one 32-bit value. Each entry begins with the public key/value pair.
+class ButtonIndexMap final : public CObject {
+public:
+    ~ButtonIndexMap() override;
+    void Serialize(CArchive& archive) override;
+    template<class Callback> void ForEach(Callback callback) const {
+        if (!buckets) return;
+        for (UINT bucket = 0; bucket != capacity; ++bucket)
+            for (auto* entry = buckets[bucket]; entry; entry = entry->next)
+                callback(entry->button, entry->value);
+    }
+    void Clear();
+    void Add(int button, int value);
+    void Remove(int button);
+    int Lookup(int button, int missing = -1) const;
+
+private:
+    struct Entry {
+        int button;
+        int value;
+        Entry* next;
+        UINT hash;
+    };
+    static_assert(sizeof(Entry) == 24);
+    Entry** buckets = nullptr;
+    UINT capacity = 17;
+    INT_PTR count = 0;
+    Entry* freeList = nullptr;
+    CPlex* blocks = nullptr;
+    INT_PTR blockSize = 10;
+};
+static_assert(sizeof(ButtonIndexMap) == 0x38);
+
+} // namespace openmfc::detail
+
 //=============================================================================
 // CMFCToolBarImages - Feature Pack toolbar image collection
 //=============================================================================
 class CMFCToolBarImages {
 public:
     CMFCToolBarImages();
-    explicit CMFCToolBarImages(BOOL bReadOnly);
+    explicit CMFCToolBarImages(BOOL delayInit);
     virtual ~CMFCToolBarImages();
 
     BOOL Load(UINT nIDResource, HINSTANCE hInstRes = nullptr, BOOL bAdd = FALSE);
@@ -934,7 +969,7 @@ public:
 
     void Clear();
     void Initialize();
-    void CommonInit(BOOL bFreeImageList = TRUE);
+    void CommonInit(BOOL delayInit);
 
     int GetCount() const;
     BOOL IsValid() const;
@@ -952,6 +987,9 @@ public:
     HBITMAP GetMask(int index);
     void CreateMask(int index, BOOL highlight, BOOL shadow);
     int GetResourceOffset(UINT resourceID) const;
+    UINT SingleResourceID() const {
+        return m_lstOrigResIds.GetCount() == 1 ? m_lstOrigResIds.GetHead() : 0;
+    }
     BOOL CopyTo(CMFCToolBarImages& destination) const;
     BOOL DeleteImage(int index);
     HICON ExtractIcon(int index) const;
@@ -968,12 +1006,11 @@ private:
     friend class CMFCShadowRenderer;
     BOOL LoadRenderer(const wchar_t* name, CSize frame);
     void ReleaseImageWell();
+    void ClearResources();
     int StoreImageStrip(HBITMAP bitmap, BOOL append, const CSize* cellSize = nullptr);
 
 protected:
-    // Zeroes the retail member block and applies retail's non-zero defaults;
-    // shared by both constructors.
-    void InitMembers();
+    void InitMembers(BOOL delayInit);
 public:
 
     // These three are STATIC in retail MFC (afxtoolbarimages.h declares them
@@ -1027,13 +1064,9 @@ protected:
     COLORREF m_clrTransparentOriginal;       // 0x0DC 220
     COLORREF m_clrImageShadow;               // 0x0E0 224 (+4 pad)
     double  m_dblScale;                      // 0x0E8 232
-    // Three collections held by value. Their internals are not modelled; the
-    // sizes are the harvested retail ones (CList 56, CList 56, CMap 56) and
-    // pin the end of the object at 408.
-    char    m_lstOrigResIds[56];             // 0x0F0 240
-    char    m_lstOrigResInstances[56];       // 0x128 296
-    char    m_mapOrigResOffsets[56];         // 0x160 352
-                                             // 0x198 408
+    CList<UINT, UINT> m_lstOrigResIds;                   // 0x0F0
+    CList<HINSTANCE, HINSTANCE> m_lstOrigResInstances;  // 0x128
+    openmfc::detail::ButtonIndexMap m_mapOrigResOffsets; // 0x160
 };
 // CMFCBaseToolBar - intermediate base between CPane and CMFCToolBar
 //=============================================================================
@@ -1657,44 +1690,6 @@ public:
 protected:
     char _mfcpopupmenu_padding[64];
 };
-
-namespace openmfc::detail {
-// CMap<int,int,int,int> and its UINT-valued counterpart share the SDK x64
-// layout. Each toolbar tab, list-box button or hidden accelerator maps
-// a 32-bit key to one 32-bit value. Each entry begins with the public key/value pair.
-class ButtonIndexMap final : public CObject {
-public:
-    ~ButtonIndexMap() override;
-    void Serialize(CArchive& archive) override;
-    template<class Callback> void ForEach(Callback callback) const {
-        if (!buckets) return;
-        for (UINT bucket = 0; bucket != capacity; ++bucket)
-            for (auto* entry = buckets[bucket]; entry; entry = entry->next)
-                callback(entry->button, entry->value);
-    }
-    void Clear();
-    void Add(int button, int value);
-    void Remove(int button);
-    int Lookup(int button, int missing = -1) const;
-
-private:
-    struct Entry {
-        int button;
-        int value;
-        Entry* next;
-        UINT hash;
-    };
-    static_assert(sizeof(Entry) == 24);
-    Entry** buckets = nullptr;
-    UINT capacity = 17;
-    INT_PTR count = 0;
-    Entry* freeList = nullptr;
-    CPlex* blocks = nullptr;
-    INT_PTR blockSize = 10;
-};
-static_assert(sizeof(ButtonIndexMap) == 0x38);
-
-} // namespace openmfc::detail
 
 //=============================================================================
 // CMFCPopupMenuBar - Toolbar hosted inside popup menus

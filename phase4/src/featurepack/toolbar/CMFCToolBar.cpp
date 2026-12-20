@@ -703,9 +703,7 @@ inline CString ToolBarParametersKey(const wchar_t* lpszProfileName)
 constexpr int kImagesSizeImage = 0x68;
 inline void SetImagesSizeImage(CMFCToolBarImages* pImages, long cx, long cy)
 {
-    long* p = reinterpret_cast<long*>(reinterpret_cast<char*>(pImages) + kImagesSizeImage);
-    p[0] = cx;
-    p[1] = cy;
+    pImages->SetImageSize(SIZE{cx, cy});
 }
 
 // (int)(v * m_dblLargeImageRatio + 0.5) with cvttsd2si truncation -- the
@@ -1211,28 +1209,27 @@ impl__InvalidateButton_CMFCToolBar__QEAAPEAVCMFCToolBarButton__H_Z(
     pThis->InvalidateRect((const struct tagRECT*)&rect, TRUE);
     return pButton;
 }
-// Retail (0x180158c60): returns TRUE only for commands inside three hard-coded
-// ID windows AND not present in two internal command lists (0x1803b2020 /
-// 0x1803b1fd0). The lists are internal globals OpenMFC does not model; with them
-// empty, FALSE is the honest answer for every command, so only the
-// customize-mode gate is kept.
+extern "C" UIntList impl__m_lstBasicCommands_CMFCToolBar__1V__CList_II__A;
+extern "C" BOOL MS_ABI impl__IsFrequentlyUsedCmd_CMFCCmdUsageCount__QEBAHI_Z(
+    const openmfc::detail::CommandUsageCount*, UINT);
+
 // Symbol: ?IsCommandRarelyUsed@CMFCToolBar@@SAHI@Z
-extern "C" int MS_ABI impl__IsCommandRarelyUsed_CMFCToolBar__SAHI_Z(unsigned int nCmdID)
-{
-    (void)nCmdID;
-    if (impl__m_bCustomizeMode_CMFCToolBar__1HA != 0) return FALSE;
-    // TODO(clean-room): partially transcribed -- internal command lists skipped.
-    return FALSE;
+extern "C" int MS_ABI impl__IsCommandRarelyUsed_CMFCToolBar__SAHI_Z(unsigned int nCmdID) {
+    const auto& basic = impl__m_lstBasicCommands_CMFCToolBar__1V__CList_II__A;
+    if (!basic.m_nCount || !openmfc::detail::CommandUsageCount::Trackable(nCmdID)) return FALSE;
+    if (nCmdID == 0x427c || nCmdID == 0x427d || nCmdID == 0x4280 || UIntListFind(&basic, nCmdID))
+        return FALSE;
+    const auto* usage = reinterpret_cast<const openmfc::detail::CommandUsageCount*>(
+        impl__m_UsageCount_CMFCToolBar__1VCMFCCmdUsageCount__A);
+    return !impl__IsFrequentlyUsedCmd_CMFCCmdUsageCount__QEBAHI_Z(usage, nCmdID);
 }
-// Retail (0x180156960): pButton->vslot0x80 -> IsWindow() check, then compares
-// the button against the global last-command info (0x18028ac10). Not modeled.
 // Symbol: ?IsLastCommandFromButton@CMFCToolBar@@SAHPEAVCMFCToolBarButton@@@Z
 extern "C" int MS_ABI impl__IsLastCommandFromButton_CMFCToolBar__SAHPEAVCMFCToolBarButton___Z(
-    CMFCToolBarButton* pButton)
-{
-    if (!pButton) return FALSE;
-    // TODO(clean-room): not transcribed -- needs the global last-command state.
-    return FALSE;
+    CMFCToolBarButton* pButton) {
+    const HWND child = pButton ? pButton->GetHwnd() : nullptr;
+    if (!::IsWindow(child)) return FALSE;
+    const auto* message = CWnd::GetCurrentMessage();
+    return message && (message->hwnd == child || message->lParam == reinterpret_cast<LPARAM>(child));
 }
 // Retail (0x1801596a0), transcribed:
 //     pFrame = *(CFrameWnd**)0x1803be1b8;           // cached top-level frame
@@ -1284,66 +1281,50 @@ extern "C" int MS_ABI impl__IsUserDefined_CMFCToolBar__QEBAHXZ(const CMFCToolBar
     }
     return impl__IsUserDefinedToolbar_CFrameImpl__IEBAHPEBVCMFCToolBar___Z(pImpl, pThis);
 }
-// Retail (0x18014e360):
-//     m_bLocked = bLocked;
-//     locked path (bLocked != 0) maps the eight CMFCToolBarInfo resource ids
-//     onto the toolbar's own member image collections:
-//         m_ImagesLocked            <- info.m_uiHotResID          (always loaded)
-//         m_ColdImagesLocked        <- info.m_uiColdResID         (or copied from
-//                                       m_ImagesLocked when 0 and the global
-//                                       image-count flag is set)
-//         m_DisabledImagesLocked    <- info.m_uiDisabledResID
-//         m_LargeImagesLocked       <- info.m_uiLargeColdResID
-//         m_LargeColdImagesLocked   <- info.m_uiLargeHotResID
-//         m_LargeDisabledImagesLocked <- info.m_uiLargeDisabledResID
-//         m_MenuImagesLocked        <- info.m_uiMenuResID
-//         m_MenuImagesLocked        <- info.m_uiMenuResID again when the menu
-//                                       disabled id is set (retail quirk)
-//     any failed Load returns 0. The unlocked path (bLocked == 0) targets the
-//     static image objects 0x1803c25a0..0x1803c3100 which are not modeled, so it
-//     reports success without loading.
+extern "C" CMFCToolBarImages impl__m_Images_CMFCToolBar__1VCMFCToolBarImages__A;
+extern "C" CMFCToolBarImages impl__m_ColdImages_CMFCToolBar__1VCMFCToolBarImages__A;
+extern "C" CMFCToolBarImages impl__m_DisabledImages_CMFCToolBar__1VCMFCToolBarImages__A;
+extern "C" CMFCToolBarImages impl__m_LargeImages_CMFCToolBar__1VCMFCToolBarImages__A;
+extern "C" CMFCToolBarImages impl__m_LargeColdImages_CMFCToolBar__1VCMFCToolBarImages__A;
+extern "C" CMFCToolBarImages impl__m_LargeDisabledImages_CMFCToolBar__1VCMFCToolBarImages__A;
+extern "C" CMFCToolBarImages impl__m_MenuImages_CMFCToolBar__1VCMFCToolBarImages__A;
+extern "C" CMFCToolBarImages impl__m_DisabledMenuImages_CMFCToolBar__1VCMFCToolBarImages__A;
+extern "C" BOOL impl__m_bAutoGrayInactiveImages_CMFCToolBar__1HA;
+extern "C" int impl__m_nGrayImagePercentage_CMFCToolBar__1HA;
+extern "C" UINT impl__AFX_WM_RESETTOOLBAR__3IA;
+extern "C" HINSTANCE MS_ABI impl__AfxFindResourceHandle__YAPEAUHINSTANCE____PEB_W0_Z(const wchar_t*, const wchar_t*);
+extern "C" void MS_ABI impl__SetLockedSizes_CMFCToolBar__QEAAXUtagSIZE__0H_Z(CMFCToolBar*, SIZE, SIZE, BOOL);
+extern "C" openmfc::detail::ButtonIndexMap impl__m_DefaultImages_CMFCToolBar__1V__CMap_IIHH__A;
+
 // Symbol: ?LoadBitmapEx@CMFCToolBar@@UEAAHAEAVCMFCToolBarInfo@@H@Z
 extern "C" int MS_ABI impl__LoadBitmapEx_CMFCToolBar__UEAAHAEAVCMFCToolBarInfo__H_Z(
-    CMFCToolBar* pThis, CMFCToolBarInfo& info, int bLocked)
-{
-    if (!pThis) return 0;
+    CMFCToolBar* pThis, CMFCToolBarInfo& info, int bLocked) {
+    if (!pThis) return FALSE;
     pThis->m_bLocked = bLocked;
-
-    if (!bLocked) {
-        // TODO(clean-room): partially transcribed -- the unlocked path uses the
-        // static image objects 0x1803c25a0.. which are not modeled.
-        return TRUE;
+    auto& hot = bLocked ? pThis->m_ImagesLocked : impl__m_Images_CMFCToolBar__1VCMFCToolBarImages__A;
+    auto& cold = bLocked ? pThis->m_ColdImagesLocked : impl__m_ColdImages_CMFCToolBar__1VCMFCToolBarImages__A;
+    if (!hot.Load(info.m_uiHotResID, nullptr, TRUE)) return FALSE;
+    if (!bLocked) pThis->m_iImagesOffset = hot.GetResourceOffset(info.m_uiHotResID);
+    if (info.m_uiColdResID) {
+        if (!cold.Load(info.m_uiColdResID, nullptr, TRUE)) return FALSE;
+    } else if (impl__m_bAutoGrayInactiveImages_CMFCToolBar__1HA && hot.CopyTo(cold)) {
+        cold.GrayImages(impl__m_nGrayImagePercentage_CMFCToolBar__1HA);
     }
-
-    if (!pThis->m_ImagesLocked.Load(info.m_uiHotResID, nullptr, TRUE)) return 0;
-
-    if (info.m_uiColdResID != 0) {
-        if (!pThis->m_ColdImagesLocked.Load(info.m_uiColdResID, nullptr, TRUE)) return 0;
-    } else {
-        // TODO(clean-room): retail copies m_ImagesLocked -> m_ColdImagesLocked
-        // and sets its image size when the global default count is nonzero;
-        // the globals 0x1803be358/0x1803be34c are not modeled.
-    }
-
-    if (info.m_uiDisabledResID != 0 &&
-        !pThis->m_DisabledImagesLocked.Load(info.m_uiDisabledResID, nullptr, TRUE)) return 0;
-
-    if (info.m_uiLargeColdResID != 0 &&
-        !pThis->m_LargeImagesLocked.Load(info.m_uiLargeColdResID, nullptr, TRUE)) return 0;
-
-    if (info.m_uiLargeHotResID != 0 &&
-        !pThis->m_LargeColdImagesLocked.Load(info.m_uiLargeHotResID, nullptr, TRUE)) return 0;
-
-    if (info.m_uiLargeDisabledResID != 0 &&
-        !pThis->m_LargeDisabledImagesLocked.Load(info.m_uiLargeDisabledResID, nullptr, TRUE)) return 0;
-
-    if (info.m_uiMenuResID != 0 &&
-        !pThis->m_MenuImagesLocked.Load(info.m_uiMenuResID, nullptr, TRUE)) return 0;
-
-    if (info.m_uiMenuDisabledResID != 0 &&
-        !pThis->m_MenuImagesLocked.Load(info.m_uiMenuResID, nullptr, TRUE)) return 0;
-
-    return TRUE;
+    const auto load = [&](UINT id, CMFCToolBarImages& local, CMFCToolBarImages& shared) {
+        return !id || (bLocked ? local : shared).Load(id, nullptr, TRUE);
+    };
+    if (!load(info.m_uiDisabledResID, pThis->m_DisabledImagesLocked, impl__m_DisabledImages_CMFCToolBar__1VCMFCToolBarImages__A) ||
+        !load(info.m_uiLargeHotResID, pThis->m_LargeImagesLocked, impl__m_LargeImages_CMFCToolBar__1VCMFCToolBarImages__A) ||
+        !load(info.m_uiLargeColdResID, pThis->m_LargeColdImagesLocked, impl__m_LargeColdImages_CMFCToolBar__1VCMFCToolBarImages__A) ||
+        !load(info.m_uiLargeDisabledResID, pThis->m_LargeDisabledImagesLocked, impl__m_LargeDisabledImages_CMFCToolBar__1VCMFCToolBarImages__A) ||
+        !load(info.m_uiMenuResID, pThis->m_MenuImagesLocked, impl__m_MenuImages_CMFCToolBar__1VCMFCToolBarImages__A))
+        return FALSE;
+    // The locked menu-disabled branch in mfc140u reuses the ordinary menu
+    // image strip and ID. Shared toolbars have a separate disabled strip.
+    if (bLocked && info.m_uiMenuDisabledResID)
+        return pThis->m_MenuImagesLocked.Load(info.m_uiMenuResID, nullptr, TRUE);
+    return load(info.m_uiMenuDisabledResID, pThis->m_DisabledMenuImagesLocked,
+                impl__m_DisabledMenuImages_CMFCToolBar__1VCMFCToolBarImages__A);
 }
 // Retail (0x18014e2b0): packs the six arguments into a stack CMFCToolBarInfo
 //     cold = p1  hot = p0  disabled = p4  large* = 0  menu = p2  menuDisabled = p5
@@ -1615,22 +1596,44 @@ extern "C" int MS_ABI impl__LoadState_CMFCToolBar__UEAAHPEB_WHI_Z(
     }
     return bResult;
 }
-// Retail (0x18014e650) locates the RT_TOOLBAR resource, parses the button array
-// (FindResourceW/LoadResource/LockResource + the 0xf1/RT_TOOLBAR layout struct)
-// and forwards to the image loader. OpenMFC's LoadToolBar stub accepts resources
-// without parsing; the resource layout is not modeled here, but the original
-// resource id is remembered (m_uiOriginalResID) so CanBeRestored/LoadState see
-// the toolbar as loaded, and success is reported like the LoadToolBar stub does.
 // Symbol: ?LoadToolBarEx@CMFCToolBar@@UEAAHIAEAVCMFCToolBarInfo@@H@Z
 extern "C" int MS_ABI impl__LoadToolBarEx_CMFCToolBar__UEAAHIAEAVCMFCToolBarInfo__H_Z(
-    CMFCToolBar* pThis, unsigned int uiResID, CMFCToolBarInfo& info, int bLocked)
-{
-    if (!pThis) return 0;
-    if (uiResID == 0) return 0;
-    (void)info; (void)bLocked;
+    CMFCToolBar* pThis, unsigned int uiResID, CMFCToolBarInfo& info, int bLocked) {
+    if (!pThis || !uiResID || uiResID > 0xffff) return FALSE;
+    const auto type = MAKEINTRESOURCEW(241);
+    const auto name = MAKEINTRESOURCEW(uiResID);
+    HINSTANCE module = impl__AfxFindResourceHandle__YAPEAUHINSTANCE____PEB_W0_Z(name, type);
+    HRSRC resource = ::FindResourceW(module, name, type);
+    if (!resource) return FALSE;
+    const size_t words = ::SizeofResource(module, resource) / sizeof(WORD);
+    HGLOBAL data = ::LoadResource(module, resource);
+    const auto* header = data ? static_cast<const WORD*>(::LockResource(data)) : nullptr;
+    if (!header || words < 4 || header[0] != 1 || !header[1] || !header[2] || header[3] > words - 4)
+        return FALSE;
+
+    const SIZE image{header[1], header[2]};
+    const SIZE button{image.cx + 6, image.cy + 6};
+    if (bLocked) impl__SetLockedSizes_CMFCToolBar__QEAAXUtagSIZE__0H_Z(pThis, button, image, FALSE);
+    else CMFCToolBar::SetSizes(button, image);
+    if (!info.m_uiHotResID) info.m_uiHotResID = uiResID;
+    if (!pThis->m_uiOriginalResID && !impl__LoadBitmapEx_CMFCToolBar__UEAAHAEAVCMFCToolBarInfo__H_Z(
+            pThis, info, bLocked)) {
+        // A valid RT_TOOLBAR whose image load failed succeeds without
+        // replacing the current buttons or their resource ID (mfc140u).
+        return TRUE;
+    }
+    if (!bLocked) {
+        int index = pThis->m_iImagesOffset;
+        for (size_t i = 0; i < header[3]; ++i) {
+            if (header[i + 4]) impl__m_DefaultImages_CMFCToolBar__1V__CMap_IIHH__A.Add(header[i + 4], index++);
+        }
+    }
+    std::vector<UINT> commands(header + 4, header + 4 + header[3]);
     pThis->m_uiOriginalResID = uiResID;
-    // TODO(clean-room): partially transcribed -- RT_TOOLBAR resource parsing and
-    // button/bitmap setup not modeled.
+    if (!pThis->CMFCToolBar::SetButtons(commands.data(), header[3], TRUE)) {
+        pThis->m_uiOriginalResID = 0;
+        return FALSE;
+    }
     return TRUE;
 }
 // Retail (0x180157c30): after internal checks, scans forward from
@@ -4176,7 +4179,15 @@ CMFCToolBar::CMFCToolBar() {
     m_bRouteCommandsViaFrame = TRUE;
     m_bShowHotBorder = TRUE;
 }
+namespace {
+void DeleteToolbarCopies(CObList& list) {
+    while (list.GetCount()) delete list.RemoveHead();
+}
+}
+
 CMFCToolBar::~CMFCToolBar() {
+    DeleteToolbarCopies(m_OrigButtons);
+    DeleteToolbarCopies(m_OrigResetButtons);
     if (m_bStretchButton) EndToolbarStretch(*this, false);
     if (impl__m_pSelToolbar_CMFCToolBar__1PEAV1_EA == this) impl__m_pSelToolbar_CMFCToolBar__1PEAV1_EA = nullptr;
     m_DropTarget.Revoke();
@@ -4217,32 +4228,48 @@ BOOL CMFCToolBar::CreateEx(CWnd* pParentWnd, DWORD controlStyle, DWORD dwStyle, 
     RegisterToolbarDropTarget(*this);
     return TRUE;
 }
-BOOL CMFCToolBar::LoadToolBar(UINT, UINT, UINT, BOOL, UINT, UINT, UINT) { return TRUE; }
-BOOL CMFCToolBar::LoadBitmap(UINT) { return TRUE; }
+BOOL CMFCToolBar::LoadToolBar(UINT id, UINT cold, UINT menu, BOOL locked, UINT disabled,
+                                 UINT disabledMenu, UINT hot) {
+    CMFCToolBarInfo info{cold, hot, disabled, 0, 0, 0, menu, disabledMenu};
+    return impl__LoadToolBarEx_CMFCToolBar__UEAAHIAEAVCMFCToolBarInfo__H_Z(this, id, info, locked);
+}
+BOOL CMFCToolBar::LoadBitmap(UINT id) {
+    return impl__LoadBitmapW_CMFCToolBar__UEAAHIIIHII_Z(this, id, 0, 0, FALSE, 0, 0);
+}
 BOOL CMFCToolBar::SetButtons(const UINT* lpIDArray, int nIDCount, BOOL bImages) {
-    if (nIDCount < 0 || (nIDCount > 0 && lpIDArray == nullptr)) return FALSE;
-
+    if (nIDCount < 0) return FALSE;
     if (m_bStretchButton) EndToolbarStretch(*this);
     ToolBarState& state = g_toolBarStates[this];
     ClearToolBarButtons(state);
     m_Buttons.RemoveAll();
+    DeleteToolbarCopies(m_OrigButtons);
+    m_iButtonCapture = m_iHighlighted = m_iSelected = -1;
     int image = m_iImagesOffset;
-    for (int i = 0; i < nIDCount; ++i) {
-        UINT id = lpIDArray[i];
-        auto* button = new (std::nothrow) CMFCToolBarButton(id, bImages && id ? image++ : -1, nullptr, FALSE, m_bLocked);
-        if (!button) {
-            ClearToolBarButtons(state);
-            m_Buttons.RemoveAll();
-            return FALSE;
-        }
-        if (id == 0) {
-            button->m_nStyle = TBSTYLE_SEP;
-            button->m_iImage = -1;
-        }
+    for (int i = 0; lpIDArray && i < nIDCount; ++i) {
+        const UINT id = lpIDArray[i];
+        auto* original = new CMFCToolBarButton(id, -1);
+        original->m_bImage = FALSE;
+        m_OrigButtons.AddTail(original);
+        int index = -1;
+        if (id) {
+            if (bImages) {
+                index = image++;
+                if (!m_bLocked) impl__m_DefaultImages_CMFCToolBar__1V__CMap_IIHH__A.Add(id, index);
+            } else {
+                index = impl__m_DefaultImages_CMFCToolBar__1V__CMap_IIHH__A.Lookup(id);
+                if (index == -1) continue;
+            }
+        } else if (state.buttons.empty()) continue;
+        auto button = std::make_unique<CMFCToolBarButton>(id, index, nullptr, FALSE, m_bLocked);
+        if (!id) button->m_nStyle = TBSTYLE_SEP;
         button->OnChangeParentWnd(this);
-        m_Buttons.AddTail(button);
-        state.buttons.push_back(button);
-        state.ownedButtons.insert(button);
+        m_Buttons.AddTail(button.get());
+        state.buttons.push_back(button.get());
+        state.ownedButtons.insert(button.release());
+    }
+    if (m_pCustomizeBtn) {
+        m_Buttons.AddTail(m_pCustomizeBtn);
+        state.buttons.push_back(m_pCustomizeBtn);
     }
 
     if (m_hWnd) {
@@ -4259,8 +4286,20 @@ BOOL CMFCToolBar::SetButtons(const UINT* lpIDArray, int nIDCount, BOOL bImages) 
             tb.fsStyle = button->m_nID == 0 ? TBSTYLE_SEP : TBSTYLE_BUTTON;
             ::SendMessageW(m_hWnd, TB_ADDBUTTONSW, 1, reinterpret_cast<LPARAM>(&tb));
         }
+        impl__RebuildAccelerationKeys_CMFCToolBar__IEAAXXZ(this);
+        HWND parent = m_pDockSite ? reinterpret_cast<CWnd*>(m_pDockSite)->m_hWnd : ::GetParent(m_hWnd);
+        if (parent && lpIDArray) {
+            HWND bar = m_hWnd;
+            ::SendMessageW(parent, impl__AFX_WM_RESETTOOLBAR__3IA, m_uiOriginalResID, 0);
+            if (!::IsWindow(bar)) return TRUE;
+            DeleteToolbarCopies(m_OrigResetButtons);
+            for (int i = 0; i < GetCount(); ++i) {
+                auto* item = GetButton(i);
+                if (!item || item == m_pCustomizeBtn) continue;
+                if (auto* copy = CloneToolBarButton(*item)) m_OrigResetButtons.AddTail(copy);
+            }
+        }
     }
-
     return TRUE;
 }
 BOOL CMFCToolBar::ReplaceButton(UINT nID, const CMFCToolBarButton& button, BOOL) {
@@ -4313,6 +4352,17 @@ void CMFCToolBar::SetSizes(SIZE sizeButton, SIZE sizeImage) {
         {sizeButton.cx, sizeButton.cy};
     impl__m_sizeCurImage_CMFCToolBar__1VCSize__A = impl__m_sizeImage_CMFCToolBar__1VCSize__A =
         {sizeImage.cx, sizeImage.cy};
+    for (auto* strip : {&impl__m_Images_CMFCToolBar__1VCMFCToolBarImages__A,
+                        &impl__m_ColdImages_CMFCToolBar__1VCMFCToolBarImages__A,
+                        &impl__m_DisabledImages_CMFCToolBar__1VCMFCToolBarImages__A,
+                        &impl__m_MenuImages_CMFCToolBar__1VCMFCToolBarImages__A,
+                        &impl__m_DisabledMenuImages_CMFCToolBar__1VCMFCToolBarImages__A})
+        strip->SetImageSize(sizeImage, TRUE);
+    SIZE large{ScaleLarge(sizeImage.cx), ScaleLarge(sizeImage.cy)};
+    for (auto* strip : {&impl__m_LargeImages_CMFCToolBar__1VCMFCToolBarImages__A,
+                        &impl__m_LargeColdImages_CMFCToolBar__1VCMFCToolBarImages__A,
+                        &impl__m_LargeDisabledImages_CMFCToolBar__1VCMFCToolBarImages__A})
+        strip->SetImageSize(large, TRUE);
     for (auto& entry : g_toolBarStates) {
         if (entry.first && entry.first->m_bLocked) continue;
         entry.second.buttonSize = CSize(sizeButton);
@@ -7220,7 +7270,7 @@ extern "C" int MS_ABI impl__RestoreOriginalState_CMFCToolBar__UEAAHXZ(CMFCToolBa
     if (!pThis) return FALSE;
     if (pThis->m_uiOriginalResID == 0) return FALSE;
 
-    const int bRet = pThis->LoadToolBar(pThis->m_uiOriginalResID, 0, 0, FALSE, 0, 0, 0) ? TRUE : FALSE;
+    const int bRet = pThis->CMFCToolBar::LoadToolBar(pThis->m_uiOriginalResID, 0, 0, pThis->m_bLocked, 0, 0, 0) ? TRUE : FALSE;
     pThis->AdjustLayout();
 
     if (pThis->m_bFloating) {

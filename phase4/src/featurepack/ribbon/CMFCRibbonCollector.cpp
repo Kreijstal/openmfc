@@ -342,9 +342,7 @@ void RibbonCollector::CollectRibbonBarRecords(const CMFCRibbonBar& bar, ri::RI_X
 void RibbonCollector::CollectImageInfo(CMFCToolBarImages& images, ri::RI_XImage& target, BOOL collectID) {
     if (&images != &ri::Images(target)) images.CopyTo(ri::Images(target));
     if (!collectID) return;
-    const auto& offsets = openmfc::detail::gdicore::g_toolbarResourceOffsets;
-    auto it = offsets.find(&images);
-    if (it != offsets.end() && it->second.size() == 1) target.m_ID.m_Value = it->second.begin()->first;
+    if (const UINT id = images.SingleResourceID()) target.m_ID.m_Value = id;
 }
 
 void RibbonCollector::GetElementImages(const CMFCRibbonBaseElement& element, ri::RI_XImage& target) {
