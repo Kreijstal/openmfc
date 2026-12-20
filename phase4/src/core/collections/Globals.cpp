@@ -18,6 +18,7 @@
 
 #include "openmfc/afxstr.h"
 #include <new>
+#include <vector>
 
 #ifdef __GNUC__
   #define MS_ABI __attribute__((ms_abi))
@@ -234,27 +235,25 @@ extern "C" void MS_ABI impl__AfxBSTR2CString__YAXPEAV__CStringT__WV__StrTraitMFC
 // Symbol: ?AfxComparePath@@YAHPEB_W0@Z
 extern "C" int MS_ABI impl__AfxComparePath__YAHPEB_W0_Z(const wchar_t* pszPath1, const wchar_t* pszPath2)
 {
-    if (pszPath1 == nullptr || pszPath2 == nullptr) {
-        if (pszPath1 == pszPath2) return 0;
-        return pszPath1 ? 1 : -1;
+    if (::lstrcmpiW(pszPath1, pszPath2) != 0) return FALSE;
+    if (!::GetSystemMetrics(SM_DBCSENABLED)) return TRUE;
+    if (!pszPath1 || !pszPath2) return pszPath1 == pszPath2;
+
+    // lstrcmpiW may fold the case of full-width characters. MFC retains
+    // the distinction on DBCS systems by comparing their character types.
+    const size_t length = std::wcslen(pszPath1);
+    if (length != std::wcslen(pszPath2)) return FALSE;
+    if (!length) return TRUE;
+    std::vector<WORD> first(length), second(length), widths(length);
+    const LCID locale = ::GetThreadLocale();
+    const int count = static_cast<int>(length);
+    if (!::GetStringTypeExW(locale, CT_CTYPE1, pszPath1, count, first.data()) ||
+        !::GetStringTypeExW(locale, CT_CTYPE1, pszPath2, count, second.data()) ||
+        !::GetStringTypeExW(locale, CT_CTYPE3, pszPath1, count, widths.data())) return FALSE;
+    for (size_t i = 0; i < length; ++i) {
+        if ((widths[i] & C3_FULLWIDTH) && first[i] != second[i]) return FALSE;
     }
-
-    int nLen1 = static_cast<int>(wcslen(pszPath1));
-    int nLen2 = static_cast<int>(wcslen(pszPath2));
-    while (nLen1 > 0 && (pszPath1[nLen1 - 1] == L'\\' || pszPath1[nLen1 - 1] == L'/')) --nLen1;
-    while (nLen2 > 0 && (pszPath2[nLen2 - 1] == L'\\' || pszPath2[nLen2 - 1] == L'/')) --nLen2;
-
-    int nCommon = (nLen1 < nLen2) ? nLen1 : nLen2;
-    for (int i = 0; i < nCommon; ++i) {
-        wchar_t c1 = NormalizePathChar(pszPath1[i]);
-        wchar_t c2 = NormalizePathChar(pszPath2[i]);
-        if (c1 != c2) {
-            return (c1 < c2) ? -1 : 1;
-        }
-    }
-
-    if (nLen1 == nLen2) return 0;
-    return (nLen1 < nLen2) ? -1 : 1;
+    return TRUE;
 }
 // AfxMessageBox (text)
 // Symbol: ?AfxMessageBox@@YAHPEB_WII@Z

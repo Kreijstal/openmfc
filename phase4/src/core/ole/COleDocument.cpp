@@ -121,17 +121,7 @@ bool IsClientItem(const CDocItem* pItem) {
     return ItemIsKindOf(pItem, impl__GetThisClass_COleClientItem__SAPEAUCRuntimeClass__XZ());
 }
 
-// AfxComparePath as retail defines it (mfc140u 0x228d60): TRUE when the two
-// paths compare equal under lstrcmpiW; the extra DBCS lead-byte pass retail
-// makes when GetSystemMetrics(SM_DBCSENABLED) is set is not reproduced.
-// Written locally because the tree's impl__AfxComparePath__YAHPEB_W0_Z
-// (core/collections/Globals.cpp) returns a strcmp-style 0 on equality, the
-// inverse of retail's BOOL contract; see headerRequests.
-bool SamePath(const wchar_t* a, const wchar_t* b) {
-    if (!a) a = L"";
-    if (!b) b = L"";
-    return ::lstrcmpiW(a, b) == 0;
-}
+extern "C" int MS_ABI impl__AfxComparePath__YAHPEB_W0_Z(const wchar_t*, const wchar_t*);
 
 // RELEASE(lpUnk) as retail spells it (helper at mfc140u 0x26ccc4, called with
 // the address of the member): Release the interface and clear the slot.
@@ -1167,7 +1157,7 @@ extern "C" int MS_ABI impl__OnOpenDocument_COleDocument__UEAAHPEB_W_Z(COleDocume
 // normal path: verified 2026-09-19 that gcc destructors do NOT run while one
 // of this DLL's _CxxThrowException-raised exceptions unwinds through a gcc
 // frame, so after a throw both flags keep the values retail would also have
-// reset.  AfxComparePath is evaluated by the local SamePath (see its comment).
+// reset.
 // Symbol: ?OnSaveDocument@COleDocument@@UEAAHPEB_W@Z
 extern "C" int MS_ABI impl__OnSaveDocument_COleDocument__UEAAHPEB_W_Z(COleDocument* pThis, const wchar_t* lpszPathName) {
     if (!pThis) return FALSE;
@@ -1176,7 +1166,7 @@ extern "C" int MS_ABI impl__OnSaveDocument_COleDocument__UEAAHPEB_W_Z(COleDocume
     }
     LPSTORAGE lpOrigStg = nullptr;
     if (lpszPathName != nullptr) {
-        pThis->m_bSameAsLoad = SamePath(pThis->m_strPathName, lpszPathName) ? TRUE : FALSE;
+        pThis->m_bSameAsLoad = impl__AfxComparePath__YAHPEB_W0_Z(pThis->m_strPathName, lpszPathName);
     }
     struct ResetFlags {
         COleDocument* doc;
@@ -1386,11 +1376,10 @@ extern "C" void MS_ABI impl__Serialize_COleDocument__UEAAXAEAVCArchive___Z(COleD
 //     }
 // The app name comes from CWinApp::m_pszAppName, which is what
 // CWinApp::SetCurrentHandles copies into the module state in retail.
-// AfxComparePath is evaluated by the local SamePath (see its comment).
 // Symbol: ?SetPathName@COleDocument@@UEAAXPEB_WH@Z
 extern "C" void MS_ABI impl__SetPathName_COleDocument__UEAAXPEB_WH_Z(COleDocument* pThis, const wchar_t* lpszPathName, int bAddToMRU) {
     if (!pThis) return;
-    pThis->m_bSameAsLoad = SamePath(pThis->m_strStorageName, lpszPathName) ? TRUE : FALSE;
+    pThis->m_bSameAsLoad = impl__AfxComparePath__YAHPEB_W0_Z(pThis->m_strStorageName, lpszPathName);
     pThis->CDocument::SetPathName(lpszPathName, bAddToMRU);
     POSITION pos = reinterpret_cast<POSITION>(pThis->GetStartPosition());
     COleClientItem* pItem;
