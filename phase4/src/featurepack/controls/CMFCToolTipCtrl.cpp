@@ -180,9 +180,7 @@ BOOL CMFCToolTipCtrl::Create(CWnd* parent, DWORD style) {
     const auto id = reinterpret_cast<UINT_PTR>(this);
     if (!::SetWindowSubclass(m_hWnd, TooltipWindowSubclass, id, reinterpret_cast<DWORD_PTR>(owner)) ||
         !::SetWindowSubclass(owner, TooltipOwnerSubclass, id, 0)) {
-        const HWND window = m_hWnd;
-        m_hWnd = nullptr;
-        ::DestroyWindow(window);
+        ::DestroyWindow(m_hWnd);
         return FALSE;
     }
     SetOwner(parent);
@@ -206,7 +204,6 @@ LRESULT CALLBACK CMFCToolTipCtrl::TooltipWindowSubclass(HWND window, UINT msg, W
     if (msg == WM_NCDESTROY) {
         ::RemoveWindowSubclass(window, TooltipWindowSubclass, id);
         ::RemoveWindowSubclass(reinterpret_cast<HWND>(owner), TooltipOwnerSubclass, id);
-        tooltip->m_hWnd = nullptr;
     } else if (!tooltip->m_Params.m_bBalloonTooltip) {
         if (msg == WM_PAINT) {
             tooltip->OnPaint();

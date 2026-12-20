@@ -4,6 +4,8 @@
 #define OPENMFC_APPCORE_IMPL
 
 #include "detail/FilecoreSupport.h"
+#include "detail/CPlexSupport.h"
+#include <cwchar>
 
 #define OPENMFC_WRAP_CTOR1(fn_name, class_name, arg_type) extern "C" void* MS_ABI fn_name(class_name* pThis, arg_type arg0) { return pThis ? new (pThis) class_name(arg0) : nullptr; }
 // Symbol: ??0CMapStringToPtr@@QEAA@_J@Z
@@ -16,9 +18,14 @@ OPENMFC_WRAP_DTOR(impl___1CMapStringToPtr__UEAA_XZ, CMapStringToPtr)
 // Symbol: ??ACMapStringToPtr@@QEAAAEAPEAXPEB_W@Z
 extern "C" void** MS_ABI impl___ACMapStringToPtr__QEAAAEAPEAXPEB_W_Z(CMapStringToPtr* pThis, const wchar_t* key) { return pThis ? &((*pThis)[key]) : nullptr; }
 // Symbol: ?FreeAssoc@CMapStringToPtr@@IEAAXPEAUCAssoc@1@@Z
-extern "C" void MS_ABI impl__FreeAssoc_CMapStringToPtr__IEAAXPEAUCAssoc_1___Z(CMapStringToPtr* /*pThis*/, void* pAssoc) { delete static_cast<AssocSnapshot<CString, void*>*>(pAssoc); }
+extern "C" void MS_ABI impl__FreeAssoc_CMapStringToPtr__IEAAXPEAUCAssoc_1___Z(CMapStringToPtr* self, void* assoc) {
+    self->FreeAssoc(static_cast<CMapStringToPtr::CAssoc*>(assoc));
+}
 // Symbol: ?GetAssocAt@CMapStringToPtr@@IEBAPEAUCAssoc@1@PEB_WAEAI1@Z
-extern "C" void* MS_ABI impl__GetAssocAt_CMapStringToPtr__IEBAPEAUCAssoc_1_PEB_WAEAI1_Z(const CMapStringToPtr* pThis, const wchar_t* key, unsigned int& nHash, unsigned int& nHashBucket) { CString k = NormalizeStringKey(key); nHash = HashCStringKey(k); nHashBucket = pThis ? (nHash % pThis->GetHashTableSize()) : 0; void* value = nullptr; if (!pThis || !pThis->Lookup(k, value)) return nullptr; auto* assoc = new AssocSnapshot<CString, void*>(); assoc->nHashValue = nHash; assoc->key = k; assoc->value = value; return assoc; }
+extern "C" void* MS_ABI impl__GetAssocAt_CMapStringToPtr__IEBAPEAUCAssoc_1_PEB_WAEAI1_Z(
+    const CMapStringToPtr* self, const wchar_t* key, UINT& bucket, UINT& hash) {
+    return self->GetAssocAt(key, bucket, hash);
+}
 // Symbol: ?GetNextAssoc@CMapStringToPtr@@QEBAXAEAPEAU__POSITION@@AEAV?$CStringT@_WV?$StrTraitMFC_DLL@_WV?$ChTraitsCRT@_W@ATL@@@@@ATL@@AEAPEAX@Z
 extern "C" void MS_ABI impl__GetNextAssoc_CMapStringToPtr__QEBAXAEAPEAU__POSITION__AEAV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL__AEAPEAX_Z(const CMapStringToPtr* pThis, CMapStringToPtr::POSITION& pos, CString& key, void*& value) { if (pThis) pThis->GetNextAssoc(pos, key, value); else { key = L""; value = nullptr; } }
 #define OPENMFC_WRAP_GETRUNTIMECLASS(fn_name, class_name) extern "C" CRuntimeClass* MS_ABI fn_name(const class_name* pThis) { return class_name::GetThisClass(); }
@@ -36,29 +43,161 @@ extern "C" int MS_ABI impl__Lookup_CMapStringToPtr__QEBAHPEB_WAEAPEAX_Z(const CM
 // Symbol: ?LookupKey@CMapStringToPtr@@QEBAHPEB_WAEAPEB_W@Z
 extern "C" int MS_ABI impl__LookupKey_CMapStringToPtr__QEBAHPEB_WAEAPEB_W_Z(const CMapStringToPtr* pThis, const wchar_t* key, const wchar_t*& actualKey) { return (pThis && pThis->LookupKey(key, actualKey)) ? 1 : 0; }
 // Symbol: ?NewAssoc@CMapStringToPtr@@IEAAPEAUCAssoc@1@XZ
-extern "C" void* MS_ABI impl__NewAssoc_CMapStringToPtr__IEAAPEAUCAssoc_1_XZ(CMapStringToPtr* /*pThis*/) { return new AssocSnapshot<CString, void*>(); }
+extern "C" void* MS_ABI impl__NewAssoc_CMapStringToPtr__IEAAPEAUCAssoc_1_XZ(CMapStringToPtr* self) {
+    return self->NewAssoc();
+}
 // Symbol: ?RemoveAll@CMapStringToPtr@@QEAAXXZ
 extern "C" void MS_ABI impl__RemoveAll_CMapStringToPtr__QEAAXXZ(CMapStringToPtr* pThis) { if (pThis) pThis->RemoveAll(); }
 // Symbol: ?RemoveKey@CMapStringToPtr@@QEAAHPEB_W@Z
 extern "C" int MS_ABI impl__RemoveKey_CMapStringToPtr__QEAAHPEB_W_Z(CMapStringToPtr* pThis, const wchar_t* key) { return (pThis && pThis->RemoveKey(key)) ? 1 : 0; }
-CMapStringToPtr::CMapStringToPtr(INT_PTR nBlockSize) { std::lock_guard<std::mutex> lock(g_collectionStateMutex); EnsureCStringKeyMapStorage<CMapStringToPtr, void*, void*>(this, ClampCollectionBlockSize(nBlockSize)); }
-CMapStringToPtr::~CMapStringToPtr() { std::lock_guard<std::mutex> lock(g_collectionStateMutex); RemoveCollectionState<CMapStringToPtr, CStringKeyMapState<void*, void*>>(this); }
-INT_PTR CMapStringToPtr::GetCount() const { std::lock_guard<std::mutex> lock(g_collectionStateMutex); const auto* state = FindCStringKeyMapStorage<CMapStringToPtr, void*, void*>(this); return state ? state->data.GetCount() : 0; }
-BOOL CMapStringToPtr::IsEmpty() const { return GetCount() == 0; }
-BOOL CMapStringToPtr::Lookup(const CString& key, void*& rValue) const { std::lock_guard<std::mutex> lock(g_collectionStateMutex); const auto* state = FindCStringKeyMapStorage<CMapStringToPtr, void*, void*>(this); return (state && state->data.Lookup(key, rValue)) ? TRUE : FALSE; }
-BOOL CMapStringToPtr::Lookup(const wchar_t* key, void*& rValue) const { return Lookup(NormalizeStringKey(key), rValue); }
-BOOL CMapStringToPtr::LookupKey(const CString& key, const wchar_t*& rKey) const { std::lock_guard<std::mutex> lock(g_collectionStateMutex); auto& state = EnsureCStringKeyMapStorage<CMapStringToPtr, void*, void*>(this); CString actualKey; if (!state.data.LookupKey(key, actualKey)) return FALSE; state.lookupKeyScratch = actualKey; rKey = static_cast<const wchar_t*>(state.lookupKeyScratch); return TRUE; }
-BOOL CMapStringToPtr::LookupKey(const wchar_t* key, const wchar_t*& rKey) const { return LookupKey(NormalizeStringKey(key), rKey); }
-void*& CMapStringToPtr::operator[](const CString& key) { std::lock_guard<std::mutex> lock(g_collectionStateMutex); return EnsureCStringKeyMapStorage<CMapStringToPtr, void*, void*>(this).data[key]; }
-void*& CMapStringToPtr::operator[](const wchar_t* key) { return (*this)[NormalizeStringKey(key)]; }
-const void* CMapStringToPtr::operator[](const wchar_t* key) const { void* value = nullptr; Lookup(key, value); return value; }
-void CMapStringToPtr::SetAt(const CString& key, void* newValue) { std::lock_guard<std::mutex> lock(g_collectionStateMutex); EnsureCStringKeyMapStorage<CMapStringToPtr, void*, void*>(this).data.SetAt(key, newValue); }
-void CMapStringToPtr::SetAt(const wchar_t* key, void* newValue) { SetAt(NormalizeStringKey(key), newValue); }
-BOOL CMapStringToPtr::RemoveKey(const CString& key) { std::lock_guard<std::mutex> lock(g_collectionStateMutex); auto& state = EnsureCStringKeyMapStorage<CMapStringToPtr, void*, void*>(this); return state.data.RemoveKey(key) ? TRUE : FALSE; }
-BOOL CMapStringToPtr::RemoveKey(const wchar_t* key) { return RemoveKey(NormalizeStringKey(key)); }
-void CMapStringToPtr::RemoveAll() { std::lock_guard<std::mutex> lock(g_collectionStateMutex); EnsureCStringKeyMapStorage<CMapStringToPtr, void*, void*>(this).data.RemoveAll(); }
-CMapStringToPtr::POSITION CMapStringToPtr::GetStartPosition() const { std::lock_guard<std::mutex> lock(g_collectionStateMutex); const auto* state = FindCStringKeyMapStorage<CMapStringToPtr, void*, void*>(this); return state ? state->data.GetStartPosition() : POSITION(nullptr, 0); }
-void CMapStringToPtr::GetNextAssoc(POSITION& rNextPosition, CString& rKey, void*& rValue) const { std::lock_guard<std::mutex> lock(g_collectionStateMutex); EnsureCStringKeyMapStorage<CMapStringToPtr, void*, void*>(this).data.GetNextAssoc(rNextPosition, rKey, rValue); }
-UINT CMapStringToPtr::GetHashTableSize() const { std::lock_guard<std::mutex> lock(g_collectionStateMutex); const auto* state = FindCStringKeyMapStorage<CMapStringToPtr, void*, void*>(this); return state ? state->data.GetHashTableSize() : 17; }
-void CMapStringToPtr::InitHashTable(UINT hashSize, BOOL bAllocNow) { std::lock_guard<std::mutex> lock(g_collectionStateMutex); EnsureCStringKeyMapStorage<CMapStringToPtr, void*, void*>(this).data.InitHashTable(hashSize, bAllocNow != FALSE); }
-void CMapStringToPtr::Serialize(CArchive& ar) { std::lock_guard<std::mutex> lock(g_collectionStateMutex); auto& state = EnsureCStringKeyMapStorage<CMapStringToPtr, void*, void*>(this); if (ar.IsStoring()) ar << state.data; else ar >> state.data; }
+
+extern "C" void MS_ABI impl__AfxThrowInvalidArgException__YAXXZ();
+extern "C" CPlex* MS_ABI impl__Create_CPlex__SAPEAU1_AEAPEAU1__K1_Z(CPlex**, size_t, size_t);
+extern "C" void MS_ABI impl__FreeDataChain_CPlex__QEAAXXZ(CPlex*);
+
+CMapStringToPtr::CMapStringToPtr(INT_PTR block) : m_nBlockSize(block > 0 ? block : 10) {}
+CMapStringToPtr::~CMapStringToPtr() { RemoveAll(); }
+
+UINT CMapStringToPtr::HashKey(const wchar_t* key) const {
+    if (!key) impl__AfxThrowInvalidArgException__YAXXZ();
+    const auto length = std::wcslen(key);
+    // MFC samples the UTF-16 key at intervals of length / 10 + 1.
+    UINT hash = 0x811c9dc5;
+    for (size_t i = 0; i < length; i += length / 10 + 1)
+        hash = hash * 0x1000193u ^ key[i];
+    return hash;
+}
+
+CMapStringToPtr::CAssoc* CMapStringToPtr::GetAssocAt(const wchar_t* key, UINT& bucket, UINT& hash) const {
+    hash = HashKey(key);
+    bucket = hash % m_nHashTableSize;
+    if (m_pHashTable) {
+        for (auto* assoc = m_pHashTable[bucket]; assoc; assoc = assoc->pNext)
+            if (assoc->nHashValue == hash && assoc->key == key) return assoc;
+    }
+    return nullptr;
+}
+
+BOOL CMapStringToPtr::Lookup(const wchar_t* key, void*& value) const {
+    UINT bucket, hash;
+    auto* entry = GetAssocAt(key, bucket, hash);
+    if (!entry) return FALSE;
+    value = entry->value;
+    return TRUE;
+}
+
+BOOL CMapStringToPtr::LookupKey(const wchar_t* key, const wchar_t*& actual) const {
+    UINT bucket, hash;
+    auto* entry = GetAssocAt(key, bucket, hash);
+    if (!entry) return FALSE;
+    actual = entry->key.GetString();
+    return TRUE;
+}
+
+void CMapStringToPtr::InitHashTable(UINT size, BOOL allocate) {
+    if (!size) impl__AfxThrowInvalidArgException__YAXXZ();
+    auto** table = (allocate || m_nCount) ? new CAssoc*[size]{} : nullptr;
+    if (m_pHashTable) {
+        for (UINT i = 0; i < m_nHashTableSize; ++i) {
+            auto* entry = m_pHashTable[i];
+            while (entry) {
+                auto* next = entry->pNext;
+                const UINT bucket = entry->nHashValue % size;
+                entry->pNext = table[bucket];
+                table[bucket] = entry;
+                entry = next;
+            }
+        }
+        delete[] m_pHashTable;
+    }
+    m_pHashTable = table;
+    m_nHashTableSize = size;
+}
+
+CMapStringToPtr::CAssoc* CMapStringToPtr::NewAssoc() {
+    if (!m_pFreeList) {
+        auto* block = impl__Create_CPlex__SAPEAU1_AEAPEAU1__K1_Z(&m_pBlocks, m_nBlockSize, sizeof(CAssoc));
+        auto* entries = static_cast<CAssoc*>(block->data());
+        for (INT_PTR i = m_nBlockSize; i > 0; --i) {
+            entries[i - 1].pNext = m_pFreeList;
+            m_pFreeList = &entries[i - 1];
+        }
+    }
+    auto* assoc = m_pFreeList;
+    m_pFreeList = assoc->pNext;
+    new (assoc) CAssoc{};
+    ++m_nCount;
+    return assoc;
+}
+
+void CMapStringToPtr::FreeAssoc(CAssoc* assoc) {
+    if (!assoc) impl__AfxThrowInvalidArgException__YAXXZ();
+    assoc->~CAssoc();
+    assoc->pNext = m_pFreeList;
+    m_pFreeList = assoc;
+    if (--m_nCount == 0) RemoveAll();
+}
+
+void*& CMapStringToPtr::operator[](const wchar_t* key) {
+    UINT bucket, hash;
+    auto* assoc = GetAssocAt(key, bucket, hash);
+    if (!assoc) {
+        if (!m_pHashTable) InitHashTable(m_nHashTableSize);
+        CString copy(key);
+        assoc = NewAssoc();
+        assoc->key = copy;
+        assoc->nHashValue = hash;
+        assoc->pNext = m_pHashTable[bucket];
+        m_pHashTable[bucket] = assoc;
+    }
+    return assoc->value;
+}
+
+BOOL CMapStringToPtr::RemoveKey(const wchar_t* key) {
+    if (!m_pHashTable) return FALSE;
+    const UINT hash = HashKey(key);
+    auto** slot = &m_pHashTable[hash % m_nHashTableSize];
+    while (auto* entry = *slot) {
+        if (entry->nHashValue == hash && entry->key == key) {
+            *slot = entry->pNext;
+            FreeAssoc(entry);
+            return TRUE;
+        }
+        slot = &entry->pNext;
+    }
+    return FALSE;
+}
+
+void CMapStringToPtr::RemoveAll() {
+    if (m_pHashTable) {
+        for (UINT i = 0; i < m_nHashTableSize; ++i) {
+            auto* entry = m_pHashTable[i];
+            while (entry) {
+                auto* next = entry->pNext;
+                entry->~CAssoc();
+                entry = next;
+            }
+        }
+        delete[] m_pHashTable;
+        m_pHashTable = nullptr;
+    }
+    if (m_pBlocks) impl__FreeDataChain_CPlex__QEAAXXZ(m_pBlocks);
+    m_pBlocks = nullptr;
+    m_pFreeList = nullptr;
+    m_nCount = 0;
+}
+
+void CMapStringToPtr::GetNextAssoc(POSITION& pos, CString& key, void*& value) const {
+    auto first = [&](UINT bucket) -> CAssoc* {
+        while (m_pHashTable && bucket < m_nHashTableSize) {
+            if (auto* entry = m_pHashTable[bucket++]) return entry;
+        }
+        return nullptr;
+    };
+    auto* entry = pos == reinterpret_cast<POSITION>(INT_PTR(-1)) ? first(0) : reinterpret_cast<CAssoc*>(pos);
+    if (!entry) impl__AfxThrowInvalidArgException__YAXXZ();
+    auto* next = entry->pNext ? entry->pNext : first(entry->nHashValue % m_nHashTableSize + 1);
+    pos = reinterpret_cast<POSITION>(next);
+    key = entry->key;
+    value = entry->value;
+}

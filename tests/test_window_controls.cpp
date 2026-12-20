@@ -2,6 +2,8 @@
 #define _AFX_NOFORCE_LIBS
 #define _ATL_NO_DEFAULT_LIBS
 #include <afxwin.h>
+#include <afxcmn.h>
+#include <afxcoll.h>
 #include <cstdio>
 #include <cstdlib>
 
@@ -71,6 +73,84 @@ void noSite(CWnd& wnd) {
     wnd.InvokeHelper(7, DISPATCH_METHOD, VT_I4, &value, nullptr);
     CHECK(value == 0x112233);
 }
+
+struct StringMap : CMapStringToPtr {
+    StringMap() : CMapStringToPtr(2) {}
+    void check() {
+        CHECK(!m_pHashTable && !m_pBlocks && IsEmpty() && m_nBlockSize == 2);
+        InitHashTable(3, FALSE);
+        CHECK(!m_pHashTable && GetHashTableSize() == 3);
+        wchar_t key[] = L"durable key in a temporary buffer";
+        SetAt(key, this);
+        const wchar_t* retained = nullptr;
+        CHECK(LookupKey(key, retained) && retained != key);
+        key[0] = L'D';
+        CHECK(*retained == L'd');
+        CHECK(!LookupKey(key, retained));
+        CHECK(LookupKey(L"durable key in a temporary buffer", retained));
+        CHECK(m_pBlocks && m_pFreeList && m_pHashTable && GetCount() == 1);
+        for (int i = 1; i <= 5; ++i) {
+            wchar_t name[] = {static_cast<wchar_t>(L'a' + i), 0};
+            (*this)[name] = reinterpret_cast<void*>(static_cast<UINT_PTR>(i));
+        }
+        UINT bucket, hash;
+        auto* assoc = GetAssocAt(retained, bucket, hash);
+        CHECK(assoc && assoc->value == this && assoc->key.GetString() == retained);
+        CHECK(assoc->nHashValue == hash && hash % 3 == bucket && GetSize() == 6);
+        for (auto pos = GetStartPosition(); pos;) {
+            CString name;
+            void* value = nullptr;
+            GetNextAssoc(pos, name, value);
+            CHECK(!name.IsEmpty() && value);
+            CHECK(RemoveKey(name) && !RemoveKey(name));
+        }
+        CHECK(IsEmpty() && !GetStartPosition() && !m_pBlocks && !m_pHashTable);
+    }
+};
+
+struct Tip : CToolTipCtrl {
+    INT_PTR strings() const { return m_mapString.GetCount(); }
+};
+
+void checkTips(CWnd& parent, CWnd& child) {
+    HWND window;
+    {
+        Tip tip;
+        CHECK(tip.Create(&parent));
+        window = tip.m_hWnd;
+        CHECK(window && CWnd::FromHandlePermanent(window) == &tip);
+        CHECK((tip.GetStyle() & (TTS_ALWAYSTIP | TTS_NOPREFIX)) == 0);
+        wchar_t label[] = L"original";
+        CHECK(tip.AddTool(&child, label));
+        label[0] = L'A';
+        CHECK(tip.strings() == 1);
+        CToolInfo info{};
+        CHECK(tip.GetToolInfo(info, &child));
+        CHECK(info.hwnd == parent.m_hWnd && info.uId == reinterpret_cast<UINT_PTR>(child.m_hWnd));
+        CHECK((info.uFlags & (TTF_SUBCLASS | TTF_IDISHWND)) == TTF_IDISHWND);
+        CHECK(info.lpszText == info.szText && wcscmp(info.szText, L"original") == 0);
+        CRect rectangle(10, 10, 80, 40);
+        CHECK(tip.AddTool(&parent, L"original", rectangle, 9));
+        CHECK(tip.GetToolCount() == 2 && tip.strings() == 1);
+        CHECK(tip.GetToolInfo(info, &parent, 9));
+        CHECK(info.hwnd == parent.m_hWnd && info.uId == 9 && !(info.uFlags & TTF_IDISHWND));
+        CHECK(::EqualRect(&info.rect, rectangle));
+        rectangle.OffsetRect(3, 5);
+        tip.SetToolRect(&parent, 9, rectangle);
+        CHECK(tip.GetToolInfo(info, &parent, 9) && ::EqualRect(&info.rect, rectangle));
+        tip.UpdateTipText(L"updated", &child);
+        CString text;
+        tip.GetText(text, &child);
+        CHECK(text == L"updated");
+        tip.GetText(text, &parent, 9);
+        CHECK(text == L"original");
+        tip.DelTool(&child);
+        CHECK(tip.GetToolCount() == 1 && !tip.GetToolInfo(info, &child));
+        tip.DelTool(&parent, 9);
+        CHECK(!tip.GetToolCount());
+    }
+    CHECK(!::IsWindow(window) && !CWnd::FromHandlePermanent(window));
+}
 } // namespace
 
 int main() {
@@ -94,6 +174,8 @@ int main() {
     frame.SendMessage(WM_HSCROLL, 0, reinterpret_cast<LPARAM>(child));
     frame.SendMessage(WM_VSCROLL, 0, reinterpret_cast<LPARAM>(child));
     CHECK(frame.child.scrolled == 2);
+    StringMap().check();
+    checkTips(frame, frame.child);
     gestures(frame);
     noSite(frame);
     CHECK(zero.UnsubclassWindow() == nested && !zero.GetSafeHwnd());

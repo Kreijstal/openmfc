@@ -178,17 +178,24 @@ public:
 //=============================================================================
 class CToolTipCtrl : public CWnd {
 public:
-    CToolTipCtrl() {}
-    virtual ~CToolTipCtrl() {}
+    CToolTipCtrl() = default;
+    ~CToolTipCtrl() override;
     static CRuntimeClass* GetThisClass();
     CRuntimeClass* GetRuntimeClass() const override { return GetThisClass(); }
     virtual BOOL Create(CWnd* pParentWnd, DWORD dwStyle = 0);
+    virtual BOOL CreateEx(CWnd* pParentWnd, DWORD dwStyle = 0, DWORD dwExStyle = 0);
     BOOL AddTool(CWnd* pWnd, const wchar_t* pszText, LPCRECT lpRectTool = nullptr, UINT_PTR nIDTool = 0);
     void UpdateTipText(const wchar_t* pszText, CWnd* pWnd, UINT_PTR nIDTool = 0);
     void Activate(BOOL bActivate = TRUE);
     void SetMaxTipWidth(int iWidth);
     int GetText(CWnd* pWnd, UINT_PTR nIDTool, wchar_t* pszText, int cchMax) const;
-    char _tooltip_padding[56];
+    static const AFX_MSGMAP* AFXAPI GetThisMessageMap();
+    const AFX_MSGMAP* GetMessageMap() const override;
+    LRESULT OnAddTool(WPARAM, LPARAM);
+    LRESULT OnWindowFromPoint(WPARAM, LPARAM);
+    LRESULT OnDisableModal(WPARAM, LPARAM);
+    void OnEnable(BOOL enable);
+    CMapStringToPtr m_mapString;
 };
 
 //=============================================================================
