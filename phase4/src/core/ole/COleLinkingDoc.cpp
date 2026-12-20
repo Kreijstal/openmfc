@@ -77,6 +77,7 @@
 #define OPENMFC_APPCORE_IMPL
 
 #include "detail/OlecoreSupport.h"
+#include "detail/CommandLineInfo.h"
 #include "detail/CCmdTargetVirtualsSupport.h"
 
 //=============================================================================
@@ -108,8 +109,6 @@ extern "C" void MS_ABI impl__SetPathName_COleDocument__UEAAXPEB_WH_Z(COleDocumen
 extern "C" void MS_ABI impl__GetItemName_COleClientItem__QEBAXPEA_W_Z(const COleClientItem*, wchar_t*);
 // core/exceptions/COleException.cpp
 extern "C" long MS_ABI impl__Process_COleException__SAJPEBVCException___Z(const CException* pAnyException);
-// featurepack/CMFC_misc_stubs.cpp  (both write/read detail::olecore::g_bOleUserCtrl,
-// which is OpenMFC's stand-in for retail's AFX_MODULE_STATE +0x64)
 extern "C" void MS_ABI impl__AfxOleSetUserCtrl__YAXH_Z(int bUserCtrl);
 extern "C" int MS_ABI impl__AfxOleGetUserCtrl__YAHXZ();
 
@@ -596,20 +595,6 @@ extern "C" int MS_ABI impl__OnNewDocument_COleLinkingDoc__UEAAHXZ(COleLinkingDoc
 //          state->[+8]->[+0x128]->[+0x18] != 4))     // (x-2) & ~2 test, 0x25d139
 //         AfxOleSetUserCtrl(TRUE);                           // 0x25d146
 //     return TRUE;
-// Reading of the hops: this is the "started only to print, or via DDE" test.
-// The values are pinned by the real afxwin.h:5025 enum (FileNew=0, FileOpen=1,
-// FilePrint=2, FilePrintTo=3, FileDDE=4), and the real CWinApp declares
-// CCommandLineInfo* m_pCmdInfo (afxwin.h:5415); the hops are consistent with
-// AFX_MODULE_STATE::m_pCurrentWinApp -> CWinApp::m_pCmdInfo ->
-// CCommandLineInfo::m_nShellCommand (whose ctor, 0x1ca400, starts its CString
-// members at +0x20, right after a DWORD at +0x18).  The +0x8 and +0x128
-// member identities were not independently confirmed from the disassembly.
-// DEVIATION: the guard is not reproduced -- OpenMFC's CWinApp declares no
-// m_pCmdInfo (its command-line state lives in detail/CWinAppSupport's side
-// table, keyed by the CCommandLineInfo object, with a different enum
-// numbering), so the shell command of the running app cannot be read here.
-// AfxOleSetUserCtrl(TRUE) is therefore called unconditionally, which is
-// retail's behaviour for every shell command except FilePrint and FileDDE.
 extern "C" int MS_ABI impl__OnOpenDocument_COleLinkingDoc__UEAAHPEB_W_Z(
         COleLinkingDoc* pThis, const wchar_t* lpszPathName) {
     if (!pThis) return FALSE;
@@ -619,7 +604,10 @@ extern "C" int MS_ABI impl__OnOpenDocument_COleLinkingDoc__UEAAHPEB_W_Z(
         pThis->Revoke();
         return FALSE;
     }
-    impl__AfxOleSetUserCtrl__YAXH_Z(TRUE);
+    const auto* info = ActiveCommand(AfxGetApp());
+    if (!info || (info->m_nShellCommand != CCommandLineInfo::FilePrint &&
+                  info->m_nShellCommand != CCommandLineInfo::FileDDE))
+        impl__AfxOleSetUserCtrl__YAXH_Z(TRUE);
     return TRUE;
 }
 

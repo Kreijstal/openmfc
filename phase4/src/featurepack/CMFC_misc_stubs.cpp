@@ -1669,7 +1669,7 @@ extern "C" int MS_ABI impl__AfxOleCanExitApp__YAHXZ() {
 }
 // Symbol: ?AfxOleGetUserCtrl@@YAHXZ
 extern "C" int MS_ABI impl__AfxOleGetUserCtrl__YAHXZ() {
-    return openmfc::detail::olecore::g_bOleUserCtrl;
+    return impl__AfxGetModuleState__YAPEAVAFX_MODULE_STATE__XZ()->m_bUserCtrl;
 }
 // Symbol: ?AfxOleInit@@YAHXZ
 extern "C" int MS_ABI impl__AfxOleInit__YAHXZ() {
@@ -1769,7 +1769,7 @@ extern "C" void MS_ABI impl__AfxOleOnReleaseAllObjects__YAXXZ() {
     // g_nOleLockCount): terminate the application unless the user has taken
     // control of it, which is what the AfxOleSetUserCtrl/AfxOleGetUserCtrl
     // flag records.
-    if (openmfc::detail::olecore::g_bOleUserCtrl) return;
+    if (impl__AfxGetModuleState__YAPEAVAFX_MODULE_STATE__XZ()->m_bUserCtrl) return;
     CWinThread* pThread = AfxGetThread();
     if (!pThread) return;
     CWnd* pMainWnd = pThread->m_pMainWnd;
@@ -2035,7 +2035,7 @@ extern "C" void MS_ABI impl__AfxOleSetEditMenu__YAXPEAVCOleClientItem__PEAVCMenu
 }
 // Symbol: ?AfxOleSetUserCtrl@@YAXH@Z
 extern "C" void MS_ABI impl__AfxOleSetUserCtrl__YAXH_Z(int p0) {
-    openmfc::detail::olecore::g_bOleUserCtrl = p0 ? TRUE : FALSE;
+    impl__AfxGetModuleState__YAPEAVAFX_MODULE_STATE__XZ()->m_bUserCtrl = p0 ? TRUE : FALSE;
 }
 // Symbol: ?AfxOleTerm@@YAXH@Z
 extern "C" void MS_ABI impl__AfxOleTerm__YAXH_Z(int p0) {

@@ -23,12 +23,30 @@ public:
     using CWinApp::OnOpenRecentFile;
     using CWinApp::OnUpdateRecentFileMenu;
     using CWinApp::m_pRecentFileList;
+    using CWinApp::m_dwPolicies;
 
     CDocument* OpenDocumentFile(LPCWSTR path) override {
         opened = path;
-        return nullptr;
+        return document;
+    }
+    BOOL OnCmdMsg(UINT id, int code, void* extra, AFX_CMDHANDLERINFO* info) override {
+        if (id == ID_FILE_NEW && code == CN_COMMAND && !info) {
+            ++created;
+            return TRUE;
+        }
+        return CWinApp::OnCmdMsg(id, code, extra, info);
+    }
+    BOOL Register() override { ++registered; return TRUE; }
+    BOOL Unregister() override { ++unregistered; return TRUE; }
+    BOOL RestartInstance() override {
+        return forceRestart || CWinApp::RestartInstance();
     }
     CString opened;
+    CDocument* document = nullptr;
+    int created = 0;
+    int registered = 0;
+    int unregistered = 0;
+    bool forceRestart = false;
     using CWinApp::RegisterWithRestartManager;
     using CWinApp::m_nAutosaveInterval;
     using CWinApp::m_pDataRecoveryHandler;
@@ -120,6 +138,107 @@ void checkRecovery(TestApp& app) {
     app.m_pDataRecoveryHandler = handler;
 }
 
+LRESULT CALLBACK recordPrint(HWND window, UINT message, WPARAM wp, LPARAM lp, UINT_PTR, DWORD_PTR data) {
+    if (message == WM_COMMAND && wp == ID_FILE_PRINT_DIRECT)
+        *reinterpret_cast<CCommandLineInfo**>(data) = AfxGetApp()->m_pCmdInfo;
+    return ::DefSubclassProc(window, message, wp, lp);
+}
+
+void checkCommands(TestApp& app, int argc, wchar_t** argv) {
+    struct Info : CCommandLineInfo {
+        int count = 0;
+        BOOL last = FALSE;
+        CString token;
+        void ParseParam(LPCWSTR value, BOOL flag, BOOL final) override {
+            CHECK(!last);
+            ++count;
+            token = value;
+            last = final;
+        }
+    } args;
+    app.ParseCommandLine(args);
+    CHECK(args.count == argc - 1);
+    if (argc > 1) {
+        auto* last = argv[argc - 1];
+        CHECK(args.last && args.token == (last + (*last == L'/' || *last == L'-')));
+    }
+    using Command = CCommandLineInfo;
+    Command file;
+    CHECK(file.m_nShellCommand == Command::FileNew && file.m_bShowSplash && !file.m_bRegisterPerUser);
+    file.ParseParam(L"first", FALSE, FALSE);
+    CHECK(file.m_nShellCommand == Command::FileNew && file.m_strFileName == L"first");
+    file.ParseParam("second", FALSE, TRUE);
+    CHECK(file.m_nShellCommand == Command::FileOpen && file.m_strFileName == L"first");
+    CHECK(!app.ProcessShellCommand(file) && app.opened == L"first");
+
+    Command print;
+    print.ParseParam("pt", TRUE, FALSE);
+    print.ParseParam(L"to print", FALSE, FALSE);
+    print.ParseParam("printer", FALSE, FALSE);
+    print.ParseParam(L"driver", FALSE, FALSE);
+    print.ParseParam("port", FALSE, TRUE);
+    CHECK(print.m_nShellCommand == Command::FilePrintTo);
+    CHECK(print.m_strFileName == L"to print" && print.m_strPrinterName == L"printer" &&
+          print.m_strDriverName == L"driver" && print.m_strPortName == L"port");
+
+    struct Document : CDocument {} document;
+    app.document = &document;
+    CWnd main;
+    HWND hwnd = ::CreateWindowW(L"STATIC", L"", WS_OVERLAPPEDWINDOW, 0, 0, 100, 100,
+                                nullptr, nullptr, nullptr, nullptr);
+    Command* printed = nullptr;
+    CHECK(hwnd && main.Attach(hwnd));
+    CHECK(::SetWindowSubclass(hwnd, recordPrint, 1, reinterpret_cast<DWORD_PTR>(&printed)));
+    app.m_pMainWnd = &main;
+    CHECK(app.ProcessShellCommand(file));
+    CHECK(!app.ProcessShellCommand(print));
+    CHECK(app.m_nCmdShow == SW_HIDE && app.opened == L"to print" && printed == &print && !app.m_pCmdInfo);
+    Command create;
+    CHECK(app.ProcessShellCommand(create) && app.created == 1);
+    app.document = nullptr;
+    app.m_pMainWnd = nullptr;
+    CHECK(main.Detach() == hwnd && ::DestroyWindow(hwnd));
+
+    Command restart;
+    restart.ParseParam(L"RestartByRestartManager:01234567-89ab-cdef-0123-456789abcdef", TRUE, TRUE);
+    CHECK(restart.m_nShellCommand == Command::RestartByRestartManager);
+    CHECK(restart.m_strRestartIdentifier == L"01234567-89ab-cdef-0123-456789abcdef");
+    app.forceRestart = true;
+    CHECK(app.ProcessShellCommand(restart));
+    CHECK(app.m_pDataRecoveryHandler->GetRestartIdentifier() == restart.m_strRestartIdentifier);
+    app.forceRestart = false;
+
+    AfxOleSetUserCtrl(TRUE);
+    Command embedding;
+    embedding.ParseParam(L"EmBeDdInG", TRUE, FALSE);
+    CHECK(embedding.m_bRunEmbedded && !embedding.m_bShowSplash && !AfxOleGetUserCtrl());
+    embedding.ParseParam("automation", TRUE, TRUE);
+    CHECK(embedding.m_bRunAutomated && !embedding.m_bShowSplash);
+    auto* original = app.m_lpCmdLine;
+    wchar_t cmd[] = L"/Embedding -Automation /other";
+    app.m_lpCmdLine = cmd;
+    CHECK(app.RunEmbedded() && !app.RunEmbedded() && !wcscmp(cmd, L" -Automation /other"));
+    CHECK(app.RunAutomated() && !app.RunAutomated() && !wcscmp(cmd, L"  /other"));
+    app.m_lpCmdLine = original;
+    Command dde;
+    dde.ParseParam("ddenoshow", TRUE, TRUE);
+    CHECK(dde.m_nShellCommand == Command::FileDDENoShow && dde.m_bShowSplash);
+    app.m_nCmdShow = SW_SHOWNORMAL;
+    CHECK(app.ProcessShellCommand(dde) && app.m_nCmdShow == SW_HIDE);
+    CHECK(reinterpret_cast<INT_PTR>(app.m_pCmdInfo) == SW_SHOWNORMAL);
+    app.m_pCmdInfo = nullptr;
+    Command reg;
+    reg.ParseParam(L"RegServerPerUser", TRUE, TRUE);
+    CHECK(reg.m_nShellCommand == Command::AppRegister && reg.m_bRegisterPerUser);
+    CHECK(!app.ProcessShellCommand(reg) && app.registered == 1);
+    CHECK(app.m_pCmdInfo && app.m_pCmdInfo->m_nShellCommand == Command::AppUnregister);
+    reg.ParseParam(L"Embedding", TRUE, FALSE);
+    reg.ParseParam("UnregisterPerUser", TRUE, TRUE);
+    CHECK(reg.m_nShellCommand == Command::AppUnregister && reg.m_bRegisterPerUser);
+    CHECK(!app.ProcessShellCommand(reg) && app.unregistered == 1);
+    AfxOleSetUserCtrl(TRUE);
+}
+
 void checkPaths() {
     CHECK(AfxComparePath(L"C:\\Work\\Foo.txt", L"c:\\work\\foo.TXT") == TRUE);
     CHECK(!AfxComparePath(L"C:\\work", L"C:\\work\\"));
@@ -174,6 +293,7 @@ void checkRecentFiles(TestApp& app) {
     CHECK(!app.m_pRecentFileList);
     CHECK(app.WriteProfileInt(L"Settings", L"PreviewPages", 3));
     CHECK(app.WriteProfileString(L"Recent File List", L"File1", L"C:\\missing.txt"));
+    app.m_dwPolicies = 0;
     app.LoadStdProfileSettings(4);
     auto* list = app.m_pRecentFileList;
     CHECK(list && list->GetSize() == 4 && (*list)[0] == L"C:\\missing.txt" && app.m_nNumPreviewPages == 3);
@@ -188,7 +308,7 @@ void checkRecentFiles(TestApp& app) {
 }
 }
 
-int main() {
+int wmain(int argc, wchar_t** argv) {
     TestApp app;
     CHECK(AfxWinInit(::GetModuleHandleW(nullptr), nullptr, ::GetCommandLineW(), SW_SHOW));
     wchar_t directory[MAX_PATH], file[MAX_PATH];
@@ -199,6 +319,7 @@ int main() {
     checkRecentFiles(app);
     checkTaskbar(app);
     checkRecovery(app);
+    checkCommands(app, argc, argv);
     CHECK(::DeleteFileW(file));
     std::puts("Application runtime tests passed");
 }

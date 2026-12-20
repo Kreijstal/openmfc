@@ -164,7 +164,6 @@ MS_ABI int impl__AfxOleUnregisterTypeLib(REFGUID guid, WORD wVerMajor, WORD wVer
 IMPLEMENT_DYNAMIC(COleDocObjectItem, COleClientItem)
 namespace openmfc { namespace detail { namespace olecore {
 int g_nOleLockCount = 0;
-BOOL g_bOleUserCtrl = FALSE;
 thread_local COleMessageFilter* g_pMessageFilter = nullptr;
 std::map<CString, CString> g_oleFactoryLicenseKeys;
 BOOL g_userOleControlMode = TRUE;

@@ -5,6 +5,7 @@
 #include "detail/AppDocumentManagerState.h"
 #include "detail/CWinAppSupport.h"
 #include "detail/RecentFileList.h"
+#include "detail/CommandLineInfo.h"
 #include <cstdlib>
 #include <cwchar>
 
@@ -18,7 +19,15 @@ void dispose(void* object,size_t index) {
     }
 }
 }
-extern "C" void MS_ABI impl__ReleaseTaskBarRefs_CWinApp__QEAAXXZ(CWinApp*);
+// Symbol: ?ReleaseTaskBarRefs@CWinApp@@QEAAXXZ
+extern "C" void MS_ABI impl__ReleaseTaskBarRefs_CWinApp__QEAAXXZ(CWinApp* pThis) {
+    if (!pThis) return;
+    pThis->m_bTaskbarInteractionEnabled = FALSE;
+    if (pThis->m_pTaskbarList) pThis->m_pTaskbarList->Release();
+    if (pThis->m_pTaskbarList3) pThis->m_pTaskbarList3->Release();
+    pThis->m_pTaskbarList = nullptr;
+    pThis->m_pTaskbarList3 = nullptr;
+}
 CWinApp::CWinApp(const wchar_t* name) {
     m_pszAppName=name ? ::_wcsdup(name) : nullptr;
     auto* module=m_pModuleState;
@@ -71,7 +80,7 @@ CWinApp::~CWinApp() {
     if (m_hDevNames) impl__AfxGlobalFree__YAXPEAX_Z(m_hDevNames);
     if (m_atomApp) ::GlobalDeleteAtom(m_atomApp);
     if (m_atomSystemTopic) ::GlobalDeleteAtom(m_atomSystemTopic);
-    dispose(m_pCmdInfo, 1);
+    delete ActiveCommand(this);
     if(m_pModuleState->m_lpszCurrentAppName==m_pszAppName)m_pModuleState->m_lpszCurrentAppName=nullptr;
     if(m_pModuleState->m_pCurrentWinApp==this)m_pModuleState->m_pCurrentWinApp=nullptr;
     std::free(const_cast<wchar_t*>(m_pszAppName));

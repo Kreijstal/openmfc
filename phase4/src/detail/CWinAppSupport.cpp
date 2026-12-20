@@ -88,7 +88,6 @@ extern "C" int MS_ABI impl__AfxWinInit__YAHPEAUHINSTANCE____0PEA_WH_Z(
 extern "C" CWnd* MS_ABI impl__AfxGetMainWnd__YAPEAVCWnd__XZ() {
     return AfxGetMainWnd();
 }
-std::unordered_map<const CCommandLineInfo*, CommandLineInfoState> g_commandLineInfoStates;
 std::unordered_map<const CDocManager*, DocManagerState> g_docManagerStates;
 std::unordered_map<const CCmdTarget*, int> g_waitCursorDepth;
 static CRuntimeClass* AFXAPI _openmfc_gb_g_classCDocManager() { return &CObject::classCObject; }
@@ -236,36 +235,6 @@ std::vector<std::wstring> TokenizeCommandLine(const wchar_t* cmdLine) {
         while (*p == L' ' || *p == L'\t') ++p;
     }
     return tokens;
-}
-void ParseCommandFlag(CommandLineInfoState& state, const wchar_t* flag) {
-    if (flag == nullptr || *flag == L'\0') return;
-    std::wstring lower(flag);
-    std::transform(lower.begin(), lower.end(), lower.begin(),
-                   [](wchar_t ch) { return static_cast<wchar_t>(std::towlower(ch)); });
-
-    if (lower == L"n" || lower == L"new") {
-        state.shellCommand = kShellCommandFileNew;
-    } else if (lower == L"open") {
-        state.shellCommand = kShellCommandFileOpen;
-    } else if (lower == L"p" || lower == L"print") {
-        state.shellCommand = kShellCommandFilePrint;
-    } else if (lower == L"pt" || lower == L"printto") {
-        state.shellCommand = kShellCommandFilePrintTo;
-    } else if (lower == L"dde") {
-        state.shellCommand = kShellCommandFileDDE;
-    } else if (lower == L"register") {
-        state.shellCommand = kShellCommandAppRegister;
-    } else if (lower == L"unregister") {
-        state.shellCommand = kShellCommandAppUnregister;
-    }
-}
-void ParseNonFlagToken(CommandLineInfoState& state, const wchar_t* token) {
-    if (token == nullptr || *token == L'\0') return;
-    state.fileName = token;
-    state.hasFileName = true;
-    if (state.shellCommand == kShellCommandFileNothing || state.shellCommand == kShellCommandFileNew) {
-        state.shellCommand = kShellCommandFileOpen;
-    }
 }
 CDocument* OpenWithTemplates(const std::vector<CDocTemplate*>& templates, const wchar_t* path, int makeVisible) {
     for (CDocTemplate* tpl : templates) {

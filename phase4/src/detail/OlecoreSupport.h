@@ -129,9 +129,6 @@ namespace openmfc { namespace detail { namespace olecore {
 extern int g_nOleLockCount;
 } } }
 namespace openmfc { namespace detail { namespace olecore {
-extern BOOL g_bOleUserCtrl;
-} } }
-namespace openmfc { namespace detail { namespace olecore {
 extern thread_local COleMessageFilter* g_pMessageFilter;
 } } }
 namespace openmfc { namespace detail { namespace olecore {

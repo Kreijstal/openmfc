@@ -127,6 +127,7 @@ void CWinThread::Delete() {impl__Delete_CWinThread__UEAAXXZ(this);}
 int CWinApp::InitApplication() {std::abort();}
 BOOL CWinApp::InitInstance() {std::abort();}
 int CWinApp::ExitInstance() {std::abort();}
+BOOL CWinApp::OnIdle(LONG) {std::abort();}
 int CWinApp::Run() {std::abort();}
 
 struct API {
@@ -326,7 +327,7 @@ static void applications(const API& api,HMODULE image,bool source) {
         state->m_pCurrentWinThread=other;
         check(api.current()==other,"current-thread lookup does not fall back to the registered application");
         if(source) {
-            g_appRuntimeStates[appObject].recentEntries.emplace_back(L"report.txt");
+            g_appRuntimeStates[appObject].profileStrings.emplace(L"file", L"report.txt");
             check(AfxGetApp()==appObject,"public application lookup remains independent of the current worker thread");
             auto instance=module->m_hCurrentInstanceHandle,resource=module->m_hCurrentResourceHandle;
             module->m_hCurrentInstanceHandle=reinterpret_cast<HINSTANCE>(UINT_PTR(0x34560000));
@@ -346,7 +347,7 @@ static void applications(const API& api,HMODULE image,bool source) {
             Patch close(image,"CloseHandle",reinterpret_cast<void*>(&closeHandle));
             field<void*>(appObject,0)=reinterpret_cast<void*>(UINT_PTR(0xdeadbeef));
             api.appDestroy(appObject);
-            if (source) check(!g_appRuntimeStates.count(appObject), "application destruction clears recent files");
+            if (source) check(!g_appRuntimeStates.count(appObject), "application destruction clears stored profile data");
         }
         check(closes==0,"application teardown relinquishes its pseudo handle before base cleanup");
         check(state->m_pCurrentWinThread==((pass&1) ? other:nullptr),"application teardown preserves replacement thread registration");

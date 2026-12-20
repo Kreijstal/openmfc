@@ -1888,7 +1888,7 @@ public:
     UINT m_nNumPreviewPages;
     size_t m_nSafetyPoolSize;
     void (AFXAPI* m_lpfnDaoTerm)();
-    DWORD m_dwPolicies = 0;                // +0x148
+    DWORD m_dwPolicies;                    // +0x148
     DWORD m_dwRestartManagerSupportFlags;
     int m_nAutosaveInterval;
     BOOL m_bTaskbarInteractionEnabled;

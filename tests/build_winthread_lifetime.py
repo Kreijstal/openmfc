@@ -113,7 +113,7 @@ def main():
         for symbol in re.findall(r'^// Symbol: (.+)$', (ROOT / source).read_text(), re.M):
             assert gen_weak_stubs.generate_stub_name(symbol) in defined, symbol
             count += 1
-    assert count == (30 if args.startup else 21 if args.real_state else 19), count
+    assert count == (31 if args.startup else 22 if args.real_state else 20), count
     print(f'All {count} thread/application lifetime export aliases match the DLL generator', flush=True)
     link.extend(str(obj) for obj in objects)
     link.extend(['kernel32.lib', 'user32.lib','ole32.lib'])
