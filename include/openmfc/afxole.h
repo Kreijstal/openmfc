@@ -623,6 +623,8 @@ class COleMessageFilter;
 class COleObjectFactory;
 class COleTemplateServer;
 class COleControlSite;
+class CDataSourceControl;
+class CDataBoundProperty;
 class COleControlContainer;
 class COleIPFrameWnd;
 class COleFrameHook;
@@ -1943,9 +1945,12 @@ public:
     CONTROLINFO m_ctlInfo{};
     BOOL m_bIgnoreNotify = FALSE;
     DWORD m_dwNotifyDBEvents = 0;
-    void* m_pDataSourceControl = nullptr;
-    void* m_pBindings = nullptr;
-    void* m_pDSCSiteOrRowSource = nullptr;
+    CDataSourceControl* m_pDataSourceControl = nullptr;
+    CDataBoundProperty* m_pBindings = nullptr;
+    union {
+        COleControlSite* m_pDSCSite = nullptr;
+        WORD m_ctlidRowSource;
+    };
     DISPID m_defdispid = DISPID_UNKNOWN;
     UINT m_dwType = 0;
     CString m_strDataField;

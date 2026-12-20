@@ -1,6 +1,9 @@
 // ActiveX dialog templates, control creation, navigation and event routing.
 
 #include "openmfc/afxole.h"
+#include "detail/OleDataBinding.h"
+#include <memory>
+#include <vector>
 #include "detail/RegcoreSupport.h"
 #include "detail/CControlSiteFactoryMgrSupport.h"
 #include "detail/ManualSmallStubImplementationsSupport.h"
@@ -38,9 +41,6 @@ extern "C" int MS_ABI impl__CreateControl_COleControlContainer__QEAAHPEAVCWnd__A
     int bStorage, wchar_t* bstrLicKey, COleControlSite** ppSite);
 extern "C" void MS_ABI impl__FreezeAllEvents_COleControlContainer__QEAAXH_Z(
     COleControlContainer* pThis, int bFreeze);
-extern "C" int MS_ABI impl__FillListSitesOrWnds_COleControlContainer__UEAAHPEAU_AFX_OCC_DIALOG_INFO___Z(
-    COleControlContainer* pThis, void* pOccDialogInfo);
-
 // core/ole/COleControlSite.cpp:846 / :891 / :995 / :1058 / :1263 / :1363.
 extern "C" void MS_ABI impl__FreezeEvents_COleControlSite__QEAAXH_Z(COleControlSite* pThis, int bFreeze);
 extern "C" unsigned long MS_ABI impl__GetDefBtnCode_COleControlSite__QEAAKXZ(COleControlSite* pThis);
@@ -51,18 +51,8 @@ extern "C" int MS_ABI impl__IsMatchingMnemonic_COleControlSite__QEAAHPEAUtagMSG_
 extern "C" void MS_ABI impl__SetDefaultButton_COleControlSite__QEAAXH_Z(COleControlSite* pThis, int bDefault);
 extern "C" CWnd* MS_ABI impl__SetFocus_COleControlSite__UEAAPEAVCWnd__XZ(COleControlSite* pThis);
 
-// core/runtime/CCmdTarget.cpp:1211.  The signature below is the one the
-// mangled name describes (this, idCtrl, pEvent, pHandlerInfo); the definition
-// there still carries the generated placeholder list `(unsigned int, void**,
-// void**)` and returns 0 -- see OnEvent below and the headerRequest.
 extern "C" int MS_ABI impl__OnEvent_CCmdTarget__QEAAHIPEAUAFX_EVENT__PEAUAFX_CMDHANDLERINFO___Z(
     CCmdTarget* pThis, unsigned int idCtrl, void* pEvent, void* pHandlerInfo);
-
-// core/file/Thunks.cpp:1143 / :1168 -- both take the object storage first and
-// placement-construct / destroy in it.
-extern "C" void* MS_ABI impl___0CMemFile__QEAA_PEAEII_Z(
-    void* pThis, unsigned char* lpBuffer, unsigned int nBufferSize, unsigned int nGrowBytes);
-extern "C" void MS_ABI impl___1CMemFile__UEAA_XZ(void* pThis);
 
 // core/runtime/Globals.cpp:341; detail/MemcoreSupport.cpp:5 (std::malloc);
 // detail/MfcExceptionsSupport.cpp:35 / :603 (both throw).
@@ -86,23 +76,11 @@ namespace {
 // Layouts retail reads through raw offsets.
 // ---------------------------------------------------------------------------
 
-// _AFX_OCC_DIALOG_INFO, verbatim from atlmfc/include/afxocc.h:550 on this
-// host.  The retail bodies read +0x00, +0x08, +0x10 and +0x18 of it.
-struct OccDialogInfoLayout {
-    DLGTEMPLATE*     m_pNewTemplate;    // +0x00
-    DLGITEMTEMPLATE** m_ppOleDlgItems;  // +0x08
-    unsigned         m_cItems;          // +0x10
-    struct ItemInfo {
-        unsigned nId;                   // +0x00
-        BOOL     bAutoRadioButton;      // +0x04
-    };
-    ItemInfo*        m_pItemInfo;       // +0x18
-};
-static_assert(offsetof(OccDialogInfoLayout, m_ppOleDlgItems) == 0x08, "m_ppOleDlgItems at +0x08");
-static_assert(offsetof(OccDialogInfoLayout, m_cItems) == 0x10, "m_cItems at +0x10");
-static_assert(offsetof(OccDialogInfoLayout, m_pItemInfo) == 0x18, "m_pItemInfo at +0x18");
-static_assert(sizeof(OccDialogInfoLayout::ItemInfo) == 8, "ItemInfo is two dwords");
-static_assert(sizeof(OccDialogInfoLayout) == 0x20, "_AFX_OCC_DIALOG_INFO is 32 bytes");
+static_assert(offsetof(_AFX_OCC_DIALOG_INFO, m_ppOleDlgItems) == 0x08, "m_ppOleDlgItems at +0x08");
+static_assert(offsetof(_AFX_OCC_DIALOG_INFO, m_cItems) == 0x10, "m_cItems at +0x10");
+static_assert(offsetof(_AFX_OCC_DIALOG_INFO, m_pItemInfo) == 0x18, "m_pItemInfo at +0x18");
+static_assert(sizeof(_AFX_OCC_DIALOG_INFO::ItemInfo) == 8, "ItemInfo is two dwords");
+static_assert(sizeof(_AFX_OCC_DIALOG_INFO) == 0x20, "_AFX_OCC_DIALOG_INFO is 32 bytes");
 
 // CControlCreationInfo (afxocc.h:77): HandleKind m_hk at +0, intptr_t
 // m_nHandle at +8, CLSID m_clsid at +16 -- the same layout
@@ -165,24 +143,6 @@ const WORD kRtDlgInit            = 240;          // RT_DLGINIT (0x1802378b0)
 // UNALIGNED WORD/DWORD).
 inline WORD  RdW(const void* p)  { WORD  v; std::memcpy(&v, p, sizeof(v)); return v; }
 inline DWORD RdDW(const void* p) { DWORD v; std::memcpy(&v, p, sizeof(v)); return v; }
-
-// ---------------------------------------------------------------------------
-// COccManager vtable dispatch.  `this` is a client-built object whose vtable
-// is in afxocc.h declaration order (see the file header); the slot numbers
-// are the ones the retail call sites use.
-// ---------------------------------------------------------------------------
-typedef COleControlSite* (MS_ABI* PfnCreateSiteCont)(void* pThis, COleControlContainer* pCtrlCont);
-typedef DLGTEMPLATE* (MS_ABI* PfnSplitDialogTemplate)(void* pThis, const DLGTEMPLATE* pTemplate,
-                                                      DLGITEMTEMPLATE** ppOleDlgItems);
-typedef int (MS_ABI* PfnCreateDlgControlsRes)(void* pThis, CWnd* pWndParent, void* lpResource,
-                                              void* pOccDialogInfo);
-
-inline void* OccManagerSlot(void* pThis, int slot) {
-    return (*static_cast<void***>(pThis))[slot];
-}
-const int kSlot_CreateSiteCont       = 4;   // 0x20 at 0x180237433
-const int kSlot_SplitDialogTemplate  = 7;   // 0x38 at 0x1802374f2
-const int kSlot_CreateDlgControlsRes = 8;   // 0x40 at 0x18023790a
 
 // ---------------------------------------------------------------------------
 // Dialog-template walkers.  Retail keeps these as two unexported helpers that
@@ -267,42 +227,97 @@ DWORD SiteMiscStatusOf(COleControlSite* site) {
     return site ? site->m_dwMiscStatus : 0;
 }
 
-// Stack CMemFile built and torn down through the exported thunks (the C++
-// class is declared in openmfc/afx.h, so its size is known here, but its
-// members exist in this DLL only as thunks).
-struct StackMemFile {
-    alignas(16) unsigned char storage[sizeof(CMemFile)];
-    StackMemFile(unsigned char* lpBuffer, unsigned int nBufferSize) {
-        impl___0CMemFile__QEAA_PEAEII_Z(storage, lpBuffer, nBufferSize, 0);
+struct DialogBindings {
+    struct Entry { DISPID id; WORD source; };
+    std::vector<Entry> properties;
+    WORD source = 0;
+    DISPID property = DISPID_UNKNOWN;
+    DWORD type = VT_EMPTY;
+    CString field;
+
+    bool Read(const BYTE* data, DWORD bytes) {
+        if (bytes < 12) return false;
+        const BYTE* end = data + bytes;
+        data += 12;
+        while (data != end) {
+            if (end - data < 6) return false;
+            DWORD id = RdDW(data);
+            WORD control = RdW(data + 4);
+            data += 6;
+            if (id != kDispidDataSource) {
+                properties.push_back({static_cast<DISPID>(id), control});
+                continue;
+            }
+            if (end - data < 17) return false;
+            source = control;
+            property = static_cast<DISPID>(RdDW(data));
+            type = RdDW(data + 4);
+            data += 16;
+            auto* zero = static_cast<const BYTE*>(std::memchr(data, 0, end - data));
+            if (!zero || zero - data >= INT_MAX) return false;
+            const auto* name = reinterpret_cast<const char*>(data);
+            const int length = ::MultiByteToWideChar(CP_ACP, 0, name, -1, nullptr, 0);
+            if (!length) return false;
+            std::vector<WCHAR> buffer(length);
+            if (!::MultiByteToWideChar(CP_ACP, 0, name, -1, buffer.data(), length)) return false;
+            field = buffer.data();
+            data = zero + 1;
+        }
+        return true;
     }
-    ~StackMemFile() { impl___1CMemFile__UEAA_XZ(storage); }
-    CFile* file() { return reinterpret_cast<CFile*>(storage); }
+
+    void Attach(COleControlSite* site) {
+        for (auto entry : properties) {
+            auto* item = new CDataBoundProperty(site->m_pBindings, entry.id, entry.source);
+            item->SetClientSite(site);
+            site->m_pBindings = item;
+        }
+        if (source) {
+            // The source may occur later in DLGINIT. BindControls resolves the ID.
+            site->m_ctlidRowSource = source;
+            site->m_strDataField = field;
+            site->m_defdispid = property;
+            site->m_dwType = type;
+        }
+    }
 };
 
 }  // namespace
 
-// Symbol: ?BindControls@COccManager@@IEAAXPEAVCWnd@@@Z
-// Not implemented.  Retail 0x237ba0 walks pWndParent->m_pCtrlCont(+0xc8)->
-// m_listSitesOrWnds (head at +0x88) and, for every entry with a site (+0x08):
-//   * walks the site's bound-property list at site+0xe0 (CDataBoundProperty
-//     nodes: control id at +0x08, DSC site at +0x10, next at +0x20), points
-//     each node at pWndParent->GetDlgItem(id)->m_pCtrlSite(+0xd0) and calls
-//     CDataBoundProperty::Notify (0x2401a0) when that changed;
-//   * if the WORD at site+0xe8 (the default-binding DSC control id written by
-//     CreateDlgControl) is non-zero, resolves that control's site the same
-//     way, calls EnableDSC on it (site vtable slot 0x178), overwrites +0xe8
-//     with the DSC site pointer and calls slot 3 of the DSC site's data-source
-//     object at +0xd8 with (site, TRUE);
-// then makes a second pass calling slot 4 of every site's +0xd8 object.
-// None of +0xd8 / +0xe0 / +0xe8 exists on OpenMFC's COleControlSite, and its
-// BindProperty / BindDefaultProperty / EnableDSC exports are themselves stubs
-// for that reason (core/ole/COleControlSite.cpp:675-701 and :831), so there is
-// nothing here to walk or bind; the export is a no-op.
-// STUB: needs retail COleControlSiteOrWnd records in the container list and a
-// CWnd::m_pCtrlSite link (blocked on a retail-shaped COleControlSite vtable).
-extern "C" void MS_ABI impl__BindControls_COccManager__IEAAXPEAVCWnd___Z(void* pThis, CWnd* pWndParent) {
-    (void)pThis;
-    (void)pWndParent;
+extern "C" void MS_ABI impl__BindControls_COccManager__IEAAXPEAVCWnd___Z(void*, CWnd* parent) {
+    auto* container = parent ? parent->m_pCtrlCont : nullptr;
+    if (!container) return;
+    auto& list = container->m_listSitesOrWnds;
+    for (auto pos = list.GetHeadPosition(); pos != nullptr;) {
+        auto* entry = static_cast<COleControlSiteOrWnd*>(list.GetNext(pos));
+        auto* site = entry ? entry->m_pSite : nullptr;
+        if (!site) continue;
+        for (auto* node = site->m_pBindings; node; node = node->GetNext()) {
+            if (!node->m_ctlid) continue;
+            auto* source = container->FindItem(node->m_ctlid);
+            if (node->m_pDSCSite == source) continue;
+            if (node->m_pDSCSite && node->m_pDSCSite->m_pDataSourceControl)
+                node->m_pDSCSite->m_pDataSourceControl->BindProp(node, FALSE);
+            if (source) {
+                source->EnableDSC();
+                if (source->m_pDataSourceControl) source->m_pDataSourceControl->BindProp(node, TRUE);
+            }
+            node->SetDSCSite(source);
+        }
+        auto id = reinterpret_cast<UINT_PTR>(site->m_pDSCSite);
+        if (!id || id > MAXWORD) continue;
+        site->m_pDSCSite = nullptr;
+        if (auto* source = container->FindItem(static_cast<UINT>(id))) {
+            source->EnableDSC();
+            if (source->m_pDataSourceControl) source->m_pDataSourceControl->BindProp(site, TRUE);
+        }
+    }
+    // Build accessors once, after all the clients have registered their fields.
+    for (auto pos = list.GetHeadPosition(); pos != nullptr;) {
+        auto* entry = static_cast<COleControlSiteOrWnd*>(list.GetNext(pos));
+        if (entry && entry->m_pSite && entry->m_pSite->m_pDataSourceControl)
+            entry->m_pSite->m_pDataSourceControl->BindColumns();
+    }
 }
 
 // Symbol: ?CreateContainer@COccManager@@UEAAPEAVCOleControlContainer@@PEAVCWnd@@@Z
@@ -323,59 +338,15 @@ extern "C" COleControlContainer* MS_ABI impl__CreateContainer_COccManager__UEAAP
     return new COleControlContainer(pWnd);
 }
 
-// Symbol: ?CreateDlgControl@COccManager@@IEAAHPEAVCWnd@@PEAUHWND__@@HPEAUDLGITEMTEMPLATE@@GPEAEKPEAPEAU3@@Z
-// COccManager::CreateDlgControl(...) -- retail 0x237ce0 (mfc140u).  Retail:
-//   1. If bDialogEx, copy the DLGITEMTEMPLATEEX fields (style +0x08,
-//      exStyle +0x04, x/y/cx/cy +0x0c..+0x12, LOWORD(id +0x14)) into a local
-//      DLGITEMTEMPLATE and take the class name at +0x18; otherwise use the
-//      item as is and the class name at +0x12.
-//   2. rect = {x, y, x+cx, y+cy}; ::MapDialogRect(pWndParent->m_hWnd(+0x40), &rect).
-//   3. License key: if cb >= 4, read a DWORD character count and, when it is
-//      non-zero, bstrLicKey = ::SysAllocStringLen(lpData, cch) (OLEAUT32 #4);
-//      advance lpData/cb past the count and the characters.
-//   4. Data binding (nMsg == 0x37a or 0x37b only): a block {DWORD dwLen;
-//      8 bytes; entries...} of dwLen bytes.  Each entry is {DWORD dispid;
-//      WORD ctlid}; a dispid of 0x80010001 is the default-binding record and
-//      is followed by {DWORD dispidDefault; DWORD vtDefault; 8 bytes; char
-//      szField[]} (the field name is ANSI -- retail assigns it to a CString
-//      through CStringT::operator=(PCSTR) at 0x1cd480 and advances by the
-//      resulting length + 1); any other entry becomes a 0x28-byte
-//      CDataBoundProperty node {+0x08 ctlid, +0x0c dispid, +0x20 next}
-//      pushed on a local list.  Then cb -= dwLen and nMsg -= 4 (the _EX
-//      message becomes its plain form).
-//   5. clsid = (pszClassName[0] == L'{') ? ::CLSIDFromString : ::CLSIDFromProgID.
-//   6. CMemFile memFile(lpData, cb, 0) (0x22aec0); pFile = (nMsg == 0x378
-//      INITNEW) ? NULL : &memFile.
-//   7. If SUCCEEDED(hr) && pWndParent->InitControlContainer(TRUE) (0x235130):
-//      pWndParent->m_pCtrlCont(+0xc8)->CreateControl(NULL, clsid, NULL,
-//      item.style, rect, item.id, pFile, nMsg == 0x377, bstrLicKey, &pSite)
-//      (0x235640, the RECT overload); on success pSite->FreezeEvents(TRUE)
-//      (0x23b3c0), ::SetWindowPos(pSite->m_hWnd(+0x48), hwAfter, 0,0,0,0,
-//      SWP_NOMOVE|SWP_NOSIZE|SWP_NOACTIVATE) and the binding stores:
-//      site+0xe0 = node list, site+0xf8 = field-name CString, site+0xe8 =
-//      ctlid of the default-binding record, site+0xf0/+0xf4 =
-//      dispidDefault/vtDefault.
-//   8. ::SysFreeString(bstrLicKey) (OLEAUT32 #6) if any; *phWnd = pSite ?
-//      pSite->m_hWnd : NULL; ~CMemFile; return pSite != NULL.
-// Deviations, all forced by what OpenMFC has:
-//   * The container is reached through CWnd::GetControlContainer (OpenMFC's
-//     side map) instead of CWnd+0xc8, after the same InitControlContainer
-//     call.  OpenMFC's InitControlContainer ignores its argument.
-//   * Step 4 is parsed exactly as retail parses it, because the CMemFile in
-//     step 6 must start where retail's does, but nothing is stored: OpenMFC's
-//     COleControlSite has none of +0xe0/+0xe8/+0xf0/+0xf4/+0xf8 (its
-//     BindProperty/BindDefaultProperty are stubs for the same reason), so the
-//     binding records are dropped and no CDataBoundProperty nodes are made.
-//     The ANSI field name is skipped with strlen, which equals retail's
-//     converted-length for single-byte text.
-//   * MapDialogRect and the container access are guarded against a NULL
-//     pWndParent; retail dereferences it unconditionally.
 extern "C" int MS_ABI impl__CreateDlgControl_COccManager__IEAAHPEAVCWnd__PEAUHWND____HPEAUDLGITEMTEMPLATE__GPEAEKPEAPEAU3__Z(
     void* pThis, CWnd* pWndParent, HWND hwAfter, int bDialogEx, DLGITEMTEMPLATE* pDlgItem,
     unsigned short nMsg, unsigned char* lpData, unsigned long cb, HWND* phWnd) {
     (void)pThis;
 
-    // 1. normalise the item
+    if (!phWnd) return FALSE;
+    *phWnd = nullptr;
+    if (!pWndParent || !pDlgItem || (cb && !lpData)) return FALSE;
+
     DLGITEMTEMPLATE item;
     const DLGITEMTEMPLATE* pItem = pDlgItem;
     if (bDialogEx) {
@@ -391,7 +362,7 @@ extern "C" int MS_ABI impl__CreateDlgControl_COccManager__IEAAHPEAVCWnd__PEAUHWN
     }
     const wchar_t* pszClassName = reinterpret_cast<const wchar_t*>(DlgItemClassName(pDlgItem, bDialogEx));
 
-    // 2. position, in dialog units -> pixels
+    // Convert dialog units to pixels.
     RECT rect;
     rect.left = pItem->x;
     rect.top = pItem->y;
@@ -399,40 +370,30 @@ extern "C" int MS_ABI impl__CreateDlgControl_COccManager__IEAAHPEAVCWnd__PEAUHWN
     rect.bottom = pItem->y + pItem->cy;
     ::MapDialogRect(pWndParent ? pWndParent->m_hWnd : nullptr, &rect);
 
-    // 3. license key
-    BSTR bstrLicKey = nullptr;
-    if (cb >= 4) {
-        const DWORD cchLicKey = RdDW(lpData);
-        lpData += 4;
-        cb -= 4;
-        if (cchLicKey != 0) {
-            bstrLicKey = ::SysAllocStringLen(reinterpret_cast<const OLECHAR*>(lpData), cchLicKey);
-            lpData += cchLicKey * 2;
-            cb -= cchLicKey * 2;
+    std::unique_ptr<OLECHAR, decltype(&::SysFreeString)> key(nullptr, ::SysFreeString);
+    if (cb >= sizeof(DWORD)) {
+        const DWORD length = RdDW(lpData);
+        lpData += sizeof(DWORD);
+        cb -= sizeof(DWORD);
+        if (length > cb / sizeof(OLECHAR)) return FALSE;
+        if (length) {
+            key.reset(::SysAllocStringLen(reinterpret_cast<const OLECHAR*>(lpData), length));
+            if (!key) return FALSE;
+            lpData += length * sizeof(OLECHAR);
+            cb -= length * sizeof(OLECHAR);
         }
     }
 
-    // 4. data-binding block (parsed past; contents dropped -- see above)
-    if (static_cast<WORD>(nMsg - kOccLoadFromStreamEx) <= 1) {
-        const DWORD dwLen = RdDW(lpData);
-        int remaining = static_cast<int>(dwLen) - 12;
-        lpData += 12;
-        while (remaining != 0) {
-            const DWORD dispid = RdDW(lpData);
-            lpData += 6;
-            remaining -= 6;
-            if (dispid == kDispidDataSource) {
-                const char* szField = reinterpret_cast<const char*>(lpData + 16);
-                const int nField = static_cast<int>(std::strlen(szField));
-                lpData += 16 + nField + 1;
-                remaining -= nField + 17;
-            }
-        }
-        cb -= dwLen;
-        nMsg = static_cast<WORD>(nMsg - 4);
+    DialogBindings bindings;
+    if (nMsg == kOccLoadFromStreamEx || nMsg == kOccLoadFromStorageEx) {
+        if (cb < sizeof(DWORD)) return FALSE;
+        const DWORD bytes = RdDW(lpData);
+        if (bytes > cb || !bindings.Read(lpData, bytes)) return FALSE;
+        lpData += bytes;
+        cb -= bytes;
+        nMsg -= 4;
     }
 
-    // 5. class id
     CLSID clsid;
     HRESULT hr;
     if (pszClassName[0] == L'{') {
@@ -442,8 +403,8 @@ extern "C" int MS_ABI impl__CreateDlgControl_COccManager__IEAAHPEAVCWnd__PEAUHWN
     }
 
     // 6. persistence stream over the remaining data
-    StackMemFile memFile(lpData, static_cast<unsigned int>(cb));
-    CFile* pFile = (nMsg == kOccInitNew) ? nullptr : memFile.file();
+    CMemFile memFile(lpData, cb, 0);
+    CFile* pFile = (nMsg == kOccInitNew) ? nullptr : &memFile;
 
     // 7. create the control
     COleControlSite* pSite = nullptr;
@@ -453,64 +414,26 @@ extern "C" int MS_ABI impl__CreateDlgControl_COccManager__IEAAHPEAVCWnd__PEAUHWN
         if (pCtrlCont &&
             impl__CreateControl_COleControlContainer__QEAAHPEAVCWnd__AEBU_GUID__PEB_WKAEBUtagRECT__IPEAVCFile__HPEA_WPEAPEAVCOleControlSite___Z(
                 pCtrlCont, nullptr, &clsid, nullptr, pItem->style, &rect, pItem->id, pFile,
-                nMsg == kOccLoadFromStorage, bstrLicKey, &pSite)) {
+                nMsg == kOccLoadFromStorage, key.get(), &pSite) && pSite) {
+            bindings.Attach(pSite);
             impl__FreezeEvents_COleControlSite__QEAAXH_Z(pSite, TRUE);
-            ::SetWindowPos(pSite->m_hWnd, hwAfter, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
+            if (pSite->m_hWnd)
+                ::SetWindowPos(pSite->m_hWnd, hwAfter, 0, 0, 0, 0,
+                               SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
             // retail's binding stores into site+0xe0/+0xe8/+0xf0/+0xf4/+0xf8
             // have no OpenMFC member to land in (see above).
         }
     }
 
     // 8. tear down
-    if (bstrLicKey) {
-        ::SysFreeString(bstrLicKey);
-    }
     *phWnd = pSite ? pSite->m_hWnd : nullptr;
     return pSite ? TRUE : FALSE;
 }
 
-// Symbol: ?CreateDlgControls@COccManager@@UEAAHPEAVCWnd@@PEAXPEAU_AFX_OCC_DIALOG_INFO@@@Z
-// COccManager::CreateDlgControls(CWnd*, void* lpResource, _AFX_OCC_DIALOG_INFO*)
-// -- retail 0x237950 (mfc140u):
-//   if (pOccDialogInfo->m_pNewTemplate == NULL) return TRUE;   // no OLE items
-//   hwParent = pWndParent ? pWndParent->m_hWnd : NULL;
-//   bDialogEx = m_pNewTemplate->signature == 0xFFFF;
-//   bSuccess = TRUE;
-//   if (lpResource) {
-//       ppOleDlgItems = pOccDialogInfo->m_ppOleDlgItems; iItem = 0; hwAfter = NULL;
-//       while (*(WORD*)lpnRes != 0) {              // DLGINIT: {WORD nIDC; WORD nMsg; DWORD dwLen; data}
-//           nMsg = lpnRes[1]; dwLen = *(DWORD*)(lpnRes + 2); data = lpnRes + 4 (bytes +8);
-//           if (nMsg in 0x376..0x378 or 0x37a..0x37b) {
-//               // next OLE item, walking the non-OLE child windows past
-//               while ((pDlgItem = ppOleDlgItems[iItem++]) == NULL)
-//                   hwAfter = hwAfter ? ::GetWindow(hwAfter, GW_HWNDNEXT)
-//                                     : ::GetWindow(hwParent, GW_CHILD);
-//               hwNew = NULL;
-//               if (pDlgItem == (DLGITEMTEMPLATE*)-1)            // ran off the array
-//                   bSuccess = FALSE;
-//               else {
-//                   bSuccess = CreateDlgControl(pWndParent, hwAfter, bDialogEx, pDlgItem,
-//                                               nMsg, data, dwLen, &hwNew);      // 0x237ce0
-//                   if (bSuccess && hwNew) {
-//                       if (bDialogEx) ::SetWindowContextHelpId(hwNew, ((DLGITEMTEMPLATEEX*)pDlgItem)->helpID);
-//                       if (::GetParent(hwNew) == hwParent) hwAfter = hwNew;
-//                   }
-//               }
-//           }
-//           lpnRes = data + dwLen;
-//           if (!bSuccess) return FALSE;
-//       }
-//   }
-//   if (pWndParent->m_pCtrlCont(+0xc8)) pWndParent->m_pCtrlCont->FreezeAllEvents(FALSE);  // 0x235fc0
-//   BindControls(pWndParent);                                                              // 0x237ba0
-//   return bSuccess;
-// Transcribed as is; the container is read through CWnd::GetControlContainer
-// (OpenMFC's stand-in for +0xc8), guarded against a NULL pWndParent that
-// retail would dereference, and BindControls is this file's stub (see it).
 extern "C" int MS_ABI impl__CreateDlgControls_COccManager__UEAAHPEAVCWnd__PEAXPEAU_AFX_OCC_DIALOG_INFO___Z(
     void* pThis, CWnd* pWndParent, void* lpResource, void* pOccDialogInfo) {
-    OccDialogInfoLayout* pInfo = static_cast<OccDialogInfoLayout*>(pOccDialogInfo);
-    if (pInfo->m_pNewTemplate == nullptr) {
+    _AFX_OCC_DIALOG_INFO* pInfo = static_cast<_AFX_OCC_DIALOG_INFO*>(pOccDialogInfo);
+    if (!pInfo || pInfo->m_pNewTemplate == nullptr) {
         return TRUE;
     }
     const HWND hwParent = pWndParent ? pWndParent->m_hWnd : nullptr;
@@ -519,6 +442,7 @@ extern "C" int MS_ABI impl__CreateDlgControls_COccManager__UEAAHPEAVCWnd__PEAXPE
     int bSuccess = TRUE;
     if (lpResource) {
         DLGITEMTEMPLATE** ppOleDlgItems = pInfo->m_ppOleDlgItems;
+        if (!ppOleDlgItems) return FALSE;
         int iItem = 0;
         HWND hwAfter = nullptr;
         unsigned char* lpnRes = static_cast<unsigned char*>(lpResource);
@@ -568,32 +492,6 @@ extern "C" int MS_ABI impl__CreateDlgControls_COccManager__UEAAHPEAVCWnd__PEAXPE
     return bSuccess;
 }
 
-// Symbol: ?CreateDlgControls@COccManager@@UEAAHPEAVCWnd@@PEB_WPEAU_AFX_OCC_DIALOG_INFO@@@Z
-// COccManager::CreateDlgControls(CWnd*, LPCTSTR, _AFX_OCC_DIALOG_INFO*) --
-// retail 0x237890 (mfc140u):
-//   lpResource = NULL;
-//   if (lpszResourceName) {
-//       hInst = AfxFindResourceHandle(lpszResourceName, RT_DLGINIT);   // 0x2aeb50, RT_DLGINIT == 240
-//       hRsrc = ::FindResource(hInst, lpszResourceName, RT_DLGINIT);
-//       if (hRsrc) {
-//           hGlobal = ::LoadResource(hInst, hRsrc);
-//           if (!hGlobal) return FALSE;              // 0x1802378e6 -> epilogue with eax == 0
-//           lpResource = ::LockResource(hGlobal);
-//       }
-//   }
-//   bResult = TRUE;
-//   if (lpResource) bResult = CreateDlgControls(pWndParent, lpResource, pOccDialogInfo);   // this, slot 8
-//   if (pWndParent->m_pCtrlCont(+0xc8))
-//       pWndParent->m_pCtrlCont->FillListSitesOrWnds(pOccDialogInfo);   // container vftable +0x148 = slot 41
-//   return bResult;
-// The container vftable slot was checked against the mfc140u
-// COleControlContainer vftable at 0x32ada8 (+0x148 -> 0x2368c0 =
-// FillListSitesOrWnds).  Deviations: OpenMFC's container is a mingw C++ object
-// whose vtable is not laid out like retail's, so that call is made to the
-// export thunk directly (a client class deriving from COleControlContainer
-// and overriding it would not be honoured); that thunk is itself a stub today
-// (core/ole/COleControlContainer.cpp:733).  The container is read through
-// CWnd::GetControlContainer, guarded against a NULL pWndParent.
 extern "C" int MS_ABI impl__CreateDlgControls_COccManager__UEAAHPEAVCWnd__PEB_WPEAU_AFX_OCC_DIALOG_INFO___Z(
     void* pThis, CWnd* pWndParent, const wchar_t* lpszResourceName, void* pOccDialogInfo) {
     void* lpResource = nullptr;
@@ -610,22 +508,12 @@ extern "C" int MS_ABI impl__CreateDlgControls_COccManager__UEAAHPEAVCWnd__PEB_WP
         }
     }
 
-    int bResult = TRUE;
-    if (lpResource) {
-        PfnCreateDlgControlsRes pfn =
-            reinterpret_cast<PfnCreateDlgControlsRes>(OccManagerSlot(pThis, kSlot_CreateDlgControlsRes));
-        bResult = pfn(pThis, pWndParent, lpResource, pOccDialogInfo);
-    }
-
-    if (pWndParent) {
-        COleControlContainer* pCtrlCont =
-            impl__GetControlContainer_CWnd__QEAAPEAVCOleControlContainer__XZ(pWndParent);
-        if (pCtrlCont) {
-            impl__FillListSitesOrWnds_COleControlContainer__UEAAHPEAU_AFX_OCC_DIALOG_INFO___Z(
-                pCtrlCont, pOccDialogInfo);
-        }
-    }
-    return bResult;
+    auto* info = static_cast<_AFX_OCC_DIALOG_INFO*>(pOccDialogInfo);
+    auto* manager = static_cast<COccManager*>(pThis);
+    BOOL result = !lpResource || manager->CreateDlgControls(pWndParent, lpResource, info);
+    if (pWndParent && pWndParent->m_pCtrlCont)
+        pWndParent->m_pCtrlCont->FillListSitesOrWnds(info);
+    return result;
 }
 
 // Symbol: ?CreateSite@COccManager@@UEAAPEAVCOleControlSite@@PEAVCOleControlContainer@@@Z
@@ -840,18 +728,6 @@ extern "C" int MS_ABI impl__IsMatchingMnemonic_COccManager__SAHPEAVCWnd__PEAUtag
     return impl__IsMatchingMnemonic_COleControlSite__QEAAHPEAUtagMSG___Z(pSite, lpMsg) ? TRUE : FALSE;
 }
 
-// Symbol: ?OnEvent@COccManager@@UEAAHPEAVCCmdTarget@@IPEAUAFX_EVENT@@PEAUAFX_CMDHANDLERINFO@@@Z
-// COccManager::OnEvent(CCmdTarget*, UINT, AFX_EVENT*, AFX_CMDHANDLERINFO*) --
-// retail 0x2373d0 (mfc140u) drops `this`, shifts the four arguments down one
-// register and tail-jumps to 0x236e70, which the ordinal join names
-// ?OnEvent@CCmdTarget@@QEAAHIPEAUAFX_EVENT@@PEAUAFX_CMDHANDLERINFO@@@Z:
-//     return pCmdTarget->OnEvent(idCtrl, pEvent, pHandlerInfo);
-// That is the whole body and it is reproduced as the same call.  Note that
-// the callee in this DLL (core/runtime/CCmdTarget.cpp:1211) is still a
-// generated placeholder that returns 0 without reading its arguments, so
-// until it is implemented every event routed through here reports
-// "not handled", which is retail's own result for a target with no matching
-// event-sink entry.
 extern "C" int MS_ABI impl__OnEvent_COccManager__UEAAHPEAVCCmdTarget__IPEAUAFX_EVENT__PEAUAFX_CMDHANDLERINFO___Z(
     void* pThis, CCmdTarget* pCmdTarget, unsigned int idCtrl, void* pEvent, void* pHandlerInfo) {
     (void)pThis;
@@ -871,7 +747,7 @@ extern "C" int MS_ABI impl__OnEvent_COccManager__UEAAHPEAVCCmdTarget__IPEAUAFX_E
 extern "C" void MS_ABI impl__PostCreateDialog_COccManager__UEAAXPEAU_AFX_OCC_DIALOG_INFO___Z(
     void* pThis, void* pOccDialogInfo) {
     (void)pThis;
-    OccDialogInfoLayout* pInfo = static_cast<OccDialogInfoLayout*>(pOccDialogInfo);
+    _AFX_OCC_DIALOG_INFO* pInfo = static_cast<_AFX_OCC_DIALOG_INFO*>(pOccDialogInfo);
     if (pInfo->m_pNewTemplate) {
         ::GlobalFree(static_cast<HGLOBAL>(static_cast<void*>(pInfo->m_pNewTemplate)));
         pInfo->m_pNewTemplate = nullptr;
@@ -916,7 +792,7 @@ extern "C" const DLGTEMPLATE* MS_ABI impl__PreCreateDialog_COccManager__UEAAPEBU
     if (!pOrigTemplate) {
         impl__AfxThrowInvalidArgException__YAXXZ();
     }
-    OccDialogInfoLayout* pInfo = static_cast<OccDialogInfoLayout*>(pOccDialogInfo);
+    _AFX_OCC_DIALOG_INFO* pInfo = static_cast<_AFX_OCC_DIALOG_INFO*>(pOccDialogInfo);
 
     const unsigned cItems = DlgTemplateItemCount(pOrigTemplate);
     pInfo->m_ppOleDlgItems =
@@ -925,16 +801,15 @@ extern "C" const DLGTEMPLATE* MS_ABI impl__PreCreateDialog_COccManager__UEAAPEBU
         return nullptr;
     }
 
-    PfnSplitDialogTemplate pfnSplit =
-        reinterpret_cast<PfnSplitDialogTemplate>(OccManagerSlot(pThis, kSlot_SplitDialogTemplate));
-    pInfo->m_pNewTemplate = pfnSplit(pThis, pOrigTemplate, pInfo->m_ppOleDlgItems);
+    pInfo->m_pNewTemplate = static_cast<COccManager*>(pThis)->SplitDialogTemplate(
+        pOrigTemplate, pInfo->m_ppOleDlgItems);
 
     DLGITEMTEMPLATE* pItem = FindFirstDlgItem(pOrigTemplate);
     const int bDialogEx = IsDialogExTemplate(pOrigTemplate) ? TRUE : FALSE;
 
-    const size_t cbInfo = static_cast<size_t>(cItems) * sizeof(OccDialogInfoLayout::ItemInfo);
-    OccDialogInfoLayout::ItemInfo* pItemInfo =
-        static_cast<OccDialogInfoLayout::ItemInfo*>(impl___2_YAPEAX_K_Z(cbInfo));
+    const size_t cbInfo = static_cast<size_t>(cItems) * sizeof(_AFX_OCC_DIALOG_INFO::ItemInfo);
+    _AFX_OCC_DIALOG_INFO::ItemInfo* pItemInfo =
+        static_cast<_AFX_OCC_DIALOG_INFO::ItemInfo*>(impl___2_YAPEAX_K_Z(cbInfo));
     pInfo->m_pItemInfo = pItemInfo;
     std::memset(pItemInfo, 0, cbInfo);
     pInfo->m_cItems = cItems;

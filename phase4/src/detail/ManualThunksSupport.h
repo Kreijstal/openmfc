@@ -36,7 +36,6 @@ namespace openmfc { namespace detail { namespace manualthunks {
 extern std::mutex g_manualThunkStateMutex;
 } } }
 namespace openmfc { namespace detail { namespace manualthunks {
-extern std::unordered_map<void*, int> g_dataSourceControlState;
 } } }
 
 //=== CDataSourceControl::ToVariant ============================================

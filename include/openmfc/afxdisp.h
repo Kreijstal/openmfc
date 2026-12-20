@@ -58,6 +58,14 @@ void AFXAPI AfxThrowOleDispatchException(WORD wCode, const wchar_t* lpszDescript
 class COleVariant : public VARIANT {
 public:
     COleVariant() { VariantInit(this); }
+    explicit COleVariant(const VARIANT& value) : COleVariant() {
+        VariantCopy(this, const_cast<VARIANT*>(&value));
+    }
+    COleVariant(const COleVariant& value) : COleVariant(static_cast<const VARIANT&>(value)) {}
+    COleVariant& operator=(const COleVariant& value) {
+        if (this != &value) VariantCopy(this, const_cast<COleVariant*>(&value));
+        return *this;
+    }
     explicit COleVariant(const wchar_t* value) {
         VariantInit(this);
         vt = VT_BSTR;

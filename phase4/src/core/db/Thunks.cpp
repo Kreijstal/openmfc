@@ -1115,22 +1115,6 @@
 
 // Generated 1074 thunks
 // Errors (could not parse): 0
-// Symbol: ??1CDataSourceControl@@UEAA@XZ
-extern "C" void* MS_ABI impl___1CDataSourceControl__UEAA_XZ(void* pThis) {
-    std::lock_guard<std::mutex> lock(g_manualThunkStateMutex);
-    g_dataSourceControlState.erase(pThis);
-    return pThis;
-}
-// Symbol: ?ToVariant@CDataSourceControl@@QEAA?AVCOleVariant@@H@Z
-// COleVariant returned by value via sret. MSVC x64 ABI: RCX=sret, RDX=this, R8D=nType.
-extern "C" void* MS_ABI impl__ToVariant_CDataSourceControl__QEAA_AVCOleVariant__H_Z(
-    COleVariant* sret, void* pThis, int nType) {
-    (void)pThis; (void)nType;
-    // No real bound-field machinery; construct an empty COleVariant in
-    // the caller-provided return slot and return the sret pointer.
-    new(sret) COleVariant();
-    return sret;
-}
 // Symbol: ??0CDatabase@@QEAA@XZ
 // Constructor: CDatabase::CDatabase
 extern "C" void* MS_ABI impl___0CDatabase__QEAA_XZ(void* pThis) {

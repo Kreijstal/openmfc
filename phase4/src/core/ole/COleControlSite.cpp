@@ -5,6 +5,7 @@
 
 #include "detail/OlecoreSupport.h"
 #include "detail/OleSiteParts.h"
+#include "detail/OleDataBinding.h"
 #include "detail/OleSitePersistence.h"
 #include "detail/InterfaceMapsSupport.h"
 #include <oledb.h>
@@ -44,7 +45,7 @@ ASSERT_CONTROLSITE_OFFSET(m_bIgnoreNotify, 0xd0);
 ASSERT_CONTROLSITE_OFFSET(m_dwNotifyDBEvents, 0xd4);
 ASSERT_CONTROLSITE_OFFSET(m_pDataSourceControl, 0xd8);
 ASSERT_CONTROLSITE_OFFSET(m_pBindings, 0xe0);
-ASSERT_CONTROLSITE_OFFSET(m_pDSCSiteOrRowSource, 0xe8);
+ASSERT_CONTROLSITE_OFFSET(m_pDSCSite, 0xe8);
 ASSERT_CONTROLSITE_OFFSET(m_defdispid, 0xf0);
 ASSERT_CONTROLSITE_OFFSET(m_dwType, 0xf4);
 ASSERT_CONTROLSITE_OFFSET(m_strDataField, 0xf8);
@@ -76,11 +77,6 @@ extern "C" int   MS_ABI impl__ShowWindow_COleControlSite__UEAAHH_Z(COleControlSi
 extern "C" void  MS_ABI impl__MoveWindow_COleControlSite__UEAAXHHHH_Z(COleControlSite*, int, int, int, int);
 extern "C" int   MS_ABI impl__SetExtent_COleControlSite__IEAAHXZ(COleControlSite*);
 extern "C" CWnd* MS_ABI impl__SetFocus_COleControlSite__UEAAPEAVCWnd__XZ(COleControlSite*);
-extern "C" void* MS_ABI impl___2_YAPEAX_K_Z(size_t);
-extern "C" void* MS_ABI impl___0CDataSourceControl__QEAA_PEAVCOleControlSite___Z(void*, void*);
-extern "C" long MS_ABI impl__Initialize_CDataSourceControl__QEAAJXZ(void*);
-extern "C" void* MS_ABI impl___1CDataSourceControl__UEAA_XZ(void*);
-extern "C" void MS_ABI impl___3_YAXPEAX_Z(void*);
 extern "C" void MS_ABI impl__AfxThrowInvalidArgException__YAXXZ();
 extern "C" void* MS_ABI impl___0AFX_MAINTAIN_STATE2__QEAA_PEAVAFX_MODULE_STATE___Z(
     void*, AFX_MODULE_STATE*);
@@ -95,7 +91,6 @@ extern "C" int MS_ABI impl__OnEvent_COleControlSite__IEAAHPEAUAFX_EVENT___Z(void
 extern "C" long MS_ABI impl__CreateControlCommon_COleControlSite__MEAAJPEAVCWnd__AEBU_GUID__AEBVCControlCreationInfo__PEB_WKPEBUtagPOINT__PEBUtagSIZE__IPEAVCFile__HPEA_W_Z(
     COleControlSite*, CWnd*, const GUID&, const CControlCreationInfo&, const wchar_t*,
     DWORD, const POINT*, const SIZE*, UINT, CFile*, BOOL, wchar_t*);
-extern "C" long MS_ABI impl__GetBoundClientRow_CDataSourceControl__QEAAJXZ(void*);
 extern "C" long MS_ABI impl__FireEvent_XNotifyDBEvents_COleControlSite__QEAAJKKQEAUtagDBNOTIFYREASON__W4DSCSTATE___Z(
     void*, unsigned long, unsigned long, void*, int);   // core/db/CDataSourceControl.cpp
 extern "C" CWnd* MS_ABI impl__FromHandle_CWnd__SAPEAV1_PEAUHWND_____Z(HWND);         // core/window/CWnd.cpp
@@ -111,47 +106,10 @@ extern "C" void MS_ABI impl__DPtoHIMETRIC_CDC__QEBAXPEAUtagSIZE___Z(const CDC*, 
 
 namespace {
 
-struct SiteExtra {
-    const COleControlSite* site;
-    SiteExtra* next;
-    void* dataSourceControl;
-};
-
 // GetControlInfo entry RVA 0x23b1b0 (mfc140u) writes sizeof(CONTROLINFO) == 0x18 into ctlInfo.cb.
 static_assert(sizeof(CONTROLINFO) == 0x18, "CONTROLINFO must match the retail 0x18-byte cb");
 // Retail sizes its accelerator scratch buffer as cAccel * 6 (0x239885).
 static_assert(sizeof(ACCEL) == 6, "ACCEL must be the packed 6-byte Win32 layout");
-
-SiteExtra* g_pSiteExtraHead = nullptr;
-
-SiteExtra& SiteExtraOf(COleControlSite* pSite) {
-    for (SiteExtra* p = g_pSiteExtraHead; p; p = p->next) {
-        if (p->site == pSite) return *p;
-    }
-    SiteExtra* p = new SiteExtra();
-    p->site = pSite;
-    p->next = g_pSiteExtraHead;
-    p->dataSourceControl = nullptr;
-    g_pSiteExtraHead = p;
-    return *p;
-}
-
-void RemoveSiteExtra(const COleControlSite* pSite) {
-    SiteExtra** pp = &g_pSiteExtraHead;
-    while (*pp) {
-        if ((*pp)->site == pSite) {
-            SiteExtra* dead = *pp;
-            *pp = dead->next;
-            if (dead->dataSourceControl) {
-                impl___1CDataSourceControl__UEAA_XZ(dead->dataSourceControl);
-                impl___3_YAXPEAX_Z(dead->dataSourceControl);
-            }
-            delete dead;
-            return;
-        }
-        pp = &(*pp)->next;
-    }
-}
 
 RECT& SiteRect(COleControlSite* site) {
     return site->m_rect;
@@ -300,47 +258,22 @@ SiteEvent MakeSiteEvent(int kind, DISPID dispid) {
     return e;
 }
 
-// CDataSourceControl as COleControlSite's notification sinks touch it.  The
-// layout and the vtable slot order are those pinned in core/db/
-// CDataSourceControl.cpp (retail vftable mfc140u 0x18032b4d0, whose order
-// OpenMFC's g_dataSourceControlVtbl reproduces):
-//   +0x88 m_bUpdateInProgress, +0xa0 m_pRowset (CRowset, m_hRow at +0x18);
-//   slot 2 BindProp(CDataBoundProperty*, BOOL), slot 3 BindProp(COleControlSite*,
-//   BOOL), slot 4 BindColumns, slot 5 UpdateControls, slot 6 UpdateCursor.
-struct SiteDscView {
-    void** vfptr;
-    BYTE   m_reserved_08[0x80];
-    DWORD  m_bUpdateInProgress;   // +0x88
-    DWORD  m_reserved_8c;
-    void*  m_reserved_90[2];
-    BYTE*  m_pRowset;             // +0xa0
-};
-static_assert(offsetof(SiteDscView, m_bUpdateInProgress) == 0x88, "CDataSourceControl +0x88");
-static_assert(offsetof(SiteDscView, m_pRowset) == 0xa0, "CDataSourceControl +0xa0");
-constexpr size_t kRowsetHRowOffset = 0x18;   // CRowset::m_hRow, asserted in CDataSourceControl.cpp
-
-using DscBindPropFn = void (MS_ABI*)(void*, void*, int);
-using DscNoArgFn = long (MS_ABI*)(void*);
-using DscVoidFn = void (MS_ABI*)(void*);
-
-void DscBindPropProperty(void* pDsc, void* pProperty, int bBind) {   // slot 2
-    reinterpret_cast<DscBindPropFn>(static_cast<SiteDscView*>(pDsc)->vfptr[2])(pDsc, pProperty, bBind);
-}
-void DscBindPropSite(void* pDsc, void* pSite, int bBind) {           // slot 3
-    reinterpret_cast<DscBindPropFn>(static_cast<SiteDscView*>(pDsc)->vfptr[3])(pDsc, pSite, bBind);
-}
-void DscBindColumns(void* pDsc) {                                    // slot 4
-    reinterpret_cast<DscVoidFn>(static_cast<SiteDscView*>(pDsc)->vfptr[4])(pDsc);
-}
-long DscUpdateControls(void* pDsc) {                                 // slot 5
-    return reinterpret_cast<DscNoArgFn>(static_cast<SiteDscView*>(pDsc)->vfptr[5])(pDsc);
-}
-long DscUpdateCursor(void* pDsc) {                                   // slot 6
-    return reinterpret_cast<DscNoArgFn>(static_cast<SiteDscView*>(pDsc)->vfptr[6])(pDsc);
+void UnbindDefault(COleControlSite* site) {
+    auto* old = site->m_pDSCSite;
+    site->m_pDSCSite = nullptr;
+    // DLGINIT temporarily stores the source control ID in this union.
+    if (reinterpret_cast<UINT_PTR>(old) <= MAXWORD || !old->m_pDataSourceControl) return;
+    auto* source = old->m_pDataSourceControl;
+    source->BindProp(site, FALSE);
+    source->BindColumns();
 }
 
-void* SiteDataSourceControl(COleControlSite* pSite) {
-    return pSite->m_pDataSourceControl;
+void RemoveBinding(CDataBoundProperty*& link) {
+    auto* node = link;
+    link = node->m_pNext;
+    auto* site = node->m_pDSCSite;
+    if (site && site->m_pDataSourceControl) site->m_pDataSourceControl->BindProp(node, FALSE);
+    delete node;
 }
 
 // The owner of an MFC nested interface part: retail METHOD_PROLOGUE subtracts
@@ -387,6 +320,10 @@ COleControlSite::COleControlSite(COleControlContainer* pCtrlCont)
 namespace {
 
 void ReleaseControl(COleControlSite* site) {
+    UnbindDefault(site);
+    while (site->m_pBindings) RemoveBinding(site->m_pBindings);
+    delete site->m_pDataSourceControl;
+    site->m_pDataSourceControl = nullptr;
     auto disconnect = [site](REFIID id, DWORD& cookie) {
         DWORD old = cookie;
         cookie = 0;
@@ -438,7 +375,6 @@ void ReleaseControl(COleControlSite* site) {
 
 COleControlSite::~COleControlSite() {
     ReleaseControl(this);
-    RemoveSiteExtra(this);
     ::VariantClear(&m_varResult);
 }
 HRESULT COleControlSite::CreateControl(CWnd* pWndCtrl, REFCLSID clsid, const wchar_t* lpszWindowName,
@@ -740,97 +676,41 @@ extern "C" void MS_ABI impl__AttachWindow_COleControlSite__QEAAXXZ(COleControlSi
 }
 
 extern "C" void MS_ABI impl__BindDefaultProperty_COleControlSite__UEAAXJGPEB_WPEAVCWnd___Z(
-    void* pThis, long dispid, unsigned short vtProp, const wchar_t* lpszFieldName, void* pDSCWnd) {
-    COleControlSite* pSite = static_cast<COleControlSite*>(pThis);
-    COleControlSite& tail = *pSite;
-    if (tail.m_pDSCSiteOrRowSource) {
-        COleControlSite* pOld = static_cast<COleControlSite*>(tail.m_pDSCSiteOrRowSource);
-        DscBindPropSite(SiteDataSourceControl(pOld), pSite, FALSE);
-        DscBindColumns(SiteDataSourceControl(pOld));
-        tail.m_pDSCSiteOrRowSource = nullptr;
+    void* pThis, DISPID dispid, VARTYPE type, LPCWSTR field, CWnd* window) {
+    auto* site = static_cast<COleControlSite*>(pThis);
+    UnbindDefault(site);
+    auto* source = window ? window->m_pCtrlSite : nullptr;
+    if (!source) return;
+    source->EnableDSC();
+    site->m_defdispid = dispid;
+    site->m_dwType = type;
+    site->m_strDataField = field ? field : L"";
+    if (auto* control = source->m_pDataSourceControl) {
+        control->BindProp(site, TRUE);
+        control->BindColumns();
     }
-    if (!pDSCWnd) return;
-    COleControlSite* pDscSite = static_cast<CWnd*>(pDSCWnd)->m_pCtrlSite;
-    if (!pDscSite) return;
-    impl__EnableDSC_COleControlSite__UEAAXXZ(pDscSite);
-    tail.m_pDSCSiteOrRowSource = pDscSite;
-    tail.m_defdispid = dispid;
-    tail.m_dwType = vtProp;
-    pSite->m_strDataField = lpszFieldName ? lpszFieldName : L"";
-    DscBindPropSite(SiteDataSourceControl(pDscSite), pSite, TRUE);
-    DscBindColumns(SiteDataSourceControl(pDscSite));
 }
 
-// COleControlSite::BindProperty() — mfc140u 0x23c170.  The bound-property
-// list head is m_pBindings (+0xe0), whose nodes are 0x28-byte
-// CDataBoundProperty records (layout pinned in core/ole/CDataBoundProperty.cpp:
-// m_pClientSite +0x00, m_ctlid +0x08, m_dispid +0x0c, m_pDSCSite +0x10,
-// m_bIsDirty +0x1c, m_pNext +0x20).
-//   if (pWndDSC && dispid != DISPID_UNKNOWN (-1)) {
-//       node = new CDataBoundProperty(m_pBindings, dispid, 0);   // inlined ctor
-//       m_pBindings = node;
-//       node->m_pDSCSite = pWndDSC->m_pCtrlSite(CWnd+0xd0);
-//       node->m_pClientSite = this;
-//       node->m_pDSCSite->EnableDSC();                              // slot 0x178
-//       node->m_pDSCSite->m_pDataSourceControl(+0xd8)->BindProp(node, TRUE);  // slot 2
-//   } else {
-//       walk m_pBindings for the first node with (dispid == -1 || node->m_dispid
-//       == dispid) && (!pWndDSC || node->m_pDSCSite == pWndDSC->m_pCtrlSite);
-//       unlink it; if (node->m_pDSCSite && its m_pDataSourceControl)
-//           ->BindProp(node, FALSE);                                // slot 2
-//       operator delete(node, 0x28);
-//   }
 extern "C" void MS_ABI impl__BindProperty_COleControlSite__UEAAXJPEAVCWnd___Z(
-    void* pThis, long dispid, void* pDSCWnd) {
-    struct BoundPropertyNode {
-        COleControlSite* m_pClientSite;
-        WORD m_ctlid;
-        DISPID m_dispid;
-        COleControlSite* m_pDSCSite;
-        BOOL m_bOwnXferOut;
-        BOOL m_bIsDirty;
-        BoundPropertyNode* m_pNext;
-    };
-    static_assert(offsetof(BoundPropertyNode, m_ctlid) == 0x08, "CDataBoundProperty::m_ctlid");
-    static_assert(offsetof(BoundPropertyNode, m_dispid) == 0x0c, "CDataBoundProperty::m_dispid");
-    static_assert(offsetof(BoundPropertyNode, m_pDSCSite) == 0x10, "CDataBoundProperty::m_pDSCSite");
-    static_assert(offsetof(BoundPropertyNode, m_bIsDirty) == 0x1c, "CDataBoundProperty::m_bIsDirty");
-    static_assert(offsetof(BoundPropertyNode, m_pNext) == 0x20, "CDataBoundProperty::m_pNext");
-    static_assert(sizeof(BoundPropertyNode) == 0x28, "CDataBoundProperty size");
-
-    COleControlSite* pSite = static_cast<COleControlSite*>(pThis);
-    void*& head = pSite->m_pBindings;
-    CWnd* pWnd = static_cast<CWnd*>(pDSCWnd);
-    if (pWnd && dispid != -1) {
-        BoundPropertyNode* node = static_cast<BoundPropertyNode*>(impl___2_YAPEAX_K_Z(0x28));
-        if (!node) return;
-        node->m_ctlid = 0;
-        node->m_pDSCSite = nullptr;
-        node->m_bIsDirty = FALSE;
-        node->m_pNext = static_cast<BoundPropertyNode*>(head);
-        node->m_pClientSite = nullptr;
-        node->m_dispid = dispid;
-        head = node;
-        node->m_pDSCSite = pWnd->m_pCtrlSite;
-        node->m_pClientSite = pSite;
-        impl__EnableDSC_COleControlSite__UEAAXXZ(node->m_pDSCSite);
-        DscBindPropProperty(SiteDataSourceControl(node->m_pDSCSite), node, TRUE);
+    void* pThis, DISPID dispid, CWnd* window) {
+    auto* site = static_cast<COleControlSite*>(pThis);
+    auto* source = window ? window->m_pCtrlSite : nullptr;
+    if (window && !source) return;
+    if (source && dispid != DISPID_UNKNOWN) {
+        source->EnableDSC();
+        auto* node = new CDataBoundProperty(site->m_pBindings, dispid, 0);
+        site->m_pBindings = node;
+        node->SetClientSite(site);
+        node->m_pDSCSite = source;
+        if (source->m_pDataSourceControl) source->m_pDataSourceControl->BindProp(node, TRUE);
         return;
     }
-    BoundPropertyNode* prev = nullptr;
-    for (BoundPropertyNode* node = static_cast<BoundPropertyNode*>(head); node; node = node->m_pNext) {
-        if ((dispid == -1 || node->m_dispid == dispid) &&
-            (!pWnd || node->m_pDSCSite == pWnd->m_pCtrlSite)) {
-            if (prev) prev->m_pNext = node->m_pNext;
-            else head = node->m_pNext;
-            if (node->m_pDSCSite) {
-                void* pDsc = SiteDataSourceControl(node->m_pDSCSite);
-                if (pDsc) DscBindPropProperty(pDsc, node, FALSE);
-            }
-            impl___3_YAXPEAX_Z(node);
+    for (auto** link = &site->m_pBindings; *link; link = &(*link)->m_pNext) {
+        if ((dispid == DISPID_UNKNOWN || (*link)->m_dispid == dispid) &&
+            (!source || (*link)->m_pDSCSite == source)) {
+            RemoveBinding(*link);
             return;
         }
-        prev = node;
     }
 }
 
@@ -1005,28 +885,11 @@ extern "C" long MS_ABI impl__DoVerb_COleControlSite__UEAAJJPEAUtagMSG___Z(
     return pThis->m_pObject->DoVerb(nVerb, lpMsg, ControlClientSite(pThis), 0, parent, &pThis->m_rect);
 }
 
-// Symbol: ?EnableDSC@COleControlSite@@UEAAXXZ
-// Retail mfc140u.dll RVA 0x23c000 returns if the site's +0xd8 pointer is
-// already set; otherwise it allocates 0xb8 bytes, constructs
-// CDataSourceControl with the site when allocation succeeds, stores the
-// pointer, then calls Initialize even if allocation returned null. OpenMFC has
-// the CDataSourceControl constructor/destructor thunks, but no +0xd8 site
-// member, so SiteExtra holds the association. Its existing Initialize thunk is
-// still a stub; this reproduces EnableDSC's allocation/construction/dispatch
-// path without claiming the data-source initialization itself is implemented.
-// This wrapper also returns for a null pThis, whereas retail dereferences it.
 extern "C" void MS_ABI impl__EnableDSC_COleControlSite__UEAAXXZ(void* pThis) {
-    if (!pThis) return;
-    SiteExtra& extra = SiteExtraOf(static_cast<COleControlSite*>(pThis));
-    if (extra.dataSourceControl) return;
-
-    void* pDataSourceControl = impl___2_YAPEAX_K_Z(0xb8);
-    if (pDataSourceControl) {
-        impl___0CDataSourceControl__QEAA_PEAVCOleControlSite___Z(pDataSourceControl, pThis);
-        extra.dataSourceControl = pDataSourceControl;
-        static_cast<COleControlSite*>(pThis)->m_pDataSourceControl = pDataSourceControl;
-    }
-    impl__Initialize_CDataSourceControl__QEAAJXZ(pDataSourceControl);
+    auto* site = static_cast<COleControlSite*>(pThis);
+    if (!site || site->m_pDataSourceControl) return;
+    site->m_pDataSourceControl = new CDataSourceControl(site);
+    site->m_pDataSourceControl->Initialize();
 }
 
 // Symbol: ?FreezeEvents@COleControlSite@@QEAAXH@Z
@@ -1053,20 +916,18 @@ extern "C" void MS_ABI impl__GetControlInfo_COleControlSite__IEAAXXZ(COleControl
     pControl->Release();
 }
 
-// Symbol: ?GetCursor@COleControlSite@@IEAAJJPEAPEAUIUnknown@@PEAPEAX@Z
-// Not implemented.  Retail 0x23e8f0 (mfc140u.dll 0x2402f0) clears *ppReserved,
-// walks the bound-property list at +0xe0 for the node whose dispid (node+0x0c)
-// matches, and on a hit stores CDataBoundProperty::GetCursor() (0x23e880) into
-// *ppUnkCursor.  It returns 0 on every path, and on a miss it leaves
-// *ppUnkCursor untouched.  OpenMFC has no bound-property list, so the miss
-// path is the only one reachable; *ppUnkCursor is cleared here rather than
-// left undefined, which is the one deliberate departure from retail.
 extern "C" long MS_ABI impl__GetCursor_COleControlSite__IEAAJJPEAPEAUIUnknown__PEAPEAX_Z(
-    void* pThis, long dispid, IUnknown** ppUnkCursor, void** ppReserved) {
-    (void)pThis; (void)dispid;
-    if (ppReserved) *ppReserved = nullptr;   // retail clears this out-parameter first
-    if (ppUnkCursor) *ppUnkCursor = nullptr; // see the note above: retail does not
-    return S_OK;                             // retail returns 0 on every path
+    void* pThis, DISPID id, IUnknown** cursor, void** reserved) {
+    if (reserved) *reserved = nullptr;
+    if (!cursor) return E_POINTER;
+    auto* site = static_cast<COleControlSite*>(pThis);
+    for (auto* node = site->m_pBindings; node; node = node->GetNext()) {
+        if (node->m_dispid == id) {
+            *cursor = node->GetCursor();
+            break;
+        }
+    }
+    return S_OK;
 }
 
 // Symbol: ?GetDefBtnCode@COleControlSite@@QEAAKXZ
@@ -1733,14 +1594,8 @@ extern "C" long MS_ABI impl__DidEvent_XNotifyDBEvents_COleControlSite__UEAAJKKQE
     long hr = impl__FireEvent_XNotifyDBEvents_COleControlSite__QEAAJKKQEAUtagDBNOTIFYREASON__W4DSCSTATE___Z(
         pThisItf, dwEventWhat, cReasons, rgReasons, 7);
     if (hr < 0) return hr;
-    SiteDscView* pDsc = static_cast<SiteDscView*>(SiteDataSourceControl(pSite));
-    if (pDsc && (dwEventWhat & 0x80)) {
-        const DWORD saved = pDsc->m_bUpdateInProgress;
-        pDsc->m_bUpdateInProgress = 1;
-        impl__GetBoundClientRow_CDataSourceControl__QEAAJXZ(pDsc);
-        pDsc->m_bUpdateInProgress = saved;
-        DscUpdateControls(pDsc);
-    }
+    auto* source = pSite->m_pDataSourceControl;
+    if (source && (dwEventWhat & 0x80)) source->Refresh();
     return S_OK;
 }
 
@@ -1777,7 +1632,7 @@ extern "C" long MS_ABI impl__FailedToDo_XNotifyDBEvents_COleControlSite__UEAAJKK
 // (decoded from the jump ladder 0x240827..0x2408ea and its targets.)
 extern "C" long MS_ABI impl__FireEvent_XNotifyDBEvents_COleControlSite__QEAAJKKQEAUtagDBNOTIFYREASON__W4DSCSTATE___Z(
     void* pThisItf, unsigned long dwEventWhat, unsigned long cReasons, void* rgReasons, int dscState) {
-    if (!(dwEventWhat & 3) || cReasons == 0) return S_OK;
+    if (!(dwEventWhat & 3) || !rgReasons || cReasons == 0) return S_OK;
     for (unsigned long i = 0; i < cReasons; ++i) {
         const DWORD dwReason = *reinterpret_cast<const DWORD*>(
             static_cast<const BYTE*>(rgReasons) + static_cast<size_t>(i) * 0x38);
@@ -1818,18 +1673,12 @@ extern "C" long MS_ABI impl__GetContainer_XOleClientSite_COleControlSite__UEAAJP
     return SiteFromPart(pThisItf, 0x138)->GetContainer(reinterpret_cast<IOleContainer**>(ppContainer));
 }
 
-// Symbol: ?GetCursor@XBoundObjectSite@COleControlSite@@UEAAJJPEAPEAUICursor@@PEAPEAX@Z
-// COleControlSite::XBoundObjectSite::GetCursor() — retail 0x23e930 is the
-// module-state prologue followed by a straight forward of all three arguments
-// to COleControlSite::GetCursor (0x23e8f0) on the recovered site, returning
-// its HRESULT.  OpenMFC exports that protected helper as a stub of its own and
-// cannot recover the site here, so this is left as generated apart from the
-// return value: it has two out-parameters, so it reports E_FAIL rather than a
-// success it did not produce.
 extern "C" long MS_ABI impl__GetCursor_XBoundObjectSite_COleControlSite__UEAAJJPEAPEAUICursor__PEAPEAX_Z(
-    void* pThisItf, long lIndex, void** ppCursor, void** ppUnk) {
-    (void)pThisItf; (void)lIndex; (void)ppCursor; (void)ppUnk;
-    return E_FAIL;
+    void* pThisItf, DISPID id, void** cursor, void** reserved) {
+    auto* site = SiteFromPart(pThisItf, offsetof(COleControlSite, m_xBoundObjectSiteVftable));
+    SiteModuleStateGuard stateGuard(site->m_pModuleState);
+    return impl__GetCursor_COleControlSite__IEAAJJPEAPEAUIUnknown__PEAPEAX_Z(
+        site, id, reinterpret_cast<IUnknown**>(cursor), reserved);
 }
 
 extern "C" long MS_ABI impl__GetDC_XOleIPSite_COleControlSite__UEAAJPEBUtagRECT__KPEAPEAUHDC_____Z(
@@ -2090,11 +1939,12 @@ extern "C" long MS_ABI impl__OKToDo_XNotifyDBEvents_COleControlSite__UEAAJKKQEAU
     long hr = impl__FireEvent_XNotifyDBEvents_COleControlSite__QEAAJKKQEAUtagDBNOTIFYREASON__W4DSCSTATE___Z(
         pThisItf, dwEventWhat, cReasons, rgReasons, 1);
     if (hr < 0) return hr;
+    if (!cReasons || !rgReasons) return S_OK;
     const DWORD reason = *static_cast<const DWORD*>(rgReasons);
     if (reason == 0x1e || reason == 2 || reason == 3) return S_OK;
     if (!(dwEventWhat & 1) && reason != 1 && reason != 0x14) return S_OK;
-    void* pDsc = SiteDataSourceControl(pSite);
-    if (pDsc && (dwEventWhat & 1)) return DscUpdateCursor(pDsc);
+    auto* pDsc = pSite->m_pDataSourceControl;
+    if (pDsc && (dwEventWhat & 1)) return pDsc->UpdateCursor();
     return S_OK;
 }
 
@@ -2104,7 +1954,7 @@ extern "C" long MS_ABI impl__OnChanged_XPropertyNotifySink_COleControlSite__UEAA
     SiteModuleStateGuard stateGuard(pSite->m_pModuleState);
     COleControlSite& tail = *pSite;
     if (tail.m_bIgnoreNotify) return S_OK;
-    if (!SiteDataSourceControl(pSite)) {
+    if (!pSite->m_pDataSourceControl) {
         SiteEvent event = MakeSiteEvent(2, dispid);
         impl__OnEvent_COleControlSite__IEAAHPEAUAFX_EVENT___Z(pSite, &event);
         if (event.m_hResult != S_OK) return event.m_hResult;
@@ -2185,15 +2035,10 @@ extern "C" long MS_ABI impl__OnFieldChange_XRowsetNotify_COleControlSite__UEAAJP
     case 2: dscState = 6; break;
     case 3: dscState = 5; break;
     case 4: {
-        SiteDscView* pDsc = static_cast<SiteDscView*>(SiteDataSourceControl(pSite));
-        if (!pDsc) return S_OK;
+        auto* source = pSite->m_pDataSourceControl;
+        if (!source) return S_OK;
         dscState = 7;
-        if (pDsc->m_bUpdateInProgress == 0) {
-            pDsc->m_bUpdateInProgress = 1;
-            impl__GetBoundClientRow_CDataSourceControl__QEAAJXZ(pDsc);
-            pDsc->m_bUpdateInProgress = 0;
-            DscUpdateControls(pDsc);
-        }
+        source->Refresh(hRow);
         break;
     }
     default: break;
@@ -2288,7 +2133,7 @@ extern "C" long MS_ABI impl__OnRequestEdit_XPropertyNotifySink_COleControlSite__
     void* pThisItf, long dispid) {
     COleControlSite* pSite = SiteFromPart(pThisItf, 0x158);
     SiteModuleStateGuard stateGuard(pSite->m_pModuleState);
-    if (pSite->m_bIgnoreNotify || SiteDataSourceControl(pSite)) return S_OK;
+    if (pSite->m_bIgnoreNotify || pSite->m_pDataSourceControl) return S_OK;
     SiteEvent event = MakeSiteEvent(1, dispid);
     impl__OnEvent_COleControlSite__IEAAHPEAUAFX_EVENT___Z(pSite, &event);
     return event.m_hResult;
@@ -2333,21 +2178,13 @@ extern "C" long MS_ABI impl__OnRowChange_XRowsetNotify_COleControlSite__UEAAJPEA
     case 13: dscReason = 2; break;
     default: break;
     }
-    SiteDscView* pDsc = static_cast<SiteDscView*>(SiteDataSourceControl(pSite));
-    if (!pDsc) return S_OK;
+    auto* source = pSite->m_pDataSourceControl;
+    if (!source || !dscReason || source->m_bUpdateInProgress) return S_OK;
     if (dscReason == 2 && dscState == 4) {
-        DscUpdateCursor(pDsc);
-    } else {
-        if ((dscReason == 7 && cRows == 1) || (dscState == 6 && dscReason == 5)) {
-            DscUpdateCursor(pDsc);
-            *reinterpret_cast<unsigned __int64*>(pDsc->m_pRowset + kRowsetHRowOffset) = rghRows[0];
-            const DWORD saved = pDsc->m_bUpdateInProgress;
-            pDsc->m_bUpdateInProgress = 1;
-            impl__GetBoundClientRow_CDataSourceControl__QEAAJXZ(pDsc);
-            pDsc->m_bUpdateInProgress = saved;
-            if (saved == 0) DscUpdateControls(pDsc);
-        }
-        if (dscReason == 0) return S_OK;
+        source->UpdateCursor();
+    } else if (rghRows && ((dscReason == 7 && cRows == 1) ||
+                           (dscState == 6 && dscReason == 5 && cRows))) {
+        if (SUCCEEDED(source->UpdateCursor())) source->Refresh(rghRows[0]);
     }
     SiteEvent event = MakeSiteEvent(3, -1);
     event.m_nDSCState = dscState;
@@ -2356,23 +2193,13 @@ extern "C" long MS_ABI impl__OnRowChange_XRowsetNotify_COleControlSite__UEAAJPEA
     return event.m_hResult < 0 ? event.m_hResult : S_OK;
 }
 
-// COleControlSite::XRowsetNotify::OnRowsetChange() — mfc140u 0x240c60.  Under
-// the module-state scope it does nothing unless eReason == 0xe
-// (DBREASON_ROWSET_CHANGED) and the site has a CDataSourceControl (+0xd8);
-// then it throws AfxThrowInvalidArgException unless both dsc->m_pRowset (+0xa0)
-// and dsc->m_pDynamicAccessor (+0xa8) exist, and rebinds the ATL
-// CDynamicAccessor in place: the unexported ATL helpers at 0x2386ec and
-// 0x23892c (column-info fetch and bind), CoTaskMemFree/free of the accessor's
-// +0x28/+0x30/+0x10/+0x20 buffers, and a CoTaskMemAlloc'd, zeroed 0x40-byte-
-// per-column buffer at dsc+0x28 when the column count (dsc+0x20) changed.
-// Always returns S_OK.
-// STUB: needs an ATL OLE DB CDynamicAccessor implementation (0x2386ec/0x23892c);
-// OpenMFC's CDataSourceControl never builds m_pRowset/m_pDynamicAccessor.
 extern "C" long MS_ABI impl__OnRowsetChange_XRowsetNotify_COleControlSite__UEAAJPEAUIRowset__KKH_Z(
-    void* pThisItf, void* pRowset, unsigned long eReason, unsigned long eNotifyPhase,
-    int fIsRecoverable) {
-    (void)pThisItf; (void)pRowset; (void)eReason; (void)eNotifyPhase; (void)fIsRecoverable;
-    return 0;
+    void* part, void*, unsigned long reason, unsigned long, int) {
+    auto* site = SiteFromPart(part, offsetof(COleControlSite, m_xRowsetNotifyVftable));
+    SiteModuleStateGuard stateGuard(site->m_pModuleState);
+    if (reason == DBREASON_ROWSET_CHANGED && site->m_pDataSourceControl)
+        site->m_pDataSourceControl->RefreshColumns();
+    return S_OK;
 }
 
 // Symbol: ?OnShowWindow@XOleClientSite@COleControlSite@@UEAAJH@Z
@@ -2568,15 +2395,11 @@ extern "C" long MS_ABI impl__SyncAfter_XNotifyDBEvents_COleControlSite__UEAAJKKQ
     long hr = impl__FireEvent_XNotifyDBEvents_COleControlSite__QEAAJKKQEAUtagDBNOTIFYREASON__W4DSCSTATE___Z(
         pThisItf, dwEventWhat, cReasons, rgReasons, 6);
     if (hr < 0) return hr;
-    SiteDscView* pDsc = static_cast<SiteDscView*>(SiteDataSourceControl(pSite));
-    if (pDsc && pDsc->m_bUpdateInProgress == 0) {
+    auto* source = pSite->m_pDataSourceControl;
+    if (source && cReasons && rgReasons && !source->m_bUpdateInProgress) {
         const DWORD reason = *static_cast<const DWORD*>(rgReasons);
-        if (reason != 0x1e && reason != 0x1f && (dwEventWhat & 3) && reason != 2 && reason != 3) {
-            pDsc->m_bUpdateInProgress = 1;
-            impl__GetBoundClientRow_CDataSourceControl__QEAAJXZ(pDsc);
-            pDsc->m_bUpdateInProgress = 0;
-            DscUpdateControls(pDsc);
-        }
+        if (reason != 0x1e && reason != 0x1f && (dwEventWhat & 3) && reason != 2 && reason != 3)
+            source->Refresh();
     }
     return S_OK;
 }
@@ -2595,10 +2418,11 @@ extern "C" long MS_ABI impl__SyncBefore_XNotifyDBEvents_COleControlSite__UEAAJKK
     long hr = impl__FireEvent_XNotifyDBEvents_COleControlSite__QEAAJKKQEAUtagDBNOTIFYREASON__W4DSCSTATE___Z(
         pThisItf, dwEventWhat, cReasons, rgReasons, 3);
     if (hr < 0) return hr;
+    if (!cReasons || !rgReasons) return S_OK;
     const DWORD reason = *static_cast<const DWORD*>(rgReasons);
     if (reason == 2 || reason == 3 || reason == 0x14) {
-        void* pDsc = SiteDataSourceControl(pSite);
-        if (pDsc && (dwEventWhat & 0x80)) DscUpdateCursor(pDsc);
+        auto* pDsc = pSite->m_pDataSourceControl;
+        if (pDsc && (dwEventWhat & 0x80)) pDsc->UpdateCursor();
     }
     return S_OK;
 }
