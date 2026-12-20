@@ -17,28 +17,12 @@ namespace openmfc { namespace detail { namespace inetcore {
 std::unordered_map<HINTERNET, CInternetSession*> g_sessionMap;
 thread_local CString g_lastFileName;
 CString LocatorToString(const CGopherLocator* pLocator) {
-    if (!pLocator || !pLocator->m_lpBuffer || pLocator->m_dwBufferLength == 0) {
-        return CString();
-    }
-    return CString(reinterpret_cast<const wchar_t*>(pLocator->m_lpBuffer));
+    return pLocator ? pLocator->m_Locator : CString();
 }
 void FillLocator_Inetcore(CGopherLocator* pRet, const CString& locator) {
     if (!pRet) return;
-    if (pRet->m_lpBuffer) {
-        std::free(pRet->m_lpBuffer);
-        pRet->m_lpBuffer = nullptr;
-        pRet->m_dwBufferLength = 0;
-    }
-    new (pRet) CGopherLocator();
-    const wchar_t* psz = locator.GetString();
-    size_t chars = psz ? wcslen(psz) : 0;
-    pRet->m_dwBufferLength = static_cast<DWORD>((chars + 1) * sizeof(wchar_t));
-    pRet->m_lpBuffer = std::malloc(pRet->m_dwBufferLength);
-    if (pRet->m_lpBuffer) {
-        std::memcpy(pRet->m_lpBuffer, psz ? psz : L"", pRet->m_dwBufferLength);
-    } else {
-        pRet->m_dwBufferLength = 0;
-    }
+    pRet->m_Locator = locator;
+    pRet->m_dwBufferLength = static_cast<DWORD>(locator.GetLength());
 }
 CInternetSession* SessionForHandle(HINTERNET hInternet) {
     auto it = g_sessionMap.find(hInternet);
@@ -110,11 +94,12 @@ bool BuildGopherLocator(CString& out, const CString& host, INTERNET_PORT port,
     DWORD required = 0;
     std::vector<wchar_t> buffer;
     if (!GopherCreateLocatorW(safeHost, port ? port : INTERNET_DEFAULT_GOPHER_PORT,
-                              safeDisplay, safeSelector, gopherType, nullptr, &required)) {
+                              safeDisplay, safeSelector, gopherType, nullptr, &required) &&
+        ::GetLastError() != ERROR_INSUFFICIENT_BUFFER) {
         return false;
     }
     if (required == 0) return false;
-    buffer.assign(required, L'\0');
+    buffer.assign(static_cast<size_t>(required) + 1, L'\0');
     if (!GopherCreateLocatorW(safeHost, port ? port : INTERNET_DEFAULT_GOPHER_PORT,
                               safeDisplay, safeSelector, gopherType,
                               buffer.data(), &required)) {
@@ -136,10 +121,10 @@ CRuntimeClass* AFXAPI gb_CInternetFile() {
     return impl__GetThisClass_CStdioFile__SAPEAUCRuntimeClass__XZ();
 }
 OPENMFC_INET_USED CRuntimeClass g_classCInternetFile = {
-    "CInternetFile", 128, 0xFFFF, nullptr, gb_CInternetFile, nullptr, nullptr
+    "CInternetFile", sizeof(CInternetFile), 0xFFFF, nullptr, gb_CInternetFile, nullptr, nullptr
 };
 OPENMFC_INET_USED CRuntimeClass g_classCHttpFile = {
-    "CHttpFile", sizeof(CHttpFile), 0xFFFF, nullptr, nullptr, nullptr, nullptr
+    "CHttpFile", sizeof(CHttpFile), 0xFFFF, nullptr, [] { return &g_classCInternetFile; }, nullptr, nullptr
 };
 void openmfcConstructString(CString* pRet, const CString& value) {
     if (pRet) {

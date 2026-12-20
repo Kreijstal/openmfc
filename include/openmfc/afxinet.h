@@ -80,7 +80,7 @@ public:
                          DWORD dwFlags = INTERNET_FLAG_TRANSFER_ASCII,
                          const wchar_t* pstrHeaders = nullptr,
                          DWORD dwHeadersLength = 0);
-    void Close();
+    virtual void Close();
     int EnableStatusCallback(int bEnable = TRUE);
 
     // Query
@@ -110,14 +110,10 @@ public:
     static int GetServiceTypeFromHandle(HINTERNET hConnect);
 
 public:
-    HINTERNET m_hSession;
     DWORD_PTR m_dwContext;
-    DWORD m_dwAccessType;
-    CString m_strAgent;
-    int m_bCallbackEnabled;
-
-protected:
-    char _inetsession_padding[32];
+    HINTERNET m_hSession;
+    INTERNET_STATUS_CALLBACK m_pOldCallback;
+    BOOL m_bCallbackEnabled;
 };
 
 //=============================================================================
@@ -142,13 +138,10 @@ public:
 
 public:
     HINTERNET m_hConnection;
+    DWORD_PTR m_dwContext;
     CInternetSession* m_pSession;
     CString m_strServerName;
     INTERNET_PORT m_nPort;
-    DWORD_PTR m_dwContext;
-
-protected:
-    char _inetconn_padding[24];
 };
 
 //=============================================================================
@@ -191,23 +184,21 @@ public:
                             DWORD dwFlags = INTERNET_FLAG_EXISTING_CONNECT);
 
 public:
-    CString m_strServerName;  // duplicate? inherited has one too
-
-protected:
-    char _httpconn_padding[40];
+    CString m_strServerName;
 };
 
 //=============================================================================
 // CInternetFile - Base for internet-based files
 //=============================================================================
 class CInternetFile : public CStdioFile {
-    // Note: CStdioFile/CFile don't extend CObject in OpenMFC headers
-    // RTTI symbols provided manually in inetcore.cpp
 public:
     CInternetFile();
     CInternetFile(HINTERNET hFile, const wchar_t* pstrFileName,
-                  CInternetConnection* pConnection, int nErrorCode = 0);
-    virtual ~CInternetFile();
+                  CInternetConnection* pConnection, BOOL bReadMode = TRUE);
+    CInternetFile(HINTERNET hFile, HINTERNET hSession, const wchar_t* fileName,
+                  const wchar_t* server, DWORD_PTR context, BOOL readMode);
+    ~CInternetFile() override;
+    CRuntimeClass* GetRuntimeClass() const override;
 
     HINTERNET GetHandle() const { return m_hFile; }
     virtual ULONGLONG GetLength() const override;
@@ -226,9 +217,9 @@ public:
     int QueryOption(DWORD dwOption, void* lpBuffer, DWORD* pdwBufLen) const;
     int QueryOption(DWORD dwOption, DWORD& dwValue) const;
     int SetOption(DWORD dwOption, void* lpBuffer, DWORD dwBufLen, DWORD dwReserved = 0);
-    wchar_t* ReadString(wchar_t* pstr, UINT nMax);
-    int ReadString(CString& rString);
-    void WriteString(const wchar_t* pstr);
+    wchar_t* ReadString(wchar_t* pstr, UINT nMax) override;
+    int ReadString(CString& rString) override;
+    void WriteString(const wchar_t* pstr) override;
 
     // Internet-specific
     int SetReadBufferSize(UINT nReadSize);
@@ -236,10 +227,20 @@ public:
 
 public:
     HINTERNET m_hFile;
-    DWORD m_dwContext;
+    BOOL m_bReadMode;
+    DWORD_PTR m_dwContext;
+    HINTERNET m_hConnection;
+    CString m_strServerName;
+    UINT m_nWriteBufferSize = 0;
+    UINT m_nWriteBufferPos = 0;
+    BYTE* m_pbWriteBuffer = nullptr;
+    UINT m_nReadBufferSize = 0;
+    UINT m_nReadBufferPos = 0;
+    BYTE* m_pbReadBuffer = nullptr;
+    UINT m_nReadBufferBytes = 0;
 
-protected:
-    char _inetfile_padding[40];
+private:
+    void WriteAll(const BYTE* data, UINT count);
 };
 
 //=============================================================================
@@ -253,7 +254,10 @@ public:
     CHttpFile(HINTERNET hFile, HINTERNET hConnect,
               const wchar_t* pstrVerb, const wchar_t* pstrObjectName,
               CHttpConnection* pConnection);
-    virtual ~CHttpFile();
+    CHttpFile(HINTERNET hFile, HINTERNET hSession, const wchar_t* object,
+              const wchar_t* server, const wchar_t* verb, DWORD_PTR context);
+    ~CHttpFile() override;
+    CRuntimeClass* GetRuntimeClass() const override;
 
     // HTTP-specific operations
     int AddRequestHeaders(const wchar_t* pstrHeaders, DWORD dwFlags = HTTP_ADDREQ_FLAG_ADD_IF_NEW);
@@ -281,19 +285,11 @@ public:
     CString GetVerb() const;
     CString GetObject() const;
     CString GetObjectW() const;
-    CString GetFileURL() const;
+    virtual CString GetFileURL() const;
     DWORD ErrorDlg(CWnd* pParentWnd, DWORD dwError, DWORD dwFlags, void** ppvData);
-    void Close();
 
-public:
-    int m_bHttps;
-    CHttpConnection* m_pConnection;
-    CString m_strVerb;
     CString m_strObject;
-    HINTERNET m_hConnect;  // duplicate?
-
-protected:
-    char _httpfile_padding[40];
+    CString m_strVerb;
 };
 
 //=============================================================================
@@ -362,7 +358,7 @@ public:
     void Close();
 
 protected:
-    char _ftpconn_padding[32];
+    CString m_strServerName;
 };
 
 typedef CFtpConnection::CmdResponseType CmdResponseType;
@@ -385,37 +381,26 @@ public:
     CGopherFile* OpenFile(GOPHER_FIND_DATAW* pFindData,
                            const wchar_t* pstrLocator = nullptr,
                            DWORD_PTR dwContext = 1);
-    // MSVC-compatible CreateLocator overloads
-    CGopherLocator CreateLocator(const wchar_t* pstrDisplayString,
-                                  CGopherLocator* pLocator,
-                                  unsigned long dwContext);
-    static CGopherLocator CreateLocator(const wchar_t* pstrLocator);
-    static CGopherLocator CreateLocator(const wchar_t* pstrDisplayString,
-                                         CGopherLocator* pLocator1,
-                                         CGopherLocator* pLocator2,
-                                         unsigned long dwContext,
-                                         unsigned short nGopherType);
-    // Convenience overload
-    CGopherLocator CreateLocator(const wchar_t* pstrDisplayString,
-                                  const wchar_t* pstrSelectorString,
-                                  DWORD dwGopherType);
+    CGopherLocator CreateLocator(const wchar_t* display, const wchar_t* selector, DWORD type);
+    static CGopherLocator CreateLocator(const wchar_t* locator);
+    static CGopherLocator CreateLocator(const wchar_t* host, const wchar_t* display,
+                                        const wchar_t* selector, DWORD type,
+                                        INTERNET_PORT port = INTERNET_INVALID_PORT_NUMBER);
     static CString GetLocatorType(const CGopherLocator& refLocator);
     CFtpFileFind* CreateFileFind(CGopherLocator* pLocator = nullptr);
 
-protected:
-    char _gopherconn_padding[32];
 };
 
-//=============================================================================
-// CGopherLocator - minimal definition (needed for retval thunks)
-//=============================================================================
-class CGopherLocator {
+// Locators can contain embedded NULs. The locator API supplies a byte count.
+class CGopherLocator : public CObject {
 public:
-    CGopherLocator() : m_dwBufferLength(0), m_lpBuffer(nullptr) {}
-    ~CGopherLocator() { if (m_lpBuffer) free(m_lpBuffer); }
-    DWORD m_dwBufferLength;
-    void* m_lpBuffer;
-    char _gopherlocator_padding[16];
+    CGopherLocator() = default;
+    CGopherLocator(const wchar_t* locator, DWORD length);
+    CGopherLocator(const CGopherLocator& other)
+        : m_Locator(other.m_Locator), m_dwBufferLength(other.m_dwBufferLength) {}
+    operator const wchar_t*() const { return m_Locator.GetString(); }
+    CString m_Locator;
+    DWORD m_dwBufferLength = 0;
 };
 
 //=============================================================================
@@ -511,7 +496,14 @@ class CGopherFile : public CInternetFile {
 public:
     CGopherFile(HINTERNET hFile, CGopherLocator& refLocator,
                 CGopherConnection* pConnection);
-    virtual ~CGopherFile();
+    CGopherFile(HINTERNET file, HINTERNET session, const wchar_t* locator,
+                DWORD length, DWORD_PTR context);
+    ~CGopherFile() override;
+    CRuntimeClass* GetRuntimeClass() const override;
+    void Write(const void*, UINT) override;
+    void WriteString(const wchar_t*) override;
+
+    CGopherLocator m_Locator;
 };
 
 //=============================================================================

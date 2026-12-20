@@ -68,17 +68,17 @@ extern "C" int MS_ABI impl__GetCurrentDirectoryAsURL_CFtpConnection__QEBAHAEAV__
 }
 CFtpConnection::CFtpConnection(CInternetSession* pSession, HINTERNET hConnected,
                                  const wchar_t* pstrServer, DWORD_PTR dwContext)
-    : CInternetConnection(pSession, pstrServer, INTERNET_DEFAULT_FTP_PORT, dwContext)
+    : CInternetConnection(pSession, pstrServer, INTERNET_DEFAULT_FTP_PORT, dwContext),
+      m_strServerName(pstrServer)
 {
     m_hConnection = hConnected;
-    memset(_ftpconn_padding, 0, sizeof(_ftpconn_padding));
 }
 CFtpConnection::CFtpConnection(CInternetSession* pSession, const wchar_t* pstrServer,
                                  const wchar_t* pstrUserName, const wchar_t* pstrPassword,
                                  DWORD_PTR dwContext, INTERNET_PORT nPort, int bPassive)
-    : CInternetConnection(pSession, pstrServer, nPort, dwContext)
+    : CInternetConnection(pSession, pstrServer, nPort, dwContext),
+      m_strServerName(pstrServer)
 {
-    memset(_ftpconn_padding, 0, sizeof(_ftpconn_padding));
 
     if (m_pSession && m_pSession->GetHandle()) {
         m_hConnection = InternetConnectW(
@@ -188,9 +188,7 @@ CInternetFile* CFtpConnection::OpenFile(const wchar_t* pstrFileName,
     HINTERNET hFile = FtpOpenFileW(m_hConnection, pstrFileName, dwAccess, dwFlags, dwContext);
     if (!hFile) return nullptr;
 
-    CInternetFile* pFile = new CInternetFile();
-    pFile->m_hFile = hFile;
-    return pFile;
+    return new CInternetFile(hFile, pstrFileName, this, dwAccess == GENERIC_READ);
 }
 void CFtpConnection::Close() {
     if (m_hConnection) {
@@ -218,7 +216,7 @@ CInternetFile* CFtpConnection::Command(const wchar_t* pstrCommand, CmdResponseTy
         }
         return nullptr;
     }
-    return new CInternetFile(hResponse, nullptr, this, 0);
+    return new CInternetFile(hResponse, nullptr, this, TRUE);
 }
 int CFtpConnection::Command(const wchar_t* pstrCommand, DWORD dwCmdResponse,
                              DWORD_PTR dwContext) {

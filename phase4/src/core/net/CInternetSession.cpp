@@ -46,11 +46,8 @@ CInternetSession::CInternetSession(const wchar_t* pstrAgent,
                                     const wchar_t* pstrProxyName,
                                     const wchar_t* pstrProxyBypass,
                                     DWORD dwFlags)
-    : m_hSession(nullptr), m_dwContext(dwContext), m_dwAccessType(dwAccessType),
-      m_strAgent(pstrAgent ? pstrAgent : L"OpenMFC"), m_bCallbackEnabled(FALSE)
+    : m_dwContext(dwContext), m_hSession(nullptr), m_pOldCallback(nullptr), m_bCallbackEnabled(FALSE)
 {
-    memset(_inetsession_padding, 0, sizeof(_inetsession_padding));
-
     m_hSession = InternetOpenW(pstrAgent ? pstrAgent : L"OpenMFC",
                                 dwAccessType,
                                 pstrProxyName,
@@ -102,17 +99,11 @@ int CInternetSession::SetOption(DWORD dwOption, void* lpBuffer, DWORD dwBufLen) 
 int CInternetSession::EnableStatusCallback(int bEnable) {
     if (!m_hSession) return FALSE;
 
-    SetLastError(0);
-    INTERNET_STATUS_CALLBACK prev;
-    if (bEnable) {
-        prev = InternetSetStatusCallbackW(m_hSession, &WinInetStatusCallback);
-    } else {
-        prev = InternetSetStatusCallbackW(m_hSession, INTERNET_INVALID_STATUS_CALLBACK);
-    }
-
-    if (prev == INTERNET_INVALID_STATUS_CALLBACK && GetLastError() != 0) {
-        return FALSE;
-    }
+    if (!!m_bCallbackEnabled == !!bEnable) return TRUE;
+    auto previous = InternetSetStatusCallbackW(m_hSession,
+        bEnable ? &WinInetStatusCallback : m_pOldCallback);
+    if (previous == INTERNET_INVALID_STATUS_CALLBACK) return FALSE;
+    m_pOldCallback = bEnable ? previous : nullptr;
     m_bCallbackEnabled = bEnable;
     return TRUE;
 }
@@ -121,12 +112,22 @@ CStdioFile* CInternetSession::OpenURL(const wchar_t* pstrURL, DWORD_PTR dwContex
                                        DWORD dwHeadersLength) {
     HINTERNET hUrl = ::InternetOpenUrlW(m_hSession, pstrURL, pstrHeaders,
                                          dwHeadersLength, dwFlags, (DWORD_PTR)dwContext);
-    if (!hUrl) return nullptr;
-    CHttpFile* pFile = new CHttpFile(hUrl, nullptr, L"GET", pstrURL, nullptr);
-    return pFile;
+    if (!hUrl) AfxThrowInternetException(dwContext);
+    URL_COMPONENTSW parts = {};
+    parts.dwStructSize = sizeof(parts);
+    parts.dwHostNameLength = parts.dwUrlPathLength = parts.dwExtraInfoLength = 1;
+    ::InternetCrackUrlW(pstrURL, 0, 0, &parts);
+    CString host(parts.lpszHostName, parts.dwHostNameLength);
+    CString path(parts.lpszUrlPath, parts.dwUrlPathLength);
+    if (parts.dwExtraInfoLength) path += CString(parts.lpszExtraInfo, parts.dwExtraInfoLength);
+    if (parts.nScheme == INTERNET_SCHEME_GOPHER)
+        return new CGopherFile(hUrl, m_hSession, path, path.GetLength(), dwContext);
+    if (parts.nScheme == INTERNET_SCHEME_FTP)
+        return new CInternetFile(hUrl, m_hSession, path, host, dwContext, TRUE);
+    return new CHttpFile(hUrl, m_hSession, path, host, L"GET", dwContext);
 }
 DWORD CInternetSession::GetServiceType() const {
-    return m_dwAccessType;
+    return GetServiceTypeFromHandle(m_hSession);
 }
 int CInternetSession::GetServiceTypeFromHandle(HINTERNET hConnect) {
     if (!hConnect) return 0;
@@ -229,10 +230,9 @@ int CInternetSession::SetCookie(const wchar_t* pstrUrl, const wchar_t* pstrCooki
 }
 void CInternetSession::OnStatusCallback(DWORD_PTR dwContext, DWORD dwInternetStatus,
                                         void* lpvStatusInformation, DWORD dwStatusInformationLength) {
-    (void)dwContext;
-    (void)dwInternetStatus;
-    (void)lpvStatusInformation;
-    (void)dwStatusInformationLength;
+    if (m_pOldCallback && m_pOldCallback != &WinInetStatusCallback)
+        m_pOldCallback(m_hSession, dwContext, dwInternetStatus, lpvStatusInformation,
+                       dwStatusInformationLength);
 }
 CGopherConnection* CInternetSession::GetGopherConnection(const wchar_t* pstrServer,
                                                           const wchar_t* pstrUserName,

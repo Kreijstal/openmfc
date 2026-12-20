@@ -1258,21 +1258,6 @@ extern "C" int MS_ABI impl__ConnectHelper_CAsyncSocket__MEAAHPEBUsockaddr__H_Z(C
 extern "C" int MS_ABI impl__Create_CAsyncSocket__QEAAHIHJPEB_W_Z(CAsyncSocket* pThis, unsigned int p0, int p1, long p2, const wchar_t* p3) {
     return (int)pThis->Create(p0, p1, p2, p3);
 }
-// Symbol: ?CreateLocator@CGopherConnection@@QEAA?AVCGopherLocator@@PEB_W0K@Z
-// CGopherConnection::CreateLocator  [retval]
-extern "C" void MS_ABI impl__CreateLocator_CGopherConnection__QEAA_AVCGopherLocator__PEB_W0K_Z(CGopherConnection* pThis, CGopherLocator* __ret, const wchar_t* p0, CGopherLocator* p1, unsigned long p2) {
-    *__ret = pThis->CreateLocator(p0, p1, p2);
-}
-// Symbol: ?CreateLocator@CGopherConnection@@SA?AVCGopherLocator@@PEB_W@Z
-// Static: CGopherConnection::CreateLocator  [retval]
-extern "C" void MS_ABI impl__CreateLocator_CGopherConnection__SA_AVCGopherLocator__PEB_W_Z(CGopherLocator* __ret, const wchar_t* p0) {
-    *__ret = CGopherConnection::CreateLocator(p0);
-}
-// Symbol: ?CreateLocator@CGopherConnection@@SA?AVCGopherLocator@@PEB_W00KG@Z
-// Static: CGopherConnection::CreateLocator  [retval]
-extern "C" void MS_ABI impl__CreateLocator_CGopherConnection__SA_AVCGopherLocator__PEB_W00KG_Z(CGopherLocator* __ret, const wchar_t* p0, CGopherLocator* p1, CGopherLocator* p2, unsigned long p3, unsigned short p4) {
-    *__ret = CGopherConnection::CreateLocator(p0, p1, p2, p3, p4);
-}
 // Symbol: ?Detach@CAsyncSocket@@QEAA_KXZ
 // CAsyncSocket::Detach
 extern "C" unsigned __int64 MS_ABI impl__Detach_CAsyncSocket__QEAA_KXZ(CAsyncSocket* pThis) {

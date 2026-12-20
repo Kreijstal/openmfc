@@ -15,10 +15,7 @@ long long FileTimeToCTimeValue(const FILETIME& ft) {
     return static_cast<long long>(u.QuadPart / 10000000ULL) - 11644473600LL;
 }
 const wchar_t* LocatorString(const CGopherLocator* pLocator) {
-    if (!pLocator || !pLocator->m_lpBuffer || pLocator->m_dwBufferLength == 0) {
-        return L"";
-    }
-    return reinterpret_cast<const wchar_t*>(pLocator->m_lpBuffer);
+    return pLocator ? pLocator->m_Locator.GetString() : L"";
 }
 CString FinderName(const CFtpFileFind* pThis) {
     if (!pThis) return CString();
@@ -153,16 +150,7 @@ CString FormatGopherAttribute(const GOPHER_ATTRIBUTE_TYPE& attr) {
     return value;
 }
 void FillLocator_InetFilefindRtti(CGopherLocator* pRet, const CString& locator) {
-    new (pRet) CGopherLocator();
-    const wchar_t* psz = locator.GetString();
-    size_t chars = psz ? wcslen(psz) : 0;
-    pRet->m_dwBufferLength = static_cast<DWORD>((chars + 1) * sizeof(wchar_t));
-    pRet->m_lpBuffer = std::malloc(pRet->m_dwBufferLength);
-    if (pRet->m_lpBuffer) {
-        std::memcpy(pRet->m_lpBuffer, psz ? psz : L"", pRet->m_dwBufferLength);
-    } else {
-        pRet->m_dwBufferLength = 0;
-    }
+    new (pRet) CGopherLocator(locator.GetString(), static_cast<DWORD>(locator.GetLength()));
 }
 void CloseGopherFinder(CFtpFileFind* pThis) {
     if (!pThis) return;

@@ -11,7 +11,8 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / 'phase4/scripts'))
 import build_msvc
 
-CLIENTS = ('common_dialogs', 'docking_stubs', 'propertygrid_stubs', 'ribbon_stubs')
+SDK_CLIENTS = ('common_dialogs', 'internet_files')
+CLIENTS = SDK_CLIENTS + ('docking_stubs', 'propertygrid_stubs', 'ribbon_stubs')
 
 
 def main():
@@ -20,23 +21,23 @@ def main():
     parser.add_argument('--sdk', type=Path, help='msvc-wine SDK with ATL/MFC installed')
     parser.add_argument('--compiler', default='cl' if os.name == 'nt' else 'clang-cl')
     parser.add_argument('--client', choices=CLIENTS, action='append', help='run only the specified client')
-    parser.add_argument('--reference', action='store_true', help='run the common dialog client against mfc140u')
+    parser.add_argument('--reference', action='store_true', help='run SDK clients against mfc140u')
     args = parser.parse_args()
     out = args.build.resolve()
     out.mkdir(parents=True, exist_ok=True)
     sdk = args.sdk.resolve() if args.sdk else None
-    clients = args.client or (['common_dialogs'] if args.reference else CLIENTS)
-    if args.reference and clients != ['common_dialogs']:
-        parser.error('Only common_dialogs uses the Microsoft import library.')
+    clients = args.client or (SDK_CLIENTS if args.reference else CLIENTS)
+    if args.reference and set(clients) - set(SDK_CLIENTS):
+        parser.error('Only SDK clients can use the Microsoft import library.')
     if not args.reference and not (out / 'openmfc.dll').is_file():
         parser.error('Build the production DLL in --build first.')
 
     flags, libraries = build_msvc.compile_flags(sdk, args.compiler)
-    # No OpenMFC headers or forced includes. The dialog client gets its ABI
+    # No OpenMFC headers or forced includes. SDK clients get their ABI
     # declarations from the SDK and the other clients use GetProcAddress.
     flags = [flag for flag in flags if not flag.startswith(('/DOPENMFC', '/FI'))
              and flag not in ('/I' + str(ROOT / 'include'), '/I' + str(ROOT / 'phase4/src'))]
-    if sdk and 'common_dialogs' in clients:
+    if sdk and set(clients).intersection(SDK_CLIENTS):
         mfc = build_msvc.latest(sdk / 'VC/Tools/MSVC') / 'atlmfc'
         flags.append('/I' + str(mfc / 'include'))
         libraries.append(mfc / 'lib/x64')
@@ -64,7 +65,9 @@ def main():
         options = flags.copy()
         libs = ['kernel32.lib', 'user32.lib', 'gdi32.lib', 'comctl32.lib', 'comdlg32.lib',
                 'shell32.lib', 'ole32.lib', 'oleaut32.lib', 'uuid.lib', 'advapi32.lib']
-        if client == 'common_dialogs':
+        if client == 'internet_files':
+            libs.append('wininet.lib')
+        if client in SDK_CLIENTS:
             options.append('/D_AFXDLL')
             libs.extend(['mfc140u.lib' if args.reference else 'openmfc.lib', 'atls.lib'])
         print(f'Building and running {name}', flush=True)

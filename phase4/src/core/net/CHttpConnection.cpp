@@ -37,16 +37,16 @@ extern "C" CRuntimeClass* MS_ABI impl__GetThisClass_CHttpConnection__SAPEAUCRunt
 }
 CHttpConnection::CHttpConnection(CInternetSession* pSession, HINTERNET hConnected,
                                    const wchar_t* pstrServer, DWORD_PTR dwContext)
-    : CInternetConnection(pSession, pstrServer, INTERNET_DEFAULT_HTTP_PORT, dwContext)
+    : CInternetConnection(pSession, pstrServer, INTERNET_DEFAULT_HTTP_PORT, dwContext),
+      m_strServerName(pstrServer)
 {
     m_hConnection = hConnected;
-    memset(_httpconn_padding, 0, sizeof(_httpconn_padding));
 }
 CHttpConnection::CHttpConnection(CInternetSession* pSession, const wchar_t* pstrServer,
                                    INTERNET_PORT nPort, DWORD_PTR dwContext)
-    : CInternetConnection(pSession, pstrServer, nPort, dwContext)
+    : CInternetConnection(pSession, pstrServer, nPort, dwContext),
+      m_strServerName(pstrServer)
 {
-    memset(_httpconn_padding, 0, sizeof(_httpconn_padding));
 
     if (m_pSession && m_pSession->GetHandle()) {
         m_hConnection = InternetConnectW(
@@ -64,9 +64,9 @@ CHttpConnection::CHttpConnection(CInternetSession* pSession, const wchar_t* pstr
 CHttpConnection::CHttpConnection(CInternetSession* pSession, const wchar_t* pstrServer,
                                    INTERNET_PORT nPort, const wchar_t* pstrUserName,
                                    const wchar_t* pstrPassword, DWORD_PTR dwContext)
-    : CInternetConnection(pSession, pstrServer, nPort, dwContext)
+    : CInternetConnection(pSession, pstrServer, nPort, dwContext),
+      m_strServerName(pstrServer)
 {
-    memset(_httpconn_padding, 0, sizeof(_httpconn_padding));
 
     if (m_pSession && m_pSession->GetHandle()) {
         m_hConnection = InternetConnectW(
@@ -83,9 +83,9 @@ CHttpConnection::CHttpConnection(CInternetSession* pSession, const wchar_t* pstr
 }
 CHttpConnection::CHttpConnection(CInternetSession* pSession, const wchar_t* pstrServer,
                                    DWORD dwFlags, INTERNET_PORT nPort, DWORD_PTR dwContext)
-    : CInternetConnection(pSession, pstrServer, nPort, dwContext)
+    : CInternetConnection(pSession, pstrServer, nPort, dwContext),
+      m_strServerName(pstrServer)
 {
-    memset(_httpconn_padding, 0, sizeof(_httpconn_padding));
 
     if (m_pSession && m_pSession->GetHandle()) {
         m_hConnection = InternetConnectW(
@@ -104,9 +104,9 @@ CHttpConnection::CHttpConnection(CInternetSession* pSession, const wchar_t* pstr
                                    DWORD dwFlags, INTERNET_PORT nPort,
                                    const wchar_t* pstrUserName, const wchar_t* pstrPassword,
                                    DWORD_PTR dwContext)
-    : CInternetConnection(pSession, pstrServer, nPort, dwContext)
+    : CInternetConnection(pSession, pstrServer, nPort, dwContext),
+      m_strServerName(pstrServer)
 {
-    memset(_httpconn_padding, 0, sizeof(_httpconn_padding));
 
     if (m_pSession && m_pSession->GetHandle()) {
         m_hConnection = InternetConnectW(

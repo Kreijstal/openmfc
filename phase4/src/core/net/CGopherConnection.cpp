@@ -11,17 +11,21 @@ extern "C" void MS_ABI impl__AfxThrowInternetException__YAX_KK_Z(
 // Symbol: ?GetAttribute@CGopherConnection@@QEAAHAEAVCGopherLocator@@V?$CStringT@_WV?$StrTraitMFC_DLL@_WV?$ChTraitsCRT@_W@ATL@@@@@ATL@@AEAV34@@Z
 extern "C" int MS_ABI impl__GetAttribute_CGopherConnection__QEAAHAEAVCGopherLocator__V__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL__AEAV34__Z(
     CGopherConnection* pThis, CGopherLocator* pLocator, CString* pAttributeName, CString* pValue) {
-    (void)pThis;
-    if (!pLocator || !pValue) return FALSE;
-    const wchar_t* name = pAttributeName ? (const wchar_t*)*pAttributeName : nullptr;
-    if (name && (_wcsicmp(name, L"Length") == 0 || _wcsicmp(name, L"Size") == 0)) {
-        *pValue = L"0";
-    } else if (name && _wcsicmp(name, L"Type") == 0) {
-        *pValue = L"Unknown";
-    } else {
-        pValue->Empty();
+    if (!pThis || !pLocator || !pValue) return FALSE;
+    DWORD length = 0;
+    std::vector<wchar_t> text(1024);
+    for (;;) {
+        if (GopherGetAttributeW(pThis->m_hConnection, *pLocator,
+                pAttributeName ? pAttributeName->GetString() : nullptr,
+                reinterpret_cast<LPBYTE>(text.data()), static_cast<DWORD>(text.size()),
+                &length, nullptr, pThis->m_dwContext)) {
+            pValue->SetString(text.data(), static_cast<int>(wcsnlen(text.data(), text.size())));
+            return TRUE;
+        }
+        if (GetLastError() != ERROR_INSUFFICIENT_BUFFER || length >= INT_MAX ||
+            length < text.size()) return FALSE;
+        text.resize(static_cast<size_t>(length) + 1);
     }
-    return TRUE;
 }
 // Symbol: ?GetRuntimeClass@CGopherConnection@@UEBAPEAUCRuntimeClass@@XZ
 extern "C" CRuntimeClass* MS_ABI impl__GetRuntimeClass_CGopherConnection__UEBAPEAUCRuntimeClass__XZ(const CGopherConnection* pThis) {
@@ -58,7 +62,6 @@ CGopherConnection::CGopherConnection(CInternetSession* pSession, HINTERNET hConn
             dwContext
         );
     }
-    memset(_gopherconn_padding, 0, sizeof(_gopherconn_padding));
 }
 CGopherConnection::CGopherConnection(CInternetSession* pSession, const wchar_t* pstrServer,
                                       const wchar_t* pstrUserName, const wchar_t* pstrPassword,
@@ -76,7 +79,6 @@ CGopherConnection::CGopherConnection(CInternetSession* pSession, const wchar_t* 
             dwContext
         );
     }
-    memset(_gopherconn_padding, 0, sizeof(_gopherconn_padding));
 }
 CGopherConnection::~CGopherConnection() {}
 CGopherFile* CGopherConnection::OpenFile(GOPHER_FIND_DATAW* pFindData,
@@ -93,90 +95,24 @@ CGopherFile* CGopherConnection::OpenFile(GOPHER_FIND_DATAW* pFindData,
     FillLocator_Inetcore(&locatorValue, CString(locator));
     return new CGopherFile(hFile, locatorValue, this);
 }
-CGopherLocator CGopherConnection::CreateLocator(const wchar_t* pstrDisplayString,
-                                                 CGopherLocator* pLocator,
-                                                 unsigned long dwContext) {
-    (void)dwContext;
-    CGopherLocator loc;
-    CString display = pstrDisplayString ? pstrDisplayString : L"";
-    CString selector = LocatorToString(pLocator);
-    DWORD gopherType = GOPHER_TYPE_UNKNOWN;
-    if (pLocator && !selector.IsEmpty()) {
-        GopherGetLocatorTypeW(selector, &gopherType);
-    }
-
-    CString built;
-    if (BuildGopherLocator(built, m_strServerName, m_nPort, display, selector, gopherType)) {
-        FillLocator_Inetcore(&loc, built);
-        return loc;
-    }
-
-    CString locator = display;
-    if (!locator.IsEmpty() && !selector.IsEmpty()) locator += L"\t";
-    locator += selector;
-    FillLocator_Inetcore(&loc, locator);
-    return loc;
+CGopherLocator CGopherConnection::CreateLocator(const wchar_t* display, const wchar_t* selector,
+                                                 DWORD type) {
+    return CreateLocator(m_strServerName, display, selector, type, m_nPort);
 }
-CGopherLocator CGopherConnection::CreateLocator(const wchar_t* pstrLocator) {
-    CGopherLocator loc;
-    if (!pstrLocator) return loc;
-    FillLocator_Inetcore(&loc, pstrLocator ? pstrLocator : L"");
-    return loc;
+
+CGopherLocator CGopherConnection::CreateLocator(const wchar_t* locator) {
+    return CGopherLocator(locator, locator ? static_cast<DWORD>(wcslen(locator)) : 0);
 }
-CGopherLocator CGopherConnection::CreateLocator(const wchar_t* pstrDisplayString,
-                                                 CGopherLocator* pLocator1,
-                                                 CGopherLocator* pLocator2,
-                                                 unsigned long dwContext,
-                                                 unsigned short nGopherType) {
-    (void)dwContext;
-    CGopherLocator loc;
-    CString display = pstrDisplayString ? pstrDisplayString : L"";
-    CString left = LocatorToString(pLocator1);
-    CString right = LocatorToString(pLocator2);
 
-    CString selector;
-    if (!left.IsEmpty()) {
-        if (!selector.IsEmpty()) selector += L"\t";
-        selector += left;
-    }
-    if (!right.IsEmpty()) {
-        if (!selector.IsEmpty()) selector += L"\t";
-        selector += right;
-    }
-
-    CString built;
-    if (BuildGopherLocator(built, CString(), INTERNET_INVALID_PORT_NUMBER, display, selector, nGopherType)) {
-        FillLocator_Inetcore(&loc, built);
-        return loc;
-    }
-
-    CString locator = display;
-    if (!locator.IsEmpty() && !selector.IsEmpty()) locator += L"\t";
-    locator += selector;
-    AppendGopherType(locator, nGopherType);
-    FillLocator_Inetcore(&loc, locator);
-    return loc;
+CGopherLocator CGopherConnection::CreateLocator(const wchar_t* host, const wchar_t* display,
+                                                 const wchar_t* selector, DWORD type,
+                                                 INTERNET_PORT port) {
+    CString value;
+    if (!BuildGopherLocator(value, host, port, display, selector, type))
+        AfxThrowInternetException(0);
+    return CGopherLocator(value, static_cast<DWORD>(value.GetLength()));
 }
-CGopherLocator CGopherConnection::CreateLocator(const wchar_t* pstrDisplayString,
-                                                 const wchar_t* pstrSelectorString,
-                                                 DWORD dwGopherType) {
-    CGopherLocator loc;
-    CString display = pstrDisplayString ? pstrDisplayString : L"";
-    CString selector = pstrSelectorString ? pstrSelectorString : L"";
 
-    CString built;
-    if (BuildGopherLocator(built, m_strServerName, m_nPort, display, selector, dwGopherType)) {
-        FillLocator_Inetcore(&loc, built);
-        return loc;
-    }
-
-    CString locator = display;
-    if (!locator.IsEmpty() && !selector.IsEmpty()) locator += L"\t";
-    locator += selector;
-    AppendGopherType(locator, dwGopherType);
-    FillLocator_Inetcore(&loc, locator);
-    return loc;
-}
 CString CGopherConnection::GetLocatorType(const CGopherLocator& refLocator) {
     CString type = LocatorTypeFromApi(refLocator);
     if (!type.IsEmpty()) return type;
@@ -190,16 +126,6 @@ CFtpFileFind* CGopherConnection::CreateFileFind(CGopherLocator* pLocator) {
     return pFind;
 }
 
-// === Moved from ManualThunks.cpp ===
-// Retail control flow at RVA 0x2301c0 (mfc140u; ordinal-resolved, not in the
-// symbol map) substitutes this->context when the supplied context is 1, calls an
-// indirect five-argument function with (connection handle, locator buffer, view,
-// flags, context), constructs a CGopherFile on success, and calls
-// AfxThrowInternetException(context, 0) on failure. The call slot is not an IAT
-// import, so its target is not named here. OpenMFC uses GopherOpenFileW, as the
-// existing overload in this file does, and its declared CGopherFile constructor
-// rather than assuming retail's 0x98-byte object with a locator subobject at +0x80.
-// The current m_dwContext member is used instead of retail's different +0x10 offset.
 // Symbol: ?OpenFile@CGopherConnection@@QEAAPEAVCGopherFile@@AEAVCGopherLocator@@KPEB_W_K@Z
 extern "C" CGopherFile* MS_ABI impl__OpenFile_CGopherConnection__QEAAPEAVCGopherFile__AEAVCGopherLocator__KPEB_W_K_Z(
     CGopherConnection* pThis, CGopherLocator* pLocator, DWORD dwFlags,
@@ -208,7 +134,7 @@ extern "C" CGopherFile* MS_ABI impl__OpenFile_CGopherConnection__QEAAPEAVCGopher
 
     HINTERNET hFile = GopherOpenFileW(
         pThis->m_hConnection,
-        static_cast<const wchar_t*>(pLocator->m_lpBuffer),
+        pLocator->m_Locator.GetString(),
         pstrView,
         dwFlags,
         dwContext);

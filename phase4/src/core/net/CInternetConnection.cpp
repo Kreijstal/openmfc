@@ -16,10 +16,8 @@ extern "C" void MS_ABI impl__Close_CInternetConnection__UEAAXXZ(CInternetConnect
 }
 // Symbol: ?QueryOption@CInternetConnection@@QEBAHKPEAXPEAK@Z
 extern "C" int MS_ABI impl__QueryOption_CInternetConnection__QEBAHKPEAXPEAK_Z(
-    const CInternetConnection* pThis, unsigned long dwOption, void* lpBuffer, const unsigned long* pdwLenIn) {
-    if (!pdwLenIn) return FALSE;
-    unsigned long dwLen = *pdwLenIn;
-    return pThis->QueryOption(dwOption, lpBuffer, &dwLen);
+    const CInternetConnection* pThis, unsigned long dwOption, void* lpBuffer, unsigned long* length) {
+    return pThis->QueryOption(dwOption, lpBuffer, length);
 }
 // Symbol: ?QueryOption@CInternetConnection@@QEBAHKAEAK@Z
 extern "C" int MS_ABI impl__QueryOption_CInternetConnection__QEBAHKAEAK_Z(
@@ -44,10 +42,9 @@ CInternetConnection::CInternetConnection(CInternetSession* pSession,
                                            const wchar_t* pstrServer,
                                            INTERNET_PORT nPort,
                                            DWORD_PTR dwContext)
-    : m_hConnection(nullptr), m_pSession(pSession), m_strServerName(pstrServer),
-      m_nPort(nPort), m_dwContext(dwContext)
+    : m_hConnection(nullptr), m_dwContext(dwContext), m_pSession(pSession),
+      m_strServerName(pstrServer), m_nPort(nPort)
 {
-    memset(_inetconn_padding, 0, sizeof(_inetconn_padding));
 }
 CInternetConnection::~CInternetConnection() {
     Close();

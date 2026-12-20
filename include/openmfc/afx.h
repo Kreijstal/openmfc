@@ -767,9 +767,9 @@ public:
     virtual void Close() override;
     
     // String operations
-    wchar_t* ReadString(wchar_t* lpsz, UINT nMax);
-    int ReadString(CString& rString);
-    void WriteString(const wchar_t* lpsz);
+    virtual void WriteString(const wchar_t* lpsz);
+    virtual wchar_t* ReadString(wchar_t* lpsz, UINT nMax);
+    virtual int ReadString(CString& rString);
     
 protected:
     FILE* m_pStream;
