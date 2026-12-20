@@ -661,13 +661,8 @@ const DWORD kXPBorderAny    = 0x0f00;
 // SBPS_NOBORDERS (afxres.h); OnDrawStatusBarPaneBorder tests it literally.
 const unsigned int kXPStatusNoBorders = 0x0100;
 
-// Byte offsets into a CMFCDesktopAlertWndButton, taken from the shadow structs
-// this repo already pins: m_bHover / m_bClickStarted from CMFCButton
-// (phase4/src/detail/CMFCButtonSupport.h, S_Cmfcbutton) and m_bIsCaptionButton
-// from phase4/src/detail/CMFCDesktopAlertWndButtonSupport.h, where it is the
-// first member appended after the 2848-byte CMFCButton base.
-const std::ptrdiff_t kXPBtnHover           = 0x114;
-const std::ptrdiff_t kXPBtnClickStarted    = 0x11c;
+const std::ptrdiff_t kXPBtnHover = offsetof(CMFCButton, m_bPushed);
+const std::ptrdiff_t kXPBtnClickStarted = offsetof(CMFCButton, m_bHighlighted);
 const std::ptrdiff_t kXPAlertBtnIsCaption  = 2848;   // 0xb20
 
 // CWnd::m_hWnd.  Retail reads it at 0x40 -- e.g. the `mov 0x40(%r9),%rcx`
@@ -2532,8 +2527,8 @@ extern "C" void MS_ABI impl__OnDrawPopupWindowBorder_CMFCVisualManagerOfficeXP__
 // (the three compares are at 0x195f0c / 0x195f15 / 0x195f1e and every one of
 // them jumps to the same Draw3dRect at 0x195f37, so it is a plain OR.)
 // All three offsets are already pinned by shadow structs this repo carries:
-// +0x114 is CMFCButton::m_bHover and +0x11c CMFCButton::m_bClickStarted
-// (phase4/src/detail/CMFCButtonSupport.h), and +0xb20 == 2848 is
+// +0x114 is CMFCButton::m_bPushed and +0x11c CMFCButton::m_bHighlighted
+// and +0xb20 == 2848 is
 // CMFCDesktopAlertWndButton::m_bIsCaptionButton, the first member the derived
 // class appends after the 2848-byte CMFCButton base
 // (phase4/src/detail/CMFCDesktopAlertWndButtonSupport.h).  Member +0x138 is the
@@ -3546,8 +3541,8 @@ extern "C" void MS_ABI impl__OnDrawTearOffCaption_CMFCVisualManagerOfficeXP__MEA
 // the fill path the rect painted is the argument, not the mapped parent rect.
 // The two CWnd::FromHandle(hWndParent)->m_hWnd round trips (0x1b19f8 and
 // 0x1b1a18) just recover hWndParent, so they are folded away here.
-// +0x114 is CMFCButton::m_bHover and +0x11c CMFCButton::m_bClickStarted
-// (phase4/src/detail/CMFCButtonSupport.h); CWnd::m_hWnd is at +0x40.
+// +0x114 is CMFCButton::m_bPushed and +0x11c CMFCButton::m_bHighlighted
+// and CWnd::m_hWnd is at +0x40.
 // Retail dereferences pButton unconditionally; the null guards here are
 // OpenMFC's, and so is the ::GetParent == NULL guard (retail would fault in
 // CWnd::FromHandle's caller).

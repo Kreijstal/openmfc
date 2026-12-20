@@ -341,21 +341,6 @@ struct TooltipManagerState {
 } } }
 
 namespace openmfc { namespace detail { namespace mfccore {
-struct MFCButtonState {
-    HICON icon = nullptr;
-    HICON iconHot = nullptr;
-    COLORREF faceColor = RGB(240, 240, 240);
-    COLORREF textColor = RGB(0, 0, 0);
-    COLORREF textHotColor = RGB(0, 0, 0);
-    bool ownerDraw = false;
-    bool fullTextTooltip = false;
-    CString tooltip;
-    bool ownsIcon = false;
-    bool ownsHotIcon = false;
-};
-} } }
-
-namespace openmfc { namespace detail { namespace mfccore {
 struct TabEntry {
     CWnd* window = nullptr;
     std::wstring label;
@@ -477,9 +462,6 @@ namespace openmfc { namespace detail { namespace mfccore {
 extern thread_local std::unordered_map<const CTooltipManager*, TooltipManagerState> g_tooltipManagerStates;
 } } }
 namespace openmfc { namespace detail { namespace mfccore {
-extern thread_local std::unordered_map<const CMFCButton*, MFCButtonState> g_mfcButtonStates;
-} } }
-namespace openmfc { namespace detail { namespace mfccore {
 extern thread_local std::unordered_map<const CMenuHash*, MenuHashState> g_menuHashStates;
 } } }
 namespace openmfc { namespace detail { namespace mfccore {
@@ -535,14 +517,6 @@ void ClearToolBarButtons(ToolBarState& state);
 
 namespace openmfc { namespace detail { namespace mfccore {
 void ClearToolBarState(const CMFCToolBar* pToolBar);
-} } }
-
-namespace openmfc { namespace detail { namespace mfccore {
-MFCButtonState& EnsureMFCButtonState(const CMFCButton* pButton);
-} } }
-
-namespace openmfc { namespace detail { namespace mfccore {
-void RemoveMFCButtonState(const CMFCButton* pButton);
 } } }
 
 namespace openmfc { namespace detail { namespace mfccore {

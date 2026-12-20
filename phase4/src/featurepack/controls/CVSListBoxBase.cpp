@@ -126,6 +126,9 @@ BOOL CVSListBoxBase::AddButton(UINT image, const wchar_t* tip, WORD key, BYTE fl
     }
     const DWORD style = WS_CHILD | WS_VISIBLE | BS_FLAT | (button->image ? BS_BITMAP : BS_PUSHBUTTON);
     if (!button->CButton::Create(text, style, RECT{}, this, index + 2)) return FALSE;
+    button->m_nFlatStyle = 1;
+    button->m_bGrayDisabled = m_bGrayDisabledButtons;
+    button->m_bDrawFocus = FALSE;
     BITMAP bm{};
     if (button->image) {
         ::GetObjectW(button->image, sizeof(bm), &bm);

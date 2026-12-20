@@ -840,7 +840,7 @@ extern "C" int MS_ABI impl__OnEraseBkgnd_CMFCDesktopAlertDialog__IEAAHPEAVCDC___
 // +0xfc is CMFCButton::m_bDrawFocus by the member order of afxbutton.h:56-62
 // (m_nFlatStyle at +0xe8, right after the 0xe8-byte CButton, then
 // m_nAlignStyle, m_bRightImage, m_bTopImage, m_bTransparent, m_bDrawFocus);
-// detail/CMFCButtonSupport.h:83 places m_bDrawFocus at +0xfc as well.
+// CMFCButton::m_bDrawFocus is at +0xfc.
 // The icon statics are hidden because OnDraw paints their icons itself.
 // DEVIATION: CDialog::OnInitDialog is called through its exported thunk
 // rather than the vftable, deviation (1).

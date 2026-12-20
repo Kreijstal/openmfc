@@ -11,6 +11,69 @@
 } } while (0)
 
 namespace {
+struct ImageButton : CMFCButton {
+    int stages = 0;
+    void OnFillBackground(CDC* dc, const CRect& bounds) override {
+        stages = stages * 10 + 1;
+        CMFCButton::OnFillBackground(dc, bounds);
+    }
+    void OnDrawBorder(CDC* dc, CRect& bounds, UINT state) override {
+        stages = stages * 10 + 2;
+        CMFCButton::OnDrawBorder(dc, bounds, state);
+    }
+    void OnDraw(CDC* dc, const CRect& bounds, UINT state) override {
+        stages = stages * 10 + 3;
+        CMFCButton::OnDraw(dc, bounds, state);
+    }
+    void testImages() {
+        HBITMAP image = ::CreateBitmap(9, 8, 1, 32, nullptr);
+        CHECK(image != nullptr);
+        SetImage(image, FALSE, image, FALSE, image);
+        SetCheckedImage(image, FALSE, image, FALSE, image);
+        CHECK(m_Image.GetCount() == 1 && m_ImageHot.GetCount() == 1 && m_ImageDisabled.GetCount() == 1);
+        CHECK(m_ImageChecked.GetCount() == 1 && m_ImageCheckedHot.GetCount() == 1 && m_ImageCheckedDisabled.GetCount() == 1);
+        CHECK(m_sizeImage == CSize(9, 8));
+        CHECK(::DeleteObject(image));
+        CHECK(::GetObjectType(GetBitmap()) == OBJ_BITMAP);
+        ClearImages(TRUE);
+        CHECK(m_Image.GetCount() == 1 && m_ImageChecked.GetCount() == 0);
+        HICON icon = ::LoadIconW(nullptr, IDI_APPLICATION);
+        SetImage(icon, FALSE, nullptr, nullptr, TRUE);
+        CHECK(m_Image.GetCount() == 1 && m_sizeImage.cx > 0 && m_sizeImage.cy > 0);
+        CleanUp();
+        CHECK(m_Image.GetCount() == 0 && m_sizeImage == CSize(0, 0));
+    }
+};
+
+void testButton(CWnd& frame) {
+    ImageButton button;
+    CHECK(button.Create(L"Toggle", WS_CHILD | WS_VISIBLE | BS_AUTOCHECKBOX, CRect(0, 0, 110, 60), &frame, 543));
+    CHECK(button.IsCheckBox() && button.IsAutoCheck() && !button.IsChecked());
+    button.SetCheck(BST_CHECKED);
+    CHECK(button.GetCheck() == BST_CHECKED && button.IsChecked());
+    button.SetCheck(BST_UNCHECKED);
+    CHECK(!button.IsChecked());
+    button.testImages();
+    button.SetTooltip(L"Tooltip text");
+    CHECK(button.GetToolTipCtrl().GetSafeHwnd());
+    button.SetTooltip(nullptr);
+    auto size = button.SizeToContent(TRUE);
+    CHECK(size.cx > 0 && size.cy > 0);
+    HDC dc = ::GetDC(button.GetSafeHwnd());
+    DRAWITEMSTRUCT draw{};
+    draw.hDC = dc;
+    draw.CtlType = ODT_BUTTON;
+    draw.CtlID = 543;
+    draw.hwndItem = button.GetSafeHwnd();
+    draw.itemAction = ODA_DRAWENTIRE;
+    ::GetClientRect(draw.hwndItem, &draw.rcItem);
+    button.stages = 0;
+    button.CMFCButton::DrawItem(&draw);
+    CHECK(button.stages == 123);
+    ::ReleaseDC(draw.hwndItem, dc);
+    CHECK(button.DestroyWindow());
+}
+
 struct EditableList : CVSListBox {
     bool allowRemoval = false;
     int up = -1, down = -1, renamed = -1, added = -1;
@@ -112,6 +175,7 @@ int main() {
     CWnd frame;
     CHECK(frame.CreateEx(0, L"STATIC", L"Parent", WS_POPUP | WS_VISIBLE,
                          CRect(0, 0, 320, 200), nullptr, 0));
+    testButton(frame);
     testEditableList(frame);
     testListInstance(frame);
     std::puts("Feature pack controls tests passed");

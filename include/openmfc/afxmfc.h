@@ -1501,6 +1501,51 @@ public:
     CMFCButton();
     virtual ~CMFCButton();
 
+    // CButton::Create and DrawItem occupy slots 91 and 92.
+    virtual BOOL Create(const wchar_t* caption, DWORD style, const RECT& rect, CWnd* parent, UINT id);
+    virtual void DrawItem(DRAWITEMSTRUCT* item);
+    BOOL PreTranslateMessage(MSG* message) override;
+    HRESULT get_accState(VARIANT child, VARIANT* state) override;
+    BOOL PreCreateWindow(CREATESTRUCTW& create) override;
+    void PreSubclassWindow() override;
+    static const AFX_MSGMAP* AFXAPI GetThisMessageMap();
+    const AFX_MSGMAP* GetMessageMap() const override;
+    LRESULT OnSetImage(WPARAM type, LPARAM image);
+    LRESULT OnGetImage(WPARAM type, LPARAM);
+    LRESULT OnSetCheck(WPARAM checked, LPARAM);
+    LRESULT OnGetCheck(WPARAM, LPARAM);
+    LRESULT OnSetFont(WPARAM font, LPARAM redraw);
+    LRESULT OnGetFont(WPARAM, LPARAM);
+    LRESULT OnInitControl(WPARAM size, LPARAM data);
+    LRESULT OnCancelMode(WPARAM, LPARAM);
+    void OnDestroy();
+    void OnEnable(BOOL enable);
+    void OnKillFocus(CWnd* next);
+    void OnTimer(UINT_PTR id);
+    void OnSize(UINT type, int cx, int cy);
+    BOOL OnSetCursor(CWnd* wnd, UINT hit, UINT message);
+    BOOL OnEraseBkgnd(CDC*) { return TRUE; }
+    void OnLButtonDown(UINT flags, CPoint point);
+    void OnLButtonUp(UINT flags, CPoint point);
+    void OnLButtonDblClk(UINT flags, CPoint point);
+    void OnMouseMove(UINT flags, CPoint point);
+    void InitStyle(DWORD style);
+    void UncheckRadioButtonsInGroup();
+    BOOL CheckNextPrevRadioButton(BOOL next);
+    BOOL OnChildNotify(UINT message, WPARAM wp, LPARAM lp, LRESULT* result) override;
+    virtual void CleanUp();
+    virtual CSize SizeToContent(BOOL calcOnly = FALSE);
+    virtual void OnDrawParentBackground(CDC* dc, CRect rect);
+    virtual void OnFillBackground(CDC* dc, const CRect& rect);
+    virtual void OnDrawBorder(CDC* dc, CRect& rect, UINT state);
+    virtual void OnDrawFocusRect(CDC* dc, const CRect& rect);
+    virtual void OnDraw(CDC* dc, const CRect& rect, UINT state);
+    virtual void OnDrawText(CDC* dc, const CRect& rect, const CString& text, UINT flags, UINT state);
+    virtual CFont* SelectFont(CDC* dc);
+    virtual int GetImageHorzMargin() const { return 10; }
+    virtual int GetVertMargin() const { return 5; }
+
+    void ClearImages(BOOL checked);
     void SetImage(HICON hIcon, BOOL bAutoDestroy = TRUE, HICON hIconHot = nullptr, BOOL bAlphaBlend = FALSE);
     void SetFaceColor(COLORREF crFace, BOOL bRedraw = TRUE);
     void SetTextColor(COLORREF crText);
@@ -1509,9 +1554,45 @@ public:
     void EnableFullTextTooltip(BOOL bEnable = TRUE);
     void SetTooltip(const wchar_t* lpszToolTipText);
 
-protected:
-    char _mfcbutton_padding[64];
+    int m_nFlatStyle = 0;
+    int m_nAlignStyle = 2;
+    BOOL m_bRightImage = FALSE;
+    BOOL m_bTopImage = FALSE;
+    BOOL m_bTransparent = FALSE;
+    BOOL m_bDrawFocus = TRUE;
+    BOOL m_bHighlightChecked = TRUE;
+    BOOL m_bGrayDisabled = TRUE;
+    BOOL m_bResponseOnButtonDown = FALSE;
+    BOOL m_bDontUseWinXPTheme = FALSE;
+    BOOL m_bWasDblClk = FALSE;
+    BOOL m_bPushed = FALSE;
+    BOOL m_bClickedInside = FALSE;
+    BOOL m_bHighlighted = FALSE;
+    BOOL m_bCaptured = FALSE;
+    BOOL m_bHover = FALSE;
+    BOOL m_bChecked = FALSE;
+    BOOL m_bCheckButton = FALSE;
+    BOOL m_bRadioButton = FALSE;
+    BOOL m_bAutoCheck = FALSE;
+    BOOL m_bAutoDestroyImage = FALSE;
+    BOOL m_bFullTextTooltip = FALSE;
+    BOOL m_bDelayFullTextTooltipSet = FALSE;
+    int m_nAutoRepeatTimeDelay = 0;
+    CSize m_sizeImage{};
+    CSize m_sizePushOffset{2, 2};
+    CMFCToolBarImages m_images[6];
+    int m_nStdImageId = -1;
+    int m_nStdImageDisabledId = -1;
+    int m_stdImageState = 0;
+    CToolTipCtrl* m_pToolTip = nullptr;
+    HFONT m_hFont = nullptr;
+    HCURSOR m_hCursor = nullptr;
+    COLORREF m_clrRegular = CLR_INVALID;
+    COLORREF m_clrHover = CLR_INVALID;
+    COLORREF m_clrFace = CLR_INVALID;
 };
+static_assert(sizeof(CMFCButton) == 0xb20);
+static_assert(offsetof(CMFCButton, m_images) == 0x158);
 
 //=============================================================================
 // CMFCPopupMenu - Feature Pack popup menu
@@ -1933,9 +2014,7 @@ protected:
     CRect m_resizeDrag{};
     CRect m_resizeBounds{};
     CScrollBar m_wndScrollWnd;
-    struct TabButton : CMFCButton {
-        char _padding[0xb20 - sizeof(CMFCButton)]{};
-    } m_buttons[5];
+    struct TabButton : CMFCButton {} m_buttons[5];
     static_assert(sizeof(TabButton) == 0xb20);
     ResizeMode m_resizeMode = RESIZE_NO;
     CList<HWND, HWND> m_lstButtons;
@@ -2797,7 +2876,6 @@ protected:
 class CMFCDesktopAlertWnd : public CWnd {
 public: CMFCDesktopAlertWnd() {} char _pad[16]; };
 class CMFCDesktopAlertWndButton : public CMFCButton {
-    char _buttonTail[0xb20 - sizeof(CMFCButton)]{};
 public:
     BOOL m_bIsCaptionButton = FALSE;
     BOOL m_bIsCloseButton = FALSE;

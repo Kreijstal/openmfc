@@ -42,11 +42,7 @@
 // m_bFullTextTooltip, +0x140 m_bDelayFullTextTooltipSet, +0x148 m_sizeImage,
 // +0x150 m_sizePushOffset.  The retail body of
 // ?EnableFullTextTooltip@CMFCButton@@ (entry 0x1ec00, mfc140u) is exactly
-// "store edx to +0x13c and +0x140", which confirms that pair.  NOTE: the
-// names detail/CMFCButtonSupport.h (S_Cmfcbutton) gives several of these
-// offsets differ (+0xf8 m_bMenuFont, +0x124 m_bHighlighted, +0x13c/+0x140
-// m_bDrawFocusA/B); only the offsets are relied on here, the names used are
-// the shipping header's.
+// "store edx to +0x13c and +0x140", which confirms that pair.
 //
 // ---------------------------------------------------------------------------
 // vptr

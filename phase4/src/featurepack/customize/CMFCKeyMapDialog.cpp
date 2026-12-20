@@ -242,13 +242,8 @@ static_assert(offsetof(CMFCToolBarButton, m_nID) == 0x24, "OnInsertItem / OnSelc
 static_assert(offsetof(CMFCToolBarButton, m_strText) == 0x38, "OnInsertItem / OnPrintItem: +0x38");
 static_assert(offsetof(CMFCToolBarButton, m_strTextCustom) == 0x40, "OnInsertItem: +0x40");
 
-// CMFCButton members the retail OnInitDialog writes directly (public in
-// afxbutton.h: m_nFlatStyle is the first member after the 0xe8-byte CButton,
-// m_bDrawFocus the sixth).  featurepack/controls/CMFCButton.cpp reads the same
-// two words through S_Cmfcbutton (declared in detail/CMFCButtonSupport.h, which
-// names +0xe8 "m_nStyle" and +0xfc m_bDrawFocus).
-constexpr std::size_t kOffButtonFlatStyle = 0xe8;
-constexpr std::size_t kOffButtonDrawFocus = 0xfc;
+constexpr std::size_t kOffButtonFlatStyle = offsetof(CMFCButton, m_nFlatStyle);
+constexpr std::size_t kOffButtonDrawFocus = offsetof(CMFCButton, m_bDrawFocus);
 constexpr int kButtonStyleFlat = 1;             // CMFCButton::BUTTONSTYLE_FLAT
 
 // Resource IDs (afxribbonres.h, 14.51 SDK).

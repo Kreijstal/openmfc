@@ -36,10 +36,7 @@
 // tests +0x108 (m_bResponseOnButtonDown), sets +0x114/+0x118/+0x11c
 // (m_bPushed / m_bClickiedInside / m_bHighlighted), sets +0x120 (m_bCaptured)
 // after ::SetCapture, and reads +0x144 (m_nAutoRepeatTimeDelay) before
-// ::SetTimer(0xec0d).  NOTE: the names in detail/CMFCButtonSupport.h
-// (S_Cmfcbutton) for +0x10c..+0x124 do NOT match these (it calls +0x10c
-// m_bTransparent, +0x110 m_bPushed and +0x114 m_bHover); only the offsets
-// below are relied on here.
+// ::SetTimer(0xec0d).
 //
 // ---------------------------------------------------------------------------
 // vptr and virtual calls

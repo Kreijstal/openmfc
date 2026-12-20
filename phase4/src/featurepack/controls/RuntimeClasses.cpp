@@ -121,9 +121,8 @@ MFC_TOOLBARS_DESC(CMFCColorBar, 5384, 0x00000001, &classCMFCPopupMenuBar);
 extern CRuntimeClass classCMFCPopupMenu;
 POPUPMENU_BUTTON_DESC(CMFCColorPopupMenu, 11992, 0xFFFF, &classCMFCPopupMenu);
 POPUPMENU_BUTTON_DESC(CMFCDropDownListBox, 6640, 0xFFFF, &classCMFCPopupMenu);
-POPUPMENU_BUTTON_DESC(CMFCButton, 2848, 0xFFFF, &CButton::classCButton);
-POPUPMENU_BUTTON_DESC(CMFCColorButton, 3016, 0xFFFF, &classCMFCButton);
-POPUPMENU_BUTTON_DESC(CMFCLinkCtrl, 2880, 0xFFFF, &classCMFCButton);
+POPUPMENU_BUTTON_DESC(CMFCColorButton, 3016, 0xFFFF, &CMFCButton::classCMFCButton);
+POPUPMENU_BUTTON_DESC(CMFCLinkCtrl, 2880, 0xFFFF, &CMFCButton::classCMFCButton);
 #undef POPUPMENU_BUTTON_DESC
 
 #define POPUPMENU_BUTTON_GETTERS(Cls, GetThisSym, GetRtSym) \
@@ -335,9 +334,12 @@ POPUPMENU_BUTTON_GETTERS(CMFCDropDownListBox,
            impl__GetRuntimeClass_CMFCDropDownListBox__UEBAPEAUCRuntimeClass__XZ)
 // Symbol: ?GetThisClass@CMFCButton@@SAPEAUCRuntimeClass@@XZ
 // Symbol: ?GetRuntimeClass@CMFCButton@@UEBAPEAUCRuntimeClass@@XZ
-POPUPMENU_BUTTON_GETTERS(CMFCButton,
-           impl__GetThisClass_CMFCButton__SAPEAUCRuntimeClass__XZ,
-           impl__GetRuntimeClass_CMFCButton__UEBAPEAUCRuntimeClass__XZ)
+extern "C" CRuntimeClass* MS_ABI impl__GetThisClass_CMFCButton__SAPEAUCRuntimeClass__XZ() {
+    return CMFCButton::GetThisClass();
+}
+extern "C" CRuntimeClass* MS_ABI impl__GetRuntimeClass_CMFCButton__UEBAPEAUCRuntimeClass__XZ(const void*) {
+    return CMFCButton::GetThisClass();
+}
 // Symbol: ?GetThisClass@CMFCColorButton@@SAPEAUCRuntimeClass@@XZ
 // Symbol: ?GetRuntimeClass@CMFCColorButton@@UEBAPEAUCRuntimeClass@@XZ
 POPUPMENU_BUTTON_GETTERS(CMFCColorButton,

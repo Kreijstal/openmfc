@@ -182,7 +182,6 @@ thread_local std::unordered_map<const CMFCPopupMenuBar*, PopupMenuBarState> g_po
 thread_local std::unordered_map<const CMFCToolBarMenuButton*, MenuButtonState> g_menuButtonStates;
 thread_local std::unordered_map<const CContextMenuManager*, ContextMenuState> g_contextMenuStates;
 thread_local std::unordered_map<const CTooltipManager*, TooltipManagerState> g_tooltipManagerStates;
-thread_local std::unordered_map<const CMFCButton*, MFCButtonState> g_mfcButtonStates;
 thread_local std::unordered_map<const CMenuHash*, MenuHashState> g_menuHashStates;
 thread_local std::unordered_map<const CMFCBaseTabCtrl*, TabCtrlState> g_tabCtrlStates;
 std::unordered_map<const CWinAppEx*, WinAppExState> g_winAppExStates;
@@ -222,20 +221,6 @@ void ClearToolBarState(const CMFCToolBar* pToolBar) {
     if (it == g_toolBarStates.end()) return;
     ClearToolBarButtons(it->second);
     g_toolBarStates.erase(it);
-}
-MFCButtonState& EnsureMFCButtonState(const CMFCButton* pButton) {
-    return g_mfcButtonStates[pButton];
-}
-void RemoveMFCButtonState(const CMFCButton* pButton) {
-    auto it = g_mfcButtonStates.find(pButton);
-    if (it == g_mfcButtonStates.end()) return;
-    if (it->second.icon && it->second.ownsIcon) {
-        ::DestroyIcon(it->second.icon);
-    }
-    if (it->second.iconHot && it->second.ownsHotIcon) {
-        ::DestroyIcon(it->second.iconHot);
-    }
-    g_mfcButtonStates.erase(it);
 }
 TabCtrlState& EnsureTabCtrlState(const CMFCBaseTabCtrl* pCtrl) {
     return g_tabCtrlStates[pCtrl];

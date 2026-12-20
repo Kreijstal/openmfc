@@ -17,9 +17,12 @@
     extern "C" const AFX_MSGMAP* MS_ABI GTMSym() { return &class##Cls##_msgmap; }
 // Symbol: ?GetMessageMap@CMFCButton@@MEBAPEBUAFX_MSGMAP@@XZ
 // Symbol: ?GetThisMessageMap@CMFCButton@@KAPEBUAFX_MSGMAP@@XZ
-DEF_MM(CMFCButton,
-       impl__GetMessageMap_CMFCButton__MEBAPEBUAFX_MSGMAP__XZ,
-       impl__GetThisMessageMap_CMFCButton__KAPEBUAFX_MSGMAP__XZ)
+extern "C" const AFX_MSGMAP* MS_ABI impl__GetMessageMap_CMFCButton__MEBAPEBUAFX_MSGMAP__XZ(const void*) {
+    return CMFCButton::GetThisMessageMap();
+}
+extern "C" const AFX_MSGMAP* MS_ABI impl__GetThisMessageMap_CMFCButton__KAPEBUAFX_MSGMAP__XZ() {
+    return CMFCButton::GetThisMessageMap();
+}
 // Symbol: ?GetMessageMap@CMFCCaptionBar@@MEBAPEBUAFX_MSGMAP@@XZ
 // Symbol: ?GetThisMessageMap@CMFCCaptionBar@@KAPEBUAFX_MSGMAP@@XZ
 DEF_MM(CMFCCaptionBar,
