@@ -761,6 +761,11 @@ void PlaceElement(CMFCRibbonBaseElement* element, CDC* dc, RECT bounds) {
     }
 }
 
+extern "C" void MS_ABI impl__OnDrawBorder_CMFCRibbonButton__UEAAXPEAVCDC___Z(CMFCRibbonButton*, CDC*);
+extern "C" COLORREF MS_ABI impl__OnFillBackground_CMFCRibbonButton__UEAAKPEAVCDC___Z(CMFCRibbonButton*, CDC*);
+extern "C" void MS_ABI impl__OnDrawBorder_CMFCRibbonMainPanelButton__MEAAXPEAVCDC___Z(CMFCRibbonButton*, CDC*);
+extern "C" COLORREF MS_ABI impl__OnFillBackground_CMFCRibbonMainPanelButton__MEAAKPEAVCDC___Z(CMFCRibbonButton*, CDC*);
+
 void DrawElement(CMFCRibbonBaseElement* element, CDC* dc) {
     HDC hdc = dc ? dc->GetSafeHdc() : nullptr;
     RECT rect = Rect(element);
@@ -819,7 +824,17 @@ void DrawElement(CMFCRibbonBaseElement* element, CDC* dc) {
         return;
     }
     const auto& state = State(element);
-    if (state.bIsHighlighted || state.bIsPressed || state.bIsChecked) {
+    COLORREF textColor = CLR_INVALID;
+    if (KindOf(element) == OwnKind::Button) {
+        auto* button = static_cast<CMFCRibbonButton*>(element);
+        if (IsKindOf(element, "CMFCRibbonMainPanelButton")) {
+            textColor = impl__OnFillBackground_CMFCRibbonMainPanelButton__MEAAKPEAVCDC___Z(button, dc);
+            impl__OnDrawBorder_CMFCRibbonMainPanelButton__MEAAXPEAVCDC___Z(button, dc);
+        } else {
+            textColor = impl__OnFillBackground_CMFCRibbonButton__UEAAKPEAVCDC___Z(button, dc);
+            impl__OnDrawBorder_CMFCRibbonButton__UEAAXPEAVCDC___Z(button, dc);
+        }
+    } else if (state.bIsHighlighted || state.bIsPressed || state.bIsChecked) {
         ::FillRect(hdc, &rect, ::GetSysColorBrush(COLOR_3DLIGHT));
         ::FrameRect(hdc, &rect, ::GetSysColorBrush(COLOR_3DSHADOW));
     }
@@ -840,7 +855,8 @@ void DrawElement(CMFCRibbonBaseElement* element, CDC* dc) {
     }
     const auto text = element->GetText();
     const int mode = ::SetBkMode(hdc, TRANSPARENT);
-    const COLORREF color = ::SetTextColor(hdc, ::GetSysColor(state.bIsDisabled ? COLOR_GRAYTEXT : COLOR_BTNTEXT));
+    if (textColor == CLR_INVALID) textColor = ::GetSysColor(state.bIsDisabled ? COLOR_GRAYTEXT : COLOR_BTNTEXT);
+    const COLORREF color = ::SetTextColor(hdc, textColor);
     const UINT align = DT_VCENTER | DT_SINGLELINE | DT_END_ELLIPSIS;
     if (KindOf(element) == OwnKind::Button && static_cast<CMFCRibbonButton*>(element)->ShowsDescription() &&
         !element->Description().IsEmpty()) {

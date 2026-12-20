@@ -8,8 +8,6 @@
 
 using openmfc::ribbon_bar::CaptionButton;
 
-extern "C" void MS_ABI impl__OnDrawRibbonCaptionButton_CMFCVisualManager__UEAAXPEAVCDC__PEAVCMFCRibbonCaptionButton___Z(
-    CMFCVisualManager* pThis, CDC* pDC, CMFCRibbonCaptionButton* pButton);
 
 CMFCRibbonCaptionButton::CMFCRibbonCaptionButton() { memset(_pad, 0, sizeof(_pad)); }
 CMFCRibbonCaptionButton::~CMFCRibbonCaptionButton() {}
@@ -31,18 +29,17 @@ extern "C" CSize* MS_ABI impl__GetRegularSize_CMFCRibbonCaptionButton__MEAA_AVCS
     return pRet;
 }
 
-// Retail RVA 0xd7ce0 (mfc140u) obtains the visual manager and dispatches its
-// vtable slot +0x4d0 with (pDC, this). The project's C++ GetInstance method has no
-// impl__ thunk, so use the published pointer; unlike retail's internal accessor
-// (RVA 0x9774, mfc140u), this does not create a manager when that pointer is null.
 // Symbol: ?OnDraw@CMFCRibbonCaptionButton@@MEAAXPEAVCDC@@@Z
 extern "C" void MS_ABI impl__OnDraw_CMFCRibbonCaptionButton__MEAAXPEAVCDC___Z(
     CMFCRibbonCaptionButton* pThis, CDC* pDC) {
-    CMFCVisualManager* manager = static_cast<CMFCVisualManager*>(
-        impl__m_pVisManager_CMFCVisualManager__1PEAV1_EA);
+    if (!pThis || !pDC) return;
+    auto* manager = CMFCVisualManager::GetInstance();
     if (!manager) return;
-    impl__OnDrawRibbonCaptionButton_CMFCVisualManager__UEAAXPEAVCDC__PEAVCMFCRibbonCaptionButton___Z(
-        manager, pDC, pThis);
+    if (openmfc::ribbon_side::IsOwnObject(manager)) manager->OnDrawRibbonCaptionButton(pDC, pThis);
+    else {
+        using Draw = void (*)(void*, CDC*, CMFCRibbonCaptionButton*);
+        openmfc::ribbon_side::VSlot<Draw>(manager, 0x4d0)(manager, pDC, pThis);
+    }
 }
 
 void CaptionButton::Click() {

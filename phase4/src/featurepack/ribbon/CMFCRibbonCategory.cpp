@@ -720,40 +720,6 @@ extern "C" void* MS_ABI impl___0CMFCRibbonCategory__IEAA_PEAVCMFCRibbonBar__PEB_
     category->CommonInit(bar, name, smallResource, large, smallSize, largeSize);
     return category;
 }
-//=============================================================================
-// CMFCRibbonCategory — remaining exports.
-//
-// Every body below was decoded from the retail mfc140 export (ordinal -> RVA
-// -> objdump); the RVA is cited on each one.  Two facts shape the whole block:
-//
-//  * The retail category carries far more state than the clean-room class —
-//    the bodies below reference members out past +0xb00.  The ones that
-//    matter here are
-//    the panel CArray (m_arPanels at +0x7a0 — its data pointer at +0x7a8 and
-//    its size at +0x7b0), the parent ribbon bar (m_pParentRibbonBar at
-//    +0x760), the category rect (m_rect at +0xc0), the per-child rect
-//    (+0x7c..+0x88), the horizontal scroll offset (m_nScrollOffset at
-//    +0x758), the two embedded scroll buttons (m_ScrollLeft at +0x268 and
-//    m_ScrollRight at +0x4e0) plus the parent menu bar (m_pParentMenuBar at
-//    +0x768), the embedded tab element (m_Tab at +0xd8), the base class's
-//    CAccessibilityData block (+0x40), the two CMFCToolBarImages lists
-//    (m_SmallImages at +0x7d0 and m_LargeImages at +0x968, each with its
-//    image size at +0x68 into it, i.e. +0x838 / +0x9d0), the collapse-order
-//    CArray (m_arCollapseOrder at +0x778) and the non-visible element CArray
-//    (m_arElements at +0xb00, data +0xb08 / size +0xb10).  OpenMFC's clean-room
-//    CMFCRibbonCategory declares only m_strName plus a 64-byte opaque pad, so
-//    NONE of those members exists here.
-//  * The one thing OpenMFC does model is the panel list, kept in the
-//    ribbon_state side table (see detail/RibbonState.h and AddPanel above).
-//    Wherever retail only needs m_arPanels, the body is transcribed in full
-//    against that side table; everywhere else the function is left a
-//    documented no-op rather than a guess.
-//
-// Where retail has a branch for "no parent ribbon bar" or "no image size",
-// that branch is the only reachable state in OpenMFC and is called out as
-// such.  Deviations from retail are named explicitly.
-//=============================================================================
-
 namespace {
 
 // m_strName is protected and the exported entry points are free functions.
@@ -1334,26 +1300,9 @@ extern "C" void MS_ABI impl__SetKeys_CMFCRibbonCategory__QEAAXPEB_W_Z(
         rs::State(tab).keys = lpszKeys ? lpszKeys : L"";
 }
 
-// CMFCRibbonCategory::SetName(LPCTSTR) — the retail image on this host is
-// the ANSI mfc140.dll, so what was disassembled is this export's char twin,
-// ?SetName@CMFCRibbonCategory@@QEAAXPEBD@Z at RVA 0xf01c0 (the Unicode export
-// carries no RVA here):
-//   m_strName = lpszName ? lpszName : _T("");     (+0xd0)
-//   CString strKeys;
-//   for (int i = 0; i < m_strName.GetLength(); i++)
-//       if (m_strName[i] == _T('&')) {
-//           m_strName.Delete(i, 1);
-//           if (i < m_strName.GetLength()) strKeys += m_strName[i];
-//       }
-//   m_Tab.SetKeys(strKeys);   // virtual at vtable+0x180 of the tab at +0xd8
-// The name half is transcribed exactly, including the in-place '&' stripping.
-// Deviation: the embedded tab element at +0xd8 has no clean-room member, so
-// the collected key tips are computed and then dropped (SetKeys above is a
-// no-op for the same reason).
 // Symbol: ?SetName@CMFCRibbonCategory@@QEAAXPEB_W@Z
 extern "C" void MS_ABI impl__SetName_CMFCRibbonCategory__QEAAXPEB_W_Z(
-    CMFCRibbonCategory* pThis, const wchar_t* lpszName)
-{
+    CMFCRibbonCategory* pThis, const wchar_t* lpszName) {
     if (!pThis) return;
 
     CString strName(lpszName ? lpszName : L"");

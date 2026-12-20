@@ -747,8 +747,31 @@ void CheckPreview(void* bar, void* active) {
     CHECK(!field<void*>(bar, 0xb20) && count(bar) == 2);
 }
 
+void CheckRibbonSystemMenu(void* bar, HWND owner) {
+    alignas(8) BYTE manager[0xc0]{};
+    CHECK(method<void*(void*)>("??0CContextMenuManager@@QEAA@XZ")(manager) == manager);
+    auto active = method<void*()>("?GetSafeActivePopupMenu@CMFCPopupMenu@@SAPEAV1@XZ");
+    auto count = method<int(void*)>("?GetMenuItemCount@CMFCPopupMenu@@QEBAHXZ");
+    auto show = method<void(void*, const POINT*)>("?ShowSysMenu@CMFCRibbonBar@@IEAAXAEBVCPoint@@@Z");
+    auto system = ::GetSystemMenu(owner, FALSE);
+    CHECK(system);
+    const POINT point{60, 75};
+    show(bar, &point);
+    auto* popup = active();
+    CHECK(popup && count(popup) > 0);
+    CHECK(::GetMenuDefaultItem(system, FALSE, 0) == SC_CLOSE);
+    CHECK(::GetMenuState(system, SC_MINIMIZE, MF_BYCOMMAND) == static_cast<UINT>(-1));
+    CHECK(::GetMenuState(system, SC_RESTORE, MF_BYCOMMAND) & MF_GRAYED);
+    auto window = field<HWND>(popup, 0x40);
+    CHECK(window && ::IsWindow(window));
+    ::SendMessageW(window, WM_CLOSE, 0, 0);
+    CHECK(!::IsWindow(window));
+    CHECK(::IsMenu(system));
+    method<void(void*)>("??1CContextMenuManager@@UEAA@XZ")(manager);
+}
+
 void CheckRibbonWindow() {
-    HWND owner = ::CreateWindowW(L"STATIC", L"Ribbon owner", WS_POPUP, 10, 10, 520, 200,
+    HWND owner = ::CreateWindowW(L"STATIC", L"Ribbon owner", WS_POPUP | WS_SYSMENU | WS_MAXIMIZEBOX, 10, 10, 520, 200,
                                  nullptr, nullptr, nullptr, nullptr);
     CHECK(owner);
     auto* parent = method<void*(HWND)>("?FromHandle@CWnd@@SAPEAV1@PEAUHWND__@@@Z")(owner);
@@ -814,6 +837,7 @@ void CheckRibbonWindow() {
     ::SendMessageW(window, WM_LBUTTONUP, 0, point);
     CHECK(::PeekMessageW(&command, owner, WM_COMMAND, WM_COMMAND, PM_REMOVE) && command.wParam == 1273);
     CheckPreview(bar, next);
+    CheckRibbonSystemMenu(bar, owner);
     method<void(void*)>("?ForceRecalcLayout@CMFCRibbonBar@@QEAAXXZ")(bar);
     CHECK(hit(bar, {2, 3}, FALSE, FALSE) == tab);
     CHECK(::MoveWindow(window, 0, 0, 200, 150, FALSE));

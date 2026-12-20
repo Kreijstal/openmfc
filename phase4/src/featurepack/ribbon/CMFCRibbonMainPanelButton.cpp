@@ -6,19 +6,15 @@
 #include "detail/RibbonMainPanel.h"
 
 using openmfc::ribbon_bar::MainPanelButton;
+namespace rs = openmfc::ribbon_side;
 extern "C" CMFCRibbonPanel* MS_ABI impl__GetParentPanel_CMFCRibbonBaseElement__UEBAPEAVCMFCRibbonPanel__XZ(
     CMFCRibbonBaseElement*);
 
-extern "C" int MS_ABI impl__IsKindOf_CObject__QEBAHPEBUCRuntimeClass___Z(
-    const CObject* pThis, const CRuntimeClass* pClass);
 extern "C" CRuntimeClass* MS_ABI impl__GetThisClass_CMFCRibbonMainPanel__SAPEAUCRuntimeClass__XZ();
-extern "C" void* impl__m_pVisManager_CMFCVisualManager__1PEAV1_EA;
 extern "C" void MS_ABI impl__OnDrawBorder_CMFCRibbonButton__UEAAXPEAVCDC___Z(
     CMFCRibbonButton* pThis, CDC* pDC);
 extern "C" unsigned long MS_ABI impl__OnFillBackground_CMFCRibbonButton__UEAAKPEAVCDC___Z(
     CMFCRibbonButton* pThis, CDC* pDC);
-extern "C" void MS_ABI impl__OnDrawRibbonMainPanelButtonBorder_CMFCVisualManager__UEAAXPEAVCDC__PEAVCMFCRibbonButton___Z(
-    CMFCVisualManager* pThis, CDC* pDC, CMFCRibbonButton* pButton);
 extern "C" unsigned long MS_ABI impl__OnFillRibbonMainPanelButton_CMFCVisualManager__UEAAKPEAVCDC__PEAVCMFCRibbonButton___Z(
     CMFCVisualManager* pThis, CDC* pDC, CMFCRibbonButton* pButton);
 
@@ -52,63 +48,32 @@ extern "C" CObject* MS_ABI impl__CreateObject_CMFCRibbonMainPanelButton__SAPEAVC
     return new MainPanelButton;
 }
 
-// Retail mfc140u RVA 0x110dc0 obtains GetParentPanel through vtable +0x270,
-// checks that panel with CObject::IsKindOf(CMFCRibbonMainPanel), and on that
-// path draws via visual-manager slot +0x4a8. Otherwise it calls the
-// CMFCRibbonButton base implementation (RVA 0xe8720, mfc140u). The OpenMFC
-// CMFCVisualManager declaration omits OnFillRibbonMainPanelButton, so its local
-// vtable cannot safely use retail's +0x4a8 slot. Use the available visual-
-// manager thunk instead; the thunk dispatches the declared local
-// OnDrawRibbonMainPanelButtonBorder method rather than a retail-layout slot.
-// OpenMFC's class declarations do not wire the specialized visual-manager
-// overrides into this local vtable, so subclass-specific retail dispatch is
-// not reproduced. This reads OpenMFC's manager mirror (not retail's lazy
-// GetInstance helper), so a null mirror falls through to the base thunk.
-// That existing OpenMFC base thunk is an approximation: retail's base entry
-// at RVA 0xe8720 (mfc140u) saves/clears/restores the state word at +0x148 and
-// calls visual-manager slot +0x490; the OpenMFC thunk instead calls its locally
-// declared OnDrawRibbonButtonBorder path without those state transitions.
 // Symbol: ?OnDrawBorder@CMFCRibbonMainPanelButton@@MEAAXPEAVCDC@@@Z
 extern "C" void MS_ABI impl__OnDrawBorder_CMFCRibbonMainPanelButton__MEAAXPEAVCDC___Z(
-    void* pThis, void* pDC) {
-    if (IsMainPanel(pThis)) {
-        auto* pManager = static_cast<CMFCVisualManager*>(
-            impl__m_pVisManager_CMFCVisualManager__1PEAV1_EA);
-        if (pManager != nullptr) {
-            impl__OnDrawRibbonMainPanelButtonBorder_CMFCVisualManager__UEAAXPEAVCDC__PEAVCMFCRibbonButton___Z(
-                pManager, static_cast<CDC*>(pDC), static_cast<CMFCRibbonButton*>(pThis));
-            return;
-        }
+    CMFCRibbonButton* pThis, CDC* pDC) {
+    if (!pThis || !pDC) return;
+    if (!IsMainPanel(pThis)) {
+        impl__OnDrawBorder_CMFCRibbonButton__UEAAXPEAVCDC___Z(pThis, pDC);
+        return;
     }
-    impl__OnDrawBorder_CMFCRibbonButton__UEAAXPEAVCDC___Z(
-        static_cast<CMFCRibbonButton*>(pThis), static_cast<CDC*>(pDC));
+    auto* manager = CMFCVisualManager::GetInstance();
+    if (!manager) return;
+    if (rs::IsOwnObject(manager)) manager->OnDrawRibbonMainPanelButtonBorder(pDC, pThis);
+    else rs::VSlot<void (*)(void*, CDC*, CMFCRibbonButton*)>(manager, 0x4a8)(manager, pDC, pThis);
 }
 
-// Retail ANSI twin RVA 0x111ad0 (mfc140.dll) has the body corresponding to
-// this export; the --u map does not resolve it. It follows the same panel
-// check as OnDrawBorder and calls visual-manager slot +0x4a0 on that path,
-// otherwise calling CMFCRibbonButton::OnFillBackground (RVA 0xe92a0,
-// mfc140.dll). Since OpenMFC's local vtable omits OnFillRibbonMainPanelButton,
-// call its available base thunk instead of using retail's +0x4a0 slot; that
-// does not dispatch a visual-manager subclass override. This uses OpenMFC's
-// manager mirror rather than retail's lazy GetInstance helper, so a null mirror
-// falls through to the button base-color thunk. That existing OpenMFC base
-// thunk simply returns FeaturePackBackgroundColor; retail's base entry at RVA
-// 0xe92a0 (mfc140.dll) saves/clears/restores the state word at +0x148 and calls
-// visual-manager slot +0x480.
 // Symbol: ?OnFillBackground@CMFCRibbonMainPanelButton@@MEAAKPEAVCDC@@@Z
 extern "C" unsigned long MS_ABI impl__OnFillBackground_CMFCRibbonMainPanelButton__MEAAKPEAVCDC___Z(
-    void* pThis, void* pDC) {
-    if (IsMainPanel(pThis)) {
-        auto* pManager = static_cast<CMFCVisualManager*>(
-            impl__m_pVisManager_CMFCVisualManager__1PEAV1_EA);
-        if (pManager != nullptr) {
-            return impl__OnFillRibbonMainPanelButton_CMFCVisualManager__UEAAKPEAVCDC__PEAVCMFCRibbonButton___Z(
-                pManager, static_cast<CDC*>(pDC), static_cast<CMFCRibbonButton*>(pThis));
-        }
-    }
-    return impl__OnFillBackground_CMFCRibbonButton__UEAAKPEAVCDC___Z(
-        static_cast<CMFCRibbonButton*>(pThis), static_cast<CDC*>(pDC));
+    CMFCRibbonButton* pThis, CDC* pDC) {
+    if (!pThis || !pDC) return CLR_INVALID;
+    if (!IsMainPanel(pThis))
+        return impl__OnFillBackground_CMFCRibbonButton__UEAAKPEAVCDC___Z(pThis, pDC);
+    auto* manager = CMFCVisualManager::GetInstance();
+    if (!manager) return CLR_INVALID;
+    if (rs::IsOwnObject(manager))
+        return impl__OnFillRibbonMainPanelButton_CMFCVisualManager__UEAAKPEAVCDC__PEAVCMFCRibbonButton___Z(
+            manager, pDC, pThis);
+    return rs::VSlot<COLORREF (*)(void*, CDC*, CMFCRibbonButton*)>(manager, 0x4a0)(manager, pDC, pThis);
 }
 
 // Symbol: ??0CMFCRibbonMainPanelButton@@QEAA@XZ

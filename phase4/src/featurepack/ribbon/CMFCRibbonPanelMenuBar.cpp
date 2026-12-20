@@ -399,7 +399,6 @@ extern "C" CMFCRibbonBar* MS_ABI impl__GetTopLevelRibbonBar_CMFCRibbonBaseElemen
 extern "C" void MS_ABI impl__GetMenuItems_CMFCRibbonGallery__IEAAXAEAV__CArray_PEAVCMFCRibbonBaseElement__PEAV1____Z(
     CMFCRibbonGallery* pThis, CArray<CMFCRibbonBaseElement*, CMFCRibbonBaseElement*>& arButtons);
 extern "C" void* MS_ABI impl___0CMFCRibbonCmdUI__QEAA_XZ(void* pThis);
-extern "C" void* impl__m_pVisManager_CMFCVisualManager__1PEAV1_EA;             // 0x1803be3c0 (mfc140u)
 extern "C" void MS_ABI impl__OnFillRibbonQuickAccessToolBarPopup_CMFCVisualManager__UEAAXPEAVCDC__PEAVCMFCRibbonPanelMenuBar__VCRect___Z(
     CMFCVisualManager* pThis, CDC* pDC, void* pMenuBar, CRect rect);
 

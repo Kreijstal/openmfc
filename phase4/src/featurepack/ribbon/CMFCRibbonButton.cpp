@@ -9,6 +9,7 @@
 #include "detail/MfccoreSupport.h"
 #include "detail/RibbonPanelSupport.h"
 #include "detail/RibbonDrawSupport.h"
+#include "detail/RibbonInput.h"
 
 namespace rs = openmfc::ribbon_side;
 
@@ -200,24 +201,41 @@ extern "C" void MS_ABI impl__OnDraw_CMFCRibbonButton__UEAAXPEAVCDC___Z(CMFCRibbo
     if (!pThis || !pDC || !pDC->GetSafeHdc()) return;
     rs::DrawElement(pThis, pDC);
 }
+
+extern "C" COLORREF MS_ABI impl__OnFillRibbonButton_CMFCVisualManager__UEAAKPEAVCDC__PEAVCMFCRibbonButton___Z(
+    CMFCVisualManager*, CDC*, CMFCRibbonButton*);
+
+namespace {
+// A split button can open its menu while the primary command is disabled.
+struct MenuButtonAppearance {
+    BOOL& disabled;
+    BOOL saved;
+    explicit MenuButtonAppearance(CMFCRibbonButton* button)
+        : disabled(rs::State(button).bIsDisabled), saved(disabled) {
+        if (saved && rs::HasMenu(button)) disabled = FALSE;
+    }
+    ~MenuButtonAppearance() { disabled = saved; }
+};
+} // namespace
+
 // Symbol: ?OnDrawBorder@CMFCRibbonButton@@UEAAXPEAVCDC@@@Z
 extern "C" void MS_ABI impl__OnDrawBorder_CMFCRibbonButton__UEAAXPEAVCDC___Z(CMFCRibbonButton* pThis, CDC* pDC) {
-    if (pThis == nullptr || pDC == nullptr) {
-        return;
-    }
-    if (CMFCVisualManager* manager = CMFCVisualManager::GetInstance(); manager != nullptr) {
-        manager->OnDrawRibbonButtonBorder(pDC, pThis);
-    }
+    if (!pThis || !pDC) return;
+    MenuButtonAppearance appearance(pThis);
+    auto* manager = CMFCVisualManager::GetInstance();
+    if (!manager) return;
+    if (rs::IsOwnObject(manager)) manager->OnDrawRibbonButtonBorder(pDC, pThis);
+    else rs::VSlot<void (*)(void*, CDC*, CMFCRibbonButton*)>(manager, 0x490)(manager, pDC, pThis);
 }
 // Symbol: ?OnFillBackground@CMFCRibbonButton@@UEAAKPEAVCDC@@@Z
 extern "C" unsigned long MS_ABI impl__OnFillBackground_CMFCRibbonButton__UEAAKPEAVCDC___Z(CMFCRibbonButton* pThis, CDC* pDC) {
-    if (!pThis) return CLR_DEFAULT;
-    auto& state = rs::State(pThis);
-    if (pDC && pDC->GetSafeHdc() && (state.bIsHighlighted || state.bIsPressed || state.bIsChecked)) {
-        auto rect = rs::Rect(pThis);
-        ::FillRect(pDC->GetSafeHdc(), &rect, ::GetSysColorBrush(state.bIsPressed ? COLOR_3DSHADOW : COLOR_3DLIGHT));
-    }
-    return ::GetSysColor(state.bIsDisabled ? COLOR_GRAYTEXT : COLOR_BTNTEXT);
+    if (!pThis || !pDC) return CLR_INVALID;
+    MenuButtonAppearance appearance(pThis);
+    auto* manager = CMFCVisualManager::GetInstance();
+    if (!manager) return CLR_INVALID;
+    if (rs::IsOwnObject(manager))
+        return impl__OnFillRibbonButton_CMFCVisualManager__UEAAKPEAVCDC__PEAVCMFCRibbonButton___Z(manager, pDC, pThis);
+    return rs::VSlot<COLORREF (*)(void*, CDC*, CMFCRibbonButton*)>(manager, 0x480)(manager, pDC, pThis);
 }
 // Symbol: ?OnLButtonDown@CMFCRibbonButton@@MEAAXVCPoint@@@Z
 extern "C" void MS_ABI impl__OnLButtonDown_CMFCRibbonButton__MEAAXVCPoint___Z(

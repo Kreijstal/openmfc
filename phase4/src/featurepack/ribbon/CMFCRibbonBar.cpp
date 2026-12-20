@@ -3016,39 +3016,18 @@ extern "C" int MS_ABI impl__OnEraseBkgnd_CMFCRibbonBar__IEAAHPEAVCDC___Z(CMFCRib
     return TRUE;
 }
 
-// CMFCRibbonBar::OnFillBackground(CDC*, CRect) -- retail (RVA 0xde350),
-// transcribed in full:
-//     if (m_bIsTransparentCaption)              // +0x448
-//         rect.top = m_rectCaption.bottom;      // +0xbd4
-//     CMFCVisualManager::GetInstance()->OnFillBarBackground(
-//         pDC, this, rect, rect, FALSE);        // visual-manager vtable +0x78
-// (Slot 0x78 of the retail CMFCVisualManager vtable at RVA 0x319f78 was read
-// directly and is ?OnFillBarBackground@CMFCVisualManager@@UEAAXPEAVCDC@@PEAVCBasePane@@VCRect@@2H@Z.)
-// The OnFillBarBackground call is written as a real C++ virtual call, which
-// needs no external symbol and so passes the link audit. It reaches the
-// visual manager's own override the way retail's virtual call does; the slot
-// index is of course this toolchain's, not the retail vtable's.
-// One deviation: retail reaches the visual manager through an inlined
-// CMFCVisualManager::GetInstance that CREATES the default manager when none
-// exists yet. OpenMFC's CMFCVisualManager::GetInstance() does the same, but it
-// is a plain C++ symbol rather than an impl__ thunk and calling it here trips
-// the DLL's internal-call audit, so the exported m_pVisManager static -- which
-// CMFCVisualManager keeps in sync on construction, destruction and
-// SetDefaultManager -- is read instead. The background is therefore not filled
-// until something else has brought a visual manager into existence.
 // Symbol: ?OnFillBackground@CMFCRibbonBar@@MEAAXPEAVCDC@@VCRect@@@Z
 extern "C" void MS_ABI impl__OnFillBackground_CMFCRibbonBar__MEAAXPEAVCDC__VCRect___Z(
-    CMFCRibbonBar* pThis, CDC* pDC, CRect rect)
-{
-    if (!pThis) return;
-
-    if (pThis->m_bIsTransparentCaption) {
-        rect.top = pThis->m_rectCaption.bottom;
-    }
-    CMFCVisualManager* pVisualManager =
-        static_cast<CMFCVisualManager*>(impl__m_pVisManager_CMFCVisualManager__1PEAV1_EA);
-    if (pVisualManager != nullptr) {
-        pVisualManager->OnFillBarBackground(pDC, pThis, rect, rect, FALSE);
+    CMFCRibbonBar* pThis, CDC* pDC, CRect rect) {
+    if (!pThis || !pDC) return;
+    if (pThis->m_bIsTransparentCaption) rect.top = pThis->m_rectCaption.bottom;
+    auto* manager = CMFCVisualManager::GetInstance();
+    if (!manager) return;
+    if (rs::IsOwnObject(manager)) {
+        manager->OnFillBarBackground(pDC, pThis, rect, rect, FALSE);
+    } else {
+        using Fill = void (*)(void*, CDC*, CBasePane*, CRect, CRect, BOOL);
+        rs::VSlot<Fill>(manager, 0x78)(manager, pDC, pThis, rect, rect, FALSE);
     }
 }
 
@@ -3694,62 +3673,9 @@ extern "C" void MS_ABI impl__ShowKeyTips_CMFCRibbonBar__QEAAXH_Z(CMFCRibbonBar* 
     }
 }
 
-// CMFCRibbonBar::ShowSysMenu(const CPoint&) -- retail (RVA 0xdf730 in mfc140;
-// not in this host's mfc140u map; rcx = this, rdx = the CPoint reference),
-// transcribed:
-//     pParent = CWnd::FromHandle(::GetParent(m_hWnd));
-//     if (pParent == NULL || pParent->m_hWnd == NULL) return;
-//     pMenu = CMenu::FromHandle(::GetSystemMenu(pParent->m_hWnd, FALSE));   // 0x2a5fc0
-//     if (pMenu == NULL || pMenu->m_hMenu == NULL) return;
-//     ::SetMenuDefaultItem(hMenu, SC_CLOSE, FALSE);
-//     if (::IsZoomed(CWnd::FromHandle(::GetParent(m_hWnd))->m_hWnd)) {
-//         ::EnableMenuItem(hMenu, SC_SIZE,     MF_BYCOMMAND | MF_GRAYED | MF_DISABLED);  // 3
-//         ::EnableMenuItem(hMenu, SC_MOVE,     3);
-//         ::EnableMenuItem(hMenu, SC_MAXIMIZE, 3);
-//         ::EnableMenuItem(hMenu, SC_RESTORE,  MF_BYCOMMAND | MF_ENABLED);               // 0
-//     } else {
-//         ::EnableMenuItem(hMenu, SC_RESTORE,  3);
-//         ::EnableMenuItem(hMenu, SC_SIZE,     0);
-//         ::EnableMenuItem(hMenu, SC_MOVE,     0);
-//         ::EnableMenuItem(hMenu, SC_MAXIMIZE, 0);
-//     }
-//     if (!(pParent->GetStyle() & WS_MAXIMIZEBOX)) {         // 0x2a75a0, bit 16
-//         ::DeleteMenu(hMenu, SC_RESTORE,  MF_BYCOMMAND);
-//         ::DeleteMenu(hMenu, SC_MAXIMIZE, MF_BYCOMMAND);
-//     }
-//     if (!(pParent->GetStyle() & WS_MINIMIZEBOX))           // bit 17
-//         ::DeleteMenu(hMenu, SC_MINIMIZE, MF_BYCOMMAND);
-//     if (<afxContextMenuManager, .data 0x3b6f10> != NULL) {
-//         afxContextMenuManager->vtable[0x28](hMenu, point.x, point.y,
-//             CWnd::FromHandle(::GetParent(m_hWnd)), TRUE, TRUE, FALSE);
-//             // = ShowPopupMenu(HMENU, x, y, pWndOwner, bOwnMessage, bAutoDestroy, bRightAlign)
-//     } else {
-//         hOwner = m_hWndOwner /*+0xa0*/ ? m_hWndOwner : ::GetParent(m_hWnd);
-//         ::TrackPopupMenu(hMenu, 0x4 /*TPM_CENTERALIGN*/, point.x, point.y, 0,
-//                          CWnd::FromHandle(hOwner)->m_hWnd, NULL);
-//     }
-// IAT slots resolved: 0x1802c5300 GetParent, 0x1802c4d68 GetSystemMenu,
-// 0x1802c4e88 SetMenuDefaultItem, 0x1802c4d78 IsZoomed, 0x1802c4d58
-// EnableMenuItem, 0x1802c4d88 DeleteMenu, 0x1802c51e8 TrackPopupMenu. The
-// SC_* ids are the literals 0xf000/0xf010/0xf020/0xf030/0xf060/0xf120.
-// 0x3b6f10 is the pointer CWinAppEx::InitContextMenuManager (mfc140 0x1c5e10)
-// fills and CWinAppEx::GetContextMenuManager (0x1c6040) returns; it has no
-// export of its own.
-// Reproduced: the whole menu preparation and the ::TrackPopupMenu branch.
-// Deviation, stated plainly: the context-menu-manager branch is NOT
-// reproduced. OpenMFC keeps its CContextMenuManager as a protected per-app
-// CWinAppEx member (include/openmfc/afxmfc.h:1733) with no process-global
-// pointer this DLL can read, so the ::TrackPopupMenu path -- retail's own
-// behaviour for an application that never called InitContextMenuManager --
-// is taken unconditionally. The CWnd::FromHandle / CMenu::FromHandle round
-// trips only serve to obtain the HWND / HMENU (a NULL handle makes both return
-// NULL) and are collapsed into the handles; CWnd::GetStyle is
-// ::GetWindowLong(GWL_STYLE) on the parent; m_hWndOwner (+0xa0) is not a
-// member of OpenMFC's CWnd, so retail's ::GetParent fallback is always used.
 // Symbol: ?ShowSysMenu@CMFCRibbonBar@@IEAAXAEBVCPoint@@@Z
 extern "C" void MS_ABI impl__ShowSysMenu_CMFCRibbonBar__IEAAXAEBVCPoint___Z(
-    CMFCRibbonBar* pThis, const CPoint& point)
-{
+    CMFCRibbonBar* pThis, const CPoint& point) {
     if (!pThis || !pThis->m_hWnd) return;
 
     HWND hwndParent = ::GetParent(pThis->m_hWnd);
@@ -3782,10 +3708,12 @@ extern "C" void MS_ABI impl__ShowSysMenu_CMFCRibbonBar__IEAAXAEBVCPoint___Z(
         ::DeleteMenu(hMenu, SC_MINIMIZE, MF_BYCOMMAND);
     }
 
-    // Retail: afxContextMenuManager->ShowPopupMenu(...) when a manager exists;
-    // not reachable in OpenMFC (see above), so retail's no-manager branch:
-    ::TrackPopupMenu(hMenu, 0x4 /*TPM_CENTERALIGN, the literal retail passes*/,
-                     point.x, point.y, 0, hwndParent, nullptr);
+    if (auto* manager = CWinAppEx::m_pContextMenuManager) {
+        manager->ShowPopupMenu(hMenu, point.x, point.y, CWnd::FromHandle(hwndParent), TRUE, TRUE, FALSE);
+    } else {
+        const auto owner = pThis->m_hWndOwner ? pThis->m_hWndOwner : hwndParent;
+        ::TrackPopupMenu(hMenu, TPM_CENTERALIGN, point.x, point.y, 0, owner, nullptr);
+    }
 }
 
 // Symbol: ?TranslateChar@CMFCRibbonBar@@UEAAHI@Z

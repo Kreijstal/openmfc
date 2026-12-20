@@ -75,7 +75,6 @@ extern "C" int MS_ABI impl__IsKindOf_CObject__QEBAHPEBUCRuntimeClass___Z(
 extern "C" CRuntimeClass* MS_ABI impl__GetThisClass_CMFCRibbonPanelMenuBar__SAPEAUCRuntimeClass__XZ();
 extern "C" void MS_ABI impl__OnDrawMenuBorder_CMFCRibbonPanelMenuBar__MEAAXPEAVCDC___Z(
     void* pThis, CDC* pDC);
-extern "C" void* impl__m_pVisManager_CMFCVisualManager__1PEAV1_EA;
 
 extern "C" void* MS_ABI impl___0CMFCRibbonPanelMenuBar__QEAA_PEAVCMFCRibbonBar__AEBV__CArray_PEAVCMFCRibbonBaseElement__PEAV1___H_Z(
     void* storage, CMFCRibbonBar* bar, const void* items, int floaty);
@@ -243,24 +242,17 @@ extern "C" void MS_ABI impl__DoPaint_CMFCRibbonPanelMenu__MEAAXPEAVCDC___Z(
         static_cast<char*>(pThis) + 0x19c8, pDC);
 }
 
-// Retail RVA 0x121530 (mfc140u): if m_wndRibbonBar.m_bIsMenuMode (+0x2df0)
-// is nonzero, tail-call the base popup-menu border-size method. Otherwise get
-// the visual manager and dispatch its virtual at byte offset 0x560 with this
-// menu. OpenMFC approximates the base visual-manager implementation by reading
-// m_nMenuBorderSize at +0xf4 (as the popup-menu base path does at RVA 0xbb420
-// (mfc140u)); this does not model derived GetRibbonPopupBorderSize overrides.
-// It also uses existing manager state rather than retail's lazy GetInstance.
 // Symbol: ?GetBorderSize@CMFCRibbonPanelMenu@@MEBAHXZ
 extern "C" int MS_ABI impl__GetBorderSize_CMFCRibbonPanelMenu__MEBAHXZ(
-    const void* pThis)
-{
+    const void* pThis) {
     if (!pThis) return 0;
     const auto* layout = static_cast<const CMFCRibbonPanelMenuLayout*>(pThis);
     if (layout->menuMode != 0)
         return impl__GetBorderSize_CMFCPopupMenu__MEBAHXZ(pThis);
-    const void* pVisualManager = impl__m_pVisManager_CMFCVisualManager__1PEAV1_EA;
-    if (!pVisualManager) return 0;
-    return *reinterpret_cast<const int*>(static_cast<const char*>(pVisualManager) + 0xf4);
+    auto* manager = CMFCVisualManager::GetInstance();
+    if (!manager) return 0;
+    if (rs::IsOwnObject(manager)) return manager->GetMenuBorderSize();
+    return rs::VSlot<int (*)(const void*, const void*)>(manager, 0x560)(manager, pThis);
 }
 
 // Retail RVA 0x121230 (mfc140u): get the parent popup menu, invoke its

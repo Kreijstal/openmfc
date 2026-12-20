@@ -107,11 +107,6 @@ extern "C" void MS_ABI impl__OnDraw_CMFCRibbonLaunchButton__UEAAXPEAVCDC___Z(
     if (pThis) rs::DrawElement(static_cast<LaunchButton*>(pThis), pDC);
 }
 
-// The ANSI twin's body at RVA 0x116370 (mfc140) calls the button
-// accessibility implementation and, on success, sets bit 30 of data state
-// at +0x34. No mfc140u RVA is resolved for this export; this transcribes the
-// ANSI behavior without treating its RVA as a Unicode address. The delegated
-// OpenMFC button implementation remains a return-value approximation.
 // Symbol: ?SetACCData@CMFCRibbonLaunchButton@@UEAAHPEAVCWnd@@AEAVCAccessibilityData@@@Z
 extern "C" int MS_ABI impl__SetACCData_CMFCRibbonLaunchButton__UEAAHPEAVCWnd__AEAVCAccessibilityData___Z(
     void* pThis, CWnd* pWnd, CAccessibilityData* pData) {

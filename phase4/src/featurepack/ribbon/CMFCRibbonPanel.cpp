@@ -738,7 +738,7 @@ class CMFCRibbonDefaultPanelButton;
 extern "C" void MS_ABI impl__CopyFrom_CMFCRibbonBaseElement__UEAAXAEBV1__Z(
     CMFCRibbonBaseElement* pThis, const CMFCRibbonBaseElement& src);
 // CMFCRibbonButton::SetMenu overloads -- defined in
-// featurepack/ribbon/CMFCRibbonButton.cpp (typed, currently no-op bodies).
+// The concrete menu handlers are defined by CMFCRibbonButton.cpp.
 extern "C" void MS_ABI impl__SetMenu_CMFCRibbonButton__QEAAXIHH_Z(
     CMFCRibbonButton* pThis, unsigned int uiMenuResID, int bRightAlign, int bTopAlign);
 extern "C" void MS_ABI impl__SetMenu_CMFCRibbonButton__QEAAXPEAUHMENU____HH_Z(
