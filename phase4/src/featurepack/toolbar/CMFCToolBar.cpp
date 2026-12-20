@@ -199,6 +199,18 @@ extern "C" int  MS_ABI impl__ButtonToIndex_CMFCToolBar__QEBAHPEBVCMFCToolBarButt
                            const CMFCToolBar* pThis, const CMFCToolBarButton* pButton);
 extern "C" void MS_ABI impl__AdjustLayout_CMFCToolBar__UEAAXXZ(CMFCToolBar* pThis);
 namespace {
+struct StaticCSize { long cx; long cy; };
+}
+extern "C" StaticCSize impl__m_sizeButton_CMFCToolBar__1VCSize__A;
+extern "C" StaticCSize impl__m_sizeCurButton_CMFCToolBar__1VCSize__A;
+extern "C" StaticCSize impl__m_sizeImage_CMFCToolBar__1VCSize__A;
+extern "C" StaticCSize impl__m_sizeCurImage_CMFCToolBar__1VCSize__A;
+extern "C" void MS_ABI impl__CalcInsideRect_CPane__QEBAXAEAVCRect__H_Z(const CPane*, RECT*, BOOL);
+extern "C" int MS_ABI impl__OnSetDefaultButtonText_CMFCToolBar__UEAAHPEAVCMFCToolBarButton___Z(
+    CMFCToolBar*, CMFCToolBarButton*);
+extern "C" int MS_ABI impl__CalcMaxButtonHeight_CMFCToolBar__MEAAHXZ(CMFCToolBar*);
+extern "C" void MS_ABI impl__UpdateTooltips_CMFCToolBar__IEAAXXZ(CMFCToolBar*);
+namespace {
 constexpr UINT kTbbsSeparator = 0x0001;   // TBBS_SEPARATOR (afxres.h: TBSTYLE_SEP)
 // The live button list (mfccore.cpp side table; see InsertButton).
 inline std::vector<CMFCToolBarButton*>& SideButtons(CMFCToolBar* pThis)
@@ -207,10 +219,20 @@ inline std::vector<CMFCToolBarButton*>& SideButtons(CMFCToolBar* pThis)
 }
 // Retail `delete pButton` (vslot 8, flag 1) for a button already unlinked
 // from the list; the side table's ownership record is dropped with it.
+void SyncToolbarButtonList(CMFCToolBar& toolbar) {
+    toolbar.m_Buttons.RemoveAll();
+    for (auto* button : SideButtons(&toolbar)) toolbar.m_Buttons.AddTail(button);
+}
+
 inline void DeleteSideButton(CMFCToolBar* pThis, CMFCToolBarButton* pButton)
 {
     if (!pButton) return;
-    g_toolBarStates[pThis].ownedButtons.erase(pButton);
+    auto& state = g_toolBarStates[pThis];
+    if (state.customizeButton.get() == pButton) {
+        state.customizeButton.reset();
+        return;
+    }
+    if (!state.ownedButtons.erase(pButton)) return;
     if (impl__IsKindOf_CObject__QEBAHPEBUCRuntimeClass___Z(
             pButton, impl__GetThisClass_CMFCToolBarMenuButton__SAPEAUCRuntimeClass__XZ()))
         g_menuButtonStates.erase(reinterpret_cast<CMFCToolBarMenuButton*>(pButton));
@@ -2980,7 +3002,14 @@ extern "C" void MS_ABI impl__RemoveAllButtons_CMFCToolBar__UEAAXXZ(CMFCToolBar* 
         }
     }
     pThis->m_pCustomizeBtn = nullptr;
+    pThis->m_Buttons.RemoveAll();
+    HWND wnd = pThis->m_hWnd;
+    if (wnd) {
+        int count = static_cast<int>(::SendMessageW(wnd, TB_BUTTONCOUNT, 0, 0));
+        while (count-- > 0) ::SendMessageW(wnd, TB_DELETEBUTTON, 0, 0);
+    }
 }
+
 namespace {
 bool RemoveLiveToolbarButton(CMFCToolBar& toolbar, ToolBarState& state, int index) {
     const int count = static_cast<int>(state.buttons.size());
@@ -3011,6 +3040,7 @@ bool RemoveLiveToolbarButton(CMFCToolBar& toolbar, ToolBarState& state, int inde
     if (index > 0 && index < static_cast<int>(state.buttons.size()) &&
         isSeparator(index - 1) && isSeparator(index))
         eraseAt(index);
+    SyncToolbarButtonList(toolbar);
     return true;
 }
 }
@@ -3341,16 +3371,116 @@ extern "C" void MS_ABI impl__ShowCommandMessageString_CMFCToolBar__MEAAXI_Z(
     // lookup and WM_SETMESSAGESTRING post depend on AFX_GLOBAL_DATA and the
     // status-bar manager singleton; not modeled.
 }
-// Retail (0x1801555b0) computes the toolbar size through the visual manager
-// (vslot 0x338/0x3b20), CalcLayout and CMFCToolBarImages locking; unmodeled.
+namespace {
+struct ToolbarDC {
+    std::unique_ptr<CClientDC> local;
+    CDC* dc;
+    HGDIOBJ font = nullptr;
+    ToolbarDC(CMFCToolBar& bar, CDC* supplied) : dc(supplied) {
+        if (supplied) return;
+        local = std::make_unique<CClientDC>(bar.m_hWnd ? static_cast<CWnd*>(&bar) : nullptr);
+        dc = local.get();
+        HFONT selected = bar.m_hWnd ? reinterpret_cast<HFONT>(::SendMessageW(bar.m_hWnd, WM_GETFONT, 0, 0)) : nullptr;
+        font = ::SelectObject(dc->GetSafeHdc(), selected ? selected : ::GetStockObject(DEFAULT_GUI_FONT));
+    }
+    ~ToolbarDC() {
+        if (font) ::SelectObject(dc->GetSafeHdc(), font);
+    }
+};
+
+constexpr int toolbarRowGap = 5;
+
+// A wrapped separator is the break itself. It has no additional width at the
+// end of a row. A vertically docked toolbar uses a single column.
+CSize MeasureToolbar(CMFCToolBar& bar, bool vertical, bool arrange) {
+    if (!bar.GetCount()) return CSize(0, 0);
+    ToolbarDC draw(bar, nullptr);
+    const CSize size = bar.GetButtonSize();
+    int x = vertical ? 0 : 1, y = vertical ? 1 : 0;
+    int row = 0, right = 0, bottom = 0;
+    for (int i = 0; i < bar.GetCount(); ++i) {
+        auto* button = bar.GetButton(i);
+        if (!button) continue;
+        if (!button->m_bVisible || button->m_bIsHidden) {
+            if (arrange) button->m_rect.SetRectEmpty();
+            continue;
+        }
+        SIZE measured = button->OnCalculateSize(draw.dc, size, !vertical);
+        const bool separator = (button->m_nStyle & TBSTYLE_SEP) != 0;
+        if (!vertical && separator && (button->m_bWrap || x == 1)) measured.cx = 0;
+        if (!vertical && bar.m_bDrawTextLabels) measured.cy = (std::max)(measured.cy, LONG(bar.m_nMaxBtnHeight));
+        CRect bounds(x, y, x + measured.cx, y + measured.cy);
+        if (arrange) {
+            button->m_bHorz = !vertical;
+            button->m_rect = bounds;
+            button->OnMove();
+        }
+        right = (std::max)(right, int(bounds.right));
+        bottom = (std::max)(bottom, int(bounds.bottom));
+        row = (std::max)(row, int(measured.cy));
+        if (vertical) y = bounds.bottom;
+        else if (button->m_bWrap) {
+            y += row + toolbarRowGap;
+            x = 1;
+            row = 0;
+        } else x = bounds.right;
+    }
+    return CSize(right, bottom);
+}
+
+int WrapToolbar(CMFCToolBar& bar, int width, int height, CDC* supplied, int column, int row) {
+    ToolbarDC draw(bar, supplied);
+    CSize size = bar.GetButtonSize();
+    if (column > 0) size.cx = column;
+    if (row > 0) size.cy = row;
+    const bool horizontal = ToolbarIsHorizontal(bar);
+    int x = 0, y = 0, lines = 1;
+    CMFCToolBarButton* previous = nullptr;
+    for (int i = 0; i < bar.GetCount(); ++i) {
+        auto* button = bar.GetButton(i);
+        if (!button) continue;
+        button->m_bWrap = FALSE;
+        if (!button->m_bVisible || button == bar.m_pCustomizeBtn) continue;
+        SIZE measured = button->OnCalculateSize(draw.dc, size, horizontal);
+        const bool separator = (button->m_nStyle & TBSTYLE_SEP) != 0;
+        if (!x && separator) measured = {};
+        if (x + measured.cx > width && y + measured.cy < height && !separator && previous) {
+            previous->m_bWrap = TRUE;
+            x = 0;
+            y += measured.cy + toolbarRowGap;
+            ++lines;
+        }
+        previous = button;
+        x += measured.cx;
+    }
+    return lines;
+}
+
+void SizeToolbar(CMFCToolBar& bar, int length, BOOL vertical) {
+    if (!bar.GetCount()) return;
+    ToolbarDC draw(bar, nullptr);
+    const auto wrap = [&](int width) { return WrapToolbar(bar, width, 32767, draw.dc, -1, -1); };
+    // Pick the narrowest arrangement that fits the height or preserves the
+    // number of rows obtained at the requested width.
+    const int lines = wrap(vertical ? 32767 : length);
+    int first = 0;
+    int last = vertical ? MeasureToolbar(bar, false, false).cx : length;
+    while (first < last) {
+        int middle = first + (last - first) / 2;
+        int rows = wrap(middle);
+        if (vertical ? MeasureToolbar(bar, false, false).cy > length : rows > lines)
+            first = middle + 1;
+        else last = middle;
+    }
+    wrap(first);
+    if (!vertical) wrap(MeasureToolbar(bar, false, false).cx);
+}
+}
+
 // Symbol: ?SizeToolBar@CMFCToolBar@@IEAAXHH@Z
 extern "C" void MS_ABI impl__SizeToolBar_CMFCToolBar__IEAAXHH_Z(
-    CMFCToolBar* pThis, int cx, int cy)
-{
-    (void)cx; (void)cy;
-    if (!pThis) return;
-    // TODO(clean-room): transcribed partially -- layout math needs the visual
-    // manager and CalcLayout; not modeled.
+    CMFCToolBar* pThis, int length, BOOL vertical) {
+    if (pThis) SizeToolbar(*pThis, length, vertical);
 }
 // Retail (0x180159950) walks the CObList comparing against m_OrigButtons and
 // refreshes m_bResourceWasChanged / button styles; CObList contents live in a
@@ -3365,19 +3495,16 @@ extern "C" int MS_ABI impl__SmartUpdate_CMFCToolBar__MEAAHAEBVCObList___Z(
     // (0x180159950) is not modeled.
     return 0;
 }
-// Retail (0x180154c40) computes the size via SizeToolBar and CanBeResized.
-// CSize is returned through the hidden return pointer used by MSVC for the
-// exported ?AVCSize@@ methods (see cbarcore.cpp).
 // Symbol: ?StretchPane@CMFCToolBar@@UEAA?AVCSize@@HH@Z
-extern "C" void MS_ABI impl__StretchPane_CMFCToolBar__UEAA_AVCSize__HH_Z(
-    CSize* pRet, CMFCToolBar* pThis, int cx, int cy)
-{
-    if (!pRet) return;
-    new(pRet) CSize(0, 0);
-    if (!pThis) return;
-    (void)cx; (void)cy;
-    // TODO(clean-room): transcribed partially -- retail sizes the pane through
-    // SizeToolBar and CanBeResized (vslot 0x2d8); not modeled.
+extern "C" CSize* MS_ABI impl__StretchPane_CMFCToolBar__UEAA_AVCSize__HH_Z(
+    CMFCToolBar* pThis, CSize* pRet, int length, BOOL vertical) {
+    if (!pThis || !pRet) return pRet;
+    pThis->m_nMaxBtnHeight = impl__CalcMaxButtonHeight_CMFCToolBar__MEAAHXZ(pThis);
+    SizeToolbar(*pThis, length, vertical);
+    const bool horizontal = ToolbarIsHorizontal(*pThis);
+    *pRet = MeasureToolbar(*pThis, !horizontal, false);
+    pThis->m_nMRUWidth = horizontal ? pRet->cx : pRet->cy;
+    return pRet;
 }
 // Retail (RVA 0x156cb0, mfc140u) is the WH_MOUSE hook procedure SetHelpMode
 // installs.  Its first branch is transcribed:
@@ -3478,17 +3605,10 @@ extern "C" void MS_ABI impl__UpdateTooltips_CMFCToolBar__IEAAXXZ(CMFCToolBar* pT
     // TODO(clean-room): transcribed partially -- retail (0x180159ce0) walks
     // m_Buttons and drives m_pToolTip via TTM_ADDTOOL; not modeled.
 }
-// Retail (0x180155270) wraps buttons across rows using CalcLayout and a
-// "wrap" font; the layout machinery is unmodeled.
 // Symbol: ?WrapToolBar@CMFCToolBar@@QEAAHHHPEAVCDC@@HH@Z
 extern "C" int MS_ABI impl__WrapToolBar_CMFCToolBar__QEAAHHHPEAVCDC__HH_Z(
-    CMFCToolBar* pThis, int cx, int cy, CDC* pDC, int nMaxRows, int nMaxCols)
-{
-    (void)cx; (void)cy; (void)pDC; (void)nMaxRows; (void)nMaxCols;
-    if (!pThis) return 0;
-    // TODO(clean-room): transcribed partially -- retail wrap layout (0x180155270)
-    // is not modeled.
-    return 0;
+    CMFCToolBar* pThis, int cx, int cy, CDC* pDC, int columnWidth, int rowHeight) {
+    return pThis ? WrapToolbar(*pThis, cx, cy, pDC, columnWidth, rowHeight) : 0;
 }
 // Retail (0x18015a4a0): validate vt==VT_I4, resolve the button by child id,
 // then for m_nID outside {0, 0xFFFFFFFF} run the button's OnClick virtual and
@@ -3777,9 +3897,9 @@ extern "C" void MS_ABI impl__AdjustSize_CMFCToolBar__QEAAXXZ(CMFCToolBar* pThis)
     pThis->AdjustSize();
 }
 // Symbol: ?GetButtonText@CMFCToolBar@@QEBA?AV?$CStringT@_WV?$StrTraitMFC_DLL@_WV?$ChTraitsCRT@_W@ATL@@@@@ATL@@H@Z
-extern "C" void MS_ABI impl__GetButtonText_CMFCToolBar__QEBA_AV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL__H_Z(
-    CString* pRet, const CMFCToolBar* pThis, int nIndex) {
-    new (pRet) CString(pThis->GetButtonText(nIndex));
+extern "C" CString* MS_ABI impl__GetButtonText_CMFCToolBar__QEBA_AV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL__H_Z(
+    const CMFCToolBar* pThis, CString* pRet, int nIndex) {
+    return new (pRet) CString(pThis->GetButtonText(nIndex));
 }
 // Symbol: ?GetButtonText@CMFCToolBar@@QEBAXHAEAV?$CStringT@_WV?$StrTraitMFC_DLL@_WV?$ChTraitsCRT@_W@ATL@@@@@ATL@@@Z
 extern "C" void MS_ABI impl__GetButtonText_CMFCToolBar__QEBAXHAEAV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL___Z(
@@ -4046,6 +4166,12 @@ CMFCToolBar::CMFCToolBar() {
     m_iHot           = -1;
     m_iDragIndex     = -1;
     m_iAccHotItem    = -1;
+    m_cxLeftBorder = m_cxRightBorder = m_cyTopBorder = m_cyBottomBorder = 1;
+    m_bLargeIconsAreEnbaled = TRUE;
+    m_bDisableControlsIfNoHandler = TRUE;
+    m_sizeButtonLocked = m_sizeCurButtonLocked = CSize(23, 22);
+    m_sizeImageLocked = m_sizeCurImageLocked = CSize(16, 15);
+    m_ptLastMouse = CPoint(-1, -1);
     m_bGrayDisabledButtons = TRUE;
     m_bRouteCommandsViaFrame = TRUE;
     m_bShowHotBorder = TRUE;
@@ -4064,25 +4190,32 @@ CMFCToolBar::~CMFCToolBar() {
     ClearToolBarState(this);
 }
 BOOL CMFCToolBar::Create(CWnd* pParentWnd, DWORD dwStyle, UINT nID) {
+    return CMFCToolBar::CreateEx(pParentWnd, TBSTYLE_FLAT, dwStyle, CRect(1, 1, 1, 1), nID);
+}
+BOOL CMFCToolBar::CreateEx(CWnd* pParentWnd, DWORD controlStyle, DWORD dwStyle, CRect borders, UINT nID) {
     if (!pParentWnd || m_hWnd) return FALSE;
     INITCOMMONCONTROLSEX controls{sizeof(controls), ICC_BAR_CLASSES};
     ::InitCommonControlsEx(&controls);
     const RECT bounds{};
-    if (!CWnd::Create(TOOLBARCLASSNAMEW, nullptr, dwStyle, bounds, pParentWnd, nID)) return FALSE;
+    const DWORD common = WS_CLIPSIBLINGS | WS_CLIPCHILDREN | CCS_NORESIZE | CCS_NOPARENTALIGN |
+                         CCS_NODIVIDER | controlStyle;
+    if (!CWnd::Create(TOOLBARCLASSNAMEW, nullptr, (dwStyle & 0xffff0000u) | common,
+                      bounds, pParentWnd, nID)) return FALSE;
 
     if (!::SetWindowSubclass(m_hWnd, FeatureToolbarPaintSubclass, reinterpret_cast<UINT_PTR>(this),
                              reinterpret_cast<DWORD_PTR>(this))) {
         DestroyWindow();
         return FALSE;
     }
-    m_dwStyle = (m_dwStyle & ~0xf000u) | (dwStyle & 0xf000u);
+    m_dwStyle = dwStyle | common | 0x00400000u;
+    m_cxLeftBorder = borders.left;
+    m_cxRightBorder = borders.right;
+    m_cyTopBorder = borders.top;
+    m_cyBottomBorder = borders.bottom;
     g_toolBarStates[this].parent = pParentWnd;
     ::SendMessageW(m_hWnd, TB_BUTTONSTRUCTSIZE, sizeof(TBBUTTON), 0);
     RegisterToolbarDropTarget(*this);
     return TRUE;
-}
-BOOL CMFCToolBar::CreateEx(CWnd* pParentWnd, DWORD, DWORD dwStyle, CRect, UINT nID) {
-    return Create(pParentWnd, dwStyle, nID);
 }
 BOOL CMFCToolBar::LoadToolBar(UINT, UINT, UINT, BOOL, UINT, UINT, UINT) { return TRUE; }
 BOOL CMFCToolBar::LoadBitmap(UINT) { return TRUE; }
@@ -4092,19 +4225,22 @@ BOOL CMFCToolBar::SetButtons(const UINT* lpIDArray, int nIDCount, BOOL bImages) 
     if (m_bStretchButton) EndToolbarStretch(*this);
     ToolBarState& state = g_toolBarStates[this];
     ClearToolBarButtons(state);
-
+    m_Buttons.RemoveAll();
+    int image = m_iImagesOffset;
     for (int i = 0; i < nIDCount; ++i) {
         UINT id = lpIDArray[i];
-        auto* button = new (std::nothrow) CMFCToolBarButton(id, bImages ? i : -1);
+        auto* button = new (std::nothrow) CMFCToolBarButton(id, bImages && id ? image++ : -1, nullptr, FALSE, m_bLocked);
         if (!button) {
             ClearToolBarButtons(state);
+            m_Buttons.RemoveAll();
             return FALSE;
         }
         if (id == 0) {
             button->m_nStyle = TBSTYLE_SEP;
             button->m_iImage = -1;
-            button->m_bImage = FALSE;
         }
+        button->OnChangeParentWnd(this);
+        m_Buttons.AddTail(button);
         state.buttons.push_back(button);
         state.ownedButtons.insert(button);
     }
@@ -4142,6 +4278,8 @@ BOOL CMFCToolBar::ReplaceButton(UINT nID, const CMFCToolBarButton& button, BOOL)
         }
         state.buttons[i] = replacement;
         state.ownedButtons.insert(replacement);
+        SyncToolbarButtonList(*this);
+        if (!IsEmbeddedToolbarControl(*replacement)) ButtonChangeParentWnd(replacement, this);
 
         if (m_hWnd && IsEmbeddedToolbarControl(*replacement)) {
             ButtonChangeParentWnd(replacement, this);
@@ -4171,7 +4309,12 @@ CMFCToolBarButton* CMFCToolBar::GetButton(int nIndex) const {
     return it->second.buttons[nIndex];
 }
 void CMFCToolBar::SetSizes(SIZE sizeButton, SIZE sizeImage) {
+    impl__m_sizeCurButton_CMFCToolBar__1VCSize__A = impl__m_sizeButton_CMFCToolBar__1VCSize__A =
+        {sizeButton.cx, sizeButton.cy};
+    impl__m_sizeCurImage_CMFCToolBar__1VCSize__A = impl__m_sizeImage_CMFCToolBar__1VCSize__A =
+        {sizeImage.cx, sizeImage.cy};
     for (auto& entry : g_toolBarStates) {
+        if (entry.first && entry.first->m_bLocked) continue;
         entry.second.buttonSize = CSize(sizeButton);
         entry.second.imageSize = CSize(sizeImage);
         if (entry.first && entry.first->GetSafeHwnd()) {
@@ -4181,8 +4324,10 @@ void CMFCToolBar::SetSizes(SIZE sizeButton, SIZE sizeImage) {
     }
 }
 CSize CMFCToolBar::GetButtonSize() const {
-    auto it = g_toolBarStates.find(this);
-    return it == g_toolBarStates.end() ? CSize(23, 22) : it->second.buttonSize;
+    if (m_bLocked) return m_bLargeIconsAreEnbaled ? m_sizeCurButtonLocked : m_sizeButtonLocked;
+    const auto size = m_bLargeIconsAreEnbaled ? impl__m_sizeCurButton_CMFCToolBar__1VCSize__A :
+                                                impl__m_sizeButton_CMFCToolBar__1VCSize__A;
+    return CSize(size.cx, size.cy);
 }
 void CMFCToolBar::EnableDocking(DWORD dwDockStyle) {
     g_toolBarStates[this].dockStyle = dwDockStyle;
@@ -4246,7 +4391,7 @@ void CMFCToolBar::GetButtonText(int nIndex, CString& rString) const {
 // depend on a dynamic initialiser running first.  The 8-byte footprint is
 // unchanged, so nothing that already links against them moves.
 namespace {
-struct StaticCSize { long cx; long cy; };
+
 }
 
 // ?m_lstBasicCommands@ 0x3b2020 and ?m_lstUnpermittedCommands@ 0x3b2058 are
@@ -4514,32 +4659,11 @@ extern "C" int MS_ABI impl__AddToolBarForImageCollection_CMFCToolBar__SAHIIIIII_
                            uiDisabledResID, uiMenuDisabledResID, uiBmpResID) ? 1 : 0;
 }
 
-// Retail (0x180155990) lays every button out row by row: it bails when
-// m_Buttons is empty (0x11a0) or m_hWnd is NULL (0x40), reads
-// GetCurrentAlignment() (vslot 0x338) to pick the horizontal or vertical pass,
-// takes a CClientDC (0x1802a3b20) and then drives each button's
-// OnCalculateSize/OnMove through its vtable while tracking wrap points.
-// The blocker is the per-button OnCalculateSize/OnMove virtuals: OpenMFC has no
-// dispatchable CMFCToolBarButton vtable and both exist only as empty exported
-// stubs, so every measured size would come back zero.  (CClientDC itself is NOT
-// the obstacle -- an earlier revision of this comment said the "CClientDC
-// plumbing" was unmodelled, but include/openmfc/afxwin.h declares CClientDC and
-// phase4/src/core/gdi/CClientDC.cpp implements it.)
-// Re-read on mfc140u at RVA 0x155990 (entry): the shape above holds.  Beyond
-// the per-button virtuals (OnCalculateSize is button vslot 0x48; the base
-// export is an empty stub with a placeholder parameter list) the body also
-// needs the font it selects -- DEFAULT_GUI_FONT via CDC vslot 0x58 when
-// m_bIsDlgControl, else afxGlobalData.fontRegular / fontVert (+0x1a8 /
-// +0x208), which OpenMFC's zero afxGlobalData does not hold, and retail
-// throws when that SelectObject returns NULL -- and the customize button's
-// extended members (its CObList at +0x160 is emptied and refilled with the
-// buttons that did not fit, +0x148 / +0x128 / +0x178 are read), which are
-// not modelled.  The tail is UpdateTooltips (0x159ce0) and
-// RedrawCustomizeButton (0x15b870) after the font is restored.  Left a stub.
 // Symbol: ?AdjustLocations@CMFCToolBar@@MEAAXXZ
 extern "C" void MS_ABI impl__AdjustLocations_CMFCToolBar__MEAAXXZ(CMFCToolBar* pThis) {
-    (void)pThis;
-    // TODO(clean-room): not transcribed -- needs the button layout virtuals.
+    if (!pThis || !pThis->m_hWnd) return;
+    MeasureToolbar(*pThis, !ToolbarIsHorizontal(*pThis), true);
+    impl__UpdateTooltips_CMFCToolBar__IEAAXXZ(pThis);
 }
 
 // Retail (0x18015b3a0), transcribed:
@@ -4696,93 +4820,65 @@ extern "C" CSize* MS_ABI impl__CalcFixedLayout_CMFCToolBar__UEAA_AVCSize__HH_Z(
     return result;
 }
 
-// Retail (0x180154d70) computes the docked size: it clears a flag on
-// m_pCustomizeBtn (0x1300), caches CalcMaxButtonHeight() (vslot 0x848) into
-// m_nMaxBtnHeight (0x1130), works out an available length from m_dwStyle
-// (0x104) and the LM_* bits, calls WrapToolBar (0x1801555b0) and CalcSize
-// (vslot 0x558), then adds the pane borders (0x1800a1950) and clamps against
-// 0x7fff before calling RebuildAccelerationKeys (0x1801563b0).  Almost every
-// step goes through a virtual or an internal helper OpenMFC does not model, so
-// only the ABI is honoured here: the hidden CSize slot is zeroed and returned.
 // Symbol: ?CalcLayout@CMFCToolBar@@MEAA?AVCSize@@KH@Z
 extern "C" CSize* MS_ABI impl__CalcLayout_CMFCToolBar__MEAA_AVCSize__KH_Z(
-    CMFCToolBar* pThis, CSize* pRet, unsigned long dwMode, int nLength)
-{
-    (void)pThis; (void)dwMode; (void)nLength;
-    // TODO(clean-room): not transcribed -- wrapping, CalcSize and the border
-    // helpers are unmodelled.  Retail also stores CalcMaxButtonHeight() into
-    // m_nMaxBtnHeight here; that is skipped because CalcMaxButtonHeight is a
-    // stub and would write a bogus 0.
-    if (!pRet) return pRet;
-    pRet->cx = 0;
-    pRet->cy = 0;
+    CMFCToolBar* pThis, CSize* pRet, unsigned long dwMode, int nLength) {
+    if (!pRet || !pThis) return pRet;
+    constexpr DWORD stretch = 1, horizontal = 2, mru = 4, horizontalDock = 8, verticalDock = 16,
+                    lengthY = 32, commit = 64;
+    const BOOL horz = (dwMode & horizontal) != 0;
+    pThis->m_nMaxBtnHeight = impl__CalcMaxButtonHeight_CMFCToolBar__MEAAHXZ(pThis);
+    RECT inside{};
+    impl__CalcInsideRect_CPane__QEBAXAEAVCRect__H_Z(pThis, &inside, horz);
+    const int dx = inside.left - inside.right;
+    const int dy = inside.top - inside.bottom;
+    if (!(pThis->m_dwStyle & 2)) {
+        int length = horz ? 32767 : 0;
+        BOOL vertical = FALSE;
+        if (pThis->m_dwStyle & 4) {
+            if (dwMode & mru) length = pThis->m_nMRUWidth;
+            else if (dwMode & horizontalDock) length = 32767;
+            else if (dwMode & verticalDock) length = 0;
+            else if (nLength != -1) {
+                vertical = (dwMode & lengthY) != 0;
+                length = nLength - (vertical ? dy : dx);
+            } else if (pThis->m_dwStyle & 1) length = pThis->m_nMRUWidth;
+        }
+        SizeToolbar(*pThis, length, vertical);
+    }
+    CSize size = MeasureToolbar(*pThis, !horz, false);
+    if ((dwMode & commit) && (pThis->m_dwStyle & 5) == 5 && horz) pThis->m_nMRUWidth = size.cx;
+    size.cx += dx;
+    size.cy += dy;
+    if (dwMode & stretch) (horz ? size.cx : size.cy) = 32767;
+    impl__RebuildAccelerationKeys_CMFCToolBar__IEAAXXZ(pThis);
+    *pRet = size;
     return pRet;
 }
 
-// Retail (0x1801590b0) measures the tallest button: it clears m_bDrawTextLabels
-// (0x10cc), returns 0 immediately unless m_bTextLabels (0x10c8) is set AND the
-// bar is horizontally aligned, then takes a CClientDC (0x1802a3b20), selects
-// either the DEFAULT_GUI_FONT stock font (dialog-control bars) or
-// afxGlobalData's regular font, walks m_Buttons calling OnSetDefaultButtonText
-// (vslot 0x750) for empty labels and OnCalculateSize (button vslot 0x48) for
-// each button whose text is drawn below its image, keeps the maximum height
-// and finally sets m_bDrawTextLabels from the comparison against the default
-// button height.
-// The blockers are the fonts (afxGlobalData is unmodelled) and the two virtuals
-// -- CMFCToolBarButton has no dispatchable vtable here and OnCalculateSize is
-// an empty stub, so every height would measure zero.  CClientDC is not a
-// blocker: an earlier revision of this comment listed "the DC" among the
-// unmodelled pieces, but phase4/src/core/gdi/CClientDC.cpp implements it.
-// Re-read on mfc140u at RVA 0x1590b0 (entry), instruction for instruction:
-//     bHorz = (GetCurrentAlignment() & 0xa000) != 0;              // vslot 0x338
-//     m_bDrawTextLabels = FALSE;                                  // +0x10cc
-//     if (!m_bTextLabels || !bHorz) return 0;                     // +0x10c8
-//     CClientDC dc(this);                                         // 0x2a3b20
-//     CFont* pOld = m_bIsDlgControl /*+0xf4*/ ? dc.SelectStockObject(DEFAULT_GUI_FONT /*0x11*/)   // CDC vslot 0x58
-//                                             : dc.SelectObject(&afxGlobalData.fontRegular /*+0x1a8*/);   // CDC vslot 0x60
-//     if (pOld == NULL) AfxThrowInvalidArgException();
-//     int nMax = 0;
-//     for (node = m_Buttons.head; node; node = node->next) {
-//         p = node->data;  if (!p) AfxThrowInvalidArgException();
-//         if (!p->m_bTextBelow /*+0x1c*/) continue;
-//         if (p->m_strText.IsEmpty()) OnSetDefaultButtonText(p);     // vslot 0x750
-//         SIZE sz = p->OnCalculateSize(&dc, GetButtonSize(), bHorz);  // button vslot 0x48; 0x239b4 is the
-//         nMax = max(nMax, sz.cy);                                    //   inlined GetButtonSize
-//     }
-//     m_bDrawTextLabels = nMax > GetButtonSize().cy;
-//     dc.SelectObject(pOld);                                      // 0x2a2730
-//     return nMax;
-// The early-return side effect (m_bDrawTextLabels cleared) IS reproduced
-// below; the measurement is not, for the reasons above: OpenMFC's
-// afxGlobalData holds no CFont at +0x1a8 (SelectObject would fail, which is
-// retail's throw path), and the base OnCalculateSize export is an empty stub
-// with a placeholder parameter list, so nothing could be measured.
 // Symbol: ?CalcMaxButtonHeight@CMFCToolBar@@MEAAHXZ
 extern "C" int MS_ABI impl__CalcMaxButtonHeight_CMFCToolBar__MEAAHXZ(CMFCToolBar* pThis) {
     if (!pThis) return 0;
     pThis->m_bDrawTextLabels = FALSE;
-    // TODO(clean-room): not transcribed past the gate -- needs the button size
-    // virtual and the afxGlobalData fonts (see above).
-    return 0;
+    if (!pThis->m_bTextLabels || !ToolbarIsHorizontal(*pThis)) return 0;
+    ToolbarDC draw(*pThis, nullptr);
+    const CSize size = pThis->GetButtonSize();
+    int maximum = 0;
+    for (int i = 0; i < pThis->GetCount(); ++i) {
+        auto* button = pThis->GetButton(i);
+        if (!button || !button->m_bTextBelow) continue;
+        if (button->m_strText.IsEmpty()) impl__OnSetDefaultButtonText_CMFCToolBar__UEAAHPEAVCMFCToolBarButton___Z(pThis, button);
+        SIZE measured = button->OnCalculateSize(draw.dc, size, TRUE);
+        maximum = (std::max)(maximum, static_cast<int>(measured.cy));
+    }
+    pThis->m_bDrawTextLabels = maximum > size.cy;
+    return maximum;
 }
 
-// Retail (0x180154f90) returns CSize(0,0) at once when m_Buttons is empty
-// (0x11a0), and otherwise runs the full row/column measurement: a CClientDC,
-// the menu or global font, GetRowHeight (vslot 0x6b8) and GetColumnWidth
-// (vslot 0x6c0), then a walk of m_Buttons accumulating wrapped extents.  None
-// of that is modelled here, so only the ABI is honoured: the hidden CSize slot
-// is zeroed and returned -- which does coincide with retail's empty-toolbar
-// answer.
 // Symbol: ?CalcSize@CMFCToolBar@@UEAA?AVCSize@@H@Z
 extern "C" CSize* MS_ABI impl__CalcSize_CMFCToolBar__UEAA_AVCSize__H_Z(
-    CMFCToolBar* pThis, CSize* pRet, int bVertDock)
-{
-    (void)pThis; (void)bVertDock;
-    // TODO(clean-room): not transcribed -- needs CClientDC and the row/column
-    // virtuals.
-    if (!pRet) return pRet;
-    pRet->cx = 0;
-    pRet->cy = 0;
+    CMFCToolBar* pThis, CSize* pRet, int bVertDock) {
+    if (pRet) *pRet = pThis ? MeasureToolbar(*pThis, bVertDock, false) : CSize(0, 0);
     return pRet;
 }
 
@@ -5793,6 +5889,7 @@ extern "C" int MS_ABI impl__InsertButton_CMFCToolBar__MEAAHPEAVCMFCToolBarButton
     ToolBarState& state = g_toolBarStates[pThis];
     const int nCount = static_cast<int>(state.buttons.size());
     const auto attach = [pThis, pButton](int index) {
+        SyncToolbarButtonList(*pThis);
         ButtonChangeParentWnd(pButton, pThis);
         if (IsEmbeddedToolbarControl(*pButton)) RestoreNativeToolbarButtons(*pThis);
         return index;
@@ -7400,6 +7497,7 @@ void SetNativeToolbarButtonWidth(HWND window, int index, int width) {
 }
 
 void RestoreNativeToolbarButtons(CMFCToolBar& toolbar) {
+    SyncToolbarButtonList(toolbar);
     const HWND window = toolbar.GetSafeHwnd();
     if (!window) return;
     while (::SendMessageW(window, TB_BUTTONCOUNT, 0, 0) > 0) {

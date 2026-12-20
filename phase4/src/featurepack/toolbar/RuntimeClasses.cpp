@@ -22,7 +22,10 @@
     CRuntimeClass class##Cls = { #Cls, (Size), (Schema), nullptr, &_openmfc_gb_##Cls, nullptr, nullptr }
 MFC_TOOLBARS_DESC(CMFCBaseToolBar, 1016, 0xFFFF, &CPane::classCPane);
 MFC_TOOLBARS_DESC(CMFCToolBar, 4944, 0x80000001, &classCMFCBaseToolBar);
-MFC_TOOLBARS_DESC(CMFCDropDownToolBar, 4944, 0x00000001, &classCMFCToolBar);
+extern "C" CObject* MS_ABI impl__CreateObject_CMFCDropDownToolBar__SAPEAVCObject__XZ();
+static CRuntimeClass* AFXAPI _openmfc_gb_CMFCDropDownToolBar() { return &classCMFCToolBar; }
+CRuntimeClass classCMFCDropDownToolBar = {"CMFCDropDownToolBar", 4944, 0x00000001,
+    &impl__CreateObject_CMFCDropDownToolBar__SAPEAVCObject__XZ, &_openmfc_gb_CMFCDropDownToolBar, nullptr, nullptr};
 MFC_TOOLBARS_DESC(CMFCPrintPreviewToolBar, 4944, 0xFFFF, &classCMFCToolBar);
 #undef MFC_TOOLBARS_DESC
 
@@ -64,7 +67,10 @@ CRuntimeClass classCMFCCustomizeButton = {
     &CMFCToolBarMenuButton::GetThisClass, nullptr, nullptr
 };
 TOOLBAR_BUTTONS_DESC(CMFCCustomizeMenuButton, 328, 0xFFFF, CMFCToolBarMenuButton::GetThisClass());
-TOOLBAR_BUTTONS_DESC(CMFCDropDownToolbarButton, 176, 0x80000001, CMFCToolBarButton::GetThisClass());
+extern "C" CObject* MS_ABI impl__CreateObject_CMFCDropDownToolbarButton__SAPEAVCObject__XZ();
+static CRuntimeClass* AFXAPI _openmfc_gb_CMFCDropDownToolbarButton() { return CMFCToolBarButton::GetThisClass(); }
+CRuntimeClass classCMFCDropDownToolbarButton = {"CMFCDropDownToolbarButton", 176, 0x80000001,
+    &impl__CreateObject_CMFCDropDownToolbarButton__SAPEAVCObject__XZ, &_openmfc_gb_CMFCDropDownToolbarButton, nullptr, nullptr};
 TOOLBAR_BUTTONS_DESC(CMFCOutlookBarPaneButton, 160, 0x00000001, CMFCToolBarButton::GetThisClass());
 TOOLBAR_BUTTONS_DESC(CMFCRibbonGalleryMenuButton, 1568, 0xFFFF, CMFCToolBarMenuButton::GetThisClass());
 TOOLBAR_BUTTONS_DESC(CMFCShowAllButton, 296, 0xFFFF, CMFCToolBarMenuButton::GetThisClass());

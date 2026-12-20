@@ -35,7 +35,10 @@ extern "C" CObject* MS_ABI impl__CreateObject_CMFCDesktopAlertDialog__SAPEAVCObj
 CRuntimeClass classCMFCDesktopAlertDialog = {"CMFCDesktopAlertDialog", 3776, 0xFFFF,
     &impl__CreateObject_CMFCDesktopAlertDialog__SAPEAVCObject__XZ, &CDialogEx::GetThisClass, nullptr, nullptr};
 MFC_DIALOGS_CTRLS_DESC(CMFCDesktopAlertWnd, 6160, 0xFFFF, &CWnd::classCWnd);
-MFC_DIALOGS_CTRLS_DESC(CMFCDropDownFrame, 5488, 0x80000001, &CMiniFrameWnd::classCMiniFrameWnd);
+extern "C" CObject* MS_ABI impl__CreateObject_CMFCDropDownFrame__SAPEAVCObject__XZ();
+static CRuntimeClass* AFXAPI _openmfc_gb_CMFCDropDownFrame() { return &CMiniFrameWnd::classCMiniFrameWnd; }
+CRuntimeClass classCMFCDropDownFrame = {"CMFCDropDownFrame", 5488, 0x80000001,
+    &impl__CreateObject_CMFCDropDownFrame__SAPEAVCObject__XZ, &_openmfc_gb_CMFCDropDownFrame, nullptr, nullptr};
 MFC_DIALOGS_CTRLS_DESC(CMFCEditBrowseCtrl, 336, 0xFFFF, &CEdit::classCEdit);
 MFC_DIALOGS_CTRLS_DESC(CMFCMaskedEdit, 296, 0xFFFF, &CEdit::classCEdit);
 #undef MFC_DIALOGS_CTRLS_DESC

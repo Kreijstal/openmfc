@@ -73,6 +73,92 @@ void CheckMenuButton(Frame& frame) {
     button.m_hMenu = nullptr;
     button.DestroyWindow();
 }
+
+struct DropBar : CMFCDropDownToolBar {
+    void check(Frame& frame) {
+        CHECK(m_bLocked && m_sizeCurButtonLocked == CSize(23, 22));
+        CHECK(CMFCToolBar::Create(&frame, WS_CHILD | WS_VISIBLE | CBRS_TOP, 311));
+        SetWindowPos(nullptr, 10, 10, 180, 60, SWP_NOZORDER);
+        const UINT commands[] = {101, 102, 0, 103, 104, 105};
+        CHECK(CMFCToolBar::SetButtons(commands, 6, TRUE));
+        CHECK(GetCount() == 6 && m_Buttons.GetCount() == 6);
+        CHECK(GetButton(3)->GetImage() == 2);
+        GetButton(3)->m_strText = L"Third";
+        CHECK(GetButtonText(3) == L"Third");
+        CHECK(CMFCToolBar::CalcSize(FALSE) == CSize(124, 22));
+        CHECK(CMFCToolBar::CalcSize(TRUE) == CSize(23, 119));
+        CMFCToolBar::AdjustLocations();
+        CHECK(GetButton(0)->Rect() == CRect(1, 0, 24, 22));
+        CHECK(GetButton(2)->Rect() == CRect(47, 0, 55, 22));
+        CHECK(WrapToolBar(50) == 3 && GetButton(2)->m_bWrap && GetButton(4)->m_bWrap);
+        CHECK(CMFCToolBar::CalcSize(FALSE) == CSize(47, 76));
+        CHECK(CMFCToolBar::StretchPane(50, TRUE) == CSize(70, 49));
+        CHECK(WrapToolBar(150) == 1);
+    }
+};
+
+struct Popup : CMFCDropDownFrame {
+    static int destroyed;
+    ~Popup() override { ++destroyed; }
+    void check(DropBar& bar) {
+        CHECK(m_bAutoDestroyParent && m_bAutoDestroy && !m_pParentBtn && !m_pWndOriginToolbar);
+        CHECK(CMFCDropDownFrame::Create(&bar, 40, 55, &bar));
+        CHECK(m_pWndOriginToolbar == &bar && !GetParentMenuBar() && !GetParentPopupMenu());
+        CHECK(m_wndToolBar.GetCount() == bar.GetCount());
+        CHECK(m_wndToolBar.GetButton(3) == bar.GetButton(3));
+        CHECK(m_wndToolBar.GetButton(3)->Rect() == CRect(0, 53, 23, 75));
+        CHECK(::GetCapture() == m_wndToolBar.m_hWnd);
+        CRect bounds;
+        GetWindowRect(&bounds);
+        CHECK(bounds == CRect(40, 55, 69, 180));
+        CHECK(SendMessage(WM_MOUSEACTIVATE) == MA_NOACTIVATE);
+    }
+};
+int Popup::destroyed = 0;
+
+struct DropButton : CMFCDropDownToolbarButton {
+    using CMFCDropDownToolbarButton::CMFCDropDownToolbarButton;
+    void check(DropBar& bar, Frame& frame) {
+        CHECK(m_nID == 101 && m_strName == L"Colors" && m_iSelectedImage == 0);
+        CHECK(!m_uiTimer && !IsDropDown() && GetDropDownToolBar() == &bar);
+        SetDefaultCommand(103);
+        CHECK(m_nID == 103 && m_iSelectedImage == 2);
+        OnChangeParentWnd(&bar);
+        CHECK(!OnClick(&bar, TRUE) && m_uiTimer && !OnClickUp() && !m_uiTimer);
+        CHECK(DropDownToolbar(&bar) && IsDropDown());
+        CHECK(!DropDownToolbar(&bar) && OnClickUp() && !IsDropDown());
+        CHECK(DropDownToolbar(&bar));
+        HWND child = ::GetCapture();
+        CHECK(child && ::GetParent(child) == m_pPopupMenu->m_hWnd);
+        auto* menu = static_cast<CMFCDropDownToolBar*>(CWnd::FromHandlePermanent(child));
+        CHECK(menu && menu->GetButton(1) == bar.GetButton(1));
+        CRect bounds;
+        menu->GetWindowRect(&bounds);
+        CHECK(bounds.Size() == CSize(25, 121));
+        ::SendMessageW(child, WM_MOUSEMOVE, MK_LBUTTON, MAKELPARAM(10, 30));
+        CHECK(menu->GetButton(1)->m_nStyle & TBBS_PRESSED);
+        CHECK(menu->CMFCDropDownToolBar::OnSendCommand(menu->GetButton(1)));
+        CHECK(!IsDropDown() && m_nID == 102 && m_iSelectedImage == 1);
+        MSG msg{};
+        CHECK(::PeekMessageW(&msg, frame.m_hWnd, WM_COMMAND, WM_COMMAND, PM_REMOVE));
+        CHECK(msg.wParam == 102 && !msg.lParam);
+    }
+};
+
+void CheckDropDown(Frame& frame) {
+    auto* created = RUNTIME_CLASS(CMFCDropDownToolbarButton)->CreateObject();
+    CHECK(created && created->IsKindOf(RUNTIME_CLASS(CMFCDropDownToolbarButton)));
+    delete created;
+    DropBar bar;
+    bar.check(frame);
+    auto* popup = new Popup;
+    popup->check(bar);
+    popup->DestroyWindow();
+    CHECK(Popup::destroyed == 1);
+    DropButton button(L"Colors", &bar);
+    button.check(bar, frame);
+    bar.DestroyWindow();
+}
 } // namespace
 
 int main() {
@@ -83,5 +169,6 @@ int main() {
     CHECK(frame.CreateEx(0, L"STATIC", L"Parent", WS_POPUP | WS_VISIBLE,
                          CRect(0, 0, 320, 200), nullptr, 0));
     CheckMenuButton(frame);
+    CheckDropDown(frame);
     std::puts("Feature pack menu tests passed");
 }

@@ -23,7 +23,7 @@
 
 
 // Symbol: ?m_uiShowBarDelay@CMFCDropDownToolbarButton@@2IA
-extern "C" std::uint32_t impl__m_uiShowBarDelay_CMFCDropDownToolbarButton__2IA = 0;
+extern "C" std::uint32_t impl__m_uiShowBarDelay_CMFCDropDownToolbarButton__2IA = 500;
 // Symbol: ?m_bAltCustomization@CMFCToolBar@@1HA
 extern "C" std::int32_t impl__m_bAltCustomization_CMFCToolBar__1HA = 0;
 // Symbol: ?m_bAltCustomizeMode@CMFCToolBar@@1HA

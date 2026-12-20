@@ -105,11 +105,6 @@ extern "C" const AFX_MSGMAP* MS_ABI impl__GetMessageMap_CMFCDesktopAlertWnd__MEB
 extern "C" const AFX_MSGMAP* MS_ABI impl__GetThisMessageMap_CMFCDesktopAlertWnd__KAPEBUAFX_MSGMAP__XZ() {
     return CMFCDesktopAlertWnd::GetThisMessageMap();
 }
-// Symbol: ?GetMessageMap@CMFCDropDownFrame@@MEBAPEBUAFX_MSGMAP@@XZ
-// Symbol: ?GetThisMessageMap@CMFCDropDownFrame@@KAPEBUAFX_MSGMAP@@XZ
-DEF_MM(CMFCDropDownFrame,
-       impl__GetMessageMap_CMFCDropDownFrame__MEBAPEBUAFX_MSGMAP__XZ,
-       impl__GetThisMessageMap_CMFCDropDownFrame__KAPEBUAFX_MSGMAP__XZ)
 #undef DEF_MM
 #undef DEF_MM
 #define DEF_MM(Cls, GMSym, GTMSym) \
