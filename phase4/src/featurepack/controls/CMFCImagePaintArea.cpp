@@ -1,94 +1,17 @@
-// CMFCImagePaintArea — OpenMFC implementation.
-// Sources: manual_small_stub_implementations.cpp
-//
-// ---------------------------------------------------------------------------
-// Object model (read before touching any body)
-// ---------------------------------------------------------------------------
-// OpenMFC has no C++ declaration of CMFCImagePaintArea.  The retail declaration
-// is afximagepaintarea.h:32 (MSVC 14.51):
-//     class CMFCImagePaintArea : public CButton
-// and the instance layout below was read out of the retail constructor
-// ??0CMFCImagePaintArea@@QEAA@PEAVCMFCImageEditorDialog@@@Z (RVA 0x70830,
-// mfc140.dll) instruction by instruction, plus the member accesses of the other
-// bodies in this file:
-//
-//   +0x000  CButton subobject (== CWnd, 0xe8 bytes; the ctor calls CWnd::CWnd
-//           at 0x288b10 on `this` and then stores the class vftable)
-//   +0x0e8  CRect     m_rectParentPreviewArea   (ctor zeroes it, SetRectEmpty)
-//   +0x0f8  COLORREF  m_rgbColor                (ctor 0x1800708de; SetColor)
-//   +0x100  CDC       m_memDC                   (ctor stores the CDC vftable at
-//                                                +0x100, zeroes m_hDC +0x108,
-//                                                m_hAttribDC +0x110 and the dword
-//                                                m_bPrinting +0x118)
-//   +0x120  CSize     m_sizeImage               (cx +0x120, cy +0x124)
-//   +0x128  CBitmap*  m_pBitmap
-//   +0x130  HCURSOR   m_hcurPen      +0x138 m_hcurFill   +0x140 m_hcurLine
-//   +0x148  HCURSOR   m_hcurRect     +0x150 m_hcurEllipse +0x158 m_hcurColor
-//                                               (PreSubclassWindow stores all six;
-//                                                the ctor does NOT initialise them)
-//   +0x160  CSize     m_sizeCell                (cx +0x160, cy +0x164)
-//   +0x168  CPen      m_penDraw                 (vfptr +0x168, m_hObject +0x170)
-//   +0x178  CPen      m_penStretch              (vfptr +0x178, m_hObject +0x180)
-//   +0x188  CRect     m_rectDraw                (left/top/right/bottom
-//                                                +0x188/+0x18c/+0x190/+0x194)
-//   +0x198  CMFCImageEditorDialog* m_pParentDlg
-//   +0x1a0  IMAGE_EDIT_MODE m_Mode
-//   sizeof  0x1a8  (m_Mode, a 4-byte enum, is the last member and the object is
-//                   8-byte aligned)
-// Member NAMES and ORDER are the retail header's; the OFFSETS are the ones the
-// disassembly uses.  All of it is pinned by the static_asserts on PaintArea below.
-// featurepack/controls/CMFCImageEditorDialog.cpp embeds this object as a
-// 0x1a8-byte block at dialog +0x428 and addresses m_hWnd (+0x40) and m_Mode
-// (+0x1a0) through it -- the same offsets.
-//
-// afxGlobalData members read here (offsets pinned by the AfxGlobalData shadow in
-// core/runtime/AFX_GLOBAL_DATA.cpp): clrBtnShadow +0x2c, clrBtnHilite +0x30,
-// clrBtnText +0x34, clrBtnDkShadow +0x3c, brBtnFace.m_hObject +0xb0.
-//
-// DEVIATIONS from retail.  The object-model ones are listed here; the per-body
-// ones are documented at their functions and summarised at the end of this
-// list:
-//   * OpenMFC cannot install the retail vftables.  The constructor runs
-//     CWnd::CWnd through its thunk (which leaves OpenMFC's CWnd vptr, exactly as
-//     toolbar/CMFCToolBarButtonsListButton.cpp does), and the embedded m_memDC /
-//     m_penDraw / m_penStretch are raw views whose vfptr slot is left NULL (the
-//     same memory image core/runtime/AFX_GLOBAL_DATA.cpp uses for the GDI members
-//     of afxGlobalData).  No body in this file dispatches through those vfptrs:
-//     every CDC / CGdiObject method retail calls is issued as a direct call to
-//     its exported thunk.  The one virtual call retail makes on m_memDC --
-//     SelectStockObject, slot 11 (+0x58), confirmed against the CDC vftable --
-//     reaches CDC::SelectStockObject either way, because m_memDC is a plain CDC.
-//   * Retail's ENSURE macros call AfxThrowInvalidArgException, which does not
-//     return; this file calls the same exported thunk at the same place.
-//   * The class' AFX_MSGMAP (detail/Mfc04MsgmapSupport.cpp) is currently the
-//     shared EMPTY entry table, so none of the WM_ handlers below is reachable
-//     from OpenMFC's message pump yet.  Reported as a header request.  (Its base
-//     map, CWnd's, is correct: the retail map at 0x1802e9910 (mfc140.dll) links
-//     to ?GetThisMessageMap@CWnd@@ -- CButton has no map of its own.)
-//   * Per-body choices (not forced by the object model): a NULL GetParent() is
-//     skipped where retail faults (InvalidateParentPreview); the destructor calls
-//     CDC::DeleteDC before the ??1CDC thunk; SetBitmap zero-fills its BITMAP
-//     before GetObject; PreSubclassWindow omits retail's six discarded
-//     AfxGetModuleState() calls; the constructor and destructor return early on
-//     a NULL `this`, which retail does not test.
-//
-// Every RVA quoted in this file is an mfc140.dll (ANSI twin) address, named as
-// such.  Function bodies are byte-identical between mfc140.dll and mfc140u.dll, so
-// the control flow, member offsets and constants transcribed from them are correct
-// for mfc140u; the RVAs themselves are NOT mfc140u RVAs.  Import slots were
-// resolved with iat.py, never guessed.
-
-#include "detail/ManualSmallStubImplementationsSupport.h"
-
-#include <cstddef>
+// Magnified bitmap editing, drawing and drag feedback.
+#define OPENMFC_APPCORE_IMPL
+#include "detail/CMFCImageEditorSupport.h"
 #include <cstring>
 
-//---------------------------------------------------------------------------
-// Thunks for everything this file calls.  A C++ method written directly here
-// would compile and fail to link (briefing §1).
-//---------------------------------------------------------------------------
-extern "C" void*    MS_ABI impl___0CWnd__QEAA_XZ(void* pThis);                            // core/window/CtorDtorPlacement.cpp
-extern "C" void     MS_ABI impl___1CButton__UEAA_XZ(void* pThis);                          // core/controls/CtorDtorPlacement.cpp
+BEGIN_MESSAGE_MAP(CMFCImagePaintArea, CWnd)
+    ON_WM_LBUTTONDOWN()
+    ON_WM_LBUTTONUP()
+    ON_WM_MOUSEMOVE()
+    ON_WM_ERASEBKGND()
+    ON_WM_SETCURSOR()
+    OPENMFC_MAP_ENTRY(WM_CANCELMODE, 0, 0, 0, AfxSig_v_v_v, &CMFCImagePaintArea::OnCancelMode)
+END_MESSAGE_MAP()
+
 extern "C" CWnd*    MS_ABI impl__FromHandle_CWnd__SAPEAV1_PEAUHWND_____Z(HWND hWnd);       // core/window/CWnd.cpp
 extern "C" __int64  MS_ABI impl__Default_CWnd__IEAA_JXZ(CWnd* pThis);                      // core/window/Thunks.cpp
 extern "C" void     MS_ABI impl__AfxThrowInvalidArgException__YAXXZ();                     // detail/MfcExceptionsSupport.cpp
@@ -96,9 +19,6 @@ extern "C" HINSTANCE MS_ABI impl__AfxFindResourceHandle__YAPEAUHINSTANCE____PEB_
     const wchar_t* lpszResource, const wchar_t* lpszType);                                 // core/runtime/Globals.cpp
 
 extern "C" CDC*     MS_ABI impl__FromHandle_CDC__SAPEAV1_PEAUHDC_____Z(HDC hDC);           // core/gdi/CDC.cpp
-extern "C" int      MS_ABI impl__Attach_CDC__QEAAHPEAUHDC_____Z(CDC* pThis, HDC hDC);      // core/gdi/CDC.cpp
-extern "C" int      MS_ABI impl__DeleteDC_CDC__QEAAHXZ(CDC* pThis);                        // core/gdi/CDC.cpp
-extern "C" void     MS_ABI impl___1CDC__UEAA_XZ(CDC* pThis);                               // core/gdi/CDC.cpp
 extern "C" CPen*    MS_ABI impl__SelectObject_CDC__QEAAPEAVCPen__PEAV2__Z(CDC* pThis, CPen* pPen);   // core/gdi/CDC.cpp
 extern "C" CBrush*  MS_ABI impl__SelectObject_CDC__QEAAPEAVCBrush__PEAV2__Z(CDC* pThis, CBrush* pBrush); // core/gdi/CDC.cpp
 extern "C" int      MS_ABI impl__SelectObject_CDC__QEAAHPEAVCRgn___Z(CDC* pThis, CRgn* pRgn);        // core/gdi/CDC.cpp
@@ -110,13 +30,10 @@ extern "C" int      MS_ABI impl__LineTo_CDC__QEAAHHH_Z(CDC* pThis, int x, int y)
 extern "C" void     MS_ABI impl__FillSolidRect_CDC__QEAAXPEBUtagRECT__K_Z(CDC* pThis, const RECT* lpRect, unsigned long clr); // core/gdi/CDC.cpp
 extern "C" void     MS_ABI impl__Draw3dRect_CDC__QEAAXPEBUtagRECT__KK_Z(
     CDC* pThis, const RECT* lpRect, unsigned long clrTopLeft, unsigned long clrBottomRight);  // core/gdi/CDC.cpp
-extern "C" CClientDC* MS_ABI impl___0CClientDC__QEAA_PEAVCWnd___Z(CClientDC* pThis, CWnd* pWnd); // core/gdi/CClientDC.cpp
-extern "C" void     MS_ABI impl___1CClientDC__UEAA_XZ(CClientDC* pThis);                   // core/gdi/CClientDC.cpp
 
 extern "C" CGdiObject* MS_ABI impl__FromHandle_CGdiObject__SAPEAV1_PEAX_Z(HGDIOBJ hObject); // core/gdi/CGdiObject.cpp
 extern "C" int      MS_ABI impl__Attach_CGdiObject__QEAAHPEAX_Z(CGdiObject* pThis, HGDIOBJ hObject); // core/gdi/CGdiObject.cpp
 extern "C" int      MS_ABI impl__DeleteObject_CGdiObject__QEAAHXZ(CGdiObject* pThis);      // core/gdi/CGdiObject.cpp
-extern "C" CPen*    MS_ABI impl___0CPen__QEAA_HHK_Z(CPen* pThis, int nPenStyle, int nWidth, unsigned long crColor); // core/gdi/CPen.cpp
 extern "C" CBrush*  MS_ABI impl___0CBrush__QEAA_K_Z(CBrush* pThis, unsigned long crColor);  // core/gdi/CBrush.cpp
 
 extern "C" unsigned long MS_ABI impl__MapToSysColor_CMFCToolBarImages__SAKKH_Z(unsigned long clr, int bUseRGBQUAD);   // toolbar/CMFCToolBarImages.cpp
@@ -143,76 +60,13 @@ extern "C" void MS_ABI impl__FloodFill_CMFCImagePaintArea__IEAAXAEBVCPoint___Z(v
 extern "C" void MS_ABI impl__BitmapToClient_CMFCImagePaintArea__IEAAXAEAVCRect___Z(void* pThis, RECT* pRect);
 
 namespace {
-
-//---------------------------------------------------------------------------
-// Instance layout (see the header comment).
-//---------------------------------------------------------------------------
-// CGdiObject in an x64 MSVC build: vftable pointer, then the HGDIOBJ.
-struct GdiObjView {
-    void*   vfptr;                           // +0x00  (left NULL here, see header)
-    HGDIOBJ m_hObject;                       // +0x08
-};
-// CDC in an x64 MSVC build.
-struct DCView {
-    void* vfptr;                             // +0x00  (left NULL here, see header)
-    HDC   m_hDC;                             // +0x08
-    HDC   m_hAttribDC;                       // +0x10
-    int   m_bPrinting;                       // +0x18
-};
-
-struct PaintArea {
-    unsigned char _base[0xe8];               // 0x000 CButton (== CWnd) subobject
-    RECT       m_rectParentPreviewArea;      // 0x0e8
-    COLORREF   m_rgbColor;                   // 0x0f8
-    DCView     m_memDC;                      // 0x100
-    SIZE       m_sizeImage;                  // 0x120
-    CBitmap*   m_pBitmap;                    // 0x128
-    HCURSOR    m_hcurPen;                    // 0x130
-    HCURSOR    m_hcurFill;                   // 0x138
-    HCURSOR    m_hcurLine;                   // 0x140
-    HCURSOR    m_hcurRect;                   // 0x148
-    HCURSOR    m_hcurEllipse;                // 0x150
-    HCURSOR    m_hcurColor;                  // 0x158
-    SIZE       m_sizeCell;                   // 0x160
-    GdiObjView m_penDraw;                    // 0x168
-    GdiObjView m_penStretch;                 // 0x178
-    RECT       m_rectDraw;                   // 0x188
-    void*      m_pParentDlg;                 // 0x198 CMFCImageEditorDialog*
-    int        m_Mode;                       // 0x1a0 IMAGE_EDIT_MODE
-};
-
-static_assert(sizeof(CWnd) == 0xe8, "OpenMFC's CWnd is the retail 0xe8-byte CWnd");
-static_assert(sizeof(CButton) == sizeof(CWnd), "OpenMFC's CButton adds no members to CWnd");
-static_assert(offsetof(CWnd, m_hWnd) == 0x40, "CWnd::m_hWnd (every body here reads +0x40)");
-// The views stand in for real CDC / CPen objects when handed to the thunks, which
-// only touch m_hDC / m_hAttribDC / m_hObject -- so those must line up.
-static_assert(sizeof(CDC) == sizeof(DCView), "OpenMFC's CDC is the retail 0x20-byte CDC");
-static_assert(offsetof(CDC, m_hDC) == offsetof(DCView, m_hDC), "CDC::m_hDC at +0x08");
-static_assert(offsetof(CDC, m_hAttribDC) == offsetof(DCView, m_hAttribDC), "CDC::m_hAttribDC at +0x10");
-static_assert(sizeof(CPen) == sizeof(GdiObjView), "OpenMFC's CPen is the retail 0x10-byte CPen");
-static_assert(offsetof(CGdiObject, m_hObject) == offsetof(GdiObjView, m_hObject), "CGdiObject::m_hObject at +0x08");
-
-static_assert(offsetof(PaintArea, m_rectParentPreviewArea) == 0x0e8, "ctor, insns at 0x180070857..0x180070864 zero +0xe8 (mfc140)");
-static_assert(offsetof(PaintArea, m_rgbColor)    == 0x0f8, "ctor, insn at 0x1800708de; SetColor, insn at 0x1800720c1 (mfc140)");
-static_assert(offsetof(PaintArea, m_memDC)       == 0x100, "ctor, insn at 0x180070876 stores the CDC vftable (mfc140)");
-static_assert(offsetof(PaintArea, m_memDC) + offsetof(DCView, m_hDC) == 0x108, "DrawPixel, insn at 0x180071a99 (mfc140)");
-static_assert(offsetof(PaintArea, m_memDC) + offsetof(DCView, m_bPrinting) == 0x118, "ctor, insn at 0x180070881 (mfc140)");
-static_assert(offsetof(PaintArea, m_sizeImage)   == 0x120, "SetBitmap, insn at 0x180071bb6 (mfc140)");
-static_assert(offsetof(PaintArea, m_pBitmap)     == 0x128, "SetBitmap, insn at 0x180071b69 (mfc140)");
-static_assert(offsetof(PaintArea, m_hcurPen)     == 0x130, "PreSubclassWindow, insn at 0x180071dd5 (mfc140)");
-static_assert(offsetof(PaintArea, m_hcurColor)   == 0x158, "PreSubclassWindow, insn at 0x180071e93 (mfc140)");
-static_assert(offsetof(PaintArea, m_sizeCell)    == 0x160, "SetBitmap, insn at 0x180071bf9 (mfc140)");
-static_assert(offsetof(PaintArea, m_penDraw)     == 0x168, "SetColor, insn at 0x1800720ba (mfc140)");
-static_assert(offsetof(PaintArea, m_penStretch)  == 0x178, "SetBitmap, insn at 0x180071be7 (mfc140)");
-static_assert(offsetof(PaintArea, m_rectDraw)    == 0x188, "OnLButtonDown, insn at 0x1800713ee (mfc140)");
-static_assert(offsetof(PaintArea, m_pParentDlg)  == 0x198, "ctor, insn at 0x1800708c9 (mfc140)");
-static_assert(offsetof(PaintArea, m_Mode)        == 0x1a0, "ctor, insn at 0x1800708fe (mfc140)");
-static_assert(sizeof(PaintArea) == 0x1a8, "retail CMFCImagePaintArea is 0x1a8 bytes");
-
-// CMFCImagePaintArea::IMAGE_EDIT_MODE (afximagepaintarea.h:40).
-enum : int {
-    kModePen = 0, kModeFill = 1, kModeLine = 2, kModeRect = 3, kModeEllipse = 4, kModeColor = 5
-};
+using PaintArea = CMFCImagePaintArea;
+constexpr auto kModePen = PaintArea::IMAGE_EDIT_MODE_PEN;
+constexpr auto kModeFill = PaintArea::IMAGE_EDIT_MODE_FILL;
+constexpr auto kModeLine = PaintArea::IMAGE_EDIT_MODE_LINE;
+constexpr auto kModeRect = PaintArea::IMAGE_EDIT_MODE_RECT;
+constexpr auto kModeEllipse = PaintArea::IMAGE_EDIT_MODE_ELLIPSE;
+constexpr auto kModeColor = PaintArea::IMAGE_EDIT_MODE_COLOR;
 
 // IDC_AFXBARRES_* cursors (afxribbonres.h:89-94); the values are the immediates
 // PreSubclassWindow passes.
@@ -264,10 +118,6 @@ HBRUSH GlobalDataBrush(int off)
 PaintArea* Self(void* pThis)      { return static_cast<PaintArea*>(pThis); }
 CWnd*      AsWnd(void* pThis)     { return reinterpret_cast<CWnd*>(pThis); }
 HWND       Hwnd(void* pThis)      { return AsWnd(pThis)->m_hWnd; }
-CDC*       MemDC(PaintArea* p)    { return reinterpret_cast<CDC*>(&p->m_memDC); }
-CGdiObject* Gdi(GdiObjView* v)    { return reinterpret_cast<CGdiObject*>(v); }
-CPen*      Pen(GdiObjView* v)     { return reinterpret_cast<CPen*>(v); }
-
 POINT Unpack(long long packed)
 {
     POINT pt;
@@ -297,6 +147,7 @@ CGdiObject* SelectGdi(PaintArea* p, HGDIOBJ h)
 // OnLButtonDown, OnLButtonUp and OnMouseMove.  Unguarded divisions, as in retail.
 POINT ToBitmap(const PaintArea* p, POINT pt)
 {
+    if (p->m_sizeCell.cx <= 0 || p->m_sizeCell.cy <= 0) return {};
     int x = (pt.x - 1) / p->m_sizeCell.cx;
     int y = (pt.y - 1) / p->m_sizeCell.cy;
     if (x > p->m_sizeImage.cx - 1) x = p->m_sizeImage.cx - 1;
@@ -327,92 +178,40 @@ void InvalidateParentPreview(void* pThis)
 {
     CWnd* pParent = impl__FromHandle_CWnd__SAPEAV1_PEAUHWND_____Z(::GetParent(Hwnd(pThis)));
     if (pParent == nullptr) return;
-    ::InvalidateRect(pParent->m_hWnd, &Self(pThis)->m_rectParentPreviewArea, TRUE);
+    ::InvalidateRect(pParent->m_hWnd, Self(pThis)->m_rectParentPreviewArea, TRUE);
 }
 
 } // namespace
 
-// Symbol: ??0CMFCImagePaintArea@@QEAA@PEAVCMFCImageEditorDialog@@@Z
-// Retail (RVA 0x70830, mfc140.dll), fully transcribed:
-//     CWnd::CWnd();                                // 0x288b10 (inline CButton())
-//     <store class vftable>
-//     m_rectParentPreviewArea = {0,0,0,0};
-//     m_memDC: <CDC vftable>, m_hDC = m_hAttribDC = NULL, m_bPrinting = 0;
-//     m_sizeImage = m_sizeCell = CSize(0,0);
-//     m_penDraw / m_penStretch: <CPen vftable>, m_hObject = NULL;
-//     m_rectDraw = {0,0,0,0};
-//     ENSURE(pParentDlg != NULL);                 // else AfxThrowInvalidArgException
-//     m_pParentDlg = pParentDlg;
-//     m_sizeImage = CSize(0,0); m_pBitmap = NULL; m_rgbColor = 0;
-//     ::SetRectEmpty(&m_rectParentPreviewArea);
-//     m_memDC.Attach(::CreateCompatibleDC(NULL));  // 0x2a03c0
-//     m_Mode = IMAGE_EDIT_MODE_PEN;
-//     ::SetRectEmpty(&m_rectDraw);
-//     m_penDraw.Attach(::CreatePen(PS_SOLID, 1, m_rgbColor));   // 0x2a1e10
-// The six HCURSOR members are NOT touched (PreSubclassWindow loads them); that is
-// retail behaviour and is kept.
-// NOTE: this export was not on this file's work list (its previous body just
-// returned pThis), but every other body here depends on m_memDC and m_penDraw
-// having been set up by it, so it is implemented here.
-// DEVIATION: OpenMFC cannot install the retail vftables (see the header comment).
-extern "C" void* MS_ABI impl___0CMFCImagePaintArea__QEAA_PEAVCMFCImageEditorDialog___Z(
-    void* pThis, void* pDialog) {
-    if (!pThis) return pThis;
-    PaintArea* p = Self(pThis);
-    impl___0CWnd__QEAA_XZ(pThis);
-    std::memset(&p->m_rectParentPreviewArea, 0, sizeof p->m_rectParentPreviewArea);
-    p->m_memDC.vfptr = nullptr;
-    p->m_memDC.m_hDC = nullptr;
-    p->m_memDC.m_hAttribDC = nullptr;
-    p->m_memDC.m_bPrinting = 0;
-    p->m_sizeImage.cx = 0; p->m_sizeImage.cy = 0;
-    p->m_sizeCell.cx = 0;  p->m_sizeCell.cy = 0;
-    p->m_penDraw.vfptr = nullptr;    p->m_penDraw.m_hObject = nullptr;
-    p->m_penStretch.vfptr = nullptr; p->m_penStretch.m_hObject = nullptr;
-    std::memset(&p->m_rectDraw, 0, sizeof p->m_rectDraw);
-    if (pDialog == nullptr) {
-        impl__AfxThrowInvalidArgException__YAXXZ();
-        return pThis;   // not reached: the thunk raises
+CMFCImagePaintArea::CMFCImagePaintArea(CMFCImageEditorDialog* parent) : m_pParentDlg(parent) {
+    if (!parent) AfxThrowInvalidArgException();
+    m_memDC.Attach(::CreateCompatibleDC(nullptr));
+    m_penDraw.Attach(::CreatePen(PS_SOLID, 1, m_rgbColor));
+}
+
+CMFCImagePaintArea::~CMFCImagePaintArea() {
+    // All cursors loaded by LoadCursor are shared.
+    if (m_hWnd && ::GetCapture() == m_hWnd) ::ReleaseCapture();
+}
+
+BOOL CMFCImagePaintArea::OnChildNotify(UINT message, WPARAM wp, LPARAM lp, LRESULT* result) {
+    if (message == WM_DRAWITEM && lp) {
+        DrawItem(reinterpret_cast<DRAWITEMSTRUCT*>(lp));
+        if (result) *result = TRUE;
+        return TRUE;
     }
-    p->m_pParentDlg = pDialog;
-    p->m_sizeImage.cx = 0; p->m_sizeImage.cy = 0;
-    p->m_pBitmap = nullptr;
-    p->m_rgbColor = 0;
-    ::SetRectEmpty(&p->m_rectParentPreviewArea);
-    impl__Attach_CDC__QEAAHPEAUHDC_____Z(MemDC(p), ::CreateCompatibleDC(nullptr));
-    p->m_Mode = kModePen;
-    ::SetRectEmpty(&p->m_rectDraw);
-    impl__Attach_CGdiObject__QEAAHPEAX_Z(Gdi(&p->m_penDraw), ::CreatePen(PS_SOLID, 1, p->m_rgbColor));
-    return pThis;
+    return CWnd::OnChildNotify(message, wp, lp, result);
+}
+
+// Symbol: ??0CMFCImagePaintArea@@QEAA@PEAVCMFCImageEditorDialog@@@Z
+extern "C" CMFCImagePaintArea* MS_ABI impl___0CMFCImagePaintArea__QEAA_PEAVCMFCImageEditorDialog___Z(
+    void* storage, CMFCImageEditorDialog* parent) {
+    return new (storage) CMFCImagePaintArea(parent);
 }
 
 // Symbol: ??1CMFCImagePaintArea@@UEAA@XZ
-// Retail (RVA 0x709a0, mfc140.dll), fully transcribed:
-//     <restore class vftable>
-//     ::DestroyCursor(m_hcurPen); ... (m_hcurFill, m_hcurLine, m_hcurRect,
-//     m_hcurEllipse, m_hcurColor) -- six unconditional calls (import resolved
-//     with iat.py to USER32!DestroyCursor)
-//     m_penStretch.~CPen();   m_penDraw.~CPen();   // inline ~CGdiObject: DeleteObject
-//     m_memDC.~CDC();                              // 0x2a04a0
-//     CButton::~CButton();                         // tail jump to 0x292040
-// DEVIATION: retail ~CDC (0x2a04a0) does `if (m_hDC) ::DeleteDC(Detach())`, but
-// OpenMFC's ??1CDC thunk (core/gdi/CDC.cpp) only clears the handles and would leak
-// the compatible DC.  CDC::DeleteDC is therefore called first to get the retail
-// effect; it leaves m_hDC NULL, so a corrected ~CDC cannot double-delete.
-extern "C" void MS_ABI impl___1CMFCImagePaintArea__UEAA_XZ(void* pThis) {
-    if (!pThis) return;
-    PaintArea* p = Self(pThis);
-    ::DestroyCursor(p->m_hcurPen);
-    ::DestroyCursor(p->m_hcurFill);
-    ::DestroyCursor(p->m_hcurLine);
-    ::DestroyCursor(p->m_hcurRect);
-    ::DestroyCursor(p->m_hcurEllipse);
-    ::DestroyCursor(p->m_hcurColor);
-    impl__DeleteObject_CGdiObject__QEAAHXZ(Gdi(&p->m_penStretch));
-    impl__DeleteObject_CGdiObject__QEAAHXZ(Gdi(&p->m_penDraw));
-    impl__DeleteDC_CDC__QEAAHXZ(MemDC(p));
-    impl___1CDC__UEAA_XZ(MemDC(p));
-    impl___1CButton__UEAA_XZ(pThis);
+extern "C" void MS_ABI impl___1CMFCImagePaintArea__UEAA_XZ(CMFCImagePaintArea* self) {
+    self->CMFCImagePaintArea::~CMFCImagePaintArea();
 }
 
 // Symbol: ?BitmapToClient@CMFCImagePaintArea@@IEAAXAEAVCRect@@@Z
@@ -478,6 +277,7 @@ extern "C" void MS_ABI impl__DrawItem_CMFCImagePaintArea__MEAAXPEAUtagDRAWITEMST
     RECT rectClient;
     ::CopyRect(&rectClient, &lpDIS->rcItem);
     ::FillRect(pDC->m_hDC, &rectClient, GlobalDataBrush(kGlobalDataBrBtnFaceHandle));
+    if (!p->m_pBitmap || p->m_sizeCell.cx <= 0 || p->m_sizeCell.cy <= 0) return;
     ::InflateRect(&rectClient, -1, -1);
 
     RECT rectDraw = ImageRect(p, rectClient);
@@ -488,10 +288,9 @@ extern "C" void MS_ABI impl__DrawItem_CMFCImagePaintArea__MEAAXPEAUtagDRAWITEMST
     const COLORREF clrDkShadow = GlobalDataColor(kGlobalDataClrBtnDkShadow);
     impl__Draw3dRect_CDC__QEAAXPEBUtagRECT__KK_Z(pDC, &rectDraw, clrDkShadow, clrHilite);
 
-    alignas(void*) unsigned char penStorage[sizeof(CPen)] = {};
-    CPen* pPen = reinterpret_cast<CPen*>(penStorage);
-    impl___0CPen__QEAA_HHK_Z(pPen, PS_SOLID, 1, GlobalDataColor(kGlobalDataClrBtnShadow));
-    CPen* pOldPen = impl__SelectObject_CDC__QEAAPEAVCPen__PEAV2__Z(pDC, pPen);
+    CPen pen;
+    pen.Attach(::CreatePen(PS_SOLID, 1, GlobalDataColor(kGlobalDataClrBtnShadow)));
+    CPen* pOldPen = impl__SelectObject_CDC__QEAAPEAVCPen__PEAV2__Z(pDC, &pen);
 
     for (int x = rectDraw.left + p->m_sizeCell.cx; x <= rectDraw.right - p->m_sizeCell.cx; x += p->m_sizeCell.cx) {
         impl__MoveTo_CDC__QEAA_AVCPoint__HH_Z(pDC, x, rectDraw.top + 1);
@@ -521,7 +320,6 @@ extern "C" void MS_ABI impl__DrawItem_CMFCImagePaintArea__MEAAXPEAUtagDRAWITEMST
         }
         SelectGdi(p, SafeHandle(pOldBitmap));
     }
-    impl__DeleteObject_CGdiObject__QEAAHXZ(reinterpret_cast<CGdiObject*>(pPen));
 }
 
 // Symbol: ?DrawPixel@CMFCImagePaintArea@@IEAAXUtagPOINT@@@Z
@@ -553,9 +351,8 @@ extern "C" void MS_ABI impl__DrawPixel_CMFCImagePaintArea__IEAAXUtagPOINT___Z(vo
     rectPixel.bottom = rectPixel.top  + p->m_sizeCell.cy;
     ::InflateRect(&rectPixel, -1, -1);
 
-    alignas(void*) unsigned char dcStorage[sizeof(CClientDC)] = {};
-    CClientDC* pDC = reinterpret_cast<CClientDC*>(dcStorage);
-    impl___0CClientDC__QEAA_PEAVCWnd___Z(pDC, AsWnd(pThis));
+    CClientDC dc(AsWnd(pThis));
+    auto* pDC = &dc;
     impl__FillSolidRect_CDC__QEAAXPEBUtagRECT__K_Z(pDC, &rectPixel, p->m_rgbColor);
 
     CGdiObject* pOldBitmap = SelectGdi(p, SafeHandle(p->m_pBitmap));
@@ -564,7 +361,6 @@ extern "C" void MS_ABI impl__DrawPixel_CMFCImagePaintArea__IEAAXUtagPOINT___Z(vo
     SelectGdi(p, SafeHandle(pOldBitmap));
 
     InvalidateParentPreview(pThis);
-    impl___1CClientDC__UEAA_XZ(pDC);
 }
 
 // Symbol: ?FloodFill@CMFCImagePaintArea@@IEAAXAEBVCPoint@@@Z
@@ -597,13 +393,13 @@ extern "C" void MS_ABI impl__FloodFill_CMFCImagePaintArea__IEAAXAEBVCPoint___Z(v
     alignas(void*) unsigned char brushStorage[sizeof(CBrush)] = {};
     CBrush* pBrush = reinterpret_cast<CBrush*>(brushStorage);
     impl___0CBrush__QEAA_K_Z(pBrush, p->m_rgbColor);
-    CBrush* pOldBrush = impl__SelectObject_CDC__QEAAPEAVCBrush__PEAV2__Z(MemDC(p), pBrush);
+    CBrush* pOldBrush = impl__SelectObject_CDC__QEAAPEAVCBrush__PEAV2__Z(&p->m_memDC, pBrush);
 
     ::ExtFloodFill(p->m_memDC.m_hDC, pPoint->x, pPoint->y,
                    ::GetPixel(p->m_memDC.m_hDC, pPoint->x, pPoint->y), FLOODFILLSURFACE);
 
     SelectGdi(p, SafeHandle(pOldBitmap));
-    impl__SelectObject_CDC__QEAAPEAVCBrush__PEAV2__Z(MemDC(p), pOldBrush);
+    impl__SelectObject_CDC__QEAAPEAVCBrush__PEAV2__Z(&p->m_memDC, pOldBrush);
 
     ::InvalidateRect(Hwnd(pThis), nullptr, TRUE);
     ::UpdateWindow(Hwnd(pThis));
@@ -732,7 +528,7 @@ extern "C" void MS_ABI impl__OnLButtonUp_CMFCImagePaintArea__IEAAXIVCPoint___Z(
     if (impl__FromHandle_CWnd__SAPEAV1_PEAUHWND_____Z(::GetCapture()) == AsWnd(pThis))
         ::ReleaseCapture();
 
-    RECT& rd = p->m_rectDraw;
+    CRect& rd = p->m_rectDraw;
     if (p->m_Mode == kModeRect || p->m_Mode == kModeEllipse) {
         if (rd.bottom != rd.top) {
             if (rd.bottom > rd.top) rd.bottom++; else rd.top++;
@@ -762,12 +558,12 @@ extern "C" void MS_ABI impl__OnLButtonUp_CMFCImagePaintArea__IEAAXIVCPoint___Z(
             break;
         }
         CGdiObject* pOldBitmap = SelectGdi(p, SafeHandle(p->m_pBitmap));
-        CPen* pOldPen = impl__SelectObject_CDC__QEAAPEAVCPen__PEAV2__Z(MemDC(p), Pen(&p->m_penDraw));
-        impl__MoveTo_CDC__QEAA_AVCPoint__HH_Z(MemDC(p), rd.left, rd.top);
-        impl__LineTo_CDC__QEAAHHH_Z(MemDC(p), rd.right, rd.bottom);
+        CPen* pOldPen = impl__SelectObject_CDC__QEAAPEAVCPen__PEAV2__Z(&p->m_memDC, &p->m_penDraw);
+        impl__MoveTo_CDC__QEAA_AVCPoint__HH_Z(&p->m_memDC, rd.left, rd.top);
+        impl__LineTo_CDC__QEAAHHH_Z(&p->m_memDC, rd.right, rd.bottom);
         impl__DrawPixel_CMFCImagePaintArea__IEAAXUtagPOINT___Z(pThis, ptPacked);
         SelectGdi(p, SafeHandle(pOldBitmap));
-        impl__SelectObject_CDC__QEAAPEAVCPen__PEAV2__Z(MemDC(p), pOldPen);
+        impl__SelectObject_CDC__QEAAPEAVCPen__PEAV2__Z(&p->m_memDC, pOldPen);
         bRepaint = true;
         break;
     }
@@ -779,15 +575,15 @@ extern "C" void MS_ABI impl__OnLButtonUp_CMFCImagePaintArea__IEAAXIVCPoint___Z(
             break;
         }
         CGdiObject* pOldBitmap = SelectGdi(p, SafeHandle(p->m_pBitmap));
-        CPen* pOldPen = impl__SelectObject_CDC__QEAAPEAVCPen__PEAV2__Z(MemDC(p), Pen(&p->m_penDraw));
-        CGdiObject* pOldBrush = impl__SelectStockObject_CDC__UEAAPEAVCGdiObject__H_Z(MemDC(p), NULL_BRUSH);
+        CPen* pOldPen = impl__SelectObject_CDC__QEAAPEAVCPen__PEAV2__Z(&p->m_memDC, &p->m_penDraw);
+        CGdiObject* pOldBrush = impl__SelectStockObject_CDC__UEAAPEAVCGdiObject__H_Z(&p->m_memDC, NULL_BRUSH);
         if (p->m_Mode == kModeRect)
             ::Rectangle(p->m_memDC.m_hDC, rd.left, rd.top, rd.right, rd.bottom);
         else
             ::Ellipse(p->m_memDC.m_hDC, rd.left, rd.top, rd.right, rd.bottom);
         SelectGdi(p, SafeHandle(pOldBitmap));
-        impl__SelectObject_CDC__QEAAPEAVCPen__PEAV2__Z(MemDC(p), pOldPen);
-        impl__SelectObject_CDC__QEAAPEAVCBrush__PEAV2__Z(MemDC(p), reinterpret_cast<CBrush*>(pOldBrush));
+        impl__SelectObject_CDC__QEAAPEAVCPen__PEAV2__Z(&p->m_memDC, pOldPen);
+        impl__SelectObject_CDC__QEAAPEAVCBrush__PEAV2__Z(&p->m_memDC, reinterpret_cast<CBrush*>(pOldBrush));
         bRepaint = true;
         break;
     }
@@ -810,12 +606,12 @@ extern "C" void MS_ABI impl__OnLButtonUp_CMFCImagePaintArea__IEAAXIVCPoint___Z(
         ::UpdateWindow(Hwnd(pThis));
         InvalidateParentPreview(pThis);
     }
-    ::SetRectEmpty(&rd);
+    rd.SetRectEmpty();
 }
 
 // Symbol: ?OnMouseMove@CMFCImagePaintArea@@IEAAXIVCPoint@@@Z
 // Retail (RVA 0x70de0, mfc140.dll), fully transcribed:
-//     if ((nFlags & MK_LBUTTON) == 0) return;
+//     if ((nFlags & MK_LBUTTON) == 0 || !Self(pThis)->m_pBitmap) return;
 //     CRect rectClient; ::GetClientRect(m_hWnd, &rectClient);
 //     point.x = min(max(point.x, rectClient.left), rectClient.right);
 //     point.y = min(max(point.y, rectClient.top),  rectClient.bottom);
@@ -853,7 +649,7 @@ extern "C" void MS_ABI impl__OnLButtonUp_CMFCImagePaintArea__IEAAXIVCPoint___Z(
 // (Retail unrolls the two passes per mode; the loop above is only notation.)
 extern "C" void MS_ABI impl__OnMouseMove_CMFCImagePaintArea__IEAAXIVCPoint___Z(
     void* pThis, unsigned int nFlags, long long ptPacked) {
-    if ((nFlags & MK_LBUTTON) == 0) return;
+    if ((nFlags & MK_LBUTTON) == 0 || !Self(pThis)->m_pBitmap) return;
     PaintArea* p = Self(pThis);
 
     RECT rectClient = { 0, 0, 0, 0 };
@@ -873,18 +669,12 @@ extern "C" void MS_ABI impl__OnMouseMove_CMFCImagePaintArea__IEAAXIVCPoint___Z(
 
     RECT rectDraw = ImageRect(p, rectClient);
     ::InflateRect(&rectDraw, -1, -1);
-    if (::EqualRect(&p->m_rectDraw, &rectDraw)) return;
+    if (::EqualRect(p->m_rectDraw, &rectDraw)) return;
 
-    alignas(void*) unsigned char rgnStorage[sizeof(CRgn)] = {};
-    CRgn* pRgn = reinterpret_cast<CRgn*>(rgnStorage);
-    impl__Attach_CGdiObject__QEAAHPEAX_Z(reinterpret_cast<CGdiObject*>(pRgn), ::CreateRectRgnIndirect(&rectDraw));
-
-    alignas(void*) unsigned char dcStorage[sizeof(CClientDC)] = {};
-    CClientDC* pDC = reinterpret_cast<CClientDC*>(dcStorage);
-    impl___0CClientDC__QEAA_PEAVCWnd___Z(pDC, AsWnd(pThis));
-
-    impl__SelectObject_CDC__QEAAHPEAVCRgn___Z(pDC, pRgn);
-    CPen* pOldPen = impl__SelectObject_CDC__QEAAPEAVCPen__PEAV2__Z(pDC, Pen(&p->m_penStretch));
+    CClientDC clientDC(AsWnd(pThis));
+    auto* pDC = &clientDC;
+    ::IntersectClipRect(pDC->m_hDC, rectDraw.left, rectDraw.top, rectDraw.right, rectDraw.bottom);
+    CPen* pOldPen = impl__SelectObject_CDC__QEAAPEAVCPen__PEAV2__Z(pDC, &p->m_penStretch);
     CGdiObject* pOldBrush = impl__SelectStockObject_CDC__UEAAPEAVCGdiObject__H_Z(pDC, NULL_BRUSH);
     const int nOldROP = impl__SetROP2_CDC__QEAAHH_Z(pDC, R2_NOT);
 
@@ -894,7 +684,7 @@ extern "C" void MS_ABI impl__OnMouseMove_CMFCImagePaintArea__IEAAXIVCPoint___Z(
             p->m_rectDraw.right = pt.x;
             p->m_rectDraw.bottom = pt.y;
         }
-        RECT rect = p->m_rectDraw;
+        RECT rect = *static_cast<const RECT*>(p->m_rectDraw);
         impl__BitmapToClient_CMFCImagePaintArea__IEAAXAEAVCRect___Z(pThis, &rect);
         if (p->m_rectDraw.right == p->m_rectDraw.left && p->m_rectDraw.bottom == p->m_rectDraw.top)
             continue;
@@ -912,8 +702,6 @@ extern "C" void MS_ABI impl__OnMouseMove_CMFCImagePaintArea__IEAAXIVCPoint___Z(
     impl__SelectObject_CDC__QEAAPEAVCBrush__PEAV2__Z(pDC, reinterpret_cast<CBrush*>(pOldBrush));
     impl__SelectObject_CDC__QEAAPEAVCPen__PEAV2__Z(pDC, pOldPen);
     impl__SelectClipRgn_CDC__QEAAHPEAVCRgn___Z(pDC, nullptr);
-    impl___1CClientDC__UEAA_XZ(pDC);
-    impl__DeleteObject_CGdiObject__QEAAHXZ(reinterpret_cast<CGdiObject*>(pRgn));
 }
 
 // Symbol: ?OnSetCursor@CMFCImagePaintArea@@IEAAHPEAVCWnd@@II@Z
@@ -951,7 +739,7 @@ extern "C" int MS_ABI impl__OnSetCursor_CMFCImagePaintArea__IEAAHPEAVCWnd__II_Z(
         default:           bKnown = false;       break;
         }
         if (bKnown) {
-            ::SetCursor(h);
+            ::SetCursor(h ? h : ::LoadCursorW(nullptr, IDC_CROSS));
             return TRUE;
         }
     }
@@ -1017,21 +805,26 @@ extern "C" void MS_ABI impl__SetBitmap_CMFCImagePaintArea__QEAAXPEAVCBitmap___Z(
     }
     BITMAP bmp;
     std::memset(&bmp, 0, sizeof bmp);   // retail leaves it uninitialised if GetObject fails
-    ::GetObjectW(pBitmap->m_hObject, sizeof(BITMAP), &bmp);
+    if (!::GetObjectW(pBitmap->m_hObject, sizeof(BITMAP), &bmp) ||
+        bmp.bmWidth <= 0 || bmp.bmHeight <= 0) {
+        p->m_pBitmap = nullptr;
+        p->m_sizeImage = CSize();
+        return;
+    }
     p->m_sizeImage.cx = bmp.bmWidth;
     p->m_sizeImage.cy = bmp.bmHeight;
 
     RECT rectClient = { 0, 0, 0, 0 };
     ::GetClientRect(Hwnd(pThis), &rectClient);
     ::InflateRect(&rectClient, -1, -1);
-    p->m_sizeCell.cx = (rectClient.right - rectClient.left) / p->m_sizeImage.cx;
-    p->m_sizeCell.cy = (rectClient.bottom - rectClient.top) / p->m_sizeImage.cy;
+    p->m_sizeCell.cx = (std::max)(1L, (rectClient.right - rectClient.left) / p->m_sizeImage.cx);
+    p->m_sizeCell.cy = (std::max)(1L, (rectClient.bottom - rectClient.top) / p->m_sizeImage.cy);
 
     if (p->m_penStretch.m_hObject != nullptr)
-        impl__DeleteObject_CGdiObject__QEAAHXZ(Gdi(&p->m_penStretch));
+        impl__DeleteObject_CGdiObject__QEAAHXZ(&p->m_penStretch);
     const COLORREF clrText = GlobalDataColor(kGlobalDataClrBtnText);
     const int nWidth = p->m_sizeCell.cx <= p->m_sizeCell.cy ? p->m_sizeCell.cx : p->m_sizeCell.cy;
-    impl__Attach_CGdiObject__QEAAHPEAX_Z(Gdi(&p->m_penStretch), ::CreatePen(PS_SOLID, nWidth, clrText));
+    impl__Attach_CGdiObject__QEAAHPEAX_Z(&p->m_penStretch, ::CreatePen(PS_SOLID, nWidth, clrText));
 }
 
 // Symbol: ?SetColor@CMFCImagePaintArea@@QEAAXK@Z
@@ -1043,6 +836,38 @@ extern "C" void MS_ABI impl__SetColor_CMFCImagePaintArea__QEAAXK_Z(void* pThis, 
     PaintArea* p = Self(pThis);
     p->m_rgbColor = color;
     if (p->m_penDraw.m_hObject != nullptr)
-        impl__DeleteObject_CGdiObject__QEAAHXZ(Gdi(&p->m_penDraw));
-    impl__Attach_CGdiObject__QEAAHPEAX_Z(Gdi(&p->m_penDraw), ::CreatePen(PS_SOLID, 1, p->m_rgbColor));
+        impl__DeleteObject_CGdiObject__QEAAHXZ(&p->m_penDraw);
+    impl__Attach_CGdiObject__QEAAHPEAX_Z(&p->m_penDraw, ::CreatePen(PS_SOLID, 1, p->m_rgbColor));
+}
+
+
+void CMFCImagePaintArea::PreSubclassWindow() {
+    impl__PreSubclassWindow_CMFCImagePaintArea__MEAAXXZ(this);
+}
+void CMFCImagePaintArea::DrawItem(DRAWITEMSTRUCT* item) {
+    impl__DrawItem_CMFCImagePaintArea__MEAAXPEAUtagDRAWITEMSTRUCT___Z(this, item);
+}
+void CMFCImagePaintArea::SetBitmap(CBitmap* bitmap) {
+    impl__SetBitmap_CMFCImagePaintArea__QEAAXPEAVCBitmap___Z(this, bitmap);
+}
+void CMFCImagePaintArea::SetColor(COLORREF color) {
+    impl__SetColor_CMFCImagePaintArea__QEAAXK_Z(this, color);
+}
+void CMFCImagePaintArea::OnCancelMode() {
+    impl__OnCancelMode_CMFCImagePaintArea__IEAAXXZ(this);
+}
+BOOL CMFCImagePaintArea::OnEraseBkgnd(CDC* dc) {
+    return impl__OnEraseBkgnd_CMFCImagePaintArea__IEAAHPEAVCDC___Z(this, dc);
+}
+void CMFCImagePaintArea::OnMouseMove(UINT flags, CPoint point) {
+    impl__OnMouseMove_CMFCImagePaintArea__IEAAXIVCPoint___Z(this, flags, Pack(point));
+}
+void CMFCImagePaintArea::OnLButtonDown(UINT flags, CPoint point) {
+    impl__OnLButtonDown_CMFCImagePaintArea__IEAAXIVCPoint___Z(this, flags, Pack(point));
+}
+void CMFCImagePaintArea::OnLButtonUp(UINT flags, CPoint point) {
+    impl__OnLButtonUp_CMFCImagePaintArea__IEAAXIVCPoint___Z(this, flags, Pack(point));
+}
+BOOL CMFCImagePaintArea::OnSetCursor(CWnd* wnd, UINT hit, UINT message) {
+    return impl__OnSetCursor_CMFCImagePaintArea__IEAAHPEAVCWnd__II_Z(this, wnd, hit, message);
 }

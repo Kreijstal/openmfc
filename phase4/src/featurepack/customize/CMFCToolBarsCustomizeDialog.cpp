@@ -11,6 +11,7 @@
 #include "detail/FrameImplSupport.h"
 #include "detail/MenuTearOffSupport.h"
 #include "detail/ToolsPropertyPage.h"
+#include "detail/CMFCImageEditorSupport.h"
 
 #include <cstddef>
 #include <cstring>
@@ -2090,18 +2091,22 @@ extern "C" int MS_ABI impl__GetCountInCategory_CMFCToolBarsCustomizeDialog__QEBA
     return nCount;
 }
 
-// Retail (RVA 0x1799f0, mfc140u; vftable 0x1803190d8 slot 105, absent from
-// mfc140u_rva_symbols.json but confirmed through the full export table), fully
-// transcribed:
-//     CMFCImageEditorDialog dlg(&bitmap, pWndParent, nBitsPerPixel);       // 0x6f260, a 0x2e60-byte stack object
-//     BOOL bResult = dlg.DoModal() == IDOK;                                // 0x2088b0
-//     return bResult;                                                      // ~dlg at 0x6f3d4 (not exported)
-// STUB: OpenMFC's ??0CMFCImageEditorDialog thunk is an argument-silencing
-// placeholder (featurepack/controls/CMFCImageEditorDialog.cpp) that
-// constructs nothing, so CDialog::DoModal cannot be run on the block and the
-// editor cannot be shown; FALSE ("not edited") is the safe result.
 // Symbol: ?OnEditToolbarMenuImage@CMFCToolBarsCustomizeDialog@@UEAAHPEAVCWnd@@AEAVCBitmap@@H@Z
-extern "C" int MS_ABI impl__OnEditToolbarMenuImage_CMFCToolBarsCustomizeDialog__UEAAHPEAVCWnd__AEAVCBitmap__H_Z(void* pThis, CWnd* pWndParent, void* pBitmap, int nBitsPerPixel) {
-    (void)pThis; (void)pWndParent; (void)pBitmap; (void)nBitsPerPixel;
-    return FALSE;
+extern "C" int MS_ABI impl__OnEditToolbarMenuImage_CMFCToolBarsCustomizeDialog__UEAAHPEAVCWnd__AEAVCBitmap__H_Z(
+    void*, CWnd* parent, CBitmap* bitmap, int bits) {
+    if (!bitmap) ThrowInvalidArg();
+    CMFCImageEditorDialog editor(bitmap, parent, bits);
+    return editor.DoModal() == IDOK;
+}
+
+BOOL OpenMfcEditToolbarImage(CWnd* parent, CBitmap& bitmap, int bits) {
+    auto* sheet = OpenMFC_g_pWndCustomize;
+    if (sheet) {
+        // The SDK exposes this callback to derived customization sheets.
+        using EditImage = BOOL (MS_ABI *)(void*, CWnd*, CBitmap&, int);
+        auto* table = *reinterpret_cast<EditImage const**>(sheet);
+        if (table && !PointsIntoThisImage(table)) return table[105](sheet, parent, bitmap, bits);
+    }
+    return impl__OnEditToolbarMenuImage_CMFCToolBarsCustomizeDialog__UEAAHPEAVCWnd__AEAVCBitmap__H_Z(
+        sheet, parent, &bitmap, bits);
 }
