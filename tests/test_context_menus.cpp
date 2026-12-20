@@ -5,6 +5,8 @@
 #define afxMenuHash afxMenuHashStatic
 #include <afxwin.h>
 #include <afxcontrolbars.h>
+#include <afxtoolbarsmenupropertypage.h>
+#include <initializer_list>
 #include <afxmenuhash.h>
 #undef afxMenuHash
 extern __declspec(dllimport) CMenuHash afxMenuHash;
@@ -68,6 +70,8 @@ struct Resources {
             CHECK(::UpdateResourceW(update, RT_MENU, MAKEINTRESOURCEW(id), 0, menu, sizeof(menu)));
         WORD names[21] = {5, 'F', 'i', 'l', 'e', 's'};
         CHECK(::UpdateResourceW(update, RT_STRING, MAKEINTRESOURCEW(13), 0, names, sizeof(names)));
+        WORD prompt[25] = {0, 9, 'R', 'e', 's', 'e', 't', ' ', '%', 's', '?'};
+        CHECK(::UpdateResourceW(update, RT_STRING, MAKEINTRESOURCEW(0x3f0), 0, prompt, sizeof(prompt)));
         CHECK(::EndUpdateResourceW(update, FALSE));
         module = ::LoadLibraryExW(path, nullptr, LOAD_LIBRARY_AS_DATAFILE | LOAD_LIBRARY_AS_IMAGE_RESOURCE);
         CHECK(module);
@@ -202,6 +206,85 @@ void checkTracking(Manager& manager, HMENU menu) {
     ::DestroyWindow(owner);
 }
 
+class MenuPageProbe : public CMFCToolBarsMenuPropertyPage {
+public:
+    using CMFCToolBarsMenuPropertyPage::CMFCToolBarsMenuPropertyPage;
+    using CMFCToolBarsMenuPropertyPage::GetThisMessageMap;
+    using CMFCToolBarsMenuPropertyPage::OnSelchangeContextMenuList;
+    using CMFCToolBarsMenuPropertyPage::OnResetMenu;
+    using CMFCToolBarsMenuPropertyPage::m_pContextMenu;
+    using CMFCToolBarsMenuPropertyPage::m_uiContextMenuResId;
+};
+
+void CALLBACK resetQuestion(HWND, UINT, UINT_PTR, DWORD) {
+    CHECK(++attempts < 40);
+    const HWND dialog = ::GetActiveWindow();
+    wchar_t type[20]{};
+    if (::GetClassNameW(dialog, type, 20) && wcscmp(type, L"#32770") == 0 && ::GetDlgItem(dialog, IDYES))
+        ::PostMessageW(dialog, WM_COMMAND, IDYES, 0);
+}
+
+void checkMenuPage(Manager& manager, HMENU menu) {
+    static_assert(sizeof(MenuPageProbe) == 0xac0);
+    CFrameWnd frame;
+    HWND owner = ::CreateWindowW(L"STATIC", L"Menu owner", WS_OVERLAPPEDWINDOW | WS_VISIBLE,
+        20, 20, 440, 340, nullptr, nullptr, nullptr, nullptr);
+    CHECK(owner && frame.Attach(owner));
+    MenuPageProbe page(&frame);
+    CHECK(page.GetRuntimeClass()->m_nObjectSize == sizeof(page));
+    CHECK(page.GetThisMessageMap()->lpEntries->nMessage);
+    HWND parent = ::CreateWindowW(L"STATIC", L"", WS_CHILD | WS_VISIBLE, 0, 0, 400, 280, owner,
+        nullptr, nullptr, nullptr);
+    CHECK(parent && page.Attach(parent));
+    for (int id : {0x407a, 0x407b, 0x407c, 0x4087, 0x4088, 0x409f,
+                   0x40ed, 0x40ee, 0x40ef, 0x40f0, 0x40f1, 0x40f2}) {
+        const bool combo = id == 0x40ed || id == 0x40ee || id == 0x40f1;
+        const bool button = id == 0x4088 || id == 0x40ef || id == 0x40f0 || id == 0x40f2;
+        const auto* type = combo ? L"COMBOBOX" : button ? L"BUTTON" : L"STATIC";
+        CHECK(::CreateWindowW(type, L"", WS_CHILD | WS_VISIBLE | (combo ? CBS_DROPDOWNLIST : 0),
+            0, 0, 220, 90, parent, reinterpret_cast<HMENU>(static_cast<UINT_PTR>(id)), nullptr, nullptr));
+    }
+    CHECK(page.UpdateData(FALSE));
+    auto& names = page.m_wndContextMenus;
+    auto& reset = page.m_wndResetMenuButton;
+    CHECK(names.GetSafeHwnd() == ::GetDlgItem(parent, 0x40ee));
+    CHECK(names.AddString(L"None") == 0 && names.AddString(L"Files") == 1 && names.AddString(L"Tools") == 2);
+    CMFCToolBar::SetCustomizeMode(TRUE);
+    auto select = [&](int index) {
+        CHECK(names.SetCurSel(index) == index);
+        page.OnSelchangeContextMenuList();
+    };
+    select(0);
+    CHECK(!page.m_pContextMenu && !reset.IsWindowEnabled());
+    select(1);
+    auto* popup = page.m_pContextMenu;
+    CHECK(popup && ::IsWindow(popup->GetSafeHwnd()) && popup->GetHMenu() == menu);
+    CHECK(page.m_uiContextMenuResId == 100 && page.m_strContextMenuName == L"Files");
+    CHECK(reset.IsWindowEnabled() && popup->GetMenuItemCount() == 4);
+    CHECK(popup->RemoveItem(0) && popup->GetMenuItemCount() == 3);
+    select(2);
+    CHECK(page.m_pContextMenu && page.m_uiContextMenuResId == 101);
+    CHECK(page.m_pContextMenu->GetHMenu() == ::GetSubMenu(manager.GetMenuById(101), 0));
+    select(1);
+    CHECK(page.m_pContextMenu && page.m_pContextMenu->GetMenuItemCount() == 3);
+    attempts = 0;
+    const auto timer = ::SetTimer(nullptr, 0, 50, resetQuestion);
+    CHECK(timer);
+    page.OnResetMenu();
+    ::KillTimer(nullptr, timer);
+    CHECK(attempts && page.m_pContextMenu && page.m_pContextMenu->GetMenuItemCount() == 4);
+    CHECK(page.m_pContextMenu->GetMenuItem(0)->m_nID == 301);
+    page.m_pContextMenu->SendMessage(WM_CLOSE);
+    CHECK(!page.m_pContextMenu && page.m_uiContextMenuResId == 0);
+    CHECK(names.GetCurSel() == 0 && !reset.IsWindowEnabled());
+    CMFCToolBar::SetCustomizeMode(FALSE);
+    CHECK(page.Detach() == parent);
+    CHECK(frame.Detach() == owner);
+    CHECK(::DestroyWindow(owner));
+    CHECK(::IsMenu(menu));
+    CHECK(manager.ResetState());
+}
+
 void checkWorkspace(Manager& manager, HMENU menu) {
     CHECK(manager.LoadState(nullptr));
     CMFCPopupMenuBar stored;
@@ -259,6 +342,7 @@ int main() {
         checkOriginals(manager);
         checkWorkspace(manager, first);
         checkTracking(manager, first);
+        checkMenuPage(manager, first);
     }
     CHECK(!::IsMenu(root));
     CString path;

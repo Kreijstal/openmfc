@@ -79,11 +79,6 @@ DEF_MM(CMFCToolBarsListCheckBox,
 DEF_MM(CMFCToolBarsListPropertyPage,
        impl__GetMessageMap_CMFCToolBarsListPropertyPage__MEBAPEBUAFX_MSGMAP__XZ,
        impl__GetThisMessageMap_CMFCToolBarsListPropertyPage__KAPEBUAFX_MSGMAP__XZ)
-// Symbol: ?GetMessageMap@CMFCToolBarsMenuPropertyPage@@MEBAPEBUAFX_MSGMAP@@XZ
-// Symbol: ?GetThisMessageMap@CMFCToolBarsMenuPropertyPage@@KAPEBUAFX_MSGMAP@@XZ
-DEF_MM(CMFCToolBarsMenuPropertyPage,
-       impl__GetMessageMap_CMFCToolBarsMenuPropertyPage__MEBAPEBUAFX_MSGMAP__XZ,
-       impl__GetThisMessageMap_CMFCToolBarsMenuPropertyPage__KAPEBUAFX_MSGMAP__XZ)
 #undef DEF_MM
 #undef DEF_MM
 #define DEF_MM(Cls, GMSym, GTMSym) \

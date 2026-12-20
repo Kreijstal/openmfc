@@ -77,7 +77,10 @@ TOOLBAR_CUSTOMIZE_DESC(CMFCToolBarsCommandsPropertyPage, 848, 0xFFFF, &CProperty
 TOOLBAR_CUSTOMIZE_DESC(CMFCToolBarsCustomizeDialog, 3512, 0xFFFF, &CPropertySheet::classCPropertySheet);
 TOOLBAR_CUSTOMIZE_DESC(CMFCToolBarsKeyboardPropertyPage, 2552, 0xFFFF, &CPropertyPage::classCPropertyPage);
 TOOLBAR_CUSTOMIZE_DESC(CMFCToolBarsListPropertyPage, 1816, 0xFFFF, &CPropertyPage::classCPropertyPage);
-TOOLBAR_CUSTOMIZE_DESC(CMFCToolBarsMenuPropertyPage, 2752, 0xFFFF, &CPropertyPage::classCPropertyPage);
+extern "C" CObject* MS_ABI impl__CreateObject_CMFCToolBarsMenuPropertyPage__SAPEAVCObject__XZ();
+static CRuntimeClass* AFXAPI MenuPageBaseClass() { return &CPropertyPage::classCPropertyPage; }
+CRuntimeClass classCMFCToolBarsMenuPropertyPage = { "CMFCToolBarsMenuPropertyPage", 0xac0, 0xffff,
+    impl__CreateObject_CMFCToolBarsMenuPropertyPage__SAPEAVCObject__XZ, MenuPageBaseClass, nullptr, nullptr };
 TOOLBAR_CUSTOMIZE_DESC(CMFCToolBarsOptionsPropertyPage, 1992, 0xFFFF, &CPropertyPage::classCPropertyPage);
 #undef TOOLBAR_CUSTOMIZE_DESC
 

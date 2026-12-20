@@ -20,6 +20,7 @@ class CMFCToolBarImages;
 struct tagAFXDrawState;
 class CMFCVisualManager;
 class CMFCMenuBar;
+class CMFCToolBarsMenuPropertyPage;
 class CMFCRibbonBar;
 class CMFCRibbonPanel;
 class CMFCRibbonCategory;
@@ -1251,7 +1252,12 @@ public:
 
 protected:
     char _mfcmenubar_padding[96];
+public:
+    CMFCToolBarsMenuPropertyPage* m_pMenuPage = nullptr;
+    CRuntimeClass* m_pMenuButtonRTC = nullptr;
 };
+static_assert(offsetof(CMFCMenuBar, m_pMenuPage) == 0x13b0);
+static_assert(sizeof(CMFCMenuBar) == 0x13c0);
 
 //=============================================================================
 
@@ -1804,7 +1810,6 @@ static_assert(sizeof(CMFCPopupMenuBar) == 0x1420);
 //=============================================================================
 // CMFCPopupMenu - Feature Pack popup menu
 //=============================================================================
-class CMFCToolBarsMenuPropertyPage;
 class CMFCShadowWnd;
 class CMFCPopupMenu : public CMiniFrameWnd {
     DECLARE_DYNAMIC(CMFCPopupMenu)

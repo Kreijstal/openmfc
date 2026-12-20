@@ -401,6 +401,7 @@ struct TabCtrlState {
 
 namespace openmfc { namespace detail { namespace mfccore {
 extern thread_local std::unordered_map<const CMFCPopupMenu*, PopupMenuState> g_popupMenuStates;
+bool ReloadPopupItems(CMFCPopupMenu& popup, HMENU menu, bool useCache);
 } } }
 namespace openmfc { namespace detail { namespace mfccore {
 extern thread_local std::unordered_map<const CMFCMenuBar*, MenuBarState> g_menuBarStates;

@@ -228,6 +228,7 @@ extern "C" void MS_ABI impl__OnVScroll_CMFCPopupMenu__IEAAXIIPEAVCScrollBar___Z(
 extern "C" void MS_ABI impl__OnMouseMove_CMFCPopupMenu__IEAAXIVCPoint___Z(void* pThis, unsigned int nFlags, long long point);
 extern "C" void MS_ABI impl__UpdateShadow_CMFCPopupMenu__QEAAXPEAUtagRECT___Z(void* pThis, RECT* lprectScreen);
 extern "C" int MS_ABI impl__InitMenuBar_CMFCPopupMenu__MEAAHXZ(void* pThis);
+extern "C" void MS_ABI impl__CloseContextMenu_CMFCToolBarsMenuPropertyPage__QEAAXPEAVCMFCPopupMenu___Z(void*, void*);
 extern "C" int MS_ABI impl__AdjustScroll_CMFCPopupMenu__IEAAHH_Z(void* pThis, int bForceMenuBarResize);
 extern "C" void MS_ABI impl__SetScrollBar_CMFCPopupMenu__IEAAXXZ(void* pThis);
 extern "C" void MS_ABI impl__UpdateBottomWindows_CMFCPopupMenu__IEAAXH_Z(void* pThis, int bCheckOnly);
@@ -496,20 +497,11 @@ extern "C" CMFCToolBar* MS_ABI impl__GetParentToolBar_CMFCPopupMenu__QEBAPEAVCMF
         return nullptr;
     return static_cast<CMFCToolBar*>(pWnd);
 }
-// Retail (RVA 0xb8320): imports the menu from m_pMenu@+0x1658 into the
-// internal CMFCPopupMenuBar, installs the button list and finishes with a
-// vslot-0x300 relayout; returns TRUE on success and FALSE on failure.  The
-// menu-bar machinery is not modeled, so the retail success value (TRUE) is
-// returned.
 // Symbol: ?InitMenuBar@CMFCPopupMenu@@MEAAHXZ
 extern "C" int MS_ABI impl__InitMenuBar_CMFCPopupMenu__MEAAHXZ(void* pThis)
 {
-    if (!pThis) return 0;
-    // TODO(clean-room): transcribed partially -- menu import into the
-    // embedded CMFCPopupMenuBar m_wndMenuBar (+0x230, vslot 0x3a0; +0x19b8 is
-    // m_pParentRibbonElement, see the file header) is not modeled; the retail
-    // success value is returned.
-    return TRUE;
+    auto* popup = static_cast<CMFCPopupMenu*>(pThis);
+    return popup && ReloadPopupItems(*popup, popup->m_hMenu, true);
 }
 // mfc140u 0xb4fa0. Global colors, accessibility and system animation
 // preferences are populated in AFX_GLOBAL_DATA::Initialize.
@@ -654,15 +646,19 @@ extern "C" int MS_ABI impl__OnCreate_CMFCPopupMenu__IEAAHPEAUtagCREATESTRUCTW___
     // construction, button-list transfer and geometry setup are not modeled.
     return 0;
 }
-// Retail (RVA 0xb6b60): collapses open sub-menus, walks the window's frame
-// chain to detach the owner-dialog hook, releases the menu-bar drag button and
-// clears the internal bar references.  The frame/list machinery is not modeled.
 // Symbol: ?OnDestroy@CMFCPopupMenu@@IEAAXXZ
 extern "C" void MS_ABI impl__OnDestroy_CMFCPopupMenu__IEAAXXZ(void* pThis)
 {
-    if (!pThis) return;
-    // TODO(clean-room): transcribed partially -- sub-menu collapse, the
-    // owner-dialog detach and the menu-bar cleanup are not modeled.
+    auto* popup = static_cast<CMFCPopupMenu*>(pThis);
+    if (!popup) return;
+    auto it = g_popupMenuStates.find(popup);
+    if (it != g_popupMenuStates.end() && it->second.childPopup) it->second.childPopup->CloseMenu();
+    if (popup->m_pMenuCustomizationPage)
+        impl__CloseContextMenu_CMFCToolBarsMenuPropertyPage__QEAAXPEAVCMFCPopupMenu___Z(
+            popup->m_pMenuCustomizationPage, popup);
+    impl__NotifyParentDlg_CMFCPopupMenu__IEAAHH_Z(popup, FALSE);
+    popup->m_wndMenuBar.m_iHighlighted = -1;
+    popup->m_bShown = FALSE;
 }
 // Symbol: ?ActivatePopupMenu@CMFCPopupMenu@@SAHPEAVCFrameWnd@@PEAV1@@Z
 extern "C" int MS_ABI impl__ActivatePopupMenu_CMFCPopupMenu__SAHPEAVCFrameWnd__PEAV1__Z(CFrameWnd* pTopFrame, CMFCPopupMenu* pPopupMenu) {
@@ -1840,20 +1836,23 @@ LRESULT CALLBACK PopupWindowProc(HWND window, UINT message, WPARAM wp, LPARAM lp
         if (g_pActivePopupMenu && g_pActivePopupMenu != popup &&
             g_popupMenuStates.at(g_pActivePopupMenu).preserveActive) break;
         if (state.scrollBar && reinterpret_cast<HWND>(lp) == state.scrollBar) break;
-        if (state.closing || state.parentPopup) break;
+        if (state.closing || state.parentPopup || popup->m_pMenuCustomizationPage) break;
         popup->CloseMenu();
         return 0;
     case WM_KILLFOCUS:
         if (g_pActivePopupMenu && g_pActivePopupMenu != popup &&
             g_popupMenuStates.at(g_pActivePopupMenu).preserveActive) break;
         if (state.scrollBar && reinterpret_cast<HWND>(wp) == state.scrollBar) break;
-        if (state.closing || state.parentPopup) break;
+        if (state.closing || state.parentPopup || popup->m_pMenuCustomizationPage) break;
         popup->CloseMenu();
         return 0;
     case WM_CANCELMODE:
     case WM_CLOSE:
         popup->CloseMenu(TRUE);
         return 0;
+    case WM_DESTROY:
+        impl__OnDestroy_CMFCPopupMenu__IEAAXXZ(popup);
+        break;
     case WM_NCDESTROY: {
         const bool save = !state.closing && (!state.parentPopup || !g_popupMenuStates.at(state.parentPopup).closing);
         state.closing = true;
@@ -1867,7 +1866,6 @@ LRESULT CALLBACK PopupWindowProc(HWND window, UINT message, WPARAM wp, LPARAM lp
         }
         popup->m_bShown = FALSE;
         if (g_pActivePopupMenu == popup) {
-            impl__NotifyParentDlg_CMFCPopupMenu__IEAAHH_Z(popup, FALSE);
             SetActivePopup(state.parentPopup);
             if (state.preserveActive && state.previousFocus) {
                 for (auto& previous : g_popupMenuStates) {
@@ -1919,7 +1917,7 @@ bool CreatePopupWindow(CMFCPopupMenu* popup, const RECT& anchor, bool toSide) {
     impl__NotifyParentDlg_CMFCPopupMenu__IEAAHH_Z(popup, TRUE);
     popup->m_bShown = TRUE;
     ::ShowWindow(window, SW_SHOWNOACTIVATE);
-    if (!state.parentPopup) {
+    if (!state.parentPopup && !popup->m_pMenuCustomizationPage) {
         ::SetFocus(window);
         if (::IsWindow(window)) ::SetCapture(window);
     }
@@ -1971,6 +1969,24 @@ void SetPopupItems(PopupMenuState& state, CWnd* parent, HMENU menu, BOOL locked,
     }
 }
 } // namespace
+
+bool openmfc::detail::mfccore::ReloadPopupItems(CMFCPopupMenu& popup, HMENU menu, bool useCache) {
+    if (menu && !::IsMenu(menu)) return false;
+    auto& state = g_popupMenuStates[&popup];
+    if (state.childPopup) state.childPopup->CloseMenu();
+    state.menu = menu;
+    popup.m_hMenu = menu;
+    if (menu) {
+        openmfc::detail::SetupActiveTearOffMenus(menu);
+        if (!useCache || !state.contextMenu || !LoadContextItems(state))
+            ImportMenuIntoPopupItems(menu, state.items, state.ownedItems);
+    }
+    state.selected = -1;
+    state.scrollOffset = 0;
+    BindPopupItems(popup, state);
+    RelayoutPopup(&popup, state);
+    return true;
+}
 
 void openmfc::detail::mfccore::SelectDropDownPopupRow(DropDownListBox& list, int index) {
     auto& state = g_popupMenuStates.at(&list);
