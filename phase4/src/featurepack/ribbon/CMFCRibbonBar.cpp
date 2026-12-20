@@ -58,6 +58,19 @@ extern "C" void* MS_ABI impl___0CMFCRibbonTabsGroup__QEAA_XZ(void*);
 extern "C" void MS_ABI impl___1CMFCRibbonTabsGroup__UEAA_XZ(void*);
 void OpenMfcUpdateTabs(CMFCRibbonBar& bar);
 CMFCRibbonButtonsGroup* OpenMfcCreateQuickAccess(CMFCRibbonBar&);
+extern "C" CMFCRibbonBaseElement* MS_ABI impl__FindByID_CMFCRibbonBar__QEBAPEAVCMFCRibbonBaseElement__IHH_Z(
+    const CMFCRibbonBar*, UINT, int, int);
+void OpenMfcRibbonQuickAccessChoices(CMFCRibbonBar&, CUIntList&);
+INT_PTR OpenMfcCustomizeRibbon(CMFCRibbonBar*, CWnd*);
+extern "C" int MS_ABI impl__OnShowRibbonQATMenu_CMFCRibbonBar__UEAAHPEAVCWnd__HHPEAVCMFCRibbonBaseElement___Z(
+    CMFCRibbonBar*, CWnd*, int, int, CMFCRibbonBaseElement*);
+extern "C" void MS_ABI impl__OnPaneContextMenu_CMFCRibbonBar__MEAAXPEAVCWnd__VCPoint___Z(
+    CMFCRibbonBar*, CWnd*, CPoint);
+extern "C" void MS_ABI impl__Add_CMFCRibbonQuickAccessToolBar__IEAAXPEAVCMFCRibbonBaseElement___Z(
+    void*, CMFCRibbonBaseElement*);
+extern "C" void MS_ABI impl__Remove_CMFCRibbonQuickAccessToolBar__IEAAXPEAVCMFCRibbonBaseElement___Z(
+    void*, CMFCRibbonBaseElement*);
+extern "C" void MS_ABI impl__OnShowPopupMenu_CMFCRibbonButton__MEAAXXZ(CMFCRibbonButton*);
 void OpenMfcLayoutQuickAccess(CMFCRibbonBar&, CDC&, RECT&);
 CMFCRibbonBaseElement* OpenMfcHitQuickAccess(CMFCRibbonBar&, CPoint);
 extern "C" void MS_ABI impl___1CMFCRibbonQuickAccessToolBar__UEAA_XZ(void*);
@@ -275,6 +288,10 @@ LRESULT CALLBACK RibbonWindowSubclass(HWND window, UINT message, WPARAM wp, LPAR
     } else if (message == WM_KEYDOWN || message == WM_SYSKEYDOWN || message == WM_SYSKEYUP) {
         MSG key{window, message, wp, lp};
         if (impl__PreTranslateMessage_CMFCRibbonBar__UEAAHPEAUtagMSG___Z(&bar, &key)) return 0;
+    } else if (message == WM_CONTEXTMENU) {
+        const CPoint point(static_cast<short>(LOWORD(lp)), static_cast<short>(HIWORD(lp)));
+        impl__OnPaneContextMenu_CMFCRibbonBar__MEAAXPEAVCWnd__VCPoint___Z(&bar, &bar, point);
+        return 0;
     } else if (message == WM_MOUSEWHEEL) {
         const CPoint point(static_cast<short>(LOWORD(lp)), static_cast<short>(HIWORD(lp)));
         if (impl__OnMouseWheel_CMFCRibbonBar__IEAAHIFVCPoint___Z(
@@ -295,6 +312,24 @@ LRESULT CALLBACK RibbonWindowSubclass(HWND window, UINT message, WPARAM wp, LPAR
             if (message == WM_LBUTTONDBLCLK)
                 impl__OnLButtonDblClk_CMFCRibbonApplicationButton__MEAAXVCPoint___Z(bar.m_pMainButton, packed);
             else impl__OnLButtonDown_CMFCRibbonApplicationButton__MEAAXVCPoint___Z(bar.m_pMainButton, packed);
+            return 0;
+        }
+        if (auto* item = OpenMfcHitQuickAccess(bar, point)) {
+            auto& state = rs::State(item);
+            if (state.bIsDisabled || rs::IsKindOf(item, "CMFCRibbonSeparator")) return 0;
+            if (rs::IsKindOf(item, "CMFCRibbonQuickAccessCustomizeButton")) {
+                POINT anchor{state.rect.left, state.rect.bottom};
+                ::ClientToScreen(window, &anchor);
+                impl__OnShowRibbonQATMenu_CMFCRibbonBar__UEAAHPEAVCWnd__HHPEAVCMFCRibbonBaseElement___Z(
+                    &bar, &bar, anchor.x, anchor.y, item);
+            } else if (!state.items.empty() && rs::IsKindOf(item, "CMFCRibbonButton")) {
+                impl__OnShowPopupMenu_CMFCRibbonButton__MEAAXXZ(static_cast<CMFCRibbonButton*>(item));
+            } else {
+                state.bIsPressed = state.bIsHighlighted = TRUE;
+                bar.m_pPressed = item;
+                ::SetCapture(window);
+                ::InvalidateRect(window, &state.rect, FALSE);
+            }
             return 0;
         }
         if (auto* caption = HitCaption(bar, point)) {
@@ -325,7 +360,9 @@ LRESULT CALLBACK RibbonWindowSubclass(HWND window, UINT message, WPARAM wp, LPAR
         bar.m_pPressed = nullptr;
         if (::GetCapture() == window) ::ReleaseCapture();
         const CPoint point(static_cast<short>(LOWORD(lp)), static_cast<short>(HIWORD(lp)));
-        if (HitCaption(bar, point) == pressed) {
+        if (OpenMfcHitQuickAccess(bar, point) == pressed) {
+            impl__NotifyCommand_CMFCRibbonBaseElement__QEAAHH_Z(pressed, TRUE);
+        } else if (HitCaption(bar, point) == pressed) {
             for (auto& button : rb::Buttons(&bar).items)
                 if (&button == pressed) button.Click();
             VisitContexts(&bar, [&](rb::ContextCaption* caption) {
@@ -826,18 +863,107 @@ extern "C" int MS_ABI impl__LoadFromResource_CMFCRibbonBar__UEAAHIPEB_WPEAUHINST
     return impl__LoadFromResource_CMFCRibbonBar__UEAAHPEB_W0PEAUHINSTANCE_____Z(
         pThis, MAKEINTRESOURCEW(static_cast<WORD>(nResID)), lpszResourceType, hResource);
 }
-// CMFCRibbonBar::LoadState(const wchar_t*, int, unsigned int) -- retail
-// reads the bar's state (minimized, active category, QAT) from the registry
-// via CWinApp/CWinAppEx and reapplies it. Registry-backed ribbon state is
-// not modeled.
-// TODO(clean-room): transcribed partially -- registry state is not modeled.
+extern "C" int MS_ABI impl__LoadState_CBasePane__UEAAHPEB_WHI_Z(CBasePane*, LPCWSTR, int, UINT);
+extern "C" int MS_ABI impl__SaveState_CBasePane__UEAAHPEB_WHI_Z(CBasePane*, LPCWSTR, int, UINT);
+extern "C" CString* MS_ABI impl__AFXGetRegPath__YA_AV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL__PEB_W0_Z(
+    CString*, LPCWSTR, LPCWSTR);
+
+namespace {
+constexpr wchar_t toolbarPosition[] = L"QuickAccessToolbarOnTop";
+constexpr wchar_t toolbarCommands[] = L"QuickAccessToolbarCommands";
+constexpr wchar_t minimizedState[] = L"IsMinimized";
+
+struct RibbonSettings {
+    HKEY key = nullptr;
+
+    RibbonSettings(CMFCRibbonBar* ribbon, LPCWSTR profile, int index, UINT id, bool save) {
+        alignas(CString) BYTE storage[sizeof(CString)];
+        CString* path = impl__AFXGetRegPath__YA_AV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL__PEB_W0_Z(
+            reinterpret_cast<CString*>(storage), L"MFCRibbons", profile);
+        std::wstring name(path->GetString());
+        path->~CString();
+        if (index == -1) index = ::GetDlgCtrlID(ribbon->GetSafeHwnd());
+        wchar_t suffix[56]{};
+        if (id == UINT(-1)) swprintf_s(suffix, L"MFCRibbonBar-%d", index);
+        else swprintf_s(suffix, L"MFCRibbonBar-%d%x", index, id);
+        name += suffix;
+        if (save)
+            ::RegCreateKeyExW(HKEY_CURRENT_USER, name.c_str(), 0, nullptr, 0,
+                              KEY_SET_VALUE, nullptr, &key, nullptr);
+        else
+            ::RegOpenKeyExW(HKEY_CURRENT_USER, name.c_str(), 0, KEY_QUERY_VALUE, &key);
+    }
+    ~RibbonSettings() { if (key) ::RegCloseKey(key); }
+
+    bool WriteFlag(LPCWSTR name, bool enabled) const {
+        const DWORD value = enabled;
+        return ::RegSetValueExW(key, name, 0, REG_DWORD, reinterpret_cast<const BYTE*>(&value),
+                                sizeof(value)) == ERROR_SUCCESS;
+    }
+    bool ReadFlag(LPCWSTR name, bool fallback) const {
+        DWORD value{}, type{}, size = sizeof(value);
+        return ::RegQueryValueExW(key, name, nullptr, &type, reinterpret_cast<BYTE*>(&value), &size)
+                   == ERROR_SUCCESS && type == REG_DWORD && size == sizeof(value) ? value != 0 : fallback;
+    }
+    // CList<UINT,UINT>::Serialize stores CArchive's variable-width count
+    // followed by the command IDs, including zero for each separator.
+    bool WriteCommands(const CUIntList& ids) const {
+        const auto count = ids.GetCount();
+        if (count > (MAXDWORD - 6) / sizeof(UINT)) return false;
+        const WORD shortCount = count >= 0xffff ? 0xffff : static_cast<WORD>(count);
+        const DWORD longCount = static_cast<DWORD>(count);
+        const DWORD header = shortCount == 0xffff ? 6 : 2;
+        std::vector<BYTE> bytes(header + count * sizeof(UINT));
+        std::memcpy(bytes.data(), &shortCount, sizeof(shortCount));
+        if (header == 6) std::memcpy(bytes.data() + 2, &longCount, sizeof(longCount));
+        auto* out = bytes.data() + header;
+        for (auto pos = ids.GetHeadPosition(); pos.pNode;) {
+            const UINT id = ids.GetNext(pos);
+            std::memcpy(out, &id, sizeof(id));
+            out += sizeof(id);
+        }
+        return ::RegSetValueExW(key, toolbarCommands, 0, REG_BINARY, bytes.data(),
+                                static_cast<DWORD>(bytes.size())) == ERROR_SUCCESS;
+    }
+    bool ReadCommands(CUIntList& ids) const {
+        DWORD type{}, size{};
+        if (::RegQueryValueExW(key, toolbarCommands, nullptr, &type, nullptr, &size) != ERROR_SUCCESS ||
+            type != REG_BINARY || size < 2) return false;
+        std::vector<BYTE> bytes(size);
+        if (::RegQueryValueExW(key, toolbarCommands, nullptr, &type, bytes.data(), &size) != ERROR_SUCCESS ||
+            type != REG_BINARY || size < 2) return false;
+        DWORD count = 0;
+        std::memcpy(&count, bytes.data(), sizeof(WORD));
+        const DWORD header = count == 0xffff ? 6 : 2;
+        if (size < header) return false;
+        if (header == 6) std::memcpy(&count, bytes.data() + 2, sizeof(count));
+        if (count * sizeof(UINT) != size - header) return false;
+        for (DWORD i = 0; i < count; ++i) {
+            UINT id;
+            std::memcpy(&id, bytes.data() + header + i * sizeof(id), sizeof(id));
+            ids.AddTail(id);
+        }
+        return true;
+    }
+};
+} // namespace
+
 // Symbol: ?LoadState@CMFCRibbonBar@@MEAAHPEB_WHI@Z
 extern "C" int MS_ABI impl__LoadState_CMFCRibbonBar__MEAAHPEB_WHI_Z(
-    CMFCRibbonBar* pThis, const wchar_t* /*lpszProfileName*/, int /*nIndex*/,
-    unsigned int /*uiID*/)
-{
-    if (!pThis) return 0;
-    return 0;
+    CMFCRibbonBar* pThis, const wchar_t* lpszProfileName, int nIndex,
+    unsigned int uiID) {
+    if (!pThis) return FALSE;
+    RibbonSettings settings(pThis, lpszProfileName, nIndex, uiID, false);
+    const auto loaded = impl__LoadState_CBasePane__UEAAHPEB_WHI_Z(pThis, lpszProfileName, nIndex, uiID);
+    if (!settings.key) return loaded;
+    CUIntList commands;
+    if (settings.ReadCommands(commands))
+        impl__SetCommands_CMFCRibbonQuickAccessToolBar__IEAAXPEAVCMFCRibbonBar__AEBV__CList_II__PEB_W_Z(
+            pThis->m_QAToolbar, pThis, commands, nullptr);
+    if (settings.ReadFlag(minimizedState, pThis->IsMinimized()) != (pThis->IsMinimized() != FALSE))
+        pThis->ToggleMimimizeState();
+    pThis->SetQuickAccessToolbarOnTop(settings.ReadFlag(toolbarPosition, pThis->m_bQuickAccessToolbarOnTop));
+    return TRUE;
 }
 // CMFCRibbonBar::OnCancelMode() -- retail: CPane::OnCancelMode() ->
 // DeactivateKeyboardFocus(FALSE) -> kill the auto-command timer (0xec19) if
@@ -1125,41 +1251,97 @@ extern "C" void MS_ABI impl__OnSettingChange_CMFCRibbonBar__IEAAXIPEB_W_Z(
             break;
     }
 }
-// CMFCRibbonBar::OnShowRibbonContextMenu(CWnd*, int, int,
-// CMFCRibbonBaseElement*) -- retail (RVA 0xdeef0) starts by setting the
-// keyboard navigation level, kills the auto-command timer when m_bAutoCommandTimer
-// is set, then walks the element/context-menu machinery to build and track the
-// popup (GetActiveMenu / frame forwarding). The popup-menu tracking that would
-// make the return value meaningful is not modeled.
-// TODO(clean-room): partially transcribed -- the popup tracking chain is not
-// modeled.
 // Symbol: ?OnShowRibbonContextMenu@CMFCRibbonBar@@UEAAHPEAVCWnd@@HHPEAVCMFCRibbonBaseElement@@@Z
 extern "C" int MS_ABI impl__OnShowRibbonContextMenu_CMFCRibbonBar__UEAAHPEAVCWnd__HHPEAVCMFCRibbonBaseElement___Z(
-    CMFCRibbonBar* pThis, CWnd* /*pWnd*/, int /*x*/, int /*y*/,
-    CMFCRibbonBaseElement* /*pElem*/)
-{
-    if (!pThis) return 0;
-    return 0;
+    CMFCRibbonBar* pThis, CWnd* pWnd, int x, int y,
+    CMFCRibbonBaseElement* pElem) {
+    if (!pThis) return FALSE;
+    HWND owner = pWnd ? pWnd->GetSafeHwnd() : pThis->GetSafeHwnd();
+    if (!::IsWindow(owner)) return FALSE;
+    impl__DeactivateKeyboardFocus_CMFCRibbonBar__QEAAXH_Z(pThis, TRUE);
+    if (pThis->m_bAutoCommandTimer) {
+        pThis->KillTimer(0xec19);
+        pThis->m_bAutoCommandTimer = FALSE;
+    }
+    std::unique_ptr<std::remove_pointer_t<HMENU>, decltype(&::DestroyMenu)> menu(::CreatePopupMenu(), ::DestroyMenu);
+    if (!menu) return FALSE;
+    constexpr UINT add = UINT(-105), remove = UINT(-106), customize = UINT(-102);
+    constexpr UINT moveAbove = UINT(-104), moveBelow = UINT(-103), minimize = UINT(-108), restore = UINT(-107);
+    CUIntList commands;
+    impl__GetCommands_CMFCRibbonQuickAccessToolBar__IEAAXAEAV__CList_II___Z(pThis->m_QAToolbar, commands);
+    const auto contains = [&](UINT id) {
+        for (auto pos = commands.GetHeadPosition(); pos.pNode;)
+            if (commands.GetNext(pos) == id) return true;
+        return false;
+    };
+    if (pThis->m_bIsCustomizeMenu) {
+        CUIntList defaults;
+        OpenMfcRibbonQuickAccessChoices(*pThis, defaults);
+        for (auto pos = defaults.GetHeadPosition(); pos.pNode;) {
+            const auto id = defaults.GetNext(pos);
+            auto* command = impl__FindByID_CMFCRibbonBar__QEBAPEAVCMFCRibbonBaseElement__IHH_Z(
+                pThis, id, FALSE, TRUE);
+            if (command)
+                ::AppendMenuW(menu.get(), contains(id) ? MF_CHECKED : MF_STRING, id,
+                              command->GetText().GetString());
+        }
+    } else if (pElem && pElem->GetID() && pElem->GetID() != UINT(-1)) {
+        const bool onToolbar = rs::State(pElem).bQuickAccessMode != FALSE;
+        if (onToolbar)
+            ::AppendMenuW(menu.get(), MF_STRING, remove, L"Remove from Quick Access Toolbar");
+        else
+            ::AppendMenuW(menu.get(), contains(pElem->GetID()) ? MF_GRAYED : MF_STRING,
+                          add, L"Add to Quick Access Toolbar");
+    }
+    if (::GetMenuItemCount(menu.get()) > 0) ::AppendMenuW(menu.get(), MF_SEPARATOR, 0, nullptr);
+    ::AppendMenuW(menu.get(), MF_STRING, customize, L"Customize Quick Access Toolbar...");
+    const bool above = pThis->m_bQuickAccessToolbarOnTop;
+    ::AppendMenuW(menu.get(), MF_STRING, above ? moveBelow : moveAbove,
+                  above ? L"Show Below the Ribbon" : L"Show Above the Ribbon");
+    ::AppendMenuW(menu.get(), MF_SEPARATOR, 0, nullptr);
+    const bool hidden = pThis->IsMinimized();
+    ::AppendMenuW(menu.get(), hidden ? MF_CHECKED : MF_STRING, hidden ? restore : minimize,
+                  L"Minimize the Ribbon");
+    const UINT command = ::TrackPopupMenuEx(menu.get(), TPM_RETURNCMD | TPM_NONOTIFY | TPM_RIGHTBUTTON,
+                                             x, y, owner, nullptr);
+    if (!command || !::IsWindow(owner)) return FALSE;
+    switch (command) {
+    case customize:
+        OpenMfcCustomizeRibbon(pThis, pWnd ? pWnd : pThis);
+        return TRUE;
+    case moveAbove:
+    case moveBelow:
+        pThis->SetQuickAccessToolbarOnTop(command == moveAbove);
+        return TRUE;
+    case minimize:
+    case restore:
+        pThis->ToggleMimimizeState();
+        return TRUE;
+    default:
+        if (command != add && command != remove)
+            pElem = impl__FindByID_CMFCRibbonBar__QEBAPEAVCMFCRibbonBaseElement__IHH_Z(
+                pThis, command, FALSE, TRUE);
+        if (!pElem) return FALSE;
+        if (command == remove || contains(pElem->GetID()))
+            impl__Remove_CMFCRibbonQuickAccessToolBar__IEAAXPEAVCMFCRibbonBaseElement___Z(pThis->m_QAToolbar, pElem);
+        else
+            impl__Add_CMFCRibbonQuickAccessToolBar__IEAAXPEAVCMFCRibbonBaseElement___Z(pThis->m_QAToolbar, pElem);
+        LayoutRibbonCombos(*pThis);
+        ::InvalidateRect(pThis->GetSafeHwnd(), nullptr, TRUE);
+        return TRUE;
+    }
 }
-// CMFCRibbonBar::OnShowRibbonQATMenu(CWnd*, int, int,
-// CMFCRibbonBaseElement*) -- retail (RVA 0xdf8e0) saves m_bIsCustomizeMenu,
-// sets it TRUE, dispatches the bar's virtual at vtable+0x6d8 (the QAT menu
-// builder), then restores the flag. OpenMFC does not model the vtable layout,
-// so the dispatch cannot be reproduced; the flag save/restore is kept.
-// TODO(clean-room): partially transcribed -- the vtable+0x6d8 dispatch is not
-// modeled.
 // Symbol: ?OnShowRibbonQATMenu@CMFCRibbonBar@@UEAAHPEAVCWnd@@HHPEAVCMFCRibbonBaseElement@@@Z
 extern "C" int MS_ABI impl__OnShowRibbonQATMenu_CMFCRibbonBar__UEAAHPEAVCWnd__HHPEAVCMFCRibbonBaseElement___Z(
-    CMFCRibbonBar* pThis, CWnd* /*pWnd*/, int /*x*/, int /*y*/,
-    CMFCRibbonBaseElement* /*pElem*/)
-{
-    if (!pThis) return 0;
-
-    int nSaved = pThis->m_bIsCustomizeMenu;
+    CMFCRibbonBar* pThis, CWnd* pWnd, int x, int y,
+    CMFCRibbonBaseElement* pElem) {
+    if (!pThis) return FALSE;
+    const auto previous = pThis->m_bIsCustomizeMenu;
     pThis->m_bIsCustomizeMenu = TRUE;
-    // Retail: call of the vtable+0x6d8 virtual would go here.
-    pThis->m_bIsCustomizeMenu = nSaved;
-    return 0;
+    const int result = impl__OnShowRibbonContextMenu_CMFCRibbonBar__UEAAHPEAVCWnd__HHPEAVCMFCRibbonBaseElement___Z(
+        pThis, pWnd, x, y, pElem);
+    pThis->m_bIsCustomizeMenu = previous;
+    return result;
 }
 // CMFCRibbonBar::OnShowWindow(int, UINT) -- retail (RVA 0xe37b0) calls the
 // folded CWnd default, then, when hiding a bar with a transparent caption
@@ -1648,17 +1830,18 @@ extern "C" int MS_ABI impl__SetElementKeys_CMFCRibbonBar__QEAAHIPEB_W0_Z(
     }
     return elements.GetCount() > 0;
 }
-// CMFCRibbonBar::SaveState(const wchar_t*, int, UINT) -- retail (RVA 0xdf970)
-// writes the bar's minimized state, active category index and QAT commands to
-// the registry through CWinAppEx. Registry-backed ribbon state is not modeled.
-// TODO(clean-room): transcribed partially -- registry state is not modeled.
 // Symbol: ?SaveState@CMFCRibbonBar@@MEAAHPEB_WHI@Z
 extern "C" int MS_ABI impl__SaveState_CMFCRibbonBar__MEAAHPEB_WHI_Z(
-    CMFCRibbonBar* pThis, const wchar_t* /*lpszProfileName*/, int /*nIndex*/,
-    unsigned int /*uiID*/)
-{
-    if (!pThis) return 0;
-    return 0;
+    CMFCRibbonBar* pThis, const wchar_t* lpszProfileName, int nIndex,
+    unsigned int uiID) {
+    if (!pThis) return FALSE;
+    RibbonSettings settings(pThis, lpszProfileName, nIndex, uiID, true);
+    if (!settings.key) return FALSE;
+    CUIntList commands;
+    impl__GetCommands_CMFCRibbonQuickAccessToolBar__IEAAXAEAV__CList_II___Z(pThis->m_QAToolbar, commands);
+    const bool saved = settings.WriteFlag(toolbarPosition, pThis->m_bQuickAccessToolbarOnTop) &&
+        settings.WriteCommands(commands) && settings.WriteFlag(minimizedState, pThis->IsMinimized());
+    return impl__SaveState_CBasePane__UEAAHPEB_WHI_Z(pThis, lpszProfileName, nIndex, uiID) && saved;
 }
 // CMFCRibbonBar::SaveToXMLBuffer(unsigned char**) -- retail (RVA 0xe4640)
 // serializes the whole ribbon into an XML writer, detaches the buffer into
@@ -2389,8 +2572,6 @@ extern "C" void MS_ABI impl__DeactivateKeyboardFocus_CMFCRibbonBar__QEAAXH_Z(
 
 // mfc140u RVA 0xde8e0 maps the MDI commands to their ribbon IDs before
 // looking up the original button and centering its small image.
-extern "C" CMFCRibbonBaseElement* MS_ABI impl__FindByID_CMFCRibbonBar__QEBAPEAVCMFCRibbonBaseElement__IHH_Z(
-    const CMFCRibbonBar*, UINT, int, int);
 // Symbol: ?DrawMenuImage@CMFCRibbonBar@@QEAAHPEAVCDC@@PEBVCMFCToolBarMenuButton@@AEBVCRect@@@Z
 extern "C" int MS_ABI impl__DrawMenuImage_CMFCRibbonBar__QEAAHPEAVCDC__PEBVCMFCToolBarMenuButton__AEBVCRect___Z(
     CMFCRibbonBar* pThis, CDC* pDC, const CMFCToolBarMenuButton* pMenuButton, const CRect& rectImage) {
@@ -2743,26 +2924,37 @@ extern "C" void MS_ABI impl__OnDestroy_CMFCRibbonBar__IEAAXXZ(CMFCRibbonBar* pTh
     impl__OnDestroy_CPane__IEAAXXZ(pThis);
 }
 
-// CMFCRibbonBar::OnEditContextMenu(CMFCRibbonRichEditCtrl*, CPoint) -- retail
-// (RVA 0xe22a0) returns immediately unless a global manager pointer at
-// 0x3b6f10 is set; it then loads command strings from the MFC resource module,
-// builds a popup with ::CreatePopupMenu and appends the standard edit commands
-// starting at ID_EDIT_CUT (0xe123), tracks it and forwards the chosen command
-// to the rich edit control. CMFCRibbonRichEditCtrl is not declared in OpenMFC
-// and the menu manager behind that global is not modeled, so no menu can be
-// shown.
-// TODO(clean-room): not transcribed -- CMFCRibbonRichEditCtrl and the context
-// menu manager are not modeled.
-// (The RVA above is mfc140; the export is not in this host's mfc140u map.
-// The gate global is the same unexported afxContextMenuManager pointer that
-// ShowSysMenu below documents. The generated parameter list was replaced
-// with the one the mangled name describes; CMFCRibbonRichEditCtrl is only
-// forward-declared here.)
 // Symbol: ?OnEditContextMenu@CMFCRibbonBar@@UEAAXPEAVCMFCRibbonRichEditCtrl@@VCPoint@@@Z
 extern "C" void MS_ABI impl__OnEditContextMenu_CMFCRibbonBar__UEAAXPEAVCMFCRibbonRichEditCtrl__VCPoint___Z(
-    CMFCRibbonBar* pThis, CMFCRibbonRichEditCtrl* /*pEdit*/, CPoint /*point*/)
-{
-    if (!pThis) return;
+    CMFCRibbonBar* pThis, CMFCRibbonRichEditCtrl* pEdit, CPoint point) {
+    if (!pThis || !pEdit) return;
+    auto edit = reinterpret_cast<CRichEditCtrl*>(pEdit)->GetSafeHwnd();
+    if (!::IsWindow(edit)) return;
+    if (point.x == -1 && point.y == -1) {
+        POINT caret{};
+        ::GetCaretPos(&caret);
+        ::ClientToScreen(edit, &caret);
+        point = CPoint(caret.x, caret.y);
+    }
+    DWORD start{}, end{};
+    ::SendMessageW(edit, EM_GETSEL, reinterpret_cast<WPARAM>(&start), reinterpret_cast<LPARAM>(&end));
+    const bool writable = !(::GetWindowLongPtrW(edit, GWL_STYLE) & ES_READONLY);
+    const bool selected = start != end;
+    const bool paste = ::IsClipboardFormatAvailable(CF_UNICODETEXT) || ::IsClipboardFormatAvailable(CF_TEXT);
+    std::unique_ptr<std::remove_pointer_t<HMENU>, decltype(&::DestroyMenu)> menu(::CreatePopupMenu(), ::DestroyMenu);
+    if (!menu) return;
+    ::AppendMenuW(menu.get(), selected && writable ? MF_STRING : MF_GRAYED, WM_CUT, L"Cu&t\tCtrl+X");
+    ::AppendMenuW(menu.get(), selected ? MF_STRING : MF_GRAYED, WM_COPY, L"&Copy\tCtrl+C");
+    ::AppendMenuW(menu.get(), paste && writable ? MF_STRING : MF_GRAYED, WM_PASTE, L"&Paste\tCtrl+V");
+    ::AppendMenuW(menu.get(), MF_SEPARATOR, 0, nullptr);
+    ::AppendMenuW(menu.get(), ::GetWindowTextLengthW(edit) ? MF_STRING : MF_GRAYED, EM_SETSEL,
+                  L"Select &All\tCtrl+A");
+    const auto choice = ::TrackPopupMenuEx(menu.get(), TPM_RETURNCMD | TPM_NONOTIFY | TPM_RIGHTBUTTON,
+                                            point.x, point.y, edit, nullptr);
+    if (choice == WM_CUT || choice == WM_COPY || choice == WM_PASTE)
+        ::SendMessageW(edit, choice, 0, 0);
+    else if (choice == EM_SETSEL)
+        ::SendMessageW(edit, EM_SETSEL, 0, -1);
 }
 
 // CMFCRibbonBar::OnEraseBkgnd(CDC*) -- this export has no RVA in either
@@ -3346,74 +3538,31 @@ extern "C" void MS_ABI impl__OnPaint_CMFCRibbonBar__IEAAXXZ(CMFCRibbonBar* pThis
     ::EndPaint(pThis->GetSafeHwnd(), &ps);
 }
 
-// CMFCRibbonBar::OnPaneContextMenu(CWnd*, CPoint) -- retail (RVA 0xdf980):
-//     if (point == CPoint(-1, -1)) {                 // keyboard context menu
-//         pFocused = GetFocused();                   // vtable +0x680
-//         if (pFocused != NULL) {
-//             CRect rc = pFocused->rect;             // element +0xc8
-//             ClientToScreen(&rc);
-//             OnShowRibbonContextMenu(this, rc.left, rc.top, pFocused);
-//             GetParentFrame()->SetFocus();
-//             return;
-//         }
-//     }
-//     DeactivateKeyboardFocus(TRUE);
-//     CPoint ptClient = point; ::ScreenToClient(m_hWnd, &ptClient);
-//     pHit = HitTest(ptClient, TRUE, TRUE);          // vtable +0x670
-//     if (pHit != NULL && pHit->IsKindOf(<class at 0x1802fd900>)) {
-//         pHit->vtable[0x438](point);                // element context menu
-//         return;
-//     }
-//     if (::PtInRect(&m_rectCaption, ptClient) && pHit == NULL) {
-//         ShowSysMenu(point);
-//         return;
-//     }
-//     OnShowRibbonContextMenu(this, point.x, point.y, pHit);
-// The tail -- everything from DeactivateKeyboardFocus down -- is transcribed,
-// including the caption-rect test that routes a caption click to ShowSysMenu
-// rather than to OnShowRibbonContextMenu. GetFocused() and HitTest() both
-// return NULL in OpenMFC, so the two element-driven branches are dead and the
-// ShowSysMenu / OnShowRibbonContextMenu choice is decided purely by the
-// caption rect, exactly as retail would with no hit. (ShowSysMenu itself is
-// still an empty stub further down this file, so a caption click ends up doing
-// nothing -- but that is the branch retail takes, and it no longer pops the
-// wrong menu.)
-// Not reproduced: the keyboard branch, where retail shows the menu over the
-// focused element's rect (+0xc8) and then moves focus to the parent frame.
-// GetFocused() is NULL here so that branch cannot be entered; the call is
-// still made so a derived override sees it.
-// TODO(clean-room): partially transcribed -- the element rect (+0xc8) and the
-// element context-menu virtual (+0x438) are not modeled.
 // Symbol: ?OnPaneContextMenu@CMFCRibbonBar@@MEAAXPEAVCWnd@@VCPoint@@@Z
 extern "C" void MS_ABI impl__OnPaneContextMenu_CMFCRibbonBar__MEAAXPEAVCWnd__VCPoint___Z(
-    CMFCRibbonBar* pThis, CWnd* /*pWnd*/, CPoint point)
-{
-    if (!pThis) return;
-
-    if (point.x == -1 && point.y == -1) {
-        if (impl__GetFocused_CMFCRibbonBar__UEAAPEAVCMFCRibbonBaseElement__XZ(pThis) != nullptr) {
-            return;   // retail would show the menu over the focused element
-        }
+    CMFCRibbonBar* pThis, CWnd* pWnd, CPoint point) {
+    if (!pThis || !pThis->GetSafeHwnd()) return;
+    CMFCRibbonBaseElement* element = nullptr;
+    POINT screen{point.x, point.y};
+    if (screen.x == -1 && screen.y == -1) {
+        element = impl__GetFocused_CMFCRibbonBar__UEAAPEAVCMFCRibbonBaseElement__XZ(pThis);
+        if (element) {
+            const auto rect = rs::Rect(element);
+            screen = {(rect.left + rect.right) / 2, rect.bottom};
+            ::ClientToScreen(pThis->GetSafeHwnd(), &screen);
+        } else ::GetCursorPos(&screen);
     }
-
-    impl__DeactivateKeyboardFocus_CMFCRibbonBar__QEAAXH_Z(pThis, TRUE);
-
-    POINT ptClient = { point.x, point.y };
-    if (pThis->m_hWnd) ::ScreenToClient(pThis->m_hWnd, &ptClient);
-
-    CMFCRibbonBaseElement* pHit =
-        impl__HitTest_CMFCRibbonBar__UEAAPEAVCMFCRibbonBaseElement__VCPoint__HH_Z(
-            pThis, CPoint(ptClient.x, ptClient.y), TRUE, TRUE);
-
-    RECT rcCaption = { pThis->m_rectCaption.left,  pThis->m_rectCaption.top,
-                       pThis->m_rectCaption.right, pThis->m_rectCaption.bottom };
-    if (::PtInRect(&rcCaption, ptClient) && pHit == nullptr) {
-        impl__ShowSysMenu_CMFCRibbonBar__IEAAXAEBVCPoint___Z(pThis, point);
+    POINT client = screen;
+    ::ScreenToClient(pThis->GetSafeHwnd(), &client);
+    if (!element)
+        element = impl__HitTest_CMFCRibbonBar__UEAAPEAVCMFCRibbonBaseElement__VCPoint__HH_Z(
+            pThis, CPoint(client.x, client.y), TRUE, TRUE);
+    if (!element && pThis->m_rectCaption.PtInRect(CPoint(client.x, client.y))) {
+        impl__ShowSysMenu_CMFCRibbonBar__IEAAXAEBVCPoint___Z(pThis, CPoint(screen.x, screen.y));
         return;
     }
-
     impl__OnShowRibbonContextMenu_CMFCRibbonBar__UEAAHPEAVCWnd__HHPEAVCMFCRibbonBaseElement___Z(
-        pThis, pThis, point.x, point.y, pHit);
+        pThis, pWnd ? pWnd : pThis, screen.x, screen.y, element);
 }
 
 // CMFCRibbonBar::OnPostRecalcLayout(WPARAM, LPARAM) -- retail (RVA 0xdaed0),

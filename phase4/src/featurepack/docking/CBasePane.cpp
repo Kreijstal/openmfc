@@ -1274,6 +1274,7 @@ extern "C" int MS_ABI impl__IsMDITabbed_CBasePane__UEBAHXZ(const CBasePane* pThi
 extern "C" int MS_ABI impl__IsTabbed_CBasePane__UEBAHXZ(const CBasePane* pThis) {
     if (pThis == nullptr) return FALSE;
     CWnd* pParent = impl__FromHandle_CWnd__SAPEAV1_PEAUHWND_____Z(::GetParent(pThis->m_hWnd));
+    if (!pParent) return FALSE;
     return impl__IsKindOf_CObject__QEBAHPEBUCRuntimeClass___Z(
         static_cast<const CObject*>(pParent),
         impl__GetThisClass_CMFCBaseTabCtrl__SAPEAUCRuntimeClass__XZ());

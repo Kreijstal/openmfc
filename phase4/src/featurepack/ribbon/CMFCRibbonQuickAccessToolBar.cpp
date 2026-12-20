@@ -446,3 +446,9 @@ extern "C" long MS_ABI impl__accNavigate_CMFCRibbonQuickAccessToolBar__MEAAJJUta
     end->lVal = child;
     return S_OK;
 }
+
+void OpenMfcRibbonQuickAccessChoices(CMFCRibbonBar& bar, CUIntList& ids) {
+    auto& qat = *reinterpret_cast<QuickAccess*>(bar.m_QAToolbar);
+    for (INT_PTR i = 0; i < qat.commands.GetCount(); ++i)
+        if (qat.commands[i]) ids.AddTail(qat.commands[i]);
+}

@@ -36,3 +36,12 @@ extern "C" void MS_ABI impl___1CMFCRibbonCustomizeDialog__UEAA_XZ(CustomizeDialo
     self->page = nullptr;
     impl___1CMFCPropertySheet__UEAA_XZ(self->sheet);
 }
+
+INT_PTR OpenMfcCustomizeRibbon(CMFCRibbonBar* ribbon, CWnd* owner) {
+    auto dialog = std::make_unique<CustomizeDialog>();
+    impl___0CMFCRibbonCustomizeDialog__QEAA_PEAVCWnd__PEAVCMFCRibbonBar___Z(dialog.get(), owner, ribbon);
+    auto* sheet = reinterpret_cast<CPropertySheet*>(dialog->sheet);
+    const auto result = sheet->DoModal();
+    impl___1CMFCRibbonCustomizeDialog__UEAA_XZ(dialog.get());
+    return result;
+}

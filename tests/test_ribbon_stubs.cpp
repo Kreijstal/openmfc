@@ -307,6 +307,25 @@ void CheckQuickAccess(BYTE* bar) {
 
     CheckCustomize(bar, &commands);
     CheckKeyboardCustomize(bar);
+    auto saveState = method<int(void*, LPCWSTR, int, UINT)>("?SaveState@CMFCRibbonBar@@MEAAHPEB_WHI@Z");
+    auto loadState = method<int(void*, LPCWSTR, int, UINT)>("?LoadState@CMFCRibbonBar@@MEAAHPEB_WHI@Z");
+    auto setPosition = method<void(void*, int)>("?SetQuickAccessToolbarOnTop@CMFCRibbonBar@@QEAAXH@Z");
+    auto toggle = method<void(void*)>("?ToggleMimimizeState@CMFCRibbonBar@@QEAAXXZ");
+    wchar_t profile[128];
+    swprintf_s(profile, L"Software\\OpenMFC-Ribbon-Test-%lu-", ::GetCurrentProcessId());
+    auto top = field<int>(bar, 0x434);
+    auto minimized = field<DWORD>(bar, 0x478) & 1;
+    CHECK(saveState(bar, profile, 3, 0xabc));
+    remove(qat, original);
+    setPosition(bar, !top);
+    toggle(bar);
+    CHECK((field<DWORD>(bar, 0x478) & 1) != minimized);
+    CHECK(loadState(bar, profile, 3, 0xabc));
+    CHECK(field<int>(bar, 0x434) == top && (field<DWORD>(bar, 0x478) & 1) == minimized);
+    CHECK(field<INT_PTR>(qat, 0x190) == 4);
+    wcscat_s(profile, L"MFCRibbonBar-3abc");
+    CHECK(::RegDeleteKeyW(HKEY_CURRENT_USER, profile) == ERROR_SUCCESS);
+
     remove(qat, original);
     CHECK(find(bar, 101, FALSE, FALSE) == original);
     reset(qat);
