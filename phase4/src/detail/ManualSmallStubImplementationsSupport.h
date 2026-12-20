@@ -178,21 +178,7 @@ struct CD2DRadialGradientBrushState {
 };
 } } }
 
-namespace openmfc { namespace detail { namespace manualsmallstubimplementations {
-struct CBaseTransitionState {
-    void* m_transition = nullptr;
-    int m_addToStoryboardCalls = 0;
-    int m_addToStoryboardAtKeyframesCalls = 0;
-};
-} } }
 
-namespace openmfc { namespace detail { namespace manualsmallstubimplementations {
-struct CAnimationValueState {
-    double m_value = 0.0;
-    void* m_variable = nullptr;
-    std::vector<void*> m_transitions;
-};
-} } }
 
 namespace openmfc { namespace detail { namespace manualsmallstubimplementations {
 struct CEnumConnPointsState {
@@ -216,19 +202,6 @@ struct CDocObjectServerItemState {
 };
 } } }
 
-namespace openmfc { namespace detail { namespace manualsmallstubimplementations {
-struct CKeyFrameState {
-    void* m_creator = nullptr;
-    double m_duration = 0.0;
-    bool m_hasBaseKeyFrame = false;
-    bool m_hasTransition = false;
-    int m_addToStoryboardCalls = 0;
-    int m_addToStoryboardAfterTransitionCalls = 0;
-    int m_addToStoryboardAtOffsetCalls = 0;
-    int m_lastKeyFrameID = -1;
-    void* m_lastStoryboard = nullptr;
-};
-} } }
 
 namespace openmfc { namespace detail { namespace manualsmallstubimplementations {
 struct CHotKeyCtrlState {
@@ -304,12 +277,6 @@ namespace openmfc { namespace detail { namespace manualsmallstubimplementations 
 extern std::unordered_map<void*, CD2DRadialGradientBrushState> g_cd2dRadialGradientBrushStates;
 } } }
 namespace openmfc { namespace detail { namespace manualsmallstubimplementations {
-extern std::mutex g_baseTransitionStateMutex;
-} } }
-namespace openmfc { namespace detail { namespace manualsmallstubimplementations {
-extern std::unordered_map<void*, CBaseTransitionState> g_baseTransitionStates;
-} } }
-namespace openmfc { namespace detail { namespace manualsmallstubimplementations {
 extern std::mutex g_enumConnPointsStateMutex;
 } } }
 namespace openmfc { namespace detail { namespace manualsmallstubimplementations {
@@ -334,12 +301,6 @@ namespace openmfc { namespace detail { namespace manualsmallstubimplementations 
 extern std::unordered_map<void*, bool> g_printInfoStates;
 } } }
 namespace openmfc { namespace detail { namespace manualsmallstubimplementations {
-extern std::mutex g_keyFrameStateMutex;
-} } }
-namespace openmfc { namespace detail { namespace manualsmallstubimplementations {
-extern std::unordered_map<void*, CKeyFrameState> g_keyFrameStates;
-} } }
-namespace openmfc { namespace detail { namespace manualsmallstubimplementations {
 extern std::mutex g_hotKeyCtrlStateMutex;
 } } }
 namespace openmfc { namespace detail { namespace manualsmallstubimplementations {
@@ -362,12 +323,6 @@ extern std::mutex g_colorPopupMenuStateMutex;
 } } }
 namespace openmfc { namespace detail { namespace manualsmallstubimplementations {
 extern std::unordered_map<void*, CMFCColorPopupMenuState> g_colorPopupMenuStates;
-} } }
-namespace openmfc { namespace detail { namespace manualsmallstubimplementations {
-extern std::mutex g_animationValueStateMutex;
-} } }
-namespace openmfc { namespace detail { namespace manualsmallstubimplementations {
-extern std::unordered_map<void*, CAnimationValueState> g_animationValueStates;
 } } }
 
 extern "C" void MS_ABI impl__CommonInit_CD2DBitmap__IEAAXXZ(void* pThis);
@@ -400,13 +355,7 @@ namespace openmfc { namespace detail { namespace manualsmallstubimplementations 
 bool TryLoadCD2DBitmapBrushState(void* pThis, CD2DBitmapBrushState& outState);
 } } }
 
-namespace openmfc { namespace detail { namespace manualsmallstubimplementations {
-CKeyFrameState& EnsureCKeyFrameState(void* pThis);
-} } }
 
-namespace openmfc { namespace detail { namespace manualsmallstubimplementations {
-bool TryLoadCKeyFrameState(void* pThis, CKeyFrameState& outState);
-} } }
 
 namespace openmfc { namespace detail { namespace manualsmallstubimplementations {
 CHotKeyCtrlState& EnsureCHotKeyCtrlState(void* pThis);
@@ -494,9 +443,6 @@ namespace openmfc { namespace detail { namespace manualsmallstubimplementations 
 CD2DGradientBrushState& EnsureCD2DGradientBrushState(void* pThis);
 } } }
 
-namespace openmfc { namespace detail { namespace manualsmallstubimplementations {
-CBaseTransitionState& EnsureCBaseTransitionState(void* pThis);
-} } }
 
 namespace openmfc { namespace detail { namespace manualsmallstubimplementations {
 CEnumConnPointsState& EnsureCEnumConnPointsState(void* pThis);

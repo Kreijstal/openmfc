@@ -12,7 +12,7 @@ sys.path.insert(0, str(ROOT / 'phase4/scripts'))
 import build_msvc
 
 SDK_CLIENTS = ('common_dialogs', 'internet_files', 'cfilefind_times_logic', 'sockets',
-               'featurepack_graphics', 'featurepack_tabs')
+               'featurepack_graphics', 'featurepack_tabs', 'animation')
 CLIENTS = SDK_CLIENTS + ('docking_stubs', 'frame_stubs', 'propertygrid_stubs', 'ribbon_stubs')
 
 

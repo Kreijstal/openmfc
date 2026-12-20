@@ -45,8 +45,6 @@ std::mutex g_cd2dGradientBrushStateMutex;
 std::unordered_map<void*, CD2DGradientBrushState> g_cd2dGradientBrushStates;
 std::mutex g_cd2dRadialGradientBrushStateMutex;
 std::unordered_map<void*, CD2DRadialGradientBrushState> g_cd2dRadialGradientBrushStates;
-std::mutex g_baseTransitionStateMutex;
-std::unordered_map<void*, CBaseTransitionState> g_baseTransitionStates;
 std::mutex g_enumConnPointsStateMutex;
 std::unordered_map<void*, CEnumConnPointsState> g_enumConnPointsStates;
 std::mutex g_enumConnectionsStateMutex;
@@ -55,8 +53,6 @@ std::mutex g_docObjectServerItemStateMutex;
 std::unordered_map<void*, CDocObjectServerItemState> g_docObjectServerItemStates;
 std::mutex g_printInfoStateMutex;
 std::unordered_map<void*, bool> g_printInfoStates;
-std::mutex g_keyFrameStateMutex;
-std::unordered_map<void*, CKeyFrameState> g_keyFrameStates;
 std::mutex g_hotKeyCtrlStateMutex;
 std::unordered_map<void*, CHotKeyCtrlState> g_hotKeyCtrlStates;
 std::mutex g_outlookCustomizeButtonStateMutex;
@@ -65,8 +61,6 @@ std::mutex g_printPreviewToolBarStateMutex;
 std::unordered_map<void*, CMFCPrintPreviewToolBarState> g_printPreviewToolBarStates;
 std::mutex g_colorPopupMenuStateMutex;
 std::unordered_map<void*, CMFCColorPopupMenuState> g_colorPopupMenuStates;
-std::mutex g_animationValueStateMutex;
-std::unordered_map<void*, CAnimationValueState> g_animationValueStates;
 void ApplyBitmapBrushDefaults(CD2DBitmapBrushState& state) {
     state.m_resource = nullptr;
     state.m_parentRenderTarget = nullptr;
@@ -126,23 +120,6 @@ bool TryLoadCD2DBitmapBrushState(void* pThis, CD2DBitmapBrushState& outState) {
     std::lock_guard<std::mutex> lock(g_cd2dBitmapBrushStateMutex);
     auto it = g_cd2dbitmapBrushStates.find(pThis);
     if (it == g_cd2dbitmapBrushStates.end()) {
-        return false;
-    }
-    outState = it->second;
-    return true;
-}
-CKeyFrameState& EnsureCKeyFrameState(void* pThis) {
-    std::lock_guard<std::mutex> lock(g_keyFrameStateMutex);
-    auto [it, inserted] = g_keyFrameStates.try_emplace(pThis);
-    if (inserted) {
-        it->second = CKeyFrameState{};
-    }
-    return it->second;
-}
-bool TryLoadCKeyFrameState(void* pThis, CKeyFrameState& outState) {
-    std::lock_guard<std::mutex> lock(g_keyFrameStateMutex);
-    auto it = g_keyFrameStates.find(pThis);
-    if (it == g_keyFrameStates.end()) {
         return false;
     }
     outState = it->second;
@@ -315,11 +292,6 @@ CD2DGradientBrushState& EnsureCD2DGradientBrushState(void* pThis) {
         it->second.m_parentRenderTarget = nullptr;
         it->second.m_opacity = 1.0f;
     }
-    return it->second;
-}
-CBaseTransitionState& EnsureCBaseTransitionState(void* pThis) {
-    std::lock_guard<std::mutex> lock(g_baseTransitionStateMutex);
-    auto [it, inserted] = g_baseTransitionStates.try_emplace(pThis);
     return it->second;
 }
 CEnumConnPointsState& EnsureCEnumConnPointsState(void* pThis) {

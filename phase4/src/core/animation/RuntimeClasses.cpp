@@ -1,24 +1,9 @@
 // RuntimeClasses — OpenMFC implementation.
 // Sources: global_animation_rtti.cpp, global_controlbar_keyframe_rtti.cpp, global_views_rendertarget_rtti.cpp
 
-// OpenMFC: RTTI getters (GetThisClass / GetRuntimeClass) for the CAnimation*
-// animation wrapper family (14 exports, 7 classes).
-//
-// These are MFC DECLARE_DYNAMIC classes with no separately-exported CRuntimeClass
-// data symbol — only the two getters are exported. The repo has no class body for
-// them, so each gets a file-internal CRuntimeClass descriptor (schema 0xFFFF =
-// DYNAMIC, no factory), following the repo's own IMPLEMENT_DYNAMIC convention
-// (the base link is the generated m_pfnGetBaseClass thunk). CAnimationBaseObject and
-// CAnimationController derive straight from CObject; the five animation-value
-// wrappers derive from CAnimationBaseObject, so the base-class link points at the
-// in-file descriptor that the base class's own GetThisClass returns. This
-// reproduces the retail RUNTIME_CLASS graph IsKindOf/IsDerivedFrom walk.
-// m_nObjectSize is the real MSVC sizeof harvested with cl.exe
-// /d1reportSingleClassLayout. GetRuntimeClass returns the static descriptor
-// directly (never pThis->GetRuntimeClass(), which would recurse through this
-// very export in a drop-in client).
-//
-// Named global_*_rtti.cpp so build_phase4.sh's shard glob compiles it.
+// Animation descriptors are also linked independently in the drawing tests.
+// CAnimationController registers its dynamic creation function in its own TU.
+// The other classes use DECLARE_DYNAMIC and only expose class information.
 
 #include "openmfc/afxwin.h"   // CObject + CRuntimeClass
 

@@ -3123,23 +3123,43 @@ public:
 };
 static_assert(sizeof(CBitmapRenderTarget) == 88, "retail CBitmapRenderTarget layout");
 
-class CAnimationVariable : public CObject {
-    DECLARE_DYNAMIC(CAnimationVariable)
-public:
-    explicit CAnimationVariable(double defaultValue = 0.0);
-    virtual ~CAnimationVariable();
+class CAnimationBaseObject;
+class CAnimationController;
+class CBaseTransition;
+struct IUIAnimationManager;
+struct IUIAnimationStoryboard;
+struct IUIAnimationTransitionLibrary;
+struct IUIAnimationTransitionFactory;
+struct IUIAnimationVariable;
 
-    int Create(void* pAnimationManager);
-    void AddTransition(void* pTransition);
-    void ClearTransitions(int bAutodestroy = TRUE);
-    void EnableValueChangedEvent(void* pController, int bEnable);
-    void EnableIntegerValueChangedEvent(void* pController, int bEnable);
+class CAnimationVariable {
+    friend class CAnimationBaseObject;
+public:
+    explicit CAnimationVariable(double value = 0);
+    virtual ~CAnimationVariable();
+    CAnimationVariable(const CAnimationVariable&) = delete;
+    CAnimationVariable& operator=(const CAnimationVariable&) = delete;
+
+    virtual BOOL Create(IUIAnimationManager* manager);
+    BOOL CreateTransitions(IUIAnimationTransitionLibrary* library, IUIAnimationTransitionFactory* factory);
+    void AddTransition(CBaseTransition* transition);
+    void ClearTransitions(BOOL destroy = TRUE);
+    void ApplyTransitions(CAnimationController* controller, IUIAnimationStoryboard* storyboard, BOOL keyed);
+    void EnableValueChangedEvent(CAnimationController* controller, BOOL enable);
+    void EnableIntegerValueChangedEvent(CAnimationController* controller, BOOL enable);
     void SetDefaultValue(double value);
-    long GetValue(double& value);
-    long GetValue(int& value);
-    int CreateTransitions(void* pTransitionLibrary, void* pTransitionFactory);
-    void ApplyTransitions(void* pController, void* pStoryboard, int bAutodestroy = TRUE);
+    HRESULT GetValue(double& value);
+    HRESULT GetValue(int& value);
+    double GetDefaultValue() const { return m_dblDefaultValue; }
+    IUIAnimationVariable* GetVariable() const { return m_variable; }
+    CAnimationBaseObject* GetParentAnimationObject() const { return m_pParentObject; }
 
 protected:
-    char _animationvariable_padding[32];
+    IUIAnimationVariable* m_variable = nullptr;
+    double m_dblDefaultValue;
+    CObList m_lstTransitions;
+    CAnimationBaseObject* m_pParentObject = nullptr;
+public:
+    BOOL m_bAutodestroyTransitions = FALSE;
 };
+static_assert(sizeof(CAnimationVariable) == 96);
