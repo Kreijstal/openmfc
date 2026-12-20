@@ -8,6 +8,10 @@ namespace openmfc::detail::frame {
 // belonging to OLE and MDI frames, and toolbar-created menu bars.
 CFrameWnd* GetOwner(const void* impl);
 CMFCRibbonBar* GetRibbon(const void* impl);
+CMFCMenuBar* GetMenuBar(const void* impl);
+UINT GetPaneMenuID(const void* impl);
+HMENU DefaultMenu(const CMFCMenuBar* bar);
+BOOL WindowsDialogCommand(CFrameWnd* frame, UINT& id, CString& text);
 bool IsFullScreen(const void* impl);
 bool HasVisibleMenuBar(const void* impl);
 bool HasOwnerDrawnCaption(const void* impl);

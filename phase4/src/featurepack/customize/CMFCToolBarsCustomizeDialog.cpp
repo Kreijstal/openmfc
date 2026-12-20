@@ -8,6 +8,9 @@
 // instantiated here (see ListData / StringListData below); nothing links a C++
 // collection method.
 #include "detail/FilecoreSupport.h"
+#include "detail/FrameImplSupport.h"
+#include "detail/MenuTearOffSupport.h"
+#include "detail/ToolsPropertyPage.h"
 
 #include <cstddef>
 #include <cstring>
@@ -61,14 +64,7 @@
 //      blocks are zero-filled first so the unconstructed pages carry null
 //      pointers instead of heap garbage.  Retail does not zero them.
 //
-//  (4) Frame internals retail reads inline are not modelled by OpenMFC's frame
-//      classes (core/frame/CFrameWndEx.cpp, CMDIFrameWndEx.cpp: no embedded
-//      CFrameImpl / CDockingManager): the CFrameImpl m_pMenuBar and
-//      m_uiControlbarsMenuEntryID reads in the ctor, the mini-frame walk in
-//      SetFrameCustMode, the menu-bar fallback in SetupFromMenus and the
-//      "Windows..." button in AddMenuCommands are dropped, each with a note.
-//
-//  (5) The context menu and mouse pages depend on the presence of the
+//  (4) The context menu and mouse pages depend on the presence of the
 //      corresponding process-wide managers.
 //
 // ===========================================================================
@@ -196,7 +192,7 @@ extern "C" void MS_ABI impl__SetupFromMenus_CMFCToolBarsCustomizeDialog__IEAAXXZ
 extern "C" unsigned int impl__AFX_WM_CUSTOMIZEHELP__3IA;           // core/runtime/Globals.cpp
 extern "C" unsigned int impl__AFX_WM_CUSTOMIZETOOLBAR__3IA;        // core/runtime/Globals.cpp
 extern "C" void* impl__afxKeyboardManager__3PEAVCKeyboardManager__EA;   // featurepack/CMFC_misc_stubs.cpp (NULL)
-extern "C" void* impl__afxUserToolsManager__3PEAVCUserToolsManager__EA; // featurepack/CMFC_misc_stubs.cpp (NULL)
+using openmfc::detail::customize::UserTools;
 extern "C" unsigned char impl__afxGlobalData__3UAFX_GLOBAL_DATA__A[720]; // featurepack/CMFC_misc_stubs.cpp (zero blob, retail offsets)
 extern "C" void  MS_ABI impl__Initialize_AFX_GLOBAL_DATA__QEAAXXZ(void* pThis);
 
@@ -390,8 +386,14 @@ bool LoadResString(CString& str, unsigned int nID) {
     HINSTANCE hInst = static_cast<HINSTANCE>(impl__AfxFindStringResourceHandle__YAPEAUHINSTANCE____I_Z(nID));
     if (hInst == nullptr ||
         !impl__LoadStringW___CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL__QEAAHPEAUHINSTANCE____I_Z(&str, hInst, nID)) {
-        ThrowInvalidArg();
-        return false;
+        // OpenMFC can be deployed without an MFC satellite resource DLL.
+        switch (nID) {
+        case kIdsPropShtCaption: str = L"Customize"; break;
+        case kIdsAllCommands: str = L"All Commands"; break;
+        case kIdsNewMenu: str = L"New Menu"; break;
+        case kIdsClose: str = L"Close"; break;
+        default: ThrowInvalidArg(); return false;
+        }
     }
     return true;
 }
@@ -591,29 +593,9 @@ void CatForEach(CatMap& m, F&& f) {
     }
 }
 
-// CMFCToolBarButton::IsEditable() as the retail vftable slot 26 body reads
-// (RVA 0x23760, mfc140u); AddButton dispatches it at 0x17780c.  Same
-// transcription and the same two dropped tests as
-// featurepack/toolbar/CMFCToolBarComboBoxButton.cpp::IsEditableInline:
-//     UINT id = m_nID;
-//     if (id - 0xE110 <= 0xF)   return FALSE;   // ID_FILE_MRU_FILE1..16
-//     if (id - 0xF000 <= 0x1EF) return FALSE;
-//     if ((int)id >= 0xFF00)    return FALSE;
-//     if (id - 0xE210 <= 0xF)   return FALSE;
-//     if (afxUserToolsManager && afxUserToolsManager->m_uiCmdToolsDummy (+0x40) == id) return FALSE;
-//     if (CMFCToolBarButton::m_lstProtectedCommands.Find(id)) return FALSE;   // 0x11f1c
-//     return TRUE;
-// DEVIATION: the last two tests are dropped -- the exported
-// ?afxUserToolsManager@@ is always NULL here and OpenMFC's CUserToolsManager has
-// no +0x40 member, and ?m_lstProtectedCommands@ is defined as an 8-byte
-// placeholder (featurepack/toolbar/CMFCToolBarButton.cpp), not a CList.
 bool ButtonIsEditable(const CMFCToolBarButton* p) {
-    const unsigned id = p->m_nID;
-    if (id - 0xE110u <= 0xFu) return false;
-    if (id - 0xF000u <= 0x1EFu) return false;
-    if (static_cast<int>(id) >= 0xFF00) return false;
-    if (id - 0xE210u <= 0xFu) return false;
-    return true;
+    const auto* tools = UserTools();
+    return (!tools || tools->GetToolsEntryCmd() != p->m_nID) && p->IsEditable();
 }
 
 // CMFCToolBar::IsCommandPermitted as inlined at 0x17781f..0x17782e:
@@ -675,34 +657,11 @@ struct MenuAccess : CMenu { using CMenu::m_hMenu; };
 static_assert(offsetof(MenuAccess, m_hMenu) == 0x8 && sizeof(CMenu) == 0x10, "CMenu is { vfptr, m_hMenu }");
 inline HMENU MenuHandle(const CMenu* p) { return p ? static_cast<const MenuAccess*>(p)->m_hMenu : nullptr; }
 
-// Retail CFrameWnd keeps HMENU m_hMenuDefault at +0xf0 and HACCEL m_hAccelTable
-// at +0xf8 (SetupFromMenus reads 0xf0(%rcx) at 0x17981b, the ctor 0xf8 at
-// 0x176e4c).  OpenMFC's CFrameWnd (include/openmfc/afxwin.h) has NO
-// m_hMenuDefault and keeps m_hAccelTable at +0xf0 (featurepack/menu/
-// CMFCMenuBar.cpp says the same), and core/frame/CFrameWnd.cpp records the
-// loaded menu only by ::SetMenu on the window.  The frame's current window
-// menu is therefore the closest reachable equivalent of m_hMenuDefault
-// (retail's LoadFrame stores exactly ::GetMenu(m_hWnd) there); it differs when
-// a CMFCMenuBar has taken the menu off the window (then retail still has the
-// handle, this side gets NULL).  DEVIATION, see headerRequests.
-inline HMENU FrameDefaultMenu(const CFrameWnd* pFrame) {
-    HWND hWnd = WndHandle(pFrame);
-    return hWnd ? ::GetMenu(hWnd) : nullptr;
-}
-
-// Retail CMultiDocTemplate::m_hMenuShared is at +0xf0 (SetupFromMenus reads it
-// at 0x1797e1).  On this side the slot lies in the unnamed
-// _multidoctemplate_padding that no OpenMFC body writes or zeroes
-// (featurepack/menu/CMFCMenuBar.cpp, kOffMultiDocTemplateMenuShared), so the
-// value is validated with ::IsMenu before use where retail only tests NULL --
-// for a retail-valid value (NULL or a live HMENU) the two tests agree.
-constexpr std::size_t kOffMultiDocTemplateMenuShared = 0xf0;
-static_assert(sizeof(CDocTemplate) == kOffMultiDocTemplateMenuShared, "CMultiDocTemplate's own members start at 0xf0");
-static_assert(sizeof(CMultiDocTemplate) == 0x140, "retail CMultiDocTemplate m_nObjectSize");
-inline HMENU MultiDocTemplateSharedMenu(const CDocTemplate* pTemplate) {
-    HMENU h = nullptr;
-    std::memcpy(&h, reinterpret_cast<const unsigned char*>(pTemplate) + kOffMultiDocTemplateMenuShared, sizeof h);
-    return (h != nullptr && ::IsMenu(h)) ? h : nullptr;
+inline HMENU FrameDefaultMenu(const CFrameWnd* frame) {
+    if (!frame) return nullptr;
+    if (frame->m_retailPrefix.m_hMenuDefault) return frame->m_retailPrefix.m_hMenuDefault;
+    auto* impl = openmfc::detail::FindTearOffFrameImpl(frame);
+    return openmfc::detail::frame::DefaultMenu(openmfc::detail::frame::GetMenuBar(impl));
 }
 
 // CMFCToolBarsListPropertyPage::m_bUserDefinedToolbars: retail
@@ -742,14 +701,12 @@ inline void SendCustomizeHelp(S_CustDlg* d) {
 // (vftable 0x1803190d8 slot 101 -> 0x3a60, `mov eax,1; ret`).  It is
 // dispatched through the object's vtable only when that vtable is a client's
 // (outside this image: an MSVC-derived class laid out from the SDK header, so
-// slot 101 is its override); the mingw vtable the base ctor thunk leaves at
-// +0 has no such slot and stands for the base body.  The exported
-// ?afxUserToolsManager@@ is NULL in this tree, so the gate is never taken.
+// slot 101 is its override). The local CPropertySheet has no such slot.
 typedef int (MS_ABI *CheckToolsValidityFn)(void* pThis, const void* pListTools);
 bool ToolsPageBlocksClose(S_CustDlg* d) {
-    void* pMgr = impl__afxUserToolsManager__3PEAVCUserToolsManager__EA;
+    auto* pMgr = UserTools();
     if (pMgr == nullptr || d->m_pToolsPage == nullptr) return false;
-    const void* pListTools = static_cast<const unsigned char*>(pMgr) + 8;
+    const auto* pListTools = &pMgr->GetUserTools();
     int bValid = TRUE;
     const void* vptr = *reinterpret_cast<void* const*>(d);
     if (vptr != nullptr && !PointsIntoThisImage(vptr)) {
@@ -878,9 +835,11 @@ extern "C" void* MS_ABI impl___0CMFCToolBarsCustomizeDialog__QEAA_PEAVCFrameWnd_
     if (uiFlags & kCustNoTools) {
         d->m_pToolsPage = nullptr;
     } else {
-        if ((d->m_pToolsPage = NewPage(kSizeToolsPage)) != nullptr)
+        if ((d->m_pToolsPage = NewPage(kSizeToolsPage)) != nullptr) {
             impl___0CMFCToolBarsToolsPropertyPage__QEAA_XZ(d->m_pToolsPage);
-        if (impl__afxUserToolsManager__3PEAVCUserToolsManager__EA != nullptr) {
+            static_cast<openmfc::detail::customize::ToolsPage*>(d->m_pToolsPage)->sheet = Sheet(pThis);
+        }
+        if (UserTools()) {
             if (d->m_pToolsPage == nullptr) {
                 ThrowInvalidArg();
                 return pThis;
@@ -893,10 +852,9 @@ extern "C" void* MS_ABI impl___0CMFCToolBarsCustomizeDialog__QEAA_PEAVCFrameWnd_
         impl__AddPage_CPropertySheet__QEAAXPEAVCPropertyPage___Z(Sheet(pThis), static_cast<CPropertyPage*>(d->m_pKeyboardPage));
     }
 
-    // TODO(clean-room): retail reads the frame's embedded CFrameImpl here
-    // (m_pMenuBar -> bMenuBar, m_uiControlbarsMenuEntryID -> m_nPaneMenuEntryID);
-    // OpenMFC's CMDIFrameWndEx / CFrameWndEx embed no CFrameImpl (deviation 4).
-    const int bMenuBar = FALSE;
+    auto* frameImpl = openmfc::detail::FindTearOffFrameImpl(pWndParentFrame);
+    const bool bMenuBar = openmfc::detail::frame::GetMenuBar(frameImpl) != nullptr;
+    d->m_nPaneMenuEntryID = openmfc::detail::frame::GetPaneMenuID(frameImpl);
 
     if (HaveContextMenuManager() || bMenuBar) {
         impl__AddPage_CPropertySheet__QEAAXPEAVCPropertyPage___Z(Sheet(pThis), static_cast<CPropertyPage*>(d->m_pMenuPage));
@@ -1058,11 +1016,7 @@ extern "C" void MS_ABI impl__AddButton_CMFCToolBarsCustomizeDialog__QEAAXIAEBVCM
 //     ENSURE(lpszCategory != NULL);                                        // 0x177ce0 (ATLENSURE, E_FAIL)
 //     if (wcscmp(m_strAllCommands, lpszCategory) != 0) AddButton(m_strAllCommands, button, -1);   // 0x177cc3
 //     pNew->OnAddToCustomizePage();                                        // vslot 0x98 (19), 0x177cd5
-// DEVIATIONS: IsEditable is the ButtonIsEditable transcription (its two
-// dropped tests are named there); the user-tool block is not reproduced (the
-// exported ?afxUserToolsManager@@ is NULL in this tree and OpenMFC's
-// CUserToolsManager has no retail member layout), so bUserTool stays FALSE
-// behind the same gate; CopyFrom / SetImage go to the exported CMFCToolBarButton
+// DEVIATIONS: CopyFrom / SetImage go to the exported CMFCToolBarButton
 // base bodies rather than through the vptr (no dispatchable button vtable --
 // see featurepack/toolbar/CMFCToolBar.cpp::InsertButton); OnAddToCustomizePage
 // is retail's base body 0x27d0, a bare `ret`, and is not exported, so nothing
@@ -1083,11 +1037,11 @@ extern "C" void MS_ABI impl__AddButton_CMFCToolBarsCustomizeDialog__QEAAXPEB_WAE
     strText.TrimRight();
 
     int bUserTool = FALSE;
-    if (impl__afxUserToolsManager__3PEAVCUserToolsManager__EA != nullptr) {
-        // TODO(clean-room): retail resolves button.m_nID against
-        // afxUserToolsManager's command range and m_lstUserTools here and
-        // takes the tool's label (see the transcription above); the retail
-        // CUserToolsManager layout is not modelled by OpenMFC.
+    if (const auto* tools = UserTools()) {
+        if (auto* tool = tools->FindTool(button.m_nID)) {
+            strText = tool->m_strLabel;
+            bUserTool = TRUE;
+        }
     }
 
     if (strText.IsEmpty()) {
@@ -1632,12 +1586,7 @@ extern "C" int MS_ABI impl__OnHelpInfo_CMFCToolBarsCustomizeDialog__IEAAHPEAUtag
 //     m_pParentFrame->SendMessage(AFX_WM_CUSTOMIZETOOLBAR, bCustMode, 0);
 //     ::LockWindowUpdate(NULL);
 //     if (!bCustMode) { CFrameWnd* pActive = m_pParentFrame->GetActiveFrame(); if (pActive) pActive->PostMessage(WM_SETFOCUS /*7*/, 0, 0); }   // vslot 0x2f0 (94)
-// DEVIATIONS: the mini-frame walk is dropped -- OpenMFC's frames embed no
-// CDockingManager (core/frame/CMDIFrameWndEx.cpp keeps it in a side table)
-// and CDockingManager::GetMiniFrames is an afxdockingmanager.h inline over a
-// list that featurepack/docking/CDockingManager.cpp keeps in its own side
-// table (deviation 4).  GetActiveFrame goes to the exported CFrameWnd base
-// thunk (deviation 1).  Retail reads m_pParentFrame unchecked; with a NULL
+// Retail reads m_pParentFrame unchecked. With a NULL
 // frame (or one without a window) this body only performs the
 // CMFCToolBar::SetCustomizeMode call and skips the child walk, the two
 // LockWindowUpdate calls, the AFX_WM_CUSTOMIZETOOLBAR send and the
@@ -1668,7 +1617,19 @@ extern "C" void MS_ABI impl__SetFrameCustMode_CMFCToolBarsCustomizeDialog__IEAAX
         impl__EnableWindow_CWnd__QEAAHH_Z(pWnd, bCustMode ? FALSE : TRUE);
     }
 
-    // TODO(clean-room): retail's CDockingManager::m_lstMiniFrames walk (deviation 4).
+    if (auto* manager = DockingManagerForFrame(d->m_pParentFrame)) {
+        if (const auto* state = FindDockingState(manager)) {
+            // EnableWindow can dispatch WM_ENABLE and change the manager's list.
+            const auto frames = state->miniFrames;
+            for (auto* entry : frames) {
+                auto* frame = static_cast<CWnd*>(entry);
+                if (!frame || !frame->IsKindOf(RUNTIME_CLASS(CPaneFrameWnd))) continue;
+                auto* pane = static_cast<CPaneFrameWnd*>(frame)->GetPane();
+                if (!pane || !pane->IsKindOf(RUNTIME_CLASS(CMFCBaseToolBar)))
+                    frame->EnableWindow(!bCustMode);
+            }
+        }
+    }
 
     ::LockWindowUpdate(hFrame);
     impl__SetCustomizeMode_CMFCToolBar__SAHH_Z(bCustMode);
@@ -1828,17 +1789,6 @@ extern "C" int MS_ABI impl__AddMenu_CMFCToolBarsCustomizeDialog__QEAAHI_Z(void* 
 //         CMFCToolBarButton button(frame->m_uiWindowsDlgMenuId, -1, frame->m_strWindowsDlgMenuText /*+0x1e0*/, FALSE, FALSE);
 //         AddButton(lpszCategory, button, -1);
 //     }
-// DEVIATIONS: afxMenuTearOffManager is a DLL-internal global with no OpenMFC
-// equivalent (core/app/CWinAppEx.cpp EnableTearOffMenus records only a flag),
-// so uiTearOffId stays 0 -- and the sibling SetTearOff thunk is itself still
-// an empty placeholder whose parameter list drops `this`
-// (featurepack/toolbar/CMFCToolBarMenuButton.cpp).
-// The user-tools arm is gated on the exported ?afxUserToolsManager@@ (NULL in
-// this tree) and AddUserTools is a documented stub (see below).  The trailing
-// "Windows..." button is dropped: m_uiWindowsDlgMenuId / m_bShowWindowsDlgAlways
-// sit at the retail offsets in OpenMFC's CMDIFrameWndEx, but the menu text
-// (retail +0x1e0) lives in core/frame/CMDIFrameWndEx.cpp's side table, which
-// this file cannot reach (deviation 4, headerRequests).
 // Symbol: ?AddMenuCommands@CMFCToolBarsCustomizeDialog@@QEAAXPEBVCMenu@@HPEB_W1@Z
 extern "C" void MS_ABI impl__AddMenuCommands_CMFCToolBarsCustomizeDialog__QEAAXPEBVCMenu__HPEB_W1_Z(
     void* pThis, const CMenu* pMenu, int bPopup, const wchar_t* lpszCategory, const wchar_t* lpszMenuPath) {
@@ -1859,7 +1809,7 @@ extern "C" void MS_ABI impl__AddMenuCommands_CMFCToolBarsCustomizeDialog__QEAAXP
 
         if (uiCmd == static_cast<unsigned int>(-1)) {
             CMenu* pSubMenu = impl__FromHandle_CMenu__SAPEAV1_PEAUHMENU_____Z(::GetSubMenu(hMenu, i));
-            const unsigned int uiTearOffId = 0;   // DEVIATION: no afxMenuTearOffManager on this side
+            const UINT uiTearOffId = openmfc::detail::DecodeTearOffTitle(strText);
             CString strCategory = strText;
             StrRemoveChar(strCategory, L'&');
             if (lpszCategory != nullptr) strCategory = lpszCategory;
@@ -1881,10 +1831,9 @@ extern "C" void MS_ABI impl__AddMenuCommands_CMFCToolBarsCustomizeDialog__QEAAXP
 
         if (bPopup && uiCmd - 0xE130u <= 0xFu) bWindowsMenu = true;
 
-        if (lpszCategory != nullptr && impl__afxUserToolsManager__3PEAVCUserToolsManager__EA != nullptr) {
-            // TODO(clean-room): retail compares uiCmd with afxUserToolsManager->m_uiCmdToolsDummy (+0x40)
-            // and calls AddUserTools(lpszCategory) on a match; the manager's retail layout is not
-            // modelled by OpenMFC and the pointer is NULL in this tree (deviation 5).
+        if (const auto* tools = UserTools(); lpszCategory && tools && tools->GetToolsEntryCmd() == uiCmd) {
+            impl__AddUserTools_CMFCToolBarsCustomizeDialog__IEAAXPEB_W_Z(pThis, lpszCategory);
+            continue;
         }
 
         StackButton button(uiCmd, -1, strText.GetString(), FALSE, FALSE);
@@ -1908,7 +1857,13 @@ extern "C" void MS_ABI impl__AddMenuCommands_CMFCToolBarsCustomizeDialog__QEAAXP
     }
 
     if (bWindowsMenu && lpszCategory != nullptr) {
-        // TODO(clean-room): retail's CMDIFrameWndEx "Windows..." button (deviation 4, see above).
+        UINT id;
+        CString text;
+        if (openmfc::detail::frame::WindowsDialogCommand(d->m_pParentFrame, id, text)) {
+            StackButton button(id, -1, text.GetString(), FALSE, FALSE);
+            impl__AddButton_CMFCToolBarsCustomizeDialog__QEAAXPEB_WAEBVCMFCToolBarButton__H_Z(
+                pThis, lpszCategory, button.get(), -1);
+        }
     }
 }
 
@@ -1919,16 +1874,19 @@ extern "C" void MS_ABI impl__AddMenuCommands_CMFCToolBarsCustomizeDialog__QEAAXP
 //         CMFCToolBarButton button(pTool->m_uiCmdId /*+0x20*/, 0, pTool->m_strLabel /*+0x8*/, FALSE, FALSE);   // 0x15bf40
 //         AddButton(lpszCategory, button, -1);                              // 0x1777c0
 //     }
-// STUB beyond the ENSURE: retail reads afxUserToolsManager unchecked (its
-// callers gate on it), and the walk needs the retail CUserToolsManager /
-// CUserTool layouts, which OpenMFC's classes do not have; the exported
-// ?afxUserToolsManager@@ is NULL in this tree, so the walk is not reproduced
-// and the body returns after the argument check (deviation 5).
 // Symbol: ?AddUserTools@CMFCToolBarsCustomizeDialog@@IEAAXPEB_W@Z
 extern "C" void MS_ABI impl__AddUserTools_CMFCToolBarsCustomizeDialog__IEAAXPEB_W_Z(void* pThis, const wchar_t* lpszCategory) {
     if (pThis == nullptr) return;
     if (lpszCategory == nullptr) { ThrowInvalidArg(); return; }
-    // TODO(clean-room): the m_lstUserTools walk (see above).
+    auto* tools = UserTools();
+    if (!tools) return;
+    const auto& list = tools->GetUserTools();
+    for (auto pos = list.GetHeadPosition(); pos.pNode; ) {
+        auto* tool = static_cast<CUserTool*>(list.GetNext(pos));
+        StackButton button(tool->GetCommandId(), 0, tool->m_strLabel.GetString(), FALSE, FALSE);
+        impl__AddButton_CMFCToolBarsCustomizeDialog__QEAAXPEB_WAEBVCMFCToolBarButton__H_Z(
+            pThis, lpszCategory, button.get(), -1);
+    }
 }
 
 // Retail (RVA 0x179770, mfc140u; the ctor calls it at 0x17720b), transcribed:
@@ -1951,11 +1909,7 @@ extern "C" void MS_ABI impl__AddUserTools_CMFCToolBarsCustomizeDialog__IEAAXPEB_
 // DEVIATIONS: the CDocManager vslots are reached through the exported
 // CWinApp::GetFirstDocTemplatePosition / GetNextDocTemplate (the way
 // featurepack/menu/CMFCMenuBar.cpp::ResetImages does; a NULL AfxGetApp() skips
-// the walk instead of faulting); m_hMenuShared is read through
-// MultiDocTemplateSharedMenu (::IsMenu-validated, see its note -- the slot is
-// never written on this side, so the branch is effectively dead); the frame's
-// m_hMenuDefault is FrameDefaultMenu (::GetMenu of the frame window, see its
-// note); the CFrameImpl m_pMenuBar fallback is dropped (deviation 4).
+// the walk instead of faulting).
 // Symbol: ?SetupFromMenus@CMFCToolBarsCustomizeDialog@@IEAAXXZ
 extern "C" void MS_ABI impl__SetupFromMenus_CMFCToolBarsCustomizeDialog__IEAAXXZ(void* pThis) {
     if (pThis == nullptr) return;
@@ -1969,7 +1923,7 @@ extern "C" void MS_ABI impl__SetupFromMenus_CMFCToolBarsCustomizeDialog__IEAAXXZ
                 !impl__IsKindOf_CObject__QEBAHPEBUCRuntimeClass___Z(pTemplate, impl__GetThisClass_CMultiDocTemplate__SAPEAUCRuntimeClass__XZ())) {
                 continue;
             }
-            CMenu* pMenu = impl__FromHandle_CMenu__SAPEAV1_PEAUHMENU_____Z(MultiDocTemplateSharedMenu(pTemplate));
+            CMenu* pMenu = impl__FromHandle_CMenu__SAPEAV1_PEAUHMENU_____Z(static_cast<CMultiDocTemplate*>(pTemplate)->m_hMenuShared);
             if (pMenu != nullptr) {
                 impl__AddMenuCommands_CMFCToolBarsCustomizeDialog__QEAAXPEBVCMenu__HPEB_W1_Z(pThis, pMenu, FALSE, nullptr, nullptr);
             }
@@ -1977,7 +1931,6 @@ extern "C" void MS_ABI impl__SetupFromMenus_CMFCToolBarsCustomizeDialog__IEAAXXZ
     }
 
     CMenu* pFrameMenu = impl__FromHandle_CMenu__SAPEAV1_PEAUHMENU_____Z(FrameDefaultMenu(d->m_pParentFrame));
-    // TODO(clean-room): retail's CFrameImpl::m_pMenuBar->m_hDefaultMenu fallback (deviation 4).
     if (pFrameMenu != nullptr) {
         impl__AddMenuCommands_CMFCToolBarsCustomizeDialog__QEAAXPEBVCMenu__HPEB_W1_Z(pThis, pFrameMenu, FALSE, nullptr, nullptr);
     }

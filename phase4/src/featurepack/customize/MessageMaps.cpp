@@ -94,10 +94,5 @@ DEF_MM(CMFCToolBarsMenuPropertyPage,
 DEF_MM(CMFCToolBarsOptionsPropertyPage,
        impl__GetMessageMap_CMFCToolBarsOptionsPropertyPage__MEBAPEBUAFX_MSGMAP__XZ,
        impl__GetThisMessageMap_CMFCToolBarsOptionsPropertyPage__KAPEBUAFX_MSGMAP__XZ)
-// Symbol: ?GetMessageMap@CMFCToolBarsToolsPropertyPage@@MEBAPEBUAFX_MSGMAP@@XZ
-// Symbol: ?GetThisMessageMap@CMFCToolBarsToolsPropertyPage@@KAPEBUAFX_MSGMAP@@XZ
-DEF_MM(CMFCToolBarsToolsPropertyPage,
-       impl__GetMessageMap_CMFCToolBarsToolsPropertyPage__MEBAPEBUAFX_MSGMAP__XZ,
-       impl__GetThisMessageMap_CMFCToolBarsToolsPropertyPage__KAPEBUAFX_MSGMAP__XZ)
 #undef DEF_MM
 #undef DEF_MM

@@ -1006,6 +1006,10 @@ void AddUserToolbar(const void* pThis, void* pBar) {
 namespace openmfc::detail::frame {
 CFrameWnd* GetOwner(const void* impl) { return OwnerFrame(impl); }
 CMFCRibbonBar* GetRibbon(const void* impl) { return RibbonBar(impl); }
+CMFCMenuBar* GetMenuBar(const void* impl) { return MenuBar(impl); }
+UINT GetPaneMenuID(const void* impl) {
+    return OwnerFrame(impl) ? static_cast<const CFrameImpl*>(impl)->paneMenu : 0;
+}
 
 bool HasVisibleMenuBar(const void* impl) {
     auto* menu = MenuBar(impl);

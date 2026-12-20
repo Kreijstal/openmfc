@@ -1041,6 +1041,16 @@ extern "C" void MS_ABI impl__EnableMDITabs_CMDIFrameWndEx__QEAAXHHW4Location_CMF
         bTabCloseButton, static_cast<CMFCTabCtrl::Style>(tabStyle), bTabCustomTooltips, bActiveTabCloseButton);
 }
 
+BOOL openmfc::detail::frame::WindowsDialogCommand(CFrameWnd* frame, UINT& id, CString& text) {
+    if (!frame || !frame->IsKindOf(RUNTIME_CLASS(CMDIFrameWndEx))) return FALSE;
+    auto* mdi = static_cast<CMDIFrameWndEx*>(frame);
+    auto* tail = Tail(mdi);
+    if (!tail->m_uiWindowsDlgMenuId || !tail->m_bShowWindowsDlgAlways) return FALSE;
+    id = tail->m_uiWindowsDlgMenuId;
+    text = WindowsDlgMenuText(mdi);
+    return TRUE;
+}
+
 // Symbol: ?EnableWindowsDialog@CMDIFrameWndEx@@QEAAXIPEB_WHH@Z
 extern "C" void MS_ABI impl__EnableWindowsDialog_CMDIFrameWndEx__QEAAXIPEB_WHH_Z(
     CMDIFrameWndEx* frame, UINT id, const wchar_t* text, int always, int help) {

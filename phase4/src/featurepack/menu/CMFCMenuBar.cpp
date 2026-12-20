@@ -398,6 +398,10 @@ BOOL CMFCMenuBar::CreateEx(CWnd* pParentWnd, DWORD, DWORD dwStyle, CRect, UINT n
 // insertion, and the tail's AdjustLayout / AdjustSizeImmediate.
 // DEVIATION: the side-table rebuild below runs unconditionally, where retail
 // skips it on the non-rebuild branch.
+HMENU openmfc::detail::frame::DefaultMenu(const CMFCMenuBar* bar) {
+    return bar ? At<HMENU>(bar, kOffHDefaultMenu) : nullptr;
+}
+
 void CMFCMenuBar::CreateFromMenu(HMENU hMenu, BOOL bDefaultMenu, BOOL bForceUpdate) {
     if (At<HMENU>(this, kOffHMenu) != hMenu || impl__m_bCustomizeMode_CMFCToolBar__1HA || bForceUpdate) {
         At<HMENU>(this, kOffHMenu) = hMenu;
