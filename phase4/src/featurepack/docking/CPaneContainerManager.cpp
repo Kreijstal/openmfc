@@ -262,8 +262,6 @@ extern "C" void MS_ABI impl__AfxThrowMemoryException__YAXXZ();
 // band. Its definition is docking/StaticData.cpp:82.
 extern "C" int impl__m_nDefaultWidth_CPaneDivider__2HA;
 
-extern "C" void* MS_ABI impl__AddTail_CObList__QEAAPEAU__POSITION__PEAVCObject___Z(
-    CObList* pThis, CObject* value);
 
 extern "C" int MS_ABI impl__CreateEx_CPaneDivider__UEAAHKKAEBUtagRECT__PEAVCWnd__IPEAUCCreateContext___Z(
     void*, DWORD, DWORD, const RECT&, CWnd*, UINT, CCreateContext*);
@@ -535,6 +533,15 @@ extern "C" void* MS_ABI impl___0CPaneContainerManager__QEAA_XZ(void* pThis) {
 // Symbol: ??1CPaneContainerManager@@UEAA@XZ
 extern "C" void* MS_ABI impl___1CPaneContainerManager__UEAA_XZ(void* pThis) {
     if (!pThis) return nullptr;
+    // A Release may happen while an ancestor is walking the tree. Reclaim
+    // detached, manager-owned nodes only once those walks have completed.
+    std::vector<S_CPaneContainer*> released;
+    {
+        std::lock_guard<std::mutex> lock(g_wave2Mutex);
+        for (auto* node : OwnedSplitNodes())
+            if (node->m_pContainerManager == pThis && node->m_bReleased) released.push_back(node);
+    }
+    for (auto* node : released) DestroySplitNode(node);
     ForgetManagerReservations(pThis);
     void* root = Field<void*>(pThis, kOffRootContainer);
     if (root) {
@@ -638,35 +645,6 @@ extern "C" void* MS_ABI impl__GetFirstVisiblePane_CPaneContainerManager__UEBAPEA
         if (pane && (::GetWindowLongPtrW(pane->m_hWnd, GWL_STYLE) & WS_VISIBLE)) return pane;
     }
     return nullptr;
-}
-
-// Symbol: ?AddPaneAndPaneContainer@CPaneContainerManager@@IEAAHPEAVCDockablePane@@PEAVCPaneContainer@@K@Z
-// Retail entry RVA 0xa9770 (mfc140.dll), 163 instructions up to the next export
-// at 0xa9a00. (An earlier revision
-// of this comment cited 0xa8080; that is not this function's entry -- disas.py
-// resolves the export to 0xa9770.) It returns FALSE at once when
-// m_pRootContainer is NULL, then collects pBarOriginal's minimum size
-// (CDockablePane vtable +0x4f0) and window rect and pContainerToInsert's
-// (CPaneContainer vtable +0x30 / +0x28), maps them into the dock site's client
-// space (CWnd::ScreenToClient, 0x2a11f0), calls CalcRects (entry RVA 0xa95d0, mfc140.dll) to split
-// them and CreatePaneDivider (0xa92e0) to build the new divider, then
-// repositions both halves through CDockablePane vtable +0x478 and
-// CPaneContainer vtable +0xa0 / +0x70 before splicing the node in.
-// Left a stub: ?CreatePaneDivider@ below is itself a documented stub returning
-// NULL -- this DLL cannot build a CPaneDivider at all (see the three reasons in
-// that function's comment) -- so the divider this body exists to insert between
-// the two halves cannot be made. ?Resize@CPaneContainer@@ -- the CPaneContainer vtable +0xa0
-// call that re-lays the inserted container -- is also still a stub in
-// docking/CPaneContainer.cpp. The geometry inputs, on the other hand, are all
-// available now: ?GetWindowRect@CPaneContainer@@, ?GetMinSize@CPaneContainer@@,
-// this file's ?CalcRects@, CPaneContainer vtable +0x70
-// (?Move@CPaneContainer@@) and CDockablePane vtable +0x478
-// (?MoveWindow@CBasePane@@) all have real bodies. An earlier revision of this
-// comment called four of those stubs; only Resize still is.
-extern "C" int MS_ABI impl__AddPaneAndPaneContainer_CPaneContainerManager__IEAAHPEAVCDockablePane__PEAVCPaneContainer__K_Z(
-    void* pThis, void* pBarOriginal, void* pContainerToInsert, unsigned long dwAlignment) {
-    (void)pThis; (void)pBarOriginal; (void)pContainerToInsert; (void)dwAlignment;
-    return 0;   // STUB -- see above
 }
 
 // Symbol: ?AddPaneAndPaneDivider@CPaneContainerManager@@IEAAHPEAVCDockablePane@@0PEAU__POSITION@@K@Z
@@ -1164,8 +1142,7 @@ extern "C" void MS_ABI impl__AddPanesToList_CPaneContainerManager__QEAAXPEAVCObL
                 void* pWnd = DynDowncast(obj, pWndClass);
                 if (pWnd == nullptr) continue;
                 if (impl__GetStyle_CWnd__QEBAKXZ(static_cast<const CWnd*>(pWnd)) & WS_VISIBLE) {
-                    impl__AddTail_CObList__QEAAPEAU__POSITION__PEAVCObject___Z(
-                        static_cast<CObList*>(plstControlBars), static_cast<CObject*>(pWnd));
+                    static_cast<CObList*>(plstControlBars)->AddTail(static_cast<CObject*>(pWnd));
                 }
             }
         }
@@ -1534,6 +1511,91 @@ extern "C" int MS_ABI impl__CheckForMiniFrameAndCaption_CPaneContainerManager__U
     if (!PaneFrameCaptionContains(*frame, CPoint(cursor))) return FALSE;
     *target = frame->GetFirstVisiblePane();
     return *target != nullptr;
+}
+
+extern "C" void* MS_ABI impl__MoveWindow_CBasePane__UEAAPEAXAEBVCRect__HPEAX_Z(
+    CBasePane*, const RECT*, int, void*);
+
+// Symbol: ?AddPaneAndPaneContainer@CPaneContainerManager@@IEAAHPEAVCDockablePane@@PEAVCPaneContainer@@K@Z
+extern "C" int MS_ABI impl__AddPaneAndPaneContainer_CPaneContainerManager__IEAAHPEAVCDockablePane__PEAVCPaneContainer__K_Z(
+    void* manager, void* original, void* container, DWORD alignment) {
+    auto* root = Root(manager);
+    auto* incoming = static_cast<S_CPaneContainer*>(container);
+    auto* target = static_cast<CDockablePane*>(original);
+    if (!root || !target || !incoming || !incoming->m_pContainerManager || root == incoming ||
+        incoming->m_pParentContainer || incoming->m_bReleased) return FALSE;
+    alignment &= kCbrsAlignAny;
+    if (alignment != kCbrsAlignLeft && alignment != kCbrsAlignRight &&
+        alignment != kCbrsAlignTop && alignment != kCbrsAlignBottom) return FALSE;
+    if (auto* source = incoming->m_pContainerManager; source && source != manager) {
+        // A live manager owns its root allocation. Transfer the contents and
+        // leave its original root intact for the source manager's destructor.
+        return Root(source) == incoming && TransferPaneTree(manager, source, target, alignment, false, false);
+    }
+    int first = FALSE;
+    auto* parent = static_cast<S_CPaneContainer*>(
+        impl__FindPaneContainer_CPaneContainerManager__UEAAPEAVCPaneContainer__PEAVCDockablePane__AEAH_Z(
+            manager, target, &first));
+    auto* host = Field<CWnd*>(manager, kOffDockSite);
+    if (!parent || !host || !host->m_hWnd || !target->m_hWnd || ::GetParent(target->m_hWnd) != host->m_hWnd)
+        return FALSE;
+    std::vector<void*> panes;
+    CollectPaneOrder(*incoming, panes);
+    if (panes.empty()) return FALSE;
+    for (auto* value : panes) {
+        auto* pane = static_cast<CDockablePane*>(value);
+        if (pane == target || !pane->m_hWnd || ::GetParent(pane->m_hWnd) != host->m_hWnd) return FALSE;
+    }
+
+    RECT current{}, sash{};
+    CRect inserted;
+    CSize minCurrent, minInserted;
+    if (!::GetWindowRect(target->m_hWnd, &current)) return FALSE;
+    target->GetMinSize(minCurrent);
+    impl__GetWindowRect_CPaneContainer__UEBAXAEAVCRect__H_Z(incoming, inserted, FALSE);
+    impl__GetMinSize_CPaneContainer__UEBAXAEAVCSize___Z(incoming, minInserted);
+    ::MapWindowPoints(nullptr, host->m_hWnd, reinterpret_cast<POINT*>(&current), 2);
+    ::MapWindowPoints(nullptr, host->m_hWnd, reinterpret_cast<POINT*>(&inserted), 2);
+    const auto packed = [](CSize size) {
+        return static_cast<ULONGLONG>(static_cast<UINT>(size.cx)) | (static_cast<ULONGLONG>(size.cy) << 32);
+    };
+    DWORD style{};
+    impl__CalcRects_CPaneContainerManager__QEAAXAEAVCRect__00AEAKKVCSize__2_Z(
+        manager, &current, inserted, &sash, &style, alignment, packed(minCurrent), packed(minInserted));
+    if (::IsRectEmpty(&current) || inserted.IsRectEmpty()) return FALSE;
+    auto split = std::make_unique<S_CPaneContainer>();
+    auto* divider = static_cast<CPaneDivider*>(
+        impl__CreatePaneDivider_CPaneContainerManager__IEAAPEAVCPaneDivider__VCRect__KH_Z(manager, &sash, style, -1));
+    if (!divider) return FALSE;
+    const bool rtl = (::GetWindowLongPtrW(host->m_hWnd, GWL_EXSTYLE) & WS_EX_LAYOUTRTL) != 0;
+    const bool originalFirst = rtl ? alignment == kCbrsAlignLeft :
+        alignment == kCbrsAlignRight || alignment == kCbrsAlignBottom;
+    impl___0CPaneContainer__QEAA_PEAVCPaneContainerManager__PEAVCDockablePane__1PEAVCPaneDivider___Z(
+        split.get(), manager, nullptr, nullptr, divider);
+    split->m_bDividerHorz = style == kSliderStyleHorz;
+    split->m_nField60 = style;
+    split->m_pParentContainer = parent;
+    SetLeaf(*parent, first, nullptr);
+    SetLeaf(*split, originalFirst, target);
+    ChangeTreeManager(*incoming, manager);
+    (originalFirst ? split->m_pRightPaneContainer : split->m_pLeftPaneContainer) = incoming;
+    incoming->m_pParentContainer = split.get();
+    (first ? parent->m_pLeftPaneContainer : parent->m_pRightPaneContainer) = split.get();
+    std::vector<void*> order;
+    CollectPaneOrder(*root, order);
+    {
+        std::lock_guard<std::mutex> lock(g_wave2Mutex);
+        OwnedSplitNodes().insert(split.release());
+        for (auto* pane : panes) {
+            InsertInPaneOrder(g_containerManagerPanes[manager], order, pane);
+            if (auto* outer = Field<CPaneDivider*>(manager, kOffDefaultSlider))
+                InsertInPaneOrder(g_dividerPanes[outer], order, pane);
+        }
+    }
+    impl__MoveWindow_CBasePane__UEAAPEAXAEBVCRect__HPEAX_Z(target, &current, TRUE, nullptr);
+    impl__Resize_CPaneContainer__UEAAXVCRect__AEAPEAXH_Z(incoming, inserted, nullptr, TRUE);
+    ::BringWindowToTop(divider->m_hWnd);
+    return TRUE;
 }
 
 // Symbol: ?Create@CPaneContainerManager@@UEAAHPEAVCWnd@@PEAVCPaneDivider@@PEAUCRuntimeClass@@@Z
@@ -2160,6 +2222,38 @@ extern "C" void MS_ABI impl__NotifyPaneDivider_CPaneContainerManager__QEAAXXZ(vo
     if (pThis == nullptr) return;
     void* pSlider = Field<void*>(pThis, kOffDefaultSlider);
     if (pSlider != nullptr) impl__NotifyAboutRelease_CPaneDivider__UEAAXXZ(pSlider);
+}
+
+// Symbol: ?FreeReleasedPaneContainer@CPaneContainer@@IEAAXXZ
+// Keep the detached node available to callers of Release. Only nodes allocated
+// by this manager enter its deferred cleanup path. Caller storage stays theirs.
+extern "C" void MS_ABI impl__FreeReleasedPaneContainer_CPaneContainer__IEAAXXZ(void* pThis) {
+    auto* node = static_cast<S_CPaneContainer*>(pThis);
+    if (!node || node->m_bReleased || node->m_nRefCount > 0) return;
+    const int used = int(node->m_pLeftPane != nullptr) + int(node->m_pRightPane != nullptr) +
+        int(node->m_pLeftPaneContainer != nullptr) + int(node->m_pRightPaneContainer != nullptr);
+    if (used > 1) return;
+    auto* parent = node->m_pParentContainer;
+    auto* divider = static_cast<CPaneDivider*>(node->m_pSlider);
+    if (!parent || parent == Root(node->m_pContainerManager) || (divider && divider->m_dividerData.bDefaultDivider)) {
+        impl__NotifyPaneDivider_CPaneContainerManager__QEAAXXZ(node->m_pContainerManager);
+        return;
+    }
+    const bool first = parent->m_pLeftPaneContainer == node;
+    if (!first && parent->m_pRightPaneContainer != node) {
+        impl__AfxThrowInvalidArgException__YAXXZ();
+        return;
+    }
+    auto*& slot = first ? parent->m_pLeftPaneContainer : parent->m_pRightPaneContainer;
+    slot = node->m_pLeftPaneContainer ? node->m_pLeftPaneContainer : node->m_pRightPaneContainer;
+    if (slot) slot->m_pParentContainer = parent;
+    if (auto* pane = node->m_pLeftPane ? node->m_pLeftPane : node->m_pRightPane) {
+        SetLeaf(*node, node->m_pLeftPane != nullptr, nullptr);
+        SetLeaf(*parent, first, pane);
+    }
+    node->m_pLeftPaneContainer = node->m_pRightPaneContainer = node->m_pParentContainer = nullptr;
+    node->m_bReleased = TRUE;
+    if (divider) DestroySplitDivider(*node);
 }
 
 namespace {

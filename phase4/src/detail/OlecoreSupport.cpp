@@ -1,12 +1,6 @@
-#include "detail/CCmdTargetVirtualsSupport.h"
 #include "OlecoreSupport.h"
-#include "OleDialogAbi.h"
-#include "CCmdTargetVirtualsSupport.h"
 #include "RegcoreSupport.h"
 #include "openmfc/afxstat_.h"
-#include "openmfc/afxdll_.h"
-extern "C" void MS_ABI impl__AfxLockGlobals__YAXH_Z(int);
-extern "C" void MS_ABI impl__AfxUnlockGlobals__YAXH_Z(int);
 
 #include <memory>
 extern "C" void MS_ABI impl__AfxThrowMemoryException__YAXXZ();
@@ -80,6 +74,7 @@ IMPLEMENT_DYNAMIC(COleLinkingDoc, COleDocument)
 IMPLEMENT_DYNAMIC(COleServerDoc, COleLinkingDoc)
 IMPLEMENT_DYNAMIC(COleClientItem, CDocItem)
 IMPLEMENT_DYNAMIC(COleServerItem, CDocItem)
+IMPLEMENT_DYNAMIC(CDocObjectServerItem, COleServerItem)
 IMPLEMENT_DYNAMIC(COleObjectFactory, CCmdTarget)
 IMPLEMENT_DYNAMIC(COleTemplateServer, COleObjectFactory)
 IMPLEMENT_DYNAMIC(COleControlSite, CCmdTarget)
@@ -169,7 +164,6 @@ MS_ABI int impl__AfxOleUnregisterTypeLib(REFGUID guid, WORD wVerMajor, WORD wVer
 IMPLEMENT_DYNAMIC(COleDocObjectItem, COleClientItem)
 namespace openmfc { namespace detail { namespace olecore {
 int g_nOleLockCount = 0;
-BOOL g_bOleUserCtrl = FALSE;
 thread_local COleMessageFilter* g_pMessageFilter = nullptr;
 std::map<CString, CString> g_oleFactoryLicenseKeys;
 BOOL g_userOleControlMode = TRUE;
@@ -298,10 +292,12 @@ HRESULT MakeDispatchVariant(VARTYPE vt, va_list* args, VARIANTARG* var) {
     case VT_DISPATCH:
         var->vt = VT_DISPATCH;
         var->pdispVal = va_arg(*args, LPDISPATCH);
+        if (var->pdispVal) var->pdispVal->AddRef();
         return S_OK;
     case VT_UNKNOWN:
         var->vt = VT_UNKNOWN;
         var->punkVal = va_arg(*args, LPUNKNOWN);
+        if (var->punkVal) var->punkVal->AddRef();
         return S_OK;
     case VT_VARIANT: {
         VARIANT* src = va_arg(*args, VARIANT*);
@@ -1080,10 +1076,10 @@ extern "C" void MS_ABI impl__GetProperty_COleDispatchDriver__QEBAXJGPEAX_Z(
 
 
 
-std::vector<ClientItemState> g_clientItemStates;
+std::list<ClientItemState> g_clientItemStates;
 std::vector<ServerDocState> g_serverDocStates;
-std::vector<ServerItemState> g_serverItemStates;
 std::vector<OleControlState> g_oleControlStates;
+std::vector<COleObjectFactory*> g_oleObjectFactories;
 CString ClsidKey(REFCLSID clsid) {
     wchar_t clsidText[64] = {};
     if (StringFromGUID2(clsid, clsidText, 64) == 0) return CString();
@@ -1106,17 +1102,13 @@ CString FindFactoryLicense(REFCLSID clsid, const CString& fallbackProgId) {
 BSTR AllocateLicenseBstr(const CString& value) {
     return value.IsEmpty() ? nullptr : ::SysAllocString(value.GetString());
 }
-DocumentState* GetDocumentState(COleDocument* document, bool) { return document; }
-void RemoveDocumentState(COleDocument*) {}
 ClientItemState* GetClientItemState(COleClientItem* item, bool create) {
     if (!item) return nullptr;
     for (ClientItemState& state : g_clientItemStates) {
         if (state.item == item) return &state;
     }
     if (!create) return nullptr;
-    g_clientItemStates.push_back(ClientItemState());
-    g_clientItemStates.back().item = item;
-    return &g_clientItemStates.back();
+    return &g_clientItemStates.emplace_back(item);
 }
 ClientItemState* FindClientItemState(const COleClientItem* item) {
     for (ClientItemState& state : g_clientItemStates) {
@@ -1125,39 +1117,17 @@ ClientItemState* FindClientItemState(const COleClientItem* item) {
     return nullptr;
 }
 void RemoveClientItemState(COleClientItem* item) {
-    g_clientItemStates.erase(
-        std::remove_if(g_clientItemStates.begin(), g_clientItemStates.end(),
-                       [item](const ClientItemState& state) { return state.item == item; }),
-        g_clientItemStates.end());
+    g_clientItemStates.remove_if([item](const ClientItemState& state) { return state.item == item; });
 }
 void AddOleObjectFactory(COleObjectFactory* factory) {
-    // Retail CommonConstruct 0x25bc65: CRIT_DYNLINKLIST protects the owner's list.
-    auto* module=factory->m_pModuleState;
-    impl__AfxLockGlobals__YAXH_Z(0);
-    *module->m_factoryList.GetNextPtr(factory)=module->m_factoryList.m_pHead;
-    module->m_factoryList.m_pHead=factory;
-    impl__AfxUnlockGlobals__YAXH_Z(0);
+    if (!factory) return;
+    if (std::find(g_oleObjectFactories.begin(), g_oleObjectFactories.end(), factory) == g_oleObjectFactories.end()) {
+        g_oleObjectFactories.push_back(factory);
+    }
 }
 void RemoveOleObjectFactory(COleObjectFactory* factory) {
-    // Retail 0x25bce4 also searches extension lists after a module-list miss.
-    auto* module=factory->m_pModuleState;if(!module)return;
-    auto remove=[&](CSimpleList& list) {
-        void** link=&list.m_pHead;
-        while(*link) {
-            void** next=list.GetNextPtr(*link);
-            if(*link==factory){*link=*next;return true;}
-            link=next;
-        }
-        return false;
-    };
-    impl__AfxLockGlobals__YAXH_Z(0);
-    bool found=remove(module->m_factoryList);
-    impl__AfxUnlockGlobals__YAXH_Z(0);
-    if(found)return;
-    impl__AfxLockGlobals__YAXH_Z(0);
-    for(auto* library=module->m_libraryList.GetHead();library;library=library->m_pNextDLL)
-        if(remove(library->m_factoryList))break;
-    impl__AfxUnlockGlobals__YAXH_Z(0);
+    g_oleObjectFactories.erase(std::remove(g_oleObjectFactories.begin(), g_oleObjectFactories.end(), factory),
+                               g_oleObjectFactories.end());
 }
 ServerDocState* GetServerDocState(COleServerDoc* document, bool create) {
     if (!document) return nullptr;
@@ -1174,22 +1144,6 @@ void RemoveServerDocState(COleServerDoc* document) {
         std::remove_if(g_serverDocStates.begin(), g_serverDocStates.end(),
                        [document](const ServerDocState& state) { return state.document == document; }),
         g_serverDocStates.end());
-}
-ServerItemState* GetServerItemState(COleServerItem* item, bool create) {
-    if (!item) return nullptr;
-    for (ServerItemState& state : g_serverItemStates) {
-        if (state.item == item) return &state;
-    }
-    if (!create) return nullptr;
-    g_serverItemStates.push_back(ServerItemState());
-    g_serverItemStates.back().item = item;
-    return &g_serverItemStates.back();
-}
-void RemoveServerItemState(COleServerItem* item) {
-    g_serverItemStates.erase(
-        std::remove_if(g_serverItemStates.begin(), g_serverItemStates.end(),
-                       [item](const ServerItemState& state) { return state.item == item; }),
-        g_serverItemStates.end());
 }
 BOOL EnsureLinkingDocMoniker(COleLinkingDoc* document, const wchar_t* fileName, BOOL setModified) {
     if (!document) return FALSE;
@@ -1208,10 +1162,12 @@ BOOL EnsureLinkingDocMoniker(COleLinkingDoc* document, const wchar_t* fileName, 
     LPMONIKER moniker = nullptr;
     HRESULT hr = CreateFileMoniker(monikerPath, &moniker);
     if (FAILED(hr) || !moniker) {
+        document->m_bRegistered = FALSE;
         return FALSE;
     }
 
     document->m_lpMoniker = moniker;
+    document->m_bRegistered = TRUE;
     if (setModified) document->SetModifiedFlag(TRUE);
     return TRUE;
 }
@@ -1275,38 +1231,33 @@ void RemoveOleControlState(COleControl* control) {
     g_oleControlStates.erase(it, g_oleControlStates.end());
 }
 void AddDocumentItem(COleDocument* document, COleClientItem* item) {
-    if(!document || !item)return;
-    if(document->m_docItemList.Find(item)==nullptr)document->m_docItemList.AddTail(item);
-    item->m_pDocument=document;
+    if (!document || !item) return;
+    if (!document->m_docItemList.Find(item).pNode) document->m_docItemList.AddTail(item);
+    item->m_pDocument = document;
 }
 void RemoveDocumentItem(COleDocument* document, COleClientItem* item) {
-    if(!document || !item)return;
-    auto pos=document->m_docItemList.Find(item);
-    if(pos!=nullptr)document->m_docItemList.RemoveAt(pos);
-    if(item->m_pDocument==document)item->m_pDocument=nullptr;
+    if (!document || !item) return;
+    auto pos = document->m_docItemList.Find(item);
+    if (pos.pNode) document->m_docItemList.RemoveAt(pos);
+    if (item->m_pDocument == document) item->m_pDocument = nullptr;
 }
 void AddServerDocItem(COleServerDoc* document, COleServerItem* item) {
-    if(!document || !item)return;
-    if(document->m_docItemList.Find(item)==nullptr)document->m_docItemList.AddTail(item);
-    item->m_pServerDoc=document;
-    item->m_pDocument=document;
+    ServerDocState* state = GetServerDocState(document, true);
+    if (!state || !item) return;
+    if (std::find(state->items.begin(), state->items.end(), item) == state->items.end()) {
+        state->items.push_back(item);
+    }
+    if (!document->m_docItemList.Find(item).pNode) document->m_docItemList.AddTail(item);
+    item->m_pDocument = document;
 }
 void RemoveServerDocItem(COleServerDoc* document, COleServerItem* item) {
-    if(!document || !item)return;
-    auto pos=document->m_docItemList.Find(item);
-    if(pos!=nullptr)document->m_docItemList.RemoveAt(pos);
-    if(item->m_pServerDoc==document)item->m_pServerDoc=nullptr;
-    if(item->m_pDocument==document)item->m_pDocument=nullptr;
-}
-std::vector<COleServerItem*> ServerDocState::items() const {
-    std::vector<COleServerItem*> result;
-    if(!document)return result;
-    auto pos=document->m_docItemList.GetHeadPosition();
-    while(pos!=nullptr) {
-        auto* item=dynamic_cast<COleServerItem*>(document->m_docItemList.GetNext(pos));
-        if(item)result.push_back(item);
-    }
-    return result;
+    ServerDocState* state = GetServerDocState(document, false);
+    if (!state || !item) return;
+    state->items.erase(std::remove(state->items.begin(), state->items.end(), item), state->items.end());
+    auto pos = document->m_docItemList.Find(item);
+    if (pos.pNode) document->m_docItemList.RemoveAt(pos);
+    if (document->m_retailTail.m_pEmbeddedItem == item) document->m_retailTail.m_pEmbeddedItem = nullptr;
+    if (item->m_pDocument == document) item->m_pDocument = nullptr;
 }
 size_t ParseLinkedItemIndex(const wchar_t* itemName) {
     if (!itemName || !*itemName) return 0;
@@ -1315,12 +1266,16 @@ size_t ParseLinkedItemIndex(const wchar_t* itemName) {
     if (!end || *end != L'\0' || value == 0) return 0;
     return static_cast<size_t>(value);
 }
+thread_local OleMessageFilterAdapter* g_messageFilterAdapter = nullptr;
+thread_local IMessageFilter* g_previousMessageFilter = nullptr;
 } } }
 STDMETHODIMP_(ULONG) COleMessageFilter::XMessageFilter::AddRef() {
-    return impl__ExternalAddRef_CCmdTarget__QEAAKXZ(Outer());
+    return InterlockedIncrement(&m_refCount);
 }
 STDMETHODIMP_(ULONG) COleMessageFilter::XMessageFilter::Release() {
-    return impl__ExternalRelease_CCmdTarget__QEAAKXZ(Outer());
+    ULONG ref = InterlockedDecrement(&m_refCount);
+    if (ref == 0) m_refCount = 1;
+    return ref;
 }
 STDMETHODIMP_(ULONG) COleMessageFilter::XMessageFilter::HandleInComingCall(
     DWORD dwCallType, HTASK htaskCaller, DWORD dwTickCount, LPINTERFACEINFO lpInterfaceInfo) {
@@ -1329,38 +1284,33 @@ STDMETHODIMP_(ULONG) COleMessageFilter::XMessageFilter::HandleInComingCall(
 }
 STDMETHODIMP_(ULONG) COleMessageFilter::XMessageFilter::RetryRejectedCall(
     HTASK htaskCallee, DWORD dwTickCount, DWORD dwRejectType) {
-    auto* filter=Outer();openmfc::detail::CmdTargetModuleScope scope(filter->m_pModuleState);
-    if(dwRejectType==SERVERCALL_REJECTED)return ULONG(-1);
-    if(dwTickCount<=filter->m_nRetryReply)return 0;
-    if(filter->m_bEnableBusy) {
-        int result=openmfc::ole_dialog_abi::Call<26,int>(filter,htaskCallee);
-        if(result==-1)return ULONG(-1);
-        if(result==2)return 0;
-    }
-    return filter->m_nRetryReply; // retail 0x261520
+    (void)htaskCallee; (void)dwTickCount;
+    if (!m_pMessageFilter || !m_pMessageFilter->m_bEnableBusy) return (ULONG)-1;
+    if (m_pMessageFilter->m_nRetryReply != 0) return m_pMessageFilter->m_nRetryReply;
+    return dwRejectType == SERVERCALL_RETRYLATER ? 250 : (ULONG)-1;
 }
 STDMETHODIMP_(ULONG) COleMessageFilter::XMessageFilter::MessagePending(
     HTASK htaskCallee, DWORD dwTickCount, DWORD dwType) {
-    (void)dwType;
-    auto* filter=Outer();openmfc::detail::CmdTargetModuleScope scope(filter->m_pModuleState);
-    MSG message;
-    if(dwTickCount>filter->m_nTimeout && !filter->m_bUnblocking && openmfc::ole_dialog_abi::Call<25,BOOL>(filter,&message) && filter->m_bEnableNotResponding) {
-        filter->m_bUnblocking=TRUE;
-        while(::PeekMessageW(&message,nullptr,0x200,0x209,3)){}
-        while(::PeekMessageW(&message,nullptr,0x100,0x109,3)){}
-        openmfc::ole_dialog_abi::Call<27,void>(filter,htaskCallee);
-        filter->m_bUnblocking=FALSE;
-        return 1;
+    (void)htaskCallee; (void)dwTickCount; (void)dwType;
+    MSG msg;
+    if (m_pMessageFilter && ::PeekMessageW(&msg, nullptr, 0, 0, PM_REMOVE)) {
+        if (m_pMessageFilter->IsSignificantMessage(&msg)) return PENDINGMSG_WAITDEFPROCESS;
+        if (msg.message >= WM_KEYFIRST && msg.message <= WM_KEYLAST) return PENDINGMSG_CANCELCALL;
+        ::DispatchMessageW(&msg);
     }
-    if(filter->m_bUnblocking)return 2;
-    if(::PeekMessageW(&message,nullptr,0,0,PM_NOREMOVE|PM_NOYIELD))openmfc::ole_dialog_abi::Call<24,BOOL>(filter,&message);
-    return 1; // retail 0x2615a0
+    return PENDINGMSG_WAITDEFPROCESS;
 }
 STDMETHODIMP_(ULONG) COleObjectFactory::XClassFactory::AddRef() {
-    return InterlockedIncrement(&Outer()->m_dwRef);
+    return InterlockedIncrement(&m_refCount);
 }
 STDMETHODIMP_(ULONG) COleObjectFactory::XClassFactory::Release() {
-    return impl__InternalRelease_CCmdTarget__QEAAKXZ(Outer());
+    ULONG ref = InterlockedDecrement(&m_refCount);
+    if (ref == 0) {
+        // In real MFC, factory objects are typically global and never deleted.
+        // We reset the ref count to prevent re-deletion.
+        m_refCount = 1;
+    }
+    return ref;
 }
 namespace openmfc { namespace detail { namespace olecore {
 HWND GetSiteParentWindow(const COleControlSite* pSite) {
@@ -1379,38 +1329,4 @@ HWND GetSiteParentWindow(const COleControlSite* pSite) {
     }
     return nullptr;
 }
-RECT GetSitePositionRect(const COleControlSite* pSite) {
-    return pSite->m_rect;
-}
-void SetVariantBool(VARIANT* pVar, BOOL value) {
-    VariantInit(pVar);
-    pVar->vt = VT_BOOL;
-    pVar->boolVal = value ? VARIANT_TRUE : VARIANT_FALSE;
-}
-BOOL TryGetAmbientOverride(COleControlSite* pSite, DISPID dispid, VARIANT* pVarResult) {
-    if (!pSite || !pVarResult || !pSite->m_pCtrlCont || !pSite->m_pCtrlCont->GetWnd()) {
-        return FALSE;
-    }
-    VariantInit(pVarResult);
-    CWnd* pWnd = pSite->m_pCtrlCont->GetWnd();
-    if (impl__OnAmbientProperty_CWnd__UEAAHPEAVCOleControlSite__JPEAUtagVARIANT___Z(
-            pWnd, pSite, dispid, pVarResult)) {
-        return TRUE;
-    }
-    VariantClear(pVarResult);
-    return FALSE;
-}
-void SetControlSiteId(const COleControlSite* site,UINT id) {
-    const_cast<COleControlSite*>(site)->m_nID=id;
-}
-BOOL TryGetControlSiteId(const COleControlSite* site,UINT* id) {
-    if(!site || !id)return FALSE;
-    *id=site->m_nID;return TRUE;
-}
-IOleClientSite* GetControlSiteClientSite(COleControlSite* site,bool) {
-    return site?reinterpret_cast<IOleClientSite*>(&site->m_xOleClientSiteVftable):nullptr;
-}
-} } }
-
-namespace openmfc { namespace detail { namespace olecore {
 } } }  // namespace openmfc::detail::olecore

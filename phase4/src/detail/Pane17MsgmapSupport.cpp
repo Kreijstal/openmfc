@@ -7,7 +7,6 @@ const AFX_MSGMAP* AFXAPI gbm_CSmartDockingHighlighterWnd() { return impl__GetThi
 const AFX_MSGMAP* AFXAPI gbm_CSmartDockingStandaloneGuideWnd() { return impl__GetThisMessageMap_CWnd__KAPEBUAFX_MSGMAP__XZ(); }
 const AFX_MSGMAP* AFXAPI gbm_CTabbedPane() { return impl__GetThisMessageMap_CBaseTabbedPane__KAPEBUAFX_MSGMAP__XZ(); }
 const AFX_MSGMAP classCSmartDockingHighlighterWnd_msgmap = { gbm_CSmartDockingHighlighterWnd, g_emptyMsgEntries_Pane17Msgmap };
-const AFX_MSGMAP classCSmartDockingStandaloneGuideWnd_msgmap = { gbm_CSmartDockingStandaloneGuideWnd, g_emptyMsgEntries_Pane17Msgmap };
 namespace {
 using ThisClass = CTabbedPane;
 const AFX_MSGMAP_ENTRY tabbedPaneEntries[] = {

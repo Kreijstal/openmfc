@@ -1,95 +1,25 @@
-#include "detail/RibbonContainerSupport.h"
-#include "detail/CMemDCSupport.h"
-extern "C" CMFCRibbonBaseElement* impl__FindByID_CMFCRibbonBar__QEBAPEAVCMFCRibbonBaseElement__IHH_Z(const CMFCRibbonBar*,UINT,int,int);
-extern "C" int impl__AfxLoadString__YAHIPEA_WI_Z(UINT,wchar_t*,UINT);
-extern "C" HICON impl__ExtractIconW_CMFCToolBarImages__QEAAPEAUHICON____H_Z(CMFCToolBarImages*,int);
-extern "C" CGdiObject* impl__FromHandle_CGdiObject__SAPEAV1_PEAX_Z(HGDIOBJ);
-extern "C" int impl__SetBkMode_CDC__QEAAHH_Z(CDC*,int);
-extern "C" int impl__SelectClipRgn_CDC__QEAAHPEAVCRgn___Z(CDC*,CRgn*);
-extern "C" void impl__FillSolidRect_CDC__QEAAXPEBUtagRECT__K_Z(CDC*,const RECT*,COLORREF);
-extern "C" BOOL impl__m_bIsDrawOnGlass_CMFCToolBarImages__2HA;
-extern "C" void impl__OnCancelMode_CPane__IEAAXXZ(CPane*);
-extern "C" void impl__DeactivateKeyboardFocus_CMFCRibbonBar__QEAAXH_Z(CMFCRibbonBar*,int);
-extern "C" void impl__PopTooltip_CMFCRibbonBar__QEAAXXZ(CMFCRibbonBar*);
-extern "C" unsigned char impl__afxGlobalData__3UAFX_GLOBAL_DATA__A[720];
-extern "C" void impl__Initialize_AFX_GLOBAL_DATA__QEAAXXZ(void*);
-extern "C" int impl__CreateEx_CMFCRibbonBar__QEAAHPEAVCWnd__KKI_Z(CMFCRibbonBar*,CWnd*,DWORD,DWORD,UINT);
-extern "C" int impl__SetWindowPos_CWnd__QEAAHPEBV1_HHHHI_Z(CWnd*,const CWnd*,int,int,int,int,UINT);
-
-extern "C" CMFCRibbonBaseElement* impl__HitTest_CMFCRibbonCategory__QEBAPEAVCMFCRibbonBaseElement__VCPoint__H_Z(const CMFCRibbonCategory*,CPoint,int);
-extern "C" CMFCRibbonBaseElement* impl__GetFocused_CMFCRibbonCategory__QEAAPEAVCMFCRibbonBaseElement__XZ(CMFCRibbonCategory*);
-extern "C" CMFCRibbonBaseElement* impl__GetDroppedDown_CMFCRibbonCategory__QEAAPEAVCMFCRibbonBaseElement__XZ(CMFCRibbonCategory*);
-
-extern "C" CFrameWnd* impl__GetParentFrame_CWnd__QEBAPEAVCFrameWnd__XZ(const CWnd*);
-extern "C" void impl__SetDescription_CMFCToolTipCtrl__UEAAXV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL___Z(CMFCToolTipCtrl*,CString*);
-extern "C" void* impl__AfxFindStringResourceHandle__YAPEAUHINSTANCE____I_Z(UINT);
-extern "C" void impl__AfxThrowInvalidArgException__YAXXZ();
-namespace {
-CString RibbonCommandText(UINT id) {
-    wchar_t buffer[256]{};
-    impl__AfxLoadString__YAHIPEA_WI_Z(id,buffer,256);
-    const wchar_t* start=wcschr(buffer,L'\n');
-    if(!start) return CString();
-    ++start; const wchar_t* end=wcschr(start,L'\n');
-    return end?CString(start,static_cast<int>(end-start)):CString(start);
-}
-CString CheckedRibbonString(UINT id) {
-    CString text;
-    if(!text.LoadString(static_cast<HINSTANCE>(impl__AfxFindStringResourceHandle__YAPEAUHINSTANCE____I_Z(id)),id)) impl__AfxThrowInvalidArgException__YAXXZ();
-    return text;
-}
-}
-namespace {
-void NativeElementCallback(CMFCRibbonBaseElement* element,size_t slot,BOOL value) {
- if(!openmfc::ribbon::IsCompactElement(element)) openmfc::ribbon::Call<void>(element,slot,value);
-}
-}
-extern "C" void* impl___0CMFCRibbonContextCaption__IEAA_PEB_WIW4AFX_RibbonCategoryColor___Z(void*,const wchar_t*,UINT,int);
-extern "C" CMFCRibbonBaseElement* impl__FindByData_CMFCRibbonCategory__QEBAPEAVCMFCRibbonBaseElement___KH_Z(const CMFCRibbonCategory*,unsigned __int64,int);
-extern "C" void impl__Hide_CMFCRibbonKeyTip__QEAAXXZ(void*);
-extern "C" int impl__Show_CMFCRibbonKeyTip__QEAAHH_Z(void*,int);
-extern "C" int impl__IsCaptionButtons_CMFCRibbonBar__QEAAHXZ(CMFCRibbonBar*);
-extern "C" void* impl__AfxFindStringResourceHandle__YAPEAUHINSTANCE____I_Z(UINT);
-extern "C" void impl__SetCommands_CMFCRibbonQuickAccessToolBar__IEAAXPEAVCMFCRibbonBar__AEBV__CList_II__PEB_W_Z(void*,void*,const void*,const wchar_t*);
-extern "C" void impl__CopyFrom_CMFCRibbonQuickAccessToolBarDefaultState__QEAAXAEBV1__Z(void*,const void*);
-extern "C" void impl__GetDefaultCommands_CMFCRibbonQuickAccessToolBar__IEAAXAEAV__CList_II___Z(void*,void*);
-extern "C" void impl__AfxThrowInvalidArgException__YAXXZ();
-#include <ctime>
-extern "C" void impl__SetActive_CMFCRibbonCategory__IEAAXH_Z(CMFCRibbonCategory*,int);
-extern "C" void impl__NormalizeFloatingRect_CMFCRibbonCategory__AEAAXPEAVCMFCRibbonBar__AEAVCRect___Z(CMFCRibbonCategory*,CMFCRibbonBar*,CRect&);
-extern "C" void impl__ShowFloating_CMFCRibbonCategory__IEAAXVCRect___Z(CMFCRibbonCategory*,CRect);
-extern "C" void impl__OnCancelMode_CMFCRibbonBar__IEAAXXZ(CMFCRibbonBar*);
-extern "C" UINT impl__AFX_WM_ON_CHANGE_RIBBON_CATEGORY__3IA;
-extern "C" UINT impl__AFX_WM_POSTRECALCLAYOUT__3IA;
-extern "C" void impl__UpdateToolTipsRect_CMFCRibbonBar__IEAAXXZ(CMFCRibbonBar*);
-extern "C" void impl__OnSize_CBasePane__IEAAXIHH_Z(CBasePane*,UINT,int,int);
-extern "C" void impl__OnRTLChanged_CPane__MEAAXH_Z(CPane*,int);
-extern "C" void impl__UpdateTabs_CMFCRibbonTabsGroup__QEAAXAEAV__CArray_PEAVCMFCRibbonCategory__PEAV1____Z(void*,CArray<CMFCRibbonCategory*,CMFCRibbonCategory*>&);
-extern "C" void impl__ShowElements_CMFCRibbonCategory__IEAAXH_Z(CMFCRibbonCategory*,int);
-extern "C" void impl__GetElementsByID_CMFCRibbonCategory__QEAAXIAEAV__CArray_PEAVCMFCRibbonBaseElement__PEAV1____Z(CMFCRibbonCategory*,UINT,openmfc::ribbon::ElementArray&);
-extern "C" CMFCRibbonBaseElement* impl__FindByID_CMFCRibbonCategory__QEBAPEAVCMFCRibbonBaseElement__IH_Z(const CMFCRibbonCategory*,UINT,int);
-extern "C" void impl__GetItemIDsList_CMFCRibbonCategory__QEBAXAEAV__CList_II__H_Z(const CMFCRibbonCategory*,CList<UINT,UINT>&,int);
-extern "C" void impl__GetVisibleElements_CMFCRibbonCategory__QEAAXAEAV__CArray_PEAVCMFCRibbonBaseElement__PEAV1____Z(CMFCRibbonCategory*,openmfc::ribbon::ElementArray&);
-extern "C" void impl__AddButton_CMFCRibbonButtonsGroup__QEAAXPEAVCMFCRibbonBaseElement___Z(CMFCRibbonButtonsGroup*,CMFCRibbonBaseElement*);
-namespace {
-void UpdateNativeTabs(CMFCRibbonBar* bar) {
- if(!openmfc::ribbon::Field<BOOL>(bar,0x1a50)) impl__UpdateTabs_CMFCRibbonTabsGroup__QEAAXAEAV__CArray_PEAVCMFCRibbonCategory__PEAV1____Z(bar->m_Tabs,bar->m_arCategories);
-}
-}
-#include "detail/RibbonElementSideState.h"
 // CMFCRibbonBar — OpenMFC implementation.
 // Sources: cbarcore.cpp, global_mfc-feature-6_impl.cpp, global_mfc-feature-7_impl.cpp, global_ribbonbar_batch1.cpp, mfccore.cpp
 
 #define OPENMFC_APPCORE_IMPL
 
 #include "detail/CbarcoreSupport.h"
+#include "detail/RibbonSerialization.h"
 #include "detail/CMFCRibbonBarSupport.h"
 #include "detail/MfcFeature7ImplSupport.h"
 #include "detail/MfccoreSupport.h"
+#include "detail/RibbonMainPanel.h"
+#include "detail/RibbonKeyTip.h"
+#include "detail/RibbonInput.h"
+#include "detail/RibbonAccessible.h"
+#include "detail/CMFCRibbonCmdUISupport.h"
+#include <cwctype>
 
 #include "openmfc/afxwin.h"
 #include "openmfc/afxmfc.h"
 #include <commctrl.h>
+#include <uxtheme.h>
+#include <oleacc.h>
 
 #ifdef __GNUC__
   #define MS_ABI __attribute__((ms_abi))
@@ -98,140 +28,144 @@ void UpdateNativeTabs(CMFCRibbonBar* bar) {
 #endif
 
 
-#include "detail/CMFCRibbonCmdUISupport.h"
-extern "C" void MS_ABI impl__HideKeyTips_CMFCRibbonBar__QEAAXXZ(CMFCRibbonBar*);
-extern "C" int MS_ABI impl__Attach_CMenu__QEAAHPEAUHMENU_____Z(CMenu*,HMENU);
+namespace rs = openmfc::ribbon_side;
+void OpenMfcRibbonGroupRemoveAll(CMFCRibbonButtonsGroup*);
+namespace rb = openmfc::ribbon_bar;
 extern "C" void* impl__m_pActivePopupMenu_CMFCPopupMenu__1PEAV1_EA;
-extern "C" unsigned int impl__m_AnimationType_CMFCPopupMenu__1W4ANIMATION_TYPE_1_A;
-extern "C" UINT impl__AFX_WM_ON_RIBBON_CUSTOMIZE__3IA;
-extern "C" void* MS_ABI impl___0CMFCRibbonInfo__QEAA_XZ(void* pThis);
-extern "C" void MS_ABI impl___1CMFCRibbonInfo__UEAA_XZ(void* pThis);
-extern "C" void* MS_ABI impl___0CMFCRibbonInfoLoader__QEAA_AEAVCMFCRibbonInfo___Z(
-    void* pThis, void* info);
-extern "C" void MS_ABI impl___1CMFCRibbonInfoLoader__UEAA_XZ(void* pThis);
-extern "C" int MS_ABI impl__LoadFromBuffer_CMFCRibbonInfoLoader__UEAAHPEB_W_Z(
-    void* pThis, const wchar_t* buffer);
-extern "C" int MS_ABI impl__Load_CMFCRibbonInfoLoader__QEAAHPEB_W0PEAUHINSTANCE_____Z(
-    void* pThis, const wchar_t* name, const wchar_t* type, void* hinst);
-extern "C" void* MS_ABI impl___0CMFCRibbonConstructor__QEAA_AEBVCMFCRibbonInfo___Z(
-    void* pThis, const void* info);
-extern "C" void MS_ABI impl___1CMFCRibbonConstructor__UEAA_XZ(void* pThis);
-extern "C" void MS_ABI impl__ConstructRibbonBar_CMFCRibbonConstructor__UEBAXAEAVCMFCRibbonBar___Z(
-    void* pThis, void* pBar);
-extern "C" void* MS_ABI impl__Create_CSettingsStoreSP__QEAAAEAVCSettingsStore__HH_Z(
-    void* pThis, int bAdmin, int bReadOnly);
-extern "C" CString* MS_ABI impl__AFXGetRegPath__YA_AV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL__PEB_W0_Z(
-    CString* pRet, const wchar_t* lpszPostFix, const wchar_t* lpszProfileName);
-extern "C" int MS_ABI impl__GetDlgCtrlID_CWnd__QEBAHXZ(const CWnd* pThis);
-extern "C" int MS_ABI impl__IsDwmCompositionEnabled_AFX_GLOBAL_DATA__QEAAHXZ(void* pThis);
-extern "C" void MS_ABI impl__SetCommands_CMFCRibbonQuickAccessToolBar__IEAAXPEAVCMFCRibbonBar__AEBV__CList_II__PEAVCMFCRibbonQuickAccessCustomizeButton___Z(
-    void* pThis, void* pRibbonBar, const void* commands,
-    void* pCustomizeButton);
-extern "C" void MS_ABI impl__GetCommands_CMFCRibbonQuickAccessToolBar__IEAAXAEAV__CList_II___Z(
-    void* pThis, void* pList);
-extern "C" int MS_ABI impl__LoadState_CPane__UEAAHPEB_WHI_Z(
-    CPane* pThis, const wchar_t* lpszProfileName, int nIndex, unsigned int uiID);
-extern "C" int MS_ABI impl__SaveState_CPane__UEAAHPEB_WHI_Z(
-    CPane* pThis, const wchar_t* lpszProfileName, int nIndex, unsigned int uiID);
-extern "C" void MS_ABI impl__Hide_CMFCRibbonKeyTip__QEAAXXZ(void* pThis);
-extern "C" LONGLONG MS_ABI impl__Default_CWnd__IEAA_JXZ(CWnd* self);
-extern "C" void AFXAPI impl__UpdateDialogControls_CWnd__QEAAXPEAVCCmdTarget__H_Z(
-    CWnd* window, CCmdTarget* target, BOOL disableIfNoHandler);
-extern "C" int MS_ABI impl__CreateToolTip_CTooltipManager__SAHAEAPEAVCToolTipCtrl__PEAVCWnd__I_Z(CToolTipCtrl** ppToolTip, CWnd* parent, unsigned int type);
-extern "C" int MS_ABI impl__AddTool_CToolTipCtrl__QEAAHPEAVCWnd__PEB_WPEBUtagRECT___K_Z(CToolTipCtrl* pThis, CWnd* p0, const wchar_t* p1, const RECT* p2, unsigned __int64 p3);
-extern "C" CWnd* MS_ABI impl__SetFocus_CWnd__QEAAPEAV1_XZ(CWnd* self);
-extern "C" CWnd* AFXAPI impl__FromHandle_CWnd__SAPEAV1_PEAUHWND_____Z(HWND handle);
-extern "C" CWnd* AFXAPI impl__FromHandlePermanent_CWnd__SAPEAV1_PEAUHWND_____Z(HWND handle);
-extern "C" int MS_ABI impl__PreTranslateMessage_CBasePane__UEAAHPEAUtagMSG___Z(
-    CBasePane* pThis, MSG* pMsg);
+extern "C" void MS_ABI impl__GetVisibleElements_CMFCRibbonPanel__QEAAXAEAV__CArray_PEAVCMFCRibbonBaseElement__PEAV1____Z(
+    CMFCRibbonPanel*, RibbonElementArray&);
+
+extern "C" void* MS_ABI impl___0CMFCRibbonCmdUI__QEAA_XZ(void*);
+extern "C" void MS_ABI impl__OnBeforeProcessKey_CMFCRibbonBar__MEAAXAEAH_Z(CMFCRibbonBar*, int&);
+extern "C" int MS_ABI impl__ProcessKey_CMFCRibbonBar__IEAAHH_Z(CMFCRibbonBar*, int);
+extern "C" void MS_ABI impl__DeactivateKeyboardFocus_CMFCRibbonBar__QEAAXH_Z(CMFCRibbonBar*, int);
+extern "C" int MS_ABI impl__PreTranslateMessage_CMFCRibbonBar__UEAAHPEAUtagMSG___Z(CMFCRibbonBar*, MSG*);
+extern "C" int MS_ABI impl__OnMouseWheel_CMFCRibbonBar__IEAAHIFVCPoint___Z(CMFCRibbonBar*, UINT, short, CPoint);
 extern "C" void MS_ABI impl__SetKeyboardNavigationLevel_CMFCRibbonBar__QEAAXPEAVCObject__H_Z(
-    CMFCRibbonBar* pThis, CObject* pObj, int bSetFocus);
-extern "C" void MS_ABI impl__ShowKeyTips_CMFCRibbonBar__QEAAXH_Z(CMFCRibbonBar* pThis, int /*bRepos*/);
-extern "C" void MS_ABI impl__RemoveAllKeys_CMFCRibbonBar__IEAAXXZ(
-    CMFCRibbonBar* pThis);
-extern "C" int MS_ABI impl__ProcessKey_CMFCRibbonBar__IEAAHH_Z(CMFCRibbonBar* pThis, int key);
-extern "C" CMFCRibbonBaseElement* MS_ABI impl__GetFirstVisibleElement_CMFCRibbonCategory__QEBAPEAVCMFCRibbonBaseElement__XZ(
-    const CMFCRibbonCategory* pThis);
-extern "C" CMFCRibbonBaseElement* MS_ABI impl__GetLastVisibleElement_CMFCRibbonCategory__QEBAPEAVCMFCRibbonBaseElement__XZ(
-    const CMFCRibbonCategory* pThis);
+    CMFCRibbonBar*, CObject*, int);
+extern "C" void MS_ABI impl__AddToKeyList_CMFCRibbonBaseElement__UEAAXAEAV__CArray_PEAVCMFCRibbonKeyTip__PEAV1____Z(
+    CMFCRibbonBaseElement*, RibbonKeyTipArray&);
 extern "C" void MS_ABI impl__SetKeys_CMFCRibbonBaseElement__UEAAXPEB_W0_Z(
-    CMFCRibbonBaseElement* pThis, const wchar_t* lpszKeys, const wchar_t* lpszKeysExt);
-extern "C" void impl__Write_CFile__UEAAXPEBXI_Z(CFile* p, const void* b, UINT n);
-extern "C" CMFCRibbonBaseElement* MS_ABI impl__FindByID_CMFCRibbonBar__QEBAPEAVCMFCRibbonBaseElement__IHH_Z(const CMFCRibbonBar* pThis,UINT id,int visibleOnly,int excludeQAT);
+    CMFCRibbonBaseElement*, const wchar_t*, const wchar_t*);
+extern "C" void MS_ABI impl__SetKeys_CMFCRibbonPanel__QEAAXPEB_W_Z(CMFCRibbonPanel*, const wchar_t*);
+extern "C" int MS_ABI impl__OnKey_CMFCRibbonBaseElement__UEAAHH_Z(CMFCRibbonBaseElement*, int);
+extern "C" int MS_ABI impl__OnKey_CMFCRibbonTab__UEAAHH_Z(CMFCRibbonTab*, int);
+extern "C" int MS_ABI impl__OnKey_CMFCRibbonButton__MEAAHH_Z(CMFCRibbonButton*, int);
+extern "C" int MS_ABI impl__OnKey_CMFCRibbonGallery__MEAAHH_Z(CMFCRibbonGallery*, int);
+extern "C" int MS_ABI impl__OnKey_CMFCRibbonApplicationButton__MEAAHH_Z(void*, int);
+extern "C" int MS_ABI impl__OnKey_CMFCRibbonEdit__UEAAHH_Z(void*, int);
+extern "C" int MS_ABI impl__OnKey_CMFCRibbonDefaultPanelButton__UEAAHH_Z(void*, int);
+extern "C" void MS_ABI impl__RemoveAllKeys_CMFCRibbonBar__IEAAXXZ(CMFCRibbonBar*);
+extern "C" void MS_ABI impl__ShowKeyTips_CMFCRibbonBar__QEAAXH_Z(CMFCRibbonBar*, int);
+
+extern "C" void* MS_ABI impl___0CMFCRibbonTabsGroup__QEAA_XZ(void*);
+extern "C" void MS_ABI impl___1CMFCRibbonTabsGroup__UEAA_XZ(void*);
+void OpenMfcUpdateTabs(CMFCRibbonBar& bar);
+CMFCRibbonButtonsGroup* OpenMfcCreateQuickAccess(CMFCRibbonBar&);
+extern "C" CMFCRibbonBaseElement* MS_ABI impl__FindByID_CMFCRibbonBar__QEBAPEAVCMFCRibbonBaseElement__IHH_Z(
+    const CMFCRibbonBar*, UINT, int, int);
+void OpenMfcRibbonQuickAccessChoices(CMFCRibbonBar&, CUIntList&);
+INT_PTR OpenMfcCustomizeRibbon(CMFCRibbonBar*, CWnd*);
+extern "C" int MS_ABI impl__OnShowRibbonQATMenu_CMFCRibbonBar__UEAAHPEAVCWnd__HHPEAVCMFCRibbonBaseElement___Z(
+    CMFCRibbonBar*, CWnd*, int, int, CMFCRibbonBaseElement*);
+extern "C" void MS_ABI impl__OnPaneContextMenu_CMFCRibbonBar__MEAAXPEAVCWnd__VCPoint___Z(
+    CMFCRibbonBar*, CWnd*, CPoint);
 extern "C" void MS_ABI impl__Add_CMFCRibbonQuickAccessToolBar__IEAAXPEAVCMFCRibbonBaseElement___Z(
-    void* pThis, void* pElement);
+    void*, CMFCRibbonBaseElement*);
 extern "C" void MS_ABI impl__Remove_CMFCRibbonQuickAccessToolBar__IEAAXPEAVCMFCRibbonBaseElement___Z(
-    void* pThis, void* pElement);
-extern "C" void* MS_ABI impl___0CMFCRibbonCustomizeDialog__QEAA_PEAVCWnd__PEAVCMFCRibbonBar___Z(
-    void* pThis, void*, void*);
-extern "C" void* AFXAPI impl__AfxFindStringResourceHandle__YAPEAUHINSTANCE____I_Z(UINT resource);
-extern "C" int impl__LoadStringW___CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL__QEAAHPEAUHINSTANCE____I_Z(CString* self,HINSTANCE module,UINT id);
-extern "C" void impl__AfxThrowInvalidArgException__YAXXZ();
-namespace {
-// Retail stack objects in LoadFromBuffer/LoadFromResource (0xd9bb0/0xd9ad0).
-struct RibbonInfoScope {
- alignas(8) unsigned char data[0x4e8];
- RibbonInfoScope() { impl___0CMFCRibbonInfo__QEAA_XZ(data); }
- ~RibbonInfoScope() { impl___1CMFCRibbonInfo__UEAA_XZ(data); }
-};
-struct RibbonLoaderScope {
- alignas(8) unsigned char data[0x18];
- explicit RibbonLoaderScope(void* info) { impl___0CMFCRibbonInfoLoader__QEAA_AEAVCMFCRibbonInfo___Z(data,info); }
- ~RibbonLoaderScope() { impl___1CMFCRibbonInfoLoader__UEAA_XZ(data); }
-};
-struct RibbonConstructorScope {
- alignas(8) unsigned char data[0x10];
- explicit RibbonConstructorScope(const void* info) { impl___0CMFCRibbonConstructor__QEAA_AEBVCMFCRibbonInfo___Z(data,info); }
- ~RibbonConstructorScope() { impl___1CMFCRibbonConstructor__UEAA_XZ(data); }
-};
-struct RibbonSettingsScope {
- void* slots[2]{};
- ~RibbonSettingsScope() { if(slots[0]) delete static_cast<CObject*>(slots[0]); }
-};
-CString RibbonRegistrySection(CMFCRibbonBar* bar,const wchar_t* profile,int& index,UINT id) {
- // Retail 0xdf970/0xdfb90 share these section formats.
- CString path,section;
- impl__AFXGetRegPath__YA_AV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL__PEB_W0_Z(&path,L"MFCRibbons",profile);
- if(index==-1) index=impl__GetDlgCtrlID_CWnd__QEBAHXZ(bar);
- if(id==UINT(-1)) section.Format(L"%sMFCRibbonBar-%d",path.GetString(),index);
- else section.Format(L"%sMFCRibbonBar-%d%x",path.GetString(),index,id);
- return section;
-}
-void RibbonRedrawElement(CMFCRibbonBaseElement* element) {
- openmfc::ribbon_side::CallRedraw(element);
-}
-CString RibbonElementKeys(CMFCRibbonBaseElement* element,bool menu) {
- return menu?element->m_strMenuKeys:element->m_strKeys;
-}
-struct RibbonAnimationScope {
- unsigned int saved=impl__m_AnimationType_CMFCPopupMenu__1W4ANIMATION_TYPE_1_A;
- RibbonAnimationScope() {
- // Retail private inline 0x2e600 resolves the system animation default.
- if(saved==999) {
-     auto* data=impl__afxGlobalData__3UAFX_GLOBAL_DATA__A;
-     if(!openmfc::ribbon::Field<BOOL>(data,0)) { impl__Initialize_AFX_GLOBAL_DATA__QEAAXXZ(data); openmfc::ribbon::Field<BOOL>(data,0)=TRUE; }
-     saved=openmfc::ribbon::Field<BOOL>(data,0x26c)?(openmfc::ribbon::Field<BOOL>(data,0x270)?3:2):0;
- }
- impl__m_AnimationType_CMFCPopupMenu__1W4ANIMATION_TYPE_1_A=0;
- }
- ~RibbonAnimationScope() { impl__m_AnimationType_CMFCPopupMenu__1W4ANIMATION_TYPE_1_A=saved; }
-};
-}
+    void*, CMFCRibbonBaseElement*);
+extern "C" void MS_ABI impl__OnShowPopupMenu_CMFCRibbonButton__MEAAXXZ(CMFCRibbonButton*);
+void OpenMfcLayoutQuickAccess(CMFCRibbonBar&, CDC&, RECT&);
+CMFCRibbonBaseElement* OpenMfcHitQuickAccess(CMFCRibbonBar&, CPoint);
+extern "C" void MS_ABI impl___1CMFCRibbonQuickAccessToolBar__UEAA_XZ(void*);
+extern "C" void MS_ABI impl__GetCommands_CMFCRibbonQuickAccessToolBar__IEAAXAEAV__CList_II___Z(void*, CUIntList&);
+extern "C" void MS_ABI impl__GetDefaultCommands_CMFCRibbonQuickAccessToolBar__IEAAXAEAV__CList_II___Z(void*, CUIntList&);
+extern "C" void MS_ABI impl__SetCommands_CMFCRibbonQuickAccessToolBar__IEAAXPEAVCMFCRibbonBar__AEBV__CList_II__PEB_W_Z(
+    void*, CMFCRibbonBar*, const CUIntList&, LPCWSTR);
+extern "C" void MS_ABI impl__CopyFrom_CMFCRibbonQuickAccessToolBarDefaultState__QEAAXAEBV1__Z(void*, const void*);
+extern "C" int MS_ABI impl__NotifyCommand_CMFCRibbonBaseElement__QEAAHH_Z(CMFCRibbonBaseElement*, int);
 
+extern "C" void MS_ABI impl__OnLButtonDown_CMFCRibbonTab__UEAAXVCPoint___Z(CMFCRibbonTab*, CPoint);
+extern "C" void MS_ABI impl__OnLButtonDblClk_CMFCRibbonTab__UEAAXVCPoint___Z(CMFCRibbonTab*, CPoint);
 
+extern "C" {
+extern unsigned char impl__afxGlobalData__3UAFX_GLOBAL_DATA__A[720];
+void MS_ABI impl__Initialize_AFX_GLOBAL_DATA__QEAAXXZ(void*);
+void MS_ABI impl__OnSize_CBasePane__IEAAXIHH_Z(CBasePane*, UINT, int, int);
+void MS_ABI impl__UpdateFonts_AFX_GLOBAL_DATA__QEAAXXZ(void*);
+void MS_ABI impl__SetPrintPreviewMode_CMFCRibbonBar__IEAAXH_Z(CMFCRibbonBar*, int);
+void MS_ABI impl__UpdateSysColors_AFX_GLOBAL_DATA__QEAAXXZ(void*);
+void MS_ABI impl__OnUpdateSystemColors_CMFCVisualManager__UEAAXXZ(CMFCVisualManager*);
+CFrameWnd* MS_ABI impl__GetParentFrame_CWnd__QEBAPEAVCFrameWnd__XZ(const CWnd*);
+void MS_ABI impl__ShowSysMenu_CMFCRibbonBar__IEAAXAEBVCPoint___Z(CMFCRibbonBar*, const CPoint&);
+void MS_ABI impl__OnShowWindow_CMFCRibbonBar__IEAAXHI_Z(CMFCRibbonBar*, int, UINT);
+CSize* MS_ABI impl__GetRegularSize_CMFCRibbonQuickAccessToolBar__MEAA_AVCSize__PEAVCDC___Z(
+    void*, CSize*, CDC*);
+}
+extern "C" void MS_ABI impl__OnCancelMode_CPane__IEAAXXZ(CPane*);
+extern "C" void MS_ABI impl__OnRTLChanged_CPane__MEAAXH_Z(CPane*, int);
+extern "C" void MS_ABI impl__CleanUpSizes_CMFCRibbonCategory__IEAAXXZ(CMFCRibbonCategory*);
+extern "C" void MS_ABI impl__AddButton_CMFCRibbonButtonsGroup__QEAAXPEAVCMFCRibbonBaseElement___Z(
+    CMFCRibbonButtonsGroup*, CMFCRibbonBaseElement*);
+extern "C" void MS_ABI impl__OnLButtonDown_CMFCRibbonButton__MEAAXVCPoint___Z(CMFCRibbonButton*, long long);
+extern "C" void MS_ABI impl__OnLButtonUp_CMFCRibbonButton__MEAAXVCPoint___Z(CMFCRibbonButton*, long long);
+extern "C" void MS_ABI impl__OnMouseMove_CMFCRibbonSlider__MEAAXVCPoint___Z(CMFCRibbonSlider*, long long);
+extern "C" void MS_ABI impl__OnLButtonUp_CMFCRibbonSlider__MEAAXVCPoint___Z(CMFCRibbonSlider*, long long);
+extern "C" void MS_ABI impl__OnMouseMove_CMFCRibbonBar__IEAAXIVCPoint___Z(
+    CMFCRibbonBar* pThis, unsigned int nFlags, CPoint point);
+extern "C" void MS_ABI impl__OnMouseLeave_CMFCRibbonBar__IEAAXXZ(CMFCRibbonBar* pThis);
+extern "C" void MS_ABI impl__OnLButtonDown_CMFCRibbonBar__IEAAXIVCPoint___Z(
+    CMFCRibbonBar* pThis, unsigned int nFlags, CPoint point);
+extern "C" void MS_ABI impl__OnLButtonUp_CMFCRibbonBar__IEAAXIVCPoint___Z(
+    CMFCRibbonBar* pThis, unsigned int nFlags, CPoint point);
+extern "C" void MS_ABI impl__OnLButtonDblClk_CMFCRibbonBar__IEAAXIVCPoint___Z(
+    CMFCRibbonBar* pThis, unsigned int nFlags, CPoint point);
+extern "C" void MS_ABI impl__OnCancelMode_CMFCRibbonBar__IEAAXXZ(
+    CMFCRibbonBar* pThis);
+extern "C" void MS_ABI impl__OnTimer_CMFCRibbonBar__IEAAX_K_Z(
+    CMFCRibbonBar* pThis, unsigned __int64 nIDEvent);
+extern "C" int MS_ABI impl__OnNeedTipText_CMFCRibbonBar__IEAAHIPEAUtagNMHDR__PEA_J_Z(
+    CMFCRibbonBar* pThis, unsigned int /*id*/, NMHDR* pNMH, __int64* /*pResult*/);
+extern "C" int MS_ABI impl__OnCommand_CMFCRibbonBar__MEAAH_K_J_Z(
+    CMFCRibbonBar* pThis, unsigned __int64 wParam, __int64 lParam);
+extern "C" void MS_ABI impl__OnSize_CMFCRibbonBar__IEAAXIHH_Z(
+    CMFCRibbonBar* pThis, unsigned int /*nType*/, int cx, int /*cy*/);
+extern "C" void MS_ABI impl__OnSysColorChange_CMFCRibbonBar__IEAAXXZ(
+    CMFCRibbonBar* pThis);
+extern "C" void MS_ABI impl__OnDestroy_CMFCRibbonBar__IEAAXXZ(CMFCRibbonBar* pThis);
+extern "C" int MS_ABI impl__OnCreate_CMFCRibbonBar__IEAAHPEAUtagCREATESTRUCTW___Z(
+    CMFCRibbonBar* pThis, CREATESTRUCTW* /*lpCreateStruct*/);
+extern "C" void MS_ABI impl__OnClickButton_CMFCRibbonBar__UEAAXPEAVCMFCRibbonButton__VCPoint___Z(
+    CMFCRibbonBar* pThis, CMFCRibbonButton* pButton, CPoint /*point*/);
+extern "C" void MS_ABI impl__PopTooltip_CMFCRibbonBar__QEAAXXZ(
+    CMFCRibbonBar* pThis);
+extern "C" void MS_ABI impl__OnSetFocus_CMFCRibbonBar__IEAAXPEAVCWnd___Z(
+    CMFCRibbonBar* pThis, CWnd* pOldWnd);
+extern "C" void MS_ABI impl__OnKillFocus_CMFCRibbonBar__IEAAXPEAVCWnd___Z(
+    CMFCRibbonBar* pThis, CWnd* pNewWnd);
+extern "C" void MS_ABI impl__UpdateToolTipsRect_CMFCRibbonBar__IEAAXXZ(CMFCRibbonBar* pThis);
+extern "C" CMFCRibbonBaseElement* MS_ABI impl__GetDroppedDown_CMFCRibbonBar__UEAAPEAVCMFCRibbonBaseElement__XZ(
+    CMFCRibbonBar* pThis);
+extern "C" void MS_ABI impl__RecalcLayout_CMFCRibbonBar__UEAAXXZ(
+    CMFCRibbonBar* pThis);
+
+extern "C" void MS_ABI impl__DeleteToolTip_CTooltipManager__SAXAEAPEAVCToolTipCtrl___Z(CToolTipCtrl**);
 namespace {
+void InitializeRibbonWindow(CMFCRibbonBar* bar);
 template<class Visit>
 void VisitRibbonCombos(CMFCRibbonBar& bar, Visit visit) {
-
+    const auto found = RibbonBarStates().find(&bar);
+    if (found == RibbonBarStates().end()) return;
+    const auto& state = found->second;
     const auto add = [&](CMFCRibbonBaseElement* element, bool visible) {
         if (element && element->IsKindOf(CMFCRibbonComboBox::GetThisClass())) {
             visit(*static_cast<CMFCRibbonComboBox*>(element), visible);
         }
     };
-    for (auto* element : openmfc::ribbon::GroupItems((&bar)->m_TabElements)) add(element, !(((&bar)->m_dwHideFlags & 1)!=0));
-    for (auto* category : openmfc::ribbon::Array((&bar)->m_arCategories)) {
+    for (auto* element : state.tabs) add(element, !state.minimized);
+    for (auto* category : state.categories) {
         if (!category) continue;
-        const bool visible = category == (&bar)->m_pActiveCategory && !(((&bar)->m_dwHideFlags & 1)!=0);
+        const bool visible = category == state.activeCategory && !state.minimized;
         for (int i = 0; i < category->GetPanelCount(); ++i) {
             auto* panel = category->GetPanel(i);
             if (!panel) continue;
@@ -240,30 +174,176 @@ void VisitRibbonCombos(CMFCRibbonBar& bar, Visit visit) {
     }
 }
 
+RibbonKeyTipArray& KeyTips(CMFCRibbonBar* bar) {
+    return *reinterpret_cast<RibbonKeyTipArray*>(bar->m_arKeyElements);
+}
+
+const CString& TipKeys(CMFCRibbonKeyTip* tip) {
+    auto& state = rs::State(tip->pElement);
+    return tip->bIsMenu ? state.menuKeys : state.keys;
+}
+
+BOOL InvokeKey(CMFCRibbonBaseElement* element, BOOL menu) {
+    if (!element || rs::State(element).bIsDisabled) return FALSE;
+    if (!rs::IsOwnObject(element))
+        return rs::VSlot<BOOL (*)(void*, BOOL)>(element, 0x3c8)(element, menu);
+    if (rs::IsKindOf(element, "CMFCRibbonTab"))
+        return impl__OnKey_CMFCRibbonTab__UEAAHH_Z(static_cast<CMFCRibbonTab*>(element), menu);
+    if (rs::IsKindOf(element, "CMFCRibbonDefaultPanelButton"))
+        return impl__OnKey_CMFCRibbonDefaultPanelButton__UEAAHH_Z(element, menu);
+    if (rs::IsKindOf(element, "CMFCRibbonApplicationButton"))
+        return impl__OnKey_CMFCRibbonApplicationButton__MEAAHH_Z(element, menu);
+    if (rs::IsKindOf(element, "CMFCRibbonGallery"))
+        return impl__OnKey_CMFCRibbonGallery__MEAAHH_Z(reinterpret_cast<CMFCRibbonGallery*>(element), menu);
+    if (rs::IsKindOf(element, "CMFCRibbonEdit"))
+        return impl__OnKey_CMFCRibbonEdit__UEAAHH_Z(element, menu);
+    if (rs::KindOf(element) == rs::OwnKind::Button)
+        return impl__OnKey_CMFCRibbonButton__MEAAHH_Z(static_cast<CMFCRibbonButton*>(element), menu);
+    return impl__OnKey_CMFCRibbonBaseElement__UEAAHH_Z(element, menu);
+}
+
+bool CanFocus(CMFCRibbonBaseElement* element) {
+    if (!element || rs::RectIsEmpty(rs::Rect(element))) return false;
+    const auto* flags = rs::Find(element);
+    if (flags && (!flags->bIsVisible || flags->bIsDisabled)) return false;
+    return !rs::IsKindOf(element, "CMFCRibbonSeparator") && !rs::IsKindOf(element, "CMFCRibbonLabel");
+}
+
+void DropCaptions(CMFCRibbonBar& bar) {
+    auto& captions = rb::Contexts(&bar);
+    for (INT_PTR i = 0; i < captions.GetCount(); ++i) delete captions[i];
+    captions.RemoveAll();
+}
+
+// The public overloads enumerate contexts in tab order and append to the
+// caller's array. A run of adjacent tabs in the same context has one caption.
+template<class Callback>
+void VisitContexts(CMFCRibbonBar* bar, Callback callback) {
+    if (!bar) return;
+    UINT previous = 0;
+    for (int i = 0; i < bar->GetCategoryCount(); ++i) {
+        auto* category = bar->GetCategory(i);
+        if (!rb::Visible(category)) continue;
+        UINT id = OpenMfcCategoryContext(category).id;
+        if (!id || id == previous) continue;
+        if (auto* caption = rb::Caption(bar, id)) callback(caption);
+        previous = id;
+    }
+}
+
+void ShowTab(CMFCRibbonCategory* category, BOOL visible) {
+    if (!category) return;
+    OpenMfcCategoryContext(category).visible = visible;
+    if (auto* tab = rb::Tab(category)) {
+        auto& state = rs::State(tab);
+        state.bIsVisible = visible;
+        if (!visible) state.rect = {};
+    }
+}
+
+void LayoutCaptionButtons(CMFCRibbonBar& bar, RECT& client) {
+    auto& buttons = rb::Buttons(&bar).items;
+    for (auto& button : buttons) rs::State(&button).rect = {};
+    bar.m_rectSysButtons = CRect(0, 0, 0, 0);
+    bar.m_nSystemButtonsNum = 0;
+    if (!bar.m_bMaximizeMode && !bar.m_bReplaceFrameCaption) return;
+    const auto frame = ::GetParent(bar.GetSafeHwnd());
+    if (!bar.m_bMaximizeMode && (!frame || !(::GetWindowLongW(frame, GWL_STYLE) & WS_SYSMENU))) return;
+    const LONG height = ::GetSystemMetrics(SM_CYSMSIZE);
+    const LONG width = ::GetSystemMetrics(SM_CXSMSIZE);
+    LONG right = client.right;
+    for (int i = 2; i >= 0; --i) {
+        if (right - width < client.left) break;
+        rs::State(&buttons[i]).rect = {right - width, client.top, right, client.top + height};
+        right -= width;
+        ++bar.m_nSystemButtonsNum;
+    }
+    bar.m_rectSysButtons = CRect(right, client.top, client.right, client.top + height);
+    client.right = right;
+}
+
+CMFCRibbonBaseElement* HitCaption(CMFCRibbonBar& bar, CPoint point) {
+    for (auto& button : rb::Buttons(&bar).items)
+        if (::PtInRect(&rs::State(&button).rect, point)) return &button;
+    auto& array = rb::Contexts(&bar);
+    for (INT_PTR i = 0; i < array.GetCount(); ++i)
+        if (::PtInRect(&rs::State(array[i]).rect, point)) return array[i];
+    return nullptr;
+}
+
+void PaintCaptions(CMFCRibbonBar& bar, CDC* dc) {
+    VisitContexts(&bar, [dc](rb::ContextCaption* caption) { caption->Draw(dc); });
+    for (auto& button : rb::Buttons(&bar).items) {
+        auto& state = rs::State(&button);
+        RECT rect = state.rect;
+        if (::IsRectEmpty(&rect)) continue;
+        UINT icon = button.GetID() == SC_CLOSE ? DFCS_CAPTIONCLOSE :
+                    button.GetID() == SC_RESTORE ? DFCS_CAPTIONRESTORE :
+                    button.GetID() == SC_MAXIMIZE ? DFCS_CAPTIONMAX : DFCS_CAPTIONMIN;
+        if (state.bIsPressed) icon |= DFCS_PUSHED;
+        ::DrawFrameControl(dc->m_hDC, &rect, DFC_CAPTION, icon);
+    }
+}
+
+CMFCRibbonButtonsGroup* TabElements(CMFCRibbonBar& bar) {
+    return reinterpret_cast<CMFCRibbonButtonsGroup*>(bar.m_TabElements);
+}
+
+long long PackRibbonPoint(CPoint point) {
+    long long value;
+    std::memcpy(&value, &point, sizeof point);
+    return value;
+}
+
+void StopRibbonRepeat(CMFCRibbonBar& bar) {
+    if (bar.m_bAutoCommandTimer && bar.m_hWnd) ::KillTimer(bar.m_hWnd, 0xec19);
+    bar.m_bAutoCommandTimer = FALSE;
+}
+
 void LayoutRibbonCombos(CMFCRibbonBar& bar) {
     const HWND window = bar.GetSafeHwnd();
     RECT client{};
     if (!window || !::GetClientRect(window, &client)) return;
+    if (bar.m_dwHideFlags & 2) {
+        if (bar.m_pMainButton) rs::State(bar.m_pMainButton).rect = {};
+        VisitRibbonCombos(bar, [](CMFCRibbonComboBox& combo, bool) { combo.SetRect(CRect(0, 0, 0, 0)); });
+        return;
+    }
     const HDC hdc = ::GetDC(window);
     if (!hdc) return;
     const HGDIOBJ font = ::SelectObject(hdc, ::GetStockObject(DEFAULT_GUI_FONT));
     CDC dc;
     dc.m_hDC = hdc;
-    LONG x = 5;
-    VisitRibbonCombos(bar, [&](CMFCRibbonComboBox& combo, bool visible) {
-        if (visible && x < client.right && client.bottom > 4) {
-            const CSize size = combo.GetIntermediateSize(&dc);
-            const LONG right = (std::min)(x + size.cx, client.right);
-            const LONG bottom = (std::min)(4L + size.cy, client.bottom);
-            combo.SetRect(CRect(x, 4, right, bottom));
-            x = right + 6;
-        } else {
-            combo.SetRect(CRect(0, 0, 0, 0));
-        }
+    OpenMfcLayoutQuickAccess(bar, dc, client);
+    RECT tabs = client;
+    if (auto* main = bar.m_pMainButton) {
+        const auto size = bar.m_sizeMainButton;
+        rs::PlaceElement(main, &dc, {tabs.left, tabs.top, tabs.left + size.cx, tabs.top + size.cy});
+        tabs.left += size.cx;
+    }
+    LayoutCaptionButtons(bar, tabs);
+    auto* commands = TabElements(bar);
+    const auto commandSize = rs::MeasureElement(commands, &dc);
+    const LONG right = tabs.right;
+    tabs.right = std::max(tabs.left, tabs.right - commandSize.cx);
+    rs::LayoutTabs(bar, dc, tabs);
+    const LONG top = tabs.top + bar.m_nCaptionHeight;
+    if (commandSize.cx)
+        bar.m_nTabsHeight = std::max<int>(bar.m_nTabsHeight, top + commandSize.cy);
+    rs::PlaceElement(commands, &dc, {tabs.right, top, right, bar.m_nTabsHeight});
+    OpenMfcUpdateTabs(bar);
+    impl__UpdateToolTipsRect_CMFCRibbonBar__IEAAXXZ(&bar);
+    if (bar.m_pActiveCategory && !(bar.m_dwHideFlags & 1)) {
+        const auto rect = CRect(client.left, bar.m_nTabsHeight, client.right, client.bottom);
+        OpenMfcLayoutRibbonCategory(bar.m_pActiveCategory, &dc, rect);
+    }
+    VisitRibbonCombos(bar, [](CMFCRibbonComboBox& combo, bool visible) {
+        if (!visible) combo.SetRect(CRect(0, 0, 0, 0));
     });
     dc.m_hDC = nullptr;
     if (font) ::SelectObject(hdc, font);
     ::ReleaseDC(window, hdc);
+    bar.m_bRecalcCategoryWidth = FALSE;
 }
 
 CMFCRibbonComboBox* HitRibbonCombo(CMFCRibbonBar& bar, CPoint point) {
@@ -279,40 +359,87 @@ void PaintRibbonCombos(CMFCRibbonBar& bar, HDC hdc) {
     RECT client{};
     ::GetClientRect(bar.GetSafeHwnd(), &client);
     ::FillRect(hdc, &client, ::GetSysColorBrush(COLOR_BTNFACE));
+    if (bar.m_dwHideFlags & 2) return;
     const auto font = ::SelectObject(hdc, ::GetStockObject(DEFAULT_GUI_FONT));
     CDC dc;
     dc.m_hDC = hdc;
-    VisitRibbonCombos(bar, [&](CMFCRibbonComboBox& combo, bool visible) {
-        if (visible) combo.OnDraw(&dc);
-    });
+    if (auto* main = bar.m_pMainButton) {
+        const CRect rect(rs::Rect(main));
+        main->DrawImage(&dc, CMFCRibbonBaseElement::RibbonImageLarge, rect);
+    }
+    PaintCaptions(bar, &dc);
+    rs::DrawTabs(bar, dc);
+    rs::DrawElement(TabElements(bar), &dc);
+    rs::DrawElement(reinterpret_cast<CMFCRibbonButtonsGroup*>(bar.m_QAToolbar), &dc);
+    if (bar.m_pActiveCategory && !(bar.m_dwHideFlags & 1))
+        impl__OnDraw_CMFCRibbonCategory__UEAAXPEAVCDC___Z(bar.m_pActiveCategory, &dc);
     dc.m_hDC = nullptr;
     if (font) ::SelectObject(hdc, font);
 }
 
 LRESULT CALLBACK RibbonWindowSubclass(HWND window, UINT message, WPARAM wp, LPARAM lp, UINT_PTR id, DWORD_PTR data) {
     auto& bar = *reinterpret_cast<CMFCRibbonBar*>(data);
-    if (message == WM_NCDESTROY) {
+    if (message == WM_DESTROY) {
+        impl__OnDestroy_CMFCRibbonBar__IEAAXXZ(&bar);
+    } else if (message == WM_NCDESTROY) {
         ::RemoveWindowSubclass(window, RibbonWindowSubclass, id);
         VisitRibbonCombos(bar, [](CMFCRibbonComboBox& combo, bool) { combo.CloseDropDown(); });
         bar.m_hWnd = nullptr;
-    } else if (message == WM_SIZE) {
-        LayoutRibbonCombos(bar);
-        ::InvalidateRect(window, nullptr, TRUE);
-    } else if (message == WM_COMMAND && HIWORD(wp) == EN_CHANGE && lp) {
-        const HWND edit = reinterpret_cast<HWND>(lp);
-        VisitRibbonCombos(bar, [&](CMFCRibbonComboBox& combo, bool) {
-            if (combo.m_pWndEdit && combo.m_pWndEdit->GetSafeHwnd() == edit) combo.SyncEditText();
-        });
-    } else if (message == WM_LBUTTONDOWN) {
+    } else if (message == WM_SETFOCUS) {
+        impl__OnSetFocus_CMFCRibbonBar__IEAAXPEAVCWnd___Z(
+            &bar, wp ? CWnd::FromHandle(reinterpret_cast<HWND>(wp)) : nullptr);
+    } else if (message == WM_SHOWWINDOW) {
+        impl__OnShowWindow_CMFCRibbonBar__IEAAXHI_Z(&bar, static_cast<int>(wp), static_cast<UINT>(lp));
+    } else if (message == WM_KILLFOCUS) {
+        impl__OnKillFocus_CMFCRibbonBar__IEAAXPEAVCWnd___Z(
+            &bar, wp ? CWnd::FromHandle(reinterpret_cast<HWND>(wp)) : nullptr);
+    } else if (message == WM_KEYDOWN || message == WM_SYSKEYDOWN || message == WM_SYSKEYUP) {
+        MSG key{window, message, wp, lp};
+        if (impl__PreTranslateMessage_CMFCRibbonBar__UEAAHPEAUtagMSG___Z(&bar, &key)) return 0;
+    } else if (message == WM_CONTEXTMENU) {
         const CPoint point(static_cast<short>(LOWORD(lp)), static_cast<short>(HIWORD(lp)));
-        if (auto* combo = HitRibbonCombo(bar, point)) {
-            combo->OnLButtonDown(point);
-            return 0;
-        }
+        impl__OnPaneContextMenu_CMFCRibbonBar__MEAAXPEAVCWnd__VCPoint___Z(&bar, &bar, point);
+        return 0;
+    } else if (message == WM_MOUSEWHEEL) {
+        const CPoint point(static_cast<short>(LOWORD(lp)), static_cast<short>(HIWORD(lp)));
+        if (impl__OnMouseWheel_CMFCRibbonBar__IEAAHIFVCPoint___Z(
+                &bar, LOWORD(wp), static_cast<short>(HIWORD(wp)), point)) return 0;
+    } else if (message == WM_SIZE) {
+        impl__OnSize_CMFCRibbonBar__IEAAXIHH_Z(&bar, static_cast<UINT>(wp), LOWORD(lp), HIWORD(lp));
+    } else if (message == WM_SYSCOLORCHANGE) {
+        impl__OnSysColorChange_CMFCRibbonBar__IEAAXXZ(&bar);
+    } else if (message == WM_CANCELMODE) {
+        impl__OnCancelMode_CMFCRibbonBar__IEAAXXZ(&bar);
+    } else if (message == WM_TIMER && (wp == 0xec19 || wp == 0xec1a)) {
+        impl__OnTimer_CMFCRibbonBar__IEAAX_K_Z(&bar, wp);
+        return 0;
+    } else if (message == WM_NOTIFY && lp) {
+        auto* header = reinterpret_cast<NMHDR*>(lp);
+        LRESULT reply = 0;
+        if ((header->code == TTN_GETDISPINFOW || header->code == TTN_GETDISPINFOA) &&
+            impl__OnNeedTipText_CMFCRibbonBar__IEAAHIPEAUtagNMHDR__PEA_J_Z(
+                &bar, static_cast<UINT>(wp), header, &reply)) return reply;
+    } else if (message == WM_COMMAND) {
+        if (impl__OnCommand_CMFCRibbonBar__MEAAH_K_J_Z(&bar, wp, lp)) return 0;
+    } else if (message == WM_MOUSELEAVE) {
+        impl__OnMouseLeave_CMFCRibbonBar__IEAAXXZ(&bar);
+    } else if (message == WM_LBUTTONDOWN || message == WM_LBUTTONDBLCLK ||
+               message == WM_LBUTTONUP || message == WM_MOUSEMOVE) {
+        const CPoint point(static_cast<short>(LOWORD(lp)), static_cast<short>(HIWORD(lp)));
+        if (message == WM_LBUTTONDOWN)
+            impl__OnLButtonDown_CMFCRibbonBar__IEAAXIVCPoint___Z(&bar, static_cast<UINT>(wp), point);
+        else if (message == WM_LBUTTONDBLCLK)
+            impl__OnLButtonDblClk_CMFCRibbonBar__IEAAXIVCPoint___Z(&bar, static_cast<UINT>(wp), point);
+        else if (message == WM_LBUTTONUP)
+            impl__OnLButtonUp_CMFCRibbonBar__IEAAXIVCPoint___Z(&bar, static_cast<UINT>(wp), point);
+        else
+            impl__OnMouseMove_CMFCRibbonBar__IEAAXIVCPoint___Z(&bar, static_cast<UINT>(wp), point);
+        return 0;
     } else if (message == WM_PAINT || message == WM_PRINTCLIENT) {
         bool hasCombo = false;
         VisitRibbonCombos(bar, [&](CMFCRibbonComboBox&, bool visible) { hasCombo |= visible; });
-        if (hasCombo) {
+        if (hasCombo || bar.m_pMainButton || bar.GetCategoryCount() > 0 ||
+            !rs::State(bar.m_QAToolbar).items.empty() || !rs::State(TabElements(bar)).items.empty()) {
             LayoutRibbonCombos(bar);
             if (message == WM_PAINT) {
                 PAINTSTRUCT paint{};
@@ -337,7 +464,26 @@ extern "C" void* MS_ABI impl___0CMFCRibbonBar__QEAA_H_Z(void* pThis, int bReplac
 }
 // Symbol: ??1CMFCRibbonBar@@UEAA@XZ
 extern "C" void MS_ABI impl___1CMFCRibbonBar__UEAA_XZ(void* pThis) {
-    if(pThis) static_cast<CMFCRibbonBar*>(pThis)->CMFCRibbonBar::~CMFCRibbonBar();
+    auto* bar = reinterpret_cast<CMFCRibbonBar*>(pThis);
+    if (!bar) return;
+
+    std::vector<CMFCRibbonCategory*> ownedCategories;
+    {
+        std::lock_guard<std::mutex> lock(g_ribbonMutex);
+        if (auto it = g_ribbonBars.find(bar); it != g_ribbonBars.end()) {
+            ownedCategories.assign(it->second.ownedCategories.begin(), it->second.ownedCategories.end());
+            g_ribbonBars.erase(it);
+        }
+    }
+
+    for (CMFCRibbonCategory* category : ownedCategories) {
+        if (category) {
+            impl___1CMFCRibbonCategory__UEAA_XZ(category);
+            ::operator delete(category);
+        }
+    }
+
+    bar->CMFCRibbonBar::~CMFCRibbonBar();
 }
 // Symbol: ?AddCategory@CMFCRibbonBar@@QEAAPEAVCMFCRibbonCategory@@PEB_WIIVCSize@@1HPEAUCRuntimeClass@@@Z
 extern "C" CMFCRibbonCategory* MS_ABI impl__AddCategory_CMFCRibbonBar__QEAAPEAVCMFCRibbonCategory__PEB_WIIVCSize__1HPEAUCRuntimeClass___Z(
@@ -351,8 +497,9 @@ extern "C" CMFCRibbonCategory* MS_ABI impl__GetCategory_CMFCRibbonBar__QEBAPEAVC
     const CMFCRibbonBar* pThis, int nIndex) {
     if (!pThis || nIndex < 0) return nullptr;
     std::lock_guard<std::mutex> lock(g_ribbonMutex);
-
-    const auto categories = openmfc::ribbon::Array((const_cast<CMFCRibbonBar*>(pThis))->m_arCategories);
+    auto it = g_ribbonBars.find(const_cast<CMFCRibbonBar*>(pThis));
+    if (it == g_ribbonBars.end()) return nullptr;
+    const auto& categories = it->second.categories;
     if (nIndex >= static_cast<int>(categories.size())) return nullptr;
     return categories[static_cast<size_t>(nIndex)];
 }
@@ -360,71 +507,28 @@ extern "C" CMFCRibbonCategory* MS_ABI impl__GetCategory_CMFCRibbonBar__QEBAPEAVC
 extern "C" int MS_ABI impl__GetCategoryCount_CMFCRibbonBar__QEBAHXZ(const CMFCRibbonBar* pThis) {
     if (!pThis) return 0;
     std::lock_guard<std::mutex> lock(g_ribbonMutex);
-
-    return static_cast<int>(openmfc::ribbon::Array((const_cast<CMFCRibbonBar*>(pThis))->m_arCategories).size());
+    auto it = g_ribbonBars.find(const_cast<CMFCRibbonBar*>(pThis));
+    return (it == g_ribbonBars.end()) ? 0 : static_cast<int>(it->second.categories.size());
 }
 // Symbol: ?SetActiveCategory@CMFCRibbonBar@@UEAAHPEAVCMFCRibbonCategory@@H@Z
-extern "C" int MS_ABI impl__SetActiveCategory_CMFCRibbonBar__UEAAHPEAVCMFCRibbonCategory__H_Z(CMFCRibbonBar* pThis,CMFCRibbonCategory* pCategory,int forceRestore) {
-    // Retail 0xda810.
-    using namespace openmfc::ribbon;
-    if(!pCategory||!pCategory->m_bIsVisible||pCategory==pThis->m_pMainCategory) return FALSE;
-    if(pThis->m_pActiveCategory&&pThis->m_pActiveCategory!=pCategory)
-        impl__SetActive_CMFCRibbonCategory__IEAAXH_Z(pThis->m_pActiveCategory,FALSE);
-    bool found=false;for(auto* category:Array(pThis->m_arCategories)) if(category==pCategory) { found=true;break; }
-    if(!found) return FALSE;
-    auto notify=[&]() {
-        if(auto* frame=impl__GetParentFrame_CWnd__QEBAPEAVCFrameWnd__XZ(pThis))
-            ::SendMessageW(frame->m_hWnd,impl__AFX_WM_ON_CHANGE_RIBBON_CATEGORY__3IA,0,reinterpret_cast<LPARAM>(pThis));
-    };
-    if(pThis->m_dwHideFlags==1&&!forceRestore) {
-        pThis->m_pActiveCategory=pCategory;pCategory->m_bIsActive=TRUE;
-        RECT client{};::GetClientRect(pThis->m_hWnd,reinterpret_cast<RECT*>(&client));
-        client.top=Field<RECT>(pCategory->m_Tab,0xc8).bottom;client.bottom=client.top+Field<int>(pThis,0x3fc);
-        ::MapWindowPoints(pThis->m_hWnd,nullptr,reinterpret_cast<POINT*>(&client),2);
-        CRect floating(client);
-        if(pThis->m_nKeyboardNavLevel<0) impl__NormalizeFloatingRect_CMFCRibbonCategory__AEAAXPEAVCMFCRibbonBar__AEAVCRect___Z(pCategory,pThis,floating);
-        impl__ShowFloating_CMFCRibbonCategory__IEAAXVCRect___Z(pCategory,floating);
-        ::RedrawWindow(pThis->m_hWnd,&Field<RECT>(pCategory->m_Tab,0xc8),nullptr,0x105);notify();return TRUE;
-    }
-    if(pCategory->m_bIsActive) {
-        if(pThis->m_dwHideFlags==1&&forceRestore) {
-            impl__ShowElements_CMFCRibbonCategory__IEAAXH_Z(pCategory,TRUE);::RedrawWindow(pThis->m_hWnd,nullptr,nullptr,0x105);
-        }
-        return TRUE;
-    }
-    pThis->m_pActiveCategory=pCategory;
-    impl__SetActive_CMFCRibbonCategory__IEAAXH_Z(pCategory,TRUE);
-    if(pThis->m_hWnd) {
-        if(pThis->m_dwHideFlags==1&&forceRestore) impl__ShowElements_CMFCRibbonCategory__IEAAXH_Z(pCategory,TRUE);
-        pThis->m_bForceRedraw=TRUE;Call<void>(pThis,0x430);
-    }
-    notify();return TRUE;
+extern "C" int MS_ABI impl__SetActiveCategory_CMFCRibbonBar__UEAAHPEAVCMFCRibbonCategory__H_Z(
+    CMFCRibbonBar* pThis, CMFCRibbonCategory* pCategory, int bForceRestore)
+{
+    return pThis && pThis->SetActiveCategory(pCategory, bForceRestore);
 }
 // Symbol: ?AddToTabs@CMFCRibbonBar@@QEAAXPEAVCMFCRibbonBaseElement@@@Z
 extern "C" void MS_ABI impl__AddToTabs_CMFCRibbonBar__QEAAXPEAVCMFCRibbonBaseElement___Z(
     CMFCRibbonBar* pThis, CMFCRibbonBaseElement* pElement) {
-    // Retail 0xde1d0.
-    openmfc::ribbon_side::CallSetParentRibbonBar(pElement,pThis);
-    openmfc::ribbon::ElementBool(pElement,0x17c)=TRUE;
-    impl__AddButton_CMFCRibbonButtonsGroup__QEAAXPEAVCMFCRibbonBaseElement___Z(reinterpret_cast<CMFCRibbonButtonsGroup*>(pThis->m_TabElements),pElement);
-    int reserved=openmfc::ribbon::Field<int>(pThis,0x410);
-    if(reserved>0) {
-        auto& items=openmfc::ribbon::Field<openmfc::ribbon::ElementArray>(pThis->m_TabElements,0x180);
-        int count=int(items.GetSize());items.RemoveAt(count-1);items.InsertAt(count-reserved-1,pElement);
-    }
+    if (pThis) pThis->AddToTabs(pElement);
 }
 // Symbol: ?SetQuickAccessToolbarOnTop@CMFCRibbonBar@@QEAAXH@Z
 extern "C" void MS_ABI impl__SetQuickAccessToolbarOnTop_CMFCRibbonBar__QEAAXH_Z(CMFCRibbonBar* pThis, int bOnTop) {
-    if (!pThis) return;
-    std::lock_guard<std::mutex> lock(g_ribbonMutex);
-    pThis->m_bQuickAccessToolbarOnTop = (bOnTop != FALSE);
+    if (pThis) pThis->SetQuickAccessToolbarOnTop(bOnTop);
 }
 // Symbol: ?ToggleMimimizeState@CMFCRibbonBar@@QEAAXXZ
-extern "C" void MS_ABI impl__ToggleMimimizeState_CMFCRibbonBar__QEAAXXZ(CMFCRibbonBar* pThis) {
-    // Retail 0xe1ad0.
-    if(!pThis->m_pActiveCategory) return;
-    impl__ShowElements_CMFCRibbonCategory__IEAAXH_Z(pThis->m_pActiveCategory,pThis->m_dwHideFlags==1);
-    ::RedrawWindow(pThis->m_hWnd,nullptr,nullptr,0x105);
+extern "C" void MS_ABI impl__ToggleMimimizeState_CMFCRibbonBar__QEAAXXZ(CMFCRibbonBar* pThis)
+{
+    if (pThis) pThis->ToggleMimimizeState();
 }
 // Symbol: ?GetRuntimeClass@CMFCRibbonBar@@UEBAPEAUCRuntimeClass@@XZ
 extern "C" CRuntimeClass* MS_ABI impl__GetRuntimeClass_CMFCRibbonBar__UEBAPEAUCRuntimeClass__XZ(
@@ -436,10 +540,12 @@ extern "C" CRuntimeClass* MS_ABI impl__GetThisClass_CMFCRibbonBar__SAPEAUCRuntim
     return CMFCRibbonBar::GetThisClass();
 }
 // Symbol: ?FindCategoryIndexByData@CMFCRibbonBar@@QEBAHK@Z
-extern "C" int MS_ABI impl__FindCategoryIndexByData_CMFCRibbonBar__QEBAHK_Z(const CMFCRibbonBar* pThis, unsigned long nData) {
-    // Retail RVA 0xdaaf0: compare the full DWORD_PTR with zero-extended DWORD.
-    for (int i=0; i<pThis->m_arCategories.GetSize(); ++i)
-        if (pThis->m_arCategories[i]->m_dwData == DWORD_PTR(nData)) return i;
+extern "C" int MS_ABI impl__FindCategoryIndexByData_CMFCRibbonBar__QEBAHK_Z(
+    const CMFCRibbonBar* pThis, unsigned int nData) {
+    if (pThis) {
+        for (int i = 0; i < pThis->GetCategoryCount(); ++i)
+            if (OpenMfcCategoryContext(pThis->GetCategory(i)).data == nData) return i;
+    }
     return -1;
 }
 // CMFCRibbonBar::GetCategoryIndex(CMFCRibbonCategory*) -- retail scans
@@ -453,9 +559,10 @@ extern "C" int MS_ABI impl__GetCategoryIndex_CMFCRibbonBar__QEBAHPEAVCMFCRibbonC
     if (!pThis || !pCategory) return -1;
 
     std::lock_guard<std::mutex> lock(RibbonMutex());
+    auto it = RibbonBarStates().find(const_cast<CMFCRibbonBar*>(pThis));
+    if (it == RibbonBarStates().end()) return -1;
 
-
-    const auto categories = openmfc::ribbon::Array((const_cast<CMFCRibbonBar*>(pThis))->m_arCategories);
+    const auto& categories = it->second.categories;
     for (size_t i = 0; i < categories.size(); i++) {
         if (categories[i] == pCategory) {
             return static_cast<int>(i);
@@ -463,327 +570,270 @@ extern "C" int MS_ABI impl__GetCategoryIndex_CMFCRibbonBar__QEBAHPEAVCMFCRibbonC
     }
     return -1;
 }
-// CMFCRibbonBar::GetVisibleCategoryCount() -- retail counts categories whose
-// visibility flag at +0xa8 is non-zero. Every category OpenMFC creates is
-// visible, so this is just the side-table category count.
 // Symbol: ?GetVisibleCategoryCount@CMFCRibbonBar@@QEBAHXZ
 extern "C" int MS_ABI impl__GetVisibleCategoryCount_CMFCRibbonBar__QEBAHXZ(
     const CMFCRibbonBar* pThis) {
-    // Retail 0xdab60.
-    int count=0;
-    for(auto* category:openmfc::ribbon::Array(pThis->m_arCategories)) if(category->m_bIsVisible) ++count;
+    int count = 0;
+    if (pThis)
+        for (int i = 0; i < pThis->GetCategoryCount(); ++i) count += rb::Visible(pThis->GetCategory(i));
     return count;
+}
+namespace {
+bool CategoryVisible(const CMFCRibbonCategory* category) {
+    return rb::Visible(category);
+}
 }
 
 // Symbol: ?GetElementsByID@CMFCRibbonBar@@QEAAXIAEAV?$CArray@PEAVCMFCRibbonBaseElement@@PEAV1@@@@Z
 extern "C" void MS_ABI impl__GetElementsByID_CMFCRibbonBar__QEAAXIAEAV__CArray_PEAVCMFCRibbonBaseElement__PEAV1____Z(
     CMFCRibbonBar* pThis, unsigned int uiCmd,
     CArray<CMFCRibbonBaseElement*, CMFCRibbonBaseElement*>& arElements) {
-    // Retail 0xddee0.
     arElements.RemoveAll();
-    if(pThis->m_pMainCategory) impl__GetElementsByID_CMFCRibbonCategory__QEAAXIAEAV__CArray_PEAVCMFCRibbonBaseElement__PEAV1____Z(pThis->m_pMainCategory,uiCmd,arElements);
-    for(auto* category:openmfc::ribbon::Array(pThis->m_arCategories)) impl__GetElementsByID_CMFCRibbonCategory__QEAAXIAEAV__CArray_PEAVCMFCRibbonBaseElement__PEAV1____Z(category,uiCmd,arElements);
-    for(auto* group:{pThis->m_QAToolbar,pThis->m_TabElements}) openmfc::ribbon_side::CallGetElementsByID(reinterpret_cast<CMFCRibbonBaseElement*>(group),uiCmd,arElements);
+    if (!pThis) return;
+    auto& state = RibbonBarStates()[pThis];
+    if (pThis->m_pMainButton) rs::CallGetElementsByID(pThis->m_pMainButton, uiCmd, arElements);
+    if (state.quickAccessToolbar) rs::CallGetElementsByID(state.quickAccessToolbar, uiCmd, arElements);
+    for (auto* category : state.categories)
+        impl__GetElementsByID_CMFCRibbonCategory__QEAAXIAEAV__CArray_PEAVCMFCRibbonBaseElement__PEAV1____Z(
+            category, uiCmd, arElements);
+    if (pThis->m_pMainCategory)
+        impl__GetElementsByID_CMFCRibbonCategory__QEAAXIAEAV__CArray_PEAVCMFCRibbonBaseElement__PEAV1____Z(
+            pThis->m_pMainCategory, uiCmd, arElements);
+    for (auto* item : state.tabs) if (item) rs::CallGetElementsByID(item, uiCmd, arElements);
 }
-
 // Symbol: ?GetItemIDsList@CMFCRibbonBar@@QEBAXAEAV?$CList@II@@H@Z
-extern "C" void MS_ABI impl__GetItemIDsList_CMFCRibbonBar__QEBAXAEAV__CList_II__H_Z(const CMFCRibbonBar* pThis,CList<UINT,UINT>& ids,int hiddenOnly) {
-    // Retail 0xe1a10.
-    ids.RemoveAll();
-    if(pThis->m_pMainCategory) impl__GetItemIDsList_CMFCRibbonCategory__QEBAXAEAV__CList_II__H_Z(pThis->m_pMainCategory,ids,FALSE);
-    for(auto* category:openmfc::ribbon::Array(pThis->m_arCategories)) impl__GetItemIDsList_CMFCRibbonCategory__QEBAXAEAV__CList_II__H_Z(category,ids,hiddenOnly);
-    if(!hiddenOnly) for(auto* group:{pThis->m_QAToolbar,pThis->m_TabElements}) openmfc::ribbon_side::CallGetItemIDsList(reinterpret_cast<CMFCRibbonBaseElement*>(const_cast<char*>(group)),ids);
+extern "C" void MS_ABI impl__GetItemIDsList_CMFCRibbonBar__QEBAXAEAV__CList_II__H_Z(
+    const CMFCRibbonBar* pThis, CList<UINT, UINT>& lstIDs, int hiddenOnly) {
+    lstIDs.RemoveAll();
+    if (!pThis) return;
+    if (pThis->m_pMainCategory)
+        impl__GetItemIDsList_CMFCRibbonCategory__QEBAXAEAV__CList_II__H_Z(
+            pThis->m_pMainCategory, lstIDs, hiddenOnly);
+    for (auto* category : RibbonBarStates()[pThis].categories)
+        impl__GetItemIDsList_CMFCRibbonCategory__QEBAXAEAV__CList_II__H_Z(category, lstIDs, hiddenOnly);
+    if (!hiddenOnly)
+        for (auto* item : RibbonBarStates()[pThis].tabs) if (item) rs::CallGetItemIDsList(item, lstIDs);
 }
-// Retail mfc140u RVA 0xddb70: tail call to the embedded QAT.
-extern "C" void MS_ABI impl__GetCommands_CMFCRibbonQuickAccessToolBar__IEAAXAEAV__CList_II___Z(void*,void*);
 // Symbol: ?GetQuickAccessCommands@CMFCRibbonBar@@QEAAXAEAV?$CList@II@@@Z
 extern "C" void MS_ABI impl__GetQuickAccessCommands_CMFCRibbonBar__QEAAXAEAV__CList_II___Z(
-    CMFCRibbonBar* bar, CList<UINT, UINT>& commands)
-{
-    impl__GetCommands_CMFCRibbonQuickAccessToolBar__IEAAXAEAV__CList_II___Z(bar->m_QAToolbar,&commands);
+    CMFCRibbonBar* pThis, CList<UINT, UINT>& lstCommands) {
+    if (pThis) impl__GetCommands_CMFCRibbonQuickAccessToolBar__IEAAXAEAV__CList_II___Z(
+        pThis->m_QAToolbar, lstCommands);
 }
-
 // Symbol: ?GetVisibleElements@CMFCRibbonBar@@QEAAXAEAV?$CArray@PEAVCMFCRibbonBaseElement@@PEAV1@@@@Z
 extern "C" void MS_ABI impl__GetVisibleElements_CMFCRibbonBar__QEAAXAEAV__CArray_PEAVCMFCRibbonBaseElement__PEAV1____Z(
     CMFCRibbonBar* pThis,
     CArray<CMFCRibbonBaseElement*, CMFCRibbonBaseElement*>& arElements) {
-    // Retail 0xe44a0.
-    using namespace openmfc::ribbon;
     arElements.RemoveAll();
-    if(pThis->m_pMainButton) openmfc::ribbon_side::CallGetVisibleElements(pThis->m_pMainButton,arElements);
-    openmfc::ribbon_side::CallGetVisibleElements(reinterpret_cast<CMFCRibbonBaseElement*>(pThis->m_QAToolbar),arElements);
-    for(auto* category:Array(pThis->m_arCategories)) if(!::IsRectEmpty(&Field<RECT>(category->m_Tab,0xc8)))
-        openmfc::ribbon_side::CallGetVisibleElements(reinterpret_cast<CMFCRibbonBaseElement*>(category->m_Tab),arElements);
-    openmfc::ribbon_side::CallGetVisibleElements(reinterpret_cast<CMFCRibbonBaseElement*>(pThis->m_TabElements),arElements);
-    if(pThis->m_pActiveCategory&&!(pThis->m_dwHideFlags&1)) impl__GetVisibleElements_CMFCRibbonCategory__QEAAXAEAV__CArray_PEAVCMFCRibbonBaseElement__PEAV1____Z(pThis->m_pActiveCategory,arElements);
+    if (!pThis) return;
+    auto& state = RibbonBarStates()[pThis];
+    if (auto* main = pThis->m_pMainButton) rs::CallGetVisibleElements(main, arElements);
+    if (state.quickAccessToolbar) rs::CallGetVisibleElements(state.quickAccessToolbar, arElements);
+    for (auto* category : state.categories)
+        if (CategoryVisible(category)) rs::CallGetVisibleElements(RibbonCategoryStates()[category].tab.get(), arElements);
+    for (auto* item : state.tabs) if (item) rs::CallGetVisibleElements(item, arElements);
+    if (pThis->m_pActiveCategory && !(pThis->m_dwHideFlags & 1))
+        impl__GetVisibleElements_CMFCRibbonCategory__QEAAXAEAV__CArray_PEAVCMFCRibbonBaseElement__PEAV1____Z(
+            pThis->m_pActiveCategory, arElements);
 }
-// Retail mfc140u RVA 0xe0ff0: find the first caption with the requested context ID.
 // Symbol: ?FindContextCaption@CMFCRibbonBar@@IEBAPEAVCMFCRibbonContextCaption@@I@Z
 extern "C" CMFCRibbonContextCaption* MS_ABI impl__FindContextCaption_CMFCRibbonBar__IEBAPEAVCMFCRibbonContextCaption__I_Z(
-    const CMFCRibbonBar* pThis, unsigned int nID)
-{
-    for (int i = 0; i < static_cast<int>(pThis->m_arContextCaptions.GetSize()); ++i) {
-        auto* caption = pThis->m_arContextCaptions[i];
-        if (caption->m_uiID == nID) return caption;
-    }
-    return nullptr;
+    const CMFCRibbonBar* pThis, unsigned int nID) {
+    return reinterpret_cast<CMFCRibbonContextCaption*>(rb::Caption(pThis, nID));
 }
-// CMFCRibbonBar::GetContextName(unsigned int, CString&) -- retail calls
-// FindContextCaption(nID); if found, copies the caption's CString name
-// (+0xa0) into strName and returns 1, otherwise returns 0. FindContextCaption
-// can never match in this library, so the copy path is unreachable.
-// TODO(clean-room): partially transcribed -- context captions are not
-// modeled.
 // Symbol: ?GetContextName@CMFCRibbonBar@@QEBAHIAEAV?$CStringT@_WV?$StrTraitMFC_DLL@_WV?$ChTraitsCRT@_W@ATL@@@@@ATL@@@Z
 extern "C" int MS_ABI impl__GetContextName_CMFCRibbonBar__QEBAHIAEAV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL___Z(
-    const CMFCRibbonBar* pThis, unsigned int nID, CString& /*strName*/)
-{
-    if (!pThis || nID == 0) return 0;
-
-    CMFCRibbonContextCaption* pCaption =
-        impl__FindContextCaption_CMFCRibbonBar__IEBAPEAVCMFCRibbonContextCaption__I_Z(pThis, nID);
-    if (pCaption != nullptr) {
-        // Retail copies pCaption->m_strText (+0xa0) into strName here.
-        return 1;
-    }
-    return 0;
+    const CMFCRibbonBar* pThis, unsigned int nID, CString& strName) {
+    auto* caption = rb::Caption(pThis, nID);
+    if (!caption) return FALSE;
+    strName = caption->GetText();
+    return TRUE;
 }
 // Symbol: ?GetVisibleContextCaptionCount@CMFCRibbonBar@@QEAAHXZ
 extern "C" int MS_ABI impl__GetVisibleContextCaptionCount_CMFCRibbonBar__QEAAHXZ(
-    CMFCRibbonBar* pThis)
-{
-    // Retail RVA 0xe4710: only suppress repetitions of the last visible ID.
-    UINT last=0; int count=0;
-    for (auto* category : openmfc::ribbon::Array(pThis->m_arCategories))
-        if(category->m_uiContextID && category->m_uiContextID!=last && category->m_bIsVisible) {
-            last=category->m_uiContextID; ++count;
-        }
+    CMFCRibbonBar* pThis) {
+    int count = 0;
+    VisitContexts(pThis, [&](rb::ContextCaption*) { ++count; });
     return count;
 }
-// Retail mfc140u RVA 0xe47f0: append captions for visible context runs;
-// advance lastContext even when no caption exists.
 // Symbol: ?GetVisibleContextCaptions@CMFCRibbonBar@@QEAAXAEAV?$CArray@PEAVCMFCRibbonContextCaption@@PEAV1@@@@Z
 extern "C" void MS_ABI impl__GetVisibleContextCaptions_CMFCRibbonBar__QEAAXAEAV__CArray_PEAVCMFCRibbonContextCaption__PEAV1____Z(
-    CMFCRibbonBar* pThis, CArray<CMFCRibbonContextCaption*, CMFCRibbonContextCaption*>& arCaptions)
-{
-    UINT lastContext = 0;
-    for (int i = 0; i < static_cast<int>(pThis->m_arCategories.GetSize()); ++i) {
-        auto* category = impl__GetCategory_CMFCRibbonBar__QEBAPEAVCMFCRibbonCategory__H_Z(pThis, i);
-        UINT context = category->m_uiContextID;
-        if (!context || context == lastContext || !category->m_bIsVisible) continue;
-        lastContext = context;
-        if (auto* caption = impl__FindContextCaption_CMFCRibbonBar__IEBAPEAVCMFCRibbonContextCaption__I_Z(pThis, context)) arCaptions.Add(caption);
-    }
+    CMFCRibbonBar* pThis,
+    CArray<CMFCRibbonContextCaption*, CMFCRibbonContextCaption*>& arCaptions) {
+    VisitContexts(pThis, [&](rb::ContextCaption* caption) {
+        arCaptions.Add(reinterpret_cast<CMFCRibbonContextCaption*>(caption));
+    });
 }
 // Symbol: ?GetVisibleContextCaptions@CMFCRibbonBar@@QEAAXPEAV?$CArray@HH@@@Z
-extern "C" void MS_ABI impl__GetVisibleContextCaptions_CMFCRibbonBar__QEAAXPEAV__CArray_HH___Z(CMFCRibbonBar* pThis, CArray<int,int>* arIDs) {
-    // Retail RVA 0xe4770: append the visible context runs without clearing.
-    UINT last=0;
-    for (auto* category : openmfc::ribbon::Array(pThis->m_arCategories))
-        if(category->m_uiContextID && category->m_uiContextID!=last && category->m_bIsVisible) {
-            last=category->m_uiContextID; arIDs->Add(int(last));
-        }
+extern "C" void MS_ABI impl__GetVisibleContextCaptions_CMFCRibbonBar__QEAAXPEAV__CArray_HH___Z(
+    CMFCRibbonBar* pThis, CArray<int, int>* arIDs) {
+    if (arIDs) VisitContexts(pThis, [&](rb::ContextCaption* caption) {
+        arIDs->Add(static_cast<int>(caption->id));
+    });
 }
-// CMFCRibbonBar::ForceRecalcLayout() -- retail sets both recalc flags
-// (0x424/0x428), calls CleanUpSizes() on the main category and every
-// category, flips a global layout-recalc flag, sets m_bForceRedraw (0x438)
-// and repaints the caption area. Only the declared flags can be reproduced;
-// CleanUpSizes and the caption repaint are not modeled.
-// TODO(clean-room): partially transcribed -- per-category CleanUpSizes()
-// calls and the caption repaint are not reproduced.
 // Symbol: ?ForceRecalcLayout@CMFCRibbonBar@@QEAAXXZ
 extern "C" void MS_ABI impl__ForceRecalcLayout_CMFCRibbonBar__QEAAXXZ(
-    CMFCRibbonBar* pThis)
-{
+    CMFCRibbonBar* pThis) {
     if (!pThis) return;
-    pThis->m_bRecalcCategoryHeight = TRUE;
-    pThis->m_bRecalcCategoryWidth  = TRUE;
-    pThis->m_bForceRedraw          = TRUE;
+    pThis->m_bRecalcCategoryHeight = pThis->m_bRecalcCategoryWidth = TRUE;
+    if (pThis->m_pMainCategory)
+        impl__CleanUpSizes_CMFCRibbonCategory__IEAAXXZ(pThis->m_pMainCategory);
+    for (auto* category : RibbonBarStates()[pThis].categories)
+        impl__CleanUpSizes_CMFCRibbonCategory__IEAAXXZ(category);
+    impl__Initialize_AFX_GLOBAL_DATA__QEAAXXZ(impl__afxGlobalData__3UAFX_GLOBAL_DATA__A);
+    impl__UpdateFonts_AFX_GLOBAL_DATA__QEAAXXZ(impl__afxGlobalData__3UAFX_GLOBAL_DATA__A);
+    auto* frame = impl__GetParentFrame_CWnd__QEBAPEAVCFrameWnd__XZ(pThis);
+    pThis->m_bForceRedraw = TRUE;
+    impl__RecalcLayout_CMFCRibbonBar__UEAAXXZ(pThis);
+    if (frame && frame->GetSafeHwnd()) {
+        frame->RecalcLayout(TRUE);
+        ::RedrawWindow(frame->GetSafeHwnd(), nullptr, nullptr,
+                       RDW_INVALIDATE | RDW_FRAME | RDW_ALLCHILDREN | RDW_UPDATENOW);
+    }
 }
 // Symbol: ?IsCaptionButtons@CMFCRibbonBar@@QEAAHXZ
 extern "C" int MS_ABI impl__IsCaptionButtons_CMFCRibbonBar__QEAAHXZ(
-    CMFCRibbonBar* pThis)
-{
-    // Retail RVA 0xe4880, embedded buttons at +0xc18, rect at +0xc8.
-    for(int i=0;i<3;++i)
-        if(::IsRectEmpty(&openmfc::ribbon::ElementBounds(pThis->m_CaptionButtons+i*0x278))) return FALSE;
-    return TRUE;
+    CMFCRibbonBar* pThis) {
+    if (pThis) {
+        for (auto& button : rb::Buttons(pThis).items)
+            if (!::IsRectEmpty(&rs::State(&button).rect)) return TRUE;
+    }
+    return FALSE;
 }
 // Symbol: ?FindNearest@CMFCRibbonBar@@KAPEAVCMFCRibbonBaseElement@@VCPoint@@AEBV?$CArray@PEAVCMFCRibbonBaseElement@@PEAV1@@@@Z
-extern "C" CMFCRibbonBaseElement* MS_ABI impl__FindNearest_CMFCRibbonBar__KAPEAVCMFCRibbonBaseElement__VCPoint__AEBV__CArray_PEAVCMFCRibbonBaseElement__PEAV1____Z(CPoint point, const CArray<CMFCRibbonBaseElement*,CMFCRibbonBaseElement*>& ar) {
-    // Retail RVA 0xe3d50: the first containing rectangle wins.
-    for(auto* element : openmfc::ribbon::Array(ar))
-        if(::PtInRect(&openmfc::ribbon::ElementBounds(element),POINT{point.x,point.y})) return element;
+extern "C" CMFCRibbonBaseElement* MS_ABI impl__FindNearest_CMFCRibbonBar__KAPEAVCMFCRibbonBaseElement__VCPoint__AEBV__CArray_PEAVCMFCRibbonBaseElement__PEAV1____Z(
+    CPoint point,
+    const CArray<CMFCRibbonBaseElement*, CMFCRibbonBaseElement*>& ar) {
+    // mfc140u RVA 0xe3d50 returns the first rectangle containing the point.
+    for (INT_PTR i = 0; i < ar.GetCount(); ++i) {
+        RECT bounds = rs::Rect(ar[i]);
+        if (ar[i] && ::PtInRect(&bounds, point)) return ar[i];
+    }
     return nullptr;
 }
-
 // Symbol: ?FindNextFocusedElement@CMFCRibbonBar@@KAPEAVCMFCRibbonBaseElement@@HAEBV?$CArray@PEAVCMFCRibbonBaseElement@@PEAV1@@@VCRect@@PEAV2@HHAEAH@Z
 extern "C" CMFCRibbonBaseElement* MS_ABI impl__FindNextFocusedElement_CMFCRibbonBar__KAPEAVCMFCRibbonBaseElement__HAEBV__CArray_PEAVCMFCRibbonBaseElement__PEAV1___VCRect__PEAV2_HHAEAH_Z(
- int nCmd,const CArray<CMFCRibbonBaseElement*,CMFCRibbonBaseElement*>& ar,CRect rect,CMFCRibbonBaseElement* pFrom,int nDir,int nDir2,int& nIndex) {
-    // Retail 0xe3db0: Tab follows array order; arrows search strips of geometry.
-    using namespace openmfc::ribbon;
-    nIndex=0;int origin=-1;
-    for(int i=0;i<ar.GetSize();++i) if(ar[i]==pFrom) {origin=i;break;}
-    if(origin<0) return nullptr;
-    auto edge=[&](bool forward)->bool {
-      if(forward) {if(nDir2) nIndex=1;else if(nDir) nIndex=-2;}
-      else {if(nDir) nIndex=-1;else if(nDir2) nIndex=2;}
-      return nIndex!=0;
-    };
-    if(nCmd==VK_TAB) {
-      bool reverse=::GetAsyncKeyState(VK_SHIFT)<0,tab=openmfc::ribbon_side::IsKindOf(pFrom,"CMFCRibbonTab");
-      int i=origin;
-      for(;;) {
-        i+=reverse?-1:1;
-        if(i<0||i>=ar.GetSize()) {if(edge(!reverse)) return nullptr;i=reverse?int(ar.GetSize())-1:0;}
-        if(i==origin) return nullptr;
-        auto* e=ar[i];
-        if(tab&&openmfc::ribbon_side::IsKindOf(e,"CMFCRibbonTab")) continue;
-        if(ElementTest(e,0x248)&&!::IsRectEmpty(&ElementBounds(e))) return e;
-      }
-    }
-    if(!IsCompactElement(pFrom)&&Call<BOOL>(pFrom,0x2d0)) return nullptr;
-    RECT source=ElementBounds(pFrom);
-    auto hit=[&](int x,int y)->CMFCRibbonBaseElement* {POINT point{x,y};for(auto* e:Array(ar)) if(::PtInRect(&ElementBounds(e),point)) return e;return nullptr;};
-    if(nCmd==VK_UP||nCmd==VK_DOWN) {
-      int center=(source.left+source.right)/2,step=nCmd==VK_DOWN?5:-5;
-      for(int spread=0;center-5*spread>=rect.left||center+5*spread<=rect.right;++spread) {
-        int left=center-5*spread,right=center+5*spread;
-        for(int y=nCmd==VK_DOWN?source.bottom+1:source.top-1;nCmd==VK_DOWN?y<=rect.bottom:y>=rect.top;y+=step) {
-          auto* e=hit(left,y);if(!e) e=hit(right,y);
-          if(e&&ElementTest(e,0x248)) return e;
+    int key, const RibbonElementArray& elements, CRect bounds, CMFCRibbonBaseElement* focused,
+    BOOL canScrollLeft, BOOL canScrollRight, int& scroll) {
+    scroll = 0;
+    const int count = static_cast<int>(elements.GetCount());
+    int index = -1;
+    for (int i = 0; i < count; ++i) if (elements[i] == focused) { index = i; break; }
+    if (key == VK_TAB || key == VK_HOME || key == VK_END || index < 0) {
+        const bool backwards = key == VK_END || (key == VK_TAB && (::GetKeyState(VK_SHIFT) < 0));
+        if (key != VK_TAB || index < 0) index = backwards ? count : -1;
+        for (int i = 0; i < count; ++i) {
+            index = (index + (backwards ? -1 : 1) + count) % count;
+            if (CanFocus(elements[index])) return elements[index];
         }
-      }
-      return nullptr;
+        return nullptr;
     }
-    if(nCmd!=VK_LEFT&&nCmd!=VK_RIGHT) return nullptr;
-    int x=nCmd==VK_RIGHT?source.right+1:source.left-6,step=nCmd==VK_RIGHT?5:-5;
-    for(;;x+=step) {
-      if(x<rect.left||x>rect.right) {if(edge(nCmd==VK_RIGHT)) return nullptr;x=nCmd==VK_RIGHT?rect.left:rect.right;}
-      if(x>=source.left&&x<=source.right) return nullptr;
-      RECT strip{x,source.top,x+5,source.bottom};
-      if((!ElementBool(pFrom,0x12c)&&!ElementBool(pFrom,0x130))||ElementTest(pFrom,0x298))
-        ::InflateRect(&strip,0,-(source.bottom-source.top)/3);
-      RECT overlap;
-      for(auto* e:Array(ar)) if(ElementTest(e,0x248)&&::IntersectRect(&overlap,&ElementBounds(e),&strip)) return e;
+    const bool horizontal = key == VK_LEFT || key == VK_RIGHT;
+    if (!horizontal && key != VK_UP && key != VK_DOWN) return nullptr;
+    const int direction = key == VK_LEFT || key == VK_UP ? -1 : 1;
+    const CRect source(rs::Rect(focused));
+    const auto origin = source.CenterPoint();
+    CMFCRibbonBaseElement* nearest = nullptr;
+    long long best = LLONG_MAX;
+    for (int i = 0; i < count; ++i) {
+        if (i == index || !CanFocus(elements[i])) continue;
+        const CRect candidate(rs::Rect(elements[i]));
+        const auto center = candidate.CenterPoint();
+        const int distance = direction * (horizontal ? center.x - origin.x : center.y - origin.y);
+        if (distance <= 0) continue;
+        const int gap = horizontal
+            ? (std::max)(source.top - candidate.bottom, candidate.top - source.bottom)
+            : (std::max)(source.left - candidate.right, candidate.left - source.right);
+        const int offAxis = abs(horizontal ? center.y - origin.y : center.x - origin.x);
+        const long long score = static_cast<long long>((std::max)(0, gap)) *
+            (abs(bounds.Width()) + abs(bounds.Height()) + 1) + distance + offAxis;
+        if (score < best) { best = score; nearest = elements[i]; }
     }
+    if (!nearest && horizontal && (direction < 0 ? canScrollLeft : canScrollRight)) scroll = direction;
+    return nearest;
 }
-
 // Symbol: ?HitTest@CMFCRibbonBar@@UEAAPEAVCMFCRibbonBaseElement@@VCPoint@@HH@Z
-extern "C" CMFCRibbonBaseElement* MS_ABI impl__HitTest_CMFCRibbonBar__UEAAPEAVCMFCRibbonBaseElement__VCPoint__HH_Z(CMFCRibbonBar* pThis,CPoint point,int bCheckActiveCategory,int bCheckPanelCaption) {
-    // Retail 0xdd7b0.
-    using namespace openmfc::ribbon;POINT pt{point.x,point.y};
-    if(pThis->m_pMainButton) {
-      RECT bounds=ElementBounds(pThis->m_pMainButton);if(!pThis->m_bWindows7Look) bounds.left=bounds.top=0;
-      if(::PtInRect(&bounds,pt)) return pThis->m_pMainButton;
-    }
-    if(auto* hit=Call<CMFCRibbonBaseElement*>(pThis->m_QAToolbar,0x268,point)) return hit;
-    if(auto* hit=Call<CMFCRibbonBaseElement*>(pThis->m_TabElements,0x268,point)) return IsCompactElement(hit)?hit:Call<CMFCRibbonBaseElement*>(hit,0x268,point);
-    for(int i=0;i<3;++i) {
-      auto* button=reinterpret_cast<CMFCRibbonBaseElement*>(reinterpret_cast<char*>(pThis)+0xc18+i*0x278);
-      if(::PtInRect(&ElementBounds(button),pt)) return button;
-    }
-    for(auto* caption:Array(pThis->m_arContextCaptions)) if(::PtInRect(&ElementBounds(caption),pt)) return reinterpret_cast<CMFCRibbonBaseElement*>(caption);
-    for(auto* category:Array(pThis->m_arCategories)) if(::PtInRect(&Field<RECT>(category->m_Tab,0xc8),pt)) return reinterpret_cast<CMFCRibbonBaseElement*>(category->m_Tab);
-    if(bCheckActiveCategory&&pThis->m_pActiveCategory&&!(pThis->m_dwHideFlags&1)) return impl__HitTest_CMFCRibbonCategory__QEBAPEAVCMFCRibbonBaseElement__VCPoint__H_Z(pThis->m_pActiveCategory,point,bCheckPanelCaption);
-    return nullptr;
+extern "C" CMFCRibbonBaseElement* MS_ABI impl__HitTest_CMFCRibbonBar__UEAAPEAVCMFCRibbonBaseElement__VCPoint__HH_Z(
+    CMFCRibbonBar* pThis, CPoint point, int checkCategory, int checkCaption) {
+    if (!pThis) return nullptr;
+    if (pThis->m_dwHideFlags & 2) return nullptr;
+    if (pThis->m_bRecalcCategoryWidth && pThis->m_hWnd) LayoutRibbonCombos(*pThis);
+    if (pThis->m_pMainButton && ::PtInRect(&rs::State(pThis->m_pMainButton).rect, point))
+        return pThis->m_pMainButton;
+    if (auto* command = OpenMfcHitQuickAccess(*pThis, point)) return command;
+    if (auto* caption = HitCaption(*pThis, point)) return caption;
+    if (auto* tab = rs::HitTab(*pThis, point)) return tab;
+    for (auto* item : RibbonBarStates()[pThis].tabs)
+        if (item && ::PtInRect(&rs::State(item).rect, point)) return item;
+    if (!checkCategory || !pThis->m_pActiveCategory || (pThis->m_dwHideFlags & 1)) return nullptr;
+    return impl__HitTest_CMFCRibbonCategory__QEBAPEAVCMFCRibbonBaseElement__VCPoint__H_Z(
+        pThis->m_pActiveCategory, point, checkCaption);
 }
-
 // Symbol: ?GetDroppedDown@CMFCRibbonBar@@UEAAPEAVCMFCRibbonBaseElement@@XZ
 extern "C" CMFCRibbonBaseElement* MS_ABI impl__GetDroppedDown_CMFCRibbonBar__UEAAPEAVCMFCRibbonBaseElement__XZ(
     CMFCRibbonBar* pThis) {
-    // Retail 0xe1040.
-    using namespace openmfc::ribbon;
-    if(pThis->m_pMainButton&&openmfc::ribbon_side::CallGetDroppedDown(pThis->m_pMainButton)) return pThis->m_pMainButton;
-    for(auto* group:{pThis->m_QAToolbar,pThis->m_TabElements}) if(auto* item=Call<CMFCRibbonBaseElement*>(group,0x398)) return item;
-    if(!pThis->m_pActiveCategory) return nullptr;
-    auto* tab=reinterpret_cast<CMFCRibbonBaseElement*>(pThis->m_pActiveCategory->m_Tab);
-    if((pThis->m_dwHideFlags&1)&&openmfc::ribbon_side::CallGetDroppedDown(tab)) return openmfc::ribbon_side::CallGetDroppedDown(tab);
+    if (!pThis) return nullptr;
+    auto& state = RibbonBarStates()[pThis];
+    CMFCRibbonComboBox* dropped = nullptr;
+    VisitRibbonCombos(*pThis, [&](CMFCRibbonComboBox& combo, bool) {
+        if (combo.m_openList) dropped = &combo;
+    });
+    if (dropped) return dropped;
+    if (pThis->m_pMainButton)
+        if (auto* match = rs::CallGetDroppedDown(pThis->m_pMainButton)) return match;
+    if (state.quickAccessToolbar)
+        if (auto* match = rs::CallGetDroppedDown(state.quickAccessToolbar)) return match;
+    for (auto* item : state.tabs)
+        if (item) if (auto* match = rs::CallGetDroppedDown(item)) return match;
+    for (auto* category : state.categories)
+        if (auto* tab = RibbonCategoryStates()[category].tab.get())
+            if (auto* match = rs::CallGetDroppedDown(tab)) return match;
     return impl__GetDroppedDown_CMFCRibbonCategory__QEAAPEAVCMFCRibbonBaseElement__XZ(pThis->m_pActiveCategory);
 }
-
 // Symbol: ?GetFocused@CMFCRibbonBar@@UEAAPEAVCMFCRibbonBaseElement@@XZ
 extern "C" CMFCRibbonBaseElement* MS_ABI impl__GetFocused_CMFCRibbonBar__UEAAPEAVCMFCRibbonBaseElement__XZ(
     CMFCRibbonBar* pThis) {
-    // Retail 0xe4350.
-    using namespace openmfc::ribbon;
-    if(pThis->m_pMainButton&&ElementTest(pThis->m_pMainButton,0x1b8)) return pThis->m_pMainButton;
-    for(auto* group:{pThis->m_QAToolbar,pThis->m_TabElements}) if(auto* item=Call<CMFCRibbonBaseElement*>(group,0x3a8)) return item;
-    if(pThis->m_pActiveCategory) {
-      auto* tab=reinterpret_cast<CMFCRibbonBaseElement*>(pThis->m_pActiveCategory->m_Tab);
-      if(ElementTest(tab,0x1b8)) return tab;
-      if(!(pThis->m_dwHideFlags&1)) return impl__GetFocused_CMFCRibbonCategory__QEAAPEAVCMFCRibbonBaseElement__XZ(pThis->m_pActiveCategory);
-    }
-    for(auto* category:Array(pThis->m_arCategories)) {auto* tab=reinterpret_cast<CMFCRibbonBaseElement*>(category->m_Tab);if(ElementTest(tab,0x1b8)) return tab;}
-    return nullptr;
+    if (!pThis) return nullptr;
+    auto& state = RibbonBarStates()[pThis];
+    if (pThis->m_pMainButton)
+        if (auto* match = rs::CallGetFocused(pThis->m_pMainButton)) return match;
+    if (state.quickAccessToolbar)
+        if (auto* match = rs::CallGetFocused(state.quickAccessToolbar)) return match;
+    for (auto* item : state.tabs)
+        if (item) if (auto* match = rs::CallGetFocused(item)) return match;
+    for (auto* category : state.categories)
+        if (auto* tab = RibbonCategoryStates()[category].tab.get())
+            if (auto* match = rs::CallGetFocused(tab)) return match;
+    return impl__GetFocused_CMFCRibbonCategory__QEAAPEAVCMFCRibbonBaseElement__XZ(pThis->m_pActiveCategory);
 }
 // Symbol: ?NavigateRibbon@CMFCRibbonBar@@IEAAHH@Z
-extern "C" int MS_ABI impl__NavigateRibbon_CMFCRibbonBar__IEAAHH_Z(CMFCRibbonBar* pThis, int key) {
-    // Retail RVA 0xe3830.
-    using namespace openmfc::ribbon;
-    DWORD hidden=pThis->m_dwHideFlags;
-    if(Call<CMFCRibbonBaseElement*>(pThis,0x678) || key==VK_ESCAPE) return FALSE;
-    auto* from=Call<CMFCRibbonBaseElement*>(pThis,0x680);
-    if(!from) return FALSE;
-    impl__HideKeyTips_CMFCRibbonBar__QEAAXXZ(pThis);
-    impl__RemoveAllKeys_CMFCRibbonBar__IEAAXXZ(pThis);
-    pThis->m_nCurrKeyChar=0; pThis->m_nKeyboardNavLevel=-1;
-    pThis->m_pKeyboardNavLevelParent=pThis->m_pKeyboardNavLevelCurrent=nullptr;
-    auto clearFocus=[&]() {
-        ElementBool(from,0x13c)=ElementBool(from,0x140)=FALSE;
-        NativeElementCallback(from,0x458,FALSE); RibbonRedrawElement(from);
-    };
-    auto focus=[&](CMFCRibbonBaseElement* element) {
-        ElementBool(element,0x140)=TRUE;
-        NativeElementCallback(element,0x458,TRUE); RibbonRedrawElement(element);
-    };
-    if(from==pThis->m_pMainButton) {
-        if(key==VK_RETURN||key==VK_SPACE||key==VK_DOWN) { Call<BOOL>(from,0x3c8,FALSE); return TRUE; }
-        if(key==VK_UP) return TRUE;
-        if(key==VK_RIGHT && pThis->m_pActiveCategory) {
-            clearFocus(); focus(reinterpret_cast<CMFCRibbonBaseElement*>(pThis->m_pActiveCategory->m_Tab)); return TRUE;
-        }
+extern "C" int MS_ABI impl__NavigateRibbon_CMFCRibbonBar__IEAAHH_Z(
+    CMFCRibbonBar* pThis, int nChar) {
+    if (!pThis) return FALSE;
+    auto* focused = impl__GetFocused_CMFCRibbonBar__UEAAPEAVCMFCRibbonBaseElement__XZ(pThis);
+    if (nChar == VK_RETURN || nChar == VK_SPACE) {
+        if (!focused) return FALSE;
+        if (InvokeKey(focused, FALSE)) impl__DeactivateKeyboardFocus_CMFCRibbonBar__QEAAXH_Z(pThis, TRUE);
+        return TRUE;
     }
-    if(key==VK_RETURN||key==VK_SPACE) { Call<BOOL>(from,0x3c8,FALSE); return TRUE; }
-    BOOL minimized=(hidden&1)!=0;
-    if(key==VK_DOWN) {
-        if(openmfc::ribbon_side::IsKindOf(from,"CMFCRibbonTab") && pThis->m_pActiveCategory && !minimized) {
-            if(auto* first=impl__GetFirstVisibleElement_CMFCRibbonCategory__QEBAPEAVCMFCRibbonBaseElement__XZ(pThis->m_pActiveCategory)) {
-                clearFocus(); focus(first); return TRUE;
-            }
-        }
-    } else if(key!=VK_TAB && key!=VK_LEFT && key!=VK_UP && key!=VK_RIGHT) return FALSE;
-    ElementArray elements;
-    impl__GetVisibleElements_CMFCRibbonBar__QEAAXAEAV__CArray_PEAVCMFCRibbonBaseElement__PEAV1____Z(pThis,elements);
-    CRect client; ::GetClientRect(pThis->m_hWnd,reinterpret_cast<RECT*>(&client));
-    BOOL left=FALSE,right=FALSE;
-    if(pThis->m_pActiveCategory) {
-        left=!::IsRectEmpty(&Field<RECT>(pThis->m_pActiveCategory,0x330));
-        right=!::IsRectEmpty(&Field<RECT>(pThis->m_pActiveCategory,0x5a8));
+    if (nChar != VK_TAB && nChar != VK_HOME && nChar != VK_END && nChar != VK_LEFT &&
+        nChar != VK_RIGHT && nChar != VK_UP && nChar != VK_DOWN) return FALSE;
+    RibbonElementArray elements;
+    impl__GetVisibleElements_CMFCRibbonBar__QEAAXAEAV__CArray_PEAVCMFCRibbonBaseElement__PEAV1____Z(
+        pThis, elements);
+    RECT client{};
+    ::GetClientRect(pThis->GetSafeHwnd(), &client);
+    int scroll = 0;
+    auto* next = impl__FindNextFocusedElement_CMFCRibbonBar__KAPEAVCMFCRibbonBaseElement__HAEBV__CArray_PEAVCMFCRibbonBaseElement__PEAV1___VCRect__PEAV2_HHAEAH_Z(
+        nChar, elements, CRect(client), focused, TRUE, TRUE, scroll);
+    if (!next) return scroll && pThis->m_pActiveCategory &&
+        impl__OnScrollHorz_CMFCRibbonCategory__UEAAHHH_Z(pThis->m_pActiveCategory, scroll < 0, 0);
+    if (focused && focused != next) {
+        rs::Focus(focused, FALSE);
+        rs::Highlight(focused, FALSE);
     }
-    int edge=0;
-    auto* next=impl__FindNextFocusedElement_CMFCRibbonBar__KAPEAVCMFCRibbonBaseElement__HAEBV__CArray_PEAVCMFCRibbonBaseElement__PEAV1___VCRect__PEAV2_HHAEAH_Z(key,elements,client,from,left,right,edge);
-    if(edge && pThis->m_pActiveCategory) {
-        if(edge==-2) next=impl__GetFirstVisibleElement_CMFCRibbonCategory__QEBAPEAVCMFCRibbonBaseElement__XZ(pThis->m_pActiveCategory);
-        else if(edge==2) next=impl__GetLastVisibleElement_CMFCRibbonCategory__QEBAPEAVCMFCRibbonBaseElement__XZ(pThis->m_pActiveCategory);
-        else if(edge==-1 || edge==1) Call<BOOL>(pThis->m_pActiveCategory,0x1d0,edge<0,0);
-    }
-    if(next && next!=from) {
-        if(key==VK_UP && Call<void*>(next,0x270)!=Call<void*>(from,0x270) &&
-           !openmfc::ribbon_side::IsKindOf(next,"CMFCRibbonTab") && pThis->m_pActiveCategory)
-            next=reinterpret_cast<CMFCRibbonBaseElement*>(pThis->m_pActiveCategory->m_Tab);
-        clearFocus();
-        if(openmfc::ribbon_side::IsKindOf(next,"CMFCRibbonTab") && !minimized) {
-            if(openmfc::ribbon_side::IsKindOf(from,"CMFCRibbonTab") && (key==VK_LEFT||key==VK_RIGHT)) {
-                Call<BOOL>(pThis,0x668,Field<CMFCRibbonCategory*>(next,0xe0),FALSE);
-                ElementBool(next,0x140)=TRUE;
-            } else if(pThis->m_pActiveCategory) {
-                next=reinterpret_cast<CMFCRibbonBaseElement*>(pThis->m_pActiveCategory->m_Tab);
-                ElementBool(next,0x140)=TRUE; NativeElementCallback(next,0x458,TRUE);
-            }
-            RibbonRedrawElement(next);
-        } else focus(next);
-    }
+    rs::State(next).bIsFocused = rs::State(next).bIsHighlighted = TRUE;
+    if (pThis->GetSafeHwnd()) ::InvalidateRect(pThis->GetSafeHwnd(), nullptr, FALSE);
     return TRUE;
 }
 // CMFCRibbonBar::OnBeforeProcessKey(int&) -- retail stores
@@ -799,60 +849,91 @@ extern "C" void MS_ABI impl__OnBeforeProcessKey_CMFCRibbonBar__MEAAXAEAH_Z(
 }
 // Symbol: ?HideKeyTips@CMFCRibbonBar@@QEAAXXZ
 extern "C" void MS_ABI impl__HideKeyTips_CMFCRibbonBar__QEAAXXZ(
-    CMFCRibbonBar* pThis)
-{
-    // Retail RVA 0xe3440.
-    for(int i=0;i<pThis->m_arKeyElements.GetSize();++i)
-        impl__Hide_CMFCRibbonKeyTip__QEAAXXZ(pThis->m_arKeyElements[i]);
+    CMFCRibbonBar* pThis) {
+    if (!pThis) return;
+    auto& tips = KeyTips(pThis);
+    for (INT_PTR i = 0; i < tips.GetCount(); ++i)
+        impl__Hide_CMFCRibbonKeyTip__QEAAXXZ(tips[i]);
 }
-// Symbol: ?HideAllContextCategories@CMFCRibbonBar@@QEAAHXZ
-extern "C" int MS_ABI impl__HideAllContextCategories_CMFCRibbonBar__QEAAHXZ(
-    CMFCRibbonBar* pThis)
-{
-    // Retail RVA 0xdae00: return a change flag, not a count.
-    using namespace openmfc::ribbon;
-    BOOL changed=FALSE, activeHidden=FALSE;
-    for(auto* category : Array(pThis->m_arCategories)) if(category->m_uiContextID) {
-        if(category->m_bIsVisible) changed=TRUE;
-        category->m_bIsActive=category->m_bIsVisible=FALSE;
-        if(category==pThis->m_pActiveCategory) {
-            activeHidden=TRUE;
-            for(auto* panel : Array(category->m_arPanels)) Call<void>(panel,0x218,FALSE);
+namespace {
+BOOL ChangeContexts(CMFCRibbonBar* bar, UINT id, BOOL show) {
+    if (!bar) return FALSE;
+    BOOL changed = FALSE;
+    CMFCRibbonCategory* firstVisible = nullptr;
+    for (int i = 0; i < bar->GetCategoryCount(); ++i) {
+        auto* category = bar->GetCategory(i);
+        const UINT context = OpenMfcCategoryContext(category).id;
+        if (context && (id == 0 || context == id)) {
+            if (rb::Visible(category) != (show != FALSE)) changed = TRUE;
+            ShowTab(category, show);
         }
+        if (!firstVisible && rb::Visible(category)) firstVisible = category;
     }
-    if(activeHidden) {
-        for(auto* category : Array(pThis->m_arCategories)) if(category->m_bIsVisible) {
-            if(pThis->m_dwHideFlags&1) { pThis->m_pActiveCategory=category; category->m_bIsActive=TRUE; }
-            else Call<BOOL>(pThis,0x668,category,FALSE);
-            return changed;
-        }
-        pThis->m_pActiveCategory=nullptr;
+    if (bar->m_pActiveCategory && !rb::Visible(bar->m_pActiveCategory))
+        bar->SetActiveCategory(firstVisible, FALSE);
+    else if (changed && bar->GetSafeHwnd()) {
+        LayoutRibbonCombos(*bar);
+        ::InvalidateRect(bar->GetSafeHwnd(), nullptr, TRUE);
     }
     return changed;
 }
-// Symbol: ?LoadFromBuffer@CMFCRibbonBar@@UEAAHPEB_W@Z
-extern "C" int MS_ABI impl__LoadFromBuffer_CMFCRibbonBar__UEAAHPEB_W_Z(CMFCRibbonBar* pThis, const wchar_t* buffer) {
-    // Retail RVA 0xd9bb0: loader and constructor own no info storage.
-    RibbonInfoScope info;
-    RibbonLoaderScope loader(info.data);
-    BOOL loaded=impl__LoadFromBuffer_CMFCRibbonInfoLoader__UEAAHPEB_W_Z(loader.data,buffer);
-    if(loaded) {
-        RibbonConstructorScope builder(info.data);
-        impl__ConstructRibbonBar_CMFCRibbonConstructor__UEBAXAEAVCMFCRibbonBar___Z(builder.data,pThis);
+}
+
+// Symbol: ?HideAllContextCategories@CMFCRibbonBar@@QEAAHXZ
+extern "C" int MS_ABI impl__HideAllContextCategories_CMFCRibbonBar__QEAAHXZ(
+    CMFCRibbonBar* pThis) {
+    return ChangeContexts(pThis, 0, FALSE);
+}
+extern "C" {
+void* MS_ABI impl___0CMFCRibbonInfo__QEAA_XZ(void*);
+void MS_ABI impl___1CMFCRibbonInfo__UEAA_XZ(void*);
+void* MS_ABI impl___0CMFCRibbonInfoLoader__QEAA_AEAVCMFCRibbonInfo___Z(void*, void*);
+void MS_ABI impl___1CMFCRibbonInfoLoader__UEAA_XZ(void*);
+int MS_ABI impl__LoadFromBuffer_CMFCRibbonInfoLoader__UEAAHPEB_W_Z(void*, LPCWSTR);
+int MS_ABI impl__Load_CMFCRibbonInfoLoader__QEAAHPEB_W0PEAUHINSTANCE_____Z(
+    void*, LPCWSTR, LPCWSTR, void*);
+int MS_ABI impl__Write_CMFCRibbonInfo__UEAAHPEAPEAEAEAI_Z(void*, BYTE**, UINT*);
+void MS_ABI impl___3_YAXPEAX_Z(void*);
+}
+
+namespace {
+struct RibbonDocument {
+    using ModelType = openmfc::ribbon_info::RI_CMFCRibbonInfo;
+    alignas(ModelType) BYTE info[sizeof(ModelType)];
+    alignas(8) BYTE loader[0x18];
+
+    RibbonDocument() {
+        impl___0CMFCRibbonInfo__QEAA_XZ(info);
+        impl___0CMFCRibbonInfoLoader__QEAA_AEAVCMFCRibbonInfo___Z(loader, info);
     }
-    return loaded?TRUE:FALSE;
+    ~RibbonDocument() {
+        impl___1CMFCRibbonInfoLoader__UEAA_XZ(loader);
+        impl___1CMFCRibbonInfo__UEAA_XZ(info);
+    }
+    ModelType& Model() { return *reinterpret_cast<ModelType*>(info); }
+};
+} // namespace
+
+
+// Symbol: ?LoadFromBuffer@CMFCRibbonBar@@UEAAHPEB_W@Z
+extern "C" int MS_ABI impl__LoadFromBuffer_CMFCRibbonBar__UEAAHPEB_W_Z(
+    CMFCRibbonBar* pThis, const wchar_t* lpszBuffer) {
+    if (!pThis || !lpszBuffer) return FALSE;
+    RibbonDocument document;
+    if (!impl__LoadFromBuffer_CMFCRibbonInfoLoader__UEAAHPEB_W_Z(document.loader, lpszBuffer)) return FALSE;
+    openmfc::ribbon_info::Construct(*pThis, document.Model());
+    return TRUE;
 }
 // Symbol: ?LoadFromResource@CMFCRibbonBar@@UEAAHPEB_W0PEAUHINSTANCE__@@@Z
-extern "C" int MS_ABI impl__LoadFromResource_CMFCRibbonBar__UEAAHPEB_W0PEAUHINSTANCE_____Z(CMFCRibbonBar* pThis, const wchar_t* name, const wchar_t* type, HINSTANCE instance) {
-    // Retail RVA 0xd9ad0.
-    RibbonInfoScope info;
-    RibbonLoaderScope loader(info.data);
-    BOOL loaded=impl__Load_CMFCRibbonInfoLoader__QEAAHPEB_W0PEAUHINSTANCE_____Z(loader.data,name,type,instance);
-    if(loaded) {
-        RibbonConstructorScope builder(info.data);
-        impl__ConstructRibbonBar_CMFCRibbonConstructor__UEBAXAEAVCMFCRibbonBar___Z(builder.data,pThis);
-    }
-    return loaded?TRUE:FALSE;
+extern "C" int MS_ABI impl__LoadFromResource_CMFCRibbonBar__UEAAHPEB_W0PEAUHINSTANCE_____Z(
+    CMFCRibbonBar* pThis, const wchar_t* lpszResourceName,
+    const wchar_t* lpszResourceType, HINSTANCE hResource) {
+    if (!pThis || !lpszResourceName || !lpszResourceType) return FALSE;
+    RibbonDocument document;
+    if (!impl__Load_CMFCRibbonInfoLoader__QEAAHPEB_W0PEAUHINSTANCE_____Z(
+            document.loader, lpszResourceName, lpszResourceType, hResource)) return FALSE;
+    openmfc::ribbon_info::Construct(*pThis, document.Model());
+    return TRUE;
 }
 // CMFCRibbonBar::LoadFromResource(unsigned int, const wchar_t*,
 // HINSTANCE) -- retail tail-calls the resource-name overload, truncating the
@@ -863,79 +944,376 @@ extern "C" int MS_ABI impl__LoadFromResource_CMFCRibbonBar__UEAAHIPEB_WPEAUHINST
     HINSTANCE hResource)
 {
     if (!pThis) return 0;
-    return openmfc::ribbon::Slot<decltype(&impl__LoadFromResource_CMFCRibbonBar__UEAAHPEB_W0PEAUHINSTANCE_____Z)>(pThis,0x650)(pThis, MAKEINTRESOURCEW(static_cast<WORD>(nResID)), lpszResourceType, hResource);
+    return impl__LoadFromResource_CMFCRibbonBar__UEAAHPEB_W0PEAUHINSTANCE_____Z(
+        pThis, MAKEINTRESOURCEW(static_cast<WORD>(nResID)), lpszResourceType, hResource);
 }
+extern "C" int MS_ABI impl__LoadState_CBasePane__UEAAHPEB_WHI_Z(CBasePane*, LPCWSTR, int, UINT);
+extern "C" int MS_ABI impl__SaveState_CBasePane__UEAAHPEB_WHI_Z(CBasePane*, LPCWSTR, int, UINT);
+extern "C" CString* MS_ABI impl__AFXGetRegPath__YA_AV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL__PEB_W0_Z(
+    CString*, LPCWSTR, LPCWSTR);
+
+namespace {
+constexpr wchar_t toolbarPosition[] = L"QuickAccessToolbarOnTop";
+constexpr wchar_t toolbarCommands[] = L"QuickAccessToolbarCommands";
+constexpr wchar_t minimizedState[] = L"IsMinimized";
+
+struct RibbonSettings {
+    HKEY key = nullptr;
+
+    RibbonSettings(CMFCRibbonBar* ribbon, LPCWSTR profile, int index, UINT id, bool save) {
+        alignas(CString) BYTE storage[sizeof(CString)];
+        CString* path = impl__AFXGetRegPath__YA_AV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL__PEB_W0_Z(
+            reinterpret_cast<CString*>(storage), L"MFCRibbons", profile);
+        std::wstring name(path->GetString());
+        path->~CString();
+        if (index == -1) index = ::GetDlgCtrlID(ribbon->GetSafeHwnd());
+        wchar_t suffix[56]{};
+        if (id == UINT(-1)) swprintf_s(suffix, L"MFCRibbonBar-%d", index);
+        else swprintf_s(suffix, L"MFCRibbonBar-%d%x", index, id);
+        name += suffix;
+        if (save)
+            ::RegCreateKeyExW(HKEY_CURRENT_USER, name.c_str(), 0, nullptr, 0,
+                              KEY_SET_VALUE, nullptr, &key, nullptr);
+        else
+            ::RegOpenKeyExW(HKEY_CURRENT_USER, name.c_str(), 0, KEY_QUERY_VALUE, &key);
+    }
+    ~RibbonSettings() { if (key) ::RegCloseKey(key); }
+
+    bool WriteFlag(LPCWSTR name, bool enabled) const {
+        const DWORD value = enabled;
+        return ::RegSetValueExW(key, name, 0, REG_DWORD, reinterpret_cast<const BYTE*>(&value),
+                                sizeof(value)) == ERROR_SUCCESS;
+    }
+    bool ReadFlag(LPCWSTR name, bool fallback) const {
+        DWORD value{}, type{}, size = sizeof(value);
+        return ::RegQueryValueExW(key, name, nullptr, &type, reinterpret_cast<BYTE*>(&value), &size)
+                   == ERROR_SUCCESS && type == REG_DWORD && size == sizeof(value) ? value != 0 : fallback;
+    }
+    // CList<UINT,UINT>::Serialize stores CArchive's variable-width count
+    // followed by the command IDs, including zero for each separator.
+    bool WriteCommands(const CUIntList& ids) const {
+        const auto count = ids.GetCount();
+        if (count > (MAXDWORD - 6) / sizeof(UINT)) return false;
+        const WORD shortCount = count >= 0xffff ? 0xffff : static_cast<WORD>(count);
+        const DWORD longCount = static_cast<DWORD>(count);
+        const DWORD header = shortCount == 0xffff ? 6 : 2;
+        std::vector<BYTE> bytes(header + count * sizeof(UINT));
+        std::memcpy(bytes.data(), &shortCount, sizeof(shortCount));
+        if (header == 6) std::memcpy(bytes.data() + 2, &longCount, sizeof(longCount));
+        auto* out = bytes.data() + header;
+        for (auto pos = ids.GetHeadPosition(); pos.pNode;) {
+            const UINT id = ids.GetNext(pos);
+            std::memcpy(out, &id, sizeof(id));
+            out += sizeof(id);
+        }
+        return ::RegSetValueExW(key, toolbarCommands, 0, REG_BINARY, bytes.data(),
+                                static_cast<DWORD>(bytes.size())) == ERROR_SUCCESS;
+    }
+    bool ReadCommands(CUIntList& ids) const {
+        DWORD type{}, size{};
+        if (::RegQueryValueExW(key, toolbarCommands, nullptr, &type, nullptr, &size) != ERROR_SUCCESS ||
+            type != REG_BINARY || size < 2) return false;
+        std::vector<BYTE> bytes(size);
+        if (::RegQueryValueExW(key, toolbarCommands, nullptr, &type, bytes.data(), &size) != ERROR_SUCCESS ||
+            type != REG_BINARY || size < 2) return false;
+        DWORD count = 0;
+        std::memcpy(&count, bytes.data(), sizeof(WORD));
+        const DWORD header = count == 0xffff ? 6 : 2;
+        if (size < header) return false;
+        if (header == 6) std::memcpy(&count, bytes.data() + 2, sizeof(count));
+        if (count * sizeof(UINT) != size - header) return false;
+        for (DWORD i = 0; i < count; ++i) {
+            UINT id;
+            std::memcpy(&id, bytes.data() + header + i * sizeof(id), sizeof(id));
+            ids.AddTail(id);
+        }
+        return true;
+    }
+};
+} // namespace
+
 // Symbol: ?LoadState@CMFCRibbonBar@@MEAAHPEB_WHI@Z
-extern "C" int MS_ABI impl__LoadState_CMFCRibbonBar__MEAAHPEB_WHI_Z(CMFCRibbonBar* pThis, const wchar_t* profile, int index, unsigned int id) {
-    // Retail RVA 0xdfb90.
-    using namespace openmfc::ribbon;
-    CString section=RibbonRegistrySection(pThis,profile,index,id);
-    RibbonSettingsScope owner;
-    void* store=impl__Create_CSettingsStoreSP__QEAAAEAVCSettingsStore__HH_Z(owner.slots,FALSE,TRUE);
-    if(!Call<BOOL>(store,0x30,section.GetString())) return FALSE;
-    Call<BOOL>(store,0xb8,L"QuickAccessToolbarOnTop",&pThis->m_bQuickAccessToolbarOnTop);
-    if(!pThis->m_bQuickAccessToolbarOnTop && pThis->m_bReplaceFrameCaption) {
-        pThis->m_nCaptionHeight=::GetSystemMetrics(SM_CYCAPTION)+1;
-        auto* data=impl__afxGlobalData__3UAFX_GLOBAL_DATA__A;
-        if(!Field<BOOL>(data,0)) { impl__Initialize_AFX_GLOBAL_DATA__QEAAXXZ(data); Field<BOOL>(data,0)=TRUE; }
-        if(impl__IsDwmCompositionEnabled_AFX_GLOBAL_DATA__QEAAHXZ(data)) pThis->m_nCaptionHeight+=::GetSystemMetrics(SM_CYSIZEFRAME);
-    }
-    CList<UINT,UINT> commands;
-    Call<BOOL>(store,0x90,L"QuickAccessToolbarCommands",static_cast<CObject*>(&commands));
-    impl__SetCommands_CMFCRibbonQuickAccessToolBar__IEAAXPEAVCMFCRibbonBar__AEBV__CList_II__PEAVCMFCRibbonQuickAccessCustomizeButton___Z(pThis->m_QAToolbar,pThis,&commands,nullptr);
-    int minimized=0;
-    Call<BOOL>(store,0xb8,L"IsMinimized",&minimized);
-    if(minimized) {
-        pThis->m_dwHideFlags|=1;
-        if(pThis->m_pActiveCategory) impl__ShowElements_CMFCRibbonCategory__IEAAXH_Z(pThis->m_pActiveCategory,FALSE);
-    }
-    Call<void>(pThis,0x430);
-    return impl__LoadState_CPane__UEAAHPEB_WHI_Z(pThis,profile,index,id);
+extern "C" int MS_ABI impl__LoadState_CMFCRibbonBar__MEAAHPEB_WHI_Z(
+    CMFCRibbonBar* pThis, const wchar_t* lpszProfileName, int nIndex,
+    unsigned int uiID) {
+    if (!pThis) return FALSE;
+    RibbonSettings settings(pThis, lpszProfileName, nIndex, uiID, false);
+    const auto loaded = impl__LoadState_CBasePane__UEAAHPEB_WHI_Z(pThis, lpszProfileName, nIndex, uiID);
+    if (!settings.key) return loaded;
+    CUIntList commands;
+    if (settings.ReadCommands(commands))
+        impl__SetCommands_CMFCRibbonQuickAccessToolBar__IEAAXPEAVCMFCRibbonBar__AEBV__CList_II__PEB_W_Z(
+            pThis->m_QAToolbar, pThis, commands, nullptr);
+    if (settings.ReadFlag(minimizedState, pThis->IsMinimized()) != (pThis->IsMinimized() != FALSE))
+        pThis->ToggleMimimizeState();
+    pThis->SetQuickAccessToolbarOnTop(settings.ReadFlag(toolbarPosition, pThis->m_bQuickAccessToolbarOnTop));
+    return TRUE;
 }
 // Symbol: ?OnCancelMode@CMFCRibbonBar@@IEAAXXZ
 extern "C" void MS_ABI impl__OnCancelMode_CMFCRibbonBar__IEAAXXZ(
     CMFCRibbonBar* pThis) {
-    // Retail 0xdc300.
-    using namespace openmfc::ribbon;
-    if(!pThis) return;
+    if (!pThis) return;
     impl__OnCancelMode_CPane__IEAAXXZ(pThis);
-    impl__DeactivateKeyboardFocus_CMFCRibbonBar__QEAAXH_Z(pThis,FALSE);
-    if(pThis->m_bAutoCommandTimer) {::KillTimer(pThis->m_hWnd,0xec19);pThis->m_bAutoCommandTimer=FALSE;}
-    pThis->m_bTracked=FALSE;
+    impl__DeactivateKeyboardFocus_CMFCRibbonBar__QEAAXH_Z(pThis, FALSE);
+    StopRibbonRepeat(*pThis);
+    if (pThis->m_hWnd && ::GetCapture() == pThis->m_hWnd) ::ReleaseCapture();
+    pThis->m_bTracked = FALSE;
     impl__PopTooltip_CMFCRibbonBar__QEAAXXZ(pThis);
-    if(pThis->m_pActiveCategory) Call<void>(pThis->m_pActiveCategory,0x180);
-    if(auto* highlighted=pThis->m_pHighlighted) {
-        RECT bounds=ElementBounds(highlighted);ElementBool(highlighted,0x13c)=FALSE;
-        NativeElementCallback(highlighted,0x450,FALSE);
-        ElementBool(pThis->m_pHighlighted,0x144)=FALSE;
-        if(pThis->m_pPressed==pThis->m_pHighlighted) pThis->m_pPressed=nullptr;
-        pThis->m_pHighlighted=nullptr;::RedrawWindow(pThis->m_hWnd,&bounds,nullptr,0x105);
+    if (pThis->m_pActiveCategory)
+        impl__OnCancelMode_CMFCRibbonCategory__UEAAXXZ(pThis->m_pActiveCategory);
+    if (auto* hot = std::exchange(pThis->m_pHighlighted, nullptr)) {
+        if (rs::Find(hot)) rs::Highlight(hot, FALSE);
     }
-    if(auto* pressed=pThis->m_pPressed) {
-        RECT bounds=ElementBounds(pressed);ElementBool(pressed,0x13c)=ElementBool(pressed,0x144)=FALSE;
-        pThis->m_pPressed=nullptr;::RedrawWindow(pThis->m_hWnd,&bounds,nullptr,0x105);
+    if (auto* pressed = std::exchange(pThis->m_pPressed, nullptr)) {
+        if (rs::Find(pressed)) {
+            rs::State(pressed).bIsPressed = FALSE;
+            if (rs::IsKindOf(pressed, "CMFCRibbonSlider"))
+                static_cast<CMFCRibbonSlider*>(pressed)->fields.pressed = FALSE;
+        }
     }
+    pThis->m_nHighlightedTab = -1;
+    for (auto& button : rb::Buttons(pThis).items) {
+        auto& state = rs::State(&button);
+        state.bIsPressed = state.bIsHighlighted = FALSE;
+    }
+    if (pThis->m_hWnd) ::RedrawWindow(pThis->m_hWnd, nullptr, nullptr, RDW_INVALIDATE | RDW_UPDATENOW);
 }
+extern "C" int MS_ABI impl__SetACCData_CMFCRibbonApplicationButton__MEAAHPEAVCWnd__AEAVCAccessibilityData___Z(
+    void*, CWnd*, CAccessibilityData&);
+extern "C" int MS_ABI impl__SetACCData_CMFCRibbonBaseElement__UEAAHPEAVCWnd__AEAVCAccessibilityData___Z(
+    CMFCRibbonBaseElement*, CWnd*, CAccessibilityData&);
+extern "C" int MS_ABI impl__SetACCData_CMFCRibbonTab__UEAAHPEAVCWnd__AEAVCAccessibilityData___Z(
+    CMFCRibbonTab*, CWnd*, CAccessibilityData&);
+extern "C" int MS_ABI impl__SetACCData_CMFCRibbonTabsGroup__MEAAHPEAVCWnd__AEAVCAccessibilityData___Z(
+    void*, CWnd*, CAccessibilityData&);
+extern "C" int MS_ABI impl__SetACCData_CMFCRibbonContextCaption__MEAAHPEAVCWnd__AEAVCAccessibilityData___Z(
+    rb::ContextCaption*, CWnd*, CAccessibilityData&);
+extern "C" int MS_ABI impl__SetACCData_CMFCRibbonQuickAccessToolBar__MEAAHPEAVCWnd__AEAVCAccessibilityData___Z(
+    void*, CWnd*, CAccessibilityData&);
+extern "C" long MS_ABI impl__accDoDefaultAction_CMFCRibbonBaseElement__UEAAJUtagVARIANT___Z(
+    CMFCRibbonBaseElement*, VARIANT);
+
+namespace {
+// The bar exposes either the flattened visible command list or the hierarchy
+// of buttons, quick access toolbar, tab group, contexts and active category.
+using AccessibleItems = std::vector<void*>;
+std::unordered_map<CMFCRibbonBar*, CAccessibilityData> barAccData;
+
+AccessibleItems BarChildren(CMFCRibbonBar* bar, bool flatten = false, void* parent = nullptr) {
+    AccessibleItems result;
+    if (!bar || (bar->m_dwHideFlags & 2)) return result;
+    if (parent) {
+        if (parent == bar->m_QAToolbar) {
+            for (auto* item : rs::State(parent).items)
+                if (item && rs::State(item).bIsVisible) result.push_back(item);
+        } else {
+            VisitContexts(bar, [&](rb::ContextCaption* caption) {
+                if (caption != parent) return;
+                for (int i = 1; auto* category = caption->Child(i); ++i) result.push_back(rb::Tab(category));
+            });
+        }
+    } else if (flatten) {
+        RibbonElementArray elements;
+        impl__GetVisibleElements_CMFCRibbonBar__QEAAXAEAV__CArray_PEAVCMFCRibbonBaseElement__PEAV1____Z(
+            bar, elements);
+        for (INT_PTR i = 0; i < elements.GetCount(); ++i) result.push_back(elements[i]);
+    } else {
+        if (bar->m_pMainButton && rs::State(bar->m_pMainButton).bIsVisible)
+            result.push_back(bar->m_pMainButton);
+        if (rs::State(bar->m_QAToolbar).bIsVisible) result.push_back(bar->m_QAToolbar);
+        result.push_back(bar->m_Tabs);
+        VisitContexts(bar, [&](rb::ContextCaption* caption) { result.push_back(caption); });
+        if (rb::Visible(bar->m_pActiveCategory) && !bar->IsMinimized()) result.push_back(bar->m_pActiveCategory);
+        for (auto* item : RibbonBarStates()[bar].tabs) if (item) result.push_back(item);
+    }
+    return result;
+}
+
+void* AccessibleChild(CMFCRibbonBar* bar, long index, bool flatten, void* parent = nullptr) {
+    if (index == CHILDID_SELF) return parent ? parent : bar;
+    auto items = BarChildren(bar, flatten, parent);
+    return index > 0 && static_cast<size_t>(index) <= items.size() ? items[index - 1] : nullptr;
+}
+
+BOOL BarData(CMFCRibbonBar* bar, void* item, CAccessibilityData& data) {
+    data = CAccessibilityData();
+    if (!bar || !item) return FALSE;
+    if (item == bar) {
+        data.m_strAccName = L"Ribbon";
+        data.m_nAccRole = ROLE_SYSTEM_TOOLBAR;
+        RECT rect{};
+        if (bar->GetSafeHwnd()) ::GetWindowRect(bar->GetSafeHwnd(), &rect);
+        data.m_rectAccLocation = CRect(rect);
+        return TRUE;
+    }
+    if (item == bar->m_pMainButton)
+        return impl__SetACCData_CMFCRibbonApplicationButton__MEAAHPEAVCWnd__AEAVCAccessibilityData___Z(
+            item, bar, data);
+    if (item == bar->m_Tabs)
+        return impl__SetACCData_CMFCRibbonTabsGroup__MEAAHPEAVCWnd__AEAVCAccessibilityData___Z(item, bar, data);
+    if (item == bar->m_QAToolbar)
+        return impl__SetACCData_CMFCRibbonQuickAccessToolBar__MEAAHPEAVCWnd__AEAVCAccessibilityData___Z(item, bar, data);
+    if (item == bar->m_pActiveCategory)
+        return impl__SetACCData_CMFCRibbonCategory__UEAAHPEAVCWnd__AEAVCAccessibilityData___Z(
+            bar->m_pActiveCategory, bar, data);
+    auto* element = static_cast<CMFCRibbonBaseElement*>(item);
+    if (rs::IsKindOf(element, "CMFCRibbonContextCaption"))
+        return impl__SetACCData_CMFCRibbonContextCaption__MEAAHPEAVCWnd__AEAVCAccessibilityData___Z(
+            static_cast<rb::ContextCaption*>(element), bar, data);
+    if (rs::IsKindOf(element, "CMFCRibbonTab"))
+        return impl__SetACCData_CMFCRibbonTab__UEAAHPEAVCWnd__AEAVCAccessibilityData___Z(
+            static_cast<CMFCRibbonTab*>(element), bar, data);
+    return impl__SetACCData_CMFCRibbonBaseElement__UEAAHPEAVCWnd__AEAVCAccessibilityData___Z(element, bar, data);
+}
+
+class BarAccessible final : public RibbonAccessible {
+    CMFCRibbonBar* bar;
+    HWND window;
+    void* parent;
+
+    bool Connected() const {
+        if (!RibbonBarStates().count(bar) || !::IsWindow(window) || bar->GetSafeHwnd() != window) return false;
+        if (!parent) return true;
+        auto items = BarChildren(bar);
+        return std::find(items.begin(), items.end(), parent) != items.end();
+    }
+    bool Flat() const { return !parent && bar->m_bSingleLevelAccessibilityMode; }
+    void* Child(long id) const { return AccessibleChild(bar, id, Flat(), parent); }
+
+    HRESULT Data(VARIANT child, CAccessibilityData& data) const override {
+        if (!Connected()) return RPC_E_DISCONNECTED;
+        if (child.vt != VT_I4) return E_INVALIDARG;
+        return BarData(bar, Child(child.lVal), data) ? S_OK : E_INVALIDARG;
+    }
+    HRESULT Current(VARIANT* result, bool focus) const override {
+        if (!result) return E_POINTER;
+        ::VariantInit(result);
+        if (!Connected()) return RPC_E_DISCONNECTED;
+        auto items = BarChildren(bar, Flat(), parent);
+        auto* focused = impl__GetFocused_CMFCRibbonBar__UEAAPEAVCMFCRibbonBaseElement__XZ(bar);
+        for (size_t i = 0; i < items.size(); ++i) {
+            if (focus ? items[i] != focused : items[i] != bar->m_pActiveCategory &&
+                       items[i] != rb::Tab(bar->m_pActiveCategory)) continue;
+            result->vt = VT_I4;
+            result->lVal = static_cast<long>(i + 1);
+            return S_OK;
+        }
+        return S_FALSE;
+    }
+public:
+    explicit BarAccessible(CMFCRibbonBar* owner, void* item = nullptr)
+        : bar(owner), window(owner->GetSafeHwnd()), parent(item) {}
+
+    HRESULT STDMETHODCALLTYPE get_accParent(IDispatch** result) override {
+        if (!result) return E_POINTER;
+        *result = nullptr;
+        if (!Connected()) return RPC_E_DISCONNECTED;
+        if (parent) {
+            *result = new (std::nothrow) BarAccessible(bar);
+            return *result ? S_OK : E_OUTOFMEMORY;
+        }
+        const HWND frame = ::GetParent(window);
+        return frame ? ::AccessibleObjectFromWindow(frame, OBJID_CLIENT, __uuidof(IDispatch),
+            reinterpret_cast<void**>(result)) : S_FALSE;
+    }
+    HRESULT STDMETHODCALLTYPE get_accChildCount(long* count) override {
+        if (!count) return E_POINTER;
+        if (!Connected()) return RPC_E_DISCONNECTED;
+        *count = static_cast<long>(BarChildren(bar, Flat(), parent).size());
+        return S_OK;
+    }
+    HRESULT STDMETHODCALLTYPE get_accChild(VARIANT child, IDispatch** result) override {
+        if (!result) return E_POINTER;
+        *result = nullptr;
+        if (!Connected()) return RPC_E_DISCONNECTED;
+        if (child.vt != VT_I4) return E_INVALIDARG;
+        if (Flat() || parent || child.lVal <= 0) return S_FALSE;
+        void* item = Child(child.lVal);
+        if (!item) return S_FALSE;
+        if (item == bar->m_Tabs) *result = OpenMfcTabsAccessible(bar);
+        else if (item == bar->m_pActiveCategory) *result = OpenMfcCategoryAccessible(bar->m_pActiveCategory);
+        else *result = new (std::nothrow) BarAccessible(bar, item);
+        return *result ? S_OK : E_OUTOFMEMORY;
+    }
+    HRESULT STDMETHODCALLTYPE accSelect(long flags, VARIANT child) override {
+        if (!Connected()) return RPC_E_DISCONNECTED;
+        void* item = child.vt == VT_I4 ? Child(child.lVal) : nullptr;
+        if (!item || !(flags & (SELFLAG_TAKEFOCUS | SELFLAG_TAKESELECTION))) return E_INVALIDARG;
+        if (flags & SELFLAG_TAKEFOCUS) ::SetFocus(window);
+        if (item == bar || item == bar->m_Tabs || item == bar->m_pActiveCategory) return S_OK;
+        auto* element = static_cast<CMFCRibbonBaseElement*>(item);
+        if (auto* previous = impl__GetFocused_CMFCRibbonBar__UEAAPEAVCMFCRibbonBaseElement__XZ(bar))
+            rs::State(previous).bIsFocused = FALSE;
+        rs::State(element).bIsFocused = TRUE;
+        if ((flags & SELFLAG_TAKESELECTION) && rs::IsKindOf(element, "CMFCRibbonTab"))
+            bar->SetActiveCategory(element->GetParentCategory(), TRUE);
+        return S_OK;
+    }
+    HRESULT STDMETHODCALLTYPE accDoDefaultAction(VARIANT child) override {
+        if (!Connected()) return RPC_E_DISCONNECTED;
+        void* item = child.vt == VT_I4 ? Child(child.lVal) : nullptr;
+        if (!item) return E_INVALIDARG;
+        if (item == bar || item == bar->m_Tabs || item == bar->m_pActiveCategory ||
+            item == bar->m_QAToolbar) return S_FALSE;
+        auto* element = static_cast<CMFCRibbonBaseElement*>(item);
+        if (rs::IsKindOf(element, "CMFCRibbonContextCaption"))
+            return impl__ActivateContextCategory_CMFCRibbonBar__QEAAHI_Z(
+                bar, static_cast<rb::ContextCaption*>(element)->id) ? S_OK : S_FALSE;
+        return impl__accDoDefaultAction_CMFCRibbonBaseElement__UEAAJUtagVARIANT___Z(element, child);
+    }
+    HRESULT STDMETHODCALLTYPE accHitTest(long x, long y, VARIANT* result) override {
+        if (!result) return E_POINTER;
+        if (!Connected()) return RPC_E_DISCONNECTED;
+        result->vt = VT_I4;
+        result->lVal = CHILDID_SELF;
+        auto items = BarChildren(bar, Flat(), parent);
+        for (size_t i = 0; i < items.size(); ++i) {
+            CAccessibilityData data;
+            if (!BarData(bar, items[i], data) || !data.m_rectAccLocation.PtInRect(CPoint(x, y))) continue;
+            result->lVal = static_cast<long>(i + 1);
+            if (!Flat() && !parent) {
+                IDispatch* dispatch = nullptr;
+                if (get_accChild(*result, &dispatch) == S_OK) {
+                    result->vt = VT_DISPATCH;
+                    result->pdispVal = dispatch;
+                }
+            }
+            break;
+        }
+        return S_OK;
+    }
+    HRESULT STDMETHODCALLTYPE accNavigate(long direction, VARIANT start, VARIANT* result) override {
+        if (!result || start.vt != VT_I4) return E_INVALIDARG;
+        ::VariantInit(result);
+        if (!Connected()) return RPC_E_DISCONNECTED;
+        const long count = static_cast<long>(BarChildren(bar, Flat(), parent).size());
+        long id = start.lVal;
+        if (id < 0 || id > count) return E_INVALIDARG;
+        switch (direction) {
+        case NAVDIR_FIRSTCHILD: id = 1; break;
+        case NAVDIR_LASTCHILD: id = count; break;
+        case NAVDIR_NEXT: case NAVDIR_RIGHT: case NAVDIR_DOWN: ++id; break;
+        case NAVDIR_PREVIOUS: case NAVDIR_LEFT: case NAVDIR_UP: --id; break;
+        default: return S_FALSE;
+        }
+        if (id < 1 || id > count) return S_FALSE;
+        result->vt = VT_I4;
+        result->lVal = id;
+        return S_OK;
+    }
+};
+} // namespace
+
 // Symbol: ?GetAccObjectCount@CMFCRibbonBar@@QEAAHXZ
 extern "C" int MS_ABI impl__GetAccObjectCount_CMFCRibbonBar__QEAAHXZ(
-    CMFCRibbonBar* pThis)
-{
-    // Retail RVA 0xe2690.
-    using namespace openmfc::ribbon;
-    if((pThis->m_dwHideFlags&2)||!Call<BOOL>(pThis,0x308)) return 0;
-    int count=1;
-    if(pThis->m_pMainButton && ElementBool(pThis->m_pMainButton,0x15c)) ++count;
-    if(Field<BOOL>(pThis->m_QAToolbar,0x15c)) ++count;
-    if(pThis->m_pActiveCategory && pThis->m_pActiveCategory->m_bIsVisible && !(pThis->m_dwHideFlags&1)) ++count;
-    return count+int(GroupItems(pThis->m_TabElements).size())+impl__GetVisibleContextCaptionCount_CMFCRibbonBar__QEAAHXZ(pThis);
+    CMFCRibbonBar* pThis) {
+    return static_cast<int>(BarChildren(pThis).size());
 }
-// Retail mfc140u RVA 0xe2230: the returned interface carries an additional reference.
 // Symbol: ?GetAccessibleDispatch@CMFCRibbonBar@@QEAAPEAUIDispatch@@XZ
-extern "C" void* MS_ABI impl__GetAccessibleDispatch_CMFCRibbonBar__QEAAPEAUIDispatch__XZ(CMFCRibbonBar* pThis)
-{
-    if (!pThis->m_pStdObject) return nullptr;
-    reinterpret_cast<IUnknown*>(pThis->m_pStdObject)->AddRef();
-    return pThis->m_pStdObject;
+extern "C" void* MS_ABI impl__GetAccessibleDispatch_CMFCRibbonBar__QEAAPEAUIDispatch__XZ(
+    CMFCRibbonBar* pThis) {
+    if (!pThis || !pThis->GetSafeHwnd()) return nullptr;
+    return static_cast<IDispatch*>(new (std::nothrow) BarAccessible(pThis));
 }
 // CMFCRibbonBar::OnSettingChange(UINT, const wchar_t*) -- retail (RVA 0xdfe50)
 // calls the CWnd base handler first, then for nFlags in {0x22 SPI_SETDESKWALLPAPER,
@@ -961,220 +1339,163 @@ extern "C" void MS_ABI impl__OnSettingChange_CMFCRibbonBar__IEAAXIPEB_W_Z(
     }
 }
 // Symbol: ?OnShowRibbonContextMenu@CMFCRibbonBar@@UEAAHPEAVCWnd@@HHPEAVCMFCRibbonBaseElement@@@Z
-extern "C" int MS_ABI impl__OnShowRibbonContextMenu_CMFCRibbonBar__UEAAHPEAVCWnd__HHPEAVCMFCRibbonBaseElement___Z(CMFCRibbonBar* pThis, CWnd* window, int x, int y, CMFCRibbonBaseElement* element) {
-    // Retail RVA 0xdeef0.
-    using namespace openmfc::ribbon;
-    impl__DeactivateKeyboardFocus_CMFCRibbonBar__QEAAXH_Z(pThis,TRUE);
-    if(pThis->m_bAutoCommandTimer) {
-        ::KillTimer(pThis->m_hWnd,0xec19); pThis->m_bAutoCommandTimer=FALSE;
+extern "C" int MS_ABI impl__OnShowRibbonContextMenu_CMFCRibbonBar__UEAAHPEAVCWnd__HHPEAVCMFCRibbonBaseElement___Z(
+    CMFCRibbonBar* pThis, CWnd* pWnd, int x, int y,
+    CMFCRibbonBaseElement* pElem) {
+    if (!pThis) return FALSE;
+    HWND owner = pWnd ? pWnd->GetSafeHwnd() : pThis->GetSafeHwnd();
+    if (!::IsWindow(owner)) return FALSE;
+    impl__DeactivateKeyboardFocus_CMFCRibbonBar__QEAAXH_Z(pThis, TRUE);
+    if (pThis->m_bAutoCommandTimer) {
+        pThis->KillTimer(0xec19);
+        pThis->m_bAutoCommandTimer = FALSE;
     }
-    auto* manager=openmfc::detail::g_pContextMenuManager;
-    if((::GetAsyncKeyState(VK_LBUTTON)<0 && ::GetAsyncKeyState(VK_RBUTTON)<0) || !manager) return FALSE;
-    if(element && !Call<BOOL>(element,0x1b0)) {
-        ElementBool(element,0x13c)=TRUE; RibbonRedrawElement(element);
-    }
-    auto* parentPopup=impl__FromHandlePermanent_CWnd__SAPEAV1_PEAUHWND_____Z(::GetParent(window->m_hWnd));
-    if(!openmfc::ribbon_side::IsKindOf(parentPopup,"CMFCPopupMenu")) parentPopup=nullptr;
-    auto* frame=impl__GetParentFrame_CWnd__QEBAPEAVCFrameWnd__XZ(pThis);
-    CMenu menu;
-    impl__Attach_CMenu__QEAAHPEAUHMENU_____Z(&menu,::CreatePopupMenu());
-    auto add=[&](UINT resource,int command) {
-        CString text;
-        auto module=static_cast<HINSTANCE>(impl__AfxFindStringResourceHandle__YAPEAUHINSTANCE____I_Z(resource));
-        if(!module || !impl__LoadStringW___CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL__QEAAHPEAUHINSTANCE____I_Z(&text,module,resource))
-            impl__AfxThrowInvalidArgException__YAXXZ();
-        ::AppendMenuW(menu.m_hMenu,0,static_cast<UINT_PTR>(static_cast<INT_PTR>(command)),text.GetString());
+    std::unique_ptr<std::remove_pointer_t<HMENU>, decltype(&::DestroyMenu)> menu(::CreatePopupMenu(), ::DestroyMenu);
+    if (!menu) return FALSE;
+    constexpr UINT add = UINT(-105), remove = UINT(-106), customize = UINT(-102);
+    constexpr UINT moveAbove = UINT(-104), moveBelow = UINT(-103), minimize = UINT(-108), restore = UINT(-107);
+    CUIntList commands;
+    impl__GetCommands_CMFCRibbonQuickAccessToolBar__IEAAXAEAV__CList_II___Z(pThis->m_QAToolbar, commands);
+    const auto contains = [&](UINT id) {
+        for (auto pos = commands.GetHeadPosition(); pos.pNode;)
+            if (commands.GetNext(pos) == id) return true;
+        return false;
     };
-    void* qat=pThis->m_QAToolbar;
-    if(pThis->m_bIsCustomizeMenu) {
-        add(0x42c8,-2);
-        // CMFCRibbonQuickAccessToolBar::m_DefaultState.m_arCommands, 0x670+8.
-        for(int i=0;i<Field<INT_PTR>(qat,0x680);++i) {
-            UINT id=Field<UINT*>(qat,0x678)[i];
-            auto* item=impl__FindByID_CMFCRibbonBar__QEBAPEAVCMFCRibbonBaseElement__IHH_Z(pThis,id,FALSE,FALSE);
-            if(!item) continue;
-            CString text=item->m_strText;
-            if(text.IsEmpty()) {
-                Call<void>(item,0x368);
-                CString tooltip;
-                Call<CString*>(item,0x190,&tooltip);
-                text=tooltip;
-            }
-            int command=static_cast<int>(0u-id);
-            ::AppendMenuW(menu.m_hMenu,0,static_cast<UINT_PTR>(static_cast<INT_PTR>(command)),text.GetString());
-            if(Call<CMFCRibbonBaseElement*>(qat,0x350,id)) ::CheckMenuItem(menu.m_hMenu,UINT(command),MF_CHECKED);
+    if (pThis->m_bIsCustomizeMenu) {
+        CUIntList defaults;
+        OpenMfcRibbonQuickAccessChoices(*pThis, defaults);
+        for (auto pos = defaults.GetHeadPosition(); pos.pNode;) {
+            const auto id = defaults.GetNext(pos);
+            auto* command = impl__FindByID_CMFCRibbonBar__QEBAPEAVCMFCRibbonBaseElement__IHH_Z(
+                pThis, id, FALSE, TRUE);
+            if (command)
+                ::AppendMenuW(menu.get(), contains(id) ? MF_CHECKED : MF_STRING, id,
+                              command->GetText().GetString());
         }
-    } else if(element) {
-        UINT id=Call<UINT>(element,0x378);
-        if(ElementBool(element,0x138)) add(0x42bc,-106);
-        else if(Call<BOOL>(element,0x290)) {
-            add(0x42bb,-105);
-            if(Call<CMFCRibbonBaseElement*>(qat,0x350,id)) ::EnableMenuItem(menu.m_hMenu,UINT(-105),MF_DISABLED|MF_GRAYED);
-        }
+    } else if (pElem && pElem->GetID() && pElem->GetID() != UINT(-1)) {
+        const bool onToolbar = rs::State(pElem).bQuickAccessMode != FALSE;
+        if (onToolbar)
+            ::AppendMenuW(menu.get(), MF_STRING, remove, L"Remove from Quick Access Toolbar");
+        else
+            ::AppendMenuW(menu.get(), contains(pElem->GetID()) ? MF_GRAYED : MF_STRING,
+                          add, L"Add to Quick Access Toolbar");
     }
-    if(::GetMenuItemCount(menu.m_hMenu)>0) ::AppendMenuW(menu.m_hMenu,MF_SEPARATOR,0,nullptr);
-    add(0x42bd+(pThis->m_bIsCustomizeMenu?12:0),-102);
-    bool onTop=pThis->m_bQuickAccessToolbarOnTop && pThis->m_bReplaceFrameCaption;
-    add((onTop?0x42b9:0x42ba)+(pThis->m_bIsCustomizeMenu?17:0),onTop?-103:-104);
-    ::AppendMenuW(menu.m_hMenu,MF_SEPARATOR,0,nullptr);
-    bool minimized=pThis->m_dwHideFlags==1;
-    add(0x42be,minimized?-108:-107);
-    if(minimized) ::CheckMenuItem(menu.m_hMenu,UINT(-108),MF_CHECKED);
-    HWND handle=window->m_hWnd;
-    if(parentPopup) manager->m_bDontCloseActiveMenu=TRUE;
-    int command=static_cast<int>(Call<UINT>(manager,0x38,menu.m_hMenu,x,y,window,FALSE));
-    if(parentPopup) openmfc::detail::g_pContextMenuManager->m_bDontCloseActiveMenu=FALSE;
-    if(!::IsWindow(handle)) return FALSE;
-    if(element) {
-        ElementBool(element,0x13c)=FALSE;
-        if(auto* dropped=Call<CMFCRibbonBaseElement*>(element,0x398)) {
-            Call<void>(dropped,0x340); ElementBool(element,0x154)=FALSE;
-        }
-        RibbonRedrawElement(element);
-    }
-    BOOL changed=FALSE;
-    auto clearPointers=[&]() {
-        if(pThis->m_pHighlighted==element) pThis->m_pHighlighted=nullptr;
-        if(pThis->m_pPressed==element) pThis->m_pPressed=nullptr;
-    };
-    auto closeParent=[&]() { if(parentPopup) ::SendMessageW(parentPopup->m_hWnd,WM_CLOSE,0,0); };
-    switch(command) {
-    case -108: case -107:
-        if(pThis->m_pActiveCategory) {
-            impl__ShowElements_CMFCRibbonCategory__IEAAXH_Z(pThis->m_pActiveCategory,command==-108);
-            ::RedrawWindow(pThis->m_hWnd,nullptr,nullptr,0x105);
-        }
-        break;
-    case -106:
-        clearPointers(); impl__Remove_CMFCRibbonQuickAccessToolBar__IEAAXPEAVCMFCRibbonBaseElement___Z(qat,element); changed=TRUE; break;
-    case -105:
-        if(element) {
-            if(ElementBool(element,0x160)) {
-                auto* original=impl__FindByID_CMFCRibbonBar__QEBAPEAVCMFCRibbonBaseElement__IHH_Z(pThis,element->m_nID,FALSE,FALSE);
-                if(original) element=original;
-            }
-            changed=Call<BOOL>(element,0x370,qat);
-        }
-        break;
-    case -104: pThis->m_bQuickAccessToolbarOnTop=TRUE; changed=TRUE; break;
-    case -103: pThis->m_bQuickAccessToolbarOnTop=FALSE; changed=TRUE; break;
-    case -102: {
-        clearPointers(); closeParent();
-        if(!::SendMessageW(frame->m_hWnd,impl__AFX_WM_ON_RIBBON_CUSTOMIZE__3IA,0,reinterpret_cast<LPARAM>(pThis))) {
-            void* dialog=::operator new(0x7238);
-            try { impl___0CMFCRibbonCustomizeDialog__QEAA_PEAVCWnd__PEAVCMFCRibbonBar___Z(dialog,frame,pThis); }
-            catch(...) { ::operator delete(dialog); throw; }
-            Call<INT_PTR>(dialog,0x2e0); Call<void*>(dialog,0x8,1u);
-        }
+    if (::GetMenuItemCount(menu.get()) > 0) ::AppendMenuW(menu.get(), MF_SEPARATOR, 0, nullptr);
+    ::AppendMenuW(menu.get(), MF_STRING, customize, L"Customize Quick Access Toolbar...");
+    const bool above = pThis->m_bQuickAccessToolbarOnTop;
+    ::AppendMenuW(menu.get(), MF_STRING, above ? moveBelow : moveAbove,
+                  above ? L"Show Below the Ribbon" : L"Show Above the Ribbon");
+    ::AppendMenuW(menu.get(), MF_SEPARATOR, 0, nullptr);
+    const bool hidden = pThis->IsMinimized();
+    ::AppendMenuW(menu.get(), hidden ? MF_CHECKED : MF_STRING, hidden ? restore : minimize,
+                  L"Minimize the Ribbon");
+    const UINT command = ::TrackPopupMenuEx(menu.get(), TPM_RETURNCMD | TPM_NONOTIFY | TPM_RIGHTBUTTON,
+                                             x, y, owner, nullptr);
+    if (!command || !::IsWindow(owner)) return FALSE;
+    switch (command) {
+    case customize:
+        OpenMfcCustomizeRibbon(pThis, pWnd ? pWnd : pThis);
+        return TRUE;
+    case moveAbove:
+    case moveBelow:
+        pThis->SetQuickAccessToolbarOnTop(command == moveAbove);
+        return TRUE;
+    case minimize:
+    case restore:
+        pThis->ToggleMimimizeState();
+        return TRUE;
+    default:
+        if (command != add && command != remove)
+            pElem = impl__FindByID_CMFCRibbonBar__QEBAPEAVCMFCRibbonBaseElement__IHH_Z(
+                pThis, command, FALSE, TRUE);
+        if (!pElem) return FALSE;
+        if (command == remove || contains(pElem->GetID()))
+            impl__Remove_CMFCRibbonQuickAccessToolBar__IEAAXPEAVCMFCRibbonBaseElement___Z(pThis->m_QAToolbar, pElem);
+        else
+            impl__Add_CMFCRibbonQuickAccessToolBar__IEAAXPEAVCMFCRibbonBaseElement___Z(pThis->m_QAToolbar, pElem);
+        LayoutRibbonCombos(*pThis);
+        ::InvalidateRect(pThis->GetSafeHwnd(), nullptr, TRUE);
         return TRUE;
     }
-    default: {
-        UINT id=0u-static_cast<UINT>(command);
-        auto* item=(pThis->m_bIsCustomizeMenu && id)?impl__FindByID_CMFCRibbonBar__QEBAPEAVCMFCRibbonBaseElement__IHH_Z(pThis,id,FALSE,FALSE):nullptr;
-        if(!item) {
-            if(parentPopup) impl__m_pActivePopupMenu_CMFCPopupMenu__1PEAV1_EA=parentPopup;
-            return FALSE;
-        }
-        if(Call<CMFCRibbonBaseElement*>(qat,0x350,id)) impl__Remove_CMFCRibbonQuickAccessToolBar__IEAAXPEAVCMFCRibbonBaseElement___Z(qat,item);
-        else impl__Add_CMFCRibbonQuickAccessToolBar__IEAAXPEAVCMFCRibbonBaseElement___Z(qat,item);
-        changed=TRUE;
-    }
-    }
-    closeParent();
-    if(changed) {
-        pThis->m_bForceRedraw=TRUE; Call<void>(pThis,0x430);
-        if(frame && frame->m_hWnd) {
-            Call<void>(frame,0x300,TRUE);
-            ::RedrawWindow(frame->m_hWnd,nullptr,nullptr,0x581);
-        }
-    }
-    return TRUE;
 }
-// CMFCRibbonBar::OnShowRibbonQATMenu(CWnd*, int, int,
-// CMFCRibbonBaseElement*) -- retail (RVA 0xdf8e0) saves m_bIsCustomizeMenu,
-// sets it TRUE, dispatches the bar's virtual at vtable+0x6d8 (the QAT menu
-// builder), then restores the flag. OpenMFC does not model the vtable layout,
-// so the dispatch cannot be reproduced; the flag save/restore is kept.
-// TODO(clean-room): partially transcribed -- the vtable+0x6d8 dispatch is not
-// modeled.
 // Symbol: ?OnShowRibbonQATMenu@CMFCRibbonBar@@UEAAHPEAVCWnd@@HHPEAVCMFCRibbonBaseElement@@@Z
 extern "C" int MS_ABI impl__OnShowRibbonQATMenu_CMFCRibbonBar__UEAAHPEAVCWnd__HHPEAVCMFCRibbonBaseElement___Z(
-    CMFCRibbonBar* pThis, CWnd* /*pWnd*/, int /*x*/, int /*y*/,
-    CMFCRibbonBaseElement* /*pElem*/)
-{
-    if (!pThis) return 0;
-
-    int nSaved = pThis->m_bIsCustomizeMenu;
+    CMFCRibbonBar* pThis, CWnd* pWnd, int x, int y,
+    CMFCRibbonBaseElement* pElem) {
+    if (!pThis) return FALSE;
+    const auto previous = pThis->m_bIsCustomizeMenu;
     pThis->m_bIsCustomizeMenu = TRUE;
-    // Retail: call of the vtable+0x6d8 virtual would go here.
-    pThis->m_bIsCustomizeMenu = nSaved;
-    return 0;
+    const int result = impl__OnShowRibbonContextMenu_CMFCRibbonBar__UEAAHPEAVCWnd__HHPEAVCMFCRibbonBaseElement___Z(
+        pThis, pWnd, x, y, pElem);
+    pThis->m_bIsCustomizeMenu = previous;
+    return result;
 }
-// CMFCRibbonBar::OnShowWindow(int, UINT) -- retail (RVA 0xe37b0) calls the
-// folded CWnd default, then, when hiding a bar with a transparent caption
-// (bShow == 0 && m_bIsTransparentCaption), repaints the parent frame caption
-// through GetParent() -> FromHandlePermanent() -> an invalidate helper
-// (0x1801cad40). The base behaviour is reproduced with DefWindowProcW; the
-// frame-caption repaint is unmodeled.
-// TODO(clean-room): partially transcribed -- the transparent-caption parent
-// repaint flow is not modeled.
 // Symbol: ?OnShowWindow@CMFCRibbonBar@@IEAAXHI@Z
 extern "C" void MS_ABI impl__OnShowWindow_CMFCRibbonBar__IEAAXHI_Z(
-    CMFCRibbonBar* pThis, int bShow, unsigned int nStatus)
-{
-    if (!pThis) return;
-
-    if (pThis->m_hWnd) {
-        ::DefWindowProcW(pThis->m_hWnd, WM_SHOWWINDOW,
-                         static_cast<WPARAM>(bShow), static_cast<LPARAM>(nStatus));
+    CMFCRibbonBar* pThis, int bShow, unsigned int nStatus) {
+    if (!pThis || !pThis->m_hWnd) return;
+    ::DefWindowProcW(pThis->m_hWnd, WM_SHOWWINDOW, bShow, nStatus);
+    if (bShow || !pThis->m_bIsTransparentCaption) return;
+    HWND frame = ::GetParent(pThis->m_hWnd);
+    if (!frame) return;
+    // Remove the glass extension over the client area while the bar is hidden.
+    using Extend = HRESULT (WINAPI*)(HWND, const MARGINS*);
+    static const auto extend = []() -> Extend {
+        HMODULE dwm = ::LoadLibraryW(L"dwmapi.dll");
+        return dwm ? reinterpret_cast<Extend>(::GetProcAddress(dwm, "DwmExtendFrameIntoClientArea")) : nullptr;
+    }();
+    if (extend) {
+        const MARGINS margins{};
+        extend(frame, &margins);
     }
-    if (bShow == 0 && pThis->m_bIsTransparentCaption) {
-        // Retail repaints the parent's caption area here.
-    }
+    ::RedrawWindow(frame, nullptr, nullptr, RDW_INVALIDATE | RDW_FRAME);
 }
-
 // Symbol: ?OnSize@CMFCRibbonBar@@IEAAXIHH@Z
-extern "C" void MS_ABI impl__OnSize_CMFCRibbonBar__IEAAXIHH_Z(CMFCRibbonBar* pThis,UINT nType,int cx,int cy) {
-    // Retail 0xda1d0.
-    using namespace openmfc::ribbon;
-    impl__OnSize_CBasePane__IEAAXIHH_Z(pThis,nType,cx,cy);
-    BOOL old=pThis->m_bIsMaximized;
-    pThis->m_bIsMaximized=::IsZoomed(::GetParent(pThis->m_hWnd));
-    bool hidden=(pThis->m_dwHideFlags&2)!=0,narrow=cx<300;
-    if(hidden!=narrow) {
-        if(narrow) pThis->m_dwHideFlags|=2;else pThis->m_dwHideFlags&=~2u;
-        if(pThis->m_pMainButton&&narrow) ::SetRectEmpty(&ElementBounds(pThis->m_pMainButton));
-        ::PostMessageW(pThis->m_hWnd,impl__AFX_WM_POSTRECALCLAYOUT__3IA,0,0);
-    } else {
-        if(old!=pThis->m_bIsMaximized) pThis->m_bForceRedraw=TRUE;
-        Call<void>(pThis,0x430);
+extern "C" void MS_ABI impl__OnSize_CMFCRibbonBar__IEAAXIHH_Z(
+    CMFCRibbonBar* pThis, unsigned int nType, int cx, int cy) {
+    if (!pThis) return;
+    impl__OnSize_CBasePane__IEAAXIHH_Z(pThis, nType, cx, cy);
+    HWND frame = pThis->m_hWnd ? ::GetParent(pThis->m_hWnd) : nullptr;
+    const BOOL maximized = frame && ::IsZoomed(frame);
+    if (pThis->m_bIsMaximized != maximized) pThis->m_bForceRedraw = TRUE;
+    pThis->m_bIsMaximized = maximized;
+    const bool narrow = cx < 300;
+    if (narrow != ((pThis->m_dwHideFlags & 2) != 0)) {
+        if (narrow) {
+            pThis->m_dwHideFlags |= 2;
+            if (pThis->m_pMainButton) rs::State(pThis->m_pMainButton).rect = {};
+        } else pThis->m_dwHideFlags &= ~2u;
+        pThis->m_bRecalcCategoryWidth = TRUE;
+        if (auto* parent = impl__GetParentFrame_CWnd__QEBAPEAVCFrameWnd__XZ(pThis))
+            parent->RecalcLayout(TRUE);
     }
+    impl__RecalcLayout_CMFCRibbonBar__UEAAXXZ(pThis);
     impl__UpdateToolTipsRect_CMFCRibbonBar__IEAAXXZ(pThis);
 }
 // Symbol: ?OnSizing@CMFCRibbonBar@@IEAAXIPEAUtagRECT@@@Z
-extern "C" void MS_ABI impl__OnSizing_CMFCRibbonBar__IEAAXIPEAUtagRECT___Z(CMFCRibbonBar* pThis, unsigned int, RECT*) {
-    // Retail RVA 0xdf930 closes the active popup before CWnd::Default.
-    if(auto* popup=static_cast<CWnd*>(impl__m_pActivePopupMenu_CMFCPopupMenu__1PEAV1_EA))
-        ::SendMessageW(popup->m_hWnd,WM_CLOSE,0,0);
-    impl__Default_CWnd__IEAA_JXZ(pThis);
+extern "C" void MS_ABI impl__OnSizing_CMFCRibbonBar__IEAAXIPEAUtagRECT___Z(
+    CMFCRibbonBar* pThis, unsigned int nSide, RECT* lpRect) {
+    if (!pThis) return;
+    auto* active = static_cast<CWnd*>(impl__m_pActivePopupMenu_CMFCPopupMenu__1PEAV1_EA);
+    if (active && active->GetSafeHwnd()) ::SendMessageW(active->GetSafeHwnd(), WM_CLOSE, 0, 0);
+    if (pThis->GetSafeHwnd() && lpRect)
+        ::DefWindowProcW(pThis->GetSafeHwnd(), WM_SIZING, nSide, reinterpret_cast<LPARAM>(lpRect));
 }
-// CMFCRibbonBar::OnSysColorChange() -- retail (RVA 0xe1120) calls the
-// CPane/CWnd base handler (InvalidateRect), notifies the application object
-// through a vtable dispatch, and repaints the whole bar with
-// RDW_INVALIDATE|RDW_ERASE|RDW_UPDATENOW|RDW_FRAME (0x505). The app-object
-// notification is unmodeled; the repaints are reproduced.
-// TODO(clean-room): partially transcribed -- the CWinApp virtual notification
-// is not modeled.
 // Symbol: ?OnSysColorChange@CMFCRibbonBar@@IEAAXXZ
 extern "C" void MS_ABI impl__OnSysColorChange_CMFCRibbonBar__IEAAXXZ(
-    CMFCRibbonBar* pThis)
-{
+    CMFCRibbonBar* pThis) {
     if (!pThis) return;
-
-    // Base chain (CPane::OnSysColorChange -> CWnd::OnSysColorChange).
     pThis->CWnd::OnSysColorChange();
-
-    pThis->RedrawWindow(nullptr, nullptr, 0x505);
+    impl__Initialize_AFX_GLOBAL_DATA__QEAAXXZ(impl__afxGlobalData__3UAFX_GLOBAL_DATA__A);
+    impl__UpdateSysColors_AFX_GLOBAL_DATA__QEAAXXZ(impl__afxGlobalData__3UAFX_GLOBAL_DATA__A);
+    if (auto* manager = CMFCVisualManager::GetInstance()) {
+        if (rs::IsOwnObject(manager))
+            impl__OnUpdateSystemColors_CMFCVisualManager__UEAAXXZ(manager);
+        else rs::VSlot<void (*)(void*)>(manager, 0x70)(manager);
+    }
+    if (pThis->m_hWnd)
+        ::RedrawWindow(pThis->m_hWnd, nullptr, nullptr,
+                       RDW_INVALIDATE | RDW_ERASE | RDW_FRAME | RDW_UPDATENOW);
 }
 // CMFCRibbonBar::OnSysCommand(UINT, __int64) -- retail (RVA 0xe12f0): when
 // m_bIsTransparentCaption is clear it tail-calls the folded CWnd default.
@@ -1207,177 +1528,129 @@ extern "C" void MS_ABI impl__OnSysCommand_CMFCRibbonBar__IEAAXI_J_Z(
                        static_cast<WPARAM>(nCmd), static_cast<LPARAM>(lParam));
     }
 }
-// CMFCRibbonBar::OnSysKeyDown(CFrameWnd*, WPARAM, LPARAM) -- retail
-// (RVA 0xe3580): VK_SPACE (0x20) computes a point at (client.left+4,
-// client.bottom+23), feeds it to an internal mouse helper (0x1800deb10),
-// removes all key tips and kills timer 0xec1a, returning 0. When key tips are
-// disabled it consumes VK_F10 (0x79) and VK_MENU (0x12). With key tips
-// enabled it reads GetKeyState(VK_CONTROL)/GetKeyState(VK_SHIFT) and drives
-// the unmodeled key-tip navigation.
-// TODO(clean-room): partially transcribed -- key-tip navigation and the
-// internal mouse helper are not modeled.
 // Symbol: ?OnSysKeyDown@CMFCRibbonBar@@QEAAHPEAVCFrameWnd@@_K_J@Z
 extern "C" int MS_ABI impl__OnSysKeyDown_CMFCRibbonBar__QEAAHPEAVCFrameWnd___K_J_Z(
-    CMFCRibbonBar* pThis, CFrameWnd* /*pFrame*/, unsigned __int64 nChar,
-    __int64 /*lParam*/)
-{
-    if (!pThis) return 0;
-
-    if (nChar == 0x20) { // VK_SPACE
-        // Retail: internal mouse-move helper at (left+4, bottom+23), then
-        // RemoveAllKeys and KillTimer(0xec1a).
-        pThis->KillTimer(0xec1a);
-        return 0;
+    CMFCRibbonBar* pThis, CFrameWnd* pFrame, unsigned __int64 nChar,
+    __int64 lParam) {
+    if (!pThis) return FALSE;
+    HWND window = pThis->GetSafeHwnd();
+    if (nChar == VK_SPACE) {
+        RECT bounds{};
+        if (window && ::GetWindowRect(window, &bounds))
+            impl__ShowSysMenu_CMFCRibbonBar__IEAAXAEBVCPoint___Z(
+                pThis, CPoint(bounds.left + 4, bounds.top + 23));
+        impl__RemoveAllKeys_CMFCRibbonBar__IEAAXXZ(pThis);
+        if (window) ::KillTimer(window, 0xec1a);
+        return FALSE;
     }
-    if (!pThis->m_bKeyTips) {
-        return (nChar == 0x79 || nChar == 0x12) ? 1 : 0;
+    if (!pThis->m_bKeyTips) return nChar == VK_F10 || nChar == VK_MENU;
+    if (nChar != VK_MENU && nChar != VK_F10) {
+        if (window) ::KillTimer(window, 0xec1a);
+        return FALSE;
     }
-    return 0;
+    if (impl__m_pActivePopupMenu_CMFCPopupMenu__1PEAV1_EA || (pThis->m_dwHideFlags & 2)) return FALSE;
+    if (nChar == VK_F10) {
+        if (::GetKeyState(VK_CONTROL) < 0 || ::GetKeyState(VK_SHIFT) < 0) return FALSE;
+        const bool restore = window && ::GetFocus() == window && !(lParam & (1LL << 30));
+        if (restore && pFrame) ::SetFocus(pFrame->GetSafeHwnd());
+        else if (window) ::SetFocus(window);
+    } else if (window && pThis->m_nKeyboardNavLevel < 0) {
+        ::SetTimer(window, 0xec1a, 200, nullptr);
+    }
+    return TRUE;
 }
-// CMFCRibbonBar::OnSysKeyUp(CFrameWnd*, WPARAM, LPARAM) -- retail
-// (RVA 0xe3710): when key tips are disabled it consumes VK_F10 and VK_MENU,
-// returning 1. With key tips enabled it kills timer 0xec1a and, on VK_MENU,
-// restores keyboard focus (GetFocus/FromHandlePermanent chain, unmodeled) and
-// repaints the bar (0x105).
-// TODO(clean-room): partially transcribed -- the focus-restore chain is not
-// modeled.
 // Symbol: ?OnSysKeyUp@CMFCRibbonBar@@QEAAHPEAVCFrameWnd@@_K_J@Z
 extern "C" int MS_ABI impl__OnSysKeyUp_CMFCRibbonBar__QEAAHPEAVCFrameWnd___K_J_Z(
-    CMFCRibbonBar* pThis, CFrameWnd* /*pFrame*/, unsigned __int64 nChar,
-    __int64 /*lParam*/)
-{
-    if (!pThis) return 0;
-
-    if (!pThis->m_bKeyTips) {
-        return (nChar == 0x79 || nChar == 0x12) ? 1 : 0;
-    }
-    pThis->KillTimer(0xec1a);
-    if (nChar == 0x12) { // VK_MENU
-        // Retail: restore focus to the bar or frame, then repaint.
-        pThis->RedrawWindow(nullptr, nullptr, 0x105);
-        return 1;
-    }
-    return 0;
+    CMFCRibbonBar* pThis, CFrameWnd* pFrame, unsigned __int64 nChar,
+    __int64 lParam) {
+    if (!pThis) return FALSE;
+    if (!pThis->m_bKeyTips) return nChar == VK_F10 || nChar == VK_MENU;
+    HWND window = pThis->GetSafeHwnd();
+    if (window) ::KillTimer(window, 0xec1a);
+    if (nChar != VK_MENU) return FALSE;
+    if (window && ::GetFocus() != window) ::SetFocus(window);
+    else if (pFrame && !impl__m_pActivePopupMenu_CMFCPopupMenu__1PEAV1_EA) ::SetFocus(pFrame->GetSafeHwnd());
+    if (window) ::RedrawWindow(window, nullptr, nullptr, RDW_INVALIDATE | RDW_ERASE | RDW_UPDATENOW);
+    return TRUE;
 }
-// CMFCRibbonBar::OnTimer(WPARAM) -- retail (RVA 0xe02d0): timer 0xec19 is the
-// auto-command timer -- when m_pPressed is set it hit-tests the cursor against
-// the pressed element's rect (+0xc8) and an element virtual at vtable+0x2b0,
-// killing the timer when the repeat finishes. Timer 0xec1a resets the
-// keyboard-navigation level (SetKeyboardNavigationLevel) and kills itself.
-// The pressed-element rect/vtable are not modeled, so only the 0xec1a path is
-// reproduced; the base CWnd default is DefWindowProcW.
-// TODO(clean-room): partially transcribed -- the 0xec19 auto-repeat path
-// needs the element rect at +0xc8.
 // Symbol: ?OnTimer@CMFCRibbonBar@@IEAAX_K@Z
 extern "C" void MS_ABI impl__OnTimer_CMFCRibbonBar__IEAAX_K_Z(
-    CMFCRibbonBar* pThis, unsigned __int64 nIDEvent)
-{
+    CMFCRibbonBar* pThis, unsigned __int64 nIDEvent) {
     if (!pThis) return;
-
+    HWND window = pThis->GetSafeHwnd();
     if (nIDEvent == 0xec19) {
-        if (pThis->m_pPressed) {
-            // Retail: GetCursorPos + ScreenToClient + PtInRect against the
-            // pressed element rect (+0xc8); unmodeled.
+        auto* pressed = pThis->m_pPressed;
+        if (!pressed || !rs::Find(pressed)) {
+            StopRibbonRepeat(*pThis);
+        } else {
+            POINT point{};
+            if (::GetCursorPos(&point) && ::ScreenToClient(window, &point) &&
+                ::PtInRect(&rs::State(pressed).rect, point) && !rs::Repeat(pressed))
+                StopRibbonRepeat(*pThis);
         }
     } else if (nIDEvent == 0xec1a) {
-        impl__SetKeyboardNavigationLevel_CMFCRibbonBar__QEAAXPEAVCObject__H_Z(
-            pThis, nullptr, 0);
-        pThis->KillTimer(0xec1a);
+        impl__SetKeyboardNavigationLevel_CMFCRibbonBar__QEAAXPEAVCObject__H_Z(pThis, nullptr, FALSE);
+        if (window) ::KillTimer(window, 0xec1a);
     }
-
-    // Base CWnd::OnTimer -> folded default -> DefWindowProcW.
-    if (pThis->m_hWnd) {
-        ::DefWindowProcW(pThis->m_hWnd, WM_TIMER,
-                         static_cast<WPARAM>(nIDEvent), 0);
-    }
+    if (window) ::DefWindowProcW(window, WM_TIMER, nIDEvent, 0);
 }
 // Symbol: ?OnUpdateCmdUI@CMFCRibbonBar@@MEAAXPEAVCFrameWnd@@H@Z
-extern "C" void MS_ABI impl__OnUpdateCmdUI_CMFCRibbonBar__MEAAXPEAVCFrameWnd__H_Z(CMFCRibbonBar* pThis, CFrameWnd* pFrame, int bDisableIfNoHandler) {
-    // Retail RVA 0xddc30.
-    openmfc::detail::cmfcribboncmdui::S_Cmfcribboncmdui ui{};
-    ui.vfptr=const_cast<void**>(g_CMFCRibbonCmdUI_vtbl); ui.m_pOther=pThis;
-    using namespace openmfc::ribbon;
-    if(pThis->m_pActiveCategory) Call<void>(pThis->m_pActiveCategory,0x1a0,&ui,pFrame,bDisableIfNoHandler);
-    Call<void>(pThis->m_QAToolbar,0x460,&ui,pFrame,bDisableIfNoHandler);
-    Call<void>(pThis->m_TabElements,0x460,&ui,pFrame,bDisableIfNoHandler);
-    impl__UpdateDialogControls_CWnd__QEAAXPEAVCCmdTarget__H_Z(pThis,pFrame,bDisableIfNoHandler);
+extern "C" void MS_ABI impl__OnUpdateCmdUI_CMFCRibbonBar__MEAAXPEAVCFrameWnd__H_Z(
+    CMFCRibbonBar* pThis, CFrameWnd* pFrame, int bDisableIfNoHndler) {
+    if (!pThis || !pFrame) return;
+    S_Cmfcribboncmdui storage{};
+    auto* ui = static_cast<CMFCRibbonCmdUI*>(impl___0CMFCRibbonCmdUI__QEAA_XZ(&storage));
+    auto& state = RibbonBarStates()[pThis];
+    if (state.quickAccessToolbar) rs::CallOnUpdateCmdUI(state.quickAccessToolbar, ui, pFrame, bDisableIfNoHndler);
+    for (auto* item : state.tabs) if (item) rs::CallOnUpdateCmdUI(item, ui, pFrame, bDisableIfNoHndler);
+    if (pThis->m_pActiveCategory && !(pThis->m_dwHideFlags & 1))
+        impl__OnUpdateCmdUI_CMFCRibbonCategory__UEAAXPEAVCMFCRibbonCmdUI__PEAVCFrameWnd__H_Z(
+            pThis->m_pActiveCategory, ui, pFrame, bDisableIfNoHndler);
 }
+extern "C" void MS_ABI impl__UpdateToolTipsRect_CMFCRibbonBar__IEAAXXZ(CMFCRibbonBar*);
 // Symbol: ?OnUpdateToolTips@CMFCRibbonBar@@IEAA_J_K_J@Z
-extern "C" __int64 MS_ABI impl__OnUpdateToolTips_CMFCRibbonBar__IEAA_J_K_J_Z(CMFCRibbonBar* pThis, unsigned __int64 wParam, __int64) {
-    // Retail RVA 0xde7f0.
-    if(wParam&0x200) {
-        impl__CreateToolTip_CTooltipManager__SAHAEAPEAVCToolTipCtrl__PEAVCWnd__I_Z(reinterpret_cast<CToolTipCtrl**>(&pThis->m_pToolTip),pThis,0x200);
-        auto* tip=static_cast<CToolTipCtrl*>(pThis->m_pToolTip);
-        ::SendMessageW(tip->m_hWnd,TTM_SETMAXTIPWIDTH,0,0x280);
-        RECT empty{};
-        impl__AddTool_CToolTipCtrl__QEAAHPEAVCWnd__PEB_WPEBUtagRECT___K_Z(tip,pThis,LPSTR_TEXTCALLBACKW,&empty,1);
-        impl__AddTool_CToolTipCtrl__QEAAHPEAVCWnd__PEB_WPEBUtagRECT___K_Z(tip,pThis,LPSTR_TEXTCALLBACKW,&empty,2);
+extern "C" __int64 MS_ABI impl__OnUpdateToolTips_CMFCRibbonBar__IEAA_J_K_J_Z(
+    CMFCRibbonBar* pThis, WPARAM wParam, LPARAM /*lParam*/) {
+    if (!pThis || !(wParam & 0x200)) return 0;
+    auto* tip = static_cast<CToolTipCtrl*>(pThis->m_pToolTip);
+    if (tip && tip->GetSafeHwnd()) {
+        ::SendMessageW(tip->GetSafeHwnd(), TTM_SETMAXTIPWIDTH, 0, 640);
         impl__UpdateToolTipsRect_CMFCRibbonBar__IEAAXXZ(pThis);
     }
     return 0;
 }
 // Symbol: ?PreTranslateMessage@CMFCRibbonBar@@UEAAHPEAUtagMSG@@@Z
-extern "C" int MS_ABI impl__PreTranslateMessage_CMFCRibbonBar__UEAAHPEAUtagMSG___Z(CMFCRibbonBar* pThis, MSG* msg) {
-    // Retail RVA 0xde560.
-    using namespace openmfc::ribbon;
-    UINT message=msg->message;
-    if(message==WM_KEYDOWN || message==WM_SYSKEYDOWN || message==WM_MOUSEMOVE ||
-       message==WM_LBUTTONDOWN || message==WM_LBUTTONUP || message==WM_RBUTTONDOWN ||
-       message==WM_RBUTTONUP || message==WM_MBUTTONDOWN || message==WM_MBUTTONUP) {
-        auto* tip=static_cast<CWnd*>(pThis->m_pToolTip);
-        if(tip && tip->m_hWnd) ::SendMessageW(tip->m_hWnd,TTM_RELAYEVENT,0,reinterpret_cast<LPARAM>(msg));
+extern "C" int MS_ABI impl__PreTranslateMessage_CMFCRibbonBar__UEAAHPEAUtagMSG___Z(
+    CMFCRibbonBar* pThis, MSG* pMsg) {
+    if (!pThis || !pMsg || (pThis->m_dwHideFlags & 2)) return FALSE;
+    const auto key = static_cast<int>(pMsg->wParam);
+    if (pMsg->message == WM_SYSKEYUP && key == VK_MENU)
+        return pThis->m_nKeyboardNavLevel >= 0;
+    if (pMsg->message != WM_KEYDOWN && pMsg->message != WM_SYSKEYDOWN) return FALSE;
+    if ((key == VK_MENU || key == VK_F10) && !(pMsg->lParam & (1L << 30))) {
+        if (pThis->m_nKeyboardNavLevel >= 0) impl__DeactivateKeyboardFocus_CMFCRibbonBar__QEAAXH_Z(pThis, TRUE);
+        else impl__SetKeyboardNavigationLevel_CMFCRibbonBar__QEAAXPEAVCObject__H_Z(pThis, nullptr, TRUE);
+        return pThis->m_bKeyTips;
     }
-    if(message==WM_LBUTTONDOWN) {
-        auto* focus=impl__FromHandlePermanent_CWnd__SAPEAV1_PEAUHWND_____Z(::GetFocus());
-        if(focus && openmfc::ribbon_side::IsKindOf(focus,"CMFCRibbonRichEditCtrl")) {
-            POINT point{}; ::GetCursorPos(&point); ::ScreenToClient(pThis->m_hWnd,&point);
-            Call<void>(Field<void*>(focus,0xe8),0x510,CPoint(point.x,point.y));
-        }
+    if (pThis->m_nKeyboardNavLevel < 0) return FALSE;
+    if (key == VK_ESCAPE) {
+        if (pThis->m_nCurrKeyChar) {
+            pThis->m_nCurrKeyChar = 0;
+            impl__ShowKeyTips_CMFCRibbonBar__QEAAXH_Z(pThis, FALSE);
+        } else if (pThis->m_pKeyboardNavLevelCurrent) {
+            impl__SetKeyboardNavigationLevel_CMFCRibbonBar__QEAAXPEAVCObject__H_Z(
+                pThis, static_cast<CObject*>(pThis->m_pKeyboardNavLevelParent), TRUE);
+        } else impl__DeactivateKeyboardFocus_CMFCRibbonBar__QEAAXH_Z(pThis, TRUE);
+        return TRUE;
     }
-    auto base=[&]() {return impl__PreTranslateMessage_CBasePane__UEAAHPEAUtagMSG___Z(pThis,msg);};
-    if(message!=WM_KEYDOWN) return base();
-    int key=int(msg->wParam);
-    if(::GetFocus()==pThis->m_hWnd) {
-        auto* focused=Call<CMFCRibbonBaseElement*>(pThis,0x680);
-        if(focused && Call<BOOL>(focused,0x498,key)) return TRUE;
-    }
-    bool navigate=key==VK_TAB||key==VK_RETURN||(key>=VK_LEFT&&key<=VK_DOWN);
-    if(key==VK_SPACE) {
-        if(pThis->m_nKeyboardNavLevel>=0 && !impl__m_pActivePopupMenu_CMFCPopupMenu__1PEAV1_EA && ::GetFocus()==pThis->m_hWnd) {
-            impl__DeactivateKeyboardFocus_CMFCRibbonBar__QEAAXH_Z(pThis,TRUE);
-            if(auto* frame=impl__GetParentFrame_CWnd__QEBAPEAVCFrameWnd__XZ(pThis)) impl__SetFocus_CWnd__QEAAPEAV1_XZ(frame);
-        }
-        navigate=true;
-    } else if(key==VK_ESCAPE) {
-        if(pThis->m_nKeyboardNavLevel>0)
-            impl__SetKeyboardNavigationLevel_CMFCRibbonBar__QEAAXPEAVCObject__H_Z(pThis,static_cast<CObject*>(pThis->m_pKeyboardNavLevelParent),TRUE);
-        else if(!impl__m_pActivePopupMenu_CMFCPopupMenu__1PEAV1_EA) {
-            impl__DeactivateKeyboardFocus_CMFCRibbonBar__QEAAXH_Z(pThis,TRUE);
-            if(auto* frame=impl__GetParentFrame_CWnd__QEBAPEAVCFrameWnd__XZ(pThis)) impl__SetFocus_CWnd__QEAAPEAV1_XZ(frame);
-        }
-        return base();
-    }
-    if(navigate) {
-        HWND focus=::GetFocus();
-        if(focus!=pThis->m_hWnd) {
-            if(key!=VK_TAB) return base();
-            auto* child=impl__FromHandlePermanent_CWnd__SAPEAV1_PEAUHWND_____Z(::GetFocus());
-            if(!::IsChild(pThis->m_hWnd,child?child->m_hWnd:nullptr)) return base();
-        }
-        if(impl__NavigateRibbon_CMFCRibbonBar__IEAAHH_Z(pThis,key)) return TRUE;
-    }
-    return impl__ProcessKey_CMFCRibbonBar__IEAAHH_Z(pThis,key)?TRUE:base();
+    return impl__NavigateRibbon_CMFCRibbonBar__IEAAHH_Z(pThis, key) ||
+           impl__ProcessKey_CMFCRibbonBar__IEAAHH_Z(pThis, key);
 }
-// CMFCRibbonBar::PopTooltip() -- retail (RVA 0xde8b0) reads the tooltip
-// object behind +0xc00 and, when present, sends the private message 0x41c
-// (WM_POPUPTOOLTIP) to its window (+0x40). The tooltip object is not modeled.
-// TODO(clean-room): transcribed partially -- the tooltip object behind +0xc00
-// is not modeled.
 // Symbol: ?PopTooltip@CMFCRibbonBar@@QEAAXXZ
 extern "C" void MS_ABI impl__PopTooltip_CMFCRibbonBar__QEAAXXZ(
-    CMFCRibbonBar* pThis)
-{
-    if (!pThis) return;
+    CMFCRibbonBar* pThis) {
+    auto* tip = pThis ? static_cast<CToolTipCtrl*>(pThis->m_pToolTip) : nullptr;
+    if (tip && tip->GetSafeHwnd()) ::SendMessageW(tip->GetSafeHwnd(), TTM_POP, 0, 0);
 }
 // CMFCRibbonBar::PreCreateWindow(CREATESTRUCTW&) -- retail (RVA 0xd9fd0)
 // clears style bits 0x80..0x800 (the pane alignment/visibility bits, mask
@@ -1392,34 +1665,32 @@ extern "C" int MS_ABI impl__PreCreateWindow_CMFCRibbonBar__MEAAHAEAUtagCREATESTR
     return impl__PreCreateWindow_CWnd__UEAAHAEAUtagCREATESTRUCTW___Z(pThis, cs);
 }
 // Symbol: ?ProcessKey@CMFCRibbonBar@@IEAAHH@Z
-extern "C" int MS_ABI impl__ProcessKey_CMFCRibbonBar__IEAAHH_Z(CMFCRibbonBar* pThis, int key) {
-    // Retail RVA 0xe2f30: two-character tips retain the first character.
-    using namespace openmfc::ribbon;
-    Call<void>(pThis,0x6d0,&key);
-    for(int i=0;i<pThis->m_arKeyElements.GetSize();++i) {
-        auto* tip=pThis->m_arKeyElements[i];
-        auto* element=tip->m_pElement;
-        CString keys=RibbonElementKeys(element,tip->m_bIsMenu!=FALSE);
-        keys.MakeUpper();
-        int length=keys.GetLength();
-        if(!length) continue;
-        if(pThis->m_nCurrKeyChar) {
-            if(length<=1 || keys[0]!=pThis->m_nCurrKeyChar || keys[1]!=key) continue;
+extern "C" int MS_ABI impl__ProcessKey_CMFCRibbonBar__IEAAHH_Z(
+    CMFCRibbonBar* pThis, int nKey) {
+    if (!pThis || !nKey) return FALSE;
+    impl__OnBeforeProcessKey_CMFCRibbonBar__MEAAXAEAH_Z(pThis, nKey);
+    auto& tips = KeyTips(pThis);
+    const int prefix = pThis->m_nCurrKeyChar;
+    for (INT_PTR i = 0; i < tips.GetCount(); ++i) {
+        auto* tip = tips[i];
+        const CString& text = TipKeys(tip);
+        if (text.IsEmpty()) continue;
+        const int first = std::towupper(text.GetAt(0));
+        if (prefix) {
+            if (first != prefix || text.GetLength() < 2 || std::towupper(text.GetAt(1)) != nKey) continue;
         } else {
-            if(keys[0]!=key) continue;
-            if(length>1) {
-                pThis->m_nCurrKeyChar=keys[0];
-                impl__ShowKeyTips_CMFCRibbonBar__QEAAXH_Z(pThis,FALSE);
+            if (first != nKey) continue;
+            if (text.GetLength() > 1) {
+                pThis->m_nCurrKeyChar = nKey;
+                impl__ShowKeyTips_CMFCRibbonBar__QEAAXH_Z(pThis, FALSE);
                 return TRUE;
             }
         }
-        BOOL menu=tip->m_bIsMenu;
-        if(!element) return FALSE;
-        if(::GetFocus()!=pThis->m_hWnd) impl__SetFocus_CWnd__QEAAPEAV1_XZ(pThis);
-        RibbonAnimationScope animation;
-        HWND window=pThis->m_hWnd;
-        BOOL handled=Call<BOOL>(element,0x3c8,menu);
-        if(handled && ::IsWindow(window)) impl__DeactivateKeyboardFocus_CMFCRibbonBar__QEAAXH_Z(pThis,TRUE);
+        // OnKey may replace the whole list when a tab becomes active.
+        const HWND window = pThis->GetSafeHwnd();
+        pThis->m_nCurrKeyChar = 0;
+        if (InvokeKey(tip->pElement, tip->bIsMenu) && (!window || ::IsWindow(window)))
+            impl__DeactivateKeyboardFocus_CMFCRibbonBar__QEAAXH_Z(pThis, TRUE);
         return TRUE;
     }
     return FALSE;
@@ -1432,78 +1703,51 @@ extern "C" void MS_ABI impl__RemoveAllKeys_CMFCRibbonBar__IEAAXXZ(CMFCRibbonBar*
 extern "C" void MS_ABI impl__ShowKeyTips_CMFCRibbonBar__QEAAXH_Z(CMFCRibbonBar* pThis, int bRepos);
 extern "C" CWnd* MS_ABI impl__FromHandle_CWnd__SAPEAV1_PEAUHWND_____Z(HWND hWnd);
 extern "C" CFrameWnd* MS_ABI impl__GetParentFrame_CWnd__QEBAPEAVCFrameWnd__XZ(const CWnd* pThis);
-extern "C" CWnd* MS_ABI impl__SetFocus_CWnd__QEAAPEAV1_XZ(CWnd* pThis);
-// CMFCRibbonBar::SetKeyboardNavigationLevel(CObject* pObj, BOOL bSetFocus) --
-// retail (RVA 0xe1db0 in mfc140u, 0xe29c0 in mfc140), transcribed:
-//     if (!m_bKeyTips || (m_dwHideFlags & 0x2)) return;          // +0x458, +0x478
-//     if (bSetFocus) SetFocus();                                  // CWnd::SetFocus
-//     RemoveAllKeys();
-//     m_nCurrKeyChar = 0;                                         // +0x418
-//     m_pKeyboardNavLevelParent = NULL;                           // +0xc08
-//     m_pKeyboardNavLevelCurrent = pObj;                          // +0xc10
-//     pFrame = GetParentFrame();
-//     pFocus = CWnd::FromHandle(::GetFocus());
-//     if (pFocus == NULL || pFocus->m_hWnd == NULL) return;
-//     if (!::IsChild(pFrame->m_hWnd, pFocus->m_hWnd)             // pFrame deref'd unchecked
-//         && pFocus->m_hWnd != (pFrame ? pFrame->m_hWnd : NULL)) return;
-//     if (pObj == NULL) {
-//         m_nKeyboardNavLevel = 0;                                // +0x414
-//         ... key tips for the main button, the QAT, the tab elements and the
-//             context captions are built into m_arKeyElements (+0xb78) ...
-//     } else {
-//         ... a category / panel / button level: key tips for the panels or
-//             the object's own elements are built into m_arKeyElements ...
-//         m_nKeyboardNavLevel = 1;    // both sub-paths converge on `mov $1,%edi`
-//     }
-//     ShowKeyTips(FALSE);                                         // mfc140 0xe3ed0
-//     ::RedrawWindow(m_hWnd, NULL, NULL, 0x105);
-// IAT slots resolved (mfc140): 0x1802c51d8 GetFocus, 0x1802c51e0 IsChild,
-// 0x1802c5388 RedrawWindow. Reproduced: the guards, the optional SetFocus,
-// RemoveAllKeys, the cursor reset, the focus gate, the level store and the
-// ShowKeyTips + RedrawWindow tail. Key-tip construction remains incomplete
-// in this caller. Deviation: a NULL GetParentFrame() result returns
-// instead of faulting in the first IsChild argument.
-// An earlier revision of this body skipped the focus gate, RemoveAllKeys
-// and SetFocus and stored level 0 for every pObj; that was a silent
-// deviation and, for a non-NULL pObj, the wrong value.
+extern "C" void* MS_ABI impl__SetFocus_CWnd__QEAAPEAV1_XZ(CWnd* pThis);
 // Symbol: ?SetKeyboardNavigationLevel@CMFCRibbonBar@@QEAAXPEAVCObject@@H@Z
 extern "C" void MS_ABI impl__SetKeyboardNavigationLevel_CMFCRibbonBar__QEAAXPEAVCObject__H_Z(
-    CMFCRibbonBar* pThis, CObject* pObj, int bSetFocus)
-{
-    if (!pThis) return;
-    if (!pThis->m_bKeyTips) return;
-    if ((pThis->m_dwHideFlags & 0x2) != 0) return;
-
-    if (bSetFocus) {
-        impl__SetFocus_CWnd__QEAAPEAV1_XZ(pThis);
+    CMFCRibbonBar* pThis, CObject* pObj, int bSetFocus) {
+    if (!pThis || !pThis->m_bKeyTips || (pThis->m_dwHideFlags & 2)) return;
+    if (bSetFocus && pThis->GetSafeHwnd() && ::GetFocus() != pThis->GetSafeHwnd()) {
+        pThis->m_bDontSetKeyTips = TRUE;
+        ::SetFocus(pThis->GetSafeHwnd());
+        pThis->m_bDontSetKeyTips = FALSE;
     }
     impl__RemoveAllKeys_CMFCRibbonBar__IEAAXXZ(pThis);
-
     pThis->m_nCurrKeyChar = 0;
     pThis->m_pKeyboardNavLevelParent = nullptr;
     pThis->m_pKeyboardNavLevelCurrent = pObj;
-
-    CFrameWnd* pFrame = impl__GetParentFrame_CWnd__QEBAPEAVCFrameWnd__XZ(pThis);
-    CWnd* pFocus = impl__FromHandle_CWnd__SAPEAV1_PEAUHWND_____Z(::GetFocus());
-    if (pFocus == nullptr || pFocus->m_hWnd == nullptr) return;
-    if (pFrame == nullptr) return;   // retail faults here
-    if (!::IsChild(pFrame->m_hWnd, pFocus->m_hWnd) && pFocus->m_hWnd != pFrame->m_hWnd) return;
-
-    // Retail builds the level's key tips into m_arKeyElements here (not
-    // modeled, see above).
-    pThis->m_nKeyboardNavLevel = (pObj == nullptr) ? 0 : 1;
-
-    impl__ShowKeyTips_CMFCRibbonBar__QEAAXH_Z(pThis, FALSE);
-    if (pThis->m_hWnd) {
-        ::RedrawWindow(pThis->m_hWnd, nullptr, nullptr, 0x105);
+    pThis->m_nKeyboardNavLevel = pObj ? 1 : 0;
+    auto& state = RibbonBarStates()[pThis];
+    RibbonElementArray elements;
+    if (!pObj) {
+        if (pThis->m_pMainButton) elements.Add(pThis->m_pMainButton);
+        if (state.quickAccessToolbar) rs::CallGetVisibleElements(state.quickAccessToolbar, elements);
+        for (auto* category : state.categories) if (rb::Visible(category)) elements.Add(rb::Tab(category));
+        for (auto* item : state.tabs) if (item) elements.Add(item);
+    } else {
+        for (auto* category : state.categories) {
+            if (category == pObj) {
+                impl__GetVisibleElements_CMFCRibbonCategory__QEAAXAEAV__CArray_PEAVCMFCRibbonBaseElement__PEAV1____Z(
+                    category, elements);
+                break;
+            }
+            for (int i = 0; i < category->GetPanelCount(); ++i) {
+                auto* panel = category->GetPanel(i);
+                if (panel != pObj) continue;
+                pThis->m_pKeyboardNavLevelParent = category;
+                impl__GetVisibleElements_CMFCRibbonPanel__QEAAXAEAV__CArray_PEAVCMFCRibbonBaseElement__PEAV1____Z(
+                    panel, elements);
+                break;
+            }
+        }
     }
+    for (INT_PTR i = 0; i < elements.GetCount(); ++i)
+        impl__AddToKeyList_CMFCRibbonBaseElement__UEAAXAEAV__CArray_PEAVCMFCRibbonKeyTip__PEAV1____Z(
+            elements[i], KeyTips(pThis));
+    impl__ShowKeyTips_CMFCRibbonBar__QEAAXH_Z(pThis, FALSE);
+    if (pThis->GetSafeHwnd()) ::InvalidateRect(pThis->GetSafeHwnd(), nullptr, FALSE);
 }
-// CMFCRibbonBar::RecalcLayout() -- retail (RVA 0xdc480) is a large geometry
-// pass over the main category, the caption buttons, the QAT and the tab group
-// (including a hidden-element sweep via 0x410 and CleanUpSizes). None of that
-// geometry is modeled; a no-op is the safe behaviour because nothing has been
-// laid out in the first place.
-// TODO(clean-room): transcribed partially -- ribbon geometry is not modeled.
 // Symbol: ?RecalcLayout@CMFCRibbonBar@@UEAAXXZ
 extern "C" void MS_ABI impl__RecalcLayout_CMFCRibbonBar__UEAAXXZ(
     CMFCRibbonBar* pThis)
@@ -1512,209 +1756,211 @@ extern "C" void MS_ABI impl__RecalcLayout_CMFCRibbonBar__UEAAXXZ(
     LayoutRibbonCombos(*pThis);
     ::InvalidateRect(pThis->GetSafeHwnd(), nullptr, TRUE);
 }
-// CMFCRibbonBar::RemoveAllCategories() -- retail (RVA 0xdb150) clears
-// m_pPrintPreviewCategory when it is one of the removed categories, deletes
-// every category in m_arCategories (virtual dtor + operator delete) and every
-// context caption, then RemoveAll on both arrays. Implemented over the ribbon
-// side table, which is where OpenMFC keeps the category list; context captions
-// do not exist here.
 // Symbol: ?RemoveAllCategories@CMFCRibbonBar@@QEAAXXZ
 extern "C" void MS_ABI impl__RemoveAllCategories_CMFCRibbonBar__QEAAXXZ(
-    CMFCRibbonBar* pThis) {
-    // Retail 0xdb150.
-    using namespace openmfc::ribbon;
-    impl__OnCancelMode_CMFCRibbonBar__IEAAXXZ(pThis);
-    for(auto* category:Array(pThis->m_arCategories)) {
-        if(Field<void*>(pThis,0xb20)==category) Field<void*>(pThis,0xb20)=nullptr;
-        if(category) Call<void*>(category,8,1u);
-    }
-    auto& captions=Field<CArray<void*,void*>>(pThis,0xb28);
-    for(auto* caption:Array(captions)) if(caption) Call<void*>(caption,8,1u);
-    pThis->m_arCategories.RemoveAll();captions.RemoveAll();pThis->m_pActiveCategory=nullptr;
-}
-// CMFCRibbonBar::RemoveCategory(int) -- retail (RVA 0xdaf90) bounds-checks the
-// index, deletes the category (virtual dtor + operator delete), shifts the
-// array (memmove) and, when the active category was removed, reselects the
-// category at min(nIndex, count-1) if it is visible (+0xa8) or the first
-// visible category, clearing the active pointer if none is visible. Implemented
-// over the ribbon side table; every OpenMFC category is visible (no +0xa8
-// member), so the first candidate always wins.
-// Symbol: ?RemoveCategory@CMFCRibbonBar@@QEAAHH@Z
-extern "C" int MS_ABI impl__RemoveCategory_CMFCRibbonBar__QEAAHH_Z(
-    CMFCRibbonBar* pThis, int nIndex) {
-    // Retail 0xdaf90.
-    using namespace openmfc::ribbon;
-    if(nIndex<0||nIndex>=pThis->m_arCategories.GetSize()) return FALSE;
-    impl__OnCancelMode_CMFCRibbonBar__IEAAXXZ(pThis);
-    auto* removed=pThis->m_arCategories[nIndex];auto* active=pThis->m_pActiveCategory;
-    if(removed) Call<void*>(removed,8,1u);pThis->m_arCategories.RemoveAt(nIndex);
-    if(removed==active) {
-        pThis->m_pActiveCategory=nullptr;
-        if(!pThis->m_arCategories.IsEmpty()) {
-            int pick=std::min(nIndex,int(pThis->m_arCategories.GetSize())-1);
-            auto* next=pThis->m_arCategories[pick];
-            if(next->m_bIsVisible) pThis->m_pActiveCategory=next;
-            else for(auto* candidate:Array(pThis->m_arCategories)) if(candidate->m_bIsVisible) { pThis->m_pActiveCategory=candidate;break; }
-            if(pThis->m_pActiveCategory) pThis->m_pActiveCategory->m_bIsActive=TRUE;
-        }
-    }
-    UpdateNativeTabs(pThis);return TRUE;
-}
-// CMFCRibbonBar::RemoveAllFromTabs() -- retail (RVA 0xde250) clears the
-// m_TabElements group (CArray RemoveAll at +0x498). OpenMFC tracks the tab
-// elements in the ribbon side table, so the equivalent is clearing that list.
-// Symbol: ?RemoveAllFromTabs@CMFCRibbonBar@@QEAAXXZ
-extern "C" void MS_ABI impl__RemoveAllFromTabs_CMFCRibbonBar__QEAAXXZ(
-    CMFCRibbonBar* pThis) {
-    // Retail 0xde250.
-    auto& items=openmfc::ribbon::Field<openmfc::ribbon::ElementArray>(pThis->m_TabElements,0x180);
-    int reserved=std::max(0,openmfc::ribbon::Field<int>(pThis,0x410));
-    while(items.GetSize()>reserved) { auto* item=items[0];if(item) delete item;items.RemoveAt(0); }
-}
-// Symbol: ?SetActiveMDIChild@CMFCRibbonBar@@QEAAXPEAVCWnd@@@Z
-extern "C" void MS_ABI impl__SetActiveMDIChild_CMFCRibbonBar__QEAAXPEAVCWnd___Z(CMFCRibbonBar* pThis, CWnd* pWnd) {
-    // Retail RVA 0xe0250 checks for CMFCRibbonCaptionButton.
-    for(auto* element : openmfc::ribbon::GroupItems(pThis->m_TabElements))
-        if(element && openmfc::ribbon_side::IsKindOf(element,"CMFCRibbonCaptionButton"))
-            openmfc::ribbon::Field<HWND>(element,0x270)=pWnd?pWnd->m_hWnd:nullptr;
-}
-// Symbol: ?RemoveAllKeys@CMFCRibbonBar@@IEAAXXZ
-extern "C" void MS_ABI impl__RemoveAllKeys_CMFCRibbonBar__IEAAXXZ(
     CMFCRibbonBar* pThis)
-{
-    // Retail RVA 0xe3160: detach first, since window destruction may reenter.
-    using namespace openmfc::ribbon;
-    const int count=static_cast<int>(pThis->m_arKeyElements.GetSize());
-    if(!count) return;
-    CArray<CMFCRibbonKeyTip*,CMFCRibbonKeyTip*> tips;
-    for(int i=0;i<count;++i) tips.Add(pThis->m_arKeyElements[i]);
-    pThis->m_arKeyElements.RemoveAll();
-    for(int i=0;i<count;++i) {
-        auto* tip=tips[i];
-        if(!tip) continue;
-        if(tip->m_hWnd) Call<BOOL>(tip,0xd0);
-        Call<void*>(tip,8,1u);
-    }
-}
-// Symbol: ?SetElementKeys@CMFCRibbonBar@@QEAAHIPEB_W0@Z
-extern "C" int MS_ABI impl__SetElementKeys_CMFCRibbonBar__QEAAHIPEB_W0_Z(CMFCRibbonBar* pThis, unsigned int id, const wchar_t* keys, const wchar_t* menuKeys) {
-    // Retail RVA 0xddfa0 updates main/category/tab elements; QAT is excluded.
-    using namespace openmfc::ribbon;
-    BOOL found=FALSE;
-    auto assign=[&](ElementArray& elements) {
-        for(auto* element : Array(elements)) {
-            if(IsCompactElement(element)) impl__SetKeys_CMFCRibbonBaseElement__UEAAXPEB_W0_Z(element,keys,menuKeys);
-            else Call<void>(element,0x180,keys,menuKeys);
-            found=TRUE;
-        }
-    };
-    auto category=[&](CMFCRibbonCategory* c) { ElementArray elements; impl__GetElementsByID_CMFCRibbonCategory__QEAAXIAEAV__CArray_PEAVCMFCRibbonBaseElement__PEAV1____Z(c,id,elements); assign(elements); };
-    if(pThis->m_pMainCategory) category(pThis->m_pMainCategory);
-    for(auto* c : Array(pThis->m_arCategories)) category(c);
-    ElementArray elements;
-    openmfc::ribbon_side::CallGetElementsByID(reinterpret_cast<CMFCRibbonBaseElement*>(pThis->m_TabElements),id,elements);
-    assign(elements); return found;
-}
-// Symbol: ?SaveState@CMFCRibbonBar@@MEAAHPEB_WHI@Z
-extern "C" int MS_ABI impl__SaveState_CMFCRibbonBar__MEAAHPEB_WHI_Z(CMFCRibbonBar* pThis, const wchar_t* profile, int index, unsigned int id) {
-    // Retail RVA 0xdf970: pane persistence is attempted even if CreateKey fails.
-    using namespace openmfc::ribbon;
-    CString section=RibbonRegistrySection(pThis,profile,index,id);
-    RibbonSettingsScope owner;
-    void* store=impl__Create_CSettingsStoreSP__QEAAAEAVCSettingsStore__HH_Z(owner.slots,FALSE,FALSE);
-    if(Call<BOOL>(store,0x28,section.GetString())) {
-        Call<BOOL>(store,0x80,L"QuickAccessToolbarOnTop",pThis->m_bQuickAccessToolbarOnTop);
-        CList<UINT,UINT> commands;
-        impl__GetCommands_CMFCRibbonQuickAccessToolBar__IEAAXAEAV__CList_II___Z(pThis->m_QAToolbar,&commands);
-        Call<BOOL>(store,0x58,L"QuickAccessToolbarCommands",static_cast<CObject*>(&commands));
-        Call<BOOL>(store,0x80,L"IsMinimized",int(pThis->m_dwHideFlags&1));
-    }
-    return impl__SaveState_CPane__UEAAHPEB_WHI_Z(pThis,profile,index,id);
-}
-// CMFCRibbonBar::SaveToXMLBuffer(unsigned char**) -- retail (RVA 0xe4640)
-// serializes the whole ribbon into an XML writer, detaches the buffer into
-// *ppBuffer and returns its length. OpenMFC has no ribbon XML writer.
-// TODO(clean-room): transcribed partially -- the XML serializer is not
-// modeled.
-// Symbol: ?SaveToXMLBuffer@CMFCRibbonBar@@QEBAIPEAPEAE@Z
-extern "C" unsigned int MS_ABI impl__SaveToXMLBuffer_CMFCRibbonBar__QEBAIPEAPEAE_Z(
-    const CMFCRibbonBar* pThis, unsigned char** ppBuffer)
-{
-    if (!pThis) return 0;
-    if (ppBuffer) *ppBuffer = nullptr;
-    return 0;
-}
-// Symbol: ?SaveToXMLFile@CMFCRibbonBar@@QEBAHPEB_W@Z
-extern "C" int MS_ABI impl__SaveToXMLFile_CMFCRibbonBar__QEBAHPEB_W_Z(const CMFCRibbonBar* pThis, const wchar_t* fileName) {
-    // Retail RVA 0xe45a0: CFile modeCreate|modeWrite, release the CRT buffer.
-    unsigned char* buffer=nullptr;
-    UINT length=impl__SaveToXMLBuffer_CMFCRibbonBar__QEBAIPEAPEAE_Z(pThis,&buffer);
-    if(!length || !buffer) return FALSE;
-    BOOL result=TRUE;
-    try {
-        CFile file(fileName,0x1001);
-        impl__Write_CFile__UEAAXPEBXI_Z(&file,buffer,length);
-    } catch(CException* exception) {
-        exception->Delete(); result=FALSE;
-    }
-    ::free(buffer);
-    return result;
-}
-// CMFCRibbonBar::SetApplicationButton(CMFCRibbonApplicationButton*, CSize) --
-// retail (RVA 0xda2e0): stores the button into m_pMainButton (+0x480), sets
-// the button's back-pointer to the bar (+0xd8, undeclared, skipped) and
-// stores the size into m_sizeMainButton (+0xbf8); a null button zeroes the
-// size. CMFCRibbonApplicationButton is not declared in OpenMFC, so the
-// parameter is taken as void*.
-// TODO(clean-room): partially transcribed -- the button back-pointer at +0xd8
-// is not modeled.
-// Symbol: ?SetApplicationButton@CMFCRibbonBar@@QEAAXPEAVCMFCRibbonApplicationButton@@VCSize@@@Z
-extern "C" void MS_ABI impl__SetApplicationButton_CMFCRibbonBar__QEAAXPEAVCMFCRibbonApplicationButton__VCSize___Z(
-    CMFCRibbonBar* pThis, void* pButton, CSize size)
 {
     if (!pThis) return;
 
-    pThis->m_pMainButton = static_cast<CMFCRibbonButton*>(pButton);
-    if (pButton != nullptr) {
-        pThis->m_sizeMainButton = size;
-    } else {
-        pThis->m_sizeMainButton = CSize(0, 0);
+    std::vector<CMFCRibbonCategory*> categories;
+    {
+        std::lock_guard<std::mutex> lock(RibbonMutex());
+        auto it = RibbonBarStates().find(pThis);
+        if (it == RibbonBarStates().end()) return;
+        RibbonBarState& state = it->second;
+        categories = state.categories;
+        state.categories.clear();
+        rb::CategoryArray(pThis).RemoveAll();
+        pThis->m_pPrintPreviewCategory = pThis->m_pActiveCategorySaved = nullptr;
+        pThis->m_bPrintPreviewMode = FALSE;
+        reinterpret_cast<rb::SavedIndices*>(pThis->m_arVisibleCategoriesSaved)->RemoveAll();
+        state.ownedCategories.clear();
+        state.activeCategory = nullptr;
+        pThis->m_pActiveCategory = nullptr;
+    }
+
+    DropCaptions(*pThis);
+    OpenMfcUpdateTabs(*pThis);
+    for (CMFCRibbonCategory* pCategory : categories) {
+        if (!pCategory) continue;
+        impl___1CMFCRibbonCategory__UEAA_XZ(pCategory);
+        ::operator delete(pCategory);
     }
 }
+// Symbol: ?RemoveCategory@CMFCRibbonBar@@QEAAHH@Z
+extern "C" int MS_ABI impl__RemoveCategory_CMFCRibbonBar__QEAAHH_Z(
+    CMFCRibbonBar* pThis, int nIndex)
+{
+    if (!pThis || nIndex < 0) return 0;
 
-// Symbol: ?SetMaximizeMode@CMFCRibbonBar@@QEAAXHPEAVCWnd@@@Z
-extern "C" void MS_ABI impl__SetMaximizeMode_CMFCRibbonBar__QEAAXHPEAVCWnd___Z(CMFCRibbonBar* pThis,int maximize,CWnd* window) {
-    // Retail 0xdffa0.
-    using namespace openmfc::ribbon;
-    if(pThis->m_bMaximizeMode==maximize) return;
-    auto& buttons=Field<ElementArray>(pThis->m_TabElements,0x180);
-    int count=Field<int>(pThis,0x410);
-    while(count-->0) { auto i=buttons.GetUpperBound();auto* button=buttons[i];if(button) delete button;buttons.SetSize(i); }
-    Field<int>(pThis,0x410)=0;
-    if(maximize&&window) {
-        bool childMenu=openmfc::ribbon_side::IsKindOf(window,"CMDIChildWnd")&&Field<void*>(window,0x120);
-        HMENU menu=::GetSystemMenu(window->m_hWnd,FALSE);
-        if(menu&&(!::IsMenu(menu)||(!(::GetWindowLongW(window->m_hWnd,GWL_STYLE)&WS_SYSMENU)&&!childMenu))) menu=nullptr;
-        if(menu) {
-            auto append=[&](UINT command) {
-                auto* button=static_cast<CMFCRibbonBaseElement*>(::operator new(0x278));
-                ConstructEmbeddedElement(button,g_retailVft_CMFCRibbonCaptionButton,0x278,true);
-                Field<UINT>(button,0x118)=command;Field<HWND>(button,0x270)=window->m_hWnd;
-                if(command==SC_CLOSE) {
-                    MENUITEMINFOW info{};info.cbSize=sizeof(info);info.fMask=MIIM_STATE;
-                    if(!::GetMenuItemInfoW(menu,SC_CLOSE,FALSE,&info)||(info.fState&3)) Field<BOOL>(button,0x148)=TRUE;
+    CMFCRibbonCategory* pRemoved = nullptr;
+    {
+        std::lock_guard<std::mutex> lock(RibbonMutex());
+        auto it = RibbonBarStates().find(pThis);
+        if (it == RibbonBarStates().end()) return 0;
+        RibbonBarState& state = it->second;
+        if (nIndex >= static_cast<int>(state.categories.size())) return 0;
+
+        pRemoved = state.categories[static_cast<size_t>(nIndex)];
+        state.categories.erase(state.categories.begin() + nIndex);
+        rb::CategoryArray(pThis).RemoveAt(nIndex);
+        if (pThis->m_pPrintPreviewCategory == pRemoved) pThis->m_pPrintPreviewCategory = nullptr;
+        if (pThis->m_pActiveCategorySaved == pRemoved) pThis->m_pActiveCategorySaved = nullptr;
+        auto& saved = *reinterpret_cast<rb::SavedIndices*>(pThis->m_arVisibleCategoriesSaved);
+        for (INT_PTR i = saved.GetCount(); i > 0; --i) {
+            int& index = saved[i - 1];
+            if (index == nIndex) saved.RemoveAt(i - 1);
+            else if (index > nIndex) --index;
+        }
+        state.ownedCategories.erase(pRemoved);
+
+        if (state.activeCategory == pRemoved) {
+            if (state.categories.empty()) {
+                state.activeCategory = nullptr;
+            } else {
+                size_t pick = static_cast<size_t>(nIndex);
+                if (pick >= state.categories.size()) {
+                    pick = state.categories.size() - 1;
                 }
-                impl__AddButton_CMFCRibbonButtonsGroup__QEAAXPEAVCMFCRibbonBaseElement___Z(reinterpret_cast<CMFCRibbonButtonsGroup*>(pThis->m_TabElements),button);
-                ++Field<int>(pThis,0x410);
-            };
-            LONG style=::GetWindowLongW(window->m_hWnd,GWL_STYLE);
-            if(style&WS_MINIMIZEBOX) append(SC_MINIMIZE);
-            if(style&WS_MAXIMIZEBOX) append(SC_RESTORE);
-            append(SC_CLOSE);
+                state.activeCategory = state.categories[pick];
+                if (!rb::Visible(state.activeCategory)) {
+                    auto first = std::find_if(state.categories.begin(), state.categories.end(), rb::Visible);
+                    state.activeCategory = first == state.categories.end() ? nullptr : *first;
+                }
+                if (state.activeCategory)
+                    RibbonCategoryStates()[state.activeCategory].activationTime = ::GetTickCount();
+            }
+            pThis->m_pActiveCategory = state.activeCategory;
         }
     }
-    pThis->m_bMaximizeMode=maximize;pThis->m_pHighlighted=pThis->m_pPressed=nullptr;
-    Call<void>(pThis,0x430);::RedrawWindow(pThis->m_hWnd,nullptr,nullptr,0x105);
+
+    OpenMfcUpdateTabs(*pThis);
+    if (pRemoved) {
+        impl___1CMFCRibbonCategory__UEAA_XZ(pRemoved);
+        ::operator delete(pRemoved);
+    }
+    return 1;
+}
+// Symbol: ?RemoveAllFromTabs@CMFCRibbonBar@@QEAAXXZ
+extern "C" void MS_ABI impl__RemoveAllFromTabs_CMFCRibbonBar__QEAAXXZ(
+    CMFCRibbonBar* pThis) {
+    if (!pThis) return;
+    {
+        std::lock_guard<std::mutex> lock(RibbonMutex());
+        auto it = RibbonBarStates().find(pThis);
+        if (it != RibbonBarStates().end()) it->second.tabs.clear();
+    }
+    OpenMfcRibbonGroupRemoveAll(reinterpret_cast<CMFCRibbonButtonsGroup*>(pThis->m_TabElements));
+}
+// Symbol: ?SetActiveMDIChild@CMFCRibbonBar@@QEAAXPEAVCWnd@@@Z
+extern "C" void MS_ABI impl__SetActiveMDIChild_CMFCRibbonBar__QEAAXPEAVCWnd___Z(
+    CMFCRibbonBar* pThis, CWnd* pWnd) {
+    if (!pThis) return;
+    HWND child = pWnd ? pWnd->GetSafeHwnd() : nullptr;
+    for (auto& button : rb::Buttons(pThis).items) button.target = child;
+    for (auto* tab : g_ribbonBarStates[pThis].tabs) {
+        if (tab && rs::IsKindOf(tab, "CMFCRibbonCaptionButton") && rs::IsOwnObject(tab))
+            static_cast<rb::CaptionButton*>(tab)->target = child;
+    }
+}
+// Symbol: ?RemoveAllKeys@CMFCRibbonBar@@IEAAXXZ
+extern "C" void MS_ABI impl__RemoveAllKeys_CMFCRibbonBar__IEAAXXZ(
+    CMFCRibbonBar* pThis) {
+    if (!pThis) return;
+    auto& tips = KeyTips(pThis);
+    for (INT_PTR i = 0; i < tips.GetCount(); ++i) delete tips[i];
+    tips.RemoveAll();
+}
+// Symbol: ?SetElementKeys@CMFCRibbonBar@@QEAAHIPEB_W0@Z
+extern "C" int MS_ABI impl__SetElementKeys_CMFCRibbonBar__QEAAHIPEB_W0_Z(
+    CMFCRibbonBar* pThis, unsigned int uiCmd, const wchar_t* lpszKeys,
+    const wchar_t* lpszDescr) {
+    if (!pThis) return FALSE;
+    RibbonElementArray elements;
+    impl__GetElementsByID_CMFCRibbonBar__QEAAXIAEAV__CArray_PEAVCMFCRibbonBaseElement__PEAV1____Z(
+        pThis, uiCmd, elements);
+    for (INT_PTR i = 0; i < elements.GetCount(); ++i) {
+        auto* element = elements[i];
+        if (!rs::IsOwnObject(element))
+            rs::VSlot<void (*)(void*, LPCWSTR, LPCWSTR)>(element, 0x180)(element, lpszKeys, lpszDescr);
+        else impl__SetKeys_CMFCRibbonBaseElement__UEAAXPEB_W0_Z(element, lpszKeys, lpszDescr);
+    }
+    return elements.GetCount() > 0;
+}
+// Symbol: ?SaveState@CMFCRibbonBar@@MEAAHPEB_WHI@Z
+extern "C" int MS_ABI impl__SaveState_CMFCRibbonBar__MEAAHPEB_WHI_Z(
+    CMFCRibbonBar* pThis, const wchar_t* lpszProfileName, int nIndex,
+    unsigned int uiID) {
+    if (!pThis) return FALSE;
+    RibbonSettings settings(pThis, lpszProfileName, nIndex, uiID, true);
+    if (!settings.key) return FALSE;
+    CUIntList commands;
+    impl__GetCommands_CMFCRibbonQuickAccessToolBar__IEAAXAEAV__CList_II___Z(pThis->m_QAToolbar, commands);
+    const bool saved = settings.WriteFlag(toolbarPosition, pThis->m_bQuickAccessToolbarOnTop) &&
+        settings.WriteCommands(commands) && settings.WriteFlag(minimizedState, pThis->IsMinimized());
+    return impl__SaveState_CBasePane__UEAAHPEB_WHI_Z(pThis, lpszProfileName, nIndex, uiID) && saved;
+}
+// Symbol: ?SaveToXMLBuffer@CMFCRibbonBar@@QEBAIPEAPEAE@Z
+extern "C" unsigned int MS_ABI impl__SaveToXMLBuffer_CMFCRibbonBar__QEBAIPEAPEAE_Z(
+    const CMFCRibbonBar* pThis, unsigned char** ppBuffer) {
+    if (!ppBuffer) return 0;
+    *ppBuffer = nullptr;
+    if (!pThis) return 0;
+    RibbonDocument document;
+    openmfc::ribbon_info::Collect(*pThis, document.Model(), 0x10); // Include image resource IDs.
+    UINT length = 0;
+    if (impl__Write_CMFCRibbonInfo__UEAAHPEAPEAEAEAI_Z(document.info, ppBuffer, &length)) return length;
+    impl___3_YAXPEAX_Z(*ppBuffer);
+    *ppBuffer = nullptr;
+    return 0;
+}
+// Symbol: ?SaveToXMLFile@CMFCRibbonBar@@QEBAHPEB_W@Z
+extern "C" int MS_ABI impl__SaveToXMLFile_CMFCRibbonBar__QEBAHPEB_W_Z(
+    const CMFCRibbonBar* pThis, const wchar_t* lpszFileName) {
+    if (!pThis || !lpszFileName || !*lpszFileName) return FALSE;
+    BYTE* buffer = nullptr;
+    const UINT length = impl__SaveToXMLBuffer_CMFCRibbonBar__QEBAIPEAPEAE_Z(pThis, &buffer);
+    if (!length || !buffer) return FALSE;
+    const HANDLE file = ::CreateFileW(lpszFileName, GENERIC_WRITE, FILE_SHARE_READ, nullptr,
+                                      CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, nullptr);
+    BOOL ok = FALSE;
+    if (file != INVALID_HANDLE_VALUE) {
+        DWORD written = 0;
+        ok = ::WriteFile(file, buffer, length, &written, nullptr) && written == length;
+        if (!::CloseHandle(file)) ok = FALSE;
+    }
+    impl___3_YAXPEAX_Z(buffer);
+    return ok;
+}
+// Symbol: ?SetApplicationButton@CMFCRibbonBar@@QEAAXPEAVCMFCRibbonApplicationButton@@VCSize@@@Z
+extern "C" void MS_ABI impl__SetApplicationButton_CMFCRibbonBar__QEAAXPEAVCMFCRibbonApplicationButton__VCSize___Z(
+    CMFCRibbonBar* pThis, void* pButton, CSize size) {
+    if (!pThis) return;
+    if (pThis->m_pMainButton && pThis->m_pMainButton != pButton) {
+        if (pThis->m_bAutoDestroyMainButton) delete pThis->m_pMainButton;
+        else pThis->m_pMainButton->SetParentRibbonBar(nullptr);
+        pThis->m_bAutoDestroyMainButton = FALSE;
+    }
+    pThis->m_pMainButton = static_cast<CMFCRibbonButton*>(pButton);
+    if (pThis->m_pMainButton) pThis->m_pMainButton->SetParentRibbonBar(pThis);
+    pThis->m_sizeMainButton = pButton ? size : CSize(0, 0);
+    if (pThis->m_pMainCategory) {
+        auto* panel = static_cast<rb::MainPanel*>(pThis->m_pMainCategory->GetPanel(0));
+        if (panel) panel->application = pThis->m_pMainButton;
+    }
+    if (pThis->GetSafeHwnd()) LayoutRibbonCombos(*pThis);
+}
+// Symbol: ?SetMaximizeMode@CMFCRibbonBar@@QEAAXHPEAVCWnd@@@Z
+extern "C" void MS_ABI impl__SetMaximizeMode_CMFCRibbonBar__QEAAXHPEAVCWnd___Z(
+    CMFCRibbonBar* pThis, int bMax, CWnd* pWnd) {
+    if (!pThis || pThis->m_bMaximizeMode == bMax) return;
+    pThis->m_bMaximizeMode = bMax;
+    impl__SetActiveMDIChild_CMFCRibbonBar__QEAAXPEAVCWnd___Z(pThis, bMax ? pWnd : nullptr);
+    rb::Buttons(pThis).items[1].SetID(bMax ? SC_RESTORE : SC_MAXIMIZE);
+    pThis->m_pHighlighted = nullptr;
+    pThis->m_pPressed = nullptr;
+    impl__RecalcLayout_CMFCRibbonBar__UEAAXXZ(pThis);
+    if (pThis->GetSafeHwnd()) pThis->RedrawWindow(nullptr, nullptr, 0x105);
 }
 // CMFCRibbonBar::EnableKeyTips(BOOL) — retail is a single store:
 //     mov DWORD PTR [rcx+0x458],edx ; ret
@@ -1744,21 +1990,15 @@ extern "C" void MS_ABI impl__EnableToolTips_CMFCRibbonBar__QEAAXHH_Z(
     pThis->m_bToolTipDescr = bEnableDescr;
 }
 CMFCRibbonBar::CMFCRibbonBar(BOOL bReplaceFrameCaption) {
-    // Retail 0xd93d0. Clear scalar/raw-storage spans without overwriting the
-    // four CArray objects already constructed at 0xb28 through 0xbc8.
+    // Every member in this span is POD -- the four large embedded ribbon
+    // objects are deliberately opaque byte blocks (see afxmfc.h), and CRect /
+    // CSize are plain structs -- so unlike the CMFCToolBar and
+    // CMFCToolBarImages constructors there is nothing here whose vfptr a
+    // blanket memset could destroy. If any of those blocks is ever replaced by
+    // a real class, this memset has to be split around it.
     char* const base = reinterpret_cast<char*>(this);
-    std::memset(base + 0x3f8, 0, 0xb28-0x3f8);
-    std::memset(base + 0xbc8, 0, 0x20d0-0xbc8);
+    std::memset(base + sizeof(CPane), 0, sizeof(CMFCRibbonBar) - sizeof(CPane));
 
-    openmfc::ribbon::ConstructGroup(m_TabElements,g_retailVft_CMFCRibbonButtonsGroup);
-    openmfc::ribbon::ConstructGroup(m_QAToolbar,g_retailVft_CMFCRibbonQuickAccessToolBar);
-    // Retail QAT constructor builds the two default-state arrays at +0x670.
-    auto* qat=reinterpret_cast<CMFCRibbonQuickAccessToolBar*>(m_QAToolbar);
-    using QATDefaultState=decltype(qat->m_DefaultState);
-    new(&qat->m_DefaultState) QATDefaultState;
-    openmfc::ribbon::ConstructGroup(m_Tabs,g_retailVft_CMFCRibbonTabsGroup);
-    for(int i=0;i<3;++i) openmfc::ribbon::ConstructEmbeddedElement(m_CaptionButtons+i*0x278,g_retailVft_CMFCRibbonCaptionButton,0x278,true);
-    *reinterpret_cast<void* const**>(this)=g_retailVft_CMFCRibbonBar;
     // Non-zero defaults, read off the retail constructor rather than guessed.
     // It zeroes via r15 and writes ebp==1 / eax==-1 to these slots:
     m_nHighlightedTab         = -1;    // 0x404, eax
@@ -1771,29 +2011,64 @@ CMFCRibbonBar::CMFCRibbonBar(BOOL bReplaceFrameCaption) {
     m_bToolTip                = TRUE;  // 0x450, ebp
     m_bToolTipDescr           = TRUE;  // 0x454, ebp
     m_bKeyTips                = TRUE;  // 0x458, rbp (low half; 0x45c stays 0)
-    openmfc::ribbon::Field<BYTE>(this,0x48)=1;
-    m_bQuickAccessToolbarOnTop = TRUE;
     m_bReplaceFrameCaption    = bReplaceFrameCaption;  // 0x468, the ctor arg
 
-
+    new (m_arKeyElements) RibbonKeyTipArray;
+    new (m_arContextCaptions) rb::Captions;
+    new (m_arCategories) rb::Categories;
+    new (m_arVisibleCategoriesSaved) rb::SavedIndices;
+    auto* group = new (m_CaptionButtons) rb::CaptionButtons;
+    constexpr UINT commands[] = {SC_MINIMIZE, SC_MAXIMIZE, SC_CLOSE};
+    for (int i = 0; i < 3; ++i) {
+        group->items[i].SetID(commands[i]);
+        group->items[i].SetParentRibbonBar(this);
+    }
+    g_ribbonBarStates[this].quickAccessToolbar = OpenMfcCreateQuickAccess(*this);
+    auto* tabElements = new (m_TabElements) CMFCRibbonButtonsGroup;
+    tabElements->SetParentRibbonBar(this);
+    impl___0CMFCRibbonTabsGroup__QEAA_XZ(m_Tabs);
 }
 CMFCRibbonBar::~CMFCRibbonBar() {
-    // Retail 0xd96c0.
-    *reinterpret_cast<void* const**>(this)=g_retailVft_CMFCRibbonBar;
+    StopRibbonRepeat(*this);
+    if (m_pToolTip)
+        impl__DeleteToolTip_CTooltipManager__SAXAEAPEAVCToolTipCtrl___Z(
+            reinterpret_cast<CToolTipCtrl**>(&m_pToolTip));
+    barAccData.erase(this);
+    impl__RemoveAllKeys_CMFCRibbonBar__IEAAXXZ(this);
+    KeyTips(this).~CArray();
+    if (m_bAutoDestroyMainButton) delete m_pMainButton;
+    delete m_pMainCategory;
+    DropCaptions(*this);
+    rb::Buttons(this).~CaptionButtons();
+    rb::Contexts(this).~CArray();
+    rb::CategoryArray(this).~CArray();
+    reinterpret_cast<rb::SavedIndices*>(m_arVisibleCategoriesSaved)->~CArray();
+    impl___1CMFCRibbonTabsGroup__UEAA_XZ(m_Tabs);
+    reinterpret_cast<CMFCRibbonButtonsGroup*>(m_TabElements)->~CMFCRibbonButtonsGroup();
+    impl___1CMFCRibbonQuickAccessToolBar__UEAA_XZ(m_QAToolbar);
     if (m_hWnd) ::RemoveWindowSubclass(m_hWnd, RibbonWindowSubclass, reinterpret_cast<UINT_PTR>(this));
-    for(auto category:openmfc::ribbon::Array(m_arCategories)) if(category) delete category;
-    m_arCategories.RemoveAll();
-    for(auto caption:openmfc::ribbon::Array(m_arContextCaptions)) if(caption) openmfc::ribbon::Call<void>(caption,8,1u);
-    if(m_pMainCategory) delete m_pMainCategory;
-    if(m_bAutoDestroyMainButton&&m_pMainButton) openmfc::ribbon::Call<void>(m_pMainButton,8,1u);
-    openmfc::ribbon::DestroyGroup(m_Tabs);
-    openmfc::ribbon::DestroyGroup(m_QAToolbar);
-    openmfc::ribbon::DestroyGroup(m_TabElements);
-    for(int i=2;i>=0;--i) openmfc::ribbon::DestroyEmbeddedElement(m_CaptionButtons+i*0x278,true);
+    ClearRibbonBarState(this);
 }
-BOOL CMFCRibbonBar::Create(CWnd* parent,DWORD style,UINT id) {
-    // Retail 0xd9860 delegates to CreateEx with a zero control style.
-    return impl__CreateEx_CMFCRibbonBar__QEAAHPEAVCWnd__KKI_Z(this,parent,0,style,id);
+BOOL CMFCRibbonBar::Create(CWnd* pParentWnd, DWORD dwStyle, UINT nID) {
+    if (!pParentWnd) return FALSE;
+    g_ribbonBarStates[this].parent = pParentWnd;
+    m_hWnd = ::CreateWindowExW(0, L"STATIC", nullptr,
+                                dwStyle, 0, 0, 0, 0,
+                                pParentWnd->GetSafeHwnd(), (HMENU)(UINT_PTR)nID,
+                                AfxGetInstanceHandle(), nullptr);
+    if (!m_hWnd) {
+        ClearRibbonBarState(this);
+        return FALSE;
+    }
+    if (!::SetWindowSubclass(m_hWnd, RibbonWindowSubclass, reinterpret_cast<UINT_PTR>(this),
+                             reinterpret_cast<DWORD_PTR>(this))) {
+        ::DestroyWindow(m_hWnd);
+        m_hWnd = nullptr;
+        ClearRibbonBarState(this);
+        return FALSE;
+    }
+    InitializeRibbonWindow(this);
+    return TRUE;
 }
 CMFCRibbonCategory* CMFCRibbonBar::AddCategory(const wchar_t* lpszName, unsigned int uiSmallImage,
                                              unsigned int uiLargeImage, CSize sizeSmall, CSize sizeLarge,
@@ -1803,70 +2078,114 @@ CMFCRibbonCategory* CMFCRibbonBar::AddCategory(const wchar_t* lpszName, unsigned
         if (!categoryClass->IsDerivedFrom(RUNTIME_CLASS(CMFCRibbonCategory))) return nullptr;
         category.reset(static_cast<CMFCRibbonCategory*>(categoryClass->CreateObject()));
     } else {
-        category.reset(new (std::nothrow) CMFCRibbonCategory);
+        category.reset(OpenMfcNewRibbonCategory());
     }
     if (!category) return nullptr;
     category->CommonInit(this, lpszName, uiSmallImage, uiLargeImage, sizeSmall, sizeLarge);
 
     std::lock_guard<std::mutex> lock(g_ribbonMutex);
-
-    openmfc::ribbon::Array(this->m_arCategories).reserve(openmfc::ribbon::Array(this->m_arCategories).size() + 1);
-
-    const auto insertPos = nInsertAt >= 0 && nInsertAt < static_cast<int>(openmfc::ribbon::Array(this->m_arCategories).size())
-        ? openmfc::ribbon::Array(this->m_arCategories).begin() + nInsertAt : openmfc::ribbon::Array(this->m_arCategories).end();
-    openmfc::ribbon::Array(this->m_arCategories).insert(insertPos, category.get());
-    if (!this->m_pActiveCategory) {
-        this->m_pActiveCategory = category.get();category->m_bIsActive=TRUE;
+    RibbonBarState& state = g_ribbonBarStates[this];
+    state.categories.reserve(state.categories.size() + 1);
+    state.ownedCategories.insert(category.get());
+    const auto insertPos = nInsertAt >= 0 && nInsertAt < static_cast<int>(state.categories.size())
+        ? state.categories.begin() + nInsertAt : state.categories.end();
+    rb::CategoryArray(this).InsertAt(insertPos - state.categories.begin(), category.get());
+    state.categories.insert(insertPos, category.get());
+    if (!state.activeCategory) {
+        m_pActiveCategory = state.activeCategory = category.get();
+        g_ribbonCategoryStates[m_pActiveCategory].activationTime = ::GetTickCount();
     }
-    m_bRecalcCategoryHeight=m_bRecalcCategoryWidth=TRUE;UpdateNativeTabs(this);
+    m_bRecalcCategoryWidth = m_bRecalcCategoryHeight = TRUE;
     return category.release();
 }
 BOOL CMFCRibbonBar::AddCategory(CMFCRibbonCategory* pCategory) {
     if (!pCategory) return FALSE;
-
-    if (std::find(openmfc::ribbon::Array(this->m_arCategories).begin(), openmfc::ribbon::Array(this->m_arCategories).end(), pCategory) == openmfc::ribbon::Array(this->m_arCategories).end()) {
-        openmfc::ribbon::Array(this->m_arCategories).push_back(pCategory);
+    RibbonBarState& state = g_ribbonBarStates[this];
+    if (std::find(state.categories.begin(), state.categories.end(), pCategory) == state.categories.end()) {
+        rb::CategoryArray(this).Add(pCategory);
+        state.categories.push_back(pCategory);
     }
-
-
+    state.ownedCategories.insert(pCategory);
+    m_bRecalcCategoryWidth = m_bRecalcCategoryHeight = TRUE;
+    g_ribbonCategoryStates[pCategory];
     pCategory->SetParentRibbonBar(this);
-    if (!this->m_pActiveCategory) {
-        if(m_pActiveCategory) m_pActiveCategory->m_bIsActive=FALSE;
-    this->m_pActiveCategory = pCategory;
-    if(pCategory) pCategory->m_bIsActive=TRUE;
+    if (!state.activeCategory) {
+        m_pActiveCategory = state.activeCategory = pCategory;
+        g_ribbonCategoryStates[m_pActiveCategory].activationTime = ::GetTickCount();
     }
-    m_bRecalcCategoryHeight=m_bRecalcCategoryWidth=TRUE;UpdateNativeTabs(this);
     return TRUE;
 }
 int CMFCRibbonBar::GetCategoryCount() const {
-
-    return static_cast<int>(openmfc::ribbon::Array(this->m_arCategories).size());
+    auto it = g_ribbonBarStates.find(this);
+    return it == g_ribbonBarStates.end() ? 0 : static_cast<int>(it->second.categories.size());
 }
 CMFCRibbonCategory* CMFCRibbonBar::GetCategory(int nIndex) const {
-
-    if (nIndex < 0 || nIndex >= static_cast<int>(openmfc::ribbon::Array(this->m_arCategories).size())) return nullptr;
-    return openmfc::ribbon::Array(this->m_arCategories)[static_cast<size_t>(nIndex)];
+    auto it = g_ribbonBarStates.find(this);
+    if (it == g_ribbonBarStates.end()) return nullptr;
+    if (nIndex < 0 || nIndex >= static_cast<int>(it->second.categories.size())) return nullptr;
+    return it->second.categories[static_cast<size_t>(nIndex)];
 }
-BOOL CMFCRibbonBar::SetActiveCategory(CMFCRibbonCategory* category,BOOL forceRestore) {
-    return impl__SetActiveCategory_CMFCRibbonBar__UEAAHPEAVCMFCRibbonCategory__H_Z(this,category,forceRestore);
+BOOL CMFCRibbonBar::SetActiveCategory(CMFCRibbonCategory* pCategory, BOOL bForceRestore) {
+    RibbonBarState& state = g_ribbonBarStates[this];
+    if (pCategory && std::find(state.categories.begin(), state.categories.end(), pCategory) == state.categories.end()) {
+        return FALSE;
+    }
+    if (m_pActiveCategory != pCategory && m_pActiveCategory)
+        impl__SetActive_CMFCRibbonCategory__IEAAXH_Z(m_pActiveCategory, FALSE);
+    m_pActiveCategory = state.activeCategory = pCategory;
+    if (pCategory) impl__SetActive_CMFCRibbonCategory__IEAAXH_Z(pCategory, TRUE);
+    if (pCategory) g_ribbonCategoryStates[pCategory].activationTime = ::GetTickCount();
+    if (bForceRestore) {
+        state.minimized = false;
+        m_dwHideFlags &= ~1u;
+    }
+    if (m_hWnd) {
+        LayoutRibbonCombos(*this);
+        ::InvalidateRect(m_hWnd, nullptr, TRUE);
+    }
+    return TRUE;
 }
-void CMFCRibbonBar::AddToTabs(CMFCRibbonBaseElement* element) {
-    impl__AddToTabs_CMFCRibbonBar__QEAAXPEAVCMFCRibbonBaseElement___Z(this,element);
-}
-void CMFCRibbonBar::SetQuickAccessToolbar(CMFCRibbonButtonsGroup* pQAT) {
-    auto elements=openmfc::ribbon::GroupItems(m_QAToolbar);
-    elements.clear();
-    if(pQAT) {
-      for(auto element:openmfc::ribbon::GroupItems(pQAT)) elements.push_back(element);
+void CMFCRibbonBar::AddToTabs(CMFCRibbonBaseElement* pElement) {
+    if (!pElement) return;
+    auto& tabs = g_ribbonBarStates[this].tabs;
+    if (std::find(tabs.begin(), tabs.end(), pElement) != tabs.end()) return;
+    rs::CallSetParentRibbonBar(pElement, this);
+    rs::State(pElement).bIsTabElement = TRUE;
+    auto* group = TabElements(*this);
+    impl__AddButton_CMFCRibbonButtonsGroup__QEAAXPEAVCMFCRibbonBaseElement___Z(group, pElement);
+    m_bRecalcCategoryWidth = TRUE;
+    size_t system = 0;
+    for (auto it = tabs.rbegin(); it != tabs.rend() && system < m_nSystemButtonsNum; ++it) {
+        if (!*it || ((*it)->GetID() & 0xf000) != 0xf000) break;
+        ++system;
+    }
+    tabs.insert(tabs.end() - system, pElement);
+    if (system) {
+        auto& items = rs::State(group).items;
+        std::rotate(items.end() - 1 - system, items.end() - 1, items.end());
     }
 }
-void CMFCRibbonBar::SetQuickAccessToolbarOnTop(BOOL bOnTop) {
-    m_bQuickAccessToolbarOnTop = bOnTop != FALSE;
+void CMFCRibbonBar::SetQuickAccessToolbar(CMFCRibbonButtonsGroup* pQAT) {
+    g_ribbonBarStates[this].quickAccessToolbar = pQAT;
 }
-void CMFCRibbonBar::ToggleMimimizeState() { impl__ToggleMimimizeState_CMFCRibbonBar__QEAAXXZ(this); }
+void CMFCRibbonBar::SetQuickAccessToolbarOnTop(BOOL bOnTop) {
+    g_ribbonBarStates[this].quickAccessToolbarOnTop = bOnTop != FALSE;
+    m_bQuickAccessToolbarOnTop = bOnTop;
+    if (m_hWnd) impl__RecalcLayout_CMFCRibbonBar__UEAAXXZ(this);
+}
+void CMFCRibbonBar::ToggleMimimizeState() {
+    RibbonBarState& state = g_ribbonBarStates[this];
+    state.minimized = !state.minimized;
+    if (state.minimized) m_dwHideFlags |= 1;
+    else m_dwHideFlags &= ~1u;
+    if (m_hWnd) {
+        LayoutRibbonCombos(*this);
+        ::InvalidateRect(m_hWnd, nullptr, TRUE);
+    }
+}
 BOOL CMFCRibbonBar::IsMinimized() const {
-
-    return ((this->m_dwHideFlags & 1)!=0) ? TRUE : FALSE;
+    auto it = g_ribbonBarStates.find(this);
+    return it != g_ribbonBarStates.end() && it->second.minimized ? TRUE : FALSE;
 }
 
 //=============================================================================
@@ -1879,12 +2198,17 @@ extern "C" __int64 MS_ABI impl__Default_CWnd__IEAA_JXZ(CWnd* pThis);
 extern "C" void MS_ABI impl__OnSetFocus_CWnd__IEAAXPEAV1__Z(CWnd* pThis, void* pOldWnd);
 extern "C" CWnd* MS_ABI impl__FromHandle_CWnd__SAPEAV1_PEAUHWND_____Z(HWND hWnd);
 extern "C" CFrameWnd* MS_ABI impl__GetParentFrame_CWnd__QEBAPEAVCFrameWnd__XZ(const CWnd* pThis);
-extern "C" CWnd* MS_ABI impl__SetFocus_CWnd__QEAAPEAV1_XZ(CWnd* pThis);
+extern "C" void* MS_ABI impl__SetFocus_CWnd__QEAAPEAV1_XZ(CWnd* pThis);
 extern "C" int MS_ABI impl__ModifyStyle_CWnd__QEAAHKKI_Z(
     CWnd* pThis, unsigned long dwRemove, unsigned long dwAdd, unsigned int nFlags);
 extern "C" void MS_ABI impl__ClientToScreen_CWnd__QEBAXPEAUtagRECT___Z(const CWnd* pThis, RECT* pRect);
 extern "C" void MS_ABI impl__RecalcLayout_CFrameWnd__UEAAXH_Z(CFrameWnd* pThis, int bNotify);
 extern "C" void MS_ABI impl__DeleteToolTip_CTooltipManager__SAXAEAPEAVCToolTipCtrl___Z(CToolTipCtrl** ppToolTip);
+// Declared exactly as OpenMFC defines it in core/runtime/AFX_GLOBAL_DATA.cpp:
+// the generated thunk takes no `this` (there is no AFX_GLOBAL_DATA instance in
+// this library) and always reports FALSE.
+extern "C" unsigned char impl__afxGlobalData__3UAFX_GLOBAL_DATA__A[720];
+extern "C" void MS_ABI impl__Initialize_AFX_GLOBAL_DATA__QEAAXXZ(void*);
 extern "C" int MS_ABI impl__IsDwmCompositionEnabled_AFX_GLOBAL_DATA__QEAAHXZ(void*);
 
 // Defined further down in this same file; forward-declared so the handlers
@@ -1913,10 +2237,8 @@ extern "C" CRuntimeClass* MS_ABI impl__GetThisClass_CMDIFrameWndEx__SAPEAUCRunti
 extern "C" int MS_ABI impl__AddPane_CFrameWndEx__QEAAHPEAVCBasePane__H_Z(
     CFrameWndEx* pThis, CBasePane* pBar, int bSelect);                                             // core/frame/CFrameWndEx.cpp:406
 extern "C" int MS_ABI impl__AddPane_CMDIFrameWndEx__QEAAHPEAVCBasePane__H_Z(
-    CMDIFrameWndEx* pThis, CBasePane* pBar, int bSelect);                                          // core/frame/CMDIFrameWndEx.cpp:875 (returns FALSE, unmodeled)
+    CMDIFrameWndEx* pThis, CBasePane* pBar, int bSelect);
 extern "C" int MS_ABI impl__SetMenu_CFrameWnd__UEAAHPEAVCMenu___Z(CFrameWnd* pThis, CMenu* pMenu); // core/frame/Thunks.cpp:1753
-extern "C" void MS_ABI impl__RegisterWindowClass_AFX_GLOBAL_DATA__QEAA_AV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL__PEB_W_Z(
-    CString* ret, void* pThis, const wchar_t* lpszClassNamePrefix);                                // core/runtime/AFX_GLOBAL_DATA.cpp:15 (no `this` instance in OpenMFC)
 extern "C" int MS_ABI impl__CreateToolTip_CTooltipManager__SAHAEAPEAVCToolTipCtrl__PEAVCWnd__I_Z(
     CToolTipCtrl** ppToolTip, CWnd* pWndParent, unsigned int nType);                               // customize/CTooltipManager.cpp:19
 extern "C" int MS_ABI impl__AddTool_CToolTipCtrl__QEAAHPEAVCWnd__PEB_WPEBUtagRECT___K_Z(
@@ -1924,12 +2246,6 @@ extern "C" int MS_ABI impl__AddTool_CToolTipCtrl__QEAAHPEAVCWnd__PEB_WPEBUtagREC
     unsigned __int64 nIDTool);                                                                     // core/controls/Thunks.cpp:1123
 extern "C" void MS_ABI impl__SetToolRect_CToolTipCtrl__QEAAXPEAVCWnd___KPEBUtagRECT___Z(
     CToolTipCtrl* pThis, CWnd* pWnd, UINT_PTR nIDTool, const RECT* pRect);                        // core/controls/CToolTipCtrl.cpp:164
-// CPane mouse handlers. OnLButtonDblClk (docking/CPane.cpp:1213) is a documented
-// no-op, OnLButtonUp (docking/CPane.cpp:1290) is a real body; OnLButtonDown has
-// NO source definition -- it is a build-generated empty stub (typed_stubs.cpp,
-// `(unsigned int, void*) {}`) that docking/CMFCAutoHideBar.cpp:60 already
-// declares and calls with this same real signature. Retail passes CPoint by
-// value in a register, which is what `CPoint` produces under MS_ABI here.
 extern "C" void MS_ABI impl__OnLButtonDblClk_CPane__IEAAXIVCPoint___Z(CPane* pThis, unsigned int nFlags, CPoint point);
 extern "C" void MS_ABI impl__OnLButtonDown_CPane__IEAAXIVCPoint___Z(CPane* pThis, unsigned int nFlags, CPoint point);
 extern "C" void MS_ABI impl__OnLButtonUp_CPane__IEAAXIVCPoint___Z(CPane* pThis, unsigned int nFlags, CPoint point);
@@ -1939,10 +2255,6 @@ extern "C" void MS_ABI impl__OnLButtonUp_CPane__IEAAXIVCPoint___Z(CPane* pThis, 
 // register argument under MS_ABI.
 extern "C" void MS_ABI impl__OnMouseMove_CPane__IEAAXIVCPoint___Z(CPane* pThis, unsigned int nFlags, CPoint point);
 extern "C" void MS_ABI impl__OnDestroy_CPane__IEAAXXZ(CPane* pThis);
-// CBasePane::WindowProc is still a placeholder in docking/CBasePane.cpp:1439
-// (`(unsigned int, unsigned __int64, __int64) { return 0; }`, no `this`). This
-// is the signature the mangled name actually describes; the definition's
-// parameter list must be brought in line with it when that body is written.
 extern "C" __int64 MS_ABI impl__WindowProc_CBasePane__MEAA_JI_K_J_Z(
     CBasePane* pThis, unsigned int message, unsigned __int64 wParam, __int64 lParam);
 // CMFCPopupMenu::m_pActivePopupMenu, the exported static behind retail's
@@ -1951,7 +2263,6 @@ extern "C" void* impl__m_pActivePopupMenu_CMFCPopupMenu__1PEAV1_EA;
 
 // Classes named by exported signatures below that the clean-room headers do
 // not declare. Only pointers / references to them are formed.
-class CMFCRibbonQuickAccessToolBarDefaultState;
 class CMFCRibbonRichEditCtrl;
 
 namespace {
@@ -2003,146 +2314,54 @@ BOOL RibbonCallDwmDefWindowProc(HWND hWnd, UINT nMsg, WPARAM wParam, LPARAM lPar
     return g_pfnRibbonDwmDefWindowProc(hWnd, nMsg, wParam, lParam, plResult);
 }
 } // namespace
-// CMFCRibbonBar::accDoDefaultAction(VARIANT) -- retail (RVA 0xe38e0):
-//   if (varChild.vt != VT_I4) return E_INVALIDARG;
-//   if (!m_bSingleLevelAccessibilityMode) return S_FALSE;      // +0x1a50
-//   if (varChild.lVal == 0) return S_FALSE;
-//   CArray<CMFCRibbonBaseElement*> ar; GetVisibleElements(ar);
-//   idx = varChild.lVal - 1;
-//   if (idx < 0 || idx >= ar.GetSize()) return E_INVALIDARG;
-//   pElem = ar[idx];
-//   if (pElem == NULL) return S_FALSE;
-//   pElem->vtable[0x2c8]();  return S_OK;
-// Everything except the final element virtual is reproduced here.
-// TODO(clean-room): partially transcribed -- the element's default-action
-// virtual (CMFCRibbonBaseElement vtable +0x2c8) is not modeled, so a found
-// element performs no action; S_OK is still the retail return for that path.
 // Symbol: ?accDoDefaultAction@CMFCRibbonBar@@UEAAJUtagVARIANT@@@Z
 extern "C" long MS_ABI impl__accDoDefaultAction_CMFCRibbonBar__UEAAJUtagVARIANT___Z(
-    CMFCRibbonBar* pThis, VARIANT varChild)
-{
-    if (!pThis) return E_INVALIDARG;
-    if (varChild.vt != 3 /*VT_I4*/) return E_INVALIDARG;
-    if (!pThis->m_bSingleLevelAccessibilityMode) return S_FALSE;
-    if (varChild.lVal == 0) return S_FALSE;
-
-    CArray<CMFCRibbonBaseElement*, CMFCRibbonBaseElement*> ar;
-    impl__GetVisibleElements_CMFCRibbonBar__QEAAXAEAV__CArray_PEAVCMFCRibbonBaseElement__PEAV1____Z(pThis, ar);
-
-    const int nIndex = varChild.lVal - 1;
-    if (nIndex < 0 || nIndex >= static_cast<int>(ar.GetSize())) return E_INVALIDARG;
-
-    CMFCRibbonBaseElement* pElem = ar[nIndex];
-    if (pElem == nullptr) return S_FALSE;
-    return S_OK;
+    CMFCRibbonBar* pThis, VARIANT varChild) {
+    if (!pThis || varChild.vt != VT_I4) return E_INVALIDARG;
+    if (!pThis->m_bSingleLevelAccessibilityMode || !varChild.lVal) return S_FALSE;
+    return BarAccessible(pThis).accDoDefaultAction(varChild);
 }
 
-// Retail mfc140u RVA 0xe2260.
 // Symbol: ?AccessibleObjectByIndex@CMFCRibbonBar@@QEAAPEAVCMFCBaseAccessibleObject@@J@Z
-extern "C" void* MS_ABI impl__AccessibleObjectByIndex_CMFCRibbonBar__QEAAPEAVCMFCBaseAccessibleObject__J_Z(CMFCRibbonBar* bar,long index) {
-    if(index<=0) return nullptr;
-    int main=bar->m_pMainButton && bar->m_pMainButton->m_bIsVisible?1:0;
-    int qat=openmfc::ribbon::Field<BOOL>(bar->m_QAToolbar,0x15c)?main+1:0;
-    int last=(std::max)(main,qat);
-    int contexts=impl__GetVisibleContextCaptionCount_CMFCRibbonBar__QEAAHXZ(bar);
-    if(index==main) return bar->m_pMainButton;
-    if(index==qat) return bar->m_QAToolbar;
-    if(index==last+1) return bar->m_Tabs;
-    int categoryIndex=last+2+contexts;
-    if(index>=last+2 && index<categoryIndex) {
-        CArray<int,int> ids;
-        impl__GetVisibleContextCaptions_CMFCRibbonBar__QEAAXPEAV__CArray_HH___Z(bar,&ids);
-        int offset=static_cast<int>(index)-last-2;
-        if(offset<0 || offset>=ids.GetSize()) return nullptr;
-        if(auto* caption=impl__FindContextCaption_CMFCRibbonBar__IEBAPEAVCMFCRibbonContextCaption__I_Z(bar,ids[offset])) return caption;
-    }
-    if(bar->m_dwHideFlags&1) --categoryIndex;
-    if(bar->m_pActiveCategory && bar->m_pActiveCategory->m_bIsVisible && !(bar->m_dwHideFlags&1) && index==categoryIndex) return bar->m_pActiveCategory;
-    auto& buttons=openmfc::ribbon::Field<openmfc::ribbon::ElementArray>(bar->m_TabElements,0x180);
-    if(index>categoryIndex && index<=categoryIndex+buttons.GetSize()) return buttons[index-categoryIndex-1];
-    if(impl__IsCaptionButtons_CMFCRibbonBar__QEAAHXZ(bar)) {
-        auto caption=index-categoryIndex-buttons.GetSize()-1;
-        if(caption>=0 && caption<3) return bar->m_CaptionButtons+caption*0x278;
-    }
-    return nullptr;
+extern "C" void* MS_ABI impl__AccessibleObjectByIndex_CMFCRibbonBar__QEAAPEAVCMFCBaseAccessibleObject__J_Z(
+    CMFCRibbonBar* pThis, long nIndex) {
+    return pThis && nIndex > 0 ? AccessibleChild(pThis, nIndex, false) : nullptr;
 }
 
-// Retail mfc140u RVA 0xe2460.
 // Symbol: ?AccessibleObjectFromPoint@CMFCRibbonBar@@QEAAPEAVCMFCBaseAccessibleObject@@VCPoint@@@Z
-extern "C" void* MS_ABI impl__AccessibleObjectFromPoint_CMFCRibbonBar__QEAAPEAVCMFCBaseAccessibleObject__VCPoint___Z(CMFCRibbonBar* bar,CPoint point) {
-    auto hit=[&](void* element) { return ::PtInRect(&openmfc::ribbon::Field<RECT>(element,0xc8),point)!=FALSE; };
-    if(hit(bar->m_QAToolbar)) return bar->m_QAToolbar;
-    if(bar->m_pMainButton && hit(bar->m_pMainButton)) return bar->m_pMainButton;
-    if(hit(bar->m_Tabs)) return bar->m_Tabs;
-    for(auto* caption:openmfc::ribbon::Array(bar->m_arContextCaptions)) if(caption && hit(caption)) return caption;
-    auto* active=bar->m_pActiveCategory;
-    if(active && active->m_bIsVisible && !(bar->m_dwHideFlags&1) && ::PtInRect(reinterpret_cast<const RECT*>(&active->m_rect),point)) return active;
-    for(auto* element:openmfc::ribbon::GroupItems(bar->m_TabElements)) if(element && hit(element)) return element;
-    if(impl__IsCaptionButtons_CMFCRibbonBar__QEAAHXZ(bar)) for(int i=0;i<3;++i) if(hit(bar->m_CaptionButtons+i*0x278)) return bar->m_CaptionButtons+i*0x278;
+extern "C" void* MS_ABI impl__AccessibleObjectFromPoint_CMFCRibbonBar__QEAAPEAVCMFCBaseAccessibleObject__VCPoint___Z(
+    CMFCRibbonBar* pThis, CPoint point) {
+    if (!pThis) return nullptr;
+    POINT screen{point.x, point.y};
+    if (pThis->GetSafeHwnd()) ::ClientToScreen(pThis->GetSafeHwnd(), &screen);
+    point = CPoint(screen.x, screen.y);
+    for (auto* item : BarChildren(pThis)) {
+        CAccessibilityData data;
+        if (BarData(pThis, item, data) && data.m_rectAccLocation.PtInRect(point)) return item;
+    }
     return nullptr;
 }
 
-// CMFCRibbonBar::accHitTest(long, long, VARIANT*) -- retail (RVA 0xe34b0):
-//   if (pvarChild == NULL) return E_INVALIDARG;
-//   pvarChild->vt = VT_I4; pvarChild->lVal = 0;
-//   ::ScreenToClient(m_hWnd, &pt);
-//   if (m_bSingleLevelAccessibilityMode) {
-//       GetVisibleElements(ar);
-//       for each element: if PtInRect(element rect +0xc8, pt) -> lVal = 1-based
-//           index and the element fills m_AccData (+0x150) through its
-//           vtable+0x168 virtual;
-//   } else {
-//       pObj = AccessibleObjectFromPoint(pt);
-//       if (pObj) { pObj->vtable+0x168 fills m_AccData; pvarChild->vt = VT_DISPATCH
-//                   and lVal receives pObj's IDispatch; }
-//   }
-//   return S_OK;
-// The element rects and the accessibility-object tree are unmodeled, so the
-// initialized "no hit" result is what retail would produce here.
-// TODO(clean-room): partially transcribed -- element rects (+0xc8), the
-// SetACCData virtual (+0x168) and the accessibility object tree are not
-// modeled.
 // Symbol: ?accHitTest@CMFCRibbonBar@@UEAAJJJPEAUtagVARIANT@@@Z
 extern "C" long MS_ABI impl__accHitTest_CMFCRibbonBar__UEAAJJJPEAUtagVARIANT___Z(
-    CMFCRibbonBar* pThis, long /*xLeft*/, long /*yTop*/, VARIANT* pvarChild)
-{
-    if (!pThis) return E_INVALIDARG;
-    if (!pvarChild) return E_INVALIDARG;
-    pvarChild->vt = 3 /*VT_I4*/;
-    pvarChild->lVal = 0;
-    return S_OK;
+    CMFCRibbonBar* pThis, long xLeft, long yTop, VARIANT* pvarChild) {
+    if (!pThis || !pvarChild) return E_INVALIDARG;
+    return BarAccessible(pThis).accHitTest(xLeft, yTop, pvarChild);
 }
 
-// CMFCRibbonBar::accLocation(long*, long*, long*, long*, VARIANT) -- retail
-// (RVA 0xe39e0): when m_bSingleLevelAccessibilityMode (+0x1a50) is set it tail
-// calls the CBasePane implementation; otherwise
-//   if any out pointer is NULL -> E_INVALIDARG
-//   if varChild.vt != VT_I4    -> S_OK, outputs untouched
-//   if varChild.lVal == 0      -> ::GetWindowRect(m_hWnd, &rc) and report it
-//   else                        -> OnSetAccData(varChild.lVal) (vtable +0x4b8),
-//                                  then report the CWnd accessibility rect at
-//                                  +0x18c..+0x198.
-// The CHILDID_SELF branch is transcribed exactly.
-// TODO(clean-room): partially transcribed -- the single-level-mode delegation
-// to CBasePane::accLocation and the CWnd accessibility rect at +0x18c are not
-// modeled, so a non-zero child id leaves the outputs untouched.
 // Symbol: ?accLocation@CMFCRibbonBar@@UEAAJPEAJ000UtagVARIANT@@@Z
 extern "C" long MS_ABI impl__accLocation_CMFCRibbonBar__UEAAJPEAJ000UtagVARIANT___Z(
     CMFCRibbonBar* pThis, long* pxLeft, long* pyTop, long* pcxWidth, long* pcyHeight,
-    VARIANT varChild)
-{
-    if (!pThis) return E_INVALIDARG;
-    if (!pxLeft || !pyTop || !pcxWidth || !pcyHeight) return E_INVALIDARG;
-    if (varChild.vt != 3 /*VT_I4*/) return S_OK;
-
-    if (varChild.lVal == 0 /*CHILDID_SELF*/) {
-        RECT rc = { 0, 0, 0, 0 };
-        if (pThis->m_hWnd) ::GetWindowRect(pThis->m_hWnd, &rc);
-        *pxLeft    = rc.left;
-        *pyTop     = rc.top;
-        *pcxWidth  = rc.right - rc.left;
-        *pcyHeight = rc.bottom - rc.top;
-    }
+    VARIANT varChild) {
+    if (!pThis || !pxLeft || !pyTop || !pcxWidth || !pcyHeight) return E_INVALIDARG;
+    if (varChild.vt != VT_I4) return S_OK;
+    CAccessibilityData data;
+    auto* child = AccessibleChild(pThis, varChild.lVal, pThis->m_bSingleLevelAccessibilityMode != FALSE);
+    if (!BarData(pThis, child, data)) return S_FALSE;
+    *pxLeft = data.m_rectAccLocation.left;
+    *pyTop = data.m_rectAccLocation.top;
+    *pcxWidth = data.m_rectAccLocation.Width();
+    *pcyHeight = data.m_rectAccLocation.Height();
     return S_OK;
 }
 
@@ -2217,157 +2436,168 @@ extern "C" long MS_ABI impl__accNavigate_CMFCRibbonBar__UEAAJJUtagVARIANT__PEAU2
     }
 }
 
-// Retail mfc140u RVA 0xdad80.
 // Symbol: ?ActivateContextCategory@CMFCRibbonBar@@QEAAHI@Z
-extern "C" int MS_ABI impl__ActivateContextCategory_CMFCRibbonBar__QEAAHI_Z(CMFCRibbonBar* bar,UINT id) {
-    if(!id) return FALSE;
-    for(auto* category:openmfc::ribbon::Array(bar->m_arCategories)) if(category->m_uiContextID==id && category->m_bIsVisible) { openmfc::ribbon::Call<int>(bar,0x668,category,FALSE); return TRUE; }
+extern "C" int MS_ABI impl__ActivateContextCategory_CMFCRibbonBar__QEAAHI_Z(
+    CMFCRibbonBar* pThis, unsigned int uiContextID) {
+    if (!pThis || !uiContextID) return FALSE;
+    for (int i = 0; i < pThis->GetCategoryCount(); ++i) {
+        auto* category = pThis->GetCategory(i);
+        if (rb::Visible(category) && OpenMfcCategoryContext(category).id == uiContextID)
+            return pThis->SetActiveCategory(category, TRUE);
+    }
     return FALSE;
 }
 
-extern "C" CObject* MS_ABI impl__CreateObject_CRuntimeClass__QEAAPEAVCObject__XZ(CRuntimeClass*);
-extern "C" CRuntimeClass* MS_ABI impl__GetThisClass_CMFCRibbonCategory__SAPEAUCRuntimeClass__XZ();
-extern "C" CRuntimeClass* MS_ABI impl__GetThisClass_CMFCRibbonMainPanel__SAPEAUCRuntimeClass__XZ();
-extern "C" void* MS_ABI impl___0CMFCRibbonCategory__IEAA_PEAVCMFCRibbonBar__PEB_WIIVCSize__2_Z(
-    void*,CMFCRibbonBar*,const wchar_t*,UINT,UINT,CSize,CSize);
-extern "C" void MS_ABI impl__CommonInit_CMFCRibbonCategory__IEAAXPEAVCMFCRibbonBar__PEB_WIIVCSize__2_Z(
-    CMFCRibbonCategory*,CMFCRibbonBar*,const wchar_t*,UINT,UINT,CSize,CSize);
-extern "C" CMFCRibbonPanel* MS_ABI impl__AddPanel_CMFCRibbonCategory__QEAAPEAVCMFCRibbonPanel__PEB_WPEAUHICON____PEAUCRuntimeClass___Z(
-    CMFCRibbonCategory*,const wchar_t*,HICON,CRuntimeClass*);
-extern "C" void* MS_ABI impl___0CMFCRibbonContextCaption__IEAA_PEB_WIW4AFX_RibbonCategoryColor___Z(void*,const wchar_t*,unsigned int,int);
-
-// Retail mfc140u RVA 0xda650.
 // Symbol: ?AddContextCategory@CMFCRibbonBar@@QEAAPEAVCMFCRibbonCategory@@PEB_W0IW4AFX_RibbonCategoryColor@@IIVCSize@@2PEAUCRuntimeClass@@@Z
 extern "C" CMFCRibbonCategory* MS_ABI impl__AddContextCategory_CMFCRibbonBar__QEAAPEAVCMFCRibbonCategory__PEB_W0IW4AFX_RibbonCategoryColor__IIVCSize__2PEAUCRuntimeClass___Z(
-    CMFCRibbonBar* pThis,const wchar_t* name,const wchar_t* contextName,
-    unsigned int contextID,int color,unsigned int smallResource,
-    unsigned int largeResource,CSize smallSize,CSize largeSize,CRuntimeClass* categoryClass)
-{
-    using namespace openmfc::ribbon;
-    if(!contextName || !contextID) impl__AfxThrowInvalidArgException__YAXXZ();
-    auto* category=impl__AddCategory_CMFCRibbonBar__QEAAPEAVCMFCRibbonCategory__PEB_WIIVCSize__1HPEAUCRuntimeClass___Z(
-        pThis,name,smallResource,largeResource,smallSize,largeSize,-1,categoryClass);
-    if(!category) return nullptr;
-    category->m_bIsVisible=FALSE;
-    CMFCRibbonContextCaption* caption=nullptr;
-    for(auto* item:Array(pThis->m_arContextCaptions)) {
-        if(item->m_uiID==contextID) {
-            caption=item; caption->m_strText=contextName; caption->m_Color=color; break;
-        }
+    CMFCRibbonBar* pThis, const wchar_t* lpszName, const wchar_t* lpszContextName,
+    unsigned int uiContextID, int clrContext, unsigned int uiSmallImagesResID,
+    unsigned int uiLargeImagesResID, CSize sizeSmallImage, CSize sizeLargeImage,
+    CRuntimeClass* pRTI) {
+    if (!pThis || !lpszContextName || !uiContextID) return nullptr;
+    auto* category = pThis->AddCategory(lpszName, uiSmallImagesResID, uiLargeImagesResID,
+                                        sizeSmallImage, sizeLargeImage, -1, pRTI);
+    if (!category) return nullptr;
+    auto& context = OpenMfcCategoryContext(category);
+    context.id = uiContextID;
+    context.color = clrContext;
+    ShowTab(category, FALSE);
+    auto* caption = rb::Caption(pThis, uiContextID);
+    if (caption) {
+        caption->SetText(lpszContextName);
+        caption->color = clrContext;
+    } else {
+        auto created = std::make_unique<rb::ContextCaption>(lpszContextName, uiContextID, clrContext);
+        created->SetParentRibbonBar(pThis);
+        rb::Contexts(pThis).Add(created.get());
+        created.release();
     }
-    if(!caption) {
-        void* memory=::operator new(sizeof(CMFCRibbonContextCaption));
-        try {
-            caption=static_cast<CMFCRibbonContextCaption*>(impl___0CMFCRibbonContextCaption__IEAA_PEB_WIW4AFX_RibbonCategoryColor___Z(
-                memory,contextName,contextID,color));
-        } catch(...) { ::operator delete(memory); throw; }
-        caption->m_pRibbonBar=pThis;
-        pThis->m_arContextCaptions.Add(caption);
-    }
-    // CMFCRibbonTab::m_Color is +0x180 within the embedded tab at +0xd8.
-    static_assert(offsetof(CMFCRibbonCategory,m_Tab)+0x180==0x258,"retail category tab color");
-    Field<int>(category->m_Tab,0x180)=color;
-    category->m_uiContextID=contextID;
+    if (pThis->m_pActiveCategory == category) pThis->SetActiveCategory(nullptr, FALSE);
     return category;
 }
 
-// Retail mfc140u RVA 0xda310: replace the owned main category, then add a
-// panel through CMFCRibbonMainPanel's runtime class.
 // Symbol: ?AddMainCategory@CMFCRibbonBar@@QEAAPEAVCMFCRibbonMainPanel@@PEB_WIIVCSize@@1PEAUCRuntimeClass@@@Z
 extern "C" void* MS_ABI impl__AddMainCategory_CMFCRibbonBar__QEAAPEAVCMFCRibbonMainPanel__PEB_WIIVCSize__1PEAUCRuntimeClass___Z(
-    CMFCRibbonBar* pThis,const wchar_t* name,unsigned int smallResource,
-    unsigned int largeResource,CSize smallSize,CSize largeSize,CRuntimeClass* categoryClass)
-{
-    if(!name) impl__AfxThrowInvalidArgException__YAXXZ();
-    if(pThis->m_pMainCategory) openmfc::ribbon::Call<void*>(pThis->m_pMainCategory,8,1u);
-    if(categoryClass) {
-        auto* object=impl__CreateObject_CRuntimeClass__QEAAPEAVCObject__XZ(categoryClass);
-        if(!object || !impl__IsKindOf_CObject__QEBAHPEBUCRuntimeClass___Z(object,impl__GetThisClass_CMFCRibbonCategory__SAPEAUCRuntimeClass__XZ())) {
-            pThis->m_pMainCategory=nullptr;
-            return nullptr;
-        }
-        pThis->m_pMainCategory=static_cast<CMFCRibbonCategory*>(object);
-        impl__CommonInit_CMFCRibbonCategory__IEAAXPEAVCMFCRibbonBar__PEB_WIIVCSize__2_Z(
-            pThis->m_pMainCategory,pThis,name,smallResource,largeResource,smallSize,largeSize);
-    } else {
-        pThis->m_pMainCategory=static_cast<CMFCRibbonCategory*>(impl___0CMFCRibbonCategory__IEAA_PEAVCMFCRibbonBar__PEB_WIIVCSize__2_Z(
-            ::operator new(sizeof(CMFCRibbonCategory)),pThis,name,smallResource,largeResource,smallSize,largeSize));
-    }
-    return impl__AddPanel_CMFCRibbonCategory__QEAAPEAVCMFCRibbonPanel__PEB_WPEAUHICON____PEAUCRuntimeClass___Z(
-        pThis->m_pMainCategory,name,nullptr,impl__GetThisClass_CMFCRibbonMainPanel__SAPEAUCRuntimeClass__XZ());
+    CMFCRibbonBar* pThis, const wchar_t* lpszName, unsigned int uiSmallImagesResID,
+    unsigned int uiLargeImagesResID, CSize sizeSmallImage, CSize sizeLargeImage,
+    CRuntimeClass* pRTI) {
+    if (!pThis || !lpszName) return nullptr;
+    std::unique_ptr<CMFCRibbonCategory> category;
+    if (pRTI) {
+        if (!pRTI->IsDerivedFrom(RUNTIME_CLASS(CMFCRibbonCategory))) return nullptr;
+        category.reset(static_cast<CMFCRibbonCategory*>(pRTI->CreateObject()));
+    } else category.reset(OpenMfcNewRibbonCategory());
+    if (!category) return nullptr;
+    category->CommonInit(pThis, lpszName, uiSmallImagesResID, uiLargeImagesResID, sizeSmallImage, sizeLargeImage);
+    auto panel = std::make_unique<rb::MainPanel>();
+    panel->application = pThis->m_pMainButton;
+    category->AddPanel(panel.get());
+    delete pThis->m_pMainCategory;
+    pThis->m_pMainCategory = category.release();
+    return panel.release();
 }
 
-// Retail mfc140u RVA 0xe0690.
+extern "C" void MS_ABI impl__AfxThrowInvalidArgException__YAXXZ();
+
 // Symbol: ?AddPrintPreviewCategory@CMFCRibbonBar@@QEAAPEAVCMFCRibbonCategory@@XZ
-extern "C" CMFCRibbonCategory* MS_ABI impl__AddPrintPreviewCategory_CMFCRibbonBar__QEAAPEAVCMFCRibbonCategory__XZ(CMFCRibbonBar* bar) {
-    if(!bar->m_bIsPrintPreview) return nullptr;
-    if(bar->m_pPrintPreviewCategory) impl__AfxThrowInvalidArgException__YAXXZ();
-    CString name=CheckedRibbonString(0x42c3);
-    auto* category=new CMFCRibbonCategory;
-    category->CommonInit(bar,name.GetString(),0x42c2,0x42c1,CSize(16,16),CSize(32,32));
-    bar->m_pPrintPreviewCategory=category; category->m_bIsVisible=FALSE;
-    auto panel=[&](UINT resource,int image) {
-        CString text=CheckedRibbonString(resource);
-        HICON icon=impl__ExtractIconW_CMFCToolBarImages__QEAAPEAUHICON____H_Z(&category->m_SmallImages,image);
-        return category->AddPanel(text.GetString(),icon,nullptr);
+extern "C" CMFCRibbonCategory* MS_ABI impl__AddPrintPreviewCategory_CMFCRibbonBar__QEAAPEAVCMFCRibbonCategory__XZ(
+    CMFCRibbonBar* pThis) {
+    if (!pThis || !pThis->m_bIsPrintPreview) return nullptr;
+    if (pThis->m_pPrintPreviewCategory) impl__AfxThrowInvalidArgException__YAXXZ();
+    auto label = [](UINT id, LPCWSTR fallback) {
+        CString text;
+        if (!text.LoadString(id) || text.IsEmpty()) return CString(fallback);
+        if (auto* split = std::wcschr(text.GetString(), L'\n'); split && split[1])
+            return CString(split + 1);
+        return text;
     };
-    auto add=[&](CMFCRibbonPanel* target,UINT id,int smallIndex,int largeIndex) {
-        CString text=RibbonCommandText(id); text.Remove(L'&');
-        openmfc::ribbon::Call<void>(target,0x1a8,new CMFCRibbonButton(id,text.GetString(),smallIndex,largeIndex,FALSE));
-    };
-    auto* print=panel(0x42c4,4); add(print,0xe304,4,0);
-    auto* zoom=panel(0x42c5,6); add(zoom,0xe305,6,1); add(zoom,0xe306,7,2);
-    CString one=CheckedRibbonString(0xf041),two=CheckedRibbonString(0xf042);
-    const CString& pages=one.GetLength()>two.GetLength()?one:two;
-    openmfc::ribbon::Call<void>(zoom,0x1a8,new CMFCRibbonButton(0xe301,pages.GetString(),1,4,FALSE));
-    auto* preview=panel(0x42c6,5); add(preview,0xe302,2,-1); add(preview,0xe303,3,-1);
-    openmfc::ribbon::Call<void>(preview,0x1a8,new CMFCRibbonSeparator(FALSE)); // RVA 0xe0d0e
-    add(preview,0xe300,5,3);
-    bar->m_arCategories.Add(category);
-    return category;
+    auto* saved = pThis->m_pActiveCategory;
+    auto* preview = pThis->AddCategory(label(0x42c3, L"Print Preview"), 0x42c2, 0x42c1,
+                                       CSize(16, 16), CSize(32, 32), -1, nullptr);
+    if (!preview) return nullptr;
+    ShowTab(preview, FALSE);
+    auto* print = OpenMfcAddPanelWithIcon(*preview, label(0x42c4, L"Print"), 4);
+    auto* zoom = OpenMfcAddPanelWithIcon(*preview, label(0x42c5, L"Zoom"), 6);
+    auto* navigation = OpenMfcAddPanelWithIcon(*preview, label(0x42c6, L"Preview"), 5);
+    if (!print || !zoom || !navigation) {
+        impl__RemoveCategory_CMFCRibbonBar__QEAAHH_Z(pThis, pThis->GetCategoryCount() - 1);
+        return nullptr;
+    }
+    print->Add(new CMFCRibbonButton(0xe304, label(0xe304, L"Print"), 4, 0));
+    zoom->Add(new CMFCRibbonButton(0xe305, label(0xe305, L"Zoom In"), 6, 1));
+    zoom->Add(new CMFCRibbonButton(0xe306, label(0xe306, L"Zoom Out"), 7, 2));
+    zoom->Add(new CMFCRibbonButton(0xe301, label(0xf042, L"Two Pages"), 1, 4));
+    navigation->Add(new CMFCRibbonButton(0xe302, label(0xe302, L"Next Page"), 2, -1));
+    navigation->Add(new CMFCRibbonButton(0xe303, label(0xe303, L"Previous Page"), 3, -1));
+    navigation->Add(new CMFCRibbonSeparator(TRUE));
+    navigation->Add(new CMFCRibbonButton(0xe300, label(0xe300, L"Close Print Preview"), 5, 3));
+    pThis->m_pPrintPreviewCategory = preview;
+    if (!saved) pThis->SetActiveCategory(nullptr, FALSE);
+    return preview;
 }
 
-// Retail mfc140u RVA 0xda7c0.
 // Symbol: ?AddQATOnlyCategory@CMFCRibbonBar@@QEAAPEAVCMFCRibbonCategory@@PEB_WIVCSize@@@Z
-extern "C" CMFCRibbonCategory* MS_ABI impl__AddQATOnlyCategory_CMFCRibbonBar__QEAAPEAVCMFCRibbonCategory__PEB_WIVCSize___Z(CMFCRibbonBar* bar,const wchar_t* name,UINT smallResource,CSize size) {
-    auto* category=impl__AddCategory_CMFCRibbonBar__QEAAPEAVCMFCRibbonCategory__PEB_WIIVCSize__1HPEAUCRuntimeClass___Z(bar,name,smallResource,0,size,CSize(32,32),-1,nullptr);
-    if(category) category->m_bIsVisible=FALSE;
+extern "C" CMFCRibbonCategory* MS_ABI impl__AddQATOnlyCategory_CMFCRibbonBar__QEAAPEAVCMFCRibbonCategory__PEB_WIVCSize___Z(
+    CMFCRibbonBar* pThis, const wchar_t* lpszName, unsigned int uiSmallImagesResID,
+    CSize sizeSmallImage) {
+    if (!pThis) return nullptr;
+    auto* category = pThis->AddCategory(lpszName, uiSmallImagesResID, 0, sizeSmallImage, CSize(32,32), -1, nullptr);
+    if (category) {
+        ShowTab(category, FALSE);
+        OpenMfcCategoryContext(category).qatOnly = true;
+        if (pThis->m_pActiveCategory == category) pThis->SetActiveCategory(nullptr, FALSE);
+    }
     return category;
 }
 
-// CMFCRibbonBar::CalcFixedLayout(BOOL, BOOL) -- retail (RVA 0xda8e0). CSize
-// has user-defined constructors, so MSVC returns it through a hidden pointer;
-// for a member function that pointer is the SECOND argument, `this` stays in
-// RCX. The disassembly confirms it: RCX is used as the CWnd (0x40(%rcx) is
-// passed to ::SendMessage as an HWND) while RDX is the buffer the epilogue
-// writes through (`movl $0x7fff,(%r15)` / `mov %edi,0x4(%r15)`, then
-// `mov %r15,%rax`). So the real parameter list is (this, CSize* pRet,
-// bStretch, bHorz) with RAX holding pRet on return; the generated stub was
-// missing both `this` and that convention.
-// Retail never measures a width: cx is the constant 0x7fff (32767) on every
-// path, which is MFC's "as wide as the frame allows" for a horizontal pane.
-// Only cy is computed -- from m_nCaptionHeight (+0x408), the tab-strip height
-// (+0x3f8), the per-category heights taken from m_arCategories, the QAT group
-// virtual at +0x200 and SM_CYFRAME when the frame caption is replaced -- and
-// none of that geometry is modeled here. Both BOOL arguments are ignored by
-// retail as well.
-// cx is therefore reproduced exactly and cy is left 0, which is also what the
-// caller would see for a ribbon with no categories.
-// TODO(clean-room): partially transcribed -- the height pass over the caption,
-// the tab strip and the categories is not modeled, so cy is always 0.
 // Symbol: ?CalcFixedLayout@CMFCRibbonBar@@MEAA?AVCSize@@HH@Z
 extern "C" CSize* MS_ABI impl__CalcFixedLayout_CMFCRibbonBar__MEAA_AVCSize__HH_Z(
-    CMFCRibbonBar* /*pThis*/, CSize* pRet, int /*bStretch*/, int /*bHorz*/)
-{
-    if (pRet) {
-        pRet->cx = 0x7fff;   // retail writes this constant unconditionally
-        pRet->cy = 0;
+    CMFCRibbonBar* pThis, CSize* pRet, int bStretch, int bHorz) {
+    if (!pRet) return nullptr;
+    *pRet = CSize(0x7fff, 0);
+    if (!pThis) return pRet;
+    const HWND window = pThis->GetSafeHwnd();
+    const HDC hdc = ::GetDC(window);
+    if (!hdc) return pRet;
+    auto font = window ? reinterpret_cast<HFONT>(::SendMessageW(window, WM_GETFONT, 0, 0)) : nullptr;
+    auto old = ::SelectObject(hdc, font ? font : ::GetStockObject(DEFAULT_GUI_FONT));
+    CDC dc;
+    dc.m_hDC = hdc;
+    TEXTMETRICW text{};
+    ::GetTextMetricsW(hdc, &text);
+    impl__Initialize_AFX_GLOBAL_DATA__QEAAXXZ(impl__afxGlobalData__3UAFX_GLOBAL_DATA__A);
+    const bool glass = pThis->m_bReplaceFrameCaption &&
+        impl__IsDwmCompositionEnabled_AFX_GLOBAL_DATA__QEAAHXZ(impl__afxGlobalData__3UAFX_GLOBAL_DATA__A);
+    const int frame = ::GetSystemMetrics(SM_CYFRAME);
+    pThis->m_nCaptionHeight = pThis->m_bReplaceFrameCaption
+        ? ::GetSystemMetrics(SM_CYCAPTION) + 1 + (glass ? frame : 0) : 0;
+    if (pThis->m_dwHideFlags & 2) {
+        pRet->cy = pThis->m_nCaptionHeight;
+    } else {
+        pThis->m_nTabsHeight = text.tmHeight + 10;
+        int height = 0;
+        for (auto* category : RibbonBarStates()[pThis].categories)
+            height = std::max(height, impl__GetMaxHeight_CMFCRibbonCategory__QEAAHPEAVCDC___Z(category, &dc));
+        pThis->m_nCategoryHeight = height;
+        pThis->m_bRecalcCategoryHeight = FALSE;
+        CSize qat(0, 0);
+        impl__GetRegularSize_CMFCRibbonQuickAccessToolBar__MEAA_AVCSize__PEAVCDC___Z(
+            pThis->m_QAToolbar, &qat, &dc);
+        if (pThis->m_bQuickAccessToolbarOnTop && pThis->m_bReplaceFrameCaption) {
+            pThis->m_nCaptionHeight = std::max(pThis->m_nCaptionHeight,
+                                               qat.cy + (pThis->m_bWindows7Look ? 0 : 4));
+            qat.cy = 0;
+        }
+        pRet->cy = std::max(pThis->m_nCaptionHeight + pThis->m_nTabsHeight, pThis->m_sizeMainButton.cy + 2)
+                   + qat.cy + ((pThis->m_dwHideFlags & 1) ? 0 : height);
     }
+    if (glass && window && ::IsZoomed(::GetParent(window))) pRet->cy += frame - 2;
+    dc.m_hDC = nullptr;
+    if (old) ::SelectObject(hdc, old);
+    ::ReleaseDC(window, hdc);
     return pRet;
 }
 
-// Retail mfc140u 0xd9880: pane style dispatch, Afx:RibbonBar class,
-// CWnd creation, supported-frame registration and caption integration.
 // Symbol: ?CreateEx@CMFCRibbonBar@@QEAAHPEAVCWnd@@KKI@Z
 extern "C" int MS_ABI impl__CreateEx_CMFCRibbonBar__QEAAHPEAVCWnd__KKI_Z(
     CMFCRibbonBar* pThis, CWnd* pParentWnd, unsigned long /*dwCtrlStyle*/, unsigned long dwStyle,
@@ -2376,27 +2606,31 @@ extern "C" int MS_ABI impl__CreateEx_CMFCRibbonBar__QEAAHPEAVCWnd__KKI_Z(
     if (!pThis || !pParentWnd) return FALSE;
 
     pThis->m_dwStyle |= 0x8; // CBRS_HIDE_INPLACE
-    openmfc::ribbon::Call<void>(pThis,0x3d0,dwStyle&0x40ffffu); // retail 0xd98bc: SetPaneAlignment
+    pThis->m_dwStyle = (pThis->m_dwStyle & 0xffff0fffu) | (dwStyle & 0x40ffffu); // CBasePane::SetPaneStyle
 
     RECT rect;
     ::SetRectEmpty(&rect);
     pThis->m_dwControlBarStyle = 0;
 
-    auto* globalData=impl__afxGlobalData__3UAFX_GLOBAL_DATA__A;
-    if(!openmfc::ribbon::Field<int>(globalData,0)) {impl__Initialize_AFX_GLOBAL_DATA__QEAAXXZ(globalData);openmfc::ribbon::Field<int>(globalData,0)=TRUE;}
+    impl__Initialize_AFX_GLOBAL_DATA__QEAAXXZ(impl__afxGlobalData__3UAFX_GLOBAL_DATA__A);
     if (pThis->m_bReplaceFrameCaption && impl__IsDwmCompositionEnabled_AFX_GLOBAL_DATA__QEAAHXZ(impl__afxGlobalData__3UAFX_GLOBAL_DATA__A)) {
         dwStyle |= 0x010b0000ul;
     }
-    alignas(CString) unsigned char classStorage[sizeof(CString)];auto& strClassName=*reinterpret_cast<CString*>(classStorage);
-    impl__RegisterWindowClass_AFX_GLOBAL_DATA__QEAA_AV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL__PEB_W_Z(
-        &strClassName, globalData, L"Afx:RibbonBar");
+
+    const CString strClassName = openmfc::detail::mfccore::RegisterWindowClass(L"Afx:RibbonBar");
 
     dwStyle |= 0x04000000ul; // WS_CLIPCHILDREN
 
     const int bCreated = impl__Create_CWnd__UEAAHPEB_W0KAEBUtagRECT__PEAV1_IPEAUCCreateContext___Z(
         pThis, strClassName.GetString(), nullptr, dwStyle, rect, pParentWnd, nID, nullptr);
-    strClassName.~CString();
     if (!bCreated) return FALSE;
+    if (!::SetWindowSubclass(pThis->m_hWnd, RibbonWindowSubclass, reinterpret_cast<UINT_PTR>(pThis),
+                             reinterpret_cast<DWORD_PTR>(pThis))) {
+        ::DestroyWindow(pThis->m_hWnd);
+        return FALSE;
+    }
+    g_ribbonBarStates[pThis].parent = pParentWnd;
+    InitializeRibbonWindow(pThis);
 
     if (impl__IsKindOf_CObject__QEBAHPEBUCRuntimeClass___Z(
             pParentWnd, impl__GetThisClass_CFrameWndEx__SAPEAUCRuntimeClass__XZ())) {
@@ -2410,11 +2644,11 @@ extern "C" int MS_ABI impl__CreateEx_CMFCRibbonBar__QEAAHPEAVCWnd__KKI_Z(
         return FALSE;
     }
 
-    openmfc::ribbon::Call<BOOL>(pParentWnd,0xf0,static_cast<CMenu*>(nullptr));
+    impl__SetMenu_CFrameWnd__UEAAHPEAVCMenu___Z(static_cast<CFrameWnd*>(pParentWnd), nullptr);
 
     if (pThis->m_bReplaceFrameCaption) {
         if (impl__IsDwmCompositionEnabled_AFX_GLOBAL_DATA__QEAAHXZ(impl__afxGlobalData__3UAFX_GLOBAL_DATA__A)) {
-            impl__SetWindowPos_CWnd__QEAAHPEBV1_HHHHI_Z(pParentWnd,nullptr,-1,-1,-1,-1,0x37);
+            pParentWnd->SetWindowPos(nullptr, -1, -1, -1, -1, 0x37);
         } else {
             impl__ModifyStyle_CWnd__QEAAHKKI_Z(pParentWnd, WS_CAPTION, 0, 0);
         }
@@ -2431,10 +2665,9 @@ extern "C" void MS_ABI impl__DeactivateKeyboardFocus_CMFCRibbonBar__QEAAXH_Z(
     impl__RemoveAllKeys_CMFCRibbonBar__IEAAXXZ(pThis);
     pThis->m_nCurrKeyChar = 0;
 
-    if(auto* focused=openmfc::ribbon::Slot<decltype(&impl__GetFocused_CMFCRibbonBar__UEAAPEAVCMFCRibbonBaseElement__XZ)>(pThis,0x680)(pThis)) {
-        openmfc::ribbon::ElementBool(focused,0x140)=FALSE;
-        if(!openmfc::ribbon::IsCompactElement(focused)) openmfc::ribbon::Call<void>(focused,0x458,FALSE);
-        openmfc::ribbon_side::CallRedraw(focused);
+    if (auto* focused = impl__GetFocused_CMFCRibbonBar__UEAAPEAVCMFCRibbonBaseElement__XZ(pThis)) {
+        rs::Focus(focused, FALSE);
+        rs::Highlight(focused, FALSE);
     }
 
     if (pThis->m_nKeyboardNavLevel >= 0) {
@@ -2452,51 +2685,51 @@ extern "C" void MS_ABI impl__DeactivateKeyboardFocus_CMFCRibbonBar__QEAAXH_Z(
     }
 }
 
-// Retail mfc140u RVA 0xde8e0.
+// mfc140u RVA 0xde8e0 maps the MDI commands to their ribbon IDs before
+// looking up the original button and centering its small image.
 // Symbol: ?DrawMenuImage@CMFCRibbonBar@@QEAAHPEAVCDC@@PEBVCMFCToolBarMenuButton@@AEBVCRect@@@Z
-extern "C" int MS_ABI impl__DrawMenuImage_CMFCRibbonBar__QEAAHPEAVCDC__PEBVCMFCToolBarMenuButton__AEBVCRect___Z(CMFCRibbonBar* bar,CDC* dc,const CMFCToolBarMenuButton* button,const CRect& rect) {
-    UINT id=button->m_nID;
-    if(!id) return FALSE;
-    switch(id) { case 0xffffd8ee: id=0xe123; break; case 0xffffd8ed: id=0xe122; break; case 0xffffd8ec: id=0xe125; break; case 0xffffd8eb: id=0xe12a; break; }
-    auto* element=impl__FindByID_CMFCRibbonBar__QEBAPEAVCMFCRibbonBaseElement__IHH_Z(bar,id,FALSE,TRUE);
-    if(!element) return FALSE;
-    auto* global=impl__afxGlobalData__3UAFX_GLOBAL_DATA__A;
-    if(!openmfc::ribbon::Field<BOOL>(global,0)) { impl__Initialize_AFX_GLOBAL_DATA__QEAAXXZ(global); openmfc::ribbon::Field<BOOL>(global,0)=TRUE; }
-    BOOL savedGlass=openmfc::ribbon::Field<BOOL>(global,0x2c0);
-    openmfc::ribbon::Field<BOOL>(global,0x2c0)=FALSE;
-    CSize size; openmfc::ribbon::Call<CSize*>(element,0x238,&size,TRUE);
-    int result=FALSE;
-    if((size.cx || size.cy) && size.cx<=rect.Width() && size.cy<=rect.Height()) {
-        CRect centered=rect; ::InflateRect(reinterpret_cast<RECT*>(&centered),-(rect.Width()-size.cx)/2,-(rect.Height()-size.cy)/2);
-        BOOL disabled=openmfc::ribbon::Call<int>(element,0x1c8), checked=openmfc::ribbon::Call<int>(element,0x1d0);
-        element->m_bIsDisabled=button->m_nStyle&0x40000; element->m_bIsChecked=button->m_nStyle&0x10000;
-        result=openmfc::ribbon::Call<int>(element,0x2c0,dc,&centered);
-        element->m_bIsDisabled=disabled; element->m_bIsChecked=checked;
+extern "C" int MS_ABI impl__DrawMenuImage_CMFCRibbonBar__QEAAHPEAVCDC__PEBVCMFCToolBarMenuButton__AEBVCRect___Z(
+    CMFCRibbonBar* pThis, CDC* pDC, const CMFCToolBarMenuButton* pMenuButton, const CRect& rectImage) {
+    if (!pThis || !pDC || !pDC->GetSafeHdc() || !pMenuButton || rectImage.IsRectEmpty()) return FALSE;
+    UINT id = pMenuButton->m_nID;
+    switch (id) {
+    case 0: return FALSE;
+    case 0xffffd8ee: id = 0xe123; break;
+    case 0xffffd8ed: id = 0xe122; break;
+    case 0xffffd8ec: id = 0xe125; break;
+    case 0xffffd8eb: id = 0xe12a; break;
     }
-    openmfc::ribbon::Field<BOOL>(global,0x2c0)=savedGlass;
-    return result;
+    auto* element = impl__FindByID_CMFCRibbonBar__QEBAPEAVCMFCRibbonBaseElement__IHH_Z(
+        pThis, id, FALSE, TRUE);
+    if (!element) return FALSE;
+    const bool own = rs::IsOwnObject(element);
+    CSize size;
+    constexpr auto imageType = CMFCRibbonBaseElement::RibbonImageSmall;
+    if (own) size = element->GetImageSize(imageType);
+    else rs::VSlot<CSize* (*)(void*, CSize*, int)>(element, 0x238)(element, &size, imageType);
+    if (size.cx <= 0 || size.cy <= 0 || size.cx > rectImage.Width() || size.cy > rectImage.Height()) return FALSE;
+    const CPoint corner(rectImage.left + (rectImage.Width() - size.cx) / 2,
+                        rectImage.top + (rectImage.Height() - size.cy) / 2);
+    const CRect bounds(corner, size);
+    if (!own) return rs::VSlot<BOOL (*)(void*, CDC*, const CRect&)>(element, 0x2c0)(element, pDC, bounds);
+
+    auto& state = rs::State(element);
+    struct Restore {
+        rs::ElementState& state;
+        BOOL disabled, checked;
+        ~Restore() { state.bIsDisabled = disabled; state.bIsChecked = checked; }
+    } saved{state, state.bIsDisabled, state.bIsChecked};
+    state.bIsDisabled = (pMenuButton->m_nStyle & 0x40000) != 0;
+    state.bIsChecked = (pMenuButton->m_nStyle & 0x10000) != 0;
+    if (auto* button = dynamic_cast<CMFCRibbonButton*>(element)) {
+        const auto icon = button->GetIcon(FALSE) ? button->GetIcon(FALSE) : button->GetIcon(TRUE);
+        if (icon) return ::DrawStateW(pDC->GetSafeHdc(), nullptr, nullptr, reinterpret_cast<LPARAM>(icon), 0,
+            corner.x, corner.y, size.cx, size.cy, DST_ICON | (state.bIsDisabled ? DSS_DISABLED : DSS_NORMAL));
+    }
+    element->DrawImage(pDC, imageType, bounds);
+    return TRUE;
 }
 
-// CMFCRibbonBar::DWMCompositionChanged() -- retail (RVA 0xe20a0):
-//     if (!m_bReplaceFrameCaption) return;                    // +0x468
-//     if (afxGlobalData.IsDwmCompositionEnabled()) {
-//         ModifyStyle(0, 0x010b0000, SWP_FRAMECHANGED);
-//         GetParent()->ModifyStyle(0, WS_CAPTION, 0);
-//         ::SetWindowRgn(GetParent()->m_hWnd, NULL, TRUE);
-//     } else {
-//         ModifyStyle(0x010b0000, 0, SWP_FRAMECHANGED);
-//         GetParent()->ModifyStyle(WS_CAPTION, 0, 0);
-//     }
-//     GetParent()->SetWindowPos(NULL, -1, -1, -1, -1, 0x37);
-//     m_bForceRedraw = TRUE;                                  // +0x438
-//     this->RecalcLayout();                                   // vtable +0x430
-// 0x010b0000 = WS_MAXIMIZE|WS_SYSMENU|WS_MINIMIZEBOX|WS_MAXIMIZEBOX and 0x37 =
-// SWP_NOSIZE|SWP_NOMOVE|SWP_NOZORDER|SWP_NOACTIVATE|SWP_FRAMECHANGED.
-// Transcribed as written, with two deviations: OpenMFC's
-// AFX_GLOBAL_DATA::IsDwmCompositionEnabled is a stub that always reports FALSE,
-// so only the "composition off" branch can run here; and the closing
-// RecalcLayout is dispatched non-virtually through the impl__ thunk, because a
-// virtual C++ call would not link inside this DLL.
 // Symbol: ?DWMCompositionChanged@CMFCRibbonBar@@UEAAXXZ
 extern "C" void MS_ABI impl__DWMCompositionChanged_CMFCRibbonBar__UEAAXXZ(
     CMFCRibbonBar* pThis)
@@ -2526,7 +2759,7 @@ extern "C" void MS_ABI impl__DWMCompositionChanged_CMFCRibbonBar__UEAAXXZ(
         pParent->SetWindowPos(nullptr, -1, -1, -1, -1, 0x37);
     }
     pThis->m_bForceRedraw = TRUE;
-    openmfc::ribbon::Slot<decltype(&impl__RecalcLayout_CMFCRibbonBar__UEAAXXZ)>(pThis,0x430)(pThis);
+    impl__RecalcLayout_CMFCRibbonBar__UEAAXXZ(pThis);
 }
 
 // CMFCRibbonBar::EnablePrintPreview(BOOL) -- retail (RVA 0xe11b0), transcribed
@@ -2543,6 +2776,8 @@ extern "C" void MS_ABI impl__EnablePrintPreview_CMFCRibbonBar__QEAAXH_Z(
 {
     if (!pThis) return;
 
+    if (!bEnable && pThis->m_bPrintPreviewMode)
+        impl__SetPrintPreviewMode_CMFCRibbonBar__IEAAXH_Z(pThis, FALSE);
     pThis->m_bIsPrintPreview = bEnable;
     if (bEnable) return;
     if (pThis->m_pPrintPreviewCategory == nullptr) return;
@@ -2553,56 +2788,56 @@ extern "C" void MS_ABI impl__EnablePrintPreview_CMFCRibbonBar__QEAAXH_Z(
     pThis->m_pPrintPreviewCategory = nullptr;
 }
 
-// Retail mfc140u RVA 0xdde40.
 // Symbol: ?FindByData@CMFCRibbonBar@@QEBAPEAVCMFCRibbonBaseElement@@_KH@Z
-extern "C" CMFCRibbonBaseElement* MS_ABI impl__FindByData_CMFCRibbonBar__QEBAPEAVCMFCRibbonBaseElement___KH_Z(const CMFCRibbonBar* bar,unsigned __int64 data,int visibleOnly) {
-    if(bar->m_pMainCategory) if(auto* e=impl__FindByData_CMFCRibbonCategory__QEBAPEAVCMFCRibbonBaseElement___KH_Z(bar->m_pMainCategory,data,visibleOnly)) return e;
-    for(auto* category:openmfc::ribbon::Array(bar->m_arCategories)) if(!visibleOnly || category->m_bIsVisible) if(auto* e=impl__FindByData_CMFCRibbonCategory__QEBAPEAVCMFCRibbonBaseElement___KH_Z(category,data,visibleOnly)) return e;
-    return openmfc::ribbon::Call<CMFCRibbonBaseElement*>(const_cast<char*>(bar->m_TabElements),0x358,data);
+extern "C" CMFCRibbonBaseElement* MS_ABI impl__FindByData_CMFCRibbonBar__QEBAPEAVCMFCRibbonBaseElement___KH_Z(
+    const CMFCRibbonBar* pThis, unsigned __int64 dwData, int bVisibleOnly) {
+    if (!pThis) return nullptr;
+    auto it = RibbonBarStates().find(pThis);
+    if (it == RibbonBarStates().end()) return nullptr;
+    const auto& state = it->second;
+    auto find = [=](CMFCRibbonCategory* category) {
+        return impl__FindByData_CMFCRibbonCategory__QEBAPEAVCMFCRibbonBaseElement___KH_Z(
+            category, dwData, bVisibleOnly);
+    };
+    if (auto* match = find(pThis->m_pMainCategory)) return match;
+    for (auto* category : state.categories) {
+        if (!category || (bVisibleOnly && !CategoryVisible(category))) continue;
+        if (auto* match = find(category)) return match;
+    }
+    for (auto* item : state.tabs)
+        if (item) if (auto* match = rs::CallFindByData(item, dwData)) return match;
+    return nullptr;
 }
 
 // Symbol: ?FindByID@CMFCRibbonBar@@QEBAPEAVCMFCRibbonBaseElement@@IHH@Z
-extern "C" CMFCRibbonBaseElement* MS_ABI impl__FindByID_CMFCRibbonBar__QEBAPEAVCMFCRibbonBaseElement__IHH_Z(const CMFCRibbonBar* pThis,UINT id,int visibleOnly,int excludeQAT) {
-    // Retail 0xddd80.
-    using namespace openmfc::ribbon_side;
-    if(!excludeQAT) if(auto* found=CallFindByID(reinterpret_cast<CMFCRibbonBaseElement*>(const_cast<char*>(pThis->m_QAToolbar)),id)) return found;
-    if(pThis->m_pMainCategory) if(auto* found=impl__FindByID_CMFCRibbonCategory__QEBAPEAVCMFCRibbonBaseElement__IH_Z(pThis->m_pMainCategory,id,visibleOnly)) return found;
-    for(auto* category:openmfc::ribbon::Array(pThis->m_arCategories)) {
-        if(visibleOnly&&!category->m_bIsVisible) continue;
-        if(auto* found=impl__FindByID_CMFCRibbonCategory__QEBAPEAVCMFCRibbonBaseElement__IH_Z(category,id,visibleOnly)) return found;
+extern "C" CMFCRibbonBaseElement* MS_ABI impl__FindByID_CMFCRibbonBar__QEBAPEAVCMFCRibbonBaseElement__IHH_Z(
+    const CMFCRibbonBar* pThis, unsigned int uiCmdID, int bVisibleOnly,
+    int bExcludeQAT) {
+    if (!pThis) return nullptr;
+    auto it = RibbonBarStates().find(pThis);
+    if (it == RibbonBarStates().end()) return nullptr;
+    const auto& state = it->second;
+    if (!bExcludeQAT && state.quickAccessToolbar)
+        if (auto* match = rs::CallFindByID(state.quickAccessToolbar, uiCmdID)) return match;
+    auto find = [=](CMFCRibbonCategory* category) {
+        return impl__FindByID_CMFCRibbonCategory__QEBAPEAVCMFCRibbonBaseElement__IH_Z(
+            category, uiCmdID, bVisibleOnly);
+    };
+    if (auto* match = find(pThis->m_pMainCategory)) return match;
+    for (auto* category : state.categories) {
+        if (!category || (bVisibleOnly && !CategoryVisible(category))) continue;
+        if (auto* match = find(category)) return match;
     }
-    return CallFindByID(reinterpret_cast<CMFCRibbonBaseElement*>(const_cast<char*>(pThis->m_TabElements)),id);
+    for (auto* item : state.tabs)
+        if (item) if (auto* match = rs::CallFindByID(item, uiCmdID)) return match;
+    return nullptr;
 }
 
-// CMFCRibbonBar::get_accChild(VARIANT, IDispatch**) -- retail (RVA 0xe36e0):
-//     if (ppdispChild == NULL) return E_INVALIDARG;
-//     *ppdispChild = NULL;                       // written before the vt check
-//     if (varChild.vt != VT_I4) return E_INVALIDARG;
-//     if (!m_bSingleLevelAccessibilityMode) {    // +0x1a50
-//         pObj = AccessibleObjectByIndex(varChild.lVal);
-//         if (pObj) { pObj->ExternalAddRef();
-//                     *ppdispChild = pObj->GetInterface(&IID_IDispatch); }
-//     }
-//     return (*ppdispChild == NULL) ? S_FALSE : S_OK;
-// Note that retail does nothing at all in single-level mode, and that the
-// S_FALSE/S_OK result is decided purely by whether the out pointer was filled.
-// TODO(clean-room): partially transcribed -- ExternalAddRef and
-// CCmdTarget::GetInterface(IID_IDispatch) are not dispatched here.
 // Symbol: ?get_accChild@CMFCRibbonBar@@UEAAJUtagVARIANT@@PEAPEAUIDispatch@@@Z
 extern "C" long MS_ABI impl__get_accChild_CMFCRibbonBar__UEAAJUtagVARIANT__PEAPEAUIDispatch___Z(
-    CMFCRibbonBar* pThis, VARIANT varChild, IDispatch** ppdispChild)
-{
-    if (!pThis) return E_INVALIDARG;
-    if (!ppdispChild) return E_INVALIDARG;
-
-    *ppdispChild = nullptr;
-    if (varChild.vt != 3 /*VT_I4*/) return E_INVALIDARG;
-
-    if (!pThis->m_bSingleLevelAccessibilityMode) {
-        (void)impl__AccessibleObjectByIndex_CMFCRibbonBar__QEAAPEAVCMFCBaseAccessibleObject__J_Z(
-            pThis, varChild.lVal);
-    }
-    return (*ppdispChild == nullptr) ? S_FALSE : S_OK;
+    CMFCRibbonBar* pThis, VARIANT varChild, IDispatch** ppdispChild) {
+    if (!pThis || !ppdispChild) return E_INVALIDARG;
+    return BarAccessible(pThis).get_accChild(varChild, ppdispChild);
 }
 
 // CMFCRibbonBar::get_accChildCount(long*) -- retail (RVA 0xe3650), transcribed
@@ -2634,125 +2869,60 @@ extern "C" long MS_ABI impl__get_accChildCount_CMFCRibbonBar__UEAAJPEAJ_Z(
     return S_OK;
 }
 
-// CMFCRibbonBar::OnClickButton(CMFCRibbonButton*, CPoint) -- retail
-// (RVA 0xde7a0):
-//     rect = pButton->m_rect;              // +0xc8
-//     nID  = pButton->m_nID;               // +0x118
-//     pButton->m_bIsHighlighted /*+0x144*/ = 0;
-//     pButton->m_bIsPressed     /*+0x13c*/ = 0;
-//     ::RedrawWindow(m_hWnd, &rect, NULL, 0x105);
-//     if (nID != 0 && nID != (UINT)-1)
-//         ::SendMessage(owner, WM_COMMAND, nID, 0);
-// `owner` is the HWND cached in CWnd at +0xa0, falling back to
-// ::GetParent(m_hWnd) when that is NULL; retail then runs it through
-// CWnd::FromHandle and sends to the resulting window's m_hWnd.
-// The command dispatch is reproduced. Two deviations: OpenMFC's CWnd does not
-// declare the owner HWND at +0xa0, so ::GetParent(m_hWnd) -- retail's fallback
-// -- is always used; and the element rect (+0xc8) and the pressed/highlighted
-// flags (+0x13c/+0x144) are not members of OpenMFC's CMFCRibbonBaseElement, so
-// neither the flag reset nor the targeted repaint happens.
-// TODO(clean-room): partially transcribed -- the element rect and hover/press
-// flags and CWnd's owner HWND are not modeled.
 // Symbol: ?OnClickButton@CMFCRibbonBar@@UEAAXPEAVCMFCRibbonButton@@VCPoint@@@Z
 extern "C" void MS_ABI impl__OnClickButton_CMFCRibbonBar__UEAAXPEAVCMFCRibbonButton__VCPoint___Z(
-    CMFCRibbonBar* pThis, CMFCRibbonButton* pButton, CPoint /*point*/)
-{
+    CMFCRibbonBar* pThis, CMFCRibbonButton* pButton, CPoint point) {
     if (!pThis || !pButton) return;
-
-    const UINT nID = pButton->GetID();
-    if (nID == 0 || nID == static_cast<UINT>(-1)) return;
-    if (!pThis->m_hWnd) return;
-
-    HWND hwndOwner = ::GetParent(pThis->m_hWnd);
-    if (!hwndOwner) return;
-    ::SendMessage(hwndOwner, WM_COMMAND, static_cast<WPARAM>(nID), 0);
+    const UINT command = pButton->GetID();
+    auto& state = rs::State(pButton);
+    state.bIsPressed = state.bIsHighlighted = FALSE;
+    HWND owner = pThis->m_hWndOwner;
+    if (pThis->m_hWnd) {
+        if (!owner) owner = ::GetParent(pThis->m_hWnd);
+        ::RedrawWindow(pThis->m_hWnd, &state.rect, nullptr, RDW_INVALIDATE | RDW_ERASE | RDW_UPDATENOW);
+    }
+    if (owner && command && command != UINT_MAX)
+        ::SendMessageW(owner, WM_COMMAND, command, 0);
 }
 
-// CMFCRibbonBar::OnCommand(WPARAM, LPARAM) -- retail (RVA 0xde920):
-//     if (lParam == 0) {
-//         if (wParam == IDCANCEL) return TRUE;          // handled, no dispatch
-//         if (wParam != IDOK)     return FALSE;
-//         if (::GetFocus() == NULL) return FALSE;
-//         bIsSysCommand = TRUE; nCode = 0;
-//     } else {
-//         bIsSysCommand = FALSE; nCode = HIWORD(wParam);
-//     }
-//     if (m_pActiveCategory == NULL) return FALSE;      // +0xb08
-//     return m_pActiveCategory->NotifyControlCommand(bIsSysCommand, nCode,
-//                                                    wParam, lParam);
-// The three early-outs are reproduced exactly. The dispatch cannot be:
-// CMFCRibbonCategory::NotifyControlCommand (category vtable +0x1a8) is not
-// modeled, and m_pActiveCategory is never assigned in this library -- the
-// active category lives in the ribbon side table -- so retail's own
-// NULL-category path (FALSE) is what is returned.
-// TODO(clean-room): partially transcribed -- CMFCRibbonCategory::
-// NotifyControlCommand is not modeled.
 // Symbol: ?OnCommand@CMFCRibbonBar@@MEAAH_K_J@Z
 extern "C" int MS_ABI impl__OnCommand_CMFCRibbonBar__MEAAH_K_J_Z(
-    CMFCRibbonBar* pThis, unsigned __int64 wParam, __int64 lParam)
-{
+    CMFCRibbonBar* pThis, unsigned __int64 wParam, __int64 lParam) {
     if (!pThis) return FALSE;
-
-    if (lParam == 0) {
-        if (wParam == 2 /*IDCANCEL*/) return TRUE;
-        if (wParam != 1 /*IDOK*/)     return FALSE;
-        if (::GetFocus() == nullptr)  return FALSE;
+    if (!lParam) {
+        if (wParam == IDCANCEL) return TRUE;
+        if (wParam != IDOK || !::GetFocus()) return FALSE;
     }
-    return FALSE;
+    if (lParam && HIWORD(wParam) == EN_CHANGE) {
+        const HWND edit = reinterpret_cast<HWND>(lParam);
+        VisitRibbonCombos(*pThis, [&](CMFCRibbonComboBox& combo, bool) {
+            if (combo.m_editWindow && combo.m_editWindow->GetSafeHwnd() == edit) combo.SyncEditText();
+        });
+    }
+    auto* category = pThis->m_pActiveCategory;
+    if (!category) return FALSE;
+    if (!rs::IsOwnObject(category)) {
+        using Notify = BOOL (*)(void*, BOOL, int, WPARAM, LPARAM);
+        return rs::VSlot<Notify>(category, 0x1a8)(category, !lParam, HIWORD(wParam), wParam, lParam);
+    }
+    return impl__NotifyControlCommand_CMFCRibbonCategory__UEAAHHH_K_J_Z(
+        category, !lParam, HIWORD(wParam), wParam, lParam);
 }
 
-// CMFCRibbonBar::OnCreate(LPCREATESTRUCT) -- retail. The Unicode export is
-// at RVA 0xd9fe0 in mfc140u (resolved by this host's mfc140u map, and also the
-// WM_CREATE entry of the mfc140u message map at 0x2feb00); its ANSI twin
-// ?OnCreate@CMFCRibbonBar@@IEAAHPEAUtagCREATESTRUCTA@@@Z is at RVA 0xdac00 in
-// mfc140. Both were disassembled; they are the same instruction sequence up
-// to relocated call targets and are transcribed as:
-//     if ((int)CWnd::Default() == -1) return -1;
-//     m_CaptionButtons[0/1/2] (+0xc18, +0xe90, +0x1108): each gets its
-//         vtable+0x170 called with SC_MINIMIZE / SC_MAXIMIZE / SC_CLOSE
-//         (0xf020 / 0xf030 / 0xf060);
-//     for (i = 0; i < 3; i++) *(this + 0xcf0 + i * 0x278) = this;  // back-links
-//     CString str; GetParent()->GetWindowText(str); SetWindowText(str);
-//     CTooltipManager::CreateToolTip(m_pToolTip /*+0xc00*/, this, 0x200);
-//     if (m_pToolTip != NULL && m_pToolTip->m_hWnd != NULL) {
-//         ::SendMessage(m_pToolTip->m_hWnd, 0x418, 0, 0x280);
-//         m_pToolTip->AddTool(this, LPSTR_TEXTCALLBACK, &rectNull, 1);
-//         m_pToolTip->AddTool(this, LPSTR_TEXTCALLBACK, &rectNull, 2);
-//     }
-//     *(this + 0x1458) = this;   // back-link inside m_QAToolbar (+0x1380)
-//     *(this + 0x1b30) = this;   // back-link inside m_Tabs      (+0x1a58)
-//     return 0;
-// Callees named in the mfc140u listing:
-// 0x28ac80 CWnd::Default, 0x28ad70 CWnd::FromHandle, 0x28be00
-// CWnd::GetWindowTextW(CString&), 0x2a9790 the non-exported CWnd::SetWindowText
-// inline (IsWindow check, then ::SetWindowTextW or the control-site virtual),
-// 0x1822c0 CTooltipManager::CreateToolTip, 0x275060 CToolTipCtrl::AddTool
-// (all mfc140u); IAT slot 0x1802c7120 = SendMessageW, 0x1802c72d8 = GetParent.
-// Reproduced: the Default() failure check, the parent-title copy and the
-// tooltip creation / TTM_SETMAXTIPWIDTH / two LPSTR_TEXTCALLBACK tools -- all
-// of which have working OpenMFC bodies (CreateToolTip news a CToolTipCtrl and
-// creates the tooltips_class32 window; AddTool sends TTM_ADDTOOL; OnDestroy
-// above tears the same m_pToolTip down through DeleteToolTip).
-// Not reproduced: the SC_MINIMIZE/SC_MAXIMIZE/SC_CLOSE SetID virtuals (+0x170)
-// on the three caption buttons and the four back-links written into the
-// caption-button, QAT and tab blobs (+0xcf0+i*0x278, +0x1458, +0x1b30). Those
-// blobs are opaque, never-constructed bytes in OpenMFC; writing into them
-// would scribble on storage no reader interprets.
-// Deviation: retail dereferences the FromHandle(GetParent()) result without a
-// NULL check; a parentless bar skips the title copy here.
-// TODO(clean-room): partially transcribed -- the caption-button group and the
-// QAT/tab back-links are not modeled.
-// Symbol: ?OnCreate@CMFCRibbonBar@@IEAAHPEAUtagCREATESTRUCTW@@@Z
-extern "C" int MS_ABI impl__OnCreate_CMFCRibbonBar__IEAAHPEAUtagCREATESTRUCTW___Z(
-    CMFCRibbonBar* pThis, CREATESTRUCTW* /*lpCreateStruct*/)
-{
-    if (!pThis) return -1;
-
-    if (static_cast<int>(impl__Default_CWnd__IEAA_JXZ(pThis)) == -1) return -1;
-
-    // Retail: m_CaptionButtons[0..2].SetID(SC_MINIMIZE / SC_MAXIMIZE /
-    // SC_CLOSE) and their m_pRibbonBar back-links -- not modeled (see above).
-
+namespace {
+void InitializeRibbonWindow(CMFCRibbonBar* pThis) {
+    auto* window = pThis->GetSafeHwnd();
+    if (!window) return;
+    constexpr UINT commands[] = {SC_MINIMIZE, SC_MAXIMIZE, SC_CLOSE};
+    for (int i = 0; i < 3; ++i) {
+        auto& caption = rb::Buttons(pThis).items[i];
+        caption.SetID(commands[i]);
+        caption.SetParentRibbonBar(pThis);
+    }
+    OpenMfcUpdateTabs(*pThis);
+    auto* qat = RibbonBarStates()[pThis].quickAccessToolbar;
+    if (qat) rs::CallSetParentRibbonBar(qat, pThis);
+    if (pThis->m_pToolTip) return;
     {
         CString strText;
         CWnd* pParent = pThis->m_hWnd
@@ -2779,218 +2949,124 @@ extern "C" int MS_ABI impl__OnCreate_CMFCRibbonBar__IEAAHPEAUtagCREATESTRUCTW___
             pToolTip, pThis, LPSTR_TEXTCALLBACKW, &rectNull, 2);
     }
 
-    // Retail: m_QAToolbar.m_pRibbonBar (+0x1458) and m_Tabs.m_pRibbonBar
-    // (+0x1b30) = this -- not modeled (see above).
+    impl__UpdateToolTipsRect_CMFCRibbonBar__IEAAXXZ(pThis);
+}
+}
+
+// Symbol: ?OnCreate@CMFCRibbonBar@@IEAAHPEAUtagCREATESTRUCTW@@@Z
+extern "C" int MS_ABI impl__OnCreate_CMFCRibbonBar__IEAAHPEAUtagCREATESTRUCTW___Z(
+    CMFCRibbonBar* pThis, CREATESTRUCTW* lpCreateStruct) {
+    if (!pThis || static_cast<int>(impl__Default_CWnd__IEAA_JXZ(pThis)) == -1) return -1;
+    InitializeRibbonWindow(pThis);
     return 0;
 }
 
-// CMFCRibbonBar::OnDestroy() -- retail (RVA 0xdadc0), transcribed in full:
-//     CTooltipManager::DeleteToolTip(m_pToolTip);   // +0xc00, by reference
-//     RemoveAllKeys();
-//     CPane::OnDestroy();                           // tail call
-// (mfc140 addresses: 0xdadc0 is the export, 0x1824a0 DeleteToolTip, 0xe3d70
-// RemoveAllKeys, 0xa1d40 CPane::OnDestroy; in mfc140u the same body sits at
-// 0xda1a0 -- the WM_DESTROY entry of the message map at 0x2feb00 -- and
-// tail-jumps to 0xa1780.) All three calls are reproduced. CPane::OnDestroy
-// is the real transcribed body in docking/CPane.cpp (the tabbed-pane
-// RemovePane hand-off, then CWnd::OnDestroy); an earlier revision of this
-// comment described it as an argument-less generated stub and skipped the
-// base call, which was true when written and is not any more.
 // Symbol: ?OnDestroy@CMFCRibbonBar@@IEAAXXZ
-extern "C" void MS_ABI impl__OnDestroy_CMFCRibbonBar__IEAAXXZ(CMFCRibbonBar* pThis)
-{
+extern "C" void MS_ABI impl__OnDestroy_CMFCRibbonBar__IEAAXXZ(CMFCRibbonBar* pThis) {
     if (!pThis) return;
+    StopRibbonRepeat(*pThis);
+    if (pThis->m_hWnd) ::KillTimer(pThis->m_hWnd, 0xec1a);
     impl__DeleteToolTip_CTooltipManager__SAXAEAPEAVCToolTipCtrl___Z(
         reinterpret_cast<CToolTipCtrl**>(&pThis->m_pToolTip));
     impl__RemoveAllKeys_CMFCRibbonBar__IEAAXXZ(pThis);
     impl__OnDestroy_CPane__IEAAXXZ(pThis);
 }
 
-// Retail mfc140u RVA 0xe1680.
 // Symbol: ?OnEditContextMenu@CMFCRibbonBar@@UEAAXPEAVCMFCRibbonRichEditCtrl@@VCPoint@@@Z
-extern "C" void MS_ABI impl__OnEditContextMenu_CMFCRibbonBar__UEAAXPEAVCMFCRibbonRichEditCtrl__VCPoint___Z(CMFCRibbonBar*,CMFCRibbonRichEditCtrl* edit,CPoint point) {
-    if(!openmfc::detail::g_pContextMenuManager) return;
-    CMenu menu;
-    menu.Attach(::CreatePopupMenu());
-    const UINT ids[]={0xe123,0xe122,0xe125,0xe12a};
-    const UINT commands[]={0xffffd8ee,0xffffd8ed,0xffffd8ec,0xffffd8eb};
-    for(int i=0;i<4;++i) {
-        if(i==3) ::AppendMenuW(menu.m_hMenu,MF_SEPARATOR,0,nullptr);
-        CString text=RibbonCommandText(ids[i]);
-        ::AppendMenuW(menu.m_hMenu,MF_STRING,commands[i],text.GetString());
+extern "C" void MS_ABI impl__OnEditContextMenu_CMFCRibbonBar__UEAAXPEAVCMFCRibbonRichEditCtrl__VCPoint___Z(
+    CMFCRibbonBar* pThis, CMFCRibbonRichEditCtrl* pEdit, CPoint point) {
+    if (!pThis || !pEdit) return;
+    auto edit = reinterpret_cast<CRichEditCtrl*>(pEdit)->GetSafeHwnd();
+    if (!::IsWindow(edit)) return;
+    if (point.x == -1 && point.y == -1) {
+        POINT caret{};
+        ::GetCaretPos(&caret);
+        ::ClientToScreen(edit, &caret);
+        point = CPoint(caret.x, caret.y);
     }
-    if(!::IsClipboardFormatAvailable(CF_UNICODETEXT)) ::EnableMenuItem(menu.m_hMenu,commands[2],MF_DISABLED|MF_GRAYED);
-    CHARRANGE selection{};
-    ::SendMessageW(edit->m_hWnd,WM_USER+52,0,reinterpret_cast<LPARAM>(&selection));
-    if(selection.cpMax<=selection.cpMin) { ::EnableMenuItem(menu.m_hMenu,commands[0],3); ::EnableMenuItem(menu.m_hMenu,commands[1],3); }
-    if(::GetWindowTextLengthW(edit->m_hWnd)==0) ::EnableMenuItem(menu.m_hMenu,commands[3],3); // RVA 0xe18a8
-    UINT command=openmfc::ribbon::Call<UINT>(openmfc::detail::g_pContextMenuManager,0x38,menu.m_hMenu,point.x,point.y,edit,FALSE);
-    switch(command) {
-    case 0xffffd8ee: ::SendMessageW(edit->m_hWnd,WM_CUT,0,0); break;
-    case 0xffffd8ed: ::SendMessageW(edit->m_hWnd,WM_COPY,0,0); break;
-    case 0xffffd8ec: ::SendMessageW(edit->m_hWnd,WM_PASTE,0,0); break;
-    case 0xffffd8eb: { CHARRANGE all{0,-1}; ::SendMessageW(edit->m_hWnd,WM_USER+55,0,reinterpret_cast<LPARAM>(&all)); break; }
-    }
+    DWORD start{}, end{};
+    ::SendMessageW(edit, EM_GETSEL, reinterpret_cast<WPARAM>(&start), reinterpret_cast<LPARAM>(&end));
+    const bool writable = !(::GetWindowLongPtrW(edit, GWL_STYLE) & ES_READONLY);
+    const bool selected = start != end;
+    const bool paste = ::IsClipboardFormatAvailable(CF_UNICODETEXT) || ::IsClipboardFormatAvailable(CF_TEXT);
+    std::unique_ptr<std::remove_pointer_t<HMENU>, decltype(&::DestroyMenu)> menu(::CreatePopupMenu(), ::DestroyMenu);
+    if (!menu) return;
+    ::AppendMenuW(menu.get(), selected && writable ? MF_STRING : MF_GRAYED, WM_CUT, L"Cu&t\tCtrl+X");
+    ::AppendMenuW(menu.get(), selected ? MF_STRING : MF_GRAYED, WM_COPY, L"&Copy\tCtrl+C");
+    ::AppendMenuW(menu.get(), paste && writable ? MF_STRING : MF_GRAYED, WM_PASTE, L"&Paste\tCtrl+V");
+    ::AppendMenuW(menu.get(), MF_SEPARATOR, 0, nullptr);
+    ::AppendMenuW(menu.get(), ::GetWindowTextLengthW(edit) ? MF_STRING : MF_GRAYED, EM_SETSEL,
+                  L"Select &All\tCtrl+A");
+    const auto choice = ::TrackPopupMenuEx(menu.get(), TPM_RETURNCMD | TPM_NONOTIFY | TPM_RIGHTBUTTON,
+                                            point.x, point.y, edit, nullptr);
+    if (choice == WM_CUT || choice == WM_COPY || choice == WM_PASTE)
+        ::SendMessageW(edit, choice, 0, 0);
+    else if (choice == EM_SETSEL)
+        ::SendMessageW(edit, EM_SETSEL, 0, -1);
 }
 
-// CMFCRibbonBar::OnEraseBkgnd(CDC*) -- this export has no RVA in either
-// symbol map on this host, but the body is reachable through the message map:
-// the WM_ERASEBKGND (0x14) entry of CMFCRibbonBar's AFX_MSGMAP (mfc140u
-// 0x2feb00, read via GetMessageMap at 0xd9850; mfc140 0x2fc960 via
-// GetThisMessageMap at 0xda470) points at 0x3a60 (mfc140u) / 0x3ae0 (mfc140),
-// a two-instruction COMDAT-folded body shared with dozens of other exports
-// (the symbol map names it ?accDoDefaultAction@CMFCBaseAccessibleObject@@,
-// whose body is the same two instructions):
-//     mov $0x1,%eax ; ret
-// i.e. `return TRUE;` -- the background is never erased by Windows, OnPaint
-// fills it. pDC is not read. The entry's nSig is 1 (AfxSig_bD, BOOL
-// (CWnd::*)(CDC*)), confirming it is the OnEraseBkgnd slot (re-verified
-// 2026-09-17 with msgmap_u.py against 0x2feb00). This IS the complete retail
-// body, not a placeholder: the campaign's stub metric flags any bare
-// `return TRUE` and cannot tell the two apart. An earlier revision of this
-// comment said the function could not be located and returned 0; that was
-// the wrong value.
+// The native background handler returns TRUE. Painting covers the complete client area.
+
 // Symbol: ?OnEraseBkgnd@CMFCRibbonBar@@IEAAHPEAVCDC@@@Z
-extern "C" int MS_ABI impl__OnEraseBkgnd_CMFCRibbonBar__IEAAHPEAVCDC___Z(CMFCRibbonBar* /*pThis*/, CDC* /*pDC*/) {
+extern "C" int MS_ABI impl__OnEraseBkgnd_CMFCRibbonBar__IEAAHPEAVCDC___Z(CMFCRibbonBar* pThis, CDC* pDC) {
     return TRUE;
 }
 
-// CMFCRibbonBar::OnFillBackground(CDC*, CRect) -- retail (RVA 0xde350),
-// transcribed in full:
-//     if (m_bIsTransparentCaption)              // +0x448
-//         rect.top = m_rectCaption.bottom;      // +0xbd4
-//     CMFCVisualManager::GetInstance()->OnFillBarBackground(
-//         pDC, this, rect, rect, FALSE);        // visual-manager vtable +0x78
-// (Slot 0x78 of the retail CMFCVisualManager vtable at RVA 0x319f78 was read
-// directly and is ?OnFillBarBackground@CMFCVisualManager@@UEAAXPEAVCDC@@PEAVCBasePane@@VCRect@@2H@Z.)
-// The OnFillBarBackground call is written as a real C++ virtual call, which
-// needs no external symbol and so passes the link audit. It reaches the
-// visual manager's own override the way retail's virtual call does; the slot
-// index is of course this toolchain's, not the retail vtable's.
-// One deviation: retail reaches the visual manager through an inlined
-// CMFCVisualManager::GetInstance that CREATES the default manager when none
-// exists yet. OpenMFC's CMFCVisualManager::GetInstance() does the same, but it
-// is a plain C++ symbol rather than an impl__ thunk and calling it here trips
-// the DLL's internal-call audit, so the exported m_pVisManager static -- which
-// CMFCVisualManager keeps in sync on construction, destruction and
-// SetDefaultManager -- is read instead. The background is therefore not filled
-// until something else has brought a visual manager into existence.
 // Symbol: ?OnFillBackground@CMFCRibbonBar@@MEAAXPEAVCDC@@VCRect@@@Z
 extern "C" void MS_ABI impl__OnFillBackground_CMFCRibbonBar__MEAAXPEAVCDC__VCRect___Z(
-    CMFCRibbonBar* pThis, CDC* pDC, CRect rect)
-{
-    if (!pThis) return;
-
-    if (pThis->m_bIsTransparentCaption) {
-        rect.top = pThis->m_rectCaption.bottom;
-    }
-    CMFCVisualManager* pVisualManager =
-        static_cast<CMFCVisualManager*>(impl__m_pVisManager_CMFCVisualManager__1PEAV1_EA);
-    if (pVisualManager != nullptr) {
-        pVisualManager->OnFillBarBackground(pDC, pThis, rect, rect, FALSE);
+    CMFCRibbonBar* pThis, CDC* pDC, CRect rect) {
+    if (!pThis || !pDC) return;
+    if (pThis->m_bIsTransparentCaption) rect.top = pThis->m_rectCaption.bottom;
+    auto* manager = CMFCVisualManager::GetInstance();
+    if (!manager) return;
+    if (rs::IsOwnObject(manager)) {
+        manager->OnFillBarBackground(pDC, pThis, rect, rect, FALSE);
+    } else {
+        using Fill = void (*)(void*, CDC*, CBasePane*, CRect, CRect, BOOL);
+        rs::VSlot<Fill>(manager, 0x78)(manager, pDC, pThis, rect, rect, FALSE);
     }
 }
 
-// CMFCRibbonBar::OnGetFont() -- retail (RVA 0xdbed0):
-//     if (m_hFont != NULL) return m_hFont;          // +0x470
-//     afxGlobalData.Initialize();                   // once, guarded flag
-//     return afxGlobalData's regular UI font (the HFONT at afxGlobalData+0x1b0)
-// The m_hFont branch is transcribed. OpenMFC has no AFX_GLOBAL_DATA instance
-// (its Initialize/IsDwmCompositionEnabled exports are empty stubs) and no
-// global regular font, so the fallback cannot be reproduced and NULL is
-// returned instead. Retail never returns NULL here, so a caller that assumes
-// a valid HFONT will behave differently; nothing in this library calls
-// OnGetFont today.
-// TODO(clean-room): partially transcribed -- afxGlobalData's regular font is
-// not modeled.
 // Symbol: ?OnGetFont@CMFCRibbonBar@@IEAAPEAUHFONT__@@XZ
 extern "C" HFONT MS_ABI impl__OnGetFont_CMFCRibbonBar__IEAAPEAUHFONT____XZ(
-    CMFCRibbonBar* pThis)
-{
+    CMFCRibbonBar* pThis) {
     if (!pThis) return nullptr;
-    return pThis->m_hFont;
+    if (pThis->m_hFont) return pThis->m_hFont;
+    impl__Initialize_AFX_GLOBAL_DATA__QEAAXXZ(impl__afxGlobalData__3UAFX_GLOBAL_DATA__A);
+    HFONT font{};
+    std::memcpy(&font, impl__afxGlobalData__3UAFX_GLOBAL_DATA__A + 0x1b0, sizeof font);
+    return font ? font : static_cast<HFONT>(::GetStockObject(DEFAULT_GUI_FONT));
 }
 
 // Symbol: ?OnKillFocus@CMFCRibbonBar@@IEAAXPEAVCWnd@@@Z
 extern "C" void MS_ABI impl__OnKillFocus_CMFCRibbonBar__IEAAXPEAVCWnd___Z(
-    CMFCRibbonBar* pThis, CWnd* pNewWnd)
-{
+    CMFCRibbonBar* pThis, CWnd* pNewWnd) {
     if (!pThis) return;
-
     impl__Default_CWnd__IEAA_JXZ(pThis);
-
-    if (pThis->m_nKeyboardNavLevel >= 0) {
+    if (pThis->m_hWnd) ::KillTimer(pThis->m_hWnd, 0xec1a);
+    if (pNewWnd && pThis->m_hWnd && ::IsChild(pThis->m_hWnd, pNewWnd->GetSafeHwnd())) {
         pThis->m_nKeyboardNavLevel = -1;
-        pThis->m_pKeyboardNavLevelParent = nullptr;
-        pThis->m_pKeyboardNavLevelCurrent = nullptr;
+        pThis->m_pKeyboardNavLevelCurrent = pThis->m_pKeyboardNavLevelParent = nullptr;
         pThis->m_nCurrKeyChar = 0;
         impl__RemoveAllKeys_CMFCRibbonBar__IEAAXXZ(pThis);
-        if (pThis->m_hWnd) {
-            ::RedrawWindow(pThis->m_hWnd, nullptr, nullptr, 0x105);
-        }
+        return;
     }
-
-    HWND hwndNew = (pNewWnd != nullptr) ? pNewWnd->m_hWnd : nullptr;
-    if (pThis->m_hWnd && ::IsChild(pThis->m_hWnd, hwndNew)) return;
-
-    if(auto* focused=openmfc::ribbon::Call<CMFCRibbonBaseElement*>(pThis,0x680)) {
-        BOOL dropped=openmfc::ribbon::IsCompactElement(focused)?openmfc::ribbon::ElementBool(focused,0x154):openmfc::ribbon::Call<BOOL>(focused,0x1d8);
-        if(!dropped) {
-            openmfc::ribbon::ElementBool(focused,0x140)=FALSE;NativeElementCallback(focused,0x458,FALSE);
-            openmfc::ribbon_side::CallRedraw(focused);
-        }
-    }
+    impl__DeactivateKeyboardFocus_CMFCRibbonBar__QEAAXH_Z(pThis, FALSE);
 }
 
-// CMFCRibbonBar::OnLButtonDblClk(UINT, CPoint) -- retail (RVA 0xdc890 in
-// mfc140; reached from the WM_LBUTTONDBLCLK entry of the mfc140u message map,
-// 0xdbc70), transcribed:
-//     CPane::OnLButtonDblClk(nFlags, point);                          // 0xa2010
-//     pHit = HitTest(point, FALSE, FALSE);                            // vtable +0x670
-//     if (pHit != NULL && !pHit->IsKindOf(RUNTIME_CLASS(CMFCRibbonContextCaption))) {
-//         pHit->vtable[0x448](point);   // the element's own double-click
-//         return;
-//     }
-//     if (!::PtInRect(&m_rectCaption, point))   return;               // +0xbc8
-//     if ( ::PtInRect(&m_rectSysButtons, point)) return;              // +0xbe8
-//     BOOL bSysMenu = FALSE;
-//     if ((m_dwHideFlags & 0x2) || m_bWindows7Look) {                 // +0x478, +0x20c8
-//         CRect rc = m_rectCaption;
-//         rc.right = rc.left + (rc.bottom - rc.top);   // the square system-icon area
-//         bSysMenu = ::PtInRect(&rc, point);
-//     }
-//     ::SendMessage(CWnd::FromHandle(::GetParent(m_hWnd))->m_hWnd,
-//                   WM_NCLBUTTONDBLCLK, bSysMenu ? HTSYSMENU : HTCAPTION,
-//                   MAKELPARAM(point.x, point.y));
-// (The class compared against is the CRuntimeClass at mfc140 0x2fd900, whose
-// m_lpszClassName is "CMFCRibbonContextCaption"; the `jne` after IsKindOf
-// jumps to the caption path, so the element virtual runs only for a hit that
-// is NOT a context caption. An earlier revision of this comment had that test
-// inverted and named the tab class; both were wrong.)
-// IAT slots resolved: 0x1802c5320 PtInRect, 0x1802c5300 GetParent,
-// 0x1802c5378 SendMessageA (SendMessageW in mfc140u). HTSYSMENU/HTCAPTION
-// come from `neg %esi; sbb; neg; add $2` = 3 / 2.
-// Reproduced: the base call (docking/CPane.cpp:1213, a documented no-op), the
-// HitTest call and the whole caption path. Not reproduced: the element
-// double-click virtual (+0x448), unreachable here because HitTest is the
-// NULL stub above and OpenMFC's elements have no vtable model. The
-// FromHandle round trip only yields the parent HWND and is collapsed into
-// ::GetParent.
 // Symbol: ?OnLButtonDblClk@CMFCRibbonBar@@IEAAXIVCPoint@@@Z
 extern "C" void MS_ABI impl__OnLButtonDblClk_CMFCRibbonBar__IEAAXIVCPoint___Z(
-    CMFCRibbonBar* pThis, unsigned int nFlags, CPoint point)
-{
+    CMFCRibbonBar* pThis, unsigned int nFlags, CPoint point) {
     if (!pThis) return;
 
     impl__OnLButtonDblClk_CPane__IEAAXIVCPoint___Z(pThis, nFlags, point);
 
     CMFCRibbonBaseElement* pHit =
-        openmfc::ribbon::Slot<decltype(&impl__HitTest_CMFCRibbonBar__UEAAPEAVCMFCRibbonBaseElement__VCPoint__HH_Z)>(pThis,0x670)(pThis, point, FALSE, FALSE);
-    if(pHit&&!openmfc::ribbon_side::IsKindOf(pHit,"CMFCRibbonContextCaption")) {
-        if(!openmfc::ribbon::IsCompactElement(pHit)) openmfc::ribbon::Call<void>(pHit,0x448,point);
+        impl__HitTest_CMFCRibbonBar__UEAAPEAVCMFCRibbonBaseElement__VCPoint__HH_Z(pThis, point, FALSE, FALSE);
+    if (pHit) {
+        rs::DoubleClick(pHit, point);
         return;
     }
-
     const POINT pt = { point.x, point.y };
     RECT rcCaption = { pThis->m_rectCaption.left,  pThis->m_rectCaption.top,
                        pThis->m_rectCaption.right, pThis->m_rectCaption.bottom };
@@ -3015,94 +3091,34 @@ extern "C" void MS_ABI impl__OnLButtonDblClk_CMFCRibbonBar__IEAAXIVCPoint___Z(
     }
 }
 
-// CMFCRibbonBar::OnLButtonDown(UINT, CPoint) -- retail (RVA 0xdc430 in
-// mfc140; reached from the WM_LBUTTONDOWN entry of the mfc140u message map,
-// 0xdb810), transcribed:
-//     CPane::OnLButtonDown(nFlags, point);                            // 0x9fdd0
-//     DeactivateKeyboardFocus(TRUE);                                  // 0xe28e0
-//     pDropped = GetDroppedDown();                                    // vtable +0x678
-//     if (pDropped) pDropped->vtable[0x340]();                        // close it
-//     if ((m_dwHideFlags & 0x2) || m_bWindows7Look) {                 // +0x478, +0x20c8
-//         CRect rc = m_rectCaption;                                   // +0xbc8
-//         if (m_bQuickAccessToolbarOnTop && m_bReplaceFrameCaption    // +0x434, +0x468
-//             && !::IsRectEmpty(&m_QAToolbar.m_rect))                 // +0x1448 = QAT +0xc8
-//             rc.right = m_QAToolbar.m_rect.left - 1;
-//         else
-//             rc.right = rc.left + (rc.bottom - rc.top);
-//         if (::PtInRect(&rc, point)) {
-//             CPoint pt(m_rectCaption.left, m_rectCaption.bottom);
-//             ::ClientToScreen(m_hWnd, &pt);
-//             ShowSysMenu(pt);                                        // 0xdf730
-//             return;
-//         }
-//     }
-//     OnMouseMove(nFlags, point);                                     // 0xdc9f0
-//     pHit = HitTest(point, FALSE, FALSE);                            // vtable +0x670
-//     if (pHit != NULL) {
-//         pHit->vtable[0x430](point);                                 // element OnLButtonDown
-//         CRect rc = pHit->m_rect;  pHit->+0x144 = TRUE;              // +0xc8, +0x144
-//         ::InflateRect(&rc, 1, 1);  ::RedrawWindow(m_hWnd, &rc, NULL, 0x105);
-//         m_pPressed = pHit;                                          // +0x490
-//     } else if (::PtInRect(&m_rectCaption, point)) {
-//         if (CMFCPopupMenu::m_pActivePopupMenu)                       // 0x3b6fe8
-//             ::SendMessage(m_pActivePopupMenu->m_hWnd, WM_CLOSE, 0, 0);
-//         if (::PtInRect(&m_rectSysButtons, point)) return;           // +0xbe8
-//         ::SendMessage(CWnd::FromHandle(::GetParent(m_hWnd))->m_hWnd,
-//                       WM_NCLBUTTONDOWN, HTCAPTION, MAKELPARAM(point.x, point.y));
-//         return;
-//     } else if (m_pActiveCategory && !(m_dwHideFlags & 0x1)) {       // +0xb08
-//         m_pPressed = m_pActiveCategory->vtable[0x188](point);       // category OnLButtonDown
-//     }
-//     if (m_pPressed) {
-//         int nDelay = 250;
-//         if (m_pPressed->vtable[0x2a8](&nDelay)) {                   // auto-repeat query
-//             ::SetTimer(m_hWnd, 0xec19, nDelay, NULL);
-//             m_bAutoCommandTimer = TRUE;                             // +0x440
-//         }
-//     }
-// IAT slots resolved: 0x1802c52c8 IsRectEmpty, 0x1802c5320 PtInRect,
-// 0x1802c5270 ClientToScreen, 0x1802c5310 InflateRect, 0x1802c5388
-// RedrawWindow, 0x1802c5300 GetParent, 0x1802c5378 SendMessageA (SendMessageW
-// in mfc140u), 0x1802c5330 SetTimer; 0x1803b6fe8 is the exported
-// CMFCPopupMenu::m_pActivePopupMenu.
-// Reproduced: the base call (a build-generated empty stub, see the
-// declaration block), DeactivateKeyboardFocus, the GetDroppedDown and HitTest
-// calls, the whole system-menu / caption-drag geometry and the caption
-// forwarding. The QAT rect is read from inside the opaque m_QAToolbar block at
-// its retail offset; nothing in OpenMFC ever writes it, so it is always empty
-// and the square-icon width is used -- which is also what happens because the
 // Symbol: ?OnLButtonDown@CMFCRibbonBar@@IEAAXIVCPoint@@@Z
 extern "C" void MS_ABI impl__OnLButtonDown_CMFCRibbonBar__IEAAXIVCPoint___Z(
-    CMFCRibbonBar* pThis, unsigned int nFlags, CPoint point)
-{
+    CMFCRibbonBar* pThis, unsigned int nFlags, CPoint point) {
     if (!pThis) return;
+    impl__OnLButtonDown_CPane__IEAAXIVCPoint___Z(pThis, nFlags, point);
+    impl__DeactivateKeyboardFocus_CMFCRibbonBar__QEAAXH_Z(pThis, TRUE);
     if (auto* combo = HitRibbonCombo(*pThis, point)) {
         combo->OnLButtonDown(point);
         return;
     }
-
-    impl__OnLButtonDown_CPane__IEAAXIVCPoint___Z(pThis, nFlags, point);
-    impl__DeactivateKeyboardFocus_CMFCRibbonBar__QEAAXH_Z(pThis, TRUE);
-
-    CMFCRibbonBaseElement* pDropped =
-        openmfc::ribbon::Slot<decltype(&impl__GetDroppedDown_CMFCRibbonBar__UEAAPEAVCMFCRibbonBaseElement__XZ)>(pThis,0x678)(pThis);
-    if (pDropped != nullptr) {
-        // Retail 0xdb873: close the previous popup before processing this click.
-        openmfc::ribbon_side::CallClosePopupMenu(pDropped);
+    if (auto* open = impl__GetDroppedDown_CMFCRibbonBar__UEAAPEAVCMFCRibbonBaseElement__XZ(pThis)) {
+        if (rs::IsKindOf(open, "CMFCRibbonComboBox"))
+            static_cast<CMFCRibbonComboBox*>(open)->CloseDropDown();
+        else rs::CallClosePopupMenu(open);
     }
-
+    HWND window = pThis->GetSafeHwnd();
+    StopRibbonRepeat(*pThis);
+    pThis->m_pPressed = nullptr;
     const POINT pt = { point.x, point.y };
     const RECT rcCaption = { pThis->m_rectCaption.left,  pThis->m_rectCaption.top,
                              pThis->m_rectCaption.right, pThis->m_rectCaption.bottom };
 
     if ((pThis->m_dwHideFlags & 0x2) != 0 || pThis->m_bWindows7Look) {
         RECT rcSysIcon = rcCaption;
-        // CMFCRibbonQuickAccessToolBar::m_rect (CMFCRibbonBaseElement +0xc8)
-        // inside the opaque m_QAToolbar block: bar +0x1448 - +0x1380 = +0xc8.
-        const RECT* pQATRect = reinterpret_cast<const RECT*>(pThis->m_QAToolbar + 0xc8);
+        const RECT qat = rs::Rect(pThis->m_QAToolbar);
         if (pThis->m_bQuickAccessToolbarOnTop && pThis->m_bReplaceFrameCaption &&
-            !::IsRectEmpty(pQATRect)) {
-            rcSysIcon.right = pQATRect->left - 1;
+            !::IsRectEmpty(&qat)) {
+            rcSysIcon.right = qat.left - 1;
         } else {
             rcSysIcon.right = rcSysIcon.left + (rcSysIcon.bottom - rcSysIcon.top);
         }
@@ -3117,11 +3133,37 @@ extern "C" void MS_ABI impl__OnLButtonDown_CMFCRibbonBar__IEAAXIVCPoint___Z(
     impl__OnMouseMove_CMFCRibbonBar__IEAAXIVCPoint___Z(pThis, nFlags, point);
 
     CMFCRibbonBaseElement* pHit =
-        openmfc::ribbon::Slot<decltype(&impl__HitTest_CMFCRibbonBar__UEAAPEAVCMFCRibbonBaseElement__VCPoint__HH_Z)>(pThis,0x670)(pThis, point, FALSE, FALSE);
-    if (pHit != nullptr) {
-        if(!openmfc::ribbon::IsCompactElement(pHit)) openmfc::ribbon::Call<void>(pHit,0x430,point);
-        RECT rect=openmfc::ribbon::ElementBounds(pHit);openmfc::ribbon::ElementBool(pHit,0x144)=TRUE;
-        ::InflateRect(&rect,1,1);::RedrawWindow(pThis->m_hWnd,&rect,nullptr,0x105);pThis->m_pPressed=pHit;
+        impl__HitTest_CMFCRibbonBar__UEAAPEAVCMFCRibbonBaseElement__VCPoint__HH_Z(pThis, point, FALSE, FALSE);
+    if (pHit) {
+        if (rs::ElementFlag(pHit, rs::kSlotIsDisabled, &rs::ElementState::bIsDisabled)) return;
+        const auto packed = PackRibbonPoint(point);
+        if (!rs::IsOwnObject(pHit)) {
+            rs::VSlot<void (*)(void*, long long)>(pHit, 0x430)(pHit, packed);
+        } else if (pHit == pThis->m_pMainButton) {
+            impl__OnLButtonDown_CMFCRibbonApplicationButton__MEAAXVCPoint___Z(pHit, packed);
+            return;
+        } else if (rs::IsKindOf(pHit, "CMFCRibbonTab")) {
+            impl__OnLButtonDown_CMFCRibbonTab__UEAAXVCPoint___Z(static_cast<CMFCRibbonTab*>(pHit), point);
+            return;
+        } else if (rs::IsKindOf(pHit, "CMFCRibbonQuickAccessCustomizeButton")) {
+            const auto rect = rs::Rect(pHit);
+            POINT anchor{rect.left, rect.bottom};
+            ::ClientToScreen(window, &anchor);
+            impl__OnShowRibbonQATMenu_CMFCRibbonBar__UEAAHPEAVCWnd__HHPEAVCMFCRibbonBaseElement___Z(
+                pThis, pThis, anchor.x, anchor.y, pHit);
+            return;
+        } else if (rs::IsKindOf(pHit, "CMFCRibbonSeparator")) {
+            return;
+        } else if (rs::HasMenu(pHit)) {
+            rs::ShowMenu(pHit);
+            return;
+        } else if (rs::KindOf(pHit) == rs::OwnKind::Button) {
+            impl__OnLButtonDown_CMFCRibbonButton__MEAAXVCPoint___Z(static_cast<CMFCRibbonButton*>(pHit), packed);
+        }
+        if (window && !::IsWindow(window)) return;
+        pThis->m_pPressed = pHit;
+        rs::State(pHit).bIsPressed = TRUE;
+        rs::CallRedraw(pHit);
     } else if (::PtInRect(&rcCaption, pt)) {
         CWnd* pActivePopup = static_cast<CWnd*>(impl__m_pActivePopupMenu_CMFCPopupMenu__1PEAV1_EA);
         if (pActivePopup != nullptr) {
@@ -3136,39 +3178,63 @@ extern "C" void MS_ABI impl__OnLButtonDown_CMFCRibbonBar__IEAAXIVCPoint___Z(
             ::SendMessage(hwndParent, WM_NCLBUTTONDOWN, HTCAPTION, MAKELPARAM(point.x, point.y));
         }
         return;
-    } else if (pThis->m_pActiveCategory != nullptr && (pThis->m_dwHideFlags & 0x1) == 0) {
-        pThis->m_pPressed=openmfc::ribbon::Call<CMFCRibbonBaseElement*>(pThis->m_pActiveCategory,0x188,point);
+    } else if (pThis->m_pActiveCategory && !(pThis->m_dwHideFlags & 1)) {
+        auto* pressed = impl__OnLButtonDown_CMFCRibbonCategory__UEAAPEAVCMFCRibbonBaseElement__VCPoint___Z(
+            pThis->m_pActiveCategory, point);
+        if (window && !::IsWindow(window)) return;
+        pThis->m_pPressed = pressed;
     }
-
-    if (pThis->m_pPressed != nullptr) {
-        int delay=250;
-        if(!openmfc::ribbon::IsCompactElement(pThis->m_pPressed)&&openmfc::ribbon::Call<BOOL>(pThis->m_pPressed,0x2a8,&delay)) {
-            ::SetTimer(pThis->m_hWnd,0xec19,delay,nullptr);pThis->m_bAutoCommandTimer=TRUE;
-        }
+    if (auto* pressed = pThis->m_pPressed; pressed && window && !rs::State(pressed).bIsDroppedDown) {
+        ::SetCapture(window);
+        int delay = 250;
+        if (rs::RepeatDelay(pressed, delay))
+            pThis->m_bAutoCommandTimer = ::SetTimer(window, 0xec19, delay, nullptr) != 0;
     }
 }
 
 // Symbol: ?OnLButtonUp@CMFCRibbonBar@@IEAAXIVCPoint@@@Z
 extern "C" void MS_ABI impl__OnLButtonUp_CMFCRibbonBar__IEAAXIVCPoint___Z(
     CMFCRibbonBar* pThis, unsigned int nFlags, CPoint point) {
-    // Retail 0xdbad0.
-    using namespace openmfc::ribbon;
-    impl__OnLButtonUp_CPane__IEAAXIVCPoint___Z(pThis,nFlags,point);
-    if(pThis->m_bAutoCommandTimer) { ::KillTimer(pThis->m_hWnd,0xec19);pThis->m_bAutoCommandTimer=FALSE; }
-    HWND window=pThis->m_hWnd;
-    auto* hit=Call<CMFCRibbonBaseElement*>(pThis,0x670,point,FALSE,FALSE);
-    if(hit) {
-        if(!IsCompactElement(hit)) Call<void>(hit,0x438,point);
-        if(!::IsWindow(window)) return;
-        RECT rect=ElementBounds(hit);ElementBool(hit,0x144)=FALSE;::RedrawWindow(window,&rect,nullptr,0x105);
+    if (!pThis) return;
+    impl__OnLButtonUp_CPane__IEAAXIVCPoint___Z(pThis, nFlags, point);
+    StopRibbonRepeat(*pThis);
+    auto* pressed = std::exchange(pThis->m_pPressed, nullptr);
+    HWND window = pThis->GetSafeHwnd();
+    if (window && ::GetCapture() == window) ::ReleaseCapture();
+    auto* hit = impl__HitTest_CMFCRibbonBar__UEAAPEAVCMFCRibbonBaseElement__VCPoint__HH_Z(
+        pThis, point, FALSE, FALSE);
+    if (hit && hit == pressed) {
+        if (!rs::IsOwnObject(hit)) {
+            rs::VSlot<void (*)(void*, CPoint)>(hit, 0x438)(hit, point);
+        } else if (HitCaption(*pThis, point) == hit) {
+            for (auto& button : rb::Buttons(pThis).items) {
+                if (&button == hit) {
+                    rs::State(&button).bIsPressed = FALSE;
+                    button.Click();
+                    return;
+                }
+            }
+            VisitContexts(pThis, [&](rb::ContextCaption* caption) {
+                if (hit == caption) impl__ActivateContextCategory_CMFCRibbonBar__QEAAHI_Z(pThis, caption->id);
+            });
+        } else if (rs::KindOf(hit) == rs::OwnKind::Button) {
+            impl__OnLButtonUp_CMFCRibbonButton__MEAAXVCPoint___Z(
+                static_cast<CMFCRibbonButton*>(hit), PackRibbonPoint(point));
+        } else impl__NotifyCommand_CMFCRibbonBaseElement__QEAAHH_Z(hit, TRUE);
     }
-    if(pThis->m_pActiveCategory) { Call<void>(pThis->m_pActiveCategory,0x190,point);if(!::IsWindow(window)) return; }
-    if(auto* pressed=pThis->m_pPressed) {
-        RECT rect=ElementBounds(pressed);ElementBool(pressed,0x144)=FALSE;pThis->m_pPressed=nullptr;
-        ::RedrawWindow(window,&rect,nullptr,0x105);
-        POINT cursor{};::GetCursorPos(&cursor);::ScreenToClient(window,&cursor);
-        impl__OnMouseMove_CMFCRibbonBar__IEAAXIVCPoint___Z(pThis,nFlags,CPoint(cursor.x,cursor.y));
+    if (window && !::IsWindow(window)) return;
+    if (pThis->m_pActiveCategory)
+        impl__OnLButtonUp_CMFCRibbonCategory__UEAAXVCPoint___Z(pThis->m_pActiveCategory, point);
+    if ((window && !::IsWindow(window)) || !pressed || !rs::Find(pressed)) return;
+    if (rs::IsKindOf(pressed, "CMFCRibbonSlider")) {
+        auto* slider = static_cast<CMFCRibbonSlider*>(pressed);
+        if (slider->fields.pressed) {
+            slider->fields.pressed = FALSE;
+            impl__OnLButtonUp_CMFCRibbonSlider__MEAAXVCPoint___Z(slider, PackRibbonPoint(point));
+        }
     }
+    rs::State(pressed).bIsPressed = FALSE;
+    rs::CallRedraw(pressed);
 }
 
 // CMFCRibbonBar::OnMouseLeave() -- retail (RVA 0xdce80), transcribed in full:
@@ -3202,199 +3268,126 @@ extern "C" void MS_ABI impl__OnMouseLeave_CMFCRibbonBar__IEAAXXZ(CMFCRibbonBar* 
 // Symbol: ?OnMouseMove@CMFCRibbonBar@@IEAAXIVCPoint@@@Z
 extern "C" void MS_ABI impl__OnMouseMove_CMFCRibbonBar__IEAAXIVCPoint___Z(
     CMFCRibbonBar* pThis, unsigned int nFlags, CPoint point) {
-    // Retail 0xdbdd0.
-    using namespace openmfc::ribbon;
-    impl__OnMouseMove_CPane__IEAAXIVCPoint___Z(pThis,nFlags,point);
-    auto* hit=Call<CMFCRibbonBaseElement*>(pThis,0x670,point,FALSE,FALSE);
-    if(point.x==-1&&point.y==-1) pThis->m_bTracked=FALSE;
-    else if(!pThis->m_bTracked) {
-        pThis->m_bTracked=TRUE;TRACKMOUSEEVENT tracking{sizeof(tracking),TME_LEAVE,pThis->m_hWnd,0};::TrackMouseEvent(&tracking);
-        if(pThis->m_pPressed&&!(nFlags&MK_LBUTTON)) ElementBool(pThis->m_pPressed,0x144)=FALSE;
-    }
-    if(hit!=pThis->m_pHighlighted) {
+    if (!pThis) return;
+    impl__OnMouseMove_CPane__IEAAXIVCPoint___Z(pThis, nFlags, point);
+    const bool leaving = point.x == -1 && point.y == -1;
+    auto* hot = leaving ? nullptr :
+        impl__HitTest_CMFCRibbonBar__UEAAPEAVCMFCRibbonBaseElement__VCPoint__HH_Z(
+            pThis, point, FALSE, FALSE);
+    if (pThis->m_pPressed && hot != pThis->m_pPressed) hot = nullptr;
+    auto* old = std::exchange(pThis->m_pHighlighted, hot);
+    if (old != hot) {
         impl__PopTooltip_CMFCRibbonBar__QEAAXXZ(pThis);
-        if(auto* old=pThis->m_pHighlighted) {
-            ElementBool(old,0x13c)=FALSE;NativeElementCallback(old,0x450,FALSE);
-            RECT rect=ElementBounds(old);::InvalidateRect(pThis->m_hWnd,&rect,TRUE);pThis->m_pHighlighted=nullptr;
+        if (old && rs::Find(old)) {
+            rs::Highlight(old, FALSE);
+            rs::CallRedraw(old);
         }
-        BOOL eligible=hit&&(!(nFlags&MK_LBUTTON)||ElementTest(hit,0x1c0));
-        if(eligible) {
-            pThis->m_pHighlighted=hit;NativeElementCallback(hit,0x450,TRUE);ElementBool(hit,0x13c)=TRUE;
-            RECT rect=ElementBounds(hit);::InvalidateRect(pThis->m_hWnd,&rect,TRUE);
-            if(!IsCompactElement(hit)) Call<void>(hit,0x440,point);
+        pThis->m_nHighlightedTab = -1;
+        if (hot) {
+            rs::Highlight(hot, TRUE);
+            rs::CallRedraw(hot);
+            for (int i = 0; i < pThis->GetCategoryCount(); ++i)
+                if (rb::Tab(pThis->GetCategory(i)) == hot) pThis->m_nHighlightedTab = i;
         }
-        ::UpdateWindow(pThis->m_hWnd);
-    } else if(hit) {
-        if(!ElementBool(hit,0x13c)) {
-            ElementBool(hit,0x13c)=TRUE;RECT rect=ElementBounds(hit);::RedrawWindow(pThis->m_hWnd,&rect,nullptr,0x105);
-        }
-        if(!IsCompactElement(hit)) Call<void>(hit,0x440,point);
     }
-    if(pThis->m_pActiveCategory) Call<void>(pThis->m_pActiveCategory,0x198,point);
+    if (hot && !rs::IsOwnObject(hot))
+        rs::VSlot<void (*)(void*, CPoint)>(hot, 0x440)(hot, point);
+    if (pThis->m_pActiveCategory && !(pThis->m_dwHideFlags & 1)) {
+        impl__OnMouseMove_CMFCRibbonCategory__UEAAXVCPoint___Z(pThis->m_pActiveCategory, point);
+        auto* pressed = pThis->m_pPressed;
+        if (pressed && rs::Find(pressed) && rs::IsKindOf(pressed, "CMFCRibbonSlider") &&
+            !::PtInRect(&rs::State(pressed).rect, point))
+            impl__OnMouseMove_CMFCRibbonSlider__MEAAXVCPoint___Z(
+                static_cast<CMFCRibbonSlider*>(pressed), PackRibbonPoint(point));
+    }
+    if (leaving) {
+        pThis->m_bTracked = FALSE;
+        return;
+    }
+    HWND window = pThis->GetSafeHwnd();
+    if (!window) return;
+    if (!pThis->m_bTracked) {
+        TRACKMOUSEEVENT tracking{sizeof(TRACKMOUSEEVENT), TME_LEAVE, window, 0};
+        pThis->m_bTracked = ::TrackMouseEvent(&tracking);
+    }
+    auto* tip = static_cast<CToolTipCtrl*>(pThis->m_pToolTip);
+    if (pThis->m_bToolTip && tip && tip->GetSafeHwnd()) {
+        MSG event{window, WM_MOUSEMOVE, nFlags, MAKELPARAM(point.x, point.y), ::GetTickCount(), point};
+        ::ClientToScreen(window, &event.pt);
+        ::SendMessageW(tip->GetSafeHwnd(), TTM_RELAYEVENT, 0, reinterpret_cast<LPARAM>(&event));
+    }
 }
 
-// Retail mfc140u RVA 0xdc050.
 // Symbol: ?OnMouseWheel@CMFCRibbonBar@@IEAAHIFVCPoint@@@Z
-extern "C" int MS_ABI impl__OnMouseWheel_CMFCRibbonBar__IEAAHIFVCPoint___Z(CMFCRibbonBar* bar,UINT,short delta,CPoint) {
-    if(impl__m_pActivePopupMenu_CMFCPopupMenu__1PEAV1_EA || !bar->m_pActiveCategory || (bar->m_dwHideFlags&1) || bar->m_nKeyboardNavLevel>=0) return FALSE;
-    auto* focus=impl__FromHandle_CWnd__SAPEAV1_PEAUHWND_____Z(::GetFocus());
-    if(focus && focus->m_hWnd && ::IsChild(bar->m_hWnd,focus->m_hWnd)) return FALSE;
-    POINT point{}; RECT rect{}; ::GetCursorPos(&point); ::ScreenToClient(bar->m_hWnd,&point); ::GetClientRect(bar->m_hWnd,&rect);
-    if(!::PtInRect(&rect,point)) return FALSE;
-    int count=static_cast<int>(bar->m_arCategories.GetSize()), index=0;
-    while(index<count && bar->m_arCategories[index]!=bar->m_pActiveCategory) ++index;
-    if(index==count) return FALSE;
-    int step=-static_cast<int>(delta)/120;
-    index=(std::max)(0,(std::min)(count-1,index+step));
-    if(bar->m_arCategories[index]->m_bIsVisible) {
-        impl__PopTooltip_CMFCRibbonBar__QEAAXXZ(bar);
-        return openmfc::ribbon::Call<int>(bar,0x668,bar->m_arCategories[index],FALSE);
+extern "C" int MS_ABI impl__OnMouseWheel_CMFCRibbonBar__IEAAHIFVCPoint___Z(
+    CMFCRibbonBar* pThis, UINT /*flags*/, short zDelta, CPoint pt) {
+    if (!pThis || !zDelta || impl__m_pActivePopupMenu_CMFCPopupMenu__1PEAV1_EA ||
+        !pThis->m_pActiveCategory || pThis->IsMinimized() || pThis->m_nKeyboardNavLevel >= 0) return FALSE;
+    if (pThis->GetSafeHwnd()) {
+        RECT bounds{};
+        ::GetWindowRect(pThis->GetSafeHwnd(), &bounds);
+        if (!::PtInRect(&bounds, pt)) return FALSE;
     }
-    for(index+=step<0?-1:1;index>=0 && index<count;index+=step<0?-1:1)
-        if(bar->m_arCategories[index]->m_bIsVisible) return openmfc::ribbon::Call<int>(bar,0x668,bar->m_arCategories[index],FALSE);
-    return TRUE;
+    const int step = zDelta > 0 ? -1 : 1;
+    int index = impl__GetCategoryIndex_CMFCRibbonBar__QEBAHPEAVCMFCRibbonCategory___Z(
+        pThis, pThis->m_pActiveCategory);
+    for (index += step; index >= 0 && index < pThis->GetCategoryCount(); index += step) {
+        auto* next = pThis->GetCategory(index);
+        if (rb::Visible(next)) return pThis->SetActiveCategory(next, FALSE);
+    }
+    return FALSE;
 }
 
 // Symbol: ?OnNeedTipText@CMFCRibbonBar@@IEAAHIPEAUtagNMHDR@@PEA_J@Z
 extern "C" int MS_ABI impl__OnNeedTipText_CMFCRibbonBar__IEAAHIPEAUtagNMHDR__PEA_J_Z(
-    CMFCRibbonBar* pThis, unsigned int /*id*/, NMHDR* pNMH, __int64* /*pResult*/)
-{
+    CMFCRibbonBar* pThis, unsigned int id, NMHDR* pNMH, __int64* pResult) {
     if (!pThis) return FALSE;
     if (!pThis->m_bToolTip) return TRUE;
-
-    CToolTipCtrl* pToolTip = static_cast<CToolTipCtrl*>(pThis->m_pToolTip);
-    if (pToolTip == nullptr || pToolTip->m_hWnd == nullptr) return FALSE;
-    if (pNMH == nullptr || pNMH->hwndFrom != pToolTip->m_hWnd) return FALSE;
-    if (impl__m_pActivePopupMenu_CMFCPopupMenu__1PEAV1_EA != nullptr) return FALSE;
-
-    POINT pt = { 0, 0 };
-    ::GetCursorPos(&pt);
-    if (pThis->m_hWnd) ::ScreenToClient(pThis->m_hWnd, &pt);
-
-    CMFCRibbonBaseElement* pHit =
-        openmfc::ribbon::Slot<decltype(&impl__HitTest_CMFCRibbonBar__UEAAPEAVCMFCRibbonBaseElement__VCPoint__HH_Z)>(pThis,0x670)(pThis, CPoint(pt.x, pt.y), TRUE, FALSE);
-    if (pHit == nullptr) return TRUE;
-
-    // Retail 0xde398: shared storage outlives the notification.
-    static CString text;
-    if(openmfc::ribbon::IsCompactElement(pHit)) text=pHit->GetText();
-    else {
-        alignas(CString) unsigned char storage[sizeof(CString)];
-        auto* value=openmfc::ribbon::Call<CString*>(pHit,0x190,reinterpret_cast<CString*>(storage));
-        text=*value;value->~CString();
-    }
-    if(text.IsEmpty()) return TRUE;
-    if(openmfc::ribbon_side::IsKindOf(pToolTip,"CMFCToolTipCtrl")) {
-        if(pThis->m_bToolTipDescr) {
-            alignas(CString) unsigned char storage[sizeof(CString)];auto* description=reinterpret_cast<CString*>(storage);
-            if(openmfc::ribbon::IsCompactElement(pHit)) new(description) CString;
-            else openmfc::ribbon::Call<CString*>(pHit,0x198,description);
-            if(openmfc::ribbon::IsCompactElement(pToolTip)) impl__SetDescription_CMFCToolTipCtrl__UEAAXV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL___Z(static_cast<CMFCToolTipCtrl*>(pToolTip),description);
-            else openmfc::ribbon::Call<void>(pToolTip,0x2e8,description);
-        }
-        using namespace openmfc::ribbon;
-        Field<void*>(pToolTip,0x138)=openmfc::ribbon_side::IsKindOf(pHit,"CMFCRibbonButton")?pHit:nullptr;
-        if(!IsCompactElement(pHit)&&Call<BOOL>(pHit,0x400)) {
-            RECT window{};::GetWindowRect(pThis->m_hWnd,&window);RECT bounds=ElementBounds(pHit);
-            impl__ClientToScreen_CWnd__QEBAXPEAUtagRECT___Z(pThis,&bounds);
-            Field<POINT>(pToolTip,0x198)={bounds.left,window.bottom};
-        }
-        Field<int>(pToolTip,0x1a0)=Field<int>(pThis,0x41c);Field<int>(pToolTip,0x1a4)=Field<int>(pThis,0x420);
-    }
-    if(pThis->m_nKeyboardNavLevel>=0) ::SetWindowPos(pToolTip->m_hWnd,HWND_TOPMOST,-1,-1,-1,-1,0x13);
-    openmfc::ribbon::Field<const wchar_t*>(pNMH,0x18)=text.GetString();return TRUE;
+    auto* tip = static_cast<CToolTipCtrl*>(pThis->m_pToolTip);
+    if (!tip || !tip->GetSafeHwnd() || !pNMH || pNMH->hwndFrom != tip->GetSafeHwnd() ||
+        impl__m_pActivePopupMenu_CMFCPopupMenu__1PEAV1_EA) return FALSE;
+    POINT pt{};
+    if (!::GetCursorPos(&pt) || !::ScreenToClient(pThis->m_hWnd, &pt)) return FALSE;
+    auto* item = impl__HitTest_CMFCRibbonBar__UEAAPEAVCMFCRibbonBaseElement__VCPoint__HH_Z(
+        pThis, CPoint(pt.x, pt.y), TRUE, FALSE);
+    if (!item) return TRUE;
+    return rs::ToolTipText(item, pThis, tip, pThis->m_hWnd, pNMH, pResult, id == 1);
 }
 
-// Retail mfc140u RVA 0xdb2f0.
 // Symbol: ?OnPaint@CMFCRibbonBar@@IEAAXXZ
-extern "C" void MS_ABI impl__OnPaint_CMFCRibbonBar__IEAAXXZ(CMFCRibbonBar* bar) {
-    CPaintDC paint(bar);
-    struct Buffer {
-        openmfc::detail::cmemdc::S_Cmemdc state;
-        Buffer(CDC* dc,CWnd* wnd) { impl___0CMemDC__QEAA_AEAVCDC__PEAVCWnd___Z(&state,dc,wnd); }
-        ~Buffer() { impl___1CMemDC__UEAA_XZ(&state); }
-    } buffer(&paint,bar);
-    // CMemDC's shared handle implementation leaves its embedded CDC vptr empty.
-    CDC prototype;
-    buffer.state.m_dcMem.vfptr=*reinterpret_cast<void**>(&prototype);
-    CDC* dc=buffer.state.m_bMemDC?reinterpret_cast<CDC*>(&buffer.state.m_dcMem):static_cast<CDC*>(buffer.state.m_dc);
-    RECT clip{}; ::GetClipBox(paint.m_hDC,&clip);
-    CRgn region;
-    if(!::IsRectEmpty(&clip)) {
-        region.m_hObject=::CreateRectRgnIndirect(&clip);
-        impl__SelectClipRgn_CDC__QEAAHPEAVCRgn___Z(dc,&region);
-    }
-    impl__SetBkMode_CDC__QEAAHH_Z(dc,TRANSPARENT);
-    RECT client{}; ::GetClientRect(bar->m_hWnd,&client);
-    CRect background(client); openmfc::ribbon::Call<void>(bar,0x6c0,dc,&background);
-    auto* font=impl__FromHandle_CGdiObject__SAPEAV1_PEAX_Z(reinterpret_cast<HGDIOBJ>(::SendMessageW(bar->m_hWnd,WM_GETFONT,0,0)));
-    auto* oldFont=openmfc::ribbon::Call<CGdiObject*>(dc,0x60,font);
-    if(!oldFont) impl__AfxThrowInvalidArgException__YAXXZ();
-    auto manager=[]() { return CMFCVisualManager::GetInstance(); };
-    auto draw=[&](void* element) { openmfc::ribbon::Call<void>(element,0x308,dc); };
-    if(!bar->m_rectCaption.IsRectEmpty()) {
-        CRect caption=bar->m_rectCaption; caption.top=0;
-        if(bar->m_bIsTransparentCaption) { impl__FillSolidRect_CDC__QEAAXPEBUtagRECT__K_Z(dc,reinterpret_cast<const RECT*>(&caption),0); impl__m_bIsDrawOnGlass_CMFCToolBarImages__2HA=TRUE; }
-        caption=bar->m_rectCaption; CRect text=bar->m_rectCaptionText;
-        openmfc::ribbon::Call<void>(manager(),0x4b0,dc,bar,&caption,&text);
-        for(int i=0;i<3;++i) { void* button=bar->m_CaptionButtons+i*0x278; if(!::IsRectEmpty(&openmfc::ribbon::Field<RECT>(button,0xc8))) draw(button); }
-        for(auto* context:openmfc::ribbon::Array(bar->m_arContextCaptions)) draw(context);
-        impl__m_bIsDrawOnGlass_CMFCToolBarImages__2HA=FALSE;
-    }
-    if(bar->m_bIsTransparentCaption && bar->m_bQuickAccessToolbarOnTop) impl__m_bIsDrawOnGlass_CMFCToolBarImages__2HA=TRUE;
-    COLORREF color=openmfc::ribbon::Call<COLORREF>(manager(),0x4c8,FALSE),oldColor=CLR_INVALID;
-    if(color!=CLR_INVALID) oldColor=openmfc::ribbon::Call<COLORREF>(dc,0x70,color);
-    draw(bar->m_QAToolbar);
-    if(oldColor!=CLR_INVALID) openmfc::ribbon::Call<COLORREF>(dc,0x70,oldColor);
-    impl__m_bIsDrawOnGlass_CMFCToolBarImages__2HA=FALSE;
-    if(bar->m_pActiveCategory && bar->m_dwHideFlags==0) openmfc::ribbon::Call<void>(bar->m_pActiveCategory,0x178,dc);
-    LONG top=bar->m_rectCaption.IsRectEmpty()?client.top:bar->m_rectCaption.bottom;
-    CRect tabs(client.left,top,client.right,top+bar->m_nTabsHeight);
-    color=openmfc::ribbon::Call<COLORREF>(manager(),0x428,dc,bar,&tabs);
-    for(auto* category:openmfc::ribbon::Array(bar->m_arCategories)) if(category->m_bIsVisible) draw(reinterpret_cast<char*>(category)+0xd8);
-    oldColor=CLR_INVALID;
-    if(color!=CLR_INVALID) oldColor=openmfc::ribbon::Call<COLORREF>(dc,0x70,color);
-    draw(bar->m_TabElements);
-    if(oldColor!=CLR_INVALID) openmfc::ribbon::Call<COLORREF>(dc,0x70,oldColor);
-    if(bar->m_pMainButton && !bar->m_pMainButton->m_rect.IsRectEmpty()) {
-        openmfc::ribbon::Call<void>(manager(),0x430,dc,bar->m_pMainButton); draw(bar->m_pMainButton);
-    }
-    openmfc::ribbon::Call<CGdiObject*>(dc,0x60,oldFont);
-    impl__SelectClipRgn_CDC__QEAAHPEAVCRgn___Z(dc,nullptr);
+extern "C" void MS_ABI impl__OnPaint_CMFCRibbonBar__IEAAXXZ(CMFCRibbonBar* pThis) {
+    if (!pThis || !pThis->GetSafeHwnd()) return;
+    PAINTSTRUCT ps{};
+    HDC dc = ::BeginPaint(pThis->GetSafeHwnd(), &ps);
+    PaintRibbonCombos(*pThis, dc);
+    ::EndPaint(pThis->GetSafeHwnd(), &ps);
 }
 
 // Symbol: ?OnPaneContextMenu@CMFCRibbonBar@@MEAAXPEAVCWnd@@VCPoint@@@Z
 extern "C" void MS_ABI impl__OnPaneContextMenu_CMFCRibbonBar__MEAAXPEAVCWnd__VCPoint___Z(
-    CMFCRibbonBar* pThis, CWnd* /*pWnd*/, CPoint point)
-{
-    if (!pThis) return;
-
-    if (point.x == -1 && point.y == -1) {
-        if(auto* focused=openmfc::ribbon::Call<CMFCRibbonBaseElement*>(pThis,0x680)) {
-            RECT rect=openmfc::ribbon::ElementBounds(focused);
-            impl__ClientToScreen_CWnd__QEBAXPEAUtagRECT___Z(pThis,&rect);
-            openmfc::ribbon::Call<BOOL>(pThis,0x6d8,static_cast<CWnd*>(pThis),int(rect.left),int(rect.top),focused);
-            if(auto* frame=impl__GetParentFrame_CWnd__QEBAPEAVCFrameWnd__XZ(pThis)) impl__SetFocus_CWnd__QEAAPEAV1_XZ(frame);
-            return;
-        }
+    CMFCRibbonBar* pThis, CWnd* pWnd, CPoint point) {
+    if (!pThis || !pThis->GetSafeHwnd()) return;
+    CMFCRibbonBaseElement* element = nullptr;
+    POINT screen{point.x, point.y};
+    if (screen.x == -1 && screen.y == -1) {
+        element = impl__GetFocused_CMFCRibbonBar__UEAAPEAVCMFCRibbonBaseElement__XZ(pThis);
+        if (element) {
+            const auto rect = rs::Rect(element);
+            screen = {(rect.left + rect.right) / 2, rect.bottom};
+            ::ClientToScreen(pThis->GetSafeHwnd(), &screen);
+        } else ::GetCursorPos(&screen);
     }
-
-    impl__DeactivateKeyboardFocus_CMFCRibbonBar__QEAAXH_Z(pThis, TRUE);
-
-    POINT ptClient = { point.x, point.y };
-    if (pThis->m_hWnd) ::ScreenToClient(pThis->m_hWnd, &ptClient);
-
-    CMFCRibbonBaseElement* pHit =
-        openmfc::ribbon::Slot<decltype(&impl__HitTest_CMFCRibbonBar__UEAAPEAVCMFCRibbonBaseElement__VCPoint__HH_Z)>(pThis,0x670)(pThis, CPoint(ptClient.x, ptClient.y), TRUE, TRUE);
-
-    RECT rcCaption = { pThis->m_rectCaption.left,  pThis->m_rectCaption.top,
-                       pThis->m_rectCaption.right, pThis->m_rectCaption.bottom };
-    if (::PtInRect(&rcCaption, ptClient) && pHit == nullptr) {
-        impl__ShowSysMenu_CMFCRibbonBar__IEAAXAEBVCPoint___Z(pThis, point);
+    POINT client = screen;
+    ::ScreenToClient(pThis->GetSafeHwnd(), &client);
+    if (!element)
+        element = impl__HitTest_CMFCRibbonBar__UEAAPEAVCMFCRibbonBaseElement__VCPoint__HH_Z(
+            pThis, CPoint(client.x, client.y), TRUE, TRUE);
+    if (!element && pThis->m_rectCaption.PtInRect(CPoint(client.x, client.y))) {
+        impl__ShowSysMenu_CMFCRibbonBar__IEAAXAEBVCPoint___Z(pThis, CPoint(screen.x, screen.y));
         return;
     }
-
-    openmfc::ribbon::Slot<decltype(&impl__OnShowRibbonContextMenu_CMFCRibbonBar__UEAAHPEAVCWnd__HHPEAVCMFCRibbonBaseElement___Z)>(pThis,0x6d8)(pThis, pThis, point.x, point.y, pHit);
+    impl__OnShowRibbonContextMenu_CMFCRibbonBar__UEAAHPEAVCWnd__HHPEAVCMFCRibbonBaseElement___Z(
+        pThis, pWnd ? pWnd : pThis, screen.x, screen.y, element);
 }
 
 // CMFCRibbonBar::OnPostRecalcLayout(WPARAM, LPARAM) -- retail (RVA 0xdaed0),
@@ -3419,28 +3412,30 @@ extern "C" __int64 MS_ABI impl__OnPostRecalcLayout_CMFCRibbonBar__IEAA_J_K_J_Z(
 }
 
 // Symbol: ?OnRTLChanged@CMFCRibbonBar@@UEAAXH@Z
-extern "C" void MS_ABI impl__OnRTLChanged_CMFCRibbonBar__UEAAXH_Z(CMFCRibbonBar* pThis,int rtl) {
-    // Retail 0xe34a0.
-    impl__OnRTLChanged_CPane__MEAAXH_Z(pThis,rtl);
-    if(pThis->m_pMainButton) openmfc::ribbon_side::CallOnRTLChanged(pThis->m_pMainButton,rtl);
-    for(auto* group:{pThis->m_QAToolbar,pThis->m_TabElements}) openmfc::ribbon_side::CallOnRTLChanged(reinterpret_cast<CMFCRibbonBaseElement*>(group),rtl);
-    for(auto* category:openmfc::ribbon::Array(pThis->m_arCategories)) openmfc::ribbon::Call<void>(category,0x1c8,rtl);
-    pThis->m_bForceRedraw=TRUE;openmfc::ribbon::Call<void>(pThis,0x430);
+extern "C" void MS_ABI impl__OnRTLChanged_CMFCRibbonBar__UEAAXH_Z(
+    CMFCRibbonBar* pThis, int bIsRTL) {
+    if (!pThis) return;
+    impl__OnRTLChanged_CPane__MEAAXH_Z(pThis, bIsRTL);
+    if (pThis->m_pMainButton) rs::CallOnRTLChanged(pThis->m_pMainButton, bIsRTL);
+    auto& state = RibbonBarStates()[pThis];
+    if (state.quickAccessToolbar) rs::CallOnRTLChanged(state.quickAccessToolbar, bIsRTL);
+    rs::CallOnRTLChanged(TabElements(*pThis), bIsRTL);
+    for (auto* category : state.categories) {
+        if (rs::IsOwnObject(category))
+            impl__OnRTLChanged_CMFCRibbonCategory__UEAAXH_Z(category, bIsRTL);
+        else
+            rs::VSlot<void (*)(void*, BOOL)>(category, 0x1c8)(category, bIsRTL);
+    }
+    pThis->m_bForceRedraw = TRUE;
+    impl__RecalcLayout_CMFCRibbonBar__UEAAXXZ(pThis);
 }
 
-// Retail mfc140u RVA 0xe2740.
 // Symbol: ?OnSetAccData@CMFCRibbonBar@@UEAAHJ@Z
-extern "C" int MS_ABI impl__OnSetAccData_CMFCRibbonBar__UEAAHJ_Z(CMFCRibbonBar* bar,long index) {
-    bar->m_AccData=CAccessibilityData{};
-    if(bar->m_bSingleLevelAccessibilityMode) {
-        openmfc::ribbon::ElementArray elements;
-        impl__GetVisibleElements_CMFCRibbonBar__QEAAXAEAV__CArray_PEAVCMFCRibbonBaseElement__PEAV1____Z(bar,elements);
-        if(index<=0 || index>elements.GetSize()) return FALSE;
-        return openmfc::ribbon::Call<int>(elements[index-1],0x168,bar,&bar->m_AccData);
-    }
-    auto* object=impl__AccessibleObjectByIndex_CMFCRibbonBar__QEAAPEAVCMFCBaseAccessibleObject__J_Z(bar,index);
-    if(!object) return TRUE;
-    openmfc::ribbon::Call<int>(object,0x168,bar,&bar->m_AccData); return FALSE;
+extern "C" int MS_ABI impl__OnSetAccData_CMFCRibbonBar__UEAAHJ_Z(
+    CMFCRibbonBar* pThis, long lVal) {
+    if (!pThis) return FALSE;
+    auto* child = AccessibleChild(pThis, lVal, pThis->m_bSingleLevelAccessibilityMode != FALSE);
+    return BarData(pThis, child, barAccData[pThis]);
 }
 
 // CMFCRibbonBar::OnSetCursor(CWnd*, UINT, UINT) -- retail (RVA 0xe1fb0),
@@ -3529,98 +3524,86 @@ extern "C" void MS_ABI impl__OnSetFont_CMFCRibbonBar__IEAAXPEAVCFont__H_Z(
     impl__ForceRecalcLayout_CMFCRibbonBar__QEAAXXZ(pThis);
 }
 
-// Retail mfc140u RVA 0xe0ec0.
 // Symbol: ?OnSetPrintPreviewKeys@CMFCRibbonBar@@MEAAXPEAVCMFCRibbonPanel@@00@Z
-extern "C" void MS_ABI impl__OnSetPrintPreviewKeys_CMFCRibbonBar__MEAAXPEAVCMFCRibbonPanel__00_Z(CMFCRibbonBar* bar,CMFCRibbonPanel* print,CMFCRibbonPanel* zoom,CMFCRibbonPanel* preview) {
-    openmfc::ribbon::Call<void>(reinterpret_cast<char*>(print)+0x3f0,0x180,L"zp",static_cast<const wchar_t*>(nullptr));
-    openmfc::ribbon::Call<void>(reinterpret_cast<char*>(zoom)+0x3f0,0x180,L"zz",static_cast<const wchar_t*>(nullptr));
-    openmfc::ribbon::Call<void>(reinterpret_cast<char*>(preview)+0x3f0,0x180,L"zv",static_cast<const wchar_t*>(nullptr));
-    const UINT ids[]={0xe302,0xe303,0xe300,0xe305,0xe306,0xe304,0xe301};
-    const wchar_t* keys[]={L"x",L"v",L"c",L"qi",L"qo",L"p",L"1"};
-    for(int i=0;i<7;++i) impl__SetElementKeys_CMFCRibbonBar__QEAAHIPEB_W0_Z(bar,ids[i],keys[i],nullptr);
-}
-
-// CMFCRibbonBar::SetPrintPreviewMode(BOOL bSet) -- retail (RVA 0xe0fd0 in
-// mfc140; not in this host's mfc140u map), transcribed:
-//     if (!m_bIsPrintPreview) return;                                  // +0x430
-//     m_bPrintPreviewMode = bSet;                                      // +0x444
-//     if (bSet) {
-//         pPP = m_pPrintPreviewCategory;                               // +0xb20
-//         if (pPP->m_arPanels.GetSize() /*+0x7b0*/ <= 2) AfxThrowInvalidArgException();
-//         OnSetPrintPreviewKeys(pPP->panel[0], panel[1], panel[2]);    // vtable +0x6c8
-//         m_arVisibleCategoriesSaved.RemoveAll();                      // +0xba0
-//         for i in m_arCategories (+0xb58/+0xb60):
-//             if (cat->m_bIsVisible /*+0xa8*/) { m_arVisibleCategoriesSaved.Add(i);
-//                                              cat->m_bIsVisible = FALSE; }
-//         pPP->m_bIsVisible = TRUE;
-//         if (m_pActiveCategory) m_pActiveCategory->SetActive(FALSE);  // +0xb08, 0xef5e0
-//         m_pActiveCategorySaved = m_pActiveCategory;                  // +0xb10
-//         m_pActiveCategory = pPP;
-//     } else {
-//         for each saved index: ShowCategory(index, TRUE);             // 0xdb870
-//         m_arVisibleCategoriesSaved.RemoveAll();
-//         m_pPrintPreviewCategory->m_bIsVisible = FALSE;
-//         m_pActiveCategory = m_pActiveCategorySaved;
-//         if (m_pActiveCategory == NULL) goto relayout;
-//     }
-//     m_pActiveCategory->SetActive(TRUE);
-//   relayout:
-//     this->RecalcLayout();                                            // vtable +0x430
-//     ::RedrawWindow(m_hWnd, NULL, NULL, 0x105);
-// Reproduced: the guard and the flag store, which are exact. Not reproduced:
-// everything after them -- the category swap needs m_arCategories, the
-// per-category visibility flag (+0xa8) and CMFCRibbonCategory::SetActive,
-// none of which OpenMFC models (its categories live in the side table and
-// are 80 bytes), and m_pPrintPreviewCategory is never created here
-// (AddPrintPreviewCategory above returns NULL). Running the relayout/repaint
-// tail alone would repaint a bar whose state did not change, so it is left
-// out too. The generated parameter list dropped `this`; it is restored.
-// TODO(clean-room): partially transcribed -- only the guard and the
-// m_bPrintPreviewMode store; the category hide/restore and the active
-// category swap are not modeled.
-// Symbol: ?SetPrintPreviewMode@CMFCRibbonBar@@IEAAXH@Z
-extern "C" void MS_ABI impl__SetPrintPreviewMode_CMFCRibbonBar__IEAAXH_Z(CMFCRibbonBar* pThis, int bSet)
-{
+extern "C" void MS_ABI impl__OnSetPrintPreviewKeys_CMFCRibbonBar__MEAAXPEAVCMFCRibbonPanel__00_Z(
+    CMFCRibbonBar* pThis, CMFCRibbonPanel* pPanelMain, CMFCRibbonPanel* pPanelZoom,
+    CMFCRibbonPanel* pPanelClose) {
     if (!pThis) return;
-    if (!pThis->m_bIsPrintPreview) return;
-    pThis->m_bPrintPreviewMode = bSet;
+    impl__SetKeys_CMFCRibbonPanel__QEAAXPEB_W_Z(pPanelMain, L"zp");
+    impl__SetKeys_CMFCRibbonPanel__QEAAXPEB_W_Z(pPanelZoom, L"zz");
+    impl__SetKeys_CMFCRibbonPanel__QEAAXPEB_W_Z(pPanelClose, L"zv");
+    const wchar_t* keys[] = {L"c", L"1", L"x", L"v", L"p", L"qi", L"qo"};
+    for (UINT i = 0; i < 7; ++i)
+        impl__SetElementKeys_CMFCRibbonBar__QEAAHIPEB_W0_Z(pThis, 0xe300 + i, keys[i], nullptr);
 }
 
-extern "C" void* MS_ABI impl__AfxFindStringResourceHandle__YAPEAUHINSTANCE____I_Z(UINT);
-extern "C" void MS_ABI impl__SetCommands_CMFCRibbonQuickAccessToolBar__IEAAXPEAVCMFCRibbonBar__AEBV__CList_II__PEB_W_Z(
-    void*,void*,const void*,const wchar_t*);
-extern "C" void MS_ABI impl__CopyFrom_CMFCRibbonQuickAccessToolBarDefaultState__QEAAXAEBV1__Z(void*,const void*);
-extern "C" void MS_ABI impl__GetDefaultCommands_CMFCRibbonQuickAccessToolBar__IEAAXAEAV__CList_II___Z(void*,void*);
+// Symbol: ?SetPrintPreviewMode@CMFCRibbonBar@@IEAAXH@Z
+extern "C" void MS_ABI impl__SetPrintPreviewMode_CMFCRibbonBar__IEAAXH_Z(CMFCRibbonBar* pThis, int bSet) {
+    if (!pThis || !pThis->m_bIsPrintPreview || !!bSet == !!pThis->m_bPrintPreviewMode) return;
+    auto* preview = pThis->m_pPrintPreviewCategory;
+    if (!preview && bSet)
+        preview = impl__AddPrintPreviewCategory_CMFCRibbonBar__QEAAPEAVCMFCRibbonCategory__XZ(pThis);
+    if (!preview) return;
+    auto& saved = *reinterpret_cast<rb::SavedIndices*>(pThis->m_arVisibleCategoriesSaved);
+    pThis->m_bPrintPreviewMode = bSet;
+    if (bSet) {
+        if (preview->GetPanelCount() < 3) impl__AfxThrowInvalidArgException__YAXXZ();
+        auto* print = preview->GetPanel(0);
+        auto* zoom = preview->GetPanel(1);
+        auto* navigation = preview->GetPanel(2);
+        if (rs::IsOwnObject(pThis)) {
+            impl__OnSetPrintPreviewKeys_CMFCRibbonBar__MEAAXPEAVCMFCRibbonPanel__00_Z(
+                pThis, print, zoom, navigation);
+        } else {
+            using SetKeys = void (*)(void*, CMFCRibbonPanel*, CMFCRibbonPanel*, CMFCRibbonPanel*);
+            rs::VSlot<SetKeys>(pThis, 0x6c8)(pThis, print, zoom, navigation);
+        }
+        saved.RemoveAll();
+        for (int i = 0; i < pThis->GetCategoryCount(); ++i) {
+            auto* category = pThis->GetCategory(i);
+            if (!rb::Visible(category)) continue;
+            saved.Add(i);
+            ShowTab(category, FALSE);
+        }
+        pThis->m_pActiveCategorySaved = pThis->m_pActiveCategory;
+        ShowTab(preview, TRUE);
+        pThis->SetActiveCategory(preview, FALSE);
+    } else {
+        for (INT_PTR i = 0; i < saved.GetCount(); ++i) ShowTab(pThis->GetCategory(saved[i]), TRUE);
+        saved.RemoveAll();
+        ShowTab(preview, FALSE);
+        auto* active = std::exchange(pThis->m_pActiveCategorySaved, nullptr);
+        pThis->SetActiveCategory(active, FALSE);
+    }
+    impl__RecalcLayout_CMFCRibbonBar__UEAAXXZ(pThis);
+    if (pThis->m_hWnd)
+        ::RedrawWindow(pThis->m_hWnd, nullptr, nullptr, RDW_INVALIDATE | RDW_ERASE | RDW_UPDATENOW);
+}
 
-// Retail mfc140u RVA 0xddaa0.
 // Symbol: ?SetQuickAccessCommands@CMFCRibbonBar@@QEAAXAEBV?$CList@II@@H@Z
 extern "C" void MS_ABI impl__SetQuickAccessCommands_CMFCRibbonBar__QEAAXAEBV__CList_II__H_Z(
-    CMFCRibbonBar* pThis,const CList<UINT,UINT>& commands,int recalc)
-{
-    impl__OnCancelMode_CMFCRibbonBar__IEAAXXZ(pThis);
+    CMFCRibbonBar* pThis, const CList<UINT, UINT>& lstCommands, int bRecalcLayout) {
+    if (!pThis) return;
     CString tooltip;
-    auto module=static_cast<HINSTANCE>(impl__AfxFindStringResourceHandle__YAPEAUHINSTANCE____I_Z(0x42c8));
-    if(!module || !tooltip.LoadString(module,0x42c8)) impl__AfxThrowInvalidArgException__YAXXZ();
+    if (!tooltip.LoadString(0x42c8)) tooltip = L"Customize Quick Access Toolbar";
     impl__SetCommands_CMFCRibbonQuickAccessToolBar__IEAAXPEAVCMFCRibbonBar__AEBV__CList_II__PEB_W_Z(
-        pThis->m_QAToolbar,pThis,&commands,static_cast<const wchar_t*>(tooltip));
-    if(recalc) {
-        pThis->m_bForceRedraw=TRUE;
-        openmfc::ribbon::Call<void>(pThis,0x430);
+        pThis->m_QAToolbar, pThis, lstCommands, tooltip.GetString());
+    if (bRecalcLayout) {
+        pThis->m_bForceRedraw = TRUE;
+        impl__RecalcLayout_CMFCRibbonBar__UEAAXXZ(pThis);
     }
 }
 
-// Retail mfc140u RVA 0xdda00.
 // Symbol: ?SetQuickAccessDefaultState@CMFCRibbonBar@@QEAAXAEBVCMFCRibbonQuickAccessToolBarDefaultState@@@Z
 extern "C" void MS_ABI impl__SetQuickAccessDefaultState_CMFCRibbonBar__QEAAXAEBVCMFCRibbonQuickAccessToolBarDefaultState___Z(
-    CMFCRibbonBar* pThis,const CMFCRibbonQuickAccessToolBarDefaultState& state)
-{
-    auto* qat=reinterpret_cast<CMFCRibbonQuickAccessToolBar*>(pThis->m_QAToolbar);
-    static_assert(offsetof(CMFCRibbonBar,m_QAToolbar)+offsetof(CMFCRibbonQuickAccessToolBar,m_DefaultState)==0x19f0,
-        "retail QAT default state");
-    impl__CopyFrom_CMFCRibbonQuickAccessToolBarDefaultState__QEAAXAEBV1__Z(&qat->m_DefaultState,&state);
-    CList<UINT,UINT> commands;
-    impl__GetDefaultCommands_CMFCRibbonQuickAccessToolBar__IEAAXAEAV__CList_II___Z(qat,&commands);
-    impl__SetQuickAccessCommands_CMFCRibbonBar__QEAAXAEBV__CList_II__H_Z(pThis,commands,FALSE);
+    CMFCRibbonBar* pThis, const CMFCRibbonQuickAccessToolBarDefaultState& state) {
+    if (!pThis) return;
+    impl__CopyFrom_CMFCRibbonQuickAccessToolBarDefaultState__QEAAXAEBV1__Z(
+        pThis->m_QAToolbar + 0x670, &state);
+    CUIntList commands;
+    impl__GetDefaultCommands_CMFCRibbonQuickAccessToolBar__IEAAXAEAV__CList_II___Z(
+        pThis->m_QAToolbar, commands);
+    impl__SetQuickAccessCommands_CMFCRibbonBar__QEAAXAEBV__CList_II__H_Z(pThis, commands, FALSE);
 }
 
 // CMFCRibbonBar::SetTooltipFixedWidth(int, int) -- retail (RVA 0xe2600 in
@@ -3659,112 +3642,36 @@ extern "C" void MS_ABI impl__SetWindows7Look_CMFCRibbonBar__QEAAXHH_Z(
     }
 }
 
-// Retail mfc140u RVA 0xdac50.
 // Symbol: ?ShowCategory@CMFCRibbonBar@@QEAAXHH@Z
-extern "C" void MS_ABI impl__ShowCategory_CMFCRibbonBar__QEAAXHH_Z(CMFCRibbonBar* bar,int index,int show) {
-    if(index>=0 && index<bar->m_arCategories.GetSize()) bar->m_arCategories[index]->m_bIsVisible=show;
+extern "C" void MS_ABI impl__ShowCategory_CMFCRibbonBar__QEAAXHH_Z(CMFCRibbonBar* pThis, int nIndex, int bShow) {
+    if (!pThis) return;
+    ShowTab(pThis->GetCategory(nIndex), bShow);
+    if (pThis->GetSafeHwnd()) LayoutRibbonCombos(*pThis);
 }
 
-// CMFCRibbonBar::ShowContextCategories(UINT uiContextID, BOOL bShow) --
-// retail (RVA 0xdb8b0 in mfc140; not in this host's mfc140u map),
-// transcribed in full:
-//     if (uiContextID == 0) return;
-//     BOOL bActiveHidden = FALSE;
-//     for each cat in m_arCategories (+0xb58/+0xb60):
-//         if (cat->m_uiContextID /*+0xac*/ == uiContextID) {
-//             cat->m_bIsVisible /*+0xa8*/ = bShow;
-//             if (!bShow && cat == m_pActiveCategory /*+0xb08*/) bActiveHidden = TRUE;
-//         }
-//     if (!bActiveHidden) return;
-//     for each cat in m_arCategories:
-//         if (cat->m_bIsVisible) { this->SetActiveCategory(cat, FALSE); return; }  // vtable +0x668
-//     m_pActiveCategory = NULL;
-// (The loop increment is the constant 1 held in esi -- the back-edge lands
-// after the `lea 0x1(%r10),%esi` -- so the cmove into r10d does not change
-// the stride.) Category context IDs and visibility are not members of
-// OpenMFC's CMFCRibbonCategory and the categories do not live in
-// m_arCategories, so nothing here can be reproduced. The generated
-// parameter list dropped `this`; it is restored.
-// TODO(clean-room): not transcribed -- category context IDs (+0xac) and
-// visibility (+0xa8) are not modeled.
 // Symbol: ?ShowContextCategories@CMFCRibbonBar@@QEAAXIH@Z
 extern "C" void MS_ABI impl__ShowContextCategories_CMFCRibbonBar__QEAAXIH_Z(
-    CMFCRibbonBar* pThis, unsigned int /*uiContextID*/, int /*bShow*/)
-{
-    if (!pThis) return;
+    CMFCRibbonBar* pThis, unsigned int uiContextID, int bShow) {
+    if (uiContextID) ChangeContexts(pThis, uiContextID, bShow);
 }
 
-// Retail mfc140u RVA 0xe32c0.
 // Symbol: ?ShowKeyTips@CMFCRibbonBar@@QEAAXH@Z
-extern "C" void MS_ABI impl__ShowKeyTips_CMFCRibbonBar__QEAAXH_Z(CMFCRibbonBar* bar,int repos) {
-    for(auto* tip:openmfc::ribbon::Array(bar->m_arKeyElements)) {
-        if(bar->m_nCurrKeyChar) {
-            CString keys=tip->m_bIsMenu?tip->m_pElement->m_strMenuKeys:tip->m_pElement->m_strKeys;
-            keys.MakeUpper();
-            if(keys.GetLength()<2 || keys[0]!=bar->m_nCurrKeyChar) { impl__Hide_CMFCRibbonKeyTip__QEAAXXZ(tip); continue; }
-        }
-        impl__Show_CMFCRibbonKeyTip__QEAAHH_Z(tip,repos);
+extern "C" void MS_ABI impl__ShowKeyTips_CMFCRibbonBar__QEAAXH_Z(CMFCRibbonBar* pThis, int bRepos) {
+    if (!pThis || !pThis->m_bKeyTips || pThis->m_bDontSetKeyTips) return;
+    auto& tips = KeyTips(pThis);
+    for (INT_PTR i = 0; i < tips.GetCount(); ++i) {
+        const auto& text = TipKeys(tips[i]);
+        if (text.IsEmpty() || (pThis->m_nCurrKeyChar &&
+            (text.GetLength() < 2 || std::towupper(text.GetAt(0)) != pThis->m_nCurrKeyChar)))
+            impl__Hide_CMFCRibbonKeyTip__QEAAXXZ(tips[i]);
+        else if (pThis->GetSafeHwnd())
+            impl__Show_CMFCRibbonKeyTip__QEAAHH_Z(tips[i], bRepos);
     }
-    auto* tooltip=static_cast<CWnd*>(bar->m_pToolTip);
-    if(tooltip && tooltip->m_hWnd && ::IsWindowVisible(tooltip->m_hWnd)) ::SetWindowPos(tooltip->m_hWnd,HWND_TOPMOST,-1,-1,-1,-1,0x13);
 }
 
-// CMFCRibbonBar::ShowSysMenu(const CPoint&) -- retail (RVA 0xdf730 in mfc140;
-// not in this host's mfc140u map; rcx = this, rdx = the CPoint reference),
-// transcribed:
-//     pParent = CWnd::FromHandle(::GetParent(m_hWnd));
-//     if (pParent == NULL || pParent->m_hWnd == NULL) return;
-//     pMenu = CMenu::FromHandle(::GetSystemMenu(pParent->m_hWnd, FALSE));   // 0x2a5fc0
-//     if (pMenu == NULL || pMenu->m_hMenu == NULL) return;
-//     ::SetMenuDefaultItem(hMenu, SC_CLOSE, FALSE);
-//     if (::IsZoomed(CWnd::FromHandle(::GetParent(m_hWnd))->m_hWnd)) {
-//         ::EnableMenuItem(hMenu, SC_SIZE,     MF_BYCOMMAND | MF_GRAYED | MF_DISABLED);  // 3
-//         ::EnableMenuItem(hMenu, SC_MOVE,     3);
-//         ::EnableMenuItem(hMenu, SC_MAXIMIZE, 3);
-//         ::EnableMenuItem(hMenu, SC_RESTORE,  MF_BYCOMMAND | MF_ENABLED);               // 0
-//     } else {
-//         ::EnableMenuItem(hMenu, SC_RESTORE,  3);
-//         ::EnableMenuItem(hMenu, SC_SIZE,     0);
-//         ::EnableMenuItem(hMenu, SC_MOVE,     0);
-//         ::EnableMenuItem(hMenu, SC_MAXIMIZE, 0);
-//     }
-//     if (!(pParent->GetStyle() & WS_MAXIMIZEBOX)) {         // 0x2a75a0, bit 16
-//         ::DeleteMenu(hMenu, SC_RESTORE,  MF_BYCOMMAND);
-//         ::DeleteMenu(hMenu, SC_MAXIMIZE, MF_BYCOMMAND);
-//     }
-//     if (!(pParent->GetStyle() & WS_MINIMIZEBOX))           // bit 17
-//         ::DeleteMenu(hMenu, SC_MINIMIZE, MF_BYCOMMAND);
-//     if (<afxContextMenuManager, .data 0x3b6f10> != NULL) {
-//         afxContextMenuManager->vtable[0x28](hMenu, point.x, point.y,
-//             CWnd::FromHandle(::GetParent(m_hWnd)), TRUE, TRUE, FALSE);
-//             // = ShowPopupMenu(HMENU, x, y, pWndOwner, bOwnMessage, bAutoDestroy, bRightAlign)
-//     } else {
-//         hOwner = m_hWndOwner /*+0xa0*/ ? m_hWndOwner : ::GetParent(m_hWnd);
-//         ::TrackPopupMenu(hMenu, 0x4 /*TPM_CENTERALIGN*/, point.x, point.y, 0,
-//                          CWnd::FromHandle(hOwner)->m_hWnd, NULL);
-//     }
-// IAT slots resolved: 0x1802c5300 GetParent, 0x1802c4d68 GetSystemMenu,
-// 0x1802c4e88 SetMenuDefaultItem, 0x1802c4d78 IsZoomed, 0x1802c4d58
-// EnableMenuItem, 0x1802c4d88 DeleteMenu, 0x1802c51e8 TrackPopupMenu. The
-// SC_* ids are the literals 0xf000/0xf010/0xf020/0xf030/0xf060/0xf120.
-// 0x3b6f10 is the pointer CWinAppEx::InitContextMenuManager (mfc140 0x1c5e10)
-// fills and CWinAppEx::GetContextMenuManager (0x1c6040) returns; it has no
-// export of its own.
-// Reproduced: the whole menu preparation and the ::TrackPopupMenu branch.
-// Deviation, stated plainly: the context-menu-manager branch is NOT
-// reproduced. OpenMFC keeps its CContextMenuManager as a protected per-app
-// CWinAppEx member (include/openmfc/afxmfc.h:1733) with no process-global
-// pointer this DLL can read, so the ::TrackPopupMenu path -- retail's own
-// behaviour for an application that never called InitContextMenuManager --
-// is taken unconditionally. The CWnd::FromHandle / CMenu::FromHandle round
-// trips only serve to obtain the HWND / HMENU (a NULL handle makes both return
-// NULL) and are collapsed into the handles; CWnd::GetStyle is
-// ::GetWindowLong(GWL_STYLE) on the parent; m_hWndOwner (+0xa0) is not a
-// member of OpenMFC's CWnd, so retail's ::GetParent fallback is always used.
 // Symbol: ?ShowSysMenu@CMFCRibbonBar@@IEAAXAEBVCPoint@@@Z
 extern "C" void MS_ABI impl__ShowSysMenu_CMFCRibbonBar__IEAAXAEBVCPoint___Z(
-    CMFCRibbonBar* pThis, const CPoint& point)
-{
+    CMFCRibbonBar* pThis, const CPoint& point) {
     if (!pThis || !pThis->m_hWnd) return;
 
     HWND hwndParent = ::GetParent(pThis->m_hWnd);
@@ -3797,29 +3704,16 @@ extern "C" void MS_ABI impl__ShowSysMenu_CMFCRibbonBar__IEAAXAEBVCPoint___Z(
         ::DeleteMenu(hMenu, SC_MINIMIZE, MF_BYCOMMAND);
     }
 
-    // Retail: afxContextMenuManager->ShowPopupMenu(...) when a manager exists;
-    // not reachable in OpenMFC (see above), so retail's no-manager branch:
-    ::TrackPopupMenu(hMenu, 0x4 /*TPM_CENTERALIGN, the literal retail passes*/,
-                     point.x, point.y, 0, hwndParent, nullptr);
+    if (auto* manager = CWinAppEx::m_pContextMenuManager) {
+        manager->ShowPopupMenu(hMenu, point.x, point.y, CWnd::FromHandle(hwndParent), TRUE, TRUE, FALSE);
+    } else {
+        const auto owner = pThis->m_hWndOwner ? pThis->m_hWndOwner : hwndParent;
+        ::TrackPopupMenu(hMenu, TPM_CENTERALIGN, point.x, point.y, 0, owner, nullptr);
+    }
 }
 
-// CMFCRibbonBar::TranslateChar(UINT) -- retail (RVA 0xe2870 in mfc140; not in
-// this host's mfc140u map), transcribed in full:
-//     if (m_dwHideFlags & 0x2) return FALSE;                        // +0x478
-//     if (!CKeyboardManager::IsKeyPrintable(nChar)) return FALSE;   // 0x74a30
-//     if (m_nKeyboardNavLevel < 0)                                  // +0x414
-//         SetKeyboardNavigationLevel(NULL, FALSE);                  // 0xe29c0
-//     if (ProcessKey(nChar)) return TRUE;                           // 0xe3b40
-//     DeactivateKeyboardFocus(FALSE);                               // 0xe28e0
-//     return FALSE;
-// All four callees are non-virtual calls in retail too. In OpenMFC
-// SetKeyboardNavigationLevel and DeactivateKeyboardFocus are the partial
-// bodies in this file and ProcessKey is still the no-match stub above, so the
-// reachable result is always FALSE -- but the call sequence, including the
-// keyboard-focus teardown a printable key triggers, is retail's.
 // Symbol: ?TranslateChar@CMFCRibbonBar@@UEAAHI@Z
-extern "C" int MS_ABI impl__TranslateChar_CMFCRibbonBar__UEAAHI_Z(CMFCRibbonBar* pThis, unsigned int nChar)
-{
+extern "C" int MS_ABI impl__TranslateChar_CMFCRibbonBar__UEAAHI_Z(CMFCRibbonBar* pThis, unsigned int nChar) {
     if (!pThis) return FALSE;
     if ((pThis->m_dwHideFlags & 0x2) != 0) return FALSE;
     if (!impl__IsKeyPrintable_CKeyboardManager__SAHI_Z(nChar)) return FALSE;
@@ -3875,40 +3769,9 @@ extern "C" void MS_ABI impl__UpdateToolTipsRect_CMFCRibbonBar__IEAAXXZ(CMFCRibbo
     impl__SetToolRect_CToolTipCtrl__QEAAXPEAVCWnd___KPEBUtagRECT___Z(pToolTip, pThis, 2, &rectCaption);
 }
 
-// CMFCRibbonBar::WindowProc(UINT, WPARAM, LPARAM) -- retail (RVA 0xe1db0 in
-// mfc140; not in this host's mfc140u map), transcribed:
-//     if (m_bIsTransparentCaption && message == WM_NCHITTEST) {      // +0x448
-//         LRESULT lResult = 0;
-//         pParent = CWnd::FromHandle(::GetParent(m_hWnd));
-//         DwmDefWindowProc(pParent ? pParent->m_hWnd : NULL, WM_NCHITTEST,
-//                          wParam, lParam, &lResult);                 // 0x1c9288, lazy-bound
-//         if (lResult == HTCLOSE || lResult == HTMINBUTTON || lResult == HTMAXBUTTON)
-//             return HTTRANSPARENT;                                   // -1
-//         pParent = CWnd::FromHandle(::GetParent(m_hWnd));
-//         if (!::IsZoomed(pParent->m_hWnd)) {
-//             CRect rc = m_rectCaption;                               // +0xbc8
-//             rc.right  = m_rectSysButtons.left - 1;                  // +0xbe8
-//             rc.bottom = rc.top + ::GetSystemMetrics(SM_CYFRAME) / 2;
-//             ClientToScreen(&rc);                                    // 0x2a1250
-//             CPoint pt(LOWORD(lParam), HIWORD(lParam));              // zero-extended words
-//             if (::PtInRect(&rc, pt)) return HTTOP;                  // 12
-//         }
-//     }
-//     return CBasePane::WindowProc(message, wParam, lParam);          // 0xcaa0
-// IAT slots resolved: 0x1802c5300 GetParent, 0x1802c4d78 IsZoomed,
-// 0x1802c4c50 GetSystemMetrics, 0x1802c5320 PtInRect. The HT* test is
-// `cmp $0x14,%rax; je` then `add $-8,%rax; cmp $1,%rax; jbe`, i.e. exactly {20, 8, 9}.
-// Deviations: the two CWnd::FromHandle round trips only serve to obtain the
-// parent HWND and are collapsed into ::GetParent (retail would fault on a
-// parentless bar; a NULL parent skips the branch here). The base call goes
-// to the impl__ thunk of CBasePane::WindowProc, which is still an empty
-// placeholder returning 0 (docking/CBasePane.cpp:1439) -- so every message
-// other than a caption WM_NCHITTEST still yields 0, exactly as this export
-// did before; the fix belongs in that file, not here.
 // Symbol: ?WindowProc@CMFCRibbonBar@@MEAA_JI_K_J@Z
 extern "C" __int64 MS_ABI impl__WindowProc_CMFCRibbonBar__MEAA_JI_K_J_Z(
-    CMFCRibbonBar* pThis, unsigned int message, unsigned __int64 wParam, __int64 lParam)
-{
+    CMFCRibbonBar* pThis, unsigned int message, unsigned __int64 wParam, __int64 lParam) {
     if (!pThis) return 0;
 
     if (pThis->m_bIsTransparentCaption && message == WM_NCHITTEST) {

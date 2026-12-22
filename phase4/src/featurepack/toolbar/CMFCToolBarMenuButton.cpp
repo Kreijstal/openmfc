@@ -5,66 +5,21 @@
 
 #include "detail/CbarcoreSupport.h"
 #include "detail/MfccoreSupport.h"
+#include "detail/CMFCCustomizeButtonSupport.h"
+#include "detail/CMFCColorButtonSupport.h"
 #include "detail/MenuTearOffSupport.h"
 
 #include <cstddef>
 #include <cstring>
 #include <cwchar>
 
-// ---------------------------------------------------------------------------
-// Retail layout used by the transcribed bodies below.
-//
-// Retail CMFCToolBarMenuButton (afxtoolbarmenubutton.h, on-host SDK 14.51) is the
-// 0x88-byte CMFCToolBarButton followed by
-//     CObList m_listCommands  @0x88 (0x38 bytes: vptr, m_pNodeHead @0x90,
-//                                    m_pNodeTail @0x98, m_nCount @0xa0, ...)
-//     CMFCPopupMenu* m_pPopupMenu @0xc0
-//     BOOL m_bDrawDownArrow @0xc8, m_bMenuMode @0xcc, m_bDefault @0xd0,
-//          m_bClickedOnMenu @0xd4, m_bHorz @0xd8, m_bToBeClosed @0xdc,
-//          m_bMenuOnly @0xe0, m_bIsRadio @0xe4, m_bMenuPaletteMode @0xe8,
-//          m_bQuickCustomMode @0xec, m_bShowAtRightSide @0xf0
-//     UINT m_uiTearOffBarID @0xf4, int m_nPaletteRows @0xf8
-//     CWnd* m_pWndMessage @0x100, CRect m_rectArrow @0x108, CRect m_rectButton @0x118
-// for a total of 0x128 (296) bytes.  Every offset named below is one the retail
-// bodies in this file actually touch (cited at each use).
-//
-// OpenMFC's afxmfc.h declares `HMENU m_hMenu` at 0x88 followed by `char _pad[152]`,
-// so m_hMenu overlays the CObList vptr and the list is never constructed by
-// OpenMFC's C++ constructors (defined further down in this file).  Everything from
-// 0x90 on lies inside _pad, which those constructors zero (memset in the default
-// and copy constructors) -- so m_listCommands reads as an empty list (head/count 0)
-// and every BOOL/UINT above reads 0 until something stores to it.  The bodies
-// below read and write the retail offsets directly; they never touch 0x88.
-// ---------------------------------------------------------------------------
 namespace {
-constexpr std::size_t kMbListHead         = 0x90;   // m_listCommands.m_pNodeHead
-constexpr std::size_t kMbListCount        = 0xa0;   // m_listCommands.m_nCount (INT_PTR)
-constexpr std::size_t kMbPopupMenu        = 0xc0;   // CMFCPopupMenu* m_pPopupMenu
-constexpr std::size_t kMbDrawDownArrow    = 0xc8;   // BOOL m_bDrawDownArrow
-constexpr std::size_t kMbMenuMode         = 0xcc;   // BOOL m_bMenuMode
-constexpr std::size_t kMbToBeClosed       = 0xdc;   // BOOL m_bToBeClosed
-constexpr std::size_t kMbIsRadio          = 0xe4;   // BOOL m_bIsRadio
-constexpr std::size_t kMbMenuPaletteMode  = 0xe8;   // BOOL m_bMenuPaletteMode
-constexpr std::size_t kMbTearOffBarID     = 0xf4;   // UINT m_uiTearOffBarID
-constexpr std::size_t kMbPaletteRows      = 0xf8;   // int  m_nPaletteRows
-
-// CObList::CNode is { CNode* pNext; CNode* pPrev; CObject* data; }.
-constexpr std::size_t kNodeNext = 0x00;
-constexpr std::size_t kNodeData = 0x10;
-
-// CMFCMenuBar::m_bForceDownArrows (see featurepack/menu/CMFCMenuBar.cpp, which
-// pins the same offset; inside OpenMFC's 0x13b0-byte CMFCMenuBar).
-constexpr std::size_t kMenuBarForceDownArrows = 0x139c;
 // AFX_GLOBAL_DATA: the one-time init gate at +0 and m_sizeSmallIcon at +0x1a0/+0x1a4
 // (pinned in core/runtime/AFX_GLOBAL_DATA.cpp).
 constexpr std::size_t kGdInitGate        = 0x000;
 constexpr std::size_t kGdSizeSmallIconCx = 0x1a0;
 constexpr std::size_t kGdSizeSmallIconCy = 0x1a4;
 
-static_assert(sizeof(CMFCToolBarMenuButton) == 0x128, "retail CMFCToolBarMenuButton is 296 bytes");
-static_assert(offsetof(CMFCToolBarMenuButton, _pad) == 0x90,
-              "every retail member this file touches lies inside OpenMFC's zeroed _pad");
-static_assert(kMbPaletteRows + sizeof(int) <= sizeof(CMFCToolBarMenuButton), "offsets inside the object");
 static_assert(offsetof(CMFCToolBarButton, m_bText) == 0x0c, "CMFCToolBarButton::m_bText @0x0c");
 static_assert(offsetof(CMFCToolBarButton, m_bImage) == 0x10, "CMFCToolBarButton::m_bImage @0x10");
 static_assert(offsetof(CMFCToolBarButton, m_nID) == 0x24, "CMFCToolBarButton::m_nID @0x24");
@@ -77,9 +32,6 @@ static_assert(offsetof(CAccessibilityData, m_strAccHelp) == 0x20 &&
               offsetof(CAccessibilityData, m_nAccRole) == 0x30 &&
               offsetof(CAccessibilityData, m_bAccState) == 0x34, "retail CAccessibilityData offsets");
 
-template <class T> inline T& MbAt(void* p, std::size_t off) {
-    return *reinterpret_cast<T*>(static_cast<unsigned char*>(p) + off);
-}
 template <class T> inline T MbGet(const void* p, std::size_t off) {
     T v;
     std::memcpy(&v, static_cast<const unsigned char*>(p) + off, sizeof v);
@@ -112,8 +64,7 @@ extern "C" CRuntimeClass* MS_ABI impl__GetThisClass_CMFCVisualManagerVS2008__SAP
 extern "C" CRuntimeClass* MS_ABI impl__GetThisClass_CMFCVisualManagerWindows__SAPEAUCRuntimeClass__XZ();
 extern "C" CRuntimeClass* MS_ABI impl__GetThisClass_CMFCVisualManagerWindows7__SAPEAUCRuntimeClass__XZ();
 //   featurepack/toolbar/CMFCToolBarButton.cpp -- the base-class bodies retail calls
-//   non-virtually.  (Several are still stubs there; the lists below are the retail
-//   ones, which is harmless across translation units for extern "C" symbols.)
+//   non-virtually.
 extern "C" void MS_ABI impl__CopyFrom_CMFCToolBarButton__UEAAXAEBV1__Z(void*, const CMFCToolBarButton*);
 extern "C" void MS_ABI impl__ResetImageToDefault_CMFCToolBarButton__UEAAXXZ(void* pThis);
 extern "C" void MS_ABI impl__OnChangeParentWnd_CMFCToolBarButton__UEAAXPEAVCWnd___Z(CMFCToolBarButton* pThis, CWnd* pWndParent);
@@ -160,18 +111,6 @@ inline bool MbIsKindOf(const void* p, CRuntimeClass* pClass) {
            impl__IsKindOf_CObject__QEBAHPEBUCRuntimeClass___Z(static_cast<const CObject*>(p), pClass) != 0;
 }
 
-// CMFCToolBarMenuButton::HasButton() is vtable slot 62 (+0x1f0; the harvested
-// 65-slot vtable, tools/harvest/family).  Retail dispatches it through `this`'s
-// vptr.  OpenMFC-constructed menu buttons carry the mingw (Itanium) vtable, which
-// has no MSVC slot 62, so the call cannot be made by slot.  DEVIATION: the only
-// stock override in the retail headers is CMFCRibbonGalleryMenuButton::HasButton()
-// `{ return TRUE; }` (afxribbonpalettegallery.h:378); the base inline returns FALSE
-// (afxtoolbarmenubutton.h:98).  Both are reproduced by runtime class; an override
-// in a client-derived class is NOT honoured.
-inline BOOL MbHasButton(const CMFCToolBarMenuButton* pThis) {
-    return MbIsKindOf(pThis, impl__GetThisClass_CMFCRibbonGalleryMenuButton__SAPEAUCRuntimeClass__XZ()) ? TRUE : FALSE;
-}
-
 // CMFCVisualManager::GetMenuImageMargin() is visual-manager vtable slot 185
 // (+0x5c8), an inline virtual that is not exported, so it cannot be called here.
 // Its retail bodies are `{ return 2; }` in CMFCVisualManager (afxvisualmanager.h:513)
@@ -214,27 +153,18 @@ inline int MbMenuImageMargin() {
 } // namespace
 
 
-// mfccore.cpp carried a second copy of the constructor and Initialize; cbarcore.cpp
-// linked first, so those were dead code. The cbarcore definitions are below.
-// Symbol: ??0CMFCToolBarMenuButton@@QEAA@IPEAUHMENU__@@HPEB_WH@Z
 // Symbol: ?Initialize@CMFCToolBarMenuButton@@IEAAXIPEAUHMENU__@@HPEB_WH@Z
-extern "C" void MS_ABI impl__Initialize_CMFCToolBarMenuButton__IEAAXIPEAUHMENU____HPEB_WH_Z(CMFCToolBarMenuButton* pThis, unsigned int p0, HMENU p1, int p2, const wchar_t* p3, int p4) {
-    if (!pThis) return;
-    pThis->Initialize(p0, p1, FALSE, p3, p4);
-    pThis->m_iImage = p4 ? -1 : p2;
-    pThis->m_iUserImage = p4 ? p2 : -1;
-    pThis->m_bImage = p2 >= 0;
-    pThis->m_bText = p2 < 0 && !pThis->m_strText.IsEmpty();
+extern "C" void MS_ABI impl__Initialize_CMFCToolBarMenuButton__IEAAXIPEAUHMENU____HPEB_WH_Z(
+    CMFCToolBarMenuButton* button, UINT id, HMENU menu, int image, const wchar_t* text, BOOL user) {
+    if (button) button->Initialize(id, menu, image, text, user);
 }
 // Symbol: ??0CMFCToolBarMenuButton@@QEAA@AEBV0@@Z
 extern "C" void* MS_ABI impl___0CMFCToolBarMenuButton__QEAA_AEBV0__Z(void* pThis, const CMFCToolBarMenuButton* pSrc) {
     return new (pThis) CMFCToolBarMenuButton(*pSrc);
 }
-// Implemented in cbarcore.cpp; this unit had a second, unlinked copy.
-// Symbol: ?Initialize@CMFCToolBarMenuButton@@IEAAXIPEAUHMENU__@@HPEB_WH@Z
 // Symbol: ?Initialize@CMFCToolBarMenuButton@@IEAAXXZ
 extern "C" void MS_ABI impl__Initialize_CMFCToolBarMenuButton__IEAAXXZ(CMFCToolBarMenuButton* pThis) {
-    if (pThis) pThis->Initialize(0, nullptr, FALSE, nullptr, FALSE);
+    if (pThis) pThis->Initialize();
 }
 // Symbol: ?CreateFromMenu@CMFCToolBarMenuButton@@UEAAXPEAUHMENU__@@@Z
 extern "C" void MS_ABI impl__CreateFromMenu_CMFCToolBarMenuButton__UEAAXPEAUHMENU_____Z(CMFCToolBarMenuButton* pThis, HMENU hMenu) {
@@ -254,73 +184,142 @@ extern "C" int MS_ABI impl__CompareWith_CMFCToolBarMenuButton__UEBAHAEBVCMFCTool
 }
 IMPLEMENT_SERIAL(CMFCToolBarMenuButton, CMFCToolBarButton, VERSIONABLE_SCHEMA | 1)
 
-CMFCToolBarMenuButton::CMFCToolBarMenuButton() : m_hMenu(nullptr) { memset(_pad, 0, sizeof(_pad)); }
-CMFCToolBarMenuButton::CMFCToolBarMenuButton(UINT uiID, HMENU hMenu, BOOL bHasDropDownArrow, const wchar_t* lpszText, BOOL bUserButton)
+namespace {
+using MenuCommand = std::unique_ptr<CMFCToolBarButton>;
+
+void ReleaseCommands(CMFCToolBarMenuButton& button) {
+    while (!button.m_listCommands.IsEmpty()) delete button.m_listCommands.RemoveHead();
+    auto state = g_menuButtonStates.find(&button);
+    if (state != g_menuButtonStates.end()) state->second.ownedMenu.reset();
+}
+
+void ReplaceCommands(CMFCToolBarMenuButton& button, std::vector<MenuCommand>& commands) {
+    ReleaseCommands(button);
+    for (auto& command : commands) {
+        button.m_listCommands.AddTail(command.get());
+        command.release();
+    }
+}
+} // namespace
+
+CMFCToolBarMenuButton::CMFCToolBarMenuButton() {
+    Initialize();
+}
+
+CMFCToolBarMenuButton::CMFCToolBarMenuButton(UINT id, HMENU menu, int image, const wchar_t* text, BOOL user)
     : CMFCToolBarMenuButton() {
-    Initialize(uiID, hMenu, bHasDropDownArrow, lpszText, bUserButton);
+    Initialize(id, menu, image, text, user);
 }
+
 CMFCToolBarMenuButton::CMFCToolBarMenuButton(const CMFCToolBarMenuButton& src)
-    : CMFCToolBarButton(src.m_nID, src.m_iImage, static_cast<const wchar_t*>(src.m_strText), src.m_bUserButton, src.m_bLocked),
-      m_hMenu(src.m_hMenu) {
-    memset(_pad, 0, sizeof(_pad));
-    impl__CopyFrom_CMFCToolBarButton__UEAAXAEBV1__Z(this, &src);
-    CopyMenuButtonState(this, &src);
-    MbAt<BOOL>(this, kMbMenuPaletteMode) = MbGet<BOOL>(&src, kMbMenuPaletteMode);
-    MbAt<int>(this, kMbPaletteRows) = MbGet<int>(&src, kMbPaletteRows);
-    SetTearOff(src.GetTearOff());
+    : CMFCToolBarMenuButton() {
+    CopyFrom(src);
 }
+
 CMFCToolBarMenuButton::~CMFCToolBarMenuButton() {
     if (auto* popup = GetOpenPopup()) popup->CloseMenu();
     SetTearOff(0);
-    g_menuButtonStates.extract(this);
+    ReleaseCommands(*this);
+    g_menuButtonStates.erase(this);
 }
-void CMFCToolBarMenuButton::Initialize(UINT uiID, HMENU hMenu, BOOL bHasDropDownArrow, const wchar_t* lpszText, BOOL bUserButton) {
-    m_nID = uiID;
-    m_hMenu = hMenu;
-    m_bUserButton = bUserButton;
-    if (lpszText) m_strText = lpszText;
-    m_bText = !m_strText.IsEmpty();
-    auto& state = g_menuButtonStates[this];
-    if (state.ownedMenu.get() != hMenu) {
-        state.ownedMenu.reset();
-        state.archivedCommands.clear();
-    }
-    state.menuItem = {};
-    state.hasDropDownArrow = bHasDropDownArrow != FALSE;
-    state.userButton = bUserButton != FALSE;
+
+void CMFCToolBarMenuButton::Initialize() {
+    m_pPopupMenu = nullptr;
+    m_bDrawDownArrow = m_bMenuMode = m_bDefault = m_bClickedOnMenu = FALSE;
+    m_bHorz = TRUE;
+    m_bToBeClosed = m_bMenuOnly = m_bIsRadio = m_bMenuPaletteMode = FALSE;
+    m_bQuickCustomMode = m_bShowAtRightSide = FALSE;
+    m_uiTearOffBarID = 0;
+    m_nPaletteRows = 1;
+    m_pWndMessage = nullptr;
+    m_rectArrow.SetRectEmpty();
+    m_rectButton.SetRectEmpty();
 }
-void CMFCToolBarMenuButton::CreateFromMenu(HMENU hMenu) {
-    openmfc::detail::TearOffMenuHandle copy;
-    if (hMenu) {
-        copy = ClonePopupMenu(hMenu);
-        if (!copy) return;
-    }
-    auto& state = g_menuButtonStates[this];
-    state.ownedMenu = std::move(copy);
-    state.archivedCommands.clear();
-    m_hMenu = state.ownedMenu.get();
-}
-HMENU CMFCToolBarMenuButton::CreateMenu() const {
-    return m_hMenu ? ClonePopupMenu(m_hMenu).release() : ::CreatePopupMenu();
-}
-void CMFCToolBarMenuButton::CopyFrom(const CMFCToolBarButton& src) {
+
+void CMFCToolBarMenuButton::Initialize(UINT id, HMENU menu, int image, const wchar_t* text, BOOL user) {
     if (auto* popup = GetOpenPopup()) popup->CloseMenu();
-    impl__CopyFrom_CMFCToolBarButton__UEAAXAEBV1__Z(this, &src);
-    if (src.IsKindOf(RUNTIME_CLASS(CMFCToolBarMenuButton))) {
-        const CMFCToolBarMenuButton& menuSrc = static_cast<const CMFCToolBarMenuButton&>(src);
-        m_hMenu = menuSrc.m_hMenu;
-        CopyMenuButtonState(this, &menuSrc);
-        MbAt<BOOL>(this, kMbMenuPaletteMode) = MbGet<BOOL>(&menuSrc, kMbMenuPaletteMode);
-        MbAt<int>(this, kMbPaletteRows) = MbGet<int>(&menuSrc, kMbPaletteRows);
-        SetTearOff(menuSrc.GetTearOff());
-    }
+    SetTearOff(0);
+    Initialize();
+    m_nID = id;
+    m_bUserButton = user;
+    SetImage(image);
+    m_strText = text ? text : L"";
+    CreateFromMenu(menu);
 }
-int CMFCToolBarMenuButton::CompareWith(const CMFCToolBarButton& other) const {
-    if (m_nID != other.m_nID) {
-        return m_nID < other.m_nID ? -1 : 1;
+
+void CMFCToolBarMenuButton::CreateFromMenu(HMENU menu) {
+    std::vector<MenuCommand> commands;
+    const int count = menu ? ::GetMenuItemCount(menu) : 0;
+    for (int i = 0; i < count; ++i) {
+        MenuCommand command(CreateMenuButtonFromMenu(menu, i, GetRuntimeClass()));
+        if (command) commands.push_back(std::move(command));
     }
-    return m_strText.Compare(other.m_strText);
+    ReplaceCommands(*this, commands);
 }
+
+HMENU CMFCToolBarMenuButton::CreateMenu() const {
+    if (!HasMenu() && m_nID != 0) return nullptr;
+    openmfc::detail::TearOffMenuHandle menu(::CreatePopupMenu());
+    if (!menu) return nullptr;
+    auto pos = m_listCommands.GetHeadPosition();
+    while (pos != nullptr) {
+        auto* command = static_cast<CMFCToolBarButton*>(m_listCommands.GetNext(pos));
+        if (!command || !AppendPopupMenuButton(menu.get(), *command)) return nullptr;
+    }
+    return menu.release();
+}
+
+HMENU CMFCToolBarMenuButton::RefreshMenuHandle() {
+    openmfc::detail::TearOffMenuHandle generated(CreateMenu());
+    auto& menu = g_menuButtonStates[this].ownedMenu;
+    menu = std::move(generated);
+    return menu.get();
+}
+
+void CMFCToolBarMenuButton::CopyFrom(const CMFCToolBarButton& src) {
+    if (&src == this) return;
+    if (auto* popup = GetOpenPopup()) popup->CloseMenu();
+    CMFCToolBarButton::CopyFrom(src);
+    if (!src.IsKindOf(RUNTIME_CLASS(CMFCToolBarMenuButton))) {
+        ReleaseCommands(*this);
+        return;
+    }
+    const auto& menu = static_cast<const CMFCToolBarMenuButton&>(src);
+    std::vector<MenuCommand> commands;
+    auto pos = menu.m_listCommands.GetHeadPosition();
+    while (pos != nullptr) {
+        auto* command = static_cast<CMFCToolBarButton*>(menu.m_listCommands.GetNext(pos));
+        MenuCommand copy(CloneToolBarButton(*command));
+        if (!copy) AfxThrowMemoryException();
+        commands.push_back(std::move(copy));
+    }
+    ReplaceCommands(*this, commands);
+    CopyMenuButtonState(this, &menu);
+    m_bDefault = menu.m_bDefault;
+    m_bMenuOnly = menu.m_bMenuOnly;
+    m_bIsRadio = menu.m_bIsRadio;
+    m_pWndMessage = menu.m_pWndMessage;
+    m_bMenuPaletteMode = menu.m_bMenuPaletteMode;
+    m_nPaletteRows = menu.m_nPaletteRows;
+    m_bQuickCustomMode = menu.m_bQuickCustomMode;
+    m_bShowAtRightSide = menu.m_bShowAtRightSide;
+    SetTearOff(menu.GetTearOff());
+}
+
+BOOL CMFCToolBarMenuButton::CompareWith(const CMFCToolBarButton& other) const {
+    if (m_nID != other.m_nID || !other.IsKindOf(RUNTIME_CLASS(CMFCToolBarMenuButton))) return FALSE;
+    const auto& commands = static_cast<const CMFCToolBarMenuButton&>(other).m_listCommands;
+    if (m_listCommands.GetCount() != commands.GetCount()) return FALSE;
+    auto left = m_listCommands.GetHeadPosition();
+    auto right = commands.GetHeadPosition();
+    while (left != nullptr) {
+        auto* a = static_cast<CMFCToolBarButton*>(m_listCommands.GetNext(left));
+        auto* b = static_cast<CMFCToolBarButton*>(commands.GetNext(right));
+        if (!a->CompareWith(*b)) return FALSE;
+    }
+    return TRUE;
+}
+
 // Retail RVA 0x1761c0 (mfc140u), fully transcribed:
 //     if (!afxGlobalData.<+0>) { afxGlobalData.Initialize(); <+0> = 1; }
 //     int cx = afxGlobalData.m_sizeSmallIcon.cx /*+0x1a0*/, cy = afxGlobalData.m_sizeSmallIcon.cy /*+0x1a4*/;
@@ -353,21 +352,12 @@ extern "C" void MS_ABI impl__DrawDocumentIcon_CMFCToolBarMenuButton__IEAAXPEAVCD
 }
 
 namespace {
-constexpr std::size_t kMbDefaultMenuItem = 0xd0;
-constexpr std::size_t kMbHorizontal = 0xd8;
-constexpr std::size_t kMbArrowRect = 0x108;
-constexpr std::size_t kMbButtonRect = 0x118;
-static_assert(kMbButtonRect + sizeof(CRect) == sizeof(CMFCToolBarMenuButton));
 constexpr UINT kMenuChecked = UINT(TBSTATE_CHECKED) << 16;
 constexpr UINT kMenuDisabled = UINT(TBSTATE_ENABLED) << 16;
 constexpr UINT kMenuPressed = UINT(TBSTATE_PRESSED) << 16;
 
 bool MbHasSubmenu(const CMFCToolBarMenuButton& button) {
-    const auto state = g_menuButtonStates.find(&button);
-    return MbGet<BOOL>(&button, kMbDrawDownArrow) ||
-        MbGet<INT_PTR>(&button, kMbListCount) > 0 ||
-        (state != g_menuButtonStates.end() && state->second.hasDropDownArrow) ||
-        (button.m_hMenu && ::GetMenuItemCount(button.m_hMenu) > 0);
+    return button.m_bDrawDownArrow || button.HasMenu();
 }
 
 int MenuArrowWidth() {
@@ -444,8 +434,8 @@ CSize MenuCellSize(CMFCToolBarImages* images = nullptr) {
 
 void CMFCToolBarMenuButton::DrawMenuItem(CDC* dc, const CRect& bounds, CMFCToolBarImages* images,
                                         BOOL customize, BOOL hot, BOOL grayDisabled, BOOL contentOnly) {
-    auto& arrow = MbAt<CRect>(this, kMbArrowRect);
-    auto& button = MbAt<CRect>(this, kMbButtonRect);
+    auto& arrow = m_rectArrow;
+    auto& button = m_rectButton;
     arrow.SetRectEmpty();
     button.SetRectEmpty();
     const HDC hdc = dc ? dc->GetSafeHdc() : nullptr;
@@ -470,7 +460,7 @@ void CMFCToolBarMenuButton::DrawMenuItem(CDC* dc, const CRect& bounds, CMFCToolB
     ::SetTextColor(hdc, ink);
     const bool rtl = MenuLayoutMirrored(*this, hdc);
     button = bounds;
-    if (MbHasSubmenu(*this) || MbHasButton(this)) {
+    if (MbHasSubmenu(*this) || HasButton()) {
         arrow = bounds;
         if (rtl) {
             arrow.right = (std::min)(bounds.right, bounds.left + MenuArrowWidth());
@@ -497,7 +487,7 @@ void CMFCToolBarMenuButton::DrawMenuItem(CDC* dc, const CRect& bounds, CMFCToolB
     const int index = GetImage();
     if (!glyph.IsRectEmpty()) {
         if (!customize && (m_nStyle & kMenuChecked)) {
-            PaintMenuCheck(hdc, glyph, MbGet<BOOL>(this, kMbIsRadio) != 0, ink);
+            PaintMenuCheck(hdc, glyph, m_bIsRadio != 0, ink);
         } else if (images && index >= 0 && index < images->GetCount()) {
             if (disabled && grayDisabled)
                 images->Draw(dc, glyph.left, glyph.top + (std::max)(0, (glyph.Height() - cell.cy) / 2),
@@ -508,7 +498,7 @@ void CMFCToolBarMenuButton::DrawMenuItem(CDC* dc, const CRect& bounds, CMFCToolB
     }
 
     HFONT bold = nullptr;
-    if (MbGet<BOOL>(this, kMbDefaultMenuItem)) {
+    if (m_bDefault) {
         LOGFONTW style{};
         if (::GetObjectW(::GetCurrentObject(hdc, OBJ_FONT), sizeof(style), &style)) {
             style.lfWeight = FW_BOLD;
@@ -596,10 +586,10 @@ extern "C" int MS_ABI impl__OnBeforeDrag_CMFCToolBarMenuButton__UEBAHXZ(const CM
 }
 
 SIZE CMFCToolBarMenuButton::OnCalculateSize(CDC* dc, const CSize& defaultSize, BOOL horizontal) {
-    MbAt<BOOL>(this, kMbHorizontal) = horizontal;
+    m_bHorz = horizontal;
     SIZE size = CMFCToolBarButton::OnCalculateSize(dc, defaultSize, horizontal);
     if (!m_bVisible || m_bIsHidden || (m_nStyle & TBSTYLE_SEP)) return size;
-    if (MbGet<BOOL>(this, kMbMenuMode)) {
+    if (m_bMenuMode) {
         const CSize cell = MenuCellSize();
         const HDC hdc = dc ? dc->GetSafeHdc() : nullptr;
         CRect label(0, 0, 0, 0);
@@ -624,14 +614,14 @@ extern "C" SIZE* MS_ABI impl__OnCalculateSize_CMFCToolBarMenuButton__UEAA_AUtagS
 }
 
 CMFCPopupMenu* CMFCToolBarMenuButton::GetOpenPopup() const {
-    auto* popup = MbGet<CMFCPopupMenu*>(this, kMbPopupMenu);
+    auto* popup = m_pPopupMenu;
     return popup && ::IsWindow(popup->GetSafeHwnd()) ? popup : nullptr;
 }
 
 void CMFCToolBarMenuButton::OnPopupClosed(const CMFCPopupMenu* popup, HWND parent) {
-    if (MbGet<CMFCPopupMenu*>(this, kMbPopupMenu) != popup) return;
-    MbAt<CMFCPopupMenu*>(this, kMbPopupMenu) = nullptr;
-    MbAt<BOOL>(this, kMbToBeClosed) = FALSE;
+    if (m_pPopupMenu != popup) return;
+    m_pPopupMenu = nullptr;
+    m_bToBeClosed = FALSE;
     if (parent) ::InvalidateRect(parent, m_rect, FALSE);
 }
 
@@ -660,7 +650,6 @@ extern "C" void MS_ABI impl__OnCancelMode_CMFCToolBarMenuButton__UEAAXXZ(CMFCToo
 //             m_bMenuMode = FALSE;
 //         }
 //     }
-// DEVIATION: HasButton() is MbHasButton() (see its comment above).
 // Symbol: ?OnChangeParentWnd@CMFCToolBarMenuButton@@UEAAXPEAVCWnd@@@Z
 extern "C" void MS_ABI impl__OnChangeParentWnd_CMFCToolBarMenuButton__UEAAXPEAVCWnd___Z(CMFCToolBarMenuButton* pThis, CWnd* pWndParent)
 {
@@ -668,32 +657,32 @@ extern "C" void MS_ABI impl__OnChangeParentWnd_CMFCToolBarMenuButton__UEAAXPEAVC
     impl__OnChangeParentWnd_CMFCToolBarButton__UEAAXPEAVCWnd___Z(pThis, pWndParent);
     if (pWndParent == nullptr) return;
 
-    const bool bHasCommands = MbGet<INT_PTR>(pThis, kMbListCount) != 0 ||
-        (pThis->m_hMenu && ::GetMenuItemCount(pThis->m_hMenu) > 0);
+    const bool bHasCommands = !pThis->m_listCommands.IsEmpty();
     if (MbIsKindOf(pWndParent, impl__GetThisClass_CMFCMenuBar__SAPEAUCRuntimeClass__XZ())) {
-        MbAt<BOOL>(pThis, kMbDrawDownArrow) =
-            ((pThis->m_nID != 0 && bHasCommands) || MbGet<BOOL>(pWndParent, kMenuBarForceDownArrows) != 0) ? TRUE : FALSE;
+        pThis->m_bDrawDownArrow =
+            ((pThis->m_nID != 0 && bHasCommands) || static_cast<CMFCMenuBar*>(pWndParent)->m_bForceDownArrows) ? TRUE : FALSE;
         pThis->m_bText = TRUE;
         pThis->m_bImage = FALSE;
     } else {
-        MbAt<BOOL>(pThis, kMbDrawDownArrow) = (pThis->m_nID == 0 || bHasCommands) ? TRUE : FALSE;
+        pThis->m_bDrawDownArrow = (pThis->m_nID == 0 || bHasCommands) ? TRUE : FALSE;
     }
 
     if (MbIsKindOf(pWndParent, impl__GetThisClass_CMFCPopupMenuBar__SAPEAUCRuntimeClass__XZ())) {
-        MbAt<BOOL>(pThis, kMbMenuMode) = TRUE;
+        pThis->m_bMenuMode = TRUE;
         pThis->m_bText = TRUE;
         pThis->m_bImage = FALSE;
-        MbAt<BOOL>(pThis, kMbDrawDownArrow) =
-            (pThis->m_nID == 0 || bHasCommands || MbHasButton(pThis)) ? TRUE : FALSE;
+        pThis->m_bDrawDownArrow =
+            (pThis->m_nID == 0 || bHasCommands || pThis->HasButton()) ? TRUE : FALSE;
     } else {
-        MbAt<BOOL>(pThis, kMbMenuMode) = FALSE;
+        pThis->m_bMenuMode = FALSE;
     }
 }
 
 BOOL CMFCToolBarMenuButton::ClickMenu(CWnd* parent, const POINT* clientPoint) {
     if (!parent || !m_bVisible || m_bIsHidden || (m_nStyle & (TBSTYLE_SEP | kMenuDisabled))) return FALSE;
-    const CRect& command = MbGet<CRect>(this, kMbButtonRect);
-    if (clientPoint && MbHasButton(this) && command.PtInRect(*clientPoint)) return FALSE;
+    const CRect& command = m_rectButton;
+    m_bClickedOnMenu = !clientPoint || m_bMenuOnly || !HasButton() || !command.PtInRect(*clientPoint);
+    if (!m_bClickedOnMenu) return FALSE;
     if (auto* popup = GetOpenPopup()) {
         popup->CloseMenu(TRUE);
         return TRUE;
@@ -713,12 +702,12 @@ extern "C" int MS_ABI impl__OnClick_CMFCToolBarMenuButton__UEAAHPEAVCWnd__H_Z(
 
 void CMFCToolBarMenuButton::OnDraw(CDC* dc, const CRect& bounds, CMFCToolBarImages* images,
                                   BOOL horizontal, BOOL customize, BOOL hot, BOOL drawBorder, BOOL grayDisabled) {
-    auto& arrow = MbAt<CRect>(this, kMbArrowRect);
-    auto& button = MbAt<CRect>(this, kMbButtonRect);
+    auto& arrow = m_rectArrow;
+    auto& button = m_rectButton;
     arrow.SetRectEmpty();
     button.SetRectEmpty();
     if (!dc || !dc->GetSafeHdc() || !m_bVisible || m_bIsHidden || bounds.IsRectEmpty()) return;
-    if (MbGet<BOOL>(this, kMbMenuMode)) {
+    if (m_bMenuMode) {
         DrawMenuItem(dc, bounds, images, customize, hot, grayDisabled, FALSE);
         return;
     }
@@ -765,7 +754,7 @@ extern "C" int MS_ABI impl__OnDrawOnCustomizeList_CMFCToolBarMenuButton__UEAAHPE
 {
     const HDC hdc = dc ? dc->GetSafeHdc() : nullptr;
     if (!button || !hdc || !bounds || bounds->IsRectEmpty()) return 0;
-    const bool hasArrow = !button->m_nID || MbHasSubmenu(*button) || MbHasButton(button);
+    const bool hasArrow = !button->m_nID || MbHasSubmenu(*button) || button->HasButton();
     CRect content = *bounds;
     if (hasArrow) content.right = (std::max)(content.left, content.right - MenuArrowWidth());
     button->CMFCToolBarButton::OnDrawOnCustomizeList(dc, content, selected);
@@ -779,16 +768,31 @@ extern "C" int MS_ABI impl__OnDrawOnCustomizeList_CMFCToolBarMenuButton__UEAAHPE
 
 BOOL CMFCToolBarMenuButton::OpenPopupMenu(CWnd* parent) {
     const HWND window = parent ? parent->GetSafeHwnd() : nullptr;
-    if (!::IsWindow(window) || !m_hMenu || ::GetMenuItemCount(m_hMenu) <= 0) return FALSE;
+    if (!::IsWindow(window)) return FALSE;
+    auto* customize = openmfc::detail::cmfccustomizebutton::AsCustomizeButton(this);
+    auto* color = IsKindOf(&classCMFCColorMenuButton) ? static_cast<CMFCColorMenuButton*>(this) : nullptr;
+    if (!customize && !color && !HasButton() && m_listCommands.IsEmpty() && !IsEmptyMenuAllowed()) return FALSE;
     if (GetOpenPopup()) return TRUE;
     CRect anchor = m_rect;
     if (anchor.IsRectEmpty()) ::GetClientRect(window, anchor);
     ::MapWindowPoints(window, nullptr, reinterpret_cast<POINT*>(&anchor), 2);
 
-    auto popup = std::make_unique<CMFCPopupMenu>();
+    if (color) {
+        auto popup = std::unique_ptr<CMFCColorPopupMenu>(static_cast<CMFCColorPopupMenu*>(color->CreatePopupMenu()));
+        if (!popup || !popup->Open(*parent, CPoint(anchor.left, anchor.bottom))) return FALSE;
+        auto* bar = &popup->m_wndColorBar;
+        m_pPopupMenu = popup.release();
+        ::InvalidateRect(window, m_rect, FALSE);
+        ::SetFocus(bar->GetSafeHwnd());
+        return TRUE;
+    }
+    std::unique_ptr<CMFCPopupMenu> popup(CreatePopupMenu());
+    if (!popup) return FALSE;
     const bool horizontal = !(::GetWindowLongPtrW(window, GWL_STYLE) & CCS_VERT);
-    if (!popup->CreateForButton(parent, anchor, m_hMenu, this, horizontal)) return FALSE;
-    MbAt<CMFCPopupMenu*>(this, kMbPopupMenu) = popup.release();
+    const HMENU menu = customize ? nullptr : RefreshMenuHandle();
+    if (!popup->CreateForButton(parent, anchor, menu, this, horizontal)) return FALSE;
+    m_pPopupMenu = popup.release();
+    OnAfterCreatePopupMenu();
     ::InvalidateRect(window, m_rect, FALSE);
     return TRUE;
 }
@@ -804,27 +808,14 @@ extern "C" int MS_ABI impl__OpenPopupMenu_CMFCToolBarMenuButton__UEAAHPEAVCWnd__
 //     CMFCToolBarButton::ResetImageToDefault();
 //     for (POSITION pos = m_listCommands.GetHeadPosition(); pos != NULL;)       // head @0x90
 //         ((CMFCToolBarButton*)m_listCommands.GetNext(pos))->ResetImageToDefault();   // vslot +0x130
-// DEVIATION: the per-command call is made by runtime class instead of through
-// the vtable (OpenMFC-constructed buttons do not all carry an MSVC vtable).  The
-// only two ResetImageToDefault bodies in the retail headers are CMFCToolBarButton's
-// and this one, so menu buttons recurse here and everything else gets the base
-// body; an override in a client-derived class is not honoured.  With OpenMFC's
-// constructors the list is never populated (see the layout note at the top).
 // Symbol: ?ResetImageToDefault@CMFCToolBarMenuButton@@UEAAXXZ
 extern "C" void MS_ABI impl__ResetImageToDefault_CMFCToolBarMenuButton__UEAAXXZ(CMFCToolBarMenuButton* pThis)
 {
     if (pThis == nullptr) return;
     impl__ResetImageToDefault_CMFCToolBarButton__UEAAXXZ(pThis);
-    CRuntimeClass* pMenuButtonClass = impl__GetThisClass_CMFCToolBarMenuButton__SAPEAUCRuntimeClass__XZ();
-    for (void* pNode = MbGet<void*>(pThis, kMbListHead); pNode != nullptr;) {
-        void* pButton = MbGet<void*>(pNode, kNodeData);
-        pNode = MbGet<void*>(pNode, kNodeNext);
-        if (MbIsKindOf(pButton, pMenuButtonClass)) {
-            impl__ResetImageToDefault_CMFCToolBarMenuButton__UEAAXXZ(static_cast<CMFCToolBarMenuButton*>(pButton));
-        } else {
-            impl__ResetImageToDefault_CMFCToolBarButton__UEAAXXZ(pButton);
-        }
-    }
+    auto pos = pThis->m_listCommands.GetHeadPosition();
+    while (pos != nullptr)
+        static_cast<CMFCToolBarButton*>(pThis->m_listCommands.GetNext(pos))->ResetImageToDefault();
 }
 
 // Retail RVA 0x175e00 (mfc140u; not in mfc140u_rva_symbols.json, but the mfc140u
@@ -862,70 +853,38 @@ extern "C" void MS_ABI impl__SaveBarState_CMFCToolBarMenuButton__UEAAXXZ(CMFCToo
     impl__SaveState_CMFCPopupMenu__UEAAXXZ(pMenu);
 }
 
-namespace {
-void WriteMenuCommands(const CMFCToolBarMenuButton& button, CArchive& archive) {
-    const auto state = g_menuButtonStates.find(&button);
-    if (state != g_menuButtonStates.end() && state->second.ownedMenu.get() == button.m_hMenu &&
-        !state->second.archivedCommands.empty()) {
-        const auto& commands = state->second.archivedCommands;
-        archive.WriteCount(commands.size());
-        for (const auto& command : commands) archive.WriteObjectValue(*command);
-        return;
-    }
-    const int count = button.m_hMenu ? ::GetMenuItemCount(button.m_hMenu) : 0;
-    if (count < 0) AfxThrowArchiveException(CArchiveException::badIndex, nullptr);
-    archive.WriteCount(count);
-    for (int i = 0; i < count; ++i) {
-        std::unique_ptr<CMFCToolBarMenuButton> command(CreateMenuButtonFromMenu(button.m_hMenu, i));
-        if (command->m_hMenu) command->m_nID = UINT(-1);
-        archive.WriteObjectValue(*command);
-    }
-}
-}
-
-// The retail stream stores the base button, three scalar menu attributes,
-// then a CObList of command objects. Reconstruct the HMENU from those objects.
+// Command objects follow the three scalar menu attributes in the archive.
 void CMFCToolBarMenuButton::Serialize(CArchive& archive) {
     if (archive.IsStoring()) {
         CMFCToolBarButton::Serialize(archive);
-        archive << GetTearOff() << MbGet<BOOL>(this, kMbMenuPaletteMode) << MbGet<int>(this, kMbPaletteRows);
-        WriteMenuCommands(*this, archive);
+        archive << GetTearOff() << m_bMenuPaletteMode << m_nPaletteRows;
+        archive.WriteCount(m_listCommands.GetCount());
+        auto pos = m_listCommands.GetHeadPosition();
+        while (pos != nullptr) archive.WriteObjectValue(*m_listCommands.GetNext(pos));
         return;
     }
 
     CMFCToolBarButton base;
-    impl__CopyFrom_CMFCToolBarButton__UEAAXAEBV1__Z(&base, this);
+    base.CopyFrom(*this);
     base.Serialize(archive);
     UINT tearOff = 0;
     BOOL palette = FALSE;
     int paletteRows = 0;
     archive >> tearOff >> palette >> paletteRows;
-
     const auto count = archive.ReadCount();
     if (count > 65535) AfxThrowArchiveException(CArchiveException::badIndex, nullptr);
-    std::vector<std::shared_ptr<CMFCToolBarButton>> commands;
+    std::vector<MenuCommand> commands;
     commands.reserve(static_cast<size_t>(count));
-    openmfc::detail::TearOffMenuHandle menu;
-    if (count || base.m_nID == UINT(-1)) {
-        menu.reset(::CreatePopupMenu());
-        if (!menu) AfxThrowMemoryException();
-    }
     for (ULONGLONG i = 0; i < count; ++i) {
-        std::unique_ptr<CMFCToolBarButton> command(
-            static_cast<CMFCToolBarButton*>(archive.ReadObjectValue(RUNTIME_CLASS(CMFCToolBarButton))));
-        if (!command || !AppendPopupMenuButton(menu.get(), *command))
-            AfxThrowArchiveException(CArchiveException::badIndex, nullptr);
+        MenuCommand command(static_cast<CMFCToolBarButton*>(archive.ReadObjectValue(RUNTIME_CLASS(CMFCToolBarButton))));
+        if (!command) AfxThrowArchiveException(CArchiveException::badIndex, nullptr);
         commands.push_back(std::move(command));
     }
-
-    auto& state = g_menuButtonStates[this];
-    state.ownedMenu = std::move(menu);
-    state.archivedCommands = std::move(commands);
-    m_hMenu = state.ownedMenu.get();
-    impl__CopyFrom_CMFCToolBarButton__UEAAXAEBV1__Z(this, &base);
+    ReplaceCommands(*this, commands);
+    CMFCToolBarButton::CopyFrom(base);
     SetTearOff(tearOff);
-    MbAt<BOOL>(this, kMbMenuPaletteMode) = palette;
-    MbAt<int>(this, kMbPaletteRows) = paletteRows;
+    m_bMenuPaletteMode = palette;
+    m_nPaletteRows = paletteRows;
 }
 
 // Symbol: ?Serialize@CMFCToolBarMenuButton@@UEAAXAEAVCArchive@@@Z
@@ -959,7 +918,7 @@ extern "C" int MS_ABI impl__SetACCData_CMFCToolBarMenuButton__UEAAHPEAVCWnd__AEA
     if (pThis->m_nStyle & 0x40000) state |= 0x1;       // | STATE_SYSTEM_UNAVAILABLE
     pData->m_bAccState = state;
     pData->m_strAccHelp = L"CMFCToolBarMenuButton";
-    pData->m_strAccDefAction = MbGet<BOOL>(pThis, kMbMenuMode) != 0 ? L"Execute" : L"Open";
+    pData->m_strAccDefAction = pThis->m_bMenuMode != 0 ? L"Execute" : L"Open";
     return TRUE;
 }
 
@@ -969,8 +928,8 @@ extern "C" int MS_ABI impl__SetACCData_CMFCToolBarMenuButton__UEAAHPEAVCWnd__AEA
 extern "C" void MS_ABI impl__SetMenuPaletteMode_CMFCToolBarMenuButton__QEAAXHH_Z(CMFCToolBarMenuButton* pThis, int bMenuPaletteMode, int nPaletteRows)
 {
     if (pThis == nullptr) return;
-    MbAt<BOOL>(pThis, kMbMenuPaletteMode) = bMenuPaletteMode;
-    MbAt<int>(pThis, kMbPaletteRows) = nPaletteRows;
+    pThis->m_bMenuPaletteMode = bMenuPaletteMode;
+    pThis->m_nPaletteRows = nPaletteRows;
 }
 
 // Retail RVA 0x175f80 (mfc140u; resolved through the mfc140u export table -- it is
@@ -987,7 +946,7 @@ extern "C" void MS_ABI impl__SetMenuPaletteMode_CMFCToolBarMenuButton__QEAAXHH_Z
 extern "C" void MS_ABI impl__SetRadio_CMFCToolBarMenuButton__UEAAXXZ(CMFCToolBarMenuButton* pThis)
 {
     if (pThis == nullptr) return;
-    MbAt<BOOL>(pThis, kMbIsRadio) = TRUE;
+    pThis->m_bIsRadio = TRUE;
     if (pThis->m_pWndParent != nullptr) {
         CRect rectImage(0, 0, 0, 0);
         impl__GetImageRect_CMFCToolBarMenuButton__QEAAXAEAVCRect___Z(pThis, &rectImage);
@@ -999,19 +958,50 @@ extern "C" void MS_ABI impl__SetRadio_CMFCToolBarMenuButton__UEAAXXZ(CMFCToolBar
 // Retail RVA 0x175f10 (mfc140u; slot 64 of the retail CMFCToolBarMenuButton
 // vftable), transcribed:
 bool CMFCToolBarMenuButton::IsMenuPaletteMode() const {
-    return MbGet<BOOL>(this, kMbMenuPaletteMode) != FALSE;
+    return m_bMenuPaletteMode != FALSE;
 }
 UINT CMFCToolBarMenuButton::GetTearOff() const {
-    return MbGet<UINT>(this, kMbTearOffBarID);
+    return m_uiTearOffBarID;
 }
 void CMFCToolBarMenuButton::SetTearOff(UINT id) {
     const UINT oldID = GetTearOff();
     if (oldID == id) return;
     openmfc::detail::RetainTearOffID(oldID, false);
-    MbAt<UINT>(this, kMbTearOffBarID) = id;
+    m_uiTearOffBarID = id;
     openmfc::detail::RetainTearOffID(id, true);
 }
 // Symbol: ?SetTearOff@CMFCToolBarMenuButton@@UEAAXI@Z
 extern "C" void MS_ABI impl__SetTearOff_CMFCToolBarMenuButton__UEAAXI_Z(CMFCToolBarMenuButton* button, UINT id) {
     if (button) button->CMFCToolBarMenuButton::SetTearOff(id);
+}
+
+BOOL CMFCToolBarMenuButton::OnClick(CWnd* parent, BOOL delay) {
+    return impl__OnClick_CMFCToolBarMenuButton__UEAAHPEAVCWnd__H_Z(this, parent, delay);
+}
+void CMFCToolBarMenuButton::OnChangeParentWnd(CWnd* parent) {
+    impl__OnChangeParentWnd_CMFCToolBarMenuButton__UEAAXPEAVCWnd___Z(this, parent);
+}
+void CMFCToolBarMenuButton::OnCancelMode() {
+    impl__OnCancelMode_CMFCToolBarMenuButton__UEAAXXZ(this);
+}
+int CMFCToolBarMenuButton::OnDrawOnCustomizeList(CDC* dc, const CRect& bounds, BOOL selected) {
+    return impl__OnDrawOnCustomizeList_CMFCToolBarMenuButton__UEAAHPEAVCDC__AEBVCRect__H_Z(this, dc, &bounds, selected);
+}
+CMFCPopupMenu* CMFCToolBarMenuButton::CreatePopupMenu() {
+    return new CMFCPopupMenu;
+}
+BOOL CMFCToolBarMenuButton::OnBeforeDrag() const {
+    return impl__OnBeforeDrag_CMFCToolBarMenuButton__UEBAHXZ(this);
+}
+void CMFCToolBarMenuButton::SaveBarState() {
+    impl__SaveBarState_CMFCToolBarMenuButton__UEAAXXZ(this);
+}
+void CMFCToolBarMenuButton::SetRadio() {
+    impl__SetRadio_CMFCToolBarMenuButton__UEAAXXZ(this);
+}
+void CMFCToolBarMenuButton::ResetImageToDefault() {
+    impl__ResetImageToDefault_CMFCToolBarMenuButton__UEAAXXZ(this);
+}
+BOOL CMFCToolBarMenuButton::SetACCData(CWnd* parent, CAccessibilityData& data) {
+    return impl__SetACCData_CMFCToolBarMenuButton__UEAAHPEAVCWnd__AEAVCAccessibilityData___Z(this, parent, &data);
 }

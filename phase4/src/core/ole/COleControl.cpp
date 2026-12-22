@@ -1083,15 +1083,12 @@ extern "C" void MS_ABI impl__DoSuperclassPaint_COleControl__QEAAXPEAVCDC__AEBVCR
     // superclass WNDPROC.
     (void)pDC;
 }
+// The private window class and its 0xf0-byte allocation live in CControlFrameWnd.cpp.
+CWnd* OpenMfcCreateControlFrame(COleControl* control);
 // Symbol: ?CreateFrameWindow@COleControl@@MEAAPEAVCControlFrameWnd@@XZ
 extern "C" void* MS_ABI impl__CreateFrameWindow_COleControl__MEAAPEAVCControlFrameWnd__XZ(COleControl* pThis)
 {
-    // Retail mfc140u RVA 0x1e0f80.
-    wchar_t title[256];
-    impl__GetUserType_COleControl__IEAAXPEA_W_Z(pThis, title);
-    void* frame = impl___2_YAPEAX_K_Z(0xf0);
-    if (frame) frame = impl___0CControlFrameWnd__QEAA_PEAVCOleControl___Z(frame, pThis);
-    return CtlVirt<BOOL (MS_ABI*)(void*, const wchar_t*)>(frame, 0x2d8)(frame, title) ? frame : nullptr;
+    return OpenMfcCreateControlFrame(pThis);
 }
 // Symbol: ?CreateControlWindow@COleControl@@MEAAHPEAUHWND__@@AEBVCRect@@PEBUtagRECT@@@Z
 extern "C" int MS_ABI impl__CreateControlWindow_COleControl__MEAAHPEAUHWND____AEBVCRect__PEBUtagRECT___Z(COleControl* pThis, HWND parent, const CRect& pos, const RECT* clip)
@@ -2366,13 +2363,16 @@ BOOL COleControl::CreateControl(REFCLSID clsid, const wchar_t* lpszWindowName,
                                  UINT nID, CFile* pPersist, BOOL bStorage, BSTR bstrLicKey) {
     if (!pParentWnd) return FALSE;
 
+    if (!pParentWnd->InitControlContainer(FALSE)) return FALSE;
     COleControlContainer* container = pParentWnd->GetControlContainer();
-    if (!container) {
-        if (!pParentWnd->CreateControlContainer(&container) || !container) return FALSE;
-    }
 
-    COleControlSite* site=nullptr;
-    if(!impl__CreateControl_COleControlContainer__QEAAHPEAVCWnd__AEBU_GUID__PEB_WKAEBUtagRECT__IPEAVCFile__HPEA_WPEAPEAVCOleControlSite___Z(container,this,&clsid,lpszWindowName,dwStyle,&rect,nID,pPersist,bStorage,bstrLicKey,&site))return FALSE;
+    COleControlSite* site = container->CreateSite(container);
+    if (!site) return FALSE;
+
+    if (FAILED(site->CreateControl(this, clsid, lpszWindowName, dwStyle, rect, nID, pPersist, bStorage, bstrLicKey))) {
+        container->DeleteSite(site);
+        return FALSE;
+    }
 
     if (OleControlState* state = GetOleControlState(this, true)) {
         state->container = container;

@@ -1,92 +1,101 @@
-// CEnumConnPoints — OpenMFC implementation.
-// Sources: manual_small_stub_implementations.cpp
-
-#include "detail/ManualSmallStubImplementationsSupport.h"
-#include "detail/InterfaceMapsSupport.h"
+// IEnumConnectionPoints shares CEnumArray's native IEnumVOID interface.
+#define OPENMFC_APPCORE_IMPL
 #include "openmfc/afxole.h"
-#include <new>
+#include "detail/InterfaceMapsSupport.h"
 #include <cstring>
-extern "C" void* MS_ABI impl___2_YAPEAX_K_Z(size_t);
-extern "C" void MS_ABI impl___3_YAXPEAX_Z(void*);
+#include <new>
+
+extern "C" void MS_ABI impl__AfxThrowMemoryException__YAXXZ();
 
 namespace {
-const AFX_INTERFACEMAP* AFXAPI CEnumConnPointsBaseMap() {
-    return impl__GetThisInterfaceMap_CCmdTarget__KAPEBUAFX_INTERFACEMAP__XZ();
-}
-const AFX_INTERFACEMAP_ENTRY kCEnumConnPointsMapEntries[] = {
-    {&IID_IEnumConnectionPoints, 0x68},
-    {nullptr, static_cast<size_t>(-1)},
+const AFX_INTERFACEMAP_ENTRY entries[] = {
+    {&IID_IEnumConnectionPoints, offsetof(CEnumArray, m_xEnumVOID)},
+    {nullptr, SIZE_MAX},
 };
-const AFX_INTERFACEMAP kCEnumConnPointsMap = {
-    CEnumConnPointsBaseMap, kCEnumConnPointsMapEntries};
-// Retail constructor 0x24bda0: CEnumArray prefix followed by capacity at +0x70.
-struct NativeConnPoints : CEnumArray {
-    UINT capacity;
-    NativeConnPoints(const void* values,UINT count) : CEnumArray(sizeof(IConnectionPoint*),values,count,TRUE),capacity(0) {}
-    ~NativeConnPoints() override {
-        if (!m_pClonedFrom) {
-            auto** values = static_cast<IConnectionPoint**>(const_cast<void*>(m_pvEnum));
-            for (UINT i=0;i<m_nSize;++i) if(values[i]) { values[i]->Release(); values[i]=nullptr; }
-        }
+const AFX_INTERFACEMAP map = {
+    impl__GetThisInterfaceMap_CCmdTarget__KAPEBUAFX_INTERFACEMAP__XZ, entries
+};
+
+class ConnectionPoints final : public CEnumArray {
+public:
+    ConnectionPoints(const void* values, UINT count)
+        : CEnumArray(sizeof(IConnectionPoint*), values, count, TRUE) {}
+
+    ~ConnectionPoints() override {
+        for (UINT i = 0; i < m_nSize; ++i)
+            if (Points()[i]) Points()[i]->Release();
     }
-    const AFX_INTERFACEMAP* GetInterfaceMap() const override { return &kCEnumConnPointsMap; }
-    BOOL OnNext(void* out) override {
-        if (!CEnumArray::OnNext(out)) return FALSE;
-        (*static_cast<IConnectionPoint**>(out))->AddRef();
+
+    const AFX_INTERFACEMAP* GetInterfaceMap() const override { return &map; }
+
+    void Add(IConnectionPoint* point) {
+        if (m_nSize >= capacity) {
+            if (m_nSize > UINT_MAX - 2) impl__AfxThrowMemoryException__YAXXZ();
+            auto** values = new IConnectionPoint*[m_nSize + 2];
+            if (m_nSize) std::memcpy(values, m_pvEnum, m_nSize * sizeof(*values));
+            if (m_bNeedFree) delete[] Points();
+            m_pvEnum = values;
+            capacity = m_nSize + 2;
+            m_bNeedFree = TRUE;
+        }
+        Points()[m_nSize++] = point;
+        point->AddRef();
+    }
+
+    BOOL OnNext(void* output) override {
+        if (!output || !CEnumArray::OnNext(output)) return FALSE;
+        if (auto* point = *static_cast<IConnectionPoint**>(output)) point->AddRef();
         return TRUE;
     }
+
+    CEnumArray* OnClone() override {
+        // Appending a connection can reallocate the source's array. Keep
+        // the clone's enumeration stable even when that happens.
+        auto* copy = new ConnectionPoints(nullptr, 0);
+        try {
+            for (UINT i = 0; i < m_nSize; ++i) copy->Add(Points()[i]);
+        } catch (...) {
+            delete copy;
+            throw;
+        }
+        copy->m_nCurPos = m_nCurPos;
+        return copy;
+    }
+
+    UINT capacity = 0;
+
+private:
+    IConnectionPoint** Points() {
+        return static_cast<IConnectionPoint**>(const_cast<void*>(m_pvEnum));
+    }
 };
-static_assert(sizeof(NativeConnPoints)==0x78,"retail CEnumConnPoints size");
-static_assert(offsetof(NativeConnPoints,capacity)==0x70,"retail growth capacity");
-}  // namespace
+static_assert(offsetof(ConnectionPoints, capacity) == 0x70 && sizeof(ConnectionPoints) == 0x78);
+}
 
 // Symbol: ??0CEnumConnPoints@@QEAA@PEBXI@Z
-// Retail mfc140u RVA 0x24bda0.
-extern "C" void* MS_ABI impl___0CEnumConnPoints__QEAA_PEBXI_Z(void* self, const void* values, unsigned int count) {
-    return new(self) NativeConnPoints(values,count);
+extern "C" void* MS_ABI impl___0CEnumConnPoints__QEAA_PEBXI_Z(
+    void* self, const void* values, UINT count) {
+    return new (self) ConnectionPoints(values, count);
 }
 // Symbol: ??1CEnumConnPoints@@UEAA@XZ
-// Retail mfc140u RVA 0x24be30.
-extern "C" void MS_ABI impl___1CEnumConnPoints__UEAA_XZ(void* self) {
-    static_cast<NativeConnPoints*>(self)->NativeConnPoints::~NativeConnPoints();
+extern "C" void MS_ABI impl___1CEnumConnPoints__UEAA_XZ(ConnectionPoints* self) {
+    if (self) self->~ConnectionPoints();
 }
 // Symbol: ?AddConnPoint@CEnumConnPoints@@QEAAXPEAUIConnectionPoint@@@Z
-// Retail mfc140u RVA 0x24be90.
-extern "C" void MS_ABI impl__AddConnPoint_CEnumConnPoints__QEAAXPEAUIConnectionPoint___Z(void* self, void* point) {
-    auto* owner=static_cast<NativeConnPoints*>(self);
-    if(owner->m_nSize==owner->capacity) {
-        UINT capacity=owner->m_nSize+2;
-        auto** values=static_cast<IConnectionPoint**>(impl___2_YAPEAX_K_Z(static_cast<size_t>(capacity)*sizeof(IConnectionPoint*)));
-        if(owner->m_nSize)std::memcpy(values,owner->m_pvEnum,owner->m_nSize*sizeof(IConnectionPoint*));
-        impl___3_YAXPEAX_Z(const_cast<void*>(owner->m_pvEnum));
-        owner->m_pvEnum=values;owner->capacity=capacity;
-    }
-    auto** values=static_cast<IConnectionPoint**>(const_cast<void*>(owner->m_pvEnum));
-    values[owner->m_nSize]=static_cast<IConnectionPoint*>(point);
-    static_cast<IConnectionPoint*>(point)->AddRef();
-    // Retail RVA 0x24bf4e publishes the point only after AddRef returns.
-    ++owner->m_nSize;
+extern "C" void MS_ABI impl__AddConnPoint_CEnumConnPoints__QEAAXPEAUIConnectionPoint___Z(
+    ConnectionPoints* self, IConnectionPoint* point) {
+    if (self && point) self->Add(point);
 }
 // Symbol: ?OnNext@CEnumConnPoints@@MEAAHPEAX@Z
-// Retail mfc140u RVA 0x236bf0.
-extern "C" int MS_ABI impl__OnNext_CEnumConnPoints__MEAAHPEAX_Z(void* self, void* out) {
-    return static_cast<NativeConnPoints*>(self)->NativeConnPoints::OnNext(out);
+extern "C" BOOL MS_ABI impl__OnNext_CEnumConnPoints__MEAAHPEAX_Z(ConnectionPoints* self, void* output) {
+    return self && self->OnNext(output);
 }
-// Retail GetThisInterfaceMap (mfc140 ANSI twin) at RVA 0x24a860 returns the map at RVA
-// 0x32a148; its entries at RVA 0x346f88 contain IID_IEnumConnectionPoints at offset
-// 0x68 and the null/SIZE_MAX terminator. The virtual getter at RVA 0x24bd90 (mfc140u)
-// returns the map at RVA 0x32c308 with the same entry shape at RVA 0x34dc78. The
-// mfc140u static accessor has no resolved RVA, so both accessors return this local
-// equivalent rather than cross-TU generated map data.
 // Symbol: ?GetThisInterfaceMap@CEnumConnPoints@@KAPEBUAFX_INTERFACEMAP@@XZ
 extern "C" const AFX_INTERFACEMAP* MS_ABI impl__GetThisInterfaceMap_CEnumConnPoints__KAPEBUAFX_INTERFACEMAP__XZ() {
-    return &kCEnumConnPointsMap;
+    return &map;
 }
-// The instance accessor has no resolved retail RVA; the disassembled virtual getter above
-// returns the class map, so this accessor returns the same map as the static accessor.
 // Symbol: ?GetInterfaceMap@CEnumConnPoints@@MEBAPEBUAFX_INTERFACEMAP@@XZ
 extern "C" const AFX_INTERFACEMAP* MS_ABI impl__GetInterfaceMap_CEnumConnPoints__MEBAPEBUAFX_INTERFACEMAP__XZ(
-    const void* pThis) {
-    (void)pThis;
-    return &kCEnumConnPointsMap;
+    const ConnectionPoints* self) {
+    return &map;
 }

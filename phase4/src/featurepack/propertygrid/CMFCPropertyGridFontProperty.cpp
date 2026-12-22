@@ -35,11 +35,11 @@ inline FontPropertyTail* FontTail(void* pThis) {
     return reinterpret_cast<FontPropertyTail*>(static_cast<unsigned char*>(pThis) + 0x160);
 }
 
-// m_pWndList (+0x118): the owner the CMFCPropertyGridProperty side table records.
+// m_pWndList (+0x118): the owner the PropertyGridPropertyState side table records.
 inline CWnd* OwnerListOf(void* pThis) {
-    const CMFCPropertyGridProperty* state =
+    const PropertyGridPropertyState* state =
         FindPropertyGridPropertyState(static_cast<CMFCPropertyGridProperty*>(pThis));
-    return state ? reinterpret_cast<CWnd*>(state->m_pWndList) : nullptr;
+    return state ? reinterpret_cast<CWnd*>(state->owner) : nullptr;
 }
 
 // CFontDialog::m_cf.rgbColors: OpenMFC's CFontDialog keeps the colour that
@@ -90,6 +90,7 @@ extern "C" void* MS_ABI impl___0CMFCPropertyGridFontProperty__QEAA_AEBV__CString
         static_cast<CMFCPropertyGridProperty*>(pThis), name, &faceName, text,
         static_cast<DWORD_PTR>(data), nullptr, nullptr, nullptr);
 
+    EnsurePropertyGridPropertyState(static_cast<CMFCPropertyGridProperty*>(pThis)).kind = PropertyGridKind::Font;
     FontPropertyTail* tail = FontTail(pThis);
     std::memcpy(&tail->m_lf, lf, sizeof(*lf));
     std::memcpy(&tail->m_lfOrig, lf, sizeof(*lf));
@@ -118,7 +119,7 @@ extern "C" void MS_ABI impl___1CMFCPropertyGridFontProperty__UEAA_XZ(void* pThis
 //     else
 //         str = m_lf.lfFaceName;                                       // SetString(psz, wcslen(psz))
 //     return str;                                                      // ~CWindowDC 0x2a3ce0
-// m_pWndList is the owner recorded in the CMFCPropertyGridProperty side table
+// m_pWndList is the owner recorded in the PropertyGridPropertyState side table
 // (NULL -> CWindowDC(NULL), the screen DC, exactly as retail with no list).
 // `%Ts` is the TCHAR string conversion; in this Unicode build it is `%ls`.
 extern "C" CString* MS_ABI impl__FormatProperty_CMFCPropertyGridFontProperty__UEAA_AV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL__XZ(
@@ -156,17 +157,6 @@ extern "C" CString* MS_ABI impl__FormatProperty_CMFCPropertyGridFontProperty__UE
 //     (m_pWndInPlace != NULL ? m_pWndInPlace : m_pWndList)->SetFocus();   // 0x2a9b60
 //     m_bButtonIsDown = FALSE;  Redraw();
 //     // ~CFontDialog
-// Model substitutions: m_pWndList is the side table's owner; OpenMFC never
-// creates an in-place edit window, so m_pWndInPlace is NULL; dlg.m_cf.rgbColors
-// is OpenMFC CFontDialog's m_clrResult (what its DoModal seeds CHOOSEFONT from
-// and reads back into).  DEVIATIONS: (1) m_bButtonIsDown (+0x64) has no
-// OpenMFC home and is not stored.  (2) FormatProperty is called directly on this
-// class's thunk: objects built by the ctor above carry the OpenMFC base vptr,
-// so a virtual call would reach the base formatter.  (3) m_varValue is
-// protected in OpenMFC's differently laid-out base, so it is assigned through
-// the base SetValue thunk (which also refreshes the grid and the modified flag,
-// as CMFCPropertyGridColorProperty::SetColor in this directory does).
-// (4) SetFocus is skipped when there is no owner (retail would call it on NULL).
 // The dialog is built and torn down through exported thunks (the
 // core/view/CRichEditView.cpp pattern; CFontDialog adds no non-trivial members).
 extern "C" void MS_ABI impl__OnClickButton_CMFCPropertyGridFontProperty__UEAAXVCPoint___Z(
@@ -204,7 +194,9 @@ extern "C" void MS_ABI impl__OnClickButton_CMFCPropertyGridFontProperty__UEAAXVC
         }
         pStrFont->~CString();
     }
-    if (pWndList != nullptr) impl__SetFocus_CWnd__QEAAPEAV1_XZ(pWndList);
+    const auto* item = FindPropertyGridPropertyState(pProp);
+    if (item && item->edit) ::SetFocus(item->edit->m_hWnd);
+    else if (pWndList != nullptr) impl__SetFocus_CWnd__QEAAPEAV1_XZ(pWndList);
     impl__Redraw_CMFCPropertyGridProperty__QEAAXXZ(pProp);
     impl___1CDialog__UEAA_XZ(pDlg);
 }

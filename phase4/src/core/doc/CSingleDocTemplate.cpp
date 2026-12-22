@@ -11,14 +11,12 @@ extern "C" void MS_ABI impl___0CSingleDocTemplate__QEAA_IPEAUCRuntimeClass__00_Z
     CSingleDocTemplate* pThis, unsigned int nIDResource,
     CRuntimeClass* pDocClass, CRuntimeClass* pFrameClass, CRuntimeClass* pViewClass)
 {
-    impl___0CDocTemplate__QEAA_IPEAUCRuntimeClass__00_Z(
-        pThis, nIDResource, pDocClass, pFrameClass, pViewClass);
-    pThis->m_pOnlyDoc = nullptr;
+    if (pThis) new (pThis) CSingleDocTemplate(nIDResource, pDocClass, pFrameClass, pViewClass);
 }
 // Destructor
 // Symbol: ??1CSingleDocTemplate@@UEAA@XZ
 extern "C" void MS_ABI impl___1CSingleDocTemplate__UEAA_XZ(CSingleDocTemplate* pThis) {
-    impl___1CDocTemplate__UEAA_XZ(pThis);
+    if (pThis) pThis->CSingleDocTemplate::~CSingleDocTemplate();
 }
 // OpenDocumentFile (CSingleDocTemplate override)
 // Symbol: ?OpenDocumentFile@CSingleDocTemplate@@UEAAPEAVCDocument@@PEB_WH@Z
@@ -77,7 +75,6 @@ extern "C" void MS_ABI impl__AddDocument_CSingleDocTemplate__UEAAXPEAVCDocument_
 {
     if (!pThis || !pDoc) return;
 
-    pThis->m_pOnlyDoc = pDoc;
     impl__AddDocument_CDocTemplate__UEAAXPEAVCDocument___Z(pThis, pDoc);
 }
 // RemoveDocument (CSingleDocTemplate override)
@@ -87,9 +84,6 @@ extern "C" void MS_ABI impl__RemoveDocument_CSingleDocTemplate__UEAAXPEAVCDocume
 {
     if (!pThis || !pDoc) return;
 
-    if (pThis->m_pOnlyDoc == pDoc) {
-        pThis->m_pOnlyDoc = nullptr;
-    }
     impl__RemoveDocument_CDocTemplate__UEAAXPEAVCDocument___Z(pThis, pDoc);
 }
 // Symbol: ?GetFirstDocPosition@CSingleDocTemplate@@UEBAPEAU__POSITION@@XZ
@@ -114,16 +108,23 @@ extern "C" void MS_ABI impl__SetDefaultTitle_CSingleDocTemplate__UEAAXPEAVCDocum
 extern "C" CRuntimeClass* MS_ABI impl__GetRuntimeClass_CSingleDocTemplate__UEBAPEAUCRuntimeClass__XZ(const CSingleDocTemplate*) { return &CSingleDocTemplate::classCSingleDocTemplate; }
 // Symbol: ?GetThisClass@CSingleDocTemplate@@SAPEAUCRuntimeClass@@XZ
 extern "C" CRuntimeClass* MS_ABI impl__GetThisClass_CSingleDocTemplate__SAPEAUCRuntimeClass__XZ() { return &CSingleDocTemplate::classCSingleDocTemplate; }
-CSingleDocTemplate::CSingleDocTemplate() { impl___0CSingleDocTemplate__QEAA_XZ(this); }
-CSingleDocTemplate::CSingleDocTemplate(unsigned int nIDResource, CRuntimeClass* pDocClass,
-                                       CRuntimeClass* pFrameClass, CRuntimeClass* pViewClass) {
-    impl___0CSingleDocTemplate__QEAA_IPEAUCRuntimeClass__00_Z(
-        this, nIDResource, pDocClass, pFrameClass, pViewClass);
+static_assert(sizeof(CSingleDocTemplate) == 0xf8);
+CSingleDocTemplate::CSingleDocTemplate() : CSingleDocTemplate(0, nullptr, nullptr, nullptr) {}
+CSingleDocTemplate::CSingleDocTemplate(UINT id, CRuntimeClass* docClass, CRuntimeClass* frameClass,
+                                       CRuntimeClass* viewClass)
+    : CDocTemplate(id, docClass, frameClass, viewClass) {
+    g_templateExtraStates[this].single = this;
 }
-CSingleDocTemplate::~CSingleDocTemplate() { impl___1CSingleDocTemplate__UEAA_XZ(this); }
+CSingleDocTemplate::~CSingleDocTemplate() {
+    if (m_pOnlyDoc) m_pOnlyDoc->m_pDocTemplate = nullptr;
+}
 CDocument* CSingleDocTemplate::OpenDocumentFile(const wchar_t* lpszPathName, int bMakeVisible) { return impl__OpenDocumentFile_CSingleDocTemplate__UEAAPEAVCDocument__PEB_WH_Z(this, lpszPathName, bMakeVisible); }
 void CSingleDocTemplate::AddDocument(CDocument* pDoc) { impl__AddDocument_CSingleDocTemplate__UEAAXPEAVCDocument___Z(this, pDoc); }
 void CSingleDocTemplate::RemoveDocument(CDocument* pDoc) { impl__RemoveDocument_CSingleDocTemplate__UEAAXPEAVCDocument___Z(this, pDoc); }
 void* CSingleDocTemplate::GetFirstDocPosition() const { return impl__GetFirstDocPosition_CSingleDocTemplate__UEBAPEAU__POSITION__XZ(this); }
 CDocument* CSingleDocTemplate::GetNextDoc(void*& rPos) const { return impl__GetNextDoc_CSingleDocTemplate__UEBAPEAVCDocument__AEAPEAU__POSITION___Z(this, rPos); }
 void CSingleDocTemplate::SetDefaultTitle(CDocument* pDoc) { impl__SetDefaultTitle_CSingleDocTemplate__UEAAXPEAVCDocument___Z(this, pDoc); }
+
+CDocument* CSingleDocTemplate::OpenDocumentFile(LPCWSTR path, BOOL addToMRU, BOOL visible) {
+    return CDocTemplate::OpenDocumentFile(path, addToMRU, visible);
+}

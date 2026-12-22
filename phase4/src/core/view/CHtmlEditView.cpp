@@ -1,50 +1,10 @@
-// CHtmlEditView — OpenMFC implementation.
-// Sources: manual_small_stub_implementations.cpp
-//
-// ---------------------------------------------------------------------------
-// Retail layout (mfc140u, read from the disassembly cited on each body below):
-//   class CHtmlEditView : public CHtmlView, public CHtmlEditCtrlBase<CHtmlEditView>
-//   (afxhtml.h:1668).  CHtmlEditCtrlBase is an empty mix-in: CreateObject
-//   (RVA 0x27e790) allocates 0x250 bytes == retail sizeof(CHtmlView), and the
-//   bodies that call the mix-in's inlined helpers compute
-//   `lea 0x250(%rcx); neg; sbb; and %rcx` -- the null-preserving cast of the
-//   mix-in subobject back to CHtmlEditView*, which is `this` for any non-null
-//   object.  CHtmlEditView adds no data members of its own.
-//
-//   Retail reads CHtmlView::m_pBrowserApp at +0x248.  OpenMFC's CHtmlView
-//   (include/openmfc/afxwin.h) keeps the browser in `IWebBrowser2* m_pBrowser`
-//   at +0xf8 instead, and that is the member OpenMFC's CHtmlView::Create fills
-//   (core/view/CHtmlView.cpp documents the m_pBrowser == m_pBrowserApp
-//   convention).  The bodies here follow that convention, pinned below.
-//
-//   Retail CHtmlEditView vftable, RVA 0x333568 (mfc140u), 154 slots; the ones
-//   dispatched from this file were read out of that table:
-//     slot 128 (+0x400) OnNavigateComplete2  -> 0x27e060
-//     slot 151 (+0x4b8) GetStartDocument     -> 0x27db70
-//     slot 152 (+0x4c0) GetDHtmlCommandMapping -> 0x27e110
-//     slot 153 (+0x4c8) ExecHandler          -> 0x71e0
-//
-// Virtual dispatch.  OpenMFC has no C++ CHtmlEditView class and no MSVC-shaped
-// CHtmlEditView vftable.  An object whose vptr points into a CLIENT image was
-// built from a class compiled against the real MFC headers (the usual case: an
-// AppWizard CMyView : public CHtmlEditView), so its vftable has retail's layout
-// and retail's slot numbers are exact -- such objects are dispatched through the
-// slot, as retail does.  An object whose vptr points into THIS image was built
-// by OpenMFC (our CreateObject, which leaves OpenMFC's Itanium CHtmlView vptr
-// in place); for it retail's slot numbers mean something else, so the retail
-// CHtmlEditView body of that slot is called directly instead (DEVIATION: no
-// override can exist for such an object, so the result is the same).  This is
-// the IsOwnObject test core/frame/CFrameImpl.cpp and core/dialog/CDialogImpl.cpp
-// use.
-// ---------------------------------------------------------------------------
-
-#include "detail/ManualSmallStubImplementationsSupport.h"
+// HTML editing uses the hosted browser document and its IOleCommandTarget.
+#define OPENMFC_APPCORE_IMPL
+#include "detail/ViewrichSupport.h"
 #include <mshtml.h>
 #include <docobj.h>
 
 // Thunks defined elsewhere in the tree (definitions verified by grep).
-extern "C" void MS_ABI impl___1CHtmlView__UEAA_XZ(CHtmlView* pThis);
-extern "C" void* MS_ABI impl___0CHtmlView__IEAA_XZ(CHtmlView* pThis);                               // core/view/CHtmlView.cpp
 extern "C" int MS_ABI impl__Create_CHtmlView__UEAAHPEB_W0KAEBUtagRECT__PEAVCWnd__IPEAUCCreateContext___Z(
     CHtmlView* pThis, const wchar_t* lpszClassName, const wchar_t* lpszWindowName,
     unsigned long dwStyle, const RECT& rect, CWnd* pParentWnd, unsigned int nID,
@@ -56,7 +16,6 @@ extern "C" void MS_ABI impl__Navigate_CHtmlView__QEAAXPEB_WK00PEAXK_Z(
 extern "C" int MS_ABI impl__OnCmdMsg_CView__UEAAHIHPEAXPEAUAFX_CMDHANDLERINFO___Z(
     CView* pThis, unsigned int nID, int nCode, void* pExtra, AFX_CMDHANDLERINFO* pHandlerInfo);      // core/view/CView.cpp
 extern "C" __int64 MS_ABI impl__Default_CWnd__IEAA_JXZ(CWnd* pThis);                                // core/window/Thunks.cpp
-extern "C" void* MS_ABI impl___2_YAPEAX_K_Z(std::size_t size);                                      // detail/MemcoreSupport.cpp
 extern "C" void MS_ABI impl__AfxThrowMemoryException__YAXXZ();                                      // detail/MfcExceptionsSupport.cpp
 extern "C" void MS_ABI impl__Enable_CCmdUI__UEAAXH_Z(CCmdUI* pThis, int enable);                    // core/cmdui/CCmdUI.cpp
 extern "C" void MS_ABI impl__SetCheck_CCmdUI__UEAAXH_Z(CCmdUI* pThis, int nCheck);                  // core/cmdui/CCmdUI.cpp
@@ -71,15 +30,41 @@ extern "C" int MS_ABI impl__GetDHtmlDocument_CHtmlEditView__QEBAHPEAPEAUIHTMLDoc
 extern "C" const wchar_t* MS_ABI impl__GetStartDocument_CHtmlEditView__UEAAPEB_WXZ(void* pThis);
 
 // The linker-provided base of this DLL's own image (IsOwnObject).
+extern "C" int MS_ABI impl__OnCmdMsg_CHtmlEditView__UEAAHIHPEAXPEAUAFX_CMDHANDLERINFO___Z(
+    void*, UINT, int, void*, AFX_CMDHANDLERINFO*);
+extern "C" void MS_ABI impl__OnNavigateComplete2_CHtmlEditView__UEAAXPEB_W_Z(void*, LPCWSTR);
+extern "C" int MS_ABI impl__Create_CHtmlEditView__UEAAHPEB_W0KAEBUtagRECT__PEAVCWnd__IPEAUCCreateContext___Z(
+    void*, LPCWSTR, LPCWSTR, DWORD, const RECT*, CWnd*, UINT, CCreateContext*);
+extern "C" const AFX_MSGMAP* MS_ABI impl__GetThisMessageMap_CHtmlEditView__KAPEBUAFX_MSGMAP__XZ();
+extern CRuntimeClass classCHtmlEditView;
+
+class CHtmlEditView : public CHtmlView {
+public:
+    CRuntimeClass* GetRuntimeClass() const override { return &classCHtmlEditView; }
+    const AFX_MSGMAP* GetMessageMap() const override {
+        return impl__GetThisMessageMap_CHtmlEditView__KAPEBUAFX_MSGMAP__XZ();
+    }
+    BOOL Create(LPCWSTR cls, LPCWSTR title, DWORD style, const RECT& rect, CWnd* parent,
+                UINT id, CCreateContext* context) override {
+        return impl__Create_CHtmlEditView__UEAAHPEB_W0KAEBUtagRECT__PEAVCWnd__IPEAUCCreateContext___Z(
+            this, cls, title, style, &rect, parent, id, context);
+    }
+    BOOL OnCmdMsg(UINT id, int code, void* extra, AFX_CMDHANDLERINFO* info) override {
+        return impl__OnCmdMsg_CHtmlEditView__UEAAHIHPEAXPEAUAFX_CMDHANDLERINFO___Z(this, id, code, extra, info);
+    }
+    void OnNavigateComplete2(LPCWSTR url) override {
+        impl__OnNavigateComplete2_CHtmlEditView__UEAAXPEB_W_Z(this, url);
+    }
+    BOOL OnPreparePrinting(void*) override { return TRUE; }
+};
+static_assert(sizeof(CHtmlEditView) == 0x250);
+
 extern "C" IMAGE_DOS_HEADER __ImageBase;
 
 namespace {
 
-static_assert(offsetof(CHtmlView, m_pBrowser) == 0xf8,
-              "OpenMFC CHtmlView::m_pBrowser (stands in for retail m_pBrowserApp at +0x248)");
 static_assert(sizeof(CHtmlView) == 0x250, "retail CreateObject allocates 0x250 == sizeof(CHtmlView)");
 
-constexpr std::size_t kSizeofCHtmlEditView = 0x250;   // `mov $0x250,%ecx` in CreateObject (RVA 0x27e790)
 
 // Retail vftable slots (CHtmlEditView vftable RVA 0x333568, mfc140u).
 constexpr int kSlotGetStartDocument       = 0x4b8 / 8;   // 151
@@ -190,22 +175,13 @@ IOleCommandTarget* QueryCommandTarget(IHTMLDocument2* pDoc) {
 
 } // namespace
 
-// Retail ??0CHtmlEditView (RVA 0x27db90, mfc140u):
-//     CHtmlView::CHtmlView(this);  this->vfptr = CHtmlEditView::`vftable' (0x180333568);  return this;
-// DEVIATION: OpenMFC has no MSVC-shaped CHtmlEditView vftable, so the vptr the
-// CHtmlView constructor stored (OpenMFC's own) is left in place.  A client
-// derived class overwrites it with its own vftable right after this returns.
 // Symbol: ??0CHtmlEditView@@QEAA@XZ
 extern "C" void* MS_ABI impl___0CHtmlEditView__QEAA_XZ(void* pThis) {
-    impl___0CHtmlView__IEAA_XZ(static_cast<CHtmlView*>(pThis));
-    return pThis;
+    return ::new (pThis) CHtmlEditView();
 }
-// Retail ??1CHtmlEditView (RVA 0x27dc10, mfc140u):
-//     this->vfptr = CHtmlEditView::`vftable';  jmp CHtmlView::~CHtmlView (0x27ab20)
-// The qualified base-destructor thunk installs its own vfptr before cleanup.
 // Symbol: ??1CHtmlEditView@@UEAA@XZ
 extern "C" void MS_ABI impl___1CHtmlEditView__UEAA_XZ(void* pThis) {
-    impl___1CHtmlView__UEAA_XZ(static_cast<CHtmlView*>(pThis));
+    static_cast<CHtmlEditView*>(pThis)->CHtmlEditView::~CHtmlEditView();
 }
 // Retail Create (RVA 0x27dc20, mfc140u):
 //     if (!CHtmlView::Create(lpszClassName, lpszWindowName, dwStyle, rect,
@@ -229,15 +205,9 @@ extern "C" int MS_ABI impl__Create_CHtmlEditView__UEAAHPEB_W0KAEBUtagRECT__PEAVC
     return TRUE;
 }
 
-// Retail CreateObject (RVA 0x27e790, mfc140u):
-//     void* p = operator new(0x250);            // call 0x27f0 = ??2@YAPEAX_K@Z
-//     return p ? new(p) CHtmlEditView : NULL;   // call 0x27db90 = ??0CHtmlEditView
 // Symbol: ?CreateObject@CHtmlEditView@@SAPEAVCObject@@XZ
-extern "C" void* MS_ABI impl__CreateObject_CHtmlEditView__SAPEAVCObject__XZ() {
-    void* p = impl___2_YAPEAX_K_Z(kSizeofCHtmlEditView);
-    if (p == nullptr)
-        return nullptr;
-    return impl___0CHtmlEditView__QEAA_XZ(p);
+extern "C" CObject* MS_ABI impl__CreateObject_CHtmlEditView__SAPEAVCObject__XZ() {
+    return new CHtmlEditView();
 }
 
 // Retail ExecHandler: export ordinal 4436 resolves to RVA 0x71e0 (mfc140u), an
@@ -272,8 +242,7 @@ extern "C" unsigned int MS_ABI impl__GetDHtmlCommandMapping_CHtmlEditView__UEAAI
 //         bRet = spDisp->QueryInterface(IID_IHTMLDocument2, (void**)ppDocument) == S_OK;  // `sete`
 //     return bRet;                                 // spDisp released on every path that set it
 // DEVIATION: retail does not null-check m_pBrowserApp (it faults before the
-// browser exists); this returns FALSE instead.  m_pBrowser is OpenMFC's
-// stand-in for m_pBrowserApp (see the file header).
+// browser exists); this returns FALSE if no browser is hosted.
 // Symbol: ?GetDHtmlDocument@CHtmlEditView@@QEBAHPEAPEAUIHTMLDocument2@@@Z
 extern "C" int MS_ABI impl__GetDHtmlDocument_CHtmlEditView__QEBAHPEAPEAUIHTMLDocument2___Z(
     const void* pThis, IHTMLDocument2** ppDocument) {

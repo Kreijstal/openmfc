@@ -51,10 +51,8 @@ namespace openmfc { namespace detail { namespace mfc04msgmap {
 const AFX_MSGMAP* AFXAPI gbm_CMFCHeaderCtrl();
 } } }
 namespace openmfc { namespace detail { namespace mfc04msgmap {
-const AFX_MSGMAP* AFXAPI gbm_CMFCImageEditorDialog();
 } } }
 namespace openmfc { namespace detail { namespace mfc04msgmap {
-const AFX_MSGMAP* AFXAPI gbm_CMFCImagePaintArea();
 } } }
 namespace openmfc { namespace detail { namespace mfc04msgmap {
 const AFX_MSGMAP* AFXAPI gbm_CMFCKeyMapDialog();
@@ -77,10 +75,8 @@ namespace openmfc { namespace detail { namespace mfc04msgmap {
 extern const AFX_MSGMAP classCMFCHeaderCtrl_msgmap;
 } } }
 namespace openmfc { namespace detail { namespace mfc04msgmap {
-extern const AFX_MSGMAP classCMFCImageEditorDialog_msgmap;
 } } }
 namespace openmfc { namespace detail { namespace mfc04msgmap {
-extern const AFX_MSGMAP classCMFCImagePaintArea_msgmap;
 } } }
 namespace openmfc { namespace detail { namespace mfc04msgmap {
 extern const AFX_MSGMAP classCMFCKeyMapDialog_msgmap;

@@ -4,7 +4,6 @@
 #define OPENMFC_APPCORE_IMPL
 
 #include "detail/OlecoreSupport.h"
-#include "detail/OleDialogAbi.h"
 
 // Symbol: ?HandleInComingCall@XMessageFilter@COleMessageFilter@@UEAAKKPEAUHTASK__@@KPEAUtagINTERFACEINFO@@@Z
 // Ordinal: 7564
@@ -41,28 +40,53 @@ extern "C" unsigned long MS_ABI impl__RetryRejectedCall_XMessageFilter_COleMessa
     return pThis->RetryRejectedCall(htaskCallee, dwTickCount, dwRejectType);
 }
 COleMessageFilter::COleMessageFilter()
-    : m_bRegistered(FALSE), m_nBusyCount(0), m_bEnableBusy(TRUE),
-      m_bEnableNotResponding(TRUE), m_bUnblocking(FALSE),
-      m_nRetryReply(10000), m_nBusyReply(2), m_nTimeout(8000) {
-    // Retail constructor 0x261180.
-    openmfc::ole_dialog_abi::Install(this, g_retailVft_COleMessageFilter);
+    : m_nBusyCount(0), m_bEnableBusy(TRUE), m_bEnableNotResponding(TRUE),
+      m_nBusyReply(SERVERCALL_RETRYLATER), m_nRetryReply(0), m_nTimeout(5000) {
+    memset(_olemessagefilter_padding, 0, sizeof(_olemessagefilter_padding));
+    m_xMessageFilter.m_pMessageFilter = this;
 }
 COleMessageFilter::~COleMessageFilter() {
-    openmfc::ole_dialog_abi::Install(this, g_retailVft_COleMessageFilter);
-    Revoke();
-    if (g_pMessageFilter == this) g_pMessageFilter = nullptr;
+    if (g_pMessageFilter == this) {
+        COleMessageFilter::Revoke();
+        g_pMessageFilter = nullptr;
+    } else {
+        Revoke();
+    }
 }
 int COleMessageFilter::Register() {
-    // Retail 0x261280 only marks registration after S_OK.
-    if (CoRegisterMessageFilter(&m_xMessageFilter, nullptr) != S_OK) return FALSE;
-    m_bRegistered = TRUE;
+    if (g_messageFilterAdapter) {
+        CoRegisterMessageFilter(g_previousMessageFilter, nullptr);
+        g_messageFilterAdapter->Release();
+        g_messageFilterAdapter = nullptr;
+        if (g_previousMessageFilter) {
+            g_previousMessageFilter->Release();
+            g_previousMessageFilter = nullptr;
+        }
+    }
+
+    g_messageFilterAdapter = new(std::nothrow) OleMessageFilterAdapter(this);
+    if (!g_messageFilterAdapter) return FALSE;
+    IMessageFilter* oldFilter = nullptr;
+    HRESULT hr = CoRegisterMessageFilter(g_messageFilterAdapter, &oldFilter);
+    if (FAILED(hr)) {
+        g_messageFilterAdapter->Release();
+        g_messageFilterAdapter = nullptr;
+        return FALSE;
+    }
+    g_previousMessageFilter = oldFilter;
     return TRUE;
 }
 void COleMessageFilter::Revoke() {
-    // Retail 0x2612b0.
-    if (m_bRegistered) {
-        CoRegisterMessageFilter(nullptr, nullptr);
-        m_bRegistered = FALSE;
+    IMessageFilter* oldFilter = nullptr;
+    CoRegisterMessageFilter(g_previousMessageFilter, &oldFilter);
+    if (oldFilter) oldFilter->Release();
+    if (g_previousMessageFilter) {
+        g_previousMessageFilter->Release();
+        g_previousMessageFilter = nullptr;
+    }
+    if (g_messageFilterAdapter) {
+        g_messageFilterAdapter->Release();
+        g_messageFilterAdapter = nullptr;
     }
 }
 BOOL COleMessageFilter::EnableBusyDialog(BOOL bEnableBusy) {

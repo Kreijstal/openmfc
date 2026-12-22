@@ -1,18 +1,95 @@
 // CMFCVisualManagerVS2008 — OpenMFC implementation.
 // Sources: manual_small_stub_implementations.cpp
 
+#include "detail/VisualManagerDrawing.h"
 #include "detail/ManualSmallStubImplementationsSupport.h"
-#include "detail/RetailVisualVtables.h"
 
 #include <cstdint>
 #include <cstring>
-#include <uxtheme.h>
 
-// Class state and inheritance follow the retail header. Constructor and
-// destructor exports install the complete primary table; palette helpers read
-// the members updated by OnUpdateSystemColors.
+//=============================================================================
+// Retail decoding notes.
+//
+// Everything below was read out of the retail mfc140.dll shipped with MSVC
+// 14.51.36231 (x64), the ANSI twin of the mfc140u.dll OpenMFC reimplements.
+// Function BODIES are byte-identical between the two images, so control flow,
+// member offsets and constants hold for either; ADDRESSES do not.  Every
+// instruction address quoted in this file is an mfc140 address and is tagged
+// "(mfc140)"; each export's entry is given for both images, the mfc140u one
+// resolved through the export table (ordinal -> EAT) and tagged "(mfc140u)".
+//
+// Class shape.  Retail CMFCVisualManagerVS2008 derives from
+// CMFCVisualManagerVS2005 -> Office2003 -> OfficeXP -> CMFCVisualManager, is
+// 0x338 bytes (CreateObject allocates 0x338; the descriptor in
+// featurepack/visualmanager/RuntimeClasses.cpp carries 824) and adds exactly
+// one member, BOOL m_bOSColors at +0x330 (afxvisualmanagervs2008.h:69; the
+// constructor stores it at 0x1b50a6 (mfc140)).  OpenMFC declares no C++ class
+// for it: the object is OpenMFC's CMFCVisualManagerVS2005 (328 bytes, see
+// include/openmfc/afxmfc.h) placement-constructed at the front of the 0x338
+// block, so +0x330 is free storage this file owns.  Everything else the
+// retail bodies read out of `this` is the Office2003/OfficeXP colour palette
+// at +0x108..+0x2e8, which OpenMFC has no storage for; VS08_Palette() below
+// recomputes the members these bodies need, exactly as
+// CMFCVisualManagerOffice2003.cpp / CMFCVisualManagerOfficeXP.cpp already do
+// for their own classes (their helpers are file-local there, so the few
+// formulas needed here are carried again, each re-read from retail).
+//
+// afxGlobalData.  0x1803ba380 (mfc140) is ?afxGlobalData@@3UAFX_GLOBAL_DATA@@A.
+// OpenMFC exports it as a 720-byte blob (featurepack/CMFC_misc_stubs.cpp) that
+// AFX_GLOBAL_DATA::Initialize / UpdateSysColors (core/runtime/AFX_GLOBAL_DATA.cpp,
+// real transcribed bodies) populate, so this file reads the blob directly
+// behind the same init gate every retail body inlines, at the offsets of the
+// AfxGlobalData transcription in that file: +0x28 clrBtnFace, +0x3c
+// clrBtnDkShadow, +0x48 clrHilite, +0x60 clrBarFace, +0x64 clrBarShadow, +0x74
+// clrBarText, +0x78 clrWindow, +0x80..+0x98 the six caption colours
+// (clrCaptionText, clrActiveCaption, clrInactiveCaption, clrInactiveCaptionText,
+// clrActiveCaptionGradient, clrInactiveCaptionGradient), +0x260 / +0x264 the
+// two high-contrast flags, +0x288 m_nBitsPerPixel.  Of these,
+// +0x28/+0x48/+0x60/+0x64/+0x78/+0x288 carry their own static_assert there;
+// +0x3c/+0x74/+0x80..+0x98/+0x260/+0x264 follow from the
+// member order (with the struct's total size asserted), and every one of them
+// is the offset the retail bodies below actually read.  (Same approach as
+// featurepack/controls/CMFCHeaderCtrl.cpp.)
+//
+// The rich-colour gate.  Nearly every body opens with
+//     if (afxGlobalData.m_nBitsPerPixel (+0x288) > 8 &&
+//         afxGlobalData[+0x264] == 0 && afxGlobalData[+0x260] == 0) ...
+// written here as VS08_RichColorDesktop().
+//
+// Virtual calls on `this`.  OpenMFC cannot dispatch through the retail MSVC
+// vftable of this object (it has none: the vptr left by the VS2005 constructor
+// is OpenMFC's own), so, as in the sibling visual-manager files, each virtual
+// call is replaced by the function the retail CMFCVisualManagerVS2008 vftable
+// (0x18031c0b8, mfc140, installed by the constructor at 0x1b5093) holds in that
+// slot.  Read off that vftable:
+//     +0x060 slot  12  CMFCBaseVisualManager::GetStandardWindowsTheme
+//     +0x138 slot  39  CMFCVisualManagerOfficeXP::GetHighlightedMenuItemTextColor
+//     +0x5c8 slot 185  0xdbf0 (mfc140), `mov $3,%eax; ret` (a folded COMDAT the
+//                      RVA map labels with an unrelated name).  Taken to be
+//                      OfficeXP's inline GetMenuImageMargin() { return 3; }
+//                      (afxvisualmanagerofficexp.h:93): the constant matches and
+//                      both call sites below use the result as a margin
+//                      (OnHighlightRarelyUsedMenuItems doubles it at 0x1b53e5).
+//     +0x630 slot 198  CMFCVisualManagerOffice2003::GetWindowColor
+//     +0x638 slot 199  CMFCVisualManagerVS2005::OnFillHighlightedArea
+//     +0x640 slot 200  CMFCVisualManagerOffice2003::GetBaseThemeColor
+// A client class that overrides one of those virtuals is therefore not
+// honoured here.  GetStandardWindowsTheme's OpenMFC body returns 0
+// (WinXpTheme_NonStandard) because the UxTheme state is unmodelled
+// (CMFCBaseVisualManager.cpp), so the `== 1` (WinXpTheme_Blue) branches below
+// are unreachable in this build; they are transcribed anyway, with the one
+// caveat stated where it applies.
+//
+// m_bOSColors (+0x330).  CMFCVisualManagerVS2008::OnUpdateSystemColors (below)
+// sets it to (m_hThemeExplorerBar (+0x50) != NULL && rich-colour desktop),
+// +0x50 being a UxTheme HTHEME of CMFCBaseVisualManager.  No HTHEME is ever
+// opened in OpenMFC, so every colour update stores 0 there; it is non-zero
+// only if a derived client class stores an HTHEME at +0x50, or writes the
+// (protected) member itself after the last colour update.  The bodies below
+// read the member rather than assume it.
+//=============================================================================
 
-
+// ---- afxGlobalData (featurepack/CMFC_misc_stubs.cpp, core/runtime/AFX_GLOBAL_DATA.cpp) ----
 extern "C" unsigned char impl__afxGlobalData__3UAFX_GLOBAL_DATA__A[720];
 extern "C" void MS_ABI impl__Initialize_AFX_GLOBAL_DATA__QEAAXXZ(void* pThis);
 
@@ -157,8 +234,11 @@ inline bool VS08_RichColorDesktop()
 
 constexpr std::ptrdiff_t kOffOSColors = 0x330;   // BOOL m_bOSColors (see the file header)
 
-inline int VS08_OSColors(const void* pThis) {
-    return static_cast<const CMFCVisualManagerVS2008*>(pThis)->m_bOSColors;
+inline int VS08_OSColors(const void* pThis)
+{
+    int v = 0;
+    std::memcpy(&v, static_cast<const char*>(pThis) + kOffOSColors, sizeof v);
+    return v;
 }
 
 // CMFCBaseVisualManager's UxTheme handles, afxvisualmanager.h:144.. order after
@@ -222,7 +302,7 @@ constexpr int kWinXpThemeBlue = 1;
 
 inline int VS08_StandardWindowsTheme(void* pThis)
 {
-    return reinterpret_cast<int (MS_ABI*)(void*)>((*reinterpret_cast<void***>(pThis))[12])(pThis);
+    return impl__GetStandardWindowsTheme_CMFCBaseVisualManager__UEAA_AW4WinXpTheme_1_XZ(pThis);
 }
 
 //--------------------------------------------------------------------------
@@ -346,15 +426,47 @@ struct VS08Palette {
     COLORREF pen1e0;  // colour of the CPen at +0x1e0
 };
 
-VS08Palette VS08_Palette(void* pThis) {
-    auto* p=static_cast<CMFCVisualManagerVS2008*>(pThis);
-    VS08Palette x={};
-    x.c108=p->m_clrBarBkgnd; x.c110=p->m_clrMenuLight;
-    x.c118=p->m_clrHighlight; x.c11c=p->m_clrHighlightDn; x.c138=p->m_clrMenuItemBorder;
-    x.c21c=p->m_clrToolBarGradientDark; x.c220=p->m_clrToolBarGradientLight;
-    x.c248=p->m_clrHighlightGradientLight; x.c24c=p->m_clrHighlightGradientDark;
-    LOGPEN pen={}; ::GetObjectW(p->m_penSeparator.m_hObject,sizeof(pen),&pen); x.pen1e0=pen.lopnColor;
-    return x;
+VS08Palette VS08_Palette(void* pThis)
+{
+    VS08Palette p;
+    std::memset(&p, 0, sizeof p);
+
+    if (VS08_RichColorDesktop()) {
+        const COLORREF window     = impl__GetWindowColor_CMFCVisualManagerOffice2003__MEBAKXZ(pThis);
+        const COLORREF clrBarFace = GD_clrBarFace();
+        const COLORREF clrHilite  = GD_clrHilite();
+        p.c110 = VS08_Blend255(window, 0xdb, clrBarFace, 0x24);
+        p.c108 = VS08_Blend255(clrBarFace, 0xd7, window, 0x28);
+        const COLORREF mix = VS08_Blend255(p.c110, 0xb2, clrHilite, 0x4d);
+        double h = 0.0, s = 0.0, l = 0.0;
+        impl__RGBtoHSL_CDrawingManager__SAXKPEAN00_Z(clrHilite, &h, &s, &l);
+        if (l > 0.8) {
+            p.c118 = VS08_PixelAlpha(mix, 0x5b);
+            p.c11c = VS08_PixelAlpha(mix, 0x62);
+            p.c138 = VS08_PixelAlpha(clrHilite, 0x54);
+        } else {
+            p.c118 = VS08_PixelAlpha(mix, 0x66);
+            p.c11c = VS08_PixelAlpha(p.c118, 0x57);
+            p.c138 = clrHilite;
+        }
+
+        const COLORREF base = impl__GetBaseThemeColor_CMFCVisualManagerOffice2003__UEAAKXZ(pThis);
+        p.c21c = impl__SmartMixColors_CDrawingManager__SAKKKNHH_Z(base, ::GetSysColor(COLOR_BTNFACE), 0.93, 2, 1);
+        p.c220 = impl__SmartMixColors_CDrawingManager__SAKKKNHH_Z(base, ::GetSysColor(COLOR_WINDOW), 1.0, 1, 4);
+        p.c248 = p.c118;
+        p.c24c = p.c11c;
+        // See APPROXIMATION (pen +0x1e0) above: the current value of the static
+        // stands in for its value on entry to the last VS2005 colour update.
+        p.pen1e0 = (impl__m_bDefaultWinXPColors_CMFCVisualManagerOffice2003__1HA != 0)
+                       ? VS08_PixelAlpha(clrBarFace, 0x54)
+                       : GD_clrBarShadow();
+    } else {
+        p.c110 = GD_clrWindow();
+        p.c108 = GD_clrBtnFace();
+        p.c118 = p.c11c = (GD_Flag260() != 0) ? GD_clrHilite() : GD_clrBtnFace();
+        p.c138 = (GD_Flag264() == 0 && GD_Flag260() == 0) ? GD_clrHilite() : GD_clrBtnDkShadow();
+    }
+    return p;
 }
 
 //--------------------------------------------------------------------------
@@ -416,26 +528,24 @@ inline int VS08_MenuImageWidth()
 
 } // namespace
 
+CMFCVisualManagerVS2008::CMFCVisualManagerVS2008() {
+    m_bConnectMenuToParent = m_bShadowDroppedDownMenuButton = FALSE;
+    impl__OnUpdateSystemColors_CMFCVisualManagerVS2008__UEAAXXZ(this);
+}
+
 // Symbol: ??0CMFCVisualManagerVS2008@@QEAA@XZ
 extern "C" void* MS_ABI impl___0CMFCVisualManagerVS2008__QEAA_XZ(void* pThis) {
-    return new(pThis) CMFCVisualManagerVS2008();
+    return pThis ? new (pThis) CMFCVisualManagerVS2008() : nullptr;
 }
 
 // Symbol: ??1CMFCVisualManagerVS2008@@UEAA@XZ
 extern "C" void MS_ABI impl___1CMFCVisualManagerVS2008__UEAA_XZ(void* pThis) {
-    static_cast<CMFCVisualManagerVS2008*>(pThis)->CMFCVisualManagerVS2008::~CMFCVisualManagerVS2008();
+    if (pThis) static_cast<CMFCVisualManagerVS2008*>(pThis)->CMFCVisualManagerVS2008::~CMFCVisualManagerVS2008();
 }
 
-// ?CreateObject@CMFCVisualManagerVS2008@@SAPEAVCObject@@XZ -- entry 0x1b5040
-// (mfc140), 0x1b6a40 (mfc140u), complete body:
-//     void* p = operator new(0x338);                 // ??2@YAPEAX_K@Z, 0x1b5049
-//     return p ? new(p) CMFCVisualManagerVS2008 : NULL;   // ctor 0x1b5080, 0x1b505b
-// The allocation goes through the same exported MFC operator new.
 // Symbol: ?CreateObject@CMFCVisualManagerVS2008@@SAPEAVCObject@@XZ
 extern "C" CObject* MS_ABI impl__CreateObject_CMFCVisualManagerVS2008__SAPEAVCObject__XZ() {
-    void* p = impl___2_YAPEAX_K_Z(0x338);
-    if (p == nullptr) return nullptr;
-    return static_cast<CObject*>(impl___0CMFCVisualManagerVS2008__QEAA_XZ(p));
+    return CMFCVisualManagerVS2008::CreateObject();
 }
 
 // ?GetSmartDockingTheme@CMFCVisualManagerVS2008@@UEAA?AW4AFX_SMARTDOCK_THEME@@XZ
@@ -604,81 +714,39 @@ extern "C" unsigned long MS_ABI impl__OnDrawPaneCaption_CMFCVisualManagerVS2008_
     return bActive ? GD_clrCaptionText() : GD_clrInactiveCaptionText();
 }
 
-// ?OnDrawTab@CMFCVisualManagerVS2008@@... -- entry 0x1b5e10 (mfc140), 0x1b7810 (mfc140u).
-// Opens with pTabWnd->GetTabBkColor(iTab) (vftable +0x3c8, call at 0x1b5e57)
-// and a read of pTabWnd->[+0x1dc].  Unless ALL of (rich-colour desktop,
-// pTabWnd->[+0x1fc] == 0, the tab control's vftable +0x510 query FALSE, that
-// colour == -1) hold, it calls CMFCVisualManagerVS2005::OnDrawTab (0x1b4030,
-// the call at 0x1b624a) and returns; otherwise it goes on to query the tab
-// control's vftable +0x520 / +0x528 / +0x530 and this->[+0x80] (an HTHEME) and
-// paints or delegates along several paths (0x1b5f08..0x1b6227).
-// STUB: the CMFCBaseTabCtrl virtuals at +0x510 / +0x528 (IsFlatTab /
-// IsVS2005Style in the slot map CMFCVisualManagerOfficeXP.cpp derives), and
-// the +0x3c8 / +0x3d0 / +0x520 / +0x530 ones, cannot be dispatched on
-// OpenMFC's tab controls, so no branch can be chosen.  (The VS2005 fallback
-// in CMFCVisualManagerVS2005.cpp now has the correct parameter list, but it
-// is itself an empty stub for this same reason.)
 // Symbol: ?OnDrawTab@CMFCVisualManagerVS2008@@UEAAXPEAVCDC@@VCRect@@HHPEBVCMFCBaseTabCtrl@@@Z
 extern "C" void MS_ABI impl__OnDrawTab_CMFCVisualManagerVS2008__UEAAXPEAVCDC__VCRect__HHPEBVCMFCBaseTabCtrl___Z(
-    void* /*pThis*/, CDC* /*pDC*/, CRect /*rectTab*/, int /*iTab*/, int /*bIsActive*/,
-    const CMFCBaseTabCtrl* /*pTabWnd*/) {}
+    void* pThis, CDC* pDC, CRect rectTab, int iTab, int bIsActive,
+    const CMFCBaseTabCtrl* pTabWnd) {
+    using namespace openmfc::detail::visual;
+    DrawTab(TabStyle::VS2008, pDC, rectTab, iTab, bIsActive, pTabWnd, true);
+}
 
-// ?OnDrawTabResizeBar@CMFCVisualManagerVS2008@@... -- entry 0x1b6d20 (mfc140),
-// 0x1b8720 (mfc140u).  On a rich-colour desktop whose tab control answers
-// FALSE to its vftable +0x510 query (call at 0x1b6dcf) it paints the bar
-// itself -- clips to rect, widens it against a frame window's client area and
-// fills it with FillGradient(rect, this->[+0x214], this->[+0x218], FALSE, 0, 0)
-// (0x1b6ddd..0x1b6ef3); otherwise it calls CMFCVisualManager::
-// OnDrawTabResizeBar (0x185890, the call at 0x1b6f21).
-// STUB: the +0x510 virtual (IsFlatTab, see OnDrawTab) cannot be dispatched on
-// OpenMFC's tab controls, so the branch cannot be chosen.
 // Symbol: ?OnDrawTabResizeBar@CMFCVisualManagerVS2008@@UEAAXPEAVCDC@@PEAVCMFCBaseTabCtrl@@HVCRect@@PEAVCBrush@@PEAVCPen@@@Z
 extern "C" void MS_ABI impl__OnDrawTabResizeBar_CMFCVisualManagerVS2008__UEAAXPEAVCDC__PEAVCMFCBaseTabCtrl__HVCRect__PEAVCBrush__PEAVCPen___Z(
-    void* /*pThis*/, CDC* /*pDC*/, CMFCBaseTabCtrl* /*pWndTab*/, int /*bIsVert*/, CRect /*rect*/,
-    CBrush* /*pbrFace*/, CPen* /*pPen*/) {}
+    void* pThis, CDC* pDC, CMFCBaseTabCtrl* pWndTab, int bIsVert, CRect rect,
+    CBrush* pbrFace, CPen* pPen) {
+    openmfc::detail::visual::DrawResizeBar(pDC, rect, pWndTab, bIsVert, pbrFace, pPen);
+}
 
-// ?OnEraseTabsArea@CMFCVisualManagerVS2008@@... -- entry 0x1b58e0 (mfc140),
-// 0x1b72e0 (mfc140u).  On a rich-colour desktop, when pTabWnd's vftable +0x528
-// query (call at 0x1b5977) is TRUE and pTabWnd->[+0x1fc] == 0, it widens rect
-// against a frame window's client area (the frame is read from 0x1803b6f18
-// (mfc140), else pTabWnd->GetTopLevelFrame()) and fills it with
-// FillGradient(rect, this->[+0x214], this->[+0x218], FALSE, 0, 0); otherwise
-// CMFCVisualManagerVS2005::OnEraseTabsArea (0x1b3dd0, the call at 0x1b5a81).
-// STUB: the +0x528 virtual (IsVS2005Style, see OnDrawTab) cannot be dispatched
-// on OpenMFC's tab controls, so the branch cannot be chosen.  Unlike
-// GetTabFrameColors, where the query only decides one colour store, here it
-// selects between two whole painting paths, and the TRUE arm is the one
-// that paints STYLE_3D_VS2005 tab areas, so no default is assumed.  (The
-// VS2005 fallback now has the correct parameter list but is itself an empty
-// stub.)
 // Symbol: ?OnEraseTabsArea@CMFCVisualManagerVS2008@@UEAAXPEAVCDC@@VCRect@@PEBVCMFCBaseTabCtrl@@@Z
 extern "C" void MS_ABI impl__OnEraseTabsArea_CMFCVisualManagerVS2008__UEAAXPEAVCDC__VCRect__PEBVCMFCBaseTabCtrl___Z(
-    void* /*pThis*/, CDC* /*pDC*/, CRect /*rect*/, const CMFCBaseTabCtrl* /*pTabWnd*/) {}
+    void* pThis, CDC* pDC, CRect rect, const CMFCBaseTabCtrl* pTabWnd) {
+    using namespace openmfc::detail::visual;
+    EraseTabs(TabStyle::VS2008, pDC, rect, pTabWnd);
+}
 
-// ?OnEraseTabsButton@CMFCVisualManagerVS2008@@... -- entry 0x1b5aa0 (mfc140),
-// 0x1b74a0 (mfc140u).  Same shape as OnEraseTabsArea: on a rich-colour desktop
-// it asks pWndTab's vftable +0x528 (call at 0x1b5b42) and tests pWndTab->[+0x1fc]
-// and the button's +0x114 / +0x11c words before painting a clipped gradient
-// from this->[+0x214] / [+0x218] (0x1b5b80..0x1b5ca5); otherwise it calls
-// CMFCVisualManagerOffice2003::OnEraseTabsButton (0x193260, the call at 0x1b5cc6).
-// STUB: the +0x528 virtual (IsVS2005Style, see OnDrawTab) cannot be dispatched
-// on OpenMFC's tab controls, so the branch cannot be chosen.
 // Symbol: ?OnEraseTabsButton@CMFCVisualManagerVS2008@@UEAAXPEAVCDC@@VCRect@@PEAVCMFCButton@@PEAVCMFCBaseTabCtrl@@@Z
 extern "C" void MS_ABI impl__OnEraseTabsButton_CMFCVisualManagerVS2008__UEAAXPEAVCDC__VCRect__PEAVCMFCButton__PEAVCMFCBaseTabCtrl___Z(
-    void* /*pThis*/, CDC* /*pDC*/, CRect /*rect*/, CMFCButton* /*pButton*/, CMFCBaseTabCtrl* /*pWndTab*/) {}
+    void* pThis, CDC* pDC, CRect rect, CMFCButton* pButton, CMFCBaseTabCtrl* pWndTab) {
+    using namespace openmfc::detail::visual;
+    EraseTabs(TabStyle::VS2008, pDC, rect, pWndTab, pButton);
+}
 
-// ?OnEraseTabsFrame@CMFCVisualManagerVS2008@@... -- entry 0x1b5cf0 (mfc140),
-// 0x1b76f0 (mfc140u).  The first thing it does is call pTabWnd's vftable
-// +0x528 (call at 0x1b5d14); when that is TRUE on a rich-colour desktop it fills rect
-// with pTabWnd->GetTabBkColor(<vftable +0x428 result>) (this->[+0x118] when
-// that is -1) and returns TRUE; otherwise it returns
-// CMFCVisualManagerOffice2003::OnEraseTabsFrame (0x1930a0, the call at 0x1b5dff).
-// STUB: the +0x528 virtual (IsVS2005Style, see OnDrawTab) cannot be dispatched
-// on OpenMFC's tab controls.  FALSE tells the caller nothing was painted.
 // Symbol: ?OnEraseTabsFrame@CMFCVisualManagerVS2008@@UEAAHPEAVCDC@@VCRect@@PEBVCMFCBaseTabCtrl@@@Z
 extern "C" int MS_ABI impl__OnEraseTabsFrame_CMFCVisualManagerVS2008__UEAAHPEAVCDC__VCRect__PEBVCMFCBaseTabCtrl___Z(
-    void* /*pThis*/, CDC* /*pDC*/, CRect /*rect*/, const CMFCBaseTabCtrl* /*pTabWnd*/) {
-    return 0;
+    void* pThis, CDC* pDC, CRect rect, const CMFCBaseTabCtrl* pTabWnd) {
+    return openmfc::detail::visual::EraseTabFrame(pDC, rect, pTabWnd);
 }
 
 // ?OnFillBarBackground@CMFCVisualManagerVS2008@@... -- entry 0x1b5120 (mfc140),
@@ -989,7 +1057,35 @@ extern "C" void MS_ABI impl__OnHighlightRarelyUsedMenuItems_CMFCVisualManagerVS2
     impl__OnHighlightRarelyUsedMenuItems_CMFCVisualManagerOffice2003__UEAAXPEAVCDC__VCRect___Z(pThis, pDC, rect);
 }
 
-// Retail RVA 0x1b8100; uses the in-object retail state and virtual slots.
+// ?OnUpdateSystemColors@CMFCVisualManagerVS2008@@UEAAXXZ -- entry 0x1b6700
+// (mfc140), 0x1b8100 (mfc140u):
+//     m_bOSColors (+0x330) = m_hThemeExplorerBar (+0x50) != NULL
+//                            && rich-colour desktop;              // 0x1b6716..0x1b6773
+//     CMFCVisualManagerVS2005::OnUpdateSystemColors();             // 0x1b33c0, call at 0x1b6779
+//     if (!m_bOSColors) return;                                    // 0x1b677e
+//     ::GetThemeColor(m_hThemeExplorerBar, 0, 0, 0xedd, &+0x220);  // UxTheme import, 0x1b67a5
+//     ::GetThemeColor(m_hThemeExplorerBar, 0, 0, 0xee3, &+0x21c);  // 0x1b67c6
+//     ... then +0x214 = SmartMixColors(+0x21c, +0x220, 1.0, 2, 1), +0x218 =
+//         +0x228 = +0x220, +0x22c = PixelAlpha(+0x21c, 0x62), +0x230 = +0x214,
+//         +0x234 = +0x240 = +0x21c, +0x238 = PixelAlpha(+0x21c, 0x55),
+//         brushes +0x190 / +0x2d8 re-created from +0x220, +0x224 =
+//         SmartMixColors(+0x21c, +0x220, 0.92, 1, 1) and pen +0x298 =
+//         CreatePen(PS_SOLID, 1, +0x238)                           // 0x1b67cc..0x1b68c5
+// (GetThemeColor / CreateSolidBrush / CreatePen import slots resolved with
+// iat.py; 0x348bb0 = 1.0 and 0x348b80 = 0.92 as CMFCVisualManagerVS2005.cpp
+// reads them.)
+// Transcribed: the m_bOSColors store, the VS2005 call (a real transcribed
+// body, which runs Office2003's and hence OfficeXP's colour update) and the
+// early return.  DEVIATION: the themed tail is NOT transcribed -- no OpenMFC
+// body opens a theme into +0x50 (see VS08_ThemeHandle), so m_bOSColors is
+// always FALSE here unless a client class stores an HTHEME there itself, and
+// the CBrush / CPen members at +0x190 / +0x2d8 / +0x298 are objects OpenMFC
+// never constructs, so they could not be re-created in place anyway.  The
+// bodies in this file that read the palette under m_bOSColors recompute it
+// through VS08_Palette() instead.  The constructor above clears +0x330
+// itself, as retail's does, before calling this.  The NULL-`this` test is
+// OpenMFC's (retail reads +0x50 unconditionally).  Parameter list corrected
+// from the mangled name (`this` was missing).
 // Symbol: ?OnUpdateSystemColors@CMFCVisualManagerVS2008@@UEAAXXZ
 extern "C" void MS_ABI impl__OnUpdateSystemColors_CMFCVisualManagerVS2008__UEAAXXZ(void* pThis)
 {
@@ -1002,31 +1098,10 @@ extern "C" void MS_ABI impl__OnUpdateSystemColors_CMFCVisualManagerVS2008__UEAAX
     impl__OnUpdateSystemColors_CMFCVisualManagerVS2005__UEAAXXZ(pThis);
 
     if (VS08_OSColors(pThis) == 0) return;
-    // Retail RVA 0x1b818a..0x1b82c5.
-    auto* p=static_cast<CMFCVisualManagerVS2008*>(pThis);
-    ::GetThemeColor(p->m_hThemeExplorerBar,0,0,3805,&p->m_clrToolBarGradientLight);
-    ::GetThemeColor(p->m_hThemeExplorerBar,0,0,3811,&p->m_clrToolBarGradientDark);
-    auto mix=[](COLORREF a,COLORREF b,double r,int wa,int wb) { return impl__SmartMixColors_CDrawingManager__SAKKKNHH_Z(a,b,r,wa,wb); };
-    auto alpha=[](COLORREF c,int n) { return impl__PixelAlpha_CDrawingManager__SAKKH_Z(c,n); };
-    p->m_clrBarGradientDark=mix(p->m_clrToolBarGradientDark,p->m_clrToolBarGradientLight,1.0,2,1);
-    p->m_clrBarGradientLight=p->m_clrToolBarGradientVertLight=p->m_clrToolBarGradientLight;
-    p->m_clrToolBarGradientVertDark=alpha(p->m_clrToolBarGradientDark,98);
-    p->m_clrCustomizeButtonGradientLight=p->m_clrToolBarGradientDark;
-    p->m_clrCustomizeButtonGradientDark=p->m_clrBarGradientDark;
-    p->m_clrToolBarBottomLine=alpha(p->m_clrToolBarGradientDark,85);
-    p->m_colorToolBarCornerBottom=p->m_clrToolBarGradientDark;
-    p->m_brTabBack.DeleteObject(); p->m_brTabBack.Attach(::CreateSolidBrush(p->m_clrToolBarGradientLight));
-    p->m_brFace.DeleteObject(); p->m_brFace.Attach(::CreateSolidBrush(p->m_clrToolBarGradientLight));
-    p->m_clrToolbarDisabled=mix(p->m_clrToolBarGradientDark,p->m_clrToolBarGradientLight,0.92,1,1);
-    p->m_penBottomLine.DeleteObject(); p->m_penBottomLine.Attach(::CreatePen(PS_SOLID,1,p->m_clrToolBarBottomLine));
+    // Themed palette tail not transcribed -- see DEVIATION above.
 }
 
-// Retail 0x1b6a80 / 0x1b6b10.
-CMFCVisualManagerVS2008::CMFCVisualManagerVS2008() {
-    InstallVisualVtable(this, g_retailVft_CMFCVisualManagerVS2008);
-    m_bConnectMenuToParent = m_bShdowDroppedDownMenuButton = FALSE;
-    m_bOSColors = FALSE;
-    impl__OnUpdateSystemColors_CMFCVisualManagerVS2008__UEAAXXZ(this);
+void CMFCVisualManagerVS2008::OnDrawTab(CDC* dc, CRect bounds, int index, BOOL active, const CMFCBaseTabCtrl* tabs) {
+    using namespace openmfc::detail::visual;
+    DrawTab(TabStyle::VS2008, dc, bounds, index, active, tabs, false);
 }
-CMFCVisualManagerVS2008::~CMFCVisualManagerVS2008() { InstallVisualVtable(this, g_retailVft_CMFCVisualManagerVS2008); }
-CObject* CMFCVisualManagerVS2008::CreateObject() { return new CMFCVisualManagerVS2008(); }

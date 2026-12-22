@@ -49,7 +49,6 @@ extern "C" const AFX_INTERFACEMAP* MS_ABI impl__GetThisInterfaceMap_CCmdTarget__
 #include <mutex>
 #include <vector>
 namespace openmfc { namespace detail { namespace wincore {
-extern std::map<const CWnd*, COleControlContainer*> g_controlContainerMap;
 } } }
 struct CWndRuntimeState {
     bool toolTipsEnabled = false;

@@ -1,5 +1,4 @@
 #include "InetcoreSupport.h"
-#include <mutex>
 #ifdef __GNUC__
 #define OPENMFC_INET_USED __attribute__((used))
 #else
@@ -12,36 +11,20 @@ IMPLEMENT_DYNAMIC(CHttpConnection, CInternetConnection)
 IMPLEMENT_DYNAMIC(CFtpConnection, CInternetConnection)
 IMPLEMENT_DYNAMIC(CFileFind, CObject)
 IMPLEMENT_DYNAMIC(CFtpFileFind, CFileFind)
-IMPLEMENT_DYNAMIC(CGopherFileFind, CFileFind)
 IMPLEMENT_DYNAMIC(CGopherConnection, CInternetConnection)
 namespace openmfc { namespace detail { namespace inetcore {
-namespace {
-struct InternetHandleMap {
-    std::mutex mutex;
-    std::unordered_map<HINTERNET,CInternetSession*> sessions;
-};
-InternetHandleMap& HandleMap() { static InternetHandleMap map;return map; }
-CInternetSession* LookupInternetHandle(HINTERNET handle) {
-    auto& map=HandleMap();std::lock_guard<std::mutex> lock(map.mutex);
-    auto it=map.sessions.find(handle);
-    return it==map.sessions.end() ? nullptr : it->second;
+std::unordered_map<HINTERNET, CInternetSession*> g_sessionMap;
+CString LocatorToString(const CGopherLocator* pLocator) {
+    return pLocator ? pLocator->m_Locator : CString();
 }
+void FillLocator_Inetcore(CGopherLocator* pRet, const CString& locator) {
+    if (!pRet) return;
+    pRet->m_Locator = locator;
+    pRet->m_dwBufferLength = static_cast<DWORD>(locator.GetLength());
 }
-// Retail constructor 0x22e608 and status callback 0x22dadc share this lock.
-void RegisterInternetHandle(HINTERNET handle,CInternetSession* session) {
-    auto& map=HandleMap();std::lock_guard<std::mutex> lock(map.mutex);
-    map.sessions[handle]=session;
-}
-void UnregisterInternetHandle(HINTERNET handle) {
-    auto& map=HandleMap();std::lock_guard<std::mutex> lock(map.mutex);
-    map.sessions.erase(handle);
-}
-thread_local CString g_lastFileName;
-CString LocatorToString(const CGopherLocator* locator) { return locator && locator->m_dwBufferLength ? CString(locator->m_Locator.GetString()) : CString(); }
-// Retail 0x22ff30 passes the character count; API-created locators retain the API length.
-void FillLocator_Inetcore(CGopherLocator* out,const CString& locator,DWORD bufferLength) { CGopherLocator value(locator.GetString(),bufferLength==MAXDWORD ? static_cast<DWORD>(locator.GetLength()) : bufferLength); out->m_Locator=value.m_Locator;out->m_dwBufferLength=value.m_dwBufferLength; }
 CInternetSession* SessionForHandle(HINTERNET hInternet) {
-    if (auto* session=LookupInternetHandle(hInternet)) return session;
+    auto it = g_sessionMap.find(hInternet);
+    if (it != g_sessionMap.end()) return it->second;
 
     HINTERNET current = hInternet;
     for (int i = 0; i < 8; ++i) {
@@ -50,8 +33,8 @@ CInternetSession* SessionForHandle(HINTERNET hInternet) {
         if (!InternetQueryOptionW(current, INTERNET_OPTION_PARENT_HANDLE, &parent, &cb) || !parent) {
             break;
         }
-        // The WinInet query above and user callbacks below run outside the map lock.
-        if (auto* session=LookupInternetHandle(parent)) return session;
+        it = g_sessionMap.find(parent);
+        if (it != g_sessionMap.end()) return it->second;
         if (parent == current) break;
         current = parent;
     }
@@ -102,25 +85,25 @@ CString LocatorTypeFromApi(const CGopherLocator& refLocator) {
     return CString();
 }
 bool BuildGopherLocator(CString& out, const CString& host, INTERNET_PORT port,
-                       const CString& display, const CString& selector, DWORD gopherType, DWORD* bufferLength) {
+                       const CString& display, const CString& selector, DWORD gopherType) {
     CString safeHost = host.IsEmpty() ? CString() : host;
     CString safeDisplay = display;
     CString safeSelector = selector;
     DWORD required = 0;
     std::vector<wchar_t> buffer;
     if (!GopherCreateLocatorW(safeHost, port ? port : INTERNET_DEFAULT_GOPHER_PORT,
-                              safeDisplay, safeSelector, gopherType, nullptr, &required)) {
+                              safeDisplay, safeSelector, gopherType, nullptr, &required) &&
+        ::GetLastError() != ERROR_INSUFFICIENT_BUFFER) {
         return false;
     }
     if (required == 0) return false;
-    buffer.assign(required, L'\0');
+    buffer.assign(static_cast<size_t>(required) + 1, L'\0');
     if (!GopherCreateLocatorW(safeHost, port ? port : INTERNET_DEFAULT_GOPHER_PORT,
                               safeDisplay, safeSelector, gopherType,
                               buffer.data(), &required)) {
         return false;
     }
     out = buffer.data();
-    if (bufferLength) *bufferLength=required;
     return true;
 }
 void AppendGopherType(CString& locator, unsigned long gopherType) {
@@ -136,12 +119,10 @@ CRuntimeClass* AFXAPI gb_CInternetFile() {
     return impl__GetThisClass_CStdioFile__SAPEAUCRuntimeClass__XZ();
 }
 OPENMFC_INET_USED CRuntimeClass g_classCInternetFile = {
-    "CInternetFile", 128, 0xFFFF, nullptr, gb_CInternetFile, nullptr, nullptr
+    "CInternetFile", sizeof(CInternetFile), 0xFFFF, nullptr, gb_CInternetFile, nullptr, nullptr
 };
-// Retail descriptor 0x32a0b0 links to CInternetFile through getter 0x231c30.
-static CRuntimeClass* AFXAPI gb_CHttpFile() { return &g_classCInternetFile; }
 OPENMFC_INET_USED CRuntimeClass g_classCHttpFile = {
-    "CHttpFile", sizeof(CHttpFile), 0xFFFF, nullptr, gb_CHttpFile, nullptr, nullptr
+    "CHttpFile", sizeof(CHttpFile), 0xFFFF, nullptr, [] { return &g_classCInternetFile; }, nullptr, nullptr
 };
 void openmfcConstructString(CString* pRet, const CString& value) {
     if (pRet) {

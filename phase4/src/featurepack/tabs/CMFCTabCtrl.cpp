@@ -7,33 +7,6 @@
 #include <windowsx.h>
 #include "detail/Mfc07MsgmapSupport.h"
 
-// CMFCTabCtrl exports, wave "mfc-feature-8".
-//
-// Legacy notes below retain absolute VAs from the original mfc140u.dll
-// (Unicode) disassembly; they are not RVAs. New citations name their image
-// explicitly because mfc140.dll (ANSI twin) and mfc140u.dll have different
-// export RVAs. Unavailable layouts and unmapped entries remain partial/stubbed.
-// The class in include/openmfc/afxmfc.h is modeled as a thin CMFCBaseTabCtrl subclass with
-// only 64 bytes of opaque padding, so none of the retail member offsets the
-// disassembly touches (tab header rect 0x44c, style flags 0x3c0..0x3cc,
-// close-button/scroll flags 0x3f4/0x3f8/0x3fc/0x400, scroll offsets 0x414/
-// 0x418/0x420, drag rects 0x47c..0x494, the internal tab array at 0x108/0x110,
-// the drop-target flag at 0x3d8, the MDI client-area check, ...) are named in
-// the headers. Following the wave-1/2 house rules, bodies that only read such
-// unmodeled state are emitted as type-correct conservative versions that keep
-// the safe visible side effects (bounds checks, base handler delegation,
-// capture release, scroll-bar hiding) and return the retail terminal values,
-// with a `// TODO(clean-room)` marker. No member offsets are invented and no
-// header files are touched.
-//
-// Cross-file impl helpers referenced here (defined in wincore.cpp/thunks.cpp):
-//   impl__OnCommand_CWnd__MEAAH_K_J_Z
-//   impl__OnNotify_CWnd__MEAAH_K_JPEA_J_Z
-//   impl__OnDestroy_CWnd__IEAAXXZ
-//
-// Kept in a global_*.cpp file so the build's AUTO_EXCLUDES pass (scan of
-// `// Symbol:` comments) drops the generated stubs for these ordinals.
-
 #include <windows.h>
 
 #include "openmfc/afxwin.h"
@@ -113,16 +86,7 @@ extern "C" int MS_ABI impl__SynchronizeScrollBar_CMFCTabCtrl__QEAAHPEAUtagSCROLL
 extern "C" void MS_ABI impl__UpdateScrollButtonsState_CMFCTabCtrl__IEAAXXZ(CMFCTabCtrl* pThis);
 
 //------------------------------------------------------------------------------
-// Typed views over retail member offsets.
-//
-// CMFCBaseTabCtrl is retail-sized (0x3c0) and CMFCTabCtrl's only member is the
-// opaque _mfctabctrl_padding that follows it up to the retail sizeof 0x3d68,
-// so every retail CMFCTabCtrl member offset in [0x3c0, 0x3d68) names bytes of
-// that padding. The few base-class offsets used below (0x1b8/0x1c0 tooltips,
-// 0x1c8 m_bCustomToolTips, 0x1cc m_iCurTab, 0x3b8 m_bUserSelectedTab) fall in
-// CMFCBaseTabCtrl's opaque option/tail blocks. Fields our side-table layout
-// never writes stay zero, i.e. read as the retail constructor's defaults.
-//------------------------------------------------------------------------------
+// Layout offsets shared with the exported x64 methods.
 namespace {
 static_assert(sizeof(CMFCBaseTabCtrl) == 0x3c0, "retail CMFCBaseTabCtrl size");
 static_assert(sizeof(CMFCTabCtrl) == 0x3d68, "retail CMFCTabCtrl size");
@@ -194,124 +158,6 @@ struct HwndListNode { HwndListNode* pNext; HwndListNode* pPrev; HWND data; };
 
 
 //=============================================================================
-// CMFCTabCtrl::DrawResizeDragRect
-//=============================================================================
-
-//=============================================================================
-// CMFCTabCtrl::EnableActiveTabCloseButton
-//=============================================================================
-
-//=============================================================================
-// CMFCTabCtrl::EnableInPlaceEdit
-//=============================================================================
-
-//=============================================================================
-// CMFCTabCtrl::EnableTabDocumentsMenu
-//=============================================================================
-
-//=============================================================================
-// CMFCTabCtrl::EnsureVisible
-//=============================================================================
-
-//=============================================================================
-// CMFCTabCtrl::FindTargetWnd
-//=============================================================================
-
-//=============================================================================
-// CMFCTabCtrl::GetDocumentIcon (static)
-//=============================================================================
-
-//=============================================================================
-// CMFCTabCtrl::GetTabFromPoint
-//=============================================================================
-
-//=============================================================================
-// CMFCTabCtrl::HideActiveWindowHorzScrollBar
-//=============================================================================
-
-//=============================================================================
-// CMFCTabCtrl::HideNoTabs
-//=============================================================================
-
-//=============================================================================
-// CMFCTabCtrl::HideSingleTab
-//=============================================================================
-
-//=============================================================================
-// CMFCTabCtrl::IsMDITabGroup
-//=============================================================================
-
-//=============================================================================
-// CMFCTabCtrl::IsPtInTabArea
-//=============================================================================
-
-//=============================================================================
-// CMFCTabCtrl::ModifyTabStyle
-//=============================================================================
-
-//=============================================================================
-// CMFCTabCtrl::MoveTab
-//=============================================================================
-
-//=============================================================================
-// CMFCTabCtrl::OnCancelMode
-//=============================================================================
-
-//=============================================================================
-// CMFCTabCtrl::OnCommand
-//=============================================================================
-
-//=============================================================================
-// CMFCTabCtrl::OnCreate
-//=============================================================================
-
-//=============================================================================
-// CMFCTabCtrl::OnDestroy
-//=============================================================================
-
-//=============================================================================
-// CMFCTabCtrl::OnDragEnter
-//=============================================================================
-
-//=============================================================================
-// CMFCTabCtrl::OnDragOver
-//=============================================================================
-
-//=============================================================================
-// CMFCTabCtrl::OnDraw
-//=============================================================================
-
-//=============================================================================
-// CMFCTabCtrl::OnEraseBkgnd
-//=============================================================================
-
-//=============================================================================
-// CMFCTabCtrl::OnHScroll
-//=============================================================================
-
-//=============================================================================
-// CMFCTabCtrl::OnLButtonDblClk
-//=============================================================================
-
-//=============================================================================
-// CMFCTabCtrl::OnLButtonDown
-//=============================================================================
-
-//=============================================================================
-// CMFCTabCtrl::OnLButtonUp
-//=============================================================================
-
-//=============================================================================
-// CMFCTabCtrl::OnMouseMove
-//=============================================================================
-
-//=============================================================================
-// CMFCTabCtrl::OnNotify
-//=============================================================================
-
-//=============================================================================
-// CMFCTabCtrl::OnPaint
-//=============================================================================
 // Symbol: ?DrawResizeDragRect@CMFCTabCtrl@@MEAAXAEAVCRect@@0@Z
 extern "C" void MS_ABI impl__DrawResizeDragRect_CMFCTabCtrl__MEAAXAEAVCRect__0_Z(
     CMFCTabCtrl* pThis, CRect& next, CRect& previous)
@@ -352,11 +198,6 @@ extern "C" CWnd* MS_ABI impl__FindTargetWnd_CMFCTabCtrl__MEAAPEAVCWnd__AEBVCPoin
     const HWND parent = ::GetParent(pThis->m_hWnd);
     return parent ? CWnd::FromHandle(parent) : nullptr;
 }
-// Retail (0x18013c510): returns -1 when the point is outside the tab-area
-// rect (+0x44c), otherwise it scans the tab rect array (+0x108/+0x110, active
-// tab +0x154, style flags +0x3c4/+0x3c8/+0x3cc) and returns the index of the
-// first tab whose rect contains the point, or -1. The geometry is unmodeled,
-// so the conservative "no tab found" value is returned.
 // Symbol: ?GetTabFromPoint@CMFCTabCtrl@@UEBAHAEAVCPoint@@@Z
 extern "C" int MS_ABI impl__GetTabFromPoint_CMFCTabCtrl__UEBAHAEAVCPoint___Z(
     const CMFCTabCtrl* pThis, CPoint& point)
@@ -368,10 +209,6 @@ extern "C" void MS_ABI impl__HideActiveWindowHorzScrollBar_CMFCTabCtrl__QEAAXXZ(
 {
     if (pThis) pThis->HideActiveWindowHorzScrollBar();
 }
-// Retail (0x18013ba30): early-returns when the flag at +0x3f4 already equals
-// bHide; otherwise stores it and, when m_hWnd is valid, triggers a relayout/
-// redraw (vslot 0x318) plus the internal helper 0x18013b4d0(this, 0). The
-// flag member is unmodeled; the redraw side effect is kept.
 // Symbol: ?HideNoTabs@CMFCTabCtrl@@QEAAXH@Z
 extern "C" void MS_ABI impl__HideNoTabs_CMFCTabCtrl__QEAAXH_Z(
     CMFCTabCtrl* pThis, int bHide)
@@ -380,30 +217,23 @@ extern "C" void MS_ABI impl__HideNoTabs_CMFCTabCtrl__QEAAXH_Z(
     EnsureTabCtrlState(pThis).hideNoTabs = bHide;
     pThis->RecalcLayout();
 }
-// Retail (0x18013c190): early-returns when the flag at +0x1f4 already equals
-// bHide; otherwise stores it and, when m_hWnd is valid, triggers a relayout/
-// redraw (vslot 0x318) plus the internal helper 0x18013b4d0(this, 0). The
-// flag member is unmodeled; the redraw side effect is kept.
 // Symbol: ?HideSingleTab@CMFCTabCtrl@@UEAAXH@Z
 extern "C" void MS_ABI impl__HideSingleTab_CMFCTabCtrl__UEAAXH_Z(
     CMFCTabCtrl* pThis, int bHide)
 {
     if (pThis) pThis->CMFCTabCtrl::HideSingleTab(bHide);
 }
-// Retail (0x18013ce50) resolves the parent window (FromHandlePermanent of
-// GetParent(m_hWnd)) and returns whether it IsKindOf(CMDIClientAreaWnd)
-// (runtime class at 0x1802ed340, name string "CMDIClientAreaWnd" at
-// 0x18033fad0). CMDIClientAreaWnd is not declared in the OpenMFC headers.
+extern "C" CRuntimeClass* impl__GetThisClass_CMDIClientAreaWnd__SAPEAUCRuntimeClass__XZ();
+extern "C" int impl__OnCreate_CMFCBaseTabCtrl__IEAAHPEAUtagCREATESTRUCTW___Z(CMFCBaseTabCtrl*, CREATESTRUCTW*);
+extern "C" void impl__SetScrollButtons_CMFCTabCtrl__IEAAXXZ(CMFCTabCtrl*);
+
 // Symbol: ?IsMDITabGroup@CMFCTabCtrl@@UEBAHXZ
 extern "C" int MS_ABI impl__IsMDITabGroup_CMFCTabCtrl__UEBAHXZ(
     const CMFCTabCtrl* pThis)
 {
-    if (!pThis) return FALSE;
-    // TODO(clean-room): partially transcribed -- retail returns TRUE when the
-    // parent window is a CMDIClientAreaWnd; that class (and its runtime
-    // class descriptor) is not declared in OpenMFC, so this always returns
-    // FALSE.
-    return FALSE;
+    if (!pThis || !pThis->m_hWnd) return FALSE;
+    auto* parent = static_cast<CWnd*>(CWnd::FromHandlePermanent(::GetParent(pThis->m_hWnd)));
+    return parent && parent->IsKindOf(impl__GetThisClass_CMDIClientAreaWnd__SAPEAUCRuntimeClass__XZ());
 }
 // Symbol: ?IsPtInTabArea@CMFCTabCtrl@@UEBAHVCPoint@@@Z
 extern "C" int MS_ABI impl__IsPtInTabArea_CMFCTabCtrl__UEBAHVCPoint___Z(
@@ -476,76 +306,45 @@ extern "C" void MS_ABI impl__OnCancelMode_CMFCTabCtrl__IEAAXXZ(CMFCTabCtrl* pThi
 {
     if (pThis) pThis->OnCancelMode();
 }
-// Retail (0x18013ba70) first handles commands from its internal scrollbar
-// (+0x588) and documents-menu button (+0x10a8) by recomputing the scroll
-// offset (+0x414/+0x420) from the tab geometry, and otherwise returns the
-// result of an internal helper (0x18028e040). Those internals are unmodeled;
-// the base CWnd::OnCommand routing is the closest declared equivalent and is
-// non-destructive for unrelated commands.
 // Symbol: ?OnCommand@CMFCTabCtrl@@MEAAH_K_J@Z
 extern "C" int MS_ABI impl__OnCommand_CMFCTabCtrl__MEAAH_K_J_Z(
     CMFCTabCtrl* pThis, unsigned long long wParam, long long lParam)
 {
     if (!pThis) return FALSE;
-    // TODO(clean-room): partially transcribed -- retail intercepts commands
-    // from the internal scroll bar (+0x588) / documents button (+0x10a8) and
-    // recomputes the strip scroll offset; those windows are not modeled, so
-    // everything is routed to the base handler.
-    return impl__OnCommand_CWnd__MEAAH_K_J_Z(pThis,
-        static_cast<WPARAM>(wParam), static_cast<LPARAM>(lParam));
+    if (lParam && pThis->HandleTabCommand(reinterpret_cast<HWND>(lParam))) return TRUE;
+    return impl__OnCommand_CWnd__MEAAH_K_J_Z(pThis, wParam, lParam);
 }
-// Retail (0x180139790) calls the base OnCreate first (-1 aborts), then creates
-// the internal scroll bar (class string at 0x18033d19c) and the documents
-// button, wires up the +0x3d30 handler list and returns 0. The child window
-// objects (scroll bar +0x588, button +0x1bc8) are not modeled.
 // Symbol: ?OnCreate@CMFCTabCtrl@@IEAAHPEAUtagCREATESTRUCTW@@@Z
 extern "C" int MS_ABI impl__OnCreate_CMFCTabCtrl__IEAAHPEAUtagCREATESTRUCTW___Z(
-    CMFCTabCtrl* pThis, CREATESTRUCTW* /*lpCreateStruct*/)
+    CMFCTabCtrl* pThis, CREATESTRUCTW* create)
 {
-    if (!pThis) return -1;
-    // TODO(clean-room): partially transcribed -- the internal scroll bar and
-    // documents-menu child windows are not modeled, so no children are
-    // created; 0 keeps the window alive (retail returns 0 on success).
-    return 0;
+    if (!pThis || impl__OnCreate_CMFCBaseTabCtrl__IEAAHPEAUtagCREATESTRUCTW___Z(pThis, create) == -1)
+        return -1;
+    return pThis->InitializeTabControls() ? 0 : -1;
 }
-// Retail (0x180137230) destroys the tooltip helper (+0x210), the handler-list
-// objects (+0x3d30, +0x1b8, +0x1c0) and tail-calls CWnd::OnDestroy
-// (0x1800182e0). The helper objects are unmodeled; the base call is kept.
 // Symbol: ?OnDestroy@CMFCTabCtrl@@IEAAXXZ
 extern "C" void MS_ABI impl__OnDestroy_CMFCTabCtrl__IEAAXXZ(CMFCTabCtrl* pThis)
 {
     if (!pThis) return;
-    // TODO(clean-room): partially transcribed -- the tab font (+0x210) and the
-    // m_lstButtons list (+0x3d30) are never populated by this model. The two
-    // tooltips OnUpdateToolTips creates (+0x1b8/+0x1c0) are released through
-    // CTooltipManager::DeleteToolTip (0x1824a0) as retail does.
-    impl__DeleteToolTip_CTooltipManager__SAXAEAPEAVCToolTipCtrl___Z(&TabField<CToolTipCtrl*>(pThis, kToolTip));
-    impl__DeleteToolTip_CTooltipManager__SAXAEAPEAVCToolTipCtrl___Z(&TabField<CToolTipCtrl*>(pThis, kToolTipClose));
+    pThis->DestroyTabControls();
+    pThis->DestroyTabWindow();
     impl__OnDestroy_CWnd__IEAAXXZ(pThis);
 }
-// Retail (0x18009da20) is a single tail-call to the owner drop-target virtual
-// (vslot 0x580) which forwards to the drag logic shared with OnDragOver. The
-// drop machinery is unmodeled; DROPEFFECT_NONE is the safe default.
 // Symbol: ?OnDragEnter@CMFCTabCtrl@@UEAAKPEAVCOleDataObject@@KVCPoint@@@Z
 extern "C" unsigned long MS_ABI
 impl__OnDragEnter_CMFCTabCtrl__UEAAKPEAVCOleDataObject__KVCPoint___Z(
-    CMFCTabCtrl* pThis, COleDataObject* /*pDataObject*/, unsigned long /*dwKeyState*/, CPoint /*point*/)
+    CMFCTabCtrl* pThis, COleDataObject* data, unsigned long keys, CPoint point)
 {
-    if (!pThis) return 0;
-    // TODO(clean-room): partially transcribed -- retail forwards to the
-    // vslot-0x580 drop-target virtual (the shared drag-enter/over logic in
-    // CMFCBaseTabCtrl); that virtual is not modeled.
-    return 0;   // DROPEFFECT_NONE
+    return pThis ? pThis->CMFCTabCtrl::OnDragEnter(data, keys, point) : DROPEFFECT_NONE;
 }
 // Retail (0x1800071e0) is literally `xor eax,eax; ret` -- it always returns
 // DROPEFFECT_NONE. Transcribed exactly.
 // Symbol: ?OnDragOver@CMFCTabCtrl@@UEAAKPEAVCOleDataObject@@KVCPoint@@@Z
 extern "C" unsigned long MS_ABI
 impl__OnDragOver_CMFCTabCtrl__UEAAKPEAVCOleDataObject__KVCPoint___Z(
-    CMFCTabCtrl* pThis, COleDataObject* /*pDataObject*/, unsigned long /*dwKeyState*/, CPoint /*point*/)
+    CMFCTabCtrl* pThis, COleDataObject* data, unsigned long keys, CPoint point)
 {
-    if (!pThis) return 0;
-    return 0;   // DROPEFFECT_NONE (retail: xor eax,eax; ret)
+    return pThis ? pThis->CMFCBaseTabCtrl::OnDragOver(data, keys, point) : DROPEFFECT_NONE;
 }
 // Retail (0x180137360) is the full tab-strip painter: it queries the global
 // visual data (0x180009774), computes the tab rectangles through the drawing
@@ -558,17 +357,14 @@ extern "C" void MS_ABI impl__OnDraw_CMFCTabCtrl__UEAAXPEAVCDC___Z(
 {
     if (pThis) pThis->DrawTabs(pDC);
 }
-// Retail (0x180139df0) returns TRUE immediately when either the +0x3e8 flag or
-// the vslot-0x358 printing query is set; otherwise it fills the client rect
-// with the global background brush (0x1803c16d0) and returns TRUE. The brush
-// and flag are unmodeled; the terminal TRUE is kept.
 // Symbol: ?OnEraseBkgnd@CMFCTabCtrl@@IEAAHPEAVCDC@@@Z
 extern "C" int MS_ABI impl__OnEraseBkgnd_CMFCTabCtrl__IEAAHPEAVCDC___Z(
-    CMFCTabCtrl* pThis, CDC* /*pDC*/)
+    CMFCTabCtrl* pThis, CDC* pDC)
 {
-    if (!pThis) return TRUE;
-    // TODO(clean-room): partially transcribed -- the background fill uses the
-    // global brush at 0x1803c16d0 and the +0x3e8 flag; neither is modeled.
+    if (!pThis || pThis->IsTransparent() || !pDC || !pDC->GetSafeHdc()) return TRUE;
+    RECT rect{};
+    if (::GetClientRect(pThis->GetSafeHwnd(), &rect))
+        ::FillRect(pDC->GetSafeHdc(), &rect, ::GetSysColorBrush(COLOR_BTNFACE));
     return TRUE;
 }
 // Symbol: ?OnHScroll@CMFCTabCtrl@@IEAAXIIPEAVCScrollBar@@@Z
@@ -583,10 +379,6 @@ extern "C" void MS_ABI impl__OnLButtonDblClk_CMFCTabCtrl__IEAAXIVCPoint___Z(
 {
     if (pThis) pThis->OnLButtonDblClk(flags, point);
 }
-// Retail (0x180139430): when the point is inside the strip rect (+0x42c) it
-// sets the +0x3dc capture flag and calls SetCapture, then handles the
-// resize-drag path (rects +0x46c/+0x48c, style +0x3d28) and finally activates
-// the clicked tab. The rect members and capture flag are unmodeled.
 // Symbol: ?OnLButtonDown@CMFCTabCtrl@@IEAAXIVCPoint@@@Z
 extern "C" void MS_ABI impl__OnLButtonDown_CMFCTabCtrl__IEAAXIVCPoint___Z(
     CMFCTabCtrl* pThis, UINT flags, CPoint point)
@@ -628,6 +420,8 @@ CMFCTabCtrl::CMFCTabCtrl() {
     static_assert(offsetof(CMFCTabCtrl, m_resizeDrag) == 0x47c);
     static_assert(offsetof(CMFCTabCtrl, m_resizeBounds) == 0x48c);
     static_assert(offsetof(CMFCTabCtrl, m_wndScrollWnd) == 0x4a0);
+    static_assert(offsetof(CMFCTabCtrl, m_buttons) == 0x588);
+    static_assert(offsetof(CMFCTabCtrl, m_lstButtons) == 0x3d30);
     static_assert(offsetof(CMFCTabCtrl, m_resizeMode) == 0x3d28);
 }
 
@@ -649,12 +443,9 @@ BOOL CMFCTabCtrl::CreateTabs(int style, const RECT& rect, CWnd* parent, UINT id,
     if (!CMFCBaseTabCtrl::Create(WS_VISIBLE | WS_CLIPSIBLINGS, rect, parent, id)) return FALSE;
     SetTabStyleFlags(*this, style, true);
     m_tabCloseButton = closeButton;
-    if (auto* scrollbar = GetScrollBar()) {
-        const RECT empty{};
-        if (!scrollbar->Create(WS_CHILD | SBS_HORZ, empty, this, 0)) {
-            DestroyWindow();
-            return FALSE;
-        }
+    if (!InitializeTabControls()) {
+        DestroyWindow();
+        return FALSE;
     }
     EnsureTabCtrlState(this).liveLayout = true;
     RecalcLayout();
@@ -949,6 +740,8 @@ LRESULT CMFCTabCtrl::OnUpdateToolTips(WPARAM types, LPARAM) {
 }
 
 LRESULT CMFCTabCtrl::WindowProc(UINT message, WPARAM wParam, LPARAM lParam) {
+    if (message == WM_DESTROY) DestroyTabControls();
+    if (message == WM_COMMAND && lParam && HandleTabCommand(reinterpret_cast<HWND>(lParam))) return TRUE;
     if (message && message == impl__AFX_WM_UPDATETOOLTIPS__3IA)
         return OnUpdateToolTips(wParam, lParam);
 
@@ -1390,6 +1183,23 @@ void CMFCTabCtrl::RecalcLayout() {
 
     TabControlFlag(*this, firstVisibleTabOffset) = (std::max)(0, firstDrawn);
     TabControlFlag(*this, hiddenDocumentsOffset) = documentsMenu && HasOverflowedDocuments(state);
+    m_nTabsHeight = height;
+    m_nTabBorderSize = state.tabBorderSize;
+    m_bWindowPosChanged = FALSE;
+    SyncTabInfo();
+    if (!m_lstButtons.IsEmpty()) {
+        const RECT bounds[] = {*static_cast<const RECT*>(state.scrollLeft),
+            documentsMenu ? documentsButton : *static_cast<const RECT*>(state.scrollRight),
+            RECT{}, RECT{}, m_tabCloseButton && !m_activeTabCloseButton ? TabCloseButtonBounds(state) : RECT{}};
+        for (int i = 0; i < 5; ++i) {
+            const RECT& rect = bounds[i];
+            HWND button = m_buttons[i].GetSafeHwnd();
+            if (button) ::SetWindowPos(button, nullptr, rect.left, rect.top, rect.right - rect.left,
+                rect.bottom - rect.top, SWP_NOZORDER | SWP_NOACTIVATE | (::IsRectEmpty(&rect) ? SWP_HIDEWINDOW : SWP_SHOWWINDOW));
+        }
+        ::SetWindowTextW(m_buttons[1].GetSafeHwnd(), documentsMenu ? L"\x25be" : L"\x203a");
+        impl__UpdateScrollButtonsState_CMFCTabCtrl__IEAAXXZ(this);
+    }
     UpdateLabelTooltips(*this, state, fullWidths, m_labelTooltip);
     if (CWnd::FromHandlePermanent(control) != this) return;
     UpdateCloseTooltip(*this, m_closeTooltip);
@@ -1397,7 +1207,8 @@ void CMFCTabCtrl::RecalcLayout() {
         if (CWnd::FromHandlePermanent(control) != this) return;
         if (::GetParent(window) != control) continue;
         ::SetWindowPos(window, nullptr, page.left, page.top, page.Width(), page.Height(),
-            SWP_NOACTIVATE | SWP_NOZORDER | (show ? SWP_SHOWWINDOW : SWP_HIDEWINDOW));
+            SWP_NOACTIVATE | SWP_NOZORDER | (m_bAutoSizeWindow ? 0 : SWP_NOSIZE) |
+            (show ? SWP_SHOWWINDOW : m_bHideInactiveWnd ? SWP_HIDEWINDOW : 0));
     }
     if (CWnd::FromHandlePermanent(control) != this) return;
     AdjustWndScroll();
@@ -1415,17 +1226,14 @@ BOOL CMFCTabCtrl::ActivateTab(int index) {
         return FALSE;
     if (state->activeTab == index) return TRUE;
     const HWND control = m_hWnd;
-    const HWND parent = control ? ::GetParent(control) : nullptr;
     const int id = state->tabs[index].id;
-    if (parent && ::SendMessageW(parent, impl__AFX_WM_CHANGING_ACTIVE_TAB__3IA,
-            index, reinterpret_cast<LPARAM>(this))) return FALSE;
+    if (FireChangingActiveTab(index)) return FALSE;
     if (control && CWnd::FromHandlePermanent(control) != this) return FALSE;
     state = FindTabCtrlState(this);
     if (!state || index >= static_cast<int>(state->tabs.size()) || state->tabs[index].id != id ||
         !state->tabs[index].visible) return FALSE;
     SetActiveTab(index);
-    if (parent && CWnd::FromHandlePermanent(control) == this)
-        ::SendMessageW(parent, impl__AFX_WM_CHANGE_ACTIVE_TAB__3IA, index, reinterpret_cast<LPARAM>(this));
+    if (!control || CWnd::FromHandlePermanent(control) == this) FireChangeActiveTab(index);
     return TRUE;
 }
 
@@ -1477,7 +1285,7 @@ void CMFCTabCtrl::DrawTabs(CDC* dc) {
     if (!handle || !state) return;
     RECT client{};
     ::GetClientRect(m_hWnd, &client);
-    ::FillRect(handle, &client, ::GetSysColorBrush(COLOR_BTNFACE));
+    if (!m_bTransparent) ::FillRect(handle, &client, ::GetSysColorBrush(COLOR_BTNFACE));
     if (m_drawFrame && !state->page.IsRectEmpty()) {
         CRect pageFrame = state->page;
         pageFrame.InflateRect(1, 1);
@@ -1541,7 +1349,7 @@ void CMFCTabCtrl::DrawTabs(CDC* dc) {
         }
         if (!tab.iconOnly)
             ::DrawTextW(handle, tab.label.c_str(), static_cast<int>(tab.label.size()), text,
-                DT_SINGLELINE | DT_VCENTER | DT_CENTER | DT_END_ELLIPSIS | DT_NOPREFIX);
+                DT_SINGLELINE | DT_VCENTER | DT_CENTER | DT_END_ELLIPSIS | (LabelNoPrefix() ? DT_NOPREFIX : 0));
     }
     RECT close = TabCloseButtonBounds(*state);
     if (!::IsRectEmpty(&close)) {
@@ -1627,7 +1435,13 @@ void CMFCTabCtrl::OnLButtonDown(UINT, CPoint point) {
         }
     }
     const int index = impl__GetTabFromPoint_CMFCBaseTabCtrl__UEBAHAEAVCPoint___Z(this, point);
-    if (index >= 0) SelectTabAndFocus(*this, index);
+    if (index >= 0) {
+        m_iPressed = index;
+        m_ptHot = point;
+        const HWND control = m_hWnd;
+        if (m_bEnableTabSwap || m_bActivateOnBtnUp) ::SetCapture(control);
+        if (!m_bActivateOnBtnUp && CWnd::FromHandlePermanent(control) == this) SelectTabAndFocus(*this, index);
+    }
     else Default();
 }
 
@@ -1675,16 +1489,16 @@ void CMFCTabCtrl::OnSize(UINT, int, int) {
 }
 void CMFCTabCtrl::EnableTabSwap(BOOL bEnable) {
     TabCtrlState& state = EnsureTabCtrlState(this);
-    state.tabSwapEnabled = bEnable != FALSE;
+    m_bEnableTabSwap = state.tabSwapEnabled = bEnable != FALSE;
 }
 void CMFCTabCtrl::SetTabBorderSize(int nTabBorderSize) {
     TabCtrlState& state = EnsureTabCtrlState(this);
-    state.tabBorderSize = nTabBorderSize;
+    m_nTabBorderSize = state.tabBorderSize = nTabBorderSize;
     RefreshTabs();
 }
 void CMFCTabCtrl::SetTabsHeight(int nTabHeight) {
     TabCtrlState& state = EnsureTabCtrlState(this);
-    state.tabsHeight = nTabHeight;
+    m_nTabsHeight = state.tabsHeight = nTabHeight;
     RefreshTabs();
 }
 
@@ -1694,8 +1508,6 @@ extern "C" void MS_ABI impl__ActivateMDITab_CMFCTabCtrl__QEAAXH_Z(CMFCTabCtrl* p
     if (pThis) pThis->ActivateMDITab(index);
 }
 
-// STUB: Retail RVA 0x1394a0 (mfc140 ANSI twin) lays out per-tab rectangles,
-// buttons, and the strip using state not represented by the opaque class padding.
 // Symbol: ?AdjustTabs@CMFCTabCtrl@@MEAAXXZ
 extern "C" void MS_ABI impl__AdjustTabs_CMFCTabCtrl__MEAAXXZ(CMFCTabCtrl* pThis)
 {
@@ -1812,19 +1624,13 @@ extern "C" void MS_ABI impl__OnSetFocus_CMFCTabCtrl__IEAAXPEAVCWnd___Z(
     }
 }
 
-// Retail mfc140 ANSI-twin entry RVA 0x13c360 unconditionally calls
-// CWnd::OnSettingChange before testing the tab style flag at +0x3c0 and doing
-// tab-layout/scroll work. The exact wide export has no mapped RVA; the base
-// handler call is established from the ANSI twin, but +0x3c0 is unmodeled.
 // Symbol: ?OnSettingChange@CMFCTabCtrl@@IEAAXIPEB_W@Z
 extern "C" void MS_ABI impl__OnSettingChange_CMFCTabCtrl__IEAAXIPEB_W_Z(
     CMFCTabCtrl* pThis, unsigned int uFlags, const wchar_t* lpszSection)
 {
     if (!pThis) return;
-    impl__OnSettingChange_CWnd__IEAAXIPEB_W_Z(
-        static_cast<CWnd*>(pThis), uFlags, lpszSection);
-    // TODO(clean-room): the ANSI-twin body then gates layout and scrollbar
-    // updates on +0x3c0; that member and the related geometry are unmodeled.
+    impl__OnSettingChange_CWnd__IEAAXIPEB_W_Z(pThis, uFlags, lpszSection);
+    if (pThis->IsFlatTab()) pThis->RefreshTabs();
 }
 
 namespace {
@@ -1904,10 +1710,10 @@ HBITMAP DocumentMenuBitmap(HICON icon) {
 }
 
 CContextMenuManager* DocumentContextMenuManager() {
-    struct AppAccess : CWinAppEx {  };
+    struct AppAccess : CWinAppEx { using CWinAppEx::m_pContextMenuManager; };
     auto* app = AfxGetApp();
     return app && app->IsKindOf(impl__GetThisClass_CWinAppEx__SAPEAUCRuntimeClass__XZ())
-        ? openmfc::detail::g_pContextMenuManager : nullptr;
+        ? static_cast<AppAccess*>(static_cast<CWinAppEx*>(app))->m_pContextMenuManager : nullptr;
 }
 
 std::wstring DocumentMenuLabel(const std::wstring& label) {
@@ -2062,9 +1868,6 @@ extern "C" void MS_ABI impl__OnShowTabDocumentsMenu_CMFCTabCtrl__UEAAXVCPoint___
     if (pThis) pThis->CMFCTabCtrl::OnShowTabDocumentsMenu(point);
 }
 
-// Retail RVA 0x138d60 (mfc140 ANSI twin) first calls CWnd::Default, then
-// computes button/tab sizing, conditionally clears scroll offsets, and
-// synchronizes scrollbars using unmodeled fields. Keep the known default call.
 // Symbol: ?OnSize@CMFCTabCtrl@@IEAAXIHH@Z
 extern "C" void MS_ABI impl__OnSize_CMFCTabCtrl__IEAAXIHH_Z(
     CMFCTabCtrl* pThis, unsigned int nType, int cx, int cy)
@@ -2072,16 +1875,12 @@ extern "C" void MS_ABI impl__OnSize_CMFCTabCtrl__IEAAXIHH_Z(
     if (pThis) pThis->OnSize(nType, cx, cy);
 }
 
-// Retail RVA 0x13c0c0 (mfc140 ANSI twin) calls the base tab handler and then
-// conditionally rebuilds tab color/image state. Keep the known base behavior.
 // Symbol: ?OnSysColorChange@CMFCTabCtrl@@IEAAXXZ
 extern "C" void MS_ABI impl__OnSysColorChange_CMFCTabCtrl__IEAAXXZ(CMFCTabCtrl* pThis)
 {
     if (!pThis) return;
-    impl__OnSysColorChange_CMFCBaseTabCtrl__IEAAXXZ(
-        static_cast<CMFCBaseTabCtrl*>(pThis));
-    // TODO(clean-room): the remaining branch uses tab-style and image-list
-    // state, which are not declared.
+    impl__OnSysColorChange_CMFCBaseTabCtrl__IEAAXXZ(pThis);
+    if (pThis->m_hWnd) impl__SetScrollButtons_CMFCTabCtrl__IEAAXXZ(pThis);
 }
 
 // Symbol: ?OnUpdateToolTips@CMFCTabCtrl@@IEAA_J_K_J@Z
@@ -2091,46 +1890,32 @@ extern "C" LRESULT MS_ABI impl__OnUpdateToolTips_CMFCTabCtrl__IEAA_J_K_J_Z(
     return pThis ? pThis->OnUpdateToolTips(types, param) : 0;
 }
 
-// Retail RVA 0x13d980 (mfc140 ANSI twin) calls CWnd::Default, sets a layout
-// flag, then may set WINDOWPOS flags after a drag-query virtual. Keep the
-// unconditional default call; the layout/virtual state is unmodeled.
 // Symbol: ?OnWindowPosChanged@CMFCTabCtrl@@IEAAXPEAUtagWINDOWPOS@@@Z
 extern "C" void MS_ABI impl__OnWindowPosChanged_CMFCTabCtrl__IEAAXPEAUtagWINDOWPOS___Z(
     CMFCTabCtrl* pThis, WINDOWPOS* pWndPos)
 {
-    (void)pWndPos;
     if (!pThis) return;
-    (void)impl__Default_CWnd__IEAA_JXZ(static_cast<CWnd*>(pThis));
-    // TODO(clean-room): the dirty flag and drag-query virtual branch cannot
-    // be represented by the current class layout.
+    (void)impl__Default_CWnd__IEAA_JXZ(pThis);
+    pThis->MarkTabPositionChanged();
+    if (pWndPos && impl__IsMDITabGroup_CMFCTabCtrl__UEBAHXZ(pThis)) pWndPos->hwndInsertAfter = HWND_BOTTOM;
 }
 
-// Retail RVA 0x13d9d0 (mfc140 ANSI twin) calls CWnd::Default and may set
-// WINDOWPOS flags based on a drag-query virtual. Keep the known default call.
 // Symbol: ?OnWindowPosChanging@CMFCTabCtrl@@IEAAXPEAUtagWINDOWPOS@@@Z
 extern "C" void MS_ABI impl__OnWindowPosChanging_CMFCTabCtrl__IEAAXPEAUtagWINDOWPOS___Z(
     CMFCTabCtrl* pThis, WINDOWPOS* pWndPos)
 {
-    (void)pWndPos;
     if (!pThis) return;
-    (void)impl__Default_CWnd__IEAA_JXZ(static_cast<CWnd*>(pThis));
-    // TODO(clean-room): the drag-query virtual and WINDOWPOS update are not modeled.
+    (void)impl__Default_CWnd__IEAA_JXZ(pThis);
+    if (pWndPos && impl__IsMDITabGroup_CMFCTabCtrl__UEBAHXZ(pThis)) pWndPos->hwndInsertAfter = HWND_BOTTOM;
 }
 
-// Retail RVA 0x13ab20 (mfc140 ANSI twin) handles keyboard tab scrolling and
-// tooltip messages before falling back to the base-tab handler. The custom
-// state is unavailable, so preserve the known base message processing.
 // Symbol: ?PreTranslateMessage@CMFCTabCtrl@@UEAAHPEAUtagMSG@@@Z
 extern "C" int MS_ABI impl__PreTranslateMessage_CMFCTabCtrl__UEAAHPEAUtagMSG___Z(
     CMFCTabCtrl* pThis, MSG* pMsg)
 {
-    if (!pThis) return FALSE;
-    return impl__PreTranslateMessage_CMFCBaseTabCtrl__UEAAHPEAUtagMSG___Z(
-        static_cast<CMFCBaseTabCtrl*>(pThis), pMsg);
+    return pThis && pThis->CMFCTabCtrl::PreTranslateMessage(pMsg);
 }
 
-// STUB: Retail RVA 0x13b080 (mfc140 ANSI twin) performs a substantial tab,
-// button, and scroll layout using state not represented by the class declaration.
 // Symbol: ?RecalcLayout@CMFCTabCtrl@@UEAAXXZ
 extern "C" void MS_ABI impl__RecalcLayout_CMFCTabCtrl__UEAAXXZ(CMFCTabCtrl* pThis)
 {
@@ -2172,9 +1957,6 @@ extern "C" void MS_ABI impl__ReposButtons_CMFCTabCtrl__IEAAXVCPoint__VCSize__HH_
     }
 }
 
-// STUB: Retail RVA 0x138eb0 (mfc140 ANSI twin) validates and activates tabs,
-// sends notifications, and updates child-window/scroll state. The tab state is
-// kept in a side table, but no callable impl__ setter is available in this file.
 // Symbol: ?SetActiveTab@CMFCTabCtrl@@UEAAHH@Z
 extern "C" int MS_ABI impl__SetActiveTab_CMFCTabCtrl__UEAAHH_Z(
     CMFCTabCtrl* pThis, int iTab)
@@ -2331,4 +2113,75 @@ extern "C" void MS_ABI impl__UpdateScrollButtonsState_CMFCTabCtrl__IEAAXXZ(
         pos = pos->pNext;
         if (!::IsWindowEnabled(hWndButton)) ::SendMessageW(hWndButton, WM_CANCELMODE, 0, 0);
     }
+}
+
+BOOL CMFCTabCtrl::InitializeTabControls() {
+    if (!m_hWnd) return FALSE;
+    const RECT empty{};
+    if (m_bSharedScroll && !m_wndScrollWnd.m_hWnd &&
+        !m_wndScrollWnd.Create(WS_CHILD | SBS_HORZ, empty, this, 0)) return FALSE;
+    if (!m_lstButtons.IsEmpty()) return TRUE;
+    const wchar_t* labels[] = {L"\x2039", L"\x203a", L"\xab", L"\xbb", L"\xd7"};
+    for (int i = 0; i < 5; ++i) {
+        auto& button = m_buttons[i];
+        if (!button.Create(labels[i], WS_CHILD | BS_PUSHBUTTON | BS_FLAT, empty, this, 0)) {
+            DestroyTabControls();
+            return FALSE;
+        }
+        m_lstButtons.AddTail(button.GetSafeHwnd());
+    }
+    impl__SetScrollButtons_CMFCTabCtrl__IEAAXXZ(this);
+    return TRUE;
+}
+
+void CMFCTabCtrl::DestroyTabControls() {
+    m_lstButtons.RemoveAll();
+    for (auto& button : m_buttons) if (button.m_hWnd) button.DestroyWindow();
+    if (m_wndScrollWnd.m_hWnd) m_wndScrollWnd.DestroyWindow();
+}
+
+BOOL CMFCTabCtrl::HandleTabCommand(HWND source) {
+    const auto* state = FindTabCtrlState(this);
+    if (!state || !source) return FALSE;
+    if (source == m_buttons[1].m_hWnd && state->documentsMenu) {
+        const RECT rect = DocumentsButtonBounds(*state);
+        POINT anchor{rect.left, rect.bottom};
+        ::ClientToScreen(m_hWnd, &anchor);
+        OnShowTabDocumentsMenu(CPoint(anchor.x, anchor.y));
+    } else if (source == m_buttons[0].m_hWnd || source == m_buttons[1].m_hWnd) {
+        const auto& rect = source == m_buttons[0].m_hWnd ? state->scrollLeft : state->scrollRight;
+        ScrollTabStrip(*this, *state, rect.CenterPoint());
+    } else if (source == m_buttons[2].m_hWnd || source == m_buttons[3].m_hWnd) {
+        TabControlFlag(*this, tabScrollPositionOffset) = source == m_buttons[2].m_hWnd ? 0 : state->maxTabScroll;
+        EnsureTabCtrlState(this).revealTabId = -1;
+        RecalcLayout();
+    } else if (source == m_buttons[4].m_hWnd) {
+        if (auto* page = GetTabWnd(GetActiveTab())) ::SendMessageW(page->m_hWnd, WM_CLOSE, 0, 0);
+    } else return FALSE;
+    return TRUE;
+}
+
+BOOL CMFCTabCtrl::PreTranslateMessage(MSG* message) {
+    if (!message) return FALSE;
+    if (m_pInPlaceEdit) return CMFCBaseTabCtrl::PreTranslateMessage(message);
+    if (message->message == WM_KEYDOWN && message->wParam == VK_TAB && ::GetKeyState(VK_CONTROL) < 0) {
+        const int count = GetTabsCount();
+        const int step = ::GetKeyState(VK_SHIFT) < 0 ? -1 : 1;
+        int index = GetActiveTab();
+        for (int n = 0; n < count; ++n) {
+            index = (index + step + count) % count;
+            const auto* tab = GetTabInfo(index);
+            if (tab && tab->m_bVisible) {
+                SelectTabAndFocus(*this, index);
+                return TRUE;
+            }
+        }
+    }
+    if (message->message >= WM_MOUSEFIRST && message->message <= WM_MOUSELAST) {
+        for (auto* tooltip : {m_labelTooltip, m_closeTooltip}) {
+            if (tooltip && tooltip->GetSafeHwnd())
+                ::SendMessageW(tooltip->m_hWnd, TTM_RELAYEVENT, 0, reinterpret_cast<LPARAM>(message));
+        }
+    }
+    return CMFCBaseTabCtrl::PreTranslateMessage(message);
 }

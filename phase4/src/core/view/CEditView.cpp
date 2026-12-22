@@ -1,345 +1,760 @@
-// CEditView — OpenMFC implementation.
-// Sources: docview.cpp
-
+// Unicode edit views use the EDIT control itself as their text store.
 #define OPENMFC_APPCORE_IMPL
-
 #include "detail/DocviewSupport.h"
+#include "detail/AuxDataSupport.h"
+#include "detail/ViewMessageMap.h"
+#include <commdlg.h>
+#include <cwctype>
+#include <limits>
+#include <memory>
+#include <mutex>
 
+extern "C" int MS_ABI impl__OnCreate_CView__IEAAHPEAUtagCREATESTRUCTW___Z(CView*, CREATESTRUCTW*);
+extern "C" void MS_ABI impl__OnDestroy_CView__IEAAXXZ(CView*);
+extern "C" void MS_ABI impl__OnFilePrint_CView__IEAAXXZ(CView*);
+extern "C" BOOL MS_ABI impl__DoPreparePrinting_CView__QEAAHPEAUCPrintInfo___Z(CView*, CPrintInfo*);
+extern "C" int MS_ABI impl__AfxCustomLogFont__YAHIPEAUtagLOGFONTW___Z(UINT, LOGFONTW*);
 
-// Implementations this unit calls that are defined with their own class.
-extern "C" void MS_ABI impl__CalcWindowRect_CView__UEAAXPEAUtagRECT__I_Z(CView* pThis, RECT* rect, unsigned int adjustType);
+// Symbol: ?dwStyleDefault@CEditView@@2KB
+extern "C" DWORD impl__dwStyleDefault_CEditView__2KB =
+    WS_CHILD | WS_VISIBLE | WS_BORDER | WS_HSCROLL | WS_VSCROLL |
+    ES_MULTILINE | ES_AUTOHSCROLL | ES_AUTOVSCROLL | ES_NOHIDESEL;
+// Symbol: ?nMaxSize@CEditView@@2IB
+extern "C" UINT impl__nMaxSize_CEditView__2IB = 0xfffff;
 
-// Default Constructor
-// Symbol: ??0CEditView@@QEAA@XZ
-extern "C" void MS_ABI impl___0CEditView__QEAA_XZ(CEditView* pThis) {
-    if (!pThis) return;
-    impl___0CView__QEAA_XZ(pThis);
-    pThis->m_pEditCtrl = nullptr;
+namespace {
+struct SharedFont {
+    std::mutex lock;
+    HFONT font = nullptr;
+    ~SharedFont() { if (font) ::DeleteObject(font); }
+
+    HFONT Get() {
+        std::lock_guard<std::mutex> guard(lock);
+        if (!font) {
+            LOGFONTW stock{}, spec{};
+            ::GetObjectW(::GetStockObject(SYSTEM_FONT), sizeof(stock), &stock);
+            spec.lfHeight = stock.lfHeight;
+            spec.lfWeight = stock.lfWeight;
+            spec.lfCharSet = DEFAULT_CHARSET;
+            wcscpy_s(spec.lfFaceName, L"Lucida Sans Unicode");
+            impl__AfxCustomLogFont__YAHIPEAUtagLOGFONTW___Z(0xf232, &spec);
+            font = ::CreateFontIndirectW(&spec);
+        }
+        return font;
+    }
+};
+SharedFont& EditFont() {
+    static SharedFont font;
+    return font;
 }
-// Destructor
+
+struct SearchState {
+    CString find, replace;
+    BOOL matchCase = FALSE, next = TRUE, findOnly = TRUE;
+    CEditView* owner = nullptr;
+    std::unique_ptr<CFindReplaceDialog> dialog;
+
+    void Close() {
+        HWND hwnd = dialog ? dialog->m_hWnd : nullptr;
+        if (::IsWindow(hwnd)) ::SendMessageW(hwnd, WM_CLOSE, 0, 0);
+        dialog.reset();
+        owner = nullptr;
+    }
+};
+
+SearchState& Search() {
+    static SearchState state;
+    return state;
+}
+
+struct Selection {
+    DWORD start = 0, end = 0;
+    explicit Selection(HWND wnd) {
+        ::SendMessageW(wnd, EM_GETSEL, reinterpret_cast<WPARAM>(&start), reinterpret_cast<LPARAM>(&end));
+    }
+};
+
+HLOCAL TextHandle(const CEditView* view) {
+    return reinterpret_cast<HLOCAL>(::SendMessageW(view->m_hWnd, EM_GETHANDLE, 0, 0));
+}
+
+struct LockedText {
+    HLOCAL handle;
+    LPCWSTR chars;
+    explicit LockedText(const CEditView* view)
+        : handle(TextHandle(view)), chars(static_cast<LPCWSTR>(::LocalLock(handle))) {}
+    ~LockedText() { if (chars) ::LocalUnlock(handle); }
+    UINT Length() const { return chars ? static_cast<UINT>(wcslen(chars)) : 0; }
+};
+
+bool Match(LPCWSTR a, LPCWSTR b, int length, BOOL matchCase) {
+    return ::CompareStringOrdinal(a, length, b, length, !matchCase) == CSTR_EQUAL;
+}
+
+BOOL SameSelection(CEditView* view, LPCWSTR word, BOOL matchCase) {
+    if (!word) return FALSE;
+    CString selected;
+    view->GetSelectedText(selected);
+    return wcslen(word) == size_t(selected.GetLength()) &&
+           Match(selected.GetString(), word, selected.GetLength(), matchCase);
+}
+
+void SetSelection(HWND wnd, DWORD start, DWORD end) {
+    ::SendMessageW(wnd, EM_SETSEL, start, end);
+    ::SendMessageW(wnd, EM_SCROLLCARET, 0, 0);
+}
+
+BOOL InitializeReplace(CEditView* view) {
+    auto& search = Search();
+    if (SameSelection(view, search.find, search.matchCase)) return TRUE;
+    if (view->FindText(search.find, search.next, search.matchCase)) return TRUE;
+    view->OnTextNotFound(search.find);
+    return FALSE;
+}
+
+void ReadBuffer(CEditView* view, CArchive& archive, UINT length) {
+    if (length > UINT_MAX / sizeof(wchar_t) - 1) AfxThrowArchiveException(3, nullptr);
+    HLOCAL buffer = ::LocalAlloc(LMEM_MOVEABLE, (size_t(length) + 1) * sizeof(wchar_t));
+    if (!buffer) AfxThrowMemoryException();
+    auto* out = static_cast<LPWSTR>(::LocalLock(buffer));
+    if (!out) {
+        ::LocalFree(buffer);
+        AfxThrowMemoryException();
+    }
+    try {
+        archive.EnsureRead(out, UINT(length * sizeof(wchar_t)));
+        out[length] = 0;
+    } catch (...) {
+        ::LocalUnlock(buffer);
+        ::LocalFree(buffer);
+        throw;
+    }
+    ::LocalUnlock(buffer);
+    HLOCAL old = TextHandle(view);
+    ::SendMessageW(view->m_hWnd, EM_SETHANDLE, reinterpret_cast<WPARAM>(buffer), 0);
+    if (old) ::LocalFree(old);
+    ::InvalidateRect(view->m_hWnd, nullptr, TRUE);
+}
+
+void WriteBuffer(CEditView* view, CArchive& archive) {
+    LockedText text(view);
+    if (UINT length = text.Length()) archive.Write(text.chars, UINT(length * sizeof(wchar_t)));
+}
+
+void ApplyTabs(CEditView* view) {
+    ::SendMessageW(view->m_hWnd, EM_SETTABSTOPS, 1, reinterpret_cast<LPARAM>(&view->m_nTabStops));
+}
+
+void ReleaseMirrorFont(CEditView* view) {
+    if (!view->m_hMirrorFont) return;
+    if (view->m_hPrinterFont == view->m_hMirrorFont) view->m_hPrinterFont = nullptr;
+    ::DeleteObject(view->m_hMirrorFont);
+    view->m_hMirrorFont = nullptr;
+}
+
+void OpenSearch(CEditView* view, BOOL findOnly) {
+    if (!view->m_hWnd) return;
+    auto& state = Search();
+    if (state.dialog) {
+        if (state.owner == view && state.findOnly == findOnly && ::IsWindow(state.dialog->m_hWnd)) {
+            ::SetActiveWindow(state.dialog->m_hWnd);
+            ::ShowWindow(state.dialog->m_hWnd, SW_SHOW);
+            return;
+        }
+        state.Close();
+    }
+    CString selected;
+    view->GetSelectedText(selected);
+    if (!selected.IsEmpty() && !wcspbrk(selected.GetString(), L"\r\n")) state.find = selected;
+    DWORD flags = FR_HIDEWHOLEWORD | (state.next ? FR_DOWN : 0) | (state.matchCase ? FR_MATCHCASE : 0);
+    auto dialog = std::make_unique<CFindReplaceDialog>();
+    if (!dialog->Create(findOnly, state.find, state.replace, flags, view)) return;
+    state.owner = view;
+    state.findOnly = findOnly;
+    state.dialog = std::move(dialog);
+}
+
+void NotifySearch(CEditView* view, const FINDREPLACEW* action) {
+    if (!action) return;
+    if (action->Flags & FR_DIALOGTERM) {
+        auto& state = Search();
+        if (state.dialog) state.dialog->m_hWnd = nullptr;
+        state.owner = nullptr;
+        return;
+    }
+    BOOL next = (action->Flags & FR_DOWN) != 0;
+    BOOL matchCase = (action->Flags & FR_MATCHCASE) != 0;
+    LPCWSTR text = action->lpstrFindWhat, replacement = action->lpstrReplaceWith;
+    if (action->Flags & FR_FINDNEXT) view->OnFindNext(text, next, matchCase);
+    else if (action->Flags & FR_REPLACE) view->OnReplaceSel(text, next, matchCase, replacement);
+    else if (action->Flags & FR_REPLACEALL) view->OnReplaceAll(text, replacement, matchCase);
+}
+}
+
+// Symbol: ?AfxEditviewTerm@@YAXXZ
+extern "C" void MS_ABI impl__AfxEditviewTerm__YAXXZ() {
+    auto& shared = EditFont();
+    std::lock_guard<std::mutex> guard(shared.lock);
+    if (shared.font) ::DeleteObject(shared.font);
+    shared.font = nullptr;
+}
+
+CEditView::CEditView() : CCtrlView(L"Edit", 0) {}
+CEditView::~CEditView() {
+    if (Search().owner == this) Search().Close();
+    ReleaseMirrorFont(this);
+    std::free(m_pShadowBuffer);
+}
+
+CEdit* CEditView::GetEditCtrl() const {
+    return reinterpret_cast<CEdit*>(const_cast<CEditView*>(this));
+}
+
+BOOL CEditView::PreCreateWindow(CREATESTRUCTW& cs) {
+    m_dwDefaultStyle = impl__dwStyleDefault_CEditView__2KB;
+    return CCtrlView::PreCreateWindow(cs);
+}
+
+void CEditView::CalcWindowRect(RECT* bounds, UINT adjust) {
+    if (!bounds) AfxThrowInvalidArgException();
+    DWORD style = GetStyle();
+    if (!adjust) {
+        ::AdjustWindowRectEx(bounds, style | WS_BORDER, FALSE, GetExStyle() & ~WS_EX_CLIENTEDGE);
+        return;
+    }
+    auto& metrics = openmfc::detail::GetAuxData();
+    if (style & WS_VSCROLL) bounds->right += metrics.cxVScroll - 1;
+    if (style & WS_HSCROLL) bounds->bottom += metrics.cyHScroll - 1;
+}
+
+void CEditView::Serialize(CArchive& archive) {
+    if (archive.IsStoring()) {
+        archive << LockedText(this).Length();
+        WriteBuffer(this, archive);
+    } else {
+        UINT length = 0;
+        archive >> length;
+        if (length > UINT(::SendMessageW(m_hWnd, EM_GETLIMITTEXT, 0, 0)))
+            AfxThrowArchiveException(2, nullptr);
+        ReadBuffer(this, archive, length);
+    }
+}
+
+void CEditView::DeleteContents() { ::SetWindowTextW(m_hWnd, L""); }
+
+void CEditView::GetSelectedText(CString& out) const {
+    Selection sel(m_hWnd);
+    LockedText text(this);
+    if (sel.start < sel.end && sel.end <= text.Length()) out.SetString(text.chars + sel.start, int(sel.end - sel.start));
+    else out.Empty();
+}
+
+BOOL CEditView::FindText(LPCWSTR word, BOOL next, BOOL matchCase) {
+    if (!word || !*word || !m_hWnd) return FALSE;
+    Selection sel(m_hWnd);
+    int count = int(wcslen(word));
+    int start = int(sel.start);
+    if (!next) --start;
+    else if (sel.start != sel.end && SameSelection(this, word, matchCase)) ++start;
+    int position = -1;
+    {
+        LockedText text(this);
+        int last = int(text.Length()) - count;
+        if (!next) start = (std::min)(start, last);
+        for (int i = start; i >= 0 && i <= last; i += next ? 1 : -1) {
+            if (Match(text.chars + i, word, count, matchCase)) {
+                position = i;
+                break;
+            }
+        }
+    }
+    if (position < 0) return FALSE;
+    SetSelection(m_hWnd, position, position + count);
+    return TRUE;
+}
+
+void CEditView::OnFindNext(LPCWSTR text, BOOL next, BOOL matchCase) {
+    auto& state = Search();
+    state.find = text;
+    state.next = next;
+    state.matchCase = matchCase;
+    if (!FindText(state.find, next, matchCase)) OnTextNotFound(state.find);
+}
+
+void CEditView::OnReplaceSel(LPCWSTR text, BOOL next, BOOL matchCase, LPCWSTR replacement) {
+    auto& state = Search();
+    state.find = text;
+    state.replace = replacement;
+    state.next = next;
+    state.matchCase = matchCase;
+    if (!InitializeReplace(this)) return;
+    ::SendMessageW(m_hWnd, EM_REPLACESEL, TRUE, reinterpret_cast<LPARAM>(state.replace.GetString()));
+    FindText(state.find, next, matchCase);
+}
+
+void CEditView::OnReplaceAll(LPCWSTR text, LPCWSTR replacement, BOOL matchCase) {
+    if (!text || !*text) return;
+    auto& state = Search();
+    state.find = text;
+    state.replace = replacement;
+    state.next = TRUE;
+    state.matchCase = matchCase;
+    ::SendMessageW(m_hWnd, WM_SETREDRAW, FALSE, 0);
+    SetSelection(m_hWnd, 0, 0);
+    if (InitializeReplace(this)) {
+        do {
+            DWORD start = Selection(m_hWnd).start;
+            ::SendMessageW(m_hWnd, EM_REPLACESEL, TRUE, reinterpret_cast<LPARAM>(state.replace.GetString()));
+            if (Selection(m_hWnd).start == start && SameSelection(this, state.find, matchCase)) break;
+        } while (FindText(state.find, TRUE, matchCase));
+    }
+    ::SendMessageW(m_hWnd, WM_SETREDRAW, TRUE, 0);
+    ::InvalidateRect(m_hWnd, nullptr, TRUE);
+}
+
+void CEditView::OnTextNotFound(LPCWSTR) { ::MessageBeep(0); }
+
+BOOL CEditView::OnPreparePrinting(void* info) {
+    return impl__DoPreparePrinting_CView__QEAAHPEAUCPrintInfo___Z(this, static_cast<CPrintInfo*>(info));
+}
+
+void CEditView::OnBeginPrinting(void* context, void*) {
+    auto* dc = static_cast<CDC*>(context);
+    if (!dc) AfxThrowInvalidArgException();
+    m_aPageStart.Add(0);
+    if (m_hPrinterFont) return;
+    auto displayFont = reinterpret_cast<HFONT>(::SendMessageW(m_hWnd, WM_GETFONT, 0, 0));
+    LOGFONTW spec{}, system{};
+    if (!::GetObjectW(displayFont, sizeof(spec), &spec)) return;
+    ::GetObjectW(::GetStockObject(SYSTEM_FONT), sizeof(system), &system);
+    if (!_wcsicmp(spec.lfFaceName, system.lfFaceName)) return;
+    HDC screen = ::GetDC(nullptr);
+    if (!screen) return;
+    auto scale = [dc, screen](int value, int unit) {
+        return ::MulDiv(value, ::GetDeviceCaps(dc->m_hAttribDC, unit), ::GetDeviceCaps(screen, unit));
+    };
+    spec.lfHeight = scale(spec.lfHeight, LOGPIXELSY);
+    spec.lfWidth = scale(spec.lfWidth, LOGPIXELSX);
+    ::ReleaseDC(nullptr, screen);
+    m_hPrinterFont = m_hMirrorFont = ::CreateFontIndirectW(&spec);
+}
+
+void CEditView::OnEndPrinting(void*, void*) {
+    m_aPageStart.RemoveAll();
+    ReleaseMirrorFont(this);
+}
+
+UINT CEditView::PrintInsideRect(CDC* dc, RECT& box, UINT start, UINT end) {
+    if (!dc) AfxThrowInvalidArgException();
+    LockedText text(this);
+    UINT limit = (std::min)(text.Length(), end);
+    if (start >= limit) return start;
+    HDC output = dc->m_hDC, metrics = dc->m_hAttribDC;
+    TEXTMETRICW tm{};
+    if (!::GetTextMetricsW(metrics, &tm)) return start;
+    int height = tm.tmHeight + tm.tmExternalLeading;
+    int tab = ::MulDiv(tm.tmAveCharWidth, m_nTabStops, 4);
+    int width = box.right - box.left;
+    int y = box.top;
+    bool wrap = !(GetStyle() & ES_AUTOHSCROLL);
+    int saved = dc->SaveDC();
+    int clip = ::IntersectClipRect(output, box.left, box.top, box.right, box.bottom);
+    UINT index = start;
+    while (index < limit && y + height <= box.bottom) {
+        UINT line = index;
+        while (line < limit && text.chars[line] != L'\r' && text.chars[line] != L'\n') ++line;
+        UINT stop = line;
+        if (wrap && stop > index) {
+            UINT low = index, high = line;
+            while (low < high) {
+                UINT mid = low + (high - low + 1) / 2;
+                int extent = LOWORD(::GetTabbedTextExtentW(metrics, text.chars + index, mid - index, 1, &tab));
+                if (extent <= width) low = mid;
+                else high = mid - 1;
+            }
+            stop = low;
+            if (stop < line) {
+                while (stop > index && !std::iswspace(text.chars[stop])) --stop;
+                if (stop == index) stop = (std::max)(index + 1, low);
+            }
+        }
+        if (clip != NULLREGION && stop > index) {
+            ::TabbedTextOutW(output, box.left, y, text.chars + index, stop - index, 1, &tab, box.left);
+        }
+        y += height;
+        index = stop;
+        if (!wrap) index = line;
+        while (index < line && std::iswspace(text.chars[index])) ++index;
+        if (index == line) {
+            while (index < limit && text.chars[index] == L'\r') ++index;
+            if (index < limit && text.chars[index] == L'\n') ++index;
+        }
+    }
+    dc->RestoreDC(saved);
+    box.bottom = y;
+    return index;
+}
+
+void CEditView::OnPrint(CDC* dc, void* context) {
+    auto* info = static_cast<CPrintInfo*>(context);
+    if (!dc || !info) AfxThrowInvalidArgException();
+    if (!info->m_bContinuePrinting) return;
+    UINT page = info->m_nCurPage;
+    if (!page || page > UINT(m_aPageStart.GetSize())) AfxThrowInvalidArgException();
+    auto* font = static_cast<CFont*>(CGdiObject::FromHandle(m_hPrinterFont));
+    CFont* saved = font ? dc->SelectObject(font) : nullptr;
+    ::SetBkMode(dc->m_hDC, TRANSPARENT);
+    UINT length = LockedText(this).Length();
+    UINT start = m_aPageStart[page - 1];
+    RECT box{info->m_rectDraw.left, info->m_rectDraw.top, info->m_rectDraw.right, info->m_rectDraw.bottom};
+    UINT end = PrintInsideRect(dc, box, start, length);
+    info->m_rectDraw.bottom = box.bottom;
+    if (saved) dc->SelectObject(saved);
+    if (page == UINT(m_aPageStart.GetSize()) && end < length && end > start)
+        m_aPageStart.Add(end);
+}
+
+namespace {
+BOOL Paginate(CEditView* view, CDC* dc, CPrintInfo* info) {
+    if (!dc || !info) AfxThrowInvalidArgException();
+    UINT requested = info->m_nCurPage;
+    CRect bounds = info->m_rectDraw;
+    int saved = dc->SaveDC();
+    ::IntersectClipRect(dc->m_hDC, 0, 0, 0, 0);
+    UINT page = static_cast<UINT>(view->m_aPageStart.GetSize());
+    while (page && page < requested) {
+        info->m_nCurPage = page;
+        view->OnPrepareDC(dc, info);
+        info->m_rectDraw.SetRect(0, 0, ::GetDeviceCaps(dc->m_hAttribDC, HORZRES),
+                  ::GetDeviceCaps(dc->m_hAttribDC, VERTRES));
+        ::DPtoLP(dc->m_hAttribDC, reinterpret_cast<POINT*>(&info->m_rectDraw), 2);
+        view->OnPrint(dc, info);
+        if (page >= UINT(view->m_aPageStart.GetSize())) break;
+        ++page;
+    }
+    dc->RestoreDC(saved);
+    info->m_nCurPage = requested;
+    info->m_rectDraw = bounds;
+    return page == requested;
+}
+}
+
+void CEditView::OnPrepareDC(CDC* dc, void* context) {
+    auto* info = static_cast<CPrintInfo*>(context);
+    if (info && info->m_nCurPage > UINT(m_aPageStart.GetSize()) && !Paginate(this, dc, info))
+        info->m_bContinuePrinting = FALSE;
+}
+
+// Symbol: ??0CEditView@@QEAA@XZ
+extern "C" CEditView* MS_ABI impl___0CEditView__QEAA_XZ(CEditView* self) {
+    return new (self) CEditView();
+}
 // Symbol: ??1CEditView@@UEAA@XZ
-extern "C" void MS_ABI impl___1CEditView__UEAA_XZ(CEditView* pThis) {
-    impl___1CView__UEAA_XZ(pThis);
+extern "C" void MS_ABI impl___1CEditView__UEAA_XZ(CEditView* self) {
+    self->CEditView::~CEditView();
 }
 // Symbol: ?CreateObject@CEditView@@SAPEAVCObject@@XZ
 extern "C" CObject* MS_ABI impl__CreateObject_CEditView__SAPEAVCObject__XZ() {
     return new CEditView();
 }
 // Symbol: ?GetRuntimeClass@CEditView@@UEBAPEAUCRuntimeClass@@XZ
-extern "C" CRuntimeClass* MS_ABI impl__GetRuntimeClass_CEditView__UEBAPEAUCRuntimeClass__XZ(const CEditView*) { return &CEditView::classCEditView; }
+extern "C" CRuntimeClass* MS_ABI impl__GetRuntimeClass_CEditView__UEBAPEAUCRuntimeClass__XZ(const CEditView*) {
+    return CEditView::GetThisClass();
+}
 // Symbol: ?GetThisClass@CEditView@@SAPEAUCRuntimeClass@@XZ
-extern "C" CRuntimeClass* MS_ABI impl__GetThisClass_CEditView__SAPEAUCRuntimeClass__XZ() { return &CEditView::classCEditView; }
-extern "C" void MS_ABI impl__OnUpdateNeedSel_CEditView__IEAAXPEAVCCmdUI___Z(CEditView* pThis, CCmdUI* ui);
-extern "C" void MS_ABI impl__OnUpdateNeedClip_CEditView__IEAAXPEAVCCmdUI___Z(CEditView*, CCmdUI* ui);
-extern "C" void MS_ABI impl__OnUpdateNeedText_CEditView__IEAAXPEAVCCmdUI___Z(CEditView* pThis, CCmdUI* ui);
-extern "C" void MS_ABI impl__OnUpdateEditUndo_CEditView__IEAAXPEAVCCmdUI___Z(CEditView* pThis, CCmdUI* ui);
-extern "C" void MS_ABI impl__OnUpdateNeedFind_CEditView__IEAAXPEAVCCmdUI___Z(CEditView* pThis, CCmdUI* ui);
-extern "C" int MS_ABI impl__OnEditChange_CEditView__IEAAHXZ(CEditView* pThis);
-extern "C" int MS_ABI impl__OnCreate_CEditView__IEAAHPEAUtagCREATESTRUCTW___Z(CEditView* pThis, CREATESTRUCTW*);
-extern "C" void MS_ABI impl__OnSetFont_CEditView__IEAAXPEAVCFont__H_Z(CEditView* pThis, CFont* font, int redraw);
-extern "C" void MS_ABI impl__OnEditCut_CEditView__IEAAXXZ(CEditView* pThis);
-extern "C" void MS_ABI impl__OnEditCopy_CEditView__IEAAXXZ(CEditView* pThis);
-extern "C" void MS_ABI impl__OnEditPaste_CEditView__IEAAXXZ(CEditView* pThis);
-extern "C" void MS_ABI impl__OnEditClear_CEditView__IEAAXXZ(CEditView* pThis);
-extern "C" void MS_ABI impl__OnEditUndo_CEditView__IEAAXXZ(CEditView* pThis);
-extern "C" void MS_ABI impl__OnEditSelectAll_CEditView__IEAAXXZ(CEditView* pThis);
-extern "C" void MS_ABI impl__OnEditFind_CEditView__IEAAXXZ(CEditView* pThis);
-extern "C" void MS_ABI impl__OnEditReplace_CEditView__IEAAXXZ(CEditView* pThis);
-extern "C" void MS_ABI impl__OnEditRepeat_CEditView__IEAAXXZ(CEditView* pThis);
-extern "C" void MS_ABI impl__OnDestroy_CEditView__IEAAXXZ(CEditView* pThis);
-extern "C" intptr_t MS_ABI impl__OnFindReplaceCmd_CEditView__IEAA_J_K_J_Z(CEditView* pThis, uintptr_t, intptr_t);
-extern "C" void MS_ABI impl__OnFilePrint_CView__IEAAXXZ(CView*);
-extern "C" const AFX_MSGMAP* MS_ABI impl__GetThisMessageMap_CCtrlView__KAPEBUAFX_MSGMAP__XZ();
-namespace {
-template<class Fn> AFX_PMSG EditMessageHandler(Fn function) {
-    AFX_PMSG result{};
-    static_assert(sizeof(result) == sizeof(function), "single-inheritance message handler ABI");
-    std::memcpy(&result, &function, sizeof(result));
-    return result;
+extern "C" CRuntimeClass* MS_ABI impl__GetThisClass_CEditView__SAPEAUCRuntimeClass__XZ() {
+    return CEditView::GetThisClass();
 }
-const AFX_MSGMAP* EditViewMessageMap() {
-    // Retail RVA 0x278020 returns the map at 0x332c78; entries start at 0x332c90.
-    static const UINT findReplaceMessage = ::RegisterWindowMessageW(L"commdlg_FindReplace");
-    static const AFX_MSGMAP_ENTRY entries[] = {
-        {0x111, 0xffffffff, 0xe123, 0xe123, 66, EditMessageHandler(&impl__OnUpdateNeedSel_CEditView__IEAAXPEAVCCmdUI___Z)},
-        {0x111, 0xffffffff, 0xe125, 0xe125, 66, EditMessageHandler(&impl__OnUpdateNeedClip_CEditView__IEAAXPEAVCCmdUI___Z)},
-        {0x111, 0xffffffff, 0xe12a, 0xe12a, 66, EditMessageHandler(&impl__OnUpdateNeedText_CEditView__IEAAXPEAVCCmdUI___Z)},
-        {0x111, 0xffffffff, 0xe12b, 0xe12b, 66, EditMessageHandler(&impl__OnUpdateEditUndo_CEditView__IEAAXPEAVCCmdUI___Z)},
-        {0x111, 0xffffffff, 0xe124, 0xe124, 66, EditMessageHandler(&impl__OnUpdateNeedText_CEditView__IEAAXPEAVCCmdUI___Z)},
-        {0x111, 0xffffffff, 0xe129, 0xe129, 66, EditMessageHandler(&impl__OnUpdateNeedText_CEditView__IEAAXPEAVCCmdUI___Z)},
-        {0x111, 0xffffffff, 0xe128, 0xe128, 66, EditMessageHandler(&impl__OnUpdateNeedFind_CEditView__IEAAXPEAVCCmdUI___Z)},
-        {0x111, 0xffffffff, 0xe122, 0xe122, 66, EditMessageHandler(&impl__OnUpdateNeedSel_CEditView__IEAAXPEAVCCmdUI___Z)},
-        {0x111, 0xffffffff, 0xe120, 0xe120, 66, EditMessageHandler(&impl__OnUpdateNeedSel_CEditView__IEAAXPEAVCCmdUI___Z)},
-        {0xbd11, 0x300, 0x0, 0x0, 59, EditMessageHandler(&impl__OnEditChange_CEditView__IEAAHXZ)},
-        {0x1, 0x0, 0x0, 0x0, 13, EditMessageHandler(&impl__OnCreate_CEditView__IEAAHPEAUtagCREATESTRUCTW___Z)},
-        {0x30, 0x0, 0x0, 0x0, 88, EditMessageHandler(&impl__OnSetFont_CEditView__IEAAXPEAVCFont__H_Z)},
-        {0x111, 0x0, 0xe123, 0xe123, 58, EditMessageHandler(&impl__OnEditCut_CEditView__IEAAXXZ)},
-        {0x111, 0x0, 0xe122, 0xe122, 58, EditMessageHandler(&impl__OnEditCopy_CEditView__IEAAXXZ)},
-        {0x111, 0x0, 0xe125, 0xe125, 58, EditMessageHandler(&impl__OnEditPaste_CEditView__IEAAXXZ)},
-        {0x111, 0x0, 0xe120, 0xe120, 58, EditMessageHandler(&impl__OnEditClear_CEditView__IEAAXXZ)},
-        {0x111, 0x0, 0xe12b, 0xe12b, 58, EditMessageHandler(&impl__OnEditUndo_CEditView__IEAAXXZ)},
-        {0x111, 0x0, 0xe12a, 0xe12a, 58, EditMessageHandler(&impl__OnEditSelectAll_CEditView__IEAAXXZ)},
-        {0x111, 0x0, 0xe124, 0xe124, 58, EditMessageHandler(&impl__OnEditFind_CEditView__IEAAXXZ)},
-        {0x111, 0x0, 0xe129, 0xe129, 58, EditMessageHandler(&impl__OnEditReplace_CEditView__IEAAXXZ)},
-        {0x111, 0x0, 0xe128, 0xe128, 58, EditMessageHandler(&impl__OnEditRepeat_CEditView__IEAAXXZ)},
-        {0x2, 0x0, 0x0, 0x0, 19, EditMessageHandler(&impl__OnDestroy_CEditView__IEAAXXZ)},
-        {0xc000, 0x0, 0x0, 0x0, reinterpret_cast<UINT_PTR>(&findReplaceMessage), EditMessageHandler(&impl__OnFindReplaceCmd_CEditView__IEAA_J_K_J_Z)},
-        {0x111, 0x0, 0xe107, 0xe107, 58, EditMessageHandler(&impl__OnFilePrint_CView__IEAAXXZ)},
-        {0x111, 0x0, 0xe108, 0xe108, 58, EditMessageHandler(&impl__OnFilePrint_CView__IEAAXXZ)},
-        {0, 0, 0, 0, AfxSig_end, nullptr}
-    };
-    static const AFX_MSGMAP map = { &impl__GetThisMessageMap_CCtrlView__KAPEBUAFX_MSGMAP__XZ, entries };
-    return &map;
-}
-} // namespace
 // Symbol: ?GetMessageMap@CEditView@@MEBAPEBUAFX_MSGMAP@@XZ
-extern "C" const AFX_MSGMAP* MS_ABI impl__GetMessageMap_CEditView__MEBAPEBUAFX_MSGMAP__XZ(const CEditView*) { return EditViewMessageMap(); }
+extern "C" const AFX_MSGMAP* MS_ABI impl__GetMessageMap_CEditView__MEBAPEBUAFX_MSGMAP__XZ(const CEditView*) {
+    return CEditView::GetThisMessageMap();
+}
 // Symbol: ?GetThisMessageMap@CEditView@@KAPEBUAFX_MSGMAP@@XZ
-extern "C" const AFX_MSGMAP* MS_ABI impl__GetThisMessageMap_CEditView__KAPEBUAFX_MSGMAP__XZ() { return EditViewMessageMap(); }
-// CEditView residuals and static data.
-// Symbol: ?dwStyleDefault@CEditView@@2KB
-extern "C" unsigned long impl__dwStyleDefault_CEditView__2KB = WS_CHILD | WS_VISIBLE | WS_VSCROLL | ES_MULTILINE | ES_AUTOVSCROLL | ES_AUTOHSCROLL;
-// Symbol: ?nMaxSize@CEditView@@2IB
-extern "C" unsigned int impl__nMaxSize_CEditView__2IB = 0x00ffffff;
+extern "C" const AFX_MSGMAP* MS_ABI impl__GetThisMessageMap_CEditView__KAPEBUAFX_MSGMAP__XZ() {
+    return CEditView::GetThisMessageMap();
+}
 // Symbol: ?GetBufferLength@CEditView@@QEBAIXZ
-extern "C" unsigned int MS_ABI impl__GetBufferLength_CEditView__QEBAIXZ(const CEditView* pThis) { return static_cast<unsigned int>(EditViewText(pThis).size()); }
+extern "C" unsigned int MS_ABI impl__GetBufferLength_CEditView__QEBAIXZ(const CEditView* self) {
+    return LockedText(self).Length();
+}
 // Symbol: ?GetSelectedText@CEditView@@QEBAXAEAV?$CStringT@_WV?$StrTraitMFC_DLL@_WV?$ChTraitsCRT@_W@ATL@@@@@ATL@@@Z
-extern "C" void MS_ABI impl__GetSelectedText_CEditView__QEBAXAEAV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL___Z(const CEditView* pThis, CString* out) { if (out) const_cast<CEditView*>(pThis)->GetSelectedText(*out); }
+extern "C" void MS_ABI impl__GetSelectedText_CEditView__QEBAXAEAV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL___Z(
+    const CEditView* self, CString* selected) {
+    self->GetSelectedText(*selected);
+}
 // Symbol: ?FindTextW@CEditView@@QEAAHPEB_WHH@Z
-extern "C" int MS_ABI impl__FindTextW_CEditView__QEAAHPEB_WHH_Z(CEditView* pThis, const wchar_t* find, int next, int caseSensitive) {
-    if (!pThis || !find) return -1;
-    std::wstring text = EditViewText(pThis), needle(find);
-    if (!caseSensitive) { std::transform(text.begin(),text.end(),text.begin(),::towlower); std::transform(needle.begin(),needle.end(),needle.begin(),::towlower); }
-    size_t start = 0;
-    if (pThis->m_hWnd) { DWORD s=0,e=0; ::SendMessageW(pThis->m_hWnd, EM_GETSEL, (WPARAM)&s, (LPARAM)&e); start = next ? e : s; }
-    size_t pos = next ? text.find(needle, start) : text.rfind(needle, start);
-    if (pos == std::wstring::npos) return -1;
-    if (pThis->m_hWnd) ::SendMessageW(pThis->m_hWnd, EM_SETSEL, pos, pos + needle.size());
-    return static_cast<int>(pos);
+extern "C" int MS_ABI impl__FindTextW_CEditView__QEAAHPEB_WHH_Z(
+    CEditView* self, LPCWSTR text, BOOL next, BOOL matchCase) {
+    return self->FindText(text, next, matchCase);
 }
 // Symbol: ?PrintInsideRect@CEditView@@QEAAIPEAVCDC@@AEAUtagRECT@@II@Z
-extern "C" int MS_ABI impl__PrintInsideRect_CEditView__QEAAIPEAVCDC__AEAUtagRECT__II_Z(
-    CEditView* pThis, CDC* pDC, RECT* rectLayout, int startIndex, int endIndex) {
-    if (!pThis || !pDC || !rectLayout || !pThis->m_hWnd) return 0;
-
-    int len = ::GetWindowTextLengthW(pThis->m_hWnd);
-    if (len <= 0 || !pDC->m_hDC) return 0;
-
-    std::wstring text(len + 1, L'\0');
-    if (::GetWindowTextW(pThis->m_hWnd, text.data(), len + 1) <= 0) return 0;
-    text.resize(static_cast<size_t>(::wcslen(text.c_str())));
-
-    int start = (startIndex < 0) ? 0 : startIndex;
-    int end = (endIndex < 0) ? len : endIndex;
-    if (start > end) std::swap(start, end);
-    start = std::min(start, len);
-    end = std::min(end, len);
-    if (start > end) return 0;
-
-    std::wstring viewText = text.substr(static_cast<size_t>(start), static_cast<size_t>(end - start));
-    RECT rc = *rectLayout;
-    int height = ::DrawTextW(pDC->m_hDC, viewText.c_str(),
-                             static_cast<int>(viewText.size()),
-                             &rc, DT_TOP | DT_LEFT | DT_WORDBREAK);
-    rectLayout->bottom = rc.top + height;
-    return height;
+extern "C" UINT MS_ABI impl__PrintInsideRect_CEditView__QEAAIPEAVCDC__AEAUtagRECT__II_Z(
+    CEditView* self, CDC* dc, RECT* bounds, UINT start, UINT end) {
+    return self->PrintInsideRect(dc, *bounds, start, end);
 }
 // Symbol: ?LockBuffer@CEditView@@QEBAPEB_WXZ
-extern "C" const wchar_t* MS_ABI impl__LockBuffer_CEditView__QEBAPEB_WXZ(const CEditView* pThis) { if (!pThis) return L""; auto& s=g_editViewExtraStates[pThis]; s.buffer=EditViewText(pThis); s.locked=s.buffer.c_str(); return s.locked; }
+extern "C" const wchar_t* MS_ABI impl__LockBuffer_CEditView__QEBAPEB_WXZ(const CEditView* self) {
+    return static_cast<LPCWSTR>(::LocalLock(TextHandle(self)));
+}
 // Symbol: ?UnlockBuffer@CEditView@@QEBAXXZ
-extern "C" void MS_ABI impl__UnlockBuffer_CEditView__QEBAXXZ(const CEditView* pThis) { if (pThis) g_editViewExtraStates[pThis].locked=nullptr; }
+extern "C" void MS_ABI impl__UnlockBuffer_CEditView__QEBAXXZ(const CEditView* self) {
+    ::LocalUnlock(TextHandle(self));
+}
 // Symbol: ?DeleteContents@CEditView@@UEAAXXZ
-extern "C" void MS_ABI impl__DeleteContents_CEditView__UEAAXXZ(CEditView* pThis) { SetEditViewText(pThis, L""); }
+extern "C" void MS_ABI impl__DeleteContents_CEditView__UEAAXXZ(CEditView* self) {
+    self->CEditView::DeleteContents();
+}
 // Symbol: ?ReadFromArchive@CEditView@@QEAAXAEAVCArchive@@I@Z
-extern "C" void MS_ABI impl__ReadFromArchive_CEditView__QEAAXAEAVCArchive__I_Z(CEditView* pThis, CArchive* ar, unsigned int) { if (!pThis||!ar) return; CString s; (*ar)>>s; SetEditViewText(pThis, static_cast<const wchar_t*>(s)); }
+extern "C" void MS_ABI impl__ReadFromArchive_CEditView__QEAAXAEAVCArchive__I_Z(
+    CEditView* self, CArchive* ar, UINT length) {
+    ReadBuffer(self, *ar, length);
+}
 // Symbol: ?WriteToArchive@CEditView@@QEAAXAEAVCArchive@@@Z
-extern "C" void MS_ABI impl__WriteToArchive_CEditView__QEAAXAEAVCArchive___Z(CEditView* pThis, CArchive* ar) { if (!pThis||!ar) return; CString s(EditViewText(pThis).c_str()); (*ar)<<s; }
+extern "C" void MS_ABI impl__WriteToArchive_CEditView__QEAAXAEAVCArchive___Z(CEditView* self, CArchive* ar) {
+    WriteBuffer(self, *ar);
+}
 // Symbol: ?SerializeRaw@CEditView@@QEAAXAEAVCArchive@@@Z
-extern "C" void MS_ABI impl__SerializeRaw_CEditView__QEAAXAEAVCArchive___Z(CEditView* pThis, CArchive* ar) { if (!pThis||!ar) return; if (ar->IsStoring()) impl__WriteToArchive_CEditView__QEAAXAEAVCArchive___Z(pThis, ar); else impl__ReadFromArchive_CEditView__QEAAXAEAVCArchive__I_Z(pThis, ar, 0); }
+extern "C" void MS_ABI impl__SerializeRaw_CEditView__QEAAXAEAVCArchive___Z(CEditView* self, CArchive* ar) {
+    if (ar->IsStoring()) {
+        WriteBuffer(self, *ar);
+        return;
+    }
+    auto length = ar->GetFile()->GetLength() / sizeof(wchar_t);
+    if (length > UINT(::SendMessageW(self->m_hWnd, EM_GETLIMITTEXT, 0, 0)))
+        AfxThrowArchiveException(2, nullptr);
+    ReadBuffer(self, *ar, UINT(length));
+}
 // Symbol: ?SameAsSelected@CEditView@@IEAAHPEB_WH@Z
-extern "C" int MS_ABI impl__SameAsSelected_CEditView__IEAAHPEB_WH_Z(CEditView* pThis, const wchar_t* text, int caseSensitive) { CString sel; pThis->GetSelectedText(sel); return caseSensitive ? wcscmp(sel, text?text:L"")==0 : _wcsicmp(sel, text?text:L"")==0; }
+extern "C" int MS_ABI impl__SameAsSelected_CEditView__IEAAHPEB_WH_Z(
+    CEditView* self, LPCWSTR word, BOOL matchCase) {
+    return SameSelection(self, word, matchCase);
+}
 // Symbol: ?OnReplaceSel@CEditView@@MEAAXPEB_WHH0@Z
-extern "C" void MS_ABI impl__OnReplaceSel_CEditView__MEAAXPEB_WHH0_Z(CEditView* pThis, const wchar_t* find, int next, int caseSensitive, const wchar_t* repl) { if (!pThis) return; int pos=impl__FindTextW_CEditView__QEAAHPEB_WHH_Z(pThis, find, next, caseSensitive); if (pos>=0 && pThis->m_hWnd) ::SendMessageW(pThis->m_hWnd, EM_REPLACESEL, TRUE, (LPARAM)(repl?repl:L"")); }
+extern "C" void MS_ABI impl__OnReplaceSel_CEditView__MEAAXPEB_WHH0_Z(
+    CEditView* self, LPCWSTR word, BOOL next, BOOL matchCase, LPCWSTR replace) {
+    self->CEditView::OnReplaceSel(word, next, matchCase, replace);
+}
 // Symbol: ?OnReplaceAll@CEditView@@MEAAXPEB_W0H@Z
-extern "C" void MS_ABI impl__OnReplaceAll_CEditView__MEAAXPEB_W0H_Z(CEditView* pThis, const wchar_t* find, const wchar_t* repl, int caseSensitive) { if (!pThis||!find||!*find) return; std::wstring text=EditViewText(pThis), needle(find), replacement(repl?repl:L""); size_t pos=0; while ((pos=text.find(needle,pos))!=std::wstring::npos) { text.replace(pos,needle.size(),replacement); pos+=replacement.size(); } SetEditViewText(pThis,text); (void)caseSensitive; }
-// Edit command handlers.
+extern "C" void MS_ABI impl__OnReplaceAll_CEditView__MEAAXPEB_W0H_Z(
+    CEditView* self, LPCWSTR word, LPCWSTR replace, BOOL matchCase) {
+    self->CEditView::OnReplaceAll(word, replace, matchCase);
+}
 // Symbol: ?OnEditClear@CEditView@@IEAAXXZ
-extern "C" void MS_ABI impl__OnEditClear_CEditView__IEAAXXZ(CEditView* pThis) { if (pThis&&pThis->m_hWnd) ::SendMessageW(pThis->m_hWnd, WM_CLEAR,0,0); }
+extern "C" void MS_ABI impl__OnEditClear_CEditView__IEAAXXZ(CEditView* self) {
+    ::SendMessageW(self->m_hWnd, WM_CLEAR, 0, 0);
+}
 // Symbol: ?OnEditCopy@CEditView@@IEAAXXZ
-extern "C" void MS_ABI impl__OnEditCopy_CEditView__IEAAXXZ(CEditView* pThis) { if (pThis&&pThis->m_hWnd) ::SendMessageW(pThis->m_hWnd, WM_COPY,0,0); }
+extern "C" void MS_ABI impl__OnEditCopy_CEditView__IEAAXXZ(CEditView* self) {
+    ::SendMessageW(self->m_hWnd, WM_COPY, 0, 0);
+}
 // Symbol: ?OnEditCut@CEditView@@IEAAXXZ
-extern "C" void MS_ABI impl__OnEditCut_CEditView__IEAAXXZ(CEditView* pThis) { if (pThis&&pThis->m_hWnd) ::SendMessageW(pThis->m_hWnd, WM_CUT,0,0); }
+extern "C" void MS_ABI impl__OnEditCut_CEditView__IEAAXXZ(CEditView* self) {
+    ::SendMessageW(self->m_hWnd, WM_CUT, 0, 0);
+}
 // Symbol: ?OnEditPaste@CEditView@@IEAAXXZ
-extern "C" void MS_ABI impl__OnEditPaste_CEditView__IEAAXXZ(CEditView* pThis) { if (pThis&&pThis->m_hWnd) ::SendMessageW(pThis->m_hWnd, WM_PASTE,0,0); }
+extern "C" void MS_ABI impl__OnEditPaste_CEditView__IEAAXXZ(CEditView* self) {
+    ::SendMessageW(self->m_hWnd, WM_PASTE, 0, 0);
+}
 // Symbol: ?OnEditUndo@CEditView@@IEAAXXZ
-extern "C" void MS_ABI impl__OnEditUndo_CEditView__IEAAXXZ(CEditView* pThis) { if (pThis&&pThis->m_hWnd) ::SendMessageW(pThis->m_hWnd, EM_UNDO,0,0); }
+extern "C" void MS_ABI impl__OnEditUndo_CEditView__IEAAXXZ(CEditView* self) {
+    ::SendMessageW(self->m_hWnd, EM_UNDO, 0, 0);
+}
 // Symbol: ?OnEditSelectAll@CEditView@@IEAAXXZ
-extern "C" void MS_ABI impl__OnEditSelectAll_CEditView__IEAAXXZ(CEditView* pThis) { if (pThis&&pThis->m_hWnd) ::SendMessageW(pThis->m_hWnd, EM_SETSEL,0,-1); }
+extern "C" void MS_ABI impl__OnEditSelectAll_CEditView__IEAAXXZ(CEditView* self) {
+    ::SendMessageW(self->m_hWnd, EM_SETSEL, 0, -1);
+}
 // Symbol: ?OnEditChange@CEditView@@IEAAHXZ
-extern "C" int MS_ABI impl__OnEditChange_CEditView__IEAAHXZ(CEditView* pThis) { if (pThis&&pThis->m_pDocument) pThis->m_pDocument->SetModifiedFlag(TRUE); if (pThis) g_editViewExtraStates[pThis].buffer=EditViewText(pThis); return TRUE; }
+extern "C" int MS_ABI impl__OnEditChange_CEditView__IEAAHXZ(CEditView* self) {
+    if (self->m_pDocument) self->m_pDocument->SetModifiedFlag(TRUE);
+    return FALSE;
+}
 // Symbol: ?OnEditFind@CEditView@@IEAAXXZ
-extern "C" void MS_ABI impl__OnEditFind_CEditView__IEAAXXZ(CEditView* pThis) { if (pThis) g_editViewExtraStates[pThis].findText.clear(); }
+extern "C" void MS_ABI impl__OnEditFind_CEditView__IEAAXXZ(CEditView* self) {
+    OpenSearch(self, TRUE);
+}
 // Symbol: ?OnEditReplace@CEditView@@IEAAXXZ
-extern "C" void MS_ABI impl__OnEditReplace_CEditView__IEAAXXZ(CEditView* pThis) { if (pThis) g_editViewExtraStates[pThis].replaceText.clear(); }
+extern "C" void MS_ABI impl__OnEditReplace_CEditView__IEAAXXZ(CEditView* self) {
+    OpenSearch(self, FALSE);
+}
 // Symbol: ?OnEditRepeat@CEditView@@IEAAXXZ
-extern "C" void MS_ABI impl__OnEditRepeat_CEditView__IEAAXXZ(CEditView* pThis) { auto& s=g_editViewExtraStates[pThis]; if (!s.findText.empty()) impl__FindTextW_CEditView__QEAAHPEB_WHH_Z(pThis, s.findText.c_str(), TRUE, TRUE); }
+extern "C" void MS_ABI impl__OnEditRepeat_CEditView__IEAAXXZ(CEditView* self) {
+    auto& state = Search();
+    if (!self->FindText(state.find, state.next, state.matchCase)) self->OnTextNotFound(state.find);
+}
 // Symbol: ?OnEditFindReplace@CEditView@@IEAAXH@Z
-extern "C" void MS_ABI impl__OnEditFindReplace_CEditView__IEAAXH_Z(CEditView* pThis, int replace) { if (pThis) { auto& s=g_editViewExtraStates[pThis]; if (replace) s.replaceText.clear(); else s.findText.clear(); } }
+extern "C" void MS_ABI impl__OnEditFindReplace_CEditView__IEAAXH_Z(CEditView* self, BOOL findOnly) {
+    OpenSearch(self, findOnly);
+}
 // Symbol: ?OnFindReplaceCmd@CEditView@@IEAA_J_K_J@Z
-extern "C" intptr_t MS_ABI impl__OnFindReplaceCmd_CEditView__IEAA_J_K_J_Z(CEditView* pThis, uintptr_t, intptr_t) { if (!pThis) return 0; auto& s=g_editViewExtraStates[pThis]; return s.findText.empty() ? 0 : impl__FindTextW_CEditView__QEAAHPEB_WHH_Z(pThis, s.findText.c_str(), TRUE, TRUE) >= 0; }
+extern "C" intptr_t MS_ABI impl__OnFindReplaceCmd_CEditView__IEAA_J_K_J_Z(
+    CEditView* self, WPARAM, LPARAM action) {
+    NotifySearch(self, reinterpret_cast<const FINDREPLACEW*>(action));
+    return 0;
+}
 // Symbol: ?InitializeReplace@CEditView@@IEAAHXZ
-extern "C" int MS_ABI impl__InitializeReplace_CEditView__IEAAHXZ(CEditView* pThis) { if (pThis) { g_editViewExtraStates[pThis].findText.clear(); g_editViewExtraStates[pThis].replaceText.clear(); } return TRUE; }
+extern "C" int MS_ABI impl__InitializeReplace_CEditView__IEAAHXZ(CEditView* self) {
+    return InitializeReplace(self);
+}
 // Symbol: ?OnFindNext@CEditView@@MEAAXPEB_WHH@Z
-extern "C" void MS_ABI impl__OnFindNext_CEditView__MEAAXPEB_WHH_Z(CEditView* pThis, const wchar_t* find, int next, int caseSensitive) { if (pThis) { g_editViewExtraStates[pThis].findText=find?find:L""; impl__FindTextW_CEditView__QEAAHPEB_WHH_Z(pThis, find, next, caseSensitive); } }
+extern "C" void MS_ABI impl__OnFindNext_CEditView__MEAAXPEB_WHH_Z(
+    CEditView* self, LPCWSTR word, BOOL next, BOOL matchCase) {
+    self->CEditView::OnFindNext(word, next, matchCase);
+}
 // Symbol: ?OnTextNotFound@CEditView@@MEAAXPEB_W@Z
-extern "C" void MS_ABI impl__OnTextNotFound_CEditView__MEAAXPEB_W_Z(CEditView*, const wchar_t*) { ::MessageBeep(MB_ICONINFORMATION); }
+extern "C" void MS_ABI impl__OnTextNotFound_CEditView__MEAAXPEB_W_Z(CEditView* self, LPCWSTR word) {
+    self->CEditView::OnTextNotFound(word);
+}
 // Symbol: ?OnPreparePrinting@CEditView@@MEAAHPEAUCPrintInfo@@@Z
 extern "C" int MS_ABI impl__OnPreparePrinting_CEditView__MEAAHPEAUCPrintInfo___Z(
-    CEditView* pThis, void* pInfo)
-{
-    return impl__OnPreparePrinting_CView__UEAAHPEAX_Z(pThis, pInfo);
+    CEditView* self, CPrintInfo* info) {
+    return self->CEditView::OnPreparePrinting(info);
 }
 // Symbol: ?OnBeginPrinting@CEditView@@MEAAXPEAVCDC@@PEAUCPrintInfo@@@Z
-extern "C" void MS_ABI impl__OnBeginPrinting_CEditView__MEAAXPEAVCDC__PEAUCPrintInfo___Z(CEditView* pThis, CDC* dc, void*) { if (pThis && dc && dc->m_hDC) { auto it = g_editViewExtraStates.find(pThis); CFont* font = it == g_editViewExtraStates.end() ? nullptr : it->second.printerFont; if (font) ::SelectObject(dc->m_hDC, font->GetSafeHandle()); } }
+extern "C" void MS_ABI impl__OnBeginPrinting_CEditView__MEAAXPEAVCDC__PEAUCPrintInfo___Z(
+    CEditView* self, CDC* dc, CPrintInfo* info) {
+    self->CEditView::OnBeginPrinting(dc, info);
+}
 // Symbol: ?OnEndPrinting@CEditView@@MEAAXPEAVCDC@@PEAUCPrintInfo@@@Z
-extern "C" void MS_ABI impl__OnEndPrinting_CEditView__MEAAXPEAVCDC__PEAUCPrintInfo___Z(CEditView* pThis, CDC*, void*) { if (pThis) g_editViewExtraStates[pThis].pageCount = 0; }
+extern "C" void MS_ABI impl__OnEndPrinting_CEditView__MEAAXPEAVCDC__PEAUCPrintInfo___Z(
+    CEditView* self, CDC* dc, CPrintInfo* info) {
+    self->CEditView::OnEndPrinting(dc, info);
+}
 // Symbol: ?OnPrepareDC@CEditView@@UEAAXPEAVCDC@@PEAUCPrintInfo@@@Z
-extern "C" void MS_ABI impl__OnPrepareDC_CEditView__UEAAXPEAVCDC__PEAUCPrintInfo___Z(CEditView* pThis, CDC* dc, void*) { if (pThis && dc && dc->m_hDC) { auto it = g_editViewExtraStates.find(pThis); CFont* font = it == g_editViewExtraStates.end() ? nullptr : it->second.printerFont; if (font) ::SelectObject(dc->m_hDC, font->GetSafeHandle()); } }
+extern "C" void MS_ABI impl__OnPrepareDC_CEditView__UEAAXPEAVCDC__PEAUCPrintInfo___Z(
+    CEditView* self, CDC* dc, CPrintInfo* info) {
+    self->CEditView::OnPrepareDC(dc, info);
+}
 // Symbol: ?OnPrint@CEditView@@MEAAXPEAVCDC@@PEAUCPrintInfo@@@Z
-extern "C" void MS_ABI impl__OnPrint_CEditView__MEAAXPEAVCDC__PEAUCPrintInfo___Z(CEditView* pThis, CDC* dc, void*) { if (!pThis||!dc||!dc->m_hDC) return; std::wstring t=EditViewText(pThis); RECT rc={0,0,10000,10000}; ::DrawTextW(dc->m_hDC,t.c_str(),-1,&rc,DT_LEFT|DT_TOP|DT_WORDBREAK); }
+extern "C" void MS_ABI impl__OnPrint_CEditView__MEAAXPEAVCDC__PEAUCPrintInfo___Z(
+    CEditView* self, CDC* dc, CPrintInfo* info) {
+    self->CEditView::OnPrint(dc, info);
+}
 // Symbol: ?PaginateTo@CEditView@@IEAAHPEAVCDC@@PEAUCPrintInfo@@@Z
-extern "C" int MS_ABI impl__PaginateTo_CEditView__IEAAHPEAVCDC__PEAUCPrintInfo___Z(CEditView* pThis, CDC*, void*) { if (pThis) g_editViewExtraStates[pThis].pageCount=1; return TRUE; }
+extern "C" int MS_ABI impl__PaginateTo_CEditView__IEAAHPEAVCDC__PEAUCPrintInfo___Z(
+    CEditView* self, CDC* dc, CPrintInfo* info) {
+    return Paginate(self, dc, info);
+}
 // Symbol: ?SetPrinterFont@CEditView@@QEAAXPEAVCFont@@@Z
-extern "C" void MS_ABI impl__SetPrinterFont_CEditView__QEAAXPEAVCFont___Z(CEditView* pThis, CFont* font) { if (pThis) g_editViewExtraStates[pThis].printerFont=font; }
+extern "C" void MS_ABI impl__SetPrinterFont_CEditView__QEAAXPEAVCFont___Z(CEditView* self, CFont* font) {
+    self->m_hPrinterFont = font ? static_cast<HFONT>(font->GetSafeHandle()) : nullptr;
+}
 // Symbol: ?GetPrinterFont@CEditView@@QEBAPEAVCFont@@XZ
-extern "C" CFont* MS_ABI impl__GetPrinterFont_CEditView__QEBAPEAVCFont__XZ(const CEditView* pThis) { auto it=g_editViewExtraStates.find(pThis); return it==g_editViewExtraStates.end()?nullptr:it->second.printerFont; }
+extern "C" CFont* MS_ABI impl__GetPrinterFont_CEditView__QEBAPEAVCFont__XZ(const CEditView* self) {
+    return static_cast<CFont*>(CGdiObject::FromHandle(self->m_hPrinterFont));
+}
 // Symbol: ?SetTabStops@CEditView@@QEAAXH@Z
-extern "C" void MS_ABI impl__SetTabStops_CEditView__QEAAXH_Z(CEditView* pThis, int tabs) { if (pThis&&pThis->m_hWnd) ::SendMessageW(pThis->m_hWnd, EM_SETTABSTOPS,1,(LPARAM)&tabs); }
+extern "C" void MS_ABI impl__SetTabStops_CEditView__QEAAXH_Z(CEditView* self, int stops) {
+    self->m_nTabStops = stops;
+    ApplyTabs(self);
+    ::InvalidateRect(self->m_hWnd, nullptr, TRUE);
+}
 // Symbol: ?OnCreate@CEditView@@IEAAHPEAUtagCREATESTRUCTW@@@Z
-extern "C" int MS_ABI impl__OnCreate_CEditView__IEAAHPEAUtagCREATESTRUCTW___Z(CEditView* pThis, CREATESTRUCTW*) { if (!pThis||pThis->m_hWnd) return 0; pThis->m_hWnd=::CreateWindowExW(0,L"EDIT",L"",impl__dwStyleDefault_CEditView__2KB,0,0,0,0,nullptr,nullptr,AfxGetInstanceHandle(),nullptr); return pThis->m_hWnd?0:-1; }
+extern "C" int MS_ABI impl__OnCreate_CEditView__IEAAHPEAUtagCREATESTRUCTW___Z(
+    CEditView* self, CREATESTRUCTW* cs) {
+    if (impl__OnCreate_CView__IEAAHPEAUtagCREATESTRUCTW___Z(self, cs)) return -1;
+    if (auto font = EditFont().Get()) ::SendMessageW(self->m_hWnd, WM_SETFONT, WPARAM(font), FALSE);
+    ::SendMessageW(self->m_hWnd, EM_SETLIMITTEXT, impl__nMaxSize_CEditView__2IB, 0);
+    ApplyTabs(self);
+    return 0;
+}
 // Symbol: ?OnDestroy@CEditView@@IEAAXXZ
-extern "C" void MS_ABI impl__OnDestroy_CEditView__IEAAXXZ(CEditView* pThis) { if (pThis) g_editViewExtraStates.erase(pThis); }
+extern "C" void MS_ABI impl__OnDestroy_CEditView__IEAAXXZ(CEditView* self) {
+    if (Search().owner == self) Search().Close();
+    impl__OnDestroy_CView__IEAAXXZ(self);
+}
 // Symbol: ?CalcWindowRect@CEditView@@MEAAXPEAUtagRECT@@I@Z
-extern "C" void MS_ABI impl__CalcWindowRect_CEditView__MEAAXPEAUtagRECT__I_Z(CEditView* pThis, RECT* rect, unsigned int adjustType) { impl__CalcWindowRect_CView__UEAAXPEAUtagRECT__I_Z(pThis, rect, adjustType); }
+extern "C" void MS_ABI impl__CalcWindowRect_CEditView__MEAAXPEAUtagRECT__I_Z(
+    CEditView* self, RECT* bounds, UINT adjust) {
+    self->CEditView::CalcWindowRect(bounds, adjust);
+}
 // Symbol: ?PreCreateWindow@CEditView@@MEAAHAEAUtagCREATESTRUCTW@@@Z
-extern "C" int MS_ABI impl__PreCreateWindow_CEditView__MEAAHAEAUtagCREATESTRUCTW___Z(CEditView*, CREATESTRUCTW* cs) { if (cs) cs->style |= impl__dwStyleDefault_CEditView__2KB; return TRUE; }
+extern "C" int MS_ABI impl__PreCreateWindow_CEditView__MEAAHAEAUtagCREATESTRUCTW___Z(
+    CEditView* self, CREATESTRUCTW* cs) {
+    return cs && self->CEditView::PreCreateWindow(*cs);
+}
 // Symbol: ?OnSetFont@CEditView@@IEAAXPEAVCFont@@H@Z
-extern "C" void MS_ABI impl__OnSetFont_CEditView__IEAAXPEAVCFont__H_Z(CEditView* pThis, CFont* font, int redraw) { if (pThis&&pThis->m_hWnd) ::SendMessageW(pThis->m_hWnd, WM_SETFONT, (WPARAM)(font?font->GetSafeHandle():nullptr), redraw); }
+extern "C" void MS_ABI impl__OnSetFont_CEditView__IEAAXPEAVCFont__H_Z(CEditView* self, CFont*, BOOL) {
+    self->Default();
+    ApplyTabs(self);
+}
 // Symbol: ?OnUpdateEditUndo@CEditView@@IEAAXPEAVCCmdUI@@@Z
-extern "C" void MS_ABI impl__OnUpdateEditUndo_CEditView__IEAAXPEAVCCmdUI___Z(CEditView* pThis, CCmdUI* ui) { if (ui) impl__Enable_CCmdUI__UEAAXH_Z(ui, pThis && pThis->m_hWnd && ::SendMessageW(pThis->m_hWnd, EM_CANUNDO, 0, 0)); }
+extern "C" void MS_ABI impl__OnUpdateEditUndo_CEditView__IEAAXPEAVCCmdUI___Z(CEditView* self, CCmdUI* ui) {
+    if (ui) ui->Enable(::SendMessageW(self->m_hWnd, EM_CANUNDO, 0, 0) != 0);
+}
 // Symbol: ?OnUpdateNeedClip@CEditView@@IEAAXPEAVCCmdUI@@@Z
-extern "C" void MS_ABI impl__OnUpdateNeedClip_CEditView__IEAAXPEAVCCmdUI___Z(CEditView*, CCmdUI* ui) { if (ui) impl__Enable_CCmdUI__UEAAXH_Z(ui, ::IsClipboardFormatAvailable(CF_UNICODETEXT)); }
+extern "C" void MS_ABI impl__OnUpdateNeedClip_CEditView__IEAAXPEAVCCmdUI___Z(CEditView*, CCmdUI* ui) {
+    if (ui) ui->Enable(::IsClipboardFormatAvailable(CF_TEXT));
+}
 // Symbol: ?OnUpdateNeedFind@CEditView@@IEAAXPEAVCCmdUI@@@Z
-extern "C" void MS_ABI impl__OnUpdateNeedFind_CEditView__IEAAXPEAVCCmdUI___Z(CEditView* pThis, CCmdUI* ui) { if (ui) impl__Enable_CCmdUI__UEAAXH_Z(ui, pThis && !EditViewText(pThis).empty()); }
-// Symbol: ?OnUpdateNeedSel@CEditView@@IEAAXPEAVCCmdUI@@@Z
-extern "C" void MS_ABI impl__OnUpdateNeedSel_CEditView__IEAAXPEAVCCmdUI___Z(CEditView* pThis, CCmdUI* ui) { DWORD s=0,e=0; if (pThis&&pThis->m_hWnd) ::SendMessageW(pThis->m_hWnd, EM_GETSEL, (WPARAM)&s, (LPARAM)&e); if (ui) impl__Enable_CCmdUI__UEAAXH_Z(ui, s != e); }
+extern "C" void MS_ABI impl__OnUpdateNeedFind_CEditView__IEAAXPEAVCCmdUI___Z(CEditView* self, CCmdUI* ui) {
+    if (ui) ui->Enable(!Search().find.IsEmpty() && ::GetWindowTextLengthW(self->m_hWnd));
+}
 // Symbol: ?OnUpdateNeedText@CEditView@@IEAAXPEAVCCmdUI@@@Z
-extern "C" void MS_ABI impl__OnUpdateNeedText_CEditView__IEAAXPEAVCCmdUI___Z(CEditView* pThis, CCmdUI* ui) { if (ui) impl__Enable_CCmdUI__UEAAXH_Z(ui, pThis && !EditViewText(pThis).empty()); }
-CEditView::CEditView() { impl___0CEditView__QEAA_XZ(this); }
-CEditView::~CEditView() { impl___1CEditView__UEAA_XZ(this); }
-CEdit* CEditView::GetEditCtrl() const { return impl__GetEditCtrl_CEditView__QEBAPEAVCEdit__XZ(this); }
-void CEditView::OnDraw(void* pDC) { impl__OnDraw_CEditView__UEAAXPEAX_Z(this, pDC); }
-void CEditView::Serialize(CArchive& ar) {
-    if (!m_hWnd) return;
-
-    if (ar.IsStoring()) {
-        // Get text from edit control and write to archive
-        int nLen = ::GetWindowTextLengthW(m_hWnd);
-        if (nLen > 0) {
-            wchar_t* pBuf = new wchar_t[nLen + 1];
-            ::GetWindowTextW(m_hWnd, pBuf, nLen + 1);
-            CString str(pBuf);
-            ar << str;
-            delete[] pBuf;
-        } else {
-            CString str;
-            ar << str;
-        }
-    } else {
-        // Read text from archive and set in edit control
-        CString str;
-        ar >> str;
-        ::SetWindowTextW(m_hWnd, (const wchar_t*)str);
-    }
+extern "C" void MS_ABI impl__OnUpdateNeedText_CEditView__IEAAXPEAVCCmdUI___Z(CEditView* self, CCmdUI* ui) {
+    if (ui) ui->Enable(::GetWindowTextLengthW(self->m_hWnd) != 0);
 }
-void CEditView::GetSelectedText(CString& strResult) const {
-    strResult.Empty();
-    if (!m_hWnd) return;
-
-    DWORD dwStart = 0, dwEnd = 0;
-    ::SendMessageW(m_hWnd, EM_GETSEL, (WPARAM)&dwStart, (LPARAM)&dwEnd);
-
-    if (dwEnd > dwStart) {
-        int nLen = ::GetWindowTextLengthW(m_hWnd);
-        if (nLen > 0) {
-            wchar_t* pBuf = new wchar_t[nLen + 1];
-            ::GetWindowTextW(m_hWnd, pBuf, nLen + 1);
-
-            // Extract selected portion
-            int nSelLen = dwEnd - dwStart;
-            wchar_t* pSel = new wchar_t[nSelLen + 1];
-            wcsncpy(pSel, pBuf + dwStart, nSelLen);
-            pSel[nSelLen] = L'\0';
-
-            strResult = pSel;
-            delete[] pSel;
-            delete[] pBuf;
-        }
-    }
+// Symbol: ?OnUpdateNeedSel@CEditView@@IEAAXPEAVCCmdUI@@@Z
+extern "C" void MS_ABI impl__OnUpdateNeedSel_CEditView__IEAAXPEAVCCmdUI___Z(CEditView* self, CCmdUI* ui) {
+    Selection sel(self->m_hWnd);
+    if (ui) ui->Enable(sel.start != sel.end);
 }
-int CEditView::FindText(const wchar_t* lpszFind, int nStart, int nDirection) {
-    if (!m_hWnd || !lpszFind || !lpszFind[0]) return -1;
 
-    int nLen = ::GetWindowTextLengthW(m_hWnd);
-    if (nLen <= 0 || nStart >= nLen) return -1;
-
-    wchar_t* pBuf = new wchar_t[nLen + 1];
-    ::GetWindowTextW(m_hWnd, pBuf, nLen + 1);
-
-    int nFindLen = (int)wcslen(lpszFind);
-    int nResult = -1;
-
-    if (nDirection >= 0) {
-        // Search forward
-        for (int i = nStart; i <= nLen - nFindLen; i++) {
-            if (wcsncmp(pBuf + i, lpszFind, nFindLen) == 0) {
-                nResult = i;
-                break;
-            }
-        }
-    } else {
-        // Search backward
-        for (int i = nStart - nFindLen; i >= 0; i--) {
-            if (wcsncmp(pBuf + i, lpszFind, nFindLen) == 0) {
-                nResult = i;
-                break;
-            }
-        }
-    }
-
-    delete[] pBuf;
-    return nResult;
-}
-int CEditView::PrintInsideRect(void* pDC, struct tagRECT& rectLayout, struct tagRECT& rectDraw, int nPage) {
-    (void)nPage;
-    if (!m_hWnd || !pDC) return 0;
-
-    HDC hDC = static_cast<HDC>(pDC);
-
-    // Get text from edit control
-    int nLen = ::GetWindowTextLengthW(m_hWnd);
-    if (nLen <= 0) return 0;
-
-    wchar_t* pBuf = new wchar_t[nLen + 1];
-    ::GetWindowTextW(m_hWnd, pBuf, nLen + 1);
-
-    // Draw text in the specified rectangle
-    int nHeight = ::DrawTextW(hDC, pBuf, nLen, &rectDraw,
-                              DT_LEFT | DT_TOP | DT_WORDBREAK);
-
-    // Update layout rect with text height
-    rectLayout.bottom = rectLayout.top + nHeight;
-
-    delete[] pBuf;
-    return nHeight;
+const AFX_MSGMAP* CEditView::GetMessageMap() const { return GetThisMessageMap(); }
+const AFX_MSGMAP* CEditView::GetThisMessageMap() {
+    static const UINT findMessage = ::RegisterWindowMessageW(FINDMSGSTRINGW);
+    static const AFX_MSGMAP_ENTRY entries[] = {
+        {WM_COMMAND, UINT_MAX, 0xe123, 0xe123, AfxSigCmdUI,
+            ViewHandler(&impl__OnUpdateNeedSel_CEditView__IEAAXPEAVCCmdUI___Z)},
+        {WM_COMMAND, UINT_MAX, 0xe125, 0xe125, AfxSigCmdUI,
+            ViewHandler(&impl__OnUpdateNeedClip_CEditView__IEAAXPEAVCCmdUI___Z)},
+        {WM_COMMAND, UINT_MAX, 0xe12a, 0xe12a, AfxSigCmdUI,
+            ViewHandler(&impl__OnUpdateNeedText_CEditView__IEAAXPEAVCCmdUI___Z)},
+        {WM_COMMAND, UINT_MAX, 0xe12b, 0xe12b, AfxSigCmdUI,
+            ViewHandler(&impl__OnUpdateEditUndo_CEditView__IEAAXPEAVCCmdUI___Z)},
+        {WM_COMMAND, UINT_MAX, 0xe124, 0xe124, AfxSigCmdUI,
+            ViewHandler(&impl__OnUpdateNeedText_CEditView__IEAAXPEAVCCmdUI___Z)},
+        {WM_COMMAND, UINT_MAX, 0xe129, 0xe129, AfxSigCmdUI,
+            ViewHandler(&impl__OnUpdateNeedText_CEditView__IEAAXPEAVCCmdUI___Z)},
+        {WM_COMMAND, UINT_MAX, 0xe128, 0xe128, AfxSigCmdUI,
+            ViewHandler(&impl__OnUpdateNeedFind_CEditView__IEAAXPEAVCCmdUI___Z)},
+        {WM_COMMAND, UINT_MAX, 0xe122, 0xe122, AfxSigCmdUI,
+            ViewHandler(&impl__OnUpdateNeedSel_CEditView__IEAAXPEAVCCmdUI___Z)},
+        {WM_COMMAND, UINT_MAX, 0xe120, 0xe120, AfxSigCmdUI,
+            ViewHandler(&impl__OnUpdateNeedSel_CEditView__IEAAXPEAVCCmdUI___Z)},
+        {0xbd11, EN_CHANGE, 0, 0, AfxSigCmd_b,
+            ViewHandler(&impl__OnEditChange_CEditView__IEAAHXZ)},
+        {WM_CREATE, 0, 0, 0, AfxSig_is,
+            ViewHandler(&impl__OnCreate_CEditView__IEAAHPEAUtagCREATESTRUCTW___Z)},
+        {WM_SETFONT, 0, 0, 0, AfxSig_v_F_b,
+            ViewHandler(&impl__OnSetFont_CEditView__IEAAXPEAVCFont__H_Z)},
+        {WM_COMMAND, 0, 0xe123, 0xe123, AfxSigCmd_v,
+            ViewHandler(&impl__OnEditCut_CEditView__IEAAXXZ)},
+        {WM_COMMAND, 0, 0xe122, 0xe122, AfxSigCmd_v,
+            ViewHandler(&impl__OnEditCopy_CEditView__IEAAXXZ)},
+        {WM_COMMAND, 0, 0xe125, 0xe125, AfxSigCmd_v,
+            ViewHandler(&impl__OnEditPaste_CEditView__IEAAXXZ)},
+        {WM_COMMAND, 0, 0xe120, 0xe120, AfxSigCmd_v,
+            ViewHandler(&impl__OnEditClear_CEditView__IEAAXXZ)},
+        {WM_COMMAND, 0, 0xe12b, 0xe12b, AfxSigCmd_v,
+            ViewHandler(&impl__OnEditUndo_CEditView__IEAAXXZ)},
+        {WM_COMMAND, 0, 0xe12a, 0xe12a, AfxSigCmd_v,
+            ViewHandler(&impl__OnEditSelectAll_CEditView__IEAAXXZ)},
+        {WM_COMMAND, 0, 0xe124, 0xe124, AfxSigCmd_v,
+            ViewHandler(&impl__OnEditFind_CEditView__IEAAXXZ)},
+        {WM_COMMAND, 0, 0xe129, 0xe129, AfxSigCmd_v,
+            ViewHandler(&impl__OnEditReplace_CEditView__IEAAXXZ)},
+        {WM_COMMAND, 0, 0xe128, 0xe128, AfxSigCmd_v,
+            ViewHandler(&impl__OnEditRepeat_CEditView__IEAAXXZ)},
+        {WM_DESTROY, 0, 0, 0, AfxSig_vv,
+            ViewHandler(&impl__OnDestroy_CEditView__IEAAXXZ)},
+        {0xc000, 0, 0, 0, reinterpret_cast<UINT_PTR>(&findMessage),
+            ViewHandler(&impl__OnFindReplaceCmd_CEditView__IEAA_J_K_J_Z)},
+        {WM_COMMAND, 0, 0xe107, 0xe107, AfxSigCmd_v,
+            ViewHandler(&impl__OnFilePrint_CView__IEAAXXZ)},
+        {WM_COMMAND, 0, 0xe108, 0xe108, AfxSigCmd_v,
+            ViewHandler(&impl__OnFilePrint_CView__IEAAXXZ)},
+        {}
+    };
+    static const AFX_MSGMAP map{&CCtrlView::GetThisMessageMap, entries};
+    return &map;
 }

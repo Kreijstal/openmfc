@@ -1,5 +1,3 @@
-#include "detail/FrameVirtualCall.h"
-#include "detail/FrameFamilyVtables.h"
 // CWinAppEx — OpenMFC implementation.
 // Sources: mfccore.cpp
 
@@ -7,6 +5,11 @@
 
 #include "detail/MfccoreSupport.h"
 #include "detail/MenuTearOffSupport.h"
+#include "detail/FrameImplSupport.h"
+#include "detail/SettingsStore.h"
+#include "detail/SdkVirtual.h"
+#include "detail/CWinAppSupport.h"
+#include <memory>
 
 extern "C" unsigned int MS_ABI impl__GetViewDblClickCommand_CMouseManager__QEBAIH_Z(
     const void* pThis, int viewId);
@@ -18,50 +21,82 @@ extern "C" CFrameWnd* MS_ABI impl__GetTopLevelFrame_CWnd__QEBAPEAVCFrameWnd__XZ(
 extern "C" void* impl__afxUserToolsManager__3PEAVCUserToolsManager__EA;
 extern "C" void* impl__g_pTopLevelFrame__3PEAVCFrameWnd__EA;
 extern void* g_pAfxMouseManager;
+
 extern "C" void* impl__afxKeyboardManager__3PEAVCKeyboardManager__EA;
 extern "C" void* impl__afxShellManager__3PEAVCShellManager__EA;
+extern "C" void* MS_ABI impl__CreateObject_CMouseManager__SAPEAVCObject__XZ();
 
-extern "C" CString* MS_ABI impl__AFXGetRegPath__YA_AV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL__PEB_W0_Z(CString*, const wchar_t*, const wchar_t*);
+extern "C" void* MS_ABI impl__GetCmdMgr__YAPEAVCCommandManager__XZ();
+extern "C" int MS_ABI impl__LoadState_CCommandManager__QEAAHPEB_W_Z(void*, LPCWSTR);
+extern "C" int MS_ABI impl__SaveState_CCommandManager__QEAAHPEB_W_Z(void*, LPCWSTR);
+extern "C" int MS_ABI impl__LoadState_CMouseManager__QEAAHPEB_W_Z(void*, LPCWSTR);
+extern "C" int MS_ABI impl__SaveState_CMouseManager__QEAAHPEB_W_Z(void*, LPCWSTR);
+extern "C" int MS_ABI impl__LoadParameters_CMFCToolBar__SAHPEB_W_Z(LPCWSTR);
+extern "C" int MS_ABI impl__SaveParameters_CMFCToolBar__SAHPEB_W_Z(LPCWSTR);
+extern "C" int MS_ABI impl__LoadState_CMFCToolBar__UEAAHPEB_WHI_Z(CMFCToolBar*, LPCWSTR, int, UINT);
+extern "C" int MS_ABI impl__SaveState_CMFCToolBar__UEAAHPEB_WHI_Z(CMFCToolBar*, LPCWSTR, int, UINT);
+extern "C" void MS_ABI impl__ResetImages_CMFCToolBar__UEAAXXZ(CMFCToolBar*);
+extern "C" const CObList* MS_ABI impl__GetAllToolbars_CMFCToolBar__SAAEBVCObList__XZ();
+extern "C" void MS_ABI impl__LoadDockState_CFrameImpl__IEAAXPEB_W_Z(void*, LPCWSTR);
+extern "C" void MS_ABI impl__SaveDockState_CFrameImpl__IEAAXPEB_W_Z(void*, LPCWSTR);
+extern "C" void MS_ABI impl__LoadUserToolbars_CFrameImpl__IEAAXXZ(void*);
+extern "C" void MS_ABI impl__SaveUserToolbars_CFrameImpl__IEAAXH_Z(void*, int);
+extern "C" void MS_ABI impl__LoadTearOffMenus_CFrameImpl__IEAAXXZ(void*);
+extern "C" void MS_ABI impl__SaveTearOffMenus_CFrameImpl__IEAAXH_Z(void*, int);
+extern "C" void MS_ABI impl__StoreWindowPlacement_CFrameImpl__IEAAXXZ(void*);
+extern "C" void MS_ABI impl__LoadState_CMFCReBarState__SAXAEAV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL__PEAVCFrameWnd___Z(void*, void*);
+extern "C" void MS_ABI impl__SaveState_CMFCReBarState__SAXAEAV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL__PEAVCFrameWnd___Z(void*, void*);
+extern "C" std::int32_t impl__m_bDisableRecalcLayout_CDockingManager__2HA;
+extern "C" std::int32_t impl__m_bUpdateImages_CMFCToolBarButton__2HA;
+
+using openmfc::detail::sdk::Callback;
+
+static_assert(sizeof(CWinAppEx) == 0x1c8);
+static_assert(offsetof(CWinAppEx, m_bLoadUserToolbars) == 0x178);
+static_assert(offsetof(CWinAppEx, m_strRegSection) == 0x180);
+static_assert(offsetof(CWinAppEx, m_bShellManagerAutocreated) == 0x19c);
+static_assert(offsetof(CWinAppEx, m_bResourceSmartUpdate) == 0x1bc);
+static_assert(offsetof(CWinAppEx, m_iSavedVersionMajor) == 0x1c0);
+
+CContextMenuManager* CWinAppEx::m_pContextMenuManager = nullptr;
+CTooltipManager* CWinAppEx::m_pTooltipManager = nullptr;
+
 extern "C" void* MS_ABI impl__Create_CSettingsStoreSP__QEAAAEAVCSettingsStore__HH_Z(void*, int, int);
-extern "C" int MS_ABI impl__Open_CSettingsStore__UEAAHPEB_W_Z(void*, const wchar_t*);
-extern "C" int MS_ABI impl__Read_CSettingsStore__UEAAHPEB_WAEAV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL___Z(void*, const wchar_t*, CString*);
-extern "C" int MS_ABI impl__CreateKey_CSettingsStore__UEAAHPEB_W_Z(void*, const wchar_t*);
-extern "C" int MS_ABI impl__Write_CSettingsStore__UEAAHPEB_W0_Z(void*, const wchar_t*, const wchar_t*);
+
 namespace {
-CString ReadAppString(CWinAppEx* app, const wchar_t* section, const wchar_t* entry, const wchar_t* fallback) {
-    CString result(fallback);
-    if (!app || !section || !entry || !fallback) { AfxThrowInvalidArgException(); return result; }
-    CString path = app->GetRegSectionPath(section);
-    struct StoreOwner {
-        void* slots[2]{};
-        ~StoreOwner() { if (slots[0]) openmfc::detail::FrameSlotCall<8, void*>(slots[0], 1u); }
-    } owner;
-    void* store = impl__Create_CSettingsStoreSP__QEAAAEAVCSettingsStore__HH_Z(owner.slots, FALSE, TRUE);
-    if (!store) return result;
-    auto open = &impl__Open_CSettingsStore__UEAAHPEB_W_Z;
-    auto read = &impl__Read_CSettingsStore__UEAAHPEB_WAEAV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL___Z;
-    if (openmfc::detail::FrameUsesRetailSlots(store)) {
-        open = reinterpret_cast<decltype(open)>((*static_cast<void***>(store))[0x30 / 8]);
-        read = reinterpret_cast<decltype(read)>((*static_cast<void***>(store))[0xa8 / 8]);
-    }
-    CString value;
-    if (open(store, path) && read(store, entry, &value)) result = value;
-    return result;
+// Keep the CSettingsStoreSP factory in the path so application-supplied
+// stores receive the same reads and writes as the default registry store.
+std::unique_ptr<CSettingsStore> OpenStore(BOOL readOnly) {
+    struct {
+        CObject* registry = nullptr;
+        DWORD_PTR userData = 0;
+    } settings;
+    auto* store = impl__Create_CSettingsStoreSP__QEAAAEAVCSettingsStore__HH_Z(&settings, FALSE, readOnly);
+    return std::unique_ptr<CSettingsStore>(static_cast<CSettingsStore*>(store));
 }
-BOOL WriteAppString(CWinAppEx* app, const wchar_t* section, const wchar_t* entry, const wchar_t* value) {
-    // Retail 0x1c9270, paired with the read-only settings-store path above.
-    if (!section || !entry || !value) { AfxThrowInvalidArgException(); return FALSE; }
-    CString path = app->GetRegSectionPath(section);
-    struct Owner { void* slots[2]{}; ~Owner() { if (slots[0]) openmfc::detail::FrameSlotCall<8, void*>(slots[0], 1u); } } owner;
-    void* store = impl__Create_CSettingsStoreSP__QEAAAEAVCSettingsStore__HH_Z(owner.slots, FALSE, FALSE);
-    if (!store) return FALSE;
-    auto create = &impl__CreateKey_CSettingsStore__UEAAHPEB_W_Z;
-    auto write = &impl__Write_CSettingsStore__UEAAHPEB_W0_Z;
-    if (openmfc::detail::FrameUsesRetailSlots(store)) {
-        create = reinterpret_cast<decltype(create)>((*static_cast<void***>(store))[0x28 / 8]);
-        write = reinterpret_cast<decltype(write)>((*static_cast<void***>(store))[0x70 / 8]);
-    }
-    return create(store, path) && write(store, entry, value);
+
+template<class... Args>
+BOOL ReadEntry(CWinAppEx* app, LPCWSTR section, LPCWSTR name, Args&&... args) {
+    if (!app) return FALSE;
+    if (!section || !name) AfxThrowInvalidArgException();
+    const auto path = app->GetRegSectionPath(section);
+    auto store = OpenStore(TRUE);
+    return store && store->Open(path) && store->Read(name, std::forward<Args>(args)...);
+}
+
+template<class... Args>
+BOOL WriteEntry(CWinAppEx* app, LPCWSTR section, LPCWSTR name, Args&&... args) {
+    if (!app) return FALSE;
+    if (!section || !name) AfxThrowInvalidArgException();
+    const auto path = app->GetRegSectionPath(section);
+    auto store = OpenStore(FALSE);
+    return store && store->CreateKey(path) && store->Write(name, std::forward<Args>(args)...);
+}
+
+CString ReadString(CWinAppEx* app, LPCWSTR section, LPCWSTR entry, LPCWSTR fallback) {
+    if (!fallback) AfxThrowInvalidArgException();
+    CString text;
+    return ReadEntry(app, section, entry, text) ? text : CString(fallback);
 }
 }
 
@@ -86,19 +121,17 @@ extern "C" int MS_ABI impl__GetDataVersion_CWinAppEx__QEBAHXZ(const CWinAppEx* p
 // Symbol: ?SetRegistryBase@CWinAppEx@@QEAAPEB_WPEB_W@Z
 extern "C" const wchar_t* MS_ABI impl__SetRegistryBase_CWinAppEx__QEAAPEB_WPEB_W_Z(CWinAppEx* pThis, const wchar_t* section) { return pThis ? pThis->SetRegistryBase(section) : nullptr; }
 // Symbol: ?GetRegSectionPath@CWinAppEx@@QEAA?AV?$CStringT@_WV?$StrTraitMFC_DLL@_WV?$ChTraitsCRT@_W@ATL@@@@@ATL@@PEB_W@Z
-extern "C" CString* MS_ABI impl__GetRegSectionPath_CWinAppEx__QEAA_AV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL__PEB_W_Z(CWinAppEx* pThis, CString* ret, const wchar_t* add) { new (ret) CString(pThis ? pThis->GetRegSectionPath(add) : CString());     return ret;
-}
+extern "C" CString* MS_ABI impl__GetRegSectionPath_CWinAppEx__QEAA_AV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL__PEB_W_Z(CWinAppEx* pThis, CString* ret, const wchar_t* add) { return new (ret) CString(pThis ? pThis->GetRegSectionPath(add) : CString()); }
 // Symbol: ?GetInt@CWinAppEx@@QEAAHPEB_WH@Z
 extern "C" int MS_ABI impl__GetInt_CWinAppEx__QEAAHPEB_WH_Z(CWinAppEx* pThis, const wchar_t* entry, int defVal) { return pThis ? pThis->GetInt(entry, defVal) : defVal; }
 // Symbol: ?WriteInt@CWinAppEx@@QEAAHPEB_WH@Z
 extern "C" int MS_ABI impl__WriteInt_CWinAppEx__QEAAHPEB_WH_Z(CWinAppEx* pThis, const wchar_t* entry, int value) { return pThis ? pThis->WriteInt(entry, value) : FALSE; }
 // Symbol: ?GetString@CWinAppEx@@QEAA?AV?$CStringT@_WV?$StrTraitMFC_DLL@_WV?$ChTraitsCRT@_W@ATL@@@@@ATL@@PEB_W0@Z
-extern "C" CString* MS_ABI impl__GetString_CWinAppEx__QEAA_AV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL__PEB_W0_Z(CWinAppEx* pThis, CString* ret, const wchar_t* entry, const wchar_t* defVal) { new (ret) CString(pThis ? pThis->GetString(entry, defVal) : CString(defVal ? defVal : L""));     return ret;
-}
+extern "C" CString* MS_ABI impl__GetString_CWinAppEx__QEAA_AV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL__PEB_W0_Z(CWinAppEx* pThis, CString* ret, const wchar_t* entry, const wchar_t* defVal) { return new (ret) CString(pThis ? pThis->GetString(entry, defVal) : CString(defVal ? defVal : L"")); }
 // Symbol: ?GetSectionString@CWinAppEx@@QEAA?AV?$CStringT@_WV?$StrTraitMFC_DLL@_WV?$ChTraitsCRT@_W@ATL@@@@@ATL@@PEB_W00@Z
-extern "C" CString* MS_ABI impl__GetSectionString_CWinAppEx__QEAA_AV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL__PEB_W00_Z(CWinAppEx* pThis, CString* ret, const wchar_t* section, const wchar_t* entry, const wchar_t* defVal) {
-    new (ret) CString(ReadAppString(pThis, section, entry, defVal));
-    return ret;
+extern "C" CString* MS_ABI impl__GetSectionString_CWinAppEx__QEAA_AV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL__PEB_W00_Z(
+    CWinAppEx* pThis, CString* ret, const wchar_t* section, const wchar_t* entry, const wchar_t* defVal) {
+    return new (ret) CString(ReadString(pThis, section, entry, defVal));
 }
 // Symbol: ?WriteString@CWinAppEx@@QEAAHPEB_W0@Z
 extern "C" int MS_ABI impl__WriteString_CWinAppEx__QEAAHPEB_W0_Z(CWinAppEx* pThis, const wchar_t* entry, const wchar_t* value) { return pThis ? pThis->WriteString(entry, value) : FALSE; }
@@ -123,97 +156,56 @@ extern "C" CRuntimeClass* MS_ABI impl__GetThisClass_CWinAppEx__SAPEAUCRuntimeCla
 // Symbol: ?GetBinary@CWinAppEx@@QEAAHPEB_WPEAPEAEPEAI@Z
 extern "C" int MS_ABI impl__GetBinary_CWinAppEx__QEAAHPEB_WPEAPEAEPEAI_Z(
     CWinAppEx* pThis, const wchar_t* entry, unsigned char** data, unsigned int* bytes) {
-    if (data) *data = nullptr;
-    if (bytes) *bytes = 0;
-    if (!pThis || !entry || !data || !bytes) return FALSE;
-    auto& binaries = g_winAppExStates[pThis].binaries;
-    const std::wstring section = CurrentAppExSection(pThis);
-    auto it = binaries.find(AppEntryKey(section.c_str(), entry));
-    if (it == binaries.end()) return FALSE;
-    const std::vector<unsigned char>& blob = it->second;
-    unsigned char* copy = new (std::nothrow) unsigned char[blob.size()];
-    if (!copy && !blob.empty()) return FALSE;
-    if (!blob.empty()) std::memcpy(copy, blob.data(), blob.size());
-    *data = copy;
-    *bytes = static_cast<unsigned int>(blob.size());
-    return TRUE;
+    if (!data) AfxThrowInvalidArgException();
+    return ReadEntry(pThis, L"", entry, data, bytes);
 }
 // Symbol: ?WriteBinary@CWinAppEx@@QEAAHPEB_WPEAEI@Z
 extern "C" int MS_ABI impl__WriteBinary_CWinAppEx__QEAAHPEB_WPEAEI_Z(
     CWinAppEx* pThis, const wchar_t* entry, unsigned char* data, unsigned int bytes) {
-    if (!pThis || !entry) return FALSE;
-    std::vector<unsigned char> blob;
-    if (data && bytes != 0) blob.assign(data, data + bytes);
-    const std::wstring section = CurrentAppExSection(pThis);
-    g_winAppExStates[pThis].binaries[AppEntryKey(section.c_str(), entry)] = std::move(blob);
-    return TRUE;
+    if (!data) AfxThrowInvalidArgException();
+    return WriteEntry(pThis, L"", entry, data, bytes);
 }
 // Symbol: ?GetObjectW@CWinAppEx@@QEAAHPEB_WAEAVCObject@@@Z
-extern "C" int MS_ABI impl__GetObjectW_CWinAppEx__QEAAHPEB_WAEAVCObject___Z(CWinAppEx* pThis, const wchar_t* entry, CObject*) {
-    if (!pThis || !entry) return FALSE;
-    const std::wstring section = CurrentAppExSection(pThis);
-    return g_winAppExStates[pThis].objects.count(AppEntryKey(section.c_str(), entry)) ? TRUE : FALSE;
+extern "C" int MS_ABI impl__GetObjectW_CWinAppEx__QEAAHPEB_WAEAVCObject___Z(CWinAppEx* pThis, const wchar_t* entry, CObject* object) {
+    return object && ReadEntry(pThis, L"", entry, *object);
 }
 // Symbol: ?WriteObject@CWinAppEx@@QEAAHPEB_WAEAVCObject@@@Z
 extern "C" int MS_ABI impl__WriteObject_CWinAppEx__QEAAHPEB_WAEAVCObject___Z(CWinAppEx* pThis, const wchar_t* entry, CObject* object) {
-    if (!pThis || !entry || !object) return FALSE;
-    const std::wstring section = CurrentAppExSection(pThis);
-    g_winAppExStates[pThis].objects.insert(AppEntryKey(section.c_str(), entry));
-    return TRUE;
+    return object && WriteEntry(pThis, L"", entry, *object);
 }
 // Symbol: ?GetSectionBinary@CWinAppEx@@QEAAHPEB_W0PEAPEAEPEAI@Z
 extern "C" int MS_ABI impl__GetSectionBinary_CWinAppEx__QEAAHPEB_W0PEAPEAEPEAI_Z(
     CWinAppEx* pThis, const wchar_t* section, const wchar_t* entry, unsigned char** data, unsigned int* bytes) {
-    if (data) *data = nullptr;
-    if (bytes) *bytes = 0;
-    if (!pThis || !section || !entry || !data || !bytes) return FALSE;
-    auto& binaries = g_winAppExStates[pThis].binaries;
-    auto it = binaries.find(AppEntryKey(section, entry));
-    if (it == binaries.end()) return FALSE;
-    const std::vector<unsigned char>& blob = it->second;
-    unsigned char* copy = new (std::nothrow) unsigned char[blob.size()];
-    if (!copy && !blob.empty()) return FALSE;
-    if (!blob.empty()) std::memcpy(copy, blob.data(), blob.size());
-    *data = copy;
-    *bytes = static_cast<unsigned int>(blob.size());
-    return TRUE;
+    if (!data) AfxThrowInvalidArgException();
+    return ReadEntry(pThis, section, entry, data, bytes);
 }
 // Symbol: ?WriteSectionBinary@CWinAppEx@@QEAAHPEB_W0PEAEI@Z
 extern "C" int MS_ABI impl__WriteSectionBinary_CWinAppEx__QEAAHPEB_W0PEAEI_Z(
     CWinAppEx* pThis, const wchar_t* section, const wchar_t* entry, unsigned char* data, unsigned int bytes) {
-    if (!pThis || !section || !entry) return FALSE;
-    std::vector<unsigned char> blob;
-    if (data && bytes != 0) blob.assign(data, data + bytes);
-    g_winAppExStates[pThis].binaries[AppEntryKey(section, entry)] = std::move(blob);
-    return TRUE;
+    if (!data) AfxThrowInvalidArgException();
+    return WriteEntry(pThis, section, entry, data, bytes);
 }
 // Symbol: ?GetSectionInt@CWinAppEx@@QEAAHPEB_W0H@Z
 extern "C" int MS_ABI impl__GetSectionInt_CWinAppEx__QEAAHPEB_W0H_Z(CWinAppEx* pThis, const wchar_t* section, const wchar_t* entry, int defVal) {
-    if (!pThis || !section || !entry) return defVal;
-    auto& ints = g_winAppExStates[pThis].ints;
-    auto it = ints.find(AppEntryKey(section, entry));
-    return it == ints.end() ? defVal : it->second;
+    int value;
+    return ReadEntry(pThis, section, entry, value) ? value : defVal;
 }
 // Symbol: ?WriteSectionInt@CWinAppEx@@QEAAHPEB_W0H@Z
 extern "C" int MS_ABI impl__WriteSectionInt_CWinAppEx__QEAAHPEB_W0H_Z(CWinAppEx* pThis, const wchar_t* section, const wchar_t* entry, int value) {
-    if (!pThis || !section || !entry) return FALSE;
-    g_winAppExStates[pThis].ints[AppEntryKey(section, entry)] = value;
-    return TRUE;
+    return WriteEntry(pThis, section, entry, value);
 }
 // Symbol: ?WriteSectionString@CWinAppEx@@QEAAHPEB_W00@Z
 extern "C" int MS_ABI impl__WriteSectionString_CWinAppEx__QEAAHPEB_W00_Z(CWinAppEx* pThis, const wchar_t* section, const wchar_t* entry, const wchar_t* value) {
-    return WriteAppString(pThis, section, entry, value);
+    if (!value) AfxThrowInvalidArgException();
+    return WriteEntry(pThis, section, entry, value);
 }
 // Symbol: ?GetSectionObject@CWinAppEx@@QEAAHPEB_W0AEAVCObject@@@Z
-extern "C" int MS_ABI impl__GetSectionObject_CWinAppEx__QEAAHPEB_W0AEAVCObject___Z(CWinAppEx* pThis, const wchar_t* section, const wchar_t* entry, CObject*) {
-    if (!pThis || !section || !entry) return FALSE;
-    return g_winAppExStates[pThis].objects.count(AppEntryKey(section, entry)) ? TRUE : FALSE;
+extern "C" int MS_ABI impl__GetSectionObject_CWinAppEx__QEAAHPEB_W0AEAVCObject___Z(CWinAppEx* pThis, const wchar_t* section, const wchar_t* entry, CObject* object) {
+    return object && ReadEntry(pThis, section, entry, *object);
 }
 // Symbol: ?WriteSectionObject@CWinAppEx@@QEAAHPEB_W0AEAVCObject@@@Z
 extern "C" int MS_ABI impl__WriteSectionObject_CWinAppEx__QEAAHPEB_W0AEAVCObject___Z(CWinAppEx* pThis, const wchar_t* section, const wchar_t* entry, CObject* object) {
-    if (!pThis || !section || !entry || !object) return FALSE;
-    g_winAppExStates[pThis].objects.insert(AppEntryKey(section, entry));
-    return TRUE;
+    return object && WriteEntry(pThis, section, entry, *object);
 }
 // Symbol: ?EnableTearOffMenus@CWinAppEx@@QEAAHPEB_WII@Z
 extern "C" int MS_ABI impl__EnableTearOffMenus_CWinAppEx__QEAAHPEB_WII_Z(CWinAppEx* pThis, const wchar_t* key, UINT first, UINT last) {
@@ -223,96 +215,111 @@ extern "C" int MS_ABI impl__EnableTearOffMenus_CWinAppEx__QEAAHPEB_WII_Z(CWinApp
 }
 // Symbol: ?EnableUserTools@CWinAppEx@@QEAAHIIIPEAUCRuntimeClass@@II@Z
 extern "C" int MS_ABI impl__EnableUserTools_CWinAppEx__QEAAHIIIPEAUCRuntimeClass__II_Z(
-    CWinAppEx* pThis, unsigned int dummy, unsigned int first, unsigned int last, CRuntimeClass* runtime, unsigned int arguments, unsigned int initialDirectory) {
-    if (impl__afxUserToolsManager__3PEAVCUserToolsManager__EA) return FALSE;
-    new CUserToolsManager(dummy, first, last, runtime, arguments, initialDirectory);
+    CWinAppEx* pThis, UINT entry, UINT first, UINT last, CRuntimeClass* type, UINT arguments, UINT directory) {
+    if (!pThis || impl__afxUserToolsManager__3PEAVCUserToolsManager__EA) return FALSE;
+    impl__afxUserToolsManager__3PEAVCUserToolsManager__EA =
+        new CUserToolsManager(entry, first, last, type, arguments, directory);
     pThis->m_bUserToolsManagerAutoCreated = TRUE;
     return TRUE;
 }
-extern "C" void* MS_ABI impl___0CMouseManager__QEAA_XZ(void*);
 // Symbol: ?InitMouseManager@CWinAppEx@@QEAAHXZ
 extern "C" int MS_ABI impl__InitMouseManager_CWinAppEx__QEAAHXZ(CWinAppEx* pThis) {
-    if (g_pAfxMouseManager) return FALSE;
-    if (!g_pAfxMouseManager) {
-        void* manager = ::operator new(0xb0);
-        impl___0CMouseManager__QEAA_XZ(manager);
-        pThis->m_bMouseManagerAutocreated = TRUE;
-    }
-    return TRUE;
+    if (!pThis || g_pAfxMouseManager) return FALSE;
+    pThis->m_bMouseManagerAutocreated = impl__CreateObject_CMouseManager__SAPEAVCObject__XZ() != nullptr;
+    return pThis->m_bMouseManagerAutocreated;
 }
 // Symbol: ?GetMouseManager@CWinAppEx@@QEAAPEAVCMouseManager@@XZ
 extern "C" CMouseManager* MS_ABI impl__GetMouseManager_CWinAppEx__QEAAPEAVCMouseManager__XZ(CWinAppEx* pThis) {
-    impl__InitMouseManager_CWinAppEx__QEAAHXZ(pThis);
+    if (!pThis) return nullptr;
+    if (!g_pAfxMouseManager) impl__InitMouseManager_CWinAppEx__QEAAHXZ(pThis);
     return static_cast<CMouseManager*>(g_pAfxMouseManager);
 }
 // Symbol: ?InitShellManager@CWinAppEx@@QEAAHXZ
 extern "C" int MS_ABI impl__InitShellManager_CWinAppEx__QEAAHXZ(CWinAppEx* pThis) {
-    return pThis->InitShellManager();
+    return pThis && pThis->InitShellManager();
 }
 // Symbol: ?GetShellManager@CWinAppEx@@QEAAPEAVCShellManager@@XZ
 extern "C" CShellManager* MS_ABI impl__GetShellManager_CWinAppEx__QEAAPEAVCShellManager__XZ(CWinAppEx* pThis) {
-    pThis->InitShellManager();
-    return static_cast<CShellManager*>(impl__afxShellManager__3PEAVCShellManager__EA);
+    return pThis ? pThis->GetShellManager() : nullptr;
 }
 // Symbol: ?GetUserToolsManager@CWinAppEx@@QEAAPEAVCUserToolsManager@@XZ
-extern "C" CUserToolsManager* MS_ABI impl__GetUserToolsManager_CWinAppEx__QEAAPEAVCUserToolsManager__XZ(CWinAppEx*) {
+extern "C" CUserToolsManager* MS_ABI impl__GetUserToolsManager_CWinAppEx__QEAAPEAVCUserToolsManager__XZ(CWinAppEx* pThis) {
+    return pThis ? pThis->GetUserToolsManager() : nullptr;
+}
+
+CUserToolsManager* CWinAppEx::GetUserToolsManager() {
     return static_cast<CUserToolsManager*>(impl__afxUserToolsManager__3PEAVCUserToolsManager__EA);
 }
 // Symbol: ?LoadWindowPlacement@CWinAppEx@@MEAAHAEAVCRect@@AEAH1@Z
-extern "C" int MS_ABI impl__LoadWindowPlacement_CWinAppEx__MEAAHAEAVCRect__AEAH1_Z(CWinAppEx* pThis, CRect* rect, int* showCmd, int* flags) {
-    if (!pThis || !rect || !showCmd || !flags) return FALSE;
-    WinAppExState& state = g_winAppExStates[pThis];
-    *rect = state.windowRect;
-    *showCmd = state.windowShowCmd;
-    *flags = state.windowFlags;
-    return TRUE;
+extern "C" int MS_ABI impl__LoadWindowPlacement_CWinAppEx__MEAAHAEAVCRect__AEAH1_Z(CWinAppEx* pThis, CRect* rect, int* flags, int* showCmd) {
+    if (!pThis || !rect || !flags || !showCmd) return FALSE;
+    auto store = OpenStore(TRUE);
+    return store && store->Open(pThis->GetRegSectionPath(L"WindowPlacement")) &&
+           store->Read(L"MainWindowRect", *rect) && store->Read(L"Flags", *flags) &&
+           store->Read(L"ShowCmd", *showCmd);
 }
 // Symbol: ?StoreWindowPlacement@CWinAppEx@@MEAAHAEBVCRect@@HH@Z
-extern "C" int MS_ABI impl__StoreWindowPlacement_CWinAppEx__MEAAHAEBVCRect__HH_Z(CWinAppEx* pThis, const CRect* rect, int showCmd, int flags) {
+extern "C" int MS_ABI impl__StoreWindowPlacement_CWinAppEx__MEAAHAEBVCRect__HH_Z(CWinAppEx* pThis, const CRect* rect, int flags, int showCmd) {
     if (!pThis || !rect) return FALSE;
-    WinAppExState& state = g_winAppExStates[pThis];
-    state.windowRect = *rect;
-    state.windowShowCmd = showCmd;
-    state.windowFlags = flags;
-    return TRUE;
+    auto store = OpenStore(FALSE);
+    return store && store->CreateKey(pThis->GetRegSectionPath(L"WindowPlacement")) &&
+           store->Write(L"MainWindowRect", *rect) && store->Write(L"Flags", flags) &&
+           store->Write(L"ShowCmd", showCmd);
 }
 // Symbol: ?LoadState@CWinAppEx@@QEAAHPEAVCFrameWndEx@@PEB_W@Z
 extern "C" int MS_ABI impl__LoadState_CWinAppEx__QEAAHPEAVCFrameWndEx__PEB_W_Z(CWinAppEx* pThis, CFrameWndEx* frame, const wchar_t* section) {
-    return pThis ? openmfc::detail::FrameVirtualCall<0x230>(pThis, &CWinAppEx::LoadState, section, openmfc::detail::FindTearOffFrameImpl(frame)) : FALSE;
+    return pThis ? Callback(pThis, 0x230, impl__LoadState_CWinAppEx__UEAAHPEB_WPEAVCFrameImpl___Z)(pThis, section, openmfc::detail::FindTearOffFrameImpl(frame)) : FALSE;
 }
 // Symbol: ?SaveState@CWinAppEx@@QEAAHPEAVCFrameWndEx@@PEB_W@Z
 extern "C" int MS_ABI impl__SaveState_CWinAppEx__QEAAHPEAVCFrameWndEx__PEB_W_Z(CWinAppEx* pThis, CFrameWndEx* frame, const wchar_t* section) {
-    return pThis ? openmfc::detail::FrameVirtualCall<0x240>(pThis, &CWinAppEx::SaveState, section, openmfc::detail::FindTearOffFrameImpl(frame)) : FALSE;
+    return pThis ? Callback(pThis, 0x240, impl__SaveState_CWinAppEx__UEAAHPEB_WPEAVCFrameImpl___Z)(pThis, section, openmfc::detail::FindTearOffFrameImpl(frame)) : FALSE;
 }
 // Symbol: ?LoadState@CWinAppEx@@QEAAHPEAVCMDIFrameWndEx@@PEB_W@Z
 extern "C" int MS_ABI impl__LoadState_CWinAppEx__QEAAHPEAVCMDIFrameWndEx__PEB_W_Z(CWinAppEx* pThis, CMDIFrameWndEx* frame, const wchar_t* section) {
-    return pThis ? openmfc::detail::FrameVirtualCall<0x230>(pThis, &CWinAppEx::LoadState, section, openmfc::detail::FindTearOffFrameImpl(frame)) : FALSE;
+    return pThis ? Callback(pThis, 0x230, impl__LoadState_CWinAppEx__UEAAHPEB_WPEAVCFrameImpl___Z)(pThis, section, openmfc::detail::FindTearOffFrameImpl(frame)) : FALSE;
 }
 // Symbol: ?SaveState@CWinAppEx@@QEAAHPEAVCMDIFrameWndEx@@PEB_W@Z
 extern "C" int MS_ABI impl__SaveState_CWinAppEx__QEAAHPEAVCMDIFrameWndEx__PEB_W_Z(CWinAppEx* pThis, CMDIFrameWndEx* frame, const wchar_t* section) {
-    return pThis ? openmfc::detail::FrameVirtualCall<0x240>(pThis, &CWinAppEx::SaveState, section, openmfc::detail::FindTearOffFrameImpl(frame)) : FALSE;
+    return pThis ? Callback(pThis, 0x240, impl__SaveState_CWinAppEx__UEAAHPEB_WPEAVCFrameImpl___Z)(pThis, section, openmfc::detail::FindTearOffFrameImpl(frame)) : FALSE;
 }
 // Symbol: ?LoadState@CWinAppEx@@QEAAHPEAVCOleIPFrameWndEx@@PEB_W@Z
 extern "C" int MS_ABI impl__LoadState_CWinAppEx__QEAAHPEAVCOleIPFrameWndEx__PEB_W_Z(CWinAppEx* pThis, void* frame, const wchar_t* section) {
-    return pThis ? openmfc::detail::FrameVirtualCall<0x230>(pThis, &CWinAppEx::LoadState, section,
-        static_cast<void*>(static_cast<unsigned char*>(frame) + 0x298)) : FALSE;
+    return pThis ? Callback(pThis, 0x230, impl__LoadState_CWinAppEx__UEAAHPEB_WPEAVCFrameImpl___Z)(pThis, section,
+        openmfc::detail::FindTearOffFrameImpl(static_cast<CFrameWnd*>(frame))) : FALSE;
 }
 // Symbol: ?SaveState@CWinAppEx@@QEAAHPEAVCOleIPFrameWndEx@@PEB_W@Z
 extern "C" int MS_ABI impl__SaveState_CWinAppEx__QEAAHPEAVCOleIPFrameWndEx__PEB_W_Z(CWinAppEx* pThis, void* frame, const wchar_t* section) {
-    return pThis ? openmfc::detail::FrameVirtualCall<0x240>(pThis, &CWinAppEx::SaveState, section,
-        static_cast<void*>(static_cast<unsigned char*>(frame) + 0x298)) : FALSE;
+    return pThis ? Callback(pThis, 0x240, impl__SaveState_CWinAppEx__UEAAHPEB_WPEAVCFrameImpl___Z)(pThis, section,
+        openmfc::detail::FindTearOffFrameImpl(static_cast<CFrameWnd*>(frame))) : FALSE;
 }
 // Symbol: ?ReloadWindowPlacement@CWinAppEx@@MEAAHPEAVCFrameWnd@@@Z
 extern "C" int MS_ABI impl__ReloadWindowPlacement_CWinAppEx__MEAAHPEAVCFrameWnd___Z(CWinAppEx* pThis, CFrameWnd* frame) {
     if (!pThis || !frame) return FALSE;
-    WinAppExState& state = g_winAppExStates[pThis];
-    HWND hwnd = frame->GetSafeHwnd();
-    if (!hwnd) return TRUE;
-    if (!state.windowRect.IsRectNull()) {
-        ::MoveWindow(hwnd, state.windowRect.left, state.windowRect.top, state.windowRect.Width(), state.windowRect.Height(), TRUE);
+    static bool firstPlacement = true;
+    const bool defer = firstPlacement && pThis->m_bDeferShowOnFirstWindowPlacementLoad;
+    firstPlacement = false;
+    for (const auto& token : TokenizeCommandLine(pThis->m_lpCmdLine)) {
+        if (token.empty() || (token[0] != L'/' && token[0] != L'-')) continue;
+        const auto flag = LowerWide(token.substr(1));
+        if (flag == L"embedding" || flag == L"automation") return FALSE;
     }
-    ::ShowWindow(hwnd, state.windowShowCmd);
-    return TRUE;
+    int flags = 0, show = SW_SHOWNORMAL;
+    CRect normal;
+    WINDOWPLACEMENT wp{sizeof(wp)};
+    const HWND window = frame->GetSafeHwnd();
+    const auto load = Callback(pThis, 0x290, impl__LoadWindowPlacement_CWinAppEx__MEAAHAEAVCRect__AEAH1_Z);
+    BOOL loaded = FALSE;
+    if (load(pThis, &normal, &flags, &show) && ::GetWindowPlacement(window, &wp)) {
+        wp.rcNormalPosition = {normal.left, normal.top, normal.right, normal.bottom};
+        wp.showCmd = defer ? SW_HIDE : show;
+        if (defer) pThis->m_nCmdShow = show;
+        RECT work{};
+        ::SystemParametersInfoW(SPI_GETWORKAREA, 0, &work, 0);
+        ::OffsetRect(&wp.rcNormalPosition, -work.left, -work.top);
+        loaded = ::SetWindowPlacement(window, &wp);
+    }
+    if (auto* manager = DockingManagerForFrame(frame)) manager->RecalcLayout();
+    return loaded;
 }
 // Symbol: ?OnAppContextHelp@CWinAppEx@@UEAAXPEAVCWnd@@QEBK@Z
 // Retail mfc140u RVA 0x1c9620 returns for a null control; otherwise it
@@ -325,7 +332,7 @@ extern "C" void MS_ABI impl__OnAppContextHelp_CWinAppEx__UEAAXPEAVCWnd__QEBK_Z(
 }
 // Symbol: ?OnClosingMainFrame@CWinAppEx@@MEAAXPEAVCFrameImpl@@@Z
 extern "C" void MS_ABI impl__OnClosingMainFrame_CWinAppEx__MEAAXPEAVCFrameImpl___Z(CWinAppEx* app, void* frame) {
-    if (app) app->SaveState(nullptr, frame);
+    if (app) Callback(app, 0x240, impl__SaveState_CWinAppEx__UEAAHPEB_WPEAVCFrameImpl___Z)(app, nullptr, frame);
 }
 // Symbol: ?OnViewDoubleClick@CWinAppEx@@UEAAHPEAVCWnd@@H@Z
 // The mfc140u symbol map has no entry, but the ANSI twin resolves this export at
@@ -369,131 +376,269 @@ extern "C" int MS_ABI impl__OnViewDoubleClick_CWinAppEx__UEAAHPEAVCWnd__H_Z(
 }
 // Symbol: ?ShowPopupMenu@CWinAppEx@@UEAAHIAEBVCPoint@@PEAVCWnd@@@Z
 extern "C" int MS_ABI impl__ShowPopupMenu_CWinAppEx__UEAAHIAEBVCPoint__PEAVCWnd___Z(CWinAppEx*, unsigned int menuId, const CPoint* point, CWnd* owner) {
-    HMENU menu = ::LoadMenuW(AfxGetResourceHandle(), MAKEINTRESOURCEW(menuId));
-    if (!menu) return FALSE;
-    HMENU popup = ::GetSubMenu(menu, 0);
-    BOOL shown = FALSE;
-    if (popup && point) {
-        shown = ::TrackPopupMenu(popup, TPM_LEFTALIGN | TPM_TOPALIGN, point->x, point->y, 0, owner ? owner->GetSafeHwnd() : nullptr, nullptr);
-    }
-    ::DestroyMenu(menu);
-    return shown ? TRUE : FALSE;
+    auto* manager = CWinAppEx::m_pContextMenuManager;
+    return manager && point && manager->ShowPopupMenu(menuId, point->x, point->y, owner);
 }
-CWinAppEx::CWinAppEx(BOOL smart) : CWinApp(nullptr), m_bResourceSmartUpdate(smart) {
-    // Retail constructor 0x1c73f0.
-    m_bLoadUserToolbars = TRUE;
-    m_bExitingFullScreenMode = FALSE;
-    m_strRegSection = L"Workspace";
-    m_bKeyboardManagerAutocreated = m_bContextMenuManagerAutocreated = FALSE;
-    m_bMouseManagerAutocreated = m_bUserToolsManagerAutoCreated = FALSE;
-    m_bTearOffManagerAutoCreated = m_bShellManagerAutocreated = FALSE;
-    m_bTooltipManagerAutocreated = m_bForceDockStateLoad = FALSE;
+CWinAppEx::CWinAppEx(BOOL smartUpdate)
+    : CWinApp(nullptr), m_strRegSection(L"Workspace"), m_bResourceSmartUpdate(smartUpdate) {
     InitShellManager();
-    m_bLoadSaveFrameBarsOnly = FALSE;
-    m_bSaveState = TRUE;
-    m_bForceImageReset = FALSE;
-    m_bLoadWindowPlacement = TRUE;
-    m_bDeferShowOnFirstWindowPlacementLoad = FALSE;
-    m_iSavedVersionMajor = m_iSavedVersionMinor = -1;
-    openmfc::detail::InstallRetailVft(this, g_retailVft_CWinAppEx);
 }
+
 CWinAppEx::~CWinAppEx() {
-    openmfc::detail::InstallRetailVft(this, g_retailVft_CWinAppEx);
-    // Retail 0x1c7560 releases autocreated managers in this order.
-    if (m_bKeyboardManagerAutocreated) delete static_cast<CKeyboardManager*>(impl__afxKeyboardManager__3PEAVCKeyboardManager__EA);
-    if (m_bContextMenuManagerAutocreated) delete openmfc::detail::g_pContextMenuManager;
-    if (m_bMouseManagerAutocreated && g_pAfxMouseManager) {
-        auto* manager = g_pAfxMouseManager;
-        reinterpret_cast<void*(*)(void*, unsigned int)>((*static_cast<void***>(manager))[1])(manager, 1);
-        g_pAfxMouseManager = nullptr;
+    ReleaseManagers();
+}
+
+void CWinAppEx::ReleaseManagers() {
+    if (m_bTearOffManagerAutoCreated) {
+        openmfc::detail::DisableAppTearOffMenus(this);
+        m_bTearOffManagerAutoCreated = FALSE;
     }
-    if (m_bUserToolsManagerAutoCreated) delete static_cast<CUserToolsManager*>(impl__afxUserToolsManager__3PEAVCUserToolsManager__EA);
-    openmfc::detail::DisableAppTearOffMenus(this);
+    if (m_bContextMenuManagerAutocreated) {
+        delete m_pContextMenuManager;
+        m_pContextMenuManager = nullptr;
+        m_bContextMenuManagerAutocreated = FALSE;
+    }
+    if (m_bKeyboardManagerAutocreated) {
+        delete static_cast<CKeyboardManager*>(impl__afxKeyboardManager__3PEAVCKeyboardManager__EA);
+        impl__afxKeyboardManager__3PEAVCKeyboardManager__EA = nullptr;
+        m_bKeyboardManagerAutocreated = FALSE;
+    }
+    if (m_bMouseManagerAutocreated) {
+        delete static_cast<CObject*>(g_pAfxMouseManager);
+        m_bMouseManagerAutocreated = FALSE;
+    }
+    if (m_bUserToolsManagerAutoCreated) {
+        delete GetUserToolsManager();
+        m_bUserToolsManagerAutoCreated = FALSE;
+    }
     if (m_bShellManagerAutocreated) {
         delete static_cast<CShellManager*>(impl__afxShellManager__3PEAVCShellManager__EA);
         impl__afxShellManager__3PEAVCShellManager__EA = nullptr;
+        m_bShellManagerAutocreated = FALSE;
     }
-    if (m_bTooltipManagerAutocreated) delete openmfc::detail::g_pTooltipManager;
-    g_winAppExStates.erase(this);
+    if (m_bTooltipManagerAutocreated) {
+        delete m_pTooltipManager;
+        m_pTooltipManager = nullptr;
+        m_bTooltipManagerAutocreated = FALSE;
+    }
 }
+
 BOOL CWinAppEx::InitContextMenuManager() {
-    if (openmfc::detail::g_pContextMenuManager) return FALSE;
-    if (!openmfc::detail::g_pContextMenuManager) { new CContextMenuManager(); m_bContextMenuManagerAutocreated = TRUE; }
+    if (m_pContextMenuManager) return FALSE;
+    m_pContextMenuManager = new CContextMenuManager;
+    m_bContextMenuManagerAutocreated = TRUE;
     return TRUE;
 }
+
 BOOL CWinAppEx::InitKeyboardManager() {
     if (impl__afxKeyboardManager__3PEAVCKeyboardManager__EA) return FALSE;
-    if (!impl__afxKeyboardManager__3PEAVCKeyboardManager__EA) { new CKeyboardManager(); m_bKeyboardManagerAutocreated = TRUE; }
+    impl__afxKeyboardManager__3PEAVCKeyboardManager__EA = new CKeyboardManager;
+    m_bKeyboardManagerAutocreated = TRUE;
     return TRUE;
 }
+
+BOOL CWinAppEx::InitShellManager() {
+    if (impl__afxShellManager__3PEAVCShellManager__EA) return TRUE;
+    impl__afxShellManager__3PEAVCShellManager__EA = new CShellManager;
+    m_bShellManagerAutocreated = TRUE;
+    return TRUE;
+}
+
 BOOL CWinAppEx::InitTooltipManager() {
-    if (openmfc::detail::g_pTooltipManager) return FALSE;
-    if (!openmfc::detail::g_pTooltipManager) { new CTooltipManager(); m_bTooltipManagerAutocreated = TRUE; }
+    if (m_pTooltipManager) return FALSE;
+    m_pTooltipManager = new CTooltipManager;
+    m_bTooltipManagerAutocreated = TRUE;
     return TRUE;
 }
-CContextMenuManager* CWinAppEx::GetContextMenuManager() { InitContextMenuManager(); return openmfc::detail::g_pContextMenuManager; }
-CKeyboardManager* CWinAppEx::GetKeyboardManager() { InitKeyboardManager(); return static_cast<CKeyboardManager*>(impl__afxKeyboardManager__3PEAVCKeyboardManager__EA); }
-CTooltipManager* CWinAppEx::GetTooltipManager() { InitTooltipManager(); return openmfc::detail::g_pTooltipManager; }
-int CWinAppEx::GetDataVersion() const {
-    // Retail 0x1c97d0.
-    if (m_iSavedVersionMajor == -1 || m_iSavedVersionMinor == -1) return -1;
-    const int tens = m_iSavedVersionMinor / 10;
-    const int prefix = tens << 8;
-    return (m_iSavedVersionMajor << 16) + prefix + (m_iSavedVersionMinor - tens * 10) * (prefix >= 10 ? 16 : 256);
+
+CContextMenuManager* CWinAppEx::GetContextMenuManager() {
+    if (!m_pContextMenuManager) InitContextMenuManager();
+    return m_pContextMenuManager;
 }
-const wchar_t* CWinAppEx::SetRegistryBase(const wchar_t* lpszSectionName) { m_strRegSection = lpszSectionName ? lpszSectionName : L""; return static_cast<const wchar_t*>(m_strRegSection); }
-CString CWinAppEx::GetRegSectionPath(const wchar_t* lpszSectionAdd) {
-    // Retail 0x1c7afa uses the application registry prefix and a trailing separator.
-    CString path;
-    impl__AFXGetRegPath__YA_AV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL__PEB_W0_Z(&path, m_strRegSection, nullptr);
-    if (lpszSectionAdd && *lpszSectionAdd) { path += lpszSectionAdd; path += L"\\"; }
+
+CKeyboardManager* CWinAppEx::GetKeyboardManager() {
+    if (!impl__afxKeyboardManager__3PEAVCKeyboardManager__EA) InitKeyboardManager();
+    return static_cast<CKeyboardManager*>(impl__afxKeyboardManager__3PEAVCKeyboardManager__EA);
+}
+
+CShellManager* CWinAppEx::GetShellManager() {
+    if (!impl__afxShellManager__3PEAVCShellManager__EA) InitShellManager();
+    return static_cast<CShellManager*>(impl__afxShellManager__3PEAVCShellManager__EA);
+}
+
+CTooltipManager* CWinAppEx::GetTooltipManager() {
+    if (!m_pTooltipManager) InitTooltipManager();
+    return m_pTooltipManager;
+}
+
+int CWinAppEx::GetDataVersion() const {
+    if (m_iSavedVersionMajor == -1 || m_iSavedVersionMinor == -1) return -1;
+    const auto major = static_cast<UINT>(m_iSavedVersionMajor) << 16;
+    const auto tens = static_cast<UINT>(m_iSavedVersionMinor / 10) << 8;
+    const auto units = m_iSavedVersionMinor % 10;
+    return static_cast<int>(major + tens + units * (static_cast<int>(tens) >= 10 ? 0x10 : 0x100));
+}
+
+const wchar_t* CWinAppEx::SetRegistryBase(const wchar_t* section) {
+    m_strRegSection = section ? section : L"";
+    return m_strRegSection;
+}
+
+CString CWinAppEx::GetRegSectionPath(const wchar_t* subkey) {
+    auto path = SettingsPath(m_strRegSection.GetString(), nullptr);
+    if (subkey && *subkey) {
+        path += subkey;
+        path += L"\\";
+    }
     return path;
 }
-int CWinAppEx::GetInt(const wchar_t* lpszEntry, int nDefault) { auto& state = g_winAppExStates[this]; auto it = state.ints.find(AppEntryKey(static_cast<const wchar_t*>(m_strRegSection), lpszEntry)); return it == state.ints.end() ? nDefault : it->second; }
-BOOL CWinAppEx::WriteInt(const wchar_t* lpszEntry, int nValue) { g_winAppExStates[this].ints[AppEntryKey(static_cast<const wchar_t*>(m_strRegSection), lpszEntry)] = nValue; return TRUE; }
-CString CWinAppEx::GetString(const wchar_t* lpszEntry, const wchar_t* lpszDefault) {
-    // Retail GetString delegates to GetSectionString with an empty addition.
-    return ReadAppString(this, L"", lpszEntry, lpszDefault);
+
+int CWinAppEx::GetInt(const wchar_t* entry, int fallback) {
+    int value;
+    return ReadEntry(this, L"", entry, value) ? value : fallback;
 }
-BOOL CWinAppEx::WriteString(const wchar_t* lpszEntry, const wchar_t* lpszValue) {
-    return WriteAppString(this, L"", lpszEntry, lpszValue);
+
+BOOL CWinAppEx::WriteInt(const wchar_t* entry, int value) {
+    return WriteEntry(this, L"", entry, value);
 }
+
+CString CWinAppEx::GetString(const wchar_t* entry, const wchar_t* fallback) {
+    return ReadString(this, L"", entry, fallback);
+}
+
+BOOL CWinAppEx::WriteString(const wchar_t* entry, const wchar_t* value) {
+    if (!value) AfxThrowInvalidArgException();
+    return WriteEntry(this, L"", entry, value);
+}
+
 namespace {
-void* AppTearOffFrame(CWnd* mainWindow, void* impl) {
-    if (impl) return impl;
-    if (mainWindow && mainWindow->IsKindOf(RUNTIME_CLASS(CFrameWnd)))
-        return openmfc::detail::FindTearOffFrameImpl(static_cast<CFrameWnd*>(mainWindow));
-    return nullptr;
+// Version written to ControlBarVersion by the 14.51 feature pack.
+constexpr int currentMajor = 14;
+constexpr int currentMinor = 51;
+
+void AppHook(CWinAppEx* app, unsigned offset) {
+    using Hook = void (MS_ABI*)(CWinAppEx*);
+    if (auto hook = Callback<Hook>(app, offset, nullptr)) hook(app);
 }
+
+template<class Action>
+void ForEachToolbar(CFrameWnd* owner, Action action) {
+    auto* bars = impl__GetAllToolbars_CMFCToolBar__SAAEBVCObList__XZ();
+    if (!bars) return;
+    std::vector<HWND> windows;
+    for (auto pos = bars->GetHeadPosition(); pos.pNode; ) {
+        auto* bar = static_cast<CMFCToolBar*>(bars->GetNext(pos));
+        if (bar && bar->GetSafeHwnd()) windows.push_back(bar->GetSafeHwnd());
+    }
+    for (const auto window : windows) {
+        auto* wnd = static_cast<CWnd*>(CWnd::FromHandlePermanent(window));
+        if (!wnd || !wnd->IsKindOf(RUNTIME_CLASS(CMFCToolBar))) continue;
+        if (owner && impl__GetTopLevelFrame_CWnd__QEBAPEAVCFrameWnd__XZ(wnd) != owner) continue;
+        action(static_cast<CMFCToolBar*>(wnd));
+    }
+}
+
+struct LayoutLock {
+    std::int32_t saved = impl__m_bDisableRecalcLayout_CDockingManager__2HA;
+    LayoutLock() { impl__m_bDisableRecalcLayout_CDockingManager__2HA = TRUE; }
+    ~LayoutLock() { impl__m_bDisableRecalcLayout_CDockingManager__2HA = saved; }
+};
 }
 
 BOOL CWinAppEx::LoadState(const wchar_t* section, void* impl) {
-    auto* frame = AppTearOffFrame(m_pMainWnd, impl);
-    if (frame && !openmfc::detail::LoadTearOffProfile(*this, frame, section)) return FALSE;
-    g_winAppExStates[this].states.insert(WideKey(section));
-    return TRUE;
-}
-BOOL CWinAppEx::SaveState(const wchar_t* section, void* impl) {
-    auto* frame = AppTearOffFrame(m_pMainWnd, impl);
-    if (frame && !openmfc::detail::SaveTearOffProfile(*this, frame, section, true)) return FALSE;
-    g_winAppExStates[this].states.insert(WideKey(section));
-    return TRUE;
-}
-BOOL CWinAppEx::CleanState(const wchar_t* section) {
-    const bool cached = g_winAppExStates[this].states.erase(WideKey(section)) != 0;
-    return openmfc::detail::RemoveTearOffProfile(*this, section) || cached;
-}
-BOOL CWinAppEx::IsStateExists(const wchar_t* section) {
-    return openmfc::detail::HasTearOffProfile(*this, section) ||
-        g_winAppExStates[this].states.count(WideKey(section)) != 0;
-}
-int CWinAppEx::ExitInstance() { return CWinApp::ExitInstance(); }
-
-BOOL CWinAppEx::InitShellManager() {
-    // Retail 0x1c7740; construction is also part of CWinAppEx's constructor.
-    if (!impl__afxShellManager__3PEAVCShellManager__EA) {
-        new CShellManager();
-        m_bShellManagerAutocreated = TRUE;
+    if (section) SetRegistryBase(section);
+    auto path = GetRegSectionPath();
+    AppHook(this, 0x270); // PreLoadState
+    if (auto store = OpenStore(TRUE); store && store->Open(GetRegSectionPath(L"ControlBarVersion"))) {
+        store->Read(L"Major", m_iSavedVersionMajor);
+        store->Read(L"Minor", m_iSavedVersionMinor);
     }
+    impl__LoadParameters_CMFCToolBar__SAHPEB_W_Z(path);
+    impl__LoadState_CCommandManager__QEAAHPEB_W_Z(impl__GetCmdMgr__YAPEAVCCommandManager__XZ(), path);
+    if (m_bResourceSmartUpdate) impl__m_bUpdateImages_CMFCToolBarButton__2HA = FALSE;
+    auto* frame = openmfc::detail::frame::GetOwner(impl);
+    if (frame) {
+        impl__LoadState_CMFCReBarState__SAXAEAV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL__PEAVCFrameWnd___Z(&path, frame);
+        {
+            LayoutLock pause;
+            ForEachToolbar(m_bLoadSaveFrameBarsOnly ? frame : nullptr, [&](CMFCToolBar* bar) {
+                impl__LoadState_CMFCToolBar__UEAAHPEB_WHI_Z(bar, path, -1, UINT(-1));
+            });
+            if (m_bLoadUserToolbars) impl__LoadUserToolbars_CFrameImpl__IEAAXXZ(impl);
+            impl__LoadTearOffMenus_CFrameImpl__IEAAXXZ(impl);
+        }
+        CString classic = m_strRegSection;
+        classic += L"\\ControlBars";
+        frame->LoadBarState(classic);
+        if (m_iSavedVersionMajor != -1 && m_iSavedVersionMinor != -1) {
+            impl__LoadDockState_CFrameImpl__IEAAXPEB_W_Z(impl, path);
+            if (auto* manager = DockingManagerForFrame(frame)) manager->SetDockState();
+        }
+        if (m_bLoadWindowPlacement)
+            Callback(this, 0x2a0, impl__ReloadWindowPlacement_CWinAppEx__MEAAHPEAVCFrameWnd___Z)(this, frame);
+    }
+    if (g_pAfxMouseManager) impl__LoadState_CMouseManager__QEAAHPEB_W_Z(g_pAfxMouseManager, path);
+    if (m_pContextMenuManager) m_pContextMenuManager->LoadState(path);
+    if (auto* keys = static_cast<CKeyboardManager*>(impl__afxKeyboardManager__3PEAVCKeyboardManager__EA))
+        keys->LoadState(path, frame);
+    if (auto* tools = GetUserToolsManager()) tools->LoadState(path);
+    if (m_bResourceSmartUpdate) impl__m_bUpdateImages_CMFCToolBarButton__2HA = TRUE;
+    if (m_bForceImageReset) ForEachToolbar(nullptr, impl__ResetImages_CMFCToolBar__UEAAXXZ);
+
+    AppHook(this, 0x278); // LoadCustomState sees the saved version
+    m_iSavedVersionMajor = currentMajor;
+    m_iSavedVersionMinor = currentMinor;
     return TRUE;
+}
+
+BOOL CWinAppEx::SaveState(const wchar_t* section, void* impl) {
+    if (!m_bSaveState) return FALSE;
+    if (section) SetRegistryBase(section);
+    auto path = GetRegSectionPath();
+    AppHook(this, 0x280); // PreSaveState
+    if (auto store = OpenStore(FALSE); store && store->CreateKey(GetRegSectionPath(L"ControlBarVersion"))) {
+        store->Write(L"Major", currentMajor);
+        store->Write(L"Minor", currentMinor);
+    }
+    impl__SaveParameters_CMFCToolBar__SAHPEB_W_Z(path);
+    impl__SaveState_CCommandManager__QEAAHPEB_W_Z(impl__GetCmdMgr__YAPEAVCCommandManager__XZ(), path);
+    auto* frame = openmfc::detail::frame::GetOwner(impl);
+    if (frame) {
+        CString classic = m_strRegSection;
+        classic += L"\\ControlBars";
+        frame->SaveBarState(classic);
+        impl__SaveDockState_CFrameImpl__IEAAXPEB_W_Z(impl, path);
+        ForEachToolbar(m_bLoadSaveFrameBarsOnly ? frame : nullptr, [&](CMFCToolBar* bar) {
+            impl__SaveState_CMFCToolBar__UEAAHPEB_WHI_Z(bar, path, -1, UINT(-1));
+        });
+        impl__SaveUserToolbars_CFrameImpl__IEAAXH_Z(impl, m_bLoadSaveFrameBarsOnly);
+        impl__SaveTearOffMenus_CFrameImpl__IEAAXH_Z(impl, m_bLoadSaveFrameBarsOnly);
+        impl__SaveState_CMFCReBarState__SAXAEAV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL__PEAVCFrameWnd___Z(&path, frame);
+        impl__StoreWindowPlacement_CFrameImpl__IEAAXXZ(impl);
+    }
+    if (g_pAfxMouseManager) impl__SaveState_CMouseManager__QEAAHPEB_W_Z(g_pAfxMouseManager, path);
+    if (m_pContextMenuManager) m_pContextMenuManager->SaveState(path);
+    if (auto* keys = static_cast<CKeyboardManager*>(impl__afxKeyboardManager__3PEAVCKeyboardManager__EA))
+        keys->SaveState(path, frame);
+    if (auto* tools = GetUserToolsManager()) tools->SaveState(path);
+    AppHook(this, 0x288); // SaveCustomState
+    return TRUE;
+}
+
+BOOL CWinAppEx::CleanState(const wchar_t* section) {
+    if (section) SetRegistryBase(section);
+    // Never delete a parent hive when the application hasn't initialized its profile.
+    if (!m_pszRegistryKey || !*m_pszRegistryKey || !m_pszProfileName || !*m_pszProfileName) return FALSE;
+    auto store = OpenStore(FALSE);
+    return store && store->DeleteKey(GetRegSectionPath());
+}
+
+BOOL CWinAppEx::IsStateExists(const wchar_t* section) {
+    if (section) SetRegistryBase(section);
+    auto store = OpenStore(TRUE);
+    return store && store->Open(GetRegSectionPath(L"ControlBarVersion"));
+}
+
+int CWinAppEx::ExitInstance() {
+    return CWinApp::ExitInstance();
 }

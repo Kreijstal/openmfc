@@ -115,9 +115,6 @@ namespace openmfc { namespace detail { namespace gdicore {
 extern std::unordered_map<const CRenderTarget*, CRenderTargetState> g_renderTargetState;
 } } }
 namespace openmfc { namespace detail { namespace gdicore {
-
-} } }
-namespace openmfc { namespace detail { namespace gdicore {
 extern std::mutex g_wave2StateMutex;
 } } }
 
@@ -483,41 +480,6 @@ asm(".globl \"?classCMetaFileDC@CMetaFileDC@@2UCRuntimeClass@@A\"\n"
 // CRgn::RectInRegion
 
 // CRgn::GetRegionData
-
-//=============================================================================
-// CMFCToolBarImages
-//=============================================================================
-
-namespace openmfc::detail::gdicore {
-}
-
-// Static member definitions - provided without // Symbol: comments so typed_stubs
-// handles the MSVC-named exports. We define them here for C++ completeness but
-// the linker uses the impl__ symbols from typed_stubs for the MSVC exports.
-
-// m_bIsRTL / m_nDisabledImageAlpha / m_nFadedImageAlpha are static in retail
-// MFC (AFX_IMPORT_DATA static in afxtoolbarimages.h), so they get definitions
-// here rather than per-object initialization.
-
-// Zero the retail member block and apply the non-zero retail defaults. Shared
-// by both constructors.
-#define InitImagesMembers() InitMembers()
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
 
 // --- extern "C" MS_ABI thunks ---
 

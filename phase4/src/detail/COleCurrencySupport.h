@@ -8,7 +8,7 @@ using namespace openmfc::detail::colecurrency;
 //
 // COleCurrency holds a CURRENCY (CY) value plus a status enum. Layout (verified
 // at runtime): CY m_cur @0, CurrencyStatus m_status @8 (CY_VALID=0, CY_INVALID=1,
-// CY_NULL=2), sizeof 16. ParseCurrency parses a localized currency string into
+// CY_NULL=2), sizeof 32. ParseCurrency parses a localized currency string into
 // m_cur via VarCyFromStr, mirroring MFC: on success m_status becomes CY_VALID,
 // on failure m_cur is zeroed and m_status becomes CY_INVALID.
 //
@@ -28,6 +28,13 @@ using namespace openmfc::detail::colecurrency;
   #define MS_ABI
 #endif
 
+// Layout-faithful view of COleCurrency (only the two leading members).
+namespace openmfc { namespace detail { namespace colecurrency {
+struct COleCurrencyView {
+    CY  m_cur;       // @0
+    int m_status;    // @8  (0=valid, 1=invalid, 2=null)
+};
+} } }
 namespace openmfc { namespace detail { namespace colecurrency {
 enum { CY_VALID = 0, CY_INVALID = 1 };
 } } }
@@ -36,8 +43,8 @@ enum { CY_VALID = 0, CY_INVALID = 1 };
 // ?Format@COleCurrency@@QEBA?AV?$CStringT@_WV?$StrTraitMFC_DLL@_WV?$ChTraitsCRT@_W@ATL@@@@@ATL@@KK@Z
 // COleCurrency::Format
 namespace openmfc { namespace detail { namespace colecurrency {
-extern "C" CString* MS_ABI impl__Format_COleCurrency__QEBA_AV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL__KK_Z(
-    const COleCurrency* pThis, CString* pRet, unsigned long dwFormat, unsigned long lcid);
+extern "C" void MS_ABI impl__Format_COleCurrency__QEBA_AV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL__KK_Z(
+    CString* pRet, const void* pThis, unsigned long dwFormat, unsigned long lcid);
 } } }
 
 

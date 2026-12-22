@@ -1,15 +1,7 @@
-#include <unordered_map>
-#include "detail/FrameListView.h"
 #pragma once
 // Shared internals of the former mfccore.cpp translation unit.
 // Definitions live in detail/MfccoreSupport.cpp, so file-scope state keeps a
 // single instance across the classes this unit was split into.
-namespace openmfc::detail {
-template<class Key, class State> class FrameAuxiliaryStore : public std::unordered_map<Key, State> {
-public:
-    State& operator[](Key object) { return this->try_emplace(object, object).first->second; }
-};
-}
 namespace openmfc { namespace detail { namespace mfccore {} } }
 using namespace openmfc::detail::mfccore;
 // OpenMFC MFC Feature Pack Classes Implementation
@@ -83,10 +75,13 @@ void OpenMFC_CopyEditButtonState(CMFCToolBarEditBoxButton* dst, const CMFCToolBa
 
 
 namespace openmfc { namespace detail { namespace mfccore {
+using openmfc::ribbon_state::RibbonBarState;
 } } }
 namespace openmfc { namespace detail { namespace mfccore {
+using openmfc::ribbon_state::RibbonCategoryState;
 } } }
 namespace openmfc { namespace detail { namespace mfccore {
+using openmfc::ribbon_state::RibbonPanelState;
 } } }
 namespace openmfc { namespace detail { namespace mfccore {
 using openmfc::docking_state::PaneCoreState;
@@ -109,8 +104,8 @@ struct DockingManagerState {
         LONG lastLayout = 0;
     };
 
-    openmfc::detail::FrameListView<CBasePane*> panes;                  // m_lstControlBars, head at +0x30
-    openmfc::detail::FrameListView<void*> miniFrames;                   // mini-frame list at +0x180
+    std::vector<CBasePane*> panes;                  // m_lstControlBars, head at +0x30
+    std::vector<void*> miniFrames;                   // mini-frame list at +0x180
     std::unordered_set<CBasePane*> hiddenPanes;
     std::unordered_set<CBasePane*> floatingPanes;
     struct EdgePane {
@@ -120,18 +115,18 @@ struct DockingManagerState {
     };
     std::vector<EdgePane> edgePanes;
     std::shared_ptr<DockingProfileArchive> pendingLayout;
-    DWORD& enabledAlignment;
-    DWORD& enabledAutoHideAlignment;
-    BOOL& lockUpdate;
-    BOOL& paneContextMenu;
-    UINT& paneContextMenuID;
-    CString& paneContextMenuName;
+    DWORD enabledAlignment = 0;
+    DWORD enabledAutoHideAlignment = 0;
+    bool lockUpdate = false;
+    bool paneContextMenu = false;
+    UINT paneContextMenuID = 0;
+    CString paneContextMenuName;
 
-    // ABI fields are references to the owning object; geometry caches below
-    // supplement the native state without replacing it.
-    CFrameWnd*& parentFrame;                // m_pParentWnd +0x1b0
-    RECT& inPlaceBounds;                         // m_rectInPlace +0x14
-    RECT& clientAreaBounds;                      // m_rectClientAreaBounds +0x1c8
+    // Additional retail state absent from the compact CDockingManager object.
+    // These are semantic side-table values, not views over the retail offsets.
+    CFrameWnd* parentFrame = nullptr;                // m_pParentWnd +0x1b0
+    std::optional<RECT> inPlaceBounds;            // m_rectInPlace +0x14
+    RECT clientAreaBounds{};                      // m_rectClientAreaBounds +0x1c8
     std::unordered_map<const CBasePane*, InPlacePaneSize> inPlacePaneSizes;
     bool positioningInPlace = false;
     bool fitFrameClient = false;
@@ -142,29 +137,13 @@ struct DockingManagerState {
     };
     std::vector<DockSiteEntry> dockSites;
     std::vector<std::unique_ptr<CMFCAutoHideBar>> autoHideBars;
-    openmfc::detail::FrameListView<HWND, CList<HWND, HWND&>> hiddenMDITabbedBars;
-    openmfc::detail::FrameListView<CWnd*> printPreviewHiddenBars;       // m_lstBarsHiddenInPreview +0x210
-    BOOL& printPreviewMode;                   // preview state +0x208
-    BOOL& showPanesMode;                       // panes are temporarily hidden
-    openmfc::detail::FrameListView<HWND, CList<HWND, HWND&>> panesHiddenForInPlace;
-    explicit DockingManagerState(const CDockingManager* object)
-        : panes(const_cast<CDockingManager*>(object)->m_lstControlBars),
-          miniFrames(const_cast<CDockingManager*>(object)->m_lstMiniFrames),
-          enabledAlignment(const_cast<CDockingManager*>(object)->m_dwEnabledDockBars),
-          enabledAutoHideAlignment(const_cast<CDockingManager*>(object)->m_dwEnabledSlideBars),
-          lockUpdate(const_cast<CDockingManager*>(object)->m_bLockUpdate),
-          paneContextMenu(const_cast<CDockingManager*>(object)->m_bControlBarsContextMenu),
-          paneContextMenuID(const_cast<CDockingManager*>(object)->m_uiCustomizeCmd),
-          paneContextMenuName(const_cast<CDockingManager*>(object)->m_strCustomizeText),
-          parentFrame(const_cast<CDockingManager*>(object)->m_pParentWnd),
-          inPlaceBounds(reinterpret_cast<RECT&>(const_cast<CDockingManager*>(object)->m_rectInPlace)),
-          clientAreaBounds(reinterpret_cast<RECT&>(const_cast<CDockingManager*>(object)->m_rectClientAreaBounds)),
-          hiddenMDITabbedBars(const_cast<CDockingManager*>(object)->m_lstHiddenMDITabbedBars),
-          printPreviewHiddenBars(const_cast<CDockingManager*>(object)->m_lstBarsHiddenInPreview),
-          printPreviewMode(const_cast<CDockingManager*>(object)->m_bIsPrintPreviewMode),
-          showPanesMode(const_cast<CDockingManager*>(object)->m_bHiddenForOLE),
-          panesHiddenForInPlace(const_cast<CDockingManager*>(object)->m_lstBarsHiddenForOLE) {}
-
+    CBasePane** hiddenMDITabbedBars = nullptr;       // m_lstHiddenMDITabbedBars +0x2d0, side storage
+    std::size_t hiddenMDITabbedBarCount = 0;
+    std::size_t hiddenMDITabbedBarCapacity = 0;
+    std::vector<HWND> printPreviewHiddenBars;       // m_lstBarsHiddenInPreview +0x210
+    bool printPreviewMode = false;                   // preview state +0x208
+    bool showPanesMode = false;                       // panes are temporarily hidden
+    std::vector<HWND> panesHiddenForInPlace;
 };
 } } }
 
@@ -210,8 +189,8 @@ void RemoveDockingState(const CDockingManager* pManager);
 } } }
 
 namespace openmfc { namespace detail { namespace mfccore {
-template <class Collection, typename T>
-bool ContainsPtr(const Collection& values, T* value) {
+template <typename T>
+bool ContainsPtr(const std::vector<T*>& values, T* value) {
     return std::find(values.begin(), values.end(), value) != values.end();
 }
 } } }
@@ -252,88 +231,60 @@ UINT PaneCommandID(const CBasePane* pPane);
 namespace openmfc { namespace detail { namespace mfccore {
 class DropDownListBox;
 
+openmfc::detail::TearOffMenuHandle LoadContextMenu(UINT resource);
+
 struct PopupMenuState {
     CWnd* parent = nullptr;
-    int& x;
-    int& y;
-    HMENU& menu;
+    int x = 0;
+    int y = 0;
+    HMENU menu = nullptr;
     bool locked = false;
     bool mainMenu = false;
-    CSize& minResize;
-    int& maxWidth;
-    BOOL& resizeBarOnTop;
+    bool rightAlign = false;
+    bool preserveActive = false;
+    bool contextMenu = false;
+    UINT* trackedCommand = nullptr;
+    CSize minResize{0, 0};
+    int maxWidth = 0;
+    bool resizeBarOnTop = false;
     bool resizeFromLeft = false;
-    CRect& resizeGrip;
+    CRect resizeGrip{0, 0, 0, 0};
     CRect resizedFrame{0, 0, 0, 0};
     CRect resizeStartFrame{0, 0, 0, 0};
     POINT resizeStartPoint{};
     UINT resizeHit = HTNOWHERE;
     int resizeStartScroll = 0;
-    int& selected;
+    int selected = -1;
     HWND parentWindow = nullptr;
     HWND commandWindow = nullptr;
     HWND previousFocus = nullptr;
-    CMFCToolBarMenuButton*& parentButton;
+    CMFCToolBarMenuButton* parentButton = nullptr;
     CMFCPopupMenu* parentPopup = nullptr;
     CMFCPopupMenu* childPopup = nullptr;
     std::vector<CRect> rows;
     DropDownListBox* dropDownList = nullptr;
-    HWND& scrollBar;
+    HWND scrollBar = nullptr;
     RECT anchor{};
     bool opensToSide = false;
     CRect viewport{0, 0, 0, 0};
-    CRect& scrollUp;
-    CRect& scrollDown;
+    CRect scrollUp{0, 0, 0, 0};
+    CRect scrollDown{0, 0, 0, 0};
     int scrollOffset = 0;
     int maxScrollOffset = 0;
-    int& scrollDirection;
+    int scrollDirection = 0;
     int wheelRemainder = 0;
     bool pressedScrollArrow = false;
     bool awaitingButtonRelease = false;
     UINT tearOffId = 0;
-    CString& tearOffTitle;
-    CRect& tearOffGrip;
-    BOOL& tearOffTracking;
-    BOOL& closing;
+    CString tearOffTitle;
+    CRect tearOffGrip{0, 0, 0, 0};
+    bool tearOffTracking = false;
+    bool closing = false;
     bool saving = false;
     bool deleteOnClose = false;
-    openmfc::detail::FrameListView<CMFCToolBarMenuButton*> items;
+    std::vector<CMFCToolBarMenuButton*> items;
     std::unordered_set<CMFCToolBarMenuButton*> ownedItems;
     std::shared_ptr<std::remove_pointer_t<HMENU>> menuLifetime;
-    explicit PopupMenuState(const CMFCPopupMenu* object)
-        : x(const_cast<CMFCPopupMenu*>(object)->m_ptLocation.x),
-          y(const_cast<CMFCPopupMenu*>(object)->m_ptLocation.y),
-          menu(const_cast<CMFCPopupMenu*>(object)->m_hMenu),
-          minResize(const_cast<CMFCPopupMenu*>(object)->m_sizeMinResize),
-          maxWidth(const_cast<CMFCPopupMenu*>(object)->m_iMaxWidth),
-          resizeGrip(const_cast<CMFCPopupMenu*>(object)->m_rectResize),
-          resizeBarOnTop(const_cast<CMFCPopupMenu*>(object)->m_bIsResizeBarOnTop),
-          selected(const_cast<CMFCPopupMenu*>(object)->m_wndMenuBar.m_iHighlighted),
-          parentButton(const_cast<CMFCPopupMenu*>(object)->m_pParentBtn),
-          scrollBar(reinterpret_cast<CWnd*>(const_cast<CMFCPopupMenu*>(object)->m_wndScrollBarVert)->m_hWnd),
-          scrollUp(const_cast<CMFCPopupMenu*>(object)->m_rectScrollUp),
-          scrollDown(const_cast<CMFCPopupMenu*>(object)->m_rectScrollDn),
-          scrollDirection(const_cast<CMFCPopupMenu*>(object)->m_iScrollMode),
-          tearOffTitle(const_cast<CMFCPopupMenu*>(object)->m_strCaption),
-          tearOffGrip(const_cast<CMFCPopupMenu*>(object)->m_rectTearOffCaption),
-          tearOffTracking(const_cast<CMFCPopupMenu*>(object)->m_bTearOffTracking),
-          closing(const_cast<CMFCPopupMenu*>(object)->m_bTobeDstroyed),
-          items(const_cast<CMFCPopupMenu*>(object)->m_wndMenuBar.m_Buttons) {}
-
-};
-} } }
-
-namespace openmfc { namespace detail { namespace mfccore {
-struct MenuBarState {
-    CWnd*& parent;
-    HMENU& menu;
-    openmfc::detail::FrameListView<CMFCToolBarButton*> items;
-    std::unordered_set<CMFCToolBarButton*> ownedItems;
-    explicit MenuBarState(const CMFCMenuBar* object)
-        : parent(const_cast<CMFCMenuBar*>(object)->m_pParentWnd),
-          menu(const_cast<CMFCMenuBar*>(object)->m_hMenu),
-          items(const_cast<CMFCMenuBar*>(object)->m_Buttons) {}
-
 };
 } } }
 
@@ -343,54 +294,27 @@ struct ToolBarState {
     DWORD dockStyle = 0;
     CSize buttonSize = CSize(23, 22);
     CSize imageSize = CSize(16, 15);
-    openmfc::detail::FrameListView<CMFCToolBarButton*> buttons;
+    std::vector<CMFCToolBarButton*> buttons;
     std::unordered_set<CMFCToolBarButton*> ownedButtons;
     std::unique_ptr<CMFCToolBarButton> customizeButton;
     HWND stretchPreviousCapture = nullptr;
     HWND stretchPreviousFocus = nullptr;
-    ToolBarState() = default;
-    explicit ToolBarState(const CMFCToolBar* object) : buttons(const_cast<CMFCToolBar*>(object)->m_Buttons) {}
-
-};
-} } }
-
-namespace openmfc { namespace detail { namespace mfccore {
-struct PopupMenuBarState {
-    HMENU menu = nullptr;
-    openmfc::detail::FrameListView<CMFCToolBarMenuButton*> items;
-    std::unordered_set<CMFCToolBarMenuButton*> ownedItems;
-    int& selected;
-    bool delayedSubMenuOpen = false;
-    explicit PopupMenuBarState(const CMFCPopupMenuBar* object)
-        : items(const_cast<CMFCPopupMenuBar*>(object)->m_Buttons),
-          selected(const_cast<CMFCPopupMenuBar*>(object)->m_iHighlighted) {}
-
 };
 } } }
 
 namespace openmfc { namespace detail { namespace mfccore {
 struct MenuButtonState {
-    bool hasDropDownArrow = false;
-    bool userButton = false;
     MENUITEMINFOW menuItem{};
     std::shared_ptr<std::remove_pointer_t<HMENU>> ownedMenu;
-    std::vector<std::shared_ptr<CMFCToolBarButton>> archivedCommands;
 };
 } } }
 
-namespace openmfc { namespace detail { namespace mfccore {
-
-} } }
 
 namespace openmfc { namespace detail { namespace mfccore {
 struct TooltipManagerState {
     // Use HWNDs so closing a window cannot leave a dangling C++ object pointer.
     std::unordered_map<HWND, HWND> tooltipOwners;
 };
-} } }
-
-namespace openmfc { namespace detail { namespace mfccore {
-
 } } }
 
 namespace openmfc { namespace detail { namespace mfccore {
@@ -461,68 +385,34 @@ struct TabCtrlState {
 };
 } } }
 
-namespace openmfc { namespace detail { namespace mfccore {
-struct MenuHashState {
-    std::unordered_map<HMENU, CMFCToolBar*> barsByMenu;
-};
-} } }
+
 
 namespace openmfc { namespace detail { namespace mfccore {
-struct WinAppExState {
-    std::unordered_map<std::wstring, int> ints;
-    std::unordered_map<std::wstring, CString> strings;
-    std::unordered_map<std::wstring, std::vector<unsigned char>> binaries;
-    std::unordered_set<std::wstring> objects;
-    std::unordered_set<std::wstring> states;
-    CRect windowRect = CRect(0, 0, 0, 0);
-    int windowShowCmd = SW_SHOWNORMAL;
-    int windowFlags = 0;
-};
-} } }
-
-namespace openmfc { namespace detail { namespace mfccore {
-extern thread_local openmfc::detail::FrameAuxiliaryStore<const CMFCPopupMenu*, PopupMenuState> g_popupMenuStates;
-} } }
-namespace openmfc { namespace detail { namespace mfccore {
-extern thread_local openmfc::detail::FrameAuxiliaryStore<const CMFCMenuBar*, MenuBarState> g_menuBarStates;
-} } }
-namespace openmfc { namespace detail { namespace mfccore {
-extern thread_local openmfc::detail::FrameAuxiliaryStore<const CMFCToolBar*, ToolBarState> g_toolBarStates;
+extern thread_local std::unordered_map<const CMFCPopupMenu*, PopupMenuState> g_popupMenuStates;
+bool ReloadPopupItems(CMFCPopupMenu& popup, HMENU menu, bool useCache);
 } } }
 namespace openmfc { namespace detail { namespace mfccore {
 } } }
 namespace openmfc { namespace detail { namespace mfccore {
+extern thread_local std::unordered_map<const CMFCToolBar*, ToolBarState> g_toolBarStates;
 } } }
 namespace openmfc { namespace detail { namespace mfccore {
+extern decltype(openmfc::ribbon_state::RibbonPanelStates()) g_ribbonPanelStates;
 } } }
 namespace openmfc { namespace detail { namespace mfccore {
-extern thread_local openmfc::detail::FrameAuxiliaryStore<const CMFCPopupMenuBar*, PopupMenuBarState> g_popupMenuBarStates;
+extern decltype(openmfc::ribbon_state::RibbonCategoryStates()) g_ribbonCategoryStates;
+} } }
+namespace openmfc { namespace detail { namespace mfccore {
+extern decltype(openmfc::ribbon_state::RibbonBarStates()) g_ribbonBarStates;
 } } }
 namespace openmfc { namespace detail { namespace mfccore {
 extern thread_local std::unordered_map<const CMFCToolBarMenuButton*, MenuButtonState> g_menuButtonStates;
 } } }
 namespace openmfc { namespace detail { namespace mfccore {
-
-} } }
-namespace openmfc { namespace detail { namespace mfccore {
 extern thread_local std::unordered_map<const CTooltipManager*, TooltipManagerState> g_tooltipManagerStates;
 } } }
 namespace openmfc { namespace detail { namespace mfccore {
-} } }
-namespace openmfc { namespace detail { namespace mfccore {
-extern thread_local std::unordered_map<const CMenuHash*, MenuHashState> g_menuHashStates;
-} } }
-namespace openmfc { namespace detail { namespace mfccore {
 extern thread_local std::unordered_map<const CMFCBaseTabCtrl*, TabCtrlState> g_tabCtrlStates;
-} } }
-namespace openmfc { namespace detail { namespace mfccore {
-extern std::unordered_map<const CWinAppEx*, WinAppExState> g_winAppExStates;
-} } }
-namespace openmfc { namespace detail { namespace mfccore {
-} } }
-namespace openmfc { namespace detail { namespace mfccore {
-} } }
-namespace openmfc { namespace detail { namespace mfccore {
 } } }
 namespace openmfc { namespace detail { namespace mfccore {
 extern BOOL g_forceMenuFocus;
@@ -531,10 +421,6 @@ namespace openmfc { namespace detail { namespace mfccore {
 extern BOOL g_showAllAccelerators;
 } } }
 namespace openmfc { namespace detail { namespace mfccore {
-} } }
-extern unsigned char g_menuFontStorage[sizeof(CFont)];
-namespace openmfc { namespace detail { namespace mfccore {
-extern CFont* g_menuFontPtr;
 } } }
 namespace openmfc { namespace detail { namespace mfccore {
 extern COLORREF g_visualAccentColor;
@@ -552,7 +438,7 @@ void ClearPopupMenuState(const CMFCPopupMenu* pMenu);
 } } }
 
 namespace openmfc { namespace detail { namespace mfccore {
-void ClearMenuBarState(const CMFCMenuBar* pMenuBar);
+void RefreshToolbarButtons(CMFCToolBar& toolbar);
 } } }
 
 namespace openmfc { namespace detail { namespace mfccore {
@@ -561,12 +447,6 @@ void ClearToolBarButtons(ToolBarState& state);
 
 namespace openmfc { namespace detail { namespace mfccore {
 void ClearToolBarState(const CMFCToolBar* pToolBar);
-} } }
-
-namespace openmfc { namespace detail { namespace mfccore {
-} } }
-
-namespace openmfc { namespace detail { namespace mfccore {
 } } }
 
 namespace openmfc { namespace detail { namespace mfccore {
@@ -607,12 +487,9 @@ namespace openmfc { namespace detail { namespace mfccore {
 CMFCToolBarButton* CloneToolBarButton(const CMFCToolBarButton& button);
 } } }
 
-namespace openmfc { namespace detail { namespace mfccore {
-void ClearPopupMenuBarState(const CMFCPopupMenuBar* pMenuBar);
-} } }
 
 namespace openmfc { namespace detail { namespace mfccore {
-std::wstring CurrentAppExSection(CWinAppEx* app);
+CString SettingsPath(const wchar_t* section, const wchar_t* profile);
 } } }
 
 namespace openmfc { namespace detail { namespace mfccore {
@@ -631,29 +508,24 @@ HMENU GetMenuItemSubMenu(HMENU hMenu, int index);
 } } }
 
 namespace openmfc { namespace detail { namespace mfccore {
-CMFCToolBarMenuButton* CreateMenuButtonFromMenu(HMENU hMenu, int index);
+CMFCToolBarMenuButton* CreateMenuButtonFromMenu(HMENU hMenu, int index, CRuntimeClass* type = nullptr);
 } } }
 
 namespace openmfc { namespace detail { namespace mfccore {
-void ImportMenuIntoPopupItems(HMENU hMenu, openmfc::detail::FrameListView<CMFCToolBarMenuButton*>& items,
+void ImportMenuIntoPopupItems(HMENU hMenu, std::vector<CMFCToolBarMenuButton*>& items,
                               std::unordered_set<CMFCToolBarMenuButton*>& ownedItems);
 } } }
 
 namespace openmfc { namespace detail { namespace mfccore {
-CFont& EnsureMenuFont_Mfccore();
+CFont& GlobalMenuFont(BOOL horizontal);
+CString RegisterWindowClass(const wchar_t* prefix);
 } } }
 
 namespace openmfc { namespace detail { namespace mfccore {
 std::wstring WideKey(const wchar_t* value);
 } } }
 
-namespace openmfc { namespace detail { namespace mfccore {
-std::wstring AppEntryKey(const wchar_t* section, const wchar_t* entry);
-} } }
 
-namespace openmfc { namespace detail { namespace mfccore {
-HMENU LoadMenuResource(UINT uiMenuResId, HMENU* pOwnedMenu);
-} } }
 
 namespace openmfc { namespace detail { namespace mfccore {
 HDC SafeHdc(CDC* pDC);
@@ -703,9 +575,6 @@ namespace openmfc { namespace detail { namespace mfccore {
 void DrawRectText(CDC* pDC, CRect rect, const wchar_t* text, COLORREF color);
 } } }
 
-namespace openmfc { namespace detail { namespace mfccore {
-
-} } }
 
 namespace openmfc { namespace detail { namespace mfccore {
 void SyncVisualManagerExports();
@@ -1019,14 +888,130 @@ extern CMFCPopupMenu* g_pActivePopupMenu;
 
 
 namespace openmfc { namespace detail { namespace mfccore {
+struct PropertyGridVariantValue {
+    VARIANT value;
+
+    PropertyGridVariantValue() {
+        VariantInit(&value);
+    }
+
+    PropertyGridVariantValue(const PropertyGridVariantValue& other) {
+        VariantInit(&value);
+        VariantCopy(&value, const_cast<VARIANT*>(&other.value));
+    }
+
+    PropertyGridVariantValue(PropertyGridVariantValue&& other) noexcept {
+        value = other.value;
+        VariantInit(&other.value);
+    }
+
+    ~PropertyGridVariantValue() {
+        VariantClear(&value);
+    }
+
+    PropertyGridVariantValue& operator=(const PropertyGridVariantValue& other) {
+        if (this != &other) {
+            VariantClear(&value);
+            VariantInit(&value);
+            VariantCopy(&value, const_cast<VARIANT*>(&other.value));
+        }
+        return *this;
+    }
+
+    PropertyGridVariantValue& operator=(PropertyGridVariantValue&& other) noexcept {
+        if (this != &other) {
+            VariantClear(&value);
+            value = other.value;
+            VariantInit(&other.value);
+        }
+        return *this;
+    }
+
+    void Assign(const VARIANT& source) {
+        VariantClear(&value);
+        VariantInit(&value);
+        VariantCopy(&value, const_cast<VARIANT*>(&source));
+    }
+};
 } } }
 
 namespace openmfc { namespace detail { namespace mfccore {
-using PropertyGridPropertyState = CMFCPropertyGridProperty;
+// The derived grid properties use the OpenMFC base vtable and construct
+// their extra members in the caller's storage. Only their constructors
+// set these tags, so a plain property never needs a derived-layout probe.
+enum class PropertyGridKind { Value, Group, File, Font, Color };
+
+struct PropertyGridPropertyState {
+    std::vector<CMFCPropertyGridProperty*> subItems;
+    std::vector<std::wstring> options;
+    CMFCPropertyGridProperty* parent = nullptr;
+    CMFCPropertyGridCtrl* owner = nullptr;
+    PropertyGridVariantValue originalValue;
+    BOOL hasOriginalValue = FALSE;
+    int selectedOption = -1;
+    BOOL spinEnabled = FALSE;
+    int spinMin = 0;
+    int spinMax = 0;
+    PropertyGridKind kind = PropertyGridKind::Value;
+    bool hasList = false;
+    bool buttonDown = false;
+    bool endingEdit = false;
+    CRect row{};
+    CRect button{};
+    std::wstring validChars;
+    std::unique_ptr<CWnd> edit, combo, spin;
+
+    bool HasButton() const {
+        return hasList || kind == PropertyGridKind::File || kind == PropertyGridKind::Font ||
+               kind == PropertyGridKind::Color;
+    }
+};
 } } }
 
 namespace openmfc { namespace detail { namespace mfccore {
-using PropertyGridCtrlState = CMFCPropertyGridCtrl;
+struct PropertyGridCtrlState {
+    std::vector<CMFCPropertyGridProperty*> properties;
+    CMFCPropertyGridProperty* current = nullptr;
+    int descriptionRows = 0;
+    int layoutRevision = 0;
+    std::wstring boolTrue = L"True";
+    std::wstring boolFalse = L"False";
+    wchar_t listDelimiter = L',';
+    BOOL alphabeticMode = FALSE;
+    BOOL groupNameFullWidth = FALSE;
+    COLORREF customColors[7] = {CLR_NONE, CLR_NONE, CLR_NONE, CLR_NONE,
+                                CLR_NONE, CLR_NONE, CLR_NONE};
+    HBRUSH backgroundBrush = nullptr;
+    CRect listRect{0, 0, 240, 18};
+    int nRowHeight = 18;
+    int nLeftColumnWidth = 120;
+    int nVertScrollOffset = 0;
+    int nVertScrollTotal = 0;
+    int nVertScrollPage = 0;
+    HFONT hFont = nullptr;
+    HFONT hFontBold = nullptr;
+    BOOL bHeaderCtrl = TRUE;
+    BOOL bVSDotNetLook = FALSE;
+    BOOL bMarkModifiedProperties = FALSE;
+    int nDescrHeight = -1;
+    int nHeaderHeight = 0;
+    BOOL bTracking = FALSE;
+    BOOL bTrackingDescr = FALSE;
+    BOOL bFocused = FALSE;
+    BOOL bControlBarColors = FALSE;
+    BOOL bShowDragContext = TRUE;
+    RECT rectTrackHeader{};
+    RECT rectTrackDescr{};
+    std::wstring leftCaption = L"Property";
+    std::wstring rightCaption = L"Value";
+    HWND header = nullptr;
+    std::unique_ptr<CScrollBar> scrollBar;
+    HWND toolTip = nullptr;
+    std::wstring tipText;
+    std::wstring trackedText;
+    UINT_PTR toolCount = 0;
+    bool adjustingLayout = false;
+};
 } } }
 
 #ifndef CHILDID_SELF
@@ -1070,26 +1055,25 @@ using PropertyGridCtrlState = CMFCPropertyGridCtrl;
 #endif
 
 namespace openmfc { namespace detail { namespace mfccore {
-
+struct TasksPaneTaskState {
+    UINT id = 0;
+    std::wstring label;
+    int icon = -1;
+    BOOL isSeparator = FALSE;
+    UINT commandID = 0;
+    unsigned __int64 userData = 0;
+};
 } } }
 
 namespace openmfc { namespace detail { namespace mfccore {
-
-} } }
-
-namespace openmfc { namespace detail { namespace mfccore {
-
-} } }
-
-namespace openmfc { namespace detail { namespace mfccore {
+extern thread_local std::unordered_map<const CMFCPropertyGridProperty*, PropertyGridPropertyState> g_propertyGridPropertyStates;
 } } }
 namespace openmfc { namespace detail { namespace mfccore {
+extern thread_local std::unordered_map<const CMFCPropertyGridCtrl*, PropertyGridCtrlState> g_propertyGridCtrlStates;
 } } }
 namespace openmfc { namespace detail { namespace mfccore {
+extern thread_local std::unordered_map<const CMFCTasksPaneTask*, TasksPaneTaskState> g_tasksPaneTaskStates;
 } } }
-namespace openmfc { namespace detail { namespace mfccore {
-} } }
-
 namespace openmfc { namespace detail { namespace mfccore {
 PropertyGridPropertyState& EnsurePropertyGridPropertyState(const CMFCPropertyGridProperty* pProp);
 } } }
@@ -1229,23 +1213,15 @@ template <typename Compare>
 void SortPropertyGridSubItemsRecursive(CMFCPropertyGridProperty* pProp, Compare compare) {
     PropertyGridPropertyState* state = FindMutablePropertyGridPropertyState(pProp);
     if (!state) return;
-    std::stable_sort(state->m_lstSubItems.begin(), state->m_lstSubItems.end(), compare);
-    for (CMFCPropertyGridProperty* child : state->m_lstSubItems) {
+    std::stable_sort(state->subItems.begin(), state->subItems.end(), compare);
+    for (CMFCPropertyGridProperty* child : state->subItems) {
         SortPropertyGridSubItemsRecursive(child, compare);
     }
 }
 } } }
 
 namespace openmfc { namespace detail { namespace mfccore {
-} } }
-
-namespace openmfc { namespace detail { namespace mfccore {
-} } }
-
-namespace openmfc { namespace detail { namespace mfccore {
-} } }
-
-namespace openmfc { namespace detail { namespace mfccore {
+TasksPaneTaskState& EnsureTasksPaneTaskState(const CMFCTasksPaneTask* pTask);
 } } }
 
 namespace openmfc { namespace detail { namespace mfccore {

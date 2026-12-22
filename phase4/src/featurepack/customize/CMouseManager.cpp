@@ -63,14 +63,8 @@
 // mfc140u): the ctor ENSUREs it is NULL (AfxThrowInvalidArgException otherwise) and then
 // stores `this`; the dtor stores NULL.  So at most one CMouseManager is alive at a time
 // and every live one IS afxMouseManager.  That global is reproduced by g_pAfxMouseManager.
-// DEVIATION (safety): OpenMFC's ?GetMouseManager@CWinAppEx@@ (core/app/CWinAppEx.cpp)
-// does not create a CMouseManager -- it returns the address of a 4-byte `int` token.  A
-// client calling theApp.GetMouseManager()->AddView(...) would otherwise have these bodies
-// write 0xb0 bytes of map state over that int and its neighbours.  Every thunk that
-// touches members therefore first checks pThis == g_pAfxMouseManager and, if not, does
-// nothing and returns the neutral value (FALSE / 0 / -1).  For every object the exported
-// constructor built the check is always true (see above), so on real objects behaviour is
-// retail's.  headerRequests asks for CWinAppEx to create a real one.
+// CWinAppEx::InitMouseManager uses this class's factory and shares the same
+// singleton. Member access below is limited to that live instance.
 //
 // ---- exceptions -----------------------------------------------------------------------
 // LoadState and SaveState wrap their CMemFile/CArchive work in try { } catch
@@ -121,8 +115,6 @@ extern "C" void* MS_ABI impl__AfxFindStringResourceHandle__YAPEAUHINSTANCE____I_
 extern "C" CString* MS_ABI impl__AFXGetRegPath__YA_AV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL__PEB_W0_Z(
     CString* pRet, const wchar_t* lpszPostFix, const wchar_t* lpszProfileName);
 extern "C" void* MS_ABI impl___2_YAPEAX_K_Z(std::size_t size);
-extern "C" void  MS_ABI impl__RemoveAll_CStringList__QEAAXXZ(void* pList);
-extern "C" void* MS_ABI impl__AddTail_CStringList__QEAAPEAU__POSITION__PEB_W_Z(CStringList* pList, const wchar_t* value);
 extern "C" unsigned int MS_ABI impl__Read_CArchive__QEAAIPEAXI_Z(CArchive* pThis, void* lpBuf, unsigned int nMax);
 extern "C" void  MS_ABI impl__Write_CArchive__QEAAXPEBXI_Z(CArchive* pThis, const void* lpBuf, unsigned int nMax);
 extern "C" void  MS_ABI impl__Flush_CArchive__QEAAXXZ(CArchive* pThis);
@@ -678,13 +670,13 @@ extern "C" int MS_ABI impl__GetViewIdByName_CMouseManager__QEBAHPEB_W_Z(const vo
 // Deviation: the name is handed to CStringList::AddTail(LPCTSTR) instead of through a
 // temporary CString copy; the list receives an equal string either way.
 // Symbol: ?GetViewNames@CMouseManager@@QEBAXAEAVCStringList@@@Z
-extern "C" void MS_ABI impl__GetViewNames_CMouseManager__QEBAXAEAVCStringList___Z(const void* pThis, void* listOfNames) {
+extern "C" void MS_ABI impl__GetViewNames_CMouseManager__QEBAXAEAVCStringList___Z(const void* pThis, CStringList* listOfNames) {
     S_CMouseManager* self = Live(pThis);
-    if (self == nullptr) return;
-    impl__RemoveAll_CStringList__QEAAXXZ(listOfNames);
+    if (!self || !listOfNames) return;
+    listOfNames->RemoveAll();
     for (void* pos = MM_GetStartPosition(&self->m_ViewsNames); pos != nullptr;) {
         const MM_StrAssoc* pAssoc = MM_GetNextAssoc(&self->m_ViewsNames, pos);
-        impl__AddTail_CStringList__QEAAPEAU__POSITION__PEB_W_Z(static_cast<CStringList*>(listOfNames), pAssoc->key);
+        listOfNames->AddTail(pAssoc->key);
     }
 }
 
@@ -706,9 +698,7 @@ extern "C" void MS_ABI impl__GetViewNames_CMouseManager__QEBAXAEAVCStringList___
 // Deviations: (1) the catch arms (file header).  (2) Open/Read are called through their
 // exported thunks, not the store's vtable, so a CSettingsStore subclass installed with
 // CSettingsStoreSP::SetRuntimeClass is not dispatched to (as in CMFCToolBar.cpp).
-// (3) The buffer is released with ::LocalFree, not free: OpenMFC's
-// CSettingsStore::Read (core/app/CSettingsStore.cpp) allocates it with LocalAlloc, and
-// freeing that with the CRT would corrupt the heap.
+// The settings store transfers ownership of the byte array to the caller.
 // Symbol: ?LoadState@CMouseManager@@QEAAHPEB_W@Z
 extern "C" int MS_ABI impl__LoadState_CMouseManager__QEAAHPEB_W_Z(void* pThis, const wchar_t* lpszProfileName) {
     if (Live(pThis) == nullptr) return FALSE;
@@ -733,7 +723,7 @@ extern "C" int MS_ABI impl__LoadState_CMouseManager__QEAAHPEB_W_Z(void* pThis, c
         impl___1CArchive__QEAA_XZ(pAr);
         impl___1CMemFile__UEAA_XZ(pFile);
     }
-    if (lpbData != nullptr) ::LocalFree(lpbData);
+    delete[] lpbData;
     return bResult;
 }
 

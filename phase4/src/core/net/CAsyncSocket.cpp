@@ -91,29 +91,66 @@ extern "C" int MS_ABI impl__ReceiveFrom_CAsyncSocket__QEAAHPEAXHAEAV__CStringT__
     if (!pThis || !rSocketAddress || !rSocketPort) return SOCKET_ERROR;
     return pThis->ReceiveFrom(lpBuf, nBufLen, *rSocketAddress, *rSocketPort, nFlags);
 }
-// Retail 0x271510 initializes only the invalid socket handle and vptr.
-CAsyncSocket::CAsyncSocket() : m_hSocket(INVALID_SOCKET) { OpenMFC_InstallRetailVft_CAsyncSocket(this); }
-CAsyncSocket::~CAsyncSocket() {
-    OpenMFC_InstallRetailVft_CAsyncSocket(this);
-    CAsyncSocket::Close();
-}
-int CAsyncSocket::Create(UINT port,int type,long event,const wchar_t* address) {
-    // Retail 0x271530 always binds, including an ephemeral port zero.
-    if (!Socket(type,event,0,AF_INET)) return FALSE;
-    if (Bind(port,address)) return TRUE;
-    int error=::WSAGetLastError();Close();::WSASetLastError(error);return FALSE;
-}
-SOCKET CAsyncSocket::Detach() {
-    SOCKET h = m_hSocket;
-    if (!AsyncSelect(0)) return INVALID_SOCKET; // retail 0x27161a preserves ownership on failure
-    KillSocket(h, this);
-    m_hSocket = INVALID_SOCKET;
+static_assert(sizeof(CAsyncSocket) == 16 && offsetof(CAsyncSocket, m_hSocket) == 8);
 
-    return h;
+namespace {
+bool ResolveAddress(const wchar_t* name, IN_ADDR& address) {
+    if (!name || !*name) {
+        WSASetLastError(WSAEINVAL);
+        return false;
+    }
+    if (::InetPtonW(AF_INET, name, &address) == 1) return true;
+    ADDRINFOW hints = {};
+    hints.ai_family = AF_INET;
+    PADDRINFOW info = nullptr;
+    int error = ::GetAddrInfoW(name, nullptr, &hints, &info);
+    if (error || !info) {
+        WSASetLastError(error ? error : WSAHOST_NOT_FOUND);
+        return false;
+    }
+    address = reinterpret_cast<sockaddr_in*>(info->ai_addr)->sin_addr;
+    ::FreeAddrInfoW(info);
+    return true;
 }
-int CAsyncSocket::Attach(SOCKET socket,long event) {
-    if (socket==INVALID_SOCKET) { ::WSASetLastError(ERROR_INVALID_HANDLE);return FALSE; }
-    m_hSocket=socket;AttachHandle(socket,this,FALSE);return AsyncSelect(event);
+}
+
+CAsyncSocket::CAsyncSocket() : m_hSocket(INVALID_SOCKET) {
+    AfxSocketInit(nullptr);
+}
+CAsyncSocket::~CAsyncSocket() { Close(); }
+
+int CAsyncSocket::Create(UINT port, int type, long events, const wchar_t* address) {
+    if (!Socket(type, events)) return FALSE;
+    if (Bind(port, address)) return TRUE;
+    int error = WSAGetLastError();
+    Close();
+    WSASetLastError(error);
+    return FALSE;
+}
+
+SOCKET CAsyncSocket::Detach() {
+    SOCKET handle = m_hSocket;
+    if (handle != INVALID_SOCKET) {
+        AsyncSelect(0);
+        KillSocket(handle, this);
+        m_hSocket = INVALID_SOCKET;
+    }
+    return handle;
+}
+
+int CAsyncSocket::Attach(SOCKET handle, long events) {
+    if (m_hSocket != INVALID_SOCKET || handle == INVALID_SOCKET || LookupHandle(handle)) {
+        WSASetLastError(WSAEINVAL);
+        return FALSE;
+    }
+    m_hSocket = handle;
+    AttachHandle(handle, this, FALSE);
+    if (!events || AsyncSelect(events)) return TRUE;
+    int error = WSAGetLastError();
+    DetachHandle(handle);
+    m_hSocket = INVALID_SOCKET;
+    WSASetLastError(error);
+    return FALSE;
 }
 int CAsyncSocket::Bind(UINT nSocketPort, const wchar_t* lpszSocketAddress) {
     sockaddr_in addr = {};
@@ -121,7 +158,10 @@ int CAsyncSocket::Bind(UINT nSocketPort, const wchar_t* lpszSocketAddress) {
     addr.sin_port = htons((u_short)nSocketPort);
 
     if (lpszSocketAddress && lpszSocketAddress[0]) {
-        InetPtonW(AF_INET, lpszSocketAddress, &addr.sin_addr);
+        if (::InetPtonW(AF_INET, lpszSocketAddress, &addr.sin_addr) != 1) {
+            WSASetLastError(WSAEINVAL);
+            return FALSE;
+        }
     } else {
         addr.sin_addr.s_addr = INADDR_ANY;
     }
@@ -136,22 +176,18 @@ int CAsyncSocket::Listen(int nConnectionBacklog) {
     if (m_hSocket == INVALID_SOCKET) return FALSE;
     return ::listen(m_hSocket, nConnectionBacklog) != SOCKET_ERROR;
 }
-int CAsyncSocket::Accept(CAsyncSocket& socket,sockaddr* address,int* length) {
-    // Retail 0x271790 reserves -1 so callbacks during accept can bind the new handle.
-    AttachHandle(INVALID_SOCKET,&socket,FALSE);
-    if (!LookupHandle(INVALID_SOCKET,FALSE)) return FALSE;
-    const SOCKET accepted=::accept(m_hSocket,address,length);
-    if (accepted==INVALID_SOCKET) {
-        const int error=::WSAGetLastError();
-        DetachHandle(socket.m_hSocket,FALSE);
-        socket.m_hSocket=INVALID_SOCKET;
-        ::SetLastError(error);
-    } else if (LookupHandle(INVALID_SOCKET,FALSE)) {
-        socket.m_hSocket=accepted;
-        DetachHandle(INVALID_SOCKET,FALSE);
-        AttachHandle(accepted,&socket,FALSE);
-    }
-    return accepted!=INVALID_SOCKET;
+int CAsyncSocket::Accept(CAsyncSocket& rConnectedSocket,
+                          sockaddr* lpSockAddr, int* lpSockAddrLen) {
+    if (m_hSocket == INVALID_SOCKET) return FALSE;
+
+    SOCKET hNew = ::accept(m_hSocket, lpSockAddr, lpSockAddrLen);
+    if (hNew == INVALID_SOCKET) return FALSE;
+
+    if (rConnectedSocket.Attach(hNew)) return TRUE;
+    int error = WSAGetLastError();
+    ::closesocket(hNew);
+    WSASetLastError(error);
+    return FALSE;
 }
 int CAsyncSocket::Connect(const wchar_t* lpszHostAddress, UINT nHostPort) {
     if (m_hSocket == INVALID_SOCKET) return FALSE;
@@ -160,9 +196,7 @@ int CAsyncSocket::Connect(const wchar_t* lpszHostAddress, UINT nHostPort) {
     addr.sin_family = AF_INET;
     addr.sin_port = htons((u_short)nHostPort);
 
-    if (lpszHostAddress && lpszHostAddress[0]) {
-        InetPtonW(AF_INET, lpszHostAddress, &addr.sin_addr);
-    }
+    if (!ResolveAddress(lpszHostAddress, addr.sin_addr)) return FALSE;
 
     return ConnectHelper((const sockaddr*)&addr, sizeof(addr));
 }
@@ -173,24 +207,11 @@ int CAsyncSocket::Connect(const sockaddr* lpSockAddr, int nSockAddrLen) {
 int CAsyncSocket::ConnectHelper(const sockaddr* lpSockAddr, int nSockAddrLen) {
     if (m_hSocket == INVALID_SOCKET) return FALSE;
 
-    int result = ::connect(m_hSocket, lpSockAddr, nSockAddrLen);
-    if (result == SOCKET_ERROR) {
-        if (WSAGetLastError() == WSAEWOULDBLOCK) {
-            return TRUE;
-        }
-        return FALSE;
-    }
-
-    return TRUE;
+    return ::connect(m_hSocket, lpSockAddr, nSockAddrLen) != SOCKET_ERROR;
 }
 void CAsyncSocket::Close() {
-    if (m_hSocket != INVALID_SOCKET) {
-        AsyncSelect(0);
-        KillSocket(m_hSocket, this);
-        closesocket(m_hSocket);
-        m_hSocket = INVALID_SOCKET;
-    }
-
+    SOCKET handle = Detach();
+    if (handle != INVALID_SOCKET) ::closesocket(handle);
 }
 int CAsyncSocket::Send(const void* lpBuf, int nBufLen, int nFlags) {
     if (m_hSocket == INVALID_SOCKET) return SOCKET_ERROR;
@@ -205,8 +226,8 @@ int CAsyncSocket::SendTo(const void* lpBuf, int nBufLen, UINT nHostPort,
     sockaddr_in addr = {};
     addr.sin_family = AF_INET;
     addr.sin_port = htons((u_short)nHostPort);
-    if (lpszHostAddress) InetPtonW(AF_INET, lpszHostAddress, &addr.sin_addr);
-    else addr.sin_addr.s_addr = INADDR_BROADCAST;
+    if (!lpszHostAddress) addr.sin_addr.s_addr = INADDR_BROADCAST;
+    else if (!ResolveAddress(lpszHostAddress, addr.sin_addr)) return SOCKET_ERROR;
     return SendToHelper(lpBuf, nBufLen, (const sockaddr*)&addr, sizeof(addr), nFlags);
 }
 int CAsyncSocket::SendTo(const void* lpBuf, int nBufLen, const sockaddr* lpSockAddr,
@@ -240,12 +261,17 @@ int CAsyncSocket::ReceiveFromHelper(void* lpBuf, int nBufLen, sockaddr* lpSockAd
     if (m_hSocket == INVALID_SOCKET) return SOCKET_ERROR;
     return ::recvfrom(m_hSocket, (char*)lpBuf, nBufLen, nFlags, lpSockAddr, lpSockAddrLen);
 }
-int CAsyncSocket::AsyncSelect(long event) {
-    return ::WSAAsyncSelect(m_hSocket,OpenMFC_SocketWindow(),kSocketNotifyMessage,event)!=SOCKET_ERROR;
+int CAsyncSocket::AsyncSelect(long lEvent) {
+    if (m_hSocket == INVALID_SOCKET) return FALSE;
+    HWND window = lEvent ? SocketWindow() : State().window;
+    if (lEvent && !window) {
+        WSASetLastError(WSAENOBUFS);
+        return FALSE;
+    }
+    return ::WSAAsyncSelect(m_hSocket, window, kSocketNotifyMessage, lEvent) != SOCKET_ERROR;
 }
 int CAsyncSocket::IOCtl(long lCommand, DWORD* lpArgument) {
-    if (m_hSocket == INVALID_SOCKET) return SOCKET_ERROR;
-    return ioctlsocket(m_hSocket, lCommand, lpArgument);
+    return ::ioctlsocket(m_hSocket, lCommand, lpArgument) != SOCKET_ERROR;
 }
 int CAsyncSocket::GetPeerName(CString& rPeerAddress, UINT& rPeerPort) {
     sockaddr_in addr = {};
@@ -298,29 +324,15 @@ void CAsyncSocket::SetLastError(int nErrorCode) {
     WSASetLastError(nErrorCode);
 }
 void CAsyncSocket::DoCallBack(SOCKET hSocket, LPARAM lParam) {
-    // Retail 0x27233a / 0x272350 suppress stale notifications, including reused handles.
-    if ((!hSocket && !lParam) || LookupHandle(hSocket,TRUE)) return;
-    CAsyncSocket* pSocket=LookupHandle(hSocket,FALSE);
-    if (!pSocket) {
-        pSocket=LookupHandle(INVALID_SOCKET,FALSE);
-        if (!pSocket) return;
-        // Retail 0x272383 associates the accepted socket before dispatching its event.
-        pSocket->m_hSocket=hSocket;
-        DetachHandle(INVALID_SOCKET,FALSE);
-        AttachHandle(hSocket,pSocket,FALSE);
-    }
+    if (LookupHandle(hSocket, TRUE)) return;
+    CAsyncSocket* pSocket = LookupHandle(hSocket, FALSE);
+    if (!pSocket) return;
 
-    int nErrorCode = WSAGETSELECTERROR(lParam);
+    const int nErrorCode = WSAGETSELECTERROR(lParam);
     switch (WSAGETSELECTEVENT(lParam)) {
-    case FD_READ: {
-        // Retail 0x272416 rechecks readiness before dispatching a queued read event.
-        fd_set readSet; FD_ZERO(&readSet); FD_SET(pSocket->m_hSocket,&readSet);
-        timeval timeout={};
-        const int ready=::select(0,&readSet,nullptr,nullptr,&timeout);
-        if (ready==SOCKET_ERROR) nErrorCode=::WSAGetLastError();
-        if (ready==1 || nErrorCode) pSocket->OnReceive(nErrorCode);
+    case FD_READ:
+        pSocket->OnReceive(nErrorCode);
         break;
-    }
     case FD_WRITE:
         pSocket->OnSend(nErrorCode);
         break;
@@ -331,63 +343,67 @@ void CAsyncSocket::DoCallBack(SOCKET hSocket, LPARAM lParam) {
         pSocket->OnAccept(nErrorCode);
         break;
     case FD_CONNECT:
-
         pSocket->OnConnect(nErrorCode);
         break;
     case FD_CLOSE:
-
         pSocket->OnClose(nErrorCode);
         break;
     default:
         break;
     }
 }
-SOCKET CAsyncSocket::DetachHandle(SOCKET socket,int dead) {
-    // Retail 0x27224c decrements the dead reference count without touching live entries.
-    if (dead) {
-        auto it=g_deadSocketMap.find(socket);
-        if (it!=g_deadSocketMap.end() && !--it->second) g_deadSocketMap.erase(it);
-    } else {
-        g_socketMap.erase(socket);
-        // Retail 0x2721d0 destroys the sink and drains state when the last live entry goes.
-        if (g_socketMap.empty()) {
-            if (g_socketWindow) ::DestroyWindow(g_socketWindow);
-            g_socketWindow=nullptr;
-            g_deadSocketMap.clear();
-            g_auxQueue.clear();
-        }
+void CAsyncSocket::DetachHandle(SOCKET handle, int dead) {
+    auto& state = State();
+    (dead ? state.dead : state.live).erase(handle);
+    if (state.live.empty()) ReleaseWindow();
+}
+
+void CAsyncSocket::AttachHandle(SOCKET handle, CAsyncSocket* socket, int dead) {
+    if (!socket) {
+        DetachHandle(handle, dead);
+        return;
     }
-    return socket;
+    auto& state = State();
+    (dead ? state.dead : state.live)[handle] = socket;
+    if (!dead) SocketWindow();
 }
-void CAsyncSocket::AttachHandle(SOCKET socket,CAsyncSocket* object,int dead) {
-    // Retail 0x272129 stores counts in the dead map and object pointers in the live map.
-    if (dead) ++g_deadSocketMap[socket];
-    else {
-        if (g_socketMap.empty() && !OpenMFC_SocketWindow()) impl__AfxThrowResourceException__YAXXZ();
-        g_socketMap[socket]=object;
+
+CAsyncSocket* CAsyncSocket::LookupHandle(SOCKET handle, int dead) {
+    auto& state = State();
+    auto& map = dead ? state.dead : state.live;
+    auto it = map.find(handle);
+    return it == map.end() ? nullptr : it->second;
+}
+
+void CAsyncSocket::KillSocket(SOCKET handle, CAsyncSocket* socket) {
+    auto& state = State();
+    if (LookupHandle(handle) != socket) return;
+    state.live.erase(handle);
+    if (state.live.empty()) {
+        ReleaseWindow();
+        return;
     }
+    // Discard pending notifications for the old owner, even if WinSock
+    // recycles the handle before the queue is drained.
+    if (state.window && ::PostMessageW(state.window, kSocketDeadMessage, handle, 0))
+        state.dead[handle] = socket;
 }
-CAsyncSocket* CAsyncSocket::LookupHandle(SOCKET socket,int dead) {
-    if (dead) {
-        auto it=g_deadSocketMap.find(socket);
-        return it==g_deadSocketMap.end() ? nullptr : reinterpret_cast<CAsyncSocket*>(it->second);
+
+int CAsyncSocket::Socket(int type, long events, int protocol, int family) {
+    if (m_hSocket != INVALID_SOCKET) {
+        WSASetLastError(WSAEISCONN);
+        return FALSE;
     }
-    auto it=g_socketMap.find(socket);
-    return it==g_socketMap.end() ? nullptr : it->second;
+    SOCKET handle = ::socket(family, type, protocol);
+    if (handle == INVALID_SOCKET) return FALSE;
+    if (Attach(handle, events)) return TRUE;
+    int error = WSAGetLastError();
+    ::closesocket(handle);
+    WSASetLastError(error);
+    return FALSE;
 }
-void CAsyncSocket::KillSocket(SOCKET socket,CAsyncSocket* object) {
-    // Retail 0x2722a0 defers retirement until older notifications have been consumed.
-    DetachHandle(socket,FALSE);
-    if (g_socketWindow) {
-        ::PostMessageW(g_socketWindow,kSocketDeadMessage,socket,0);
-        AttachHandle(socket,object,TRUE);
-    }
-}
-int CAsyncSocket::Socket(int type,long event,int protocol,int family) {
-    m_hSocket=::socket(family,type,protocol);
-    if (m_hSocket==INVALID_SOCKET) return FALSE;
-    AttachHandle(m_hSocket,this,FALSE);return AsyncSelect(event);
-}
+
+// Default MFC notification hooks have no action until a client overrides them.
 void CAsyncSocket::OnAccept(int nErrorCode) { (void)nErrorCode; }
 void CAsyncSocket::OnClose(int nErrorCode) { (void)nErrorCode; }
 void CAsyncSocket::OnConnect(int nErrorCode) { (void)nErrorCode; }
@@ -397,9 +413,6 @@ void CAsyncSocket::OnSend(int nErrorCode) { (void)nErrorCode; }
 
 // === Moved from ManualThunks.cpp ===
 // Symbol: ?Accept@CAsyncSocket@@UEAAHAEAV1@PEAUsockaddr@@PEAH@Z
-// Retail RVA 0x271790 (mfc140u) also uses per-module thread-state socket maps and a
-// notification window. Delegate to the local Accept implementation, which accepts and
-// attaches through OpenMFC's global socket map but does not reproduce that retail setup.
 extern "C" int MS_ABI impl__Accept_CAsyncSocket__UEAAHAEAV1_PEAUsockaddr__PEAH_Z(
         CAsyncSocket* pThis, CAsyncSocket& rConnectedSocket,
         sockaddr* lpSockAddr, int* lpSockAddrLen) {
@@ -407,9 +420,6 @@ extern "C" int MS_ABI impl__Accept_CAsyncSocket__UEAAHAEAV1_PEAUsockaddr__PEAH_Z
 }
 
 // Symbol: ?AttachHandle@CAsyncSocket@@SAX_KPEAV1@H@Z
-// Retail RVA 0x272030 (mfc140u) additionally updates per-module thread-state maps and
-// initializes the notification window. Keep this OpenMFC map in sync with its CSocketWnd
-// callbacks; it does not reproduce retail's per-module notification association.
 extern "C" void MS_ABI impl__AttachHandle_CAsyncSocket__SAX_KPEAV1_H_Z(
         SOCKET hSocket, CAsyncSocket* pSocket, int bDeadSocket) {
     CAsyncSocket::AttachHandle(hSocket, pSocket, bDeadSocket);

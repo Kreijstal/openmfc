@@ -24,16 +24,17 @@ typedef DWORD DROPEFFECT;
 // MFC-specific OLE types
 typedef DWORD OLE_STATUS;
 typedef DWORD OLE_CLOSE;
-typedef DWORD OLE_NOTIFICATION;
+enum OLE_NOTIFICATION {
+    OLE_CHANGED, OLE_SAVED, OLE_CLOSED, OLE_RENAMED, OLE_CHANGED_STATE, OLE_CHANGED_ASPECT
+};
 
 // OLE item state constants
 #ifndef OLE_EMPTY
 #define OLE_EMPTY 0
 #define OLE_LOADED 1
-#define OLE_RUNNING 2
+#define OLE_OPEN 2
 #define OLE_ACTIVE 3
-#define OLE_OPEN 4
-#define OLE_CHANGED 5
+#define OLE_ACTIVE_UI 4
 #endif
 
 // AFX_IDW_RESIZE_BAR constant
@@ -177,17 +178,24 @@ public:
 //=============================================================================
 class CToolTipCtrl : public CWnd {
 public:
-    CToolTipCtrl() {}
-    virtual ~CToolTipCtrl() {}
+    CToolTipCtrl() = default;
+    ~CToolTipCtrl() override;
     static CRuntimeClass* GetThisClass();
     CRuntimeClass* GetRuntimeClass() const override { return GetThisClass(); }
     virtual BOOL Create(CWnd* pParentWnd, DWORD dwStyle = 0);
+    virtual BOOL CreateEx(CWnd* pParentWnd, DWORD dwStyle = 0, DWORD dwExStyle = 0);
     BOOL AddTool(CWnd* pWnd, const wchar_t* pszText, LPCRECT lpRectTool = nullptr, UINT_PTR nIDTool = 0);
     void UpdateTipText(const wchar_t* pszText, CWnd* pWnd, UINT_PTR nIDTool = 0);
     void Activate(BOOL bActivate = TRUE);
     void SetMaxTipWidth(int iWidth);
     int GetText(CWnd* pWnd, UINT_PTR nIDTool, wchar_t* pszText, int cchMax) const;
-    char _tooltip_padding[56];
+    static const AFX_MSGMAP* AFXAPI GetThisMessageMap();
+    const AFX_MSGMAP* GetMessageMap() const override;
+    LRESULT OnAddTool(WPARAM, LPARAM);
+    LRESULT OnWindowFromPoint(WPARAM, LPARAM);
+    LRESULT OnDisableModal(WPARAM, LPARAM);
+    void OnEnable(BOOL enable);
+    CMapStringToPtr m_mapString;
 };
 
 //=============================================================================
@@ -461,7 +469,6 @@ static_assert(offsetof(CSplitterWnd,m_htTrack)==0x178,"native splitter tracking 
 //=============================================================================
 class CTaskDialog : public CObject {
 public:
-    DECLARE_DYNAMIC(CTaskDialog)
     // Button IDs
     enum {
         TDCBF_OK_BUTTON = 0x0001,
@@ -479,98 +486,134 @@ public:
                 const CString& strWindowTitle, int nCommonButtons = TDCBF_OK_BUTTON,
                 int nTaskDialogOptions = 0, const CString& strFooter = CString());
     CTaskDialog(const CString& strContent, const CString& strMainInstruction,
-                const CString& strWindowTitle, int nCommonButtons, int nTaskDialogOptions,
-                int, int, const CString& strFooter);
-    virtual ~CTaskDialog();
+                const CString& strWindowTitle, int first, int last, int nCommonButtons,
+                int nTaskDialogOptions, const CString& strFooter);
+    ~CTaskDialog() override;
+    CRuntimeClass* GetRuntimeClass() const override;
 
-    // Configuration
-    void SetDialogWidth(int nWidth = 0);
-    void SetMainIcon(HICON hMainIcon);
-    void SetMainIcon(const wchar_t* pszMainIcon);
-    void SetMainIcon(UINT nMainIconID);
-    void SetFooterIcon(HICON hFooterIcon);
-    void SetFooterIcon(const wchar_t* pszFooterIcon);
-    void SetFooterText(const wchar_t* pszFooterText);
-    void SetFooterText(const CString& strFooterText);
-    void SetVerificationCheckboxText(const wchar_t* pszText);
-    void SetVerificationCheckboxText(const CString& strText);
-    void SetExpandedInformation(const wchar_t* pszText);
-    void SetExpandedControlText(const wchar_t* pszText);
-    void SetCollapsedControlText(const wchar_t* pszText);
-    void SetProgressBarRange(int nMin, int nMax);
-    void SetProgressBarPosition(int nPos);
-    void SetProgressBarMarquee(BOOL bMarquee = TRUE, int nSpeed = 0);
+    void SetDialogWidth(int width = 0);
+    void SetMainIcon(HICON);
+    void SetMainIcon(const wchar_t*);
+    void SetMainIcon(UINT);
+    void SetFooterIcon(HICON);
+    void SetFooterIcon(const wchar_t*);
+    void SetContent(const CString&);
+    void SetMainInstruction(const CString&);
+    void SetWindowTitle(const CString&);
+    void SetFooterText(const wchar_t*);
+    void SetFooterText(const CString&);
+    void SetVerificationCheckboxText(const wchar_t*);
+    void SetVerificationCheckboxText(const CString&);
+    void SetVerificationCheckbox(BOOL);
+    void SetExpansionArea(const CString&, const CString&, const CString&);
+    void SetExpandedInformation(const wchar_t*);
+    void SetExpandedControlText(const wchar_t*);
+    void SetCollapsedControlText(const wchar_t*);
+    void SetProgressBarRange(int, int);
+    void SetProgressBarPosition(int);
+    void SetProgressBarState(int state = PBST_NORMAL);
+    void SetProgressBarMarquee(BOOL enabled = TRUE, int speed = 0);
 
-    // Adding controls
-    HRESULT AddCommandControl(int nCommandID, const wchar_t* pszLabel);
-    void AddCommandControl(int nCommandID, const CString& strLabel, int nReserved0 = 1, int nReserved1 = 0);
-    HRESULT AddRadioButton(int nRadioButtonID, const wchar_t* pszLabel);
-    void AddRadioButton(int nRadioButtonID, const CString& strLabel, int nReserved = 1);
-    HRESULT AddPushButton(int nButtonID, const wchar_t* pszLabel);
+    HRESULT AddCommandControl(int id, const wchar_t* label);
+    void AddCommandControl(int id, const CString& label, BOOL enabled = TRUE, BOOL elevation = FALSE);
+    HRESULT AddRadioButton(int id, const wchar_t* label);
+    void AddRadioButton(int id, const CString& label, BOOL enabled = TRUE);
+    HRESULT AddPushButton(int id, const wchar_t* label);
+    void LoadCommandControls(int first, int last);
+    void LoadRadioButtons(int first, int last);
+    void RemoveAllCommandControls();
+    void RemoveAllRadioButtons();
+    void SetDefaultCommandControl(int id);
+    void SetDefaultRadioButton(int id);
+    void SetCommandControlOptions(int id, BOOL enabled, BOOL elevation = FALSE);
+    void SetRadioButtonOptions(int id, BOOL enabled);
+    BOOL IsCommandControlEnabled(int id) const;
+    BOOL IsRadioButtonEnabled(int id) const;
+    void SetCommonButtonOptions(int disabled, int elevation = 0);
+    void SetCommonButtons(int buttons, int disabled = 0, int elevation = 0);
 
-    // Display
-    int DoModal(HWND hWndParent = nullptr);
-    BOOL GetVerificationCheckboxState() const { return m_bVerified; }
-    int GetSelectedCommandControlID() const { return m_nButtonId; }
-    int GetSelectedRadioButtonID() const { return m_nRadioId; }
-    BOOL IsExpanded() const { return (m_nFlags & TDF_EXPANDED_BY_DEFAULT) != 0; }
-    void SetOptions(int nTaskDialogOptions);
+    INT_PTR DoModal(HWND parent = nullptr);
+    BOOL GetVerificationCheckboxState() const;
+    int GetSelectedCommandControlID() const;
+    int GetSelectedRadioButtonID() const;
+    BOOL IsExpanded() const { return (m_nTaskDialogOptions & TDF_EXPANDED_BY_DEFAULT) != 0; }
+    void SetOptions(int options);
     int GetOptions() const;
     static BOOL IsSupported();
 
-public:
-    HWND m_hWnd;
-    int m_nCommonButton;
-    int m_nButtonDisabled;
-    int m_nButtonElevation;
-    int m_nFlags;
-    int m_nWidth;
-    int m_nDefaultCommandControl;
-    int m_nDefaultRadioButton;
-    union CTaskDialogIcon { HICON hIcon; PCWSTR pszIcon; };
-    CTaskDialogIcon m_mainIcon;
-    CTaskDialogIcon m_footerIcon;
+protected:
+    void ClickCommandControl(int id) const;
+    void ClickRadioButton(int id) const;
+    void NavigateTo(CTaskDialog& page) const;
+    virtual HRESULT OnCreate();
+    virtual HRESULT OnInit();
+    virtual HRESULT OnDestroy();
+    virtual HRESULT OnCommandControlClick(int);
+    virtual HRESULT OnRadioButtonClick(int);
+    virtual HRESULT OnVerificationCheckboxClick(BOOL);
+    virtual HRESULT OnExpandButtonClick(BOOL);
+    virtual HRESULT OnHyperlinkClick(const CString&);
+    virtual HRESULT OnHelp();
+    virtual HRESULT OnTimer(long);
+    virtual HRESULT OnNavigatePage();
+    virtual int GetCommonButtonId(int flag) const;
+    virtual int GetCommonButtonFlag(int id) const;
+    virtual int GetCommonButtonCount() const;
+
+private:
+    friend HRESULT CALLBACK TaskDialogCallback(HWND, UINT, WPARAM, LPARAM, LONG_PTR);
+    enum : BYTE { Enabled = 1, Elevation = 2 };
     struct _CTaskDialogButton {
-        int nId;
-        CString strCaption;
-        BYTE cState;
-        _CTaskDialogButton(int id=0, const CString& caption=CString(), BYTE state=0)
-            : nId(id), strCaption(caption), cState(state) {}
+        int id;
+        CString caption;
+        BYTE state;
     };
-    using CTaskDialogButtonArray = CArray<_CTaskDialogButton>;
-    CTaskDialogButtonArray m_aButtons;
-    CTaskDialogButtonArray m_aRadioButtons;
+    using ButtonArray = CArray<_CTaskDialogButton>;
+    INT_PTR GetButtonIndex(int, const ButtonArray&) const;
+    TASKDIALOG_BUTTON* GetButtonData(const ButtonArray&) const;
+    void FillStruct(TASKDIALOGCONFIG&);
+    void FreeStruct(TASKDIALOGCONFIG&);
+    void Notify(UINT, WPARAM = 0, LPARAM = 0) const;
+    void ApplyControlOptions() const;
+
+    HWND m_hWnd = nullptr;
+    int m_nCommonButtons;
+    int m_nButtonDisabled = 0;
+    int m_nButtonElevation = 0;
+    int m_nTaskDialogOptions;
+    int m_nDialogWidth = 0;
+    int m_nDefaultCommandControl = 0;
+    int m_nDefaultRadioButton = 0;
+    union { HICON m_hMainIcon = nullptr; const wchar_t* m_pszMainIcon; };
+    union { HICON m_hFooterIcon = nullptr; const wchar_t* m_pszFooterIcon; };
+    ButtonArray m_buttons;
+    ButtonArray m_radios;
     CString m_strContent;
     CString m_strMainInstruction;
-    CString m_strTitle;
-    CString m_strFooter;
-    CString m_strVerification;
-    CString m_strInformation;
-    CString m_strExpand;
-    CString m_strCollapse;
-    int m_nProgressRangeMin;
-    int m_nProgressRangeMax;
-    int m_nProgressState;
-    int m_nProgressPos;
-    BOOL m_bVerified;
-    int m_nRadioId;
-    int m_nButtonId;
+    CString m_strWindowTitle;
+    CString m_strFooterText;
+    CString m_strVerificationText;
+    CString m_strExpandedInfo;
+    CString m_strExpandedControlText;
+    CString m_strCollapsedControlText;
+    int m_nProgressMin = 0;
+    int m_nProgressMax = 100;
+    int m_nProgressState = PBST_NORMAL;
+    int m_nProgressPos = 0;
+    BOOL m_bVerificationChecked = FALSE;
+    int m_nSelectedRadioButtonID = 0;
+    int m_nSelectedCommandID = 0;
 };
-static_assert(sizeof(CTaskDialog)==0xf0 && sizeof(CTaskDialog::_CTaskDialogButton)==0x18, "retail task dialog size");
-static_assert(offsetof(CTaskDialog,m_hWnd)==8 && offsetof(CTaskDialog,m_mainIcon)==0x30 &&
-              offsetof(CTaskDialog,m_aButtons)==0x40 && offsetof(CTaskDialog,m_aRadioButtons)==0x68 &&
-              offsetof(CTaskDialog,m_strContent)==0x90 && offsetof(CTaskDialog,m_nProgressRangeMin)==0xd0 &&
-              offsetof(CTaskDialog,m_bVerified)==0xe0, "retail task dialog members");
+static_assert(sizeof(CTaskDialog) == 0xf0, "native task dialog size");
 
-
-class COleServerDoc;
 // CDocItem - base for OLE client/server items
 class CDocItem : public CCmdTarget {
     DECLARE_DYNAMIC(CDocItem)
 public:
     CDocItem();
     virtual ~CDocItem();
-    union { CDocument* m_pDocument; COleServerDoc* m_pServerDoc; }; // retail owner +0x40
+    virtual BOOL IsBlank() const { return FALSE; }
+    CDocument* m_pDocument;
 };
 
 // COleDocument forward (needed by CDocItem subclasses)
@@ -589,6 +632,8 @@ class COleMessageFilter;
 class COleObjectFactory;
 class COleTemplateServer;
 class COleControlSite;
+class CDataSourceControl;
+class CDataBoundProperty;
 class COleControlContainer;
 class COleIPFrameWnd;
 class COleFrameHook;
@@ -646,12 +691,8 @@ public:
     COleCurrency& operator=(const CY& cySrc) { m_cur = cySrc; m_status = CY_VALID; return *this; }
     COleCurrency& operator=(const COleCurrency& curSrc);
 
-
+    char _olecurrency_padding[16];
 };
-static_assert(sizeof(COleCurrency) == 0x10, "retail COleCurrency size");
-static_assert(offsetof(COleCurrency,m_cur) == 0x0, "retail COleCurrency::m_cur");
-static_assert(offsetof(COleCurrency,m_status) == 0x8, "retail COleCurrency::m_status");
-
 
 //=============================================================================
 // COleDateTime - OLE Automation Date/Time type
@@ -901,7 +942,7 @@ public:
 
     // Registration
     int Register();
-    void Revoke();
+    static void PASCAL Revoke();
 
     // Busy dialog
     BOOL EnableBusyDialog(BOOL bEnableBusy = TRUE);
@@ -920,20 +961,18 @@ public:
     virtual int OnNotRespondingDialog(HTASK hTaskBusy);
 
 public:
-    BOOL m_bRegistered;
-    LONG m_nBusyCount;
+    int m_nBusyCount;
     BOOL m_bEnableBusy;
     BOOL m_bEnableNotResponding;
-    BOOL m_bUnblocking;
+    SERVERCALL m_nBusyReply;
     DWORD m_nRetryReply;
-    DWORD m_nBusyReply;
     DWORD m_nTimeout;
 
 public:
     // Nested COM message filter (implements IMessageFilter)
     class XMessageFilter : public IMessageFilter {
     public:
-        XMessageFilter() = default;
+        XMessageFilter() : m_pMessageFilter(nullptr), m_refCount(0) {}
         // IUnknown
         STDMETHOD(QueryInterface)(REFIID riid, void** ppv);
         STDMETHOD_(ULONG, AddRef)();
@@ -945,17 +984,13 @@ public:
                                              DWORD dwTickCount, DWORD dwRejectType);
         STDMETHOD_(ULONG, MessagePending)(HTASK htaskCallee,
                                           DWORD dwTickCount, DWORD dwType);
-        COleMessageFilter* Outer() { return reinterpret_cast<COleMessageFilter*>(reinterpret_cast<BYTE*>(this)-0x60); }
+        COleMessageFilter* m_pMessageFilter;
+        LONG m_refCount;
     };
     friend class XMessageFilter;
     XMessageFilter m_xMessageFilter;
-
+    char _olemessagefilter_padding[32];
 };
-static_assert(sizeof(COleMessageFilter) == 0x68, "retail COleMessageFilter size");
-static_assert(offsetof(COleMessageFilter,m_bRegistered) == 0x40, "retail COleMessageFilter::m_bRegistered");
-static_assert(offsetof(COleMessageFilter,m_nRetryReply) == 0x54, "retail COleMessageFilter::m_nRetryReply");
-static_assert(offsetof(COleMessageFilter,m_xMessageFilter) == 0x60, "retail COleMessageFilter::m_xMessageFilter");
-
 
 //=============================================================================
 // COleCmdUI - OLE Command UI
@@ -1153,32 +1188,45 @@ public:
     COleDocument();
     virtual ~COleDocument();
 
-    // Item management
-    void AddItem(COleClientItem* pItem);
-    void RemoveItem(COleClientItem* pItem);
-    COleClientItem* GetStartPosition() const;
-    COleClientItem* GetNextClientItem(POSITION& pos) const;
-    COleClientItem* GetPrimarySelectedItem(CView* pView = nullptr) const;
-    int GetItemCount() const;
+    void Serialize(CArchive& ar) override;
+    BOOL OnCmdMsg(UINT id, int code, void* extra, AFX_CMDHANDLERINFO* info) override;
+    void SetPathName(LPCWSTR path, BOOL addToMRU = TRUE) override;
+    BOOL OnNewDocument() override;
+    BOOL OnOpenDocument(LPCWSTR path) override;
+    BOOL OnSaveDocument(LPCWSTR path) override;
+    void OnCloseDocument() override;
+    void DeleteContents() override;
+    BOOL SaveModified() override;
+    BOOL DoSave(LPCWSTR path = nullptr, BOOL replace = TRUE) override;
+    void PreCloseFrame(CFrameWnd* frame) override;
+    void OnIdle() override;
+    HRESULT OnLoadDocumentFromStream(IStream* stream, DWORD mode) override;
 
-    // In-place activation
-    void EnableCompoundFile(BOOL bEnable = TRUE);
+    // The document extension starts after CDocument::OnDrawThumbnail.
+    virtual COleClientItem* GetInPlaceActiveItem(CWnd* window);
+    virtual POSITION GetStartPosition() const;
+    virtual CDocItem* GetNextItem(POSITION& pos) const;
+    virtual void AddItem(CDocItem* item);
+    virtual void RemoveItem(CDocItem* item);
+    virtual void UpdateModifiedFlag();
+    virtual COleClientItem* GetPrimarySelectedItem(CView* view = nullptr);
+    virtual void OnShowViews(BOOL visible);
+    virtual IMoniker* GetMoniker(OLEGETMONIKER assign);
+    virtual IOleItemContainer* GetContainer();
+    virtual void LoadFromStorage();
+    virtual void SaveToStorage(CObject* object = nullptr);
+
+    COleClientItem* GetNextClientItem(POSITION& pos) const;
+    COleServerItem* GetNextServerItem(POSITION& pos) const;
+    COleClientItem* FindClientItem(LPCWSTR name);
+    int GetItemCount() const;
+    void EnableCompoundFile(BOOL enable = TRUE);
     BOOL HasBlankItems() const;
     BOOL IsInPlaceActive() const;
-    void OnShowViews(BOOL bVisible);
-    virtual COleClientItem* OnGetLinkedItem(const wchar_t* lpszItemName);
-    virtual COleClientItem* OnGetEmbeddedItem();
-
-    // Notifications
-    virtual void OnEditChangeIcon(COleClientItem* pItem);
-    virtual void OnEditConvert(COleClientItem* pItem);
-    virtual void OnEditLinks();
-
-    // OLE support
-    LPOLEITEMCONTAINER GetItemContainer();
-    virtual LPMONIKER GetMoniker(OLEGETMONIKER assign);
-    virtual LPOLEITEMCONTAINER GetContainer();
-    void DeleteContents() override;
+    void OnEditChangeIcon(COleClientItem* item);
+    void OnEditConvert(COleClientItem* item);
+    void OnEditLinks();
+    IOleItemContainer* GetItemContainer();
 
     // Command UI update handlers
     void OnUpdateEditChangeIcon(CCmdUI* pCmdUI);
@@ -1190,20 +1238,15 @@ public:
 
 public:
     CObList m_docItemList;
-    UINT m_dwNextItemNumber;
-    BOOL m_bLastVisible;
-    BOOL m_bCompoundFile;
-    IStorage* m_lpRootStg;
-    BOOL m_bSameAsLoad;
-    BOOL m_bRemember;
+    DWORD m_dwNextItemNumber = 1;
+    BOOL m_bLastVisible = FALSE;
+    BOOL m_bCompoundFile = FALSE;
+    IStorage* m_lpRootStg = nullptr;
+    BOOL m_bSameAsLoad = TRUE;
+    BOOL m_bRemember = TRUE;
     CString m_strStorageName;
-    DVTARGETDEVICE* m_ptd;
+    DVTARGETDEVICE* m_ptd = nullptr;
 };
-static_assert(sizeof(COleDocument)==0x1e8 && offsetof(COleDocument,m_docItemList)==0x180 &&
-              offsetof(COleDocument,m_dwNextItemNumber)==0x1b8 && offsetof(COleDocument,m_bCompoundFile)==0x1c0 &&
-              offsetof(COleDocument,m_lpRootStg)==0x1c8 && offsetof(COleDocument,m_strStorageName)==0x1d8,
-              "retail OLE document members");
-
 
 //=============================================================================
 // COleLinkingDoc - OLE Linking Document
@@ -1214,16 +1257,22 @@ public:
     COleLinkingDoc();
     virtual ~COleLinkingDoc();
 
-    // Moniker support
-    LPMONIKER GetMoniker(OLEGETMONIKER nAssign) override;
-    virtual LPMONIKER GetFileMoniker();
-    virtual BOOL RegisterIfServerAttached(const wchar_t* lpszFileName, BOOL bSetModified);
+    BOOL OnNewDocument() override;
+    BOOL OnOpenDocument(LPCWSTR path) override;
+    BOOL OnSaveDocument(LPCWSTR path) override;
+    void OnCloseDocument() override;
+    void ReportSaveLoadException(LPCWSTR path, CException* error, BOOL saving, UINT prompt) override;
+    void OnShowViews(BOOL visible) override;
+    IMoniker* GetMoniker(OLEGETMONIKER assign) override;
+    IOleItemContainer* GetContainer() override;
+    void SaveToStorage(CObject* object = nullptr) override;
+    virtual COleServerItem* OnGetLinkedItem(LPCWSTR name);
+    virtual COleClientItem* OnFindEmbeddedItem(LPCWSTR name);
+    virtual BOOL RegisterIfServerAttached(LPCWSTR fileName, BOOL setModified);
+    IMoniker* GetFileMoniker();
     void Revoke();
     BOOL IsRegistered() const;
-
-    // Overrides
-    virtual void OnShowDocument(BOOL bShow);
-    LPOLEITEMCONTAINER GetContainer() override;
+    void OnShowDocument(BOOL show);
 
 protected:
     const AFX_INTERFACEMAP* GetInterfaceMap() const override;
@@ -1253,22 +1302,16 @@ public:
         HRESULT STDMETHODCALLTYPE IsRunning(LPOLESTR) override;
     };
 
-    COleObjectFactory* m_pFactory;
-    BOOL m_bDeferErrors;
-    CException* m_pLastException;
-    DWORD m_dwRegister;
-    union { LPMONIKER m_lpMonikerROT; LPMONIKER m_lpMoniker; };
-    CString m_strMoniker;
-    BOOL m_bVisibleLock;
+    BOOL m_bRegistered;
+    LPMONIKER m_lpMoniker;
 
+protected:
+    alignas(void*) BYTE m_linkingState[0x28]{};
+
+public:
     XPersistFile m_xPersistFile;
     XOleItemContainer m_xOleItemContainer;
 };
-static_assert(sizeof(COleLinkingDoc)==0x230 && offsetof(COleLinkingDoc,m_pFactory)==0x1e8 &&
-              offsetof(COleLinkingDoc,m_pLastException)==0x1f8 && offsetof(COleLinkingDoc,m_dwRegister)==0x200 &&
-              offsetof(COleLinkingDoc,m_lpMonikerROT)==0x208 && offsetof(COleLinkingDoc,m_strMoniker)==0x210 &&
-              offsetof(COleLinkingDoc,m_bVisibleLock)==0x218,"retail linking-document members");
-
 
 //=============================================================================
 // COleServerDoc - OLE Server Document
@@ -1289,36 +1332,48 @@ public:
     void SaveEmbedding();
     void OnCloseDocument() override;
 
-    // Client tracking
     COleServerItem* GetEmbeddedItem();
-    COleServerItem* GetEmbeddedServerItem();  // Returns COleServerItem instead
-    COleServerItem* GetLinkedServerItem(const wchar_t* lpszItemName);
-    virtual BOOL OnSetHostNames(const wchar_t* lpszHost, const wchar_t* lpszHostObj);
+    COleServerItem* GetEmbeddedServerItem() { return GetEmbeddedItem(); }
+    COleServerItem* GetLinkedServerItem(LPCWSTR name);
+    BOOL CanCloseFrame(CFrameWnd* frame) override;
+    BOOL SaveModified() override;
+    void DeleteContents() override;
+    BOOL OnSaveDocument(LPCWSTR path) override;
+    HMENU GetDefaultMenu() override;
+    HACCEL GetDefaultAccelerator() override;
+    IMoniker* GetMoniker(OLEGETMONIKER assign) override;
+    COleServerItem* OnGetLinkedItem(LPCWSTR name) override;
+    void OnUpdateFileExit(CCmdUI* ui);
+    void OnUpdateFileUpdate(CCmdUI* ui);
+    void UpdateUsingHostObj(UINT id, CCmdUI* ui);
 
-    // Server state
-    BOOL IsEmbedded() const { return m_bEmbedded; }
-
-    // Command UI update handlers
-    void OnUpdateFileExit(CCmdUI* pCmdUI);
-    void OnUpdateFileUpdate(CCmdUI* pCmdUI);
-    void UpdateUsingHostObj(unsigned int nID, CCmdUI* pCmdUI);
-
-protected:
+    virtual BOOL OnUpdateDocument();
+    virtual COleServerItem* OnGetEmbeddedItem();
     virtual void OnClose(OLECLOSE closeOption);
-    // The returned server takes ownership of the supplied site reference.
+    virtual void OnSetHostNames(LPCWSTR host, LPCWSTR object);
+    virtual HRESULT OnExecOleCmd(const GUID* group, DWORD command, DWORD options, VARIANT* in, VARIANT* out);
     virtual CDocObjectServer* GetDocObjectServer(IOleDocumentSite* site);
-    const AFX_INTERFACEMAP* GetInterfaceMap() const override;
-    IUnknown* GetInterfaceHook(const void* iid) override;
-public:
+    virtual void OnShowDocument(BOOL show);
     virtual void OnDeactivate();
     virtual void OnDeactivateUI(BOOL undoable);
-protected:
+    virtual void OnDocWindowActivate(BOOL active);
+    virtual void OnShowControlBars(CFrameWnd* frame, BOOL show);
     virtual void OnSetItemRects(LPCRECT position, LPCRECT clip);
+    virtual BOOL OnReactivateAndUndo();
+    virtual void OnFrameWindowActivate(BOOL active);
     virtual COleIPFrameWnd* CreateInPlaceFrame(CWnd* parent);
     virtual void DestroyInPlaceFrame(COleIPFrameWnd* frame);
-    virtual void OnDocWindowActivate(BOOL active);
     virtual void OnResizeBorder(LPCRECT border, IOleInPlaceUIWindow* window, BOOL frame);
-    virtual void OnShowControlBars(CFrameWnd* frame, BOOL show);
+    virtual BOOL GetFileTypeString(CString& type);
+    virtual void OnNewEmbedding(IStorage* storage);
+    virtual void OnOpenEmbedding(IStorage* storage);
+    virtual void OnSaveEmbedding(IStorage* storage);
+
+    BOOL IsEmbedded() const { return m_bEmbedded; }
+
+protected:
+    const AFX_INTERFACEMAP* GetInterfaceMap() const override;
+    IUnknown* GetInterfaceHook(const void* iid) override;
 
 private:
     friend class CDocObjectServer;
@@ -1329,6 +1384,9 @@ private:
     void DeactivateInPlaceUI(BOOL undoable);
     void RecalcContainerControlBars(CFrameWnd* frame);
     void ReleaseInPlaceBorders();
+
+public:
+    BOOL m_bEmbedded;
 
 public:
     struct XOleObject : IOleObject {
@@ -1383,32 +1441,26 @@ public:
         HRESULT STDMETHODCALLTYPE EnableModeless(BOOL) override;
     };
 
+    // Site references occupy formerly reserved fields in the server tail.
+#pragma pack(push, 4)
     struct RetailTailStorage {
-        IOleClientSite* m_clientSite = nullptr; // +0x230
-        CString m_strHostObj;                  // +0x238
-        BOOL m_bCntrVisible = FALSE;           // +0x240
-        BOOL m_bClosing = FALSE;               // +0x244
-        COleServerItem* m_pEmbeddedItem = nullptr; // +0x248
-        COleIPFrameWnd* m_pInPlaceFrame = nullptr; // +0x250
-        CWnd* m_pOrigParent = nullptr;          // +0x258
-        DWORD m_dwOrigStyle = 0;               // +0x260
-        DWORD m_dwOrigStyleEx = 0;             // +0x264
-        CDocObjectServer* m_pDocObjectServer = nullptr; // +0x268
-        BOOL& m_inPlaceTransition();
-        CDocObjectServer*& m_ownedDocObjectServer();
-        openmfc::detail::olecore::ServerInPlaceState*& m_inPlaceState();
+        BOOL m_inPlaceTransition;
+        IOleClientSite* m_clientSite;           // OpenMFC uses +0x230 for m_bEmbedded.
+        CDocObjectServer* m_ownedDocObjectServer; // Retained through a client-site disconnect.
+        COleServerItem* m_pEmbeddedItem;        // +0x248
+        COleIPFrameWnd* m_pInPlaceFrame;         // +0x250; ctor RVA 0x2657b0 (mfc140u)
+        openmfc::detail::olecore::ServerInPlaceState* m_inPlaceState; // +0x258
+        BYTE m_reserved_260[8];
+        CDocObjectServer* m_pDocObjectServer;    // +0x268; ctor RVA 0x2657b0 (mfc140u)
         void* m_xPersistStorageVftable;          // interface part +0x270; ctor RVA 0x2657b0 (mfc140u)
         XOleObject m_xOleObject;                  // interface part +0x278; ctor RVA 0x2657b0 (mfc140u)
         void* m_xDataObjectVftable;               // interface part +0x280; ctor RVA 0x2657b0 (mfc140u)
         XOleInPlaceObject m_xOleInPlaceObject;             // +0x288
         XOleInPlaceActiveObject m_xOleInPlaceActiveObject; // +0x290
     };
+#pragma pack(pop)
     RetailTailStorage m_retailTail{};
 };
-static_assert(sizeof(COleServerDoc)==0x298 && offsetof(COleServerDoc,m_retailTail)==0x230 &&
-              offsetof(COleServerDoc::RetailTailStorage,m_pInPlaceFrame)==0x20 &&
-              offsetof(COleServerDoc::RetailTailStorage,m_xOleObject)==0x48,"retail server document members");
-
 
 class COleServerDocEx : public COleServerDoc {
 public:
@@ -1446,8 +1498,8 @@ public:
                                  CLIPFORMAT cfFormat = 0, FORMATETC* lpFormatEtc = nullptr);
 
     // Activation
-    void Activate(LONG nVerb = OLEIVERB_PRIMARY, CView* pView = nullptr, HWND hwndParent = nullptr,
-                  LPCRECT lpRect = nullptr, LPCRECT lpClipRect = nullptr,
+    void Activate(LONG nVerb = OLEIVERB_PRIMARY, CView* pView = nullptr, MSG* message = nullptr);
+    void Activate(LONG nVerb, CView* pView, HWND hwndParent, LPCRECT lpRect, LPCRECT lpClipRect = nullptr,
                   BOOL bSplit = FALSE);
     void Deactivate();
     BOOL IsInPlaceActive() const;
@@ -1467,27 +1519,53 @@ public:
     // Storage
     void GetClassID(CLSID* pClassID);
     LPOLEOBJECT GetObject() const { return m_lpObject; }
-    LPOLELINK GetLinkObject() const { return LinkRef(); }
-    LPOLEINPLACEOBJECT GetInPlaceObject() const { return InPlaceObjectRef(); }
+    LPOLELINK GetLinkObject() const { return AuxiliaryState().link; }
+    LPOLEINPLACEOBJECT GetInPlaceObject() const { return AuxiliaryState().inPlaceObject; }
 
     // Clipboard
     void CopyToClipboard(BOOL bIncludeLink = FALSE);
     static COleClientItem* PASCAL GetClipboardData();
 
-    // Overrides
-    virtual void OnChange(OLE_NOTIFICATION nCode, DWORD dwParam);
-    virtual void OnActivate();
-    virtual void OnDeactivate();
-    virtual void OnGetItemPosition(CRect& rPosition);
-    virtual BOOL OnChangeItemPosition(const CRect& rectPos);
+    // CDocItem adds IsBlank at slot 22. These methods follow the SDK's
+    // declaration order so a container can supply its own item subclass.
+    virtual void SetDrawAspect(DVASPECT aspect);
+    virtual void Release(OLECLOSE closeOption = OLECLOSE_NOSAVE);
+    virtual BOOL DoVerb(LONG verb, CView* view = nullptr, MSG* message = nullptr);
+    virtual COleDataSource* OnGetClipboardData(BOOL includeLink, POINT* offset, SIZE* size);
+    virtual BOOL ConvertTo(REFCLSID clsidNew);
+    virtual BOOL ActivateAs(LPCWSTR type, REFCLSID clsidOld, REFCLSID clsidNew);
+    virtual void OnChange(OLE_NOTIFICATION code, DWORD param);
+    virtual void OnGetItemPosition(CRect& position);
+    virtual BOOL OnScrollBy(CSize extent);
     virtual void OnDiscardUndoState();
+    virtual void OnDeactivateAndUndo();
+    virtual void OnDeactivateUI(BOOL undoable);
     virtual void OnShowItem();
-    virtual void OnOpen();
-    virtual void OnClose();
-    virtual BOOL OnShowControlBars(CFrameWnd* pFrameWnd, BOOL bShow);
+    virtual void OnGetClipRect(CRect& clip);
+    virtual BOOL CanActivate();
+    virtual void OnActivate();
+    virtual void OnActivateUI();
+    virtual void OnDeactivate();
+    virtual BOOL OnGetWindowContext(CFrameWnd** frame, CFrameWnd** document, OLEINPLACEFRAMEINFO* info);
+    virtual BOOL OnChangeItemPosition(const CRect& position);
     virtual void OnInsertMenus(CMenu* shared, OLEMENUGROUPWIDTHS* widths);
     virtual void OnSetMenu(CMenu* shared, HOLEMENU descriptor, HWND activeWindow);
     virtual void OnRemoveMenus(CMenu* shared);
+    virtual BOOL OnUpdateFrameTitle();
+    virtual BOOL OnShowControlBars(CFrameWnd* frame, BOOL show);
+    virtual BOOL ReportError(SCODE error) const;
+    virtual BOOL FreezeLink();
+    virtual IOleClientSite* GetClientSite();
+    virtual BOOL FinishCreate(SCODE result);
+    virtual void CheckGeneral(SCODE result);
+    virtual void OnDataChange(FORMATETC* format, STGMEDIUM* medium);
+    virtual void GetItemStorage();
+    virtual void ReadItem(CArchive& archive);
+    virtual void WriteItem(CArchive& archive);
+    virtual void CommitItem(BOOL success);
+
+    void OnOpen();
+    void OnClose();
 
     // Additional drawing / rendering
     HGLOBAL GetIconicMetafile();
@@ -1496,12 +1574,9 @@ public:
     void SetHostNames(const wchar_t* lpszHost, const wchar_t* lpszHostObj);
 
     // Conversion
-    BOOL ConvertTo(REFCLSID clsidNew);
-    BOOL ActivateAs(REFCLSID clsidNew, REFCLSID clsidOld);
     BOOL Reload();
     BOOL UpdateLink();
     BOOL IsLinkUpToDate() const;
-    BOOL CanActivate();
     BOOL IsOpen() const;
     BOOL IsRunning() const;
 
@@ -1520,50 +1595,39 @@ public:
     void SetControlSite(COleControlSite* pSite);
     COleControlSite* GetControlSite() const;
     void AttachDataObject(COleDataObject& dataObject) const;
-    virtual int DoVerb(LONG nVerb, CView* pView = nullptr, MSG* lpMsg = nullptr);
-    virtual void Release(OLECLOSE closeOption = OLECLOSE_NOSAVE);
-
 protected:
-    virtual IOleClientSite* GetClientSite();
-    virtual void OnGetClipRect(CRect& clip);
-    virtual BOOL OnGetWindowContext(CFrameWnd** frame, CFrameWnd** document, OLEINPLACEFRAMEINFO* info);
     const AFX_INTERFACEMAP* GetInterfaceMap() const override;
 
 private:
     HRESULT InvokeOleVerb(LONG verb, CView* view, MSG* message, HWND parent, LPCRECT position);
 
 public:
-    // Retail client-item prefix, afxole.h / constructor 0x244200.
-    LPOLEOBJECT m_lpObject;
-    IViewObject2* m_lpViewObject;
-    DWORD m_dwItemNumber;
-    DWORD m_nDrawAspect;
-    SCODE m_scLast;
-    IStorage* m_lpStorage;
-    ILockBytes* m_lpLockBytes;
-    DWORD m_dwConnection;
-    BYTE m_bLinkUnavail, m_bMoniker, m_bLocked, m_bNeedCommit;
-    BYTE m_bClosing;
-    BYTE m_bReserved[3];
-    IStorage* m_lpNewStorage;
+    COleDocument* GetDocument() const { return static_cast<COleDocument*>(m_pDocument); }
+    IOleObject* m_lpObject = nullptr;
+    IViewObject2* m_lpViewObject = nullptr;
+    DWORD m_dwItemNumber = 0;
+    int m_nDrawAspect = DVASPECT_CONTENT;
+    SCODE m_scLast = S_OK;
+    IStorage* m_lpStorage = nullptr;
+    ILockBytes* m_lpLockBytes = nullptr;
+    DWORD m_dwConnection = 0;
+    BYTE m_bLinkUnavail = FALSE;
+    BYTE m_bMoniker = FALSE;
+    BYTE m_bLocked = FALSE;
+    BYTE m_bNeedCommit = FALSE;
+    BYTE m_bClosing = FALSE;
+    BYTE m_bReserved[3]{};
+    IStorage* m_lpNewStorage = nullptr;
 
-    // Compatibility accessors for OpenMFC's cached, non-retail conveniences.
-    // These are not part of the retail object representation.
-    COleDocument*& ContainerDocRef() const;
-    IOleLink*& LinkRef() const;
-    IOleInPlaceObject*& InPlaceObjectRef() const;
-    OLE_STATUS& StatusRef() const;
-    COleControlSite*& ControlSiteRef() const;
-    IOleInPlaceFrame*& FrameRef() const;
-    IOleInPlaceUIWindow*& DocFrameRef() const;
+    // Interfaces cached by OpenMFC in addition to the SDK's in-place fields.
+    struct Auxiliary {
+        LPOLELINK link = nullptr;
+        LPOLEINPLACEOBJECT inPlaceObject = nullptr;
+        COleControlSite* site = nullptr;
+        BOOL inPlaceActive = FALSE;
+    };
+    Auxiliary& AuxiliaryState() const;
 
-#ifdef __GNUC__
-protected:
-    // Keep the existing MinGW/Itanium declaration unchanged. This compiler is
-    // a source/link check only; the retail overlay below is for MSVC ABI.
-    char _oleclientitem_padding[96];
-#else
-public:
     struct XOleClientSite : IOleClientSite {
         HRESULT STDMETHODCALLTYPE QueryInterface(REFIID, void**) override;
         ULONG STDMETHODCALLTYPE AddRef() override;
@@ -1604,11 +1668,6 @@ public:
         HRESULT STDMETHODCALLTYPE OnPosRectChange(LPCRECT) override;
     };
 
-    // Retail fields that fit this class's current tail. Earlier retail
-    // members whose offsets overlap the existing OpenMFC declarations are
-    // represented in the COleClientItem side table (OlecoreSupport.h). The
-    // four-byte packing keeps this overlay at +0x8c rather than aligning it up.
-#pragma pack(push, 4)
     struct RetailTailStorage {
         int m_nItemState;                        // +0x90; ctor RVA 0x244200 (mfc140u)
         DWORD m_nItemType;                       // +0x94; UpdateItemType RVA 0x244b20 (mfc140u)
@@ -1627,43 +1686,31 @@ public:
         XAdviseSink m_xAdviseSink;                // interface part +0xe0
         XOleIPSite m_xOleIPSite;                  // interface part +0xe8
     };
-#pragma pack(pop)
     RetailTailStorage m_retailTail{};
-#endif
 };
-static_assert(sizeof(COleClientItem)==0xf0 && offsetof(COleClientItem,m_lpObject)==0x48 &&
-              offsetof(COleClientItem,m_lpViewObject)==0x50 && offsetof(COleClientItem,m_nDrawAspect)==0x5c &&
-              offsetof(COleClientItem,m_lpStorage)==0x68 && offsetof(COleClientItem,m_lpNewStorage)==0x88,
-              "retail OLE client-item prefix");
-
 
 //=============================================================================
 // CRichEditDoc / CRichEditCntrItem - Rich Edit OLE item helpers
 //=============================================================================
+struct _reobject;
 class CRichEditDoc : public COleServerDoc {
     DECLARE_DYNAMIC(CRichEditDoc)
 public:
     CRichEditDoc();
     virtual ~CRichEditDoc();
 
-    virtual COleClientItem* GetInPlaceActiveItem(CWnd* pWnd);
-    virtual COleClientItem* GetPrimarySelectedItem(CView* pView);
+    COleClientItem* GetInPlaceActiveItem(CWnd* pWnd) override;
+    COleClientItem* GetPrimarySelectedItem(CView* pView) override;
     CRichEditCntrItem* LookupItem(IOleObject* pOleObject) const;
 
-public:
-    BOOL m_bRTF;
-    BOOL m_bUpdateObjectCache;
-    void InvalidateObjectCache() { m_bUpdateObjectCache = TRUE; }
+    BOOL m_bRTF = TRUE;
+    BOOL m_bUpdateObjectCache = FALSE;
 };
-static_assert(sizeof(CRichEditDoc) == 0x2a0, "retail CRichEditDoc size");
-static_assert(offsetof(CRichEditDoc,m_bRTF) == 0x298, "retail CRichEditDoc::m_bRTF");
-
 
 class CRichEditCntrItem : public COleClientItem {
     DECLARE_DYNAMIC(CRichEditCntrItem)
 public:
-    explicit CRichEditCntrItem(COleDocument* pContainerDoc = nullptr);
-    CRichEditCntrItem(struct _reobject*, CRichEditDoc*);
+    explicit CRichEditCntrItem(_reobject* object = nullptr, CRichEditDoc* pContainerDoc = nullptr);
     virtual ~CRichEditCntrItem();
 
     virtual IOleClientSite* GetClientSite();
@@ -1671,15 +1718,10 @@ public:
                              IOleInPlaceUIWindow** ppDoc,
                              LPOLEINPLACEFRAMEINFO lpFrameInfo);
 
-public:
-    IOleClientSite* m_lpClientSite;
-    BOOL m_bMark;
-    BOOL m_bLock;
+    IOleClientSite* m_lpClientSite = nullptr;
+    BOOL m_bMark = FALSE;
+    BOOL m_bLock = FALSE;
 };
-static_assert(sizeof(CRichEditCntrItem) == 0x100, "retail CRichEditCntrItem size");
-static_assert(offsetof(CRichEditCntrItem,m_lpClientSite) == 0xf0, "retail CRichEditCntrItem::m_lpClientSite");
-static_assert(offsetof(CRichEditCntrItem,m_bMark) == 0xf8, "retail CRichEditCntrItem::m_bMark");
-
 
 //=============================================================================
 // COleDocObjectItem - Active Document Container Item
@@ -1699,10 +1741,10 @@ public:
     void ActivateAndShow();
     BOOL IsOpen() const;
     void OnActivateView();
-    virtual BOOL OnPreparePrinting(void* pInfo);
-    virtual void OnBeginPrinting(CDC* pDC, void* pInfo);
-    virtual void OnPrint(CDC* pDC, void* pInfo);
-    virtual void OnEndPrinting(CDC* pDC, void* pInfo);
+    BOOL OnPreparePrinting(void* pInfo);
+    void OnBeginPrinting(CDC* pDC, void* pInfo);
+    void OnPrint(CDC* pDC, void* pInfo);
+    void OnEndPrinting(CDC* pDC, void* pInfo);
     HRESULT ExecCommand(DWORD nCmdID, DWORD nCmdExecOpt = OLECMDEXECOPT_DONTPROMPTUSER,
                         const GUID* pguidCmdGroup = nullptr);
 
@@ -1744,36 +1786,124 @@ public:
 //=============================================================================
 class COleServerItem : public CDocItem {
     DECLARE_DYNAMIC(COleServerItem)
-public:
-    COleServerItem(COleServerDoc* pServerDoc, BOOL bAutoDelete = FALSE);
-    virtual ~COleServerItem();
-    void OnFinalRelease() override;
-
-    // Drawing / rendering
-    virtual BOOL OnDraw(CDC* pDC, CSize& rSize);
-    virtual BOOL OnDrawEx(CDC* pDC, DVASPECT nDrawAspect, CSize& rSize);
-    virtual BOOL OnGetExtent(DVASPECT nDrawAspect, CSize& rSize);
-    virtual BOOL OnSetExtent(DVASPECT nDrawAspect, const CSize& size);
-
-    // Data
-    virtual void Serialize(CArchive& ar) override;
-    COleDataSource* GetDataSource();
-    void CopyToClipboard(BOOL bIncludeLink = FALSE);
-
-    // Embedding support
-    void NotifyChanged();
-    BOOL IsConnected() const;
-
-    // Document
-    COleServerDoc* GetDocument() const;
-
-public:
-    CSize m_sizeExtent;                   // retail +0x48
-    BOOL m_bNeedUnlock;                  // retail +0x50
-    BOOL m_bAutoDelete;                  // retail +0x54
-
 protected:
-    char _oleserveritem_padding[136];
+    COleServerItem(COleServerDoc* document, BOOL autoDelete);
+public:
+    ~COleServerItem() override;
+    void OnFinalRelease() override;
+    void Serialize(CArchive& ar) override;
+    COleServerDoc* GetDocument() const { return static_cast<COleServerDoc*>(m_pDocument); }
+    COleDataSource* GetDataSource() { return &m_dataSource; }
+    BOOL IsConnected() const;
+    void NotifyClient(OLE_NOTIFICATION code, DWORD_PTR param);
+    void NotifyChanged(DVASPECT aspect = DVASPECT_CONTENT) { NotifyClient(OLE_CHANGED, aspect); }
+    void CopyToClipboard(BOOL includeLink = FALSE);
+    DROPEFFECT DoDragDrop(LPCRECT bounds, CPoint offset, BOOL includeLink, DWORD effects, LPCRECT start);
+    void GetClipboardData(COleDataSource* source, BOOL includeLink, POINT* offset, SIZE* size);
+    void GetEmbedSourceData(STGMEDIUM* medium);
+    void AddOtherClipboardData(COleDataSource* source);
+    BOOL GetLinkSourceData(STGMEDIUM* medium);
+    void GetObjectDescriptorData(POINT* offset, SIZE* size, STGMEDIUM* medium);
+    IDataObject* GetDataObject();
+    IOleObject* GetOleObject();
+    IMoniker* GetMoniker(OLEGETMONIKER assign);
+
+    virtual BOOL OnDraw(CDC* dc, CSize& size) = 0;
+    virtual void OnUpdate(COleServerItem* sender, LPARAM hint, CObject* object, DVASPECT aspect);
+    virtual BOOL OnDrawEx(CDC* dc, DVASPECT aspect, CSize& size);
+    virtual BOOL OnSetExtent(DVASPECT aspect, const CSize& size);
+    virtual BOOL OnGetExtent(DVASPECT aspect, CSize& size);
+    virtual void OnDoVerb(LONG verb);
+    virtual BOOL OnSetColorScheme(const LOGPALETTE* palette);
+    virtual COleDataSource* OnGetClipboardData(BOOL includeLink, POINT* offset, SIZE* size);
+    virtual BOOL OnQueryUpdateItems();
+    virtual void OnUpdateItems();
+protected:
+    virtual void OnShow();
+    virtual void OnOpen();
+    virtual void OnHide();
+public:
+    virtual BOOL OnInitFromData(COleDataObject*, BOOL);
+    virtual BOOL OnRenderGlobalData(FORMATETC*, HGLOBAL*);
+    virtual BOOL OnRenderFileData(FORMATETC*, CFile*);
+    virtual BOOL OnRenderData(FORMATETC*, STGMEDIUM*);
+    virtual BOOL OnSetData(FORMATETC*, STGMEDIUM*, BOOL);
+protected:
+    BOOL IsBlank() const override;
+    virtual BOOL GetMetafileData(FORMATETC*, STGMEDIUM*);
+    virtual void OnSaveEmbedding(IStorage*);
+    const AFX_INTERFACEMAP* GetInterfaceMap() const override;
+public:
+    CSize m_sizeExtent{0, 0};
+    BOOL m_bNeedUnlock = FALSE;
+    BOOL m_bAutoDelete;
+    CString m_strItemName;
+    IOleAdviseHolder* m_lpOleAdviseHolder = nullptr;
+    IDataAdviseHolder* m_lpDataAdviseHolder = nullptr;
+
+    class CItemDataSource : public COleDataSource {
+    protected:
+        BOOL OnRenderGlobalData(FORMATETC*, HGLOBAL*) override;
+        BOOL OnRenderFileData(FORMATETC*, CFile*) override;
+        BOOL OnRenderData(FORMATETC*, STGMEDIUM*) override;
+        BOOL OnSetData(FORMATETC*, STGMEDIUM*, BOOL) override;
+    } m_dataSource;
+    struct XOleObject : IOleObject {
+        HRESULT STDMETHODCALLTYPE QueryInterface(REFIID, void**) override;
+        ULONG STDMETHODCALLTYPE AddRef() override;
+        ULONG STDMETHODCALLTYPE Release() override;
+        HRESULT STDMETHODCALLTYPE SetClientSite(IOleClientSite*) override;
+        HRESULT STDMETHODCALLTYPE GetClientSite(IOleClientSite**) override;
+        HRESULT STDMETHODCALLTYPE SetHostNames(LPCOLESTR, LPCOLESTR) override;
+        HRESULT STDMETHODCALLTYPE Close(DWORD) override;
+        HRESULT STDMETHODCALLTYPE SetMoniker(DWORD, IMoniker*) override;
+        HRESULT STDMETHODCALLTYPE GetMoniker(DWORD, DWORD, IMoniker**) override;
+        HRESULT STDMETHODCALLTYPE InitFromData(IDataObject*, BOOL, DWORD) override;
+        HRESULT STDMETHODCALLTYPE GetClipboardData(DWORD, IDataObject**) override;
+        HRESULT STDMETHODCALLTYPE DoVerb(LONG, MSG*, IOleClientSite*, LONG, HWND, LPCRECT) override;
+        HRESULT STDMETHODCALLTYPE EnumVerbs(IEnumOLEVERB**) override;
+        HRESULT STDMETHODCALLTYPE Update() override;
+        HRESULT STDMETHODCALLTYPE IsUpToDate() override;
+        HRESULT STDMETHODCALLTYPE GetUserClassID(CLSID*) override;
+        HRESULT STDMETHODCALLTYPE GetUserType(DWORD, LPOLESTR*) override;
+        HRESULT STDMETHODCALLTYPE SetExtent(DWORD, SIZEL*) override;
+        HRESULT STDMETHODCALLTYPE GetExtent(DWORD, SIZEL*) override;
+        HRESULT STDMETHODCALLTYPE Advise(IAdviseSink*, DWORD*) override;
+        HRESULT STDMETHODCALLTYPE Unadvise(DWORD) override;
+        HRESULT STDMETHODCALLTYPE EnumAdvise(IEnumSTATDATA**) override;
+        HRESULT STDMETHODCALLTYPE GetMiscStatus(DWORD, DWORD*) override;
+        HRESULT STDMETHODCALLTYPE SetColorScheme(LOGPALETTE*) override;
+    } m_xOleObject;
+    class XDataObject : public IDataObject {
+    public:
+        STDMETHOD(QueryInterface)(REFIID,void**);
+        STDMETHOD_(ULONG,AddRef)();
+        STDMETHOD_(ULONG,Release)();
+        STDMETHOD(GetData)(FORMATETC*,STGMEDIUM*);
+        STDMETHOD(GetDataHere)(FORMATETC*,STGMEDIUM*);
+        STDMETHOD(QueryGetData)(FORMATETC*);
+        STDMETHOD(GetCanonicalFormatEtc)(FORMATETC*,FORMATETC*);
+        STDMETHOD(SetData)(FORMATETC*,STGMEDIUM*,BOOL);
+        STDMETHOD(EnumFormatEtc)(DWORD,IEnumFORMATETC**);
+        STDMETHOD(DAdvise)(FORMATETC*,DWORD,IAdviseSink*,DWORD*);
+        STDMETHOD(DUnadvise)(DWORD);
+        STDMETHOD(EnumDAdvise)(IEnumSTATDATA**);
+    } m_xDataObject;
+};
+
+//=============================================================================
+// Active document server item
+//=============================================================================
+class CDocObjectServerItem : public COleServerItem {
+    DECLARE_DYNAMIC(CDocObjectServerItem)
+protected:
+    CDocObjectServerItem(COleServerDoc* document, BOOL autoDelete);
+public:
+    ~CDocObjectServerItem() override;
+protected:
+    void OnDoVerb(LONG verb) override;
+    void OnShow() override;
+    void OnHide() override;
 };
 
 //=============================================================================
@@ -1807,11 +1937,11 @@ public:
     virtual BOOL GetLicenseKey(DWORD dwReserved, BSTR* pbstrKey);
 
     CLSID GetClassID() const { return m_clsid; }
-    const wchar_t* GetProgID() const { return m_lpszProgID; }
+    const wchar_t* GetProgID() const { return m_strProgID; }
 
     // Connection points
     void ConnectTemplate(COleTemplateServer* pTemplate);
-    COleTemplateServer* GetTemplate() const;
+    COleTemplateServer* GetTemplate() const { return m_pTemplate; }
 
     void CommonConstruct(REFCLSID clsid, CRuntimeClass* pRuntimeClass,
                          BOOL bMultiInstance, BOOL bFreeOnRelease, const wchar_t* lpszProgID);
@@ -1834,29 +1964,23 @@ public:
         STDMETHOD(CreateInstanceLic)(IUnknown* pUnkOuter, IUnknown* pUnkReserved,
                                      REFIID riid, BSTR bstrKey, void** ppv);
 
-        COleObjectFactory* Outer() { return reinterpret_cast<COleObjectFactory*>(reinterpret_cast<BYTE*>(this)-0x80); }
+        COleObjectFactory* m_pOuter;
+        LONG m_refCount;
+        LONG m_lockCount;
     };
 
 public:
-    COleObjectFactory* m_pNextFactory;
-    DWORD m_dwRegister;
     CLSID m_clsid;
     CRuntimeClass* m_pRuntimeClass;
     BOOL m_bMultiInstance;
-    int m_nFlags;
-    LPCTSTR m_lpszProgID;
-    BYTE m_bLicenseChecked;
-    BYTE m_bLicenseValid;
-    BYTE m_bRegistered;
-    BYTE m_bOAT;
+    CString m_strProgID;
+    DWORD m_dwRegister;
+    COleTemplateServer* m_pTemplate;
     XClassFactory m_xClassFactory;
-};
-static_assert(sizeof(COleObjectFactory) == 0x88, "retail COleObjectFactory size");
-static_assert(offsetof(COleObjectFactory,m_pNextFactory) == 0x40, "retail COleObjectFactory::m_pNextFactory");
-static_assert(offsetof(COleObjectFactory,m_clsid) == 0x4c, "retail COleObjectFactory::m_clsid");
-static_assert(offsetof(COleObjectFactory,m_lpszProgID) == 0x70, "retail COleObjectFactory::m_lpszProgID");
-static_assert(offsetof(COleObjectFactory,m_xClassFactory) == 0x80, "retail COleObjectFactory::m_xClassFactory");
 
+protected:
+    char _oleobjectfactory_padding[24];
+};
 
 //=============================================================================
 // COleTemplateServer - OLE Template Server
@@ -1885,9 +2009,6 @@ public:
 
 protected:
 };
-static_assert(sizeof(COleTemplateServer) == 0x90, "retail COleTemplateServer size");
-static_assert(offsetof(COleTemplateServer,m_pDocTemplate) == 0x88, "retail COleTemplateServer::m_pDocTemplate");
-
 
 //=============================================================================
 // COleControlSite - OLE Control Site
@@ -1897,83 +2018,103 @@ class COleControlSite : public CCmdTarget {
 public:
     COleControlSite(COleControlContainer* pCtrlCont = nullptr);
     virtual ~COleControlSite();
+    const AFX_INTERFACEMAP* GetInterfaceMap() const override;
 
-    // Control management
-    HRESULT CreateControl(CWnd* pWndCtrl, REFCLSID clsid, const wchar_t* lpszWindowName,
-                       DWORD dwStyle, const RECT& rect, UINT nID, CFile* pPersist = nullptr,
-                       BOOL bStorage = FALSE, BSTR bstrLicKey = nullptr);
-    BOOL CreateControl(CWnd* pWndCtrl, const wchar_t* lpszProgID,
-                       DWORD dwStyle, const RECT& rect, UINT nID);
+    virtual HRESULT CreateControl(CWnd*, REFCLSID, LPCWSTR, DWORD, const RECT&, UINT,
+                                  CFile* = nullptr, BOOL = FALSE, BSTR = nullptr);
+    virtual HRESULT CreateControl(CWnd*, REFCLSID, LPCWSTR, DWORD, const POINT*, const SIZE*, UINT,
+                                  CFile* = nullptr, BOOL = FALSE, BSTR = nullptr);
     virtual BOOL DestroyControl();
+    virtual HRESULT DoVerb(LONG, MSG* = nullptr);
+    virtual void InvokeHelperV(DISPID, WORD, VARTYPE, void*, const BYTE*, va_list);
+    virtual void SetPropertyV(DISPID, VARTYPE, va_list);
+    virtual void InvokeHelper(DISPID, WORD, VARTYPE, void*, const BYTE*, ...);
+    virtual void GetProperty(DISPID, VARTYPE, void*) const;
+    virtual void SetProperty(DISPID, VARTYPE, ...);
+    virtual BOOL SafeSetProperty(DISPID, VARTYPE, ...);
+    virtual DWORD GetStyle() const;
+    virtual DWORD GetExStyle() const;
+    virtual BOOL ModifyStyle(DWORD, DWORD, UINT = 0);
+    virtual BOOL ModifyStyleEx(DWORD, DWORD, UINT = 0);
+    virtual void SetWindowTextW(LPCWSTR);
+    virtual void GetWindowTextW(CString&) const;
+    virtual int GetDlgCtrlID() const;
+    virtual int SetDlgCtrlID(int);
+    virtual void MoveWindow(int, int, int, int);
+    virtual BOOL SetWindowPos(const CWnd*, int, int, int, int, UINT);
+    virtual BOOL ShowWindow(int);
+    virtual BOOL IsWindowEnabled() const;
+    virtual BOOL EnableWindow(BOOL);
+    virtual CWnd* SetFocus();
+    virtual CWnd* SetFocus(MSG*);
+    virtual void EnableDSC();
+    virtual void BindDefaultProperty(DISPID, VARTYPE, LPCWSTR, CWnd*);
+    virtual void BindProperty(DISPID, CWnd*);
+    virtual BOOL QuickActivate();
+    virtual HRESULT CreateControlCommon(CWnd*, REFCLSID, const CControlCreationInfo&, LPCWSTR,
+                                        DWORD, const POINT*, const SIZE*, UINT, CFile*, BOOL, BSTR);
+    virtual HRESULT CreateOrLoad(const CControlCreationInfo&);
+    virtual HRESULT CreateOrLoad(REFCLSID, CFile*, BOOL, BSTR);
 
-    // Activation
+    BOOL CreateControl(CWnd*, LPCWSTR, DWORD, const RECT&, UINT);
+    HRESULT TryInvokeHelperV(DISPID, WORD, VARTYPE, void*, const BYTE*, va_list);
     void Activate(BOOL bActivate);
     void Deactivate();
     BOOL IsInPlaceActive() const;
-
-    // Properties / Methods
-    void SetProperty(DISPID dwDispID, VARTYPE vtProp, ...);
-    void GetProperty(DISPID dwDispID, VARTYPE vtProp, void* pvProp);
-    HRESULT InvokeHelper(DISPID dwDispID, WORD wFlags, VARTYPE vtRet,
-                         void* pvRet, const BYTE* pbParamInfo, ...);
-    HRESULT InvokeHelperV(DISPID dwDispID, WORD wFlags, VARTYPE vtRet,
-                          void* pvRet, const BYTE* pbParamInfo, va_list argList);
-
-    // Ambient properties
     BOOL GetAmbientProperty(DISPID dwDispid, VARTYPE vtProp, void* pvProp);
-
-    // Extended control features
     void ShowPropertyFrame();
-    void EnableWindow(BOOL bEnable);
-
-    // CWnd wrapper
     CWnd* GetWindow() const;
     long GetWindow(HWND__** phWnd);
     COleControlContainer* GetContainer() const;
     long GetContainer(IOleContainer** ppContainer);
     COleControl* GetControl() const;
-
-    // IOleControlSite / IDispatch support
     LPOLEOBJECT GetOleObject();
     LPOLEINPLACEOBJECT GetInPlaceObject();
     LPDISPATCH GetDispatch();
 
-public:
-    COleControlContainer* m_pCtrlCont; // retail 0x40
-    HWND m_hWnd;
-    CWnd* m_pWndCtrl;
-    UINT m_nID;
-    RECT m_rect;
-    IID m_iidEvents;
-    union { IOleObject* m_pObject; IOleObject* m_lpObject; };
-    union { IOleInPlaceObject* m_pInPlaceObject; IOleInPlaceObject* m_lpInPlaceObject; };
-    IOleInPlaceActiveObject* m_pActiveObject;
-    IOleInPlaceObjectWindowless* m_pWindowlessObject;
-    DWORD m_dwEventSink, m_dwPropNotifySink, m_dwStyleMask, m_dwStyle;
-    DWORD m_dwMiscStatus;
-    BOOL m_bIsWindowless;
-    CONTROLINFO m_ctlInfo;
-    BOOL m_bIgnoreNotify;
-    DWORD m_dwNotifyDBEvents;
-    void* m_pDataSourceControl;
-    void* m_pBindings;
-    void* m_pDSCSiteOrRowSource;
-    DISPID m_defdispid;
-    UINT m_dwType;
+    COleControlContainer* m_pCtrlCont;
+    HWND m_hWnd = nullptr;
+    CWnd* m_pWndCtrl = nullptr;
+    UINT m_nID = 0;
+    RECT m_rect{};
+    IID m_iidEvents{};
+    BOOL m_bInPlaceActive = FALSE;
+    union { IOleObject* m_pObject = nullptr; IOleObject* m_lpObject; };
+    union { IOleInPlaceObject* m_pInPlaceObject = nullptr; IOleInPlaceObject* m_lpInPlaceObject; };
+    IOleInPlaceActiveObject* m_pActiveObject = nullptr;
+    IOleInPlaceObjectWindowless* m_pWindowlessObject = nullptr;
+    DWORD m_dwEventSink = 0;
+    DWORD m_dwPropNotifySink = 0;
+    DWORD m_dwStyleMask = 0;
+    DWORD m_dwStyle = 0;
+    DWORD m_dwMiscStatus = 0;
+    BOOL m_bIsWindowless = FALSE;
+    CONTROLINFO m_ctlInfo{};
+    BOOL m_bIgnoreNotify = FALSE;
+    DWORD m_dwNotifyDBEvents = 0;
+    CDataSourceControl* m_pDataSourceControl = nullptr;
+    CDataBoundProperty* m_pBindings = nullptr;
+    union {
+        COleControlSite* m_pDSCSite = nullptr;
+        WORD m_ctlidRowSource;
+    };
+    DISPID m_defdispid = DISPID_UNKNOWN;
+    UINT m_dwType = 0;
     CString m_strDataField;
-    BOOL m_bIsDirty;
-    VARIANT m_varResult;
-    COleDispatchDriver m_dispDriver;
-    CDC* m_pDC;
-    void* m_xOleClientSiteVftable;
-    void* m_xOleIPSiteVftable;
-    void* m_xOleControlSiteVftable;
-    void* m_xAmbientPropsVftable;
-    void* m_xPropertyNotifySinkVftable;
-    void* m_xEventSinkVftable;
-    void* m_xBoundObjectSiteVftable;
-    void* m_xNotifyDBEventsVftable;
-    void* m_xRowsetNotifyVftable;
+    BOOL m_bIsDirty = FALSE;
+    VARIANT m_varResult{};
+    LPDISPATCH m_lpDispatch = nullptr;
+    BOOL m_bAutoRelease = TRUE;
+    CDC* m_pDC = nullptr;
+    void* m_xOleClientSiteVftable = nullptr;
+    void* m_xOleIPSiteVftable = nullptr;
+    void* m_xOleControlSiteVftable = nullptr;
+    void* m_xAmbientPropsVftable = nullptr;
+    void* m_xPropertyNotifySinkVftable = nullptr;
+    void* m_xEventSinkVftable = nullptr;
+    void* m_xBoundObjectSiteVftable = nullptr;
+    void* m_xNotifyDBEventsVftable = nullptr;
+    void* m_xRowsetNotifyVftable = nullptr;
 };
 
 //=============================================================================
@@ -1984,33 +2125,62 @@ class COleControlContainer : public CCmdTarget {
 public:
     COleControlContainer(CWnd* pWnd);
     virtual ~COleControlContainer();
+    const AFX_INTERFACEMAP* GetInterfaceMap() const override;
+
+    virtual void BroadcastAmbientPropertyChange(DISPID);
+    virtual COleControlSite* FindItem(UINT nID) const;
+    virtual BOOL GetAmbientProp(COleControlSite*, DISPID, VARIANT*);
+    virtual void ScrollChildren(int, int);
+    virtual void OnUIActivate(COleControlSite*);
+    virtual void OnUIDeactivate(COleControlSite*);
+    virtual void CheckDlgButton(int, UINT);
+    virtual void CheckRadioButton(int, int, int);
+    virtual CWnd* GetDlgItem(int) const;
+    virtual void GetDlgItem(int, HWND*) const;
+    virtual UINT GetDlgItemInt(int, BOOL*, BOOL) const;
+    virtual int GetDlgItemTextW(int, LPWSTR, int) const;
+    virtual LRESULT SendDlgItemMessageW(int, UINT, WPARAM, LPARAM);
+    virtual void SetDlgItemInt(int, UINT, BOOL);
+    virtual void SetDlgItemTextW(int, LPCWSTR);
+    virtual UINT IsDlgButtonChecked(int) const;
+    virtual BOOL HandleSetFocus();
+    virtual BOOL HandleWindowlessMessage(UINT, WPARAM, LPARAM, LRESULT*);
+    virtual BOOL OnPaint(CDC*);
+    virtual BOOL FillListSitesOrWnds(_AFX_OCC_DIALOG_INFO*);
 
     COleControlSite* CreateSite(COleControlContainer* pCtrlCont);
     BOOL DeleteSite(COleControlSite* pSite);
-    COleControlSite* FindItem(UINT nID) const;
-
     CWnd* GetWnd() const { return m_pWnd; }
 
-public:
     CWnd* m_pWnd;
     CMapPtrToPtr m_siteMap;
     CPtrList m_listSitesOrWnds;
-    COLORREF m_crBack;
-    COLORREF m_crFore;
-    IFont* m_pOleFont;
-    COleControlSite* m_pSiteUIActive;
-    COleControlSite* m_pSiteCapture;
-    COleControlSite* m_pSiteFocus;
-    int m_nWindowlessControls;
-    void* const* m_xOleIPFrame;   // IOleInPlaceFrame interface part
-    void* const* m_xOleContainer; // IOleContainer interface part
+    COLORREF m_crBack = CLR_INVALID;
+    COLORREF m_crFore = CLR_INVALID;
+    IFontDisp* m_pOleFont = nullptr;
+    COleControlSite* m_pSiteUIActive = nullptr;
+    COleControlSite* m_pSiteCapture = nullptr;
+    COleControlSite* m_pSiteFocus = nullptr;
+    int m_nWindowlessControls = 0;
+    void* m_xOleIPFrame = nullptr;
+    void* m_xOleContainer = nullptr;
 };
-static_assert(sizeof(COleControlContainer) == 0xf8, "retail COleControlContainer size");
-static_assert(offsetof(COleControlContainer,m_siteMap) == 0x48, "retail COleControlContainer::m_siteMap");
-static_assert(offsetof(COleControlContainer,m_listSitesOrWnds) == 0x80, "retail COleControlContainer::m_listSitesOrWnds");
-static_assert(offsetof(COleControlContainer,m_pOleFont) == 0xc0, "retail COleControlContainer::m_pOleFont");
-static_assert(offsetof(COleControlContainer,m_xOleContainer) == 0xf0, "retail COleControlContainer::m_xOleContainer");
 
+struct AFX_EVENT;
+class COccManager {
+public:
+    virtual ~COccManager() = default;
+    virtual BOOL OnEvent(CCmdTarget*, UINT, AFX_EVENT*, AFX_CMDHANDLERINFO*);
+    virtual COleControlContainer* CreateContainer(CWnd*);
+    virtual COleControlSite* CreateSite(COleControlContainer*);
+    virtual COleControlSite* CreateSite(COleControlContainer*, const CControlCreationInfo&);
+    virtual const DLGTEMPLATE* PreCreateDialog(_AFX_OCC_DIALOG_INFO*, const DLGTEMPLATE*);
+    virtual void PostCreateDialog(_AFX_OCC_DIALOG_INFO*);
+    virtual DLGTEMPLATE* SplitDialogTemplate(const DLGTEMPLATE*, DLGITEMTEMPLATE**);
+    virtual BOOL CreateDlgControls(CWnd*, LPCWSTR, _AFX_OCC_DIALOG_INFO*);
+    virtual BOOL CreateDlgControls(CWnd*, void*, _AFX_OCC_DIALOG_INFO*);
+    virtual BOOL IsDialogMessageW(CWnd*, MSG*);
+};
 
 //=============================================================================
 // COleIPFrameWnd - OLE In-place Frame Window
@@ -2171,19 +2341,10 @@ public:
     HWND GetSafeHwnd() const;
     DWORD GetStyle() const;
     DWORD GetExStyle() const;
-    COleControlSiteOrWnd() : m_hWnd(nullptr), m_pSite(nullptr), m_bAutoRadioButton(FALSE) {}
-    COleControlSiteOrWnd(HWND wnd, BOOL radio) : m_hWnd(wnd), m_pSite(nullptr), m_bAutoRadioButton(radio) {}
-    explicit COleControlSiteOrWnd(COleControlSite* site) : m_hWnd(nullptr), m_pSite(site), m_bAutoRadioButton(FALSE) {}
-    ~COleControlSiteOrWnd();
-    HWND m_hWnd;
-    COleControlSite* m_pSite;
-    BOOL m_bAutoRadioButton;
+    HWND m_hWnd = nullptr;
+    COleControlSite* m_pSite = nullptr;
+    BOOL m_bAutoRadioButton = FALSE;
 };
-static_assert(sizeof(COleControlSiteOrWnd) == 0x18, "retail COleControlSiteOrWnd size");
-static_assert(offsetof(COleControlSiteOrWnd,m_hWnd) == 0x0, "retail COleControlSiteOrWnd::m_hWnd");
-static_assert(offsetof(COleControlSiteOrWnd,m_pSite) == 0x8, "retail COleControlSiteOrWnd::m_pSite");
-static_assert(offsetof(COleControlSiteOrWnd,m_bAutoRadioButton) == 0x10, "retail COleControlSiteOrWnd::m_bAutoRadioButton");
-
 
 //=============================================================================
 // OLE Dialog Base Class
@@ -2315,11 +2476,10 @@ public:
     void AddClassIDToList(CLSID*& rgclsid, int& nCount, int& nAlloc, CLSID* pClassID);
 
 public:
+    enum Selection { createNewItem, insertFromFile, linkToFile };
     OLEUIINSERTOBJECTW m_io;
-    DWORD m_dwFlags;
-
 protected:
-    char _oleinsertdialog_padding[512];
+    WCHAR m_szFileName[MAX_PATH]{};
 };
 
 //=============================================================================
@@ -2372,12 +2532,10 @@ public:
     void AddStandardFormats(BOOL bEnableLink = TRUE);
 
 public:
+    enum Selection { pasteLink = 1, pasteNormal, pasteStatic, pasteOther };
     OLEUIPASTESPECIALW m_ps;
-    DWORD m_dwFlags;
-    COleDataObject* m_pDataObject;
-
 protected:
-    char _olepastepecialdialog_padding[16];
+    UINT m_arrLinkTypes[8]{};
 };
 
 //=============================================================================

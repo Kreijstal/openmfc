@@ -108,10 +108,15 @@ namespace openmfc { namespace detail { namespace cmfccaptionmenubutton {
 void* MS_ABI slot_GetRect(const void* pThis, void* retptr);
 } } }
 
-// Slot 7 inherits CMFCCaptionButton's hit-code mapping.
+// Slot 7: CMFCCaptionButton::GetIconID — maps the hit code to a marlett/system
+// glyph id.  A menu button is not one of the standard system-command glyphs, so
+// the base returns 0 (no system icon; the arrow is drawn in OnDraw).
 namespace openmfc { namespace detail { namespace cmfccaptionmenubutton {
-unsigned MS_ABI slot_GetIconID(const void* pThis, int horizontal, int maximized);
+unsigned MS_ABI slot_GetIconID(const void* /*pThis*/, int /*bActive*/,
+                                      int /*bHorz*/, int /*bMaximized*/,
+                                      int /*bDisabled*/);
 } } }
+
 
 // -----------------------------------------------------------------------------
 // Exported thunks

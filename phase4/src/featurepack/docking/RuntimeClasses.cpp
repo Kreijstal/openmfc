@@ -74,20 +74,16 @@ DT_DESC(CDockablePaneAdapter, 1280, 0x80000002, &CDockablePane::classCDockablePa
   #define MS_ABI
 #endif
 
-// m_lpszClassName, m_nObjectSize, m_wSchema, m_pfnCreateObject,
-// m_pfnGetBaseClass, m_pNextClass, m_pClassInit.
-#define FRAMES_DOCS_PREVIEW_DESC(Cls, Size, Schema, BaseDesc) \
-    static CRuntimeClass* AFXAPI _openmfc_gb_##Cls() { return (BaseDesc); } \
-    CRuntimeClass class##Cls = { #Cls, (Size), (Schema), nullptr, &_openmfc_gb_##Cls, nullptr, nullptr }
-FRAMES_DOCS_PREVIEW_DESC(COleCntrFrameWndEx, 1352, 0xFFFF, &CFrameWnd::classCFrameWnd);
-FRAMES_DOCS_PREVIEW_DESC(COleDBRecordView, 360, 0xFFFF, &CFormView::classCFormView);
-FRAMES_DOCS_PREVIEW_DESC(COlePropertyPage, 512, 0xFFFF, &CDialog::classCDialog);
-FRAMES_DOCS_PREVIEW_DESC(CPreviewDC, 88, 0xFFFF, &CDC::classCDC);
-FRAMES_DOCS_PREVIEW_DESC(CRichEditCntrItem, 256, 0x00000000, &COleClientItem::classCOleClientItem);
-FRAMES_DOCS_PREVIEW_DESC(CRichEditDoc, 672, 0xFFFF, &COleServerDoc::classCOleServerDoc);
-FRAMES_DOCS_PREVIEW_DESC(CSmartDockingGroupGuidesManager, 6680, 0xFFFF, &CObject::classCObject);
-FRAMES_DOCS_PREVIEW_DESC(CSmartDockingStandaloneGuide, 1128, 0xFFFF, &CObject::classCObject);
-#undef FRAMES_DOCS_PREVIEW_DESC
+extern "C" CObject* MS_ABI impl__CreateObject_CSmartDockingGroupGuidesManager__SAPEAVCObject__XZ();
+extern "C" CObject* MS_ABI impl__CreateObject_CSmartDockingStandaloneGuide__SAPEAVCObject__XZ();
+CRuntimeClass classCSmartDockingGroupGuidesManager = {
+    "CSmartDockingGroupGuidesManager", 6680, 0xFFFF,
+    &impl__CreateObject_CSmartDockingGroupGuidesManager__SAPEAVCObject__XZ, &CObject::GetThisClass, nullptr, nullptr
+};
+CRuntimeClass classCSmartDockingStandaloneGuide = {
+    "CSmartDockingStandaloneGuide", 1128, 0xFFFF,
+    &impl__CreateObject_CSmartDockingStandaloneGuide__SAPEAVCObject__XZ, &CObject::GetThisClass, nullptr, nullptr
+};
 
 #define FRAMES_DOCS_PREVIEW_GETTERS(Cls, GetThisSym, GetRtSym) \
     extern "C" CRuntimeClass* MS_ABI GetThisSym() { return &class##Cls; } \
@@ -160,17 +156,6 @@ PANE_DESC(CPaneDialog,           1264, 0x80000001, &CDockablePane::classCDockabl
 
 // m_lpszClassName, m_nObjectSize, m_wSchema, m_pfnCreateObject,
 // m_pfnGetBaseClass, m_pNextClass, m_pClassInit.
-#define TABCTRL_RENDERER_LIST_DESC(Cls, Size, Schema, BaseDesc) \
-    static CRuntimeClass* AFXAPI _openmfc_gb_##Cls() { return (BaseDesc); } \
-    CRuntimeClass class##Cls = { #Cls, (Size), (Schema), nullptr, &_openmfc_gb_##Cls, nullptr, nullptr }
-TABCTRL_RENDERER_LIST_DESC(CMFCBaseTabCtrl, 960, 0xFFFF, &CWnd::classCWnd);
-TABCTRL_RENDERER_LIST_DESC(CMFCOutlookBarTabCtrl, 11768, 0xFFFF, &classCMFCBaseTabCtrl);
-TABCTRL_RENDERER_LIST_DESC(CMFCTabCtrl, 15720, 0xFFFF, &classCMFCBaseTabCtrl);
-TABCTRL_RENDERER_LIST_DESC(CMFCControlRenderer, 512, 0xFFFF, &CObject::classCObject);
-TABCTRL_RENDERER_LIST_DESC(CMFCShadowRenderer, 512, 0xFFFF, &classCMFCControlRenderer);
-TABCTRL_RENDERER_LIST_DESC(CMFCListCtrl, 576, 0xFFFF, &CListCtrl::classCListCtrl);
-TABCTRL_RENDERER_LIST_DESC(CMFCShellListCtrl, 632, 0xFFFF, &classCMFCListCtrl);
-#undef TABCTRL_RENDERER_LIST_DESC
 
 #define TABCTRL_RENDERER_LIST_GETTERS(Cls, GetThisSym, GetRtSym) \
     extern "C" CRuntimeClass* MS_ABI GetThisSym() { return &class##Cls; } \

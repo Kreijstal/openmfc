@@ -1,99 +1,115 @@
-// CGopherFileFind — OpenMFC implementation.
-// Sources: inetcore.cpp
-
-#define OPENMFC_APPCORE_IMPL
-
 #include "detail/InetcoreSupport.h"
+#include <utility>
+
+static_assert(sizeof(CGopherFileFind) == 72);
+extern "C" CRuntimeClass* MS_ABI impl__GetThisClass_CGopherFileFind__SAPEAUCRuntimeClass__XZ();
+
+// Symbol: ??0CGopherFileFind@@QEAA@PEAVCGopherConnection@@_K@Z
+CGopherFileFind::CGopherFileFind(CGopherConnection* connection, DWORD_PTR context)
+    : m_pConnection(connection), m_dwContext(context == 1 && connection
+          ? connection->m_dwContext : context) {
+    m_chDirSeparator = L'/';
+}
+// Symbol: ??1CGopherFileFind@@UEAA@XZ
+CGopherFileFind::~CGopherFileFind() { Close(); }
+
+CRuntimeClass* CGopherFileFind::GetRuntimeClass() const {
+    return impl__GetThisClass_CGopherFileFind__SAPEAUCRuntimeClass__XZ();
+}
+
+// Symbol: ?FindFile@CGopherFileFind@@UEAAHAEAVCGopherLocator@@PEB_WK@Z
+BOOL CGopherFileFind::FindFile(CGopherLocator& locator, const wchar_t* query, DWORD flags) {
+    return Find(locator, query, flags);
+}
+
+// Symbol: ?FindFile@CGopherFileFind@@UEAAHPEB_WK@Z
+BOOL CGopherFileFind::FindFile(const wchar_t* query, DWORD flags) {
+    return Find(nullptr, query, flags);
+}
+
+BOOL CGopherFileFind::Find(const wchar_t* locator, const wchar_t* query, DWORD flags) {
+    Close();
+    if (!m_pConnection || !m_pConnection->GetHandle()) {
+        SetLastError(ERROR_INVALID_HANDLE);
+        return FALSE;
+    }
+    AllocateRecords(sizeof(GOPHER_FIND_DATAW));
+    m_hContext = ::GopherFindFirstFileW(m_pConnection->GetHandle(), locator, query,
+        static_cast<GOPHER_FIND_DATAW*>(m_pNextInfo), flags, m_dwContext);
+    if (m_hContext) return TRUE;
+    DWORD error = GetLastError();
+    Close();
+    SetLastError(error);
+    return FALSE;
+}
+
+// Symbol: ?FindNextFileW@CGopherFileFind@@UEAAHXZ
+BOOL CGopherFileFind::FindNextFile() {
+    if (!m_hContext || !m_pNextInfo) return FALSE;
+    std::swap(m_pFoundInfo, m_pNextInfo);
+    return ::InternetFindNextFileW(m_hContext, m_pNextInfo);
+}
 
 // Symbol: ?CloseContext@CGopherFileFind@@MEAAXXZ
-extern "C" void MS_ABI impl__CloseContext_CGopherFileFind__MEAAXXZ(GopherFileFind* pThis) {
-    if (pThis) pThis->CGopherFileFind::CloseContext();
+void CGopherFileFind::CloseContext() {
+    if (m_hContext) ::InternetCloseHandle(m_hContext);
+    m_hContext = nullptr;
 }
-// Symbol: ?FindFile@CGopherFileFind@@UEAAHAEAVCGopherLocator@@PEB_WK@Z
-extern "C" int MS_ABI impl__FindFile_CGopherFileFind__UEAAHAEAVCGopherLocator__PEB_WK_Z(
-    GopherFileFind* pThis, CGopherLocator* pLocator, const wchar_t* pstrName, unsigned long dwFlags) {
-    return pThis->CGopherFileFind::FindFile(*pLocator,pstrName,dwFlags);
+
+// Symbol: ?GetLocator@CGopherFileFind@@QEBA?AVCGopherLocator@@XZ
+CGopherLocator CGopherFileFind::GetLocator() const {
+    return CGopherConnection::CreateLocator(CurrentGopher() ? CurrentGopher()->Locator : L"");
 }
-// Symbol: ?FindFile@CGopherFileFind@@UEAAHPEB_WK@Z
-extern "C" int MS_ABI impl__FindFile_CGopherFileFind__UEAAHPEB_WK_Z(
-    GopherFileFind* pThis, const wchar_t* pstrName, unsigned long dwFlags) {
-    return pThis ? pThis->CGopherFileFind::FindFile(pstrName,dwFlags) : FALSE;
-}
-// Symbol: ?FindNextFileW@CGopherFileFind@@UEAAHXZ
-extern "C" int MS_ABI impl__FindNextFileW_CGopherFileFind__UEAAHXZ(GopherFileFind* pThis) {
-    return pThis ? pThis->CGopherFileFind::FindNextFile() : FALSE;
-}
-// Symbol: ?GetCreationTime@CGopherFileFind@@UEBAHAEAVCTime@ATL@@@Z
-extern "C" int MS_ABI impl__GetCreationTime_CGopherFileFind__UEBAHAEAVCTime_ATL___Z(const GopherFileFind* pThis, void* pTime) {
-    return pThis->CGopherFileFind::GetCreationTime(*static_cast<long long*>(pTime));
-}
-// Symbol: ?GetCreationTime@CGopherFileFind@@UEBAHPEAU_FILETIME@@@Z
-extern "C" int MS_ABI impl__GetCreationTime_CGopherFileFind__UEBAHPEAU_FILETIME___Z(const GopherFileFind* pThis, FILETIME* pFileTime) {
-    return pThis ? pThis->CGopherFileFind::GetCreationTime(pFileTime) : FALSE;
-}
-// Symbol: ?GetFileName@CGopherFileFind@@UEBA?AV?$CStringT@_WV?$StrTraitMFC_DLL@_WV?$ChTraitsCRT@_W@ATL@@@@@ATL@@XZ
-extern "C" CString* MS_ABI impl__GetFileName_CGopherFileFind__UEBA_AV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL__XZ(
-    const GopherFileFind* pThis, CString* pRet) {
-    openmfcConstructString(pRet,pThis->CGopherFileFind::GetFileName());
-    return pRet;
-}
-// Symbol: ?GetFilePath@CGopherFileFind@@UEBA?AV?$CStringT@_WV?$StrTraitMFC_DLL@_WV?$ChTraitsCRT@_W@ATL@@@@@ATL@@XZ
-extern "C" CString* MS_ABI impl__GetFilePath_CGopherFileFind__UEBA_AV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL__XZ(
-    const GopherFileFind* pThis, CString* pRet) {
-    openmfcConstructString(pRet,pThis->CGopherFileFind::GetFilePath());
-    return pRet;
-}
-// Symbol: ?GetFileTitle@CGopherFileFind@@UEBA?AV?$CStringT@_WV?$StrTraitMFC_DLL@_WV?$ChTraitsCRT@_W@ATL@@@@@ATL@@XZ
-extern "C" CString* MS_ABI impl__GetFileTitle_CGopherFileFind__UEBA_AV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL__XZ(
-    const GopherFileFind* pThis, CString* pRet) {
-    openmfcConstructString(pRet,pThis->CGopherFileFind::GetFileTitle());
-    return pRet;
-}
-// Symbol: ?GetFileURL@CGopherFileFind@@UEBA?AV?$CStringT@_WV?$StrTraitMFC_DLL@_WV?$ChTraitsCRT@_W@ATL@@@@@ATL@@XZ
-extern "C" CString* MS_ABI impl__GetFileURL_CGopherFileFind__UEBA_AV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL__XZ(
-    const GopherFileFind* pThis, CString* pRet) {
-    openmfcConstructString(pRet,pThis->CGopherFileFind::GetFileURL());
-    return pRet;
-}
-// Symbol: ?GetLastAccessTime@CGopherFileFind@@UEBAHAEAVCTime@ATL@@@Z
-extern "C" int MS_ABI impl__GetLastAccessTime_CGopherFileFind__UEBAHAEAVCTime_ATL___Z(const GopherFileFind* pThis, void* pTime) {
-    return pThis->CGopherFileFind::GetLastAccessTime(*static_cast<long long*>(pTime));
-}
-// Symbol: ?GetLastAccessTime@CGopherFileFind@@UEBAHPEAU_FILETIME@@@Z
-extern "C" int MS_ABI impl__GetLastAccessTime_CGopherFileFind__UEBAHPEAU_FILETIME___Z(const GopherFileFind* pThis, FILETIME* pFileTime) {
-    return pThis ? pThis->CGopherFileFind::GetLastAccessTime(pFileTime) : FALSE;
-}
-// Symbol: ?GetLastWriteTime@CGopherFileFind@@UEBAHAEAVCTime@ATL@@@Z
-extern "C" int MS_ABI impl__GetLastWriteTime_CGopherFileFind__UEBAHAEAVCTime_ATL___Z(const GopherFileFind* pThis, void* pTime) {
-    return pThis->CGopherFileFind::GetLastWriteTime(*static_cast<long long*>(pTime));
-}
-// Symbol: ?GetLastWriteTime@CGopherFileFind@@UEBAHPEAU_FILETIME@@@Z
-extern "C" int MS_ABI impl__GetLastWriteTime_CGopherFileFind__UEBAHPEAU_FILETIME___Z(const GopherFileFind* pThis, FILETIME* pFileTime) {
-    return pThis ? pThis->CGopherFileFind::GetLastWriteTime(pFileTime) : FALSE;
+// Symbol: ?GetScreenName@CGopherFileFind@@QEBA?AV?$CStringT@_WV?$StrTraitMFC_DLL@_WV?$ChTraitsCRT@_W@ATL@@@@@ATL@@XZ
+CString CGopherFileFind::GetScreenName() const {
+    return CurrentGopher() ? CurrentGopher()->DisplayString : L"";
 }
 // Symbol: ?GetLength@CGopherFileFind@@UEBA_KXZ
-extern "C" unsigned __int64 MS_ABI impl__GetLength_CGopherFileFind__UEBA_KXZ(const GopherFileFind* pThis) {
-    return pThis ? pThis->CGopherFileFind::GetLength() : 0;
-}
-// Symbol: ?GetLocator@CGopherFileFind@@QEBA?AVCGopherLocator@@XZ
-extern "C" CGopherLocator* MS_ABI impl__GetLocator_CGopherFileFind__QEBA_AVCGopherLocator__XZ(const GopherFileFind* pThis,CGopherLocator* pRet) {
-    new(pRet) CGopherLocator(pThis->CGopherFileFind::GetLocator());
-    return pRet;
-}
-// Symbol: ?GetRoot@CGopherFileFind@@UEBA?AV?$CStringT@_WV?$StrTraitMFC_DLL@_WV?$ChTraitsCRT@_W@ATL@@@@@ATL@@XZ
-extern "C" CString* MS_ABI impl__GetRoot_CGopherFileFind__UEBA_AV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL__XZ(
-    const GopherFileFind* pThis, CString* pRet) {
-    openmfcConstructString(pRet,pThis->CGopherFileFind::GetRoot());
-    return pRet;
-}
-// GetRuntimeClass/GetThisClass exports live in core/net/RuntimeClasses.cpp.
-// Symbol: ?GetScreenName@CGopherFileFind@@QEBA?AV?$CStringT@_WV?$StrTraitMFC_DLL@_WV?$ChTraitsCRT@_W@ATL@@@@@ATL@@XZ
-extern "C" CString* MS_ABI impl__GetScreenName_CGopherFileFind__QEBA_AV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL__XZ(
-    const GopherFileFind* pThis, CString* pRet) {
-    openmfcConstructString(pRet,pThis->CGopherFileFind::GetScreenName());
-    return pRet;
+ULONGLONG CGopherFileFind::GetLength() const {
+    const auto* info = CurrentGopher();
+    return info ? (ULONGLONG(info->SizeHigh) << 32) | info->SizeLow : 0;
 }
 // Symbol: ?IsDots@CGopherFileFind@@UEBAHXZ
-extern "C" int MS_ABI impl__IsDots_CGopherFileFind__UEBAHXZ(const GopherFileFind* pThis) {
-    return pThis ? pThis->CGopherFileFind::IsDots() : FALSE;
+BOOL CGopherFileFind::IsDots() const {
+    // The Gopher protocol has no filesystem dot entries.
+    return FALSE;
 }
+
+// Symbol: ?GetLastWriteTime@CGopherFileFind@@UEBAHPEAU_FILETIME@@@Z
+BOOL CGopherFileFind::GetLastWriteTime(FILETIME* time) const {
+    if (!CurrentGopher() || !time) return FALSE;
+    *time = CurrentGopher()->LastModificationTime;
+    return TRUE;
+}
+// Symbol: ?GetLastWriteTime@CGopherFileFind@@UEBAHAEAVCTime@ATL@@@Z
+BOOL CGopherFileFind::GetLastWriteTime(ATL::CTime& time) const {
+    FILETIME ft;
+    return GetLastWriteTime(&ft) && openmfcFileTimeToCTimeStorage(ft, &time);
+}
+// Gopher has a single modification time for each record.
+// Symbol: ?GetCreationTime@CGopherFileFind@@UEBAHPEAU_FILETIME@@@Z
+BOOL CGopherFileFind::GetCreationTime(FILETIME* time) const { return GetLastWriteTime(time); }
+// Symbol: ?GetCreationTime@CGopherFileFind@@UEBAHAEAVCTime@ATL@@@Z
+BOOL CGopherFileFind::GetCreationTime(ATL::CTime& time) const { return GetLastWriteTime(time); }
+// Symbol: ?GetLastAccessTime@CGopherFileFind@@UEBAHPEAU_FILETIME@@@Z
+BOOL CGopherFileFind::GetLastAccessTime(FILETIME* time) const { return GetLastWriteTime(time); }
+// Symbol: ?GetLastAccessTime@CGopherFileFind@@UEBAHAEAVCTime@ATL@@@Z
+BOOL CGopherFileFind::GetLastAccessTime(ATL::CTime& time) const { return GetLastWriteTime(time); }
+
+namespace {
+CString UnsupportedPath() {
+    AfxThrowNotSupportedException();
+    return CString();
+}
+}
+
+// Symbol: ?GetFileName@CGopherFileFind@@UEBA?AV?$CStringT@_WV?$StrTraitMFC_DLL@_WV?$ChTraitsCRT@_W@ATL@@@@@ATL@@XZ
+CString CGopherFileFind::GetFileName() const { return UnsupportedPath(); }
+// Symbol: ?GetFilePath@CGopherFileFind@@UEBA?AV?$CStringT@_WV?$StrTraitMFC_DLL@_WV?$ChTraitsCRT@_W@ATL@@@@@ATL@@XZ
+CString CGopherFileFind::GetFilePath() const { return UnsupportedPath(); }
+// Symbol: ?GetFileTitle@CGopherFileFind@@UEBA?AV?$CStringT@_WV?$StrTraitMFC_DLL@_WV?$ChTraitsCRT@_W@ATL@@@@@ATL@@XZ
+CString CGopherFileFind::GetFileTitle() const { return UnsupportedPath(); }
+// Symbol: ?GetFileURL@CGopherFileFind@@UEBA?AV?$CStringT@_WV?$StrTraitMFC_DLL@_WV?$ChTraitsCRT@_W@ATL@@@@@ATL@@XZ
+CString CGopherFileFind::GetFileURL() const { return UnsupportedPath(); }
+// Symbol: ?GetRoot@CGopherFileFind@@UEBA?AV?$CStringT@_WV?$StrTraitMFC_DLL@_WV?$ChTraitsCRT@_W@ATL@@@@@ATL@@XZ
+CString CGopherFileFind::GetRoot() const { return UnsupportedPath(); }

@@ -5,7 +5,6 @@
 
 #include "detail/ManualSmallStubImplementationsSupport.h"
 #include "detail/OlecoreSupport.h"
-#include "detail/OleDialogAbi.h"
 
 #include "openmfc/afxole.h"
 #include "openmfc/afxmfc.h"
@@ -16,65 +15,29 @@
   #define MS_ABI
 #endif
 
+static_assert(sizeof(COleControlSiteOrWnd) == 24);
+static_assert(offsetof(COleControlSiteOrWnd, m_pSite) == 8);
 
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-// Implemented in thunks.cpp; this unit had a second, unlinked copy.
-// Symbol: ?GetStyle@COleControlSiteOrWnd@@QEBAKXZ
-// Symbol: ??0COleControlSiteOrWnd@@QEAA@PEAUHWND__@@H@Z
-// COleControlSiteOrWnd::COleControlSiteOrWnd(HWND hWnd, BOOL bNeedFont)
-extern "C" void* MS_ABI impl___0COleControlSiteOrWnd__QEAA_PEAUHWND____H_Z(COleControlSiteOrWnd* pThis, HWND hWnd, int bNeedFont) {
-    return new(pThis) COleControlSiteOrWnd(hWnd, bNeedFont);
+extern "C" COleControlSiteOrWnd* MS_ABI impl___0COleControlSiteOrWnd__QEAA_PEAUHWND____H_Z(
+    COleControlSiteOrWnd* self, HWND window, BOOL autoRadio) {
+    return self ? ::new(self) COleControlSiteOrWnd{window, nullptr, autoRadio} : nullptr;
 }
-// Symbol: ??0COleControlSiteOrWnd@@QEAA@PEAVCOleControlSite@@@Z
-// COleControlSiteOrWnd::COleControlSiteOrWnd(COleControlSite* pSite)
-extern "C" void* MS_ABI impl___0COleControlSiteOrWnd__QEAA_PEAVCOleControlSite___Z(COleControlSiteOrWnd* pThis, COleControlSite* pSite) {
-    return new(pThis) COleControlSiteOrWnd(pSite);
+
+extern "C" COleControlSiteOrWnd* MS_ABI impl___0COleControlSiteOrWnd__QEAA_PEAVCOleControlSite___Z(
+    COleControlSiteOrWnd* self, COleControlSite* site) {
+    return self ? ::new(self) COleControlSiteOrWnd{nullptr, site, FALSE} : nullptr;
 }
+
 HWND COleControlSiteOrWnd::GetSafeHwnd() const {
-    if (m_pSite) {
-        return m_pSite->m_hWnd;
-    }
-    return m_hWnd;
-}
-DWORD COleControlSiteOrWnd::GetStyle() const {
-    if (m_pSite) {
-        return openmfc::ole_dialog_abi::Call<32,DWORD>(m_pSite);
-    }
-    HWND hWnd = GetSafeHwnd();
-    if (!hWnd) {
-        return 0;
-    }
-    return static_cast<DWORD>(GetWindowLongPtrW(hWnd, GWL_STYLE));
-}
-DWORD COleControlSiteOrWnd::GetExStyle() const {
-    if(m_pSite)return openmfc::ole_dialog_abi::Call<33,DWORD>(m_pSite);
-    HWND hWnd = GetSafeHwnd();
-    if (!hWnd) {
-        return 0;
-    }
-    return static_cast<DWORD>(GetWindowLongPtrW(hWnd, GWL_EXSTYLE));
+    return m_pSite ? m_pSite->m_hWnd : m_hWnd;
 }
 
-COleControlSiteOrWnd::~COleControlSiteOrWnd() { if (m_pSite) delete m_pSite; }
+DWORD COleControlSiteOrWnd::GetStyle() const {
+    if (m_pSite) return m_pSite->GetStyle();
+    return m_hWnd ? static_cast<DWORD>(::GetWindowLongPtrW(m_hWnd, GWL_STYLE)) : 0;
+}
+
+DWORD COleControlSiteOrWnd::GetExStyle() const {
+    if (m_pSite) return m_pSite->GetExStyle();
+    return m_hWnd ? static_cast<DWORD>(::GetWindowLongPtrW(m_hWnd, GWL_EXSTYLE)) : 0;
+}

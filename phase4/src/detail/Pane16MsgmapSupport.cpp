@@ -90,5 +90,4 @@ const AFX_MSGMAP classCMultiPaneFrameWnd_msgmap = { gbm_CMultiPaneFrameWnd, mult
 const AFX_MSGMAP classCPaneDivider_msgmap = { gbm_CPaneDivider, divider_map::dividerEntries };
 const AFX_MSGMAP classCPaneFrameWnd_msgmap = { gbm_CPaneFrameWnd, frame_map::paneFrameEntries };
 const AFX_MSGMAP classCPaneTrackingWnd_msgmap = { gbm_CPaneTrackingWnd, g_emptyMsgEntries_Pane16Msgmap };
-const AFX_MSGMAP classCSmartDockingGroupGuidesWnd_msgmap = { gbm_CSmartDockingGroupGuidesWnd, g_emptyMsgEntries_Pane16Msgmap };
 } } }  // namespace openmfc::detail::pane16msgmap

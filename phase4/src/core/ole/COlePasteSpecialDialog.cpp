@@ -19,118 +19,20 @@
 #include "openmfc/afxinet.h"
 #include <new>
 #include <cstdlib>
-#include <atomic>
-#ifdef __GNUC__
-  #define MS_ABI __attribute__((ms_abi))
-#else
-  #define MS_ABI
-#endif
+#include <memory>
+#include <cwchar>
+#include "detail/OleClientCreation.h"
 
 namespace {
-struct PasteSpecialLinkTypesStorage {
-    COlePasteSpecialDialog* owner;
-    UINT* values;
-    PasteSpecialLinkTypesStorage* next;
-};
+CLIPFORMAT EmbeddedObjectFormat() { return static_cast<CLIPFORMAT>(::RegisterClipboardFormatW(L"Embedded Object")); }
+CLIPFORMAT EmbedSourceFormat() { return static_cast<CLIPFORMAT>(::RegisterClipboardFormatW(L"Embed Source")); }
+CLIPFORMAT LinkSourceFormat() { return static_cast<CLIPFORMAT>(::RegisterClipboardFormatW(L"Link Source")); }
 
-std::atomic_flag g_pasteSpecialLinkTypesLock = ATOMIC_FLAG_INIT;
-PasteSpecialLinkTypesStorage* g_pasteSpecialLinkTypes = nullptr;
-
-struct PasteSpecialLinkTypesLock {
-    PasteSpecialLinkTypesLock() {
-        while (g_pasteSpecialLinkTypesLock.test_and_set(std::memory_order_acquire)) {
-        }
-    }
-    ~PasteSpecialLinkTypesLock() {
-        g_pasteSpecialLinkTypesLock.clear(std::memory_order_release);
-    }
-};
-
-// The retail dialog uses eight inline UINTs at this+0x1c0. That range is
-// occupied by OpenMFC's public tail fields, so keep the equivalent list in a
-// side allocation rather than aliasing m_dwFlags/m_pDataObject.
-bool AddPasteSpecialLinkType(COlePasteSpecialDialog* dialog, UINT formatId, UINT& flag) {
-    PasteSpecialLinkTypesLock lock;
-    PasteSpecialLinkTypesStorage* storage = g_pasteSpecialLinkTypes;
-    while (storage && storage->owner != dialog) {
-        storage = storage->next;
-    }
-    if (!storage) {
-        void* allocation = std::malloc(sizeof(PasteSpecialLinkTypesStorage) + 8 * sizeof(UINT));
-        if (!allocation) {
-            return false;
-        }
-        storage = static_cast<PasteSpecialLinkTypesStorage*>(allocation);
-        storage->owner = dialog;
-        storage->values = reinterpret_cast<UINT*>(storage + 1);
-        memset(storage->values, 0, 8 * sizeof(UINT));
-        storage->next = g_pasteSpecialLinkTypes;
-        g_pasteSpecialLinkTypes = storage;
-    }
-
-    // If a caller replaced the public structure's pointer, preserve its current
-    // entries before restoring the storage owned by this implementation.
-    if (dialog->m_ps.arrLinkTypes != storage->values) {
-        int count = dialog->m_ps.cLinkTypes;
-        if (count < 0) count = 0;
-        if (count > 8) count = 8;
-        if (dialog->m_ps.arrLinkTypes && count != 0) {
-            memcpy(storage->values, dialog->m_ps.arrLinkTypes,
-                   static_cast<size_t>(count) * sizeof(UINT));
-        }
-        dialog->m_ps.cLinkTypes = count;
-        dialog->m_ps.arrLinkTypes = storage->values;
-    }
-
-    int count = dialog->m_ps.cLinkTypes;
-    if (count < 0) count = 0;
-    if (count > 8) count = 8;
-    int index = 0;
-    while (index < count && storage->values[index] != formatId) {
-        ++index;
-    }
-    if (index == 8) {
-        flag = 0;
-        return true;
-    }
-    storage->values[index] = formatId;
-    if (index == count) {
-        dialog->m_ps.cLinkTypes = count + 1;
-    }
-    flag = 1u << index;
-    return true;
+FORMATETC* SelectedFormat(const OLEUIPASTESPECIALW& ps) {
+    if (!ps.arrPasteEntries || ps.nSelectedIndex < 0 || ps.nSelectedIndex >= ps.cPasteEntries) return nullptr;
+    return &ps.arrPasteEntries[ps.nSelectedIndex].fmtetc;
 }
-
-void ReleasePasteSpecialLinkTypes(COlePasteSpecialDialog* dialog) {
-    PasteSpecialLinkTypesLock lock;
-    PasteSpecialLinkTypesStorage** link = &g_pasteSpecialLinkTypes;
-    while (*link && (*link)->owner != dialog) {
-        link = &(*link)->next;
-    }
-    if (*link) {
-        PasteSpecialLinkTypesStorage* storage = *link;
-        *link = storage->next;
-        std::free(storage);
-    }
 }
-} // namespace
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
 
 // Symbol: ??0COlePasteSpecialDialog@@QEAA@KPEAVCOleDataObject@@PEAVCWnd@@@Z
 extern "C" void* MS_ABI impl___0COlePasteSpecialDialog__QEAA_KPEAVCOleDataObject__PEAVCWnd___Z(
@@ -138,128 +40,142 @@ extern "C" void* MS_ABI impl___0COlePasteSpecialDialog__QEAA_KPEAVCOleDataObject
     return new (p) COlePasteSpecialDialog(dwFlags, pDataObject, pParentWnd);
 }
 COlePasteSpecialDialog::COlePasteSpecialDialog(DWORD dwFlags, COleDataObject* pDataObject, CWnd* pParentWnd)
-    : COleDialog(0, pParentWnd), m_dwFlags(dwFlags), m_pDataObject(pDataObject) {
-    memset(&m_ps, 0, sizeof(m_ps));
-    m_ps.cbStruct = sizeof(OLEUIPASTESPECIALW);
+    : COleDialog(0, pParentWnd), m_ps{} {
+    m_nIDHelp = 0x7807;
+    m_ps.cbStruct = sizeof(m_ps);
     m_ps.hWndOwner = pParentWnd ? pParentWnd->GetSafeHwnd() : nullptr;
-    m_ps.dwFlags = dwFlags;
-    memset(_olepastepecialdialog_padding, 0, sizeof(_olepastepecialdialog_padding));
+    m_ps.dwFlags = dwFlags | PSF_STAYONCLIPBOARDCHANGE;
+    m_ps.arrLinkTypes = m_arrLinkTypes;
+    if (pDataObject) m_ps.lpSrcDataObj = pDataObject->GetIDataObject(TRUE);
+    else ::OleGetClipboard(&m_ps.lpSrcDataObj);
 }
 COlePasteSpecialDialog::~COlePasteSpecialDialog() {
-    ReleasePasteSpecialLinkTypes(this);
+    if (m_ps.lpSrcDataObj) m_ps.lpSrcDataObj->Release();
+    for (int i = 0; i < m_ps.cPasteEntries; ++i) {
+        std::free(const_cast<LPWSTR>(m_ps.arrPasteEntries[i].lpstrFormatName));
+        std::free(const_cast<LPWSTR>(m_ps.arrPasteEntries[i].lpstrResultText));
+    }
+    std::free(m_ps.arrPasteEntries);
 }
 intptr_t COlePasteSpecialDialog::DoModal() {
-    UINT result = OleUIPasteSpecialW(&m_ps);
-    return (result == OLEUI_OK) ? IDOK : IDCANCEL;
+    if (!m_ps.cPasteEntries) AddStandardFormats();
+    UINT result = ::OleUIPasteSpecialW(&m_ps);
+    return result == OLEUI_OK ? IDOK : IDCANCEL;
 }
 CLSID COlePasteSpecialDialog::GetClassID() const {
-    CLSID clsid = {};
+    CLSID clsid = CLSID_NULL;
+    if (!m_ps.lpSrcDataObj) return clsid;
+    FORMATETC format{static_cast<CLIPFORMAT>(::RegisterClipboardFormatW(
+        IsPasteLink() ? L"Link Source Descriptor" : L"Object Descriptor")), nullptr, DVASPECT_CONTENT, -1, TYMED_HGLOBAL};
+    STGMEDIUM data{};
+    if (SUCCEEDED(m_ps.lpSrcDataObj->GetData(&format, &data))) {
+        if (data.tymed == TYMED_HGLOBAL && ::GlobalSize(data.hGlobal) >= sizeof(OBJECTDESCRIPTOR)) {
+            if (auto* object = static_cast<OBJECTDESCRIPTOR*>(::GlobalLock(data.hGlobal))) {
+                clsid = object->clsid;
+                ::GlobalUnlock(data.hGlobal);
+            }
+        }
+        ::ReleaseStgMedium(&data);
+    }
     return clsid;
 }
 BOOL COlePasteSpecialDialog::IsPasteLink() const {
     return (m_ps.dwFlags & PSF_SELECTPASTELINK) != 0;
 }
-int COlePasteSpecialDialog::CreateItem(COleClientItem* pItem) {
-    (void)pItem;
-    return 0;
+int COlePasteSpecialDialog::CreateItem(COleClientItem* item) {
+    if (!item || !m_ps.lpSrcDataObj) return FALSE;
+    COleDataObject source;
+    source.Attach(m_ps.lpSrcDataObj, FALSE);
+    auto* format = SelectedFormat(m_ps);
+    BOOL created = FALSE;
+    switch (GetSelectionType()) {
+    case pasteLink:
+        created = impl__CreateLinkFromData_COleClientItem__QEAAHPEAVCOleDataObject__W4tagOLERENDER__GPEAUtagFORMATETC___Z(
+            item, &source, OLERENDER_DRAW, 0, nullptr);
+        break;
+    case pasteNormal:
+        created = item->CreateFromData(&source);
+        break;
+    case pasteStatic:
+        created = impl__CreateStaticFromData_COleClientItem__QEAAHPEAVCOleDataObject__W4tagOLERENDER__GPEAUtagFORMATETC___Z(
+            item, &source, OLERENDER_FORMAT, format->cfFormat, format);
+        break;
+    }
+    if (created && (m_ps.dwFlags & PSF_CHECKDISPLAYASICON) && m_ps.hMetaPict)
+        item->SetIconicMetafile(m_ps.hMetaPict);
+    return created;
 }
-COleClientItem* COlePasteSpecialDialog::CreateItem(COleDocument* pDoc) {
-    return nullptr;
+COleClientItem* COlePasteSpecialDialog::CreateItem(COleDocument* doc) {
+    auto item = std::make_unique<COleClientItem>(doc);
+    return CreateItem(item.get()) ? item.release() : nullptr;
 }
 UINT COlePasteSpecialDialog::GetSelectionType() const {
-    if (m_ps.dwFlags & PSF_SELECTPASTELINK) {
-        return PSF_SELECTPASTELINK;
-    }
-    if (m_ps.dwFlags & PSF_SELECTPASTE) {
-        return PSF_SELECTPASTE;
-    }
-    return 0;
+    if (IsPasteLink()) return pasteLink;
+    auto* format = SelectedFormat(m_ps);
+    if (!format) return pasteOther;
+    const auto cf = format->cfFormat;
+    if (cf == EmbeddedObjectFormat() || cf == EmbedSourceFormat() || cf == LinkSourceFormat()) return pasteNormal;
+    if (cf == CF_METAFILEPICT || cf == CF_DIB || cf == CF_BITMAP) return pasteStatic;
+    return pasteOther;
 }
-void COlePasteSpecialDialog::AddFormat(const FORMATETC& formatEtc, wchar_t* lpszFormat,
-                                       wchar_t* lpszResult, DWORD flags) {
-    int nNewCount = m_ps.cPasteEntries + 1;
-    OLEUIPASTEENTRYW* pEntries = static_cast<OLEUIPASTEENTRYW*>(
-        std::realloc(m_ps.arrPasteEntries, sizeof(OLEUIPASTEENTRYW) * nNewCount));
-    if (!pEntries) {
-        return;
-    }
-    m_ps.arrPasteEntries = pEntries;
-
-    OLEUIPASTEENTRYW& entry = m_ps.arrPasteEntries[m_ps.cPasteEntries++];
-    memset(&entry, 0, sizeof(entry));
-    entry.fmtetc = formatEtc;
-    entry.lpstrFormatName = lpszFormat;
-    entry.lpstrResultText = lpszResult;
+void COlePasteSpecialDialog::AddFormat(const FORMATETC& format, LPWSTR name, LPWSTR description, DWORD flags) {
+    if (m_ps.cPasteEntries < 0 || m_ps.cPasteEntries == INT_MAX) AfxThrowInvalidArgException();
+    auto* entries = static_cast<OLEUIPASTEENTRYW*>(std::realloc(m_ps.arrPasteEntries,
+        sizeof(OLEUIPASTEENTRYW) * (m_ps.cPasteEntries + 1)));
+    if (!entries) AfxThrowMemoryException();
+    m_ps.arrPasteEntries = entries;
+    auto& entry = entries[m_ps.cPasteEntries];
+    entry = {};
+    entry.fmtetc = format;
     entry.dwFlags = flags;
-}
-void COlePasteSpecialDialog::AddFormat(UINT cfFormat, TYMED tymed, UINT nFormatID,
-                                       BOOL bEnableIcon, BOOL bLink) {
-    (void)nFormatID;
-    static wchar_t szFormat[] = L"Format";
-    static wchar_t szPasteResult[] = L"Paste";
-    static wchar_t szLinkResult[] = L"Link";
-
-    FORMATETC formatEtc = {};
-    formatEtc.cfFormat = static_cast<CLIPFORMAT>(cfFormat);
-    formatEtc.dwAspect = DVASPECT_CONTENT;
-    formatEtc.lindex = -1;
-    formatEtc.tymed = tymed;
-
-    DWORD flags = bLink ? OLEUIPASTE_LINKANYTYPE : OLEUIPASTE_PASTE;
-    if (bEnableIcon) {
-        flags |= OLEUIPASTE_ENABLEICON;
+    entry.lpstrFormatName = _wcsdup(name ? name : L"");
+    entry.lpstrResultText = _wcsdup(description ? description : L"");
+    if (!entry.lpstrFormatName || !entry.lpstrResultText) {
+        std::free(const_cast<LPWSTR>(entry.lpstrFormatName));
+        std::free(const_cast<LPWSTR>(entry.lpstrResultText));
+        AfxThrowMemoryException();
     }
-    AddFormat(formatEtc, szFormat, bLink ? szLinkResult : szPasteResult, flags);
+    ++m_ps.cPasteEntries;
 }
-OLEUIPASTEFLAG COlePasteSpecialDialog::AddLinkEntry(UINT nFormatID) {
-    static const OLEUIPASTEFLAG linkFlags[] = {
-        OLEUIPASTE_LINKTYPE1, OLEUIPASTE_LINKTYPE2, OLEUIPASTE_LINKTYPE3, OLEUIPASTE_LINKTYPE4,
-        OLEUIPASTE_LINKTYPE5, OLEUIPASTE_LINKTYPE6, OLEUIPASTE_LINKTYPE7, OLEUIPASTE_LINKTYPE8
+void COlePasteSpecialDialog::AddFormat(UINT cf, TYMED tymed, UINT id, BOOL icon, BOOL link) {
+    WCHAR label[256]{}, desc[256]{};
+    if (!::LoadStringW(::GetModuleHandleW(nullptr), id, label, _countof(label))) {
+        if (!::GetClipboardFormatNameW(cf, label, _countof(label))) wcscpy_s(label, L"Data");
+    }
+    LPWSTR result = wcschr(label, L'\n');
+    if (result) *result++ = 0;
+    else {
+        wcscpy_s(desc, label);
+        result = desc;
+    }
+    FORMATETC format{static_cast<CLIPFORMAT>(cf), nullptr, DVASPECT_CONTENT, -1, static_cast<DWORD>(tymed)};
+    DWORD flags = icon ? OLEUIPASTE_PASTE | OLEUIPASTE_ENABLEICON : OLEUIPASTE_PASTEONLY;
+    if (link) flags |= OLEUIPASTE_PASTE | AddLinkEntry(cf);
+    AddFormat(format, label, result, flags);
+}
+OLEUIPASTEFLAG COlePasteSpecialDialog::AddLinkEntry(UINT cf) {
+    if (!m_ps.arrLinkTypes || m_ps.cLinkTypes < 0 || m_ps.cLinkTypes > 8) return OLEUIPASTE_PASTEONLY;
+    int index = 0;
+    while (index < m_ps.cLinkTypes && m_ps.arrLinkTypes[index] != cf) ++index;
+    if (index == 8) return OLEUIPASTE_PASTEONLY;
+    if (index == m_ps.cLinkTypes) m_ps.arrLinkTypes[m_ps.cLinkTypes++] = cf;
+    return static_cast<OLEUIPASTEFLAG>(1u << index);
+}
+void COlePasteSpecialDialog::AddStandardFormats(BOOL link) {
+    auto add = [this](CLIPFORMAT cf, DWORD medium, LPCWSTR name, LPCWSTR result, DWORD flags) {
+        FORMATETC format{cf, nullptr, DVASPECT_CONTENT, -1, medium};
+        AddFormat(format, const_cast<LPWSTR>(name), const_cast<LPWSTR>(result), flags);
     };
-    if (nFormatID == 0 || nFormatID > sizeof(linkFlags) / sizeof(linkFlags[0])) {
-        return OLEUIPASTE_LINKANYTYPE;
-    }
-    return linkFlags[nFormatID - 1];
-}
-void COlePasteSpecialDialog::AddStandardFormats(BOOL bEnableLink) {
-    AddFormat(CF_UNICODETEXT, TYMED_HGLOBAL, CF_UNICODETEXT, FALSE, FALSE);
-    AddFormat(CF_TEXT, TYMED_HGLOBAL, CF_TEXT, FALSE, FALSE);
-    if (bEnableLink) {
-        AddFormat(CF_UNICODETEXT, TYMED_HGLOBAL, CF_UNICODETEXT, FALSE, TRUE);
-    }
+    constexpr DWORD objectFlags = OLEUIPASTE_PASTE | OLEUIPASTE_ENABLEICON;
+    add(EmbeddedObjectFormat(), TYMED_ISTORAGE, L"%Ts", L"%Ts", objectFlags);
+    if (link) add(LinkSourceFormat(), TYMED_ISTREAM, L"%Ts", L"%Ts", objectFlags | AddLinkEntry(LinkSourceFormat()));
+    add(CF_METAFILEPICT, TYMED_MFPICT, L"Picture (Metafile)", L"a picture", OLEUIPASTE_PASTEONLY);
+    add(CF_DIB, TYMED_HGLOBAL, L"Device Independent Bitmap", L"a device independent bitmap", OLEUIPASTE_PASTEONLY);
+    add(CF_BITMAP, TYMED_GDI, L"Bitmap", L"a bitmap", OLEUIPASTE_PASTEONLY);
 }
 
-// === Moved from ManualThunks.cpp ===
-// Retail AddFormat entry RVA 0x24e3c0 (mfc140u) calls AddLinkEntry entry RVA
-// 0x24e350 (mfc140u) for link formats. Retail's eight inline link IDs overlap
-// OpenMFC's public tail, so this thunk keeps the same bounded/deduplicated list
-// in owned side storage. Display labels use the existing generic helper above;
-// retail instead loads localized labels from the resource identified by nFormatID.
 // Symbol: ?AddFormat@COlePasteSpecialDialog@@QEAAXIKIHH@Z
 extern "C" void MS_ABI impl__AddFormat_COlePasteSpecialDialog__QEAAXIKIHH_Z(
-        COlePasteSpecialDialog* pThis, UINT cfFormat, DWORD tymed, UINT nFormatID,
-        BOOL bEnableIcon, BOOL bLink) {
-    static wchar_t szFormat[] = L"Format";
-    static wchar_t szPasteResult[] = L"Paste";
-    static wchar_t szLinkResult[] = L"Link";
-
-    UINT linkFlag = 0;
-    if (bLink && !AddPasteSpecialLinkType(pThis, nFormatID, linkFlag)) {
-        return;
-    }
-
-    FORMATETC formatEtc = {};
-    formatEtc.cfFormat = static_cast<CLIPFORMAT>(cfFormat);
-    formatEtc.dwAspect = DVASPECT_CONTENT;
-    formatEtc.lindex = -1;
-    formatEtc.tymed = static_cast<DWORD>(tymed);
-
-    DWORD flags = bEnableIcon ? OLEUIPASTE_PASTE | OLEUIPASTE_ENABLEICON
-                              : OLEUIPASTE_PASTE;
-    flags |= linkFlag;
-    if (flags == OLEUIPASTE_PASTE) {
-        flags = OLEUIPASTE_PASTEONLY;
-    }
-    pThis->AddFormat(formatEtc, szFormat, bLink ? szLinkResult : szPasteResult, flags);
+        COlePasteSpecialDialog* dialog, UINT cf, DWORD tymed, UINT id, BOOL icon, BOOL link) {
+    dialog->AddFormat(cf, static_cast<TYMED>(tymed), id, icon, link);
 }
-

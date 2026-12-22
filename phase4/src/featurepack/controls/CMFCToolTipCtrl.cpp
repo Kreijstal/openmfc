@@ -1,4 +1,3 @@
-#include "detail/RibbonElementSideState.h"
 // CMFCToolTipCtrl — OpenMFC implementation.
 // Sources: manual_small_stub_implementations.cpp
 
@@ -181,9 +180,7 @@ BOOL CMFCToolTipCtrl::Create(CWnd* parent, DWORD style) {
     const auto id = reinterpret_cast<UINT_PTR>(this);
     if (!::SetWindowSubclass(m_hWnd, TooltipWindowSubclass, id, reinterpret_cast<DWORD_PTR>(owner)) ||
         !::SetWindowSubclass(owner, TooltipOwnerSubclass, id, 0)) {
-        const HWND window = m_hWnd;
-        m_hWnd = nullptr;
-        ::DestroyWindow(window);
+        ::DestroyWindow(m_hWnd);
         return FALSE;
     }
     SetOwner(parent);
@@ -207,7 +204,6 @@ LRESULT CALLBACK CMFCToolTipCtrl::TooltipWindowSubclass(HWND window, UINT msg, W
     if (msg == WM_NCDESTROY) {
         ::RemoveWindowSubclass(window, TooltipWindowSubclass, id);
         ::RemoveWindowSubclass(reinterpret_cast<HWND>(owner), TooltipOwnerSubclass, id);
-        tooltip->m_hWnd = nullptr;
     } else if (!tooltip->m_Params.m_bBalloonTooltip) {
         if (msg == WM_PAINT) {
             tooltip->OnPaint();
@@ -385,15 +381,15 @@ extern "C" int MS_ABI impl__GetFixedWidth_CMFCToolTipCtrl__IEAAHXZ(CMFCToolTipCt
 CSize CMFCToolTipCtrl::GetIconSize() {
     CSize size(0, 0);
     if (m_pRibbonButton != nullptr) {
-        if (!openmfc::ribbon_side::VSlot<BOOL (MS_ABI*)(const void*)>(m_pRibbonButton,0x4e0)(m_pRibbonButton)) return size;
+        if (!m_pRibbonButton->IsDrawTooltipImage()) return size;
         using RibbonElement = CMFCRibbonBaseElement;
         auto type = m_pRibbonButton->IsLargeImage() ? RibbonElement::RibbonImageLarge
                                                      : RibbonElement::RibbonImageSmall;
-        size = openmfc::ribbon_side::CallImageSize(m_pRibbonButton,type);
+        size = m_pRibbonButton->GetImageSize(type);
         if (size.cx <= 0 || size.cy <= 0) {
             type = type == RibbonElement::RibbonImageLarge ? RibbonElement::RibbonImageSmall
                                                             : RibbonElement::RibbonImageLarge;
-            size = openmfc::ribbon_side::CallImageSize(m_pRibbonButton,type);
+            size = m_pRibbonButton->GetImageSize(type);
         }
         m_nRibbonImageType = type;
         return size;
@@ -543,17 +539,14 @@ BOOL CMFCToolTipCtrl::OnDrawIcon(CDC* pDC, CRect rectImage) {
         if (!pDC || !pDC->m_hDC || rectImage.IsRectEmpty()) return FALSE;
         const CSize size = GetIconSize();
         if (size.cx <= 0 || size.cy <= 0) return FALSE;
-        BOOL disabled=m_pRibbonButton->m_bIsDisabled; m_pRibbonButton->m_bIsDisabled=FALSE;
-        openmfc::ribbon_side::CallDrawImage(m_pRibbonButton,pDC,
+        m_pRibbonButton->DrawImage(pDC,
             static_cast<CMFCRibbonBaseElement::RibbonImageType>(m_nRibbonImageType), rectImage);
-        m_pRibbonButton->m_bIsDisabled=disabled;
         return TRUE;
     }
     return m_pHotButton && m_pToolBarImages &&
         m_pToolBarImages->DrawEx(pDC, rectImage, m_pHotButton->GetImage());
 }
 
-// Retail mfc140u RVA 0x181980.
 // Symbol: ?OnDrawIcon@CMFCToolTipCtrl@@UEAAHPEAVCDC@@VCRect@@@Z
 extern "C" int MS_ABI impl__OnDrawIcon_CMFCToolTipCtrl__UEAAHPEAVCDC__VCRect___Z(CMFCToolTipCtrl* tooltip, CDC* dc, CRect rect) {
     return tooltip && tooltip->CMFCToolTipCtrl::OnDrawIcon(dc, rect);

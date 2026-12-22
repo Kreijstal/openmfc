@@ -1,4 +1,3 @@
-#include "detail/FrameVirtualCall.h"
 // CMDIFrameWnd — OpenMFC implementation.
 // Sources: frame_font_exports.cpp, wincore.cpp
 
@@ -6,13 +5,8 @@
 
 #include "detail/FrameFontExportsSupport.h"
 #include "detail/WincoreSupport.h"
+#include "detail/WindowMessageSupport.h"
 
-extern "C" BOOL MS_ABI impl__IsTracking_CFrameWnd__QEAAHXZ(CFrameWnd*);
-extern "C" LRESULT MS_ABI impl__AfxCallWndProc__YA_JPEAVCWnd__PEAUHWND____I_K_J_Z(CWnd*, HWND, UINT, WPARAM, LPARAM);
-extern "C" LRESULT MS_ABI impl__OnCommandHelp_CFrameWnd__IEAA_J_K_J_Z(CFrameWnd*, WPARAM, LPARAM);
-extern "C" CMDIChildWnd* MS_ABI impl__MDIGetActive_CMDIFrameWnd__QEBAPEAVCMDIChildWnd__PEAH_Z(const CMDIFrameWnd*, int*);
-extern "C" CMenu* MS_ABI impl__FromHandle_CMenu__SAPEAV1_PEAUHMENU_____Z(HMENU);
-extern "C" void MS_ABI impl__WinHelpInternal_CWinApp__UEAAX_KI_Z(CWinApp*, unsigned long long, unsigned int);
 // Symbol: ?CreateNewChild@CMDIFrameWnd@@QEAAPEAVCMDIChildWnd@@PEAUCRuntimeClass@@IPEAUHMENU__@@PEAUHACCEL__@@@Z
 extern "C" CMDIChildWnd* MS_ABI impl__CreateNewChild_CMDIFrameWnd__QEAAPEAVCMDIChildWnd__PEAUCRuntimeClass__IPEAUHMENU____PEAUHACCEL_____Z(
     CMDIFrameWnd* pThis, CRuntimeClass* pClass, UINT nResource, HMENU hMenu, HACCEL hAccel) {
@@ -92,34 +86,24 @@ extern "C" int MS_ABI impl__OnCmdMsg_CMDIFrameWnd__UEAAHIHPEAXPEAUAFX_CMDHANDLER
 extern "C" int MS_ABI impl__OnCommand_CMDIFrameWnd__MEAAH_K_J_Z(CMDIFrameWnd* pThis, WPARAM wParam, LPARAM lParam) {
     return impl__OnCommand_CFrameWnd__MEAAH_K_J_Z(pThis, wParam, lParam);
 }
-
-// Retail 0x2a65c0: native members and retail virtual dispatch.
+// mfc140u 0x2a65c0 offers the command to the active MDI child first.
+// CFrameWnd handles every non-zero context, including the application call.
 // Symbol: ?OnCommandHelp@CMDIFrameWnd@@IEAA_J_K_J@Z
 extern "C" LRESULT MS_ABI impl__OnCommandHelp_CMDIFrameWnd__IEAA_J_K_J_Z(
     CMDIFrameWnd* pThis, WPARAM wParam, LPARAM lParam) {
-    // Retail 0x2a65c0: derive tracking context, route to child, frame, then app.
-    if (!lParam && impl__IsTracking_CFrameWnd__QEAAHXZ(pThis))
-        lParam = 0x10000 + openmfc::detail::FrameCompatibleVirtualCall<0x310>(pThis, &CFrameWnd::GetTrackingID);
-    auto* child = impl__MDIGetActive_CMDIFrameWnd__QEBAPEAVCMDIChildWnd__PEAH_Z(pThis, nullptr);
-    if (child && impl__AfxCallWndProc__YA_JPEAVCWnd__PEAUHWND____I_K_J_Z(child, child->m_hWnd, 0x365, wParam, lParam)) return TRUE;
-    if (impl__OnCommandHelp_CFrameWnd__IEAA_J_K_J_Z(pThis, wParam, lParam)) return TRUE;
-    CWinApp* app = AfxGetApp();
-    if (!lParam || !app) return FALSE;
-    if (openmfc::detail::FrameUsesRetailSlots(app)) openmfc::detail::FrameSlotCall<0x1a0>(app, static_cast<DWORD_PTR>(lParam), UINT(HELP_CONTEXT));
-    else impl__WinHelpInternal_CWinApp__UEAAX_KI_Z(app, lParam, HELP_CONTEXT);
-    return TRUE;
+    if (!pThis) return FALSE;
+    if (!lParam && pThis->IsTracking()) lParam = 0x10000u + pThis->GetTrackingID();
+    if (auto* child = pThis->MDIGetActive(nullptr)) {
+        if (impl__AfxCallWndProc__YA_JPEAVCWnd__PEAUHWND____I_K_J_Z(
+                child, child->m_hWnd, 0x365 /* WM_COMMANDHELP */, wParam, lParam)) return TRUE;
+    }
+    return pThis->CFrameWnd::OnCommandHelp(wParam, lParam) != 0;
 }
 // Symbol: ?OnCreateClient@CMDIFrameWnd@@UEAAHPEAUtagCREATESTRUCTW@@PEAUCCreateContext@@@Z
 extern "C" int MS_ABI impl__OnCreateClient_CMDIFrameWnd__UEAAHPEAUtagCREATESTRUCTW__PEAUCCreateContext___Z(
     CMDIFrameWnd* pThis, CREATESTRUCTW* pCreateStruct, CCreateContext* pContext) {
     (void)pContext;
-    CMenu* windowMenu = nullptr;
-    if (!pThis->m_retailPrefix.m_hMenuDefault) {
-        auto* menu = openmfc::detail::FrameCompatibleVirtualCall<0xe8>(pThis, &CFrameWnd::GetMenu);
-        HMENU handle = menu ? menu->m_hMenu : nullptr;
-        windowMenu = impl__FromHandle_CMenu__SAPEAV1_PEAUHMENU_____Z(::GetSubMenu(handle, ::GetMenuItemCount(handle) - 2));
-    }
-    return openmfc::detail::FrameCompatibleVirtualCall<0x390>(pThis, &CMDIFrameWnd::CreateClient, pCreateStruct, windowMenu);
+    return pThis ? pThis->CreateClient(pCreateStruct, nullptr) : FALSE;
 }
 // Symbol: ?OnDestroy@CMDIFrameWnd@@IEAAXXZ
 extern "C" void MS_ABI impl__OnDestroy_CMDIFrameWnd__IEAAXXZ(CMDIFrameWnd* pThis) {
@@ -140,11 +124,8 @@ extern "C" int MS_ABI impl__OnMDIWindowCmd_CMDIFrameWnd__IEAAHI_Z(CMDIFrameWnd* 
 // Symbol: ?OnMenuChar@CMDIFrameWnd@@IEAA_JIIPEAVCMenu@@@Z
 extern "C" LRESULT MS_ABI impl__OnMenuChar_CMDIFrameWnd__IEAA_JIIPEAVCMenu___Z(
     CMDIFrameWnd* pThis, UINT nChar, UINT nFlags, CMenu* pMenu) {
-    (void)pThis;
-    (void)nChar;
-    (void)nFlags;
-    (void)pMenu;
-    return MAKELRESULT(0, MNC_IGNORE);
+    if (!pThis || (pThis->m_retailTail.m_lpfnCloseProc && nChar == L'-')) return 0;
+    return pThis->Default();
 }
 // Symbol: ?OnSize@CMDIFrameWnd@@IEAAXIHH@Z
 extern "C" void MS_ABI impl__OnSize_CMDIFrameWnd__IEAAXIHH_Z(CMDIFrameWnd* pThis, UINT nType, int cx, int cy) {

@@ -1,4 +1,3 @@
-#include "detail/FramePosition.h"
 // CPaneDivider — OpenMFC implementation.
 // Sources: cbarcore.cpp
 //
@@ -97,9 +96,7 @@ extern "C" int MS_ABI impl__IsKindOf_CObject__QEBAHPEBUCRuntimeClass___Z(
 // featurepack/CMFC_misc_stubs.cpp:3646 (720-byte zeroed block), :711
 extern "C" HINSTANCE MS_ABI impl__AfxFindResourceHandle__YAPEAUHINSTANCE____PEB_W0_Z(
     const wchar_t* lpszResource, const wchar_t* lpszType);
-extern "C" void MS_ABI impl__RegisterWindowClass_AFX_GLOBAL_DATA__QEAA_AV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL__PEB_W_Z(
-    CString* pRet, void* pThis, const wchar_t* lpszClassNamePrefix);
-extern "C" void MS_ABI impl__Initialize_AFX_GLOBAL_DATA__QEAAXXZ(void* pThis);   // placeholder: no `this`
+extern "C" void MS_ABI impl__Initialize_AFX_GLOBAL_DATA__QEAAXXZ(void* pThis);
 extern "C" unsigned char impl__afxGlobalData__3UAFX_GLOBAL_DATA__A[720];
 extern "C" CFrameWnd* MS_ABI impl__AFXGetParentFrame__YAPEAVCFrameWnd__PEBVCWnd___Z(const CWnd* pWnd);
 // core/runtime/StaticData.cpp:60 / :62 -- both NULL, nothing initialises them.
@@ -121,8 +118,6 @@ extern "C" void MS_ABI impl__AfxThrowArchiveException__YAXHPEB_W_Z(int cause, co
 // core/collections/CObList.cpp:10 / :14 / :31
 extern "C" void* MS_ABI impl___0CObList__QEAA__J_Z(CObList* pThis, long long nBlockSize);
 extern "C" void MS_ABI impl___1CObList__UEAA_XZ(CObList* pThis);
-extern "C" decltype(CObList::POSITION(nullptr).pNode) MS_ABI impl__FindIndex_CObList__QEBAPEAU__POSITION____J_Z(
-    const CObList* pThis, long long nIndex);
 // docking/RuntimeClasses.cpp:262 / :268, core/frame/CFrameWnd.cpp:47,
 // docking/CDockablePane.cpp:450
 extern "C" CRuntimeClass* MS_ABI impl__GetThisClass_CPaneContainerManager__SAPEAUCRuntimeClass__XZ();
@@ -323,7 +318,7 @@ struct ObNode {
 static_assert(sizeof(CObList::POSITION) == sizeof(void*), "POSITION is one pointer");
 inline ObNode* HeadNode(const CObList* pList) {
     ObNode* p = nullptr;
-    CObList::POSITION pos = openmfc::detail::FramePosition(impl__FindIndex_CObList__QEBAPEAU__POSITION____J_Z(pList, 0));
+    CObList::POSITION pos = pList->FindIndex(0);
     std::memcpy(&p, &pos, sizeof p);
     return p;
 }
@@ -782,14 +777,10 @@ extern "C" int MS_ABI impl__CreateEx_CPaneDivider__UEAAHKKAEBUtagRECT__PEAVCWnd_
     }
     AsBasePane(pThis)->m_pDockSite = reinterpret_cast<CDockSite*>(pDockSite);
     EnsureGlobalDataInitialized();
-    alignas(CString) unsigned char nameStorage[sizeof(CString)] = {};
-    CString* pClassName = reinterpret_cast<CString*>(nameStorage);
-    impl__RegisterWindowClass_AFX_GLOBAL_DATA__QEAA_AV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL__PEB_W_Z(
-        pClassName, GlobalDataBytes(), L"Afx:Slider");
+    const CString windowClass = openmfc::detail::mfccore::RegisterWindowClass(L"Afx:Slider");
     const int bResult = impl__CreateEx_CWnd__UEAAHKPEB_W0KAEBUtagRECT__PEAV1_IPEAX_Z(
-        AsWnd(pThis), dwStyleEx, static_cast<const wchar_t*>(*pClassName), nullptr, dwStyle, rect,
+        AsWnd(pThis), dwStyleEx, windowClass.GetString(), nullptr, dwStyle, rect,
         pParentWnd, nID, pContext);
-    pClassName->~CString();
     if (!bResult) ReleaseContainerManager(*divider);
     data.destroyWithWindow = bResult != FALSE;
     return bResult;
@@ -1046,20 +1037,16 @@ extern "C" void MS_ABI impl__OnLButtonDown_CPaneDivider__IEAAXIVCPoint___Z(void*
         CWnd* pTrack = NewTrackingWnd();
         WithState(pThis, [&](DividerState& s) { s.pWndTrack = pTrack; });
         EnsureGlobalDataInitialized();
-        alignas(CString) unsigned char nameStorage[sizeof(CString)] = {};
-        CString* pClassName = reinterpret_cast<CString*>(nameStorage);
-        impl__RegisterWindowClass_AFX_GLOBAL_DATA__QEAA_AV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL__PEB_W_Z(
-            pClassName, GlobalDataBytes(), L"Afx:TrackingWnd");
+        const CString windowClass = openmfc::detail::mfccore::RegisterWindowClass(L"Afx:TrackingWnd");
         if (pTrack != nullptr &&   // deviation: retail dereferences the allocation unchecked
             impl__CreateEx_CWnd__UEAAHKPEB_W0KAEBUtagRECT__PEAV1_IPEAX_Z(
-                pTrack, WS_EX_TOPMOST | WS_EX_TOOLWINDOW, static_cast<const wchar_t*>(*pClassName), L"",
+                pTrack, WS_EX_TOPMOST | WS_EX_TOOLWINDOW, windowClass.GetString(), L"",
                 WS_POPUP | kMfsSyncActive, rectWnd, AsWnd(pThis), 0, nullptr)) {
             // SetOwner(this) is retail's inline `pTrack->m_hWndOwner = this->m_hWnd`;
             // CWnd models m_hWndOwner at +0xa0, so keep the tracking popup owned.
             pTrack->m_hWndOwner = HwndOf(pThis);
             impl__ShowWindow_CWnd__QEAAHH_Z(pTrack, SW_SHOWNOACTIVATE);
         }
-        pClassName->~CString();
         WithState(pThis, [&](DividerState& s) {
             s.rectLastDragRect = rectWnd;
             s.rectDragBounds = rectWnd;

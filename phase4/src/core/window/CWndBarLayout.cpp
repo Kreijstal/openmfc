@@ -2,6 +2,8 @@
 #include "detail/ControlBarLayoutSupport.h"
 #include "openmfc/afxole.h"
 
+extern "C" CRuntimeClass* impl__GetThisClass_CControlBar__SAPEAUCRuntimeClass__XZ();
+
 void openmfc::detail::dock::RepositionControlBars(
     CWnd* window, UINT first, UINT last, UINT leftOver, UINT flags, RECT* result,
     const RECT* client, BOOL stretch, const CFrameWnd* inPlaceFrame) {
@@ -22,7 +24,7 @@ void openmfc::detail::dock::RepositionControlBars(
         } else if (id >= first && id <= last) {
             auto* childWindow = static_cast<CWnd*>(CWnd::FromHandlePermanent(child));
             if (!childWindow) continue;
-            const auto* bar = childWindow->IsKindOf(RUNTIME_CLASS(CControlBar))
+            const auto* bar = childWindow->IsKindOf(impl__GetThisClass_CControlBar__SAPEAUCRuntimeClass__XZ())
                 ? static_cast<CControlBar*>(childWindow) : nullptr;
             if (inPlaceFrame && (!bar || bar->m_pDockSite != inPlaceFrame)) continue;
             if (!inPlaceFrame && bar && bar->m_pInPlaceOwner &&

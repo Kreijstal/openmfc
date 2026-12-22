@@ -5,14 +5,32 @@
 
 #include "detail/CWinAppSupport.h"
 #include "detail/AppProfile.h"
-#include "detail/OleDialogAbi.h"
-extern "C" void* MS_ABI impl___0CDataRecoveryHandler__QEAA_KH_Z(void*,DWORD,int);
+#include "detail/CommandLineInfo.h"
+#include "detail/RecentFileList.h"
+#include "detail/RecoveryHandler.h"
+#include "detail/SdkVirtual.h"
 #include "openmfc/afxstat_.h"
+#include "detail/RegcoreSupport.h"
+#include <cstdlib>
+#include <memory>
 
-// Implementations this unit calls that are defined with their own class.
-extern "C" void MS_ABI impl__ParseLast_CCommandLineInfo__IEAAXH_Z(CCommandLineInfo* pThis, int bLast);
-extern "C" void MS_ABI impl__ParseParam_CCommandLineInfo__UEAAXPEB_WHH_Z(
-    CCommandLineInfo* pThis, const wchar_t* pszParam, int bFlag, int bLast);
+namespace recovery = openmfc::detail::recovery;
+using openmfc::detail::sdk::Callback;
+
+extern "C" DWORD MS_ABI impl__AfxApplicationRecoveryWrapper__YAKPEAX_Z(void*);
+extern "C" long MS_ABI impl__RegisterWithRestartManager_CWinApp__UEAAJPEB_WKP6AKPEAX_Z1KK_Z(
+    CWinApp*, LPCWSTR, DWORD, APPLICATION_RECOVERY_CALLBACK, LPVOID, DWORD, DWORD);
+
+extern "C" int MS_ABI impl__AfxLoadString__YAHIPEA_WI_Z(UINT, wchar_t*, UINT);
+
+extern "C" int MS_ABI impl__Register_CWinApp__UEAAHXZ(CWinApp*);
+extern "C" int MS_ABI impl__Unregister_CWinApp__UEAAHXZ(CWinApp*);
+extern "C" int MS_ABI impl__AfxMessageBox__YAHIII_Z(UINT, UINT, UINT);
+extern "C" int MS_ABI impl__RestartInstance_CWinApp__UEAAHXZ(CWinApp*);
+extern "C" CDocument* MS_ABI impl__OpenDocumentFile_CWinApp__UEAAPEAVCDocument__PEB_W_Z(CWinApp*, LPCWSTR);
+extern "C" void MS_ABI impl__OnFileNew_CWinApp__IEAAXXZ(CWinApp*);
+extern "C" long MS_ABI impl__RegisterWithRestartManager_CWinApp__UEAAJHAEBV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL___Z(
+    CWinApp*, BOOL, const CString*);
 
 // Symbol: ?GetThisClass@CWinApp@@SAPEAUCRuntimeClass@@XZ
 extern "C" CRuntimeClass* MS_ABI impl__GetThisClass_CWinApp__SAPEAUCRuntimeClass__XZ() {
@@ -41,53 +59,92 @@ extern "C" int MS_ABI impl__ExitInstance_CWinApp__UEAAHXZ(CWinApp* pThis) {
 extern "C" void MS_ABI impl__ParseCommandLine_CWinApp__QEAAXAEAVCCommandLineInfo___Z(
     CWinApp* pThis, CCommandLineInfo* pInfo) {
     if (!pThis || !pInfo) return;
-    const std::vector<std::wstring> tokens = TokenizeCommandLine(pThis->m_lpCmdLine);
-    for (size_t i = 0; i < tokens.size(); ++i) {
-        const std::wstring& token = tokens[i];
-        const bool isFlag = !token.empty() && (token[0] == L'/' || token[0] == L'-');
-        const wchar_t* value = isFlag ? token.c_str() + 1 : token.c_str();
-        impl__ParseParam_CCommandLineInfo__UEAAXPEB_WHH_Z(
-            pInfo, value, isFlag ? TRUE : FALSE, (i + 1) == tokens.size() ? TRUE : FALSE);
-    }
-    if (tokens.empty()) {
-        impl__ParseLast_CCommandLineInfo__IEAAXH_Z(pInfo, TRUE);
+    auto parse = [pInfo](int count, wchar_t** args) {
+        for (int i = 1; i < count; ++i) {
+            LPCWSTR token = args[i];
+            const BOOL flag = token[0] == L'/' || token[0] == L'-';
+            pInfo->ParseParam(flag ? token + 1 : token, flag, i + 1 == count);
+        }
+    };
+    if (__wargv) {
+        parse(__argc, __wargv);
+    } else {
+        // Narrow CRT entry points do not always populate __wargv.
+        int count = 0;
+        std::unique_ptr<LPWSTR, decltype(&::LocalFree)> args(
+            ::CommandLineToArgvW(::GetCommandLineW(), &count), &::LocalFree);
+        if (args) parse(count, args.get());
     }
 }
 // Symbol: ?ProcessShellCommand@CWinApp@@QEAAHAEAVCCommandLineInfo@@@Z
 extern "C" int MS_ABI impl__ProcessShellCommand_CWinApp__QEAAHAEAVCCommandLineInfo___Z(
     CWinApp* pThis, CCommandLineInfo* pInfo) {
     if (!pThis || !pInfo) return FALSE;
-    CommandLineInfoState& state = g_commandLineInfoStates[pInfo];
-    AppRuntimeState& appState = g_appRuntimeStates[pThis];
-
-    switch (state.shellCommand) {
-    case kShellCommandFileNothing:
-        return TRUE;
-    case kShellCommandFileNew:
-        return OpenWithTemplates(appState.templates, nullptr, TRUE) != nullptr;
-    case kShellCommandFileOpen:
-        return state.hasFileName && OpenWithTemplates(appState.templates, state.fileName.c_str(), TRUE) != nullptr;
-    case kShellCommandAppRegister:
-    case kShellCommandAppUnregister:
-        return TRUE;
-    default:
+    switch (pInfo->m_nShellCommand) {
+    case CCommandLineInfo::RestartByRestartManager: {
+        const auto recover = Callback(pThis, 0x1c8,
+            +[](CWinApp* app) -> BOOL { return app->m_dwRestartManagerSupportFlags & 2; });
+        const auto registration = Callback(pThis, 0x1b0,
+            impl__RegisterWithRestartManager_CWinApp__UEAAJHAEBV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL___Z);
+        registration(pThis, recover(pThis), &pInfo->m_strRestartIdentifier);
+        if (Callback(pThis, 0x218, impl__RestartInstance_CWinApp__UEAAHXZ)(pThis)) return TRUE;
+        [[fallthrough]];
+    }
+    case CCommandLineInfo::FileNew:
+        if (!pThis->OnCmdMsg(0xe100, 0, nullptr, nullptr)) impl__OnFileNew_CWinApp__IEAAXXZ(pThis);
+        return pThis->m_pMainWnd != nullptr;
+    case CCommandLineInfo::FileOpen:
+        return Callback(pThis, 0x158, impl__OpenDocumentFile_CWinApp__UEAAPEAVCDocument__PEB_W_Z)(
+            pThis, pInfo->m_strFileName) != nullptr;
+    case CCommandLineInfo::FilePrint:
+    case CCommandLineInfo::FilePrintTo:
+        pThis->m_nCmdShow = SW_HIDE;
+        if (Callback(pThis, 0x158, impl__OpenDocumentFile_CWinApp__UEAAPEAVCDocument__PEB_W_Z)(
+                pThis, pInfo->m_strFileName)) {
+            if (!pThis->m_pMainWnd) AfxThrowInvalidArgException();
+            pThis->m_pCmdInfo = pInfo;
+            ::SendMessageW(pThis->m_pMainWnd->GetSafeHwnd(), WM_COMMAND, 0xe108, 0);
+            pThis->m_pCmdInfo = nullptr;
+        }
         return FALSE;
+    case CCommandLineInfo::FileDDENoShow:
+        pThis->m_pCmdInfo = reinterpret_cast<CCommandLineInfo*>(static_cast<INT_PTR>(pThis->m_nCmdShow));
+        pThis->m_nCmdShow = SW_HIDE;
+        return TRUE;
+    case CCommandLineInfo::AppRegister:
+    case CCommandLineInfo::AppUnregister:
+        if (pInfo->m_nShellCommand == CCommandLineInfo::AppRegister) {
+            Callback(pThis, 0x140, impl__Register_CWinApp__UEAAHXZ)(pThis);
+        } else {
+            const BOOL ok = Callback(pThis, 0x148, impl__Unregister_CWinApp__UEAAHXZ)(pThis);
+            if (!pInfo->m_bRunEmbedded) impl__AfxMessageBox__YAHIII_Z(ok ? 0xf10b : 0xf10c, MB_OK, UINT(-1));
+        }
+        if (!pThis->m_pCmdInfo) {
+            pThis->m_pCmdInfo = new CCommandLineInfo;
+            pThis->m_pCmdInfo->m_nShellCommand = CCommandLineInfo::AppUnregister;
+        }
+        return FALSE;
+    default:
+        return TRUE;
     }
 }
 // Symbol: ?LoadStdProfileSettings@CWinApp@@IEAAXI@Z
 extern "C" void MS_ABI impl__LoadStdProfileSettings_CWinApp__IEAAXI_Z(CWinApp* pThis, unsigned int nMaxMRU) {
     if (!pThis) return;
-    AppRuntimeState& state = g_appRuntimeStates[pThis];
-    state.maxRecent = nMaxMRU;
-    if (state.recentEntries.size() > nMaxMRU) {
-        state.recentEntries.resize(nMaxMRU);
+    if (nMaxMRU && !(pThis->m_dwPolicies & 0x20)) {
+        auto* list = new CRecentFileList(0, L"Recent File List", L"File%d", nMaxMRU, 30);
+        delete pThis->m_pRecentFileList;
+        pThis->m_pRecentFileList = list;
+        list->ReadList();
     }
+    const auto read = openmfc::detail::sdk::Callback(pThis, 0x108, impl__GetProfileIntW_CWinApp__UEAAIPEB_W0H_Z);
+    pThis->m_nNumPreviewPages = read(pThis, L"Settings", L"PreviewPages", 0);
 }
 // Symbol: ?AddToRecentFileList@CWinApp@@UEAAXPEB_W@Z
 extern "C" void MS_ABI impl__AddToRecentFileList_CWinApp__UEAAXPEB_W_Z(CWinApp* pThis, const wchar_t* pathName) {
-    if (!pThis) return;
-    AppRuntimeState& state = g_appRuntimeStates[pThis];
-    AddRecentPath(state.recentEntries, static_cast<int>(state.maxRecent), pathName);
+    if (!pathName) AfxThrowInvalidArgException();
+    if (pThis && pThis->m_pRecentFileList)
+        pThis->m_pRecentFileList->Add(pathName, pThis->m_pszAppID);
 }
 // Symbol: ?DelRegTree@CWinApp@@QEAAJPEAUHKEY__@@AEBV?$CStringT@_WV?$StrTraitMFC_DLL@_WV?$ChTraitsCRT@_W@ATL@@@@@ATL@@PEAVCAtlTransactionManager@4@@Z
 extern "C" long MS_ABI impl__DelRegTree_CWinApp__QEAAJPEAUHKEY____AEBV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL__PEAVCAtlTransactionManager_4__Z(
@@ -107,12 +164,34 @@ extern "C" int MS_ABI impl__DoPromptFileName_CWinApp__QEAAHAEAV__CStringT__WV__S
 }
 // Symbol: ?RegisterWithRestartManager@CWinApp@@UEAAJHAEBV?$CStringT@_WV?$StrTraitMFC_DLL@_WV?$ChTraitsCRT@_W@ATL@@@@@ATL@@@Z
 extern "C" long MS_ABI impl__RegisterWithRestartManager_CWinApp__UEAAJHAEBV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL___Z(
-    CWinApp*, int bRegisterRecoveryCallback, const CString* restartIdentifier) {
-    if (!bRegisterRecoveryCallback) {
-        return ::UnregisterApplicationRestart();
+    CWinApp* pThis, int bRegisterRecoveryCallback, const CString* restartIdentifier) {
+    if (!pThis) return E_INVALIDARG;
+    CString identifier(restartIdentifier ? restartIdentifier->GetString() : L"");
+    if (identifier.IsEmpty()) {
+        GUID guid{};
+        const auto hr = ::CoCreateGuid(&guid);
+        if (FAILED(hr)) return hr;
+        identifier.Format(L"%08lX-%04X-%04x-%02X%02X-%02X%02X%02X%02X%02X%02X",
+            guid.Data1, guid.Data2, guid.Data3, guid.Data4[0], guid.Data4[1],
+            guid.Data4[2], guid.Data4[3], guid.Data4[4], guid.Data4[5], guid.Data4[6], guid.Data4[7]);
     }
-    const wchar_t* commandLine = restartIdentifier ? static_cast<const wchar_t*>(*restartIdentifier) : L"";
-    return ::RegisterApplicationRestart(commandLine, 0);
+    std::wstring command = pThis->m_lpCmdLine ? pThis->m_lpCmdLine : L"";
+    std::wstring restart = std::wstring(L"RestartByRestartManager:") + identifier.GetString();
+    if (command.find(restart) == std::wstring::npos) command += L" /" + restart;
+    if (auto* handler = recovery::Current(pThis)) recovery::SetRestartIdentifier(handler, identifier);
+
+    DWORD interval = 0;
+    void* context = nullptr;
+    APPLICATION_RECOVERY_CALLBACK callback = nullptr;
+    if (bRegisterRecoveryCallback) {
+        callback = impl__AfxApplicationRecoveryWrapper__YAKPEAX_Z;
+        interval = Callback(pThis, 0x200, +[](CWinApp*) -> DWORD { return RECOVERY_DEFAULT_PING_INTERVAL; })(pThis);
+        context = Callback(pThis, 0x1f8, +[](CWinApp*) -> void* { return nullptr; })(pThis);
+    }
+    const DWORD flags = Callback(pThis, 0x1f0, +[](CWinApp*) -> DWORD { return 0; })(pThis);
+    const auto registration = Callback(pThis, 0x1a8,
+        impl__RegisterWithRestartManager_CWinApp__UEAAJPEB_WKP6AKPEAX_Z1KK_Z);
+    return registration(pThis, command.c_str(), flags, callback, context, interval, 0);
 }
 // Symbol: ?AddDocTemplate@CWinApp@@UEAAXPEAVCDocTemplate@@@Z
 extern "C" void MS_ABI impl__AddDocTemplate_CWinApp__UEAAXPEAVCDocTemplate___Z(CWinApp* pThis, CDocTemplate* pTemplate) {
@@ -173,25 +252,20 @@ extern "C" void MS_ABI impl__OnFileOpen_CWinApp__IEAAXXZ(CWinApp* pThis) {
 }
 // Symbol: ?OnOpenRecentFile@CWinApp@@IEAAHI@Z
 extern "C" int MS_ABI impl__OnOpenRecentFile_CWinApp__IEAAHI_Z(CWinApp* pThis, unsigned int index) {
-    if (!pThis) return FALSE;
-    const auto& entries = g_appRuntimeStates[pThis].recentEntries;
-    const AppRuntimeState& state = g_appRuntimeStates[pThis];
-    const int resolved = AppRecentIndexFromCommand(state, index);
-    if (resolved < 0 || static_cast<size_t>(resolved) >= entries.size()) return FALSE;
-    return OpenWithTemplates(state.templates, entries[static_cast<size_t>(resolved)].c_str(), TRUE) != nullptr;
+    const UINT item = index - kDefaultRecentFileMenuFirstId;
+    auto* list = pThis ? pThis->m_pRecentFileList : nullptr;
+    if (!list || item >= static_cast<UINT>(list->m_nSize)) AfxThrowInvalidArgException();
+    const auto open = openmfc::detail::sdk::Callback(
+        pThis, 0x158, impl__OpenDocumentFile_CWinApp__UEAAPEAVCDocument__PEB_W_Z);
+    CString path = list->m_arrNames[item];
+    if (!open(pThis, path.GetString())) list->Remove(item);
+    return TRUE;
 }
 // Symbol: ?OnUpdateRecentFileMenu@CWinApp@@IEAAXPEAVCCmdUI@@@Z
 extern "C" void MS_ABI impl__OnUpdateRecentFileMenu_CWinApp__IEAAXPEAVCCmdUI___Z(CWinApp* pThis, CCmdUI* pCmdUI) {
-    if (!pThis || !pCmdUI) return;
-    const auto& entries = g_appRuntimeStates[pThis].recentEntries;
-    const AppRuntimeState& state = g_appRuntimeStates[pThis];
-    const int index = AppRecentIndexFromCommand(state, pCmdUI->m_nID);
-    if (index < 0 || static_cast<size_t>(index) >= entries.size()) {
-        pCmdUI->Enable(FALSE);
-        return;
-    }
-    pCmdUI->SetText(entries[static_cast<size_t>(index)].c_str());
-    pCmdUI->Enable(TRUE);
+    if (!pCmdUI) AfxThrowInvalidArgException();
+    if (pThis && pThis->m_pRecentFileList) pThis->m_pRecentFileList->UpdateMenu(pCmdUI);
+    else pCmdUI->Enable(FALSE);
 }
 // Symbol: ?GetRuntimeClass@CWinApp@@UEBAPEAUCRuntimeClass@@XZ
 extern "C" CRuntimeClass* MS_ABI impl__GetRuntimeClass_CWinApp__UEBAPEAUCRuntimeClass__XZ(const CWinApp*) {
@@ -280,71 +354,54 @@ extern "C" void MS_ABI impl__EnableShellOpen_CWinApp__IEAAXXZ(CWinApp* pThis) {
 }
 // Symbol: ?EnableTaskbarInteraction@CWinApp@@QEAAHH@Z
 extern "C" int MS_ABI impl__EnableTaskbarInteraction_CWinApp__QEAAHH_Z(CWinApp* pThis, int enable) {
-    if (!pThis) return FALSE;
-    g_appRuntimeStates[pThis].taskbarEnabled = enable != FALSE;
+    if (!pThis || AfxGetMainWnd()) return FALSE;
+    pThis->m_bTaskbarInteractionEnabled = enable;
     return TRUE;
 }
-// Symbol: ?GetAppRegistryKey@CWinApp@@QEAAPEAUHKEY__@@PEAVCAtlTransactionManager@ATL@@@Z
-extern "C" HKEY MS_ABI impl__GetAppRegistryKey_CWinApp__QEAAPEAUHKEY____PEAVCAtlTransactionManager_ATL___Z(CWinApp* pThis, void*) {
-    if (!pThis) return nullptr;
-    HKEY key = nullptr;
-    return ::RegCreateKeyExW(HKEY_CURRENT_USER, GetAppRegistryRoot(pThis).c_str(), 0, nullptr, 0, KEY_ALL_ACCESS, nullptr, &key, nullptr) == ERROR_SUCCESS ? key : nullptr;
-}
-// Symbol: ?GetSectionKey@CWinApp@@QEAAPEAUHKEY__@@PEB_WPEAVCAtlTransactionManager@ATL@@@Z
-extern "C" HKEY MS_ABI impl__GetSectionKey_CWinApp__QEAAPEAUHKEY____PEB_WPEAVCAtlTransactionManager_ATL___Z(CWinApp* pThis, const wchar_t* section, void*) {
-    if (!pThis || !section) return nullptr;
-    std::wstring path = GetAppRegistryRoot(pThis);
-    if (!path.empty() && path.back() != L'\\') path.push_back(L'\\');
-    path.append(section);
-    HKEY key = nullptr;
-    return ::RegCreateKeyExW(HKEY_CURRENT_USER, path.c_str(), 0, nullptr, 0, KEY_ALL_ACCESS, nullptr, &key, nullptr) == ERROR_SUCCESS ? key : nullptr;
-}
 // Symbol: ?GetDataRecoveryHandler@CWinApp@@UEAAPEAVCDataRecoveryHandler@@XZ
-extern "C" void* MS_ABI impl__GetDataRecoveryHandler_CWinApp__UEAAPEAVCDataRecoveryHandler__XZ(CWinApp* pThis) {
-    // Retail 0x1cd0d0: real application member, initialized at most once.
-    static BOOL attempted=FALSE;
-    auto*& handler=*reinterpret_cast<void**>(reinterpret_cast<BYTE*>(pThis)+0x120);
-    if((openmfc::ole_dialog_abi::Call<56,BOOL>(pThis) || openmfc::ole_dialog_abi::Call<57,BOOL>(pThis)) && !attempted && !handler) {
-        DWORD flags=*reinterpret_cast<DWORD*>(reinterpret_cast<BYTE*>(pThis)+0x14c);
-        int interval=*reinterpret_cast<int*>(reinterpret_cast<BYTE*>(pThis)+0x150);
-        handler=impl___0CDataRecoveryHandler__QEAA_KH_Z(::operator new(0x188),flags,interval);
-        if(!openmfc::ole_dialog_abi::Call<5,BOOL>(handler)) {
-            openmfc::ole_dialog_abi::Call<1,void*>(handler,1u);handler=nullptr;
-        }
-    }
-    attempted=TRUE;
-    return handler;
+extern "C" CDataRecoveryHandler* MS_ABI impl__GetDataRecoveryHandler_CWinApp__UEAAPEAVCDataRecoveryHandler__XZ(CWinApp* pThis) {
+    if (!pThis) return nullptr;
+    // The restart policy is sampled once, including a disabled policy.
+    static bool checked = false;
+    if (checked) return pThis->m_pDataRecoveryHandler;
+    checked = true;
+    if (pThis->m_pDataRecoveryHandler) return pThis->m_pDataRecoveryHandler;
+    const auto supportsRestart = Callback(pThis, 0x1c0,
+        +[](CWinApp* app) -> BOOL { return app->m_dwRestartManagerSupportFlags & 1; });
+    const auto supportsRecovery = Callback(pThis, 0x1c8,
+        +[](CWinApp* app) -> BOOL { return app->m_dwRestartManagerSupportFlags & 2; });
+    if (!supportsRestart(pThis) && !supportsRecovery(pThis)) return nullptr;
+    pThis->m_pDataRecoveryHandler = recovery::Create(pThis->m_dwRestartManagerSupportFlags, pThis->m_nAutosaveInterval);
+    return pThis->m_pDataRecoveryHandler;
 }
+CDataRecoveryHandler* recovery::Current(CWinApp* app) {
+    return app ? Callback(app, 0x208, impl__GetDataRecoveryHandler_CWinApp__UEAAPEAVCDataRecoveryHandler__XZ)(app)
+               : nullptr;
+}
+
+namespace {
+template<class Interface>
+Interface* AcquireTaskbarList(CWinApp& app, IUnknown*& cache) {
+    if (!app.m_bIsWindows7 || !app.m_bTaskbarInteractionEnabled) return nullptr;
+    if (!cache) {
+        if (!app.m_bComInitialized) {
+            if (FAILED(::CoInitialize(nullptr))) return nullptr;
+            app.m_bComInitialized = TRUE;
+        }
+        ::CoCreateInstance(CLSID_TaskbarList, nullptr, CLSCTX_INPROC_SERVER, __uuidof(Interface),
+                           reinterpret_cast<void**>(&cache));
+    }
+    return static_cast<Interface*>(cache);
+}
+}
+
 // Symbol: ?GetITaskbarList@CWinApp@@QEAAPEAUITaskbarList@@XZ
 extern "C" ITaskbarList* MS_ABI impl__GetITaskbarList_CWinApp__QEAAPEAUITaskbarList__XZ(CWinApp* pThis) {
-    if (!pThis) return nullptr;
-    AppRuntimeState& state = g_appRuntimeStates[pThis];
-    if (!state.taskbarEnabled) return nullptr;
-    if (!state.taskbarList) {
-        ::CoCreateInstance(CLSID_TaskbarList, nullptr, CLSCTX_INPROC_SERVER, IID_ITaskbarList, reinterpret_cast<void**>(&state.taskbarList));
-        if (state.taskbarList) state.taskbarList->HrInit();
-    }
-    return state.taskbarList;
+    return pThis ? AcquireTaskbarList<ITaskbarList>(*pThis, pThis->m_pTaskbarList) : nullptr;
 }
 // Symbol: ?GetITaskbarList3@CWinApp@@QEAAPEAUITaskbarList3@@XZ
 extern "C" ITaskbarList3* MS_ABI impl__GetITaskbarList3_CWinApp__QEAAPEAUITaskbarList3__XZ(CWinApp* pThis) {
-    if (!pThis) return nullptr;
-    AppRuntimeState& state = g_appRuntimeStates[pThis];
-    if (!state.taskbarEnabled) return nullptr;
-    if (!state.taskbarList3) {
-        ::CoCreateInstance(CLSID_TaskbarList, nullptr, CLSCTX_INPROC_SERVER, IID_ITaskbarList3, reinterpret_cast<void**>(&state.taskbarList3));
-        if (state.taskbarList3) state.taskbarList3->HrInit();
-    }
-    return state.taskbarList3;
-}
-// Symbol: ?ReleaseTaskBarRefs@CWinApp@@QEAAXXZ
-extern "C" void MS_ABI impl__ReleaseTaskBarRefs_CWinApp__QEAAXXZ(CWinApp* pThis) {
-    if (!pThis) return;
-    AppRuntimeState& state = g_appRuntimeStates[pThis];
-    if (state.taskbarList3) state.taskbarList3->Release();
-    if (state.taskbarList) state.taskbarList->Release();
-    state.taskbarList3 = nullptr;
-    state.taskbarList = nullptr;
+    return pThis ? AcquireTaskbarList<ITaskbarList3>(*pThis, pThis->m_pTaskbarList3) : nullptr;
 }
 // Symbol: ?GetPrinterDeviceDefaults@CWinApp@@QEAAHPEAUtagPDW@@@Z
 extern "C" int MS_ABI impl__GetPrinterDeviceDefaults_CWinApp__QEAAHPEAUtagPDW___Z(CWinApp* pThis, PRINTDLGW* pd) {
@@ -401,16 +458,11 @@ extern "C" void MS_ABI impl__InitLibId_CWinApp__UEAAXXZ(CWinApp* pThis) {
 }
 // Symbol: ?IsTaskbarInteractionEnabled@CWinApp@@UEAAHXZ
 extern "C" int MS_ABI impl__IsTaskbarInteractionEnabled_CWinApp__UEAAHXZ(CWinApp* pThis) {
-    return pThis && g_appRuntimeStates[pThis].taskbarEnabled ? TRUE : FALSE;
+    return pThis && pThis->m_bIsWindows7 && pThis->m_bTaskbarInteractionEnabled;
 }
 // Symbol: ?IsWindows7@CWinApp@@QEAAHXZ
-extern "C" int MS_ABI impl__IsWindows7_CWinApp__QEAAHXZ(CWinApp*) {
-    OSVERSIONINFOEXW version{};
-    version.dwOSVersionInfoSize = sizeof(version);
-    if (::GetVersionExW(reinterpret_cast<LPOSVERSIONINFOW>(&version))) {
-        return version.dwMajorVersion == 6 && version.dwMinorVersion == 1 ? TRUE : FALSE;
-    }
-    return FALSE;
+extern "C" int MS_ABI impl__IsWindows7_CWinApp__QEAAHXZ(CWinApp* pThis) {
+    return pThis && pThis->m_bIsWindows7;
 }
 // Symbol: ?LoadAppLangResourceDLL@CWinApp@@UEAAPEAUHINSTANCE__@@XZ
 extern "C" HINSTANCE MS_ABI impl__LoadAppLangResourceDLL_CWinApp__UEAAPEAUHINSTANCE____XZ(CWinApp*) {
@@ -469,7 +521,18 @@ extern "C" void MS_ABI impl__OnHelpUsing_CWinApp__IEAAXXZ(CWinApp* pThis) {
 }
 // Symbol: ?OnIdle@CWinApp@@UEAAHJ@Z
 extern "C" int MS_ABI impl__OnIdle_CWinApp__UEAAHJ_Z(CWinApp* pThis, long count) {
-    return pThis ? pThis->CWinThread::OnIdle(count) : FALSE;
+    if (!pThis) return FALSE;
+    if (count <= 1) pThis->CWinThread::OnIdle(count);
+    if (count <= 0) {
+        auto* position = impl__GetFirstDocTemplatePosition_CWinApp__QEBAPEAU__POSITION__XZ(pThis);
+        while (position) {
+            auto* docTemplate = impl__GetNextDocTemplate_CWinApp__QEBAPEAVCDocTemplate__AEAPEAU__POSITION___Z(
+                pThis, &position);
+            if (docTemplate) docTemplate->OnIdle();
+        }
+        if (auto* handler = recovery::Current(pThis)) recovery::SetSaveOnIdle(handler, FALSE);
+    }
+    return count < 1;
 }
 // Symbol: ?ProcessWndProcException@CWinApp@@UEAA_JPEAVCException@@PEBUtagMSG@@@Z
 extern "C" intptr_t MS_ABI impl__ProcessWndProcException_CWinApp__UEAA_JPEAVCException__PEBUtagMSG___Z(
@@ -483,9 +546,7 @@ extern "C" intptr_t MS_ABI impl__ProcessWndProcException_CWinApp__UEAA_JPEAVCExc
 }
 // Symbol: ?Register@CWinApp@@UEAAHXZ
 extern "C" int MS_ABI impl__Register_CWinApp__UEAAHXZ(CWinApp* pThis) {
-    if (!pThis) return FALSE;
-    g_appRuntimeStates[pThis].shellOpenEnabled = true;
-    impl__LoadSysPolicies_CWinApp__UEAAHXZ(pThis);
+    // The base registration hook (mfc140u RVA 0x3a60) succeeds unconditionally.
     return TRUE;
 }
 // Symbol: ?RegisterShellFileTypes@CWinApp@@IEAAXH@Z
@@ -494,40 +555,47 @@ extern "C" void MS_ABI impl__RegisterShellFileTypes_CWinApp__IEAAXH_Z(CWinApp* p
 }
 // Symbol: ?RegisterWithRestartManager@CWinApp@@UEAAJPEB_WKP6AKPEAX@Z1KK@Z
 extern "C" long MS_ABI impl__RegisterWithRestartManager_CWinApp__UEAAJPEB_WKP6AKPEAX_Z1KK_Z(
-    CWinApp*, const wchar_t* restartIdentifier, unsigned long flags, DWORD (WINAPI*)(void*), void*, unsigned long, unsigned long) {
-    return ::RegisterApplicationRestart(restartIdentifier ? restartIdentifier : L"", flags);
+    CWinApp*, LPCWSTR command, DWORD flags, APPLICATION_RECOVERY_CALLBACK callback,
+    LPVOID context, DWORD interval, DWORD callbackFlags) {
+    const auto hr = ::RegisterApplicationRestart(command, flags);
+    if (hr != S_OK || !callback) return hr;
+    return ::RegisterApplicationRecoveryCallback(callback, context, interval, callbackFlags);
 }
 // Symbol: ?RestartInstance@CWinApp@@UEAAHXZ
 extern "C" int MS_ABI impl__RestartInstance_CWinApp__UEAAHXZ(CWinApp* pThis) {
-    if (!pThis) return FALSE;
-    auto& state = g_appRuntimeStates[pThis];
-    return state.automated || state.embedded || !state.appId.empty() ? TRUE : FALSE;
+    auto* handler = recovery::Current(pThis);
+    return handler && recovery::Restart(handler);
 }
+namespace {
+BOOL ConsumeOleSwitch(CWinApp* app, LPCWSTR option) {
+    if (!app || !app->m_lpCmdLine) return FALSE;
+    const auto length = std::wcslen(option);
+    for (auto* p = app->m_lpCmdLine; *p; ++p) {
+        if ((*p != L'/' && *p != L'-') || std::wcsncmp(p + 1, option, length)) continue;
+        const auto* rest = p + length + 1;
+        std::wmemmove(p, rest, std::wcslen(rest) + 1);
+        impl__AfxGetModuleState__YAPEAVAFX_MODULE_STATE__XZ()->m_bUserCtrl = FALSE;
+        return TRUE;
+    }
+    return FALSE;
+}
+}
+
 // Symbol: ?RunAutomated@CWinApp@@QEAAHXZ
 extern "C" int MS_ABI impl__RunAutomated_CWinApp__QEAAHXZ(CWinApp* pThis) {
-    if (!pThis) return FALSE;
-    std::wstring cmd = LowerWide(WideValue(pThis->m_lpCmdLine));
-    bool automated = cmd.find(L"/automation") != std::wstring::npos || cmd.find(L"-automation") != std::wstring::npos;
-    g_appRuntimeStates[pThis].automated = automated;
-    return automated ? TRUE : FALSE;
+    return ConsumeOleSwitch(pThis, L"Automation");
 }
 // Symbol: ?RunEmbedded@CWinApp@@QEAAHXZ
 extern "C" int MS_ABI impl__RunEmbedded_CWinApp__QEAAHXZ(CWinApp* pThis) {
-    if (!pThis) return FALSE;
-    std::wstring cmd = LowerWide(WideValue(pThis->m_lpCmdLine));
-    bool embedded = cmd.find(L"/embedding") != std::wstring::npos || cmd.find(L"-embedding") != std::wstring::npos;
-    g_appRuntimeStates[pThis].embedded = embedded;
-    return embedded ? TRUE : FALSE;
+    return ConsumeOleSwitch(pThis, L"Embedding");
 }
 // Symbol: ?SaveStdProfileSettings@CWinApp@@IEAAXXZ
 extern "C" void MS_ABI impl__SaveStdProfileSettings_CWinApp__IEAAXXZ(CWinApp* pThis) {
     if (!pThis) return;
-    auto& state = g_appRuntimeStates[pThis];
-    if (state.maxRecent == 0) state.maxRecent = 4;
-    impl__WriteProfileInt_CWinApp__UEAAHPEB_W0H_Z(pThis, L"Settings", L"MaxRecentDocs", static_cast<int>(state.maxRecent));
-    for (unsigned int i = 0; i < state.maxRecent && i < state.recentEntries.size(); ++i) {
-        std::wstring key = L"RecentFile" + std::to_wstring(i + 1);
-        impl__WriteProfileStringW_CWinApp__UEAAHPEB_W00_Z(pThis, L"Settings", key.c_str(), state.recentEntries[i].c_str());
+    if (pThis->m_pRecentFileList) pThis->m_pRecentFileList->WriteList();
+    if (pThis->m_nNumPreviewPages) {
+        const auto write = openmfc::detail::sdk::Callback(pThis, 0x110, impl__WriteProfileInt_CWinApp__UEAAHPEB_W0H_Z);
+        write(pThis, L"Settings", L"PreviewPages", pThis->m_nNumPreviewPages);
     }
 }
 // Symbol: ?SelectPrinter@CWinApp@@QEAAXPEAX0H@Z
@@ -537,34 +605,87 @@ extern "C" void MS_ABI impl__SelectPrinter_CWinApp__QEAAXPEAX0H_Z(CWinApp* pThis
     state.printerDevNames = static_cast<HGLOBAL>(devNames);
     state.printerDevMode = static_cast<HGLOBAL>(devMode);
 }
+extern "C" const wchar_t* OpenMfcCurrentAppID() {
+    auto* app = AfxGetApp();
+    return app ? app->m_pszAppID : nullptr;
+}
 // Symbol: ?SetAppID@CWinApp@@IEAAXPEB_W@Z
 extern "C" void MS_ABI impl__SetAppID_CWinApp__IEAAXPEB_W_Z(CWinApp* pThis, const wchar_t* appId) {
-    if (pThis) g_appRuntimeStates[pThis].appId = WideValue(appId);
+    if (!pThis) return;
+    if (auto* shell = ::GetModuleHandleW(L"shell32.dll")) {
+        using SetID = HRESULT (WINAPI*)(PCWSTR);
+        auto set = reinterpret_cast<SetID>(::GetProcAddress(shell, "SetCurrentProcessExplicitAppUserModelID"));
+        if (set) {
+            pThis->m_pszAppID = appId;
+            set(appId);
+        }
+    }
 }
+namespace {
+wchar_t* DuplicateAppName(LPCWSTR value) {
+    auto* copy = ::_wcsdup(value);
+    if (!copy) AfxThrowMemoryException();
+    return copy;
+}
+}
+
 // Symbol: ?SetCurrentHandles@CWinApp@@QEAAXXZ
 extern "C" void MS_ABI impl__SetCurrentHandles_CWinApp__QEAAXXZ(CWinApp* pThis) {
     if (!pThis) return;
-    pThis->m_hInstance = AfxGetInstanceHandle();
-    pThis->m_nThreadID = ::GetCurrentThreadId();
-    pThis->m_hThread = ::GetCurrentThread();
+    auto* module = pThis->m_pModuleState;
+    if (!module) AfxThrowInvalidArgException();
+    module->m_hCurrentInstanceHandle = pThis->m_hInstance;
+    module->m_hCurrentResourceHandle = pThis->m_hInstance;
+
+    wchar_t file[MAX_PATH];
+    const DWORD n = ::GetModuleFileNameW(pThis->m_hInstance, file, MAX_PATH);
+    if (!n || n == MAX_PATH) AfxThrowInvalidArgException();
+    auto* leaf = std::wcsrchr(file, L'\\');
+    leaf = leaf ? leaf + 1 : file;
+    if (auto* extension = std::wcsrchr(leaf, L'.')) *extension = 0;
+    if (!pThis->m_pszExeName) pThis->m_pszExeName = DuplicateAppName(leaf);
+
+    wchar_t text[256];
+    if (!pThis->m_pszAppName) {
+        const auto* name = impl__AfxLoadString__YAHIPEA_WI_Z(0xe000, text, 256) ? text : pThis->m_pszExeName;
+        pThis->m_pszAppName = DuplicateAppName(name);
+    }
+    if (!pThis->m_pszAppID) {
+        auto& id = g_appRuntimeStates[pThis].appId;
+        if (impl__AfxLoadString__YAHIPEA_WI_Z(0xe006, text, 256)) id = text;
+        pThis->m_pszAppID = id.c_str();
+    }
+    module->m_lpszCurrentAppName = pThis->m_pszAppName;
+    if (!pThis->m_pszHelpFilePath) {
+        const auto path = std::wstring(file) + (pThis->m_eHelpType == 1 ? L".CHM" : L".HLP");
+        pThis->m_pszHelpFilePath = DuplicateAppName(path.c_str());
+    }
+    if (!pThis->m_pszProfileName) {
+        const auto path = std::wstring(leaf) + L".INI";
+        pThis->m_pszProfileName = DuplicateAppName(path.c_str());
+    }
 }
 // Symbol: ?SetRegistryKey@CWinApp@@IEAAXPEB_W@Z
 extern "C" void MS_ABI impl__SetRegistryKey_CWinApp__IEAAXPEB_W_Z(CWinApp* pThis, const wchar_t* key) {
-    // Retail 0x1cf7d0 owns copies of both strings in the native fields.
+    if (!pThis) return;
+    if (!key) AfxThrowInvalidArgException();
+    if (!pThis->m_pszAppName) impl__SetCurrentHandles_CWinApp__QEAAXXZ(pThis);
+    auto* registry = DuplicateAppName(key);
+    auto* profile = ::_wcsdup(pThis->m_pszAppName);
+    if (!profile) {
+        std::free(registry);
+        AfxThrowMemoryException();
+    }
     std::free(const_cast<wchar_t*>(pThis->m_pszRegistryKey));
-    pThis->m_pszRegistryKey = ::_wcsdup(key);
     std::free(const_cast<wchar_t*>(pThis->m_pszProfileName));
-    pThis->m_pszProfileName = ::_wcsdup(pThis->m_pszAppName);
-    g_appRuntimeStates[pThis].registryRoot = std::wstring(L"Software\\") + key;
+    pThis->m_pszRegistryKey = registry;
+    pThis->m_pszProfileName = profile;
 }
-extern "C" int MS_ABI impl__AfxLoadString__YAHIPEA_WI_Z(UINT, wchar_t*, UINT);
-
 // Symbol: ?SetRegistryKey@CWinApp@@IEAAXI@Z
 extern "C" void MS_ABI impl__SetRegistryKey_CWinApp__IEAAXI_Z(CWinApp* pThis, unsigned int id) {
-    // Retail 0x1cf830 loads into a 256-character buffer and delegates.
-    wchar_t buffer[256];
-    impl__AfxLoadString__YAHIPEA_WI_Z(id, buffer, 256);
-    impl__SetRegistryKey_CWinApp__IEAAXPEB_W_Z(pThis, buffer);
+    wchar_t name[256]{};
+    impl__AfxLoadString__YAHIPEA_WI_Z(id, name, 256);
+    impl__SetRegistryKey_CWinApp__IEAAXPEB_W_Z(pThis, name);
 }
 // Symbol: ?Unregister@CWinApp@@UEAAHXZ
 extern "C" int MS_ABI impl__Unregister_CWinApp__UEAAHXZ(CWinApp* pThis) {
@@ -614,10 +735,16 @@ extern "C" void MS_ABI impl__WinHelpW_CWinApp__UEAAX_KI_Z(CWinApp* pThis, unsign
 }
 // Symbol: ?ApplicationRecoveryCallback@CWinApp@@UEAAKPEAX@Z
 extern "C" unsigned long MS_ABI impl__ApplicationRecoveryCallback_CWinApp__UEAAKPEAX_Z(CWinApp* pThis, void* pContext) {
-    if (!pThis) return 1;
-    (void)pContext;
-    impl__SaveAllModified_CWinApp__UEAAHXZ(pThis);
+    BOOL cancelled = FALSE;
+    if (SUCCEEDED(::ApplicationRecoveryInProgress(&cancelled)) && !cancelled) {
+        auto* handler = recovery::Current(pThis);
+        ::ApplicationRecoveryFinished(!handler || recovery::SaveDocuments(handler));
+    }
     return 0;
+}
+
+BOOL CWinApp::OnIdle(LONG count) {
+    return impl__OnIdle_CWinApp__UEAAHJ_Z(this, count);
 }
 
 int CWinApp::InitApplication() {
@@ -627,6 +754,15 @@ BOOL CWinApp::InitInstance() {
     return TRUE;
 }
 int CWinApp::ExitInstance() {
+    const auto* info = ActiveCommand(this);
+    if (!m_pModuleState->m_bDLL && (!info || (info->m_nShellCommand != CCommandLineInfo::AppRegister &&
+            info->m_nShellCommand != CCommandLineInfo::AppUnregister)))
+        impl__SaveStdProfileSettings_CWinApp__IEAAXXZ(this);
+    if (m_lpfnDaoTerm) m_lpfnDaoTerm();
+    if (m_hLangResourceDLL) {
+        ::FreeLibrary(m_hLangResourceDLL);
+        m_hLangResourceDLL = nullptr;
+    }
     return CWinThread::ExitInstance();
 }
 int CWinApp::Run() {

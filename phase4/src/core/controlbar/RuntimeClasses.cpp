@@ -28,10 +28,6 @@ CONTROLBAR_KEYFRAME_DESC(CDockBar, 400, 0xFFFF, &CControlBar::classCControlBar);
 CONTROLBAR_KEYFRAME_DESC(COleResizeBar, 408, 0xFFFF, &CControlBar::classCControlBar);
 CONTROLBAR_KEYFRAME_DESC(CReBar, 336, 0xFFFF, &CControlBar::classCControlBar);
 CONTROLBAR_KEYFRAME_DESC(CStatusBar, 336, 0xFFFF, &CControlBar::classCControlBar);
-CONTROLBAR_KEYFRAME_DESC(CBaseKeyFrame, 24, 0xFFFF, &CObject::classCObject);
-CONTROLBAR_KEYFRAME_DESC(CKeyFrame, 48, 0xFFFF, &classCBaseKeyFrame);
-CONTROLBAR_KEYFRAME_DESC(CPreviewView, 536, 0xFFFF, &CScrollView::classCScrollView);
-CONTROLBAR_KEYFRAME_DESC(CPreviewViewEx, 5536, 0xFFFF, &classCPreviewView);
 #undef CONTROLBAR_KEYFRAME_DESC
 
 #define CONTROLBAR_KEYFRAME_GETTERS(Cls, GetThisSym, GetRtSym) \
@@ -102,8 +98,6 @@ CONTROLBAR_KEYFRAME_DESC(CPreviewViewEx, 5536, 0xFFFF, &classCPreviewView);
     CRuntimeClass class##Cls = { #Cls, (Size), (Schema), nullptr, &_openmfc_gb_##Cls, nullptr, nullptr }
 
 // CBaseTabbedPane before CTabbedPane so the latter can take its address.
-DT_DESC(CDockingPanesRow,     112,  0xFFFF,     &CObject::classCObject);          // DECLARE_DYNAMIC
-DT_DESC(CDockablePaneAdapter, 1280, 0x80000002, &CDockablePane::classCDockablePane); // DECLARE_SERIAL
 DT_DESC(CBaseTabbedPane,      1304, 0xFFFF,     &CDockablePane::classCDockablePane); // DECLARE_DYNAMIC
 DT_DESC(CTabbedPane,          1304, 0x80000002, &classCBaseTabbedPane);           // DECLARE_SERIAL
 #undef DT_DESC

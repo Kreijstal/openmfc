@@ -4,40 +4,42 @@
 #define OPENMFC_APPCORE_IMPL
 
 #include "detail/CMFCTasksPaneTaskGroupSupport.h"
-#include "detail/RetailControlVftables.h"
 #include "detail/ManualSmallStubImplementationsSupport.h"
 #include "detail/MfccoreSupport.h"
 
-extern "C" void MS_ABI impl__ClientToScreen_CWnd__QEBAXPEAUtagRECT___Z(const CWnd*, RECT*);
+#include <oleacc.h>
+
 // Symbol: ?SetACCData@CMFCTasksPaneTaskGroup@@UEAAHPEAVCWnd@@AEAVCAccessibilityData@@@Z
 extern "C" int MS_ABI impl__SetACCData_CMFCTasksPaneTaskGroup__UEAAHPEAVCWnd__AEAVCAccessibilityData___Z(
     void* pThis, void* pWindow, void* pData) {
     if (!pThis || !pData) return FALSE;
-    auto* self = static_cast<CMFCTasksPaneTaskGroup*>(pThis);
+    auto* self = static_cast<S_Cmfctaskspanetaskgroup*>(pThis);
     auto& data = *static_cast<CAccessibilityData*>(pData);
-    // Retail 0x1433b0: Clear, populate the strings/role, then convert the cached rectangle.
     data = CAccessibilityData();
-    data.m_strAccName = self->m_strName;
-    data.m_nAccRole = 20;
+    if (self->m_strName) data.m_strAccName = static_cast<LPCWSTR>(self->m_strName);
+    data.m_nAccRole = ROLE_SYSTEM_GROUPING;
+    data.m_bAccState = 0;
     data.m_nAccHit = 1;
-    data.m_rectAccLocation = self->m_rect;
+    RECT rect = self->m_rect;
     if (pWindow) {
-        impl__ClientToScreen_CWnd__QEBAXPEAUtagRECT___Z(static_cast<CWnd*>(pWindow), reinterpret_cast<RECT*>(&data.m_rectAccLocation));
+        auto* window = static_cast<CWnd*>(pWindow);
+        ::MapWindowPoints(window->m_hWnd, nullptr, reinterpret_cast<POINT*>(&rect), 2);
     }
+    data.m_rectAccLocation = CRect(rect);
     return TRUE;
 }
-CMFCTasksPaneTaskGroup::CMFCTasksPaneTaskGroup()
-    : m_pPage(nullptr), m_bIsBottom(FALSE), m_bIsSpecial(FALSE), m_bIsCollapsed(FALSE),
-      m_rect(0, 0, 0, 0), m_rectGroup(0, 0, 0, 0), m_sizeIcon(0, 0), m_hIcon(nullptr),
-      m_clrText(COLORREF(-1)), m_clrTextHot(COLORREF(-1)) {
-    InstallControlVft(this, g_retailVft_CMFCTasksPaneTaskGroup);
-}
-CMFCTasksPaneTaskGroup::~CMFCTasksPaneTaskGroup() {
-    InstallControlVft(this, g_retailVft_CMFCTasksPaneTaskGroup);
-    while (!m_lstTasks.IsEmpty()) {
-        CObject* task = m_lstTasks.RemoveHead();
-        if (task) reinterpret_cast<void* (MS_ABI*)(void*, unsigned)>((*reinterpret_cast<void***>(task))[1])(task, 1);
-    }
-    m_pPage = nullptr;
-}
-extern "C" void MS_ABI openmfcDestroy_CMFCTasksPaneTaskGroup(void* p) { static_cast<CMFCTasksPaneTaskGroup*>(p)->CMFCTasksPaneTaskGroup::~CMFCTasksPaneTaskGroup(); }
+CMFCTasksPaneTaskGroup::CMFCTasksPaneTaskGroup() { memset(_pad, 0, sizeof(_pad)); }
+CMFCTasksPaneTaskGroup::~CMFCTasksPaneTaskGroup() {}
+
+// CMFCTasksPaneTaskGroup's MSVC-layout vtable: defined here, next to the
+// implementations it points at.
+namespace openmfc { namespace detail { namespace cmfctaskspanetaskgroup {
+extern void* const g_CMFCTasksPaneTaskGroup_vtbl[6] = {
+    (void*)&vslot_GetRuntimeClass_Cmfctaskspanetaskgroup,   // 0 CObject::GetRuntimeClass
+    (void*)&vdtor_Cmfctaskspanetaskgroup,                   // 1 CMFCTasksPaneTaskGroup::{dtor}
+    (void*)&vslot_Serialize_Cmfctaskspanetaskgroup,         // 2 CObject::Serialize
+    (void*)&vslot_AssertValid_Cmfctaskspanetaskgroup,       // 3 CObject::AssertValid
+    (void*)&vslot_Dump_Cmfctaskspanetaskgroup,              // 4 CObject::Dump
+    (void*)&impl__SetACCData_CMFCTasksPaneTaskGroup__UEAAHPEAVCWnd__AEAVCAccessibilityData___Z, // 5 SetACCData
+};
+} } }

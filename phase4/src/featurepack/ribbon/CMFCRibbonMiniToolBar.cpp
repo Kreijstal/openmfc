@@ -1,180 +1,288 @@
-extern "C" void* impl___0CMFCRibbonPanelMenu__IEAA_XZ(void*);
-extern "C" void impl___1CMFCRibbonPanelMenu__UEAA_XZ(void*);
-// CMFCRibbonMiniToolBar — OpenMFC implementation.
-// Sources: manual_small_stub_implementations.cpp
+// Floating ribbon commands. The popup owns an embedded panel menu bar, whose
+// compact buttons are independent copies of the original ribbon commands.
+#define OPENMFC_APPCORE_IMPL
+#include "detail/MfccoreSupport.h"
+#include "detail/RibbonCategoryLayout.h"
+#include "detail/RibbonPanelPopup.h"
 
-#include "detail/ManualSmallStubImplementationsSupport.h"
-#include "detail/RibbonContainerSupport.h"
-
-#include <cstddef>
-#include <cstdint>
-
-
-
-extern "C" unsigned long MS_ABI impl__GetExStyle_CWnd__QEBAKXZ(const CWnd* pThis);
-extern "C" int MS_ABI impl__ModifyStyleEx_CWnd__QEAAHKKI_Z(CWnd*,unsigned long,unsigned long,unsigned int);
-extern "C" int MS_ABI impl__OnCreate_CMFCPopupMenu__IEAAHPEAUtagCREATESTRUCTW___Z(
-    void* pThis, CREATESTRUCTW* pCreateStruct);
+namespace rs = openmfc::ribbon_side;
 extern "C" void* impl__m_pCurrent_CMFCRibbonMiniToolBar__1PEAV1_EA;
-
-extern "C" void OpenMfcRibbonResetContextMenuCloseGuard();
-
-extern "C" void MS_ABI impl__OnTimer_CMFCPopupMenu__IEAAX_K_Z(void*, unsigned __int64);
-extern "C" CMFCRibbonBaseElement* MS_ABI impl__GetDroppedDown_CMFCRibbonPanel__QEBAPEAVCMFCRibbonBaseElement__XZ(const CMFCRibbonPanel*);
-extern "C" CMFCRibbonBaseElement* MS_ABI impl__GetPressed_CMFCRibbonPanel__QEBAPEAVCMFCRibbonBaseElement__XZ(const CMFCRibbonPanel*);
-extern "C" CMFCRibbonBaseElement* MS_ABI impl__FindByID_CMFCRibbonBar__QEBAPEAVCMFCRibbonBaseElement__IHH_Z(const CMFCRibbonBar*,UINT,int,int);
-extern "C" void MS_ABI impl__AddButtons_CMFCRibbonPanelMenuBar__IEAAXPEAVCMFCRibbonBar__AEBV__CArray_PEAVCMFCRibbonBaseElement__PEAV1___H_Z(void*,CMFCRibbonBar*,const void*,int);
+extern "C" CRuntimeClass* MS_ABI impl__GetThisClass_CMFCRibbonMiniToolBar__SAPEAUCRuntimeClass__XZ();
+extern "C" int MS_ABI impl__OnCreate_CMFCPopupMenu__IEAAHPEAUtagCREATESTRUCTW___Z(void*, CREATESTRUCTW*);
+extern "C" void MS_ABI impl__OnTimer_CMFCPopupMenu__IEAAX_K_Z(void*, UINT_PTR);
+extern "C" CMFCRibbonBaseElement* MS_ABI impl__FindByID_CMFCRibbonBar__QEBAPEAVCMFCRibbonBaseElement__IHH_Z(
+    const CMFCRibbonBar*, UINT, int, int);
+extern "C" void MS_ABI impl__AddButtons_CMFCRibbonPanelMenuBar__IEAAXPEAVCMFCRibbonBar__AEBV__CArray_PEAVCMFCRibbonBaseElement__PEAV1___H_Z(
+    void*, CMFCRibbonBar*, const void*, int);
+extern "C" CMFCRibbonBar* MS_ABI impl__GetTopLevelRibbonBar_CMFCRibbonPanelMenuBar__QEBAPEAVCMFCRibbonBar__XZ(const void*);
+extern "C" CMFCRibbonBaseElement* MS_ABI impl__GetDroppedDown_CMFCRibbonPanel__QEBAPEAVCMFCRibbonBaseElement__XZ(
+    const CMFCRibbonPanel*);
+extern "C" int MS_ABI impl__NotifyCommand_CMFCRibbonBaseElement__QEAAHH_Z(CMFCRibbonBaseElement*, int);
+extern "C" void MS_ABI impl__OnShowPopupMenu_CMFCRibbonButton__MEAAXXZ(CMFCRibbonButton*);
+extern "C" void MS_ABI impl__OnTimer_CMFCRibbonMiniToolBar__IEAAX_K_Z(void*, UINT_PTR);
 extern "C" int MS_ABI impl__UpdateTransparency_CMFCRibbonMiniToolBar__IEAAHXZ(void*);
-extern "C" int impl__m_nMinWidth_CMFCPopupMenu__1HA;
-extern "C" void* impl__m_pActivePopupMenu_CMFCPopupMenu__1PEAV1_EA;
+
 namespace {
-// Retail CMFCPopupMenu tail (layout.py CMFCPopupMenu).
-struct MiniPopupTail { unsigned char prefix[0x19c0]; HWND related; };
-static_assert(offsetof(MiniPopupTail,related)==0x19c0);
+constexpr UINT_PTR fadeTimer = 0xec06;
+constexpr wchar_t windowClass[] = L"OpenMFC.RibbonMiniToolBar";
+auto& current = impl__m_pCurrent_CMFCRibbonMiniToolBar__1PEAV1_EA;
+
+struct MiniToolBar final : rs::PanelPopup {
+    BOOL contextMenu = FALSE;
+    BYTE alpha = 0;
+    BOOL hovered = FALSE;
+    BOOL dropped = FALSE;
+
+    MiniToolBar() : PanelPopup(impl___0CMFCRibbonPanelMenuBar__IEAA_XZ) {
+        if (auto* previous = static_cast<MiniToolBar*>(current)) {
+            current = nullptr;
+            if (HWND hwnd = previous->GetSafeHwnd()) ::PostMessageW(hwnd, WM_CLOSE, 0, 0);
+        }
+        // CMFCRibbonPanelMenuBar::m_bIsFloaty
+        const BOOL active = TRUE;
+        std::memcpy(bar + 0x1438, &active, sizeof(active));
+    }
+    ~MiniToolBar() override {
+        if (auto hwnd = GetSafeHwnd()) ::DestroyWindow(hwnd);
+        if (current == this) current = nullptr;
+    }
+    CRuntimeClass* GetRuntimeClass() const override {
+        return impl__GetThisClass_CMFCRibbonMiniToolBar__SAPEAUCRuntimeClass__XZ();
+    }
+    CSize Layout(CDC& dc) {
+        auto* panel = Panel();
+        std::vector<CSize> sizes;
+        int height = 0;
+        for (int i = 0; i < panel->GetCount(); ++i) {
+            auto* item = panel->GetElement(i);
+            const auto size = rs::MeasureElement(item, &dc);
+            height = std::max(height, static_cast<int>(size.cy));
+            sizes.push_back(size);
+        }
+        int x = 3;
+        for (int i = 0; i < panel->GetCount(); ++i) {
+            auto* item = panel->GetElement(i);
+            rs::PlaceElement(item, &dc, RECT{x, 3, x + sizes[i].cx, 3 + height});
+            x += sizes[i].cx;
+        }
+        return CSize(x + 3, height + 6);
+    }
+    bool Show(int x, int y, bool withMenu);
+    static LRESULT CALLBACK WindowProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp);
+};
+static_assert(offsetof(MiniToolBar, contextMenu) == 0x2f60);
+static_assert(offsetof(MiniToolBar, alpha) == 0x2f64);
+static_assert(offsetof(MiniToolBar, hovered) == 0x2f68);
+static_assert(offsetof(MiniToolBar, dropped) == 0x2f6c);
+static_assert(sizeof(MiniToolBar) == 0x2f70);
+
+LRESULT CALLBACK MiniToolBar::WindowProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
+    auto* self = reinterpret_cast<MiniToolBar*>(::GetWindowLongPtrW(hwnd, GWLP_USERDATA));
+    if (msg == WM_NCCREATE) {
+        self = static_cast<MiniToolBar*>(reinterpret_cast<CREATESTRUCTW*>(lp)->lpCreateParams);
+        ::SetWindowLongPtrW(hwnd, GWLP_USERDATA, reinterpret_cast<LONG_PTR>(self));
+        self->Attach(hwnd);
+    }
+    if (!self) return ::DefWindowProcW(hwnd, msg, wp, lp);
+    auto* panel = self->Panel();
+    switch (msg) {
+    case WM_TIMER:
+        impl__OnTimer_CMFCRibbonMiniToolBar__IEAAX_K_Z(self, wp);
+        return 0;
+    case WM_PAINT: {
+        PAINTSTRUCT paint{};
+        CDC dc;
+        dc.m_hDC = ::BeginPaint(hwnd, &paint);
+        RECT client{};
+        ::GetClientRect(hwnd, &client);
+        ::FillRect(dc.m_hDC, &client, ::GetSysColorBrush(COLOR_MENU));
+        ::FrameRect(dc.m_hDC, &client, ::GetSysColorBrush(COLOR_3DSHADOW));
+        for (int i = 0; i < panel->GetCount(); ++i) rs::DrawElement(panel->GetElement(i), &dc);
+        dc.m_hDC = nullptr;
+        ::EndPaint(hwnd, &paint);
+        return 0;
+    }
+    case WM_MOUSEMOVE:
+    case WM_MOUSELEAVE:
+    case WM_LBUTTONDOWN:
+    case WM_LBUTTONUP: {
+        POINT pt{static_cast<short>(LOWORD(lp)), static_cast<short>(HIWORD(lp))};
+        if (msg == WM_MOUSEMOVE) {
+            TRACKMOUSEEVENT track{sizeof(track), TME_LEAVE, hwnd, 0};
+            ::TrackMouseEvent(&track);
+        }
+        if (msg == WM_LBUTTONDOWN) ::SetCapture(hwnd);
+        if (msg == WM_LBUTTONUP && ::GetCapture() == hwnd) ::ReleaseCapture();
+        for (int i = 0; i < panel->GetCount(); ++i) {
+            auto* item = panel->GetElement(i);
+            if (!item) continue;
+            auto& state = rs::State(item);
+            const bool hit = msg != WM_MOUSELEAVE && !state.bIsDisabled && ::PtInRect(&state.rect, pt);
+            state.bIsHighlighted = hit;
+            if (msg == WM_LBUTTONDOWN) state.bIsPressed = hit;
+            if (msg != WM_LBUTTONUP || !state.bIsPressed) continue;
+            state.bIsPressed = FALSE;
+            if (!hit) break;
+            if (!state.items.empty() && rs::IsKindOf(item, "CMFCRibbonButton")) {
+                impl__OnShowPopupMenu_CMFCRibbonButton__MEAAXXZ(static_cast<CMFCRibbonButton*>(item));
+            } else {
+                impl__NotifyCommand_CMFCRibbonBaseElement__QEAAHH_Z(item, TRUE);
+                ::PostMessageW(hwnd, WM_CLOSE, 0, 0);
+            }
+            break;
+        }
+        ::InvalidateRect(hwnd, nullptr, FALSE);
+        return 0;
+    }
+    case WM_NCDESTROY:
+        if (current == self) current = nullptr;
+        ::SetWindowLongPtrW(hwnd, GWLP_USERDATA, 0);
+        self->Detach();
+        break;
+    }
+    return ::DefWindowProcW(hwnd, msg, wp, lp);
 }
+
+bool MiniToolBar::Show(int x, int y, bool withMenu) {
+    auto* ribbon = impl__GetTopLevelRibbonBar_CMFCRibbonPanelMenuBar__QEBAPEAVCMFCRibbonBar__XZ(bar);
+    HWND owner = ribbon ? ribbon->GetSafeHwnd() : nullptr;
+    if (!owner || !::IsWindow(owner) || !Panel() || !Panel()->GetCount()) return false;
+    WNDCLASSW cls{};
+    cls.hInstance = ::GetModuleHandleW(nullptr);
+    cls.lpfnWndProc = WindowProc;
+    cls.lpszClassName = windowClass;
+    cls.hCursor = ::LoadCursorW(nullptr, IDC_ARROW);
+    if (!::RegisterClassW(&cls) && ::GetLastError() != ERROR_CLASS_ALREADY_EXISTS) return false;
+    if (auto window = GetSafeHwnd()) ::DestroyWindow(window);
+    CDC dc;
+    dc.m_hDC = ::GetDC(owner);
+    const auto size = Layout(dc);
+    ::ReleaseDC(owner, dc.m_hDC);
+    dc.m_hDC = nullptr;
+    contextMenu = withMenu;
+    hovered = dropped = FALSE;
+    alpha = 255;
+    y -= size.cy + (withMenu ? 15 : ::GetSystemMetrics(SM_CYCURSOR) / 2);
+    const DWORD style = WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE | (withMenu ? 0 : WS_EX_LAYERED);
+    auto hwnd = ::CreateWindowExW(style, windowClass, L"", WS_POPUP, x, y, size.cx, size.cy,
+                                  owner, nullptr, cls.hInstance, this);
+    if (!hwnd) return false;
+    current = this;
+    if (!withMenu) {
+        impl__UpdateTransparency_CMFCRibbonMiniToolBar__IEAAHXZ(this);
+        ::SetLayeredWindowAttributes(hwnd, 0, alpha, LWA_ALPHA);
+        ::SetTimer(hwnd, fadeTimer, 100, nullptr);
+    }
+    ::ShowWindow(hwnd, SW_SHOWNOACTIVATE);
+    return true;
+}
+} // namespace
 
 // Symbol: ??0CMFCRibbonMiniToolBar@@QEAA@XZ
-extern "C" void* MS_ABI impl___0CMFCRibbonMiniToolBar__QEAA_XZ(void* pThis) {
-    // Retail mfc140u RVA 0x110eb0.
-    impl___0CMFCRibbonPanelMenu__IEAA_XZ(pThis);
-    *static_cast<void* const**>(pThis)=g_retailVft_CMFCRibbonMiniToolBar;
-    if(auto* previous=static_cast<CWnd*>(impl__m_pCurrent_CMFCRibbonMiniToolBar__1PEAV1_EA)) {
-        ::SendMessageW(previous->m_hWnd,WM_CLOSE,0,0);
-        impl__m_pCurrent_CMFCRibbonMiniToolBar__1PEAV1_EA=nullptr;
-    }
-    auto* bar=static_cast<CMFCRibbonMiniToolBar*>(pThis);
-    bar->m_bContextMenuMode=FALSE;bar->m_nTransparency=0;bar->m_bWasHovered=bar->m_bWasDroppedDown=FALSE;
-    bar->m_wndRibbonBar.m_bIsFloaty=TRUE;
-    openmfc::ribbon::Field<BOOL>(bar,0x16a0)=TRUE;
-    return pThis;
+extern "C" void* MS_ABI impl___0CMFCRibbonMiniToolBar__QEAA_XZ(void* memory) {
+    return new (memory) MiniToolBar();
 }
+
 // Symbol: ??1CMFCRibbonMiniToolBar@@UEAA@XZ
-extern "C" void MS_ABI impl___1CMFCRibbonMiniToolBar__UEAA_XZ(void* pThis) {
-    // Retail mfc140u RVA 0x110f80.
-    *static_cast<void* const**>(pThis)=g_retailVft_CMFCRibbonMiniToolBar;
-    impl__m_pCurrent_CMFCRibbonMiniToolBar__1PEAV1_EA=nullptr;
-    if(static_cast<CMFCRibbonMiniToolBar*>(pThis)->m_bContextMenuMode)
-        OpenMfcRibbonResetContextMenuCloseGuard();
-    impl___1CMFCRibbonPanelMenu__UEAA_XZ(pThis);
+extern "C" void MS_ABI impl___1CMFCRibbonMiniToolBar__UEAA_XZ(MiniToolBar* self) {
+    if (self) self->~MiniToolBar();
 }
 
 // Symbol: ?CreateObject@CMFCRibbonMiniToolBar@@SAPEAVCObject@@XZ
-extern "C" void* MS_ABI impl__CreateObject_CMFCRibbonMiniToolBar__SAPEAVCObject__XZ() {
-    // Retail 0x110e60.
-    void* memory=::operator new(sizeof(CMFCRibbonMiniToolBar));
-    try { return impl___0CMFCRibbonMiniToolBar__QEAA_XZ(memory); } catch(...) { ::operator delete(memory);throw; }
+extern "C" CObject* MS_ABI impl__CreateObject_CMFCRibbonMiniToolBar__SAPEAVCObject__XZ() {
+    return new (std::nothrow) MiniToolBar();
 }
 
-// Retail RVA 0x111410 (mfc140u): when context-menu mode is off, tests extended-style
-// bit 22 and clears the DWORD at +0x1810 if set; it then always calls the base OnCreate.
-// A base failure of -1 is returned unchanged. On success it starts timer 0xec06 at
-// 100 ms on the HWND at +0x40 only outside context-menu mode, then returns 0. The
-// existing base thunk models the helper-failure path but not popup-bar construction.
-// The corresponding mfc140 ANSI body at RVA 0x1121a0 calls through IAT slot
-// 0x1802c5330, resolved by iat.py to USER32!SetTimer; the mfc140u body uses the
-// corresponding slot 0x1802c7308. Call ::SetTimer.
 // Symbol: ?OnCreate@CMFCRibbonMiniToolBar@@IEAAHPEAUtagCREATESTRUCTW@@@Z
 extern "C" int MS_ABI impl__OnCreate_CMFCRibbonMiniToolBar__IEAAHPEAUtagCREATESTRUCTW___Z(
-    void* pThis, CREATESTRUCTW* pCreateStruct) {
-    auto* layout = static_cast<CMFCRibbonMiniToolBar*>(pThis);
-    if (layout->m_bContextMenuMode == 0 &&
-        (impl__GetExStyle_CWnd__QEBAKXZ(static_cast<const CWnd*>(pThis)) & (1UL << 22)) != 0) {
-        *reinterpret_cast<int32_t*>(static_cast<unsigned char*>(pThis) + 0x1810) = 0;
+    MiniToolBar* self, CREATESTRUCTW* create) {
+    if (!self || !create) return -1;
+    auto hwnd = self->GetSafeHwnd();
+    if (!self->contextMenu && (::GetWindowLongPtrW(hwnd, GWL_EXSTYLE) & WS_EX_LAYOUTRTL)) {
+        const int border = 0;
+        std::memcpy(reinterpret_cast<BYTE*>(self) + 0x1810, &border, sizeof(border));
     }
-
-    const int baseResult = impl__OnCreate_CMFCPopupMenu__IEAAHPEAUtagCREATESTRUCTW___Z(
-        pThis, pCreateStruct);
-    if (baseResult == -1) return -1;
-
-    if (layout->m_bContextMenuMode == 0) {
-        ::SetTimer(layout->m_hWnd, 0xec06, 100, nullptr);
-    }
+    if (impl__OnCreate_CMFCPopupMenu__IEAAHPEAUtagCREATESTRUCTW___Z(self, create) == -1) return -1;
+    if (!self->contextMenu) ::SetTimer(hwnd, fadeTimer, 100, nullptr);
     return 0;
 }
 
-// Retail mfc140u RVA 0x111380.
 // Symbol: ?OnTimer@CMFCRibbonMiniToolBar@@IEAAX_K@Z
-extern "C" void MS_ABI impl__OnTimer_CMFCRibbonMiniToolBar__IEAAX_K_Z(void* pThis, unsigned __int64 id) {
-    impl__OnTimer_CMFCPopupMenu__IEAAX_K_Z(pThis,id);
-    if(id!=0xec06) return;
-    auto* bar=static_cast<CMFCRibbonMiniToolBar*>(pThis);
-    if(bar->m_bContextMenuMode) ::KillTimer(bar->m_hWnd,id);
-    else if(bar->m_wndRibbonBar.m_pPanel && impl__GetDroppedDown_CMFCRibbonPanel__QEBAPEAVCMFCRibbonBaseElement__XZ(bar->m_wndRibbonBar.m_pPanel)) bar->m_bWasDroppedDown=TRUE;
-    else if(impl__UpdateTransparency_CMFCRibbonMiniToolBar__IEAAHXZ(bar)) ::SetLayeredWindowAttributes(bar->m_hWnd,0,bar->m_nTransparency,LWA_ALPHA);
+extern "C" void MS_ABI impl__OnTimer_CMFCRibbonMiniToolBar__IEAAX_K_Z(void* object, UINT_PTR id) {
+    auto* self = static_cast<MiniToolBar*>(object);
+    if (!self) return;
+    impl__OnTimer_CMFCPopupMenu__IEAAX_K_Z(self, id);
+    if (id != fadeTimer) return;
+    const auto hwnd = self->GetSafeHwnd();
+    if (self->contextMenu) {
+        ::KillTimer(hwnd, id);
+    } else if (impl__GetDroppedDown_CMFCRibbonPanel__QEBAPEAVCMFCRibbonBaseElement__XZ(self->Panel())) {
+        self->dropped = TRUE;
+    } else if (impl__UpdateTransparency_CMFCRibbonMiniToolBar__IEAAHXZ(self)) {
+        ::SetLayeredWindowAttributes(hwnd, 0, self->alpha, LWA_ALPHA);
+    }
 }
 
-// Retail mfc140u RVA 0x110fc0.
 // Symbol: ?SetCommands@CMFCRibbonMiniToolBar@@QEAAXPEAVCMFCRibbonBar@@AEBV?$CList@II@@@Z
-extern "C" void MS_ABI impl__SetCommands_CMFCRibbonMiniToolBar__QEAAXPEAVCMFCRibbonBar__AEBV__CList_II___Z(void* pThis,void* pRibbonBar,const void* commands) {
-    auto* ribbon=static_cast<CMFCRibbonBar*>(pRibbonBar);
-    auto& list=*static_cast<const CList<UINT,UINT>*>(commands);
-    openmfc::ribbon::ElementArray elements;
-    for(auto pos=list.GetHeadPosition();pos.pNode;) {
-        UINT id=list.GetNext(pos);
-        if(id) if(auto* e=impl__FindByID_CMFCRibbonBar__QEBAPEAVCMFCRibbonBaseElement__IHH_Z(ribbon,id,FALSE,FALSE)) elements.Add(e);
+extern "C" void MS_ABI impl__SetCommands_CMFCRibbonMiniToolBar__QEAAXPEAVCMFCRibbonBar__AEBV__CList_II___Z(
+    MiniToolBar* self, CMFCRibbonBar* ribbon, const CUIntList& ids) {
+    if (!self || !ribbon) return;
+    RibbonElementArray items;
+    auto pos = ids.GetHeadPosition();
+    while (pos.pNode) {
+        const auto id = ids.GetNext(pos);
+        if (!id) continue;
+        if (auto* element = impl__FindByID_CMFCRibbonBar__QEBAPEAVCMFCRibbonBaseElement__IHH_Z(
+                ribbon, id, FALSE, FALSE))
+            items.Add(element);
     }
-    impl__AddButtons_CMFCRibbonPanelMenuBar__IEAAXPEAVCMFCRibbonBar__AEBV__CArray_PEAVCMFCRibbonBaseElement__PEAV1___H_Z(&static_cast<CMFCRibbonMiniToolBar*>(pThis)->m_wndRibbonBar,ribbon,&elements,TRUE);
+    impl__AddButtons_CMFCRibbonPanelMenuBar__IEAAXPEAVCMFCRibbonBar__AEBV__CArray_PEAVCMFCRibbonBaseElement__PEAV1___H_Z(
+        self->bar, ribbon, &items, TRUE);
 }
 
-// Retail mfc140u RVA 0x111090.
 // Symbol: ?Show@CMFCRibbonMiniToolBar@@QEAAHHH@Z
-extern "C" int MS_ABI impl__Show_CMFCRibbonMiniToolBar__QEAAHHH_Z(void* pThis,int x,int y) {
-    auto* bar=static_cast<CMFCRibbonMiniToolBar*>(pThis);
-    CSize size; openmfc::ribbon::Call<CSize*>(&bar->m_wndRibbonBar,0x558,&size,FALSE);
-    if(!openmfc::ribbon::Call<int>(bar,0x430,bar->m_wndRibbonBar.m_pRibbonBar,x,y-size.cy-::GetSystemMetrics(SM_CYCURSOR)/2,static_cast<HMENU>(nullptr),FALSE,FALSE)) return FALSE; // RVA 0x1110c4
-    impl__m_pCurrent_CMFCRibbonMiniToolBar__1PEAV1_EA=bar;
-    impl__ModifyStyleEx_CWnd__QEAAHKKI_Z(bar,0,WS_EX_LAYERED,0);
-    impl__UpdateTransparency_CMFCRibbonMiniToolBar__IEAAHXZ(bar);
-    ::SetLayeredWindowAttributes(bar->m_hWnd,0,bar->m_nTransparency,LWA_ALPHA);
-    return TRUE;
+extern "C" int MS_ABI impl__Show_CMFCRibbonMiniToolBar__QEAAHHH_Z(MiniToolBar* self, int x, int y) {
+    return self && self->Show(x, y, false);
 }
 
-// Retail mfc140u RVA 0x111170.
 // Symbol: ?ShowWithContextMenu@CMFCRibbonMiniToolBar@@QEAAHHHIPEAVCWnd@@@Z
-extern "C" int MS_ABI impl__ShowWithContextMenu_CMFCRibbonMiniToolBar__QEAAHHHIPEAVCWnd___Z(void* pThis,int x,int y,UINT resource,void* owner) {
-    auto* manager=openmfc::detail::g_pContextMenuManager;
-    if(!manager) return FALSE;
-    if(x==-1 || y==-1) return openmfc::ribbon::Call<int>(manager,0x30,resource,x,y,owner,FALSE,FALSE);
-    auto* bar=static_cast<CMFCRibbonMiniToolBar*>(pThis);
-    CSize size; openmfc::ribbon::Call<CSize*>(&bar->m_wndRibbonBar,0x558,&size,FALSE);
-    if(!openmfc::ribbon::Call<int>(bar,0x430,bar->m_wndRibbonBar.m_pRibbonBar,x,y-size.cy-15,static_cast<HMENU>(nullptr),FALSE,FALSE)) return FALSE;
-    impl__m_pCurrent_CMFCRibbonMiniToolBar__1PEAV1_EA=bar;
-    bar->m_bContextMenuMode=TRUE; manager->m_bDontCloseActiveMenu=TRUE;
-    impl__m_nMinWidth_CMFCPopupMenu__1HA=size.cx;
-    openmfc::ribbon::Call<int>(manager,0x30,resource,x,y,owner,FALSE,FALSE);
-    auto* popup=static_cast<CWnd*>(impl__m_pActivePopupMenu_CMFCPopupMenu__1PEAV1_EA);
-    impl__m_nMinWidth_CMFCPopupMenu__1HA=0;
-    if(popup) {
-        reinterpret_cast<MiniPopupTail*>(popup)->related=bar->m_hWnd;
-        RECT rect{}; ::GetWindowRect(popup->m_hWnd,&rect);
-        if(rect.top<y) {
-            int bottom=::GetSystemMetrics(SM_CYMAXIMIZED)-::GetSystemMetrics(SM_CYSCREEN);
-            bottom+=::GetSystemMetrics(SM_CYMAXIMIZED);
-            int top=rect.bottom+size.cy+15<bottom ? rect.bottom+15 : rect.top-size.cy-15;
-            ::SetWindowPos(bar->m_hWnd,nullptr,rect.left,top,-1,-1,SWP_NOACTIVATE|SWP_NOSIZE|SWP_NOZORDER);
+extern "C" int MS_ABI impl__ShowWithContextMenu_CMFCRibbonMiniToolBar__QEAAHHHIPEAVCWnd___Z(
+    MiniToolBar* self, int x, int y, UINT resource, CWnd* owner) {
+    if (!self || !owner) return FALSE;
+    auto* manager = CWinAppEx::m_pContextMenuManager;
+    if (!manager || !manager->GetMenuById(resource)) return FALSE;
+    const bool keyboard = x == -1 || y == -1;
+    if (!keyboard && !self->Show(x, y, true)) return FALSE;
+    if (manager->ShowPopupMenu(resource, x, y, owner, TRUE, FALSE)) return TRUE;
+    if (!keyboard) ::DestroyWindow(self->GetSafeHwnd());
+    return FALSE;
+}
+
+// Symbol: ?UpdateTransparency@CMFCRibbonMiniToolBar@@IEAAHXZ
+extern "C" int MS_ABI impl__UpdateTransparency_CMFCRibbonMiniToolBar__IEAAHXZ(void* object) {
+    auto* self = static_cast<MiniToolBar*>(object);
+    HWND hwnd = self ? self->GetSafeHwnd() : nullptr;
+    RECT rect{};
+    POINT pt{};
+    if (!hwnd || !::GetWindowRect(hwnd, &rect) || !::GetCursorPos(&pt)) return FALSE;
+    BYTE alpha = 255;
+    if (::PtInRect(&rect, pt)) {
+        self->hovered = TRUE;
+        self->dropped = FALSE;
+    } else if (!self->dropped &&
+               !impl__GetDroppedDown_CMFCRibbonPanel__QEBAPEAVCMFCRibbonBaseElement__XZ(self->Panel())) {
+        const LONG distance = std::max({rect.left - pt.x, pt.x - rect.right,
+                                        rect.top - pt.y, pt.y - rect.bottom});
+        // Once the pointer has entered the toolbar, allow a wider margin
+        // before closing it. The user can move away and then return.
+        if (distance > (self->hovered ? 176 : 44)) {
+            ::PostMessageW(hwnd, WM_CLOSE, 0, 0);
+            return FALSE;
         }
+        const int radius = self->hovered ? 66 : 22;
+        alpha = static_cast<BYTE>(std::max<LONG>(0, radius - distance) * 255 / radius);
     }
+    if (self->alpha == alpha) return FALSE;
+    self->alpha = alpha;
     return TRUE;
 }
-
-// Retail mfc140u RVA 0x111480.
-// Symbol: ?UpdateTransparency@CMFCRibbonMiniToolBar@@IEAAHXZ
-extern "C" int MS_ABI impl__UpdateTransparency_CMFCRibbonMiniToolBar__IEAAHXZ(void* pThis) {
-    auto* bar=static_cast<CMFCRibbonMiniToolBar*>(pThis);
-    RECT rect{}; POINT point{}; ::GetWindowRect(bar->m_hWnd,&rect); ::GetCursorPos(&point);
-    auto* panel=bar->m_wndRibbonBar.m_pPanel;
-    BYTE alpha=255;
-    if(!impl__GetDroppedDown_CMFCRibbonPanel__QEBAPEAVCMFCRibbonBaseElement__XZ(panel) && !panel->m_pHighlighted && !impl__GetPressed_CMFCRibbonPanel__QEBAPEAVCMFCRibbonBaseElement__XZ(panel)) {
-        if(::PtInRect(&rect,point)) { bar->m_bWasHovered=TRUE; bar->m_bWasDroppedDown=FALSE; }
-        else if(!bar->m_bWasDroppedDown) {
-            int dx=point.x<rect.left?rect.left-point.x:point.x>rect.right?point.x-rect.right:0;
-            int dy=point.y<rect.top?rect.top-point.y:point.y>rect.bottom?point.y-rect.bottom:0;
-            int distance=(std::max)(dx,dy), fade=bar->m_bWasHovered?66:22, close=bar->m_bWasHovered?176:44;
-            if(distance>close) { ::PostMessageW(bar->m_hWnd,WM_CLOSE,0,0); return FALSE; }
-            alpha=distance>=fade?0:static_cast<BYTE>(static_cast<int>((float(fade)-float(distance))/float(fade)*255.0f));
-        }
-    } else if(bar->m_bWasDroppedDown && ::PtInRect(&rect,point)) bar->m_bWasDroppedDown=FALSE;
-    if(alpha==bar->m_nTransparency) return FALSE;
-    bar->m_nTransparency=alpha; return TRUE;
-}
-

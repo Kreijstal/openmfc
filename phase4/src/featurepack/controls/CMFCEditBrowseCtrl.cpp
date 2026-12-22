@@ -1,4 +1,3 @@
-#include "openmfc/afxmfc.h"
 // CMFCEditBrowseCtrl — OpenMFC implementation.
 // Sources: manual_small_stub_implementations.cpp
 //
@@ -252,21 +251,8 @@ extern "C" int MS_ABI impl__OnDrawBrowseButton_CMFCVisualManagerWindows__UEAAHPE
 // it in the retail order.
 extern "C" int MS_ABI impl__BrowseForFolder_CShellManager__QEAAHAEAV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL__PEAVCWnd__PEB_W2IPEAH_Z(
     void* pThis, CString* pStrOutFolder, CWnd* pWndParent, const wchar_t* lpszInitialFolder, const wchar_t* lpszTitle, UINT ulFlags, int* piFolderImage);
-// core/dialog/CFileDialog.cpp, core/dialog/RuntimeClasses.cpp, detail/DlgcommonSupport.cpp.
-// GetPathName returns a CString by value; the retail call site (0x5ffcd inside
-// OnBrowse, 0x5fbc0) passes `this` in RCX and the hidden return slot in RDX,
-// but the OpenMFC definition (detail/DlgcommonSupport.cpp:77) takes
-// (CString* __ret, const CFileDialog* pThis) -- the reverse.  It is called
-// here exactly as it is defined, so the in-DLL call works; the export-ABI
-// defect is reported in headerRequests.
-extern "C" void* MS_ABI impl___0CFileDialog__QEAA_HPEB_W0K0PEAVCWnd__KH_Z(
-    void* p, int bOpenFileDialog, const wchar_t* lpszDefExt, const wchar_t* lpszFileName, unsigned long dwFlags,
-    const wchar_t* lpszFilter, CWnd* pParentWnd, unsigned long dwSize, int bVistaStyle);
-extern "C" intptr_t MS_ABI impl__DoModal_CFileDialog__UEAA_JXZ(CFileDialog* pThis);
-extern "C" void MS_ABI impl__GetPathName_CFileDialog__QEBA_AV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL__XZ(const CFileDialog* pThis, CString* __ret);
-extern "C" void MS_ABI impl___1CFileDialog__UEAA_XZ(CFileDialog* pThis);
 // featurepack/controls/CTagManager.cpp, featurepack/controls/CMFCControlContainer.cpp
-extern "C" void* MS_ABI impl___0CTagManager__QEAA_PEB_W_Z(void* self, const wchar_t* buffer);
+extern "C" void MS_ABI impl___0CTagManager__QEAA_PEB_W_Z(void* self, const wchar_t* buffer);
 extern "C" void MS_ABI impl___1CTagManager__UEAA_XZ(void* self);
 extern "C" int MS_ABI impl__ExcludeTag_CTagManager__QEAAHPEB_WAEAV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL__H_Z(void* self, const wchar_t* tag, CString* value, int trim);
 extern "C" int MS_ABI impl__UTF8ToString_CMFCControlContainer__SAHPEBDAEAV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL__H_Z(const char* pszUTF8, CString* pStrResult, int cbUTF8);
@@ -278,7 +264,25 @@ namespace {
 // ---------------------------------------------------------------------------
 enum BrowseMode { BrowseMode_None = 0, BrowseMode_Default = 1, BrowseMode_File = 2, BrowseMode_Folder = 3 };
 
-using S_CMFCEditBrowseCtrl = CMFCEditBrowseCtrl;
+struct S_CMFCEditBrowseCtrl {
+    unsigned char cedit[0xe8];              // CEdit base (== CWnd, 0xe8 bytes)
+    int      m_nBrowseButtonWidth;          // +0xe8
+    BOOL     m_bIsButtonPressed;            // +0xec
+    BOOL     m_bIsButtonHighlighted;        // +0xf0
+    BOOL     m_bIsButtonCaptured;           // +0xf4
+    BOOL     m_bDefaultImage;               // +0xf8
+    RECT     m_rectBtn;                     // +0xfc   CRect
+    SIZE     m_sizeImage;                   // +0x10c  CSize
+    int      pad_114;                       // +0x114  alignment hole (not written by retail)
+    CString  m_strDefFileExt;               // +0x118
+    CString  m_strFileFilter;               // +0x120
+    DWORD    m_dwFileDialogFlags;           // +0x128
+    int      pad_12c;                       // +0x12c  alignment hole (not written by retail)
+    CString  m_strBrowseFolderTitle;        // +0x130
+    UINT     m_ulBrowseFolderFlags;         // +0x138
+    int      m_Mode;                        // +0x13c  BrowseMode
+    unsigned char m_ImageBrowse[0x10];      // +0x140  CImageList {vptr, m_hImageList}
+};
 static_assert(sizeof(S_CMFCEditBrowseCtrl) == 0x150, "retail sizeof(CMFCEditBrowseCtrl) == 336");
 static_assert(sizeof(CWnd) == 0xe8, "OpenMFC's CWnd is 0xe8 bytes, the retail CEdit size");
 static_assert(sizeof(CEdit) == sizeof(CWnd), "OpenMFC's CEdit adds no members to CWnd");
@@ -324,7 +328,7 @@ static_assert((DT_CENTER | DT_VCENTER | DT_SINGLELINE) == 0x25, "the DrawText fo
 inline S_CMFCEditBrowseCtrl* L(void* p)  { return static_cast<S_CMFCEditBrowseCtrl*>(p); }
 inline CWnd*  W(void* p)                 { return static_cast<CWnd*>(p); }
 inline HWND   HWndOf(void* p)            { return W(p)->m_hWnd; }
-inline CImageList* Images(void* p)       { return &L(p)->m_ImageBrowse; }
+inline CImageList* Images(void* p)       { return reinterpret_cast<CImageList*>(L(p)->m_ImageBrowse); }
 
 // CPoint passed by value is an 8-byte aggregate in a register under MS_ABI.
 inline POINT PtFrom(long long v) { POINT pt; std::memcpy(&pt, &v, sizeof pt); return pt; }
@@ -335,25 +339,39 @@ inline void ThrowInvalidArg() { impl__AfxThrowInvalidArgException__YAXXZ(); }
 // ---------------------------------------------------------------------------
 // Virtual dispatch on `this` (file header).
 // ---------------------------------------------------------------------------
+void* g_ownVptr = nullptr;   // the vptr ??0CWnd@@QEAA@XZ installs, recorded by the first ctor to run
+inline bool HasOwnVptr(const void* p) {
+    return g_ownVptr != nullptr && *reinterpret_cast<void* const*>(p) == g_ownVptr;
+}
 inline void* SlotOf(void* p, int slot) { return (*reinterpret_cast<void***>(p))[slot]; }
 
 inline void DispatchOnBrowse(void* p) {
+    if (HasOwnVptr(p)) { impl__OnBrowse_CMFCEditBrowseCtrl__UEAAXXZ(p); return; }
     using Fn = void (MS_ABI*)(void*);
     reinterpret_cast<Fn>(SlotOf(p, kSlotOnBrowse))(p);
 }
 inline void DispatchOnDrawBrowseButton(void* p, CDC* pDC, CRect rect, int bPressed, int bHot) {
+    if (HasOwnVptr(p)) {
+        impl__OnDrawBrowseButton_CMFCEditBrowseCtrl__UEAAXPEAVCDC__VCRect__HH_Z(p, pDC, rect, bPressed, bHot);
+        return;
+    }
     using Fn = void (MS_ABI*)(void*, CDC*, CRect, int, int);
     reinterpret_cast<Fn>(SlotOf(p, kSlotOnDrawBrowseButton))(p, pDC, rect, bPressed, bHot);
 }
 inline void DispatchOnChangeLayout(void* p) {
+    if (HasOwnVptr(p)) { impl__OnChangeLayout_CMFCEditBrowseCtrl__UEAAXXZ(p); return; }
     using Fn = void (MS_ABI*)(void*);
     reinterpret_cast<Fn>(SlotOf(p, kSlotOnChangeLayout))(p);
 }
 inline void DispatchOnAfterUpdate(void* p) {
+    if (HasOwnVptr(p)) { impl__OnAfterUpdate_CMFCEditBrowseCtrl__UEAAXXZ(p); return; }
     using Fn = void (MS_ABI*)(void*);
     reinterpret_cast<Fn>(SlotOf(p, kSlotOnAfterUpdate))(p);
 }
 inline int DispatchOnIllegalFileName(void* p, CString* pStr) {
+    if (HasOwnVptr(p)) {
+        return impl__OnIllegalFileName_CMFCEditBrowseCtrl__UEAAHAEAV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL___Z(p, pStr);
+    }
     using Fn = int (MS_ABI*)(void*, CString*);
     return reinterpret_cast<Fn>(SlotOf(p, kSlotOnIllegalFileName))(p, pStr);
 }
@@ -504,7 +522,31 @@ static_assert((ILC_MASK | ILC_COLOR32) == 0x21 && (ILC_MASK | ILC_COLOR4) == 0x5
 // ??0CWnd@@ installs is recorded for the dispatch helpers (file header).
 // Symbol: ??0CMFCEditBrowseCtrl@@QEAA@XZ
 extern "C" void* MS_ABI impl___0CMFCEditBrowseCtrl__QEAA_XZ(void* pThis) {
-    return new (pThis) CMFCEditBrowseCtrl;
+    if (pThis == nullptr) return pThis;
+    impl___0CWnd__QEAA_XZ(pThis);
+    if (g_ownVptr == nullptr) g_ownVptr = *static_cast<void**>(pThis);
+
+    S_CMFCEditBrowseCtrl* self = L(pThis);
+    self->m_rectBtn.left = self->m_rectBtn.top = self->m_rectBtn.right = self->m_rectBtn.bottom = 0;
+    self->m_sizeImage.cx = self->m_sizeImage.cy = 0;
+    self->pad_114 = 0;
+    ::new (static_cast<void*>(&self->m_strDefFileExt)) CString();
+    ::new (static_cast<void*>(&self->m_strFileFilter)) CString();
+    ::new (static_cast<void*>(&self->m_strBrowseFolderTitle)) CString();
+    std::memset(self->m_ImageBrowse, 0, sizeof(self->m_ImageBrowse));
+    impl___0CImageList__QEAA_XZ(Images(pThis));
+    ::SetRectEmpty(&self->m_rectBtn);
+    self->m_bIsButtonPressed = FALSE;
+    self->m_bIsButtonHighlighted = FALSE;
+    self->m_bIsButtonCaptured = FALSE;
+    self->m_Mode = BrowseMode_None;
+    self->m_dwFileDialogFlags = OFN_HIDEREADONLY | OFN_OVERWRITEPROMPT;
+    self->pad_12c = 0;
+    self->m_ulBrowseFolderFlags = 0;          // not written by retail (see above)
+    self->m_sizeImage.cx = self->m_sizeImage.cy = 0;
+    self->m_nBrowseButtonWidth = 20;
+    self->m_bDefaultImage = TRUE;
+    return pThis;
 }
 
 // Retail ??1CMFCEditBrowseCtrl@@UEAA@XZ (entry RVA 0x5f3d0, mfc140u), fully transcribed:
@@ -514,7 +556,14 @@ extern "C" void* MS_ABI impl___0CMFCEditBrowseCtrl__QEAA_XZ(void* pThis) {
 //     CEdit::~CEdit();                                      // 0x294370 (tail jump)
 // Symbol: ??1CMFCEditBrowseCtrl@@UEAA@XZ
 extern "C" void MS_ABI impl___1CMFCEditBrowseCtrl__UEAA_XZ(void* pThis) {
-    static_cast<CMFCEditBrowseCtrl*>(pThis)->CMFCEditBrowseCtrl::~CMFCEditBrowseCtrl();
+    if (pThis == nullptr) return;
+    if (g_ownVptr != nullptr) *static_cast<void**>(pThis) = g_ownVptr;
+    S_CMFCEditBrowseCtrl* self = L(pThis);
+    impl___1CImageList__UEAA_XZ(Images(pThis));
+    self->m_strBrowseFolderTitle.~CString();
+    self->m_strFileFilter.~CString();
+    self->m_strDefFileExt.~CString();
+    impl___1CEdit__UEAA_XZ(static_cast<CEdit*>(W(pThis)));
 }
 
 // ===========================================================================
@@ -610,11 +659,11 @@ extern "C" void MS_ABI impl__OnChangeLayout_CMFCEditBrowseCtrl__UEAAXXZ(void* pT
     impl__SetWindowPos_CWnd__QEAAHPEBV1_HHHHI_Z(W(pThis), nullptr, 0, 0, 0, 0,
                                                SWP_NOSIZE | SWP_NOMOVE | SWP_NOZORDER | SWP_FRAMECHANGED);
     if (self->m_Mode != BrowseMode_None) {
-        ::GetWindowRect(HWndOf(pThis), static_cast<RECT*>(self->m_rectBtn));
+        ::GetWindowRect(HWndOf(pThis), &self->m_rectBtn);
         self->m_rectBtn.left = self->m_rectBtn.right - self->m_nBrowseButtonWidth;
-        impl__ScreenToClient_CWnd__QEBAXPEAUtagRECT___Z(W(pThis), static_cast<RECT*>(self->m_rectBtn));
+        impl__ScreenToClient_CWnd__QEBAXPEAUtagRECT___Z(W(pThis), &self->m_rectBtn);
     } else {
-        ::SetRectEmpty(static_cast<RECT*>(self->m_rectBtn));
+        ::SetRectEmpty(&self->m_rectBtn);
     }
 }
 
@@ -904,18 +953,18 @@ extern "C" void MS_ABI impl__OnNcPaint_CMFCEditBrowseCtrl__IEAAXXZ(void* pThis) 
     ::GetClientRect(HWndOf(pThis), &rectClient);
     impl__ClientToScreen_CWnd__QEBAXPEAUtagRECT___Z(W(pThis), &rectClient);
 
-    ::OffsetRect(static_cast<RECT*>(self->m_rectBtn), self->m_nBrowseButtonWidth - (rectWindow.right - rectClient.right), 0);
+    ::OffsetRect(&self->m_rectBtn, self->m_nBrowseButtonWidth - (rectWindow.right - rectClient.right), 0);
     self->m_rectBtn.top    += rectClient.top    - rectWindow.top;
     self->m_rectBtn.bottom += rectClient.bottom - rectWindow.bottom;
 
-    RECT rectBtn = *static_cast<const RECT*>(self->m_rectBtn);
+    RECT rectBtn = self->m_rectBtn;
     ::OffsetRect(&rectBtn, -rectWindow.left, -rectWindow.top);
 
     HRGN hRgnClip = ::CreateRectRgnIndirect(&rectBtn);
     ::SelectClipRgn(pDC->m_hDC, hRgnClip);
     DispatchOnDrawBrowseButton(pThis, pDC, CRect(rectBtn), self->m_bIsButtonPressed, self->m_bIsButtonHighlighted);
     ::SelectClipRgn(pDC->m_hDC, nullptr);
-    impl__ScreenToClient_CWnd__QEBAXPEAUtagRECT___Z(W(pThis), static_cast<RECT*>(self->m_rectBtn));
+    impl__ScreenToClient_CWnd__QEBAXPEAUtagRECT___Z(W(pThis), &self->m_rectBtn);
     if (hRgnClip != nullptr) ::DeleteObject(hRgnClip);
     impl___1CWindowDC__UEAA_XZ(pDC);
 }
@@ -976,14 +1025,7 @@ extern "C" void MS_ABI impl__OnNcPaint_CMFCEditBrowseCtrl__IEAAXXZ(void* pThis) 
 //     SetFocus();                                                          // 0x2a9b60
 // The two AtlThrow(E_FAIL) guards on CString data pointers (0x6011b, 0x6012c)
 // cannot fire -- a CString's m_pszData is never NULL -- and are not
-// reproduced.  The CFileDialog is OpenMFC's, built by its ctor thunk in raw
-// storage; its DoModal (core/dialog/CFileDialog.cpp:85, reached through the
-// ?DoModal@CFileDialog@@ thunk in detail/DlgcommonSupport.cpp) runs
-// ::GetOpenFileNameW / ::GetSaveFileNameW and returns IDOK with m_strPathName
-// set on success, so the file branch does change the text.  (Retail's
-// DoModal additionally honours bVistaStyle with IFileDialog; OpenMFC's does
-// not.)  The BrowseForFolder / GetPathName argument orders are discussed at
-// their declarations.
+// reproduced.
 // Symbol: ?OnBrowse@CMFCEditBrowseCtrl@@UEAAXXZ
 extern "C" void MS_ABI impl__OnBrowse_CMFCEditBrowseCtrl__UEAAXXZ(void* pThis) {
     if (pThis == nullptr || HWndOf(pThis) == nullptr) { ThrowInvalidArg(); return; }
@@ -1031,36 +1073,22 @@ extern "C" void MS_ABI impl__OnBrowse_CMFCEditBrowseCtrl__UEAAXXZ(void* pThis) {
             }
         }
 
-        // CFileDialog exists in this DLL only through its impl__ thunks, so the
-        // object is built in raw storage and torn down through the dtor thunk.
-        alignas(CFileDialog) unsigned char dlgStorage[sizeof(CFileDialog)];
-        std::memset(dlgStorage, 0, sizeof dlgStorage);
-        CFileDialog* pDlg = reinterpret_cast<CFileDialog*>(dlgStorage);
-        impl___0CFileDialog__QEAA_HPEB_W0K0PEAVCWnd__KH_Z(
-            pDlg, TRUE,
+        CFileDialog dialog(TRUE,
             self->m_strDefFileExt.IsEmpty() ? nullptr : self->m_strDefFileExt.GetString(),
             strFile.GetString(), self->m_dwFileDialogFlags,
-            self->m_strFileFilter.IsEmpty() ? nullptr : self->m_strFileFilter.GetString(),
-            nullptr, 0, TRUE);
-
-        bool bChanged = false;
-        if (impl__DoModal_CFileDialog__UEAA_JXZ(pDlg) == IDOK) {
-            CString strPath;
-            impl__GetPathName_CFileDialog__QEBA_AV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL__XZ(pDlg, &strPath);
-            bChanged = std::wcscmp(strFile.GetString(), strPath.GetString()) != 0;
-        }
-        if (bChanged) {
-            CString strPath;
-            impl__GetPathName_CFileDialog__QEBA_AV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL__XZ(pDlg, &strPath);
-            impl__SetWindowTextW_CWnd__QEAAXPEB_W_Z(pWnd, strPath.GetString());
-            ::SendMessage(hWnd, EM_SETMODIFY, TRUE, 0);
-            DispatchOnAfterUpdate(pThis);
+            self->m_strFileFilter.IsEmpty() ? nullptr : self->m_strFileFilter.GetString());
+        if (dialog.DoModal() == IDOK) {
+            const CString path = dialog.GetPathName();
+            if (std::wcscmp(strFile.GetString(), path.GetString()) != 0) {
+                impl__SetWindowTextW_CWnd__QEAAXPEB_W_Z(pWnd, path.GetString());
+                ::SendMessage(hWnd, EM_SETMODIFY, TRUE, 0);
+                DispatchOnAfterUpdate(pThis);
+            }
         }
         if (impl__FromHandle_CWnd__SAPEAV1_PEAUHWND_____Z(::GetParent(hWnd)) != nullptr) {
             CWnd* pParent = impl__FromHandle_CWnd__SAPEAV1_PEAUHWND_____Z(::GetParent(hWnd));
             if (pParent != nullptr) ::RedrawWindow(pParent->m_hWnd, nullptr, nullptr, kRdwParentRefresh);
         }
-        impl___1CFileDialog__UEAA_XZ(pDlg);
         break;
     }
     default:
@@ -1220,7 +1248,7 @@ extern "C" __int64 MS_ABI impl__OnNcHitTest_CMFCEditBrowseCtrl__IEAA_JVCPoint___
     if (pThis == nullptr) return 0;
     POINT pt = PtFrom(point);
     ::ScreenToClient(HWndOf(pThis), &pt);
-    if (L(pThis)->m_Mode != BrowseMode_None && ::PtInRect(static_cast<const RECT*>(L(pThis)->m_rectBtn), pt)) {
+    if (L(pThis)->m_Mode != BrowseMode_None && ::PtInRect(&L(pThis)->m_rectBtn, pt)) {
         return HTCAPTION;
     }
     return impl__Default_CWnd__IEAA_JXZ(W(pThis));
@@ -1273,7 +1301,7 @@ extern "C" void MS_ABI impl__OnNcMouseMove_CMFCEditBrowseCtrl__IEAAXIVCPoint___Z
     if (self->m_bIsButtonCaptured == 0) {
         POINT pt = PtFrom(point);
         ::ScreenToClient(HWndOf(pThis), &pt);
-        if (::PtInRect(static_cast<RECT*>(self->m_rectBtn), pt)) {
+        if (::PtInRect(&self->m_rectBtn, pt)) {
             SetCaptureOn(pThis);
             self->m_bIsButtonHighlighted = TRUE;
             ::RedrawWindow(HWndOf(pThis), nullptr, nullptr, kRdwFrameInvalidate);
@@ -1320,7 +1348,7 @@ extern "C" void MS_ABI impl__OnLButtonDown_CMFCEditBrowseCtrl__IEAAXIVCPoint___Z
     if (pThis == nullptr) return;
     S_CMFCEditBrowseCtrl* self = L(pThis);
     const POINT pt = PtFrom(point);
-    if (self->m_Mode != BrowseMode_None && ::PtInRect(static_cast<RECT*>(self->m_rectBtn), pt)) {
+    if (self->m_Mode != BrowseMode_None && ::PtInRect(&self->m_rectBtn, pt)) {
         impl__SetFocus_CWnd__QEAAPEAV1_XZ(W(pThis));
         self->m_bIsButtonPressed = TRUE;
         self->m_bIsButtonCaptured = TRUE;
@@ -1354,7 +1382,7 @@ extern "C" void MS_ABI impl__OnLButtonUp_CMFCEditBrowseCtrl__IEAAXIVCPoint___Z(v
         self->m_bIsButtonCaptured = FALSE;
         ::RedrawWindow(HWndOf(pThis), nullptr, nullptr, kRdwFrameInvalidate);
         const POINT pt = PtFrom(point);
-        if (::PtInRect(static_cast<RECT*>(self->m_rectBtn), pt)) DispatchOnBrowse(pThis);
+        if (::PtInRect(&self->m_rectBtn, pt)) DispatchOnBrowse(pThis);
         return;
     }
     impl__Default_CWnd__IEAA_JXZ(W(pThis));
@@ -1383,14 +1411,14 @@ extern "C" void MS_ABI impl__OnMouseMove_CMFCEditBrowseCtrl__IEAAXIVCPoint___Z(v
     S_CMFCEditBrowseCtrl* self = L(pThis);
     const POINT pt = PtFrom(point);
     if (self->m_bIsButtonCaptured != 0) {
-        const BOOL bIsPressed = ::PtInRect(static_cast<RECT*>(self->m_rectBtn), pt);
+        const BOOL bIsPressed = ::PtInRect(&self->m_rectBtn, pt);
         if (bIsPressed != self->m_bIsButtonPressed) {
             self->m_bIsButtonPressed = bIsPressed;
             ::RedrawWindow(HWndOf(pThis), nullptr, nullptr, kRdwFrameInvalidate);
         }
         return;
     }
-    if (self->m_bIsButtonHighlighted != 0 && !::PtInRect(static_cast<RECT*>(self->m_rectBtn), pt)) {
+    if (self->m_bIsButtonHighlighted != 0 && !::PtInRect(&self->m_rectBtn, pt)) {
         self->m_bIsButtonHighlighted = FALSE;
         ::ReleaseCapture();
         ::RedrawWindow(HWndOf(pThis), nullptr, nullptr, kRdwFrameInvalidate);
@@ -1408,7 +1436,7 @@ extern "C" void MS_ABI impl__OnRButtonDown_CMFCEditBrowseCtrl__IEAAXIVCPoint___Z
     (void)nFlags;
     if (pThis == nullptr) return;
     const POINT pt = PtFrom(point);
-    if (L(pThis)->m_Mode != BrowseMode_None && ::PtInRect(static_cast<const RECT*>(L(pThis)->m_rectBtn), pt)) return;
+    if (L(pThis)->m_Mode != BrowseMode_None && ::PtInRect(&L(pThis)->m_rectBtn, pt)) return;
     impl__Default_CWnd__IEAA_JXZ(W(pThis));
 }
 
@@ -1418,6 +1446,6 @@ extern "C" void MS_ABI impl__OnRButtonUp_CMFCEditBrowseCtrl__IEAAXIVCPoint___Z(v
     (void)nFlags;
     if (pThis == nullptr) return;
     const POINT pt = PtFrom(point);
-    if (L(pThis)->m_Mode != BrowseMode_None && ::PtInRect(static_cast<const RECT*>(L(pThis)->m_rectBtn), pt)) return;
+    if (L(pThis)->m_Mode != BrowseMode_None && ::PtInRect(&L(pThis)->m_rectBtn, pt)) return;
     impl__Default_CWnd__IEAA_JXZ(W(pThis));
 }

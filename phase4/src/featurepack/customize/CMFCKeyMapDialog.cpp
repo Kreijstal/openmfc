@@ -152,11 +152,6 @@ extern "C" int   MS_ABI impl__Open_CSettingsStore__UEAAHPEB_W_Z(void* self, cons
 extern "C" int   MS_ABI impl__CreateKey_CSettingsStore__UEAAHPEB_W_Z(void* self, const wchar_t* key);              // core/app/CSettingsStore.cpp
 extern "C" int   MS_ABI impl__Read_CSettingsStore__UEAAHPEB_WAEAVCRect___Z(void* self, const wchar_t* name, CRect* rect);         // core/app/CSettingsStore.cpp
 extern "C" int   MS_ABI impl__Write_CSettingsStore__UEAAHPEB_WAEBVCRect___Z(void* self, const wchar_t* name, const CRect* rect);  // core/app/CSettingsStore.cpp
-// core/app/CWinAppEx.cpp defines this by-value CString return with the result
-// slot FIRST and `this` second (the member-function ABI is this=RCX, result=RDX);
-// it is declared -- and called -- exactly as that definition and
-// core/frame/CFrameImpl.cpp have it.  See headerRequests.
-extern "C" void  MS_ABI impl__GetRegSectionPath_CWinAppEx__QEAA_AV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL__PEB_W_Z(CWinAppEx* pThis, CString* ret, const wchar_t* add);
 
 extern "C" CWinApp* MS_ABI impl__AfxGetApp__YAPEAVCWinApp__XZ();                  // detail/RegcoreSupport.cpp (retail: AfxGetModuleState()->m_pCurrentWinApp)
 extern "C" void  MS_ABI impl__BeginWaitCursor_CCmdTarget__QEAAXXZ(CCmdTarget* pThis);   // core/runtime/CCmdTarget.cpp
@@ -242,13 +237,8 @@ static_assert(offsetof(CMFCToolBarButton, m_nID) == 0x24, "OnInsertItem / OnSelc
 static_assert(offsetof(CMFCToolBarButton, m_strText) == 0x38, "OnInsertItem / OnPrintItem: +0x38");
 static_assert(offsetof(CMFCToolBarButton, m_strTextCustom) == 0x40, "OnInsertItem: +0x40");
 
-// CMFCButton members the retail OnInitDialog writes directly (public in
-// afxbutton.h: m_nFlatStyle is the first member after the 0xe8-byte CButton,
-// m_bDrawFocus the sixth).  featurepack/controls/CMFCButton.cpp reads the same
-// two words through S_Cmfcbutton (declared in detail/CMFCButtonSupport.h, which
-// names +0xe8 "m_nStyle" and +0xfc m_bDrawFocus).
-constexpr std::size_t kOffButtonFlatStyle = 0xe8;
-constexpr std::size_t kOffButtonDrawFocus = 0xfc;
+constexpr std::size_t kOffButtonFlatStyle = offsetof(CMFCButton, m_nFlatStyle);
+constexpr std::size_t kOffButtonDrawFocus = offsetof(CMFCButton, m_bDrawFocus);
 constexpr int kButtonStyleFlat = 1;             // CMFCButton::BUTTONSTYLE_FLAT
 
 // Resource IDs (afxribbonres.h, 14.51 SDK).
@@ -288,13 +278,6 @@ static_assert(sizeof(CRect) == sizeof(RECT) && offsetof(CRect, left) == offsetof
               offsetof(CRect, bottom) == offsetof(RECT, bottom), "CRect has the RECT layout");
 inline RECT* AsRect(CRect* p) { return reinterpret_cast<RECT*>(p); }
 
-// OpenMFC's CPrintDialog keeps the DC DoModal returns in its protected m_hDC
-// (core/dialog/CPrintDialog.cpp); the same accessor as
-// detail/DlgcommonSupport.h's CPrintDialogAccess, which is not included here
-// because that header also references CFileDialog's runtime class.
-struct PrintDialogAccess : CPrintDialog {
-    using CPrintDialog::m_hDC;
-};
 inline CListCtrl* List(S_KeyMapDlg* d) { return reinterpret_cast<CListCtrl*>(d->m_KeymapList); }
 inline const CListCtrl* List(const S_KeyMapDlg* d) { return reinterpret_cast<const CListCtrl*>(d->m_KeymapList); }
 
@@ -348,7 +331,7 @@ void ListSetItemText(const S_KeyMapDlg* d, int nItem, int nSubItem, const wchar_
 // deviation (3).
 typedef CList<CObject*, CObject*> ObListData;
 inline const ObListData* CategoryButtons(const CObList* p) {
-    return p ? reinterpret_cast<const CList<CObject*, CObject*>*>(p) : nullptr;
+    return p ? openmfc::detail::filecore::FindListStorage<CObList, CObject*, CObject*>(p) : nullptr;
 }
 
 // A retail-layout CDC (vfptr, m_hDC +0x08, m_hAttribDC +0x10, m_bPrinting
@@ -406,12 +389,7 @@ CWinAppEx* AppEx() {
 
 // pApp->GetRegSectionPath(L"KeyMapWindowPlacement") (0x1c7ad0).
 CString RegPlacementPath(CWinAppEx* pApp) {
-    alignas(CString) unsigned char storage[sizeof(CString)];
-    CString* pPath = reinterpret_cast<CString*>(storage);
-    impl__GetRegSectionPath_CWinAppEx__QEAA_AV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL__PEB_W_Z(pApp, pPath, kRegPlacement);
-    CString strPath(*pPath);
-    pPath->~CString();
-    return strPath;
+    return pApp->GetRegSectionPath(kRegPlacement);
 }
 
 // The list-view sort callback (non-exported, RVA 0x74590 mfc140u), fully
@@ -1294,14 +1272,6 @@ extern "C" void MS_ABI impl__OnSize_CMFCKeyMapDialog__IEAAXIHH_Z(void* pThis, un
 //         // ~CDC: if (m_hDC != NULL) ::DeleteDC(Detach());
 //     }
 //     // ~CPrintDialog inline (vftable store, then CDialog::~CDialog 0x207eb0); ~CWaitCursor (0x7687c)
-// DEVIATIONS: OpenMFC's CPrintDialog has its own layout (no m_pd reference);
-// the DC DoModal returns is its m_hDC (core/dialog/CPrintDialog.cpp), read
-// through PrintDialogAccess.  Because OpenMFC's ~CPrintDialog also DeleteDCs
-// m_hDC, the member is cleared after the CDC-equivalent DeleteDC so the DC is
-// deleted exactly once, as in retail.  The dialog object is built in local
-// storage through the exported ctor thunk and destroyed through its virtual
-// destructor.  The stack CDC is the retail-layout DCView (deviation (4)); the
-// virtual OnPrintHeader / OnPrintItem calls are devirtualised (deviation (1)).
 // Symbol: ?PrintKeyMap@CMFCKeyMapDialog@@MEAAXXZ
 extern "C" void MS_ABI impl__PrintKeyMap_CMFCKeyMapDialog__MEAAXXZ(void* pThis) {
     if (pThis == nullptr) return;
@@ -1316,9 +1286,8 @@ extern "C" void MS_ABI impl__PrintKeyMap_CMFCKeyMapDialog__MEAAXXZ(void* pThis) 
     CPrintDialog* pDlgPrint = impl___0CPrintDialog__QEAA_HKPEAVCWnd___Z(
         reinterpret_cast<CPrintDialog*>(dlgStorage), FALSE, PD_ALLPAGES | PD_RETURNDC | PD_NOSELECTION, nullptr);
     if (pDlgPrint != nullptr) {
-        PrintDialogAccess* pAccess = static_cast<PrintDialogAccess*>(pDlgPrint);
-        if (impl__DoModal_CPrintDialog__UEAA_JXZ(pDlgPrint) == IDOK && pAccess->m_hDC != nullptr) {
-            DCView dc = { nullptr, static_cast<HDC>(pAccess->m_hDC), static_cast<HDC>(pAccess->m_hDC), FALSE };
+        if (impl__DoModal_CPrintDialog__UEAA_JXZ(pDlgPrint) == IDOK && pDlgPrint->m_pd.hDC != nullptr) {
+            DCView dc = { nullptr, static_cast<HDC>(pDlgPrint->m_pd.hDC), static_cast<HDC>(pDlgPrint->m_pd.hDC), FALSE };
             CDC* pDC = reinterpret_cast<CDC*>(&dc);
 
             const int cyPage = ::GetDeviceCaps(dc.m_hAttribDC, VERTRES);
@@ -1350,7 +1319,7 @@ extern "C" void MS_ABI impl__PrintKeyMap_CMFCKeyMapDialog__MEAAXXZ(void* pThis) 
             ::EndPage(dc.m_hDC);
             ::EndDoc(dc.m_hDC);
             ::DeleteDC(dc.m_hDC);               // ~CDC
-            pAccess->m_hDC = nullptr;           // see DEVIATIONS: not deleted a second time by ~CPrintDialog
+            pDlgPrint->m_pd.hDC = nullptr;
         }
         pDlgPrint->~CPrintDialog();
     }

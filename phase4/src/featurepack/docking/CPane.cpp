@@ -1,11 +1,10 @@
-#include "detail/FramePosition.h"
-#include "detail/FrameVirtualCall.h"
 // CPane — OpenMFC implementation.
 // Sources: cbarcore.cpp, mfccore.cpp
 
 #define OPENMFC_APPCORE_IMPL
 
 #include "detail/PaneContainerLayout.h"
+#include <memory>
 #include "detail/MultiPaneFrameSupport.h"
 #include "detail/MfccoreSupport.h"
 #include "detail/FeaturePackDockSite.h"
@@ -200,8 +199,6 @@ extern "C" int MS_ABI impl__FloatPane_CPane__UEAAHVCRect__W4AFX_DOCK_METHOD___N_
 extern "C" int MS_ABI impl__GetDlgCtrlID_CWnd__QEBAHXZ(const CWnd* pThis);
 extern "C" void* MS_ABI impl__GetDockSiteFrameWnd_CBasePane__UEBAPEAVCWnd__XZ(
     const CBasePane* pThis);
-extern "C" decltype(CObList::POSITION(nullptr).pNode) MS_ABI impl__FindIndex_CObList__QEBAPEAU__POSITION____J_Z(
-    const CObList* pThis, long long nIndex);
 extern "C" void MS_ABI impl__FixupVirtualRects_CDockingPanesRow__QEAAX_NPEAVCPane___Z(
     void* pThis, bool bMoveBackToVirtualRect, CPane* pBarToExclude);
 extern "C" int MS_ABI impl__SaveState_CBasePane__UEAAHPEB_WHI_Z(
@@ -426,6 +423,13 @@ struct RecentDockSiteRowsView {
     unsigned char base[0x1e0];
     CObList rows;
 };
+struct MDIFrameTabbedDocumentFlagView {
+    unsigned char base[0x208];
+    int canBeTabbedDocument;
+};
+struct MDIFramePaddingAccess : CMDIFrameWndEx {
+    using CMDIFrameWndEx::_mdiframewndex_padding;
+};
 struct RecentDockSiteIDView {
     unsigned char base[0x218];
     UINT dockBarID;
@@ -438,8 +442,12 @@ struct RecentDockSiteRowNode {
 static_assert(sizeof(CObList) == 0x38, "retail CDockSite CObList size");
 static_assert(offsetof(RecentDockSiteRowsView, rows) == 0x1e0,
               "retail CDockSite row list offset");
-static_assert(offsetof(CMDIFrameWndEx, m_bCanConvertControlBarToMDIChild) == 0x208,
+static_assert(offsetof(MDIFrameTabbedDocumentFlagView, canBeTabbedDocument) == 0x208,
               "retail CMDIFrameWndEx tabbed-document flag offset");
+static_assert(offsetof(MDIFramePaddingAccess, _mdiframewndex_padding) == 0x1e8,
+              "CMDIFrameWndEx padding starts at retail +0x1e8");
+static_assert(sizeof(MDIFramePaddingAccess::_mdiframewndex_padding) >= 0x24,
+              "CMDIFrameWndEx padding contains the retail +0x208 field");
 static_assert(offsetof(RecentDockSiteIDView, dockBarID) == 0x218,
               "retail CDockSite dock-bar ID offset");
 static_assert(sizeof(CObList::POSITION) == sizeof(void*), "CObList POSITION is one pointer");
@@ -451,7 +459,7 @@ inline int FindRecentDockSiteRowIndex(CDockBar* pDockSite, const void* pRow) {
     if (pDockSite == nullptr || pRow == nullptr) return 0;
     auto* pRows = &reinterpret_cast<RecentDockSiteRowsView*>(pDockSite)->rows;
     CObList::POSITION position =
-        openmfc::detail::FramePosition(impl__FindIndex_CObList__QEBAPEAU__POSITION____J_Z(pRows, 0));
+        pRows->FindIndex(0);
     RecentDockSiteRowNode* node = nullptr;
     std::memcpy(&node, &position, sizeof(node));
     int index = 0;
@@ -594,9 +602,6 @@ void CPane::ReleaseFloatingFrame() {
 }
 
 CPane::~CPane() {
-    // Retail 0x9f4a3: the base owns the element buffer used by CMFCStatusBar.
-    std::free(m_pData);
-    m_pData = nullptr;
     impl__ResetState_CMFCDragFrameImpl__QEAAXXZ(&m_dragFrameImpl);
     ReleaseFloatingFrame();
 }
@@ -764,15 +769,14 @@ extern "C" int MS_ABI impl__CanBeTabbedDocument_CPane__UEBAHXZ(const CPane* pThi
             impl__GetThisClass_CMDIFrameWndEx__SAPEAUCRuntimeClass__XZ())) {
         return FALSE;
     }
-    const int value = static_cast<const CMDIFrameWndEx*>(pFrame)->m_bCanConvertControlBarToMDIChild;
+    const int value = reinterpret_cast<const MDIFrameTabbedDocumentFlagView*>(pFrame)
+                          ->canBeTabbedDocument;
     return value != 0 ? TRUE : FALSE;
 }
 
 // Symbol: ?ConvertToTabbedDocument@CPane@@UEAAXH@Z
-// NOT IMPLEMENTED.  This export has no RVA in either image's symbol map
-// (checked mfc140 and mfc140u), so there is no retail body to transcribe here;
-// atlmfc/include/afxpane.h declares it `virtual void
-// ConvertToTabbedDocument(BOOL bActiveTabOnly = TRUE)` but gives no inline.
+// The base implementation is a bare return in mfc140u (RVA 0x27d0).
+// CDockablePane supplies the conversion for panes that support MDI tabs.
 extern "C" void MS_ABI impl__ConvertToTabbedDocument_CPane__UEAAXH_Z(CPane* pThis, int bActiveTabOnly) {
     (void)pThis;
     (void)bActiveTabOnly;
@@ -955,7 +959,7 @@ std::optional<openmfc::docking_state::PaneFloatRestore> CaptureFloatRestore(
 
 BOOL CPane::FloatPaneWindow(const RECT& requested, int method, bool show, CDockingManager* manager) {
     const HWND pane = m_hWnd;
-    if (!pane || !openmfc::detail::FrameCompatibleVirtualCall<0x3a8>(this, &CBasePane::CanFloat) || m_bIsMDITabbed) return FALSE;
+    if (!pane || !CanFloat() || m_bIsMDITabbed) return FALSE;
     auto* dockable = IsKindOf(RUNTIME_CLASS(CDockablePane)) ? static_cast<CDockablePane*>(this) : nullptr;
     if (dockable && dockable->IsAutoHideMode()) return FALSE;
     auto* group = static_cast<CBaseTabbedPane*>(
@@ -1418,10 +1422,6 @@ extern "C" int MS_ABI impl__IsTabbed_CPane__UEBAHXZ(const CPane* pThis) {
 // RectRecentDocked value is first read into m_rectSavedDockedRect (+0x3d8) and
 // then copied to the recent-slider rectangle (+0x308), regardless of the Read
 // result. It finally calls CBasePane::LoadState and returns that result.
-// This keeps the settings-store owner in static storage like CBasePane.cpp;
-// retail destroys its stack CSettingsStoreSP on return, which this translation
-// unit's existing settings-store support does not model. A local mutex serializes
-// this reused owner's mutable path across concurrent calls to this function.
 extern "C" int MS_ABI impl__LoadState_CPane__UEAAHPEB_WHI_Z(
     CPane* pThis, const wchar_t* lpszProfileName, int nIndex, unsigned int uiID) {
     if (pThis == nullptr) return FALSE;
@@ -1442,11 +1442,9 @@ extern "C" int MS_ABI impl__LoadState_CPane__UEAAHPEB_WHI_Z(
             &strSection, L"%sPane-%d%x", strProfile.GetString(), nIndex, uiID);
     }
 
-    static void* s_regSP[2] = {nullptr, nullptr};
-    static std::mutex s_regSPMutex;
-    std::lock_guard<std::mutex> regSPLock(s_regSPMutex);
-    void* pReg = impl__Create_CSettingsStoreSP__QEAAAEAVCSettingsStore__HH_Z(
-        static_cast<void*>(s_regSP), FALSE, TRUE);
+    void* slots[2]{};
+    void* pReg = impl__Create_CSettingsStoreSP__QEAAAEAVCSettingsStore__HH_Z(slots, FALSE, TRUE);
+    std::unique_ptr<CObject> owner(static_cast<CObject*>(pReg));
     if (pReg == nullptr ||
         !impl__Open_CSettingsStore__UEAAHPEB_W_Z(pReg, strSection.GetString())) {
         return FALSE;
@@ -1538,20 +1536,28 @@ extern "C" int MS_ABI impl__MoveByAlignment_CPane__QEAAHKH_Z(
 }
 
 // Symbol: ?MovePane@CPane@@UEAA?AVCSize@@VCRect@@HAEAPEAX@Z
-// NOT IMPLEMENTED.  Retail mfc140 RVA 0xa1140 moves the pane inside its
-// CDockingPanesRow, redistributing the delta across the sibling panes in the
-// row through the row object, then defers the window move with
-// ::DeferWindowPos.  OpenMFC does not model CDockingPanesRow or its pane list.
+// Retail mfc140u RVA 0xa0b80. Preserve the opposite edge when the
+// requested size hits a minimum. Coordinates are in screen space on entry.
 extern "C" void* MS_ABI impl__MovePane_CPane__UEAA_AVCSize__VCRect__HAEAPEAX_Z(
-    CPane* pThis, SIZE* pRet, const RECT* pRectNew, int bForceMove, void** phdwp) {
-    (void)pThis;
-    (void)pRectNew;
-    (void)bForceMove;
-    (void)phdwp;
-    if (pRet != nullptr) {
-        pRet->cx = 0;
-        pRet->cy = 0;
-    }
+    CPane* pThis, SIZE* pRet, const RECT* pRectNew, int bForceMove, void** /*phdwp*/) {
+    if (!pRet) return nullptr;
+    *pRet = {};
+    RECT current{};
+    if (!pThis || !pRectNew || !::GetWindowRect(pThis->m_hWnd, &current)) return pRet;
+    RECT bounds = *pRectNew;
+    CSize minimum;
+    pThis->GetMinSize(minimum);
+    const auto adjust = [bForceMove](LONG& begin, LONG& end, LONG oldBegin, LONG oldEnd, int minimum) {
+        if (bForceMove || std::abs(end - begin) >= minimum)
+            return (end - begin) - (oldEnd - oldBegin);
+        if (begin != oldBegin && end == oldEnd) begin = oldEnd - minimum;
+        else end = oldBegin + minimum;
+        return (oldEnd - oldBegin) - (end - begin);
+    };
+    pRet->cx = adjust(bounds.left, bounds.right, current.left, current.right, minimum.cx);
+    pRet->cy = adjust(bounds.top, bounds.bottom, current.top, current.bottom, minimum.cy);
+    ::MapWindowPoints(nullptr, ::GetParent(pThis->m_hWnd), reinterpret_cast<POINT*>(&bounds), 2);
+    impl__MoveWindow_CBasePane__UEAAPEAXAEBVCRect__HPEAX_Z(pThis, &bounds, TRUE, nullptr);
     return pRet;
 }
 
@@ -1693,7 +1699,7 @@ extern "C" void MS_ABI impl__OnChar_CPane__IEAAXIII_Z(
 // 148 (+0x4a0) is 0xcf50 ==
 // ?OnPaneContextMenu@CBasePane@@UEAAXPEAVCWnd@@VCPoint@@@Z.
 // The `pWnd` parameter of the message handler is never read by retail.
-// OnShowControlBarMenu (below) remains a stub. The final CBasePane
+// The final CBasePane
 // OnPaneContextMenu thunk is implemented in CBasePane.cpp: it sends
 // AFX_WM_TOOLBARMENU to the selected frame and may then forward to its docking
 // manager, so this path is not a no-op.
@@ -1803,27 +1809,20 @@ extern "C" void MS_ABI impl__OnLButtonDblClk_CPane__IEAAXIVCPoint___Z(
     impl__Default_CWnd__IEAA_JXZ(static_cast<CWnd*>(pThis));
 }
 
-namespace {
+namespace openmfc::detail {
 // CPaneFrameWnd::GetPaneCount() -- CPaneFrameWnd vtable slot 106 (+0x350).  In
 // the CPaneFrameWnd vftable (mfc140u RVA 0x2f7b88) the slot holds the unexported
 // inline body at mfc140u RVA 0xad030, afxpaneframewnd.h:125:
 //     return CWnd::FromHandlePermanent(m_hEmbeddedBar) != NULL ? 1 : 0;
 // CMultiPaneFrameWnd overrides it (afxmultipaneframewnd.h:52) with
 //     return m_barContainerManager.GetPaneCount();   // m_lstControlBars.GetCount()
-// No vtable is modeled, so the dispatch is reproduced with an IsKindOf test.
-// The single-pane path uses CPaneFrameWnd::GetPane's thunk, which is OpenMFC's
-// model of the m_hEmbeddedBar lookup; the multi-pane path reads
-// m_lstControlBars.m_nCount (+0x8 list, +0x18 count => +0x20) of the embedded
-// retail-shaped manager (CPaneContainerManager.cpp pins those offsets).
+// The multi-pane frame uses the same side table as CPaneContainerManager.
 int MiniFramePaneCount(void* pMiniFrame) {
     if (impl__IsKindOf_CObject__QEBAHPEBUCRuntimeClass___Z(
             static_cast<const CObject*>(pMiniFrame),
             impl__GetThisClass_CMultiPaneFrameWnd__SAPEAUCRuntimeClass__XZ())) {
-        const unsigned char* pManager = static_cast<const unsigned char*>(
-            static_cast<CMultiPaneFrameWnd*>(pMiniFrame)->GetContainerManager());
-        INT_PTR nCount = 0;
-        std::memcpy(&nCount, pManager + 0x20, sizeof(nCount));
-        return static_cast<int>(nCount);
+        auto* manager = static_cast<CMultiPaneFrameWnd*>(pMiniFrame)->GetContainerManager();
+        return static_cast<int>(ContainerPanes(manager).size());
     }
     return impl__GetPane_CPaneFrameWnd__UEBAPEAVCWnd__XZ(pMiniFrame) != nullptr ? 1 : 0;
 }
@@ -1870,7 +1869,7 @@ extern "C" void MS_ABI impl__OnLButtonDown_CPane__IEAAXIVCPoint___Z(
                 pThis->m_bWasFloatingBeforeMove = FALSE;
             } else {
                 BOOL bForwarded = FALSE;
-                if (MiniFramePaneCount(pMiniFrame) == 1) {
+                if (openmfc::detail::MiniFramePaneCount(pMiniFrame) == 1) {
                     const HWND hWndMini = reinterpret_cast<CWnd*>(pMiniFrame)->m_hWnd;
                     POINT pt = {point.x, point.y};
                     ::MapWindowPoints(pThis->m_hWnd, hWndMini, &pt, 1);
@@ -2223,18 +2222,74 @@ extern "C" void MS_ABI impl__OnRTLChanged_CPane__MEAAXH_Z(CPane* pThis, int bIsR
         SWP_NOZORDER, nullptr);
 }
 
+extern "C" void MS_ABI impl__ToggleAutoHide_CDockablePane__UEAAXXZ(CDockablePane*);
+extern "C" void MS_ABI impl__OnPressCloseButton_CDockablePane__MEAAXXZ(CDockablePane*);
+extern "C" void MS_ABI impl__OnPressCloseButton_CTabbedPane__MEAAXXZ(CTabbedPane*);
+extern "C" void MS_ABI impl__ConvertToTabbedDocument_CDockablePane__UEAAXH_Z(CDockablePane*, int);
+extern "C" void* MS_ABI impl__AfxFindStringResourceHandle__YAPEAUHINSTANCE____I_Z(UINT);
+
 // Symbol: ?OnShowControlBarMenu@CPane@@UEAAHVCPoint@@@Z
-// STUB. The CPane constructor's mfc140u vftable points slot 187 (+0x5d8) to
-// the body at RVA 0xa2730. That body tests the unexported process-global
-// context-menu-manager pointer, builds/localizes a popup menu, and dispatches
-// the selected command through manager vtable +0x38. OpenMFC's nearby menu code
-// can retrieve its app-owned equivalent only through a TU-local helper; the
-// TrackPopupMenu impl__ thunk itself exists, but this handler's subsequent
-// docking command paths are not reproducible with the available thunks.
 extern "C" int MS_ABI impl__OnShowControlBarMenu_CPane__UEAAHVCPoint___Z(CPane* pThis, void* point) {
-    (void)pThis;
-    (void)point;
-    return FALSE;
+    auto* app = AfxGetApp();
+    if (!pThis || !pThis->m_hWnd || !app || !app->IsKindOf(RUNTIME_CLASS(CWinAppEx))) return FALSE;
+    auto* manager = CWinAppEx::m_pContextMenuManager;
+    const bool dockable = (pThis->m_dwEnabledAlignment & kCbrsAlignAny) != 0;
+    if (!manager || (!dockable && !pThis->CanFloat())) return FALSE;
+    const auto menu = ::CreatePopupMenu();
+    if (!menu) return FALSE;
+
+    const HWND window = pThis->m_hWnd;
+    auto* pane = pThis->IsKindOf(RUNTIME_CLASS(CDockablePane)) ? static_cast<CDockablePane*>(pThis) : nullptr;
+    auto* frame = static_cast<CWnd*>(impl__GetDockSiteFrameWnd_CBasePane__UEBAPEAVCWnd__XZ(pThis));
+    auto* floating = impl__GetParentMiniFrame_CBasePane__UEBAPEAVCPaneFrameWnd__H_Z(pThis, FALSE);
+    const bool single = floating && openmfc::detail::MiniFramePaneCount(floating) == 1;
+    const bool hidden = pane && pane->IsAutoHideMode();
+    const auto add = [menu](UINT id, UINT resource, LPCWSTR fallback, bool enabled, bool checked = false) {
+        const auto module = static_cast<HINSTANCE>(impl__AfxFindStringResourceHandle__YAPEAUHINSTANCE____I_Z(resource));
+        wchar_t label[128]{};
+        const bool localized = module && ::LoadStringW(module, resource, label, 128);
+        ::AppendMenuW(menu, MF_STRING | (enabled ? MF_ENABLED : MF_GRAYED) | (checked ? MF_CHECKED : 0),
+                      id, localized ? label : fallback);
+    };
+    // These are MFC's internal popup command IDs (mfc140u RVA 0xa2730).
+    constexpr UINT floatPane = UINT(-102), dockPane = UINT(-103), autoHide = UINT(-104);
+    constexpr UINT hidePane = UINT(-105), tabDocument = UINT(-106);
+    add(floatPane, 0x428f, L"&Floating", pThis->CanFloat() && !hidden && !pThis->m_bIsMDITabbed, single);
+    add(dockPane, 0x4290, L"&Docking", dockable && !hidden && !pThis->m_bIsMDITabbed,
+        !single && !hidden && !pThis->m_bIsMDITabbed);
+    add(tabDocument, 0x42c0, L"Dock as &Tabbed Document",
+        pane && !hidden && frame && frame->IsKindOf(RUNTIME_CLASS(CMDIFrameWndEx)), pThis->m_bIsMDITabbed);
+    add(autoHide, 0x4291, L"&Auto Hide", pane && !floating && pane->CanAutoHide(), hidden);
+    add(hidePane, 0x4292, L"&Hide", pThis->CanBeClosed());
+
+    POINT screen{};
+    std::memcpy(&screen, &point, sizeof(screen));
+    const UINT command = manager->TrackPopupMenu(menu, screen.x, screen.y, pThis, FALSE);
+    ::DestroyMenu(menu);
+    if (!::IsWindow(window)) return TRUE;
+    switch (command) {
+    case floatPane:
+        if (!single) pThis->FloatPaneWindow(pThis->m_recentDockInfo.m_layout.m_rectRecentFloatingRect, 0, true);
+        break;
+    case dockPane:
+        if (floating) pThis->DockToRecentPosition();
+        break;
+    case autoHide:
+        if (pane) impl__ToggleAutoHide_CDockablePane__UEAAXXZ(pane);
+        break;
+    case hidePane:
+        if (pThis->IsKindOf(RUNTIME_CLASS(CTabbedPane)))
+            impl__OnPressCloseButton_CTabbedPane__MEAAXXZ(static_cast<CTabbedPane*>(pThis));
+        else if (pane)
+            impl__OnPressCloseButton_CDockablePane__MEAAXXZ(pane);
+        else
+            impl__OnPressCloseButton_CPane__UEAAXXZ(pThis);
+        break;
+    case tabDocument:
+        if (pane) impl__ConvertToTabbedDocument_CDockablePane__UEAAXH_Z(pane, TRUE);
+        break;
+    }
+    return TRUE;
 }
 
 // Symbol: ?OnStyleChanged@CPane@@IEAAXHPEAUtagSTYLESTRUCT@@@Z
@@ -2420,43 +2475,12 @@ extern "C" void MS_ABI impl__RemoveFromMiniframe_CPane__MEAAXPEAVCWnd__W4AFX_DOC
 //    Unicode build formats a wide string.  OpenMFC's CString::Format
 //    (include/openmfc/afxstr.h) is a plain vswprintf and does not implement
 //    %Ts, so the already-expanded form is used.
-//  * retail builds the CSettingsStoreSP on the stack and destroys the owned
-//    store on the way out -- the instructions at 0xa2768..0xa277d inside
-//    SaveState (entry mfc140 0xa24e0) reload the owner's first quadword and
-//    call the store's vtable slot 1 with the flag 1, i.e. the scalar
-//    deleting destructor.  OpenMFC cannot reproduce that here: the
-//    store comes from CSettingsStore::CreateObject, which allocates with
-//    ::operator new (phase4/src/detail/DyncreateFactoriesSupport.h:54), so
-//    releasing it needs ::operator delete -- and checkfile.sh's link audit
-//    rejects the new `_ZdlPv` reference that would introduce into this
-//    object.  The 16-byte owner object is therefore hand-rolled as a
-//    function-local static (retail zeroes both quadwords of its stack one,
-//    which is the static's initial state) and one store is created and reused
-//    instead of one per call.
-//    That reuse is NOT transparent, and the code below compensates for it.
-//    OpenMFC's CSettingsStore::CreateKey (phase4/src/core/app/CSettingsStore.cpp:33)
-//    does `state.path = NormalizeSettingPath(state.path, key)` -- it APPENDS
-//    the key to whatever path the store already carries, it does not replace
-//    it.  On a fresh store the path is empty and CreateKey yields
-//    "Software\OpenMFC\<section>"; on the reused static the second and every
-//    later SaveState would nest one section inside the previous one and write
-//    the pane's values somewhere no reader looks.  Open(_T("")) resets the
-//    path to "Software\OpenMFC" (NormalizeSettingPath's empty-base default),
-//    which is byte-for-byte the state a freshly constructed store is in, so
-//    the CreateKey below produces the same path a per-call store would.
-//    However, concurrent calls now share this store object's mutable path, so
-//    one call can redirect another call's key. The global settings maps are
-//    also unsynchronized; this static-store reuse adds a path race and is not
-//    thread-safe.
 //  * IsFloating and GetCurrentAlignment are reached through the exported
 //    CBasePane implementations rather than by virtual dispatch, so a derived
 //    override is not seen.  For GetCurrentAlignment that is not a behavioural
 //    change for a plain dock site: slot 103 of the retail CDockSite vftable
 //    (mfc140 0x2e4388) is ?GetCurrentAlignment@CBasePane@@UEBAKXZ itself.
 //
-// Note that OpenMFC's CSettingsStore (phase4/src/core/app/CSettingsStore.cpp)
-// is an in-memory map keyed by path, not the Windows registry, so what this
-// writes is only visible to CSettingsStore readers in the same process.
 extern "C" int MS_ABI impl__SaveState_CPane__UEAAHPEB_WHI_Z(
     CPane* pThis, const wchar_t* lpszProfileName, int nIndex, unsigned int uiID) {
     if (pThis == nullptr) return FALSE;
@@ -2476,16 +2500,9 @@ extern "C" int MS_ABI impl__SaveState_CPane__UEAAHPEB_WHI_Z(
         strSection.Format(L"%sPane-%d%x", strProfileName.GetString(), nIndex, uiID);
     }
 
-    static void* s_regSP[2] = { nullptr, nullptr };   // the hand-rolled CSettingsStoreSP
-    void* pReg = impl__Create_CSettingsStoreSP__QEAAAEAVCSettingsStore__HH_Z(
-        static_cast<void*>(s_regSP), FALSE, FALSE);
-    if (pReg != nullptr) {
-        // Put the reused store back into the state a fresh one would be in --
-        // CreateKey appends to the stored path rather than replacing it.  See
-        // the note above.
-        (void)impl__Open_CSettingsStore__UEAAHPEB_W_Z(pReg, L"");
-    }
-
+    void* slots[2]{};
+    void* pReg = impl__Create_CSettingsStoreSP__QEAAAEAVCSettingsStore__HH_Z(slots, FALSE, FALSE);
+    std::unique_ptr<CObject> owner(static_cast<CObject*>(pReg));
     if (pReg != nullptr &&
         impl__CreateKey_CSettingsStore__UEAAHPEB_W_Z(pReg, strSection.GetString())) {
         CRecentDockSiteInfoLayout& recent = pThis->m_recentDockInfo.m_layout;

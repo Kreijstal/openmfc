@@ -15,63 +15,14 @@
 #include "openmfc/afxdb.h"
 #include "openmfc/afxinet.h"
 #include <new>
-#include "detail/OleDialogAbi.h"
-extern "C" int MS_ABI impl__CreateFromFile_COleClientItem__QEAAHPEB_WAEBU_GUID__W4tagOLERENDER__GPEAUtagFORMATETC___Z(COleClientItem*, const wchar_t*, const GUID&, OLERENDER, unsigned short, FORMATETC*);
-extern "C" int MS_ABI impl__CreateLinkFromFile_COleClientItem__QEAAHPEB_WW4tagOLERENDER__GPEAUtagFORMATETC___Z(COleClientItem*, const wchar_t*, OLERENDER, unsigned short, FORMATETC*);
-extern "C" int MS_ABI impl__CreateNewItem_COleClientItem__QEAAHAEBU_GUID__W4tagOLERENDER__GPEAUtagFORMATETC___Z(COleClientItem*, const GUID*, OLERENDER, unsigned short, FORMATETC*);
-extern "C" int MS_ABI impl__SetIconicMetafile_COleClientItem__QEAAHPEAX_Z(COleClientItem*, void*);
+#include <memory>
+#include <vector>
+#include "detail/OleClientCreation.h"
 #ifdef __GNUC__
   #define MS_ABI __attribute__((ms_abi))
 #else
   #define MS_ABI
 #endif
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-extern "C" INT_PTR CALLBACK impl__AfxDlgProc__YA_JPEAUHWND____I_K_J_Z(HWND, UINT, WPARAM, LPARAM);
-namespace {
-// Retail OLE dialog hook 0x24e890.
-UINT CALLBACK InsertDialogHook(HWND window, UINT message, WPARAM wParam, LPARAM lParam) {
-    if (message == WM_INITDIALOG)
-        return static_cast<UINT>(impl__AfxDlgProc__YA_JPEAUHWND____I_K_J_Z(window, message, wParam, lParam));
-    if (message == WM_COMMAND && LOWORD(wParam) == 0x63) {
-        ::SendMessageW(window, WM_COMMAND, 0xe146, 0);
-        return TRUE;
-    }
-    return FALSE;
-}
-// Retail internal help check 0x24c278 queries the resource-help command.
-bool HasResourceHelp(CCmdTarget* target) {
-    AFX_CMDHANDLERINFO handler{};
-    return openmfc::ole_dialog_abi::Call<5, BOOL>(target, UINT(0xe204), int(0), static_cast<void*>(nullptr), &handler) != FALSE;
-}
-bool InsertDialogHelpEnabled() {
-    if (auto* thread = AfxGetThread()) {
-        auto* window = openmfc::ole_dialog_abi::Call<31, CWnd*>(thread);
-        if (window && HasResourceHelp(window)) return true;
-    }
-    auto* app = AfxGetApp();
-    return app && HasResourceHelp(app);
-}
-}
 
 // Symbol: ??0COleInsertDialog@@QEAA@KPEAVCWnd@@@Z
 extern "C" void* MS_ABI impl___0COleInsertDialog__QEAA_KPEAVCWnd___Z(
@@ -79,31 +30,55 @@ extern "C" void* MS_ABI impl___0COleInsertDialog__QEAA_KPEAVCWnd___Z(
     return new (p) COleInsertDialog(dwFlags, pParentWnd);
 }
 COleInsertDialog::COleInsertDialog(DWORD dwFlags, CWnd* pParentWnd)
-    : COleDialog(0, pParentWnd), m_dwFlags(dwFlags) {
+    : COleDialog(0, pParentWnd) {
     memset(&m_io, 0, sizeof(m_io));
     m_io.cbStruct = sizeof(OLEUIINSERTOBJECTW);
     m_io.hWndOwner = pParentWnd ? pParentWnd->GetSafeHwnd() : nullptr;
     m_io.dwFlags = dwFlags;
-    if (InsertDialogHelpEnabled()) m_io.dwFlags |= 0x800;
-    m_io.lpfnHook = &InsertDialogHook;
-    static_assert(offsetof(COleInsertDialog, m_nIDHelp) == 0xe8);
     m_nIDHelp = 0x7804;
-    memset(_oleinsertdialog_padding, 0, sizeof(_oleinsertdialog_padding));
-    // Retail constructor 0x24ce90: filename buffer +0x1e8, MAX_PATH WCHARs.
-    static_assert(offsetof(COleInsertDialog, m_dwFlags) == 0x1e8);
-    static_assert(offsetof(COleInsertDialog, m_dwFlags) + MAX_PATH * sizeof(wchar_t) <= sizeof(COleInsertDialog));
-    m_io.lpszFile = reinterpret_cast<wchar_t*>(&m_dwFlags);
-    m_io.cchFile = MAX_PATH;
-    m_io.lpszFile[0] = 0;
+    m_io.lpszFile = m_szFileName;
+    m_io.cchFile = _countof(m_szFileName);
 }
 COleInsertDialog::~COleInsertDialog() {
 }
 __int64 COleInsertDialog::DoModal() {
     return DoModal(0UL);
 }
-__int64 COleInsertDialog::DoModal(unsigned long) {
-    UINT result = OleUIInsertObjectW(&m_io);
-    return (result == OLEUI_OK) ? IDOK : IDCANCEL;
+__int64 COleInsertDialog::DoModal(unsigned long filter) {
+    if (filter == 2) m_io.dwFlags |= IOF_SHOWINSERTCONTROL | IOF_SELECTCREATECONTROL;
+    if (filter != 1) return MapResult(::OleUIInsertObjectW(&m_io));
+
+    // The DocObjectsOnly filter uses OLEUI's exclusion list. Preserve
+    // exclusions that the caller supplied for the lifetime of the dialog.
+    m_io.dwFlags |= IOF_DISABLELINK | IOF_DISABLEDISPLAYASICON;
+    const auto originalCount = m_io.cClsidExclude;
+    auto* original = m_io.lpClsidExclude;
+    std::vector<CLSID> excluded;
+    if (original) excluded.assign(original, original + originalCount);
+    HKEY classes = nullptr;
+    if (::RegOpenKeyExW(HKEY_CLASSES_ROOT, L"CLSID", 0, KEY_READ, &classes) == ERROR_SUCCESS) {
+        WCHAR name[128];
+        for (DWORD i = 0;; ++i) {
+            DWORD size = _countof(name);
+            LONG status = ::RegEnumKeyExW(classes, i, name, &size, nullptr, nullptr, nullptr, nullptr);
+            if (status == ERROR_MORE_DATA) continue;
+            if (status != ERROR_SUCCESS) break;
+            CLSID id{};
+            if (*name != L'{' || FAILED(::CLSIDFromString(name, &id))) continue;
+            wcscat_s(name, L"\\DocObject");
+            HKEY key = nullptr;
+            if (::RegOpenKeyExW(classes, name, 0, KEY_READ, &key) == ERROR_SUCCESS)
+                ::RegCloseKey(key);
+            else excluded.push_back(id);
+        }
+        ::RegCloseKey(classes);
+    }
+    m_io.cClsidExclude = static_cast<UINT>(excluded.size());
+    m_io.lpClsidExclude = excluded.data();
+    UINT result = ::OleUIInsertObjectW(&m_io);
+    m_io.cClsidExclude = originalCount;
+    m_io.lpClsidExclude = original;
+    return MapResult(result);
 }
 CLSID COleInsertDialog::GetClassID() const {
     return m_io.clsid;
@@ -118,42 +93,34 @@ BOOL COleInsertDialog::IsDisplayAsIcon() const {
     return m_io.dwFlags & IOF_CHECKDISPLAYASICON;
 }
 int COleInsertDialog::CreateItem(COleClientItem* pItem) {
-    // Retail mfc140u RVA 0x24d600.
-    BOOL result;
-    if (m_io.dwFlags & IOF_SELECTCREATEFROMFILE) {
-        // Retail 0x24d61b takes the inline buffer, independently of m_io.lpszFile.
-        const auto* fileName = reinterpret_cast<const wchar_t*>(&m_dwFlags);
-        if (m_io.dwFlags & IOF_CHECKLINK)
-            result = impl__CreateLinkFromFile_COleClientItem__QEAAHPEB_WW4tagOLERENDER__GPEAUtagFORMATETC___Z(pItem, fileName, OLERENDER_DRAW, 0, nullptr);
-        else
-            result = impl__CreateFromFile_COleClientItem__QEAAHPEB_WAEBU_GUID__W4tagOLERENDER__GPEAUtagFORMATETC___Z(pItem, fileName, GUID_NULL, OLERENDER_DRAW, 0, nullptr);
-    } else {
-        result = impl__CreateNewItem_COleClientItem__QEAAHAEBU_GUID__W4tagOLERENDER__GPEAUtagFORMATETC___Z(pItem, &m_io.clsid, OLERENDER_DRAW, 0, nullptr);
+    if (!pItem) return FALSE;
+    BOOL created;
+    switch (GetSelectionType()) {
+    case insertFromFile:
+        created = impl__CreateFromFile_COleClientItem__QEAAHPEB_WAEBU_GUID__W4tagOLERENDER__GPEAUtagFORMATETC___Z(
+            pItem, m_io.lpszFile, CLSID_NULL, OLERENDER_DRAW, 0, nullptr);
+        break;
+    case linkToFile:
+        created = impl__CreateLinkFromFile_COleClientItem__QEAAHPEB_WW4tagOLERENDER__GPEAUtagFORMATETC___Z(
+            pItem, m_io.lpszFile, OLERENDER_DRAW, 0, nullptr);
+        break;
+    default:
+        created = pItem->CreateNewItem(m_io.clsid);
+        break;
     }
-    if (result && (m_io.dwFlags & IOF_CHECKDISPLAYASICON)) {
-        if (!impl__SetIconicMetafile_COleClientItem__QEAAHPEAX_Z(pItem, m_io.hMetaPict)) return TRUE;
-        openmfc::ole_dialog_abi::Call<23, void>(pItem, DVASPECT_ICON);
-    }
-    return result;
+    if (created && IsDisplayAsIcon() && m_io.hMetaPict) pItem->SetIconicMetafile(m_io.hMetaPict);
+    return created;
 }
 COleClientItem* COleInsertDialog::CreateItem(COleDocument* pDoc) {
-    (void)pDoc;
-    return nullptr;
+    auto item = std::make_unique<COleClientItem>(pDoc);
+    return CreateItem(item.get()) ? item.release() : nullptr;
 }
 void COleInsertDialog::GetIconMetafile(HGLOBAL* phMetaPict) {
     if (phMetaPict) *phMetaPict = m_io.hMetaPict;
 }
 UINT COleInsertDialog::GetSelectionType() const {
-    if (m_io.dwFlags & IOF_SELECTCREATECONTROL) {
-        return IOF_SELECTCREATECONTROL;
-    }
-    if (m_io.dwFlags & IOF_SELECTCREATEFROMFILE) {
-        return IOF_SELECTCREATEFROMFILE;
-    }
-    if (m_io.dwFlags & IOF_SELECTCREATENEW) {
-        return IOF_SELECTCREATENEW;
-    }
-    return 0;
+    if (!(m_io.dwFlags & IOF_SELECTCREATEFROMFILE)) return createNewItem;
+    return m_io.dwFlags & IOF_CHECKLINK ? linkToFile : insertFromFile;
 }
 void COleInsertDialog::AddClassIDToList(CLSID*& rgclsid, int& nCount, int& nAlloc, CLSID* pClassID) {
     // Retain OpenMFC's pre-existing null-ID guard and realloc growth policy.
@@ -180,4 +147,3 @@ extern "C" void MS_ABI impl__AddClassIDToList_COleInsertDialog__IEAAXAEAPEAU_GUI
         COleInsertDialog* pThis, CLSID** rgclsid, int* nCount, int* nAlloc, CLSID* pClassID) {
     pThis->AddClassIDToList(*rgclsid, *nCount, *nAlloc, pClassID);
 }
-

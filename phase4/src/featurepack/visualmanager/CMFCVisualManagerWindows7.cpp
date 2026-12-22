@@ -3,28 +3,9 @@
 
 #define OPENMFC_APPCORE_IMPL
 
+#include "detail/VisualManagerDrawing.h"
+#include "detail/VisualManagerResources.h"
 #include "detail/MfccoreSupport.h"
-#include "detail/RetailVisualVtables.h"
-extern "C" int MS_ABI impl__ReadInt_CTagManager__QEAAHAEBV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL__AEAH_Z(
-    void* self, const CString* tag, int* value);
-extern "C" int MS_ABI impl__ReadColor_CTagManager__QEAAHAEBV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL__AEAK_Z(
-    void* self, const CString* tag, unsigned long* value);
-extern "C" int MS_ABI impl__ReadControlRenderer_CTagManager__QEAAHAEBV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL__AEAVCMFCControlRenderer__PEB_W_Z(
-    void* self, const CString* tag, CMFCControlRenderer* renderer, const wchar_t* resourceId);
-extern "C" int MS_ABI impl__ReadToolBarImages_CTagManager__QEAAHAEBV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL__AEAVCMFCToolBarImages__PEB_W_Z(
-    void* self, const CString* tag, CMFCToolBarImages* images, const wchar_t* resourceId);
-extern "C" int MS_ABI impl__ReadControlRendererInfo_CTagManager__QEAAHAEBV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL__AEAVCMFCControlRendererInfo___Z(
-    void* self, const CString* tag, CMFCControlRendererInfo* info);
-extern "C" int MS_ABI impl__ExcludeTag_CTagManager__QEAAHPEB_WAEAV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL__H_Z(
-    void* self, const wchar_t* tag, CString* value, int trim);
-extern "C" int MS_ABI impl__LoadFromResource_CTagManager__QEAAHPEB_W0_Z(void* self, const wchar_t* resourceName, const wchar_t* type);
-extern BOOL VisualActivationFlag(const CMFCVisualActivationMap&,HWND);
-extern BOOL VisualDwmCompositionEnabled();
-extern BOOL ActivateVisualFrame(CMFCVisualManager*,CMFCVisualActivationMap&,CWnd*,BOOL);
-extern "C" void MS_ABI impl__Clear_CMFCToolBarImages__QEAAXXZ(CMFCToolBarImages*);
-extern "C" void MS_ABI impl__Clear_CMFCVisualManagerBitmapCache__QEAAXXZ(void*);
-static void CleanRenderer(void* p) { reinterpret_cast<void (MS_ABI*)(void*)>((*static_cast<void***>(p))[12])(p); }
-
 
 // Symbol: ?CreateObject@CMFCVisualManagerWindows7@@SAPEAVCObject@@XZ
 extern "C" CObject* MS_ABI impl__CreateObject_CMFCVisualManagerWindows7__SAPEAVCObject__XZ() { return new CMFCVisualManagerWindows7(); }
@@ -58,18 +39,85 @@ extern "C" void MS_ABI impl__OnDrawRibbonProgressBar_CMFCVisualManagerWindows7__
     pThis->CMFCVisualManagerWindows7::OnDrawRibbonProgressBar(pDC, pProgress, rectProgress, rectChunk, bInfiniteMode);
 }
 CMFCVisualManagerWindows7::CMFCVisualManagerWindows7() {
-    InstallVisualVtable(this, g_retailVft_CMFCVisualManagerWindows7);
-    m_bLoaded = FALSE;
+    new (_styleData) openmfc::detail::visual::WindowsResources;
     ApplyVisualPaletteForClass(GetThisClass());
 }
 CMFCVisualManagerWindows7::~CMFCVisualManagerWindows7() {
-    InstallVisualVtable(this, g_retailVft_CMFCVisualManagerWindows7);
+    using namespace openmfc::detail::visual;
+    reinterpret_cast<WindowsResources*>(_styleData)->~WindowsResources();
+}
+
+CMapPtrToPtr& CMFCVisualManagerWindows7::ActivationFlags() const {
+    auto* data = const_cast<unsigned char*>(_styleData);
+    return reinterpret_cast<openmfc::detail::visual::WindowsResources*>(data)->active;
+}
+
+void CMFCVisualManagerWindows7::CleanUp() {
+    using namespace openmfc::detail::visual;
+    reinterpret_cast<WindowsResources*>(_styleData)->~WindowsResources();
+    new (_styleData) WindowsResources;
+    m_bLoaded = FALSE;
+    m_AppCaptionFont.DeleteObject();
+    m_penSeparatorDark.DeleteObject();
+    m_penSeparatorLight.DeleteObject();
 }
 CObject* CMFCVisualManagerWindows7::CreateObject() { return new CMFCVisualManagerWindows7(); }
-static BOOL W7SetStyle();
-int CMFCVisualManagerWindows7::SetStyle(const wchar_t*) { return W7SetStyle(); }
+int CMFCVisualManagerWindows7::SetStyle(const wchar_t*) {
+    ApplyVisualPaletteForClass(GetThisClass());
+    return TRUE;
+}
 
-// Windows 7 theme helpers. Retail RVAs below refer to mfc140u unless noted.
+//=============================================================================
+// CMFCVisualManagerWindows7 - Windows 7 (Aero) theme overrides
+//=============================================================================
+//
+// Everything below this banner was decoded from the retail disassembly. Read
+// this paragraph before adding to it, because almost every override in the
+// class has the same shape and the shape is what determines what OpenMFC can
+// reproduce.
+//
+// THE PREDICATE. Nearly every CMFCVisualManagerWindows7 override begins with
+// `call 0x1ba7e0` (mfc140; an internal helper with no exported name) and
+// branches on its result. That helper is, instruction for instruction:
+//
+//     if (afxGlobalData[+0x00] == 0) { afxGlobalData.Initialize(); }   // 0x6a5c0
+//     if (afxGlobalData[+0x288] <= 8) return 0;
+//     if (afxGlobalData[+0x00] == 0) { afxGlobalData.Initialize(); }
+//     if (afxGlobalData[+0x264] != 0) return 0;
+//     if (afxGlobalData[+0x260] != 0) return 0;
+//     return this->[+0x248] != 0;
+//
+// (afxGlobalData is ?afxGlobalData@@3UAFX_GLOBAL_DATA@@A at mfc140 0x3ba380;
+// the bracketed numbers above are byte offsets into it. Their MFC member names
+// are NOT asserted here -- they were not identified.)
+//
+// The last term is what matters: this->[+0x248] is an int that
+// ??0CMFCVisualManagerWindows7@@QEAA@XZ (mfc140 0x1ba8b0) zero-initialises at
+// 0x1ba914 (`mov %ecx,0x248(%rbx)` with ecx == 0). Only loading the Windows 7
+// style resource module sets it. OpenMFC's CMFCVisualManagerWindows7 adds a
+// 64-byte opaque block to CMFCVisualManager's 256-byte one, so there is no
+// member at +0x248 at all and nothing in this build ever sets one: the
+// predicate has no representation here and only its FALSE branch is
+// meaningful. Every "themed" branch below is therefore documented, not
+// implemented -- and where the FALSE branch is itself just `return 0`, the
+// symbol is left an honest stub rather than dressed up as an implementation.
+//
+// THE SUBSTITUTED BASE CALL. Retail's inheritance chain is
+// CMFCVisualManagerWindows7 -> CMFCVisualManagerWindows -> CMFCVisualManagerOfficeXP
+// -> CMFCVisualManager (the constructor at 0x1ba8b0 calls
+// ??0CMFCVisualManagerWindows@@QEAA@H@Z at 0x1b6fe0; the two links above that
+// are the documented MFC hierarchy and were not re-derived here). Several
+// FALSE branches therefore call a CMFCVisualManagerOfficeXP:: or
+// CMFCVisualManagerWindows:: body. OpenMFC's CMFCVisualManagerWindows7 derives
+// directly from CMFCVisualManager, so none of those is reachable as a base
+// call; where this tree happens to have a working impl__ thunk for the retail
+// callee, invoking it would mean handing a CMFCVisualManagerWindows7* to an
+// unrelated class as its `this`. Those calls are routed to
+// CMFCVisualManager's implementation instead. Each such case says so at its
+// call site; that is a deliberate deviation from retail, not a transcription.
+//
+// RVAs are mfc140.dll (the ANSI twin) unless a line says (mfc140u). Bodies are
+// byte-identical between the two images; the addresses are not.
 
 // File-local drawing helpers, kept per file the way the sibling visual
 // manager units do (XP_Hdc in CMFCVisualManagerOfficeXP.cpp,
@@ -113,46 +161,6 @@ inline COLORREF W7SetTextColor(CDC* pDC, COLORREF clr) {
 // (mfc140u) -- so, as far as the object code shows, retail never makes it
 // TRUE either. It is kept so CleanStyle can be transcribed as written.
 HINSTANCE s_hinstW7Res = nullptr;
-std::wstring s_w7StylePrefix;
-
-extern "C" void MS_ABI impl___0CTagManager__QEAA_PEB_W_Z(void*,const wchar_t*);
-extern "C" void MS_ABI impl___1CTagManager__UEAA_XZ(void*);
-extern "C" void MS_ABI impl__SetBuffer_CTagManager__QEAAXPEB_W_Z(void*,const wchar_t*);
-extern "C" HINSTANCE MS_ABI impl__AfxGetResourceHandle__YAPEAUHINSTANCE____XZ();
-extern "C" void MS_ABI impl__AfxSetResourceHandle__YAXPEAUHINSTANCE____Z(HINSTANCE);
-extern "C" unsigned char impl__afxGlobalData__3UAFX_GLOBAL_DATA__A[];
-extern "C" void MS_ABI impl__Initialize_AFX_GLOBAL_DATA__QEAAXXZ(void*);
-namespace {
-struct W7Tags {
-    alignas(8) unsigned char storage[sizeof(CTagManager)];
-    bool present;
-    explicit W7Tags(const wchar_t* text=nullptr):present(true) { impl___0CTagManager__QEAA_PEB_W_Z(storage,text); }
-    W7Tags(W7Tags& parent,const wchar_t* tag):present(false) {
-        CString text;
-        present=parent.present && impl__ExcludeTag_CTagManager__QEAAHPEB_WAEAV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL__H_Z(parent.storage,tag,&text,FALSE);
-        if (present) impl___0CTagManager__QEAA_PEB_W_Z(storage,text.GetString());
-    }
-    ~W7Tags() { if (present) impl___1CTagManager__UEAA_XZ(storage); }
-    W7Tags(const W7Tags&)=delete;
-    void Integer(const wchar_t* tag,int& value) { CString name(tag); if (present) impl__ReadInt_CTagManager__QEAAHAEBV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL__AEAH_Z(storage,&name,&value); }
-    void Color(const wchar_t* tag,COLORREF& value) { CString name(tag); if (present) impl__ReadColor_CTagManager__QEAAHAEBV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL__AEAK_Z(storage,&name,&value); }
-    void Renderer(const wchar_t* tag,CMFCControlRenderer& value,const wchar_t* resource) {
-        CString name(tag); std::wstring id=s_w7StylePrefix+resource;
-        if (present) impl__ReadControlRenderer_CTagManager__QEAAHAEBV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL__AEAVCMFCControlRenderer__PEB_W_Z(storage,&name,&value,id.c_str());
-    }
-    void Images(const wchar_t* tag,CMFCToolBarImages& value,const wchar_t* resource) {
-        CString name(tag); std::wstring id=s_w7StylePrefix+resource;
-        if (present) impl__ReadToolBarImages_CTagManager__QEAAHAEBV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL__AEAVCMFCToolBarImages__PEB_W_Z(storage,&name,&value,id.c_str());
-    }
-    void Info(const wchar_t* tag,CMFCControlRendererInfo& value) { CString name(tag); if (present) impl__ReadControlRendererInfo_CTagManager__QEAAHAEBV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL__AEAVCMFCControlRendererInfo___Z(storage,&name,&value); }
-};
-static unsigned char* W7Global() {
-    if (!*reinterpret_cast<BOOL*>(impl__afxGlobalData__3UAFX_GLOBAL_DATA__A)) { impl__Initialize_AFX_GLOBAL_DATA__QEAAXXZ(impl__afxGlobalData__3UAFX_GLOBAL_DATA__A); *reinterpret_cast<BOOL*>(impl__afxGlobalData__3UAFX_GLOBAL_DATA__A)=TRUE; }
-    return impl__afxGlobalData__3UAFX_GLOBAL_DATA__A;
-}
-static COLORREF W7Color(unsigned offset) { return *reinterpret_cast<COLORREF*>(W7Global()+offset); }
-}
-
 BOOL      s_bW7AutoFreeRes = FALSE;
 
 } // namespace
@@ -165,7 +173,6 @@ extern "C" void MS_ABI impl__OnUpdateSystemColors_CMFCVisualManager__UEAAXXZ(
     CMFCVisualManager* pThis);                                          // CMFCVisualManager.cpp
 extern "C" void MS_ABI impl__CleanUp_CMFCVisualManagerWindows7__UEAAXXZ(
     CMFCVisualManagerWindows7* pThis);                                  // this file
-extern "C" void MS_ABI impl__OnUpdateSystemColors_CMFCVisualManagerWindows__UEAAXXZ(CMFCVisualManagerWindows*);
 extern "C" void MS_ABI impl__OnUpdateSystemColors_CMFCVisualManagerWindows7__UEAAXXZ(
     CMFCVisualManagerWindows7* pThis);                                  // this file
 extern "C" unsigned char impl__afxGlobalData__3UAFX_GLOBAL_DATA__A[720];
@@ -218,7 +225,7 @@ extern "C" void MS_ABI impl__OnDrawRibbonRecentFilesFrame_CMFCVisualManager__UEA
 // CMFCVisualManagerWindows7 vftable at 0x31cdd0 -- Windows7 does not override
 // it). Defined in CMFCVisualManager.cpp.
 extern "C" int MS_ABI impl__DrawTextOnGlass_CMFCVisualManager__UEAAHPEAVCDC__V__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL__VCRect__KHK_Z(
-    CMFCVisualManager* pThis, CDC* pDC, CString strText, CRect rect,
+    CMFCVisualManager* pThis, CDC* pDC, const CString& strText, CRect rect,
     unsigned long dwFlags, int nGlowSize, unsigned long clrText);
 // CMFCBaseVisualManager vtable +0x58 in retail (mfc140 0x18e6f0, same vftable
 // read; not overridden by Windows7). Defined in CMFCBaseVisualManager.cpp,
@@ -227,183 +234,39 @@ extern "C" int MS_ABI impl__DrawRadioButton_CMFCBaseVisualManager__UEAAHPEAVCDC_
     void* pThis, CDC* pDC, CRect rect, int bHighlighted, int bChecked, int bEnabled, int bPressed);
 
 // Symbol: ?CleanStyle@CMFCVisualManagerWindows7@@SAXXZ
-// Retail 0x1bcf00: release an owned style module and reset its prefix.
+// Retail 0x1bb500, complete and short:
+//     if (g_bAutoFreeRes /*0x3b713c*/ && (UINT_PTR)g_hinstRes /*0x3b7140*/ > 0x20)
+//         ::FreeLibrary(g_hinstRes);          // import slot 0x2c4698
+//     g_hinstRes = NULL;
+//     g_strStylePrefix /*0x3bbff0*/ .Empty(); // tail-jmp 0x3430 =
+//                                             // ?Empty@?$CSimpleStringT@D$00@ATL@@QEAAXXZ
+// None of the three statics is an exported name. The module handle and the
+// auto-free flag are modelled by this file's s_hinstW7Res / s_bW7AutoFreeRes
+// (SetResourceHandle is what fills the handle), so those two steps are
+// transcribed. g_strStylePrefix is not modelled: nothing in OpenMFC ever
+// fills it (see MakeResourceID), so emptying it has nothing to do.
+// s_bW7AutoFreeRes is never TRUE (see its declaration: retail itself has no
+// store of a non-zero value to it), so the FreeLibrary is transcribed but
+// unreachable -- a handle given to SetResourceHandle stays the caller's.
 extern "C" void MS_ABI impl__CleanStyle_CMFCVisualManagerWindows7__SAXXZ()
 {
     if (s_bW7AutoFreeRes && reinterpret_cast<UINT_PTR>(s_hinstW7Res) > 0x20) {
         ::FreeLibrary(s_hinstW7Res);
     }
     s_hinstW7Res = nullptr;
-    s_w7StylePrefix.clear();
-}
-
-extern "C" HINSTANCE MS_ABI impl__AfxFindResourceHandle__YAPEAUHINSTANCE____PEB_W0_Z(const wchar_t*,const wchar_t*);
-extern "C" void MS_ABI impl__SetResourceHandle_CMFCVisualManagerWindows7__SAXPEAUHINSTANCE_____Z(HINSTANCE);
-static BOOL W7SetStyle() {
-    // Retail 0x1bce60: existing valid module wins; otherwise locate the XML.
-    if (reinterpret_cast<UINT_PTR>(s_hinstW7Res)>0x20) return TRUE;
-    HINSTANCE module=impl__AfxFindResourceHandle__YAPEAUHINSTANCE____PEB_W0_Z(L"WINDOWS7_IDX_STYLE",L"STYLE_XML");
-    if (!::FindResourceW(module,L"WINDOWS7_IDX_STYLE",L"STYLE_XML")) return FALSE;
-    impl__CleanStyle_CMFCVisualManagerWindows7__SAXXZ();
-    impl__SetResourceHandle_CMFCVisualManagerWindows7__SAXPEAUHINSTANCE_____Z(module);
-    return TRUE;
 }
 
 // Symbol: ?CleanUp@CMFCVisualManagerWindows7@@UEAAXXZ
-// Retail 0x1bb9a0 tears down the whole Windows 7 theme block: it calls
-// ?DeleteObject@CGdiObject@@QEAAHXZ (0x2a1ea0) on the four GDI objects at
-// this->[+0x218, +0x228, +0x238, +0x250], ?Clear@CMFCToolBarImages@@QEAAXXZ
-// (0x16dcb0) on the images at [+0x698] and [+0x830], and a virtual at vtable
-// +0x60 on each member of the long run of CMFCControlRenderer sub-objects that
-// starts at [+0x298] and continues 0x200 bytes apart ([+0x498], [+0x9c8],
-// [+0xbc8], [+0xdc8], [+0xfd8], [+0x11d8] ...). They are CMFCControlRenderers
-// because ??0CMFCVisualManagerWindows7@@QEAA@XZ constructs them with
-// ??0CMFCControlRenderer@@QEAA@XZ (0x32170).
-// Those members are all inside the ~0x9300-byte retail object; OpenMFC models
-// none of them (the derived block here is 64 opaque bytes), so there is no
-// state to reset. Left a no-op.
 extern "C" void MS_ABI impl__CleanUp_CMFCVisualManagerWindows7__UEAAXXZ(CMFCVisualManagerWindows7* pThis) {
-    // Retail RVA 0x1bd3a0.
-    auto* p=static_cast<CMFCVisualManagerWindows7*>(pThis);
-    static_cast<CGdiObject*>(&p->m_AppCaptionFont)->DeleteObject();
-    static_cast<CGdiObject*>(&p->m_penSeparatorDark)->DeleteObject();
-    static_cast<CGdiObject*>(&p->m_penSeparatorLight)->DeleteObject();
-    static_cast<CGdiObject*>(&p->m_brRibbonBarBkgnd)->DeleteObject();
-    CleanRenderer(static_cast<void*>(&p->m_ctrlMenuItemBack));
-    impl__Clear_CMFCToolBarImages__QEAAXXZ(&p->m_MenuItemMarkerC);
-    impl__Clear_CMFCToolBarImages__QEAAXXZ(&p->m_MenuItemMarkerR);
-    CleanRenderer(static_cast<void*>(&p->m_ctrlMenuHighlighted[0]));
-    CleanRenderer(static_cast<void*>(&p->m_ctrlMenuHighlighted[1]));
-    CleanRenderer(static_cast<void*>(&p->m_ctrlRibbonComboBoxBtn));
-    CleanRenderer(static_cast<void*>(&p->m_ctrlRibbonCaptionQA));
-    CleanRenderer(static_cast<void*>(&p->m_ctrlRibbonCategoryBack));
-    CleanRenderer(static_cast<void*>(&p->m_ctrlRibbonCategoryTab));
-    CleanRenderer(static_cast<void*>(&p->m_ctrlRibbonCategoryTabSep));
-    CleanRenderer(static_cast<void*>(&p->m_ctrlRibbonCategoryBtnPage[0]));
-    CleanRenderer(static_cast<void*>(&p->m_ctrlRibbonCategoryBtnPage[1]));
-    CleanRenderer(static_cast<void*>(&p->m_ctrlRibbonPanelBack));
-    CleanRenderer(static_cast<void*>(&p->m_ctrlRibbonPanelBackSep));
-    CleanRenderer(static_cast<void*>(&p->m_ctrlRibbonMainPanel));
-    CleanRenderer(static_cast<void*>(&p->m_ctrlRibbonBtnMainPanel));
-    CleanRenderer(static_cast<void*>(&p->m_ctrlRibbonBtnGroup_S));
-    CleanRenderer(static_cast<void*>(&p->m_ctrlRibbonBtnGroup_F));
-    CleanRenderer(static_cast<void*>(&p->m_ctrlRibbonBtnGroup_M));
-    CleanRenderer(static_cast<void*>(&p->m_ctrlRibbonBtnGroup_L));
-    CleanRenderer(static_cast<void*>(&p->m_ctrlRibbonBtnGroupMenu_F[0]));
-    CleanRenderer(static_cast<void*>(&p->m_ctrlRibbonBtnGroupMenu_F[1]));
-    CleanRenderer(static_cast<void*>(&p->m_ctrlRibbonBtnGroupMenu_M[0]));
-    CleanRenderer(static_cast<void*>(&p->m_ctrlRibbonBtnGroupMenu_M[1]));
-    CleanRenderer(static_cast<void*>(&p->m_ctrlRibbonBtnGroupMenu_L[0]));
-    CleanRenderer(static_cast<void*>(&p->m_ctrlRibbonBtnGroupMenu_L[1]));
-    CleanRenderer(static_cast<void*>(&p->m_ctrlRibbonBtn[0]));
-    CleanRenderer(static_cast<void*>(&p->m_ctrlRibbonBtn[1]));
-    CleanRenderer(static_cast<void*>(&p->m_ctrlRibbonBtnMenuH[0]));
-    CleanRenderer(static_cast<void*>(&p->m_ctrlRibbonBtnMenuH[1]));
-    CleanRenderer(static_cast<void*>(&p->m_ctrlRibbonBtnMenuV[0]));
-    CleanRenderer(static_cast<void*>(&p->m_ctrlRibbonBtnMenuV[1]));
-    CleanRenderer(static_cast<void*>(&p->m_ctrlRibbonBtnLaunch));
-    impl__Clear_CMFCToolBarImages__QEAAXXZ(&p->m_RibbonBtnLaunchIcon);
-    CleanRenderer(static_cast<void*>(&p->m_ctrlRibbonBtnMain));
-    CleanRenderer(static_cast<void*>(&p->m_ctrlRibbonSliderBtnPlus));
-    CleanRenderer(static_cast<void*>(&p->m_ctrlRibbonSliderBtnMinus));
-    impl__Clear_CMFCToolBarImages__QEAAXXZ(&p->m_RibbonBtnDefaultImage);
-    CleanRenderer(static_cast<void*>(&p->m_ctrlRibbonBtnDefault));
-    CleanRenderer(static_cast<void*>(&p->m_ctrlRibbonBtnDefaultIcon));
-    CleanRenderer(static_cast<void*>(&p->m_ctrlRibbonBtnDefaultQAT));
-    CleanRenderer(static_cast<void*>(&p->m_ctrlRibbonBtnStatusPane));
-    CleanRenderer(static_cast<void*>(&p->m_ctrlRibbonBtnPalette[0]));
-    CleanRenderer(static_cast<void*>(&p->m_ctrlRibbonBtnPalette[1]));
-    CleanRenderer(static_cast<void*>(&p->m_ctrlRibbonBtnPalette[2]));
-    CleanRenderer(static_cast<void*>(&p->m_ctrlRibbonBorder_QAT));
-    CleanRenderer(static_cast<void*>(&p->m_ctrlRibbonBorder_Panel));
-    CleanRenderer(static_cast<void*>(&p->m_ctrlRibbonContextSeparator));
-    for (unsigned i=0;i<7;++i) {
-        CleanRenderer(static_cast<void*>(&p->m_ctrlRibbonContextCategory[i].m_ctrlCaption));
-        CleanRenderer(static_cast<void*>(&p->m_ctrlRibbonContextCategory[i].m_ctrlBack));
-        CleanRenderer(static_cast<void*>(&p->m_ctrlRibbonContextCategory[i].m_ctrlTab));
-        impl__Clear_CMFCVisualManagerBitmapCache__QEAAXXZ(&p->m_ctrlRibbonContextCategory[i].m_cacheBack);
-    }
-    impl__Clear_CMFCVisualManagerBitmapCache__QEAAXXZ(&p->m_cacheRibbonCategoryBack);
-    impl__Clear_CMFCVisualManagerBitmapCache__QEAAXXZ(&p->m_cacheRibbonPanelBack);
-    impl__Clear_CMFCVisualManagerBitmapCache__QEAAXXZ(&p->m_cacheRibbonBtnGroup_S);
-    impl__Clear_CMFCVisualManagerBitmapCache__QEAAXXZ(&p->m_cacheRibbonBtnGroup_F);
-    impl__Clear_CMFCVisualManagerBitmapCache__QEAAXXZ(&p->m_cacheRibbonBtnGroup_M);
-    impl__Clear_CMFCVisualManagerBitmapCache__QEAAXXZ(&p->m_cacheRibbonBtnGroup_L);
-    impl__Clear_CMFCVisualManagerBitmapCache__QEAAXXZ(&p->m_cacheRibbonBtnGroupMenu_F[0]);
-    impl__Clear_CMFCVisualManagerBitmapCache__QEAAXXZ(&p->m_cacheRibbonBtnGroupMenu_M[0]);
-    impl__Clear_CMFCVisualManagerBitmapCache__QEAAXXZ(&p->m_cacheRibbonBtnGroupMenu_L[0]);
-    impl__Clear_CMFCVisualManagerBitmapCache__QEAAXXZ(&p->m_cacheRibbonBtnGroupMenu_F[1]);
-    impl__Clear_CMFCVisualManagerBitmapCache__QEAAXXZ(&p->m_cacheRibbonBtnGroupMenu_M[1]);
-    impl__Clear_CMFCVisualManagerBitmapCache__QEAAXXZ(&p->m_cacheRibbonBtnGroupMenu_L[1]);
-    impl__Clear_CMFCVisualManagerBitmapCache__QEAAXXZ(&p->m_cacheRibbonBtnDefault);
-    p->m_ActivateFlag.RemoveAll();
-    p->m_bLoaded=FALSE;
+    if (pThis) static_cast<CMFCVisualManagerWindows7*>(pThis)->CleanUp();
 }
 
 // Symbol: ?DrawNcBtn@CMFCVisualManagerWindows7@@UEAAXPEAVCDC@@AEBVCRect@@IW4AFX_BUTTON_STATE@CMFCVisualManager@@HHH@Z
-// Retail 0x1bb580. This one does NOT use the predicate above; it branches on
-// this->[+0x8], the HTHEME the base visual manager opens for the window class
-// (proved by the use it is put to: it is passed as the first argument of
-// UxTheme!DrawThemeBackground, import slot 0x2c53e0).
-//
-// THEMED branch (this->[+0x8] != NULL), transcribed but NOT implemented -- see
-// the note after it:
-//     SC_CLOSE    (0xF060): part = p7 ? 0x14 : 0x12 + (p5 ? 1 : 0)
-//     SC_MINIMIZE (0xF020): part = p7 ? 0x10 : (p5 ? 0    : 0x0F)
-//     SC_MAXIMIZE (0xF030): part = p7 ? 0    : (p5 ? 0    : 0x11)
-//     SC_RESTORE  (0xF120): part = 0x15 + (p7 ? 1 : 0)
-//     SC_HELP     (0xF180): part = p7 ? 0x18 : (p5 ? 0    : 0x17)
-//     anything else: return
-//     state = (nState == 0) ? (p6 ? 1 : 4) : (nState == 2 ? 2 : 3)
-//     if (part == 0) return;
-//     ::DrawThemeBackground(this->[+0x8], pDC ? pDC->m_hDC : NULL,
-//                           part, state, &rect /*the caller's, not a copy*/, NULL);
-//
-// NON-THEMED branch (this->[+0x8] == NULL) -- this is the one implemented
-// below, verbatim:
-//     SC_MINIMIZE -> DFCS_CAPTIONMIN(1), SC_MAXIMIZE -> DFCS_CAPTIONMAX(2),
-//     SC_CLOSE -> DFCS_CAPTIONCLOSE(0), SC_RESTORE -> DFCS_CAPTIONRESTORE(3),
-//     SC_HELP -> DFCS_CAPTIONHELP(4) (the `lea 0x4(%rcx)` at 0x1bb5ce adds
-//     this->[+0x8], which is NULL on this branch); anything else returns.
-//     uState = part | (p6 ? 0 : DFCS_INACTIVE);          // `bts $8` + cmovne
-//     if (nState != 0) uState |= (nState == 2) ? DFCS_HOT : DFCS_PUSHED;
-//     ::DrawFrameControl(pDC->m_hDC, &rectCopy, DFC_CAPTION, uState);
-// The `cmp $0x2` then `cmove` of 0x1000 over 0x200 at 0x1bb606..0x1bb614
-// selects DFCS_HOT for state 2, which in afxvisualmanager.h's enum order
-// (Regular=0, Pressed=1, Highlighted=2) is ButtonsIsHighlighted; every other
-// non-regular state selects DFCS_PUSHED.
-//
-// OpenMFC's CMFCVisualManager has no theme-handle member -- its derived
-// storage is one opaque padding array -- so reading this->[+0x8] would be an
-// invented offset. The themed branch is therefore documented above and not
-// executed; this build always takes the DrawFrameControl path.
-// One addition to the transcription: retail's GDI branch reads pDC->m_hDC
-// without a NULL test (only the themed branch tests pDC); the `if (!hdc)`
-// guard below is OpenMFC's, not retail's.
 extern "C" void MS_ABI impl__DrawNcBtn_CMFCVisualManagerWindows7__UEAAXPEAVCDC__AEBVCRect__IW4AFX_BUTTON_STATE_CMFCVisualManager__HHH_Z(
     CMFCVisualManagerWindows7* pThis, CDC* pDC, const CRect& rect, unsigned int nButton,
-    CMFCVisualManager::AFX_BUTTON_STATE nState, int /*p5*/, int p6, int /*p7*/)
-{
-    if (!pThis) return;
-    HDC hdc = W7SafeHdc(pDC);
-    if (!hdc) return;
-
-    UINT uState;
-    switch (nButton) {
-    case SC_MINIMIZE: uState = DFCS_CAPTIONMIN;     break;
-    case SC_MAXIMIZE: uState = DFCS_CAPTIONMAX;     break;
-    case SC_CLOSE:    uState = DFCS_CAPTIONCLOSE;   break;
-    case SC_RESTORE:  uState = DFCS_CAPTIONRESTORE; break;
-    case 0xF180U /* SC_HELP; not defined by this SDK's WINVER */:
-                      uState = DFCS_CAPTIONHELP;    break;
-    default: return;
-    }
-    if (!p6) uState |= DFCS_INACTIVE;
-    if (nState != CMFCVisualManager::ButtonsIsRegular) {
-        uState |= (nState == CMFCVisualManager::ButtonsIsHighlighted) ? DFCS_HOT : DFCS_PUSHED;
-    }
-    RECT nativeRect = W7ToRECT(rect);
-    ::DrawFrameControl(hdc, &nativeRect, DFC_CAPTION, uState);
+    CMFCVisualManager::AFX_BUTTON_STATE nState, int p5, int p6, int p7) {
+    if (pThis) openmfc::detail::visual::DrawNcButton(pDC, rect, nButton, nState, p6,
+        pThis->Theme(CMFCBaseVisualManager::Window));
 }
 
 // Symbol: ?DrawNcText@CMFCVisualManagerWindows7@@UEAAXPEAVCDC@@AEAVCRect@@AEBV?$CStringT@_WV?$StrTraitMFC_DLL@_WV?$ChTraitsCRT@_W@ATL@@@@@ATL@@HHHHHK@Z
@@ -556,28 +419,9 @@ extern "C" void MS_ABI impl__DrawSeparator_CMFCVisualManagerWindows7__UEAAXPEAVC
 }
 
 // Symbol: ?GetRibbonBar@CMFCVisualManagerWindows7@@QEBAPEAVCMFCRibbonBar@@PEAVCWnd@@@Z
-// Retail 0x1a16b0, resolved in full:
-//     if (pWnd == NULL) pWnd = <AfxGetMainWnd>:
-//                       ?AfxGetModuleThreadState@@YAPEAVAFX_MODULE_THREAD_STATE@@XZ
-//                       (0x1346a0), read its [+0x8], call that object's
-//                       vtable +0xf8;
-//     if (pWnd == NULL || pWnd->m_hWnd (+0x40) == NULL) return NULL;
-//     if (pWnd->IsKindOf(RUNTIME_CLASS(CFrameWndEx)))    return pWnd->[+0x370];
-//     if (pWnd->IsKindOf(RUNTIME_CLASS(CMDIFrameWndEx))) return pWnd->[+0x710];
-//     return NULL;
-// The two descriptors were identified by reading their m_lpszClassName: the
-// one at mfc140 0x2e7160 names "CFrameWndEx" and the one at 0x2ec3c8 names
-// "CMDIFrameWndEx". +0x370 and +0x710 are the ribbon-bar pointers inside those
-// frames, and OpenMFC's CFrameWndEx / CMDIFrameWndEx do not model them (their
-// retail sizes are 0x6f0 / 0x4710, nothing like this tree's). Resolved but not
-// reproducible: left a stub returning NULL. What is missing is the frame
-// layout, not the disassembly.
-// (?GetRibbonBar@CMFCVisualManagerOffice2007@@... is COMDAT-folded onto this
-// same body and is stubbed the same way in CMFCVisualManagerOffice2007.cpp.)
 extern "C" CMFCRibbonBar* MS_ABI impl__GetRibbonBar_CMFCVisualManagerWindows7__QEBAPEAVCMFCRibbonBar__PEAVCWnd___Z(
-    const CMFCVisualManagerWindows7* /*pThis*/, CWnd* /*pWnd*/)
-{
-    return nullptr;
+    const CMFCVisualManagerWindows7* pThis, CWnd* pWnd) {
+    return openmfc::detail::visual::RibbonBar(pWnd);
 }
 
 // Symbol: ?GetRibbonEditBackgroundColor@CMFCVisualManagerWindows7@@UEAAKPEAVCMFCRibbonRichEditCtrl@@HHH@Z
@@ -596,32 +440,9 @@ extern "C" unsigned long MS_ABI impl__GetRibbonEditBackgroundColor_CMFCVisualMan
 }
 
 // Symbol: ?GetRibbonPopupBorderSize@CMFCVisualManagerWindows7@@UEBAHPEBVCMFCRibbonPanelMenu@@@Z
-// Retail 0x1c2550. Predicate FALSE returns this->[+0xf4] directly
-// (`mov 0xf4(%rbx),%eax` at 0x1c2569). Predicate TRUE walks the panel menu
-// (vtable +0x3a0, IsKindOf against the CRuntimeClass at 0x307f90, then a
-// chain of menu/manager members) before falling back to a virtual at vtable
-// +0x5f8 on `this`. Only the FALSE branch is reachable here.
-// +0xf4 is a CMFCVisualManager base member. It lies inside OpenMFC's
-// zero-filled `_visualmanager_padding`, but no OpenMFC constructor stores the
-// retail value there (only this file's OnUpdateSystemColors, on its
-// non-NULL-handle path, writes it), so reading it would yield 0 on a fresh
-// manager. Its retail value on a constructed Windows7 manager IS established
-// by the constructor chain 0x1ba8b0 -> 0x1b6fe0 -> 0x1abe10 -> 0x182640:
-//   ??0CMFCVisualManager@@QEAA@H@Z          (0x182640) `movl $0x2,0xf4(%rbx)` at 0x18270e
-//   ??0CMFCVisualManagerOfficeXP@@IEAA@H@Z  (0x1abe10) `mov  %edi,0xf4(%rbx)` at 0x1abf49,
-//                                                      edi = 1 (`lea 0x1(%rdx)` at 0x1abeea)
-//   ??0CMFCVisualManagerWindows@@QEAA@H@Z   (0x1b6fe0) does not touch +0xf4
-//   ??0CMFCVisualManagerWindows7@@QEAA@XZ   (0x1ba8b0) does not touch +0xf4
-// and the only other store to +0xf4 anywhere in 0x1b6000..0x1c3000 (the
-// Windows / Windows7 text) is ?OnUpdateSystemColors@CMFCVisualManagerWindows7@@
-// (0x1bbea0), which stores 1 again at 0x1bbf1e..0x1bbf25. So the member reads
-// 1 for every Windows7 manager, before and after a style load, and 1 is
-// returned here -- the same reading, by the same argument, that
-// CMFCVisualManagerOffice2007.cpp records for its twin at 0x1aad20.
 extern "C" int MS_ABI impl__GetRibbonPopupBorderSize_CMFCVisualManagerWindows7__UEBAHPEBVCMFCRibbonPanelMenu___Z(
-    const CMFCVisualManagerWindows7* /*pThis*/, const void* /*pMenu*/)
-{
-    return 1;
+    const CMFCVisualManagerWindows7* pThis, const void* pMenu) {
+    return pThis ? static_cast<const CMFCVisualManagerWindows7*>(pThis)->GetMenuBorderSize() : 1;
 }
 
 // Symbol: ?GetStyleResourceID@CMFCVisualManagerWindows7@@KA?AV?$CStringT@_WV?$StrTraitMFC_DLL@_WV?$ChTraitsCRT@_W@ATL@@@@@ATL@@XZ
@@ -667,15 +488,17 @@ extern "C" CSize* MS_ABI impl__GetSystemBorders_CMFCVisualManagerWindows7__IEBA_
 }
 
 // Symbol: ?IsHighlightWholeMenuItem@CMFCVisualManagerWindows7@@UEAAHXZ
-// Retail RVA 0x1bcf50: use the named retail members.
+// Retail entry 0x1bcf50 (mfc140u) returns the common predicate result OR
+// this->[+0x210] != 0 OR this->[+0x98] != NULL. The common predicate has the
+// same AFX_GLOBAL_DATA initialization side effect as IsOwnerDrawMenuCheck.
+// OpenMFC has no Windows7 style state at +0x210/+0x248, and the +0x98 theme
+// slot remains zero in its base padding; initialize the represented global
+// data, then return the only result represented by this build.
 extern "C" int MS_ABI impl__IsHighlightWholeMenuItem_CMFCVisualManagerWindows7__UEAAHXZ(
-    CMFCVisualManagerWindows7* pThis)
+    CMFCVisualManagerWindows7* /*pThis*/)
 {
     W7EnsureGlobalDataInitialized();
-    auto* data=::impl__afxGlobalData__3UAFX_GLOBAL_DATA__A;
-    const BOOL loaded=pThis->m_bLoaded && *reinterpret_cast<int*>(data+0x288)>8 &&
-        !*reinterpret_cast<int*>(data+0x264) && !*reinterpret_cast<int*>(data+0x260);
-    return loaded || pThis->m_bOfficeStyleMenus || pThis->m_hThemeMenu;
+    return FALSE;
 }
 
 // Symbol: ?IsOwnerDrawMenuCheck@CMFCVisualManagerWindows7@@UEAAHXZ
@@ -693,37 +516,37 @@ extern "C" int MS_ABI impl__IsOwnerDrawMenuCheck_CMFCVisualManagerWindows7__UEAA
 }
 
 // Symbol: ?IsRibbonPresent@CMFCVisualManagerWindows7@@QEBAHPEAVCWnd@@@Z
-// Retail 0x1a1740, complete:
-//     pBar = GetRibbonBar(pWnd);              // direct call to 0x1a16b0
-//     return pBar != NULL && ::IsWindowVisible(pBar->m_hWnd /*+0x40*/);
-// (the import slot at 0x2c5350 resolves to USER32!IsWindowVisible.)
-// GetRibbonBar cannot be implemented here (see its comment), so the result
-// would be FALSE unconditionally -- indistinguishable from a stub, so it is
-// left one.
 extern "C" int MS_ABI impl__IsRibbonPresent_CMFCVisualManagerWindows7__QEBAHPEAVCWnd___Z(
-    const CMFCVisualManagerWindows7* /*pThis*/, CWnd* /*pWnd*/)
-{
-    return 0;
+    const CMFCVisualManagerWindows7* pThis, CWnd* pWnd) {
+    return openmfc::detail::visual::HasRibbon(pWnd);
 }
 
 // Symbol: ?IsWindowActive@CMFCVisualManagerWindows7@@IEBAHPEAVCWnd@@@Z
-// Retail RVA 0x1c45b0: use the named retail members.
 extern "C" int MS_ABI impl__IsWindowActive_CMFCVisualManagerWindows7__IEBAHPEAVCWnd___Z(
-    const CMFCVisualManagerWindows7* pThis, CWnd* pWnd)
-{
-    if (pWnd == nullptr) return FALSE;
-    if (pWnd->m_hWnd == nullptr) return FALSE;
-    return VisualActivationFlag(pThis->m_ActivateFlag,pWnd->m_hWnd);
+    const CMFCVisualManagerWindows7* pThis, CWnd* pWnd) {
+    return pThis && openmfc::detail::visual::IsActive(
+        static_cast<const CMFCVisualManagerWindows7*>(pThis)->ActivationFlags(), pWnd);
 }
 
 // Symbol: ?MakeResourceID@CMFCVisualManagerWindows7@@KA?AV?$CStringT@_WV?$StrTraitMFC_DLL@_WV?$ChTraitsCRT@_W@ATL@@@@@ATL@@PEB_W@Z
-// Retail 0x1bcd60: prepend the prefix loaded from VERSION/ID_PREFIX.
+// Retail entry 0x1bcd60 (mfc140u); the ANSI twin at mfc140 0x1bb360 is the
+// same body with the `D` CStringT and is where the callees below were named:
+//     CString str(lpszBase);                       // ctor at 0xdd70
+//     if (g_strStylePrefix /*0x3bbff0*/ .GetLength() != 0)
+//         str = g_strStylePrefix + str;            // operator+ at 0x793e0,
+//                                                  // operator= at 0xdee0
+//     return str;                                  // buffer echoed in RAX
+// g_strStylePrefix is the same .bss CString that CleanStyle empties, and
+// nothing in OpenMFC ever fills it (SetStyle loads no resource module), so
+// only the empty-prefix path is reachable and the result is lpszBase itself.
+// This also repairs the ABI: the generated stub returned nullptr rather than
+// the caller's return buffer.
 extern "C" CString* MS_ABI impl__MakeResourceID_CMFCVisualManagerWindows7__KA_AV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL__PEB_W_Z(
     CString* pRet, const wchar_t* lpszBase)
 {
     if (!pRet) return pRet;
     new (pRet) CString();
-    *pRet = (s_w7StylePrefix + (lpszBase ? lpszBase : L"" )).c_str();
+    if (lpszBase != nullptr) *pRet = lpszBase;
     return pRet;
 }
 
@@ -744,10 +567,7 @@ extern "C" void MS_ABI impl__OnDrawCheckBoxEx_CMFCVisualManagerWindows7__UEAAXPE
     int bHighlighted, int bPressed, int bEnabled)
 {
     if (!pThis) return;
-    if (pThis->m_hThemeButton)
-        reinterpret_cast<BOOL (MS_ABI*)(void*,CDC*,CRect,int,int,int,int)>(
-            (*reinterpret_cast<void***>(pThis))[10])(pThis,pDC,rect,bHighlighted,nState,bEnabled,bPressed);
-    else pThis->CMFCVisualManager::OnDrawCheckBoxEx(pDC, rect, nState, bHighlighted, bPressed, bEnabled);
+    pThis->CMFCVisualManager::OnDrawCheckBoxEx(pDC, rect, nState, bHighlighted, bPressed, bEnabled);
 }
 
 // Symbol: ?OnDrawDefaultRibbonImage@CMFCVisualManagerWindows7@@UEAAXPEAVCDC@@VCRect@@HHH@Z
@@ -873,21 +693,11 @@ extern "C" void MS_ABI impl__OnDrawRibbonCaption_CMFCVisualManagerWindows7__UEAA
 }
 
 // Symbol: ?OnDrawRibbonCaptionButton@CMFCVisualManagerWindows7@@UEAAXPEAVCDC@@PEAVCMFCRibbonCaptionButton@@@Z
-// Retail 0x1bfa70 has no predicate and no base-class branch at all. It builds
-// a button state from three virtuals on the caption button (vtable +0x1b0,
-// +0x1b8, +0x1c0), works out whether the owning window is active -- when
-// pButton->[+0x270] is NULL it goes through pButton->[+0xd8]->m_hWnd,
-// USER32!GetParent (slot 0x2c5300), ?FromHandle@CWnd@@ (0x289180) and
-// IsWindowActive (0x1c2bb0) -- inflates a copy of the button rect at
-// pButton->[+0xc8] by -1/-1 when the manager's [+0x8] theme handle is NULL
-// and by -2/-2 when it is not (`neg %rcx; sbb %edx,%edx; dec %edx` at
-// 0x1bfb3c..0x1bfb46, USER32!InflateRect slot 0x2c5310), and finally calls the virtual at vtable +0x648 on `this`, which the argument
-// layout identifies as DrawNcBtn (pDC, rect, pButton->[+0x118], state, 0,
-// bActive, bMaximized).
-// Every input except pDC comes from CMFCRibbonCaptionButton members OpenMFC
-// does not declare, so there is no reachable branch to reproduce. Left a stub.
 extern "C" void MS_ABI impl__OnDrawRibbonCaptionButton_CMFCVisualManagerWindows7__UEAAXPEAVCDC__PEAVCMFCRibbonCaptionButton___Z(
-    CMFCVisualManagerWindows7* /*pThis*/, CDC* /*pDC*/, CMFCRibbonCaptionButton* /*pButton*/) {}
+    CMFCVisualManagerWindows7* pThis, CDC* pDC, CMFCRibbonCaptionButton* pButton) {
+    using namespace openmfc::detail::visual;
+    DrawRibbon(pDC, pButton, RibbonPart::Caption);
+}
 
 // Symbol: ?OnDrawRibbonCategory@CMFCVisualManagerWindows7@@UEAAXPEAVCDC@@PEAVCMFCRibbonCategory@@VCRect@@@Z
 // Retail 0x1bff60. Predicate FALSE (0x1bff9c) calls 0x18a780 =
@@ -934,7 +744,7 @@ extern "C" unsigned long MS_ABI impl__OnDrawRibbonCategoryCaption_CMFCVisualMana
 // implementation because OpenMFC has no CMFCVisualManagerOfficeXP ancestor and
 // this tree's OfficeXP override is an empty stub -- a deliberate substitution.
 extern "C" void MS_ABI impl__OnDrawRibbonCategoryScroll_CMFCVisualManagerWindows7__UEAAXPEAVCDC__PEAVCRibbonCategoryScroll___Z(
-    CMFCVisualManagerWindows7* pThis, CDC* pDC, CRibbonCategoryScroll* pScroll)
+    CMFCVisualManagerWindows7* pThis, CDC* pDC, CMFCRibbonCategoryScroll* pScroll)
 {
     if (!pThis) return;
     pThis->CMFCVisualManager::OnDrawRibbonCategoryScroll(pDC, pScroll);
@@ -1232,24 +1042,10 @@ extern "C" void MS_ABI impl__OnFillMenuImageRect_CMFCVisualManagerWindows7__UEAA
 }
 
 // Symbol: ?OnFillRibbonButton@CMFCVisualManagerWindows7@@UEAAKPEAVCDC@@PEAVCMFCRibbonButton@@@Z
-// Retail 0x1c17d0. Predicate FALSE (0x1c1822) calls 0x1b1bf0 =
-// ?OnFillRibbonButton@CMFCVisualManagerOfficeXP@@MEAAK... with the same three
-// arguments; predicate TRUE is the largest body in this class -- it starts
-// from ?IsMenuMode@CMFCRibbonBaseElement@@QEBAHXZ (0x10580) and then selects
-// among a dozen CMFCControlRenderer members and the bitmap cache before
-// returning a text colour.
-// The retail FALSE path calls CMFCVisualManagerOfficeXP::OnFillRibbonButton.
-// That override in CMFCVisualManagerOfficeXP.cpp is still an empty placeholder
-// returning 0 because CMFCRibbonButton's state/layout is not modeled. The
-// CMFCVisualManager impl__ thunk is also only a bare -1 stub in this tree; its
-// retail branch description is not implemented, and it is not the retail
-// callee. Windows7 is declared as a direct CMFCVisualManager
-// subclass rather than the retail Windows/OfficeXP chain, so neither body is a
-// safe substitute. Leave this stub pending the ribbon layout and hierarchy.
 extern "C" unsigned long MS_ABI impl__OnFillRibbonButton_CMFCVisualManagerWindows7__UEAAKPEAVCDC__PEAVCMFCRibbonButton___Z(
-    CMFCVisualManagerWindows7* /*pThis*/, CDC* /*pDC*/, CMFCRibbonButton* /*pButton*/)
-{
-    return 0;
+    CMFCVisualManagerWindows7* pThis, CDC* pDC, CMFCRibbonButton* pButton) {
+    using namespace openmfc::detail::visual;
+    return DrawRibbon(pDC, pButton, RibbonPart::Fill);
 }
 
 // Symbol: ?OnFillRibbonQuickAccessToolBarPopup@CMFCVisualManagerWindows7@@UEAAXPEAVCDC@@PEAVCMFCRibbonPanelMenuBar@@VCRect@@@Z
@@ -1308,228 +1104,68 @@ extern "C" void MS_ABI impl__OnHighlightMenuItem_CMFCVisualManagerWindows7__UEAA
 }
 
 // Symbol: ?OnNcActivate@CMFCVisualManagerWindows7@@UEAAHPEAVCWnd@@H@Z
-// Retail RVA 0x1c45f0: use the named retail members.
 extern "C" int MS_ABI impl__OnNcActivate_CMFCVisualManagerWindows7__UEAAHPEAVCWnd__H_Z(
-    CMFCVisualManagerWindows7* pThis, CWnd* pWnd, int bActive)
-{
-    if (!pWnd || !pWnd->m_hWnd || VisualDwmCompositionEnabled()) return FALSE;
-    auto* ribbon=impl__GetRibbonBar_CMFCVisualManagerWindows7__QEBAPEAVCMFCRibbonBar__PEAVCWnd___Z(pThis,pWnd);
-    if (!ribbon || !ribbon->m_hWnd || !::IsWindowVisible(ribbon->m_hWnd) ||
-        !*reinterpret_cast<BOOL*>(reinterpret_cast<char*>(ribbon)+0x468)) return FALSE;
-    return ActivateVisualFrame(pThis,pThis->m_ActivateFlag,pWnd,bActive);
+    CMFCVisualManagerWindows7* pThis, CWnd* pWnd, int bActive) {
+    if (!pThis || !openmfc::detail::visual::HasRibbon(pWnd)) return FALSE;
+    return openmfc::detail::visual::Activate(pThis->ActivationFlags(), pWnd, bActive);
 }
 
 // Symbol: ?OnNcPaint@CMFCVisualManagerWindows7@@UEAAHPEAVCWnd@@AEBVCObList@@VCRect@@@Z
-// Retail entry 0x1c2d60 (mfc140; 0x1c4760 in mfc140u). It returns FALSE
-// (the `xor %eax,%eax` at 0x1c30cf) when
-// afxGlobalData.IsDwmCompositionEnabled() (0x6c260) is
-// non-zero, when pWnd or pWnd->m_hWnd is NULL, when the theme handle at
-// this->[+0x8] is NULL, when GetRibbonBar(pWnd) (0x1a16b0) is NULL or not
-// ::IsWindowVisible (slot 0x2c5350), or when that bar's [+0x468] is zero.
-// Past those guards it returns TRUE immediately if pWnd->GetStyle()
-// (0x2a75a0) has bit 24 set (WS_MAXIMIZE). Otherwise it builds a CWindowDC
-// (0x2a1b60) and, if that DC's m_hDC is NULL, destroys it and returns FALSE
-// (the `mov %r12d,%r14d` at 0x1c30be, r12d still zero); else it returns TRUE
-// after painting the frame through it: clipped to the caller's rect
-// (CreateRectRgnIndirect slot 0x2c41a0 + ?SelectClipRgn@CDC@@ 0x2a0d60)
-// unless ::IsRectEmpty (slot 0x2c52c8), the client area removed with
-// ?ExcludeClipRect@CDC@@ (0x2a0e20) after GetWindowRect / ScreenToClient /
-// GetClientRect / OffsetRect (GetWindowRect slot 0x2c5370,
-// ?ScreenToClient@CWnd@@ 0x2a11f0, slots 0x2c5358 and 0x2c5318),
-// then four UxTheme!DrawThemeBackground calls (slot 0x2c53e0) on
-// this->[+0x8] with parts 1, 9, 7 and 8 and a state of 1 when the window
-// counts as active, else 2 -- activity from IsWindowActive (0x1c2bb0);
-// when that is TRUE, the virtual at vtable +0x3f8 returns TRUE (it is
-// `xor %eax,%eax; ret` for this class) and pWnd IsKindOf the descriptor
-// at 0x339bf0 ("CMDIChildWnd"), it is re-derived through
-// ?GetMDIFrame@CMDIChildWnd@@ (0x2a5790) and ?MDIGetActive@CMDIFrameWnd@@
-// (0x2a4a00): when both return non-NULL it stays active only if the active
-// child's m_hWnd is pWnd's and IsWindowActive(frame) holds (a NULL from
-// either leaves it active).
-// [+0x8] lies inside OpenMFC's zero-filled CMFCVisualManager padding and no
-// OpenMFC body opens a theme into it, and GetRibbonBar is a stub returning
-// NULL, so every reachable path returns FALSE -- indistinguishable from a
-// stub, and left one. (Retail never reads the system-button list at
-// all -- R8 is not even saved -- and reads the rect only on the paint path.)
 extern "C" int MS_ABI impl__OnNcPaint_CMFCVisualManagerWindows7__UEAAHPEAVCWnd__AEBVCObList__VCRect___Z(
-    CMFCVisualManagerWindows7* /*pThis*/, CWnd* /*pWnd*/, const CObList& /*lstSysButtons*/,
-    CRect /*rectRedraw*/)
-{
-    return FALSE;
+    CMFCVisualManagerWindows7* pThis, CWnd* pWnd, const CObList& lstSysButtons,
+    CRect rectRedraw) {
+    using namespace openmfc::detail::visual;
+    if (!pThis || !HasRibbon(pWnd)) return FALSE;
+    return PaintFrame(pWnd, &lstSysButtons, rectRedraw, IsActive(pThis->ActivationFlags(), pWnd));
 }
 
 // Symbol: ?OnUpdateSystemColors@CMFCVisualManagerWindows7@@UEAAXXZ
-// Retail 0x1bd8a0..0x1c0c22. The resource handle covers every XML/image
-// load, and is restored on the same successful and failed-load exits.
-extern "C" void MS_ABI impl__OnUpdateSystemColors_CMFCVisualManagerWindows7__UEAAXXZ(CMFCVisualManagerWindows7* pThis)
+// Retail entry 0x1bbea0 (mfc140; 0x1bd8a0 in mfc140u), vtable +0x70 of the
+// Windows7 vftable (mfc140 0x31cdd0). Its head, which decides everything:
+//     if (g_hinstRes /*0x3b7140*/ == NULL) {
+//         SetStyle(NULL);                     // `xor %ecx,%ecx; call 0x1bb460`
+//         return;                             // jmp 0x1bf200 = the epilogue
+//     }
+//     hOld = AfxGetModuleState()->[+0x18];    // 0x1345b0; swapped to g_hinstRes
+//     this->vtable[+0x658]();                 // = CleanUp (this class's, 0x1bb9a0)
+//     CMFCVisualManagerWindows::OnUpdateSystemColors(this);   // 0x1b7190
+//     this->[+0xf4] = 1;
+//     ...then load "WINDOWS7_IDX_STYLE" as a STYLE_XML resource through a
+//     CTagManager and, if that fails, put the saved resource handle back
+//     (only when it was non-NULL) and return; otherwise parse the style XML
+//     into the renderer, image and colour members -- the rest of a body
+//     that runs to 0x1bf222, some 13 KB of code, not transcribed here.
+// OpenMFC reproduces the head:
+//   * NULL handle: calls this file's CMFCVisualManagerWindows7::SetStyle
+//     (NULL), which is what retail calls. OpenMFC's SetStyle re-applies the
+//     Windows 7 palette where retail's would look for the style resource.
+//   * non-NULL handle (only after SetResourceHandle): the CleanUp call, made
+//     directly to this file's thunk rather than through vtable +0x658, then
+//     the base update routed to CMFCVisualManager's thunk -- a deliberate
+//     substitution for CMFCVisualManagerWindows's, which OpenMFC's hierarchy
+//     does not reach (see the banner) -- then the +0xf4 store, transcribed:
+//     +0xf4 is a CMFCVisualManager member (m_nMenuBorderSize, as
+//     featurepack/menu/CMFCPopupMenu.cpp's GetBorderSize reads it) that lies
+//     inside OpenMFC's zero-filled `_visualmanager_padding`, so it is written
+//     at the retail offset exactly as that reader expects.
+//     The module-state resource-handle swap and the style-XML load are NOT
+//     reproduced: nothing the XML would fill has storage in this 0x148-byte
+//     object, and with no load between the swap and its undo, swapping the
+//     handle would have no reader.
+extern "C" void MS_ABI impl__OnUpdateSystemColors_CMFCVisualManagerWindows7__UEAAXXZ(
+    CMFCVisualManagerWindows7* pThis)
 {
-    if (!s_hinstW7Res) { CMFCVisualManagerWindows7::SetStyle(nullptr); return; }
-    const HINSTANCE saved=impl__AfxGetResourceHandle__YAPEAUHINSTANCE____XZ();
-    impl__AfxSetResourceHandle__YAXPEAUHINSTANCE____Z(s_hinstW7Res);
-    auto restore=[&]() { if (saved) impl__AfxSetResourceHandle__YAXPEAUHINSTANCE____Z(saved); };
-    reinterpret_cast<void (MS_ABI*)(void*)>((*reinterpret_cast<void***>(pThis))[203])(pThis);
-    impl__OnUpdateSystemColors_CMFCVisualManagerWindows__UEAAXXZ(pThis);
-    pThis->m_nMenuBorderSize=1;
-    W7Tags loaded;
-    if (!impl__LoadFromResource_CTagManager__QEAAHPEB_W0_Z(loaded.storage,L"WINDOWS7_IDX_STYLE",L"STYLE_XML")) { restore(); return; }
-    W7Tags root(loaded,L"STYLE");
-    if (!root.present) { restore(); return; }
-    {
-        W7Tags version(root,L"VERSION"); int number=0,type=0;
-        version.Integer(L"NUMBER",number);
-        if (number==2007) {
-            version.Integer(L"TYPE",type); pThis->m_bLoaded=TRUE;
-            CString prefix;
-            if (impl__ExcludeTag_CTagManager__QEAAHPEB_WAEAV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL__H_Z(version.storage,L"ID_PREFIX",&prefix,FALSE)) {
-                std::wstring text(prefix.GetString());
-                const size_t first=text.find_first_not_of(L" \t\r\n"),last=text.find_last_not_of(L" \t\r\n");
-                s_w7StylePrefix=first==std::wstring::npos?L"":text.substr(first,last-first+1);
-            }
-        }
+    if (s_hinstW7Res == nullptr) {
+        CMFCVisualManagerWindows7::SetStyle(nullptr);
+        return;
     }
-    if (!pThis->m_bLoaded) { restore(); return; }
-    { W7Tags menu(root,L"MENU");
-        menu.Integer(L"BorderSize",pThis->m_nMenuBorderSize);
-        menu.Renderer(L"ItemBack",pThis->m_ctrlMenuItemBack,L"IDB_MENU_ITEM_BACK");
-        menu.Images(L"ItemCheck",pThis->m_MenuItemMarkerC,L"IDB_MENU_ITEM_MARKER_C");
-        menu.Images(L"ItemRadio",pThis->m_MenuItemMarkerR,L"IDB_MENU_ITEM_MARKER_R");
-        menu.Renderer(L"Highlighted",pThis->m_ctrlMenuHighlighted[0],L"IDB_MENU_BTN");
-        menu.Renderer(L"HighlightedDisabled",pThis->m_ctrlMenuHighlighted[1],L"IDB_MENU_BTN_DISABLED");
-    }
-    pThis->m_brMenuRarelyUsed.DeleteObject(); pThis->m_brMenuRarelyUsed.Attach(::CreateSolidBrush(pThis->m_clrMenuRarelyUsed));
-    pThis->m_clrRibbonEdit=pThis->m_clrRibbonEditHighlighted=pThis->m_clrRibbonEditPressed=W7Color(0x78);
-    pThis->m_clrRibbonEditDisabled=W7Color(0x28); pThis->m_clrRibbonEditBorder=W7Color(0x78);
-    pThis->m_clrRibbonEditBorderDisabled=W7Color(0x2c);
-    pThis->m_clrRibbonEditBorderHighlighted=pThis->m_clrRibbonEditBorderPressed=pThis->m_clrMenuItemBorder;
-    pThis->m_clrRibbonEditSelection=W7Color(0x48); pThis->m_clrRibbonBarBkgnd=W7Color(0x60);
-    pThis->m_clrRibbonBarGradientLight=pThis->m_clrRibbonBarGradientDark=W7Color(0x70);
-    { W7Tags bars(root,L"BARS");
-        { W7Tags ribbonBar(bars,L"RIBBONBAR");
-            ribbonBar.Color(L"Bkgnd",pThis->m_clrRibbonBarBkgnd);
-            ribbonBar.Color(L"GradientLight",pThis->m_clrRibbonBarGradientLight);
-            pThis->m_clrRibbonBarGradientDark=pThis->m_clrRibbonBarGradientLight;
-            ribbonBar.Color(L"GradientDark",pThis->m_clrRibbonBarGradientDark);
-        }
-    }
-    pThis->m_brRibbonBarBkgnd.DeleteObject(); pThis->m_brRibbonBarBkgnd.Attach(::CreateSolidBrush(pThis->m_clrRibbonBarBkgnd));
-    pThis->m_clrRibbonCategoryText=pThis->m_clrRibbonCategoryTextHighlighted=W7Color(0x74); pThis->m_clrRibbonCategoryTextDisabled=W7Color(0x44);
-    { W7Tags ribbon(root,L"RIBBON");
-        { W7Tags category(ribbon,L"CATEGORY");
-            category.Renderer(L"BACK",pThis->m_ctrlRibbonCategoryBack,L"IDB_RIBBON_CATEGORY_BACK");
-            { W7Tags tab(category,L"TAB");
-                tab.Renderer(L"BUTTON",pThis->m_ctrlRibbonCategoryTab,L"IDB_RIBBON_CATEGORY_TAB");
-                tab.Color(L"TextNormal",pThis->m_clrRibbonCategoryText);
-                tab.Color(L"TextHighlighted",pThis->m_clrRibbonCategoryTextHighlighted);
-                tab.Color(L"TextDisabled",pThis->m_clrRibbonCategoryTextDisabled);
-            }
-            category.Renderer(L"TAB_SEPARATOR",pThis->m_ctrlRibbonCategoryTabSep,L"IDB_RIBBON_CATEGORY_TAB_SEP");
-            category.Renderer(L"BUTTON_PAGE_L",pThis->m_ctrlRibbonCategoryBtnPage[0],L"IDB_RIBBON_BTN_PAGE_L");
-            category.Renderer(L"BUTTON_PAGE_R",pThis->m_ctrlRibbonCategoryBtnPage[1],L"IDB_RIBBON_BTN_PAGE_R");
-        }
-        { W7Tags panel(ribbon,L"PANEL");
-            { W7Tags panelBack(panel,L"BACK");
-                panelBack.Renderer(L"FULL",pThis->m_ctrlRibbonPanelBack,L"IDB_RIBBON_PANEL_BACK");
-                panelBack.Renderer(L"SEPARATOR",pThis->m_ctrlRibbonPanelBackSep,L"IDB_RIBBON_PANEL_BACK_SEP");
-            }
-            { W7Tags panelCaption(panel,L"CAPTION");
-                panelCaption.Renderer(L"LAUNCH_BTN",pThis->m_ctrlRibbonBtnLaunch,L"IDB_RIBBON_BTN_LAUNCH");
-                panelCaption.Images(L"LAUNCH_ICON",pThis->m_RibbonBtnLaunchIcon,L"IDB_RIBBON_BTN_LAUNCH_ICON");
-                panelCaption.Color(L"TextNormal",pThis->m_clrRibbonPanelCaptionText);
-                panelCaption.Color(L"TextHighlighted",pThis->m_clrRibbonPanelCaptionTextHighlighted);
-            }
-            { W7Tags buttons(panel,L"BUTTONS");
-                buttons.Renderer(L"BUTTON_GROUP_F",pThis->m_ctrlRibbonBtnGroup_F,L"IDB_RIBBON_BTN_GROUP_F");
-                buttons.Renderer(L"BUTTON_GROUP_M",pThis->m_ctrlRibbonBtnGroup_M,L"IDB_RIBBON_BTN_GROUP_M");
-                buttons.Renderer(L"BUTTON_GROUP_L",pThis->m_ctrlRibbonBtnGroup_L,L"IDB_RIBBON_BTN_GROUP_L");
-                buttons.Renderer(L"BUTTON_GROUP_S",pThis->m_ctrlRibbonBtnGroup_S,L"IDB_RIBBON_BTN_GROUP_S");
-                buttons.Renderer(L"BUTTON_GROUPMENU_F_C",pThis->m_ctrlRibbonBtnGroupMenu_F[0],L"IDB_RIBBON_BTN_GROUPMENU_F_C");
-                buttons.Renderer(L"BUTTON_GROUPMENU_F_M",pThis->m_ctrlRibbonBtnGroupMenu_F[1],L"IDB_RIBBON_BTN_GROUPMENU_F_M");
-                buttons.Renderer(L"BUTTON_GROUPMENU_M_C",pThis->m_ctrlRibbonBtnGroupMenu_M[0],L"IDB_RIBBON_BTN_GROUPMENU_M_C");
-                buttons.Renderer(L"BUTTON_GROUPMENU_M_M",pThis->m_ctrlRibbonBtnGroupMenu_M[1],L"IDB_RIBBON_BTN_GROUPMENU_M_M");
-                buttons.Renderer(L"BUTTON_GROUPMENU_L_C",pThis->m_ctrlRibbonBtnGroupMenu_L[0],L"IDB_RIBBON_BTN_GROUPMENU_L_C");
-                buttons.Renderer(L"BUTTON_GROUPMENU_L_M",pThis->m_ctrlRibbonBtnGroupMenu_L[1],L"IDB_RIBBON_BTN_GROUPMENU_L_M");
-                buttons.Renderer(L"BUTTON_NORMAL_S",pThis->m_ctrlRibbonBtn[0],L"IDB_RIBBON_BTN_NORMAL_S");
-                buttons.Renderer(L"BUTTON_NORMAL_B",pThis->m_ctrlRibbonBtn[1],L"IDB_RIBBON_BTN_NORMAL_B");
-                buttons.Renderer(L"BUTTON_DEFAULT",pThis->m_ctrlRibbonBtnDefault,L"IDB_RIBBON_BTN_DEFAULT");
-                buttons.Renderer(L"BUTTON_DEFAULT_ICON",pThis->m_ctrlRibbonBtnDefaultIcon,L"IDB_RIBBON_BTN_DEFAULT_ICON");
-                buttons.Images(L"BUTTON_DEFAULT_IMAGE",pThis->m_RibbonBtnDefaultImage,L"IDB_RIBBON_BTN_DEFAULT_IMAGE");
-                buttons.Renderer(L"BUTTON_DEFAULT_QAT",pThis->m_ctrlRibbonBtnDefaultQAT,L"IDB_RIBBON_BTN_DEFAULT_QAT");
-                buttons.Renderer(L"BUTTON_MENU_H_C",pThis->m_ctrlRibbonBtnMenuH[0],L"IDB_RIBBON_BTN_MENU_H_C");
-                buttons.Renderer(L"BUTTON_MENU_H_M",pThis->m_ctrlRibbonBtnMenuH[1],L"IDB_RIBBON_BTN_MENU_H_M");
-                buttons.Renderer(L"BUTTON_MENU_V_C",pThis->m_ctrlRibbonBtnMenuV[0],L"IDB_RIBBON_BTN_MENU_V_C");
-                buttons.Renderer(L"BUTTON_MENU_V_M",pThis->m_ctrlRibbonBtnMenuV[1],L"IDB_RIBBON_BTN_MENU_V_M");
-                buttons.Renderer(L"BUTTON_PNL_T",pThis->m_ctrlRibbonBtnPalette[0],L"IDB_RIBBON_BTN_PALETTE_T");
-                buttons.Renderer(L"BUTTON_PNL_M",pThis->m_ctrlRibbonBtnPalette[1],L"IDB_RIBBON_BTN_PALETTE_M");
-                buttons.Renderer(L"BUTTON_PNL_B",pThis->m_ctrlRibbonBtnPalette[2],L"IDB_RIBBON_BTN_PALETTE_B");
-            }
-            { W7Tags edit(panel,L"EDIT");
-                edit.Color(L"Normal",pThis->m_clrRibbonEdit);
-                edit.Color(L"Highlighted",pThis->m_clrRibbonEditHighlighted);
-                edit.Color(L"Disabled",pThis->m_clrRibbonEditDisabled);
-                edit.Color(L"Pressed",pThis->m_clrRibbonEditPressed);
-                edit.Color(L"BorderNormal",pThis->m_clrRibbonEditBorder);
-                edit.Color(L"BorderHighlighted",pThis->m_clrRibbonEditBorderHighlighted);
-                edit.Color(L"BorderDisabled",pThis->m_clrRibbonEditBorderDisabled);
-                edit.Color(L"BorderPressed",pThis->m_clrRibbonEditBorderPressed);
-                edit.Color(L"Selection",pThis->m_clrRibbonEditSelection);
-                { W7Tags editButton(edit,L"BUTTON");
-                    editButton.Renderer(L"IMAGE",pThis->m_ctrlRibbonComboBoxBtn,L"IDB_COMBOBOX_BTN");
-                }
-            }
-        }
-        { W7Tags context(ribbon,L"CONTEXT");
-            { W7Tags contextCategory(context,L"CATEGORY");
-                if (contextCategory.present) {
-                    CMFCControlRendererInfo back,caption,tab;
-                    COLORREF normal=pThis->m_clrRibbonCategoryText,hot=pThis->m_clrRibbonCategoryTextHighlighted,captionText=normal;
-                    contextCategory.Info(L"BACK",back);
-                    { W7Tags tags(contextCategory,L"TAB"); tags.Info(L"BUTTON",tab); tags.Color(L"TextNormal",normal); tags.Color(L"TextHighlighted",hot); }
-                    { W7Tags tags(contextCategory,L"CAPTION"); tags.Info(L"BACK",caption); tags.Color(L"TextNormal",captionText); }
-                    const wchar_t* resources[]={L"IDB_RIBBON_CONTEXT_R_",L"IDB_RIBBON_CONTEXT_O_",L"IDB_RIBBON_CONTEXT_Y_",L"IDB_RIBBON_CONTEXT_G_",L"IDB_RIBBON_CONTEXT_B_",L"IDB_RIBBON_CONTEXT_I_",L"IDB_RIBBON_CONTEXT_V_"};
-                    for (int i=0;i<7;++i) {
-                        std::wstring id=s_w7StylePrefix+resources[i];
-                        // Retail assigns the string fields, leaving the numeric id zero.
-                        tab.m_strBmpResID=(id+L"CATEGORY_TAB").c_str();
-                        caption.m_strBmpResID=(id+L"CATEGORY_CAPTION").c_str();
-                        back.m_strBmpResID=(id+L"CATEGORY_BACK").c_str();
-                        auto create=[](CMFCControlRenderer& renderer,CMFCControlRendererInfo& info) {
-                            return reinterpret_cast<BOOL (MS_ABI*)(void*,const CMFCControlRendererInfo*,BOOL)>((*reinterpret_cast<void***>(&renderer))[5])(&renderer,&info,FALSE);
-                        };
-                        auto& category=pThis->m_ctrlRibbonContextCategory[i];
-                        create(category.m_ctrlCaption,caption); create(category.m_ctrlTab,tab); create(category.m_ctrlBack,back);
-                        category.m_clrText=normal; category.m_clrTextHighlighted=hot; category.m_clrCaptionText=captionText;
-                    }
-                }
-            }
-            context.Renderer(L"SEPARATOR",pThis->m_ctrlRibbonContextSeparator,L"IDB_RIBBON_CONTEXT_SEPARATOR");
-        }
-        ribbon.Renderer(L"MAIN_BUTTON",pThis->m_ctrlRibbonBtnMain,L"IDB_RIBBON_BTN_MAIN");
-        { W7Tags mainPanel(ribbon,L"MAIN");
-            mainPanel.Renderer(L"BACK",pThis->m_ctrlRibbonMainPanel,L"IDB_RIBBON_PANEL_MAIN");
-            mainPanel.Renderer(L"BUTTON",pThis->m_ctrlRibbonBtnMainPanel,L"IDB_RIBBON_BTN_PANEL_MAIN");
-        }
-        { W7Tags caption(ribbon,L"CAPTION");
-            caption.Renderer(L"QA",pThis->m_ctrlRibbonCaptionQA,L"IDB_RIBBON_CAPTION_QA");
-        }
-        { W7Tags status(ribbon,L"STATUS");
-            status.Renderer(L"PANE_BUTTON",pThis->m_ctrlRibbonBtnStatusPane,L"IDB_RIBBON_BTN_STATUS_PANE");
-            { W7Tags slider(status,L"SLIDER");
-                slider.Renderer(L"PLUS",pThis->m_ctrlRibbonSliderBtnPlus,L"IDB_RIBBON_SLIDER_BTN_PLUS");
-                slider.Renderer(L"MINUS",pThis->m_ctrlRibbonSliderBtnMinus,L"IDB_RIBBON_SLIDER_BTN_MINUS");
-            }
-        }
-        { W7Tags borders(ribbon,L"BORDERS");
-            borders.Renderer(L"QAT",pThis->m_ctrlRibbonBorder_QAT,L"IDB_RIBBON_BORDER_QAT");
-            borders.Renderer(L"PANEL",pThis->m_ctrlRibbonBorder_Panel,L"IDB_RIBBON_BORDER_PANEL");
-        }
-    }
-    restore();
-    NONCLIENTMETRICSW metrics={};
-    metrics.cbSize=*reinterpret_cast<BOOL*>(W7Global()+0x258)?504:500;
-    ::SystemParametersInfoW(SPI_GETNONCLIENTMETRICS,metrics.cbSize,&metrics,0);
-    pThis->m_AppCaptionFont.Attach(::CreateFontIndirectW(&metrics.lfCaptionFont));
-    pThis->m_penSeparatorDark.Attach(::CreatePen(PS_SOLID,0,0xe3d4c6));
-    pThis->m_penSeparatorLight.Attach(::CreatePen(PS_SOLID,0,0xf8f3ed));
+    if (!pThis) return;
+    impl__CleanUp_CMFCVisualManagerWindows7__UEAAXXZ(pThis);
+    impl__OnUpdateSystemColors_CMFCVisualManager__UEAAXXZ(pThis);
+    static_assert(sizeof(CMFCVisualManager) >= 0xf4 + sizeof(int),
+                  "CMFCVisualManager +0xf4 lies inside OpenMFC's object");
+    const int nOne = 1;
+    std::memcpy(reinterpret_cast<char*>(pThis) + 0xf4, &nOne, sizeof(nOne));
 }
 
 // Symbol: ?SetResourceHandle@CMFCVisualManagerWindows7@@SAXPEAUHINSTANCE__@@@Z
@@ -1556,9 +1192,11 @@ extern "C" void MS_ABI impl__SetResourceHandle_CMFCVisualManagerWindows7__SAXPEA
     s_bW7AutoFreeRes = FALSE;
     if (s_hinstW7Res == hinstRes) return;
     s_hinstW7Res = hinstRes;
-    CMFCVisualManager* pManager=CMFCVisualManager::GetInstance();
+    CMFCVisualManager* pManager =
+        static_cast<CMFCVisualManager*>(impl__m_pVisManager_CMFCVisualManager__1PEAV1_EA);
     if (pManager != nullptr &&
         impl__IsKindOf_CObject__QEBAHPEBUCRuntimeClass___Z(pManager, CMFCVisualManagerWindows7::GetThisClass())) {
-        reinterpret_cast<void (MS_ABI*)(void*)>((*reinterpret_cast<void***>(pManager))[14])(pManager);
+        impl__OnUpdateSystemColors_CMFCVisualManagerWindows7__UEAAXXZ(
+            static_cast<CMFCVisualManagerWindows7*>(pManager));
     }
 }

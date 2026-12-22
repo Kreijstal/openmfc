@@ -1,70 +1,47 @@
 #pragma once
-// Shared internals of the former global_cmfccustomizemenubutton.cpp translation unit.
-// Definitions live in detail/CMFCCustomizeMenuButtonSupport.cpp, so file-scope state keeps a
-// single instance across the classes this unit was split into.
-namespace openmfc { namespace detail { namespace cmfccustomizemenubutton {} } }
-using namespace openmfc::detail::cmfccustomizemenubutton;
-// OpenMFC: CMFCCustomizeMenuButton exports.
-//
-// All 6 exports are implemented here, transcribed from the retail mfc140u.dll
-// (14.51.36231, x64) by decoding the export table (ordinal -> RVA -> objdump
-// of the retail body).
-//
-// The class is not declared in the OpenMFC headers, so `this` is taken as void*
-// and the members are reached through raw offsets.  It derives from
-// CMFCToolBarMenuButton (296 bytes, declared in afxmfc.h) with its own members
-// starting at +0x128; the whole object is 0x148 bytes.  The bodies that need
-// the module-global customize maps or the CMFCPopupMenu / visual-manager
-// machinery behind InvokeCommand / OnClickMenuItem / OnDraw / OnCalculateSize
-// are kept as conservative type-correct versions with a `// TODO(clean-room)`
-// marker.
-//
-// Conventions (see IMPLEMENTATION_GUIDE.md):
-//   * every export is `extern "C"` + `__attribute__((ms_abi))`;
-//   * the implicit `this` is the first explicit parameter;
-//   * NULL-check pThis everywhere;
-//   * struct-returning exports take the hidden return slot in the register the
-//     retail body uses, as documented at each definition.
-//
-// Kept in a global_*.cpp file so the build's AUTO_EXCLUDES pass (the scan of
-// `// Symbol:` comments) drops the generated weak stubs for these ordinals.
 
 #include "openmfc/afxwin.h"
 #include "openmfc/afxmfc.h"
 
-#include <windows.h>
+extern "C" CRuntimeClass* impl__GetThisClass_CMFCCustomizeMenuButton__SAPEAUCRuntimeClass__XZ();
+extern "C" void* impl__m_pWndToolBar_CMFCCustomizeMenuButton__1PEAVCMFCToolBar__EA;
+extern "C" openmfc::detail::ButtonIndexMap impl__m_mapPresentIDs_CMFCCustomizeMenuButton__2V__CMap_IIHH__A;
 
-#include <cstddef>
-#include <cstdint>
-#include <cstdlib>
-#include <cstring>
+namespace openmfc::detail::cmfccustomizemenubutton {
 
-#ifdef __GNUC__
-  #define MS_ABI __attribute__((ms_abi))
-#else
-  #define MS_ABI
-#endif
+void PopulateQuickCustomizePane(CMFCPopupMenu& popup, CMFCToolBar& toolbar, void* frameImpl);
 
-extern "C" void MS_ABI impl__CopyFrom_CMFCToolBarMenuButton__UEAAXAEBVCMFCToolBarButton___Z(
-    CMFCToolBarMenuButton* pThis, const CMFCToolBarButton* pSrc);
+struct CZMenuButton final : CMFCToolBarMenuButton {
+    CZMenuButton() = default;
+    CZMenuButton(UINT id, HMENU menu, int image, const wchar_t* text, BOOL user);
+    CRuntimeClass* GetRuntimeClass() const override {
+        return impl__GetThisClass_CMFCCustomizeMenuButton__SAPEAUCRuntimeClass__XZ();
+    }
+    void CopyFrom(const CMFCToolBarButton& source) override;
+    SIZE OnCalculateSize(CDC* dc, const CSize& size, BOOL horizontal) override;
+    void OnDraw(CDC* dc, const CRect& bounds, CMFCToolBarImages* images,
+                BOOL horizontal, BOOL customize, BOOL hot, BOOL border, BOOL gray) override;
+    BOOL OnClickMenuItem();
+    void SetItemIndex(UINT index, BOOL exists, BOOL addSeparator);
+    void DrawCheckBox(CDC* dc, const CRect& rect, BOOL hot) const;
+    static CString CommandText(HMENU menu, UINT id);
 
-
-namespace openmfc { namespace detail { namespace cmfccustomizemenubutton {
-struct CZMenuButton : public CMFCToolBarMenuButton {
-    UINT    m_nCommandID;      // 0x128
-    int     m_b12c;            // 0x12c
-    int     m_b130;            // 0x130
-    int     m_b134;            // 0x134
-    int     m_n138;            // 0x138
-    int     m_b13c;            // 0x13c
-    void*   m_pToolbar;        // 0x140
+    UINT m_uiIndex = UINT(-1);
+    BOOL m_bShow = FALSE;
+    BOOL bSeparator = FALSE;
+    BOOL m_bExist = FALSE;
+    BOOL m_bAddSpr = FALSE;
+    BOOL m_bIsEnabled = TRUE;
+    BOOL m_bBrothersBtn = FALSE;
 };
-} } }
 
+inline CZMenuButton* AsCustomizeItem(CMFCToolBarButton* item) {
+    return item && item->IsKindOf(impl__GetThisClass_CMFCCustomizeMenuButton__SAPEAUCRuntimeClass__XZ())
+        ? static_cast<CZMenuButton*>(item) : nullptr;
+}
 
+inline auto& PresentCommands() {
+    return impl__m_mapPresentIDs_CMFCCustomizeMenuButton__2V__CMap_IIHH__A;
+}
 
-
-
-
-
-
+} // namespace openmfc::detail::cmfccustomizemenubutton

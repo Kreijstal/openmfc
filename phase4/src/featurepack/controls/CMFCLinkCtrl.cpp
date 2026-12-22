@@ -1,82 +1,4 @@
-// CMFCLinkCtrl — OpenMFC implementation.
-// Sources: manual_small_stub_implementations.cpp
-//
-// ---------------------------------------------------------------------------
-// How this file was written
-// ---------------------------------------------------------------------------
-// Every body below was transcribed from the retail disassembly (the method in
-// the header comment of core/ole/COleControl.cpp).  Every RVA quoted in this
-// file is an mfc140u.dll address: the export entries were resolved through the
-// mfc140u ordinal table (urva.py / disas.py --u), callee RVAs were named with
-// uwho.py, and every IAT slot with iatu.py / dlyu.py against mfc140u.  The
-// mfc140.dll (ANSI twin) bodies of the ctor, dtor and OnClicked were also
-// read and are instruction-for-instruction the same apart from addresses.
-//
-// ---------------------------------------------------------------------------
-// Layout
-// ---------------------------------------------------------------------------
-// OpenMFC declares no `class CMFCLinkCtrl` in include/openmfc/ and there is no
-// detail/*Support.h shadow for it, so this file pins the retail layout itself
-// (S_LinkCtrl below).  The derived members and their order come from the
-// shipping afxlinkctrl.h:30 (read on this host); their offsets come from the
-// constructor ??0CMFCLinkCtrl@@QEAA@XZ (entry RVA 0x781b0, mfc140u):
-//     call ??0CMFCButton@@QEAA@XZ              (0x1c930)
-//     vfptr = CMFCLinkCtrl vftable             (0x1802ecaf8, mfc140u)
-//     +0xb30 = nil CString                     m_strURL
-//     +0xb38 = nil CString                     m_strPrefix
-//     +0xe8  = 3                               m_nFlatStyle = BUTTONSTYLE_NOBORDERS
-//     +0x150 = 0 (8 bytes)                     m_sizePushOffset = CSize(0, 0)
-//     +0xf8  = 1                               m_bTransparent = TRUE
-//     +0xb20 = 0                               m_bMultilineText = FALSE
-//     +0xb24 = 1 (8-byte store of 1)           m_bAlwaysUnderlineText = TRUE,
-//                                              m_bDefaultClickProcess (+0xb28) = FALSE
-//     +0xb2c = 0                               m_bVisited = FALSE
-//     call ?SetMouseCursorHand@CMFCButton@@    (0x1e7e0)
-// SetURL writes +0xb30 and SetURLPrefix +0xb38 (see below), which confirms the
-// two CStrings; sizeof == 0xb40 (2880), the size the CRuntimeClass descriptor
-// in featurepack/controls/RuntimeClasses.cpp records.
-//
-// The CMFCButton members the retail bodies touch are named from the shipping
-// afxbutton.h (member order counted from CButton's 0xe8 bytes): +0xe8
-// m_nFlatStyle, +0xf8 m_bTransparent, +0x124 m_bHover, +0x13c
-// m_bFullTextTooltip, +0x140 m_bDelayFullTextTooltipSet, +0x148 m_sizeImage,
-// +0x150 m_sizePushOffset.  The retail body of
-// ?EnableFullTextTooltip@CMFCButton@@ (entry 0x1ec00, mfc140u) is exactly
-// "store edx to +0x13c and +0x140", which confirms that pair.  NOTE: the
-// names detail/CMFCButtonSupport.h (S_Cmfcbutton) gives several of these
-// offsets differ (+0xf8 m_bMenuFont, +0x124 m_bHighlighted, +0x13c/+0x140
-// m_bDrawFocusA/B); only the offsets are relied on here, the names used are
-// the shipping header's.
-//
-// ---------------------------------------------------------------------------
-// vptr
-// ---------------------------------------------------------------------------
-// ??0CMFCButton@@QEAA@XZ (featurepack/controls/Thunks.cpp) placement-news
-// OpenMFC's C++ CMFCButton, so an object built here carries OpenMFC's mingw
-// CMFCButton vtable; there is no MSVC-layout CMFCLinkCtrl vtable in this DLL,
-// so retail's store of the CMFCLinkCtrl vftable is not reproduced.  None of
-// the retail bodies below makes a virtual call on `this` (OnClicked is called
-// directly, and the CMFCButton base calls are direct calls), so no slot
-// dispatch helper is needed.  The destructor stores back the vptr the
-// constructor recorded (g_ownVptr) -- retail's "vfptr = &vftable" store --
-// so that ??1CMFCButton@@'s C++ virtual-destructor call dispatches on
-// OpenMFC's table and not on a client subclass's MSVC table (the scheme of
-// featurepack/menu/CMFCMenuButton.cpp).
-//
-// ---------------------------------------------------------------------------
-// Deviations common to several bodies
-// ---------------------------------------------------------------------------
-//  * DC calls go through the CDC impl__ thunks (BRIEFING §1) rather than
-//    through pDC's vtable.  Retail's slots are, on the CDC vftable
-//    0x18033b510 (mfc140u, dumped with vtdump_u.py): +0x60 slot 12 =
-//    SelectObject(CFont*) (0x2a2730), +0x70 slot 14 = SetTextColor
-//    (0x2a2960), +0xe0 slot 28 = 0x1e6ce0, a `mov 8(%rcx),%rcx; jmp
-//    [DrawTextW]` stub (IAT 0x2c6f08 USER32!DrawTextW), i.e. DrawText.
-//  * null checks on `this`, pDC, rect pointers, pMsg and SizeToContent's
-//    hidden return slot where retail has only ASSERT_VALID or dereferences
-//    unconditionally (SizeToContent throws on a NULL `this` rather than
-//    faulting on its first m_sizeImage read).
-
+#include "detail/CMFCDesktopAlertWndButtonSupport.h"
 #include "detail/ManualSmallStubImplementationsSupport.h"
 
 #include <shellapi.h>
@@ -140,50 +62,7 @@ namespace {
 // ---------------------------------------------------------------------------
 // Retail CMFCLinkCtrl layout (see the file header).
 // ---------------------------------------------------------------------------
-struct S_LinkCtrl {
-    void*   vfptr;                          // 0x000
-    char    _pad008[0x040 - 0x008];
-    HWND    m_hWnd;                         // 0x040 CWnd::m_hWnd
-    char    _pad048[0x0e8 - 0x048];
-    int     m_nFlatStyle;                   // 0x0e8 CMFCButton
-    char    _pad0ec[0x0f8 - 0x0ec];
-    BOOL    m_bTransparent;                 // 0x0f8 CMFCButton
-    char    _pad0fc[0x124 - 0x0fc];
-    BOOL    m_bHover;                       // 0x124 CMFCButton
-    char    _pad128[0x13c - 0x128];
-    BOOL    m_bFullTextTooltip;             // 0x13c CMFCButton
-    BOOL    m_bDelayFullTextTooltipSet;     // 0x140 CMFCButton
-    char    _pad144[0x148 - 0x144];
-    SIZE    m_sizeImage;                    // 0x148 CMFCButton
-    SIZE    m_sizePushOffset;               // 0x150 CMFCButton
-    char    _pad158[0xb20 - 0x158];
-    BOOL    m_bMultilineText;               // 0xb20
-    BOOL    m_bAlwaysUnderlineText;         // 0xb24
-    BOOL    m_bDefaultClickProcess;         // 0xb28
-    BOOL    m_bVisited;                     // 0xb2c
-    CString m_strURL;                       // 0xb30 (protected)
-    CString m_strPrefix;                    // 0xb38 (protected)
-};
-static_assert(offsetof(S_LinkCtrl, m_hWnd) == 0x40, "CWnd::m_hWnd");
-static_assert(offsetof(S_LinkCtrl, m_nFlatStyle) == 0xe8, "ctor 0x781b0: movl $3,0xe8");
-static_assert(offsetof(S_LinkCtrl, m_bTransparent) == 0xf8, "ctor 0x781b0: mov %eax(=1),0xf8");
-static_assert(offsetof(S_LinkCtrl, m_bHover) == 0x124, "OnDraw 0x78330: lea 0x124(%rcx),%rbx");
-static_assert(offsetof(S_LinkCtrl, m_bFullTextTooltip) == 0x13c, "EnableFullTextTooltip 0x1ec00 / OnInitControl 0x78a10");
-static_assert(offsetof(S_LinkCtrl, m_bDelayFullTextTooltipSet) == 0x140, "EnableFullTextTooltip 0x1ec00 / OnInitControl 0x78a10");
-static_assert(offsetof(S_LinkCtrl, m_sizeImage) == 0x148, "SizeToContent 0x78700: cmpl $0,0x148 / 0x14c");
-static_assert(offsetof(S_LinkCtrl, m_sizePushOffset) == 0x150, "ctor 0x781b0: mov %rcx(=0),0x150");
-static_assert(offsetof(S_LinkCtrl, m_bMultilineText) == 0xb20, "ctor 0x781b0 / OnDraw 0x78330");
-static_assert(offsetof(S_LinkCtrl, m_bAlwaysUnderlineText) == 0xb24, "ctor 0x781b0 / OnDraw 0x78330");
-static_assert(offsetof(S_LinkCtrl, m_bDefaultClickProcess) == 0xb28, "ctor 0x781b0 / OnClicked 0x78520");
-static_assert(offsetof(S_LinkCtrl, m_bVisited) == 0xb2c, "ctor 0x781b0 / OnClicked 0x78520 / OnDraw 0x78330");
-static_assert(offsetof(S_LinkCtrl, m_strURL) == 0xb30, "ctor 0x781b0 / SetURL 0x78670");
-static_assert(offsetof(S_LinkCtrl, m_strPrefix) == 0xb38, "ctor 0x781b0 / SetURLPrefix 0x786c0");
-static_assert(sizeof(S_LinkCtrl) == 0xb40, "retail sizeof(CMFCLinkCtrl) == 2880");
-static_assert(sizeof(CString) == sizeof(void*), "CString is one m_pszData pointer (the retail 8-byte member)");
-static_assert(offsetof(CWnd, m_hWnd) == 0x40, "OpenMFC CWnd::m_hWnd must sit where the retail bodies read it");
-static_assert(offsetof(CDC, m_hDC) == 0x8, "OnDrawFocusRect 0x78980: mov 0x8(%rdx),%rcx (CDC::m_hDC)");
-static_assert(sizeof(CMFCButton) <= 0xb20, "the ??0CMFCButton thunk placement-constructs OpenMFC's CMFCButton inside the retail 0xb20-byte base");
-
+using S_LinkCtrl = CMFCLinkCtrl;
 inline S_LinkCtrl* L(void* p) { return static_cast<S_LinkCtrl*>(p); }
 inline CWnd*       W(void* p) { return static_cast<CWnd*>(p); }
 
@@ -234,85 +113,34 @@ struct WaitCursorScope {
     WaitCursorScope& operator=(const WaitCursorScope&) = delete;
 };
 
-void* g_ownVptr = nullptr;   // the vptr ??0CMFCButton@@QEAA@XZ installs, recorded by the first ctor to run
-
 } // namespace
 
-// Retail (entry RVA 0x781b0, mfc140u), fully transcribed -- see the file
-// header for the member stores, which are made here in retail's order.  The
-// vptr store of the CMFCLinkCtrl vftable (0x1802ecaf8, mfc140u) is not
-// reproduced (file header); the vptr ??0CMFCButton@@ installed is recorded as
-// g_ownVptr instead.  The two CStrings are this DLL's own CString
-// constructed empty -- retail stores the string manager's nil string
-// (IAtlStringMgr slot 3 on the static at 0x3b25e8, + 0x18) -- the same
-// arrangement featurepack/controls/CMFCEditBrowseCtrl.cpp uses.
+extern CRuntimeClass classCMFCLinkCtrl;
+
+BEGIN_MESSAGE_MAP(CMFCLinkCtrl, CMFCButton)
+    ON_CONTROL_REFLECT_EX(BN_CLICKED, &CMFCLinkCtrl::OnClicked)
+    ON_MESSAGE(0x37c, &CMFCLinkCtrl::OnInitControl)
+END_MESSAGE_MAP()
+
+CMFCLinkCtrl::CMFCLinkCtrl() {
+    m_nFlatStyle = 3;
+    m_sizePushOffset = CSize(0, 0);
+    m_bTransparent = TRUE;
+    impl__SetMouseCursorHand_CMFCButton__QEAAXXZ(this);
+}
+
+CRuntimeClass* CMFCLinkCtrl::GetRuntimeClass() const { return &classCMFCLinkCtrl; }
+
 // Symbol: ??0CMFCLinkCtrl@@QEAA@XZ
-extern "C" void* MS_ABI impl___0CMFCLinkCtrl__QEAA_XZ(void* pThis) {
-    if (pThis == nullptr) return pThis;
-    impl___0CMFCButton__QEAA_XZ(pThis);                     // 0x1c930
-    if (g_ownVptr == nullptr) g_ownVptr = *static_cast<void**>(pThis);
-    S_LinkCtrl* s = L(pThis);
-    ::new (static_cast<void*>(&s->m_strURL)) CString();
-    ::new (static_cast<void*>(&s->m_strPrefix)) CString();
-    s->m_nFlatStyle = 3;                                    // BUTTONSTYLE_NOBORDERS
-    s->m_sizePushOffset.cx = 0;
-    s->m_sizePushOffset.cy = 0;
-    s->m_bTransparent = TRUE;
-    s->m_bMultilineText = FALSE;
-    s->m_bAlwaysUnderlineText = TRUE;
-    s->m_bDefaultClickProcess = FALSE;
-    s->m_bVisited = FALSE;
-    impl__SetMouseCursorHand_CMFCButton__QEAAXXZ(pThis);   // 0x1e7e0
-    return pThis;
+extern "C" void* MS_ABI impl___0CMFCLinkCtrl__QEAA_XZ(void* self) {
+    return new (self) CMFCLinkCtrl();
 }
 
-// Retail (entry RVA 0x782b0, mfc140u), fully transcribed:
-//     vfptr = &CMFCLinkCtrl::`vftable';        // 0x1802ecaf8 -> g_ownVptr here (file header)
-//     m_strPrefix.~CString();                  // +0xb38: CStringData refcount release
-//     m_strURL.~CString();                     // +0xb30
-//     jmp ??1CMFCButton@@UEAA@XZ               // 0x1cad0
 // Symbol: ??1CMFCLinkCtrl@@UEAA@XZ
-extern "C" void MS_ABI impl___1CMFCLinkCtrl__UEAA_XZ(void* pThis) {
-    if (pThis == nullptr) return;
-    if (g_ownVptr != nullptr) *static_cast<void**>(pThis) = g_ownVptr;
-    S_LinkCtrl* s = L(pThis);
-    s->m_strPrefix.~CString();
-    s->m_strURL.~CString();
-    impl___1CMFCButton__UEAA_XZ(pThis);
+extern "C" void MS_ABI impl___1CMFCLinkCtrl__UEAA_XZ(CMFCLinkCtrl* self) {
+    self->CMFCLinkCtrl::~CMFCLinkCtrl();
 }
 
-// Retail (entry RVA 0x78520, mfc140u), fully transcribed:
-//     if (!IsWindowEnabled()) return TRUE;                          // 0x2a9b00
-//     if (m_bDefaultClickProcess) {                                 // +0xb28
-//         m_bHover = FALSE;                                         // +0x124
-//         ::InvalidateRect(m_hWnd, NULL, TRUE);                     // import 0x2c7128 (inline Invalidate())
-//         ::UpdateWindow(m_hWnd);                                   // import 0x2c7300
-//         return FALSE;
-//     }
-//     CWaitCursor wait;        // AfxGetModuleState() (0x133930) ->m_pCurrentWinApp (+8)
-//                              //   ->BeginWaitCursor() (0x1de7b0); the destructor
-//                              //   helper 0x7687c calls ->EndWaitCursor() (0x1de7e0)
-//     CString strURL = m_strURL;                                    // +0xb30
-//     if (strURL.IsEmpty()) GetWindowText(strURL);                  // 0x28be00
-//     ::ShellExecute(NULL, NULL, m_strPrefix + strURL,              // +0xb38; unexported concat helper 0x78c90
-//                    NULL, NULL, SW_SHOWNORMAL);                    // delay-import 0x3e91b8 SHELL32!ShellExecuteW
-//     m_bVisited = TRUE;                                            // +0xb2c
-//     m_bHover = FALSE;
-//     ::InvalidateRect(m_hWnd, NULL, TRUE);
-//     ::UpdateWindow(m_hWnd);
-//     return TRUE;                  // ~CString(strURL), then ~CWaitCursor
-// The ShellExecute result is not examined.  Deviation: the wait cursor is
-// taken on the object ?AfxGetApp@@ (detail/RegcoreSupport.cpp) returns, which
-// is OpenMFC's AfxGetThread() (detail/CWinAppSupport.cpp): the thread-local
-// current CWinThread when one is set, otherwise the application object.  On
-// a secondary UI thread that is NOT retail's module-state m_pCurrentWinApp;
-// it makes no difference here because OpenMFC's Begin/EndWaitCursor thunks
-// (core/runtime/CCmdTarget.cpp) only keep a per-pointer depth counter and set
-// the cursor, and both calls get the same pointer.  With no object at all the
-// pair is skipped (retail's BeginWaitCursor 0x1de7b0 re-reads m_pCurrentWinApp
-// and calls through its vtable, so it would fault).  The pair is held in a
-// scope object (WaitCursorScope) so that, as with retail's CWaitCursor,
-// EndWaitCursor also runs if GetWindowText or the concatenation throws.
 // Symbol: ?OnClicked@CMFCLinkCtrl@@IEAAHXZ
 extern "C" int MS_ABI impl__OnClicked_CMFCLinkCtrl__IEAAHXZ(void* pThis) {
     if (pThis == nullptr) return TRUE;
@@ -633,4 +461,27 @@ extern "C" CSize* MS_ABI impl__SizeToContent_CMFCLinkCtrl__UEAA_AVCSize__HH_Z(
     impl___1CClientDC__UEAA_XZ(pDC);
     *pRet = sizeText;
     return pRet;
+}
+
+BOOL CMFCLinkCtrl::PreTranslateMessage(MSG* message) {
+    return impl__PreTranslateMessage_CMFCLinkCtrl__MEAAHPEAUtagMSG___Z(this, message);
+}
+
+BOOL CMFCLinkCtrl::OnClicked() { return impl__OnClicked_CMFCLinkCtrl__IEAAHXZ(this); }
+LRESULT CMFCLinkCtrl::OnInitControl(WPARAM wp, LPARAM lp) {
+    return impl__OnInitControl_CMFCLinkCtrl__IEAA_J_K_J_Z(this, wp, lp);
+}
+
+void CMFCLinkCtrl::OnDraw(CDC* dc, const CRect& rect, UINT state) {
+    impl__OnDraw_CMFCLinkCtrl__MEAAXPEAVCDC__AEBVCRect__I_Z(this, dc, rect, state);
+}
+
+void CMFCLinkCtrl::OnDrawFocusRect(CDC* dc, const CRect& rect) {
+    impl__OnDrawFocusRect_CMFCLinkCtrl__MEAAXPEAVCDC__AEBVCRect___Z(this, dc, rect);
+}
+
+CSize CMFCLinkCtrl::SizeToContent(BOOL verticalCenter, BOOL horizontalCenter) {
+    CSize size;
+    impl__SizeToContent_CMFCLinkCtrl__UEAA_AVCSize__HH_Z(this, &size, verticalCenter, horizontalCenter);
+    return size;
 }

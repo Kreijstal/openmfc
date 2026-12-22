@@ -1,3 +1,11 @@
-#include "CRibbonCategoryScrollSupport.h"
-static_assert(sizeof(CRibbonCategoryScroll)==0x278,"retail scroll button");
-static_assert(offsetof(CRibbonCategoryScroll,m_bIsLeft)==0x270,"retail direction flag");
+#include "detail/CRibbonCategoryScrollSupport.h"
+
+int OpenMfcScrollRibbonCategory(CMFCRibbonCategory* category, BOOL left) {
+    if (!category) return FALSE;
+    if (!openmfc::ribbon_side::IsOwnObject(category)) {
+        // A category provided by an application can override OnScrollHorz.
+        using Scroll = BOOL (*)(void*, BOOL, int);
+        return openmfc::ribbon_side::VSlot<Scroll>(category, 0x1d0)(category, left, 0);
+    }
+    return impl__OnScrollHorz_CMFCRibbonCategory__UEAAHHH_Z(category, left, 0);
+}

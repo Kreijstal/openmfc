@@ -1,65 +1,89 @@
 #pragma once
-// Shared internals of the former global_cmfcdesktopalertwndbutton.cpp translation unit.
-// Definitions live in detail/CMFCDesktopAlertWndButtonSupport.cpp, so file-scope state keeps a
-// single instance across the classes this unit was split into.
-namespace openmfc { namespace detail { namespace cmfcdesktopalertwndbutton {} } }
-using namespace openmfc::detail::cmfcdesktopalertwndbutton;
-// OpenMFC: real implementation of CMFCDesktopAlertWndButton exported virtual overrides.
-//
-// CMFCDesktopAlertWndButton (afxdesktopalertwnd.h) derives from CMFCButton and is used
-// exclusively inside a CMFCDesktopAlertWnd (the "toast" popup) as its caption/close
-// button. Two BOOL flags select which glyph the button paints:
-//     m_bIsCaptionButton  -> the caption drop/menu button (down arrow)
-//     m_bIsCloseButton    -> the close button (an "X")
-//
-// The class overrides three protected CMFCButton drawing virtuals:
-//
-//   OnFillBackground  -- deliberately paints NOTHING. The desktop-alert window itself
-//                        paints its caption gradient behind the button, so the button
-//                        must stay transparent; the override exists purely to suppress
-//                        CMFCButton's own face fill. (Same suppression pattern used by
-//                        CMFCTabButton in this codebase.)
-//
-//   OnDrawBorder      -- deliberately paints NOTHING in the resting state. The alert
-//                        buttons are borderless chrome on the caption bar; the override
-//                        suppresses CMFCButton's default border draw.
-//
-//   OnDraw            -- paints the actual glyph (close "X" or caption down-arrow) using
-//                        the button-text system colour, centred in the supplied rect.
-//                        Real mfc140u renders this glyph through CMenuImages; that private
-//                        bitmap sheet is unavailable here, so the glyph is reproduced with
-//                        equivalent GDI primitives -- same observable shape/placement.
-//
-// The native constructor installs the complete CMFCDesktopAlertWndButton vftable.
-
+#define OPENMFC_APPCORE_IMPL
 #include "openmfc/afxmfc.h"
-#include <windows.h>
-#include <cstddef>
-
 #ifdef __GNUC__
-  #define MS_ABI __attribute__((ms_abi))
+#define MS_ABI __attribute__((ms_abi))
 #else
-  #define MS_ABI
+#define MS_ABI
 #endif
 
+extern "C" CDC* MS_ABI impl__FromHandle_CDC__SAPEAV1_PEAUHDC_____Z(HDC);
+extern CRuntimeClass classCMFCDesktopAlertWnd;
+extern CRuntimeClass classCMFCDesktopAlertDialog;
 
-// Layout-faithful view. Harvested size(2856): CObject vfptr@0, CCmdTarget m_dwRef@8.
-// The CMFCButton base occupies the first 2848 bytes (== full CMFCTabButton size); this
-// class appends the two glyph flags in declaration order:
-//     m_bIsCaptionButton @ 2848, m_bIsCloseButton @ 2852.
-namespace openmfc { namespace detail { namespace cmfcdesktopalertwndbutton {
-using S_Cmfcdesktopalertwndbutton = CMFCDesktopAlertWndButton;
-} } }
+class CMFCLinkCtrl : public CMFCButton {
+public:
+    CMFCLinkCtrl();
+    CRuntimeClass* GetRuntimeClass() const override;
+    static const AFX_MSGMAP* AFXAPI GetThisMessageMap();
+    const AFX_MSGMAP* GetMessageMap() const override;
+    void OnDraw(CDC* dc, const CRect& rect, UINT state) override;
+    void OnDrawFocusRect(CDC* dc, const CRect& rect) override;
+    BOOL PreTranslateMessage(MSG* message) override;
+    BOOL OnClicked();
+    LRESULT OnInitControl(WPARAM wp, LPARAM lp);
+    virtual CSize SizeToContent(BOOL verticalCenter, BOOL horizontalCenter);
 
+    BOOL m_bMultilineText = FALSE;
+    BOOL m_bAlwaysUnderlineText = TRUE;
+    BOOL m_bDefaultClickProcess = FALSE;
+    BOOL m_bVisited = FALSE;
+    CString m_strURL;
+    CString m_strPrefix;
+};
+static_assert(sizeof(CMFCLinkCtrl) == 0xb40);
 
-// CDC::m_hDC lives at offset 8 in the CDC object.
-namespace openmfc { namespace detail { namespace cmfcdesktopalertwndbutton {
-inline HDC hdc_of_Cmfcdesktopalertwndbutton(void* pDC) {
-    if (pDC == nullptr) return nullptr;
-    return *reinterpret_cast<HDC*>(reinterpret_cast<char*>(pDC) + 8);
-}
-} } }
+class CMFCDesktopAlertWndInfo {
+public:
+    HICON m_hIcon = nullptr;
+    CString m_strText;
+    CString m_strURL;
+    UINT m_nURLCmdID = 0;
+};
+static_assert(sizeof(CMFCDesktopAlertWndInfo) == 32);
 
+class CMFCDesktopAlertDialog : public CDialogEx {
+public:
+    ~CMFCDesktopAlertDialog() override;
+    CRuntimeClass* GetRuntimeClass() const override;
+    static const AFX_MSGMAP* AFXAPI GetThisMessageMap();
+    const AFX_MSGMAP* GetMessageMap() const override;
+    BOOL OnCommand(WPARAM wp, LPARAM lp) override;
+    BOOL PreTranslateMessage(MSG* message) override;
+    BOOL OnInitDialog() override;
+    BOOL CreateFromParams(CMFCDesktopAlertWndInfo& info, CMFCDesktopAlertWnd* parent);
+    BOOL HasFocus() const;
+    CSize GetDlgSize();
+    CSize GetOptimalTextSize(const CString& str);
+    HBRUSH OnCtlColor(CDC* dc, CWnd* wnd, UINT kind);
+    BOOL OnEraseBkgnd(CDC* dc);
+    void OnPaint();
+    void OnLButtonDown(UINT flags, CPoint point);
+    int OnCreate(CREATESTRUCTW* params);
+    void OnSetFocus(CWnd* old);
+    LRESULT OnPrintClient(CDC* dc, UINT flags);
+    LRESULT Print(WPARAM wp, LPARAM lp);
+    virtual void OnDraw(CDC* dc);
 
+    CMFCDesktopAlertWnd* m_pParentPopup = nullptr;
+    CMFCDesktopAlertWndInfo m_Params;
+    CStatic m_wndIcon;
+    CStatic m_wndText;
+    CMFCLinkCtrl m_btnURL;
+    CSize m_sizeDlg{};
+    BOOL m_bDefault = FALSE;
+    BOOL m_bDontSetFocus = FALSE;
+    BOOL m_bMenuIsActive = FALSE;
+};
+static_assert(sizeof(CMFCDesktopAlertDialog) == 0xec0);
+static_assert(offsetof(CMFCDesktopAlertWnd, m_btnClose) == 0x138);
+static_assert(offsetof(CMFCDesktopAlertWnd, m_btnMenu) == 0xc60);
+static_assert(offsetof(CMFCDesktopAlertWnd, m_AnimationType) == 0x1788);
+static_assert(offsetof(CMFCDesktopAlertWnd, m_bmpScreenSrc) == 0x17c8);
 
-
+namespace openmfc::detail::alert {
+RECT WorkArea(POINT point);
+void Draw(CWnd* wnd, CDC* dc, BOOL dialog);
+void Paint(CWnd* wnd, BOOL dialog);
+LRESULT Print(CWnd* wnd, WPARAM wp, LPARAM lp, BOOL dialog);
+} // namespace openmfc::detail::alert

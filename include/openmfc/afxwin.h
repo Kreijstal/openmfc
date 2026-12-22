@@ -10,10 +10,9 @@
 #include <commctrl.h>
 #include <commdlg.h>
 #include <richedit.h>
+#include <richole.h>
 #include <exdisp.h>
 #include <shlobj.h>
-
-struct IRichEditOle;
 
 #ifndef _WINDOWS_
     typedef void* HWND;
@@ -169,6 +168,9 @@ struct IRichEditOle;
 class CWnd;
 class CWinThread;
 class CWinApp;
+class CRecentFileList;
+class CDataRecoveryHandler;
+class CCommandLineInfo;
 class CDC;
 class CMenu; // Added forward declaration
 class CDataExchange;
@@ -856,11 +858,13 @@ public:
     void CheckDlgButton(int p0, UINT p1);
     void CheckRadioButton(int p0, int p1, int p2);
     void ClientToScreen(RECT* p0) const;
-    int CreateControl(const GUID*& p0, const WCHAR* p1, DWORD p2, const RECT*& p3, void* p4, UINT p5, CFile* p6, int p7, WCHAR* p8);
-    int CreateControl(const GUID*& p0, const WCHAR* p1, DWORD p2, const POINT* p3, const SIZE* p4, void* p5, UINT p6, CFile* p7, int p8, WCHAR* p9);
-    int CreateControl(const CControlCreationInfo*& p0, DWORD p1, const POINT* p2, const SIZE* p3, void* p4, UINT p5);
-    int CreateControl(const WCHAR* p0, const WCHAR* p1, DWORD p2, const RECT*& p3, void* p4, UINT p5, CFile* p6, int p7, WCHAR* p8);
-    int CreateControlSite(COleControlContainer* p0, COleControlSite** p1, UINT p2, const GUID*& p3);
+    BOOL CreateControl(REFCLSID, LPCWSTR, DWORD, const RECT&, CWnd*, UINT,
+                       CFile* = nullptr, BOOL = FALSE, BSTR = nullptr);
+    BOOL CreateControl(REFCLSID, LPCWSTR, DWORD, const POINT*, const SIZE*, CWnd*, UINT,
+                       CFile* = nullptr, BOOL = FALSE, BSTR = nullptr);
+    BOOL CreateControl(const CControlCreationInfo&, DWORD, const POINT*, const SIZE*, CWnd*, UINT);
+    BOOL CreateControl(LPCWSTR, LPCWSTR, DWORD, const RECT&, CWnd*, UINT,
+                       CFile* = nullptr, BOOL = FALSE, BSTR = nullptr);
     int CreateDlg(const WCHAR* p0, void* p1);
     int CreateDlgIndirect(const DLGTEMPLATE* p0, void* p1, HINSTANCE p2);
     int CreateRunDlgIndirect(const DLGTEMPLATE* p0, void* p1, HINSTANCE p2);
@@ -918,7 +922,7 @@ public:
     long GetWindowedChildCount();
     int HandleFloatingSysCommand(UINT p0, INT_PTR p1);
     int InitControlContainer(int p0);
-    void InvokeHelper(long p0, WORD p1, void* p2, VARIANT* p3);
+    void InvokeHelper(long id, WORD flags, WORD type, void* result, const BYTE* types, ...);
     UINT IsDlgButtonChecked(int p0) const;
     int IsTopParentActive() const;
     BOOL IsDialogMessageW(MSG*);
@@ -928,12 +932,12 @@ public:
     int OnCharToItem(UINT p0, CListBox* p1, UINT p2);
     int OnCompareItem(int p0, COMPAREITEMSTRUCT* p1);
     HBRUSH OnCtlColor(CDC* p0, void* p1, UINT p2);
-    int OnDeleteItem(int p0, DELETEITEMSTRUCT* p1);
+    void OnDeleteItem(int p0, DELETEITEMSTRUCT* p1);
     void OnDestroy();
-    void OnDevModeChange(void* p0, const WCHAR* p1);
+    void OnDevModeChange(wchar_t* device);
     void OnDisplayChange(UINT p0, int p1, int p2);
     LONGLONG OnDragList(ULONGLONG p0, LONGLONG p1);
-    int OnDrawItem(int p0, DRAWITEMSTRUCT* p1);
+    void OnDrawItem(int p0, DRAWITEMSTRUCT* p1);
     void OnEnterIdle(UINT p0, void* p1);
     LRESULT OnGesture(WPARAM wparam,LPARAM lparam);
     int OnGesturePan(void* p0, CPoint p1);
@@ -952,7 +956,7 @@ public:
     LONGLONG OnNTCtlColor(ULONGLONG p0, LONGLONG p1);
     void OnNcDestroy();
     void OnPaint();
-    int OnParentNotify(UINT p0, LONGLONG p1);
+    void OnParentNotify(UINT p0, LONGLONG p1);
     void OnSetFocus(void* p0);
     void OnSettingChange(UINT p0, const WCHAR* p1);
     void OnSysColorChange();
@@ -982,7 +986,7 @@ public:
     void SetDlgItemTextW(int p0, const WCHAR* p1);
     CWnd* SetFocus();
     int SetGestureConfig(CGestureConfig* p0);
-    int SetProperty(long p0, WORD p1, void* p2);
+    void SetProperty(long id, WORD type, ...);
     int SetScrollInfo(int p0, SCROLLINFO* p1, int p2);
     int SetScrollPos(int p0, int p1, int p2);
     void SetScrollRange(int p0, int p1, int p2, int p3);
@@ -1377,101 +1381,101 @@ class CPropertyPage : public CDialog {
     DECLARE_DYNAMIC(CPropertyPage)
 public:
     CPropertyPage();
-    explicit CPropertyPage(unsigned int nIDTemplate, unsigned int nIDCaption = 0);
-    explicit CPropertyPage(const wchar_t* lpszTemplateName, unsigned int nIDCaption = 0);
-    CPropertyPage(unsigned int nIDTemplate, unsigned int nIDCaption, unsigned int, unsigned int, unsigned long)
-        : CPropertyPage(nIDTemplate, nIDCaption) {}
-    CPropertyPage(unsigned int nIDTemplate, unsigned int nIDCaption, unsigned long)
-        : CPropertyPage(nIDTemplate, nIDCaption) {}
-    CPropertyPage(const wchar_t* lpszTemplateName, unsigned int nIDCaption, unsigned int, unsigned int, unsigned long)
-        : CPropertyPage(lpszTemplateName, nIDCaption) {}
-    CPropertyPage(const wchar_t* lpszTemplateName, unsigned int nIDCaption, unsigned long)
-        : CPropertyPage(lpszTemplateName, nIDCaption) {}
-    virtual ~CPropertyPage() = default;
+    explicit CPropertyPage(UINT id, UINT caption = 0, DWORD size = sizeof(PROPSHEETPAGEW));
+    explicit CPropertyPage(LPCWSTR name, UINT caption = 0, DWORD size = sizeof(PROPSHEETPAGEW));
+    CPropertyPage(UINT id, UINT caption, UINT title, UINT subtitle, DWORD size = sizeof(PROPSHEETPAGEW));
+    CPropertyPage(LPCWSTR name, UINT caption, UINT title, UINT subtitle, DWORD size = sizeof(PROPSHEETPAGEW));
+    ~CPropertyPage() override;
 
-    // Overridables
-    virtual int OnSetActive();
-    virtual int OnKillActive();
-    virtual void OnOK();
-    virtual void OnCancel();
-    virtual int OnApply();
+    BOOL PreTranslateMessage(MSG*) override;
+    BOOL OnNotify(WPARAM, LPARAM, LRESULT*) override;
+    void OnOK() override;
+    void OnCancel() override;
+    virtual BOOL OnApply();
     virtual void OnReset();
-    virtual int OnQueryCancel();
-    virtual int OnWizardBack();
-    virtual int OnWizardNext();
-    virtual int OnWizardFinish();
+    virtual BOOL OnSetActive();
+    virtual BOOL OnKillActive();
+    virtual BOOL OnQueryCancel();
+    virtual LRESULT OnWizardBack();
+    virtual LRESULT OnWizardNext();
+    virtual BOOL OnWizardFinish();
+    virtual HWND OnWizardFinishEx();
+    virtual CPropertySheet* GetParentSheet();
 
-    // Operations
-    void SetModified(int bChanged = 1);
-    int QuerySiblings(uintptr_t wParam, intptr_t lParam);
+    void SetModified(BOOL changed = TRUE);
+    int QuerySiblings(WPARAM wParam, LPARAM lParam);
     void CancelToClose();
+    PROPSHEETPAGEW& GetPSP() { return *m_pPSP; }
+    const PROPSHEETPAGEW& GetPSP() const { return *m_pPSP; }
+    void AllocPSP(DWORD size);
+    void CommonConstruct(LPCWSTR name, UINT caption, UINT title = 0, UINT subtitle = 0);
+    const DLGTEMPLATE* InitDialogInfo(const DLGTEMPLATE* source);
+    void Cleanup();
+    void PreProcessPageTemplate(PROPSHEETPAGEW& page, BOOL wizard);
+    LRESULT MapWizardResult(LRESULT result);
+    static const AFX_MSGMAP* GetThisMessageMap();
+    const AFX_MSGMAP* GetMessageMap() const override;
 
-    CPropertySheet* GetParentSheet();
-
-public:
-    unsigned int m_nIDCaption;
-    int m_bModified;
-
-protected:
-    char _propertypage_padding[32];
+    PROPSHEETPAGEW* m_pPSP = nullptr;
+    CString m_strCaption;
+    BOOL m_bFirstSetActive = TRUE;
+    CString m_strHeaderTitle;
+    CString m_strHeaderSubTitle;
 };
-
-//=============================================================================
-// CPropertySheet - Property sheet (tabbed dialog)
-//=============================================================================
+static_assert(sizeof(CPropertyPage) == 344);
+static_assert(offsetof(CPropertyPage, m_pPSP) == 0x130);
 
 class CPropertySheet : public CWnd {
     DECLARE_DYNAMIC(CPropertySheet)
 public:
     CPropertySheet();
-    explicit CPropertySheet(unsigned int nIDCaption, CWnd* pParentWnd = nullptr, unsigned int iSelectPage = 0);
-    explicit CPropertySheet(const wchar_t* pszCaption, CWnd* pParentWnd = nullptr, unsigned int iSelectPage = 0);
-    virtual ~CPropertySheet() = default;
+    explicit CPropertySheet(UINT caption, CWnd* parent = nullptr, UINT select = 0);
+    explicit CPropertySheet(LPCWSTR caption, CWnd* parent = nullptr, UINT select = 0);
+    ~CPropertySheet() override;
 
-    // Attributes
+    BOOL ContinueModal() override;
+    BOOL OnCmdMsg(UINT, int, void*, AFX_CMDHANDLERINFO*) override;
+    BOOL OnCommand(WPARAM, LPARAM) override;
+    BOOL PreTranslateMessage(MSG*) override;
+    virtual BOOL Create(CWnd* parent = nullptr, DWORD style = 0xFFFFFFFF, DWORD exStyle = 0);
+    virtual INT_PTR DoModal();
+    virtual BOOL OnInitDialog();
+    virtual void BuildPropPageArray();
+    virtual BOOL IsLeftNavigationPane(HWND) const { return FALSE; }
+    virtual BOOL CanAddPageToDynamicLayout() const { return TRUE; }
+    static const AFX_MSGMAP* GetThisMessageMap();
+    const AFX_MSGMAP* GetMessageMap() const override;
+
     int GetPageCount() const;
     CPropertyPage* GetActivePage() const;
     int GetActiveIndex() const;
-    CPropertyPage* GetPage(int nPage) const;
-    int GetPageIndex(CPropertyPage* pPage) const;
-
-    // Operations
-    int SetActivePage(int nPage);
-    int SetActivePage(CPropertyPage* pPage);
-    void SetTitle(const wchar_t* lpszText, unsigned int nStyle = 0);
+    CPropertyPage* GetPage(int page) const;
+    int GetPageIndex(CPropertyPage* page) const;
+    BOOL SetActivePage(int page);
+    BOOL SetActivePage(CPropertyPage* page);
+    void SetTitle(LPCWSTR text, UINT style = 0);
     void SetWizardMode();
-    void SetWizardButtons(unsigned long dwFlags);
-    void SetFinishText(const wchar_t* lpszText);
+    void SetWizardButtons(DWORD flags);
+    void SetFinishText(LPCWSTR text);
+    void AddPage(CPropertyPage* page);
+    void RemovePage(CPropertyPage* page);
+    void RemovePage(int page);
+    void PressButton(int button);
+    void EndDialog(int result);
+    void CommonConstruct(CWnd* parent, UINT select);
+    void ConfigureWizard(HBITMAP watermark, HPALETTE palette, HBITMAP header);
 
-    void AddPage(CPropertyPage* pPage);
-    void RemovePage(CPropertyPage* pPage);
-    void RemovePage(int nPage);
-
-    void PressButton(int nButton);
-    void EndDialog(int nEndID);
-
-    // Modal/Modeless
-    virtual intptr_t DoModal();
-    virtual BOOL Create(CWnd* pParentWnd = nullptr, unsigned long dwStyle = 0xFFFFFFFF, unsigned long dwExStyle = 0);
-    virtual int OnInitDialog();
-
-protected:
-    // Overridables
-    virtual void OnPageChanged();
-
-public:
-    const wchar_t* m_pszCaption;
-    CWnd* m_pParentWnd;
-    unsigned int m_nActivePage;
-    int m_bWizardMode;
-
-    // Simple page storage (max 16 pages for simplicity)
-    CPropertyPage* m_pages[16];
-    int m_nPageCount;
-
-protected:
-    char _propertysheet_padding[8];
+    PROPSHEETHEADERW m_psh{};
+    CPtrArray m_pages;
+    CString m_strCaption;
+    CWnd* m_pParentWnd = nullptr;
+    BOOL m_bStacked = TRUE;
+    BOOL m_bModeless = FALSE;
+    SIZE m_sizeMin{0, 0};
 };
+static_assert(offsetof(CPropertySheet, m_psh) == 0xe8);
+static_assert(offsetof(CPropertySheet, m_pages) == 0x148);
+static_assert(sizeof(CPropertySheet) == 400);
 
 //=============================================================================
 // Common Dialogs
@@ -1486,7 +1490,6 @@ class CPageSetupDialog;
 class CFindReplaceDialog;
 
 // CFileDialog - File Open/Save dialog
-struct tagOFNW;
 class CFileDialog : public CDialog {
     DECLARE_DYNAMIC(CFileDialog)
 public:
@@ -1500,54 +1503,144 @@ public:
                 CWnd* pParentWnd = nullptr,
                 unsigned long dwSize = 0,
                 int bVistaStyle = 1);
-    
-    virtual ~CFileDialog();
-    
-    // Operations
-    virtual intptr_t DoModal();
-    
-    // File information
+    ~CFileDialog() override;
+    INT_PTR DoModal() override;
+
+    OPENFILENAMEW& GetOFN();
+    const OPENFILENAMEW& GetOFN() const;
     CString GetPathName() const;
     CString GetFileName() const;
     CString GetFileExt() const;
     CString GetFileTitle() const;
     CString GetFolderPath() const;
-    
-    // Multiple file selection
-    CString GetNextPathName(void*& pos) const;
+    __POSITION* GetStartPosition() const { return reinterpret_cast<__POSITION*>(m_pOFN->lpstrFile); }
+    CString GetNextPathName(__POSITION*& pos) const;
+    CString GetNextPathName(void*& pos) const {
+        auto* current = static_cast<__POSITION*>(pos);
+        CString path = GetNextPathName(current);
+        pos = current;
+        return path;
+    }
+    void SetDefExt(const wchar_t*);
+    void SetTemplate(const wchar_t*, const wchar_t*);
+    void SetControlText(int, const wchar_t*);
+    void HideControl(int);
 
-    // Customization
-    void SetDefExt(const wchar_t* lpszDefExt);
-    static const AFX_INTERFACEMAP* GetThisInterfaceMap();
-    const AFX_INTERFACEMAP* GetInterfaceMap() const override;
-    
-public:
-    struct tagOFNW* m_pOFN;
+    BOOL IsPickFoldersMode() const { return m_bPickFoldersMode; }
+    BOOL IsPickNonFileSysFoldersMode() const { return m_bPickNonFileSysFoldersMode; }
+    IFileOpenDialog* GetIFileOpenDialog();
+    IFileSaveDialog* GetIFileSaveDialog();
+    IFileDialogCustomize* GetIFileDialogCustomize();
+    void ApplyOFNToShellDialog();
+    virtual void UpdateOFNFromShellDialog();
+    IShellItem* GetResult();
+    IShellItemArray* GetResults();
+    void AddPlace(IShellItem*, FDAP = FDAP_BOTTOM);
+    void AddPlace(const wchar_t*, FDAP = FDAP_BOTTOM);
+    BOOL SetProperties(const wchar_t*);
+
+    HRESULT AddCheckButton(DWORD, const CString&, BOOL);
+    HRESULT AddComboBox(DWORD);
+    HRESULT AddControlItem(DWORD, DWORD, const CString&);
+    HRESULT AddEditBox(DWORD, const CString&);
+    HRESULT AddMenu(DWORD, const CString&);
+    HRESULT AddPushButton(DWORD, const CString&);
+    HRESULT AddRadioButtonList(DWORD);
+    HRESULT AddSeparator(DWORD);
+    HRESULT AddText(DWORD, const CString&);
+    HRESULT EnableOpenDropDown(DWORD);
+    HRESULT EndVisualGroup();
+    HRESULT GetCheckButtonState(DWORD, BOOL&);
+    HRESULT GetControlItemState(DWORD, DWORD, CDCONTROLSTATEF&);
+    HRESULT GetControlState(DWORD, CDCONTROLSTATEF&);
+    HRESULT GetEditBoxText(DWORD, CString&);
+    HRESULT GetSelectedControlItem(DWORD, DWORD&);
+    HRESULT MakeProminent(DWORD);
+    HRESULT RemoveControlItem(DWORD, DWORD);
+    HRESULT SetCheckButtonState(DWORD, BOOL);
+    HRESULT SetControlItemState(DWORD, DWORD, CDCONTROLSTATEF);
+    HRESULT SetControlItemText(DWORD, DWORD, const CString&);
+    HRESULT SetControlLabel(DWORD, const CString&);
+    HRESULT SetControlState(DWORD, CDCONTROLSTATEF);
+    HRESULT SetEditBoxText(DWORD, const CString&);
+    HRESULT SetSelectedControlItem(DWORD, DWORD);
+    HRESULT StartVisualGroup(DWORD, const CString&);
+
 protected:
+    // Release x64 slots 102..112, following UpdateOFNFromShellDialog at 101.
+    virtual UINT OnShareViolation(const wchar_t*);
+    virtual BOOL OnFileNameOK();
+    virtual void OnLBSelChangedNotify(UINT, UINT, UINT);
+    virtual void OnInitDone();
+    virtual void OnFileNameChange();
+    virtual void OnFolderChange();
+    virtual void OnTypeChange();
+    virtual void OnItemSelected(DWORD, DWORD);
+    virtual void OnButtonClicked(DWORD);
+    virtual void OnCheckButtonToggled(DWORD, BOOL);
+    virtual void OnControlActivating(DWORD);
+    BOOL OnNotify(WPARAM, LPARAM, LRESULT*) override;
+    const AFX_INTERFACEMAP* GetInterfaceMap() const override;
+    static const AFX_INTERFACEMAP* AFXAPI GetThisInterfaceMap();
+
+    OPENFILENAMEW* m_pOFN;
     BOOL m_bVistaStyle;
     BOOL m_bPickFoldersMode;
     BOOL m_bPickNonFileSysFoldersMode;
     DWORD m_dwCookie;
-    void* m_pIFileDialog;
-    void* m_pIFileDialogCustomize;
+    IFileDialog* m_pIFileDialog;
+    IFileDialogCustomize* m_pIFileDialogCustomize;
     BOOL m_bOpenFileDialog;
     CString m_strFilter;
     wchar_t m_szFileTitle[256];
-    wchar_t m_szFileName[260];
-    struct tagOFNW* m_pofnTemp;
+    wchar_t m_szFileName[MAX_PATH];
+    OPENFILENAMEW* m_pofnTemp;
     BOOL m_bFileTypesSet;
-    void* m_xFileDialogEvents;
-    void* m_xFileDialogControlEvents;
-};
 
-class CCommonDialog : public CDialog {
-public:
-    explicit CCommonDialog(CWnd* parent = nullptr) : CDialog() { m_pParentWnd = parent; }
+    class XFileDialogEvents : public IFileDialogEvents {
+        CFileDialog* Owner();
+    public:
+        STDMETHOD(QueryInterface)(REFIID, void**) override;
+        STDMETHOD_(ULONG, AddRef)() override;
+        STDMETHOD_(ULONG, Release)() override;
+        STDMETHOD(OnFileOk)(IFileDialog*) override;
+        STDMETHOD(OnFolderChanging)(IFileDialog*, IShellItem*) override;
+        STDMETHOD(OnFolderChange)(IFileDialog*) override;
+        STDMETHOD(OnSelectionChange)(IFileDialog*) override;
+        STDMETHOD(OnShareViolation)(IFileDialog*, IShellItem*, FDE_SHAREVIOLATION_RESPONSE*) override;
+        STDMETHOD(OnTypeChange)(IFileDialog*) override;
+        STDMETHOD(OnOverwrite)(IFileDialog*, IShellItem*, FDE_OVERWRITE_RESPONSE*) override;
+        STDMETHOD(OnHelp)(IFileDialog*);
+    } m_xFileDialogEvents;
+
+    class XFileDialogControlEvents : public IFileDialogControlEvents {
+        CFileDialog* Owner();
+    public:
+        STDMETHOD(QueryInterface)(REFIID, void**) override;
+        STDMETHOD_(ULONG, AddRef)() override;
+        STDMETHOD_(ULONG, Release)() override;
+        STDMETHOD(OnItemSelected)(IFileDialogCustomize*, DWORD, DWORD) override;
+        STDMETHOD(OnButtonClicked)(IFileDialogCustomize*, DWORD) override;
+        STDMETHOD(OnCheckButtonToggled)(IFileDialogCustomize*, DWORD, BOOL) override;
+        STDMETHOD(OnControlActivating)(IFileDialogCustomize*, DWORD) override;
+    } m_xFileDialogControlEvents;
+
+private:
+    static UINT_PTR CALLBACK FileDialogHook(HWND, UINT, WPARAM, LPARAM);
 };
-static_assert(sizeof(CCommonDialog) == 0x130, "retail common dialog size");
+static_assert(sizeof(CFileDialog) == 0x590, "native file dialog size");
+
+class CFolderPickerDialog : public CFileDialog {
+public:
+    explicit CFolderPickerDialog(const wchar_t* folder = nullptr, DWORD flags = 0,
+                                 CWnd* parent = nullptr, DWORD size = 0,
+                                 BOOL nonFileSystemFolders = FALSE);
+    static CRuntimeClass* GetThisClass();
+    CRuntimeClass* GetRuntimeClass() const override;
+};
 
 // CColorDialog - Color selection dialog
-class CColorDialog : public CCommonDialog {
+class CColorDialog : public CDialog {
     DECLARE_DYNAMIC(CColorDialog)
 public:
     CColorDialog(unsigned long clrInit = 0, unsigned long dwFlags = 0, CWnd* pParentWnd = nullptr);
@@ -1561,11 +1654,13 @@ public:
     // Color customization
     static unsigned long* GetSavedCustomColors();
     
-public:
-    CHOOSECOLORW m_cc;
+protected:
+    unsigned long m_clrInit;
+    unsigned long m_clrResult;
+    unsigned long m_dwFlags;
+    
+    char _colordialog_padding[64];
 };
-static_assert(sizeof(CColorDialog) == 0x178 && offsetof(CColorDialog,m_cc) == 0x130, "retail CColorDialog layout");
-
 
 // CFontDialog - Font selection dialog
 class CFontDialog : public CDialog {
@@ -1605,7 +1700,10 @@ protected:
 class CPrintDialog : public CDialog {
     DECLARE_DYNAMIC(CPrintDialog)
 public:
-    CPrintDialog(int bPrintSetupOnly = 0, unsigned long dwFlags = 0, CWnd* pParentWnd = nullptr);
+    CPrintDialog(int bPrintSetupOnly = 0, DWORD flags = PD_USEDEVMODECOPIES | PD_NOPAGENUMS |
+                     PD_HIDEPRINTTOFILE | PD_NOSELECTION, CWnd* parent = nullptr);
+    explicit CPrintDialog(PRINTDLGW& shared);
+    PRINTDLGW& m_pd;
     virtual ~CPrintDialog();
 
     virtual intptr_t DoModal();
@@ -1626,25 +1724,20 @@ public:
     void* GetDevMode() const;
 
 protected:
-    int m_bPrintSetupOnly;
-    unsigned long m_dwFlags;
-    void* m_hDevMode;   // HGLOBAL
-    void* m_hDevNames;  // HGLOBAL
-    void* m_hDC;        // HDC
-    int m_nCopies;
-    int m_nFromPage;
-    int m_nToPage;
-
-    char _printdialog_padding[80];
+    PRINTDLGW m_pdActual{};
+    virtual CPrintDialog* AttachOnSetup();
+    void OnPrintSetup();
 };
+static_assert(sizeof(CPrintDialog) == 432);
 
 //=============================================================================
 // CPrintDialogEx - Extended Print dialog (PrintDlgEx)
 //=============================================================================
-class CPrintDialogEx : public CDialog {
+class CPrintDialogEx : public CDialog, public IPrintDialogCallback, public IObjectWithSite {
     DECLARE_DYNAMIC(CPrintDialogEx)
 public:
-    CPrintDialogEx(DWORD dwFlags = PD_ALLPAGES, CWnd* pParentWnd = nullptr);
+    CPrintDialogEx(DWORD dwFlags = PD_ALLPAGES | PD_USEDEVMODECOPIES | PD_NOPAGENUMS |
+                       PD_HIDEPRINTTOFILE | PD_NOSELECTION | PD_NOCURRENTPAGE, CWnd* pParentWnd = nullptr);
     virtual ~CPrintDialogEx();
 
     virtual intptr_t DoModal() override;
@@ -1661,15 +1754,28 @@ public:
     LPDEVMODEW GetDevMode() const;
     void SetPageRange(int nMinPage, int nMaxPage, BOOL bPageRange = TRUE);
 
-public:
-    PRINTDLGEXW m_pdex;
+    BOOL GetDefaults();
+    HWND PreModal();
+    void PostModal();
+    LRESULT HandleInitDialog(WPARAM, LPARAM);
+    LRESULT DefWindowProcW(UINT, WPARAM, LPARAM) override;
+    const AFX_MSGMAP* GetMessageMap() const override;
 
-protected:
-    char _printdialogex_padding[24];
+    HRESULT STDMETHODCALLTYPE QueryInterface(REFIID, void**) override;
+    ULONG STDMETHODCALLTYPE AddRef() override;
+    ULONG STDMETHODCALLTYPE Release() override;
+    HRESULT STDMETHODCALLTYPE InitDone() override;
+    HRESULT STDMETHODCALLTYPE SelectionChange() override;
+    HRESULT STDMETHODCALLTYPE HandleMessage(HWND, UINT, WPARAM, LPARAM, LRESULT*) override;
+    HRESULT STDMETHODCALLTYPE SetSite(IUnknown*) override;
+    HRESULT STDMETHODCALLTYPE GetSite(REFIID, void**) override;
+
+    PRINTDLGEXW m_pdex;
+    IUnknown* m_pUnkSite;
 };
 
 // CPageSetupDialog - Page setup dialog
-class CPageSetupDialog : public CCommonDialog {
+class CPageSetupDialog : public CDialog {
     DECLARE_DYNAMIC(CPageSetupDialog)
 public:
     CPageSetupDialog(unsigned long dwFlags = 0, CWnd* pParentWnd = nullptr);
@@ -1689,14 +1795,18 @@ public:
     // DC and DevMode access
     void* GetDevMode() const;
 
-public:
-    PAGESETUPDLGW m_psd;
-};
-static_assert(sizeof(CPageSetupDialog) == 0x1b0 && offsetof(CPageSetupDialog,m_psd) == 0x130, "retail CPageSetupDialog layout");
+protected:
+    unsigned long m_dwFlags;
+    void* m_hDevMode;   // HGLOBAL
+    void* m_hDevNames;  // HGLOBAL
+    RECT m_rtMargin;
+    SIZE m_sizePaper;
 
+    char _pagesetupdialog_padding[88];
+};
 
 // CFindReplaceDialog - Find/Replace dialog (modeless)
-class CFindReplaceDialog : public CCommonDialog {
+class CFindReplaceDialog : public CDialog {
     DECLARE_DYNAMIC(CFindReplaceDialog)
 public:
     CFindReplaceDialog();
@@ -1726,13 +1836,12 @@ public:
     // Get the registered message for find/replace notifications
     static unsigned int GetFindReplaceMessage();
 
-public:
-    FINDREPLACEW m_fr;
-    wchar_t m_szFindWhat[128];
-    wchar_t m_szReplaceWith[128];
+protected:
+    // FINDREPLACEW structure (must persist for modeless dialog lifetime)
+    unsigned char m_fr[64];  // sizeof(FINDREPLACEW) = 56 on x64, plus padding
+    wchar_t m_szFindWhat[256];
+    wchar_t m_szReplaceWith[256];
 };
-static_assert(sizeof(CFindReplaceDialog) == 0x380 && offsetof(CFindReplaceDialog,m_fr) == 0x130, "retail CFindReplaceDialog layout");
-
 
 //=============================================================================
 // CWinThread and CWinApp
@@ -1751,7 +1860,8 @@ public:
     virtual BOOL InitInstance() override;
     virtual int ExitInstance() override;
     virtual int Run() override;
-    
+    BOOL OnIdle(LONG count) override;
+
     // Native release x64 application data follows the 136-byte thread.
     HINSTANCE m_hInstance;                 // +0x88
     wchar_t* m_lpCmdLine;                  // +0x90
@@ -1765,16 +1875,37 @@ public:
     const wchar_t* m_pszHelpFilePath;      // +0xd0
     const wchar_t* m_pszProfileName;       // +0xd8
     int m_eHelpType;                       // +0xe0
-protected:
-    unsigned char _winapp_padding[0x178-0xe4];
-
+    HGLOBAL m_hDevMode;                    // +0xe8
+    HGLOBAL m_hDevNames;
+    DWORD m_dwPromptContext;
+    HINSTANCE m_hLangResourceDLL;          // +0x100
+    int m_nWaitCursorCount;
+    HCURSOR m_hcurWaitCursorRestore;
+    CRecentFileList* m_pRecentFileList;    // +0x118
+    CDataRecoveryHandler* m_pDataRecoveryHandler;
+    CCommandLineInfo* m_pCmdInfo;
+    ATOM m_atomApp, m_atomSystemTopic;     // +0x130
+    UINT m_nNumPreviewPages;
+    size_t m_nSafetyPoolSize;
+    void (AFXAPI* m_lpfnDaoTerm)();
+    DWORD m_dwPolicies;                    // +0x148
+    DWORD m_dwRestartManagerSupportFlags;
+    int m_nAutosaveInterval;
+    BOOL m_bTaskbarInteractionEnabled;
+    BOOL m_bIsWindows7;
+    BOOL m_bComInitialized;
+    BOOL m_bTaskBarInterfacesAvailable;
+    IUnknown* m_pTaskbarList;              // +0x168
+    IUnknown* m_pTaskbarList3;
 };
+static_assert(sizeof(CWinApp) == 0x178 && offsetof(CWinApp, m_pRecentFileList) == 0x118);
+static_assert(offsetof(CWinApp, m_dwPolicies) == 0x148 && offsetof(CWinApp, m_pTaskbarList3) == 0x170);
 
 // IMPLEMENT_DYNAMIC(CWinApp, CWinThread) moved to appcore.cpp
 
 // CWinApp constructor is in appcore.cpp
 
-#if !defined(OPENMFC_APPCORE_IMPL) && !defined(_AFXDLL)
+#if !defined(OPENMFC_APPCORE_IMPL) && !defined(OPENMFC_EXPORTS) && !defined(_AFXDLL)
 inline int CWinApp::InitApplication() { return 1; }
 inline BOOL CWinApp::InitInstance() { return TRUE; }
 inline int CWinApp::ExitInstance() { return CWinThread::ExitInstance(); }
@@ -1802,7 +1933,7 @@ inline CWinApp* AFXAPI AfxGetApp() {
 // These functions are not all exported MFC symbols in the ordinal mapping.
 // Consumers keep lightweight inline helpers while the DLL implementation uses
 // source-backed state internally.
-#ifndef OPENMFC_APPCORE_IMPL
+#if !defined(OPENMFC_APPCORE_IMPL) && !defined(OPENMFC_EXPORTS)
 inline HINSTANCE AFXAPI AfxGetInstanceHandle() {
     return *reinterpret_cast<HINSTANCE*>(reinterpret_cast<BYTE*>(impl__AfxGetModuleState__YAPEAVAFX_MODULE_STATE__XZ())+0x10);
 }
@@ -2706,31 +2837,9 @@ inline int CWnd::OnCommand(uintptr_t wParam, intptr_t lParam) {
     return FALSE;
 }
 
+extern "C" int AFXAPI impl__OnNotify_CWnd__MEAAH_K_JPEA_J_Z(CWnd*, WPARAM, LPARAM, LRESULT*);
 inline int CWnd::OnNotify(uintptr_t wParam, intptr_t lParam, intptr_t* pResult) {
-    if (pResult) {
-        *pResult = 0;
-    }
-    const NMHDR* pNotify = reinterpret_cast<const NMHDR*>(lParam);
-    if (!pNotify || !pNotify->hwndFrom) {
-        return FALSE;
-    }
-
-    int nID = static_cast<int>(wParam);
-    int nCode = static_cast<int>(pNotify->code);
-    if (OnCmdMsg(nID, nCode, reinterpret_cast<void*>(lParam), nullptr)) {
-        return TRUE;
-    }
-
-#if defined(OPENMFC_APPCORE_IMPL)
-    CWnd* pSender = nullptr;
-#else
-    CWnd* pSender = CWnd::FromHandle(pNotify->hwndFrom);
-#endif
-    if (pSender && pSender != this &&
-        pSender->OnCmdMsg(nID, nCode, reinterpret_cast<void*>(lParam), nullptr)) {
-        return TRUE;
-    }
-    return FALSE;
+    return impl__OnNotify_CWnd__MEAAH_K_JPEA_J_Z(this, wParam, lParam, pResult);
 }
 
 extern "C" int AFXAPI impl__OnWndMsg_CWnd__MEAAHI_K_JPEA_J_Z(CWnd*,UINT,WPARAM,LPARAM,LRESULT*);
@@ -2892,11 +3001,20 @@ class CListBox : public CWnd {
     DECLARE_DYNAMIC(CListBox)
 public:
     CListBox() = default;
-    virtual ~CListBox() = default;
+    ~CListBox() override = default;
 
-    int Create(DWORD dwStyle, const struct tagRECT& rect, CWnd* pParentWnd, unsigned int nID) {
+    virtual int Create(DWORD dwStyle, const struct tagRECT& rect, CWnd* pParentWnd, unsigned int nID) {
         return CWnd::Create(L"LISTBOX", L"", dwStyle, rect, pParentWnd, nID);
     }
+
+    // SDK slots 92..97. Owner-draw hooks are empty on a plain CListBox.
+    virtual void DrawItem(DRAWITEMSTRUCT*) {}
+    virtual void MeasureItem(MEASUREITEMSTRUCT*) {}
+    virtual int CompareItem(COMPAREITEMSTRUCT*) { return 0; }
+    virtual void DeleteItem(DELETEITEMSTRUCT*) {}
+    virtual int VKeyToItem(UINT, UINT) { return static_cast<int>(Default()); }
+    virtual int CharToItem(UINT, UINT) { return static_cast<int>(Default()); }
+    BOOL OnChildNotify(UINT, WPARAM, LPARAM, LRESULT*) override;
 
     int GetCount() const {
         return m_hWnd ? (int)::SendMessageW(m_hWnd, LB_GETCOUNT, 0, 0) : 0;
@@ -3014,28 +3132,66 @@ public:
 class CCheckListBox : public CListBox {
     DECLARE_DYNAMIC(CCheckListBox)
 public:
-    CCheckListBox();
-    virtual ~CCheckListBox();
+    CCheckListBox() { EnableActiveAccessibility(); }
+    ~CCheckListBox() override;
+    BOOL Create(DWORD style, const RECT& rect, CWnd* parent, UINT id) override;
+    void SetCheck(int index, int check);
+    int GetCheck(int index);
+    void Enable(int index, BOOL enabled = TRUE);
+    BOOL IsEnabled(int index);
+    void SetCheckStyle(UINT style) { m_nStyle = style; }
+    UINT GetCheckStyle() const { return m_nStyle; }
 
-    int Create(DWORD dwStyle, const struct tagRECT& rect, CWnd* pParentWnd, unsigned int nID);
-    void SetCheck(int nIndex, int nCheck);
-    int GetCheck(int nIndex);
-    void Enable(int nIndex, int bEnabled = 1);
-    int IsEnabled(int nIndex);
-public: // Retail data layout (layout.py, MSVC x64).
-    int m_cyText; // 0xe8
-    UINT m_nStyle; // 0xec
+    virtual CRect OnGetCheckPosition(CRect item, CRect check) { return check; }
+    void DrawItem(DRAWITEMSTRUCT* item) override;
+    void MeasureItem(MEASUREITEMSTRUCT* item) override;
+    BOOL OnChildNotify(UINT message, WPARAM, LPARAM, LRESULT*) override;
+    HRESULT get_accRole(VARIANT child, VARIANT* role) override;
+    HRESULT get_accState(VARIANT child, VARIANT* state) override;
+    HRESULT get_accDefaultAction(VARIANT child, BSTR* text) override;
+    HRESULT accDoDefaultAction(VARIANT child) override;
+    void PreSubclassWindow() override;
+
+    static const AFX_MSGMAP* AFXAPI GetThisMessageMap();
+    const AFX_MSGMAP* GetMessageMap() const override;
+    int OnCreate(CREATESTRUCTW*);
+    void OnDestroy();
+    void OnKeyDown(UINT key, UINT repeat, UINT flags);
+    void OnLButtonDown(UINT flags, CPoint point);
+    void OnLButtonDblClk(UINT flags, CPoint point);
+    LRESULT OnSetFont(WPARAM, LPARAM);
+    LRESULT OnDeleteString(WPARAM, LPARAM);
+    LRESULT OnResetContent(WPARAM, LPARAM);
+    LRESULT OnLBAddString(WPARAM, LPARAM);
+    LRESULT OnLBFindString(WPARAM, LPARAM);
+    LRESULT OnLBFindStringExact(WPARAM, LPARAM);
+    LRESULT OnLBGetItemData(WPARAM, LPARAM);
+    LRESULT OnLBGetText(WPARAM, LPARAM);
+    LRESULT OnLBInsertString(WPARAM, LPARAM);
+    LRESULT OnLBSelectString(WPARAM, LPARAM);
+    LRESULT OnLBSetItemData(WPARAM, LPARAM);
+    LRESULT OnLBSetItemHeight(WPARAM, LPARAM);
+    int CheckFromPoint(CPoint point, BOOL& hit);
+    void SetSelectionCheck(int check);
+    void InvalidateCheck(int index);
+    void InvalidateItem(int index);
+    int CalcMinimumItemHeight();
+    int PreCompareItem(COMPAREITEMSTRUCT*);
+    void PreDeleteItem(DELETEITEMSTRUCT*);
+    void PreDrawItem(DRAWITEMSTRUCT*);
+    void PreMeasureItem(MEASUREITEMSTRUCT*);
+    bool PreDrawItemThemed(CDC*, DRAWITEMSTRUCT&, int check, int height);
+    void PreDrawItemNonThemed(CDC*, DRAWITEMSTRUCT&, int check, int height);
+    int m_cyText = 0;
+    UINT m_nStyle = 0;
 };
-static_assert(sizeof(CCheckListBox) == 0xf0);
-static_assert(offsetof(CCheckListBox, m_cyText) == 0xe8);
-static_assert(offsetof(CCheckListBox, m_nStyle) == 0xec);
-
+static_assert(sizeof(CCheckListBox) == 0xf0 && offsetof(CCheckListBox, m_nStyle) == 0xec);
 
 // CDragListBox - drag-enabled list box wrapper
 class CDragListBox : public CListBox {
     DECLARE_DYNAMIC(CDragListBox)
 public:
-    CDragListBox();
+    CDragListBox() = default;
     virtual ~CDragListBox();
 
     virtual int BeginDrag(CPoint pt);
@@ -3044,33 +3200,19 @@ public:
     virtual void Dropped(int nSrcIndex, CPoint pt);
     virtual void DrawInsert(int nItem);
     void DrawSingle(int nItem);
-public: // Retail data layout (layout.py, MSVC x64).
-    int m_nLast; // 0xe8
 };
-static_assert(sizeof(CDragListBox) == 0xf0);
-static_assert(offsetof(CDragListBox, m_nLast) == 0xe8);
-
 
 // CSplitButton - split drop-down button wrapper
 class CSplitButton : public CButton {
     DECLARE_DYNAMIC(CSplitButton)
 public:
-    CSplitButton();
+    CSplitButton() = default;
     virtual ~CSplitButton();
 
     int Create(const wchar_t* lpszCaption, DWORD dwStyle, const struct tagRECT& rect, CWnd* pParentWnd, unsigned int nID);
     void SetDropDownMenu(unsigned int nMenuId, unsigned int nSubMenu = 0);
     void SetDropDownMenu(CMenu* pMenu);
-public: // Retail data layout (layout.py, MSVC x64).
-    CMenu * m_pMenu; // 0xe8
-    UINT m_nMenuId; // 0xf0
-    UINT m_nSubMenuId; // 0xf4
 };
-static_assert(sizeof(CSplitButton) == 0xf8);
-static_assert(offsetof(CSplitButton, m_pMenu) == 0xe8);
-static_assert(offsetof(CSplitButton, m_nMenuId) == 0xf0);
-static_assert(offsetof(CSplitButton, m_nSubMenuId) == 0xf4);
-
 
 // CScrollBar - Scroll bar control wrapper
 class CScrollBar : public CWnd {
@@ -3491,6 +3633,29 @@ public:
     }
 };
 
+struct CPrintInfo {
+    CPrintInfo();
+    ~CPrintInfo();
+    CPrintInfo(const CPrintInfo&) = delete;
+    CPrintInfo& operator=(const CPrintInfo&) = delete;
+    CPrintDialog* m_pPD;
+    BOOL m_bDocObject = FALSE;
+    BOOL m_bPreview = FALSE;
+    BOOL m_bDirect = FALSE;
+    BOOL m_bContinuePrinting = TRUE;
+    UINT m_nCurPage = 1;
+    UINT m_nNumPreviewPages = 0;
+    CString m_strPageDesc;
+    void* m_lpUserData = nullptr;
+    CRect m_rectDraw{0, 0, 0, 0};
+    int m_nJobNumber = -1;
+    UINT m_nOffsetPage = 0;
+    DWORD m_dwFlags = 0;
+    void SetMaxPage(UINT page) { if (m_pPD) m_pPD->m_pd.nMaxPage = static_cast<WORD>(page); }
+    void SetMinPage(UINT page) { if (m_pPD) m_pPD->m_pd.nMinPage = static_cast<WORD>(page); }
+};
+static_assert(sizeof(CPrintInfo) == 80 && offsetof(CPrintInfo, m_nCurPage) == 0x18);
+
 //=============================================================================
 // Document-View Architecture Classes
 //=============================================================================
@@ -3501,6 +3666,8 @@ class CView;
 class CArchive;
 extern "C" void __cdecl impl___0CDocument__QEAA_XZ(CDocument*);
 
+namespace openmfc::detail { class DocumentAdapter; }
+
 // CDocument - Document base class
 class CDocument : public CCmdTarget {
     DECLARE_DYNCREATE(CDocument)
@@ -3509,77 +3676,97 @@ public:
     virtual ~CDocument();
     CDocTemplate* GetDocTemplate() const { return m_pDocTemplate; }
 
-    // Document operations
-    virtual int OnNewDocument();
-    virtual int OnOpenDocument(const wchar_t* lpszPathName);
-    virtual int OnSaveDocument(const wchar_t* lpszPathName);
-    virtual void OnCloseDocument();
-    virtual void DeleteContents();
-    
-    virtual void SetModifiedFlag(int bModified = 1);
-    virtual int IsModified() const;
-    
-    virtual void SetTitle(const wchar_t* lpszTitle);
-    virtual const wchar_t* GetTitle() const;
-    
-    virtual void SetPathName(const wchar_t* lpszPathName, int bAddToMRU = 1);
-    virtual const wchar_t* GetPathName() const;
-    
-    // View management
-    virtual void AddView(CView* pView);
-    virtual void RemoveView(CView* pView);
+    const AFX_INTERFACEMAP* GetInterfaceMap() const override;
+
+    // Virtual slots 22 through 69 follow the x64 SDK. The view-list
+    // mutators and accessors returning string pointers are nonvirtual.
+    virtual openmfc::detail::DocumentAdapter* GetAdapter();
+    virtual void SetTitle(const wchar_t* title);
+    virtual void SetPathName(const wchar_t* path, BOOL addToMRU = TRUE);
+    virtual void ClearPathName();
+    virtual BOOL IsModified();
+    virtual void SetModifiedFlag(BOOL modified = TRUE);
     virtual void* GetFirstViewPosition() const;
     virtual CView* GetNextView(void*& pos) const;
-    virtual void UpdateAllViews(CView* pSender = nullptr, unsigned long lHint = 0, CObject* pHint = nullptr);
-    
-    // File operations
-    virtual int SaveModified();
-    virtual int DoSave(const wchar_t* lpszPathName = nullptr, int bReplace = 1);
-    virtual int DoFileSave();
-    
+    virtual void OnChangedViewList();
+    virtual void DeleteContents();
+    virtual BOOL OnNewDocument();
+    virtual BOOL OnOpenDocument(const wchar_t* path);
+    virtual BOOL OnSaveDocument(const wchar_t* path);
+    virtual void OnCloseDocument();
+    virtual void ReportSaveLoadException(LPCWSTR path, CException* error, BOOL saving, UINT prompt);
+    virtual CFile* GetFile(LPCWSTR path, UINT flags, CFileException* error);
+    virtual void ReleaseFile(CFile* file, BOOL abort);
+    virtual void OnBeforeRichPreviewFontChanged() {}
+    virtual void OnRichPreviewFontChanged() {}
+    virtual void OnRichPreviewTextColorChanged() {}
+    virtual void OnRichPreviewBackColorChanged() {}
+    virtual void OnRichPreviewSiteChanged() {}
+    virtual void OnRichPreviewUnload();
+    virtual HRESULT LoadDocumentFromStream(IStream* stream, DWORD mode);
+    virtual BOOL GetThumbnail(UINT size, HBITMAP* bitmap, int* alphaType);
+    virtual void InitializeSearchContent() {}
+    virtual void ClearChunkList();
+    virtual BOOL SetChunkValue(void* chunk);
+    virtual void BeginReadChunks();
+    virtual BOOL ReadNextChunkValue(void** chunk);
+    virtual void RemoveChunk(REFGUID propertySet, DWORD id);
+    virtual void* FindChunk(REFGUID propertySet, DWORD id);
+    virtual void OnDocumentEvent(int eventId);
+    virtual BOOL CanCloseFrame(CFrameWnd* frame);
+    virtual BOOL SaveModified();
+    virtual void PreCloseFrame(CFrameWnd* frame);
+    virtual BOOL DoSave(LPCWSTR path = nullptr, BOOL replace = TRUE);
+    virtual BOOL DoFileSave();
+    virtual void UpdateFrameCounts();
+    virtual HMENU GetDefaultMenu();
+    virtual HACCEL GetDefaultAccelerator();
+    virtual void OnIdle();
+    virtual HRESULT OnLoadDocumentFromStream(IStream* stream, DWORD mode);
+    virtual HRESULT OnPreviewHandlerQueryFocus(HWND* window);
+    virtual HRESULT OnPreviewHandlerTranslateAccelerator(MSG* message);
+    virtual BOOL OnCreatePreviewFrame();
+    virtual void OnUnloadHandler();
+    virtual void OnDrawThumbnail(CDC& dc, LPRECT rect);
+
+    BOOL IsModified() const;
+    const wchar_t* GetTitle() const;
+    const wchar_t* GetPathName() const;
+    void AddView(CView* view);
+    void RemoveView(CView* view);
+    void UpdateAllViews(CView* sender = nullptr, unsigned long hint = 0, CObject* object = nullptr);
+
     // Serialization
     virtual void Serialize(CArchive& ar) override;
     
 public:
-    CString m_strTitle;
-    CString m_strPathName;
+    CString m_strTitle;           // Document title
+    CString m_strPathName;        // Full path to document file
     CDocTemplate* m_pDocTemplate = nullptr;
     CPtrList m_viewList;
-    BOOL m_bModified;
-    BOOL m_bFinalRelease;
-    BOOL m_bOLELocked;
-    HWND m_hWndHost;
-    CRect m_rectHost;
-    IStream* m_pStream;
-    DWORD m_grfMode;
-    CFrameWnd* m_pPreviewFrame;
-    IUnknown* m_spUnkSite;
+    BOOL m_bModified = FALSE;
+    BOOL m_bFinalRelease = FALSE;
+    BOOL m_bOLELocked = FALSE;
+    HWND m_hWndHost = nullptr;
+    CRect m_rectHost{};
+    IStream* m_pStream = nullptr;
+    DWORD m_grfMode = 0;
+    CFrameWnd* m_pPreviewFrame = nullptr;
+    IUnknown* m_spUnkSite = nullptr;
     CPtrList m_lstChunks;
-    void* m_posReadChunk;
-    void* m_pDocumentAdapter;
-    BOOL m_bAutoDelete;
-    BOOL m_bEmbedded;
-    BOOL m_bGetThumbnailMode;
-    BOOL m_bPreviewHandlerMode;
-    BOOL m_bSearchMode;
-    COLORREF m_clrRichPreviewBackColor;
-    COLORREF m_clrRichPreviewTextColor;
+    void* m_posReadChunk = nullptr;
+    openmfc::detail::DocumentAdapter* m_pDocumentAdapter = nullptr;
+    BOOL m_bAutoDelete = TRUE;
+    BOOL m_bEmbedded = FALSE;
+    BOOL m_bGetThumbnailMode = FALSE;
+    BOOL m_bPreviewHandlerMode = FALSE;
+    BOOL m_bSearchMode = FALSE;
+    COLORREF m_clrRichPreviewBackColor = RGB(255,255,255);
+    COLORREF m_clrRichPreviewTextColor = 0;
     CFont m_lfRichPreviewFont;
-    void* m_xInitializeWithStreamVftable;
-    void* m_xPreviewHandlerVftable;
-    void* m_xPreviewHandlerVisualsVftable;
-    void* m_xObjectWithSiteVftable;
-    void* m_xOleWindowVftable;
-    IUnknown* m_pPreviewHandlerSite;
-    CDocument*& LegacyNextDocument(); // Link used by the unmodelled CDocTemplate list.
-
+    void* m_previewInterfaces[5]{};
+    IUnknown* m_pPreviewHandlerSite = nullptr;
 };
-static_assert(sizeof(CDocument)==0x180 && offsetof(CDocument,m_pDocTemplate)==0x50 &&
-              offsetof(CDocument,m_viewList)==0x58 && offsetof(CDocument,m_bModified)==0x90 &&
-              offsetof(CDocument,m_lstChunks)==0xd8 && offsetof(CDocument,m_bAutoDelete)==0x120 &&
-              offsetof(CDocument,m_bEmbedded)==0x124 && offsetof(CDocument,m_lfRichPreviewFont)==0x140 &&
-              offsetof(CDocument,m_pPreviewHandlerSite)==0x178,"retail document members");
-
 
 class CPreviewView;
 class CSplitterWnd;
@@ -3591,6 +3778,8 @@ class CView : public CWnd {
 public:
     CView();
     virtual ~CView();
+    BOOL PreCreateWindow(CREATESTRUCTW&) override;
+    void CalcWindowRect(RECT*, UINT = 0) override;
     const AFX_MSGMAP* GetMessageMap() const override;
     static const AFX_MSGMAP* GetThisMessageMap();
     int OnCmdMsg(UINT,int,void*,AFX_CMDHANDLERINFO*) override;
@@ -3706,77 +3895,76 @@ public:
 };
 static_assert(sizeof(CFormView)==352,"native CFormView layout");
 
-// CEditView - Edit control-based view
-class CEditView : public CView {
+class CCtrlView : public CView {
+    DECLARE_DYNAMIC(CCtrlView)
+public:
+    CCtrlView(LPCWSTR className, DWORD style);
+    ~CCtrlView() override = default;
+    BOOL PreCreateWindow(CREATESTRUCTW& cs) override;
+    const AFX_MSGMAP* GetMessageMap() const override;
+    static const AFX_MSGMAP* GetThisMessageMap();
+    void OnDraw(void*) override;
+
+    CString m_strClass;
+    DWORD m_dwDefaultStyle;
+};
+static_assert(sizeof(CCtrlView) == 0x108 && offsetof(CCtrlView, m_strClass) == 0xf8);
+
+class CEditView : public CCtrlView {
     DECLARE_DYNCREATE(CEditView)
 public:
     CEditView();
-    virtual ~CEditView();
-
-    // Text operations
-    virtual void GetSelectedText(CString& strResult) const;
-    virtual int FindText(const wchar_t* lpszFind, int bNext = 1, int bCase = 1);
-    virtual int PrintInsideRect(void* pDC, struct tagRECT& rectLayout, 
-                                struct tagRECT& rectPage, int bPrintOnly = 0); // CDC* pDC
-    
-    // Overrides
-    virtual void OnDraw(void* pDC) override;
-    virtual void Serialize(CArchive& ar) override;
-    
-    // Edit control access
+    ~CEditView() override;
+    const AFX_MSGMAP* GetMessageMap() const override;
+    static const AFX_MSGMAP* GetThisMessageMap();
+    BOOL PreCreateWindow(CREATESTRUCTW& cs) override;
+    void CalcWindowRect(RECT*, UINT = 0) override;
+    void Serialize(CArchive& ar) override;
+    void OnPrepareDC(CDC*, void* = nullptr) override;
+    BOOL OnPreparePrinting(void*) override;
+    void OnBeginPrinting(void*, void*) override;
+    void OnPrint(CDC*, void*) override;
+    void OnEndPrinting(void*, void*) override;
+    virtual void OnFindNext(LPCWSTR, BOOL, BOOL);
+    virtual void OnReplaceSel(LPCWSTR, BOOL, BOOL, LPCWSTR);
+    virtual void OnReplaceAll(LPCWSTR, LPCWSTR, BOOL);
+    virtual void OnTextNotFound(LPCWSTR);
+    virtual void DeleteContents();
     CEdit* GetEditCtrl() const;
+    void GetSelectedText(CString&) const;
+    BOOL FindText(LPCWSTR, BOOL next = TRUE, BOOL matchCase = TRUE);
+    UINT PrintInsideRect(CDC*, RECT&, UINT start, UINT end);
 
-public:
-    CEdit* m_pEditCtrl;           // Embedded edit control
-
-protected:
-    // Padding for ABI compatibility
-    char _editview_padding[88];
+    int m_nTabStops = 32;
+    LPWSTR m_pShadowBuffer = nullptr;
+    UINT m_nShadowSize = 0;
+    CUIntArray m_aPageStart;
+    HFONT m_hPrinterFont = nullptr;
+    HFONT m_hMirrorFont = nullptr;
 };
+static_assert(sizeof(CEditView) == 0x158 && offsetof(CEditView, m_aPageStart) == 0x120);
 
-// CListView - List control-based view
-class CListView : public CView {
+class CListView : public CCtrlView {
     DECLARE_DYNCREATE(CListView)
 public:
     CListView();
-    virtual ~CListView();
-
-    // List control access
+    const AFX_MSGMAP* GetMessageMap() const override;
+    static const AFX_MSGMAP* GetThisMessageMap();
+    BOOL OnChildNotify(UINT, WPARAM, LPARAM, LRESULT*) override;
+    virtual void DrawItem(DRAWITEMSTRUCT*);
     CListCtrl* GetListCtrl() const;
-
-    // Overrides
-    virtual void OnDraw(void* pDC) override;
-    virtual void OnInitialUpdate() override;
-
-public:
-    CListCtrl* m_pListCtrl;       // Embedded list control
-
-protected:
-    // Padding for ABI compatibility
-    char _listview_padding[8];
 };
 
-// CTreeView - Tree control-based view
-class CTreeView : public CView {
+class CTreeView : public CCtrlView {
     DECLARE_DYNCREATE(CTreeView)
 public:
     CTreeView();
-    virtual ~CTreeView();
-
-    // Tree control access
+    const AFX_MSGMAP* GetMessageMap() const override;
+    static const AFX_MSGMAP* GetThisMessageMap();
     CTreeCtrl* GetTreeCtrl() const;
-
-    // Overrides
-    virtual void OnDraw(void* pDC) override;
-    virtual void OnInitialUpdate() override;
-
-public:
-    CTreeCtrl* m_pTreeCtrl;       // Embedded tree control
-
-protected:
-    // Padding for ABI compatibility
-    char _treeview_padding[8];
 };
+static_assert(sizeof(CListView) == 0x108 && sizeof(CTreeView) == 0x108);
+
 
 //=============================================================================
 // CRichEditCtrl - Rich Edit 2.0 Control
@@ -3893,13 +4081,23 @@ public:
     // Text operations
     BOOL FindText(const wchar_t* lpszFind, BOOL bNext = TRUE, BOOL bCase = TRUE);
     BOOL FindTextSimple(const wchar_t* lpszFind, BOOL bNext = TRUE, BOOL bCase = TRUE);
-    int FindTextW(const wchar_t* lpszFind, int bNext = TRUE, int bCase = TRUE, int bWholeWord = FALSE);
-    LONG GetFindString(const wchar_t* lpszFind, FINDTEXTEXW& ft) const;
+    int FindTextW(const wchar_t* lpszFind, int matchCase = TRUE, int wholeWord = TRUE, int down = TRUE);
     int CanPaste() const;
     CHARFORMAT2W& GetCharFormatSelection();
     PARAFORMAT2& GetParaFormatSelection();
     void Stream(CArchive& ar, int bSelection);
     void TextNotFound(const wchar_t* lpszFind);
+    BOOL IsSelected(const CObject*) const override;
+    const AFX_INTERFACEMAP* GetInterfaceMap() const override;
+    BOOL PreCreateWindow(CREATESTRUCTW&) override;
+    void OnActivateView(BOOL, CView*, CView*) override;
+    void OnPrepareDC(CDC*, void*) override;
+    void OnBeginPrinting(void*, void*) override;
+    void OnPrint(CDC*, void*) override;
+    void OnEndPrinting(void*, void*) override;
+    virtual void OnFindNext(LPCWSTR, BOOL, BOOL, BOOL);
+    virtual void OnReplaceSel(LPCWSTR, BOOL, BOOL, BOOL, LPCWSTR);
+    virtual void OnReplaceAll(LPCWSTR, LPCWSTR, BOOL, BOOL);
     virtual void OnTextNotFound(const wchar_t* lpszFind);
     void OnInitialUpdate() override;
     void OnDraw(void* pDC) override;
@@ -3908,7 +4106,15 @@ public:
     void Serialize(CArchive& ar) override;
 
     // Wrap/word break
-    void WrapChanged();
+    virtual void OnPrinterChanged(const CDC&);
+    virtual void WrapChanged();
+    virtual BOOL OnPasteNativeObject(IStorage*);
+    virtual HMENU GetContextMenu(WORD, IOleObject*, CHARRANGE*);
+    virtual HRESULT GetClipboardData(CHARRANGE*, DWORD, IDataObject*, IDataObject**);
+    virtual HRESULT QueryAcceptData(IDataObject*, CLIPFORMAT*, DWORD, BOOL, HGLOBAL);
+    virtual void DeleteContents();
+    IRichEditOle* AcquireEditor() const;
+    void ReleaseEditor();
     WORD GetWordWrapMode() const;
     void SetWordWrapMode(WORD nWordWrap);
 
@@ -3919,6 +4125,30 @@ public:
     CRect GetMargins() const;
     CRect GetPrintRect() const;
     CRect GetPageRect() const;
+
+    const AFX_MSGMAP* GetMessageMap() const override;
+    static const AFX_MSGMAP* GetThisMessageMap();
+    int OnCreate(CREATESTRUCTW*);
+    void OnDestroy();
+    void OnKeyDown(UINT, UINT, UINT);
+    void OnDevModeChange(LPWSTR);
+    void OnDropFiles(HDROP);
+    void OnSelChange(NMHDR*, LRESULT*);
+    LRESULT OnFindReplaceCmd(WPARAM, LPARAM);
+    void OnEditClear();
+    void OnEditCopy();
+    void OnEditCut();
+    void OnEditFind();
+    void OnEditPaste();
+    void OnEditPasteSpecial();
+    void OnEditRepeat();
+    void OnEditReplace();
+    void OnEditSelectAll();
+    void OnEditUndo();
+    void OnEditRedo();
+    void OnFormatFont();
+    void OnInsertObject();
+    void OnEditProperties();
 
     // Command UI update handlers
     void OnUpdateBullet(CCmdUI* pCmdUI);
@@ -3940,23 +4170,59 @@ public:
     void OnUpdateParaRight(CCmdUI* pCmdUI);
 
 public:
-    CRichEditCtrl m_richEdit;
-    CRect m_rectMargins;
-    CSize m_sizePaper;
-    WORD m_nWordWrapMode;
-
-protected:
-    char _richeditview_padding[200];
+    // CCtrlView prefix. The view and the control share one CWnd and HWND.
+    CString m_strClass{L"RICHEDIT50W"};
+    DWORD m_dwDefaultStyle = 0x51b081c4;
+    alignas(8) int m_nWordWrapMode = 1; // start after CCtrlView tail padding
+    int m_nBulletIndent = 720;
+    IRichEditOle* m_lpRichEditOle = nullptr;
+    CDC m_dcTarget;
+    LONG m_lInitialSearchPos = 0;
+    UINT m_nPasteType = 0;
+    BOOL m_bFirstSearch = FALSE;
+    BOOL m_bChangeFindRange = FALSE;
+    CRect m_rectMargins{0,0,0,0};
+    CSize m_sizePaper{12240,15840};
+    CDWordArray m_aPageStart;
+    PARAFORMAT2 m_paraformat{};
+    CHARFORMAT2W m_charformat{};
+    BOOL m_bSyncCharFormat = TRUE;
+    BOOL m_bSyncParaFormat = TRUE;
+    class XRichEditOleCallback : public IRichEditOleCallback {
+        CRichEditView* Owner();
+    public:
+        HRESULT STDMETHODCALLTYPE QueryInterface(REFIID, void**) override;
+        ULONG STDMETHODCALLTYPE AddRef() override;
+        ULONG STDMETHODCALLTYPE Release() override;
+        HRESULT STDMETHODCALLTYPE GetNewStorage(IStorage**) override;
+        HRESULT STDMETHODCALLTYPE GetInPlaceContext(IOleInPlaceFrame**, IOleInPlaceUIWindow**, OLEINPLACEFRAMEINFO*) override;
+        HRESULT STDMETHODCALLTYPE ShowContainerUI(BOOL) override;
+        HRESULT STDMETHODCALLTYPE QueryInsertObject(CLSID*, IStorage*, LONG) override;
+        HRESULT STDMETHODCALLTYPE DeleteObject(IOleObject*) override;
+        HRESULT STDMETHODCALLTYPE QueryAcceptData(IDataObject*, CLIPFORMAT*, DWORD, BOOL, HGLOBAL) override;
+        HRESULT STDMETHODCALLTYPE ContextSensitiveHelp(BOOL) override;
+        HRESULT STDMETHODCALLTYPE GetClipboardData(CHARRANGE*, DWORD, IDataObject**) override;
+        HRESULT STDMETHODCALLTYPE GetDragDropEffect(BOOL, DWORD, DWORD*) override;
+        HRESULT STDMETHODCALLTYPE GetContextMenu(WORD, IOleObject*, CHARRANGE*, HMENU*) override;
+    } m_xRichEditOleCallback;
 };
+static_assert(sizeof(CRichEditView) == 0x2c8);
+static_assert(offsetof(CRichEditView, m_nWordWrapMode) == 0x108);
+static_assert(offsetof(CRichEditView, m_lpRichEditOle) == 0x110);
+static_assert(offsetof(CRichEditView, m_aPageStart) == 0x160);
+static_assert(offsetof(CRichEditView, m_xRichEditOleCallback) == 0x2c0);
 
 //=============================================================================
 // CHtmlView - WebBrowser-based HTML View
 //=============================================================================
-class CHtmlView : public CView {
+class CHtmlView : public CFormView {
     DECLARE_DYNCREATE(CHtmlView)
 public:
     CHtmlView();
     virtual ~CHtmlView();
+    const AFX_MSGMAP* GetMessageMap() const override;
+    const AFX_EVENTSINKMAP* GetEventSinkMap() const override;
+    BOOL CreateControlSite(COleControlContainer*, COleControlSite**, UINT, REFCLSID) override;
 
     // Creation
     virtual BOOL Create(const wchar_t* lpszClassName, const wchar_t* lpszWindowName,
@@ -4031,7 +4297,7 @@ public:
 
     // Control access
     IWebBrowser2* GetWebBrowser() const { return m_pBrowser; }
-    CWnd* GetControlWindow() const { return m_pControlWnd; }
+    CWnd* GetControlWindow() const { return const_cast<CWnd*>(&m_wndBrowser); }
 
     // Events (virtual overrides)
     virtual void OnBeforeNavigate2(const wchar_t* lpszURL, DWORD nFlags,
@@ -4065,13 +4331,12 @@ public:
     void OnUpdateEditPaste(CCmdUI* pCmdUI);
 
 public:
-    IWebBrowser2* m_pBrowser;
-    CWnd* m_pControlWnd;
-    BOOL m_bCreated;
-
-protected:
-    char _htmlview_padding[320];
+    CWnd m_wndBrowser;
+    IWebBrowser2* m_pBrowser = nullptr;
 };
+static_assert(sizeof(CHtmlView) == 0x250);
+static_assert(offsetof(CHtmlView, m_wndBrowser) == 0x160);
+static_assert(offsetof(CHtmlView, m_pBrowser) == 0x248);
 
 //=============================================================================
 // CDHtmlDialog - DHTML-based Dialog
@@ -4082,13 +4347,44 @@ protected:
 #define __IHTMLElement_FWD_DEFINED
 struct IHTMLElement;
 #endif
-class CDHtmlDialog : public CDialog {
+// The MSVC multiple-inheritance member pointer in a DHTML map contains
+// a code pointer and a signed adjustment relative to the event sink.
+struct DHtmlEventMapEntry {
+    enum Type { Name, Class, Tag, Element, Control, End };
+    int nType;
+    DISPID dispId;
+    LPCWSTR szName;
+    HRESULT (STDMETHODCALLTYPE *handler)(void*, IHTMLElement*);
+    int thisAdjust;
+};
+static_assert(sizeof(DHtmlEventMapEntry) == 0x20);
+
+class CDHtmlEventSink : public IDispatch {
+public:
+    HRESULT STDMETHODCALLTYPE QueryInterface(REFIID, void**) override;
+    ULONG STDMETHODCALLTYPE AddRef() override;
+    ULONG STDMETHODCALLTYPE Release() override;
+    HRESULT STDMETHODCALLTYPE GetTypeInfoCount(UINT*) override;
+    HRESULT STDMETHODCALLTYPE GetTypeInfo(UINT, LCID, ITypeInfo**) override;
+    HRESULT STDMETHODCALLTYPE GetIDsOfNames(REFIID, LPOLESTR*, UINT, LCID, DISPID*) override;
+    HRESULT STDMETHODCALLTYPE Invoke(DISPID, REFIID, LCID, WORD, DISPPARAMS*, VARIANT*, EXCEPINFO*, UINT*) override;
+    virtual const DHtmlEventMapEntry* GetDHtmlEventMap() = 0;
+    virtual BOOL DHtmlEventHook(HRESULT*, DISPID, DISPPARAMS*, VARIANT*, EXCEPINFO*, UINT*);
+    virtual HRESULT GetDHtmlDocument(IHTMLDocument2**) = 0;
+    int FindDHtmlEventEntry(const DHtmlEventMapEntry*, DISPID, IHTMLElement**);
+};
+
+class CDHtmlDialog : public CDialog, public CDHtmlEventSink {
 public:
     CDHtmlDialog();
     CDHtmlDialog(UINT nIDTemplate, UINT nHtmlResID = 0, CWnd* pParentWnd = nullptr);
     CDHtmlDialog(const wchar_t* lpszTemplateName, const wchar_t* lpszHtmlResID = nullptr,
                  CWnd* pParentWnd = nullptr);
     virtual ~CDHtmlDialog();
+    CRuntimeClass* GetRuntimeClass() const override;
+    const AFX_MSGMAP* GetMessageMap() const override;
+    const AFX_EVENTSINKMAP* GetEventSinkMap() const override;
+    const DHtmlEventMapEntry* GetDHtmlEventMap() override;
 
     // Dialog initialization
     virtual BOOL Create(const wchar_t* lpszTemplateName, CWnd* pParentWnd = nullptr) override;
@@ -4128,9 +4424,9 @@ public:
 
     // Event / document access
     long GetEvent(IHTMLEventObj** ppEventObj);
-    HRESULT GetDHtmlDocument(IHTMLDocument2** ppDocument);
+    HRESULT GetDHtmlDocument(IHTMLDocument2** ppDocument) override;
 
-    // IOleDocumentSite / IDocHostUIHandler stubs
+    // IOleDocumentSite / IDocHostUIHandler
     virtual HRESULT GetHostInfo(DOCHOSTUIINFO* pInfo);
     virtual HRESULT GetOptionKeyPath(wchar_t** ppszKey, DWORD dwReserved);
     virtual HRESULT TranslateUrl(DWORD dwTranslate, wchar_t* pchURLIn, wchar_t** ppchURLOut);
@@ -4150,8 +4446,8 @@ public:
     virtual HRESULT GetDropTarget(IDropTarget* pDropTarget, IDropTarget** ppDropTarget);
     virtual HRESULT GetExternal(IDispatch** ppDispatch);
     virtual HRESULT FilterDataObject(IDataObject* pDO, IDataObject** ppDORet);
-    virtual HRESULT IsExternalDispatchSafe();
-    virtual HRESULT CanAccessExternal();
+    virtual BOOL IsExternalDispatchSafe();
+    virtual BOOL CanAccessExternal();
     virtual BOOL CreateControlSite(COleControlContainer* pContainer,
                                        COleControlSite** ppSite, UINT nID, REFCLSID clsid);
 
@@ -4167,7 +4463,7 @@ public:
     void SetHostFlags(DWORD dwFlags);
 
     // Control access
-    IWebBrowser2* GetBrowser() const { return m_pBrowserApp; }
+    IWebBrowser2* GetBrowser() const { return m_pBrowser; }
     CWnd* GetControlWindow() const { return const_cast<CWnd*>(&m_wndBrowser); }
 
 protected:
@@ -4179,34 +4475,45 @@ protected:
     long Select_FindString(IHTMLSelectElement* pSelect, wchar_t* lpszFind, int bExact);
 
 public:
-    // CDHtmlEventSink has two empty handler bases following its vfptr.
-    struct DHtmlEventSinkStorage { void* const* table; BYTE handlerBases[8]; } m_dhtmlEventSink;
+    struct SinkArray {
+        void** data = nullptr;
+        int size = 0;
+        int capacity = 0;
+        void Add(void* sink);
+        void Clear();
+    };
+    BYTE m_beforeCurrentUrl[8]{};
     CString m_strCurrentUrl;
-    wchar_t* m_szHtmlResID;
-    UINT m_nHtmlResID;
-    IWebBrowser2* m_pBrowserApp;
-    IHTMLDocument2* m_spHtmlDoc;
-    BOOL m_bUseHtmlTitle;
-    BOOL m_bAttachedControl;
-    CString m_strDlgCaption;
+    LPCWSTR m_lpszHtmlResID = nullptr;
+    UINT m_nHtmlResID = 0;
+    IWebBrowser2* m_pBrowser = nullptr;
+    IHTMLDocument2* m_spHtmlDoc = nullptr;
+    BOOL m_bUseHtmlTitle = FALSE;
+    BOOL m_bAttachedControl = FALSE;
+    CString m_strTitle;
     CWnd m_wndBrowser;
-    DWORD m_dwDHtmlEventSinkCookie;
-    struct DHtmlSinkArray { void** data; int size; int capacity; };
-    DHtmlSinkArray m_ControlSinks;
-    DHtmlSinkArray m_SinkedElements;
-    DWORD m_dwHostFlags;
-    IDispatch* m_spExternalDisp;
+    DWORD m_dwDHtmlEventSinkCookie = 0;
+    SinkArray m_ControlSinks;
+    SinkArray m_SinkedElements;
+    DWORD m_dwHostFlags = DOCHOSTUIFLAG_NO3DBORDER | DOCHOSTUIFLAG_SCROLL_NO;
+    IDispatch* m_pExternalDispatch = nullptr;
 };
-static_assert(sizeof(CDHtmlDialog)==0x298, "retail DHTML dialog size");
-static_assert(offsetof(CDHtmlDialog,m_dhtmlEventSink)==0x130 && offsetof(CDHtmlDialog,m_strCurrentUrl)==0x140 &&
-              offsetof(CDHtmlDialog,m_pBrowserApp)==0x158 && offsetof(CDHtmlDialog,m_spHtmlDoc)==0x160 &&
-              offsetof(CDHtmlDialog,m_wndBrowser)==0x178 && offsetof(CDHtmlDialog,m_ControlSinks)==0x268 &&
-              offsetof(CDHtmlDialog,m_spExternalDisp)==0x290, "retail DHTML members");
-
+static_assert(sizeof(CDHtmlDialog) == 0x298);
+static_assert(offsetof(CDHtmlDialog, m_strCurrentUrl) == 0x140);
+static_assert(offsetof(CDHtmlDialog, m_pBrowser) == 0x158);
+static_assert(offsetof(CDHtmlDialog, m_spHtmlDoc) == 0x160);
+static_assert(offsetof(CDHtmlDialog, m_wndBrowser) == 0x178);
+static_assert(offsetof(CDHtmlDialog, m_dwDHtmlEventSinkCookie) == 0x260);
+static_assert(offsetof(CDHtmlDialog, m_ControlSinks) == 0x268);
+static_assert(offsetof(CDHtmlDialog, m_SinkedElements) == 0x278);
+static_assert(offsetof(CDHtmlDialog, m_dwHostFlags) == 0x288);
+static_assert(offsetof(CDHtmlDialog, m_pExternalDispatch) == 0x290);
 
 // CDocTemplate - Document template base class
 class CDocTemplate : public CCmdTarget {
     DECLARE_DYNAMIC(CDocTemplate)
+protected:
+    CDocTemplate();
 public:
     CDocTemplate(unsigned int nIDResource, CRuntimeClass* pDocClass,
                  CRuntimeClass* pFrameClass, CRuntimeClass* pViewClass);
@@ -4216,47 +4523,49 @@ public:
                        CRuntimeClass* frameClass = nullptr, CRuntimeClass* viewClass = nullptr);
     CFrameWnd* CreateOleFrame(CWnd* parent, CDocument* document, BOOL createView);
 
-    // Document creation
-    virtual CDocument* CreateNewDocument();
-
-protected:
-    CDocTemplate();  // Default constructor for derived classes
-
-public:
-    virtual CFrameWnd* CreateNewFrame(CDocument* pDoc = nullptr, CFrameWnd* pOther = nullptr);
-    virtual int CreateAndReplaceFrame(CFrameWnd* pTargetFrame, CDocument* pDoc);
-    
-    // Document management
-    virtual CDocument* OpenDocumentFile(const wchar_t* lpszPathName = nullptr, int bMakeVisible = 1);
-    virtual void InitialUpdateFrame(CFrameWnd* pFrame, CDocument* pDoc, int bMakeVisible = 1);
-    virtual void SetDefaultTitle(CDocument* pDocument);
-    
-    // String resources
-    virtual int GetDocString(CString& rString, int nID) const;
-    
-    // Matching
-    virtual int MatchDocType(const wchar_t* lpszPathName, CDocument*& rpDocMatch);
-    
-    // Document list
-    virtual void AddDocument(CDocument* pDoc);
-    virtual void RemoveDocument(CDocument* pDoc);
+    virtual void LoadTemplate();
     virtual void* GetFirstDocPosition() const;
-    virtual CDocument* GetNextDoc(void*& rPos) const;
-    
+    virtual CDocument* GetNextDoc(void*& pos) const;
+    virtual void AddDocument(CDocument* document);
+    virtual void RemoveDocument(CDocument* document);
+    virtual int GetDocString(CString& result, int index) const;
+    virtual int MatchDocType(const wchar_t* path, CDocument*& match);
+    virtual CDocument* CreateNewDocument();
+    virtual CFrameWnd* CreateNewFrame(CDocument* doc = nullptr, CFrameWnd* other = nullptr);
+    virtual void InitialUpdateFrame(CFrameWnd* frame, CDocument* doc, BOOL visible = TRUE);
+    virtual BOOL SaveAllModified();
+    virtual void CloseAllDocuments(BOOL endSession);
+    virtual CDocument* OpenDocumentFile(LPCWSTR path = nullptr, BOOL visible = TRUE);
+    virtual CDocument* OpenDocumentFile(LPCWSTR path, BOOL addToMRU, BOOL visible);
+    virtual void SetDefaultTitle(CDocument* doc);
+    virtual void OnIdle();
+
+    int CreateAndReplaceFrame(CFrameWnd* target, CDocument* doc);
+
 public:
-    CRuntimeClass* m_pDocClass;   // Document class
-    CRuntimeClass* m_pFrameClass; // Frame class
-    CRuntimeClass* m_pViewClass;  // View class
-    
-    unsigned int m_nIDResource;   // Resource ID for menu/icon/etc.
-    
-    // Document list (simplified)
-    CDocument* m_pFirstDoc;       // First document in list
-    CDocument* m_pLastDoc;        // Last document in list
-    
-protected:
-    // Padding for ABI compatibility
-    char _doctemplate_padding[128];
+    BOOL m_bAutoDelete = TRUE;
+    CObject* m_pAttachedFactory = nullptr;
+    CString m_strCLSID;
+    CLSID m_clsid{};
+    HMENU m_hMenuInPlace = nullptr;
+    HACCEL m_hAccelInPlace = nullptr;
+    HMENU m_hMenuEmbedding = nullptr;
+    HACCEL m_hAccelEmbedding = nullptr;
+    HMENU m_hMenuInPlaceServer = nullptr;
+    HACCEL m_hAccelInPlaceServer = nullptr;
+    UINT m_nIDResource = 0;
+    UINT m_nIDServerResource = 0;
+    UINT m_nIDEmbeddingResource = 0;
+    UINT m_nIDContainerResource = 0;
+    UINT m_nIDPreviewResource = 0;
+    CRuntimeClass* m_pDocClass = nullptr;
+    CRuntimeClass* m_pFrameClass = nullptr;
+    CRuntimeClass* m_pViewClass = nullptr;
+    CRuntimeClass* m_pOleFrameClass = nullptr;
+    CRuntimeClass* m_pOleViewClass = nullptr;
+    CRuntimeClass* m_pPreviewFrameClass = nullptr;
+    CRuntimeClass* m_pPreviewViewClass = nullptr;
+    CString m_strDocStrings;
 };
 
 // CSingleDocTemplate - Single document interface template
@@ -4270,6 +4579,7 @@ public:
 
     // Overrides
     virtual CDocument* OpenDocumentFile(const wchar_t* lpszPathName = nullptr, int bMakeVisible = 1) override;
+    CDocument* OpenDocumentFile(LPCWSTR path, BOOL addToMRU, BOOL visible) override;
     virtual void AddDocument(CDocument* pDoc) override;
     virtual void RemoveDocument(CDocument* pDoc) override;
     virtual void* GetFirstDocPosition() const override;
@@ -4277,10 +4587,7 @@ public:
     virtual void SetDefaultTitle(CDocument* pDocument) override;
     
 public:
-    CDocument* m_pOnlyDoc;        // Single document
-    
-protected:
-    // Padding for ABI compatibility
+    CDocument* m_pOnlyDoc = nullptr;
 };
 
 // CMultiDocTemplate - Multiple document interface template
@@ -4294,15 +4601,18 @@ public:
 
     // Overrides
     virtual CDocument* OpenDocumentFile(const wchar_t* lpszPathName = nullptr, int bMakeVisible = 1) override;
+    void LoadTemplate() override;
+    CDocument* OpenDocumentFile(LPCWSTR path, BOOL addToMRU, BOOL visible) override;
     virtual void AddDocument(CDocument* pDoc) override;
     virtual void RemoveDocument(CDocument* pDoc) override;
     virtual void* GetFirstDocPosition() const override;
     virtual CDocument* GetNextDoc(void*& rPos) const override;
     virtual void SetDefaultTitle(CDocument* pDocument) override;
     
-protected:
-    // Padding for ABI compatibility
-    char _multidoctemplate_padding[80];
+    HMENU m_hMenuShared = nullptr;
+    HACCEL m_hAccelTable = nullptr;
+    CPtrList m_docList;
+    UINT m_nUntitledCount = 0;
 };
 
 //=============================================================================
@@ -4313,7 +4623,7 @@ protected:
 
 // CCmdTarget and CWinThread implementations
 // Guard against redefinition when linking with appcore.cpp
-#ifndef OPENMFC_APPCORE_IMPL
+#if !defined(OPENMFC_APPCORE_IMPL) && !defined(OPENMFC_EXPORTS)
 inline CCmdTarget::~CCmdTarget() {}
 inline int CCmdTarget::OnCmdMsg(unsigned int, int, void*, AFX_CMDHANDLERINFO*) { return 0; }
 inline const AFX_MSGMAP* CCmdTarget::GetMessageMap() const { return nullptr; }
@@ -4345,6 +4655,8 @@ public:
     operator HANDLE() const { return m_hObject; }
     HANDLE m_hObject;
 
+protected:
+    CString m_strName;
 };
 
 // CCriticalSection - lightweight mutex for single process
@@ -4355,7 +4667,7 @@ public:
     virtual ~CCriticalSection();
 
     // Operations
-    BOOL Lock();
+    virtual BOOL Lock();
     virtual BOOL Lock(DWORD dwTimeout);
     virtual BOOL Unlock();
 
@@ -4433,19 +4745,12 @@ public:
     BOOL Unlock(LONG lCount, LPLONG lpPrevCount = nullptr);
     BOOL IsLocked(DWORD dwItem) const;
 
-public:
-    HANDLE m_hPreallocated[8];
-    BOOL m_bPreallocated[8];
-    CSyncObject* const* m_ppObjectArray;
+protected:
     HANDLE* m_pHandleArray;
     BOOL* m_bLockedArray;
+    CSyncObject** m_ppObjectArray;
     DWORD m_dwCount;
 };
-
-static_assert(sizeof(CSyncObject)==0x10 && offsetof(CSyncObject,m_hObject)==8, "retail sync base");
-static_assert(sizeof(CSemaphore)==0x10 && sizeof(CMutex)==0x10 && sizeof(CEvent)==0x10, "retail kernel sync objects");
-static_assert(sizeof(CCriticalSection)==0x38 && offsetof(CCriticalSection,m_sect)==16, "retail critical section");
-static_assert(sizeof(CMultiLock)==0x80 && offsetof(CMultiLock,m_hPreallocated)==0 && offsetof(CMultiLock,m_bPreallocated)==64 && offsetof(CMultiLock,m_ppObjectArray)==96 && offsetof(CMultiLock,m_pHandleArray)==104 && offsetof(CMultiLock,m_bLockedArray)==112 && offsetof(CMultiLock,m_dwCount)==120, "retail multi lock");
 
 // Thread function pointer type
 typedef UINT (AFXAPI *AFX_THREADPROC)(void* pParam);

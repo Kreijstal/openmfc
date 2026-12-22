@@ -1,4 +1,3 @@
-#include "openmfc/afxmfc.h"
 // CMFCTasksPaneToolBar — OpenMFC implementation.
 //
 // The navigation toolbar embedded in CMFCTasksPane (retail afxtaskspane.h:173,
@@ -22,6 +21,8 @@
 // no `class CTasksPane*`), so a client cannot derive from them, and their
 // virtuals resolve to the fixed retail slots noted at each call site.
 
+#define OPENMFC_APPCORE_IMPL
+#include "openmfc/afx.h"
 #include <windows.h>
 
 #include <cstddef>
@@ -76,9 +77,6 @@ extern "C" void* MS_ABI impl__GetThisClass_CTasksPaneHistoryButton__SAPEAUCRunti
 extern "C" int MS_ABI impl__IsKindOf_CObject__QEBAHPEBUCRuntimeClass___Z(const void* pThis, const void* pClass);
 extern "C" void* MS_ABI impl__FromHandle_CWnd__SAPEAV1_PEAUHWND_____Z(HWND hWnd);
 extern "C" unsigned long MS_ABI impl__GetStyle_CWnd__QEBAKXZ(const void* pThis);
-extern "C" void* MS_ABI impl__FindIndex_CObList__QEBAPEAU__POSITION____J_Z(const void* pThis, long long nIndex);
-class CStringList;
-extern "C" void* MS_ABI impl__FindIndex_CStringList__QEBAPEAU__POSITION____J_Z(const CStringList* pThis, long long nIndex);
 extern "C" void* MS_ABI impl___4__CSimpleStringT__W_00_ATL__QEAAAEAV01_AEBV__CSimpleStringT__W_0A__1__Z(
     void* pThis, const void* src);
 extern "C" int MS_ABI impl__LoadStringW___CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL__QEAAHPEAUHINSTANCE____I_Z(
@@ -179,15 +177,8 @@ inline HWND HWndOf(void* pThis) {
     return h;
 }
 
-// Mirror of CList<...>::CNode (pNext / pPrev / data) -- what a POSITION points
-// at, identical to retail's node layout (retail reads data at +0x10).  OpenMFC's
-// lists keep their live contents in a side table keyed by the list's address
-// (include/openmfc/afx.h, OPENMFC_DECLARE_LIST_WRAPPER), so the in-object head
-// pointer retail reads is NOT the working representation.  The walks below
-// therefore get the head node from the exported FindIndex(0) thunk and follow
-// pNext, the same pattern featurepack/taskspane/CMFCTasksPane.cpp uses.  For a
-// list address the side table does not know, FindIndex returns NULL and the
-// walk is empty.
+// Use the typed POSITION result. Returning a nontrivial POSITION as a
+// raw pointer would change the x64 calling convention.
 struct ObNode {
     ObNode* pNext;
     ObNode* pPrev;
@@ -201,10 +192,11 @@ struct StrNode {
 static_assert(offsetof(ObNode, data) == 0x10 && offsetof(StrNode, data) == 0x10, "node payload at +0x10");
 
 inline ObNode* ButtonsHead(void* pThis) {
-    return static_cast<ObNode*>(impl__FindIndex_CObList__QEBAPEAU__POSITION____J_Z(Bytes(pThis) + kOffButtons, 0));
+    auto* buttons = reinterpret_cast<CObList*>(Bytes(pThis) + kOffButtons);
+    return reinterpret_cast<ObNode*>(buttons->GetHeadPosition().pNode);
 }
 inline StrNode* StringListHead(void* pList) {
-    return static_cast<StrNode*>(impl__FindIndex_CStringList__QEBAPEAU__POSITION____J_Z(static_cast<const CStringList*>(pList), 0));
+    return reinterpret_cast<StrNode*>(static_cast<CStringList*>(pList)->GetHeadPosition().pNode);
 }
 
 inline int IsKindOf(const void* pObj, const void* pClass) {
@@ -315,10 +307,23 @@ extern "C" void MS_ABI impl__AdjustLocations_CMFCTasksPaneToolBar__MEAAXXZ(void*
 //            p->vfptr = CMFCTasksPaneToolBar::`vftable';             // 0x1803143c8 (mfc140u)
 //            p->m_pBtnBack = NULL; p->m_pBtnForward = NULL; }        // +0x1350 / +0x1358
 //   return p;
+// DEVIATION: OpenMFC has no CMFCTasksPaneToolBar vftable to install (the class
+// is not declared in include/openmfc and no ??_7 vftable is exported), so the
+// object keeps the vptr the exported CMFCToolBar constructor installs: it is
+// correctly sized and initialised, but GetRuntimeClass reports CMFCToolBar and
+// the overrides in this file are reached only through their exports.  This is
+// the same approximation detail/DyncreateFactoriesSupport.h documents for the
+// other RTTI-shell classes.
 // Symbol: ?CreateObject@CMFCTasksPaneToolBar@@SAPEAVCObject@@XZ
 extern "C" void* MS_ABI impl__CreateObject_CMFCTasksPaneToolBar__SAPEAVCObject__XZ()
 {
-    return new (std::nothrow) CMFCTasksPaneToolBar();
+    void* p = impl___2_YAPEAX_K_Z(kSizeofTasksPaneToolBar);
+    if (p == nullptr) return nullptr;
+    impl___0CMFCToolBar__QEAA_XZ(p);
+    void* const kNull = nullptr;
+    std::memcpy(Bytes(p) + kOffBtnBack, &kNull, sizeof kNull);
+    std::memcpy(Bytes(p) + kOffBtnForward, &kNull, sizeof kNull);
+    return p;
 }
 
 // CMFCTasksPaneToolBar::OnIdleUpdateCmdUI(WPARAM wParam, LPARAM) -- transcribed

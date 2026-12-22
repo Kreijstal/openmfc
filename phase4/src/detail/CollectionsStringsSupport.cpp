@@ -51,21 +51,15 @@ bool ReadDialogFont(const DLGTEMPLATE* tmpl, CString* fontName, unsigned short* 
     *fontName = CString(cur);
     return true;
 }
-extern "C" CObject* MS_ABI impl__CreateObject_CMFCControlRenderer__SAPEAVCObject__XZ();
-CRuntimeClass* AFXAPI CMFCControlRenderer::_GetBaseClass() { return CObject::GetThisClass(); }
-CRuntimeClass CMFCControlRenderer::classCMFCControlRenderer = {
-    "CMFCControlRenderer",sizeof(CMFCControlRenderer),0xffff,
-    &impl__CreateObject_CMFCControlRenderer__SAPEAVCObject__XZ,
-    &CMFCControlRenderer::_GetBaseClass,nullptr,nullptr
-};
+IMPLEMENT_DYNCREATE(CMFCControlRenderer, CObject)
 namespace openmfc { namespace detail { namespace collectionsstrings {
+std::mutex g_tagManagerMutex;
+std::map<void*, TagManagerState> g_tagManagerStates;
 std::map<void*, DialogTemplateState> g_dialogTemplateStates;
 std::map<void*, D2DTextState> g_d2dTextFormatStates;
 std::map<void*, D2DTextState> g_d2dTextLayoutStates;
 std::map<void*, MenuTearOffState> g_menuTearOffStates;
 std::map<void*, ToolTipInfoState> g_toolTipInfoStates;
-std::map<void*, SettingsStoreState> g_settingsStoreStates;
-std::map<std::wstring, std::map<std::wstring, SettingsValue>> g_settingsStoreValues;
 std::map<void*, TabViewState> g_tabViewStates;
 std::map<void*, FontHolderState> g_fontHolderStates;
 std::map<void*, PictureHolderState> g_pictureHolderStates;
@@ -160,22 +154,7 @@ bool ParseBoolText(const wchar_t* text, int* value) {
     }
     return false;
 }
-std::wstring NormalizeSettingPath(const std::wstring& base, const wchar_t* child) {
-    std::wstring path = Trim_CollectionsStrings(base);
-    std::wstring extra = Trim_CollectionsStrings(child ? child : L"");
-    if (path.empty()) path = L"Software\\OpenMFC";
-    if (!extra.empty()) {
-        if (!path.empty() && path.back() != L'\\') path += L'\\';
-        path += extra;
-    }
-    return path;
-}
-std::map<std::wstring, SettingsValue>& CurrentSettingsValues(void* self) {
-    SettingsStoreState& state = g_settingsStoreStates[self];
-    state.path = NormalizeSettingPath(state.path);
-    state.open = true;
-    return g_settingsStoreValues[state.path];
-}
+
 bool ParseKeyValueList(const wchar_t* text, std::map<std::wstring, std::wstring>* values, std::vector<std::wstring>* positional) {
     if (!text || !values) return false;
     std::vector<std::wstring> parts = SplitList(text);
@@ -201,6 +180,38 @@ bool ParseRectText(const std::map<std::wstring, std::wstring>& values, const wch
     if (!ParseInts(it->second.c_str(), parts, 4)) return false;
     rect->SetRect(parts[0], parts[1], parts[2], parts[3]);
     return true;
+}
+bool ParseControlRendererInfoText(const wchar_t* text, ControlRendererInfoState* info) {
+    if (!text || !info) return false;
+    std::map<std::wstring, std::wstring> kv;
+    std::vector<std::wstring> positional;
+    if (!ParseKeyValueList(text, &kv, &positional)) return false;
+
+    ControlRendererInfoState parsed;
+    auto resource = kv.find(L"res");
+    if (resource == kv.end()) resource = kv.find(L"resource");
+    if (resource == kv.end()) resource = kv.find(L"id");
+    if (resource != kv.end()) parsed.resourceId = resource->second;
+    else if (!positional.empty()) parsed.resourceId = positional[0];
+
+    unsigned long numeric = 0;
+    if (!parsed.resourceId.empty() && ParseUnsignedDecimalOrHex(parsed.resourceId.c_str(), &numeric)) {
+        parsed.resourceNumericId = static_cast<unsigned int>(numeric);
+    }
+
+    parsed.hasImage = ParseRectText(kv, L"image", &parsed.image) || ParseRectText(kv, L"rect", &parsed.image);
+    ParseRectText(kv, L"corners", &parsed.corners);
+    ParseRectText(kv, L"sides", &parsed.sides);
+    ParseRectText(kv, L"interior", &parsed.interior);
+    auto transparent = kv.find(L"transparent");
+    if (transparent == kv.end()) transparent = kv.find(L"color");
+    if (transparent != kv.end()) ParseUnsignedDecimalOrHex(transparent->second.c_str(), &parsed.transparentColor);
+    auto premultiply = kv.find(L"premultiply");
+    int boolValue = FALSE;
+    if (premultiply != kv.end() && ParseBoolText(premultiply->second.c_str(), &boolValue)) parsed.preMultiplyCheck = boolValue != FALSE;
+
+    *info = parsed;
+    return !parsed.resourceId.empty() || parsed.hasImage;
 }
 bool ParseToolTipInfoText(const wchar_t* text, ToolTipInfoState* info) {
     if (!text || !info) return false;
@@ -340,12 +351,15 @@ bool ExtractNamedValue(const std::wstring& buffer, const wchar_t* tagName, std::
 
     return false;
 }
-extern "C" int MS_ABI impl__ExcludeTag_CTagManager__QEAAHPEB_WAEAV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL__H_Z(void*, const wchar_t*, CString*, int);
-bool GetTagManagerValue(void* self, const CString* tag, std::wstring* value, bool) {
-    CString extracted;
-    if (!impl__ExcludeTag_CTagManager__QEAAHPEB_WAEAV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL__H_Z(self, CStringText(tag), &extracted, FALSE)) return false;
-    *value = extracted.GetString();
-    return true;
+bool GetTagManagerValue(void* self, const CString* tag, std::wstring* value, bool trim) {
+    std::wstring buffer;
+    {
+        std::lock_guard<std::mutex> lock(g_tagManagerMutex);
+        auto it = g_tagManagerStates.find(self);
+        if (it == g_tagManagerStates.end()) return false;
+        buffer = it->second.buffer;
+    }
+    return ExtractNamedValue(buffer, CStringText(tag), value, trim);
 }
 bool ReadFileToWideString(const wchar_t* path, std::wstring* output) {
     if (!path || !*path || !output) return false;
@@ -383,9 +397,9 @@ bool ReadFileToWideString(const wchar_t* path, std::wstring* output) {
     output->assign(chars, L'\0');
     return MultiByteToWideChar(cp, 0, bytes.data(), static_cast<int>(bytes.size()), output->data(), chars) > 0;
 }
-bool ResourceToWideString(HRSRC resource, std::wstring* output, HMODULE module) {
+bool ResourceToWideString(HRSRC resource, std::wstring* output) {
     if (!resource || !output) return false;
-    if (!module) module = GetModuleHandleW(nullptr);
+    HMODULE module = GetModuleHandleW(nullptr);
     HGLOBAL loaded = LoadResource(module, resource);
     if (!loaded) return false;
     DWORD size = SizeofResource(module, resource);
@@ -436,29 +450,6 @@ const wchar_t* SkipDialogString(const wchar_t* cur) {
     if (*cur == 0xFFFF) return cur + 2;
     while (*cur) ++cur;
     return cur + 1;
-}
-std::wstring MakeWindowClassName(const wchar_t* requested) {
-    if (requested && *requested) return requested;
-
-    unsigned long counter = 0;
-    wchar_t buffer[80] = {};
-    wsprintfW(buffer, L"OpenMFCWindowClass%lu", ++counter);
-    return buffer;
-}
-bool ExtractTaggedText(CString* buffer, const wchar_t* beginTag, const wchar_t* endTag) {
-    if (!buffer || !beginTag || !*beginTag) return false;
-    std::wstring text = static_cast<const wchar_t*>(*buffer);
-    std::wstring begin = beginTag;
-    size_t beginPos = text.find(begin);
-    if (beginPos == std::wstring::npos) return false;
-    beginPos += begin.size();
-
-    size_t endPos = std::wstring::npos;
-    if (endTag && *endTag) endPos = text.find(endTag, beginPos);
-    if (endPos == std::wstring::npos) endPos = text.size();
-
-    *buffer = CString(text.substr(beginPos, endPos - beginPos).c_str());
-    return true;
 }
 const wchar_t* DocumentTitleOrPathName(CDocument* doc) {
     if (!doc) return L"";

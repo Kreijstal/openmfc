@@ -1,4 +1,3 @@
-#include "detail/OleDialogAbi.h"
 #include "DocviewSupport.h"
 
 // Implementations this unit calls that are defined with their own class.
@@ -7,9 +6,9 @@ extern "C" void MS_ABI impl__OnDrawThumbnail_CDocument__UEAAXAEAVCDC__PEAUtagREC
 IMPLEMENT_DYNCREATE(CDocument, CCmdTarget)
 IMPLEMENT_DYNCREATE(CScrollView, CView)
 IMPLEMENT_DYNCREATE(CFormView, CScrollView)
-IMPLEMENT_DYNCREATE(CEditView, CView)
-IMPLEMENT_DYNCREATE(CListView, CView)
-IMPLEMENT_DYNCREATE(CTreeView, CView)
+IMPLEMENT_DYNCREATE(CEditView, CCtrlView)
+IMPLEMENT_DYNCREATE(CListView, CCtrlView)
+IMPLEMENT_DYNCREATE(CTreeView, CCtrlView)
 IMPLEMENT_DYNAMIC(CDocTemplate, CCmdTarget)
 IMPLEMENT_DYNCREATE(CSingleDocTemplate, CDocTemplate)
 IMPLEMENT_DYNCREATE(CMultiDocTemplate, CDocTemplate)
@@ -36,21 +35,22 @@ extern "C" const wchar_t* MS_ABI impl__GetPathName_CDocument__UEBAPEB_WXZ(
 extern "C" void MS_ABI impl__AddView_CDocument__UEAAXPEAVCView___Z(
     CDocument* pThis, CView* pView)
 {
-    if (!pThis || !pView) return;
-
-    pView->m_pDocument=pThis;
+    if (!pThis || !pView || pThis->m_viewList.Find(pView).pNode) return;
+    if (pView->m_pDocument && pView->m_pDocument != pThis)
+        pView->m_pDocument->CDocument::RemoveView(pView);
     pThis->m_viewList.AddTail(pView);
-    openmfc::ole_dialog_abi::Call<30,void>(pThis); // retail 0x21c6b6
+    pView->m_pDocument = pThis;
+    pThis->OnChangedViewList();
 }
 extern "C" void MS_ABI impl__RemoveView_CDocument__UEAAXPEAVCView___Z(
     CDocument* pThis, CView* pView)
 {
     if (!pThis || !pView) return;
-
-    auto pos=pThis->m_viewList.Find(pView);
-    if(pos!=nullptr)pThis->m_viewList.RemoveAt(pos);
-    pView->m_pDocument=nullptr;
-    openmfc::ole_dialog_abi::Call<30,void>(pThis); // retail 0x21c70e
+    auto pos = pThis->m_viewList.Find(pView);
+    if (!pos.pNode) return;
+    pThis->m_viewList.RemoveAt(pos);
+    if (pView->m_pDocument == pThis) pView->m_pDocument = nullptr;
+    pThis->OnChangedViewList();
 }
 extern "C" void* MS_ABI impl__GetFirstViewPosition_CDocument__UEBAPEAXXZ(
     const CDocument* pThis)
@@ -61,21 +61,20 @@ extern "C" CView* MS_ABI impl__GetNextView_CDocument__UEBAPEAVCView__AEAPEAX_Z(
     const CDocument* pThis, void*& pos)
 {
     if (!pThis || !pos) return nullptr;
-
-    auto position=pThis->m_viewList.GetHeadPosition();
-    position.pNode=static_cast<decltype(position.pNode)>(pos);
-    auto* view=static_cast<CView*>(pThis->m_viewList.GetNext(position));
-    pos=position.pNode;
+    CPtrList::POSITION current;
+    current.pNode = static_cast<decltype(current.pNode)>(pos);
+    auto* view = static_cast<CView*>(pThis->m_viewList.GetNext(current));
+    pos = current.pNode;
     return view;
 }
 extern "C" void MS_ABI impl__UpdateAllViews_CDocument__UEAAXPEAVCView__KPEAVCObject___Z(
     CDocument* pThis, CView* pSender, LPARAM lHint, CObject* pHint)
 {
-    void* pos=openmfc::ole_dialog_abi::Call<28,void*>(pThis);
-    while(pos) {
-        auto* view=openmfc::ole_dialog_abi::Call<29,CView*>(pThis,&pos);
-        if(view!=pSender)openmfc::ole_dialog_abi::Call<104,void>(view,pSender,lHint,pHint);
-    } // retail 0x21c750
+    if (!pThis) return;
+    for (auto pos = pThis->m_viewList.GetHeadPosition(); pos.pNode;) {
+        auto* view = static_cast<CView*>(pThis->m_viewList.GetNext(pos));
+        if (view && view != pSender) view->OnUpdate(pSender, lHint, pHint);
+    }
 }
 extern "C" void MS_ABI impl__Serialize_CDocument__UEAAXAEAVCArchive___Z(
     CDocument* pThis, CArchive* ar)
@@ -116,14 +115,11 @@ extern "C" void MS_ABI impl__OnUpdate_CView__UEAAXPEAV1_KPEAVCObject___Z(
 extern "C" int MS_ABI impl__OnPreparePrinting_CView__UEAAHPEAX_Z(
     CView* pThis, void* pInfo)
 {
-    if (!pThis || !pInfo) {
-        return FALSE;
-    }
+    // The base callback accepts the job without modifying the print info.
     (void)pThis;
     (void)pInfo;
     return TRUE;
 }
-// NOT-A-STUB: retail OnBeginPrinting (RVA 0x27d0) is a bare ret; this internal adapter adds no work.
 extern "C" void MS_ABI impl__OnBeginPrinting_CView__UEAAXPEAX0_Z(
     CView* pThis, void* pDC, void* pInfo)
 {
@@ -132,7 +128,6 @@ extern "C" void MS_ABI impl__OnBeginPrinting_CView__UEAAXPEAX0_Z(
     (void)pDC;
     (void)pInfo;
 }
-// NOT-A-STUB: retail OnEndPrinting (RVA 0x27d0) is a bare ret; this internal adapter adds no work.
 extern "C" void MS_ABI impl__OnEndPrinting_CView__UEAAXPEAX0_Z(
     CView* pThis, void* pDC, void* pInfo)
 {
@@ -151,9 +146,7 @@ extern "C" void MS_ABI impl__OnActivateView_CView__UEAAXHPEAV1_0_Z(
         return;
     }
 
-    if (bActivate) {
-        ::SetFocus(pThis->m_hWnd);
-    }
+    if (bActivate && pThis->IsTopParentActive()) pThis->SetFocus();
 }
 extern "C" CFrameWnd* MS_ABI impl__GetParentFrame_CView__UEBAPEAVCFrameWnd__XZ(
     const CView* pThis)
@@ -190,7 +183,6 @@ extern "C" void MS_ABI impl__OnInitialUpdate_CScrollView__UEAAXXZ(CScrollView* p
         impl__OnInitialUpdate_CView__UEAAXXZ(pThis);
     }
 }
-// NOT-A-STUB: internal adapter for a pure virtual; retail CScrollView vftable RVA 0x3362b8 slot 105 points to _purecall (RVA 0x2b8170), with no drawable base implementation.
 extern "C" void MS_ABI impl__OnDraw_CScrollView__UEAAXPEAX_Z(
     CScrollView* pThis, void* pDC)
 {
@@ -218,7 +210,6 @@ extern "C" void MS_ABI impl__OnDraw_CFormView__UEAAXPEAX_Z(
         (*reinterpret_cast<OnPaintFn* const*>(pCtrlCont))[0x140 / 8](pCtrlCont, pDC);
     }
 }
-// NOT-A-STUB: retail CFormView vftable RVA 0x332fd8 slot 66 inherits CWnd::DoDataExchange, a bare ret at RVA 0x27d0.
 extern "C" void MS_ABI impl__DoDataExchange_CFormView__UEAAXPEAX_Z(
     CFormView* pThis, void* pDX)
 {
@@ -229,9 +220,8 @@ extern "C" void MS_ABI impl__DoDataExchange_CFormView__UEAAXPEAX_Z(
 extern "C" CEdit* MS_ABI impl__GetEditCtrl_CEditView__QEBAPEAVCEdit__XZ(
     const CEditView* pThis)
 {
-    return pThis ? pThis->m_pEditCtrl : nullptr;
+    return pThis ? pThis->GetEditCtrl() : nullptr;
 }
-// NOT-A-STUB: inherits CCtrlView::OnDraw, a bare ret at retail RVA 0x27d0.
 extern "C" void MS_ABI impl__OnDraw_CEditView__UEAAXPEAX_Z(
     CEditView* pThis, void* pDC)
 {
@@ -239,20 +229,16 @@ extern "C" void MS_ABI impl__OnDraw_CEditView__UEAAXPEAX_Z(
     (void)pThis;
     (void)pDC;
 }
-extern "C" void MS_ABI impl___0CListView__QEAA_XZ(CListView* pThis) {
-    if (!pThis) return;
-    impl___0CView__QEAA_XZ(pThis);
-    pThis->m_pListCtrl = nullptr;
+extern "C" void MS_ABI impl___0CListView__QEAA_XZ(CListView* self) {
+    new (self) CListView();
 }
-extern "C" void MS_ABI impl___1CListView__UEAA_XZ(CListView* pThis) {
-    impl___1CView__UEAA_XZ(pThis);
+extern "C" void MS_ABI impl___1CListView__UEAA_XZ(CListView* self) {
+    self->CListView::~CListView();
 }
 extern "C" CListCtrl* MS_ABI impl__GetListCtrl_CListView__QEBAPEAVCListCtrl__XZ(
-    const CListView* pThis)
-{
-    return pThis ? pThis->m_pListCtrl : nullptr;
+    const CListView* self) {
+    return self ? self->GetListCtrl() : nullptr;
 }
-// NOT-A-STUB: inherits CCtrlView::OnDraw, a bare ret at retail RVA 0x27d0.
 extern "C" void MS_ABI impl__OnDraw_CListView__UEAAXPEAX_Z(
     CListView* pThis, void* pDC)
 {
@@ -263,20 +249,16 @@ extern "C" void MS_ABI impl__OnDraw_CListView__UEAAXPEAX_Z(
 extern "C" void MS_ABI impl__OnInitialUpdate_CListView__UEAAXXZ(CListView* pThis) {
     impl__OnInitialUpdate_CView__UEAAXXZ(pThis);
 }
-extern "C" void MS_ABI impl___0CTreeView__QEAA_XZ(CTreeView* pThis) {
-    if (!pThis) return;
-    impl___0CView__QEAA_XZ(pThis);
-    pThis->m_pTreeCtrl = nullptr;
+extern "C" void MS_ABI impl___0CTreeView__QEAA_XZ(CTreeView* self) {
+    new (self) CTreeView();
 }
-extern "C" void MS_ABI impl___1CTreeView__UEAA_XZ(CTreeView* pThis) {
-    impl___1CView__UEAA_XZ(pThis);
+extern "C" void MS_ABI impl___1CTreeView__UEAA_XZ(CTreeView* self) {
+    self->CTreeView::~CTreeView();
 }
 extern "C" CTreeCtrl* MS_ABI impl__GetTreeCtrl_CTreeView__QEBAPEAVCTreeCtrl__XZ(
-    const CTreeView* pThis)
-{
-    return pThis ? pThis->m_pTreeCtrl : nullptr;
+    const CTreeView* self) {
+    return self ? self->GetTreeCtrl() : nullptr;
 }
-// NOT-A-STUB: inherits CCtrlView::OnDraw, a bare ret at retail RVA 0x27d0.
 extern "C" void MS_ABI impl__OnDraw_CTreeView__UEAAXPEAX_Z(
     CTreeView* pThis, void* pDC)
 {
@@ -291,13 +273,7 @@ extern "C" void MS_ABI impl___0CDocTemplate__QEAA_IPEAUCRuntimeClass__00_Z(
     CDocTemplate* pThis, unsigned int nIDResource,
     CRuntimeClass* pDocClass, CRuntimeClass* pFrameClass, CRuntimeClass* pViewClass)
 {
-    if (!pThis) return;
-    pThis->m_nIDResource = nIDResource;
-    pThis->m_pDocClass = pDocClass;
-    pThis->m_pFrameClass = pFrameClass;
-    pThis->m_pViewClass = pViewClass;
-    pThis->m_pFirstDoc = nullptr;
-    pThis->m_pLastDoc = nullptr;
+    if (pThis) new (pThis) CDocTemplate(nIDResource, pDocClass, pFrameClass, pViewClass);
 }
 extern "C" CDocument* MS_ABI impl__OpenDocumentFile_CDocTemplate__UEAAPEAVCDocument__PEB_WH_Z(
     CDocTemplate* pThis, const wchar_t* lpszPathName, int bMakeVisible)
@@ -336,16 +312,27 @@ extern "C" CDocument* MS_ABI impl__OpenDocumentFile_CDocTemplate__UEAAPEAVCDocum
 extern "C" void* MS_ABI impl__GetFirstDocPosition_CDocTemplate__UEBAPEAXXZ(
     const CDocTemplate* pThis)
 {
-    return pThis ? pThis->m_pFirstDoc : nullptr;
+    if (!pThis) return nullptr;
+    auto it = g_templateExtraStates.find(pThis);
+    if (it == g_templateExtraStates.end()) return nullptr;
+    auto& state = it->second;
+    if (state.single) return state.single->m_pOnlyDoc ? reinterpret_cast<void*>(INT_PTR(-1)) : nullptr;
+    return state.Documents().GetHeadPosition().pNode;
 }
 extern "C" CDocument* MS_ABI impl__GetNextDoc_CDocTemplate__UEBAPEAVCDocument__AEAPEAX_Z(
     const CDocTemplate* pThis, void*& pos)
 {
     if (!pThis || !pos) return nullptr;
-
-    CDocument* pDoc = static_cast<CDocument*>(pos);
-    pos = pDoc->LegacyNextDocument();
-    return pDoc;
+    auto& state = g_templateExtraStates[pThis];
+    if (state.single) {
+        pos = nullptr;
+        return state.single->m_pOnlyDoc;
+    }
+    CPtrList::POSITION current;
+    current.pNode = static_cast<decltype(current.pNode)>(pos);
+    auto* document = static_cast<CDocument*>(state.Documents().GetNext(current));
+    pos = current.pNode;
+    return document;
 }
 extern "C" void MS_ABI impl__SetDefaultTitle_CDocTemplate__UEAAXPEAVCDocument___Z(
     CDocTemplate* pThis, CDocument* pDoc)
@@ -430,36 +417,12 @@ extern "C" int MS_ABI impl__MatchDocType_CDocTemplate__UEAAHPEB_WAEAPEAVCDocumen
     return yesAttemptForeign;
 }
 extern "C" void MS_ABI impl___0CSingleDocTemplate__QEAA_XZ(CSingleDocTemplate* pThis) {
-    if (!pThis) return;
-    pThis->m_nIDResource = 0;
-    pThis->m_pDocClass = nullptr;
-    pThis->m_pFrameClass = nullptr;
-    pThis->m_pViewClass = nullptr;
-    pThis->m_pFirstDoc = nullptr;
-    pThis->m_pLastDoc = nullptr;
-    pThis->m_pOnlyDoc = nullptr;
+    if (pThis) new (pThis) CSingleDocTemplate();
 }
 extern "C" void MS_ABI impl___0CMultiDocTemplate__QEAA_XZ(CMultiDocTemplate* pThis) {
-    if (!pThis) return;
-    pThis->m_nIDResource = 0;
-    pThis->m_pDocClass = nullptr;
-    pThis->m_pFrameClass = nullptr;
-    pThis->m_pViewClass = nullptr;
-    pThis->m_pFirstDoc = nullptr;
-    pThis->m_pLastDoc = nullptr;
+    if (pThis) new (pThis) CMultiDocTemplate();
 }
 namespace openmfc { namespace detail { namespace docview {
-CView* NextView(CView* view) {
-    if(!view || !view->m_pDocument)return nullptr;
-    const auto& list=view->m_pDocument->m_viewList;
-    auto pos=list.Find(view);
-    if(pos==nullptr)return nullptr;
-    list.GetNext(pos);
-    return pos!=nullptr?static_cast<CView*>(list.GetAt(pos)):nullptr;
-}
-void ForgetView(CView*) {}
-
-
 bool LoadTemplateDocString(UINT resourceId, int index, CString& out) {
     out.Empty();
     if (resourceId == 0 || index < 0 || index >= kDocStringCount) {
@@ -551,25 +514,7 @@ bool PathHasExtensionInsensitive(const wchar_t* path, const wchar_t* expectedExt
 
     return ::CompareStringOrdinal(dot, -1, expectedExt, -1, TRUE) == CSTR_EQUAL;
 }
-std::unordered_map<const CDocument*, DocumentExtraState> g_documentExtraStates;
 std::unordered_map<const CDocTemplate*, TemplateExtraState> g_templateExtraStates;
-std::unordered_map<const CEditView*, EditViewExtraState> g_editViewExtraStates;
-std::wstring EditViewText(const CEditView* view) {
-    if (!view) return std::wstring();
-    if (view->m_hWnd) {
-        int len = ::GetWindowTextLengthW(view->m_hWnd);
-        std::wstring text(static_cast<size_t>(std::max(0, len)), L'\0');
-        if (len > 0) ::GetWindowTextW(view->m_hWnd, text.data(), len + 1);
-        return text;
-    }
-    auto it = g_editViewExtraStates.find(view);
-    return it == g_editViewExtraStates.end() ? std::wstring() : it->second.buffer;
-}
-void SetEditViewText(CEditView* view, const std::wstring& text) {
-    if (!view) return;
-    g_editViewExtraStates[view].buffer = text;
-    if (view->m_hWnd) ::SetWindowTextW(view->m_hWnd, text.c_str());
-}
 extern "C" void MS_ABI impl___0CFormView__QEAA_PEB_W_Z(
     CFormView* pThis, const wchar_t* lpszTemplateName)
 {
@@ -605,7 +550,7 @@ extern "C" int MS_ABI impl__GetThumbnail_CDocument__UEAAHIPEAPEAUHBITMAP____PEAW
     RECT rc = {0, 0, static_cast<LONG>(size), static_cast<LONG>(size)};
     ::FillRect(mem, &rc, static_cast<HBRUSH>(::GetStockObject(WHITE_BRUSH)));
     CDC dc; dc.m_hDC = mem; dc.m_hAttribDC = mem;
-    if (pThis) impl__OnDrawThumbnail_CDocument__UEAAXAEAVCDC__PEAUtagRECT___Z(pThis, &dc, &rc);
+    if (pThis) pThis->OnDrawThumbnail(dc, &rc);
     ::SelectObject(mem, old);
     ::DeleteDC(mem);
     ::ReleaseDC(nullptr, screen);
@@ -613,7 +558,3 @@ extern "C" int MS_ABI impl__GetThumbnail_CDocument__UEAAHIPEAPEAUHBITMAP____PEAW
     return hbmp != nullptr;
 }
 } } }  // namespace openmfc::detail::docview
-
-CDocument*& CDocument::LegacyNextDocument() {
-    return openmfc::detail::docview::g_documentExtraStates[this].nextDocument;
-}

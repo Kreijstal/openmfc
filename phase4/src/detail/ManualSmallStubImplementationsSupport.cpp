@@ -45,28 +45,14 @@ std::mutex g_cd2dGradientBrushStateMutex;
 std::unordered_map<void*, CD2DGradientBrushState> g_cd2dGradientBrushStates;
 std::mutex g_cd2dRadialGradientBrushStateMutex;
 std::unordered_map<void*, CD2DRadialGradientBrushState> g_cd2dRadialGradientBrushStates;
-std::mutex g_baseTransitionStateMutex;
-std::unordered_map<void*, CBaseTransitionState> g_baseTransitionStates;
-std::mutex g_enumConnPointsStateMutex;
-std::unordered_map<void*, CEnumConnPointsState> g_enumConnPointsStates;
 std::mutex g_enumConnectionsStateMutex;
 std::unordered_map<void*, CEnumConnectionsState> g_enumConnectionsStates;
-std::mutex g_docObjectServerItemStateMutex;
-std::unordered_map<void*, CDocObjectServerItemState> g_docObjectServerItemStates;
-std::mutex g_printInfoStateMutex;
-std::unordered_map<void*, bool> g_printInfoStates;
-std::mutex g_keyFrameStateMutex;
-std::unordered_map<void*, CKeyFrameState> g_keyFrameStates;
 std::mutex g_hotKeyCtrlStateMutex;
 std::unordered_map<void*, CHotKeyCtrlState> g_hotKeyCtrlStates;
 std::mutex g_outlookCustomizeButtonStateMutex;
 std::unordered_map<void*, COutlookCustomizeButtonState> g_outlookCustomizeButtonStates;
 std::mutex g_printPreviewToolBarStateMutex;
 std::unordered_map<void*, CMFCPrintPreviewToolBarState> g_printPreviewToolBarStates;
-std::mutex g_colorPopupMenuStateMutex;
-std::unordered_map<void*, CMFCColorPopupMenuState> g_colorPopupMenuStates;
-std::mutex g_animationValueStateMutex;
-std::unordered_map<void*, CAnimationValueState> g_animationValueStates;
 void ApplyBitmapBrushDefaults(CD2DBitmapBrushState& state) {
     state.m_resource = nullptr;
     state.m_parentRenderTarget = nullptr;
@@ -131,23 +117,6 @@ bool TryLoadCD2DBitmapBrushState(void* pThis, CD2DBitmapBrushState& outState) {
     outState = it->second;
     return true;
 }
-CKeyFrameState& EnsureCKeyFrameState(void* pThis) {
-    std::lock_guard<std::mutex> lock(g_keyFrameStateMutex);
-    auto [it, inserted] = g_keyFrameStates.try_emplace(pThis);
-    if (inserted) {
-        it->second = CKeyFrameState{};
-    }
-    return it->second;
-}
-bool TryLoadCKeyFrameState(void* pThis, CKeyFrameState& outState) {
-    std::lock_guard<std::mutex> lock(g_keyFrameStateMutex);
-    auto it = g_keyFrameStates.find(pThis);
-    if (it == g_keyFrameStates.end()) {
-        return false;
-    }
-    outState = it->second;
-    return true;
-}
 CHotKeyCtrlState& EnsureCHotKeyCtrlState(void* pThis) {
     std::lock_guard<std::mutex> lock(g_hotKeyCtrlStateMutex);
     auto [it, inserted] = g_hotKeyCtrlStates.try_emplace(pThis);
@@ -199,25 +168,6 @@ CMFCPrintPreviewToolBarState& EnsureCMFCPrintPreviewToolBarState(void* pThis) {
 void ClearCMFCPrintPreviewToolBarState(void* pThis) {
     std::lock_guard<std::mutex> lock(g_printPreviewToolBarStateMutex);
     g_printPreviewToolBarStates.erase(pThis);
-}
-CMFCColorPopupMenuState& EnsureCMFCColorPopupMenuState(void* pThis) {
-    std::lock_guard<std::mutex> lock(g_colorPopupMenuStateMutex);
-    auto [it, inserted] = g_colorPopupMenuStates.try_emplace(pThis);
-    if (inserted) {
-        it->second = CMFCColorPopupMenuState{};
-    }
-    return it->second;
-}
-void ClearCMFCColorPopupMenuState(void* pThis) {
-    std::lock_guard<std::mutex> lock(g_colorPopupMenuStateMutex);
-    auto it = g_colorPopupMenuStates.find(pThis);
-    if (it == g_colorPopupMenuStates.end()) {
-        return;
-    }
-    if (it->second.m_tearOffBar != nullptr) {
-        delete static_cast<CPane*>(it->second.m_tearOffBar);
-    }
-    g_colorPopupMenuStates.erase(it);
 }
 void ApplyCD2DBrushDefaults(CD2DBrushState& state) {
     state.m_resource = nullptr;
@@ -317,16 +267,6 @@ CD2DGradientBrushState& EnsureCD2DGradientBrushState(void* pThis) {
     }
     return it->second;
 }
-CBaseTransitionState& EnsureCBaseTransitionState(void* pThis) {
-    std::lock_guard<std::mutex> lock(g_baseTransitionStateMutex);
-    auto [it, inserted] = g_baseTransitionStates.try_emplace(pThis);
-    return it->second;
-}
-CEnumConnPointsState& EnsureCEnumConnPointsState(void* pThis) {
-    std::lock_guard<std::mutex> lock(g_enumConnPointsStateMutex);
-    auto [it, inserted] = g_enumConnPointsStates.try_emplace(pThis);
-    return it->second;
-}
 CEnumConnectionsState& EnsureCEnumConnectionsState(void* pThis, bool synthetic) {
     std::lock_guard<std::mutex> lock(g_enumConnectionsStateMutex);
     auto [it, inserted] = g_enumConnectionsStates.try_emplace(pThis);
@@ -334,19 +274,6 @@ CEnumConnectionsState& EnsureCEnumConnectionsState(void* pThis, bool synthetic) 
         it->second.m_synthetic = synthetic;
     }
     return it->second;
-}
-void ClearCEnumConnPointsState(void* pThis) {
-    std::lock_guard<std::mutex> lock(g_enumConnPointsStateMutex);
-    const auto it = g_enumConnPointsStates.find(pThis);
-    if (it == g_enumConnPointsStates.end()) {
-        return;
-    }
-    for (void* connectionPoint : it->second.m_connectionPoints) {
-        if (connectionPoint != nullptr) {
-            static_cast<IUnknown*>(connectionPoint)->Release();
-        }
-    }
-    g_enumConnPointsStates.erase(it);
 }
 void ClearCEnumConnectionsState(void* pThis) {
     bool synthetic = false;
@@ -368,31 +295,12 @@ void ClearCEnumConnectionsState(void* pThis) {
         ::operator delete(pThis);
     }
 }
-CDocObjectServerItemState& EnsureCDocObjectServerItemState(void* pThis) {
-    std::lock_guard<std::mutex> lock(g_docObjectServerItemStateMutex);
-    auto [it, inserted] = g_docObjectServerItemStates.try_emplace(pThis);
-    return it->second;
-}
-void ClearCDocObjectServerItemState(void* pThis) {
-    std::lock_guard<std::mutex> lock(g_docObjectServerItemStateMutex);
-    g_docObjectServerItemStates.erase(pThis);
-}
-void TrackCPrintInfo(void* pThis) {
-    std::lock_guard<std::mutex> lock(g_printInfoStateMutex);
-    g_printInfoStates[pThis] = true;
-}
-void UntrackCPrintInfo(void* pThis) {
-    std::lock_guard<std::mutex> lock(g_printInfoStateMutex);
-    g_printInfoStates.erase(pThis);
-}
 std::mutex g_bitmapButtonStateMutex;
 std::unordered_map<void*, CBitmapButtonState> g_bitmapButtonStates;
 std::mutex g_bitmapRenderTargetMutex;
 std::unordered_map<void*, void*> g_bitmapRenderTargetBitmaps;
 std::mutex g_innerUnknownMutex;
 std::unordered_map<void*, unsigned long> g_innerUnknownRefCounts;
-std::mutex g_coleUIlinkInfoMutex;
-std::unordered_map<void*, std::pair<COleDocument*, COleClientItem*>> g_coleUILinkInfoTargets;
 std::mutex g_reflectorControlMutex;
 std::unordered_map<void*, COleControl*> g_reflectorControls_ManualSmallStubImplementations;
 HBITMAP LoadBitmapFromResource(const wchar_t* resource) {
@@ -474,41 +382,6 @@ bool LoadBitmapButtonStateImages(
     }
     return false;
 }
-void SetCOleUILinkInfoTarget(void* pThis, COleDocument* document, COleClientItem* item) {
-    std::lock_guard<std::mutex> lock(g_coleUIlinkInfoMutex);
-    g_coleUILinkInfoTargets[pThis] = std::make_pair(document, item);
-}
-bool GetCOleUILinkInfoTarget(void* pThis, COleDocument*& pDocument, COleClientItem*& pItem) {
-    std::lock_guard<std::mutex> lock(g_coleUIlinkInfoMutex);
-    auto it = g_coleUILinkInfoTargets.find(pThis);
-    if (it == g_coleUILinkInfoTargets.end()) {
-        pDocument = nullptr;
-        pItem = nullptr;
-        return false;
-    }
-    pDocument = it->second.first;
-    pItem = it->second.second;
-    return true;
-}
-COleClientItem* FindItemByLinkIndex(const COleDocument* pDocument, unsigned long link) {
-    if (!pDocument || link == 0) {
-        return nullptr;
-    }
-    POSITION pos = pDocument->GetStartPosition();
-    for (unsigned long i = 1; pos != nullptr; ++i) {
-        COleClientItem* item = pDocument->GetNextClientItem(pos);
-        if (i == link) {
-            return item;
-        }
-    }
-    return nullptr;
-}
-HRESULT UpdateSingleOleLinkItem(COleClientItem* pItem) {
-    if (!pItem || !pItem->LinkRef()) {
-        return OLE_E_NOTRUNNING;
-    }
-    return pItem->LinkRef()->Update(nullptr);
-}
 void DrawBitmapCentered(HDC hdc, HBITMAP hBitmap, const RECT& rect) {
     if (hdc == nullptr || hBitmap == nullptr) {
         return;
@@ -586,9 +459,6 @@ void ResetCDBVariantMemory(void* pThis) {
 
     pVar->m_dwType = DBVT_NULL;
     pVar->m_ptr = nullptr;
-}
-extern "C" CObject* MS_ABI impl__CreateObject_CMFCToolBarColorButton__SAPEAVCObject__XZ() {
-    return new (std::nothrow) CMFCToolBarColorButtonObject();
 }
 extern "C" int MS_ABI impl__Create_CHotKeyCtrl__UEAAHKAEBUtagRECT__PEAVCWnd__I_Z(
     void* pThis, unsigned long nStyles, const void* pRect, void* pParentWnd, unsigned int nID) {

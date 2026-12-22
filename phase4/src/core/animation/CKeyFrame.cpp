@@ -1,63 +1,49 @@
-// CKeyFrame — OpenMFC implementation.
-// Sources: manual_small_stub_implementations.cpp
-
-#include "detail/ManualSmallStubImplementationsSupport.h"
+#include "detail/AnimationObjects.h"
 
 // Symbol: ??0CKeyFrame@@QEAA@PEAVCBaseKeyFrame@@N@Z
-extern "C" void* MS_ABI impl___0CKeyFrame__QEAA_PEAVCBaseKeyFrame__N_Z(
-    void* pThis, void* pKeyFrame, double duration) {
-    if (pThis == nullptr) {
-        return nullptr;
-    }
-    auto& state = EnsureCKeyFrameState(pThis);
-    state.m_creator = pKeyFrame;
-    state.m_duration = duration;
-    state.m_hasBaseKeyFrame = true;
-    return pThis;
+CKeyFrame::CKeyFrame(CBaseKeyFrame* predecessor, double delay)
+    : offset(delay), existing(predecessor) {
+    added = FALSE;
 }
+
 // Symbol: ??0CKeyFrame@@QEAA@PEAVCBaseTransition@@@Z
-extern "C" void* MS_ABI impl___0CKeyFrame__QEAA_PEAVCBaseTransition___Z(void* pThis, void* pTransition) {
-    if (pThis == nullptr) {
-        return nullptr;
-    }
-    auto& state = EnsureCKeyFrameState(pThis);
-    state.m_creator = pTransition;
-    state.m_hasTransition = true;
-    return pThis;
+CKeyFrame::CKeyFrame(CBaseTransition* source) : transition(source) {
+    atOffset = added = FALSE;
 }
+
 // Symbol: ?AddToStoryboard@CKeyFrame@@UEAAHPEAUIUIAnimationStoryboard@@H@Z
-extern "C" int MS_ABI impl__AddToStoryboard_CKeyFrame__UEAAHPEAUIUIAnimationStoryboard__H_Z(
-    void* pThis, void* pStoryboard, int keyFrameID) {
-    if (pThis == nullptr || pStoryboard == nullptr) {
-        return static_cast<int>(E_POINTER);
-    }
-    auto& state = EnsureCKeyFrameState(pThis);
-    ++state.m_addToStoryboardCalls;
-    state.m_lastStoryboard = pStoryboard;
-    state.m_lastKeyFrameID = keyFrameID;
-    return static_cast<int>(S_OK);
+BOOL CKeyFrame::AddToStoryboard(IUIAnimationStoryboard* board, BOOL deep) {
+    if (!board) return FALSE;
+    // A circular dependency cannot be scheduled. Keep the recursion guard on
+    // the stack so independently constructed graphs need no shared registry.
+    struct Visit {
+        const CKeyFrame* key;
+        Visit* previous;
+        Visit*& active;
+        ~Visit() { active = previous; }
+    };
+    static thread_local Visit* active = nullptr;
+    for (auto* visit = active; visit; visit = visit->previous)
+        if (visit->key == this) return FALSE;
+    Visit current{this, active, active};
+    active = &current;
+    return atOffset ? AddToStoryboardAtOffset(board, deep)
+                    : AddToStoryboardAfterTransition(board, deep);
 }
+
 // Symbol: ?AddToStoryboardAfterTransition@CKeyFrame@@QEAAHPEAUIUIAnimationStoryboard@@H@Z
-extern "C" int MS_ABI impl__AddToStoryboardAfterTransition_CKeyFrame__QEAAHPEAUIUIAnimationStoryboard__H_Z(
-    void* pThis, void* pStoryboard, int keyFrameID) {
-    if (pThis == nullptr || pStoryboard == nullptr) {
-        return static_cast<int>(E_POINTER);
-    }
-    auto& state = EnsureCKeyFrameState(pThis);
-    ++state.m_addToStoryboardAfterTransitionCalls;
-    state.m_lastStoryboard = pStoryboard;
-    state.m_lastKeyFrameID = keyFrameID;
-    return static_cast<int>(S_OK);
+BOOL CKeyFrame::AddToStoryboardAfterTransition(IUIAnimationStoryboard* board, BOOL deep) {
+    if (!board || !transition) return FALSE;
+    if (!transition->added && (!deep || !transition->AddToStoryboardAtKeyframes(board))) return FALSE;
+    if (!transition->transition) return FALSE;
+    added = SUCCEEDED(board->AddKeyframeAfterTransition(transition->transition, &key));
+    return added;
 }
+
 // Symbol: ?AddToStoryboardAtOffset@CKeyFrame@@UEAAHPEAUIUIAnimationStoryboard@@H@Z
-extern "C" int MS_ABI impl__AddToStoryboardAtOffset_CKeyFrame__UEAAHPEAUIUIAnimationStoryboard__H_Z(
-    void* pThis, void* pStoryboard, int keyFrameID) {
-    if (pThis == nullptr || pStoryboard == nullptr) {
-        return static_cast<int>(E_POINTER);
-    }
-    auto& state = EnsureCKeyFrameState(pThis);
-    ++state.m_addToStoryboardAtOffsetCalls;
-    state.m_lastStoryboard = pStoryboard;
-    state.m_lastKeyFrameID = keyFrameID;
-    return static_cast<int>(S_OK);
+BOOL CKeyFrame::AddToStoryboardAtOffset(IUIAnimationStoryboard* board, BOOL deep) {
+    if (!board || !existing) return FALSE;
+    if (!existing->added && (!deep || !existing->AddToStoryboard(board, TRUE))) return FALSE;
+    added = SUCCEEDED(board->AddKeyframeAtOffset(existing->key, offset, &key));
+    return added;
 }

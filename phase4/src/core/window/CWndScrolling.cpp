@@ -110,7 +110,6 @@ void CWnd::ScrollWindow(int dx, int dy, const RECT* scroll, const RECT* clip) {
 
 // Symbol: ?GetScrollBarCtrl@CWnd@@UEBAPEAVCScrollBar@@H@Z
 // Ordinal 6631 resolves to the shared null-return entry at RVA 0x71e0 (mfc140u).
-// The base CWnd implementation returns nullptr; keep this minimal body as a verified stub.
 extern "C" CScrollBar* MS_ABI impl__GetScrollBarCtrl_CWnd__UEBAPEAVCScrollBar__H_Z(const CWnd*, int) { return nullptr; }
 // Symbol: ?GetDlgItem@CWnd@@QEBAPEAV1@H@Z
 extern "C" CWnd* MS_ABI impl__GetDlgItem_CWnd__QEBAPEAV1_H_Z(const CWnd* self, int id) { return self->GetDlgItem(id); }

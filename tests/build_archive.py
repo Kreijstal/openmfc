@@ -97,7 +97,7 @@ def main():
                 elif ':/' in text:text=text.replace(':/',':Z:/',1)
             return '"'+text+'"'
         rsp=out/(name+'.rsp');rsp.write_text('\n'.join(quote(p) for p in options));run([args.linker,'@'+str(rsp)])
-    libs=['kernel32.lib','user32.lib','oleaut32.lib','comdlg32.lib','shlwapi.lib']
+    libs=['kernel32.lib','user32.lib','oleaut32.lib','comdlg32.lib','shlwapi.lib','advapi32.lib']
     link_response('dll',['/nologo','/DLL','/OPT:REF','/DEF:'+str(out/'archive.def'),'/OUT:'+str(out/'openmfc_archive.dll'),'/IMPLIB:'+str(out/'openmfc_archive.lib'),*libraries,*objects,*libs])
     assert build_msvc.pe_exports(out/'openmfc_archive.dll')=={e['symbol']:e['ordinal'] for e in entries}
     print(f'Archive DLL: {len(entries)} actual native exports with exact ordinals',flush=True)

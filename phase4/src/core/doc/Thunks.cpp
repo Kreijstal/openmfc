@@ -1126,7 +1126,7 @@ extern "C" void MS_ABI impl___1CDocItem__UEAA_XZ(void* pThis) {
 // Symbol: ?AddView@CDocument@@QEAAXPEAVCView@@@Z
 // CDocument::AddView
 extern "C" void MS_ABI impl__AddView_CDocument__QEAAXPEAVCView___Z(CDocument* pThis, CView* p0) {
-    pThis->AddView(p0);
+    pThis->CDocument::AddView(p0);
 }
 // Symbol: ?GetFirstViewPosition@CDocument@@UEBAPEAU__POSITION@@XZ
 // CDocument::GetFirstViewPosition
@@ -1141,7 +1141,7 @@ extern "C" CView* MS_ABI impl__GetNextView_CDocument__UEBAPEAVCView__AEAPEAU__PO
 // Symbol: ?RemoveView@CDocument@@QEAAXPEAVCView@@@Z
 // CDocument::RemoveView
 extern "C" void MS_ABI impl__RemoveView_CDocument__QEAAXPEAVCView___Z(CDocument* pThis, CView* p0) {
-    pThis->RemoveView(p0);
+    pThis->CDocument::RemoveView(p0);
 }
 // Symbol: ?Serialize@CDocItem@@UEAAXAEAVCArchive@@@Z
 // CDocItem::Serialize
@@ -1151,5 +1151,5 @@ extern "C" void MS_ABI impl__Serialize_CDocItem__UEAAXAEAVCArchive___Z(CDocItem*
 // Symbol: ?UpdateAllViews@CDocument@@QEAAXPEAVCView@@_JPEAVCObject@@@Z
 // CDocument::UpdateAllViews
 extern "C" void MS_ABI impl__UpdateAllViews_CDocument__QEAAXPEAVCView___JPEAVCObject___Z(CDocument* pThis, CView* p0, __int64 p1, CObject* p2) {
-    pThis->UpdateAllViews(p0, p1, p2);
+    pThis->CDocument::UpdateAllViews(p0, p1, p2);
 }

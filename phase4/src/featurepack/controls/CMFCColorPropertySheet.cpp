@@ -1,108 +1,194 @@
-// CMFCColorPropertySheet — OpenMFC implementation.
-// Sources: global_cmfccolorpropertysheet.cpp
+#include "detail/CMFCColorDialogSupport.h"
+#include "detail/FeatureDialogTemplate.h"
+#include <new>
 
-#include "detail/CMFCColorPropertySheetSupport.h"
-#include <cstddef>
-#include "openmfc/afx.h"
-#include "openmfc/afxwin.h"
+extern CRuntimeClass classCMFCColorPropertySheet;
+extern "C" BOOL MS_ABI impl__PreTranslateMessage_CPropertySheet__UEAAHPEAUtagMSG___Z(CPropertySheet*, MSG*);
+
+BEGIN_MESSAGE_MAP(CMFCColorPropertySheet, CWnd)
+    ON_WM_SIZE()
+END_MESSAGE_MAP()
 
 namespace {
-struct S_CMFCColorPropertySheetLoadAcceleratorLayout {
-    BYTE m_reserved[0x190];
-    HACCEL m_hAccelTable;
-};
-static_assert(offsetof(S_CMFCColorPropertySheetLoadAcceleratorLayout, m_hAccelTable) == 0x190,
-              "CMFCColorPropertySheet accelerator handle @0x190 (retail RVA 0x2eb30, mfc140u)");
-static_assert(sizeof(S_CMFCColorPropertySheetLoadAcceleratorLayout) == 408,
-              "CMFCColorPropertySheet size 408 bytes");
+using openmfc::detail::FeatureDialogTemplate;
+constexpr DWORD pageStyle = WS_CHILD | DS_CONTROL | DS_3DLOOK;
+constexpr DWORD pickerStyle = BS_OWNERDRAW | BS_NOTIFY | WS_TABSTOP;
 
-struct S_AfxModuleStateInstanceHandleLayout {
-    void* m_vftable;
-    void* m_pCurrentWinApp;
-    HINSTANCE m_hCurrentInstanceHandle;
-};
-static_assert(offsetof(S_AfxModuleStateInstanceHandleLayout, m_hCurrentInstanceHandle) == 0x10,
-              "AFX_MODULE_STATE current instance handle @0x10");
+const DLGTEMPLATE* StandardTemplate() {
+    static const auto data = [] {
+        FeatureDialogTemplate d(L"Standard", 180, 145, pageStyle);
+        d.Add(0x424e, L"BUTTON", L"", 4, 4, 172, 110, pickerStyle);
+        d.Add(0x424c, L"BUTTON", L"", 4, 118, 172, 22, pickerStyle);
+        return d;
+    }();
+    return data.Data();
+}
+
+const DLGTEMPLATE* CustomTemplate() {
+    static const auto data = [] {
+        FeatureDialogTemplate d(L"Custom", 180, 145, pageStyle);
+        d.Add(0x4116, L"BUTTON", L"", 5, 6, 142, 84, pickerStyle);
+        d.Add(0x424d, L"BUTTON", L"", 151, 6, 23, 84, pickerStyle);
+        const wchar_t* labels[] = {L"&Red", L"&Green", L"&Blue", L"&Lum", L"&Sat", L"&Hue"};
+        for (int i = 0; i < 6; ++i) {
+            WORD x = i < 3 ? 5 : 93;
+            WORD y = 95 + 16 * (i % 3);
+            d.Add(0xffff, L"STATIC", labels[i], x, y + 2, 31, 10);
+            d.Add(0x4244 + i, L"EDIT", L"", x + 34, y, 42, 13, WS_TABSTOP | ES_NUMBER, WS_EX_CLIENTEDGE);
+            d.Add(0x4250 + i, UPDOWN_CLASSW, L"", x + 65, y, 11, 13,
+                  UDS_ALIGNRIGHT | UDS_SETBUDDYINT | UDS_AUTOBUDDY | UDS_ARROWKEYS);
+        }
+        return d;
+    }();
+    return data.Data();
+}
+
+INT_PTR CALLBACK PageProc(HWND hwnd, UINT message, WPARAM, LPARAM lp) {
+    if (message != WM_INITDIALOG) return FALSE;
+    auto* page = reinterpret_cast<CPropertyPage*>(reinterpret_cast<PROPSHEETPAGEW*>(lp)->lParam);
+    if (!page || !page->SubclassWindow(hwnd)) return FALSE;
+    return page->OnInitDialog();
+}
 } // namespace
 
-// Symbol: ??0CMFCColorPropertySheet@@QEAA@IPEAVCWnd@@I@Z
-extern "C" void* MS_ABI impl___0CMFCColorPropertySheet__QEAA_IPEAVCWnd__I_Z(
-    void* pThis, unsigned int nIDCaption, CWnd* pParentWnd, unsigned int iSelectPage) {
-    (void)nIDCaption;
-    InitBase_Cmfccolorpropertysheet(pThis, pParentWnd, iSelectPage);
-    return pThis;
+CRuntimeClass* CMFCColorPropertySheet::GetRuntimeClass() const {
+    return &classCMFCColorPropertySheet;
 }
-// Symbol: ??0CMFCColorPropertySheet@@QEAA@PEB_WPEAVCWnd@@I@Z
-extern "C" void* MS_ABI impl___0CMFCColorPropertySheet__QEAA_PEB_WPEAVCWnd__I_Z(
-    void* pThis, const wchar_t* pszCaption, CWnd* pParentWnd, unsigned int iSelectPage) {
-    InitBase_Cmfccolorpropertysheet(pThis, pParentWnd, iSelectPage);
-    static_cast<CPropertySheet*>(pThis)->m_pszCaption = pszCaption;
-    return pThis;
-}
-// Symbol: ??1CMFCColorPropertySheet@@UEAA@XZ
-extern "C" void MS_ABI impl___1CMFCColorPropertySheet__UEAA_XZ(void* pThis) {
-    if (pThis) {
-        static_cast<CPropertySheet*>(pThis)->CPropertySheet::~CPropertySheet();
-    }
-}
-// Symbol: ?OnInitDialog@CMFCColorPropertySheet@@UEAAHXZ
-extern "C" int MS_ABI impl__OnInitDialog_CMFCColorPropertySheet__UEAAHXZ(void* pThis) {
-    return impl__OnInitDialog_CPropertySheet__UEAAHXZ(static_cast<CPropertySheet*>(pThis));
-}
-// Symbol: ?PreTranslateMessage@CMFCColorPropertySheet@@MEAAHPEAUtagMSG@@@Z
-extern "C" int MS_ABI impl__PreTranslateMessage_CMFCColorPropertySheet__MEAAHPEAUtagMSG___Z(
-    void* pThis, MSG* pMsg) {
-    return impl__PreTranslateMessage_CPropertySheet__UEAAHPEAUtagMSG___Z(static_cast<CPropertySheet*>(pThis), pMsg);
-}
-// Symbol: ?LoadAcceleratorTable@CMFCColorPropertySheet@@QEAAXI@Z
-// Retail mfc140u RVA 0x2eb30 returns immediately for ID 0. Otherwise it passes
-// the low WORD as an integer-resource name to USER32!LoadAcceleratorsW, using
-// AfxGetModuleState()->+0x10 as HINSTANCE, then stores the HACCEL at this+0x190.
-extern "C" void MS_ABI impl__LoadAcceleratorTable_CMFCColorPropertySheet__QEAAXI_Z(
-    void* pThis, unsigned int nID) {
-    if (nID == 0) {
-        return;
-    }
 
-    const WORD resourceId = static_cast<WORD>(nID);
-    auto* moduleState = impl__AfxGetModuleState__YAPEAVAFX_MODULE_STATE__XZ();
-    const auto* stateLayout = reinterpret_cast<const S_AfxModuleStateInstanceHandleLayout*>(moduleState);
-    auto* sheet = static_cast<S_CMFCColorPropertySheetLoadAcceleratorLayout*>(pThis);
-    sheet->m_hAccelTable = ::LoadAcceleratorsW(
-        stateLayout->m_hCurrentInstanceHandle, MAKEINTRESOURCEW(resourceId));
-}
-// Symbol: ?OnNotify@CMFCColorPropertySheet@@MEAAH_K_JPEA_J@Z
-extern "C" int MS_ABI impl__OnNotify_CMFCColorPropertySheet__MEAAH_K_JPEA_J_Z(
-    void* pThis, WPARAM wParam, LPARAM lParam, LRESULT* pResult) {
-    auto* pSheet = static_cast<CPropertySheet*>(pThis);
-    if (!pSheet) {
-        if (pResult) {
-            *pResult = 0;
+BOOL CMFCColorPropertySheet::CreatePages(CWnd* parent, const CRect& bounds) {
+    if (!parent || GetPageCount() != 2) return FALSE;
+    PROPSHEETPAGEW pages[2]{};
+    for (int i = 0; i < 2; ++i) {
+        auto& p = pages[i];
+        p.dwSize = sizeof(p);
+        p.dwFlags = PSP_USETITLE;
+        p.hInstance = AfxGetResourceHandle();
+        p.pszTitle = i == 0 ? L"Standard" : L"Custom";
+        p.pszTemplate = GetPage(i)->m_lpszTemplateName;
+        if (!::FindResourceW(p.hInstance, p.pszTemplate, RT_DIALOG)) {
+            p.dwFlags |= PSP_DLGINDIRECT;
+            p.pResource = i == 0 ? StandardTemplate() : CustomTemplate();
         }
+        p.lParam = reinterpret_cast<LPARAM>(GetPage(i));
+        p.pfnDlgProc = PageProc;
+    }
+    PROPSHEETHEADERW header{};
+    header.dwSize = sizeof(header);
+    header.dwFlags = PSH_PROPSHEETPAGE | PSH_MODELESS | PSH_NOAPPLYNOW | PSH_NOCONTEXTHELP;
+    header.hwndParent = parent->m_hWnd;
+    header.hInstance = AfxGetInstanceHandle();
+    header.nPages = 2;
+    header.ppsp = pages;
+    HWND hwnd = reinterpret_cast<HWND>(::PropertySheetW(&header));
+    if (!::IsWindow(hwnd)) return FALSE;
+    ::ShowWindow(hwnd, SW_HIDE);
+    ::SetWindowLongPtrW(hwnd, GWL_STYLE, WS_CHILD | WS_CLIPSIBLINGS | WS_CLIPCHILDREN);
+    ::SetWindowLongPtrW(hwnd, GWL_EXSTYLE, WS_EX_CONTROLPARENT);
+    ::SetParent(hwnd, parent->m_hWnd);
+    ::SetWindowPos(hwnd, nullptr, bounds.left, bounds.top, bounds.Width(), bounds.Height(),
+                   SWP_NOZORDER | SWP_NOACTIVATE | SWP_FRAMECHANGED);
+    if (!SubclassWindow(hwnd)) {
+        ::DestroyWindow(hwnd);
         return FALSE;
     }
-    return pSheet->OnNotify(wParam, lParam, pResult);
+    OnInitDialog();
+    ::ShowWindow(hwnd, SW_SHOWNOACTIVATE);
+    return TRUE;
+}
+
+BOOL CMFCColorPropertySheet::OnInitDialog() {
+    BOOL result = CPropertySheet::OnInitDialog();
+    if (m_hWnd) {
+        for (int id : {IDOK, IDCANCEL, IDHELP}) {
+            if (HWND button = ::GetDlgItem(m_hWnd, id)) ::ShowWindow(button, SW_HIDE);
+        }
+        ResizeControl();
+    }
+    return result;
+}
+
+BOOL CMFCColorPropertySheet::OnNotify(WPARAM wp, LPARAM lp, LRESULT* result) {
+    if (lp && reinterpret_cast<NMHDR*>(lp)->code == TCN_SELCHANGE) ResizeControl();
+    return CWnd::OnNotify(wp, lp, result);
+}
+
+BOOL CMFCColorPropertySheet::PreTranslateMessage(MSG* message) {
+    if (message && m_hAccelTable && m_hWnd && ::TranslateAcceleratorW(m_hWnd, m_hAccelTable, message))
+        return TRUE;
+    return impl__PreTranslateMessage_CPropertySheet__UEAAHPEAUtagMSG___Z(this, message);
+}
+
+void CMFCColorPropertySheet::LoadAcceleratorTable(UINT id) {
+    if (id) m_hAccelTable = ::LoadAcceleratorsW(AfxGetInstanceHandle(), MAKEINTRESOURCEW(id));
+}
+
+void CMFCColorPropertySheet::ResizeControl() {
+    RECT rect{};
+    if (!m_hWnd || !::GetClientRect(m_hWnd, &rect)) return;
+    if (HWND tab = PropSheet_GetTabControl(m_hWnd)) {
+        ::MoveWindow(tab, 0, 0, rect.right, rect.bottom, TRUE);
+        TabCtrl_AdjustRect(tab, FALSE, &rect);
+    }
+    for (int i = 0; i < GetPageCount(); ++i) {
+        auto* page = GetPage(i);
+        if (page && page->m_hWnd)
+            ::MoveWindow(page->m_hWnd, rect.left, rect.top, rect.right - rect.left, rect.bottom - rect.top, TRUE);
+    }
+}
+
+void CMFCColorPropertySheet::OnSize(UINT, int, int) {
+    impl__Default_CWnd__IEAA_JXZ(this);
+    ResizeControl();
+}
+
+void CMFCColorPropertySheet::PostNcDestroy() {
+    if (m_bModeless) delete this;
+}
+
+// SDK export adapters
+// Symbol: ??1CMFCColorPropertySheet@@UEAA@XZ
+extern "C" void MS_ABI impl___1CMFCColorPropertySheet__UEAA_XZ(CMFCColorPropertySheet* self) {
+    self->CMFCColorPropertySheet::~CMFCColorPropertySheet();
+}
+// Symbol: ??0CMFCColorPropertySheet@@QEAA@IPEAVCWnd@@I@Z
+extern "C" CMFCColorPropertySheet* MS_ABI impl___0CMFCColorPropertySheet__QEAA_IPEAVCWnd__I_Z(
+    CMFCColorPropertySheet* self, UINT id, CWnd* parent, UINT selected) {
+    return new (self) CMFCColorPropertySheet(id, parent, selected);
+}
+// Symbol: ??0CMFCColorPropertySheet@@QEAA@PEB_WPEAVCWnd@@I@Z
+extern "C" CMFCColorPropertySheet* MS_ABI impl___0CMFCColorPropertySheet__QEAA_PEB_WPEAVCWnd__I_Z(
+    CMFCColorPropertySheet* self, const wchar_t* id, CWnd* parent, UINT selected) {
+    return new (self) CMFCColorPropertySheet(id, parent, selected);
+}
+// Symbol: ?OnNotify@CMFCColorPropertySheet@@MEAAH_K_JPEA_J@Z
+extern "C" BOOL MS_ABI impl__OnNotify_CMFCColorPropertySheet__MEAAH_K_JPEA_J_Z(
+    CMFCColorPropertySheet* self, WPARAM wp, LPARAM lp, LRESULT* result) {
+    return self->CMFCColorPropertySheet::OnNotify(wp, lp, result);
+}
+// Symbol: ?PreTranslateMessage@CMFCColorPropertySheet@@MEAAHPEAUtagMSG@@@Z
+extern "C" BOOL MS_ABI impl__PreTranslateMessage_CMFCColorPropertySheet__MEAAHPEAUtagMSG___Z(
+    CMFCColorPropertySheet* self, MSG* message) {
+    return self->CMFCColorPropertySheet::PreTranslateMessage(message);
+}
+// Symbol: ?OnInitDialog@CMFCColorPropertySheet@@UEAAHXZ
+extern "C" BOOL MS_ABI impl__OnInitDialog_CMFCColorPropertySheet__UEAAHXZ(CMFCColorPropertySheet* self) {
+    return self->CMFCColorPropertySheet::OnInitDialog();
+}
+// Symbol: ?PostNcDestroy@CMFCColorPropertySheet@@MEAAXXZ
+extern "C" void MS_ABI impl__PostNcDestroy_CMFCColorPropertySheet__MEAAXXZ(CMFCColorPropertySheet* self) {
+    self->CMFCColorPropertySheet::PostNcDestroy();
 }
 // Symbol: ?OnSize@CMFCColorPropertySheet@@IEAAXIHH@Z
 extern "C" void MS_ABI impl__OnSize_CMFCColorPropertySheet__IEAAXIHH_Z(
-    void* pThis, unsigned int nType, int cx, int cy) {
-    if (auto* pWnd = static_cast<CWnd*>(pThis)) {
-        pWnd->Invalidate();
-        (void)nType;
-        (void)cx;
-        (void)cy;
-    }
+    CMFCColorPropertySheet* self, UINT type, int width, int height) {
+    self->CMFCColorPropertySheet::OnSize(type, width, height);
 }
-// Symbol: ?PostNcDestroy@CMFCColorPropertySheet@@MEAAXXZ
-extern "C" void MS_ABI impl__PostNcDestroy_CMFCColorPropertySheet__MEAAXXZ(void* pThis) {
-    if (auto* pWnd = static_cast<CWnd*>(pThis)) {
-        pWnd->PostNcDestroy();
-    }
+// Symbol: ?LoadAcceleratorTable@CMFCColorPropertySheet@@QEAAXI@Z
+extern "C" void MS_ABI impl__LoadAcceleratorTable_CMFCColorPropertySheet__QEAAXI_Z(
+    CMFCColorPropertySheet* self, UINT id) {
+    self->CMFCColorPropertySheet::LoadAcceleratorTable(id);
 }
 // Symbol: ?ResizeControl@CMFCColorPropertySheet@@IEAAXXZ
-extern "C" void MS_ABI impl__ResizeControl_CMFCColorPropertySheet__IEAAXXZ(void* pThis) {
-    if (auto* pWnd = static_cast<CWnd*>(pThis)) {
-        pWnd->Invalidate();
-        pWnd->UpdateWindow();
-    }
+extern "C" void MS_ABI impl__ResizeControl_CMFCColorPropertySheet__IEAAXXZ(CMFCColorPropertySheet* self) {
+    self->CMFCColorPropertySheet::ResizeControl();
 }

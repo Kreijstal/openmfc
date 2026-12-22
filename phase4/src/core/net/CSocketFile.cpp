@@ -4,8 +4,6 @@
 #define OPENMFC_APPCORE_IMPL
 
 #include "detail/SockcoreSupport.h"
-extern "C" void MS_ABI impl__AfxThrowNotSupportedException__YAXXZ();
-extern "C" void MS_ABI impl__AfxThrowFileException__YAXHJPEB_W_Z(int,long,const wchar_t*);
 
 // Symbol: ??0CSocketFile@@QEAA@PEAVCSocket@@H@Z
 extern "C" void* MS_ABI impl___0CSocketFile__QEAA_PEAVCSocket__H_Z(
@@ -73,55 +71,54 @@ extern "C" CRuntimeClass* MS_ABI impl__GetRuntimeClass_CSocketFile__UEBAPEAUCRun
 extern "C" CRuntimeClass* MS_ABI impl__GetThisClass_CSocketFile__SAPEAUCRuntimeClass__XZ() {
     return CSocketFile::GetThisClass();
 }
+static_assert(sizeof(CSocketFile) == 56 && offsetof(CSocketFile, m_pSocket) == 40);
 CRuntimeClass CSocketFile::classCSocketFile = {
-    "CSocketFile",
-    sizeof(CSocketFile),
-    0xFFFF,
-    nullptr,
-    CFile::GetThisClass,
-    nullptr,
-    nullptr
+    "CSocketFile", sizeof(CSocketFile), 0xFFFF, nullptr,
+    &CFile::GetThisClass, nullptr, nullptr
 };
-CSocketFile::CSocketFile(CSocket* pSocket, int bArchiveCompatible)
-    : CFile(), m_pSocket(pSocket), m_bArchiveCompatible(bArchiveCompatible)
-{
-    OpenMFC_InstallRetailVft_CSocketFile(this);
-    if (!pSocket) AfxThrowInvalidArgException();
-}
-CSocketFile::~CSocketFile() {
-}
-UINT CSocketFile::Read(void* buffer,UINT count) {
-    // Retail 0x272e20 uses one receive for archive-compatible streams, a fill loop otherwise.
-    if (!m_pSocket || !buffer) AfxThrowInvalidArgException();
-    if (m_bArchiveCompatible) {
-        int result=m_pSocket->Receive(buffer,static_cast<int>(count),0);
-        if (result==SOCKET_ERROR) impl__AfxThrowFileException__YAXHJPEB_W_Z(1,::WSAGetLastError(),nullptr);
-        return result;
+CSocketFile::CSocketFile(CSocket* socket, int archiveCompatible)
+    : m_pSocket(socket), m_bArchiveCompatible(archiveCompatible) {}
+CSocketFile::~CSocketFile() = default;
+
+UINT CSocketFile::Read(void* data, UINT count) {
+    if (!m_pSocket || !data) AfxThrowInvalidArgException();
+    UINT total = 0;
+    while (total < count) {
+        UINT remaining = count - total;
+        int n = m_pSocket->Receive(static_cast<char*>(data) + total,
+            remaining > INT_MAX ? INT_MAX : static_cast<int>(remaining));
+        if (n == SOCKET_ERROR) AfxThrowFileException(CFileException::genericException, WSAGetLastError());
+        if (!n) break;
+        total += n;
+        if (m_bArchiveCompatible) break;
     }
-    int left=static_cast<int>(count);auto* data=static_cast<char*>(buffer);
-    while (left>0) {
-        int result=m_pSocket->Receive(data,left,0);
-        if (result==SOCKET_ERROR) impl__AfxThrowFileException__YAXHJPEB_W_Z(1,::WSAGetLastError(),nullptr);
-        if (!result) break;
-        left-=result;data+=result;
+    return total;
+}
+
+void CSocketFile::Write(const void* data, UINT count) {
+    if (!m_pSocket || !data) AfxThrowInvalidArgException();
+    UINT total = 0;
+    while (total < count) {
+        UINT remaining = count - total;
+        int n = m_pSocket->Send(static_cast<const char*>(data) + total,
+            remaining > INT_MAX ? INT_MAX : static_cast<int>(remaining));
+        if (n <= 0) AfxThrowFileException(CFileException::genericException,
+                                         n ? WSAGetLastError() : WSAECONNRESET);
+        total += n;
     }
-    return count-left;
 }
-void CSocketFile::Write(const void* buffer,UINT count) {
-    if (!m_pSocket || !buffer) AfxThrowInvalidArgException();
-    if (m_pSocket->Send(buffer,static_cast<int>(count),0)==SOCKET_ERROR) impl__AfxThrowFileException__YAXHJPEB_W_Z(1,::WSAGetLastError(),nullptr);
-}
-// Retail 0x242b10 detaches without closing the caller-owned socket.
-void CSocketFile::Close() { m_pSocket=nullptr; }
-ULONGLONG CSocketFile::Seek(LONGLONG offset,UINT from) { (void)offset;(void)from;return 0; } // retail 0x71e0
-void CSocketFile::Flush() {} // retail 0x27d0
-// The unsupported operations share retail 0x22b370.
-void CSocketFile::Abort() { impl__AfxThrowNotSupportedException__YAXXZ(); }
-ULONGLONG CSocketFile::GetLength() const { impl__AfxThrowNotSupportedException__YAXXZ(); return 0; }
-ULONGLONG CSocketFile::GetPosition() const { impl__AfxThrowNotSupportedException__YAXXZ(); return 0; }
-void CSocketFile::SetLength(ULONGLONG length) { (void)length;impl__AfxThrowNotSupportedException__YAXXZ(); }
-CFile* CSocketFile::Duplicate() const { impl__AfxThrowNotSupportedException__YAXXZ(); return nullptr; }
-UINT CSocketFile::GetBufferPtr(UINT command,UINT count,void** start,void** end) { (void)command;(void)count;(void)start;(void)end;return CFile::bufferBlocking; } // retail 0xf3790
-void CSocketFile::LockRange(ULONGLONG pos,ULONGLONG count) { (void)pos;(void)count;impl__AfxThrowNotSupportedException__YAXXZ(); }
-void CSocketFile::UnlockRange(ULONGLONG pos,ULONGLONG count) { (void)pos;(void)count;impl__AfxThrowNotSupportedException__YAXXZ(); }
-int CSocketFile::Open(const wchar_t* name,UINT flags,CFileException* error) { (void)name;(void)flags;(void)error;impl__AfxThrowNotSupportedException__YAXXZ(); return FALSE; }
+
+// The socket belongs to the caller. CSocketFile maintains no flushable buffer.
+void CSocketFile::Close() { m_pSocket = nullptr; }
+void CSocketFile::Flush() {}
+UINT CSocketFile::GetBufferPtr(UINT, UINT, void**, void**) { return CFile::bufferBlocking; }
+ULONGLONG CSocketFile::Seek(LONGLONG, UINT) { return 0; }
+
+void CSocketFile::Abort() { AfxThrowNotSupportedException(); }
+void CSocketFile::SetLength(ULONGLONG) { AfxThrowNotSupportedException(); }
+void CSocketFile::LockRange(ULONGLONG, ULONGLONG) { AfxThrowNotSupportedException(); }
+void CSocketFile::UnlockRange(ULONGLONG, ULONGLONG) { AfxThrowNotSupportedException(); }
+ULONGLONG CSocketFile::GetLength() const { AfxThrowNotSupportedException(); return 0; }
+ULONGLONG CSocketFile::GetPosition() const { AfxThrowNotSupportedException(); return 0; }
+CFile* CSocketFile::Duplicate() const { AfxThrowNotSupportedException(); return nullptr; }
+int CSocketFile::Open(const wchar_t*, UINT, CFileException*) { AfxThrowNotSupportedException(); return FALSE; }

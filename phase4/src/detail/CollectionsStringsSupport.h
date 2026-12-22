@@ -24,7 +24,9 @@ using namespace openmfc::detail::collectionsstrings;
 #endif
 
 namespace openmfc { namespace detail { namespace collectionsstrings {
-
+struct TagManagerState {
+    std::wstring buffer;
+};
 } } }
 
 namespace openmfc { namespace detail { namespace collectionsstrings {
@@ -53,10 +55,18 @@ struct MenuTearOffState {
 } } }
 
 namespace openmfc { namespace detail { namespace collectionsstrings {
-
+struct ControlRendererInfoState {
+    std::wstring resourceId;
+    unsigned int resourceNumericId = 0;
+    unsigned long transparentColor = CLR_INVALID;
+    CRect image;
+    CRect corners;
+    CRect sides;
+    CRect interior;
+    bool hasImage = false;
+    bool preMultiplyCheck = true;
+};
 } } }
-
-
 
 namespace openmfc { namespace detail { namespace collectionsstrings {
 struct ToolTipInfoState {
@@ -70,24 +80,7 @@ struct ToolTipInfoState {
 };
 } } }
 
-namespace openmfc { namespace detail { namespace collectionsstrings {
-struct SettingsValue {
-    enum Kind { String, Dword, Binary, Rect, ObjectPtr } kind = String;
-    CString stringValue;
-    unsigned long dwordValue = 0;
-    std::vector<unsigned char> binaryValue;
-    CRect rectValue;
-    void* objectValue = nullptr;
-};
-} } }
 
-namespace openmfc { namespace detail { namespace collectionsstrings {
-struct SettingsStoreState {
-    std::wstring path;
-    bool open = false;
-    bool readOnly = false;
-};
-} } }
 
 namespace openmfc { namespace detail { namespace collectionsstrings {
 struct TabViewEntry {
@@ -124,10 +117,10 @@ struct PictureHolderState {
 } } }
 
 namespace openmfc { namespace detail { namespace collectionsstrings {
-
+extern std::mutex g_tagManagerMutex;
 } } }
 namespace openmfc { namespace detail { namespace collectionsstrings {
-
+extern std::map<void*, TagManagerState> g_tagManagerStates;
 } } }
 namespace openmfc { namespace detail { namespace collectionsstrings {
 extern std::map<void*, DialogTemplateState> g_dialogTemplateStates;
@@ -142,19 +135,7 @@ namespace openmfc { namespace detail { namespace collectionsstrings {
 extern std::map<void*, MenuTearOffState> g_menuTearOffStates;
 } } }
 namespace openmfc { namespace detail { namespace collectionsstrings {
-
-} } }
-namespace openmfc { namespace detail { namespace collectionsstrings {
-
-} } }
-namespace openmfc { namespace detail { namespace collectionsstrings {
 extern std::map<void*, ToolTipInfoState> g_toolTipInfoStates;
-} } }
-namespace openmfc { namespace detail { namespace collectionsstrings {
-extern std::map<void*, SettingsStoreState> g_settingsStoreStates;
-} } }
-namespace openmfc { namespace detail { namespace collectionsstrings {
-extern std::map<std::wstring, std::map<std::wstring, SettingsValue>> g_settingsStoreValues;
 } } }
 namespace openmfc { namespace detail { namespace collectionsstrings {
 extern std::map<void*, TabViewState> g_tabViewStates;
@@ -198,13 +179,7 @@ namespace openmfc { namespace detail { namespace collectionsstrings {
 bool ParseBoolText(const wchar_t* text, int* value);
 } } }
 
-namespace openmfc { namespace detail { namespace collectionsstrings {
-std::wstring NormalizeSettingPath(const std::wstring& base, const wchar_t* child = nullptr);
-} } }
 
-namespace openmfc { namespace detail { namespace collectionsstrings {
-std::map<std::wstring, SettingsValue>& CurrentSettingsValues(void* self);
-} } }
 
 namespace openmfc { namespace detail { namespace collectionsstrings {
 bool ParseKeyValueList(const wchar_t* text, std::map<std::wstring, std::wstring>* values, std::vector<std::wstring>* positional = nullptr);
@@ -215,6 +190,7 @@ bool ParseRectText(const std::map<std::wstring, std::wstring>& values, const wch
 } } }
 
 namespace openmfc { namespace detail { namespace collectionsstrings {
+bool ParseControlRendererInfoText(const wchar_t* text, ControlRendererInfoState* info);
 } } }
 
 namespace openmfc { namespace detail { namespace collectionsstrings {
@@ -258,7 +234,7 @@ bool ReadFileToWideString(const wchar_t* path, std::wstring* output);
 } } }
 
 namespace openmfc { namespace detail { namespace collectionsstrings {
-bool ResourceToWideString(HRSRC resource, std::wstring* output, HMODULE module = nullptr);
+bool ResourceToWideString(HRSRC resource, std::wstring* output);
 } } }
 
 bool ReadDialogFont(const DLGTEMPLATE* tmpl, CString* fontName, unsigned short* fontSize);
@@ -284,14 +260,6 @@ const wchar_t* SkipDialogString(const wchar_t* cur);
 } } }
 
 bool ReadDialogFont(const DLGTEMPLATE* tmpl, CString* fontName, unsigned short* fontSize);
-
-namespace openmfc { namespace detail { namespace collectionsstrings {
-std::wstring MakeWindowClassName(const wchar_t* requested);
-} } }
-
-namespace openmfc { namespace detail { namespace collectionsstrings {
-bool ExtractTaggedText(CString* buffer, const wchar_t* beginTag, const wchar_t* endTag);
-} } }
 
 namespace openmfc { namespace detail { namespace collectionsstrings {
 const wchar_t* DocumentTitleOrPathName(CDocument* doc);

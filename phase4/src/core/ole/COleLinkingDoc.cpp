@@ -1,8 +1,83 @@
-#include "detail/OleDialogAbi.h"
-// COleLinkingDoc: retail members in afxole.h (sizeof 0x230).
+// COleLinkingDoc — OpenMFC implementation.
+// Sources: olecore.cpp
+//
+// The retail-dependent behavior below was checked against the retail
+// disassembly. OpenMFC layout and
+// infrastructure gaps require adaptations; each such deviation is called out
+// at the affected body, so this is not a byte-for-byte transcription.  The
+// disassembler reads
+// mfc140.dll, the ANSI twin of the mfc140u.dll this project reimplements.
+// Control flow, member offsets and constants agree between the two images for
+// every function in this file, but code that handles TCHAR strings does NOT
+// match byte for byte: OnSaveDocument compares with _mbscmp in mfc140 and
+// wcscmp in mfc140u, the GetCurFile string duplicator converts with
+// MultiByteToWideChar in mfc140 and copies with wcslen/memcpy in mfc140u, and
+// ParseDisplayName's _ismbblead pairs exist only in mfc140.  Those were checked
+// against mfc140u and are called out where they occur.  Unless a comment says
+// "(mfc140u)", every RVA quoted in this file is an *mfc140* RVA and is NOT an
+// mfc140u address.  Each RVA named is a function ENTRY unless the comment says
+// otherwise.
+//
+// Retail COleLinkingDoc layout, read out of ??0COleLinkingDoc@@QEAA@XZ
+// (mfc140 0x25cc00) and cross-checked against the real
+// .../atlmfc/include/afxole.h:1081 declaration on this host.  sizeof == 0x230:
+//   +0x1e8 COleObjectFactory* m_pFactory           ctor stores 0 (0x25cc5f)
+//   +0x1f0 BOOL               m_bDeferErrors       ctor stores 0 (0x25cc6c)
+//   +0x1f8 CException*        m_pLastException     ctor stores 0 (0x25cc72)
+//   +0x200 DWORD              m_dwRegister         ctor stores 0 (0x25cc59)
+//   +0x208 LPMONIKER          m_lpMonikerROT       ctor stores 0 (0x25cc79)
+//   +0x210 CString            m_strMoniker         ctor stores the nil string
+//   +0x218 BOOL               m_bVisibleLock       ctor stores 0 (0x25cc66)
+//   +0x220 XPersistFile       m_xPersistFile       vftable .rdata 0x32e350
+//   +0x228 XOleItemContainer  m_xOleItemContainer  vftable .rdata 0x32e300
+// The two nested-part offsets are also the METHOD_PROLOGUE_EX this-adjustments
+// the interface methods open with: `lea -0x220(%rcx),%rbx` in
+// XPersistFile::IsDirty (0x25d670) and `lea -0x228(%rcx),%rsi` in
+// XOleItemContainer::GetObject (0x25dcb0).
+//
+// Inherited RETAIL offsets the transcriptions below refer to (OpenMFC's own
+// CDocument/CCmdTarget are laid out differently, so the code itself goes
+// through OpenMFC's members and thunks, never these numbers), read out of
+// ??0CDocument@@QEAA@XZ (0x218ea0) and ??0COleDocument@@QEAA@XZ (0x252f50):
+//   CCmdTarget  +0x08 m_dwRef (the `lock incl 0x8(%rcx)` in OnCloseDocument and
+//               UpdateVisibleLock), +0x38 m_pModuleState (what every nested
+//               METHOD_PROLOGUE_EX hands to AFX_MAINTAIN_STATE2 at 0x133df0)
+//   CDocument   +0x40 m_strTitle, +0x48 m_strPathName, +0x50 m_pDocTemplate,
+//               +0x94 m_bFinalRelease, +0x120 m_bAutoDelete, +0x124 m_bEmbedded,
+//               +0x128 m_bGetThumbnailMode, +0x12c m_bPreviewHandlerMode,
+//               +0x130 m_bSearchMode
+//   COleDocument +0x1c8 m_lpRootStg, +0x1d4 m_bRemember
+// CDocument::IsSearchAndOrganizeHandler (0x21b2d0) is exactly
+// "m_bPreviewHandlerMode || m_bSearchMode || m_bGetThumbnailMode", which is the
+// three-way test several of the bodies below open with; OpenMFC has that
+// predicate as impl__IsSearchAndOrganizeHandler_CDocument__QEBAHXZ, so the test
+// is written through it rather than by re-reading three flags OpenMFC's
+// CDocument does not declare.
+//
+// The state overlay preserves the existing OpenMFC member order:
+//     m_lpMoniker   <-> retail m_lpMonikerROT
+//     m_bRegistered <-> "m_dwRegister != 0"  (retail has no such BOOL)
+//     m_linkingState holds S_COleLinkingDocExtra
+// The COM parts follow the overlay at +0x220 and +0x228.
+//
+// DEVIATION, stated once for the whole file: OpenMFC's COleLinkingDoc declares
+// none of Register/LockExternal/UpdateVisibleLock/OnShowViews/OnNewDocument/
+// OnOpenDocument/OnSaveDocument/OnCloseDocument/OnFindEmbeddedItem/
+// OnGetLinkedItem/SaveToStorage/ReportSaveLoadException/EndDeferErrors as C++
+// members, so where retail makes a virtual call in the bodies below -- vftable
+// bytes 0x108 OnOpenDocument and 0x110 OnSaveDocument (XPersistFile::Load/
+// Save), 0x290 OnGetLinkedItem and 0x298 OnFindEmbeddedItem (the
+// XOleItemContainer methods), all slots of the COleLinkingDoc vftable at
+// .rdata 0x32e3a0 -- this file calls the sibling impl__ thunk directly, and it
+// does the same for 0xc0 COleDocument::SetPathName and 0xd0 IsModified.  A
+// COleServerDoc (or client) override is therefore NOT picked up at those sites.
+// The one exception is RegisterIfServerAttached (0x2a0), which OpenMFC does
+// declare virtual, so those call sites are real virtual calls.
+
 #define OPENMFC_APPCORE_IMPL
 
 #include "detail/OlecoreSupport.h"
+#include "detail/CommandLineInfo.h"
 #include "detail/CCmdTargetVirtualsSupport.h"
 
 //=============================================================================
@@ -34,8 +109,6 @@ extern "C" void MS_ABI impl__SetPathName_COleDocument__UEAAXPEB_WH_Z(COleDocumen
 extern "C" void MS_ABI impl__GetItemName_COleClientItem__QEBAXPEA_W_Z(const COleClientItem*, wchar_t*);
 // core/exceptions/COleException.cpp
 extern "C" long MS_ABI impl__Process_COleException__SAJPEBVCException___Z(const CException* pAnyException);
-// featurepack/CMFC_misc_stubs.cpp  (both write/read detail::olecore::g_bOleUserCtrl,
-// which is OpenMFC's stand-in for retail's AFX_MODULE_STATE +0x64)
 extern "C" void MS_ABI impl__AfxOleSetUserCtrl__YAXH_Z(int bUserCtrl);
 extern "C" int MS_ABI impl__AfxOleGetUserCtrl__YAHXZ();
 
@@ -54,9 +127,50 @@ extern "C" long MS_ABI impl__GetObjectW_XOleItemContainer_COleLinkingDoc__UEAAJP
 
 namespace {
 
-using S_COleLinkingDocExtra=COleLinkingDoc;
-S_COleLinkingDocExtra* Extra(const COleLinkingDoc* doc) { return const_cast<COleLinkingDoc*>(doc); }
-void SetMonikerPath(COleLinkingDoc* doc,const wchar_t* path) { doc->m_strMoniker=path?path:L""; }
+//-----------------------------------------------------------------------------
+// The retail members OpenMFC's COleLinkingDoc declaration is missing.
+//
+// The class zero-initializes these 0x28 bytes at COleLinkingDoc+0x1f8.
+//
+// Field placement differs from retail's -- it has to, because OpenMFC's two
+// declared members (m_bRegistered at 0x1e8, m_lpMoniker at 0x1f0) sit on top of
+// retail's m_pFactory and m_bDeferErrors -- so the retail offset each field
+// stands in for is named next to it.  Nothing outside this file reads these
+// bytes, and no offset already asserted anywhere in the tree is touched.
+//-----------------------------------------------------------------------------
+struct S_COleLinkingDocExtra {
+    COleObjectFactory* pFactory;   // doc+0x1f8   (retail m_pFactory,       +0x1e8)
+    DWORD dwRegister;              // doc+0x200   (retail m_dwRegister,     +0x200)
+    BOOL  bVisibleLock;            // doc+0x204   (retail m_bVisibleLock,   +0x218)
+    int   nDeferErrors;            // doc+0x208   (retail m_bDeferErrors,   +0x1f0)
+    long  scDeferred;              // doc+0x20c   (see ReportSaveLoadException)
+    int   bHaveDeferred;           // doc+0x210   (retail m_pLastException != NULL)
+    int   reserved;                // doc+0x214
+    wchar_t* pszMoniker;           // doc+0x218   (retail m_strMoniker,     +0x210)
+};
+
+const size_t kExtraOffset = 0x1f8;
+static_assert(sizeof(COleLinkingDoc) == 0x230, "COleLinkingDoc must stay 560 bytes (retail sizeof)");
+static_assert(offsetof(COleLinkingDoc, m_bRegistered) == 0x1e8,
+              "COleDocument must still end at 0x1e8, where retail starts COleLinkingDoc");
+static_assert(offsetof(COleLinkingDoc, m_lpMoniker) == 0x1f0, "m_lpMoniker moved");
+static_assert(sizeof(S_COleLinkingDocExtra) == 0x28,
+              "the overlay must stop at doc+0x220, where the nested parts belong");
+
+S_COleLinkingDocExtra* Extra(const COleLinkingDoc* p) {
+    return reinterpret_cast<S_COleLinkingDocExtra*>(
+        const_cast<char*>(reinterpret_cast<const char*>(p)) + kExtraOffset);
+}
+
+// Assign to / clear the stand-in for retail's m_strMoniker.  malloc/free rather
+// than new[]/CString so the overlay stays a plain POD sitting in the padding.
+void SetMonikerPath(S_COleLinkingDocExtra* x, const wchar_t* psz) {
+    if (x->pszMoniker != nullptr) { ::free(x->pszMoniker); x->pszMoniker = nullptr; }
+    if (psz == nullptr || *psz == L'\0') return;
+    const size_t cch = ::wcslen(psz) + 1;
+    x->pszMoniker = static_cast<wchar_t*>(::malloc(cch * sizeof(wchar_t)));
+    if (x->pszMoniker != nullptr) ::memcpy(x->pszMoniker, psz, cch * sizeof(wchar_t));
+}
 
 constexpr auto kXPersistFileOffset = offsetof(COleLinkingDoc, m_xPersistFile);
 constexpr auto kXOleItemContainerOffset = offsetof(COleLinkingDoc, m_xOleItemContainer);
@@ -123,10 +237,7 @@ bool IsItemDelimiter(wchar_t ch) {
 // and m_bVisibleLock. OpenMFC preserves its private state overlay and constructs
 // the two interface parts at the same offsets.
 COleLinkingDoc::COleLinkingDoc()
-    : m_pFactory(nullptr), m_bDeferErrors(FALSE), m_pLastException(nullptr),
-      m_dwRegister(0), m_lpMonikerROT(nullptr), m_bVisibleLock(FALSE) {
-    openmfc::ole_dialog_abi::Install(this,g_retailVft_COleLinkingDoc);
-}
+    : m_bRegistered(FALSE), m_lpMoniker(nullptr) {}
 
 // ??1COleLinkingDoc@@UEAA@XZ -- retail 0x25cce0:
 //     CDocument::DisconnectViews();          // 0x219200, via 0x25cd0d
@@ -141,7 +252,6 @@ COleLinkingDoc::COleLinkingDoc()
 // after Revoke/ExternalDisconnect instead of before them.  (Calling it here
 // too would be harmless -- the second pass finds an empty list.)
 COleLinkingDoc::~COleLinkingDoc() {
-    openmfc::ole_dialog_abi::Install(this,g_retailVft_COleLinkingDoc);
     Revoke();
     impl__ExternalDisconnect_CCmdTarget__QEAAXXZ(this);
     SetMonikerPath(Extra(this), nullptr);
@@ -165,9 +275,9 @@ COleLinkingDoc::~COleLinkingDoc() {
 // contract, so it is corrected.
 LPMONIKER COleLinkingDoc::GetMoniker(OLEGETMONIKER nAssign) {
     S_COleLinkingDocExtra* x = Extra(this);
-    if (x->m_strMoniker.IsEmpty()) return COleDocument::GetMoniker(nAssign);
+    if (!x->pszMoniker) return COleDocument::GetMoniker(nAssign);
     LPMONIKER pmk = nullptr;
-    ::CreateFileMoniker(x->m_strMoniker.GetString(), &pmk);
+    ::CreateFileMoniker(x->pszMoniker, &pmk);
     return pmk;
 }
 
@@ -222,21 +332,22 @@ BOOL COleLinkingDoc::RegisterIfServerAttached(const wchar_t* lpszFileName, BOOL 
 // Retail has no m_bRegistered; OpenMFC's stands in for "m_dwRegister != 0".
 void COleLinkingDoc::Revoke() {
     S_COleLinkingDocExtra* x = Extra(this);
-    if (x->m_dwRegister != 0) {
+    if (x->dwRegister != 0) {
         LPRUNNINGOBJECTTABLE pROT = nullptr;
         if (SUCCEEDED(::GetRunningObjectTable(0, &pROT)) && pROT != nullptr) {
-            pROT->Revoke(x->m_dwRegister);
+            pROT->Revoke(x->dwRegister);
             pROT->Release();
         }
-        x->m_dwRegister = 0;
+        x->dwRegister = 0;
     }
     ReleaseAndClear(m_lpMoniker);
     SetMonikerPath(x, nullptr);
+    m_bRegistered = FALSE;
 }
 
 // OpenMFC-only accessor; retail tests m_dwRegister directly.
 BOOL COleLinkingDoc::IsRegistered() const {
-    return m_dwRegister != 0;
+    return m_bRegistered;
 }
 
 // OnShowDocument is an OpenMFC-only entry point (retail COleLinkingDoc has no
@@ -260,15 +371,22 @@ void COleLinkingDoc::OnShowDocument(BOOL bShow) {
 //         m_pLastException = NULL;                         // 0x25d5a2
 //     }
 //     return sc;
+// DEVIATION: the deferred CException* itself is not kept.  CException::
+// m_bAutoDelete is protected in OpenMFC's declaration, so the ownership
+// transfer retail performs (ReportSaveLoadException decrements it, this
+// function increments it back and Deletes) cannot be reproduced, and holding a
+// raw pointer the thrower may already have Deleted would dangle.  What is kept
+// instead is the SCODE COleException::Process would have produced, computed at
+// the moment the exception was reported -- so the value this function returns
+// matches retail even though the object is not carried across.
 extern "C" long MS_ABI impl__EndDeferErrors_COleLinkingDoc__QEAAJJ_Z(COleLinkingDoc* pThis, long sc) {
     if (!pThis) return sc;
     S_COleLinkingDocExtra* x = Extra(pThis);
-    --x->m_bDeferErrors;
-    if (auto* e=x->m_pLastException) {
-        if(sc==S_OK)sc=impl__Process_COleException__SAJPEBVCException___Z(e);
-        ++e->m_bAutoDelete;
-        e->Delete();
-        x->m_pLastException=nullptr;
+    --x->nDeferErrors;
+    if (x->bHaveDeferred) {
+        if (sc == S_OK) sc = x->scDeferred;
+        x->bHaveDeferred = 0;
+        x->scDeferred = 0;
     }
     return sc;
 }
@@ -311,10 +429,10 @@ extern "C" void MS_ABI impl__LockExternal_COleLinkingDoc__IEAAXHH_Z(
     if (pUnk != nullptr)
         ::CoLockObjectExternal(pUnk, bLock ? TRUE : FALSE, bRemoveRefs ? TRUE : FALSE);
 
-    const wchar_t* lpszPathName = pThis->CDocument::GetPathName();
+    const wchar_t* lpszPathName = pThis->GetPathName();
     if (bLock && lpszPathName != nullptr && *lpszPathName != L'\0') {
         pThis->Revoke();
-        openmfc::ole_dialog_abi::Call<84,BOOL>(pThis,lpszPathName, FALSE);
+        pThis->RegisterIfServerAttached(lpszPathName, FALSE);
     }
 }
 
@@ -334,9 +452,9 @@ extern "C" void MS_ABI impl__UpdateVisibleLock_COleLinkingDoc__IEAAXHH_Z(
         COleLinkingDoc* pThis, int bVisible, int bRemoveRefs) {
     if (!pThis) return;
     S_COleLinkingDocExtra* x = Extra(pThis);
-    if (bVisible != x->m_bVisibleLock) {
+    if (bVisible != x->bVisibleLock) {
         ::InterlockedIncrement(RefWord(pThis));
-        x->m_bVisibleLock = bVisible;
+        x->bVisibleLock = bVisible;
         impl__LockExternal_COleLinkingDoc__IEAAXHH_Z(pThis, bVisible, bRemoveRefs);
         impl__InternalRelease_CCmdTarget__QEAAKXZ(pThis);
     }
@@ -356,12 +474,51 @@ extern "C" void MS_ABI impl__OnShowViews_COleLinkingDoc__MEAAXH_Z(COleLinkingDoc
 }
 
 // Symbol: ?Register@COleLinkingDoc@@QEAAHPEAVCOleObjectFactory@@PEB_W@Z
-// Retail mfc140u RVA 0x25dee0.
+// COleLinkingDoc::Register(COleObjectFactory* pFactory, LPCTSTR lpszPathName) --
+// retail 0x25cdf0:
+//     m_pFactory = pFactory;                                   // 0x25ce0e
+//     AfxRelease(&m_lpMonikerROT);                             // 0x25ce23
+//     m_strMoniker.Empty();                                    // 0x25ce32
+//     BOOL bResult = TRUE;
+//     if (lpszPathName != NULL) {                              // 0x25ce37
+//         CString str(lpszPathName);
+//         bResult = (::CreateFileMoniker(str, &m_lpMonikerROT) == S_OK);
+//     }                                                        // 0x25ce7c
+//     if (m_lpMonikerROT != NULL) {                            // 0x25ce82
+//         LPRUNNINGOBJECTTABLE pROT = NULL;
+//         ::GetRunningObjectTable(0, &pROT);                   // 0x25ce9a
+//         LPMONIKER pmkDup = NULL;
+//         if (pROT->GetObject(m_lpMonikerROT, &pmkDup) == S_OK) {  // IROT slot 6
+//             pmkDup->Release();                               // 0x25cec7
+//             AfxRelease(&m_lpMonikerROT);                     // 0x25ced0
+//             return FALSE;          // already running -- 0x25ced5
+//                 // (retail leaks pROT on this path: no Release)
+//         }
+//         HRESULT hr = pROT->Register(0, GetInterface(&IID_IUnknown),
+//                                     m_lpMonikerROT, &m_dwRegister); // slot 3
+//         pROT->Release();                                     // 0x25cf27
+//         m_strMoniker.SetString(lpszPathName, lstrlen(lpszPathName)); // 0x25cf48
+//         if (hr != S_OK) bResult = FALSE;                     // cmovne 0x25cf51
+//     }
+//     // then, for every COleClientItem in the document (GetStartPosition
+//     // through vftable slot 0x238 and GetNextItemOfKind 0x2531e0 with
+//     // RUNTIME_CLASS(COleClientItem) at .rdata 0x32c5f8), retail calls
+//     //     pItem->m_lpObject->SetMoniker(OLEWHICHMK_CONTAINER, m_lpMonikerROT)
+//     // (IOleObject vftable byte 0x38) guarded by a BOOL byte at item+0x7d.
+//     return bResult;
+// Two small additions over retail, both confined to failure paths: pROT is
+// NULL-checked (below), and it is Released on the already-running path, where
+// retail leaks the reference.
+// DEVIATION: that final item loop is NOT reproduced.  OpenMFC's COleClientItem
+// declares neither the byte at +0x7d that gates it nor any equivalent, so the
+// loop could only be run unguarded -- telling every embedded item about the
+// container moniker, including the ones retail deliberately skips.  Everything
+// up to and including the ROT registration is transcribed as-is.
 extern "C" int MS_ABI impl__Register_COleLinkingDoc__QEAAHPEAVCOleObjectFactory__PEB_W_Z(
         COleLinkingDoc* pThis, COleObjectFactory* pFactory, const wchar_t* lpszPathName) {
     if (!pThis) return FALSE;
     S_COleLinkingDocExtra* x = Extra(pThis);
-    x->m_pFactory = pFactory;
+    x->pFactory = pFactory;
 
     ReleaseAndClear(pThis->m_lpMoniker);
     SetMonikerPath(x, nullptr);
@@ -397,14 +554,11 @@ extern "C" int MS_ABI impl__Register_COleLinkingDoc__QEAAHPEAVCOleObjectFactory_
         HRESULT hr = pROT->Register(0, pUnk, pThis->m_lpMoniker, &dwRegister);
         pROT->Release();
 
-        x->m_dwRegister = (hr == S_OK) ? dwRegister : 0;
+        x->dwRegister = (hr == S_OK) ? dwRegister : 0;
+        pThis->m_bRegistered = (x->dwRegister != 0);
         SetMonikerPath(x, lpszPathName);
         if (hr != S_OK) bResult = FALSE;
     }
-    POSITION pos=reinterpret_cast<POSITION>(openmfc::ole_dialog_abi::Call<71,void*>(pThis));
-    while(auto* item=pThis->GetNextClientItem(pos))
-        if(item->m_bMoniker)item->m_lpObject->SetMoniker(OLEWHICHMK_CONTAINER,pThis->m_lpMonikerROT);
-
     return bResult;
 }
 
@@ -419,7 +573,7 @@ extern "C" int MS_ABI impl__Register_COleLinkingDoc__QEAAHPEAVCOleObjectFactory_
 extern "C" int MS_ABI impl__OnNewDocument_COleLinkingDoc__UEAAHXZ(COleLinkingDoc* pThis) {
     if (!pThis) return FALSE;
     pThis->Revoke();
-    openmfc::ole_dialog_abi::Call<84,BOOL>(pThis,nullptr, TRUE);
+    pThis->RegisterIfServerAttached(nullptr, TRUE);
     if (!impl__OnNewDocument_COleDocument__UEAAHXZ(pThis)) return FALSE;
     if (!impl__IsSearchAndOrganizeHandler_CDocument__QEBAHXZ(pThis))
         impl__AfxOleSetUserCtrl__YAXH_Z(TRUE);
@@ -441,30 +595,19 @@ extern "C" int MS_ABI impl__OnNewDocument_COleLinkingDoc__UEAAHXZ(COleLinkingDoc
 //          state->[+8]->[+0x128]->[+0x18] != 4))     // (x-2) & ~2 test, 0x25d139
 //         AfxOleSetUserCtrl(TRUE);                           // 0x25d146
 //     return TRUE;
-// Reading of the hops: this is the "started only to print, or via DDE" test.
-// The values are pinned by the real afxwin.h:5025 enum (FileNew=0, FileOpen=1,
-// FilePrint=2, FilePrintTo=3, FileDDE=4), and the real CWinApp declares
-// CCommandLineInfo* m_pCmdInfo (afxwin.h:5415); the hops are consistent with
-// AFX_MODULE_STATE::m_pCurrentWinApp -> CWinApp::m_pCmdInfo ->
-// CCommandLineInfo::m_nShellCommand (whose ctor, 0x1ca400, starts its CString
-// members at +0x20, right after a DWORD at +0x18).  The +0x8 and +0x128
-// member identities were not independently confirmed from the disassembly.
-// DEVIATION: the guard is not reproduced -- OpenMFC's CWinApp declares no
-// m_pCmdInfo (its command-line state lives in detail/CWinAppSupport's side
-// table, keyed by the CCommandLineInfo object, with a different enum
-// numbering), so the shell command of the running app cannot be read here.
-// AfxOleSetUserCtrl(TRUE) is therefore called unconditionally, which is
-// retail's behaviour for every shell command except FilePrint and FileDDE.
 extern "C" int MS_ABI impl__OnOpenDocument_COleLinkingDoc__UEAAHPEB_W_Z(
         COleLinkingDoc* pThis, const wchar_t* lpszPathName) {
     if (!pThis) return FALSE;
     pThis->Revoke();
-    openmfc::ole_dialog_abi::Call<84,BOOL>(pThis,lpszPathName, FALSE);
+    pThis->RegisterIfServerAttached(lpszPathName, FALSE);
     if (!impl__OnOpenDocument_COleDocument__UEAAHPEB_W_Z(pThis, lpszPathName)) {
         pThis->Revoke();
         return FALSE;
     }
-    impl__AfxOleSetUserCtrl__YAXH_Z(TRUE);
+    const auto* info = ActiveCommand(AfxGetApp());
+    if (!info || (info->m_nShellCommand != CCommandLineInfo::FilePrint &&
+                  info->m_nShellCommand != CCommandLineInfo::FileDDE))
+        impl__AfxOleSetUserCtrl__YAXH_Z(TRUE);
     return TRUE;
 }
 
@@ -495,10 +638,10 @@ extern "C" int MS_ABI impl__OnSaveDocument_COleLinkingDoc__UEAAHPEB_W_Z(
     if (!impl__OnSaveDocument_COleDocument__UEAAHPEB_W_Z(pThis, lpszPathName)) return FALSE;
     if (bRemember) {
         if (lpszPathName == nullptr) return FALSE;
-        const wchar_t* pszMoniker = Extra(pThis)->m_strMoniker.GetString();
+        const wchar_t* pszMoniker = Extra(pThis)->pszMoniker;
         if (::wcscmp(pszMoniker != nullptr ? pszMoniker : L"", lpszPathName) != 0) {
             pThis->Revoke();
-            openmfc::ole_dialog_abi::Call<84,BOOL>(pThis,lpszPathName, TRUE);
+            pThis->RegisterIfServerAttached(lpszPathName, TRUE);
         }
     }
     return TRUE;
@@ -541,8 +684,8 @@ extern "C" void MS_ABI impl__OnCloseDocument_COleLinkingDoc__UEAAXXZ(COleLinking
     pThis->Revoke();
 
     S_COleLinkingDocExtra* x = Extra(pThis);
-    if (x->m_bVisibleLock) {
-        x->m_bVisibleLock = FALSE;
+    if (x->bVisibleLock) {
+        x->bVisibleLock = FALSE;
         IUnknown* pUnk = impl__GetInterface_CCmdTarget__QEAAPEAUIUnknown__PEBX_Z(pThis, &IID_IUnknown);
         if (pUnk != nullptr) ::CoLockObjectExternal(pUnk, FALSE, FALSE);
     }
@@ -566,18 +709,30 @@ extern "C" void MS_ABI impl__OnCloseDocument_COleLinkingDoc__UEAAXXZ(COleLinking
 //     }
 // Note the store at 0x25d552 is unconditional: a NULL e overwrites any earlier
 // deferred exception with NULL, so EndDeferErrors then leaves sc untouched.
+// That is reproduced (bHaveDeferred is cleared for a NULL e).
+// DEVIATION, as described at EndDeferErrors: the exception object is not
+// retained (its m_bAutoDelete is protected in OpenMFC and cannot be
+// decremented, so the pointer could not safely outlive the caller's handler).
+// The SCODE COleException::Process would yield is computed here instead and
+// handed back by EndDeferErrors.  Nothing is reported to the user on the
+// deferred path, which matches retail.
 extern "C" void MS_ABI impl__ReportSaveLoadException_COleLinkingDoc__UEAAXPEB_WPEAVCException__HI_Z(
         COleLinkingDoc* pThis, const wchar_t* lpszPathName, CException* e,
         int bSaving, unsigned int nIDPDefault) {
     if (!pThis) return;
     S_COleLinkingDocExtra* x = Extra(pThis);
-    if (x->m_bDeferErrors == 0) {
+    if (x->nDeferErrors == 0) {
         impl__ReportSaveLoadException_CDocument__UEAAXPEB_WPEAVCException__HI_Z(
             pThis, lpszPathName, e, bSaving, nIDPDefault);
         return;
     }
-    if(e)--e->m_bAutoDelete;
-    x->m_pLastException=e;
+    if (e == nullptr) {
+        x->bHaveDeferred = 0;
+        x->scDeferred = 0;
+        return;
+    }
+    x->bHaveDeferred = 1;
+    x->scDeferred = impl__Process_COleException__SAJPEBVCException___Z(e);
 }
 
 // Symbol: ?SaveToStorage@COleLinkingDoc@@MEAAXPEAVCObject@@@Z
@@ -586,11 +741,14 @@ extern "C" void MS_ABI impl__ReportSaveLoadException_COleLinkingDoc__UEAAXPEB_WP
 //         ::WriteClassStg(m_lpRootStg /*doc+0x1c8*/,
 //                         m_pFactory->m_clsid /*factory+0x4c*/);  // 0x25d327
 //     COleDocument::SaveToStorage(pObject);   // tail jmp 0x254080
+// DEVIATION: the WriteClassStg half is not reproduced.  OpenMFC's COleDocument
+// does not declare the root IStorage (COleDocument.cpp keeps it in that file's
+// own OleDocExtra side table, which is private to that translation unit), so
+// there is no storage to stamp the class id onto.  The unconditional tail call
+// to the base implementation is reproduced exactly.
 extern "C" void MS_ABI impl__SaveToStorage_COleLinkingDoc__MEAAXPEAVCObject___Z(
         COleLinkingDoc* pThis, CObject* pObject) {
     if (!pThis) return;
-    if(pThis->m_pFactory && pThis->m_lpRootStg)
-        ::WriteClassStg(pThis->m_lpRootStg,pThis->m_pFactory->m_clsid);
     impl__SaveToStorage_COleDocument__MEAAXPEAVCObject___Z(pThis, pObject);
 }
 
@@ -649,7 +807,7 @@ extern "C" long MS_ABI impl__GetClassID_XPersistFile_COleLinkingDoc__UEAAJPEAU_G
         void* pThisItf, GUID* lpClassID) {
     if (!lpClassID) return E_POINTER;
     COleLinkingDoc* pThis = DocFromPersistFile(pThisItf);
-    COleObjectFactory* pFactory = Extra(pThis)->m_pFactory;
+    COleObjectFactory* pFactory = Extra(pThis)->pFactory;
     if (pFactory == nullptr) { *lpClassID = GUID_NULL; return E_FAIL; }
     *lpClassID = pFactory->GetClassID();
     return S_OK;
@@ -658,31 +816,57 @@ extern "C" long MS_ABI impl__GetClassID_XPersistFile_COleLinkingDoc__UEAAJPEAU_G
 // Symbol: ?IsDirty@XPersistFile@COleLinkingDoc@@UEAAJXZ
 // XPersistFile::IsDirty() -- retail 0x25d670:
 //     METHOD_PROLOGUE_EX_(COleLinkingDoc, PersistFile)   // lea -0x220(%rcx)
-//     return openmfc::ole_dialog_abi::Call<26,BOOL>(pThis) ? S_OK : S_FALSE;
+//     return pThis->IsModified() ? S_OK : S_FALSE;
 //         // vftable byte 0xd0 (CDocument::IsModified); `sete %dl` inverts the
 //         // BOOL into 0/1, i.e. S_OK when modified.
 extern "C" long MS_ABI impl__IsDirty_XPersistFile_COleLinkingDoc__UEAAJXZ(void* pThisItf) {
     COleLinkingDoc* pThis = DocFromPersistFile(pThisItf);
     openmfc::detail::CmdTargetModuleScope state(pThis->m_pModuleState);
-    return openmfc::ole_dialog_abi::Call<26,BOOL>(pThis) ? S_OK : S_FALSE;
+    return pThis->IsModified() ? S_OK : S_FALSE;
 }
 
 // Symbol: ?Load@XPersistFile@COleLinkingDoc@@UEAAJPEB_WK@Z
-// Retail mfc140u RVA 0x25e7b0.
+// XPersistFile::Load(LPCOLESTR lpszFileName, DWORD dwMode) -- retail 0x25d6c0:
+//     METHOD_PROLOGUE_EX_(COleLinkingDoc, PersistFile)
+//     SCODE sc = E_FAIL;
+//     ++pThis->m_bDeferErrors;              // BeginDeferErrors, incl 0x1f0
+//     CString strFileName(lpszFileName);
+//     BOOL bUserCtrl = AfxOleGetUserCtrl();                      // 0x25d704
+//     if (!pThis->OnOpenDocument(strFileName)) {   // vftable byte 0x108
+//         AfxOleSetUserCtrl(bUserCtrl);                          // 0x25d728
+//         return E_FAIL;                   // (after EndDeferErrors is skipped:
+//                                          //  0x25d76a returns 0x80004005)
+//     }
+//     pThis->SendInitialUpdate();                                // 0x21acc0
+//     pThis->SetPathName(strFileName, FALSE);   // vftable byte 0xc0
+//     AfxOleSetUserCtrl(bUserCtrl);                              // 0x25d797
+//     sc = S_OK;
+//     return pThis->EndDeferErrors(sc);                          // 0x25d560
+// Note the failure path really does return E_FAIL *without* running
+// EndDeferErrors -- the deferred-error counter stays incremented; that is
+// reproduced literally.  dwMode is never read.
+// NOT reproduced: retail wraps everything between BeginDeferErrors and the
+// EndDeferErrors call in TRY/END_TRY.  The catch continuation at 0x25d7a7
+// (no branch in the body targets it; 0x25d7a5 jumps over it) reloads sc from
+// its stack slot -- initialised to E_FAIL at 0x25d6e8 and only overwritten by
+// the success path at 0x25d7a1 -- and falls into EndDeferErrors(sc).  This DLL raises
+// its MFC exceptions through _CxxThrowException, which a gcc catch clause
+// cannot see (see the note in core/ole/CMonikerFile.cpp), so a CException
+// escaping OnOpenDocument propagates out of this method instead.
 extern "C" long MS_ABI impl__Load_XPersistFile_COleLinkingDoc__UEAAJPEB_WK_Z(
         void* pThisItf, const wchar_t* lpszFileName, unsigned long dwMode) {
     (void)dwMode;
     COleLinkingDoc* pThis = DocFromPersistFile(pThisItf);
     openmfc::detail::CmdTargetModuleScope state(pThis->m_pModuleState);
-    ++Extra(pThis)->m_bDeferErrors;
+    ++Extra(pThis)->nDeferErrors;
 
     const int bUserCtrl = impl__AfxOleGetUserCtrl__YAHXZ();
-    if (!openmfc::ole_dialog_abi::Call<33,BOOL>(pThis,lpszFileName)) {
+    if (!impl__OnOpenDocument_COleLinkingDoc__UEAAHPEB_W_Z(pThis, lpszFileName)) {
         impl__AfxOleSetUserCtrl__YAXH_Z(bUserCtrl);
         return E_FAIL;
     }
     impl__SendInitialUpdate_CDocument__QEAAXXZ(pThis);
-    openmfc::ole_dialog_abi::Call<24,void>(pThis,lpszFileName,FALSE);
+    impl__SetPathName_COleDocument__UEAAXPEB_WH_Z(pThis, lpszFileName, FALSE);
     impl__AfxOleSetUserCtrl__YAXH_Z(bUserCtrl);
     return impl__EndDeferErrors_COleLinkingDoc__QEAAJJ_Z(pThis, S_OK);
 }
@@ -693,10 +877,10 @@ extern "C" long MS_ABI impl__Load_XPersistFile_COleLinkingDoc__UEAAJPEB_WK_Z(
 //     ++pThis->m_bDeferErrors;                   // BeginDeferErrors
 //     pThis->m_bRemember = fRemember;            // doc+0x1d4, 0x25d847
 //     if (lpszFileName == NULL)
-//         openmfc::ole_dialog_abi::Call<34,BOOL>(pThis,NULL);           // vftable byte 0x110
+//         pThis->OnSaveDocument(NULL);           // vftable byte 0x110
 //     else {
 //         CString str(lpszFileName);
-//         openmfc::ole_dialog_abi::Call<34,BOOL>(pThis,str);
+//         pThis->OnSaveDocument(str);
 //     }
 //     return pThis->EndDeferErrors(S_OK);        // 0x25d560
 // The OnSaveDocument return value really is discarded and S_OK is the
@@ -711,20 +895,27 @@ extern "C" long MS_ABI impl__Save_XPersistFile_COleLinkingDoc__UEAAJPEB_WH_Z(
         void* pThisItf, const wchar_t* lpszFileName, int fRemember) {
     COleLinkingDoc* pThis = DocFromPersistFile(pThisItf);
     openmfc::detail::CmdTargetModuleScope state(pThis->m_pModuleState);
-    ++Extra(pThis)->m_bDeferErrors;
+    ++Extra(pThis)->nDeferErrors;
     pThis->m_bRemember = fRemember;
-    openmfc::ole_dialog_abi::Call<34,BOOL>(pThis,lpszFileName);
+    impl__OnSaveDocument_COleLinkingDoc__UEAAHPEB_W_Z(pThis, lpszFileName);
     return impl__EndDeferErrors_COleLinkingDoc__QEAAJJ_Z(pThis, S_OK);
 }
 
 // Symbol: ?SaveCompleted@XPersistFile@COleLinkingDoc@@UEAAJPEB_W@Z
-// Retail mfc140u RVA 0x25e9e0.
+// XPersistFile::SaveCompleted(LPCOLESTR lpszFileName) -- retail 0x25d8f0:
+//     METHOD_PROLOGUE_EX_(COleLinkingDoc, PersistFile)
+//     if (lpszFileName != NULL) {                              // 0x25d918
+//         CString str(lpszFileName);
+//         pThis->SetPathName(str, FALSE);       // vftable byte 0xc0, r8d = 0
+//     }
+//     return S_OK;                                             // 0x25d982
+// There is no BeginDeferErrors/EndDeferErrors pair here.
 extern "C" long MS_ABI impl__SaveCompleted_XPersistFile_COleLinkingDoc__UEAAJPEB_W_Z(
         void* pThisItf, const wchar_t* lpszFileName) {
     COleLinkingDoc* pThis = DocFromPersistFile(pThisItf);
     openmfc::detail::CmdTargetModuleScope state(pThis->m_pModuleState);
     if (lpszFileName != nullptr)
-        openmfc::ole_dialog_abi::Call<24,void>(pThis,lpszFileName,FALSE);
+        impl__SetPathName_COleDocument__UEAAXPEB_WH_Z(pThis, lpszFileName, FALSE);
     return S_OK;
 }
 
@@ -750,8 +941,8 @@ extern "C" long MS_ABI impl__GetCurFile_XPersistFile_COleLinkingDoc__UEAAJPEAPEA
     *ppszFileName = nullptr;
 
     COleLinkingDoc* pThis = DocFromPersistFile(pThisItf);
-    const wchar_t* psz = pThis->CDocument::GetPathName();
-    if (psz == nullptr || *psz == L'\0') psz = pThis->CDocument::GetTitle();
+    const wchar_t* psz = pThis->GetPathName();
+    if (psz == nullptr || *psz == L'\0') psz = pThis->GetTitle();
     if (psz == nullptr) psz = L"";
 
     const size_t cch = ::wcslen(psz) + 1;
@@ -850,7 +1041,7 @@ extern "C" long MS_ABI impl__GetObjectW_XOleItemContainer_COleLinkingDoc__UEAAJP
     long sc = 0x800401E5L;                                      // MK_E_NOOBJECT
 
     COleClientItem* pItem =
-        openmfc::ole_dialog_abi::Call<83,COleClientItem*>(pThis,lpszItem);
+        impl__OnFindEmbeddedItem_COleLinkingDoc__MEAAPEAVCOleClientItem__PEB_W_Z(pThis, lpszItem);
     if (pItem != nullptr) {
         LPOLEOBJECT lpObject = pItem->GetObject();
         if (!lpObject) return MK_E_NOOBJECT;
@@ -866,7 +1057,7 @@ extern "C" long MS_ABI impl__GetObjectW_XOleItemContainer_COleLinkingDoc__UEAAJP
         return sc;
     }
 
-    (void)openmfc::ole_dialog_abi::Call<82,COleServerItem*>(pThis,lpszItem);
+    (void)impl__OnGetLinkedItem_COleLinkingDoc__MEAAPEAVCOleServerItem__PEB_W_Z(pThis, lpszItem);
     return sc;
 }
 
@@ -888,13 +1079,13 @@ extern "C" long MS_ABI impl__IsRunning_XOleItemContainer_COleLinkingDoc__UEAAJPE
     COleLinkingDoc* pThis = DocFromItemContainer(pThisItf);
     openmfc::detail::CmdTargetModuleScope state(pThis->m_pModuleState);
     COleClientItem* pItem =
-        openmfc::ole_dialog_abi::Call<83,COleClientItem*>(pThis,lpszItem);
+        impl__OnFindEmbeddedItem_COleLinkingDoc__MEAAPEAVCOleClientItem__PEB_W_Z(pThis, lpszItem);
     if (pItem != nullptr) {
         auto* object = pItem->GetObject();
         return object && ::OleIsRunning(object) ? S_OK : S_FALSE;
     }
 
-    if (openmfc::ole_dialog_abi::Call<82,COleServerItem*>(pThis,lpszItem) != nullptr)
+    if (impl__OnGetLinkedItem_COleLinkingDoc__MEAAPEAVCOleServerItem__PEB_W_Z(pThis, lpszItem) != nullptr)
         return S_OK;
     return 0x800401E5L;                                         // MK_E_NOOBJECT
 }
@@ -983,8 +1174,9 @@ extern "C" long MS_ABI impl__GetObjectStorage_XOleItemContainer_COleLinkingDoc__
     COleLinkingDoc* pThis = DocFromItemContainer(pThisItf);
     openmfc::detail::CmdTargetModuleScope module(pThis->m_pModuleState);
     COleClientItem* pItem =
-        openmfc::ole_dialog_abi::Call<83,COleClientItem*>(pThis,lpszItem);
-    auto* storage = pItem ? pItem->m_lpStorage : nullptr;
+        impl__OnFindEmbeddedItem_COleLinkingDoc__MEAAPEAVCOleClientItem__PEB_W_Z(pThis, lpszItem);
+    const auto* state = pItem ? openmfc::detail::olecore::FindClientItemState(pItem) : nullptr;
+    auto* storage = state ? state->storage : nullptr;
     if (!storage) return MK_E_NOSTORAGE;
     storage->AddRef();
     *ppvStorage = storage;
@@ -1057,4 +1249,33 @@ HRESULT STDMETHODCALLTYPE COleLinkingDoc::XOleItemContainer::ParseDisplayName(IB
 
 HRESULT STDMETHODCALLTYPE COleLinkingDoc::XOleItemContainer::GetObjectStorage(LPOLESTR name, IBindCtx* context, REFIID iid, void** result) {
     return impl__GetObjectStorage_XOleItemContainer_COleLinkingDoc__UEAAJPEA_WPEAUIBindCtx__AEBU_GUID__PEAPEAX_Z(this, name, context, iid, result);
+}
+
+// Route internal virtual calls through the same implementations as SDK imports.
+void COleLinkingDoc::OnCloseDocument() {
+    impl__OnCloseDocument_COleLinkingDoc__UEAAXXZ(this);
+}
+void COleLinkingDoc::OnShowViews(BOOL visible) {
+    impl__OnShowViews_COleLinkingDoc__MEAAXH_Z(this, visible);
+}
+BOOL COleLinkingDoc::OnNewDocument() {
+    return impl__OnNewDocument_COleLinkingDoc__UEAAHXZ(this);
+}
+BOOL COleLinkingDoc::OnOpenDocument(LPCWSTR path) {
+    return impl__OnOpenDocument_COleLinkingDoc__UEAAHPEB_W_Z(this, path);
+}
+BOOL COleLinkingDoc::OnSaveDocument(LPCWSTR path) {
+    return impl__OnSaveDocument_COleLinkingDoc__UEAAHPEB_W_Z(this, path);
+}
+COleServerItem* COleLinkingDoc::OnGetLinkedItem(LPCWSTR name) {
+    return impl__OnGetLinkedItem_COleLinkingDoc__MEAAPEAVCOleServerItem__PEB_W_Z(this, name);
+}
+COleClientItem* COleLinkingDoc::OnFindEmbeddedItem(LPCWSTR name) {
+    return impl__OnFindEmbeddedItem_COleLinkingDoc__MEAAPEAVCOleClientItem__PEB_W_Z(this, name);
+}
+void COleLinkingDoc::SaveToStorage(CObject* object) {
+    impl__SaveToStorage_COleLinkingDoc__MEAAXPEAVCObject___Z(this, object);
+}
+void COleLinkingDoc::ReportSaveLoadException(LPCWSTR path, CException* error, BOOL saving, UINT prompt) {
+    impl__ReportSaveLoadException_COleLinkingDoc__UEAAXPEB_WPEAVCException__HI_Z(this, path, error, saving, prompt);
 }

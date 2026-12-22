@@ -1,25 +1,18 @@
 #include "CToolTipCtrlSupport.h"
 
-namespace openmfc { namespace detail { namespace ctooltipctrl {
-HWND ToolTipHwnd(const CToolTipCtrl* pThis) {
-    return pThis ? pThis->m_hWnd : nullptr;
+namespace openmfc::detail::ctooltipctrl {
+
+void FillToolInfo(TOOLINFOW* info, CWnd* window, UINT_PTR id) {
+    // MFC receives both the V2 and full SDK structs. Only write the V2 portion.
+    static_assert(ToolInfoSize == 0x40);
+    ZeroMemory(info, ToolInfoSize);
+    info->cbSize = ToolInfoSize;
+    HWND handle = window ? window->GetSafeHwnd() : nullptr;
+    info->hwnd = id ? handle : ::GetParent(handle);
+    info->uFlags = id ? 0 : TTF_IDISHWND;
+    info->uId = id ? id : reinterpret_cast<UINT_PTR>(handle);
 }
-HWND ToolWindow(CWnd* pWnd) {
-    return pWnd ? pWnd->GetSafeHwnd() : nullptr;
-}
-UINT ToolFlags(UINT_PTR nIDTool) {
-    return nIDTool == 0 ? (TTF_SUBCLASS | TTF_IDISHWND) : TTF_SUBCLASS;
-}
-UINT_PTR ToolId(CWnd* pWnd, UINT_PTR nIDTool) {
-    return nIDTool == 0 ? (UINT_PTR)ToolWindow(pWnd) : nIDTool;
-}
-void FillToolInfo(TOOLINFOW* pInfo, CWnd* pWnd, UINT_PTR nIDTool) {
-    if (!pInfo) return;
-    pInfo->cbSize = sizeof(TOOLINFOW);
-    pInfo->hwnd = ToolWindow(pWnd);
-    pInfo->uId = ToolId(pWnd, nIDTool);
-    pInfo->uFlags = ToolFlags(nIDTool);
-}
+
 CRuntimeClass g_classCToolTipCtrl = {
     "CToolTipCtrl",
     sizeof(CToolTipCtrl),
@@ -29,4 +22,4 @@ CRuntimeClass g_classCToolTipCtrl = {
     nullptr,              // m_pNextClass
     nullptr               // m_pClassInit
 };
-} } }  // namespace openmfc::detail::ctooltipctrl
+}  // namespace openmfc::detail::ctooltipctrl

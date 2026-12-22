@@ -1280,7 +1280,7 @@ extern "C" void MS_ABI impl__OnDrawPaneBorder_CMFCVisualManager__UEAAXPEAVCDC__P
 }
 // Symbol: ?OnDrawPaneCaption@CMFCVisualManager@@UEAAKPEAVCDC@@PEAVCDockablePane@@HVCRect@@2@Z
 // CMFCVisualManager::OnDrawPaneCaption
-extern "C" unsigned long MS_ABI impl__OnDrawPaneCaption_CMFCVisualManager__UEAAKPEAVCDC__PEAVCDockablePane__HVCRect__2_Z(CMFCVisualManager* pThis, CDC* p0, CDockablePane* p1, int p2, CRect p3, CRect p4) {
+extern "C" unsigned long MS_ABI impl__OnDrawPaneCaption_CMFCVisualManager__UEAAKPEAVCDC__PEAVCDockablePane__HVCRect__2_Z(CMFCVisualManager* pThis, CDC* p0, CDockablePane* p1, int p2, CRect p3, int p4) {
     return (unsigned long)pThis->CMFCVisualManager::OnDrawPaneCaption(p0, p1, p2, p3, p4);
 }
 // Symbol: ?OnDrawPaneDivider@CMFCVisualManager@@UEAAXPEAVCDC@@PEAVCPaneDivider@@VCRect@@H@Z
@@ -1452,6 +1452,7 @@ extern "C" void MS_ABI impl__OnDrawStatusBarSizeBox_CMFCVisualManager__UEAAXPEAV
 // CMFCVisualManager::OnDrawTab
 extern "C" void MS_ABI impl__OnDrawTab_CMFCVisualManager__UEAAXPEAVCDC__VCRect__HHPEBVCMFCBaseTabCtrl___Z(CMFCVisualManager* pThis, CDC* p0, CRect p1, int p2, int p3, const CMFCBaseTabCtrl* p4) {
     pThis->CMFCVisualManager::OnDrawTab(p0, p1, p2, p3, p4);
+    pThis->CMFCVisualManager::OnDrawTabContent(p0, p1, p2, p3, p4, CLR_INVALID);
 }
 // Symbol: ?OnDrawTabCloseButton@CMFCVisualManager@@UEAAXPEAVCDC@@VCRect@@PEBVCMFCBaseTabCtrl@@HHH@Z
 // CMFCVisualManager::OnDrawTabCloseButton

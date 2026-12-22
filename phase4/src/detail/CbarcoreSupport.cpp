@@ -1,4 +1,3 @@
-extern "C" long __cdecl OpenMfcTaskDialogCallback(struct HWND__*,unsigned int,unsigned long long,long long,long long);
 #include "CbarcoreSupport.h"
 
 IMPLEMENT_DYNAMIC(CToolBar, CControlBar)
@@ -15,9 +14,11 @@ void OpenMFC_CopyEditButtonState(CMFCToolBarEditBoxButton* dst, const CMFCToolBa
 }
 namespace openmfc { namespace detail { namespace cbarcore {
 decltype(openmfc::ribbon_state::RibbonMutex()) g_ribbonMutex = openmfc::ribbon_state::RibbonMutex();
-std::unordered_map<UINT, std::wstring> g_ribbonToolTips;
-std::unordered_map<UINT, std::wstring> g_ribbonDescriptions;
+decltype(openmfc::ribbon_state::RibbonPanelStates()) g_ribbonPanels = openmfc::ribbon_state::RibbonPanelStates();
+decltype(openmfc::ribbon_state::RibbonCategoryStates()) g_ribbonCategories = openmfc::ribbon_state::RibbonCategoryStates();
+decltype(openmfc::ribbon_state::RibbonBarStates()) g_ribbonBars = openmfc::ribbon_state::RibbonBarStates();
 std::unordered_map<UINT, int> g_galleryLastSelectedByID;
+std::unordered_map<UINT, RibbonStatusPaneState> g_statusPaneStates;
 std::mutex g_typeLibCacheMutex;
 std::unordered_map<std::wstring, std::unique_ptr<TypeLibCacheHandle>> g_guidTypeLibCaches;
 std::mutex g_splitterWndMutex;
@@ -122,92 +123,6 @@ std::mutex g_userToolMutex;
 std::mutex g_tabbedPaneMutex;
 std::unordered_map<void*, TabbedPaneState> g_tabbedPanes;
 std::unordered_map<void*, HDC> g_windowlessDCs;
-void AddTaskDialogButton(CTaskDialog::CTaskDialogButtonArray& array, int id, const wchar_t* label, int enabled, int elevation) {
-    // Retail 0x141b70 / 0x141eb0 appends duplicate IDs too.
-    if(id<=0 || !label || !*label)AfxThrowInvalidArgException();
-    array.Add(CTaskDialog::_CTaskDialogButton(id,CString(label),BYTE((enabled?1:0)|(elevation?2:0))));
-}
-TASKDIALOG_BUTTON* FirstTaskDialogButton(const CTaskDialog::CTaskDialogButtonArray& array) {
-    auto* out = new TASKDIALOG_BUTTON[array.GetSize()];
-    for (INT_PTR i=0; i<array.GetSize(); ++i) { out[i].nButtonID=array[i].nId; out[i].pszButtonText=array[i].strCaption; }
-    return out;
-}
-ptrdiff_t FindTaskDialogButtonIndex(const CTaskDialog::CTaskDialogButtonArray& array, int id) {
-    for (INT_PTR i=0; i<array.GetSize(); ++i) if (array[i].nId==id) return i;
-    return -1;
-}
-BOOL TaskButtonEnabled(const CTaskDialog::CTaskDialogButtonArray& array, int id) {
-    auto i=FindTaskDialogButtonIndex(array,id);
-    return i>=0 && (array[i].cState & 1)!=0;
-}
-void SetTaskButtonState(CTaskDialog::CTaskDialogButtonArray& array, int id, int enabled, int elevation) {
-    auto i=FindTaskDialogButtonIndex(array,id);
-    if (i>=0) array[i].cState=BYTE((enabled?1:0)|(elevation?2:0));
-}
-int CommonButtonId(int commonButtonFlag) {
-    switch (commonButtonFlag) {
-        case TDCBF_OK_BUTTON: return IDOK;
-        case TDCBF_YES_BUTTON: return IDYES;
-        case TDCBF_NO_BUTTON: return IDNO;
-        case TDCBF_CANCEL_BUTTON: return IDCANCEL;
-        case TDCBF_RETRY_BUTTON: return IDRETRY;
-        case TDCBF_CLOSE_BUTTON: return IDCLOSE;
-        default: return 0;
-    }
-}
-int CommonButtonFlagByIndex(int commonButtons, int index) {
-    const int flags[] = {
-        TDCBF_OK_BUTTON, TDCBF_YES_BUTTON, TDCBF_NO_BUTTON,
-        TDCBF_CANCEL_BUTTON, TDCBF_RETRY_BUTTON, TDCBF_CLOSE_BUTTON
-    };
-    int seen = 0;
-    for (int flag : flags) {
-        if ((commonButtons & flag) == 0) continue;
-        if (seen == index) return flag;
-        ++seen;
-    }
-    return 0;
-}
-void FillTaskDialogConfig(CTaskDialog* dialog, TASKDIALOGCONFIG& config) {
-    config.cbSize = sizeof(TASKDIALOGCONFIG);
-    if (!dialog) return;
-
-    config.dwFlags = dialog->m_nFlags;
-    if(dialog->m_aButtons.IsEmpty())config.dwFlags&=~(TDF_USE_COMMAND_LINKS|TDF_USE_COMMAND_LINKS_NO_ICON);
-    if(dialog->m_strFooter.IsEmpty() && dialog->m_footerIcon.hIcon)dialog->m_strFooter=L" ";
-
-    config.pfCallback = ::OpenMfcTaskDialogCallback;
-    config.lpCallbackData = reinterpret_cast<LONG_PTR>(dialog);
-    config.dwCommonButtons = dialog->m_nCommonButton;
-    config.pszWindowTitle = dialog->m_strTitle;
-    config.pszMainInstruction = dialog->m_strMainInstruction;
-    config.pszContent = dialog->m_strContent;
-    config.hMainIcon = dialog->m_mainIcon.hIcon;
-    config.hFooterIcon = dialog->m_footerIcon.hIcon;
-    config.pszFooter = (const wchar_t*)dialog->m_strFooter;
-    config.pszVerificationText =
-        dialog->m_strVerification.IsEmpty() ? nullptr : (const wchar_t*)dialog->m_strVerification;
-    config.pszExpandedInformation =
-        (const wchar_t*)dialog->m_strInformation;
-    config.pszExpandedControlText =
-        (const wchar_t*)dialog->m_strExpand;
-    config.pszCollapsedControlText =
-        (const wchar_t*)dialog->m_strCollapse;
-    config.cxWidth=dialog->m_nWidth;
-    if(dialog->m_strVerification.IsEmpty())config.dwFlags&=~TDF_VERIFICATION_FLAG_CHECKED;
-
-    if(!dialog->m_aButtons.IsEmpty()) {
-        config.pButtons=FirstTaskDialogButton(dialog->m_aButtons);
-        config.cButtons=static_cast<UINT>(dialog->m_aButtons.GetSize());
-    }
-    config.nDefaultButton = dialog->m_nDefaultCommandControl;
-    if(!dialog->m_aRadioButtons.IsEmpty()) {
-        config.pRadioButtons=FirstTaskDialogButton(dialog->m_aRadioButtons);
-        config.cRadioButtons=static_cast<UINT>(dialog->m_aRadioButtons.GetSize());
-    }
-    config.nDefaultRadioButton = dialog->m_nDefaultRadioButton;
-
-}
 void* GetGuidTypeLibCache(const GUID& guid) {
     wchar_t guidText[64] = {};
     ::StringFromGUID2(guid, guidText, 64);
@@ -250,6 +165,7 @@ BOOL TryCreatePaneWindow(CWnd* paneWnd, const wchar_t* className, DWORD style, c
     return paneWnd->Create(useClass, L"", useStyle, *static_cast<const RECT*>(rect), parentWnd, id, context);
 }
 std::mutex g_featurePackStateMutex;
+std::unordered_map<CFrameImpl*, FrameImplState> g_frameImplStates;
 std::unordered_map<CMDIChildWndEx*, std::wstring> g_taskbarTabText;
 static CRuntimeClass* AFXAPI _openmfc_gb_g_cmdiClientAreaRuntimeClass() { return &CWnd::classCWnd; }
 CRuntimeClass g_cmdiClientAreaRuntimeClass = {

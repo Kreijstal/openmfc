@@ -44,6 +44,7 @@
 // GetDHtmlDocument, slot 9 (+0x48; CDHtmlEventSink adds DHtmlEventHook at slot 8).
 
 #include "detail/ManualSmallStubImplementationsSupport.h"
+#include "detail/DHtmlSinkSupport.h"
 
 #include <cstddef>
 #include <cstring>
@@ -432,4 +433,30 @@ extern "C" long MS_ABI impl__UnAdvise_CDHtmlElementEventSink__QEAAJPEAUIUnknown_
     void* pThis, IUnknown* pUnkObj, const GUID* iid) {
     (void)iid;
     return DHEES_AtlUnadvise(pUnkObj, kDIID_HTMLElementEvents, Self(pThis)->m_dwCookie);
+}
+
+
+namespace openmfc::dhtml {
+HRESULT AdviseElement(CDHtmlEventSink* handler, IDispatch* element, void** result) {
+    auto* sink = new S_DHEES{};
+    impl___0CDHtmlElementEventSink__QEAA_PEAVCDHtmlEventSink__PEAUIDispatch___Z(sink, handler, element);
+    // The dialog subscribes through the default dispatch connection point.
+    HRESULT hr = DHEES_AtlAdvise(element, reinterpret_cast<IUnknown*>(sink),
+                                 kIID_IDispatch, &sink->m_dwCookie);
+    if (FAILED(hr)) {
+        DHEES_ScalarDeletingDtor(sink, 1);
+        return hr;
+    }
+    *result = sink;
+    return hr;
+}
+
+void DestroyElementSink(void* sink) {
+    auto* data = Self(sink);
+    if (data->m_spunkElem)
+        DHEES_AtlUnadvise(data->m_spunkElem, kIID_IDispatch, data->m_dwCookie);
+    DHEES_ScalarDeletingDtor(sink, 1);
+}
+
+IUnknown* ElementIdentity(void* sink) { return Self(sink)->m_spunkElem; }
 }

@@ -1,6 +1,3 @@
-#include "detail/FrameRecalcLayout.h"
-#include "detail/FrameVirtualCall.h"
-#include "detail/FrameFamilyVtables.h"
 // CFrameWndEx — OpenMFC implementation.
 // Sources: cbarcore.cpp, global_core-frames-1_impl.cpp, mfccore.cpp
 
@@ -9,27 +6,7 @@
 #include "detail/CbarcoreSupport.h"
 #include "detail/MfccoreSupport.h"
 
-// CFrameWndEx methods, wave 1 (core-frames-1). Most functions here were decoded
-// from the retail mfc140u export (ordinal -> RVA -> objdump, see
-// /tmp/openmfc_remaining/disasm_out). That is NOT true of every body in the
-// file: the trailing generated stubs were never disassembled, and at least one
-// body (OnUpdatePaneMenu) was inferred and wrong until it was decoded. Treat a
-// body as decoded only where its own comment cites the RVA it came from.
-//
-// Retail CFrameWndEx embeds a CDockingManager sub-object at this+0x380 and
-// additional frame state at this+0x1f0 / this+0x370 / this+0x530 / this+0x548.
-// OpenMFC's simplified CFrameWndEx (afxmfc.h) instead holds a lazily-allocated
-// CDockingManager* (m_pDockingManager), so every retail `lea 0x380(%rcx)`
-// delegation is routed through GetDockingManager() and every access to an
-// unmodeled byte offset is conservatively skipped with a `TODO(clean-room)`
-// note, per IMPLEMENTATION_GUIDE.md.
-//
-// Where a retail body depends on virtual slots or internal unexported helpers
-// that the OpenMFC headers do not model, a type-correct conservative version is
-// emitted (safe defaults, no state corruption) with a `TODO(clean-room)` note.
-//
-// Kept in a global_*.cpp file so the build's AUTO_EXCLUDES pass drops the
-// generated stubs for these ordinals.
+#include "detail/FrameImplSupport.h"
 
 #include "openmfc/afxwin.h"
 #include "openmfc/afxole.h"
@@ -38,7 +15,6 @@
 #include <windows.h>
 #include <cstddef>
 #include <cstdint>
-#include <cstring>
 
 #ifdef __GNUC__
   #define MS_ABI __attribute__((ms_abi))
@@ -46,10 +22,6 @@
   #define MS_ABI
 #endif
 
-extern "C" void MS_ABI impl__OnLButtonDown_CFrameImpl__IEAAXVCPoint___Z(void*, long long);
-extern "C" void MS_ABI impl__OnLButtonUp_CFrameImpl__IEAAXVCPoint___Z(void*, long long);
-extern "C" void MS_ABI impl__OnMouseMove_CFrameImpl__IEAAXVCPoint___Z(void*, long long);
-extern "C" int MS_ABI impl__DrawMenuImage_CMFCRibbonBar__QEAAHPEAVCDC__PEBVCMFCToolBarMenuButton__AEBVCRect___Z(CMFCRibbonBar*, CDC*, const CMFCToolBarMenuButton*, const CRect&);
 // ---- sibling impl_ exports (defined in other phase4/src/*.cpp) ----
 // CDockingManager (mfccore.cpp / thunks.cpp)
 extern "C" void MS_ABI impl__DockPane_CDockingManager__QEAAXPEAVCBasePane__IPEBUtagRECT___Z(
@@ -130,7 +102,9 @@ extern "C" void MS_ABI impl__ShowPane_CBasePane__UEAAXHHH_Z(
 extern "C" int MS_ABI impl__ShowPanes_CDockingManager__UEAAHH_Z(
     CDockingManager* pThis, int bShow);
 
-// CFrameImpl exports operate on the native embedded member.
+// CFrameImpl exports (core/frame/CFrameImpl.cpp). The definitions were checked
+// before use; CFrameImpl's fields are side-table-backed, so this stable token
+// need not point at a native CFrameImpl byte layout.
 extern "C" void* MS_ABI impl___0CFrameImpl__QEAA_PEAVCFrameWnd___Z(
     void* pThis, CFrameWnd* pFrame);
 extern "C" void MS_ABI impl___1CFrameImpl__UEAA_XZ(void* pThis);
@@ -178,74 +152,66 @@ extern "C" int MS_ABI impl__OnSetMenu_CFrameWndEx__IEAAHPEAUHMENU_____Z(
 //   +0x78 RecalcLayout  +0x80 AdjustDockingLayout  +0x88 OnMoveMiniFrame
 //   +0xb0 ShowPanes  +0xc0 OnActivateFrame
 //
-// Retail CFrameWndEx embeds a CFrameImpl sub-object at this+0x1f0 (all the
-// `add $0x1f0,%rcx; call ...` sites below) and a CDockingManager at this+0x380.
-// OpenMFC models neither as a member: there is no CFrameImpl field at all, and
-// the docking manager is the lazily allocated m_pDockingManager.  CFrameImpl
-// delegations are therefore dropped where they require the missing subobject.
-// This can omit real work: CFrameImpl.cpp contains substantive implementations
-// (for example, OnCompositionChanged), not generally no-op stubs.
-
-// CPoint is a trivially copyable 8-byte aggregate, so under MS x64 it arrives
-// by value in one integer register.  Some handlers below spell that parameter
-// `CPoint` (where the value is forwarded to a callee that wants a CPoint) and
-// the older ones spell it `unsigned long long`; both are the same ABI.
-
-// Retail 0x66f10 embeds CFrameImpl at +0x1f0.
-static_assert(sizeof(CFrameWnd) == 0x1d8, "CFrameWndEx base size");
-static_assert(sizeof(CFrameWndEx) == 0x6f0, "CFrameWndEx retail size");
+// Derived frame storage matches the SDK, including its inline
+// GetDockingManager(), GetMenuBar() and full-screen helper.
+static_assert(sizeof(CFrameWnd) == 0x1d8);
+static_assert(offsetof(CFrameWndEx, m_frameImpl) == 0x1f0);
+static_assert(offsetof(CFrameWndEx, m_dockManager) == 0x380);
+static_assert(offsetof(CFrameWndEx, m_pPrintPreviewFrame) == 0x6e8);
+static_assert(sizeof(CFrameWndEx) == 0x6f0);
 
 namespace {
-void* CFrameWndExImplToken(CFrameWndEx* pThis) {
-    return reinterpret_cast<unsigned char*>(pThis) + 0x1f0;
+void* CFrameWndExImplToken(CFrameWndEx* frame) {
+    return frame ? frame->m_frameImpl : nullptr;
+}
+
+long long PackPoint(CPoint point) {
+    long long value;
+    static_assert(sizeof(value) == sizeof(point));
+    std::memcpy(&value, &point, sizeof(value));
+    return value;
 }
 }
 
-//=============================================================================
-// Simple / no-op methods
-//=============================================================================
+extern "C" void MS_ABI impl__OnLButtonDown_CFrameImpl__IEAAXVCPoint___Z(void*, long long);
+extern "C" void MS_ABI impl__OnLButtonUp_CFrameImpl__IEAAXVCPoint___Z(void*, long long);
+extern "C" void MS_ABI impl__OnMouseMove_CFrameImpl__IEAAXVCPoint___Z(void*, long long);
+extern "C" int MS_ABI impl__OnNcActivate_CFrameImpl__IEAAHH_Z(void*, int);
+extern "C" int MS_ABI impl__OnNcCalcSize_CFrameImpl__IEAAHHPEAUtagNCCALCSIZE_PARAMS___Z(void*, int, NCCALCSIZE_PARAMS*);
+extern "C" UINT MS_ABI impl__OnNcHitTest_CFrameImpl__IEAAIVCPoint___Z(void*, long long);
+extern "C" int MS_ABI impl__OnMenuChar_CFrameImpl__IEAAHI_Z(void*, UINT);
+extern "C" int MS_ABI impl__OnNcPaint_CFrameImpl__IEAAHXZ(void* pThis);
+extern "C" void MS_ABI impl__OnNcMouseMove_CFrameImpl__IEAAXIVCPoint___Z(void* pThis, unsigned int nHitTest, long long point);
+extern "C" void MS_ABI impl__OnSetText_CFrameImpl__IEAAXPEB_W_Z(void* pThis, const wchar_t* lpszText);
+extern "C" void MS_ABI impl__OnWindowPosChanging_CFrameImpl__IEAAXPEAUtagWINDOWPOS___Z(void* pThis, WINDOWPOS* lpwp);
+extern "C" void MS_ABI impl__RestorePosition_CFrameImpl__IEAAXAEAUtagCREATESTRUCTW___Z(void* pThis, CREATESTRUCTW* pcs);
+extern "C" void MS_ABI impl__OnActivateApp_CFrameImpl__IEAAXH_Z(void* pThis, int bActive);
+extern "C" void MS_ABI impl__DeactivateMenu_CFrameImpl__IEAAXXZ(void* pThis);
+extern "C" int MS_ABI impl__ProcessKeyboard_CFrameImpl__IEAAHHPEAH_Z(void* pThis, int nKey, int* pnAccelIndex);
+extern "C" void MS_ABI impl__AddFrame_CFrameImpl__SAXPEAVCFrameWnd___Z(void* pFrame);
+extern "C" void MS_ABI impl__RemoveFrame_CFrameImpl__SAXPEAVCFrameWnd___Z(void* pFrame);
+extern "C" void MS_ABI impl__OnCloseFrame_CFrameImpl__IEAAXXZ(void* pThis);
+extern "C" CRuntimeClass* MS_ABI impl__GetThisClass_CMFCRibbonBar__SAPEAUCRuntimeClass__XZ();
+extern "C" CRuntimeClass* MS_ABI impl__GetThisClass_CMFCRibbonStatusBar__SAPEAUCRuntimeClass__XZ();
+extern "C" int MS_ABI impl__DrawMenuImage_CMFCRibbonBar__QEAAHPEAVCDC__PEBVCMFCToolBarMenuButton__AEBVCRect___Z(
+    CMFCRibbonBar*, CDC*, const CMFCToolBarMenuButton*, const CRect&);
+extern "C" int MS_ABI impl__ProcessPaneContextMenuCommand_CDockingManager__QEAAHIHPEAXPEAUAFX_CMDHANDLERINFO___Z(
+    CDockingManager* pThis, unsigned int nID, int nCode, void* pExtra, void* pHandlerInfo);
+extern "C" int MS_ABI impl__CanEnterHelpMode_CFrameWnd__QEAAHXZ(CFrameWnd* pThis);
+extern "C" void MS_ABI impl__SetHelpMode_CMFCToolBar__SAXH_Z(int bHelpMode);
+extern "C" int impl__m_bCustomizeMode_CMFCToolBar__1HA;
+extern "C" void MS_ABI impl__Deactivate_COleClientItem__QEAAXXZ(void* pItem);
+extern "C" void MS_ABI openmfc_CFrameImpl_SetRibbonBar(void* pFrameImpl, CMFCRibbonBar* pRibbonBar);
+extern "C" void MS_ABI openmfc_CFrameImpl_SetRibbonStatusBar(void* pFrameImpl, CWnd* pRibbonStatusBar);
+extern "C" void MS_ABI impl__OnGetMinMaxInfo_CFrameImpl__IEAAXPEAUtagMINMAXINFO___Z(void*, MINMAXINFO*);
+extern "C" void MS_ABI impl__AddCommandUsage_CMFCToolBar__SAXI_Z(UINT);
+extern "C" void* impl__afxUserToolsManager__3PEAVCUserToolsManager__EA;
+extern "C" int MS_ABI impl__InvokeTool_CUserToolsManager__QEAAHI_Z(void*, UINT);
+extern "C" COleClientItem* MS_ABI impl__GetInPlaceActiveItem_CFrameWndEx__MEAAPEAVCOleClientItem__XZ(CFrameWndEx*);
 
-
-
-
-//=============================================================================
-// Docking delegation (retail forwards to the embedded CDockingManager at
-// this+0x380; OpenMFC routes through the lazily-allocated m_pDockingManager)
-//=============================================================================
-
-
-
-
-
-
-
-
-
-
-//=============================================================================
-// Frame/menu lifecycle delegation
-//=============================================================================
-
-
-
-
-
-
-
-
-
-
-
-
-
-//=============================================================================
-// Message-handler stubs (unmodeled state)
-//=============================================================================
-
-
-
-
-
+extern "C" CWnd* MS_ABI impl__GetInPlaceWindow_COleClientItem__QEAAPEAVCWnd__XZ(void*);
+extern "C" void* impl__g_pTopLevelFrame__3PEAVCFrameWnd__EA;
+extern "C" unsigned int impl__AFX_WM_POSTSETPREVIEWFRAME__3IA;
 
 // Symbol: ?CreateObject@CFrameWndEx@@SAPEAVCObject@@XZ
 extern "C" CObject* MS_ABI impl__CreateObject_CFrameWndEx__SAPEAVCObject__XZ() {
@@ -348,14 +314,12 @@ extern "C" __int64 MS_ABI impl__OnToolbarCreateNew_CFrameWndEx__QEAA_J_K_J_Z(
 // Symbol: ?ActiveItemRecalcLayout@CFrameWndEx@@QEAAXXZ
 extern "C" void MS_ABI impl__ActiveItemRecalcLayout_CFrameWndEx__QEAAXXZ(CFrameWndEx* pThis) {
     if (!pThis) return;
-    // TODO(clean-room): retail first notifies the in-place active item's OLE
-    // map (item+0xa8, vtable +0xb0); that member is not modelled.
+    auto* active = impl__GetInPlaceActiveItem_CFrameWndEx__MEAAPEAVCOleClientItem__XZ(pThis);
+    if (active && active->m_retailTail.m_pInPlaceFrame)
+        active->m_retailTail.m_pInPlaceFrame->OnRecalcLayout();
     impl__AdjustClientArea_CFrameWndEx__MEAAXXZ(pThis);
 }
-// CFrameWndEx::AddDockSite() -- RVA 0x27d0 (mfc140u) is a `ret`, so retail
-// performs no work. The cast-only body below intentionally remains in the
-// stubbed category required by this workflow's metric, despite matching that
-// no-op behavior exactly.
+// Retail mfc140u RVA 0x27d0 returns immediately.
 // Symbol: ?AddDockSite@CFrameWndEx@@QEAAXXZ
 extern "C" void MS_ABI impl__AddDockSite_CFrameWndEx__QEAAXXZ(CFrameWndEx* pThis) {
     (void)pThis;
@@ -400,28 +364,18 @@ extern "C" int MS_ABI impl__InsertPane_CFrameWndEx__QEAAHPEAVCBasePane__0H_Z(
     return impl__InsertPane_CDockingManager__QEAAHPEAVCBasePane__0H_Z(
         pThis->GetDockingManager(), pPane, pTarget, nInsertAfter);
 }
-// CFrameWndEx::AddPane(CBasePane*, BOOL bSelect) -- retail (RVA 0x67d00),
-// transcribed:
-//     if (pBar) {
-//         if (pBar->IsKindOf(RUNTIME_CLASS(CMFCRibbonBar) /*0x2fea10*/) &&
-//             pBar->vtable[+0x690]())
-//             this->[+0x370] = pBar;                 // the frame's ribbon bar
-//         if (pBar->IsKindOf(RUNTIME_CLASS(CMFCRibbonStatusBar) /*0x30d170*/))
-//             this->[+0x378] = pBar;
-//     }
-//     return m_dockManager.AddPane(pBar, bSelect, FALSE, FALSE);   // 0x47860
-// The RTTI checks and the unmodeled 0x370/0x378 slots are skipped; the
-// docking-manager registration is forwarded.
-// CORRECTION: the third argument used to be passed as bSelect; retail passes a
-// literal 0 there (r9d is xor'd at 0x180067d77).  It is passed as 0 now.
 // Symbol: ?AddPane@CFrameWndEx@@QEAAHPEAVCBasePane@@H@Z
 extern "C" int MS_ABI impl__AddPane_CFrameWndEx__QEAAHPEAVCBasePane__H_Z(
     CFrameWndEx* pThis, CBasePane* pBar, int bSelect) {
     if (!pThis || !pBar) return FALSE;
-    // TODO(clean-room): transcribed partially — retail first checks IsKindOf
-    // (RuntimeClass 0x2fea10 / 0x30d170) and caches pBar at this+0x370/0x378.
+    if (pBar->IsKindOf(impl__GetThisClass_CMFCRibbonBar__SAPEAUCRuntimeClass__XZ())) {
+        openmfc_CFrameImpl_SetRibbonBar(pThis->m_frameImpl, static_cast<CMFCRibbonBar*>(pBar));
+    }
+    if (pBar->IsKindOf(impl__GetThisClass_CMFCRibbonStatusBar__SAPEAUCRuntimeClass__XZ())) {
+        openmfc_CFrameImpl_SetRibbonStatusBar(pThis->m_frameImpl, pBar);
+    }
     return impl__AddPane_CDockingManager__QEAAHPEAVCBasePane__HHH_Z(
-        pThis->GetDockingManager(), pBar, bSelect, 0, 0);
+        pThis->GetDockingManager(), pBar, bSelect, FALSE, FALSE);
 }
 // CFrameWndEx::GetPane(UINT nID) — retail (RVA 0x68030):
 //     add $0x380,%rcx; r8d=1; CDockingManager::GetPane(nID, TRUE)
@@ -462,79 +416,65 @@ extern "C" void MS_ABI impl__OnExitSizeMove_CFrameWndEx__QEAAXXZ(CFrameWndEx* pT
     CDockingManager* pDock = pThis->GetDockingManager();
     if (pDock) impl__FixupVirtualRects_CDockingManager__UEAAXXZ(pDock);
 }
-// CFrameWndEx::DelayUpdateFrameMenu(HMENU) — retail (RVA 0x67a10) calls the
-// frame OnSize virtual, sets a flag at this+0x1d0 and stores hMenuAlt at
-// this+0x190 (unmodeled). The base CFrameWnd::DelayUpdateFrameMenu carries the
-// documented contract.
 // Symbol: ?DelayUpdateFrameMenu@CFrameWndEx@@UEAAXPEAUHMENU__@@@Z
 extern "C" void MS_ABI impl__DelayUpdateFrameMenu_CFrameWndEx__UEAAXPEAUHMENU_____Z(
     CFrameWndEx* pThis, HMENU hMenuAlt) {
     if (!pThis) return;
+    pThis->OnUpdateFrameMenu(hMenuAlt);
     pThis->CFrameWnd::DelayUpdateFrameMenu(hMenuAlt);
-    // TODO(clean-room): transcribed partially — retail toggles unmodeled
-    // this+0x1d0 flag and this+0x190 menu-alt slot.
 }
-// CFrameWndEx::OnActivate(UINT, CWnd*, BOOL) — retail (RVA 0x67980) starts by
-// calling the base CFrameWnd::OnActivate then handles state 2 (UpdateWindow)
-// and state 0 (tooltip setup on this+0x1f0). The base dispatch is kept.
 // Symbol: ?OnActivate@CFrameWndEx@@QEAAXIPEAVCWnd@@H@Z
 extern "C" void MS_ABI impl__OnActivate_CFrameWndEx__QEAAXIPEAVCWnd__H_Z(
     CFrameWndEx* pThis, unsigned int nState, CWnd* pWndOther, int bMinimized) {
     if (!pThis) return;
     impl__OnActivate_CFrameWnd__IEAAXIPEAVCWnd__H_Z(pThis, nState, pWndOther, bMinimized);
-    // TODO(clean-room): transcribed partially — state==2 UpdateWindow and the
-    // state==0 tooltip setup touch unmodeled state (this+0x1f0).
+    if (nState == WA_CLICKACTIVE) ::UpdateWindow(pThis->GetSafeHwnd());
+    if (nState == WA_INACTIVE && !impl__m_bCustomizeMode_CMFCToolBar__1HA)
+        impl__DeactivateMenu_CFrameImpl__IEAAXXZ(pThis->m_frameImpl);
 }
-// CFrameWndEx::OnActivateApp(BOOL, DWORD) -- retail entry is RVA 0x679d0.
-// Transcribed:
-//     m_dockManager.OnActivateFrame(bActive);   // vtable +0xc0 on this+0x380
-//     m_Impl.OnActivateApp(bActive);            // tail jmp to 0x180065a60
-// The docking-manager half is forwarded for real.  The CFrameImpl half is
-// dropped (no such sub-object in OpenMFC).
 // Symbol: ?OnActivateApp@CFrameWndEx@@QEAAXHK@Z
 extern "C" void MS_ABI impl__OnActivateApp_CFrameWndEx__QEAAXHK_Z(
     CFrameWndEx* pThis, int bActive, unsigned long dwThreadID) {
     (void)dwThreadID;
     if (!pThis) return;
-    CDockingManager* pDock = pThis->GetDockingManager();
-    if (pDock) impl__OnActivateFrame_CDockingManager__UEAAXH_Z(pDock, bActive);
-    // TODO(clean-room): retail then tail-jumps to CFrameImpl::OnActivateApp
-    // (0x65a60) on the unmodelled this+0x1f0 sub-object.
+    impl__OnActivateFrame_CDockingManager__UEAAXH_Z(pThis->GetDockingManager(), bActive);
+    impl__OnActivateApp_CFrameImpl__IEAAXH_Z(pThis->m_frameImpl, bActive);
 }
-// CFrameWndEx::OnClose() — retail (RVA 0x677a0) has an extra owner-frame
-// WM_COMMAND(0xe300) fast path (this+0x6e8, unmodeled) before delegating to
-// CFrameWnd::OnClose. The base close is kept.
 // Symbol: ?OnClose@CFrameWndEx@@QEAAXXZ
 extern "C" void MS_ABI impl__OnClose_CFrameWndEx__QEAAXXZ(CFrameWndEx* pThis) {
     if (!pThis) return;
+    if (auto* preview = pThis->m_pPrintPreviewFrame) {
+        pThis->m_pPrintPreviewFrame = nullptr;
+        ::SendMessageW(preview->GetSafeHwnd(), WM_COMMAND, 0xe300, 0);
+        return;
+    }
+    if (auto* active = impl__GetInPlaceActiveItem_CFrameWndEx__MEAAPEAVCOleClientItem__XZ(pThis))
+        impl__Deactivate_COleClientItem__QEAAXXZ(active);
+    impl__OnCloseFrame_CFrameImpl__IEAAXXZ(pThis->m_frameImpl);
     impl__OnClose_CFrameWnd__IEAAXXZ(pThis);
-    // TODO(clean-room): transcribed partially — retail's this+0x6e8 owner
-    // fast path and in-place item teardown are not modeled.
 }
-// CFrameWndEx::OnCmdMsg(UINT, int, void*, AFX_CMDHANDLERINFO*) — retail
-// (RVA 0x68830): if the base CFrameWnd::OnCmdMsg handles the command return 1,
-// else forward to the embedded CDockingManager's OnCmdMsg. The docking manager
-// has no exported OnCmdMsg, so only the base dispatch is performed.
 // Symbol: ?OnCmdMsg@CFrameWndEx@@UEAAHIHPEAXPEAUAFX_CMDHANDLERINFO@@@Z
 extern "C" int MS_ABI impl__OnCmdMsg_CFrameWndEx__UEAAHIHPEAXPEAUAFX_CMDHANDLERINFO___Z(
     CFrameWndEx* pThis, UINT nID, int nCode, void* pExtra, AFX_CMDHANDLERINFO* pHandlerInfo) {
     if (!pThis) return FALSE;
-    int handled = impl__OnCmdMsg_CFrameWnd__UEAAHIHPEAXPEAUAFX_CMDHANDLERINFO___Z(
-        pThis, nID, nCode, pExtra, pHandlerInfo);
-    return handled ? TRUE : FALSE;
-    // TODO(clean-room): transcribed partially — retail additionally forwards
-    // unhandled commands to the embedded CDockingManager::OnCmdMsg.
+    if (impl__OnCmdMsg_CFrameWnd__UEAAHIHPEAXPEAUAFX_CMDHANDLERINFO___Z(
+            pThis, nID, nCode, pExtra, pHandlerInfo)) return TRUE;
+    return impl__ProcessPaneContextMenuCommand_CDockingManager__QEAAHIHPEAXPEAUAFX_CMDHANDLERINFO___Z(
+        pThis->GetDockingManager(), nID, nCode, pExtra, pHandlerInfo);
 }
-// CFrameWndEx::OnCommand(WPARAM, LPARAM) — retail (RVA 0x67690) special-cases
-// menu commands before falling back to the base CFrameWnd::OnCommand. The base
-// dispatch is kept.
 // Symbol: ?OnCommand@CFrameWndEx@@MEAAH_K_J@Z
 extern "C" int MS_ABI impl__OnCommand_CFrameWndEx__MEAAH_K_J_Z(
     CFrameWndEx* pThis, WPARAM wParam, LPARAM lParam) {
     if (!pThis) return FALSE;
-    return impl__OnCommand_CFrameWnd__MEAAH_K_J_Z(pThis, wParam, lParam);
-    // TODO(clean-room): transcribed partially — retail menu-command fast path
-    // (wParam hi-word==1, this+0x1f0 sub-object) is not modeled.
+    if (HIWORD(wParam) == 1) {
+        const UINT id = LOWORD(wParam);
+        impl__AddCommandUsage_CMFCToolBar__SAXI_Z(id);
+        if (impl__ProcessKeyboard_CFrameImpl__IEAAHHPEAH_Z(pThis->m_frameImpl, VK_ESCAPE, nullptr)) return TRUE;
+        auto* tools = impl__afxUserToolsManager__3PEAVCUserToolsManager__EA;
+        if (tools && impl__InvokeTool_CUserToolsManager__QEAAHI_Z(tools, id)) return TRUE;
+    }
+    return !impl__m_bCustomizeMode_CMFCToolBar__1HA &&
+        impl__OnCommand_CFrameWnd__MEAAH_K_J_Z(pThis, wParam, lParam);
 }
 // CFrameWndEx::OnCompositionChanged() -- retail entry RVA 0x68b80 (mfc140u)
 // adds 0x1f0 to this and tail-jumps to CFrameImpl::OnCompositionChanged
@@ -546,66 +486,48 @@ extern "C" void MS_ABI impl__OnCompositionChanged_CFrameWndEx__QEAAXXZ(CFrameWnd
     if (!pThis) return;
     impl__OnCompositionChanged_CFrameImpl__IEAAXXZ(CFrameWndExImplToken(pThis));
 }
-// CFrameWndEx::OnContextHelp() — retail (RVA 0x678b0) toggles an unmodeled
-// this+0x1dc flag around a help-state loop (CWinApp helpers + context help
-// toggles). The base CFrameWnd::OnContextHelp carries the documented contract.
 // Symbol: ?OnContextHelp@CFrameWndEx@@QEAAXXZ
 extern "C" void MS_ABI impl__OnContextHelp_CFrameWndEx__QEAAXXZ(CFrameWndEx* pThis) {
     if (!pThis) return;
+    pThis->m_bContextHelp = TRUE;
+    if (!pThis->m_retailMiddle.m_bHelpMode && impl__CanEnterHelpMode_CFrameWnd__QEAAHXZ(pThis))
+        impl__SetHelpMode_CMFCToolBar__SAXH_Z(TRUE);
     impl__OnContextHelp_CFrameWnd__QEAAXXZ(pThis);
-    // TODO(clean-room): transcribed partially.
+    if (!pThis->m_retailMiddle.m_bHelpMode) impl__SetHelpMode_CMFCToolBar__SAXH_Z(FALSE);
+    pThis->m_bContextHelp = FALSE;
 }
-// CFrameWndEx::OnCreate(CREATESTRUCTW*) — retail (RVA 0x68970): run the base
-// CFrameWnd::OnCreate; if it fails return -1, otherwise stash a WS-style bit
-// into this+0x218 and set up the unmodeled 0x1f0 sub-object before returning 0.
 // Symbol: ?OnCreate@CFrameWndEx@@QEAAHPEAUtagCREATESTRUCTW@@@Z
 extern "C" int MS_ABI impl__OnCreate_CFrameWndEx__QEAAHPEAUtagCREATESTRUCTW___Z(
     CFrameWndEx* pThis, CREATESTRUCTW* pCreateStruct) {
-    if (!pThis) return -1;
-    int result = impl__OnCreate_CFrameWnd__IEAAHPEAUtagCREATESTRUCTW___Z(pThis, pCreateStruct);
-    if (result == -1) return -1;
-    // TODO(clean-room): transcribed partially — retail records
-    // (cs->dwStyle >> 23) & 1 at this+0x218 and initializes the this+0x1f0
-    // sub-object; both unmodeled in the simplified headers.
+    if (!pThis || !pCreateStruct) return -1;
+    if (impl__OnCreate_CFrameWnd__IEAAHPEAUtagCREATESTRUCTW___Z(pThis, pCreateStruct) == -1) return -1;
+    openmfc::detail::frame::SetBorder(pThis->m_frameImpl, (pCreateStruct->style & WS_BORDER) != 0);
+    impl__AddFrame_CFrameImpl__SAXPEAVCFrameWnd___Z(pThis);
+    impl__OnChangeVisualManager_CFrameImpl__QEAAXXZ(pThis->m_frameImpl);
     return 0;
 }
-// CFrameWndEx::OnDestroy() — retail (RVA 0x67ba0) is a large teardown
-// (docking/tooltip state on unmodeled offsets) ending at CFrameWnd::OnDestroy.
-// The base teardown is kept.
 // Symbol: ?OnDestroy@CFrameWndEx@@QEAAXXZ
 extern "C" void MS_ABI impl__OnDestroy_CFrameWndEx__QEAAXXZ(CFrameWndEx* pThis) {
     if (!pThis) return;
+    impl__RemoveFrame_CFrameImpl__SAXPEAVCFrameWnd___Z(pThis);
     impl__OnDestroy_CFrameWnd__IEAAXXZ(pThis);
-    // TODO(clean-room): transcribed partially.
 }
-// Retail mfc140u RVA 0x67670.
 // Symbol: ?OnDrawMenuImage@CFrameWndEx@@UEAAHPEAVCDC@@PEBVCMFCToolBarMenuButton@@AEBVCRect@@@Z
 extern "C" int MS_ABI impl__OnDrawMenuImage_CFrameWndEx__UEAAHPEAVCDC__PEBVCMFCToolBarMenuButton__AEBVCRect___Z(
     CFrameWndEx* pThis, CDC* pDC, const CMFCToolBarMenuButton* pButton, const CRect& rectImage) {
-    auto* ribbon = pThis->m_Impl.m_pRibbonBar;
-    return ribbon ? impl__DrawMenuImage_CMFCRibbonBar__QEAAHPEAVCDC__PEBVCMFCToolBarMenuButton__AEBVCRect___Z(ribbon, pDC, pButton, rectImage) : FALSE;
+    auto* ribbon = openmfc::detail::frame::GetRibbon(CFrameWndExImplToken(pThis));
+    return ribbon && impl__DrawMenuImage_CMFCRibbonBar__QEAAHPEAVCDC__PEBVCMFCToolBarMenuButton__AEBVCRect___Z(
+        ribbon, pDC, pButton, rectImage);
 }
-// CFrameWndEx::OnGetMinMaxInfo(MINMAXINFO*) -- retail entry is RVA 0x68770.
-// Transcribed:
-//     if (this->[+0x338] != 0) {                       // full-screen mode flag
-//         lpMMI->ptMaxTrackSize.x = lpMMI->ptMaxSize.x =
-//             m_Impl.[+0x138] - m_Impl.[+0x130];
-//         lpMMI->ptMaxTrackSize.y = lpMMI->ptMaxSize.y =
-//             m_Impl.[+0x13c] - m_Impl.[+0x134];
-//         return;                                      // NOTE: no Default()
-//     }
-//     m_Impl.OnGetMinMaxInfo(lpMMI);                   // 0x1800654d0
-//     CWnd::Default();                                 // tail jmp 0x18028ac80
-// The full-screen flag and the CFrameImpl rect live at offsets OpenMFC does not
-// model, so only the second arm is reproduced -- which is the arm every
-// non-full-screen frame takes.
 // Symbol: ?OnGetMinMaxInfo@CFrameWndEx@@QEAAXPEAUtagMINMAXINFO@@@Z
 extern "C" void MS_ABI impl__OnGetMinMaxInfo_CFrameWndEx__QEAAXPEAUtagMINMAXINFO___Z(
     CFrameWndEx* pThis, MINMAXINFO* lpMMI) {
-    (void)lpMMI;
-    if (!pThis) return;
-    // TODO(clean-room): the full-screen arm (this+0x338 / CFrameImpl rect) and
-    // CFrameImpl::OnGetMinMaxInfo are not modelled.
+    if (!pThis || !lpMMI) return;
+    if (openmfc::detail::frame::IsFullScreen(pThis->m_frameImpl)) {
+        openmfc::detail::frame::ApplyFullScreenBounds(pThis->m_frameImpl, lpMMI);
+        return;
+    }
+    impl__OnGetMinMaxInfo_CFrameImpl__IEAAXPEAUtagMINMAXINFO___Z(pThis->m_frameImpl, lpMMI);
     (void)impl__Default_CWnd__IEAA_JXZ(pThis);
 }
 // CFrameWndEx::OnChangeVisualManager(WPARAM, LPARAM) -- retail entry RVA 0x689e0
@@ -642,17 +564,12 @@ extern "C" __int64 MS_ABI impl__OnIdleUpdateCmdUI_CFrameWndEx__QEAA_J_K_J_Z(
     }
     return 0;
 }
-// CFrameWndEx::OnLButtonDown(UINT, CPoint) -- retail entry is RVA 0x68b50.
-// Transcribed:
-//     m_Impl.OnLButtonDown(point);   // 0x180066490, on this+0x1f0
-//     CWnd::Default();               // tail jmp 0x18028ac80
-// Both the embedded implementation and the unconditional Default() run.
 // Symbol: ?OnLButtonDown@CFrameWndEx@@QEAAXIVCPoint@@@Z
 extern "C" void MS_ABI impl__OnLButtonDown_CFrameWndEx__QEAAXIVCPoint___Z(
     CFrameWndEx* pThis, unsigned int nFlags, unsigned long long pt) {
     (void)nFlags;
     if (!pThis) return;
-    impl__OnLButtonDown_CFrameImpl__IEAAXVCPoint___Z(&pThis->m_Impl, static_cast<long long>(pt));
+    impl__OnLButtonDown_CFrameImpl__IEAAXVCPoint___Z(pThis->m_frameImpl, static_cast<long long>(pt));
     (void)impl__Default_CWnd__IEAA_JXZ(pThis);
 }
 // CFrameWndEx::GetInPlaceActiveItem() -- retail body at RVA 0x67a50 (mfc140u):
@@ -693,31 +610,17 @@ extern "C" COleClientItem* MS_ABI impl__GetInPlaceActiveItem_CFrameWndEx__MEAAPE
         impl__GetInPlaceActiveItem_COleDocument__UEAAPEAVCOleClientItem__PEAVCWnd___Z(
             static_cast<COleDocument*>(pDoc), pView));
 }
-// CFrameWndEx::NegotiateBorderSpace(UINT, RECT*) -- retail entry is RVA 0x683d0.
-// The helper it calls, 0x1802a03a0, IS an export:
-// ?NegotiateBorderSpace@CFrameWnd@@UEAAHIPEAUtagRECT@@@Z (an earlier comment
-// here claimed it is not; that was this file's only wrong claim about it).
-// Transcribed:
-//     if (nBorderCmd == 1) {
-//         CFrameWnd::NegotiateBorderSpace(1, lpRectBorder);
-//         if (!lpRectBorder) AfxThrowInvalidArgException();
-//         *(CRect*)lpRectBorder = this->[+0x548 .. +0x554];   // one movdqu
-//         return TRUE;
-//     }
-//     if (nBorderCmd == 3) return CFrameWnd::NegotiateBorderSpace(3, lpRectBorder);
-//     return TRUE;                                    // every other command,
-//                                                     // command 2 included
-// The base delegation is reproduced.  DEVIATION: the cmd-1 copy of the frame's
-// internal border rect (this+0x548) is dropped -- that member is not modelled --
-// and OpenMFC has no AfxThrowInvalidArgException, so a null lpRectBorder simply
-// returns TRUE instead of throwing.
 // Symbol: ?NegotiateBorderSpace@CFrameWndEx@@UEAAHIPEAUtagRECT@@@Z
 extern "C" int MS_ABI impl__NegotiateBorderSpace_CFrameWndEx__UEAAHIPEAUtagRECT___Z(
     CFrameWndEx* pThis, unsigned int nBorderCmd, RECT* lpRectBorder) {
     if (!pThis) return TRUE;
     if (nBorderCmd == 1) {
         impl__NegotiateBorderSpace_CFrameWnd__UEAAHIPEAUtagRECT___Z(pThis, 1, lpRectBorder);
-        // TODO(clean-room): retail then copies this+0x548 into *lpRectBorder.
+        if (!lpRectBorder) {
+            impl__AfxThrowInvalidArgException__YAXXZ();
+            return FALSE;
+        }
+        *lpRectBorder = EnsureDockingState(pThis->GetDockingManager()).clientAreaBounds;
         return TRUE;
     }
     if (nBorderCmd == 3) {
@@ -726,66 +629,32 @@ extern "C" int MS_ABI impl__NegotiateBorderSpace_CFrameWndEx__UEAAHIPEAUtagRECT_
     }
     return TRUE;
 }
-// CFrameWndEx::HtmlHelpW(ULONG_PTR, UINT) — retail (RVA 0x67870): when
-// (dwData != 0) or the unmodeled this+0x1dc context-help flag is clear it
-// forwards to the generic CWnd::HtmlHelpW; otherwise it runs the on-window
-// context-help path. The unmodeled flag defaults to inactive, so the generic
-// dispatch is used.
 // Symbol: ?HtmlHelpW@CFrameWndEx@@MEAAX_KI@Z
 extern "C" void MS_ABI impl__HtmlHelpW_CFrameWndEx__MEAAX_KI_Z(
     CFrameWndEx* pThis, unsigned __int64 data, unsigned int command) {
     if (!pThis) return;
-    impl__HtmlHelpW_CWnd__UEAAX_KI_Z(pThis, data, command);
-    // TODO(clean-room): transcribed partially — retail's this+0x1dc
-    // context-help branch is not modeled.
+    if (!data && pThis->m_bContextHelp) impl__OnContextHelp_CFrameWndEx__QEAAXXZ(pThis);
+    else impl__HtmlHelpW_CWnd__UEAAX_KI_Z(pThis, data, command);
 }
-// CFrameWndEx::OnUpdatePaneMenu(CCmdUI*) -- retail (RVA 0x67eb0), transcribed:
-//     add    $0x380,%rcx                     // the embedded CDockingManager
-//     mov    0x8(%rdx),%edx                  // pCmdUI->m_nID
-//     mov    $0x1,%r8d                       // bSearchMiniFrames = TRUE
-//     mov    (%rcx),%rax; mov 0x58(%rax),%rax; call *__guard_dispatch_icall
-//                                            // vtable slot 11 == FindPaneByID
-//     test   %rax,%rax; je 0x180067f04
-//     mov    (%rdi),%rcx; mov 0x8(%rcx),%rbx // pCmdUI vtable slot 1 == SetCheck
-//     call   0x1802a75a0                     // ?GetStyle@CWnd@@QEBAKXZ
-//     shr    $0x1c,%eax; and $0x1,%eax       // bit 28 == WS_VISIBLE
-//     ... call *__guard_dispatch_icall       // pCmdUI->SetCheck(visible)
-//   0x180067f04:
-//     movl   $0x1,0x2c(%rdi)                 // pCmdUI->m_bContinueRouting = TRUE
-// Slot 11 of the CDockingManager vtable (0x2e4070) is
-// ?FindPaneByID@CDockingManager@@UEAAPEAVCBasePane@@IH@Z (0x180047e20); retail
-// reaches it through the sub-object at this+0x380, which OpenMFC models as the
-// lazily-allocated m_pDockingManager reached via GetDockingManager().
-// This body previously called Enable(TRUE) -- retail calls Enable on neither
-// path, so both the check state and the routing flag were wrong.
-// TODO(clean-room): the pane-not-found path is not modeled. OpenMFC's CCmdUI
-// (include/openmfc/afxole.h:68) declares no m_bContinueRouting, and its member
-// order does not place anything at retail's pCmdUI+0x2c, so the routing flag
-// cannot be set from here without a CCmdUI layout change.
 // Symbol: ?OnUpdatePaneMenu@CFrameWndEx@@QEAAXPEAVCCmdUI@@@Z
 extern "C" void MS_ABI impl__OnUpdatePaneMenu_CFrameWndEx__QEAAXPEAVCCmdUI___Z(
     CFrameWndEx* pThis, CCmdUI* ui) {
-    if (!ui || !pThis) return;
-
-    CDockingManager* pManager = pThis->GetDockingManager();
-    if (!pManager) return;
-
-    CBasePane* pPane = impl__FindPaneByID_CDockingManager__UEAAPEAVCBasePane__IH_Z(
-        pManager, ui->m_nID, TRUE);
-    if (pPane == nullptr) return;
-
-    const unsigned long dwStyle =
-        impl__GetStyle_CWnd__QEBAKXZ(reinterpret_cast<const CWnd*>(pPane));
-    impl__SetCheck_CCmdUI__UEAAXH_Z(ui, (dwStyle & WS_VISIBLE) ? 1 : 0);
+    if (pThis) pThis->OnUpdatePaneMenu(ui);
 }
-// Retail constructor RVA 0x66f10; m_bIsTlbCustMode and m_hmenuWindow are not written.
-CFrameWndEx::CFrameWndEx() : m_Impl(this) {
-    m_bContextHelp = m_bWasMaximized = m_bIsMinimized = FALSE;
-    m_pPrintPreviewFrame = nullptr;
-    openmfc::detail::InstallRetailVft(this, g_retailVft_CFrameWndEx);
+
+void CFrameWndEx::OnUpdatePaneMenu(CCmdUI* ui) {
+    if (!ui) return;
+    auto* pane = impl__FindPaneByID_CDockingManager__UEAAPEAVCBasePane__IH_Z(
+        GetDockingManager(), ui->m_nID, TRUE);
+    if (pane) ui->SetCheck((pane->GetStyle() & WS_VISIBLE) != 0);
+    else ui->ContinueRouting();
+}
+CFrameWndEx::CFrameWndEx() : m_dockManager(this) {
+    impl___0CFrameImpl__QEAA_PEAVCFrameWnd___Z(m_frameImpl, this);
+    openmfc_CFrameImpl_SetDockManager(m_frameImpl, &m_dockManager);
 }
 CFrameWndEx::~CFrameWndEx() {
-    openmfc::detail::InstallRetailVft(this, g_retailVft_CFrameWndEx);
+    impl___1CFrameImpl__UEAA_XZ(m_frameImpl);
 }
 BOOL CFrameWndEx::Create(const wchar_t* lpszClassName, const wchar_t* lpszWindowName, DWORD dwStyle,
                           const RECT& rect, CWnd* pParentWnd, const wchar_t* lpszMenuName,
@@ -797,55 +666,34 @@ BOOL CFrameWndEx::LoadFrame(UINT nIDResource, DWORD dwDefaultStyle, CWnd* pParen
     return CFrameWnd::LoadFrame(nIDResource, dwDefaultStyle, pParentWnd, pContext);
 }
 CMFCVisualManager* CFrameWndEx::GetVisualManager() const { return CMFCVisualManager::GetInstance(); }
-CDockingManager* CFrameWndEx::GetDockingManager() {
-    return &m_dockManager;
-}
+CDockingManager* CFrameWndEx::GetDockingManager() { return &m_dockManager; }
 BOOL CFrameWndEx::EnableDocking(DWORD dwDockStyle) {
     CDockingManager* pDockManager = GetDockingManager();
     return pDockManager && pDockManager->EnableDocking(dwDockStyle);
 }
-// CFrameWndEx::OnLButtonUp(UINT, CPoint) -- retail (RVA 0x68af0):
-//     m_Impl.OnLButtonUp(point);   // 0x1800664e0, on this+0x1f0
-//     CWnd::Default();             // tail jmp 0x18028ac80
-// Both the embedded implementation and the unconditional Default() run.
 // Symbol: ?OnLButtonUp@CFrameWndEx@@QEAAXIVCPoint@@@Z
 extern "C" void MS_ABI impl__OnLButtonUp_CFrameWndEx__QEAAXIVCPoint___Z(
     CFrameWndEx* pThis, unsigned int nFlags, CPoint point) {
     (void)nFlags;
     if (!pThis) return;
-    long long packed;
-    std::memcpy(&packed, &point, sizeof(packed));
-    impl__OnLButtonUp_CFrameImpl__IEAAXVCPoint___Z(&pThis->m_Impl, packed);
+    impl__OnLButtonUp_CFrameImpl__IEAAXVCPoint___Z(pThis->m_frameImpl, PackPoint(point));
     (void)impl__Default_CWnd__IEAA_JXZ(pThis);
 }
 
-// CFrameWndEx::OnMenuChar(UINT, UINT, CMenu*) -- retail (RVA 0x67020):
-//     if (m_Impl.OnMenuChar(nChar))            // 0x180064660, on this+0x1f0
-//         return 0xffff0002;                   // the literal WM_MENUCHAR result
-//                                              // retail returns here; I did not
-//                                              // decode its MNC_* decomposition
-//     return CFrameWnd::OnMenuChar(nChar, nFlags, pMenu);   // 0x1802a1010
-// Without the CFrameImpl sub-object the first arm can never be taken, so the
-// base delegation -- the arm every frame without a menu bar takes -- is used.
 // Symbol: ?OnMenuChar@CFrameWndEx@@QEAA_JIIPEAVCMenu@@@Z
 extern "C" __int64 MS_ABI impl__OnMenuChar_CFrameWndEx__QEAA_JIIPEAVCMenu___Z(
     CFrameWndEx* pThis, unsigned int nChar, unsigned int nFlags, CMenu* pMenu) {
     if (!pThis) return 0;
-    // TODO(clean-room): retail first offers the character to CFrameImpl (0x64660).
+    if (impl__OnMenuChar_CFrameImpl__IEAAHI_Z(pThis->m_frameImpl, nChar)) return 0xffff0002u;
     return impl__OnMenuChar_CFrameWnd__IEAA_JIIPEAVCMenu___Z(pThis, nChar, nFlags, pMenu);
 }
 
-// CFrameWndEx::OnMouseMove(UINT, CPoint) -- retail (RVA 0x68b20):
-//     m_Impl.OnMouseMove(point);   // 0x1800665e0, on this+0x1f0
-//     CWnd::Default();             // tail jmp 0x18028ac80
 // Symbol: ?OnMouseMove@CFrameWndEx@@QEAAXIVCPoint@@@Z
 extern "C" void MS_ABI impl__OnMouseMove_CFrameWndEx__QEAAXIVCPoint___Z(
     CFrameWndEx* pThis, unsigned int nFlags, CPoint point) {
     (void)nFlags;
     if (!pThis) return;
-    long long packed;
-    std::memcpy(&packed, &point, sizeof(packed));
-    impl__OnMouseMove_CFrameImpl__IEAAXVCPoint___Z(&pThis->m_Impl, packed);
+    impl__OnMouseMove_CFrameImpl__IEAAXVCPoint___Z(pThis->m_frameImpl, PackPoint(point));
     (void)impl__Default_CWnd__IEAA_JXZ(pThis);
 }
 
@@ -862,79 +710,39 @@ extern "C" int MS_ABI impl__OnMoveMiniFrame_CFrameWndEx__UEAAHPEAVCWnd___Z(
     return impl__OnMoveMiniFrame_CDockingManager__UEAAHPEAVCWnd___Z(pDock, pFrame);
 }
 
-// CFrameWndEx::OnNcActivate(BOOL) -- retail (RVA 0x68930):
-//     if (m_Impl.OnNcActivate(bActive)) return TRUE;   // 0x180065ba0
-//     return CFrameWnd::OnNcActivate(bActive);         // 0x18029e720
 // Symbol: ?OnNcActivate@CFrameWndEx@@QEAAHH@Z
 extern "C" int MS_ABI impl__OnNcActivate_CFrameWndEx__QEAAHH_Z(CFrameWndEx* pThis, int bActive) {
-    if (!pThis) return TRUE;
-    // TODO(clean-room): retail first offers the message to CFrameImpl (0x65ba0).
+    if (!pThis || impl__OnNcActivate_CFrameImpl__IEAAHH_Z(pThis->m_frameImpl, bActive)) return TRUE;
     return impl__OnNcActivate_CFrameWnd__IEAAHH_Z(pThis, bActive);
 }
 
-// CFrameWndEx::OnNcCalcSize(BOOL, NCCALCSIZE_PARAMS*) -- retail (RVA 0x68ac0):
-//     if (!m_Impl.OnNcCalcSize(bCalcValidRects, lpncsp))   // 0x1800657c0
-//         CWnd::Default();                                 // 0x18028ac80
 // Symbol: ?OnNcCalcSize@CFrameWndEx@@QEAAXHPEAUtagNCCALCSIZE_PARAMS@@@Z
 extern "C" void MS_ABI impl__OnNcCalcSize_CFrameWndEx__QEAAXHPEAUtagNCCALCSIZE_PARAMS___Z(
     CFrameWndEx* pThis, int bCalcValidRects, NCCALCSIZE_PARAMS* lpncsp) {
-    (void)bCalcValidRects;
-    (void)lpncsp;
-    if (!pThis) return;
-    // TODO(clean-room): retail first offers the message to CFrameImpl (0x657c0);
-    // that handler returning TRUE is what suppresses the Default() below.
-    (void)impl__Default_CWnd__IEAA_JXZ(pThis);
+    if (pThis && !impl__OnNcCalcSize_CFrameImpl__IEAAHHPEAUtagNCCALCSIZE_PARAMS___Z(
+            pThis->m_frameImpl, bCalcValidRects, lpncsp)) (void)impl__Default_CWnd__IEAA_JXZ(pThis);
 }
 
-// CFrameWndEx::OnNcHitTest(CPoint) -- retail (RVA 0x68a90):
-//     UINT nHit = m_Impl.OnNcHitTest(point);   // 0x180066210
-//     if (nHit != 0) return (LRESULT)(UINT) nHit;   // zero-extended
-//     return CWnd::Default();                  // tail jmp 0x18028ac80
 // Symbol: ?OnNcHitTest@CFrameWndEx@@QEAA_JVCPoint@@@Z
 extern "C" __int64 MS_ABI impl__OnNcHitTest_CFrameWndEx__QEAA_JVCPoint___Z(
     CFrameWndEx* pThis, CPoint point) {
-    (void)point;
     if (!pThis) return 0;
-    // TODO(clean-room): retail first offers the hit test to CFrameImpl (0x66210).
-    return impl__Default_CWnd__IEAA_JXZ(pThis);
+    const auto hit = impl__OnNcHitTest_CFrameImpl__IEAAIVCPoint___Z(pThis->m_frameImpl, PackPoint(point));
+    return hit ? hit : impl__Default_CWnd__IEAA_JXZ(pThis);
 }
 
-// CFrameWndEx::OnNcMouseMove(UINT, CPoint) -- retail (RVA 0x68a00):
-//     m_Impl.OnNcMouseMove(nHitTest, point);          // 0x180066440
-//     if (nHitTest == HTCAPTION && (GetStyle() & WS_MAXIMIZE) &&
-//         !(m_pRibbonBar /*this+0x370*/ &&
-//           ::IsWindowVisible(m_pRibbonBar->m_hWnd) &&
-//           m_pRibbonBar->[+0x468] != 0) &&
-//         CMFCVisualManager::GetInstance()->vtable[+0x3f8]())
-//         return;                                     // owner-drawn caption
-//     CWnd::Default();
-// (0x180009774 is the CMFCVisualManager singleton getter -- an unexported
-// helper that constructs a CMFCVisualManager, or the registered derived class
-// via CRuntimeClass::CreateObject (0x234d60); the +0x3f8 virtual's base body at
-// 0x71e0 is the DLL-wide `xor eax,eax; ret` fold, i.e. it returns FALSE by
-// default.)
-// DEVIATION: neither the ribbon bar nor the visual-manager virtual is modelled
-// here, so Default() is called unconditionally.  With a stock visual manager
-// (whose +0x3f8 virtual returns FALSE) that is exactly retail's behaviour.
 // Symbol: ?OnNcMouseMove@CFrameWndEx@@QEAAXIVCPoint@@@Z
 extern "C" void MS_ABI impl__OnNcMouseMove_CFrameWndEx__QEAAXIVCPoint___Z(
     CFrameWndEx* pThis, unsigned int nHitTest, CPoint point) {
-    (void)nHitTest;
-    (void)point;
     if (!pThis) return;
-    // TODO(clean-room): retail first runs CFrameImpl::OnNcMouseMove (0x66440).
+    impl__OnNcMouseMove_CFrameImpl__IEAAXIVCPoint___Z(pThis->m_frameImpl, nHitTest, PackPoint(point));
     (void)impl__Default_CWnd__IEAA_JXZ(pThis);
 }
 
-// CFrameWndEx::OnNcPaint() -- retail (RVA 0x688c0):
-//     if (!m_Impl.OnNcPaint())    // 0x1800653a0
-//         CWnd::Default();        // 0x18028ac80
 // Symbol: ?OnNcPaint@CFrameWndEx@@QEAAXXZ
 extern "C" void MS_ABI impl__OnNcPaint_CFrameWndEx__QEAAXXZ(CFrameWndEx* pThis) {
-    if (!pThis) return;
-    // TODO(clean-room): retail first offers the paint to CFrameImpl (0x653a0);
-    // that handler returning TRUE is what suppresses the Default() below.
-    (void)impl__Default_CWnd__IEAA_JXZ(pThis);
+    if (pThis && !impl__OnNcPaint_CFrameImpl__IEAAHXZ(pThis->m_frameImpl))
+        (void)impl__Default_CWnd__IEAA_JXZ(pThis);
 }
 
 // CFrameWndEx::OnPaneCheck(UINT) -- retail (RVA 0x680f0), transcribed in full:
@@ -960,7 +768,7 @@ extern "C" int MS_ABI impl__OnPaneCheck_CFrameWndEx__QEAAHI_Z(
 // CFrameWndEx::OnPostPreviewFrame(WPARAM, LPARAM) -- ordinal 10798 has RVA
 // 0x71e0 in mfc140u's export address table; disassembly at that entry is
 // `xor eax,eax; ret` (also named AddRef@COleUILinkInfo in the RVA map). This is
-// an intentional retail no-op and remains a stub by the campaign's metric.
+// an intentional retail no-op.
 // Symbol: ?OnPostPreviewFrame@CFrameWndEx@@QEAA_J_K_J@Z
 extern "C" __int64 MS_ABI impl__OnPostPreviewFrame_CFrameWndEx__QEAA_J_K_J_Z(
     CFrameWndEx* pThis, unsigned __int64 wParam, __int64 lParam) {
@@ -1005,14 +813,10 @@ extern "C" unsigned int MS_ABI impl__OnPowerBroadcast_CFrameWndEx__QEAAII_J_Z(
     return static_cast<unsigned int>(result);
 }
 
-// Retail mfc140u RVA 0x670b0.
 // Symbol: ?OnSetMenu@CFrameWndEx@@IEAAHPEAUHMENU__@@@Z
 extern "C" int MS_ABI impl__OnSetMenu_CFrameWndEx__IEAAHPEAUHMENU_____Z(
     CFrameWndEx* pThis, HMENU hMenu) {
-    auto* menuBar = pThis->m_Impl.m_pMenuBar;
-    if (!menuBar) return FALSE;
-    openmfc::detail::FrameSlotCall<0x878, int>(menuBar, hMenu ? hMenu : pThis->m_Impl.m_hDefaultMenu, FALSE, FALSE);
-    return TRUE;
+    return pThis && openmfc::detail::frame::SetMenu(pThis->m_frameImpl, hMenu, false);
 }
 
 // CFrameWndEx::OnSetMenu(WPARAM, LPARAM) [message handler] -- retail
@@ -1052,25 +856,30 @@ extern "C" void MS_ABI impl__OnSetPreviewMode_CFrameWndEx__UEAAXHPEAUCPrintPrevi
 }
 
 void CFrameWndEx::OnSetPreviewMode(BOOL preview, CPrintPreviewState* state) {
+    auto* top = static_cast<CFrameWnd*>(impl__g_pTopLevelFrame__3PEAVCFrameWnd__EA);
+    if (!top) top = GetTopLevelFrame();
+    if (top && top->IsKindOf(RUNTIME_CLASS(CFrameWndEx)))
+        static_cast<CFrameWndEx*>(top)->m_pPrintPreviewFrame = preview ? this : nullptr;
+
     impl__SetPrintPreviewMode_CDockingManager__QEAAXHPEAUCPrintPreviewState___Z(GetDockingManager(), preview, state);
+    int saved = 0;
+    if (state) memcpy(&saved, reinterpret_cast<BYTE*>(state) + 0x10, sizeof(saved));
     CFrameWnd::OnSetPreviewMode(preview, state);
+    if (state) memcpy(reinterpret_cast<BYTE*>(state) + 0x10, &saved, sizeof(saved));
     impl__AdjustDockingLayout_CFrameWndEx__UEAAXPEAX_Z(this, nullptr);
     impl__RecalcLayout_CFrameWndEx__UEAAXH_Z(this, TRUE);
+    auto* ribbon = openmfc::detail::frame::GetRibbon(m_frameImpl);
+    if (ribbon && ribbon->m_bReplaceFrameCaption)
+        ::PostMessageW(m_hWnd, impl__AFX_WM_POSTSETPREVIEWFRAME__3IA, preview, 0);
 }
 
-// CFrameWndEx::OnSetText(LPCTSTR) -- retail (RVA 0x688f0):
-//     LRESULT lRes = CWnd::Default();     // 0x18028ac80
-//     m_Impl.OnSetText(lpszText);         // 0x180065b50, on this+0x1f0
-//     return (int) lRes;
 // Symbol: ?OnSetText@CFrameWndEx@@QEAAHPEB_W@Z
 extern "C" int MS_ABI impl__OnSetText_CFrameWndEx__QEAAHPEB_W_Z(
     CFrameWndEx* pThis, const wchar_t* lpszText) {
-    (void)lpszText;
-    if (!pThis) return 0;
-    const int nResult = static_cast<int>(impl__Default_CWnd__IEAA_JXZ(pThis));
-    // TODO(clean-room): retail then runs CFrameImpl::OnSetText (0x65b50), which
-    // repaints the owner-drawn caption.
-    return nResult;
+    if (!pThis) return FALSE;
+    const auto result = static_cast<int>(impl__Default_CWnd__IEAA_JXZ(pThis));
+    impl__OnSetText_CFrameImpl__IEAAXPEB_W_Z(pThis->m_frameImpl, lpszText);
+    return result;
 }
 
 // CFrameWndEx::OnSize(UINT, int, int) -- retail (RVA 0x68590):
@@ -1131,17 +940,11 @@ extern "C" void MS_ABI impl__OnSizing_CFrameWndEx__QEAAXIPEAUtagRECT___Z(
     impl__AdjustDockingLayout_CFrameWndEx__UEAAXPEAX_Z(pThis, nullptr);
 }
 
-// CFrameWndEx::OnSysColorChange() -- retail (RVA 0x68da0), transcribed in full:
-//     CWnd::OnSysColorChange();            // 0x18028f320
-//     m_Impl.OnChangeVisualManager();      // 0x1800668d0, on this+0x1f0
-//     ::SetWindowRgn(m_hWnd, NULL, TRUE);  // tail jmp through the USER32 IAT
-//                                          // slot 0x2c6d10, resolved with
-//                                          // iat.py to USER32!SetWindowRgn
 // Symbol: ?OnSysColorChange@CFrameWndEx@@QEAAXXZ
 extern "C" void MS_ABI impl__OnSysColorChange_CFrameWndEx__QEAAXXZ(CFrameWndEx* pThis) {
     if (!pThis) return;
     impl__OnSysColorChange_CWnd__IEAAXXZ(pThis);
-    // TODO(clean-room): retail then runs CFrameImpl::OnChangeVisualManager.
+    impl__OnChangeVisualManager_CFrameImpl__QEAAXXZ(pThis->m_frameImpl);
     HWND hWnd = pThis->GetSafeHwnd();
     if (hWnd) ::SetWindowRgn(hWnd, nullptr, TRUE);
 }
@@ -1183,60 +986,42 @@ extern "C" __int64 MS_ABI impl__OnToolbarDelete_CFrameWndEx__QEAA_J_K_J_Z(
         reinterpret_cast<void*>(static_cast<std::uintptr_t>(lParam)));
 }
 
-// CFrameWndEx::OnUpdateFrameMenu(HMENU) -- retail (RVA 0x67ae0):
-//     CFrameWnd::OnUpdateFrameMenu(hMenuAlt);              // 0x18029dec0
-//     BOOL bMenuBar = (this->[+0x300] != NULL) &&
-//                     (this->[+0x300]->GetStyle() & WS_VISIBLE);
-//     BOOL bRibbon  = (this->[+0x370] != NULL) &&
-//                     (this->[+0x370]->GetStyle() & WS_VISIBLE);
-//     if (!bMenuBar && !bRibbon) return;
-//     COleClientItem* pItem = GetInPlaceActiveItem();      // own vtable +0x3a8
-//     if (pItem && pItem->GetInPlaceWindow())              // 0x1802492a0
-//         SetMenu(CMenu::FromHandle(hMenuAlt) /*0x2a80a0*/);   // own vtable +0xf0
-//     else
-//         SetMenu(NULL);
-// OpenMFC's CFrameWndEx carries neither the CMFCMenuBar at +0x300 nor the
-// CMFCRibbonBar at +0x370, so bMenuBar and bRibbon are both FALSE and retail
-// returns right after the base call -- which is exactly what is done here.
 // Symbol: ?OnUpdateFrameMenu@CFrameWndEx@@UEAAXPEAUHMENU__@@@Z
 extern "C" void MS_ABI impl__OnUpdateFrameMenu_CFrameWndEx__UEAAXPEAUHMENU_____Z(
     CFrameWndEx* pThis, HMENU hMenuAlt) {
-    if (!pThis) return;
-    impl__OnUpdateFrameMenu_CFrameWnd__UEAAXPEAUHMENU_____Z(pThis, hMenuAlt);
+    if (pThis) pThis->CFrameWndEx::OnUpdateFrameMenu(hMenuAlt);
 }
 
-// CFrameWndEx::OnUpdateFrameTitle(BOOL) -- retail (RVA 0x68b90).  Both of its
-// paths run CFrameWnd::OnUpdateFrameTitle(bAddToTitle) (0x18029fbc0); the long
-// path merely brackets that call with a CString snapshot of the window text
-// (CWnd::GetWindowTextW, 0x28be00) taken before and after, and -- if the two
-// differ (wcscmp, CRT IAT slot 0x2c7770) -- sends WM_NCPAINT (0x85) to the
-// frame (::SendMessageW, USER32 IAT slot 0x2c7120) so an owner-drawn caption
-// repaints.  That path is entered only when
-//     CMFCVisualManager::GetInstance()->vtable[+0x3f8]() &&
-//     this->[+0x220] == 0 && ::IsWindowVisible(m_hWnd) &&
-//     !(m_pRibbonBar /*this+0x370*/ visible with [+0x468] != 0)
-// The +0x3f8 virtual's base body (0x71e0) is `xor eax,eax; ret`, so with a
-// stock visual manager the short path -- the bare base call reproduced here --
-// is what runs.  The CString bracket and the ribbon-bar test are not modelled.
+void CFrameWndEx::OnUpdateFrameMenu(HMENU hMenuAlt) {
+    CFrameWnd::OnUpdateFrameMenu(hMenuAlt);
+    if (!openmfc::detail::frame::HasVisibleMenuBar(m_frameImpl)) return;
+    auto* item = impl__GetInPlaceActiveItem_CFrameWndEx__MEAAPEAVCOleClientItem__XZ(this);
+    SetMenu(item && impl__GetInPlaceWindow_COleClientItem__QEAAPEAVCWnd__XZ(item)
+        ? CMenu::FromHandle(hMenuAlt) : nullptr);
+}
+
 // Symbol: ?OnUpdateFrameTitle@CFrameWndEx@@UEAAXH@Z
 extern "C" void MS_ABI impl__OnUpdateFrameTitle_CFrameWndEx__UEAAXH_Z(
     CFrameWndEx* pThis, int bAddToTitle) {
     if (!pThis) return;
+    const bool repaint = ::IsWindowVisible(pThis->m_hWnd) &&
+        openmfc::detail::frame::HasOwnerDrawnCaption(pThis->m_frameImpl);
+    auto caption = [pThis]() {
+        std::wstring text(pThis->GetWindowTextLengthW() + 1, L'\0');
+        text.resize(pThis->GetWindowTextW(text.data(), static_cast<int>(text.size())));
+        return text;
+    };
+    const auto oldTitle = repaint ? caption() : std::wstring();
     impl__OnUpdateFrameTitle_CFrameWnd__UEAAXH_Z(pThis, bAddToTitle);
+    if (repaint && caption() != oldTitle) ::SendMessageW(pThis->m_hWnd, WM_NCPAINT, 0, 0);
 }
 
-// CFrameWndEx::OnWindowPosChanged(WINDOWPOS*) -- retail (RVA 0x68890):
-//     if (lpwndpos->flags & SWP_FRAMECHANGED /*0x20*/)
-//         m_Impl.OnWindowPosChanging(lpwndpos);   // 0x1800652b0
-//     CWnd::Default();                            // tail jmp 0x18028ac80
-// The Default() is unconditional in retail and is reproduced.
 // Symbol: ?OnWindowPosChanged@CFrameWndEx@@QEAAXPEAUtagWINDOWPOS@@@Z
 extern "C" void MS_ABI impl__OnWindowPosChanged_CFrameWndEx__QEAAXPEAUtagWINDOWPOS___Z(
     CFrameWndEx* pThis, WINDOWPOS* lpwndpos) {
-    (void)lpwndpos;
     if (!pThis) return;
-    // TODO(clean-room): on SWP_FRAMECHANGED retail first runs
-    // CFrameImpl::OnWindowPosChanging (0x652b0).
+    if (lpwndpos && (lpwndpos->flags & SWP_FRAMECHANGED))
+        impl__OnWindowPosChanging_CFrameImpl__IEAAXPEAUtagWINDOWPOS___Z(pThis->m_frameImpl, lpwndpos);
     (void)impl__Default_CWnd__IEAA_JXZ(pThis);
 }
 
@@ -1273,24 +1058,12 @@ extern "C" CBasePane* MS_ABI impl__PaneFromPoint_CFrameWndEx__QEBAPEAVCBasePane_
         pDock, point, nSensitivity, &dwAlignment, pRTCBarType, nullptr);
 }
 
-// CFrameWndEx::PreCreateWindow(CREATESTRUCT&) -- retail (RVA 0x67820).
-// Transcribed:
-//     m_dockManager.[+0x1b0] = this;      // the manager's owner-frame pointer
-//     m_Impl.[+0x120]        = &m_dockManager;
-//     m_Impl.RestorePosition(cs);         // 0x1800623a0
-//     return CFrameWnd::PreCreateWindow(cs);   // tail jmp 0x18029d8d0
-// The two stores wire the embedded sub-objects together.  OpenMFC's equivalent
-// of the first is constructing m_pDockingManager with this frame as its parent,
-// which GetDockingManager() does, so it is called here for that side effect.
-// The CFrameImpl store and RestorePosition (which reads the saved window
-// placement out of the registry) are not modelled.
 // Symbol: ?PreCreateWindow@CFrameWndEx@@MEAAHAEAUtagCREATESTRUCTW@@@Z
 extern "C" int MS_ABI impl__PreCreateWindow_CFrameWndEx__MEAAHAEAUtagCREATESTRUCTW___Z(
     CFrameWndEx* pThis, CREATESTRUCTW& cs) {
     if (!pThis) return FALSE;
-    (void)pThis->GetDockingManager();
-    // TODO(clean-room): retail also hands the docking manager to the CFrameImpl
-    // sub-object and calls CFrameImpl::RestorePosition(cs).
+    openmfc_CFrameImpl_SetDockManager(pThis->m_frameImpl, pThis->GetDockingManager());
+    impl__RestorePosition_CFrameImpl__IEAAXAEAUtagCREATESTRUCTW___Z(pThis->m_frameImpl, &cs);
     return impl__PreCreateWindow_CFrameWnd__MEAAHAEAUtagCREATESTRUCTW___Z(pThis, cs);
 }
 
@@ -1316,11 +1089,53 @@ extern "C" int MS_ABI impl__PreTranslateMessage_CFrameWndEx__UEAAHPEAUtagMSG___Z
     return impl__PreTranslateMessage_CFrameWnd__UEAAHPEAUtagMSG___Z(pThis, pMsg);
 }
 
-// Retail 0x68180: native members and retail virtual dispatch.
+// CFrameWndEx::RecalcLayout(BOOL) -- retail (RVA 0x68180):
+//     if (this->[+0x1a0] != 0) return;                 // re-entrancy guard
+//     int nWas = this->[+0x220];   // read as 0x30(this+0x1f0): +0x220 on the
+//                                  // frame IS m_Impl+0x30, same 4 bytes
+//     this->[+0x1a0] = 1;  this->[+0x220] = 0;
+//     COleClientItem* pItem = GetInPlaceActiveItem();  // own vtable +0x3a8
+//     if (pItem && pItem->[+0xa8] && pItem->[+0x90] == 4) {
+//         this->[+0x220] = 1;
+//         this->[+0x224] = (GetStyle() & WS_CAPTION /*0xc00000*/) != 0;
+//     }
+//     if (this->[+0x1e4] == 0) {                       // not minimized
+//         if (m_dockManager.[+0x208] == 0 && this->[+0x120] == 0) {
+//             m_dockManager.RecalcLayout(bNotify);     // CDM vtable +0x78
+//         } else if (m_pViewActive /*this+0x170*/ is a CPreviewViewEx) {
+//             m_dockManager.RecalcLayout(bNotify);
+//             m_pViewActive->SetWindowPos(NULL, this->[+0x548], this->[+0x54c],
+//                                         w, h, SWP_NOZORDER|SWP_NOACTIVATE);
+//             goto done;                               // no AdjustClientArea
+//         } else if (bNotify && this->[+0x120] != 0) {
+//             ActiveItemRecalcLayout();                // 0x180068370
+//             goto done;
+//         } else {
+//             this->[+0x1a0] = 0;
+//             CFrameWnd::RecalcLayout(bNotify);        // 0x1802a0200
+//         }
+//         AdjustClientArea();                          // own vtable +0x3a0
+//     }
+// done:
+//     this->[+0x1a0] = 0;
+//     if (nWas != this->[+0x220]) { ModifyStyle adds or removes WS_CAPTION;
+//         m_Impl.OnChangeVisualManager(); SetWindowPos(...SWP_FRAMECHANGED...); }
+// Almost every discriminator here (the guard at +0x1a0, the in-place item at
+// +0x120, the dock-site count at CDockingManager+0x208, the preview view, the
+// in-place-caption bookkeeping at +0x220/+0x224) is an unmodelled member.
+// DEVIATION, deliberately: OpenMFC calls BOTH CDockingManager::RecalcLayout and
+// CFrameWnd::RecalcLayout, where retail picks exactly one branch.  Retail can
+// take the docking-manager-only branch because its CDockingManager lays the
+// whole frame out; OpenMFC's does not -- its control bars and status bar are
+// positioned by CFrameWnd::RecalcLayout -- so dropping the base call would
+// leave a CFrameWndEx frame with no layout at all.
 // Symbol: ?RecalcLayout@CFrameWndEx@@UEAAXH@Z
 extern "C" void MS_ABI impl__RecalcLayout_CFrameWndEx__UEAAXH_Z(CFrameWndEx* pThis, int bNotify) {
-    openmfc::detail::RecalcNativeFrame<0x3a8, 0x3a0>(pThis, bNotify,
-        &impl__ActiveItemRecalcLayout_CFrameWndEx__QEAAXXZ);
+    if (!pThis) return;
+    CDockingManager* pDock = pThis->GetDockingManager();
+    if (pDock) pDock->RecalcLayout();
+    impl__RecalcLayout_CFrameWnd__UEAAXH_Z(pThis, bNotify);
+    impl__AdjustClientArea_CFrameWndEx__MEAAXXZ(pThis);
 }
 
 // CFrameWndEx::RemovePaneFromDockManager(CBasePane*, BOOL, BOOL, BOOL, CBasePane*) --
@@ -1360,15 +1175,10 @@ extern "C" void MS_ABI impl__ShowPane_CFrameWndEx__QEAAXPEAVCBasePane__HHH_Z(
 // vtable byte offset +0x3b0. OpenMFC's own CMFCPopupMenu allocation is only
 // 0x238 bytes, so reading +0x1670 would be out of bounds; this implementation
 // omits that gate and safely invokes the frame handler instead.
-// DEVIATIONS: the OpenMFC CFrameImpl helper omits the panes-menu branch and
-// leaves customize-pane handling partially stubbed (see CFrameImpl.cpp); this
-// code materializes the lazy dock manager for the retail gate. The final call
-// uses this class's verified impl__ thunk instead of a client MSVC vtable override.
 // Symbol: ?ShowPopupMenu@CFrameWndEx@@IEAAHPEAVCMFCPopupMenu@@@Z
 extern "C" int MS_ABI impl__ShowPopupMenu_CFrameWndEx__IEAAHPEAVCMFCPopupMenu___Z(
     CFrameWndEx* pThis, CMFCPopupMenu* pMenuPopup) {
     if (!pThis) return FALSE;
-    (void)pThis->GetDockingManager();
     if (!impl__OnShowPopupMenu_CFrameImpl__IEAAHPEAVCMFCPopupMenu__PEAVCFrameWnd___Z(
             CFrameWndExImplToken(pThis), pMenuPopup, pThis)) {
         return FALSE;
@@ -1376,16 +1186,10 @@ extern "C" int MS_ABI impl__ShowPopupMenu_CFrameWndEx__IEAAHPEAVCMFCPopupMenu___
     return impl__OnShowPopupMenu_CFrameWndEx__UEAAHPEAVCMFCPopupMenu___Z(pThis, pMenuPopup);
 }
 
-// CFrameWndEx::WinHelpW(DWORD_PTR, UINT) -- export ordinal 14212 maps to RVA
-// 0x67890 (mfc140u). Retail forwards to CWnd::WinHelpW when dwData != 0 or the
-// context-help latch at this+0x1dc is clear; otherwise it runs the context-help
-// path. The latch is not modeled, so reproduce the verified nonzero-data arm
-// and leave the zero-data branch unhandled. In the current OpenMFC layout,
-// CFrameWndEx::m_pVisualManager starts at +0x1d8 (CFrameWnd size is pinned at
-// 0x1d8), making +0x1dc the upper half of a pointer, not a safe BOOL substitute.
 // Symbol: ?WinHelpW@CFrameWndEx@@UEAAX_KI@Z
 extern "C" void MS_ABI impl__WinHelpW_CFrameWndEx__UEAAX_KI_Z(
     CFrameWndEx* pThis, unsigned __int64 dwData, unsigned int nCmd) {
-    if (!pThis || dwData == 0) return;
-    impl__WinHelpW_CWnd__UEAAX_KI_Z(pThis, dwData, nCmd);
+    if (!pThis) return;
+    if (!dwData && pThis->m_bContextHelp) impl__OnContextHelp_CFrameWndEx__QEAAXXZ(pThis);
+    else impl__WinHelpW_CWnd__UEAAX_KI_Z(pThis, dwData, nCmd);
 }

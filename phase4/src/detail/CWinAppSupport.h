@@ -9,7 +9,6 @@ struct AFX_MODULE_STATE;
 // App Core Implementation (CWinApp, CWinThread)
 //
 // Implements core application and thread classes.
-// Currently stubs to satisfy linker dependencies.
 
 // Define OPENMFC_APPCORE_IMPL to use extern declarations instead of inline stubs
 #define OPENMFC_APPCORE_IMPL
@@ -34,6 +33,7 @@ struct AFX_MODULE_STATE;
 #endif
 
 extern "C" void MS_ABI impl__OnHelp_CWinApp__IEAAXXZ(CWinApp* pThis);
+extern "C" void MS_ABI impl__ReleaseTaskBarRefs_CWinApp__QEAAXXZ(CWinApp*);
 extern "C" void MS_ABI impl__UnregisterShellFileTypes_CWinApp__IEAAXXZ(CWinApp* pThis);
 extern "C" void MS_ABI impl__WinHelpInternal_CWinApp__UEAAX_KI_Z(CWinApp* pThis, unsigned long long data, unsigned int command);
 
@@ -318,15 +318,6 @@ class CDocManager;
 class CRecentFileList;
 
 namespace openmfc { namespace detail { namespace cwinapp {
-struct CommandLineInfoState {
-    int shellCommand = 0;
-    int openRecentIndex = -1;
-    bool hasFileName = false;
-    std::wstring fileName;
-};
-} } }
-
-namespace openmfc { namespace detail { namespace cwinapp {
 struct DocManagerState {
     std::vector<CDocTemplate*> templates;
     bool shellFileTypesRegistered = false;
@@ -334,47 +325,22 @@ struct DocManagerState {
 } } }
 
 namespace openmfc { namespace detail { namespace cwinapp {
-struct RecentFileListState {
-    UINT start = 0;
-    int maxEntries = 0;
-    int maxDisplayLen = 0;
-    std::wstring section;
-    std::wstring entryFormat;
-    std::vector<std::wstring> entries;
-};
-} } }
-
-namespace openmfc { namespace detail { namespace cwinapp {
 struct AppRuntimeState {
     std::vector<CDocTemplate*> templates;
-    std::vector<std::wstring> recentEntries;
-    unsigned int maxRecent = 4;
     std::unordered_map<std::wstring, unsigned int> profileInts;
     std::unordered_map<std::wstring, std::wstring> profileStrings;
     std::unordered_map<std::wstring, std::vector<unsigned char>> profileBinary;
-    std::wstring registryRoot;
     std::wstring appId;
     bool shellOpenEnabled = false;
-    bool taskbarEnabled = false;
     bool d2dEnabled = false;
-    bool automated = false;
-    bool embedded = false;
     HGLOBAL printerDevMode = nullptr;
     HGLOBAL printerDevNames = nullptr;
     int selectedPrinter = 0;
-    ITaskbarList* taskbarList = nullptr;
-    ITaskbarList3* taskbarList3 = nullptr;
 };
 } } }
 
 namespace openmfc { namespace detail { namespace cwinapp {
-extern std::unordered_map<const CCommandLineInfo*, CommandLineInfoState> g_commandLineInfoStates;
-} } }
-namespace openmfc { namespace detail { namespace cwinapp {
 extern std::unordered_map<const CDocManager*, DocManagerState> g_docManagerStates;
-} } }
-namespace openmfc { namespace detail { namespace cwinapp {
-extern std::unordered_map<const CRecentFileList*, RecentFileListState> g_recentFileListStates;
 } } }
 namespace openmfc { namespace detail { namespace cwinapp {
 extern std::unordered_map<const CWinApp*, AppRuntimeState> g_appRuntimeStates;
@@ -388,40 +354,9 @@ extern CRuntimeClass g_classCDocManager;
 } } }
 
 namespace openmfc { namespace detail { namespace cwinapp {
-constexpr int kShellCommandFileNothing = 0;
-} } }
-namespace openmfc { namespace detail { namespace cwinapp {
-constexpr int kShellCommandFileNew = 1;
-} } }
-namespace openmfc { namespace detail { namespace cwinapp {
-constexpr int kShellCommandFileOpen = 2;
-} } }
-namespace openmfc { namespace detail { namespace cwinapp {
-constexpr int kShellCommandFilePrint = 3;
-} } }
-namespace openmfc { namespace detail { namespace cwinapp {
-constexpr int kShellCommandFilePrintTo = 4;
-} } }
-namespace openmfc { namespace detail { namespace cwinapp {
-constexpr int kShellCommandAppRegister = 5;
-} } }
-namespace openmfc { namespace detail { namespace cwinapp {
-constexpr int kShellCommandAppUnregister = 6;
-} } }
-namespace openmfc { namespace detail { namespace cwinapp {
-constexpr int kShellCommandFileDDE = 7;
-} } }
-
-namespace openmfc { namespace detail { namespace cwinapp {
-} } }
-
-namespace openmfc { namespace detail { namespace cwinapp {
 constexpr unsigned int kDefaultRecentFileMenuFirstId = 0xE110;
 } } }
 
-namespace openmfc { namespace detail { namespace cwinapp {
-int AppRecentIndexFromCommand(const AppRuntimeState& state, unsigned int idOrIndex);
-} } }
 
 namespace openmfc { namespace detail { namespace cwinapp {
 std::wstring WideValue(const wchar_t* value);
@@ -467,20 +402,9 @@ namespace openmfc { namespace detail { namespace cwinapp {
 const wchar_t* FindFileNamePart(const wchar_t* path);
 } } }
 
-namespace openmfc { namespace detail { namespace cwinapp {
-void AddRecentPath(std::vector<std::wstring>& entries, int maxEntries, const wchar_t* path);
-} } }
 
 namespace openmfc { namespace detail { namespace cwinapp {
 std::vector<std::wstring> TokenizeCommandLine(const wchar_t* cmdLine);
-} } }
-
-namespace openmfc { namespace detail { namespace cwinapp {
-void ParseCommandFlag(CommandLineInfoState& state, const wchar_t* flag);
-} } }
-
-namespace openmfc { namespace detail { namespace cwinapp {
-void ParseNonFlagToken(CommandLineInfoState& state, const wchar_t* token);
 } } }
 
 namespace openmfc { namespace detail { namespace cwinapp {

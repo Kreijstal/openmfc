@@ -32,22 +32,9 @@
 //     WM_ERASEBKGND sig  1  0x3a60    OnEraseBkgnd  (the shared `mov $1,%eax; ret`)
 //   UpdateLayered is ordinal 14139 at 0x130ee0 (mfc140u), the direct call
 //   target inside Highlight.
-// NOTE: OpenMFC's message map for this class (featurepack/docking/MessageMaps.cpp
-// -> detail/Pane17MsgmapSupport.cpp) currently has NO entries, so none of the
-// three handlers is dispatched by OpenMFC's window procedure yet.
-//
-// Virtual dispatch.  Create calls CreateEx through vftable slot 24 (+0xc0).
-// OpenMFC has no MSVC-layout vftable for this class: ??0CWnd@@QEAA@XZ
-// (core/window/CtorDtorPlacement.cpp) placement-news OpenMFC's CWnd, so an object
-// built by the constructor here carries OpenMFC's mingw CWnd vtable.  Same
-// convention as featurepack/controls/CMFCPreviewCtrlImpl.cpp: the constructor
-// records that vptr (g_ownVptr); an object still carrying it is exactly this
-// class (slot 24 of the retail class vftable is CWnd's own
-// ?CreateEx@CWnd@@UEAAHKPEB_W0KAEBUtagRECT@@PEAV1@IPEAX@Z, 0x28b440 mfc140u), so
-// the CWnd thunk is called directly; any other vptr belongs to a client class
-// compiled against the real headers, and the call goes through that table's
-// slot 24 exactly as retail does.
 
+#define OPENMFC_APPCORE_IMPL
+#include "detail/Pane17MsgmapSupport.h"
 #include "detail/ManualSmallStubImplementationsSupport.h"
 #include "featurepack/docking/SmartDockingThemeSupport.h"
 
@@ -55,8 +42,6 @@
 
 // Sibling thunks, each declared with the signature its mangled name describes;
 // the file that defines each one (with a // Symbol: marker) is named.
-extern "C" void* MS_ABI impl___0CWnd__QEAA_XZ(void* pThis);                                     // core/window/CtorDtorPlacement.cpp
-extern "C" void  MS_ABI impl___1CWnd__UEAA_XZ(void* pThis);                                     // core/window/CtorDtorPlacement.cpp
 extern "C" const wchar_t* MS_ABI impl__AfxRegisterWndClass__YAPEB_WIPEAUHICON____PEAUHBRUSH____0_Z(
     UINT nClassStyle, HCURSOR hCursor, HBRUSH hbrBackground, HICON hIcon);                      // core/runtime/Globals.cpp
 extern "C" int MS_ABI impl__CreateEx_CWnd__UEAAHKPEB_W0KAEBUtagRECT__PEAV1_IPEAX_Z(
@@ -88,10 +73,13 @@ extern "C" void MS_ABI impl__UpdateLayered_CSmartDockingStandaloneGuideWnd__QEAA
 
 namespace {
 
-struct S_SdGuideWnd {
-    unsigned char m_cwndHead[0x40];
-    HWND          m_hWnd;                     // +0x040  CWnd::m_hWnd
-    unsigned char m_cwndTail[0xe8 - 0x48];
+struct S_SdGuideWnd : CWnd {
+    const AFX_MSGMAP* GetMessageMap() const override {
+        return &classCSmartDockingStandaloneGuideWnd_msgmap;
+    }
+    void OnPaint();
+    void OnClose();
+    BOOL OnEraseBkgnd(CDC* dc);
     HBITMAP       m_hbmpFace;                 // +0x0e8
     COLORREF      m_clrFrame;                 // +0x0f0
     BOOL          m_bIsDefaultImage;          // +0x0f4
@@ -113,7 +101,7 @@ inline S_SdGuideWnd* L(void* p) { return static_cast<S_SdGuideWnd*>(p); }
 // ---------------------------------------------------------------------------
 // Virtual dispatch on `this` (file header).
 // ---------------------------------------------------------------------------
-void* g_ownVptr = nullptr;   // the vptr ??0CWnd@@QEAA@XZ installs, recorded by the first ctor to run
+void* g_ownVptr = nullptr;
 inline bool HasOwnVptr(const void* p) {
     return g_ownVptr != nullptr && *static_cast<void* const*>(p) == g_ownVptr;
 }
@@ -127,19 +115,23 @@ using PFN_CreateExRect = int (MS_ABI*)(void*, DWORD, const wchar_t*, const wchar
 
 } // namespace
 
-// Retail ??0CSmartDockingStandaloneGuideWnd@@QEAA@XZ (entry RVA 0x130d10, mfc140u):
-//     CWnd::CWnd();                                       // 0x28a700
-//     vfptr = &CSmartDockingStandaloneGuideWnd::`vftable';  // 0x18030f338 (mfc140u)
-//     m_clrFrame = (COLORREF)-1;
-//     *(ULONGLONG*)&m_bIsDefaultImage = 0;                // m_bIsDefaultImage = m_bIsHighlighted = FALSE
-//     m_bIsVert = FALSE;
-//     return this;                                        // m_hbmpFace is left unwritten
-// DEVIATION: no MSVC-layout vftable exists for this class here, so `this`
-// keeps the vptr ??0CWnd@@ installs (recorded as g_ownVptr, file header).
+namespace openmfc::detail::pane17msgmap {
+namespace {
+using ThisClass = S_SdGuideWnd;
+const AFX_MSGMAP_ENTRY standaloneEntries[] = {
+    ON_WM_PAINT()
+    ON_WM_CLOSE()
+    ON_WM_ERASEBKGND()
+    {0, 0, 0, 0, AfxSig_end, nullptr}
+};
+} // namespace
+const AFX_MSGMAP classCSmartDockingStandaloneGuideWnd_msgmap = {gbm_CSmartDockingStandaloneGuideWnd, standaloneEntries};
+} // namespace openmfc::detail::pane17msgmap
+
 // Symbol: ??0CSmartDockingStandaloneGuideWnd@@QEAA@XZ
 extern "C" void* MS_ABI impl___0CSmartDockingStandaloneGuideWnd__QEAA_XZ(void* pThis) {
     if (pThis == nullptr) return pThis;   // deviation: retail has no NULL check
-    impl___0CWnd__QEAA_XZ(pThis);
+    new (pThis) S_SdGuideWnd;
     if (g_ownVptr == nullptr) g_ownVptr = *static_cast<void**>(pThis);
     S_SdGuideWnd* self = L(pThis);
     self->m_clrFrame = 0xffffffffu;
@@ -152,14 +144,10 @@ extern "C" void* MS_ABI impl___0CSmartDockingStandaloneGuideWnd__QEAA_XZ(void* p
 // Retail ??1CSmartDockingStandaloneGuideWnd@@UEAA@XZ (entry RVA 0x130da0, mfc140u), fully transcribed:
 //     vfptr = &CSmartDockingStandaloneGuideWnd::`vftable';  // 0x18030f338 (mfc140u)
 //     CWnd::~CWnd();                                         // tail jump to 0x28b740
-// DEVIATION: the own-vftable store becomes the g_ownVptr store, so that
-// OpenMFC's ??1CWnd@@ (whose C++ destructor call is virtual) dispatches on
-// OpenMFC's CWnd table rather than on a client-derived MSVC table.
 // Symbol: ??1CSmartDockingStandaloneGuideWnd@@UEAA@XZ
 extern "C" void MS_ABI impl___1CSmartDockingStandaloneGuideWnd__UEAA_XZ(void* pThis) {
     if (pThis == nullptr) return;   // deviation: retail has no NULL check
-    if (g_ownVptr != nullptr) *static_cast<void**>(pThis) = g_ownVptr;
-    impl___1CWnd__UEAA_XZ(pThis);
+    L(pThis)->S_SdGuideWnd::~S_SdGuideWnd();
 }
 
 // Retail entry RVA 0x131110 (mfc140u), fully transcribed:
@@ -172,7 +160,7 @@ extern "C" int MS_ABI impl__Assign_CSmartDockingStandaloneGuideWnd__QEAAHPEAUHBI
     void* pThis, HBITMAP hbmpFace, int bRedraw) {
     S_SdGuideWnd* self = L(pThis);
     if (hbmpFace != nullptr) self->m_hbmpFace = hbmpFace;
-    ::InvalidateRect(self->m_hWnd, nullptr, bRedraw);
+    if (self->m_hWnd) ::InvalidateRect(self->m_hWnd, nullptr, bRedraw);
     return TRUE;
 }
 
@@ -220,7 +208,7 @@ extern "C" int MS_ABI impl__Create_CSmartDockingStandaloneGuideWnd__QEAAHPEAUtag
     self->m_hbmpFace = hbmpFace;
 
     const wchar_t* lpszClass =
-        impl__AfxRegisterWndClass__YAPEB_WIPEAUHICON____PEAUHBRUSH____0_Z(CS_SAVEBITS | CS_OWNDC,
+        impl__AfxRegisterWndClass__YAPEB_WIPEAUHICON____PEAUHBRUSH____0_Z(CS_SAVEBITS,
                                                                           nullptr, nullptr, nullptr);
     int bResult;
     if (HasOwnVptr(pThis)) {
@@ -234,6 +222,7 @@ extern "C" int MS_ABI impl__Create_CSmartDockingStandaloneGuideWnd__QEAAHPEAUtag
         ::SetWindowRgn(self->m_hWnd, hrgnShape, FALSE);
     }
 
+    self->m_clrFrame = ::GetSysColor(COLOR_BTNSHADOW);
     CMFCVisualManager* pVM = static_cast<CMFCVisualManager*>(impl__m_pVisManager_CMFCVisualManager__1PEAV1_EA);
     if (pVM != nullptr) {   // deviation: retail would create the default manager
         unsigned long clrBaseGroupBackground = 0;   // discarded, as in retail
@@ -407,4 +396,10 @@ extern "C" void MS_ABI impl__UpdateLayered_CSmartDockingStandaloneGuideWnd__QEAA
     }
     impl___1CClientDC__UEAA_XZ(pClientDC);
     ::DeleteObject(hBitmap);
+}
+
+void S_SdGuideWnd::OnPaint() { impl__OnPaint_CSmartDockingStandaloneGuideWnd__IEAAXXZ(this); }
+void S_SdGuideWnd::OnClose() { impl__OnClose_CSmartDockingStandaloneGuideWnd__IEAAXXZ(this); }
+BOOL S_SdGuideWnd::OnEraseBkgnd(CDC* dc) {
+    return impl__OnEraseBkgnd_CSmartDockingStandaloneGuideWnd__IEAAHPEAVCDC___Z(this, dc);
 }

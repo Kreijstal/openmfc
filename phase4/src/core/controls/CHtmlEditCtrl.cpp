@@ -1,65 +1,17 @@
-// CHtmlEditCtrl — OpenMFC implementation.
-// Sources: manual_small_stub_implementations.cpp
-//
-// ---------------------------------------------------------------------------
-// Retail layout (mfc140u, read from the disassembly cited on each body below):
-//   class CHtmlEditCtrl : public CWnd, public CHtmlEditCtrlBase<CHtmlEditCtrl>
-//   (afxhtml.h:1563).  CHtmlEditCtrlBase is an empty mix-in placed at
-//   +0xe8 == sizeof(CWnd): the event handler at RVA 0x27d800 (mfc140u) casts
-//   it back with `lea 0xe8(%rcx); neg; sbb; and %rcx`, the null-preserving
-//   base-to-derived adjustment, which is `this` for any non-null object.
-//   CHtmlEditCtrl declares no data members of its own (afxhtml.h:1563-1592).
-//
-//   OpenMFC has no C++ CHtmlEditCtrl class (include/openmfc does not declare
-//   it), so every body here takes `void* pThis`.
-//
-//   Retail CHtmlEditCtrl vftable: 0x180333b98 (mfc140u), stored by both the
-//   constructor (RVA 0x27d760) and the destructor (RVA 0x27d7e0).  Slots read
-//   out of that table for the Create transcription below:
-//     slot 26 (+0x0d0) -> 0x28baf0  CWnd::DestroyWindow
-//     slot 92 (+0x2e0) -> 0x27db70  CHtmlEditCtrl::GetStartDocument
-//
-// Own vptr. The constructor retains CWnd's native table and records it;
-// Create uses the default GetStartDocument body for that table, while client
-// tables dispatch through retail slots. The destructor restores the native
-// table before chaining to the qualified CWnd destructor thunk.
-// ---------------------------------------------------------------------------
+// Browser-backed HTML editor control.
+#define OPENMFC_APPCORE_IMPL
+#include "detail/ViewrichSupport.h"
+#include "detail/OleStorage.h"
+#include "detail/SdkVirtual.h"
 
-#include "detail/ManualSmallStubImplementationsSupport.h"
-#include <exdisp.h>
-#include <mshtml.h>
-
-// Sibling thunks, each declared with the signature its mangled name describes;
-// the file that defines each one (with a // Symbol: marker) is named.
-extern "C" void*     MS_ABI impl___0CWnd__QEAA_XZ(void* pThis);                               // core/window/CtorDtorPlacement.cpp
-extern "C" void      MS_ABI impl___1CWnd__UEAA_XZ(CWnd* pThis);                               // core/window/CtorDtorPlacement.cpp
-extern "C" IUnknown* MS_ABI impl__GetControlUnknown_CWnd__QEAAPEAUIUnknown__XZ(CWnd* pThis);  // core/window/Thunks.cpp
 extern "C" const void* MS_ABI impl__GetThisEventSinkMap_CCmdTarget__KAPEBUAFX_EVENTSINKMAP__XZ(); // core/runtime/CCmdTarget.cpp
 extern "C" void      MS_ABI impl__AfxThrowMemoryException__YAXXZ();                            // detail/MfcExceptionsSupport.cpp
 
-extern "C" void MS_ABI impl__AfxEnableControlContainer__YAXPEAVCOccManager___Z(void*);
-extern "C" int MS_ABI impl__CreateControl_CWnd__QEAAHAEBU_GUID__PEB_WKAEBUtagRECT__PEAV1_IPEAVCFile__HPEA_W_Z(
-    CWnd*, const GUID&, const wchar_t*, DWORD, const RECT&, CWnd*, UINT, CFile*, int, wchar_t*);
-extern "C" int MS_ABI impl__DestroyWindow_CWnd__UEAAHXZ(CWnd*);
-extern "C" const wchar_t* MS_ABI impl__GetStartDocument_CHtmlEditCtrl__UEAAPEB_WXZ(void*);
-
 // Sibling defined below and called before its definition.
 extern "C" int MS_ABI impl__GetDHtmlDocument_CHtmlEditCtrl__QEBAHPEAPEAUIHTMLDocument2___Z(
-    const void* pThis, IHTMLDocument2** ppDocument);
+    const CWnd* pThis, IHTMLDocument2** ppDocument);
 
 namespace {
-
-void* g_ownVptr = nullptr;   // the vptr ??0CWnd@@QEAA@XZ installs, recorded by the first ctor to run
-
-// GUIDs the retail bodies reference by address (bytes read from mfc140u .rdata):
-//   0x18034f0b0 = {D30C1661-CDAF-11D0-8A3E-00C04FC9E26E}  IID_IWebBrowser2
-//   0x18034f0a0 = {332C4425-26CB-11D0-B483-00C04FD90119}  IID_IHTMLDocument2
-const GUID kIID_IWebBrowser2   = { 0xD30C1661, 0xCDAF, 0x11D0, { 0x8A,0x3E,0x00,0xC0,0x4F,0xC9,0xE2,0x6E } };
-const GUID kIID_IHTMLDocument2 = { 0x332C4425, 0x26CB, 0x11D0, { 0xB4,0x83,0x00,0xC0,0x4F,0xD9,0x01,0x19 } };
-
-// Mirror of the private AFX_EVENTSINKMAP structs pinned in
-// core/runtime/CCmdTarget.cpp (AFX_DISPMAP_ENTRY 0x40 bytes, entry 0x48);
-// the same mirror core/view/CHtmlView.cpp keeps.
 enum EvDispFlags_ { evDispCustom_ = 0 };
 struct EvDispMapEntry_ {
     const wchar_t*  lpszName;     // +0x00
@@ -105,7 +57,7 @@ void MS_ABI OnNavigateComplete2_(void* pThis, IDispatch* pDisp, VARIANT* pURL) {
     (void)pDisp;
     (void)pURL;
     IHTMLDocument2* pDoc = nullptr;
-    impl__GetDHtmlDocument_CHtmlEditCtrl__QEBAHPEAPEAUIHTMLDocument2___Z(pThis, &pDoc);
+    impl__GetDHtmlDocument_CHtmlEditCtrl__QEBAHPEAPEAUIHTMLDocument2___Z(static_cast<CWnd*>(pThis), &pDoc);
     if (pDoc == nullptr)
         return;
     BSTR bstr = ::SysAllocString(L"On");
@@ -150,133 +102,60 @@ const EvSinkMap_ g_eventSinkMap_CHtmlEditCtrl = {
 
 } // namespace
 
-// Retail ??0CHtmlEditCtrl@@QEAA@XZ (entry RVA 0x27d760, mfc140u), fully transcribed:
-//     CWnd::CWnd();                                   // call 0x28a700
-//     vfptr = &CHtmlEditCtrl::`vftable';              // 0x180333b98
-//     return this;
-// DEVIATION: no MSVC-layout vftable exists for this class here, so `this`
-// keeps the vptr ??0CWnd@@ installs (recorded as g_ownVptr, file header).
+class CHtmlEditCtrl : public CWnd {
+public:
+    const AFX_EVENTSINKMAP* GetEventSinkMap() const override {
+        return reinterpret_cast<const AFX_EVENTSINKMAP*>(&g_eventSinkMap_CHtmlEditCtrl);
+    }
+    virtual LPCWSTR GetStartDocument() { return L"about:blank"; }
+};
+static_assert(sizeof(CHtmlEditCtrl) == sizeof(CWnd));
+
 // Symbol: ??0CHtmlEditCtrl@@QEAA@XZ
 extern "C" void* MS_ABI impl___0CHtmlEditCtrl__QEAA_XZ(void* pThis) {
-    impl___0CWnd__QEAA_XZ(pThis);
-    if (g_ownVptr == nullptr) g_ownVptr = *static_cast<void**>(pThis);
-    return pThis;
+    return ::new (pThis) CHtmlEditCtrl();
 }
 
-// Retail ??1CHtmlEditCtrl@@UEAA@XZ (entry RVA 0x27d7e0, mfc140u), fully transcribed:
-//     vfptr = &CHtmlEditCtrl::`vftable';              // 0x180333b98
-//     CWnd::~CWnd();                                  // tail jump 0x28b740
-// DEVIATION: the own-vftable store becomes the g_ownVptr store (file header).
 // Symbol: ??1CHtmlEditCtrl@@UEAA@XZ
 extern "C" void MS_ABI impl___1CHtmlEditCtrl__UEAA_XZ(void* pThis) {
-    if (g_ownVptr != nullptr) *static_cast<void**>(pThis) = g_ownVptr;
-    impl___1CWnd__UEAA_XZ(static_cast<CWnd*>(pThis));
+    static_cast<CHtmlEditCtrl*>(pThis)->CHtmlEditCtrl::~CHtmlEditCtrl();
 }
 
-// Retail Create (entry RVA 0x27d9c0, mfc140u) is:
-//     AfxEnableControlContainer(NULL);                               // call 0x237260
-//     BOOL bRet = FALSE;
-//     if (CreateControl(CLSID_WebBrowser /*0x1802d9ed8 = {8856F961-340A-11D0-A96B-00C04FD705A2}*/,
-//                       lpszWindowName, WS_CHILD|WS_VISIBLE /*0x50000000; dwStyle is NOT used*/,
-//                       rect, pParentWnd, nID, NULL, FALSE, NULL)) { // call 0x234f20
-//         CComQIPtr<IWebBrowser2> spBrowser(GetControlUnknown());    // inlined: m_pCtrlSite(+0xd0)->m_pObject(+0x80)
-//         if (spBrowser) {
-//             CComVariant vEmpty;                                    // memset 0x18 + VariantInit (OLEAUT32 #8)
-//             LPCTSTR szDoc = GetStartDocument();                    // vslot 0x2e0/8 = 92
-//             if (szDoc) {
-//                 CComBSTR bstrStart(szDoc);                         // SysAllocString; NULL -> AtlThrow(E_OUTOFMEMORY)
-//                 bRet = spBrowser->Navigate(bstrStart, &vEmpty, &vEmpty, &vEmpty, &vEmpty) == S_OK;  // vslot 0x58/8 = 11
-//             } else
-//                 bRet = TRUE;
-//         }                                                          // VariantClear (OLEAUT32 #9), Release
-//     }
-//     if (!bRet) DestroyWindow();                                    // vslot 0xd0/8 = 26 -- on EVERY failure path
-//     return bRet;                                                   // pContext is never read
 // Symbol: ?Create@CHtmlEditCtrl@@UEAAHPEB_WKAEBUtagRECT@@PEAVCWnd@@HPEAUCCreateContext@@@Z
 extern "C" int MS_ABI impl__Create_CHtmlEditCtrl__UEAAHPEB_WKAEBUtagRECT__PEAVCWnd__HPEAUCCreateContext___Z(
-    void* pThis, const wchar_t* lpszWindowName, unsigned long dwStyle, const RECT& rect,
-    CWnd* pParentWnd, int nID, CCreateContext* pContext) {
-    (void)dwStyle;
-    (void)pContext;
-    impl__AfxEnableControlContainer__YAXPEAVCOccManager___Z(nullptr);
-    BOOL result = FALSE;
-    if (impl__CreateControl_CWnd__QEAAHAEBU_GUID__PEB_WKAEBUtagRECT__PEAV1_IPEAVCFile__HPEA_W_Z(
-            static_cast<CWnd*>(pThis), CLSID_WebBrowser, lpszWindowName, WS_CHILD | WS_VISIBLE,
-            rect, pParentWnd, static_cast<UINT>(nID), nullptr, FALSE, nullptr)) {
-        IUnknown* unknown = impl__GetControlUnknown_CWnd__QEAAPEAUIUnknown__XZ(static_cast<CWnd*>(pThis));
-        IWebBrowser2* browser = nullptr;
-        if (unknown && FAILED(unknown->QueryInterface(kIID_IWebBrowser2, reinterpret_cast<void**>(&browser))))
-            browser = nullptr;
-        // RAII preserves the CComPtr/CComVariant/CComBSTR unwind order.
-        struct ReleaseBrowser { IWebBrowser2* p; ~ReleaseBrowser() { if (p) p->Release(); } } release{browser};
+    CHtmlEditCtrl* control, LPCWSTR title, DWORD, const RECT& bounds, CWnd* parent, int id, CCreateContext*) {
+    using openmfc::detail::sdk::Callback;
+    if (!control) return FALSE;
+    if (control->CreateControl(CLSID_WebBrowser, title, WS_CHILD | WS_VISIBLE, bounds, parent, id)) {
+        auto browser = openmfc::detail::storage::Query<IWebBrowser2>(control->GetControlUnknown());
         if (browser) {
-            struct EmptyVariant {
-                VARIANT value{};
-                EmptyVariant() { ::VariantInit(&value); }
-                ~EmptyVariant() { ::VariantClear(&value); }
-            } empty;
-            using Start = const wchar_t* (MS_ABI*)(void*);
-            void** table = *static_cast<void***>(pThis);
-            // Locally constructed objects retain CWnd's table; client-derived
-            // objects dispatch through retail GetStartDocument slot 92.
-            const wchar_t* document = table == g_ownVptr
-                ? impl__GetStartDocument_CHtmlEditCtrl__UEAAPEB_WXZ(pThis)
-                : reinterpret_cast<Start>(table[92])(pThis);
-            if (document) {
-                struct StartBstr { BSTR value; ~StartBstr() { ::SysFreeString(value); } } start{::SysAllocString(document)};
-                if (!start.value) impl__AfxThrowMemoryException__YAXXZ();
-                result = browser->Navigate(start.value, &empty.value, &empty.value, &empty.value, &empty.value) == S_OK;
-            } else {
-                result = TRUE;
-            }
+            auto start = Callback(control, 0x2e0,
+                +[](CHtmlEditCtrl* self) { return self->GetStartDocument(); });
+            LPCWSTR document = start(control);
+            if (!document) return TRUE;
+            BSTR url = ::SysAllocString(document);
+            if (!url) AfxThrowMemoryException();
+            VARIANT empty{};
+            HRESULT hr = browser->Navigate(url, &empty, &empty, &empty, &empty);
+            ::SysFreeString(url);
+            if (hr == S_OK) return TRUE;
         }
     }
-    if (!result) {
-        using Destroy = int (MS_ABI*)(void*);
-        void** table = *static_cast<void***>(pThis);
-        if (table == g_ownVptr) impl__DestroyWindow_CWnd__UEAAHXZ(static_cast<CWnd*>(pThis));
-        else reinterpret_cast<Destroy>(table[26])(pThis);
-    }
-    return result;
+    Callback(control, 0xd0, +[](CHtmlEditCtrl* self) { return self->DestroyWindow(); })(control);
+    return FALSE;
 }
 
-// Retail GetDHtmlDocument (entry RVA 0x27d8b0, mfc140u):
-//     if (ppDocument == NULL) return FALSE;
-//     *ppDocument = NULL;
-//     CComQIPtr<IWebBrowser2> spBrowser(GetControlUnknown());   // QI slot 0, IID at 0x18034f0b0;
-//                                                               // a failed QI leaves spBrowser NULL
-//     BOOL bRet = FALSE;
-//     if (spBrowser) {
-//         CComPtr<IDispatch> spDisp;
-//         if (SUCCEEDED(spBrowser->get_Document(&spDisp)) && spDisp != NULL)   // vslot 0x90/8 = 18
-//             bRet = spDisp->QueryInterface(IID_IHTMLDocument2, (void**)ppDocument) == S_OK;  // `sete`
-//     }                                        // spDisp / spBrowser released on every path that set them
-//     return bRet;
-// Retail inlines CWnd::GetControlUnknown (0x2a92c0); the thunk supplies the
-// same borrowed m_pCtrlSite->m_pObject pointer.
 // Symbol: ?GetDHtmlDocument@CHtmlEditCtrl@@QEBAHPEAPEAUIHTMLDocument2@@@Z
 extern "C" int MS_ABI impl__GetDHtmlDocument_CHtmlEditCtrl__QEBAHPEAPEAUIHTMLDocument2___Z(
-    const void* pThis, IHTMLDocument2** ppDocument) {
-    if (ppDocument == nullptr)
-        return FALSE;
-    *ppDocument = nullptr;
-    IUnknown* pUnk = impl__GetControlUnknown_CWnd__QEAAPEAUIUnknown__XZ(
-        static_cast<CWnd*>(const_cast<void*>(pThis)));
-    IWebBrowser2* pBrowser = nullptr;
-    if (pUnk != nullptr &&
-        FAILED(pUnk->QueryInterface(kIID_IWebBrowser2, reinterpret_cast<void**>(&pBrowser))))
-        pBrowser = nullptr;
-    if (pBrowser == nullptr)
-        return FALSE;
-    int bRet = FALSE;
-    IDispatch* pDisp = nullptr;
-    HRESULT hr = pBrowser->get_Document(&pDisp);
-    if (SUCCEEDED(hr) && pDisp != nullptr)
-        bRet = pDisp->QueryInterface(kIID_IHTMLDocument2, reinterpret_cast<void**>(ppDocument)) == S_OK;
-    if (pDisp != nullptr)
-        pDisp->Release();
-    pBrowser->Release();
-    return bRet;
+    const CWnd* control, IHTMLDocument2** result) {
+    if (!control || !result) return FALSE;
+    *result = nullptr;
+    auto browser = openmfc::detail::storage::Query<IWebBrowser2>(const_cast<CWnd*>(control)->GetControlUnknown());
+    if (!browser) return FALSE;
+    IDispatch* dispatch = nullptr;
+    auto hr = browser->get_Document(&dispatch);
+    openmfc::detail::storage::Owner<IDispatch> document(dispatch);
+    return SUCCEEDED(hr) && document && document->QueryInterface(IID_PPV_ARGS(result)) == S_OK;
 }
 
 // Retail GetEventSinkMap (entry RVA 0x27d7f0, mfc140u): `lea 0x180333ae0,%rax ; ret`.
@@ -286,13 +165,9 @@ extern "C" const void* MS_ABI impl__GetEventSinkMap_CHtmlEditCtrl__MEBAPEBUAFX_E
     return &g_eventSinkMap_CHtmlEditCtrl;
 }
 
-// Retail GetStartDocument (entry RVA 0x27db70, mfc140u; also slot 92 of the
-// CHtmlEditCtrl vftable and ICF-shared with CHtmlEditView::GetStartDocument):
-//     lea 0x18034f030 -> L"about:blank";  ret
 // Symbol: ?GetStartDocument@CHtmlEditCtrl@@UEAAPEB_WXZ
 extern "C" const wchar_t* MS_ABI impl__GetStartDocument_CHtmlEditCtrl__UEAAPEB_WXZ(void* pThis) {
-    (void)pThis;
-    return L"about:blank";
+    return static_cast<CHtmlEditCtrl*>(pThis)->CHtmlEditCtrl::GetStartDocument();
 }
 
 // Retail GetThisEventSinkMap: export ordinal 7193 resolves to the same RVA

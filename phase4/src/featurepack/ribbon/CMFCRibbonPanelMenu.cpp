@@ -1,17 +1,67 @@
 // CMFCRibbonPanelMenu — OpenMFC implementation.
 // Sources: manual_small_stub_implementations.cpp
 
+#define OPENMFC_APPCORE_IMPL
 #include "detail/ManualSmallStubImplementationsSupport.h"
-#include "detail/RibbonContainerSupport.h"
-extern "C" int impl__GetBorderSize_CMFCRibbonPanelMenu__MEBAHXZ(const void*);
-extern "C" CSize* impl__GetPaltteMinSize_CMFCRibbonPanel__IEBA_AVCSize__XZ(const CMFCRibbonPanel*,CSize*);
+#include "detail/MfccoreSupport.h"
+#include "detail/RibbonCategoryLayout.h"
+#include "detail/RibbonPanelPopup.h"
+namespace rs = openmfc::ribbon_side;
 
 #include <cstddef>
 #include <cstdint>
 #include <cstdlib>
 #include <cstring>
 
-extern "C" void MS_ABI impl___1CMFCRibbonPanelMenuBar__UEAA_XZ(void* pThis);
+namespace {
+// The new member-function bodies below use defensive null-this guards; retail
+// assumes valid object pointers.  The pre-existing constructor shims and explicit
+// stubs do not dereference this.  CMFCRibbonPanelMenu has no declaration in include/openmfc.
+// This minimal shadow pins only fields used below: CMFCPopupMenu (0x19c8), its embedded
+// CMFCRibbonPanelMenuBar (0x1590), then m_bForceClose.  The 0x19c8 base size is
+// pinned in detail/CMFCPopupMenuSupport.h; the menu-bar offsets/size are pinned
+// in CMFCRibbonPanelMenuBar.cpp; RuntimeClasses.cpp records the retail class
+// size as 12128 (0x2f60).
+struct CMFCPopupMenuDestroyGateLayout {
+    char beforeGate[0x19ac];
+    int rawGate;
+    char afterGate[0x19c8 - 0x19b0];
+};
+static_assert(offsetof(CMFCPopupMenuDestroyGateLayout, rawGate) == 0x19ac,
+              "CMFCRibbonPanelMenu::OnDestroy raw gate");
+static_assert(sizeof(CMFCPopupMenuDestroyGateLayout) == 0x19c8,
+              "CMFCPopupMenu base subobject size");
+
+struct CMFCRibbonPanelMenuLayout {
+    CMFCPopupMenuDestroyGateLayout popup;
+    char barBeforeOffset[0x1364];
+    int menuOffset;
+    char barBeforeMenuMode[0x1428 - 0x1368];
+    int menuMode;
+    char barBeforePanel[0x1560 - 0x142c];
+    void* panel;
+    char barBeforeCategory[0x1580 - 0x1568];
+    void* category;
+    void* pressed;
+    int forceClose;
+    int tail;
+};
+static_assert(offsetof(CMFCRibbonPanelMenuLayout, menuOffset) == 0x2d2c,
+              "CMFCRibbonPanelMenu.m_wndRibbonBar.m_iOffset");
+static_assert(offsetof(CMFCRibbonPanelMenuLayout, menuMode) == 0x2df0,
+              "CMFCRibbonPanelMenu.m_wndRibbonBar.m_bIsMenuMode");
+static_assert(offsetof(CMFCRibbonPanelMenuLayout, panel) == 0x2f28,
+              "CMFCRibbonPanelMenu.m_wndRibbonBar.m_pPanel");
+static_assert(offsetof(CMFCRibbonPanelMenuLayout, category) == 0x2f48,
+              "CMFCRibbonPanelMenu.m_wndRibbonBar.m_pCategory");
+static_assert(offsetof(CMFCRibbonPanelMenuLayout, forceClose) == 0x2f58,
+              "CMFCRibbonPanelMenu.m_bForceClose");
+static_assert(sizeof(CMFCRibbonPanelMenuLayout) == 0x2f60,
+              "retail CMFCRibbonPanelMenu size");
+
+static_assert(sizeof(void*) == 8, "the retail layout is x64");
+} // namespace
+
 extern "C" void MS_ABI impl___1CMFCPopupMenu__UEAA_XZ(void* pThis);
 extern "C" void MS_ABI impl__DoPaint_CMFCPopupMenu__MEAAXPEAVCDC___Z(void* pThis, CDC* pDC);
 extern "C" int MS_ABI impl__GetBorderSize_CMFCPopupMenu__MEBAHXZ(const void* pThis);
@@ -25,92 +75,157 @@ extern "C" int MS_ABI impl__IsKindOf_CObject__QEBAHPEBUCRuntimeClass___Z(
 extern "C" CRuntimeClass* MS_ABI impl__GetThisClass_CMFCRibbonPanelMenuBar__SAPEAUCRuntimeClass__XZ();
 extern "C" void MS_ABI impl__OnDrawMenuBorder_CMFCRibbonPanelMenuBar__MEAAXPEAVCDC___Z(
     void* pThis, CDC* pDC);
-extern "C" void* impl__m_pVisManager_CMFCVisualManager__1PEAV1_EA;
 
-extern "C" void* impl___0CMFCPopupMenu__QEAA_XZ(void*);
-extern "C" void* impl___0CMFCRibbonPanelMenuBar__IEAA_XZ(void*);
-extern "C" void* impl___0CMFCRibbonPanelMenuBar__QEAA_PEAVCMFCRibbonBar__AEBV__CArray_PEAVCMFCRibbonBaseElement__PEAV1___H_Z(void*,CMFCRibbonBar*,const void*,int);
-extern "C" void* impl___0CMFCRibbonPanelMenuBar__QEAA_PEAVCMFCRibbonCategory__VCSize___Z(void*,CMFCRibbonCategory*,long long);
-extern "C" void* impl___0CMFCRibbonPanelMenuBar__QEAA_PEAVCMFCRibbonGallery___Z(void*,CMFCRibbonGallery*);
-extern "C" void* impl___0CMFCRibbonPanelMenuBar__QEAA_PEAVCMFCRibbonPanel___Z(void*,CMFCRibbonPanel*);
+extern "C" void* MS_ABI impl___0CMFCRibbonPanelMenuBar__QEAA_PEAVCMFCRibbonBar__AEBV__CArray_PEAVCMFCRibbonBaseElement__PEAV1___H_Z(
+    void* storage, CMFCRibbonBar* bar, const void* items, int floaty);
+extern "C" void* MS_ABI impl___0CMFCRibbonPanelMenuBar__QEAA_PEAVCMFCRibbonCategory__VCSize___Z(
+    void* storage, CMFCRibbonCategory* category, long long size);
+extern "C" void* MS_ABI impl___0CMFCRibbonPanelMenuBar__QEAA_PEAVCMFCRibbonGallery___Z(
+    void* storage, CMFCRibbonGallery* gallery);
+extern "C" void* MS_ABI impl___0CMFCRibbonPanelMenuBar__QEAA_PEAVCMFCRibbonPanel___Z(
+    void* storage, CMFCRibbonPanel* panel);
+
 namespace {
-void ConstructMenuBase(void* memory) {
-    // Retail 0x1211a0 and the four public overloads share this base prologue.
-    std::memset(memory,0,sizeof(CMFCRibbonPanelMenu));
-    impl___0CMFCPopupMenu__QEAA_XZ(memory);
-    openmfc::ribbon::ConstructPopupMembers(memory);
-    *static_cast<void* const**>(memory)=g_retailVft_CMFCRibbonPanelMenu;
-    static_cast<CMFCRibbonPanelMenu*>(memory)->m_bForceClose=FALSE;
+using rs::PanelPopup;
+
+void AddMenuItem(HMENU menu, CMFCRibbonBaseElement* item) {
+    if (!item || rs::IsKindOf(item, "CMFCRibbonSeparator")) {
+        ::AppendMenuW(menu, MF_SEPARATOR, 0, nullptr);
+        return;
+    }
+    const auto& flags = rs::State(item);
+    if (!flags.bIsVisible) return;
+    if (rs::KindOf(item) == rs::OwnKind::Group) {
+        for (auto* child : flags.items) AddMenuItem(menu, child);
+        return;
+    }
+    UINT type = (flags.bIsDisabled ? MF_GRAYED : 0) | (flags.bIsChecked ? MF_CHECKED : 0);
+    const auto label = item->GetText();
+    if (flags.items.empty()) {
+        ::AppendMenuW(menu, type, item->GetID(), label.GetString());
+        return;
+    }
+    HMENU sub = ::CreatePopupMenu();
+    if (!sub) return;
+    for (auto* child : flags.items) AddMenuItem(sub, child);
+    if (!::AppendMenuW(menu, type | MF_POPUP, reinterpret_cast<UINT_PTR>(sub), label.GetString()))
+        ::DestroyMenu(sub);
 }
+}
+
+CMFCPopupMenu* OpenMfcNewGalleryMenu(CMFCRibbonGallery* gallery) {
+    return new PanelPopup(impl___0CMFCRibbonPanelMenuBar__QEAA_PEAVCMFCRibbonGallery___Z, gallery);
+}
+
+CMFCPopupMenu* OpenMfcShowPanelPopup(CMFCRibbonPanel* panel, CWnd* owner,
+                                    CMFCRibbonBaseElement* button, RECT anchor) {
+    if (!panel || !owner || !::IsWindow(owner->GetSafeHwnd())) return nullptr;
+    auto popup = std::make_unique<PanelPopup>(
+        impl___0CMFCRibbonPanelMenuBar__QEAA_PEAVCMFCRibbonPanel___Z, panel);
+    auto* copy = reinterpret_cast<CMFCRibbonPanelMenuLayout*>(popup.get());
+    OpenMfcAttachPanelMenu(static_cast<CMFCRibbonPanel*>(copy->panel),
+                           reinterpret_cast<CMFCRibbonPanelMenuBar*>(popup->bar), button);
+    std::shared_ptr<std::remove_pointer_t<HMENU>> menu(::CreatePopupMenu(), ::DestroyMenu);
+    if (!menu) return nullptr;
+    for (int i = 0; i < panel->GetCount(); ++i) AddMenuItem(menu.get(), panel->GetElement(i));
+    if (auto* launch = OpenMfcPanelLaunchButton(panel)) AddMenuItem(menu.get(), launch);
+    POINT pt{anchor.left, anchor.bottom};
+    ::ClientToScreen(owner->GetSafeHwnd(), &pt);
+    if (auto frame = ::GetParent(owner->GetSafeHwnd())) owner = CWnd::FromHandle(frame);
+    if (!popup->Create(owner, pt.x, pt.y, menu.get())) return nullptr;
+    g_popupMenuStates[popup.get()].menuLifetime = std::move(menu);
+    return popup.release();
+}
+
+CMFCPopupMenu* OpenMfcShowRibbonButtonPopup(CMFCRibbonBaseElement* button, const RibbonElementArray& items,
+                                           bool rightAlign) {
+    if (!button || !items.GetSize()) return nullptr;
+    auto* bar = button->GetTopLevelRibbonBar();
+    if (!bar || !bar->GetSafeHwnd()) return nullptr;
+    auto popup = std::make_unique<PanelPopup>(
+        impl___0CMFCRibbonPanelMenuBar__QEAA_PEAVCMFCRibbonBar__AEBV__CArray_PEAVCMFCRibbonBaseElement__PEAV1___H_Z,
+        bar, &items, FALSE);
+    auto* layout = reinterpret_cast<CMFCRibbonPanelMenuLayout*>(popup.get());
+    auto* menuBar = reinterpret_cast<CMFCRibbonPanelMenuBar*>(popup->bar);
+    OpenMfcAttachPanelMenu(static_cast<CMFCRibbonPanel*>(layout->panel), menuBar, button);
+    OpenMfcSetRibbonMenuMode(menuBar, true);
+    std::shared_ptr<std::remove_pointer_t<HMENU>> menu(::CreatePopupMenu(), ::DestroyMenu);
+    if (!menu) return nullptr;
+    for (INT_PTR index = 0; index < items.GetSize(); ++index) AddMenuItem(menu.get(), items[index]);
+    auto bounds = rs::Rect(button);
+    POINT pt{bounds.left, bounds.bottom};
+    if (rightAlign) {
+        int width = 0;
+        for (INT_PTR index = 0; index < items.GetSize(); ++index)
+            if (items[index]) width = std::max(width, rs::MeasureElement(items[index], nullptr).cx);
+        pt.x = bounds.right - width;
+    }
+    ::ClientToScreen(bar->GetSafeHwnd(), &pt);
+    const auto hwnd = ::GetParent(bar->GetSafeHwnd());
+    if (!popup->Create(hwnd ? CWnd::FromHandle(hwnd) : bar, pt.x, pt.y, menu.get())) return nullptr;
+    g_popupMenuStates[popup.get()].menuLifetime = std::move(menu);
+    return popup.release();
+}
+
+CMFCPopupMenu* OpenMfcShowCategoryPopup(CMFCRibbonCategory* category, CMFCRibbonBar* bar, CRect rect) {
+    if (!category || !bar || !bar->GetSafeHwnd()) return nullptr;
+    long long packed;
+    const auto size = rect.Size();
+    std::memcpy(&packed, &size, sizeof packed);
+    auto popup = std::make_unique<PanelPopup>(
+        impl___0CMFCRibbonPanelMenuBar__QEAA_PEAVCMFCRibbonCategory__VCSize___Z, category, packed);
+    auto* layout = reinterpret_cast<CMFCRibbonPanelMenuLayout*>(popup.get());
+    auto* copy = static_cast<CMFCRibbonCategory*>(layout->category);
+    auto* tab = openmfc::ribbon_state::RibbonCategoryStates()[category].tab.get();
+    OpenMfcAttachCategoryMenu(copy, reinterpret_cast<CMFCRibbonPanelMenuBar*>(popup->bar), tab);
+    OpenMfcLayoutRibbonCategory(copy, nullptr, CRect(CPoint(), size));
+    std::shared_ptr<std::remove_pointer_t<HMENU>> menu(::CreatePopupMenu(), ::DestroyMenu);
+    if (!menu) return nullptr;
+    for (int i = 0; i < category->GetPanelCount(); ++i) {
+        auto* panel = category->GetPanel(i);
+        if (!panel) continue;
+        if (::GetMenuItemCount(menu.get()) > 0) ::AppendMenuW(menu.get(), MF_SEPARATOR, 0, nullptr);
+        for (int n = 0; n < panel->GetCount(); ++n) AddMenuItem(menu.get(), panel->GetElement(n));
+        if (auto* launch = OpenMfcPanelLaunchButton(panel)) AddMenuItem(menu.get(), launch);
+    }
+    const auto hwnd = ::GetParent(bar->GetSafeHwnd());
+    if (!popup->Create(hwnd ? CWnd::FromHandle(hwnd) : bar, rect.left, rect.top, menu.get())) return nullptr;
+    g_popupMenuStates[popup.get()].menuLifetime = std::move(menu);
+    return popup.release();
 }
 
 // Symbol: ??0CMFCRibbonPanelMenu@@IEAA@XZ
 extern "C" void* MS_ABI impl___0CMFCRibbonPanelMenu__IEAA_XZ(void* pThis) {
-    ConstructMenuBase(pThis);
-    impl___0CMFCRibbonPanelMenuBar__IEAA_XZ(&static_cast<CMFCRibbonPanelMenu*>(pThis)->m_wndRibbonBar);
-    return pThis;
+    return pThis ? new (pThis) PanelPopup(
+        impl___0CMFCRibbonPanelMenuBar__IEAA_XZ) : nullptr;
 }
 // Symbol: ??0CMFCRibbonPanelMenu@@QEAA@PEAVCMFCRibbonBar@@AEBV?$CArray@PEAVCMFCRibbonBaseElement@@PEAV1@@@H@Z
 extern "C" void* MS_ABI impl___0CMFCRibbonPanelMenu__QEAA_PEAVCMFCRibbonBar__AEBV__CArray_PEAVCMFCRibbonBaseElement__PEAV1___H_Z(
-    void* pThis, void* pRibbonBar, const void* elements, int flags) {
-    ConstructMenuBase(pThis);
-    impl___0CMFCRibbonPanelMenuBar__QEAA_PEAVCMFCRibbonBar__AEBV__CArray_PEAVCMFCRibbonBaseElement__PEAV1___H_Z(
-        &static_cast<CMFCRibbonPanelMenu*>(pThis)->m_wndRibbonBar,static_cast<CMFCRibbonBar*>(pRibbonBar),elements,flags);
-    return pThis;
+    void* pThis, CMFCRibbonBar* bar, const void* items, int floaty) {
+    return pThis ? new (pThis) PanelPopup(
+        impl___0CMFCRibbonPanelMenuBar__QEAA_PEAVCMFCRibbonBar__AEBV__CArray_PEAVCMFCRibbonBaseElement__PEAV1___H_Z, bar, items, floaty) : nullptr;
 }
 // Symbol: ??0CMFCRibbonPanelMenu@@QEAA@PEAVCMFCRibbonCategory@@VCSize@@@Z
 extern "C" void* MS_ABI impl___0CMFCRibbonPanelMenu__QEAA_PEAVCMFCRibbonCategory__VCSize___Z(
-    void* pThis, void* pCategory, long long size) {
-    ConstructMenuBase(pThis);
-    impl___0CMFCRibbonPanelMenuBar__QEAA_PEAVCMFCRibbonCategory__VCSize___Z(
-        &static_cast<CMFCRibbonPanelMenu*>(pThis)->m_wndRibbonBar,static_cast<CMFCRibbonCategory*>(pCategory),size);
-    return pThis;
+    void* pThis, CMFCRibbonCategory* category, long long size) {
+    return pThis ? new (pThis) PanelPopup(
+        impl___0CMFCRibbonPanelMenuBar__QEAA_PEAVCMFCRibbonCategory__VCSize___Z, category, size) : nullptr;
 }
 // Symbol: ??0CMFCRibbonPanelMenu@@QEAA@PEAVCMFCRibbonGallery@@@Z
 extern "C" void* MS_ABI impl___0CMFCRibbonPanelMenu__QEAA_PEAVCMFCRibbonGallery___Z(
-    void* pThis, void* pGallery) {
-    // Retail 0x121060.
-    using namespace openmfc::ribbon;
-    ConstructMenuBase(pThis);
-    auto* menu=static_cast<CMFCRibbonPanelMenu*>(pThis);
-    impl___0CMFCRibbonPanelMenuBar__QEAA_PEAVCMFCRibbonGallery___Z(&menu->m_wndRibbonBar,static_cast<CMFCRibbonGallery*>(pGallery));
-    Field<BOOL>(pThis,0x16a4)=TRUE;
-    if(pGallery&&Field<BOOL>(pGallery,0x4d8)) {
-        CSize minimum;impl__GetPaltteMinSize_CMFCRibbonPanel__IEBA_AVCSize__XZ(menu->m_wndRibbonBar.m_pPanel,&minimum);
-        if(minimum.cx>0&&minimum.cy>0) {
-            int packed=impl__GetBorderSize_CMFCRibbonPanelMenu__MEBAHXZ(pThis);
-            minimum.cx+=2*short(packed);minimum.cy+=2*short(unsigned(packed)>>16);
-            if(Field<BOOL>(pGallery,0x4dc)) {
-                Field<BOOL>(pThis,0x1984)=minimum.cy>0;Field<int>(pThis,0x1988)=0;Field<int>(pThis,0x198c)=minimum.cy;
-            } else {
-                Field<BOOL>(pThis,0x1984)=minimum.cx||minimum.cy;
-                if(Field<BOOL>(pThis,0x1984)) minimum.cy+=minimum.cx>0?12:9;
-                Field<CSize>(pThis,0x1988)=minimum;
-            }
-        }
-    }
-    return pThis;
+    void* pThis, CMFCRibbonGallery* gallery) {
+    return pThis ? new (pThis) PanelPopup(
+        impl___0CMFCRibbonPanelMenuBar__QEAA_PEAVCMFCRibbonGallery___Z, gallery) : nullptr;
 }
 // Symbol: ??0CMFCRibbonPanelMenu@@QEAA@PEAVCMFCRibbonPanel@@@Z
 extern "C" void* MS_ABI impl___0CMFCRibbonPanelMenu__QEAA_PEAVCMFCRibbonPanel___Z(
-    void* pThis, void* pPanel) {
-    ConstructMenuBase(pThis);
-    impl___0CMFCRibbonPanelMenuBar__QEAA_PEAVCMFCRibbonPanel___Z(
-        &static_cast<CMFCRibbonPanelMenu*>(pThis)->m_wndRibbonBar,static_cast<CMFCRibbonPanel*>(pPanel));
-    return pThis;
+    void* pThis, CMFCRibbonPanel* panel) {
+    return pThis ? new (pThis) PanelPopup(
+        impl___0CMFCRibbonPanelMenuBar__QEAA_PEAVCMFCRibbonPanel___Z, panel) : nullptr;
 }
-// Retail RVA 0x1211e0 (mfc140u): clear m_bForceClose, destroy the embedded
-// CMFCRibbonPanelMenuBar, then tail-call the CMFCPopupMenu destructor.  OpenMFC
-// does not expose the retail CMFCRibbonPanelMenu vftable address, so the retail
-// vfptr reset is omitted; both subobject destructors are dispatched by thunk.
 // Symbol: ??1CMFCRibbonPanelMenu@@UEAA@XZ
 extern "C" void MS_ABI impl___1CMFCRibbonPanelMenu__UEAA_XZ(void* pThis) {
-    if (!pThis) return;
-    auto* bytes = static_cast<char*>(pThis);
-    *reinterpret_cast<int*>(bytes + 0x2f58) = 0;
-    impl___1CMFCRibbonPanelMenuBar__UEAA_XZ(bytes + 0x19c8);
-    openmfc::ribbon::DestroyPopupMembers(pThis);
-    impl___1CMFCPopupMenu__UEAA_XZ(pThis);
+    if (pThis) static_cast<PanelPopup*>(pThis)->~PanelPopup();
 }
 
 // Retail RVA 0x121470 (mfc140u): call CMFCPopupMenu::DoPaint(this, pDC), then
@@ -127,24 +242,17 @@ extern "C" void MS_ABI impl__DoPaint_CMFCRibbonPanelMenu__MEAAXPEAVCDC___Z(
         static_cast<char*>(pThis) + 0x19c8, pDC);
 }
 
-// Retail RVA 0x121530 (mfc140u): if m_wndRibbonBar.m_bIsMenuMode (+0x2df0)
-// is nonzero, tail-call the base popup-menu border-size method. Otherwise get
-// the visual manager and dispatch its virtual at byte offset 0x560 with this
-// menu. OpenMFC approximates the base visual-manager implementation by reading
-// m_nMenuBorderSize at +0xf4 (as the popup-menu base path does at RVA 0xbb420
-// (mfc140u)); this does not model derived GetRibbonPopupBorderSize overrides.
-// It also uses existing manager state rather than retail's lazy GetInstance.
 // Symbol: ?GetBorderSize@CMFCRibbonPanelMenu@@MEBAHXZ
 extern "C" int MS_ABI impl__GetBorderSize_CMFCRibbonPanelMenu__MEBAHXZ(
-    const void* pThis)
-{
+    const void* pThis) {
     if (!pThis) return 0;
-    const auto* layout = static_cast<const CMFCRibbonPanelMenu*>(pThis);
-    if (layout->m_wndRibbonBar.m_bIsMenuMode != 0)
+    const auto* layout = static_cast<const CMFCRibbonPanelMenuLayout*>(pThis);
+    if (layout->menuMode != 0)
         return impl__GetBorderSize_CMFCPopupMenu__MEBAHXZ(pThis);
-    const void* pVisualManager = impl__m_pVisManager_CMFCVisualManager__1PEAV1_EA;
-    if (!pVisualManager) return 0;
-    return *reinterpret_cast<const int*>(static_cast<const char*>(pVisualManager) + 0xf4);
+    auto* manager = CMFCVisualManager::GetInstance();
+    if (!manager) return 0;
+    if (rs::IsOwnObject(manager)) return manager->GetMenuBorderSize();
+    return rs::VSlot<int (*)(const void*, const void*)>(manager, 0x560)(manager, pThis);
 }
 
 // Retail RVA 0x121230 (mfc140u): get the parent popup menu, invoke its
@@ -157,6 +265,8 @@ extern "C" void* MS_ABI impl__GetParentRibbonMenuBar_CMFCRibbonPanelMenu__QEBAPE
     if (!pThis) return nullptr;
     void* parentPopup = impl__GetParentPopupMenu_CMFCPopupMenu__QEBAPEAV1_XZ(pThis);
     if (!parentPopup) return nullptr;
+    if (rs::IsOwnObject(parentPopup))
+        return rs::IsKindOf(parentPopup, "CMFCRibbonPanelMenu") ? static_cast<PanelPopup*>(parentPopup)->bar : nullptr;
     void** vtable = *reinterpret_cast<void***>(parentPopup);
     using GetMenuBarFn = void* (MS_ABI *)(void*);
     auto getMenuBar = reinterpret_cast<GetMenuBarFn>(vtable[0x3a0 / sizeof(void*)]);
@@ -169,34 +279,20 @@ extern "C" void* MS_ABI impl__GetParentRibbonMenuBar_CMFCRibbonPanelMenu__QEBAPE
     return menuBar;
 }
 
-// Retail RVA 0x121430 (mfc140u): return TRUE for m_bForceClose (+0x2f58);
-// otherwise, if m_pPanel (+0x2f28) exists, return its IsMainPanel virtual
-// (vtable byte offset 0x178, slot 47).
 // Symbol: ?IsAlwaysClose@CMFCRibbonPanelMenu@@UEBAHXZ
 extern "C" int MS_ABI impl__IsAlwaysClose_CMFCRibbonPanelMenu__UEBAHXZ(
-    const void* pThis)
-{
-    if (!pThis) return 0;
-    const auto* layout = static_cast<const CMFCRibbonPanelMenu*>(pThis);
-    if (layout->m_bForceClose != 0) return 1;
-    if (!layout->m_wndRibbonBar.m_pPanel) return 0;
-    void** vtable = *reinterpret_cast<void***>(layout->m_wndRibbonBar.m_pPanel);
-    using IsMainPanelFn = int (MS_ABI *)(const void*);
-    auto isMainPanel = reinterpret_cast<IsMainPanelFn>(vtable[0x178 / sizeof(void*)]);
-    return isMainPanel(layout->m_wndRibbonBar.m_pPanel) != 0;
+    const void* pThis) {
+    if (!pThis) return FALSE;
+    const auto* layout = static_cast<const CMFCRibbonPanelMenuLayout*>(pThis);
+    return layout->forceClose || (layout->panel && rs::IsKindOf(layout->panel, "CMFCRibbonMainPanel"));
 }
 
-// Retail RVA 0x121580 (mfc140u): return FALSE only when m_pPanel exists and
-// its m_bScrollDnAvailable field at +0xd8 is FALSE; a null panel returns TRUE.
 // Symbol: ?IsScrollDnAvailable@CMFCRibbonPanelMenu@@UEAAHXZ
 extern "C" int MS_ABI impl__IsScrollDnAvailable_CMFCRibbonPanelMenu__UEAAHXZ(
-    void* pThis)
-{
-    if (!pThis) return 0;
-    const auto* layout = static_cast<const CMFCRibbonPanelMenu*>(pThis);
-    if (!layout->m_wndRibbonBar.m_pPanel) return 1;
-    const auto* panel = layout->m_wndRibbonBar.m_pPanel;
-    return panel->m_bScrollDnAvailable != 0;
+    void* pThis) {
+    if (!pThis) return FALSE;
+    const auto* layout = static_cast<const CMFCRibbonPanelMenuLayout*>(pThis);
+    return !layout->panel || OpenMfcPanelCanScrollDown(static_cast<CMFCRibbonPanel*>(layout->panel));
 }
 
 // Retail RVA 0x121570 (mfc140u): IsScrollUpAvailable is m_wndRibbonBar's
@@ -206,7 +302,7 @@ extern "C" int MS_ABI impl__IsScrollUpAvailable_CMFCRibbonPanelMenu__UEAAHXZ(
     void* pThis)
 {
     if (!pThis) return 0;
-    return openmfc::ribbon::Field<int>(pThis,0x2d2c) > 0;
+    return static_cast<CMFCRibbonPanelMenuLayout*>(pThis)->menuOffset > 0;
 }
 
 // Retail RVA 0x1215a0 (mfc140u): for a valid this, when the popup's +0x19ac
@@ -222,8 +318,8 @@ extern "C" int MS_ABI impl__IsScrollUpAvailable_CMFCRibbonPanelMenu__UEAAHXZ(
 extern "C" void MS_ABI impl__OnDestroy_CMFCRibbonPanelMenu__IEAAXXZ(void* pThis) {
     if (!pThis) return;
     auto* bytes = static_cast<char*>(pThis);
-    const auto* layout = static_cast<const CMFCRibbonPanelMenu*>(pThis);
-    if (openmfc::ribbon::Field<int>(pThis,0x19ac) != 0 && layout->m_wndRibbonBar.m_pCategory != nullptr) {
+    const auto* layout = static_cast<const CMFCRibbonPanelMenuLayout*>(pThis);
+    if (layout->popup.rawGate != 0 && layout->category != nullptr) {
         auto* pFrame = static_cast<CFrameWnd*>(impl__g_pTopLevelFrame__3PEAVCFrameWnd__EA);
         if (pFrame != nullptr) {
             impl__SetFocus_CWnd__QEAAPEAV1_XZ(static_cast<CWnd*>(pFrame));
@@ -256,7 +352,7 @@ extern "C" void MS_ABI impl__OnVScroll_CMFCRibbonPanelMenuBar__IEAAXIIPEAVCScrol
 extern "C" void MS_ABI impl__AdjustLocations_CMFCRibbonPanelMenuBar__UEAAXXZ(void* pThis);
 extern "C" int MS_ABI impl__AdjustScroll_CMFCPopupMenu__IEAAHH_Z(void* pThis, int bForceMenuBarResize);
 extern "C" void* MS_ABI impl__MouseButtonDown_CMFCRibbonMainPanel__MEAAPEAVCMFCRibbonBaseElement__VCPoint___Z(
-    void* pThis, CPoint point);
+    void* pThis, long long point);
 
 namespace {
 constexpr std::size_t kOffMenuHWnd = 0x40;            // CWnd::m_hWnd of the popup
@@ -316,8 +412,8 @@ extern "C" void MS_ABI impl__OnLButtonDown_CMFCRibbonPanelMenu__IEAAXIVCPoint___
 {
     if (!pThis) return;
     impl__OnLButtonDown_CMFCPopupMenu__IEAAXIVCPoint___Z(pThis, nFlags, point);
-    auto* layout = static_cast<CMFCRibbonPanelMenu*>(pThis);
-    if (layout->m_wndRibbonBar.m_pPanel == nullptr || !openmfc::ribbon::Call<BOOL>(layout->m_wndRibbonBar.m_pPanel,0x178)) return;
+    auto* layout = static_cast<CMFCRibbonPanelMenuLayout*>(pThis);
+    if (layout->panel == nullptr || !PanelIsMainPanel(layout->panel)) return;
     POINT pt;
     std::memcpy(&pt, &point, sizeof pt);
     HWND hWnd = *reinterpret_cast<HWND*>(static_cast<char*>(pThis) + kOffMenuHWnd);
@@ -325,7 +421,8 @@ extern "C" void MS_ABI impl__OnLButtonDown_CMFCRibbonPanelMenu__IEAAXIVCPoint___
     ::ScreenToClient(hWnd, &pt);
     long long packed = 0;
     std::memcpy(&packed, &pt, sizeof pt);
-    openmfc::ribbon::Call<CMFCRibbonBaseElement*>(layout->m_wndRibbonBar.m_pPanel,0x240,packed);
+    impl__MouseButtonDown_CMFCRibbonMainPanel__MEAAPEAVCMFCRibbonBaseElement__VCPoint___Z(
+        layout->panel, packed);
 }
 
 // Retail RVA 0x1212d0 (mfc140u), transcribed:
@@ -361,33 +458,33 @@ extern "C" int MS_ABI impl__OnMouseWheel_CMFCRibbonPanelMenu__IEAAHIFVCPoint___Z
     (void)nFlags;
     (void)point;
     if (!pThis) return 0;
-    auto* layout = static_cast<CMFCRibbonPanelMenu*>(pThis);
+    auto* layout = static_cast<CMFCRibbonPanelMenuLayout*>(pThis);
     char* bar = static_cast<char*>(pThis) + kOffRibbonBar;
     const int nSteps = std::abs(static_cast<int>(zDelta)) / 120;
-    const int nOldOffset = openmfc::ribbon::Field<int>(&layout->m_wndRibbonBar,0x1364);
+    const int nOldOffset = layout->menuOffset;
     for (int i = 0; i < nSteps; ++i) {
-        if (!openmfc::ribbon::Slot<decltype(&impl__IsScrollUpAvailable_CMFCRibbonPanelMenu__UEAAHXZ)>(pThis,0x3d8)(pThis) &&
-            !openmfc::ribbon::Slot<decltype(&impl__IsScrollDnAvailable_CMFCRibbonPanelMenu__UEAAHXZ)>(pThis,0x3e0)(pThis)) {
+        if (!impl__IsScrollUpAvailable_CMFCRibbonPanelMenu__UEAAHXZ(pThis) &&
+            !impl__IsScrollDnAvailable_CMFCRibbonPanelMenu__UEAAHXZ(pThis)) {
             impl__OnVScroll_CMFCRibbonPanelMenuBar__IEAAXIIPEAVCScrollBar___Z(
                 bar, zDelta < 0 ? SB_LINEDOWN : SB_LINEUP, 0,
                 reinterpret_cast<CScrollBar*>(static_cast<char*>(pThis) + kOffRibbonBarScrollVert));
             continue;
         }
-        int nOffset = openmfc::ribbon::Field<int>(&layout->m_wndRibbonBar,0x1364);
+        int nOffset = layout->menuOffset;
         if (zDelta > 0) {
-            if (!openmfc::ribbon::Slot<decltype(&impl__IsScrollUpAvailable_CMFCRibbonPanelMenu__UEAAHXZ)>(pThis,0x3d8)(pThis)) continue;
+            if (!impl__IsScrollUpAvailable_CMFCRibbonPanelMenu__UEAAHXZ(pThis)) continue;
             --nOffset;
         } else {
-            if (!openmfc::ribbon::Slot<decltype(&impl__IsScrollDnAvailable_CMFCRibbonPanelMenu__UEAAHXZ)>(pThis,0x3e0)(pThis)) continue;
+            if (!impl__IsScrollDnAvailable_CMFCRibbonPanelMenu__UEAAHXZ(pThis)) continue;
             ++nOffset;
         }
-        if (openmfc::ribbon::Field<int>(&layout->m_wndRibbonBar,0x1364) != nOffset) {
-            openmfc::ribbon::Field<int>(&layout->m_wndRibbonBar,0x1364) = nOffset;
-            openmfc::ribbon::Slot<decltype(&impl__AdjustLocations_CMFCRibbonPanelMenuBar__UEAAXXZ)>(bar,0x7d8)(bar);
+        if (layout->menuOffset != nOffset) {
+            layout->menuOffset = nOffset;
+            impl__AdjustLocations_CMFCRibbonPanelMenuBar__UEAAXXZ(bar);
         }
         impl__AdjustScroll_CMFCPopupMenu__IEAAHH_Z(pThis, FALSE);
     }
-    if (openmfc::ribbon::Field<int>(&layout->m_wndRibbonBar,0x1364) != nOldOffset) {
+    if (layout->menuOffset != nOldOffset) {
         HWND hWndBar = *reinterpret_cast<HWND*>(static_cast<char*>(pThis) + kOffRibbonBarHWnd);
         ::RedrawWindow(hWndBar, nullptr, nullptr, RDW_INVALIDATE | RDW_ERASE | RDW_FRAME);
     }

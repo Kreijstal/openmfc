@@ -13,9 +13,11 @@
                   "COleServerDoc::RetailTailStorage::" #member)
 static_assert(sizeof(COleServerDoc) == 0x298,
               "COleServerDoc size remains retail-sized");
-static_assert(offsetof(COleServerDoc, m_retailTail) == 0x230,
+static_assert(offsetof(COleServerDoc, m_retailTail) == 0x234,
               "COleServerDoc retail tail begins at +0x234");
+ASSERT_SERVERDOC_TAIL(m_inPlaceTransition, 0x234);
 ASSERT_SERVERDOC_TAIL(m_pInPlaceFrame, 0x250);
+ASSERT_SERVERDOC_TAIL(m_inPlaceState, 0x258);
 ASSERT_SERVERDOC_TAIL(m_pDocObjectServer, 0x268);
 ASSERT_SERVERDOC_TAIL(m_xPersistStorageVftable, 0x270);
 ASSERT_SERVERDOC_TAIL(m_xOleObject, 0x278);
@@ -1373,7 +1375,7 @@ extern "C" long MS_ABI impl__SetClientSite_XOleObject_CDocObjectServer__UEAAJPEA
     auto* server = static_cast<CDocObjectServer::XOleObject*>(part)->Server();
     auto* owner = server->m_pOwner;
     if (!owner) return E_UNEXPECTED;
-    const bool managed = owner->m_retailTail.m_ownedDocObjectServer() == server ||
+    const bool managed = owner->m_retailTail.m_ownedDocObjectServer == server ||
                          owner->m_retailTail.m_pDocObjectServer == server;
     auto& object = owner->m_retailTail.m_xOleObject;
     const HRESULT attached = object.SetClientSite(client);
@@ -1462,7 +1464,7 @@ extern "C" long MS_ABI impl__SetInPlaceSite_XOleDocumentView_CDocObjectServer__U
     if (pOwner == nullptr) return E_UNEXPECTED;   // deviation: retail would fault
     void* pServer = ServerFromPart(pThis, kOff_m_xOleDocumentView);
     IOleInPlaceSite*& pViewSite = Member<IOleInPlaceSite*>(pServer, kOff_m_pViewSite);
-    if (pOwner->m_retailTail.m_inPlaceTransition()) return pIPSite == pViewSite ? S_OK : E_UNEXPECTED;
+    if (pOwner->m_retailTail.m_inPlaceTransition) return pIPSite == pViewSite ? S_OK : E_UNEXPECTED;
     if (pOwner->m_retailTail.m_pInPlaceFrame)
         pOwner->m_retailTail.m_xOleInPlaceObject.InPlaceDeactivate();
     if (pIPSite) pIPSite->AddRef();

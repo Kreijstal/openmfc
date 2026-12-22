@@ -88,9 +88,7 @@ extern "C" int MS_ABI impl__AfxWinInit__YAHPEAUHINSTANCE____0PEA_WH_Z(
 extern "C" CWnd* MS_ABI impl__AfxGetMainWnd__YAPEAVCWnd__XZ() {
     return AfxGetMainWnd();
 }
-std::unordered_map<const CCommandLineInfo*, CommandLineInfoState> g_commandLineInfoStates;
 std::unordered_map<const CDocManager*, DocManagerState> g_docManagerStates;
-std::unordered_map<const CRecentFileList*, RecentFileListState> g_recentFileListStates;
 std::unordered_map<const CCmdTarget*, int> g_waitCursorDepth;
 static CRuntimeClass* AFXAPI _openmfc_gb_g_classCDocManager() { return &CObject::classCObject; }
 CRuntimeClass g_classCDocManager = {
@@ -102,27 +100,6 @@ CRuntimeClass g_classCDocManager = {
     nullptr,
     nullptr
 };
-int AppRecentIndexFromCommand(const AppRuntimeState& state, unsigned int idOrIndex) {
-    if (idOrIndex == 0) return -1;
-
-    if (state.maxRecent > 0) {
-        const auto maxRecent = static_cast<unsigned int>(state.maxRecent);
-        if (idOrIndex >= kDefaultRecentFileMenuFirstId) {
-            const unsigned int idx = idOrIndex - kDefaultRecentFileMenuFirstId;
-            if (idx < maxRecent) return static_cast<int>(idx);
-        }
-
-        if (idOrIndex <= maxRecent) {
-            return static_cast<int>(idOrIndex - 1);
-        }
-    }
-
-    if (idOrIndex <= static_cast<unsigned int>(state.recentEntries.size())) {
-        return static_cast<int>(idOrIndex);
-    }
-
-    return -1;
-}
 std::wstring WideValue(const wchar_t* value) {
     return value ? value : L"";
 }
@@ -132,9 +109,8 @@ std::wstring LowerWide(std::wstring value) {
     return value;
 }
 std::wstring GetAppRegistryRoot(CWinApp* app) {
-    AppRuntimeState& state = g_appRuntimeStates[app];
-    if (!state.registryRoot.empty()) return state.registryRoot;
-    if (app && app->m_pszRegistryKey && *app->m_pszRegistryKey) return app->m_pszRegistryKey;
+    if (app && app->m_pszRegistryKey && *app->m_pszRegistryKey)
+        return std::wstring(L"Software\\") + app->m_pszRegistryKey;
     if (app && app->m_pszAppName && *app->m_pszAppName) return std::wstring(L"Software\\") + app->m_pszAppName;
     return L"Software\\OpenMFC";
 }
@@ -235,15 +211,6 @@ const wchar_t* FindFileNamePart(const wchar_t* path) {
     }
     return name;
 }
-void AddRecentPath(std::vector<std::wstring>& entries, int maxEntries, const wchar_t* path) {
-    if (path == nullptr || *path == L'\0') return;
-    std::wstring value(path);
-    entries.erase(std::remove(entries.begin(), entries.end(), value), entries.end());
-    entries.insert(entries.begin(), std::move(value));
-    if (maxEntries >= 0 && static_cast<int>(entries.size()) > maxEntries) {
-        entries.resize(static_cast<size_t>(maxEntries));
-    }
-}
 std::vector<std::wstring> TokenizeCommandLine(const wchar_t* cmdLine) {
     std::vector<std::wstring> tokens;
     if (cmdLine == nullptr) return tokens;
@@ -268,36 +235,6 @@ std::vector<std::wstring> TokenizeCommandLine(const wchar_t* cmdLine) {
         while (*p == L' ' || *p == L'\t') ++p;
     }
     return tokens;
-}
-void ParseCommandFlag(CommandLineInfoState& state, const wchar_t* flag) {
-    if (flag == nullptr || *flag == L'\0') return;
-    std::wstring lower(flag);
-    std::transform(lower.begin(), lower.end(), lower.begin(),
-                   [](wchar_t ch) { return static_cast<wchar_t>(std::towlower(ch)); });
-
-    if (lower == L"n" || lower == L"new") {
-        state.shellCommand = kShellCommandFileNew;
-    } else if (lower == L"open") {
-        state.shellCommand = kShellCommandFileOpen;
-    } else if (lower == L"p" || lower == L"print") {
-        state.shellCommand = kShellCommandFilePrint;
-    } else if (lower == L"pt" || lower == L"printto") {
-        state.shellCommand = kShellCommandFilePrintTo;
-    } else if (lower == L"dde") {
-        state.shellCommand = kShellCommandFileDDE;
-    } else if (lower == L"register") {
-        state.shellCommand = kShellCommandAppRegister;
-    } else if (lower == L"unregister") {
-        state.shellCommand = kShellCommandAppUnregister;
-    }
-}
-void ParseNonFlagToken(CommandLineInfoState& state, const wchar_t* token) {
-    if (token == nullptr || *token == L'\0') return;
-    state.fileName = token;
-    state.hasFileName = true;
-    if (state.shellCommand == kShellCommandFileNothing || state.shellCommand == kShellCommandFileNew) {
-        state.shellCommand = kShellCommandFileOpen;
-    }
 }
 CDocument* OpenWithTemplates(const std::vector<CDocTemplate*>& templates, const wchar_t* path, int makeVisible) {
     for (CDocTemplate* tpl : templates) {

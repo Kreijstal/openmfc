@@ -1,4 +1,3 @@
-#include "detail/FramePosition.h"
 // CDataRecoveryHandler — OpenMFC implementation.
 // Sources: collections_strings.cpp, manual_small_stub_implementations.cpp (placeholders),
 // rewritten from the retail disassembly.
@@ -93,11 +92,8 @@
 // ---- m_lstAutosavesToDelete ----------------------------------------------------------
 // Retail drives it through the exported CStringList members (AddTail 0x2325f0, RemoveHead
 // 0x2326e0, RemoveAll 0x232300 -- which ~CStringList 0x232390 calls after restoring its
-// vftable, the two steps the retail destructor inlines).  OpenMFC's CStringList keeps
-// its contents in a side table keyed by `this` (core/collections/CStringList.cpp), so the
-// list is constructed and driven through OpenMFC's exported CStringList thunks.  The
-// destructor's inline `m_nCount != 0` test (+0x138) becomes FindIndex(0) != NULL, since
-// OpenMFC does not maintain the in-object count.
+// vftable, the two steps the retail destructor inlines).
+// The embedded list maintains the SDK head, tail and count at +0x128 through +0x138.
 //
 // ---- the doc/view objects -------------------------------------------------------------
 // CDocument and CWinApp objects handed to this class are client objects with MSVC-layout
@@ -110,6 +106,8 @@
 #define OPENMFC_APPCORE_IMPL
 
 #include "detail/CollectionsStringsSupport.h"
+#include "detail/RecoveryHandler.h"
+#include <memory>
 
 #include <cstdarg>
 #include <cstddef>
@@ -137,11 +135,8 @@ extern "C" void MS_ABI impl__AfxThrowInvalidArgException__YAXXZ();
 //   core/collections/CStringList.cpp : ctor / dtor / AddTail(const CString&) / RemoveHead / FindIndex
 extern "C" void* MS_ABI impl___0CStringList__QEAA__J_Z(CStringList* pThis, long long nBlockSize);
 extern "C" void MS_ABI impl___1CStringList__UEAA_XZ(CStringList* pThis);
-extern "C" void* MS_ABI impl__AddTail_CStringList__QEAAPEAU__POSITION__AEBV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL___Z(
-    CStringList* pThis, const CString& value);
-extern "C" void* MS_ABI impl__RemoveHead_CStringList__QEAA_AV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL__XZ(
+extern "C" void MS_ABI impl__RemoveHead_CStringList__QEAA_AV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL__XZ(
     CStringList* pThis, void* ret);
-extern "C" void* MS_ABI impl__FindIndex_CStringList__QEBAPEAU__POSITION____J_Z(const CStringList* pThis, long long nIndex);
 //   core/runtime/CObject.cpp : ?GetRuntimeClass@CObject@@UEBAPEAUCRuntimeClass@@XZ
 extern "C" CRuntimeClass* MS_ABI impl__GetRuntimeClass_CObject__UEBAPEAUCRuntimeClass__XZ(const void* pThis);
 //   detail/RegcoreSupport.cpp : ?AfxGetApp@@ (retail: AfxGetModuleState()->m_pCurrentWinApp, 0x133930 + 8)
@@ -728,12 +723,11 @@ extern "C" void* MS_ABI impl___0CDataRecoveryHandler__QEAA_KH_Z(void* pThis, DWO
 //   member destructors: m_strRestartIdentifier, m_strAutosavePath, m_lstAutosavesToDelete
 //   (vftable + RemoveAll 0x232300), then the maps in reverse order -- +0xe8 and +0xb0
 //   (RemoveAll 0x3ad28), +0x78 and +0x40 (RemoveAll 0x3a400), +0x08 (RemoveAll 0x3ac50).
-// The count test is FindIndex(0) != NULL here (see the file header).
 // Symbol: ??1CDataRecoveryHandler@@UEAA@XZ
 extern "C" void MS_ABI impl___1CDataRecoveryHandler__UEAA_XZ(void* pThis) {
     S_DRH* s = Self(pThis);
     s->vfptr = const_cast<void**>(g_DRH_Vtbl);
-    while (impl__FindIndex_CStringList__QEBAPEAU__POSITION____J_Z(List(s), 0) != nullptr) {
+    while (!List(s)->IsEmpty()) {
         RetStr strFile;
         impl__RemoveHead_CStringList__QEAA_AV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL__XZ(List(s), strFile.slot());
         ::DeleteFileW(strFile.get());
@@ -1176,7 +1170,7 @@ extern "C" int MS_ABI impl__DeleteAutosavedFile_CDataRecoveryHandler__UEAAHAEBV_
     void* pThis, const CString* strAutosavedFile) {
     S_DRH* s = Self(pThis);
     if (!strAutosavedFile->IsEmpty() && !::DeleteFileW(*strAutosavedFile)) {
-        impl__AddTail_CStringList__QEAAPEAU__POSITION__AEBV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL___Z(List(s), *strAutosavedFile);
+        List(s)->AddTail(*strAutosavedFile);
     }
     return TRUE;
 }
@@ -1604,4 +1598,33 @@ extern "C" CString* MS_ABI impl__GetNormalDocumentTitle_CDataRecoveryHandler__UE
     new (pRet) CString();
     LookupString<KeyKind::Ptr>(&const_cast<S_DRH*>(Self(pThis))->m_mapDocumentPtrToDocTitle, pDocument, *pRet);
     return pRet;
+}
+
+namespace openmfc::detail::recovery {
+CDataRecoveryHandler* Create(DWORD flags, int interval) {
+    // The deleting destructor in g_DRH_Vtbl pairs the allocation with free.
+    std::unique_ptr<void, decltype(&std::free)> memory(
+        impl___2_YAPEAX_K_Z(sizeof(S_DRH)), &std::free);
+    if (!memory) AfxThrowMemoryException();
+    impl___0CDataRecoveryHandler__QEAA_KH_Z(memory.get(), flags, interval);
+    auto destroy = [](void* p) { DR_ScalarDeletingDtor(p, 1); };
+    std::unique_ptr<void, decltype(destroy)> handler(memory.release(), destroy);
+    if (!VCall<BOOL>(handler.get(), 5)) return nullptr;
+    return static_cast<CDataRecoveryHandler*>(handler.release());
+}
+void SetRestartIdentifier(CDataRecoveryHandler* handler, const CString& identifier) {
+    VCall<void>(handler, 11, &identifier);
+}
+void SetSaveOnIdle(CDataRecoveryHandler* handler, BOOL value) {
+    VCall<void>(handler, 13, value);
+}
+BOOL SaveDocuments(CDataRecoveryHandler* handler) {
+    return VCall<BOOL>(handler, 16);
+}
+BOOL Restart(CDataRecoveryHandler* handler) {
+    if (!VCall<BOOL>(handler, 17)) return FALSE;
+    const auto reopened = VCall<BOOL>(handler, 25);
+    VCall<BOOL>(handler, 27);
+    return reopened;
+}
 }

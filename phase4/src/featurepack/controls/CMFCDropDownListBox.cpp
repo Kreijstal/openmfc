@@ -155,6 +155,9 @@ void TrackNativeDropDown(void* pThis, long long point, CWnd* pWndOwner) {
 }
 
 DropDownListBox::DropDownListBox() {
+    m_bDisableAnimation = TRUE;
+    m_bShowScrollBar = TRUE;
+    m_bAutoDestroy = FALSE;
     menu.CreatePopupMenu();
 }
 

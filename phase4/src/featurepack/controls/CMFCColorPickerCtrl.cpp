@@ -2,123 +2,48 @@
 // Sources: global_cmfccolorpickerctrl.cpp, manual_small_stub_implementations.cpp
 
 #include "detail/CMFCColorPickerCtrlSupport.h"
-#include "detail/ManualSmallStubImplementationsSupport.h"
+#include <cmath>
 
-// Retail (0x18002c1d0): guards the +0x140 cell count, measures the client
-// rect and fills the +0x138 CPtrArray with 256 grey-scale hexagon cells.  The
-// cell array is unmodeled.
-// Symbol: ?CreateHexGreyScaleBar@CMFCColorPickerCtrl@@IEAAXXZ
-extern "C" void MS_ABI impl__CreateHexGreyScaleBar_CMFCColorPickerCtrl__IEAAXXZ(
-    void* pThis)
-{
-    if (!pThis) return;
-    // TODO(clean-room): not transcribed -- needs the +0x138/+0x140 cell array
-    // and the geometry; not modeled.
+using namespace openmfc::detail::cmfccolorpickerctrl;
+
+extern "C" COLORREF MS_ABI impl__HLStoRGB_TWO_CDrawingManager__SAKNNN_Z(double, double, double);
+
+BEGIN_MESSAGE_MAP(CMFCColorPickerCtrl, CWnd)
+    ON_WM_LBUTTONDOWN()
+    ON_WM_LBUTTONUP()
+    ON_WM_LBUTTONDBLCLK()
+    ON_WM_MOUSEMOVE()
+    ON_WM_KEYDOWN()
+    ON_WM_SETFOCUS()
+    ON_WM_KILLFOCUS()
+    ON_WM_SIZE()
+    ON_WM_GETDLGCODE()
+    ON_WM_ERASEBKGND()
+    OPENMFC_MAP_ENTRY(WM_CANCELMODE, 0, 0, 0, AfxSig_v_v_v, &CMFCColorPickerCtrl::OnCancelMode)
+END_MESSAGE_MAP()
+
+CMFCColorPickerCtrl::~CMFCColorPickerCtrl() { ClearCells(); }
+
+BOOL CMFCColorPickerCtrl::Create(const wchar_t* caption, DWORD style, const RECT& rect, CWnd* parent, UINT id) {
+    return CButton::Create(caption, style, rect, parent, id);
 }
-// Retail (0x18002c630): guards the +0x140 cell count, measures the client
-// rect and fills the +0x138 CPtrArray with the colour hexagon cells.  The
-// cell array is unmodeled.
-// Symbol: ?CreateHexagon@CMFCColorPickerCtrl@@IEAAXXZ
-extern "C" void MS_ABI impl__CreateHexagon_CMFCColorPickerCtrl__IEAAXXZ(
-    void* pThis)
-{
-    if (!pThis) return;
-    // TODO(clean-room): not transcribed -- needs the +0x138/+0x140 cell array
-    // and the geometry; not modeled.
+BOOL CMFCColorPickerCtrl::PreCreateWindow(CREATESTRUCTW& create) {
+    create.style = (create.style & ~BS_TYPEMASK) | BS_OWNERDRAW;
+    return CWnd::PreCreateWindow(create);
 }
-// Retail (0x18002d0f0): draws the cursor on the picker DC (type-dependent
-// shape).  The drawing state is unmodeled.
-// Symbol: ?DrawCursor@CMFCColorPickerCtrl@@MEAAXPEAVCDC@@AEBVCRect@@@Z
-extern "C" void MS_ABI impl__DrawCursor_CMFCColorPickerCtrl__MEAAXPEAVCDC__AEBVCRect___Z(
-    void* pThis, CDC* /*pDC*/, const CRect& /*rect*/)
-{
-    if (!pThis) return;
-    // TODO(clean-room): not transcribed -- needs the +0xe8 type state and the
-    // geometry; not modeled.
+void CMFCColorPickerCtrl::PreSubclassWindow() {
+    CWnd::PreSubclassWindow();
+    if (m_hWnd) impl__ModifyStyle_CWnd__QEAAHKKI_Z(this, BS_TYPEMASK, BS_OWNERDRAW, 0);
 }
-// Retail (0x18002c8c0): draws the colour hexagon from the +0x138 cell array.
-// The cell array is unmodeled.
-// Symbol: ?DrawHex@CMFCColorPickerCtrl@@IEAAXPEAVCDC@@@Z
-extern "C" void MS_ABI impl__DrawHex_CMFCColorPickerCtrl__IEAAXPEAVCDC___Z(
-    void* pThis, CDC* /*pDC*/)
-{
-    if (!pThis) return;
-    // TODO(clean-room): not transcribed -- needs the +0x138 cell array; not
-    // modeled.
-}
-// Retail (0x18002dce0): draws the whole picker (luminance bar, hexagon,
-// cursor) into the DRAWITEMSTRUCT's DC.  The drawing state is unmodeled.
-// Symbol: ?DrawItem@CMFCColorPickerCtrl@@MEAAXPEAUtagDRAWITEMSTRUCT@@@Z
-extern "C" void MS_ABI impl__DrawItem_CMFCColorPickerCtrl__MEAAXPEAUtagDRAWITEMSTRUCT___Z(
-    void* pThis, DRAWITEMSTRUCT* /*lpDrawItemStruct*/)
-{
-    if (!pThis) return;
-    // TODO(clean-room): not transcribed -- needs the picker drawing state; not
-    // modeled.
-}
-// Retail (0x18002d000): draws the luminance bar from the +0xf0/+0xf8/+0x100
-// HLS state.  The drawing helpers are unmodeled.
-// Symbol: ?DrawLuminanceBar@CMFCColorPickerCtrl@@IEAAXPEAVCDC@@@Z
-extern "C" void MS_ABI impl__DrawLuminanceBar_CMFCColorPickerCtrl__IEAAXPEAVCDC___Z(
-    void* pThis, CDC* /*pDC*/)
-{
-    if (!pThis) return;
-    // TODO(clean-room): not transcribed -- needs the drawing helpers and the
-    // HLS state; not modeled.
-}
-// Retail (0x18002cd20): draws the color plane for the +0xe8 type.  The
-// drawing state is unmodeled.
-// Symbol: ?DrawPicker@CMFCColorPickerCtrl@@IEAAXPEAVCDC@@@Z
-extern "C" void MS_ABI impl__DrawPicker_CMFCColorPickerCtrl__IEAAXPEAVCDC___Z(
-    void* pThis, CDC* /*pDC*/)
-{
-    if (!pThis) return;
-    // TODO(clean-room): not transcribed -- needs the +0xe8 type state; not
-    // modeled.
-}
-// Retail (0x18002c190): returns the hexagon angle (0..6) for a client point.
-// The geometry is unmodeled.
-// Symbol: ?GetAngleFromPoint@CMFCColorPickerCtrl@@IEAAHHH@Z
-extern "C" int MS_ABI impl__GetAngleFromPoint_CMFCColorPickerCtrl__IEAAHHH_Z(
-    void* pThis, int /*x*/, int /*y*/)
-{
-    if (!pThis) return 0;
-    // TODO(clean-room): not transcribed -- needs the hexagon geometry; not
-    // modeled.
-    return 0;
-}
-// Retail (0x18002e360): measures the client rect and computes the cursor point
-// from the +0xe8 type and the HLS doubles.  The geometry is unmodeled, so the
-// retail empty-point terminal is returned.
-// Symbol: ?GetCursorPos@CMFCColorPickerCtrl@@IEAA?AVCPoint@@XZ
-extern "C" void MS_ABI impl__GetCursorPos_CMFCColorPickerCtrl__IEAA_AVCPoint__XZ(
-    CPoint* pRet, void* pThis)
-{
-    if (!pRet) return;
-    if (pThis) {
-        // TODO(clean-room): partially transcribed -- the +0xe8 type switch and
-        // the HLS geometry are not modeled; the retail failure terminal (0,0)
-        // is returned.
+BOOL CMFCColorPickerCtrl::OnChildNotify(UINT message, WPARAM wp, LPARAM lp, LRESULT* result) {
+    if (message == WM_DRAWITEM && lp) {
+        DrawItem(reinterpret_cast<DRAWITEMSTRUCT*>(lp));
+        if (result) *result = TRUE;
+        return TRUE;
     }
-    new (pRet) CPoint(0, 0);
+    return CWnd::OnChildNotify(message, wp, lp, result);
 }
-// Retail (0x18002e440): builds the cursor rect from GetCursorPos (types 2/4)
-// or the client rect (default).  The geometry is unmodeled, so the retail
-// empty-rect terminal is returned.
-// Symbol: ?GetCursorRect@CMFCColorPickerCtrl@@IEAA?AVCRect@@XZ
-extern "C" void MS_ABI impl__GetCursorRect_CMFCColorPickerCtrl__IEAA_AVCRect__XZ(
-    CRect* pRet, void* pThis)
-{
-    if (!pRet) return;
-    if (pThis) {
-        // TODO(clean-room): partially transcribed -- the +0xe8 type switch and
-        // the GetCursorPos geometry are not modeled; the retail failure
-        // terminal (0,0,0,0) is returned.
-    }
-    new (pRet) CRect(0, 0, 0, 0);
-}
-// Retail (0x18002d400): writes the three HLS doubles: *pH = +0x100 (H),
-// *pL = +0xf0 (L), *pS = +0xf8 (S).  Transcribed verbatim.
+
 // Symbol: ?GetHLS@CMFCColorPickerCtrl@@QEAAXPEAN00@Z
 extern "C" void MS_ABI impl__GetHLS_CMFCColorPickerCtrl__QEAAXPEAN00_Z(
     void* pThis, double* pH, double* pL, double* pS)
@@ -162,7 +87,7 @@ extern "C" void MS_ABI impl__SetHLS_CMFCColorPickerCtrl__QEAAXNNNH_Z(
     if (dH != -1.0) s->m_dH = dH;                             // 0x100
     if (dS != -1.0) s->m_dS = dS;                             // 0xf8
     if (dL != -1.0) s->m_dL = dL;                             // 0xf0
-    s->m_nColor = HlsToRgb_Cmfccolorpickerctrl(s->m_dH, s->m_dS, s->m_dL);        // retail L/S swap
+    s->m_nColor = impl__HLStoRGB_TWO_CDrawingManager__SAKNNN_Z(s->m_dH, s->m_dS, s->m_dL);        // retail L/S swap
     if (bRedraw != 0 && s->m_hWnd != nullptr) {
         ::InvalidateRect(s->m_hWnd, nullptr, TRUE);
         ::UpdateWindow(s->m_hWnd);
@@ -186,7 +111,12 @@ extern "C" void MS_ABI impl__SetType_CMFCColorPickerCtrl__QEAAXW4COLORTYPE_1__Z(
 {
     if (pThis == nullptr) return;
     CColorPicker* s = reinterpret_cast<CColorPicker*>(pThis);
-    s->m_nType = type;                                        // 0xe8
+    if (s->m_nType != type) {
+        s->ClearCells();
+        s->ClearBitmap();
+        s->m_nType = type;
+        if (s->m_hWnd) ::InvalidateRect(s->m_hWnd, nullptr, FALSE);
+    }
 }
 // SetPalette(CPalette* pPalette): stores the palette pointer at 0x118,
 // releases the previous embedded GDI object at 0x120 (CGdiObject::Detach +
@@ -197,13 +127,8 @@ extern "C" void MS_ABI impl__SetPalette_CMFCColorPickerCtrl__QEAAXPEAVCPalette__
 {
     if (pThis == nullptr) return;
     CColorPicker* s = reinterpret_cast<CColorPicker*>(pThis);
-    s->m_pPalette = pPalette;                                 // 0x118
-    if (s->m_hObject != nullptr) {                            // 0x128
-        // Retail: CGdiObject::Detach (0x1802a3f10) + DeleteObject.
-        HGDIOBJ h = s->m_hObject;
-        s->m_hObject = nullptr;
-        ::DeleteObject(h);
-    }
+    s->m_pPalette = static_cast<CPalette*>(pPalette);                                 // 0x118
+    s->ClearBitmap();
     if (s->m_hWnd != nullptr) {
         ::InvalidateRect(s->m_hWnd, nullptr, TRUE);
         ::UpdateWindow(s->m_hWnd);
@@ -307,91 +232,41 @@ extern "C" void MS_ABI impl__SelectCellHexagon_CMFCColorPickerCtrl__QEAAXEEE_Z(
 // capture, clamps the point into the client rect and updates the colour
 // according to the picker type (hexagon types 3/4 select a cell; type 1 moves
 // the luminance; type 2 moves the hue/saturation point, holding the current
-// hue with MK_CONTROL and the current luminance with MK_SHIFT), then notifies
+// hue with MK_CONTROL and the current saturation with MK_SHIFT), then notifies
 // the parent and repaints.  Transcribed from retail RVA 0x2d470.
 // Symbol: ?OnMouseMove@CMFCColorPickerCtrl@@IEAAXIVCPoint@@@Z
 extern "C" void MS_ABI impl__OnMouseMove_CMFCColorPickerCtrl__IEAAXIVCPoint___Z(
     void* pThis, unsigned int nFlags, POINT point)
 {
-    if (pThis == nullptr) return;
-    CColorPicker* s = reinterpret_cast<CColorPicker*>(pThis);
-    if (impl__FromHandle_CWnd__SAPEAV1_PEAUHWND_____Z(::GetCapture()) !=
-            reinterpret_cast<CWnd*>(pThis)) {
-        return;   // not the capture owner
+    auto* picker = static_cast<CColorPicker*>(pThis);
+    if (!picker || !picker->m_hWnd || ::GetCapture() != picker->m_hWnd) return;
+    RECT rect{};
+    if (!::GetClientRect(picker->m_hWnd, &rect) || !rect.right || !rect.bottom) return;
+    int x = point.x < 0 ? 0 : point.x > rect.right ? rect.right : point.x;
+    int y = point.y < 0 ? 0 : point.y > rect.bottom ? rect.bottom : point.y;
+    switch (picker->m_nType) {
+    case CMFCColorPickerCtrl::HEX:
+    case CMFCColorPickerCtrl::HEX_GREYSCALE:
+        if (!SelectCellHexagonImpl(picker, x, y)) return;
+        break;
+    case CMFCColorPickerCtrl::LUMINANCE:
+        picker->m_dL = impl__LumFromPoint_CMFCColorPickerCtrl__IEAANH_Z(pThis, y);
+        picker->m_nColor = HlsToRgb_Cmfccolorpickerctrl(picker->m_dH, picker->m_dL, picker->m_dS);
+        break;
+    case CMFCColorPickerCtrl::PICKER: {
+        POINT cursor = GetColorDotPoint(picker);
+        if (nFlags & MK_CONTROL) x = cursor.x;
+        if (nFlags & MK_SHIFT) y = cursor.y;
+        picker->m_dH = static_cast<double>(x) / rect.right;
+        picker->m_dS = 1.0 - static_cast<double>(y) / rect.bottom;
+        picker->m_nColor = HlsToRgb_Cmfccolorpickerctrl(picker->m_dH, picker->m_dL, picker->m_dS);
+        break;
     }
-    if (s->m_hWnd == nullptr) return;
-
-    RECT rc;
-    ::GetClientRect(s->m_hWnd, &rc);                          // 0x1802c7330
-
-    // Retail clamps the y coordinate to [rc.left, rc.right] and the x
-    // coordinate to [rc.top, rc.bottom] (the axes are transposed relative to
-    // the drawing space).
-    int xClamped = point.x, yClamped = point.y;
-    if (rc.top > xClamped) xClamped = rc.top;
-    if (xClamped > rc.bottom) xClamped = rc.bottom;
-    if (rc.left > yClamped) yClamped = rc.left;
-    if (yClamped > rc.right) yClamped = rc.right;
-
-    switch (s->m_nType) {
-    case 3:
-    case 4:
-        // Hexagon cell selection.
-        if (SelectCellHexagonImpl(s, yClamped, xClamped) != 0) {
-            ::InvalidateRect(s->m_hWnd, nullptr, TRUE);
-            impl__NotifyParent_CMFCColorPickerCtrl__IEAAXXZ(pThis);
-            ::UpdateWindow(s->m_hWnd);
-        }
-        return;
-    case 1:
-        // Luminance: the vertical position maps to L via LumFromPoint.
-        s->m_dL = impl__LumFromPoint_CMFCColorPickerCtrl__IEAANH_Z(pThis, xClamped);
-        s->m_nColor = HlsToRgb_Cmfccolorpickerctrl(s->m_dH, s->m_dL, s->m_dS);
-        {
-            RECT rcBar = GetLumBarRect(s);
-            ::InflateRect(&rcBar, 1, 1);                      // 0x1802c72e8
-            ::InvalidateRect(s->m_hWnd, &rcBar, TRUE);
-            POINT pt = GetColorDotPoint(s);
-            RECT rPt = { pt.x, pt.y, 0, 0 };   // retail passes the raw POINT
-            ::InvalidateRect(s->m_hWnd, &rPt, TRUE);
-        }
-        impl__NotifyParent_CMFCColorPickerCtrl__IEAAXXZ(pThis);
-        ::UpdateWindow(s->m_hWnd);
-        return;
-    case 2:
-        // Hue/saturation plane: x sets S, y sets H; MK_CONTROL/MK_SHIFT keep
-        // the current hue/luminance-position values respectively.
-        if ((nFlags & MK_CONTROL) != 0) {
-            POINT pt = GetColorDotPoint(s);
-            yClamped = pt.x;
-        }
-        if ((nFlags & MK_SHIFT) != 0) {
-            POINT pt = GetColorDotPoint(s);
-            xClamped = pt.y;
-        }
-        s->m_dH = static_cast<double>(yClamped) /
-                  static_cast<double>(rc.right - rc.left);
-        s->m_dS = 1.0 - static_cast<double>(xClamped) /
-                        static_cast<double>(rc.bottom - rc.top);
-        s->m_nColor = HlsToRgb_Cmfccolorpickerctrl(s->m_dH, s->m_dL, s->m_dS);
-        {
-            RECT rcBar = GetLumBarRect(s);
-            ::InflateRect(&rcBar, 1, 1);
-            ::InvalidateRect(s->m_hWnd, &rcBar, TRUE);
-            POINT pt = GetColorDotPoint(s);
-            RECT rPt = { pt.x, pt.y, 0, 0 };
-            ::InvalidateRect(s->m_hWnd, &rPt, TRUE);
-        }
-        impl__NotifyParent_CMFCColorPickerCtrl__IEAAXXZ(pThis);
-        ::UpdateWindow(s->m_hWnd);
-        return;
-    default:
-        // Unhandled types still notify the parent and repaint (retail RVA
-        // 0x2d658).
-        impl__NotifyParent_CMFCColorPickerCtrl__IEAAXXZ(pThis);
-        ::UpdateWindow(s->m_hWnd);
-        return;
     }
+    HWND hwnd = picker->m_hWnd;
+    ::InvalidateRect(hwnd, nullptr, FALSE);
+    impl__NotifyParent_CMFCColorPickerCtrl__IEAAXXZ(pThis);
+    if (::IsWindow(hwnd)) ::UpdateWindow(hwnd);
 }
 // OnLButtonDown(UINT, CPoint): captures the mouse, focuses the control and
 // forwards to OnMouseMove.  Transcribed from retail RVA 0x2d420 (the
@@ -512,12 +387,12 @@ extern "C" void MS_ABI impl__OnKeyDown_CMFCColorPickerCtrl__IEAAXIII_Z(
 
     if (s->m_nType == 3 || s->m_nType == 4) {
         // Locate the currently selected cell (the one whose colour is m_nColor).
-        const int n = s->m_nCells;
+        const int n = static_cast<int>(s->m_arCells.GetCount());
         int idx = -1;
         ColorCell* cell = nullptr;
-        if (s->m_pCells != nullptr) {
+        if (s->m_arCells.GetData() != nullptr) {
             for (int i = 0; i < n; i++) {
-                ColorCell* c = reinterpret_cast<ColorCell*>(s->m_pCells[i]);
+                ColorCell* c = static_cast<ColorCell*>(s->m_arCells.GetData()[i]);
                 if (c != nullptr && c->color == s->m_nColor) {
                     idx = i;
                     cell = c;
@@ -597,7 +472,7 @@ extern "C" void MS_ABI impl__OnKeyDown_CMFCColorPickerCtrl__IEAAXIII_Z(
             (void)impl__Default_CWnd__IEAA_JXZ(reinterpret_cast<CWnd*>(pThis));
             return;
         }
-        ColorCell* cell2 = reinterpret_cast<ColorCell*>(s->m_pCells[ni]);
+        ColorCell* cell2 = static_cast<ColorCell*>(s->m_arCells.GetData()[ni]);
         if (cell2 != nullptr) {
             impl__SetColor_CMFCColorPickerCtrl__QEAAXK_Z(pThis, cell2->color);
             if (s->m_hWnd != nullptr) {
@@ -677,11 +552,8 @@ extern "C" void MS_ABI impl__OnSize_CMFCColorPickerCtrl__IEAAXIHH_Z(
     if (pThis == nullptr) return;
     CColorPicker* s = reinterpret_cast<CColorPicker*>(pThis);
     (void)impl__Default_CWnd__IEAA_JXZ(reinterpret_cast<CWnd*>(pThis));
-    if (s->m_hObject != nullptr) {
-        HGDIOBJ h = s->m_hObject;
-        s->m_hObject = nullptr;
-        ::DeleteObject(h);                                    // 0x1802c6278
-    }
+    s->ClearCells();
+    s->ClearBitmap();
     if (s->m_hWnd != nullptr) {
         ::InvalidateRect(s->m_hWnd, nullptr, TRUE);
         ::UpdateWindow(s->m_hWnd);
@@ -712,35 +584,100 @@ extern "C" int MS_ABI impl__OnEraseBkgnd_CMFCColorPickerCtrl__IEAAHPEAVCDC___Z(
 {
     return 1;
 }
-// PreCreateWindow(CREATESTRUCTW& cs): adjusts the window style (clear bit 0,
-// set bits 1 and 3 -- WS_CHILD | WS_TABSTOP) and runs the CWnd base.
-// Transcribed from retail RVA 0x2dcb0.
-// Symbol: ?PreCreateWindow@CMFCColorPickerCtrl@@MEAAHAEAUtagCREATESTRUCTW@@@Z
-extern "C" int MS_ABI impl__PreCreateWindow_CMFCColorPickerCtrl__MEAAHAEAUtagCREATESTRUCTW___Z(
-    void* pThis, CREATESTRUCTW& cs)
-{
-    if (pThis == nullptr) return 0;
-    cs.style = (cs.style & ~1u) | 0xau;
-    return impl__PreCreateWindow_CWnd__UEAAHAEAUtagCREATESTRUCTW___Z(
-        reinterpret_cast<CWnd*>(pThis), cs);
+
+void CMFCColorPickerCtrl::OnMouseMove(UINT flags, CPoint point) {
+    impl__OnMouseMove_CMFCColorPickerCtrl__IEAAXIVCPoint___Z(this, flags, point);
 }
-// PreSubclassWindow(): applies CWnd::ModifyStyle(1, 0xb, 0).  Transcribed from
-// retail RVA 0x2dcd0 (tail-call to ?ModifyStyle@CWnd, 0x1802a96f0).
-// Symbol: ?PreSubclassWindow@CMFCColorPickerCtrl@@MEAAXXZ
-extern "C" void MS_ABI impl__PreSubclassWindow_CMFCColorPickerCtrl__MEAAXXZ(
-    void* pThis)
-{
-    if (pThis == nullptr) return;
-    (void)impl__ModifyStyle_CWnd__QEAAHKKI_Z(
-        reinterpret_cast<CWnd*>(pThis), 1, 0xb, 0);
+void CMFCColorPickerCtrl::OnLButtonDown(UINT flags, CPoint point) {
+    impl__OnLButtonDown_CMFCColorPickerCtrl__IEAAXIVCPoint___Z(this, flags, point);
+}
+void CMFCColorPickerCtrl::OnLButtonUp(UINT flags, CPoint point) {
+    impl__OnLButtonUp_CMFCColorPickerCtrl__IEAAXIVCPoint___Z(this, flags, point);
+}
+void CMFCColorPickerCtrl::OnLButtonDblClk(UINT flags, CPoint point) {
+    impl__OnLButtonDblClk_CMFCColorPickerCtrl__IEAAXIVCPoint___Z(this, flags, point);
+}
+void CMFCColorPickerCtrl::OnSize(UINT type, int cx, int cy) {
+    impl__OnSize_CMFCColorPickerCtrl__IEAAXIHH_Z(this, type, cx, cy);
+}
+void CMFCColorPickerCtrl::OnKeyDown(UINT key, UINT count, UINT flags) {
+    impl__OnKeyDown_CMFCColorPickerCtrl__IEAAXIII_Z(this, key, count, flags);
+}
+void CMFCColorPickerCtrl::OnKillFocus(CWnd* next) {
+    impl__OnKillFocus_CMFCColorPickerCtrl__IEAAXPEAVCWnd___Z(this, next);
+}
+void CMFCColorPickerCtrl::OnSetFocus(CWnd* old) {
+    impl__OnSetFocus_CMFCColorPickerCtrl__IEAAXPEAVCWnd___Z(this, old);
+}
+void CMFCColorPickerCtrl::OnCancelMode() {
+    impl__OnCancelMode_CMFCColorPickerCtrl__IEAAXXZ(this);
+}
+
+// SDK export adapters
+// Symbol: ??0CMFCColorPickerCtrl@@QEAA@XZ
+extern "C" CMFCColorPickerCtrl* MS_ABI impl___0CMFCColorPickerCtrl__QEAA_XZ(CMFCColorPickerCtrl* self) {
+    return new (self) CMFCColorPickerCtrl();
 }
 // Symbol: ??1CMFCColorPickerCtrl@@UEAA@XZ
-extern "C" void MS_ABI impl___1CMFCColorPickerCtrl__UEAA_XZ(void* pThis) {
-    if (pThis != nullptr) {
-        // No owned resources are modelled for this opaque helper class.
-    }
+extern "C" void MS_ABI impl___1CMFCColorPickerCtrl__UEAA_XZ(CMFCColorPickerCtrl* self) {
+    self->CMFCColorPickerCtrl::~CMFCColorPickerCtrl();
 }
-// Symbol: ??0CMFCColorPickerCtrl@@QEAA@XZ
-extern "C" void* MS_ABI impl___0CMFCColorPickerCtrl__QEAA_XZ(void* pThis) {
-    return pThis;
+// Symbol: ?CreateHexGreyScaleBar@CMFCColorPickerCtrl@@IEAAXXZ
+extern "C" void MS_ABI impl__CreateHexGreyScaleBar_CMFCColorPickerCtrl__IEAAXXZ(CMFCColorPickerCtrl* self) {
+    self->CMFCColorPickerCtrl::CreateHexGreyScaleBar();
+}
+// Symbol: ?CreateHexagon@CMFCColorPickerCtrl@@IEAAXXZ
+extern "C" void MS_ABI impl__CreateHexagon_CMFCColorPickerCtrl__IEAAXXZ(CMFCColorPickerCtrl* self) {
+    self->CMFCColorPickerCtrl::CreateHexagon();
+}
+// Symbol: ?DrawCursor@CMFCColorPickerCtrl@@MEAAXPEAVCDC@@AEBVCRect@@@Z
+extern "C" void MS_ABI impl__DrawCursor_CMFCColorPickerCtrl__MEAAXPEAVCDC__AEBVCRect___Z(
+    CMFCColorPickerCtrl* self, CDC* dc, const CRect& rect) {
+    self->CMFCColorPickerCtrl::DrawCursor(dc, rect);
+}
+// Symbol: ?DrawPicker@CMFCColorPickerCtrl@@IEAAXPEAVCDC@@@Z
+extern "C" void MS_ABI impl__DrawPicker_CMFCColorPickerCtrl__IEAAXPEAVCDC___Z(
+    CMFCColorPickerCtrl* self, CDC* dc) {
+    self->CMFCColorPickerCtrl::DrawPicker(dc);
+}
+// Symbol: ?DrawHex@CMFCColorPickerCtrl@@IEAAXPEAVCDC@@@Z
+extern "C" void MS_ABI impl__DrawHex_CMFCColorPickerCtrl__IEAAXPEAVCDC___Z(
+    CMFCColorPickerCtrl* self, CDC* dc) {
+    self->CMFCColorPickerCtrl::DrawHex(dc);
+}
+// Symbol: ?DrawLuminanceBar@CMFCColorPickerCtrl@@IEAAXPEAVCDC@@@Z
+extern "C" void MS_ABI impl__DrawLuminanceBar_CMFCColorPickerCtrl__IEAAXPEAVCDC___Z(
+    CMFCColorPickerCtrl* self, CDC* dc) {
+    self->CMFCColorPickerCtrl::DrawLuminanceBar(dc);
+}
+// Symbol: ?DrawItem@CMFCColorPickerCtrl@@MEAAXPEAUtagDRAWITEMSTRUCT@@@Z
+extern "C" void MS_ABI impl__DrawItem_CMFCColorPickerCtrl__MEAAXPEAUtagDRAWITEMSTRUCT___Z(
+    CMFCColorPickerCtrl* self, DRAWITEMSTRUCT* item) {
+    self->CMFCColorPickerCtrl::DrawItem(item);
+}
+// Symbol: ?GetAngleFromPoint@CMFCColorPickerCtrl@@IEAAHHH@Z
+extern "C" int MS_ABI impl__GetAngleFromPoint_CMFCColorPickerCtrl__IEAAHHH_Z(
+    CMFCColorPickerCtrl* self, int x, int y) {
+    return static_cast<int>(std::atan2(static_cast<double>(y), x) * 180.0 / 3.14159265358979323846);
+}
+// Symbol: ?GetCursorPos@CMFCColorPickerCtrl@@IEAA?AVCPoint@@XZ
+extern "C" CPoint* MS_ABI impl__GetCursorPos_CMFCColorPickerCtrl__IEAA_AVCPoint__XZ(
+    CMFCColorPickerCtrl* self, CPoint* out) {
+    if (out) *out = CPoint(GetColorDotPoint(self));
+    return out;
+}
+// Symbol: ?GetCursorRect@CMFCColorPickerCtrl@@IEAA?AVCRect@@XZ
+extern "C" CRect* MS_ABI impl__GetCursorRect_CMFCColorPickerCtrl__IEAA_AVCRect__XZ(
+    CMFCColorPickerCtrl* self, CRect* out) {
+    if (out) *out = CRect(GetLumBarRect(self));
+    return out;
+}
+// Symbol: ?PreCreateWindow@CMFCColorPickerCtrl@@MEAAHAEAUtagCREATESTRUCTW@@@Z
+extern "C" BOOL MS_ABI impl__PreCreateWindow_CMFCColorPickerCtrl__MEAAHAEAUtagCREATESTRUCTW___Z(
+    CMFCColorPickerCtrl* self, CREATESTRUCTW& create) {
+    return self->CMFCColorPickerCtrl::PreCreateWindow(create);
+}
+// Symbol: ?PreSubclassWindow@CMFCColorPickerCtrl@@MEAAXXZ
+extern "C" void MS_ABI impl__PreSubclassWindow_CMFCColorPickerCtrl__MEAAXXZ(CMFCColorPickerCtrl* self) {
+    self->CMFCColorPickerCtrl::PreSubclassWindow();
 }

@@ -1,24 +1,18 @@
-// COleControlContainer — OpenMFC implementation.
-// Sources: ole_olectors_exports.cpp, olecore.cpp
-//
-// Retail layout is declared in afxole.h. Lists contain owning 24-byte
-// COleControlSiteOrWnd records; cached ambient and activation state is in the
-// container, shared with the site and occurrence-manager implementations.
-
+// ActiveX container and mixed dialog control order.
 #define OPENMFC_APPCORE_IMPL
 
 #include "detail/OlecoreSupport.h"
-#include "detail/OleDialogAbi.h"
-extern "C" AFX_MODULE_STATE* MS_ABI impl__AfxGetModuleState__YAPEAVAFX_MODULE_STATE__XZ();
+#include "detail/RegcoreSupport.h"
+#include "detail/OleSiteParts.h"
+#include "detail/InterfaceMapsSupport.h"
 
 #include "openmfc/afxole.h"
 #include "openmfc/afxmfc.h"
 
 #include <cstddef>
 #include <cstdlib>
+#include <vector>
 #include <olectl.h>
-extern void* const g_retailVft_ContainerOleIPFrame[];
-extern void* const g_retailVft_ContainerOleContainer[];
 
 #ifdef __GNUC__
   #define MS_ABI __attribute__((ms_abi))
@@ -53,7 +47,6 @@ extern "C" void MS_ABI impl__GetProperty_COleControlSite__UEBAXJGPEAX_Z(
     COleControlSite* pThis, long dispid, unsigned short vtProp, void* pvProp);
 extern "C" int MS_ABI impl__SafeSetProperty_COleControlSite__UEAAHJGZZ(
     COleControlSite* pThis, long dispid, unsigned short vtProp, ...);
-extern "C" long MS_ABI impl__CreateControl_COleControlSite__QEAAJPEAVCWnd__AEBVCControlCreationInfo__KPEBUtagPOINT__PEBUtagSIZE__I_Z(COleControlSite*,CWnd*,const CControlCreationInfo&,DWORD,const POINT*,const SIZE*,UINT);
 extern "C" long MS_ABI impl__CreateControl_COleControlSite__UEAAJPEAVCWnd__AEBU_GUID__PEB_WKAEBUtagRECT__IPEAVCFile__HPEA_W_Z(
     COleControlSite* pThis, CWnd* pWndCtrl, const _GUID* pClsid, const wchar_t* lpszWindowName,
     unsigned long dwStyle, const RECT* prect, unsigned int nID, CFile* pPersist,
@@ -88,8 +81,12 @@ extern "C" int MS_ABI impl__CreateControlCommon_COleControlContainer__QEAAHPEAVC
     unsigned int nID, CFile* pPersist, int bStorage, wchar_t* bstrLicKey,
     COleControlSite** ppSite);
 
-namespace openmfc { namespace detail { namespace olecore {
-} } }
+static_assert(sizeof(COleControlContainer) == 0xf8);
+static_assert(offsetof(COleControlContainer, m_siteMap) == 0x48);
+static_assert(offsetof(COleControlContainer, m_listSitesOrWnds) == 0x80);
+static_assert(offsetof(COleControlContainer, m_pOleFont) == 0xc0);
+static_assert(offsetof(COleControlContainer, m_pSiteFocus) == 0xd8);
+static_assert(offsetof(COleControlContainer, m_xOleIPFrame) == 0xe8);
 
 namespace {
 
@@ -172,8 +169,6 @@ HWND ContainerHwnd(const COleControlContainer* pThis) {
     return (pThis && pThis->m_pWnd) ? pThis->m_pWnd->m_hWnd : nullptr;
 }
 
-// Walks m_listSitesOrWnds.  Retail walks m_listSitesOrWnds and takes entry->pSite
-// (+0x08) of each element, skipping the elements that carry only a window.
 template <class F>
 void ForEachSite(const COleControlContainer* pThis, F fn) {
     if (!pThis) {
@@ -181,17 +176,14 @@ void ForEachSite(const COleControlContainer* pThis, F fn) {
     }
     CPtrList::POSITION pos = pThis->m_listSitesOrWnds.GetHeadPosition();
     while (pos != CPtrList::POSITION(nullptr)) {
-        auto* record=static_cast<COleControlSiteOrWnd*>(pThis->m_listSitesOrWnds.GetNext(pos));
-        COleControlSite* pSite=record?record->m_pSite:nullptr;
+        auto* entry = static_cast<COleControlSiteOrWnd*>(pThis->m_listSitesOrWnds.GetNext(pos));
+        COleControlSite* pSite = entry ? entry->m_pSite : nullptr;
         if (pSite) {
             fn(pSite);
         }
     }
 }
 
-// Retail keeps the control's OLEMISC_* word cached in the site at +0xb0.
-// OpenMFC's site has no such member (see the map in core/ole/COleControlSite.cpp),
-// so it is queried from IOleObject on demand.
 DWORD SiteMiscStatusOf(COleControlSite* pSite) {
     DWORD dwMisc = 0;
     if (pSite && pSite->m_lpObject) {
@@ -220,74 +212,72 @@ COleControlSite* GetOccContainerUIActiveSite(const COleControlContainer* pCont) 
 } } }
 
 // Symbol: ??0COleControlContainer@@QEAA@PEAVCWnd@@@Z
-// COleControlContainer::COleControlContainer(CWnd* pWnd)
-extern "C" void* MS_ABI impl___0COleControlContainer__QEAA_PEAVCWnd___Z(COleControlContainer* pThis, CWnd* pWnd) {
-    return new(pThis) COleControlContainer(pWnd);
+namespace { void InitializeOleControlContainerInterfaces(COleControlContainer* self); }
+
+extern "C" COleControlContainer* MS_ABI impl___0COleControlContainer__QEAA_PEAVCWnd___Z(
+    COleControlContainer* self, CWnd* host) {
+    return self ? ::new(self) COleControlContainer(host) : nullptr;
 }
-COleControlContainer::COleControlContainer(CWnd* pWnd)
-    : m_pWnd(pWnd), m_crBack(COLORREF(-1)), m_crFore(COLORREF(-1)),
-      m_pOleFont(nullptr), m_pSiteUIActive(nullptr), m_pSiteCapture(nullptr),
-      m_pSiteFocus(nullptr), m_nWindowlessControls(0) {
-    // Retail constructor 0x235300.
-    openmfc::ole_dialog_abi::Install(this, g_retailVft_COleControlContainer);
-    m_xOleIPFrame = g_retailVft_ContainerOleIPFrame;
-    m_xOleContainer = g_retailVft_ContainerOleContainer;
+
+COleControlContainer::COleControlContainer(CWnd* host) : m_pWnd(host) {
+    InitializeOleControlContainerInterfaces(this);
 }
+
 COleControlContainer::~COleControlContainer() {
-    openmfc::ole_dialog_abi::Install(this,g_retailVft_COleControlContainer);
-    // Retail 0x235440 deletes independent controls before data-source dependents.
-    auto pos=m_listSitesOrWnds.GetHeadPosition();
-    while(pos!=nullptr) {
-        auto current=pos;
-        auto* record=static_cast<COleControlSiteOrWnd*>(m_listSitesOrWnds.GetNext(pos));
-        if(record && record->m_pSite && !record->m_pSite->m_pDataSourceControl) {
-            m_listSitesOrWnds.RemoveAt(current);delete record;
-        }
+    while (!m_listSitesOrWnds.IsEmpty()) {
+        auto* entry = static_cast<COleControlSiteOrWnd*>(m_listSitesOrWnds.RemoveHead());
+        if (!entry) continue;
+        delete entry->m_pSite;
+        delete entry;
     }
-    while(!m_listSitesOrWnds.IsEmpty())delete static_cast<COleControlSiteOrWnd*>(m_listSitesOrWnds.RemoveHead());
-    m_siteMap.RemoveAll();
-    if(m_pOleFont)m_pOleFont->Release();
+    if (m_pOleFont) m_pOleFont->Release();
+    if (m_pWnd && m_pWnd->m_pCtrlCont == this) m_pWnd->m_pCtrlCont = nullptr;
 }
-COleControlSite* COleControlContainer::CreateSite(COleControlContainer* pCtrlCont) {
-    return new COleControlSite(pCtrlCont);
+
+COleControlSite* COleControlContainer::CreateSite(COleControlContainer* owner) {
+    auto* site = new COleControlSite(owner ? owner : this);
+    m_listSitesOrWnds.AddTail(new COleControlSiteOrWnd{nullptr, site, FALSE});
+    return site;
 }
-BOOL COleControlContainer::DeleteSite(COleControlSite* pSite) {
+
+BOOL COleControlContainer::DeleteSite(COleControlSite* site) {
+    if (!site) return FALSE;
     auto pos = m_listSitesOrWnds.GetHeadPosition();
     while (pos != nullptr) {
-        auto current = pos;
+        auto here = pos;
         auto* entry = static_cast<COleControlSiteOrWnd*>(m_listSitesOrWnds.GetNext(pos));
-        if (entry && entry->m_pSite == pSite) {
-            m_listSitesOrWnds.RemoveAt(current);
-            m_siteMap.RemoveKey(pSite->m_hWnd);
+        if (entry && entry->m_pSite == site) {
+            m_listSitesOrWnds.RemoveAt(here);
             delete entry;
+            delete site;
             return TRUE;
         }
     }
     return FALSE;
 }
 
-COleControlSite* COleControlContainer::FindItem(UINT nID) const {
-    auto pos=m_listSitesOrWnds.GetHeadPosition();
-    while(pos!=nullptr) {
-        auto* record=static_cast<COleControlSiteOrWnd*>(m_listSitesOrWnds.GetNext(pos));
-        if(record->m_pSite && openmfc::ole_dialog_abi::Call<38,int>(record->m_pSite)==static_cast<int>(nID))return record->m_pSite;
+COleControlSite* COleControlContainer::FindItem(UINT id) const {
+    auto pos = m_listSitesOrWnds.GetHeadPosition();
+    while (pos != nullptr) {
+        auto* entry = static_cast<COleControlSiteOrWnd*>(m_listSitesOrWnds.GetNext(pos));
+        if (entry && entry->m_pSite && static_cast<UINT>(entry->m_pSite->GetDlgCtrlID()) == id)
+            return entry->m_pSite;
     }
-    return nullptr; // retail 0x235a90
+    return nullptr;
 }
 
-// Symbol: ?AttachControlSite@COleControlContainer@@QEAAXPEAVCWnd@@I@Z
-// Retail mfc140u RVA 0x2aa400.
 extern "C" void MS_ABI impl__AttachControlSite_COleControlContainer__QEAAXPEAVCWnd__I_Z(
     COleControlContainer* pThis, CWnd* pWnd, unsigned int nIDC) {
-    // Retail 0x2a8310. COleControlSite now installs all 54 retail slots.
-    COleControlSite* site=nIDC ? openmfc::ole_dialog_abi::Call<23,COleControlSite*>(pThis,nIDC)
-        : static_cast<COleControlSite*>(pThis->m_siteMap.GetValueAt(pWnd->m_hWnd));
-    if(!site)return;
-    auto* state=site;
-    if(state->m_pWndCtrl && state->m_pWndCtrl->m_pCtrlSite==site)
-        state->m_pWndCtrl->m_pCtrlSite=nullptr;
-    pWnd->m_pCtrlSite=site;
-    state->m_pWndCtrl=pWnd;
+    if (!pThis || !pWnd) return;
+    auto* site = nIDC ? pThis->FindItem(nIDC)
+                      : static_cast<COleControlSite*>(pThis->m_siteMap.GetValueAt(pWnd->m_hWnd));
+    if (!site) return;
+    if (site->m_pWndCtrl && site->m_pWndCtrl->m_pCtrlSite == site)
+        site->m_pWndCtrl->m_pCtrlSite = nullptr;
+    if (pWnd->m_pCtrlSite && pWnd->m_pCtrlSite->m_pWndCtrl == pWnd)
+        pWnd->m_pCtrlSite->m_pWndCtrl = nullptr;
+    site->m_pWndCtrl = pWnd;
+    pWnd->m_pCtrlSite = site;
 }
 
 // Symbol: ?BroadcastAmbientPropertyChange@COleControlContainer@@UEAAXJ@Z
@@ -317,13 +307,23 @@ extern "C" void MS_ABI impl__BroadcastAmbientPropertyChange_COleControlContainer
 }
 
 // Symbol: ?CheckDlgButton@COleControlContainer@@UEAAXHI@Z
-// Retail mfc140u RVA 0x2360f0.
 extern "C" void MS_ABI impl__CheckDlgButton_COleControlContainer__UEAAXHI_Z(
     COleControlContainer* pThis, int nIDButton, unsigned int nCheck) {
-    auto* window=openmfc::ole_dialog_abi::Call<31,CWnd*>(pThis,nIDButton);
-    if(!window)return;
-    if(window->m_pCtrlSite)openmfc::ole_dialog_abi::Call<31,BOOL>(window->m_pCtrlSite,DISPID_VALUE,static_cast<VARTYPE>(VT_I4),static_cast<long>(nCheck));
-    else ::SendMessageW(window->m_hWnd,BM_SETCHECK,nCheck,0); // 0x2360f0
+    if (!pThis) {
+        return;
+    }
+    HWND hWnd = nullptr;
+    impl__GetDlgItem_COleControlContainer__UEBAXHPEAPEAUHWND_____Z(pThis, nIDButton, &hWnd);
+    if (!hWnd) {
+        return;
+    }
+    COleControlSite* pSite = pThis->FindItem(static_cast<UINT>(nIDButton));
+    if (pSite) {
+        impl__SafeSetProperty_COleControlSite__UEAAHJGZZ(
+            pSite, DISPID_VALUE, VT_I4, static_cast<long>(nCheck));
+        return;
+    }
+    ::SendMessageW(hWnd, BM_SETCHECK, static_cast<WPARAM>(nCheck), 0);
 }
 
 // Symbol: ?CheckRadioButton@COleControlContainer@@UEAAXHHH@Z
@@ -338,7 +338,8 @@ extern "C" void MS_ABI impl__CheckRadioButton_COleControlContainer__UEAAXHHH_Z(
         return;
     }
     for (int nID = nIDFirstButton; nID <= nIDLastButton; ++nID) {
-        openmfc::ole_dialog_abi::Call<28,void>(pThis,nID,static_cast<unsigned int>(nID == nIDCheckButton));
+        impl__CheckDlgButton_COleControlContainer__UEAAXHI_Z(
+            pThis, nID, static_cast<unsigned int>(nID == nIDCheckButton));
     }
 }
 
@@ -401,31 +402,36 @@ extern "C" int MS_ABI impl__CreateControl_COleControlContainer__QEAAHPEAVCWnd__A
         nullptr, 0, nullptr, nullptr);
 }
 
-// Symbol: ?CreateControlCommon@COleControlContainer@@QEAAHPEAVCWnd@@AEBU_GUID@@AEBVCControlCreationInfo@@PEB_WKPEBUtagPOINT@@PEBUtagSIZE@@IPEAVCFile@@HPEA_WPEAPEAVCOleControlSite@@@Z
-// Retail mfc140u RVA 0x235780.
 extern "C" int MS_ABI impl__CreateControlCommon_COleControlContainer__QEAAHPEAVCWnd__AEBU_GUID__AEBVCControlCreationInfo__PEB_WKPEBUtagPOINT__PEBUtagSIZE__IPEAVCFile__HPEA_WPEAPEAVCOleControlSite___Z(
     COleControlContainer* pThis, CWnd* pWndCtrl, const GUID* pClsid, const void* pInfo,
     const wchar_t* lpszWindowName, unsigned long dwStyle, const POINT* ppt, const SIZE* psize,
     unsigned int nID, CFile* pPersist, int bStorage, wchar_t* bstrLicKey,
     COleControlSite** ppSite) {
-    COleControlSite* site=nullptr;
-    BOOL supplied=openmfc::ole_dialog_abi::Call<88,BOOL>(pThis->m_pWnd,pThis,&site,nID,pClsid);
-    if(supplied && !site) {
-        auto* module=reinterpret_cast<BYTE*>(impl__AfxGetModuleState__YAPEAVAFX_MODULE_STATE__XZ());
-        void* manager=*reinterpret_cast<void**>(module+0xa0);
-        if(!manager)AfxThrowInvalidArgException();
-        site=openmfc::ole_dialog_abi::Call<3,COleControlSite*>(manager,pThis,pInfo);
+    if (ppSite) *ppSite = nullptr;
+    if (!pThis || !pThis->m_pWnd || !pClsid || !pInfo) return FALSE;
+    COleControlSite* site = nullptr;
+    if (!pThis->m_pWnd->CreateControlSite(pThis, &site, nID, *pClsid)) return FALSE;
+    if (!site) {
+        auto* manager = impl__AfxGetModuleState__YAPEAVAFX_MODULE_STATE__XZ()->m_pOccManager;
+        site = manager ? manager->CreateSite(pThis, *static_cast<const CControlCreationInfo*>(pInfo))
+                       : new COleControlSite(pThis);
     }
-    if(!site)return FALSE;
-    HRESULT hr;
-    if(static_cast<const CreationInfoLayout*>(pInfo)->m_hk==2)
-        hr=openmfc::ole_dialog_abi::Call<22,HRESULT>(site,pWndCtrl,pClsid,lpszWindowName,dwStyle,ppt,psize,nID,pPersist,bStorage,bstrLicKey);
-    else hr=impl__CreateControl_COleControlSite__QEAAJPEAVCWnd__AEBVCControlCreationInfo__KPEBUtagPOINT__PEBUtagSIZE__I_Z(site,pWndCtrl,*static_cast<const CControlCreationInfo*>(pInfo),dwStyle,ppt,psize,nID);
-    if(FAILED(hr)){openmfc::ole_dialog_abi::Call<1,void>(site,1u);return FALSE;}
-    pThis->m_listSitesOrWnds.AddTail(new COleControlSiteOrWnd(site));
-    if(site->m_hWnd)pThis->m_siteMap.SetAt(site->m_hWnd,site);
-    if(ppSite)*ppSite=site;
-    return TRUE; // retail 0x235770
+    if (!site) return FALSE;
+    auto& info = *static_cast<const CreationInfoLayout*>(pInfo);
+    HRESULT hr = info.m_hk == kCreationInfoNullHandle
+        ? site->CreateControl(pWndCtrl, *pClsid, lpszWindowName, dwStyle, ppt, psize, nID,
+                              pPersist, bStorage, bstrLicKey)
+        : site->CreateControlCommon(pWndCtrl, *pClsid,
+                *static_cast<const CControlCreationInfo*>(pInfo), lpszWindowName,
+                dwStyle, ppt, psize, nID, pPersist, bStorage, bstrLicKey);
+    if (FAILED(hr)) {
+        delete site;
+        return FALSE;
+    }
+    pThis->m_listSitesOrWnds.AddTail(new COleControlSiteOrWnd{nullptr, site, FALSE});
+    if (site->m_hWnd) pThis->m_siteMap.SetAt(site->m_hWnd, site);
+    if (ppSite) *ppSite = site;
+    return TRUE;
 }
 
 namespace {
@@ -437,7 +443,6 @@ void CreateOleFontFromHandle(COleControlContainer* pThis, HFONT hFont) {
     if (!pThis) {
         return;
     }
-    COleControlContainer& extra = *pThis;
 
     // Retail: if the CFont argument is NULL or carries no handle (+0x08), it
     // attaches DEFAULT_GUI_FONT (0x11); if that is NULL too, SYSTEM_FONT
@@ -449,9 +454,9 @@ void CreateOleFontFromHandle(COleControlContainer* pThis, HFONT hFont) {
         hFont = static_cast<HFONT>(::GetStockObject(SYSTEM_FONT));
     }
     if (!hFont) {
-        if (extra.m_pOleFont) {
-            extra.m_pOleFont->Release();
-            extra.m_pOleFont = nullptr;
+        if (pThis->m_pOleFont) {
+            pThis->m_pOleFont->Release();
+            pThis->m_pOleFont = nullptr;
         }
         return;
     }
@@ -496,15 +501,15 @@ void CreateOleFontFromHandle(COleControlContainer* pThis, HFONT hFont) {
     // this releases it first.  Deviation: retail divides by
     // GetDeviceCaps(LOGPIXELSY) unguarded, so a DC it could not open would
     // fault; the 96 dpi fallback above is OpenMFC's.)
-    if (extra.m_pOleFont) {
-        extra.m_pOleFont->Release();
-        extra.m_pOleFont = nullptr;
+    if (pThis->m_pOleFont) {
+        pThis->m_pOleFont->Release();
+        pThis->m_pOleFont = nullptr;
     }
-    IFont* pFont = nullptr;
-    if (FAILED(::OleCreateFontIndirect(&fd, IID_IFont, reinterpret_cast<void**>(&pFont)))) {
+    IFontDisp* pFont = nullptr;
+    if (FAILED(::OleCreateFontIndirect(&fd, IID_IFontDisp, reinterpret_cast<void**>(&pFont)))) {
         pFont = nullptr;
     }
-    extra.m_pOleFont = pFont;
+    pThis->m_pOleFont = pFont;
 }
 
 }  // namespace
@@ -519,46 +524,48 @@ extern "C" void MS_ABI impl__CreateOleFont_COleControlContainer__QEAAXPEAVCFont_
     CreateOleFontFromHandle(pThis, pFont ? static_cast<HFONT>(pFont->m_hObject) : nullptr);
 }
 
-// Symbol: ?FillListSitesOrWnds@COleControlContainer@@UEAAHPEAU_AFX_OCC_DIALOG_INFO@@@Z
-// COleControlContainer::FillListSitesOrWnds(_AFX_OCC_DIALOG_INFO*) — retail
-// 0x234ea0.  It walks the dialog-info's array of dword pairs (array pointer
-// at pInfo+0x18, count at pInfo+0x10; the first dword of each pair is a
-// control id) in lock-step with m_listSitesOrWnds.  For an entry that does not
-// match the site at the current list position it walks the container window's
-// children -- ::GetWindow(GW_CHILD) for the first, ::GetWindow(GW_HWNDNEXT)
-// afterwards -- resolves the id with the helper AfxGetDlgItemStartFromHWND
-// (0x234e50) and falls back to ::GetDlgItem, then allocates a 24-byte
-// COleControlSiteOrWnd {that HWND, NULL site, the pair's second dword},
-// checks ::IsWindow on it and splices it into the list at that position.
-// It returns FALSE only when pOccDialogInfo is NULL, TRUE otherwise.
+// Dialog templates include ordinary windows and hosted controls in tab order.
+// Keep sites alive while replacing the window records, including repeated IDs.
 extern "C" int MS_ABI impl__FillListSitesOrWnds_COleControlContainer__UEAAHPEAU_AFX_OCC_DIALOG_INFO___Z(
-    COleControlContainer* pThis, void* pOccDialogInfo) {
-    // Retail mfc140u 0x2368c0.
-    auto* info=static_cast<_AFX_OCC_DIALOG_INFO*>(pOccDialogInfo);
-    if(!info)return FALSE;
-    auto pos=pThis->m_listSitesOrWnds.GetHeadPosition();
-    HWND previous=nullptr;
-    for(unsigned i=0;i<info->m_cItems;++i) {
-        auto current=pos;
-        auto next=pos;
-        auto* entry=pos!=nullptr?static_cast<COleControlSiteOrWnd*>(pThis->m_listSitesOrWnds.GetNext(next)):nullptr;
-        UINT id=info->m_pItemInfo[i].nId;
-        UINT siteID=0;
-        if(entry && entry->m_pSite && TryGetControlSiteId(entry->m_pSite,&siteID) && siteID==id) {
-            if(entry->m_pSite->m_hWnd)previous=entry->m_pSite->m_hWnd;
-            pos=next;
-            continue;
+    COleControlContainer* self, _AFX_OCC_DIALOG_INFO* info) {
+    if (!self || !info || (info->m_cItems && !info->m_pItemInfo)) return FALSE;
+    auto& entries = self->m_listSitesOrWnds;
+    std::vector<COleControlSiteOrWnd*> sites;
+    while (!entries.IsEmpty()) {
+        auto* entry = static_cast<COleControlSiteOrWnd*>(entries.RemoveHead());
+        if (entry && entry->m_pSite) sites.push_back(entry);
+        else delete entry;
+    }
+    HWND parent = self->m_pWnd ? self->m_pWnd->m_hWnd : nullptr;
+    std::vector<HWND> children;
+    if (parent) {
+        for (HWND child = ::GetWindow(parent, GW_CHILD); child; child = ::GetWindow(child, GW_HWNDNEXT)) {
+            if (!self->m_siteMap.GetValueAt(child)) children.push_back(child);
         }
-        if(!id)continue;
-        HWND child=previous?::GetWindow(previous,GW_HWNDNEXT) : ::GetWindow(ContainerHwnd(pThis),GW_CHILD);
-        while(child && static_cast<UINT>(::GetDlgCtrlID(child))!=id)child=::GetWindow(child,GW_HWNDNEXT);
-        if(!child)child=::GetDlgItem(ContainerHwnd(pThis),id);
-        auto* record=new COleControlSiteOrWnd(child,info->m_pItemInfo[i].bAutoRadioButton);
-        if(::IsWindow(child)) {
-            previous=child;
-            if(current!=nullptr)pThis->m_listSitesOrWnds.InsertBefore(current,record);
-            else pThis->m_listSitesOrWnds.AddTail(record);
-        } else delete record;
+    }
+    for (UINT i = 0; i < info->m_cItems; ++i) {
+        const auto& item = info->m_pItemInfo[i];
+        COleControlSiteOrWnd* match = nullptr;
+        for (auto& site : sites) {
+            if (site && static_cast<UINT>(site->m_pSite->GetDlgCtrlID()) == item.nId) {
+                match = site;
+                site = nullptr;
+                break;
+            }
+        }
+        if (!match) {
+            for (auto& child : children) {
+                if (child && static_cast<UINT>(::GetDlgCtrlID(child)) == item.nId) {
+                    match = new COleControlSiteOrWnd{child, nullptr, item.bAutoRadioButton};
+                    child = nullptr;
+                    break;
+                }
+            }
+        }
+        if (match) entries.AddTail(match);
+    }
+    for (auto* site : sites) {
+        if (site) entries.AddTail(site);
     }
     return TRUE;
 }
@@ -685,39 +692,37 @@ extern "C" int MS_ABI impl__GetAmbientProp_COleControlContainer__UEAAHPEAVCOleCo
 
     case DISPID_AMBIENT_BACKCOLOR:
     case DISPID_AMBIENT_FORECOLOR: {
-        COleControlContainer& extra = *pThis;
-        if (extra.m_crBack == static_cast<COLORREF>(-1)) {
+        if (pThis->m_crBack == static_cast<COLORREF>(-1)) {
             HWND hWnd = ContainerHwnd(pThis);
             HDC hdc = ::GetWindowDC(hWnd);      // retail: CWindowDC dc(m_pWnd)
             if (hdc) {
                 ::SendMessageW(hWnd, WM_CTLCOLORSTATIC,
                                reinterpret_cast<WPARAM>(hdc),
                                reinterpret_cast<LPARAM>(hWnd));
-                extra.m_crBack = ::GetBkColor(hdc);
-                extra.m_crFore = ::GetTextColor(hdc);
+                pThis->m_crBack = ::GetBkColor(hdc);
+                pThis->m_crFore = ::GetTextColor(hdc);
                 ::ReleaseDC(hWnd, hdc);
             }
         }
         pVar->vt = VT_I4;
         pVar->lVal = static_cast<long>(dispid == DISPID_AMBIENT_BACKCOLOR
-                                           ? extra.m_crBack : extra.m_crFore);
+                                           ? pThis->m_crBack : pThis->m_crFore);
         return TRUE;
     }
 
     case DISPID_AMBIENT_FONT: {
-        COleControlContainer& extra = *pThis;
-        if (!extra.m_pOleFont) {
+        if (!pThis->m_pOleFont) {
             HWND hWnd = ContainerHwnd(pThis);
             HFONT hFont = reinterpret_cast<HFONT>(::SendMessageW(hWnd, WM_GETFONT, 0, 0));
             CreateOleFontFromHandle(pThis, hFont);
-            if (!extra.m_pOleFont) {
+            if (!pThis->m_pOleFont) {
                 return FALSE;
             }
         }
         pVar->vt = VT_DISPATCH;
-        extra.m_pOleFont->AddRef();
+        pThis->m_pOleFont->AddRef();
         // Retail stores the IFont* into the VT_DISPATCH slot verbatim (no QI).
-        pVar->pdispVal = reinterpret_cast<IDispatch*>(extra.m_pOleFont);
+        pVar->pdispVal = pThis->m_pOleFont;
         return TRUE;
     }
 
@@ -767,7 +772,7 @@ extern "C" void* MS_ABI impl__GetDispatchMap_COleControlContainer__MEBAPEBUAFX_D
 extern "C" CWnd* MS_ABI impl__GetDlgItem_COleControlContainer__UEBAPEAVCWnd__H_Z(
     const COleControlContainer* pThis, int nID) {
     HWND hWnd = nullptr;
-    openmfc::ole_dialog_abi::Call<30,void>(pThis,nID,&hWnd);
+    impl__GetDlgItem_COleControlContainer__UEBAXHPEAPEAUHWND_____Z(pThis, nID, &hWnd);
     return impl__FromHandle_CWnd__SAPEAV1_PEAUHWND_____Z(hWnd);
 }
 
@@ -786,7 +791,7 @@ extern "C" void MS_ABI impl__GetDlgItem_COleControlContainer__UEBAXHPEAPEAUHWND_
     }
     HWND hWnd = ::GetDlgItem(ContainerHwnd(pThis), nID);
     if (!hWnd && pThis) {
-        COleControlSite* pSite = openmfc::ole_dialog_abi::Call<23,COleControlSite*>(pThis,static_cast<UINT>(nID));
+        COleControlSite* pSite = pThis->FindItem(static_cast<UINT>(nID));
         if (pSite) {
             hWnd = pSite->m_hWnd;
         }
@@ -846,7 +851,7 @@ extern "C" unsigned int MS_ABI impl__GetDlgItemInt_COleControlContainer__UEBAIHP
 //     return pWnd->GetWindowText(lpStr, nMaxCount);
 extern "C" int MS_ABI impl__GetDlgItemTextW_COleControlContainer__UEBAHHPEA_WH_Z(
     const COleControlContainer* pThis, int nID, wchar_t* lpStr, int nMaxCount) {
-    CWnd* pWnd = openmfc::ole_dialog_abi::Call<31,CWnd*>(pThis,nID);
+    CWnd* pWnd = impl__GetDlgItem_COleControlContainer__UEBAPEAVCWnd__H_Z(pThis, nID);
     if (!pWnd) {
         return 0;
     }
@@ -863,105 +868,79 @@ extern "C" void* MS_ABI impl__GetThisDispatchMap_COleControlContainer__KAPEBUAFX
 }
 
 // Symbol: ?HandleSetFocus@COleControlContainer@@UEAAHXZ
-// COleControlContainer::HandleSetFocus() — retail 0x234ad0 is exactly
-// `xor %eax,%eax; cmp %rax,0xd8(%rcx); setne %al; ret`, i.e.
-// `return m_pSiteFocus(+0xd8) != NULL;`.
 extern "C" int MS_ABI impl__HandleSetFocus_COleControlContainer__UEAAHXZ(
     COleControlContainer* pThis) {
     return pThis->m_pSiteFocus != nullptr;
 }
 
-// Symbol: ?HandleWindowlessMessage@COleControlContainer@@UEAAHI_K_JPEA_J@Z
-// COleControlContainer::HandleWindowlessMessage(UINT, WPARAM, LPARAM, LRESULT*)
-// — retail 0x234ae0.  It stores 0 through plResult first (0x234b05) and then
-// routes on the message id.  Two disjoint sets are handled; every other
-// message falls to 0x234ba4, `xor %eax,%eax`, i.e. "not handled":
-//   * 0x200-0x209 (the mouse messages) go to 0x234bf3, which first consults
-//     the container's capture site (+0xd0) and otherwise walks
-//     m_listSitesOrWnds from its head (+0x88);
-//   * 0x1f, 0x53, 0x100-0x105, 0x107, 0x10d-0x10f, 0x281 and 0x282 go to
-//     0x234cc0.
-// Those are the ids the compare chain at 0x234b0c-0x234bf1 selects; ids above
-// 0x282 are dispatched by a further chain at 0x234c9a (0x283, 0x284, ... also
-// reach 0x234cc0) which was NOT enumerated here, so the lists above are a lower
-// bound on what retail handles, not the complete set.  The bodies at 0x234bf3 /
-// 0x234cc0 were not transcribed further either.
-// The head comment of core/ole/COleControlSite.cpp already records, from the
-// same function, that the site loop visits a site only when its
-// windowless-active flag (+0xb4) is set, hit-tests the site's stored position
-// rect (+0x5c) and dispatches through the site's IOleInPlaceObjectWindowless
-// (+0x98) slot 9 (0x48) = OnWindowMessage.
-// Left a stub: OpenMFC's COleControlSite has none of the three members this
-// needs -- the windowless-active flag, the stored position rect, and the
-// IOleInPlaceObjectWindowless pointer are all recorded as having no OpenMFC
-// equivalent in the map at the head of core/ole/COleControlSite.cpp -- and the
-// container has no capture/focus site either.  Returning FALSE means "not
-// handled", which leaves the caller's default processing in place.
 extern "C" int MS_ABI impl__HandleWindowlessMessage_COleControlContainer__UEAAHI_K_JPEA_J_Z(
     COleControlContainer* pThis, unsigned int message, unsigned __int64 wParam,
     __int64 lParam, __int64* plResult) {
-    (void)pThis; (void)message; (void)wParam; (void)lParam;
-    if (plResult) {
-        *plResult = 0;   // retail stores 0 through the out pointer first (0x234b05)
+    if (!pThis || !plResult) return FALSE;
+    *plResult = 0;
+    COleControlSite* site = nullptr;
+    if (message >= WM_MOUSEMOVE && message <= WM_MBUTTONDBLCLK) {
+        site = pThis->m_pSiteCapture;
+        if (!site) {
+            POINT point{static_cast<short>(LOWORD(lParam)), static_cast<short>(HIWORD(lParam))};
+            ForEachSite(pThis, [&](COleControlSite* candidate) {
+                if (!site && candidate->m_bIsWindowless && ::PtInRect(&candidate->m_rect, point))
+                    site = candidate;
+            });
+        }
+    } else if (message == WM_CANCELMODE || message == WM_HELP ||
+               (message >= WM_KEYDOWN && message <= WM_SYSDEADCHAR) ||
+               (message >= WM_IME_STARTCOMPOSITION && message <= WM_IME_COMPOSITION) ||
+               (message >= WM_IME_SETCONTEXT && message <= WM_IME_KEYUP)) {
+        site = pThis->m_pSiteFocus;
     }
-    return 0;
+    if (!site || !site->m_bIsWindowless || !site->m_pWindowlessObject) return FALSE;
+    auto* target = site->m_pWindowlessObject;
+    target->AddRef();
+    HRESULT hr = target->OnWindowMessage(message, wParam, lParam, plResult);
+    target->Release();
+    return hr == S_OK;
 }
 
 // Symbol: ?IsDlgButtonChecked@COleControlContainer@@UEBAIH@Z
-// Retail mfc140u RVA 0x236480.
 extern "C" unsigned int MS_ABI impl__IsDlgButtonChecked_COleControlContainer__UEBAIH_Z(
     const COleControlContainer* pThis, int nIDButton) {
-    auto* window=openmfc::ole_dialog_abi::Call<31,CWnd*>(pThis,nIDButton);
-    if(!window)return 0;
-    if(!window->m_pCtrlSite)return static_cast<UINT>(::SendMessageW(window->m_hWnd,BM_GETCHECK,0,0));
-    long value=0;
-    openmfc::ole_dialog_abi::Call<26,void>(window->m_pCtrlSite,DISPID_VALUE,WORD(DISPATCH_PROPERTYGET),VARTYPE(VT_I4),&value,static_cast<const BYTE*>(nullptr),static_cast<char*>(nullptr));
-    return value==0xffff?1:static_cast<UINT>(value); // retail 0x236480
+    if (!pThis) {
+        return 0;
+    }
+    HWND hWnd = nullptr;
+    impl__GetDlgItem_COleControlContainer__UEBAXHPEAPEAUHWND_____Z(pThis, nIDButton, &hWnd);
+    if (!hWnd) {
+        return 0;
+    }
+    COleControlSite* pSite = pThis->FindItem(static_cast<UINT>(nIDButton));
+    if (pSite) {
+        long lValue = 0;
+        impl__GetProperty_COleControlSite__UEBAXJGPEAX_Z(pSite, DISPID_VALUE, VT_I4, &lValue);
+        return (lValue == 0xffff) ? 1u : static_cast<unsigned int>(lValue);
+    }
+    return static_cast<unsigned int>(::SendMessageW(hWnd, BM_GETCHECK, 0, 0));
 }
 
-// Symbol: ?OnPaint@COleControlContainer@@UEAAHPEAVCDC@@@Z
-// COleControlContainer::OnPaint(CDC*) — retail 0x234d10.  Walks
-// m_listSitesOrWnds and, for each element whose site (+0x08) is non-null, is
-// windowless-active (+0xb4 != 0) and does NOT have OLEMISC_INVISIBLEATRUNTIME
-// (0x400) in its cached misc status (+0xb0):
-//     QueryInterface(IID_IViewObject, GUID at 0x2d7b78) on the site's
-//     IOleObject (+0x80); on success call Draw (IViewObject slot 3 = 0x18)
-//     with dwAspect = DVASPECT_CONTENT, lindex = -1 and every other pointer
-//     argument NULL except hdcDraw = pDC->m_hDC (+0x08); if it returns >= 0,
-//     remember that something was painted; then Release.
-// Returns whether at least one site was drawn.
-// Deviation: OpenMFC's site has no windowless-active flag; as the map at the
-// head of core/ole/COleControlSite.cpp records, that flag is approximated by
-// m_hWnd == NULL, and the implication only runs one way (a site that has not
-// been activated yet also has a null m_hWnd).  The cached misc status is
-// likewise queried from IOleObject on demand.
 extern "C" int MS_ABI impl__OnPaint_COleControlContainer__UEAAHPEAVCDC___Z(
     COleControlContainer* pThis, CDC* pDC) {
-    HDC hdc = pDC ? pDC->m_hDC : nullptr;
-    int bPainted = 0;
-    ForEachSite(pThis, [hdc, &bPainted](COleControlSite* pSite) {
-        if (pSite->m_hWnd != nullptr) {
-            return;   // approximates retail's "windowless-active" test on +0xb4
-        }
-        if (!pSite->m_lpObject) {
-            return;
-        }
-        if (SiteMiscStatusOf(pSite) & OLEMISC_INVISIBLEATRUNTIME) {
-            return;
-        }
-        IViewObject* pView = nullptr;
-        if (FAILED(pSite->m_lpObject->QueryInterface(
-                IID_IViewObject, reinterpret_cast<void**>(&pView))) || !pView) {
-            return;
-        }
-        HRESULT hr = pView->Draw(DVASPECT_CONTENT, -1, nullptr, nullptr, nullptr,
-                                 hdc, nullptr, nullptr, nullptr, 0);
-        if (SUCCEEDED(hr)) {
-            bPainted = 1;
-        }
-        pView->Release();
+    if (!pThis || !pDC || !pDC->m_hDC) return FALSE;
+    BOOL painted = FALSE;
+    ForEachSite(pThis, [&](COleControlSite* site) {
+        if (!site->m_bIsWindowless || !site->m_pObject ||
+            (site->m_dwMiscStatus & OLEMISC_INVISIBLEATRUNTIME)) return;
+        IViewObject* view = nullptr;
+        if (FAILED(site->m_pObject->QueryInterface(IID_PPV_ARGS(&view)))) return;
+        const RECT& rect = site->m_rect;
+        const RECTL bounds{rect.left, rect.top, rect.right, rect.bottom};
+        int saved = ::SaveDC(pDC->m_hDC);
+        HRESULT hr = view->Draw(DVASPECT_CONTENT, -1, nullptr, nullptr, nullptr,
+                                pDC->m_hDC, &bounds, nullptr, nullptr, 0);
+        if (saved) ::RestoreDC(pDC->m_hDC, saved);
+        view->Release();
+        if (SUCCEEDED(hr)) painted = TRUE;
     });
-    return bPainted;
+    return painted;
 }
 
 // Symbol: ?OnUIActivate@COleControlContainer@@UEAAXPEAVCOleControlSite@@@Z
@@ -977,41 +956,35 @@ extern "C" void MS_ABI impl__OnUIActivate_COleControlContainer__UEAAXPEAVCOleCon
     if (!pThis) {
         return;
     }
-    COleControlContainer& extra = *pThis;
-    COleControlSite* pOld = extra.m_pSiteUIActive;
+    COleControlSite* pOld = pThis->m_pSiteUIActive;
     if (pOld && pOld != pSite && pOld->m_lpInPlaceObject) {
         pOld->m_lpInPlaceObject->UIDeactivate();
     }
-    extra.m_pSiteUIActive = pSite;
+    pThis->m_pSiteUIActive = pSite;
 }
 
 // Symbol: ?OnUIDeactivate@COleControlContainer@@UEAAXPEAVCOleControlSite@@@Z
-// COleControlContainer::OnUIDeactivate(COleControlSite*) — retail 0x2346a0:
-//     if (m_pSiteUIActive(+0xc8) == pSite) m_pSiteUIActive = NULL;
-//     if (m_pSiteFocus(+0xd8)    == pSite) m_pSiteFocus    = NULL;
-// Both activation pointers are now stored in the container.
 extern "C" void MS_ABI impl__OnUIDeactivate_COleControlContainer__UEAAXPEAVCOleControlSite___Z(
     COleControlContainer* pThis, COleControlSite* pSite) {
     if (!pThis) {
         return;
     }
-    COleControlContainer& extra = *pThis;
-    if (extra.m_pSiteUIActive == pSite) {
-        extra.m_pSiteUIActive = nullptr;
+    if (pThis->m_pSiteUIActive == pSite) {
+        pThis->m_pSiteUIActive = nullptr;
     }
-    if (extra.m_pSiteFocus == pSite) {
-        extra.m_pSiteFocus = nullptr;
+    if (pThis->m_pSiteFocus == pSite) {
+        pThis->m_pSiteFocus = nullptr;
     }
 }
 
-// Symbol: ?ScrollChildren@COleControlContainer@@UEAAXHH@Z
-// Retail mfc140u RVA 0x236000.
 extern "C" void MS_ABI impl__ScrollChildren_COleControlContainer__UEAAXHH_Z(
     COleControlContainer* pThis, int dx, int dy) {
-    ForEachSite(pThis,[dx,dy](COleControlSite* site) {
-        ::OffsetRect(&site->m_rect,dx,dy);
-        site->m_pInPlaceObject->SetObjectRects(&site->m_rect,&site->m_rect);
-    }); // retail 0x236000
+    ForEachSite(pThis, [dx, dy](COleControlSite* pSite) {
+        ::OffsetRect(&pSite->m_rect, dx, dy);
+        if (pSite->m_lpInPlaceObject) {
+            pSite->m_lpInPlaceObject->SetObjectRects(&pSite->m_rect, &pSite->m_rect);
+        }
+    });
 }
 
 // Symbol: ?SendDlgItemMessageW@COleControlContainer@@UEAA_JHI_K_J@Z
@@ -1025,7 +998,7 @@ extern "C" void MS_ABI impl__ScrollChildren_COleControlContainer__UEAAXHH_Z(
 extern "C" __int64 MS_ABI impl__SendDlgItemMessageW_COleControlContainer__UEAA_JHI_K_J_Z(
     COleControlContainer* pThis, int nID, unsigned int message,
     unsigned __int64 wParam, __int64 lParam) {
-    CWnd* pWnd = openmfc::ole_dialog_abi::Call<31,CWnd*>(pThis,nID);
+    CWnd* pWnd = impl__GetDlgItem_COleControlContainer__UEBAPEAVCWnd__H_Z(pThis, nID);
     if (!pWnd || !pWnd->m_hWnd) {
         return 0;
     }
@@ -1049,7 +1022,7 @@ extern "C" void MS_ABI impl__SetDlgItemInt_COleControlContainer__UEAAXHIH_Z(
     } else {
         _ultow_s(static_cast<unsigned long>(nValue), sz, 34, 10);
     }
-    openmfc::ole_dialog_abi::Call<36,void>(pThis,nID,static_cast<LPCWSTR>(sz));
+    impl__SetDlgItemTextW_COleControlContainer__UEAAXHPEB_W_Z(pThis, nID, sz);
 }
 
 // Symbol: ?SetDlgItemTextW@COleControlContainer@@UEAAXHPEB_W@Z
@@ -1059,7 +1032,7 @@ extern "C" void MS_ABI impl__SetDlgItemInt_COleControlContainer__UEAAXHIH_Z(
 //     if (pWnd != NULL) pWnd->SetWindowText(lpszString);
 extern "C" void MS_ABI impl__SetDlgItemTextW_COleControlContainer__UEAAXHPEB_W_Z(
     COleControlContainer* pThis, int nID, const wchar_t* lpszString) {
-    CWnd* pWnd = openmfc::ole_dialog_abi::Call<31,CWnd*>(pThis,nID);
+    CWnd* pWnd = impl__GetDlgItem_COleControlContainer__UEBAPEAVCWnd__H_Z(pThis, nID);
     if (pWnd) {
         impl__SetWindowTextW_CWnd__QEAAXPEB_W_Z(pWnd, lpszString);
     }
@@ -1110,12 +1083,16 @@ extern "C" long MS_ABI impl__EnableModeless_XOleIPFrame_COleControlContainer__UE
 
 namespace {
 
-// An owning snapshot of the interfaces selected by EnumObjects.
-class CEmptyEnumUnknown : public IEnumUnknown {
+// Keep the snapshot alive even if the enumerated controls leave the dialog.
+class ControlEnumerator final : public IEnumUnknown {
 public:
-    CEmptyEnumUnknown() : m_refs(1), m_position(0) {}
-    void Add(IUnknown* object) { object->AddRef(); m_objects.push_back(object); }
-
+    explicit ControlEnumerator(std::vector<IUnknown*> controls, size_t position = 0)
+        : m_controls(std::move(controls)), m_position(position) {
+        for (auto* object : m_controls) object->AddRef();
+    }
+    ~ControlEnumerator() {
+        for (auto* object : m_controls) object->Release();
+    }
     HRESULT STDMETHODCALLTYPE QueryInterface(REFIID riid, void** ppv) override {
         if (!ppv) {
             return E_POINTER;
@@ -1139,67 +1116,66 @@ public:
         return static_cast<ULONG>(n);
     }
     HRESULT STDMETHODCALLTYPE Next(ULONG count, IUnknown** out, ULONG* fetched) override {
-        if (!out || (!fetched && count!=1)) return E_POINTER;
-        ULONG n=0;
-        while(n<count && m_position<m_objects.size()) { out[n]=m_objects[m_position++];out[n++]->AddRef(); }
-        if(fetched)*fetched=n;
-        return n==count?S_OK:S_FALSE;
+        if (fetched) *fetched = 0;
+        if ((count && !out) || (count > 1 && !fetched)) return E_POINTER;
+        ULONG copied = 0;
+        while (copied < count && m_position < m_controls.size()) {
+            auto* control = m_controls[m_position++];
+            control->AddRef();
+            out[copied++] = control;
+        }
+        if (fetched) *fetched = copied;
+        return copied == count ? S_OK : S_FALSE;
     }
     HRESULT STDMETHODCALLTYPE Skip(ULONG count) override {
-        size_t remain=m_objects.size()-m_position;
-        m_position += count<remain?count:remain;
-        return count<=remain?S_OK:S_FALSE;
+        const size_t remaining = m_controls.size() - m_position;
+        m_position += count <= remaining ? count : remaining;
+        // CEnumArray::OnSkip reports whether a subsequent item exists.
+        return count == 0 || count < remaining ? S_OK : S_FALSE;
     }
-    HRESULT STDMETHODCALLTYPE Reset() override { m_position=0;return S_OK; }
+    HRESULT STDMETHODCALLTYPE Reset() override { m_position = 0; return S_OK; }
     HRESULT STDMETHODCALLTYPE Clone(IEnumUnknown** out) override {
-        if(!out)return E_POINTER;
-        auto* clone=new CEmptyEnumUnknown();
-        for(auto* object:m_objects)clone->Add(object);
-        clone->m_position=m_position;*out=clone;return S_OK;
+        if (!out) return E_POINTER;
+        *out = nullptr;
+        try {
+            *out = new ControlEnumerator(m_controls, m_position);
+            return S_OK;
+        } catch (const std::bad_alloc&) {
+            return E_OUTOFMEMORY;
+        }
     }
 
 private:
-    virtual ~CEmptyEnumUnknown() { for(auto* p:m_objects)p->Release(); }
-    volatile LONG m_refs;
+    volatile LONG m_refs = 1;
+    std::vector<IUnknown*> m_controls;
     size_t m_position;
-    std::vector<IUnknown*> m_objects;
 };
+
+COleControlContainer* ContainerFromFrame(void* frame) {
+    return reinterpret_cast<COleControlContainer*>(static_cast<BYTE*>(frame) -
+        offsetof(COleControlContainer, m_xOleIPFrame));
+}
 
 }  // namespace
 
-// Symbol: ?EnumObjects@XOleContainer@COleControlContainer@@UEAAJKPEAPEAUIEnumUnknown@@@Z
-// COleControlContainer::XOleContainer::EnumObjects(DWORD, IEnumUnknown**) —
-// retail 0x235230:
-//     *ppenum = NULL;
-//     IUnknown** rgUnk = NULL; ULONG n = 0;
-//     if (grfFlags & OLECONTF_EMBEDDINGS /*1*/) {
-//         rgUnk = new IUnknown*[m_listSitesOrWnds.GetCount()];      // -0x58(this)
-//         for (node = list head (-0x68(this)); node; node = node->next) {
-//             COleControlSite* pSite = node->data->pSite(+0x08);
-//             if (pSite == NULL) continue;
-//             pSite->m_lpObject(+0x80)->AddRef();
-//             rgUnk[n++] = pSite->m_lpObject;
-//         }
-//     }
-//     CEnumUnknown* pEnum = new CEnumUnknown;                        // 0x70 bytes
-//     if (pEnum) CEnumArray::CEnumArray(pEnum, 8, rgUnk, n, TRUE);   // 0x25a6e0
-//     *ppenum = (IEnumUnknown*)((BYTE*)pEnum + 0x68);
-//     return S_OK;
-// The `-0x68`/`-0x58` displacements are the METHOD_PROLOGUE for a nested part
-// at container +0xf0, so they name m_listSitesOrWnds' head (+0x88) and count
-// (+0x98).
 extern "C" long MS_ABI impl__EnumObjects_XOleContainer_COleControlContainer__UEAAJKPEAPEAUIEnumUnknown___Z(
     void* pThis, unsigned long grfFlags, IEnumUnknown** ppenum) {
-    if (!ppenum) {
-        return E_POINTER;
+    if (!ppenum) return E_POINTER;
+    *ppenum = nullptr;
+    auto* self = reinterpret_cast<COleControlContainer*>(static_cast<BYTE*>(pThis) -
+        offsetof(COleControlContainer, m_xOleContainer));
+    try {
+        std::vector<IUnknown*> controls;
+        if (grfFlags & OLECONTF_EMBEDDINGS) {
+            ForEachSite(self, [&](COleControlSite* site) {
+                if (site->m_pObject) controls.push_back(site->m_pObject);
+            });
+        }
+        *ppenum = new ControlEnumerator(std::move(controls));
+        return S_OK;
+    } catch (const std::bad_alloc&) {
+        return E_OUTOFMEMORY;
     }
-    auto* container=reinterpret_cast<COleControlContainer*>(static_cast<BYTE*>(pThis)-0xf0);
-    auto* enumeration=new CEmptyEnumUnknown();
-    if(grfFlags&OLECONTF_EMBEDDINGS) ForEachSite(container,[&](COleControlSite* site) {
-        if(site->m_lpObject)enumeration->Add(site->m_lpObject);
-    });
-    *ppenum=enumeration;
-    return S_OK;
 }
 
 // Symbol: ?GetBorder@XOleIPFrame@COleControlContainer@@UEAAJPEAUtagRECT@@@Z
@@ -1209,20 +1185,11 @@ extern "C" long MS_ABI impl__GetBorder_XOleIPFrame_COleControlContainer__UEAAJPE
     return E_NOTIMPL;
 }
 
-// Symbol: ?GetWindow@XOleIPFrame@COleControlContainer@@UEAAJPEAPEAUHWND__@@@Z
-// COleControlContainer::XOleIPFrame::GetWindow(HWND*) — retail 0x235080 is
-// `mov -0xa8(%rcx),%rax; mov 0x40(%rax),%rcx; xor %eax,%eax; mov %rcx,(%rdx);
-// ret`.  With the nested part at container
-// +0xe8 that is `*phWnd = pContainer->m_pWnd(+0x40)->m_hWnd(+0x40);
-// return S_OK;` -- with no null check on either pointer.
 extern "C" long MS_ABI impl__GetWindow_XOleIPFrame_COleControlContainer__UEAAJPEAPEAUHWND_____Z(
     void* pThis, HWND* phWnd) {
-    (void)pThis;
-    if (!phWnd) {
-        return E_POINTER;
-    }
-    auto* container=reinterpret_cast<COleControlContainer*>(static_cast<BYTE*>(pThis)-0xe8);
-    *phWnd = container->m_pWnd->m_hWnd;
+    if (!phWnd) return E_POINTER;
+    auto* host = ContainerFromFrame(pThis)->m_pWnd;
+    *phWnd = host ? host->m_hWnd : nullptr;
     return S_OK;
 }
 
@@ -1262,18 +1229,14 @@ extern "C" long MS_ABI impl__RequestBorderSpace_XOleIPFrame_COleControlContainer
     return E_NOTIMPL;
 }
 
-// Symbol: ?SetActiveObject@XOleIPFrame@COleControlContainer@@UEAAJPEAUIOleInPlaceActiveObject@@PEB_W@Z
-// Retail mfc140u RVA 0x236ac0.
 extern "C" long MS_ABI impl__SetActiveObject_XOleIPFrame_COleControlContainer__UEAAJPEAUIOleInPlaceActiveObject__PEB_W_Z(
     void* pThis, IOleInPlaceActiveObject* pActiveObject, const wchar_t* pszObjName) {
-    (void)pszObjName;
-    auto* container=reinterpret_cast<COleControlContainer*>(static_cast<BYTE*>(pThis)-0xe8);
-    if (auto* site=container->m_pSiteUIActive) {
-        auto* state=site;
-        auto* old=state->m_pActiveObject;
-        if(pActiveObject)pActiveObject->AddRef();
-        state->m_pActiveObject=pActiveObject;
-        if(old)old->Release();
+    auto* site = ContainerFromFrame(pThis)->m_pSiteUIActive;
+    if (site) {
+        if (pActiveObject) pActiveObject->AddRef();
+        auto* previous = site->m_pActiveObject;
+        site->m_pActiveObject = pActiveObject;
+        if (previous) previous->Release();
     }
     return S_OK;
 }
@@ -1305,3 +1268,142 @@ extern "C" long MS_ABI impl__TranslateAcceleratorW_XOleIPFrame_COleControlContai
     (void)pThis; (void)lpmsg; (void)wID;
     return E_NOTIMPL;
 }
+
+// SDK virtual entry points.
+void COleControlContainer::BroadcastAmbientPropertyChange(DISPID dispid) {
+    impl__BroadcastAmbientPropertyChange_COleControlContainer__UEAAXJ_Z(this, dispid);
+}
+BOOL COleControlContainer::GetAmbientProp(COleControlSite* pSite, DISPID dispid, VARIANT* pVar) {
+    return impl__GetAmbientProp_COleControlContainer__UEAAHPEAVCOleControlSite__JPEAUtagVARIANT___Z(
+        this, pSite, dispid, pVar);
+}
+void COleControlContainer::ScrollChildren(int dx, int dy) {
+    impl__ScrollChildren_COleControlContainer__UEAAXHH_Z(this, dx, dy);
+}
+void COleControlContainer::OnUIActivate(COleControlSite* pSite) {
+    impl__OnUIActivate_COleControlContainer__UEAAXPEAVCOleControlSite___Z(this, pSite);
+}
+void COleControlContainer::OnUIDeactivate(COleControlSite* pSite) {
+    impl__OnUIDeactivate_COleControlContainer__UEAAXPEAVCOleControlSite___Z(this, pSite);
+}
+void COleControlContainer::CheckDlgButton(int nIDButton, UINT nCheck) {
+    impl__CheckDlgButton_COleControlContainer__UEAAXHI_Z(this, nIDButton, nCheck);
+}
+void COleControlContainer::CheckRadioButton(int nIDFirstButton, int nIDLastButton, int nIDCheckButton) {
+    impl__CheckRadioButton_COleControlContainer__UEAAXHHH_Z(
+        this, nIDFirstButton, nIDLastButton, nIDCheckButton);
+}
+CWnd* COleControlContainer::GetDlgItem(int nID) const {
+    return impl__GetDlgItem_COleControlContainer__UEBAPEAVCWnd__H_Z(this, nID);
+}
+void COleControlContainer::GetDlgItem(int nID, HWND* phWnd) const {
+    impl__GetDlgItem_COleControlContainer__UEBAXHPEAPEAUHWND_____Z(this, nID, phWnd);
+}
+UINT COleControlContainer::GetDlgItemInt(int nID, BOOL* lpTrans, BOOL bSigned) const {
+    return impl__GetDlgItemInt_COleControlContainer__UEBAIHPEAHH_Z(this, nID, lpTrans, bSigned);
+}
+int COleControlContainer::GetDlgItemTextW(int nID, LPWSTR lpStr, int nMaxCount) const {
+    return impl__GetDlgItemTextW_COleControlContainer__UEBAHHPEA_WH_Z(this, nID, lpStr, nMaxCount);
+}
+LRESULT COleControlContainer::SendDlgItemMessageW(int nID, UINT message, WPARAM wParam, LPARAM lParam) {
+    return impl__SendDlgItemMessageW_COleControlContainer__UEAA_JHI_K_J_Z(
+        this, nID, message, wParam, lParam);
+}
+void COleControlContainer::SetDlgItemInt(int nID, UINT nValue, BOOL bSigned) {
+    impl__SetDlgItemInt_COleControlContainer__UEAAXHIH_Z(this, nID, nValue, bSigned);
+}
+void COleControlContainer::SetDlgItemTextW(int nID, LPCWSTR lpszString) {
+    impl__SetDlgItemTextW_COleControlContainer__UEAAXHPEB_W_Z(this, nID, lpszString);
+}
+UINT COleControlContainer::IsDlgButtonChecked(int nIDButton) const {
+    return impl__IsDlgButtonChecked_COleControlContainer__UEBAIH_Z(this, nIDButton);
+}
+BOOL COleControlContainer::HandleSetFocus() {
+    return impl__HandleSetFocus_COleControlContainer__UEAAHXZ(this);
+}
+BOOL COleControlContainer::HandleWindowlessMessage(UINT message, WPARAM wParam, LPARAM lParam,
+                                                   LRESULT* plResult) {
+    return impl__HandleWindowlessMessage_COleControlContainer__UEAAHI_K_JPEA_J_Z(
+        this, message, wParam, lParam, plResult);
+}
+BOOL COleControlContainer::OnPaint(CDC* pDC) {
+    return impl__OnPaint_COleControlContainer__UEAAHPEAVCDC___Z(this, pDC);
+}
+BOOL COleControlContainer::FillListSitesOrWnds(_AFX_OCC_DIALOG_INFO* info) {
+    return impl__FillListSitesOrWnds_COleControlContainer__UEAAHPEAU_AFX_OCC_DIALOG_INFO___Z(this, info);
+}
+
+const AFX_INTERFACEMAP* COleControlContainer::GetInterfaceMap() const {
+    return &openmfc::detail::interfacemaps::g_imap_COleControlContainer;
+}
+
+namespace {
+struct OleIPFramePart final : ControlPart<COleControlContainer, IOleInPlaceFrame,
+        offsetof(COleControlContainer, m_xOleIPFrame)> {
+    HRESULT STDMETHODCALLTYPE ContextSensitiveHelp(BOOL fEnterMode) override {
+        return impl__ContextSensitiveHelp_XOleIPFrame_COleControlContainer__UEAAJH_Z(this, fEnterMode);
+    }
+    HRESULT STDMETHODCALLTYPE EnableModeless(BOOL fEnable) override {
+        return impl__EnableModeless_XOleIPFrame_COleControlContainer__UEAAJH_Z(this, fEnable);
+    }
+    HRESULT STDMETHODCALLTYPE GetBorder(RECT* lprectBorder) override {
+        return impl__GetBorder_XOleIPFrame_COleControlContainer__UEAAJPEAUtagRECT___Z(this, lprectBorder);
+    }
+    HRESULT STDMETHODCALLTYPE GetWindow(HWND* phWnd) override {
+        return impl__GetWindow_XOleIPFrame_COleControlContainer__UEAAJPEAPEAUHWND_____Z(this, phWnd);
+    }
+    HRESULT STDMETHODCALLTYPE InsertMenus(HMENU hmenuShared, OLEMENUGROUPWIDTHS* lpMenuWidths) override {
+        return impl__InsertMenus_XOleIPFrame_COleControlContainer__UEAAJPEAUHMENU____PEAUtagOleMenuGroupWidths___Z(
+            this, hmenuShared, lpMenuWidths);
+    }
+    HRESULT STDMETHODCALLTYPE RemoveMenus(HMENU hmenuShared) override {
+        return impl__RemoveMenus_XOleIPFrame_COleControlContainer__UEAAJPEAUHMENU_____Z(this,
+            hmenuShared);
+    }
+    HRESULT STDMETHODCALLTYPE RequestBorderSpace(LPCBORDERWIDTHS pborderwidths) override {
+        return impl__RequestBorderSpace_XOleIPFrame_COleControlContainer__UEAAJPEBUtagRECT___Z(this,
+            pborderwidths);
+    }
+    HRESULT STDMETHODCALLTYPE SetActiveObject(IOleInPlaceActiveObject* pActiveObject,
+            const wchar_t* pszObjName) override {
+        return impl__SetActiveObject_XOleIPFrame_COleControlContainer__UEAAJPEAUIOleInPlaceActiveObject__PEB_W_Z(
+            this, pActiveObject, pszObjName);
+    }
+    HRESULT STDMETHODCALLTYPE SetBorderSpace(LPCBORDERWIDTHS pborderwidths) override {
+        return impl__SetBorderSpace_XOleIPFrame_COleControlContainer__UEAAJPEBUtagRECT___Z(this,
+            pborderwidths);
+    }
+    HRESULT STDMETHODCALLTYPE SetMenu(HMENU hmenuShared, HOLEMENU holemenu, HWND hwndActiveObject) override {
+        return impl__SetMenu_XOleIPFrame_COleControlContainer__UEAAJPEAUHMENU____PEAXPEAUHWND_____Z(this,
+            hmenuShared, holemenu, hwndActiveObject);
+    }
+    HRESULT STDMETHODCALLTYPE SetStatusText(const wchar_t* pszStatusText) override {
+        return impl__SetStatusText_XOleIPFrame_COleControlContainer__UEAAJPEB_W_Z(this, pszStatusText);
+    }
+    HRESULT STDMETHODCALLTYPE TranslateAcceleratorW(MSG* lpmsg, WORD wID) override {
+        return impl__TranslateAcceleratorW_XOleIPFrame_COleControlContainer__UEAAJPEAUtagMSG__G_Z(this,
+            lpmsg, wID);
+    }
+};
+
+struct OleContainerPart final : ControlPart<COleControlContainer, IOleContainer,
+        offsetof(COleControlContainer, m_xOleContainer)> {
+    HRESULT STDMETHODCALLTYPE EnumObjects(DWORD grfFlags, IEnumUnknown** ppenum) override {
+        return impl__EnumObjects_XOleContainer_COleControlContainer__UEAAJKPEAPEAUIEnumUnknown___Z(this,
+            grfFlags, ppenum);
+    }
+    HRESULT STDMETHODCALLTYPE LockContainer(BOOL fLock) override {
+        return impl__LockContainer_XOleContainer_COleControlContainer__UEAAJH_Z(this, fLock);
+    }
+    HRESULT STDMETHODCALLTYPE ParseDisplayName(IBindCtx* pbc, wchar_t* pszDisplayName,
+            unsigned long* pchEaten, IMoniker** ppmkOut) override {
+        return impl__ParseDisplayName_XOleContainer_COleControlContainer__UEAAJPEAUIBindCtx__PEA_WPEAKPEAPEAUIMoniker___Z(
+            this, pbc, pszDisplayName, pchEaten, ppmkOut);
+    }
+};
+
+void InitializeOleControlContainerInterfaces(COleControlContainer* self) {
+    InitializeControlPart<OleIPFramePart>(self->m_xOleIPFrame);
+    InitializeControlPart<OleContainerPart>(self->m_xOleContainer);
+}
+} // namespace

@@ -6,6 +6,8 @@
 #include "detail/Mfc05MsgmapSupport.h"
 #include "detail/Mfc08MsgmapSupport.h"
 #include "detail/Toolbar22MsgmapSupport.h"
+#include "detail/CMFCToolBarsListPropertyPage.h"
+#include "detail/CMFCToolBarsListCheckBox.h"
 #include "detail/Toolbar23MsgmapSupport.h"
 
 #define DEF_MM(Cls, GMSym, GTMSym) \
@@ -71,19 +73,20 @@ DEF_MM(CMFCToolBarsKeyboardPropertyPage,
        impl__GetThisMessageMap_CMFCToolBarsKeyboardPropertyPage__KAPEBUAFX_MSGMAP__XZ)
 // Symbol: ?GetMessageMap@CMFCToolBarsListCheckBox@@MEBAPEBUAFX_MSGMAP@@XZ
 // Symbol: ?GetThisMessageMap@CMFCToolBarsListCheckBox@@KAPEBUAFX_MSGMAP@@XZ
-DEF_MM(CMFCToolBarsListCheckBox,
-       impl__GetMessageMap_CMFCToolBarsListCheckBox__MEBAPEBUAFX_MSGMAP__XZ,
-       impl__GetThisMessageMap_CMFCToolBarsListCheckBox__KAPEBUAFX_MSGMAP__XZ)
+extern "C" const AFX_MSGMAP* MS_ABI impl__GetMessageMap_CMFCToolBarsListCheckBox__MEBAPEBUAFX_MSGMAP__XZ(const void*) {
+    return CMFCToolBarsListCheckBox::GetThisMessageMap();
+}
+extern "C" const AFX_MSGMAP* MS_ABI impl__GetThisMessageMap_CMFCToolBarsListCheckBox__KAPEBUAFX_MSGMAP__XZ() {
+    return CMFCToolBarsListCheckBox::GetThisMessageMap();
+}
 // Symbol: ?GetMessageMap@CMFCToolBarsListPropertyPage@@MEBAPEBUAFX_MSGMAP@@XZ
 // Symbol: ?GetThisMessageMap@CMFCToolBarsListPropertyPage@@KAPEBUAFX_MSGMAP@@XZ
-DEF_MM(CMFCToolBarsListPropertyPage,
-       impl__GetMessageMap_CMFCToolBarsListPropertyPage__MEBAPEBUAFX_MSGMAP__XZ,
-       impl__GetThisMessageMap_CMFCToolBarsListPropertyPage__KAPEBUAFX_MSGMAP__XZ)
-// Symbol: ?GetMessageMap@CMFCToolBarsMenuPropertyPage@@MEBAPEBUAFX_MSGMAP@@XZ
-// Symbol: ?GetThisMessageMap@CMFCToolBarsMenuPropertyPage@@KAPEBUAFX_MSGMAP@@XZ
-DEF_MM(CMFCToolBarsMenuPropertyPage,
-       impl__GetMessageMap_CMFCToolBarsMenuPropertyPage__MEBAPEBUAFX_MSGMAP__XZ,
-       impl__GetThisMessageMap_CMFCToolBarsMenuPropertyPage__KAPEBUAFX_MSGMAP__XZ)
+extern "C" const AFX_MSGMAP* MS_ABI impl__GetMessageMap_CMFCToolBarsListPropertyPage__MEBAPEBUAFX_MSGMAP__XZ(const void*) {
+    return CMFCToolBarsListPropertyPage::GetThisMessageMap();
+}
+extern "C" const AFX_MSGMAP* MS_ABI impl__GetThisMessageMap_CMFCToolBarsListPropertyPage__KAPEBUAFX_MSGMAP__XZ() {
+    return CMFCToolBarsListPropertyPage::GetThisMessageMap();
+}
 #undef DEF_MM
 #undef DEF_MM
 #define DEF_MM(Cls, GMSym, GTMSym) \
@@ -94,10 +97,5 @@ DEF_MM(CMFCToolBarsMenuPropertyPage,
 DEF_MM(CMFCToolBarsOptionsPropertyPage,
        impl__GetMessageMap_CMFCToolBarsOptionsPropertyPage__MEBAPEBUAFX_MSGMAP__XZ,
        impl__GetThisMessageMap_CMFCToolBarsOptionsPropertyPage__KAPEBUAFX_MSGMAP__XZ)
-// Symbol: ?GetMessageMap@CMFCToolBarsToolsPropertyPage@@MEBAPEBUAFX_MSGMAP@@XZ
-// Symbol: ?GetThisMessageMap@CMFCToolBarsToolsPropertyPage@@KAPEBUAFX_MSGMAP@@XZ
-DEF_MM(CMFCToolBarsToolsPropertyPage,
-       impl__GetMessageMap_CMFCToolBarsToolsPropertyPage__MEBAPEBUAFX_MSGMAP__XZ,
-       impl__GetThisMessageMap_CMFCToolBarsToolsPropertyPage__KAPEBUAFX_MSGMAP__XZ)
 #undef DEF_MM
 #undef DEF_MM

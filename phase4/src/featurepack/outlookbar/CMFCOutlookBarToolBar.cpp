@@ -1,45 +1,24 @@
 // CMFCOutlookBarToolBar — OpenMFC implementation.
-// Sources: global_cmfcoutlookbartoolbar.cpp, manual_small_stub_implementations.cpp
-
-#include "detail/ManualSmallStubImplementationsSupport.h"
-
-// OpenMFC: CMFCOutlookBarToolBar exports.
-//
-// Bodies below are based on retail mfc140u.dll (14.51.36231, x64) where the
-// export resolves; unresolved or unmodeled behavior is identified at its body.
-//
-// The class is not declared in the public headers, so `this` is taken as void*.
-// CMFCOutlookBarToolBar derives from CMFCToolBar and is 5008 bytes (0x1390);
-// the CMFCToolBar base occupies 0..0x134f, and the derived region starts at
-// 0x1350. Retail offsets below are described inline; this file has no shadow
-// struct for the derived class. Implementations and documented stubs are
-// distinguished at their definitions.
-//
-// Conventions (see IMPLEMENTATION_GUIDE.md):
-//   * every export is `extern "C"` + `__attribute__((ms_abi))`;
-//   * the implicit `this` is the first explicit parameter;
-//   * bodies that dereference pThis check it; no-op stubs may ignore it;
-//   * struct-returning exports take the hidden return slot in the register the
-//     retail body uses, as documented at each definition.
-//
-// The build's AUTO_EXCLUDES pass scans `// Symbol:` comments and drops the
-// generated weak stubs for these ordinals.
-
-#include "openmfc/afxwin.h"
-#include "openmfc/afxmfc.h"
-
-#include <windows.h>
-
-#include <cstddef>
-#include <cstdint>
-#include <cstring>
-
+#include "detail/OutlookToolbar.h"
 #ifdef __GNUC__
-  #define MS_ABI __attribute__((ms_abi))
+#define MS_ABI __attribute__((ms_abi))
 #else
-  #define MS_ABI
+#define MS_ABI
 #endif
 
+#include <algorithm>
+#include <cstdint>
+#include <cstring>
+#include <new>
+
+using namespace openmfc::detail::outlook;
+
+extern "C" CRuntimeClass* MS_ABI impl__GetThisClass_CMFCOutlookBarToolBar__SAPEAUCRuntimeClass__XZ();
+extern "C" int MS_ABI impl__ButtonToIndex_CMFCToolBar__QEBAHPEBVCMFCToolBarButton___Z(
+    const CMFCToolBar*, const CMFCToolBarButton*);
+extern "C" void MS_ABI impl__SetButtonStyle_CMFCToolBar__UEAAXHI_Z(CMFCToolBar*, int, unsigned);
+extern "C" int MS_ABI impl__SetActiveTab_CMFCOutlookBarTabCtrl__UEAAHH_Z(void*, int);
+extern "C" UINT impl__AFX_WM_CHANGE_ACTIVE_TAB__3IA;
 // CMFCToolBar::OnCustomizeMode (global_mfc-feature-3_impl.cpp).
 extern "C" void MS_ABI impl__OnCustomizeMode_CMFCToolBar__MEAAXH_Z(CMFCToolBar* pThis, int bCustomize);
 // CWnd::EnableWindow (wincore.cpp).
@@ -54,54 +33,48 @@ extern "C" unsigned char impl__afxGlobalData__3UAFX_GLOBAL_DATA__A[720];
 extern "C" void MS_ABI impl__Initialize_AFX_GLOBAL_DATA__QEAAXXZ(void* pThis);
 extern "C" void* MS_ABI impl__GetHandCursor_AFX_GLOBAL_DATA__QEAAPEAUHICON____XZ(void* pThis);
 
-//=============================================================================
-// CMFCOutlookBarToolBar
-//=============================================================================
+CRuntimeClass* OutlookToolbar::GetRuntimeClass() const {
+    return impl__GetThisClass_CMFCOutlookBarToolBar__SAPEAUCRuntimeClass__XZ();
+}
 
-//=============================================================================
-// void CMFCOutlookBarToolBar::AdjustLocations()
-//=============================================================================
+void OutlookToolbar::AdjustLayout() {
+    auto image = m_bLargeIconsAreEnbaled ? m_sizeCurImageLocked : m_sizeImageLocked;
+    if (!image.cx && !image.cy) image = CSize(16, 16);
+    const auto* data = impl__afxGlobalData__3UAFX_GLOBAL_DATA__A;
+    BOOL scaleImages = FALSE;
+    double scale = 1.0;
+    std::memcpy(&scaleImages, data + 0x2c0, sizeof(scaleImages));
+    if (scaleImages) std::memcpy(&scale, data + 0x2b8, sizeof(scale));
+    const int width = (std::max)(3, static_cast<int>((image.cx + 10) * scale + 0.5));
+    const int height = static_cast<int>((image.cy + 14) * scale + 0.5);
+    const int customize = m_pCustomizeBtn ? (std::max)(width, 19) : 0;
+    RECT bounds{};
+    ::GetClientRect(m_hWnd, &bounds);
+    int x = bounds.right - customize + 2;
+    if (m_pCustomizeBtn) {
+        m_pCustomizeBtn->m_rect = CRect(x, -1, x + customize, height);
+        m_pCustomizeBtn->OnMove();
+    }
+    int pageCount = GetCount();
+    if (pageCount && GetButton(pageCount - 1) == m_pCustomizeBtn) --pageCount;
+    const int hide = pageCount - (x - bounds.left) / (width - 2);
+    for (int i = pageCount - 1; i >= 0; --i) {
+        auto* button = GetButton(i);
+        if (!button) continue;
+        if (i < hide) button->m_rect.SetRectEmpty();
+        else {
+            x -= width - 2;
+            button->m_rect = CRect(x, -1, x + width, height);
+        }
+        button->OnMove();
+    }
+    impl__UpdateTooltips_CMFCToolBar__IEAAXXZ(this);
+}
 
-//=============================================================================
-// void CMFCOutlookBarToolBar::OnCustomizeMode(BOOL bCustomize)
-//=============================================================================
-
-//=============================================================================
-// void CMFCOutlookBarToolBar::OnNcCalcSize(BOOL bCalcValidRects,
-//                                          NCCALCSIZE_PARAMS* lpncsp)
-//=============================================================================
-
-//=============================================================================
-// void CMFCOutlookBarToolBar::OnNcPaint()
-//=============================================================================
-
-//=============================================================================
-// int CMFCOutlookBarToolBar::OnSendCommand(const CMFCToolBarButton* pButton)
-//=============================================================================
-
-//=============================================================================
-// int CMFCOutlookBarToolBar::OnSetCursor(CWnd* pWnd, UINT nHitTest, UINT message)
-//=============================================================================
-
-//=============================================================================
-// void CMFCOutlookBarToolBar::OnUpdateCmdUI(CFrameWnd* pTarget, BOOL bDisable)
-//=============================================================================
-
-//=============================================================================
-// BOOL CMFCOutlookBarToolBar::OnUserToolTip(CMFCToolBarButton* pButton,
-//                                           CString& rString)
-//=============================================================================
-// Retail entry RVA 0x9b750 (mfc140u): scales toolbar images, lays out the
-// buttons, handles the customize-button case, and finishes with a tooltip
-// update. This body omits the layout work and only calls the tooltip-update
-// thunk; it is a partial implementation, not a faithful transcription.
 // Symbol: ?AdjustLocations@CMFCOutlookBarToolBar@@UEAAXXZ
 extern "C" void MS_ABI impl__AdjustLocations_CMFCOutlookBarToolBar__UEAAXXZ(void* pThis)
 {
-    if (!pThis) return;
-    // TODO(clean-room): retail image scaling, button layout, and the
-    // m_pCustomizeBtn special case are omitted; only the tooltip update runs.
-    impl__UpdateTooltips_CMFCToolBar__IEAAXXZ(reinterpret_cast<CMFCToolBar*>(pThis));
+    if (pThis) static_cast<OutlookToolbar*>(pThis)->AdjustLayout();
 }
 // Retail entry RVA 0x9b9c0 (mfc140u):
 //     CMFCToolBar::OnCustomizeMode(this, bCustomize);
@@ -116,36 +89,34 @@ extern "C" void MS_ABI impl__OnCustomizeMode_CMFCOutlookBarToolBar__UEAAXH_Z(
     impl__EnableWindow_CWnd__QEAAHH_Z(
         reinterpret_cast<CWnd*>(pThis), bCustomize == 0);
 }
-// Stub: the exact symbol is absent from both retail RVA maps, so its body is
-// unverified. Keep this no-op rather than attributing behavior to an unrelated
-// RVA.
+// The two non-client handlers share the empty mfc140u entry at 0x27d0.
 // Symbol: ?OnNcCalcSize@CMFCOutlookBarToolBar@@QEAAXHPEAUtagNCCALCSIZE_PARAMS@@@Z
 extern "C" void MS_ABI impl__OnNcCalcSize_CMFCOutlookBarToolBar__QEAAXHPEAUtagNCCALCSIZE_PARAMS___Z(
     void* pThis, int bCalcValidRects, NCCALCSIZE_PARAMS* lpncsp)
 {
     (void)pThis; (void)bCalcValidRects; (void)lpncsp;
 }
-// Stub: disas.py reports NOT FOUND for this exact symbol in both retail RVA
-// maps, so its body could not be verified.
 // Symbol: ?OnNcPaint@CMFCOutlookBarToolBar@@QEAAXXZ
 extern "C" void MS_ABI impl__OnNcPaint_CMFCOutlookBarToolBar__QEAAXXZ(void* pThis)
 {
     (void)pThis;
 }
-// The ANSI twin's function entry is RVA 0x9bad0 (mfc140). It resolves the
-// button index, looks up per-button info at +0x1350, compares against the
-// internal toolbar at +0x1388, and has a conditional parent-window message
-// dispatch. The internal array/callback representation is not modeled here;
-// this function is therefore a stub that returns 0 for every non-null object.
 // Symbol: ?OnSendCommand@CMFCOutlookBarToolBar@@UEAAHPEBVCMFCToolBarButton@@@Z
 extern "C" int MS_ABI impl__OnSendCommand_CMFCOutlookBarToolBar__UEAAHPEBVCMFCToolBarButton___Z(
     void* pThis, const CMFCToolBarButton* pButton)
 {
-    (void)pButton;
-    if (!pThis) return 0;
-    // TODO(clean-room): the +0x1350 info-array lookup, hot-toolbar comparison,
-    // and conditional parent-window message branch are not modeled.
-    return 0;
+    auto* bar = static_cast<OutlookToolbar*>(pThis);
+    if (!bar || !bar->tabs || !pButton) return FALSE;
+    const int button = impl__ButtonToIndex_CMFCToolBar__QEBAHPEBVCMFCToolBarButton___Z(bar, pButton);
+    if (button < 0) return FALSE;
+    const int tab = bar->buttonTabs.Lookup(button);
+    if (tab < 0 || tab == bar->tabs->GetActiveTab()) return FALSE;
+    if (impl__SetActiveTab_CMFCOutlookBarTabCtrl__UEAAHH_Z(bar->tabs, tab)) {
+        if (auto* frame = bar->tabs->GetParentFrame())
+            ::SendMessageW(frame->m_hWnd, impl__AFX_WM_CHANGE_ACTIVE_TAB__3IA, tab,
+                           reinterpret_cast<LPARAM>(bar->tabs));
+    }
+    return TRUE;
 }
 // Retail ANSI-twin entry RVA 0x9bc40 (mfc140): GetCursorPos and
 // ScreenToClient(this->m_hWnd), hit-test through vtable byte offset 0x730, set
@@ -183,23 +154,23 @@ extern "C" int MS_ABI impl__OnSetCursor_CMFCOutlookBarToolBar__QEAAHPEAVCWnd__II
     return impl__OnSetCursor_CMFCToolBar__IEAAHPEAVCWnd__II_Z(
         pBar, pWnd, nHitTest, message);
 }
-// The ANSI twin's function entry is RVA 0x9bb90 (mfc140). It iterates the
-// button count at +0x11a0, looks up per-button info through the internal array
-// at +0x1350, compares against the internal toolbar at +0x1388, then invokes
-// vtable byte offset 0x6f8 to update styles. The array/callback representation
-// is not modeled, so this remains a documented no-op stub.
 // Symbol: ?OnUpdateCmdUI@CMFCOutlookBarToolBar@@UEAAXPEAVCFrameWnd@@H@Z
 extern "C" void MS_ABI impl__OnUpdateCmdUI_CMFCOutlookBarToolBar__UEAAXPEAVCFrameWnd__H_Z(
     void* pThis, CFrameWnd* pTarget, int bDisableIfNoHndler)
 {
-    (void)pTarget; (void)bDisableIfNoHndler;
-    if (!pThis) return;
-    // TODO(clean-room): the +0x1350 info-array lookup, hot-toolbar comparison,
-    // and vtable-offset-0x6f8 style update are not modeled.
+    (void)pTarget;
+    (void)bDisableIfNoHndler;
+    auto* bar = static_cast<OutlookToolbar*>(pThis);
+    if (!bar || !bar->tabs) return;
+    for (int i = 0; i < bar->GetCount(); ++i) {
+        const int tab = bar->buttonTabs.Lookup(i);
+        auto* button = bar->GetButton(i);
+        if (!button || tab < 0) continue;
+        UINT style = (button->m_nStyle & ~0x110000u) | 2;
+        if (tab == bar->tabs->GetActiveTab()) style |= 0x10000u;
+        impl__SetButtonStyle_CMFCToolBar__UEAAXHI_Z(bar, i, style);
+    }
 }
-// Clean-room approximation: copies the button's text to the output string and
-// returns TRUE. The exact symbol is unresolved in the retail RVA maps, so this
-// behavior is not claimed as a verified retail transcription.
 // Symbol: ?OnUserToolTip@CMFCOutlookBarToolBar@@UEBAHPEAVCMFCToolBarButton@@AEAV?$CStringT@_WV?$StrTraitMFC_DLL@_WV?$ChTraitsCRT@_W@ATL@@@@@ATL@@@Z
 extern "C" int MS_ABI impl__OnUserToolTip_CMFCOutlookBarToolBar__UEBAHPEAVCMFCToolBarButton__AEAV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL___Z(
     void* pThis, CMFCToolBarButton* pButton, CString* pString)
@@ -209,13 +180,22 @@ extern "C" int MS_ABI impl__OnUserToolTip_CMFCOutlookBarToolBar__UEBAHPEAVCMFCTo
     *pString = pButton->m_strText;
     return TRUE;
 }
-// Stub. The retail constructor (entry RVA 0x9b3f0, mfc140u) calls the
-// CMFCToolBar constructor, installs a derived vftable, and initializes an
-// internal array and Outlook-bar fields. This file has no compatible derived
-// or array vftable representation to install, so this body must not be mistaken
-// for a working constructor; the object remains uninitialized.
 // Symbol: ??0CMFCOutlookBarToolBar@@QEAA@PEAVCMFCOutlookBarTabCtrl@@@Z
 extern "C" void* MS_ABI impl___0CMFCOutlookBarToolBar__QEAA_PEAVCMFCOutlookBarTabCtrl___Z(void* pThis, void* pTabCtrl) {
-    (void)pTabCtrl;
-    return pThis;
+    return pThis ? ::new(pThis) OutlookToolbar(static_cast<CMFCBaseTabCtrl*>(pTabCtrl)) : nullptr;
+}
+
+LRESULT OutlookToolbar::WindowProc(UINT message, WPARAM wp, LPARAM lp) {
+    switch (message) {
+    case WM_NCCALCSIZE:
+    case WM_NCPAINT:
+        return 0;
+    case WM_SIZE:
+        AdjustLayout();
+        break;
+    case WM_SETCURSOR:
+        return impl__OnSetCursor_CMFCOutlookBarToolBar__QEAAHPEAVCWnd__II_Z(
+            this, CWnd::FromHandle(reinterpret_cast<HWND>(wp)), LOWORD(lp), HIWORD(lp));
+    }
+    return CMFCToolBar::WindowProc(message, wp, lp);
 }

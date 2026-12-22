@@ -28,6 +28,7 @@
 
 #include <cstddef>
 #include <new>
+#include "SmartDockingGroupSupport.h"
 
 // featurepack/docking/CSmartDockingStandaloneGuide.cpp -- the base class.
 extern "C" void* MS_ABI impl___0CSmartDockingStandaloneGuide__QEAA_XZ(void* pThis);
@@ -79,49 +80,7 @@ namespace {
 //   * Create (RVA 0x12fe50 mfc140u) stores m_nOffsetX / m_nOffsetY at +0x498 /
 //     +0x49c.
 // The declaration order in afxsmartdockingguide.h:157-163 matches these offsets.
-struct SdGroupGuideLayout {
-    // ---- CSmartDockingStandaloneGuide part (sizeof 0x468), copied verbatim
-    // ---- from SdStandaloneGuideLayout in CSmartDockingStandaloneGuide.cpp.
-    void*         vfptr;                 // +0x000
-    int           m_nSideNo;             // +0x008  SDMarkerPlace
-    int           _pad0c;                // +0x00c
-    unsigned char m_wndBmp[0x100];       // +0x010  CSmartDockingStandaloneGuideWnd (CWnd, m_hWnd at +0x40)
-    unsigned char m_Image[0x198];        // +0x110  CMFCToolBarImages
-    unsigned char m_ImageHot[0x198];     // +0x2a8  CMFCToolBarImages
-    void*         m_Rgn_vfptr;           // +0x440  CRgn
-    HRGN          m_Rgn_hObject;         // +0x448  CRgn::m_hObject
-    int           m_cx;                  // +0x450
-    int           m_cy;                  // +0x454
-    BOOL          m_bHiLited;            // +0x458
-    BOOL          m_bLayered;            // +0x45c
-    BOOL          m_bIsDefaultImage;     // +0x460
-    int           _pad464;               // +0x464
-    // ---- CSmartDockingGroupGuide members.
-    void*         m_pCentralGroup;       // +0x468  CSmartDockingGroupGuidesManager*
-    COLORREF      m_clrFrame;            // +0x470
-    int           _pad474;               // +0x474
-    void*         m_penFrame_vfptr;      // +0x478  CPen
-    HGDIOBJ       m_penFrame_hObject;    // +0x480
-    void*         m_penHighlight_vfptr;  // +0x488  CPen
-    HGDIOBJ       m_penHighlight_hObject;// +0x490
-    int           m_nOffsetX;            // +0x498
-    int           m_nOffsetY;            // +0x49c
-    BOOL          m_bVisible;            // +0x4a0
-    int           _pad4a4;               // +0x4a4
-};
-static_assert(offsetof(SdGroupGuideLayout, m_nSideNo) == 0x08, "m_nSideNo +0x08");
-static_assert(offsetof(SdGroupGuideLayout, m_Rgn_vfptr) == 0x440, "m_Rgn +0x440");
-static_assert(offsetof(SdGroupGuideLayout, m_Rgn_hObject) == 0x448, "m_Rgn.m_hObject +0x448");
-static_assert(offsetof(SdGroupGuideLayout, m_bHiLited) == 0x458, "m_bHiLited +0x458");
-static_assert(offsetof(SdGroupGuideLayout, m_bIsDefaultImage) == 0x460, "m_bIsDefaultImage +0x460");
-static_assert(offsetof(SdGroupGuideLayout, m_pCentralGroup) == 0x468, "m_pCentralGroup +0x468");
-static_assert(offsetof(SdGroupGuideLayout, m_clrFrame) == 0x470, "m_clrFrame +0x470");
-static_assert(offsetof(SdGroupGuideLayout, m_penFrame_vfptr) == 0x478, "m_penFrame +0x478");
-static_assert(offsetof(SdGroupGuideLayout, m_penHighlight_vfptr) == 0x488, "m_penHighlight +0x488");
-static_assert(offsetof(SdGroupGuideLayout, m_nOffsetX) == 0x498, "m_nOffsetX +0x498");
-static_assert(offsetof(SdGroupGuideLayout, m_nOffsetY) == 0x49c, "m_nOffsetY +0x49c");
-static_assert(offsetof(SdGroupGuideLayout, m_bVisible) == 0x4a0, "m_bVisible +0x4a0");
-static_assert(sizeof(SdGroupGuideLayout) == 0x4a8, "sized delete of 0x4a8");
+using openmfc::detail::SdGroupGuideLayout;
 
 // CSmartDockingGroupGuidesManager (afxsmartdockingguide.h:168, : public CObject)
 // begins with its vfptr followed by `CSmartDockingGroupGuidesWnd m_Wnd`.  Retail
@@ -326,9 +285,12 @@ extern "C" void MS_ABI impl__Create_CSmartDockingGroupGuide__MEAAXW4SDMarkerPlac
         }
     }
     unsigned long clrBaseGroupBackground = 0;   // discarded, as in retail
-    unsigned long clrFrame = g->m_clrFrame;
+    unsigned long clrFrame = ::GetSysColor(COLOR_3DSHADOW);
     SdGetBaseGuideColors(clrBaseGroupBackground, clrFrame);
     g->m_clrFrame = clrFrame;
+    g->m_bHiLited = FALSE;
+    impl__DeleteObject_CGdiObject__QEAAHXZ(PenFrame(g));
+    impl__DeleteObject_CGdiObject__QEAAHXZ(PenHighlight(g));
     impl__Attach_CGdiObject__QEAAHPEAX_Z(PenFrame(g), ::CreatePen(PS_SOLID, 1, g->m_clrFrame));
     impl__Attach_CGdiObject__QEAAHPEAX_Z(PenHighlight(g), ::CreatePen(PS_SOLID, 1, 0xca7041));
     const int W = params.cx;
@@ -344,6 +306,8 @@ extern "C" void MS_ABI impl__Create_CSmartDockingGroupGuide__MEAAXW4SDMarkerPlac
     }
     HRGN hRgn = impl__CreateRegionFromImage_CMFCToolBarImages__SAPEAUHRGN____PEAUHBITMAP____K_Z(
         ImgWell(g->m_Image), params.m_clrTransparent);
+    if (!hRgn) return;
+    impl__DestroyImages_CSmartDockingGroupGuide__MEAAXXZ(g);
     impl__Attach_CGdiObject__QEAAHPEAX_Z(reinterpret_cast<CGdiObject*>(&g->m_Rgn_vfptr), hRgn);
     ::OffsetRgn(g->m_Rgn_hObject, g->m_nOffsetX, g->m_nOffsetY);
 }
@@ -507,6 +471,7 @@ extern "C" void MS_ABI impl__Highlight_CSmartDockingGroupGuide__UEAAXH_Z(void* p
     SdGroupGuideLayout* g = Guide(pThis);
     if (g->m_bHiLited != bHiLite) {
         g->m_bHiLited = bHiLite;
+        if (!g->m_pCentralGroup) return;
         impl__Update_CSmartDockingGroupGuidesWnd__QEAAXXZ(CentralWnd(g));
     }
 }
@@ -523,7 +488,7 @@ extern "C" void MS_ABI impl__Highlight_CSmartDockingGroupGuide__UEAAXH_Z(void* p
 extern "C" int MS_ABI impl__IsPtIn_CSmartDockingGroupGuide__UEBAHVCPoint___Z(
     const void* pThis, long long point) {
     const SdGroupGuideLayout* g = Guide(pThis);
-    if (g->m_bVisible == 0) {
+    if (!g->m_bVisible || !g->m_pCentralGroup || !g->m_Rgn_hObject || !CentralWndHwnd(g)) {
         return FALSE;
     }
     POINT pt;

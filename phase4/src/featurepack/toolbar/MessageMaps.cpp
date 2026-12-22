@@ -5,7 +5,9 @@
 #include "detail/Mfc04MsgmapSupport.h"
 #include "detail/Mfc06MsgmapSupport.h"
 #include "detail/Toolbar21MsgmapSupport.h"
+#include "detail/CMFCToolBarButtonCustomizeSupport.h"
 #include "detail/Toolbar22MsgmapSupport.h"
+#include "detail/CMFCToolBarNameDialog.h"
 
 #define DEF_MM(Cls, GMSym, GTMSym) \
     extern "C" const AFX_MSGMAP* MS_ABI GMSym(const void*) { return &class##Cls##_msgmap; } \
@@ -19,11 +21,6 @@ DEF_MM(CMFCBaseToolBar,
 #define DEF_MM(Cls, GMSym, GTMSym) \
     extern "C" const AFX_MSGMAP* MS_ABI GMSym(const void*) { return &class##Cls##_msgmap; } \
     extern "C" const AFX_MSGMAP* MS_ABI GTMSym() { return &class##Cls##_msgmap; }
-// Symbol: ?GetMessageMap@CMFCDropDownToolBar@@MEBAPEBUAFX_MSGMAP@@XZ
-// Symbol: ?GetThisMessageMap@CMFCDropDownToolBar@@KAPEBUAFX_MSGMAP@@XZ
-DEF_MM(CMFCDropDownToolBar,
-       impl__GetMessageMap_CMFCDropDownToolBar__MEBAPEBUAFX_MSGMAP__XZ,
-       impl__GetThisMessageMap_CMFCDropDownToolBar__KAPEBUAFX_MSGMAP__XZ)
 #undef DEF_MM
 #define DEF_MM(Cls, GMSym, GTMSym) \
     extern "C" const AFX_MSGMAP* MS_ABI GMSym(const void*) { return &class##Cls##_msgmap; } \
@@ -39,19 +36,28 @@ DEF_MM(CMFCPrintPreviewToolBar,
     extern "C" const AFX_MSGMAP* MS_ABI GTMSym() { return &class##Cls##_msgmap; }
 // Symbol: ?GetMessageMap@CMFCToolBar@@MEBAPEBUAFX_MSGMAP@@XZ
 // Symbol: ?GetThisMessageMap@CMFCToolBar@@KAPEBUAFX_MSGMAP@@XZ
-DEF_MM(CMFCToolBar,
-       impl__GetMessageMap_CMFCToolBar__MEBAPEBUAFX_MSGMAP__XZ,
-       impl__GetThisMessageMap_CMFCToolBar__KAPEBUAFX_MSGMAP__XZ)
+extern "C" const AFX_MSGMAP* MS_ABI impl__GetMessageMap_CMFCToolBar__MEBAPEBUAFX_MSGMAP__XZ(const void*) {
+    return CMFCToolBar::GetThisMessageMap();
+}
+extern "C" const AFX_MSGMAP* MS_ABI impl__GetThisMessageMap_CMFCToolBar__KAPEBUAFX_MSGMAP__XZ() {
+    return CMFCToolBar::GetThisMessageMap();
+}
 // Symbol: ?GetMessageMap@CMFCToolBarButtonCustomizeDialog@@MEBAPEBUAFX_MSGMAP@@XZ
 // Symbol: ?GetThisMessageMap@CMFCToolBarButtonCustomizeDialog@@KAPEBUAFX_MSGMAP@@XZ
-DEF_MM(CMFCToolBarButtonCustomizeDialog,
-       impl__GetMessageMap_CMFCToolBarButtonCustomizeDialog__MEBAPEBUAFX_MSGMAP__XZ,
-       impl__GetThisMessageMap_CMFCToolBarButtonCustomizeDialog__KAPEBUAFX_MSGMAP__XZ)
+extern "C" const AFX_MSGMAP* MS_ABI impl__GetMessageMap_CMFCToolBarButtonCustomizeDialog__MEBAPEBUAFX_MSGMAP__XZ(const void*) {
+    return CMFCToolBarButtonCustomizeDialog::GetThisMessageMap();
+}
+extern "C" const AFX_MSGMAP* MS_ABI impl__GetThisMessageMap_CMFCToolBarButtonCustomizeDialog__KAPEBUAFX_MSGMAP__XZ() {
+    return CMFCToolBarButtonCustomizeDialog::GetThisMessageMap();
+}
 // Symbol: ?GetMessageMap@CMFCToolBarButtonsListButton@@MEBAPEBUAFX_MSGMAP@@XZ
 // Symbol: ?GetThisMessageMap@CMFCToolBarButtonsListButton@@KAPEBUAFX_MSGMAP@@XZ
-DEF_MM(CMFCToolBarButtonsListButton,
-       impl__GetMessageMap_CMFCToolBarButtonsListButton__MEBAPEBUAFX_MSGMAP__XZ,
-       impl__GetThisMessageMap_CMFCToolBarButtonsListButton__KAPEBUAFX_MSGMAP__XZ)
+extern "C" const AFX_MSGMAP* MS_ABI impl__GetMessageMap_CMFCToolBarButtonsListButton__MEBAPEBUAFX_MSGMAP__XZ(const void*) {
+    return CMFCToolBarButtonsListButton::GetThisMessageMap();
+}
+extern "C" const AFX_MSGMAP* MS_ABI impl__GetThisMessageMap_CMFCToolBarButtonsListButton__KAPEBUAFX_MSGMAP__XZ() {
+    return CMFCToolBarButtonsListButton::GetThisMessageMap();
+}
 // Symbol: ?GetMessageMap@CMFCToolBarComboBoxEdit@@MEBAPEBUAFX_MSGMAP@@XZ
 // Symbol: ?GetThisMessageMap@CMFCToolBarComboBoxEdit@@KAPEBUAFX_MSGMAP@@XZ
 DEF_MM(CMFCToolBarComboBoxEdit,
@@ -84,7 +90,10 @@ DEF_MM(CMFCToolBarEditCtrl,
     extern "C" const AFX_MSGMAP* MS_ABI GTMSym() { return &class##Cls##_msgmap; }
 // Symbol: ?GetMessageMap@CMFCToolBarNameDialog@@MEBAPEBUAFX_MSGMAP@@XZ
 // Symbol: ?GetThisMessageMap@CMFCToolBarNameDialog@@KAPEBUAFX_MSGMAP@@XZ
-DEF_MM(CMFCToolBarNameDialog,
-       impl__GetMessageMap_CMFCToolBarNameDialog__MEBAPEBUAFX_MSGMAP__XZ,
-       impl__GetThisMessageMap_CMFCToolBarNameDialog__KAPEBUAFX_MSGMAP__XZ)
+extern "C" const AFX_MSGMAP* MS_ABI impl__GetMessageMap_CMFCToolBarNameDialog__MEBAPEBUAFX_MSGMAP__XZ(const void*) {
+    return CMFCToolBarNameDialog::GetThisMessageMap();
+}
+extern "C" const AFX_MSGMAP* MS_ABI impl__GetThisMessageMap_CMFCToolBarNameDialog__KAPEBUAFX_MSGMAP__XZ() {
+    return CMFCToolBarNameDialog::GetThisMessageMap();
+}
 #undef DEF_MM

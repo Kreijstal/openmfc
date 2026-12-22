@@ -12,13 +12,7 @@ static_assert(offsetof(S_MfcFeature20Impl, m_rectTasks)             == 0x5D8, "m
 static_assert(offsetof(S_MfcFeature20Impl, m_pHotTask)              == 0x5F8, "m_pHotTask @0x5F8");
 static_assert(offsetof(S_MfcFeature20Impl, m_pClickedTask)          == 0x600, "m_pClickedTask @0x600");
 static_assert(offsetof(S_MfcFeature20Impl, m_strCaption)            == 0x678, "m_strCaption @0x678");
+static_assert(offsetof(S_MfcFeature20Impl, m_pHistoryData)          == 0x780, "m_pHistoryData @0x780");
+static_assert(offsetof(S_MfcFeature20Impl, m_nHistorySize)          == 0x788, "m_nHistorySize @0x788");
 static_assert(offsetof(S_MfcFeature20Impl, m_pHotGroupCaption)      == 0x7A0, "m_pHotGroupCaption @0x7A0");
 static_assert(offsetof(S_MfcFeature20Impl, m_pClickedGroupCaption)  == 0x7A8, "m_pClickedGroupCaption @0x7A8");
-namespace openmfc { namespace detail { namespace cmfctaskspane {
-void RefreshPane(CMFCTasksPane* pThis)
-{
-    if (!pThis) return;
-    pThis->RecalcLayout();
-    pThis->RedrawWindow(nullptr, nullptr, 0x105);
-}
-} } }  // namespace openmfc::detail::cmfctaskspane

@@ -2,9 +2,6 @@
 // Sources: ole_olectors_exports.cpp, richedit_ole_ext.cpp
 
 #include "detail/CRichEditDocSupport.h"
-#include "detail/OleDialogAbi.h"
-#include "detail/OlecoreSupport.h"
-#include <new>
 
 #include "openmfc/afxole.h"
 #include "openmfc/afxmfc.h"
@@ -19,35 +16,19 @@
   #define MS_ABI
 #endif
 
+static_assert(sizeof(CRichEditCntrItem) == 0x100);
+static_assert(offsetof(CRichEditCntrItem, m_lpClientSite) == 0xf0);
+static_assert(offsetof(CRichEditCntrItem, m_bLock) == 0xfc);
 
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
+namespace {
+IRichEditOle* ItemRichEditOle(CRichEditCntrItem* item);
+}
 
 // Symbol: ??0CRichEditCntrItem@@QEAA@PEAU_reobject@@PEAVCRichEditDoc@@@Z
 // CRichEditCntrItem::CRichEditCntrItem(REOBJECT* pObject, CRichEditDoc* pContainerDoc)
-// Placement construction preserves the caller's retail-sized allocation.
-extern "C" void* MS_ABI impl___0CRichEditCntrItem__QEAA_PEAU_reobject__PEAVCRichEditDoc___Z(CRichEditCntrItem* pThis, REOBJECT* pObject, CRichEditDoc* pContainerDoc) {
-    return new(pThis) CRichEditCntrItem(pObject, pContainerDoc);
+extern "C" void* MS_ABI impl___0CRichEditCntrItem__QEAA_PEAU_reobject__PEAVCRichEditDoc___Z(
+    void* memory, REOBJECT* object, CRichEditDoc* document) {
+    return new (memory) CRichEditCntrItem(object, document);
 }
 // Symbol: ?GetClientSite@CRichEditCntrItem@@UEAAPEAUIOleClientSite@@XZ
 extern "C" void* MS_ABI impl__GetClientSite_CRichEditCntrItem__UEAAPEAUIOleClientSite__XZ(CRichEditCntrItem* pThis) {
@@ -61,37 +42,27 @@ extern "C" long MS_ABI impl__GetWindowContext_CRichEditCntrItem__QEAAJPEAPEAUIOl
     LPOLEINPLACEFRAMEINFO lpFrameInfo) {
     return pThis ? pThis->GetWindowContext(ppFrame, ppDoc, lpFrameInfo) : -1;
 }
-CRichEditCntrItem::CRichEditCntrItem(COleDocument* pContainerDoc)
-    : COleClientItem(pContainerDoc), m_lpClientSite(nullptr), m_bMark(FALSE), m_bLock(FALSE) {
-    openmfc::ole_dialog_abi::Install(this, g_retailVft_CRichEditCntrItem);
+CRichEditCntrItem::CRichEditCntrItem(REOBJECT* object, CRichEditDoc* document)
+    : COleClientItem(document) {
+    if (!object) return;
+    m_lpObject = object->poleobj;
+    m_lpStorage = object->pstg;
+    m_lpClientSite = object->polesite;
+    if (m_lpObject) m_lpObject->AddRef();
+    if (m_lpStorage) m_lpStorage->AddRef();
+    if (m_lpClientSite) m_lpClientSite->AddRef();
 }
-CRichEditCntrItem::CRichEditCntrItem(REOBJECT* object, CRichEditDoc* doc)
-    : CRichEditCntrItem(static_cast<COleDocument*>(doc)) {
-    // Retail 0x2872e0 owns one reference to each supplied interface.
-    if (object) {
-        m_lpObject = object->poleobj;
-        auto* state = GetClientItemState(this, true);
-        state->storage() = object->pstg;
-        m_lpClientSite = object->polesite;
-        m_lpObject->AddRef();
-        state->storage()->AddRef();
-        m_lpClientSite->AddRef();
-    }
-}
+
 CRichEditCntrItem::~CRichEditCntrItem() {
-    openmfc::ole_dialog_abi::Install(this, g_retailVft_CRichEditCntrItem);
     if (m_lpClientSite) m_lpClientSite->Release();
 }
+
 IOleClientSite* CRichEditCntrItem::GetClientSite() {
     if (!m_lpClientSite) {
-        if (!m_pDocument) AfxThrowInvalidArgException();
-        auto* view = openmfc::ole_dialog_abi::Call<107, CRichEditView*>(static_cast<CRichEditDoc*>(m_pDocument));
-        if (!view) AfxThrowInvalidArgException();
-        IRichEditOle* ole = view->m_richEdit.GetIRichEditOle();
-        if (!ole) AfxThrowInvalidArgException();
-        HRESULT hr = ole->GetClientSite(&m_lpClientSite);
-        ole->Release();
-        if (hr != S_OK) AfxThrowOleException(hr);
+        if (auto* editor = ItemRichEditOle(this)) {
+            editor->GetClientSite(&m_lpClientSite);
+            editor->Release();
+        }
     }
     return m_lpClientSite;
 }
@@ -99,19 +70,37 @@ IOleClientSite* CRichEditCntrItem::GetClientSite() {
 long CRichEditCntrItem::GetWindowContext(IOleInPlaceFrame** ppFrame,
                                         IOleInPlaceUIWindow** ppDoc,
                                         LPOLEINPLACEFRAMEINFO lpFrameInfo) {
-    // Retail 0x287500 reaches CanActivate and IOleInPlaceSite through slots.
-    if(!openmfc::ole_dialog_abi::Call<37,BOOL>(this))return E_NOTIMPL;
-    RECT position{},clip{};
-    return openmfc::ole_dialog_abi::Call<8,HRESULT>(&m_retailTail.m_xOleIPSite,ppFrame,ppDoc,&position,&clip,lpFrameInfo);
+    if (lpFrameInfo) {
+        memset(lpFrameInfo, 0, sizeof(*lpFrameInfo));
+        lpFrameInfo->cb = sizeof(*lpFrameInfo);
+    }
+
+    if (ppFrame) {
+        *ppFrame = nullptr;
+        if (m_retailTail.m_pInPlaceFrame) {
+            *ppFrame = &m_retailTail.m_pInPlaceFrame->m_retailTail.m_xOleInPlaceFrame;
+            (*ppFrame)->AddRef();
+        }
+    }
+
+    if (ppDoc) {
+        *ppDoc = nullptr;
+    }
+
+    if (lpFrameInfo && GetDocument()) {
+        POSITION pos = GetDocument()->GetFirstViewPosition();
+        if (pos) {
+            CWnd* pView = static_cast<CWnd*>(GetDocument()->GetNextView(pos));
+            if (pView) {
+                lpFrameInfo->hwndFrame = pView->GetSafeHwnd();
+            }
+        }
+    }
+    return S_OK;
 }
 // ---------------------------------------------------------------------------
-// Retail references below are mfc140u. The item owns its cached client site
-// at +0xf0. Its document's GetView is virtual slot 107; the base-client prefix
-// and the view/frame tail are declared and asserted in afxole.h.
 extern "C" CRichEditView* MS_ABI impl__GetView_CRichEditDoc__UEBAPEAVCRichEditView__XZ(
     const CRichEditDoc* pThis);                                                  // core/doc/CRichEditDoc.cpp
-extern "C" IRichEditOle* MS_ABI impl__GetIRichEditOle_CRichEditCtrl__QEBAPEAUIRichEditOle__XZ(
-    const CRichEditCtrl* pThis);                                                 // core/controls/Thunks.cpp
 extern "C" int MS_ABI impl__CanActivate_COleClientItem__MEAAHXZ(COleClientItem* pThis);  // core/ole/Thunks.cpp
 extern "C" void MS_ABI impl__OnDeactivateUI_COleClientItem__UEAAXH_Z(
     COleClientItem* pThis, int bUndoable);                                       // core/ole/COleClientItem.cpp
@@ -131,17 +120,14 @@ namespace {
 // window -- cases in which retail dereferences NULL.
 IRichEditOle* ItemRichEditOle(CRichEditCntrItem* pItem) {
     if (pItem == nullptr || pItem->m_pDocument == nullptr) return nullptr;
-    CRichEditView* pView = openmfc::ole_dialog_abi::Call<107, CRichEditView*>(static_cast<CRichEditDoc*>(pItem->m_pDocument));
+    CRichEditView* pView = impl__GetView_CRichEditDoc__UEBAPEAVCRichEditView__XZ(
+        static_cast<CRichEditDoc*>(pItem->m_pDocument));
     if (pView == nullptr) return nullptr;
-    return impl__GetIRichEditOle_CRichEditCtrl__QEBAPEAUIRichEditOle__XZ(&pView->m_richEdit);
+    return pView->AcquireEditor();
 }
 
 } // namespace
 
-// CRichEditCntrItem::~CRichEditCntrItem() -- retail RVA 0x287390 (mfc140u):
-//     vfptr = CRichEditCntrItem::`vftable';
-//     if (m_lpClientSite /*+0xf0*/ != NULL) m_lpClientSite->Release();  // slot 2
-//     COleClientItem::~COleClientItem();          // tail jump to 0x244340
 // Symbol: ??1CRichEditCntrItem@@UEAA@XZ
 extern "C" void MS_ABI impl___1CRichEditCntrItem__UEAA_XZ(CRichEditCntrItem* pThis) {
     if (!pThis) return;
@@ -177,9 +163,10 @@ extern "C" int MS_ABI impl__ActivateAs_CRichEditCntrItem__UEAAHPEB_WAEBU_GUID__1
 // Symbol: ?CanActivate@CRichEditCntrItem@@UEAAHXZ
 extern "C" int MS_ABI impl__CanActivate_CRichEditCntrItem__UEAAHXZ(CRichEditCntrItem* pThis) {
     if (!pThis) return FALSE;
-    auto* doc=pThis->m_pDocument;
-    if(doc && doc->IsKindOf(COleServerDoc::GetThisClass()) &&
-       static_cast<COleServerDoc*>(doc)->m_retailTail.m_pInPlaceFrame)return FALSE;
+    auto* document = pThis->GetDocument();
+    if (document && document->IsKindOf(COleServerDoc::GetThisClass()) &&
+        static_cast<COleServerDoc*>(document)->m_retailTail.m_pInPlaceFrame)
+        return FALSE;
     return impl__CanActivate_COleClientItem__MEAAHXZ(pThis);
 }
 
@@ -264,10 +251,9 @@ extern "C" int MS_ABI impl__OnChangeItemPosition_CRichEditCntrItem__MEAAHAEBVCRe
 extern "C" void MS_ABI impl__OnDeactivateUI_CRichEditCntrItem__UEAAXH_Z(
     CRichEditCntrItem* pThis, int bUndoable) {
     if (!pThis) return;
-    if(auto* view=pThis->m_retailTail.m_pView) {
-        CFrameWnd* frame=view->GetParentFrame();
-        if(!frame)AfxThrowInvalidArgException();
-        ::SendMessageW(frame->m_hWnd,0x362,0xe001,0);
+    if (auto* view = pThis->m_retailTail.m_pView) {
+        if (auto* frame = view->GetParentFrame())
+            ::SendMessageW(frame->m_hWnd, 0x0362 /* WM_SETMESSAGESTRING */, 0xe001, 0);
     }
     impl__OnDeactivateUI_COleClientItem__UEAAXH_Z(pThis, bUndoable);
 }
@@ -303,18 +289,23 @@ extern "C" void MS_ABI impl__SetDrawAspect_CRichEditCntrItem__UEAAXW4tagDVASPECT
 // (Slots named from the mfc140u CRichEditCntrItem vftable at 0x335818: 34 is
 // this class's OnDeactivateUI (0x2873d0), 37 its CanActivate (0x2874b0), and
 // 38/39/40 are COleClientItem's OnActivate/OnActivateUI/OnDeactivate.)
+// Deviation: OpenMFC's header declares only OnActivate and OnDeactivate as
+// virtual, so those two dispatch through OpenMFC's own vtable; CanActivate,
+// OnDeactivateUI and OnActivateUI are called statically through their
+// thunks, so an override of those three in a further-derived class is not
+// honoured.
 // Symbol: ?ShowContainerUI@CRichEditCntrItem@@QEAAJH@Z
 extern "C" long MS_ABI impl__ShowContainerUI_CRichEditCntrItem__QEAAJH_Z(
     CRichEditCntrItem* pThis, int b) {
     if (!pThis) return E_NOTIMPL;
-    if (!openmfc::ole_dialog_abi::Call<37, BOOL>(pThis))
+    if (!impl__CanActivate_CRichEditCntrItem__UEAAHXZ(pThis))
         return E_NOTIMPL;
     if (b) {
-        openmfc::ole_dialog_abi::Call<34, void>(pThis, FALSE);
-        openmfc::ole_dialog_abi::Call<40, void>(pThis);
+        impl__OnDeactivateUI_CRichEditCntrItem__UEAAXH_Z(pThis, FALSE);
+        pThis->OnDeactivate();
     } else {
-        openmfc::ole_dialog_abi::Call<38, void>(pThis);
-        openmfc::ole_dialog_abi::Call<39, void>(pThis);
+        pThis->OnActivate();
+        impl__OnActivateUI_COleClientItem__UEAAXXZ(pThis);
     }
     return S_OK;
 }

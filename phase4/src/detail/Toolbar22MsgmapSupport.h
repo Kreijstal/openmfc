@@ -37,7 +37,6 @@ extern "C" const AFX_MSGMAP* MS_ABI impl__GetThisMessageMap_CWnd__KAPEBUAFX_MSGM
 
 // __cdecl (AFXAPI) base-map thunks matching AFX_MSGMAP::pfnGetBaseMap exactly.
 namespace openmfc { namespace detail { namespace toolbar22msgmap {
-const AFX_MSGMAP* AFXAPI gbm_CMFCToolBarNameDialog();
 } } }
 namespace openmfc { namespace detail { namespace toolbar22msgmap {
 const AFX_MSGMAP* AFXAPI gbm_CMFCToolBarsCommandsListBox();
@@ -52,18 +51,14 @@ namespace openmfc { namespace detail { namespace toolbar22msgmap {
 const AFX_MSGMAP* AFXAPI gbm_CMFCToolBarsKeyboardPropertyPage();
 } } }
 namespace openmfc { namespace detail { namespace toolbar22msgmap {
-const AFX_MSGMAP* AFXAPI gbm_CMFCToolBarsListCheckBox();
 } } }
 namespace openmfc { namespace detail { namespace toolbar22msgmap {
-const AFX_MSGMAP* AFXAPI gbm_CMFCToolBarsListPropertyPage();
 } } }
 namespace openmfc { namespace detail { namespace toolbar22msgmap {
-const AFX_MSGMAP* AFXAPI gbm_CMFCToolBarsMenuPropertyPage();
 } } }
 
 // The static maps. m_pfnGetBaseMap delegates to the base (or null at the root).
 namespace openmfc { namespace detail { namespace toolbar22msgmap {
-extern const AFX_MSGMAP classCMFCToolBarNameDialog_msgmap;
 } } }
 namespace openmfc { namespace detail { namespace toolbar22msgmap {
 extern const AFX_MSGMAP classCMFCToolBarsCommandsListBox_msgmap;
@@ -78,13 +73,10 @@ namespace openmfc { namespace detail { namespace toolbar22msgmap {
 extern const AFX_MSGMAP classCMFCToolBarsKeyboardPropertyPage_msgmap;
 } } }
 namespace openmfc { namespace detail { namespace toolbar22msgmap {
-extern const AFX_MSGMAP classCMFCToolBarsListCheckBox_msgmap;
 } } }
 namespace openmfc { namespace detail { namespace toolbar22msgmap {
-extern const AFX_MSGMAP classCMFCToolBarsListPropertyPage_msgmap;
 } } }
 namespace openmfc { namespace detail { namespace toolbar22msgmap {
-extern const AFX_MSGMAP classCMFCToolBarsMenuPropertyPage_msgmap;
 } } }
 
 #define DEF_MM(Cls, GMSym, GTMSym) \

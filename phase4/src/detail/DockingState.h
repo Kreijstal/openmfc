@@ -3,21 +3,18 @@
 #include "openmfc/afxmfc.h"
 
 #include <cstddef>
+#include <memory>
 #include <mutex>
 #include <optional>
 #include <string>
 #include <unordered_map>
+#include <vector>
 
 namespace openmfc::docking_state {
 
-struct CaptionButtonState {
-    UINT id = 0;
-    RECT rect{};
-    BOOL visible = FALSE;
-    BOOL enabled = FALSE;
-    BOOL hot = FALSE;
-    BOOL pressed = FALSE;
-};
+// Keep button addresses stable across array growth and hold them alive during
+// drawing, which may reenter the pane and replace the button list.
+using CaptionButtons = std::vector<std::shared_ptr<CMFCCaptionButton>>;
 
 struct DockingTooltipState {
     HWND target = nullptr;
@@ -77,9 +74,20 @@ struct PaneCoreState {
     BOOL canFloat = TRUE;
     BOOL canAutoHide = FALSE;
     BOOL hasGripper = FALSE;
+    BOOL autoHideMode = FALSE;
     BOOL tabbed = FALSE;
+    void* autoHideBar = nullptr;                  // retail CMFCAutoHideBar* m_pAutoHideBar +0x480
+    CMFCAutoHideButton* autoHideButton = nullptr; // m_pAutoHideButton +0x478
     std::optional<PaneAutoHideRestore> autoHideRestore;
 
+    CaptionButtons captionButtons;                 // CDockablePane m_arrButtons +0x488
+    CRuntimeClass* tabbedControlBarRTC = nullptr;   // CDockablePane m_pTabbedControlBarRTC +0x4b0
+    CToolTipCtrl* toolTip = nullptr;                // CDockablePane m_pToolTip +0x4b8
+    HWND defaultSliderHwnd = nullptr;               // CDockablePane m_hDefaultSlider +0x4c0
+    HWND restoredDefaultSliderHwnd = nullptr;       // CDockablePane m_hRestoredDefaultSlider +0x4c8
+    UINT hotCaptionButtonID = 0;                    // CDockablePane m_nHot +0x4d0
+    UINT hitCaptionButtonID = 0;                    // CDockablePane m_nHit +0x4d4
+    BOOL captionButtonsCaptured = FALSE;            // CDockablePane m_bCaptionButtonsCaptured +0x4d8
     DockingTooltipState* toolTips = nullptr;         // semantic tooltip registrations, side storage
     std::size_t toolTipCount = 0;
     std::size_t toolTipCapacity = 0;

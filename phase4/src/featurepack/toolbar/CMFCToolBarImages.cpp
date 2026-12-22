@@ -6,38 +6,24 @@
 #include "detail/GdicoreSupport.h"
 #include "detail/CMFCToolBarImagesSupport.h"
 
-#include "detail/RetailImageCollections.h"
-using namespace openmfc::detail::imagecollections;
-namespace { void EnsureImageDCs(); void ClearImageDCs(); }
-extern "C" void MS_ABI impl__OnSysColorChange_CMFCToolBarImages__QEAAXXZ(CMFCToolBarImages*);
-extern "C" unsigned char impl__afxGlobalData__3UAFX_GLOBAL_DATA__A[720];
-extern "C" void MS_ABI impl__Initialize_AFX_GLOBAL_DATA__QEAAXXZ(void*);
-
 #include <atomic>
 #include <climits>
+#include <cmath>
 #include <memory>
 #include <string>
 #include <type_traits>
 
-// Retail 0x16b0f0 / 0x16b260 constructs all three collection members before
-// CommonInit. The BOOL constructor argument suppresses Initialize.
+// Symbol: ??0CMFCToolBarImages@@QEAA@XZ
 CMFCToolBarImages::CMFCToolBarImages() {
-    new(m_lstOrigResIds) ResourceIds;
-    new(m_lstOrigResInstances) ResourceInstances;
-    new(m_mapOrigResOffsets) ResourceOffsets;
-    CommonInit(FALSE);
+    InitMembers(FALSE);
 }
-CMFCToolBarImages::CMFCToolBarImages(BOOL noInitialize) {
-    new(m_lstOrigResIds) ResourceIds;
-    new(m_lstOrigResInstances) ResourceInstances;
-    new(m_mapOrigResOffsets) ResourceOffsets;
-    CommonInit(noInitialize);
+// Symbol: ??0CMFCToolBarImages@@QEAA@H@Z
+CMFCToolBarImages::CMFCToolBarImages(BOOL delayInit) {
+    InitMembers(delayInit);
 }
+// Symbol: ??1CMFCToolBarImages@@UEAA@XZ
 CMFCToolBarImages::~CMFCToolBarImages() {
     ReleaseImageWell();
-    reinterpret_cast<ResourceOffsets*>(m_mapOrigResOffsets)->~ResourceOffsets();
-    reinterpret_cast<ResourceInstances*>(m_lstOrigResInstances)->~ResourceInstances();
-    reinterpret_cast<ResourceIds*>(m_lstOrigResIds)->~ResourceIds();
 }
 namespace {
 extern "C" HINSTANCE MS_ABI impl__AfxFindResourceHandle__YAPEAUHINSTANCE____PEB_W0_Z(const wchar_t*, const wchar_t*);
@@ -47,38 +33,23 @@ extern "C" BOOL MS_ABI impl__PreMultiplyAlpha_CMFCToolBarImages__SAHPEAUHBITMAP_
 using OwnedBitmap = std::unique_ptr<std::remove_pointer_t<HBITMAP>, decltype(&::DeleteObject)>;
 using MemoryDC = std::unique_ptr<std::remove_pointer_t<HDC>, decltype(&::DeleteDC)>;
 
-extern "C" int MS_ABI impl__MapBmpTo3dColors_CMFCToolBarImages__KAHAEAPEAUHBITMAP____HKK_Z(HBITMAP*,int,COLORREF,COLORREF);
-static unsigned char* ImageGlobalData() {
-    auto* data=impl__afxGlobalData__3UAFX_GLOBAL_DATA__A;
-    if (!*reinterpret_cast<BOOL*>(data)) { impl__Initialize_AFX_GLOBAL_DATA__QEAAXXZ(data); *reinterpret_cast<BOOL*>(data)=TRUE; }
-    return data;
-}
-static BOOL ImageContrast(unsigned offset) { return *reinterpret_cast<BOOL*>(ImageGlobalData()+offset); }
-// Retail LoadStr 0x16b754..0x16b8ec and resource reload 0x16d6a8..0x16d7ec.
-// A PNG retains the original instance argument; a BMP retains its lookup result.
-OwnedBitmap LoadImageResource(const wchar_t* name,HINSTANCE module,BOOL autoCheckAlpha,BOOL mapColors,
-                              bool reload,HINSTANCE* instance,int* depth) {
+OwnedBitmap LoadImageResource(const wchar_t* name, HINSTANCE module, BOOL autoCheckAlpha, HINSTANCE* loadedFrom = nullptr) {
+    if (!name) return {nullptr, &::DeleteObject};
+    const auto pngModule = module ? module :
+        impl__AfxFindResourceHandle__YAPEAUHINSTANCE____PEB_W0_Z(name, L"PNG");
     CBitmap png;
-    OwnedBitmap bitmap(nullptr,&::DeleteObject);
-    const HINSTANCE pngModule=module?module:impl__AfxFindResourceHandle__YAPEAUHINSTANCE____PEB_W0_Z(name,L"PNG");
-    if (impl__Load_CPngImage__QEAAHPEB_WPEAUHINSTANCE_____Z(&png,name,pngModule))
-        bitmap.reset(static_cast<HBITMAP>(png.Detach()));
-    else {
-        if (!module) module=impl__AfxFindResourceHandle__YAPEAUHINSTANCE____PEB_W0_Z(name,RT_BITMAP);
-        if (instance) *instance=module;
-        UINT flags=LR_CREATEDIBSECTION;
-        if (mapColors && !ImageContrast(0x260) && (!reload || !ImageContrast(0x264))) flags|=LR_LOADMAP3DCOLORS;
-        bitmap.reset(static_cast<HBITMAP>(::LoadImageW(module,name,IMAGE_BITMAP,0,0,flags)));
+    if (pngModule && impl__Load_CPngImage__QEAAHPEB_WPEAUHINSTANCE_____Z(&png, name, pngModule)) {
+        if (loadedFrom) *loadedFrom = pngModule;
+        return {static_cast<HBITMAP>(png.Detach()), &::DeleteObject};
     }
-    BITMAP info={};
-    if (!bitmap || !::GetObjectW(bitmap.get(),sizeof(info),&info)) return {nullptr,&::DeleteObject};
-    *depth=info.bmBitsPixel;
-    if (info.bmBitsPixel>=32)
-        impl__PreMultiplyAlpha_CMFCToolBarImages__SAHPEAUHBITMAP____H_Z(bitmap.get(),autoCheckAlpha);
-    else if ((info.bmBitsPixel>8 && mapColors) || ImageContrast(0x260)) {
-        HBITMAP mapped=bitmap.release();
-        impl__MapBmpTo3dColors_CMFCToolBarImages__KAHAEAPEAUHBITMAP____HKK_Z(&mapped,FALSE,(COLORREF)-1,(COLORREF)-1);
-        bitmap.reset(mapped);
+
+    const auto bitmapModule = module ? module :
+        impl__AfxFindResourceHandle__YAPEAUHINSTANCE____PEB_W0_Z(name, RT_BITMAP);
+    OwnedBitmap bitmap(static_cast<HBITMAP>(::LoadImageW(bitmapModule, name, IMAGE_BITMAP,
+                                                        0, 0, LR_CREATEDIBSECTION)), &::DeleteObject);
+    if (bitmap) {
+        if (loadedFrom) *loadedFrom = bitmapModule;
+        impl__PreMultiplyAlpha_CMFCToolBarImages__SAHPEAUHBITMAP____H_Z(bitmap.get(), autoCheckAlpha);
     }
     return bitmap;
 }
@@ -304,11 +275,13 @@ int CMFCToolBarImages::StoreImageStrip(HBITMAP bitmap, BOOL append, const CSize*
     if (m_bIsTemporary || !bitmap || !::GetObjectW(bitmap, sizeof(info), &info) ||
         info.bmWidth <= 0 || info.bmHeight <= 0) return -1;
 
-    // Retail LoadStr preserves the configured cell size, including 16x15.
-    const CSize size=cellSize?*cellSize:m_sizeImage;
-    // Retail 0x16b95c..0x16b976 counts columns only. Renderer bitmaps
-    // contain several vertically stacked states; their height is independent.
-    if (size.cx <= 0 || size.cy <= 0 || info.bmWidth < size.cx) return -1;
+    // Resource strips are a single row of cells. When no size has been set,
+    // keep the default cell width for a strip and accept a custom single icon.
+    CSize size = cellSize ? *cellSize : m_sizeImage;
+    if (!cellSize && !m_hbmImageWell && size.cx == 16 && size.cy == 15 && info.bmHeight != size.cy) {
+        size = CSize(info.bmWidth < size.cx ? info.bmWidth : size.cx, info.bmHeight);
+    }
+    if (size.cx <= 0 || size.cy <= 0 || info.bmWidth < size.cx || info.bmHeight != size.cy) return -1;
 
     OwnedBitmap stored(nullptr, &::DeleteObject);
     int first = 0;
@@ -331,6 +304,37 @@ int CMFCToolBarImages::StoreImageStrip(HBITMAP bitmap, BOOL append, const CSize*
     return first;
 }
 
+void CMFCToolBarImages::SetImageSize(SIZE size, BOOL updateCount) {
+    m_sizeImage = CSize(size.cx, size.cy);
+    if (updateCount) {
+        BITMAP bmp{};
+        m_iCount = size.cx > 0 && ::GetObjectW(m_hbmImageWell, sizeof(bmp), &bmp) ? bmp.bmWidth / size.cx : 0;
+    }
+}
+
+COLORREF CMFCToolBarImages::SetTransparentColor(COLORREF color) {
+    const COLORREF old = m_clrTransparent;
+    if (old != color) {
+        m_clrTransparent = color;
+        if (!m_bIsTemporary) {
+            if (m_hbmImageLight) ::DeleteObject(m_hbmImageLight);
+            if (m_hbmImageShadow) ::DeleteObject(m_hbmImageShadow);
+        }
+        m_hbmImageLight = m_hbmImageShadow = nullptr;
+    }
+    return old;
+}
+
+BOOL CMFCToolBarImages::LoadRenderer(const wchar_t* name, CSize frame) {
+    const auto bitmap = LoadImageResource(name, nullptr, m_bAutoCheckPremlt);
+    BITMAP bmp{};
+    if (!bitmap || !::GetObjectW(bitmap.get(), sizeof(bmp), &bmp) ||
+        bmp.bmWidth < frame.cx || bmp.bmHeight < frame.cy) return FALSE;
+    // A vertical strip is one toolbar cell containing several renderer states.
+    const CSize cell(frame.cx, bmp.bmHeight);
+    return StoreImageStrip(bitmap.get(), FALSE, &cell) >= 0;
+}
+
 // Symbol: ?Load@CMFCToolBarImages@@QEAAHIPEAUHINSTANCE__@@H@Z
 BOOL CMFCToolBarImages::Load(UINT nIDResource, HINSTANCE hInstRes, BOOL bAdd) {
     return nIDResource && nIDResource <= 0xffff && LoadStr(MAKEINTRESOURCEW(nIDResource), hInstRes, bAdd);
@@ -347,46 +351,32 @@ BOOL CMFCToolBarImages::Load(const wchar_t* file, DWORD maxFileSize) {
                                                             LR_LOADFROMFILE | LR_CREATEDIBSECTION)), &::DeleteObject);
     if (!bitmap || StoreImageStrip(bitmap.get(), FALSE) < 0) return FALSE;
     impl__PreMultiplyAlpha_CMFCToolBarImages__SAHPEAUHBITMAP____H_Z(m_hbmImageWell, m_bAutoCheckPremlt);
-    reinterpret_cast<ResourceOffsets*>(m_mapOrigResOffsets)->RemoveAll();
-    reinterpret_cast<ResourceIds*>(m_lstOrigResIds)->RemoveAll();
-    reinterpret_cast<ResourceInstances*>(m_lstOrigResInstances)->RemoveAll();
+    ClearResources();
     m_bUserImagesList = TRUE;
     m_bModified = FALSE;
     m_strUDLPath = file;
-    if (attributes.dwFileAttributes & FILE_ATTRIBUTE_READONLY) m_bReadOnly=TRUE; // Retail 0x16bd02.
     return TRUE;
 }
 
 // Symbol: ?LoadStr@CMFCToolBarImages@@QEAAHPEB_WPEAUHINSTANCE__@@H@Z
-BOOL CMFCToolBarImages::LoadStr(const wchar_t* name,HINSTANCE module,BOOL append) {
-    // Retail 0x16b6c0..0x16b9b7: replacement cleanup precedes even a failed load.
+BOOL CMFCToolBarImages::LoadStr(const wchar_t* name, HINSTANCE module, BOOL append) {
     if (m_bIsTemporary || !name) return FALSE;
-    auto* ids=reinterpret_cast<ResourceIds*>(m_lstOrigResIds);
-    auto* instances=reinterpret_cast<ResourceInstances*>(m_lstOrigResInstances);
-    auto* offsets=reinterpret_cast<ResourceOffsets*>(m_mapOrigResOffsets);
-    const UINT id=IS_INTRESOURCE(name)?static_cast<UINT>(reinterpret_cast<UINT_PTR>(name)):0;
+    const UINT id = IS_INTRESOURCE(name) ? static_cast<UINT>(reinterpret_cast<UINT_PTR>(name)) : 0;
+    if (append && id && GetResourceOffset(id) >= 0) return TRUE;
+
+    const auto bitmap = LoadImageResource(name, module, m_bAutoCheckPremlt, &module);
+    const int first = StoreImageStrip(bitmap.get(), append);
+    if (first < 0) return FALSE;
     if (!append) {
-        if (m_hbmImageWell) ::DeleteObject(m_hbmImageWell);
-        m_hbmImageWell=nullptr;
-        ids->RemoveAll(); instances->RemoveAll(); offsets->RemoveAll();
-    } else if (id && ids->Find(id)!=nullptr) return TRUE;
-    HINSTANCE retainedModule=module;
-    int depth=0;
-    auto bitmap=LoadImageResource(name,module,m_bAutoCheckPremlt,m_bMapTo3DColors,false,&retainedModule,&depth);
-    if (!bitmap) return FALSE;
-    const int bits=(std::max)(m_nBitsPerPixel,depth);
-    m_nBitsPerPixel=bits;
-    if (append) {
-        if (id) offsets->Set(id,m_iCount);
-        AddImage(bitmap.get(),FALSE);
-        m_nBitsPerPixel=bits;
-        if (id) { ids->AddTail(id); instances->AddTail(retainedModule); }
-    } else m_hbmImageWell=bitmap.release();
-    BITMAP info={};
-    m_iCount=m_hbmImageWell && ::GetObjectW(m_hbmImageWell,sizeof(info),&info)?info.bmWidth/m_sizeImage.cx:0;
-    if (m_hbmImageLight) ::DeleteObject(m_hbmImageLight);
-    if (m_hbmImageShadow) ::DeleteObject(m_hbmImageShadow);
-    m_hbmImageLight=m_hbmImageShadow=nullptr;
+        ClearResources();
+    } else if (id) {
+        m_lstOrigResIds.AddTail(id);
+        m_lstOrigResInstances.AddTail(module);
+        m_mapOrigResOffsets.Add(id, first);
+    }
+    m_bUserImagesList = FALSE;
+    m_bModified = FALSE;
+    m_strUDLPath.Empty();
     return TRUE;
 }
 // Symbol: ?Save@CMFCToolBarImages@@QEAAHPEB_W@Z
@@ -400,18 +390,8 @@ BOOL CMFCToolBarImages::Save(const wchar_t* file) {
     m_bModified = FALSE;
     return TRUE;
 }
-extern "C" int MS_ABI impl__MirrorBitmap_CMFCToolBarImages__SAHAEAPEAUHBITMAP____H_Z(HBITMAP*,int);
 // Symbol: ?AddImage@CMFCToolBarImages@@QEAAHPEAUHBITMAP__@@H@Z
 int CMFCToolBarImages::AddImage(HBITMAP hBitmap, BOOL) {
-    if (m_bIsTemporary) return -1;
-    OwnedBitmap mirrored(nullptr,&::DeleteObject);
-    // Retail 0x16d8cf: append and resource reload mirror a private source
-    // copy; the caller retains ownership of its original bitmap.
-    if (impl__m_bIsRTL_CMFCToolBarImages__1HA) {
-        HBITMAP copy=static_cast<HBITMAP>(::CopyImage(hBitmap,IMAGE_BITMAP,0,0,LR_CREATEDIBSECTION));
-        impl__MirrorBitmap_CMFCToolBarImages__SAHAEAPEAUHBITMAP____H_Z(&copy,m_sizeImage.cx);
-        mirrored.reset(copy); hBitmap=copy;
-    }
     const int first = StoreImageStrip(hBitmap, TRUE);
     if (first >= 0 && m_bUserImagesList) m_bModified = TRUE;
     return first;
@@ -443,42 +423,43 @@ int CMFCToolBarImages::AddIcon(HICON icon, BOOL alphaBlend) {
     const auto bitmap = RasterizeIcon(icon, m_sizeImage, icon && alphaBlend, m_clrTransparent);
     return AddImage(bitmap.get(), TRUE);
 }
+void CMFCToolBarImages::ClearResources() {
+    m_lstOrigResIds.RemoveAll();
+    m_lstOrigResInstances.RemoveAll();
+    m_mapOrigResOffsets.Clear();
+}
+
 // Symbol: ?Clear@CMFCToolBarImages@@QEAAXXZ
 void CMFCToolBarImages::Clear() {
-    // Retail 0x16f690 preserves initialized settings, colors and collection tables.
     if (m_bIsTemporary) return;
     ReleaseImageWell();
-    reinterpret_cast<ResourceIds*>(m_lstOrigResIds)->RemoveAll();
-    reinterpret_cast<ResourceOffsets*>(m_mapOrigResOffsets)->RemoveAll();
-    reinterpret_cast<ResourceInstances*>(m_lstOrigResInstances)->RemoveAll();
-    m_strUDLPath.Empty(); m_bUserImagesList=m_bModified=m_bIsGray=FALSE;
-    m_nGrayImageLuminancePercentage=0;
-    if (m_dblScale!=1.0) { m_sizeImage=m_sizeImageOriginal; m_sizeImageOriginal=CSize(0,0); m_dblScale=1.0; }
+    ClearResources();
+    m_strUDLPath.Empty();
+    m_bUserImagesList = m_bModified = m_bIsGray = FALSE;
+    m_nGrayImageLuminancePercentage = 0;
+    if (m_dblScale != 1) {
+        m_sizeImage = m_sizeImageOriginal;
+        m_sizeImageOriginal = CSize(0, 0);
+        m_dblScale = 1;
+    }
 }
 // Symbol: ?Initialize@CMFCToolBarImages@@QEAAXXZ
 void CMFCToolBarImages::Initialize() {
-    // Retail 0x16b450..0x16b532. Existing collections and C++ members survive.
     if (m_bInitialized) return;
-    EnsureImageDCs();
-    m_sizeImage=CSize(16,15); m_sizeImageOriginal=m_sizeImageDest=CSize(0,0);
-    m_rectLastDraw.SetRectEmpty(); m_rectSubImage.SetRectEmpty();
-    m_clrTransparent=m_clrTransparentOriginal=(COLORREF)-1;
-    m_dblScale=1.0; m_pBmpOriginal=nullptr;
-    m_bStretch=m_bFadeInactive=FALSE; m_nBitsPerPixel=0; m_nLightPercentage=130;
-    m_bMapTo3DColors=m_bCreateMonoDC=TRUE; m_bAlwaysLight=m_bAutoCheckPremlt=FALSE;
-    impl__OnSysColorChange_CMFCToolBarImages__QEAAXXZ(this);
-    m_bInitialized=TRUE;
+    m_sizeImage = CSize(16, 15);
+    m_clrTransparent = m_clrTransparentOriginal = CLR_INVALID;
+    m_nLightPercentage = 130;
+    m_bMapTo3DColors = m_bCreateMonoDC = TRUE;
+    m_clrImageShadow = ::GetSysColor(COLOR_BTNSHADOW);
+    m_bInitialized = TRUE;
 }
 // Symbol: ?CommonInit@CMFCToolBarImages@@QEAAXH@Z
-void CMFCToolBarImages::CommonInit(BOOL noInitialize) {
-    // Retail 0x16b410; it does not reset module-wide RTL or alpha settings.
-    m_bInitialized=m_bUserImagesList=m_bModified=m_bReadOnly=m_bIsTemporary=m_bIsGray=FALSE;
-    m_iCount=0; m_nGrayImageLuminancePercentage=0;
-    m_hbmImageWell=m_hbmImageLight=m_hbmImageShadow=nullptr;
-    if (!noInitialize) Initialize();
+void CMFCToolBarImages::CommonInit(BOOL delayInit) {
+    ReleaseImageWell();
+    ClearResources();
+    m_strUDLPath.Empty();
+    InitMembers(delayInit);
 }
-// Symbol: ?CleanUp@CMFCToolBarImages@@SAXXZ
-void CMFCToolBarImages__CleanUp() { ClearImageDCs(); }
 // Symbol: ??0CMFCToolBarImages@@QEAA@XZ
 extern "C" void* MS_ABI impl___0CMFCToolBarImages__QEAA_XZ(void* pThis) {
     return new(pThis) CMFCToolBarImages();
@@ -531,24 +512,35 @@ extern "C" void MS_ABI impl__Initialize_CMFCToolBarImages__QEAAXXZ(CMFCToolBarIm
 extern "C" void MS_ABI impl__CommonInit_CMFCToolBarImages__QEAAXH_Z(CMFCToolBarImages* pThis, int bFree) {
     pThis->CommonInit((BOOL)bFree);
 }
-// Symbol: ?CleanUp@CMFCToolBarImages@@SAXXZ
-extern "C" void MS_ABI impl__CleanUp_CMFCToolBarImages__SAXXZ() {
-    CMFCToolBarImages__CleanUp();
-}
-BOOL CMFCToolBarImages::m_bDisableTrueColorAlpha = TRUE;
+BOOL CMFCToolBarImages::m_bDisableTrueColorAlpha = FALSE;
 BOOL CMFCToolBarImages::m_bIsDrawOnGlass = FALSE;
 BOOL CMFCToolBarImages::m_bMultiThreaded = FALSE;
 BOOL CMFCToolBarImages::m_bIsRTL = FALSE;
 BYTE CMFCToolBarImages::m_nDisabledImageAlpha = 127;
 BYTE CMFCToolBarImages::m_nFadedImageAlpha = 127;
-void CMFCToolBarImages::InitMembers() { Initialize(); }
-int CMFCToolBarImages::GetCount() const { return m_iCount; }
+void CMFCToolBarImages::InitMembers(BOOL delayInit) {
+    m_iCount = m_nBitsPerPixel = m_nGrayImageLuminancePercentage = m_nLightPercentage = 0;
+    m_bInitialized = m_bUserImagesList = m_bModified = m_bStretch = FALSE;
+    m_bReadOnly = m_bIsTemporary = m_bFadeInactive = m_bIsGray = FALSE;
+    m_bMapTo3DColors = m_bAlwaysLight = m_bAutoCheckPremlt = m_bCreateMonoDC = FALSE;
+    m_sizeImage = m_sizeImageOriginal = m_sizeImageDest = CSize(0, 0);
+    m_rectLastDraw.SetRectEmpty();
+    m_rectSubImage.SetRectEmpty();
+    m_hbmImageWell = m_hbmImageLight = m_hbmImageShadow = nullptr;
+    m_pBmpOriginal = nullptr;
+    m_clrTransparent = m_clrTransparentOriginal = m_clrImageShadow = CLR_INVALID;
+    m_dblScale = 1;
+    if (!delayInit) Initialize();
+}
+int CMFCToolBarImages::GetCount() const {
+    return m_iCount;
+}
 BOOL CMFCToolBarImages::IsValid() const {
     return m_hbmImageWell != nullptr;
 }
 
 int CMFCToolBarImages::GetResourceOffset(UINT id) const {
-    return reinterpret_cast<const ResourceOffsets*>(m_mapOrigResOffsets)->Get(id);
+    return m_mapOrigResOffsets.Lookup(id);
 }
 
 BOOL CMFCToolBarImages::CopyTo(CMFCToolBarImages& destination) const {
@@ -560,14 +552,14 @@ BOOL CMFCToolBarImages::CopyTo(CMFCToolBarImages& destination) const {
         well.reset(static_cast<HBITMAP>(::CopyImage(m_hbmImageWell, IMAGE_BITMAP, 0, 0, LR_CREATEDIBSECTION)));
         if (!well) return FALSE;
     }
-    auto* offsets=reinterpret_cast<ResourceOffsets*>(destination.m_mapOrigResOffsets);
-    offsets->RemoveAll();
-    reinterpret_cast<const ResourceOffsets*>(m_mapOrigResOffsets)->ForEach([&](UINT id,int first) { offsets->Set(id,first); });
-    auto* ids=reinterpret_cast<ResourceIds*>(destination.m_lstOrigResIds);
-    auto* instances=reinterpret_cast<ResourceInstances*>(destination.m_lstOrigResInstances);
-    ids->RemoveAll(); instances->RemoveAll();
-    ids->AddTail(const_cast<ResourceIds*>(reinterpret_cast<const ResourceIds*>(m_lstOrigResIds)));
-    instances->AddTail(const_cast<ResourceInstances*>(reinterpret_cast<const ResourceInstances*>(m_lstOrigResInstances)));
+    destination.ClearResources();
+    for (auto pos = m_lstOrigResIds.GetHeadPosition(); pos != nullptr;)
+        destination.m_lstOrigResIds.AddTail(m_lstOrigResIds.GetNext(pos));
+    for (auto pos = m_lstOrigResInstances.GetHeadPosition(); pos != nullptr;)
+        destination.m_lstOrigResInstances.AddTail(m_lstOrigResInstances.GetNext(pos));
+    m_mapOrigResOffsets.ForEach([&](int id, int offset) {
+        destination.m_mapOrigResOffsets.Add(id, offset);
+    });
 
     destination.ReleaseImageWell();
     destination.m_hbmImageWell = well.release();
@@ -600,29 +592,72 @@ extern "C" int MS_ABI impl__Is32BitTransparencySupported_CMFCToolBarImages__SAHX
 {
     return 1;
 }
-extern "C" COLORREF MS_ABI impl__GetColor_AFX_GLOBAL_DATA__QEAAKH_Z(void*,int);
-extern "C" COLORREF MS_ABI impl__PixelAlpha_CDrawingManager__SAKKNNN_Z(COLORREF,double,double,double);
-// Retail 0x16e840: map the four stock colors through cached global colors.
+// Retail (0x18016e840) scans a 4-entry table at 0x180342d90:
+//   { 0x000000, 0x12 }, { 0x808080, 0x10 }, { 0xC0C0C0, 0x0F }, { 0xFFFFFF, 0x14 }
+// (fixed color, sys-color index: COLOR_BTNTEXT / COLOR_BTNSHADOW /
+//  COLOR_BTNFACE / COLOR_BTNHIGHLIGHT).  On a match the CMFCColorMaker's
+// color for that index is returned; the bHighContrast branch additionally
+// channel-swaps the BGR value into RGB order (0x18016e894..).  The maker
+// singleton is not modeled, so GetSysColor() approximates it (identical under
+// default system colors).
 // Symbol: ?MapToSysColor@CMFCToolBarImages@@SAKKH@Z
-extern "C" COLORREF MS_ABI impl__MapToSysColor_CMFCToolBarImages__SAKKH_Z(COLORREF color,int rgbQuad) {
-    static const struct { COLORREF color; int index; } entries[]={
-        {0x000000,COLOR_BTNTEXT},{0x808080,COLOR_BTNSHADOW},
-        {0xc0c0c0,COLOR_BTNFACE},{0xffffff,COLOR_BTNHIGHLIGHT}
+extern "C" unsigned long MS_ABI impl__MapToSysColor_CMFCToolBarImages__SAKKH_Z(
+    unsigned long clr, int bHighContrast)
+{
+    static const struct { unsigned long clr; int nSys; } kTable[4] = {
+        { 0x000000, COLOR_BTNTEXT },
+        { 0x808080, COLOR_BTNSHADOW },
+        { 0xC0C0C0, COLOR_BTNFACE },
+        { 0xFFFFFF, COLOR_BTNHIGHLIGHT },
     };
-    for (const auto& entry:entries) if (color==entry.color) {
-        const COLORREF mapped=impl__GetColor_AFX_GLOBAL_DATA__QEAAKH_Z(ImageGlobalData(),entry.index);
-        return rgbQuad?RGB(GetBValue(mapped),GetGValue(mapped),GetRValue(mapped)):mapped;
+    for (int i = 0; i < 4; ++i) {
+        if (clr == kTable[i].clr) {
+            const unsigned long sys = ::GetSysColor(kTable[i].nSys); // BGR
+            if (bHighContrast) {
+                // Retail swaps the maker's BGR color into RGB order.
+                return ((sys & 0xFF) << 16) | (sys & 0xFF00) | ((sys >> 16) & 0xFF);
+            }
+            return sys;
+        }
     }
-    return color;
+    return clr;
 }
-// Retail 0x16e940: near-gray channels scale cached clrBarFace independently.
+// Retail (0x18016e940): a near-gray color (all pairwise channel deltas <= 10)
+// is remapped onto the 3D button-face tone by scaling the face color with
+// 1 + (channel - 192)/255 (helpers at 0x18034ff68=1.0, 0x180350090=192.0,
+// 0x180350098=255.0 and the scale routine 0x18005b310); everything else is
+// returned unchanged.  The global face color at 0x1803c1680 is approximated
+// with GetSysColor(COLOR_BTNFACE).
 // Symbol: ?MapToSysColorAlpha@CMFCToolBarImages@@SAKK@Z
-extern "C" COLORREF MS_ABI impl__MapToSysColorAlpha_CMFCToolBarImages__SAKK_Z(COLORREF color) {
-    const int red=GetRValue(color),green=GetGValue(color),blue=GetBValue(color);
-    if (std::abs(red-green)>10 || std::abs(red-blue)>10 || std::abs(green-blue)>10) return color;
-    const COLORREF face=*reinterpret_cast<COLORREF*>(ImageGlobalData()+0x60);
-    return impl__PixelAlpha_CDrawingManager__SAKKNNN_Z(face,
-        1.0+(red-192)/255.0,1.0+(green-192)/255.0,1.0+(blue-192)/255.0);
+extern "C" unsigned long MS_ABI impl__MapToSysColorAlpha_CMFCToolBarImages__SAKK_Z(
+    unsigned long clr)
+{
+    const int r = static_cast<int>((clr >> 16) & 0xFF);
+    const int g = static_cast<int>((clr >> 8) & 0xFF);
+    const int b = static_cast<int>(clr & 0xFF);
+
+    if (std::abs(r - g) > 10 || std::abs(g - b) > 10 || std::abs(r - b) > 10) {
+        return clr;   // not gray -> unchanged (retail 0x18016ea0e)
+    }
+
+    const unsigned long sys = ::GetSysColor(COLOR_BTNFACE);
+    const int sr = static_cast<int>((sys >> 16) & 0xFF);
+    const int sg = static_cast<int>((sys >> 8) & 0xFF);
+    const int sb = static_cast<int>(sys & 0xFF);
+
+    // Scale channel ch by f, rounding like retail (round-half-up, clamp 255,
+    // and a ch==0/f>1 special case from 0x18005b310).
+    auto scale = [](int ch, double f) -> int {
+        double v = static_cast<double>(ch) * f + 0.5;
+        if (ch == 0 && f > 1.0) v = (f - 1.0) * 255.0 + 0.5;
+        if (v > 255.0) return 255;
+        if (v < 0.0) return 0;
+        return static_cast<int>(v);
+    };
+
+    return (static_cast<unsigned long>(scale(sr, 1.0 + (r - 192) / 255.0)) << 16)
+         | (static_cast<unsigned long>(scale(sg, 1.0 + (g - 192) / 255.0)) << 8)
+         |  static_cast<unsigned long>(scale(sb, 1.0 + (b - 192) / 255.0));
 }
 // Retail (0x18016ea20) is the inverse of MapToSysColor: for each of the four
 // table entries it compares clr against the maker's color for that entry
@@ -655,10 +690,7 @@ extern "C" unsigned long MS_ABI impl__MapFromSysColor_CMFCToolBarImages__SAKKH_Z
 #define TI_OFF_BOOL(p, off) (*reinterpret_cast<BOOL*>(reinterpret_cast<char*>(p) + (off)))
 #define TI_OFF_INT(p, off)  (*reinterpret_cast<int*>(reinterpret_cast<char*>(p) + (off)))
 #define TI_OFF_PTR(p, off)  (*reinterpret_cast<void**>(reinterpret_cast<char*>(p) + (off)))
-// Retail (0x18016fe90): clear/init dst (helper 0x18016f690), then mark it
-// temporary + read-only and copy size/well/count/bpp from src.  Transcribed
-// 1:1; the helper is the public InitMembers() (via Clear() which also resets
-// the side-table state the OpenMFC core keeps per object).
+// Temporary lists borrow the source image well without its resource list.
 // Symbol: ?CopyTemp@CMFCToolBarImages@@IEAAXAEAV1@@Z
 extern "C" void MS_ABI impl__CopyTemp_CMFCToolBarImages__IEAAXAEAV1__Z(
     CMFCToolBarImages* pThis, CMFCToolBarImages* pDst)
@@ -741,17 +773,25 @@ struct ImageDCs {
     CRITICAL_SECTION cs;
 
     ImageDCs() {
+        ::InitializeCriticalSection(&cs);
+    }
+    void Ensure() {
+        if (hDCGlyphs && hDCMono) return;
+        Reset();
         // The shared DCs must remain valid after the creating thread exits.
         if (const auto screen = ::GetDC(nullptr)) {
             hDCGlyphs = ::CreateCompatibleDC(screen);
             hDCMono = ::CreateCompatibleDC(screen);
             ::ReleaseDC(nullptr, screen);
         }
-        ::InitializeCriticalSection(&cs);
     }
-    ~ImageDCs() {
+    void Reset() {
         if (hDCGlyphs) ::DeleteDC(hDCGlyphs);
         if (hDCMono) ::DeleteDC(hDCMono);
+        hDCGlyphs = hDCMono = nullptr;
+    }
+    ~ImageDCs() {
+        Reset();
         ::DeleteCriticalSection(&cs);
     }
 };
@@ -759,19 +799,6 @@ struct ImageDCs {
 ImageDCs& GlobalImageDCs() {
     static ImageDCs imageDCs;
     return imageDCs;
-}
-
-void EnsureImageDCs() {
-    auto& dcs=GlobalImageDCs();
-    if (!dcs.hDCGlyphs) dcs.hDCGlyphs=::CreateCompatibleDC(nullptr);
-    if (!dcs.hDCMono) dcs.hDCMono=::CreateCompatibleDC(nullptr);
-    if (!dcs.hDCGlyphs || !dcs.hDCMono) AfxThrowResourceException();
-}
-void ClearImageDCs() {
-    auto& dcs=GlobalImageDCs();
-    if (dcs.hDCGlyphs) ::DeleteDC(dcs.hDCGlyphs);
-    if (dcs.hDCMono) ::DeleteDC(dcs.hDCMono);
-    dcs.hDCGlyphs=dcs.hDCMono=nullptr;
 }
 
 class ImageDrawLock {
@@ -936,7 +963,7 @@ BOOL CMFCToolBarImages::Draw(CDC* dc, int x, int y, int index, BOOL highlighted,
     const ImageSourceDC src(dest, m_hbmImageWell);
     if (!src.Get()) return FALSE;
     const bool onGlass = impl__m_bIsDrawOnGlass_CMFCToolBarImages__2HA || m_bIsDrawOnGlass;
-    const bool disableTrueColorAlpha = impl__m_bDisableTrueColorAlpha_CMFCToolBarImages__2HA != 0;
+    const bool disableTrueColorAlpha = impl__m_bDisableTrueColorAlpha_CMFCToolBarImages__2HA || m_bDisableTrueColorAlpha;
     if (disabled && (m_nBitsPerPixel == 32 || !disableTrueColorAlpha))
         alpha = impl__m_nDisabledImageAlpha_CMFCToolBarImages__1EA;
     else if (inactive && m_bFadeInactive)
@@ -982,6 +1009,13 @@ extern "C" int MS_ABI impl__DrawEx_CMFCToolBarImages__QEAAHPEAVCDC__VCRect__HW4I
 {
     return images && images->DrawEx(dc, bounds, index, horizontal, vertical, source, alpha);
 }
+// Symbol: ?CleanUp@CMFCToolBarImages@@SAXXZ
+extern "C" void MS_ABI impl__CleanUp_CMFCToolBarImages__SAXXZ() {
+    auto& dcs = GlobalImageDCs();
+    const ImageDrawLock lock(dcs.cs);
+    dcs.Reset();
+}
+
 void CMFCToolBarImages::EndDrawImage(tagAFXDrawState& state) {
     auto& dcs = GlobalImageDCs();
     const ImageDrawLock lock(dcs.cs);
@@ -1246,141 +1280,88 @@ extern "C" int MS_ABI impl__CreateFromImageList_CMFCToolBarImages__QEAAHAEBVCIma
     return 1;
 }
 #undef TI_OFF_INT
-// Retail 0x170510: swap each cell's horizontal pixel pairs. A 32bpp DIB
-// uses its bits directly; lower-depth bitmaps use a selected DC and Get/SetPixel.
+namespace {
+// Both DDBs and DIBs can be mirrored in place. GetBitmapBits keeps palette
+// indices intact, including packed 1- and 4-bit pixels.
+BOOL MirrorCells(HBITMAP bitmap, int span, bool vertical) {
+    if (!bitmap) return TRUE;
+    BITMAP bmp{};
+    if (span <= 0 || !::GetObjectW(bitmap, sizeof(bmp), &bmp) || bmp.bmPlanes != 1) return FALSE;
+    const int stride = bmp.bmWidthBytes;
+    const int depth = bmp.bmBitsPixel;
+    if (!stride || !depth || bmp.bmHeight > INT_MAX / stride) return FALSE;
+    const int length = stride * bmp.bmHeight;
+    ::GdiFlush();
+    auto* bits = static_cast<BYTE*>(bmp.bmBits);
+    std::vector<BYTE> storage;
+    if (!bits) {
+        storage.resize(length);
+        bits = storage.data();
+        if (::GetBitmapBits(bitmap, length, bits) != length) return FALSE;
+    }
+    if (vertical) {
+        for (int first = 0; first <= bmp.bmHeight - span; first += span) {
+            for (int y = 0; y < span / 2; ++y) {
+                auto* top = bits + stride * (first + y);
+                auto* bottom = bits + stride * (first + span - 1 - y);
+                std::swap_ranges(top, top + stride, bottom);
+            }
+        }
+    } else {
+        for (int y = 0; y < bmp.bmHeight; ++y) {
+            auto* row = bits + stride * y;
+            for (int first = 0; first <= bmp.bmWidth - span; first += span) {
+                for (int x = 0; x < span / 2; ++x) {
+                    const int a = first + x, b = first + span - x - 1;
+                    if (depth >= 8) {
+                        const int bytes = depth / 8;
+                        std::swap_ranges(row + a * bytes, row + (a + 1) * bytes, row + b * bytes);
+                    } else {
+                        const int lo = 8 - depth - a * depth % 8;
+                        const int hi = 8 - depth - b * depth % 8;
+                        BYTE& l = row[a * depth / 8];
+                        BYTE& r = row[b * depth / 8];
+                        const int diff = ((l >> lo) ^ (r >> hi)) & ((1 << depth) - 1);
+                        l ^= static_cast<BYTE>(diff << lo);
+                        r ^= static_cast<BYTE>(diff << hi);
+                    }
+                }
+            }
+        }
+    }
+    return bmp.bmBits || ::SetBitmapBits(bitmap, length, bits) == length;
+}
+} // namespace
+
 // Symbol: ?MirrorBitmap@CMFCToolBarImages@@SAHAEAPEAUHBITMAP__@@H@Z
 extern "C" int MS_ABI impl__MirrorBitmap_CMFCToolBarImages__SAHAEAPEAUHBITMAP____H_Z(
-    HBITMAP* pHBitmap, int nWidth)
-{
-    if (!pHBitmap) return 0;
-    if (!*pHBitmap) return 1;
-    if (nWidth <= 0) return 0;
-
-    BITMAP bmp;
-    if (!::GetObjectW(*pHBitmap, sizeof(BITMAP), &bmp)) return 0;
-
-    if (bmp.bmBitsPixel!=32) {
-        // Retail 0x170686..0x1707f7, preserving the caller's bitmap handle.
-        const MemoryDC dc(::CreateCompatibleDC(nullptr),&::DeleteDC);
-        const HGDIOBJ old=::SelectObject(dc.get(),*pHBitmap);
-        if (!old) return FALSE;
-        for (int cell=0;cell<bmp.bmWidth/nWidth;++cell) for (int y=0;y<bmp.bmHeight;++y)
-            for (int left=cell*nWidth,right=left+nWidth-1;left<right;++left,--right) {
-                const COLORREF color=::GetPixel(dc.get(),left,y);
-                const COLORREF opposite=::GetPixel(dc.get(),right,y);
-                ::SetPixel(dc.get(),left,y,opposite); ::SetPixel(dc.get(),right,y,color);
-            }
-        ::SelectObject(dc.get(),old);
-        return TRUE;
-    }
-    if (!bmp.bmBits) return FALSE;
-
-    const int nImages = bmp.bmWidth / nWidth;
-    const int half = nWidth / 2;
-    DWORD* const bits = static_cast<DWORD*>(bmp.bmBits);
-    for (int iy = 0; iy < nImages; ++iy) {
-        for (int y = 0; y < bmp.bmHeight; ++y) {
-            DWORD* left = bits + static_cast<long>(iy) * nWidth
-                               + static_cast<long>(y) * bmp.bmWidth;
-            DWORD* right = left + nWidth - 1;
-            for (int ic = 0; ic < half; ++ic) {
-                const DWORD tmp = left[ic];
-                left[ic] = right[-ic];
-                right[-ic] = tmp;
-            }
-        }
-    }
-    return 1;
+    HBITMAP* bitmap, int width) {
+    return bitmap && MirrorCells(*bitmap, width, false);
 }
-// Retail (0x180170870): vertically flip each nWidth-row-tall sub-image by
-// swapping whole scan lines.  Direct path (bmPlanes == bmBitsPixel, bmBits
-// present) transcribed; the GetBitmapBits fallback (0x180170a2c) is not.
 // Symbol: ?MirrorBitmapVert@CMFCToolBarImages@@SAHAEAPEAUHBITMAP__@@H@Z
 extern "C" int MS_ABI impl__MirrorBitmapVert_CMFCToolBarImages__SAHAEAPEAUHBITMAP____H_Z(
-    HBITMAP* pHBitmap, int nWidth)
-{
-    if (!pHBitmap) return 0;
-    if (!*pHBitmap) return 1;
-    if (nWidth <= 0) return 0;
-
-    BITMAP bmp;
-    if (!::GetObjectW(*pHBitmap, sizeof(BITMAP), &bmp)) return 0;
-
-    // Retail direct path requires bmBitsPixel >= 16, bmPlanes == bmBitsPixel
-    // and bmBits (0x1801708e3 / 0x180170908).
-    if (bmp.bmBitsPixel < 16 || bmp.bmPlanes != bmp.bmBitsPixel || !bmp.bmBits) {
-        // TODO(clean-room): retail falls back to a GetBitmapBits/SetBitmapBits
-        // row swap (0x180170a2c); not modeled.
-        return 0;
-    }
-
-    const int nImages = bmp.bmWidth / nWidth;
-    const int half = nWidth / 2;
-    // (bmWidth * bpp + 7) / 8 rounded up to a 4-byte boundary (0x180170928..).
-    int rowBytes = (bmp.bmWidth * bmp.bmBitsPixel + 7) / 8;
-    rowBytes = (rowBytes + 3) & ~3;
-
-    std::vector<unsigned char> tmp(static_cast<size_t>(rowBytes));
-    unsigned char* const base = static_cast<unsigned char*>(bmp.bmBits);
-    for (int iy = 0; iy < nImages; ++iy) {
-        for (int y = 0; y < half; ++y) {
-            unsigned char* top = base + static_cast<long>(iy) * nWidth * rowBytes
-                                      + static_cast<long>(y) * rowBytes;
-            unsigned char* bottom = base + static_cast<long>(iy) * nWidth * rowBytes
-                                         + static_cast<long>(nWidth - 1 - y) * rowBytes;
-            std::memcpy(tmp.data(), top, rowBytes);
-            std::memcpy(top, bottom, rowBytes);
-            std::memcpy(bottom, tmp.data(), rowBytes);
-        }
-    }
-    return 1;
+    HBITMAP* bitmap, int height) {
+    return bitmap && MirrorCells(*bitmap, height, true);
 }
-#define TI_OFF_INT(p, off)  (*reinterpret_cast<int*>(reinterpret_cast<char*>(p) + (off)))
-#define TI_OFF_PTR(p, off)  (*reinterpret_cast<void**>(reinterpret_cast<char*>(p) + (off)))
-// Retail (0x180170810): MirrorBitmap the well, then the light/shadow bitmaps
-// when present; returns the first result.
+
+BOOL CMFCToolBarImages::Mirror() {
+    return MirrorCells(m_hbmImageWell, m_sizeImage.cx, false) &&
+           MirrorCells(m_hbmImageLight, m_sizeImage.cx, false) &&
+           MirrorCells(m_hbmImageShadow, m_sizeImage.cx, false);
+}
+BOOL CMFCToolBarImages::MirrorVert() {
+    return MirrorCells(m_hbmImageWell, m_sizeImage.cy, true) &&
+           MirrorCells(m_hbmImageLight, m_sizeImage.cy, true) &&
+           MirrorCells(m_hbmImageShadow, m_sizeImage.cy, true);
+}
 // Symbol: ?Mirror@CMFCToolBarImages@@QEAAHXZ
-extern "C" int MS_ABI impl__Mirror_CMFCToolBarImages__QEAAHXZ(CMFCToolBarImages* pThis)
-{
-    if (!pThis) return 0;
-    const int w = TI_OFF_INT(pThis, 0x68);          // m_sizeImage.cx
-    if (!impl__MirrorBitmap_CMFCToolBarImages__SAHAEAPEAUHBITMAP____H_Z(
-            reinterpret_cast<HBITMAP*>(reinterpret_cast<char*>(pThis) + 0xA0), w)) {
-        return 0;
-    }
-    if (TI_OFF_PTR(pThis, 0xA8)) {                  // m_hbmImageLight
-        impl__MirrorBitmap_CMFCToolBarImages__SAHAEAPEAUHBITMAP____H_Z(
-            reinterpret_cast<HBITMAP*>(reinterpret_cast<char*>(pThis) + 0xA8), w);
-    }
-    if (TI_OFF_PTR(pThis, 0xB0)) {                  // m_hbmImageShadow
-        impl__MirrorBitmap_CMFCToolBarImages__SAHAEAPEAUHBITMAP____H_Z(
-            reinterpret_cast<HBITMAP*>(reinterpret_cast<char*>(pThis) + 0xB0), w);
-    }
-    return 1;
+extern "C" int MS_ABI impl__Mirror_CMFCToolBarImages__QEAAHXZ(CMFCToolBarImages* images) {
+    return images && images->Mirror();
 }
-// Retail (0x180170bb0): same pattern as Mirror with MirrorBitmapVert and the
-// image height (m_sizeImage.cy).
 // Symbol: ?MirrorVert@CMFCToolBarImages@@QEAAHXZ
-extern "C" int MS_ABI impl__MirrorVert_CMFCToolBarImages__QEAAHXZ(CMFCToolBarImages* pThis)
-{
-    if (!pThis) return 0;
-    const int h = TI_OFF_INT(pThis, 0x6C);          // m_sizeImage.cy
-    if (!impl__MirrorBitmapVert_CMFCToolBarImages__SAHAEAPEAUHBITMAP____H_Z(
-            reinterpret_cast<HBITMAP*>(reinterpret_cast<char*>(pThis) + 0xA0), h)) {
-        return 0;
-    }
-    if (TI_OFF_PTR(pThis, 0xA8)) {                  // m_hbmImageLight
-        impl__MirrorBitmapVert_CMFCToolBarImages__SAHAEAPEAUHBITMAP____H_Z(
-            reinterpret_cast<HBITMAP*>(reinterpret_cast<char*>(pThis) + 0xA8), h);
-    }
-    if (TI_OFF_PTR(pThis, 0xB0)) {                  // m_hbmImageShadow
-        impl__MirrorBitmapVert_CMFCToolBarImages__SAHAEAPEAUHBITMAP____H_Z(
-            reinterpret_cast<HBITMAP*>(reinterpret_cast<char*>(pThis) + 0xB0), h);
-    }
-    return 1;
+extern "C" int MS_ABI impl__MirrorVert_CMFCToolBarImages__QEAAHXZ(CMFCToolBarImages* images) {
+    return images && images->MirrorVert();
 }
-#undef TI_OFF_INT
-#undef TI_OFF_PTR
 // Retail (0x18016fe80) is a tail call: MapBmpTo3dColors(&m_hbmImageWell, ...).
 // Symbol: ?MapTo3dColors@CMFCToolBarImages@@QEAAHHKK@Z
 extern "C" int MS_ABI impl__MapTo3dColors_CMFCToolBarImages__QEAAHHKK_Z(
@@ -1392,38 +1373,49 @@ extern "C" int MS_ABI impl__MapTo3dColors_CMFCToolBarImages__QEAAHHKK_Z(
         reinterpret_cast<HBITMAP*>(reinterpret_cast<char*>(pThis) + 0xA0),
         bAutoCheckPremlt, clrSrc, clrDest);
 }
-// Retail 0x16fc10..0x16fe7d: replace the handle only after copying and
-// mapping the complete bitmap; both DC selections are restored first.
+namespace {
+// Use a temporary 32-bit DIB to manipulate device-dependent and paletted
+// bitmaps. GDI converts the pixels back into the original format on commit.
+template<class Transform>
+BOOL TransformBitmap(HBITMAP bitmap, COLORREF skip, Transform transform) {
+    BITMAP bmp{};
+    if (!::GetObjectW(bitmap, sizeof(bmp), &bmp)) return FALSE;
+    const auto copy = CopyCell(bitmap, {bmp.bmWidth, bmp.bmHeight}, 0, true, false, CLR_INVALID);
+    BITMAP target{};
+    if (!copy || !::GetObjectW(copy.get(), sizeof(target), &target) || !target.bmBits) return FALSE;
+    ::GdiFlush();
+    auto* data = static_cast<RGBQUAD*>(target.bmBits);
+    for (size_t i = 0; i < size_t(bmp.bmWidth) * bmp.bmHeight; ++i) {
+        auto& p = data[i];
+        const int a = bmp.bmBitsPixel == 32 ? p.rgbReserved : 255;
+        if (!a) continue;
+        auto straight = [a](BYTE c) { return std::min(255, (c * 255 + a / 2) / a); };
+        const COLORREF color = RGB(straight(p.rgbRed), straight(p.rgbGreen), straight(p.rgbBlue));
+        if (color == skip) continue;
+        const COLORREF result = transform(color);
+        if (result == color) continue;
+        p.rgbRed = static_cast<BYTE>(GetRValue(result) * a / 255);
+        p.rgbGreen = static_cast<BYTE>(GetGValue(result) * a / 255);
+        p.rgbBlue = static_cast<BYTE>(GetBValue(result) * a / 255);
+    }
+    const MemoryDC src(::CreateCompatibleDC(nullptr), &::DeleteDC);
+    const MemoryDC dst(::CreateCompatibleDC(nullptr), &::DeleteDC);
+    return src && dst && ::SelectObject(src.get(), copy.get()) && ::SelectObject(dst.get(), bitmap) &&
+           ::BitBlt(dst.get(), 0, 0, bmp.bmWidth, bmp.bmHeight, src.get(), 0, 0, SRCCOPY);
+}
+} // namespace
+
 // Symbol: ?MapBmpTo3dColors@CMFCToolBarImages@@KAHAEAPEAUHBITMAP__@@HKK@Z
 extern "C" int MS_ABI impl__MapBmpTo3dColors_CMFCToolBarImages__KAHAEAPEAUHBITMAP____HKK_Z(
-    HBITMAP* bitmap,int mapArgument,COLORREF source,COLORREF destination)
+    HBITMAP* pHBitmap, int bAutoCheckPremlt,
+    unsigned long clrSrc, unsigned long clrDest)
 {
-    if (!bitmap || !*bitmap || (source!=(COLORREF)-1 && destination==(COLORREF)-1)) return FALSE;
-    const MemoryDC input(::CreateCompatibleDC(nullptr),&::DeleteDC);
-    BITMAP info={};
-    if (!::GetObjectW(*bitmap,sizeof(info),&info)) return FALSE;
-    const HGDIOBJ oldInput=::SelectObject(input.get(),*bitmap);
-    if (!oldInput) return FALSE;
-    OwnedBitmap copy(::CreateCompatibleBitmap(input.get(),info.bmWidth,info.bmHeight),&::DeleteObject);
-    if (!copy) { ::SelectObject(input.get(),oldInput); return FALSE; }
-    const MemoryDC output(::CreateCompatibleDC(input.get()),&::DeleteDC);
-    const HGDIOBJ oldOutput=::SelectObject(output.get(),copy.get());
-    if (!oldOutput) { ::SelectObject(input.get(),oldInput); return FALSE; }
-    ::BitBlt(output.get(),0,0,info.bmWidth,info.bmHeight,input.get(),0,0,SRCCOPY);
-    for (int x=0;x<info.bmWidth;++x) for (int y=0;y<info.bmHeight;++y) {
-        COLORREF color=::GetPixel(output.get(),x,y),mapped;
-        if (source!=(COLORREF)-1) { if (color!=source) continue; mapped=destination; }
-        else {
-            mapped=info.bmBitsPixel==24 && !impl__m_bDisableTrueColorAlpha_CMFCToolBarImages__2HA
-                ?impl__MapToSysColorAlpha_CMFCToolBarImages__SAKK_Z(color)
-                :impl__MapToSysColor_CMFCToolBarImages__SAKKH_Z(color,mapArgument);
-            if (mapped==color) continue;
-        }
-        ::SetPixel(output.get(),x,y,mapped);
-    }
-    ::SelectObject(output.get(),oldOutput); ::SelectObject(input.get(),oldInput);
-    ::DeleteObject(*bitmap); *bitmap=copy.release();
-    return TRUE;
+    if (!pHBitmap || !*pHBitmap || (clrSrc != CLR_INVALID && clrDest == CLR_INVALID)) return FALSE;
+    if (bAutoCheckPremlt) impl__PreMultiplyAlpha_CMFCToolBarImages__SAHPEAUHBITMAP____H_Z(*pHBitmap, TRUE);
+    return TransformBitmap(*pHBitmap, CLR_INVALID, [=](COLORREF color) {
+        if (clrSrc == CLR_INVALID) return impl__MapToSysColor_CMFCToolBarImages__SAKKH_Z(color, FALSE);
+        return color == clrSrc ? clrDest : color;
+    });
 }
 #define TI_OFF_BOOL(p, off) (*reinterpret_cast<BOOL*>(reinterpret_cast<char*>(p) + (off)))
 // Retail (0x180170000, mfc140u) tail-calls the static PreMultiplyAlpha
@@ -1469,182 +1461,206 @@ extern "C" int MS_ABI impl__PreMultiplyAlpha_CMFCToolBarImages__IEAAHPEAUHBITMAP
     }
     return 1;
 }
-#define TI_OFF_INT(p, off)  (*reinterpret_cast<int*>(reinterpret_cast<char*>(p) + (off)))
-#define TI_OFF_PTR(p, off)  (*reinterpret_cast<void**>(reinterpret_cast<char*>(p) + (off)))
-// Retail (0x180170110) flags the images gray and runs a gamma/LUT conversion
-// over the well.  The state writes are transcribed; the pixel loop is not.
-// Symbol: ?GrayImages@CMFCToolBarImages@@QEAAHH@Z
-extern "C" int MS_ABI impl__GrayImages_CMFCToolBarImages__QEAAHH_Z(
-    CMFCToolBarImages* pThis, int nLuminancePercentage)
-{
-    if (!pThis) return 0;
-    TI_OFF_BOOL(pThis, 0x34) = TRUE;                // m_bIsGray
-    TI_OFF_INT(pThis, 0x10) = nLuminancePercentage; // m_nGrayImageLuminancePercentage
-    if (!TI_OFF_PTR(pThis, 0xA0)) return 0;         // no well -> FALSE
-    // TODO(clean-room): transcribed partially -- retail (0x180170110) walks
-    // the well pixels applying the luminance table; not modeled.
-    return 0;
+#undef TI_OFF_BOOL
+
+BOOL CMFCToolBarImages::GrayImages(int luminance) {
+    m_bIsGray = TRUE;
+    m_nGrayImageLuminancePercentage = luminance;
+    if (m_bIsTemporary || !m_hbmImageWell) return FALSE;
+    if (luminance <= 0) luminance = 100;
+    return TransformBitmap(m_hbmImageWell, m_nBitsPerPixel == 32 ? CLR_INVALID : m_clrTransparent,
+        [luminance](COLORREF color) {
+            const auto extrema = std::minmax({GetRValue(color), GetGValue(color), GetBValue(color)});
+            const int gray = static_cast<int>(std::min(255.0, (extrema.first + extrema.second) * (luminance / 200.0)));
+            return RGB(gray, gray, gray);
+        });
 }
-#define TI_OFF_8(p, off)    (*reinterpret_cast<unsigned long long*>(reinterpret_cast<char*>(p) + (off)))
-#define TI_OFF_DBL(p, off)  (*reinterpret_cast<double*>(reinterpret_cast<char*>(p) + (off)))
-#define TI_OFF_ULONG(p, off)(*reinterpret_cast<unsigned long*>(reinterpret_cast<char*>(p) + (off)))
-struct ImageMemberAccess : CMFCToolBarImages {
-    static auto& strUDLPath(CMFCToolBarImages* p) { return p->*&ImageMemberAccess::m_strUDLPath; }
-    static auto& lstOrigResIds(CMFCToolBarImages* p) { return p->*&ImageMemberAccess::m_lstOrigResIds; }
-    static auto& lstOrigResInstances(CMFCToolBarImages* p) { return p->*&ImageMemberAccess::m_lstOrigResInstances; }
-    static auto& hbmImageWell(CMFCToolBarImages* p) { return p->*&ImageMemberAccess::m_hbmImageWell; }
-    static auto& bAutoCheckPremlt(CMFCToolBarImages* p) { return p->*&ImageMemberAccess::m_bAutoCheckPremlt; }
-    static auto& bMapTo3DColors(CMFCToolBarImages* p) { return p->*&ImageMemberAccess::m_bMapTo3DColors; }
-    static auto& nBitsPerPixel(CMFCToolBarImages* p) { return p->*&ImageMemberAccess::m_nBitsPerPixel; }
-};
-// Retail 0x16d500..0x16d835 restores unscaled geometry/transparency and
-// reloads user images or the resource lists. An empty resource history returns
-// before recounting, RTL mirroring, cache invalidation and shadow-color update.
-// Symbol: ?OnSysColorChange@CMFCToolBarImages@@QEAAXXZ
-extern "C" void MS_ABI impl__OnSysColorChange_CMFCToolBarImages__QEAAXXZ(
-    CMFCToolBarImages* pThis)
-{
-    if (!pThis) return;
+// Symbol: ?GrayImages@CMFCToolBarImages@@QEAAHH@Z
+extern "C" int MS_ABI impl__GrayImages_CMFCToolBarImages__QEAAHH_Z(CMFCToolBarImages* images, int luminance) {
+    return images && images->GrayImages(luminance);
+}
 
-    if (TI_OFF_BOOL(pThis, 0x2C)) return;           // m_bIsTemporary
-
-    if (TI_OFF_DBL(pThis, 0xE8) != 1.0) {           // m_dblScale
-        TI_OFF_DBL(pThis, 0xE8) = 1.0;
-        TI_OFF_INT(pThis, 0x0C) = 0;                // m_nBitsPerPixel
-        const unsigned long clrOrig = TI_OFF_ULONG(pThis, 0xDC); // m_clrTransparentOriginal
-        if (clrOrig != static_cast<unsigned long>(-1)) {
-            TI_OFF_ULONG(pThis, 0xD8) = clrOrig;    // m_clrTransparent
-            TI_OFF_ULONG(pThis, 0xDC) = static_cast<unsigned long>(-1);
-        }
-        TI_OFF_8(pThis, 0x68) = TI_OFF_8(pThis, 0x70); // m_sizeImage = m_sizeImageOriginal
-        TI_OFF_8(pThis, 0x70) = 0;                      // m_sizeImageOriginal
-        TI_OFF_8(pThis, 0x78) = 0;                      // m_sizeImageDest
-        std::memset(reinterpret_cast<char*>(pThis) + 0x80, 0, 16); // m_rectLastDraw
-        std::memset(reinterpret_cast<char*>(pThis) + 0x90, 0, 16); // m_rectSubImage
-    }
-
-    // Retail 0x16d58f..0x16d825: reload only an existing image well.
-    if (TI_OFF_PTR(pThis,0xA0)) {
-        if (TI_OFF_BOOL(pThis,0x1C)) {
-            pThis->Load(static_cast<const wchar_t*>(ImageMemberAccess::strUDLPath(pThis)),0);
+void CMFCToolBarImages::OnSysColorChange() {
+    if (m_bIsTemporary) return;
+    if (m_bUserImagesList && !m_strUDLPath.IsEmpty()) {
+        const CString path(m_strUDLPath);
+        const auto size = m_sizeImage;
+        if (m_dblScale != 1) m_sizeImage = m_sizeImageOriginal;
+        if (Load(path, 0)) {
+            if (m_dblScale != 1) m_clrTransparent = m_clrTransparentOriginal;
+            m_dblScale = 1;
+            m_sizeImageOriginal = m_sizeImageDest = CSize(0, 0);
+            m_rectLastDraw.SetRectEmpty();
+            m_rectSubImage.SetRectEmpty();
+            if (impl__m_bIsRTL_CMFCToolBarImages__1HA) Mirror();
+            if (m_bIsGray) GrayImages(m_nGrayImageLuminancePercentage);
         } else {
-            auto* ids=reinterpret_cast<ResourceIds*>(ImageMemberAccess::lstOrigResIds(pThis));
-            auto* instances=reinterpret_cast<ResourceInstances*>(ImageMemberAccess::lstOrigResInstances(pThis));
-            if (ids->IsEmpty()) return;
-            ::DeleteObject(ImageMemberAccess::hbmImageWell(pThis)); ImageMemberAccess::hbmImageWell(pThis)=nullptr;
-            auto idPosition=ids->GetHeadPosition(); auto instancePosition=instances->GetHeadPosition();
-            while (idPosition!=nullptr) {
-                if (instancePosition==nullptr) { impl__AfxThrowInvalidArgException__YAXXZ(); return; }
-                const UINT id=ids->GetNext(idPosition);
-                if (!id) { impl__AfxThrowInvalidArgException__YAXXZ(); return; }
-                const HINSTANCE module=instances->GetNext(instancePosition);
-                int depth=0;
-                auto bitmap=LoadImageResource(MAKEINTRESOURCEW(static_cast<WORD>(id)),module,
-                    ImageMemberAccess::bAutoCheckPremlt(pThis),ImageMemberAccess::bMapTo3DColors(pThis),true,nullptr,&depth);
-                ImageMemberAccess::nBitsPerPixel(pThis)=depth;
-                pThis->AddImage(bitmap.get(),FALSE);
+            m_sizeImage = size;
+        }
+    }
+    if (!m_lstOrigResIds.IsEmpty()) {
+        // Reload just the resource strips. Offsets and instance handles remain
+        // attached to the original list even when users appended custom cells.
+        CMFCToolBarImages refreshed;
+        refreshed.m_sizeImage = m_dblScale == 1 ? m_sizeImage : m_sizeImageOriginal;
+        refreshed.m_clrTransparent = m_dblScale == 1 ? m_clrTransparent : m_clrTransparentOriginal;
+        auto id = m_lstOrigResIds.GetHeadPosition();
+        auto module = m_lstOrigResInstances.GetHeadPosition();
+        bool loaded = true;
+        while (loaded && id != nullptr && module != nullptr) {
+            const UINT resource = m_lstOrigResIds.GetNext(id);
+            loaded = refreshed.Load(resource, m_lstOrigResInstances.GetNext(module), TRUE);
+        }
+        if (loaded && id == nullptr && refreshed.m_iCount) {
+            ReleaseImageWell();
+            m_hbmImageWell = refreshed.m_hbmImageWell;
+            refreshed.m_hbmImageWell = nullptr;
+            m_iCount = refreshed.m_iCount;
+            m_nBitsPerPixel = refreshed.m_nBitsPerPixel;
+            m_sizeImage = refreshed.m_sizeImage;
+            m_clrTransparent = refreshed.m_clrTransparent;
+            m_sizeImageOriginal = m_sizeImageDest = CSize(0, 0);
+            m_dblScale = 1;
+            if (impl__m_bIsRTL_CMFCToolBarImages__1HA) Mirror();
+            if (m_bIsGray) GrayImages(m_nGrayImageLuminancePercentage);
+        }
+    }
+    if (m_hbmImageLight) ::DeleteObject(m_hbmImageLight);
+    if (m_hbmImageShadow) ::DeleteObject(m_hbmImageShadow);
+    m_hbmImageLight = m_hbmImageShadow = nullptr;
+    m_clrImageShadow = ::GetSysColor(COLOR_BTNSHADOW);
+}
+// Symbol: ?OnSysColorChange@CMFCToolBarImages@@QEAAXXZ
+extern "C" void MS_ABI impl__OnSysColorChange_CMFCToolBarImages__QEAAXXZ(CMFCToolBarImages* images) {
+    if (images) images->OnSysColorChange();
+}
+
+namespace {
+BOOL DrawImageMask(HDC mono, HDC source, int index, CSize size, COLORREF key, BOOL highlight, BOOL shadow) {
+    if (!mono || !source) return FALSE;
+    ::PatBlt(mono, 0, 0, size.cx + 2, size.cy + 2, WHITENESS);
+    const COLORREF previous = ::SetBkColor(source, key == CLR_INVALID ? ::GetSysColor(COLOR_BTNFACE) : key);
+    BOOL result = ::BitBlt(mono, 0, 0, size.cx, size.cy, source, index * size.cx, 0, SRCCOPY);
+    if (highlight) {
+        ::SetBkColor(source, ::GetSysColor(COLOR_BTNHIGHLIGHT));
+        result = result && ::BitBlt(mono, 0, 0, size.cx, size.cy, source, index * size.cx, 0, SRCPAINT);
+    }
+    ::SetBkColor(source, previous);
+    if (shadow) result = result && ::BitBlt(mono, 1, 1, size.cx, size.cy, mono, 0, 0, SRCAND);
+    return result;
+}
+} // namespace
+
+void CMFCToolBarImages::CreateMask(int index, BOOL highlight, BOOL shadow) {
+    if (!m_hbmImageWell || index < 0 || index >= m_iCount) return;
+    auto& dcs = GlobalImageDCs();
+    ImageDrawLock lock(dcs.cs);
+    if (::GetCurrentObject(dcs.hDCGlyphs, OBJ_BITMAP) == m_hbmImageWell)
+        DrawImageMask(dcs.hDCMono, dcs.hDCGlyphs, index, m_sizeImage, m_clrTransparent, highlight, shadow);
+}
+// Symbol: ?CreateMask@CMFCToolBarImages@@IEAAXHHH@Z
+extern "C" void MS_ABI impl__CreateMask_CMFCToolBarImages__IEAAXHHH_Z(
+    CMFCToolBarImages* images, int index, int highlight, int shadow) {
+    if (images) images->CreateMask(index, highlight, shadow);
+}
+
+HBITMAP CMFCToolBarImages::GetMask(int index) {
+    if (!m_hbmImageWell || index < 0 || index >= m_iCount) return nullptr;
+    OwnedBitmap mask(::CreateBitmap(m_sizeImage.cx, m_sizeImage.cy, 1, 1, nullptr), &::DeleteObject);
+    const MemoryDC mono(::CreateCompatibleDC(nullptr), &::DeleteDC);
+    const ImageSourceDC source(mono.get(), m_hbmImageWell);
+    if (!mask || !mono || !source.Get() || !::SelectObject(mono.get(), mask.get())) return nullptr;
+    return DrawImageMask(mono.get(), source.Get(), index, m_sizeImage, m_clrTransparent, FALSE, FALSE)
+        ? mask.release() : nullptr;
+}
+// Symbol: ?GetMask@CMFCToolBarImages@@QEAAPEAUHBITMAP__@@H@Z
+extern "C" HBITMAP MS_ABI impl__GetMask_CMFCToolBarImages__QEAAPEAUHBITMAP____H_Z(
+    CMFCToolBarImages* images, int index) {
+    return images ? images->GetMask(index) : nullptr;
+}
+// Symbol: ?CreateRegionFromImage@CMFCToolBarImages@@SAPEAUHRGN__@@PEAUHBITMAP__@@K@Z
+extern "C" HRGN MS_ABI impl__CreateRegionFromImage_CMFCToolBarImages__SAPEAUHRGN____PEAUHBITMAP____K_Z(
+    HBITMAP hBitmap, COLORREF clrTransparent)
+{
+    BITMAP bitmap{};
+    if (!hBitmap || !::GetObjectW(hBitmap, sizeof(bitmap), &bitmap)) return nullptr;
+    MemoryDC source(::CreateCompatibleDC(nullptr), &::DeleteDC);
+    if (!source) return nullptr;
+    const auto previous = ::SelectObject(source.get(), hBitmap);
+    if (!previous) return nullptr;
+
+    // Start with the entire image and subtract transparent runs. An entirely
+    // transparent bitmap produces a valid empty region.
+    HRGN result = ::CreateRectRgn(0, 0, bitmap.bmWidth, bitmap.bmHeight);
+    const HRGN run = ::CreateRectRgn(0, 0, 0, 0);
+    bool ok = result && run;
+    for (int y = 0; ok && y < bitmap.bmHeight; ++y) {
+        int start = -1;
+        for (int x = 0; x <= bitmap.bmWidth; ++x) {
+            if (x < bitmap.bmWidth && ::GetPixel(source.get(), x, y) == clrTransparent) {
+                if (start < 0) start = x;
+            } else if (start >= 0) {
+                if (!::SetRectRgn(run, start, y, x, y + 1) || ::CombineRgn(result, result, run, RGN_DIFF) == ERROR) {
+                    ok = false;
+                    break;
+                }
+                start = -1;
             }
         }
     }
-
-    // UpdateCount (0x18016d840): m_iCount = wellWidth / m_sizeImage.cx.
-    TI_OFF_INT(pThis,0x08)=0;
-    if (TI_OFF_PTR(pThis, 0xA0)) {
-        BITMAP bmp;
-        const int w = TI_OFF_INT(pThis, 0x68);
-        if (w > 0 && ::GetObjectW(TI_OFF_PTR(pThis, 0xA0), sizeof(BITMAP), &bmp)) {
-            TI_OFF_INT(pThis, 0x08) = bmp.bmWidth / w;
-        }
-    }
-
-    if (impl__m_bIsRTL_CMFCToolBarImages__1HA) {
-        const int w = TI_OFF_INT(pThis, 0x68);
-        impl__MirrorBitmap_CMFCToolBarImages__SAHAEAPEAUHBITMAP____H_Z(
-            reinterpret_cast<HBITMAP*>(reinterpret_cast<char*>(pThis) + 0xA0), w);
-    }
-
-    void** ppLight = reinterpret_cast<void**>(reinterpret_cast<char*>(pThis) + 0xA8);
-    if (*ppLight) {                                 // m_hbmImageLight
-        ::DeleteObject(*ppLight);
-        *ppLight = nullptr;
-    }
-    void** ppShadow = reinterpret_cast<void**>(reinterpret_cast<char*>(pThis) + 0xB0);
-    if (*ppShadow) {                                // m_hbmImageShadow
-        ::DeleteObject(*ppShadow);
-        *ppShadow = nullptr;
-    }
-
-    if (TI_OFF_BOOL(pThis, 0x34)) {                 // m_bIsGray
-        impl__GrayImages_CMFCToolBarImages__QEAAHH_Z(pThis, TI_OFF_INT(pThis, 0x10));
-    }
-
-    // Retail 0x16d648: m_clrImageShadow = cached global button-shadow color.
-    auto* global=impl__afxGlobalData__3UAFX_GLOBAL_DATA__A;
-    if (!*reinterpret_cast<BOOL*>(global)) { impl__Initialize_AFX_GLOBAL_DATA__QEAAXXZ(global); *reinterpret_cast<BOOL*>(global)=TRUE; }
-    TI_OFF_ULONG(pThis,0xE0)=*reinterpret_cast<COLORREF*>(global+0x2c);
-}
-#undef TI_OFF_8
-#undef TI_OFF_BOOL
-#undef TI_OFF_DBL
-#undef TI_OFF_INT
-#undef TI_OFF_PTR
-#undef TI_OFF_ULONG
-// Retail (0x18016c370) paints the well into the global mono/gray memory DCs
-// with the mask colors 0xFF0062 / 0xEE0086 / 0x8800C6; the DCs are unmodeled.
-// Symbol: ?CreateMask@CMFCToolBarImages@@IEAAXHHH@Z
-extern "C" void MS_ABI impl__CreateMask_CMFCToolBarImages__IEAAXHHH_Z(
-    CMFCToolBarImages* pThis, int nCount, int nBmpFirst, int nBmpLast)
-{
-    (void)nCount; (void)nBmpFirst; (void)nBmpLast;
-    if (!pThis) return;
-    // TODO(clean-room): transcribed partially -- retail (0x18016c370) builds
-    // the light/shadow masks in the global memory DCs; not modeled.
-}
-// Retail (0x18016c510) runs BeginDrawImage/CreateMask/EndDrawImage and returns
-// the mask bitmap built in the mono DC; conservative.
-// Symbol: ?GetMask@CMFCToolBarImages@@QEAAPEAUHBITMAP__@@H@Z
-extern "C" HBITMAP MS_ABI impl__GetMask_CMFCToolBarImages__QEAAPEAUHBITMAP____H_Z(
-    CMFCToolBarImages* pThis, int iIndex)
-{
-    (void)iIndex;
-    if (!pThis) return nullptr;
-    // TODO(clean-room): transcribed partially -- retail (0x18016c510) returns
-    // the mask bitmap produced in the global mono DC; not modeled.
+    ::SelectObject(source.get(), previous);
+    if (run) ::DeleteObject(run);
+    if (ok) return result;
+    if (result) ::DeleteObject(result);
     return nullptr;
 }
-// Retail (0x180171170) walks the bitmap pixels and grows an HRGN out of the
-// runs of clrTransparent; conservative.
-// Symbol: ?CreateRegionFromImage@CMFCToolBarImages@@SAPEAUHRGN__@@PEAUHBITMAP__@@K@Z
-extern "C" HRGN MS_ABI impl__CreateRegionFromImage_CMFCToolBarImages__SAPEAUHRGN____PEAUHBITMAP____K_Z(
-    HBITMAP hBitmap, unsigned long clrTransparent)
-{
-    (void)clrTransparent;
-    if (!hBitmap) return nullptr;
-    // TODO(clean-room): transcribed partially -- retail (0x180171170) scans
-    // the bitmap and accumulates region rectangles; not modeled.
-    return nullptr;
+extern "C" void MS_ABI impl__RGBtoHSL_CDrawingManager__SAXKPEAN00_Z(COLORREF, double*, double*, double*);
+extern "C" COLORREF MS_ABI impl__HLStoRGB_ONE_CDrawingManager__SAKNNN_Z(double, double, double);
+
+void CMFCToolBarImages::AdaptColors(COLORREF base, COLORREF tone) {
+    if (m_bIsTemporary || !m_hbmImageWell || base == tone) return;
+    double h0, s0, l0, h1, s1, l1;
+    impl__RGBtoHSL_CDrawingManager__SAXKPEAN00_Z(base, &h0, &s0, &l0);
+    impl__RGBtoHSL_CDrawingManager__SAXKPEAN00_Z(tone, &h1, &s1, &l1);
+    TransformBitmap(m_hbmImageWell, m_nBitsPerPixel == 32 ? CLR_INVALID : m_clrTransparent,
+        [=](COLORREF color) {
+            if (color == base) return tone;
+            double h, s, l;
+            impl__RGBtoHSL_CDrawingManager__SAXKPEAN00_Z(color, &h, &s, &l);
+            const double distance = std::abs(h - h0);
+            if (std::min(distance, 1.0 - distance) > 0.1) return color;
+            return impl__HLStoRGB_ONE_CDrawingManager__SAKNNN_Z(
+                std::fmod(h + h1 - h0 + 1.0, 1.0), std::clamp(l + l1 - l0, 0.0, 1.0),
+                std::clamp(s + s1 - s0, 0.0, 1.0));
+        });
 }
-// Retail (0x180170c20) recolorizes the well from clr1 to clr2 through the
-// 3D-color machinery; conservative.
 // Symbol: ?AdaptColors@CMFCToolBarImages@@QEAAXKK@Z
 extern "C" void MS_ABI impl__AdaptColors_CMFCToolBarImages__QEAAXKK_Z(
-    CMFCToolBarImages* pThis, unsigned long clr1, unsigned long clr2)
-{
-    (void)clr1; (void)clr2;
-    if (!pThis) return;
-    // TODO(clean-room): transcribed partially -- retail (0x180170c20) recolorizes
-    // the well pixels through unmodeled color helpers.
+    CMFCToolBarImages* images, COLORREF base, COLORREF tone) {
+    if (images) images->AdaptColors(base, tone);
 }
-// Retail (0x172140) converts the well to 32bpp and rescales it; conservative.
+
+BOOL CMFCToolBarImages::ConvertTo32Bits(COLORREF transparent) {
+    if (!m_hbmImageWell || m_bIsTemporary) return FALSE;
+    if (m_nBitsPerPixel == 32) return TRUE;
+    BITMAP bmp{};
+    if (!::GetObjectW(m_hbmImageWell, sizeof(bmp), &bmp)) return FALSE;
+    if (transparent == CLR_INVALID) transparent = m_clrTransparent;
+    auto converted = CopyCell(m_hbmImageWell, {bmp.bmWidth, bmp.bmHeight}, 0, true, true, transparent);
+    if (!converted) return FALSE;
+    const int count = m_iCount;
+    ReleaseImageWell();
+    m_hbmImageWell = converted.release();
+    m_nBitsPerPixel = 32;
+    m_iCount = count;
+    m_clrTransparentOriginal = m_clrTransparent;
+    m_clrTransparent = CLR_INVALID;
+    return TRUE;
+}
 // Symbol: ?ConvertTo32Bits@CMFCToolBarImages@@QEAAHK@Z
 extern "C" int MS_ABI impl__ConvertTo32Bits_CMFCToolBarImages__QEAAHK_Z(
-    CMFCToolBarImages* pThis, unsigned long clrDest)
-{
-    (void)clrDest;
-    if (!pThis) return 0;
-    // TODO(clean-room): transcribed partially -- retail (0x172140) converts
-    // the well through the 32bpp helper (0x180056660); not modeled.
-    return 0;
+    CMFCToolBarImages* images, COLORREF transparent) {
+    return images && images->ConvertTo32Bits(transparent);
 }
 //=============================================================================
 // Wave-2 bodies below.  Every mfc140u RVA quoted here is the export's entry,
@@ -1760,6 +1776,7 @@ extern "C" int MS_ABI impl__PreMultiplyAlpha_CMFCToolBarImages__SAHPEAUHBITMAP__
 BOOL CMFCToolBarImages::PrepareDrawImage(tagAFXDrawState& state, CSize size, BOOL fadeInactive) {
     auto& dcs = GlobalImageDCs();
     ImageDrawLock lock(dcs.cs);
+    dcs.Ensure();
     if (m_sizeImageDest.cx > 0 && m_sizeImageDest.cy > 0) return FALSE;
     state = {};
     if (!m_hbmImageWell || m_sizeImage.cx <= 0 || m_sizeImage.cy <= 0 || !dcs.hDCGlyphs) return FALSE;
@@ -1827,6 +1844,7 @@ extern "C" int MS_ABI impl__PrepareDrawImage_CMFCToolBarImages__QEAAHAEAUtagAFXD
     ImageDCs& dcs = GlobalImageDCs();
     const bool bMT = impl__m_bMultiThreaded_CMFCToolBarImages__2HA != 0;
     if (bMT) ::EnterCriticalSection(&dcs.cs);
+    { const ImageDrawLock lock(dcs.cs); dcs.Ensure(); }
     TbiField<BOOL>(pThis, 0x24) = FALSE;                              // m_bStretch
     CDC* pDcMem = reinterpret_cast<CDC*>(reinterpret_cast<char*>(pThis) + 0x48);
     CGdiObject* pBmpMem = reinterpret_cast<CGdiObject*>(reinterpret_cast<char*>(pThis) + 0xC0);
@@ -1890,114 +1908,111 @@ extern "C" void MS_ABI impl__SetSingleImage_CMFCToolBarImages__QEAAXXZ(CMFCToolB
     TbiField<int>(pThis, TbiOffsets::kCount)         = 1;             // m_iCount
 }
 
-extern "C" HBITMAP MS_ABI impl__CreateBitmap_32_CDrawingManager__SAPEAUHBITMAP____PEAU2_K_Z(HBITMAP,COLORREF);
-extern "C" HBITMAP MS_ABI impl__CreateBitmap_32_CDrawingManager__SAPEAUHBITMAP____AEBVCSize__PEAPEAX_Z(const CSize*,void**);
-extern "C" void* MS_ABI impl___0CMFCZoomKernel__QEAA_XZ(void*);
-extern "C" void MS_ABI impl___1CMFCZoomKernel__UEAA_XZ(void*);
-extern "C" void MS_ABI impl__Create_CMFCZoomKernel__QEAAXJJJJW4XFilterType_1__Z(void*,long,long,long,long,int);
 namespace {
-struct ResizeContribution { int pixel; double weight; };
-struct ResizeContributions { UINT count; ResizeContribution* pixels; };
-struct ResizeKernel {
-    void* table; UINT count; ResizeContributions* lists;
-    ResizeKernel() { impl___0CMFCZoomKernel__QEAA_XZ(this); }
-    void Create(int src,int dst,int filter) {
-        impl__Create_CMFCZoomKernel__QEAAXJJJJW4XFilterType_1__Z(this,src,dst,0,src,filter);
+struct Contribution { int pixel; double weight; };
+using Weights = std::vector<std::vector<Contribution>>;
+
+// Separable cubic reconstruction. Widen the footprint during minification,
+// normalize the coefficients and reflect at each cell edge so that adjacent
+// icons in the strip never contribute to one another.
+Weights ResizeWeights(int src, int dst) {
+    Weights result(dst);
+    const double ratio = static_cast<double>(src) / dst;
+    const double blur = std::max(1.0, ratio);
+    for (int i = 0; i < dst; ++i) {
+        const double center = (i + 0.5) * ratio - 0.5;
+        const int first = static_cast<int>(std::ceil(center - 2 * blur));
+        const int last = static_cast<int>(std::floor(center + 2 * blur));
+        double sum = 0;
+        for (int j = first; j <= last; ++j) {
+            const double x = std::abs(center - j) / blur;
+            const double weight = x < 1 ? 1 + x * x * (1.5 * x - 2.5) :
+                                  x < 2 ? -0.5 * (x - 1) * (x - 2) * (x - 2) : 0;
+            if (weight == 0) continue;
+            const int pos = j < 0 ? -j : j < src ? j : 2 * src - j - 1;
+            result[i].push_back({std::clamp(pos, 0, src - 1), weight});
+            sum += weight;
+        }
+        for (auto& contribution : result[i]) contribution.weight /= sum;
     }
-    ~ResizeKernel() { impl___1CMFCZoomKernel__UEAA_XZ(this); }
-};
-static_assert(sizeof(ResizeContribution)==16 && offsetof(ResizeContribution,weight)==8,"retail contributor");
-static_assert(sizeof(ResizeContributions)==16 && offsetof(ResizeContributions,pixels)==8,"retail contribution row");
-static_assert(sizeof(ResizeKernel)==24 && offsetof(ResizeKernel,lists)==16,"retail zoom kernel");
-// The unexported scan-line attachment helper at 0x16aee0. SmoothResize
-// always supplies a zero origin; retain the retail stride and orientation.
-struct ResizeScanlines {
-    BYTE* first=nullptr; BYTE* current=nullptr; BYTE* last=nullptr;
-    INT_PTR stride=0;
-    int row=0,rowOffset=0,height=0,rowBytes=0,pitch=0;
-    BYTE channels=0; BYTE padding[3]={}; INT_PTR endRow=0;
-    void Attach(HBITMAP bitmap) {
-        BITMAP info={};
-        if (!bitmap || !::GetObjectW(bitmap,sizeof(info),&info) || !info.bmBits || info.bmBitsPixel<24) return;
-        height=std::abs(static_cast<int>(info.bmHeight)); channels=static_cast<BYTE>(info.bmBitsPixel/8);
-        rowBytes=info.bmWidth*channels; stride=(rowBytes+3)&~3;
-        pitch=info.bmHeight<0?-static_cast<int>(stride):static_cast<int>(stride);
-        auto* bits=static_cast<BYTE*>(info.bmBits);
-        first=current=bits+(pitch>0?0:height-1)*stride;
-        last=bits+(pitch>0?height-1:0)*stride; endRow=height;
+    return result;
+}
+struct Sample {
+    double channels[4]{};
+    DWORD pixel() const {
+        const DWORD alpha = static_cast<DWORD>(std::clamp(std::lround(channels[3]), 0L, 255L));
+        DWORD result = alpha << 24;
+        for (int channel = 0; channel < 3; ++channel) {
+            const DWORD value = static_cast<DWORD>(std::clamp(std::lround(channels[channel]), 0L, static_cast<long>(alpha)));
+            result |= value << (channel * 8);
+        }
+        return result;
     }
-    BYTE* Row(int index) const { return current+static_cast<INT_PTR>(index)*pitch; }
 };
-static_assert(sizeof(ResizeScanlines)==0x40 && offsetof(ResizeScanlines,current)==8,"retail scan lines");
-static_assert(offsetof(ResizeScanlines,pitch)==0x30 && offsetof(ResizeScanlines,channels)==0x34,"retail pixel layout");
-struct ResizeMembers : CMFCToolBarImages {
-    static BOOL Resize(CMFCToolBarImages* pThis,double scale) {
-        // Retail 0x171a30..0x17211b. Failed DIB creation retains the already
-        // multiplied scale. No-op returns precede every member update.
-        auto& well=pThis->*&ResizeMembers::m_hbmImageWell;
-        auto& bits=pThis->*&ResizeMembers::m_nBitsPerPixel;
-        auto& size=pThis->*&ResizeMembers::m_sizeImage;
-        const int count=pThis->*&ResizeMembers::m_iCount;
-        if (!well || bits<24 || scale==0.0) return FALSE;
-        if (scale==1.0) return TRUE;
-        const int width=static_cast<int>(size.cx*scale+0.5),height=static_cast<int>(size.cy*scale+0.5);
-        if ((width==size.cx && height==size.cy) || size.cx<=0 || size.cy<=0 || width<=0 || height<=0 || !count) return TRUE;
-        BITMAP info={};
-        if (!::GetObjectW(well,sizeof(info),&info)) return FALSE;
-        pThis->*&ResizeMembers::m_dblScale *= scale;
-        const int bitmapHeight=std::abs(static_cast<int>(info.bmHeight));
-        const bool vertical=count==1 && bitmapHeight>size.cy;
-        const int cells=vertical?bitmapHeight/size.cy:count;
-        const int sourceStepX=vertical?0:size.cx,sourceStepY=vertical?size.cy:0;
-        const int destStepX=vertical?0:width,destStepY=vertical?height:0;
-        OwnedBitmap source(impl__CreateBitmap_32_CDrawingManager__SAPEAUHBITMAP____PEAU2_K_Z(
-            well,pThis->*&ResizeMembers::m_clrTransparent),&::DeleteObject);
-        if (!source) return FALSE;
-        const CSize targetSize(vertical?width:width*cells,(info.bmHeight<0?-1:1)*(vertical?height*cells:height));
-        OwnedBitmap target(impl__CreateBitmap_32_CDrawingManager__SAPEAUHBITMAP____AEBVCSize__PEAPEAX_Z(&targetSize,nullptr),&::DeleteObject);
-        if (!target) return FALSE;
-        ResizeScanlines input,output; input.Attach(source.get()); output.Attach(target.get());
-        const int filter=scale>=1.0?6:5;
-        ResizeKernel horizontal; horizontal.Create(size.cx,width,filter);
-        ResizeKernel verticalKernel; verticalKernel.Create(size.cy,height,filter);
-        std::vector<double> total(input.channels),line(input.channels);
-        for (int cell=0;cell<cells;++cell) for (int y=0;y<height;++y) {
-            auto* destination=output.Row(cell*destStepY+y)+cell*destStepX*input.channels;
-            const auto& rows=verticalKernel.lists[y];
-            for (int x=0;x<width;++x) {
-                std::fill(total.begin(),total.end(),0.0);
-                const auto& columns=horizontal.lists[x];
-                for (UINT iy=0;iy<rows.count;++iy) {
-                    const auto* row=input.Row(cell*sourceStepY+rows.pixels[iy].pixel);
-                    std::fill(line.begin(),line.end(),0.0);
-                    for (UINT ix=0;ix<columns.count;++ix) {
-                        const auto* pixel=row+(cell*sourceStepX+columns.pixels[ix].pixel)*input.channels;
-                        const double weight=columns.pixels[ix].weight;
-                        for (UINT channel=0;channel<input.channels;++channel) line[channel]+=pixel[channel]*weight;
-                    }
-                    const double weight=rows.pixels[iy].weight;
-                    for (UINT channel=0;channel<input.channels;++channel) total[channel]+=line[channel]*weight;
+} // namespace
+
+BOOL CMFCToolBarImages::SmoothResize(double scale) {
+    if (!m_hbmImageWell || m_nBitsPerPixel < 24 || !std::isfinite(scale) || scale == 0) return FALSE;
+    const int w = m_sizeImage.cx, h = m_sizeImage.cy;
+    if (scale == 1 || w <= 0 || h <= 0 || m_iCount <= 0 || scale < 0) return TRUE;
+    if (w * scale > INT_MAX / m_iCount || h * scale > INT_MAX || !std::isfinite(m_dblScale * scale)) return FALSE;
+    const int newW = static_cast<int>(std::lround(w * scale)), newH = static_cast<int>(std::lround(h * scale));
+    if (newW <= 0 || newH <= 0 || (newW == w && newH == h)) return TRUE;
+    if (m_bIsTemporary || static_cast<uint64_t>(newW) * m_iCount * newH > MAXDWORD / sizeof(DWORD)) return FALSE;
+    const int stride = newW * m_iCount;
+    void* output = nullptr;
+    auto result = CreateImageBitmap(stride, newH, 32, &output);
+    if (!result) return FALSE;
+    const auto horizontal = ResizeWeights(w, newW);
+    const auto vertical = ResizeWeights(h, newH);
+    std::vector<Sample> intermediate(static_cast<size_t>(h) * newW);
+    for (int image = 0; image < m_iCount; ++image) {
+        const auto source = CopyCell(m_hbmImageWell, m_sizeImage, image, true, m_nBitsPerPixel != 32, m_clrTransparent);
+        BITMAP bmp{};
+        if (!source || !::GetObjectW(source.get(), sizeof(bmp), &bmp) || !bmp.bmBits) return FALSE;
+        ::GdiFlush();
+        const auto* pixels = static_cast<const DWORD*>(bmp.bmBits);
+        for (int y = 0; y < h; ++y) {
+            for (int x = 0; x < newW; ++x) {
+                Sample sample{};
+                for (const auto& tap : horizontal[x]) {
+                    const auto pixel = pixels[size_t(y) * w + tap.pixel];
+                    for (int c = 0; c < 4; ++c) sample.channels[c] += tap.weight * ((pixel >> (c * 8)) & 255);
                 }
-                if (input.channels==4) for (unsigned channel=0;channel<3;++channel) total[channel]=(std::min)(total[channel],total[3]);
-                for (UINT channel=0;channel<input.channels;++channel)
-                    *destination++=static_cast<BYTE>(static_cast<int>((std::max)(0.0,(std::min)(255.0,total[channel]))));
+                intermediate[size_t(y) * newW + x] = sample;
             }
         }
-        source.reset(); // Retail 0x172080 releases the working DIB before installation.
-        auto& original=pThis->*&ResizeMembers::m_sizeImageOriginal;
-        if (!original.cx && !original.cy) original=size;
-        size=CSize(width,height);
-        pThis->*&ResizeMembers::m_clrTransparentOriginal=pThis->*&ResizeMembers::m_clrTransparent;
-        pThis->*&ResizeMembers::m_clrTransparent=(COLORREF)-1;
-        if (!(pThis->*&ResizeMembers::m_bIsTemporary)) ::DeleteObject(well);
-        well=target.release(); bits=32;
-        return TRUE;
+        for (int y = 0; y < newH; ++y) {
+            auto* dest = static_cast<DWORD*>(output) + size_t(y) * stride + image * newW;
+            for (int x = 0; x < newW; ++x) {
+                Sample sample{};
+                for (const auto& tap : vertical[y]) {
+                    const auto& input = intermediate[size_t(tap.pixel) * newW + x];
+                    for (int c = 0; c < 4; ++c) sample.channels[c] += tap.weight * input.channels[c];
+                }
+                dest[x] = sample.pixel();
+            }
+        }
     }
-};
+    if (m_dblScale == 1.0) {
+        m_sizeImageOriginal = m_sizeImage;
+        m_clrTransparentOriginal = m_clrTransparent;
+    }
+    const int count = m_iCount;
+    ReleaseImageWell();
+    m_hbmImageWell = result.release();
+    m_iCount = count;
+    m_nBitsPerPixel = 32;
+    m_sizeImage = CSize(newW, newH);
+    m_clrTransparent = CLR_INVALID;
+    m_dblScale *= scale;
+    return TRUE;
 }
+
 // Symbol: ?SmoothResize@CMFCToolBarImages@@QEAAHN@Z
-extern "C" int MS_ABI impl__SmoothResize_CMFCToolBarImages__QEAAHN_Z(CMFCToolBarImages* pThis,double scale) {
-    return ResizeMembers::Resize(pThis,scale);
+extern "C" int MS_ABI impl__SmoothResize_CMFCToolBarImages__QEAAHN_Z(
+    CMFCToolBarImages* images, double scale) {
+    return images && images->SmoothResize(scale);
 }
 
 // Retail RVA 0x16f7a0 (mfc140u).  Static.  Transcribed:

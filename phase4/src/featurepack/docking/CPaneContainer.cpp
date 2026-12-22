@@ -1048,50 +1048,6 @@ extern "C" void* MS_ABI impl__FindTabbedPane_CPaneContainer__QEAAPEAVCDockablePa
     return nullptr;
 }
 
-// STUB. Retail ?FreeReleasedPaneContainer@CPaneContainer@@IEAAXXZ, entry RVA
-// 0xa4d10 (mfc140.dll), decoded:
-//
-//   int nUsed = (m_pLeftPane != 0) + (m_pRightPane != 0)          // 0xa4d1f..0xa4d46
-//             + (m_pLeftPaneContainer != 0) + (m_pRightPaneContainer != 0);
-//   if (nUsed > 1) return;                                        // 0xa4d4a
-//   if (m_nRefCount > 0) return;                                  // 0xa4d53
-//   if (m_pSlider && m_pSlider-><+0x1c4> != 0)      goto notify;   // 0xa4d65
-//   if (m_pParentContainer == NULL)                 goto notify;   // 0xa4d78
-//   if (m_pParentContainer == m_pContainerManager->m_pRootContainer) goto notify;
-//   // otherwise:
-//   CPaneContainer* pParent = m_pParentContainer;
-//   BOOL bLeft = (pParent->m_pLeftPaneContainer == this);         // 0xa4d8c, 0xa4d9f
-//   if (pParent->m_pLeftPaneContainer == NULL && pParent->m_pRightPaneContainer == NULL)
-//       AfxThrowInvalidArgException();                            // 0xa4d99 -> 0xa4e85
-//   (bLeft ? pParent->m_pLeftPaneContainer : pParent->m_pRightPaneContainer) = NULL;
-//   // then hand the single survivor to the parent, first match wins
-//   // (0xa4dae..0xa4e38): a surviving PANE goes into the parent's PANE slot on
-//   // the same side (m_pLeftPane when bLeft, else m_pRightPane); a surviving
-//   // CONTAINER goes back into the container slot just cleared and gets
-//   // m_pParentContainer = pParent; the survivor's own slot here is NULLed.
-//   if (m_pSlider) { m_pSlider-><vftable byte 0xd0>(); m_pSlider = NULL; } // DestroyWindow
-//   m_bReleased = 1;                                              // +0x5c, 0xa4e5c
-//   <module-global CPtrList at 0x1803aad58 (mfc140.dll)>.AddTail(this); // 0xa4e6a,
-//                                                                 // deferred destruction
-//   return;                          // 0xa4e6f jumps to the epilogue: NO notify
-//   notify: m_pContainerManager->NotifyPaneDivider();             // 0xa4e75 -> 0xaab50
-//
-// Blocked on the very first decision.  CPaneDivider +0x1c4 is the DWORD
-// ?Init@CPaneDivider@@QEAAXHPEAVCWnd@@@Z (entry RVA 0xab720) stores its first
-// argument into at 0xab757 (m_bDefaultDivider) -- the same word ?CleanUp@
-// above tests before destroying the divider window.  OpenMFC's Init keeps that
-// value in the file-local DividerState side table of docking/CPaneDivider.cpp,
-// never at +0x1c4, and nothing reachable from this translation unit exposes it;
-// on the 24-byte CObject docking/DynCreateFactories.cpp allocates for
-// CPaneDivider, +0x1c4 is also past the end of the object (see
-// PaneDividerHwnd above).  Guessing it wrong in the
-// "not distinguished" direction would unlink a node retail only notifies about,
-// which rewrites the parent's child and pane slots: tree corruption, not a
-// no-op.  The deferred-free CPtrList has no counterpart here either.
-// ?Release@ below still calls this exactly where retail does.
-// Symbol: ?FreeReleasedPaneContainer@CPaneContainer@@IEAAXXZ
-extern "C" void MS_ABI impl__FreeReleasedPaneContainer_CPaneContainer__IEAAXXZ(void* pThis) { (void)pThis; }
-
 // Decoded from retail ?GetAssociatedSiblingPaneIDs@CPaneContainer@@QEAAPEAV?$CList@II@@PEAVCDockablePane@@@Z,
 // entry RVA 0xa7bd0 (mfc140.dll): returns this+0x88 when pPane is the left
 // pane, this+0xc0 when it is the right pane, and NULL otherwise. Pure address
@@ -1885,8 +1841,6 @@ extern "C" void MS_ABI impl__OnShowPane_CPaneContainer__UEAAXPEAVCDockablePane__
 // Decoded from retail ?Release@CPaneContainer@@QEAAKXZ, entry RVA 0xa4cf0
 // (mfc140.dll): decrement m_nRefCount; if it is still > 0 return it, otherwise
 // call FreeReleasedPaneContainer() and return 0.
-// FreeReleasedPaneContainer is itself an honest stub in this file (see its
-// comment), so the call is structurally faithful but currently a no-op.
 // Symbol: ?Release@CPaneContainer@@QEAAKXZ
 extern "C" unsigned long MS_ABI impl__Release_CPaneContainer__QEAAKXZ(void* pThis) {
     S_CPaneContainer* p = PC(pThis);
@@ -2421,26 +2375,55 @@ extern "C" void MS_ABI impl__StoreRecentDockSiteInfo_CPaneContainer__UEAAXPEAVCD
         &reinterpret_cast<CPane*>(pPane)->m_recentDockInfo, pThis, nullptr);
 }
 
-// STUB. Retail ?StretchPaneContainer@CPaneContainer@@UEAAHHHHHAEAPEAX@Z, entry
-// RVA 0xa63b0 (mfc140.dll).  It works out a signed step from the requested
-// offset, flips it for a right-to-left layout (CWnd::GetExStyle, 0x2a75d0, tested
-// with `bt $0x16` = WS_EX_LAYOUTRTL, on the window reached through
-// AfxGetModuleThreadState, 0x1346a0), sizes the move with ::abs (IAT 0x2c5910)
-// against CalcAvailablePaneSpace / CalcAvailableSpace (CPaneContainer vftable
-// bytes 0x90 and 0x98), and applies it with ResizePane (byte 0x88).
-//
-// The blocker is the divider: at 0xa64bb and 0xa64dc it asks m_pSlider for
-// vftable byte 0x2d8 -- RVA 0xab490 in the CPaneDivider vftable (0x2f4d28), whose
-// body is `mov 0x1ac(%rcx),%eax; and $1,%eax; ret` -- to decide which half of the
-// container may move, and at 0xa65a2 it moves the divider itself through byte
-// 0x4e8, ?Move@CPaneDivider@@UEAAXAEAVCPoint@@H@Z (0xac650).  OpenMFC's
-// CPaneDivider has no member at +0x1ac (see CountsHiddenPanes above) and its
-// ?Move@ is an empty stub, so neither half can be reproduced.
-// Left as a stub; only the parameter list is corrected, to the shape the export
-// ABI passes and that CPaneContainerManager.cpp:198 already declares.
+extern "C" void MS_ABI impl__Move_CPaneDivider__UEAAXAEAVCPoint__H_Z(void*, POINT*, int);
+
 // Symbol: ?StretchPaneContainer@CPaneContainer@@UEAAHHHHHAEAPEAX@Z
+// mfc140u RVA 0xa5df0. Stretch parallel to a divider resizes both
+// branches. A perpendicular stretch moves the divider and the outer branch.
 extern "C" int MS_ABI impl__StretchPaneContainer_CPaneContainer__UEAAHHHHHAEAPEAX_Z(
     void* pThis, int nOffset, int bStretchHorz, int bLeftBar, int bMoveSlider, void** phdwp) {
-    (void)pThis; (void)nOffset; (void)bStretchHorz; (void)bLeftBar; (void)bMoveSlider; (void)phdwp;
-    return 0;
+    auto* node = PC(pThis);
+    if (!node || !nOffset) return 0;
+    const auto* main = AfxGetMainWnd();
+    if (bStretchHorz && main && (::GetWindowLongPtrW(main->m_hWnd, GWL_EXSTYLE) & WS_EX_LAYOUTRTL))
+        nOffset = -nOffset;
+    SIZE available{};
+    impl__CalcAvailableSpace_CPaneContainer__UEAA_AVCSize__V2_H_Z(
+        node, &available, bStretchHorz ? PackSize(nOffset, 0) : PackSize(0, nOffset), bLeftBar);
+    const int sign = nOffset < 0 ? -1 : 1;
+    const int limit = bStretchHorz ? available.cx : available.cy;
+    const int step = sign * (std::min)(std::abs(nOffset), std::abs(limit));
+    if (!step) return 0;
+    auto* divider = static_cast<CPaneDivider*>(node->m_pSlider);
+    const bool horizontal = impl__IsPaneDividerHorz_CPaneContainer__IEBAHXZ(node) != 0;
+    auto resize = [&](bool first) {
+        impl__ResizePane_CPaneContainer__UEAAXHPEAVCPane__PEAV1_HHAEAPEAX_Z(node, step,
+            first ? node->m_pLeftPane : node->m_pRightPane,
+            first ? node->m_pLeftPaneContainer : node->m_pRightPaneContainer, bStretchHorz, bLeftBar, phdwp);
+    };
+    if (divider && horizontal != bool(bStretchHorz)) {
+        const int first = impl__CalcAvailablePaneSpace_CPaneContainer__UEAAHHPEAVCPane__PEAV1_H_Z(
+            node, nOffset, node->m_pLeftPane, node->m_pLeftPaneContainer, bLeftBar);
+        const int second = impl__CalcAvailablePaneSpace_CPaneContainer__UEAAHHPEAVCPane__PEAV1_H_Z(
+            node, nOffset, node->m_pRightPane, node->m_pRightPaneContainer, bLeftBar);
+        const int delta = std::abs(first) == std::abs(second) ? sign * (std::abs(first) / 2 + 1) : step;
+        if (bMoveSlider) {
+            POINT move{bStretchHorz ? delta : 0, bStretchHorz ? 0 : delta};
+            impl__Move_CPaneDivider__UEAAXAEAVCPoint__H_Z(divider, &move, TRUE);
+        }
+        resize(!bLeftBar);
+    } else {
+        resize(true);
+        resize(false);
+        RECT bounds{};
+        if (divider && bMoveSlider && PaneIsVisible(divider) && ::GetWindowRect(divider->m_hWnd, &bounds)) {
+            if (horizontal) (bLeftBar ? bounds.right : bounds.left) += step;
+            else (bLeftBar ? bounds.bottom : bounds.top) += step;
+            ::MapWindowPoints(nullptr, ::GetParent(divider->m_hWnd), reinterpret_cast<POINT*>(&bounds), 2);
+            void* batch = impl__MoveWindow_CBasePane__UEAAPEAXAEBVCRect__HPEAX_Z(
+                divider, &bounds, FALSE, phdwp ? *phdwp : nullptr);
+            if (phdwp) *phdwp = batch;
+        }
+    }
+    return step;
 }

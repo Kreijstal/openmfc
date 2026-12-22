@@ -34,7 +34,7 @@ using namespace openmfc::detail::cruntimeclass;
 
 // CObject::classCObject - MSVC symbol alias
 // The inline static member is defined in afx.h with GCC mangling
-#ifdef __clang__
+#if defined(__clang__) && !defined(_MSC_VER)
 extern "C" __attribute__((weak)) CRuntimeClass _ZN7CObject12classCObjectE = {
     "CObject",
     sizeof(CObject),

@@ -39,69 +39,52 @@ extern "C" void MS_ABI impl__CommonInit_CMFCControlRendererInfo__QEAAXXZ(CMFCCon
 extern "C" const wchar_t* MS_ABI impl__GetResourceID_CMFCControlRendererInfo__QEBAPEB_WXZ(const CMFCControlRendererInfo* self) { return self ? self->GetResourceID() : L""; }
 // Symbol: ?SetResourceID@CMFCControlRendererInfo@@QEAAXPEB_W@Z
 extern "C" void MS_ABI impl__SetResourceID_CMFCControlRendererInfo__QEAAXPEB_W_Z(CMFCControlRendererInfo* self, const wchar_t* id) { if (self) self->SetResourceID(id); }
-// Retail 0x31b80..0x32020: CString owns named IDs; integer resource IDs
-// remain integer pointers, including the low-word truncation in UINT ctors.
+static_assert(sizeof(CMFCControlRendererInfo) == 0x58);
+static_assert(offsetof(CMFCControlRendererInfo, m_rectImage) == 0x10);
+
 CMFCControlRendererInfo::CMFCControlRendererInfo() { CommonInit(); }
-CMFCControlRendererInfo::CMFCControlRendererInfo(const CMFCControlRendererInfo& src) {
-    CommonInit();
-    *this = src;
-}
-CMFCControlRendererInfo::CMFCControlRendererInfo(UINT id, const CRect& image, const CRect& corners,
-                                               const CRect& sides, const CRect& interior)
-    : CMFCControlRendererInfo(MAKEINTRESOURCEW(static_cast<WORD>(id)), image, corners, sides, interior) {}
-CMFCControlRendererInfo::CMFCControlRendererInfo(UINT id, DWORD color, const CRect& image,
-                                               const CRect& corners, const CRect& sides,
-                                               const CRect& interior, BOOL pre)
-    : CMFCControlRendererInfo(id, image, corners, sides, interior) {
-    m_clrTransparent = color;
-    m_bPreMultiplyCheck = pre;
-}
-CMFCControlRendererInfo::CMFCControlRendererInfo(const wchar_t* id, const CRect& image,
-                                               const CRect& corners, const CRect& sides,
-                                               const CRect& interior) {
-    CommonInit();
-    SetResourceID(id);
-    m_rectImage = image;
-    m_rectCorners = corners;
-    m_rectSides = sides;
-    m_rectInter = interior;
-}
-CMFCControlRendererInfo::CMFCControlRendererInfo(const wchar_t* id, DWORD color,
-                                               const CRect& image, const CRect& corners,
-                                               const CRect& sides, const CRect& interior, BOOL pre)
-    : CMFCControlRendererInfo(id, image, corners, sides, interior) {
-    m_clrTransparent = color;
-    m_bPreMultiplyCheck = pre;
-}
+CMFCControlRendererInfo::CMFCControlRendererInfo(const CMFCControlRendererInfo&) = default;
 CMFCControlRendererInfo::~CMFCControlRendererInfo() = default;
-CMFCControlRendererInfo& CMFCControlRendererInfo::operator=(const CMFCControlRendererInfo& src) {
-    m_uiBmpResID = src.m_uiBmpResID;
-    m_strBmpResID = src.m_strBmpResID;
-    m_rectImage = src.m_rectImage;
-    m_rectCorners = src.m_rectCorners;
-    m_rectSides = src.m_rectSides;
-    m_rectInter = src.m_rectInter;
-    m_clrTransparent = src.m_clrTransparent;
-    m_bPreMultiplyCheck = src.m_bPreMultiplyCheck;
-    return *this;
+CMFCControlRendererInfo& CMFCControlRendererInfo::operator=(const CMFCControlRendererInfo&) = default;
+
+CMFCControlRendererInfo::CMFCControlRendererInfo(UINT id, const CRect& image, const CRect& corners,
+                                                 const CRect& sides, const CRect& interior)
+    : CMFCControlRendererInfo(id, CLR_INVALID, image, corners, sides, interior, TRUE) {}
+
+CMFCControlRendererInfo::CMFCControlRendererInfo(UINT id, DWORD key, const CRect& image, const CRect& corners,
+                                                 const CRect& sides, const CRect& interior, BOOL pre)
+    : m_uiBmpResID(id), m_rectImage(image), m_rectCorners(corners), m_rectSides(sides),
+      m_rectInter(interior), m_clrTransparent(key), m_bPreMultiplyCheck(pre) {}
+
+CMFCControlRendererInfo::CMFCControlRendererInfo(const wchar_t* id, const CRect& image, const CRect& corners,
+                                                 const CRect& sides, const CRect& interior)
+    : CMFCControlRendererInfo(id, CLR_INVALID, image, corners, sides, interior, TRUE) {}
+
+CMFCControlRendererInfo::CMFCControlRendererInfo(const wchar_t* id, DWORD key, const CRect& image,
+                                                 const CRect& corners, const CRect& sides,
+                                                 const CRect& interior, BOOL pre)
+    : CMFCControlRendererInfo(0u, key, image, corners, sides, interior, pre) {
+    SetResourceID(id);
 }
+
 void CMFCControlRendererInfo::CommonInit() {
-    // Retail RVA 0x31f70.
     m_uiBmpResID = 0;
     m_strBmpResID.Empty();
     m_rectImage.SetRectEmpty();
     m_rectCorners.SetRectEmpty();
     m_rectSides.SetRectEmpty();
     m_rectInter.SetRectEmpty();
-    m_clrTransparent = 0xff000000;
+    m_clrTransparent = CLR_INVALID;
     m_bPreMultiplyCheck = TRUE;
 }
 const wchar_t* CMFCControlRendererInfo::GetResourceID() const {
-    // Retail RVA 0x31fd0: a nonempty string takes precedence over the UINT.
-    return m_strBmpResID.IsEmpty() ? MAKEINTRESOURCEW(static_cast<WORD>(m_uiBmpResID)) : m_strBmpResID.GetString();
+    return m_strBmpResID.IsEmpty() ? MAKEINTRESOURCEW(m_uiBmpResID) : m_strBmpResID.GetString();
 }
 void CMFCControlRendererInfo::SetResourceID(const wchar_t* id) {
-    // Retail RVA 0x31fe0 deliberately preserves the other representation.
-    if (reinterpret_cast<UINT_PTR>(id) < 0x10000) m_uiBmpResID = static_cast<UINT>(reinterpret_cast<UINT_PTR>(id));
-    else m_strBmpResID = id;
+    if (IS_INTRESOURCE(id)) {
+        m_strBmpResID.Empty();
+        m_uiBmpResID = static_cast<UINT>(reinterpret_cast<UINT_PTR>(id));
+    } else {
+        m_strBmpResID = id;
+    }
 }

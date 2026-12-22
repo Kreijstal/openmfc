@@ -7,10 +7,7 @@
 
 // Symbol: ?AfxSocketTerm@@YAXXZ
 extern "C" void MS_ABI impl__AfxSocketTerm__YAXXZ() {
-    if (g_bSocketsInitialized) {
-        WSACleanup();
-        g_bSocketsInitialized = FALSE;
-    }
+    AfxSocketTerm();
 }
 // Symbol: ?_AfxSocketInit@@YAHPEAUWSAData@@@Z
 extern "C" int MS_ABI impl___AfxSocketInit__YAHPEAUWSAData___Z(WSADATA* lpwsaData) {

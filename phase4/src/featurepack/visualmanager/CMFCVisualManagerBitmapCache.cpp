@@ -12,10 +12,11 @@
 //     CArray<CSize, CSize> m_Sizes;
 //   };                                               // no base, virtual dtor
 //
-// The cache is declared in afxmfc.h; the unmodelled array specializations
-// and private item are viewed here through asserted retail layouts.
+// OpenMFC's public headers do not declare either class, so the layout is
+// pinned here from the retail constructors/destructors, as shadow structs.
 // Every implemented body below is transcribed from the retail export's
-// disassembly (deviations are marked where they occur).
+// disassembly (deviations are marked where they occur); CacheY and
+// CMFCVisualManagerBitmapCacheItem::Cache remain stubs, see their comments.
 // RVAs are for mfc140u.dll unless marked "(mfc140)", which names the ANSI
 // twin whose function bodies are byte-identical but whose addresses differ.
 //
@@ -37,7 +38,6 @@
 // featurepack/toolbar/CMFCToolBarImages.cpp
 extern "C" void* MS_ABI impl___0CMFCToolBarImages__QEAA_XZ(void* pThis);
 extern "C" void  MS_ABI impl___1CMFCToolBarImages__UEAA_XZ(void* pThis);
-extern "C" void MS_ABI impl__Clear_CMFCToolBarImages__QEAAXXZ(CMFCToolBarImages* pThis);
 extern "C" int   MS_ABI impl__AddImage_CMFCToolBarImages__QEAAHPEAUHBITMAP____H_Z(CMFCToolBarImages* pThis, HBITMAP hBmp, int bSet);
 extern "C" int   MS_ABI impl__DrawEx_CMFCToolBarImages__QEAAHPEAVCDC__VCRect__HW4ImageAlignHorz_1_W4ImageAlignVert_1_1E_Z(
     CMFCToolBarImages* pThis, CDC* pDC, CRect rect, int iImageIndex,
@@ -88,19 +88,23 @@ static_assert(sizeof(S_ItemArray) == 0x28, "sizeof(CArray) (both CArray scalar d
 // Constructor 0x199270 stores the class vfptr at +0x00, m_Cache's CArray
 // vfptr at +0x08 and m_Sizes' at +0x30, and zeroes +0x10..+0x28 and
 // +0x38..+0x50.  The scalar deleting destructor 0x1992c0 frees 0x58 bytes.
-// The unmodelled CArray specializations use their named raw storage in the
-// real cache object, rather than a second declaration of the owner layout.
-static S_ItemArray& CacheItems(CMFCVisualManagerBitmapCache* p) { return *reinterpret_cast<S_ItemArray*>(p->m_Cache); }
-static const S_ItemArray& CacheItems(const CMFCVisualManagerBitmapCache* p) { return *reinterpret_cast<const S_ItemArray*>(p->m_Cache); }
-static S_SizeArray& CacheSizes(CMFCVisualManagerBitmapCache* p) { return *reinterpret_cast<S_SizeArray*>(p->m_Sizes); }
-static const S_SizeArray& CacheSizes(const CMFCVisualManagerBitmapCache* p) { return *reinterpret_cast<const S_SizeArray*>(p->m_Sizes); }
+struct S_BitmapCache {
+    const void* const* vfptr;  // 0x00
+    S_ItemArray m_Cache;       // 0x08
+    S_SizeArray m_Sizes;       // 0x30
+};
+static_assert(offsetof(S_BitmapCache, m_Cache) == 0x08, "ctor 0x199270: m_Cache vfptr store at +0x08");
+static_assert(offsetof(S_BitmapCache, m_Sizes) == 0x30, "ctor 0x199270: m_Sizes vfptr store at +0x30");
+static_assert(offsetof(S_BitmapCache, m_Sizes) + offsetof(S_SizeArray, m_nSize) == 0x40,
+              "FindIndex 0x199510 reads m_Sizes.m_nSize at +0x40");
+static_assert(sizeof(S_BitmapCache) == 0x58, "scalar deleting dtor 0x1992c0: mov $0x58,%edx");
 
 // Item constructor 0x198d70 stores the vfptr, constructs m_Images at +0x08
 // and zeroes m_bMirror at +0x1a0; its scalar deleting destructor 0x198da0
 // frees 0x1a8 bytes, and Cache 0x199400 allocates 0x1a8.
 struct S_BitmapCacheItem {
     const void* const* vfptr;                 // 0x000
-    CMFCToolBarImages m_Images;              // 0x008
+    alignas(8) unsigned char m_Images[0x198]; // 0x008  CMFCToolBarImages
     BOOL m_bMirror;                           // 0x1a0
 };
 static_assert(sizeof(CMFCToolBarImages) == 0x198, "CMFCToolBarImages retail size (afxmfc.h harvested layout)");
@@ -113,11 +117,11 @@ static_assert(sizeof(S_BitmapCacheItem) == 0x1a8, "item scalar deleting dtor 0x1
 const std::size_t kImages_m_sizeImage = 0x68;
 
 inline CMFCToolBarImages* ItemImages(void* pItem) {
-    return &static_cast<S_BitmapCacheItem*>(pItem)->m_Images;
+    return reinterpret_cast<CMFCToolBarImages*>(static_cast<S_BitmapCacheItem*>(pItem)->m_Images);
 }
 inline SIZE ItemImageSize(void* pItem) {
     SIZE s;
-    std::memcpy(&s, reinterpret_cast<const unsigned char*>(&static_cast<S_BitmapCacheItem*>(pItem)->m_Images) + kImages_m_sizeImage, sizeof(s));
+    std::memcpy(&s, static_cast<S_BitmapCacheItem*>(pItem)->m_Images + kImages_m_sizeImage, sizeof(s));
     return s;
 }
 
@@ -302,18 +306,18 @@ typedef void* (MS_ABI* ScalarDeletingDtorFn)(void* pThis, unsigned int flags);
 // m_pData / m_nSize / m_nMaxSize / m_nGrowBy.
 // Symbol: ??0CMFCVisualManagerBitmapCache@@QEAA@XZ
 extern "C" void* MS_ABI impl___0CMFCVisualManagerBitmapCache__QEAA_XZ(void* pThis) {
-    CMFCVisualManagerBitmapCache* p = static_cast<CMFCVisualManagerBitmapCache*>(pThis);
-    *reinterpret_cast<const void* const**>(p) = g_BitmapCache_vtbl;
-    CacheItems(p).vfptr = g_ItemArray_vtbl;
-    CacheSizes(p).vfptr = g_SizeArray_vtbl;
-    CacheItems(p).m_pData = nullptr;
-    CacheItems(p).m_nSize = 0;
-    CacheItems(p).m_nMaxSize = 0;
-    CacheItems(p).m_nGrowBy = 0;
-    CacheSizes(p).m_pData = nullptr;
-    CacheSizes(p).m_nSize = 0;
-    CacheSizes(p).m_nMaxSize = 0;
-    CacheSizes(p).m_nGrowBy = 0;
+    S_BitmapCache* p = static_cast<S_BitmapCache*>(pThis);
+    p->vfptr = g_BitmapCache_vtbl;
+    p->m_Cache.vfptr = g_ItemArray_vtbl;
+    p->m_Sizes.vfptr = g_SizeArray_vtbl;
+    p->m_Cache.m_pData = nullptr;
+    p->m_Cache.m_nSize = 0;
+    p->m_Cache.m_nMaxSize = 0;
+    p->m_Cache.m_nGrowBy = 0;
+    p->m_Sizes.m_pData = nullptr;
+    p->m_Sizes.m_nSize = 0;
+    p->m_Sizes.m_nMaxSize = 0;
+    p->m_Sizes.m_nGrowBy = 0;
     return pThis;
 }
 // RVA 0x198d70 (mfc140u).  vfptr, CMFCToolBarImages() on m_Images (+0x08),
@@ -322,7 +326,7 @@ extern "C" void* MS_ABI impl___0CMFCVisualManagerBitmapCache__QEAA_XZ(void* pThi
 extern "C" void* MS_ABI impl___0CMFCVisualManagerBitmapCacheItem_CMFCVisualManagerBitmapCache__QEAA_XZ(void* pThis) {
     S_BitmapCacheItem* p = static_cast<S_BitmapCacheItem*>(pThis);
     p->vfptr = g_BitmapCacheItem_vtbl;
-    impl___0CMFCToolBarImages__QEAA_XZ(&p->m_Images);
+    impl___0CMFCToolBarImages__QEAA_XZ(p->m_Images);
     p->m_bMirror = FALSE;
     return pThis;
 }
@@ -333,11 +337,11 @@ extern "C" void* MS_ABI impl___0CMFCVisualManagerBitmapCacheItem_CMFCVisualManag
 //   m_Cache.~CArray();             // tail-jmp 0x1ad13c
 // Symbol: ??1CMFCVisualManagerBitmapCache@@UEAA@XZ
 extern "C" void MS_ABI impl___1CMFCVisualManagerBitmapCache__UEAA_XZ(void* pThis) {
-    CMFCVisualManagerBitmapCache* p = static_cast<CMFCVisualManagerBitmapCache*>(pThis);
-    *reinterpret_cast<const void* const**>(p) = g_BitmapCache_vtbl;
+    S_BitmapCache* p = static_cast<S_BitmapCache*>(pThis);
+    p->vfptr = g_BitmapCache_vtbl;
     impl__Clear_CMFCVisualManagerBitmapCache__QEAAXXZ(pThis);
-    ArrayDestroy(&CacheSizes(p));
-    ArrayDestroy(&CacheItems(p));
+    ArrayDestroy(&p->m_Sizes);
+    ArrayDestroy(&p->m_Cache);
 }
 
 // RVA 0x199400 (mfc140u):
@@ -349,12 +353,11 @@ extern "C" void MS_ABI impl___1CMFCVisualManagerBitmapCache__UEAA_XZ(void* pThis
 //   return nIndex;
 // Each inlined Add throws CInvalidArgException when m_nSize < 0.  retail
 // passes a NULL pItem (failed allocation) to Item::Cache unchanged; so does
-// this body.  The item's image content comes from Item::Cache, which is
-// still a stub (see below), so a cached item currently holds no images.
+// this body.
 // Symbol: ?Cache@CMFCVisualManagerBitmapCache@@QEAAHAEBVCSize@@AEAVCMFCControlRenderer@@@Z
 extern "C" int MS_ABI impl__Cache_CMFCVisualManagerBitmapCache__QEAAHAEBVCSize__AEAVCMFCControlRenderer___Z(
     void* pThis, const CSize* pSize, CMFCControlRenderer* pRenderer) {
-    CMFCVisualManagerBitmapCache* p = static_cast<CMFCVisualManagerBitmapCache*>(pThis);
+    S_BitmapCache* p = static_cast<S_BitmapCache*>(pThis);
     if (impl__FindIndex_CMFCVisualManagerBitmapCache__QEBAHAEBVCSize___Z(pThis, pSize) != -1) {
         return -1;
     }
@@ -365,15 +368,15 @@ extern "C" int MS_ABI impl__Cache_CMFCVisualManagerBitmapCache__QEAAHAEBVCSize__
     impl__Cache_CMFCVisualManagerBitmapCacheItem_CMFCVisualManagerBitmapCache__QEAAXAEBVCSize__AEAVCMFCControlRenderer___Z(
         pItem, pSize, pRenderer);
 
-    const INT_PTR nIndex = CacheItems(p).m_nSize;
+    const INT_PTR nIndex = p->m_Cache.m_nSize;
     if (nIndex < 0) {
         impl__AfxThrowInvalidArgException__YAXXZ();
         return -1;
     }
-    ArraySetSize(&CacheItems(p), nIndex + 1);
-    CacheItems(p).m_pData[nIndex] = pItem;
+    ArraySetSize(&p->m_Cache, nIndex + 1);
+    p->m_Cache.m_pData[nIndex] = pItem;
 
-    const INT_PTR nSizeIndex = CacheSizes(p).m_nSize;
+    const INT_PTR nSizeIndex = p->m_Sizes.m_nSize;
     if (nSizeIndex < 0) {
         impl__AfxThrowInvalidArgException__YAXXZ();
         return -1;
@@ -381,17 +384,19 @@ extern "C" int MS_ABI impl__Cache_CMFCVisualManagerBitmapCache__QEAAHAEBVCSize__
     SIZE size;
     size.cx = pSize->cx;       // read before SetSize, as retail does
     size.cy = pSize->cy;
-    ArraySetSize(&CacheSizes(p), nSizeIndex + 1);
-    CacheSizes(p).m_pData[nSizeIndex] = size;
+    ArraySetSize(&p->m_Sizes, nSizeIndex + 1);
+    p->m_Sizes.m_pData[nSizeIndex] = size;
     return static_cast<int>(nIndex);
 }
 
-// Retail RVA 0x1994c0; uses the in-object retail state and virtual slots.
 // Symbol: ?CacheY@CMFCVisualManagerBitmapCache@@QEAAHHAEAVCMFCControlRenderer@@@Z
 extern "C" int MS_ABI impl__CacheY_CMFCVisualManagerBitmapCache__QEAAHHAEAVCMFCControlRenderer___Z(
     void* pThis, int nHeight, CMFCControlRenderer* pRenderer) {
-    const CSize size(pRenderer->m_Params.m_rectImage.Width(),nHeight);
-    return impl__Cache_CMFCVisualManagerBitmapCache__QEAAHAEBVCSize__AEAVCMFCControlRenderer___Z(pThis,&size,pRenderer);
+    if (!pThis || !pRenderer || nHeight <= 0) return -1;
+    const CSize size(pRenderer->GetParams().m_rectImage.Width(), nHeight);
+    if (size.cx <= 0) return -1;
+    return impl__Cache_CMFCVisualManagerBitmapCache__QEAAHAEBVCSize__AEAVCMFCControlRenderer___Z(
+        pThis, &size, pRenderer);
 }
 
 // RVA 0x199330 (mfc140u):
@@ -405,35 +410,35 @@ extern "C" int MS_ABI impl__CacheY_CMFCVisualManagerBitmapCache__QEAAHHAEAVCMFCC
 // under the loop condition and is not reproduced.
 // Symbol: ?Clear@CMFCVisualManagerBitmapCache@@QEAAXXZ
 extern "C" void MS_ABI impl__Clear_CMFCVisualManagerBitmapCache__QEAAXXZ(void* pThis) {
-    CMFCVisualManagerBitmapCache* p = static_cast<CMFCVisualManagerBitmapCache*>(pThis);
-    for (int i = 0; i < CacheItems(p).m_nSize; i++) {
-        void* pItem = CacheItems(p).m_pData[i];
+    S_BitmapCache* p = static_cast<S_BitmapCache*>(pThis);
+    for (int i = 0; i < p->m_Cache.m_nSize; i++) {
+        void* pItem = p->m_Cache.m_pData[i];
         if (pItem != nullptr) {
             const void* const* vtbl = *static_cast<const void* const**>(pItem);
             reinterpret_cast<ScalarDeletingDtorFn>(const_cast<void*>(vtbl[0]))(pItem, 1);
         }
     }
-    if (CacheItems(p).m_pData != nullptr) {
-        std::free(CacheItems(p).m_pData);
-        CacheItems(p).m_pData = nullptr;
+    if (p->m_Cache.m_pData != nullptr) {
+        std::free(p->m_Cache.m_pData);
+        p->m_Cache.m_pData = nullptr;
     }
-    CacheItems(p).m_nMaxSize = 0;
-    CacheItems(p).m_nSize = 0;
-    if (CacheSizes(p).m_pData != nullptr) {
-        std::free(CacheSizes(p).m_pData);
-        CacheSizes(p).m_pData = nullptr;
+    p->m_Cache.m_nMaxSize = 0;
+    p->m_Cache.m_nSize = 0;
+    if (p->m_Sizes.m_pData != nullptr) {
+        std::free(p->m_Sizes.m_pData);
+        p->m_Sizes.m_pData = nullptr;
     }
-    CacheSizes(p).m_nMaxSize = 0;
-    CacheSizes(p).m_nSize = 0;
+    p->m_Sizes.m_nMaxSize = 0;
+    p->m_Sizes.m_nSize = 0;
 }
 
 // RVA 0x199510 (mfc140u): linear search of m_Sizes for an exact cx/cy match;
 // returns its index, or -1.
 // Symbol: ?FindIndex@CMFCVisualManagerBitmapCache@@QEBAHAEBVCSize@@@Z
 extern "C" int MS_ABI impl__FindIndex_CMFCVisualManagerBitmapCache__QEBAHAEBVCSize___Z(const void* pThis, const CSize* pSize) {
-    const CMFCVisualManagerBitmapCache* p = static_cast<const CMFCVisualManagerBitmapCache*>(pThis);
-    for (int i = 0; i < CacheSizes(p).m_nSize; i++) {
-        const SIZE& s = CacheSizes(p).m_pData[i];
+    const S_BitmapCache* p = static_cast<const S_BitmapCache*>(pThis);
+    for (int i = 0; i < p->m_Sizes.m_nSize; i++) {
+        const SIZE& s = p->m_Sizes.m_pData[i];
         if (pSize->cx == s.cx && pSize->cy == s.cy) return i;
     }
     return -1;
@@ -446,23 +451,23 @@ extern "C" int MS_ABI impl__FindIndex_CMFCVisualManagerBitmapCache__QEBAHAEBVCSi
 // Symbol: ?Get@CMFCVisualManagerBitmapCache@@QEAAPEAVCMFCVisualManagerBitmapCacheItem@1@AEBVCSize@@@Z
 extern "C" void* MS_ABI impl__Get_CMFCVisualManagerBitmapCache__QEAAPEAVCMFCVisualManagerBitmapCacheItem_1_AEBVCSize___Z(
     void* pThis, const CSize* pSize) {
-    CMFCVisualManagerBitmapCache* p = static_cast<CMFCVisualManagerBitmapCache*>(pThis);
+    S_BitmapCache* p = static_cast<S_BitmapCache*>(pThis);
     const int n = impl__FindIndex_CMFCVisualManagerBitmapCache__QEBAHAEBVCSize___Z(pThis, pSize);
     if (n == -1) return nullptr;
-    if (n < 0 || n >= CacheItems(p).m_nSize) {
+    if (n < 0 || n >= p->m_Cache.m_nSize) {
         impl__AfxThrowInvalidArgException__YAXXZ();
         return nullptr;
     }
-    return CacheItems(p).m_pData[n];
+    return p->m_Cache.m_pData[n];
 }
 
 // RVA 0x1995b0 (mfc140u): out-of-range nIndex returns NULL (no throw).
 // Symbol: ?Get@CMFCVisualManagerBitmapCache@@QEAAPEAVCMFCVisualManagerBitmapCacheItem@1@H@Z
 extern "C" void* MS_ABI impl__Get_CMFCVisualManagerBitmapCache__QEAAPEAVCMFCVisualManagerBitmapCacheItem_1_H_Z(
     void* pThis, int nIndex) {
-    CMFCVisualManagerBitmapCache* p = static_cast<CMFCVisualManagerBitmapCache*>(pThis);
-    if (nIndex < 0 || nIndex >= CacheItems(p).m_nSize) return nullptr;
-    return CacheItems(p).m_pData[nIndex];
+    S_BitmapCache* p = static_cast<S_BitmapCache*>(pThis);
+    if (nIndex < 0 || nIndex >= p->m_Cache.m_nSize) return nullptr;
+    return p->m_Cache.m_pData[nIndex];
 }
 
 // RVA 0x1994f0 (mfc140u): FindIndex(size) != -1.
@@ -477,7 +482,7 @@ extern "C" int MS_ABI impl__IsCached_CMFCVisualManagerBitmapCache__QEBAHAEBVCSiz
 extern "C" void MS_ABI impl___1CMFCVisualManagerBitmapCacheItem_CMFCVisualManagerBitmapCache__UEAA_XZ(void* pThis) {
     S_BitmapCacheItem* p = static_cast<S_BitmapCacheItem*>(pThis);
     p->vfptr = g_BitmapCacheItem_vtbl;
-    impl___1CMFCToolBarImages__UEAA_XZ(&p->m_Images);
+    impl___1CMFCToolBarImages__UEAA_XZ(p->m_Images);
 }
 
 // RVA 0x198e10 (mfc140u): tail-jmp to m_Images.AddImage(hBmp, TRUE); the
@@ -488,51 +493,48 @@ extern "C" void MS_ABI impl__AddImage_CMFCVisualManagerBitmapCacheItem_CMFCVisua
     impl__AddImage_CMFCToolBarImages__QEAAHPEAUHBITMAP____H_Z(ItemImages(pThis), hBmp, TRUE);
 }
 
-// Retail RVA 0x198e20; uses the in-object retail state and virtual slots.
+// Render each frame into an initially transparent DIB. Keep a mirrored
+// renderer in its original orientation after caching the unmirrored frames.
 // Symbol: ?Cache@CMFCVisualManagerBitmapCacheItem@CMFCVisualManagerBitmapCache@@QEAAXAEBVCSize@@AEAVCMFCControlRenderer@@@Z
 extern "C" void MS_ABI impl__Cache_CMFCVisualManagerBitmapCacheItem_CMFCVisualManagerBitmapCache__QEAAXAEBVCSize__AEAVCMFCControlRenderer___Z(
     void* pThis, const CSize* pSize, CMFCControlRenderer* pRenderer) {
-    // Retail 0x198e20..0x199038: render each source frame into a 32-bit DIB.
-    CMFCToolBarImages* images=ItemImages(pThis);
-    impl__Clear_CMFCToolBarImages__QEAAXXZ(images);
-    int count;
-    std::memcpy(&count,reinterpret_cast<char*>(pRenderer)+0x10,sizeof(count));
-    if (count==1) {
-        HBITMAP well;
-        std::memcpy(&well,reinterpret_cast<char*>(pRenderer)+0xa8,sizeof(well));
-        BITMAP bitmap;
-        if (::GetObjectW(well,sizeof(bitmap),&bitmap)!=sizeof(bitmap)) return;
-        count=bitmap.bmHeight/pRenderer->m_Params.m_rectImage.Height();
-    }
-    if (count<=0) return;
-    auto* storage=reinterpret_cast<unsigned char*>(&static_cast<S_BitmapCacheItem*>(pThis)->m_Images);
-    std::memcpy(storage+0x68,pSize,sizeof(*pSize));
-    const COLORREF transparent=(COLORREF)-1;
-    std::memcpy(storage+0xd8,&transparent,sizeof(transparent));
-    for (int i=0;i<count;++i) {
-        BITMAPINFO info={};
-        info.bmiHeader.biSize=sizeof(BITMAPINFOHEADER);
-        info.bmiHeader.biWidth=pSize->cx;
-        info.bmiHeader.biHeight=pSize->cy;
-        info.bmiHeader.biPlanes=1;
-        info.bmiHeader.biBitCount=32;
-        info.bmiHeader.biSizeImage=pSize->cx*pSize->cy*4;
-        void* bits=nullptr;
-        HBITMAP dib=::CreateDIBSection(nullptr,&info,DIB_RGB_COLORS,&bits,nullptr,0);
-        if (!dib || !bits) return;
-        CDC dc;
-        dc.m_hDC=dc.m_hAttribDC=::CreateCompatibleDC(nullptr);
-        HGDIOBJ old=::SelectObject(dc.m_hDC,dib);
-        auto* item=static_cast<S_BitmapCacheItem*>(pThis);
-        item->m_bMirror=pRenderer->m_bMirror;
-        auto mirror=[&] { reinterpret_cast<void (MS_ABI*)(void*)>((*reinterpret_cast<void***>(pRenderer))[11])(pRenderer); };
-        if (item->m_bMirror) mirror();
-        reinterpret_cast<void (MS_ABI*)(void*,CDC*,CRect,UINT,BYTE)>(
-            (*reinterpret_cast<void***>(pRenderer))[6])(pRenderer,&dc,CRect(0,0,pSize->cx,pSize->cy),i,255);
-        if (item->m_bMirror) mirror();
-        ::SelectObject(dc.m_hDC,old);
-        impl__AddImage_CMFCToolBarImages__QEAAHPEAUHBITMAP____H_Z(images,dib,TRUE);
-        ::DeleteObject(dib);
+    if (!pThis || !pSize || !pRenderer) return;
+    auto& images = *ItemImages(pThis);
+    images.Clear();
+    const int count = pRenderer->GetImageCount();
+    if (count <= 0 || pSize->cx <= 0 || pSize->cy <= 0 ||
+        static_cast<uint64_t>(pSize->cx) * pSize->cy > MAXDWORD / sizeof(DWORD)) return;
+    images.SetImageSize(*pSize);
+    images.SetTransparentColor(pRenderer->GetParams().m_clrTransparent);
+    const bool mirror = pRenderer->IsMirror() != FALSE;
+    static_cast<S_BitmapCacheItem*>(pThis)->m_bMirror = mirror;
+    CDC dc;
+    if (!dc.Attach(::CreateCompatibleDC(nullptr))) return;
+    BITMAPINFO info{};
+    auto& h = info.bmiHeader;
+    h.biSize = sizeof(h);
+    h.biWidth = pSize->cx;
+    h.biHeight = -pSize->cy;
+    h.biPlanes = 1;
+    h.biBitCount = 32;
+    void* bits = nullptr;
+    CBitmap bitmap;
+    if (!bitmap.Attach(::CreateDIBSection(dc.m_hDC, &info, DIB_RGB_COLORS, &bits, nullptr, 0))) return;
+    const auto handle = static_cast<HBITMAP>(bitmap.m_hObject);
+    const CRect bounds(0, 0, pSize->cx, pSize->cy);
+    struct RestoreMirror {
+        CMFCControlRenderer* renderer;
+        ~RestoreMirror() { if (renderer) renderer->Mirror(); }
+    } restore{mirror ? pRenderer : nullptr};
+    if (mirror) pRenderer->Mirror();
+    for (int i = 0; i < count; ++i) {
+        ::GdiFlush();
+        std::memset(bits, 0, size_t(pSize->cx) * pSize->cy * sizeof(DWORD));
+        const auto old = ::SelectObject(dc.m_hDC, handle);
+        if (!old) break;
+        pRenderer->Draw(&dc, bounds, i, 255);
+        ::SelectObject(dc.m_hDC, old);
+        if (images.AddImage(handle, TRUE) < 0) break;
     }
 }
 

@@ -47,58 +47,11 @@
 
 
 
-// OpenMFC: RTTI getters (GetThisClass / GetRuntimeClass) for a second batch of
-// common-control / view wrappers (14 exports, 7 classes).
-//
-// These are MFC DECLARE_DYNAMIC classes with no separately-exported CRuntimeClass
-// data symbol — only the two getters are exported. The repo has no class body for
-// them, so each gets a file-internal CRuntimeClass descriptor (schema 0xFFFF =
-// DYNAMIC, no factory) whose the base-class link chains to the real base descriptor
-// (classCWnd / classCButton / classCView), following the repo's own
-// IMPLEMENT_DYNAMIC convention (the base link is the generated m_pfnGetBaseClass thunk) so
-// IsKindOf/IsDerivedFrom walk the correct RUNTIME_CLASS graph. m_nObjectSize is
-// the real MSVC sizeof harvested with cl.exe /d1reportSingleClassLayout:
-//   CMonthCalCtrl 232, CReBarCtrl 232, CStatusBarCtrl 232, CToolBarCtrl 232,
-//   CRichEditCtrl 232 (all CWnd), CSplitButton 248 (CButton),
-//   CTabView 15976 (CView).
-// GetRuntimeClass returns the static descriptor directly (never
-// pThis->GetRuntimeClass(), which would recurse through this very export in a
-// drop-in client).
-//
-// Named global_*_rtti.cpp so build_phase4.sh's shard glob compiles it.
-
-#include "openmfc/afxwin.h"   // CWnd / CButton / CView + CRuntimeClass
-
-#ifdef __GNUC__
-  #define MS_ABI __attribute__((ms_abi))
-#else
-  #define MS_ABI
-#endif
-
-// m_lpszClassName, m_nObjectSize, m_wSchema, m_pfnCreateObject,
-// m_pfnGetBaseClass, m_pNextClass, m_pClassInit.
-#define CC2_DESC(Cls, Base, Size) \
-    static CRuntimeClass* AFXAPI _openmfc_gb_##Cls() { return &Base::class##Base; } \
-    CRuntimeClass class##Cls = { #Cls, (Size), 0xFFFF, nullptr, &_openmfc_gb_##Cls, nullptr, nullptr }
-
-CC2_DESC(CMonthCalCtrl,  CWnd,    232);
-CC2_DESC(CReBarCtrl,     CWnd,    232);
-CC2_DESC(CStatusBarCtrl, CWnd,    232);
-CC2_DESC(CToolBarCtrl,   CWnd,    232);
-CC2_DESC(CRichEditCtrl,  CWnd,    232);
-CC2_DESC(CSplitButton,   CButton, 248);
-// Retail dynamic factory (RVA 0x13d0b0), used by CRuntimeClass::CreateObject.
-extern "C" void* MS_ABI impl__CreateObject_CTabView__SAPEAVCObject__XZ();
-static CObject* AFXAPI CreateTabViewObject() { return static_cast<CObject*>(impl__CreateObject_CTabView__SAPEAVCObject__XZ()); }
-static CRuntimeClass* AFXAPI TabViewBaseClass() { return &CView::classCView; }
-CRuntimeClass classCTabView = { "CTabView", 0x3e68, 0xFFFF, &CreateTabViewObject, &TabViewBaseClass, nullptr, nullptr };
-#undef CC2_DESC
-
-
-
-
-
-
+extern "C" CObject* MS_ABI impl__CreateObject_CTabView__SAPEAVCObject__XZ();
+CRuntimeClass classCTabView = {
+    "CTabView", 15880, 0xFFFF, &impl__CreateObject_CTabView__SAPEAVCObject__XZ,
+    &CView::GetThisClass, nullptr, nullptr
+};
 
 // OpenMFC: RTTI getters (GetThisClass / GetRuntimeClass) for 9 classes.
 // File-internal CRuntimeClass descriptors; real m_nObjectSize / m_wSchema harvested
@@ -121,13 +74,6 @@ CRuntimeClass classCTabView = { "CTabView", 0x3e68, 0xFFFF, &CreateTabViewObject
 #define CONTROLBAR_KEYFRAME_DESC(Cls, Size, Schema, BaseDesc) \
     static CRuntimeClass* AFXAPI _openmfc_gb_##Cls() { return (BaseDesc); } \
     CRuntimeClass class##Cls = { #Cls, (Size), (Schema), nullptr, &_openmfc_gb_##Cls, nullptr, nullptr }
-CONTROLBAR_KEYFRAME_DESC(CControlBar, 328, 0xFFFF, &CWnd::classCWnd);
-CONTROLBAR_KEYFRAME_DESC(CDockBar, 400, 0xFFFF, &classCControlBar);
-CONTROLBAR_KEYFRAME_DESC(COleResizeBar, 408, 0xFFFF, &classCControlBar);
-CONTROLBAR_KEYFRAME_DESC(CReBar, 336, 0xFFFF, &classCControlBar);
-CONTROLBAR_KEYFRAME_DESC(CStatusBar, 336, 0xFFFF, &classCControlBar);
-CONTROLBAR_KEYFRAME_DESC(CBaseKeyFrame, 24, 0xFFFF, &CObject::classCObject);
-CONTROLBAR_KEYFRAME_DESC(CKeyFrame, 48, 0xFFFF, &classCBaseKeyFrame);
 CONTROLBAR_KEYFRAME_DESC(CPreviewView, 536, 0xFFFF, &CScrollView::classCScrollView);
 CONTROLBAR_KEYFRAME_DESC(CPreviewViewEx, 5536, 0xFFFF, &classCPreviewView);
 #undef CONTROLBAR_KEYFRAME_DESC
@@ -176,57 +122,14 @@ CONTROLBAR_KEYFRAME_DESC(CPreviewViewEx, 5536, 0xFFFF, &classCPreviewView);
 #define FRAMES_DOCS_PREVIEW_DESC(Cls, Size, Schema, BaseDesc) \
     static CRuntimeClass* AFXAPI _openmfc_gb_##Cls() { return (BaseDesc); } \
     CRuntimeClass class##Cls = { #Cls, (Size), (Schema), nullptr, &_openmfc_gb_##Cls, nullptr, nullptr }
-FRAMES_DOCS_PREVIEW_DESC(CMultiPaneFrameWnd, 768, 0x80000002, &CPaneFrameWnd::classCPaneFrameWnd);
-FRAMES_DOCS_PREVIEW_DESC(COleCntrFrameWndEx, 1352, 0xFFFF, &CFrameWnd::classCFrameWnd);
 FRAMES_DOCS_PREVIEW_DESC(COleDBRecordView, 360, 0xFFFF, &CFormView::classCFormView);
-FRAMES_DOCS_PREVIEW_DESC(COlePropertyPage, 512, 0xFFFF, &CDialog::classCDialog);
-FRAMES_DOCS_PREVIEW_DESC(CPreviewDC, 88, 0xFFFF, &CDC::classCDC);
-FRAMES_DOCS_PREVIEW_DESC(CRichEditCntrItem, 256, 0x00000000, &COleClientItem::classCOleClientItem);
-FRAMES_DOCS_PREVIEW_DESC(CRichEditDoc, 672, 0xFFFF, &COleServerDoc::classCOleServerDoc);
-FRAMES_DOCS_PREVIEW_DESC(CSmartDockingGroupGuidesManager, 6680, 0xFFFF, &CObject::classCObject);
-FRAMES_DOCS_PREVIEW_DESC(CSmartDockingStandaloneGuide, 1128, 0xFFFF, &CObject::classCObject);
 #undef FRAMES_DOCS_PREVIEW_DESC
 
 #define FRAMES_DOCS_PREVIEW_GETTERS(Cls, GetThisSym, GetRtSym) \
     extern "C" CRuntimeClass* MS_ABI GetThisSym() { return &class##Cls; } \
     extern "C" CRuntimeClass* MS_ABI GetRtSym(const void*) { return &class##Cls; }
 
-// OpenMFC: RTTI getters (GetThisClass / GetRuntimeClass) for a batch of control,
-// view and dialog wrappers (10 exports, 5 classes).
-//
-// These are MFC DECLARE_DYNAMIC classes with no separately-exported CRuntimeClass
-// data symbol — only the two getters are exported. The repo has no class body for
-// them, so each gets a file-internal CRuntimeClass descriptor (schema 0xFFFF =
-// DYNAMIC, no factory) whose the base-class link chains to the real base descriptor
-// (classCWnd / classCButton / classCView / classCDialog / classCFileDialog),
-// matching the retail RUNTIME_CLASS graph that IsKindOf walks. m_nObjectSize is
-// the real MSVC sizeof harvested with cl.exe /d1reportSingleClassLayout:
-//   CDateTimeCtrl 232 (CWnd), CBitmapButton 296 (CButton), CCtrlView 264 (CView),
-//   CCommonDialog 304 (CDialog), CFolderPickerDialog 1424 (CFileDialog).
-// GetRuntimeClass returns the static descriptor directly (never
-// pThis->GetRuntimeClass(), which would recurse through this very export in a
-// drop-in client).
-
-#include "openmfc/afxwin.h"   // CWnd/CButton/CView/CDialog/CFileDialog + CRuntimeClass
-
-#ifdef __GNUC__
-  #define MS_ABI __attribute__((ms_abi))
-#else
-  #define MS_ABI
-#endif
-
-// m_lpszClassName, m_nObjectSize, m_wSchema, m_pfnCreateObject,
-// m_pfnGetBaseClass, m_pNextClass, m_pClassInit.
-#define VDC_DESC(Cls, Base, Size) \
-    static CRuntimeClass* AFXAPI _openmfc_gb_##Cls() { return &Base::class##Base; } \
-    CRuntimeClass class##Cls = { #Cls, (Size), 0xFFFF, nullptr, &_openmfc_gb_##Cls, nullptr, nullptr }
-
-VDC_DESC(CDateTimeCtrl,       CWnd,        232);
-VDC_DESC(CBitmapButton,       CButton,     296);
-VDC_DESC(CCtrlView,           CView,       264);
-VDC_DESC(CCommonDialog,       CDialog,     304);
-VDC_DESC(CFolderPickerDialog, CFileDialog, 1424);
-#undef VDC_DESC
+IMPLEMENT_DYNAMIC(CCtrlView, CView)
 
 
 
@@ -251,19 +154,10 @@ VDC_DESC(CFolderPickerDialog, CFileDialog, 1424);
 
 // m_lpszClassName, m_nObjectSize, m_wSchema, m_pfnCreateObject,
 // m_pfnGetBaseClass, m_pNextClass, m_pClassInit.
-#define VIEWS_RENDERTARGET_DESC(Cls, Size, Schema, BaseDesc) \
-    static CRuntimeClass* AFXAPI _openmfc_gb_##Cls() { return (BaseDesc); } \
-    CRuntimeClass class##Cls = { #Cls, (Size), (Schema), nullptr, &_openmfc_gb_##Cls, nullptr, nullptr }
-VIEWS_RENDERTARGET_DESC(CSplitterWnd, 384, 0xFFFF, &CWnd::classCWnd);
-VIEWS_RENDERTARGET_DESC(CSplitterWndEx, 384, 0xFFFF, &CSplitterWnd::classCSplitterWnd);
-VIEWS_RENDERTARGET_DESC(CBaseTransition, 56, 0xFFFF, &CObject::classCObject);
-VIEWS_RENDERTARGET_DESC(CBitmapRenderTarget, 88, 0xFFFF, &CRenderTarget::classCRenderTarget);
-VIEWS_RENDERTARGET_DESC(CGopherFileFind, 72, 0xFFFF, &CFileFind::classCFileFind);
-VIEWS_RENDERTARGET_DESC(CHtmlEditDoc, 384, 0xFFFF, &CDocument::classCDocument);
-VIEWS_RENDERTARGET_DESC(CHtmlEditView, 592, 0xFFFF, &CHtmlView::classCHtmlView);
-VIEWS_RENDERTARGET_DESC(CHwndRenderTarget, 88, 0xFFFF, &CRenderTarget::classCRenderTarget);
-VIEWS_RENDERTARGET_DESC(CMDITabProxyWnd, 240, 0xFFFF, &CWnd::classCWnd);
-#undef VIEWS_RENDERTARGET_DESC
+extern "C" CObject* MS_ABI impl__CreateObject_CHtmlEditView__SAPEAVCObject__XZ();
+static CRuntimeClass* AFXAPI HtmlEditViewBase() { return &CHtmlView::classCHtmlView; }
+CRuntimeClass classCHtmlEditView = { "CHtmlEditView", sizeof(CHtmlView), 0xFFFF,
+    &impl__CreateObject_CHtmlEditView__SAPEAVCObject__XZ, &HtmlEditViewBase, nullptr, nullptr };
 
 #define VIEWS_RENDERTARGET_GETTERS(Cls, GetThisSym, GetRtSym) \
     extern "C" CRuntimeClass* MS_ABI GetThisSym() { return &class##Cls; } \
@@ -283,9 +177,10 @@ extern "C" CRuntimeClass* MS_ABI impl__GetThisClass_CRichEditView__SAPEAUCRuntim
 extern "C" CObject* MS_ABI impl__CreateObject_CRichEditView__SAPEAVCObject__XZ() {
     return CRichEditView::CreateObject();
 }
-// Retail data RVA 0x3b1ba4: default rich-edit text limit is 0x00ffffff.
+// Static data member: long CRichEditView::lMaxSize.  In MFC this is the default
+// rich-edit text limit, 64 KB (afxrich.cpp: long CRichEditView::lMaxSize = 64*1024).
 // Symbol: ?lMaxSize@CRichEditView@@2KA
-extern "C" unsigned long impl__lMaxSize_CRichEditView__2KA = 0x00ffffffUL;
+extern "C" unsigned long impl__lMaxSize_CRichEditView__2KA = 64UL * 1024UL;
 // Symbol: ?GetThisClass@CTabView@@SAPEAUCRuntimeClass@@XZ
 extern "C" CRuntimeClass* MS_ABI impl__GetThisClass_CTabView__SAPEAUCRuntimeClass__XZ() {
     return &classCTabView;
@@ -349,11 +244,11 @@ OR_GETTERS(CMultiPageDHtmlDialog,
 #undef OR_GETTERS
 // Symbol: ?GetThisClass@CCtrlView@@SAPEAUCRuntimeClass@@XZ
 extern "C" CRuntimeClass* MS_ABI impl__GetThisClass_CCtrlView__SAPEAUCRuntimeClass__XZ() {
-    return &classCCtrlView;
+    return CCtrlView::GetThisClass();
 }
 // Symbol: ?GetRuntimeClass@CCtrlView@@UEBAPEAUCRuntimeClass@@XZ
 extern "C" CRuntimeClass* MS_ABI impl__GetRuntimeClass_CCtrlView__UEBAPEAUCRuntimeClass__XZ(const void*) {
-    return &classCCtrlView;
+    return CCtrlView::GetThisClass();
 }
 #define VIEWS_RENDERTARGET_GETTERS(Cls, GetThisSym, GetRtSym) \
     extern "C" CRuntimeClass* MS_ABI GetThisSym() { return &class##Cls; } \

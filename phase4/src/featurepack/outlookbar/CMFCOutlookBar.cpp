@@ -165,6 +165,7 @@ extern "C" unsigned __int64 MS_ABI impl__GetLength_CMemFile__UEBA_KXZ(const CMem
 // through their impl__ thunks, except CanAcceptPane (a CBasePane virtual in
 // OpenMFC) which is overridden below.
 //---------------------------------------------------------------------------
+extern "C" int MS_ABI impl__OnCreate_CMFCOutlookBar__IEAAHPEAUtagCREATESTRUCTW___Z(void*, CREATESTRUCTW*);
 namespace {
 class OutlookBarObject : public CBaseTabbedPane {
 public:
@@ -181,6 +182,12 @@ public:
         return impl__GetThisMessageMap_CMFCOutlookBar__KAPEBUAFX_MSGMAP__XZ();
     }
     BOOL CanAcceptPane(const CBasePane* pBar) const override;
+    LRESULT WindowProc(UINT message, WPARAM wp, LPARAM lp) override {
+        if (message == WM_CREATE)
+            return impl__OnCreate_CMFCOutlookBar__IEAAHPEAUtagCREATESTRUCTW___Z(
+                this, reinterpret_cast<CREATESTRUCTW*>(lp));
+        return CBaseTabbedPane::WindowProc(message, wp, lp);
+    }
 
     CMFCBaseTabCtrl* TabWnd() const { return reinterpret_cast<CMFCBaseTabCtrl*>(m_pTabWnd); }
     CMFCBaseTabCtrl*& TabWndSlot() { return reinterpret_cast<CMFCBaseTabCtrl*&>(m_pTabWnd); }
@@ -605,11 +612,7 @@ extern "C" int MS_ABI impl__GetDockingStatus_CMFCOutlookBar__UEAA_AW4AFX_CS_STAT
 //     } catch (CMemoryException*) / catch (CArchiveException*) { ... }
 //     free(lpbData);
 //     return TRUE;
-// Deviations: (1) the settings store, page and tab-control virtuals go through
-// the thunks of the implementations retail's vftables hold; (2) the catch arms
-// are not reproduced; (3) the buffer from OpenMFC's CSettingsStore::Read is
-// LocalAlloc'd, so it is released with ::LocalFree (see CMouseManager.cpp);
-// (4) a NULL tab control skips the AddTab / +0x3c4 writes (retail faults).
+// The settings store transfers ownership of the byte array to the caller.
 extern "C" int MS_ABI impl__LoadState_CMFCOutlookBar__UEAAHPEB_WHI_Z(
     void* pThis, const wchar_t* profileName, int nIndex, unsigned int uiID) {
     if (pThis == nullptr) return FALSE;
@@ -666,7 +669,7 @@ extern "C" int MS_ABI impl__LoadState_CMFCOutlookBar__UEAAHPEB_WHI_Z(
         impl___1CArchive__QEAA_XZ(pAr);
         impl___1CMemFile__UEAA_XZ(pFile);
     }
-    if (lpbData != nullptr) ::LocalFree(lpbData);
+    delete[] lpbData;
     return TRUE;
 }
 

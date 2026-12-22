@@ -1,29 +1,19 @@
-#include "detail/FrameVirtualCall.h"
-#include "detail/FrameFamilyVtables.h"
 // CMFCPopupMenu — OpenMFC implementation.
 // Sources: global_cmfcpopupmenu.cpp, mfccore.cpp, ole_olectors_exports.cpp
 //
-// Object model note (read before adding a body that touches +0x230..+0x1650,
-// +0x16e0 or +0x1858).  Retail CMFCPopupMenu is 0x19c8 bytes and EMBEDS a
-// CMFCPopupMenuBar m_wndMenuBar at +0x230 (GetMenuBar(), the non-exported
-// vslot-0x3a0 body at RVA 0x34cf0 (mfc140u), is `lea 0x230(%rcx),%rax`), a
-// CScrollBar m_wndScrollBarVert at +0x16e0 and a CToolTipCtrl m_wndToolTip at
-// +0x1858.  The clean-room class in include/openmfc/afxmfc.h is 0x238 bytes,
-// and the exported ctor thunk (featurepack/menu/Thunks.cpp,
-// ??0CMFCPopupMenu@@QEAA@XZ) placement-news only that; it neither constructs
-// the three embedded objects nor calls Initialize().  The impl__ bodies in
-// this file therefore follow the file's standing convention -- they address
-// the retail layout on the assumption that the caller's object is
-// retail-sized -- but they never dereference the embedded sub-objects (their
-// vfptrs are not set); every retail path that needs the bar is left a
-// documented stub or marked PARTIAL at the function.
+// Both constructors initialize the inline toolbar, scrollbar, bitmaps,
+// tooltip and caption. SDK accessors read these members directly.
 
 #define OPENMFC_APPCORE_IMPL
 
 #include "detail/CMFCPopupMenuSupport.h"
+#include "detail/CMFCCustomizeMenuButtonSupport.h"
+#include "detail/CMFCCustomizeButtonSupport.h"
 #include "detail/CMFCDropDownListBoxSupport.h"
 #include "detail/MfccoreSupport.h"
+#include "detail/SdkVirtual.h"
 #include "detail/MenuTearOffSupport.h"
+#include "detail/RibbonElementSideState.h"
 
 #include "openmfc/afxole.h"
 #include "openmfc/afxmfc.h"
@@ -46,7 +36,20 @@
 #include <oleacc.h>
 
 // ---------------------------------------------------------------------------
-// Retail CMFCPopupMenu offsets, asserted against its native declaration.
+// Retail CMFCPopupMenu member offsets used by the bodies below.
+//
+// Names follow the on-host MSVC 14.51 afxpopupmenu.h declaration order; every
+// offset was read from the retail body that uses it (mfc140u.dll, cited at the
+// function).  They agree with the offsets pinned by detail/CMFCPopupMenuSupport.h
+// (static_asserts below), but several of that header's field NAMES are
+// best-effort guesses that do not match afxpopupmenu.h -- e.g. its
+// "m_pMenuBar @0x19b8" is really m_pParentRibbonElement (SetParentRibbonElement,
+// RVA 0xbae80 stores its argument there and PostNcDestroy calls vslot 0x340 =
+// CMFCRibbonBaseElement::ClosePopupMenu on it), and its "m_pFadeBmp @0x1984" is
+// BOOL m_bIsResizable (EnableResize, RVA 0xbb560, stores the result of
+// `sizeMinResize != (0,0)` there).  The embedded CMFCPopupMenuBar m_wndMenuBar
+// lives at +0x230 (the non-exported GetMenuBar body at RVA 0x34cf0 is
+// `lea 0x230(%rcx),%rax; ret`), which is why the 0x230..0x1650 span is opaque.
 // ---------------------------------------------------------------------------
 namespace {
 constexpr int kOffHWnd                    = 0x40;    // CWnd::m_hWnd
@@ -55,7 +58,6 @@ constexpr int kOffPtLocation              = 0x200;   // CPoint m_ptLocation
 constexpr int kOffPtLocationInitial       = 0x208;   // CPoint m_ptLocationInitial (afxpopupmenu.h order; ShowAllCommands copies it into m_ptLocation)
 constexpr int kOffFinalSize               = 0x210;   // CSize  m_FinalSize
 constexpr int kOffParentBtn               = 0x228;   // CMFCToolBarMenuButton* m_pParentBtn
-constexpr int kOffMenuBar                 = 0x230;   // CMFCPopupMenuBar m_wndMenuBar (embedded, 0x1420 bytes)
 constexpr int kOffShown                   = 0x1670;  // BOOL m_bShown
 constexpr int kOffLogoWidth               = 0x1680;  // int  m_iLogoWidth
 constexpr int kOffLogoLocation            = 0x1688;  // LOGO_LOCATION m_nLogoLocation
@@ -68,7 +70,6 @@ constexpr int kOffScrollBarVert           = 0x16e0;  // CScrollBar m_wndScrollBa
 constexpr int kOffShadowSize              = 0x1810;  // int  m_iShadowSize
 constexpr int kOffBmpShadowRight         = 0x1818;  // CBitmap m_bmpShadowRight (UpdateShadow, RVA 0xba8a0)
 constexpr int kOffBmpShadowBottom        = 0x1828;  // CBitmap m_bmpShadowBottom
-constexpr int kOffBarInUpdateShadow      = 0x111c;  // CMFCPopupMenuBar::m_bInUpdateShadow (bar-relative)
 constexpr int kOffWndShadow               = 0x1838;  // CMFCShadowWnd* m_pWndShadow
 constexpr int kOffTearOffTracking         = 0x1840;  // BOOL m_bTearOffTracking
 constexpr int kOffTearOffCaptionActive    = 0x1844;  // BOOL m_bIsTearOffCaptionActive
@@ -83,25 +84,25 @@ constexpr int kOffParentRibbonElement     = 0x19b8;  // CMFCRibbonBaseElement* m
 constexpr int kOffConnectedFloaty         = 0x19c0;  // HWND m_hwndConnectedFloaty
 
 static_assert(offsetof(PopupMenu, m_hWnd)          == kOffHWnd,                "CWnd::m_hWnd");
-static_assert(offsetof(PopupMenu, m_pMessageWnd)     == kOffMessageWnd,          "m_pMessageWnd");
-static_assert(offsetof(PopupMenu, m_pParentBtn) == kOffParentBtn,           "m_pParentBtn");
-static_assert(offsetof(PopupMenu, m_bShown)        == kOffShown,               "m_bShown");
-static_assert(offsetof(PopupMenu, m_iLogoWidth)     == kOffLogoWidth,           "m_iLogoWidth");
+static_assert(offsetof(PopupMenu, m_pOwnerWnd)     == kOffMessageWnd,          "m_pMessageWnd");
+static_assert(offsetof(PopupMenu, m_pParentButton) == kOffParentBtn,           "m_pParentBtn");
+static_assert(offsetof(PopupMenu, m_nFadeX)        == kOffShown,               "m_bShown");
+static_assert(offsetof(PopupMenu, m_bShowLogo)     == kOffLogoWidth,           "m_iLogoWidth");
 static_assert(offsetof(PopupMenu, m_nLogoLocation) == kOffLogoLocation,        "m_nLogoLocation");
-static_assert(offsetof(PopupMenu, m_bAnimationIsDone)    == kOffAnimationIsDone,     "m_bAnimationIsDone");
-static_assert(offsetof(PopupMenu, m_rectScrollUp)      == kOffRectScrollUp,        "m_rectScrollUp");
-static_assert(offsetof(PopupMenu, m_rectScrollDn)      == kOffRectScrollDn,        "m_rectScrollDn");
-static_assert(offsetof(PopupMenu, m_iScrollMode)   == kOffScrollMode,          "m_iScrollMode");
-static_assert(offsetof(PopupMenu, m_iShadowSize)   == kOffShadowSize,          "m_iShadowSize");
-static_assert(offsetof(PopupMenu, m_pWndShadow) == kOffWndShadow,           "m_pWndShadow");
-static_assert(offsetof(PopupMenu, m_bTearOffTracking)      == kOffTearOffTracking,     "m_bTearOffTracking");
-static_assert(offsetof(PopupMenu, m_rectTearOffCaption) == kOffRectTearOffCaption,  "m_rectTearOffCaption");
-static_assert(offsetof(PopupMenu, m_bResizeTracking) == kOffResizeTracking,      "m_bResizeTracking");
-static_assert(offsetof(PopupMenu, m_bIsResizeBarOnTop)  == kOffResizeBarOnTop,      "m_bIsResizeBarOnTop");
-static_assert(offsetof(PopupMenu, m_rectResize)      == kOffRectResize,          "m_rectResize");
-static_assert(offsetof(PopupMenu, m_bQuickCusomize)  == kOffQuickCustomize,      "m_bQuickCusomize");
-static_assert(offsetof(PopupMenu, m_pParentRibbonElement)      == kOffParentRibbonElement, "m_pParentRibbonElement");
-static_assert(offsetof(PopupMenu, m_hwndConnectedFloaty) == kOffConnectedFloaty,     "m_hwndConnectedFloaty");
+static_assert(offsetof(PopupMenu, m_bMenuSound)    == kOffAnimationIsDone,     "m_bAnimationIsDone");
+static_assert(offsetof(PopupMenu, m_rcParent)      == kOffRectScrollUp,        "m_rectScrollUp");
+static_assert(offsetof(PopupMenu, m_rcScreen)      == kOffRectScrollDn,        "m_rectScrollDn");
+static_assert(offsetof(PopupMenu, m_nLogoHeight)   == kOffScrollMode,          "m_iScrollMode");
+static_assert(offsetof(PopupMenu, m_nMenuBorder)   == kOffShadowSize,          "m_iShadowSize");
+static_assert(offsetof(PopupMenu, m_pMenuBarFrame) == kOffWndShadow,           "m_pWndShadow");
+static_assert(offsetof(PopupMenu, m_pToolTip)      == kOffTearOffTracking,     "m_bTearOffTracking");
+static_assert(offsetof(PopupMenu, m_rcLastMenuBar) == kOffRectTearOffCaption,  "m_rectTearOffCaption");
+static_assert(offsetof(PopupMenu, m_pDelayedPopup) == kOffResizeTracking,      "m_bResizeTracking");
+static_assert(offsetof(PopupMenu, m_bCustomizing)  == kOffResizeBarOnTop,      "m_bIsResizeBarOnTop");
+static_assert(offsetof(PopupMenu, m_rcScroll)      == kOffRectResize,          "m_rectResize");
+static_assert(offsetof(PopupMenu, m_pMenuBarList)  == kOffQuickCustomize,      "m_bQuickCusomize");
+static_assert(offsetof(PopupMenu, m_pMenuBar)      == kOffParentRibbonElement, "m_pParentRibbonElement");
+static_assert(offsetof(PopupMenu, m_pParentFloaty) == kOffConnectedFloaty,     "m_hwndConnectedFloaty");
 static_assert(sizeof(PopupMenu) == 0x19c8, "retail CMFCPopupMenu is 0x19c8 bytes");
 
 template <class T> inline T& At(void* pThis, int off) {
@@ -138,6 +139,15 @@ constexpr int kGlobalDataCurSizeAll = 0x170;
 // Class statics with storage in featurepack/menu/StaticData.cpp,
 // featurepack/toolbar/StaticData.cpp and core/runtime/StaticData.cpp.  The
 // retail addresses are the mfc140u ones read by the bodies below.
+extern "C" UINT impl__m_AnimationType_CMFCPopupMenu__1W4ANIMATION_TYPE_1_A;
+extern "C" BOOL impl__m_bMenuShadows_CMFCMenuBar__1HA;
+extern "C" CSize* MS_ABI impl__Size_CMenuImages__SA_AVCSize__XZ(CSize*);
+extern "C" void MS_ABI impl__SetActiveMenu_CDialogEx__IEAAXPEAVCMFCPopupMenu___Z(CDialogEx*, void*);
+extern "C" void MS_ABI impl__SetActiveMenu_CMFCPropertyPage__IEAAXPEAVCMFCPopupMenu___Z(void*, void*);
+extern "C" int MS_ABI impl__SetHot_CMFCToolBar__QEAAHPEAVCMFCToolBarButton___Z(CMFCToolBar*, CMFCToolBarButton*);
+extern "C" void MS_ABI impl__SetDroppedDown_CMFCRibbonBaseElement__IEAAXPEAVCMFCPopupMenu___Z(
+    CMFCRibbonBaseElement*, CMFCPopupMenu*);
+extern CRuntimeClass classCMFCPropertyPage;
 extern "C" std::uint32_t impl__m_AnimationSpeed_CMFCPopupMenu__1IA;                 // 0x1803b1b30
 extern "C" std::int32_t  impl__m_bForceShadow_CMFCPopupMenu__1HA;                   // 0x1803b1b34
 extern "C" void*         impl__m_pActivePopupMenu_CMFCPopupMenu__1PEAV1_EA;         // 0x1803be288
@@ -156,19 +166,17 @@ extern "C" unsigned char impl__afxGlobalData__3UAFX_GLOBAL_DATA__A[720];        
 //   core/window/Thunks.cpp          : Default, GetExStyle, ClientToScreen(RECT*), GetTopLevelParent
 //   core/frame/Thunks.cpp           : CFrameWnd::OnSetCursor / OnSize
 //   core/frame/CFrameWnd.cpp        : CFrameWnd::PreTranslateMessage
-//   core/frame/CMiniFrameWnd.cpp    : CMiniFrameWnd::OnNcHitTest (still a generated stub returning 0)
+//   core/frame/CMiniFrameWnd.cpp    : CMiniFrameWnd::OnNcHitTest
 //   core/gdi/CPaintDC.cpp           : CPaintDC ctor/dtor
-//   core/runtime/AFX_GLOBAL_DATA.cpp: AFX_GLOBAL_DATA::Initialize (empty stub)
+//   core/runtime/AFX_GLOBAL_DATA.cpp: AFX_GLOBAL_DATA::Initialize
 //   detail/MfcExceptionsSupport.cpp : AfxThrowInvalidArgException
 //   featurepack/CMFC_misc_stubs.cpp : AFXGetParentFrame
 //   featurepack/menu/RuntimeClasses.cpp / toolbar/RuntimeClasses.cpp : GetThisClass getters
-//   featurepack/ribbon/CMFCRibbonBaseElement.cpp : GetParentWnd (stub, returns NULL)
-//   featurepack/visualmanager/CMFCShadowWnd.cpp  : Repos (empty stub)
+//   featurepack/ribbon/CMFCRibbonBaseElement.cpp : GetParentWnd
+//   featurepack/visualmanager/CMFCShadowWnd.cpp  : Repos
 //   featurepack/CMFC_misc_stubs.cpp : AFXPlaySystemSound (::MessageBeep)
-//   featurepack/toolbar/CMFCToolBarMenuButton.cpp : OnCancelMode (empty stub; its
-//       definition still carries the auto-generated `()` parameter list -- the
-//       declaration below is the one derived from the mangled name)
-//   featurepack/ribbon/CMFCRibbonBaseElement.cpp : ClosePopupMenu (documented stub)
+//   featurepack/toolbar/CMFCToolBarMenuButton.cpp : OnCancelMode
+//   featurepack/ribbon/CMFCRibbonBaseElement.cpp : ClosePopupMenu
 //   featurepack/toolbar/RuntimeClasses.cpp : CMFCToolBarMenuButton::GetThisClass
 extern "C" int MS_ABI impl__IsKindOf_CObject__QEBAHPEBUCRuntimeClass___Z(const CObject* pThis, const CRuntimeClass* pClass);
 extern "C" CWnd* MS_ABI impl__FromHandle_CWnd__SAPEAV1_PEAUHWND_____Z(HWND hWnd);
@@ -198,7 +206,7 @@ extern "C" CRuntimeClass* MS_ABI impl__GetThisClass_CMFCPopupMenu__SAPEAUCRuntim
 extern "C" void* MS_ABI impl__GetParentWnd_CMFCRibbonBaseElement__UEBAPEAVCWnd__XZ(const void* pElem);
 extern "C" void MS_ABI impl__Repos_CMFCShadowWnd__AEAAXXZ(void* pShadow);
 extern "C" void MS_ABI impl__AFXPlaySystemSound__YAXH_Z(int nSound);
-extern "C" void MS_ABI impl__OnCancelMode_CMFCToolBarMenuButton__UEAAXXZ(void* pButton);
+extern "C" void MS_ABI impl__PostNcDestroy_CMFCPopupMenu__MEAAXXZ(void* pThis);
 extern "C" void MS_ABI impl__ClosePopupMenu_CMFCRibbonBaseElement__UEAAXXZ(CMFCRibbonBaseElement* pElem);
 extern "C" CRuntimeClass* MS_ABI impl__GetThisClass_CMFCToolBarMenuButton__SAPEAUCRuntimeClass__XZ();
 
@@ -217,6 +225,7 @@ extern "C" void MS_ABI impl__OnVScroll_CMFCPopupMenu__IEAAXIIPEAVCScrollBar___Z(
 extern "C" void MS_ABI impl__OnMouseMove_CMFCPopupMenu__IEAAXIVCPoint___Z(void* pThis, unsigned int nFlags, long long point);
 extern "C" void MS_ABI impl__UpdateShadow_CMFCPopupMenu__QEAAXPEAUtagRECT___Z(void* pThis, RECT* lprectScreen);
 extern "C" int MS_ABI impl__InitMenuBar_CMFCPopupMenu__MEAAHXZ(void* pThis);
+extern "C" void MS_ABI impl__CloseContextMenu_CMFCToolBarsMenuPropertyPage__QEAAXPEAVCMFCPopupMenu___Z(void*, void*);
 extern "C" int MS_ABI impl__AdjustScroll_CMFCPopupMenu__IEAAHH_Z(void* pThis, int bForceMenuBarResize);
 extern "C" void MS_ABI impl__SetScrollBar_CMFCPopupMenu__IEAAXXZ(void* pThis);
 extern "C" void MS_ABI impl__UpdateBottomWindows_CMFCPopupMenu__IEAAXH_Z(void* pThis, int bCheckOnly);
@@ -242,18 +251,6 @@ inline void SetGlobalDataCursor(int off, HCURSOR h) {
     std::memcpy(impl__afxGlobalData__3UAFX_GLOBAL_DATA__A + off, &h, sizeof h);
 }
 
-// oleacc!AccessibleObjectFromWindow.  Retail reaches it through a delay-load
-// import slot (0x1803e9148); OpenMFC does not link oleacc, so it is resolved
-// on first use the same lazy way.
-typedef HRESULT (WINAPI *AccessibleObjectFromWindowFn)(HWND, DWORD, REFIID, void**);
-inline AccessibleObjectFromWindowFn GetAccessibleObjectFromWindow() {
-    static AccessibleObjectFromWindowFn s_fn = nullptr;
-    if (!s_fn) {
-        HMODULE h = ::LoadLibraryW(L"oleacc.dll");
-        if (h) s_fn = reinterpret_cast<AccessibleObjectFromWindowFn>(::GetProcAddress(h, "AccessibleObjectFromWindow"));
-    }
-    return s_fn;
-}
 } // namespace
 
 
@@ -280,7 +277,32 @@ inline AccessibleObjectFromWindowFn GetAccessibleObjectFromWindow() {
 
 
 
+extern "C" void MS_ABI impl__RecalcLayout_CMFCPopupMenu__UEAAXH_Z(void*, int);
+extern "C" int impl__m_nMinWidth_CMFCPopupMenu__1HA;
+extern "C" void MS_ABI impl__OnPaint_CMFCPopupMenu__IEAAXXZ(void*);
+extern "C" CRuntimeClass* MS_ABI impl__GetThisClass_COleIPFrameWndEx__SAPEAUCRuntimeClass__XZ();
+extern "C" CRuntimeClass* MS_ABI impl__GetThisClass_COleDocIPFrameWndEx__SAPEAUCRuntimeClass__XZ();
+
 namespace {
+void PaintPopup(CMFCPopupMenu& popup, const PopupMenuState& state, HDC hdc, const RECT& bounds, bool frame = true);
+bool CreatePopupBar(CMFCPopupMenu& popup);
+bool PaintAnimatedPopup(CMFCPopupMenu& popup, CDC& dc);
+CRect TakeLogoArea(const CMFCPopupMenu& popup, RECT& client, int border = 0) {
+    CRect logo(client);
+    if (popup.m_iLogoWidth <= 0) return CRect();
+    const int size = popup.m_iLogoWidth + border;
+    switch (popup.m_nLogoLocation) {
+    case 0: client.left = logo.right = (std::min)(client.right, client.left + size); break;
+    case 1: client.right = logo.left = (std::max)(client.left, client.right - size); break;
+    case 2: client.top = logo.bottom = (std::min)(client.bottom, client.top + size); break;
+    case 3: client.bottom = logo.top = (std::max)(client.top, client.bottom - size); break;
+    default: return CRect();
+    }
+    return logo;
+}
+
+void RelayoutPopup(CMFCPopupMenu* popup, PopupMenuState& state);
+void BindPopupItems(CMFCPopupMenu& popup, const PopupMenuState& state);
 bool UpdatePopupViewport(HWND window, PopupMenuState& state, bool force);
 UINT PopupResizeHit(const PopupMenuState& state, POINT client);
 bool BeginPopupResize(CMFCPopupMenu& popup, POINT screen, UINT hit);
@@ -289,7 +311,6 @@ CPane* CreateTearOffBar(CMFCPopupMenu& popup, CFrameWnd& frame, UINT id, const w
 bool TearOffPopup(CMFCPopupMenu& popup, POINT screen, bool drag);
 }
 
-extern "C" CRuntimeClass* MS_ABI impl__GetThisClass_CMFCToolBarMenuButton__SAPEAUCRuntimeClass__XZ();
 // Symbol: ?AdjustScroll@CMFCPopupMenu@@IEAAHH@Z
 extern "C" int MS_ABI impl__AdjustScroll_CMFCPopupMenu__IEAAHH_Z(
     void* pThis, int bForceMenuBarResize)
@@ -303,22 +324,19 @@ bool openmfc::detail::mfccore::HasManagedPopupWindow(const CMFCPopupMenu* popup)
     return popup && g_popupMenuStates.find(popup) != g_popupMenuStates.end() && ::IsWindow(popup->GetSafeHwnd());
 }
 
-// Retail (RVA 0xb9b80, mfc140u): computes the client rect in screen coordinates and
-// classifies the point as MENUAREA_OUTSIDE / logo / menu areas using
-// m_iLogoWidth@0x1680, m_nLogoLocation@0x1688 and PtInRect tests.  The logo
-// geometry is not modeled, so 0 is returned conservatively.
 // Symbol: ?CheckArea@CMFCPopupMenu@@QEBA?AW4MENUAREA_TYPE@1@AEBVCPoint@@@Z
 extern "C" int MS_ABI impl__CheckArea_CMFCPopupMenu__QEBA_AW4MENUAREA_TYPE_1_AEBVCPoint___Z(
     const void* pThis, const CPoint& ptScreen)
 {
     const auto* popup = static_cast<const CMFCPopupMenu*>(pThis);
-    if (!HasManagedPopupWindow(popup)) return 0;
-    POINT client = ptScreen;
-    if (::ScreenToClient(popup->GetSafeHwnd(), &client) &&
-        g_popupMenuStates.at(popup).tearOffGrip.PtInRect(client)) return 5;
-    RECT frame{};
-    ::GetWindowRect(popup->GetSafeHwnd(), &frame);
-    return ::PtInRect(&frame, ptScreen) ? 0 : 4; // MENU or OUTSIDE.
+    POINT point = ptScreen;
+    RECT client{};
+    if (!popup || !::GetClientRect(popup->GetSafeHwnd(), &client) ||
+        !::ScreenToClient(popup->GetSafeHwnd(), &point) || !::PtInRect(&client, point)) return 4;
+    if (TakeLogoArea(*popup, client).PtInRect(point)) return 3;
+    if (point.x >= client.right - popup->m_iShadowSize) return 1;
+    if (point.y >= client.bottom - popup->m_iShadowSize) return 2;
+    return popup->m_rectTearOffCaption.PtInRect(point) ? 5 : 0;
 }
 // Retail (RVA 0xb80f0, mfc140u): walks the menu bar's button list and closes every
 // delayed sub-menu through the per-button vslot-0xc0.  The list/vslot are not
@@ -337,36 +355,35 @@ extern "C" CPane* MS_ABI impl__CreateTearOffBar_CMFCPopupMenu__MEAAPEAVCPane__PE
     return pThis && frame ? CreateTearOffBar(*static_cast<CMFCPopupMenu*>(pThis), *frame, id, title) : nullptr;
 }
 
-// Retail (RVA 0xb8b20): draws the fade animation frames / menu shadow through
-// the CDC and CMenuImages machinery.  Not modeled.
 // Symbol: ?DoPaint@CMFCPopupMenu@@MEAAXPEAVCDC@@@Z
 extern "C" void MS_ABI impl__DoPaint_CMFCPopupMenu__MEAAXPEAVCDC___Z(
     void* pThis, CDC* pDC)
 {
-    (void)pDC;
-    if (!pThis) return;
-    // TODO(clean-room): transcribed partially -- drawing is not modeled.
+    auto* popup = static_cast<CMFCPopupMenu*>(pThis);
+    auto it = g_popupMenuStates.find(popup);
+    RECT client{};
+    if (it != g_popupMenuStates.end() && pDC && pDC->GetSafeHdc() &&
+        ::GetClientRect(popup->GetSafeHwnd(), &client))
+        PaintPopup(*popup, it->second, pDC->GetSafeHdc(), client);
 }
-// Retail (RVA 0xb91a0): draws the fade-in animation frame list.  Not modeled.
 // Symbol: ?DrawFade@CMFCPopupMenu@@MEAAXPEAVCDC@@@Z
 extern "C" void MS_ABI impl__DrawFade_CMFCPopupMenu__MEAAXPEAVCDC___Z(
     void* pThis, CDC* pDC)
 {
-    (void)pDC;
-    if (!pThis) return;
-    // TODO(clean-room): transcribed partially -- fade animation is not modeled.
+    auto* popup = static_cast<CMFCPopupMenu*>(pThis);
+    if (!popup || !pDC || !pDC->GetSafeHdc()) return;
+    if (!PaintAnimatedPopup(*popup, *pDC))
+        impl__DoPaint_CMFCPopupMenu__MEAAXPEAVCDC___Z(popup, pDC);
 }
-
-// Retail 0xb97e0: native members and retail virtual dispatch.
 // Symbol: ?EnableMenuLogo@CMFCPopupMenu@@QEAAXHW4LOGO_LOCATION@1@@Z
 extern "C" void MS_ABI impl__EnableMenuLogo_CMFCPopupMenu__QEAAXHW4LOGO_LOCATION_1__Z(
-    void* pThis, int bShow, int location)
+    void* pThis, int logoWidth, int location)
 {
-    if (!pThis) return;
-    PopupMenu* p = static_cast<PopupMenu*>(pThis);
-    p->m_iLogoWidth = bShow;
-    p->m_nLogoLocation = location;
-    openmfc::detail::FrameVirtualCall<0x300>(p, &CMFCPopupMenu::RecalcLayout, TRUE);
+    auto* popup = static_cast<CMFCPopupMenu*>(pThis);
+    if (!popup) return;
+    popup->m_iLogoWidth = logoWidth;
+    popup->m_nLogoLocation = location;
+    openmfc::detail::sdk::Callback(popup, 0x300, impl__RecalcLayout_CMFCPopupMenu__UEAAXH_Z)(popup, TRUE);
 }
 // Retail (RVA 0xbb990, mfc140u), fully transcribed:
 //     if (CMFCRibbonMiniToolBar::m_pCurrent == NULL) return NULL;          // 0x3be2a8
@@ -393,33 +410,33 @@ extern "C" void* MS_ABI impl__FindMenuWithConnectedFloaty_CMFCPopupMenu__KAPEAV1
     }
     return nullptr;
 }
-
-// Retail 0xbb420: native members and retail virtual dispatch.
 // Symbol: ?GetBorderSize@CMFCPopupMenu@@MEBAHXZ
 extern "C" int MS_ABI impl__GetBorderSize_CMFCPopupMenu__MEBAHXZ(const void* pThis)
 {
     (void)pThis;
-    return openmfc::detail::FrameCompatibleVirtualCall<0x5f8>(CMFCVisualManager::GetInstance(), &CMFCVisualManager::GetPopupMenuBorderSize);
+    auto* manager = CMFCVisualManager::GetInstance();
+    return manager ? manager->GetMenuBorderSize() : 0;
 }
-
-// Retail 0xbb3a0: native members and retail virtual dispatch.
+// mfc140u 0xbb3a0 uses the toolbar button, or the ribbon element when
+// the popup originated in the ribbon.
 // Symbol: ?GetParentArea@CMFCPopupMenu@@UEAAPEAVCWnd@@AEAVCRect@@@Z
 extern "C" CWnd* MS_ABI impl__GetParentArea_CMFCPopupMenu__UEAAPEAVCWnd__AEAVCRect___Z(
     void* pThis, CRect& rectArea)
 {
-    if (!pThis) return nullptr;
-    PopupMenu* p = static_cast<PopupMenu*>(pThis);
-    if (p->m_pParentBtn) {
-        CWnd* pParentWnd = p->m_pParentBtn->m_pWndParent;
-        if (pParentWnd) {
-            rectArea = p->m_pParentBtn->m_rect;
-            return pParentWnd;
-        }
-        return nullptr;
+    auto* popup = static_cast<CMFCPopupMenu*>(pThis);
+    if (!popup) return nullptr;
+    if (auto* button = popup->m_pParentBtn) {
+        if (button->m_pWndParent) rectArea = button->m_rect;
+        return button->m_pWndParent;
     }
-    if (!p->m_pParentRibbonElement) return nullptr;
-    CWnd* parent = openmfc::detail::FrameSlotCall<0x158, CWnd*>(p->m_pParentRibbonElement);
-    if (parent) rectArea = *reinterpret_cast<const CRect*>(reinterpret_cast<const unsigned char*>(p->m_pParentRibbonElement) + 0xc8);
+    auto* element = popup->m_pParentRibbonElement;
+    if (!element) return nullptr;
+    namespace rs = openmfc::ribbon_side;
+    const bool internal = rs::IsOwnObject(element);
+    auto* parent = internal
+        ? static_cast<CWnd*>(impl__GetParentWnd_CMFCRibbonBaseElement__UEBAPEAVCWnd__XZ(element))
+        : rs::VSlot<CWnd* (*)(CMFCRibbonBaseElement*)>(element, 0x158)(element);
+    if (parent) rectArea = (internal || rs::Find(element)) ? rs::Rect(element) : At<RECT>(element, 0xc8);
     return parent;
 }
 // Retail (RVA 0xb7550, mfc140u), fully transcribed:
@@ -434,16 +451,13 @@ extern "C" CWnd* MS_ABI impl__GetParentArea_CMFCPopupMenu__UEAAPEAVCWnd__AEAVCRe
 //     CFrameWnd* pFrame = AFXGetParentFrame(pWnd);                         // 0x6bd00
 //     if (pFrame == NULL || !pFrame->IsKindOf(RUNTIME_CLASS(CMFCPopupMenu))) return NULL;  // RTC 0x1803b1448 "CMFCPopupMenu"
 //     return pFrame;
-// The ribbon element's GetParentWnd is called through its base thunk
-// (non-virtual, DEVIATION for derived overrides; that thunk is itself still a
-// stub returning NULL).
 // Symbol: ?GetParentPopupMenu@CMFCPopupMenu@@QEBAPEAV1@XZ
 extern "C" void* MS_ABI impl__GetParentPopupMenu_CMFCPopupMenu__QEBAPEAV1_XZ(
     const void* pThis)
 {
     if (!pThis) return nullptr;
     const auto state = g_popupMenuStates.find(static_cast<const CMFCPopupMenu*>(pThis));
-    if (state != g_popupMenuStates.end()) return state->second.parentPopup;
+    if (state != g_popupMenuStates.end() && state->second.parentPopup) return state->second.parentPopup;
     CWnd* pWnd = nullptr;
     const CMFCToolBarButton* pBtn = At<const CMFCToolBarButton*>(pThis, kOffParentBtn);
     if (pBtn) {
@@ -451,7 +465,8 @@ extern "C" void* MS_ABI impl__GetParentPopupMenu_CMFCPopupMenu__QEBAPEAV1_XZ(
     } else {
         const void* pElem = At<const void*>(pThis, kOffParentRibbonElement);
         if (!pElem) return nullptr;
-        pWnd = static_cast<CWnd*>(impl__GetParentWnd_CMFCRibbonBaseElement__UEBAPEAVCWnd__XZ(pElem));
+        pWnd = static_cast<CWnd*>(openmfc::detail::sdk::Callback(
+            pElem, 0x158, impl__GetParentWnd_CMFCRibbonBaseElement__UEBAPEAVCWnd__XZ)(pElem));
     }
     if (!pWnd) return nullptr;
     if (!impl__IsKindOf_CObject__QEBAHPEBUCRuntimeClass___Z(pWnd, impl__GetThisClass_CMFCPopupMenuBar__SAPEAUCRuntimeClass__XZ()))
@@ -480,113 +495,64 @@ extern "C" CMFCToolBar* MS_ABI impl__GetParentToolBar_CMFCPopupMenu__QEBAPEAVCMF
         return nullptr;
     return static_cast<CMFCToolBar*>(pWnd);
 }
-// Retail (RVA 0xb8320): imports the menu from m_pMenu@+0x1658 into the
-// internal CMFCPopupMenuBar, installs the button list and finishes with a
-// vslot-0x300 relayout; returns TRUE on success and FALSE on failure.  The
-// menu-bar machinery is not modeled, so the retail success value (TRUE) is
-// returned.
 // Symbol: ?InitMenuBar@CMFCPopupMenu@@MEAAHXZ
 extern "C" int MS_ABI impl__InitMenuBar_CMFCPopupMenu__MEAAHXZ(void* pThis)
 {
-    if (!pThis) return 0;
-    // TODO(clean-room): transcribed partially -- menu import into the
-    // embedded CMFCPopupMenuBar m_wndMenuBar (+0x230, vslot 0x3a0; +0x19b8 is
-    // m_pParentRibbonElement, see the file header) is not modeled; the retail
-    // success value is returned.
-    return TRUE;
+    auto* popup = static_cast<CMFCPopupMenu*>(pThis);
+    return popup && ReloadPopupItems(*popup, popup->m_hMenu, true);
 }
-// Retail (RVA 0xb4fa0): applies the class-wide defaults.  Every constant store
-// below is transcribed 1:1.  The +0x48 flag, the +0x169c/+0x16d0 fields and
-// the 0x1803be290 global depend on unmodeled helpers (0x18002e600,
-// 0x180009774 + vtable 0x5f8, CMenuImages::Size 0x18008f600) and globals
-// (0x1803c1898, 0x1803c187c, 0x1803b1b00, 0x1803c18a8 OS version), so they
-// keep their neutral defaults.
-extern "C" std::uint32_t impl__m_AnimationType_CMFCPopupMenu__1W4ANIMATION_TYPE_1_A;
-extern "C" int impl__m_bMenuShadows_CMFCMenuBar__1HA;
-extern "C" CSize* MS_ABI impl__Size_CMenuImages__SA_AVCSize__XZ(CSize*);
-namespace {
-int PopupGlobalFlag(std::size_t offset) {
-    EnsureGlobalDataInitialized();
-    int value; std::memcpy(&value, impl__afxGlobalData__3UAFX_GLOBAL_DATA__A + offset, sizeof(value));
-    return value;
-}
-int PopupAnimationType() {
-    // Retail private inline 0x2e600, GetAnimationType(FALSE).
-    int animation = static_cast<int>(impl__m_AnimationType_CMFCPopupMenu__1W4ANIMATION_TYPE_1_A);
-    if (animation == 999) animation = PopupGlobalFlag(0x26c) ? (PopupGlobalFlag(0x270) ? 3 : 2) : 0;
-    return animation;
-}
-}
+// mfc140u 0xb4fa0. Global colors, accessibility and system animation
+// preferences are populated in AFX_GLOBAL_DATA::Initialize.
 // Symbol: ?Initialize@CMFCPopupMenu@@IEAAXXZ
 extern "C" void MS_ABI impl__Initialize_CMFCPopupMenu__IEAAXXZ(void* pThis)
 {
     if (!pThis) return;
-    char* const b = static_cast<char*>(pThis);
-
-    *reinterpret_cast<std::uint64_t*>(b + 0x1658) = 0;  // menu handle
-    *reinterpret_cast<std::uint64_t*>(b + 0x200)  = 0;
-    *reinterpret_cast<std::uint64_t*>(b + 0x208)  = 0;
-    *reinterpret_cast<std::uint64_t*>(b + 0x228)  = 0;  // parent button
-    *reinterpret_cast<std::int32_t*>(b + 0x1f0)   = 1;
-    *reinterpret_cast<std::int32_t*>(b + 0x1660)  = 1;
-    *reinterpret_cast<std::uint64_t*>(b + 0x210)  = 0;
-    *reinterpret_cast<std::uint64_t*>(b + 0x168c) = 0;
-    *reinterpret_cast<std::int32_t*>(b + 0x1678)  = 0;
-    *reinterpret_cast<std::uint64_t*>(b + 0x16a0) = 0;
-    *reinterpret_cast<std::int32_t*>(b + 0x16a8)  = 0;
-    *reinterpret_cast<std::uint64_t*>(b + 0x1670) = 0;  // fade x/y pair
-    *reinterpret_cast<std::int32_t*>(b + 0x16d4)  = -1;
-    *reinterpret_cast<std::int32_t*>(b + 0x167c)  = -1;
-    *reinterpret_cast<std::int32_t*>(b + 0x1680)  = 0;  // logo show
-    *reinterpret_cast<std::int32_t*>(b + 0x1688)  = 0;  // logo location
-    ::SetRectEmpty(reinterpret_cast<RECT*>(b + 0x16ac));
-    ::SetRectEmpty(reinterpret_cast<RECT*>(b + 0x16bc));
-    *reinterpret_cast<std::int32_t*>(b + 0x16cc)  = 0;
-    *reinterpret_cast<std::int32_t*>(b + 0x1694)  = 1;
-    *reinterpret_cast<std::int32_t*>(b + 0x1698)  = 1;
-    *reinterpret_cast<std::int32_t*>(b + 0x1810)  = 0;  // menu border size
-    *reinterpret_cast<std::int32_t*>(b + 0x16d8)  = 0;
-    *reinterpret_cast<std::uint64_t*>(b + 0x1840) = 0;
-    ::SetRectEmpty(reinterpret_cast<RECT*>(b + 0x1848));
-    *reinterpret_cast<std::int32_t*>(b + 0x1650)  = 0;
-    *reinterpret_cast<std::uint64_t*>(b + 0x1f8)  = 0;  // owner window
-    *reinterpret_cast<std::int32_t*>(b + 0x1664)  = 0;
-    *reinterpret_cast<std::int32_t*>(b + 0x166c)  = 0;
-    *reinterpret_cast<std::uint64_t*>(b + 0x19a8) = 0;
-    *reinterpret_cast<std::int32_t*>(b + 0x19b0)  = 2;
-    *reinterpret_cast<std::uint64_t*>(b + 0x19b8) = 0;  // menu bar
-    *reinterpret_cast<std::uint64_t*>(b + 0x19c0) = 0;
-    *reinterpret_cast<std::int32_t*>(b + 0x1684)  = 0;
-    *reinterpret_cast<std::uint64_t*>(b + 0x1984) = 0;
-    *reinterpret_cast<std::int32_t*>(b + 0x198c)  = 0;
-    ::SetRectEmpty(reinterpret_cast<RECT*>(b + 0x1998));
-    *reinterpret_cast<std::uint64_t*>(b + 0x1978) = 0;
-    *reinterpret_cast<std::int32_t*>(b + 0x1980)  = 0;
-    *reinterpret_cast<std::uint64_t*>(b + 0x1990) = 0;
-    *reinterpret_cast<std::int32_t*>(b + 0x1668)  = 0;
-    *reinterpret_cast<std::uint64_t*>(b + 0x1838) = 0;
-
-    // TODO(clean-room): transcribed partially -- the +0x48 flag, the
-    // +0x169c/+0x16d0 fields and the 0x1803be290 global depend on unmodeled
-    // helpers/globals and keep their neutral defaults.
-    // Environment-dependent stores at 0xb4fd1..0xb516e.
-    if (PopupGlobalFlag(0x278)) *reinterpret_cast<BYTE*>(b + 0x48) = TRUE;
-    if (PopupGlobalFlag(0x25c)) impl__m_AnimationType_CMFCPopupMenu__1W4ANIMATION_TYPE_1_A = 0;
-    auto* popup = static_cast<CMFCPopupMenu*>(pThis);
-    popup->m_bAnimationIsDone = PopupAnimationType() == 0;
-    CSize glyph;
-    impl__Size_CMenuImages__SA_AVCSize__XZ(&glyph);
-    popup->m_iScrollBtnHeight = 2 * impl__GetBorderSize_CMFCPopupMenu__MEBAHXZ(popup) + glyph.cy;
-    popup->m_iShadowSize = 0;
-    if (impl__m_bMenuShadows_CMFCMenuBar__1HA && !impl__m_bCustomizeMode_CMFCToolBar__1HA && PopupGlobalFlag(0x288) > 8) {
-        auto* manager = CMFCVisualManager::GetInstance();
-        std::memcpy(&popup->m_iShadowSize, reinterpret_cast<unsigned char*>(manager) + 0xcc, sizeof(int));
+    auto& popup = *static_cast<CMFCPopupMenu*>(pThis);
+    auto* data = impl__afxGlobalData__3UAFX_GLOBAL_DATA__A;
+    if (!At<int>(data, kGlobalDataInitGate)) {
+        impl__Initialize_AFX_GLOBAL_DATA__QEAAXXZ(data);
+        At<int>(data, kGlobalDataInitGate) = 1;
     }
-    if (PopupAnimationType() == 3 && PopupGlobalFlag(0x288) <= 8) {
-        impl__m_AnimationType_CMFCPopupMenu__1W4ANIMATION_TYPE_1_A = 0;
-        popup->m_bAnimationIsDone = TRUE;
-    }
-
+    if (At<BOOL>(data, 0x278)) popup.EnableActiveAccessibility();
+    auto& animation = impl__m_AnimationType_CMFCPopupMenu__1W4ANIMATION_TYPE_1_A;
+    const auto bits = At<int>(data, 0x288);
+    if (At<BOOL>(data, 0x25c) || (animation == 3 && bits <= 8)) animation = 0;
+    auto* visual = CMFCVisualManager::GetInstance();
+    CSize arrow;
+    impl__Size_CMenuImages__SA_AVCSize__XZ(&arrow);
+    const int margin = visual && visual->IsKindOf(RUNTIME_CLASS(CMFCVisualManagerOfficeXP)) ? 3 : 2;
+    popup.m_hMenu = nullptr;
+    popup.m_ptLocation = popup.m_ptLocationInitial = CPoint();
+    popup.m_bAutoDestroyParent = popup.m_bAutoDestroy = TRUE;
+    popup.m_pParentBtn = nullptr;
+    popup.m_FinalSize = popup.m_AnimSize = CSize();
+    popup.m_nMenuBarHeight = 0;
+    popup.m_bDisableAnimation = popup.m_bScrollable = popup.m_bShowScrollBar = FALSE;
+    popup.m_bShown = popup.m_bTobeDstroyed = FALSE;
+    popup.m_bAnimationIsDone = animation == 0 || (animation == 999 && !At<BOOL>(data, 0x26c));
+    popup.m_nMaxHeight = popup.m_iMaxWidth = -1;
+    popup.m_iLogoWidth = popup.m_nLogoLocation = popup.m_iScrollMode = popup.m_iFadePercent = 0;
+    popup.m_rectScrollUp.SetRectEmpty();
+    popup.m_rectScrollDn.SetRectEmpty();
+    popup.m_iScrollBtnHeight = arrow.cy + 2 * margin;
+    popup.m_bIsAnimRight = popup.m_bIsAnimDown = TRUE;
+    popup.m_iShadowSize = visual && impl__m_bMenuShadows_CMFCMenuBar__1HA &&
+        !impl__m_bCustomizeMode_CMFCToolBar__1HA && bits > 8 ? visual->GetMenuShadowDepth() : 0;
+    popup.m_rectTearOffCaption.SetRectEmpty();
+    popup.m_rectResize.SetRectEmpty();
+    popup.m_bTearOffTracking = popup.m_bIsTearOffCaptionActive = FALSE;
+    popup.m_DropDirection = 0;
+    popup.m_pMessageWnd = nullptr;
+    popup.m_bTrackMode = popup.m_bRightAlign = FALSE;
+    popup.m_bQuickCusomize = popup.m_bEscClose = FALSE;
+    popup.m_QuickType = 2;
+    popup.m_pParentRibbonElement = nullptr;
+    popup.m_hwndConnectedFloaty = nullptr;
+    popup.m_nLastCommandID = 0;
+    popup.m_bIsResizable = popup.m_bResizeTracking = popup.m_bWasResized = FALSE;
+    popup.m_sizeMinResize = popup.m_sizeCurrent = CSize();
+    popup.m_bIsResizeBarOnTop = popup.m_bHasBeenResized = FALSE;
+    popup.m_pWndShadow = nullptr;
 }
 // Symbol: ?IsScrollDnAvailable@CMFCPopupMenu@@MEAAHXZ
 extern "C" int MS_ABI impl__IsScrollDnAvailable_CMFCPopupMenu__MEAAHXZ(void* pThis)
@@ -604,36 +570,33 @@ extern "C" int MS_ABI impl__IsScrollUpAvailable_CMFCPopupMenu__MEAAHXZ(void* pTh
     return HasManagedPopupWindow(popup) && g_popupMenuStates.at(popup).scrollOffset > 0;
 }
 
-// Retail (RVA 0xba7f0): when the owner (+0x1f8) is a CDialog/CFrameWnd and the
-// global torn-off-menu pointer (0x1803be288) matches `this`, sends the
-// notification to the dialog's +0x158 member.  The RTTI classes and the global
-// are not modeled, so 0 is returned.
 // Symbol: ?NotifyParentDlg@CMFCPopupMenu@@IEAAHH@Z
 extern "C" int MS_ABI impl__NotifyParentDlg_CMFCPopupMenu__IEAAHH_Z(
     void* pThis, int bMsgWhat)
 {
-    (void)bMsgWhat;
-    if (!pThis) return 0;
-    // TODO(clean-room): transcribed partially -- the CDialog/CFrameWnd RTTI
-    // checks and the 0x1803be288 global compare are not modeled.
-    return 0;
+    auto* popup = static_cast<CMFCPopupMenu*>(pThis);
+    if (!popup || !popup->m_pMessageWnd ||
+        (!bMsgWhat && impl__m_pActivePopupMenu_CMFCPopupMenu__1PEAV1_EA != popup)) return FALSE;
+    CWnd* owner = popup->m_pMessageWnd;
+    if (owner->IsKindOf(RUNTIME_CLASS(CDialogEx))) {
+        impl__SetActiveMenu_CDialogEx__IEAAXPEAVCMFCPopupMenu___Z(
+            static_cast<CDialogEx*>(owner), bMsgWhat ? popup : nullptr);
+    } else if (owner->IsKindOf(&classCMFCPropertyPage)) {
+        impl__SetActiveMenu_CMFCPropertyPage__IEAAXPEAVCMFCPopupMenu___Z(
+            owner, bMsgWhat ? popup : nullptr);
+    } else return FALSE;
+    return TRUE;
 }
-
-// Retail 0xb7af0: native members and retail virtual dispatch.
 // Symbol: ?OnActivateApp@CMFCPopupMenu@@IEAAXHK@Z
 extern "C" void MS_ABI impl__OnActivateApp_CMFCPopupMenu__IEAAXHK_Z(
     void* pThis, int bActive, unsigned long dwThreadID)
 {
     (void)dwThreadID;
-    if (!pThis) return;
-    if (bActive != 0) return;
-    if (impl__m_bCustomizeMode_CMFCToolBar__1HA != 0) return;
-
-    if (openmfc::detail::FrameSlotCall<0x3a8, BOOL>(pThis)) return;
-    PopupMenu* p = static_cast<PopupMenu*>(pThis);
-    if (p->m_bTrackMode != 0)   // +0x1664 = BOOL m_bTrackMode
-        p->m_bTobeDstroyed = 1;           // +0x1674 = BOOL m_bTobeDstroyed
-    ::PostMessageW(p->m_hWnd, WM_CLOSE, 0, 0);
+    auto* popup = static_cast<CMFCPopupMenu*>(pThis);
+    if (!popup || bActive || impl__m_bCustomizeMode_CMFCToolBar__1HA || popup->m_wndMenuBar.m_bInCommand)
+        return;
+    if (popup->m_bTrackMode) popup->m_bTobeDstroyed = TRUE;
+    ::PostMessageW(popup->GetSafeHwnd(), WM_CLOSE, 0, 0);
 }
 // Retail (RVA 0xb9740):
 //     if (CFrameWnd::OnCmdMsg(this, nID, nCode, pExtra, pHandlerInfo))
@@ -661,35 +624,33 @@ extern "C" int MS_ABI impl__OnCmdMsg_CMFCPopupMenu__UEAAHIHPEAXPEAUAFX_CMDHANDLE
     }
     return FALSE;
 }
-// Retail (RVA 0xb5790): asserts a non-null create struct, runs
-// CFrameWnd::OnCreateHelper and returns -1 when that fails; otherwise it builds
-// the embedded CMFCPopupMenuBar m_wndMenuBar (+0x230), transfers the button list and the
-// menu style/geometry, and returns 0.  The helper call is modeled; the menu-bar
-// construction is not, so 0 (the retail success value) is returned.
 // Symbol: ?OnCreate@CMFCPopupMenu@@IEAAHPEAUtagCREATESTRUCTW@@@Z
 extern "C" int MS_ABI impl__OnCreate_CMFCPopupMenu__IEAAHPEAUtagCREATESTRUCTW___Z(
     void* pThis, CREATESTRUCTW* lpCreateStruct)
 {
-    if (!pThis) return -1;
-    if (!lpCreateStruct) return -1;   // retail asserts here; fail safely
-
-    int nRet = impl__OnCreateHelper_CFrameWnd__IEAAHPEAUtagCREATESTRUCTW__PEAUCCreateContext___Z(
-        reinterpret_cast<CFrameWnd*>(pThis), lpCreateStruct, nullptr);
-    if (nRet == -1) return -1;
-
-    // TODO(clean-room): transcribed partially -- the internal CMFCPopupMenuBar
-    // construction, button-list transfer and geometry setup are not modeled.
-    return 0;
+    auto* popup = static_cast<CMFCPopupMenu*>(pThis);
+    if (!popup || !lpCreateStruct) return -1;
+    // Our window class passes the popup itself via lpCreateParams. A caller
+    // using the MFC creation path passes the usual frame create context.
+    auto* context = lpCreateStruct->lpCreateParams == popup ? nullptr :
+        static_cast<CCreateContext*>(lpCreateStruct->lpCreateParams);
+    if (impl__OnCreateHelper_CFrameWnd__IEAAHPEAUtagCREATESTRUCTW__PEAUCCreateContext___Z(
+            popup, lpCreateStruct, context) == -1) return -1;
+    return CreatePopupBar(*popup) ? 0 : -1;
 }
-// Retail (RVA 0xb6b60): collapses open sub-menus, walks the window's frame
-// chain to detach the owner-dialog hook, releases the menu-bar drag button and
-// clears the internal bar references.  The frame/list machinery is not modeled.
 // Symbol: ?OnDestroy@CMFCPopupMenu@@IEAAXXZ
 extern "C" void MS_ABI impl__OnDestroy_CMFCPopupMenu__IEAAXXZ(void* pThis)
 {
-    if (!pThis) return;
-    // TODO(clean-room): transcribed partially -- sub-menu collapse, the
-    // owner-dialog detach and the menu-bar cleanup are not modeled.
+    auto* popup = static_cast<CMFCPopupMenu*>(pThis);
+    if (!popup) return;
+    auto it = g_popupMenuStates.find(popup);
+    if (it != g_popupMenuStates.end() && it->second.childPopup) it->second.childPopup->CloseMenu();
+    if (popup->m_pMenuCustomizationPage)
+        impl__CloseContextMenu_CMFCToolBarsMenuPropertyPage__QEAAXPEAVCMFCPopupMenu___Z(
+            popup->m_pMenuCustomizationPage, popup);
+    impl__NotifyParentDlg_CMFCPopupMenu__IEAAHH_Z(popup, FALSE);
+    popup->m_wndMenuBar.m_iHighlighted = -1;
+    popup->m_bShown = FALSE;
 }
 // Symbol: ?ActivatePopupMenu@CMFCPopupMenu@@SAHPEAVCFrameWnd@@PEAV1@@Z
 extern "C" int MS_ABI impl__ActivatePopupMenu_CMFCPopupMenu__SAHPEAVCFrameWnd__PEAV1__Z(CFrameWnd* pTopFrame, CMFCPopupMenu* pPopupMenu) {
@@ -743,10 +704,12 @@ namespace {
 constexpr wchar_t kPopupWindowClass[] = L"OpenMFC.FeaturePopupMenu";
 constexpr UINT_PTR kOpenSubmenuTimer = 1;
 constexpr UINT_PTR kPopupScrollTimer = 0xec16;
+constexpr UINT_PTR kPopupAnimationTimer = 0xec15;
 constexpr DWORD kPopupStyle = WS_POPUP | WS_BORDER;
 constexpr DWORD kPopupExStyle = WS_EX_TOOLWINDOW;
 constexpr int kTearOffGripHeight = 12;
 
+extern "C" CMenuHash impl__afxMenuHash__3VCMenuHash__A;
 extern "C" int MS_ABI impl__InsertButton_CMFCToolBar__MEAAHPEAVCMFCToolBarButton__H_Z(
     CMFCToolBar*, CMFCToolBarButton*, int);
 extern "C" int MS_ABI impl__AddPane_CDockingManager__QEAAHPEAVCBasePane__HHH_Z(
@@ -846,15 +809,21 @@ int MinimumPopupFrameHeight(const PopupMenuState& state, int borderHeight) {
     return (std::max)(state.minResize.cy, gripHeight + borderHeight + 1);
 }
 
-RECT PopupWindowBounds(PopupMenuState& state) {
+RECT PopupWindowBounds(CMFCPopupMenu& popup, PopupMenuState& state) {
     const SIZE client = LayoutPopupRows(state);
-    const int maxHeight = state.dropDownList ? state.dropDownList->m_nMaxHeight : -1;
+    const int maxHeight = popup.m_nMaxHeight;
     const int clientHeight = maxHeight > 0 ? (std::min)(maxHeight, int(client.cy)) : int(client.cy);
     const int tearOffHeight = state.tearOffId ? kTearOffGripHeight : 0;
     const int resizeHeight = PopupResizeGripHeight(state);
 
-    const int initialHeight = clientHeight + tearOffHeight + resizeHeight;
-    const int initialWidth = (std::max)(int(client.cx), state.minResize.cx);
+    const int logo = (std::max)(popup.m_iLogoWidth, 0);
+    const int border = impl__GetBorderSize_CMFCPopupMenu__MEBAHXZ(&popup);
+    const int outer = popup.m_iShadowSize + 2 * border;
+    const int extraWidth = outer + (logo && popup.m_nLogoLocation < 2 ? logo + border : 0);
+    const int extraHeight = outer + (logo && popup.m_nLogoLocation >= 2 ? logo + border : 0);
+    const int initialHeight = clientHeight + tearOffHeight + resizeHeight + extraHeight;
+    const int initialWidth = (std::max)({int(client.cx), int(state.minResize.cx),
+                                         impl__m_nMinWidth_CMFCPopupMenu__1HA}) + extraWidth;
     RECT frame{0, 0, initialWidth, initialHeight};
     ::AdjustWindowRectEx(&frame, kPopupStyle, FALSE, kPopupExStyle);
     const int borderWidth = frame.right - frame.left - initialWidth;
@@ -873,11 +842,12 @@ RECT PopupWindowBounds(PopupMenuState& state) {
         height = (std::max)(resized.Height(), MinimumPopupFrameHeight(state, borderHeight));
     }
     if (gotMonitor) height = (std::min)(height, int(monitor.rcWork.bottom - monitor.rcWork.top));
-    if (!hasUserSize && state.dropDownList && client.cy > height - borderHeight - tearOffHeight - resizeHeight)
+    if (!hasUserSize && state.dropDownList && client.cy > height - borderHeight - tearOffHeight - resizeHeight - extraHeight)
         width += ::GetSystemMetrics(SM_CXVSCROLL);
     if (state.maxWidth > 0) width = (std::min)(width, (std::max)(state.maxWidth, int(state.minResize.cx)) + borderWidth);
 
     int x = state.opensToSide ? anchor.right : anchor.left;
+    if (state.rightAlign) x -= width;
     int y = state.opensToSide ? anchor.top : anchor.bottom;
     if (hasUserSize) {
         x = state.resizeFromLeft ? resized.right - width : resized.left;
@@ -951,7 +921,15 @@ void UpdatePopupScrollBar(HWND window, PopupMenuState& state, const RECT& client
 
 bool UpdatePopupViewport(HWND window, PopupMenuState& state, bool force) {
     RECT client{};
-    if (!::GetClientRect(window, &client)) return false;
+    auto* popup = static_cast<CMFCPopupMenu*>(CWnd::FromHandlePermanent(window));
+    if (!popup || !::GetClientRect(window, &client) || popup->m_wndMenuBar.m_bInUpdateShadow) return false;
+    client.right = (std::max)(0L, client.right - popup->m_iShadowSize);
+    client.bottom = (std::max)(0L, client.bottom - popup->m_iShadowSize);
+    popup->m_FinalSize = CSize(client.right, client.bottom);
+    const int border = (std::min)({impl__GetBorderSize_CMFCPopupMenu__MEBAHXZ(popup),
+                                    int(client.right / 2), int(client.bottom / 2)});
+    ::InflateRect(&client, -border, -border);
+    TakeLogoArea(*popup, client, border);
     state.resizeGrip.SetRectEmpty();
     if (const int gripHeight = (std::min)(PopupResizeGripHeight(state), int(client.bottom - client.top))) {
         if (state.resizeBarOnTop) {
@@ -994,14 +972,38 @@ bool UpdatePopupViewport(HWND window, PopupMenuState& state, bool force) {
     }
     UpdatePopupScrollBar(window, state, client, contentHeight);
     const bool changed = oldUp != state.scrollUp || oldDown != state.scrollDown || oldViewport != state.viewport;
+    popup->m_bScrollable = state.maxScrollOffset != 0;
+    popup->m_bShowScrollBar = popup->m_bScrollable && state.scrollBar;
+    popup->m_rectScrollUp = state.scrollUp;
+    popup->m_rectScrollDn = state.scrollDown;
+    popup->m_rectResize = state.resizeGrip;
+    popup->m_rectTearOffCaption = state.tearOffGrip;
+    popup->m_bIsResizeBarOnTop = state.resizeBarOnTop;
+    popup->m_nMenuBarHeight = state.viewport.Height();
+    auto& bar = popup->m_wndMenuBar;
+    bar.m_bInScrollMode = popup->m_bScrollable;
+    bar.m_iOffset = static_cast<int>(std::partition_point(state.rows.begin(), state.rows.end(),
+        [&state](const CRect& row) { return row.bottom <= state.scrollOffset; }) - state.rows.begin());
+    if (auto child = bar.GetSafeHwnd(); child && (force || changed)) {
+        const auto& view = state.viewport;
+        ::SetWindowPos(child, nullptr, view.left, view.top, view.Width(), view.Height(),
+                       SWP_NOZORDER | SWP_NOACTIVATE);
+        ::InvalidateRect(child, nullptr, FALSE);
+    }
+    for (size_t i = 0; i < state.items.size() && i < state.rows.size(); ++i) {
+        auto rect = state.rows[i];
+        rect.right = state.viewport.Width();
+        rect.OffsetRect(0, -state.scrollOffset);
+        state.items[i]->m_rect = rect;
+    }
     if (force || changed) ::InvalidateRect(window, nullptr, FALSE);
     return changed;
 }
 
 CRect PopupRowBounds(const PopupMenuState& state, int index) {
     CRect row = state.rows[index];
-    row.right = state.viewport.right;
-    row.OffsetRect(0, state.viewport.top - state.scrollOffset);
+    row.right = state.viewport.Width();
+    row.OffsetRect(state.viewport.left, state.viewport.top - state.scrollOffset);
     return row;
 }
 
@@ -1081,8 +1083,9 @@ void EnsurePopupRowVisible(CMFCPopupMenu* popup, PopupMenuState& state, int inde
 void RelayoutPopup(CMFCPopupMenu* popup, PopupMenuState& state) {
     const HWND window = popup->GetSafeHwnd();
     if (!window) return;
-    const RECT frame = PopupWindowBounds(state);
+    const RECT frame = PopupWindowBounds(*popup, state);
     if (state.childPopup) state.childPopup->CloseMenu();
+    popup->m_ptLocation = CPoint(frame.left, frame.top);
     ::SetWindowPos(window, nullptr, frame.left, frame.top, frame.right - frame.left, frame.bottom - frame.top,
                    SWP_NOZORDER | SWP_NOACTIVATE);
     UpdatePopupViewport(window, state, true);
@@ -1091,6 +1094,8 @@ void RelayoutPopup(CMFCPopupMenu* popup, PopupMenuState& state) {
 
 void SetPopupMinimumResize(CMFCPopupMenu& popup, CSize size) {
     auto& state = g_popupMenuStates[&popup];
+    popup.m_sizeMinResize = size;
+    popup.m_bIsResizable = size.cx > 0 || size.cy > 0;
     state.minResize = size;
     state.resizeHit = HTNOWHERE;
     if (!PopupResizeGripHeight(state)) state.resizedFrame.SetRectEmpty();
@@ -1109,13 +1114,45 @@ void PaintScrollArrow(HDC hdc, const CRect& bounds, int direction, bool hot) {
     }
 }
 
-void PaintPopup(const PopupMenuState& state, HDC hdc, const RECT& bounds) {
+void PaintPopupLogo(CMFCPopupMenu& popup, CDC& dc, const CRect& bounds) {
+    if (popup.m_iLogoWidth <= 0) return;
+    RECT client = *static_cast<const RECT*>(bounds);
+    const int border = impl__GetBorderSize_CMFCPopupMenu__MEBAHXZ(&popup);
+    ::InflateRect(&client, -border, -border);
+    CRect logo = TakeLogoArea(popup, client, border);
+    if (logo.IsRectEmpty()) return;
+    CFrameWnd* frame = popup.GetTopLevelFrame();
+    if (!frame) return;
+    unsigned slot;
+    if (frame->IsKindOf(RUNTIME_CLASS(CFrameWndEx))) slot = 0x3e0;
+    else if (frame->IsKindOf(RUNTIME_CLASS(CMDIFrameWndEx)) ||
+             frame->IsKindOf(impl__GetThisClass_COleIPFrameWndEx__SAPEAUCRuntimeClass__XZ()) ||
+             frame->IsKindOf(impl__GetThisClass_COleDocIPFrameWndEx__SAPEAUCRuntimeClass__XZ())) slot = 0x418;
+    else return;
+    using DrawLogo = void (*)(CFrameWnd*, CDC*, CMFCPopupMenu*, const CRect&);
+    if (auto draw = openmfc::detail::sdk::Callback(frame, slot, DrawLogo{})) draw(frame, &dc, &popup, logo);
+}
+
+void PaintPopup(CMFCPopupMenu& popup, const PopupMenuState& state, HDC hdc, const RECT& bounds, bool frame) {
     const int saved = ::SaveDC(hdc);
     if (!saved) return;
     ::FillRect(hdc, &bounds, ::GetSysColorBrush(COLOR_MENU));
     CDC dc;
     dc.m_hDC = hdc;
-    if (!state.tearOffGrip.IsRectEmpty()) {
+    if (frame) {
+        CRect client(bounds);
+        if (auto* visual = CMFCVisualManager::GetInstance()) {
+            if (popup.m_iShadowSize > 0) {
+                client.right -= popup.m_iShadowSize;
+                client.bottom -= popup.m_iShadowSize;
+                visual->OnDrawMenuShadow(&dc, client, CRect(), popup.m_iShadowSize, 100, 65,
+                                         &popup.m_bmpShadowBottom, &popup.m_bmpShadowRight);
+            }
+            visual->OnDrawMenuBorder(&dc, &popup, client);
+        }
+        PaintPopupLogo(popup, dc, client);
+    }
+    if (frame && !state.tearOffGrip.IsRectEmpty()) {
         const CRect& grip = state.tearOffGrip;
         if (auto* visual = CMFCVisualManager::GetInstance())
             visual->OnDrawTearOffCaption(&dc, grip, state.tearOffTracking);
@@ -1126,7 +1163,7 @@ void PaintPopup(const PopupMenuState& state, HDC hdc, const RECT& bounds) {
             ::FillRect(hdc, &dot, ::GetSysColorBrush(color));
         }
     }
-    if (!state.resizeGrip.IsRectEmpty()) {
+    if (frame && !state.resizeGrip.IsRectEmpty()) {
         if (auto* visual = CMFCVisualManager::GetInstance()) {
             const int flags = (state.resizeBarOnTop ? 2 : 0) + (state.minResize.cx > 0 ? 1 : 0);
             CRect grip = state.resizeGrip;
@@ -1137,7 +1174,8 @@ void PaintPopup(const PopupMenuState& state, HDC hdc, const RECT& bounds) {
     PaintScrollArrow(hdc, state.scrollUp, -1, state.scrollDirection < 0);
     PaintScrollArrow(hdc, state.scrollDown, 1, state.scrollDirection > 0);
     ::IntersectClipRect(hdc, state.viewport.left, state.viewport.top, state.viewport.right, state.viewport.bottom);
-    ::SelectObject(hdc, ::GetStockObject(DEFAULT_GUI_FONT));
+    const auto font = GlobalMenuFont(TRUE).GetSafeHandle();
+    ::SelectObject(hdc, font ? font : ::GetStockObject(DEFAULT_GUI_FONT));
     const auto first = std::partition_point(state.rows.begin(), state.rows.end(),
         [&state](const CRect& row) { return row.bottom <= state.scrollOffset; });
     for (int i = static_cast<int>(first - state.rows.begin()); i < static_cast<int>(state.rows.size()); ++i) {
@@ -1177,8 +1215,8 @@ public:
             const bool separator = (item->m_nStyle & TBSTYLE_SEP) != 0;
             const auto label = TearOffLabel(item->m_strText, false);
             std::unique_ptr<CMFCToolBarButton> button;
-            if (item->m_hMenu) {
-                auto menu = ClonePopupMenu(item->m_hMenu);
+            if (item->HasMenu()) {
+                openmfc::detail::TearOffMenuHandle menu(item->CreateMenu());
                 if (!menu) return false;
                 auto submenu = std::make_unique<CMFCToolBarMenuButton>(
                     item->m_nID, menu.get(), TRUE, label.c_str(), FALSE);
@@ -1193,7 +1231,7 @@ public:
             button->m_bImage = FALSE;
             TBBUTTON native{};
             native.iBitmap = separator ? 8 : I_IMAGENONE;
-            native.idCommand = item->m_hMenu ? -(i + 1) : static_cast<int>(item->m_nID);
+            native.idCommand = item->HasMenu() ? -(i + 1) : static_cast<int>(item->m_nID);
             native.fsState = (item->m_nStyle & (UINT(TBSTATE_ENABLED) << 16)) ? 0 : TBSTATE_ENABLED;
             if (item->m_nStyle & (UINT(TBSTATE_CHECKED) << 16)) native.fsState |= TBSTATE_CHECKED;
             native.fsStyle = separator ? BTNS_SEP : BTNS_AUTOSIZE | BTNS_SHOWTEXT;
@@ -1342,6 +1380,7 @@ void SelectPopupRow(CMFCPopupMenu* popup, int index) {
     ::KillTimer(popup->GetSafeHwnd(), kOpenSubmenuTimer);
     if (state.childPopup) state.childPopup->CloseMenu();
     state.selected = index;
+    popup->m_wndMenuBar.m_iHighlighted = index;
     if (popup->GetSafeHwnd()) ::InvalidateRect(popup->GetSafeHwnd(), nullptr, FALSE);
     if (state.dropDownList) {
         int logical = index;
@@ -1383,8 +1422,20 @@ void PagePopupSelection(CMFCPopupMenu* popup, PopupMenuState& state, int directi
     }
 }
 
+// The popup owns its menu buttons. The embedded bar exposes the same
+// objects to SDK inline accessors and exported toolbar operations.
 void BindPopupItems(CMFCPopupMenu& popup, const PopupMenuState& state) {
-    for (auto* item : state.items) item->m_pWndParent = &popup;
+    auto& bar = popup.m_wndMenuBar;
+    auto& toolbar = g_toolBarStates[&bar];
+    toolbar.parent = &popup;
+    toolbar.buttons.assign(state.items.begin(), state.items.end());
+    bar.m_Buttons.RemoveAll();
+    for (auto* item : state.items) {
+        item->m_pWndParent = &bar;
+        bar.m_Buttons.AddTail(item);
+    }
+    bar.m_bTrackMode = popup.m_bTrackMode;
+    bar.m_iHighlighted = state.selected;
 }
 
 std::shared_ptr<std::remove_pointer_t<HMENU>> PopupMenuLifetime(const CMFCToolBarMenuButton* button, HMENU menu) {
@@ -1393,15 +1444,16 @@ std::shared_ptr<std::remove_pointer_t<HMENU>> PopupMenuLifetime(const CMFCToolBa
 }
 
 bool CanSavePopupItems(const PopupMenuState& state) {
-    return state.parentButton && !state.saving && !state.parentButton->IsMenuPaletteMode();
+    if (state.saving) return false;
+    if (state.contextMenu) return state.menu != nullptr;
+    return state.parentButton && !state.parentButton->IsMenuPaletteMode() &&
+           !openmfc::detail::cmfccustomizebutton::AsCustomizeButton(state.parentButton);
 }
 
 bool StorePopupItems(CMFCPopupMenu* popup) {
     const auto it = g_popupMenuStates.find(popup);
     if (it == g_popupMenuStates.end() || !CanSavePopupItems(it->second)) return false;
     auto& state = it->second;
-    const auto menu = ExportPopupMenuItems(state.items);
-    if (!menu) return false;
     struct SaveGuard {
         CMFCPopupMenu* popup;
         ~SaveGuard() {
@@ -1410,6 +1462,19 @@ bool StorePopupItems(CMFCPopupMenu* popup) {
         }
     } guard{popup};
     state.saving = true;
+    if (state.contextMenu) {
+        CMFCPopupMenuBar bar;
+        for (auto* item : state.items) {
+            if (!item) continue;
+            auto copy = std::make_unique<CMFCToolBarMenuButton>(*item);
+            if (impl__InsertButton_CMFCToolBar__MEAAHPEAVCMFCToolBarButton__H_Z(
+                    &bar, copy.get(), -1) < 0) return false;
+            copy.release();
+        }
+        return impl__afxMenuHash__3VCMenuHash__A.SaveMenuBar(state.menu, &bar) != FALSE;
+    }
+    const auto menu = ExportPopupMenuItems(state.items);
+    if (!menu) return false;
     state.parentButton->CreateFromMenu(menu.get());
     return true;
 }
@@ -1421,10 +1486,17 @@ bool SavePopupBranch(CMFCPopupMenu* popup) {
     return StorePopupItems(popup);
 }
 
+extern "C" int MS_ABI impl__IsCustomizePane_CFrameImpl__IEBAHPEBVCMFCPopupMenu___Z(const void*, const void*);
+extern "C" void MS_ABI impl__ShowQuickCustomizePane_CFrameImpl__IEAAXPEAVCMFCPopupMenu___Z(void*, void*);
+
 void ActivatePopupRow(CMFCPopupMenu* popup, bool submenuOnly, bool keyboard) {
     auto& state = g_popupMenuStates.at(popup);
     auto* item = popup->GetSelItem();
     if (!CanSelectMenuRow(item)) return;
+    if (auto* customize = openmfc::detail::cmfccustomizemenubutton::AsCustomizeItem(item)) {
+        if (!submenuOnly && !customize->OnClickMenuItem()) RootPopup(popup)->CloseMenu(TRUE);
+        return;
+    }
     if (state.dropDownList) {
         if (!submenuOnly) {
             const HWND window = popup->GetSafeHwnd();
@@ -1433,7 +1505,7 @@ void ActivatePopupRow(CMFCPopupMenu* popup, bool submenuOnly, bool keyboard) {
         }
         return;
     }
-    if (item->m_hMenu && ::GetMenuItemCount(item->m_hMenu) > 0) {
+    if (!item->m_listCommands.IsEmpty()) {
         if (state.childPopup && state.childPopup->GetSafeHwnd()) return;
         CRect anchor;
         const CRect row = PopupRowBounds(state, state.selected);
@@ -1445,23 +1517,38 @@ void ActivatePopupRow(CMFCPopupMenu* popup, bool submenuOnly, bool keyboard) {
         childState.parentPopup = popup;
         childState.parentWindow = popup->GetSafeHwnd();
         childState.commandWindow = state.commandWindow;
-        childState.menu = item->m_hMenu;
+        childState.menu = item->RefreshMenuHandle();
+        if (!childState.menu) return;
         childState.parentButton = item;
+        child->m_pParentBtn = item;
+        child->m_bTrackMode = popup->m_bTrackMode;
+        child->m_pMessageWnd = popup->m_pMessageWnd;
+        child->m_bAutoDestroy = FALSE;
+        child->m_hMenu = childState.menu;
         childState.menuLifetime = PopupMenuLifetime(item, childState.menu);
         if (!childState.menuLifetime) childState.menuLifetime = state.menuLifetime;
         SetPopupTearOff(childState, *item);
         ImportMenuIntoPopupItems(childState.menu, childState.items, childState.ownedItems);
+        if (impl__IsCustomizePane_CFrameImpl__IEBAHPEBVCMFCPopupMenu___Z(nullptr, child.get()))
+            impl__ShowQuickCustomizePane_CFrameImpl__IEAAXPEAVCMFCPopupMenu___Z(nullptr, child.get());
         BindPopupItems(*child, childState);
         if (CreatePopupWindow(child.get(), *static_cast<const RECT*>(anchor), true)) {
             childState.deleteOnClose = true;
             state.childPopup = child.release();
+            item->m_pPopupMenu = state.childPopup;
             if (keyboard) StepPopupSelection(state.childPopup, -1, 1);
         }
     } else if (!submenuOnly && item->m_nID && item->m_nID != UINT(-1)) {
         const UINT command = item->m_nID;
         const HWND owner = state.commandWindow;
-        RootPopup(popup)->CloseMenu(TRUE);
-        ::PostMessageW(owner, WM_COMMAND, MAKEWPARAM(command, 0), 0);
+        auto* root = RootPopup(popup);
+        root->m_nLastCommandID = command;
+        auto* result = g_popupMenuStates.at(root).trackedCommand;
+        if (result) *result = command;
+        const bool systemMenu = root->m_pParentBtn &&
+            root->m_pParentBtn->IsKindOf(RUNTIME_CLASS(CMFCToolBarSystemMenuButton));
+        root->CloseMenu(TRUE);
+        if (!result) ::PostMessageW(owner, systemMenu ? WM_SYSCOMMAND : WM_COMMAND, MAKEWPARAM(command, 0), 0);
     }
 }
 
@@ -1673,7 +1760,7 @@ void PopupMouseInput(CMFCPopupMenu* root, HWND window, UINT message, LPARAM posi
         if (!::IsWindow(target)) return;
         if (message == WM_LBUTTONUP) {
             ActivatePopupRow(popup, false, false);
-        } else if (message == WM_MOUSEMOVE && changed && selectable && item->m_hMenu) {
+        } else if (message == WM_MOUSEMOVE && changed && selectable && item->HasMenu()) {
             UINT delay = 400;
             ::SystemParametersInfoW(SPI_GETMENUSHOWDELAY, 0, &delay, 0);
             ::SetTimer(target, kOpenSubmenuTimer, delay, nullptr);
@@ -1683,11 +1770,198 @@ void PopupMouseInput(CMFCPopupMenu* root, HWND window, UINT message, LPARAM posi
     if (message == WM_LBUTTONDOWN || message == WM_RBUTTONDOWN) root->CloseMenu(TRUE);
 }
 
+enum class PopupAnimation : UINT { None, Unfold, Slide, Fade, System = 999 };
+
+PopupAnimation PopupEffect(const CMFCPopupMenu& popup) {
+    if (popup.m_bDisableAnimation || impl__m_bCustomizeMode_CMFCToolBar__1HA) return PopupAnimation::None;
+    auto effect = static_cast<PopupAnimation>(impl__m_AnimationType_CMFCPopupMenu__1W4ANIMATION_TYPE_1_A);
+    if (effect == PopupAnimation::System) {
+        auto* data = impl__afxGlobalData__3UAFX_GLOBAL_DATA__A;
+        if (!At<BOOL>(data, 0x26c)) return PopupAnimation::None;
+        return At<BOOL>(data, 0x270) ? PopupAnimation::Fade : PopupAnimation::Slide;
+    }
+    return effect;
+}
+
+void ClearPopupAnimation(CMFCPopupMenu& popup) {
+    popup.m_bmpScreenSrc.DeleteObject();
+    popup.m_bmpScreenDst.DeleteObject();
+    popup.m_bmpScreenTmp.DeleteObject();
+    popup.m_cFadeSrcBits = popup.m_cFadeDstBits = popup.m_cFadeTmpBits = nullptr;
+}
+
+bool CreatePopupBitmap(CBitmap& bitmap, COLORREF*& pixels, HDC dc, LONG width, LONG height) {
+    BITMAPINFO info{};
+    info.bmiHeader.biSize = sizeof(info.bmiHeader);
+    info.bmiHeader.biWidth = width;
+    info.bmiHeader.biHeight = -height;
+    info.bmiHeader.biPlanes = 1;
+    info.bmiHeader.biBitCount = 32;
+    void* bits = nullptr;
+    auto dib = ::CreateDIBSection(dc, &info, DIB_RGB_COLORS, &bits, nullptr, 0);
+    if (!dib) return false;
+    if (!bitmap.Attach(dib)) {
+        ::DeleteObject(dib);
+        return false;
+    }
+    pixels = static_cast<COLORREF*>(bits);
+    return true;
+}
+
+bool PreparePopupAnimation(CMFCPopupMenu& popup) {
+    ClearPopupAnimation(popup);
+    const HWND window = popup.GetSafeHwnd();
+    RECT client{};
+    POINT origin{};
+    if (!::GetClientRect(window, &client) || ::IsRectEmpty(&client) || !::ClientToScreen(window, &origin))
+        return false;
+    const LONG width = client.right, height = client.bottom;
+    CWindowDC desktop(nullptr);
+    CDC memory;
+    if (!memory.Attach(::CreateCompatibleDC(desktop.GetSafeHdc())) ||
+        !CreatePopupBitmap(popup.m_bmpScreenSrc, popup.m_cFadeSrcBits, desktop.GetSafeHdc(), width, height) ||
+        !CreatePopupBitmap(popup.m_bmpScreenDst, popup.m_cFadeDstBits, desktop.GetSafeHdc(), width, height) ||
+        !CreatePopupBitmap(popup.m_bmpScreenTmp, popup.m_cFadeTmpBits, desktop.GetSafeHdc(), width, height)) {
+        ClearPopupAnimation(popup);
+        return false;
+    }
+    HDC dc = memory.GetSafeHdc();
+    auto old = ::SelectObject(dc, popup.m_bmpScreenSrc.GetSafeHandle());
+    ::BitBlt(dc, 0, 0, width, height, desktop.GetSafeHdc(), origin.x, origin.y, SRCCOPY);
+    ::SelectObject(dc, popup.m_bmpScreenDst.GetSafeHandle());
+    if (const auto it = g_popupMenuStates.find(&popup); it != g_popupMenuStates.end())
+        PaintPopup(popup, it->second, dc, client);
+    ::SelectObject(dc, old);
+    ::GdiFlush();
+    return true;
+}
+
+bool PaintAnimatedPopup(CMFCPopupMenu& popup, CDC& dc) {
+    const auto effect = PopupEffect(popup);
+    if (effect == PopupAnimation::None || popup.m_bAnimationIsDone) return false;
+    RECT client{};
+    BITMAP source{};
+    if (!::GetClientRect(popup.GetSafeHwnd(), &client)) return false;
+    const int width = client.right, height = client.bottom;
+    if (!popup.m_cFadeSrcBits || !popup.m_cFadeDstBits || !popup.m_cFadeTmpBits ||
+        !::GetObjectW(popup.m_bmpScreenSrc.GetSafeHandle(), sizeof(source), &source) ||
+        source.bmWidth != width || source.bmHeight != height) {
+        if (!PreparePopupAnimation(popup)) return false;
+    }
+    const int percent = std::clamp(popup.m_iFadePercent, 0, 100);
+    auto* src = popup.m_cFadeSrcBits;
+    auto* dst = popup.m_cFadeDstBits;
+    auto* tmp = popup.m_cFadeTmpBits;
+    const size_t count = size_t(width) * height;
+    if (effect == PopupAnimation::Fade) {
+        for (size_t i = 0; i < count; ++i) {
+            const COLORREF a = src[i], b = dst[i];
+            const auto mix = [percent](unsigned x, unsigned y) { return (x * (100 - percent) + y * percent) / 100; };
+            tmp[i] = RGB(mix(GetRValue(a), GetRValue(b)), mix(GetGValue(a), GetGValue(b)),
+                         mix(GetBValue(a), GetBValue(b)));
+        }
+    } else {
+        const int shownWidth = effect == PopupAnimation::Unfold ? ::MulDiv(width, percent, 100) : width;
+        const int shownHeight = ::MulDiv(height, percent, 100);
+        popup.m_AnimSize = CSize(shownWidth, shownHeight);
+        const int x = popup.m_bIsAnimRight ? 0 : width - shownWidth;
+        const int y = popup.m_bIsAnimDown ? 0 : height - shownHeight;
+        std::copy_n(src, count, tmp);
+        for (int row = 0; row < shownHeight; ++row)
+            std::copy_n(dst + (row + height - shownHeight - y) * width + width - shownWidth - x,
+                        shownWidth, tmp + (row + y) * width + x);
+    }
+    CDC memory;
+    if (!memory.Attach(::CreateCompatibleDC(dc.GetSafeHdc()))) return false;
+    HDC surface = memory.GetSafeHdc();
+    auto old = ::SelectObject(surface, popup.m_bmpScreenTmp.GetSafeHandle());
+    const BOOL copied = ::BitBlt(dc.GetSafeHdc(), 0, 0, width, height, surface, 0, 0, SRCCOPY);
+    ::SelectObject(surface, old);
+    ::GdiFlush();
+    return copied != FALSE;
+}
+
+void StepPopupAnimation(CMFCPopupMenu& popup) {
+    const HWND window = popup.GetSafeHwnd();
+    popup.m_iFadePercent = (std::min)(100, popup.m_iFadePercent + 10);
+    if (popup.m_iFadePercent == 100 || PopupEffect(popup) == PopupAnimation::None) {
+        ::KillTimer(window, kPopupAnimationTimer);
+        popup.m_bAnimationIsDone = TRUE;
+        popup.m_AnimSize = popup.m_FinalSize;
+        ClearPopupAnimation(popup);
+        ::ShowWindow(popup.m_wndMenuBar.GetSafeHwnd(), SW_SHOWNOACTIVATE);
+    }
+    ::RedrawWindow(window, nullptr, nullptr, RDW_INVALIDATE | RDW_ALLCHILDREN);
+}
+
+LRESULT CALLBACK PopupBarWindowProc(HWND window, UINT message, WPARAM wp, LPARAM lp,
+                                   UINT_PTR id, DWORD_PTR data) {
+    auto* popup = reinterpret_cast<CMFCPopupMenu*>(data);
+    if (message == WM_NCDESTROY) {
+        ::RemoveWindowSubclass(window, PopupBarWindowProc, id);
+    } else if (message == WM_NCHITTEST) {
+        return HTTRANSPARENT; // The frame owns tracking and capture.
+    } else if (message == WM_ERASEBKGND) {
+        return TRUE;
+    } else if (message == WM_PAINT || message == WM_PRINTCLIENT) {
+        auto state = g_popupMenuStates.find(popup);
+        if (state != g_popupMenuStates.end()) {
+            PAINTSTRUCT paint{};
+            const HDC dc = message == WM_PAINT ? ::BeginPaint(window, &paint) : reinterpret_cast<HDC>(wp);
+            RECT client{};
+            if (dc && ::GetClientRect(popup->GetSafeHwnd(), &client)) {
+                const auto& view = state->second.viewport;
+                const int saved = ::SaveDC(dc);
+                if (saved) {
+                    ::OffsetViewportOrgEx(dc, -view.left, -view.top, nullptr);
+                    PaintPopup(*popup, state->second, dc, client, false);
+                    ::RestoreDC(dc, saved);
+                }
+            }
+            if (message == WM_PAINT) ::EndPaint(window, &paint);
+            return 0;
+        }
+    }
+    return ::DefSubclassProc(window, message, wp, lp);
+}
+
+bool CreatePopupBar(CMFCPopupMenu& popup) {
+    auto& state = g_popupMenuStates[&popup];
+    auto& bar = popup.m_wndMenuBar;
+    if (bar.GetSafeHwnd()) return ::IsWindow(bar.GetSafeHwnd()) != FALSE;
+    if (state.parentPopup) popup.m_iMaxWidth = state.parentPopup->m_iMaxWidth;
+    state.maxWidth = popup.m_iMaxWidth;
+    bar.m_iMaxWidth = popup.m_iMaxWidth;
+    bar.m_iMinWidth = impl__m_nMinWidth_CMFCPopupMenu__1HA;
+    bar.m_bTrackMode = popup.m_bTrackMode;
+    if (popup.m_pParentBtn && popup.m_pParentBtn->IsMenuPaletteMode()) {
+        bar.m_bPaletteMode = bar.m_bDisableSideBarInXPMode = TRUE;
+        bar.m_bPaletteRows = popup.m_pParentBtn->GetPaletteRows();
+    }
+    popup.m_bAnimationIsDone = PopupEffect(popup) == PopupAnimation::None;
+    const DWORD style = WS_CHILD | WS_CLIPSIBLINGS | CBRS_TOP | CBRS_TOOLTIPS |
+                        (popup.m_bAnimationIsDone ? WS_VISIBLE : 0);
+    if (!bar.CMFCToolBar::Create(&popup, style, 1)) return false;
+    bar.m_hWndOwner = ::GetParent(popup.GetSafeHwnd());
+    if (!::SetWindowSubclass(bar.GetSafeHwnd(), PopupBarWindowProc, reinterpret_cast<UINT_PTR>(&bar),
+                             reinterpret_cast<DWORD_PTR>(&popup))) {
+        bar.DestroyWindow();
+        return false;
+    }
+    if (state.items.empty() && popup.m_hMenu) {
+        if (!impl__InitMenuBar_CMFCPopupMenu__MEAAHXZ(&popup)) return false;
+    } else {
+        BindPopupItems(popup, state);
+    }
+    UpdatePopupViewport(popup.GetSafeHwnd(), state, true);
+    return true;
+}
+
 LRESULT CALLBACK PopupWindowProc(HWND window, UINT message, WPARAM wp, LPARAM lp) {
     if (message == WM_NCCREATE) {
         auto* create = reinterpret_cast<const CREATESTRUCTW*>(lp);
         auto* popup = static_cast<CMFCPopupMenu*>(create->lpCreateParams);
-        popup->m_hWnd = window;
+        if (!popup->Attach(window)) return FALSE;
         ::SetWindowLongPtrW(window, GWLP_USERDATA, reinterpret_cast<LONG_PTR>(popup));
         return TRUE;
     }
@@ -1695,13 +1969,14 @@ LRESULT CALLBACK PopupWindowProc(HWND window, UINT message, WPARAM wp, LPARAM lp
     if (!popup) return ::DefWindowProcW(window, message, wp, lp);
     auto& state = g_popupMenuStates.at(popup);
     switch (message) {
+    case WM_CREATE:
+        return impl__OnCreate_CMFCPopupMenu__IEAAHPEAUtagCREATESTRUCTW___Z(popup, reinterpret_cast<CREATESTRUCTW*>(lp));
     case WM_PAINT:
+        impl__OnPaint_CMFCPopupMenu__IEAAXXZ(popup);
+        return 0;
     case WM_PRINTCLIENT: {
-        PAINTSTRUCT paint{};
-        const HDC hdc = message == WM_PAINT ? ::BeginPaint(window, &paint) : reinterpret_cast<HDC>(wp);
         RECT bounds{};
-        if (hdc && ::GetClientRect(window, &bounds)) PaintPopup(state, hdc, bounds);
-        if (message == WM_PAINT) ::EndPaint(window, &paint);
+        if (wp && ::GetClientRect(window, &bounds)) PaintPopup(*popup, state, reinterpret_cast<HDC>(wp), bounds);
         return 0;
     }
     case WM_SIZE:
@@ -1758,6 +2033,10 @@ LRESULT CALLBACK PopupWindowProc(HWND window, UINT message, WPARAM wp, LPARAM lp
         }
         return 0;
     case WM_TIMER:
+        if (wp == kPopupAnimationTimer) {
+            StepPopupAnimation(*popup);
+            return 0;
+        }
         if (wp == kPopupScrollTimer) {
             ScrollPopupOnHover(popup, state);
             return 0;
@@ -1815,19 +2094,28 @@ LRESULT CALLBACK PopupWindowProc(HWND window, UINT message, WPARAM wp, LPARAM lp
         }
         break;
     case WM_CAPTURECHANGED:
+        if (g_pActivePopupMenu && g_pActivePopupMenu != popup &&
+            g_popupMenuStates.at(g_pActivePopupMenu).preserveActive) break;
         if (state.scrollBar && reinterpret_cast<HWND>(lp) == state.scrollBar) break;
-        if (state.closing || state.parentPopup) break;
+        if (state.closing || state.parentPopup || popup->m_pMenuCustomizationPage) break;
         popup->CloseMenu();
         return 0;
     case WM_KILLFOCUS:
+        if (g_pActivePopupMenu && g_pActivePopupMenu != popup &&
+            g_popupMenuStates.at(g_pActivePopupMenu).preserveActive) break;
         if (state.scrollBar && reinterpret_cast<HWND>(wp) == state.scrollBar) break;
-        if (state.closing || state.parentPopup) break;
+        if (state.closing || state.parentPopup || popup->m_pMenuCustomizationPage) break;
         popup->CloseMenu();
         return 0;
     case WM_CANCELMODE:
     case WM_CLOSE:
         popup->CloseMenu(TRUE);
         return 0;
+    case WM_DESTROY:
+        ::KillTimer(window, kPopupAnimationTimer);
+        ClearPopupAnimation(*popup);
+        impl__OnDestroy_CMFCPopupMenu__IEAAXXZ(popup);
+        break;
     case WM_NCDESTROY: {
         const bool save = !state.closing && (!state.parentPopup || !g_popupMenuStates.at(state.parentPopup).closing);
         state.closing = true;
@@ -1839,13 +2127,25 @@ LRESULT CALLBACK PopupWindowProc(HWND window, UINT message, WPARAM wp, LPARAM lp
             auto& parent = g_popupMenuStates.at(state.parentPopup);
             if (parent.childPopup == popup) parent.childPopup = nullptr;
         }
-        if (g_pActivePopupMenu == popup) SetActivePopup(state.parentPopup);
+        popup->m_bShown = FALSE;
+        if (g_pActivePopupMenu == popup) {
+            SetActivePopup(state.parentPopup);
+            if (state.preserveActive && state.previousFocus) {
+                for (auto& previous : g_popupMenuStates) {
+                    if (previous.first->GetSafeHwnd() == state.previousFocus && !previous.second.closing) {
+                        SetActivePopup(const_cast<CMFCPopupMenu*>(previous.first));
+                        ::SetCapture(state.previousFocus);
+                        break;
+                    }
+                }
+            }
+        }
         if (state.parentButton) state.parentButton->OnPopupClosed(popup, state.parentWindow);
         const bool deleteOnClose = state.deleteOnClose;
         ::SetWindowLongPtrW(window, GWLP_USERDATA, 0);
-        popup->m_hWnd = nullptr;
+        popup->Detach();
         const LRESULT result = ::DefWindowProcW(window, message, wp, lp);
-        if (deleteOnClose) delete popup;
+        if (deleteOnClose) impl__PostNcDestroy_CMFCPopupMenu__MEAAXXZ(popup);
         return result;
     }
     }
@@ -1867,7 +2167,9 @@ bool CreatePopupWindow(CMFCPopupMenu* popup, const RECT& anchor, bool toSide) {
     state.opensToSide = toSide;
     state.resizeFromLeft = state.parentWindow &&
         (::GetWindowLongPtrW(state.parentWindow, GWL_EXSTYLE) & WS_EX_LAYOUTRTL) != 0;
-    const RECT frame = PopupWindowBounds(state);
+    const RECT frame = PopupWindowBounds(*popup, state);
+    popup->m_ptLocation = popup->m_ptLocationInitial = CPoint(frame.left, frame.top);
+    popup->m_FinalSize = CSize(frame.right - frame.left, frame.bottom - frame.top);
     const HWND owner = state.parentWindow ? ::GetAncestor(state.parentWindow, GA_ROOTOWNER) : nullptr;
     const HWND window = ::CreateWindowExW(kPopupExStyle, kPopupWindowClass, L"", kPopupStyle,
                                           frame.left, frame.top, frame.right - frame.left, frame.bottom - frame.top,
@@ -1875,15 +2177,44 @@ bool CreatePopupWindow(CMFCPopupMenu* popup, const RECT& anchor, bool toSide) {
     if (!window) return false;
     UpdatePopupViewport(window, state, true);
     SetActivePopup(popup);
+    impl__NotifyParentDlg_CMFCPopupMenu__IEAAHH_Z(popup, TRUE);
+    popup->m_bShown = TRUE;
+    if (!popup->m_bAnimationIsDone) {
+        popup->m_iFadePercent = 0;
+        popup->m_bIsAnimRight = !state.rightAlign;
+        popup->m_bIsAnimDown = !state.resizeBarOnTop;
+        if (!PreparePopupAnimation(*popup) ||
+            !::SetTimer(window, kPopupAnimationTimer, impl__m_AnimationSpeed_CMFCPopupMenu__1IA, nullptr)) {
+            popup->m_bAnimationIsDone = TRUE;
+            ClearPopupAnimation(*popup);
+            ::ShowWindow(popup->m_wndMenuBar.GetSafeHwnd(), SW_SHOWNOACTIVATE);
+        }
+    }
     ::ShowWindow(window, SW_SHOWNOACTIVATE);
-    if (!state.parentPopup) {
+    if (!state.parentPopup && !popup->m_pMenuCustomizationPage) {
         ::SetFocus(window);
         if (::IsWindow(window)) ::SetCapture(window);
     }
     return ::IsWindow(window) != FALSE;
 }
 
-void SetPopupItems(PopupMenuState& state, CWnd* parent, HMENU menu, BOOL locked, BOOL mainMenu) {
+bool LoadContextItems(PopupMenuState& state) {
+    CMFCPopupMenuBar bar;
+    if (!impl__afxMenuHash__3VCMenuHash__A.LoadMenuBar(state.menu, &bar)) return false;
+    ImportMenuIntoPopupItems(nullptr, state.items, state.ownedItems);
+    for (int i = 0; i < bar.GetCount(); ++i) {
+        auto* item = bar.GetButton(i);
+        if (!item) continue;
+        auto button = std::make_unique<CMFCToolBarMenuButton>();
+        button->CopyFrom(*item);
+        state.ownedItems.insert(button.get());
+        state.items.push_back(button.release());
+    }
+    return !state.items.empty();
+}
+
+void SetPopupItems(PopupMenuState& state, CWnd* parent, HMENU menu, BOOL locked, BOOL mainMenu,
+                   bool keepItems = false) {
     state.parent = parent;
     state.parentWindow = parent ? parent->GetSafeHwnd() : nullptr;
     state.menu = menu;
@@ -1905,10 +2236,31 @@ void SetPopupItems(PopupMenuState& state, CWnd* parent, HMENU menu, BOOL locked,
     state.tearOffTracking = false;
     state.closing = false;
     state.previousFocus = ::GetFocus();
-    openmfc::detail::SetupActiveTearOffMenus(menu);
-    ImportMenuIntoPopupItems(menu, state.items, state.ownedItems);
+    if (!keepItems) {
+        openmfc::detail::SetupActiveTearOffMenus(menu);
+        if (!state.contextMenu || !LoadContextItems(state))
+            ImportMenuIntoPopupItems(menu, state.items, state.ownedItems);
+    }
 }
 } // namespace
+
+bool openmfc::detail::mfccore::ReloadPopupItems(CMFCPopupMenu& popup, HMENU menu, bool useCache) {
+    if (menu && !::IsMenu(menu)) return false;
+    auto& state = g_popupMenuStates[&popup];
+    if (state.childPopup) state.childPopup->CloseMenu();
+    state.menu = menu;
+    popup.m_hMenu = menu;
+    if (menu) {
+        openmfc::detail::SetupActiveTearOffMenus(menu);
+        if (!useCache || !state.contextMenu || !LoadContextItems(state))
+            ImportMenuIntoPopupItems(menu, state.items, state.ownedItems);
+    }
+    state.selected = -1;
+    state.scrollOffset = 0;
+    BindPopupItems(popup, state);
+    RelayoutPopup(&popup, state);
+    return true;
+}
 
 void openmfc::detail::mfccore::SelectDropDownPopupRow(DropDownListBox& list, int index) {
     auto& state = g_popupMenuStates.at(&list);
@@ -1960,8 +2312,8 @@ bool openmfc::detail::CaptureTearOffToolbar(
         PopupMenuHandle submenu;
         if (button->IsKindOf(RUNTIME_CLASS(CMFCToolBarMenuButton))) {
             auto& menuButton = static_cast<CMFCToolBarMenuButton&>(*button);
-            if (menuButton.m_hMenu) {
-                submenu = ClonePopupMenu(menuButton.m_hMenu);
+            if (menuButton.HasMenu()) {
+                submenu.reset(menuButton.CreateMenu());
                 if (!submenu) return false;
                 row.fMask |= MIIM_SUBMENU;
                 row.hSubMenu = submenu.get();
@@ -2004,41 +2356,26 @@ bool openmfc::detail::RestoreTearOffToolbar(
 }
 
 CMFCPopupMenu::CMFCPopupMenu() : CMFCPopupMenu(nullptr, nullptr) {}
+
 CMFCPopupMenu::CMFCPopupMenu(CMFCToolBarsMenuPropertyPage* page, const wchar_t* name)
     : m_strCaption(name ? name : L""), m_pMenuCustomizationPage(page) {
-    // Retail 0xb4cb0 / 0xb4e60 construct all embedded controls before Initialize.
-    m_ptLocation = m_ptLocationInitial = CPoint(0, 0);
-    m_FinalSize = CSize(0, 0);
-    m_AnimSize = CSize(0, 0);
-    m_rectScrollUp.SetRectEmpty();
-    m_rectScrollDn.SetRectEmpty();
-    static_assert(sizeof(CScrollBar) == sizeof(m_wndScrollBarVert));
-    static_assert(sizeof(CToolTipCtrl) == sizeof(m_wndToolTip));
-    new (m_wndScrollBarVert) CScrollBar();
-    openmfc::detail::InstallRetailVft(m_wndScrollBarVert, g_retailVft_CScrollBar);
-    new (m_wndToolTip) CToolTipCtrl();
-    openmfc::detail::InstallRetailVft(m_wndToolTip, g_retailVft_CToolTipCtrl);
-    m_rectTearOffCaption.SetRectEmpty();
-    m_sizeMinResize = m_sizeCurrent = CSize(0, 0);
-    m_rectResize.SetRectEmpty();
     impl__Initialize_CMFCPopupMenu__IEAAXXZ(this);
-    openmfc::detail::InstallRetailVft(this, g_retailVft_CMFCPopupMenu);
 }
-extern "C" void MS_ABI impl__SetDroppedDown_CMFCRibbonBaseElement__IEAAXPEAVCMFCPopupMenu___Z(CMFCRibbonBaseElement*, CMFCPopupMenu*);
+
 CMFCPopupMenu::~CMFCPopupMenu() {
-    openmfc::detail::InstallRetailVft(this, g_retailVft_CMFCPopupMenu);
-    // Retail 0xb5210 clears the ribbon owner's dropped-down link.
-    if (m_pParentRibbonElement) impl__SetDroppedDown_CMFCRibbonBaseElement__IEAAXPEAVCMFCPopupMenu___Z(m_pParentRibbonElement, nullptr);
     const auto it = g_popupMenuStates.find(this);
-    if (it != g_popupMenuStates.end()) it->second.deleteOnClose = false;
+    if (it != g_popupMenuStates.end()) {
+        it->second.deleteOnClose = false;
+        if (it->second.menuLifetime && it->second.menuLifetime.get() == m_hMenu) m_bAutoDestroy = FALSE;
+    }
     CloseMenu();
+    if (m_pParentRibbonElement) {
+        impl__SetDroppedDown_CMFCRibbonBaseElement__IEAAXPEAVCMFCPopupMenu___Z(m_pParentRibbonElement, nullptr);
+        if (!openmfc::ribbon_side::IsOwnObject(m_pParentRibbonElement))
+            At<CMFCPopupMenu*>(m_pParentRibbonElement, 0x108) = nullptr;
+    }
+    if (m_bAutoDestroy && m_hMenu) ::DestroyMenu(m_hMenu);
     ClearPopupMenuState(this);
-    if (m_bAutoDestroy && m_hMenu && ::IsMenu(m_hMenu)) ::DestroyMenu(m_hMenu);
-    m_hMenu = nullptr;
-    if (m_hwndConnectedFloaty && ::IsWindow(m_hwndConnectedFloaty))
-        ::SendMessageW(m_hwndConnectedFloaty, WM_CLOSE, 0, 0);
-    reinterpret_cast<CToolTipCtrl*>(m_wndToolTip)->CToolTipCtrl::~CToolTipCtrl();
-    reinterpret_cast<CScrollBar*>(m_wndScrollBarVert)->CScrollBar::~CScrollBar();
 }
 CMFCPopupMenu* CMFCPopupMenu::GetActiveMenu() { return g_pActivePopupMenu; }
 CMFCPopupMenu* CMFCPopupMenu::GetSafeActivePopupMenu() { return g_pActivePopupMenu; }
@@ -2049,14 +2386,26 @@ BOOL CMFCPopupMenu::ActivatePopupMenu(CFrameWnd*, CMFCPopupMenu* popup) {
 }
 BOOL CMFCPopupMenu::Create(CWnd* parent, int x, int y, HMENU menu, BOOL locked, BOOL mainMenu) {
     CloseMenu();
-    if (auto* active = RootPopup(GetActiveMenu())) active->CloseMenu();
     auto& state = g_popupMenuStates[this];
+    if (!state.preserveActive) {
+        if (auto* active = RootPopup(GetActiveMenu())) active->CloseMenu();
+    }
+    if (x == -1 && y == -1 && parent) {
+        POINT origin{};
+        ::ClientToScreen(parent->GetSafeHwnd(), &origin);
+        x = origin.x + 5;
+        y = origin.y + 5;
+    }
+    m_hMenu = menu;
+    m_ptLocation = m_ptLocationInitial = CPoint(x, y);
+    m_pMessageWnd = mainMenu ? parent : nullptr;
+    state.rightAlign = m_bRightAlign != FALSE;
     SetPopupItems(state, parent, menu, locked, mainMenu);
     BindPopupItems(*this, state);
     state.x = x;
     state.y = y;
     state.commandWindow = state.parentWindow;
-    if (state.commandWindow || state.dropDownList) {
+    if (state.commandWindow || state.dropDownList || state.contextMenu) {
         return CreatePopupWindow(this, RECT{x, y, x, y}, false);
     }
     g_pActivePopupMenu = this;
@@ -2066,12 +2415,18 @@ BOOL CMFCPopupMenu::CreateForButton(CWnd* parent, const CRect& anchor, HMENU men
                                     CMFCToolBarMenuButton* button, BOOL horizontal) {
     if (auto* active = RootPopup(GetActiveMenu())) active->CloseMenu();
     auto& state = g_popupMenuStates[this];
-    SetPopupItems(state, parent, menu, button->m_bLocked, FALSE);
+    // A customize button supplies owned overflow items before opening its window.
+    const bool customize = openmfc::detail::cmfccustomizebutton::AsCustomizeButton(button) != nullptr;
+    m_hMenu = menu;
+    m_bAutoDestroy = FALSE;
+    m_pParentBtn = button;
+    SetPopupItems(state, parent, menu, button->m_bLocked, FALSE, customize);
     state.menuLifetime = PopupMenuLifetime(button, menu);
     BindPopupItems(*this, state);
     SetPopupTearOff(state, *button);
     const HWND window = parent->GetSafeHwnd();
-    state.commandWindow = parent->m_hWndOwner;
+    m_pMessageWnd = button->m_pWndMessage;
+    state.commandWindow = m_pMessageWnd ? m_pMessageWnd->GetSafeHwnd() : parent->m_hWndOwner;
     if (!state.commandWindow) state.commandWindow = ::GetParent(window);
     if (!state.commandWindow) state.commandWindow = window;
     state.x = anchor.left;
@@ -2087,7 +2442,7 @@ void CMFCPopupMenu::CloseMenu(BOOL setFocusToBar) {
     if (it == g_popupMenuStates.end() || it->second.closing) return;
     it->second.closing = true;
     const auto* parent = it->second.parentPopup;
-    if (!parent || !g_popupMenuStates.at(parent).closing) openmfc::detail::FrameVirtualCall<0x3d0>(this, &CMFCPopupMenu::SaveState);
+    if (!parent || !g_popupMenuStates.at(parent).closing) SaveState();
     it = g_popupMenuStates.find(this);
     if (it == g_popupMenuStates.end()) return;
     auto& state = it->second;
@@ -2118,55 +2473,54 @@ void CMFCPopupMenu::SaveState() {
     }
 }
 int CMFCPopupMenu::GetMenuItemCount() const {
-    auto* bar = openmfc::detail::FrameSlotCall<0x3a0, CMFCPopupMenuBar*>(const_cast<CMFCPopupMenu*>(this));
-    return static_cast<int>(bar->m_Buttons.GetCount());
+    auto it = g_popupMenuStates.find(this);
+    return it == g_popupMenuStates.end() ? 0 : static_cast<int>(it->second.items.size());
 }
-CMFCToolBarMenuButton* CMFCPopupMenu::GetMenuItem(int index) const {
-    auto* bar = openmfc::detail::FrameSlotCall<0x3a0, CMFCPopupMenuBar*>(const_cast<CMFCPopupMenu*>(this));
-    auto position = bar->m_Buttons.FindIndex(index);
-    return position == CObList::POSITION(nullptr) ? nullptr : static_cast<CMFCToolBarMenuButton*>(bar->m_Buttons.GetAt(position));
+CMFCToolBarMenuButton* CMFCPopupMenu::GetMenuItem(int nIndex) const {
+    auto it = g_popupMenuStates.find(this);
+    if (it == g_popupMenuStates.end()) return nullptr;
+    if (nIndex < 0 || nIndex >= static_cast<int>(it->second.items.size())) return nullptr;
+    return it->second.items[nIndex];
 }
 CMFCToolBarMenuButton* CMFCPopupMenu::GetSelItem() {
-    auto* bar = openmfc::detail::FrameSlotCall<0x3a0, CMFCPopupMenuBar*>(this);
-    auto position = bar->m_Buttons.FindIndex(bar->m_iHighlighted);
-    if (position == CObList::POSITION(nullptr)) return nullptr;
-    auto* button = bar->m_Buttons.GetAt(position);
-    return button && button->IsKindOf(impl__GetThisClass_CMFCToolBarMenuButton__SAPEAUCRuntimeClass__XZ()) ? static_cast<CMFCToolBarMenuButton*>(button) : nullptr;
+    auto it = g_popupMenuStates.find(this);
+    if (it == g_popupMenuStates.end()) return nullptr;
+    return GetMenuItem(it->second.selected);
 }
-CMFCToolBarMenuButton* CMFCPopupMenu::FindSubItemByCommand(UINT command) const {
-    auto* bar = openmfc::detail::FrameSlotCall<0x3a0, CMFCPopupMenuBar*>(const_cast<CMFCPopupMenu*>(this));
-    auto position = bar->m_Buttons.GetHeadPosition();
-    while (position != CObList::POSITION(nullptr)) {
-        auto* button = bar->m_Buttons.GetNext(position);
-        if (!button || !button->IsKindOf(impl__GetThisClass_CMFCToolBarMenuButton__SAPEAUCRuntimeClass__XZ())) continue;
-        const auto& children = *reinterpret_cast<const CObList*>(reinterpret_cast<const unsigned char*>(button) + 0x88);
-        auto child = children.GetHeadPosition();
-        while (child != CObList::POSITION(nullptr)) {
-            auto* item = static_cast<CMFCToolBarButton*>(children.GetNext(child));
-            if (item->m_nID == command) return static_cast<CMFCToolBarMenuButton*>(button);
-        }
+CMFCToolBarMenuButton* CMFCPopupMenu::FindSubItemByCommand(UINT uiCmd) const {
+    auto it = g_popupMenuStates.find(this);
+    if (it == g_popupMenuStates.end()) return nullptr;
+    for (CMFCToolBarMenuButton* item : it->second.items) {
+        if (item && item->m_nID == uiCmd) return item;
     }
     return nullptr;
 }
-BOOL CMFCPopupMenu::InsertItem(const CMFCToolBarMenuButton& button, int iInsertAt) {
-    PopupMenuState& state = g_popupMenuStates[this];
-    CMFCToolBarMenuButton* copy = new CMFCToolBarMenuButton(button);
-    copy->m_pWndParent = this;
-    if (iInsertAt < 0 || iInsertAt >= static_cast<int>(state.items.size())) {
-        state.items.push_back(copy);
-    } else {
-        state.items.insert(state.items.begin() + iInsertAt, copy);
-        if (state.selected >= iInsertAt) ++state.selected;
-    }
-    state.ownedItems.insert(copy);
+int CMFCPopupMenu::InsertItem(const CMFCToolBarMenuButton& button, int index) {
+    auto& state = g_popupMenuStates[this];
+    const int count = static_cast<int>(state.items.size());
+    if (index < -1 || index > count) return -1;
+    if (index == -1) index = count;
+    using openmfc::detail::cmfccustomizemenubutton::CZMenuButton;
+    std::unique_ptr<CMFCToolBarMenuButton> item;
+    if (button.IsKindOf(impl__GetThisClass_CMFCCustomizeMenuButton__SAPEAUCRuntimeClass__XZ()))
+        item = std::make_unique<CZMenuButton>(static_cast<const CZMenuButton&>(button));
+    else item = std::make_unique<CMFCToolBarMenuButton>(button);
+    state.items.reserve(count + 1);
+    state.ownedItems.insert(item.get());
+    state.items.insert(state.items.begin() + index, item.release());
+    if (state.selected >= index) ++state.selected;
+    BindPopupItems(*this, state);
     RelayoutPopup(this, state);
-    return TRUE;
+    return index;
 }
-BOOL CMFCPopupMenu::InsertSeparator(int iInsertAt) {
-    CMFCToolBarMenuButton separator(0, nullptr, FALSE, nullptr, FALSE);
+
+int CMFCPopupMenu::InsertSeparator(int index) {
+    if (!GetMenuItemCount() || index == 0) return -1;
+    CMFCToolBarMenuButton separator(0, nullptr, -1, nullptr, FALSE);
     separator.m_nStyle |= TBSTYLE_SEP;
-    return InsertItem(separator, iInsertAt);
+    return InsertItem(separator, index);
 }
+
 void CMFCPopupMenu::EnableResize(CSize sizeMinResize) {
     CSize size(std::clamp(sizeMinResize.cx, 0, INT_MAX - 64),
                std::clamp(sizeMinResize.cy, 0, INT_MAX - 64));
@@ -2179,190 +2533,126 @@ void CMFCPopupMenu::EnableVertResize(int nMinResize) {
 }
 void CMFCPopupMenu::SetMaxWidth(int width) {
     auto& state = g_popupMenuStates[this];
+    m_iMaxWidth = width;
     width = std::clamp(width, 0, INT_MAX - 64);
     if (state.maxWidth == width) return;
     state.maxWidth = width;
     RelayoutPopup(this, state);
 }
 BOOL CMFCPopupMenu::HideRarelyUsedCommands() const {
-    return FALSE;
+    return m_pParentBtn != nullptr;
 }
 // Symbol: ??0CMFCPopupMenu@@IEAA@PEAVCMFCToolBarsMenuPropertyPage@@PEB_W@Z
 // CMFCPopupMenu::CMFCPopupMenu(CMFCToolBarsMenuPropertyPage*, const wchar_t*)
 extern "C" void* MS_ABI impl___0CMFCPopupMenu__IEAA_PEAVCMFCToolBarsMenuPropertyPage__PEB_W_Z(
-    void* pThis, CMFCToolBarsMenuPropertyPage* page, const wchar_t* name) {
-    return new (pThis) CMFCPopupMenu(page, name);
+    void* memory, CMFCToolBarsMenuPropertyPage* page, const wchar_t* name) {
+    return new (memory) CMFCPopupMenu(page, name);
 }
-// The six IAccessible getters below share one retail shape: a NULL out-param is
-// E_INVALIDARG; the CHILDID_SELF case (varChild.vt == VT_I4 && lVal == 0) is
-// answered by the popup itself; everything else is forwarded to the embedded
-// CMFCPopupMenuBar (GetMenuBar(), vslot 0x3a0, retail body `lea 0x230(%rcx)`)
-// through the bar's own IAccessible vslot.  OpenMFC never constructs that
-// embedded bar (see the ctor note at the top of this file), so the forwarded
-// cases take retail's "no bar" edge instead: they return S_FALSE.  That edge
-// is dead in retail (the base GetMenuBar never returns NULL) -- it is a
-// DEVIATION, not a transcription of live behaviour.
+// Popup items use the accessible child IDs of the bar returned by GetMenuBar.
+extern "C" long MS_ABI impl__get_accChild_CMFCToolBar__MEAAJUtagVARIANT__PEAPEAUIDispatch___Z(
+    CMFCToolBar*, VARIANT, IDispatch**);
+extern "C" long MS_ABI impl__get_accChildCount_CMFCToolBar__MEAAJPEAJ_Z(CMFCToolBar*, long*);
+extern "C" long MS_ABI impl__get_accName_CBasePane__UEAAJUtagVARIANT__PEAPEA_W_Z(
+    CBasePane*, const VARIANT*, BSTR*);
+extern "C" long MS_ABI impl__get_accRole_CMFCPopupMenuBar__UEAAJUtagVARIANT__PEAU2__Z(
+    CMFCPopupMenuBar*, const VARIANT*, VARIANT*);
+extern "C" long MS_ABI impl__get_accState_CMFCPopupMenuBar__UEAAJUtagVARIANT__PEAU2__Z(
+    CMFCPopupMenuBar*, const VARIANT*, VARIANT*);
 
-// Retail (RVA 0xbbd00, mfc140u):
-//     if (!ppdispChild) return E_INVALIDARG;
-//     if (varChild.vt == VT_I4 && varChild.lVal != 0) {
-//         if (CMFCPopupMenuBar* pBar = GetMenuBar())               // vslot 0x3a0
-//             return pBar->get_accChild(varChild, ppdispChild);    // vslot 0x150 = CMFCToolBar::get_accChild
-//     }
-//     *ppdispChild = NULL;
-//     return S_FALSE;
+namespace {
+CMFCPopupMenuBar* PopupBarFor(void* self) {
+    if (!self) return nullptr;
+    auto* popup = static_cast<CMFCPopupMenu*>(self);
+    auto embedded = +[](CMFCPopupMenu* menu) { return &menu->m_wndMenuBar; };
+    return openmfc::detail::sdk::Callback(popup, 0x3a0, embedded)(popup);
+}
+}
+
 // Symbol: ?get_accChild@CMFCPopupMenu@@MEAAJUtagVARIANT@@PEAPEAUIDispatch@@@Z
 extern "C" long MS_ABI impl__get_accChild_CMFCPopupMenu__MEAAJUtagVARIANT__PEAPEAUIDispatch___Z(
     void* pThis, VARIANT varChild, IDispatch** ppdispChild)
 {
-    (void)pThis;
     if (!ppdispChild) return E_INVALIDARG;
-    // DEVIATION: the child case is forwarded to the embedded bar in retail;
-    // the bar is not modeled, so it falls through to the S_FALSE edge.
-    (void)varChild;
     *ppdispChild = nullptr;
-    return S_FALSE;
+    auto* bar = PopupBarFor(pThis);
+    if (!bar || varChild.vt != VT_I4 || !varChild.lVal) return S_FALSE;
+    return openmfc::detail::sdk::Callback(bar, 0x150, impl__get_accChild_CMFCToolBar__MEAAJUtagVARIANT__PEAPEAUIDispatch___Z)(
+        bar, varChild, ppdispChild);
 }
 
-// Retail (RVA 0xbbca0, mfc140u):
-//     if (!pcountChildren) return E_INVALIDARG;
-//     if (CMFCPopupMenuBar* pBar = GetMenuBar())                   // vslot 0x3a0
-//         return pBar->get_accChildCount(pcountChildren);          // vslot 0x148 = CMFCToolBar::get_accChildCount
-//     *pcountChildren = 0;
-//     return S_FALSE;
-// CMFCToolBar::get_accChildCount (RVA 0x15a320) is `*p = AccGetButtonsCount();
-// return S_OK`.  OpenMFC keeps this popup's item list in the mfccore side table
-// that InsertItem/GetMenuItemCount in this file maintain, so the count is taken
-// from there (DEVIATION from the retail dispatch, same quantity).
 // Symbol: ?get_accChildCount@CMFCPopupMenu@@MEAAJPEAJ@Z
 extern "C" long MS_ABI impl__get_accChildCount_CMFCPopupMenu__MEAAJPEAJ_Z(void* pThis, long* pcountChildren)
 {
     if (!pcountChildren) return E_INVALIDARG;
-    if (!pThis) { *pcountChildren = 0; return S_FALSE; }
-    *pcountChildren = static_cast<const CMFCPopupMenu*>(pThis)->GetMenuItemCount();
-    return S_OK;
+    auto* bar = PopupBarFor(pThis);
+    if (!bar) {
+        *pcountChildren = 0;
+        return S_FALSE;
+    }
+    return openmfc::detail::sdk::Callback(bar, 0x148, impl__get_accChildCount_CMFCToolBar__MEAAJPEAJ_Z)(
+        bar, pcountChildren);
 }
 
-// Retail (RVA 0xbbb00, mfc140u):
-//     if (!pszName) return E_INVALIDARG;
-//     if (varChild.vt == VT_I4 && varChild.lVal == CHILDID_SELF && m_pParentBtn != NULL) {
-//         CString strText = m_pParentBtn->m_strText;      // +0x38, CSimpleStringT::CloneData (0xdd40)
-//         strText.Remove(_T('&'));                         // 0x12370
-//         if (strText.GetLength() == 0) return S_FALSE;    // nDataLength at pszData-0x10
-//         *pszName = ::SysAllocString(strText);            // OLEAUT32 #4
-//         if (*pszName == NULL) CSimpleStringT::ThrowMemoryException();   // 0x3160
-//         return S_OK;
-//     }
-//     if (CMFCPopupMenuBar* pBar = GetMenuBar())           // vslot 0x3a0
-//         return pBar->get_accName(varChild, pszName);     // vslot 0x158 = CBasePane::get_accName
-//     return S_FALSE;
-// The '&' stripping is done on a local copy of the button's text instead of
-// through CString::Remove so no reference count is touched on a string that a
-// client-side CStringT may own; the result is the same.
 // Symbol: ?get_accName@CMFCPopupMenu@@MEAAJUtagVARIANT@@PEAPEA_W@Z
 extern "C" long MS_ABI impl__get_accName_CMFCPopupMenu__MEAAJUtagVARIANT__PEAPEA_W_Z(
     void* pThis, VARIANT varChild, wchar_t** pszName)
 {
     if (!pszName) return E_INVALIDARG;
-    if (!pThis) return S_FALSE;
-    if (varChild.vt == VT_I4 && varChild.lVal == 0 /*CHILDID_SELF*/) {
-        const CMFCToolBarButton* pBtn = At<const CMFCToolBarButton*>(pThis, kOffParentBtn);
-        if (pBtn) {
-            static_assert(offsetof(CMFCToolBarButton, m_strText) == 0x38, "m_strText @0x38");
-            const wchar_t* pszText = pBtn->m_strText.GetString();
-            const size_t nLen = pszText ? std::wcslen(pszText) : 0;
-            wchar_t* pszCopy = static_cast<wchar_t*>(std::malloc((nLen + 1) * sizeof(wchar_t)));
-            if (!pszCopy) return E_OUTOFMEMORY;   // DEVIATION: retail throws CMemoryException
-            size_t j = 0;
-            for (size_t i = 0; i < nLen; ++i) {
-                if (pszText[i] != L'&') pszCopy[j++] = pszText[i];
-            }
-            pszCopy[j] = L'\0';
-            long hr;
-            if (j == 0) {
-                hr = S_FALSE;
-            } else {
-                *pszName = ::SysAllocString(pszCopy);
-                hr = *pszName ? S_OK : E_OUTOFMEMORY;   // DEVIATION: retail throws CMemoryException
-            }
-            std::free(pszCopy);
-            return hr;
-        }
+    auto* popup = static_cast<CMFCPopupMenu*>(pThis);
+    if (!popup) return S_FALSE;
+    if (varChild.vt == VT_I4 && varChild.lVal == CHILDID_SELF && popup->m_pParentBtn) {
+        CString label = popup->m_pParentBtn->m_strText;
+        label.Remove(L'&');
+        if (label.IsEmpty()) return S_FALSE;
+        *pszName = ::SysAllocStringLen(label.GetString(), label.GetLength());
+        return *pszName ? S_OK : E_OUTOFMEMORY;
     }
-    // DEVIATION: retail forwards to the embedded bar's get_accName here.
-    return S_FALSE;
+    auto* bar = PopupBarFor(popup);
+    if (!bar) return S_FALSE;
+    return openmfc::detail::sdk::Callback(bar, 0x158, impl__get_accName_CBasePane__UEAAJUtagVARIANT__PEAPEA_W_Z)(
+        bar, &varChild, pszName);
 }
 
-// Retail (RVA 0xbbc20, mfc140u), fully transcribed:
-//     if (!ppdispParent) return E_INVALIDARG;
-//     *ppdispParent = NULL;
-//     if (m_pParentBtn != NULL && m_pParentBtn->m_pWndParent != NULL         // +0x228, +0x80
-//         && m_pParentBtn->m_pWndParent->IsKindOf(RUNTIME_CLASS(CMFCToolBar))  // 0x234cf0 / RTC 0x1803b15f8 "CMFCToolBar"
-//         && m_pParentBtn->m_pWndParent->m_hWnd != NULL)
-//         return ::AccessibleObjectFromWindow(hWnd, OBJID_CLIENT /*0xfffffffc*/,
-//                    IID_IAccessible /*0x1802d9828*/, (void**)ppdispParent);  // delay-load slot 0x1803e9148
-//     return S_FALSE;
 // Symbol: ?get_accParent@CMFCPopupMenu@@MEAAJPEAPEAUIDispatch@@@Z
 extern "C" long MS_ABI impl__get_accParent_CMFCPopupMenu__MEAAJPEAPEAUIDispatch___Z(void* pThis, IDispatch** ppdispParent)
 {
     if (!ppdispParent) return E_INVALIDARG;
-    *ppdispParent = nullptr;
-    if (!pThis) return S_FALSE;
-    const CMFCToolBarButton* pBtn = At<const CMFCToolBarButton*>(pThis, kOffParentBtn);
-    if (!pBtn) return S_FALSE;
-    static_assert(offsetof(CMFCToolBarButton, m_pWndParent) == 0x80, "m_pWndParent @0x80");
-    CWnd* pParent = pBtn->m_pWndParent;
-    if (!pParent) return S_FALSE;
-    if (!impl__IsKindOf_CObject__QEBAHPEBUCRuntimeClass___Z(pParent, impl__GetThisClass_CMFCToolBar__SAPEAUCRuntimeClass__XZ()))
-        return S_FALSE;
-    HWND hWnd = pParent->m_hWnd;
-    if (!hWnd) return S_FALSE;
-    // IID_IAccessible = {618736E0-3C3D-11CF-810C-00AA00389B71}, read from the
-    // 16 bytes at 0x1802d9828 in mfc140u.
-    static const GUID kIidIAccessible = { 0x618736E0, 0x3C3D, 0x11CF, { 0x81, 0x0C, 0x00, 0xAA, 0x00, 0x38, 0x9B, 0x71 } };
-    AccessibleObjectFromWindowFn fn = GetAccessibleObjectFromWindow();
-    if (!fn) return S_FALSE;   // DEVIATION: a missing oleacc.dll would fault retail's delay-load
-    return fn(hWnd, static_cast<DWORD>(OBJID_CLIENT), kIidIAccessible, reinterpret_cast<void**>(ppdispParent));
+    auto* bar = impl__GetParentToolBar_CMFCPopupMenu__QEBAPEAVCMFCToolBar__XZ(pThis);
+    if (!bar || !bar->GetSafeHwnd()) return S_FALSE;
+    return ::AccessibleObjectFromWindow(bar->GetSafeHwnd(), OBJID_CLIENT, IID_IAccessible,
+                                          reinterpret_cast<void**>(ppdispParent));
 }
 
-// Retail (RVA 0xbbd90, mfc140u):
-//     if (!pvarRole) return E_INVALIDARG;
-//     if (varChild.vt == VT_I4 && varChild.lVal == CHILDID_SELF) {
-//         pvarRole->vt = VT_I4; pvarRole->lVal = ROLE_SYSTEM_MENUPOPUP /*0xb*/; return S_OK;
-//     }
-//     if (CMFCPopupMenuBar* pBar = GetMenuBar()) return pBar->get_accRole(varChild, pvarRole);  // vslot 0x170
-//     return S_FALSE;
 // Symbol: ?get_accRole@CMFCPopupMenu@@MEAAJUtagVARIANT@@PEAU2@@Z
 extern "C" long MS_ABI impl__get_accRole_CMFCPopupMenu__MEAAJUtagVARIANT__PEAU2__Z(
     void* pThis, VARIANT varChild, VARIANT* pvarRole)
 {
-    (void)pThis;
     if (!pvarRole) return E_INVALIDARG;
-    if (varChild.vt == VT_I4 && varChild.lVal == 0 /*CHILDID_SELF*/) {
+    if (varChild.vt == VT_I4 && varChild.lVal == CHILDID_SELF) {
         pvarRole->vt = VT_I4;
-        pvarRole->lVal = 0xb;   // ROLE_SYSTEM_MENUPOPUP
+        pvarRole->lVal = ROLE_SYSTEM_MENUPOPUP;
         return S_OK;
     }
-    // DEVIATION: retail forwards to the embedded bar's get_accRole here.
-    return S_FALSE;
+    auto* bar = PopupBarFor(pThis);
+    if (!bar) return S_FALSE;
+    return openmfc::detail::sdk::Callback(bar, 0x170, impl__get_accRole_CMFCPopupMenuBar__UEAAJUtagVARIANT__PEAU2__Z)(
+        bar, &varChild, pvarRole);
 }
 
-// Retail (RVA 0xbbe30, mfc140u): same shape as get_accRole with
-//     pvarState->lVal = STATE_SYSTEM_FOCUSED | STATE_SYSTEM_FOCUSABLE /*0x100004*/
-// and the bar forward through vslot 0x178 (CMFCPopupMenuBar::get_accState).
 // Symbol: ?get_accState@CMFCPopupMenu@@MEAAJUtagVARIANT@@PEAU2@@Z
 extern "C" long MS_ABI impl__get_accState_CMFCPopupMenu__MEAAJUtagVARIANT__PEAU2__Z(
     void* pThis, VARIANT varChild, VARIANT* pvarState)
 {
-    (void)pThis;
     if (!pvarState) return E_INVALIDARG;
-    if (varChild.vt == VT_I4 && varChild.lVal == 0 /*CHILDID_SELF*/) {
+    if (varChild.vt == VT_I4 && varChild.lVal == CHILDID_SELF) {
         pvarState->vt = VT_I4;
-        pvarState->lVal = 0x100004;   // STATE_SYSTEM_FOCUSED | STATE_SYSTEM_FOCUSABLE
+        pvarState->lVal = STATE_SYSTEM_FOCUSED | STATE_SYSTEM_FOCUSABLE;
         return S_OK;
     }
-    // DEVIATION: retail forwards to the embedded bar's get_accState here.
-    return S_FALSE;
+    auto* bar = PopupBarFor(pThis);
+    if (!bar) return S_FALSE;
+    return openmfc::detail::sdk::Callback(bar, 0x178, impl__get_accState_CMFCPopupMenuBar__UEAAJUtagVARIANT__PEAU2__Z)(
+        bar, &varChild, pvarState);
 }
 
 // Retail: the WM_ERASEBKGND entry of the CMFCPopupMenu message map
@@ -2376,27 +2666,13 @@ extern "C" int MS_ABI impl__OnEraseBkgnd_CMFCPopupMenu__IEAAHPEAVCDC___Z(void* p
     return TRUE;
 }
 
-// Retail (RVA 0xb70b0..0xb7550, mfc140u, 293 instructions): the keyboard
-// navigation handler.  Verified call/data set: CMFCToolBar::m_bCustomizeMode
-// (0x3be35c), CMFCPopupMenu::m_AnimationType (0x3be290), the embedded bar
-// (vslot 0x3a0) and its GetRowHeight (vslot 0x6b8) / AdjustLocations (vslot
-// 0x7d8), GetSelItem (0xb7630), CMFCToolBar::GetButton (0x14fe00), IsKindOf
-// (0x234cf0) against RTC 0x1803b1478 (CMFCPopupMenuBar), AdjustScroll
-// (0xb9820) plus SetScrollPos on m_wndScrollBarVert, GetParentToolBar
-// (0xb75f0), GetParentPopupMenu (0xb7550), GetExStyle (0x2a96c0), CloseMenu
-// (0xb7680), ShowAllCommands (0xb8150), a recursive OnKeyDown, GetAsyncKeyState,
-// SendMessageW, GetClientRect and CWnd::Default (0x28ac80) for unhandled keys.
-// Every branch selects or scrolls buttons of the embedded CMFCPopupMenuBar,
-// which OpenMFC does not construct, so this stays a documented stub.
-// TODO(clean-room): not transcribed -- embedded menu bar is not modeled.
 // Symbol: ?OnKeyDown@CMFCPopupMenu@@IEAAXIII@Z
 extern "C" void MS_ABI impl__OnKeyDown_CMFCPopupMenu__IEAAXIII_Z(
     void* pThis, unsigned int nChar, unsigned int nRepCnt, unsigned int nFlags)
 {
     auto* popup = static_cast<CMFCPopupMenu*>(pThis);
-    if (HasManagedPopupWindow(popup)) {
+    if (HasManagedPopupWindow(popup))
         ::SendMessageW(popup->GetSafeHwnd(), WM_KEYDOWN, nChar, MAKELPARAM(nRepCnt, nFlags));
-    }
 }
 
 // Retail (RVA 0xb9d00, mfc140u), fully transcribed:
@@ -2667,29 +2943,16 @@ extern "C" int MS_ABI impl__OnNotify_CMFCPopupMenu__MEAAH_K_JPEA_J_Z(
                                                 reinterpret_cast<LRESULT*>(pResult));
 }
 
-// Retail (RVA 0xb5ac0, mfc140u), fully transcribed:
-//     CPaintDC dc(this);                                           // 0x2a3d20 / 0x2a3dd0
-//     if (!m_bAnimationIsDone && !CMFCToolBar::m_bCustomizeMode)  // +0x169c, 0x3be35c
-//         DrawFade(&dc);                                           // vslot 0x3f0
-//     else
-//         DoPaint(&dc);                                            // vslot 0x3e8
-// CPaintDC exists in this DLL only as its impl__ thunks, so the object is built
-// in raw storage and torn down through the matching thunk (as CDockablePane's
-// OnPaint does).  DrawFade/DoPaint are reached through this file's thunks,
-// non-virtually (DEVIATION for derived overrides); both are still stubs.
 // Symbol: ?OnPaint@CMFCPopupMenu@@IEAAXXZ
 extern "C" void MS_ABI impl__OnPaint_CMFCPopupMenu__IEAAXXZ(void* pThis)
 {
-    if (!pThis) return;
-    alignas(void*) unsigned char dcStorage[sizeof(CPaintDC)] = {};
-    CPaintDC* pDC = reinterpret_cast<CPaintDC*>(dcStorage);
-    impl___0CPaintDC__QEAA_PEAVCWnd___Z(pDC, AsWnd(pThis));
-    if (At<int>(pThis, kOffAnimationIsDone) == 0 && impl__m_bCustomizeMode_CMFCToolBar__1HA == 0) {
-        impl__DrawFade_CMFCPopupMenu__MEAAXPEAVCDC___Z(pThis, pDC);
-    } else {
-        impl__DoPaint_CMFCPopupMenu__MEAAXPEAVCDC___Z(pThis, pDC);
-    }
-    impl___1CPaintDC__UEAA_XZ(pDC);
+    auto* popup = static_cast<CMFCPopupMenu*>(pThis);
+    if (!popup || !popup->GetSafeHwnd()) return;
+    CPaintDC dc(popup);
+    if (!popup->m_bAnimationIsDone && !impl__m_bCustomizeMode_CMFCToolBar__1HA)
+        openmfc::detail::sdk::Callback(popup, 0x3f0, impl__DrawFade_CMFCPopupMenu__MEAAXPEAVCDC___Z)(popup, &dc);
+    else
+        openmfc::detail::sdk::Callback(popup, 0x3e8, impl__DoPaint_CMFCPopupMenu__MEAAXPEAVCDC___Z)(popup, &dc);
 }
 
 // Retail (RVA 0xbad80, mfc140u), fully transcribed:
@@ -2739,75 +3002,35 @@ extern "C" void MS_ABI impl__OnShowWindow_CMFCPopupMenu__IEAAXHI_Z(void* pThis, 
     if (bShow == 0) At<int>(pThis, kOffShown) = FALSE;
 }
 
-// Retail (RVA 0xb5990, mfc140u):
-//     CFrameWnd::OnSize(nType, cx, cy);                            // 0x2a0450
-//     CMFCPopupMenuBar* pBar = GetMenuBar();                       // vslot 0x3a0
-//     if (pBar->m_bInUpdateShadow) return;                         // bar +0x111c
-//     if (pBar->m_hWnd != NULL) { AdjustScroll(TRUE); SetScrollBar(); }   // 0xb9820, 0xbae90
-//     int nBorder = GetBorderSize();                               // vslot 0x428
-//     if (m_iLogoWidth > 0) {                                      // +0x1680
-//         CRect rect; ::GetClientRect(m_hWnd, &rect);
-//         switch (m_nLogoLocation) {                               // +0x1688
-//         case MENU_LOGO_LEFT:   rect.right  = rect.left + m_iLogoWidth + nBorder; break;
-//         case MENU_LOGO_RIGHT:  rect.left   = rect.right - m_iLogoWidth - nBorder; break;
-//         case MENU_LOGO_TOP:    rect.bottom = rect.top + m_iLogoWidth + nBorder; break;
-//         case MENU_LOGO_BOTTOM: rect.top    = rect.bottom - m_iLogoWidth - nBorder; break;
-//         }
-//         ::InvalidateRect(m_hWnd, &rect, TRUE); ::UpdateWindow(m_hWnd);
-//     }
-// PARTIAL: the two bar-dependent steps (the m_bInUpdateShadow early return and
-// the AdjustScroll/SetScrollBar pair behind the bar's HWND) are skipped because
-// the embedded bar is not constructed by OpenMFC; the base call and the logo
-// invalidation are transcribed.  GetBorderSize is called non-virtually.
 // Symbol: ?OnSize@CMFCPopupMenu@@IEAAXIHH@Z
 extern "C" void MS_ABI impl__OnSize_CMFCPopupMenu__IEAAXIHH_Z(void* pThis, unsigned int nType, int cx, int cy)
 {
-    if (!pThis) return;
-    impl__OnSize_CFrameWnd__IEAAXIHH_Z(AsFrame(pThis), nType, cx, cy);
-    // TODO(clean-room): retail returns here when m_wndMenuBar.m_bInUpdateShadow
-    // is set and otherwise runs AdjustScroll(TRUE) + SetScrollBar() when the
-    // bar has a window -- the embedded bar is not modeled.
-    const int nBorder = impl__GetBorderSize_CMFCPopupMenu__MEBAHXZ(pThis);
-    const int nLogo = At<int>(pThis, kOffLogoWidth);
-    if (nLogo > 0) {
-        RECT rect = { 0, 0, 0, 0 };
-        ::GetClientRect(HWndOf(pThis), &rect);
-        switch (At<int>(pThis, kOffLogoLocation)) {
-        case 0: rect.right  = rect.left + nLogo + nBorder;   break;   // MENU_LOGO_LEFT
-        case 1: rect.left   = rect.right - nLogo - nBorder;  break;   // MENU_LOGO_RIGHT
-        case 2: rect.bottom = rect.top + nLogo + nBorder;    break;   // MENU_LOGO_TOP
-        case 3: rect.top    = rect.bottom - nLogo - nBorder; break;   // MENU_LOGO_BOTTOM
-        default: break;
+    auto* popup = static_cast<CMFCPopupMenu*>(pThis);
+    if (!popup) return;
+    impl__OnSize_CFrameWnd__IEAAXIHH_Z(popup, nType, cx, cy);
+    if (popup->m_wndMenuBar.m_bInUpdateShadow || !HasManagedPopupWindow(popup)) return;
+    HWND window = popup->GetSafeHwnd();
+    if (popup->m_wndMenuBar.GetSafeHwnd()) UpdatePopupViewport(window, g_popupMenuStates.at(popup), true);
+    if (popup->m_iLogoWidth > 0) {
+        RECT client{};
+        if (::GetClientRect(window, &client)) {
+            CRect logo = TakeLogoArea(*popup, client);
+            logo.InflateRect(impl__GetBorderSize_CMFCPopupMenu__MEBAHXZ(popup),
+                             impl__GetBorderSize_CMFCPopupMenu__MEBAHXZ(popup));
+            ::InvalidateRect(window, logo, TRUE);
+            ::UpdateWindow(window);
         }
-        ::InvalidateRect(HWndOf(pThis), &rect, TRUE);
-        ::UpdateWindow(HWndOf(pThis));
     }
 }
 
-// Retail (RVA 0xb7b70..0xb7ec0, mfc140u, 199 instructions).  It first takes
-// the embedded bar (vslot 0x3a0) and switches on nIDEvent - 0xec15:
-//   0xec16 (scroll timer): GetCursorPos/ScreenToClient; if GetSelItem()
-//     (0xb7630) is non-NULL calls its vslot 0xc0 (CMFCToolBarMenuButton::
-//     OnCancelMode); then if the cursor is in m_rectScrollUp (+0x16ac) with
-//     m_iScrollMode < 0, or in m_rectScrollDn (+0x16bc) with m_iScrollMode > 0,
-//     moves the bar's m_iOffset (+0x1364) by -1/+1, calls the bar's vslot 0x7d8
-//     (CMFCPopupMenuBar::AdjustLocations) and AdjustScroll(FALSE) (0xb9820);
-//     otherwise KillTimer(0xec16), m_iScrollMode = 0 and InvalidateRect on
-//     both arrow rects.
-//   0xec15 (animation timer): clock()-based stepping of m_iFadePercent
-//     (+0x16d8, += 10, clamped at 101 and tested against 100) through the
-//     bar's vslot 0x6c0, the non-exported helper 0x2e600 and
-//     m_AnimationSpeed (0x3b1b30); when finished KillTimer, a vslot-0x480
-//     call, ValidateRect, m_bAnimationIsDone = TRUE (+0x169c), a
-//     m_DropDirection (+0x1650) test, UpdateShadow (0xba8a0) and RedrawWindow.
-//   anything else: CWnd::Default (0x28ac80).
 // Symbol: ?OnTimer@CMFCPopupMenu@@IEAAX_K@Z
 extern "C" void MS_ABI impl__OnTimer_CMFCPopupMenu__IEAAX_K_Z(void* pThis, unsigned __int64 nIDEvent)
 {
     auto* popup = static_cast<CMFCPopupMenu*>(pThis);
-    if (nIDEvent == kPopupScrollTimer && HasManagedPopupWindow(popup)) {
-        ScrollPopupOnHover(popup, g_popupMenuStates.at(popup));
-    }
+    if (!HasManagedPopupWindow(popup)) return;
+    if (nIDEvent == kPopupAnimationTimer) StepPopupAnimation(*popup);
+    else if (nIDEvent == kPopupScrollTimer) ScrollPopupOnHover(popup, g_popupMenuStates.at(popup));
+    else popup->Default();
 }
 
 // Retail (RVA 0xbb160, mfc140u):
@@ -2848,8 +3071,6 @@ extern "C" void MS_ABI impl__OnVScroll_CMFCPopupMenu__IEAAXIIPEAVCScrollBar___Z(
 //         else if ((lpwndpos->flags & (SWP_NOSIZE|SWP_NOMOVE)) == 0 || (lpwndpos->flags & SWP_SHOWWINDOW))
 //             m_pWndShadow->Repos();                               // 0xb4af0
 //     }
-// m_pWndShadow stays NULL in OpenMFC (no CMFCShadowWnd is ever created for a
-// popup), so only the base call is live today; Repos is still an empty stub.
 // Symbol: ?OnWindowPosChanged@CMFCPopupMenu@@IEAAXPEAUtagWINDOWPOS@@@Z
 extern "C" void MS_ABI impl__OnWindowPosChanged_CMFCPopupMenu__IEAAXPEAUtagWINDOWPOS___Z(void* pThis, WINDOWPOS* lpwndpos)
 {
@@ -2880,42 +3101,17 @@ extern "C" int MS_ABI impl__PostCommand_CMFCPopupMenu__QEAAHI_Z(void* pThis, uns
     return ::PostMessageW(pMsgWnd->m_hWnd, uiMsg, uiCommandID, 0) ? TRUE : FALSE;
 }
 
-// Retail (RVA 0xb6f90, mfc140u), fully decoded.  The entry is resolved from
-// the mfc140u export table by ordinal (urva.py) -- the mfc140u_rva_symbols.json
-// map does not list it -- and the body matches the ANSI export instruction for
-// instruction (?PostNcDestroy@CMFCPopupMenu@@MEAAXXZ is mfc140.dll RVA 0xb7550,
-// an mfc140.dll address, NOT an mfc140u one; in mfc140u 0xb7550 is
-// GetParentPopupMenu):
-//     if (m_pParentBtn) m_pParentBtn->OnCancelMode();              // +0x228, vslot 0xc0 = CMFCToolBarMenuButton vftable 0x1803184e8 slot 24 -> 0x175820 (?OnCancelMode@CMFCToolBarMenuButton@@UEAAXXZ)
-//     if (m_pParentRibbonElement) m_pParentRibbonElement->ClosePopupMenu();   // +0x19b8, vslot 0x340 = CMFCRibbonBaseElement vftable 0x1802dc5c0 slot 104 -> 0x110a0 (?ClosePopupMenu@CMFCRibbonBaseElement@@UEAAXXZ)
-//     (this->*vslot 1)(1);                                         // tail-jump: scalar deleting destructor with the delete flag = `delete this` (CMFCPopupMenu vftable 0x1802f85b0 slot 1 -> 0xb4e10)
-// There is no base-class call.  Both indirect calls go through the CFG
-// dispatch thunk (0x1802c7b30 = GuardCFDispatchFunctionPointer of the
-// mfc140u load-config directory).
-// PARTIAL: the two notifications are transcribed, reached through the two
-// classes' exported thunks instead of their vtables (DEVIATION for a
-// client-derived button/element override; both thunks are still documented
-// no-op stubs in their own files today, so the live effect is nil until they
-// are filled in).  The `delete this` is deliberately OMITTED: the storage was
-// allocated by the client and the object's vptr may be the clean-room mingw
-// one (see the ctor note at the top of this file), so neither the deleting
-// destructor slot nor the matching allocator can be reached safely.  This
-// matches the repo's CFrameWnd::PostNcDestroy (core/frame/CFrameWnd.cpp,
-// RemoveFrameWnd() only) and CView::PostNcDestroy (core/view/CView.cpp,
-// RemoveView only), neither of which deletes the object either.
 // Symbol: ?PostNcDestroy@CMFCPopupMenu@@MEAAXXZ
 extern "C" void MS_ABI impl__PostNcDestroy_CMFCPopupMenu__MEAAXXZ(void* pThis)
 {
-    if (!pThis) return;
-    void* pBtn = At<void*>(pThis, kOffParentBtn);
-    if (pBtn) {
-        impl__OnCancelMode_CMFCToolBarMenuButton__UEAAXXZ(pBtn);
+    auto* popup = static_cast<CMFCPopupMenu*>(pThis);
+    if (!popup) return;
+    if (popup->m_pParentBtn) popup->m_pParentBtn->OnCancelMode();
+    if (auto* element = popup->m_pParentRibbonElement) {
+        openmfc::detail::sdk::Callback(
+            element, 0x340, impl__ClosePopupMenu_CMFCRibbonBaseElement__UEAAXXZ)(element);
     }
-    CMFCRibbonBaseElement* pElem = At<CMFCRibbonBaseElement*>(pThis, kOffParentRibbonElement);
-    if (pElem) {
-        impl__ClosePopupMenu_CMFCRibbonBaseElement__UEAAXXZ(pElem);
-    }
-    // DEVIATION: retail ends with `delete this` here -- see the note above.
+    delete popup;
 }
 
 // Retail (RVA 0xba650, mfc140u):
@@ -2930,15 +3126,14 @@ extern "C" void MS_ABI impl__PostNcDestroy_CMFCPopupMenu__MEAAXXZ(void* pThis)
 //         }
 //     }
 //     return CFrameWnd::PreTranslateMessage(pMsg);                 // 0x29ceb0
-// PARTIAL: the tooltip relay is skipped -- the embedded CToolTipCtrl is not
-// constructed by OpenMFC, so its m_hWnd slot is not meaningful; the
-// scroll-arrow hover redirect and the base call are transcribed.
 // Symbol: ?PreTranslateMessage@CMFCPopupMenu@@UEAAHPEAUtagMSG@@@Z
 extern "C" int MS_ABI impl__PreTranslateMessage_CMFCPopupMenu__UEAAHPEAUtagMSG___Z(void* pThis, MSG* pMsg)
 {
-    if (!pThis || !pMsg || HasManagedPopupWindow(static_cast<CMFCPopupMenu*>(pThis))) return FALSE;
-    // TODO(clean-room): retail relays pMsg to m_wndToolTip (TTM_RELAYEVENT)
-    // here; the embedded tooltip control is not modeled.
+    auto* popup = static_cast<CMFCPopupMenu*>(pThis);
+    if (!popup || !pMsg) return FALSE;
+    if (auto tooltip = popup->m_wndToolTip.GetSafeHwnd())
+        ::SendMessageW(tooltip, TTM_RELAYEVENT, 0, reinterpret_cast<LPARAM>(pMsg));
+    if (HasManagedPopupWindow(popup)) return FALSE;
     if (pMsg->message == WM_MOUSEMOVE &&
         (!::IsRectEmpty(&At<RECT>(pThis, kOffRectScrollUp)) || !::IsRectEmpty(&At<RECT>(pThis, kOffRectScrollDn)))) {
         POINT pt = { 0, 0 };
@@ -2984,6 +3179,7 @@ extern "C" void MS_ABI impl__RemoveAllItems_CMFCPopupMenu__QEAAXXZ(void* pThis)
     }
     it->second.items.clear();
     SelectPopupRow(static_cast<CMFCPopupMenu*>(pThis), -1);
+    BindPopupItems(*static_cast<CMFCPopupMenu*>(pThis), it->second);
     RelayoutPopup(static_cast<CMFCPopupMenu*>(pThis), it->second);
 }
 
@@ -3009,6 +3205,7 @@ extern "C" int MS_ABI impl__RemoveItem_CMFCPopupMenu__QEAAHH_Z(void* pThis, int 
     if (it->second.ownedItems.erase(item) != 0) delete item;
     if (it->second.selected == iIndex) SelectPopupRow(static_cast<CMFCPopupMenu*>(pThis), -1);
     else if (it->second.selected > iIndex) --it->second.selected;
+    BindPopupItems(*static_cast<CMFCPopupMenu*>(pThis), it->second);
     RelayoutPopup(static_cast<CMFCPopupMenu*>(pThis), it->second);
     return TRUE;
 }
@@ -3034,21 +3231,17 @@ extern "C" void MS_ABI impl__SetMaxWidth_CMFCPopupMenu__QEAAXH_Z(void* pThis, in
     if (pThis) static_cast<CMFCPopupMenu*>(pThis)->SetMaxWidth(width);
 }
 
-// Retail (RVA 0xbae80, mfc140u), three instructions:
-//     m_pParentRibbonElement = pElem;                              // +0x19b8
-//     pElem->m_pPopupMenu = this;                                  // element +0x108, no NULL check
-// PARTIAL: the first store is transcribed.  The back-link store is omitted:
-// include/openmfc/afxmfc.h declares CMFCRibbonBaseElement with a 32-byte pad,
-// so +0x108 lies outside an OpenMFC-constructed element (ribbon/
-// CMFCRibbonBaseElement.cpp treats that slot as unmodeled for the same reason).
 // Symbol: ?SetParentRibbonElement@CMFCPopupMenu@@QEAAXPEAVCMFCRibbonBaseElement@@@Z
 extern "C" void MS_ABI impl__SetParentRibbonElement_CMFCPopupMenu__QEAAXPEAVCMFCRibbonBaseElement___Z(
     void* pThis, CMFCRibbonBaseElement* pElem)
 {
-    if (!pThis) return;
-    At<CMFCRibbonBaseElement*>(pThis, kOffParentRibbonElement) = pElem;
-    // TODO(clean-room): retail also stores `this` into pElem->+0x108
-    // (m_pPopupMenu); that member is outside the clean-room element.
+    auto* popup = static_cast<CMFCPopupMenu*>(pThis);
+    if (!popup) return;
+    popup->m_pParentRibbonElement = pElem;
+    if (pElem) {
+        openmfc::ribbon_side::State(pElem).pPopupMenu = popup;
+        if (!openmfc::ribbon_side::IsOwnObject(pElem)) At<CMFCPopupMenu*>(pElem, 0x108) = popup;
+    }
 }
 
 // Retail (RVA 0xbad20, mfc140u), fully transcribed:
@@ -3093,18 +3286,6 @@ extern "C" void MS_ABI impl__SetScrollBar_CMFCPopupMenu__IEAAXXZ(void* pThis)
 //         ::InvalidateRect(pParent->m_hWnd, &m_pParentBtn->m_rect /*+0x68*/, TRUE);   // 0x1802c7128
 //         ::UpdateWindow(pParent->m_hWnd);                         // 0x1802c7300
 //     }
-// PARTIAL: everything above is transcribed except the two steps that touch
-// objects the clean-room ctor never constructs -- the embedded bar's
-// SetHot(NULL) and the two shadow-bitmap DeleteObject calls (their m_hObject
-// slots at +0x1820/+0x1830 are uninitialised storage in an OpenMFC-built
-// popup and must not be read).  InitMenuBar is reached through this file's
-// thunk, non-virtually (DEVIATION for a client override); InitMenuBar,
-// AdjustScroll and SetScrollBar are themselves still documented stubs here,
-// so the re-import that is the point of the call does not happen yet.  Note
-// the gate: the clean-room ctor zero-fills +0x228, and nothing in OpenMFC
-// stores a parent button there, so on an OpenMFC-created popup this returns
-// at the first test exactly as retail would for a popup without a parent
-// button.
 // Symbol: ?ShowAllCommands@CMFCPopupMenu@@QEAAXXZ
 extern "C" void MS_ABI impl__ShowAllCommands_CMFCPopupMenu__QEAAXXZ(void* pThis)
 {
@@ -3113,14 +3294,14 @@ extern "C" void MS_ABI impl__ShowAllCommands_CMFCPopupMenu__QEAAXXZ(void* pThis)
     if (!pBtn) return;
     if (!impl__IsKindOf_CObject__QEBAHPEBUCRuntimeClass___Z(pBtn, impl__GetThisClass_CMFCToolBarMenuButton__SAPEAUCRuntimeClass__XZ()))
         return;
-    // TODO(clean-room): retail calls m_wndMenuBar.SetHot(NULL) here -- the
-    // embedded bar is not modeled.
+    auto* popup = static_cast<CMFCPopupMenu*>(pThis);
+    impl__SetHot_CMFCToolBar__QEAAHPEAVCMFCToolBarButton___Z(&popup->m_wndMenuBar, nullptr);
     impl__m_bShowAllCommands_CMFCMenuBar__1HA = TRUE;
     impl__AFXPlaySystemSound__YAXH_Z(2);
     impl__ShowWindow_CWnd__QEAAHH_Z(AsWnd(pThis), SW_HIDE);
     At<int>(pThis, kOffShown) = FALSE;
-    // TODO(clean-room): retail deletes m_bmpShadowRight / m_bmpShadowBottom
-    // here -- the embedded CBitmaps are not constructed, see above.
+    popup->m_bmpShadowRight.DeleteObject();
+    popup->m_bmpShadowBottom.DeleteObject();
     At<POINT>(pThis, kOffPtLocation) = At<POINT>(pThis, kOffPtLocationInitial);
     impl__InitMenuBar_CMFCPopupMenu__MEAAHXZ(pThis);
     if (At<int>(pThis, kOffScrollable) != 0) {
@@ -3175,7 +3356,6 @@ extern "C" void MS_ABI impl__TriggerResize_CMFCPopupMenu__QEAAXXZ(void* pThis)
 //         if (CWnd::FromHandlePermanent(p->m_hWnd) != NULL)        // 0x28adc0
 //             p->UpdateShadow(lprectScreen);                       // 0xba8a0
 //     }
-// UpdateShadow is this file's thunk, still a generated stub.
 // Symbol: ?UpdateAllShadows@CMFCPopupMenu@@SAXPEAUtagRECT@@@Z
 extern "C" void MS_ABI impl__UpdateAllShadows_CMFCPopupMenu__SAXPEAUtagRECT___Z(RECT* lprectScreen)
 {
@@ -3273,8 +3453,6 @@ extern "C" void MS_ABI impl__UpdateBottomWindows_CMFCPopupMenu__IEAAXH_Z(void* p
 //     m_iShadowSize = iShadowSize; SetWindowPos back to the full client size;
 //     InvalidateRect the same strips on this window; ::UpdateWindow(m_hWnd);
 //     GetMenuBar()->m_bInUpdateShadow = FALSE;
-// DEVIATION: GetMenuBar() is the base-class answer (retail's base body at RVA
-// 0x34cf0 is `lea 0x230(%rcx)`), not the vslot-0x3a0 dispatch.
 // Symbol: ?UpdateShadow@CMFCPopupMenu@@QEAAXPEAUtagRECT@@@Z
 extern "C" void MS_ABI impl__UpdateShadow_CMFCPopupMenu__QEAAXPEAUtagRECT___Z(void* pThis, RECT* lprectScreen)
 {
@@ -3315,6 +3493,8 @@ extern "C" void MS_ABI impl__UpdateShadow_CMFCPopupMenu__QEAAXPEAUtagRECT___Z(vo
         if (!::EqualRect(&rectUnion, &rectTop)) return;
     }
 
+    auto* bar = PopupBarFor(pThis);
+    if (!bar) return;
     const int iShadowSize = At<int>(pThis, kOffShadowSize);
     At<int>(pThis, kOffShadowSize) = 0;
     for (int off : { kOffBmpShadowRight, kOffBmpShadowBottom }) {
@@ -3322,8 +3502,7 @@ extern "C" void MS_ABI impl__UpdateShadow_CMFCPopupMenu__QEAAXPEAUtagRECT___Z(vo
         if (At<HGDIOBJ>(pBmp, 8) != nullptr) impl__DeleteObject_CGdiObject__QEAAHXZ(pBmp);
     }
 
-    int& bInUpdateShadow = At<int>(pThis, kOffMenuBar + kOffBarInUpdateShadow);
-    bInUpdateShadow = TRUE;
+    bar->m_bInUpdateShadow = TRUE;
 
     RECT rectWnd = { 0, 0, 0, 0 };
     UINT uiFlags;
@@ -3363,5 +3542,5 @@ extern "C" void MS_ABI impl__UpdateShadow_CMFCPopupMenu__QEAAXPEAUtagRECT___Z(vo
     if (!::IsRectEmpty(&rectShadowBottom) && !::EqualRect(&rectShadowRight, &rectShadowBottom))
         ::InvalidateRect(hWnd, &rectShadowBottom, TRUE);
     ::UpdateWindow(hWnd);
-    bInUpdateShadow = FALSE;
+    bar->m_bInUpdateShadow = FALSE;
 }

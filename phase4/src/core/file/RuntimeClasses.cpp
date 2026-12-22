@@ -4,7 +4,6 @@
 #define OPENMFC_APPCORE_IMPL
 
 #include "detail/ClongbinaryRttiSupport.h"
-#include "detail/InetFilefindRttiSupport.h"
 
 #define OPENMFC_APPCORE_IMPL
 #include "openmfc/afxmfc.h"

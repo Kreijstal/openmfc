@@ -379,49 +379,84 @@ extern "C" void MS_ABI impl__Draw3dRect_CDC__QEAAXPEBUtagRECT__KK_Z(
         lpRect->bottom - lpRect->top,
         clrTopLeft, clrBottomRight);
 }
-// CDC::DrawDragRect
-// Symbol: ?DrawDragRect@CDC@@QEAAXPEBUtagRECT@@UtagSIZE@@01PEAVCBrush@@2@Z
-extern "C" void MS_ABI impl__DrawDragRect_CDC__QEAAXPEBUtagRECT__UtagSIZE__01PEAVCBrush__2_Z(
-    CDC* pThis, const RECT* lpRect, SIZE size,
-    const RECT* lpRectLast, SIZE sizeLast,
-    CBrush* pBrush, CBrush* pBrushLast) {
-    if (!pThis || !pThis->m_hDC) return;
-    // Erase last rect by drawing with pBrushLast
-    if (lpRectLast) {
-        HBRUSH hBrush = pBrushLast ? (HBRUSH)pBrushLast->GetSafeHandle()
-                                   : (HBRUSH)::GetStockObject(GRAY_BRUSH);
-        // Draw 4 border rects for the "last" area
-        RECT rc;
-        rc = {lpRectLast->left, lpRectLast->top, lpRectLast->right, lpRectLast->top + sizeLast.cy};
-        ::FillRect(pThis->m_hDC, &rc, hBrush);
-        rc = {lpRectLast->left, lpRectLast->bottom - sizeLast.cy, lpRectLast->right, lpRectLast->bottom};
-        ::FillRect(pThis->m_hDC, &rc, hBrush);
-        rc = {lpRectLast->left, lpRectLast->top, lpRectLast->left + sizeLast.cx, lpRectLast->bottom};
-        ::FillRect(pThis->m_hDC, &rc, hBrush);
-        rc = {lpRectLast->right - sizeLast.cx, lpRectLast->top, lpRectLast->right, lpRectLast->bottom};
-        ::FillRect(pThis->m_hDC, &rc, hBrush);
+namespace {
+struct HalftoneBrush {
+    HBRUSH handle = nullptr;
+
+    HalftoneBrush() {
+        WORD rows[8] = {0x5555, 0xaaaa, 0x5555, 0xaaaa, 0x5555, 0xaaaa, 0x5555, 0xaaaa};
+        if (HBITMAP pattern = ::CreateBitmap(8, 8, 1, 1, rows)) {
+            handle = ::CreatePatternBrush(pattern);
+            ::DeleteObject(pattern);
+        }
     }
-    // Draw current rect
-    if (lpRect) {
-        HBRUSH hBrush = pBrush ? (HBRUSH)pBrush->GetSafeHandle()
-                               : (HBRUSH)::GetStockObject(BLACK_BRUSH);
-        RECT rc;
-        rc = {lpRect->left, lpRect->top, lpRect->right, lpRect->top + size.cy};
-        ::FillRect(pThis->m_hDC, &rc, hBrush);
-        rc = {lpRect->left, lpRect->bottom - size.cy, lpRect->right, lpRect->bottom};
-        ::FillRect(pThis->m_hDC, &rc, hBrush);
-        rc = {lpRect->left, lpRect->top, lpRect->left + size.cx, lpRect->bottom};
-        ::FillRect(pThis->m_hDC, &rc, hBrush);
-        rc = {lpRect->right - size.cx, lpRect->top, lpRect->right, lpRect->bottom};
-        ::FillRect(pThis->m_hDC, &rc, hBrush);
+    ~HalftoneBrush() {
+        if (handle) ::DeleteObject(handle);
     }
+};
+
+HRGN DragBorder(const RECT& bounds, SIZE size) {
+    HRGN outer = ::CreateRectRgnIndirect(&bounds);
+    if (!outer) return nullptr;
+    RECT inside = bounds;
+    ::InflateRect(&inside, -size.cx, -size.cy);
+    if (::IntersectRect(&inside, &inside, &bounds)) {
+        HRGN inner = ::CreateRectRgnIndirect(&inside);
+        if (!inner) {
+            ::DeleteObject(outer);
+            return nullptr;
+        }
+        ::CombineRgn(outer, outer, inner, RGN_DIFF);
+        ::DeleteObject(inner);
+    }
+    return outer;
 }
-// CDC::GetHalftoneBrush (static)
+
+void InvertDragBorder(HDC dc, HRGN border, HGDIOBJ brush) {
+    if (!border || !brush) return;
+    int saved = ::SaveDC(dc);
+    if (!saved) return;
+    RECT area{};
+    if (::GetRgnBox(border, &area) > NULLREGION &&
+        ::ExtSelectClipRgn(dc, border, RGN_AND) > NULLREGION) {
+        ::SelectObject(dc, brush);
+        ::PatBlt(dc, area.left, area.top, area.right - area.left, area.bottom - area.top, PATINVERT);
+    }
+    ::RestoreDC(dc, saved);
+}
+}
+
 // Symbol: ?GetHalftoneBrush@CDC@@SAPEAVCBrush@@XZ
 extern "C" CBrush* MS_ABI impl__GetHalftoneBrush_CDC__SAPEAVCBrush__XZ() {
-    HGDIOBJ hBrush = ::GetStockObject(DKGRAY_BRUSH);
-    return (CBrush*)GetTempGdiObject(hBrush);
+    static HalftoneBrush brush;
+    return brush.handle ? static_cast<CBrush*>(GetTempGdiObject(brush.handle)) : nullptr;
 }
+
+// Symbol: ?DrawDragRect@CDC@@QEAAXPEBUtagRECT@@UtagSIZE@@01PEAVCBrush@@2@Z
+extern "C" void MS_ABI impl__DrawDragRect_CDC__QEAAXPEBUtagRECT__UtagSIZE__01PEAVCBrush__2_Z(
+    CDC* self, const RECT* bounds, SIZE size, const RECT* previous, SIZE previousSize,
+    CBrush* brush, CBrush* previousBrush) {
+    if (!self || !self->m_hDC || !bounds) return;
+    if (!brush) brush = impl__GetHalftoneBrush_CDC__SAPEAVCBrush__XZ();
+    if (!brush) return;
+    if (!previousBrush) previousBrush = brush;
+    HRGN current = DragBorder(*bounds, size);
+    HRGN last = previous ? DragBorder(*previous, previousSize) : nullptr;
+    if (last) {
+        // With identical brushes the shared pixels cancel, so invert only
+        // the symmetric difference to avoid flicker during motion.
+        if (current && previousBrush->GetSafeHandle() == brush->GetSafeHandle())
+            ::CombineRgn(current, current, last, RGN_XOR);
+        else
+            InvertDragBorder(self->m_hDC, last, previousBrush->GetSafeHandle());
+        ::DeleteObject(last);
+    }
+    if (current) {
+        InvertDragBorder(self->m_hDC, current, brush->GetSafeHandle());
+        ::DeleteObject(current);
+    }
+}
+
 // CDC::DPtoHIMETRIC
 // Symbol: ?DPtoHIMETRIC@CDC@@QEBAXPEAUtagSIZE@@@Z
 extern "C" void MS_ABI impl__DPtoHIMETRIC_CDC__QEBAXPEAUtagSIZE___Z(const CDC* pThis, SIZE* lpSize) {

@@ -85,7 +85,6 @@ extern "C" int   MS_ABI impl__ShowPanes_CDockingManager__UEAAHH_Z(CDockingManage
 // CObList (core/collections/CObList.cpp)
 extern "C" void*    MS_ABI impl___0CObList__QEAA__J_Z(CObList* pThis, long long nBlockSize);
 extern "C" void     MS_ABI impl___1CObList__UEAA_XZ(CObList* pThis);
-extern "C" void*    MS_ABI impl__FindIndex_CObList__QEBAPEAU__POSITION____J_Z(const CObList* pThis, long long nIndex);
 extern "C" CObject* MS_ABI impl__RemoveHead_CObList__QEAAPEAVCObject__XZ(CObList* pThis);
 // CWnd / CFrameWnd (core/window/*.cpp, core/frame/*.cpp)
 extern "C" __int64 MS_ABI impl__Default_CWnd__IEAA_JXZ(CWnd* pThis);
@@ -260,7 +259,7 @@ extern "C" void MS_ABI impl__OnIdleUpdateCmdUI_COleCntrFrameWndEx__IEAAXXZ(void*
     alignas(8) unsigned char listStorage[sizeof(CObList)];
     CObList* pList = static_cast<CObList*>(impl___0CObList__QEAA__J_Z(reinterpret_cast<CObList*>(listStorage), 10));
     impl__GetPaneList_CDockingManager__QEAAXAEAVCObList__HPEAUCRuntimeClass__H_Z(DockMgr(pThis), pList, TRUE, nullptr, TRUE);
-    while (impl__FindIndex_CObList__QEBAPEAU__POSITION____J_Z(pList, 0) != nullptr) {
+    while (!pList->IsEmpty()) {
         CObject* pObj = impl__RemoveHead_CObList__QEAAPEAVCObject__XZ(pList);
         if (pObj == nullptr) continue;
         CWnd* pBar = static_cast<CWnd*>(static_cast<CBasePane*>(pObj));

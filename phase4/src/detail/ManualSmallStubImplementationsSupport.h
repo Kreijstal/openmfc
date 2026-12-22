@@ -32,9 +32,6 @@ using namespace openmfc::detail::manualsmallstubimplementations;
 
 
 namespace openmfc { namespace detail { namespace manualsmallstubimplementations {
-struct CMFCBaseToolBarObject : public CObject {};
-} } }
-namespace openmfc { namespace detail { namespace manualsmallstubimplementations {
 struct COutlookCustomizeButtonObject : public CObject {};
 } } }
 namespace openmfc { namespace detail { namespace manualsmallstubimplementations {
@@ -46,12 +43,6 @@ struct CBitmapButtonState {
     HBITMAP selected = nullptr;
     HBITMAP disabled = nullptr;
     HBITMAP focus = nullptr;
-};
-} } }
-namespace openmfc { namespace detail { namespace manualsmallstubimplementations {
-struct CMFCToolBarColorButtonObject : public CObject {
-public:
-    CMFCToolBarColorButtonObject() = default;
 };
 } } }
 
@@ -178,28 +169,7 @@ struct CD2DRadialGradientBrushState {
 };
 } } }
 
-namespace openmfc { namespace detail { namespace manualsmallstubimplementations {
-struct CBaseTransitionState {
-    void* m_transition = nullptr;
-    int m_addToStoryboardCalls = 0;
-    int m_addToStoryboardAtKeyframesCalls = 0;
-};
-} } }
 
-namespace openmfc { namespace detail { namespace manualsmallstubimplementations {
-struct CAnimationValueState {
-    double m_value = 0.0;
-    void* m_variable = nullptr;
-    std::vector<void*> m_transitions;
-};
-} } }
-
-namespace openmfc { namespace detail { namespace manualsmallstubimplementations {
-struct CEnumConnPointsState {
-    std::vector<void*> m_connectionPoints;
-    std::size_t m_position = 0;
-};
-} } }
 
 namespace openmfc { namespace detail { namespace manualsmallstubimplementations {
 struct CEnumConnectionsState {
@@ -209,26 +179,6 @@ struct CEnumConnectionsState {
 };
 } } }
 
-namespace openmfc { namespace detail { namespace manualsmallstubimplementations {
-struct CDocObjectServerItemState {
-    int m_lastVerb = 0;
-    bool m_visible = true;
-};
-} } }
-
-namespace openmfc { namespace detail { namespace manualsmallstubimplementations {
-struct CKeyFrameState {
-    void* m_creator = nullptr;
-    double m_duration = 0.0;
-    bool m_hasBaseKeyFrame = false;
-    bool m_hasTransition = false;
-    int m_addToStoryboardCalls = 0;
-    int m_addToStoryboardAfterTransitionCalls = 0;
-    int m_addToStoryboardAtOffsetCalls = 0;
-    int m_lastKeyFrameID = -1;
-    void* m_lastStoryboard = nullptr;
-};
-} } }
 
 namespace openmfc { namespace detail { namespace manualsmallstubimplementations {
 struct CHotKeyCtrlState {
@@ -254,14 +204,6 @@ struct CMFCPrintPreviewToolBarState {
 };
 } } }
 
-namespace openmfc { namespace detail { namespace manualsmallstubimplementations {
-struct CMFCColorPopupMenuState {
-    void* m_tearOffBar = nullptr;
-    unsigned int m_commandId = 0;
-    void* m_text = nullptr;
-    bool m_created = false;
-};
-} } }
 
 namespace openmfc { namespace detail { namespace manualsmallstubimplementations {
 unsigned long long HashRawBytes(const void* data, std::size_t bytes);
@@ -304,40 +246,10 @@ namespace openmfc { namespace detail { namespace manualsmallstubimplementations 
 extern std::unordered_map<void*, CD2DRadialGradientBrushState> g_cd2dRadialGradientBrushStates;
 } } }
 namespace openmfc { namespace detail { namespace manualsmallstubimplementations {
-extern std::mutex g_baseTransitionStateMutex;
-} } }
-namespace openmfc { namespace detail { namespace manualsmallstubimplementations {
-extern std::unordered_map<void*, CBaseTransitionState> g_baseTransitionStates;
-} } }
-namespace openmfc { namespace detail { namespace manualsmallstubimplementations {
-extern std::mutex g_enumConnPointsStateMutex;
-} } }
-namespace openmfc { namespace detail { namespace manualsmallstubimplementations {
-extern std::unordered_map<void*, CEnumConnPointsState> g_enumConnPointsStates;
-} } }
-namespace openmfc { namespace detail { namespace manualsmallstubimplementations {
 extern std::mutex g_enumConnectionsStateMutex;
 } } }
 namespace openmfc { namespace detail { namespace manualsmallstubimplementations {
 extern std::unordered_map<void*, CEnumConnectionsState> g_enumConnectionsStates;
-} } }
-namespace openmfc { namespace detail { namespace manualsmallstubimplementations {
-extern std::mutex g_docObjectServerItemStateMutex;
-} } }
-namespace openmfc { namespace detail { namespace manualsmallstubimplementations {
-extern std::unordered_map<void*, CDocObjectServerItemState> g_docObjectServerItemStates;
-} } }
-namespace openmfc { namespace detail { namespace manualsmallstubimplementations {
-extern std::mutex g_printInfoStateMutex;
-} } }
-namespace openmfc { namespace detail { namespace manualsmallstubimplementations {
-extern std::unordered_map<void*, bool> g_printInfoStates;
-} } }
-namespace openmfc { namespace detail { namespace manualsmallstubimplementations {
-extern std::mutex g_keyFrameStateMutex;
-} } }
-namespace openmfc { namespace detail { namespace manualsmallstubimplementations {
-extern std::unordered_map<void*, CKeyFrameState> g_keyFrameStates;
 } } }
 namespace openmfc { namespace detail { namespace manualsmallstubimplementations {
 extern std::mutex g_hotKeyCtrlStateMutex;
@@ -356,18 +268,6 @@ extern std::mutex g_printPreviewToolBarStateMutex;
 } } }
 namespace openmfc { namespace detail { namespace manualsmallstubimplementations {
 extern std::unordered_map<void*, CMFCPrintPreviewToolBarState> g_printPreviewToolBarStates;
-} } }
-namespace openmfc { namespace detail { namespace manualsmallstubimplementations {
-extern std::mutex g_colorPopupMenuStateMutex;
-} } }
-namespace openmfc { namespace detail { namespace manualsmallstubimplementations {
-extern std::unordered_map<void*, CMFCColorPopupMenuState> g_colorPopupMenuStates;
-} } }
-namespace openmfc { namespace detail { namespace manualsmallstubimplementations {
-extern std::mutex g_animationValueStateMutex;
-} } }
-namespace openmfc { namespace detail { namespace manualsmallstubimplementations {
-extern std::unordered_map<void*, CAnimationValueState> g_animationValueStates;
 } } }
 
 extern "C" void MS_ABI impl__CommonInit_CD2DBitmap__IEAAXXZ(void* pThis);
@@ -400,13 +300,7 @@ namespace openmfc { namespace detail { namespace manualsmallstubimplementations 
 bool TryLoadCD2DBitmapBrushState(void* pThis, CD2DBitmapBrushState& outState);
 } } }
 
-namespace openmfc { namespace detail { namespace manualsmallstubimplementations {
-CKeyFrameState& EnsureCKeyFrameState(void* pThis);
-} } }
 
-namespace openmfc { namespace detail { namespace manualsmallstubimplementations {
-bool TryLoadCKeyFrameState(void* pThis, CKeyFrameState& outState);
-} } }
 
 namespace openmfc { namespace detail { namespace manualsmallstubimplementations {
 CHotKeyCtrlState& EnsureCHotKeyCtrlState(void* pThis);
@@ -437,13 +331,7 @@ namespace openmfc { namespace detail { namespace manualsmallstubimplementations 
 void ClearCMFCPrintPreviewToolBarState(void* pThis);
 } } }
 
-namespace openmfc { namespace detail { namespace manualsmallstubimplementations {
-CMFCColorPopupMenuState& EnsureCMFCColorPopupMenuState(void* pThis);
-} } }
 
-namespace openmfc { namespace detail { namespace manualsmallstubimplementations {
-void ClearCMFCColorPopupMenuState(void* pThis);
-} } }
 
 namespace openmfc { namespace detail { namespace manualsmallstubimplementations {
 void ApplyCD2DBrushDefaults(CD2DBrushState& state);
@@ -494,41 +382,16 @@ namespace openmfc { namespace detail { namespace manualsmallstubimplementations 
 CD2DGradientBrushState& EnsureCD2DGradientBrushState(void* pThis);
 } } }
 
-namespace openmfc { namespace detail { namespace manualsmallstubimplementations {
-CBaseTransitionState& EnsureCBaseTransitionState(void* pThis);
-} } }
-
-namespace openmfc { namespace detail { namespace manualsmallstubimplementations {
-CEnumConnPointsState& EnsureCEnumConnPointsState(void* pThis);
-} } }
 
 namespace openmfc { namespace detail { namespace manualsmallstubimplementations {
 CEnumConnectionsState& EnsureCEnumConnectionsState(void* pThis, bool synthetic = false);
 } } }
 
 namespace openmfc { namespace detail { namespace manualsmallstubimplementations {
-void ClearCEnumConnPointsState(void* pThis);
-} } }
-
-namespace openmfc { namespace detail { namespace manualsmallstubimplementations {
 void ClearCEnumConnectionsState(void* pThis);
 } } }
 
-namespace openmfc { namespace detail { namespace manualsmallstubimplementations {
-CDocObjectServerItemState& EnsureCDocObjectServerItemState(void* pThis);
-} } }
 
-namespace openmfc { namespace detail { namespace manualsmallstubimplementations {
-void ClearCDocObjectServerItemState(void* pThis);
-} } }
-
-namespace openmfc { namespace detail { namespace manualsmallstubimplementations {
-void TrackCPrintInfo(void* pThis);
-} } }
-
-namespace openmfc { namespace detail { namespace manualsmallstubimplementations {
-void UntrackCPrintInfo(void* pThis);
-} } }
 
 namespace openmfc { namespace detail { namespace manualsmallstubimplementations {
 extern std::mutex g_bitmapButtonStateMutex;
@@ -549,12 +412,6 @@ namespace openmfc { namespace detail { namespace manualsmallstubimplementations 
 extern std::unordered_map<void*, unsigned long> g_innerUnknownRefCounts;
 } } }
 namespace openmfc { namespace detail { namespace manualsmallstubimplementations {
-extern std::mutex g_coleUIlinkInfoMutex;
-} } }
-namespace openmfc { namespace detail { namespace manualsmallstubimplementations {
-extern std::unordered_map<void*, std::pair<COleDocument*, COleClientItem*>> g_coleUILinkInfoTargets;
-} } }
-namespace openmfc { namespace detail { namespace manualsmallstubimplementations {
 extern std::mutex g_reflectorControlMutex;
 } } }
 namespace openmfc { namespace detail { namespace manualsmallstubimplementations {
@@ -573,22 +430,6 @@ namespace openmfc { namespace detail { namespace manualsmallstubimplementations 
 bool LoadBitmapButtonStateImages(
     void* pThis, const wchar_t* normal, const wchar_t* selected,
     const wchar_t* disabled, const wchar_t* focus);
-} } }
-
-namespace openmfc { namespace detail { namespace manualsmallstubimplementations {
-void SetCOleUILinkInfoTarget(void* pThis, COleDocument* document, COleClientItem* item);
-} } }
-
-namespace openmfc { namespace detail { namespace manualsmallstubimplementations {
-bool GetCOleUILinkInfoTarget(void* pThis, COleDocument*& pDocument, COleClientItem*& pItem);
-} } }
-
-namespace openmfc { namespace detail { namespace manualsmallstubimplementations {
-COleClientItem* FindItemByLinkIndex(const COleDocument* pDocument, unsigned long link);
-} } }
-
-namespace openmfc { namespace detail { namespace manualsmallstubimplementations {
-HRESULT UpdateSingleOleLinkItem(COleClientItem* pItem);
 } } }
 
 namespace openmfc { namespace detail { namespace manualsmallstubimplementations {
@@ -998,9 +839,6 @@ extern "C" void MS_ABI impl__Destroy_CD2DGradientBrush__MEAAXXZ(void* pThis);
 
 
 
-namespace openmfc { namespace detail { namespace manualsmallstubimplementations {
-extern "C" CObject* MS_ABI impl__CreateObject_CMFCToolBarColorButton__SAPEAVCObject__XZ();
-} } }
 
 
 

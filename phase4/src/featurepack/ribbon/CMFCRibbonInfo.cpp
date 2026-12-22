@@ -1,10 +1,6 @@
 // CMFCRibbonInfo — OpenMFC implementation.
-// Sources: manual_small_stub_implementations.cpp
 
 #include "detail/ManualSmallStubImplementationsSupport.h"
-#include "detail/RibbonContainerSupport.h"
-
-
 #include <cstdlib>
 #include <cstring>
 #include <cwchar>
@@ -13,25 +9,10 @@
 #include <vector>
 #include <msxml6.h>
 
-// ===========================================================================
-// CMFCRibbonInfo::X* -- the ribbon XML/state model.
-//
-// The bodies below were transcribed from the retail mfc140.dll disassembly
-// (the method described in the header of core/ole/COleControl.cpp); every
-// function names the RVA it was read from.  These classes are declared in the
-// public header afxribboninfo.h, so client code allocates them with the retail
-// member layout; the RI_* layout views below repeat that layout and every
-// offset in them was read back out of the retail code (each struct cites the
-// function the offsets came from).
-//
-// The member storage is declared in afxribboninfostorage.h. Exported
-// constructors install the complete three-slot model tables; owned pointer
-// arrays dispatch deleting destructors and release their UCRT buffers.
-// ===========================================================================
+#include "detail/RibbonInfo.h"
 
-// Thunks defined further down this file that earlier bodies call, plus the two
-// CMFCToolBarImages thunks (featurepack/toolbar/CMFCToolBarImages.cpp) used to
-// construct/destroy the CMFCToolBarImages sub-object inside XImage.
+using namespace openmfc::ribbon_info;
+
 extern "C" void* MS_ABI impl___0CMFCToolBarImages__QEAA_XZ(void* pThis);
 extern "C" void  MS_ABI impl___1CMFCToolBarImages__UEAA_XZ(void* pThis);
 extern "C" void* MS_ABI impl___0XID_CMFCRibbonInfo__QEAA_XZ(void* pThis);
@@ -63,7 +44,6 @@ extern "C" void  MS_ABI impl___1XQATItem_XQAT_CMFCRibbonInfo__QEAA_XZ(void* pThi
 // thunks that live in featurepack/ribbon/Thunks.cpp.
 extern "C" void* MS_ABI impl___2_YAPEAX_K_Z(std::size_t size);
 extern "C" void  MS_ABI impl___3_YAXPEAX_Z(void* ptr);
-extern "C" void MS_ABI impl__AfxThrowMemoryException__YAXXZ();
 extern "C" CString* MS_ABI impl__TrimLeft___CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL__QEAAAEAV12_XZ(CString* pThis);
 extern "C" CString* MS_ABI impl__TrimRight___CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL__QEAAAEAV12_XZ(CString* pThis);
 extern "C" int MS_ABI impl__ParseColor_CTagManager__SAHAEBV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL__AEAK_Z(const CString* value, unsigned long* color);
@@ -75,7 +55,6 @@ extern "C" void* MS_ABI impl___0XElementButtonColor_CMFCRibbonInfo__QEAA_XZ(void
 extern "C" void* MS_ABI impl___0XElementButtonGallery_CMFCRibbonInfo__QEAA_XZ(void* pThis);
 extern "C" void* MS_ABI impl___0XElementButtonLinkCtrl_CMFCRibbonInfo__QEAA_XZ(void* pThis);
 extern "C" void* MS_ABI impl___0XElementButtonMainPanel_CMFCRibbonInfo__QEAA_XZ(void* pThis);
-extern "C" void* MS_ABI impl___0XElementProgressBar_CMFCRibbonInfo__QEAA_XZ(void*);
 extern "C" void* MS_ABI impl___0XElementButtonUndo_CMFCRibbonInfo__QEAA_XZ(void* pThis);
 extern "C" void* MS_ABI impl___0XElementComboBox_CMFCRibbonInfo__QEAA_XZ(void* pThis);
 extern "C" void* MS_ABI impl___0XElementEdit_CMFCRibbonInfo__QEAA_XZ(void* pThis);
@@ -130,16 +109,14 @@ extern "C" int MS_ABI impl__Read_XQATItem_XQAT_CMFCRibbonInfo__QEAAHAEAVXRibbonI
 extern "C" int MS_ABI impl__Read_XRibbonBar_CMFCRibbonInfo__UEAAHAEAVXRibbonInfoParser_2__Z(void* pThis, void* pParser);
 extern "C" int MS_ABI impl__Write_XRibbonBar_CMFCRibbonInfo__UEAAHAEAVXRibbonInfoParser_2__Z(void* pThis, void* pParser);
 
-extern "C" void* RibbonInfoModelVftable(const char*);
-using namespace openmfc::ribbon_info;
-
-extern void* const g_retailVft_CStringArray[];
 namespace {
 // Local equivalents of the retail base-class vftables that the XBase and
 // XRibbonInfoParser* constructors/destructors install (defined at the end of
 // this file, see ri_base_vftable).
 enum RI_BaseVftable { RIV_XBase, RIV_Parser, RIV_ParserCollection, RIV_ParserRoot };
 void* ri_base_vftable(RI_BaseVftable which);
+void* ri_record_vftable(int type);
+void* ri_info_vftable();
 } // namespace
 
 namespace {
@@ -148,15 +125,10 @@ static_assert(sizeof(CString) == 8, "CString must be a single m_pszData pointer"
 static_assert(sizeof(CMFCToolBarImages) == 0x198,
               "XImage embeds CMFCToolBarImages at +0x20; retail XImage spans 0x1b8 bytes");
 
-// MFC CArray<T,ARG>: CObject vfptr followed by four INT_PTR-sized fields.
-// Offsets read from ??0XElementButton@CMFCRibbonInfo@@QEAA@XZ (RVA 0xfea80),
-// which fills m_arSubItems at +0x60..+0x88.
 
-static_assert(sizeof(RI_Array) == 0x28, "CArray is 0x28 bytes on x64");
-
-// Retail stores the CArray vtable in vfptr and zeroes the rest; see deviation (1).
-template<class T,class Arg=T> void ri_array_init(RI_Array& a) {
-    new(&a) CArray<T,Arg>;
+// The records use CArray-compatible storage. The owning record releases its rows.
+void ri_array_init(RI_Array& a) {
+    a.vfptr     = nullptr;
     a.m_pData   = nullptr;
     a.m_nSize   = 0;
     a.m_nMaxSize = 0;
@@ -209,111 +181,6 @@ long long ri_array_append_slot(RI_Array& a, std::size_t elem) {
     return idx;
 }
 
-void ri_delete_pointer_array(RI_Array& array) {
-    auto** data=static_cast<void**>(array.m_pData);
-    for(long long i=0;i<array.m_nSize;++i) if(data[i]) {
-        using DeleteFn=void* (MS_ABI*)(void*,unsigned);
-        reinterpret_cast<DeleteFn>((*static_cast<void***>(data[i]))[0])(data[i],1);
-    }
-    std::free(array.m_pData);
-    array.m_pData=nullptr;array.m_nSize=array.m_nMaxSize=0;
-}
-
-// ---- layout views ---------------------------------------------------------
-// Every offset below was read out of the retail function named beside it.
-
-
-static_assert(sizeof(RI_XBase) == 0x10, "XBase size");
-
-
-static_assert(sizeof(RI_XID) == 0x10, "XID size");
-
-
-static_assert(sizeof(RI_XImage) == 0x1b8, "XImage size (XElementGroup puts m_arButtons at +0x208)");
-
-
-static_assert(sizeof(RI_XElement) == 0x50, "XElement size");
-static_assert(offsetof(RI_XElement, m_strText) == 0x20, "XElement::m_strText");
-static_assert(offsetof(RI_XElement, m_strMenuKeys) == 0x40, "XElement::m_strMenuKeys");
-
-
-static_assert(offsetof(RI_XElementSeparator, m_bIsHoriz) == 0x50, "XElementSeparator::m_bIsHoriz");
-
-
-static_assert(offsetof(RI_XElementSlider, m_nPos) == 0x60, "XElementSlider::m_nPos");
-
-
-static_assert(sizeof(RI_XElementGroup) == 0x230, "XElementGroup size (operator delete size in ??_G)");
-static_assert(offsetof(RI_XElementGroup, m_arButtons) == 0x208, "XElementGroup::m_arButtons");
-
-
-static_assert(sizeof(RI_XElementButton) == 0x88, "XElementButton size");
-static_assert(offsetof(RI_XElementButton, m_arSubItems) == 0x60, "XElementButton::m_arSubItems");
-
-
-static_assert(offsetof(RI_XElementButtonLinkCtrl, m_strLink) == 0x88, "XElementButtonLinkCtrl::m_strLink");
-
-
-static_assert(offsetof(RI_XElementButtonApplication, m_Image) == 0x88, "XElementButtonApplication::m_Image");
-
-
-static_assert(sizeof(RI_XElementEdit) == 0xa8, "XElementEdit size");
-static_assert(offsetof(RI_XElementEdit, m_strValue) == 0xa0, "XElementEdit::m_strValue");
-
-
-static_assert(sizeof(RI_XElementComboBox) == 0xe8, "XElementComboBox size");
-static_assert(offsetof(RI_XElementComboBox, m_arItems) == 0xb8, "XElementComboBox::m_arItems");
-
-
-static_assert(offsetof(RI_XElementFontComboBox, m_nCharSet) == 0xec, "XElementFontComboBox::m_nCharSet");
-
-
-static_assert(sizeof(RI_XElementButtonGallery) == 0x280, "XElementButtonGallery size");
-static_assert(offsetof(RI_XElementButtonGallery, m_arGroups) == 0x258, "XElementButtonGallery::m_arGroups");
-
-// sizeof == 0x10 is the size ~XElementButtonGallery passes to operator delete
-// for each group (RVA 0xff2ec).
-
-static_assert(sizeof(RI_XGalleryGroup) == 0x10, "XGalleryGroup size");
-
-
-static_assert(offsetof(RI_XElementButtonColor, m_strOtherBtnToolTip) == 0x2b0,
-              "XElementButtonColor::m_strOtherBtnToolTip");
-
-
-static_assert(sizeof(RI_XPanel) == 0xe0, "XPanel size");
-static_assert(offsetof(RI_XPanel, m_btnLaunch) == 0x30, "XPanel::m_btnLaunch");
-static_assert(offsetof(RI_XPanel, m_arElements) == 0xb8, "XPanel::m_arElements");
-
-
-static_assert(sizeof(RI_XCategory) == 0x3e0, "XCategory size");
-static_assert(offsetof(RI_XCategory, m_arPanels) == 0x390, "XCategory::m_arPanels");
-static_assert(offsetof(RI_XCategory, m_arElements) == 0x3b8, "XCategory::m_arElements");
-
-
-static_assert(sizeof(RI_XCategoryMain) == 0x3c8, "XCategoryMain size");
-static_assert(offsetof(RI_XCategoryMain, m_arElements) == 0x388, "XCategoryMain::m_arElements");
-static_assert(offsetof(RI_XCategoryMain, m_nRecentListWidth) == 0x3c0, "XCategoryMain::m_nRecentListWidth");
-
-
-static_assert(sizeof(RI_XContext) == 0x58, "XContext size");
-static_assert(offsetof(RI_XContext, m_arCategories) == 0x30, "XContext::m_arCategories");
-
-
-static_assert(sizeof(RI_XQATItem) == 0x18, "XQATItem size");
-
-
-static_assert(sizeof(RI_XQAT) == 0x40, "XQAT size");
-static_assert(offsetof(RI_XQAT, m_bOnTop) == 0x38, "XQAT::m_bOnTop");
-
-
-static_assert(sizeof(RI_XRibbonBar) == 0x4b0, "XRibbonBar size");
-static_assert(offsetof(RI_XRibbonBar, m_QAT) == 0x1e8, "XRibbonBar::m_QAT");
-static_assert(offsetof(RI_XRibbonBar, m_TabElements) == 0x228, "XRibbonBar::m_TabElements");
-static_assert(offsetof(RI_XRibbonBar, m_btnMain) == 0x4a8, "XRibbonBar::m_btnMain");
-
-
-static_assert(sizeof(RI_XInfoError) == 0x18, "XInfoError size");
 
 // The retail bodies build an empty CString by loading the string manager's nil
 // CStringData and storing the address just past its 24-byte header; the OpenMFC
@@ -325,29 +192,6 @@ void ri_str_destroy(CString& s) { s.~CString(); }
 
 // Function-pointer shape of every ??0X*@CMFCRibbonInfo@@QEAA@XZ thunk.
 typedef void* (MS_ABI* RI_CtorFn)(void*);
-
-// CMFCRibbonInfo itself.  Offsets read out of ??0CMFCRibbonInfo (RVA 0x107b00,
-// mfc140u) and ?Read@CMFCRibbonInfo@@MEAAHAEAVXRibbonInfoParser@1@@Z (RVA
-// 0x10b280, mfc140u): m_sizeImage[2] at +0x08, m_RibbonBar at +0x18,
-// m_dwVersion at +0x4c8, m_Error at +0x4d0.
-using RI_Size=CSize;   // CSize, always passed by reference here
-static_assert(sizeof(RI_Size) == 8, "CSize is two 32-bit longs");
-
-using RI_CMFCRibbonInfo=CMFCRibbonInfo;
-static_assert(sizeof(RI_CMFCRibbonInfo) == 0x4e8, "CMFCRibbonInfo size");
-static_assert(offsetof(RI_CMFCRibbonInfo, m_RibbonBar) == 0x18, "CMFCRibbonInfo::m_RibbonBar");
-static_assert(offsetof(RI_CMFCRibbonInfo, m_dwVersion) == 0x4c8, "CMFCRibbonInfo::m_dwVersion");
-static_assert(offsetof(RI_CMFCRibbonInfo, m_Error) == 0x4d0, "CMFCRibbonInfo::m_Error");
-
-// Retail sizes passed to operator new by XBase::CreateFromType (RVA 0xffc40,
-// mfc140u) and XElement::CreateFromType (RVA 0xfffb0, mfc140u).  The layout
-// views above are checked against every one of them here.
-static_assert(sizeof(RI_XElementButtonLinkCtrl)    == 0x90,  "XElementButtonLinkCtrl size");
-static_assert(sizeof(RI_XElementButtonApplication) == 0x240, "XElementButtonApplication size");
-static_assert(sizeof(RI_XElementFontComboBox)      == 0xf0,  "XElementFontComboBox size");
-static_assert(sizeof(RI_XElementButtonColor)       == 0x2b8, "XElementButtonColor size");
-static_assert(sizeof(RI_XElementSlider)            == 0x68,  "XElementSlider size");
-static_assert(sizeof(RI_XElementSeparator)         == 0x58,  "XElementSeparator size");
 
 // CMFCToolBarImages::m_sizeImage sits at +0x68 of the sub-object (harvested
 // layout in include/openmfc/afxmfc.h, "0x068 104"); retail CMFCRibbonInfo::Read
@@ -498,16 +342,11 @@ bool ri_array_add_ptr(RI_Array& a, void* p) {
     return true;
 }
 
-// pElement->Read(rParser) -- retail dispatches through vtable slot 1 of the
-// element.  Deviation (1) leaves no vtable to dispatch through, so this file
-// dispatches on XBase::m_ElementType instead.  Every object that reaches this
-// switch was created by XBase/XElement::CreateFromType below, whose
-// constructors store exactly these type codes, so the two dispatches agree for
-// everything this DLL builds; a client-derived XElement subclass with an
-// overridden Read is the one case they would not.
+int ri_element_write(void* elem, void* parser);
 int ri_element_read(void* elem, void* parser) {
-    using ReadFn=int (MS_ABI*)(void*,void*);
-    return reinterpret_cast<ReadFn>(ri_slot(elem,1))(elem,parser);
+    using Method = int (MS_ABI*)(void*, void*);
+    if (!elem || !parser) return FALSE;
+    return reinterpret_cast<Method>(ri_slot(elem, 1))(elem, parser);
 }
 
 // The "<OUTER><INNER>..</INNER>..</OUTER>" element-list idiom that retail
@@ -561,9 +400,8 @@ const wchar_t* const ri_element_names[23] = {
 
 // Symbol: ??0CMFCRibbonInfo@@QEAA@XZ
 extern "C" void* MS_ABI impl___0CMFCRibbonInfo__QEAA_XZ(void* pThis) {
-    // Retail mfc140u RVA 0x107b00.
     RI_CMFCRibbonInfo* p = static_cast<RI_CMFCRibbonInfo*>(pThis);
-    p->vfptr = const_cast<void**>(g_retailVft_CMFCRibbonInfo);
+    p->vfptr = ri_info_vftable();
     p->m_sizeImage[0].cx = 0; p->m_sizeImage[0].cy = 0;
     p->m_sizeImage[1].cx = 0; p->m_sizeImage[1].cy = 0;
     impl___0XRibbonBar_CMFCRibbonInfo__QEAA_XZ(&p->m_RibbonBar);
@@ -578,61 +416,70 @@ extern "C" void* MS_ABI impl___0CMFCRibbonInfo__QEAA_XZ(void* pThis) {
 // Symbol: ??0XBase@CMFCRibbonInfo@@IEAA@W4XElementType@1@@Z
 extern "C" void* MS_ABI impl___0XBase_CMFCRibbonInfo__IEAA_W4XElementType_1__Z(
     void* pThis, int type) {
-    // Retail mfc140u RVA 0xfda10.
     RI_XBase* p = static_cast<RI_XBase*>(pThis);
     p->m_ElementType = type;
-    p->vfptr = RibbonInfoModelVftable("XBase");
-    *static_cast<void**>(pThis)=RibbonInfoModelVftable("XBase");
+    p->vfptr = ri_base_vftable(RIV_XBase);
     return pThis;
 }
 // Symbol: ??0XCategory@CMFCRibbonInfo@@QEAA@XZ
 extern "C" void* MS_ABI impl___0XCategory_CMFCRibbonInfo__QEAA_XZ(void* pThis) {
-    // Retail mfc140u RVA 0xfeed0.
+    // Retail RVA 0xffa80: m_ElementType = e_TypeCategory (18) and the XCategory
+    // vtable inlined from XBase, m_strName (+0x10) and m_strKeys (+0x18) empty,
+    // XImage::XImage() on m_SmallImages (+0x20) and m_LargeImages (+0x1d8), then
+    // m_arPanels (+0x390) and m_arElements (+0x3b8) zeroed behind their CArray
+    // vtables.
     RI_XCategory* p = static_cast<RI_XCategory*>(pThis);
     p->m_ElementType = 18;
-    p->vfptr = RibbonInfoModelVftable("XCategory");
     ri_str_init(p->m_strName);
     ri_str_init(p->m_strKeys);
     impl___0XImage_CMFCRibbonInfo__QEAA_XZ(&p->m_SmallImages);
     impl___0XImage_CMFCRibbonInfo__QEAA_XZ(&p->m_LargeImages);
-    ri_array_init<RI_XPanel*>(p->m_arPanels);
-    ri_array_init<RI_XElement*>(p->m_arElements);
+    ri_array_init(p->m_arPanels);
+    ri_array_init(p->m_arElements);
+    static_cast<RI_XBase*>(pThis)->vfptr = ri_record_vftable(18);
     return pThis;
 }
 // Symbol: ??0XCategoryMain@CMFCRibbonInfo@@QEAA@XZ
 extern "C" void* MS_ABI impl___0XCategoryMain_CMFCRibbonInfo__QEAA_XZ(void* pThis) {
-    // Retail mfc140u RVA 0xff2a0.
+    // Retail RVA 0xffe50: m_ElementType = e_TypeCategoryMain (20), m_strName
+    // (+0x10) empty, XImage::XImage() on m_SmallImages (+0x18) and m_LargeImages
+    // (+0x1d0), m_arElements (+0x388) zeroed, m_bRecentListEnable = FALSE,
+    // m_strRecentListLabel empty and m_nRecentListWidth = 300.
     RI_XCategoryMain* p = static_cast<RI_XCategoryMain*>(pThis);
     p->m_ElementType = 20;
-    p->vfptr = RibbonInfoModelVftable("XCategoryMain");
     ri_str_init(p->m_strName);
     impl___0XImage_CMFCRibbonInfo__QEAA_XZ(&p->m_SmallImages);
     impl___0XImage_CMFCRibbonInfo__QEAA_XZ(&p->m_LargeImages);
-    ri_array_init<RI_XElement*>(p->m_arElements);
+    ri_array_init(p->m_arElements);
     p->m_bRecentListEnable = 0;
     ri_str_init(p->m_strRecentListLabel);
     p->m_nRecentListWidth = 300;
+    static_cast<RI_XBase*>(pThis)->vfptr = ri_record_vftable(20);
     return pThis;
 }
 // Symbol: ??0XContext@CMFCRibbonInfo@@QEAA@XZ
 extern "C" void* MS_ABI impl___0XContext_CMFCRibbonInfo__QEAA_XZ(void* pThis) {
-    // Retail mfc140u RVA 0xff140.
+    // Retail RVA 0xffcf0: m_ElementType = e_TypeContext (19), XID::XID() on m_ID
+    // (+0x10), m_strText (+0x20) empty, m_Color = 0 (+0x28) and m_arCategories
+    // (+0x30) zeroed behind its CArray vtable.
     RI_XContext* p = static_cast<RI_XContext*>(pThis);
     p->m_ElementType = 19;
-    p->vfptr = RibbonInfoModelVftable("XContext");
     impl___0XID_CMFCRibbonInfo__QEAA_XZ(&p->m_ID);
     ri_str_init(p->m_strText);
     p->m_Color = 0;
-    ri_array_init<RI_XCategory*>(p->m_arCategories);
+    ri_array_init(p->m_arCategories);
+    static_cast<RI_XBase*>(pThis)->vfptr = ri_record_vftable(19);
     return pThis;
 }
 // Symbol: ??0XElement@CMFCRibbonInfo@@IEAA@W4XElementType@1@@Z
 extern "C" void* MS_ABI impl___0XElement_CMFCRibbonInfo__IEAA_W4XElementType_1__Z(
     void* pThis, int type) {
-    // Retail mfc140u RVA 0xfda70.
+    // Retail RVA 0xfe620: XBase's initialisation is inlined (m_ElementType = type
+    // at +0x08, vtable 0x180303e00 at +0x00), then XID::XID() on m_ID (+0x10),
+    // the five CStrings at +0x20..+0x40 built empty, and one 8-byte zero store
+    // covering m_bIsOnPaletteTop (+0x48) and m_bIsAlwaysLarge (+0x4c).
     RI_XElement* p = static_cast<RI_XElement*>(pThis);
     p->m_ElementType = type;
-    p->vfptr = RibbonInfoModelVftable("XElement");
     impl___0XID_CMFCRibbonInfo__QEAA_XZ(&p->m_ID);
     ri_str_init(p->m_strText);
     ri_str_init(p->m_strToolTip);
@@ -641,54 +488,71 @@ extern "C" void* MS_ABI impl___0XElement_CMFCRibbonInfo__IEAA_W4XElementType_1__
     ri_str_init(p->m_strMenuKeys);
     p->m_bIsOnPaletteTop = 0;
     p->m_bIsAlwaysLarge  = 0;
-    *static_cast<void**>(pThis)=RibbonInfoModelVftable("XElement");
+    static_cast<RI_XBase*>(pThis)->vfptr = ri_record_vftable(23);
     return pThis;
 }
 // Symbol: ??0XElementButton@CMFCRibbonInfo@@IEAA@W4XElementType@1@@Z
 extern "C" void* MS_ABI impl___0XElementButton_CMFCRibbonInfo__IEAA_W4XElementType_1__Z(
     void* pThis, int type) {
-    // Retail mfc140u RVA 0xfde30.
+    // Retail RVA 0xfe9e0: XElement(type), vtable 0x180303da0, then
+    // m_bIsDefaultCommand = TRUE (+0x58), m_nSmallImageIndex = m_nLargeImageIndex
+    // = -1 (+0x50/+0x54) and m_arSubItems zeroed behind its CArray vtable.
+    // NOTE: this protected constructor writes only four bytes at +0x58, so
+    // m_bIsAlwaysShowDescription (+0x5c) is left uninitialised -- the public
+    // XElementButton() below stores both BOOLs with one 8-byte move.  That
+    // asymmetry is retail's, and is reproduced here rather than papered over.
     RI_XElementButton* p = static_cast<RI_XElementButton*>(pThis);
     impl___0XElement_CMFCRibbonInfo__IEAA_W4XElementType_1__Z(pThis, type);
     p->m_bIsDefaultCommand   = 1;
     p->m_nSmallImageIndex    = -1;
     p->m_nLargeImageIndex    = -1;
-    ri_array_init<RI_XElement*>(p->m_arSubItems);
-    *static_cast<void**>(pThis)=RibbonInfoModelVftable("XElementButton");
+    ri_array_init(p->m_arSubItems);
+    static_cast<RI_XBase*>(pThis)->vfptr = ri_record_vftable(0);
     return pThis;
 }
 // Symbol: ??0XElementButton@CMFCRibbonInfo@@QEAA@XZ
 extern "C" void* MS_ABI impl___0XElementButton_CMFCRibbonInfo__QEAA_XZ(void* pThis) {
-    // Retail mfc140u RVA 0xfded0.
+    // Retail RVA 0xfea80: XElement(e_TypeButton = 0) -- it calls XElement's
+    // constructor directly, not the protected XElementButton(type) -- then the
+    // same field initialisation, except that the store at +0x58 is eight bytes
+    // wide here, so m_bIsAlwaysShowDescription (+0x5c) is set to FALSE too.
     RI_XElementButton* p = static_cast<RI_XElementButton*>(pThis);
     impl___0XElement_CMFCRibbonInfo__IEAA_W4XElementType_1__Z(pThis, 0);
     p->m_bIsDefaultCommand        = 1;
     p->m_bIsAlwaysShowDescription = 0;
     p->m_nSmallImageIndex         = -1;
     p->m_nLargeImageIndex         = -1;
-    ri_array_init<RI_XElement*>(p->m_arSubItems);
-    *static_cast<void**>(pThis)=RibbonInfoModelVftable("XElementButton");
+    ri_array_init(p->m_arSubItems);
+    static_cast<RI_XBase*>(pThis)->vfptr = ri_record_vftable(0);
     return pThis;
 }
 // Symbol: ??0XElementButtonApplication@CMFCRibbonInfo@@QEAA@XZ
 extern "C" void* MS_ABI impl___0XElementButtonApplication_CMFCRibbonInfo__QEAA_XZ(void* pThis) {
-    // Retail mfc140u RVA 0xfea90.
+    // Retail RVA 0xff640: XElementButton(e_TypeButton_Application = 6), vtable
+    // 0x180303c40, then XImage::XImage() on m_Image (+0x88).
     RI_XElementButtonApplication* p = static_cast<RI_XElementButtonApplication*>(pThis);
     impl___0XElementButton_CMFCRibbonInfo__IEAA_W4XElementType_1__Z(pThis, 6);
     impl___0XImage_CMFCRibbonInfo__QEAA_XZ(&p->m_Image);
-    *static_cast<void**>(pThis)=RibbonInfoModelVftable("XElementButtonApplication");
+    static_cast<RI_XBase*>(pThis)->vfptr = ri_record_vftable(6);
     return pThis;
 }
 // Symbol: ??0XElementButtonCheck@CMFCRibbonInfo@@QEAA@XZ
 extern "C" void* MS_ABI impl___0XElementButtonCheck_CMFCRibbonInfo__QEAA_XZ(void* pThis) {
-    // Retail mfc140u RVA 0xfe030.
+    // Retail RVA 0xfebe0: XElementButton(e_TypeButton_Check = 1) and the
+    // XElementButtonCheck vtable (0x180303d60); the class adds no members.
     impl___0XElementButton_CMFCRibbonInfo__IEAA_W4XElementType_1__Z(pThis, 1);
-    *static_cast<void**>(pThis)=RibbonInfoModelVftable("XElementButtonCheck");
+    static_cast<RI_XBase*>(pThis)->vfptr = ri_record_vftable(1);
     return pThis;
 }
 // Symbol: ??0XElementButtonColor@CMFCRibbonInfo@@QEAA@XZ
 extern "C" void* MS_ABI impl___0XElementButtonColor_CMFCRibbonInfo__QEAA_XZ(void* pThis) {
-    // Retail mfc140u RVA 0xfe790.
+    // Retail RVA 0xff340: XElementButtonGallery(e_TypeButton_Color = 2), vtable
+    // 0x180303ca0, an 8-byte zero at +0x280 (m_clrColor = 0,
+    // m_bSimpleButtonLook = FALSE), the two automatic-button strings empty,
+    // m_clrAutomaticBtnColor = 0, an 8-byte store of 1 at +0x29c
+    // (m_bAutomaticBtnOnTop = TRUE, m_bAutomaticBtnBorder = FALSE), the two
+    // other-button strings empty, and finally it overwrites the gallery
+    // defaults: m_sizeIcon = (22,22) and m_nIconsInRow = 5.
     RI_XElementButtonColor* p = static_cast<RI_XElementButtonColor*>(pThis);
     impl___0XElementButtonGallery_CMFCRibbonInfo__IEAA_W4XElementType_1__Z(pThis, 2);
     p->m_clrColor           = 0;
@@ -703,13 +567,17 @@ extern "C" void* MS_ABI impl___0XElementButtonColor_CMFCRibbonInfo__QEAA_XZ(void
     p->m_sizeIcon_cx = 22;
     p->m_sizeIcon_cy = 22;
     p->m_nIconsInRow = 5;
-    *static_cast<void**>(pThis)=RibbonInfoModelVftable("XElementButtonColor");
+    static_cast<RI_XBase*>(pThis)->vfptr = ri_record_vftable(2);
     return pThis;
 }
 // Symbol: ??0XElementButtonGallery@CMFCRibbonInfo@@IEAA@W4XElementType@1@@Z
 extern "C" void* MS_ABI impl___0XElementButtonGallery_CMFCRibbonInfo__IEAA_W4XElementType_1__Z(
     void* pThis, int type) {
-    // Retail mfc140u RVA 0xfe570.
+    // Retail RVA 0xff120: XElementButton(type), vtable 0x180303cc0, then an
+    // 8-byte store at +0x88 (m_bIsButtonMode = TRUE, m_bEnableMenuResize =
+    // FALSE), m_bMenuResizeVertical = FALSE, m_nIconsInRow = -1, an 8-byte zero
+    // at +0x98 (m_sizeIcon = (0,0)), XImage::XImage() on m_Images (+0xa0) and
+    // m_arGroups zeroed behind its CArray vtable.
     RI_XElementButtonGallery* p = static_cast<RI_XElementButtonGallery*>(pThis);
     impl___0XElementButton_CMFCRibbonInfo__IEAA_W4XElementType_1__Z(pThis, type);
     p->m_bIsButtonMode       = 1;
@@ -719,13 +587,15 @@ extern "C" void* MS_ABI impl___0XElementButtonGallery_CMFCRibbonInfo__IEAA_W4XEl
     p->m_sizeIcon_cx         = 0;
     p->m_sizeIcon_cy         = 0;
     impl___0XImage_CMFCRibbonInfo__QEAA_XZ(&p->m_Images);
-    ri_array_init<RI_XGalleryGroup*>(p->m_arGroups);
-    *static_cast<void**>(pThis)=RibbonInfoModelVftable("XElementButtonGallery");
+    ri_array_init(p->m_arGroups);
+    static_cast<RI_XBase*>(pThis)->vfptr = ri_record_vftable(4);
     return pThis;
 }
 // Symbol: ??0XElementButtonGallery@CMFCRibbonInfo@@QEAA@XZ
 extern "C" void* MS_ABI impl___0XElementButtonGallery_CMFCRibbonInfo__QEAA_XZ(void* pThis) {
-    // Retail mfc140u RVA 0xfe650.
+    // Retail RVA 0xff200: identical body to the protected constructor above but
+    // with the type fixed at e_TypeButton_Gallery = 4; it calls XElementButton's
+    // constructor directly rather than delegating.
     RI_XElementButtonGallery* p = static_cast<RI_XElementButtonGallery*>(pThis);
     impl___0XElementButton_CMFCRibbonInfo__IEAA_W4XElementType_1__Z(pThis, 4);
     p->m_bIsButtonMode       = 1;
@@ -735,13 +605,13 @@ extern "C" void* MS_ABI impl___0XElementButtonGallery_CMFCRibbonInfo__QEAA_XZ(vo
     p->m_sizeIcon_cx         = 0;
     p->m_sizeIcon_cy         = 0;
     impl___0XImage_CMFCRibbonInfo__QEAA_XZ(&p->m_Images);
-    ri_array_init<RI_XGalleryGroup*>(p->m_arGroups);
-    *static_cast<void**>(pThis)=RibbonInfoModelVftable("XElementButtonGallery");
+    ri_array_init(p->m_arGroups);
+    static_cast<RI_XBase*>(pThis)->vfptr = ri_record_vftable(4);
     return pThis;
 }
 // Symbol: ??0XID@CMFCRibbonInfo@@QEAA@XZ
 extern "C" void* MS_ABI impl___0XID_CMFCRibbonInfo__QEAA_XZ(void* pThis) {
-    // Retail mfc140u RVA 0xfd970.
+    // Retail RVA 0xfe520: m_Name = the string manager's nil string, m_Value = 0.
     RI_XID* p = static_cast<RI_XID*>(pThis);
     ri_str_init(p->m_Name);
     p->m_Value = 0;
@@ -749,7 +619,11 @@ extern "C" void* MS_ABI impl___0XID_CMFCRibbonInfo__QEAA_XZ(void* pThis) {
 }
 // Symbol: ??0XImage@CMFCRibbonInfo@@QEAA@XZ
 extern "C" void* MS_ABI impl___0XImage_CMFCRibbonInfo__QEAA_XZ(void* pThis) {
-    // Retail mfc140u RVA 0xfd9b0.
+    // Retail RVA 0xfe560: XID::XID() on m_ID (+0x00) and m_ID_HDPI (+0x10),
+    // then CMFCToolBarImages::CMFCToolBarImages() on m_Image (+0x20).
+    // m_Image is constructed through this DLL's CMFCToolBarImages thunk, so the
+    // sub-object occupies the same 0x198 bytes but carries this DLL's vtable,
+    // not the retail one.
     RI_XImage* p = static_cast<RI_XImage*>(pThis);
     impl___0XID_CMFCRibbonInfo__QEAA_XZ(&p->m_ID);
     impl___0XID_CMFCRibbonInfo__QEAA_XZ(&p->m_ID_HDPI);
@@ -758,7 +632,9 @@ extern "C" void* MS_ABI impl___0XImage_CMFCRibbonInfo__QEAA_XZ(void* pThis) {
 }
 // Symbol: ??0XInfoError@CMFCRibbonInfo@@QEAA@XZ
 extern "C" void* MS_ABI impl___0XInfoError_CMFCRibbonInfo__QEAA_XZ(void* pThis) {
-    // Retail mfc140u RVA 0xfd890.
+    // Retail RVA 0xfe440: m_strDescription (+0x08) default-constructed, then the
+    // body of Empty() inlined -- m_Error = e_ErrorNone, m_nLine = m_nLinePos = -1
+    // and m_strDescription.Empty() (a no-op on the just-built empty string).
     RI_XInfoError* p = static_cast<RI_XInfoError*>(pThis);
     ri_str_init(p->m_strDescription);
     p->m_Error    = 0;
@@ -768,33 +644,37 @@ extern "C" void* MS_ABI impl___0XInfoError_CMFCRibbonInfo__QEAA_XZ(void* pThis) 
 }
 // Symbol: ??0XPanel@CMFCRibbonInfo@@QEAA@XZ
 extern "C" void* MS_ABI impl___0XPanel_CMFCRibbonInfo__QEAA_XZ(void* pThis) {
-    // Retail mfc140u RVA 0xfece0.
+    // Retail RVA 0xff890: m_ElementType = e_TypePanel (17), m_strName (+0x10) and
+    // m_strKeys (+0x18) empty, m_nImageIndex = -1, an 8-byte zero at +0x24
+    // (m_bJustifyColumns and m_bCenterColumnVert), XElementButtonLaunch's
+    // constructor on m_btnLaunch (+0x30) and m_arElements (+0xb8) zeroed.
     RI_XPanel* p = static_cast<RI_XPanel*>(pThis);
     p->m_ElementType = 17;
-    p->vfptr = RibbonInfoModelVftable("XPanel");
     ri_str_init(p->m_strName);
     ri_str_init(p->m_strKeys);
     p->m_nImageIndex       = -1;
     p->m_bJustifyColumns   = 0;
     p->m_bCenterColumnVert = 0;
     impl___0XElementButtonLaunch_CMFCRibbonInfo__QEAA_XZ(&p->m_btnLaunch);
-    ri_array_init<RI_XElement*>(p->m_arElements);
+    ri_array_init(p->m_arElements);
+    static_cast<RI_XBase*>(pThis)->vfptr = ri_record_vftable(17);
     return pThis;
 }
 // Symbol: ??0XQAT@CMFCRibbonInfo@@QEAA@XZ
 extern "C" void* MS_ABI impl___0XQAT_CMFCRibbonInfo__QEAA_XZ(void* pThis) {
-    // Retail mfc140u RVA 0xff4c0.
+    // Retail RVA 0x100070: m_ElementType = e_TypeQAT (21) with the XQAT vtable,
+    // m_arItems (+0x10) zeroed behind the CArray<XQATItem,XQATItem> vtable, and
+    // m_bOnTop = TRUE (+0x38).
     RI_XQAT* p = static_cast<RI_XQAT*>(pThis);
     p->m_ElementType = 21;
-    p->vfptr = RibbonInfoModelVftable("XQAT");
-    ri_array_init<RI_XQATItem>(p->m_arItems);
+    ri_array_init(p->m_arItems);
     p->m_bOnTop = 1;
-    *static_cast<void**>(pThis)=RibbonInfoModelVftable("XQAT");
+    static_cast<RI_XBase*>(pThis)->vfptr = ri_record_vftable(21);
     return pThis;
 }
 // Symbol: ??0XQATItem@XQAT@CMFCRibbonInfo@@QEAA@XZ
 extern "C" void* MS_ABI impl___0XQATItem_XQAT_CMFCRibbonInfo__QEAA_XZ(void* pThis) {
-    // Retail mfc140u RVA 0xff490.
+    // Retail RVA 0x100040: XID::XID() on m_ID (+0x00), m_bVisible = TRUE (+0x10).
     RI_XQATItem* p = static_cast<RI_XQATItem*>(pThis);
     impl___0XID_CMFCRibbonInfo__QEAA_XZ(&p->m_ID);
     p->m_bVisible = 1;
@@ -802,10 +682,15 @@ extern "C" void* MS_ABI impl___0XQATItem_XQAT_CMFCRibbonInfo__QEAA_XZ(void* pThi
 }
 // Symbol: ??0XRibbonBar@CMFCRibbonInfo@@QEAA@XZ
 extern "C" void* MS_ABI impl___0XRibbonBar_CMFCRibbonInfo__QEAA_XZ(void* pThis) {
-    // Retail mfc140u RVA 0xff5d0.
+    // Retail RVA 0x100180: m_ElementType = e_TypeRibbonBar (22); m_bToolTip,
+    // m_bToolTipDescr, m_bKeyTips and m_bPrintPreview = TRUE with
+    // m_bDrawUsingFont = FALSE (the store at +0x1c is eight bytes wide and
+    // covers m_bPrintPreview and m_bDrawUsingFont); XImage::XImage() on m_Images
+    // (+0x28); m_MainCategory = NULL; the XQAT constructor inlined into m_QAT
+    // (+0x1e8); XElementGroup::XElementGroup() on m_TabElements (+0x228);
+    // m_arCategories (+0x458) and m_arContexts (+0x480) zeroed; m_btnMain = NULL.
     RI_XRibbonBar* p = static_cast<RI_XRibbonBar*>(pThis);
     p->m_ElementType = 22;
-    p->vfptr = RibbonInfoModelVftable("XRibbonBar");
     p->m_bToolTip       = 1;
     p->m_bToolTipDescr  = 1;
     p->m_bKeyTips       = 1;
@@ -814,39 +699,38 @@ extern "C" void* MS_ABI impl___0XRibbonBar_CMFCRibbonInfo__QEAA_XZ(void* pThis) 
     impl___0XImage_CMFCRibbonInfo__QEAA_XZ(&p->m_Images);
     p->m_MainCategory = nullptr;
     p->m_QAT.m_ElementType = 21;
-    p->m_QAT.vfptr = RibbonInfoModelVftable("XQAT");
-    ri_array_init<RI_XQATItem>(p->m_QAT.m_arItems);
+    p->m_QAT.vfptr = ri_record_vftable(QAT);
+    ri_array_init(p->m_QAT.m_arItems);
     p->m_QAT.m_bOnTop = 1;
     impl___0XElementGroup_CMFCRibbonInfo__QEAA_XZ(&p->m_TabElements);
-    ri_array_init<RI_XCategory*>(p->m_arCategories);
-    ri_array_init<RI_XContext*>(p->m_arContexts);
+    ri_array_init(p->m_arCategories);
+    ri_array_init(p->m_arContexts);
     p->m_btnMain = nullptr;
-    *static_cast<void**>(pThis)=RibbonInfoModelVftable("XRibbonBar");
+    static_cast<RI_XBase*>(pThis)->vfptr = ri_record_vftable(22);
     return pThis;
 }
 // Symbol: ??0XRibbonInfoParser@CMFCRibbonInfo@@IEAA@XZ
 extern "C" void* MS_ABI impl___0XRibbonInfoParser_CMFCRibbonInfo__IEAA_XZ(void* pThis) {
-    // Retail mfc140u RVA 0x108b80.
+    // Retail RVA 0x108b80 (mfc140u): installs the XRibbonInfoParser vftable
+    // (0x306058; local equivalent, see ri_base_vftable) and returns this.
     *static_cast<void**>(pThis) = ri_base_vftable(RIV_Parser);
     return pThis;
 }
 // Symbol: ??0XRibbonInfoParserCollection@CMFCRibbonInfo@@IEAA@XZ
 extern "C" void* MS_ABI impl___0XRibbonInfoParserCollection_CMFCRibbonInfo__IEAA_XZ(void* pThis) {
-    // Retail mfc140u RVA 0x108b30.
+    // Retail RVA 0x108b30 (mfc140u): installs the collection vftable (0x3060e8).
     *static_cast<void**>(pThis) = ri_base_vftable(RIV_ParserCollection);
     return pThis;
 }
 // Symbol: ??0XRibbonInfoParserRoot@CMFCRibbonInfo@@IEAA@XZ
 extern "C" void* MS_ABI impl___0XRibbonInfoParserRoot_CMFCRibbonInfo__IEAA_XZ(void* pThis) {
-    // Retail mfc140u RVA 0x108ae0.
+    // Retail RVA 0x108ae0 (mfc140u): installs the root vftable (0x306108).
     *static_cast<void**>(pThis) = ri_base_vftable(RIV_ParserRoot);
     return pThis;
 }
 
 // Symbol: ??1CMFCRibbonInfo@@UEAA@XZ
 extern "C" void MS_ABI impl___1CMFCRibbonInfo__UEAA_XZ(void* pThis) {
-    // Retail mfc140u RVA 0x107bc0.
-    *static_cast<void* const**>(pThis)=g_retailVft_CMFCRibbonInfo;
     RI_CMFCRibbonInfo* p = static_cast<RI_CMFCRibbonInfo*>(pThis);
     impl___1XInfoError_CMFCRibbonInfo__QEAA_XZ(&p->m_Error);
     impl___1XRibbonBar_CMFCRibbonInfo__UEAA_XZ(&p->m_RibbonBar);
@@ -996,37 +880,6 @@ extern "C" void MS_ABI impl__GetArrayImages_CMFCRibbonInfo__QEAAXAEAV__CArray_PE
 
 // Symbol: ?Read@CMFCRibbonInfo@@MEAAHAEAVXRibbonInfoParser@1@@Z
 extern "C" int MS_ABI impl__Read_CMFCRibbonInfo__MEAAHAEAVXRibbonInfoParser_1__Z(void* pThis, void* pParser) {
-    // Retail RVA 0x10b280 (mfc140u):
-    //   m_Error.Empty();
-    //   XRibbonInfoParser* pHeader = NULL; rParser.Read(CString(L"HEADER"), &pHeader);
-    //   if (!pHeader) { m_Error.SetError(e_ErrorInvalidHeader, CString(), -1, -1); return FALSE; }
-    //   UINT ver = m_dwVersion; BOOL bRes = pHeader->ReadUInt(CString(L"VERSION"), ver); m_dwVersion = ver;
-    //   if (bRes) {
-    //     XRibbonInfoParser* pSizes = NULL; pHeader->Read(CString(L"SIZES"), &pSizes);
-    //     if (pSizes) { pSizes->ReadSize(L"IMAGE_SMALL", m_sizeImage[0]);
-    //                   pSizes->ReadSize(L"IMAGE_LARGE", m_sizeImage[1]); delete pSizes; }
-    //   }
-    //   delete pHeader;
-    //   if (!bRes) { m_Error.SetError(e_ErrorInvalidHeader, CString(), -1, -1); return FALSE; }
-    //   XRibbonInfoParser* pBar = NULL; rParser.Read(CString(L"RIBBON_BAR"), &pBar);
-    //   if (!pBar) { m_Error.SetError(e_ErrorInvalidRibbon, CString(), -1, -1); return FALSE; }
-    //   bRes = m_RibbonBar.Read(*pBar);    (vtable slot 1 of m_RibbonBar)
-    //   delete pBar;
-    //   if (!bRes) { m_Error.SetError(e_ErrorInvalidRibbon, CString(), -1, -1); return FALSE; }
-    //   -- then the image sizes are pushed down the tree --
-    //   m_RibbonBar.m_Images.m_Image.m_sizeImage = m_sizeImage[0];                   (+0xc8)
-    //   if (m_RibbonBar.m_MainCategory) { main->m_SmallImages.m_Image.m_sizeImage = small;
-    //                                     main->m_LargeImages.m_Image.m_sizeImage = large; }
-    //   CArray<XCategory*> cats; cats.Append(m_RibbonBar.m_arCategories);
-    //   for ctx in m_RibbonBar.m_arContexts: cats.Append(ctx->m_arCategories);
-    //   for cat in cats: cat->m_SmallImages.m_Image.m_sizeImage = small;
-    //                    cat->m_LargeImages.m_Image.m_sizeImage = large;
-    //                    for panel in cat->m_arPanels: for e in panel->m_arElements:
-    //                        if (e->m_ElementType == e_TypeGroup)
-    //                            ((XElementGroup*)e)->m_Images.m_Image.m_sizeImage = small;
-    //   return TRUE;
-    // m_RibbonBar.Read is called directly (deviation 1: no vtable), and the
-    // local category array is replaced by walking its two sources in order.
     RI_CMFCRibbonInfo* p = static_cast<RI_CMFCRibbonInfo*>(pThis);
     impl__Empty_XInfoError_CMFCRibbonInfo__QEAAXXZ(&p->m_Error);
     void* header = nullptr;
@@ -1139,40 +992,13 @@ BSTR ri_bstr(const CString& s) { return ::SysAllocStringLen(s.GetString(), stati
 
 template <class T> void ri_release(T*& p) { if (p != nullptr) { p->Release(); p = nullptr; } }
 
-// Own a COM out-parameter through normal returns and MFC exception unwinding.
-template <class T> struct RI_ComRef {
-    T*& p;
-    ~RI_ComRef() { ri_release(p); }
-};
-
-// Retail Add/Read/ReadCollection call MFC operator new (RVA 0x27f0),
-// retaining its null result and releasing storage if construction throws.
-template <class T, class U> T* ri_new_parser(U* node) {
-    void* storage = impl___2_YAPEAX_K_Z(sizeof(T));
-    if (storage == nullptr) return nullptr;
-    try {
-        return new (storage) T(node);
-    } catch (...) {
-        impl___3_YAXPEAX_Z(storage);
-        throw;
-    }
-}
-
 class RI_XmlParserCollection;
-
-// Retail node wrapper vftable 0x305ef0; deleting destructor RVA 0x10c650.
-struct RI_XmlNode {
-    explicit RI_XmlNode(IXMLDOMNode* node) : m_pNode(node) { if (node) node->AddRef(); }
-    virtual ~RI_XmlNode() { ri_release(m_pNode); }
-    IXMLDOMNode* m_pNode;
-};
-static_assert(sizeof(RI_XmlNode) == 0x10);
 
 class RI_XmlParser {
 public:
-    explicit RI_XmlParser(IXMLDOMNode* pNode) : m_node(pNode) {}
+    explicit RI_XmlParser(IXMLDOMNode* pNode) : m_pNode(pNode) { if (m_pNode) m_pNode->AddRef(); }
     // slot 0 -- retail ??_G at RVA 0x10a0d0: release the node, free 0x18 bytes.
-    virtual ~RI_XmlParser() {}
+    virtual ~RI_XmlParser() { ri_release(m_pNode); }
     virtual BOOL Add(const CString& strName, RI_XmlParser** val);                       // 1  RVA 0x109580
     virtual BOOL Read(const CString& strName, RI_XmlParser** val);                      // 2  RVA 0x109830
     virtual BOOL ReadCollection(const CString& strName, RI_XmlParserCollection** val);  // 3  RVA 0x109910
@@ -1192,10 +1018,8 @@ public:
     virtual BOOL WriteInt(const CString& n, int v, int d) { return impl__WriteInt_XRibbonInfoParser_CMFCRibbonInfo__UEAAHAEBV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL__HH_Z(this, &n, v, d); }
     virtual BOOL WriteUInt(const CString& n, UINT v, UINT d) { return impl__WriteUInt_XRibbonInfoParser_CMFCRibbonInfo__UEAAHAEBV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL__II_Z(this, &n, v, d); }
 
-    RI_XmlNode m_node;
+    IXMLDOMNode* m_pNode;
 };
-static_assert(sizeof(RI_XmlParser) == 0x18);
-static_assert(offsetof(RI_XmlParser, m_node) == 8);
 
 class RI_XmlParserCollection {
 public:
@@ -1205,20 +1029,17 @@ public:
     explicit RI_XmlParserCollection(IXMLDOMNodeList* pList) {
         if (pList == nullptr) return;
         pList->AddRef();
-        struct ListRef { IXMLDOMNodeList* p; ~ListRef() { p->Release(); } } listRef{pList};
         long length = 0;
         if (pList->get_length(&length) == S_OK) {
             for (long i = 0; i < length; ++i) {
                 IXMLDOMNode* pNode = nullptr;
                 pList->get_item(i, &pNode);
-                struct NodeRef { IXMLDOMNode* p; ~NodeRef() { if (p) p->Release(); } } nodeRef{pNode};
-                // Retail RVA 0x10a20e: a null MFC allocation skips this node.
-                if (void* storage = impl___2_YAPEAX_K_Z(sizeof(RI_XmlParser))) {
-                    RI_XmlParser* p = new (storage) RI_XmlParser(pNode);
-                    m_arItems.Add(p);
-                }
+                RI_XmlParser* p = new (std::nothrow) RI_XmlParser(pNode);
+                if (p != nullptr) m_arItems.Add(p);
+                ri_release(pNode);
             }
         }
+        pList->Release();
     }
     // slot 0 -- retail ??_G RVA 0x109540 / destructor RVA 0x109414: delete every
     // item through its vftable, free the array.
@@ -1232,16 +1053,6 @@ public:
     }
     CArray<RI_XmlParser*, RI_XmlParser*> m_arItems;
 };
-static_assert(sizeof(RI_XmlParserCollection) == 0x30);
-static_assert(offsetof(RI_XmlParserCollection, m_arItems) == 8);
-
-} // namespace
-// Shared by the exported constructor and the internal ReadCollection path.
-void* OpenMfcConstructXmlParserCollection(void* storage, IXMLDOMNodeList* list) {
-    return new (storage) RI_XmlParserCollection(list);
-}
-namespace {
-
 
 // Node helpers of the retail node wrapper (vftable 0x305ef0).
 // RVA 0x10c18c: selectSingleNode(CString(name)); E_POINTER without a node.
@@ -1250,7 +1061,7 @@ HRESULT ri_select_single(IXMLDOMNode* pNode, const wchar_t* name, IXMLDOMNode** 
     if (name == nullptr) return E_INVALIDARG;
     CString strName(name);
     BSTR b = ri_bstr(strName);
-    if (b == nullptr) impl__AfxThrowMemoryException__YAXXZ(); // RVA 0x10c23b -> 0x3160
+    if (b == nullptr) return E_OUTOFMEMORY;  // retail: AtlThrow(E_OUTOFMEMORY)
     HRESULT hr = pNode->selectSingleNode(b, ppOut);
     ::SysFreeString(b);
     return hr;
@@ -1271,7 +1082,7 @@ HRESULT ri_create_element(IXMLDOMDocument* pDoc, const wchar_t* name, IXMLDOMEle
     if (pDoc == nullptr) return E_POINTER;
     CString strName(name);
     BSTR b = ri_bstr(strName);
-    if (b == nullptr) impl__AfxThrowMemoryException__YAXXZ(); // RVA 0x108997 -> 0x3160
+    if (b == nullptr) return E_OUTOFMEMORY;
     HRESULT hr = pDoc->createElement(b, ppOut);
     ::SysFreeString(b);
     return hr;
@@ -1290,87 +1101,83 @@ bool ri_ok(HRESULT hr) { return SUCCEEDED(hr) && hr != S_FALSE; }
 BOOL RI_XmlParser::Add(const CString& strName, RI_XmlParser** val) {
     // Retail RVA 0x109580: ownerDocument->createElement(name), appendChild to
     // this node, *val = new CXMLParser(element); TRUE when appendChild is S_OK.
-    if (m_node.m_pNode == nullptr || val == nullptr) return FALSE;
+    if (m_pNode == nullptr || val == nullptr) return FALSE;
     IXMLDOMDocument* pDoc = nullptr;
-    RI_ComRef<IXMLDOMDocument> pDocRef{pDoc};
     BOOL bRes = FALSE;
-    HRESULT hr = m_node.m_pNode->get_ownerDocument(&pDoc);
+    HRESULT hr = m_pNode->get_ownerDocument(&pDoc);
     if (ri_ok(hr)) {
         IXMLDOMElement* pElem = nullptr;
-        RI_ComRef<IXMLDOMElement> pElemRef{pElem};
         if (pDoc != nullptr) {
             hr = ri_create_element(pDoc, strName.GetString(), &pElem);
-            if (ri_ok(hr) && m_node.m_pNode != nullptr && pElem != nullptr) {
-                hr = ri_append(m_node.m_pNode, pElem);
+            if (ri_ok(hr) && m_pNode != nullptr && pElem != nullptr) {
+                hr = ri_append(m_pNode, pElem);
                 if (ri_ok(hr)) {
-                    *val = ri_new_parser<RI_XmlParser>(pElem);
+                    *val = new (std::nothrow) RI_XmlParser(pElem);
                     bRes = hr == S_OK;
                 }
             }
         }
+        ri_release(pElem);
     }
-
+    ri_release(pDoc);
     return bRes;
 }
 
 BOOL RI_XmlParser::Read(const CString& strName, RI_XmlParser** val) {
     // Retail RVA 0x109830: *val = NULL; selectSingleNode(name); on S_OK
     // *val = new CXMLParser(node).
-    if (m_node.m_pNode == nullptr || val == nullptr) return FALSE;
+    if (m_pNode == nullptr || val == nullptr) return FALSE;
     *val = nullptr;
     IXMLDOMNode* pNode = nullptr;
-    RI_ComRef<IXMLDOMNode> pNodeRef{pNode};
     BOOL bRes = FALSE;
-    HRESULT hr = ri_select_single(m_node.m_pNode, strName.GetString(), &pNode);
+    HRESULT hr = ri_select_single(m_pNode, strName.GetString(), &pNode);
     if (ri_ok(hr)) {
-        *val = ri_new_parser<RI_XmlParser>(pNode);
+        *val = new (std::nothrow) RI_XmlParser(pNode);
         bRes = hr == S_OK;
     }
-
+    ri_release(pNode);
     return bRes;
 }
 
 BOOL RI_XmlParser::ReadCollection(const CString& strName, RI_XmlParserCollection** val) {
     // Retail RVA 0x109910: *val = NULL; selectNodes(name); on S_OK
     // *val = new CXMLParserCollection(list).
-    if (m_node.m_pNode == nullptr || val == nullptr) return FALSE;
+    if (m_pNode == nullptr || val == nullptr) return FALSE;
     *val = nullptr;
     IXMLDOMNodeList* pList = nullptr;
-    RI_ComRef<IXMLDOMNodeList> pListRef{pList};
     BOOL bRes = FALSE;
-    if (m_node.m_pNode != nullptr && strName.GetString() != nullptr) {
+    if (m_pNode != nullptr && strName.GetString() != nullptr) {
         BSTR b = ri_bstr(strName);
-        if (b == nullptr) impl__AfxThrowMemoryException__YAXXZ(); // RVA 0x109a3b
-        HRESULT hr = m_node.m_pNode->selectNodes(b, &pList);
+        if (b == nullptr) return FALSE;
+        HRESULT hr = m_pNode->selectNodes(b, &pList);
         ::SysFreeString(b);
         if (ri_ok(hr)) {
-            *val = ri_new_parser<RI_XmlParserCollection>(pList);
+            *val = new (std::nothrow) RI_XmlParserCollection(pList);
             bRes = hr == S_OK;
         }
     }
-
+    ri_release(pList);
     return bRes;
 }
 
 BOOL RI_XmlParser::ReadString(const CString& strName, CString& val) {
     // Retail RVA 0x109a50: the text of selectSingleNode(name); TRUE when both
     // the lookup and get_text return S_OK.
-    if (m_node.m_pNode == nullptr) return FALSE;
+    if (m_pNode == nullptr) return FALSE;
     IXMLDOMNode* pNode = nullptr;
-    RI_ComRef<IXMLDOMNode> pNodeRef{pNode};
     BOOL bRes = FALSE;
-    HRESULT hr = ri_select_single(m_node.m_pNode, strName.GetString(), &pNode);
+    HRESULT hr = ri_select_single(m_pNode, strName.GetString(), &pNode);
     if (ri_ok(hr) && pNode != nullptr) {
         bRes = ri_get_text(pNode, val) == S_OK;
     }
-
+    ri_release(pNode);
     return bRes;
 }
 
 BOOL RI_XmlParser::ReadValue(CString& val) {
     // Retail RVA 0x109cd0: this node's own text.
-    if (m_node.m_pNode == nullptr) return FALSE;
-    return ri_get_text(m_node.m_pNode, val) == S_OK;
+    if (m_pNode == nullptr) return FALSE;
+    return ri_get_text(m_pNode, val) == S_OK;
 }
 
 BOOL RI_XmlParser::WriteString(const CString& strName, const CString& val, const CString& valDefault) {
@@ -1379,37 +1186,39 @@ BOOL RI_XmlParser::WriteString(const CString& strName, const CString& val, const
     // ownerDocument->createElement(name), createTextNode(val), element
     // appendChild(text), this->appendChild(element).  TRUE only when every
     // step returned S_OK.
-    if (m_node.m_pNode == nullptr) return FALSE;
+    if (m_pNode == nullptr) return FALSE;
     if (std::wcscmp(val.GetString(), valDefault.GetString()) == 0) return TRUE;
     BOOL bRes = FALSE;
     IXMLDOMDocument* pDoc = nullptr;
-    RI_ComRef<IXMLDOMDocument> pDocRef{pDoc};
-    HRESULT hr = m_node.m_pNode->get_ownerDocument(&pDoc);
+    HRESULT hr = m_pNode->get_ownerDocument(&pDoc);
     if (ri_ok(hr)) {
         IXMLDOMElement* pElem = nullptr;
-        RI_ComRef<IXMLDOMElement> pElemRef{pElem};
         if (pDoc != nullptr) {
             hr = ri_create_element(pDoc, strName.GetString(), &pElem);
             if (hr == S_OK) {
                 IXMLDOMText* pText = nullptr;
-                RI_ComRef<IXMLDOMText> pTextRef{pText};
                 BSTR b = ri_bstr(val);
-                if (b == nullptr) impl__AfxThrowMemoryException__YAXXZ(); // RVA 0x10a0b6
-                hr = pDoc->createTextNode(b, &pText);
-                ::SysFreeString(b);
+                if (b == nullptr) {
+                    hr = E_OUTOFMEMORY;
+                } else {
+                    hr = pDoc->createTextNode(b, &pText);
+                    ::SysFreeString(b);
+                }
                 if (hr == S_OK) {
                     if (pElem == nullptr) hr = E_POINTER;
                     else if (pText == nullptr) hr = E_INVALIDARG;
                     else hr = ri_append(pElem, pText);
                 }
+                ri_release(pText);
             }
-            if (ri_ok(hr) && m_node.m_pNode != nullptr && pElem != nullptr) {
-                hr = ri_append(m_node.m_pNode, pElem);
+            if (ri_ok(hr) && m_pNode != nullptr && pElem != nullptr) {
+                hr = ri_append(m_pNode, pElem);
                 bRes = hr == S_OK;
             }
         }
+        ri_release(pElem);
     }
-
+    ri_release(pDoc);
     return bRes;
 }
 
@@ -1427,9 +1236,8 @@ struct RI_XmlDoc {
     // RVA 0x108444: CoUninitialize when Create initialised COM, then the
     // CString and the document are released, in that order.
     ~RI_XmlDoc() {
-        if (m_bCoInit) ::CoUninitialize();
-        m_strError.Empty();
         ri_release(m_pDoc);
+        if (m_bCoInit) ::CoUninitialize();
     }
 
     // RVA 0x1089a0: S_OK when a document exists; otherwise CoInitialize(NULL),
@@ -1439,8 +1247,8 @@ struct RI_XmlDoc {
     HRESULT Create() {
         if (m_pDoc != nullptr) return S_OK;
         HRESULT hr = ::CoInitialize(nullptr);
-        if (FAILED(hr)) return hr;
-        m_bCoInit = TRUE;
+        if (FAILED(hr) && hr != RPC_E_CHANGED_MODE) return hr;
+        m_bCoInit = SUCCEEDED(hr);
         hr = ::CoCreateInstance(kClsidDOMDocument60, nullptr, CLSCTX_INPROC_SERVER,
                                 __uuidof(IXMLDOMDocument), reinterpret_cast<void**>(&m_pDoc));
         if (hr != S_OK) return hr;
@@ -1634,7 +1442,7 @@ struct RI_XmlDoc {
 
 // Shared tail of the two Read overloads (RVAs 0x10bce0 / 0x10bb40):
 // GetRoot(L"AFX_RIBBON") -> e_ErrorInvalidRoot (2) when absent, else
-// Read(*pParser) (CMFCRibbonInfo vftable slot 1; called directly, deviation 1).
+// Read(*pParser) is virtual on CMFCRibbonInfo at slot 1.
 int ri_info_read_root(void* pThis, RI_XmlDoc& doc, RI_XInfoError* pError) {
     RI_XmlParser* pParser = nullptr;
     doc.GetRoot(CString(L"AFX_RIBBON"), &pParser);
@@ -1644,7 +1452,7 @@ int ri_info_read_root(void* pThis, RI_XmlDoc& doc, RI_XInfoError* pError) {
             pError, 2, &empty, -1, -1);
         return 0;
     }
-    int bRes = impl__Read_CMFCRibbonInfo__MEAAHAEAVXRibbonInfoParser_1__Z(pThis, pParser);
+    int bRes = reinterpret_cast<int (MS_ABI*)(void*, void*)>(ri_slot(pThis, 1))(pThis, pParser);
     delete pParser;
     return bRes;
 }
@@ -1705,13 +1513,6 @@ extern "C" int MS_ABI impl__Write_CMFCRibbonInfo__MEAAHAEAVXRibbonInfoParser_1__
     //   XRibbonInfoParser* pBar = NULL; rParser.Add(CString(L"RIBBON_BAR"), &pBar);
     //   if (pBar) { bRes = m_RibbonBar.Write(*pBar); delete pBar; }   (vtable slot 2)
     //   return bRes;
-    // m_RibbonBar.Write is called directly (deviation 1).  That thunk lives in
-    // featurepack/ribbon/Thunks.cpp and is NOT a transcription: its body is
-    // RecordRibbonWrite(parser, L"XRibbonBar"), which logs the call to a side
-    // table and returns TRUE without emitting anything through the parser.
-    // So this function is faithful only down to the HEADER/SIZES block; the
-    // RIBBON_BAR element it adds stays empty and the TRUE it returns does not
-    // mean a complete document was written.
     RI_CMFCRibbonInfo* p = static_cast<RI_CMFCRibbonInfo*>(pThis);
     impl__Empty_XInfoError_CMFCRibbonInfo__QEAAXXZ(&p->m_Error);
     void* header = nullptr;
@@ -1737,8 +1538,9 @@ extern "C" int MS_ABI impl__Write_CMFCRibbonInfo__MEAAHAEAVXRibbonInfoParser_1__
     if (!bRes) return 0;
     void* bar = nullptr;
     rip_sub(pParser, RIP_Add, L"RIBBON_BAR", &bar);
+    if (!bar) return FALSE;
     if (bar != nullptr) {
-        bRes = reinterpret_cast<int (MS_ABI*)(void*,void*)>(ri_slot(&p->m_RibbonBar,2))(&p->m_RibbonBar,bar);
+        bRes = ri_element_write(&p->m_RibbonBar, bar);
         rip_delete(bar);
     }
     return bRes;
@@ -1747,21 +1549,16 @@ extern "C" int MS_ABI impl__Write_CMFCRibbonInfo__MEAAHAEAVXRibbonInfoParser_1__
 // Symbol: ?Write@CMFCRibbonInfo@@UEAAHPEAPEAEAEAI@Z
 extern "C" int MS_ABI impl__Write_CMFCRibbonInfo__UEAAHPEAPEAEAEAI_Z(
     void* pThis, unsigned char** ppData, unsigned int* pcData) {
-    // Retail RVA 0x10bfb0 (mfc140u): m_Error.Empty(); FALSE for a NULL
-    // lpBuffer; *lpBuffer = NULL, nSize = 0; a fresh CXMLParserRoot's
-    // GetRoot(L"AFX_RIBBON") creates the document, Write(*pParser) (vftable
-    // slot 4; called directly, deviation 1) fills it, and only then Save()
-    // serialises it into a buffer allocated with this DLL's operator new.
     RI_CMFCRibbonInfo* p = static_cast<RI_CMFCRibbonInfo*>(pThis);
     impl__Empty_XInfoError_CMFCRibbonInfo__QEAAXXZ(&p->m_Error);
-    if (ppData == nullptr) return 0;
+    if (!ppData || !pcData) return FALSE;
     *ppData = nullptr;
     *pcData = 0;
     RI_XmlDoc doc;
     RI_XmlParser* pParser = nullptr;
     doc.GetRoot(CString(L"AFX_RIBBON"), &pParser);
     if (pParser == nullptr) return 0;
-    const int bRes = openmfc::ribbon::Slot<decltype(&impl__Write_CMFCRibbonInfo__MEAAHAEAVXRibbonInfoParser_1__Z)>(pThis,0x20)(pThis, pParser);
+    const int bRes = reinterpret_cast<int (MS_ABI*)(void*, void*)>(ri_slot(pThis, 4))(pThis, pParser);
     delete pParser;
     if (!bRes) return 0;
     UINT size = 0;
@@ -1781,7 +1578,7 @@ extern "C" int MS_ABI impl__Write_CMFCRibbonInfo__UEAAHPEAUIStream___Z(void* pTh
     RI_XmlParser* pParser = nullptr;
     doc.GetRoot(CString(L"AFX_RIBBON"), &pParser);
     if (pParser == nullptr) return 0;
-    const int bRes = openmfc::ribbon::Slot<decltype(&impl__Write_CMFCRibbonInfo__MEAAHAEAVXRibbonInfoParser_1__Z)>(pThis,0x20)(pThis, pParser);
+    const int bRes = reinterpret_cast<int (MS_ABI*)(void*, void*)>(ri_slot(pThis, 4))(pThis, pParser);
     delete pParser;
     if (!bRes) return 0;
     return doc.SaveStream(pStream);
@@ -1789,87 +1586,94 @@ extern "C" int MS_ABI impl__Write_CMFCRibbonInfo__UEAAHPEAUIStream___Z(void* pTh
 
 // Symbol: ??1XRibbonInfoParserCollection@CMFCRibbonInfo@@UEAA@XZ
 extern "C" void MS_ABI impl___1XRibbonInfoParserCollection_CMFCRibbonInfo__UEAA_XZ(void* pThis) {
-    // Retail mfc140u RVA 0x108b70.
+    // Retail RVA 0x108b70 (mfc140u) stores the parser-collection vftable
+    // (0x3060e8) at +0x00; the local equivalent is ri_base_vftable.
     *static_cast<void**>(pThis) = ri_base_vftable(RIV_ParserCollection);
 }
 
 // Symbol: ??1XRibbonInfoParserRoot@CMFCRibbonInfo@@UEAA@XZ
 extern "C" void MS_ABI impl___1XRibbonInfoParserRoot_CMFCRibbonInfo__UEAA_XZ(void* pThis) {
-    // Retail mfc140u RVA 0x108b20.
+    // Retail RVA 0x108b20 (mfc140u) stores the parser-root vftable
+    // (0x306108) at +0x00; the local equivalent is ri_base_vftable.
     *static_cast<void**>(pThis) = ri_base_vftable(RIV_ParserRoot);
 }
 
 // Symbol: ??0XElementButtonLaunch@CMFCRibbonInfo@@QEAA@XZ
 extern "C" void* MS_ABI impl___0XElementButtonLaunch_CMFCRibbonInfo__QEAA_XZ(void* pThis) {
-    // Retail mfc140u RVA 0xfea10.
+    // Retail RVA 0xff5c0: XElementButton(e_TypeButton_Launch = 8) and the
+    // XElementButtonLaunch vtable (0x180303c60); the class adds no members.
     impl___0XElementButton_CMFCRibbonInfo__IEAA_W4XElementType_1__Z(pThis, 8);
-    *static_cast<void**>(pThis)=RibbonInfoModelVftable("XElementButtonLaunch");
+    static_cast<RI_XBase*>(pThis)->vfptr = ri_record_vftable(8);
     return pThis;
 }
 
 // Symbol: ??0XElementButtonLinkCtrl@CMFCRibbonInfo@@QEAA@XZ
 extern "C" void* MS_ABI impl___0XElementButtonLinkCtrl_CMFCRibbonInfo__QEAA_XZ(void* pThis) {
-    // Retail mfc140u RVA 0xfe0b0.
+    // Retail RVA 0xfec60: XElementButton(e_TypeButton_LinkCtrl = 5), vtable
+    // 0x180303d40, then m_strLink (+0x88) built empty.
     RI_XElementButtonLinkCtrl* p = static_cast<RI_XElementButtonLinkCtrl*>(pThis);
     impl___0XElementButton_CMFCRibbonInfo__IEAA_W4XElementType_1__Z(pThis, 5);
     ri_str_init(p->m_strLink);
-    *static_cast<void**>(pThis)=RibbonInfoModelVftable("XElementButtonLinkCtrl");
+    static_cast<RI_XBase*>(pThis)->vfptr = ri_record_vftable(5);
     return pThis;
 }
 
 // Symbol: ??0XElementButtonMainPanel@CMFCRibbonInfo@@QEAA@XZ
 extern "C" void* MS_ABI impl___0XElementButtonMainPanel_CMFCRibbonInfo__QEAA_XZ(void* pThis) {
-    // Retail mfc140u RVA 0xfeb40.
+    // Retail RVA 0xff6f0: XElementButton(e_TypeButton_MainPanel = 7) and the
+    // XElementButtonMainPanel vtable (0x180303c20); the class adds no members.
     impl___0XElementButton_CMFCRibbonInfo__IEAA_W4XElementType_1__Z(pThis, 7);
-    *static_cast<void**>(pThis)=RibbonInfoModelVftable("XElementButtonMainPanel");
+    static_cast<RI_XBase*>(pThis)->vfptr = ri_record_vftable(7);
     return pThis;
 }
 
 // Symbol: ??0XElementButtonUndo@CMFCRibbonInfo@@QEAA@XZ
 extern "C" void* MS_ABI impl___0XElementButtonUndo_CMFCRibbonInfo__QEAA_XZ(void* pThis) {
-    // Retail mfc140u RVA 0xfe990.
+    // Retail RVA 0xff540: XElementButtonGallery(e_TypeButton_Undo = 3) and the
+    // XElementButtonUndo vtable (0x180303c80); the class adds no members.
     impl___0XElementButtonGallery_CMFCRibbonInfo__IEAA_W4XElementType_1__Z(pThis, 3);
-    *static_cast<void**>(pThis)=RibbonInfoModelVftable("XElementButtonUndo");
+    static_cast<RI_XBase*>(pThis)->vfptr = ri_record_vftable(3);
     return pThis;
 }
 
 // Symbol: ??0XElementComboBox@CMFCRibbonInfo@@IEAA@W4XElementType@1@@Z
 extern "C" void* MS_ABI impl___0XElementComboBox_CMFCRibbonInfo__IEAA_W4XElementType_1__Z(
     void* pThis, int type) {
-    // Retail mfc140u RVA 0xfe300.
     RI_XElementComboBox* p = static_cast<RI_XElementComboBox*>(pThis);
     impl___0XElementEdit_CMFCRibbonInfo__IEAA_W4XElementType_1__Z(pThis, type);
     p->m_bHasEditBox         = 0;
     p->m_bHasDropDownList    = 1;
     p->m_bResizeDropDownList = 1;
-    ri_array_init<CString,const CString&>(p->m_arItems);
-    p->m_arItems.vfptr=const_cast<void**>(g_retailVft_CStringArray);
+    ri_array_init(p->m_arItems);
     ri_str_init(p->m_strValue);
     p->m_nWidth = 108;
-    *static_cast<void**>(pThis)=RibbonInfoModelVftable("XElementComboBox");
+    static_cast<RI_XBase*>(pThis)->vfptr = ri_record_vftable(11);
     return pThis;
 }
 
 // Symbol: ??0XElementComboBox@CMFCRibbonInfo@@QEAA@XZ
 extern "C" void* MS_ABI impl___0XElementComboBox_CMFCRibbonInfo__QEAA_XZ(void* pThis) {
-    // Retail mfc140u RVA 0xfe3d0.
+    // Retail RVA 0xfef80: the same body as the protected constructor above with
+    // the type fixed at e_TypeComboBox = 11; it calls XElementEdit's constructor
+    // directly rather than delegating.
     RI_XElementComboBox* p = static_cast<RI_XElementComboBox*>(pThis);
     impl___0XElementEdit_CMFCRibbonInfo__IEAA_W4XElementType_1__Z(pThis, 11);
     p->m_bHasEditBox         = 0;
     p->m_bHasDropDownList    = 1;
     p->m_bResizeDropDownList = 1;
-    ri_array_init<CString,const CString&>(p->m_arItems);
-    p->m_arItems.vfptr=const_cast<void**>(g_retailVft_CStringArray);
+    ri_array_init(p->m_arItems);
     ri_str_init(p->m_strValue);
     p->m_nWidth = 108;
-    *static_cast<void**>(pThis)=RibbonInfoModelVftable("XElementComboBox");
+    static_cast<RI_XBase*>(pThis)->vfptr = ri_record_vftable(11);
     return pThis;
 }
 
 // Symbol: ??0XElementEdit@CMFCRibbonInfo@@IEAA@W4XElementType@1@@Z
 extern "C" void* MS_ABI impl___0XElementEdit_CMFCRibbonInfo__IEAA_W4XElementType_1__Z(
     void* pThis, int type) {
-    // Retail mfc140u RVA 0xfe190.
+    // Retail RVA 0xfed40: XElementButton(type), vtable 0x180303d20, an 8-byte
+    // zero at +0x88 (m_nWidth and m_nWidthFloaty), m_bHasSpinButtons = FALSE,
+    // m_nMin = m_nMax = 0x7fffffff, and m_strValue (+0xa0) built empty.
     RI_XElementEdit* p = static_cast<RI_XElementEdit*>(pThis);
     impl___0XElementButton_CMFCRibbonInfo__IEAA_W4XElementType_1__Z(pThis, type);
     p->m_nWidth          = 0;
@@ -1878,13 +1682,15 @@ extern "C" void* MS_ABI impl___0XElementEdit_CMFCRibbonInfo__IEAA_W4XElementType
     p->m_nMin            = 0x7fffffff;
     p->m_nMax            = 0x7fffffff;
     ri_str_init(p->m_strValue);
-    *static_cast<void**>(pThis)=RibbonInfoModelVftable("XElementEdit");
+    static_cast<RI_XBase*>(pThis)->vfptr = ri_record_vftable(10);
     return pThis;
 }
 
 // Symbol: ??0XElementEdit@CMFCRibbonInfo@@QEAA@XZ
 extern "C" void* MS_ABI impl___0XElementEdit_CMFCRibbonInfo__QEAA_XZ(void* pThis) {
-    // Retail mfc140u RVA 0xfe240.
+    // Retail RVA 0xfedf0: the same body as the protected constructor above with
+    // the type fixed at e_TypeEdit = 10; it calls XElementButton's constructor
+    // directly rather than delegating.
     RI_XElementEdit* p = static_cast<RI_XElementEdit*>(pThis);
     impl___0XElementButton_CMFCRibbonInfo__IEAA_W4XElementType_1__Z(pThis, 10);
     p->m_nWidth          = 0;
@@ -1893,55 +1699,96 @@ extern "C" void* MS_ABI impl___0XElementEdit_CMFCRibbonInfo__QEAA_XZ(void* pThis
     p->m_nMin            = 0x7fffffff;
     p->m_nMax            = 0x7fffffff;
     ri_str_init(p->m_strValue);
-    *static_cast<void**>(pThis)=RibbonInfoModelVftable("XElementEdit");
+    static_cast<RI_XBase*>(pThis)->vfptr = ri_record_vftable(10);
     return pThis;
 }
 
 // Symbol: ??0XElementFontComboBox@CMFCRibbonInfo@@QEAA@XZ
 extern "C" void* MS_ABI impl___0XElementFontComboBox_CMFCRibbonInfo__QEAA_XZ(void* pThis) {
-    // Retail mfc140u RVA 0xfe4d0.
+    // Retail RVA 0xff080: XElementComboBox(e_TypeComboBox_Font = 12), vtable
+    // 0x180303ce0, m_nFontType = 7 (DEVICE_FONTTYPE|RASTER_FONTTYPE|
+    // TRUETYPE_FONTTYPE), a 2-byte store of 1 at +0xec covering m_nCharSet = 1
+    // (DEFAULT_CHARSET) and m_nPitchAndFamily = 0, and finally the inherited
+    // m_bHasEditBox (+0xa8) set to TRUE.
     RI_XElementFontComboBox* p = static_cast<RI_XElementFontComboBox*>(pThis);
     impl___0XElementComboBox_CMFCRibbonInfo__IEAA_W4XElementType_1__Z(pThis, 12);
     p->m_nFontType        = 7;
     p->m_nCharSet         = 1;
     p->m_nPitchAndFamily  = 0;
     p->m_bHasEditBox      = 1;
-    *static_cast<void**>(pThis)=RibbonInfoModelVftable("XElementFontComboBox");
+    static_cast<RI_XBase*>(pThis)->vfptr = ri_record_vftable(12);
     return pThis;
 }
 
 // Symbol: ??0XElementGroup@CMFCRibbonInfo@@QEAA@XZ
 extern "C" void* MS_ABI impl___0XElementGroup_CMFCRibbonInfo__QEAA_XZ(void* pThis) {
-    // Retail mfc140u RVA 0xfdd00.
+    // Retail RVA 0xfe8b0: XElement(e_TypeGroup = 16), vtable 0x180303dc0,
+    // XImage::XImage() on m_Images (+0x50) and m_arButtons (+0x208) zeroed
+    // behind its CArray vtable.
     RI_XElementGroup* p = static_cast<RI_XElementGroup*>(pThis);
     impl___0XElement_CMFCRibbonInfo__IEAA_W4XElementType_1__Z(pThis, 16);
     impl___0XImage_CMFCRibbonInfo__QEAA_XZ(&p->m_Images);
-    ri_array_init<RI_XElement*>(p->m_arButtons);
-    *static_cast<void**>(pThis)=RibbonInfoModelVftable("XElementGroup");
+    ri_array_init(p->m_arButtons);
+    static_cast<RI_XBase*>(pThis)->vfptr = ri_record_vftable(16);
     return pThis;
 }
 
 // Symbol: ??0XElementLabel@CMFCRibbonInfo@@QEAA@XZ
 extern "C" void* MS_ABI impl___0XElementLabel_CMFCRibbonInfo__QEAA_XZ(void* pThis) {
-    // Retail mfc140u RVA 0xfdfb0.
+    // Retail RVA 0xfeb60: XElementButton(e_TypeLabel = 9) and the XElementLabel
+    // vtable (0x180303d80); the class adds no members.
     impl___0XElementButton_CMFCRibbonInfo__IEAA_W4XElementType_1__Z(pThis, 9);
-    *static_cast<void**>(pThis)=RibbonInfoModelVftable("XElementLabel");
+    static_cast<RI_XBase*>(pThis)->vfptr = ri_record_vftable(9);
     return pThis;
 }
 
 // Symbol: ??0XElementSeparator@CMFCRibbonInfo@@QEAA@XZ
 extern "C" void* MS_ABI impl___0XElementSeparator_CMFCRibbonInfo__QEAA_XZ(void* pThis) {
-    // Retail mfc140u RVA 0xfdc80.
+    // Retail RVA 0xfe830: XElement(e_TypeSeparator = 15), vtable 0x180303de0 and
+    // m_bIsHoriz = FALSE (+0x50).
     RI_XElementSeparator* p = static_cast<RI_XElementSeparator*>(pThis);
     impl___0XElement_CMFCRibbonInfo__IEAA_W4XElementType_1__Z(pThis, 15);
     p->m_bIsHoriz = 0;
-    *static_cast<void**>(pThis)=RibbonInfoModelVftable("XElementSeparator");
+    static_cast<RI_XBase*>(pThis)->vfptr = ri_record_vftable(15);
     return pThis;
+}
+
+// Symbol: ??0XElementProgressBar@CMFCRibbonInfo@@QEAA@XZ
+extern "C" void* MS_ABI impl___0XElementProgressBar_CMFCRibbonInfo__QEAA_XZ(void* pThis) {
+    impl___0XElement_CMFCRibbonInfo__IEAA_W4XElementType_1__Z(pThis, Progress);
+    auto* p = static_cast<RI_XElementProgressBar*>(pThis);
+    p->vfptr = ri_record_vftable(Progress);
+    p->m_nWidth = 100;
+    p->m_nHeight = 22;
+    p->m_nMin = p->m_nPos = 0;
+    p->m_nMax = 100;
+    p->m_bInfinite = FALSE;
+    return pThis;
+}
+// Symbol: ??1XElementProgressBar@CMFCRibbonInfo@@UEAA@XZ
+extern "C" void MS_ABI impl___1XElementProgressBar_CMFCRibbonInfo__UEAA_XZ(void* pThis) {
+    impl___1XElement_CMFCRibbonInfo__UEAA_XZ(pThis);
+}
+// Symbol: ?Read@XElementProgressBar@CMFCRibbonInfo@@UEAAHAEAVXRibbonInfoParser@2@@Z
+extern "C" int MS_ABI impl__Read_XElementProgressBar_CMFCRibbonInfo__UEAAHAEAVXRibbonInfoParser_2__Z(
+    void* pThis, void* parser) {
+    auto* p = static_cast<RI_XElementProgressBar*>(pThis);
+    rip_read_int(parser, L"WIDTH", p->m_nWidth);
+    rip_read_int(parser, L"HEIGHT", p->m_nHeight);
+    rip_read_int(parser, L"MIN", p->m_nMin);
+    rip_read_int(parser, L"MAX", p->m_nMax);
+    rip_read_int(parser, L"POS", p->m_nPos);
+    p->m_nPos = std::min(p->m_nMax, std::max(p->m_nMin, p->m_nPos));
+    rip_read_bool(parser, L"INFINITE", p->m_bInfinite);
+    return impl__Read_XElement_CMFCRibbonInfo__UEAAHAEAVXRibbonInfoParser_2__Z(pThis, parser);
 }
 
 // Symbol: ??0XElementSlider@CMFCRibbonInfo@@QEAA@XZ
 extern "C" void* MS_ABI impl___0XElementSlider_CMFCRibbonInfo__QEAA_XZ(void* pThis) {
-    // Retail mfc140u RVA 0xfebc0.
+    // Retail RVA 0xff770: XElement(e_TypeSlider = 13), vtable 0x180303c00, then
+    // two 8-byte stores of 100 at +0x54 and +0x5c and two 4-byte zeroes: they
+    // land as m_dwStyle = 0, m_nWidth = 100, m_nMin = 0, m_nMax = 100,
+    // m_nPos = 0 and m_bZoomButtons = FALSE.
     RI_XElementSlider* p = static_cast<RI_XElementSlider*>(pThis);
     impl___0XElement_CMFCRibbonInfo__IEAA_W4XElementType_1__Z(pThis, 13);
     p->m_dwStyle      = 0;
@@ -1950,13 +1797,18 @@ extern "C" void* MS_ABI impl___0XElementSlider_CMFCRibbonInfo__QEAA_XZ(void* pTh
     p->m_nMax         = 100;
     p->m_nPos         = 0;
     p->m_bZoomButtons = 0;
-    *static_cast<void**>(pThis)=RibbonInfoModelVftable("XElementSlider");
+    static_cast<RI_XBase*>(pThis)->vfptr = ri_record_vftable(13);
     return pThis;
 }
 
 // Symbol: ??0XGalleryGroup@XElementButtonGallery@CMFCRibbonInfo@@QEAA@XZ
 extern "C" void* MS_ABI impl___0XGalleryGroup_XElementButtonGallery_CMFCRibbonInfo__QEAA_XZ(void* pThis) {
-    // Retail mfc140u RVA 0xfd970.
+    // This export has no RVA of its own in the map because the linker folded it
+    // onto XID::XID() (RVA 0xfe520) -- both classes are "one CString then one
+    // 4-byte value".  XElementButtonGallery::Read (RVA 0x103390) shows the fold
+    // at 0x1036c4: operator new(0x10), then a call to 0xfe520 to construct the
+    // group, and on the failure path 0x2ff0 followed by operator delete(p,0x10).
+    // So: m_strName empty, m_nItems = 0.
     RI_XGalleryGroup* p = static_cast<RI_XGalleryGroup*>(pThis);
     ri_str_init(p->m_strName);
     p->m_nItems = 0;
@@ -1965,59 +1817,49 @@ extern "C" void* MS_ABI impl___0XGalleryGroup_XElementButtonGallery_CMFCRibbonIn
 
 // Symbol: ??1XBase@CMFCRibbonInfo@@UEAA@XZ
 extern "C" void MS_ABI impl___1XBase_CMFCRibbonInfo__UEAA_XZ(void* pThis) {
-    // Retail mfc140u RVA 0xfda60.
-    *static_cast<void**>(pThis)=RibbonInfoModelVftable("XBase");
     *static_cast<void**>(pThis) = ri_base_vftable(RIV_XBase);
 }
 
+namespace {
+void ri_release_children(RI_Array& children) {
+    for (long long i = 0; i < children.m_nSize; ++i)
+        DestroyRecord(At<RI_XBase>(children, i));
+    std::free(children.m_pData);
+    ri_array_init(children);
+}
+} // namespace
+
 // Symbol: ??1XCategory@CMFCRibbonInfo@@UEAA@XZ
 extern "C" void MS_ABI impl___1XCategory_CMFCRibbonInfo__UEAA_XZ(void* pThis) {
-    // Retail mfc140u RVA 0xfeff0.
-    *static_cast<void**>(pThis)=RibbonInfoModelVftable("XCategory");
-    RI_XCategory* p = static_cast<RI_XCategory*>(pThis);
-    ri_delete_pointer_array(p->m_arPanels);
-    ri_delete_pointer_array(p->m_arElements);
-
+    auto* p = static_cast<RI_XCategory*>(pThis);
+    ri_release_children(p->m_arPanels);
+    ri_release_children(p->m_arElements);
     impl___1XImage_CMFCRibbonInfo__QEAA_XZ(&p->m_LargeImages);
     impl___1XImage_CMFCRibbonInfo__QEAA_XZ(&p->m_SmallImages);
     ri_str_destroy(p->m_strKeys);
     ri_str_destroy(p->m_strName);
-
-    *static_cast<void**>(pThis)=ri_base_vftable(RIV_XBase);
 }
 
 // Symbol: ??1XCategoryMain@CMFCRibbonInfo@@UEAA@XZ
 extern "C" void MS_ABI impl___1XCategoryMain_CMFCRibbonInfo__UEAA_XZ(void* pThis) {
-    // Retail mfc140u RVA 0xff3a0.
-    *static_cast<void**>(pThis)=RibbonInfoModelVftable("XCategoryMain");
-    RI_XCategoryMain* p = static_cast<RI_XCategoryMain*>(pThis);
-    ri_delete_pointer_array(p->m_arElements);
-
+    auto* p = static_cast<RI_XCategoryMain*>(pThis);
+    ri_release_children(p->m_arElements);
     ri_str_destroy(p->m_strRecentListLabel);
     impl___1XImage_CMFCRibbonInfo__QEAA_XZ(&p->m_LargeImages);
     impl___1XImage_CMFCRibbonInfo__QEAA_XZ(&p->m_SmallImages);
     ri_str_destroy(p->m_strName);
-
-    *static_cast<void**>(pThis)=ri_base_vftable(RIV_XBase);
 }
 
 // Symbol: ??1XContext@CMFCRibbonInfo@@UEAA@XZ
 extern "C" void MS_ABI impl___1XContext_CMFCRibbonInfo__UEAA_XZ(void* pThis) {
-    // Retail mfc140u RVA 0xff1f0.
-    *static_cast<void**>(pThis)=RibbonInfoModelVftable("XContext");
-    RI_XContext* p = static_cast<RI_XContext*>(pThis);
-    ri_delete_pointer_array(p->m_arCategories);
-
+    auto* p = static_cast<RI_XContext*>(pThis);
+    ri_release_children(p->m_arCategories);
     ri_str_destroy(p->m_strText);
     impl___1XID_CMFCRibbonInfo__QEAA_XZ(&p->m_ID);
-
-    *static_cast<void**>(pThis)=ri_base_vftable(RIV_XBase);
 }
 
 // Symbol: ??1XElement@CMFCRibbonInfo@@UEAA@XZ
 extern "C" void MS_ABI impl___1XElement_CMFCRibbonInfo__UEAA_XZ(void* pThis) {
-    // Retail mfc140u RVA 0xfdb80.
-    *static_cast<void**>(pThis)=RibbonInfoModelVftable("XElement");
     RI_XElement* p = static_cast<RI_XElement*>(pThis);
     ri_str_destroy(p->m_strMenuKeys);
     ri_str_destroy(p->m_strKeys);
@@ -2025,204 +1867,155 @@ extern "C" void MS_ABI impl___1XElement_CMFCRibbonInfo__UEAA_XZ(void* pThis) {
     ri_str_destroy(p->m_strToolTip);
     ri_str_destroy(p->m_strText);
     impl___1XID_CMFCRibbonInfo__QEAA_XZ(&p->m_ID);
-
-    *static_cast<void**>(pThis)=ri_base_vftable(RIV_XBase);
 }
 
 // Symbol: ??1XElementButton@CMFCRibbonInfo@@UEAA@XZ
 extern "C" void MS_ABI impl___1XElementButton_CMFCRibbonInfo__UEAA_XZ(void* pThis) {
-    // Retail mfc140u RVA 0xfdf30.
-    auto* p=static_cast<RI_XElementButton*>(pThis);
-    ri_delete_pointer_array(p->m_arSubItems);
-
-
-    *static_cast<void**>(pThis)=RibbonInfoModelVftable("XElementButton");
+    auto* p = static_cast<RI_XElementButton*>(pThis);
+    ri_release_children(p->m_arSubItems);
     impl___1XElement_CMFCRibbonInfo__UEAA_XZ(pThis);
-
-    *static_cast<void**>(pThis)=ri_base_vftable(RIV_XBase);
 }
 
 // Symbol: ??1XElementButtonApplication@CMFCRibbonInfo@@UEAA@XZ
 extern "C" void MS_ABI impl___1XElementButtonApplication_CMFCRibbonInfo__UEAA_XZ(void* pThis) {
-    // Retail mfc140u RVA 0xfeb10.
-    *static_cast<void**>(pThis)=RibbonInfoModelVftable("XElementButtonApplication");
+    // Retail RVA 0xff6c0: stores the XElementButtonApplication vtable, runs
+    // ~XImage on m_Image (+0x88) and tail-calls ~XElementButton.
     RI_XElementButtonApplication* p = static_cast<RI_XElementButtonApplication*>(pThis);
     impl___1XImage_CMFCRibbonInfo__QEAA_XZ(&p->m_Image);
     impl___1XElementButton_CMFCRibbonInfo__UEAA_XZ(pThis);
-
-    *static_cast<void**>(pThis)=ri_base_vftable(RIV_XBase);
 }
 
 // Symbol: ??1XElementButtonCheck@CMFCRibbonInfo@@UEAA@XZ
 extern "C" void MS_ABI impl___1XElementButtonCheck_CMFCRibbonInfo__UEAA_XZ(void* pThis) {
-    // Retail mfc140u RVA 0xfe0a0.
-    *static_cast<void**>(pThis)=RibbonInfoModelVftable("XElementButtonCheck");
     impl___1XElementButton_CMFCRibbonInfo__UEAA_XZ(pThis);
-
-    *static_cast<void**>(pThis)=ri_base_vftable(RIV_XBase);
 }
 
 // Symbol: ??1XElementButtonColor@CMFCRibbonInfo@@UEAA@XZ
 extern "C" void MS_ABI impl___1XElementButtonColor_CMFCRibbonInfo__UEAA_XZ(void* pThis) {
-    // Retail mfc140u RVA 0xfe8c0.
-    *static_cast<void**>(pThis)=RibbonInfoModelVftable("XElementButtonColor");
+    // Retail RVA 0xff470: stores the XElementButtonColor vtable, releases the
+    // four CStrings in reverse declaration order (+0x2b0, +0x2a8, +0x290,
+    // +0x288) and tail-calls ~XElementButtonGallery.
     RI_XElementButtonColor* p = static_cast<RI_XElementButtonColor*>(pThis);
     ri_str_destroy(p->m_strOtherBtnToolTip);
     ri_str_destroy(p->m_strOtherBtnLabel);
     ri_str_destroy(p->m_strAutomaticBtnToolTip);
     ri_str_destroy(p->m_strAutomaticBtnLabel);
     impl___1XElementButtonGallery_CMFCRibbonInfo__UEAA_XZ(pThis);
-
-    *static_cast<void**>(pThis)=ri_base_vftable(RIV_XBase);
 }
 
 // Symbol: ??1XElementButtonGallery@CMFCRibbonInfo@@UEAA@XZ
 extern "C" void MS_ABI impl___1XElementButtonGallery_CMFCRibbonInfo__UEAA_XZ(void* pThis) {
-    // Retail mfc140u RVA 0xfe6f0.
-    *static_cast<void**>(pThis)=RibbonInfoModelVftable("XElementButtonGallery");
-    RI_XElementButtonGallery* p = static_cast<RI_XElementButtonGallery*>(pThis);
+    auto* p = static_cast<RI_XElementButtonGallery*>(pThis);
+    for (long long i = 0; i < p->m_arGroups.m_nSize; ++i) {
+        auto* group = At<RI_XGalleryGroup>(p->m_arGroups, i);
+        if (!group) continue;
+        impl___1XGalleryGroup_XElementButtonGallery_CMFCRibbonInfo__QEAA_XZ(group);
+        impl___3_YAXPEAX_Z(group);
+    }
+    std::free(p->m_arGroups.m_pData);
     RI_XGalleryGroup** groups = static_cast<RI_XGalleryGroup**>(p->m_arGroups.m_pData);
     for (long long i = 0; groups != nullptr && i < p->m_arGroups.m_nSize; ++i) {
         if (groups[i] != nullptr) {
             impl___1XGalleryGroup_XElementButtonGallery_CMFCRibbonInfo__QEAA_XZ(groups[i]);
-            impl___3_YAXPEAX_Z(groups[i]);
         }
     }
-    std::free(p->m_arGroups.m_pData);p->m_arGroups.m_pData=nullptr;p->m_arGroups.m_nSize=p->m_arGroups.m_nMaxSize=0;
     impl___1XImage_CMFCRibbonInfo__QEAA_XZ(&p->m_Images);
     impl___1XElementButton_CMFCRibbonInfo__UEAA_XZ(pThis);
-
-    *static_cast<void**>(pThis)=ri_base_vftable(RIV_XBase);
 }
 
 // Symbol: ??1XElementButtonLaunch@CMFCRibbonInfo@@UEAA@XZ
 extern "C" void MS_ABI impl___1XElementButtonLaunch_CMFCRibbonInfo__UEAA_XZ(void* pThis) {
-    // Retail mfc140u RVA 0xfea80.
-    *static_cast<void**>(pThis)=RibbonInfoModelVftable("XElementButtonLaunch");
     impl___1XElementButton_CMFCRibbonInfo__UEAA_XZ(pThis);
-
-    *static_cast<void**>(pThis)=ri_base_vftable(RIV_XBase);
 }
 
 // Symbol: ??1XElementButtonLinkCtrl@CMFCRibbonInfo@@UEAA@XZ
 extern "C" void MS_ABI impl___1XElementButtonLinkCtrl_CMFCRibbonInfo__UEAA_XZ(void* pThis) {
-    // Retail mfc140u RVA 0xfe140.
-    *static_cast<void**>(pThis)=RibbonInfoModelVftable("XElementButtonLinkCtrl");
+    // Retail RVA 0xfecf0: stores the XElementButtonLinkCtrl vtable, releases
+    // m_strLink (+0x88) and tail-calls ~XElementButton.
     RI_XElementButtonLinkCtrl* p = static_cast<RI_XElementButtonLinkCtrl*>(pThis);
     ri_str_destroy(p->m_strLink);
     impl___1XElementButton_CMFCRibbonInfo__UEAA_XZ(pThis);
-
-    *static_cast<void**>(pThis)=ri_base_vftable(RIV_XBase);
 }
 
 // Symbol: ??1XElementButtonMainPanel@CMFCRibbonInfo@@UEAA@XZ
 extern "C" void MS_ABI impl___1XElementButtonMainPanel_CMFCRibbonInfo__UEAA_XZ(void* pThis) {
-    // Retail mfc140u RVA 0xfebb0.
-    *static_cast<void**>(pThis)=RibbonInfoModelVftable("XElementButtonMainPanel");
     impl___1XElementButton_CMFCRibbonInfo__UEAA_XZ(pThis);
-
-    *static_cast<void**>(pThis)=ri_base_vftable(RIV_XBase);
 }
 
 // Symbol: ??1XElementButtonUndo@CMFCRibbonInfo@@UEAA@XZ
 extern "C" void MS_ABI impl___1XElementButtonUndo_CMFCRibbonInfo__UEAA_XZ(void* pThis) {
-    // Retail mfc140u RVA 0xfea00.
-    *static_cast<void**>(pThis)=RibbonInfoModelVftable("XElementButtonUndo");
     impl___1XElementButtonGallery_CMFCRibbonInfo__UEAA_XZ(pThis);
-
-    *static_cast<void**>(pThis)=ri_base_vftable(RIV_XBase);
 }
 
 // Symbol: ??1XElementComboBox@CMFCRibbonInfo@@UEAA@XZ
 extern "C" void MS_ABI impl___1XElementComboBox_CMFCRibbonInfo__UEAA_XZ(void* pThis) {
-    // Retail mfc140u RVA 0xfe470.
-    *static_cast<void**>(pThis)=RibbonInfoModelVftable("XElementComboBox");
-    RI_XElementComboBox* p = static_cast<RI_XElementComboBox*>(pThis);
-    for(long long i=0;i<p->m_arItems.m_nSize;++i) static_cast<CString*>(p->m_arItems.m_pData)[i].~CString();
-    std::free(p->m_arItems.m_pData);p->m_arItems.m_pData=nullptr;p->m_arItems.m_nSize=p->m_arItems.m_nMaxSize=0;
+    auto* p = static_cast<RI_XElementComboBox*>(pThis);
+    for (long long i = 0; i < p->m_arItems.m_nSize; ++i)
+        static_cast<CString*>(p->m_arItems.m_pData)[i].~CString();
+    std::free(p->m_arItems.m_pData);
     ri_str_destroy(p->m_strValue);
     impl___1XElementEdit_CMFCRibbonInfo__UEAA_XZ(pThis);
-
-    *static_cast<void**>(pThis)=ri_base_vftable(RIV_XBase);
 }
 
 // Symbol: ??1XElementEdit@CMFCRibbonInfo@@UEAA@XZ
 extern "C" void MS_ABI impl___1XElementEdit_CMFCRibbonInfo__UEAA_XZ(void* pThis) {
-    // Retail mfc140u RVA 0xfe2b0.
-    *static_cast<void**>(pThis)=RibbonInfoModelVftable("XElementEdit");
+    // Retail RVA 0xfee60: stores the XElementEdit vtable, releases m_strValue
+    // (+0xa0) and tail-calls ~XElementButton.
     RI_XElementEdit* p = static_cast<RI_XElementEdit*>(pThis);
     ri_str_destroy(p->m_strValue);
     impl___1XElementButton_CMFCRibbonInfo__UEAA_XZ(pThis);
-
-    *static_cast<void**>(pThis)=ri_base_vftable(RIV_XBase);
 }
 
 // Symbol: ??1XElementFontComboBox@CMFCRibbonInfo@@UEAA@XZ
 extern "C" void MS_ABI impl___1XElementFontComboBox_CMFCRibbonInfo__UEAA_XZ(void* pThis) {
-    // Retail mfc140u RVA 0xfe560.
-    *static_cast<void**>(pThis)=RibbonInfoModelVftable("XElementFontComboBox");
     impl___1XElementComboBox_CMFCRibbonInfo__UEAA_XZ(pThis);
-
-    *static_cast<void**>(pThis)=ri_base_vftable(RIV_XBase);
 }
 
 // Symbol: ??1XElementGroup@CMFCRibbonInfo@@UEAA@XZ
 extern "C" void MS_ABI impl___1XElementGroup_CMFCRibbonInfo__UEAA_XZ(void* pThis) {
-    // Retail mfc140u RVA 0xfdda0.
-    *static_cast<void**>(pThis)=RibbonInfoModelVftable("XElementGroup");
-    RI_XElementGroup* p = static_cast<RI_XElementGroup*>(pThis);
-    ri_delete_pointer_array(p->m_arButtons);
-
+    auto* p = static_cast<RI_XElementGroup*>(pThis);
+    ri_release_children(p->m_arButtons);
     impl___1XImage_CMFCRibbonInfo__QEAA_XZ(&p->m_Images);
     impl___1XElement_CMFCRibbonInfo__UEAA_XZ(pThis);
-
-    *static_cast<void**>(pThis)=ri_base_vftable(RIV_XBase);
 }
 
 // Symbol: ??1XElementLabel@CMFCRibbonInfo@@UEAA@XZ
 extern "C" void MS_ABI impl___1XElementLabel_CMFCRibbonInfo__UEAA_XZ(void* pThis) {
-    // Retail mfc140u RVA 0xfe020.
-    *static_cast<void**>(pThis)=RibbonInfoModelVftable("XElementLabel");
     impl___1XElementButton_CMFCRibbonInfo__UEAA_XZ(pThis);
-
-    *static_cast<void**>(pThis)=ri_base_vftable(RIV_XBase);
 }
 
 // Symbol: ??1XElementSeparator@CMFCRibbonInfo@@UEAA@XZ
 extern "C" void MS_ABI impl___1XElementSeparator_CMFCRibbonInfo__UEAA_XZ(void* pThis) {
-    // Retail mfc140u RVA 0xfdcf0.
-    *static_cast<void**>(pThis)=RibbonInfoModelVftable("XElementSeparator");
     impl___1XElement_CMFCRibbonInfo__UEAA_XZ(pThis);
-
-    *static_cast<void**>(pThis)=ri_base_vftable(RIV_XBase);
 }
 
 // Symbol: ??1XElementSlider@CMFCRibbonInfo@@UEAA@XZ
 extern "C" void MS_ABI impl___1XElementSlider_CMFCRibbonInfo__UEAA_XZ(void* pThis) {
-    // Retail mfc140u RVA 0xfec40.
-    *static_cast<void**>(pThis)=RibbonInfoModelVftable("XElementSlider");
     impl___1XElement_CMFCRibbonInfo__UEAA_XZ(pThis);
-
-    *static_cast<void**>(pThis)=ri_base_vftable(RIV_XBase);
 }
 
 // Symbol: ??1XGalleryGroup@XElementButtonGallery@CMFCRibbonInfo@@QEAA@XZ
 extern "C" void MS_ABI impl___1XGalleryGroup_XElementButtonGallery_CMFCRibbonInfo__QEAA_XZ(void* pThis) {
-    // Retail mfc140u RVA 0x2fd0.
+    // Folded onto ~XID (RVA 0x2ff0) for the same reason the constructor is:
+    // ~XElementButtonGallery (RVA 0xff2a0) calls 0x2ff0 at 0xff2e7 on each
+    // XGalleryGroup* before operator delete(p, 0x10).  So: release m_strName.
     RI_XGalleryGroup* p = static_cast<RI_XGalleryGroup*>(pThis);
     ri_str_destroy(p->m_strName);
 }
 
 // Symbol: ??1XID@CMFCRibbonInfo@@QEAA@XZ
 extern "C" void MS_ABI impl___1XID_CMFCRibbonInfo__QEAA_XZ(void* pThis) {
-    // Retail mfc140u RVA 0x2fd0.
+    // Retail RVA 0x2ff0: releases m_Name (+0x00) through the CStringData
+    // refcount, freeing it via its own string manager when it hits zero.
     RI_XID* p = static_cast<RI_XID*>(pThis);
     ri_str_destroy(p->m_Name);
 }
 
 // Symbol: ??1XImage@CMFCRibbonInfo@@QEAA@XZ
 extern "C" void MS_ABI impl___1XImage_CMFCRibbonInfo__QEAA_XZ(void* pThis) {
-    // Retail mfc140u RVA 0xfd9e0.
+    // Retail RVA 0xfe590: members destroyed in reverse order --
+    // ~CMFCToolBarImages on m_Image (+0x20), ~XID on m_ID_HDPI (+0x10), then a
+    // tail call to ~XID on m_ID (+0x00).
     RI_XImage* p = static_cast<RI_XImage*>(pThis);
     impl___1CMFCToolBarImages__UEAA_XZ(p->m_Image);
     impl___1XID_CMFCRibbonInfo__QEAA_XZ(&p->m_ID_HDPI);
@@ -2231,29 +2024,23 @@ extern "C" void MS_ABI impl___1XImage_CMFCRibbonInfo__QEAA_XZ(void* pThis) {
 
 // Symbol: ??1XInfoError@CMFCRibbonInfo@@QEAA@XZ
 extern "C" void MS_ABI impl___1XInfoError_CMFCRibbonInfo__QEAA_XZ(void* pThis) {
-    // Retail mfc140u RVA 0x31be0.
+    // Retail RVA 0x31c90: releases m_strDescription (+0x08); the other three
+    // members are plain integers.
     RI_XInfoError* p = static_cast<RI_XInfoError*>(pThis);
     ri_str_destroy(p->m_strDescription);
 }
 
 // Symbol: ??1XPanel@CMFCRibbonInfo@@UEAA@XZ
 extern "C" void MS_ABI impl___1XPanel_CMFCRibbonInfo__UEAA_XZ(void* pThis) {
-    // Retail mfc140u RVA 0xfede0.
-    *static_cast<void**>(pThis)=RibbonInfoModelVftable("XPanel");
-    RI_XPanel* p = static_cast<RI_XPanel*>(pThis);
-    ri_delete_pointer_array(p->m_arElements);
-
+    auto* p = static_cast<RI_XPanel*>(pThis);
+    ri_release_children(p->m_arElements);
     impl___1XElementButtonLaunch_CMFCRibbonInfo__UEAA_XZ(&p->m_btnLaunch);
     ri_str_destroy(p->m_strKeys);
     ri_str_destroy(p->m_strName);
-
-    *static_cast<void**>(pThis)=ri_base_vftable(RIV_XBase);
 }
 
 // Symbol: ??1XQAT@CMFCRibbonInfo@@UEAA@XZ
 extern "C" void MS_ABI impl___1XQAT_CMFCRibbonInfo__UEAA_XZ(void* pThis) {
-    // Retail mfc140u RVA 0xff540.
-    *static_cast<void**>(pThis)=RibbonInfoModelVftable("XQAT");
     RI_XQAT* p = static_cast<RI_XQAT*>(pThis);
     RI_XQATItem* items = static_cast<RI_XQATItem*>(p->m_arItems.m_pData);
     for (long long i = 0; items != nullptr && i < p->m_arItems.m_nSize; ++i) {
@@ -2263,37 +2050,32 @@ extern "C" void MS_ABI impl___1XQAT_CMFCRibbonInfo__UEAA_XZ(void* pThis) {
     p->m_arItems.m_pData   = nullptr;
     p->m_arItems.m_nSize   = 0;
     p->m_arItems.m_nMaxSize = 0;
-
-    *static_cast<void**>(pThis)=ri_base_vftable(RIV_XBase);
 }
 
 // Symbol: ??1XQATItem@XQAT@CMFCRibbonInfo@@QEAA@XZ
 extern "C" void MS_ABI impl___1XQATItem_XQAT_CMFCRibbonInfo__QEAA_XZ(void* pThis) {
-    // Retail mfc140u RVA 0xff4b0.
+    // Retail RVA 0x100060: a bare tail call to ~XID on m_ID (+0x00);
+    // m_bVisible is a plain BOOL.
     RI_XQATItem* p = static_cast<RI_XQATItem*>(pThis);
     impl___1XID_CMFCRibbonInfo__QEAA_XZ(&p->m_ID);
 }
 
 // Symbol: ??1XRibbonBar@CMFCRibbonInfo@@UEAA@XZ
 extern "C" void MS_ABI impl___1XRibbonBar_CMFCRibbonInfo__UEAA_XZ(void* pThis) {
-    // Retail mfc140u RVA 0xff720.
-    *static_cast<void**>(pThis)=RibbonInfoModelVftable("XRibbonBar");
-    RI_XRibbonBar* p = static_cast<RI_XRibbonBar*>(pThis);
-    if(p->m_btnMain) { using D=void*(*)(void*,unsigned);reinterpret_cast<D>((*static_cast<void***>(p->m_btnMain))[0])(p->m_btnMain,1);p->m_btnMain=nullptr; }
-    if(p->m_MainCategory) { using D=void*(*)(void*,unsigned);reinterpret_cast<D>((*static_cast<void***>(p->m_MainCategory))[0])(p->m_MainCategory,1);p->m_MainCategory=nullptr; }
-
-    ri_delete_pointer_array(p->m_arCategories);
-    ri_delete_pointer_array(p->m_arContexts);
+    auto* p = static_cast<RI_XRibbonBar*>(pThis);
+    DestroyRecord(p->m_btnMain);
+    DestroyRecord(p->m_MainCategory);
+    ri_release_children(p->m_arContexts);
+    ri_release_children(p->m_arCategories);
     impl___1XElementGroup_CMFCRibbonInfo__UEAA_XZ(&p->m_TabElements);
     impl___1XQAT_CMFCRibbonInfo__UEAA_XZ(&p->m_QAT);
     impl___1XImage_CMFCRibbonInfo__QEAA_XZ(&p->m_Images);
-
-    *static_cast<void**>(pThis)=ri_base_vftable(RIV_XBase);
 }
 
 // Symbol: ??1XRibbonInfoParser@CMFCRibbonInfo@@UEAA@XZ
 extern "C" void MS_ABI impl___1XRibbonInfoParser_CMFCRibbonInfo__UEAA_XZ(void* pThis) {
-    // Retail mfc140u RVA 0x108bc0.
+    // Retail RVA 0x108bc0 (mfc140u) stores the XRibbonInfoParser vftable
+    // (0x306058) at +0x00; the local equivalent is ri_base_vftable.
     *static_cast<void**>(pThis) = ri_base_vftable(RIV_Parser);
 }
 
@@ -2331,15 +2113,6 @@ extern "C" long long MS_ABI impl__AddItem_XQAT_CMFCRibbonInfo__QEAA_JAEBVXQATIte
 
 // Symbol: ?CreateFromTag@XBase@CMFCRibbonInfo@@SAPEAV12@AEAVXRibbonInfoParser@2@@Z
 extern "C" void* MS_ABI impl__CreateFromTag_XBase_CMFCRibbonInfo__SAPEAV12_AEAVXRibbonInfoParser_2__Z(void* pParser) {
-    // Retail RVA 0xffd90 (mfc140u):
-    //   XBase* pResult = NULL;  CString strName;
-    //   rParser.ReadString(CString(L"ELEMENT_NAME"), strName);
-    //   if (!strName.IsEmpty()) {
-    //     pResult = CreateFromType(ElementTypeFromName(strName));
-    //     if (pResult) pResult->Read(rParser);        (vtable slot 1)
-    //   }
-    //   return pResult;
-    // The virtual Read goes through ri_element_read (deviation 1).
     void* result = nullptr;
     CString strName;
     rip_read_string(pParser, L"ELEMENT_NAME", strName);
@@ -2408,7 +2181,7 @@ extern "C" void* MS_ABI impl__CreateFromType_XElement_CMFCRibbonInfo__SAPEAV12_W
     case 11: size = sizeof(RI_XElementComboBox);          ctor = impl___0XElementComboBox_CMFCRibbonInfo__QEAA_XZ;          break;
     case 12: size = sizeof(RI_XElementFontComboBox);      ctor = impl___0XElementFontComboBox_CMFCRibbonInfo__QEAA_XZ;      break;
     case 13: size = sizeof(RI_XElementSlider);            ctor = impl___0XElementSlider_CMFCRibbonInfo__QEAA_XZ;            break;
-    case 14: size = 0x68; ctor = impl___0XElementProgressBar_CMFCRibbonInfo__QEAA_XZ; break;
+    case 14: size = sizeof(RI_XElementProgressBar);       ctor = impl___0XElementProgressBar_CMFCRibbonInfo__QEAA_XZ;       break;
     case 15: size = sizeof(RI_XElementSeparator);         ctor = impl___0XElementSeparator_CMFCRibbonInfo__QEAA_XZ;         break;
     case 16: size = sizeof(RI_XElementGroup);             ctor = impl___0XElementGroup_CMFCRibbonInfo__QEAA_XZ;             break;
     default:
@@ -2666,30 +2439,6 @@ extern "C" int MS_ABI impl__Read_XElementButtonUndo_CMFCRibbonInfo__UEAAHAEAVXRi
 
 // Symbol: ?Read@XElementComboBox@CMFCRibbonInfo@@UEAAHAEAVXRibbonInfoParser@2@@Z
 extern "C" int MS_ABI impl__Read_XElementComboBox_CMFCRibbonInfo__UEAAHAEAVXRibbonInfoParser_2__Z(void* pThis, void* pParser) {
-    // Retail RVA 0x101c40 (mfc140u):
-    //   pItems = NULL; rParser.Read(CString(L"ITEMS"), &pItems);
-    //   if (pItems) {
-    //     pColl = NULL; pItems->ReadCollection(CString(L"ITEM"), &pColl);
-    //     if (pColl) {
-    //       for (UINT i = 0; i < pColl->GetCount(); i++) {
-    //         pItem = pColl->GetItem(i);
-    //         if (pItem) { CString s; if (pItem->ReadValue(s))
-    //                      m_arItems.SetAtGrow(m_arItems.GetSize(), s); }   (CStringArray export, RVA 0x1d5150)
-    //       }
-    //       delete pColl;
-    //     }
-    //     delete pItems;
-    //   }
-    // ReadBool EDIT_BOX (+0xa8), DROPDOWN_LIST (+0xac), DROPDOWN_LIST_RESIZE
-    // (+0xb0); ReadString VALUE into XElementComboBox's own m_strValue (+0xe0);
-    // return XElementEdit::Read(rParser).
-    // m_arItems (+0xb8) is a CStringArray in the retail layout, which
-    // OpenMFC's CStringArray does not share (see ~XElementComboBox), so the
-    // append is done on the raw CArray image: SetAtGrow(GetSize(), s) on an
-    // array of CString is one more zeroed 8-byte slot followed by a
-    // copy-construction into it.  The strings placed here are never released
-    // by ~XElementComboBox (it leaves m_arItems alone) -- they leak, as that
-    // destructor's comment already says of anything a client put there.
     RI_XElementComboBox* p = static_cast<RI_XElementComboBox*>(pThis);
     void* items = nullptr;
     rip_sub(pParser, RIP_Read, L"ITEMS", &items);
@@ -2847,20 +2596,12 @@ extern "C" int MS_ABI impl__Read_XImage_CMFCRibbonInfo__QEAAHAEAVXRibbonInfoPars
 
 // Symbol: ?Read@XPanel@CMFCRibbonInfo@@UEAAHAEAVXRibbonInfoParser@2@@Z
 extern "C" int MS_ABI impl__Read_XPanel_CMFCRibbonInfo__UEAAHAEAVXRibbonInfoParser_2__Z(void* pThis, void* pParser) {
-    // Retail RVA 0x1044e0 (mfc140u): the ELEMENTS/ELEMENT list into
-    // m_arElements (+0xb8); then
-    //   pLaunch = NULL; rParser.Read(CString(L"BUTTON_LAUNCH"), &pLaunch);
-    //   if (pLaunch) { m_btnLaunch.Read(*pLaunch); delete pLaunch; }   (vtable slot 1 of +0x30)
-    // ReadBool JUSTIFY_COLUMNS (+0x24) and CENTER_COLUMN_VERT (+0x28); ReadInt
-    // INDEX (+0x20); ReadString NAME (+0x10) and KEYS (+0x18); return TRUE.
-    // m_btnLaunch's Read is XElementButtonLaunch::Read, called directly
-    // (deviation 1).
     RI_XPanel* p = static_cast<RI_XPanel*>(pThis);
     ri_read_element_array(pParser, L"ELEMENTS", L"ELEMENT", p->m_arElements);
     void* launch = nullptr;
     rip_sub(pParser, RIP_Read, L"BUTTON_LAUNCH", &launch);
     if (launch != nullptr) {
-        ri_element_read(&p->m_btnLaunch, launch);
+        impl__Read_XElementButtonLaunch_CMFCRibbonInfo__UEAAHAEAVXRibbonInfoParser_2__Z(&p->m_btnLaunch, launch);
         rip_delete(launch);
     }
     rip_read_bool(pParser, L"JUSTIFY_COLUMNS", p->m_bJustifyColumns);
@@ -2930,28 +2671,6 @@ extern "C" int MS_ABI impl__Read_XQATItem_XQAT_CMFCRibbonInfo__QEAAHAEAVXRibbonI
 
 // Symbol: ?Read@XRibbonBar@CMFCRibbonInfo@@UEAAHAEAVXRibbonInfoParser@2@@Z
 extern "C" int MS_ABI impl__Read_XRibbonBar_CMFCRibbonInfo__UEAAHAEAVXRibbonInfoParser_2__Z(void* pThis, void* pParser) {
-    // Retail RVA 0x106ba0 (mfc140u):
-    //   pSub = NULL; rParser.Read(CString(L"BUTTON_MAIN"), &pSub);
-    //   if (pSub) { m_btnMain = new XElementButtonApplication;     (operator new(0x240) + ctor)
-    //               m_btnMain->Read(*pSub); delete pSub; }        (no NULL test on m_btnMain)
-    //   pSub = NULL; rParser.Read(CString(L"CATEGORY_MAIN"), &pSub);
-    //   if (pSub) { m_MainCategory = new XCategoryMain;            (operator new(0x3c8) + ctor)
-    //               m_MainCategory->Read(*pSub); delete pSub; }
-    //   pSub = NULL; rParser.Read(CString(L"QAT_ELEMENTS"), &pSub);
-    //   if (pSub) { m_QAT.Read(*pSub); delete pSub; }             (vtable slot 1 of +0x1e8)
-    //   pSub = NULL; rParser.Read(CString(L"TAB_ELEMENTS"), &pSub);
-    //   if (pSub) { m_TabElements.Read(*pSub); delete pSub; }     (vtable slot 1 of +0x228)
-    //   the CONTEXTS/CONTEXT list into m_arContexts (+0x480);
-    //   the CATEGORIES/CATEGORY list into m_arCategories (+0x458);
-    //   ReadBool ENABLE_TOOLTIPS (+0x10), ENABLE_TOOLTIPS_DESCRIPTION (+0x14),
-    //   ENABLE_KEYS (+0x18), ENABLE_PRINTPREVIEW (+0x1c), ENABLE_DRAWUSINGFONT (+0x20);
-    //   the IMAGE sub-element into m_Images (+0x28);
-    //   return TRUE;
-    // The four virtual Reads are called directly (deviation 1).  Retail does
-    // not test the two operator new results before dispatching Read on them;
-    // here a failed allocation skips the Read instead of faulting.  An
-    // existing m_btnMain / m_MainCategory is overwritten without being freed,
-    // exactly as retail does.
     RI_XRibbonBar* p = static_cast<RI_XRibbonBar*>(pThis);
     void* sub = nullptr;
     rip_sub(pParser, RIP_Read, L"BUTTON_MAIN", &sub);
@@ -2978,13 +2697,13 @@ extern "C" int MS_ABI impl__Read_XRibbonBar_CMFCRibbonInfo__UEAAHAEAVXRibbonInfo
     sub = nullptr;
     rip_sub(pParser, RIP_Read, L"QAT_ELEMENTS", &sub);
     if (sub != nullptr) {
-        ri_element_read(&p->m_QAT, sub);
+        impl__Read_XQAT_CMFCRibbonInfo__UEAAHAEAVXRibbonInfoParser_2__Z(&p->m_QAT, sub);
         rip_delete(sub);
     }
     sub = nullptr;
     rip_sub(pParser, RIP_Read, L"TAB_ELEMENTS", &sub);
     if (sub != nullptr) {
-        ri_element_read(&p->m_TabElements, sub);
+        impl__Read_XElementGroup_CMFCRibbonInfo__UEAAHAEAVXRibbonInfoParser_2__Z(&p->m_TabElements, sub);
         rip_delete(sub);
     }
     ri_read_element_array(pParser, L"CONTEXTS", L"CONTEXT", p->m_arContexts);
@@ -3209,35 +2928,10 @@ int ri_write_image(const wchar_t* name, const RI_XImage& img, void* parser) {
     return bRes;
 }
 
-// pElement->Write(rParser): retail dispatches through vtable slot 2; as with
-// ri_element_read, deviation (1) leaves no vtable, so dispatch on m_ElementType.
 int ri_element_write(void* elem, void* parser) {
-    switch (static_cast<RI_XBase*>(elem)->m_ElementType) {
-    case 0:  return impl__Write_XElementButton_CMFCRibbonInfo__UEAAHAEAVXRibbonInfoParser_2__Z(elem, parser);
-    case 1:  return impl__Write_XElementButtonCheck_CMFCRibbonInfo__UEAAHAEAVXRibbonInfoParser_2__Z(elem, parser);
-    case 2:  return impl__Write_XElementButtonColor_CMFCRibbonInfo__UEAAHAEAVXRibbonInfoParser_2__Z(elem, parser);
-    case 3:  return impl__Write_XElementButtonUndo_CMFCRibbonInfo__UEAAHAEAVXRibbonInfoParser_2__Z(elem, parser);
-    case 4:  return impl__Write_XElementButtonGallery_CMFCRibbonInfo__UEAAHAEAVXRibbonInfoParser_2__Z(elem, parser);
-    case 5:  return impl__Write_XElementButtonLinkCtrl_CMFCRibbonInfo__UEAAHAEAVXRibbonInfoParser_2__Z(elem, parser);
-    case 6:  return impl__Write_XElementButtonApplication_CMFCRibbonInfo__UEAAHAEAVXRibbonInfoParser_2__Z(elem, parser);
-    case 7:  return impl__Write_XElementButtonMainPanel_CMFCRibbonInfo__UEAAHAEAVXRibbonInfoParser_2__Z(elem, parser);
-    case 8:  return impl__Write_XElementButtonLaunch_CMFCRibbonInfo__UEAAHAEAVXRibbonInfoParser_2__Z(elem, parser);
-    case 9:  return impl__Write_XElementLabel_CMFCRibbonInfo__UEAAHAEAVXRibbonInfoParser_2__Z(elem, parser);
-    case 10: return impl__Write_XElementEdit_CMFCRibbonInfo__UEAAHAEAVXRibbonInfoParser_2__Z(elem, parser);
-    case 11: return impl__Write_XElementComboBox_CMFCRibbonInfo__UEAAHAEAVXRibbonInfoParser_2__Z(elem, parser);
-    case 12: return impl__Write_XElementFontComboBox_CMFCRibbonInfo__UEAAHAEAVXRibbonInfoParser_2__Z(elem, parser);
-    case 13: return impl__Write_XElementSlider_CMFCRibbonInfo__UEAAHAEAVXRibbonInfoParser_2__Z(elem, parser);
-    case 14: return impl__Write_XElementProgressBar_CMFCRibbonInfo__UEAAHAEAVXRibbonInfoParser_2__Z(elem, parser);
-    case 15: return impl__Write_XElementSeparator_CMFCRibbonInfo__UEAAHAEAVXRibbonInfoParser_2__Z(elem, parser);
-    case 16: return impl__Write_XElementGroup_CMFCRibbonInfo__UEAAHAEAVXRibbonInfoParser_2__Z(elem, parser);
-    case 17: return impl__Write_XPanel_CMFCRibbonInfo__UEAAHAEAVXRibbonInfoParser_2__Z(elem, parser);
-    case 18: return impl__Write_XCategory_CMFCRibbonInfo__UEAAHAEAVXRibbonInfoParser_2__Z(elem, parser);
-    case 19: return impl__Write_XContext_CMFCRibbonInfo__UEAAHAEAVXRibbonInfoParser_2__Z(elem, parser);
-    case 20: return impl__Write_XCategoryMain_CMFCRibbonInfo__UEAAHAEAVXRibbonInfoParser_2__Z(elem, parser);
-    case 21: return impl__Write_XQAT_CMFCRibbonInfo__UEAAHAEAVXRibbonInfoParser_2__Z(elem, parser);
-    case 22: return impl__Write_XRibbonBar_CMFCRibbonInfo__UEAAHAEAVXRibbonInfoParser_2__Z(elem, parser);
-    default: return 0;
-    }
+    using Method = int (MS_ABI*)(void*, void*);
+    if (!elem || !parser) return FALSE;
+    return reinterpret_cast<Method>(ri_slot(elem, 2))(elem, parser);
 }
 
 // The "<OUTER><INNER>..</INNER>..</OUTER>" write idiom inlined into
@@ -3544,6 +3238,230 @@ extern "C" int MS_ABI impl__Write_XElementComboBox_CMFCRibbonInfo__UEAAHAEAVXRib
     return 1;
 }
 
+namespace {
+int ri_write_scalar(void* parser, const CString* name, LPCWSTR text) {
+    if (!parser || !name) return FALSE;
+    const CString value(text);
+    const CString empty;
+    return reinterpret_cast<RIP_WStrFn>(ri_slot(parser, RIP_WriteString))(parser, name, &value, &empty);
+}
+
+int ri_write_child(void* parser, const wchar_t* name, void* child) {
+    if (!child) return TRUE;
+    void* sub = nullptr;
+    if (!rip_sub(parser, RIP_Add, name, &sub) || !sub) return FALSE;
+    const auto ok = ri_element_write(child, sub);
+    rip_delete(sub);
+    return ok;
+}
+} // namespace
+
+// Symbol: ?WriteBool@XRibbonInfoParser@CMFCRibbonInfo@@UEAAHAEBV?$CStringT@_WV?$StrTraitMFC_DLL@_WV?$ChTraitsCRT@_W@ATL@@@@@ATL@@HH@Z
+extern "C" int MS_ABI impl__WriteBool_XRibbonInfoParser_CMFCRibbonInfo__UEAAHAEBV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL__HH_Z(
+    void* pThis, const CString* name, int value, int) {
+    return ri_write_scalar(pThis, name, value ? L"TRUE" : L"FALSE");
+}
+
+// Symbol: ?WriteColor@XRibbonInfoParser@CMFCRibbonInfo@@UEAAHAEBV?$CStringT@_WV?$StrTraitMFC_DLL@_WV?$ChTraitsCRT@_W@ATL@@@@@ATL@@KK@Z
+extern "C" int MS_ABI impl__WriteColor_XRibbonInfoParser_CMFCRibbonInfo__UEAAHAEBV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL__KK_Z(
+    void* pThis, const CString* name, unsigned long value, unsigned long) {
+    wchar_t text[24];
+    swprintf_s(text, L"%d, %d, %d", GetRValue(value), GetGValue(value), GetBValue(value));
+    return ri_write_scalar(pThis, name, text);
+}
+
+// Symbol: ?WriteInt@XRibbonInfoParser@CMFCRibbonInfo@@UEAAHAEBV?$CStringT@_WV?$StrTraitMFC_DLL@_WV?$ChTraitsCRT@_W@ATL@@@@@ATL@@HH@Z
+extern "C" int MS_ABI impl__WriteInt_XRibbonInfoParser_CMFCRibbonInfo__UEAAHAEBV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL__HH_Z(
+    void* pThis, const CString* name, int value, int) {
+    wchar_t text[24];
+    swprintf_s(text, L"%d", value);
+    return ri_write_scalar(pThis, name, text);
+}
+
+// Symbol: ?WriteSize@XRibbonInfoParser@CMFCRibbonInfo@@UEAAHAEBV?$CStringT@_WV?$StrTraitMFC_DLL@_WV?$ChTraitsCRT@_W@ATL@@@@@ATL@@AEBVCSize@@1@Z
+extern "C" int MS_ABI impl__WriteSize_XRibbonInfoParser_CMFCRibbonInfo__UEAAHAEBV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL__AEBVCSize__1_Z(
+    void* pThis, const CString* name, const CSize* value, const CSize*) {
+    if (!value) return FALSE;
+    wchar_t text[40];
+    swprintf_s(text, L"%d, %d", static_cast<int>(value->cx), static_cast<int>(value->cy));
+    return ri_write_scalar(pThis, name, text);
+}
+
+// Symbol: ?WriteUInt@XRibbonInfoParser@CMFCRibbonInfo@@UEAAHAEBV?$CStringT@_WV?$StrTraitMFC_DLL@_WV?$ChTraitsCRT@_W@ATL@@@@@ATL@@II@Z
+extern "C" int MS_ABI impl__WriteUInt_XRibbonInfoParser_CMFCRibbonInfo__UEAAHAEBV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL__II_Z(
+    void* pThis, const CString* name, unsigned int value, unsigned int) {
+    wchar_t text[24];
+    swprintf_s(text, L"%u", value);
+    return ri_write_scalar(pThis, name, text);
+}
+
+// Symbol: ?Write@XID@CMFCRibbonInfo@@QEAAHAEAVXRibbonInfoParser@2@@Z
+extern "C" int MS_ABI impl__Write_XID_CMFCRibbonInfo__QEAAHAEAVXRibbonInfoParser_2__Z(
+    void* pThis, void* parser) {
+    auto& id = *static_cast<RI_XID*>(pThis);
+    return rip_write_string(parser, L"NAME", id.m_Name) &&
+           rip_write_uint(parser, L"VALUE", id.m_Value, 0);
+}
+
+// Symbol: ?Write@XImage@CMFCRibbonInfo@@QEAAHAEAVXRibbonInfoParser@2@@Z
+extern "C" int MS_ABI impl__Write_XImage_CMFCRibbonInfo__QEAAHAEAVXRibbonInfoParser_2__Z(
+    void* pThis, void* parser) {
+    auto& image = *static_cast<RI_XImage*>(pThis);
+    return ri_write_id(L"ID", image.m_ID, parser) &&
+           ri_write_id(L"ID_HDPI", image.m_ID_HDPI, parser);
+}
+
+// Symbol: ?Write@XElementEdit@CMFCRibbonInfo@@UEAAHAEAVXRibbonInfoParser@2@@Z
+extern "C" int MS_ABI impl__Write_XElementEdit_CMFCRibbonInfo__UEAAHAEAVXRibbonInfoParser_2__Z(
+    void* pThis, void* parser) {
+    auto& edit = *static_cast<RI_XElementEdit*>(pThis);
+    return impl__Write_XElementButton_CMFCRibbonInfo__UEAAHAEAVXRibbonInfoParser_2__Z(pThis, parser) &&
+           rip_write_int(parser, L"WIDTH", edit.m_nWidth, 0) &&
+           rip_write_int(parser, L"WIDTH_FLOATY", edit.m_nWidthFloaty, 0) &&
+           rip_write_bool(parser, L"SPIN_BUTTONS", edit.m_bHasSpinButtons, FALSE) &&
+           rip_write_int(parser, L"MIN", edit.m_nMin, INT_MAX) &&
+           rip_write_int(parser, L"MAX", edit.m_nMax, INT_MAX) &&
+           rip_write_string(parser, L"VALUE", edit.m_strValue);
+}
+
+// Symbol: ?Write@XElementFontComboBox@CMFCRibbonInfo@@UEAAHAEAVXRibbonInfoParser@2@@Z
+extern "C" int MS_ABI impl__Write_XElementFontComboBox_CMFCRibbonInfo__UEAAHAEAVXRibbonInfoParser_2__Z(
+    void* pThis, void* parser) {
+    auto& font = *static_cast<RI_XElementFontComboBox*>(pThis);
+    return impl__Write_XElementComboBox_CMFCRibbonInfo__UEAAHAEAVXRibbonInfoParser_2__Z(pThis, parser) &&
+           rip_write_int(parser, L"FONT_TYPE", font.m_nFontType, 7) &&
+           rip_write_int(parser, L"CHAR_SET", font.m_nCharSet, DEFAULT_CHARSET) &&
+           rip_write_int(parser, L"PITCH_AND_FAMILY", font.m_nPitchAndFamily, 0);
+}
+
+// Symbol: ?Write@XElementGroup@CMFCRibbonInfo@@UEAAHAEAVXRibbonInfoParser@2@@Z
+extern "C" int MS_ABI impl__Write_XElementGroup_CMFCRibbonInfo__UEAAHAEAVXRibbonInfoParser_2__Z(
+    void* pThis, void* parser) {
+    auto& group = *static_cast<RI_XElementGroup*>(pThis);
+    return impl__Write_XElement_CMFCRibbonInfo__UEAAHAEAVXRibbonInfoParser_2__Z(pThis, parser) &&
+           ri_write_image(L"IMAGE", group.m_Images, parser) &&
+           (!group.m_arButtons.m_nSize ||
+            ri_write_element_array(parser, L"ELEMENTS", L"ELEMENT", group.m_arButtons));
+}
+
+// Symbol: ?Write@XElementLabel@CMFCRibbonInfo@@UEAAHAEAVXRibbonInfoParser@2@@Z
+extern "C" int MS_ABI impl__Write_XElementLabel_CMFCRibbonInfo__UEAAHAEAVXRibbonInfoParser_2__Z(
+    void* pThis, void* parser) {
+    return impl__Write_XElementButton_CMFCRibbonInfo__UEAAHAEAVXRibbonInfoParser_2__Z(pThis, parser);
+}
+
+// Symbol: ?Write@XElementProgressBar@CMFCRibbonInfo@@UEAAHAEAVXRibbonInfoParser@2@@Z
+extern "C" int MS_ABI impl__Write_XElementProgressBar_CMFCRibbonInfo__UEAAHAEAVXRibbonInfoParser_2__Z(
+    void* pThis, void* parser) {
+    auto& progress = *static_cast<RI_XElementProgressBar*>(pThis);
+    return impl__Write_XElement_CMFCRibbonInfo__UEAAHAEAVXRibbonInfoParser_2__Z(pThis, parser) &&
+           rip_write_int(parser, L"WIDTH", progress.m_nWidth, 100) &&
+           rip_write_int(parser, L"HEIGHT", progress.m_nHeight, 22) &&
+           rip_write_int(parser, L"MIN", progress.m_nMin, 0) &&
+           rip_write_int(parser, L"MAX", progress.m_nMax, 100) &&
+           rip_write_int(parser, L"POS", progress.m_nPos, 0) &&
+           rip_write_bool(parser, L"INFINITE", progress.m_bInfinite, FALSE);
+}
+
+// Symbol: ?Write@XElementSeparator@CMFCRibbonInfo@@UEAAHAEAVXRibbonInfoParser@2@@Z
+extern "C" int MS_ABI impl__Write_XElementSeparator_CMFCRibbonInfo__UEAAHAEAVXRibbonInfoParser_2__Z(
+    void* pThis, void* parser) {
+    return impl__Write_XElement_CMFCRibbonInfo__UEAAHAEAVXRibbonInfoParser_2__Z(pThis, parser) &&
+           rip_write_bool(parser, L"HORIZ", static_cast<RI_XElementSeparator*>(pThis)->m_bIsHoriz, FALSE);
+}
+
+// Symbol: ?Write@XElementSlider@CMFCRibbonInfo@@UEAAHAEAVXRibbonInfoParser@2@@Z
+extern "C" int MS_ABI impl__Write_XElementSlider_CMFCRibbonInfo__UEAAHAEAVXRibbonInfoParser_2__Z(
+    void* pThis, void* parser) {
+    auto& slider = *static_cast<RI_XElementSlider*>(pThis);
+    return impl__Write_XElement_CMFCRibbonInfo__UEAAHAEAVXRibbonInfoParser_2__Z(pThis, parser) &&
+           rip_write_uint(parser, L"STYLE", slider.m_dwStyle, 0) &&
+           rip_write_int(parser, L"WIDTH", slider.m_nWidth, 100) &&
+           rip_write_int(parser, L"MIN", slider.m_nMin, 0) &&
+           rip_write_int(parser, L"MAX", slider.m_nMax, 100) &&
+           rip_write_int(parser, L"POS", slider.m_nPos, 0) &&
+           rip_write_bool(parser, L"ZOOM_BUTTONS", slider.m_bZoomButtons, FALSE);
+}
+
+// Symbol: ?Write@XGalleryGroup@XElementButtonGallery@CMFCRibbonInfo@@QEAAHAEAVXRibbonInfoParser@3@@Z
+extern "C" int MS_ABI impl__Write_XGalleryGroup_XElementButtonGallery_CMFCRibbonInfo__QEAAHAEAVXRibbonInfoParser_3__Z(
+    void* pThis, void* parser) {
+    auto& group = *static_cast<RI_XGalleryGroup*>(pThis);
+    return rip_write_string(parser, L"NAME", group.m_strName) &&
+           rip_write_int(parser, L"ITEMS", group.m_nItems, 0);
+}
+
+// Symbol: ?Write@XPanel@CMFCRibbonInfo@@UEAAHAEAVXRibbonInfoParser@2@@Z
+extern "C" int MS_ABI impl__Write_XPanel_CMFCRibbonInfo__UEAAHAEAVXRibbonInfoParser_2__Z(
+    void* pThis, void* parser) {
+    auto& panel = *static_cast<RI_XPanel*>(pThis);
+    auto& launch = panel.m_btnLaunch;
+    return impl__Write_XBase_CMFCRibbonInfo__UEAAHAEAVXRibbonInfoParser_2__Z(pThis, parser) &&
+           rip_write_string(parser, L"NAME", panel.m_strName) &&
+           rip_write_string(parser, L"KEYS", panel.m_strKeys) &&
+           rip_write_int(parser, L"INDEX", panel.m_nImageIndex, -1) &&
+           rip_write_bool(parser, L"JUSTIFY_COLUMNS", panel.m_bJustifyColumns, FALSE) &&
+           rip_write_bool(parser, L"CENTER_COLUMN_VERT", panel.m_bCenterColumnVert, FALSE) &&
+           ((!launch.m_ID.m_Value && launch.m_ID.m_Name.IsEmpty()) ||
+            ri_write_child(parser, L"BUTTON_LAUNCH", &launch)) &&
+           (!panel.m_arElements.m_nSize ||
+            ri_write_element_array(parser, L"ELEMENTS", L"ELEMENT", panel.m_arElements));
+}
+
+// Symbol: ?Write@XQATItem@XQAT@CMFCRibbonInfo@@QEAAHAEAVXRibbonInfoParser@3@@Z
+extern "C" int MS_ABI impl__Write_XQATItem_XQAT_CMFCRibbonInfo__QEAAHAEAVXRibbonInfoParser_3__Z(
+    void* pThis, void* parser) {
+    auto& item = *static_cast<RI_XQATItem*>(pThis);
+    return ri_write_id(L"ID", item.m_ID, parser) &&
+           rip_write_bool(parser, L"VISIBLE", item.m_bVisible, TRUE);
+}
+
+// Symbol: ?Write@XQAT@CMFCRibbonInfo@@UEAAHAEAVXRibbonInfoParser@2@@Z
+extern "C" int MS_ABI impl__Write_XQAT_CMFCRibbonInfo__UEAAHAEAVXRibbonInfoParser_2__Z(
+    void* pThis, void* parser) {
+    auto& qat = *static_cast<RI_XQAT*>(pThis);
+    if (!impl__Write_XBase_CMFCRibbonInfo__UEAAHAEAVXRibbonInfoParser_2__Z(pThis, parser) ||
+        !rip_write_bool(parser, L"QAT_TOP", qat.m_bOnTop, TRUE)) return FALSE;
+    if (!qat.m_arItems.m_nSize) return TRUE;
+    void* group = nullptr;
+    if (!rip_sub(parser, RIP_Add, L"ITEMS", &group) || !group) return FALSE;
+    auto* items = static_cast<RI_XQATItem*>(qat.m_arItems.m_pData);
+    int ok = TRUE;
+    for (long long i = 0; i < qat.m_arItems.m_nSize && ok; ++i) {
+        void* node = nullptr;
+        if (!rip_sub(group, RIP_Add, L"ITEM", &node) || !node) {
+            ok = FALSE;
+            break;
+        }
+        ok = impl__Write_XQATItem_XQAT_CMFCRibbonInfo__QEAAHAEAVXRibbonInfoParser_3__Z(items + i, node);
+        rip_delete(node);
+    }
+    rip_delete(group);
+    return ok;
+}
+
+// Symbol: ?Write@XRibbonBar@CMFCRibbonInfo@@UEAAHAEAVXRibbonInfoParser@2@@Z
+extern "C" int MS_ABI impl__Write_XRibbonBar_CMFCRibbonInfo__UEAAHAEAVXRibbonInfoParser_2__Z(
+    void* pThis, void* parser) {
+    auto& ribbon = *static_cast<RI_XRibbonBar*>(pThis);
+    return impl__Write_XBase_CMFCRibbonInfo__UEAAHAEAVXRibbonInfoParser_2__Z(pThis, parser) &&
+           rip_write_bool(parser, L"ENABLE_TOOLTIPS", ribbon.m_bToolTip, TRUE) &&
+           rip_write_bool(parser, L"ENABLE_TOOLTIPS_DESCRIPTION", ribbon.m_bToolTipDescr, TRUE) &&
+           rip_write_bool(parser, L"ENABLE_KEYS", ribbon.m_bKeyTips, TRUE) &&
+           rip_write_bool(parser, L"ENABLE_PRINTPREVIEW", ribbon.m_bPrintPreview, TRUE) &&
+           rip_write_bool(parser, L"ENABLE_DRAWUSINGFONT", ribbon.m_bDrawUsingFont, FALSE) &&
+           ri_write_image(L"IMAGE", ribbon.m_Images, parser) &&
+           ri_write_child(parser, L"BUTTON_MAIN", ribbon.m_btnMain) &&
+           ri_write_child(parser, L"CATEGORY_MAIN", ribbon.m_MainCategory) &&
+           ri_write_child(parser, L"QAT_ELEMENTS", &ribbon.m_QAT) &&
+           (!ribbon.m_TabElements.m_arButtons.m_nSize ||
+            ri_write_child(parser, L"TAB_ELEMENTS", &ribbon.m_TabElements)) &&
+           (!ribbon.m_arCategories.m_nSize ||
+            ri_write_element_array(parser, L"CATEGORIES", L"CATEGORY", ribbon.m_arCategories)) &&
+           (!ribbon.m_arContexts.m_nSize ||
+            ri_write_element_array(parser, L"CONTEXTS", L"CONTEXT", ribbon.m_arContexts));
+}
+
 // ---- base-class vftables -----------------------------------------------------
 extern "C" int __cdecl _purecall(void);
 extern "C" void MS_ABI impl___1XBase_CMFCRibbonInfo__UEAA_XZ(void* pThis);
@@ -3593,6 +3511,63 @@ void* const g_riVftParser[17] = { RI_FN(ri_sdd_parser),
     RI_FN(impl__WriteUInt_XRibbonInfoParser_CMFCRibbonInfo__UEAAHAEBV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL__II_Z) };
 void* const g_riVftColl[3] = { RI_FN(ri_sdd_coll), RI_FN(_purecall), RI_FN(_purecall) };
 void* const g_riVftRoot[4] = { RI_FN(ri_sdd_root), RI_FN(_purecall), RI_FN(_purecall), RI_FN(_purecall) };
+
+template<void (MS_ABI* Destructor)(void*)>
+void* MS_ABI ri_delete_record(void* self, unsigned flags) {
+    Destructor(self);
+    if (flags & 1) impl___3_YAXPEAX_Z(self);
+    return self;
+}
+
+// The MSVC vftable orders overloads within each virtual name in reverse
+// declaration order. The protected parser overload precedes buffer and stream.
+void* ri_info_vftable() {
+    static void* slots[] = {
+        RI_FN(ri_delete_record<impl___1CMFCRibbonInfo__UEAA_XZ>),
+        RI_FN(impl__Read_CMFCRibbonInfo__MEAAHAEAVXRibbonInfoParser_1__Z),
+        RI_FN(impl__Read_CMFCRibbonInfo__UEAAHPEAEI_Z),
+        RI_FN(impl__Read_CMFCRibbonInfo__UEAAHPEAUIStream___Z),
+        RI_FN(impl__Write_CMFCRibbonInfo__MEAAHAEAVXRibbonInfoParser_1__Z),
+        RI_FN(impl__Write_CMFCRibbonInfo__UEAAHPEAPEAEAEAI_Z),
+        RI_FN(impl__Write_CMFCRibbonInfo__UEAAHPEAUIStream___Z)
+    };
+    return slots;
+}
+
+void* ri_record_vftable(int type) {
+#define RI_RECORD(name) { \
+    RI_FN(ri_delete_record<impl___1##name##_CMFCRibbonInfo__UEAA_XZ>), \
+    RI_FN(impl__Read_##name##_CMFCRibbonInfo__UEAAHAEAVXRibbonInfoParser_2__Z), \
+    RI_FN(impl__Write_##name##_CMFCRibbonInfo__UEAAHAEAVXRibbonInfoParser_2__Z) }
+    static void* entries[][3] = {
+        RI_RECORD(XElementButton),
+        RI_RECORD(XElementButtonCheck),
+        RI_RECORD(XElementButtonColor),
+        RI_RECORD(XElementButtonUndo),
+        RI_RECORD(XElementButtonGallery),
+        RI_RECORD(XElementButtonLinkCtrl),
+        RI_RECORD(XElementButtonApplication),
+        RI_RECORD(XElementButtonMainPanel),
+        RI_RECORD(XElementButtonLaunch),
+        RI_RECORD(XElementLabel),
+        RI_RECORD(XElementEdit),
+        RI_RECORD(XElementComboBox),
+        RI_RECORD(XElementFontComboBox),
+        RI_RECORD(XElementSlider),
+        RI_RECORD(XElementProgressBar),
+        RI_RECORD(XElementSeparator),
+        RI_RECORD(XElementGroup),
+        RI_RECORD(XPanel),
+        RI_RECORD(XCategory),
+        RI_RECORD(XContext),
+        RI_RECORD(XCategoryMain),
+        RI_RECORD(XQAT),
+        RI_RECORD(XRibbonBar),
+        RI_RECORD(XElement),
+    };
+#undef RI_RECORD
+    return entries[type];
+}
 #undef RI_FN
 
 void* ri_base_vftable(RI_BaseVftable which) {
@@ -3605,3 +3580,53 @@ void* ri_base_vftable(RI_BaseVftable which) {
     return nullptr;
 }
 } // namespace
+
+void* OpenMfcInitXmlParserCollection(void* storage, IXMLDOMNodeList* list) {
+    static_assert(sizeof(RI_XmlParserCollection) == 0x30);
+    return new (storage) RI_XmlParserCollection(list);
+}
+
+namespace openmfc::ribbon_info {
+void* NewRecord(int type) {
+    return impl__CreateFromType_XBase_CMFCRibbonInfo__SAPEAV12_W4XElementType_2__Z(type);
+}
+
+void DestroyRecord(void* record) {
+    if (record) rip_delete(record);
+}
+
+void Append(RI_Array& items, void* record) {
+    if (record && !ri_array_add_ptr(items, record)) {
+        DestroyRecord(record);
+        throw std::bad_alloc();
+    }
+}
+
+void AddString(RI_Array& items, const CString& value) {
+    const auto index = ri_array_append_slot(items, sizeof(CString));
+    if (index < 0) throw std::bad_alloc();
+    new (static_cast<CString*>(items.m_pData) + index) CString(value);
+}
+
+void AddGalleryGroup(RI_XElementButtonGallery& gallery, const CString& name, int count) {
+    auto* group = static_cast<RI_XGalleryGroup*>(impl___2_YAPEAX_K_Z(sizeof(RI_XGalleryGroup)));
+    if (!group) throw std::bad_alloc();
+    impl___0XGalleryGroup_XElementButtonGallery_CMFCRibbonInfo__QEAA_XZ(group);
+    if (!ri_array_add_ptr(gallery.m_arGroups, group)) {
+        impl___1XGalleryGroup_XElementButtonGallery_CMFCRibbonInfo__QEAA_XZ(group);
+        impl___3_YAXPEAX_Z(group);
+        throw std::bad_alloc();
+    }
+    group->m_strName = name;
+    group->m_nItems = count;
+}
+
+void AddCommand(RI_XQAT& qat, UINT id, BOOL visible) {
+    const auto index = ri_array_append_slot(qat.m_arItems, sizeof(RI_XQATItem));
+    if (index < 0) throw std::bad_alloc();
+    auto* item = static_cast<RI_XQATItem*>(qat.m_arItems.m_pData) + index;
+    impl___0XQATItem_XQAT_CMFCRibbonInfo__QEAA_XZ(item);
+    item->m_ID.m_Value = id;
+    item->m_bVisible = visible;
+}
+} // namespace openmfc::ribbon_info

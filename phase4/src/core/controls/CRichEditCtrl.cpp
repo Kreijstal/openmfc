@@ -9,9 +9,9 @@
 extern "C" int MS_ABI impl__AfxInitRichEdit5__YAHXZ();
 
 // Symbol: ?GetSelText@CRichEditCtrl@@QEBA?AV?$CStringT@_WV?$StrTraitMFC_DLL@_WV?$ChTraitsCRT@_W@ATL@@@@@ATL@@XZ
-extern "C" void MS_ABI impl__GetSelText_CRichEditCtrl__QEBA_AV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL__XZ(
-    CString* pRet, const CRichEditCtrl* pThis) {
-    new (pRet) CString(pThis ? pThis->GetSelText() : CString());
+extern "C" CString* MS_ABI impl__GetSelText_CRichEditCtrl__QEBA_AV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL__XZ(
+    const CRichEditCtrl* pThis, CString* pRet) {
+    return new (pRet) CString(pThis ? pThis->GetSelText() : CString());
 }
 // Symbol: ?GetTextRange@CRichEditCtrl@@QEBAHHHAEAV?$CStringT@_WV?$StrTraitMFC_DLL@_WV?$ChTraitsCRT@_W@ATL@@@@@ATL@@@Z
 extern "C" int MS_ABI impl__GetTextRange_CRichEditCtrl__QEBAHHHAEAV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL___Z(
@@ -35,9 +35,11 @@ BOOL CRichEditCtrl::Create(DWORD dwStyle, const RECT& rect, CWnd* pParentWnd, UI
         dwStyle, &rect, pParentWnd, nID, static_cast<CCreateContext*>(nullptr));
 }
 BOOL CRichEditCtrl::CreateEx(DWORD dwExStyle, DWORD dwStyle, const RECT& rect, CWnd* pParentWnd, UINT nID) {
-    if (!pParentWnd) return FALSE;
+    if (!pParentWnd || m_hWnd) return FALSE;
+    static const HMODULE editor = ::LoadLibraryW(L"riched20.dll");
+    if (!editor) return FALSE;
     m_hWnd = ::CreateWindowExW(dwExStyle, g_pszRichEditClass, nullptr,
-                                dwStyle | WS_CHILD | WS_VISIBLE,
+                                dwStyle | WS_CHILD,
                                 rect.left, rect.top,
                                 rect.right - rect.left, rect.bottom - rect.top,
                                 pParentWnd->GetSafeHwnd(),
@@ -100,7 +102,7 @@ void CRichEditCtrl::ReplaceSel(const wchar_t* lpszNewText, BOOL bCanUndo) {
     if (m_hWnd) ::SendMessageW(m_hWnd, EM_REPLACESEL, (WPARAM)bCanUndo, (LPARAM)lpszNewText);
 }
 int CRichEditCtrl::GetLine(int nIndex, wchar_t* lpszBuffer, int nMaxLength) const {
-    if (!m_hWnd || !lpszBuffer) return 0;
+    if (!m_hWnd || !lpszBuffer || nMaxLength <= 0) return 0;
     *(WORD*)lpszBuffer = (WORD)nMaxLength;
     return (int)::SendMessageW(m_hWnd, EM_GETLINE, nIndex, (LPARAM)lpszBuffer);
 }
@@ -245,21 +247,24 @@ void CRichEditCtrl::SetMargins(UINT nLeft, UINT nRight) {
 }
 int CRichEditCtrl::SetWordCharFormat(CHARFORMAT2W& cf) {
     if (!m_hWnd) return FALSE;
+    cf.cbSize = sizeof(cf);
     return (int)::SendMessageW(m_hWnd, EM_SETCHARFORMAT, SCF_SELECTION | SCF_WORD, (LPARAM)&cf);
 }
 int CRichEditCtrl::SetWordCharFormat(CHARFORMATW& cf) {
     if (!m_hWnd) return FALSE;
+    cf.cbSize = sizeof(cf);
     return (int)::SendMessageW(m_hWnd, EM_SETCHARFORMAT, SCF_SELECTION | SCF_WORD, (LPARAM)&cf);
 }
 
 // === Moved from ManualThunks.cpp ===
 // Symbol: ?GetDefaultCharFormat@CRichEditCtrl@@QEBAKAEAU_charformatw@@@Z
-extern "C" unsigned long MS_ABI impl__GetDefaultCharFormat_CRichEditCtrl__QEBAKAEAU_charformatw___Z(void* pThis, void* p0) {
-    (void)pThis;
-    (void)p0;
-    return 0UL;
+extern "C" unsigned long MS_ABI impl__GetDefaultCharFormat_CRichEditCtrl__QEBAKAEAU_charformatw___Z(
+    const CRichEditCtrl* control, CHARFORMATW* format) {
+    if (!control || !format) return 0;
+    format->cbSize = sizeof(*format);
+    return static_cast<DWORD>(::SendMessageW(control->m_hWnd, EM_GETCHARFORMAT, SCF_DEFAULT,
+                                             reinterpret_cast<LPARAM>(format)));
 }
-
 
 // The five thunks below are transcribed from the retail mfc140u.dll export bodies.
 // Each reads the control HWND at this+0x40 (CWnd::m_hWnd) and calls
@@ -282,14 +287,14 @@ extern "C" int MS_ABI impl__GetLine_CRichEditCtrl__QEBAHHPEA_W_Z(
     return (int)::SendMessageW(pThis->m_hWnd, EM_GETLINE, (WPARAM)nIndex, (LPARAM)lpszBuffer);
 }
 
-
 // Symbol: ?GetParaFormat@CRichEditCtrl@@QEBAKAEAU_paraformat@@@Z
-extern "C" unsigned long MS_ABI impl__GetParaFormat_CRichEditCtrl__QEBAKAEAU_paraformat___Z(void* pThis, void* p0) {
-    (void)pThis;
-    (void)p0;
-    return 0UL;
+extern "C" unsigned long MS_ABI impl__GetParaFormat_CRichEditCtrl__QEBAKAEAU_paraformat___Z(
+    const CRichEditCtrl* control, PARAFORMAT* format) {
+    if (!control || !format) return 0;
+    format->cbSize = sizeof(*format);
+    return static_cast<DWORD>(::SendMessageW(control->m_hWnd, EM_GETPARAFORMAT, 0,
+                                             reinterpret_cast<LPARAM>(format)));
 }
-
 
 // Symbol: ?GetSel@CRichEditCtrl@@QEBAXAEAJ0@Z
 // void GetSel(long& nStartChar, long& nEndChar) const -- RVA 0x299ad0 (mfc140u), ordinal 6648:
@@ -305,14 +310,14 @@ extern "C" void MS_ABI impl__GetSel_CRichEditCtrl__QEBAXAEAJ0_Z(
     *pnEndChar = cr.cpMax;
 }
 
-
 // Symbol: ?GetSelectionCharFormat@CRichEditCtrl@@QEBAKAEAU_charformatw@@@Z
-extern "C" unsigned long MS_ABI impl__GetSelectionCharFormat_CRichEditCtrl__QEBAKAEAU_charformatw___Z(void* pThis, void* p0) {
-    (void)pThis;
-    (void)p0;
-    return 0UL;
+extern "C" unsigned long MS_ABI impl__GetSelectionCharFormat_CRichEditCtrl__QEBAKAEAU_charformatw___Z(
+    const CRichEditCtrl* control, CHARFORMATW* format) {
+    if (!control || !format) return 0;
+    format->cbSize = sizeof(*format);
+    return static_cast<DWORD>(::SendMessageW(control->m_hWnd, EM_GETCHARFORMAT, SCF_SELECTION,
+                                             reinterpret_cast<LPARAM>(format)));
 }
-
 
 // Symbol: ?SetDefaultCharFormat@CRichEditCtrl@@QEAAHAEAU_charformatw@@@Z
 // BOOL SetDefaultCharFormat(CHARFORMAT& cf) -- RVA 0x299d80 (mfc140u), ordinal 13105 (RVA
@@ -326,7 +331,6 @@ extern "C" int MS_ABI impl__SetDefaultCharFormat_CRichEditCtrl__QEAAHAEAU_charfo
     return (int)::SendMessageW(pThis->m_hWnd, EM_SETCHARFORMAT, SCF_DEFAULT, (LPARAM)pcf);
 }
 
-
 // Symbol: ?SetParaFormat@CRichEditCtrl@@QEAAHAEAU_paraformat@@@Z
 // BOOL SetParaFormat(PARAFORMAT& pf) -- RVA 0x299f00 (mfc140u), ordinal 13453 (RVA taken
 // from the mfc140u export table): pf.cbSize = 0x9c (sizeof(PARAFORMAT)), then tail-jumps to
@@ -337,7 +341,6 @@ extern "C" int MS_ABI impl__SetParaFormat_CRichEditCtrl__QEAAHAEAU_paraformat___
     ppf->cbSize = sizeof(PARAFORMAT);
     return (int)::SendMessageW(pThis->m_hWnd, EM_SETPARAFORMAT, 0, (LPARAM)ppf);
 }
-
 
 // Symbol: ?SetSelectionCharFormat@CRichEditCtrl@@QEAAHAEAU_charformatw@@@Z
 // BOOL SetSelectionCharFormat(CHARFORMAT& cf) -- RVA 0x299dc0 (mfc140u), ordinal 13580 (RVA

@@ -1,4 +1,3 @@
-#include "detail/FramePosition.h"
 // CDockingPanesRow — OpenMFC implementation.
 // Sources: manual_small_stub_implementations.cpp
 //
@@ -59,18 +58,6 @@
 // Thunks defined elsewhere in this DLL (see briefing §1: C++ methods of these
 // classes exist only as impl__ exports, so they must be called by thunk name).
 // ---------------------------------------------------------------------------
-extern "C" decltype(CObList::POSITION(nullptr).pNode) MS_ABI
-    impl__FindIndex_CObList__QEBAPEAU__POSITION____J_Z(const CObList* pThis, long long nIndex);
-extern "C" decltype(CObList::POSITION(nullptr).pNode) MS_ABI
-    impl__AddTail_CObList__QEAAPEAU__POSITION__PEAVCObject___Z(CObList* pThis, CObject* value);
-extern "C" decltype(CObList::POSITION(nullptr).pNode) MS_ABI
-    impl__InsertBefore_CObList__QEAAPEAU__POSITION__PEAU2_PEAVCObject___Z(
-        CObList* pThis, decltype(CObList::POSITION(nullptr).pNode) pPos, CObject* value);
-extern "C" decltype(CObList::POSITION(nullptr).pNode) MS_ABI
-    impl__InsertAfter_CObList__QEAAPEAU__POSITION__PEAU2_PEAVCObject___Z(
-        CObList* pThis, decltype(CObList::POSITION(nullptr).pNode) pPos, CObject* value);
-extern "C" void MS_ABI
-    impl__RemoveAt_CObList__QEAAXPEAU__POSITION___Z(CObList* pThis, decltype(CObList::POSITION(nullptr).pNode) pPos);
 
 extern "C" void MS_ABI impl__ScreenToClient_CWnd__QEBAXPEAUtagRECT___Z(const CWnd* pThis, RECT* pRect);
 extern "C" void MS_ABI impl__ClientToScreen_CWnd__QEBAXPEAUtagRECT___Z(const CWnd* pThis, RECT* pRect);
@@ -136,8 +123,7 @@ extern "C" void MS_ABI impl__RepositionPanes_CDockSite__UEAAXAEAVCRect___Z(void*
 // ---------------------------------------------------------------------------
 namespace {
 
-struct S_CDockingPanesRow {
-    void*   vfptr;                    // 0x00
+struct S_CDockingPanesRow : CObject {
     BOOL    m_bIgnoreBarVisibility;   // 0x08
     BOOL    m_bVisible;               // 0x0C
     int     m_nRowHeight;             // 0x10
@@ -220,7 +206,7 @@ inline long long MakePt(int x, int y) {
 }
 
 inline ObNode* HeadNode(const S_CDockingPanesRow* s) {
-    return NodeFromPos(openmfc::detail::FramePosition(impl__FindIndex_CObList__QEBAPEAU__POSITION____J_Z(&s->m_lstControlBars, 0)));
+    return NodeFromPos(s->m_lstControlBars.FindIndex(0));
 }
 
 inline ObNode* TailNode(const S_CDockingPanesRow* s) {
@@ -404,26 +390,6 @@ extern "C" int  MS_ABI impl__GetVisibleCount_CDockingPanesRow__UEAAHXZ(void* pTh
 extern "C" int  MS_ABI impl__IsExclusiveRow_CDockingPanesRow__UEBAHXZ(const void* pThis);
 extern "C" void MS_ABI impl__OnInsertPane_CDockingPanesRow__MEAAXPEAVCPane___Z(void* pThis, CPane* pControlBar);
 
-// Symbol: ??0CDockingPanesRow@@QEAA@PEAVCDockSite@@HH@Z
-extern "C" void* MS_ABI impl___0CDockingPanesRow__QEAA_PEAVCDockSite__HH_Z(
-    void* pThis, void* pDockSite, int nRows, int nCols) {
-    (void)pDockSite;
-    (void)nRows;
-    (void)nCols;
-    return pThis;
-}
-// Symbol: ??1CDockingPanesRow@@UEAA@XZ
-// Retail 0x4f4f0 is six instructions: store the CDockingPanesRow vftable into
-// *this, store the CObList vftable into m_lstControlBars (+0x28), and tail-jump
-// into CPtrList::RemoveAll (0x83d0) with `this + 0x28` in RCX -- i.e. the whole
-// destructor body is `m_lstControlBars.RemoveAll()`.  OpenMFC has no retail
-// vftables to install, so only the list teardown is reproduced; that is the
-// entire observable effect.
-extern "C" void MS_ABI impl___1CDockingPanesRow__UEAA_XZ(void* pThis) {
-    S_CDockingPanesRow* s = Row(pThis);
-    if (s == nullptr) return;
-    impl__RemoveAll_CObList__QEAAXXZ(&s->m_lstControlBars);
-}
 // Symbol: ?AddPane@CDockingPanesRow@@UEAAXPEAVCPane@@W4AFX_DOCK_METHOD@@PEBUtagRECT@@H@Z
 // Retail entry RVA 0x4f6c0 (mfc140u). Both rect and fallback paths compute a
 // target origin, then dispatch CalcFixedLayout (slot 0x4d0), SetWindowPos
@@ -1123,14 +1089,12 @@ extern "C" int MS_ABI impl__CheckPanes_CDockingPanesRow__IEAAHAEAVCRect__PEAVCPa
             // row and never put it back.
             if (pNodeBar != nullptr) {
                 CObList::POSITION posHit = PosFromNode(pNodeHit);
-                impl__RemoveAt_CObList__QEAAXPEAU__POSITION___Z(&s->m_lstControlBars, posHit.pNode);
+                s->m_lstControlBars.RemoveAt(posHit);
                 CObList::POSITION posBar = PosFromNode(pNodeBar);
                 if (bForward)
-                    impl__InsertBefore_CObList__QEAAPEAU__POSITION__PEAU2_PEAVCObject___Z(
-                        &s->m_lstControlBars, posBar.pNode, reinterpret_cast<CObject*>(pHit));
+                    s->m_lstControlBars.InsertBefore(posBar, reinterpret_cast<CObject*>(pHit));
                 else
-                    impl__InsertAfter_CObList__QEAAPEAU__POSITION__PEAU2_PEAVCObject___Z(
-                        &s->m_lstControlBars, posBar.pNode, reinterpret_cast<CObject*>(pHit));
+                    s->m_lstControlBars.InsertAfter(posBar, reinterpret_cast<CObject*>(pHit));
             }
 
             impl__ResolveIntersection_CDockingPanesRow__AEAAXPEAVCPane___NAEAPEAX_Z(
@@ -1403,7 +1367,7 @@ extern "C" void MS_ABI impl__GetGroupFromPane_CDockingPanesRow__QEAAXPEAVCPane__
 
     for (ObNode* p = pStart; p != nullptr; p = p->pNext) {
         CPane* pGroupBar = PaneOf(p);
-        openmfc::detail::FramePosition(impl__AddTail_CObList__QEAAPEAU__POSITION__PEAVCObject___Z(pList, reinterpret_cast<CObject*>(pGroupBar)));
+        pList->AddTail(reinterpret_cast<CObject*>(pGroupBar));
         if (pGroupBar != nullptr && pGroupBar->m_bLastInGroup != 0) break;
     }
 }
@@ -1889,13 +1853,11 @@ extern "C" void MS_ABI impl__OnInsertPane_CDockingPanesRow__MEAAXPEAVCPane___Z(
     }
 
     if (nInsertBefore < 0) {
-        openmfc::detail::FramePosition(impl__AddTail_CObList__QEAAPEAU__POSITION__PEAVCObject___Z(
-            &s->m_lstControlBars, reinterpret_cast<CObject*>(pControlBar)));
+        s->m_lstControlBars.AddTail(reinterpret_cast<CObject*>(pControlBar));
     } else {
         CObList::POSITION pos =
-            impl__FindIndex_CObList__QEBAPEAU__POSITION____J_Z(&s->m_lstControlBars, nInsertBefore);
-        impl__InsertBefore_CObList__QEAAPEAU__POSITION__PEAU2_PEAVCObject___Z(
-            &s->m_lstControlBars, pos.pNode, reinterpret_cast<CObject*>(pControlBar));
+            s->m_lstControlBars.FindIndex(nInsertBefore);
+        s->m_lstControlBars.InsertBefore(pos, reinterpret_cast<CObject*>(pControlBar));
     }
 
     impl__UpdateVisibleState_CDockingPanesRow__UEAAXH_Z(pThis, TRUE);
@@ -1972,8 +1934,8 @@ extern "C" void MS_ABI impl__RemovePane_CDockingPanesRow__UEAAXPEAVCPane___Z(
     void* hdwp = nullptr;
     impl__StretchPaneDeferWndPos_CPane__UEAAHHAEAPEAX_Z(pControlBar, 0xFFFF, &hdwp);
 
-    CObList::POSITION pos = impl__FindIndex_CObList__QEBAPEAU__POSITION____J_Z(&s->m_lstControlBars, nIndex);
-    impl__RemoveAt_CObList__QEAAXPEAU__POSITION___Z(&s->m_lstControlBars, pos.pNode);
+    CObList::POSITION pos = s->m_lstControlBars.FindIndex(nIndex);
+    s->m_lstControlBars.RemoveAt(pos);
     pControlBar->m_pDockBarRow = nullptr;
 
     if (ListCount(s) == 0) {
@@ -2013,11 +1975,10 @@ extern "C" int MS_ABI impl__ReplacePane_CDockingPanesRow__UEAAHPEAVCPane__0_Z(
     }
     if (n == nullptr) return FALSE;
 
-    CObList::POSITION pos = impl__FindIndex_CObList__QEBAPEAU__POSITION____J_Z(&s->m_lstControlBars, nIndex);
-    impl__InsertAfter_CObList__QEAAPEAU__POSITION__PEAU2_PEAVCObject___Z(
-        &s->m_lstControlBars, pos.pNode, reinterpret_cast<CObject*>(pBarNew));
-    pos = impl__FindIndex_CObList__QEBAPEAU__POSITION____J_Z(&s->m_lstControlBars, nIndex);
-    impl__RemoveAt_CObList__QEAAXPEAU__POSITION___Z(&s->m_lstControlBars, pos.pNode);
+    CObList::POSITION pos = s->m_lstControlBars.FindIndex(nIndex);
+    s->m_lstControlBars.InsertAfter(pos, reinterpret_cast<CObject*>(pBarNew));
+    pos = s->m_lstControlBars.FindIndex(nIndex);
+    s->m_lstControlBars.RemoveAt(pos);
     return TRUE;
 }
 
@@ -2709,4 +2670,87 @@ extern "C" void MS_ABI impl__UpdateVisibleState_CDockingPanesRow__UEAAXH_Z(void*
         impl__ShowDockSiteRow_CDockingPanesRow__UEAAXHH_Z(pThis, bVisible, bDelay);
     }
     s->m_bVisible = bVisible;
+}
+
+extern "C" CRuntimeClass* MS_ABI impl__GetThisClass_CDockingPanesRow__SAPEAUCRuntimeClass__XZ();
+extern "C" DWORD MS_ABI impl__GetCurrentAlignment_CBasePane__UEBAKXZ(const CBasePane*);
+
+namespace {
+// The row vtable at mfc140u 0x2e61f8 extends CObject's five entries.
+// Keep its virtual entry order explicit, including the two ArrangePanes
+// overloads, and share implementations with direct calls through the exports.
+struct DockingRow final : S_CDockingPanesRow {
+    DockingRow(CBasePane* site, int offset, int height) {
+        m_bIgnoreBarVisibility = FALSE;
+        m_bVisible = TRUE;
+        m_nRowHeight = height;
+        m_nRowOffset = offset;
+        m_nRowSavedHeight = m_nMinHeight = m_nExtraSpace = m_nExtraAlignment = 0;
+        m_pParentDockBar = site;
+        m_dwRowAlignment = impl__GetCurrentAlignment_CBasePane__UEBAKXZ(site);
+    }
+    CRuntimeClass* GetRuntimeClass() const override {
+        return impl__GetThisClass_CDockingPanesRow__SAPEAUCRuntimeClass__XZ();
+    }
+    virtual BOOL Create() { return TRUE; } // 0x3a60
+    virtual void GetAvailableSpace(CRect& rect) {
+        impl__GetAvailableSpace_CDockingPanesRow__UEAAXAEAVCRect___Z(this, &rect);
+    }
+    virtual int GetVisibleCount() { return impl__GetVisibleCount_CDockingPanesRow__UEAAHXZ(this); }
+    virtual CSize CalcFixedLayout(BOOL stretch, BOOL horizontal) {
+        CSize size;
+        return *impl__CalcFixedLayout_CDockingPanesRow__UEAA_AVCSize__HH_Z(this, &size, stretch, horizontal);
+    }
+    virtual void AddPane(CPane* pane, int method, const RECT* rect, BOOL last) {
+        impl__AddPane_CDockingPanesRow__UEAAXPEAVCPane__W4AFX_DOCK_METHOD__PEBUtagRECT__H_Z(
+            this, pane, method, rect, last);
+    }
+    virtual void AddPaneFromRow(CPane* pane, int method) {
+        impl__AddPaneFromRow_CDockingPanesRow__UEAAXPEAVCPane__W4AFX_DOCK_METHOD___Z(this, pane, method);
+    }
+    virtual void RemovePane(CPane* pane) { impl__RemovePane_CDockingPanesRow__UEAAXPEAVCPane___Z(this, pane); }
+    virtual void ArrangeFromPane(CPane* pane) {
+        impl__ArrangePanes_CDockingPanesRow__UEAAXPEAVCPane___Z(this, pane);
+    }
+    virtual void ArrangePanes(int margin, int spacing) {
+        impl__ArrangePanes_CDockingPanesRow__UEAAXHH_Z(this, margin, spacing);
+    }
+    virtual int ResizeByPaneDivider(int) { return 0; } // slot 14, 0x71e0
+    virtual int Resize(int offset) { return impl__Resize_CDockingPanesRow__UEAAHH_Z(this, offset); }
+    virtual void Move(int offset) { impl__Move_CDockingPanesRow__UEAAXH_Z(this, offset); }
+    virtual void RepositionPanes(CRect& rect, UINT side, BOOL adjust, int delta) {
+        impl__RepositionPanes_CDockingPanesRow__UEAAXAEAVCRect__IHH_Z(this, &rect, side, adjust, delta);
+    }
+    virtual BOOL IsEmpty() const { return m_lstControlBars.IsEmpty(); }
+    virtual void UpdateVisibleState(BOOL delay) {
+        impl__UpdateVisibleState_CDockingPanesRow__UEAAXH_Z(this, delay);
+    }
+    virtual void ShowDockSiteRow(BOOL show, BOOL delay) {
+        impl__ShowDockSiteRow_CDockingPanesRow__UEAAXHH_Z(this, show, delay);
+    }
+    virtual BOOL ReplacePane(CPane* pane, CPane* replacement) {
+        return impl__ReplacePane_CDockingPanesRow__UEAAHPEAVCPane__0_Z(this, pane, replacement);
+    }
+    virtual BOOL ShowPane(CPane* pane, BOOL show, BOOL delay) {
+        return impl__ShowPane_CDockingPanesRow__UEAAHPEAVCPane__HH_Z(this, pane, show, delay);
+    }
+    virtual void OnResizePane(CBasePane*) {} // slot 23, 0x27d0
+    virtual BOOL IsVisible() const { return m_bVisible; }
+    virtual int GetAvailableLength(BOOL useVirtual) const {
+        return impl__GetAvailableLength_CDockingPanesRow__UEBAHH_Z(this, useVirtual);
+    }
+    virtual BOOL IsExclusiveRow() const { return impl__IsExclusiveRow_CDockingPanesRow__UEBAHXZ(this); }
+    virtual void OnInsertPane(CPane* pane) { impl__OnInsertPane_CDockingPanesRow__MEAAXPEAVCPane___Z(this, pane); }
+};
+static_assert(sizeof(DockingRow) == 0x70);
+}
+
+// Symbol: ??0CDockingPanesRow@@QEAA@PEAVCDockSite@@HH@Z
+extern "C" void* MS_ABI impl___0CDockingPanesRow__QEAA_PEAVCDockSite__HH_Z(
+    void* self, void* site, int offset, int height) {
+    return self ? ::new(self) DockingRow(static_cast<CBasePane*>(site), offset, height) : nullptr;
+}
+// Symbol: ??1CDockingPanesRow@@UEAA@XZ
+extern "C" void MS_ABI impl___1CDockingPanesRow__UEAA_XZ(void* self) {
+    if (self) static_cast<DockingRow*>(self)->~DockingRow();
 }

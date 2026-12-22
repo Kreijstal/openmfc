@@ -2,6 +2,8 @@
 // Sources: manual_small_stub_implementations.cpp
 
 #include "detail/ManualSmallStubImplementationsSupport.h"
+#include "detail/RibbonSerialization.h"
+#include <memory>
 
 #include <cstddef>
 #include <cstdint>
@@ -49,10 +51,9 @@ static_assert(offsetof(RibbonLoaderImagesPrefix, m_hbmImageWell) == 0xa0, "image
 static_assert(sizeof(BITMAP) == 0x20, "retail GetObjectW bitmap buffer size");
 } // namespace
 
-extern "C" int MS_ABI impl__Read_CMFCRibbonInfo__UEAAHPEAEI_Z(void* pThis, unsigned char* pData, unsigned int cb);
+
 extern "C" void MS_ABI impl__GetArrayImages_CMFCRibbonInfo__QEAAXAEAV__CArray_PEAVXImage_CMFCRibbonInfo__PEAV12____Z(
     void* pThis, void* pArray);
-extern "C" void  MS_ABI impl__AfxThrowInvalidArgException__YAXXZ();
 extern "C" void  MS_ABI impl___3_YAXPEAX_Z(void* ptr);
 extern "C" void MS_ABI impl__Clear_CMFCToolBarImages__QEAAXXZ(CMFCToolBarImages* pThis);
 extern "C" void MS_ABI impl__UpdateCount_CMFCToolBarImages__IEAAXXZ(CMFCToolBarImages* pThis);
@@ -191,43 +192,30 @@ extern "C" int MS_ABI impl__Load_CMFCRibbonInfoLoader__QEAAHPEB_W0PEAUHINSTANCE_
     if (bytes == nullptr) {
         return FALSE;
     }
-    return impl__LoadFromBuffer_CMFCRibbonInfoLoader__UEAAHPEAEI_Z(pThis, bytes, size);
+    using Load = BOOL (MS_ABI*)(void*, void*, UINT);
+    return reinterpret_cast<Load>(loader_slot(pThis, 1))(pThis, bytes, size);
 }
 
 // Symbol: ?LoadFromBuffer@CMFCRibbonInfoLoader@@UEAAHPEAEI@Z
 extern "C" int MS_ABI impl__LoadFromBuffer_CMFCRibbonInfoLoader__UEAAHPEAEI_Z(
     void* pThis, void* buffer, unsigned int size) {
-    // Retail RVA 0x10c830 (mfc140u):
-    //   if (!lpBuffer || !nSize || !m_Info.Read(lpBuffer, nSize)) return FALSE;
-    //   CMFCRibbonInfo::XArrayImages images;  m_Info.GetArrayImages(images);
-    //   XImage* pMain = m_Info.GetRibbonBar().m_btnMain ? &m_btnMain->m_Image : NULL;
-    //   for (int i = 0; i < images.GetSize(); i++) LoadImage(*images[i], images[i] == pMain);
-    //   return TRUE;   (~CArray frees the buffer with free())
-    // m_Info.Read goes through CMFCRibbonInfo vtable slot 2 in retail; the
-    // CMFCRibbonInfo family stores no vtable in OpenMFC (CMFCRibbonInfo.cpp,
-    // deviation 1), so that thunk is called directly.  LoadImage is the
-    // loader's own slot 4 and is dispatched through this object's vtable.
-    if (buffer == nullptr || size == 0) {
-        return FALSE;
-    }
-    RibbonInfoLoaderLayout* loader = static_cast<RibbonInfoLoaderLayout*>(pThis);
-    if (!impl__Read_CMFCRibbonInfo__UEAAHPEAEI_Z(loader->m_Info, static_cast<unsigned char*>(buffer), size)) {
-        return FALSE;
-    }
-    struct { void* vfptr; void** m_pData; long long m_nSize; long long m_nMaxSize; long long m_nGrowBy; }
-        images = { nullptr, nullptr, 0, 0, 0 };
-    impl__GetArrayImages_CMFCRibbonInfo__QEAAXAEAV__CArray_PEAVXImage_CMFCRibbonInfo__PEAV12____Z(loader->m_Info, &images);
-    // m_RibbonBar.m_btnMain lives at CMFCRibbonInfo+0x4c0 (0x18 + 0x4a8) and
-    // XElementButtonApplication::m_Image at +0x88 of it.
-    unsigned char* btnMain = *reinterpret_cast<unsigned char**>(static_cast<unsigned char*>(loader->m_Info) + 0x4c0);
-    void* mainImage = btnMain != nullptr ? btnMain + 0x88 : nullptr;
-    for (int i = 0; i < images.m_nSize; ++i) {
-        if (i < 0 || i >= images.m_nSize) impl__AfxThrowInvalidArgException__YAXXZ();
-        void* image = images.m_pData[i];
-        reinterpret_cast<LoaderLoadImageFn>(loader_slot(pThis, 4))(pThis, image, image == mainImage ? TRUE : FALSE);
-    }
-    if (images.m_pData != nullptr) {
-        std::free(images.m_pData);
+    using namespace openmfc::ribbon_info;
+    if (!pThis || !buffer || !size) return FALSE;
+    auto* loader = static_cast<RibbonInfoLoaderLayout*>(pThis);
+    auto* info = static_cast<RI_CMFCRibbonInfo*>(loader->m_Info);
+    if (!info) return FALSE;
+    using Read = BOOL (MS_ABI*)(void*, BYTE*, UINT);
+    auto read = reinterpret_cast<Read>(loader_slot(info, 2));
+    if (!read(info, static_cast<BYTE*>(buffer), size)) return FALSE;
+    RI_Array images{};
+    impl__GetArrayImages_CMFCRibbonInfo__QEAAXAEAV__CArray_PEAVXImage_CMFCRibbonInfo__PEAV12____Z(info, &images);
+    std::unique_ptr<void, decltype(&std::free)> rows(images.m_pData, &std::free);
+    auto* application = static_cast<RI_XElementButtonApplication*>(info->m_RibbonBar.m_btnMain);
+    auto* mainImage = application ? &application->m_Image : nullptr;
+    auto load = reinterpret_cast<LoaderLoadImageFn>(loader_slot(pThis, 4));
+    for (long long i = 0; i < images.m_nSize; ++i) {
+        auto* image = At<RI_XImage>(images, i);
+        if (image) load(pThis, image, image == mainImage);
     }
     return TRUE;
 }
@@ -242,8 +230,8 @@ extern "C" int MS_ABI impl__LoadFromBuffer_CMFCRibbonInfoLoader__UEAAHPEB_W_Z(
         return FALSE;
     }
     const unsigned int size = static_cast<unsigned int>(std::wcslen(buffer) * 2);
-    return impl__LoadFromBuffer_CMFCRibbonInfoLoader__UEAAHPEAEI_Z(
-        pThis, const_cast<wchar_t*>(buffer), size);
+    using Load = BOOL (MS_ABI*)(void*, void*, UINT);
+    return reinterpret_cast<Load>(loader_slot(pThis, 1))(pThis, const_cast<wchar_t*>(buffer), size);
 }
 
 // Symbol: ?LoadImageW@CMFCRibbonInfoLoader@@MEAAHAEBVXID@CMFCRibbonInfo@@AEAVCMFCToolBarImages@@H@Z

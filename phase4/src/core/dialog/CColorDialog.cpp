@@ -42,9 +42,6 @@
 
 
 
-#include "detail/OleDialogAbi.h"
-extern "C" UINT_PTR CALLBACK impl__AfxCommDlgProc__YA_KPEAUHWND____I_K_J_Z(HWND, UINT, WPARAM, LPARAM);
-
 // Symbol: ?GetRuntimeClass@CColorDialog@@UEBAPEAUCRuntimeClass@@XZ
 extern "C" CRuntimeClass* MS_ABI impl__GetRuntimeClass_CColorDialog__UEBAPEAUCRuntimeClass__XZ(const CColorDialog* pThis) {
     return CColorDialog::GetThisClass();
@@ -59,32 +56,31 @@ extern "C" int MS_ABI impl__OnColorOK_CColorDialog__MEAAHXZ(CColorDialog* pThis)
     return FALSE;
 }
 CColorDialog::CColorDialog(unsigned long clrInit, unsigned long dwFlags, CWnd* pParentWnd)
-    : CCommonDialog(pParentWnd) {
-    // Retail constructor 0x207670.
-    openmfc::ole_dialog_abi::Install(this, g_retailVft_CColorDialog);
-    memset(&m_cc, 0, sizeof(m_cc));
-    m_nIDHelp = 0x7007;
-    m_cc.lStructSize = sizeof(m_cc);
-    m_cc.lpCustColors = GetSavedCustomColors();
-    m_cc.Flags = dwFlags | CC_ENABLEHOOK;
-    m_cc.lpfnHook = impl__AfxCommDlgProc__YA_KPEAUHWND____I_K_J_Z;
-    m_cc.rgbResult = clrInit;
-    if (clrInit) m_cc.Flags |= CC_RGBINIT;
+    : CDialog(), m_clrInit(clrInit), m_clrResult(clrInit), m_dwFlags(dwFlags) {
+    (void)pParentWnd;
+    memset(_colordialog_padding, 0, sizeof(_colordialog_padding));
 }
-extern "C" HWND MS_ABI impl__PreModal_CDialog__IEAAPEAUHWND____XZ(CDialog*);
-extern "C" void MS_ABI impl__PostModal_CDialog__IEAAXXZ(CDialog*);
 intptr_t CColorDialog::DoModal() {
-    m_cc.hwndOwner=impl__PreModal_CDialog__IEAAPEAUHWND____XZ(this);
-    BOOL result=::ChooseColorW(&m_cc);
-    impl__PostModal_CDialog__IEAAXXZ(this);
-    return result?result:IDCANCEL; // retail 0x207760
+    CHOOSECOLORW cc;
+    memset(&cc, 0, sizeof(cc));
+    cc.lStructSize = sizeof(cc);
+    cc.hwndOwner = nullptr;
+    cc.lpCustColors = s_acrCustClr;
+    cc.rgbResult = m_clrInit;
+    cc.Flags = m_dwFlags | CC_RGBINIT;
+
+    if (ChooseColorW(&cc)) {
+        m_clrResult = cc.rgbResult;
+        return IDOK;
+    }
+
+    return IDCANCEL;
 }
 unsigned long CColorDialog::GetColor() const {
-    return m_cc.rgbResult;
+    return m_clrResult;
 }
-extern UINT openmfcCommDlgSetRGBMessage;
 void CColorDialog::SetCurrentColor(unsigned long clr) {
-    ::SendMessageW(m_hWnd,openmfcCommDlgSetRGBMessage,0,static_cast<LPARAM>(clr)); // 0x2077b0
+    m_clrInit = clr;
 }
 unsigned long* CColorDialog::GetSavedCustomColors() {
     return s_acrCustClr;
@@ -94,5 +90,3 @@ extern "C" void* MS_ABI impl___0CColorDialog__QEAA_KKPEAVCWnd___Z(
         void* p, unsigned long clrInit, unsigned long dwFlags, CWnd* pParentWnd) {
     return new (p) CColorDialog(clrInit, dwFlags, pParentWnd);
 }
-
-extern "C" void __cdecl openmfcDestroyCColorDialog(void* p) { static_cast<CColorDialog*>(p)->CColorDialog::~CColorDialog(); }

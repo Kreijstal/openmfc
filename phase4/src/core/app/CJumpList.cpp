@@ -331,16 +331,7 @@ BOOL JL_IsWindows7OrLater() {
     return ((osvi.dwMajorVersion == 6 && osvi.dwMinorVersion >= 1) || osvi.dwMajorVersion > 6) ? TRUE : FALSE;
 }
 
-// InitializeList falls back to pApp->m_pszAppID (+0xa8) when m_strAppID is empty.
-// NOT REPRODUCED: OpenMFC's CWinApp has no m_pszAppID member; CWinApp::SetAppID
-// (core/app/CWinApp.cpp) stores the id in that file's side table
-// (openmfc::detail::cwinapp::g_appRuntimeStates), which has no extern "C" accessor, and
-// reaching the C++ symbol from here is exactly the link hazard the thunk rule forbids.
-// So the fallback yields no id: a jump list whose own m_strAppID is empty is built for
-// the process's default AppUserModelID.  (Requested: an accessor in CWinApp.cpp.)
-const wchar_t* JL_AppID() {
-    return nullptr;
-}
+extern "C" const wchar_t* OpenMfcCurrentAppID();
 
 }  // namespace
 
@@ -786,10 +777,6 @@ extern "C" void* MS_ABI impl__GetObjectCollection_CJumpList__IEAAPEAUIObjectColl
 //                                       (void**)&m_removedItemsPtr))) return FALSE;  // slot 4
 //   m_bInitialized = TRUE;
 //   return TRUE;
-// DEVIATIONS (see JL_IsWindows7OrLater / JL_AppID above): the Windows-7 test is
-// evaluated here rather than read from the CWinApp, and the CWinApp::m_pszAppID fallback
-// is not available, so only m_strAppID is ever passed to SetAppID.  The local CString
-// copy is not materialised: m_strAppID's buffer is passed directly.
 // Symbol: ?InitializeList@CJumpList@@QEAAHXZ
 extern "C" int MS_ABI impl__InitializeList_CJumpList__QEAAHXZ(void* pThis) {
     S_CJumpList* self = Self(pThis);
@@ -803,7 +790,7 @@ extern "C" int MS_ABI impl__InitializeList_CJumpList__QEAAHXZ(void* pThis) {
         return FALSE;
     if (self->m_bInitialized) return TRUE;
 
-    const wchar_t* pszAppID = Str(&self->m_strAppID)->IsEmpty() ? JL_AppID() : Str(&self->m_strAppID)->GetString();
+    const wchar_t* pszAppID = Str(&self->m_strAppID)->IsEmpty() ? OpenMfcCurrentAppID() : Str(&self->m_strAppID)->GetString();
     if (pszAppID != nullptr && *pszAppID != L'\0')
         ComCall<HRESULT>(self->m_destListPtr, kCDL_SetAppID, pszAppID);
     if (FAILED(ComCall<HRESULT>(self->m_destListPtr, kCDL_BeginList, &self->m_nMaxSlots, &kIID_IObjectArray, &self->m_removedItemsPtr)))

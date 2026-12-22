@@ -1,9 +1,8 @@
 // CFullScreenImpl — OpenMFC implementation.
 // Sources: global_cfullscreenimpl.cpp
 
+#include "detail/FrameImplSupport.h"
 #include "detail/CFullScreenImplSupport.h"
-#include "openmfc/afxmfc.h"
-#include <new>
 
 // Symbol: ??0CFullScreenImpl@@QEAA@PEAVCFrameImpl@@@Z
 extern "C" void* MS_ABI impl___0CFullScreenImpl__QEAA_PEAVCFrameImpl___Z(void* pThis, void* pFrameImpl)
@@ -18,16 +17,17 @@ extern "C" void* MS_ABI impl___0CFullScreenImpl__QEAA_PEAVCFrameImpl___Z(void* p
     self->m_pImpl = pFrameImpl;
     self->m_uiFullScreenID = UINT(-1);
     self->m_bTabsArea = TRUE;
-    new (&self->m_strRegSection) CString(); // retail 0x68ec0: valid empty string
+    ::new (&self->m_strRegSection) CString();
     return pThis;
 }
 // Symbol: ??1CFullScreenImpl@@UEAA@XZ
 extern "C" void MS_ABI impl___1CFullScreenImpl__UEAA_XZ(void* pThis)
 {
-    // Retail 0x68fc0 releases the native CString.
-    S_Cfullscreenimpl* self = reinterpret_cast<S_Cfullscreenimpl*>(pThis);
-    self->vfptr = const_cast<void*>(reinterpret_cast<const void*>(&g_CFullScreenImpl_vtbl[0]));
-    reinterpret_cast<CString*>(&self->m_strRegSection)->CString::~CString();
+    if (!pThis) return;
+    auto* state = static_cast<S_Cfullscreenimpl*>(pThis);
+    if (auto* owner = openmfc::detail::frame::GetOwner(state->m_pImpl))
+        g_fullScreenState.erase(owner);
+    reinterpret_cast<CString*>(&state->m_strRegSection)->~CString();
 }
 // Symbol: ?OnGetMinMaxInfo@CFullScreenImpl@@QEAAXPEAUtagMINMAXINFO@@@Z
 extern "C" void MS_ABI impl__OnGetMinMaxInfo_CFullScreenImpl__QEAAXPEAUtagMINMAXINFO___Z(void* pThis, MINMAXINFO* lpMMI)
@@ -84,7 +84,19 @@ extern "C" void MS_ABI impl__UndockAndHidePanes_CFullScreenImpl__IEAAXPEAVCFrame
 extern "C" void MS_ABI impl__ShowFullScreen_CFullScreenImpl__QEAAXPEAVCFrameWnd___Z(void* pThis, void* pFrame)
 {
     S_Cfullscreenimpl* self = reinterpret_cast<S_Cfullscreenimpl*>(pThis);
-    if (self->m_bFullScreen) return;   // already full screen
+    if (!self || !pFrame || self->m_bFullScreen || self->m_uiFullScreenID == UINT(-1)) return;
+    auto* app = AfxGetApp();
+    if (!app || !app->IsKindOf(RUNTIME_CLASS(CWinAppEx))) return;
+    auto* frame = static_cast<CFrameWnd*>(pFrame);
+    if (frame->IsKindOf(RUNTIME_CLASS(CMDIFrameWndEx))) {
+        auto* active = static_cast<CMDIFrameWndEx*>(frame)->MDIGetActive();
+        if (active && active->IsKindOf(RUNTIME_CLASS(CMDIChildWndEx))) {
+            auto* child = static_cast<CMDIChildWndEx*>(active);
+            if (!child->GetActiveView() && !child->GetTabbedPane()) return;
+        }
+    } else if (!frame->IsKindOf(RUNTIME_CLASS(CFrameWndEx))) {
+        return;
+    }
 
     HWND hWnd = FrameHwnd(pFrame);
     if (!hWnd || !::IsWindow(hWnd)) return;
@@ -148,11 +160,10 @@ extern "C" void MS_ABI impl__RestoreState_CFullScreenImpl__QEAAXPEAVCFrameWnd___
 // Symbol: ?ShowFullScreen@CFullScreenImpl@@QEAAXXZ
 extern "C" void MS_ABI impl__ShowFullScreen_CFullScreenImpl__QEAAXXZ(void* pThis)
 {
-    // Toggle using the native CFrameImpl owner at +0x118.
-    S_Cfullscreenimpl* self = reinterpret_cast<S_Cfullscreenimpl*>(pThis);
-    if (!self->m_pImpl) return;
-
-    void* pFrame = static_cast<CFrameImpl*>(self->m_pImpl)->m_pFrame;
+    auto* self = static_cast<S_Cfullscreenimpl*>(pThis);
+    if (!self) return;
+    auto* pFrame = openmfc::detail::frame::GetOwner(self->m_pImpl);
+    if (!pFrame) return;
     if (self->m_bFullScreen)
         impl__RestoreState_CFullScreenImpl__QEAAXPEAVCFrameWnd___Z(pThis, pFrame);
     else

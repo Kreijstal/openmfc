@@ -17,6 +17,7 @@ using namespace openmfc::detail::olecore;
 #include <cwchar>
 #include <cstdio>
 #include <docobj.h>
+#include <list>
 #include <map>
 #include <new>
 #include <shlobj.h>
@@ -126,9 +127,6 @@ extern "C" HFONT MS_ABI impl__GetFontHandle_CFontHolder__QEAAPEAUHFONT____XZ(voi
 //=============================================================================
 namespace openmfc { namespace detail { namespace olecore {
 extern int g_nOleLockCount;
-} } }
-namespace openmfc { namespace detail { namespace olecore {
-extern BOOL g_bOleUserCtrl;
 } } }
 namespace openmfc { namespace detail { namespace olecore {
 extern thread_local COleMessageFilter* g_pMessageFilter;
@@ -751,9 +749,7 @@ ASSERT_RETAIL_DOC(m_ptd, 0x1e0);
 static_assert(sizeof(RetailCOleDocumentLayout) == 0x1e8,
               "retail COleDocument size");
 
-// Full retail COleClientItem shadow used for disassembly cross-checks. The
-// OpenMFC object only overlays the tail fields that do not collide with its
-// existing public members; its side-table state below covers the conflicts.
+// SDK layout for verifying offsets across the client item family.
 struct RetailCOleClientItemLayout {
     BYTE m_ccmdTargetPrefix[0x40];
     COleDocument* m_pDocument;             // +0x40; ctor RVA 0x244200 (mfc140u)
@@ -914,104 +910,54 @@ static_assert(sizeof(RetailCOleControlSiteLayout) == 0x180,
 } } }
 
 namespace openmfc { namespace detail { namespace olecore {
-using DocumentState = COleDocument;
-} } }
-
-namespace openmfc { namespace detail { namespace olecore {
 struct ContainerMenuMerge {
     MenuResource source;
     MenuResource help;
 };
+// A list node stays stable during reentrant COM calls. The references keep
+// SDK inline accessors and existing storage helpers on the same fields.
 struct ClientItemState {
-    COleClientItem* item = nullptr;
-    DWORD& itemNumber() const { return item->m_dwItemNumber; }
-    SCODE& lastStatus() const { return item->m_scLast; }
-    DWORD& adviseConnection() const { return item->m_dwConnection; }
-    BYTE& linkUnavailable() const { return item->m_bLinkUnavail; }
-    BYTE& monikerAssigned() const { return item->m_bMoniker; }
-    BYTE& externallyLocked() const { return item->m_bLocked; }
-    BYTE& needCommit() const { return item->m_bNeedCommit; }
-    BYTE& closing() const { return item->m_bClosing; }
-    IViewObject2*& viewObject() const { return item->m_lpViewObject; }
-    IStorage*& storage() const { return item->m_lpStorage; }
-    ILockBytes*& lockBytes() const { return item->m_lpLockBytes; }
-    IStorage*& newStorage() const { return item->m_lpNewStorage; }
-    CView*& activeView() const { return item->m_retailTail.m_pView; }
-    DWORD& savedViewStyle() const { return item->m_retailTail.m_dwContainerStyle; }
-    COleFrameHook*& inPlaceFrame() const { return item->m_retailTail.m_pInPlaceFrame; }
-    COleFrameHook*& inPlaceDoc() const { return item->m_retailTail.m_pInPlaceDoc; }
-    HWND& serverWindow() const { return item->m_retailTail.m_hWndServer; }
-    DWORD& frameMenuBarVisibility() const { return item->m_retailTail.m_dwFrameMenuBarVisibility; }
+    COleClientItem* const item;
+    COleClientItem::Auxiliary interfaces;
     LONG activeVerb = OLEIVERB_PRIMARY;
     BOOL modified = FALSE;
-    IUnknown* attachedDataObject = nullptr;
-    HGLOBAL iconicMetafile = nullptr;
-    HGLOBAL contentMetafile = nullptr;
-    IOleLink* cachedLink = nullptr;
-    IOleInPlaceObject* cachedInPlaceObject = nullptr;
-    OLE_STATUS cachedStatus = OLE_EMPTY;
-    COleControlSite* cachedControlSite = nullptr;
-    IOleInPlaceFrame* cachedFrame = nullptr;
-    IOleInPlaceUIWindow* cachedDocFrame = nullptr;
+    DWORD& itemNumber = item->m_dwItemNumber;
+    SCODE& lastStatus = item->m_scLast;
+    DWORD& adviseConnection = item->m_dwConnection;
+    BYTE& linkUnavailable = item->m_bLinkUnavail;
+    BYTE& monikerAssigned = item->m_bMoniker;
+    BYTE& externallyLocked = item->m_bLocked;
+    BYTE& needCommit = item->m_bNeedCommit;
+    BYTE& closing = item->m_bClosing;
+    IViewObject2*& viewObject = item->m_lpViewObject;
+    IStorage*& storage = item->m_lpStorage;
+    ILockBytes*& lockBytes = item->m_lpLockBytes;
+    IStorage*& newStorage = item->m_lpNewStorage;
+    CView* activeView = nullptr;
+    DWORD savedViewStyle = 0;
+    COleFrameHook* inPlaceFrame = nullptr;
+    COleFrameHook* inPlaceDoc = nullptr;
+    HWND serverWindow = nullptr;
+    DWORD frameMenuBarVisibility = 0;
     std::map<HMENU, ContainerMenuMerge> mergedMenus;
-    CString hostName, hostObjectName;
-    ClientItemState() = default;
+    CString hostName;
+    CString hostObjectName;
+    IUnknown* attachedDataObject = nullptr;
+    explicit ClientItemState(COleClientItem* object) : item(object) {}
     ClientItemState(const ClientItemState&) = delete;
     ClientItemState& operator=(const ClientItemState&) = delete;
-    void ReleaseState() {
-        if(attachedDataObject)attachedDataObject->Release();
-        if(item) {
-            if(viewObject())viewObject()->Release();
-            if(storage())storage()->Release();
-            if(lockBytes())lockBytes()->Release();
-        }
-        if(iconicMetafile)GlobalFree(iconicMetafile);
-        if(contentMetafile)GlobalFree(contentMetafile);
+    ~ClientItemState() {
+        if (attachedDataObject) attachedDataObject->Release();
     }
-    ClientItemState(ClientItemState&& other) noexcept { *this=std::move(other); }
-    ClientItemState& operator=(ClientItemState&& other) noexcept {
-        if(this==&other)return *this;
-        ReleaseState();
-        item=other.item;other.item=nullptr;
-        activeVerb=other.activeVerb;other.activeVerb=OLEIVERB_PRIMARY;
-        modified=other.modified;other.modified=FALSE;
-        attachedDataObject=other.attachedDataObject;other.attachedDataObject=nullptr;
-        iconicMetafile=other.iconicMetafile;other.iconicMetafile=nullptr;
-        contentMetafile=other.contentMetafile;other.contentMetafile=nullptr;
-        cachedLink=other.cachedLink;other.cachedLink=nullptr;
-        cachedInPlaceObject=other.cachedInPlaceObject;other.cachedInPlaceObject=nullptr;
-        cachedStatus=other.cachedStatus;other.cachedStatus=OLE_EMPTY;
-        cachedControlSite=other.cachedControlSite;other.cachedControlSite=nullptr;
-        cachedFrame=other.cachedFrame;other.cachedFrame=nullptr;
-        cachedDocFrame=other.cachedDocFrame;other.cachedDocFrame=nullptr;
-        mergedMenus=std::move(other.mergedMenus);
-        hostName=std::move(other.hostName);hostObjectName=std::move(other.hostObjectName);
-        return *this;
-    }
-    ~ClientItemState() { ReleaseState(); }
 };
 } } }
 
 namespace openmfc { namespace detail { namespace olecore {
 struct ServerDocState {
     COleServerDoc* document = nullptr;
+    std::vector<COleServerItem*> items;
     CString hostName;
-    BOOL transition = FALSE;
-    CDocObjectServer* ownedServer = nullptr;
-    ServerInPlaceState* inPlaceState = nullptr;
-    std::vector<COleServerItem*> items() const;
-    CString& hostObjectName() { return document->m_retailTail.m_strHostObj; }
-
-};
-} } }
-
-namespace openmfc { namespace detail { namespace olecore {
-struct ServerItemState {
-    COleServerItem* item = nullptr;
-    COleDataSource* dataSource = nullptr;
-    SIZE contentExtent = {0, 0};
-    BOOL hasExtent = FALSE;
-    ~ServerItemState() { delete dataSource; }
+    CString hostObjectName;
 };
 } } }
 
@@ -1061,19 +1007,18 @@ struct OleControlState {
 namespace openmfc { namespace detail { namespace olecore {
 } } }
 namespace openmfc { namespace detail { namespace olecore {
-
 } } }
 namespace openmfc { namespace detail { namespace olecore {
-extern std::vector<ClientItemState> g_clientItemStates;
+extern std::list<ClientItemState> g_clientItemStates;
 } } }
 namespace openmfc { namespace detail { namespace olecore {
 extern std::vector<ServerDocState> g_serverDocStates;
 } } }
 namespace openmfc { namespace detail { namespace olecore {
-extern std::vector<ServerItemState> g_serverItemStates;
+extern std::vector<OleControlState> g_oleControlStates;
 } } }
 namespace openmfc { namespace detail { namespace olecore {
-extern std::vector<OleControlState> g_oleControlStates;
+extern std::vector<COleObjectFactory*> g_oleObjectFactories;
 } } }
 
 namespace openmfc { namespace detail { namespace olecore {
@@ -1095,11 +1040,9 @@ namespace openmfc { namespace detail { namespace olecore {
 } } }
 
 namespace openmfc { namespace detail { namespace olecore {
-DocumentState* GetDocumentState(COleDocument* document, bool create);
 } } }
 
 namespace openmfc { namespace detail { namespace olecore {
-void RemoveDocumentState(COleDocument* document);
 } } }
 
 namespace openmfc { namespace detail { namespace olecore {
@@ -1136,7 +1079,7 @@ public:
     HRESULT STDMETHODCALLTYPE GetObject(LPOLESTR pszItem, DWORD, IBindCtx*, REFIID riid, void** ppvObject) override {
         if (!ppvObject) return E_POINTER;
         *ppvObject = nullptr;
-        COleClientItem* item = m_document ? m_document->OnGetLinkedItem(pszItem) : nullptr;
+        COleClientItem* item = m_document ? m_document->FindClientItem(pszItem) : nullptr;
         if (!item || !item->GetObject()) return MK_E_NOOBJECT;
         return item->GetObject()->QueryInterface(riid, ppvObject);
     }
@@ -1146,7 +1089,7 @@ public:
         return E_FAIL;
     }
     HRESULT STDMETHODCALLTYPE IsRunning(LPOLESTR pszItem) override {
-        COleClientItem* item = m_document ? m_document->OnGetLinkedItem(pszItem) : nullptr;
+        COleClientItem* item = m_document ? m_document->FindClientItem(pszItem) : nullptr;
         return (item && item->IsRunning()) ? S_OK : S_FALSE;
     }
 
@@ -1182,14 +1125,6 @@ ServerDocState* GetServerDocState(COleServerDoc* document, bool create);
 
 namespace openmfc { namespace detail { namespace olecore {
 void RemoveServerDocState(COleServerDoc* document);
-} } }
-
-namespace openmfc { namespace detail { namespace olecore {
-ServerItemState* GetServerItemState(COleServerItem* item, bool create);
-} } }
-
-namespace openmfc { namespace detail { namespace olecore {
-void RemoveServerItemState(COleServerItem* item);
 } } }
 
 namespace openmfc { namespace detail { namespace olecore {
@@ -1275,7 +1210,59 @@ size_t ParseLinkedItemIndex(const wchar_t* itemName);
 
 
 
+namespace openmfc { namespace detail { namespace olecore {
+class OleMessageFilterAdapter : public IMessageFilter {
+public:
+    explicit OleMessageFilterAdapter(COleMessageFilter* filter) : m_refCount(1), m_filter(filter) {}
 
+    HRESULT STDMETHODCALLTYPE QueryInterface(REFIID riid, void** ppvObject) override {
+        if (!ppvObject) return E_POINTER;
+        if (riid == IID_IUnknown || riid == IID_IMessageFilter) {
+            *ppvObject = static_cast<IMessageFilter*>(this);
+            AddRef();
+            return S_OK;
+        }
+        *ppvObject = nullptr;
+        return E_NOINTERFACE;
+    }
+    ULONG STDMETHODCALLTYPE AddRef() override { return InterlockedIncrement(&m_refCount); }
+    ULONG STDMETHODCALLTYPE Release() override {
+        ULONG ref = InterlockedDecrement(&m_refCount);
+        if (ref == 0) delete this;
+        return ref;
+    }
+    DWORD STDMETHODCALLTYPE HandleInComingCall(DWORD, HTASK, DWORD, LPINTERFACEINFO) override {
+        return SERVERCALL_ISHANDLED;
+    }
+    DWORD STDMETHODCALLTYPE RetryRejectedCall(HTASK, DWORD, DWORD rejectType) override {
+        if (!m_filter) return static_cast<DWORD>(-1);
+        if (rejectType == SERVERCALL_RETRYLATER) {
+            if (m_filter->m_nRetryReply != 0) return m_filter->m_nRetryReply;
+            return m_filter->m_bEnableBusy ? 250 : static_cast<DWORD>(-1);
+        }
+        return static_cast<DWORD>(-1);
+    }
+    DWORD STDMETHODCALLTYPE MessagePending(HTASK, DWORD, DWORD) override {
+        if (!m_filter) return PENDINGMSG_WAITDEFPROCESS;
+        MSG msg = {};
+        BOOL hasMsg = ::PeekMessageW(&msg, nullptr, 0, 0, PM_NOREMOVE);
+        return m_filter->OnMessagePending(hasMsg ? &msg : nullptr)
+            ? PENDINGMSG_WAITDEFPROCESS
+            : PENDINGMSG_CANCELCALL;
+    }
+
+private:
+    LONG m_refCount;
+    COleMessageFilter* m_filter;
+};
+} } }
+
+namespace openmfc { namespace detail { namespace olecore {
+extern thread_local OleMessageFilterAdapter* g_messageFilterAdapter;
+} } }
+namespace openmfc { namespace detail { namespace olecore {
+extern thread_local IMessageFilter* g_previousMessageFilter;
+} } }
 
 
 
@@ -1670,51 +1657,6 @@ MS_ABI int impl__AfxOleGetMessageFilter();
 namespace openmfc { namespace detail { namespace olecore {
 HWND GetSiteParentWindow(const COleControlSite* pSite);
 } } }
-
-namespace openmfc { namespace detail { namespace olecore {
-RECT GetSitePositionRect(const COleControlSite* pSite);
-} } }
-
-namespace openmfc { namespace detail { namespace olecore {
-void SetVariantBool(VARIANT* pVar, BOOL value);
-} } }
-
-namespace openmfc { namespace detail { namespace olecore {
-BOOL TryGetAmbientOverride(COleControlSite* pSite, DISPID dispid, VARIANT* pVarResult);
-} } }
-
-namespace openmfc { namespace detail { namespace olecore {
-
-} } }
-
-namespace openmfc { namespace detail { namespace olecore {
-void SetControlSiteId(const COleControlSite*, UINT);
-BOOL TryGetControlSiteId(const COleControlSite*, UINT*);
-IOleClientSite* GetControlSiteClientSite(COleControlSite*,bool);
-} } }
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
 
 //=============================================================================
 // COleControlContainer

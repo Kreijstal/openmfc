@@ -12,16 +12,14 @@
 #include <ocidl.h>
 #include "openmfc/afxwin.h"
 #include "detail/CWinAppSupport.h"
+#include "detail/RecoveryHandler.h"
+#include "detail/SdkVirtual.h"
 #include "detail/DlgcoreSupport.h"
 #include "detail/OlecoreSupport.h"
-#include "detail/OleDialogNavigationSupport.h"
-#include "detail/RegcoreSupport.h"
-#include "detail/CCmdTargetVirtualsSupport.h"
-#include "openmfc/afxdll_.h"
-extern "C" void MS_ABI impl__AfxLockGlobals__YAXH_Z(int);
-extern "C" void MS_ABI impl__AfxUnlockGlobals__YAXH_Z(int);
 #include "detail/SynccoreSupport.h"
 #include "detail/WincoreSupport.h"
+#include "detail/RegcoreSupport.h"
+#include "detail/AuxDataSupport.h"
 #include "detail/InetcoreSupport.h"
 #include "openmfc/afxmfc.h"
 #include "openmfc/afxstat_.h"
@@ -518,49 +516,11 @@ extern "C" void G3_MS_ABI impl__DestroyInstance_CMFCVisualManager__SAXH_Z(int bA
 // Thunks used by this group's implementations (this DLL defines its C++
 // methods only as extern "C" impl__ thunks -- see the file header comment).
 extern "C" void  MS_ABI impl__AfxDoRegisterMFCControlClass__YAXPEB_W0_Z(const wchar_t*, const wchar_t*);
-extern "C" void* MS_ABI impl___0CControlSiteFactoryMgr__QEAA_XZ(void* pThis);
-extern "C" BOOL  MS_ABI impl__RegisterSiteFactory_CControlSiteFactoryMgr__QEAAHPEAVIControlSiteFactory___Z(void* pThis, void* pFactory);
-extern "C" BOOL  MS_ABI impl__UnregisterSiteFactory_CControlSiteFactoryMgr__QEAAHPEAVIControlSiteFactory___Z(void* pThis, void* pFactory);
-extern "C" void* MS_ABI impl___0CCommandManager__IEAA_XZ(void* pThis);
 
-// Compatibility mirror for older consumers; new code uses module state.
+COccManager* OpenMfcSetOccManager(COccManager* requested);
 extern "C" void* g4_g_pOccManager = nullptr;
-extern "C" void* OpenMfcDefaultOccManager();
 
 namespace {
-
-// --- control-site factory registry ---------------------------------------
-// Retail AfxRegisterSiteFactory/AfxUnregisterSiteFactory (RVA 0x238450 /
-// 0x238490) fetch a process-local CControlSiteFactoryMgr and tail-call
-// CControlSiteFactoryMgr::RegisterSiteFactory / ::UnregisterSiteFactory.
-// OpenMFC has that class (core/ole/CControlSiteFactoryMgr.cpp) but no
-// process-local instance, so this group owns the singleton.
-CRITICAL_SECTION* g4_GetSiteFactoryLock() {
-    static CRITICAL_SECTION s_cs;
-    static bool s_inited = [] { ::InitializeCriticalSection(&s_cs); return true; }();
-    (void)s_inited;
-    return &s_cs;
-}
-
-S_Ccontrolsitefactorymgr* g4_GetSiteFactoryMgr() {
-    static S_Ccontrolsitefactorymgr s_mgr;   // zero-initialized static storage
-    static bool s_inited = [] {
-        impl___0CControlSiteFactoryMgr__QEAA_XZ(&s_mgr);
-        return true;
-    }();
-    (void)s_inited;
-    return &s_mgr;
-}
-
-// CControlSiteFactoryMgr::RegisterSiteFactory does an unconditional AddTail;
-// retail checks for an existing entry first (the CList::Find loop at RVA
-// 0x180238352), so the duplicate check lives here.
-bool g4_IsSiteFactoryRegistered(const S_Ccontrolsitefactorymgr* p, void* pFactory) {
-    for (const CNode* node = p->m_lstFactory.m_pNodeHead; node != nullptr; node = node->pNext) {
-        if (node->data == pFactory) return true;
-    }
-    return false;
-}
 
 // --- AFX_SIZEPARENTPARAMS -------------------------------------------------
 // Layout taken verbatim from MFC's own afxpriv.h (VS2022 atlmfc):
@@ -574,66 +534,6 @@ struct g4_AFX_SIZEPARENTPARAMS {
     SIZE sizeTotal;
     BOOL bStretch;
 };
-
-// --- DHtmlEventMapEntry ---------------------------------------------------
-// Layout from MFC's afxdhtml.h:
-//     struct DHtmlEventMapEntry
-//     { DHtmlEventMapEntryType nType; DISPID dispId; LPCTSTR szName;
-//       void (__stdcall CDHtmlSinkHandler::*pfnEventFunc)(); };
-// CDHtmlSinkHandler deliberately has two base classes, so the member pointer
-// is MSVC's multiple-inheritance form {void* pfn; int adj;} padded to 16 --
-// 32 bytes per entry, matching the 0x20 stride of retail's base map
-// (RVA 0x212020).  DHTMLEVENTMAPENTRY_END == 5 (NAME, CLASS, TAG, ELEMENT,
-// CONTROL, END).
-struct g4_DHtmlEventMapEntry {
-    int            nType;
-    long           dispId;
-    const wchar_t* szName;
-    void*          pfnEventFunc;
-    int            nAdjustor;
-    int            nPadding;
-};
-const g4_DHtmlEventMapEntry g4_dhtmlEventMapEmpty[] = {
-    { 5 /*DHTMLEVENTMAPENTRY_END*/, 0, nullptr, nullptr, 0, 0 },
-};
-
-// --- CCommandManager singleton -------------------------------------------
-// sizeof(CCommandManager) == 0x120: retail's vector deleting destructor
-// (RVA 0x2ee70) passes 0x120 to operator delete, and retail GetCmdMgr
-// (RVA 0x2ed70) is a bare `lea rax, <module-scope instance>; ret`, i.e. the
-// manager is a static singleton rather than a lazily new'd object.
-alignas(16) unsigned char g4_cmdMgrStorage[0x120];
-
-// Bring that storage into the state retail's constructor (RVA 0x2ed80)
-// leaves it in.  Zeroed storage is NOT safe: CCommandManager's public
-// accessors are INLINE in afxcommandmanager.h, so a client compiles them
-// into its own code and runs them against this object --
-// GetMenuUserImage() calls CMap::Lookup(), whose GetAssocAt() computes
-// `nHashValue % m_nHashTableSize` BEFORE testing m_pHashTable for NULL
-// (afxtempl.h:1538), i.e. a zeroed m_nHashTableSize is an integer
-// divide-by-zero in the caller.  The offsets below are exactly the stores
-// retail's constructor makes, and they agree independently with the member
-// layout in afxcommandmanager.h:
-//   0x000 CCommandManager vfptr
-//   0x008 m_CommandIndex            CMap  (hash size 0x018, block size 0x038)
-//   0x040 m_CommandIndexUser        CMap  (hash size 0x050, block size 0x070)
-//   0x078 m_DefaultImages           CMap  (hash size 0x088, block size 0x0a8)
-//   0x0b0 m_lstCommandsWithoutImages CList (            block size 0x0e0)
-//   0x0e8 m_mapMenuUserImages       CMap  (hash size 0x0f8, block size 0x118)
-// Everything else retail writes is zero, which static storage already is.
-// The six vfptrs stay NULL -- this DLL has no MSVC-layout vtable for CMap,
-// CList or CCommandManager -- which is harmless because none of the inline
-// accessors dispatch virtually and retail never destroys the singleton.
-void g4_InitCmdMgrStorage(unsigned char* p) {
-    static const unsigned kHashSizeOffsets[]  = { 0x18, 0x50, 0x88, 0xf8 };
-    static const unsigned kBlockSizeOffsets[] = { 0x38, 0x70, 0xa8, 0xe0, 0x118 };
-    for (unsigned off : kHashSizeOffsets) {
-        *reinterpret_cast<unsigned int*>(p + off) = 17;   // CMap m_nHashTableSize
-    }
-    for (unsigned off : kBlockSizeOffsets) {
-        *reinterpret_cast<long long*>(p + off) = 10;      // m_nBlockSize
-    }
-}
 
 }  // namespace
 
@@ -862,32 +762,16 @@ extern "C" void MS_ABI impl__AFXSoundThreadProc__YAXPEAX_Z(void* p0) {
     ::MessageBeep(static_cast<UINT>(reinterpret_cast<uintptr_t>(p0)));
 }
 // Symbol: ?AfxApplicationRecoveryWrapper@@YAKPEAX@Z
-// Real MFC forwards this OS Application-Recovery trampoline straight to
-// CWinApp::ApplicationRecoveryCallback (see the forward declaration of
-// impl__ApplicationRecoveryCallback_CWinApp__UEAAKPEAX_Z, added near the
-// top of this file, whose real definition lives in core/app/CWinApp.cpp).
 extern "C" unsigned long MS_ABI impl__AfxApplicationRecoveryWrapper__YAKPEAX_Z(void* p0) {
-    CWinApp* pApp = AfxGetApp();
-    if (!pApp) return 0;
-    return impl__ApplicationRecoveryCallback_CWinApp__UEAAKPEAX_Z(pApp, p0);
+    auto* app = AfxGetApp();
+    if (!app) return 0;
+    return openmfc::detail::sdk::Callback(app, 0x1b8,
+        impl__ApplicationRecoveryCallback_CWinApp__UEAAKPEAX_Z)(app, p0);
 }
 // Symbol: ?AfxAutosaveTimerProc@@YAXPEAUHWND__@@I_KK@Z
-// Retail, RVA 0x373f0 (mfc140u):
-//     CWinApp* pApp = AfxGetModuleState()->m_pCurrentWinApp;    // 0x133930, +0x8
-//     if (pApp) { CDataRecoveryHandler* p = pApp->GetDataRecoveryHandler();  // vslot +0x208
-//                 if (p) p->SetSaveDocumentInfoOnIdle(TRUE); }              // vslot +0x68
-// Both calls are virtual in retail and are made here through the objects' own vfptrs
-// by slot number (the CWinApp/CDataRecoveryHandler slot numbers are documented in
-// core/app/CDataRecoveryHandler.cpp, slot 13 = SetSaveDocumentInfoOnIdle).
-extern "C" void MS_ABI impl__AfxAutosaveTimerProc__YAXPEAUHWND____I_KK_Z(HWND hWnd, UINT uMsg, UINT_PTR idEvent, DWORD dwTime) {
-    (void)hWnd; (void)uMsg; (void)idEvent; (void)dwTime;
-    CWinApp* pApp = impl__AfxGetApp__YAPEAVCWinApp__XZ();
-    if (pApp == nullptr) return;
-    using GetHandlerFn = void* (MS_ABI*)(CWinApp*);
-    void* pHandler = reinterpret_cast<GetHandlerFn>((*reinterpret_cast<void* const* const*>(pApp))[0x208 / 8])(pApp);
-    if (pHandler == nullptr) return;
-    using SetOnIdleFn = void (MS_ABI*)(void*, BOOL);
-    reinterpret_cast<SetOnIdleFn>((*static_cast<void* const* const*>(pHandler))[0x68 / 8])(pHandler, TRUE);
+extern "C" void MS_ABI impl__AfxAutosaveTimerProc__YAXPEAUHWND____I_KK_Z(HWND, UINT, UINT_PTR, DWORD) {
+    namespace recovery = openmfc::detail::recovery;
+    if (auto* handler = recovery::Current(AfxGetApp())) recovery::SetSaveOnIdle(handler, TRUE);
 }
 // Symbol: ?AfxCheckError@@YAXJ@Z
 extern "C" void MS_ABI impl__AfxCheckError__YAXJ_Z(long p0) {
@@ -931,23 +815,23 @@ extern "C" int MS_ABI impl__AfxConnectionUnadvise__YAHPEAUIUnknown__AEBU_GUID__0
     pCP->Release();
     return SUCCEEDED(hr);
 }
-extern "C" IMAGE_DOS_HEADER __ImageBase;
-extern "C" int MS_ABI impl__AfxInitExtensionModule__YAHAEAUAFX_EXTENSION_MODULE__PEAUHINSTANCE_____Z(void*, void*);
 // Symbol: ?AfxCoreInitModule@@YAXXZ
 extern "C" void MS_ABI impl__AfxCoreInitModule__YAXXZ() {
-    // Retail 0x2af4b0 uses its DllMain-initialized core extension module.
-    // Initialize ours once on first use, with the containing DLL's handle.
-    static AFX_EXTENSION_MODULE coreModule = [] {
-        AFX_EXTENSION_MODULE module{};
-        impl__AfxInitExtensionModule__YAHAEAUAFX_EXTENSION_MODULE__PEAUHINSTANCE_____Z(
-            &module, &__ImageBase);
-        return module;
-    }();
-    auto* library = new CDynLinkLibrary(coreModule, TRUE);
-    library->m_factoryList.m_pHead = nullptr; // Retail 0x2af4e0, +0x60.
-    auto* state = impl__AfxGetModuleState__YAPEAVAFX_MODULE_STATE__XZ();
-    auto* appState = impl__AfxGetAppModuleState__YAPEAVAFX_MODULE_STATE__XZ();
-    if (!state->m_appLangDLL) state->m_appLangDLL = appState->m_appLangDLL;
+    // STUB: needs the core DLL's own AFX_EXTENSION_MODULE (retail static 0x3c3a28,
+    // filled by mfc140u's DllMain); this tree has neither DllMain nor that static.
+    // Retail AfxCoreInitModule (RVA 0x2af4b0, mfc140u):
+    //     p = operator new(0x80);                       // sizeof(CDynLinkLibrary)
+    //     if (p) CDynLinkLibrary::CDynLinkLibrary(p, coreDLL /* 0x3c3a28 */, TRUE);  // 0x2ae800
+    //     p->+0x60 = NULL;
+    //     pModuleState = AfxGetModuleState();           // 0x133930
+    //     pAppState    = AfxGetAppModuleState();        // 0x133900
+    //     if (pModuleState->m_appLangDLL == NULL)       // +0x98
+    //         pModuleState->m_appLangDLL = pAppState->m_appLangDLL;
+    // The CDynLinkLibrary constructor (core/runtime/CDynLinkLibrary.cpp) and the
+    // m_appLangDLL member (detail/RegcoreSupport.h) now exist; chaining a library
+    // built from an all-zero AFX_EXTENSION_MODULE (NULL hModule/hResource, no class
+    // list) onto m_libraryList would make AfxFindResourceHandle search a NULL module,
+    // which is worse than not registering one.
 }
 // Symbol: ?AfxCreateDC@@YAPEAUHDC__@@PEAX0@Z
 extern "C" void* MS_ABI impl__AfxCreateDC__YAPEAUHDC____PEAX0_Z(void* p0, void* p1) {
@@ -973,28 +857,19 @@ extern "C" int MS_ABI impl__AfxCriticalNewHandler__YAH_K_Z(unsigned __int64 p0) 
     AfxThrowMemoryException();
     return 0;
 }
+extern "C" int MS_ABI impl__AfxLoadString__YAHIPEA_WI_Z(UINT, LPWSTR, UINT);
 // Symbol: ?AfxCustomLogFont@@YAHIPEAUtagLOGFONTW@@@Z
-extern "C" int MS_ABI impl__AfxCustomLogFont__YAHIPEAUtagLOGFONTW___Z(unsigned int p0, void* /*struct*/* p1) {
-    // Real MFC's AFX_CUSTOMFONT type constants aren't declared anywhere in this
-    // repo's public headers, so the exact nFontType -> LOGFONT-field mapping
-    // can't be reproduced verbatim.  We approximate it with the same
-    // SPI_GETNONCLIENTMETRICS technique real MFC uses (see also
-    // GetChevronOwnerDrawMenuFont() in ManualSmallStubImplementationsSupport.cpp),
-    // picking the closest NONCLIENTMETRICS field for a handful of plausible
-    // small integer type codes and otherwise falling back to the menu font.
-    LOGFONTW* pLogFont = reinterpret_cast<LOGFONTW*>(p1);
-    if (pLogFont == nullptr) return 0;
-    NONCLIENTMETRICSW ncm{};
-    ncm.cbSize = sizeof(ncm);
-    if (!::SystemParametersInfoW(SPI_GETNONCLIENTMETRICS, sizeof(ncm), &ncm, 0)) return 0;
-    switch (p0) {
-        case 1: *pLogFont = ncm.lfCaptionFont; break;
-        case 2: *pLogFont = ncm.lfSmCaptionFont; break;
-        case 3: *pLogFont = ncm.lfStatusFont; break;
-        case 4: *pLogFont = ncm.lfMessageFont; break;
-        default: *pLogFont = ncm.lfMenuFont; break;
+extern "C" int MS_ABI impl__AfxCustomLogFont__YAHIPEAUtagLOGFONTW___Z(
+    UINT resource, LOGFONTW* font) {
+    if (!font) AfxThrowInvalidArgException();
+    wchar_t text[256]{};
+    if (!impl__AfxLoadString__YAHIPEA_WI_Z(resource, text, 256)) return FALSE;
+    if (auto* split = wcschr(text, L'\n')) {
+        *split++ = 0;
+        font->lfHeight = ::MulDiv(_wtoi(split), openmfc::detail::GetAuxData().cyPixelsPerInch, 72);
     }
-    return 1;
+    wcsncpy_s(font->lfFaceName, text, _TRUNCATE);
+    return TRUE;
 }
 // Symbol: ?AfxDelRegTreeHelper@@YAJPEAUHKEY__@@AEBV?$CStringT@_WV?$StrTraitMFC_DLL@_WV?$ChTraitsCRT@_W@ATL@@@@@ATL@@PEAVCAtlTransactionManager@3@@Z
 // LONG AFXAPI AfxDelRegTreeHelper(HKEY hParentKey, const CString& strKeyName,
@@ -1075,27 +950,20 @@ extern "C" long MS_ABI impl__AfxDllCanUnloadNow__YAJXZ() {
 }
 // Symbol: ?AfxDllGetClassObject@@YAJAEBU_GUID@@0PEAPEAX@Z
 extern "C" long MS_ABI impl__AfxDllGetClassObject__YAJAEBU_GUID__0PEAPEAX_Z(const void* /*struct*/* p0, const void* /*struct*/* p1, void** p2) {
-    // Retail 0x252730: registered factories only, local list before extensions.
-    *p2=nullptr;
-    const auto& clsid=*reinterpret_cast<const CLSID*>(p0);
-    auto* module=impl__AfxGetModuleState__YAPEAVAFX_MODULE_STATE__XZ();
-    auto find=[&](COleObjectFactory* factory)->COleObjectFactory* {
-        for(;factory;factory=factory->m_pNextFactory)
-            if(factory->m_bRegistered && IsEqualGUID(factory->m_clsid,clsid))return factory;
-        return nullptr;
-    };
-    impl__AfxLockGlobals__YAXH_Z(0);
-    COleObjectFactory* found=find(module->m_factoryList.GetHead());
-    if(found) {
-        auto result=impl__InternalQueryInterface_CCmdTarget__QEAAKPEBXPEAPEAX_Z(found,p1,p2);
-        impl__AfxUnlockGlobals__YAXH_Z(0);return result;
+    if (!p2) return E_POINTER;
+    *p2 = nullptr;
+    if (!p0 || !p1) return E_INVALIDARG;
+    const CLSID& clsid = *reinterpret_cast<const CLSID*>(p0);
+    const IID& riid = *reinterpret_cast<const IID*>(p1);
+    // Walk the real registered-factory list: COleObjectFactory instances
+    // add themselves to g_oleObjectFactories on construction (see
+    // detail/OlecoreSupport.{h,cpp} and core/ole/COleObjectFactory.cpp).
+    for (COleObjectFactory* pFactory : openmfc::detail::olecore::g_oleObjectFactories) {
+        if (pFactory && IsEqualCLSID(pFactory->GetClassID(), clsid)) {
+            return pFactory->m_xClassFactory.QueryInterface(riid, p2);
+        }
     }
-    impl__AfxUnlockGlobals__YAXH_Z(0);
-    impl__AfxLockGlobals__YAXH_Z(0);
-    for(auto* library=module->m_libraryList.GetHead();library;library=library->m_pNextDLL)
-        if((found=find(library->m_factoryList.GetHead())))break;
-    HRESULT result=found?static_cast<HRESULT>(impl__InternalQueryInterface_CCmdTarget__QEAAKPEBXPEAPEAX_Z(found,p1,p2)):CLASS_E_CLASSNOTAVAILABLE;
-    impl__AfxUnlockGlobals__YAXH_Z(0);return result;
+    return CLASS_E_CLASSNOTAVAILABLE;
 }
 // Symbol: ?AfxDoRegisterMFCControlClass@@YAXPEB_W0@Z
 extern "C" void MS_ABI impl__AfxDoRegisterMFCControlClass__YAXPEB_W0_Z(const wchar_t* p0, const wchar_t* p1) {
@@ -1202,48 +1070,57 @@ extern "C" void MS_ABI impl__AfxDrawGrayBitmap__YAXPEAVCDC__HHAEBVCBitmap__K_Z(v
     if (hSrcDC != nullptr) ::DeleteDC(hSrcDC);
     if (hDstDC != nullptr) ::DeleteDC(hDstDC);
 }
-// Symbol: ?AfxEditviewTerm@@YAXXZ
-extern "C" void MS_ABI impl__AfxEditviewTerm__YAXXZ() {
-    // STUB. Retail AfxEditviewTerm (RVA 0x277ff0, mfc140u; the mfc140.dll
-    // export map has no RVA for it):
-    //     if (hFont != NULL) { ::DeleteObject(hFont); hFont = NULL; }
-    // where hFont is a module static (0x1803c4090 in mfc140u) that
-    // CEditView::OnCreate (RVA 0x278270, mfc140u) fills once, under
-    // AfxLockGlobals(6), with ::CreateFontIndirectW of a zeroed LOGFONT that
-    // takes lfHeight and lfWeight from ::GetObjectW(GetStockObject(SYSTEM_FONT)),
-    // sets lfCharSet = 1 (DEFAULT_CHARSET) and lfFaceName "Lucida Sans Unicode",
-    // and is then passed through AfxCustomLogFont(0xF232, ...); OnCreate then sends it to each edit view with WM_SETFONT, and
-    // registers AfxEditviewTerm once through the CRT atexit helper at RVA
-    // 0x2b7770.
-    // Not transcribable here: this repo's CEditView::OnCreate
-    // (core/view/CEditView.cpp:156) creates the EDIT window only and never
-    // creates or shares a font, so there is no handle for this hook to free.
-    // Deleting nothing is what retail does whenever the static is NULL.
-}
 // Symbol: ?AfxEnableControlContainer@@YAXPEAVCOccManager@@@Z
 // AfxEnableControlContainer(COccManager* pOccManager)
 extern "C" void MS_ABI impl__AfxEnableControlContainer__YAXPEAVCOccManager___Z(void* pOccManager) {
-    // Retail 0x237260 selects the process-local default for NULL and stores
-    // the selected manager in AFX_MODULE_STATE+0xa0.
-    if (!pOccManager) pOccManager = OpenMfcDefaultOccManager();
-    impl__AfxGetModuleState__YAPEAVAFX_MODULE_STATE__XZ()->m_pOccManager = static_cast<COccManager*>(pOccManager);
-    g4_g_pOccManager = pOccManager;
+    g4_g_pOccManager = OpenMfcSetOccManager(static_cast<COccManager*>(pOccManager));
 }
+extern "C" int MS_ABI impl__AfxRegisterClass__YAHPEAUtagWNDCLASSW___Z(WNDCLASSW*);
 // Symbol: ?AfxEndDeferRegisterClass@@YAHJ@Z
-extern "C" int MS_ABI impl__AfxEndDeferRegisterClass__YAHJ_Z(long p0) {
-    // OpenMFC only models the single base "AfxWnd"-style window class
-    // (RegisterOpenMFCClass/g_atomOpenMFCClass); register it on demand for
-    // any requested AFX_WND_REG bit and report success. Real MFC registers a
-    // distinct class per bit (AfxWnd/AfxControlBar/AfxMDIFrame/...), which
-    // OpenMFC does not yet model separately.
-    (void)p0;
-    if (!g_atomOpenMFCClass) {
-        HINSTANCE hInst = AfxGetInstanceHandle();
-        if (!hInst) hInst = ::GetModuleHandleW(nullptr);
-        g_atomOpenMFCClass = RegisterOpenMFCClass(hInst);
+extern "C" int MS_ABI impl__AfxEndDeferRegisterClass__YAHJ_Z(long requested) {
+    auto* module = impl__AfxGetModuleState__YAPEAVAFX_MODULE_STATE__XZ();
+    DWORD pending = static_cast<DWORD>(requested) & ~module->m_fRegisteredClasses;
+    if (!pending) return TRUE;
+    DWORD registered = 0;
+    WNDCLASSW wc{};
+    wc.lpfnWndProc = ::DefWindowProcW;
+    wc.hInstance = module->m_hCurrentInstanceHandle;
+    wc.hCursor = ::LoadCursorW(nullptr, IDC_ARROW);
+    auto add = [&](DWORD bit, LPCWSTR name, UINT style, int color, WORD icon = 0) {
+        if (!(pending & bit)) return;
+        wc.style = style;
+        wc.lpszClassName = name;
+        wc.hbrBackground = reinterpret_cast<HBRUSH>(INT_PTR(color));
+        wc.hIcon = icon ? ::LoadIconW(wc.hInstance, MAKEINTRESOURCEW(icon)) : nullptr;
+        if (icon && !wc.hIcon) wc.hIcon = ::LoadIconW(nullptr, IDI_APPLICATION);
+        if (impl__AfxRegisterClass__YAHPEAUtagWNDCLASSW___Z(&wc)) registered |= bit;
+    };
+    constexpr UINT viewStyle = CS_HREDRAW | CS_VREDRAW | CS_DBLCLKS;
+    add(0x01, L"AfxWnd140u", viewStyle, 0);
+    add(0x20, L"AfxOleControl140u", viewStyle | CS_PARENTDC, 0);
+    add(0x02, L"AfxControlBar140u", 0, COLOR_BTNFACE + 1);
+    add(0x04, L"AfxMDIFrame140u", 0, 0, 0x7a01);
+    add(0x08, L"AfxFrameOrView140u", viewStyle, COLOR_WINDOW + 1, 0x7a02);
+
+    // MFC's registration mask uses a different bit order from INITCOMMONCONTROLSEX.
+    constexpr struct { DWORD flag, classes; } controls[] = {
+        {0x10, ICC_WIN95_CLASSES}, {0x40, ICC_UPDOWN_CLASS}, {0x80, ICC_TREEVIEW_CLASSES},
+        {0x100, ICC_TAB_CLASSES}, {0x200, ICC_PROGRESS_CLASS}, {0x400, ICC_LISTVIEW_CLASSES},
+        {0x800, ICC_HOTKEY_CLASS}, {0x1000, ICC_BAR_CLASSES}, {0x2000, ICC_ANIMATE_CLASS},
+        {0x4000, ICC_INTERNET_CLASSES}, {0x8000, ICC_COOL_CLASSES}, {0x10000, ICC_USEREX_CLASSES},
+        {0x20000, ICC_DATE_CLASSES}, {0x40000, ICC_LINK_CLASS}, {0x80000, ICC_PAGESCROLLER_CLASS}
+    };
+    for (auto item : controls) {
+        if (!(pending & item.flag)) continue;
+        INITCOMMONCONTROLSEX init{sizeof(init), item.classes};
+        if (::InitCommonControlsEx(&init)) registered |= item.flag;
     }
-    return TRUE;
+    module->m_fRegisteredClasses |= registered;
+    if ((module->m_fRegisteredClasses & 0x3fc0) == 0x3fc0)
+        module->m_fRegisteredClasses |= 0x10;
+    return (module->m_fRegisteredClasses & pending) == pending;
 }
+
 // Symbol: ?AfxEnumMetaFileProc@@YAHPEAUHDC__@@PEAUtagHANDLETABLE@@PEAUtagMETARECORD@@H_J@Z
 extern "C" int MS_ABI impl__AfxEnumMetaFileProc__YAHPEAUHDC____PEAUtagHANDLETABLE__PEAUtagMETARECORD__H_J_Z(void* /*struct*/* p0, void* /*struct*/* p1, void* /*struct*/* p2, int p3, __int64 p4) {
     (void)p4;
@@ -1595,7 +1472,7 @@ extern "C" int MS_ABI impl__AfxInitCurrentStateApp__YAHXZ() {
     return AfxGetApp() != nullptr;
 }
 // Symbol: ?AfxInitExtensionModule@@YAHAEAUAFX_EXTENSION_MODULE@@PEAUHINSTANCE__@@@Z
-extern "C" int MS_ABI impl__AfxInitExtensionModule__YAHAEAUAFX_EXTENSION_MODULE__PEAUHINSTANCE_____Z(void* p0, void* p1) {
+extern "C" int MS_ABI impl__AfxInitExtensionModule__YAHAEAUAFX_EXTENSION_MODULE__PEAUHINSTANCE_____Z(void* /*struct*/* p0, void* /*struct*/* p1) {
     // Mirrors the real afxext.h AFX_EXTENSION_MODULE layout (also mirrored
     // in detail/COleControlModuleSupport.h, not included here): BOOL
     // bInitialized; HMODULE hModule; HMODULE hResourceModule;
@@ -1792,7 +1669,7 @@ extern "C" int MS_ABI impl__AfxOleCanExitApp__YAHXZ() {
 }
 // Symbol: ?AfxOleGetUserCtrl@@YAHXZ
 extern "C" int MS_ABI impl__AfxOleGetUserCtrl__YAHXZ() {
-    return openmfc::detail::olecore::g_bOleUserCtrl;
+    return impl__AfxGetModuleState__YAPEAVAFX_MODULE_STATE__XZ()->m_bUserCtrl;
 }
 // Symbol: ?AfxOleInit@@YAHXZ
 extern "C" int MS_ABI impl__AfxOleInit__YAHXZ() {
@@ -1892,7 +1769,7 @@ extern "C" void MS_ABI impl__AfxOleOnReleaseAllObjects__YAXXZ() {
     // g_nOleLockCount): terminate the application unless the user has taken
     // control of it, which is what the AfxOleSetUserCtrl/AfxOleGetUserCtrl
     // flag records.
-    if (openmfc::detail::olecore::g_bOleUserCtrl) return;
+    if (impl__AfxGetModuleState__YAPEAVAFX_MODULE_STATE__XZ()->m_bUserCtrl) return;
     CWinThread* pThread = AfxGetThread();
     if (!pThread) return;
     CWnd* pMainWnd = pThread->m_pMainWnd;
@@ -2158,7 +2035,7 @@ extern "C" void MS_ABI impl__AfxOleSetEditMenu__YAXPEAVCOleClientItem__PEAVCMenu
 }
 // Symbol: ?AfxOleSetUserCtrl@@YAXH@Z
 extern "C" void MS_ABI impl__AfxOleSetUserCtrl__YAXH_Z(int p0) {
-    openmfc::detail::olecore::g_bOleUserCtrl = p0 ? TRUE : FALSE;
+    impl__AfxGetModuleState__YAPEAVAFX_MODULE_STATE__XZ()->m_bUserCtrl = p0 ? TRUE : FALSE;
 }
 // Symbol: ?AfxOleTerm@@YAXH@Z
 extern "C" void MS_ABI impl__AfxOleTerm__YAXH_Z(int p0) {
@@ -2619,27 +2496,9 @@ extern "C" int MS_ABI impl__AfxRegisterPreviewHandler__YAHPEB_W00_Z(const wchar_
     ::RegCloseKey(hKey);
     return (lr == ERROR_SUCCESS) ? 1 : 0;
 }
-// Symbol: ?AfxRegisterSiteFactory@@YAHPEAVIControlSiteFactory@@@Z
-// AfxRegisterSiteFactory(IControlSiteFactory* pFactory)
 extern "C" int MS_ABI impl__AfxRegisterSiteFactory__YAHPEAVIControlSiteFactory___Z(void* pFactory) {
-    // Retail (RVA 0x238450) resolves the process-local CControlSiteFactoryMgr
-    // and tail-calls CControlSiteFactoryMgr::RegisterSiteFactory; the same
-    // shape is used here against this group's singleton (see prologue).
-    // NOTE: both retail paths of that member (RVA 0x238340) end in
-    // `xor eax,eax`, i.e. retail answers FALSE even after a successful add.
-    // OpenMFC's member returns TRUE, and this forwarder returns whatever the
-    // member says so the two never disagree.
-    if (pFactory == nullptr) {
-        return FALSE;   // retail throws an invalid-argument exception here
-    }
-    S_Ccontrolsitefactorymgr* pMgr = g4_GetSiteFactoryMgr();
-    CRITICAL_SECTION* pLock = g4_GetSiteFactoryLock();
-    ::EnterCriticalSection(pLock);
-    BOOL bResult = g4_IsSiteFactoryRegistered(pMgr, pFactory)
-        ? TRUE      // already registered: retail's Find hit skips the AddTail
-        : impl__RegisterSiteFactory_CControlSiteFactoryMgr__QEAAHPEAVIControlSiteFactory___Z(pMgr, pFactory);
-    ::LeaveCriticalSection(pLock);
-    return bResult;
+    return openmfc::detail::ControlSiteFactories().RegisterSiteFactory(
+        static_cast<IControlSiteFactory*>(pFactory));
 }
 // Symbol: ?AfxRegisterThumbnailHandler@@YAHPEB_W0K@Z
 // AfxRegisterThumbnailHandler(LPCWSTR pszCLSID, LPCWSTR pszExt, DWORD dwFlags)
@@ -2843,22 +2702,6 @@ extern "C" void MS_ABI impl__AfxTermExtensionModule__YAXAEAUAFX_EXTENSION_MODULE
     pState->pFirstSharedClass = nullptr;
     pState->pFirstSharedFactory = nullptr;
 }
-// Symbol: ?AfxTrackerTerm@@YAXXZ
-extern "C" void MS_ABI impl__AfxTrackerTerm__YAXXZ() {
-    // STUB. Retail AfxTrackerTerm (RVA 0x275e00, mfc140u):
-    //     for each of two module-static GDI handles (0x1803c4030 and
-    //     0x1803c4038 in mfc140u):
-    //         if (h != NULL) { ::DeleteObject(h); h = NULL; }
-    // i.e. it frees the GDI objects CRectTracker creates lazily and caches:
-    // a scan of mfc140u .text for rip-relative references to the two statics
-    // finds them stored inside CRectTracker::Construct (RVA 0x275eb0, mfc140u)
-    // and loaded inside CRectTracker::Draw (RVA 0x276120, mfc140u), besides
-    // this function.
-    // Not transcribable here: OpenMFC's CRectTracker (core/gdi/CRectTracker.cpp)
-    // caches no GDI objects -- grepped it for Create*Brush / CreatePen /
-    // DeleteObject / LoadBitmap: no matches; its only brush is
-    // GetStockObject(BLACK_BRUSH), which must not be deleted. Nothing to free.
-}
 // Symbol: ?AfxUnRegisterPreviewHandler@@YAHPEB_W@Z
 // AfxUnRegisterPreviewHandler(LPCWSTR pszCLSID)
 extern "C" int MS_ABI impl__AfxUnRegisterPreviewHandler__YAHPEB_W_Z(const wchar_t* p0) {
@@ -2896,29 +2739,12 @@ extern "C" void MS_ABI impl__AfxUnmergeMenus__YAXPEAUHMENU____00_Z(HMENU shared,
         }
     }
 }
-// Symbol: ?AfxUnregisterSiteFactory@@YAHPEAVIControlSiteFactory@@@Z
-// AfxUnregisterSiteFactory(IControlSiteFactory* pFactory)
 extern "C" int MS_ABI impl__AfxUnregisterSiteFactory__YAHPEAVIControlSiteFactory___Z(void* pFactory) {
-    // Mirror of AfxRegisterSiteFactory: retail (RVA 0x238490) tail-calls
-    // CControlSiteFactoryMgr::UnregisterSiteFactory, which walks the list and
-    // returns TRUE only when the factory was actually found and removed
-    // (RVA 0x2383c0) -- the same contract OpenMFC's member implements.
-    if (pFactory == nullptr) {
-        return FALSE;   // retail throws an invalid-argument exception here
-    }
-    S_Ccontrolsitefactorymgr* pMgr = g4_GetSiteFactoryMgr();
-    CRITICAL_SECTION* pLock = g4_GetSiteFactoryLock();
-    ::EnterCriticalSection(pLock);
-    BOOL bResult = impl__UnregisterSiteFactory_CControlSiteFactoryMgr__QEAAHPEAVIControlSiteFactory___Z(pMgr, pFactory);
-    ::LeaveCriticalSection(pLock);
-    return bResult;
+    return openmfc::detail::ControlSiteFactories().UnregisterSiteFactory(
+        static_cast<IControlSiteFactory*>(pFactory));
 }
-namespace openmfc { namespace detail { namespace regcore {
-void UnregisterModuleWindowClasses();
-} } }
 // Symbol: ?AfxUnregisterWndClasses@@YAXXZ
 extern "C" void MS_ABI impl__AfxUnregisterWndClasses__YAXXZ() {
-    openmfc::detail::regcore::UnregisterModuleWindowClasses();
     // OpenMFC only tracks the single base OpenMFC window-class atom; unwind
     // it the same way RegisterOpenMFCClass registers it. Real MFC also
     // unregisters AfxControlBar/AfxMDIFrame/etc., which OpenMFC does not
@@ -3044,33 +2870,6 @@ extern "C" void MS_ABI impl__ControlBarCleanUp__YAXXZ() {
     //
 
 }
-// Symbol: ?GetCmdMgr@@YAPEAVCCommandManager@@XZ
-extern "C" void* MS_ABI impl__GetCmdMgr__YAPEAVCCommandManager__XZ() {
-    // Retail GetCmdMgr (RVA 0x2ed70) hands back the address of a module-scope
-    // CCommandManager built by static initialization -- it never allocates
-    // and never returns NULL, so callers dereference the result unchecked.
-    // The size of that object is known (0x120; see g4_cmdMgrStorage in the
-    // prologue), so the singleton is modelled with static storage of exactly
-    // that size and run through OpenMFC's own constructor thunk.
-    // That thunk is a no-op, which would leave every embedded CMap with
-    // m_nHashTableSize == 0 -- and the header-inline CCommandManager
-    // accessors that clients compile into their own code divide by exactly
-    // that field -- so the constants retail's constructor writes are applied
-    // here as well (see g4_InitCmdMgrStorage; the values are idempotent).
-    // Caveat: the six vfptr slots retail fills in (0x00, 0x08, 0x40, 0x78,
-    // 0xb0, 0xe8) stay null.  That is safe for every exported
-    // CCommandManager method -- all of which ignore their `this` -- and for
-    // the inline accessors, which dispatch nothing; only a virtual delete of
-    // the manager would fault, which retail never does since the singleton
-    // is static.
-    static bool s_inited = [] {
-        impl___0CCommandManager__IEAA_XZ(g4_cmdMgrStorage);
-        g4_InitCmdMgrStorage(g4_cmdMgrStorage);
-        return true;
-    }();
-    (void)s_inited;
-    return g4_cmdMgrStorage;
-}
 // Symbol: ?GetCommCtrlVersion@@YAJPEAK0@Z
 extern "C" long MS_ABI impl__GetCommCtrlVersion__YAJPEAK0_Z(unsigned long* p0, unsigned long* p1) {
     if (!p0 || !p1) return E_INVALIDARG;
@@ -3103,18 +2902,6 @@ extern "C" long MS_ABI impl__GetCommCtrlVersion__YAJPEAK0_Z(unsigned long* p0, u
     ::FreeLibrary(hMod);
     return hr;
 }
-// Symbol: ?GetDHtmlEventMap@@YAPEBUDHtmlEventMapEntry@@XZ
-extern "C" void* MS_ABI impl__GetDHtmlEventMap__YAPEBUDHtmlEventMapEntry__XZ() {
-    // A DHTML event map is a table walked until its DHTMLEVENTMAPENTRY_END
-    // row (END_DHTML_EVENT_MAP in afxdhtml.h emits exactly that terminator),
-    // and retail (RVA 0x212020) returns the address of a static table, never
-    // NULL -- so the honest empty answer is a terminator-only table, not a
-    // null pointer that every walker would dereference.  Retail's own base
-    // map carries one entry plus the terminator, but its handler is an
-    // internal MFC member function with no counterpart here, so only the
-    // terminator is reproduced.
-    return const_cast<g4_DHtmlEventMapEntry*>(g4_dhtmlEventMapEmpty);
-}
 // Symbol: ?IsHelpKey@@YAHPEAUtagMSG@@@Z
 extern "C" int MS_ABI impl__IsHelpKey__YAHPEAUtagMSG___Z(void* /*struct*/* p0) {
     const MSG* pMsg = reinterpret_cast<const MSG*>(p0);
@@ -3125,11 +2912,6 @@ extern "C" int MS_ABI impl__IsHelpKey__YAHPEAUtagMSG___Z(void* /*struct*/* p0) {
     if (::GetKeyState(VK_MENU) < 0) return FALSE;
     return TRUE;
 }
-// Symbol: ?TaskDialogCallback@@YAJPEAUHWND__@@I_K_J2@Z
-extern "C" long MS_ABI impl__TaskDialogCallback__YAJPEAUHWND____I_K_J2_Z(HWND p0, unsigned int p1, unsigned __int64 p2, __int64 p3, __int64 p4) {
-    extern long __cdecl OpenMfcTaskDialogCallback(HWND,UINT,WPARAM,LPARAM,LONG_PTR);
-    return OpenMfcTaskDialogCallback(static_cast<HWND>(p0),p1,p2,p3,p4);
-}
 // Symbol: ?_AfxDeleteRegKey@@YAHPEB_W@Z
 extern "C" int MS_ABI impl___AfxDeleteRegKey__YAHPEB_W_Z(const wchar_t* p0) {
     if (!p0 || !p0[0]) return FALSE;
@@ -3139,16 +2921,23 @@ extern "C" int MS_ABI impl___AfxDeleteRegKey__YAHPEB_W_Z(const wchar_t* p0) {
     return (res == ERROR_SUCCESS || res == ERROR_FILE_NOT_FOUND) ? TRUE : FALSE;
 }
 // Symbol: ?_AfxFindSiteOrWnd@@YAPEAUCOleControlSiteOrWnd@@PEAVCWnd@@0@Z
-extern "C" void* MS_ABI impl___AfxFindSiteOrWnd__YAPEAUCOleControlSiteOrWnd__PEAVCWnd__0_Z(CWnd* p0, CWnd* p1) {
-    // Retail 0x241b10 searches the real site/window record list.
-    return openmfc::detail::occ::FindRecord(static_cast<CWnd*>(p0),static_cast<CWnd*>(p1));
+extern "C" void* MS_ABI impl___AfxFindSiteOrWnd__YAPEAUCOleControlSiteOrWnd__PEAVCWnd__0_Z(void* /*class*/* p0, void* /*class*/* p1) {
+    CWnd* pWndDlg = reinterpret_cast<CWnd*>(p0);
+    CWnd* pWndCtrl = reinterpret_cast<CWnd*>(p1);
+    if (!pWndCtrl) return nullptr;
+    if (pWndDlg) {
+        // CWnd::FindSiteOrWnd (core/window/CWnd.cpp) already implements
+        // the site-lookup-or-identity-fallback semantics this free
+        // function wraps.
+        return pWndDlg->FindSiteOrWnd(reinterpret_cast<const COleControlSiteOrWnd*>(pWndCtrl));
+    }
+    return pWndCtrl;
 }
 // Symbol: ?afxGlobalData@@3UAFX_GLOBAL_DATA@@A
 // Exported data object. sizeof(AFX_GLOBAL_DATA) == 720, align 8 -- agreed by three
 // independent sources: afxglobals.h (MSVC 14.51 atlmfc, measured with cl.exe), the
 // LF_STRUCTURE record in uafxcw.amd64.pdb, and the mfc140 RVA gap 0x3ba380 -> 0x3ba650
-// (?AFX_WM_ON_MOVETOTABGROUP@@3IA) == 720. Zero-initialised; AFX_GLOBAL_DATA's real
-// ctor (system metrics, sys colours, GDI objects) has no counterpart in this repo.
+// (?AFX_WM_ON_MOVETOTABGROUP@@3IA) == 720.
 extern "C" alignas(16) unsigned char MS_ABI impl__afxGlobalData__3UAFX_GLOBAL_DATA__A[720] = {};
 // Retail constructs it in the CRT dynamic initializer at RVA 0x13c0 (mfc140u):
 // `AFX_GLOBAL_DATA::AFX_GLOBAL_DATA(&afxGlobalData)` (0x6a590) then atexit of a thunk
@@ -3200,19 +2989,7 @@ extern "C" __declspec(allocate(".CRT$XCL")) void (__cdecl* const g8_pfnLibInit)(
 // RVA gap to the next exported datum. Correctly sized already; left as a null CKeyboardManager*.
 extern "C" void* MS_ABI impl__afxKeyboardManager__3PEAVCKeyboardManager__EA = {};
 // Symbol: ?afxMenuHash@@3VCMenuHash@@A
-// Exported data object (an instance of CMenuHash). sizeof(CMenuHash) == 72, align 8 in
-// MSVC 14.51 (afxmenuhash.h via cl.exe and the PDB LF_STRUCTURE agree; it has no base
-// class there -- vfptr at 0, CMap at 8, BOOL m_bIsActive at 64). The harvested mfc140
-// RVA gap 0x3aad10 -> 0x3aad90 (?m_mapFloatingBars@CPaneFrameWnd) is 128, an upper
-// bound only; storage is sized to that bound so it cannot be undersized for any
-// toolset build of the DLL being cloned.
-// Zero-initialised. A constructible CMenuHash *does* exist here
-// (core/window/CMenuHash.cpp, also 72 bytes, so it would fit), but it is OpenMFC's own
-// layout: CObject-derived with an opaque padding blob, so constructing into this
-// storage would install an Itanium vptr at offset 0 where an MSVC client expects an
-// MSVC vftable, and would put no member where m_bIsActive is read. Zero is the safer
-// value -- a null vptr faults at the call rather than dispatching to the wrong slot.
-extern "C" alignas(16) unsigned char MS_ABI impl__afxMenuHash__3VCMenuHash__A[128] = {};
+extern "C" CMenuHash impl__afxMenuHash__3VCMenuHash__A{};
 // Symbol: ?afxShellManager@@3PEAVCShellManager@@EA
 // Pointer-typed export (PEAV... = pointer to class): 8 bytes, matching the mfc140
 // RVA gap to the next exported datum. Correctly sized already; left as a null CShellManager*.

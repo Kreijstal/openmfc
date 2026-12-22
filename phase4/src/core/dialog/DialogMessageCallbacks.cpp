@@ -33,9 +33,10 @@ extern "C" void MS_ABI impl__OnEndSession_CDialog__IEAAXH_Z(CDialog* dialog,BOOL
 // PrintDlgEx updates the sent-message record persistently and invokes the
 // client's OnWndMsg override; unlike AfxCallWndProc, this callback has no restore.
 // Symbol: ?HandleMessage@CPrintDialogEx@@UEAAJPEAUHWND__@@I_K_JPEA_J@Z
-extern "C" long MS_ABI impl__HandleMessage_CPrintDialogEx__UEAAJPEAUHWND____I_K_JPEA_J_Z(
-    void* self,HWND hwnd,UINT message,WPARAM wparam,LPARAM lparam,LRESULT* out) {
-    auto* window=reinterpret_cast<CWnd*>(static_cast<char*>(self)-0x130);
+HRESULT STDMETHODCALLTYPE CPrintDialogEx::HandleMessage(
+    HWND hwnd,UINT message,WPARAM wparam,LPARAM lparam,LRESULT* out) {
+    CWnd* window = this;
+    if (!out) return E_POINTER;
     if(!window->m_hWnd)impl__Attach_CWnd__QEAAHPEAUHWND_____Z(window,hwnd);
     auto* state=AfxGetThreadState();
     if(!state) { impl__AfxThrowInvalidArgException__YAXXZ();return E_UNEXPECTED; }
@@ -43,7 +44,7 @@ extern "C" long MS_ABI impl__HandleMessage_CPrintDialogEx__UEAAJPEAUHWND____I_K_
     using Handler=BOOL (MS_ABI*)(void*,UINT,WPARAM,LPARAM,LRESULT*);
     BOOL handled=openmfc::detail::WindowSlot<Handler>(window,72)(window,message,wparam,lparam,out);
     HRESULT result=handled ? S_OK : S_FALSE;
-    if(handled && message==WM_NOTIFY)SetWindowLongPtrW(GetParent(hwnd),DWLP_MSGRESULT,*out);
+    if(handled && message==WM_NOTIFY)::SetWindowLongPtrW(::GetParent(hwnd),DWLP_MSGRESULT,*out);
     else if(message==WM_INITDIALOG && handled && static_cast<int>(*out))result=S_FALSE;
     return result;
 }

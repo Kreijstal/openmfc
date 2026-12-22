@@ -186,7 +186,7 @@ def build():
         if fn == 'DDX_IPAddress':
             add(s, [('void*','pDX'),('int','nIDC'),('unsigned long*','pv')], 'openmfc_ddx::IPAddress(pDX, nIDC, pv);'); covered+=1; continue
         if fn == 'DDX_Control':
-            add(s, [('void*','pDX'),('int','nIDC'),('void*','pv')], 'openmfc_ddx::Ctrl(pDX, nIDC);'); covered+=1; continue
+            add(s, [('void*','pDX'),('int','nIDC'),('void*','pv')], 'openmfc_ddx::Control(pDX, nIDC, pv);'); covered+=1; continue
         # ---- date/time-picker & month-cal controls (CTime / COleDateTime / FILETIME) ----
         if fn in ('DDX_DateTimeCtrl','DDX_MonthCalCtrl'):
             month = 'true' if fn == 'DDX_MonthCalCtrl' else 'false'

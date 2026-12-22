@@ -76,18 +76,9 @@
 #define FRAMES_DOCS_PREVIEW_DESC(Cls, Size, Schema, BaseDesc) \
     static CRuntimeClass* AFXAPI _openmfc_gb_##Cls() { return (BaseDesc); } \
     CRuntimeClass class##Cls = { #Cls, (Size), (Schema), nullptr, &_openmfc_gb_##Cls, nullptr, nullptr }
-FRAMES_DOCS_PREVIEW_DESC(CMultiPaneFrameWnd, 768, 0x80000002, &CPaneFrameWnd::classCPaneFrameWnd);
 FRAMES_DOCS_PREVIEW_DESC(COleCntrFrameWndEx, 1352, 0xFFFF, &CFrameWnd::classCFrameWnd);
-FRAMES_DOCS_PREVIEW_DESC(COleDBRecordView, 360, 0xFFFF, &CFormView::classCFormView);
 FRAMES_DOCS_PREVIEW_DESC(COlePropertyPage, 512, 0xFFFF, &CDialog::classCDialog);
-FRAMES_DOCS_PREVIEW_DESC(CPreviewDC, 88, 0xFFFF, &CDC::classCDC);
-extern "C" CObject* MS_ABI impl__CreateObject_CRichEditCntrItem__SAPEAVCObject__XZ();
-static CRuntimeClass* AFXAPI _openmfc_gb_CRichEditCntrItem() { return &COleClientItem::classCOleClientItem; }
-static CRuntimeClass oleDialogRichEditItemClass = { "CRichEditCntrItem", sizeof(CRichEditCntrItem), 0,
-    &impl__CreateObject_CRichEditCntrItem__SAPEAVCObject__XZ, &_openmfc_gb_CRichEditCntrItem, nullptr, nullptr };
-FRAMES_DOCS_PREVIEW_DESC(CRichEditDoc, 672, 0xFFFF, &COleServerDoc::classCOleServerDoc);
-FRAMES_DOCS_PREVIEW_DESC(CSmartDockingGroupGuidesManager, 6680, 0xFFFF, &CObject::classCObject);
-FRAMES_DOCS_PREVIEW_DESC(CSmartDockingStandaloneGuide, 1128, 0xFFFF, &CObject::classCObject);
+FRAMES_DOCS_PREVIEW_DESC(CRichEditCntrItem, 256, 0x00000000, &COleClientItem::classCOleClientItem);
 #undef FRAMES_DOCS_PREVIEW_DESC
 
 #define FRAMES_DOCS_PREVIEW_GETTERS(Cls, GetThisSym, GetRtSym) \
@@ -136,8 +127,7 @@ CRuntimeClass classCOleServerDocEx = {
     "COleServerDocEx", 664, 0xffff, &impl__CreateObject_COleServerDocEx__SAPEAVCObject__XZ,
     &_openmfc_gb_COleServerDocEx, nullptr, nullptr
 };
-OLED_DESC(COleServerItem,       224, &CDocItem::classCDocItem);
-OLED_DESC(CDocObjectServerItem, 224, &classCOleServerItem);
+
 OLED_DESC(COleObjectFactory,    136, &CCmdTarget::classCCmdTarget);
 #undef OLED_DESC
 
@@ -330,8 +320,9 @@ FRAMES_DOCS_PREVIEW_GETTERS(COlePropertyPage,
            impl__GetRuntimeClass_COlePropertyPage__UEBAPEAUCRuntimeClass__XZ)
 // Symbol: ?GetThisClass@CRichEditCntrItem@@SAPEAUCRuntimeClass@@XZ
 // Symbol: ?GetRuntimeClass@CRichEditCntrItem@@UEBAPEAUCRuntimeClass@@XZ
-extern "C" CRuntimeClass* MS_ABI impl__GetThisClass_CRichEditCntrItem__SAPEAUCRuntimeClass__XZ() { return &oleDialogRichEditItemClass; }
-extern "C" CRuntimeClass* MS_ABI impl__GetRuntimeClass_CRichEditCntrItem__UEBAPEAUCRuntimeClass__XZ(const void*) { return &oleDialogRichEditItemClass; }
+FRAMES_DOCS_PREVIEW_GETTERS(CRichEditCntrItem,
+           impl__GetThisClass_CRichEditCntrItem__SAPEAUCRuntimeClass__XZ,
+           impl__GetRuntimeClass_CRichEditCntrItem__UEBAPEAUCRuntimeClass__XZ)
 #undef FRAMES_DOCS_PREVIEW_GETTERS
 #define OLED_GETTERS(Cls, GetThisSym, GetRtSym) \
     extern "C" CRuntimeClass* MS_ABI GetThisSym() { return &class##Cls; } \
@@ -371,15 +362,21 @@ OLED_GETTERS(COleServerDocEx,
 
 // Symbol: ?GetThisClass@COleServerItem@@SAPEAUCRuntimeClass@@XZ
 // Symbol: ?GetRuntimeClass@COleServerItem@@UEBAPEAUCRuntimeClass@@XZ
-OLED_GETTERS(COleServerItem,
-             impl__GetThisClass_COleServerItem__SAPEAUCRuntimeClass__XZ,
-             impl__GetRuntimeClass_COleServerItem__UEBAPEAUCRuntimeClass__XZ)
+extern "C" CRuntimeClass* MS_ABI impl__GetThisClass_COleServerItem__SAPEAUCRuntimeClass__XZ() {
+    return COleServerItem::GetThisClass();
+}
+extern "C" CRuntimeClass* MS_ABI impl__GetRuntimeClass_COleServerItem__UEBAPEAUCRuntimeClass__XZ(const void*) {
+    return COleServerItem::GetThisClass();
+}
 
 // Symbol: ?GetThisClass@CDocObjectServerItem@@SAPEAUCRuntimeClass@@XZ
 // Symbol: ?GetRuntimeClass@CDocObjectServerItem@@UEBAPEAUCRuntimeClass@@XZ
-OLED_GETTERS(CDocObjectServerItem,
-             impl__GetThisClass_CDocObjectServerItem__SAPEAUCRuntimeClass__XZ,
-             impl__GetRuntimeClass_CDocObjectServerItem__UEBAPEAUCRuntimeClass__XZ)
+extern "C" CRuntimeClass* MS_ABI impl__GetThisClass_CDocObjectServerItem__SAPEAUCRuntimeClass__XZ() {
+    return CDocObjectServerItem::GetThisClass();
+}
+extern "C" CRuntimeClass* MS_ABI impl__GetRuntimeClass_CDocObjectServerItem__UEBAPEAUCRuntimeClass__XZ(const void*) {
+    return CDocObjectServerItem::GetThisClass();
+}
 
 // Symbol: ?GetThisClass@COleObjectFactory@@SAPEAUCRuntimeClass@@XZ
 // Symbol: ?GetRuntimeClass@COleObjectFactory@@UEBAPEAUCRuntimeClass@@XZ

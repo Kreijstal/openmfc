@@ -1,4 +1,3 @@
-#include "detail/RibbonRetailVtables.h"
 // CMFCRibbonSlider — OpenMFC implementation.
 // Sources: cbarcore.cpp, mfccore.cpp
 
@@ -30,28 +29,57 @@ extern "C" unsigned char impl__afxGlobalData__3UAFX_GLOBAL_DATA__A[720];
 extern "C" CWnd* MS_ABI impl__FromHandle_CWnd__SAPEAV1_PEAUHWND_____Z(HWND hWnd);
 extern "C" void MS_ABI impl__Initialize_AFX_GLOBAL_DATA__QEAAXXZ(void* pThis);
 
+//=============================================================================
+// Retail object layout
+//=============================================================================
+// CMFCRibbonSlider is 0x1e0 bytes in retail (CreateObject, RVA 0x123ad0,
+// allocates 0x1e0).  Client code built against the retail afxribbonslider.h
+// allocates that size and reads the inline accessors (GetPos/GetRangeMin/
+// GetRangeMax/GetWidth/GetZoomIncrement/HasZoomButtons) straight from the
+// members below, so the slider state is kept at the retail offsets (record
+// layout of the retail header, matching the disassembly cited per function):
+//   CMFCRibbonBaseElement: m_strToolTip +0xb8, m_rect +0xc8, m_nID +0x118,
+//     m_bIsHighlighted +0x13c, m_bIsPressed +0x144, m_bIsDisabled +0x148
+//   CMFCRibbonSlider: m_nMin +0x180, m_nMax +0x184, m_nPos +0x188,
+//     m_nZoomIncrement +0x18c, m_nWidth +0x190, m_nHighlighted +0x194,
+//     m_nPressed +0x198, m_bZoomButtons +0x19c, m_rectZoomOut +0x1a0,
+//     m_rectZoomIn +0x1b0, m_rectSlider +0x1c0, m_rectThumb +0x1d0
 namespace {
-constexpr std::size_t kOffToolTip=0xb8, kOffRect=0xc8, kOffID=0x118;
-constexpr std::size_t kOffIsHighlighted=0x13c, kOffIsPressed=0x144, kOffIsDisabled=0x148;
+constexpr std::size_t kOffToolTip       = 0xb8;
+constexpr std::size_t kOffRect          = 0xc8;
+constexpr std::size_t kOffID            = 0x118;
+constexpr std::size_t kOffIsHighlighted = 0x13c;
+constexpr std::size_t kOffIsPressed     = 0x144;
+constexpr std::size_t kOffIsDisabled    = 0x148;
+
+using SliderMembers = CMFCRibbonSlider::Members;
+constexpr std::size_t kOffSlider = 0x180;
+static_assert(offsetof(SliderMembers, m_nZoomIncrement) + kOffSlider == 0x18c, "m_nZoomIncrement");
+static_assert(offsetof(SliderMembers, m_nPressed) + kOffSlider == 0x198, "m_nPressed");
+static_assert(offsetof(SliderMembers, m_bZoomButtons) + kOffSlider == 0x19c, "m_bZoomButtons");
+static_assert(offsetof(SliderMembers, m_rectZoomOut) + kOffSlider == 0x1a0, "m_rectZoomOut");
+static_assert(offsetof(SliderMembers, m_rectZoomIn) + kOffSlider == 0x1b0, "m_rectZoomIn");
+static_assert(offsetof(SliderMembers, m_rectSlider) + kOffSlider == 0x1c0, "m_rectSlider");
+static_assert(offsetof(SliderMembers, m_rectThumb) + kOffSlider == 0x1d0, "m_rectThumb");
+static_assert(sizeof(SliderMembers) + kOffSlider == 0x1e0, "retail CMFCRibbonSlider is 0x1e0 bytes");
+static_assert(offsetof(CMFCRibbonSlider, slider) == kOffSlider);
+
 template <class T> inline T& At(const void* p, std::size_t off) {
     return *reinterpret_cast<T*>(const_cast<char*>(static_cast<const char*>(p)) + off);
 }
-inline CMFCRibbonSlider& S(const void* p) { return *const_cast<CMFCRibbonSlider*>(static_cast<const CMFCRibbonSlider*>(p)); }
+inline SliderMembers& S(const void* p) { return At<SliderMembers>(p, kOffSlider); }
 inline RECT& ElemRect(const void* p) { return At<RECT>(p, kOffRect); }
 inline CMFCRibbonBaseElement* Elem(const void* p) {
     return const_cast<CMFCRibbonBaseElement*>(static_cast<const CMFCRibbonBaseElement*>(p));
 }
 // IsDisabled() is slot +0x1c8 of the slider vftable (0x30bf90); the target
 // (0xdf10, the base-class inline) is `mov 0x148(%rcx),%eax`, i.e. m_bIsDisabled.
-inline BOOL IsDisabled(const void* p) { return reinterpret_cast<BOOL (MS_ABI*)(const void*)>((*reinterpret_cast<void* const* const*>(p))[0x1c8/8])(p); }
+inline BOOL IsDisabled(const void* p) { return At<BOOL>(p, kOffIsDisabled); }
 // Redraw() is slot +0x380 of the slider vftable: ?Redraw@CMFCRibbonBaseElement@@UEAAXXZ.
-inline void Redraw(void* p) { reinterpret_cast<void (MS_ABI*)(void*)>((*reinterpret_cast<void***>(p))[0x380/8])(p); }
+inline void Redraw(void* p) { impl__Redraw_CMFCRibbonBaseElement__UEAAXXZ(Elem(p)); }
 
 inline CMFCVisualManager* VisualManager() {
-    // CMFCVisualManager::GetInstance() as this tree reads it (see
-    // CMFCRibbonBar::OnFillBackground): the exported m_pVisManager static;
-    // retail's inlined getter would create the default manager instead.
-    return static_cast<CMFCVisualManager*>(impl__m_pVisManager_CMFCVisualManager__1PEAV1_EA);
+    return CMFCVisualManager::GetInstance();
 }
 
 // afxGlobalData.GetRibbonImageScale() behind the one-time Initialize gate
@@ -92,11 +120,17 @@ extern "C" int MS_ABI impl__GetHitTest_CMFCRibbonSlider__IEBAHVCPoint___Z(const 
 extern "C" int MS_ABI impl__GetPosFromPoint_CMFCRibbonSlider__IEAAHH_Z(CMFCRibbonSlider* pThis, int x);
 extern "C" void MS_ABI impl__SetPos_CMFCRibbonSlider__QEAAXHH_Z(CMFCRibbonSlider* pThis, int nPos, int bRedraw);
 
-// Retail mfc140u RVA 0x123fa0.
+// CMFCRibbonSlider::GetRegularSize(CDC*) -- retail RVA 0x123fa0 (mfc140u):
+//     CSize size(m_nWidth, 18);                                  // +0x190
+//     double dblScale = afxGlobalData.GetRibbonImageScale();
+//     if (dblScale > 1.) size.cy = (int)(((dblScale - 1.) * .5 + 1.) * size.cy + .5);
+//     if (m_bZoomButtons) size.cx += 2 * size.cy;                // +0x19c
+//     return size;
+// Hidden return buffer in RDX after `this` (member function returning CSize).
 // Symbol: ?GetRegularSize@CMFCRibbonSlider@@UEAA?AVCSize@@PEAVCDC@@@Z
 extern "C" CSize* MS_ABI impl__GetRegularSize_CMFCRibbonSlider__UEAA_AVCSize__PEAVCDC___Z(
     CMFCRibbonSlider* pThis, CSize* pRet, CDC* /*pDC*/) {
-    const CMFCRibbonSlider& s = S(pThis);
+    const SliderMembers& s = S(pThis);
     pRet->cx = s.m_nWidth;
     pRet->cy = 18;
     const double dblScale = RibbonImageScale();
@@ -106,14 +140,26 @@ extern "C" CSize* MS_ABI impl__GetRegularSize_CMFCRibbonSlider__UEAA_AVCSize__PE
     if (s.m_bZoomButtons) pRet->cx += 2 * pRet->cy;
     return pRet;
 }
-
-// Retail mfc140u RVA 0x123cf0.
+// CMFCRibbonSlider::OnDraw(CDC*) -- retail RVA 0x123cf0 (mfc140u):
+//     if (::IsRectEmpty(m_rect)) return;
+//     if (m_bZoomButtons) {
+//         VM->OnDrawRibbonSliderZoomButton(pDC, this, m_rectZoomOut, TRUE,
+//             m_bIsHighlighted && m_nHighlighted == 3, m_bIsPressed && m_nPressed == 3, IsDisabled());
+//         VM->OnDrawRibbonSliderZoomButton(pDC, this, m_rectZoomIn, FALSE,
+//             m_bIsHighlighted && m_nHighlighted == 2, m_bIsPressed && m_nPressed == 2, IsDisabled());
+//     }
+//     int y = m_rectSlider.CenterPoint().y - 1;
+//     VM->OnDrawRibbonSliderChannel(pDC, this, CRect(m_rectSlider.left, y, m_rectSlider.right, y + 2));
+//     VM->OnDrawRibbonSliderThumb(pDC, this, m_rectThumb,
+//         m_bIsHighlighted && (UINT)m_nHighlighted <= 1, m_bIsPressed && m_nPressed == 0, IsDisabled());
+// (visual-manager vftable 0x31c128: +0x538 ZoomButton, +0x540 Channel,
+// +0x548 Thumb -- called here as the C++ virtuals of OpenMFC's manager.)
 // Symbol: ?OnDraw@CMFCRibbonSlider@@UEAAXPEAVCDC@@@Z
 extern "C" void MS_ABI impl__OnDraw_CMFCRibbonSlider__UEAAXPEAVCDC___Z(CMFCRibbonSlider* pThis, CDC* pDC) {
     if (::IsRectEmpty(&ElemRect(pThis))) return;
     CMFCVisualManager* pVM = VisualManager();
     if (pVM == nullptr) return;
-    const CMFCRibbonSlider& s = S(pThis);
+    const SliderMembers& s = S(pThis);
     const BOOL bHighlighted = At<BOOL>(pThis, kOffIsHighlighted);
     const BOOL bPressed = At<BOOL>(pThis, kOffIsPressed);
     if (s.m_bZoomButtons) {
@@ -135,11 +181,13 @@ extern "C" void MS_ABI impl__SetRange_CMFCRibbonSlider__QEAAXHH_Z(CMFCRibbonSlid
     S(pThis).m_nMin = nMin;
     S(pThis).m_nMax = nMax;
 }
-
-// Retail mfc140u RVA 0x124050.
+// CMFCRibbonSlider::SetPos(int, BOOL) -- retail RVA 0x124050 (mfc140u):
+//     m_nPos = min(max(m_nMin, nPos), m_nMax);
+//     SetThumbRect();
+//     if (bRedraw) Redraw();                                     // vtable +0x380
 // Symbol: ?SetPos@CMFCRibbonSlider@@QEAAXHH@Z
 extern "C" void MS_ABI impl__SetPos_CMFCRibbonSlider__QEAAXHH_Z(CMFCRibbonSlider* pThis, int nPos, int bRedraw) {
-    CMFCRibbonSlider& s = S(pThis);
+    SliderMembers& s = S(pThis);
     int v = (s.m_nMin > nPos) ? s.m_nMin : nPos;
     if (v >= s.m_nMax) v = s.m_nMax;
     s.m_nPos = v;
@@ -160,34 +208,49 @@ extern "C" void MS_ABI impl__SetZoomIncrement_CMFCRibbonSlider__QEAAXH_Z(CMFCRib
 // retail member initialisation (RVA 0x123b10: four CRects zeroed, then
 // CommonInit) is performed by the exported constructor thunks in Thunks.cpp,
 // which are only reached with retail-sized (0x1e0-byte) client storage.
-CMFCRibbonSlider::CMFCRibbonSlider() { m_nMax = m_nWidth = 100; m_nZoomIncrement = 10; m_nHighlighted = m_nPressed = -1; OpenMfcInstallRetailVft_CMFCRibbonSlider(this); }
-CMFCRibbonSlider::~CMFCRibbonSlider() {}
+double OpenMfcRibbonImageScale() { return RibbonImageScale(); }
 
-// Retail mfc140u RVA 0x123c70.
+CMFCRibbonSlider::CMFCRibbonSlider() = default;
+CMFCRibbonSlider::CMFCRibbonSlider(UINT id, int width) {
+    fields.id = id;
+    SetID(id);
+    slider.m_nWidth = width;
+}
+CMFCRibbonSlider::~CMFCRibbonSlider() = default;
+// CMFCRibbonSlider::CommonInit() -- retail RVA 0x123c70 (mfc140u):
+//     m_nMin = 0; m_nMax = 100; m_nPos = 0; m_nZoomIncrement = 10;
+//     m_nWidth = 100; m_bZoomButtons = FALSE;
+//     m_rectZoomOut/m_rectZoomIn/m_rectSlider/m_rectThumb.SetRectEmpty();
+//     m_nHighlighted = m_nPressed = -1;
 // Symbol: ?CommonInit@CMFCRibbonSlider@@IEAAXXZ
 extern "C" void MS_ABI impl__CommonInit_CMFCRibbonSlider__IEAAXXZ(CMFCRibbonSlider* pThis) {
-    CMFCRibbonSlider& s = S(pThis);
+    SliderMembers& s = S(pThis);
     s.m_nMin = 0;
     s.m_bZoomButtons = FALSE;
     s.m_nMax = 100;
     s.m_nPos = 0;
     s.m_nWidth = 100;
     s.m_nZoomIncrement = 10;
-    ::SetRectEmpty(static_cast<RECT*>(s.m_rectZoomOut));
-    ::SetRectEmpty(static_cast<RECT*>(s.m_rectZoomIn));
-    ::SetRectEmpty(static_cast<RECT*>(s.m_rectSlider));
-    ::SetRectEmpty(static_cast<RECT*>(s.m_rectThumb));
+    ::SetRectEmpty(&s.m_rectZoomOut);
+    ::SetRectEmpty(&s.m_rectZoomIn);
+    ::SetRectEmpty(&s.m_rectSlider);
+    ::SetRectEmpty(&s.m_rectThumb);
     s.m_nHighlighted = -1;
     s.m_nPressed = -1;
 }
 
-// Retail mfc140u RVA 0x123f40.
+// CMFCRibbonSlider::CopyFrom(const CMFCRibbonBaseElement&) -- retail RVA
+// 0x123f40 (mfc140u):
+//     CMFCRibbonBaseElement::CopyFrom(src);                      // 0x10350
+//     m_nMin = src.m_nMin; m_nMax = src.m_nMax; m_nPos = src.m_nPos;
+//     m_bZoomButtons = src.m_bZoomButtons; m_nWidth = src.m_nWidth;
+// (retail casts src to CMFCRibbonSlider without a check).
 // Symbol: ?CopyFrom@CMFCRibbonSlider@@MEAAXAEBVCMFCRibbonBaseElement@@@Z
 extern "C" void MS_ABI impl__CopyFrom_CMFCRibbonSlider__MEAAXAEBVCMFCRibbonBaseElement___Z(
     CMFCRibbonSlider* pThis, const CMFCRibbonBaseElement& src) {
     impl__CopyFrom_CMFCRibbonBaseElement__UEAAXAEBV1__Z(pThis, src);
-    CMFCRibbonSlider& d = S(pThis);
-    const CMFCRibbonSlider& o = S(&src);
+    SliderMembers& d = S(pThis);
+    const SliderMembers& o = S(&src);
     d.m_nMin = o.m_nMin;
     d.m_nMax = o.m_nMax;
     d.m_nPos = o.m_nPos;
@@ -195,23 +258,31 @@ extern "C" void MS_ABI impl__CopyFrom_CMFCRibbonSlider__MEAAXAEBVCMFCRibbonBaseE
     d.m_nWidth = o.m_nWidth;
 }
 
-// Retail mfc140u RVA 0x124520.
+// CMFCRibbonSlider::GetHitTest(CPoint) const -- retail RVA 0x124520 (mfc140u):
+//     if (m_rectThumb.PtInRect(point)) return 0;
+//     if (m_rectSlider.PtInRect(point)) return 1;
+//     if (m_rectZoomOut.PtInRect(point)) return 3;
+//     if (m_rectZoomIn.PtInRect(point)) return 2;
+//     return -1;
 // Symbol: ?GetHitTest@CMFCRibbonSlider@@IEBAHVCPoint@@@Z
 extern "C" int MS_ABI impl__GetHitTest_CMFCRibbonSlider__IEBAHVCPoint___Z(
     const CMFCRibbonSlider* pThis, long long point) {
-    const CMFCRibbonSlider& s = S(pThis);
+    const SliderMembers& s = S(pThis);
     const POINT pt = PointFrom(point);
-    if (::PtInRect(static_cast<const RECT*>(s.m_rectThumb), pt)) return 0;
-    if (::PtInRect(static_cast<const RECT*>(s.m_rectSlider), pt)) return 1;
-    if (::PtInRect(static_cast<const RECT*>(s.m_rectZoomOut), pt)) return 3;
-    return ::PtInRect(static_cast<const RECT*>(s.m_rectZoomIn), pt) ? 2 : -1;
+    if (::PtInRect(&s.m_rectThumb, pt)) return 0;
+    if (::PtInRect(&s.m_rectSlider, pt)) return 1;
+    if (::PtInRect(&s.m_rectZoomOut, pt)) return 3;
+    return ::PtInRect(&s.m_rectZoomIn, pt) ? 2 : -1;
 }
 
-// Retail mfc140u RVA 0x1245a0.
+// CMFCRibbonSlider::GetPosFromPoint(int x) -- retail RVA 0x1245a0 (mfc140u):
+//     if (m_nMax <= m_nMin || m_rect.IsRectEmpty()) return m_nMin;
+//     double dblDelta = (double)m_rectSlider.Width() / (m_nMax - m_nMin);
+//     return m_nMin + (int)((x - m_rectSlider.left) / dblDelta);
 // Symbol: ?GetPosFromPoint@CMFCRibbonSlider@@IEAAHH@Z
 extern "C" int MS_ABI impl__GetPosFromPoint_CMFCRibbonSlider__IEAAHH_Z(
     CMFCRibbonSlider* pThis, int x) {
-    const CMFCRibbonSlider& s = S(pThis);
+    const SliderMembers& s = S(pThis);
     if (s.m_nMax <= s.m_nMin || ::IsRectEmpty(&ElemRect(pThis))) return s.m_nMin;
     const double dblDelta = static_cast<double>(s.m_rectSlider.right - s.m_rectSlider.left) /
                             static_cast<double>(s.m_nMax - s.m_nMin);
@@ -245,19 +316,34 @@ extern "C" void MS_ABI impl__NotifyCommand_CMFCRibbonSlider__IEAAXXZ(CMFCRibbonS
     ::SendMessageW(pWndParent->m_hWnd, WM_COMMAND, At<UINT>(pThis, kOffID), 0);
 }
 
-// Retail mfc140u RVA 0x1240e0.
+// CMFCRibbonSlider::OnAfterChangeRect(CDC*) -- retail RVA 0x1240e0 (mfc140u):
+//     if (m_strToolTip.IsEmpty()) UpdateTooltipInfo();           // +0xb8, vtable +0x368
+//     m_rectZoomOut.SetRectEmpty(); m_rectZoomIn.SetRectEmpty(); m_rectThumb.SetRectEmpty();
+//     m_rectSlider = m_rect;
+//     if (m_rect.IsRectEmpty()) return;
+//     if (m_bZoomButtons) {
+//         m_rectZoomOut = m_rectSlider; m_rectZoomOut.right = m_rectZoomOut.left + m_rectZoomOut.Height();
+//         m_rectZoomIn = m_rectSlider;  m_rectZoomIn.left = m_rectZoomIn.right - m_rectZoomIn.Height();
+//         m_rectSlider.left = m_rectZoomOut.right; m_rectSlider.right = m_rectZoomIn.left;
+//     }
+//     int cxThumb = 10, scaled when afxGlobalData.GetRibbonImageScale() > 1;
+//     m_rectSlider.DeflateRect(cxThumb / 2, 0);
+//     SetThumbRect();
+// Slot +0x368 of the slider vftable is ?UpdateTooltipInfo@CMFCRibbonBaseElement@@UEAAXXZ
+// (called statically).  m_strToolTip is a retail CStringT the clean-room base
+// constructor never builds; a NULL buffer pointer there counts as empty.
 // Symbol: ?OnAfterChangeRect@CMFCRibbonSlider@@MEAAXPEAVCDC@@@Z
 extern "C" void MS_ABI impl__OnAfterChangeRect_CMFCRibbonSlider__MEAAXPEAVCDC___Z(
     CMFCRibbonSlider* pThis, CDC* /*pDC*/) {
     const wchar_t* pszToolTip = At<const wchar_t*>(pThis, kOffToolTip);
     if (pszToolTip == nullptr || *reinterpret_cast<const int*>(
             reinterpret_cast<const char*>(pszToolTip) - 0x10) == 0) {
-        reinterpret_cast<void (MS_ABI*)(void*)>((*reinterpret_cast<void***>(pThis))[0x368/8])(pThis);
+        impl__UpdateTooltipInfo_CMFCRibbonBaseElement__UEAAXXZ(Elem(pThis));
     }
-    CMFCRibbonSlider& s = S(pThis);
-    ::SetRectEmpty(static_cast<RECT*>(s.m_rectZoomOut));
-    ::SetRectEmpty(static_cast<RECT*>(s.m_rectZoomIn));
-    ::SetRectEmpty(static_cast<RECT*>(s.m_rectThumb));
+    SliderMembers& s = S(pThis);
+    ::SetRectEmpty(&s.m_rectZoomOut);
+    ::SetRectEmpty(&s.m_rectZoomIn);
+    ::SetRectEmpty(&s.m_rectThumb);
     s.m_rectSlider = ElemRect(pThis);
     if (::IsRectEmpty(&ElemRect(pThis))) return;
     if (s.m_bZoomButtons) {
@@ -270,15 +356,19 @@ extern "C" void MS_ABI impl__OnAfterChangeRect_CMFCRibbonSlider__MEAAXPEAVCDC___
     }
     int cxThumb;
     (void)ScaledThumbWidth(cxThumb);
-    ::InflateRect(static_cast<RECT*>(s.m_rectSlider), -(cxThumb / 2), 0);
+    ::InflateRect(&s.m_rectSlider, -(cxThumb / 2), 0);
     impl__SetThumbRect_CMFCRibbonSlider__IEAAXXZ(pThis);
 }
 
-// Retail mfc140u RVA 0x124650.
+// CMFCRibbonSlider::OnAutoRepeat() -- retail RVA 0x124650 (mfc140u):
+//     if (m_bIsDisabled) return FALSE;                           // +0x148 (direct read)
+//     if (m_nPressed == 2) { SetPos(m_nPos + m_nZoomIncrement); NotifyCommand(); }
+//     else if (m_nPressed == 3) { SetPos(m_nPos - m_nZoomIncrement); NotifyCommand(); }
+//     return TRUE;
 // Symbol: ?OnAutoRepeat@CMFCRibbonSlider@@MEAAHXZ
 extern "C" int MS_ABI impl__OnAutoRepeat_CMFCRibbonSlider__MEAAHXZ(CMFCRibbonSlider* pThis) {
     if (At<BOOL>(pThis, kOffIsDisabled)) return FALSE;
-    const CMFCRibbonSlider& s = S(pThis);
+    const SliderMembers& s = S(pThis);
     if (s.m_nPressed == 2) {
         impl__SetPos_CMFCRibbonSlider__QEAAXHH_Z(pThis, s.m_nZoomIncrement + s.m_nPos, TRUE);
         impl__NotifyCommand_CMFCRibbonSlider__IEAAXXZ(pThis);
@@ -355,11 +445,19 @@ extern "C" void MS_ABI impl__OnLButtonDown_CMFCRibbonSlider__MEAAXVCPoint___Z(
     Redraw(pThis);
 }
 
-// Retail mfc140u RVA 0x1243e0.
+// CMFCRibbonSlider::OnLButtonUp(CPoint) -- retail RVA 0x1243e0 (mfc140u):
+//     if (m_nPressed == m_nHighlighted && !IsDisabled()) {
+//         switch (m_nPressed) {
+//         case 2:  SetPos(m_nPos + m_nZoomIncrement); break;    // zoom in
+//         case 3:  SetPos(m_nPos - m_nZoomIncrement); break;    // zoom out
+//         default: SetPos(GetPosFromPoint(point.x)); break;
+//         }
+//         NotifyCommand();
+//     }
 // Symbol: ?OnLButtonUp@CMFCRibbonSlider@@MEAAXVCPoint@@@Z
 extern "C" void MS_ABI impl__OnLButtonUp_CMFCRibbonSlider__MEAAXVCPoint___Z(
     CMFCRibbonSlider* pThis, long long point) {
-    const CMFCRibbonSlider& s = S(pThis);
+    const SliderMembers& s = S(pThis);
     if (s.m_nPressed != s.m_nHighlighted || IsDisabled(pThis)) return;
     int nPos;
     switch (s.m_nPressed) {
@@ -371,12 +469,20 @@ extern "C" void MS_ABI impl__OnLButtonUp_CMFCRibbonSlider__MEAAXVCPoint___Z(
     impl__NotifyCommand_CMFCRibbonSlider__IEAAXXZ(pThis);
 }
 
-// Retail mfc140u RVA 0x124470.
+// CMFCRibbonSlider::OnMouseMove(CPoint) -- retail RVA 0x124470 (mfc140u):
+//     if (IsDisabled()) return;
+//     int nHighlightedOld = m_nHighlighted;
+//     m_nHighlighted = GetHitTest(point);
+//     if (nHighlightedOld != m_nHighlighted) Redraw();
+//     if (m_bIsPressed && m_nPressed == 0) {                     // dragging the thumb
+//         int nPos = GetPosFromPoint(point.x);
+//         if (nPos != m_nPos) { SetPos(nPos); NotifyCommand(); }
+//     }
 // Symbol: ?OnMouseMove@CMFCRibbonSlider@@MEAAXVCPoint@@@Z
 extern "C" void MS_ABI impl__OnMouseMove_CMFCRibbonSlider__MEAAXVCPoint___Z(
     CMFCRibbonSlider* pThis, long long point) {
     if (IsDisabled(pThis)) return;
-    CMFCRibbonSlider& s = S(pThis);
+    SliderMembers& s = S(pThis);
     const int nHighlightedOld = s.m_nHighlighted;
     s.m_nHighlighted = impl__GetHitTest_CMFCRibbonSlider__IEBAHVCPoint___Z(pThis, point);
     if (s.m_nHighlighted != nHighlightedOld) Redraw(pThis);
@@ -412,12 +518,22 @@ extern "C" int MS_ABI impl__SetACCData_CMFCRibbonSlider__MEAAHPEAVCWnd__AEAVCAcc
     return TRUE;
 }
 
-// Retail mfc140u RVA 0x124240.
+// CMFCRibbonSlider::SetThumbRect() -- retail RVA 0x124240 (mfc140u):
+//     if (m_nMax <= m_nMin || m_rect.IsRectEmpty()) { m_rectThumb.SetRectEmpty(); return; }
+//     m_rectThumb = m_rectSlider;
+//     int x = (int)((double)m_rectSlider.Width() / (m_nMax - m_nMin) * (m_nPos - m_nMin) + .5);
+//     int cxThumb = 10;
+//     if (afxGlobalData.GetRibbonImageScale() > 1) {
+//         cxThumb = (int)(((dblScale - 1) * .5 + 1) * 10 + .5);
+//         m_rectThumb.DeflateRect(0, 4);
+//     }
+//     m_rectThumb.left += x - cxThumb / 2;
+//     m_rectThumb.right = m_rectThumb.left + cxThumb;
 // Symbol: ?SetThumbRect@CMFCRibbonSlider@@IEAAXXZ
 extern "C" void MS_ABI impl__SetThumbRect_CMFCRibbonSlider__IEAAXXZ(CMFCRibbonSlider* pThis) {
-    CMFCRibbonSlider& s = S(pThis);
+    SliderMembers& s = S(pThis);
     if (s.m_nMax <= s.m_nMin || ::IsRectEmpty(&ElemRect(pThis))) {
-        ::SetRectEmpty(static_cast<RECT*>(s.m_rectThumb));
+        ::SetRectEmpty(&s.m_rectThumb);
         return;
     }
     s.m_rectThumb = s.m_rectSlider;
@@ -426,10 +542,8 @@ extern "C" void MS_ABI impl__SetThumbRect_CMFCRibbonSlider__IEAAXXZ(CMFCRibbonSl
     const int x = static_cast<int>(dblDelta * static_cast<double>(s.m_nPos - s.m_nMin) + 0.5);
     int cxThumb;
     if (ScaledThumbWidth(cxThumb)) {
-        ::InflateRect(static_cast<RECT*>(s.m_rectThumb), 0, -4);
+        ::InflateRect(&s.m_rectThumb, 0, -4);
     }
     s.m_rectThumb.left += x - cxThumb / 2;
     s.m_rectThumb.right = s.m_rectThumb.left + cxThumb;
 }
-
-CMFCRibbonSlider::CMFCRibbonSlider(UINT id, int width) : CMFCRibbonSlider() { m_nID = id; m_nWidth = width; }

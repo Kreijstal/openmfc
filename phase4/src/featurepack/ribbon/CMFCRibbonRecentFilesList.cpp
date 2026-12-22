@@ -1,9 +1,10 @@
-// OpenMFC class-specific implementations and fallback stubs for unresolved symbols
+#define OPENMFC_APPCORE_IMPL
+#include "detail/CWinAppSupport.h"
+#include "detail/RecentFileList.h"
+#include "detail/RibbonElementSideState.h"
 
-#include "detail/RibbonContainerSupport.h"
-#include <array>
-#include <intrin.h>
-
+#include <memory>
+#include <string>
 #include <cstddef>
 #include <cstdint>
 #include <cstring>
@@ -21,6 +22,13 @@ extern "C" int MS_ABI impl__IsKindOf_CObject__QEBAHPEBUCRuntimeClass___Z(
 extern "C" CRuntimeClass* MS_ABI impl__GetThisClass_CMFCRibbonButton__SAPEAUCRuntimeClass__XZ();
 extern "C" unsigned char impl__afxGlobalData__3UAFX_GLOBAL_DATA__A[720];
 
+extern CRuntimeClass classCMFCRibbonRecentFilesList;
+extern "C" int MS_ABI impl__NotifyCommand_CMFCRibbonBaseElement__QEAAHH_Z(CMFCRibbonBaseElement*, int);
+extern "C" void MS_ABI impl__AddButton_CMFCRibbonButtonsGroup__QEAAXPEAVCMFCRibbonBaseElement___Z(
+    CMFCRibbonButtonsGroup*, CMFCRibbonBaseElement*);
+void OpenMfcRibbonGroupRemoveAll(CMFCRibbonButtonsGroup*);
+
+namespace rs = openmfc::ribbon_side;
 namespace {
 
 constexpr std::size_t kGlobalDataInitGate = 0x000;
@@ -90,87 +98,84 @@ static_assert(offsetof(RibbonRecentFilesListShadow, buttons) == 0x188,
 static_assert(offsetof(RibbonRecentFilesListShadow, buttonCount) == 0x190,
               "retail CMFCRibbonButtonsGroup CArray size offset");
 
+// The SDK exposes GetCount, GetButton, GetID and GetText as inline reads.
+// Keep their fields available even though OpenMFC groups own their buttons
+// through the element state shared with the rest of the ribbon.
+struct RecentFilesGroup final : CMFCRibbonButtonsGroup {
+    CRuntimeClass* GetRuntimeClass() const override { return &classCMFCRibbonRecentFilesList; }
+    BYTE storage[0x670 - sizeof(CMFCRibbonButtonsGroup)]{};
+};
+static_assert(sizeof(RecentFilesGroup) == 0x670);
+
+template<class Base>
+struct RecentEntry final : Base {
+    BYTE beforeText[0xa0 - sizeof(Base)]{};
+    CString text;
+    BYTE beforeID[0x118 - 0xa0 - sizeof(CString)]{};
+    UINT command;
+    BYTE tail[0x270 - 0x11c]{};
+
+    RecentEntry(UINT id, const wchar_t* name) : text(name), command(id) {
+        this->SetText(name);
+        this->SetID(id);
+    }
+};
+using RecentLabel = RecentEntry<CMFCRibbonLabel>;
+using RecentButton = RecentEntry<CMFCRibbonButton>;
+static_assert(sizeof(RecentButton) == 0x270 && sizeof(RecentLabel) == 0x270);
+static_assert(offsetof(RecentButton, text) == 0xa0 && offsetof(RecentLabel, command) == 0x118);
+
+std::wstring MenuText(size_t index, LPCWSTR name) {
+    std::wstring label = std::to_wstring(index + 1);
+    label.insert(label.size() - 1, 1, L'&');
+    label.push_back(L' ');
+    for (; *name; ++name) {
+        if (*name == L'&') label.push_back(L'&');
+        label.push_back(*name);
+    }
+    return label;
+}
 } // namespace
 
-extern "C" CRuntimeClass* MS_ABI impl__GetRuntimeClass_CMFCRibbonRecentFilesList__UEBAPEAUCRuntimeClass__XZ(const void*);
-extern "C" void* MS_ABI impl__GetRegularSize_CMFCRibbonRecentFilesList__MEAA_AVCSize__PEAVCDC___Z(void*,void*,void*);
-extern "C" void MS_ABI impl__OnAfterChangeRect_CMFCRibbonRecentFilesList__MEAAXPEAVCDC___Z(void*,void*);
-extern "C" void MS_ABI impl__OnDraw_CMFCRibbonRecentFilesList__MEAAXPEAVCDC___Z(void*,void*);
-extern "C" int MS_ABI impl__OnMenuKey_CMFCRibbonRecentFilesList__MEAAHI_Z(void*,unsigned int);
-extern "C" void MS_ABI impl__SetText_CMFCRibbonBaseElement__UEAAXPEB_W_Z(CMFCRibbonBaseElement*,const wchar_t*);
-extern "C" void MS_ABI impl__RemoveAll_CMFCRibbonButtonsGroup__QEAAXXZ(CMFCRibbonButtonsGroup*);
-extern "C" void MS_ABI impl__AddButton_CMFCRibbonButtonsGroup__QEAAXPEAVCMFCRibbonBaseElement___Z(CMFCRibbonButtonsGroup*,CMFCRibbonBaseElement*);
-extern "C" CWinApp* MS_ABI impl__AfxGetApp__YAPEAVCWinApp__XZ();
-namespace {
-void* const* RecentFilesVtable() {
-    // Retail table 0x307c00 differs from the group table 0x300fa8 in these five slots.
-    // Its deleting destructor is the same folded group destructor (0xe9fb0).
-    static const auto table=[] {
-        std::array<void*,151> result{};
-        std::copy_n(g_retailVft_CMFCRibbonButtonsGroup,result.size(),result.begin());
-        result[0]=reinterpret_cast<void*>(&impl__GetRuntimeClass_CMFCRibbonRecentFilesList__UEBAPEAUCRuntimeClass__XZ);
-        result[0x200/8]=reinterpret_cast<void*>(&impl__GetRegularSize_CMFCRibbonRecentFilesList__MEAA_AVCSize__PEAVCDC___Z);
-        result[0x258/8]=reinterpret_cast<void*>(&impl__OnAfterChangeRect_CMFCRibbonRecentFilesList__MEAAXPEAVCDC___Z);
-        result[0x308/8]=reinterpret_cast<void*>(&impl__OnDraw_CMFCRibbonRecentFilesList__MEAAXPEAVCDC___Z);
-        result[0x3d8/8]=reinterpret_cast<void*>(&impl__OnMenuKey_CMFCRibbonRecentFilesList__MEAAHI_Z);
-        return result;
-    }();
-    return table.data();
-}
-// Retail headers: CWinApp::m_pRecentFileList and CRecentFileList's size/names.
-// CWinApp's corresponding storage is opaque in the local declaration.
-struct RecentFilesAppView { unsigned char prefix[0x118]; void* recent; };
-struct RecentFileListView { void** vtable; int size; int padding; CString* names; };
-static_assert(offsetof(RecentFilesAppView,recent)==0x118);
-static_assert(offsetof(RecentFileListView,size)==0x8);
-static_assert(offsetof(RecentFileListView,names)==0x10);
-}
 // Symbol: ?CreateObject@CMFCRibbonRecentFilesList@@SAPEAVCObject@@XZ
-extern "C" void* MS_ABI impl__CreateObject_CMFCRibbonRecentFilesList__SAPEAVCObject__XZ() {
-    // Retail 0x10f2e0: group construction, derived vtable, then empty SetText.
-    auto* object=static_cast<CMFCRibbonBaseElement*>(::operator new(0x670));
-    openmfc::ribbon::ConstructGroup(object,RecentFilesVtable());
-    impl__SetText_CMFCRibbonBaseElement__UEAAXPEB_W_Z(object,L"");
-    return object;
+extern "C" CObject* MS_ABI impl__CreateObject_CMFCRibbonRecentFilesList__SAPEAVCObject__XZ() {
+    return new (std::nothrow) RecentFilesGroup;
+}
+
+void OpenMfcSyncRecentFileButtons(CMFCRibbonButtonsGroup* group) {
+    if (!rs::IsKindOf(group, "CMFCRibbonRecentFilesList")) return;
+    auto* layout = reinterpret_cast<RibbonRecentFilesListShadow*>(group);
+    auto& buttons = rs::State(group).items;
+    layout->buttons = buttons.empty() ? nullptr : reinterpret_cast<void**>(buttons.data());
+    layout->buttonCount = static_cast<INT_PTR>(buttons.size());
 }
 
 // Symbol: ?FillList@CMFCRibbonRecentFilesList@@QEAAXXZ
-extern "C" void MS_ABI impl__FillList_CMFCRibbonRecentFilesList__QEAAXXZ(void* pThis) {
-    // Retail 0x10f5d0: label first, then displayable MRU entries numbered by
-    // their visible position, while command IDs retain the source index.
-    using namespace openmfc::ribbon;
-    auto* group=static_cast<CMFCRibbonButtonsGroup*>(pThis);
-    impl__RemoveAll_CMFCRibbonButtonsGroup__QEAAXXZ(group);
-    impl__AddButton_CMFCRibbonButtonsGroup__QEAAXPEAVCMFCRibbonBaseElement___Z(group,
-        new CMFCRibbonLabel(Field<CString>(pThis,0xa0).GetString(),FALSE));
-    auto* app=reinterpret_cast<RecentFilesAppView*>(impl__AfxGetApp__YAPEAVCWinApp__XZ());
-    auto* recent=static_cast<RecentFileListView*>(app->recent);
-    wchar_t currentDirectory[MAX_PATH];
-    ::GetCurrentDirectoryW(MAX_PATH,currentDirectory);
-    int directoryLength=static_cast<int>(std::wcslen(currentDirectory));
-    currentDirectory[directoryLength]=L'\\';
-    if(directoryLength+1>=MAX_PATH) __fastfail(8);
-    currentDirectory[++directoryLength]=0;
-    if(!recent) return;
-    int visible=0;
-    for(int index=0;index<recent->size;++index) {
-        CString display;
-        if(!Call<BOOL>(recent,0x18,&display,index,static_cast<const wchar_t*>(currentDirectory),directoryLength,TRUE)) continue;
-        // Preserve pre-escaped ampersands while doubling literal ones.
-        display.Replace(L"&&",L"\1\1");
-        display.Replace(L"&",L"&&");
-        display.Replace(L"\1\1",L"&&");
-        CString text;
-        if(visible==9) text=CString(L"1&0 ")+display;
-        else if(visible<9) text=CString((L"&"+std::to_wstring(visible+1)+L" ").c_str())+display;
-        else text=display;
-        auto* button=new CMFCRibbonButton;
-        Call<void>(button,0x178,text.GetString());
-        Call<void>(button,0x170,UINT(0xe110+index));
-        if(index<0||index>=recent->size) AfxThrowInvalidArgException();
-        Call<void>(button,0x1a0,recent->names[index].GetString());
-        impl__AddButton_CMFCRibbonButtonsGroup__QEAAXPEAVCMFCRibbonBaseElement___Z(group,button);
-        ++visible;
+extern "C" void MS_ABI impl__FillList_CMFCRibbonRecentFilesList__QEAAXXZ(CMFCRibbonButtonsGroup* group) {
+    if (!group) return;
+    OpenMfcRibbonGroupRemoveAll(group);
+    const auto add = [&](std::unique_ptr<CMFCRibbonBaseElement> button) {
+        impl__AddButton_CMFCRibbonButtonsGroup__QEAAXPEAVCMFCRibbonBaseElement___Z(group, button.get());
+        button.release();
+    };
+    add(std::make_unique<RecentLabel>(0, group->GetText().GetString()));
+    const auto* app = AfxGetApp();
+    const auto* list = app ? app->m_pRecentFileList : nullptr;
+    if (!list) return;
+
+    std::wstring directory;
+    DWORD length = ::GetCurrentDirectoryW(0, nullptr);
+    if (length) {
+        directory.resize(length);
+        const DWORD copied = ::GetCurrentDirectoryW(length, directory.data());
+        directory.resize(copied < length ? copied : 0);
+        if (!directory.empty() && directory.back() != L'\\') directory += L'\\';
+    }
+    for (int i = 0; i < list->m_nSize; ++i) {
+        CString name;
+        if (!list->GetDisplayName(name, i, directory.c_str(), static_cast<int>(directory.size()), TRUE)) continue;
+        auto label = MenuText(i, name.GetString());
+        add(std::make_unique<RecentButton>(kDefaultRecentFileMenuFirstId + static_cast<UINT>(i), label.c_str()));
     }
 }
 
@@ -187,8 +192,15 @@ extern "C" void* MS_ABI impl__GetRegularSize_CMFCRibbonRecentFilesList__MEAA_AVC
     auto* result = static_cast<RibbonRecentFilesSize*>(pResult);
     std::uint32_t height = 4;
 
-    for (std::int32_t i = 0; i < pList->buttonCount; ++i) {
-        void* pButton = pList->buttons[i];
+    const auto* state = rs::Find(pThis);
+    const auto count = state ? static_cast<INT_PTR>(state->items.size()) : pList->buttonCount;
+    for (INT_PTR i = 0; i < count; ++i) {
+        void* pButton = state ? state->items[i] : pList->buttons[i];
+        if (rs::IsOwnObject(pButton)) {
+            const CSize size = rs::MeasureElement(static_cast<CMFCRibbonBaseElement*>(pButton), static_cast<CDC*>(pDC));
+            height += size.cy + 8;
+            continue;
+        }
         void** vtable = *reinterpret_cast<void***>(pButton);
         using ChildCallback = void (MS_ABI *)(void*, void*);
         using ChildSize = RibbonRecentFilesSize* (MS_ABI *)(void*, RibbonRecentFilesSize*, void*);
@@ -228,6 +240,20 @@ extern "C" void* MS_ABI impl__GetRegularSize_CMFCRibbonRecentFilesList__MEAA_AVC
 extern "C" void MS_ABI impl__OnAfterChangeRect_CMFCRibbonRecentFilesList__MEAAXPEAVCDC___Z(
     void* pThis, void* pDC) {
     auto* pList = static_cast<RibbonRecentFilesListShadow*>(pThis);
+    if (const auto* state = rs::Find(pThis)) {
+        auto* dc = static_cast<CDC*>(pDC);
+        auto bounds = state->rect;
+        ++bounds.left;
+        --bounds.right;
+        bounds.top += 2;
+        for (auto* child : state->items) {
+            rs::CallSetParentMenu(child, state->pParentMenu);
+            bounds.bottom = bounds.top + rs::MeasureElement(child, dc).cy + 8;
+            rs::PlaceElement(child, dc, bounds);
+            bounds.top = bounds.bottom;
+        }
+        return;
+    }
     std::int32_t top = pList->rect.top + 2;
 
     for (std::int32_t i = 0; i < pList->buttonCount; ++i) {
@@ -269,6 +295,11 @@ extern "C" void MS_ABI impl__OnAfterChangeRect_CMFCRibbonRecentFilesList__MEAAXP
 extern "C" void MS_ABI impl__OnDraw_CMFCRibbonRecentFilesList__MEAAXPEAVCDC___Z(
     void* pThis, void* pDC) {
     auto* pList = static_cast<RibbonRecentFilesListShadow*>(pThis);
+    if (const auto* state = rs::Find(pThis)) {
+        if (!rs::RectIsEmpty(state->rect))
+            for (auto* child : state->items) rs::DrawElement(child, static_cast<CDC*>(pDC));
+        return;
+    }
     const RibbonRecentFilesRect& rect = pList->rect;
     if (rect.left >= rect.right || rect.top >= rect.bottom) {
         return;
@@ -310,6 +341,19 @@ extern "C" void MS_ABI impl__OnDraw_CMFCRibbonRecentFilesList__MEAAXPEAVCDC___Z(
 extern "C" int MS_ABI impl__OnMenuKey_CMFCRibbonRecentFilesList__MEAAHI_Z(
     void* pThis, unsigned int nUpperChar) {
     auto* pList = static_cast<RibbonRecentFilesListShadow*>(pThis);
+    if (const auto* state = rs::Find(pThis)) {
+        for (auto* child : state->items) {
+            const UINT id = child->GetID();
+            if (id < kDefaultRecentFileMenuFirstId || id >= kDefaultRecentFileMenuFirstId + 16 ||
+                rs::State(child).bIsDisabled) continue;
+            const auto text = child->GetText();
+            const auto* key = std::wcschr(text.GetString(), L'&');
+            if (!key || !key[1] || static_cast<UINT>(std::towupper(key[1])) != nUpperChar) continue;
+            impl__NotifyCommand_CMFCRibbonBaseElement__QEAAHH_Z(child, TRUE);
+            return TRUE;
+        }
+        return FALSE;
+    }
     for (int i = 0; i < pList->buttonCount; ++i) {
         void* pButton = pList->buttons[i];
         if (pButton == nullptr ||

@@ -7,15 +7,11 @@ const AFX_MSGMAP* AFXAPI gbm_CMFCDropDownToolBar() { return impl__GetThisMessage
 const AFX_MSGMAP* AFXAPI gbm_CMFCEditBrowseCtrl() { return impl__GetThisMessageMap_CWnd__KAPEBUAFX_MSGMAP__XZ(); }
 const AFX_MSGMAP* AFXAPI gbm_CMFCFontComboBox() { return impl__GetThisMessageMap_CWnd__KAPEBUAFX_MSGMAP__XZ(); }
 const AFX_MSGMAP* AFXAPI gbm_CMFCHeaderCtrl() { return impl__GetThisMessageMap_CWnd__KAPEBUAFX_MSGMAP__XZ(); }
-const AFX_MSGMAP* AFXAPI gbm_CMFCImageEditorDialog() { return impl__GetThisMessageMap_CDialogEx__KAPEBUAFX_MSGMAP__XZ(); }
-const AFX_MSGMAP* AFXAPI gbm_CMFCImagePaintArea() { return impl__GetThisMessageMap_CWnd__KAPEBUAFX_MSGMAP__XZ(); }
 const AFX_MSGMAP* AFXAPI gbm_CMFCKeyMapDialog() { return impl__GetThisMessageMap_CDialogEx__KAPEBUAFX_MSGMAP__XZ(); }
 const AFX_MSGMAP classCMFCDropDownListBox_msgmap = { gbm_CMFCDropDownListBox, g_emptyMsgEntries_Mfc04Msgmap };
 const AFX_MSGMAP classCMFCDropDownToolBar_msgmap = { gbm_CMFCDropDownToolBar, g_emptyMsgEntries_Mfc04Msgmap };
 const AFX_MSGMAP classCMFCEditBrowseCtrl_msgmap = { gbm_CMFCEditBrowseCtrl, g_emptyMsgEntries_Mfc04Msgmap };
 
 const AFX_MSGMAP classCMFCHeaderCtrl_msgmap = { gbm_CMFCHeaderCtrl, g_emptyMsgEntries_Mfc04Msgmap };
-const AFX_MSGMAP classCMFCImageEditorDialog_msgmap = { gbm_CMFCImageEditorDialog, g_emptyMsgEntries_Mfc04Msgmap };
-const AFX_MSGMAP classCMFCImagePaintArea_msgmap = { gbm_CMFCImagePaintArea, g_emptyMsgEntries_Mfc04Msgmap };
 const AFX_MSGMAP classCMFCKeyMapDialog_msgmap = { gbm_CMFCKeyMapDialog, g_emptyMsgEntries_Mfc04Msgmap };
 } } }  // namespace openmfc::detail::mfc04msgmap

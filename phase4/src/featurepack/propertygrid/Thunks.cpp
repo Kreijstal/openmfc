@@ -1134,9 +1134,16 @@ extern "C" int MS_ABI impl__AddOption_CMFCPropertyGridProperty__QEAAHPEB_WH_Z(CM
     return (int)pThis->AddOption(p0, p1);
 }
 // Symbol: ?AddProperty@CMFCPropertyGridCtrl@@QEAAHPEAVCMFCPropertyGridProperty@@HH@Z
-// CMFCPropertyGridCtrl::AddProperty
-extern "C" int MS_ABI impl__AddProperty_CMFCPropertyGridCtrl__QEAAHPEAVCMFCPropertyGridProperty__HH_Z(CMFCPropertyGridCtrl* pThis, CMFCPropertyGridProperty* p0, int p1, int p2) {
-    return (int)pThis->AddProperty(p0, p1, p2);
+// The SDK takes two BOOLs here. OpenMFC's internal overload takes a position.
+extern "C" int MS_ABI impl__AddProperty_CMFCPropertyGridCtrl__QEAAHPEAVCMFCPropertyGridProperty__HH_Z(
+    CMFCPropertyGridCtrl* pThis, CMFCPropertyGridProperty* prop, int redraw, int adjustLayout) {
+    if (!pThis) return -1;
+    const int index = pThis->AddProperty(prop, -1, FALSE);
+    if (index >= 0) {
+        if (adjustLayout) pThis->AdjustLayout();
+        else if (redraw) pThis->Invalidate(FALSE);
+    }
+    return index;
 }
 // Symbol: ?AdjustLayout@CMFCPropertyGridCtrl@@UEAAXXZ
 // CMFCPropertyGridCtrl::AdjustLayout

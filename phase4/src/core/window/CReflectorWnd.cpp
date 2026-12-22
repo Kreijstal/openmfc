@@ -1,6 +1,7 @@
 // CReflectorWnd — OpenMFC implementation.
 // Sources: manual_small_stub_implementations.cpp
 
+#include <new>
 #include "detail/ManualSmallStubImplementationsSupport.h"
 
 extern "C" int MS_ABI impl__AfxEndDeferRegisterClass__YAHJ_Z(long flags);
@@ -86,3 +87,19 @@ extern "C" int MS_ABI impl__Create_CReflectorWnd__QEAAHAEBVCRect__PEAUHWND_____Z
                     rect.left, rect.top, width, height, parent, nullptr, nullptr);
 }
 
+namespace {
+// The compiler supplies the CWnd vtable; only the two reflector slots differ.
+class ReflectorWindow : public CWnd {
+public:
+    COleControl* control = nullptr;
+protected:
+    LRESULT WindowProc(UINT message, WPARAM wParam, LPARAM lParam) override {
+        return impl__WindowProc_CReflectorWnd__MEAA_JI_K_J_Z(this, message, wParam, lParam);
+    }
+    void PostNcDestroy() override { impl__PostNcDestroy_CReflectorWnd__MEAAXXZ(this); }
+};
+static_assert(sizeof(ReflectorWindow) == sizeof(ReflectorLayout), "native CReflectorWnd size");
+}
+
+// Constructs the private reflector in storage allocated by COleControl::CreateControlWindow.
+void CtlConstructReflector(void* storage) { new (storage) ReflectorWindow; }

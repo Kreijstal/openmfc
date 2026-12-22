@@ -12,6 +12,7 @@ public:
     static CRuntimeClass* AFXAPI GetThisClass();
 
     CDockingManager m_dockManager;
+    BYTE m_managerPadding[0x368 - sizeof(CDockingManager)]{};
 };
 static_assert(sizeof(COleCntrFrameWndEx) == 0x548);
 static_assert(offsetof(COleCntrFrameWndEx, m_dockManager) == 0x1e0);
@@ -28,9 +29,10 @@ public:
     BOOL TogglePane(UINT id);
     void UpdatePaneMenu(CCmdUI* command);
 
-    CRuntimeClass* type_;
-    BYTE m_frameStorage[0x428 - sizeof(COleIPFrameWnd) - sizeof(CRuntimeClass*)]{};
+    BYTE m_frameStorage[0x428 - sizeof(COleIPFrameWnd)]{};
     CDockingManager m_dockManager;
+    BYTE m_managerPadding[0x368 - sizeof(CDockingManager) - sizeof(CRuntimeClass*)]{};
+    CRuntimeClass* type_;
 
     DECLARE_MESSAGE_MAP()
 };

@@ -6,22 +6,10 @@
 #include "detail/ViewrichSupport.h"
 #include <mshtmcid.h>
 #include <docobj.h>
-
-namespace openmfc { namespace detail { namespace docview {
-void CleanupFormView(CFormView*) noexcept;
-} } }
-
-// ---------------------------------------------------------------------------
-// Retail layout note (mfc140u, read from the disassembly of the bodies below):
-//   CHtmlView derives from CFormView (afxhtml.h:87), sizeof(CFormView) == 0x160,
-//   then `CWnd m_wndBrowser` at +0x160 (its m_hWnd read at +0x40 inside it) and
-//   `CComPtr<IWebBrowser2> m_pBrowserApp` at +0x248; sizeof == 0x250.
-// This repo's header (include/openmfc/afxwin.h:3664) derives CHtmlView from
-// CView (0xf8) and holds `IWebBrowser2* m_pBrowser` (+0xf8), `CWnd* m_pControlWnd`
-// (+0x100), `BOOL m_bCreated` (+0x108) and a padding array up to 0x250.  The
-// file's existing convention, followed here, is m_pBrowser == retail
-// m_pBrowserApp and m_pControlWnd == &retail m_wndBrowser.  Never re-declare.
-// ---------------------------------------------------------------------------
+#include "detail/HtmlControlSite.h"
+#include "detail/OleStorage.h"
+#include "detail/SdkVirtual.h"
+#include <shlobj.h>
 
 // Thunks defined elsewhere in the tree (definitions verified by grep).
 extern "C" __int64 MS_ABI impl__Default_CWnd__IEAA_JXZ(CWnd* pThis);                              // core/window/Thunks.cpp
@@ -40,7 +28,6 @@ extern "C" void* MS_ABI impl___0CByteArray__QEAA_XZ(CByteArray* pThis);         
 extern "C" void MS_ABI impl___1CByteArray__UEAA_XZ(CByteArray* pThis);                             // core/collections/CByteArray.cpp
 extern "C" void MS_ABI impl__SetSize_CByteArray__QEAAX_J0_Z(CByteArray*, long long, long long);    // core/collections/CByteArray.cpp
 extern "C" void MS_ABI impl__SetAtGrow_CByteArray__QEAAX_JE_Z(CByteArray*, long long, unsigned char); // core/collections/CByteArray.cpp
-extern "C" void* MS_ABI impl___0CHtmlControlSite__QEAA_PEAVCOleControlContainer___Z(void* pThis, void* pContainer); // core/ole/CHtmlControlSite.cpp
 extern "C" const void* MS_ABI impl__GetThisEventSinkMap_CCmdTarget__KAPEBUAFX_EVENTSINKMAP__XZ();  // core/runtime/CCmdTarget.cpp
 extern "C" const COleVariant* MS_ABI impl___4COleVariant__QEAAAEBV0_AEBVCByteArray___Z(COleVariant* pThis, const CByteArray* arrSrc); // detail/OlecoreSupport.cpp
 
@@ -189,24 +176,24 @@ extern "C" READYSTATE MS_ABI impl__GetReadyState_CHtmlView__QEBA_AW4tagREADYSTAT
 // reads m_pBrowserApp through RCX and the result is stored via `mov %rax,(%r15)`
 // with r15 = RDX.  These four thunks previously took (pRet, pThis) -- wrong order.
 // Symbol: ?GetLocationName@CHtmlView@@QEBA?AV?$CStringT@_WV?$StrTraitMFC_DLL@_WV?$ChTraitsCRT@_W@ATL@@@@@ATL@@XZ
-extern "C" void MS_ABI impl__GetLocationName_CHtmlView__QEBA_AV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL__XZ(
+extern "C" CString* MS_ABI impl__GetLocationName_CHtmlView__QEBA_AV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL__XZ(
     const CHtmlView* pThis, CString* pRet) {
-    new (pRet) CString(pThis->GetLocationName());
+    return new (pRet) CString(pThis->GetLocationName());
 }
 // Symbol: ?GetLocationURL@CHtmlView@@QEBA?AV?$CStringT@_WV?$StrTraitMFC_DLL@_WV?$ChTraitsCRT@_W@ATL@@@@@ATL@@XZ
-extern "C" void MS_ABI impl__GetLocationURL_CHtmlView__QEBA_AV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL__XZ(
+extern "C" CString* MS_ABI impl__GetLocationURL_CHtmlView__QEBA_AV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL__XZ(
     const CHtmlView* pThis, CString* pRet) {
-    new (pRet) CString(pThis->GetLocationURL());
+    return new (pRet) CString(pThis->GetLocationURL());
 }
 // Symbol: ?GetFullName@CHtmlView@@QEBA?AV?$CStringT@_WV?$StrTraitMFC_DLL@_WV?$ChTraitsCRT@_W@ATL@@@@@ATL@@XZ
-extern "C" void MS_ABI impl__GetFullName_CHtmlView__QEBA_AV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL__XZ(
+extern "C" CString* MS_ABI impl__GetFullName_CHtmlView__QEBA_AV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL__XZ(
     const CHtmlView* pThis, CString* pRet) {
-    new (pRet) CString(pThis->GetFullName());
+    return new (pRet) CString(pThis->GetFullName());
 }
 // Symbol: ?GetType@CHtmlView@@QEBA?AV?$CStringT@_WV?$StrTraitMFC_DLL@_WV?$ChTraitsCRT@_W@ATL@@@@@ATL@@XZ
-extern "C" void MS_ABI impl__GetType_CHtmlView__QEBA_AV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL__XZ(
+extern "C" CString* MS_ABI impl__GetType_CHtmlView__QEBA_AV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL__XZ(
     const CHtmlView* pThis, CString* pRet) {
-    new (pRet) CString(pThis->GetType());
+    return new (pRet) CString(pThis->GetType());
 }
 // Symbol: ?GetHtmlDocument@CHtmlView@@QEBAPEAUIDispatch@@XZ
 extern "C" IDispatch* MS_ABI impl__GetHtmlDocument_CHtmlView__QEBAPEAUIDispatch__XZ(
@@ -450,131 +437,99 @@ extern "C" void MS_ABI impl__OnUpdateEditPaste_CHtmlView__IEAAXPEAVCCmdUI___Z(CH
     impl__QueryFormsCommand_CHtmlView__QEAAJKPEAH00_Z(pThis, IDM_PASTE, nullptr, &bEnabled, nullptr);
     if (ui) impl__Enable_CCmdUI__UEAAXH_Z(ui, bEnabled);
 }
-CHtmlView::CHtmlView()
-    : m_pBrowser(nullptr), m_pControlWnd(nullptr), m_bCreated(FALSE) {
-    memset(_htmlview_padding, 0, sizeof(_htmlview_padding));
+extern "C" const AFX_MSGMAP* MS_ABI impl__GetThisMessageMap_CHtmlView__KAPEBUAFX_MSGMAP__XZ();
+extern "C" const void* MS_ABI impl__GetThisEventSinkMap_CHtmlView__KAPEBUAFX_EVENTSINKMAP__XZ();
+const AFX_MSGMAP* CHtmlView::GetMessageMap() const {
+    return impl__GetThisMessageMap_CHtmlView__KAPEBUAFX_MSGMAP__XZ();
 }
+const AFX_EVENTSINKMAP* CHtmlView::GetEventSinkMap() const {
+    return static_cast<const AFX_EVENTSINKMAP*>(impl__GetThisEventSinkMap_CHtmlView__KAPEBUAFX_EVENTSINKMAP__XZ());
+}
+
+CHtmlView::CHtmlView() = default;
 CHtmlView::~CHtmlView() {
-    // Retail 0x27ab20 releases the browser without Stop/put_Visible, then
-    // destroys the browser CWnd (0x28b740) and the form view (0x27a360).
-    if (m_pBrowser) {
-        m_pBrowser->Release();
-    }
-    // m_pControlWnd models the embedded browser window, so destruction must
-    // be qualified and must not deallocate its storage.
-    if (m_pControlWnd)
-        m_pControlWnd->CWnd::~CWnd();
-
-    // The local CView base omits CFormView's metadata, but its two OLE-info
-    // fields fit in our zero-initialized padding at their retail offsets.
-    // CleanupFormView accesses only these fields. CView/CWnd teardown follows
-    // automatically when this C++ destructor returns.
-    static_assert(offsetof(CFormView, m_pOccDialogInfo) == 0x150, "retail form OLE info");
-    static_assert(offsetof(CFormView, m_pCreatedOccDialogInfo) == 0x158, "retail owned form OLE info");
-    static_assert(offsetof(CHtmlView, m_bCreated) + sizeof(BOOL) <= 0x150, "form tail is in HTML padding");
-    static_assert(sizeof(CHtmlView) >= 0x160, "form tail fits HTML view");
-    openmfc::detail::docview::CleanupFormView(reinterpret_cast<CFormView*>(this));
+    if (m_pBrowser) m_pBrowser->Release();
 }
-BOOL CHtmlView::Create(LPCTSTR lpszClassName, LPCTSTR lpszWindowName,
-                       DWORD dwStyle, const RECT& rect, CWnd* pParentWnd,
-                       UINT nID, CCreateContext* pContext) {
-    if (!CView::Create(lpszClassName, lpszWindowName, dwStyle, rect, pParentWnd, nID, pContext))
-        return FALSE;
 
-    // Create WebBrowser control via COM
-    HRESULT hr = CoCreateInstance(CLSID_WebBrowser, nullptr, CLSCTX_INPROC_SERVER,
-                                   IID_IWebBrowser2, (void**)&m_pBrowser);
-    if (FAILED(hr) || !m_pBrowser) return FALSE;
-
-    // Set up client site for in-place activation
-    CHtmlViewClientSite* pSite = new CHtmlViewClientSite(m_hWnd);
-    pSite->SetBrowser(m_pBrowser);
-
-    IOleObject* pOleObject = nullptr;
-    hr = m_pBrowser->QueryInterface(IID_IOleObject, (void**)&pOleObject);
-    if (SUCCEEDED(hr)) {
-        pOleObject->SetClientSite(pSite);
-        OleSetContainedObject(pOleObject, TRUE);
-
-        RECT rcClient;
-        ::GetClientRect(m_hWnd, &rcClient);
-        pOleObject->DoVerb(OLEIVERB_INPLACEACTIVATE, nullptr, pSite, 0, m_hWnd, &rcClient);
-        pOleObject->Release();
-    }
-
-    // Release site (browser holds a ref via AddRef)
-    pSite->Release();
-
-    m_pBrowser->put_Visible(VARIANT_TRUE);
-    m_bCreated = TRUE;
+BOOL CHtmlView::CreateControlSite(COleControlContainer* container, COleControlSite** site, UINT, REFCLSID) {
+    if (!site) return FALSE;
+    *site = openmfc::dhtml::NewViewSite(container);
     return TRUE;
 }
-void CHtmlView::OnDraw(void* /*pDC*/) {
-    // WebBrowser renders itself
-}
-void CHtmlView::Navigate(const wchar_t* lpszURL, DWORD dwFlags,
-                         const wchar_t* lpszTargetFrameName,
-                         const wchar_t* lpszHeaders,
-                         void* lpvPostData, DWORD dwPostDataLen) {
-    if (!m_pBrowser) return;
-    VARIANT vFlags, vTarget, vPostData, vHeaders;
-    VariantInit(&vFlags); VariantInit(&vTarget); VariantInit(&vPostData); VariantInit(&vHeaders);
 
-    vFlags.vt = VT_I4; vFlags.lVal = dwFlags;
-
-    if (lpszTargetFrameName) { vTarget.vt = VT_BSTR; vTarget.bstrVal = SysAllocString(lpszTargetFrameName); }
-    if (lpszHeaders) { vHeaders.vt = VT_BSTR; vHeaders.bstrVal = SysAllocString(lpszHeaders); }
-    if (lpvPostData && dwPostDataLen > 0) {
-        vPostData.vt = VT_ARRAY | VT_UI1;
-        SAFEARRAYBOUND sab = { dwPostDataLen, 0 };
-        SAFEARRAY* psa = SafeArrayCreate(VT_UI1, 1, &sab);
-        if (psa) {
-            void* pvData = nullptr;
-            SafeArrayAccessData(psa, &pvData);
-            if (pvData) memcpy(pvData, lpvPostData, dwPostDataLen);
-            SafeArrayUnaccessData(psa);
-            vPostData.parray = psa;
+BOOL CHtmlView::Create(LPCWSTR className, LPCWSTR title, DWORD style, const RECT& rect, CWnd* parent,
+                       UINT id, CCreateContext* context) {
+    m_pCreateContext = context;
+    if (!CWnd::Create(className, title, style, rect, parent, id, context)) return FALSE;
+    impl__AfxEnableControlContainer__YAXPEAVCOccManager___Z(nullptr);
+    RECT client{};
+    ::GetClientRect(m_hWnd, &client);
+    if (m_wndBrowser.CreateControl(CLSID_WebBrowser, title, WS_CHILD | WS_VISIBLE, client, this, 0xe900)) {
+        auto browser = openmfc::detail::storage::Query<IWebBrowser2>(m_wndBrowser.GetControlUnknown());
+        if (browser) {
+            if (m_pBrowser) m_pBrowser->Release();
+            m_pBrowser = browser.release();
+            return TRUE;
         }
     }
-
-    BSTR bstrUrl = SysAllocString(lpszURL);
-    m_pBrowser->Navigate(bstrUrl, &vFlags, &vTarget, &vPostData, &vHeaders);
-    SysFreeString(bstrUrl);
-
-    VariantClear(&vFlags); VariantClear(&vTarget); VariantClear(&vPostData); VariantClear(&vHeaders);
+    DestroyWindow();
+    return FALSE;
 }
-void CHtmlView::Navigate2(LPITEMIDLIST pIDL, DWORD dwFlags, const wchar_t* lpszTargetFrameName) {
-    if (!m_pBrowser) return;
-    VARIANT vFlags, vTarget, vEmpty;
-    VariantInit(&vFlags); VariantInit(&vTarget); VariantInit(&vEmpty);
-    vFlags.vt = VT_I4; vFlags.lVal = dwFlags;
-    if (lpszTargetFrameName) { vTarget.vt = VT_BSTR; vTarget.bstrVal = SysAllocString(lpszTargetFrameName); }
-    // For PIDL navigation: pass empty URL; PIDL needs CoTaskMemAlloc + ILSaveToStream
-    (void)pIDL;
-    VARIANT vUrl;
-    vUrl.vt = VT_BSTR;
-    vUrl.bstrVal = SysAllocString(L"");
-    m_pBrowser->Navigate2(&vUrl, &vFlags, &vTarget, &vEmpty, &vEmpty);
-    VariantClear(&vUrl);
-    VariantClear(&vFlags); VariantClear(&vTarget); VariantClear(&vEmpty);
+void CHtmlView::OnDraw(void*) {
+    // The hosted WebBrowser paints itself.
 }
-void CHtmlView::Navigate2(const wchar_t* lpszURL, DWORD dwFlags,
-                          const wchar_t* lpszTargetFrameName,
-                          const wchar_t* lpszHeaders,
-                          void* lpvPostData, DWORD dwPostDataLen) {
-    if (!m_pBrowser) return;
-    VARIANT vFlags, vTarget, vPostData, vHeaders;
-    VariantInit(&vFlags); VariantInit(&vTarget); VariantInit(&vPostData); VariantInit(&vHeaders);
-    vFlags.vt = VT_I4; vFlags.lVal = dwFlags;
-    if (lpszTargetFrameName) { vTarget.vt = VT_BSTR; vTarget.bstrVal = SysAllocString(lpszTargetFrameName); }
-    if (lpszHeaders) { vHeaders.vt = VT_BSTR; vHeaders.bstrVal = SysAllocString(lpszHeaders); }
-    VARIANT vUrl;
-    vUrl.vt = VT_BSTR;
-    vUrl.bstrVal = SysAllocString(lpszURL);
-    m_pBrowser->Navigate2(&vUrl, &vFlags, &vTarget, &vPostData, &vHeaders);
-    VariantClear(&vUrl);
-    VariantClear(&vFlags); VariantClear(&vTarget); VariantClear(&vPostData); VariantClear(&vHeaders);
-    (void)lpvPostData; (void)dwPostDataLen;
+
+namespace {
+struct BrowserArgument : VARIANT {
+    BrowserArgument() : VARIANT{} {}
+    BrowserArgument(const BrowserArgument&) = delete;
+    ~BrowserArgument() { ::VariantClear(this); }
+
+    void String(LPCWSTR text) {
+        vt = VT_BSTR;
+        if (text && !(bstrVal = ::SysAllocString(text))) AfxThrowMemoryException();
+    }
+
+    void Bytes(const void* data, UINT count) {
+        if (!data) return;
+        auto* bytes = ::SafeArrayCreateVector(VT_UI1, 0, count);
+        if (!bytes) AfxThrowMemoryException();
+        vt = VT_ARRAY | VT_UI1;
+        parray = bytes;
+        if (count) std::memcpy(bytes->pvData, data, count);
+    }
+};
+}
+
+void openmfc::dhtml::Navigate(IWebBrowser2* browser, LPCWSTR url, DWORD flags, LPCWSTR target,
+                              LPCWSTR headers, const void* data, DWORD size, bool secondVersion) {
+    if (!browser) return;
+    BrowserArgument location, options, frame, post, extra;
+    location.String(url);
+    frame.String(target);
+    extra.String(headers);
+    options.vt = VT_I4;
+    options.lVal = flags;
+    if (data && !size) size = static_cast<DWORD>(std::strlen(static_cast<const char*>(data)));
+    post.Bytes(data, size);
+    if (secondVersion) browser->Navigate2(&location, &options, &frame, &post, &extra);
+    else browser->Navigate(location.bstrVal, &options, &frame, &post, &extra);
+}
+
+void CHtmlView::Navigate(LPCWSTR url, DWORD flags, LPCWSTR target, LPCWSTR headers, void* data, DWORD size) {
+    openmfc::dhtml::Navigate(m_pBrowser, url, flags, target, headers, data, size);
+}
+void CHtmlView::Navigate2(LPITEMIDLIST item, DWORD flags, LPCWSTR target) {
+    if (!m_pBrowser || !item) return;
+    BrowserArgument location, options, frame, empty;
+    location.Bytes(item, ::ILGetSize(item));
+    frame.String(target);
+    options.vt = VT_I4;
+    options.lVal = flags;
+    m_pBrowser->Navigate2(&location, &options, &frame, &empty, &empty);
+}
+void CHtmlView::Navigate2(LPCWSTR url, DWORD flags, LPCWSTR target, LPCWSTR headers, void* data, DWORD size) {
+    openmfc::dhtml::Navigate(m_pBrowser, url, flags, target, headers, data, size, true);
 }
 void CHtmlView::GoBack() { if (m_pBrowser) m_pBrowser->GoBack(); }
 void CHtmlView::GoForward() { if (m_pBrowser) m_pBrowser->GoForward(); }
@@ -895,30 +850,15 @@ void CHtmlView::PutProperty(const wchar_t* lpszProperty, const VARIANT& vtValue)
 //                               VTS_BSTR /*0x1803b29dc = "\x08"*/, lpszProperty);
 //     return result;
 // DISPID 0x12f (303) is IWebBrowserApp::GetProperty (exdisp.idl `[id(303)]`).
-// DEVIATION: this repo's CWnd::InvokeHelper thunk is a stub and m_pControlWnd
-// is never populated, so the same DISPID is reached through the IWebBrowser2
-// vtable instead (GetProperty, slot 35) -- exactly what retail's own
-// GetProperty(LPCTSTR, CString&) (entry 0x27cd00 mfc140u, ordinal 6126; the
-// `mov 0x118(%rax)` is at 0x27cd66 inside it) does.  The value is moved into
-// the return slot only on success; on failure it stays VT_EMPTY.  Retail's
-// InvokeHelper path throws (COleDispatchException / COleException) on a failed
-// Invoke; this body returns the VT_EMPTY variant instead -- second DEVIATION.
+extern "C" void MS_ABI impl__InvokeHelper_CWnd__QEAAXJGGPEAXPEBEZZ(
+    CWnd*, DISPID, WORD, VARTYPE, void*, const BYTE*, ...);
 // Symbol: ?GetProperty@CHtmlView@@QEAA?AVCOleVariant@@PEB_W@Z
 extern "C" void* MS_ABI impl__GetProperty_CHtmlView__QEAA_AVCOleVariant__PEB_W_Z(
     CHtmlView* pThis, COleVariant* pRet, const wchar_t* lpszProperty) {
     new (pRet) COleVariant();
-    if (pThis && pThis->m_pBrowser && lpszProperty) {
-        VARIANT v;
-        VariantInit(&v);
-        BSTR bstrProp = SysAllocString(lpszProperty);
-        HRESULT hr = pThis->m_pBrowser->GetProperty(bstrProp, &v);
-        SysFreeString(bstrProp);
-        if (SUCCEEDED(hr)) {
-            *static_cast<VARIANT*>(pRet) = v;   // ownership moves into the return slot
-        } else {
-            VariantClear(&v);
-        }
-    }
+    constexpr BYTE types[] = {VT_BSTR, 0};
+    impl__InvokeHelper_CWnd__QEAAXJGGPEAXPEBEZZ(
+        pThis->GetControlWindow(), 303, DISPATCH_METHOD, VT_VARIANT, pRet, types, lpszProperty);
     return pRet;
 }
 
@@ -987,9 +927,7 @@ extern "C" void MS_ABI impl__Navigate2_CHtmlView__QEAAXPEB_WKAEAVCByteArray__00_
 // every V_BSTR (+8) unconditionally -- here the BYREF indirection is taken only
 // when VT_BYREF is set and a BSTR is read only when V_VT == VT_BSTR (otherwise
 // the empty string), and NULL VARIANT pointers return early with *Cancel =
-// VARIANT_FALSE where retail would fault.  The virtual OnBeforeNavigate2 is
-// reached through the C++ vtable, which is the repo's equivalent of retail's
-// slot-129 call.
+// VARIANT_FALSE where retail would fault.
 // Symbol: ?BeforeNavigate2@CHtmlView@@MEAAXPEAUIDispatch@@PEAUtagVARIANT@@1111PEAF@Z
 extern "C" void MS_ABI impl__BeforeNavigate2_CHtmlView__MEAAXPEAUIDispatch__PEAUtagVARIANT__1111PEAF_Z(
     CHtmlView* pThis, IDispatch* /*pDisp*/, VARIANT* URL, VARIANT* Flags, VARIANT* TargetFrameName,
@@ -1030,30 +968,20 @@ extern "C" void MS_ABI impl__BeforeNavigate2_CHtmlView__MEAAXPEAUIDispatch__PEAU
     CString strHeaders         = StringFromBstr(V_VT(Headers) == VT_BSTR ? V_BSTR(Headers) : nullptr);
 
     BOOL bCancel = FALSE;
-    pThis->OnBeforeNavigate2(strURL, static_cast<DWORD>(V_I4(Flags)), strTargetFrameName,
-                             *pArray, strHeaders, &bCancel);
+    auto before = openmfc::detail::sdk::Callback(pThis, 0x408,
+        &impl__OnBeforeNavigate2_CHtmlView__UEAAXPEB_WK0AEAVCByteArray__0PEAH_Z);
+    before(pThis, strURL, static_cast<DWORD>(V_I4(Flags)), strTargetFrameName,
+           *pArray, strHeaders, &bCancel);
     if (Cancel) *Cancel = bCancel ? VARIANT_TRUE : VARIANT_FALSE;
 
     impl___1CByteArray__UEAA_XZ(pArray);
 }
 
-// CHtmlView::CreateControlSite, RVA 0x27b150 (mfc140u):
-//     *ppSite = new CHtmlControlSite(pContainer);   // operator new(0x188) at 0x27f0, ctor 0x27ad80
-//     return TRUE;                                   // nID / clsid unused
-// Retail skips the ctor and stores NULL when operator new returns NULL.  In
-// this repo the CHtmlControlSite ctor thunk placement-constructs a
-// COleControlSite, so sizeof(COleControlSite) is the allocation size here.
 // Symbol: ?CreateControlSite@CHtmlView@@UEAAHPEAVCOleControlContainer@@PEAPEAVCOleControlSite@@IAEBU_GUID@@@Z
 extern "C" int MS_ABI impl__CreateControlSite_CHtmlView__UEAAHPEAVCOleControlContainer__PEAPEAVCOleControlSite__IAEBU_GUID___Z(
-    CHtmlView* /*pThis*/, COleControlContainer* pContainer, COleControlSite** ppSite,
-    unsigned int /*nID*/, const GUID& /*clsid*/) {
-    if (!ppSite) return FALSE;   // DEVIATION: retail stores through ppSite unconditionally
-    void* pMem = ::operator new(sizeof(COleControlSite));
-    if (pMem) {
-        pMem = impl___0CHtmlControlSite__QEAA_PEAVCOleControlContainer___Z(pMem, pContainer);
-    }
-    *ppSite = static_cast<COleControlSite*>(pMem);
-    return TRUE;
+    CHtmlView* pThis, COleControlContainer* pContainer, COleControlSite** ppSite,
+    unsigned int nID, const GUID& clsid) {
+    return pThis->CHtmlView::CreateControlSite(pContainer, ppSite, nID, clsid);
 }
 
 // CHtmlView::DocumentComplete (sink), RVA 0x27d4a0 (mfc140u):
@@ -1067,7 +995,9 @@ extern "C" void MS_ABI impl__DocumentComplete_CHtmlView__MEAAXPEAUIDispatch__PEA
     CHtmlView* pThis, IDispatch* /*pDisp*/, VARIANT* URL) {
     if (!pThis || !URL) return;
     CString str = StringFromBstr(V_VT(URL) == VT_BSTR ? V_BSTR(URL) : nullptr);
-    pThis->OnDocumentComplete(str);
+    auto complete = openmfc::detail::sdk::Callback(pThis, 0x450,
+        &impl__OnDocumentComplete_CHtmlView__UEAAXPEB_W_Z);
+    complete(pThis, str);
 }
 
 // CHtmlView::ExecFormsCommand, RVA 0x27bf50 (mfc140u):
@@ -1116,7 +1046,9 @@ extern "C" void MS_ABI impl__NavigateComplete2_CHtmlView__MEAAXPEAUIDispatch__PE
     CHtmlView* pThis, IDispatch* /*pDisp*/, VARIANT* URL) {
     if (!pThis || !URL) return;
     CString str = StringFromBstr(V_VT(URL) == VT_BSTR ? V_BSTR(URL) : nullptr);
-    pThis->OnNavigateComplete2(str);
+    auto complete = openmfc::detail::sdk::Callback(pThis, 0x400,
+        +[](CHtmlView* view, LPCWSTR url) { view->OnNavigateComplete2(url); });
+    complete(pThis, str);
 }
 
 // CHtmlView::NavigateError (sink), RVA 0x27d500 (mfc140u).
@@ -1133,7 +1065,9 @@ extern "C" void MS_ABI impl__NavigateError_CHtmlView__MEAAXPEAUIDispatch__PEAUta
     CString strURL   = StringFromBstr(V_VT(pvURL) == VT_BSTR ? V_BSTR(pvURL) : nullptr);
     CString strFrame = StringFromBstr(V_VT(pvFrame) == VT_BSTR ? V_BSTR(pvFrame) : nullptr);
     BOOL bCancel = FALSE;
-    pThis->OnNavigateError(strURL, strFrame, static_cast<DWORD>(V_I4(pvStatusCode)), &bCancel);
+    auto error = openmfc::detail::sdk::Callback(pThis, 0x490,
+        &impl__OnNavigateError_CHtmlView__UEAAXPEB_W0KPEAH_Z);
+    error(pThis, strURL, strFrame, static_cast<DWORD>(V_I4(pvStatusCode)), &bCancel);
     if (pvbCancel) *pvbCancel = bCancel ? VARIANT_TRUE : VARIANT_FALSE;
 }
 
@@ -1297,47 +1231,16 @@ extern "C" long MS_ABI impl__OnShowUI_CHtmlView__UEAAJKPEAUIOleInPlaceActiveObje
     return S_FALSE;    // 0x3a60
 }
 
-// CHtmlView::OnSize, RVA 0x27ac70 (mfc140u):
-//     CScrollView::OnSize(nType, cx, cy);                                  // call 0x2888f0 (CScrollView msgmap WM_SIZE pfn: Default(),
-//                                                                          //   then SetScaleToFitSize(m_totalLog) if m_nMapMode == MM_SCALETOFIT
-//                                                                          //   (cmpl $-1,0x100) else UpdateBars())
-//     if (::IsWindow(m_wndBrowser.m_hWnd)) {                               // USER32!IsWindow, +0x160+0x40
-//         CRect rect;  ::GetClientRect(m_hWnd, &rect);                     // USER32!GetClientRect
-//         ::AdjustWindowRectEx(&rect, m_wndBrowser.GetStyle() /*0x2a9690*/, FALSE, WS_EX_CLIENTEDGE /*0x200*/);
-//         m_wndBrowser.SetWindowPos(NULL, rect.left, rect.top, rect.Width(), rect.Height(),
-//                                   SWP_NOACTIVATE | SWP_NOZORDER /*0x14*/);   // call 0x2a9a60 = CWnd::SetWindowPos
-//     }
-// DEVIATIONS: (1) this header derives CHtmlView from CView, not CFormView, so
-// the CScrollView::OnSize thunk must not be applied to it (its scroll members
-// would alias m_pBrowser/m_pControlWnd); only the CWnd::OnSize part -- Default()
-// -- is kept.  (2) m_pControlWnd stands in for m_wndBrowser; when it is NULL
-// (this file's Create never sets it) the browser's in-place object is resized
-// through IOleInPlaceObject::SetObjectRects instead, which is what the control
-// site path of CWnd::SetWindowPos ends up doing for an in-place control.
 // Symbol: ?OnSize@CHtmlView@@IEAAXIHH@Z
-extern "C" void MS_ABI impl__OnSize_CHtmlView__IEAAXIHH_Z(CHtmlView* pThis, unsigned int /*nType*/, int /*cx*/, int /*cy*/) {
-    if (!pThis) return;
-    impl__Default_CWnd__IEAA_JXZ(pThis);
-
-    CWnd* pBrowserWnd = pThis->m_pControlWnd;
-    if (pBrowserWnd && ::IsWindow(pBrowserWnd->m_hWnd)) {
-        RECT rect = { 0, 0, 0, 0 };
-        ::GetClientRect(pThis->m_hWnd, &rect);
-        ::AdjustWindowRectEx(&rect, impl__GetStyle_CWnd__QEBAKXZ(pBrowserWnd), FALSE, WS_EX_CLIENTEDGE);
-        impl__SetWindowPos_CWnd__QEAAHPEBV1_HHHHI_Z(pBrowserWnd, nullptr, rect.left, rect.top,
-                                                    rect.right - rect.left, rect.bottom - rect.top,
-                                                    SWP_NOACTIVATE | SWP_NOZORDER);
-        return;
-    }
-    if (pThis->m_pBrowser && pThis->m_hWnd) {
-        IOleInPlaceObject* pInPlace = nullptr;
-        if (SUCCEEDED(pThis->m_pBrowser->QueryInterface(IID_IOleInPlaceObject, reinterpret_cast<void**>(&pInPlace))) && pInPlace) {
-            RECT rect = { 0, 0, 0, 0 };
-            ::GetClientRect(pThis->m_hWnd, &rect);
-            pInPlace->SetObjectRects(&rect, &rect);
-            pInPlace->Release();
-        }
-    }
+extern "C" void MS_ABI impl__OnSize_CHtmlView__IEAAXIHH_Z(CHtmlView* pThis, unsigned int nType, int cx, int cy) {
+    pThis->CScrollView::OnSize(nType, cx, cy);
+    auto& browser = pThis->m_wndBrowser;
+    if (!browser.GetSafeHwnd()) return;
+    RECT rect{};
+    ::GetClientRect(pThis->GetSafeHwnd(), &rect);
+    ::AdjustWindowRectEx(&rect, impl__GetStyle_CWnd__QEBAKXZ(&browser), FALSE, WS_EX_CLIENTEDGE);
+    impl__SetWindowPos_CWnd__QEAAHPEBV1_HHHHI_Z(&browser, nullptr, rect.left, rect.top,
+        rect.right - rect.left, rect.bottom - rect.top, SWP_NOACTIVATE | SWP_NOZORDER);
 }
 
 // Symbol: ?OnTranslateAccelerator@CHtmlView@@UEAAJPEAUtagMSG@@PEBU_GUID@@K@Z
@@ -1488,35 +1391,48 @@ extern "C" OLECMDF MS_ABI impl__QueryStatusWB_CHtmlView__QEBA_AW4OLECMDF__W4OLEC
 // NULL, (size_t)-1, afxDispCustom, (UINT)-1, 0 } -- nCtrlIDLast is 0 there,
 // not -1 (afxdisp.h END_EVENTSINK_MAP).  Retail's pfn slots hold vcall thunks
 // (0x27e7e0..0x27e900, `mov (%rcx),%rax; mov 0xNNN(%rax),%rax; jmp *`) that
-// dispatch through the CHtmlView vftable; here they hold this file's impl__
-// thunks, which dispatch through the C++ vtable and have the same MS-ABI
-// (this, args...) shape.  Nothing in this repo consumes the pfn yet:
-// CCmdTarget::CallMemberFunc and CCmdTarget::OnEvent are stubs
-// (core/runtime/CCmdTarget.cpp), so the map is currently reachable only as
-// data via GetEventSinkMap / GetEventSinkEntry.
+// dispatch through the CHtmlView vftable. BrowserEvent selects the SDK
+// slot for client views and the corresponding base method for internal ones.
 // ---------------------------------------------------------------------------
 namespace {
+template<unsigned Offset, auto Base, class Signature = decltype(Base)>
+struct BrowserEvent;
+
+template<unsigned Offset, auto Base, class... Args>
+struct BrowserEvent<Offset, Base, void (*)(CHtmlView*, Args...)> {
+    static void MS_ABI Invoke(CHtmlView* view, Args... args) {
+        openmfc::detail::sdk::Callback(view, Offset, Base)(view, args...);
+    }
+};
+
 const wchar_t kEvName_[] = L"";   // retail 0x18033d19c
+template<unsigned Offset, auto Base>
+EvSinkMapEntry_ Event(DISPID id, const char* params = nullptr) {
+    auto handler = &BrowserEvent<Offset, Base>::Invoke;
+    return {{kEvName_, id, params, VT_BOOL, reinterpret_cast<const void*>(handler),
+             nullptr, 0, evDispCustom_}, 0xe900u, 0xffffffffu};
+}
+
 const EvSinkMapEntry_ g_evsinkEntries_CHtmlView[] = {
-    { { kEvName_, 102 /*DISPID_STATUSTEXTCHANGE*/,  "\x08",                         VT_BOOL, (const void*)&impl__OnStatusTextChange_CHtmlView__UEAAXPEB_W_Z,   nullptr, 0, evDispCustom_ }, 0xe900u, 0xffffffffu },
-    { { kEvName_, 108 /*DISPID_PROGRESSCHANGE*/,    "\x03\x03",                     VT_BOOL, (const void*)&impl__OnProgressChange_CHtmlView__UEAAXJJ_Z,        nullptr, 0, evDispCustom_ }, 0xe900u, 0xffffffffu },
-    { { kEvName_, 105 /*DISPID_COMMANDSTATECHANGE*/,"\x03\x0b",                     VT_BOOL, (const void*)&impl__OnCommandStateChange_CHtmlView__UEAAXJH_Z,    nullptr, 0, evDispCustom_ }, 0xe900u, 0xffffffffu },
-    { { kEvName_, 106 /*DISPID_DOWNLOADBEGIN*/,     nullptr,                        VT_BOOL, (const void*)&impl__OnDownloadBegin_CHtmlView__UEAAXXZ,            nullptr, 0, evDispCustom_ }, 0xe900u, 0xffffffffu },
-    { { kEvName_, 104 /*DISPID_DOWNLOADCOMPLETE*/,  nullptr,                        VT_BOOL, (const void*)&impl__OnDownloadComplete_CHtmlView__UEAAXXZ,         nullptr, 0, evDispCustom_ }, 0xe900u, 0xffffffffu },
-    { { kEvName_, 113 /*DISPID_TITLECHANGE*/,       "\x08",                         VT_BOOL, (const void*)&impl__OnTitleChange_CHtmlView__UEAAXPEB_W_Z,         nullptr, 0, evDispCustom_ }, 0xe900u, 0xffffffffu },
-    { { kEvName_, 252 /*DISPID_NAVIGATECOMPLETE2*/, "\x09\x4c",                     VT_BOOL, (const void*)&impl__NavigateComplete2_CHtmlView__MEAAXPEAUIDispatch__PEAUtagVARIANT___Z, nullptr, 0, evDispCustom_ }, 0xe900u, 0xffffffffu },
-    { { kEvName_, 250 /*DISPID_BEFORENAVIGATE2*/,   "\x09\x4c\x4c\x4c\x4c\x4c\x4b", VT_BOOL, (const void*)&impl__BeforeNavigate2_CHtmlView__MEAAXPEAUIDispatch__PEAUtagVARIANT__1111PEAF_Z, nullptr, 0, evDispCustom_ }, 0xe900u, 0xffffffffu },
-    { { kEvName_, 112 /*DISPID_PROPERTYCHANGE*/,    "\x08",                         VT_BOOL, (const void*)&impl__OnPropertyChange_CHtmlView__UEAAXPEB_W_Z,      nullptr, 0, evDispCustom_ }, 0xe900u, 0xffffffffu },
-    { { kEvName_, 251 /*DISPID_NEWWINDOW2*/,        "\x49\x4b",                     VT_BOOL, (const void*)&impl__OnNewWindow2_CHtmlView__UEAAXPEAPEAUIDispatch__PEAH_Z, nullptr, 0, evDispCustom_ }, 0xe900u, 0xffffffffu },
-    { { kEvName_, 259 /*DISPID_DOCUMENTCOMPLETE*/,  "\x09\x4c",                     VT_BOOL, (const void*)&impl__DocumentComplete_CHtmlView__MEAAXPEAUIDispatch__PEAUtagVARIANT___Z, nullptr, 0, evDispCustom_ }, 0xe900u, 0xffffffffu },
-    { { kEvName_, 271 /*DISPID_NAVIGATEERROR*/,     "\x09\x4c\x4c\x4c\x4b",         VT_BOOL, (const void*)&impl__NavigateError_CHtmlView__MEAAXPEAUIDispatch__PEAUtagVARIANT__11PEAF_Z, nullptr, 0, evDispCustom_ }, 0xe900u, 0xffffffffu },
-    { { kEvName_, 253 /*DISPID_ONQUIT*/,            nullptr,                        VT_BOOL, (const void*)&impl__OnQuit_CHtmlView__UEAAXXZ,                     nullptr, 0, evDispCustom_ }, 0xe900u, 0xffffffffu },
-    { { kEvName_, 254 /*DISPID_ONVISIBLE*/,         "\x0b",                         VT_BOOL, (const void*)&impl__OnVisible_CHtmlView__UEAAXH_Z,                 nullptr, 0, evDispCustom_ }, 0xe900u, 0xffffffffu },
-    { { kEvName_, 255 /*DISPID_ONTOOLBAR*/,         "\x0b",                         VT_BOOL, (const void*)&impl__OnToolBar_CHtmlView__UEAAXH_Z,                 nullptr, 0, evDispCustom_ }, 0xe900u, 0xffffffffu },
-    { { kEvName_, 256 /*DISPID_ONMENUBAR*/,         "\x0b",                         VT_BOOL, (const void*)&impl__OnMenuBar_CHtmlView__UEAAXH_Z,                 nullptr, 0, evDispCustom_ }, 0xe900u, 0xffffffffu },
-    { { kEvName_, 257 /*DISPID_ONSTATUSBAR*/,       "\x0b",                         VT_BOOL, (const void*)&impl__OnStatusBar_CHtmlView__UEAAXH_Z,               nullptr, 0, evDispCustom_ }, 0xe900u, 0xffffffffu },
-    { { kEvName_, 258 /*DISPID_ONFULLSCREEN*/,      "\x0b",                         VT_BOOL, (const void*)&impl__OnFullScreen_CHtmlView__UEAAXH_Z,              nullptr, 0, evDispCustom_ }, 0xe900u, 0xffffffffu },
-    { { kEvName_, 260 /*DISPID_ONTHEATERMODE*/,     "\x0b",                         VT_BOOL, (const void*)&impl__OnTheaterMode_CHtmlView__UEAAXH_Z,             nullptr, 0, evDispCustom_ }, 0xe900u, 0xffffffffu },
+    Event<0x410, impl__OnStatusTextChange_CHtmlView__UEAAXPEB_W_Z>(102, "\x08"),
+    Event<0x418, impl__OnProgressChange_CHtmlView__UEAAXJJ_Z>(108, "\x03\x03"),
+    Event<0x420, impl__OnCommandStateChange_CHtmlView__UEAAXJH_Z>(105, "\x03\x0b"),
+    Event<0x428, impl__OnDownloadBegin_CHtmlView__UEAAXXZ>(106),
+    Event<0x430, impl__OnDownloadComplete_CHtmlView__UEAAXXZ>(104),
+    Event<0x438, impl__OnTitleChange_CHtmlView__UEAAXPEB_W_Z>(113, "\x08"),
+    Event<0x498, impl__NavigateComplete2_CHtmlView__MEAAXPEAUIDispatch__PEAUtagVARIANT___Z>(252, "\x09\x4c"),
+    Event<0x4a0, impl__BeforeNavigate2_CHtmlView__MEAAXPEAUIDispatch__PEAUtagVARIANT__1111PEAF_Z>(250, "\x09\x4c\x4c\x4c\x4c\x4c\x4b"),
+    Event<0x440, impl__OnPropertyChange_CHtmlView__UEAAXPEB_W_Z>(112, "\x08"),
+    Event<0x448, impl__OnNewWindow2_CHtmlView__UEAAXPEAPEAUIDispatch__PEAH_Z>(251, "\x49\x4b"),
+    Event<0x4a8, impl__DocumentComplete_CHtmlView__MEAAXPEAUIDispatch__PEAUtagVARIANT___Z>(259, "\x09\x4c"),
+    Event<0x4b0, impl__NavigateError_CHtmlView__MEAAXPEAUIDispatch__PEAUtagVARIANT__11PEAF_Z>(271, "\x09\x4c\x4c\x4c\x4b"),
+    Event<0x458, impl__OnQuit_CHtmlView__UEAAXXZ>(253),
+    Event<0x460, impl__OnVisible_CHtmlView__UEAAXH_Z>(254, "\x0b"),
+    Event<0x468, impl__OnToolBar_CHtmlView__UEAAXH_Z>(255, "\x0b"),
+    Event<0x470, impl__OnMenuBar_CHtmlView__UEAAXH_Z>(256, "\x0b"),
+    Event<0x478, impl__OnStatusBar_CHtmlView__UEAAXH_Z>(257, "\x0b"),
+    Event<0x480, impl__OnFullScreen_CHtmlView__UEAAXH_Z>(258, "\x0b"),
+    Event<0x488, impl__OnTheaterMode_CHtmlView__UEAAXH_Z>(260, "\x0b"),
     { { nullptr,  -1 /*DISPID_UNKNOWN*/,           nullptr,                        VT_VOID, nullptr, nullptr, (size_t)-1, evDispCustom_ }, 0xffffffffu, 0u },
 };
 unsigned int g_evsinkEntryCount_CHtmlView = 0xffffffffu;
@@ -1539,3 +1455,31 @@ extern "C" const void* MS_ABI impl__GetEventSinkMap_CHtmlView__MEBAPEBUAFX_EVENT
 extern "C" const void* MS_ABI impl__GetThisEventSinkMap_CHtmlView__KAPEBUAFX_EVENTSINKMAP__XZ() {
     return &g_eventSinkMap_CHtmlView;
 }
+
+// Both tables derive directly from CFormView's message map.
+using openmfc::dhtml::Handler;
+namespace {
+constexpr UINT print = 0xe107, printDirect = 0xe108;
+constexpr UINT copy = 0xe122, cut = 0xe123, paste = 0xe125;
+}
+extern const AFX_MSGMAP_ENTRY CHtmlViewEntries[] = {
+    {WM_SIZE, 0, 0, 0, AfxSig_vwii, Handler(&impl__OnSize_CHtmlView__IEAAXIHH_Z)},
+    {WM_PAINT, 0, 0, 0, AfxSig_vv, Handler(&impl__OnPaint_CHtmlView__IEAAXXZ)},
+    {WM_DESTROY, 0, 0, 0, AfxSig_vv, Handler(&impl__OnDestroy_CHtmlView__IEAAXXZ)},
+    {WM_COMMAND, 0, copy, copy, AfxSigCmd_v, Handler(&impl__OnEditCopy_CHtmlView__IEAAXXZ)},
+    {WM_COMMAND, UINT_MAX, copy, copy, AfxSigCmdUI, Handler(&impl__OnUpdateEditCopy_CHtmlView__IEAAXPEAVCCmdUI___Z)},
+    {WM_COMMAND, 0, cut, cut, AfxSigCmd_v, Handler(&impl__OnEditCut_CHtmlView__IEAAXXZ)},
+    {WM_COMMAND, UINT_MAX, cut, cut, AfxSigCmdUI, Handler(&impl__OnUpdateEditCut_CHtmlView__IEAAXPEAVCCmdUI___Z)},
+    {WM_COMMAND, 0, paste, paste, AfxSigCmd_v, Handler(&impl__OnEditPaste_CHtmlView__IEAAXXZ)},
+    {WM_COMMAND, UINT_MAX, paste, paste, AfxSigCmdUI, Handler(&impl__OnUpdateEditPaste_CHtmlView__IEAAXPEAVCCmdUI___Z)},
+    {WM_COMMAND, 0, print, print, AfxSigCmd_v, Handler(&impl__OnFilePrint_CHtmlView__QEAAXXZ)},
+    {}
+};
+extern "C" void MS_ABI impl__OnPaint_CHtmlEditView__QEAAXXZ(void*);
+extern const AFX_MSGMAP_ENTRY CHtmlEditViewEntries[] = {
+    {WM_COMMAND, 0, print, print, AfxSigCmd_v, Handler(&impl__OnFilePrint_CHtmlView__QEAAXXZ)},
+    {WM_COMMAND, 0, printDirect, printDirect, AfxSigCmd_v, Handler(&impl__OnFilePrint_CHtmlView__QEAAXXZ)},
+    {WM_PAINT, 0, 0, 0, AfxSig_vv, Handler(&impl__OnPaint_CHtmlEditView__QEAAXXZ)},
+    {WM_SIZE, 0, 0, 0, AfxSig_vwii, Handler(&impl__OnSize_CHtmlView__IEAAXIHH_Z)},
+    {}
+};

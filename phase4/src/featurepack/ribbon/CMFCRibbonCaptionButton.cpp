@@ -1,23 +1,19 @@
-#include "detail/RibbonRetailVtables.h"
 // CMFCRibbonCaptionButton — OpenMFC implementation.
 // Sources: mfccore.cpp
 
 #define OPENMFC_APPCORE_IMPL
 
 #include "detail/MfccoreSupport.h"
-#include "detail/RibbonElementSideState.h"
-extern "C" CWnd* MS_ABI impl__FromHandle_CWnd__SAPEAV1_PEAUHWND_____Z(HWND);
+#include "detail/RibbonBarElements.h"
 
-extern "C" void MS_ABI impl__OnDrawRibbonCaptionButton_CMFCVisualManager__UEAAXPEAVCDC__PEAVCMFCRibbonCaptionButton___Z(
-    CMFCVisualManager* pThis, CDC* pDC, CMFCRibbonCaptionButton* pButton);
+using openmfc::ribbon_bar::CaptionButton;
 
-CMFCRibbonCaptionButton::CMFCRibbonCaptionButton() { OpenMfcInstallRetailVft_CMFCRibbonCaptionButton(this); }
+
+CMFCRibbonCaptionButton::CMFCRibbonCaptionButton() { memset(_pad, 0, sizeof(_pad)); }
 CMFCRibbonCaptionButton::~CMFCRibbonCaptionButton() {}
-
-// Retail mfc140u RVA 0xd7be0.
 // Symbol: ?CreateObject@CMFCRibbonCaptionButton@@SAPEAVCObject@@XZ
 extern "C" CObject* MS_ABI impl__CreateObject_CMFCRibbonCaptionButton__SAPEAVCObject__XZ() {
-    return new CMFCRibbonCaptionButton();
+    return new CaptionButton;
 }
 
 // Retail RVA 0xd7db0 (mfc140u) calls USER32!GetSystemMetrics with 0x37 then
@@ -33,33 +29,34 @@ extern "C" CSize* MS_ABI impl__GetRegularSize_CMFCRibbonCaptionButton__MEAA_AVCS
     return pRet;
 }
 
-// Retail RVA 0xd7ce0 (mfc140u) obtains the visual manager and dispatches its
-// vtable slot +0x4d0 with (pDC, this). The project's C++ GetInstance method has no
-// impl__ thunk, so use the published pointer; unlike retail's internal accessor
-// (RVA 0x9774, mfc140u), this does not create a manager when that pointer is null.
 // Symbol: ?OnDraw@CMFCRibbonCaptionButton@@MEAAXPEAVCDC@@@Z
 extern "C" void MS_ABI impl__OnDraw_CMFCRibbonCaptionButton__MEAAXPEAVCDC___Z(
     CMFCRibbonCaptionButton* pThis, CDC* pDC) {
-    CMFCVisualManager* manager = static_cast<CMFCVisualManager*>(
-        impl__m_pVisManager_CMFCVisualManager__1PEAV1_EA);
+    if (!pThis || !pDC) return;
+    auto* manager = CMFCVisualManager::GetInstance();
     if (!manager) return;
-    impl__OnDrawRibbonCaptionButton_CMFCVisualManager__UEAAXPEAVCDC__PEAVCMFCRibbonCaptionButton___Z(
-        manager, pDC, pThis);
+    if (openmfc::ribbon_side::IsOwnObject(manager)) manager->OnDrawRibbonCaptionButton(pDC, pThis);
+    else {
+        using Draw = void (*)(void*, CDC*, CMFCRibbonCaptionButton*);
+        openmfc::ribbon_side::VSlot<Draw>(manager, 0x4d0)(manager, pDC, pThis);
+    }
 }
 
-// Retail mfc140u RVA 0xd7d20.
+void CaptionButton::Click() {
+    auto& state = openmfc::ribbon_side::State(this);
+    if (!state.bIsHighlighted || !state.bIsPressed || state.bIsDisabled) return;
+    state.bIsPressed = FALSE;
+    HWND window = target;
+    if (!window) {
+        auto* bar = GetTopLevelRibbonBar();
+        if (bar && bar->GetSafeHwnd()) window = ::GetParent(bar->GetSafeHwnd());
+    }
+    if (window) ::PostMessageW(window, WM_SYSCOMMAND, GetID(), 0);
+}
+
 // Symbol: ?OnLButtonUp@CMFCRibbonCaptionButton@@MEAAXVCPoint@@@Z
 extern "C" void MS_ABI impl__OnLButtonUp_CMFCRibbonCaptionButton__MEAAXVCPoint___Z(
-    CMFCRibbonCaptionButton* pThis, long long point) {
-
-    (void)point;
-    using Flag=BOOL (MS_ABI*)(void*);
-    if (!openmfc::ribbon_side::VSlot<Flag>(pThis,0x1c0)(pThis) ||
-        !openmfc::ribbon_side::VSlot<Flag>(pThis,0x1b0)(pThis)) return;
-    HWND target=pThis->m_hwndMDIChild;
-    if (!target) target=impl__FromHandle_CWnd__SAPEAV1_PEAUHWND_____Z(::GetParent(pThis->m_pRibbonBar->m_hWnd))->m_hWnd;
-    ::PostMessageW(target,WM_SYSCOMMAND,pThis->m_nID,0);
-    pThis->m_bIsHighlighted=FALSE;
-
+    CaptionButton* pThis, CPoint /*point*/) {
+    if (pThis) pThis->Click();
 }
 

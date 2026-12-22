@@ -1,41 +1,34 @@
-// CBaseTransition — OpenMFC implementation.
-// Sources: manual_small_stub_implementations.cpp
+#include "detail/AnimationObjects.h"
 
-#include "detail/ManualSmallStubImplementationsSupport.h"
+// Symbol: ?GetTransition@CBaseTransition@@QEAAPEAUIUIAnimationTransition@@PEAUIUIAnimationTransitionLibrary@@PEAUIUIAnimationTransitionFactory@@@Z
+IUIAnimationTransition* CBaseTransition::GetTransition(IUIAnimationTransitionLibrary* library,
+                                                        IUIAnimationTransitionFactory* factory) {
+    if (!transition && !Create(library, factory)) return nullptr;
+    return transition;
+}
 
 // Symbol: ?AddToStoryboard@CBaseTransition@@QEAAHPEAUIUIAnimationStoryboard@@@Z
-extern "C" int MS_ABI impl__AddToStoryboard_CBaseTransition__QEAAHPEAUIUIAnimationStoryboard___Z(
-    void* pThis, void* pStoryboard) {
-    if (pThis == nullptr || pStoryboard == nullptr) {
-        return static_cast<int>(E_POINTER);
-    }
-    auto& state = EnsureCBaseTransitionState(pThis);
-    ++state.m_addToStoryboardCalls;
-    (void)state;
-    return static_cast<int>(S_OK);
+BOOL CBaseTransition::AddToStoryboard(IUIAnimationStoryboard* board) {
+    if (!board) return FALSE;
+    if (added) return TRUE;
+    if (!variable || !variable->GetVariable() || !transition) return FALSE;
+    added = SUCCEEDED(board->AddTransition(variable->GetVariable(), transition));
+    return added;
 }
+
 // Symbol: ?AddToStoryboardAtKeyframes@CBaseTransition@@QEAAHPEAUIUIAnimationStoryboard@@@Z
-extern "C" int MS_ABI impl__AddToStoryboardAtKeyframes_CBaseTransition__QEAAHPEAUIUIAnimationStoryboard___Z(
-    void* pThis, void* pStoryboard) {
-    if (pThis == nullptr || pStoryboard == nullptr) {
-        return static_cast<int>(E_POINTER);
-    }
-    auto& state = EnsureCBaseTransitionState(pThis);
-    ++state.m_addToStoryboardAtKeyframesCalls;
-    (void)state;
-    return static_cast<int>(S_OK);
-}
-// Symbol: ?GetTransition@CBaseTransition@@QEAAPEAUIUIAnimationTransition@@PEAUIUIAnimationTransitionLibrary@@PEAUIUIAnimationTransitionFactory@@@Z
-extern "C" void* MS_ABI impl__GetTransition_CBaseTransition__QEAAPEAUIUIAnimationTransition__PEAUIUIAnimationTransitionLibrary__PEAUIUIAnimationTransitionFactory___Z(
-    void* pThis, void* pLibrary, void* pFactory) {
-    (void)pLibrary;
-    (void)pFactory;
-    if (pThis == nullptr) {
-        return nullptr;
-    }
-    auto& state = EnsureCBaseTransitionState(pThis);
-    if (state.m_transition == nullptr) {
-        state.m_transition = pThis;
-    }
-    return state.m_transition;
+BOOL CBaseTransition::AddToStoryboardAtKeyframes(IUIAnimationStoryboard* board) {
+    if (!board) return FALSE;
+    if (added) return TRUE;
+    if (!variable) return FALSE;
+    if (!start && !end) return AddToStoryboard(board);
+    if (!start || !variable->GetVariable() || !transition) return FALSE;
+    if (!start->added && !start->AddToStoryboard(board, TRUE)) return FALSE;
+    if (end && !end->added && !end->AddToStoryboard(board, TRUE)) return FALSE;
+    auto* target = variable->GetVariable();
+    HRESULT result = end
+        ? board->AddTransitionBetweenKeyframes(target, transition, start->key, end->key)
+        : board->AddTransitionAtKeyframe(target, transition, start->key);
+    added = SUCCEEDED(result);
+    return added;
 }

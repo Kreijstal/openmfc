@@ -1,7 +1,11 @@
 // CMFCRibbonCmdUI — OpenMFC implementation.
 // Sources: global_cmfcribboncmdui.cpp
 
+#define OPENMFC_APPCORE_IMPL
 #include "detail/CMFCRibbonCmdUISupport.h"
+#include "detail/RibbonElementSideState.h"
+
+namespace rs = openmfc::ribbon_side;
 
 // Retail x64 element fields and virtual slots are shared by mfc140/mfc140u.
 // Use the native object passed by the client: the provisional public ribbon
@@ -18,9 +22,15 @@ template<class T> T Virtual(void* object, size_t slot) {
     return reinterpret_cast<T>(Read<void* const*>(object,0)[slot]);
 }
 void Redraw(S_Cmfcribboncmdui* ui) {
-    RECT rect=Read<RECT>(ui->m_pUpdated,0xc8);
-    ::RedrawWindow(Read<HWND>(ui->m_pOther,0x40), &rect, nullptr,
-                   RDW_INVALIDATE | RDW_UPDATENOW | RDW_ERASE);
+    auto* item = static_cast<CMFCRibbonBaseElement*>(ui->m_pUpdated);
+    auto* window = static_cast<CWnd*>(ui->m_pOther);
+    if (!window || !window->GetSafeHwnd()) {
+        rs::CallRedraw(item);
+        return;
+    }
+    const auto rect = rs::IsOwnObject(item) ? rs::Rect(item) : Read<RECT>(item, 0xc8);
+    if (!::IsRectEmpty(&rect))
+        ::RedrawWindow(window->GetSafeHwnd(), &rect, nullptr, RDW_INVALIDATE | RDW_UPDATENOW | RDW_ERASE);
 }
 using Query=BOOL (MS_ABI*)(const void*);
 using Notify=void (MS_ABI*)(void*,BOOL);
@@ -28,40 +38,65 @@ using Notify=void (MS_ABI*)(void*,BOOL);
 extern "C" void MS_ABI impl__AfxThrowInvalidArgException__YAXXZ();
 
 // Symbol: ?Enable@CMFCRibbonCmdUI@@UEAAXH@Z
-extern "C" void MS_ABI impl__Enable_CMFCRibbonCmdUI__UEAAXH_Z(void* pThis, int bOn)
-{
-    auto* ui=static_cast<S_Cmfcribboncmdui*>(pThis);
-    ui->m_bEnableChanged=TRUE;
-    const BOOL disabled=!bOn;
-    if(Virtual<Query>(ui->m_pUpdated,57)(ui->m_pUpdated)==disabled)return;
-    Write<BOOL>(ui->m_pUpdated,0x148,disabled);
-    Virtual<Notify>(ui->m_pUpdated,144)(ui->m_pUpdated,!!bOn);
+extern "C" void MS_ABI impl__Enable_CMFCRibbonCmdUI__UEAAXH_Z(void* pThis, int bOn) {
+    auto* ui = static_cast<S_Cmfcribboncmdui*>(pThis);
+    if (!ui || !ui->m_pUpdated) return;
+    ui->m_bEnableChanged = TRUE;
+    const BOOL disabled = !bOn;
+    auto* item = static_cast<CMFCRibbonBaseElement*>(ui->m_pUpdated);
+    if (rs::IsOwnObject(item)) {
+        auto& flags = rs::State(item);
+        if (flags.bIsDisabled == disabled) return;
+        flags.bIsDisabled = disabled;
+        if (disabled) flags.bIsPressed = FALSE;
+    } else {
+        if (Virtual<Query>(item, 57)(item) == disabled) return;
+        Write<BOOL>(item, 0x148, disabled);
+        Virtual<Notify>(item, 144)(item, !!bOn);
+    }
     Redraw(ui);
 }
 // Symbol: ?SetCheck@CMFCRibbonCmdUI@@UEAAXH@Z
-extern "C" void MS_ABI impl__SetCheck_CMFCRibbonCmdUI__UEAAXH_Z(void* pThis, int nCheck)
-{
-    auto* ui=static_cast<S_Cmfcribboncmdui*>(pThis);
-    if(Virtual<Query>(ui->m_pUpdated,58)(ui->m_pUpdated)==nCheck)return;
-    Write<BOOL>(ui->m_pUpdated,0x14c,nCheck);
-    Virtual<Notify>(ui->m_pUpdated,145)(ui->m_pUpdated,nCheck);
+extern "C" void MS_ABI impl__SetCheck_CMFCRibbonCmdUI__UEAAXH_Z(void* pThis, int nCheck) {
+    auto* ui = static_cast<S_Cmfcribboncmdui*>(pThis);
+    if (!ui || !ui->m_pUpdated) return;
+    auto* item = static_cast<CMFCRibbonBaseElement*>(ui->m_pUpdated);
+    if (rs::IsOwnObject(item)) {
+        auto& flags = rs::State(item);
+        if (flags.bIsChecked == nCheck) return;
+        flags.bIsChecked = nCheck;
+    } else {
+        if (Virtual<Query>(item, 58)(item) == nCheck) return;
+        Write<BOOL>(item, 0x14c, nCheck);
+        Virtual<Notify>(item, 145)(item, nCheck);
+    }
     Redraw(ui);
 }
 // Symbol: ?SetRadio@CMFCRibbonCmdUI@@UEAAXH@Z
-extern "C" void MS_ABI impl__SetRadio_CMFCRibbonCmdUI__UEAAXH_Z(void* pThis, int bOn)
-{
-    auto* ui=static_cast<S_Cmfcribboncmdui*>(pThis);
-    Write<BOOL>(ui->m_pUpdated,0x150,bOn);
-    Virtual<Notify>(ui,1)(ui,!!bOn);
+extern "C" void MS_ABI impl__SetRadio_CMFCRibbonCmdUI__UEAAXH_Z(void* pThis, int bOn) {
+    auto* ui = static_cast<S_Cmfcribboncmdui*>(pThis);
+    if (!ui || !ui->m_pUpdated) return;
+    if (rs::IsOwnObject(ui->m_pUpdated)) rs::State(ui->m_pUpdated).bIsRadio = !!bOn;
+    else Write<BOOL>(ui->m_pUpdated, 0x150, bOn);
+    Virtual<Notify>(ui, 1)(ui, !!bOn);
 }
 // Symbol: ?SetText@CMFCRibbonCmdUI@@UEAAXPEB_W@Z
-extern "C" void MS_ABI impl__SetText_CMFCRibbonCmdUI__UEAAXPEB_W_Z(void* pThis, const wchar_t* lpszText)
-{
-    if(!lpszText) {impl__AfxThrowInvalidArgException__YAXXZ();return;}
-    auto* ui=static_cast<S_Cmfcribboncmdui*>(pThis);
-    if(::lstrcmpW(Read<const wchar_t*>(ui->m_pUpdated,0xa0),lpszText)==0)return;
-    using SetText=void (MS_ABI*)(void*,const wchar_t*);
-    Virtual<SetText>(ui->m_pUpdated,47)(ui->m_pUpdated,lpszText);
+extern "C" void MS_ABI impl__SetText_CMFCRibbonCmdUI__UEAAXPEB_W_Z(void* pThis, const wchar_t* lpszText) {
+    if (!lpszText) {
+        impl__AfxThrowInvalidArgException__YAXXZ();
+        return;
+    }
+    auto* ui = static_cast<S_Cmfcribboncmdui*>(pThis);
+    if (!ui || !ui->m_pUpdated) return;
+    auto* item = static_cast<CMFCRibbonBaseElement*>(ui->m_pUpdated);
+    if (rs::IsOwnObject(item)) {
+        if (item->GetText() == lpszText) return;
+        item->SetText(lpszText);
+    } else {
+        if (!::lstrcmpW(Read<const wchar_t*>(item, 0xa0), lpszText)) return;
+        using SetText = void (MS_ABI*)(void*, const wchar_t*);
+        Virtual<SetText>(item, 47)(item, lpszText);
+    }
     Redraw(ui);
 }
 // Symbol: ??0CMFCRibbonCmdUI@@QEAA@XZ

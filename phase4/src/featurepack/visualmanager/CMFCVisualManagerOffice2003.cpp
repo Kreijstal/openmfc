@@ -3,9 +3,28 @@
 
 #define OPENMFC_APPCORE_IMPL
 
+#include "detail/VisualManagerDrawing.h"
 #include "detail/MfccoreSupport.h"
-#include "detail/RetailVisualVtables.h"
-#include "detail/VisualManagerDrawingSupport.h"
+
+// OpenMFC: CMFCVisualManagerOffice2003 drawing overrides
+// (Wave 2, mfc-feature-58).
+//
+// Every symbol here is an MSVC-x64 virtual override of CMFCVisualManager
+// exported by the retail mfc140u.dll under the CMFCVisualManagerOffice2003
+// class. The retail bodies paint full Office2003-theme chrome (theme colors,
+// cached bitmaps, and ribbon/tab/status-bar internals at offsets the OpenMFC
+// headers do not model), so they cannot be transcribed faithfully without
+// inventing member layout.
+//
+// House pattern (matches global_mfc-feature-36_impl.cpp for the equivalent
+// CMFCVisualManagerOffice2007 overrides): delegate to the corresponding
+// CMFCVisualManager base-class implementation, which draws a generic but
+// functional representation. The handful of overrides with no base-class
+// virtual declared in the OpenMFC headers are emitted as type-correct
+// conservative no-ops.
+//
+// Kept in a global_*.cpp file so the build's AUTO_EXCLUDES pass (scan of
+// `// Symbol:` comments) drops the generated stubs for these ordinals.
 
 #include "openmfc/afxmfc.h"
 
@@ -24,9 +43,68 @@
   #define MS_ABI
 #endif
 
-// Retail Office2003 derives from OfficeXP. Palette readers below use the
-// inherited and own members; OnUpdateSystemColors updates those members and
-// their owned GDI objects. The primary table is supplied by vtgen.py.
+//=============================================================================
+// Retail decoding notes for the Wave-2 implementations at the bottom of this
+// file.
+//
+// Everything cited below was read out of the retail mfc140.dll shipped with
+// MSVC 14.51.36231 (x64) -- the ANSI twin of the mfc140u.dll OpenMFC
+// reimplements.  Function BODIES are byte-identical between the two images, so
+// control flow, member offsets and constants are valid for either; ADDRESSES
+// are not, so every RVA quoted here is tagged "(mfc140)" and is NOT an
+// mfc140u address.
+//
+//  * afxGlobalData is the retail AFX_GLOBAL_DATA singleton at image address
+//    0x1803ba380 (mfc140).  Its m_bInitialized guard is the first word, so the
+//    recurring "cmpl $0,0x1803ba380 / call 0x18006a5c0" preamble in these
+//    bodies is just afxGlobalData.Initialize().  AFX_GLOBAL_DATA::UpdateSysColors
+//    (mfc140 RVA 0x6afd0) fills the COLORREF fields used here straight from
+//    ::GetSysColor, which pins the mapping:
+//        +0x28 == +0x60  clrBtnFace   / clrBarFace    COLOR_BTNFACE      (15)
+//        +0x2c == +0x64  clrBtnShadow / clrBarShadow  COLOR_BTNSHADOW    (16)
+//        +0x30 == +0x68  clrBtnHilite / clrBarHilite  COLOR_BTNHIGHLIGHT (20)
+//        +0x34 == +0x74  clrBtnText   / clrBarText    COLOR_BTNTEXT      (18)
+//    (stores at 0x6b066/0x6b069, 0x6b077/0x6b07a, 0x6b0aa/0x6b0ad,
+//    0x6b0bb/0x6b0be).  OpenMFC exports afxGlobalData as a zero-filled blob
+//    whose Initialize() is a no-op, so reading it would yield black; the GD_*
+//    helpers below call ::GetSysColor instead.  This is the same substitution
+//    CMFCVisualManager.cpp and CMFCVisualManagerOfficeXP.cpp in this directory
+//    already make.
+//  * UpdateSysColors also derives, from ::GetSysColor and ::GetDeviceCaps alone:
+//        +0x260 = (GetSysColor(COLOR_3DLIGHT)    == 0xffffff &&
+//                  GetSysColor(COLOR_BTNFACE)    == 0x000000)   // white HC
+//        +0x264 = (GetSysColor(COLOR_3DDKSHADOW) == 0x000000 &&
+//                  GetSysColor(COLOR_BTNFACE)    == 0xffffff)   // black HC
+//        +0x288 = ::GetDeviceCaps(<screen DC>, BITSPIXEL)
+//    (the sequences ending at 0x6b00d, 0x6b035 and 0x6b058).  Unlike the colour
+//    members these ARE reproducible exactly, and the helpers below do so.  Most
+//    Office2003 bodies open with the same three-way test on them -- written
+//    here as Office2003_RichColorDesktop().
+//  * The Office2003 object's own theme state lives at +0x108..+0x2e8 and is
+//    built by CMFCVisualManagerOffice2003::OnUpdateSystemColors (mfc140 RVA
+//    0x190b30).  OpenMFC declares the class as CMFCVisualManager plus
+//    char _pad[64] (include/openmfc/afxmfc.h), so it has no storage at those
+//    offsets.  The entry points that need it recompute the palette on demand
+//    through O2003_Theme() -- see the "theme block, recomputed" section below
+//    for what that reproduces and what it cannot.
+//  * In retail, CMFCVisualManagerOffice2003 derives from
+//    CMFCVisualManagerOfficeXP, which derives from CMFCVisualManagerWindows.
+//    Five of this class's exported ordinals are not distinct functions at all:
+//    their export-address-table entries point at the INHERITED implementation.
+//    Verified two independent ways -- the mfc140u export address table (via
+//    mfc_complete_ordinal_mapping.json) resolves them to the base class's RVA,
+//    and the retail CMFCVisualManagerOffice2003 vftable (image address
+//    0x18031a5c0, mfc140, installed by ??0CMFCVisualManagerOffice2003@@QEAA@XZ
+//    at 0x18ed30) holds the base class's function in the matching slot:
+//        OnDrawHeaderCtrlBorder        slot 88  -> CMFCVisualManagerWindows
+//        OnDrawExpandingBox            slot 100 -> CMFCVisualManagerWindows
+//        OnDrawCheckBoxEx              slot 107 -> CMFCVisualManagerWindows
+//        OnDrawControlBorder           slot 108 -> CMFCVisualManagerWindows
+//        OnDrawPopupWindowButtonBorder slot 125 -> CMFCVisualManagerOfficeXP
+//    Those five are therefore implemented as calls to the corresponding sibling
+//    impl__ thunk (all five have real bodies in CMFCVisualManagerWindows.cpp /
+//    CMFCVisualManagerOfficeXP.cpp as of 2026-09-12).
+//=============================================================================
 
 // Implementations in sibling translation units that this unit calls.
 // (C++ methods of these classes exist only as impl__ thunks inside this DLL.)
@@ -38,6 +116,7 @@ extern "C" unsigned long MS_ABI impl__GetSmartDockingHighlightToneColor_CMFCVisu
     CMFCVisualManager* pThis);
 extern "C" int MS_ABI impl__GetStandardWindowsTheme_CMFCBaseVisualManager__UEAA_AW4WinXpTheme_1_XZ(
     void* pThis);
+extern "C" void MS_ABI impl__OnUpdateSystemColors_CMFCVisualManager__UEAAXXZ();
 extern "C" void MS_ABI impl__RedrawAll_CMFCVisualManager__SAXXZ();
 extern "C" int MS_ABI impl__IsKindOf_CObject__QEBAHPEBUCRuntimeClass___Z(
     const CObject* pThis, const CRuntimeClass* pClass);
@@ -58,26 +137,49 @@ extern "C" void MS_ABI impl__OnDrawHeaderCtrlBorder_CMFCVisualManagerWindows__UE
 extern "C" void MS_ABI impl__OnDrawPopupWindowButtonBorder_CMFCVisualManagerOfficeXP__MEAAXPEAVCDC__VCRect__PEAVCMFCDesktopAlertWndButton___Z(
     void* pThis, CDC* pDC, CRect rect, void* pButton /* CMFCDesktopAlertWndButton* */);
 
-extern "C" unsigned char impl__afxGlobalData__3UAFX_GLOBAL_DATA__A[720];
-extern "C" void MS_ABI impl__Initialize_AFX_GLOBAL_DATA__QEAAXXZ(void*);
-extern "C" COLORREF MS_ABI impl__PixelAlpha_CDrawingManager__SAKKNNN_Z(COLORREF,double,double,double);
 namespace {
 
-static unsigned char* O2003_Global() {
-    auto* data=impl__afxGlobalData__3UAFX_GLOBAL_DATA__A;
-    if (!*reinterpret_cast<BOOL*>(data)) { impl__Initialize_AFX_GLOBAL_DATA__QEAAXXZ(data); *reinterpret_cast<BOOL*>(data)=TRUE; }
-    return data;
+// AFX_GLOBAL_DATA COLORREF fields, named by their retail offset and mapped to
+// the ::GetSysColor index AFX_GLOBAL_DATA::UpdateSysColors (0x6afd0) stores
+// into each -- see the file header.
+inline COLORREF GD_clrBarFace()   { return ::GetSysColor(COLOR_BTNFACE); }      // +0x60
+inline COLORREF GD_clrBarShadow() { return ::GetSysColor(COLOR_BTNSHADOW); }    // +0x64
+inline COLORREF GD_clrBarHilite() { return ::GetSysColor(COLOR_BTNHIGHLIGHT); } // +0x68
+inline COLORREF GD_clrBarText()   { return ::GetSysColor(COLOR_BTNTEXT); }      // +0x74
+inline COLORREF GD_clrWindow()    { return ::GetSysColor(COLOR_WINDOW); }       // +0x78
+
+// afxGlobalData +0x260 / +0x264 / +0x288, reproduced exactly from
+// UpdateSysColors (see the file header).
+inline bool GD_IsWhiteHighContrast()
+{
+    return ::GetSysColor(COLOR_3DLIGHT) == 0x00ffffffu &&
+           ::GetSysColor(COLOR_BTNFACE) == 0x00000000u;
 }
-static COLORREF& O2003_GlobalColor(size_t offset) { return *reinterpret_cast<COLORREF*>(O2003_Global()+offset); }
-inline COLORREF GD_clrBarFace() { return O2003_GlobalColor(0x60); }
-inline COLORREF GD_clrBarShadow() { return O2003_GlobalColor(0x64); }
-inline COLORREF GD_clrBarHilite() { return O2003_GlobalColor(0x68); }
-inline COLORREF GD_clrBarText() { return O2003_GlobalColor(0x74); }
-inline COLORREF GD_clrWindow() { return O2003_GlobalColor(0x78); }
-inline bool GD_IsWhiteHighContrast() { return *reinterpret_cast<BOOL*>(O2003_Global()+0x260)!=FALSE; }
-inline bool GD_IsBlackHighContrast() { return *reinterpret_cast<BOOL*>(O2003_Global()+0x264)!=FALSE; }
-inline int GD_BitsPerPixel() { return *reinterpret_cast<int*>(O2003_Global()+0x288); }
-inline bool Office2003_RichColorDesktop() { return GD_BitsPerPixel()>8 && !GD_IsBlackHighContrast() && !GD_IsWhiteHighContrast(); }
+inline bool GD_IsBlackHighContrast()
+{
+    return ::GetSysColor(COLOR_3DDKSHADOW) == 0x00000000u &&
+           ::GetSysColor(COLOR_BTNFACE)    == 0x00ffffffu;
+}
+inline int GD_BitsPerPixel()
+{
+    HDC hdcScreen = ::GetDC(nullptr);
+    if (hdcScreen == nullptr) return 32;
+    int bpp = ::GetDeviceCaps(hdcScreen, BITSPIXEL);
+    ::ReleaseDC(nullptr, hdcScreen);
+    return bpp;
+}
+
+// The guard almost every Office2003 body opens with:
+//     afxGlobalData.Initialize();
+//     if (afxGlobalData.m_nBitsPerPixel (+0x288) > 8 &&
+//         afxGlobalData[+0x264] == 0 && afxGlobalData[+0x260] == 0)  ... themed
+//     else ... plain fallback
+// (e.g. GetToolTipInfo 0x1970c8..0x1970fb, GetSmartDockingBaseGuideColors
+// 0x195791..0x1957c5).
+inline bool Office2003_RichColorDesktop()
+{
+    return GD_BitsPerPixel() > 8 && !GD_IsBlackHighContrast() && !GD_IsWhiteHighContrast();
+}
 
 // CMFCToolTipInfo field offsets.  OpenMFC declares CMFCToolTipInfo as an
 // opaque 96-byte blob with no base class and no virtuals
@@ -107,8 +209,48 @@ inline void TTI_SetInt(void* pInfo, std::ptrdiff_t off, int value)
 
 } // namespace
 
-// Palette computation belongs to OnUpdateSystemColors. Drawing reads the real
-// inherited and own members through O2003_Theme.
+//=============================================================================
+// Wave-3 additions: the CMFCVisualManagerOffice2003 theme block, recomputed.
+//
+// Retail keeps this class's palette in the object at +0x108..+0x2e8 and builds
+// it in CMFCVisualManagerOffice2003::OnUpdateSystemColors (mfc140 RVA
+// 0x190b30).  OpenMFC's object has no storage there (see the file header), so
+// -- exactly as CMFCVisualManagerOfficeXP.cpp does with XP_Colors() -- the
+// palette is recomputed on demand by O2003_Theme() below, from the same inputs
+// OnUpdateSystemColors reads.  Everything in this block was read out of the
+// retail mfc140.dll; function-entry RVAs are cited per helper and are mfc140
+// addresses, not mfc140u ones.
+//
+// What is and is not reproduced, stated once here:
+//  * The "standard Windows XP theme" path.  OnUpdateSystemColors stores
+//    GetStandardWindowsTheme() (vftable +0x60, slot 12) in +0x210 and sets
+//    +0x2e8 = (unsigned)(style - 1) <= 2 (0x190bcc..0x190be0).  When +0x2e8 is
+//    set, the palette is read through UxTheme (GetThemeColor on the HTHEMEs the
+//    object keeps at +0x20 and +0x50, GetThemeSysColor on +0x08; the run at
+//    0x190fbb..0x19135f and 0x19166c..0x19178a).  OpenMFC has no storage for
+//    those handles, CMFCBaseVisualManager::UpdateSystemColors never opens them,
+//    and its GetStandardWindowsTheme thunk returns 0, so +0x2e8 is FALSE here
+//    and O2003_Theme() reproduces the +0x2e8 == 0 path only.  The style value
+//    is still taken from the thunk, so the four-way switch at 0x190c90..
+//    0x190f86 is transcribed in full.
+//  * The m_bUseGlobalTheme == FALSE probe (0x190b62..0x190b9c: style is forced
+//    to -1 when ::GetWindowTheme(AfxGetMainWnd()->m_hWnd) is NULL) is not
+//    reproduced: AfxGetMainWnd is a C++ symbol this unit may not reference.
+//    With the thunk returning 0 the difference is invisible -- both 0 and -1
+//    take the `default` arm of the switch and clear +0x2e8.
+//  * On the low-colour / high-contrast path (0x19185d..0x191a5e) retail writes
+//    only +0x218/+0x220/+0x224 and the ribbon colours +0x26c..+0x294; every
+//    other member keeps whatever it held before.  The constructor (0x18ed30)
+//    does not initialise them, so in retail they are undefined on such a
+//    desktop.  O2003_Theme() zero-fills them instead and says so.
+//  * ModifyGlobalColors (vftable +0x658, called at 0x190bf0) is a no-op unless
+//    +0x2e8 is set (see its own comment), so nothing is lost by not calling it.
+//  * One store outside the +0x108..+0x2e8 block: on the rich-colour path retail
+//    also writes afxGlobalData.clrBarFace into this->[+0xf8], the inherited
+//    CMFCVisualManager::m_clrMenuShadowBase (0x19160d..0x19162a).  OpenMFC's
+//    CMFCVisualManager keeps that member in opaque padding, so the store is not
+//    reproduced; nothing in this file reads it.
+//=============================================================================
 
 // CDrawingManager statics that ARE implemented in phase4/src/core/gdi/CDrawingManager.cpp
 // (their comments record exhaustive sweeps against the retail DLL).
@@ -147,7 +289,6 @@ extern "C" CSize impl__m_sizeCurImage_CMFCToolBar__1VCSize__A;
 // definition also omits the `this` parameter; declared here from the mangled name.
 extern "C" int MS_ABI impl__GetRowHeight_CMFCToolBar__UEBAHXZ(const CMFCToolBar* pThis);
 extern "C" CRuntimeClass* MS_ABI impl__GetThisClass_CMFCToolBar__SAPEAUCRuntimeClass__XZ();
-extern "C" CRuntimeClass* MS_ABI impl__GetThisClass_CMFCRibbonQuickAccessToolBar__SAPEAUCRuntimeClass__XZ();
 extern "C" CRuntimeClass* MS_ABI impl__GetThisClass_CMFCCustomizeButton__SAPEAUCRuntimeClass__XZ();
 extern "C" CRuntimeClass* MS_ABI impl__GetThisClass_CMFCToolBarMenuButton__SAPEAUCRuntimeClass__XZ();
 extern "C" CRuntimeClass* MS_ABI impl__GetThisClass_CMFCPopupMenuBar__SAPEAUCRuntimeClass__XZ();
@@ -193,7 +334,10 @@ extern "C" void MS_ABI impl__OnFillHighlightedArea_CMFCVisualManagerOfficeXP__ME
     void* pThis, CDC* pDC, CRect rect, CBrush* pBrush, CMFCToolBarButton* pButton);
 extern "C" void MS_ABI impl__OnHighlightRarelyUsedMenuItems_CMFCVisualManagerOfficeXP__MEAAXPEAVCDC__VCRect___Z(
     void* pThis, CDC* pDC, CRect rect);
-// Base theme handles are updated before the inherited palette.
+// The two OnUpdateSystemColors bodies retail calls around its own stores; both
+// are empty in this tree (CMFCBaseVisualManager.cpp cannot open the UxTheme
+// handles it has no storage for; CMFCVisualManagerOfficeXP.cpp recomputes its
+// palette on demand through XP_Colors() instead of caching it here).
 extern "C" void MS_ABI impl__UpdateSystemColors_CMFCBaseVisualManager__IEAAXXZ(void* pThis);
 extern "C" void MS_ABI impl__OnUpdateSystemColors_CMFCVisualManagerOfficeXP__MEAAXXZ(void* pThis);
 // This file's own GetBaseThemeColor (defined below) -- vftable +0x640, slot 200.
@@ -203,13 +347,13 @@ namespace {
 
 // More AFX_GLOBAL_DATA fields, mapped by the same UpdateSysColors (0x6afd0)
 // stores as the GD_* helpers above (0x6b06c..0x6b0c6 and 0x6b0cf..).
-inline COLORREF GD_clrBtnFace() { return O2003_GlobalColor(0x28); }
-inline COLORREF GD_clrBtnShadow() { return O2003_GlobalColor(0x2c); }
-inline COLORREF GD_clrBtnHilite() { return O2003_GlobalColor(0x30); }
-inline COLORREF GD_clrBtnDkShadow() { return O2003_GlobalColor(0x3c); }
-inline COLORREF GD_clrHilite() { return O2003_GlobalColor(0x48); }
-inline COLORREF GD_clrBarDkShadow() { return O2003_GlobalColor(0x6c); }
-inline COLORREF GD_clrBarLight() { return O2003_GlobalColor(0x70); }
+inline COLORREF GD_clrBtnFace()     { return ::GetSysColor(COLOR_BTNFACE); }      // +0x28
+inline COLORREF GD_clrBtnShadow()   { return ::GetSysColor(COLOR_BTNSHADOW); }    // +0x2c
+inline COLORREF GD_clrBtnHilite()   { return ::GetSysColor(COLOR_BTNHIGHLIGHT); } // +0x30
+inline COLORREF GD_clrBtnDkShadow() { return ::GetSysColor(COLOR_3DDKSHADOW); }   // +0x3c
+inline COLORREF GD_clrHilite()      { return ::GetSysColor(COLOR_HIGHLIGHT); }    // +0x48
+inline COLORREF GD_clrBarDkShadow() { return ::GetSysColor(COLOR_3DDKSHADOW); }   // +0x6c
+inline COLORREF GD_clrBarLight()    { return ::GetSysColor(COLOR_3DLIGHT); }      // +0x70
 // afxGlobalData's CBrush members at +0xa8 (brBtnFace) and +0x118 (brBarFace):
 // UpdateSysColors creates them with ::CreateSolidBrush(+0x28) at 0x6b23b and
 // ::CreateSolidBrush(+0x60) at 0x6b25e.  OpenMFC's afxGlobalData is a zero
@@ -408,9 +552,42 @@ struct O2003_XPColors {
     COLORREF c108, c10c, c110, c118, c11c, c134, c138;
 };
 
-O2003_XPColors O2003_XP(CMFCVisualManagerOffice2003* p) {
-    return {p->m_clrBarBkgnd,p->m_clrMenuRarelyUsed,p->m_clrMenuLight,
-            p->m_clrHighlight,p->m_clrHighlightDn,p->m_clrMenuBorder,p->m_clrMenuItemBorder};
+O2003_XPColors O2003_XP()
+{
+    O2003_XPColors x;
+    const COLORREF clrBarFace = GD_clrBarFace();
+    const COLORREF clrWindow  = GD_clrWindow();
+    const COLORREF clrHilite  = GD_clrHilite();
+    const bool bWhiteHC = GD_IsWhiteHighContrast();
+    const bool bBlackHC = GD_IsBlackHighContrast();
+
+    if (GD_BitsPerPixel() > 8 && !bWhiteHC && !bBlackHC) {
+        x.c110 = DM_Blend255(clrWindow, 0xdb, clrBarFace, 0x24);
+        x.c108 = DM_Blend255(clrBarFace, 0xd7, clrWindow, 0x28);
+        x.c10c = DM_PixelAlpha(x.c108, 0x5e);
+        const COLORREF c114 = DM_PixelAlpha(clrBarFace, 0x37);
+        const COLORREF clrMix = DM_Blend255(x.c110, 0xb2, clrHilite, 0x4d);
+        double dH = 0.0, dS = 0.0, dL = 0.0;
+        impl__RGBtoHSL_CDrawingManager__SAXKPEAN00_Z(clrHilite, &dH, &dS, &dL);
+        if (dL > 0.8) {
+            x.c118 = DM_PixelAlpha(clrMix, 0x5b);
+            x.c11c = DM_PixelAlpha(clrMix, 0x62);
+            x.c138 = DM_PixelAlpha(clrHilite, 0x54);
+        } else {
+            x.c118 = DM_PixelAlpha(clrMix, 0x66);
+            x.c11c = DM_PixelAlpha(x.c118, 0x57);
+            x.c138 = clrHilite;
+        }
+        x.c134 = c114;
+    } else {
+        x.c110 = clrWindow;
+        x.c108 = clrBarFace;
+        if (bWhiteHC) { x.c118 = x.c11c = clrHilite;  x.c10c = clrBarFace; }
+        else          { x.c118 = x.c11c = clrBarFace; x.c10c = GD_clrBarLight(); }
+        x.c134 = GD_clrBtnDkShadow();
+        x.c138 = (!bBlackHC && !bWhiteHC) ? clrHilite : GD_clrBtnDkShadow();
+    }
+    return x;
 }
 
 //--------------------------------------------------------------------------
@@ -435,63 +612,117 @@ struct O2003Theme {
     COLORREF brush2d8;               // CBrush at +0x2d8, made at 0x1915b8 (= c220)
 };
 
-// System-colour fallback used by the nonstandard-theme palette.
+// GetThemeColor(this->[+0x08], id) as OnUpdateSystemColors inlines it
+// (e.g. 0x190cac..0x190ccc): GetThemeSysColor when the HTHEME is non-NULL,
+// else ::GetSysColor.  OpenMFC never has the HTHEME, so this is the latter.
 inline COLORREF O2003_ThemeSysColor(int nColorId) { return ::GetSysColor(nColorId); }
 
-// Retail 0x192530: update theme selection before modifying global colours.
-extern "C" CWnd* MS_ABI impl__AfxGetMainWnd__YAPEAVCWnd__XZ();
-void O2003_UpdateThemeState(CMFCVisualManagerOffice2003* p) {
-    // Retail 0x192559..0x1925e0 stores these before ModifyGlobalColors.
-    int theme;
-    CWnd* mainWindow=nullptr;
-    if (!impl__m_bUseGlobalTheme_CMFCVisualManagerOffice2003__1HA)
-        mainWindow=impl__AfxGetMainWnd__YAPEAVCWnd__XZ();
-    if (!impl__m_bUseGlobalTheme_CMFCVisualManagerOffice2003__1HA &&
-        !::GetWindowTheme(mainWindow?mainWindow->m_hWnd:nullptr)) theme=-1;
-    else theme=reinterpret_cast<int (MS_ABI*)(void*)>((*reinterpret_cast<void***>(p))[12])(p);
-    if (!impl__m_bDefaultWinXPColors_CMFCVisualManagerOffice2003__1HA && theme!=-1) theme=0;
-    p->m_WinXPTheme=theme;
-    p->m_bIsStandardWinXPTheme=(unsigned)(theme-1)<=2;
-}
+// CMFCVisualManagerOffice2003::OnUpdateSystemColors (mfc140 RVA 0x190b30),
+// +0x2e8 == 0 path, recomputed.  Reads in order:
+//   0x190b51  CMFCBaseVisualManager::UpdateSystemColors (0x18da80) -- opens the
+//             UxTheme handles; a stub in this tree, nothing to reproduce.
+//   0x190b59  m_bUseGlobalTheme == 0 -> ::GetWindowTheme probe (not reproduced, see above)
+//   0x190ba4  style = vftable[12]() = GetStandardWindowsTheme()
+//   0x190bb4  m_bDefaultWinXPColors == 0 && style != -1  ->  style = 0
+//   0x190bcc  +0x2e8 = (unsigned)(style - 1) <= 2
+//   0x190be9  vftable[203]() = ModifyGlobalColors() (no-op while +0x2e8 == 0)
+//   0x190bf9  CMFCVisualManagerOfficeXP::OnUpdateSystemColors (0x1ac0e0) -> O2003_XP()
+//   0x190c24  bpp > 8 && !blackHC && !whiteHC  -> rich path, else 0x19185d
+O2003Theme O2003_Theme(CMFCVisualManagerOffice2003* pThis)
+{
+    O2003Theme t;
+    std::memset(&t, 0, sizeof(t));
 
-O2003Theme O2003_Theme(CMFCVisualManagerOffice2003* p) {
-    O2003Theme t={};
-    t.nStyle=p->m_WinXPTheme; t.bIsStandardWinXPTheme=p->m_bIsStandardWinXPTheme;
-    t.bRich=Office2003_RichColorDesktop();
-    t.c214=p->m_clrBarGradientDark;
-    t.c218=p->m_clrBarGradientLight;
-    t.c21c=p->m_clrToolBarGradientDark;
-    t.c220=p->m_clrToolBarGradientLight;
-    t.c224=p->m_clrToolbarDisabled;
-    t.c228=p->m_clrToolBarGradientVertLight;
-    t.c22c=p->m_clrToolBarGradientVertDark;
-    t.c230=p->m_clrCustomizeButtonGradientDark;
-    t.c234=p->m_clrCustomizeButtonGradientLight;
-    t.c238=p->m_clrToolBarBottomLine;
-    t.c23c=p->m_colorToolBarCornerTop;
-    t.c240=p->m_colorToolBarCornerBottom;
-    t.c244=p->m_clrHighlightMenuItem;
-    t.c248=p->m_clrHighlightGradientLight;
-    t.c24c=p->m_clrHighlightGradientDark;
-    t.c250=p->m_clrHighlightDnGradientLight;
-    t.c254=p->m_clrHighlightDnGradientDark;
-    t.c258=p->m_clrHighlightCheckedGradientLight;
-    t.c25c=p->m_clrHighlightCheckedGradientDark;
-    t.c260=p->m_clrGripper;
-    t.c264=p->m_clrCaptionBarGradientLight;
-    t.c268=p->m_clrCaptionBarGradientDark;
-    t.c26c=p->m_clrTaskPaneGradientDark;
-    t.c270=p->m_clrTaskPaneGradientLight;
-    t.c274=p->m_clrTaskPaneGroupCaptionDark;
-    t.c278=p->m_clrTaskPaneGroupCaptionLight;
-    t.c27c=p->m_clrTaskPaneGroupCaptionSpecDark;
-    t.c280=p->m_clrTaskPaneGroupCaptionSpecLight;
-    t.c284=p->m_clrTaskPaneGroupAreaLight;
-    t.c288=p->m_clrTaskPaneGroupAreaDark;
-    t.c28c=p->m_clrTaskPaneGroupAreaSpecLight;
-    t.c290=p->m_clrTaskPaneGroupAreaSpecDark;
-    t.c294=p->m_clrTaskPaneGroupBorder;
-    t.xp=O2003_XP(p);
+    int nStyle = impl__GetStandardWindowsTheme_CMFCBaseVisualManager__UEAA_AW4WinXpTheme_1_XZ(pThis);
+    if (impl__m_bDefaultWinXPColors_CMFCVisualManagerOffice2003__1HA == 0 && nStyle != -1) nStyle = 0;
+    t.nStyle = nStyle;
+    t.bIsStandardWinXPTheme = (unsigned)(nStyle - 1) <= 2u;
+    // DEVIATION: if a future GetStandardWindowsTheme ever returned 1..3 here,
+    // retail would take the UxTheme path this tree cannot run (no HTHEMEs);
+    // the +0x2e8 == 0 derivation below is used regardless.
+
+    t.xp = O2003_XP();
+    t.bRich = Office2003_RichColorDesktop();
+
+    if (t.bRich) {
+        // 0x190c60: base = vftable[200]() = GetBaseThemeColor()
+        const COLORREF base = impl__GetBaseThemeColor_CMFCVisualManagerOffice2003__UEAAKXZ(pThis);
+        const COLORREF clrFace   = O2003_ThemeSysColor(COLOR_BTNFACE);       // 0xf
+        const COLORREF clrWindow = O2003_ThemeSysColor(COLOR_WINDOW);        // 5
+        switch (nStyle) {
+        case 2:   // "homestead" (Olive), 0x190c99..0x190d29 then 0x190dcd
+            t.c21c = DM_PixelAlpha(base, 0x78);
+            t.c214 = DM_SmartMixColors(base, clrFace, 0.87, 1, 3);
+            t.c220 = DM_SmartMixColors(base, clrWindow, 1.0, 2, 1);
+            t.c218 = DM_SmartMixColors(base, clrWindow, 1.03, 1, 1);
+            break;
+        case 3:   // "metallic" (Silver), 0x190d2e..0x190dc7 then 0x190dcd
+            t.c21c = DM_SmartMixColors(base, clrFace, 0.75, 2, 1);
+            t.c214 = DM_PixelAlpha(base, 0x78);
+            t.c220 = DM_SmartMixColors(base, O2003_ThemeSysColor(COLOR_BTNHIGHLIGHT), 0.98, 1, 1);
+            t.c218 = DM_SmartMixColors(base, clrWindow, 1.03, 1, 1);
+            break;
+        case 1:   // "normalcolor" (Luna Blue), 0x190e0a..0x190ebf then 0x190f73
+            t.c21c = DM_SmartMixColors(base, clrFace, 0.93, 2, 1);
+            t.c214 = DM_SmartMixColors(base, O2003_ThemeSysColor(COLOR_3DLIGHT), 0.99, 2, 1);
+            t.c220 = t.c218 = DM_SmartMixColors(base, clrWindow, 1.03, 1, 1);
+            break;
+        default:  // no standard scheme (0 / -1), 0x190ec4..0x190f80
+            t.c21c = DM_SmartMixColors(base, clrFace, 0.93, 2, 1);
+            t.c214 = DM_SmartMixColors(base, O2003_ThemeSysColor(COLOR_3DLIGHT), 0.99, 2, 1);
+            t.c220 = t.c218 = DM_SmartMixColors(base, clrWindow, 1.0, 1, 4);
+            break;
+        }
+        t.c228 = t.c220;                                   // 0x190f9d
+        t.c22c = DM_PixelAlpha(t.c21c, 0x62);              // 0x190fa3
+        // +0x2e8 == 0: 0x191364..0x1914c5
+        t.c248 = t.xp.c118;
+        t.c24c = t.xp.c11c;
+        t.c244 = (COLORREF)-1;
+        // 0x191364 loads +0x118 into %ecx and 0x19136f loads +0x11c into %eax;
+        // the PixelAlpha call at 0x19138b takes %ecx, so +0x250 derives from
+        // +0x118 (the +0x248 colour), not from +0x11c.
+        t.c250 = DM_PixelAlpha(t.xp.c118, 0x78);
+        t.c230 = GD_clrBarShadow();
+        t.c234 = DM_SmartMixColors(t.c230, GD_clrBarFace(), 1.0, 1, 1);
+        t.c238 = DM_PixelAlpha(t.c21c, 0x4b);
+        t.c23c = GD_clrBarLight();
+        t.c240 = t.c21c;
+        t.c260 = GD_clrBarShadow();
+        t.c264 = GD_clrBarShadow();
+        t.c268 = GD_clrBarDkShadow();
+        // 0x1914cb..0x191667
+        t.c254 = t.c24c;
+        t.c258 = t.c24c;
+        t.c25c = DM_PixelAlpha(t.c250, 0x78);
+        t.brush190 = t.c220;
+        t.pen2a8   = GD_clrBarHilite();
+        t.brush2c8 = GD_clrBarFace();
+        t.brush2d8 = t.c220;
+        t.pen1e0   = GD_clrBarShadow();                    // edi from 0x191486 on this path
+        t.c224 = DM_SmartMixColors(t.c21c, t.c220, 0.92, 1, 1);
+        t.pen298   = t.c238;
+        // ribbon colours, +0x2e8 == 0 (or no +0x50 HTHEME): 0x19178f..0x19182e
+        t.c26c = t.c214;
+        t.c270 = t.c220;
+        t.c274 = t.c214;
+        t.c278 = t.c220;
+        t.c27c = DM_SmartMixColors(t.c230, DM_PixelAlpha(GD_clrBarShadow(), 0x7d), 1.0, 1, 1);
+        t.c280 = t.c234;
+        t.c284 = t.c288 = t.c28c = t.c290 = t.c294 = t.c220;
+        t.pen2b8 = t.c294;
+    } else {
+        // Low-colour / high-contrast path, 0x19185d..0x191a58.  Only these
+        // members are written by retail; the rest are left as they were
+        // (undefined after the constructor) and are zero here.
+        t.c26c = t.c270 = GD_clrWindow();
+        t.c274 = t.c278 = t.c27c = t.c280 = GD_clrBarFace();
+        t.c284 = t.c288 = t.c28c = t.c290 = GD_clrWindow();
+        t.c294 = GD_clrBtnShadow();
+        t.c220 = t.c218 = GD_clrBarLight();
+        t.pen2b8 = t.c294;
+        t.c224 = GD_clrBtnHilite();
+    }
     return t;
 }
 
@@ -713,30 +944,16 @@ void O2003_FillHighlightedArea(CMFCVisualManagerOffice2003* pThis, CDC* pDC, CRe
                     return;
                 }
             } else {
-                const BOOL dropped=reinterpret_cast<BOOL (MS_ABI*)(void*)>(
-                    (*reinterpret_cast<void***>(pButton))[30])(pButton);
-                if (dropped) {
+                const void* pPopup = *reinterpret_cast<void* const*>(
+                    reinterpret_cast<const char*>(pButton) + 0xc0);
+                if (pPopup != nullptr) {
                     clr1 = DM_PixelAlpha(t.c21c, t.bIsStandardWinXPTheme ? 0x65 : 0x78);
                     clr2 = DM_PixelAlpha(t.c220, 0x6e);
                 }
             }
         }
     }
-    // Retail 0x1935f5..0x193691: compare the actual member addresses.
-    if (pThis->m_bIsStandardWinXPTheme) {
-        bool popup=false;
-        if (pButton && O2003_IsKindOf(pButton,impl__GetThisClass_CMFCToolBarMenuButton__SAPEAUCRuntimeClass__XZ())) {
-            CWnd* parent=pButton->m_pWndParent;
-            popup=parent && O2003_IsKindOf(parent,impl__GetThisClass_CMFCPopupMenuBar__SAPEAUCRuntimeClass__XZ());
-        }
-        if (pBrush==&pThis->m_brHighlight) {
-            clr1=t.c24c; clr2=popup?t.c24c:t.c248;
-        } else if (pBrush==&pThis->m_brHighlightDn) {
-            clr1=popup?t.c250:t.c254; clr2=t.c250;
-        } else if (pBrush==&pThis->m_brHighlightChecked) {
-            clr1=popup?t.c258:t.c25c; clr2=t.c258;
-        }
-    }
+    // The +0x2e8 brush-identity arms (0x191bf5..0x191c8e) are unreachable here.
     if (clr1 != (COLORREF)-1 && clr2 != (COLORREF)-1) {
         O2003_FillGradient(pDC, rect, clr1, clr2, bHorz, 0, 0);
         return;
@@ -752,46 +969,14 @@ void O2003_DrawBarGripper(CMFCVisualManagerOffice2003* pThis, CDC* pDC, CRect re
 
 } // namespace
 
-
-
-
 //=============================================================================
 // CMFCVisualManagerOffice2003 - Ribbon drawing overrides
 //=============================================================================
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
 
 //=============================================================================
 // CMFCVisualManagerOffice2003 - Erase/fill overrides with no base-class
 // virtual declared in the OpenMFC headers (conservative no-ops)
 //=============================================================================
-
-
-
-
-
-
-
-
-
-
-
-
-
-
 
 // Symbol: ?OnDrawRibbonSliderChannel@CMFCVisualManagerOffice2003@@UEAAXPEAVCDC@@PEAVCMFCRibbonSlider@@VCRect@@@Z
 extern "C" void MS_ABI impl__OnDrawRibbonSliderChannel_CMFCVisualManagerOffice2003__UEAAXPEAVCDC__PEAVCMFCRibbonSlider__VCRect___Z(
@@ -881,22 +1066,15 @@ extern "C" void MS_ABI impl__OnDrawStatusBarSizeBox_CMFCVisualManagerOffice2003_
 // Symbol: ?OnDrawTab@CMFCVisualManagerOffice2003@@UEAAXPEAVCDC@@VCRect@@HHPEBVCMFCBaseTabCtrl@@@Z
 extern "C" void MS_ABI impl__OnDrawTab_CMFCVisualManagerOffice2003__UEAAXPEAVCDC__VCRect__HHPEBVCMFCBaseTabCtrl___Z(
     CMFCVisualManagerOffice2003* pThis, CDC* pDC, CRect rectTab, int iTab, int bIsActive,
-    const CMFCBaseTabCtrl* pTabWnd)
-{
-    if (!pThis) return;
-    // TODO(clean-room): transcribed partially -- retail paints the Office2003
-    // tab button theme; delegate to base.
-    pThis->CMFCVisualManager::OnDrawTab(pDC, rectTab, iTab, bIsActive, pTabWnd);
+    const CMFCBaseTabCtrl* pTabWnd) {
+    using namespace openmfc::detail::visual;
+    DrawTab(TabStyle::OfficeXP, pDC, rectTab, iTab, bIsActive, pTabWnd, true);
 }
 // Symbol: ?OnDrawTabsButtonBorder@CMFCVisualManagerOffice2003@@UEAAXPEAVCDC@@AEAVCRect@@PEAVCMFCButton@@IPEAVCMFCBaseTabCtrl@@@Z
 extern "C" void MS_ABI impl__OnDrawTabsButtonBorder_CMFCVisualManagerOffice2003__UEAAXPEAVCDC__AEAVCRect__PEAVCMFCButton__IPEAVCMFCBaseTabCtrl___Z(
     CMFCVisualManagerOffice2003* pThis, CDC* pDC, CRect& rect, CMFCButton* pButton,
-    unsigned int uiState, CMFCBaseTabCtrl* pWndTab)
-{
-    if (!pThis) return;
-    // TODO(clean-room): transcribed partially -- retail draws the Office2003
-    // tab-button border; delegate to base.
-    pThis->CMFCVisualManager::OnDrawTabsButtonBorder(pDC, rect, pButton, uiState, pWndTab);
+    unsigned int uiState, CMFCBaseTabCtrl* pWndTab) {
+    openmfc::detail::visual::DrawTabButton(pDC, rect, pButton, uiState);
 }
 // Symbol: ?OnDrawTask@CMFCVisualManagerOffice2003@@UEAAXPEAVCDC@@PEAVCMFCTasksPaneTask@@PEAVCImageList@@HH@Z
 extern "C" void MS_ABI impl__OnDrawTask_CMFCVisualManagerOffice2003__UEAAXPEAVCDC__PEAVCMFCTasksPaneTask__PEAVCImageList__HH_Z(
@@ -936,281 +1114,127 @@ extern "C" void MS_ABI impl__OnDrawTearOffCaption_CMFCVisualManagerOffice2003__U
     // caption with the Office2003 active/inactive color; delegate to base.
     pThis->CMFCVisualManager::OnDrawTearOffCaption(pDC, rectCaption, bIsActive);
 }
-
-extern "C" void MS_ABI impl__FillGradient_CDrawingManager__QEAAXVCRect__KKHHH_Z(void*,CRect*,unsigned long,unsigned long,int,int,int);
-static void VisualGradient(CDC* dc,CRect rect,COLORREF start,COLORREF finish,int horizontal,int startFlat,int endFlat) {
-    struct { void* unused; CDC* dc; } drawing{nullptr,dc};
-    impl__FillGradient_CDrawingManager__QEAAXVCRect__KKHHH_Z(&drawing,&rect,start,finish,horizontal,startFlat,endFlat);
-}
-
-#define Base_OnErasePopupWindowButton impl__OnErasePopupWindowButton_CMFCVisualManagerOfficeXP__MEAAXPEAVCDC__VCRect__PEAVCMFCDesktopAlertWndButton___Z
-extern "C" void MS_ABI impl__OnErasePopupWindowButton_CMFCVisualManagerOfficeXP__MEAAXPEAVCDC__VCRect__PEAVCMFCDesktopAlertWndButton___Z(
-    CMFCVisualManagerOfficeXP* pThis, CDC* pDC, CRect rect,
-    void* pButton /* CMFCDesktopAlertWndButton* */);
-#define Base_OnEraseTabsArea impl__OnEraseTabsArea_CMFCVisualManagerOfficeXP__MEAAXPEAVCDC__VCRect__PEBVCMFCBaseTabCtrl___Z
-extern "C" void MS_ABI impl__OnEraseTabsArea_CMFCVisualManagerOfficeXP__MEAAXPEAVCDC__VCRect__PEBVCMFCBaseTabCtrl___Z(
-    CMFCVisualManagerOfficeXP* pThis, CDC* /*pDC*/, CRect /*rect*/, const CMFCBaseTabCtrl* /*pTabWnd*/);
-#define Base_OnEraseTabsButton impl__OnEraseTabsButton_CMFCVisualManagerOfficeXP__MEAAXPEAVCDC__VCRect__PEAVCMFCButton__PEAVCMFCBaseTabCtrl___Z
-extern "C" void MS_ABI impl__OnEraseTabsButton_CMFCVisualManagerOfficeXP__MEAAXPEAVCDC__VCRect__PEAVCMFCButton__PEAVCMFCBaseTabCtrl___Z(
-    CMFCVisualManagerOfficeXP* pThis, CDC* /*pDC*/, CRect /*rect*/, CMFCButton* /*pButton*/,
-    CMFCBaseTabCtrl* /*pWndTab*/);
-#define Base_OnEraseTabsFrame impl__OnEraseTabsFrame_CMFCVisualManager__UEAAHPEAVCDC__VCRect__PEBVCMFCBaseTabCtrl___Z
-extern "C" int MS_ABI impl__OnEraseTabsFrame_CMFCVisualManager__UEAAHPEAVCDC__VCRect__PEBVCMFCBaseTabCtrl___Z(
-    CMFCVisualManager* /*pThis*/, CDC* pDC, CRect rect, const CMFCBaseTabCtrl* pTabWnd);
-#define Base_OnFillAutoHideButtonBackground impl__OnFillAutoHideButtonBackground_CMFCVisualManager__UEAAXPEAVCDC__VCRect__PEAVCMFCAutoHideButton___Z
-extern "C" void MS_ABI impl__OnFillAutoHideButtonBackground_CMFCVisualManager__UEAAXPEAVCDC__VCRect__PEAVCMFCAutoHideButton___Z(
-    CMFCVisualManager* pThis, CDC* pDC, CRect rect, void* /*pButton*/);
-#define Base_OnFillButtonInterior impl__OnFillButtonInterior_CMFCVisualManagerOfficeXP__MEAAXPEAVCDC__PEAVCMFCToolBarButton__VCRect__W4AFX_BUTTON_STATE_CMFCVisualManager___Z
-extern "C" void MS_ABI impl__OnFillButtonInterior_CMFCVisualManagerOfficeXP__MEAAXPEAVCDC__PEAVCMFCToolBarButton__VCRect__W4AFX_BUTTON_STATE_CMFCVisualManager___Z(
-    CMFCVisualManagerOfficeXP* pThis, CDC* pDC, CMFCToolBarButton* pButton, CRect rect, int state);
-#define Base_OnFillCommandsListBackground impl__OnFillCommandsListBackground_CMFCVisualManagerOfficeXP__MEAAKPEAVCDC__VCRect__H_Z
-extern "C" unsigned long MS_ABI impl__OnFillCommandsListBackground_CMFCVisualManagerOfficeXP__MEAAKPEAVCDC__VCRect__H_Z(
-    CMFCVisualManagerOfficeXP* pThis, CDC* pDC, CRect rect, int bIsSelected);
-#define Base_OnFillOutlookBarCaption impl__OnFillOutlookBarCaption_CMFCVisualManager__UEAAXPEAVCDC__VCRect__AEAK_Z
-extern "C" void MS_ABI impl__OnFillOutlookBarCaption_CMFCVisualManager__UEAAXPEAVCDC__VCRect__AEAK_Z(
-    CMFCVisualManager* pThis, CDC* pDC, CRect rectCaption, unsigned long& clrText);
-#define Base_OnFillOutlookPageButton impl__OnFillOutlookPageButton_CMFCVisualManager__UEAAXPEAVCDC__AEBVCRect__HHAEAK_Z
-extern "C" void MS_ABI impl__OnFillOutlookPageButton_CMFCVisualManager__UEAAXPEAVCDC__AEBVCRect__HHAEAK_Z(
-    CMFCVisualManager* pThis, CDC* pDC, const CRect& rect, int /*bIsHighlighted*/,
-    int /*bIsPressed*/, unsigned long& clrText);
-#define Base_OnFillPopupWindowBackground impl__OnFillPopupWindowBackground_CMFCVisualManagerOfficeXP__MEAAXPEAVCDC__VCRect___Z
-extern "C" void MS_ABI impl__OnFillPopupWindowBackground_CMFCVisualManagerOfficeXP__MEAAXPEAVCDC__VCRect___Z(
-    CMFCVisualManagerOfficeXP* pThis, CDC* pDC, CRect rect);
-#define Base_OnFillTab impl__OnFillTab_CMFCVisualManagerOfficeXP__MEAAXPEAVCDC__VCRect__PEAVCBrush__HHPEBVCMFCBaseTabCtrl___Z
-extern "C" void MS_ABI impl__OnFillTab_CMFCVisualManagerOfficeXP__MEAAXPEAVCDC__VCRect__PEAVCBrush__HHPEBVCMFCBaseTabCtrl___Z(
-    CMFCVisualManagerOfficeXP* pThis, CDC* /*pDC*/, CRect /*rectFill*/, CBrush* /*pbrFill*/,
-    int /*iTab*/, int /*bIsActive*/, const CMFCBaseTabCtrl* /*pTabWnd*/);
-#define Base_OnFillTasksGroupInterior impl__OnFillTasksGroupInterior_CMFCVisualManagerOfficeXP__MEAAXPEAVCDC__VCRect__H_Z
-extern "C" void MS_ABI impl__OnFillTasksGroupInterior_CMFCVisualManagerOfficeXP__MEAAXPEAVCDC__VCRect__H_Z(
-    CMFCVisualManagerOfficeXP* pThis, CDC* pDC, CRect rect, int /*bSpecial*/);
-extern "C" void MS_ABI impl__FillGradient2_CDrawingManager__QEAAXVCRect__KKH_Z(void*,CRect*,unsigned long,unsigned long,int);
-extern "C" CSize* MS_ABI impl__GetMenuImageSize_CMFCToolBar__SA_AVCSize__XZ(CSize*);
-extern "C" void MS_ABI impl__AfxThrowInvalidArgException__YAXXZ();
-extern "C" void MS_ABI impl__AfxThrowResourceException__YAXXZ();
-extern "C" int MS_ABI impl__Attach_CGdiObject__QEAAHPEAX_Z(CGdiObject*,HGDIOBJ);
-extern "C" CGdiObject* MS_ABI impl__SelectObject_CDC__QEAAPEAVCGdiObject__PEAV2__Z(CDC*,CGdiObject*);
-static const VisualTabState& VisualTab(const CMFCBaseTabCtrl* p) { return *reinterpret_cast<const VisualTabState*>(p); }
-static void VisualFillBrush(CDC* dc,CRect rect,const CBrush& brush) { ::FillRect(dc->m_hDC,reinterpret_cast<RECT*>(&rect),static_cast<HBRUSH>(brush.m_hObject)); }
-
 // Symbol: ?OnErasePopupWindowButton@CMFCVisualManagerOffice2003@@UEAAXPEAVCDC@@VCRect@@PEAVCMFCDesktopAlertWndButton@@@Z
 extern "C" void MS_ABI impl__OnErasePopupWindowButton_CMFCVisualManagerOffice2003__UEAAXPEAVCDC__VCRect__PEAVCMFCDesktopAlertWndButton___Z(
-    CMFCVisualManagerOffice2003* pThis, CDC* pDC, CRect rect, CMFCDesktopAlertWndButton* pButton)
-{
-    // Retail 0x197750.
-    if (!Office2003_RichColorDesktop()) { Base_OnErasePopupWindowButton(pThis,pDC,rect,pButton); return; }
-    if (pButton->m_bPushed || pButton->m_bHighlighted) {
-        const bool pressed=pButton->m_bPushed && pButton->m_bHighlighted;
-        COLORREF color=pressed?pThis->m_clrHighlightDnGradientLight:pThis->m_clrHighlightMenuItem;
-        if (color==static_cast<COLORREF>(-1)) color=pressed?pThis->m_clrHighlightDn:pThis->m_clrHighlight;
-        O2003_FillRect(pDC,rect,color);
-    } else {
-        HWND parent=::GetParent(pButton->m_hWnd);
-        ::GetClientRect(parent,reinterpret_cast<RECT*>(&rect));
-        ::MapWindowPoints(parent,pButton->m_hWnd,reinterpret_cast<POINT*>(&rect),2);
-        RetailControlCall<void>(pThis,121,pDC,rect);
+    CMFCVisualManagerOffice2003* pThis, CDC* pDC, CRect rect, CMFCDesktopAlertWndButton* pButton) {
+    if (!pThis || !pDC || !pButton) return;
+    if (!pButton->m_bIsCaptionButton) {
+        const HWND button = pButton->GetSafeHwnd(), parent = button ? ::GetParent(button) : nullptr;
+        if (parent && ::GetClientRect(parent, rect))
+            ::MapWindowPoints(parent, button, reinterpret_cast<POINT*>(&rect), 2);
     }
+    O2003_FillGradient(pDC, rect, pThis->BarGradientLight(), pThis->BarGradientDark(), TRUE, 0, 0);
 }
 // Symbol: ?OnEraseTabsArea@CMFCVisualManagerOffice2003@@UEAAXPEAVCDC@@VCRect@@PEBVCMFCBaseTabCtrl@@@Z
 extern "C" void MS_ABI impl__OnEraseTabsArea_CMFCVisualManagerOffice2003__UEAAXPEAVCDC__VCRect__PEBVCMFCBaseTabCtrl___Z(
-    CMFCVisualManagerOffice2003* pThis, CDC* pDC, CRect rectArea, const CMFCBaseTabCtrl* pTabWnd)
-{
-    // Retail 0x193e90.
-    const auto& tab=VisualTab(pTabWnd);
-    if (tab.dialog) { ::FillRect(pDC->m_hDC,reinterpret_cast<RECT*>(&rectArea),*reinterpret_cast<HBRUSH*>(O2003_Global()+0xb0)); return; }
-    if (RetailControlCall<BOOL>(pTabWnd,162) || !Office2003_RichColorDesktop()) {
-        Base_OnEraseTabsArea(pThis,pDC,rectArea,pTabWnd); return;
-    }
-    VisualGradient(pDC,rectArea,tab.location==0?pThis->m_clrToolBarGradientDark:pThis->m_clrToolBarGradientLight,
-        tab.location==0?pThis->m_clrToolBarGradientLight:pThis->m_clrToolBarGradientDark,TRUE,0,0);
+    CMFCVisualManagerOffice2003* pThis, CDC* pDC, CRect rectArea, const CMFCBaseTabCtrl* pTabWnd) {
+    using namespace openmfc::detail::visual;
+    EraseTabs(TabStyle::OfficeXP, pDC, rectArea, pTabWnd);
 }
 // Symbol: ?OnEraseTabsButton@CMFCVisualManagerOffice2003@@UEAAXPEAVCDC@@VCRect@@PEAVCMFCButton@@PEAVCMFCBaseTabCtrl@@@Z
 extern "C" void MS_ABI impl__OnEraseTabsButton_CMFCVisualManagerOffice2003__UEAAXPEAVCDC__VCRect__PEAVCMFCButton__PEAVCMFCBaseTabCtrl___Z(
-    CMFCVisualManagerOffice2003* pThis, CDC* pDC, CRect rect, CMFCButton* pButton, CMFCBaseTabCtrl* pWndTab)
-{
-    // Retail 0x194c60.
-    if (!pWndTab || !O2003_IsKindOf(pWndTab,CMFCTabCtrl::GetThisClass()) ||
-        RetailControlCall<BOOL>(pWndTab,162) || !Office2003_RichColorDesktop() || VisualTab(pWndTab).dialog) {
-        Base_OnEraseTabsButton(pThis,pDC,rect,pButton,pWndTab); return;
-    }
-    if ((RetailControlCall<BOOL>(pWndTab,164) || RetailControlCall<BOOL>(pWndTab,165)) && pButton->m_bHighlighted) {
-        VisualGradient(pDC,rect,pButton->m_bPushed?pThis->m_clrHighlightDnGradientDark:pThis->m_clrHighlightGradientDark,
-            pButton->m_bPushed?pThis->m_clrHighlightDnGradientLight:pThis->m_clrHighlightGradientLight,TRUE,0,0);
-        return;
-    }
-    HRGN region=::CreateRectRgnIndirect(reinterpret_cast<RECT*>(&rect));
-    // Retail CDC::SelectClipRgn (0x2a2e20) updates both distinct DC handles.
-    if (pDC->m_hDC!=pDC->m_hAttribDC) ::SelectClipRgn(pDC->m_hDC,region);
-    if (pDC->m_hAttribDC) ::SelectClipRgn(pDC->m_hAttribDC,region);
-    CRect client,tabs;
-    ::GetClientRect(pWndTab->m_hWnd,reinterpret_cast<RECT*>(&client));
-    RetailControlCall<void>(pWndTab,98,&tabs);
-    if (VisualTab(pWndTab).location==0) client.top=tabs.top; else client.bottom=tabs.bottom;
-    ::MapWindowPoints(pWndTab->m_hWnd,pButton?pButton->m_hWnd:nullptr,reinterpret_cast<POINT*>(&client),2);
-    RetailControlCall<void>(pThis,62,pDC,client,pWndTab);
-    if (pDC->m_hDC!=pDC->m_hAttribDC) ::SelectClipRgn(pDC->m_hDC,nullptr);
-    if (pDC->m_hAttribDC) ::SelectClipRgn(pDC->m_hAttribDC,nullptr);
-    ::DeleteObject(region);
+    CMFCVisualManagerOffice2003* pThis, CDC* pDC, CRect rect, CMFCButton* pButton, CMFCBaseTabCtrl* pWndTab) {
+    using namespace openmfc::detail::visual;
+    EraseTabs(TabStyle::OfficeXP, pDC, rect, pWndTab, pButton);
 }
 // Symbol: ?OnEraseTabsFrame@CMFCVisualManagerOffice2003@@UEAAHPEAVCDC@@VCRect@@PEBVCMFCBaseTabCtrl@@@Z
 extern "C" int MS_ABI impl__OnEraseTabsFrame_CMFCVisualManagerOffice2003__UEAAHPEAVCDC__VCRect__PEBVCMFCBaseTabCtrl___Z(
-    CMFCVisualManagerOffice2003* pThis, CDC* pDC, CRect rect, const CMFCBaseTabCtrl* pTabWnd)
-{
-    // Retail 0x194aa0.
-    if (RetailControlCall<BOOL>(pTabWnd,162) || !Office2003_RichColorDesktop() || VisualTab(pTabWnd).dialog)
-        return Base_OnEraseTabsFrame(pThis,pDC,rect,pTabWnd);
-    COLORREF color=RetailControlCall<COLORREF>(pTabWnd,121,RetailControlCall<int>(pTabWnd,133));
-    if (color==static_cast<COLORREF>(-1) && (RetailControlCall<BOOL>(pTabWnd,164) || RetailControlCall<BOOL>(pTabWnd,165))) {
-        ::FillRect(pDC->m_hDC,reinterpret_cast<RECT*>(&rect),*reinterpret_cast<HBRUSH*>(O2003_Global()+0x110)); return TRUE;
-    }
-    if (color==static_cast<COLORREF>(-1)) color=pThis->m_clrBarGradientDark;
-    COLORREF light=DM_PixelAlpha(color,130);
-    struct { void* unused; CDC* dc; } drawing{nullptr,pDC};
-    impl__FillGradient2_CDrawingManager__QEAAXVCRect__KKH_Z(&drawing,&rect,
-        VisualTab(pTabWnd).location==0?light:color,VisualTab(pTabWnd).location==0?color:light,45);
-    return TRUE;
+    CMFCVisualManagerOffice2003* pThis, CDC* pDC, CRect rect, const CMFCBaseTabCtrl* pTabWnd) {
+    return openmfc::detail::visual::EraseTabFrame(pDC, rect, pTabWnd);
 }
 // Symbol: ?OnFillAutoHideButtonBackground@CMFCVisualManagerOffice2003@@UEAAXPEAVCDC@@VCRect@@PEAVCMFCAutoHideButton@@@Z
 extern "C" void MS_ABI impl__OnFillAutoHideButtonBackground_CMFCVisualManagerOffice2003__UEAAXPEAVCDC__VCRect__PEAVCMFCAutoHideButton___Z(
-    CMFCVisualManagerOffice2003* pThis, CDC* pDC, CRect rect, void* pButton)
-{
-    // Retail 0x196770.
-    if (!Office2003_RichColorDesktop()) { Base_OnFillAutoHideButtonBackground(pThis,pDC,rect,pButton); return; }
-    const auto& button=*static_cast<VisualAutoHideState*>(pButton);
-    const bool active=button.parent && reinterpret_cast<VisualPaneState*>(button.parent)->active;
-    VisualGradient(pDC,rect,active?pThis->m_clrHighlightGradientLight:pThis->m_clrBarGradientLight,
-        active?pThis->m_clrHighlightGradientDark:pThis->m_clrBarGradientDark,(button.alignment&0xa000)!=0,0,0);
+    CMFCVisualManagerOffice2003* pThis, CDC* pDC, CRect rect, void* pButton /* CMFCAutoHideButton* -- not declared in headers */) {
+    if (pThis && pDC)
+        O2003_FillGradient(pDC, rect, pThis->BarGradientLight(), pThis->BarGradientDark(),
+                           rect.Width() > rect.Height(), 0, 0);
 }
 // Symbol: ?OnFillBarBackground@CMFCVisualManagerOffice2003@@UEAAXPEAVCDC@@PEAVCBasePane@@VCRect@@2H@Z
 extern "C" void MS_ABI impl__OnFillBarBackground_CMFCVisualManagerOffice2003__UEAAXPEAVCDC__PEAVCBasePane__VCRect__2H_Z(
-    CMFCVisualManagerOffice2003* pThis, CDC* pDC, CBasePane* pBar, CRect rectClient, CRect rectClip, int bNCArea)
-{
-    if (!pThis) return;
-    // TODO(clean-room): transcribed partially -- retail fills the bar with the
-    // Office2003 gradient background; delegate to base.
-    pThis->CMFCVisualManager::OnFillBarBackground(pDC, pBar, rectClient, rectClip, bNCArea);
+    CMFCVisualManagerOffice2003* pThis, CDC* pDC, CBasePane* pBar, CRect rectClient, CRect rectClip, int bNCArea) {
+    if (!pThis || !pDC) return;
+    if (!Office2003_RichColorDesktop()) {
+        pThis->CMFCVisualManager::OnFillBarBackground(pDC, pBar, rectClient, rectClip, bNCArea);
+        return;
+    }
+    auto hdc = pDC->GetSafeHdc();
+    const auto saved = ::SaveDC(hdc);
+    if (saved && !rectClip.IsRectEmpty())
+        ::IntersectClipRect(hdc, rectClip.left, rectClip.top, rectClip.right, rectClip.bottom);
+    O2003_FillGradient(pDC, rectClient, pThis->BarGradientLight(), pThis->BarGradientDark(),
+                       rectClient.Width() > rectClient.Height(), 0, 0);
+    if (saved) ::RestoreDC(hdc, saved);
 }
 // Symbol: ?OnFillButtonInterior@CMFCVisualManagerOffice2003@@UEAAXPEAVCDC@@PEAVCMFCToolBarButton@@VCRect@@W4AFX_BUTTON_STATE@CMFCVisualManager@@@Z
 extern "C" void MS_ABI impl__OnFillButtonInterior_CMFCVisualManagerOffice2003__UEAAXPEAVCDC__PEAVCMFCToolBarButton__VCRect__W4AFX_BUTTON_STATE_CMFCVisualManager___Z(
-    CMFCVisualManagerOffice2003* pThis, CDC* pDC, CMFCToolBarButton* pButton, CRect rect, CMFCVisualManager::AFX_BUTTON_STATE state)
-{
-    // Retail 0x191e90: only pipe-style CMFCCustomizeButton uses this path.
-    if (!pButton || !O2003_IsKindOf(pButton,impl__GetThisClass_CMFCCustomizeButton__SAPEAUCRuntimeClass__XZ())) {
-        Base_OnFillButtonInterior(pThis,pDC,pButton,rect,state); return;
-    }
-    auto& button=*reinterpret_cast<VisualCustomizeState*>(pButton);
-    if (!button.pipeStyle || button.onRebar || !Office2003_RichColorDesktop()) {
-        Base_OnFillButtonInterior(pThis,pDC,pButton,rect,state); return;
-    }
-    if (button.toolbar) {
-        CRect parent; ::GetWindowRect(button.toolbar->m_hWnd,reinterpret_cast<RECT*>(&parent));
-        ::MapWindowPoints(nullptr,button.toolbar->m_hWnd,reinterpret_cast<POINT*>(&parent),2);
-        if (RetailControlCall<BOOL>(button.toolbar,91)) rect.right=parent.right; else rect.bottom=parent.bottom;
-        ::InflateRect(reinterpret_cast<RECT*>(&rect),button.extra.cx,button.extra.cy);
-        RetailControlCall<void>(pThis,201,pDC,rect,RetailControlCall<BOOL>(button.toolbar,91),static_cast<int>(state),
-            static_cast<BOOL>(button.command>0),static_cast<BOOL>(button.invisibleCount!=0));
-    }
-    button.defaultDraw=FALSE;
+    CMFCVisualManagerOffice2003* pThis, CDC* pDC, CMFCToolBarButton* pButton, CRect rect, CMFCVisualManager::AFX_BUTTON_STATE state) {
+    if (!pThis || !pDC || !pButton) return;
+    const bool down = state == CMFCVisualManager::ButtonsIsPressed || (pButton->m_nStyle & 0x110000);
+    if (!down && state != CMFCVisualManager::ButtonsIsHighlighted) return;
+    const COLORREF mid = DM_Blend255(GD_clrHilite(), 80, GD_clrWindow(), 175);
+    O2003_FillGradient(pDC, rect, down ? mid : GD_clrBarHilite(), down ? GD_clrBarHilite() : mid, TRUE, 0, 0);
 }
 // Symbol: ?OnFillCommandsListBackground@CMFCVisualManagerOffice2003@@UEAAKPEAVCDC@@VCRect@@H@Z
 extern "C" unsigned long MS_ABI impl__OnFillCommandsListBackground_CMFCVisualManagerOffice2003__UEAAKPEAVCDC__VCRect__H_Z(
-    CMFCVisualManagerOffice2003* pThis, CDC* pDC, CRect rect, int bIsSelected)
-{
-    // Retail 0x196260.
-    if (!Office2003_RichColorDesktop()) return Base_OnFillCommandsListBackground(pThis,pDC,rect,bIsSelected);
-    int margin=RetailControlCall<int>(pThis,185);
-    CSize image; impl__GetMenuImageSize_CMFCToolBar__SA_AVCSize__XZ(&image);
+    CMFCVisualManagerOffice2003* pThis, CDC* pDC, CRect rect, int bIsSelected) {
+    if (!pThis || !pDC) return CLR_INVALID;
     if (bIsSelected) {
-        rect.left=0;
-        COLORREF color=pThis->m_clrHighlightMenuItem==static_cast<COLORREF>(-1)?pThis->m_clrHighlight:pThis->m_clrHighlightMenuItem;
-        O2003_FillRect(pDC,rect,color);
-        O2003_Draw3dRect(pDC,rect,pThis->m_clrMenuItemBorder,pThis->m_clrMenuItemBorder);
-        return GetRValue(color)>128 && GetGValue(color)>128 && GetBValue(color)>128?RGB(0,0,0):RGB(255,255,255);
+        O2003_FillRect(pDC, rect, GD_clrHilite());
+        return ::GetSysColor(COLOR_HIGHLIGHTTEXT);
     }
-    VisualFillBrush(pDC,rect,pThis->m_brMenuLight);
-    rect.right=rect.left+image.cx+margin+2;
-    VisualGradient(pDC,rect,pThis->m_clrToolBarGradientLight,pThis->m_clrToolBarGradientDark,FALSE,0,0);
+    O2003_FillRect(pDC, rect, GD_clrWindow());
     return GD_clrBarText();
 }
 // Symbol: ?OnFillHeaderCtrlBackground@CMFCVisualManagerOffice2003@@UEAAXPEAVCMFCHeaderCtrl@@PEAVCDC@@VCRect@@@Z
 extern "C" void MS_ABI impl__OnFillHeaderCtrlBackground_CMFCVisualManagerOffice2003__UEAAXPEAVCMFCHeaderCtrl__PEAVCDC__VCRect___Z(
-    CMFCVisualManagerOffice2003* pThis, CMFCHeaderCtrl* /*pHeaderCtrl*/, CDC* /*pDC*/, CRect /*rect*/)
-{
-    // Retail fills the header-control background with the Office2003 theme.
-    // No base-class virtual is declared in the OpenMFC headers.
-    if (!pThis) return;
-    // TODO(clean-room): transcribed partially
+    CMFCVisualManagerOffice2003* pThis, CMFCHeaderCtrl* pHeaderCtrl, CDC* pDC, CRect rect) {
+    if (pThis && pDC)
+        O2003_FillGradient(pDC, rect, pThis->BarGradientLight(), pThis->BarGradientDark(), TRUE, 0, 0);
 }
-// Retail RVA 0x193470; uses the in-object retail state and virtual slots.
+// CMFCVisualManagerOffice2003::OnFillHighlightedArea -- retail mfc140 RVA
+// 0x191a80, transcribed in O2003_FillHighlightedArea() above (the same body
+// the in-file callers reach through retail's vftable slot 199).  An external
+// caller can never pass one of the object's own +0x1a0/+0x1b0/+0x1c0 CBrush
+// members (OpenMFC has no storage for them), so the brush identity is 0 here.
 // Symbol: ?OnFillHighlightedArea@CMFCVisualManagerOffice2003@@UEAAXPEAVCDC@@VCRect@@PEAVCBrush@@PEAVCMFCToolBarButton@@@Z
 extern "C" void MS_ABI impl__OnFillHighlightedArea_CMFCVisualManagerOffice2003__UEAAXPEAVCDC__VCRect__PEAVCBrush__PEAVCMFCToolBarButton___Z(
     CMFCVisualManagerOffice2003* pThis, CDC* pDC, CRect rect, CBrush* pBrush, CMFCToolBarButton* pButton)
 {
     if (pThis == nullptr || pDC == nullptr) return;
-    const unsigned brushId=pBrush==&pThis->m_brHighlight?0x1a0u:
-        pBrush==&pThis->m_brHighlightDn?0x1b0u:pBrush==&pThis->m_brHighlightChecked?0x1c0u:0;
-    O2003_FillHighlightedArea(pThis, pDC, rect, pBrush, brushId, pButton);
+    O2003_FillHighlightedArea(pThis, pDC, rect, pBrush, 0, pButton);
 }
 // Symbol: ?OnFillOutlookBarCaption@CMFCVisualManagerOffice2003@@UEAAXPEAVCDC@@VCRect@@AEAK@Z
 extern "C" void MS_ABI impl__OnFillOutlookBarCaption_CMFCVisualManagerOffice2003__UEAAXPEAVCDC__VCRect__AEAK_Z(
-    CMFCVisualManagerOffice2003* pThis, CDC* pDC, CRect rectCaption, unsigned long& clrText)
-{
-    // Retail 0x196bb0.
-    if (!Office2003_RichColorDesktop()) { Base_OnFillOutlookBarCaption(pThis,pDC,rectCaption,clrText); return; }
-    VisualGradient(pDC,rectCaption,pThis->m_clrCaptionBarGradientDark,pThis->m_clrCaptionBarGradientLight,TRUE,0,0);
-    clrText=GD_clrBarHilite();
+    CMFCVisualManagerOffice2003* pThis, CDC* pDC, CRect rectCaption, unsigned long& clrText) {
+    if (!pThis || !pDC) return;
+    O2003_FillGradient(pDC, rectCaption, GD_clrHilite(), ::GetSysColor(COLOR_ACTIVECAPTION), TRUE, 0, 0);
+    clrText = ::GetSysColor(COLOR_CAPTIONTEXT);
 }
 // Symbol: ?OnFillOutlookPageButton@CMFCVisualManagerOffice2003@@UEAAXPEAVCDC@@AEBVCRect@@HHAEAK@Z
 extern "C" void MS_ABI impl__OnFillOutlookPageButton_CMFCVisualManagerOffice2003__UEAAXPEAVCDC__AEBVCRect__HHAEAK_Z(
-    CMFCVisualManagerOffice2003* pThis, CDC* pDC, const CRect& rect, int bIsHighlighted, int bIsPressed, unsigned long& clrText)
-{
-    // Retail 0x191c50.
-    if (!Office2003_RichColorDesktop()) { Base_OnFillOutlookPageButton(pThis,pDC,rect,bIsHighlighted,bIsPressed,clrText); return; }
-    COLORREF start,finish;
-    if (bIsPressed) {
-        start=bIsHighlighted?pThis->m_clrHighlightDnGradientDark:pThis->m_clrHighlightDnGradientLight;
-        finish=bIsHighlighted?pThis->m_clrHighlightDnGradientLight:pThis->m_clrHighlightDnGradientDark;
-    } else if (bIsHighlighted) { start=pThis->m_clrHighlightGradientDark; finish=pThis->m_clrHighlightGradientLight; }
-    else { start=pThis->m_clrBarGradientDark; finish=pThis->m_clrBarGradientLight; }
-    VisualGradient(pDC,rect,start,finish,TRUE,0,0);
-    clrText=O2003_GlobalColor(0x34);
+    CMFCVisualManagerOffice2003* pThis, CDC* pDC, const CRect& rect, int bIsHighlighted, int bIsPressed, unsigned long& clrText) {
+    if (!pThis || !pDC) return;
+    const auto light = bIsHighlighted ? GD_clrBarHilite() : pThis->BarGradientLight();
+    const auto dark = bIsHighlighted ? DM_Blend255(GD_clrHilite(), 90, GD_clrWindow(), 165) : pThis->BarGradientDark();
+    O2003_FillGradient(pDC, rect, bIsPressed ? dark : light, bIsPressed ? light : dark, TRUE, 0, 0);
+    clrText = GD_clrBarText();
 }
 // Symbol: ?OnFillPopupWindowBackground@CMFCVisualManagerOffice2003@@UEAAXPEAVCDC@@VCRect@@@Z
 extern "C" void MS_ABI impl__OnFillPopupWindowBackground_CMFCVisualManagerOffice2003__UEAAXPEAVCDC__VCRect___Z(
-    CMFCVisualManagerOffice2003* pThis, CDC* pDC, CRect rect)
-{
-    // Retail 0x1974b0.
-    if (!Office2003_RichColorDesktop()) { Base_OnFillPopupWindowBackground(pThis,pDC,rect); return; }
-    VisualGradient(pDC,rect,pThis->m_clrBarGradientDark,pThis->m_clrBarGradientLight,TRUE,0,0);
+    CMFCVisualManagerOffice2003* pThis, CDC* pDC, CRect rect) {
+    if (pThis && pDC)
+        O2003_FillGradient(pDC, rect, pThis->BarGradientLight(), pThis->BarGradientDark(), TRUE, 0, 0);
 }
 // Symbol: ?OnFillTab@CMFCVisualManagerOffice2003@@UEAAXPEAVCDC@@VCRect@@PEAVCBrush@@HHPEBVCMFCBaseTabCtrl@@@Z
 extern "C" void MS_ABI impl__OnFillTab_CMFCVisualManagerOffice2003__UEAAXPEAVCDC__VCRect__PEAVCBrush__HHPEBVCMFCBaseTabCtrl___Z(
-    CMFCVisualManagerOffice2003* pThis, CDC* pDC, CRect rectFill, CBrush* pBrush, int iTab, int bIsActive, const CMFCBaseTabCtrl* pTabWnd)
-{
-    // Retail 0x194850.
-    if (RetailControlCall<BOOL>(pTabWnd,162) || !Office2003_RichColorDesktop() || VisualTab(pTabWnd).dialog) {
-        Base_OnFillTab(pThis,pDC,rectFill,pBrush,iTab,bIsActive,pTabWnd); return;
-    }
-    COLORREF color=DM_PixelAlpha(pThis->m_clrBarGradientDark,105);
-    if (RetailControlCall<COLORREF>(pTabWnd,121,iTab)!=static_cast<COLORREF>(-1)) {
-        color=RetailControlCall<COLORREF>(pTabWnd,121,iTab);
-        if (color==GD_clrWindow() && bIsActive) {
-            ::FillRect(pDC->m_hDC,reinterpret_cast<RECT*>(&rectFill),*reinterpret_cast<HBRUSH*>(O2003_Global()+0x110)); return;
-        }
-    } else if (pThis->m_bAlwaysFillTab || RetailControlCall<BOOL>(pTabWnd,165) || RetailControlCall<BOOL>(pTabWnd,166)) {
-        if (bIsActive) { ::FillRect(pDC->m_hDC,reinterpret_cast<RECT*>(&rectFill),*reinterpret_cast<HBRUSH*>(O2003_Global()+0x110)); return; }
-    } else if (!bIsActive) return;
-    COLORREF light=DM_PixelAlpha(color,120);
-    VisualGradient(pDC,rectFill,VisualTab(pTabWnd).location==1?color:light,
-        VisualTab(pTabWnd).location==1?light:color,TRUE,0,0);
+    CMFCVisualManagerOffice2003* pThis, CDC* pDC, CRect rectFill, CBrush* pBrush, int iTab, int bIsActive, const CMFCBaseTabCtrl* pTabWnd) {
+    openmfc::detail::visual::FillTab(pDC, rectFill, pBrush, iTab, bIsActive, pTabWnd);
 }
 // Symbol: ?OnFillTasksGroupInterior@CMFCVisualManagerOffice2003@@UEAAXPEAVCDC@@VCRect@@H@Z
 extern "C" void MS_ABI impl__OnFillTasksGroupInterior_CMFCVisualManagerOffice2003__UEAAXPEAVCDC__VCRect__H_Z(
-    CMFCVisualManagerOffice2003* pThis, CDC* pDC, CRect rect, int bSpecial)
-{
-    // Retail 0x195da0.
-    if (!Office2003_RichColorDesktop()) { Base_OnFillTasksGroupInterior(pThis,pDC,rect,bSpecial); return; }
-    VisualGradient(pDC,rect,bSpecial?pThis->m_clrTaskPaneGroupCaptionSpecDark:pThis->m_clrTaskPaneGroupAreaDark,
-        bSpecial?pThis->m_clrTaskPaneGroupCaptionSpecLight:pThis->m_clrTaskPaneGroupAreaLight,TRUE,0,0);
+    CMFCVisualManagerOffice2003* pThis, CDC* pDC, CRect rect, int bSpecial) {
+    if (pThis && pDC)
+        O2003_FillRect(pDC, rect, bSpecial ? pThis->BarGradientLight() : GD_clrWindow());
 }
 // Symbol: ?CreateObject@CMFCVisualManagerOffice2003@@SAPEAVCObject@@XZ
 extern "C" CObject* MS_ABI impl__CreateObject_CMFCVisualManagerOffice2003__SAPEAVCObject__XZ() { return new CMFCVisualManagerOffice2003(); }
@@ -1232,19 +1256,16 @@ extern "C" void MS_ABI impl__OnDrawStatusBarProgress_CMFCVisualManagerOffice2003
     pThis->CMFCVisualManagerOffice2003::OnDrawStatusBarProgress(pDC, pBar, rectProgress, nProgressTotal, nProgressCurr,
                                    clrBar, clrProgressBarDest, clrProgressText, bProgressText);
 }
-extern "C" void MS_ABI impl__OnUpdateSystemColors_CMFCVisualManagerOffice2003__UEAAXXZ(CMFCVisualManagerOffice2003*);
 CMFCVisualManagerOffice2003::CMFCVisualManagerOffice2003() {
-    InstallVisualVtable(this, g_retailVft_CMFCVisualManagerOffice2003);
-    m_WinXPTheme = -1;
-    m_bShadowHighlightedImage = m_bFadeInactiveImage = FALSE;
-    m_nMenuShadowDepth = 3;
-    m_nVertMargin = m_nHorzMargin = m_nGroupVertOffset = m_nTasksHorzOffset = 8;
-    m_nGroupCaptionHeight = 18; m_nGroupCaptionHorzOffset = m_nGroupCaptionVertOffset = 3;
-    m_nTasksIconHorzOffset = 5; m_nTasksIconVertOffset = 4; m_bActiveCaptions = TRUE;
-    impl__OnUpdateSystemColors_CMFCVisualManagerOffice2003__UEAAXXZ(this);
+    m_WinXPTheme = GetStandardWindowsTheme();
+    m_clrBarGradientDark = ::GetSysColor(COLOR_3DFACE);
+    m_clrBarGradientLight = ::GetSysColor(COLOR_3DHIGHLIGHT);
+    impl__m_bDefaultWinXPColors_CMFCVisualManagerOffice2003__1HA = TRUE;
+    impl__m_bStatusBarOfficeXPLook_CMFCVisualManagerOffice2003__1HA = TRUE;
+    impl__m_bUseGlobalTheme_CMFCVisualManagerOffice2003__1HA = TRUE;
     ApplyVisualPaletteForClass(GetThisClass());
 }
-CMFCVisualManagerOffice2003::~CMFCVisualManagerOffice2003() { InstallVisualVtable(this, g_retailVft_CMFCVisualManagerOffice2003); }
+CMFCVisualManagerOffice2003::~CMFCVisualManagerOffice2003() {}
 CObject* CMFCVisualManagerOffice2003::CreateObject() { return new CMFCVisualManagerOffice2003(); }
 // CMFCVisualManagerOffice2003::DrawCustomizeButton(CDC* pDC, CRect rect,
 //         BOOL bIsHorz, AFX_BUTTON_STATE state, BOOL bIsCustomize, BOOL bIsMoreButtons)
@@ -1367,10 +1388,11 @@ extern "C" void MS_ABI impl__DrawCustomizeButton_CMFCVisualManagerOffice2003__UE
 // non-themed terminal is reproducible; that is the branch retail takes whenever
 // visual styles are off.
 // Symbol: ?GetBaseThemeColor@CMFCVisualManagerOffice2003@@UEAAKXZ
-extern "C" unsigned long MS_ABI impl__GetBaseThemeColor_CMFCVisualManagerOffice2003__UEAAKXZ(CMFCVisualManagerOffice2003* pThis) {
-    // Retail RVA 0x197340.
-    return pThis->m_bIsStandardWinXPTheme && pThis->m_hThemeWindow
-        ? ::GetThemeSysColor(pThis->m_hThemeWindow,29) : GD_clrBarFace();
+extern "C" unsigned long MS_ABI impl__GetBaseThemeColor_CMFCVisualManagerOffice2003__UEAAKXZ(
+    CMFCVisualManagerOffice2003* pThis)
+{
+    if (pThis == nullptr) return 0;
+    return GD_clrBarFace();
 }
 
 // CMFCVisualManagerOffice2003::GetPropertyGridGroupColor(CMFCPropertyGridCtrl*)
@@ -1393,26 +1415,13 @@ extern "C" unsigned long MS_ABI impl__GetPropertyGridGroupTextColor_CMFCVisualMa
     return impl__GetPropertyGridGroupTextColor_CMFCVisualManager__UEAAKPEAVCMFCPropertyGridCtrl___Z(pThis, pGrid);
 }
 
-// CMFCVisualManagerOffice2003::GetShowAllMenuItemsHeight(CDC*, const CSize&)
-// -- retail mfc140 RVA 0x191e80, complete body:
-//     CSize sz = CMenuImages::Size();   // call at 0x191e89
-//     return sz.cy + 10;                // 0x191e8e / 0x191e91
-// Neither pDC nor sizeDefault is read.  CMenuImages::Size (mfc140 RVA 0x8fbb0)
-// returns a square CSize whose edge is 9 scaled by afxGlobalData's DPI ratio:
-// it starts from 9 (0x8fbcd), takes 1.0 unless afxGlobalData[+0x2c0] is set, in
-// which case the ratio at afxGlobalData[+0x2b8], and only when that ratio is
-// not 1.0 recomputes the edge as (int)(ratio * 9.0 + 0.5) (0x8fc10..0x8fc20).
-// At the default 100% scaling the edge is therefore 9 and this returns 19.
-// OpenMFC cannot call its own CMenuImages::Size thunk here: that thunk
-// (phase4/src/featurepack/controls/CMFCReBar.cpp) is a stub that returns
-// nullptr and never writes the caller's CSize return buffer, so the result
-// would be uninitialised stack.
+extern "C" CSize* impl__Size_CMenuImages__SA_AVCSize__XZ(CSize*);
 // Symbol: ?GetShowAllMenuItemsHeight@CMFCVisualManagerOffice2003@@UEAAHPEAVCDC@@AEBVCSize@@@Z
 extern "C" int MS_ABI impl__GetShowAllMenuItemsHeight_CMFCVisualManagerOffice2003__UEAAHPEAVCDC__AEBVCSize___Z(
-    CMFCVisualManagerOffice2003* /*pThis*/, CDC* /*pDC*/, const CSize& /*sizeDefault*/)
-{
-    const int nMenuImageEdge = 9;   // CMenuImages::Size().cy at 100% scaling
-    return nMenuImageEdge + 10;
+    CMFCVisualManagerOffice2003* pThis, CDC* pDC, const CSize& sizeDefault) {
+    CSize size{};
+    impl__Size_CMenuImages__SA_AVCSize__XZ(&size);
+    return size.cy + 10;
 }
 
 // CMFCVisualManagerOffice2003::GetSmartDockingBaseGuideColors(COLORREF&, COLORREF&)
@@ -1606,9 +1615,10 @@ extern "C" int MS_ABI impl__GetToolTipInfo_CMFCVisualManagerOffice2003__UEAAHAEA
 // OpenMFC (see the file header), so only the NULL-theme terminal is
 // reproducible -- the branch retail takes with visual styles off.
 // Symbol: ?GetWindowColor@CMFCVisualManagerOffice2003@@MEBAKXZ
-extern "C" unsigned long MS_ABI impl__GetWindowColor_CMFCVisualManagerOffice2003__MEBAKXZ(const CMFCVisualManagerOffice2003* pThis) {
-    // Retail RVA 0x196e50.
-    return pThis->m_hThemeWindow ? ::GetThemeSysColor(pThis->m_hThemeWindow,COLOR_WINDOW) : ::GetSysColor(COLOR_WINDOW);
+extern "C" unsigned long MS_ABI impl__GetWindowColor_CMFCVisualManagerOffice2003__MEBAKXZ(
+    const CMFCVisualManagerOffice2003* /*pThis*/)
+{
+    return GD_clrWindow();
 }
 
 // CMFCVisualManagerOffice2003::IsToolbarRoundShape(CMFCToolBar* pToolBar)
@@ -1816,9 +1826,13 @@ extern "C" int MS_ABI impl__OnDrawBrowseButton_CMFCVisualManagerOffice2003__UEAA
         O2003_Draw3dRect(pDC, rect, GD_clrBarHilite(), GD_clrBarHilite());
         return TRUE;
     }
-    CBrush* brush=nBrushId==0x1b0?&pThis->m_brHighlightDn:&pThis->m_brHighlight;
-    reinterpret_cast<void (MS_ABI*)(void*,CDC*,CRect,CBrush*,CMFCToolBarButton*)>(
-        (*reinterpret_cast<void***>(pThis))[199])(pThis,pDC,rect,brush,nullptr);
+    // The OfficeXP fallback inside O2003_FillHighlightedArea takes a CBrush*;
+    // a raw ::CreateSolidBrush handle is passed through a CBrush-shaped local
+    // (vptr + m_hObject, the layout include/openmfc/afxwin.h declares) so that
+    // no CGdiObject method is invoked from this unit.
+    struct { const void* vptr; HGDIOBJ h; } brushShape = { nullptr, ::CreateSolidBrush(clrBrush) };
+    O2003_FillHighlightedArea(pThis, pDC, rect, reinterpret_cast<CBrush*>(&brushShape), nBrushId, nullptr);
+    if (brushShape.h != nullptr) ::DeleteObject(brushShape.h);
     O2003_Draw3dRect(pDC, rectFrame, t.c21c, t.c21c);
     return TRUE;
 }
@@ -1922,7 +1936,7 @@ extern "C" void MS_ABI impl__OnDrawComboBorder_CMFCVisualManagerOffice2003__UEAA
     }
     if (!bIsHighlighted && !bIsDropped && !bDisabled) return;
     rect.InflateRect(-1, -1);
-    const COLORREF clr = bDisabled ? GD_clrBtnShadow() : O2003_XP(pThis).c138;
+    const COLORREF clr = bDisabled ? GD_clrBtnShadow() : O2003_XP().c138;
     O2003_Draw3dRect(pDC, rect, clr, clr);
 }
 
@@ -1974,9 +1988,11 @@ extern "C" void MS_ABI impl__OnDrawComboDropButton_CMFCVisualManagerOffice2003__
                 O2003_Draw3dRect(pDC, rect, clrWindow, clrWindow);
             }
         } else {
-            CBrush* brush=bIsDropped?&pThis->m_brHighlightDn:&pThis->m_brHighlight;
-            reinterpret_cast<void (MS_ABI*)(void*,CDC*,CRect,CBrush*,CMFCToolBarButton*)>(
-                (*reinterpret_cast<void***>(pThis))[199])(pThis,pDC,rect,brush,nullptr);
+            const unsigned nBrushId = bIsDropped ? 0x1b0u : 0x1a0u;
+            struct { const void* vptr; HGDIOBJ h; } brushShape =
+                { nullptr, ::CreateSolidBrush(bIsDropped ? t.xp.c11c : t.xp.c118) };
+            O2003_FillHighlightedArea(pThis, pDC, rect, reinterpret_cast<CBrush*>(&brushShape), nBrushId, nullptr);
+            if (brushShape.h != nullptr) ::DeleteObject(brushShape.h);
             const COLORREF clrBorder = t.xp.c138;
             if (impl__m_bIsDrawOnGlass_CMFCToolBarImages__2HA) {
                 struct { const void* vptr; CDC* pDC; } dm = { nullptr, pDC };
@@ -2024,18 +2040,29 @@ extern "C" void MS_ABI impl__OnDrawHeaderCtrlBorder_CMFCVisualManagerOffice2003_
         pThis, pCtrl, pDC, rect, bIsPressed, bIsHighlighted);
 }
 
-// Retail RVA 0x193df0; uses the in-object retail state and virtual slots.
+// CMFCVisualManagerOffice2003::OnDrawMenuBorder(CDC* pDC, CMFCPopupMenu* pMenu, CRect rect)
+// -- retail mfc140 RVA 0x1923f0, complete body:
+//     saved = this->[+0x200];                                                 // 0x1923fb
+//     if (pMenu->[+0x228] && pMenu->[+0x228]->IsKindOf(CMFCCustomizeButton))  // 0x192405..0x192428 (descriptor 0x1803aa148)
+//         this->[+0x200] = 0;                                                 // 0x19242a
+//     CMFCVisualManagerOfficeXP::OnDrawMenuBorder(pDC, pMenu, rect);          // 0x19244b (0x1ace60)
+//     this->[+0x200] = saved;                                                 // 0x192450
+// +0x200 is the first member past CMFCVisualManagerOfficeXP's +0x1f0 CPen and
+// is only read by the OfficeXP body being called (its m_bDrawMenuBorder-style
+// gate).  DEVIATION: the save/clear/restore is not reproduced because OpenMFC's
+// object has no storage at +0x200 (CMFCVisualManager plus 64 bytes of
+// padding), so there is nothing to clear and the OfficeXP body cannot observe
+// it.  pMenu->[+0x228] itself IS readable -- it is PopupMenu::m_pParentButton
+// in phase4/src/detail/CMFCPopupMenuSupport.h, and CMFCPopupMenu.cpp reads it
+// the same way -- but with no +0x200 to clear, reading it here would change
+// nothing, so the IsKindOf probe is omitted too.  Only the OfficeXP call is
+// made, with the same arguments retail passes.
 // Symbol: ?OnDrawMenuBorder@CMFCVisualManagerOffice2003@@UEAAXPEAVCDC@@PEAVCMFCPopupMenu@@VCRect@@@Z
 extern "C" void MS_ABI impl__OnDrawMenuBorder_CMFCVisualManagerOffice2003__UEAAXPEAVCDC__PEAVCMFCPopupMenu__VCRect___Z(
     CMFCVisualManagerOffice2003* pThis, CDC* pDC, CMFCPopupMenu* pMenu, CRect rect)
 {
     if (pThis == nullptr) return;
-    const BOOL connect=pThis->m_bConnectMenuToParent;
-    auto* parent=pMenu?*reinterpret_cast<CObject**>(reinterpret_cast<char*>(pMenu)+0x228):nullptr;
-    if (parent && O2003_IsKindOf(parent,impl__GetThisClass_CMFCCustomizeButton__SAPEAUCRuntimeClass__XZ()))
-        pThis->m_bConnectMenuToParent=FALSE;
     impl__OnDrawMenuBorder_CMFCVisualManagerOfficeXP__MEAAXPEAVCDC__PEAVCMFCPopupMenu__VCRect___Z(pThis, pDC, pMenu, rect);
-    pThis->m_bConnectMenuToParent=connect;
 }
 
 // CMFCVisualManagerOffice2003::OnDrawOutlookBarSplitter(CDC* pDC, CRect rectSplitter)
@@ -2140,7 +2167,7 @@ extern "C" void MS_ABI impl__OnDrawPopupWindowBorder_CMFCVisualManagerOffice2003
     CMFCVisualManagerOffice2003* pThis, CDC* pDC, CRect rect)
 {
     if (pThis == nullptr || pDC == nullptr) return;
-    const COLORREF clr = O2003_XP(pThis).c138;
+    const COLORREF clr = O2003_XP().c138;
     O2003_Draw3dRect(pDC, rect, clr, clr);
 }
 
@@ -2189,27 +2216,9 @@ extern "C" unsigned long MS_ABI impl__OnDrawPopupWindowCaption_CMFCVisualManager
 
 // Symbol: ?OnDrawRibbonButtonsGroup@CMFCVisualManagerOffice2003@@UEAAKPEAVCDC@@PEAVCMFCRibbonButtonsGroup@@VCRect@@@Z
 extern "C" unsigned long MS_ABI impl__OnDrawRibbonButtonsGroup_CMFCVisualManagerOffice2003__UEAAKPEAVCDC__PEAVCMFCRibbonButtonsGroup__VCRect___Z(
-    CMFCVisualManagerOffice2003* pThis, CDC* pDC, CMFCRibbonButtonsGroup* pGroup, CRect rect)
-{
-    // Retail 0x197fc0.
-    if (pGroup && O2003_IsKindOf(pGroup,impl__GetThisClass_CMFCRibbonQuickAccessToolBar__SAPEAUCRuntimeClass__XZ())) return static_cast<COLORREF>(-1);
-    if (static_cast<int>(pGroup->m_arButtons.GetSize())==0) return static_cast<COLORREF>(-1);
-    if (pGroup->m_arButtons.GetSize()<0) impl__AfxThrowInvalidArgException__YAXXZ();
-    if (pGroup->m_arButtons[0]->m_bShowGroupBorder) {
-        CPen pen;
-        // CPen constructor, retail 0x2a3f90: attach and throw on failure.
-        if (!impl__Attach_CGdiObject__QEAAHPEAX_Z(&pen,::CreatePen(PS_SOLID,1,pThis->m_clrToolBarGradientDark)))
-            impl__AfxThrowResourceException__YAXXZ();
-        auto* oldPen=impl__SelectObject_CDC__QEAAPEAVCGdiObject__PEAV2__Z(pDC,&pen);
-        if (!oldPen) impl__AfxThrowInvalidArgException__YAXXZ();
-        auto* oldBrush=RetailControlCall<CGdiObject*>(pDC,11,NULL_BRUSH);
-        if (!oldBrush) impl__AfxThrowInvalidArgException__YAXXZ();
-        ::InflateRect(reinterpret_cast<RECT*>(&rect),-1,-1);
-        ::RoundRect(pDC->m_hDC,rect.left,rect.top,rect.right,rect.bottom,2,2);
-        impl__SelectObject_CDC__QEAAPEAVCGdiObject__PEAV2__Z(pDC,oldPen);
-        impl__SelectObject_CDC__QEAAPEAVCGdiObject__PEAV2__Z(pDC,oldBrush);
-    }
-    return static_cast<COLORREF>(-1);
+    CMFCVisualManagerOffice2003* pThis, CDC* pDC, CMFCRibbonButtonsGroup* pGroup, CRect rectGroup) {
+    using namespace openmfc::detail::visual;
+    return DrawRibbon(pDC, pGroup, RibbonPart::Group, &rectGroup);
 }
 
 // CMFCVisualManagerOffice2003::OnDrawRibbonCategoryCaption(CDC* pDC,
@@ -2338,7 +2347,7 @@ extern "C" void MS_ABI impl__OnHighlightQuickCustomizeMenuButton_CMFCVisualManag
     CMFCVisualManagerOffice2003* pThis, CDC* pDC, CMFCToolBarMenuButton* /*pButton*/, CRect rect)
 {
     if (pThis == nullptr || pDC == nullptr) return;
-    const O2003_XPColors xp = O2003_XP(pThis);
+    const O2003_XPColors xp = O2003_XP();
     if (!GD_IsBlackHighContrast() && !GD_IsWhiteHighContrast()) {
         O2003_FillRect(pDC, rect, O2003_Theme(pThis).c220);
     } else {
@@ -2386,129 +2395,34 @@ extern "C" void MS_ABI impl__OnHighlightRarelyUsedMenuItems_CMFCVisualManagerOff
     impl__OnHighlightRarelyUsedMenuItems_CMFCVisualManagerOfficeXP__MEAAXPEAVCDC__VCRect___Z(pThis, pDC, rect);
 }
 
-// Retail RVA 0x192530; uses the in-object retail state and virtual slots.
+// CMFCVisualManagerOffice2003::OnUpdateSystemColors() -- retail mfc140 RVA
+// 0x190b30 (0xf50 bytes).  Its control flow is:
+//     CMFCBaseVisualManager::UpdateSystemColors();                 // 0x190b51 (0x18da80)
+//     style = GetStandardWindowsTheme() (vftable +0x60), forced to -1 by the
+//       m_bUseGlobalTheme == 0 probe and to 0 by m_bDefaultWinXPColors == 0;   // 0x190b59..0x190bc9
+//     this->[+0x210] = style; this->[+0x2e8] = (unsigned)(style - 1) <= 2;    // 0x190bae / 0x190be0
+//     ModifyGlobalColors() (vftable +0x658);                       // 0x190bf0
+//     CMFCVisualManagerOfficeXP::OnUpdateSystemColors();           // 0x190bf9 (0x1ac0e0)
+//     ... the palette stores at +0x214..+0x294 and the CBrush/CPen members,
+//         which O2003_Theme() above transcribes ...                // 0x190bfe..0x191a58
+// OpenMFC's object has no storage for any of those members, so the palette is
+// recomputed by O2003_Theme() on every read instead of being cached here; this
+// body performs the three calls retail makes around the stores.  None of the
+// three does anything observable in this tree today (CMFCBaseVisualManager::
+// UpdateSystemColors has no HTHEME storage to fill, the OfficeXP body is empty
+// because that class recomputes its palette on demand too, and
+// ModifyGlobalColors is gated off), and ModifyGlobalColors is called directly
+// rather than through a vftable that OpenMFC's object does not have (see the
+// O2003_FillHighlightedArea comment).
 // Symbol: ?OnUpdateSystemColors@CMFCVisualManagerOffice2003@@UEAAXXZ
-extern "C" void MS_ABI impl__OnUpdateSystemColors_CMFCVisualManagerOffice2003__UEAAXXZ(CMFCVisualManagerOffice2003* p)
+extern "C" void MS_ABI impl__OnUpdateSystemColors_CMFCVisualManagerOffice2003__UEAAXXZ(
+    CMFCVisualManagerOffice2003* pThis)
 {
-    // Retail 0x192530..0x19345e. Standard-theme and ExplorerBar colors are
-    // queried independently; fallback colors are used only on their own edges.
-    impl__UpdateSystemColors_CMFCBaseVisualManager__IEAAXXZ(p);
-    O2003_UpdateThemeState(p);
-    reinterpret_cast<void (MS_ABI*)(void*)>((*reinterpret_cast<void***>(p))[203])(p);
-    impl__OnUpdateSystemColors_CMFCVisualManagerOfficeXP__MEAAXXZ(p);
-    auto brush=[](CBrush& object,COLORREF color) { object.DeleteObject(); object.Attach(::CreateSolidBrush(color)); };
-    auto pen=[](CPen& object,COLORREF color) { object.DeleteObject(); object.Attach(::CreatePen(PS_SOLID,1,color)); };
-    if (!Office2003_RichColorDesktop()) {
-        p->m_clrTaskPaneGradientDark=GD_clrWindow(); p->m_clrTaskPaneGradientLight=GD_clrWindow();
-        p->m_clrTaskPaneGroupCaptionDark=GD_clrBarFace(); p->m_clrTaskPaneGroupCaptionLight=GD_clrBarFace();
-        p->m_clrTaskPaneGroupCaptionSpecDark=GD_clrBarFace(); p->m_clrTaskPaneGroupCaptionSpecLight=GD_clrBarFace();
-        p->m_clrTaskPaneGroupAreaLight=GD_clrWindow(); p->m_clrTaskPaneGroupAreaDark=GD_clrWindow();
-        p->m_clrTaskPaneGroupAreaSpecLight=GD_clrWindow(); p->m_clrTaskPaneGroupAreaSpecDark=GD_clrWindow();
-        p->m_clrTaskPaneGroupBorder=GD_clrBtnShadow();
-        p->m_clrToolBarGradientLight=p->m_clrBarGradientLight=GD_clrBarLight();
-        pen(p->m_penTaskPaneGroupBorder,p->m_clrTaskPaneGroupBorder);
-        p->m_clrToolbarDisabled=GD_clrBtnHilite();
-        return;
-    }
-    const COLORREF base=reinterpret_cast<COLORREF (MS_ABI*)(void*)>((*reinterpret_cast<void***>(p))[200])(p);
-    auto sys=[&](int index) { return p->m_hThemeWindow?::GetThemeSysColor(p->m_hThemeWindow,index) : ::GetSysColor(index); };
-    const int style=p->m_WinXPTheme;
-    if (style==2) {
-        p->m_clrToolBarGradientDark=DM_PixelAlpha(base,120);
-        p->m_clrBarGradientDark=DM_SmartMixColors(base,sys(COLOR_BTNFACE),0.87,1,3);
-        p->m_clrToolBarGradientLight=DM_SmartMixColors(base,sys(COLOR_WINDOW),1.0,2,1);
-        p->m_clrBarGradientLight=DM_SmartMixColors(base,sys(COLOR_WINDOW),1.03,1,1);
-    } else if (style==3) {
-        p->m_clrToolBarGradientDark=DM_SmartMixColors(base,sys(COLOR_BTNFACE),0.75,2,1);
-        p->m_clrBarGradientDark=DM_PixelAlpha(base,120);
-        p->m_clrToolBarGradientLight=DM_SmartMixColors(base,sys(COLOR_BTNHIGHLIGHT),0.98,1,1);
-        p->m_clrBarGradientLight=DM_SmartMixColors(base,sys(COLOR_WINDOW),1.03,1,1);
-    } else {
-        p->m_clrToolBarGradientDark=DM_SmartMixColors(base,sys(COLOR_BTNFACE),0.93,2,1);
-        p->m_clrBarGradientDark=DM_SmartMixColors(base,sys(COLOR_3DLIGHT),0.99,2,1);
-        p->m_clrBarGradientLight=DM_SmartMixColors(base,sys(COLOR_WINDOW),style==1?1.03:1.0,1,style==1?1:4);
-        p->m_clrToolBarGradientLight=p->m_clrBarGradientLight;
-    }
-    p->m_clrToolBarGradientVertLight=p->m_clrToolBarGradientLight;
-    p->m_clrToolBarGradientVertDark=DM_PixelAlpha(p->m_clrToolBarGradientDark,98);
-    COLORREF separator;
-    if (p->m_bIsStandardWinXPTheme) {
-        COLORREF normal=0,checked=0,edge=0;
-        if (style==1) { normal=checked=0x58c4fa; edge=0x3d5de4; }
-        else {
-            ::GetThemeColor(p->m_hThemeButton,1,0,3823,&normal);
-            ::GetThemeColor(p->m_hThemeButton,2,0,3823,&checked);
-            ::GetThemeColor(p->m_hThemeWindow,18,0,3821,&edge);
-        }
-        p->m_clrHighlightMenuItem=DM_SmartMixColors(normal,checked,1.3,1,1);
-        p->m_clrHighlightGradientLight=DM_SmartMixColors(normal,edge,1.55,2,1);
-        p->m_clrHighlightGradientDark=DM_SmartMixColors(normal,checked,1.03,2,1);
-        p->m_clrHighlightDnGradientLight=DM_SmartMixColors(normal,edge,1.03,1,2);
-        p->m_brFloatToolBarBorder.DeleteObject();
-        COLORREF caption=0;
-        ::GetThemeColor(p->m_hThemeButton,2,0,3822,&caption);
-        p->m_brFloatToolBarBorder.Attach(::CreateSolidBrush(DM_SmartMixColors(caption,base,0.84,1,4)));
-        if (style==1 || style==3) {
-            p->m_clrCustomizeButtonGradientDark=0x8e3907;
-            p->m_clrCustomizeButtonGradientLight=DM_SmartMixColors(0x8e3907,base,style==1?1.61:1.0,3,1);
-            ::GetThemeColor(p->m_hThemeButton,1,5,3823,&caption);
-        } else {
-            p->m_clrCustomizeButtonGradientDark=DM_SmartMixColors(caption,base,0.63,1,3);
-            ::GetThemeColor(p->m_hThemeButton,1,5,3823,&caption);
-            p->m_clrCustomizeButtonGradientLight=DM_SmartMixColors(caption,base,1.2,1,3);
-        }
-        O2003_GlobalColor(0x6c)=p->m_clrCustomizeButtonGradientDark;
-        if (style!=3) O2003_GlobalColor(0x64)=DM_SmartMixColors(caption,base,1.4,1,3);
-        p->m_clrToolBarBottomLine=DM_PixelAlpha(p->m_clrToolBarGradientDark,style==3?80:50);
-        p->m_colorToolBarCornerTop=DM_PixelAlpha(p->m_clrToolBarGradientLight,92);
-        p->m_colorToolBarCornerBottom=DM_PixelAlpha(p->m_clrToolBarGradientDark,97);
-        p->m_clrGripper=DM_PixelAlpha(p->m_clrToolBarGradientVertDark,40);
-        p->m_clrMenuItemBorder=p->m_clrGripper;
-        separator=DM_PixelAlpha(p->m_clrToolBarGradientVertDark,81);
-        p->m_clrMenuBorder=DM_PixelAlpha(base,80);
-        p->m_clrCaptionBarGradientDark=p->m_clrCustomizeButtonGradientDark;
-        p->m_clrCaptionBarGradientLight=p->m_clrCustomizeButtonGradientLight;
-        p->m_clrMenuLight=impl__PixelAlpha_CDrawingManager__SAKKNNN_Z(GD_clrWindow(),0.96,0.96,0.96);
-        brush(p->m_brMenuLight,p->m_clrMenuLight);
-    } else {
-        p->m_clrHighlightGradientLight=p->m_clrHighlight;
-        p->m_clrHighlightGradientDark=p->m_clrHighlightDn;
-        p->m_clrHighlightMenuItem=(COLORREF)-1;
-        p->m_clrHighlightDnGradientLight=DM_PixelAlpha(p->m_clrHighlight,120);
-        p->m_clrCustomizeButtonGradientDark=GD_clrBarShadow();
-        p->m_clrCustomizeButtonGradientLight=DM_SmartMixColors(p->m_clrCustomizeButtonGradientDark,GD_clrBarFace(),1.0,1,1);
-        p->m_clrToolBarBottomLine=DM_PixelAlpha(p->m_clrToolBarGradientDark,75);
-        p->m_colorToolBarCornerTop=GD_clrBarLight(); p->m_colorToolBarCornerBottom=p->m_clrToolBarGradientDark;
-        p->m_clrGripper=GD_clrBarShadow(); p->m_clrCaptionBarGradientLight=GD_clrBarShadow();
-        p->m_clrCaptionBarGradientDark=GD_clrBarDkShadow(); separator=GD_clrBarShadow();
-    }
-    p->m_clrHighlightDnGradientDark=p->m_clrHighlightCheckedGradientLight=p->m_clrHighlightGradientDark;
-    p->m_clrHighlightCheckedGradientDark=DM_PixelAlpha(p->m_clrHighlightDnGradientLight,120);
-    brush(p->m_brTabBack,p->m_clrToolBarGradientLight);
-    pen(p->m_penSeparatorLight,GD_clrBarHilite());
-    brush(p->m_brTearOffCaption,GD_clrBarFace()); brush(p->m_brFace,p->m_clrToolBarGradientLight);
-    pen(p->m_penSeparator,separator); p->m_clrMenuShadowBase=GD_clrBarFace();
-    p->m_clrToolbarDisabled=DM_SmartMixColors(p->m_clrToolBarGradientDark,p->m_clrToolBarGradientLight,0.92,1,1);
-    pen(p->m_penBottomLine,p->m_clrToolBarBottomLine);
-    if (p->m_bIsStandardWinXPTheme && p->m_hThemeExplorerBar) {
-        auto get=[&](int part,int property,COLORREF& value) { ::GetThemeColor(p->m_hThemeExplorerBar,part,0,property,&value); };
-        get(0,3810,p->m_clrTaskPaneGradientLight); get(0,3811,p->m_clrTaskPaneGradientDark);
-        get(5,3802,p->m_clrTaskPaneGroupCaptionDark); get(12,3802,p->m_clrTaskPaneGroupCaptionSpecDark);
-        p->m_clrTaskPaneGroupCaptionSpecLight=p->m_clrTaskPaneGroupCaptionDark;
-        get(5,3802,p->m_clrTaskPaneGroupAreaLight); p->m_clrTaskPaneGroupAreaDark=p->m_clrTaskPaneGroupAreaLight;
-        get(9,3821,p->m_clrTaskPaneGroupAreaSpecLight); p->m_clrTaskPaneGroupAreaSpecDark=p->m_clrTaskPaneGroupAreaSpecLight;
-        get(5,3801,p->m_clrTaskPaneGroupBorder); p->m_clrTaskPaneGroupCaptionLight=p->m_clrTaskPaneGroupBorder;
-    } else {
-        p->m_clrTaskPaneGradientDark=p->m_clrBarGradientDark;
-        p->m_clrTaskPaneGradientLight=p->m_clrToolBarGradientLight;
-        p->m_clrTaskPaneGroupCaptionDark=p->m_clrBarGradientDark;
-        p->m_clrTaskPaneGroupCaptionLight=p->m_clrToolBarGradientLight;
-        p->m_clrTaskPaneGroupCaptionSpecDark=DM_SmartMixColors(p->m_clrCustomizeButtonGradientDark,DM_PixelAlpha(GD_clrBarShadow(),125),1.0,1,1);
-        p->m_clrTaskPaneGroupCaptionSpecLight=p->m_clrCustomizeButtonGradientLight;
-        p->m_clrTaskPaneGroupAreaLight=p->m_clrTaskPaneGroupAreaDark=p->m_clrToolBarGradientLight;
-        p->m_clrTaskPaneGroupAreaSpecLight=p->m_clrTaskPaneGroupAreaSpecDark=p->m_clrTaskPaneGroupBorder=p->m_clrToolBarGradientLight;
-    }
-    pen(p->m_penTaskPaneGroupBorder,p->m_clrTaskPaneGroupBorder);
+    if (pThis == nullptr) return;
+    impl__UpdateSystemColors_CMFCBaseVisualManager__IEAAXXZ(pThis);
+    impl__ModifyGlobalColors_CMFCVisualManagerOffice2003__MEAAXXZ(pThis);
+    impl__OnUpdateSystemColors_CMFCVisualManagerOfficeXP__MEAAXXZ(pThis);
+    // Palette: recomputed on demand by O2003_Theme(); nothing to store.
 }
 
 // CMFCVisualManagerOffice2003::SetDefaultWinXPColors(BOOL b) -- retail mfc140
@@ -2525,13 +2439,22 @@ extern "C" void MS_ABI impl__OnUpdateSystemColors_CMFCVisualManagerOffice2003__U
 // same slot 14, which the Office2003 vftable at 0x18031a5c0 shows is
 // OnUpdateSystemColors.  The redundant second GetInstance call is retail's.
 //
+// DEVIATIONS, both forced by what OpenMFC exports:
+//  * GetInstance is not an entry point of this DLL (retail's is the internal
+//    helper at 0x97f4, not an export), so there is no impl__ thunk to reach it
+//    through from here.  The exported CMFCVisualManager::m_pVisManager static
+//    is read instead, which means the manager singleton is NOT created here if
+//    it does not exist yet -- retail's GetInstance would create it.
+//  * OnUpdateSystemColors is dispatched virtually in retail; OpenMFC has no
+//    vtable to dispatch through, so the CMFCVisualManager thunk is called
+//    directly and a derived manager's override is not reached.
 // Symbol: ?SetDefaultWinXPColors@CMFCVisualManagerOffice2003@@SAXH@Z
 extern "C" void MS_ABI impl__SetDefaultWinXPColors_CMFCVisualManagerOffice2003__SAXH_Z(int bDefaultWinXPColors)
 {
     impl__m_bDefaultWinXPColors_CMFCVisualManagerOffice2003__1HA = bDefaultWinXPColors;
-    CMFCVisualManager* manager=CMFCVisualManager::GetInstance();
-    reinterpret_cast<void (MS_ABI*)(void*)>((*reinterpret_cast<void***>(manager))[14])(manager);
-    CMFCVisualManager::GetInstance();
+    if (impl__m_pVisManager_CMFCVisualManager__1PEAV1_EA != nullptr) {
+        impl__OnUpdateSystemColors_CMFCVisualManager__UEAAXXZ();
+    }
     impl__RedrawAll_CMFCVisualManager__SAXXZ();
 }
 
@@ -2541,11 +2464,13 @@ extern "C" void MS_ABI impl__SetDefaultWinXPColors_CMFCVisualManagerOffice2003__
 //     CMFCVisualManager::GetInstance();             // 0x193a4a
 //     CMFCVisualManager::RedrawAll();               // tail jmp 0x193a53
 // Note this one does NOT call OnUpdateSystemColors, unlike its two siblings.
+// The GetInstance call is dropped here for the reason given on
+// SetDefaultWinXPColors above; its only effect in retail is to create the
+// manager singleton on first use.
 // Symbol: ?SetStatusBarOfficeXPLook@CMFCVisualManagerOffice2003@@SAXH@Z
 extern "C" void MS_ABI impl__SetStatusBarOfficeXPLook_CMFCVisualManagerOffice2003__SAXH_Z(int bStatusBarOfficeXPLook)
 {
     impl__m_bStatusBarOfficeXPLook_CMFCVisualManagerOffice2003__1HA = bStatusBarOfficeXPLook;
-    CMFCVisualManager::GetInstance();
     impl__RedrawAll_CMFCVisualManager__SAXXZ();
 }
 
@@ -2556,15 +2481,13 @@ extern "C" void MS_ABI impl__SetStatusBarOfficeXPLook_CMFCVisualManagerOffice200
 //     CMFCVisualManager::GetInstance()->OnUpdateSystemColors();  // 0x193a1a..0x193a2c
 //     CMFCVisualManager::GetInstance();                          // 0x193a32
 //     CMFCVisualManager::RedrawAll();                            // tail jmp 0x193a3b
+// Same two deviations as SetDefaultWinXPColors above.
 // Symbol: ?SetUseGlobalTheme@CMFCVisualManagerOffice2003@@SAXH@Z
 extern "C" void MS_ABI impl__SetUseGlobalTheme_CMFCVisualManagerOffice2003__SAXH_Z(int bUseGlobalTheme)
 {
     impl__m_bUseGlobalTheme_CMFCVisualManagerOffice2003__1HA = bUseGlobalTheme;
-    CMFCVisualManager* manager=CMFCVisualManager::GetInstance();
-    reinterpret_cast<void (MS_ABI*)(void*)>((*reinterpret_cast<void***>(manager))[14])(manager);
-    CMFCVisualManager::GetInstance();
+    if (impl__m_pVisManager_CMFCVisualManager__1PEAV1_EA != nullptr) {
+        impl__OnUpdateSystemColors_CMFCVisualManager__UEAAXXZ();
+    }
     impl__RedrawAll_CMFCVisualManager__SAXXZ();
 }
-
-// Retail inline getter at 0x1906d0; this port computes the same palette on demand.
-extern "C" COLORREF OpenMFCOffice2003HighlightMenuColor(void* pThis) { return O2003_Theme(static_cast<CMFCVisualManagerOffice2003*>(pThis)).c244; }

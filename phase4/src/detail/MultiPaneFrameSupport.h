@@ -36,6 +36,7 @@ public:
 };
 
 namespace openmfc::detail {
+int MiniFramePaneCount(void* frame);
 void FinishTabInsertion(CBaseTabbedPane& group, CWnd& pane, HWND previous);
 void ReplaceFloatingPaneRegistration(CPaneFrameWnd& frame, CBasePane& oldPane, CBasePane& newPane);
 CDockablePane* MergeContainerTabs(CDockablePane& target, void* sourceManager);

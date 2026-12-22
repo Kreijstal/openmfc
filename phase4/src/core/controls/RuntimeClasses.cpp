@@ -137,7 +137,7 @@ CC_DESC(CNetAddressCtrl, CEdit,    232);
 // the real MSVC sizeof harvested with cl.exe /d1reportSingleClassLayout:
 //   CMonthCalCtrl 232, CReBarCtrl 232, CStatusBarCtrl 232, CToolBarCtrl 232,
 //   CRichEditCtrl 232 (all CWnd), CSplitButton 248 (CButton),
-//   CTabView 15976 (CView).
+//   CTabView 15880 (CView).
 // GetRuntimeClass returns the static descriptor directly (never
 // pThis->GetRuntimeClass(), which would recurse through this very export in a
 // drop-in client).
@@ -164,8 +164,6 @@ CC2_DESC(CStatusBarCtrl, CWnd,    232);
 CC2_DESC(CToolBarCtrl,   CWnd,    232);
 CC2_DESC(CRichEditCtrl,  CWnd,    232);
 CC2_DESC(CSplitButton,   CButton, 248);
-// The dynamic CTabView descriptor is defined in core/view/RuntimeClasses.cpp.
-extern CRuntimeClass classCTabView;
 #undef CC2_DESC
 
 
@@ -228,9 +226,6 @@ extern CRuntimeClass classCTabView;
 
 VDC_DESC(CDateTimeCtrl,       CWnd,        232);
 VDC_DESC(CBitmapButton,       CButton,     296);
-VDC_DESC(CCtrlView,           CView,       264);
-VDC_DESC(CCommonDialog,       CDialog,     304);
-VDC_DESC(CFolderPickerDialog, CFileDialog, 1424);
 #undef VDC_DESC
 
 

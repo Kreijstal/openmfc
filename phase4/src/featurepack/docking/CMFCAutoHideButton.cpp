@@ -76,7 +76,7 @@ void CMFCAutoHideButton::ReplacePane(CDockablePane* pane) {
         std::lock_guard<std::mutex> lock(openmfc::docking_state::PaneCoreStateMutex());
         const auto& states = openmfc::docking_state::PaneCoreStates();
         const auto found = states.find(m_pAutoHideWindow);
-        ownsPrevious = m_pAutoHideWindow->m_pAutoHideButton == this;
+        ownsPrevious = found != states.end() && found->second.autoHideButton == this;
     }
     if (ownsPrevious)
         impl__SetAutoHideParents_CDockablePane__QEAAXPEAVCMFCAutoHideBar__PEAVCMFCAutoHideButton___Z(

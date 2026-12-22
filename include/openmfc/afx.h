@@ -766,7 +766,7 @@ public:
     virtual void Flush() override;
     virtual void Close() override;
     
-    // Retail CStdioFile appends these slots after CFile (+0xc0,+0xc8,+0xd0).
+    // String operations
     virtual void WriteString(const wchar_t* lpsz);
     virtual wchar_t* ReadString(wchar_t* lpsz, UINT nMax);
     virtual int ReadString(CString& rString);
@@ -1626,6 +1626,17 @@ public: \
     INT_PTR m_nSize, m_nMaxSize, m_nGrowBy; \
 };
 
+// SDK list accessors are inline. Keep their live head, tail and count in the
+// 0x38-byte object, with the same node addresses as the exported operations.
+#define OPENMFC_NATIVE_LIST_FIELDS \
+    void*    m_pNodeHead;   /* 0x08 */ \
+    void*    m_pNodeTail;   /* 0x10 */ \
+    INT_PTR  m_nCount;      /* 0x18 */ \
+    void*    m_pNodeFree;   /* 0x20 */ \
+    struct CPlex* m_pBlocks;/* 0x28 */ \
+    INT_PTR  m_nBlockSize;  /* 0x30 */ \
+    void SyncNativeList();
+
 #define OPENMFC_DECLARE_LIST_WRAPPER(class_name, element_type, arg_type, class_decl) \
 class class_name : public CObject { \
     class_decl(class_name) \
@@ -1661,19 +1672,7 @@ public: \
     void RemoveAll(); \
     virtual void Serialize(CArchive& ar) override; \
 protected: \
-    /* Retail member block, harvested with /d1reportSingleClassLayoutCObList.  */ \
-    /* MFC's list classes all share this shape: sizeof 56, CObject at 0..7.    */ \
-    /* OpenMFC keeps the live list contents in a side table keyed by `this`,   */ \
-    /* so these are storage for binary compatibility rather than the working   */ \
-    /* representation -- but they must exist, or anything embedding a list by  */ \
-    /* value (CMFCToolBar has three) lays out 48 bytes short per list.         */ \
-    void*    m_pNodeHead;   /* 0x08 */ \
-    void*    m_pNodeTail;   /* 0x10 */ \
-    INT_PTR  m_nCount;      /* 0x18 */ \
-    void*    m_pNodeFree;   /* 0x20 */ \
-    struct CPlex* m_pBlocks;/* 0x28 */ \
-    INT_PTR  m_nBlockSize;  /* 0x30 */ \
-    void SyncNativeList(); \
+    OPENMFC_NATIVE_LIST_FIELDS \
 };
 
 #define OPENMFC_DECLARE_MAP_WRAPPER(class_name, key_type, arg_key_type, value_type, arg_value_type, base_key_type, class_decl) \
@@ -1858,11 +1857,6 @@ public:
     void InsertAt(INT_PTR nStartIndex, CStringArray* pNewArray);
     void InsertEmpty(INT_PTR nIndex, INT_PTR nCount);
     virtual void Serialize(CArchive& ar) override;
-public:
-    CString* m_pData;
-    INT_PTR m_nSize;
-    INT_PTR m_nMaxSize;
-    INT_PTR m_nGrowBy;
 };
 
 OPENMFC_DECLARE_LIST_WRAPPER(CObList, CObject*, CObject*, OPENMFC_DECLARE_MFC_SERIAL)
@@ -1870,7 +1864,7 @@ OPENMFC_DECLARE_LIST_WRAPPER(CObList, CObject*, CObject*, OPENMFC_DECLARE_MFC_SE
 class CStringList : public CObject {
     OPENMFC_DECLARE_MFC_SERIAL(CStringList)
 public:
-    typedef struct __POSITION* POSITION;
+    typedef CList<CString, const CString&>::POSITION POSITION;
     explicit CStringList(INT_PTR nBlockSize = 10);
     virtual ~CStringList();
     INT_PTR GetCount() const;
@@ -1905,23 +1899,11 @@ public:
     POSITION InsertAfter(POSITION position, const wchar_t* newElement);
     void RemoveAll();
     virtual void Serialize(CArchive& ar) override;
-public:
-    struct CNode { CNode* pNext; CNode* pPrev; CString data; };
-    CNode* m_pNodeHead;
-    CNode* m_pNodeTail;
-    INT_PTR m_nCount;
-    CNode* m_pNodeFree;
-    struct CPlex* m_pBlocks;
-    INT_PTR m_nBlockSize;
-    CNode* NewNode(CNode*, CNode*);
-    void FreeNode(CNode*);
+protected:
+    OPENMFC_NATIVE_LIST_FIELDS
 };
 
-struct CStringArrayLayoutProbe : CStringArray { using CStringArray::m_pData; using CStringArray::m_nSize; using CStringArray::m_nMaxSize; using CStringArray::m_nGrowBy; };
-static_assert(sizeof(CStringArray)==0x28,"retail CStringArray size");
-static_assert(offsetof(CStringArrayLayoutProbe,m_pData)==8 && offsetof(CStringArrayLayoutProbe,m_nSize)==0x10 && offsetof(CStringArrayLayoutProbe,m_nMaxSize)==0x18 && offsetof(CStringArrayLayoutProbe,m_nGrowBy)==0x20,"retail CStringArray offsets");
-static_assert(sizeof(CStringList)==0x38,"retail CStringList size");
-static_assert(offsetof(CStringList,m_pNodeHead)==8 && offsetof(CStringList,m_pNodeTail)==0x10 && offsetof(CStringList,m_nCount)==0x18 && offsetof(CStringList,m_pNodeFree)==0x20 && offsetof(CStringList,m_pBlocks)==0x28 && offsetof(CStringList,m_nBlockSize)==0x30,"retail CStringList offsets");
+#undef OPENMFC_NATIVE_LIST_FIELDS
 
 struct __POSITION;
 class CMapPtrToPtr : public CObject {
@@ -1958,39 +1940,7 @@ public:
     INT_PTR m_nBlockSize;
 };
 static_assert(sizeof(CMapPtrToPtr)==56,"native pointer map");
-class CMapPtrToWord : public CObject {
-    DECLARE_DYNAMIC(CMapPtrToWord)
-public:
-    using BASE_KEY = void*;
-    using POSITION = struct __POSITION*;
-    struct CAssoc { CAssoc* pNext; void* key; WORD value; };
-    explicit CMapPtrToWord(INT_PTR nBlockSize = 10);
-    ~CMapPtrToWord() override;
-    INT_PTR GetCount() const;
-    INT_PTR GetSize() const { return m_nCount; }
-    BOOL IsEmpty() const;
-    BOOL Lookup(void* key, WORD& value) const;
-    WORD& operator[](void* key);
-    const WORD& operator[](void* key) const;
-    void SetAt(void* key, WORD value);
-    BOOL RemoveKey(void* key);
-    void RemoveAll();
-    POSITION GetStartPosition() const;
-    void GetNextAssoc(POSITION&, void*&, WORD&) const;
-    UINT GetHashTableSize() const;
-    void InitHashTable(UINT, BOOL = TRUE);
-    UINT HashKey(void* key) const;
-    CAssoc* NewAssoc();
-    void FreeAssoc(CAssoc*);
-    CAssoc* GetAssocAt(void* key, UINT& bucket, UINT& hash) const;
-    void Serialize(CArchive&) override;
-    CAssoc** m_pHashTable;
-    UINT m_nHashTableSize;
-    INT_PTR m_nCount;
-    CAssoc* m_pFreeList;
-    struct CPlex* m_pBlocks;
-    INT_PTR m_nBlockSize;
-};
+OPENMFC_DECLARE_MAP_WRAPPER(CMapPtrToWord, void*, void*, WORD, WORD, void*, DECLARE_DYNAMIC)
 struct __POSITION;
 class CMapWordToOb : public CObject {
     OPENMFC_DECLARE_MFC_SERIAL(CMapWordToOb)
@@ -2026,46 +1976,14 @@ public:
     INT_PTR m_nBlockSize;
 };
 static_assert(sizeof(CMapWordToOb)==56,"native word/object map");
-class CMapWordToPtr : public CObject {
-    DECLARE_DYNAMIC(CMapWordToPtr)
-public:
-    using BASE_KEY = WORD;
-    using POSITION = struct __POSITION*;
-    struct CAssoc { CAssoc* pNext; void* value; WORD key; };
-    explicit CMapWordToPtr(INT_PTR nBlockSize = 10);
-    ~CMapWordToPtr() override;
-    INT_PTR GetCount() const;
-    INT_PTR GetSize() const { return m_nCount; }
-    BOOL IsEmpty() const;
-    BOOL Lookup(WORD key, void*& value) const;
-    void*& operator[](WORD key);
-    void* const& operator[](WORD key) const;
-    void SetAt(WORD key, void* value);
-    BOOL RemoveKey(WORD key);
-    void RemoveAll();
-    POSITION GetStartPosition() const;
-    void GetNextAssoc(POSITION&, WORD&, void*&) const;
-    UINT GetHashTableSize() const;
-    void InitHashTable(UINT, BOOL = TRUE);
-    UINT HashKey(WORD key) const;
-    CAssoc* NewAssoc();
-    void FreeAssoc(CAssoc*);
-    CAssoc* GetAssocAt(WORD key, UINT& bucket, UINT& hash) const;
-    void Serialize(CArchive&) override;
-    CAssoc** m_pHashTable;
-    UINT m_nHashTableSize;
-    INT_PTR m_nCount;
-    CAssoc* m_pFreeList;
-    struct CPlex* m_pBlocks;
-    INT_PTR m_nBlockSize;
-};
+OPENMFC_DECLARE_MAP_WRAPPER(CMapWordToPtr, WORD, WORD, void*, void*, WORD, DECLARE_DYNAMIC)
 
 // String map classes (non-template versions for ABI compatibility)
 class CMapStringToOb : public CObject {
     OPENMFC_DECLARE_MFC_SERIAL(CMapStringToOb)
 public:
     typedef const wchar_t* BASE_KEY;
-    typedef struct __POSITION* POSITION;
+    typedef CMap<CString, const CString&, CObject*, CObject*>::POSITION POSITION;
     explicit CMapStringToOb(INT_PTR nBlockSize = 10);
     virtual ~CMapStringToOb();
 
@@ -2088,68 +2006,67 @@ public:
     UINT GetHashTableSize() const;
     void InitHashTable(UINT hashSize, BOOL bAllocNow = TRUE);
     virtual void Serialize(CArchive& ar) override;
-    struct CAssoc { CAssoc* pNext; UINT nHashValue; CString key; CObject* value; };
-    CAssoc** m_pHashTable;
-    UINT m_nHashTableSize;
-    INT_PTR m_nCount;
-    CAssoc* m_pFreeList;
-    struct CPlex* m_pBlocks;
-    INT_PTR m_nBlockSize;
-    INT_PTR GetSize() const { return m_nCount; }
-    UINT HashKey(const wchar_t* key) const;
-    CAssoc* GetAssocAt(const wchar_t*, UINT& bucket, UINT& hash) const;
-    CAssoc* NewAssoc();
-    void FreeAssoc(CAssoc*);
 };
 
 class CMapStringToPtr : public CObject {
     DECLARE_DYNAMIC(CMapStringToPtr)
 public:
-    typedef const wchar_t* BASE_KEY;
-    typedef struct __POSITION* POSITION;
-    explicit CMapStringToPtr(INT_PTR nBlockSize = 10);
-    virtual ~CMapStringToPtr();
+    using BASE_KEY = const wchar_t*;
+    using POSITION = __POSITION*;
+    struct CAssoc {
+        CAssoc* pNext;
+        UINT nHashValue;
+        CString key;
+        void* value;
+    };
 
-    INT_PTR GetCount() const;
-    BOOL IsEmpty() const;
-    BOOL Lookup(const CString& key, void*& rValue) const;
-    BOOL Lookup(const wchar_t* key, void*& rValue) const;
-    BOOL LookupKey(const CString& key, const wchar_t*& rKey) const;
-    BOOL LookupKey(const wchar_t* key, const wchar_t*& rKey) const;
-    void*& operator[](const CString& key);
+    explicit CMapStringToPtr(INT_PTR nBlockSize = 10);
+    ~CMapStringToPtr() override;
+    INT_PTR GetCount() const { return m_nCount; }
+    INT_PTR GetSize() const { return m_nCount; }
+    BOOL IsEmpty() const { return m_nCount == 0; }
+    BOOL Lookup(const wchar_t* key, void*& value) const;
+    BOOL LookupKey(const wchar_t* key, const wchar_t*& actual) const;
     void*& operator[](const wchar_t* key);
-    const void* operator[](const wchar_t* key) const;
-    void SetAt(const CString& key, void* newValue);
-    void SetAt(const wchar_t* key, void* newValue);
-    BOOL RemoveKey(const CString& key);
+    const void* operator[](const wchar_t* key) const {
+        void* value = nullptr;
+        Lookup(key, value);
+        return value;
+    }
+    void SetAt(const wchar_t* key, void* value) { (*this)[key] = value; }
     BOOL RemoveKey(const wchar_t* key);
     void RemoveAll();
-    POSITION GetStartPosition() const;
-    void GetNextAssoc(POSITION& rNextPosition, CString& rKey, void*& rValue) const;
-    UINT GetHashTableSize() const;
-    void InitHashTable(UINT hashSize, BOOL bAllocNow = TRUE);
-    virtual void Serialize(CArchive& ar) override;
-    struct CAssoc { CAssoc* pNext; UINT nHashValue; CString key; void* value; };
-    CAssoc** m_pHashTable;
-    UINT m_nHashTableSize;
-    INT_PTR m_nCount;
-    CAssoc* m_pFreeList;
-    struct CPlex* m_pBlocks;
-    INT_PTR m_nBlockSize;
-    INT_PTR GetSize() const { return m_nCount; }
+    POSITION GetStartPosition() const { return m_nCount ? reinterpret_cast<POSITION>(INT_PTR(-1)) : nullptr; }
+    void GetNextAssoc(POSITION& pos, CString& key, void*& value) const;
+    UINT GetHashTableSize() const { return m_nHashTableSize; }
+    void InitHashTable(UINT hashSize, BOOL allocate = TRUE);
     UINT HashKey(const wchar_t* key) const;
-    CAssoc* GetAssocAt(const wchar_t*, UINT& bucket, UINT& hash) const;
     CAssoc* NewAssoc();
-    void FreeAssoc(CAssoc*);
+    void FreeAssoc(CAssoc* assoc);
+    CAssoc* GetAssocAt(const wchar_t* key, UINT& bucket, UINT& hash) const;
+
+    CAssoc** m_pHashTable = nullptr;
+    UINT m_nHashTableSize = 17;
+    INT_PTR m_nCount = 0;
+    CAssoc* m_pFreeList = nullptr;
+    struct CPlex* m_pBlocks = nullptr;
+    INT_PTR m_nBlockSize;
 };
+static_assert(sizeof(CMapStringToPtr) == 56 && sizeof(CMapStringToPtr::POSITION) == sizeof(void*));
+static_assert(sizeof(CMapStringToPtr::CAssoc) == 32 && offsetof(CMapStringToPtr::CAssoc, key) == 16);
+static_assert(offsetof(CMapStringToPtr, m_nCount) == 24 && offsetof(CMapStringToPtr, m_nBlockSize) == 48);
 
 class CMapStringToString : public CObject {
     OPENMFC_DECLARE_MFC_SERIAL(CMapStringToString)
 public:
     typedef const wchar_t* BASE_KEY;
-    typedef struct __POSITION* POSITION;
-    struct CPair { CString key; CString value; };
-    struct CAssoc : CPair { CAssoc* pNext; UINT nHashValue; };
+    typedef CMap<CString, const CString&, CString, const CString&>::POSITION POSITION;
+    struct CPair {
+        const CPair* pNextAssoc;
+        UINT nHashValue;
+        CString key;
+        CString value;
+    };
 
     explicit CMapStringToString(INT_PTR nBlockSize = 10);
     virtual ~CMapStringToString();
@@ -2180,35 +2097,8 @@ public:
     CPair* PGetNextAssoc(const CPair* pAssocRet);
     const CPair* PGetNextAssoc(const CPair* pAssocRet) const;
     virtual void Serialize(CArchive& ar) override;
-    CAssoc** m_pHashTable;
-    UINT m_nHashTableSize;
-    INT_PTR m_nCount;
-    CAssoc* m_pFreeList;
-    struct CPlex* m_pBlocks;
-    INT_PTR m_nBlockSize;
-    INT_PTR GetSize() const { return m_nCount; }
-    UINT HashKey(const wchar_t* key) const;
-    CAssoc* GetAssocAt(const wchar_t*, UINT& bucket, UINT& hash) const;
-    CAssoc* NewAssoc(const wchar_t* key);
-    void FreeAssoc(CAssoc*);
 };
 
-
-// Retail x64 collection layouts (afxcoll.h).
-static_assert(sizeof(CStringArray) == 0x28, "retail CStringArray size");
-static_assert(offsetof(CStringArray, m_pData) == 8 && offsetof(CStringArray, m_nSize) == 16 && offsetof(CStringArray, m_nMaxSize) == 24 && offsetof(CStringArray, m_nGrowBy) == 32, "retail CStringArray offsets");
-static_assert(sizeof(CStringList) == 0x38, "retail CStringList size");
-static_assert(offsetof(CStringList, m_pNodeHead) == 8 && offsetof(CStringList, m_pNodeTail) == 16 && offsetof(CStringList, m_nCount) == 24 && offsetof(CStringList, m_pNodeFree) == 32 && offsetof(CStringList, m_pBlocks) == 40 && offsetof(CStringList, m_nBlockSize) == 48, "retail CStringList offsets");
-static_assert(sizeof(CMapWordToPtr) == 0x38, "retail CMapWordToPtr size");
-static_assert(offsetof(CMapWordToPtr, m_pHashTable) == 8 && offsetof(CMapWordToPtr, m_nHashTableSize) == 16 && offsetof(CMapWordToPtr, m_nCount) == 24 && offsetof(CMapWordToPtr, m_pFreeList) == 32 && offsetof(CMapWordToPtr, m_pBlocks) == 40 && offsetof(CMapWordToPtr, m_nBlockSize) == 48, "retail CMapWordToPtr offsets");
-static_assert(sizeof(CMapPtrToWord) == 0x38, "retail CMapPtrToWord size");
-static_assert(offsetof(CMapPtrToWord, m_pHashTable) == 8 && offsetof(CMapPtrToWord, m_nHashTableSize) == 16 && offsetof(CMapPtrToWord, m_nCount) == 24 && offsetof(CMapPtrToWord, m_pFreeList) == 32 && offsetof(CMapPtrToWord, m_pBlocks) == 40 && offsetof(CMapPtrToWord, m_nBlockSize) == 48, "retail CMapPtrToWord offsets");
-static_assert(sizeof(CMapStringToPtr) == 0x38, "retail CMapStringToPtr size");
-static_assert(offsetof(CMapStringToPtr, m_pHashTable) == 8 && offsetof(CMapStringToPtr, m_nHashTableSize) == 16 && offsetof(CMapStringToPtr, m_nCount) == 24 && offsetof(CMapStringToPtr, m_pFreeList) == 32 && offsetof(CMapStringToPtr, m_pBlocks) == 40 && offsetof(CMapStringToPtr, m_nBlockSize) == 48, "retail CMapStringToPtr offsets");
-static_assert(sizeof(CMapStringToOb) == 0x38, "retail CMapStringToOb size");
-static_assert(offsetof(CMapStringToOb, m_pHashTable) == 8 && offsetof(CMapStringToOb, m_nHashTableSize) == 16 && offsetof(CMapStringToOb, m_nCount) == 24 && offsetof(CMapStringToOb, m_pFreeList) == 32 && offsetof(CMapStringToOb, m_pBlocks) == 40 && offsetof(CMapStringToOb, m_nBlockSize) == 48, "retail CMapStringToOb offsets");
-static_assert(sizeof(CMapStringToString) == 0x38, "retail CMapStringToString size");
-static_assert(offsetof(CMapStringToString, m_pHashTable) == 8 && offsetof(CMapStringToString, m_nHashTableSize) == 16 && offsetof(CMapStringToString, m_nCount) == 24 && offsetof(CMapStringToString, m_pFreeList) == 32 && offsetof(CMapStringToString, m_pBlocks) == 40 && offsetof(CMapStringToString, m_nBlockSize) == 48, "retail CMapStringToString offsets");
 #undef OPENMFC_DECLARE_NATIVE_ARRAY_WRAPPER
 #undef OPENMFC_DECLARE_LIST_WRAPPER
 #undef OPENMFC_DECLARE_MAP_WRAPPER

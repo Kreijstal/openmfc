@@ -27,7 +27,6 @@ ATOM RegisterOpenMFCClass(HINSTANCE hInstance)
 IMPLEMENT_DYNCREATE(CMDIFrameWnd, CFrameWnd)
 IMPLEMENT_DYNCREATE(CMDIChildWnd, CFrameWnd)
 namespace openmfc { namespace detail { namespace wincore {
-std::map<const CWnd*, COleControlContainer*> g_controlContainerMap;
 std::map<CWnd*, CWndRuntimeState> g_wndRuntimeStates;
 std::map<CFrameWnd*, CFrameWndRuntimeState> g_frameWndRuntimeStates;
 std::mutex g_wndStateMutex;

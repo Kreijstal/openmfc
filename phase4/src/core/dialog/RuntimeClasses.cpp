@@ -86,7 +86,6 @@
     static CRuntimeClass* AFXAPI _openmfc_gb_##Cls() { return (BaseDesc); } \
     CRuntimeClass class##Cls = { #Cls, (Size), (Schema), nullptr, &_openmfc_gb_##Cls, nullptr, nullptr }
 TASKDIALOG_DC_DESC(CTaskDialog, 240, 0xFFFF, &CObject::classCObject);
-TASKDIALOG_DC_DESC(CWindowlessDC, 40, 0xFFFF, &CDC::classCDC);
 #undef TASKDIALOG_DC_DESC
 
 #define TASKDIALOG_DC_GETTERS(Cls, GetThisSym, GetRtSym) \
@@ -123,9 +122,6 @@ TASKDIALOG_DC_DESC(CWindowlessDC, 40, 0xFFFF, &CDC::classCDC);
     static CRuntimeClass* AFXAPI _openmfc_gb_##Cls() { return &Base::class##Base; } \
     CRuntimeClass class##Cls = { #Cls, (Size), 0xFFFF, nullptr, &_openmfc_gb_##Cls, nullptr, nullptr }
 
-VDC_DESC(CDateTimeCtrl,       CWnd,        232);
-VDC_DESC(CBitmapButton,       CButton,     296);
-VDC_DESC(CCtrlView,           CView,       264);
 VDC_DESC(CCommonDialog,       CDialog,     304);
 VDC_DESC(CFolderPickerDialog, CFileDialog, 1424);
 #undef VDC_DESC
@@ -139,8 +135,8 @@ extern "C" void MS_ABI impl___1CFileDialog__UEAA_XZ(CFileDialog* pThis) {
     if (pThis) pThis->CFileDialog::~CFileDialog();
 }
 // Symbol: ??1CFolderPickerDialog@@UEAA@XZ
-extern "C" void MS_ABI impl___1CFolderPickerDialog__UEAA_XZ(CFileDialog* pThis) {
-    if (pThis) pThis->CFileDialog::~CFileDialog();
+extern "C" void MS_ABI impl___1CFolderPickerDialog__UEAA_XZ(CFolderPickerDialog* pThis) {
+    if (pThis) pThis->CFolderPickerDialog::~CFolderPickerDialog();
 }
 // Symbol: ??1CPropertyPage@@UEAA@XZ
 extern "C" void MS_ABI impl___1CPropertyPage__UEAA_XZ(CPropertyPage* pThis) {
@@ -176,7 +172,3 @@ extern "C" CRuntimeClass* MS_ABI impl__GetThisClass_CCommonDialog__SAPEAUCRuntim
 extern "C" CRuntimeClass* MS_ABI impl__GetRuntimeClass_CCommonDialog__UEBAPEAUCRuntimeClass__XZ(const void*) {
     return &classCCommonDialog;
 }
-// Implemented in manual_small_stub_implementations.cpp; this unit had a second, unlinked copy.
-// Symbol: ?GetThisClass@CFolderPickerDialog@@SAPEAUCRuntimeClass@@XZ
-// Implemented in manual_small_stub_implementations.cpp; this unit had a second, unlinked copy.
-// Symbol: ?GetRuntimeClass@CFolderPickerDialog@@UEBAPEAUCRuntimeClass@@XZ

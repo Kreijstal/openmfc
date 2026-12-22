@@ -24,9 +24,6 @@ extern "C" int MS_ABI impl__AddMiniFrame_CDockingManager__UEAAHPEAVCPaneFrameWnd
     CDockingManager*, void*);
 extern "C" int MS_ABI impl__RemoveMiniFrame_CDockingManager__UEAAHPEAVCPaneFrameWnd___Z(
     CDockingManager*, void*);
-extern "C" void MS_ABI impl__RegisterWindowClass_AFX_GLOBAL_DATA__QEAA_AV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL__PEB_W_Z(
-    CString*, void*, const wchar_t*);
-extern "C" unsigned char impl__afxGlobalData__3UAFX_GLOBAL_DATA__A[];
 extern "C" unsigned int impl__AFX_WM_CHECKEMPTYMINIFRAME__3IA;
 extern "C" int MS_ABI impl__GetTotalRefCount_CPaneContainerManager__QEBAHXZ(const void*);
 extern "C" void* MS_ABI impl__GetParentMiniFrame_CBasePane__UEBAPEAVCPaneFrameWnd__H_Z(const CBasePane*, int);
@@ -114,7 +111,6 @@ extern "C" void  MS_ABI impl__OnNcDestroy_CWnd__IEAAXXZ(CWnd* pThis);
 extern "C" void* MS_ABI impl__GetTopLevelParent_CWnd__QEBAPEAV1_XZ(const CWnd* pThis);
 extern "C" CFrameWnd* MS_ABI impl__GetParentFrame_CWnd__QEBAPEAVCFrameWnd__XZ(const CWnd* pThis);
 extern "C" int   MS_ABI impl__GetDlgCtrlID_CWnd__QEBAHXZ(const CWnd* pThis);
-extern "C" void* MS_ABI impl__AddTail_CObList__QEAAPEAU__POSITION__PEAVCObject___Z(void* pList, void* pObject);
 extern "C" CRuntimeClass* MS_ABI impl__GetRuntimeClass_CObject__UEBAPEAUCRuntimeClass__XZ(const void* pThis);
 extern "C" CRuntimeClass* MS_ABI impl__GetThisClass_CBaseTabbedPane__SAPEAUCRuntimeClass__XZ();
 extern "C" CRuntimeClass* MS_ABI impl__GetThisClass_CFrameWnd__SAPEAUCRuntimeClass__XZ();
@@ -1059,14 +1055,10 @@ BOOL CPaneFrameWnd::CreatePopup(DWORD extendedStyle, const wchar_t* title, DWORD
     }
     if (owner) extendedStyle |= ::GetWindowLongPtrW(owner->m_hWnd, GWL_EXSTYLE) & WS_EX_LAYOUTRTL;
 
-    alignas(CString) unsigned char storage[sizeof(CString)];
-    auto* className = reinterpret_cast<CString*>(storage);
-    impl__RegisterWindowClass_AFX_GLOBAL_DATA__QEAA_AV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL__PEB_W_Z(
-        className, impl__afxGlobalData__3UAFX_GLOBAL_DATA__A, L"Afx:PaneFrame");
+    const CString windowClass = openmfc::detail::mfccore::RegisterWindowClass(L"Afx:PaneFrame");
     const CRect bounds = NormalizeRect(&rect, kPaneFrameDefaultWidth, kPaneFrameDefaultHeight);
     style = (style & ~WS_CHILD) | WS_POPUP | WS_CLIPCHILDREN;
-    const BOOL created = CWnd::CreateEx(extendedStyle, className->GetString(), title, style, *static_cast<const RECT*>(bounds), owner, 0, context);
-    className->~CString();
+    const BOOL created = CWnd::CreateEx(extendedStyle, windowClass.GetString(), title, style, *static_cast<const RECT*>(bounds), owner, 0, context);
     if (!created) return FALSE;
     {
         std::lock_guard<std::mutex> lock(g_other6Mutex);
@@ -1849,7 +1841,7 @@ extern "C" int MS_ABI impl__GetDockingMode_CPaneFrameWnd__UEBA_AW4AFX_DOCK_TYPE_
 // tabbed pane is passed to the plain branch here instead of expanding it.
 // TODO(clean-room): transcribed partially (tabbed-pane expansion).
 extern "C" void MS_ABI impl__GetPaneList_CPaneFrameWnd__KAXAEAVCObList__PEAUCRuntimeClass__H_Z(
-    void* pLstBars, void* pRTCFilter, int /*bIncludeTabbed*/) {
+    CObList* pLstBars, void* pRTCFilter, int /*bIncludeTabbed*/) {
     if (pLstBars == nullptr) return;
     CRuntimeClass* pBasePane = impl__GetThisClass_CBasePane__SAPEAUCRuntimeClass__XZ();
     if (pBasePane == nullptr) return;
@@ -1867,7 +1859,7 @@ extern "C" void MS_ABI impl__GetPaneList_CPaneFrameWnd__KAXAEAVCObList__PEAUCRun
             impl__GetRuntimeClass_CObject__UEBAPEAUCRuntimeClass__XZ(pWnd) != pRTCFilter) {
             continue;
         }
-        impl__AddTail_CObList__QEAAPEAU__POSITION__PEAVCObject___Z(pLstBars, pWnd);
+        pLstBars->AddTail(static_cast<CObject*>(pWnd));
     }
 }
 

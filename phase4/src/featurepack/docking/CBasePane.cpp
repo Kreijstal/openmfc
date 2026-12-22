@@ -1,5 +1,3 @@
-#include "detail/RetailControlDispatch.h"
-#include "detail/FrameVirtualCall.h"
 // CBasePane — OpenMFC implementation.
 // Sources: cbarcore.cpp, mfccore.cpp
 
@@ -7,6 +5,7 @@
 
 #include "detail/CbarcoreSupport.h"
 #include "detail/MfccoreSupport.h"
+#include "detail/SdkVirtual.h"
 
 // Symbol: ?CreateEx@CBasePane@@UEAAHKPEB_W0KAEBUtagRECT@@PEAVCWnd@@IKPEAUCCreateContext@@@Z
 extern "C" int MS_ABI impl__CreateEx_CBasePane__UEAAHKPEB_W0KAEBUtagRECT__PEAVCWnd__IKPEAUCCreateContext___Z(
@@ -79,7 +78,7 @@ BOOL CBasePane::CanAutoHide() const {
 BOOL CBasePane::CanBeAttached() const { return TRUE; }
 BOOL CBasePane::CanBeClosed() const { return TRUE; }
 BOOL CBasePane::CanBeDocked() const { return TRUE; }
-BOOL CBasePane::CanBeFloating() const { return openmfc::detail::FrameCompatibleVirtualCall<0x3a8>(this, &CBasePane::CanFloat); }
+BOOL CBasePane::CanBeFloating() const { return CanFloat(); }
 BOOL CBasePane::CanBeResized() const { return TRUE; }
 BOOL CBasePane::CanFloat() const {
     std::lock_guard<std::mutex> lock(g_paneCoreStateMutex_Mfccore);
@@ -364,7 +363,22 @@ extern "C" void MS_ABI impl__RemovePaneFromDockManager_COleCntrFrameWndEx__QEAAX
 extern "C" LRESULT MS_ABI impl__WindowProc_CWnd__MEAA_JI_K_J_Z(
     CWnd* pThis, UINT message, WPARAM wParam, LPARAM lParam);
 
+extern "C" int MS_ABI impl__OnSetAccData_CMFCToolBar__UEAAHJ_Z(CMFCToolBar*, long);
+extern "C" int MS_ABI impl__OnSetAccData_CMFCTasksPane__UEAAHJ_Z(CMFCTasksPane*, int);
+
 namespace {
+int LocalPaneAccessibleData(CBasePane* pane, long child) {
+    if (pane->IsKindOf(RUNTIME_CLASS(CMFCToolBar)))
+        return impl__OnSetAccData_CMFCToolBar__UEAAHJ_Z(static_cast<CMFCToolBar*>(pane), child);
+    if (pane->IsKindOf(RUNTIME_CLASS(CMFCTasksPane)))
+        return impl__OnSetAccData_CMFCTasksPane__UEAAHJ_Z(static_cast<CMFCTasksPane*>(pane), child);
+    return impl__OnSetAccData_CBasePane__UEAAHJ_Z(pane, child);
+}
+
+void SetPaneAccessibleData(CBasePane* pane, long child) {
+    openmfc::detail::sdk::Callback(pane, 0x4b8, LocalPaneAccessibleData)(pane, child);
+}
+
 // Retail treats CHILDID_SELF as varChild.lVal == 0 with varChild.vt == VT_I4;
 // the two helpers below just make the transcriptions below readable.
 inline bool AccVtIsI4(const VARIANT* pv) { return pv != nullptr && pv->vt == VT_I4; }
@@ -419,8 +433,6 @@ void* BasePaneStateStore(bool bReadOnly) {
 //     return S_OK;
 // (`mov 0x188(%rsi),%eax ; neg %eax ; sbb %ecx,%ecx ; and %ebx,%ecx` is the
 // conditional; note the packed point is passed to OnSetAccData, not a child id.)
-// Deviation: the OnSetAccData call is made through this file's own thunk, so a
-// derived override does not get it.
 // Symbol: ?accHitTest@CBasePane@@UEAAJJJPEAUtagVARIANT@@@Z
 extern "C" long MS_ABI impl__accHitTest_CBasePane__UEAAJJJPEAUtagVARIANT___Z(
     CBasePane* pThis, long xLeft, long yTop, VARIANT* pvarChild) {
@@ -429,7 +441,7 @@ extern "C" long MS_ABI impl__accHitTest_CBasePane__UEAAJJJPEAUtagVARIANT___Z(
     long lPoint = static_cast<long>(
         static_cast<unsigned long>(static_cast<unsigned short>(xLeft)) |
         (static_cast<unsigned long>(static_cast<unsigned short>(yTop)) << 16));
-    impl__OnSetAccData_CBasePane__UEAAHJ_Z(pThis, lPoint);
+    SetPaneAccessibleData(pThis, lPoint);
     pvarChild->vt = VT_I4;
     pvarChild->lVal = pThis->m_AccData.m_nAccHit != 0 ? lPoint : 0;
     return S_OK;
@@ -472,7 +484,7 @@ extern "C" long MS_ABI impl__accLocation_CBasePane__UEAAJPEAJ000UtagVARIANT___Z(
         return S_OK;
     }
     if (lChild < 0) return S_OK;
-    impl__OnSetAccData_CBasePane__UEAAHJ_Z(pThis, lChild);
+    SetPaneAccessibleData(pThis, lChild);
     const CRect& rectAcc = pThis->m_AccData.m_rectAccLocation;
     *pxLeft = rectAcc.left;
     *pyTop = rectAcc.top;
@@ -677,9 +689,11 @@ extern "C" void MS_ABI impl__DoPaint_CBasePane__MEAAXPEAVCDC___Z(CBasePane* pThi
 
     const CRect rectClip(clipRect);
     const CRect rectClient(clientRect);
-    CMFCVisualManager* pVisualManager = CMFCVisualManager::GetInstance();
+    CMFCVisualManager* pVisualManager = reinterpret_cast<CMFCVisualManager*>(
+        impl__m_pVisManager_CMFCVisualManager__1PEAV1_EA);
     if (pVisualManager != nullptr) {
-        RetailControlCall<void>(pVisualManager, 15, pDC, pThis, rectClient, rectClip, FALSE);
+        impl__OnFillBarBackground_CMFCVisualManager__UEAAXPEAVCDC__PEAVCBasePane__VCRect__2H_Z(
+            pVisualManager, pDC, pThis, rectClient, rectClip, FALSE);
     }
 }
 
@@ -733,7 +747,7 @@ extern "C" long MS_ABI impl__get_accDefaultAction_CBasePane__UEAAJUtagVARIANT__P
     const long lChild = AccChildId(pvarChild);
     if (!bI4 && lChild != 0) return E_INVALIDARG;
     if (bI4 && lChild == 0) return S_FALSE;
-    impl__OnSetAccData_CBasePane__UEAAHJ_Z(pThis, lChild);
+    SetPaneAccessibleData(pThis, lChild);
     if (AccStrEmpty(pThis->m_AccData.m_strAccDefAction)) return S_FALSE;
     *pszDefaultAction = AccStrToBSTR(pThis->m_AccData.m_strAccDefAction);
     return S_OK;
@@ -764,7 +778,7 @@ extern "C" long MS_ABI impl__get_accDescription_CBasePane__UEAAJUtagVARIANT__PEA
         return S_OK;
     }
     if (lChild < 0) return S_FALSE;
-    impl__OnSetAccData_CBasePane__UEAAHJ_Z(pThis, lChild);
+    SetPaneAccessibleData(pThis, lChild);
     if (AccStrEmpty(pThis->m_AccData.m_strDescription)) return S_FALSE;
     *pszDescription = AccStrToBSTR(pThis->m_AccData.m_strDescription);
     return S_OK;
@@ -809,7 +823,7 @@ extern "C" long MS_ABI impl__get_accHelp_CBasePane__UEAAJUtagVARIANT__PEAPEA_W_Z
     }
     if (!bI4 && lChild != 0) return E_INVALIDARG;
     if (pszHelp == nullptr) return E_INVALIDARG;
-    impl__OnSetAccData_CBasePane__UEAAHJ_Z(pThis, lChild);
+    SetPaneAccessibleData(pThis, lChild);
     if (AccStrEmpty(pThis->m_AccData.m_strAccHelp)) return S_FALSE;
     *pszHelp = AccStrToBSTR(pThis->m_AccData.m_strAccHelp);
     return S_OK;
@@ -856,7 +870,7 @@ extern "C" long MS_ABI impl__get_accKeyboardShortcut_CBasePane__UEAAJUtagVARIANT
     if (pszKeyboardShortcut == nullptr) return E_INVALIDARG;
     if (!bI4) return S_FALSE;
     if (lChild < 0) return S_FALSE;
-    impl__OnSetAccData_CBasePane__UEAAHJ_Z(pThis, lChild);
+    SetPaneAccessibleData(pThis, lChild);
     if (AccStrEmpty(pThis->m_AccData.m_strAccKeys)) return S_FALSE;
     *pszKeyboardShortcut = AccStrToBSTR(pThis->m_AccData.m_strAccKeys);
     return S_OK;
@@ -890,7 +904,7 @@ extern "C" long MS_ABI impl__get_accName_CBasePane__UEAAJUtagVARIANT__PEAPEA_W_Z
         return S_OK;
     }
     if (lChild < 0) return S_OK;
-    impl__OnSetAccData_CBasePane__UEAAHJ_Z(pThis, lChild);
+    SetPaneAccessibleData(pThis, lChild);
     if (AccStrEmpty(pThis->m_AccData.m_strAccName)) return S_FALSE;
     *pszName = AccStrToBSTR(pThis->m_AccData.m_strAccName);
     return S_OK;
@@ -943,7 +957,7 @@ extern "C" long MS_ABI impl__get_accRole_CBasePane__UEAAJUtagVARIANT__PEAU2__Z(
         return S_OK;
     }
     pvarRole->vt = VT_I4;
-    impl__OnSetAccData_CBasePane__UEAAHJ_Z(pThis, lChild);
+    SetPaneAccessibleData(pThis, lChild);
     pvarRole->lVal = static_cast<long>(pThis->m_AccData.m_nAccRole);
     return S_OK;
 }
@@ -991,7 +1005,7 @@ extern "C" long MS_ABI impl__get_accState_CBasePane__UEAAJUtagVARIANT__PEAU2__Z(
         return S_OK;
     }
     if (lChild < 0) return S_FALSE;
-    impl__OnSetAccData_CBasePane__UEAAHJ_Z(pThis, lChild);
+    SetPaneAccessibleData(pThis, lChild);
     pvarState->vt = VT_I4;
     pvarState->lVal = pThis->m_AccData.m_bAccState;
     return S_OK;
@@ -1013,7 +1027,7 @@ extern "C" long MS_ABI impl__get_accValue_CBasePane__UEAAJUtagVARIANT__PEAPEA_W_
     if (!AccVtIsI4(pvarChild)) return S_FALSE;
     const long lChild = AccChildId(pvarChild);
     if (lChild <= 0) return S_FALSE;
-    impl__OnSetAccData_CBasePane__UEAAHJ_Z(pThis, lChild);
+    SetPaneAccessibleData(pThis, lChild);
     if (AccStrEmpty(pThis->m_AccData.m_strAccValue)) return S_FALSE;
     *pszValue = AccStrToBSTR(pThis->m_AccData.m_strAccValue);
     return S_OK;
@@ -1274,6 +1288,7 @@ extern "C" int MS_ABI impl__IsMDITabbed_CBasePane__UEBAHXZ(const CBasePane* pThi
 extern "C" int MS_ABI impl__IsTabbed_CBasePane__UEBAHXZ(const CBasePane* pThis) {
     if (pThis == nullptr) return FALSE;
     CWnd* pParent = impl__FromHandle_CWnd__SAPEAV1_PEAUHWND_____Z(::GetParent(pThis->m_hWnd));
+    if (!pParent) return FALSE;
     return impl__IsKindOf_CObject__QEBAHPEBUCRuntimeClass___Z(
         static_cast<const CObject*>(pParent),
         impl__GetThisClass_CMFCBaseTabCtrl__SAPEAUCRuntimeClass__XZ());
@@ -1395,10 +1410,7 @@ extern "C" void* MS_ABI impl__MoveWindow_CBasePane__UEAAPEAXAEBVCRect__HPEAX_Z(
     return nullptr;
 }
 
-// STUB. In the ANSI image, CBasePane vtable slot 7 resolves to the shared body
-// at RVA 0x3ae0 (mfc140), also named for CPaneTrackingWnd::OnEraseBkgnd; it is
-// `mov $1,%eax; ret`. The exact result is still a lone constant return, which
-// the campaign classifies as a stub.
+// mfc140u RVA 0x3a60 returns TRUE without inspecting the DC.
 // Symbol: ?OnEraseBkgnd@CBasePane@@IEAAHPEAVCDC@@@Z
 extern "C" int MS_ABI impl__OnEraseBkgnd_CBasePane__IEAAHPEAVCDC___Z(CBasePane* pThis, CDC* pDC) {
     (void)pThis;
@@ -1424,7 +1436,7 @@ extern "C" int MS_ABI impl__OnEraseBkgnd_CBasePane__IEAAHPEAVCDC___Z(CBasePane* 
 extern "C" __int64 MS_ABI impl__OnGetObject_CBasePane__IEAA_J_K_J_Z(
     CBasePane* pThis, unsigned __int64 wParam, __int64 lParam) {
     if (pThis == nullptr) return 0;
-    if (!openmfc::detail::FrameCompatibleVirtualCall<0x4c0>(pThis, &CBasePane::IsAccessibilityCompatible)) return 0;
+    if (!pThis->IsAccessibilityCompatible()) return 0;
     return impl__OnGetObject_CWnd__IEAA_J_K_J_Z(static_cast<CWnd*>(pThis), wParam, lParam);
 }
 
@@ -1577,10 +1589,7 @@ extern "C" __int64 MS_ABI impl__OnPrintClient_CBasePane__IEAA_JPEAVCDC__I_Z(
     return 0;
 }
 
-// STUB. In the ANSI image, CBasePane vftable slot 151 resolves to the shared
-// body at RVA 0x3ae0 (mfc140), also named for CPaneTrackingWnd::OnEraseBkgnd;
-// it is `mov $1,%eax; ret` and reads no arguments. The exact result is still a
-// lone constant return, which the campaign classifies as a stub.
+// mfc140u RVA 0x3a60 returns TRUE for every child ID.
 // Symbol: ?OnSetAccData@CBasePane@@UEAAHJ@Z
 extern "C" int MS_ABI impl__OnSetAccData_CBasePane__UEAAHJ_Z(CBasePane* pThis, long lVal) {
     (void)pThis;

@@ -7,7 +7,6 @@
 #include "detail/CSharedFileSupport.h"
 #include "detail/CMFCToolBarButtonSupport.h"
 #include "detail/MfccoreSupport.h"
-#include "detail/CSharedFileSupport.h"
 
 #include <cstddef>
 #include <cstdint>
@@ -55,7 +54,7 @@ extern "C" int  MS_ABI impl__AfxExtractSubString__YAHAEAV__CStringT__WV__StrTrai
     CString* pString, const wchar_t* lpszFullString, int iSubString, wchar_t chSep);
 extern "C" void* impl__afxUserToolsManager__3PEAVCUserToolsManager__EA;                         // featurepack/CMFC_misc_stubs.cpp
 extern "C" void* MS_ABI impl__FindTool_CUserToolsManager__QEBAPEAVCUserTool__I_Z(const void* pThis, UINT uiCmdId);   // customize/CUserToolsManager.cpp
-extern "C" unsigned char impl__m_DefaultImages_CMFCToolBar__1V__CMap_IIHH__A[56];             // toolbar/CMFCToolBar.cpp
+extern "C" openmfc::detail::ButtonIndexMap impl__m_DefaultImages_CMFCToolBar__1V__CMap_IIHH__A;             // toolbar/CMFCToolBar.cpp
 extern "C" std::uint16_t impl__m_cFormat_CMFCToolBarButton__2GA;                                // toolbar/StaticData.cpp (0x3be1d4)
 extern "C" std::int32_t impl__m_bCustomizeMode_CMFCToolBar__1HA;                                // toolbar/StaticData.cpp (0x3be35c)
 extern "C" std::int32_t impl__m_bAltCustomizeMode_CMFCToolBar__1HA;                             // toolbar/StaticData.cpp (0x3be36c)
@@ -98,13 +97,8 @@ Fn VSlot(const void* pObject, int nSlot) {
 
 // CMFCToolBarButton::GetHwnd() -- vslot 16 (+0x80); inline base: return NULL.
 HWND VGetHwnd(const CMFCToolBarButton* p) {
-    if (IsOwnObject(p)) return nullptr;
-    typedef HWND (MS_ABI* Fn)(const CMFCToolBarButton*);
-    return VSlot<Fn>(p, 16)(p);
+    return const_cast<CMFCToolBarButton*>(p)->GetHwnd();
 }
-// CMFCToolBarButton::SetImage(int) -- vslot 50 (+0x190).
-void VSetImage(CMFCToolBarButton* p, int iImage);   // defined after the exported body
-// CFrameWnd::GetMessageString -- vslot 95 (+0x2f8); CFrameWnd::GetActiveFrame -- vslot 94 (+0x2f0).
 void VGetMessageString(const CFrameWnd* p, UINT nID, CString& str) {
     if (IsOwnObject(p)) {
         impl__GetMessageString_CFrameWnd__UEBAXIAEAV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL___Z(p, nID, &str);
@@ -141,35 +135,8 @@ void* FindUserTool(UINT uiCmd) {
     return pMgr != nullptr ? impl__FindTool_CUserToolsManager__QEBAPEAVCUserTool__I_Z(pMgr, uiCmd) : nullptr;
 }
 
-template <typename T> T ReadAt(const void* p, std::size_t off) {
-    T v; std::memcpy(&v, static_cast<const unsigned char*>(p) + off, sizeof v); return v;
-}
-
-// CMFCToolBar::GetDefaultImage(uiID) (inline): m_DefaultImages.Lookup()
-// (0x2f610) whose GetAssocAt (0x236e0) is:
-//     nHashValue = HashKey(key): ldiv((long)key, 127773);
-//                  r = 16807 * rem - 2836 * quot; if (r < 0) r += 0x7fffffff;
-//     bucket = nHashValue % m_nHashTableSize (+0x10); table at +0x08;
-//     walk pAssoc->pNext (+0x08) for nHashValue (+0x10) == and key (+0x00) ==;
-// value at +0x04.  Same transcription as toolbar/CMFCToolBarButtonCustomizeDialog.cpp
-// (a zero table size is "not found" instead of retail's division fault).
-int DefaultImage(UINT uiID) {
-    const unsigned char* pMap = impl__m_DefaultImages_CMFCToolBar__1V__CMap_IIHH__A;
-    const unsigned char* const* pHashTable = ReadAt<const unsigned char* const*>(pMap, 0x08);
-    const UINT nHashTableSize = ReadAt<UINT>(pMap, 0x10);
-    const ldiv_t hv = std::ldiv(static_cast<long>(static_cast<int>(uiID)), 127773L);
-    std::uint32_t r = static_cast<std::uint32_t>(16807u * static_cast<std::uint32_t>(hv.rem)) -
-                      static_cast<std::uint32_t>(2836u * static_cast<std::uint32_t>(hv.quot));
-    if (static_cast<std::int32_t>(r) < 0) r += 0x7fffffffu;
-    const UINT nHashValue = r;
-    if (nHashTableSize == 0 || pHashTable == nullptr) return -1;
-    for (const unsigned char* pAssoc = pHashTable[nHashValue % nHashTableSize]; pAssoc != nullptr;
-         pAssoc = ReadAt<const unsigned char*>(pAssoc, 0x08)) {
-        if (ReadAt<UINT>(pAssoc, 0x10) == nHashValue && ReadAt<UINT>(pAssoc, 0x00) == uiID) {
-            return ReadAt<int>(pAssoc, 0x04);
-        }
-    }
-    return -1;
+int DefaultImage(UINT id) {
+    return impl__m_DefaultImages_CMFCToolBar__1V__CMap_IIHH__A.Lookup(id);
 }
 
 // The "prompt\ntooltip" string resource lookup retail inlines in
@@ -211,55 +178,61 @@ void CMFCToolBarButton::SetClipboardFormatName(const wchar_t* lpszName) {
 }
 CString CMFCToolBarButton::m_strClipboardFormatName;
 BOOL CMFCToolBarButton::m_bWrapText = TRUE;
-BOOL CMFCToolBarButton::m_bUpdateImages = FALSE;
+BOOL CMFCToolBarButton::m_bUpdateImages = TRUE;
 // ---- named exports: real bodies (flip the weak null stubs to real behavior) ----
 void CMFCToolBarButton::Serialize(CArchive& archive) {
-    tbb_Serialize(this, &archive);
+    openmfc::detail::cmfctoolbarbutton::tbb_Serialize(this, &archive);
 }
 // Symbol: ?Serialize@CMFCToolBarButton@@UEAAXAEAVCArchive@@@Z
 extern "C" void MS_ABI impl__Serialize_CMFCToolBarButton__UEAAXAEAVCArchive___Z(void* pThis, CArchive* ar) {
     if (pThis && ar) static_cast<CMFCToolBarButton*>(pThis)->CMFCToolBarButton::Serialize(*ar);
 }
 void CMFCToolBarButton::CopyFrom(const CMFCToolBarButton& source) {
-    tbb_CopyFrom(this, &source);
+    openmfc::detail::cmfctoolbarbutton::tbb_CopyFrom(this, &source);
 }
 
 // Symbol: ?CopyFrom@CMFCToolBarButton@@UEAAXAEBV1@@Z
 extern "C" void MS_ABI impl__CopyFrom_CMFCToolBarButton__UEAAXAEBV1__Z(void* pThis, const CMFCToolBarButton* src) {
-    tbb_CopyFrom((CMFCToolBarButton*)pThis, src);
+    openmfc::detail::cmfctoolbarbutton::tbb_CopyFrom((CMFCToolBarButton*)pThis, src);
 }
 // Symbol: ?CompareWith@CMFCToolBarButton@@UEBAHAEBV1@@Z
-extern "C" int MS_ABI impl__CompareWith_CMFCToolBarButton__UEBAHAEBV1__Z(const void* pThis, const CMFCToolBarButton* other) {
-    return tbb_CompareWith((const CMFCToolBarButton*)pThis, other);
+extern "C" int MS_ABI impl__CompareWith_CMFCToolBarButton__UEBAHAEBV1__Z(
+    const CMFCToolBarButton* button, const CMFCToolBarButton* other) {
+    return button && other && button->CMFCToolBarButton::CompareWith(*other);
+}
+
+extern "C" void* MS_ABI impl__GetCmdMgr__YAPEAVCCommandManager__XZ();
+extern "C" int MS_ABI impl__GetCmdImage_CCommandManager__QEBAHIH_Z(const void*, UINT, BOOL);
+extern "C" void MS_ABI impl__SetCmdImage_CCommandManager__QEAAXIHH_Z(void*, UINT, int, BOOL);
+extern "C" BOOL impl__m_bUpdateImages_CMFCToolBarButton__2HA;
+
+void CMFCToolBarButton::SetImage(int image) {
+    if (m_nStyle & kTbbsSeparator) {
+        m_iImage = image; // A separator stores its width here.
+        return;
+    }
+    if (m_bUserButton) m_iUserImage = image;
+    else m_iImage = image;
+    if (!m_bLocked && m_nID) {
+        auto* commands = impl__GetCmdMgr__YAPEAVCCommandManager__XZ();
+        if (image == -1) {
+            m_iImage = impl__GetCmdImage_CCommandManager__QEBAHIH_Z(commands, m_nID, FALSE);
+            m_iUserImage = impl__GetCmdImage_CCommandManager__QEBAHIH_Z(commands, m_nID, TRUE);
+            if (m_iImage == -1) m_bUserButton = !m_bUserButton;
+        } else if (impl__m_bUpdateImages_CMFCToolBarButton__2HA || m_bUserButton) {
+            impl__SetCmdImage_CCommandManager__QEAAXIHH_Z(commands, m_nID, image, m_bUserButton);
+        }
+    }
+    if (GetImage() < 0) {
+        m_bText = TRUE;
+        m_bImage = FALSE;
+    }
 }
 // Symbol: ?SetImage@CMFCToolBarButton@@UEAAXH@Z
 extern "C" void MS_ABI impl__SetImage_CMFCToolBarButton__UEAAXH_Z(void* pThis, int iImage) {
-    tbb_SetImage((CMFCToolBarButton*)pThis, iImage);
+    static_cast<CMFCToolBarButton*>(pThis)->CMFCToolBarButton::SetImage(iImage);
 }
-namespace {
-void VSetImage(CMFCToolBarButton* p, int iImage) {
-    if (IsOwnObject(p)) { impl__SetImage_CMFCToolBarButton__UEAAXH_Z(p, iImage); return; }
-    typedef void (MS_ABI* Fn)(CMFCToolBarButton*, int);
-    VSlot<Fn>(p, 50)(p, iImage);
-}
-} // namespace
 
-// Retail mfc140u RVA 0x15e3b0, transcribed:
-//     if (m_bUserButton || (int)m_nID <= 0) return;
-//     if (afxUserToolsManager != NULL && afxUserToolsManager->FindTool(m_nID) != NULL)
-//         return;                                         // a user tool keeps its own image
-//     BOOL bWasImage = m_bImage;
-//     int iImage;
-//     if (CMFCToolBar::m_DefaultImages.Lookup(m_nID, iImage) && iImage >= 0) {   // 0x3b1f90, 0x2f610
-//         SetImage(iImage);                               // vslot 50 (+0x190)
-//     } else if (bWasImage) {
-//         m_bText = TRUE; m_bImage = FALSE;               // one QWORD store of 1 at +0x0c
-//         if (m_strText.IsEmpty())
-//             <m_strText = tooltip part of string resource m_nID>   // see TooltipFromResource
-//     }
-// (The earlier "base class: no-op" note came from a wine probe of a button
-// whose command had no default image and no prior image; the retail body is
-// the one above.)
 // Symbol: ?ResetImageToDefault@CMFCToolBarButton@@UEAAXXZ
 extern "C" void MS_ABI impl__ResetImageToDefault_CMFCToolBarButton__UEAAXXZ(void* pThis) {
     auto* p = static_cast<CMFCToolBarButton*>(pThis);
@@ -268,7 +241,7 @@ extern "C" void MS_ABI impl__ResetImageToDefault_CMFCToolBarButton__UEAAXXZ(void
     const BOOL bWasImage = p->m_bImage;
     const int iImage = DefaultImage(p->m_nID);
     if (iImage >= 0) {
-        VSetImage(p, iImage);
+        p->SetImage(iImage);
         return;
     }
     if (!bWasImage) return;
@@ -957,4 +930,24 @@ extern "C" void MS_ABI impl__SetProtectedCommands_CMFCToolBarButton__SAXAEBV__CL
     protectedCommands.RemoveAll();
     for (auto position = commands->GetHeadPosition(); position != nullptr;)
         protectedCommands.AddTail(commands->GetNext(position));
+}
+
+
+BOOL CMFCToolBarButton::OnToolHitTest(const CWnd* window, TOOLINFOW* info) {
+    return impl__OnToolHitTest_CMFCToolBarButton__UEAAHPEBVCWnd__PEAUtagTOOLINFOW___Z(this, window, info);
+}
+void CMFCToolBarButton::ResetImageToDefault() {
+    impl__ResetImageToDefault_CMFCToolBarButton__UEAAXXZ(this);
+}
+BOOL CMFCToolBarButton::IsFirstInGroup() const {
+    return impl__IsFirstInGroup_CMFCToolBarButton__UEBAHXZ(this);
+}
+BOOL CMFCToolBarButton::IsLastInGroup() const {
+    return impl__IsLastInGroup_CMFCToolBarButton__UEBAHXZ(this);
+}
+BOOL CMFCToolBarButton::SetACCData(CWnd* parent, CAccessibilityData& data) {
+    return impl__SetACCData_CMFCToolBarButton__UEAAHPEAVCWnd__AEAVCAccessibilityData___Z(this, parent, &data);
+}
+int CMFCToolBarButton::GetAccCount() {
+    return impl__GetAccCount_CMFCToolBarButton__UEAAHXZ(this);
 }

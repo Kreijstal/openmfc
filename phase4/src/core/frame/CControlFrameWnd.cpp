@@ -31,58 +31,49 @@
 //
 #include "detail/ManualSmallStubImplementationsSupport.h"
 
-#include <array>
-#include <algorithm>
-extern "C" void MS_ABI impl___1CWnd__UEAA_XZ(CWnd*);
-extern "C" CRuntimeClass* MS_ABI impl__GetRuntimeClass_CWnd__UEBAPEAUCRuntimeClass__XZ(const CWnd*);
-extern "C" const AFX_MSGMAP* MS_ABI impl__GetMessageMap_CControlFrameWnd__MEBAPEBUAFX_MSGMAP__XZ(const void*);
-extern "C" int MS_ABI impl__PreCreateWindow_CControlFrameWnd__UEAAHAEAUtagCREATESTRUCTW___Z(void*, CREATESTRUCTW&);
-extern "C" void MS_ABI impl__PostNcDestroy_CControlFrameWnd__MEAAXXZ(void*);
 extern "C" int MS_ABI impl__Create_CControlFrameWnd__UEAAHPEB_W_Z(void*, const wchar_t*);
+extern "C" int MS_ABI impl__PreCreateWindow_CControlFrameWnd__UEAAHAEAUtagCREATESTRUCTW___Z(void*, CREATESTRUCTW&);
+extern "C" void MS_ABI impl__OnActivate_CControlFrameWnd__IEAAXIPEAVCWnd__H_Z(void*, UINT, void*, int);
+extern "C" void MS_ABI impl__OnClose_CControlFrameWnd__IEAAXXZ(void*);
+extern "C" void MS_ABI impl__OnFrameClose_COleControl__MEAAXXZ(COleControl*);
+
 namespace {
-void* MS_ABI ControlFrameDeletingDestructor(void* object, unsigned flags) {
-    impl___1CWnd__UEAA_XZ(static_cast<CWnd*>(object));
-    if (flags & 1) {
-        if (flags & 4) ::operator delete(object, std::size_t(0xf0));
-        else std::free(object);
+struct ControlFrame final : CWnd {
+    explicit ControlFrame(COleControl* owner) : control(owner) {}
+    BOOL PreCreateWindow(CREATESTRUCTW& cs) override {
+        return impl__PreCreateWindow_CControlFrameWnd__UEAAHAEAUtagCREATESTRUCTW___Z(this, cs);
     }
-    return object;
-}
-void** ControlFrameVtable(void* const* baseTable) {
-    static auto slots = [baseTable] {
-        std::array<void*, 92> table{};
-        std::copy_n(baseTable, 91, table.begin());
-        table[0] = reinterpret_cast<void*>(&impl__GetRuntimeClass_CWnd__UEBAPEAUCRuntimeClass__XZ);
-        table[1] = reinterpret_cast<void*>(&ControlFrameDeletingDestructor);
-        table[12] = reinterpret_cast<void*>(&impl__GetMessageMap_CControlFrameWnd__MEBAPEBUAFX_MSGMAP__XZ);
-        table[27] = reinterpret_cast<void*>(&impl__PreCreateWindow_CControlFrameWnd__UEAAHAEAUtagCREATESTRUCTW___Z);
-        table[74] = reinterpret_cast<void*>(&impl__PostNcDestroy_CControlFrameWnd__MEAAXXZ);
-        table[91] = reinterpret_cast<void*>(&impl__Create_CControlFrameWnd__UEAAHPEB_W_Z);
-        return table;
-    }();
-    return slots.data();
-}
-}
+    void PostNcDestroy() override { delete this; }
+    virtual BOOL CreateFrame(const wchar_t* title) {
+        return impl__Create_CControlFrameWnd__UEAAHPEB_W_Z(this, title);
+    }
+    LRESULT WindowProc(UINT message, WPARAM wp, LPARAM lp) override {
+        if (message == WM_CLOSE) {
+            impl__OnClose_CControlFrameWnd__IEAAXXZ(this);
+            return 0;
+        }
+        if (message == WM_ACTIVATE) {
+            impl__OnActivate_CControlFrameWnd__IEAAXIPEAVCWnd__H_Z(
+                this, LOWORD(wp), CWnd::FromHandle(reinterpret_cast<HWND>(lp)), HIWORD(wp));
+            return 0;
+        }
+        return CWnd::WindowProc(message, wp, lp);
+    }
+    COleControl* control;
+};
+static_assert(sizeof(ControlFrame) == 0xf0 && offsetof(ControlFrame, control) == 0xe8);
 
-namespace {
-
-constexpr std::size_t kCControlFrameWnd_m_pCtrl = 0xe8;   // ctor 0x2b29d0 (mfc140u)
-static_assert(sizeof(CWnd) == kCControlFrameWnd_m_pCtrl,
-              "m_pCtrl is the first member past the CWnd base");
 static_assert(offsetof(CREATESTRUCTW, lpszClass) == 0x40,
               "PreCreateWindow (0x2b2a10, mfc140u) tests cs+0x40");
 
-// The class name OpenMFC's AfxEndDeferRegisterClass registers: it calls
-// RegisterOpenMFCClass (detail/WincoreSupport.cpp), which registers
-// g_szOpenMFCClass = L"OpenMFC_Window" (detail/WincoreSupport.h).  That header
-// is not included here because it references CFrameWnd::classCFrameWnd, a C++
-// data symbol this TU must not pull in; keep the two spellings in sync.
-constexpr const wchar_t kOpenMFCWndClass[] = L"OpenMFC_Window";
-
 inline void** Vtbl(void* p) { return *static_cast<void***>(p); }
-inline void* CtrlOf(void* pThis) {
-    return *reinterpret_cast<void**>(static_cast<unsigned char*>(pThis) +
-                                     kCControlFrameWnd_m_pCtrl);
+// The local COleControl base ends before the SDK-only control slots.
+// Concrete controls supplied by an MFC client provide the full vtable.
+bool HasControlOverrides(COleControl* control) {
+    MEMORY_BASIC_INFORMATION object{}, local{};
+    ::VirtualQuery(Vtbl(control), &object, sizeof(object));
+    ::VirtualQuery(reinterpret_cast<const void*>(&HasControlOverrides), &local, sizeof(local));
+    return object.Type == MEM_IMAGE && object.AllocationBase != local.AllocationBase;
 }
 
 using CreateExFn = int (MS_ABI*)(void* pThis, unsigned long dwExStyle,
@@ -101,20 +92,17 @@ using DeletingDtorFn = void* (MS_ABI*)(void* pThis, unsigned int flags);
 extern "C" int MS_ABI impl__AfxEndDeferRegisterClass__YAHJ_Z(long fToRegister);
 // ?Default@CWnd@@IEAA_JXZ -- defined in core/window/Thunks.cpp.
 extern "C" __int64 MS_ABI impl__Default_CWnd__IEAA_JXZ(CWnd* pThis);
-// ?SetFocus@COleControl@@QEAAPEAVCWnd@@XZ -- core/ole/COleControl.cpp.
-extern "C" CWnd* MS_ABI impl__SetFocus_COleControl__QEAAPEAVCWnd__XZ(COleControl* pThis);
+// ?SetFocus@COleControl@@QEAAPEAVCWnd@@XZ -- a non-static member taking only
+// `this`.  Its definition in core/ole/COleControl.cpp is still a generated
+// placeholder written with an empty parameter list that returns nullptr; this
+// declaration is the correct one (extern "C", so the two link to the same
+// symbol, and under MS_ABI the placeholder simply ignores rcx).
+extern "C" CWnd* MS_ABI impl__SetFocus_COleControl__QEAAPEAVCWnd__XZ(void* pThis);
 
-void CtlConstructFrame(void*, void*);
-
-// Retail mfc140u RVA 0x2b29d0.
 // Symbol: ??0CControlFrameWnd@@QEAA@PEAVCOleControl@@@Z
 extern "C" void* MS_ABI impl___0CControlFrameWnd__QEAA_PEAVCOleControl___Z(
     void* pThis, void* pControl) {
-    // Retail mfc140u RVA 0x2b29d0: construct CWnd, retain control, install vftable.
-    CtlConstructFrame(pThis, pControl);
-    // Keep the shared CWnd slots and apply this frame's virtual overrides.
-    *static_cast<void***>(pThis) = ControlFrameVtable(Vtbl(pThis));
-    return pThis;
+    return pThis ? ::new(pThis) ControlFrame(static_cast<COleControl*>(pControl)) : nullptr;
 }
 // Symbol: ?Create@CControlFrameWnd@@UEAAHPEB_W@Z
 // Transcribed from RVA 0x2b2a40 (mfc140u):
@@ -137,11 +125,15 @@ extern "C" int MS_ABI impl__Create_CControlFrameWnd__UEAAHPEB_W_Z(
 // arguments unused and no NULL test on m_pCtrl:
 //     CWnd::Default();                 // call 0x28ac80 = ?Default@CWnd@@IEAA_JXZ
 //     m_pCtrl->SetFocus();             // tail jmp 0x1e6690 = ?SetFocus@COleControl@@QEAAPEAVCWnd@@XZ
+// The SetFocus half currently reaches OpenMFC's placeholder COleControl::
+// SetFocus (a no-op returning nullptr, see the declaration above); it starts
+// working unchanged once that thunk is implemented.
 extern "C" void MS_ABI impl__OnActivate_CControlFrameWnd__IEAAXIPEAVCWnd__H_Z(
     void* pThis, unsigned int nState, void* pWndOther, int bMinimized) {
     (void)nState; (void)pWndOther; (void)bMinimized;
     (void)impl__Default_CWnd__IEAA_JXZ(static_cast<CWnd*>(pThis));
-    (void)impl__SetFocus_COleControl__QEAAPEAVCWnd__XZ(static_cast<COleControl*>(CtrlOf(pThis)));
+    if (auto* control = static_cast<ControlFrame*>(pThis)->control)
+        impl__SetFocus_COleControl__QEAAPEAVCWnd__XZ(control);
 }
 
 // Symbol: ?OnClose@CControlFrameWnd@@IEAAXXZ
@@ -150,8 +142,12 @@ extern "C" void MS_ABI impl__OnActivate_CControlFrameWnd__IEAAXIPEAVCWnd__H_Z(
 //     m_pCtrl->OnFrameClose();         // m_pCtrl (+0xe8) vftable +0x4f8
 //     DestroyWindow();                 // this vftable +0xd0 (slot 26), tail jmp
 extern "C" void MS_ABI impl__OnClose_CControlFrameWnd__IEAAXXZ(void* pThis) {
-    void* pCtrl = CtrlOf(pThis);
-    reinterpret_cast<ThisOnlyVoidFn>(Vtbl(pCtrl)[0x4f8 / 8])(pCtrl);
+    if (auto* control = static_cast<ControlFrame*>(pThis)->control) {
+        if (HasControlOverrides(control))
+            reinterpret_cast<ThisOnlyVoidFn>(Vtbl(control)[0x4f8 / 8])(control);
+        else
+            impl__OnFrameClose_COleControl__MEAAXXZ(control);
+    }
     reinterpret_cast<ThisOnlyIntFn>(Vtbl(pThis)[0xd0 / 8])(pThis);
 }
 
@@ -172,16 +168,23 @@ extern "C" void MS_ABI impl__PostNcDestroy_CControlFrameWnd__MEAAXXZ(void* pThis
 //     if (cs.lpszClass == NULL)                      // CREATESTRUCTW +0x40
 //         cs.lpszClass = <0x34fe80, L"AfxWnd140u">;
 //     return TRUE;
-// Deviation: OpenMFC's AfxEndDeferRegisterClass registers a single class named
-// g_szOpenMFCClass (detail/WincoreSupport.h; kOpenMFCWndClass above), not
-// "AfxWnd140u", so that is the name stored here: nothing in OpenMFC registers
-// "AfxWnd140u", so CreateWindowExW would reject the retail name.
 extern "C" int MS_ABI impl__PreCreateWindow_CControlFrameWnd__UEAAHAEAUtagCREATESTRUCTW___Z(
     void* pThis, CREATESTRUCTW& cs) {
     (void)pThis;
     impl__AfxEndDeferRegisterClass__YAHJ_Z(1);
     if (cs.lpszClass == nullptr) {
-        cs.lpszClass = kOpenMFCWndClass;
+        cs.lpszClass = L"AfxWnd140u";
     }
     return TRUE;
+}
+
+extern "C" void MS_ABI impl__GetUserType_COleControl__IEAAXPEA_W_Z(COleControl*, wchar_t*);
+
+CWnd* OpenMfcCreateControlFrame(COleControl* control) {
+    if (!control) return nullptr;
+    wchar_t title[256]{};
+    if (HasControlOverrides(control)) impl__GetUserType_COleControl__IEAAXPEA_W_Z(control, title);
+    auto* frame = new ControlFrame(control);
+    // CreateEx calls PostNcDestroy on failure. The frame deletes itself.
+    return frame->CreateFrame(title) ? frame : nullptr;
 }

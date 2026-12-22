@@ -1,5 +1,3 @@
-#include "detail/RibbonElementSideState.h"
-#include "detail/RibbonRetailVtables.h"
 // CMFCRibbonProgressBar — OpenMFC implementation.
 // Sources: cbarcore.cpp, mfccore.cpp
 
@@ -7,124 +5,152 @@
 
 #include "detail/CbarcoreSupport.h"
 #include "detail/MfccoreSupport.h"
-extern "C" void MS_ABI impl__CopyFrom_CMFCRibbonBaseElement__UEAAXAEBV1__Z(CMFCRibbonBaseElement*, const CMFCRibbonBaseElement&);
 
-extern "C" int MS_ABI impl__SetACCData_CMFCRibbonBaseElement__UEAAHPEAVCWnd__AEAVCAccessibilityData___Z(CMFCRibbonBaseElement*,CWnd*,CAccessibilityData&);
-extern "C" CWnd* MS_ABI impl__FromHandlePermanent_CWnd__SAPEAV1_PEAUHWND_____Z(HWND);
-extern "C" void* impl__m_pActivePopupMenu_CMFCPopupMenu__1PEAV1_EA;
-extern "C" void MS_ABI impl__UpdateAllShadows_CMFCPopupMenu__SAXPEAUtagRECT___Z(RECT*);
-// Retail mfc140u RVA 0x121940.
-extern double OpenMfcRibbonImageScale();
+#include "detail/RibbonElementSideState.h"
 
-// Retail mfc140u RVA 0x121940.
-// Symbol: ?GetRegularSize@CMFCRibbonProgressBar@@UEAA?AVCSize@@PEAVCDC@@@Z
-extern "C" void* MS_ABI impl__GetRegularSize_CMFCRibbonProgressBar__UEAA_AVCSize__PEAVCDC___Z(const CMFCRibbonProgressBar* pThis, void* pRet, CDC* /*pDC*/) {
-    // Retail RVA 0x121940 scales half the height delta, leaving width fixed.
-    int height=pThis->m_nHeight; double scale=OpenMfcRibbonImageScale();
-    if (scale!=1.) { int scaled=static_cast<int>(height*scale+.5); height=scaled-(scaled-height)/2; }
-    BuildCSizeResult(pRet,pThis->m_nWidth,height); return pRet;
+extern "C" void MS_ABI impl__CopyFrom_CMFCRibbonBaseElement__UEAAXAEBV1__Z(
+    CMFCRibbonBaseElement*, const CMFCRibbonBaseElement&);
+extern "C" void MS_ABI impl__Redraw_CMFCRibbonBaseElement__UEAAXXZ(CMFCRibbonBaseElement*);
+extern "C" int MS_ABI impl__SetACCData_CMFCRibbonBaseElement__UEAAHPEAVCWnd__AEAVCAccessibilityData___Z(
+    CMFCRibbonBaseElement*, CWnd*, CAccessibilityData&);
+double OpenMfcRibbonImageScale();
+
+static_assert(offsetof(CMFCRibbonProgressBar, m_nMin) == 0x180);
+static_assert(offsetof(CMFCRibbonProgressBar, m_bInfiniteMode) == 0x194);
+
+CMFCRibbonProgressBar::CMFCRibbonProgressBar() = default;
+CMFCRibbonProgressBar::CMFCRibbonProgressBar(UINT id, int width, int height)
+    : m_nWidth(width), m_nHeight(height) {
+    fields.id = id;
+    SetID(id);
 }
-// Symbol: ?OnDraw@CMFCRibbonProgressBar@@UEAAXPEAVCDC@@@Z
-extern "C" void MS_ABI impl__OnDraw_CMFCRibbonProgressBar__UEAAXPEAVCDC___Z(CMFCRibbonProgressBar* pThis, CDC* pDC) {
-    if (pThis == nullptr || pDC == nullptr) {
-        return;
-    }
-    (void)CMFCVisualManager::GetInstance();
-}
+CMFCRibbonProgressBar::~CMFCRibbonProgressBar() = default;
 
-// Retail mfc140u RVA 0x121a20.
-// Symbol: ?SetRange@CMFCRibbonProgressBar@@QEAAXHH@Z
-extern "C" void MS_ABI impl__SetRange_CMFCRibbonProgressBar__QEAAXHH_Z(CMFCRibbonProgressBar* pThis, int nMin, int nMax) {
-    pThis->m_nMin = nMin; pThis->m_nMax = nMax; // RVA 0x121a20
+void CMFCRibbonProgressBar::CommonInit() {
+    m_nMin = m_nPos = 0;
+    m_nMax = m_nWidth = 100;
+    m_nHeight = 22;
+    m_bInfiniteMode = FALSE;
 }
 
-// Retail mfc140u RVA 0x121a30.
-// Symbol: ?SetPos@CMFCRibbonProgressBar@@QEAAXHH@Z
-extern "C" void MS_ABI impl__SetPos_CMFCRibbonProgressBar__QEAAXHH_Z(CMFCRibbonProgressBar* pThis, int nPos, int bRedraw) {
-    pThis->m_nPos=(std::min)((std::max)(nPos,pThis->m_nMin),pThis->m_nMax);
-    if(!bRedraw) return;
-    openmfc::ribbon_side::CallRedraw(pThis);
-    auto* popup=static_cast<CWnd*>(impl__m_pActivePopupMenu_CMFCPopupMenu__1PEAV1_EA);
-    if(!popup || !impl__FromHandlePermanent_CWnd__SAPEAV1_PEAUHWND_____Z(popup->m_hWnd)) return;
-    auto getParent=openmfc::ribbon_side::VSlot<CWnd* (MS_ABI*)(void*)>(pThis,0x158);
-    if(!getParent(pThis)) return;
-    CRect screen=pThis->m_rect; ::MapWindowPoints(getParent(pThis)->m_hWnd,nullptr,reinterpret_cast<POINT*>(&screen),2);
-    impl__UpdateAllShadows_CMFCPopupMenu__SAXPEAUtagRECT___Z(reinterpret_cast<RECT*>(&screen));
+CSize CMFCRibbonProgressBar::GetRegularSize(CDC*) const {
+    const auto scaled = static_cast<int>(m_nHeight * OpenMfcRibbonImageScale() + 0.5);
+    return CSize(m_nWidth, scaled - (scaled - m_nHeight) / 2);
 }
 
-// Retail mfc140u RVA 0x121b10.
-// Symbol: ?SetInfiniteMode@CMFCRibbonProgressBar@@QEAAXH@Z
-extern "C" void MS_ABI impl__SetInfiniteMode_CMFCRibbonProgressBar__QEAAXH_Z(CMFCRibbonProgressBar* pThis, int bSet) {
-    pThis->m_bInfiniteMode = bSet; // RVA 0x121b10
+void CMFCRibbonProgressBar::SetRange(int minimum, int maximum) {
+    m_nMin = minimum;
+    m_nMax = maximum;
 }
 
-// Retail mfc140u RVA 0x121770.
-// Symbol: ?CommonInit@CMFCRibbonProgressBar@@IEAAXXZ
-extern "C" void MS_ABI impl__CommonInit_CMFCRibbonProgressBar__IEAAXXZ(CMFCRibbonProgressBar* pThis) {
-    pThis->m_nMin = pThis->m_nPos = 0; pThis->m_nMax = pThis->m_nWidth = 100; pThis->m_nHeight = 22; pThis->m_bInfiniteMode = FALSE; // RVA 0x121770
+void CMFCRibbonProgressBar::SetPos(int position, BOOL redraw) {
+    m_nPos = (std::min)(m_nMax, (std::max)(m_nMin, position));
+    if (redraw) impl__Redraw_CMFCRibbonBaseElement__UEAAXXZ(this);
 }
 
-// Retail mfc140u RVA 0x1218d0.
-// Symbol: ?CopyFrom@CMFCRibbonProgressBar@@MEAAXAEBVCMFCRibbonBaseElement@@@Z
-extern "C" void MS_ABI impl__CopyFrom_CMFCRibbonProgressBar__MEAAXAEBVCMFCRibbonBaseElement___Z(
-    CMFCRibbonProgressBar* pThis, const CMFCRibbonBaseElement* src) {
-    if (!pThis || !src) return;
-    impl__CopyFrom_CMFCRibbonBaseElement__UEAAXAEBV1__Z(pThis, *src);
-    const auto* p = static_cast<const CMFCRibbonProgressBar*>(src);
-    pThis->m_nMin = p->m_nMin; pThis->m_nMax = p->m_nMax; pThis->m_nPos = p->m_nPos;
-    pThis->m_nWidth = p->m_nWidth; pThis->m_nHeight = p->m_nHeight; pThis->m_bInfiniteMode = p->m_bInfiniteMode;
+void CMFCRibbonProgressBar::SetInfiniteMode(BOOL enabled) {
+    m_bInfiniteMode = enabled;
 }
 
-// Retail mfc140u RVA 0x121b20.
-// Symbol: ?OnDrawOnList@CMFCRibbonProgressBar@@MEAAXPEAVCDC@@V?$CStringT@_WV?$StrTraitMFC_DLL@_WV?$ChTraitsCRT@_W@ATL@@@@@ATL@@HVCRect@@HH@Z
-extern "C" void MS_ABI impl__OnDrawOnList_CMFCRibbonProgressBar__MEAAXPEAVCDC__V__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL__HVCRect__HH_Z(
-    CMFCRibbonProgressBar* pThis, CDC* pDC, CString text, int nTextOffset,
-    CRect rect, int bIsHighlighted, int bIsDisabled) {
-    // The by-value CString is consumed by this ABI callee, including during unwinding.
-    BOOL disabled=pThis->m_bIsDisabled; pThis->m_bIsDisabled=FALSE;
-    int previewWidth=2*rect.Height(); CRect label=rect; label.left+=nTextOffset; label.right-=previewWidth; label.DeflateRect(3,0);
-    openmfc::ribbon_side::VSlot<int (MS_ABI*)(void*,const wchar_t*,int,CRect*,UINT)>(pDC,0xe0)(pDC,text,text.GetLength(),&label,0x824);
-    CRect preview=rect; preview.left=preview.right-previewWidth; preview.DeflateRect(1,preview.Height()/4);
-    int pos=pThis->m_nPos; pThis->m_nPos=pThis->m_nMin; CRect empty;
-    auto* manager=CMFCVisualManager::GetInstance();
-    openmfc::ribbon_side::VSlot<void (MS_ABI*)(void*,CDC*,CMFCRibbonProgressBar*,const CRect*,const CRect*,BOOL)>(manager,0x550)(manager,pDC,pThis,&preview,&empty,FALSE);
-    pThis->m_bIsDisabled=disabled; pThis->m_nPos=pos;
+void CMFCRibbonProgressBar::CopyFrom(const CMFCRibbonBaseElement& source) {
+    if (&source == this || !openmfc::ribbon_side::IsKindOf(&source, "CMFCRibbonProgressBar")) return;
+    impl__CopyFrom_CMFCRibbonBaseElement__UEAAXAEBV1__Z(this, source);
+    const auto& src = static_cast<const CMFCRibbonProgressBar&>(source);
+    fields.id = GetID();
+    m_nMin = src.m_nMin;
+    m_nMax = src.m_nMax;
+    m_nPos = src.m_nPos;
+    m_nWidth = src.m_nWidth;
+    m_nHeight = src.m_nHeight;
+    m_bInfiniteMode = src.m_bInfiniteMode;
 }
 
-// Retail mfc140u RVA 0x121ca0.
-// Symbol: ?SetACCData@CMFCRibbonProgressBar@@MEAAHPEAVCWnd@@AEAVCAccessibilityData@@@Z
-extern "C" int MS_ABI impl__SetACCData_CMFCRibbonProgressBar__MEAAHPEAVCWnd__AEAVCAccessibilityData___Z(
-    CMFCRibbonProgressBar* pThis, CWnd* pParentWnd, void* data) {
-    auto& acc=*static_cast<CAccessibilityData*>(data);
-    if(!impl__SetACCData_CMFCRibbonBaseElement__UEAAHPEAVCWnd__AEAVCAccessibilityData___Z(pThis,pParentWnd,acc)) return FALSE;
-    acc.m_nAccRole=ROLE_SYSTEM_PROGRESSBAR; acc.m_strAccDefAction.Empty(); acc.m_bAccState=0;
-    acc.m_strAccValue.Format(L"%d",pThis->m_nPos); return TRUE;
+namespace {
+void DrawProgress(CDC* dc, CMFCRibbonProgressBar* bar, CRect rect) {
+    if (!dc || !dc->GetSafeHdc() || rect.IsRectEmpty() || bar->m_nMax <= bar->m_nMin) return;
+    const auto range = static_cast<long long>(bar->m_nMax) - bar->m_nMin;
+    const auto done = static_cast<long long>(std::clamp(bar->m_nPos, bar->m_nMin, bar->m_nMax)) - bar->m_nMin;
+    CRect chunk = rect;
+    chunk.right = chunk.left + static_cast<int>(done * rect.Width() / range);
+    chunk.DeflateRect(1, 1);
+    CMFCVisualManager::GetInstance()->OnDrawRibbonProgressBar(dc, bar, rect, chunk, bar->m_bInfiniteMode);
 }
-CMFCRibbonProgressBar::CMFCRibbonProgressBar() { m_nMax = 100; m_nWidth = 100; m_nHeight = 22; OpenMfcInstallRetailVft_CMFCRibbonProgressBar(this); }
-CMFCRibbonProgressBar::~CMFCRibbonProgressBar() {}
-void CMFCRibbonProgressBar::OnDraw(CDC* pDC) { (void)pDC; }
-CSize CMFCRibbonProgressBar::GetRegularSize(CDC* pDC) const { (void)pDC; return CSize(0, 0); }
-void CMFCRibbonProgressBar::CopyFrom(const CMFCRibbonBaseElement& src) { (void)src; }
-void CMFCRibbonProgressBar::OnDrawOnList(CDC* pDC, const CString& strText, int nTextOffset, CRect rect, int bIsHighlighted, int bIsDisabled) {
-    (void)pDC; (void)strText; (void)nTextOffset; (void)rect; (void)bIsHighlighted; (void)bIsDisabled;
 }
-int CMFCRibbonProgressBar::SetACCData(CWnd* pParentWnd, CAccessibilityData& data) {
-    (void)pParentWnd;
 
-    data.m_strAccName = GetText();
-    if (data.m_strAccName.IsEmpty()) {
-        data.m_strAccName = L"Progress";
-    }
+void CMFCRibbonProgressBar::OnDraw(CDC* dc) {
+    CRect rect = fields.rect;
+    rect.DeflateRect(5, 5);
+    DrawProgress(dc, this, rect);
+}
 
+void CMFCRibbonProgressBar::OnDrawOnList(CDC* dc, const CString& text, int textOffset,
+                                         CRect rect, int highlighted, int disabled) {
+    HDC hdc = dc ? dc->GetSafeHdc() : nullptr;
+    if (!hdc || rect.IsRectEmpty()) return;
+    const int saved = ::SaveDC(hdc);
+    if (disabled) ::SetTextColor(hdc, ::GetSysColor(COLOR_GRAYTEXT));
+    else if (highlighted) ::SetTextColor(hdc, ::GetSysColor(COLOR_HIGHLIGHTTEXT));
+    ::SetBkMode(hdc, TRANSPARENT);
+    rect.left += textOffset;
+    CRect gauge = rect;
+    gauge.left = (std::max)(gauge.left, gauge.right - (std::min)(rect.Width() / 2, m_nWidth));
+    gauge.DeflateRect(2, 3);
+    rect.right = gauge.left - 4;
+    ::DrawTextW(hdc, text, -1, rect, DT_SINGLELINE | DT_VCENTER | DT_END_ELLIPSIS | DT_NOPREFIX);
+    DrawProgress(dc, this, gauge);
+    if (saved) ::RestoreDC(hdc, saved);
+}
+
+int CMFCRibbonProgressBar::SetACCData(CWnd* parent, CAccessibilityData& data) {
+    if (!impl__SetACCData_CMFCRibbonBaseElement__UEAAHPEAVCWnd__AEAVCAccessibilityData___Z(this, parent, data))
+        return FALSE;
     data.m_nAccRole = ROLE_SYSTEM_PROGRESSBAR;
-    data.m_bAccState = STATE_SYSTEM_READONLY;
-    data.m_nAccHit = CHILDID_SELF;
-    data.m_strAccValue.Empty();
-    data.m_strDescription.Empty();
-    data.m_strAccKeys.Empty();
-    data.m_strAccHelp.Empty();
     data.m_strAccDefAction.Empty();
+    data.m_bAccState = 0;
+    wchar_t value[24]{};
+    _snwprintf(value, _countof(value) - 1, L"%d", m_nPos);
+    data.m_strAccValue = value;
     return TRUE;
 }
 
-CMFCRibbonProgressBar::CMFCRibbonProgressBar(UINT id, int width, int height) : CMFCRibbonProgressBar() { m_nID = id; m_nWidth = width; m_nHeight = height; }
+// Symbol: ?GetRegularSize@CMFCRibbonProgressBar@@UEAA?AVCSize@@PEAVCDC@@@Z
+extern "C" CSize* MS_ABI impl__GetRegularSize_CMFCRibbonProgressBar__UEAA_AVCSize__PEAVCDC___Z(
+    const CMFCRibbonProgressBar* pThis, CSize* result, CDC* dc) {
+    if (pThis && result) *result = pThis->GetRegularSize(dc);
+    return result;
+}
+// Symbol: ?OnDraw@CMFCRibbonProgressBar@@UEAAXPEAVCDC@@@Z
+extern "C" void MS_ABI impl__OnDraw_CMFCRibbonProgressBar__UEAAXPEAVCDC___Z(CMFCRibbonProgressBar* pThis, CDC* pDC) {
+    if (pThis) pThis->OnDraw(pDC);
+}
+// Symbol: ?SetRange@CMFCRibbonProgressBar@@QEAAXHH@Z
+extern "C" void MS_ABI impl__SetRange_CMFCRibbonProgressBar__QEAAXHH_Z(CMFCRibbonProgressBar* pThis, int nMin, int nMax) {
+    if (pThis) pThis->SetRange(nMin, nMax);
+}
+// Symbol: ?SetPos@CMFCRibbonProgressBar@@QEAAXHH@Z
+extern "C" void MS_ABI impl__SetPos_CMFCRibbonProgressBar__QEAAXHH_Z(CMFCRibbonProgressBar* pThis, int nPos, int bRedraw) {
+    if (pThis) pThis->SetPos(nPos, bRedraw);
+}
+// Symbol: ?SetInfiniteMode@CMFCRibbonProgressBar@@QEAAXH@Z
+extern "C" void MS_ABI impl__SetInfiniteMode_CMFCRibbonProgressBar__QEAAXH_Z(CMFCRibbonProgressBar* pThis, int bSet) {
+    if (pThis) pThis->SetInfiniteMode(bSet);
+}
+// Symbol: ?CommonInit@CMFCRibbonProgressBar@@IEAAXXZ
+extern "C" void MS_ABI impl__CommonInit_CMFCRibbonProgressBar__IEAAXXZ(CMFCRibbonProgressBar* pThis) {
+    if (pThis) pThis->CommonInit();
+}
+// Symbol: ?CopyFrom@CMFCRibbonProgressBar@@MEAAXAEBVCMFCRibbonBaseElement@@@Z
+extern "C" void MS_ABI impl__CopyFrom_CMFCRibbonProgressBar__MEAAXAEBVCMFCRibbonBaseElement___Z(
+    CMFCRibbonProgressBar* pThis, const CMFCRibbonBaseElement* src) {
+    if (pThis && src) pThis->CMFCRibbonProgressBar::CopyFrom(*src);
+}
+// Symbol: ?OnDrawOnList@CMFCRibbonProgressBar@@MEAAXPEAVCDC@@V?$CStringT@_WV?$StrTraitMFC_DLL@_WV?$ChTraitsCRT@_W@ATL@@@@@ATL@@HVCRect@@HH@Z
+extern "C" void MS_ABI impl__OnDrawOnList_CMFCRibbonProgressBar__MEAAXPEAVCDC__V__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL__HVCRect__HH_Z(
+    CMFCRibbonProgressBar* pThis, CDC* dc, CString label, int offset, CRect rect, int highlighted, int disabled) {
+    if (pThis) pThis->CMFCRibbonProgressBar::OnDrawOnList(dc, label, offset, rect, highlighted, disabled);
+}
+// Symbol: ?SetACCData@CMFCRibbonProgressBar@@MEAAHPEAVCWnd@@AEAVCAccessibilityData@@@Z
+extern "C" int MS_ABI impl__SetACCData_CMFCRibbonProgressBar__MEAAHPEAVCWnd__AEAVCAccessibilityData___Z(
+    CMFCRibbonProgressBar* pThis, CWnd* pParentWnd, void* data) {
+    return pThis && data && pThis->CMFCRibbonProgressBar::SetACCData(pParentWnd, *static_cast<CAccessibilityData*>(data));
+}

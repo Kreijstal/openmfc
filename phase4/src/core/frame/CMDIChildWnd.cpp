@@ -71,7 +71,6 @@ extern "C" int MS_ABI impl__UpdateClientEdge_CMDIChildWnd__IEAAHPEAUtagRECT___Z(
 // The linker-provided base of this DLL's own image (IsOwnObject).
 extern "C" IMAGE_DOS_HEADER __ImageBase;
 
-extern "C" void MS_ABI impl__AfxThrowInvalidArgException__YAXXZ();
 namespace {
 
 constexpr std::size_t kOffMenuShared      = 0x1d8;   // CMDIChildWnd::m_hMenuShared
@@ -339,20 +338,19 @@ extern "C" void MS_ABI impl__OnMDIActivate_CMDIChildWnd__IEAAXHPEAVCWnd__0_Z(
         }
     }
 }
-// Retail mfc140u RVA 0x2a7500.
 // Symbol: ?OnMouseActivate@CMDIChildWnd@@IEAAHPEAVCWnd@@II@Z
 extern "C" int MS_ABI impl__OnMouseActivate_CMDIChildWnd__IEAAHPEAVCWnd__II_Z(
     CMDIChildWnd* pThis, CWnd* pDesktopWnd, UINT nHitTest, UINT message) {
-    (void)pDesktopWnd; (void)nHitTest; (void)message;
+    if (!pThis) return MA_NOACTIVATE;
     const int result = static_cast<int>(impl__Default_CWnd__IEAA_JXZ(pThis));
-    if (result != MA_NOACTIVATE && result != MA_NOACTIVATEANDEAT) {
-        auto* frame = impl__GetMDIFrame_CMDIChildWnd__QEAAPEAVCMDIFrameWnd__XZ(pThis);
-        if (!frame) impl__AfxThrowInvalidArgException__YAXXZ();
-        if (impl__MDIGetActive_CMDIFrameWnd__QEBAPEAVCMDIChildWnd__PEAH_Z(frame, nullptr) != pThis) {
-            auto* parent = impl__FromHandle_CWnd__SAPEAV1_PEAUHWND_____Z(::GetParent(pThis->m_hWnd));
-            ::SendMessageW(parent->m_hWnd, WM_MDIACTIVATE, reinterpret_cast<WPARAM>(pThis->m_hWnd), 0);
-        }
+    if (result == MA_NOACTIVATE || result == MA_NOACTIVATEANDEAT) return result;
+    auto* frame = pThis->GetMDIFrame();
+    if (!frame) {
+        AfxThrowInvalidArgException();
+        return result;
     }
+    if (frame->MDIGetActive(nullptr) != pThis)
+        ::SendMessageW(::GetParent(pThis->m_hWnd), WM_MDIACTIVATE, reinterpret_cast<WPARAM>(pThis->m_hWnd), 0);
     return result;
 }
 // Symbol: ?OnNcActivate@CMDIChildWnd@@IEAAHH@Z
