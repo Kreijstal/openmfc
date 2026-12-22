@@ -80,18 +80,16 @@ BOOL COleDropTarget::Register(CWnd* window){
     return TRUE;
 }
 void COleDropTarget::Revoke(){
-    const HWND window = m_hWnd;
-    m_hWnd = nullptr;
-    if (window) {
-        auto* owner = static_cast<CWnd*>(CWnd::FromHandlePermanent(window));
-        if (owner && owner->m_pDropTarget == this) owner->m_pDropTarget = nullptr;
-    }
-    ReleaseData(m_lpDataObject);
-    if (window) {
-        ::RevokeDragDrop(window);
+    if (m_hWnd) {
+        ::RevokeDragDrop(m_hWnd);
         auto* unknown = GetInterface(&IID_IUnknown);
         ::CoLockObjectExternal(unknown, FALSE, TRUE);
+        // Both calls can run code of the application, which may change the window.
+        auto* owner = static_cast<CWnd*>(CWnd::FromHandlePermanent(m_hWnd));
+        if (owner && owner->m_pDropTarget == this) owner->m_pDropTarget = nullptr;
+        m_hWnd = nullptr;
     }
+    ReleaseData(m_lpDataObject);
 }
 DROPEFFECT COleDropTarget::OnDragEnter(CWnd* w,COleDataObject* d,DWORD keys,CPoint pt){auto* v=View(w);return v ? v->OnDragEnter(d,keys,pt):0;}
 DROPEFFECT COleDropTarget::OnDragOver(CWnd* w,COleDataObject* d,DWORD keys,CPoint pt){auto* v=View(w);return v ? v->OnDragOver(d,keys,pt):0;}

@@ -29,6 +29,8 @@
 // RVA 0x238540: `mov ecx, 0x48; call operator new`).
 #include "detail/CControlSiteFactoryMgrSupport.h"
 #include <new>
+extern "C" BOOL MS_ABI impl__AfxUnhookWindowCreate__YAHXZ();
+extern "C" void MS_ABI impl__AfxHookWindowCreate__YAXPEAVCWnd___Z(CWnd*);
 
 #ifdef __GNUC__
   #define G2_MS_ABI __attribute__((ms_abi))
@@ -1099,7 +1101,7 @@ extern "C" int MS_ABI impl__AfxEndDeferRegisterClass__YAHJ_Z(long requested) {
     add(0x01, L"AfxWnd140u", viewStyle, 0);
     add(0x20, L"AfxOleControl140u", viewStyle | CS_PARENTDC, 0);
     add(0x02, L"AfxControlBar140u", 0, COLOR_BTNFACE + 1);
-    add(0x04, L"AfxMDIFrame140u", 0, 0, 0x7a01);
+    add(0x04, L"AfxMDIFrame140u", CS_DBLCLKS, 0, 0x7a01);
     add(0x08, L"AfxFrameOrView140u", viewStyle, COLOR_WINDOW + 1, 0x7a02);
 
     // MFC's registration mask uses a different bit order from INITCOMMONCONTROLSEX.
@@ -2363,16 +2365,15 @@ extern "C" int MS_ABI impl__AfxParseURLEx__YAHPEB_WAEAKAEAV__CStringT__WV__StrTr
 }
 
 // Symbol: ?AfxPropPageCallback@@YAIPEAUHWND__@@IPEAU_PROPSHEETPAGEW@@@Z
-extern "C" unsigned int MS_ABI impl__AfxPropPageCallback__YAIPEAUHWND____IPEAU_PROPSHEETPAGEW___Z(void* /*struct*/* p0, unsigned int p1, void* /*struct*/* p2) {
-    // This repo has no CPropertyPage/CPropertySheet housekeeping hooked up
-    // to intercept via ppsp->lParam (no DlgcommonSupport.h / property-sheet
-    // infra found for it), so there is no internal state to update here.
-    // What IS safe and correct to honor is the documented Win32 contract for
-    // a PROPSHEETPAGE.pfnCallback: returning 0 for PSPCB_CREATE tells the
-    // property sheet manager to abort creating the page, so pass it through
-    // as TRUE (allow creation); PSPCB_RELEASE/anything else -> 0.
-    (void)p0; (void)p2;
-    return (p1 == PSPCB_CREATE) ? 1u : 0u;
+extern "C" UINT CALLBACK impl__AfxPropPageCallback__YAIPEAUHWND____IPEAU_PROPSHEETPAGEW___Z(
+    HWND, UINT message, PROPSHEETPAGEW* page) {
+    // The page object is attached to the window that is created next.
+    if (message == PSPCB_CREATE) {
+        impl__AfxHookWindowCreate__YAXPEAVCWnd___Z(reinterpret_cast<CWnd*>(page->lParam));
+        return TRUE;
+    }
+    if (message == PSPCB_RELEASE) impl__AfxUnhookWindowCreate__YAHXZ();
+    return 0;
 }
 // Symbol: ?AfxPropSheetCallback@@YAHPEAUHWND__@@I_J@Z
 // Retail, RVA 0x217780 (mfc140u).  On PSCB_PRECREATE (2) lParam is the sheet's
@@ -2745,16 +2746,15 @@ extern "C" int MS_ABI impl__AfxUnregisterSiteFactory__YAHPEAVIControlSiteFactory
 }
 // Symbol: ?AfxUnregisterWndClasses@@YAXXZ
 extern "C" void MS_ABI impl__AfxUnregisterWndClasses__YAXXZ() {
-    // OpenMFC only tracks the single base OpenMFC window-class atom; unwind
-    // it the same way RegisterOpenMFCClass registers it. Real MFC also
-    // unregisters AfxControlBar/AfxMDIFrame/etc., which OpenMFC does not
-    // model as separate classes yet.
-    if (g_atomOpenMFCClass) {
-        HINSTANCE hInst = AfxGetInstanceHandle();
-        if (!hInst) hInst = ::GetModuleHandleW(nullptr);
-        ::UnregisterClassW(g_szOpenMFCClass, hInst);
-        g_atomOpenMFCClass = 0;
-    }
+    // The classes that AfxEndDeferRegisterClass has registered for the module.
+    auto* module = impl__AfxGetModuleState__YAPEAVAFX_MODULE_STATE__XZ();
+    constexpr struct { DWORD flag; const wchar_t* name; } classes[] = {
+        {0x01, L"AfxWnd140u"}, {0x02, L"AfxControlBar140u"}, {0x04, L"AfxMDIFrame140u"},
+        {0x08, L"AfxFrameOrView140u"}, {0x20, L"AfxOleControl140u"}
+    };
+    for (const auto& item : classes)
+        if ((module->m_fRegisteredClasses & item.flag) && ::UnregisterClassW(item.name, module->m_hCurrentInstanceHandle))
+            module->m_fRegisteredClasses &= ~item.flag;
 }
 // Symbol: ?AfxVerifyLicFile@@YAHPEAUHINSTANCE__@@PEB_W1I@Z
 extern "C" int MS_ABI impl__AfxVerifyLicFile__YAHPEAUHINSTANCE____PEB_W1I_Z(void* /*struct*/* p0, const wchar_t* p1, const wchar_t* p2, unsigned int p3) {
@@ -2806,12 +2806,10 @@ extern "C" void MS_ABI impl__AfxWinTerm__YAXXZ() {
     //    CGdiObject temp maps + the nTempMapLock/nWndCreateLock counters) and
     //    ignores its HINSTANCE argument.
     impl__AfxTermThread__YAXPEAUHINSTANCE_____Z(nullptr);
-    // 2. Drop the window class registered lazily on first window creation
-    //    (detail/WincoreSupport.cpp's RegisterOpenMFCClass /
-    //    g_atomOpenMFCClass), through the existing hook that owns it.
+    // 2. Drop the window classes registered on first use.
     impl__AfxUnregisterWndClasses__YAXXZ();
     // Both steps are individually idempotent and safe before AfxWinInit ever
-    // ran (the temp maps are empty, the class atom is still zero), so calling
+    // ran (the temp maps are empty, no class is registered), so calling
     // AfxWinTerm twice is harmless.
     //
     // Real MFC leaves the module state's instance and resource

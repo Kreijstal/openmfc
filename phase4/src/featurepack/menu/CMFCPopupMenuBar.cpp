@@ -485,7 +485,6 @@ extern "C" int MS_ABI impl__Open_CSettingsStore__UEAAHPEB_W_Z(void* pThis, const
 extern "C" int MS_ABI impl__Read_CSettingsStore__UEAAHPEB_WAEAV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL___Z(
     void* pThis, const wchar_t* pszKey, CString* pValue);
 extern "C" CPen* MS_ABI impl__SelectObject_CDC__QEAAPEAVCPen__PEAV2__Z(CDC* pThis, CPen* pPen);
-extern "C" CPoint MS_ABI impl__MoveTo_CDC__QEAA_AVCPoint__HH_Z(CDC* pThis, int x, int y);
 extern "C" int MS_ABI impl__LineTo_CDC__QEAAHHH_Z(CDC* pThis, int x, int y);
 extern "C" int MS_ABI impl__LoadMenuBar_CMenuHash__QEAAHPEAUHMENU____PEAVCMFCToolBar___Z(CMenuHash* pThis, HMENU hMenu, CMFCToolBar* pBar);
 extern "C" void MS_ABI impl__AfxThrowInvalidArgException__YAXXZ();
@@ -704,11 +703,11 @@ extern "C" void MS_ABI impl__DrawDragCursor_CMFCPopupMenuBar__MEAAXPEAVCDC___Z(C
     for (int i = 0; i < 2; ++i) {
         const CRect& r = pBar->m_rectDrag;
         const int y = r.top + (r.bottom - r.top) / 2 - 1 + i;
-        impl__MoveTo_CDC__QEAA_AVCPoint__HH_Z(pDC, r.left, y);
+        ::MoveToEx(pDC->m_hDC, r.left, y, nullptr);
         impl__LineTo_CDC__QEAAHHH_Z(pDC, r.right, y);
-        impl__MoveTo_CDC__QEAA_AVCPoint__HH_Z(pDC, r.left + i, r.top + i);
+        ::MoveToEx(pDC->m_hDC, r.left + i, r.top + i, nullptr);
         impl__LineTo_CDC__QEAAHHH_Z(pDC, r.left + i, r.bottom - i);
-        impl__MoveTo_CDC__QEAA_AVCPoint__HH_Z(pDC, r.right - i - 1, r.top + i);
+        ::MoveToEx(pDC->m_hDC, r.right - i - 1, r.top + i, nullptr);
         impl__LineTo_CDC__QEAAHHH_Z(pDC, r.right - i - 1, r.bottom - i);
     }
     impl__SelectObject_CDC__QEAAPEAVCPen__PEAV2__Z(pDC, pOldPen);

@@ -34,25 +34,12 @@ extern "C" unsigned int MS_ABI impl__PreDrawPage_CPageSetupDialog__UEAAIGGPEAUta
     CPageSetupDialog* pThis, unsigned short wPaper, unsigned short wFlags, PAGESETUPDLGW* pPSD);
 
 namespace {
-// Retail CPageSetupDialog embeds PAGESETUPDLGW at +0x130; constructor RVA
-// 0x2189d0 (mfc140u) initializes that 0x80-byte block. The current public
-// class declaration's convenience fields do not match these retail offsets.
-constexpr size_t kPageSetupDataOffset = 0x130;
-static_assert(sizeof(PAGESETUPDLGW) == 0x80, "PAGESETUPDLGW retail size");
-static_assert(offsetof(PAGESETUPDLGW, hDevMode) == 0x10, "PAGESETUPDLGW hDevMode offset");
-static_assert(offsetof(PAGESETUPDLGW, hDevNames) == 0x18, "PAGESETUPDLGW hDevNames offset");
-static_assert(offsetof(PAGESETUPDLGW, Flags) == 0x20, "PAGESETUPDLGW Flags offset");
-static_assert(offsetof(PAGESETUPDLGW, rtMinMargin) == 0x2c, "PAGESETUPDLGW rtMinMargin offset");
-static_assert(offsetof(PAGESETUPDLGW, rtMargin) == 0x3c, "PAGESETUPDLGW rtMargin offset");
-
 PAGESETUPDLGW* PageSetupData(CPageSetupDialog* pThis) {
-    return reinterpret_cast<PAGESETUPDLGW*>(
-        reinterpret_cast<unsigned char*>(pThis) + kPageSetupDataOffset);
+    return &pThis->m_psd;
 }
 
 const PAGESETUPDLGW* PageSetupData(const CPageSetupDialog* pThis) {
-    return reinterpret_cast<const PAGESETUPDLGW*>(
-        reinterpret_cast<const unsigned char*>(pThis) + kPageSetupDataOffset);
+    return &pThis->m_psd;
 }
 }
 
@@ -227,31 +214,19 @@ extern "C" unsigned int MS_ABI impl__PreDrawPage_CPageSetupDialog__UEAAIGGPEAUta
     (void)pPSD;
     return 0;
 }
-CPageSetupDialog::CPageSetupDialog(unsigned long dwFlags, CWnd* pParentWnd)
-    : CDialog() {
-    (void)pParentWnd;
-    auto* psd = PageSetupData(this);
-    memset(psd, 0, sizeof(*psd));
-    psd->lStructSize = sizeof(*psd);
-    // Retail installs private MFC setup/paint hooks and enables both flags.
-    // The OpenMFC class has no corresponding virtual slots or setup-hook body,
-    // so clear those flags instead of passing an invalid or mis-dispatched hook.
-    psd->Flags = dwFlags & ~0x42000UL;
-    if (impl__AfxHelpEnabled__YAHXZ()) {
-        psd->Flags |= PSD_SHOWHELP;
-    }
+extern "C" UINT_PTR CALLBACK impl__AfxCommDlgProc__YA_KPEAUHWND____I_K_J_Z(HWND, UINT, WPARAM, LPARAM);
+extern "C" unsigned int MS_ABI impl__PaintHookProc_CPageSetupDialog__KAIPEAUHWND____I_K_J_Z(
+    HWND hWnd, unsigned int message, unsigned __int64 wParam, __int64 lParam);
+CPageSetupDialog::CPageSetupDialog(unsigned long dwFlags, CWnd* pParentWnd) : m_psd{} {
+    m_pParentWnd = pParentWnd;
+    m_psd.lStructSize = sizeof(m_psd);
+    m_psd.Flags = dwFlags | PSD_ENABLEPAGESETUPHOOK | PSD_ENABLEPAGEPAINTHOOK;
+    if (impl__AfxHelpEnabled__YAHXZ()) m_psd.Flags |= PSD_SHOWHELP;
+    m_psd.lpfnPageSetupHook = impl__AfxCommDlgProc__YA_KPEAUHWND____I_K_J_Z;
+    m_psd.lpfnPagePaintHook = reinterpret_cast<LPPAGEPAINTHOOK>(impl__PaintHookProc_CPageSetupDialog__KAIPEAUHWND____I_K_J_Z);
 }
-CPageSetupDialog::~CPageSetupDialog() {
-    auto* psd = PageSetupData(this);
-    if (psd->hDevMode != nullptr) {
-        GlobalFree(psd->hDevMode);
-        psd->hDevMode = nullptr;
-    }
-    if (psd->hDevNames != nullptr) {
-        GlobalFree(psd->hDevNames);
-        psd->hDevNames = nullptr;
-    }
-}
+// The caller owns the handles in PAGESETUPDLG.
+CPageSetupDialog::~CPageSetupDialog() = default;
 void CPageSetupDialog::GetMarginRect(RECT* pRect) const {
     if (pRect != nullptr) {
         *pRect = PageSetupData(this)->rtMargin;

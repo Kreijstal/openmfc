@@ -7,13 +7,14 @@
 #include "detail/ManualSmallStubImplementationsSupport.h"
 
 // Symbol: ?GetKeyName@CHotKeyCtrl@@SA?AV?$CStringT@_WV?$StrTraitMFC_DLL@_WV?$ChTraitsCRT@_W@ATL@@@@@ATL@@IH@Z
-extern "C" void MS_ABI impl__GetKeyName_CHotKeyCtrl__SA_AV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL__IH_Z(
+extern "C" CString* MS_ABI impl__GetKeyName_CHotKeyCtrl__SA_AV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL__IH_Z(
     CString* pRet, unsigned int vk, int extended) {
     new (pRet) CString(OpenMfcKeyName(vk, extended));
+    return pRet;
 }
 // Symbol: ?GetHotKeyName@CHotKeyCtrl@@QEBA?AV?$CStringT@_WV?$StrTraitMFC_DLL@_WV?$ChTraitsCRT@_W@ATL@@@@@ATL@@XZ
-extern "C" void MS_ABI impl__GetHotKeyName_CHotKeyCtrl__QEBA_AV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL__XZ(
-    CString* pRet, const CWnd* pThis) {
+extern "C" CString* MS_ABI impl__GetHotKeyName_CHotKeyCtrl__QEBA_AV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL__XZ(
+    const CWnd* pThis, CString* pRet) {
     CString result;
     HWND hwnd = pThis ? pThis->GetSafeHwnd() : nullptr;
     if (hwnd) {
@@ -26,6 +27,7 @@ extern "C" void MS_ABI impl__GetHotKeyName_CHotKeyCtrl__QEBA_AV__CStringT__WV__S
         result += OpenMfcKeyName(vk, (modifiers & HOTKEYF_EXT) != 0);
     }
     new (pRet) CString(result);
+    return pRet;
 }
 // Symbol: ??1CHotKeyCtrl@@UEAA@XZ
 extern "C" void MS_ABI impl___1CHotKeyCtrl__UEAA_XZ(void* pThis) {

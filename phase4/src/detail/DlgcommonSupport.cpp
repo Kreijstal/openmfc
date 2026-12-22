@@ -32,32 +32,38 @@ COLORREF s_acrCustClr[16] = {
     RGB(255,255,255), RGB(255,255,255), RGB(255,255,255), RGB(255,255,255),
     RGB(255,255,255), RGB(255,255,255), RGB(255,255,255), RGB(255,255,255)
 };
-extern "C" void MS_ABI impl__GetDeviceName_CPrintDialog__QEBA_AV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL__XZ(
+extern "C" CString* MS_ABI impl__GetDeviceName_CPrintDialog__QEBA_AV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL__XZ(
     const CPrintDialog* pThis, CString* __ret) {
     new(__ret) CString(pThis->GetDeviceName());
+    return __ret;
 }
-extern "C" void MS_ABI impl__GetDriverName_CPrintDialog__QEBA_AV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL__XZ(
+extern "C" CString* MS_ABI impl__GetDriverName_CPrintDialog__QEBA_AV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL__XZ(
     const CPrintDialog* pThis, CString* __ret) {
     new(__ret) CString(pThis->GetDriverName());
+    return __ret;
 }
-extern "C" void MS_ABI impl__GetPortName_CPrintDialog__QEBA_AV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL__XZ(
+extern "C" CString* MS_ABI impl__GetPortName_CPrintDialog__QEBA_AV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL__XZ(
     const CPrintDialog* pThis, CString* __ret) {
     new(__ret) CString(pThis->GetPortName());
+    return __ret;
 }
 extern "C" intptr_t MS_ABI impl__DoModal_CPageSetupDialog__UEAA_JXZ(CPageSetupDialog* pThis) {
-    return pThis ? pThis->DoModal() : IDCANCEL;
+    return pThis ? pThis->CPageSetupDialog::DoModal() : IDCANCEL;
 }
-extern "C" void MS_ABI impl__GetDeviceName_CPageSetupDialog__QEBA_AV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL__XZ(
+extern "C" CString* MS_ABI impl__GetDeviceName_CPageSetupDialog__QEBA_AV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL__XZ(
     const CPageSetupDialog* pThis, CString* __ret) {
     new(__ret) CString(pThis->GetDeviceName());
+    return __ret;
 }
-extern "C" void MS_ABI impl__GetDriverName_CPageSetupDialog__QEBA_AV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL__XZ(
+extern "C" CString* MS_ABI impl__GetDriverName_CPageSetupDialog__QEBA_AV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL__XZ(
     const CPageSetupDialog* pThis, CString* __ret) {
     new(__ret) CString(pThis->GetDriverName());
+    return __ret;
 }
-extern "C" void MS_ABI impl__GetPortName_CPageSetupDialog__QEBA_AV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL__XZ(
+extern "C" CString* MS_ABI impl__GetPortName_CPageSetupDialog__QEBA_AV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL__XZ(
     const CPageSetupDialog* pThis, CString* __ret) {
     new(__ret) CString(pThis->GetPortName());
+    return __ret;
 }
 UINT s_nFindReplaceMsg = 0;
 extern "C" int MS_ABI impl__Create_CFindReplaceDialog__UEAAHHPEB_W0KPEAVCWnd___Z(
@@ -67,6 +73,6 @@ extern "C" int MS_ABI impl__Create_CFindReplaceDialog__UEAAHHPEB_W0KPEAVCWnd___Z
     const wchar_t* lpszReplaceWith,
     unsigned long dwFlags,
     CWnd* pParentWnd) {
-    return pThis->Create(bFindDialogOnly, lpszFindWhat, lpszReplaceWith, dwFlags, pParentWnd);
+    return pThis->CFindReplaceDialog::Create(bFindDialogOnly, lpszFindWhat, lpszReplaceWith, dwFlags, pParentWnd);
 }
 } } }  // namespace openmfc::detail::dlgcommon

@@ -6,6 +6,7 @@
 // Only the generated thunk file (global_ddx_exchange.cpp) includes this header; it never
 // affects any client ABI.
 #pragma once
+#include "openmfc/afxctrlcontainer.h"
 #include "openmfc/afxwin.h"
 #include <windows.h>
 #include <commctrl.h>
@@ -35,7 +36,12 @@ inline void Control(void* pDX, int id, void* pv) {
     auto* control = static_cast<CWnd*>(pv);
     if (!dx || !control || control->m_hWnd || control->m_pCtrlSite) return;
     HWND hwnd = dx->PrepareCtrl(id);
-    if (hwnd && !control->SubclassWindow(hwnd)) {
+    // The dialog has already wrapped the library controls that have settings
+    // in its template. The object of the application takes their place.
+    auto* container = dx->m_pDlgWnd->m_pMFCCtrlContainer;
+    if (hwnd && container && container->IsSubclassedFeaturePackControl(hwnd)) {
+        container->ReSubclassControl(hwnd, static_cast<WORD>(id), *control);
+    } else if (hwnd && !control->SubclassWindow(hwnd)) {
         impl__AfxThrowNotSupportedException__YAXXZ();
         return;
     }

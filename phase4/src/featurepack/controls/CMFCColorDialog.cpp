@@ -63,6 +63,7 @@ BOOL CMFCColorDialog::OnInitDialog() {
     m_pPropSheet->AddPage(m_pColourSheetOne);
     m_pPropSheet->AddPage(m_pColourSheetTwo);
     if (!m_pPropSheet->CreatePages(this, rect)) {
+        m_pPropSheet = nullptr;   // it has deleted itself
         ClearPages();
         EndDialog(IDCANCEL);
     }

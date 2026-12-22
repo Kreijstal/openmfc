@@ -31,6 +31,8 @@
 #include <new>
 #include <cstdlib>
 #include <cstring>
+#include "detail/CTestCmdUISupport.h"
+extern "C" int MS_ABI impl__AfxEndDeferRegisterClass__YAHJ_Z(long);
 
 #ifdef __GNUC__
   #define MS_ABI __attribute__((ms_abi))
@@ -109,13 +111,10 @@ extern "C" void MS_ABI impl__CalcWindowRect_CWnd__UEAAXPEAUtagRECT__I_Z(
     if (!pThis || !lpClientRect) {
         return;
     }
-    // Retail: style = GetStyle(); if (nAdjustType == adjustInside/0)
-    // style &= ~0x200; AdjustWindowRectEx(rect, style, FALSE, GetExStyle()).
-    DWORD dwStyle = pThis->GetStyle();
-    if (nAdjustType == 0) {
-        dwStyle &= ~0x200u;
-    }
-    ::AdjustWindowRectEx(lpClientRect, dwStyle, FALSE, pThis->GetExStyle());
+    // Without outside adjustment the client edge is not part of the frame.
+    DWORD ex = pThis->GetExStyle();
+    if (nAdjustType == 0) ex &= ~static_cast<DWORD>(WS_EX_CLIENTEDGE);
+    ::AdjustWindowRectEx(lpClientRect, pThis->GetStyle(), FALSE, ex);
 }
 // Symbol: ?CheckAutoCenter@CWnd@@UEAAHXZ
 extern "C" int MS_ABI impl__CheckAutoCenter_CWnd__UEAAHXZ(CWnd* pThis)
@@ -402,32 +401,11 @@ extern "C" int MS_ABI impl__ShowWindow_CWnd__QEAAHH_Z(CWnd* pThis, int nCmdShow)
 // CWnd::EnableWindow
 // Symbol: ?PreCreateWindow@CWnd@@UEAAHAEAUtagCREATESTRUCTW@@@Z
 extern "C" int MS_ABI impl__PreCreateWindow_CWnd__UEAAHAEAUtagCREATESTRUCTW___Z(
-    CWnd* pThis, CREATESTRUCTW& cs)
+    CWnd*, CREATESTRUCTW& cs)
 {
-    if (!pThis) {
-        return FALSE;
-    }
-
-    if (!cs.lpszClass || cs.lpszClass[0] == 0) {
-        if (!g_atomOpenMFCClass) {
-            HINSTANCE hInst = AfxGetInstanceHandle();
-            if (!hInst) {
-                hInst = GetModuleHandle(nullptr);
-            }
-            if (hInst) {
-                g_atomOpenMFCClass = RegisterOpenMFCClass(hInst);
-            }
-        }
-        cs.lpszClass = g_szOpenMFCClass;
-    }
-    if (cs.style == 0) {
-        cs.style = WS_OVERLAPPEDWINDOW;
-    }
-    if (cs.hInstance == nullptr) {
-        cs.hInstance = AfxGetInstanceHandle();
-        if (!cs.hInstance) {
-            cs.hInstance = GetModuleHandle(nullptr);
-        }
+    if (!cs.lpszClass) {
+        impl__AfxEndDeferRegisterClass__YAHJ_Z(1);
+        cs.lpszClass = L"AfxWnd140u";
     }
     return TRUE;
 }
@@ -614,24 +592,21 @@ extern "C" void MS_ABI impl__PreSubclassWindow_CWnd__UEAAXXZ(CWnd* pThis) {
 
 // Symbol: ?OnCommand@CWnd@@MEAAH_K_J@Z
 extern "C" int MS_ABI impl__OnCommand_CWnd__MEAAH_K_J_Z(CWnd* pThis, WPARAM wParam, LPARAM lParam) {
-    if (!pThis) {
-        return FALSE;
+    const UINT id = LOWORD(wParam);
+    if (!id) return FALSE;
+    int code = HIWORD(wParam);
+    if (const auto control = reinterpret_cast<HWND>(lParam)) {
+        // The control may handle its own notification (ON_CONTROL_REFLECT).
+        if (CWnd::ReflectLastMsg(control, nullptr)) return TRUE;
+    } else {
+        // A disabled command is not carried out, also when it comes from an accelerator.
+        CTestCmdUI state;
+        state.m_nID = id;
+        pThis->OnCmdMsg(id, CN_UPDATE_COMMAND_UI, &state, nullptr);
+        if (!state.m_bEnabled) return TRUE;
+        code = CN_COMMAND;
     }
-
-    unsigned int nID = static_cast<unsigned int>(LOWORD(static_cast<UINT>(wParam)));
-    int nCode = static_cast<int>(HIWORD(static_cast<UINT>(wParam)));
-    void* pExtra = reinterpret_cast<void*>(lParam);
-    if (pThis->OnCmdMsg(nID, nCode, pExtra, nullptr)) {
-        return TRUE;
-    }
-
-    if (lParam) {
-        CWnd* pSender = CWnd::FromHandle(reinterpret_cast<HWND>(lParam));
-        if (pSender && pSender != pThis && pSender->OnCmdMsg(nID, nCode, pExtra, nullptr)) {
-            return TRUE;
-        }
-    }
-    return FALSE;
+    return pThis->OnCmdMsg(id, code, nullptr, nullptr);
 }
 // Symbol: ?OnFinalRelease@CWnd@@UEAAXXZ
 extern "C" void MS_ABI impl__OnFinalRelease_CWnd__UEAAXXZ(CWnd* pThis) {
@@ -1384,23 +1359,9 @@ int CWnd::OnCharToItem(UINT, CListBox* list, UINT) {
     if (list && list->SendChildNotifyLastMsg(&result)) return static_cast<int>(result);
     return static_cast<int>(Default());
 }
-int CWnd::OnChildNotify(UINT p0, ULONGLONG p1, LONGLONG p2, LONGLONG* p3)
+int CWnd::OnChildNotify(UINT message, ULONGLONG wParam, LONGLONG lParam, LONGLONG* result)
 {
-    if (!m_hWnd || !p3) {
-        return 0;
-    }
-
-    if (p0 == WM_COMMAND) {
-        return CWnd::OnCommand(static_cast<uintptr_t>(p1), p2);
-    }
-    if (p0 == WM_NOTIFY) {
-        auto* header = reinterpret_cast<NMHDR*>(p2);
-        if (!header) return FALSE;
-        WindowNotification notify{p3, header};
-        return OnCmdMsg(0, MAKELONG(header->code, WM_NOTIFY + WM_REFLECT_BASE), &notify, nullptr);
-    }
-
-    return 0;
+    return ReflectChildNotify(message, wParam, lParam, result);
 }
 int CWnd::OnCompareItem(int, COMPAREITEMSTRUCT* item) {
     LRESULT result{};
@@ -1766,12 +1727,43 @@ void CWnd::PrepareForHelp()
         ::SendMessage(hWndCapture, WM_CANCELMODE, 0, 0);
     }
 }
-int CWnd::ReflectChildNotify(UINT p0, ULONGLONG p1, LONGLONG p2, LONGLONG* p3)
+// A message about a control goes to the map of the control itself, under the
+// numbers of the ON_..._REFLECT entries. Returns FALSE when it has no handler.
+int CWnd::ReflectChildNotify(UINT message, ULONGLONG wParam, LONGLONG lParam, LONGLONG* result)
 {
-    if (OnChildNotify(p0, p1, p2, p3)) {
-        return TRUE;
+    switch (message) {
+    case WM_HSCROLL:
+    case WM_VSCROLL:
+    case WM_PARENTNOTIFY:
+    case WM_DRAWITEM:
+    case WM_MEASUREITEM:
+    case WM_DELETEITEM:
+    case WM_VKEYTOITEM:
+    case WM_CHARTOITEM:
+    case WM_COMPAREITEM:
+        return OnWndMsg(WM_REFLECT_BASE + message, static_cast<WPARAM>(wParam), static_cast<LPARAM>(lParam), result);
+    case WM_COMMAND: {
+        const BOOL handled = OnCmdMsg(0, MAKELONG(HIWORD(wParam), WM_COMMAND + WM_REFLECT_BASE), nullptr, nullptr);
+        if (handled && result) *result = 1;
+        return handled;
     }
-    return 0;
+    case WM_NOTIFY: {
+        auto* header = reinterpret_cast<NMHDR*>(lParam);
+        LRESULT ignored = 0;
+        WindowNotification notify{result ? result : &ignored, header};
+        return OnCmdMsg(0, MAKELONG(header->code, WM_NOTIFY + WM_REFLECT_BASE), &notify, nullptr);
+    }
+    default:
+        break;
+    }
+    if (message < WM_CTLCOLORMSGBOX || message > WM_CTLCOLORSTATIC) return FALSE;
+    struct ControlColor { HWND window; HDC dc; UINT type; };   // AFX_CTLCOLOR
+    ControlColor color{reinterpret_cast<HWND>(lParam), reinterpret_cast<HDC>(wParam), message - WM_CTLCOLORMSGBOX};
+    LRESULT brush = 0;
+    // Without a brush the parent chooses the colors.
+    if (!OnWndMsg(WM_REFLECT_BASE + 0x19 /* WM_CTLCOLOR */, 0, reinterpret_cast<LPARAM>(&color), &brush) || !brush) return FALSE;
+    if (result) *result = brush;
+    return TRUE;
 }
 void CWnd::RemoveRadioCheckFromGroup(const CObject* p0)
 {

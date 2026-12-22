@@ -139,11 +139,14 @@ extern "C" const wchar_t* MS_ABI impl___B__CSimpleStringT__W_00_ATL__QEBAPEB_WXZ
 // AfxSetWindowText(HWND, LPCWSTR): thin forward to ::SetWindowTextW.
 // Symbol: ?AfxSetWindowText@@YAXPEAUHWND__@@PEB_W@Z
 extern "C" void MS_ABI impl__AfxSetWindowText__YAXPEAUHWND____PEB_W_Z(
-        HWND hWnd, const wchar_t* lpszText) {
-    if (hWnd == nullptr) {
-        return;
-    }
-    ::SetWindowTextW(hWnd, lpszText ? lpszText : L"");
+    HWND hWnd, const wchar_t* lpszNew)
+{
+    if (!lpszNew) lpszNew = L"";
+    // Setting the same text again would only make the caption flicker.
+    const int length = ::lstrlenW(lpszNew);
+    wchar_t current[256]{};
+    if (length < 256 && ::GetWindowTextW(hWnd, current, 256) == length && !::lstrcmpW(current, lpszNew)) return;
+    ::SetWindowTextW(hWnd, lpszNew);
 }
 // AfxVariantInit(VARIANT*): clear a VARIANT to VT_EMPTY. Thin forward to
 // ::VariantInit (which simply zeroes the discriminant fields).

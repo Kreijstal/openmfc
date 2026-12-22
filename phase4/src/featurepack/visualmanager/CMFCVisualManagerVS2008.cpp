@@ -161,7 +161,6 @@ extern "C" unsigned long MS_ABI impl__SmartMixColors_CDrawingManager__SAKKKNHH_Z
 // ---- CDC (core/gdi/CDC.cpp, real bodies) ----
 extern "C" void MS_ABI impl__Draw3dRect_CDC__QEAAXPEBUtagRECT__KK_Z(
     CDC* pThis, const RECT* lpRect, unsigned long clrTopLeft, unsigned long clrBottomRight);
-extern "C" CPoint MS_ABI impl__MoveTo_CDC__QEAA_AVCPoint__HH_Z(CDC* pThis, int x, int y);
 extern "C" int MS_ABI impl__LineTo_CDC__QEAAHHH_Z(CDC* pThis, int x, int y);
 
 // ---- MFC's exported operator new, ??2@YAPEAX_K@Z (detail/MemcoreSupport.cpp) ----
@@ -513,7 +512,7 @@ void VS08_VertLine(CDC* pDC, int x, int y1, int y2, COLORREF clr)
     if (pDC == nullptr) return;
     HPEN hpen = ::CreatePen(PS_SOLID, 1, clr);
     HGDIOBJ hOld = (hpen != nullptr) ? ::SelectObject(pDC->m_hDC, hpen) : nullptr;
-    impl__MoveTo_CDC__QEAA_AVCPoint__HH_Z(pDC, x, y1);
+    ::MoveToEx(pDC->m_hDC, x, y1, nullptr);
     impl__LineTo_CDC__QEAAHHH_Z(pDC, x, y2);
     if (hOld != nullptr) ::SelectObject(pDC->m_hDC, hOld);
     if (hpen != nullptr) ::DeleteObject(hpen);

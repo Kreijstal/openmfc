@@ -26,7 +26,6 @@ extern "C" int      MS_ABI impl__SelectObject_CDC__QEAAHPEAVCRgn___Z(CDC* pThis,
 extern "C" int      MS_ABI impl__SelectClipRgn_CDC__QEAAHPEAVCRgn___Z(CDC* pThis, CRgn* pRgn);       // core/gdi/CDC.cpp
 extern "C" CGdiObject* MS_ABI impl__SelectStockObject_CDC__UEAAPEAVCGdiObject__H_Z(CDC* pThis, int nIndex); // core/gdi/CDC.cpp
 extern "C" int      MS_ABI impl__SetROP2_CDC__QEAAHH_Z(CDC* pThis, int nDrawMode);          // core/gdi/CDC.cpp
-extern "C" CPoint   MS_ABI impl__MoveTo_CDC__QEAA_AVCPoint__HH_Z(CDC* pThis, int x, int y); // core/gdi/CDC.cpp
 extern "C" int      MS_ABI impl__LineTo_CDC__QEAAHHH_Z(CDC* pThis, int x, int y);           // core/gdi/CDC.cpp
 extern "C" void     MS_ABI impl__FillSolidRect_CDC__QEAAXPEBUtagRECT__K_Z(CDC* pThis, const RECT* lpRect, unsigned long clr); // core/gdi/CDC.cpp
 extern "C" void     MS_ABI impl__Draw3dRect_CDC__QEAAXPEBUtagRECT__KK_Z(
@@ -294,11 +293,11 @@ extern "C" void MS_ABI impl__DrawItem_CMFCImagePaintArea__MEAAXPEAUtagDRAWITEMST
     CPen* pOldPen = impl__SelectObject_CDC__QEAAPEAVCPen__PEAV2__Z(pDC, &pen);
 
     for (int x = rectDraw.left + p->m_sizeCell.cx; x <= rectDraw.right - p->m_sizeCell.cx; x += p->m_sizeCell.cx) {
-        impl__MoveTo_CDC__QEAA_AVCPoint__HH_Z(pDC, x, rectDraw.top + 1);
+        ::MoveToEx(pDC->m_hDC, x, rectDraw.top + 1, nullptr);
         impl__LineTo_CDC__QEAAHHH_Z(pDC, x, rectDraw.bottom - 1);
     }
     for (int y = rectDraw.top + p->m_sizeCell.cy; y <= rectDraw.bottom - p->m_sizeCell.cy; y += p->m_sizeCell.cy) {
-        impl__MoveTo_CDC__QEAA_AVCPoint__HH_Z(pDC, rectDraw.left + 1, y);
+        ::MoveToEx(pDC->m_hDC, rectDraw.left + 1, y, nullptr);
         impl__LineTo_CDC__QEAAHHH_Z(pDC, rectDraw.right - 1, y);
     }
     impl__SelectObject_CDC__QEAAPEAVCPen__PEAV2__Z(pDC, pOldPen);
@@ -560,7 +559,7 @@ extern "C" void MS_ABI impl__OnLButtonUp_CMFCImagePaintArea__IEAAXIVCPoint___Z(
         }
         CGdiObject* pOldBitmap = SelectGdi(p, SafeHandle(p->m_pBitmap));
         CPen* pOldPen = impl__SelectObject_CDC__QEAAPEAVCPen__PEAV2__Z(&p->m_memDC, &p->m_penDraw);
-        impl__MoveTo_CDC__QEAA_AVCPoint__HH_Z(&p->m_memDC, rd.left, rd.top);
+        ::MoveToEx(p->m_memDC.m_hDC, rd.left, rd.top, nullptr);
         impl__LineTo_CDC__QEAAHHH_Z(&p->m_memDC, rd.right, rd.bottom);
         impl__DrawPixel_CMFCImagePaintArea__IEAAXUtagPOINT___Z(pThis, ptPacked);
         SelectGdi(p, SafeHandle(pOldBitmap));
@@ -690,7 +689,7 @@ extern "C" void MS_ABI impl__OnMouseMove_CMFCImagePaintArea__IEAAXIVCPoint___Z(
         if (p->m_rectDraw.right == p->m_rectDraw.left && p->m_rectDraw.bottom == p->m_rectDraw.top)
             continue;
         if (mode == kModeLine) {
-            impl__MoveTo_CDC__QEAA_AVCPoint__HH_Z(pDC, rect.left, rect.top);
+            ::MoveToEx(pDC->m_hDC, rect.left, rect.top, nullptr);
             impl__LineTo_CDC__QEAAHHH_Z(pDC, rect.right, rect.bottom);
         } else if (mode == kModeRect) {
             ::Rectangle(pDC->m_hDC, rect.left, rect.top, rect.right, rect.bottom);

@@ -3,6 +3,8 @@
 namespace openmfc { namespace detail {
 // Preserve the SDK's protected API while checking its physical ABI and allowing
 // focused fixtures to inspect the actual C++ fields without derived casts.
+// The first drag source reads the settings of the user. It can be a static object.
+extern bool oleDropSourceMetricsInitialized;
 struct OleDropSourceAccess {
     static CRect& Rectangle(COleDropSource* self) {return self->m_rectStartDrag;}
     static BOOL& Started(COleDropSource* self) {return self->m_bDragStarted;}

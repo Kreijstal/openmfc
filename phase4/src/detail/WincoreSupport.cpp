@@ -6,24 +6,6 @@ extern "C" LRESULT MS_ABI impl__AfxCallWndProc__YA_JPEAVCWnd__PEAUHWND____I_K_J_
     CWnd* pThis, HWND, UINT message, WPARAM wParam, LPARAM lParam);
 
 IMPLEMENT_DYNAMIC(CWnd, CCmdTarget)
-ATOM RegisterOpenMFCClass(HINSTANCE hInstance)
-{
-    WNDCLASSEXW wcex = {};
-    wcex.cbSize = sizeof(WNDCLASSEXW);
-    wcex.style = CS_HREDRAW | CS_VREDRAW | CS_DBLCLKS;
-    wcex.lpfnWndProc = AfxWndProc;
-    wcex.cbClsExtra = 0;
-    wcex.cbWndExtra = 0;
-    wcex.hInstance = hInstance;
-    wcex.hIcon = LoadIcon(nullptr, IDI_APPLICATION);
-    wcex.hCursor = LoadCursor(nullptr, IDC_ARROW);
-    wcex.hbrBackground = (HBRUSH)(COLOR_WINDOW + 1);
-    wcex.lpszMenuName = nullptr;
-    wcex.lpszClassName = g_szOpenMFCClass;
-    wcex.hIconSm = LoadIcon(nullptr, IDI_APPLICATION);
-
-    return RegisterClassExW(&wcex);
-}
 IMPLEMENT_DYNCREATE(CMDIFrameWnd, CFrameWnd)
 IMPLEMENT_DYNCREATE(CMDIChildWnd, CFrameWnd)
 namespace openmfc { namespace detail { namespace wincore {
@@ -90,7 +72,6 @@ void CWnd_SetMessageText(CWnd* pThis, const wchar_t* lpszText) {
         pFrame->SetMessageText(text);
     }
 }
-ATOM g_atomOpenMFCClass = 0;
 extern "C" CWnd* MS_ABI impl__FromHandle_CWnd__SAPAV1_PAUHWND_____Z(HWND hWnd) {
     return OpenMfcAttachCWnd(hWnd);
 }

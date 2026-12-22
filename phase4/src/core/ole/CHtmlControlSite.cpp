@@ -198,75 +198,75 @@ extern "C" void MS_ABI impl___1CHtmlControlSite__UEAA_XZ(
 // Symbol: ?ShowContextMenu@XDocHostUIHandler@CHtmlControlSite@@UEAAJKPEAUtagPOINT@@PEAUIUnknown@@PEAUIDispatch@@@Z
 extern "C" HRESULT MS_ABI impl__ShowContextMenu_XDocHostUIHandler_CHtmlControlSite__UEAAJKPEAUtagPOINT__PEAUIUnknown__PEAUIDispatch___Z(
     void* self, DWORD id, POINT* point, IUnknown* command, IDispatch* dispatch) {
-    return static_cast<ViewHost*>(self)->ShowContextMenu(id, point, command, dispatch);
+    return static_cast<ViewHost*>(self)->ViewHost::ShowContextMenu(id, point, command, dispatch);
 }
 // Symbol: ?GetHostInfo@XDocHostUIHandler@CHtmlControlSite@@UEAAJPEAU_DOCHOSTUIINFO@@@Z
 extern "C" HRESULT MS_ABI impl__GetHostInfo_XDocHostUIHandler_CHtmlControlSite__UEAAJPEAU_DOCHOSTUIINFO___Z(
     void* self, DOCHOSTUIINFO* info) {
-    return static_cast<ViewHost*>(self)->GetHostInfo(info);
+    return static_cast<ViewHost*>(self)->ViewHost::GetHostInfo(info);
 }
 // Symbol: ?ShowUI@XDocHostUIHandler@CHtmlControlSite@@UEAAJKPEAUIOleInPlaceActiveObject@@PEAUIOleCommandTarget@@PEAUIOleInPlaceFrame@@PEAUIOleInPlaceUIWindow@@@Z
 extern "C" HRESULT MS_ABI impl__ShowUI_XDocHostUIHandler_CHtmlControlSite__UEAAJKPEAUIOleInPlaceActiveObject__PEAUIOleCommandTarget__PEAUIOleInPlaceFrame__PEAUIOleInPlaceUIWindow___Z(
     void* self, DWORD id, IOleInPlaceActiveObject* active, IOleCommandTarget* commands, IOleInPlaceFrame* frame, IOleInPlaceUIWindow* document) {
-    return static_cast<ViewHost*>(self)->ShowUI(id, active, commands, frame, document);
+    return static_cast<ViewHost*>(self)->ViewHost::ShowUI(id, active, commands, frame, document);
 }
 // Symbol: ?HideUI@XDocHostUIHandler@CHtmlControlSite@@UEAAJXZ
 extern "C" HRESULT MS_ABI impl__HideUI_XDocHostUIHandler_CHtmlControlSite__UEAAJXZ(
     void* self) {
-    return static_cast<ViewHost*>(self)->HideUI();
+    return static_cast<ViewHost*>(self)->ViewHost::HideUI();
 }
 // Symbol: ?UpdateUI@XDocHostUIHandler@CHtmlControlSite@@UEAAJXZ
 extern "C" HRESULT MS_ABI impl__UpdateUI_XDocHostUIHandler_CHtmlControlSite__UEAAJXZ(
     void* self) {
-    return static_cast<ViewHost*>(self)->UpdateUI();
+    return static_cast<ViewHost*>(self)->ViewHost::UpdateUI();
 }
 // Symbol: ?EnableModeless@XDocHostUIHandler@CHtmlControlSite@@UEAAJH@Z
 extern "C" HRESULT MS_ABI impl__EnableModeless_XDocHostUIHandler_CHtmlControlSite__UEAAJH_Z(
     void* self, BOOL enable) {
-    return static_cast<ViewHost*>(self)->EnableModeless(enable);
+    return static_cast<ViewHost*>(self)->ViewHost::EnableModeless(enable);
 }
 // Symbol: ?OnDocWindowActivate@XDocHostUIHandler@CHtmlControlSite@@UEAAJH@Z
 extern "C" HRESULT MS_ABI impl__OnDocWindowActivate_XDocHostUIHandler_CHtmlControlSite__UEAAJH_Z(
     void* self, BOOL active) {
-    return static_cast<ViewHost*>(self)->OnDocWindowActivate(active);
+    return static_cast<ViewHost*>(self)->ViewHost::OnDocWindowActivate(active);
 }
 // Symbol: ?OnFrameWindowActivate@XDocHostUIHandler@CHtmlControlSite@@UEAAJH@Z
 extern "C" HRESULT MS_ABI impl__OnFrameWindowActivate_XDocHostUIHandler_CHtmlControlSite__UEAAJH_Z(
     void* self, BOOL active) {
-    return static_cast<ViewHost*>(self)->OnFrameWindowActivate(active);
+    return static_cast<ViewHost*>(self)->ViewHost::OnFrameWindowActivate(active);
 }
 // Symbol: ?ResizeBorder@XDocHostUIHandler@CHtmlControlSite@@UEAAJPEBUtagRECT@@PEAUIOleInPlaceUIWindow@@H@Z
 extern "C" HRESULT MS_ABI impl__ResizeBorder_XDocHostUIHandler_CHtmlControlSite__UEAAJPEBUtagRECT__PEAUIOleInPlaceUIWindow__H_Z(
     void* self, LPCRECT rect, IOleInPlaceUIWindow* window, BOOL frame) {
-    return static_cast<ViewHost*>(self)->ResizeBorder(rect, window, frame);
+    return static_cast<ViewHost*>(self)->ViewHost::ResizeBorder(rect, window, frame);
 }
 // Symbol: ?TranslateAcceleratorW@XDocHostUIHandler@CHtmlControlSite@@UEAAJPEAUtagMSG@@PEBU_GUID@@K@Z
 extern "C" HRESULT MS_ABI impl__TranslateAcceleratorW_XDocHostUIHandler_CHtmlControlSite__UEAAJPEAUtagMSG__PEBU_GUID__K_Z(
     void* self, MSG* message, const GUID* group, DWORD id) {
-    return static_cast<ViewHost*>(self)->TranslateAcceleratorW(message, group, id);
+    return static_cast<ViewHost*>(self)->ViewHost::TranslateAcceleratorW(message, group, id);
 }
 // Symbol: ?GetOptionKeyPath@XDocHostUIHandler@CHtmlControlSite@@UEAAJPEAPEA_WK@Z
 extern "C" HRESULT MS_ABI impl__GetOptionKeyPath_XDocHostUIHandler_CHtmlControlSite__UEAAJPEAPEA_WK_Z(
     void* self, LPWSTR* path, DWORD reserved) {
-    return static_cast<ViewHost*>(self)->GetOptionKeyPath(path, reserved);
+    return static_cast<ViewHost*>(self)->ViewHost::GetOptionKeyPath(path, reserved);
 }
 // Symbol: ?GetDropTarget@XDocHostUIHandler@CHtmlControlSite@@UEAAJPEAUIDropTarget@@PEAPEAU3@@Z
 extern "C" HRESULT MS_ABI impl__GetDropTarget_XDocHostUIHandler_CHtmlControlSite__UEAAJPEAUIDropTarget__PEAPEAU3__Z(
     void* self, IDropTarget* target, IDropTarget** result) {
-    return static_cast<ViewHost*>(self)->GetDropTarget(target, result);
+    return static_cast<ViewHost*>(self)->ViewHost::GetDropTarget(target, result);
 }
 // Symbol: ?GetExternal@XDocHostUIHandler@CHtmlControlSite@@UEAAJPEAPEAUIDispatch@@@Z
 extern "C" HRESULT MS_ABI impl__GetExternal_XDocHostUIHandler_CHtmlControlSite__UEAAJPEAPEAUIDispatch___Z(
     void* self, IDispatch** result) {
-    return static_cast<ViewHost*>(self)->GetExternal(result);
+    return static_cast<ViewHost*>(self)->ViewHost::GetExternal(result);
 }
 // Symbol: ?TranslateUrl@XDocHostUIHandler@CHtmlControlSite@@UEAAJKPEA_WPEAPEA_W@Z
 extern "C" HRESULT MS_ABI impl__TranslateUrl_XDocHostUIHandler_CHtmlControlSite__UEAAJKPEA_WPEAPEA_W_Z(
     void* self, DWORD flags, LPWSTR url, LPWSTR* result) {
-    return static_cast<ViewHost*>(self)->TranslateUrl(flags, url, result);
+    return static_cast<ViewHost*>(self)->ViewHost::TranslateUrl(flags, url, result);
 }
 // Symbol: ?FilterDataObject@XDocHostUIHandler@CHtmlControlSite@@UEAAJPEAUIDataObject@@PEAPEAU3@@Z
 extern "C" HRESULT MS_ABI impl__FilterDataObject_XDocHostUIHandler_CHtmlControlSite__UEAAJPEAUIDataObject__PEAPEAU3__Z(
     void* self, IDataObject* object, IDataObject** result) {
-    return static_cast<ViewHost*>(self)->FilterDataObject(object, result);
+    return static_cast<ViewHost*>(self)->ViewHost::FilterDataObject(object, result);
 }

@@ -135,7 +135,7 @@ extern "C" void MS_ABI impl__AfxThrowInvalidArgException__YAXXZ();
 //   core/collections/CStringList.cpp : ctor / dtor / AddTail(const CString&) / RemoveHead / FindIndex
 extern "C" void* MS_ABI impl___0CStringList__QEAA__J_Z(CStringList* pThis, long long nBlockSize);
 extern "C" void MS_ABI impl___1CStringList__UEAA_XZ(CStringList* pThis);
-extern "C" void MS_ABI impl__RemoveHead_CStringList__QEAA_AV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL__XZ(
+extern "C" void* MS_ABI impl__RemoveHead_CStringList__QEAA_AV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL__XZ(
     CStringList* pThis, void* ret);
 //   core/runtime/CObject.cpp : ?GetRuntimeClass@CObject@@UEBAPEAUCRuntimeClass@@XZ
 extern "C" CRuntimeClass* MS_ABI impl__GetRuntimeClass_CObject__UEBAPEAUCRuntimeClass__XZ(const void* pThis);

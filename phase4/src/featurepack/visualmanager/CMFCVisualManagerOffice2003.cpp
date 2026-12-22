@@ -246,7 +246,6 @@ extern "C" void MS_ABI impl__DrawRect_CDrawingManager__QEAAXAEBVCRect__KK_Z(void
 extern "C" void MS_ABI impl__FillSolidRect_CDC__QEAAXHHHHK_Z(CDC* pThis, int x, int y, int cx, int cy, unsigned long clr);
 extern "C" void MS_ABI impl__Draw3dRect_CDC__QEAAXPEBUtagRECT__KK_Z(CDC* pThis, const RECT* lpRect, unsigned long clrTopLeft, unsigned long clrBottomRight);
 extern "C" unsigned long MS_ABI impl__SetTextColor_CDC__UEAAKK_Z(CDC* pThis, unsigned long crColor);
-extern "C" CPoint MS_ABI impl__MoveTo_CDC__QEAA_AVCPoint__HH_Z(CDC* pThis, int x, int y);
 extern "C" int MS_ABI impl__LineTo_CDC__QEAAHHH_Z(CDC* pThis, int x, int y);
 // CMenuImages::Draw, both overloads.  Defined -- as empty stubs with
 // auto-generated parameter lists that do NOT match the mangled names -- in
@@ -909,7 +908,7 @@ void O2003_PenLine(CDC* pDC, int x1, int y1, int x2, int y2, COLORREF clr)
     HPEN pen = ::CreatePen(PS_SOLID, 1, clr);
     if (pen == nullptr) return;
     HGDIOBJ old = ::SelectObject(pDC->m_hDC, pen);
-    impl__MoveTo_CDC__QEAA_AVCPoint__HH_Z(pDC, x1, y1);
+    ::MoveToEx(pDC->m_hDC, x1, y1, nullptr);
     impl__LineTo_CDC__QEAAHHH_Z(pDC, x2, y2);
     ::SelectObject(pDC->m_hDC, old);
     ::DeleteObject(pen);

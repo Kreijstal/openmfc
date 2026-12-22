@@ -612,8 +612,7 @@ extern "C" void MS_ABI impl__Attach_COleVariant__QEAAXAEAUtagVARIANT___Z(
     VariantInit(pSrc);
 }
 extern "C" VARIANT* MS_ABI impl__Detach_COleVariant__QEAA_AUtagVARIANT__XZ(
-    VARIANT* pRet, COleVariant* pThis
-) {
+    COleVariant* pThis, VARIANT* pRet) {
     if (!pRet) return nullptr;
     VariantInit(pRet);
     if (!pThis) return pRet;

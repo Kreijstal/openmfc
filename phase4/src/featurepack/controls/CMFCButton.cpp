@@ -245,7 +245,11 @@ LRESULT CMFCButton::OnInitControl(WPARAM size, LPARAM data) {
     CString style(L"MFCButton_Style"), tooltip;
     int value;
     if (impl__ReadInt_CTagManager__QEAAHAEBV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL__AEAH_Z(
-            properties, &style, &value) && value >= 0 && value <= 3) m_nFlatStyle = value;
+            properties, &style, &value) && value >= 4 && value <= 7) {
+        // The dialog editor stores 3-D, flat, no borders and semi-flat.
+        static constexpr int styles[] = {0, 1, 3, 2};   // CMFCButton::FlatStyle
+        m_nFlatStyle = styles[value - 4];
+    }
     if (impl__ReadBoolProp__YAHAEAVCTagManager__PEB_WAEAH_Z(properties, L"MFCButton_Autosize", &value) && value)
         SizeToContent();
     if (impl__ReadBoolProp__YAHAEAVCTagManager__PEB_WAEAH_Z(properties, L"MFCButton_FullTextTool", &value))

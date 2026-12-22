@@ -183,60 +183,6 @@ UINT HashCStringKey(const CString& key);
 } } }
 
 namespace openmfc { namespace detail { namespace filecore {
-struct CStringMapStringState {
-    explicit CStringMapStringState(int nBlockSize = 10) : data(nBlockSize) {}
-
-    void MarkDirty() { pairsDirty = true; }
-
-    void EnsurePairs() {
-        if (!pairsDirty) {
-            return;
-        }
-        pairs.clear();
-        CMapStringToString::CPair* previous = nullptr;
-        auto pos = data.GetStartPosition();
-        while (pos != CMapStringToString::POSITION(nullptr, 0)) {
-            CString key;
-            CString value;
-            data.GetNextAssoc(pos, key, value);
-            auto pair = std::make_unique<CMapStringToString::CPair>();
-            pair->pNextAssoc = nullptr;
-            pair->nHashValue = HashCStringKey(key);
-            pair->key = key;
-            pair->value = value;
-            CMapStringToString::CPair* raw = pair.get();
-            if (previous) {
-                previous->pNextAssoc = raw;
-            }
-            pairs.push_back(std::move(pair));
-            previous = raw;
-        }
-        pairsDirty = false;
-    }
-
-    CMapStringToString::CPair* PLookup(const wchar_t* key) {
-        EnsurePairs();
-        CString lookup = NormalizeStringKey(key);
-        for (const auto& pair : pairs) {
-            if (pair->key == lookup) {
-                return pair.get();
-            }
-        }
-        return nullptr;
-    }
-
-    const CMapStringToString::CPair* PLookup(const wchar_t* key) const {
-        return const_cast<CStringMapStringState*>(this)->PLookup(key);
-    }
-
-    CMap<CString, const CString&, CString, const CString&> data;
-    CString lookupKeyScratch;
-    std::vector<std::unique_ptr<CMapStringToString::CPair>> pairs;
-    bool pairsDirty = true;
-};
-} } }
-
-namespace openmfc { namespace detail { namespace filecore {
 template<typename Wrapper, typename TYPE, typename ARG_TYPE>
 static CArray<TYPE, ARG_TYPE>& EnsureArrayStorage(const Wrapper* self) {
     return EnsureCollectionState<Wrapper, ArrayWrapperState<TYPE, ARG_TYPE>>(self).data;
@@ -293,14 +239,6 @@ template<typename Wrapper, typename VALUE, typename ARG_VALUE>
 static const CStringKeyMapState<VALUE, ARG_VALUE>* FindCStringKeyMapStorage(const Wrapper* self) {
     return FindCollectionState<Wrapper, CStringKeyMapState<VALUE, ARG_VALUE>>(self);
 }
-} } }
-
-namespace openmfc { namespace detail { namespace filecore {
-CStringMapStringState& EnsureCStringMapStringStorage(const CMapStringToString* self, int nBlockSize = 10);
-} } }
-
-namespace openmfc { namespace detail { namespace filecore {
-const CStringMapStringState* FindCStringMapStringStorage(const CMapStringToString* self);
 } } }
 
 namespace openmfc { namespace detail { namespace filecore {

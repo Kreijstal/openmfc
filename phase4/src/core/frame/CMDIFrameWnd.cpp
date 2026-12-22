@@ -8,6 +8,7 @@
 #include "detail/WindowMessageSupport.h"
 #include "detail/MessageMapEntries.h"
 #include "openmfc/afxpriv.h"
+extern "C" int MS_ABI impl__AfxEndDeferRegisterClass__YAHJ_Z(long);
 
 // Symbol: ?CreateNewChild@CMDIFrameWnd@@QEAAPEAVCMDIChildWnd@@PEAUCRuntimeClass@@IPEAUHMENU__@@PEAUHACCEL__@@@Z
 extern "C" CMDIChildWnd* MS_ABI impl__CreateNewChild_CMDIFrameWnd__QEAAPEAVCMDIChildWnd__PEAUCRuntimeClass__IPEAUHMENU____PEAUHACCEL_____Z(
@@ -127,7 +128,10 @@ extern "C" LRESULT MS_ABI impl__OnCommandHelp_CMDIFrameWnd__IEAA_J_K_J_Z(
 extern "C" int MS_ABI impl__OnCreateClient_CMDIFrameWnd__UEAAHPEAUtagCREATESTRUCTW__PEAUCCreateContext___Z(
     CMDIFrameWnd* pThis, CREATESTRUCTW* pCreateStruct, CCreateContext* pContext) {
     (void)pContext;
-    return pThis ? pThis->CreateClient(pCreateStruct, nullptr) : FALSE;
+    // The Window menu lists the documents.
+    CMenu* menu = pThis->GetMenu();
+    const auto windows = menu ? reinterpret_cast<HMENU>(pThis->GetWindowMenuPopup(menu->m_hMenu)) : nullptr;
+    return pThis->CreateClient(pCreateStruct, windows ? CMenu::FromHandle(windows) : nullptr);
 }
 extern "C" void MS_ABI impl__OnDestroy_CFrameWnd__IEAAXXZ(CFrameWnd* pThis);
 // Symbol: ?OnDestroy@CMDIFrameWnd@@IEAAXXZ
@@ -166,15 +170,23 @@ extern "C" void MS_ABI impl__OnSize_CMDIFrameWnd__IEAAXIHH_Z(CMDIFrameWnd* pThis
 }
 // Symbol: ?OnUpdateFrameMenu@CMDIFrameWnd@@UEAAXPEAUHMENU__@@@Z
 extern "C" void MS_ABI impl__OnUpdateFrameMenu_CMDIFrameWnd__UEAAXPEAUHMENU_____Z(CMDIFrameWnd* pThis, HMENU hMenuAlt) {
-    if (pThis) {
-        pThis->CFrameWnd::OnUpdateFrameMenu(hMenuAlt);
+    if (auto* child = static_cast<CMDIChildWnd*>(pThis->MDIGetActive(nullptr))) {
+        child->OnUpdateFrameMenu(TRUE, child, hMenuAlt);
+        return;
     }
+    // Without a document the frame shows its own menu.
+    if (!hMenuAlt) hMenuAlt = pThis->m_retailPrefix.m_hMenuDefault;
+    ::SendMessageW(pThis->m_hWndMDIClient, WM_MDISETMENU, reinterpret_cast<WPARAM>(hMenuAlt),
+                   reinterpret_cast<LPARAM>(pThis->GetWindowMenuPopup(hMenuAlt)));
 }
 // Symbol: ?OnUpdateFrameTitle@CMDIFrameWnd@@UEAAXH@Z
 extern "C" void MS_ABI impl__OnUpdateFrameTitle_CMDIFrameWnd__UEAAXH_Z(CMDIFrameWnd* pThis, int bAddToTitle) {
-    if (pThis) {
-        pThis->CFrameWnd::OnUpdateFrameTitle(bAddToTitle);
-    }
+    if (!(pThis->GetStyle() & FWS_ADDTOTITLE)) return;
+    // Windows itself adds the title of a maximized child.
+    auto* child = bAddToTitle ? static_cast<CMDIChildWnd*>(pThis->MDIGetActive(nullptr)) : nullptr;
+    if (child && (child->GetStyle() & WS_MAXIMIZE)) child = nullptr;
+    CDocument* document = child ? child->GetActiveDocument() : nullptr;
+    pThis->UpdateFrameTitleForDocument(document ? document->GetTitle() : nullptr);
 }
 // Symbol: ?OnUpdateMDIWindowCmd@CMDIFrameWnd@@IEAAXPEAVCCmdUI@@@Z
 extern "C" void MS_ABI impl__OnUpdateMDIWindowCmd_CMDIFrameWnd__IEAAXPEAVCCmdUI___Z(CMDIFrameWnd* pThis, CCmdUI* pCmdUI) {
@@ -194,8 +206,13 @@ extern "C" void MS_ABI impl__OnWindowNew_CMDIFrameWnd__IEAAXXZ(CMDIFrameWnd* pTh
 }
 // Symbol: ?PreCreateWindow@CMDIFrameWnd@@UEAAHAEAUtagCREATESTRUCTW@@@Z
 extern "C" int MS_ABI impl__PreCreateWindow_CMDIFrameWnd__UEAAHAEAUtagCREATESTRUCTW___Z(
-    CMDIFrameWnd* pThis, CREATESTRUCTW& cs) {
-    return impl__PreCreateWindow_CFrameWnd__MEAAHAEAUtagCREATESTRUCTW___Z(pThis, cs);
+    CMDIFrameWnd*, CREATESTRUCTW& cs) {
+    // The client window brings the edge and shows the document in the title.
+    if (!cs.lpszClass) {
+        impl__AfxEndDeferRegisterClass__YAHJ_Z(4);
+        cs.lpszClass = L"AfxMDIFrame140u";
+    }
+    return TRUE;
 }
 // Symbol: ?PreTranslateMessage@CMDIFrameWnd@@UEAAHPEAUtagMSG@@@Z
 extern "C" int MS_ABI impl__PreTranslateMessage_CMDIFrameWnd__UEAAHPEAUtagMSG___Z(CMDIFrameWnd* pThis, MSG* pMsg) {
@@ -283,7 +300,9 @@ CWnd* CMDIFrameWnd::MDIGetActive(int* pbMaximized) const {
         *pbMaximized = bMaximized ? 1 : 0;
     }
 
-    return hWnd ? CWnd::FromHandle(hWnd) : nullptr;
+    // A window that is being destroyed has lost its frame object already.
+    auto* child = hWnd ? static_cast<CWnd*>(CWnd::FromHandlePermanent(hWnd)) : nullptr;
+    return child && child->IsKindOf(RUNTIME_CLASS(CMDIChildWnd)) ? child : nullptr;
 }
 void CMDIFrameWnd::MDIIconArrange() {
     if (m_hWndMDIClient) {

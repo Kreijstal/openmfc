@@ -153,7 +153,7 @@ extern "C" void MS_ABI impl__Initialize_AFX_GLOBAL_DATA__QEAAXXZ(void*);
 extern "C" int MS_ABI impl__IsDwmCompositionEnabled_AFX_GLOBAL_DATA__QEAAHXZ(void*);
 extern "C" unsigned char impl__afxGlobalData__3UAFX_GLOBAL_DATA__A[720];
 extern "C" unsigned char impl__afxGlobalUtils__3VCGlobalUtils__A[16];
-extern "C" void MS_ABI impl__GetSystemBorders_CGlobalUtils__QEAA_AVCSize__PEAVCWnd___Z(CSize* ret, CGlobalUtils* pThis, CWnd* wnd);
+extern "C" CSize* MS_ABI impl__GetSystemBorders_CGlobalUtils__QEAA_AVCSize__PEAVCWnd___Z(CGlobalUtils* pThis, CSize* ret, CWnd* wnd);
 // CMFCVisualManager base virtuals (featurepack/visualmanager/CMFCVisualManager.cpp)
 extern "C" void MS_ABI impl__OnActivateApp_CMFCVisualManager__UEAAXPEAVCWnd__H_Z(CMFCVisualManager* pThis, CWnd* pWnd, int bActive);
 extern "C" int MS_ABI impl__OnNcActivate_CMFCVisualManager__UEAAHPEAVCWnd__H_Z(CMFCVisualManager* pThis, CWnd* pWnd, int bActive);
@@ -676,7 +676,7 @@ SIZE FrameSystemBorders(CFrameWnd* pFrame) {
     alignas(CSize) unsigned char storage[sizeof(CSize)];
     CSize* pSize = reinterpret_cast<CSize*>(storage);
     impl__GetSystemBorders_CGlobalUtils__QEAA_AVCSize__PEAVCWnd___Z(
-        pSize, reinterpret_cast<CGlobalUtils*>(impl__afxGlobalUtils__3VCGlobalUtils__A), pFrame);
+        reinterpret_cast<CGlobalUtils*>(impl__afxGlobalUtils__3VCGlobalUtils__A), pSize, pFrame);
     SIZE size;
     size.cx = pSize->cx;
     size.cy = pSize->cy;

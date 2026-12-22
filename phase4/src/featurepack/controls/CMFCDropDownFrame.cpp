@@ -68,7 +68,7 @@ BOOL CMFCDropDownFrame::Create(CWnd* parent, int x, int y, CMFCDropDownToolBar* 
 
 int CMFCDropDownFrame::OnCreate(CREATESTRUCTW* create) {
     auto* source = m_pWndOriginToolbar;
-    if (!source || !OnCreateHelper(create, nullptr)) return -1;
+    if (!source || OnCreateHelper(create, nullptr) == -1) return -1;
     auto* bar = ParentToolbar(*this);
     const bool vertical = !bar || (bar->m_dwStyle & 0xa000);
     const DWORD style = WS_CHILD | WS_VISIBLE | (vertical ? 0x5000 : 0xa000);

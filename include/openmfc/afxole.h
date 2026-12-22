@@ -700,8 +700,6 @@ public:
 
     COleCurrency& operator=(const CY& cySrc) { m_cur = cySrc; m_status = CY_VALID; return *this; }
     COleCurrency& operator=(const COleCurrency& curSrc);
-
-    char _olecurrency_padding[16];
 };
 
 //=============================================================================

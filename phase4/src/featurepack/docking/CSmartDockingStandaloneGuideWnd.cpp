@@ -62,7 +62,6 @@ extern "C" void MS_ABI impl__Draw3dRect_CDC__QEAAXPEBUtagRECT__KK_Z(
     CDC* pThis, const RECT* lpRect, unsigned long clrTopLeft, unsigned long clrBottomRight);      // core/gdi/CDC.cpp
 extern "C" CPen* MS_ABI impl___0CPen__QEAA_HHK_Z(CPen* pThis, int nPenStyle, int nWidth, unsigned long crColor);   // core/gdi/CPen.cpp
 extern "C" CPen* MS_ABI impl__SelectObject_CDC__QEAAPEAVCPen__PEAV2__Z(CDC* pThis, CPen* pPen);   // core/gdi/CDC.cpp
-extern "C" CPoint MS_ABI impl__MoveTo_CDC__QEAA_AVCPoint__HH_Z(CDC* pThis, int x, int y);         // core/gdi/CDC.cpp
 extern "C" int MS_ABI impl__LineTo_CDC__QEAAHHH_Z(CDC* pThis, int x, int y);                      // core/gdi/CDC.cpp
 extern "C" int MS_ABI impl__DeleteObject_CGdiObject__QEAAHXZ(CGdiObject* pThis);                  // core/gdi/CGdiObject.cpp
 extern "C" HBITMAP MS_ABI impl__CreateBitmap_32_CDrawingManager__SAPEAUHBITMAP____AEBVCSize__PEAPEAX_Z(
@@ -304,10 +303,10 @@ void SdDrawGripLines(CDC* pDC, RECT rect, BOOL bIsVert) {
         impl___0CPen__QEAA_HHK_Z(pPen, PS_SOLID, 1, clr[i]);
         CPen* pOld = impl__SelectObject_CDC__QEAAPEAVCPen__PEAV2__Z(pDC, pPen);
         if (bIsVert) {
-            impl__MoveTo_CDC__QEAA_AVCPoint__HH_Z(pDC, rect.left + i, rect.top);
+            ::MoveToEx(pDC->m_hDC, rect.left + i, rect.top, nullptr);
             impl__LineTo_CDC__QEAAHHH_Z(pDC, rect.left + i, rect.bottom);
         } else {
-            impl__MoveTo_CDC__QEAA_AVCPoint__HH_Z(pDC, rect.left, rect.top + i);
+            ::MoveToEx(pDC->m_hDC, rect.left, rect.top + i, nullptr);
             impl__LineTo_CDC__QEAAHHH_Z(pDC, rect.right, rect.top + i);
         }
         impl__SelectObject_CDC__QEAAPEAVCPen__PEAV2__Z(pDC, pOld);

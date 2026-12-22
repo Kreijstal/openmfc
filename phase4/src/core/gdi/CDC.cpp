@@ -5,6 +5,10 @@
 
 #include "detail/GdicoreSupport.h"
 #include "detail/ManualSmallStubImplementationsSupport.h"
+#include <new>
+
+// A member function that returns an object by value receives the storage for it
+// after the object, whereas a plain function would receive it first.
 
 // CDC default constructor
 // Native construction and destruction are in CDCMessageSupport.cpp.
@@ -33,7 +37,7 @@ extern "C" int MS_ABI impl__RestoreDC_CDC__QEAAHH_Z(CDC* pThis, int nSavedDC) {
 // CDC::MoveTo (returns CPoint)
 // Symbol: ?MoveTo@CDC@@QEAA?AVCPoint@@HH@Z
 // Ordinal: 8501
-extern "C" CPoint MS_ABI impl__MoveTo_CDC__QEAA_AVCPoint__HH_Z(CDC* pThis, int x, int y) {
+extern "C" CPoint* MS_ABI impl__MoveTo_CDC__QEAA_AVCPoint__HH_Z(CDC* pThis, CPoint* storage, int x, int y) {
     CPoint pt(0, 0);
     if (pThis && pThis->m_hDC) {
         POINT oldPt;
@@ -41,7 +45,7 @@ extern "C" CPoint MS_ABI impl__MoveTo_CDC__QEAA_AVCPoint__HH_Z(CDC* pThis, int x
         pt.x = oldPt.x;
         pt.y = oldPt.y;
     }
-    return pt;
+    return new (storage) CPoint(pt);
 }
 // CDC::LineTo
 // Symbol: ?LineTo@CDC@@QEAAHHH@Z

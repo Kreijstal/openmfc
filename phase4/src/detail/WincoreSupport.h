@@ -33,7 +33,6 @@ struct AFX_INTERFACEMAP;
 
 // Forward declarations
 LRESULT CALLBACK AfxWndProc(HWND hWnd, UINT message, WPARAM wParam, LPARAM lParam);
-ATOM RegisterOpenMFCClass(HINSTANCE hInstance);
 
 // Exported stubs used internally (avoid virtual dispatch)
 extern "C" int MS_ABI impl__PreCreateWindow_CWnd__UEAAHAEAUtagCREATESTRUCTW___Z(CWnd* pThis, CREATESTRUCTW& cs);
@@ -131,11 +130,6 @@ void CWnd_SetMessageText(CWnd* pThis, const wchar_t* lpszText);
 extern "C" int MS_ABI impl__OnWndMsg_CWnd__MEAAHI_K_JPEA_J_Z(
     CWnd* pThis, UINT message, WPARAM wParam, LPARAM lParam, LRESULT* pResult);
 
-// OpenMFC window class name
-static const wchar_t* g_szOpenMFCClass = L"OpenMFC_Window";
-namespace openmfc { namespace detail { namespace wincore {
-extern ATOM g_atomOpenMFCClass;
-} } }
 
 
 
@@ -234,7 +228,6 @@ LRESULT CALLBACK AfxWndProc(HWND hWnd, UINT message, WPARAM wParam, LPARAM lPara
 // Window Class Registration
 // =============================================================================
 
-ATOM RegisterOpenMFCClass(HINSTANCE hInstance);
 
 // =============================================================================
 // AfxWinMain - Application Entry Point

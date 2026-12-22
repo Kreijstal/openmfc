@@ -55,32 +55,32 @@ extern "C" int MS_ABI impl__OnColorOK_CColorDialog__MEAAHXZ(CColorDialog* pThis)
     (void)pThis;
     return FALSE;
 }
-CColorDialog::CColorDialog(unsigned long clrInit, unsigned long dwFlags, CWnd* pParentWnd)
-    : CDialog(), m_clrInit(clrInit), m_clrResult(clrInit), m_dwFlags(dwFlags) {
-    (void)pParentWnd;
-    memset(_colordialog_padding, 0, sizeof(_colordialog_padding));
+extern "C" UINT_PTR CALLBACK impl__AfxCommDlgProc__YA_KPEAUHWND____I_K_J_Z(HWND, UINT, WPARAM, LPARAM);
+extern "C" HWND MS_ABI impl__PreModal_CDialog__IEAAPEAUHWND____XZ(CDialog*);
+extern "C" void MS_ABI impl__PostModal_CDialog__IEAAXXZ(CDialog*);
+extern "C" BOOL MS_ABI impl__AfxHelpEnabled__YAHXZ();
+CColorDialog::CColorDialog(unsigned long clrInit, unsigned long dwFlags, CWnd* pParentWnd) : m_cc{} {
+    m_pParentWnd = pParentWnd;
+    m_nIDHelp = 0x7007;   // AFX_IDD_COLOR
+    m_cc.lStructSize = sizeof(m_cc);
+    m_cc.lpCustColors = GetSavedCustomColors();
+    m_cc.Flags = dwFlags | CC_ENABLEHOOK;
+    if (impl__AfxHelpEnabled__YAHXZ()) m_cc.Flags |= CC_SHOWHELP;
+    m_cc.lpfnHook = impl__AfxCommDlgProc__YA_KPEAUHWND____I_K_J_Z;
+    m_cc.rgbResult = clrInit;
+    if (clrInit) m_cc.Flags |= CC_RGBINIT;
 }
 intptr_t CColorDialog::DoModal() {
-    CHOOSECOLORW cc;
-    memset(&cc, 0, sizeof(cc));
-    cc.lStructSize = sizeof(cc);
-    cc.hwndOwner = nullptr;
-    cc.lpCustColors = s_acrCustClr;
-    cc.rgbResult = m_clrInit;
-    cc.Flags = m_dwFlags | CC_RGBINIT;
-
-    if (ChooseColorW(&cc)) {
-        m_clrResult = cc.rgbResult;
-        return IDOK;
-    }
-
-    return IDCANCEL;
+    m_cc.hwndOwner = impl__PreModal_CDialog__IEAAPEAUHWND____XZ(this);
+    const BOOL chosen = ::ChooseColorW(&m_cc);
+    impl__PostModal_CDialog__IEAAXXZ(this);
+    return chosen ? IDOK : IDCANCEL;
 }
-unsigned long CColorDialog::GetColor() const {
-    return m_clrResult;
-}
+unsigned long CColorDialog::GetColor() const { return m_cc.rgbResult; }
+// Changes the color while the dialog is open.
 void CColorDialog::SetCurrentColor(unsigned long clr) {
-    m_clrInit = clr;
+    static const UINT setColor = ::RegisterWindowMessageW(SETRGBSTRINGW);
+    ::SendMessageW(m_hWnd, setColor, 0, clr);
 }
 unsigned long* CColorDialog::GetSavedCustomColors() {
     return s_acrCustClr;

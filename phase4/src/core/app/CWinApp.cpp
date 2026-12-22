@@ -3,6 +3,7 @@
 
 #define OPENMFC_APPCORE_IMPL
 
+extern "C" int impl__AfxOleGetUserCtrl__YAHXZ();
 #include "detail/CWinAppSupport.h"
 #include "detail/AppProfile.h"
 #include "detail/CommandLineInfo.h"
@@ -41,7 +42,7 @@ extern "C" CRuntimeClass* MS_ABI impl__GetThisClass_CWinApp__SAPEAUCRuntimeClass
 // Symbol: ?Run@CWinApp@@UEAAHXZ
 // Ordinal: 12613
 extern "C" int MS_ABI impl__Run_CWinApp__UEAAHXZ(CWinApp* pThis) {
-    return OpenMfcRunExportedMessageLoop(pThis);
+    return pThis->CWinApp::Run();
 }
 // CWinApp::InitInstance - exported lifecycle implementation
 // Symbol: ?InitInstance@CWinApp@@UEAAHXZ
@@ -773,5 +774,8 @@ int CWinApp::ExitInstance() {
     return CWinThread::ExitInstance();
 }
 int CWinApp::Run() {
+    // Without a main window, or under an OLE client that keeps the
+    // application alive, there is nothing to run for.
+    if (!m_pMainWnd && impl__AfxOleGetUserCtrl__YAHXZ()) ::PostQuitMessage(0);
     return CWinThread::Run();
 }

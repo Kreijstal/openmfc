@@ -93,19 +93,19 @@ extern COLORREF s_acrCustClr[16];
 
 
 namespace openmfc { namespace detail { namespace dlgcommon {
-extern "C" void MS_ABI impl__GetDeviceName_CPrintDialog__QEBA_AV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL__XZ(
+extern "C" CString* MS_ABI impl__GetDeviceName_CPrintDialog__QEBA_AV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL__XZ(
     const CPrintDialog* pThis, CString* __ret);
 } } }
 
 
 namespace openmfc { namespace detail { namespace dlgcommon {
-extern "C" void MS_ABI impl__GetDriverName_CPrintDialog__QEBA_AV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL__XZ(
+extern "C" CString* MS_ABI impl__GetDriverName_CPrintDialog__QEBA_AV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL__XZ(
     const CPrintDialog* pThis, CString* __ret);
 } } }
 
 
 namespace openmfc { namespace detail { namespace dlgcommon {
-extern "C" void MS_ABI impl__GetPortName_CPrintDialog__QEBA_AV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL__XZ(
+extern "C" CString* MS_ABI impl__GetPortName_CPrintDialog__QEBA_AV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL__XZ(
     const CPrintDialog* pThis, CString* __ret);
 } } }
 
@@ -124,14 +124,6 @@ extern "C" void MS_ABI impl__GetPortName_CPrintDialog__QEBA_AV__CStringT__WV__St
 // CPageSetupDialog implementation
 //=============================================================================
 
-namespace openmfc { namespace detail { namespace dlgcommon {
-struct CPageSetupDialogAccess : CPageSetupDialog {
-    using CPageSetupDialog::m_hDevMode;
-    using CPageSetupDialog::m_hDevNames;
-    using CPageSetupDialog::m_rtMargin;
-};
-} } }
-
 
 
 
@@ -142,19 +134,19 @@ extern "C" intptr_t MS_ABI impl__DoModal_CPageSetupDialog__UEAA_JXZ(CPageSetupDi
 
 
 namespace openmfc { namespace detail { namespace dlgcommon {
-extern "C" void MS_ABI impl__GetDeviceName_CPageSetupDialog__QEBA_AV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL__XZ(
+extern "C" CString* MS_ABI impl__GetDeviceName_CPageSetupDialog__QEBA_AV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL__XZ(
     const CPageSetupDialog* pThis, CString* __ret);
 } } }
 
 
 namespace openmfc { namespace detail { namespace dlgcommon {
-extern "C" void MS_ABI impl__GetDriverName_CPageSetupDialog__QEBA_AV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL__XZ(
+extern "C" CString* MS_ABI impl__GetDriverName_CPageSetupDialog__QEBA_AV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL__XZ(
     const CPageSetupDialog* pThis, CString* __ret);
 } } }
 
 
 namespace openmfc { namespace detail { namespace dlgcommon {
-extern "C" void MS_ABI impl__GetPortName_CPageSetupDialog__QEBA_AV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL__XZ(
+extern "C" CString* MS_ABI impl__GetPortName_CPageSetupDialog__QEBA_AV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL__XZ(
     const CPageSetupDialog* pThis, CString* __ret);
 } } }
 

@@ -193,95 +193,95 @@ extern "C" void* MS_ABI impl___0CBrowserControlSite__QEAA_PEAVCOleControlContain
 // Symbol: ?QueryInterface@CBrowserControlSite@@MEAAJAEBU_GUID@@PEAPEAX@Z
 extern "C" HRESULT MS_ABI impl__QueryInterface_CBrowserControlSite__MEAAJAEBU_GUID__PEAPEAX_Z(
     void* self, const GUID* iid, void** object) {
-    return static_cast<DialogHost*>(self)->QueryInterface(*iid, object);
+    return static_cast<DialogHost*>(self)->DialogHost::QueryInterface(*iid, object);
 }
 // Symbol: ?AddRef@CBrowserControlSite@@MEAAKXZ
 extern "C" ULONG MS_ABI impl__AddRef_CBrowserControlSite__MEAAKXZ(
     void* self) {
-    return static_cast<DialogHost*>(self)->AddRef();
+    return static_cast<DialogHost*>(self)->DialogHost::AddRef();
 }
 // Symbol: ?Release@CBrowserControlSite@@MEAAKXZ
 extern "C" ULONG MS_ABI impl__Release_CBrowserControlSite__MEAAKXZ(
     void* self) {
-    return static_cast<DialogHost*>(self)->Release();
+    return static_cast<DialogHost*>(self)->DialogHost::Release();
 }
 // Symbol: ?GetInterfaceHook@CBrowserControlSite@@MEAAPEAUIUnknown@@PEBX@Z
 extern "C" IUnknown* MS_ABI impl__GetInterfaceHook_CBrowserControlSite__MEAAPEAUIUnknown__PEBX_Z(
     void* self, const void* iid) {
-    return static_cast<CBrowserControlSite*>(self)->GetInterfaceHook(iid);
+    return static_cast<CBrowserControlSite*>(self)->CBrowserControlSite::GetInterfaceHook(iid);
 }
 // Symbol: ?ShowContextMenu@CBrowserControlSite@@MEAAJKPEAUtagPOINT@@PEAUIUnknown@@PEAUIDispatch@@@Z
 extern "C" HRESULT MS_ABI impl__ShowContextMenu_CBrowserControlSite__MEAAJKPEAUtagPOINT__PEAUIUnknown__PEAUIDispatch___Z(
     void* self, DWORD id, POINT* point, IUnknown* command, IDispatch* dispatch) {
-    return static_cast<DialogHost*>(self)->ShowContextMenu(id, point, command, dispatch);
+    return static_cast<DialogHost*>(self)->DialogHost::ShowContextMenu(id, point, command, dispatch);
 }
 // Symbol: ?GetHostInfo@CBrowserControlSite@@MEAAJPEAU_DOCHOSTUIINFO@@@Z
 extern "C" HRESULT MS_ABI impl__GetHostInfo_CBrowserControlSite__MEAAJPEAU_DOCHOSTUIINFO___Z(
     void* self, DOCHOSTUIINFO* info) {
-    return static_cast<DialogHost*>(self)->GetHostInfo(info);
+    return static_cast<DialogHost*>(self)->DialogHost::GetHostInfo(info);
 }
 // Symbol: ?ShowUI@CBrowserControlSite@@MEAAJKPEAUIOleInPlaceActiveObject@@PEAUIOleCommandTarget@@PEAUIOleInPlaceFrame@@PEAUIOleInPlaceUIWindow@@@Z
 extern "C" HRESULT MS_ABI impl__ShowUI_CBrowserControlSite__MEAAJKPEAUIOleInPlaceActiveObject__PEAUIOleCommandTarget__PEAUIOleInPlaceFrame__PEAUIOleInPlaceUIWindow___Z(
     void* self, DWORD id, IOleInPlaceActiveObject* active, IOleCommandTarget* commands, IOleInPlaceFrame* frame, IOleInPlaceUIWindow* document) {
-    return static_cast<DialogHost*>(self)->ShowUI(id, active, commands, frame, document);
+    return static_cast<DialogHost*>(self)->DialogHost::ShowUI(id, active, commands, frame, document);
 }
 // Symbol: ?HideUI@CBrowserControlSite@@MEAAJXZ
 extern "C" HRESULT MS_ABI impl__HideUI_CBrowserControlSite__MEAAJXZ(
     void* self) {
-    return static_cast<DialogHost*>(self)->HideUI();
+    return static_cast<DialogHost*>(self)->DialogHost::HideUI();
 }
 // Symbol: ?UpdateUI@CBrowserControlSite@@MEAAJXZ
 extern "C" HRESULT MS_ABI impl__UpdateUI_CBrowserControlSite__MEAAJXZ(
     void* self) {
-    return static_cast<DialogHost*>(self)->UpdateUI();
+    return static_cast<DialogHost*>(self)->DialogHost::UpdateUI();
 }
 // Symbol: ?EnableModeless@CBrowserControlSite@@MEAAJH@Z
 extern "C" HRESULT MS_ABI impl__EnableModeless_CBrowserControlSite__MEAAJH_Z(
     void* self, BOOL enable) {
-    return static_cast<DialogHost*>(self)->EnableModeless(enable);
+    return static_cast<DialogHost*>(self)->DialogHost::EnableModeless(enable);
 }
 // Symbol: ?OnDocWindowActivate@CBrowserControlSite@@MEAAJH@Z
 extern "C" HRESULT MS_ABI impl__OnDocWindowActivate_CBrowserControlSite__MEAAJH_Z(
     void* self, BOOL active) {
-    return static_cast<DialogHost*>(self)->OnDocWindowActivate(active);
+    return static_cast<DialogHost*>(self)->DialogHost::OnDocWindowActivate(active);
 }
 // Symbol: ?OnFrameWindowActivate@CBrowserControlSite@@MEAAJH@Z
 extern "C" HRESULT MS_ABI impl__OnFrameWindowActivate_CBrowserControlSite__MEAAJH_Z(
     void* self, BOOL active) {
-    return static_cast<DialogHost*>(self)->OnFrameWindowActivate(active);
+    return static_cast<DialogHost*>(self)->DialogHost::OnFrameWindowActivate(active);
 }
 // Symbol: ?ResizeBorder@CBrowserControlSite@@MEAAJPEBUtagRECT@@PEAUIOleInPlaceUIWindow@@H@Z
 extern "C" HRESULT MS_ABI impl__ResizeBorder_CBrowserControlSite__MEAAJPEBUtagRECT__PEAUIOleInPlaceUIWindow__H_Z(
     void* self, LPCRECT rect, IOleInPlaceUIWindow* window, BOOL frame) {
-    return static_cast<DialogHost*>(self)->ResizeBorder(rect, window, frame);
+    return static_cast<DialogHost*>(self)->DialogHost::ResizeBorder(rect, window, frame);
 }
 // Symbol: ?TranslateAcceleratorW@CBrowserControlSite@@MEAAJPEAUtagMSG@@PEBU_GUID@@K@Z
 extern "C" HRESULT MS_ABI impl__TranslateAcceleratorW_CBrowserControlSite__MEAAJPEAUtagMSG__PEBU_GUID__K_Z(
     void* self, MSG* message, const GUID* group, DWORD id) {
-    return static_cast<DialogHost*>(self)->TranslateAcceleratorW(message, group, id);
+    return static_cast<DialogHost*>(self)->DialogHost::TranslateAcceleratorW(message, group, id);
 }
 // Symbol: ?GetOptionKeyPath@CBrowserControlSite@@MEAAJPEAPEA_WK@Z
 extern "C" HRESULT MS_ABI impl__GetOptionKeyPath_CBrowserControlSite__MEAAJPEAPEA_WK_Z(
     void* self, LPWSTR* path, DWORD reserved) {
-    return static_cast<DialogHost*>(self)->GetOptionKeyPath(path, reserved);
+    return static_cast<DialogHost*>(self)->DialogHost::GetOptionKeyPath(path, reserved);
 }
 // Symbol: ?GetDropTarget@CBrowserControlSite@@MEAAJPEAUIDropTarget@@PEAPEAU2@@Z
 extern "C" HRESULT MS_ABI impl__GetDropTarget_CBrowserControlSite__MEAAJPEAUIDropTarget__PEAPEAU2__Z(
     void* self, IDropTarget* target, IDropTarget** result) {
-    return static_cast<DialogHost*>(self)->GetDropTarget(target, result);
+    return static_cast<DialogHost*>(self)->DialogHost::GetDropTarget(target, result);
 }
 // Symbol: ?GetExternal@CBrowserControlSite@@MEAAJPEAPEAUIDispatch@@@Z
 extern "C" HRESULT MS_ABI impl__GetExternal_CBrowserControlSite__MEAAJPEAPEAUIDispatch___Z(
     void* self, IDispatch** result) {
-    return static_cast<DialogHost*>(self)->GetExternal(result);
+    return static_cast<DialogHost*>(self)->DialogHost::GetExternal(result);
 }
 // Symbol: ?TranslateUrl@CBrowserControlSite@@MEAAJKPEA_WPEAPEA_W@Z
 extern "C" HRESULT MS_ABI impl__TranslateUrl_CBrowserControlSite__MEAAJKPEA_WPEAPEA_W_Z(
     void* self, DWORD flags, LPWSTR url, LPWSTR* result) {
-    return static_cast<DialogHost*>(self)->TranslateUrl(flags, url, result);
+    return static_cast<DialogHost*>(self)->DialogHost::TranslateUrl(flags, url, result);
 }
 // Symbol: ?FilterDataObject@CBrowserControlSite@@MEAAJPEAUIDataObject@@PEAPEAU2@@Z
 extern "C" HRESULT MS_ABI impl__FilterDataObject_CBrowserControlSite__MEAAJPEAUIDataObject__PEAPEAU2__Z(
     void* self, IDataObject* object, IDataObject** result) {
-    return static_cast<DialogHost*>(self)->FilterDataObject(object, result);
+    return static_cast<DialogHost*>(self)->DialogHost::FilterDataObject(object, result);
 }

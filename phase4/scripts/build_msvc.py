@@ -26,6 +26,12 @@ sys.path.insert(0, str(ROOT / 'tools'))
 from gen_weak_stubs import generate_stub_name, is_data_export
 
 
+SYSTEM_LIBRARIES = (
+    'kernel32', 'gdi32', 'user32', 'comctl32', 'comdlg32', 'shell32', 'shlwapi', 'propsys', 'wininet',
+    'ws2_32', 'advapi32', 'ole32', 'oleaut32', 'oleacc', 'uuid', 'oledlg', 'crypt32',
+    'odbc32', 'uxtheme', 'gdiplus', 'd2d1', 'dwrite', 'windowscodecs')
+
+
 def defined_symbols(path):
     """Read external definitions from standard or bigobj x64 COFF objects."""
     data = Path(path).read_bytes()
@@ -294,16 +300,22 @@ def main():
         print(f'{len(missing)} exports have no compiled provider; see {out / "missing-exports.json"}', file=sys.stderr)
         return 1
     (out / 'openmfc.def').write_text(definition)
+    resources = out / 'openmfc.res'
+    subprocess.run(['rc' if os.name == 'nt' else 'llvm-rc', '/nologo', '/fo', str(resources),
+                    str(ROOT / 'phase4/src/openmfc.rc')], check=True, cwd=out, env=env)
     link = ['/nologo', '/DLL', '/MACHINE:X64', '/OPT:REF', '/OUT:' + str(out / 'openmfc.dll'),
             '/IMPLIB:' + str(out / 'openmfc.lib'), '/DEF:' + str(out / 'openmfc.def')]
     link += ['/LIBPATH:' + str(path) for path in libraries]
-    link += [str(obj) for obj in sorted(objects)]
-    link += [name + '.lib' for name in ('kernel32', 'gdi32', 'user32', 'comctl32', 'comdlg32',
-             'shell32', 'shlwapi', 'propsys', 'wininet', 'ws2_32', 'advapi32', 'ole32', 'oleaut32', 'oleacc', 'uuid', 'oledlg',
-             'crypt32', 'odbc32', 'uxtheme', 'gdiplus', 'd2d1', 'dwrite', 'windowscodecs')]
+    link += [str(obj) for obj in sorted(objects)] + [str(resources)]
+    link += [name + '.lib' for name in SYSTEM_LIBRARIES]
     response = out / 'link.rsp'
     response.write_text('\n'.join('"' + part + '"' for part in link))
     subprocess.run(['link' if os.name == 'nt' else 'lld-link', '@' + str(response)], check=True, cwd=out, env=env)
+    # Tests link single objects and take the rest from this library.
+    archive = out / 'objects.rsp'
+    archive.write_text('\n'.join(['/NOLOGO', '/MACHINE:X64', '"/OUT:' + str(out / 'openmfc_objects.lib') + '"'] +
+                                 ['"' + str(obj) + '"' for obj in sorted(objects)]))
+    subprocess.run(['lib' if os.name == 'nt' else 'llvm-lib', '@' + str(archive)], check=True, cwd=out, env=env)
     exported = pe_exports(out / 'openmfc.dll')
     for entry in entries:
         if exported.get(entry['symbol']) != entry['ordinal']:

@@ -106,15 +106,7 @@ public:
 
     HFONT m_hFont;
     CString m_strText;
-    // CStringArray keeps its elements outside the object. The remaining fields
-    // publish them where the inline accessors of the public class look.
-    struct TextParts {
-        CStringArray array;
-        CString* data = nullptr;
-        INT_PTR size = 0;
-        INT_PTR capacity = 0;
-        INT_PTR growBy = 0;
-    } m_arTextParts;
+    CStringArray m_arTextParts;
     BarElementAlignment m_textAlignment;
     CRect m_rectText;
     CRect m_rectDrawText;

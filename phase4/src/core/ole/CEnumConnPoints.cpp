@@ -88,7 +88,7 @@ extern "C" void MS_ABI impl__AddConnPoint_CEnumConnPoints__QEAAXPEAUIConnectionP
 }
 // Symbol: ?OnNext@CEnumConnPoints@@MEAAHPEAX@Z
 extern "C" BOOL MS_ABI impl__OnNext_CEnumConnPoints__MEAAHPEAX_Z(ConnectionPoints* self, void* output) {
-    return self && self->OnNext(output);
+    return self && self->ConnectionPoints::OnNext(output);
 }
 // Symbol: ?GetThisInterfaceMap@CEnumConnPoints@@KAPEBUAFX_INTERFACEMAP@@XZ
 extern "C" const AFX_INTERFACEMAP* MS_ABI impl__GetThisInterfaceMap_CEnumConnPoints__KAPEBUAFX_INTERFACEMAP__XZ() {

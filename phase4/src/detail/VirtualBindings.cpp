@@ -9,6 +9,10 @@
 //
 // tests/check_vtable_layout.py compares the slots with the public headers.
 
+// A program that links the library of these objects names this symbol, since
+// the linker reads the lines of an object only once something refers to it.
+extern "C" extern const int openmfc_virtual_bindings = 1;
+
 // CAutoHideDockSite
 #pragma comment(linker, "/alternatename:?DockPane@CAutoHideDockSite@@UEAAXPEAVCPane@@W4AFX_DOCK_METHOD@@PEBUtagRECT@@@Z=impl__DockPane_CAutoHideDockSite__UEAAXPEAVCPane__W4AFX_DOCK_METHOD__PEBUtagRECT___Z")
 #pragma comment(linker, "/alternatename:?GetMessageMap@CAutoHideDockSite@@UEBAPEBUAFX_MSGMAP@@XZ=impl__GetMessageMap_CAutoHideDockSite__MEBAPEBUAFX_MSGMAP__XZ")

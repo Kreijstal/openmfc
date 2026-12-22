@@ -15,13 +15,14 @@ impl___0CMultiLock__QEAA_QEAPEAVCSyncObject__KH_Z(
     return new(pThis) CMultiLock(p0, p1, p2);
 }
 CMultiLock::CMultiLock(CSyncObject* ppObjects[], DWORD dwCount, BOOL bInitialLock)
-    : m_dwCount(dwCount) {
-    m_pHandleArray = new HANDLE[dwCount];
-    m_bLockedArray = new BOOL[dwCount];
-    m_ppObjectArray = new CSyncObject*[dwCount];
+    : m_ppObjectArray(ppObjects), m_dwCount(dwCount) {
+    if (!ppObjects || !dwCount || dwCount > MAXIMUM_WAIT_OBJECTS) AfxThrowInvalidArgException();
+    const bool preallocated = dwCount <= _countof(m_hPreallocated);
+    m_pHandleArray = preallocated ? m_hPreallocated : new HANDLE[dwCount];
+    m_bLockedArray = preallocated ? m_bPreallocated : new BOOL[dwCount];
 
     for (DWORD i = 0; i < dwCount; i++) {
-        m_ppObjectArray[i] = ppObjects[i];
+        if (!ppObjects[i]) AfxThrowInvalidArgException();
         m_pHandleArray[i] = ppObjects[i]->m_hObject;
         m_bLockedArray[i] = FALSE;
     }
@@ -32,9 +33,10 @@ CMultiLock::CMultiLock(CSyncObject* ppObjects[], DWORD dwCount, BOOL bInitialLoc
 }
 CMultiLock::~CMultiLock() {
     Unlock();
-    delete[] m_pHandleArray;
-    delete[] m_bLockedArray;
-    delete[] m_ppObjectArray;
+    if (m_pHandleArray != m_hPreallocated) {
+        delete[] m_pHandleArray;
+        delete[] m_bLockedArray;
+    }
 }
 DWORD CMultiLock::Lock(DWORD dwTimeOut, BOOL bWaitForAll, DWORD dwWakeMask) {
     DWORD dwResult;

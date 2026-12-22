@@ -75,7 +75,6 @@ extern "C" CClientDC* MS_ABI impl___0CClientDC__QEAA_PEAVCWnd___Z(CClientDC* pTh
 extern "C" void  MS_ABI impl___1CClientDC__UEAA_XZ(CClientDC* pThis);                          // core/gdi/CClientDC.cpp:26
 extern "C" CGdiObject* MS_ABI impl__FromHandle_CGdiObject__SAPEAV1_PEAX_Z(HGDIOBJ hObject);    // core/gdi/CGdiObject.cpp:16
 extern "C" CFont* MS_ABI impl__SelectObject_CDC__UEAAPEAVCFont__PEAV2__Z(CDC* pThis, CFont* pFont);    // core/gdi/CDC.cpp:444
-extern "C" CPoint MS_ABI impl__MoveTo_CDC__QEAA_AVCPoint__HH_Z(CDC* pThis, int x, int y);      // core/gdi/CDC.cpp:61
 extern "C" int   MS_ABI impl__LineTo_CDC__QEAAHHH_Z(CDC* pThis, int x, int y);                 // core/gdi/CDC.cpp:74
 extern "C" void  MS_ABI impl__Draw3dRect_CDC__QEAAXPEBUtagRECT__KK_Z(CDC* pThis, const RECT* lpRect, unsigned long clrTopLeft, unsigned long clrBottomRight); // core/gdi/CDC.cpp:583
 extern "C" int   MS_ABI impl__DrawTextW_CDC__QEAAHPEB_WHPEAUTAGRECT__I_Z(CDC* pThis, const wchar_t* lpszString, int nCount, RECT* lpRect, unsigned int nFormat); // detail/GdicoreSupport.cpp:140 (CDC::DrawText is inline in retail; this is the tree's helper, not an export)
@@ -518,7 +517,7 @@ void CMFCToolTipCtrl::OnDrawBorder(CDC* pDC, CRect rect, COLORREF clrLine) {
         impl__Draw3dRect_CDC__QEAAXPEBUtagRECT__KK_Z(pDC, &rc, clrLine, clrLine);
         return;
     }
-    impl__MoveTo_CDC__QEAA_AVCPoint__HH_Z(pDC, rect.left + cx, rect.top);
+    ::MoveToEx(pDC->m_hDC, rect.left + cx, rect.top, nullptr);
     impl__LineTo_CDC__QEAAHHH_Z(pDC, rect.right - cx - 1, rect.top);
     impl__LineTo_CDC__QEAAHHH_Z(pDC, rect.right - 1, rect.top + cy);
     impl__LineTo_CDC__QEAAHHH_Z(pDC, rect.right - 1, rect.bottom - cy - 1);
@@ -670,7 +669,7 @@ extern "C" CSize* MS_ABI impl__OnDrawDescription_CMFCToolTipCtrl__UEAA_AVCSize__
 //     pDC->LineTo(x2, y);           // tail jump to 0x2a3120
 void CMFCToolTipCtrl::OnDrawSeparator(CDC* pDC, int x1, int x2, int y) {
     if (pDC == nullptr) return;   // deviation: retail has no NULL check
-    impl__MoveTo_CDC__QEAA_AVCPoint__HH_Z(pDC, x1, y);
+    ::MoveToEx(pDC->m_hDC, x1, y, nullptr);
     impl__LineTo_CDC__QEAAHHH_Z(pDC, x2, y);
 }
 

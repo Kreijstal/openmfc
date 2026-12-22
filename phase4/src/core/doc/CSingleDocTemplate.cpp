@@ -54,9 +54,7 @@ extern "C" CDocument* MS_ABI impl__OpenDocumentFile_CSingleDocTemplate__UEAAPEAV
         return pThis->m_pOnlyDoc;
     }
 
-    // Create new document
-    return impl__OpenDocumentFile_CDocTemplate__UEAAPEAVCDocument__PEB_WH_Z(
-        pThis, lpszPathName, bMakeVisible);
+    return pThis->CDocTemplate::OpenDocumentFile(lpszPathName, bMakeVisible);
 }
 // Symbol: ?OpenDocumentFile@CSingleDocTemplate@@UEAAPEAVCDocument@@PEB_WHH@Z
 extern "C" CDocument* MS_ABI impl__OpenDocumentFile_CSingleDocTemplate__UEAAPEAVCDocument__PEB_WHH_Z(

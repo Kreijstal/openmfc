@@ -131,7 +131,6 @@ extern "C" unsigned long MS_ABI impl__SmartMixColors_CDrawingManager__SAKKKNHH_Z
 // ---- CDC (core/gdi/CDC.cpp, real bodies) ----
 extern "C" void MS_ABI impl__Draw3dRect_CDC__QEAAXPEBUtagRECT__KK_Z(
     CDC* pThis, const RECT* lpRect, unsigned long clrTopLeft, unsigned long clrBottomRight);
-extern "C" CPoint MS_ABI impl__MoveTo_CDC__QEAA_AVCPoint__HH_Z(CDC* pThis, int x, int y);
 extern "C" int MS_ABI impl__LineTo_CDC__QEAAHHH_Z(CDC* pThis, int x, int y);
 
 // ---- MFC's exported operator new, ??2@YAPEAX_K@Z (detail/MemcoreSupport.cpp) ----
@@ -701,10 +700,10 @@ extern "C" void MS_ABI impl__OnDrawAutoHideButtonBorder_CMFCVisualManagerVS2005_
                 if (x1 > xMid && x2 > xMid) { x1--; x2--; }
             }
             if (y2 < y1) {
-                impl__MoveTo_CDC__QEAA_AVCPoint__HH_Z(pDC, x2, y2);
+                ::MoveToEx(pDC->m_hDC, x2, y2, nullptr);
                 impl__LineTo_CDC__QEAAHHH_Z(pDC, x1, y1);
             } else {
-                impl__MoveTo_CDC__QEAA_AVCPoint__HH_Z(pDC, x1, y1);
+                ::MoveToEx(pDC->m_hDC, x1, y1, nullptr);
                 impl__LineTo_CDC__QEAAHHH_Z(pDC, x2, y2);
             }
         }

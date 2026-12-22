@@ -30,12 +30,6 @@ UINT HashCStringKey(const CString& key) {
     }
     return hash;
 }
-CStringMapStringState& EnsureCStringMapStringStorage(const CMapStringToString* self, int nBlockSize) {
-    return EnsureCollectionState<CMapStringToString, CStringMapStringState>(self, ClampCollectionBlockSize(nBlockSize));
-}
-const CStringMapStringState* FindCStringMapStringStorage(const CMapStringToString* self) {
-    return FindCollectionState<CMapStringToString, CStringMapStringState>(self);
-}
 extern "C" void MS_ABI impl__FreeNode_CStringList__IEAAXPEAUCNode_1__Z(CStringList* pThis, void* pNode) { impl__FreeNode_CStringList__IEAAXPEAUCNode_1___Z(pThis, pNode); }
 extern "C" void* MS_ABI impl__NewNode_CStringList__IEAAPEAUCNode_1_PEAU21_0_Z(CStringList* pThis, void* pPrev, void* pNext) { return impl__NewNode_CStringList__IEAAPEAUCNode_1__PEAU21_0_Z(pThis, pPrev, pNext); }
 extern "C" void MS_ABI impl__FreeNode_CObList__IEAAXPEAUCNode_1__Z(CObList* pThis, void* pNode) { impl__FreeNode_CObList__IEAAXPEAUCNode_1___Z(pThis, pNode); }

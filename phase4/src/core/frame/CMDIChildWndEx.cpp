@@ -1870,7 +1870,7 @@ extern "C" int MS_ABI impl__OnCreate_CMDIChildWndEx__IEAAHPEAUtagCREATESTRUCTW__
     // An MDI child receives its create context in the lParam of the MDI structure.
     const auto* mdi = static_cast<const MDICREATESTRUCTW*>(create->lpCreateParams);
     auto* context = mdi ? reinterpret_cast<CCreateContext*>(mdi->lParam) : nullptr;
-    if (!impl__OnCreateHelper_CFrameWnd__IEAAHPEAUtagCREATESTRUCTW__PEAUCCreateContext___Z(pThis, create, context))
+    if (impl__OnCreateHelper_CFrameWnd__IEAAHPEAUtagCREATESTRUCTW__PEAUCCreateContext___Z(pThis, create, context) == -1)
         return -1;
     EndFramePrintPreview(frame);
     impl__AddFrame_CFrameImpl__SAXPEAVCFrameWnd___Z(pThis);

@@ -6,8 +6,8 @@
 #include "detail/CbarcoreSupport.h"
 
 // Symbol: ?GetText@CStatusBarCtrl@@QEBA?AV?$CStringT@_WV?$StrTraitMFC_DLL@_WV?$ChTraitsCRT@_W@ATL@@@@@ATL@@HPEAH@Z
-extern "C" void MS_ABI impl__GetText_CStatusBarCtrl__QEBA_AV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL__HPEAH_Z(
-    CString* pRet, const CWnd* pThis, int nPane, int* pType) {
+extern "C" CString* MS_ABI impl__GetText_CStatusBarCtrl__QEBA_AV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL__HPEAH_Z(
+    const CWnd* pThis, CString* pRet, int nPane, int* pType) {
     CString text;
     int type = 0;
     HWND hwnd = pThis ? pThis->GetSafeHwnd() : nullptr;
@@ -23,10 +23,11 @@ extern "C" void MS_ABI impl__GetText_CStatusBarCtrl__QEBA_AV__CStringT__WV__StrT
     }
     if (pType) *pType = type;
     new (pRet) CString(text);
+    return pRet;
 }
 // Symbol: ?GetTipText@CStatusBarCtrl@@QEBA?AV?$CStringT@_WV?$StrTraitMFC_DLL@_WV?$ChTraitsCRT@_W@ATL@@@@@ATL@@H@Z
-extern "C" void MS_ABI impl__GetTipText_CStatusBarCtrl__QEBA_AV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL__H_Z(
-    CString* pRet, const CWnd* pThis, int nPane) {
+extern "C" CString* MS_ABI impl__GetTipText_CStatusBarCtrl__QEBA_AV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL__H_Z(
+    const CWnd* pThis, CString* pRet, int nPane) {
     CString text;
     HWND hwnd = pThis ? pThis->GetSafeHwnd() : nullptr;
     if (hwnd) {
@@ -37,6 +38,7 @@ extern "C" void MS_ABI impl__GetTipText_CStatusBarCtrl__QEBA_AV__CStringT__WV__S
         text = buffer.data();
     }
     new (pRet) CString(text);
+    return pRet;
 }
 // Symbol: ?Create@CStatusBarCtrl@@QEAAHKAEBUtagRECT@@PEAVCWnd@@I@Z
 extern "C" int MS_ABI impl__Create_CStatusBarCtrl__QEAAHKAEBUtagRECT__PEAVCWnd__I_Z(
@@ -119,5 +121,7 @@ void CStatusBarCtrl::DrawItem(void* /*lpDrawItemStruct*/) {
     // Default: unhandled (owner-draw hook for derived classes).
 }
 BOOL CStatusBarCtrl::OnChildNotify(UINT message, WPARAM wParam, LPARAM lParam, LRESULT* pResult) {
-    return CWnd::OnChildNotify(message, wParam, lParam, pResult);
+    if (message != WM_DRAWITEM) return CWnd::OnChildNotify(message, wParam, lParam, pResult);
+    DrawItem(reinterpret_cast<DRAWITEMSTRUCT*>(lParam));
+    return TRUE;
 }

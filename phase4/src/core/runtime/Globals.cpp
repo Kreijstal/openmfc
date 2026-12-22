@@ -395,11 +395,12 @@ extern "C" const wchar_t* MS_ABI impl__AfxRegisterWndClass__YAPEB_WIPEAUHICON___
         hInst = ::GetModuleHandle(nullptr);
     }
 
-    // Generate a unique class name based on parameters
-    // This mimics MFC's approach of creating class names like "Afx:00400000:b:XXXX:YYYY"
+    // The name describes the class, so equal classes share one registration.
     wchar_t* className = NextWndClassNameBuffer();
-    int written = _snwprintf(className, kWndClassNameLen, L"OpenMfc:%p:%x:%p:%p:%p",
-             (void*)hInst, nClassStyle, (void*)hCursor, (void*)hbrBackground, (void*)hIcon);
+    const int written = !hCursor && !hbrBackground && !hIcon
+        ? _snwprintf(className, kWndClassNameLen, L"Afx:%p:%x", (void*)hInst, nClassStyle)
+        : _snwprintf(className, kWndClassNameLen, L"Afx:%p:%x:%p:%p:%p",
+              (void*)hInst, nClassStyle, (void*)hCursor, (void*)hbrBackground, (void*)hIcon);
     if (written < 0 || written >= (int)kWndClassNameLen) {
         className[kWndClassNameLen - 1] = L'\0';
     }
@@ -417,8 +418,8 @@ extern "C" const wchar_t* MS_ABI impl__AfxRegisterWndClass__YAPEB_WIPEAUHICON___
     wndClass.cbClsExtra = 0;
     wndClass.cbWndExtra = 0;
     wndClass.hInstance = hInst;
-    wndClass.hIcon = hIcon ? hIcon : ::LoadIconW(nullptr, IDI_APPLICATION);
-    wndClass.hCursor = hCursor ? hCursor : ::LoadCursorW(nullptr, IDC_ARROW);
+    wndClass.hIcon = hIcon;
+    wndClass.hCursor = hCursor;
     wndClass.hbrBackground = hbrBackground;
     wndClass.lpszMenuName = nullptr;
     wndClass.lpszClassName = className;

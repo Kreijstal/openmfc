@@ -331,15 +331,13 @@ void CMFCCaptionBar::SetText(const CString& text, BarElementAlignment alignment)
     m_strText = text;
     const wchar_t* begin = m_strText.GetString();
     const wchar_t* const end = begin + m_strText.GetLength();
-    m_arTextParts.array.RemoveAll();
+    m_arTextParts.RemoveAll();
     for (;;) {
         const wchar_t* stop = std::find(begin, end, L'\b');
-        m_arTextParts.array.Add(CString(begin, static_cast<int>(stop - begin)));
+        m_arTextParts.Add(CString(begin, static_cast<int>(stop - begin)));
         if (stop == end) break;
         begin = stop + 1;
     }
-    m_arTextParts.size = m_arTextParts.capacity = m_arTextParts.array.GetSize();
-    m_arTextParts.data = m_arTextParts.array.GetData();
 
     if (!m_hWnd || wasEmpty || m_strText.IsEmpty()) {
         NotifyLayoutChanged();
@@ -497,12 +495,12 @@ CSize CMFCCaptionBar::GetImageSize() const {
 
 CSize CMFCCaptionBar::GetTextSize(CDC* dc, const CString& text) {
     if (!dc) return CSize(0, 0);
-    const INT_PTR count = m_arTextParts.array.GetSize();
+    const INT_PTR count = m_arTextParts.GetSize();
     if (count <= 1) return TextExtent(dc->m_hDC, text);
     CSize total(0, 0);
     for (INT_PTR i = 0; i < count; ++i) {
         const SelectFont font(dc->m_hDC, i % 2 ? GlobalFont(true) : nullptr);
-        const CSize part = TextExtent(dc->m_hDC, m_arTextParts.array.GetAt(i));
+        const CSize part = TextExtent(dc->m_hDC, m_arTextParts.GetAt(i));
         total.cx += part.cx;
         total.cy = (std::max)(total.cy, part.cy);
     }
@@ -769,14 +767,14 @@ void CMFCCaptionBar::OnDrawBorder(CDC* dc, CRect rect) {
 void CMFCCaptionBar::OnDrawText(CDC* dc, CRect rect, const CString& text) {
     if (!dc) return;
     constexpr UINT format = DT_SINGLELINE | DT_VCENTER | DT_END_ELLIPSIS;
-    const INT_PTR count = m_arTextParts.array.GetSize();
+    const INT_PTR count = m_arTextParts.GetSize();
     if (count <= 1) {
         ::DrawTextW(dc->m_hDC, text.GetString(), text.GetLength(), rect, format);
         return;
     }
     for (INT_PTR i = 0; i < count && rect.left < rect.right; ++i) {
         const SelectFont font(dc->m_hDC, i % 2 ? GlobalFont(true) : nullptr);
-        const CString part = m_arTextParts.array.GetAt(i);
+        const CString part = m_arTextParts.GetAt(i);
         ::DrawTextW(dc->m_hDC, part.GetString(), part.GetLength(), rect, format);
         rect.left += TextExtent(dc->m_hDC, part).cx;
     }

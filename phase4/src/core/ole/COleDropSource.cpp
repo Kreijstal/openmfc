@@ -12,8 +12,8 @@ ULONG AFXAPI impl__ExternalQueryInterface_CCmdTarget__QEAAKPEBXPEAPEAX_Z(CCmdTar
 void* AFXAPI impl___0AFX_MAINTAIN_STATE2__QEAA_PEAVAFX_MODULE_STATE___Z(void*,AFX_MODULE_STATE*);
 void AFXAPI impl___1AFX_MAINTAIN_STATE2__QEAA_XZ(void*);
 }
+bool openmfc::detail::oleDropSourceMetricsInitialized=false;
 namespace {
-bool metricsInitialized=false;
 COleDropSource* Owner(COleDropSource::XDropSource* self) {
     return reinterpret_cast<COleDropSource*>(reinterpret_cast<BYTE*>(self)-offsetof(COleDropSource,m_xDropSource));
 }
@@ -37,10 +37,10 @@ UINT COleDropSource::nDragDelay=0;
 UINT COleDropSource::nDragMinDist=0;
 COleDropSource::COleDropSource() : m_bDragStarted(FALSE),m_dwButtonCancel(0),m_dwButtonDrop(0) {
     impl__AfxLockGlobals__YAXH_Z(3);
-    if(!metricsInitialized) {
+    if(!openmfc::detail::oleDropSourceMetricsInitialized) {
         nDragMinDist=::GetProfileIntW(L"windows",L"DragMinDist",2);
         nDragDelay=::GetProfileIntW(L"windows",L"DragDelay",200);
-        metricsInitialized=true;
+        openmfc::detail::oleDropSourceMetricsInitialized=true;
     }
     impl__AfxUnlockGlobals__YAXH_Z(3);
 }
@@ -56,33 +56,29 @@ BOOL COleDropSource::OnBeginDrag(CWnd* window) {
     m_bDragStarted=FALSE;m_dwButtonCancel=0;m_dwButtonDrop=0;
     if(::GetKeyState(VK_LBUTTON)<0) {m_dwButtonDrop|=MK_LBUTTON;m_dwButtonCancel|=MK_RBUTTON;}
     else if(::GetKeyState(VK_RBUTTON)<0) {m_dwButtonDrop|=MK_RBUTTON;m_dwButtonCancel|=MK_LBUTTON;}
-    POINT cursor{};
-    if (!::GetCursorPos(&cursor)) return FALSE;
-    HWND capture = window ? window->GetSafeHwnd() : ::WindowFromPoint(cursor);
-    if (!capture || ::GetWindowThreadProcessId(capture, nullptr) != ::GetCurrentThreadId()) return FALSE;
-    ::SetCapture(capture);
+    if (!window) {
+        // Toolbar buttons start a drag without naming their window.
+        POINT cursor{};
+        const HWND under = ::GetCursorPos(&cursor) ? ::WindowFromPoint(cursor) : nullptr;
+        if (!under || ::GetWindowThreadProcessId(under, nullptr) != ::GetCurrentThreadId()) return FALSE;
+        window = CWnd::FromHandle(under);
+    }
     const ULONGLONG started = ::GetTickCount64();
-    while (::GetCapture() == capture) {
+    // The native DLL creates the wrapper of the previous capture window.
+    (void)CWnd::FromHandle(::SetCapture(window->m_hWnd));
+    while (!m_bDragStarted) {
+        if (CWnd::FromHandle(::GetCapture()) != window) break;
         MSG message;
         if (::PeekMessageW(&message, nullptr, WM_MOUSEFIRST, WM_MBUTTONDBLCLK, PM_REMOVE) ||
             ::PeekMessageW(&message, nullptr, WM_KEYFIRST, WM_KEYLAST, PM_REMOVE)) {
             if (message.message > WM_MOUSEMOVE && message.message < WM_RBUTTONDBLCLK &&
                 message.message != WM_LBUTTONDBLCLK) break;
             if (message.message == WM_KEYDOWN && message.wParam == VK_ESCAPE) break;
-            if (!::PtInRect(reinterpret_cast<const RECT*>(&m_rectStartDrag), message.pt)) {
-                m_bDragStarted = TRUE;
-                break;
-            }
+            m_bDragStarted = !::PtInRect(reinterpret_cast<const RECT*>(&m_rectStartDrag), message.pt);
         }
-        const ULONGLONG elapsed = ::GetTickCount64() - started;
-        if (elapsed >= nDragDelay) {
-            m_bDragStarted = TRUE;
-            break;
-        }
-        ::MsgWaitForMultipleObjects(0, nullptr, FALSE, nDragDelay - static_cast<DWORD>(elapsed),
-                                    QS_MOUSE | QS_KEY);
+        if (::GetTickCount64() - started > nDragDelay) m_bDragStarted = TRUE;
     }
-    if (::GetCapture() == capture) ::ReleaseCapture();
+    ::ReleaseCapture();
     return m_bDragStarted;
 }
 const AFX_INTERFACEMAP* AFXAPI COleDropSource::GetThisInterfaceMap() {return &openmfc::detail::interfacemaps::g_imap_COleDropSource;}

@@ -87,14 +87,9 @@ extern "C" __int64 MS_ABI impl__InsertItem_CTabCtrl__QEAAJIHPEB_WH_JKK_Z(
 // Symbol: ?OnChildNotify@CTabCtrl@@MEAAHI_K_JPEA_J@Z
 extern "C" int MS_ABI impl__OnChildNotify_CTabCtrl__MEAAHI_K_JPEA_J_Z(
     CTabCtrl* pThis, UINT message, WPARAM wParam, LPARAM lParam, LRESULT* pResult) {
-    (void)wParam;
-    if (pResult) *pResult = 0;
-    if (message == WM_DRAWITEM && lParam) {
-        impl__DrawItem_CTabCtrl__UEAAXPEAUtagDRAWITEMSTRUCT___Z(pThis, (DRAWITEMSTRUCT*)lParam);
-        if (pResult) *pResult = TRUE;
-        return TRUE;
-    }
-    return FALSE;
+    if (message != WM_DRAWITEM) return pThis->CWnd::OnChildNotify(message, wParam, lParam, pResult);
+    pThis->DrawItem(reinterpret_cast<DRAWITEMSTRUCT*>(lParam));
+    return TRUE;
 }
 // Retail RVA 0x2968e0 (mfc140u): retrieve the tab control's image list, clear
 // the control's association only when FromHandlePermanent finds a permanent

@@ -1841,33 +1841,42 @@ class CStringArray : public CObject {
 public:
     CStringArray();
     virtual ~CStringArray();
-    INT_PTR GetSize() const;
-    INT_PTR GetCount() const;
-    BOOL IsEmpty() const;
-    INT_PTR GetUpperBound() const;
+    INT_PTR GetSize() const { return m_nSize; }
+    INT_PTR GetCount() const { return m_nSize; }
+    BOOL IsEmpty() const { return m_nSize == 0; }
+    INT_PTR GetUpperBound() const { return m_nSize - 1; }
     void SetSize(INT_PTR nNewSize, INT_PTR nGrowBy = -1);
     void FreeExtra();
-    void RemoveAll();
-    CString GetAt(INT_PTR nIndex) const;
-    void SetAt(INT_PTR nIndex, const CString& newElement);
+    void RemoveAll() { SetSize(0, -1); }
+    const CString& GetAt(INT_PTR nIndex) const { return ElementAt(nIndex); }
+    void SetAt(INT_PTR nIndex, const CString& newElement) { ElementAt(nIndex) = newElement; }
+    void SetAt(INT_PTR nIndex, const wchar_t* newElement) { ElementAt(nIndex) = newElement; }
     CString& ElementAt(INT_PTR nIndex);
-    const CString& ElementAt(INT_PTR nIndex) const;
-    CString operator[](INT_PTR nIndex) const;
-    CString& operator[](INT_PTR nIndex);
-    CString* GetData();
-    const CString* GetData() const;
+    const CString& ElementAt(INT_PTR nIndex) const { return const_cast<CStringArray*>(this)->ElementAt(nIndex); }
+    const CString& operator[](INT_PTR nIndex) const { return ElementAt(nIndex); }
+    CString& operator[](INT_PTR nIndex) { return ElementAt(nIndex); }
+    CString* GetData() { return m_pData; }
+    const CString* GetData() const { return m_pData; }
     void SetAtGrow(INT_PTR nIndex, const CString& newElement);
     void SetAtGrow(INT_PTR nIndex, const wchar_t* newElement);
-    INT_PTR Add(const CString& newElement);
+    INT_PTR Add(const CString& newElement) { const INT_PTR index = m_nSize; SetAtGrow(index, newElement); return index; }
+    INT_PTR Add(const wchar_t* newElement) { const INT_PTR index = m_nSize; SetAtGrow(index, newElement); return index; }
     INT_PTR Append(const CStringArray& src);
     void Copy(const CStringArray& src);
     void InsertAt(INT_PTR nIndex, const CString& newElement, INT_PTR nCount = 1);
     void InsertAt(INT_PTR nIndex, const wchar_t* newElement, INT_PTR nCount = 1);
     void RemoveAt(INT_PTR nIndex, INT_PTR nCount = 1);
-    void InsertAt(INT_PTR nStartIndex, CStringArray* pNewArray);
+    void InsertAt(INT_PTR nStartIndex, const CStringArray* pNewArray);
     void InsertEmpty(INT_PTR nIndex, INT_PTR nCount);
     virtual void Serialize(CArchive& ar) override;
+
+    // The inline functions of the public headers read these fields.
+    CString* m_pData = nullptr;
+    INT_PTR m_nSize = 0;
+    INT_PTR m_nMaxSize = 0;
+    INT_PTR m_nGrowBy = 0;
 };
+static_assert(sizeof(CStringArray) == 40 && offsetof(CStringArray, m_pData) == 8 && offsetof(CStringArray, m_nGrowBy) == 32);
 
 OPENMFC_DECLARE_LIST_WRAPPER(CObList, CObject*, CObject*, OPENMFC_DECLARE_MFC_SERIAL)
 
@@ -1992,31 +2001,40 @@ OPENMFC_DECLARE_MAP_WRAPPER(CMapWordToPtr, WORD, WORD, void*, void*, WORD, DECLA
 class CMapStringToOb : public CObject {
     OPENMFC_DECLARE_MFC_SERIAL(CMapStringToOb)
 public:
-    typedef const wchar_t* BASE_KEY;
-    typedef CMap<CString, const CString&, CObject*, CObject*>::POSITION POSITION;
+    using BASE_KEY = const wchar_t*;
+    using POSITION = __POSITION*;
+    struct CAssoc {
+        CAssoc* pNext;
+        UINT nHashValue;
+        CString key;
+        CObject* value;
+    };
+
     explicit CMapStringToOb(INT_PTR nBlockSize = 10);
     virtual ~CMapStringToOb();
-
-    INT_PTR GetCount() const;
-    BOOL IsEmpty() const;
-    BOOL Lookup(const CString& key, CObject*& rValue) const;
-    BOOL Lookup(const wchar_t* key, CObject*& rValue) const;
-    BOOL LookupKey(const CString& key, const wchar_t*& rKey) const;
-    BOOL LookupKey(const wchar_t* key, const wchar_t*& rKey) const;
-    CObject*& operator[](const CString& key);
+    INT_PTR GetCount() const { return m_nCount; }
+    INT_PTR GetSize() const { return m_nCount; }
+    BOOL IsEmpty() const { return m_nCount == 0; }
+    BOOL Lookup(const wchar_t* key, CObject*& value) const;
+    BOOL LookupKey(const wchar_t* key, const wchar_t*& actual) const;
     CObject*& operator[](const wchar_t* key);
-    const CObject* operator[](const wchar_t* key) const;
-    void SetAt(const CString& key, CObject* newValue);
-    void SetAt(const wchar_t* key, CObject* newValue);
-    BOOL RemoveKey(const CString& key);
+    void SetAt(const wchar_t* key, CObject* value) { (*this)[key] = value; }
     BOOL RemoveKey(const wchar_t* key);
     void RemoveAll();
-    POSITION GetStartPosition() const;
-    void GetNextAssoc(POSITION& rNextPosition, CString& rKey, CObject*& rValue) const;
-    UINT GetHashTableSize() const;
-    void InitHashTable(UINT hashSize, BOOL bAllocNow = TRUE);
+    POSITION GetStartPosition() const { return m_nCount ? reinterpret_cast<POSITION>(INT_PTR(-1)) : nullptr; }
+    void GetNextAssoc(POSITION& position, CString& key, CObject*& value) const;
+    UINT GetHashTableSize() const { return m_nHashTableSize; }
+    void InitHashTable(UINT hashSize, BOOL allocate = TRUE);
     virtual void Serialize(CArchive& ar) override;
+
+    CAssoc** m_pHashTable = nullptr;
+    UINT m_nHashTableSize = 17;
+    INT_PTR m_nCount = 0;
+    CAssoc* m_pFreeList = nullptr;
+    struct CPlex* m_pBlocks = nullptr;
+    INT_PTR m_nBlockSize;
 };
+static_assert(sizeof(CMapStringToOb) == 56 && offsetof(CMapStringToOb, m_nCount) == 24 && offsetof(CMapStringToOb, m_nBlockSize) == 48);
 
 class CMapStringToPtr : public CObject {
     DECLARE_DYNAMIC(CMapStringToPtr)
@@ -2069,45 +2087,45 @@ static_assert(offsetof(CMapStringToPtr, m_nCount) == 24 && offsetof(CMapStringTo
 class CMapStringToString : public CObject {
     OPENMFC_DECLARE_MFC_SERIAL(CMapStringToString)
 public:
-    typedef const wchar_t* BASE_KEY;
-    typedef CMap<CString, const CString&, CString, const CString&>::POSITION POSITION;
+    using BASE_KEY = const wchar_t*;
+    using POSITION = __POSITION*;
     struct CPair {
-        const CPair* pNextAssoc;
-        UINT nHashValue;
         CString key;
         CString value;
+    };
+    struct CAssoc : CPair {
+        CAssoc* pNext;
+        UINT nHashValue;
     };
 
     explicit CMapStringToString(INT_PTR nBlockSize = 10);
     virtual ~CMapStringToString();
-
-    INT_PTR GetCount() const;
-    BOOL IsEmpty() const;
-    BOOL Lookup(const CString& key, CString& rValue) const;
-    BOOL Lookup(const wchar_t* key, CString& rValue) const;
-    BOOL LookupKey(const CString& key, const wchar_t*& rKey) const;
-    BOOL LookupKey(const wchar_t* key, const wchar_t*& rKey) const;
-    CString& operator[](const CString& key);
+    INT_PTR GetCount() const { return m_nCount; }
+    INT_PTR GetSize() const { return m_nCount; }
+    BOOL IsEmpty() const { return m_nCount == 0; }
+    BOOL Lookup(const wchar_t* key, CString& value) const;
+    BOOL LookupKey(const wchar_t* key, const wchar_t*& actual) const;
     CString& operator[](const wchar_t* key);
-    const CString& operator[](const wchar_t* key) const;
-    void SetAt(const CString& key, const CString& newValue);
-    void SetAt(const wchar_t* key, const CString& newValue);
-    void SetAt(const wchar_t* key, const wchar_t* newValue);
-    BOOL RemoveKey(const CString& key);
+    void SetAt(const wchar_t* key, const wchar_t* value) { (*this)[key] = value; }
     BOOL RemoveKey(const wchar_t* key);
     void RemoveAll();
-    POSITION GetStartPosition() const;
-    void GetNextAssoc(POSITION& rNextPosition, CString& rKey, CString& rValue) const;
-    UINT GetHashTableSize() const;
-    void InitHashTable(UINT hashSize, BOOL bAllocNow = TRUE);
-    CPair* PLookup(const wchar_t* key);
-    const CPair* PLookup(const wchar_t* key) const;
-    CPair* PGetFirstAssoc();
-    const CPair* PGetFirstAssoc() const;
-    CPair* PGetNextAssoc(const CPair* pAssocRet);
-    const CPair* PGetNextAssoc(const CPair* pAssocRet) const;
+    POSITION GetStartPosition() const { return m_nCount ? reinterpret_cast<POSITION>(INT_PTR(-1)) : nullptr; }
+    void GetNextAssoc(POSITION& position, CString& key, CString& value) const;
+    UINT GetHashTableSize() const { return m_nHashTableSize; }
+    void InitHashTable(UINT hashSize, BOOL allocate = TRUE);
     virtual void Serialize(CArchive& ar) override;
+    CPair* PLookup(const wchar_t* key) const;
+    CPair* PGetFirstAssoc() const;
+    CPair* PGetNextAssoc(const CPair* pair) const;
+
+    CAssoc** m_pHashTable = nullptr;
+    UINT m_nHashTableSize = 17;
+    INT_PTR m_nCount = 0;
+    CAssoc* m_pFreeList = nullptr;
+    struct CPlex* m_pBlocks = nullptr;
+    INT_PTR m_nBlockSize;
 };
+static_assert(sizeof(CMapStringToString) == 56 && offsetof(CMapStringToString, m_nCount) == 24 && offsetof(CMapStringToString, m_nBlockSize) == 48);
 
 #undef OPENMFC_DECLARE_NATIVE_ARRAY_WRAPPER
 #undef OPENMFC_DECLARE_LIST_WRAPPER

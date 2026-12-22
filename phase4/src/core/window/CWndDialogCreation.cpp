@@ -3,6 +3,7 @@
 #include "detail/WindowCreationSupport.h"
 #include "detail/WindowActivationSupport.h"
 #include "detail/WindowModalSupport.h"
+extern "C" void MS_ABI impl__AfxRegisterMFCCtrlClasses__YAXXZ();
 
 extern "C" {
 HINSTANCE MS_ABI impl__AfxFindResourceHandle__YAPEAUHINSTANCE____PEB_W0_Z(const wchar_t*, const wchar_t*);
@@ -57,6 +58,8 @@ int CWnd::CreateDlgIndirect(const DLGTEMPLATE* dialog, void* parent, HINSTANCE m
         ICC_NATIVEFNTCTL_CLASS};
     ::InitCommonControlsEx(&controls);
 
+    // Templates may use the controls of the library by their class names.
+    impl__AfxRegisterMFCCtrlClasses__YAXXZ();
     _AFX_OCC_DIALOG_INFO info{};
     if (manager && !SetOccDialogInfo(&info)) return FALSE;
 

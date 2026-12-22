@@ -394,8 +394,7 @@ extern "C" void MS_ABI impl__Attach_COleVariant__QEAAXAEAUtagVARIANT___Z(
 // Symbol: ?Detach@COleVariant@@QEAA?AUtagVARIANT@@XZ
 namespace openmfc { namespace detail { namespace olecore {
 extern "C" VARIANT* MS_ABI impl__Detach_COleVariant__QEAA_AUtagVARIANT__XZ(
-    VARIANT* pRet, COleVariant* pThis
-);
+    COleVariant* pThis, VARIANT* pRet);
 } } }
 
 // Symbol: ?ChangeType@COleVariant@@QEAAXGPEAUtagVARIANT@@@Z

@@ -1638,7 +1638,7 @@ extern "C" void MS_ABI impl__CalcWindowRect_CMDIClientAreaWnd__MEAAXPEAUtagRECT_
         if (self->m_bIsMDITabbedGroup) LayoutDocumentGroups(*self);
         else LayoutDocumentTabs(*self);
     }
-    SelfWnd(self)->CalcWindowRect(bounds, adjustType);
+    SelfWnd(self)->CWnd::CalcWindowRect(bounds, adjustType);
 }
 
 // Symbol: ?CalcWindowRectForMDITabbedGroups@CMDIClientAreaWnd@@QEAAXPEAUtagRECT@@I@Z

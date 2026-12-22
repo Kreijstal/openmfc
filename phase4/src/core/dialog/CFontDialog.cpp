@@ -21,164 +21,139 @@ extern "C" CFontDialog* MS_ABI impl___0CFontDialog__QEAA_AEBU_charformatw__KPEAV
     CFontDialog* pThis, const CHARFORMATW& cf, unsigned long dwFlags, CDC* pdcPrinter, CWnd* pParentWnd) {
     return new(pThis) CFontDialog(cf, dwFlags, pdcPrinter, pParentWnd);
 }
-CFontDialog::CFontDialog(LOGFONTW* lpLogFont, unsigned long dwFlags,
-                         CDC* pdcPrinter, CWnd* pParentWnd)
-    : CDialog(), m_dwFlags(dwFlags), m_clrResult(0), m_nPointSize(0) {
-    (void)pdcPrinter;
-    (void)pParentWnd;
-
-    memset(m_lf, 0, sizeof(m_lf));
-
-    if (lpLogFont != nullptr) {
-        memcpy(m_lf, lpLogFont, sizeof(LOGFONTW));
-        m_lpLogFont = lpLogFont;  // User wants their buffer updated
-    } else {
-        m_lpLogFont = m_lf;  // Use internal buffer
+extern "C" UINT_PTR CALLBACK impl__AfxCommDlgProc__YA_KPEAUHWND____I_K_J_Z(HWND, UINT, WPARAM, LPARAM);
+extern "C" HWND MS_ABI impl__PreModal_CDialog__IEAAPEAUHWND____XZ(CDialog*);
+extern "C" void MS_ABI impl__PostModal_CDialog__IEAAXXZ(CDialog*);
+extern "C" BOOL MS_ABI impl__AfxHelpEnabled__YAHXZ();
+void CFontDialog::Initialize(LOGFONTW* initial, DWORD flags, CDC* printer, CWnd* parent) {
+    m_pParentWnd = parent;
+    m_nIDHelp = 0x7006;   // AFX_IDD_FONT
+    m_cf.lStructSize = sizeof(m_cf);
+    m_cf.Flags = flags | CF_ENABLEHOOK;
+    if (impl__AfxHelpEnabled__YAHXZ()) m_cf.Flags |= CF_SHOWHELP;
+    m_cf.lpfnHook = impl__AfxCommDlgProc__YA_KPEAUHWND____I_K_J_Z;
+    m_cf.lpszStyle = m_szStyleName;
+    m_cf.lpLogFont = initial ? initial : &m_lf;   // the choice goes to the font of the caller
+    if (initial) m_cf.Flags |= CF_INITTOLOGFONTSTRUCT;
+    if (printer) {
+        m_cf.hDC = printer->m_hDC;
+        m_cf.Flags |= CF_PRINTERFONTS;
     }
-
-    memset(_fontdialog_padding, 0, sizeof(_fontdialog_padding));
 }
-CFontDialog::CFontDialog(const CHARFORMATW& cf, unsigned long dwFlags,
-                         CDC* pdcPrinter, CWnd* pParentWnd)
-    : CDialog(), m_dwFlags(dwFlags), m_clrResult(0), m_nPointSize(0) {
-    (void)pdcPrinter;
-    (void)pParentWnd;
-
-    memset(m_lf, 0, sizeof(m_lf));
-    LOGFONTW* lf = reinterpret_cast<LOGFONTW*>(m_lf);
-
-    lf->lfWeight = (cf.dwEffects & CFE_BOLD) ? FW_BOLD : FW_NORMAL;
-    lf->lfItalic      = (BYTE)((cf.dwEffects & CFE_ITALIC) != 0);
-    lf->lfUnderline   = (BYTE)((cf.dwEffects & CFE_UNDERLINE) != 0);
-    lf->lfStrikeOut   = (BYTE)((cf.dwEffects & CFE_STRIKEOUT) != 0);
-    lf->lfCharSet = cf.bCharSet;
-    lf->lfPitchAndFamily = cf.bPitchAndFamily;
-    if (cf.yHeight > 0) {
-        lf->lfHeight = -MulDiv(cf.yHeight, 1, 20);
-        m_nPointSize = (int)(cf.yHeight / 20);
-    }
-    lstrcpynW(lf->lfFaceName, cf.szFaceName, LF_FACESIZE);
-    m_clrResult = cf.crTextColor;
-    m_lpLogFont = m_lf;
-
-    memset(_fontdialog_padding, 0, sizeof(_fontdialog_padding));
+CFontDialog::CFontDialog(LOGFONTW* lpLogFont, unsigned long dwFlags, CDC* pdcPrinter, CWnd* pParentWnd)
+    : m_cf{}, m_lf{}, m_szStyleName{} {
+    if (lpLogFont) m_lf = *lpLogFont;
+    Initialize(lpLogFont, dwFlags, pdcPrinter, pParentWnd);
+}
+CFontDialog::CFontDialog(const CHARFORMATW& format, unsigned long dwFlags, CDC* pdcPrinter, CWnd* pParentWnd)
+    : m_cf{}, m_lf{}, m_szStyleName{} {
+    const DWORD known = FillInLogFont(format);
+    Initialize(&m_lf, dwFlags | known, pdcPrinter, pParentWnd);
+    if (format.dwMask & CFM_COLOR) m_cf.rgbColors = format.crTextColor;
 }
 intptr_t CFontDialog::DoModal() {
-    LOGFONTW* plf = reinterpret_cast<LOGFONTW*>(m_lf);
-
-    CHOOSEFONTW cf;
-    memset(&cf, 0, sizeof(cf));
-    cf.lStructSize = sizeof(cf);
-    cf.hwndOwner = nullptr;
-    cf.lpLogFont = plf;
-    cf.Flags = m_dwFlags | CF_INITTOLOGFONTSTRUCT | CF_SCREENFONTS | CF_EFFECTS;
-    cf.rgbColors = m_clrResult;
-
-    if (ChooseFontW(&cf)) {
-        m_clrResult = cf.rgbColors;
-        m_nPointSize = cf.iPointSize / 10;  // iPointSize is in 1/10 points
-
-        // If user provided a buffer, copy results back
-        if (m_lpLogFont != m_lf) {
-            memcpy(m_lpLogFont, plf, sizeof(LOGFONTW));
-        }
-        return IDOK;
-    }
-
-    return IDCANCEL;
+    m_cf.hwndOwner = impl__PreModal_CDialog__IEAAPEAUHWND____XZ(this);
+    const BOOL chosen = ::ChooseFontW(&m_cf);
+    impl__PostModal_CDialog__IEAAXXZ(this);
+    if (!chosen) return IDCANCEL;
+    m_lf = *m_cf.lpLogFont;
+    return IDOK;
 }
 void CFontDialog::GetCurrentFont(LOGFONTW* lpLogFont) {
-    if (lpLogFont != nullptr) {
-        memcpy(lpLogFont, m_lf, sizeof(LOGFONTW));
+    if (!lpLogFont) AfxThrowInvalidArgException();
+    // While the dialog is open its controls hold the font.
+    if (m_hWnd) ::SendMessageW(m_hWnd, WM_CHOOSEFONT_GETLOGFONT, 0, reinterpret_cast<LPARAM>(lpLogFont));
+    else *lpLogFont = m_lf;
+}
+CString CFontDialog::GetFaceName() const { return CString(m_cf.lpLogFont->lfFaceName); }
+CString CFontDialog::GetStyleName() const { return CString(m_cf.lpszStyle); }
+int CFontDialog::GetSize() const { return m_cf.iPointSize; }   // in tenths of a point
+unsigned long CFontDialog::GetColor() const { return m_cf.rgbColors; }
+int CFontDialog::GetWeight() const { return static_cast<int>(m_cf.lpLogFont->lfWeight); }
+int CFontDialog::IsStrikeOut() const { return m_cf.lpLogFont->lfStrikeOut; }
+int CFontDialog::IsUnderline() const { return m_cf.lpLogFont->lfUnderline; }
+int CFontDialog::IsBold() const { return m_cf.lpLogFont->lfWeight == FW_BOLD; }
+int CFontDialog::IsItalic() const { return m_cf.lpLogFont->lfItalic; }
+
+// Returns the CF_ flags of what the format leaves open.
+DWORD CFontDialog::FillInLogFont(const CHARFORMATW& format) {
+    DWORD flags = 0;
+    if (format.dwMask & CFM_SIZE) {
+        CWindowDC screen(nullptr);
+        m_lf.lfHeight = -::MulDiv(format.yHeight, ::GetDeviceCaps(screen.m_hDC, LOGPIXELSY), 1440);   // twips
+    } else {
+        m_lf.lfHeight = 0;
     }
-}
-CString CFontDialog::GetFaceName() const {
-    LOGFONTW* plf = reinterpret_cast<LOGFONTW*>(const_cast<unsigned char*>(m_lf));
-    return CString(plf->lfFaceName);
-}
-CString CFontDialog::GetStyleName() const {
-    LOGFONTW* plf = reinterpret_cast<LOGFONTW*>(const_cast<unsigned char*>(m_lf));
-    // Construct style name from font attributes
-    CString style;
-    if (plf->lfWeight >= FW_BOLD) {
-        style = L"Bold";
+    m_lf.lfWidth = m_lf.lfEscapement = m_lf.lfOrientation = 0;
+    if ((format.dwMask & (CFM_ITALIC | CFM_BOLD)) == (CFM_ITALIC | CFM_BOLD)) {
+        m_lf.lfWeight = (format.dwEffects & CFE_BOLD) ? FW_BOLD : FW_NORMAL;
+        m_lf.lfItalic = static_cast<BYTE>((format.dwEffects & CFE_ITALIC) != 0);
+    } else {
+        flags |= CF_NOSTYLESEL;
+        m_lf.lfWeight = FW_DONTCARE;
+        m_lf.lfItalic = FALSE;
     }
-    if (plf->lfItalic) {
-        if (!style.IsEmpty()) style += L" ";
-        style += L"Italic";
+    if ((format.dwMask & (CFM_UNDERLINE | CFM_STRIKEOUT | CFM_COLOR)) == (CFM_UNDERLINE | CFM_STRIKEOUT | CFM_COLOR)) {
+        flags |= CF_EFFECTS;
+        m_lf.lfUnderline = static_cast<BYTE>((format.dwEffects & CFE_UNDERLINE) != 0);
+        m_lf.lfStrikeOut = static_cast<BYTE>((format.dwEffects & CFE_STRIKEOUT) != 0);
+    } else {
+        m_lf.lfUnderline = m_lf.lfStrikeOut = FALSE;
     }
-    if (style.IsEmpty()) {
-        style = L"Regular";
+    if (format.dwMask & CFM_CHARSET) m_lf.lfCharSet = format.bCharSet;
+    else flags |= CF_NOSCRIPTSEL;
+    m_lf.lfOutPrecision = OUT_DEFAULT_PRECIS;
+    m_lf.lfClipPrecision = CLIP_DEFAULT_PRECIS;
+    m_lf.lfQuality = DEFAULT_QUALITY;
+    if (format.dwMask & CFM_FACE) {
+        m_lf.lfPitchAndFamily = format.bPitchAndFamily;
+        lstrcpynW(m_lf.lfFaceName, format.szFaceName, LF_FACESIZE);
+    } else {
+        m_lf.lfPitchAndFamily = DEFAULT_PITCH | FF_DONTCARE;
+        m_lf.lfFaceName[0] = 0;
     }
-    return style;
+    return flags;
 }
-int CFontDialog::GetSize() const {
-    return m_nPointSize;
-}
-unsigned long CFontDialog::GetColor() const {
-    return m_clrResult;
-}
-int CFontDialog::GetWeight() const {
-    LOGFONTW* plf = reinterpret_cast<LOGFONTW*>(const_cast<unsigned char*>(m_lf));
-    return plf->lfWeight;
-}
-int CFontDialog::IsStrikeOut() const {
-    LOGFONTW* plf = reinterpret_cast<LOGFONTW*>(const_cast<unsigned char*>(m_lf));
-    return plf->lfStrikeOut != 0;
-}
-int CFontDialog::IsUnderline() const {
-    LOGFONTW* plf = reinterpret_cast<LOGFONTW*>(const_cast<unsigned char*>(m_lf));
-    return plf->lfUnderline != 0;
-}
-int CFontDialog::IsBold() const {
-    LOGFONTW* plf = reinterpret_cast<LOGFONTW*>(const_cast<unsigned char*>(m_lf));
-    return plf->lfWeight >= FW_BOLD;
-}
-int CFontDialog::IsItalic() const {
-    LOGFONTW* plf = reinterpret_cast<LOGFONTW*>(const_cast<unsigned char*>(m_lf));
-    return plf->lfItalic != 0;
+
+// The caller has set cbSize. Only what the user could choose is filled in.
+void CFontDialog::GetCharFormat(CHARFORMATW& format) const {
+    format.dwEffects = 0;
+    format.dwMask = 0;
+    if (!(m_cf.Flags & CF_NOSTYLESEL)) {
+        format.dwMask |= CFM_BOLD | CFM_ITALIC;
+        if (IsBold()) format.dwEffects |= CFE_BOLD;
+        if (IsItalic()) format.dwEffects |= CFE_ITALIC;
+    }
+    if (!(m_cf.Flags & CF_NOSIZESEL)) {
+        format.dwMask |= CFM_SIZE;
+        format.yHeight = GetSize() * 2;   // twips
+    }
+    if (!(m_cf.Flags & CF_NOFACESEL)) {
+        format.dwMask |= CFM_FACE;
+        format.bPitchAndFamily = m_cf.lpLogFont->lfPitchAndFamily;
+        lstrcpynW(format.szFaceName, m_cf.lpLogFont->lfFaceName, LF_FACESIZE);
+    }
+    if (m_cf.Flags & CF_EFFECTS) {
+        format.dwMask |= CFM_UNDERLINE | CFM_STRIKEOUT | CFM_COLOR;
+        if (IsUnderline()) format.dwEffects |= CFE_UNDERLINE;
+        if (IsStrikeOut()) format.dwEffects |= CFE_STRIKEOUT;
+        format.crTextColor = GetColor();
+    }
+    if (!(m_cf.Flags & CF_NOSCRIPTSEL)) {
+        format.bCharSet = m_cf.lpLogFont->lfCharSet;
+        format.dwMask |= CFM_CHARSET;
+    }
+    format.yOffset = 0;
 }
 // Symbol: ?FillInLogFont@CFontDialog@@QEAAKAEBU_charformatw@@@Z
 extern "C" DWORD MS_ABI impl__FillInLogFont_CFontDialog__QEAAKAEBU_charformatw___Z(
     CFontDialog* pThis, const CHARFORMATW* pCharFormat) {
-    LOGFONTW* lf = FontLog(pThis);
-    if (!lf || !pCharFormat) return 0;
-
-    lf->lfWeight = (pCharFormat->dwEffects & CFE_BOLD) ? FW_BOLD : FW_NORMAL;
-    lf->lfItalic = (BYTE)((pCharFormat->dwEffects & CFE_ITALIC) != 0);
-    lf->lfUnderline = (BYTE)((pCharFormat->dwEffects & CFE_UNDERLINE) != 0);
-    lf->lfStrikeOut = (BYTE)((pCharFormat->dwEffects & CFE_STRIKEOUT) != 0);
-    lf->lfCharSet = pCharFormat->bCharSet;
-    lf->lfPitchAndFamily = pCharFormat->bPitchAndFamily;
-    if (pCharFormat->yHeight > 0) {
-        lf->lfHeight = -MulDiv(pCharFormat->yHeight, 1, 20);
-        static_cast<CFontDialogAccess*>(pThis)->m_nPointSize = (int)(pCharFormat->yHeight / 20);
-    }
-    lstrcpynW(lf->lfFaceName, pCharFormat->szFaceName, LF_FACESIZE);
-    static_cast<CFontDialogAccess*>(pThis)->m_clrResult = pCharFormat->crTextColor;
-    return pCharFormat->dwMask;
+    return pThis->FillInLogFont(*pCharFormat);
 }
 // Symbol: ?GetCharFormat@CFontDialog@@QEBAXAEAU_charformatw@@@Z
 extern "C" void MS_ABI impl__GetCharFormat_CFontDialog__QEBAXAEAU_charformatw___Z(
     const CFontDialog* pThis, CHARFORMATW* pCharFormat) {
-    if (!pCharFormat) return;
-    const LOGFONTW* lf = FontLog(pThis);
-    ZeroMemory(pCharFormat, sizeof(*pCharFormat));
-    pCharFormat->cbSize = sizeof(*pCharFormat);
-    if (!lf) return;
-
-    pCharFormat->dwMask = CFM_FACE | CFM_SIZE | CFM_BOLD | CFM_ITALIC |
-                          CFM_UNDERLINE | CFM_STRIKEOUT | CFM_COLOR;
-    pCharFormat->dwEffects = 0;
-    if (lf->lfWeight >= FW_BOLD) pCharFormat->dwEffects |= CFE_BOLD;
-    if (lf->lfItalic) pCharFormat->dwEffects |= CFE_ITALIC;
-    if (lf->lfUnderline) pCharFormat->dwEffects |= CFE_UNDERLINE;
-    if (lf->lfStrikeOut) pCharFormat->dwEffects |= CFE_STRIKEOUT;
-    pCharFormat->yHeight = (LONG)(static_cast<const CFontDialogAccess*>(pThis)->m_nPointSize * 20);
-    pCharFormat->crTextColor = static_cast<const CFontDialogAccess*>(pThis)->m_clrResult;
-    pCharFormat->bCharSet = lf->lfCharSet;
-    pCharFormat->bPitchAndFamily = lf->lfPitchAndFamily;
-    lstrcpynW(pCharFormat->szFaceName, lf->lfFaceName, LF_FACESIZE);
+    pThis->GetCharFormat(*pCharFormat);
 }
 // Symbol: ?GetRuntimeClass@CFontDialog@@UEBAPEAUCRuntimeClass@@XZ
 extern "C" CRuntimeClass* MS_ABI impl__GetRuntimeClass_CFontDialog__UEBAPEAUCRuntimeClass__XZ(

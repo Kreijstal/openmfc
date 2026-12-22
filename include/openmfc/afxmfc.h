@@ -148,7 +148,6 @@ class CMenuImages {
 public:
     enum IMAGES_IDS { IdInvalid = -1, IdMin = 0, IdMax = 30 };
     CMenuImages() {}
-    char _pad[16];
 };
 
 //=============================================================================
@@ -5031,9 +5030,10 @@ public:
     BOOL CanPaneBeInFloatingMultiPaneFrameWnd(CWnd* pWnd) const;
     CDockingManager* GetDockingManager(CWnd* pWnd);
 
-protected:
-    char _globalutils_padding[32];
+    BOOL m_bDialogApp = FALSE;
+    BOOL m_bIsDragging = FALSE;
 };
+static_assert(sizeof(CGlobalUtils) == 16);
 
 class CShellManager : public CObject {
 public:

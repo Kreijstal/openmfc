@@ -95,125 +95,130 @@ extern "C" const COleCurrency* MS_ABI impl___4COleCurrency__QEAAAEBV0_TtagCY___Z
 }
 // Symbol: ??DCOleCurrency@@QEBA?AV0@J@Z
 // COleCurrency::operator*(long) const
-extern "C" void MS_ABI impl___DCOleCurrency__QEBA_AV0_J_Z(
-    COleCurrency* pRet, const COleCurrency* pThis, long rhs)
+extern "C" COleCurrency* MS_ABI impl___DCOleCurrency__QEBA_AV0_J_Z(
+    const COleCurrency* pThis, COleCurrency* pRet, long rhs)
 {
-    if (!pRet || !pThis) return;
+    if (!pRet || !pThis) return pRet;
     if (CurrencyStatusSingle(pThis) == CMP_VALID) {
         pRet->m_cur.int64 = pThis->m_cur.int64 * static_cast<long long>(rhs);
         pRet->SetStatus(COleCurrency::CY_VALID);
-        return;
+        return pRet;
     }
     if (CurrencyStatusSingle(pThis) == CMP_NULL) {
         pRet->m_cur.int64 = 0;
         pRet->SetStatus(COleCurrency::CY_NULL);
-        return;
+        return pRet;
     }
     pRet->m_cur.int64 = 0;
     pRet->SetStatus(COleCurrency::CY_INVALID);
+    return pRet;
 }
 // Symbol: ??KCOleCurrency@@QEBA?AV0@J@Z
 // COleCurrency::operator/(long) const
-extern "C" void MS_ABI impl___KCOleCurrency__QEBA_AV0_J_Z(
-    COleCurrency* pRet, const COleCurrency* pThis, long rhs)
+extern "C" COleCurrency* MS_ABI impl___KCOleCurrency__QEBA_AV0_J_Z(
+    const COleCurrency* pThis, COleCurrency* pRet, long rhs)
 {
-    if (!pRet || !pThis) return;
+    if (!pRet || !pThis) return pRet;
     if (rhs == 0) {
         pRet->m_cur.int64 = 0;
         pRet->SetStatus(COleCurrency::CY_INVALID);
-        return;
+        return pRet;
     }
     if (CurrencyStatusSingle(pThis) == CMP_VALID) {
         pRet->m_cur.int64 = pThis->m_cur.int64 / static_cast<long long>(rhs);
         pRet->SetStatus(COleCurrency::CY_VALID);
-        return;
+        return pRet;
     }
     if (CurrencyStatusSingle(pThis) == CMP_NULL) {
         pRet->m_cur.int64 = 0;
         pRet->SetStatus(COleCurrency::CY_NULL);
-        return;
+        return pRet;
     }
     pRet->m_cur.int64 = 0;
     pRet->SetStatus(COleCurrency::CY_INVALID);
+    return pRet;
 }
 // Symbol: ??GCOleCurrency@@QEBA?AV0@AEBV0@@Z
 // COleCurrency::operator-(COleCurrency const&) const
-extern "C" void MS_ABI impl___GCOleCurrency__QEBA_AV0_AEBV0__Z(
-    COleCurrency* pRet, const COleCurrency* pThis, const COleCurrency* rhs)
+extern "C" COleCurrency* MS_ABI impl___GCOleCurrency__QEBA_AV0_AEBV0__Z(
+    const COleCurrency* pThis, COleCurrency* pRet, const COleCurrency* rhs)
 {
     if (!pRet || !pThis || !rhs) {
         if (pRet) {
             pRet->m_cur.int64 = 0;
             pRet->SetStatus(COleCurrency::CY_INVALID);
         }
-        return;
+        return pRet;
     }
 
     ComparisonStatus status = CurrencyStatusFromPair(pThis, rhs);
     if (status == CMP_VALID) {
         pRet->m_cur.int64 = pThis->m_cur.int64 - rhs->m_cur.int64;
         pRet->SetStatus(COleCurrency::CY_VALID);
-        return;
+        return pRet;
     }
     if (status == CMP_NULL) {
         pRet->m_cur.int64 = 0;
         pRet->SetStatus(COleCurrency::CY_NULL);
-        return;
+        return pRet;
     }
     pRet->m_cur.int64 = 0;
     pRet->SetStatus(COleCurrency::CY_INVALID);
+    return pRet;
 }
 // Symbol: ??GCOleCurrency@@QEBA?AV0@XZ
 // COleCurrency::operator-() const
-extern "C" void MS_ABI impl___GCOleCurrency__QEBA_AV0_XZ(
-    COleCurrency* pRet, const COleCurrency* pThis)
+extern "C" COleCurrency* MS_ABI impl___GCOleCurrency__QEBA_AV0_XZ(
+    const COleCurrency* pThis, COleCurrency* pRet)
 {
     if (!pRet || !pThis) {
         if (pRet) {
             pRet->m_cur.int64 = 0;
             pRet->SetStatus(COleCurrency::CY_INVALID);
         }
-        return;
+        return pRet;
     }
     if (CurrencyStatusSingle(pThis) == CMP_VALID) {
         pRet->m_cur.int64 = -pThis->m_cur.int64;
         pRet->SetStatus(COleCurrency::CY_VALID);
-        return;
+        return pRet;
     }
     if (CurrencyStatusSingle(pThis) == CMP_NULL) {
         pRet->m_cur.int64 = 0;
         pRet->SetStatus(COleCurrency::CY_NULL);
-        return;
+        return pRet;
     }
     pRet->m_cur.int64 = 0;
     pRet->SetStatus(COleCurrency::CY_INVALID);
+    return pRet;
 }
 // Symbol: ??HCOleCurrency@@QEBA?AV0@AEBV0@@Z
 // COleCurrency::operator+(COleCurrency const&) const
-extern "C" void MS_ABI impl___HCOleCurrency__QEBA_AV0_AEBV0__Z(
-    COleCurrency* pRet, const COleCurrency* pThis, const COleCurrency* rhs)
+extern "C" COleCurrency* MS_ABI impl___HCOleCurrency__QEBA_AV0_AEBV0__Z(
+    const COleCurrency* pThis, COleCurrency* pRet, const COleCurrency* rhs)
 {
     if (!pRet || !pThis || !rhs) {
         if (pRet) {
             pRet->m_cur.int64 = 0;
             pRet->SetStatus(COleCurrency::CY_INVALID);
         }
-        return;
+        return pRet;
     }
 
     ComparisonStatus status = CurrencyStatusFromPair(pThis, rhs);
     if (status == CMP_VALID) {
         pRet->m_cur.int64 = pThis->m_cur.int64 + rhs->m_cur.int64;
         pRet->SetStatus(COleCurrency::CY_VALID);
-        return;
+        return pRet;
     }
     if (status == CMP_NULL) {
         pRet->m_cur.int64 = 0;
         pRet->SetStatus(COleCurrency::CY_NULL);
-        return;
+        return pRet;
     }
     pRet->m_cur.int64 = 0;
     pRet->SetStatus(COleCurrency::CY_INVALID);
+    return pRet;
 }
 // Symbol: ??MCOleCurrency@@QEBAHAEBV0@@Z
 // COleCurrency::operator<(COleCurrency const&) const

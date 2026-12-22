@@ -295,6 +295,10 @@ extern "C" CDocument* MS_ABI impl__OpenDocumentFile_CDocTemplate__UEAAPEAVCDocum
         return nullptr;
     }
 
+    // The first frame of a single document application is its main window.
+    if (auto* app = AfxGetApp(); app && !app->m_pMainWnd && pThis->IsKindOf(RUNTIME_CLASS(CSingleDocTemplate)))
+        app->m_pMainWnd = pFrame;
+
     // Closing the frame of a document that did not open deletes the document.
     if (!lpszPathName) {
         pThis->SetDefaultTitle(pDoc);
@@ -345,44 +349,18 @@ extern "C" CDocument* MS_ABI impl__GetNextDoc_CDocTemplate__UEBAPEAVCDocument__A
 extern "C" void MS_ABI impl__SetDefaultTitle_CDocTemplate__UEAAXPEAVCDocument___Z(
     CDocTemplate* pThis, CDocument* pDoc)
 {
-    (void)pThis;
-    if (pDoc) {
-        pDoc->SetTitle(L"Untitled");
-    }
+    CString name;
+    if (!pThis->GetDocString(name, kDocName) || name.IsEmpty()) name = L"Untitled";
+    pDoc->SetTitle(name.GetString());
 }
 extern "C" int MS_ABI impl__GetDocString_CDocTemplate__UEBAHAEAVCString__H_Z(
     const CDocTemplate* pThis, CString* rString, int nID)
 {
     if (!pThis || !rString) return FALSE;
 
-    if (LoadTemplateDocString(pThis->m_nIDResource, nID, *rString)) {
-        return TRUE;
-    }
-
-    switch (nID) {
-        case kWindowTitle:
-            *rString = L"OpenMFC Document";
-            return TRUE;
-        case kDocName:
-        case kFileNewName:
-            *rString = L"Document";
-            return TRUE;
-        case kFilterName:
-            *rString = L"Document Files";
-            return TRUE;
-        case kFilterExt:
-            *rString = L"*.*";
-            return TRUE;
-        case kRegFileTypeId:
-            *rString = L"OpenMFC.Document";
-            return TRUE;
-        case kRegFileTypeName:
-            *rString = L"OpenMFC Document";
-            return TRUE;
-        default:
-            rString->Empty();
-            return FALSE;
-    }
+    if (LoadTemplateDocString(pThis->m_nIDResource, nID, *rString)) return TRUE;
+    rString->Empty();
+    return FALSE;
 }
 extern "C" int MS_ABI impl__MatchDocType_CDocTemplate__UEAAHPEB_WAEAPEAVCDocument___Z(
     CDocTemplate* pThis, const wchar_t* lpszPathName, CDocument*& rpDocMatch)

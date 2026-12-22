@@ -50,15 +50,15 @@ extern "C" uintptr_t MS_ABI impl__GetItemData_CTreeCtrl__QEBA_KPEAU_TREEITEM___Z
     return TreeCtrlGetItem(TreeCtrlHwnd(pThis), hItem, TVIF_PARAM, &item) ? (uintptr_t)item.lParam : 0;
 }
 // Symbol: ?GetItemText@CTreeCtrl@@QEBA?AV?$CStringT@_WV?$StrTraitMFC_DLL@_WV?$ChTraitsCRT@_W@ATL@@@@@ATL@@PEAU_TREEITEM@@@Z
-extern "C" void MS_ABI impl__GetItemText_CTreeCtrl__QEBA_AV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL__PEAU_TREEITEM___Z(
-    CString* pRet, const CTreeCtrl* pThis, HTREEITEM hItem) {
+extern "C" CString* MS_ABI impl__GetItemText_CTreeCtrl__QEBA_AV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL__PEAU_TREEITEM___Z(
+    const CTreeCtrl* pThis, CString* pRet, HTREEITEM hItem) {
     if (!pRet) {
-        return;
+        return pRet;
     }
     new (pRet) CString();
     HWND hWnd = TreeCtrlHwnd(pThis);
     if (!hWnd || !hItem) {
-        return;
+        return pRet;
     }
 
     int capacity = 128;
@@ -73,10 +73,11 @@ extern "C" void MS_ABI impl__GetItemText_CTreeCtrl__QEBA_AV__CStringT__WV__StrTr
         int copied = ok ? (int)wcslen(buffer) : 0;
         pRet->ReleaseBuffer(copied);
         if (!ok || copied < capacity - 1 || capacity >= 32768) {
-            return;
+            return pRet;
         }
         capacity *= 2;
     }
+    return pRet;
 }
 // Symbol: ?GetItemExpandedImageIndex@CTreeCtrl@@QEBAHPEAU_TREEITEM@@@Z
 extern "C" int MS_ABI impl__GetItemExpandedImageIndex_CTreeCtrl__QEBAHPEAU_TREEITEM___Z(

@@ -21,12 +21,8 @@ namespace openmfc::detail::dlgcore {
 HGLOBAL CopyPropertyTemplate(const DLGTEMPLATE* source, BOOL wizard);
 }
 
-namespace {
-UINT CALLBACK PageCallback(HWND, UINT message, PROPSHEETPAGEW* page) {
-    if (message == PSPCB_CREATE) return page && page->lParam;
-    return 0;
-}
-}
+extern "C" INT_PTR CALLBACK impl__AfxDlgProc__YA_JPEAUHWND____I_K_J_Z(HWND, UINT, WPARAM, LPARAM);
+extern "C" UINT CALLBACK impl__AfxPropPageCallback__YAIPEAUHWND____IPEAU_PROPSHEETPAGEW___Z(HWND, UINT, PROPSHEETPAGEW*);
 
 extern "C" HBRUSH MS_ABI impl__OnCtlColor_CPropertyPage__IEAAPEAUHBRUSH____PEAVCDC__PEAVCWnd__I_Z(
     CPropertyPage* pThis, CDC* pDC, CWnd* pWnd, UINT nCtlColor);
@@ -76,8 +72,8 @@ void CPropertyPage::CommonConstruct(LPCWSTR name, UINT caption, UINT title, UINT
     psp.dwFlags = PSP_USECALLBACK;
     psp.hInstance = name ? impl__AfxFindResourceHandle__YAPEAUHINSTANCE____PEB_W0_Z(name, RT_DIALOG) : nullptr;
     psp.pszTemplate = name;
-    psp.pfnDlgProc = PropPageDlgProc;
-    psp.pfnCallback = PageCallback;
+    psp.pfnDlgProc = impl__AfxDlgProc__YA_JPEAUHWND____I_K_J_Z;
+    psp.pfnCallback = impl__AfxPropPageCallback__YAIPEAUHWND____IPEAU_PROPSHEETPAGEW___Z;
     psp.lParam = reinterpret_cast<LPARAM>(this);
     m_strCaption.Empty();
     m_strHeaderTitle.Empty();

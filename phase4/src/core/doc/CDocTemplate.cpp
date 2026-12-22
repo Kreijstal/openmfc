@@ -42,92 +42,24 @@ CMDIFrameWnd*& openmfc::detail::mdi::DocumentFrameOverride() {
     return frame;
 }
 
-namespace {
-CMDIFrameWnd* MDIParent(CFrameWnd* other) {
-    if (auto* parent = openmfc::detail::mdi::DocumentFrameOverride()) return parent;
-    if (other && other->IsKindOf(RUNTIME_CLASS(CMDIChildWnd)))
-        return static_cast<CMDIChildWnd*>(other)->GetMDIFrame();
-    auto* app = AfxGetApp();
-    CWnd* window = app ? app->m_pMainWnd : nullptr;
-    return window && window->IsKindOf(RUNTIME_CLASS(CMDIFrameWnd)) ? static_cast<CMDIFrameWnd*>(window) : nullptr;
-}
-}
 
 // CreateNewFrame
 // Symbol: ?CreateNewFrame@CDocTemplate@@UEAAPEAVCFrameWnd@@PEAVCDocument@@PEAV2@@Z
 extern "C" CFrameWnd* MS_ABI impl__CreateNewFrame_CDocTemplate__UEAAPEAVCFrameWnd__PEAVCDocument__PEAV2__Z(
     CDocTemplate* pThis, CDocument* pDoc, CFrameWnd* pOther)
 {
-    if (!pThis || !pThis->m_pFrameClass) return nullptr;
-
-    CObject* pObj = pThis->m_pFrameClass->CreateObject();
-    if (!pObj) return nullptr;
-
-    CFrameWnd* pFrame = static_cast<CFrameWnd*>(pObj);
-
-    if (!pFrame->m_hWnd && pFrame->IsKindOf(RUNTIME_CLASS(CMDIChildWnd))) {
-        auto* child = static_cast<CMDIChildWnd*>(pFrame);
-        CCreateContext context{};
-        context.m_pCurrentDoc = pDoc;
-        context.m_pNewDocTemplate = pThis;
-        context.m_pNewViewClass = pThis->m_pViewClass;
-        context.m_pCurrentFrame = pOther;
-        context.m_pLastView = pOther ? pOther->GetActiveView() : nullptr;
-        const wchar_t* title = pDoc ? pDoc->GetTitle() : nullptr;
-        if (!child->Create(nullptr, title, WS_CHILD | WS_OVERLAPPEDWINDOW | WS_CLIPSIBLINGS,
-                RECT{}, MDIParent(pOther), &context)) {
-            return nullptr;   // the frame has deleted itself
-        }
-        auto* view = static_cast<CWnd*>(CWnd::FromHandlePermanent(::GetDlgItem(child->m_hWnd, AFX_IDW_PANE_FIRST)));
-        if (view && view->IsKindOf(RUNTIME_CLASS(CView))) child->SetActiveView(static_cast<CView*>(view), FALSE);
-        return child;
-    }
-
-    if (!pFrame->m_hWnd) {
-        int frameCreated = FALSE;
-        if (pThis->m_nIDResource != 0) {
-            frameCreated = pFrame->CFrameWnd::LoadFrame(
-                pThis->m_nIDResource, WS_OVERLAPPEDWINDOW, nullptr, nullptr);
-        }
-
-        if (!frameCreated) {
-            RECT rect = { CW_USEDEFAULT, CW_USEDEFAULT, CW_USEDEFAULT, CW_USEDEFAULT };
-            const wchar_t* title = (pDoc && pDoc->GetTitle() && pDoc->GetTitle()[0])
-                ? pDoc->GetTitle()
-                : L"OpenMFC Document";
-            frameCreated = pFrame->CFrameWnd::Create(
-                nullptr, title, WS_OVERLAPPEDWINDOW, rect, nullptr, nullptr, 0, nullptr);
-        }
-
-        if (!frameCreated) {
-            return nullptr;
-        }
-    }
-
-    if (pThis->m_pViewClass && pDoc) {
-        CObject* pViewObj = pThis->m_pViewClass->CreateObject();
-        if (pViewObj) {
-            CView* pView = static_cast<CView*>(pViewObj);
-            pDoc->AddView(pView);
-
-            if (!pView->m_hWnd && pFrame->m_hWnd) {
-                RECT rcClient = {};
-                ::GetClientRect(pFrame->m_hWnd, &rcClient);
-                pView->CWnd::Create(
-                    nullptr,
-                    nullptr,
-                    WS_CHILD | WS_VISIBLE | WS_CLIPSIBLINGS | WS_CLIPCHILDREN,
-                    rcClient,
-                    pFrame,
-                    AFX_IDW_PANE_FIRST,
-                    nullptr);
-            }
-
-            pFrame->m_pViewActive = pView;
-        }
-    }
-
-    return pFrame;
+    if (!pThis->m_pFrameClass) return nullptr;
+    CCreateContext context{};
+    context.m_pCurrentFrame = pOther;
+    context.m_pCurrentDoc = pDoc;
+    context.m_pNewViewClass = pThis->m_pViewClass;
+    context.m_pNewDocTemplate = pThis;
+    if (pOther) context.m_pLastView = pOther->GetActiveView();
+    auto* frame = static_cast<CFrameWnd*>(pThis->m_pFrameClass->CreateObject());
+    if (!frame) return nullptr;
+    // The frame deletes itself when it cannot be created.
+    return frame->LoadFrame(pThis->m_nIDResource, WS_OVERLAPPEDWINDOW | FWS_ADDTOTITLE,
+        openmfc::detail::mdi::DocumentFrameOverride(), &context) ? frame : nullptr;
 }
 // AddDocument
 // Symbol: ?AddDocument@CDocTemplate@@UEAAXPEAVCDocument@@@Z

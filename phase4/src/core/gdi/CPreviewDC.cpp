@@ -4,6 +4,10 @@
 #define OPENMFC_APPCORE_IMPL
 
 #include "detail/CPreviewDCSupport.h"
+#include <new>
+
+// A member function that returns an object by value receives the storage for it
+// after the object, whereas a plain function would receive it first.
 
 // Symbol: ??0CPreviewDC@@QEAA@XZ
 extern "C" void* MS_ABI impl___0CPreviewDC__QEAA_XZ(void* pThis) {
@@ -74,10 +78,10 @@ extern "C" int MS_ABI impl__SetMapMode_CPreviewDC__UEAAHH_Z(void* pThis, int nMa
     return hdc ? ::SetMapMode(hdc, nMapMode) : 0;
 }
 // Symbol: ?SetViewportOrg@CPreviewDC@@UEAA?AVCPoint@@HH@Z
-extern "C" CPoint MS_ABI impl__SetViewportOrg_CPreviewDC__UEAA_AVCPoint__HH_Z(void* pThis, int x, int y) {
+extern "C" CPoint* MS_ABI impl__SetViewportOrg_CPreviewDC__UEAA_AVCPoint__HH_Z(void* pThis, CPoint* storage, int x, int y) {
     CPoint old(0, 0);
     HDC hdc = OutputDC(pThis);
-    if (!hdc) return old;
+    if (!hdc) return new (storage) CPoint(old);
     POINT prev = {};
     PreviewDCState state = GetPreviewState(pThis);
     ::SetViewportOrgEx(hdc,
@@ -86,66 +90,66 @@ extern "C" CPoint MS_ABI impl__SetViewportOrg_CPreviewDC__UEAA_AVCPoint__HH_Z(vo
                        &prev);
     old.x = prev.x;
     old.y = prev.y;
-    return old;
+    return new (storage) CPoint(old);
 }
 // Symbol: ?OffsetViewportOrg@CPreviewDC@@UEAA?AVCPoint@@HH@Z
-extern "C" CPoint MS_ABI impl__OffsetViewportOrg_CPreviewDC__UEAA_AVCPoint__HH_Z(void* pThis, int x, int y) {
+extern "C" CPoint* MS_ABI impl__OffsetViewportOrg_CPreviewDC__UEAA_AVCPoint__HH_Z(void* pThis, CPoint* storage, int x, int y) {
     CPoint old(0, 0);
     HDC hdc = OutputDC(pThis);
-    if (!hdc) return old;
+    if (!hdc) return new (storage) CPoint(old);
     POINT prev = {};
     PreviewDCState state = GetPreviewState(pThis);
     ::OffsetViewportOrgEx(hdc, ScaleCoord(x, state), ScaleCoord(y, state), &prev);
     old.x = prev.x;
     old.y = prev.y;
-    return old;
+    return new (storage) CPoint(old);
 }
 // Symbol: ?SetViewportExt@CPreviewDC@@UEAA?AVCSize@@HH@Z
-extern "C" CSize MS_ABI impl__SetViewportExt_CPreviewDC__UEAA_AVCSize__HH_Z(void* pThis, int cx, int cy) {
+extern "C" CSize* MS_ABI impl__SetViewportExt_CPreviewDC__UEAA_AVCSize__HH_Z(void* pThis, CSize* storage, int cx, int cy) {
     CSize old(0, 0);
     HDC hdc = OutputDC(pThis);
-    if (!hdc) return old;
+    if (!hdc) return new (storage) CSize(old);
     SIZE prev = {};
     PreviewDCState state = GetPreviewState(pThis);
     ::SetViewportExtEx(hdc, ScaleCoord(cx, state), ScaleCoord(cy, state), &prev);
     old.cx = prev.cx;
     old.cy = prev.cy;
-    return old;
+    return new (storage) CSize(old);
 }
 // Symbol: ?ScaleViewportExt@CPreviewDC@@UEAA?AVCSize@@HHHH@Z
-extern "C" CSize MS_ABI impl__ScaleViewportExt_CPreviewDC__UEAA_AVCSize__HHHH_Z(
-    void* pThis, int xNum, int xDenom, int yNum, int yDenom) {
+extern "C" CSize* MS_ABI impl__ScaleViewportExt_CPreviewDC__UEAA_AVCSize__HHHH_Z(
+    void* pThis, CSize* storage, int xNum, int xDenom, int yNum, int yDenom) {
     CSize old(0, 0);
     HDC hdc = OutputDC(pThis);
-    if (!hdc) return old;
+    if (!hdc) return new (storage) CSize(old);
     SIZE prev = {};
     ::ScaleViewportExtEx(hdc, xNum, xDenom, yNum, yDenom, &prev);
     old.cx = prev.cx;
     old.cy = prev.cy;
-    return old;
+    return new (storage) CSize(old);
 }
 // Symbol: ?SetWindowExt@CPreviewDC@@UEAA?AVCSize@@HH@Z
-extern "C" CSize MS_ABI impl__SetWindowExt_CPreviewDC__UEAA_AVCSize__HH_Z(void* pThis, int cx, int cy) {
+extern "C" CSize* MS_ABI impl__SetWindowExt_CPreviewDC__UEAA_AVCSize__HH_Z(void* pThis, CSize* storage, int cx, int cy) {
     CSize old(0, 0);
     HDC hdc = OutputDC(pThis);
-    if (!hdc) return old;
+    if (!hdc) return new (storage) CSize(old);
     SIZE prev = {};
     ::SetWindowExtEx(hdc, cx, cy, &prev);
     old.cx = prev.cx;
     old.cy = prev.cy;
-    return old;
+    return new (storage) CSize(old);
 }
 // Symbol: ?ScaleWindowExt@CPreviewDC@@UEAA?AVCSize@@HHHH@Z
-extern "C" CSize MS_ABI impl__ScaleWindowExt_CPreviewDC__UEAA_AVCSize__HHHH_Z(
-    void* pThis, int xNum, int xDenom, int yNum, int yDenom) {
+extern "C" CSize* MS_ABI impl__ScaleWindowExt_CPreviewDC__UEAA_AVCSize__HHHH_Z(
+    void* pThis, CSize* storage, int xNum, int xDenom, int yNum, int yDenom) {
     CSize old(0, 0);
     HDC hdc = OutputDC(pThis);
-    if (!hdc) return old;
+    if (!hdc) return new (storage) CSize(old);
     SIZE prev = {};
     ::ScaleWindowExtEx(hdc, xNum, xDenom, yNum, yDenom, &prev);
     old.cx = prev.cx;
     old.cy = prev.cy;
-    return old;
+    return new (storage) CSize(old);
 }
 // Symbol: ?SelectObject@CPreviewDC@@UEAAPEAVCFont@@PEAV2@@Z
 extern "C" CFont* MS_ABI impl__SelectObject_CPreviewDC__UEAAPEAVCFont__PEAV2__Z(void* pThis, CFont* pFont) {
@@ -180,12 +184,12 @@ extern "C" int MS_ABI impl__ExtTextOutW_CPreviewDC__UEAAHHHIPEBUtagRECT__PEB_WIP
                          rect ? &scaled : nullptr, text, count, dx);
 }
 // Symbol: ?TabbedTextOutW@CPreviewDC@@UEAA?AVCSize@@HHPEB_WHHPEAHH@Z
-extern "C" CSize MS_ABI impl__TabbedTextOutW_CPreviewDC__UEAA_AVCSize__HHPEB_WHHPEAHH_Z(
-    void* pThis, int x, int y, const wchar_t* text, int count,
+extern "C" CSize* MS_ABI impl__TabbedTextOutW_CPreviewDC__UEAA_AVCSize__HHPEB_WHHPEAHH_Z(
+    void* pThis, CSize* storage, int x, int y, const wchar_t* text, int count,
     int tabPositions, int* tabStops, int tabOrigin) {
     CSize result(0, 0);
     HDC hdc = OutputDC(pThis);
-    if (!hdc || !text) return result;
+    if (!hdc || !text) return new (storage) CSize(result);
     if (count < 0) count = lstrlenW(text);
     PreviewDCState state = GetPreviewState(pThis);
     LONG packed = ::TabbedTextOutW(hdc, ScaleCoord(x, state), ScaleCoord(y, state),
@@ -193,7 +197,7 @@ extern "C" CSize MS_ABI impl__TabbedTextOutW_CPreviewDC__UEAA_AVCSize__HHPEB_WHH
                                    ScaleCoord(tabOrigin, state));
     result.cx = LOWORD(packed);
     result.cy = HIWORD(packed);
-    return result;
+    return new (storage) CSize(result);
 }
 // Symbol: ?DrawTextW@CPreviewDC@@UEAAHPEB_WHPEAUtagRECT@@I@Z
 extern "C" int MS_ABI impl__DrawTextW_CPreviewDC__UEAAHPEB_WHPEAUtagRECT__I_Z(
@@ -287,8 +291,8 @@ extern "C" void MS_ABI impl__MirrorAttributes_CPreviewDC__IEAAXXZ(void* pThis) {
     ::SetStretchBltMode(out, ::GetStretchBltMode(attr));
 }
 // Symbol: ?ComputeDeltas@CPreviewDC@@IEAA?AVCSize@@AEAHPEB_WAEAIHIPEAHHPEA_W30@Z
-extern "C" CSize MS_ABI impl__ComputeDeltas_CPreviewDC__IEAA_AVCSize__AEAHPEB_WAEAIHIPEAHHPEA_W30_Z(
-    void* pThis, int* x, const wchar_t* text, unsigned int* count,
+extern "C" CSize* MS_ABI impl__ComputeDeltas_CPreviewDC__IEAA_AVCSize__AEAHPEB_WAEAIHIPEAHHPEA_W30_Z(
+    void* pThis, CSize* storage, int* x, const wchar_t* text, unsigned int* count,
     int tabCount, unsigned int options, int* tabs, int tabOrigin,
     wchar_t* outputText, int* outputDx, int* delta) {
     (void)tabCount;
@@ -297,7 +301,7 @@ extern "C" CSize MS_ABI impl__ComputeDeltas_CPreviewDC__IEAA_AVCSize__AEAHPEB_WA
     (void)tabOrigin;
     CSize result(0, 0);
     HDC hdc = AttribDC(pThis);
-    if (!hdc || !text || !count) return result;
+    if (!hdc || !text || !count) return new (storage) CSize(result);
     int cch = static_cast<int>(*count);
     if (cch < 0) cch = lstrlenW(text);
     SIZE extent = {};
@@ -313,5 +317,5 @@ extern "C" CSize MS_ABI impl__ComputeDeltas_CPreviewDC__IEAA_AVCSize__AEAHPEB_WA
         for (int i = 0; i < cch; ++i) outputDx[i] = 0;
     }
     if (delta) *delta = 0;
-    return result;
+    return new (storage) CSize(result);
 }

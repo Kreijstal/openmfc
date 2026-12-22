@@ -23,13 +23,8 @@ extern "C" CRuntimeClass* MS_ABI impl__GetThisClass_CButton__SAPEAUCRuntimeClass
 // Symbol: ?OnChildNotify@CButton@@MEAAHI_K_JPEA_J@Z
 extern "C" int MS_ABI impl__OnChildNotify_CButton__MEAAHI_K_JPEA_J_Z(
     CButton* pThis, UINT message, WPARAM wParam, LPARAM lParam, LRESULT* pResult) {
-    (void)wParam;
-    if (pResult) *pResult = 0;
-    if (message == WM_DRAWITEM && lParam) {
-        impl__DrawItem_CButton__UEAAXPEAUtagDRAWITEMSTRUCT___Z(pThis, (DRAWITEMSTRUCT*)lParam);
-        if (pResult) *pResult = TRUE;
-        return TRUE;
-    }
-    return FALSE;
+    if (message != WM_DRAWITEM) return pThis->CWnd::OnChildNotify(message, wParam, lParam, pResult);
+    pThis->DrawItem(reinterpret_cast<DRAWITEMSTRUCT*>(lParam));
+    return TRUE;
 }
 // MSVC symbol aliases for Create methods

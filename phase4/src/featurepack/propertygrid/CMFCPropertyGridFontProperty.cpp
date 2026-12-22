@@ -42,11 +42,6 @@ inline CWnd* OwnerListOf(void* pThis) {
     return state ? reinterpret_cast<CWnd*>(state->owner) : nullptr;
 }
 
-// CFontDialog::m_cf.rgbColors: OpenMFC's CFontDialog keeps the colour that
-// DoModal seeds CHOOSEFONT.rgbColors with, and reads back into, in m_clrResult.
-struct FontDialogColorAccess : CFontDialog {
-    static unsigned long& Color(CFontDialog* p) { return static_cast<FontDialogColorAccess*>(p)->m_clrResult; }
-};
 } // namespace
 
 // Sibling thunks (each grepped to its definition):
@@ -174,11 +169,11 @@ extern "C" void MS_ABI impl__OnClickButton_CMFCPropertyGridFontProperty__UEAAXVC
         reinterpret_cast<CFontDialog*>(dlgStorage), &t->m_lf,
         static_cast<unsigned long>(t->m_dwFontDialogFlags), nullptr, pWndList);
     if (t->m_Color != static_cast<COLORREF>(-1)) {
-        FontDialogColorAccess::Color(pDlg) = t->m_Color;
+        pDlg->m_cf.rgbColors = t->m_Color;
     }
     if (impl__DoModal_CFontDialog__UEAA_JXZ(pDlg) == IDOK) {
         impl__GetCurrentFont_CFontDialog__QEAAXPEAUtagLOGFONTW___Z(pDlg, &t->m_lf);
-        t->m_Color = FontDialogColorAccess::Color(pDlg);
+        t->m_Color = pDlg->m_cf.rgbColors;
         if (std::memcmp(&lfPrev, &t->m_lf, offsetof(LOGFONTW, lfFaceName)) != 0 ||
             std::wcscmp(lfPrev.lfFaceName, t->m_lf.lfFaceName) != 0 ||
             nColorPrev != t->m_Color) {

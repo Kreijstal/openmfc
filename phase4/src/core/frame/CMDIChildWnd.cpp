@@ -8,6 +8,8 @@
 
 #include <cstddef>
 #include "detail/MessageMapEntries.h"
+extern "C" void MS_ABI impl__AfxSetWindowText__YAXPEAUHWND____PEB_W_Z(HWND, LPCWSTR);
+extern "C" int MS_ABI impl__AfxExtractSubString__YAHAEAV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL__PEB_WH_W_Z(CString&, LPCWSTR, int, wchar_t);
 extern "C" void MS_ABI impl__OnDestroy_CFrameWnd__IEAAXXZ(CFrameWnd* pThis);
 
 // ---------------------------------------------------------------------------
@@ -192,7 +194,7 @@ extern "C" CObject* MS_ABI impl__CreateObject_CMDIChildWnd__SAPEAVCObject__XZ() 
 // Symbol: ?DefWindowProcW@CMDIChildWnd@@MEAA_JI_K_J@Z
 extern "C" LRESULT MS_ABI impl__DefWindowProcW_CMDIChildWnd__MEAA_JI_K_J_Z(
     CMDIChildWnd* pThis, UINT message, WPARAM wParam, LPARAM lParam) {
-    return impl__DefWindowProcW_CWnd__MEAA_JI_K_J_Z(pThis, message, wParam, lParam);
+    return ::DefMDIChildProcW(pThis->m_hWnd, message, wParam, lParam);
 }
 // Symbol: ?GetMessageBar@CMDIChildWnd@@MEAAPEAVCWnd@@XZ
 extern "C" CWnd* MS_ABI impl__GetMessageBar_CMDIChildWnd__MEAAPEAVCWnd__XZ(CMDIChildWnd* pThis) {
@@ -234,13 +236,25 @@ extern "C" const AFX_MSGMAP* MS_ABI impl__GetThisMessageMap_CMDIChildWnd__KAPEBU
 extern "C" UINT MS_ABI impl__GetTrackingID_CMDIChildWnd__UEAAIXZ(CMDIChildWnd* pThis) {
     return pThis && pThis->m_hWnd ? (UINT)::GetWindowLongPtrW(pThis->m_hWnd, GWLP_ID) : 0;
 }
+extern "C" void MS_ABI impl__SetHandles_CMDIChildWnd__QEAAXPEAUHMENU____PEAUHACCEL_____Z(CMDIChildWnd*, HMENU, HACCEL);
 // Symbol: ?LoadFrame@CMDIChildWnd@@UEAAHIKPEAVCWnd@@PEAUCCreateContext@@@Z
 extern "C" int MS_ABI impl__LoadFrame_CMDIChildWnd__UEAAHIKPEAVCWnd__PEAUCCreateContext___Z(
     CMDIChildWnd* pThis, UINT nIDResource, DWORD dwDefaultStyle, CWnd* pParentWnd, CCreateContext* pContext) {
-    (void)nIDResource;
-    CMDIFrameWnd* pFrame = dynamic_cast<CMDIFrameWnd*>(pParentWnd);
-    RECT rect = {CW_USEDEFAULT, CW_USEDEFAULT, CW_USEDEFAULT, CW_USEDEFAULT};
-    return pThis && pFrame ? pThis->Create(nullptr, L"", dwDefaultStyle, rect, pFrame, pContext) : FALSE;
+    pThis->m_nIDHelp = nIDResource;
+    // The first part of the document string is the title.
+    CString text, title;
+    if (text.LoadStringW(nIDResource))
+        impl__AfxExtractSubString__YAHAEAV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL__PEB_WH_W_Z(
+            title, text.GetString(), 0, L'\n');
+    // The menu belongs to the document template and is shown by the MDI frame.
+    if (auto* type = pContext ? pContext->m_pNewDocTemplate : nullptr; type && type->IsKindOf(RUNTIME_CLASS(CMultiDocTemplate))) {
+        const auto* multi = static_cast<const CMultiDocTemplate*>(type);
+        impl__SetHandles_CMDIChildWnd__QEAAXPEAUHMENU____PEAUHACCEL_____Z(pThis, multi->m_hMenuShared, multi->m_hAccelTable);
+    }
+    const wchar_t* className = pThis->GetIconWndClass(dwDefaultStyle, nIDResource);
+    return pThis->Create(className, title.GetString(), dwDefaultStyle | WS_CHILD,
+                         RECT{CW_USEDEFAULT, CW_USEDEFAULT, 0, 0},
+                         static_cast<CMDIFrameWnd*>(pParentWnd), pContext);
 }
 // Symbol: ?OnCreate@CMDIChildWnd@@IEAAHPEAUtagCREATESTRUCTW@@@Z
 // Transcribed from RVA 0x2a7ca0 (mfc140u), three instructions:
@@ -252,9 +266,6 @@ extern "C" int MS_ABI impl__LoadFrame_CMDIChildWnd__UEAAHIKPEAVCWnd__PEAUCCreate
 // lParam, as retail's Create does.
 // DEVIATION: retail dereferences lpCreateParams unconditionally; a NULL one is
 // passed on as a NULL context here instead of faulting.
-// Note: OpenMFC's CFrameWnd::OnCreateHelper currently returns TRUE/FALSE, not
-// retail's 0 / -1 (RVA 0x29dba0 returns 0 on success, -1 on failure); the value
-// is passed through unchanged, as retail's tail jump does.
 extern "C" int MS_ABI impl__OnCreate_CMDIChildWnd__IEAAHPEAUtagCREATESTRUCTW___Z(
     CMDIChildWnd* pThis, CREATESTRUCTW* pCreateStruct) {
     const MDICREATESTRUCTW* pMDICreate =
@@ -265,7 +276,7 @@ extern "C" int MS_ABI impl__OnCreate_CMDIChildWnd__IEAAHPEAUtagCREATESTRUCTW___Z
         pThis, pCreateStruct, pContext);
 }
 int CMDIChildWnd::OnCreate(CREATESTRUCTW* create) {
-    return impl__OnCreate_CMDIChildWnd__IEAAHPEAUtagCREATESTRUCTW___Z(this, create) ? 0 : -1;
+    return impl__OnCreate_CMDIChildWnd__IEAAHPEAUtagCREATESTRUCTW___Z(this, create);
 }
 
 // Symbol: ?OnDestroy@CMDIChildWnd@@IEAAXXZ
@@ -408,17 +419,35 @@ extern "C" int MS_ABI impl__OnToolTipText_CMDIChildWnd__IEAAHIPEAUtagNMHDR__PEA_
 // Symbol: ?OnUpdateFrameMenu@CMDIChildWnd@@UEAAXHPEAVCWnd@@PEAUHMENU__@@@Z
 extern "C" void MS_ABI impl__OnUpdateFrameMenu_CMDIChildWnd__UEAAXHPEAVCWnd__PEAUHMENU_____Z(
     CMDIChildWnd* pThis, int bActive, CWnd* pActivateWnd, HMENU hMenuAlt) {
-    (void)bActive;
-    (void)pActivateWnd;
-    if (pThis) {
-        pThis->CFrameWnd::OnUpdateFrameMenu(hMenuAlt);
+    CMDIFrameWnd* frame = pThis->GetMDIFrame();
+    if (!frame) return;
+    HMENU menu = hMenuAlt;
+    if (!menu && bActive) {
+        CDocument* document = pThis->GetActiveDocument();
+        menu = document ? document->GetDefaultMenu() : nullptr;
     }
+    if (!menu) menu = At<HMENU>(pThis, kOffMenuShared);
+    if (!menu) return;
+    if (!bActive) {
+        if (pActivateWnd) return;   // the next child shows its menu
+        menu = frame->m_retailPrefix.m_hMenuDefault;
+    }
+    ::SendMessageW(frame->m_hWndMDIClient, WM_MDISETMENU, reinterpret_cast<WPARAM>(menu),
+                   reinterpret_cast<LPARAM>(frame->GetWindowMenuPopup(menu)));
 }
 // Symbol: ?OnUpdateFrameTitle@CMDIChildWnd@@MEAAXH@Z
 extern "C" void MS_ABI impl__OnUpdateFrameTitle_CMDIChildWnd__MEAAXH_Z(CMDIChildWnd* pThis, int bAddToTitle) {
-    if (pThis) {
-        pThis->CFrameWnd::OnUpdateFrameTitle(bAddToTitle);
+    if (auto* frame = pThis->GetMDIFrame()) frame->OnUpdateFrameTitle(bAddToTitle);
+    if (!(pThis->GetStyle() & FWS_ADDTOTITLE) || !bAddToTitle) return;
+    CDocument* document = pThis->GetActiveDocument();
+    CString text = document ? CString(document->GetTitle())
+                            : *reinterpret_cast<const CString*>(pThis->m_retailTail.m_titleStorage);
+    if (pThis->m_retailPrefix.m_nWindow > 0) {
+        CString number;
+        number.Format(L":%d", pThis->m_retailPrefix.m_nWindow);
+        text += number;
     }
+    impl__AfxSetWindowText__YAXPEAUHWND____PEB_W_Z(pThis->m_hWnd, text.GetString());
 }
 // Symbol: ?OnWindowPosChanging@CMDIChildWnd@@IEAAXPEAUtagWINDOWPOS@@@Z
 extern "C" void MS_ABI impl__OnWindowPosChanging_CMDIChildWnd__IEAAXPEAUtagWINDOWPOS___Z(
@@ -543,58 +572,71 @@ extern "C" BOOL MS_ABI impl__AfxUnhookWindowCreate__YAHXZ();
 int CMDIChildWnd::Create(const wchar_t* lpszClassName, const wchar_t* lpszWindowName,
                          DWORD dwStyle, const struct tagRECT& rect,
                          CMDIFrameWnd* pParentWnd, CCreateContext* pContext) {
-    if (m_hWnd || !pParentWnd || !::IsWindow(pParentWnd->m_hWndMDIClient)) return FALSE;
+    if (!pParentWnd) {
+        CWnd* main = AfxGetMainWnd();
+        if (!main || !main->IsKindOf(RUNTIME_CLASS(CMDIFrameWnd))) return FALSE;
+        pParentWnd = static_cast<CMDIFrameWnd*>(main);
+    }
+    if (m_hWnd || !::IsWindow(pParentWnd->m_hWndMDIClient)) return FALSE;
+    pParentWnd->RecalcLayout(TRUE);   // the client window needs its final size
 
-    if (!lpszClassName) {
-        static const wchar_t className[] = L"OpenMFC:MDIChild";
-        WNDCLASSW windowClass{};
-        windowClass.style = CS_DBLCLKS;
-        windowClass.lpfnWndProc = ::DefMDIChildProcW;
-        windowClass.hInstance = AfxGetInstanceHandle();
-        windowClass.hCursor = ::LoadCursorW(nullptr, IDC_ARROW);
-        windowClass.hbrBackground = ::GetSysColorBrush(COLOR_WINDOW);
-        windowClass.lpszClassName = className;
-        if (!::RegisterClassW(&windowClass) && ::GetLastError() != ERROR_CLASS_ALREADY_EXISTS) return FALSE;
-        lpszClassName = className;
+    CREATESTRUCTW cs{};
+    cs.lpCreateParams = pContext;
+    cs.hInstance = AfxGetInstanceHandle();
+    cs.hwndParent = pParentWnd->m_hWnd;
+    cs.lpszClass = lpszClassName;
+    cs.lpszName = lpszWindowName;
+    cs.style = static_cast<LONG>(dwStyle);
+    cs.x = rect.left;
+    cs.y = rect.top;
+    cs.cx = static_cast<int>(static_cast<UINT>(rect.right) - static_cast<UINT>(rect.left));
+    cs.cy = static_cast<int>(static_cast<UINT>(rect.bottom) - static_cast<UINT>(rect.top));
+    if (!PreCreateWindow(cs)) {
+        PostNcDestroy();   // may delete the frame
+        return FALSE;
     }
 
-    MDICREATESTRUCTW mcs = {};
-    mcs.szClass = lpszClassName;
-    mcs.szTitle = lpszWindowName;
-    mcs.hOwner = AfxGetInstanceHandle();
-    mcs.x = rect.left ? rect.left : CW_USEDEFAULT;
-    mcs.y = rect.top ? rect.top : CW_USEDEFAULT;
-    mcs.cx = (rect.right - rect.left) ? (rect.right - rect.left) : CW_USEDEFAULT;
-    mcs.cy = (rect.bottom - rect.top) ? (rect.bottom - rect.top) : CW_USEDEFAULT;
-    mcs.style = dwStyle ? dwStyle : (WS_CHILD | WS_VISIBLE | WS_OVERLAPPEDWINDOW);
+    MDICREATESTRUCTW mcs{};
+    mcs.szClass = cs.lpszClass;
+    mcs.szTitle = cs.lpszName;
+    mcs.hOwner = cs.hInstance;
+    mcs.x = cs.x;
+    mcs.y = cs.y;
+    mcs.cx = cs.cx;
+    mcs.cy = cs.cy;
+    mcs.style = cs.style;
     // Retail Create (RVA 0x2a6f10, mfc140u) builds a CREATESTRUCT whose
     // lpCreateParams is pContext and copies that into MDICREATESTRUCT::lParam;
     // OnCreate reads the CCreateContext* back from there.
-    mcs.lParam = (LPARAM)pContext;
+    mcs.lParam = reinterpret_cast<LPARAM>(cs.lpCreateParams);
 
     const HWND client = pParentWnd->m_hWndMDIClient;
     impl__AfxHookWindowCreate__YAXPEAVCWnd___Z(this);
     const auto window = reinterpret_cast<HWND>(::SendMessageW(client, WM_MDICREATE, 0, reinterpret_cast<LPARAM>(&mcs)));
-    const BOOL attached = impl__AfxUnhookWindowCreate__YAHXZ();
-    if (window && attached && m_hWnd == window) return TRUE;
-    if (::IsWindow(window)) ::SendMessageW(client, WM_MDIDESTROY, reinterpret_cast<WPARAM>(window), 0);
-    return FALSE;
+    if (!impl__AfxUnhookWindowCreate__YAHXZ()) PostNcDestroy();   // may delete the frame
+    return window != nullptr;
 }
 void CMDIChildWnd::ActivateFrame(int nCmdShow) {
-    CMDIFrameWnd* pFrame = GetMDIFrame();
-    if (pFrame) {
-        pFrame->MDIActivate(this);
-        if (nCmdShow != -1) {
-            ::ShowWindow(m_hWnd, nCmdShow);
-        }
+    CMDIFrameWnd* frame = GetMDIFrame();
+    if (!frame) return;
+    // A new window opens maximized while the active one is.
+    if (nCmdShow == -1 && !IsWindowVisible()) {
+        BOOL maximized = FALSE;
+        frame->MDIGetActive(&maximized);
+        nCmdShow = maximized ? SW_SHOWMAXIMIZED : SW_SHOWNORMAL;
     }
+    frame->MDIActivate(this);
+    CFrameWnd::ActivateFrame(nCmdShow);
+    ::SendMessageW(frame->m_hWndMDIClient, WM_MDIREFRESHMENU, 0, 0);
 }
 int CMDIChildWnd::DestroyWindow() {
     const HWND window = m_hWnd;
-    const HWND client = ::GetParent(window);
-    if (!window || !client) return FALSE;
-    ::SendMessageW(client, WM_MDIDESTROY, reinterpret_cast<WPARAM>(window), 0);
-    return !::IsWindow(window);
+    CMDIFrameWnd* frame = window ? GetMDIFrame() : nullptr;
+    if (!frame) return FALSE;
+    ::SendMessageW(frame->m_hWndMDIClient, WM_MDIDESTROY, reinterpret_cast<WPARAM>(window), 0);
+    if (::IsWindow(window)) return FALSE;
+    frame->OnUpdateFrameTitle(TRUE);   // the document may have been in the title
+    return TRUE;
 }
 CMDIFrameWnd* CMDIChildWnd::GetMDIFrame() {
     HWND hWndParent = ::GetParent(m_hWnd);  // MDI client

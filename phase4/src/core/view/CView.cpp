@@ -62,8 +62,8 @@ extern "C" void MS_ABI impl__CalcWindowRect_CView__UEAAXPEAUtagRECT__I_Z(CView* 
     const DWORD ex = static_cast<DWORD>(::GetWindowLongPtrW(pThis->m_hWnd, GWL_EXSTYLE));
     ::AdjustWindowRectEx(rect, 0, FALSE, ex);
     const int overlap = (style & WS_BORDER) ? 1 : 0;
-    if (style & WS_VSCROLL) rect->right += ::GetSystemMetrics(SM_CXVSCROLL) - overlap;
-    if (style & WS_HSCROLL) rect->bottom += ::GetSystemMetrics(SM_CYHSCROLL) - overlap;
+    if (style & WS_VSCROLL) rect->right += ::GetSystemMetrics(SM_CXVSCROLL) + 1 - overlap;
+    if (style & WS_HSCROLL) rect->bottom += ::GetSystemMetrics(SM_CYHSCROLL) + 1 - overlap;
 }
 extern "C" INT_PTR MS_ABI impl__DoPrintDialog_CWinApp__QEAA_JPEAVCPrintDialog___Z(CWinApp*, CPrintDialog*);
 extern "C" BOOL MS_ABI impl__GetPrinterDeviceDefaults_CWinApp__QEAAHPEAUtagPDW___Z(CWinApp*, PRINTDLGW*);

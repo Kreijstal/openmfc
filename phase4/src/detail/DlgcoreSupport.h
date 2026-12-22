@@ -32,7 +32,6 @@ using namespace openmfc::detail::dlgcore;
 // =============================================================================
 
 // Forward declaration
-INT_PTR CALLBACK PropPageDlgProc(HWND hDlg, UINT message, WPARAM wParam, LPARAM lParam);
 
 #include <map>
 namespace openmfc { namespace detail { namespace dlgcore {
@@ -343,7 +342,6 @@ int CALLBACK PropSheetCallback(HWND hDlg, UINT message, LPARAM lParam);
 } } }
 
 // Property page dialog proc
-INT_PTR CALLBACK PropPageDlgProc(HWND hDlg, UINT message, WPARAM wParam, LPARAM lParam);
 
 // Default constructor
 

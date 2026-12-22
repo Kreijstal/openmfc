@@ -45,33 +45,6 @@ CRuntimeClass* FindRuntimeClassByName(const wchar_t* name) {
     }
     return nullptr;
 }
-int OpenMfcRunExportedMessageLoop(CWinThread* pThis) {
-    MSG msg;
-
-    for (;;) {
-        while (PeekMessageW(&msg, nullptr, 0, 0, PM_REMOVE)) {
-            AfxGetThreadState()->m_msgCur = msg;
-            if (msg.message == WM_QUIT) {
-                return static_cast<int>(msg.wParam);
-            }
-            TranslateMessage(&msg);
-            DispatchMessageW(&msg);
-        }
-
-        const BOOL result = GetMessageW(&msg, nullptr, 0, 0);
-        AfxGetThreadState()->m_msgCur = msg;
-
-        if (result == 0) {
-            return static_cast<int>(msg.wParam);
-        }
-        if (result < 0) {
-            return -1;
-        }
-
-        TranslateMessage(&msg);
-        DispatchMessageW(&msg);
-    }
-}
 thread_local ThreadBookkeeping g_threadBookkeeping;
 extern "C" HINSTANCE MS_ABI impl__AfxGetInstanceHandleHelper__YAPEAUHINSTANCE____XZ() {
     return AfxGetInstanceHandleHelper();

@@ -136,17 +136,33 @@ CObject* CArchive::ReadObjectRecord(const CRuntimeClass* expected, bool value) {
     CObject* object=nullptr;
     const UINT index=m_nMapCount;
     const UINT previousSchema=m_nObjectSchema;
-    try {
+    const auto load=[&] {
         object=type->CreateObject();
         if(!object)AfxThrowMemoryException();
         AddLoadedEntry(object,typeCObject);
         m_nObjectSchema=schema;
         object->Serialize(*this);
         m_nObjectSchema=previousSchema;
-        if(value)m_pLoadArray->SetAt(index,nullptr);
-    } catch(...) {
-        m_nObjectSchema=previousSchema;
-        if(index<m_nMapCount)m_pLoadArray->SetAt(index,nullptr);
+    };
+    if(value) {
+        // The caller owns the object, so the table never keeps its address.
+        try {
+            load();
+            m_pLoadArray->SetAt(index,nullptr);
+        } catch(...) {
+            m_nObjectSchema=previousSchema;
+            if(index<m_nMapCount)m_pLoadArray->SetAt(index,nullptr);
+            delete object;
+            throw;
+        }
+        return object;
+    }
+    // As in the native DLL, a failed read ends the use of the archive: its
+    // schema and table stay as they are, and only framework exceptions delete
+    // the object.
+    try {
+        load();
+    } catch(CException*) {
         delete object;
         throw;
     }

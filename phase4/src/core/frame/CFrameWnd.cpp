@@ -14,6 +14,12 @@
 #include <cstring>
 #include <dde.h>
 #include "detail/MessageMapEntries.h"
+extern "C" void MS_ABI impl__AfxSetWindowText__YAXPEAUHWND____PEB_W_Z(HWND, LPCWSTR);
+extern "C" int MS_ABI impl__ModifyStyleEx_CWnd__QEAAHKKI_Z(CWnd*, DWORD, DWORD, UINT);
+extern "C" HINSTANCE AFXAPI impl__AfxFindResourceHandle__YAPEAUHINSTANCE____PEB_W0_Z(LPCWSTR, LPCWSTR);
+extern "C" int MS_ABI impl__AfxEndDeferRegisterClass__YAHJ_Z(long);
+extern "C" const wchar_t* MS_ABI impl__AfxRegisterWndClass__YAPEB_WIPEAUHICON____PEAUHBRUSH____0_Z(UINT, HCURSOR, HBRUSH, HICON);
+extern "C" int MS_ABI impl__AfxExtractSubString__YAHAEAV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL__PEB_WH_W_Z(CString&, LPCWSTR, int, wchar_t);
 
 extern "C" void MS_ABI impl__OnLoadFrame_CFrameImpl__IEAAXXZ(void*);
 extern "C" void MS_ABI impl__OnCloseFrame_CFrameImpl__IEAAXXZ(void*);
@@ -164,112 +170,35 @@ extern "C" int MS_ABI impl__Create_CFrameWnd__UEAAHPEB_W0KAEBUtagRECT__PEAVCWnd_
     DWORD dwExStyle,
     CCreateContext* pContext)
 {
-    (void)pContext;
-
-    HINSTANCE hInst = AfxGetInstanceHandle();
-    if (!hInst) {
-        hInst = GetModuleHandle(nullptr);
-    }
-
-    // Use default class if none specified
-    const wchar_t* className = lpszClassName;
-    if (!className || className[0] == 0) {
-        if (!g_atomOpenMFCClass) {
-            g_atomOpenMFCClass = RegisterOpenMFCClass(hInst);
-        }
-        className = g_szOpenMFCClass;
-    }
-
-    // Default style for frame window
-    if (dwStyle == 0) {
-        dwStyle = WS_OVERLAPPEDWINDOW;
-    }
-
-    // Default rect
-    RECT useRect = rect;
-    if (rect.left == 0 && rect.top == 0 && rect.right == 0 && rect.bottom == 0) {
-        useRect.left = CW_USEDEFAULT;
-        useRect.top = CW_USEDEFAULT;
-        useRect.right = CW_USEDEFAULT;
-        useRect.bottom = CW_USEDEFAULT;
-    }
-
-    // Load menu if specified
-    HMENU hMenu = nullptr;
+    HMENU menu = nullptr;
     if (lpszMenuName) {
-        hMenu = ::LoadMenuW(hInst, lpszMenuName);
+        menu = ::LoadMenuW(impl__AfxFindResourceHandle__YAPEAUHINSTANCE____PEB_W0_Z(lpszMenuName, RT_MENU), lpszMenuName);
+        if (!menu) {
+            pThis->PostNcDestroy();   // may delete the frame
+            return FALSE;
+        }
     }
-
-    // Set up CREATESTRUCT for PreCreateWindow
-    CREATESTRUCTW cs = {};
-    cs.lpszClass = className;
-    cs.lpszName = lpszWindowName;
-    cs.style = dwStyle;
-    cs.x = useRect.left;
-    cs.y = useRect.top;
-    cs.cx = (useRect.right == CW_USEDEFAULT) ? CW_USEDEFAULT : (useRect.right - useRect.left);
-    cs.cy = (useRect.bottom == CW_USEDEFAULT) ? CW_USEDEFAULT : (useRect.bottom - useRect.top);
-    cs.hwndParent = pParentWnd ? pParentWnd->m_hWnd : nullptr;
-    cs.hMenu = hMenu;
-    cs.hInstance = hInst;
-    cs.dwExStyle = dwExStyle;
-
-    // Call PreCreateWindow (virtual)
-    // Avoid virtual dispatch: see note in CWnd::Create.
-    if (!impl__PreCreateWindow_CFrameWnd__MEAAHAEAUtagCREATESTRUCTW___Z(pThis, cs)) {
-        return FALSE;
-    }
-
-    // Create the window
-    HWND hWnd = CreateWindowExW(
-        cs.dwExStyle,
-        cs.lpszClass,
-        cs.lpszName,
-        cs.style,
-        cs.x, cs.y, cs.cx, cs.cy,
-        cs.hwndParent,
-        cs.hMenu,
-        cs.hInstance,
-        pThis
-    );
-
-    if (!hWnd) {
-        return FALSE;
-    }
-
-    pThis->Attach(hWnd);
-
-    return TRUE;
+    *reinterpret_cast<CString*>(pThis->m_retailTail.m_titleStorage) = lpszWindowName;
+    // The frame is attached before its first message, so it sees WM_CREATE.
+    const BOOL created = pThis->CreateEx(dwExStyle, lpszClassName, lpszWindowName, dwStyle, rect.left, rect.top,
+        static_cast<int>(static_cast<UINT>(rect.right) - static_cast<UINT>(rect.left)),
+        static_cast<int>(static_cast<UINT>(rect.bottom) - static_cast<UINT>(rect.top)),
+        pParentWnd ? pParentWnd->m_hWnd : nullptr, menu, pContext);
+    if (!created && menu) ::DestroyMenu(menu);
+    return created;
 }
 // Symbol: ?PreCreateWindow@CFrameWnd@@MEAAHAEAUtagCREATESTRUCTW@@@Z
 // CFrameWnd::PreCreateWindow
 // Ordinal: 11791
 extern "C" int MS_ABI impl__PreCreateWindow_CFrameWnd__MEAAHAEAUtagCREATESTRUCTW___Z(
-    CFrameWnd* pThis, CREATESTRUCTW& cs)
+    CFrameWnd*, CREATESTRUCTW& cs)
 {
-    if (!pThis) {
-        return FALSE;
+    if (!cs.lpszClass) {
+        impl__AfxEndDeferRegisterClass__YAHJ_Z(8);
+        cs.lpszClass = L"AfxFrameOrView140u";
     }
-    if (cs.style == 0) {
-        cs.style = WS_OVERLAPPEDWINDOW;
-    }
-    if (!cs.lpszClass || cs.lpszClass[0] == 0) {
-        if (!g_atomOpenMFCClass) {
-            HINSTANCE hInst = AfxGetInstanceHandle();
-            if (!hInst) {
-                hInst = GetModuleHandle(nullptr);
-            }
-            if (hInst) {
-                g_atomOpenMFCClass = RegisterOpenMFCClass(hInst);
-            }
-        }
-        cs.lpszClass = g_szOpenMFCClass;
-    }
-
-    // Reuse the base behavior so any default window checks remain consistent.
-    if (!impl__PreCreateWindow_CWnd__UEAAHAEAUtagCREATESTRUCTW___Z(pThis, cs)) {
-        return FALSE;
-    }
+    if (cs.style & FWS_ADDTOTITLE) cs.style |= FWS_PREFIXTITLE;
+    cs.dwExStyle |= WS_EX_CLIENTEDGE;
     return TRUE;
 }
 // Symbol: ?LoadFrame@CFrameWnd@@UEAAHIKPEAVCWnd@@PEAUCCreateContext@@@Z
@@ -282,63 +211,27 @@ extern "C" int MS_ABI impl__LoadFrame_CFrameWnd__UEAAHIKPEAVCWnd__PEAUCCreateCon
     CWnd* pParentWnd,
     CCreateContext* pContext)
 {
-    HINSTANCE hInst = AfxGetInstanceHandle();
-    if (!hInst) {
-        hInst = ::GetModuleHandleW(nullptr);
-    }
-
-    // Try to load window title from string table
-    wchar_t szTitle[256] = L"OpenMFC Window";
-    ::LoadStringW(hInst, nIDResource, szTitle, 256);
-
-    // Try to load menu from resource
-    HMENU hMenu = ::LoadMenuW(hInst, MAKEINTRESOURCEW(nIDResource));
-
-    // Try to load icon from resource
-    HICON hIcon = ::LoadIconW(hInst, MAKEINTRESOURCEW(nIDResource));
-    if (!hIcon) {
-        hIcon = ::LoadIconW(nullptr, MAKEINTRESOURCEW(IDI_APPLICATION));
-    }
-
-    // Try to load accelerator table
-    HACCEL hAccel = ::LoadAcceleratorsW(hInst, MAKEINTRESOURCEW(nIDResource));
-    if (hAccel) {
-        pThis->m_hAccelTable = hAccel;
-    }
-
-    // Store menu resource ID
     pThis->m_nIDHelp = nIDResource;
 
-    RECT rect = {CW_USEDEFAULT, CW_USEDEFAULT, CW_USEDEFAULT, CW_USEDEFAULT};
+    // The title is the first part of the document string.
+    CString text, title;
+    if (text.LoadStringW(nIDResource))
+        impl__AfxExtractSubString__YAHAEAV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL__PEB_WH_W_Z(
+            title, text.GetString(), 0, L'\n');
 
-    // Create the window with the loaded menu
-    int result = impl__Create_CFrameWnd__UEAAHPEB_W0KAEBUtagRECT__PEAVCWnd__0KPEAUCCreateContext___Z(
-        pThis,
-        nullptr,           // Default class
-        szTitle,           // Title from resource
-        dwDefaultStyle ? dwDefaultStyle : WS_OVERLAPPEDWINDOW,
-        rect,
-        pParentWnd,
-        MAKEINTRESOURCEW(nIDResource),  // Menu resource ID
-        0,                 // No extended style
-        pContext
-    );
+    impl__AfxEndDeferRegisterClass__YAHJ_Z(8);
+    const wchar_t* className = pThis->GetIconWndClass(dwDefaultStyle, nIDResource);
+    if (!pThis->Create(className, title.GetString(), dwDefaultStyle,
+            RECT{CW_USEDEFAULT, CW_USEDEFAULT, 0, 0}, pParentWnd,
+            MAKEINTRESOURCEW(nIDResource), 0, pContext)) return FALSE;   // may have deleted the frame
 
-    // Set the menu if window was created successfully
-    if (result && pThis->m_hWnd) {
-        if (hMenu) {
-            ::SetMenu(pThis->m_hWnd, hMenu);
-        }
-        // Set icon
-        if (hIcon) {
-            ::SendMessageW(pThis->m_hWnd, WM_SETICON, ICON_BIG, (LPARAM)hIcon);
-            ::SendMessageW(pThis->m_hWnd, WM_SETICON, ICON_SMALL, (LPARAM)hIcon);
-        }
-        if (auto* impl = openmfc::detail::FindTearOffFrameImpl(pThis))
-            impl__OnLoadFrame_CFrameImpl__IEAAXXZ(impl);
-    }
-
-    return result;
+    pThis->m_retailPrefix.m_hMenuDefault = ::GetMenu(pThis->m_hWnd);
+    pThis->LoadAccelTable(MAKEINTRESOURCEW(nIDResource));
+    if (auto* impl = openmfc::detail::FindTearOffFrameImpl(pThis))
+        impl__OnLoadFrame_CFrameImpl__IEAAXXZ(impl);
+    // Without a context the views get their first update here.
+    if (!pContext) CWnd::SendMessageToDescendants(pThis->m_hWnd, 0x364, 0, 0, TRUE, TRUE);
+    return TRUE;
 }
 // Symbol: ?GetMessageString@CFrameWnd@@UEBAXIAEAV?$CStringT@_WV?$StrTraitMFC_DLL@_WV?$ChTraitsCRT@_W@ATL@@@@@ATL@@@Z
 extern "C" void MS_ABI impl__GetMessageString_CFrameWnd__UEBAXIAEAV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL___Z(
@@ -366,12 +259,21 @@ int CFrameWnd::LoadFrame(UINT nIDResource, DWORD dwDefaultStyle, CWnd* pParentWn
         this, nIDResource, dwDefaultStyle, pParentWnd, pContext);
 }
 void CFrameWnd::ActivateFrame(int nCmdShow) {
-    if (!m_hWnd) {
-        return;
+    if (nCmdShow == -1) {
+        if (!IsWindowVisible()) nCmdShow = SW_SHOWNORMAL;
+        else if (::IsIconic(m_hWnd)) nCmdShow = SW_RESTORE;
     }
-    int cmd = (nCmdShow == -1) ? SW_SHOW : nCmdShow;
-    ::ShowWindow(m_hWnd, cmd);
-    ::UpdateWindow(m_hWnd);
+    // Showing a window without activating it leaves the order alone.
+    const auto raise = [this, nCmdShow] {
+        if (nCmdShow == SW_SHOWMINIMIZED || nCmdShow == SW_SHOWMINNOACTIVE || nCmdShow == SW_SHOWNA ||
+            nCmdShow == SW_SHOWNOACTIVATE) return;
+        ::BringWindowToTop(::GetLastActivePopup(m_hWnd));
+    };
+    raise();
+    if (nCmdShow != -1) {
+        ::ShowWindow(m_hWnd, nCmdShow);
+        raise();
+    }
 }
 int CFrameWnd::OnCreate(CREATESTRUCTW* lpcs) {
     if (!m_hWnd) {
@@ -383,9 +285,9 @@ int CFrameWnd::OnCreate(CREATESTRUCTW* lpcs) {
         pContext = reinterpret_cast<CCreateContext*>(lpcs->lpCreateParams);
     }
 
-    return OnCreateHelper(lpcs, pContext) ? 0 : -1;
+    return OnCreateHelper(lpcs, pContext);
 }
-const CRect CFrameWnd::rectDefault = {};
+const CRect CFrameWnd::rectDefault(CW_USEDEFAULT, CW_USEDEFAULT, 0, 0);
 
 // While a dialog is modal, the enabled top-level windows of this frame stay
 // disabled. A window that answers WM_DISABLEMODAL is left alone.
@@ -418,25 +320,21 @@ int CFrameWnd::CanEnterHelpMode() {
 }
 
 CWnd* CFrameWnd::CreateView(CCreateContext* pContext, unsigned int nID) {
-    if (!m_hWnd) return nullptr;
-    if (!pContext || !pContext->m_pNewViewClass) {
-        HWND existing = nID ? ::GetDlgItem(m_hWnd, static_cast<int>(nID)) : nullptr;
-        return existing ? CWnd::FromHandle(existing) : nullptr;
+    if (!m_hWnd || !pContext || !pContext->m_pNewViewClass) return nullptr;
+    CObject* object = pContext->m_pNewViewClass->CreateObject();
+    if (!object) return nullptr;
+    if (!object->IsKindOf(RUNTIME_CLASS(CWnd))) {
+        delete object;
+        return nullptr;
     }
-
-    auto* viewClass = pContext->m_pNewViewClass;
-    if (!viewClass->IsDerivedFrom(RUNTIME_CLASS(CView))) return nullptr;
-    auto* view = static_cast<CView*>(viewClass->CreateObject());
-    if (!view) return nullptr;
-
-    openmfc::detail::WindowCreationOwner owner(view);
-    if (auto* document = pContext->m_pCurrentDoc) document->AddView(view);
-    view->m_bFrameOwnsView = TRUE;
-    RECT bounds{};
-    ::GetClientRect(m_hWnd, &bounds);
-    if (!view->Create(nullptr, nullptr, WS_CHILD | WS_VISIBLE | WS_BORDER,
-                      bounds, this, nID, pContext)) return nullptr;
-    return owner.Release();
+    // A view deletes itself when it cannot be created.
+    auto* view = static_cast<CWnd*>(object);
+    if (!view->Create(nullptr, nullptr, WS_CHILD | WS_VISIBLE | WS_BORDER, RECT{}, this, nID, pContext)) return nullptr;
+    if (view->IsKindOf(RUNTIME_CLASS(CView))) static_cast<CView*>(view)->m_bFrameOwnsView = TRUE;
+    // The view brings its own edge.
+    if (view->GetExStyle() & WS_EX_CLIENTEDGE)
+        impl__ModifyStyleEx_CWnd__QEAAHKKI_Z(this, WS_EX_CLIENTEDGE, 0, SWP_FRAMECHANGED);
+    return view;
 }
 
 
@@ -455,9 +353,18 @@ void CFrameWnd::ExitHelpMode() {
 
 
 const wchar_t* CFrameWnd::GetIconWndClass(DWORD dwDefaultStyle, unsigned int nIDResource) {
-    (void)dwDefaultStyle;
-    (void)nIDResource;
-    return g_szOpenMFCClass;
+    const wchar_t* name = MAKEINTRESOURCEW(nIDResource);
+    const HICON icon = ::LoadIconW(impl__AfxFindResourceHandle__YAPEAUHINSTANCE____PEB_W0_Z(name, RT_GROUP_ICON), name);
+    if (!icon) return nullptr;
+    // The frame names its usual class, which is registered again with the icon.
+    CREATESTRUCTW cs{};
+    cs.style = static_cast<LONG>(dwDefaultStyle);
+    PreCreateWindow(cs);
+    WNDCLASSW info{};
+    if (cs.lpszClass && ::GetClassInfoW(AfxGetInstanceHandle(), cs.lpszClass, &info) && info.hIcon != icon)
+        return impl__AfxRegisterWndClass__YAPEB_WIPEAUHICON____PEAUHBRUSH____0_Z(
+            info.style, info.hCursor, info.hbrBackground, icon);
+    return nullptr;
 }
 
 CMenu* CFrameWnd::GetMenu() const {
@@ -646,10 +553,11 @@ void CFrameWnd::OnClose() {
     DestroyWindow();
 }
 int CFrameWnd::OnCommand(unsigned __int64 wParam, __int64 lParam) {
-    (void)lParam;
-    unsigned int nID = static_cast<unsigned int>(LOWORD(static_cast<WPARAM>(wParam)));
-    int nCode = static_cast<int>(HIWORD(static_cast<WPARAM>(wParam)));
-    if (OnCmdMsg(nID, nCode, nullptr, nullptr)) {
+    const UINT id = LOWORD(wParam);
+    if (m_retailMiddle.m_bHelpMode && !lParam && id &&
+        id != 0xe145 /* ID_CONTEXT_HELP */ && id != 0xe146 /* ID_HELP */ && id != 0xe147 /* ID_DEFAULT_HELP */) {
+        // In help mode a command shows its help instead.
+        if (!SendMessageW(0x0365 /* WM_COMMANDHELP */, 0, 0x10000 + id)) SendMessageW(WM_COMMAND, 0xe147 /* ID_DEFAULT_HELP */, 0);
         return TRUE;
     }
     return CWnd::OnCommand(static_cast<uintptr_t>(wParam), static_cast<intptr_t>(lParam));
@@ -668,22 +576,16 @@ __int64 CFrameWnd::OnCommandHelp(unsigned __int64, __int64 context) {
 void CFrameWnd::OnContextHelp() {
     OnHelp();
 }
-int CFrameWnd::OnCreateClient(CREATESTRUCTW* lpcs, CCreateContext* pContext) {
-    (void)lpcs;
-    if (!m_hWnd) {
-        return FALSE;
-    }
-
-    CWnd* pClient = CreateView(pContext, AFX_IDW_PANE_FIRST);
-    if (pClient && pClient->m_hWnd) {
-        ::ShowWindow(pClient->m_hWnd, SW_SHOW);
-    }
-
-    return pClient || !pContext || !pContext->m_pNewViewClass;
+int CFrameWnd::OnCreateClient(CREATESTRUCTW*, CCreateContext* pContext) {
+    return !pContext || !pContext->m_pNewViewClass || CreateView(pContext, AFX_IDW_PANE_FIRST);
 }
+// Returns 0, or -1 to stop the creation.
 int CFrameWnd::OnCreateHelper(CREATESTRUCTW* lpcs, CCreateContext* pContext) {
-    ::DragAcceptFiles(m_hWnd, TRUE);
-    return OnCreateClient(lpcs, pContext);
+    if (Default() == -1) return -1;
+    if (!OnCreateClient(lpcs, pContext)) return -1;
+    ::PostMessageW(m_hWnd, 0x362 /* WM_SETMESSAGESTRING */, 0xe001 /* AFX_IDS_IDLEMESSAGE */, 0);
+    RecalcLayout(TRUE);
+    return 0;
 }
 void CFrameWnd::OnDDEExecute(CWnd* pWnd, void* pData) {
     CString command;
@@ -719,11 +621,14 @@ void CFrameWnd::OnDDETerminate(CWnd* pWnd) {
     }
 }
 void CFrameWnd::OnDestroy() {
-    auto* pApp = AfxGetApp();
-    if (pApp && pApp->m_pMainWnd == this) {
-        pApp->m_pMainWnd = nullptr;
-    }
-    RemoveFrameWnd();
+    // Windows destroys the menu that the window shows. The default menu stays
+    // with the frame, so it is put back first.
+    if (m_retailPrefix.m_hMenuDefault && ::GetMenu(m_hWnd) != m_retailPrefix.m_hMenuDefault)
+        ::SetMenu(m_hWnd, m_retailPrefix.m_hMenuDefault);
+
+    auto* app = AfxGetApp();
+    if (app && app->m_pMainWnd == this) ::WinHelpW(m_hWnd, nullptr, HELP_QUIT, 0);
+    // CWnd::OnNcDestroy ends the application together with its main window.
     CWnd::OnDestroy();
 }
 void CFrameWnd::OnDropFiles(HDROP hDropInfo) {
@@ -967,24 +872,17 @@ void CFrameWnd::OnUpdateControlBarMenu(CCmdUI* pCmdUI) {
     else pCmdUI->ContinueRouting();
 }
 void CFrameWnd::OnUpdateFrameMenu(HMENU hMenuAlt) {
-    // Install the frame's menu (MDI passes the active child's menu as hMenuAlt;
-    // SDI passes null to keep the current one). Set and redraw the menu bar so
-    // the change is visible.
-    if (!m_hWnd) {
-        return;
+    if (!hMenuAlt) {
+        // The active document may bring a menu of its own.
+        if (CDocument* document = GetActiveDocument()) hMenuAlt = document->GetDefaultMenu();
+        if (!hMenuAlt) hMenuAlt = m_retailPrefix.m_hMenuDefault;
     }
-    HMENU hMenu = hMenuAlt ? hMenuAlt : ::GetMenu(m_hWnd);
-    if (hMenu) {
-        ::SetMenu(m_hWnd, hMenu);
-        ::DrawMenuBar(m_hWnd);
-    }
+    ::SetMenu(m_hWnd, hMenuAlt);
 }
 void CFrameWnd::OnUpdateFrameTitle(int bAddToTitle) {
-    // Compose the caption bar text: "<document> - <app>" when the frame adds the
-    // active document's title, otherwise just the app name. This updates the
-    // window title (SetWindowText) — never the status/message line.
-    CDocument* pDoc = bAddToTitle ? GetActiveDocument() : nullptr;
-    UpdateFrameTitleForDocument(pDoc ? pDoc->GetTitle() : nullptr);
+    if (!(GetStyle() & FWS_ADDTOTITLE)) return;   // the application sets the title itself
+    CDocument* document = bAddToTitle ? GetActiveDocument() : nullptr;
+    UpdateFrameTitleForDocument(document ? document->GetTitle() : nullptr);
 }
 void CFrameWnd::OnUpdateKeyIndicator(CCmdUI* pCmdUI) {
     int key;
@@ -1159,17 +1057,16 @@ void CFrameWnd::ShowOwnedWindows(int bShow) {
     }
 }
 void CFrameWnd::UpdateFrameTitleForDocument(const wchar_t* lpszDocName) {
-    const wchar_t* baseName = L"OpenMFC";
-    if (AfxGetApp() && AfxGetApp()->m_pszAppName && AfxGetApp()->m_pszAppName[0] != L'\0') {
-        baseName = AfxGetApp()->m_pszAppName;
+    const CString& title = *reinterpret_cast<const CString*>(m_retailTail.m_titleStorage);
+    CString document;
+    if (lpszDocName) {
+        document = lpszDocName;
+        // Several windows on one document are numbered.
+        if (m_retailPrefix.m_nWindow > 0) document.Format(L"%s:%d", lpszDocName, m_retailPrefix.m_nWindow);
     }
-
-    std::wstring text = baseName;
-    if (lpszDocName && lpszDocName[0] != L'\0') {
-        text = std::wstring(lpszDocName) + L" - " + text;
-    }
-
-    if (m_hWnd) {
-        ::SetWindowTextW(m_hWnd, text.c_str());
-    }
+    CString text;
+    if (!lpszDocName) text = title;
+    else if (GetStyle() & FWS_PREFIXTITLE) text.Format(L"%s - %s", document.GetString(), title.GetString());
+    else text.Format(L"%s - %s", title.GetString(), document.GetString());
+    impl__AfxSetWindowText__YAXPEAUHWND____PEB_W_Z(m_hWnd, text.GetString());
 }

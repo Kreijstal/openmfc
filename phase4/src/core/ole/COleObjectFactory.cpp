@@ -26,33 +26,33 @@ extern "C" COleObjectFactory* MS_ABI impl___0COleObjectFactory__QEAA_AEBU_GUID__
 extern "C" HRESULT MS_ABI impl__CreateInstance_XClassFactory_COleObjectFactory__UEAAJPEAUIUnknown__AEBU_GUID__PEAPEAX_Z(
     COleObjectFactory::XClassFactory* pThis, IUnknown* pUnkOuter,
     const GUID* priid, void** ppv) {
-    return pThis->CreateInstance(pUnkOuter, *priid, ppv);
+    return pThis->XClassFactory::CreateInstance(pUnkOuter, *priid, ppv);
 }
 // Symbol: ?CreateInstanceLic@XClassFactory@COleObjectFactory@@UEAAJPEAUIUnknown@@0AEBU_GUID@@PEA_WPEAPEAX@Z
 // Ordinal: 3313
 extern "C" HRESULT MS_ABI impl__CreateInstanceLic_XClassFactory_COleObjectFactory__UEAAJPEAUIUnknown__0AEBU_GUID__PEA_WPEAPEAX_Z(
     COleObjectFactory::XClassFactory* pThis, IUnknown* pUnkOuter,
     IUnknown* pUnkReserved, const GUID* priid, wchar_t* bstrKey, void** ppv) {
-    return pThis->CreateInstanceLic(pUnkOuter, pUnkReserved, *priid, bstrKey, ppv);
+    return pThis->XClassFactory::CreateInstanceLic(pUnkOuter, pUnkReserved, *priid, bstrKey, ppv);
 }
 // Symbol: ?GetLicInfo@XClassFactory@COleObjectFactory@@UEAAJPEAUtagLICINFO@@@Z
 // Ordinal: 5685
 extern "C" HRESULT MS_ABI impl__GetLicInfo_XClassFactory_COleObjectFactory__UEAAJPEAUtagLICINFO___Z(
     COleObjectFactory::XClassFactory* pThis, LICINFO* pLicInfo) {
-    return pThis->GetLicInfo(pLicInfo);
+    return pThis->XClassFactory::GetLicInfo(pLicInfo);
 }
 // Symbol: ?LockServer@XClassFactory@COleObjectFactory@@UEAAJH@Z
 // Ordinal: 8199
 extern "C" HRESULT MS_ABI impl__LockServer_XClassFactory_COleObjectFactory__UEAAJH_Z(
     COleObjectFactory::XClassFactory* pThis, int fLock) {
-    return pThis->LockServer(fLock);
+    return pThis->XClassFactory::LockServer(fLock);
 }
 // Symbol: ?RequestLicKey@XClassFactory@COleObjectFactory@@UEAAJKPEAPEA_W@Z
 // Ordinal: 12488
 extern "C" HRESULT MS_ABI impl__RequestLicKey_XClassFactory_COleObjectFactory__UEAAJKPEAPEA_W_Z(
     COleObjectFactory::XClassFactory* pThis, unsigned long dwReserved,
     wchar_t** pbstrKey) {
-    return pThis->RequestLicKey(dwReserved, pbstrKey);
+    return pThis->XClassFactory::RequestLicKey(dwReserved, pbstrKey);
 }
 COleObjectFactory::COleObjectFactory()
     : m_pRuntimeClass(nullptr), m_bMultiInstance(FALSE), m_strProgID(L""),

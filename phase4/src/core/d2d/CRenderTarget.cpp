@@ -5,6 +5,7 @@
 
 #include "detail/GdicoreSupport.h"
 #include "detail/D2DTextSupport.h"
+#include <new>
 
 // Thunks defined with their own class that the D2D forwards below need.
 //   VerifyResource:                phase4/src/core/d2d/CD2DResource.cpp
@@ -367,8 +368,8 @@ extern "C" CD2DColorF MS_ABI impl__COLORREF_TO_D2DCOLOR_CRenderTarget__SA_AU_D3D
     return result;
 }
 // Symbol: ?GetDpi@CRenderTarget@@QEBA?AVCD2DSizeF@@XZ
-extern "C" CD2DSizeF MS_ABI impl__GetDpi_CRenderTarget__QEBA_AVCD2DSizeF__XZ(const CRenderTarget* pThis) {
-    if (!pThis) return CD2DSizeF();
+extern "C" CD2DSizeF* MS_ABI impl__GetDpi_CRenderTarget__QEBA_AVCD2DSizeF__XZ(const CRenderTarget* pThis, CD2DSizeF* storage) {
+    if (!pThis) return new (storage) CD2DSizeF(CD2DSizeF());
     ID2D1RenderTarget* target = nullptr;
     CD2DSizeF dpi;
     {
@@ -378,7 +379,7 @@ extern "C" CD2DSizeF MS_ABI impl__GetDpi_CRenderTarget__QEBA_AVCD2DSizeF__XZ(con
         dpi = state.dpi;
     }
     if (target) target->GetDpi(&dpi.width, &dpi.height);
-    return dpi;
+    return new (storage) CD2DSizeF(dpi);
 }
 // Symbol: ?SetDpi@CRenderTarget@@QEAAXAEBVCD2DSizeF@@@Z
 extern "C" void MS_ABI impl__SetDpi_CRenderTarget__QEAAXAEBVCD2DSizeF___Z(CRenderTarget* pThis, const CD2DSizeF* pDpi) {
@@ -394,8 +395,8 @@ extern "C" void MS_ABI impl__SetDpi_CRenderTarget__QEAAXAEBVCD2DSizeF___Z(CRende
     if (target) target->SetDpi(dpi.width, dpi.height);
 }
 // Symbol: ?GetSize@CRenderTarget@@QEBA?AVCD2DSizeF@@XZ
-extern "C" CD2DSizeF MS_ABI impl__GetSize_CRenderTarget__QEBA_AVCD2DSizeF__XZ(const CRenderTarget* pThis) {
-    if (!pThis) return CD2DSizeF();
+extern "C" CD2DSizeF* MS_ABI impl__GetSize_CRenderTarget__QEBA_AVCD2DSizeF__XZ(const CRenderTarget* pThis, CD2DSizeF* storage) {
+    if (!pThis) return new (storage) CD2DSizeF(CD2DSizeF());
     ID2D1RenderTarget* target = nullptr;
     CD2DSizeF size;
     {
@@ -408,7 +409,7 @@ extern "C" CD2DSizeF MS_ABI impl__GetSize_CRenderTarget__QEBA_AVCD2DSizeF__XZ(co
         D2D1_SIZE_F nativeSize = target->GetSize();
         size = CD2DSizeF(nativeSize.width, nativeSize.height);
     }
-    return size;
+    return new (storage) CD2DSizeF(size);
 }
 // Symbol: ?GetTags@CRenderTarget@@QEBAXPEA_K0@Z
 extern "C" void MS_ABI impl__GetTags_CRenderTarget__QEBAXPEA_K0_Z(
@@ -504,13 +505,15 @@ CD2DColorF CRenderTarget::COLORREF_TO_D2DCOLOR(COLORREF color, int alpha) {
     return impl__COLORREF_TO_D2DCOLOR_CRenderTarget__SA_AU_D3DCOLORVALUE__KH_Z(color, alpha);
 }
 CD2DSizeF CRenderTarget::GetDpi() const {
-    return impl__GetDpi_CRenderTarget__QEBA_AVCD2DSizeF__XZ(this);
+    CD2DSizeF dpi;
+    return *impl__GetDpi_CRenderTarget__QEBA_AVCD2DSizeF__XZ(this, &dpi);
 }
 void CRenderTarget::SetDpi(const CD2DSizeF& dpi) {
     impl__SetDpi_CRenderTarget__QEAAXAEBVCD2DSizeF___Z(this, &dpi);
 }
 CD2DSizeF CRenderTarget::GetSize() const {
-    return impl__GetSize_CRenderTarget__QEBA_AVCD2DSizeF__XZ(this);
+    CD2DSizeF size;
+    return *impl__GetSize_CRenderTarget__QEBA_AVCD2DSizeF__XZ(this, &size);
 }
 void CRenderTarget::GetTags(unsigned __int64* pTag1, unsigned __int64* pTag2) const {
     impl__GetTags_CRenderTarget__QEBAXPEA_K0_Z(this, pTag1, pTag2);

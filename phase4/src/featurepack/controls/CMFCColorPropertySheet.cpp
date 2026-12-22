@@ -44,12 +44,6 @@ const DLGTEMPLATE* CustomTemplate() {
     return data.Data();
 }
 
-INT_PTR CALLBACK PageProc(HWND hwnd, UINT message, WPARAM, LPARAM lp) {
-    if (message != WM_INITDIALOG) return FALSE;
-    auto* page = reinterpret_cast<CPropertyPage*>(reinterpret_cast<PROPSHEETPAGEW*>(lp)->lParam);
-    if (!page || !page->SubclassWindow(hwnd)) return FALSE;
-    return page->OnInitDialog();
-}
 } // namespace
 
 CRuntimeClass* CMFCColorPropertySheet::GetRuntimeClass() const {
@@ -58,42 +52,23 @@ CRuntimeClass* CMFCColorPropertySheet::GetRuntimeClass() const {
 
 BOOL CMFCColorPropertySheet::CreatePages(CWnd* parent, const CRect& bounds) {
     if (!parent || GetPageCount() != 2) return FALSE;
-    PROPSHEETPAGEW pages[2]{};
     for (int i = 0; i < 2; ++i) {
-        auto& p = pages[i];
-        p.dwSize = sizeof(p);
-        p.dwFlags = PSP_USETITLE;
-        p.hInstance = AfxGetResourceHandle();
-        p.pszTitle = i == 0 ? L"Standard" : L"Custom";
-        p.pszTemplate = GetPage(i)->m_lpszTemplateName;
-        if (!::FindResourceW(p.hInstance, p.pszTemplate, RT_DIALOG)) {
-            p.dwFlags |= PSP_DLGINDIRECT;
-            p.pResource = i == 0 ? StandardTemplate() : CustomTemplate();
+        auto* page = GetPage(i);
+        auto& psp = *page->m_pPSP;
+        psp.dwFlags |= PSP_USETITLE;
+        psp.pszTitle = i == 0 ? L"Standard" : L"Custom";
+        psp.hInstance = AfxGetResourceHandle();
+        // The application may bring templates of its own.
+        if (!::FindResourceW(psp.hInstance, page->m_lpszTemplateName, RT_DIALOG)) {
+            psp.dwFlags |= PSP_DLGINDIRECT;
+            psp.pResource = i == 0 ? StandardTemplate() : CustomTemplate();
         }
-        p.lParam = reinterpret_cast<LPARAM>(GetPage(i));
-        p.pfnDlgProc = PageProc;
     }
-    PROPSHEETHEADERW header{};
-    header.dwSize = sizeof(header);
-    header.dwFlags = PSH_PROPSHEETPAGE | PSH_MODELESS | PSH_NOAPPLYNOW | PSH_NOCONTEXTHELP;
-    header.hwndParent = parent->m_hWnd;
-    header.hInstance = AfxGetInstanceHandle();
-    header.nPages = 2;
-    header.ppsp = pages;
-    HWND hwnd = reinterpret_cast<HWND>(::PropertySheetW(&header));
-    if (!::IsWindow(hwnd)) return FALSE;
-    ::ShowWindow(hwnd, SW_HIDE);
-    ::SetWindowLongPtrW(hwnd, GWL_STYLE, WS_CHILD | WS_CLIPSIBLINGS | WS_CLIPCHILDREN);
-    ::SetWindowLongPtrW(hwnd, GWL_EXSTYLE, WS_EX_CONTROLPARENT);
-    ::SetParent(hwnd, parent->m_hWnd);
-    ::SetWindowPos(hwnd, nullptr, bounds.left, bounds.top, bounds.Width(), bounds.Height(),
-                   SWP_NOZORDER | SWP_NOACTIVATE | SWP_FRAMECHANGED);
-    if (!SubclassWindow(hwnd)) {
-        ::DestroyWindow(hwnd);
-        return FALSE;
-    }
-    OnInitDialog();
-    ::ShowWindow(hwnd, SW_SHOWNOACTIVATE);
+    if (!Create(parent, WS_CHILD | WS_CLIPSIBLINGS | WS_CLIPCHILDREN, WS_EX_CONTROLPARENT)) return FALSE;   // deleted
+    m_bModeless = FALSE;   // from here on the dialog owns the sheet
+    ::SetWindowPos(m_hWnd, nullptr, bounds.left, bounds.top, bounds.Width(), bounds.Height(),
+                   SWP_NOZORDER | SWP_NOACTIVATE | SWP_SHOWWINDOW);
+    ResizeControl();
     return TRUE;
 }
 

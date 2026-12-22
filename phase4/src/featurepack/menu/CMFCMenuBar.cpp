@@ -229,14 +229,16 @@ extern "C" CMFCToolBarButton* MS_ABI impl__GetMenuItem_CMFCMenuBar__QEBAPEAVCMFC
     return pThis ? pThis->GetMenuItem(nIndex) : nullptr;
 }
 // Symbol: ?CalcFixedLayout@CMFCMenuBar@@UEAA?AVCSize@@HH@Z
-extern "C" void MS_ABI impl__CalcFixedLayout_CMFCMenuBar__UEAA_AVCSize__HH_Z(CSize* pRet, CMFCMenuBar* pThis, int bStretch, int bHorz) {
+extern "C" CSize* MS_ABI impl__CalcFixedLayout_CMFCMenuBar__UEAA_AVCSize__HH_Z(CMFCMenuBar* pThis, CSize* pRet, int bStretch, int bHorz) {
     (void)bStretch;
     (void)bHorz;
     new (pRet) CSize(CalcMenuBarFixedLayout(pThis));
+    return pRet;
 }
 // Symbol: ?CalcLayout@CMFCMenuBar@@UEAA?AVCSize@@KH@Z
-extern "C" void MS_ABI impl__CalcLayout_CMFCMenuBar__UEAA_AVCSize__KH_Z(CSize* pRet, CMFCMenuBar* pThis, unsigned long dwMode, int nLength) {
+extern "C" CSize* MS_ABI impl__CalcLayout_CMFCMenuBar__UEAA_AVCSize__KH_Z(CMFCMenuBar* pThis, CSize* pRet, unsigned long dwMode, int nLength) {
     new (pRet) CSize(pThis ? pThis->CMFCMenuBar::CalcLayout(dwMode, nLength) : CSize());
+    return pRet;
 }
 // Symbol: ?AdjustLocations@CMFCMenuBar@@UEAAXXZ
 extern "C" void MS_ABI impl__AdjustLocations_CMFCMenuBar__UEAAXXZ(CMFCMenuBar* pThis) {

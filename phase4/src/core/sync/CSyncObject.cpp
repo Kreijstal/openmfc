@@ -17,12 +17,8 @@ impl__GetThisClass_CSyncObject__SAPEAUCRuntimeClass__XZ() {
     return &CSyncObject::classCSyncObject;
 }
 // Symbol: ??0CSyncObject@@QEAA@PEB_W@Z
-CSyncObject::CSyncObject(const wchar_t* pstrName)
-    : m_hObject(nullptr) {
-    if (pstrName != nullptr) {
-        m_strName = pstrName;
-    }
-}
+// The name is only kept in debug builds of the library.
+CSyncObject::CSyncObject(const wchar_t*) : m_hObject(nullptr) {}
 CSyncObject::~CSyncObject() {
     if (m_hObject != nullptr) {
         ::CloseHandle(m_hObject);

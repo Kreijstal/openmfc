@@ -16,7 +16,7 @@ extern "C" int MS_ABI impl__OnChildNotify_CDragListBox__MEAAHI_K_JPEA_J_Z(
 }
 // Symbol: ?PreSubclassWindow@CDragListBox@@UEAAXXZ
 extern "C" void MS_ABI impl__PreSubclassWindow_CDragListBox__UEAAXXZ(CDragListBox* pThis) {
-    g_dragSourceItem.erase(pThis);
+    pThis->m_nLast = -1;
     impl__PreSubclassWindow_CWnd__UEAAXXZ(pThis);
 }
 // Symbol: ?BeginDrag@CDragListBox@@UEAAHVCPoint@@@Z
@@ -51,14 +51,11 @@ int CDragListBox::BeginDrag(CPoint pt) {
     int nIndex = ListBoxItemFromPoint_Ctrlcore(m_hWnd, pt);
     if (nIndex == LB_ERR) nIndex = GetCurSel();
     if (nIndex == LB_ERR) return FALSE;
-    g_dragSourceItem[this] = nIndex;
     return TRUE;
 }
-CDragListBox::~CDragListBox() {
-    g_dragSourceItem.erase(this);
-}
+CDragListBox::~CDragListBox() = default;
 void CDragListBox::CancelDrag(CPoint) {
-    g_dragSourceItem.erase(this);
+    m_nLast = -1;
 }
 unsigned int CDragListBox::Dragging(CPoint pt) {
     return (unsigned int)ListBoxItemFromPoint_Ctrlcore(m_hWnd, pt);
@@ -67,7 +64,7 @@ void CDragListBox::Dropped(int nSrcIndex, CPoint pt) {
     int nDst = ListBoxItemFromPoint_Ctrlcore(m_hWnd, pt);
     if (nDst == LB_ERR) nDst = nSrcIndex;
     if (nDst != LB_ERR) SetCurSel(nDst);
-    g_dragSourceItem.erase(this);
+    m_nLast = -1;
 }
 void CDragListBox::DrawInsert(int nItem) {
     if (m_hWnd && nItem >= 0) ::SendMessageW(m_hWnd, LB_SETTOPINDEX, nItem, 0);

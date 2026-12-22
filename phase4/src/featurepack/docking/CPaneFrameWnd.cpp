@@ -214,11 +214,11 @@ struct FrameMembers : CPaneFrameWnd {
         return *reinterpret_cast<BOOL*>(frame.*(&FrameMembers::_paneFrameBeforeCaptionHeight) + 4); // 0xec
     }
     static bool& Captured(CPaneFrameWnd& frame) {
-        static_assert(offsetof(CPaneFrameWnd, m_nCaptionHeight) == 0x114);
+        static_assert(offsetof(FrameMembers, m_nCaptionHeight) == 0x114);
         return *reinterpret_cast<bool*>(frame.*(&FrameMembers::_paneFrameBeforeCaptionHeight) + 0x25); // 0x10d
     }
     static RECT& RecentFloatingRect(CPaneFrameWnd& frame) {
-        static_assert(offsetof(CPaneFrameWnd, m_nCaptionHeight) + sizeof(UINT) + 0x38 == 0x150);
+        static_assert(offsetof(FrameMembers, m_nCaptionHeight) + sizeof(UINT) + 0x38 == 0x150);
         return *reinterpret_cast<RECT*>(frame.*(&FrameMembers::_paneFrameBeforeMinSize) + 0x38);
     }
 };
@@ -508,11 +508,12 @@ extern "C" void MS_ABI impl__GetCaptionRect_CPaneFrameWnd__UEBAXAEAVCRect___Z(vo
 }
 
 // Symbol: ?GetCaptionText@CPaneFrameWnd@@UEAA?AV?$CStringT@_WV?$StrTraitMFC_DLL@_WV?$ChTraitsCRT@_W@ATL@@@@@ATL@@XZ
-extern "C" void MS_ABI impl__GetCaptionText_CPaneFrameWnd__UEAA_AV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL__XZ(
-    CString* pRet, void* pThis) {
-    if (!pRet) return;
+extern "C" CString* MS_ABI impl__GetCaptionText_CPaneFrameWnd__UEAA_AV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL__XZ(
+    void* pThis, CString* pRet) {
+    if (!pRet) return pRet;
     std::lock_guard<std::mutex> lock(g_wave2Mutex);
     pRet->Format(L"Pane frame (%d)", static_cast<int>(g_framePanes[pThis].panes.size()));
+    return pRet;
 }
 // Symbol: ?GetFirstVisiblePane@CPaneFrameWnd@@UEBAPEAVCWnd@@XZ
 extern "C" void* MS_ABI impl__GetFirstVisiblePane_CPaneFrameWnd__UEBAPEAVCWnd__XZ(void* pThis) {
@@ -654,7 +655,7 @@ void CPaneFrameWnd::GetCaptionRect(CRect& rect) const {
 }
 CString CPaneFrameWnd::GetCaptionText() {
     CString text;
-    impl__GetCaptionText_CPaneFrameWnd__UEAA_AV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL__XZ(&text, this);
+    impl__GetCaptionText_CPaneFrameWnd__UEAA_AV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL__XZ(this, &text);
     return text;
 }
 CWnd* CPaneFrameWnd::GetFirstVisiblePane() const {
@@ -1229,7 +1230,7 @@ extern "C" void MS_ABI impl__OnLButtonUp_CPaneFrameWnd__IEAAXIVCPoint___Z(
     if (pThis) static_cast<CPaneFrameWnd*>(pThis)->OnLButtonUp(flags, point);
 }
 CPaneFrameWnd::CPaneFrameWnd() {
-    static_assert(offsetof(CPaneFrameWnd, m_nCaptionHeight) == 0x114);
+    static_assert(offsetof(FrameMembers, m_nCaptionHeight) == 0x114);
     static_assert(offsetof(CPaneFrameWnd, m_sizeMinSize) == 0x160);
     RecalcCaptionHeight();
 }

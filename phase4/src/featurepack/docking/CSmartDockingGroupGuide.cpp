@@ -41,7 +41,6 @@ extern "C" CRuntimeClass* MS_ABI impl__GetRuntimeClass_CSmartDockingStandaloneGu
 extern "C" int MS_ABI impl__Attach_CGdiObject__QEAAHPEAX_Z(CGdiObject* pThis, HGDIOBJ hObject);
 extern "C" CPen* MS_ABI impl___0CPen__QEAA_HHK_Z(CPen* pThis, int nPenStyle, int nWidth, unsigned long crColor);
 extern "C" CPen* MS_ABI impl__SelectObject_CDC__QEAAPEAVCPen__PEAV2__Z(CDC* pThis, CPen* pPen);
-extern "C" CPoint MS_ABI impl__MoveTo_CDC__QEAA_AVCPoint__HH_Z(CDC* pThis, int x, int y);
 extern "C" int MS_ABI impl__LineTo_CDC__QEAAHHH_Z(CDC* pThis, int x, int y);
 // featurepack/toolbar/CMFCToolBarImages.cpp (declared per the mangled names).
 extern "C" HRGN MS_ABI impl__CreateRegionFromImage_CMFCToolBarImages__SAPEAUHRGN____PEAUHBITMAP____K_Z(
@@ -383,10 +382,10 @@ void SdGroupDrawGripLines(CDC* pDC, RECT rect, BOOL bIsVert) {   // RVA 0x12eec4
         impl___0CPen__QEAA_HHK_Z(pPen, PS_SOLID, 1, clr[i]);
         CPen* pOld = impl__SelectObject_CDC__QEAAPEAVCPen__PEAV2__Z(pDC, pPen);
         if (bIsVert) {
-            impl__MoveTo_CDC__QEAA_AVCPoint__HH_Z(pDC, rect.left + i, rect.top);
+            ::MoveToEx(pDC->m_hDC, rect.left + i, rect.top, nullptr);
             impl__LineTo_CDC__QEAAHHH_Z(pDC, rect.left + i, rect.bottom);
         } else {
-            impl__MoveTo_CDC__QEAA_AVCPoint__HH_Z(pDC, rect.left, rect.top + i);
+            ::MoveToEx(pDC->m_hDC, rect.left, rect.top + i, nullptr);
             impl__LineTo_CDC__QEAAHHH_Z(pDC, rect.right, rect.top + i);
         }
         impl__SelectObject_CDC__QEAAPEAVCPen__PEAV2__Z(pDC, pOld);
@@ -424,7 +423,7 @@ extern "C" void MS_ABI impl__Draw_CSmartDockingGroupGuide__MEAAXAEAVCDC__H_Z(
     switch (g->m_nSideNo) {
     case 4:
         rect.right -= 7;
-        impl__MoveTo_CDC__QEAA_AVCPoint__HH_Z(pDC, rect.right, rect.top);
+        ::MoveToEx(pDC->m_hDC, rect.right, rect.top, nullptr);
         impl__LineTo_CDC__QEAAHHH_Z(pDC, rect.left, rect.top);
         impl__LineTo_CDC__QEAAHHH_Z(pDC, rect.left, rect.bottom);
         impl__LineTo_CDC__QEAAHHH_Z(pDC, rect.right, rect.bottom);
@@ -432,7 +431,7 @@ extern "C" void MS_ABI impl__Draw_CSmartDockingGroupGuide__MEAAXAEAVCDC__H_Z(
         break;
     case 5:
         rect.left += 7;
-        impl__MoveTo_CDC__QEAA_AVCPoint__HH_Z(pDC, rect.left, rect.top);
+        ::MoveToEx(pDC->m_hDC, rect.left, rect.top, nullptr);
         impl__LineTo_CDC__QEAAHHH_Z(pDC, rect.right - 1, rect.top);
         impl__LineTo_CDC__QEAAHHH_Z(pDC, rect.right - 1, rect.bottom);
         impl__LineTo_CDC__QEAAHHH_Z(pDC, rect.left, rect.bottom);
@@ -440,7 +439,7 @@ extern "C" void MS_ABI impl__Draw_CSmartDockingGroupGuide__MEAAXAEAVCDC__H_Z(
         break;
     case 6:
         rect.bottom -= 7;
-        impl__MoveTo_CDC__QEAA_AVCPoint__HH_Z(pDC, rect.left, rect.bottom);
+        ::MoveToEx(pDC->m_hDC, rect.left, rect.bottom, nullptr);
         impl__LineTo_CDC__QEAAHHH_Z(pDC, rect.left, rect.top);
         impl__LineTo_CDC__QEAAHHH_Z(pDC, rect.right, rect.top);
         impl__LineTo_CDC__QEAAHHH_Z(pDC, rect.right, rect.bottom);
@@ -448,7 +447,7 @@ extern "C" void MS_ABI impl__Draw_CSmartDockingGroupGuide__MEAAXAEAVCDC__H_Z(
         break;
     case 7:
         rect.top += 7;
-        impl__MoveTo_CDC__QEAA_AVCPoint__HH_Z(pDC, rect.left, rect.top);
+        ::MoveToEx(pDC->m_hDC, rect.left, rect.top, nullptr);
         impl__LineTo_CDC__QEAAHHH_Z(pDC, rect.left, rect.bottom - 1);
         impl__LineTo_CDC__QEAAHHH_Z(pDC, rect.right, rect.bottom - 1);
         impl__LineTo_CDC__QEAAHHH_Z(pDC, rect.right, rect.top);

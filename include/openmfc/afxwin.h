@@ -1017,6 +1017,12 @@ static_assert(sizeof(CWnd) == 232, "CWnd must be 232 bytes");
 // CFrameWnd - Main frame window
 //=============================================================================
 
+// Frame styles: show the document in the title, in front of the application.
+#ifndef FWS_ADDTOTITLE
+#define FWS_ADDTOTITLE  0x00008000L
+#define FWS_PREFIXTITLE 0x00004000L
+#endif
+
 class CFrameWnd : public CWnd {
     DECLARE_DYNCREATE(CFrameWnd)
     friend struct OpenMfcCFrameWndAccess;
@@ -1688,25 +1694,20 @@ public:
     // Color customization
     static unsigned long* GetSavedCustomColors();
     
-protected:
-    unsigned long m_clrInit;
-    unsigned long m_clrResult;
-    unsigned long m_dwFlags;
-    
-    char _colordialog_padding[64];
+    CHOOSECOLORW m_cc;
 
-public:
     // Virtual functions in the order of the public headers.
     virtual BOOL OnColorOK();
 };
+static_assert(sizeof(CColorDialog) == 376 && offsetof(CColorDialog, m_cc) == 0x130);
 
 // CFontDialog - Font selection dialog
 class CFontDialog : public CDialog {
     DECLARE_DYNAMIC(CFontDialog)
 public:
-    CFontDialog(LOGFONTW* lpLogFont = nullptr, unsigned long dwFlags = 0,
+    CFontDialog(LOGFONTW* lpLogFont = nullptr, unsigned long dwFlags = CF_EFFECTS | CF_SCREENFONTS,
                 CDC* pdcPrinter = nullptr, CWnd* pParentWnd = nullptr);
-    CFontDialog(const CHARFORMATW& charformat, unsigned long dwFlags = 0,
+    CFontDialog(const CHARFORMATW& charformat, unsigned long dwFlags = CF_SCREENFONTS,
                 CDC* pdcPrinter = nullptr, CWnd* pParentWnd = nullptr);
     virtual ~CFontDialog() = default;
 
@@ -1724,15 +1725,17 @@ public:
     int IsBold() const;
     int IsItalic() const;
 
-protected:
-    unsigned char m_lf[96];  // LOGFONTW storage (92 bytes + padding)
-    void* m_lpLogFont;       // Points to m_lf or user-provided buffer
-    unsigned long m_dwFlags;
-    unsigned long m_clrResult;
-    int m_nPointSize;
+    void GetCharFormat(CHARFORMATW& format) const;
+    DWORD FillInLogFont(const CHARFORMATW& format);
 
-    char _fontdialog_padding[208];
+    CHOOSEFONTW m_cf;
+    LOGFONTW m_lf;
+    wchar_t m_szStyleName[64];
+
+private:
+    void Initialize(LOGFONTW* initial, DWORD flags, CDC* printer, CWnd* parent);
 };
+static_assert(offsetof(CFontDialog, m_cf) == 0x130 && offsetof(CFontDialog, m_lf) == 0x130 + sizeof(CHOOSEFONTW));
 
 // CPrintDialog - Print dialog
 class CPrintDialog : public CDialog {
@@ -1836,20 +1839,13 @@ public:
     // DC and DevMode access
     void* GetDevMode() const;
 
-protected:
-    unsigned long m_dwFlags;
-    void* m_hDevMode;   // HGLOBAL
-    void* m_hDevNames;  // HGLOBAL
-    RECT m_rtMargin;
-    SIZE m_sizePaper;
+    PAGESETUPDLGW m_psd;
 
-    char _pagesetupdialog_padding[88];
-
-public:
     // Virtual functions in the order of the public headers.
     virtual UINT PreDrawPage(WORD, WORD, LPPAGESETUPDLG);
     virtual UINT OnDrawPage(CDC *, UINT, LPRECT);
 };
+static_assert(sizeof(CPageSetupDialog) == 432 && offsetof(CPageSetupDialog, m_psd) == 0x130);
 
 // CFindReplaceDialog - Find/Replace dialog (modeless)
 class CFindReplaceDialog : public CDialog {
@@ -1862,7 +1858,7 @@ public:
     virtual BOOL Create(int bFindDialogOnly,
                       const wchar_t* lpszFindWhat = nullptr,
                       const wchar_t* lpszReplaceWith = nullptr,
-                      unsigned long dwFlags = 0,
+                      unsigned long dwFlags = FR_DOWN,
                       CWnd* pParentWnd = nullptr);
 
     // Find/Replace information - reads from FINDREPLACE structure
@@ -1882,15 +1878,13 @@ public:
     // Get the registered message for find/replace notifications
     static unsigned int GetFindReplaceMessage();
 
-protected:
-    // FINDREPLACEW structure (must persist for modeless dialog lifetime)
-    unsigned char m_fr[64];  // sizeof(FINDREPLACEW) = 56 on x64, plus padding
-    wchar_t m_szFindWhat[256];
-    wchar_t m_szReplaceWith[256];
+    FINDREPLACEW m_fr;
+    wchar_t m_szFindWhat[128];
+    wchar_t m_szReplaceWith[128];
 
-public:
     void PostNcDestroy() override;
 };
+static_assert(sizeof(CFindReplaceDialog) == 896 && offsetof(CFindReplaceDialog, m_fr) == 0x130);
 
 //=============================================================================
 // CWinThread and CWinApp
@@ -2925,24 +2919,9 @@ inline intptr_t CWnd::WindowProc(unsigned int message, uintptr_t wParam, intptr_
     return OnWndMsg(message,wParam,lParam,&result) ? result : DefWindowProcW(message,wParam,lParam);
 }
 
+extern "C" int AFXAPI impl__OnCommand_CWnd__MEAAH_K_J_Z(CWnd*, WPARAM, LPARAM);
 inline int CWnd::OnCommand(uintptr_t wParam, intptr_t lParam) {
-    unsigned int nID = static_cast<unsigned int>(LOWORD(static_cast<uintptr_t>(wParam)));
-    int nCode = static_cast<int>(HIWORD(static_cast<uintptr_t>(wParam)));
-    void* pExtra = reinterpret_cast<void*>(lParam);
-    if (OnCmdMsg(nID, nCode, pExtra, nullptr)) {
-        return TRUE;
-    }
-    if (lParam) {
-#if defined(OPENMFC_APPCORE_IMPL)
-        CWnd* pSender = nullptr;
-#else
-        CWnd* pSender = CWnd::FromHandle(reinterpret_cast<HWND>(lParam));
-#endif
-        if (pSender && pSender != this && pSender->OnCmdMsg(nID, nCode, pExtra, nullptr)) {
-            return TRUE;
-        }
-    }
-    return FALSE;
+    return impl__OnCommand_CWnd__MEAAH_K_J_Z(this, wParam, lParam);
 }
 
 extern "C" int AFXAPI impl__OnNotify_CWnd__MEAAH_K_JPEA_J_Z(CWnd*, WPARAM, LPARAM, LRESULT*);
@@ -3323,7 +3302,10 @@ public:
     virtual void Dropped(int nSrcIndex, CPoint pt);
     void PreSubclassWindow() override;
     BOOL OnChildNotify(UINT, WPARAM, LPARAM, LRESULT*) override;
+
+    int m_nLast = -1;   // the item with the insertion mark
 };
+static_assert(sizeof(CDragListBox) == 240);
 
 // CSplitButton - split drop-down button wrapper
 class CSplitButton : public CButton {
@@ -3338,7 +3320,12 @@ public:
 
 public:
     const AFX_MSGMAP *GetMessageMap() const override;
+
+    CMenu* m_pMenu = nullptr;
+    UINT m_nMenuId = 0xffffffff;
+    UINT m_nSubMenuId = 0xffffffff;
 };
+static_assert(sizeof(CSplitButton) == 248);
 
 // CScrollBar - Scroll bar control wrapper
 class CScrollBar : public CWnd {
@@ -4861,9 +4848,6 @@ public:
     // Attributes
     operator HANDLE() const { return m_hObject; }
     HANDLE m_hObject;
-
-protected:
-    CString m_strName;
 };
 
 // CCriticalSection - lightweight mutex for single process
@@ -4955,11 +4939,14 @@ public:
     BOOL IsLocked(DWORD dwItem) const;
 
 protected:
+    HANDLE m_hPreallocated[8]{};
+    BOOL m_bPreallocated[8]{};
+    CSyncObject* const* m_ppObjectArray;
     HANDLE* m_pHandleArray;
     BOOL* m_bLockedArray;
-    CSyncObject** m_ppObjectArray;
     DWORD m_dwCount;
 };
+static_assert(sizeof(CMultiLock) == 128);
 
 // Thread function pointer type
 typedef UINT (AFXAPI *AFX_THREADPROC)(void* pParam);

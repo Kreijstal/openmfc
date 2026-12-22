@@ -7,31 +7,6 @@ extern "C" void MS_ABI impl__SetBackgroundImage_CDialogEx__QEAAXPEAUHBITMAP____W
 IMPLEMENT_DYNAMIC(CDialogEx, CDialog)
 IMPLEMENT_DYNAMIC(CPropertyPage, CDialog)
 IMPLEMENT_DYNAMIC(CPropertySheet, CWnd)
-INT_PTR CALLBACK PropPageDlgProc(HWND hDlg, UINT message, WPARAM wParam, LPARAM lParam)
-{
-    if (message == WM_INITDIALOG) {
-        auto* psp = reinterpret_cast<const PROPSHEETPAGEW*>(lParam);
-        auto* page = psp ? reinterpret_cast<CPropertyPage*>(psp->lParam) : nullptr;
-        if (!page || !page->Attach(hDlg)) return FALSE;
-        ::SetWindowLongPtrW(hDlg, DWLP_USER, reinterpret_cast<LONG_PTR>(page));
-        return page->OnInitDialog();
-    }
-    auto* page = reinterpret_cast<CPropertyPage*>(::GetWindowLongPtrW(hDlg, DWLP_USER));
-    if (!page || page->m_hWnd != hDlg) return FALSE;
-    if (message == WM_NCDESTROY) {
-        ::SetWindowLongPtrW(hDlg, DWLP_USER, 0);
-        page->Detach();
-        return FALSE;
-    }
-    LRESULT result = 0;
-    if (!page->OnWndMsg(message, wParam, lParam, &result)) return FALSE;
-    // These messages return the result directly from the dialog procedure.
-    if ((message >= WM_CTLCOLORMSGBOX && message <= WM_CTLCOLORSTATIC) ||
-        message == WM_CHARTOITEM || message == WM_VKEYTOITEM ||
-        message == WM_COMPAREITEM || message == WM_QUERYDRAGICON) return result;
-    ::SetWindowLongPtrW(hDlg, DWLP_MSGRESULT, result);
-    return TRUE;
-}
 namespace openmfc { namespace detail { namespace dlgcore {
 thread_local CPropertySheet* g_pendingPropertySheet = nullptr;
 const AFX_MSGMAP* EmptyMessageMap_Dlgcore() {

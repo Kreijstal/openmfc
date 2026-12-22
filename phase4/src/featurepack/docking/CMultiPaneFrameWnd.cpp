@@ -499,11 +499,12 @@ extern "C" void* MS_ABI impl__GetPane_CMultiPaneFrameWnd__UEBAPEAVCWnd__XZ(void*
     return pThis ? static_cast<CMultiPaneFrameWnd*>(pThis)->CMultiPaneFrameWnd::GetPane() : nullptr;
 }
 // Symbol: ?GetCaptionText@CMultiPaneFrameWnd@@UEAA?AV?$CStringT@_WV?$StrTraitMFC_DLL@_WV?$ChTraitsCRT@_W@ATL@@@@@ATL@@XZ
-extern "C" void MS_ABI impl__GetCaptionText_CMultiPaneFrameWnd__UEAA_AV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL__XZ(
-    CString* pRet, void* pThis) {
-    if (!pRet) return;
+extern "C" CString* MS_ABI impl__GetCaptionText_CMultiPaneFrameWnd__UEAA_AV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL__XZ(
+    void* pThis, CString* pRet) {
+    if (!pRet) return pRet;
     pRet->Format(L"Pane group (%d)", static_cast<int>(
         openmfc::detail::ContainerPanes(Mgr(pThis)).size()));
+    return pRet;
 }
 extern "C" void MS_ABI impl__CalcExpectedDockedRect_CGlobalUtils__QEAAXAEAVCPaneContainerManager__PEAVCWnd__VCPoint__AEAVCRect__AEAHPEAPEAVCDockablePane___Z(
     void*, void*, CWnd*, long long, RECT*, int*, void**);

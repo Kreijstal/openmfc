@@ -234,7 +234,7 @@ extern "C" void MS_ABI impl__DestroyDescriptor_COleSafeArray__QEAAXXZ(void* pThi
 // an equivalent VARIANT with VT_ARRAY set.
 // Symbol: ?Detach@COleSafeArray@@QEAA?AUtagVARIANT@@XZ
 extern "C" VARIANT* MS_ABI impl__Detach_COleSafeArray__QEAA_AUtagVARIANT__XZ(
-    VARIANT* pRet, void* pThis)
+    void* pThis, VARIANT* pRet)
 {
     if (!pRet) return nullptr;
     VariantInit(pRet);

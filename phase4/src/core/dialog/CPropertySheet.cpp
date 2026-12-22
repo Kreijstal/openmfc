@@ -1,6 +1,7 @@
 
 #define OPENMFC_APPCORE_IMPL
 
+#include "openmfc/afxstat_.h"
 #include "detail/DlgcoreSupport.h"
 #include "detail/WindowModalSupport.h"
 
@@ -8,6 +9,10 @@
 #include <cstddef>
 #include <memory>
 #include "detail/MessageMapEntries.h"
+extern "C" void MS_ABI impl__AfxHookWindowCreate__YAXPEAVCWnd___Z(CWnd*);
+extern "C" BOOL MS_ABI impl__AfxUnhookWindowCreate__YAHXZ();
+extern "C" int MS_ABI impl__AfxPropSheetCallback__YAHPEAUHWND____I_J_Z(HWND, UINT, LPARAM);
+extern "C" void MS_ABI impl__AfxRegisterMFCCtrlClasses__YAXXZ();
 
 extern "C" void MS_ABI impl__PreProcessPageTemplate_CPropertyPage__IEAAXAEAU_PROPSHEETPAGEW__H_Z(
     CPropertyPage* pThis, PROPSHEETPAGEW& psp, int bWizard);
@@ -144,7 +149,9 @@ extern "C" LRESULT MS_ABI impl__HandleInitDialog_CPropertySheet__IEAA_J_K_J_Z(
 }
 // Symbol: ?OnClose@CPropertySheet@@IEAAXXZ
 extern "C" void MS_ABI impl__OnClose_CPropertySheet__IEAAXXZ(CPropertySheet* pThis) {
-    if (pThis) pThis->EndDialog(IDCANCEL);
+    pThis->m_nModalResult = IDCANCEL;
+    if (pThis->m_bModeless) pThis->EndDialog(IDCANCEL);   // cancels later
+    else pThis->Default();
 }
 // Symbol: ?OnCmdMsg@CPropertySheet@@UEAAHIHPEAXPEAUAFX_CMDHANDLERINFO@@@Z
 extern "C" int MS_ABI impl__OnCmdMsg_CPropertySheet__UEAAHIHPEAXPEAUAFX_CMDHANDLERINFO___Z(
@@ -230,26 +237,30 @@ extern "C" int MS_ABI impl__OnNcCreate_CPropertySheet__IEAAHPEAUtagCREATESTRUCTW
 }
 // Symbol: ?OnSetDefID@CPropertySheet@@IEAA_J_K_J@Z
 extern "C" LRESULT MS_ABI impl__OnSetDefID_CPropertySheet__IEAA_J_K_J_Z(
-    CPropertySheet* pThis, WPARAM wParam, LPARAM lParam) {
-    return pThis && pThis->GetSafeHwnd()
-        ? ::DefWindowProcW(pThis->GetSafeHwnd(), DM_SETDEFID, wParam, lParam)
-        : 0;
+    CPropertySheet* pThis, WPARAM, LPARAM) {
+    return pThis->Default();
 }
 // Symbol: ?OnSysCommand@CPropertySheet@@IEAAXI_J@Z
 extern "C" void MS_ABI impl__OnSysCommand_CPropertySheet__IEAAXI_J_Z(
-    CPropertySheet* pThis, UINT nID, LPARAM lParam) {
-    (void)lParam;
-    if (pThis && ((nID & 0xFFF0) == SC_CLOSE)) {
-        pThis->EndDialog(IDCANCEL);
+    CPropertySheet* pThis, UINT nID, LPARAM) {
+    if ((nID & 0xFFF0) == SC_CLOSE) {
+        pThis->m_nModalResult = IDCANCEL;
+        if (pThis->m_bModeless) {
+            pThis->EndDialog(IDCANCEL);
+            return;
+        }
     }
+    pThis->Default();
 }
 // Symbol: ?PreTranslateMessage@CPropertySheet@@UEAAHPEAUtagMSG@@@Z
 extern "C" int MS_ABI impl__PreTranslateMessage_CPropertySheet__UEAAHPEAUtagMSG___Z(
     CPropertySheet* pThis, MSG* pMsg) {
-    if (pThis && pThis->m_hWnd && pMsg) {
-        return ::IsDialogMessageW(pThis->m_hWnd, pMsg);
-    }
-    return FALSE;
+    if (pThis->CWnd::PreTranslateMessage(pMsg)) return TRUE;
+    // The common control changes the page with Ctrl+Tab and Ctrl+Page Up or Down.
+    if (pMsg->message == WM_KEYDOWN && ::GetAsyncKeyState(VK_CONTROL) < 0 &&
+        (pMsg->wParam == VK_TAB || pMsg->wParam == VK_PRIOR || pMsg->wParam == VK_NEXT) &&
+        ::SendMessageW(pThis->m_hWnd, PSM_ISDIALOGMESSAGE, 0, reinterpret_cast<LPARAM>(pMsg))) return TRUE;
+    return pThis->PreTranslateInput(pMsg);
 }
 
 OPENMFC_BEGIN_MESSAGE_MAP(CPropertySheet, CWnd)
@@ -314,40 +325,37 @@ bool IsWizard(const PROPSHEETHEADERW& header) {
     return (header.dwFlags & (PSH_WIZARD | PSH_WIZARD97 | PSH_AEROWIZARD)) != 0;
 }
 
-// A property sheet can be opened from another sheet's initialization handler.
+// The Aero wizard needs the modal loop of the common control, which attaches
+// the sheet through a callback.
 struct PendingSheet {
     CPropertySheet* previous = g_pendingPropertySheet;
     explicit PendingSheet(CPropertySheet* sheet) { g_pendingPropertySheet = sheet; }
     ~PendingSheet() { g_pendingPropertySheet = previous; }
 };
 
-INT_PTR ShowSheet(CPropertySheet* sheet, bool modeless, CWnd* parent) {
-    if (sheet->m_hWnd || sheet->m_pages.IsEmpty()) return -1;
-    sheet->BuildPropPageArray();
-    sheet->m_bModeless = modeless;
-    auto& header = sheet->m_psh;
-    header.dwFlags |= PSH_USECALLBACK;
-    // MFC runs its own modal loop except for the Aero wizard, which
-    // requires the common control's native modal loop.
-    const bool nativeModal = !modeless && (header.dwFlags & PSH_AEROWIZARD);
-    if (!nativeModal) header.dwFlags |= PSH_MODELESS;
-    else header.dwFlags &= ~PSH_MODELESS;
+INT_PTR ShowAeroWizard(CPropertySheet& sheet, HWND owner) {
+    sheet.BuildPropPageArray();
+    auto& header = sheet.m_psh;
+    header.dwFlags = (header.dwFlags | PSH_USECALLBACK) & ~PSH_MODELESS;
     header.pfnCallback = PropSheetCallback;
-    if (!header.hInstance) header.hInstance = AfxGetInstanceHandle();
-    header.hwndParent = parent ? parent->GetSafeHwnd() : ::GetActiveWindow();
-    INT_PTR result;
-    {
-        PendingSheet pending(sheet);
-        result = ::PropertySheetW(&header);
-    }
-    if (!modeless) header.dwFlags &= ~PSH_MODELESS;
-    if (!nativeModal && result != 0 && result != -1) {
-        if (!sheet->m_hWnd) sheet->Attach(reinterpret_cast<HWND>(result));
-        // At PSCB_INITIALIZED the common control can still be building
-        // the first page. Client initialization may change or submit it.
-        sheet->OnInitDialog();
-    }
-    return result;
+    header.hInstance = AfxGetInstanceHandle();
+    header.hwndParent = owner;
+    PendingSheet pending(&sheet);
+    return ::PropertySheetW(&header);
+}
+
+// The sheet is attached before its first message, like any other window.
+bool CreateSheet(CPropertySheet& sheet, HWND owner) {
+    impl__AfxRegisterMFCCtrlClasses__YAXXZ();   // for the templates of the pages
+    sheet.BuildPropPageArray();
+    auto& header = sheet.m_psh;
+    header.dwFlags |= PSH_MODELESS;
+    header.hInstance = AfxGetInstanceHandle();
+    header.hwndParent = owner;
+    impl__AfxHookWindowCreate__YAXPEAVCWnd___Z(&sheet);
+    const INT_PTR window = ::PropertySheetW(&header);
+    if (!impl__AfxUnhookWindowCreate__YAHXZ()) sheet.PostNcDestroy();   // may delete the sheet
+    return window != 0 && window != -1;
 }
 }
 
@@ -467,55 +475,68 @@ void CPropertySheet::EndDialog(int result) {
 }
 INT_PTR CPropertySheet::DoModal() {
     if (m_hWnd || m_pages.IsEmpty()) return -1;
-    if (m_psh.dwFlags & PSH_AEROWIZARD) return ShowSheet(this, false, m_pParentWnd);
-    struct ModalOwner {
-        HWND owner;
-        bool enable;
-        explicit ModalOwner(HWND hwnd) : owner(hwnd), enable(hwnd && ::IsWindowEnabled(hwnd)) {
-            if (enable) ::EnableWindow(owner, FALSE);
-        }
-        ~ModalOwner() {
-            if (enable && ::IsWindow(owner)) {
-                ::EnableWindow(owner, TRUE);
-                ::SetActiveWindow(owner);
-            }
-        }
-    } owner(m_pParentWnd ? m_pParentWnd->GetSafeHwnd() : ::GetActiveWindow());
+    const HWND owner = m_pParentWnd ? m_pParentWnd->GetSafeHwnd() : ::GetActiveWindow();
+    if (m_psh.dwFlags & PSH_AEROWIZARD) return ShowAeroWizard(*this, owner);
+
+    const bool enable = owner && ::IsWindowEnabled(owner);
+    if (enable) ::EnableWindow(owner, FALSE);
     m_nModalResult = 0;
     m_nFlags |= openmfc::detail::wfContinueModal;
-    INT_PTR created = ShowSheet(this, false, m_pParentWnd);
-    INT_PTR result = m_nModalResult;
-    if (created == 0 || created == -1) result = -1;
-    else if (ContinueModal()) {
-        DWORD flags = openmfc::detail::mlfShowOnIdle;
-        if (GetStyle() & DS_NOIDLEMSG) flags |= openmfc::detail::mlfNoIdleMessage;
-        result = RunModalLoop(flags);
+    const DWORD flags = m_psh.dwFlags;
+    INT_PTR result = -1;
+    if (CreateSheet(*this, owner)) {
+        result = m_nModalResult;
+        if (ContinueModal()) {
+            DWORD loop = openmfc::detail::mlfShowOnIdle;
+            if (GetStyle() & DS_NOIDLEMSG) loop |= openmfc::detail::mlfNoIdleMessage;
+            result = RunModalLoop(loop);
+        }
     }
-    m_nFlags &= ~(openmfc::detail::wfContinueModal | openmfc::detail::wfModalLoop);
+    m_nFlags &= ~openmfc::detail::wfContinueModal;
+    m_psh.dwFlags = flags;
+    if (enable && ::IsWindow(owner)) {
+        ::EnableWindow(owner, TRUE);
+        if (m_hWnd && ::GetActiveWindow() == m_hWnd) ::SetActiveWindow(owner);
+    }
     if (m_hWnd) DestroyWindow();
     return result;
 }
 BOOL CPropertySheet::Create(CWnd* parent, DWORD style, DWORD exStyle) {
-    if (parent) m_pParentWnd = parent;
-    INT_PTR result = ShowSheet(this, true, m_pParentWnd);
-    if (result == 0 || result == -1) return FALSE;
-    if (!m_hWnd) return FALSE;
-    if (style != 0xffffffff) ::SetWindowLongPtrW(m_hWnd, GWL_STYLE, style);
-    if (exStyle) ::SetWindowLongPtrW(m_hWnd, GWL_EXSTYLE, exStyle);
-    if (style != 0xffffffff || exStyle) {
-        UINT flags = SWP_NOMOVE | SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE | SWP_FRAMECHANGED;
-        if (style != 0xffffffff) flags |= (style & WS_VISIBLE) ? SWP_SHOWWINDOW : SWP_HIDEWINDOW;
-        ::SetWindowPos(m_hWnd, nullptr, 0, 0, 0, 0, flags);
-    }
-    return TRUE;
+    if (style == 0xffffffff)
+        style = DS_MODALFRAME | DS_3DLOOK | DS_CONTEXTHELP | DS_SETFONT | WS_POPUP | WS_VISIBLE | WS_CAPTION | WS_SYSMENU;
+    // AfxPropSheetCallback puts the styles into the template of the sheet.
+    auto* state = AfxGetThreadState();
+    state->m_dwPropStyle = style;
+    state->m_dwPropExStyle = exStyle;
+    m_bModeless = TRUE;
+    m_psh.dwFlags |= PSH_USECALLBACK;
+    m_psh.pfnCallback = impl__AfxPropSheetCallback__YAHPEAUHWND____I_J_Z;
+    return CreateSheet(*this, parent ? parent->GetSafeHwnd() : nullptr);
 }
 BOOL CPropertySheet::OnInitDialog() {
-    RECT bounds{};
-    if (m_hWnd && ::GetWindowRect(m_hWnd, &bounds)) {
-        m_sizeMin = {bounds.right - bounds.left, bounds.bottom - bounds.top};
-        impl__EnableStackedTabs_CPropertySheet__QEAAXH_Z(this, m_bStacked);
+    const BOOL result = static_cast<BOOL>(Default());
+    if (!m_bStacked) impl__EnableStackedTabs_CPropertySheet__QEAAXH_Z(this, FALSE);
+    if (m_bModeless && !IsWizard(m_psh)) {
+        // A modeless sheet has no buttons and ends above their place.
+        RECT sheet{}, button{};
+        ::GetWindowRect(m_hWnd, &sheet);
+        if (const HWND ok = ::GetDlgItem(m_hWnd, IDOK)) {
+            ::GetWindowRect(ok, &button);
+            ::SetWindowPos(m_hWnd, nullptr, 0, 0, sheet.right - sheet.left, button.top - sheet.top,
+                           SWP_NOMOVE | SWP_NOZORDER | SWP_NOACTIVATE);
+        }
+        for (const int id : {IDOK, IDCANCEL, 0x3021 /* ID_APPLY_NOW */, IDHELP}) {
+            if (const HWND control = ::GetDlgItem(m_hWnd, id)) {
+                ::ShowWindow(control, SW_HIDE);
+                ::EnableWindow(control, FALSE);
+            }
+        }
     }
-    return TRUE;
+    RECT bounds{};
+    ::GetWindowRect(m_hWnd, &bounds);
+    m_sizeMin = {bounds.right - bounds.left, bounds.bottom - bounds.top};
+    if (!(GetStyle() & WS_CHILD)) CenterWindow(nullptr);
+    return result;
 }
 BOOL CPropertySheet::OnCmdMsg(UINT id, int code, void* extra, AFX_CMDHANDLERINFO* info) {
     return impl__OnCmdMsg_CPropertySheet__UEAAHIHPEAXPEAUAFX_CMDHANDLERINFO___Z(this, id, code, extra, info);

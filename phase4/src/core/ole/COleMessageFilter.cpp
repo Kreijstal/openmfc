@@ -11,7 +11,7 @@ extern "C" unsigned long MS_ABI impl__HandleInComingCall_XMessageFilter_COleMess
     COleMessageFilter::XMessageFilter* pThis, unsigned long dwCallType,
     HTASK__* htaskCaller, unsigned long dwTickCount,
     tagINTERFACEINFO* lpInterfaceInfo) {
-    return pThis->HandleInComingCall(dwCallType, htaskCaller, dwTickCount, lpInterfaceInfo);
+    return pThis->XMessageFilter::HandleInComingCall(dwCallType, htaskCaller, dwTickCount, lpInterfaceInfo);
 }
 // Symbol: ?IsSignificantMessage@COleMessageFilter@@UEAAHPEAUtagMSG@@@Z
 // Ordinal: 8006
@@ -24,7 +24,7 @@ extern "C" int MS_ABI impl__IsSignificantMessage_COleMessageFilter__UEAAHPEAUtag
 extern "C" unsigned long MS_ABI impl__MessagePending_XMessageFilter_COleMessageFilter__UEAAKPEAUHTASK____KK_Z(
     COleMessageFilter::XMessageFilter* pThis, HTASK__* htaskCallee,
     unsigned long dwTickCount, unsigned long dwType) {
-    return pThis->MessagePending(htaskCallee, dwTickCount, dwType);
+    return pThis->XMessageFilter::MessagePending(htaskCallee, dwTickCount, dwType);
 }
 // Symbol: ?OnNotRespondingDialog@COleMessageFilter@@UEAAHPEAUHTASK__@@@Z
 // Ordinal: 10692
@@ -37,7 +37,7 @@ extern "C" int MS_ABI impl__OnNotRespondingDialog_COleMessageFilter__UEAAHPEAUHT
 extern "C" unsigned long MS_ABI impl__RetryRejectedCall_XMessageFilter_COleMessageFilter__UEAAKPEAUHTASK____KK_Z(
     COleMessageFilter::XMessageFilter* pThis, HTASK__* htaskCallee,
     unsigned long dwTickCount, unsigned long dwRejectType) {
-    return pThis->RetryRejectedCall(htaskCallee, dwTickCount, dwRejectType);
+    return pThis->XMessageFilter::RetryRejectedCall(htaskCallee, dwTickCount, dwRejectType);
 }
 COleMessageFilter::COleMessageFilter()
     : m_nBusyCount(0), m_bEnableBusy(TRUE), m_bEnableNotResponding(TRUE),

@@ -210,7 +210,6 @@ asm(".globl \"?classCWinThread@CWinThread@@2UCRuntimeClass@@A\"\n"
 
 
 namespace openmfc { namespace detail { namespace cwinapp {
-int OpenMfcRunExportedMessageLoop(CWinThread* pThis);
 } } }
 
 

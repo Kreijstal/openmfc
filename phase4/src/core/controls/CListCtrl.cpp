@@ -159,15 +159,9 @@ extern "C" int MS_ABI impl__InsertItem_CListCtrl__QEAAHIHPEB_WIIH_J_Z(
 // Symbol: ?OnChildNotify@CListCtrl@@MEAAHI_K_JPEA_J@Z
 extern "C" int MS_ABI impl__OnChildNotify_CListCtrl__MEAAHI_K_JPEA_J_Z(
     CListCtrl* pThis, UINT message, WPARAM wParam, LPARAM lParam, LRESULT* pResult) {
-    (void)pThis;
-    (void)wParam;
-    if (pResult) *pResult = 0;
-    if (message == WM_DRAWITEM && lParam) {
-        impl__DrawItem_CListCtrl__UEAAXPEAUtagDRAWITEMSTRUCT___Z(pThis, (DRAWITEMSTRUCT*)lParam);
-        if (pResult) *pResult = TRUE;
-        return TRUE;
-    }
-    return FALSE;
+    if (message != WM_DRAWITEM) return pThis->CWnd::OnChildNotify(message, wParam, lParam, pResult);
+    pThis->DrawItem(reinterpret_cast<DRAWITEMSTRUCT*>(lParam));
+    return TRUE;
 }
 // Symbol: ?OnNcDestroy@CListCtrl@@IEAAXXZ
 extern "C" void MS_ABI impl__OnNcDestroy_CListCtrl__IEAAXXZ(CListCtrl* pThis) {
@@ -217,15 +211,17 @@ extern "C" int MS_ABI impl__SetColumnOrderArray_CListCtrl__QEAAHHPEAH_Z(
     return (int)::SendMessageW(ListCtrlHwnd(pThis), LVM_SETCOLUMNORDERARRAY, iCount, (LPARAM)piArray);
 }
 // Symbol: ?SetIconSpacing@CListCtrl@@QEAA?AVCSize@@HH@Z
-extern "C" void MS_ABI impl__SetIconSpacing_CListCtrl__QEAA_AVCSize__HH_Z(
-    CSize* pRet, CListCtrl* pThis, int cx, int cy) {
+extern "C" CSize* MS_ABI impl__SetIconSpacing_CListCtrl__QEAA_AVCSize__HH_Z(
+    CListCtrl* pThis, CSize* pRet, int cx, int cy) {
     DWORD previous = (DWORD)::SendMessageW(ListCtrlHwnd(pThis), LVM_SETICONSPACING, 0, MAKELPARAM(cx, cy));
     if (pRet) *pRet = CSize(LOWORD(previous), HIWORD(previous));
+    return pRet;
 }
 // Symbol: ?SetIconSpacing@CListCtrl@@QEAA?AVCSize@@V2@@Z
-extern "C" void MS_ABI impl__SetIconSpacing_CListCtrl__QEAA_AVCSize__V2__Z(
-    CSize* pRet, CListCtrl* pThis, CSize size) {
-    impl__SetIconSpacing_CListCtrl__QEAA_AVCSize__HH_Z(pRet, pThis, size.cx, size.cy);
+extern "C" CSize* MS_ABI impl__SetIconSpacing_CListCtrl__QEAA_AVCSize__V2__Z(
+    CListCtrl* pThis, CSize* pRet, CSize size) {
+    impl__SetIconSpacing_CListCtrl__QEAA_AVCSize__HH_Z(pThis, pRet, size.cx, size.cy);
+    return pRet;
 }
 // Symbol: ?SetItem@CListCtrl@@QEAAHHHIPEB_WHII_J@Z
 extern "C" int MS_ABI impl__SetItem_CListCtrl__QEAAHHHIPEB_WHII_J_Z(

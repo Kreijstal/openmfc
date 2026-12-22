@@ -30,21 +30,8 @@ extern "C" int MS_ABI impl__PreCreateWindow_CFrameWnd__MEAAHAEAUtagCREATESTRUCTW
 extern "C" int MS_ABI impl__PreTranslateMessage_CFrameWnd__UEAAHPEAUtagMSG___Z(
     CFrameWnd* pThis, MSG* pMsg);
 
-namespace openmfc { namespace detail { namespace framefontexports {
-struct CFontDialogAccess : CFontDialog {
-    using CFontDialog::m_clrResult;
-    using CFontDialog::m_lf;
-    using CFontDialog::m_nPointSize;
-};
-} } }
 
-namespace openmfc { namespace detail { namespace framefontexports {
-LOGFONTW* FontLog(CFontDialog* pThis);
-} } }
 
-namespace openmfc { namespace detail { namespace framefontexports {
-const LOGFONTW* FontLog(const CFontDialog* pThis);
-} } }
 
 namespace openmfc { namespace detail { namespace framefontexports {
 const AFX_MSGMAP* EmptyMessageMap_FrameFontExports();
