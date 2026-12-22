@@ -29,4 +29,4 @@ jobs:
           arch: x64
       - name: Build and run the clients
         shell: cmd
-        run: python tests/build_ui_clients.py --build clients --reference --client app_runtime --client featurepack_menus --client caption_bar --client ole_storage --client office_visuals
+        run: python tests/build_ui_clients.py --build clients --reference --client app_runtime --client plain_objects --client caption_bar --client ole_storage --client office_visuals

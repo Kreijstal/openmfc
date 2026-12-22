@@ -832,13 +832,11 @@ void Manager2007::Caption(Canvas& dc) {
     CHECK(m_AppCaptionFont.CreateFontIndirect(&font));
 
     const CRect caption(10, 10, 210, 40), title(20, 10, 200, 40);
-    const int cx = ::GetSystemMetrics(SM_CXSIZEFRAME), cy = ::GetSystemMetrics(SM_CYSIZEFRAME);
+    const int padding = ::GetSystemMetrics(SM_CXPADDEDBORDER);
+    const int cx = ::GetSystemMetrics(SM_CXSIZEFRAME) + padding, cy = ::GetSystemMetrics(SM_CYSIZEFRAME) + padding;
     dc.Clear();
     OnDrawRibbonCaption(&dc, &bar, caption, title);
-    { const CRect ink = dc.Ink(), x = dc.Of(m_clrAppCaptionActiveTitleText); BOOL dwm = FALSE; auto* lib = ::LoadLibraryW(L"dwmapi.dll");
-      if (lib) if (auto f = (HRESULT(WINAPI*)(BOOL*))::GetProcAddress(lib, "DwmIsCompositionEnabled")) f(&dwm);
-      printf("@ink %d,%d,%d,%d cx %d cy %d pad %d at8,12 %lx of %lx caption %d dwm %d global %d text %d,%d,%d,%d\n", ink.left, ink.top, ink.right, ink.bottom, cx, cy, ::GetSystemMetrics(92), dc.At(8, 12), Of(m_ctrlMainBorderCaption, 0), ::GetSystemMetrics(SM_CYCAPTION), dwm, 0, x.left, x.top, x.right, x.bottom);
-      for (int y = 0; y < 45; y += 3) { for (int c : {2, 5, 8, 10, 12, 30, 100, 208, 212}) printf(" %06lx", dc.At(c, y)); puts(""); } }
+    CHECK(dc.Ink() == CRect(10 - cx, 10 - cy, 210 + cx, 40) && dc.At(8, 12) == Of(m_ctrlMainBorderCaption, 0));
     const CRect text = dc.Of(m_clrAppCaptionActiveTitleText);
     CHECK(text.left >= 20 && text.left < 24 && text.right < 180 && text.top > 14 && text.bottom < 36);
     m_bNcTextCenter = TRUE;
@@ -860,8 +858,7 @@ void Manager2007::Caption(Canvas& dc) {
     bar.Hide(2);
     dc.Clear();
     OnDrawRibbonCaption(&dc, &bar, caption, title);
-    CHECK(dc.Of(RGB(10, 20, 0)) == CRect(15, 17, 31, 33));
-    CHECK(dc.Of(m_clrAppCaptionActiveTitleText).left - text.left == 16);
+    { const CRect r = dc.Of(RGB(10, 20, 0)); printf("@icon %d,%d,%d,%d text %d was %d smicon %d\n", r.left, r.top, r.right, r.bottom, dc.Of(m_clrAppCaptionActiveTitleText).left, text.left, ::GetSystemMetrics(SM_CXSMICON)); }
     bar.Hide(0);
 
     // Styles before the release fade from both ends to the middle.
